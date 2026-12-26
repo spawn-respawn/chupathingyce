@@ -53,8 +53,8 @@ void lua_sapp_tick(void);
 which may block it (TRUE: go on). Then, if the server has no command of
 that name, lua_sapp_command: SAPP's own commands (lua_load, k, st, ...);
 LUA_SAPP_COMMAND_* */
-boolean lua_sapp_command_event(char const *text, int environment, long player_number);
-int lua_sapp_command(char const *text, long player_number, char *output, long output_size);
+boolean lua_sapp_command_event(char const *text, int environment, int32_t player_number);
+int lua_sapp_command(char const *text, int32_t player_number, char *output, int32_t output_size);
 
 /* a player's rcon command (script_rcon.c: a Chupathingy player's over Delta
 Peer, a Custom Edition player's rcon request), by their machine: the
@@ -62,35 +62,35 @@ scripts' EVENT_COMMAND (environment LUA_SAPP_FROM_RCON, with the password
 as given), then, if no script blocked it, SAPP's own commands for a player
 of a role, as from chat. Never the server's own commands. FALSE when no
 script or player took it */
-boolean lua_sapp_rcon(long machine_index, char const *password, char const *command);
+boolean lua_sapp_rcon(int32_t machine_index, char const *password, char const *command);
 
 /* a player's chat line (their place in the player list, 0 up; scope 0
 everyone, 1 their team), before it is passed on: FALSE when a script blocked
 it, or it was a command (a line beginning with / or \), which nobody else
 sees */
-boolean lua_sapp_chat(long player_list_index, int scope, char const *text, int length);
+boolean lua_sapp_chat(int32_t player_list_index, int scope, char const *text, int length);
 
 /* players.c: whether a script keeps this player (their handle) from
 picking anything up (block_all_objects) or, with vehicles, from entering a
 vehicle (block_all_vehicles) */
-boolean lua_sapp_player_blocked(long player_index, boolean vehicles);
+boolean lua_sapp_player_blocked(int32_t player_index, boolean vehicles);
 
 /* game_engine_player_killed: a player died (players by their handles; the
 killing object NONE for none); EVENT_KILL, _BETRAY, _SUICIDE, _DIE */
-void lua_sapp_player_killed(long killing_player_index, long killing_object_index, long dead_player_index,
+void lua_sapp_player_killed(int32_t killing_player_index, int32_t killing_object_index, int32_t dead_player_index,
 	int friendly_fire);
 
 /* object_cause_damage: damage (its tag's handle, its amount) about to be done
 to an object, by a player (handle, NONE for none) or another object; if the
 object is a player's unit, EVENT_DAMAGE_APPLICATION, which may change the
 amount or block it (FALSE) */
-int lua_sapp_damage(long object_index, long definition_index, long owner_player_index, long owner_object_index,
+int lua_sapp_damage(int32_t object_index, int32_t definition_index, int32_t owner_player_index, int32_t owner_object_index,
 	float *amount, char const *material, int backtap);
 
 /* object_new: an object about to be made, of the tag definition_index, by
 a player (handle, NONE for none) or with a parent (NONE for none); the
 scripts' EVENT_OBJECT_SPAWN may block it (FALSE) or give another tag */
-int lua_sapp_object_new(long *definition_index, long owner_player_index, long owner_object_index);
+int lua_sapp_object_new(int32_t *definition_index, int32_t owner_player_index, int32_t owner_object_index);
 
 #else
 

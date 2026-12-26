@@ -1,0 +1,663 @@
+namespace chupa.halo_banks
+
+// Blood-native live-entity world geometry. Static BSP and sky primitives are
+// followed by local-space rigid live slots and finally skinned vehicle slots.
+// The CGEO v2 trailer carries inverse bind matrices and the bindings/rigs
+// streams consumed by the live view shell.
+
+struct LiveCursor {
+    prim: u32,
+    vert: u32,
+    index: u32,
+}
+
+struct LivePlan {
+    model_prims: u32,
+    model_verts: u32,
+    model_indices: u32,
+    total_prims: u32,
+    total_verts: u32,
+    total_indices: u32,
+    skin_start: u32,
+    palette: u32,
+    bindings: u32,
+    rigs: u32,
+    total: u64,
+}
+
+struct LiveLayout {
+    sections: u32,
+    prim_base: u64,
+    vert_base: u64,
+    index_base: u64,
+    palette_at: u64,
+    bindings_at: u64,
+    rigs_at: u64,
+    total: u64,
+}
+
+fn live_put_u16(mut out: [u8], at: u64, value: u16) -> bool {
+    chupa.serialization.write_u16_at(mut out, at, value, .Little)
+}
+
+fn live_put_u32(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn live_put_u64(mut out: [u8], at: u64, value: u64) -> bool {
+    chupa.serialization.write_u64_at(mut out, at, value, .Little)
+}
+
+fn live_put_f32(mut out: [u8], at: u64, value: f32) -> bool {
+    live_put_u32(mut out, at, std.f32.to_bits(value))
+}
+
+fn live_put_f64(mut out: [u8], at: u64, value: f64) -> bool {
+    live_put_f32(mut out, at, value.to_f32())
+}
+
+fn live_copy(source: [u8], source_at: u64, mut out: [u8], out_at: u64, length: u64) -> bool {
+    if !chupa.assets.span_valid(source.len(), source_at, length) ||
+        !chupa.assets.span_valid(out.len(), out_at, length) { return false }
+    let i: u64 = 0
+    while i < length {
+        out[out_at + i] = source[source_at + i]
+        i += 1
+    }
+    true
+}
+
+fn live_put_triple(mut out: [u8], at: u64, write: bool,
+    a: u32, b: u32, c: u32) -> bool {
+    if !write { return true }
+    live_put_f32(mut out, at, a.to_f64().to_f32()) &&
+        live_put_f32(mut out, at + 4, b.to_f64().to_f32()) &&
+        live_put_f32(mut out, at + 8, c.to_f64().to_f32())
+}
+
+fn live_layout(info: GlbGeometry, plan: LivePlan) -> LiveLayout {
+    let sections = info.sections + (if plan.model_prims != 0 { 1 } else { 0 })
+    let prim_base = 16 + sections.to_u64() * 56
+    let vert_base = prim_base + plan.total_prims.to_u64() * 32
+    let index_base = vert_base + plan.total_verts.to_u64() * 56
+    let trailer = index_base + plan.total_indices.to_u64() * 4
+    let palette_at = trailer + 4
+    let bindings_at = palette_at + plan.palette.to_u64() * 64 + 4
+    let rigs_at = bindings_at + plan.bindings.to_u64() * 12 + 4
+    let total = rigs_at + plan.rigs.to_u64() * 12
+    LiveLayout { sections: sections, prim_base: prim_base, vert_base: vert_base,
+        index_base: index_base, palette_at: palette_at, bindings_at: bindings_at,
+        rigs_at: rigs_at, total: total }
+}
+
+fn live_write_palette(tags: [u8], sec: EnvSection, model_root: u64,
+    base_joint: u32, palette_at: u64, mut out: [u8], write: bool) -> bool fails { CatalogError } {
+    let joints = env_joints(tags, sec, model_root)?
+    if !joints.valid || joints.count == 0 || base_joint + joints.count > 60 { return false }
+    let j: u32 = 0
+    while j < joints.count {
+        let world = env_joint_world(tags, joints, j)?
+        let tx = world[3]
+        let ty = world[7]
+        let tz = world[11]
+        let u0 = -(world[0] * tx + world[4] * ty + world[8] * tz)
+        let u1 = -(world[1] * tx + world[5] * ty + world[9] * tz)
+        let u2 = -(world[2] * tx + world[6] * ty + world[10] * tz)
+        if write {
+            let at = palette_at + (base_joint + j).to_u64() * 64
+            if !live_put_f64(mut out, at, world[0]) ||
+                !live_put_f64(mut out, at + 4, world[1]) ||
+                !live_put_f64(mut out, at + 8, world[2]) ||
+                !live_put_f32(mut out, at + 12, 0.0) ||
+                !live_put_f64(mut out, at + 16, world[4]) ||
+                !live_put_f64(mut out, at + 20, world[5]) ||
+                !live_put_f64(mut out, at + 24, world[6]) ||
+                !live_put_f32(mut out, at + 28, 0.0) ||
+                !live_put_f64(mut out, at + 32, world[8]) ||
+                !live_put_f64(mut out, at + 36, world[9]) ||
+                !live_put_f64(mut out, at + 40, world[10]) ||
+                !live_put_f32(mut out, at + 44, 0.0) ||
+                !live_put_f64(mut out, at + 48, u0) ||
+                !live_put_f64(mut out, at + 52, u1) ||
+                !live_put_f64(mut out, at + 56, u2) ||
+                !live_put_f32(mut out, at + 60, 1.0) {
+                return false
+            }
+        }
+        j += 1
+    }
+    true
+}
+
+fn live_model(tags: [u8], base: u32, tag_count: u32, model_slot: u32,
+    base_joint: u32, skinned: bool, sky_id: u32,
+    prim_base: u64, vert_base: u64, index_base: u64,
+    cursor_in: LiveCursor, mut out: [u8], write: bool) -> LiveCursor fails { CatalogError } {
+    let mut_cursor = cursor_in
+    if model_slot >= tag_count ||
+        !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+        fail CatalogError.Malformed { at: model_slot.to_u64() }
+    }
+    let model_entry = 36 + model_slot.to_u64() * 32
+    let model_root = bsp_resolve(tags, 0, tags.len(), base, word(tags, model_entry + 20)?, 232)?
+    let mu_raw = std.f32.from_bits(word(tags, model_root + 48)?)
+    let mv_raw = std.f32.from_bits(word(tags, model_root + 52)?)
+    if !mu_raw.is_finite() || !mv_raw.is_finite() {
+        fail CatalogError.Malformed { at: model_root + 48 }
+    }
+    let model_u = if mu_raw == 0.0 { 1.0 } else { mu_raw.to_f64() }
+    let model_v = if mv_raw == 0.0 { 1.0 } else { mv_raw.to_f64() }
+    let sec = EnvSection { section: 0, size: 0, magic: 0, root: 0,
+        nodes: 0, node_count: 0, planes: 0, plane_count: 0,
+        leaves: 0, leaf_count: 0, clusters: 0, cluster_count: 0,
+        tags_base: base, scenario: 0, skies: 0, sky_count: 0 }
+    let joints = if skinned { env_joints(tags, sec, model_root)? }
+        else { EnvJoints { at: 0, count: 0, valid: false } }
+    if skinned && (!joints.valid || joints.count == 0 || base_joint + joints.count > 60) {
+        fail CatalogError.Malformed { at: model_root + 184 }
+    }
+    let regions_count = word(tags, model_root + 196)?
+    if regions_count == 0 { return mut_cursor }
+    let geoms_count = word(tags, model_root + 208)?
+    let geoms = if geoms_count != 0 {
+        bsp_resolve(tags, 0, tags.len(), base, word(tags, model_root + 212)?, geoms_count.to_u64() * 48)?
+    } else { 0 }
+    let shaders_count = word(tags, model_root + 220)?
+    let shaders = if shaders_count != 0 {
+        bsp_resolve(tags, 0, tags.len(), base, word(tags, model_root + 224)?, shaders_count.to_u64() * 32)?
+    } else { 0 }
+    let regions = bsp_resolve(tags, 0, tags.len(), base,
+        word(tags, model_root + 200)?, regions_count.to_u64() * 76)?
+    let ri: u32 = 0
+    while ri < regions_count {
+        let region_at = regions + ri.to_u64() * 76
+        let perm_count = word(tags, region_at + 64)?
+        if perm_count != 0 {
+            let perm = bsp_resolve(tags, 0, tags.len(), base, word(tags, region_at + 68)?, 88)?
+            let mut_g: i32 = -1
+            let lod: i32 = 4
+            while lod >= 0 {
+                let candidate = world_s16(word16(tags, perm + 64 + lod.to_u64() * 2)?)
+                if mut_g < 0 && candidate >= 0 { mut_g = candidate }
+                lod -= 1
+            }
+            if mut_g >= 0 {
+                let g = mut_g.to_u32()
+                if g >= geoms_count { fail CatalogError.Malformed { at: region_at } }
+                let geometry = geoms + g.to_u64() * 48
+                let parts_count = word(tags, geometry + 36)?
+                if parts_count != 0 {
+                    let parts = bsp_resolve(tags, 0, tags.len(), base,
+                        word(tags, geometry + 40)?, parts_count.to_u64() * 104)?
+                    let pi: u32 = 0
+                    while pi < parts_count {
+                        let part = parts + pi.to_u64() * 104
+                        let shader_slot = word16(tags, part + 4)?.to_u32()
+                        if shader_slot >= shaders_count { fail CatalogError.Malformed { at: part + 4 } }
+                        let shader_tag = word(tags, shaders + shader_slot.to_u64() * 32 + 12)? & 65535
+                        if shader_tag >= tag_count { fail CatalogError.Malformed { at: part } }
+                        let vc = word(tags, part + 88)?
+                        let strip_field = word(tags, part + 72)?
+                        if vc == 0 || vc > 65535 || strip_field == 0 || strip_field > 1048576 {
+                            fail CatalogError.Malformed { at: part + 72 }
+                        }
+                        let strip_count = strip_field + 2
+                        let tri_desc = bsp_resolve(tags, 0, tags.len(), base, word(tags, part + 80)?, 8)?
+                        let strip_at = bsp_resolve(tags, 0, tags.len(), base,
+                            word(tags, tri_desc + 4)?, strip_count.to_u64() * 2)?
+                        let vert_desc = bsp_resolve(tags, 0, tags.len(), base, word(tags, part + 100)?, 8)?
+                        let vertex_at = bsp_resolve(tags, 0, tags.len(), base,
+                            word(tags, vert_desc + 4)?, vc.to_u64() * 32)?
+                        let tri_count = world_strip_count(tags, strip_at, strip_count, vc)?
+                        if write {
+                            let dest_prim = prim_base + mut_cursor.prim.to_u64() * 32
+                            let dest_vbase = vert_base + mut_cursor.vert.to_u64() * 56
+                            let dest_ibase = index_base + mut_cursor.index.to_u64() * 4
+                            let vi: u32 = 0
+                            while vi < vc {
+                                let rec = vertex_at + vi.to_u64() * 32
+                                let px = env_f32(word(tags, rec)?)
+                                let py = env_f32(word(tags, rec + 4)?)
+                                let pz = env_f32(word(tags, rec + 8)?)
+                                let nb = word(tags, rec + 12)?
+                                if !px.is_finite() || !py.is_finite() || !pz.is_finite() {
+                                    fail CatalogError.Malformed { at: rec }
+                                }
+                                let n = world_decompress_normal(nb)
+                                let nlen = std.f64.sqrt(n.0 * n.0 + n.1 * n.1 + n.2 * n.2)
+                                if nlen == 0.0 || !nlen.is_finite() {
+                                    fail CatalogError.Malformed { at: rec + 12 }
+                                }
+                                let u = (world_s16(word16(tags, rec + 24)?).to_f64() / 32767.0) * model_u
+                                let v = (world_s16(word16(tags, rec + 26)?).to_f64() / 32767.0) * model_v
+                                let dest = dest_vbase + vi.to_u64() * 56
+                                if !live_put_f64(mut out, dest, px * 3.048) ||
+                                    !live_put_f64(mut out, dest + 4, pz * 3.048) ||
+                                    !live_put_f64(mut out, dest + 8, -py * 3.048) ||
+                                    !live_put_f64(mut out, dest + 12, n.0 / nlen) ||
+                                    !live_put_f64(mut out, dest + 16, n.1 / nlen) ||
+                                    !live_put_f64(mut out, dest + 20, n.2 / nlen) ||
+                                    !live_put_f64(mut out, dest + 24, u) ||
+                                    !live_put_f64(mut out, dest + 28, v) {
+                                    fail CatalogError.Malformed { at: dest }
+                                }
+                                if skinned {
+                                    let wraw = word16(tags, rec + 30)?
+                                    if wraw >= 32768 { fail CatalogError.Malformed { at: rec + 30 } }
+                                    let w0 = wraw.to_f64() / 32767.0
+                                    let w1 = 1.0 - w0
+                                    let p0 = base_joint
+                                    let p1 = base_joint
+                                    let mut_p0 = p0
+                                    let mut_p1 = p1
+                                    if w0 != 0.0 {
+                                        let b0 = tags[rec + 28]
+                                        if b0 >= 128 { fail CatalogError.Malformed { at: rec + 28 } }
+                                        let j0 = b0 / 3
+                                        if j0 >= joints.count { fail CatalogError.Malformed { at: rec + 28 } }
+                                        mut_p0 = base_joint + j0.to_u32()
+                                    }
+                                    if w1 != 0.0 {
+                                        let b1 = tags[rec + 29]
+                                        if b1 >= 128 { fail CatalogError.Malformed { at: rec + 29 } }
+                                        let j1 = b1 / 3
+                                        if j1 >= joints.count { fail CatalogError.Malformed { at: rec + 29 } }
+                                        mut_p1 = base_joint + j1.to_u32()
+                                    }
+                                    if mut_p0 >= 60 || mut_p1 >= 60 {
+                                        fail CatalogError.Malformed { at: rec + 28 }
+                                    }
+                                    if !live_put_u16(mut out, dest + 32, mut_p0.to_u16()) ||
+                                        !live_put_u16(mut out, dest + 34, mut_p1.to_u16()) ||
+                                        !live_put_u16(mut out, dest + 36, base_joint.to_u16()) ||
+                                        !live_put_u16(mut out, dest + 38, base_joint.to_u16()) ||
+                                        !live_put_f64(mut out, dest + 40, w0) ||
+                                        !live_put_f64(mut out, dest + 44, w1) ||
+                                        !live_put_f32(mut out, dest + 48, 0.0) ||
+                                        !live_put_f32(mut out, dest + 52, 0.0) {
+                                        fail CatalogError.Malformed { at: dest + 32 }
+                                    }
+                                } else {
+                                    let z: u32 = 0
+                                    while z < 6 {
+                                        if !live_put_u32(mut out, dest + 32 + z.to_u64() * 4, 0) {
+                                            fail CatalogError.Malformed { at: dest + 32 }
+                                        }
+                                        z += 1
+                                    }
+                                }
+                                vi += 1
+                            }
+                            let ti: u32 = 0
+                            let written: u32 = 0
+                            while ti + 2 < strip_count {
+                                let a = world_s16(word16(tags, strip_at + ti.to_u64() * 2)?)
+                                let b = world_s16(word16(tags, strip_at + (ti + 1).to_u64() * 2)?)
+                                let c = world_s16(word16(tags, strip_at + (ti + 2).to_u64() * 2)?)
+                                if a >= 0 && b >= 0 && c >= 0 && a != b && a != c && b != c {
+                                    let dst = dest_ibase + written.to_u64() * 4
+                                    if (ti & 1) == 0 {
+                                        if !live_put_u32(mut out, dst, a.to_u32()) ||
+                                            !live_put_u32(mut out, dst + 4, c.to_u32()) ||
+                                            !live_put_u32(mut out, dst + 8, b.to_u32()) {
+                                            fail CatalogError.Malformed { at: dst }
+                                        }
+                                    } else {
+                                        if !live_put_u32(mut out, dst, a.to_u32()) ||
+                                            !live_put_u32(mut out, dst + 4, b.to_u32()) ||
+                                            !live_put_u32(mut out, dst + 8, c.to_u32()) {
+                                            fail CatalogError.Malformed { at: dst }
+                                        }
+                                    }
+                                    written += 3
+                                }
+                                ti += 1
+                            }
+                            if written != tri_count * 3 { fail CatalogError.Malformed { at: part } }
+                            if !live_put_u32(mut out, dest_prim, shader_tag) ||
+                                !live_put_u32(mut out, dest_prim + 4, 0xffffffff) ||
+                                !live_put_u32(mut out, dest_prim + 8, 0xffffffff) ||
+                                !live_put_u32(mut out, dest_prim + 12, mut_cursor.index) ||
+                                !live_put_u32(mut out, dest_prim + 16, tri_count * 3) ||
+                                !live_put_u32(mut out, dest_prim + 20, mut_cursor.vert) ||
+                                !live_put_u32(mut out, dest_prim + 24, vc) ||
+                                !live_put_u32(mut out, dest_prim + 28, sky_id) {
+                                fail CatalogError.Malformed { at: dest_prim }
+                            }
+                        }
+                        mut_cursor.prim += 1
+                        mut_cursor.vert += vc
+                        mut_cursor.index += tri_count * 3
+                        pi += 1
+                    }
+                }
+            }
+        }
+        ri += 1
+    }
+    mut_cursor
+}
+
+fn live_env_sky_count(environment: [u8]) -> u32 fails { CatalogError } {
+    if environment.len() == 0 { return 0 }
+    if environment.len() < 48 || environment[0] != 67 || environment[1] != 69 ||
+        environment[2] != 78 || environment[3] != 86 ||
+        (word(environment, 4)?) != 2 {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    let count = word(environment, 24)?
+    if count > 256 || environment.len() < 48 + count.to_u64() * 8 {
+        fail CatalogError.Malformed { at: 24 }
+    }
+    count
+}
+
+fn live_write_prefix(bsp_geometry: [u8], info: GlbGeometry, plan: LivePlan,
+    layout: LiveLayout, mut out: [u8]) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    out[0] = 67; out[1] = 71; out[2] = 69; out[3] = 79
+    if !live_put_u32(mut out, 4, 2) ||
+        !live_put_u32(mut out, 8, layout.sections) ||
+        !live_put_u32(mut out, 12, plan.skin_start) { return false }
+    let s: u32 = 0
+    let cum_prim: u64 = 0
+    let cum_vert: u64 = 0
+    let cum_index: u64 = 0
+    while s < info.sections {
+        let old = 16 + s.to_u64() * 56
+        let new = 16 + s.to_u64() * 56
+        let p = word(bsp_geometry, old + 4)?.to_u64()
+        let v = word(bsp_geometry, old + 8)?.to_u64()
+        let ic = word(bsp_geometry, old + 12)?.to_u64()
+        if !live_copy(bsp_geometry, old, mut out, new, 24) ||
+            !live_put_u64(mut out, new + 24, layout.prim_base + cum_prim * 32) ||
+            !live_put_u64(mut out, new + 32, layout.vert_base + cum_vert * 56) ||
+            !live_put_u64(mut out, new + 40, layout.index_base + cum_index * 4) ||
+            !live_put_u64(mut out, new + 48, 0) { return false }
+        cum_prim += p
+        cum_vert += v
+        cum_index += ic
+        s += 1
+    }
+    if plan.model_prims != 0 {
+        let new = 16 + info.sections.to_u64() * 56
+        if !live_put_u32(mut out, new, 0xffffffff) ||
+            !live_put_u32(mut out, new + 4, plan.model_prims) ||
+            !live_put_u32(mut out, new + 8, plan.model_verts) ||
+            !live_put_u32(mut out, new + 12, plan.model_indices) ||
+            !live_put_u32(mut out, new + 16, plan.model_indices / 3) ||
+            !live_put_u32(mut out, new + 20, 0) ||
+            !live_put_u64(mut out, new + 24, layout.prim_base + cum_prim * 32) ||
+            !live_put_u64(mut out, new + 32, layout.vert_base + cum_vert * 56) ||
+            !live_put_u64(mut out, new + 40, layout.index_base + cum_index * 4) ||
+            !live_put_u64(mut out, new + 48, 0) { return false }
+    }
+    live_copy(bsp_geometry, info.prim_base, mut out, layout.prim_base, info.prims.to_u64() * 32) &&
+        live_copy(bsp_geometry, info.vert_base, mut out, layout.vert_base, info.vertices.to_u64() * 56) &&
+        live_copy(bsp_geometry, info.index_base, mut out, layout.index_base, info.indices.to_u64() * 4)
+}
+
+fn live_pass(tags: [u8], bsp_geometry: [u8], environment: [u8], mut out: [u8],
+    write: bool, probe: LivePlan) -> LivePlan fails { CatalogError, chupa.serialization.ReadError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 || !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count == 0 || tag_count > 65535 ||
+        tag_count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    let base = first - 36
+    let info = glb_geometry_info(bsp_geometry)?
+    let layout = if write { live_layout(info, probe) }
+        else { live_layout(info, LivePlan { model_prims: 0, model_verts: 0,
+            model_indices: 0, total_prims: info.prims, total_verts: info.vertices,
+            total_indices: info.indices, skin_start: 0, palette: 0,
+            bindings: 0, rigs: 0, total: 0 }) }
+    if write {
+        if layout.total != probe.total || out.len() < layout.total {
+            fail CatalogError.Malformed { at: 0 }
+        }
+        if !live_write_prefix(bsp_geometry, info, probe, layout, mut out)? {
+            fail CatalogError.Malformed { at: 0 }
+        }
+        if !live_put_u32(mut out, layout.palette_at - 4, probe.palette) ||
+            !live_put_u32(mut out, layout.bindings_at - 4, probe.bindings) ||
+            !live_put_u32(mut out, layout.rigs_at - 4, probe.rigs) {
+            fail CatalogError.Malformed { at: layout.palette_at - 4 }
+        }
+    }
+    let cursor = LiveCursor { prim: info.prims, vert: info.vertices, index: info.indices }
+    let mut_cursor = cursor
+    let bindings: u32 = 0
+    let rigs: u32 = 0
+    let palette: u32 = 0
+    let mut_bindings = bindings
+    let mut_rigs = rigs
+    let mut_palette = palette
+    let first_vehicle = 0
+    let mut_vehicle_start = first_vehicle
+    let mut_seen_vehicle = false
+    // Active sky models are local-space static mesh primitives with sky IDs.
+    let sky_count = live_env_sky_count(environment)?
+    let si: u32 = 0
+    while si < sky_count {
+        let at = 48 + si.to_u64() * 8
+        let sky_id = word(environment, at)?
+        let model_slot = word(environment, at + 4)?
+        let before = mut_cursor.prim
+        let next = live_model(tags, base, tag_count, model_slot, 0, false, sky_id,
+            layout.prim_base, layout.vert_base, layout.index_base, mut_cursor, mut out, write)?
+        mut_cursor = next
+        if mut_cursor.prim == before { fail CatalogError.Malformed { at: model_slot.to_u64() } }
+        si += 1
+    }
+    let scenario = enc_find_scenario(tags, base)?
+    let offsets: [u64; 4] = [528, 660, 684, 708]
+    let strides: [u64; 4] = [72, 64, 64, 88]
+    let b: u64 = 0
+    while b < 4 {
+        let off = offsets[b]
+        let stride = strides[b]
+        let (item_count, items) = env_block(tags, 0, tags.len(), base,
+            scenario + off, scenario + off + 4, stride)?
+        let (palette_count, palette) = env_block(tags, 0, tags.len(), base,
+            scenario + off + 12, scenario + off + 16, 48)?
+        if item_count != 0 {
+            if palette_count == 0 { fail CatalogError.Malformed { at: scenario + off + 12 } }
+            let oi: u32 = 0
+            while oi < item_count {
+                let item = items + oi.to_u64() * stride
+                let slot = world_s16(word16(tags, item)?)
+                let flags = word16(tags, item + 4)?
+                if slot >= 0 && (flags & 1) == 0 {
+                    if slot.to_u32() >= palette_count { fail CatalogError.Malformed { at: item } }
+                    let selected = word(tags, palette + slot.to_u64() * 48 + 12)? & 65535
+                    if selected != 65535 {
+                        let entry = 36 + selected.to_u64() * 32
+                        if selected >= tag_count || !world_class_placement(tags, entry) {
+                            fail CatalogError.Malformed { at: item }
+                        }
+                        let obj = bsp_resolve(tags, 0, tags.len(), base, word(tags, entry + 20)?, 56)?
+                        let model_slot = word(tags, obj + 52)? & 65535
+                        if model_slot != 65535 {
+                            if !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+                                fail CatalogError.Malformed { at: obj + 52 }
+                            }
+                            let before = mut_cursor
+                            let next = live_model(tags, base, tag_count, model_slot, 0, false, 0,
+                                layout.prim_base, layout.vert_base, layout.index_base,
+                                mut_cursor, mut out, write)?
+                            mut_cursor = next
+                            let count = mut_cursor.prim - before.prim
+                            if count == 0 { fail CatalogError.Malformed { at: model_slot.to_u64() } }
+                            if mut_bindings >= 256 { fail CatalogError.Malformed { at: mut_bindings.to_u64() } }
+                            if write && !live_put_triple(mut out,
+                                layout.bindings_at + mut_bindings.to_u64() * 12, true,
+                                selected, before.prim, count) {
+                                fail CatalogError.Malformed { at: layout.bindings_at }
+                            }
+                            mut_bindings += 1
+                        }
+                    }
+                }
+                oi += 1
+            }
+        }
+        b += 1
+    }
+    // Rigid equipment/power-up definitions reserve eight slots each.
+    let t: u32 = 0
+    while t < tag_count {
+        let entry = 36 + t.to_u64() * 32
+        if class_at(tags, entry, 112, 105, 113, 101) {
+            let root = bsp_resolve(tags, 0, tags.len(), base, word(tags, entry + 20)?, 778)?
+            let effect = word16(tags, root + 776)?.to_u32()
+            if effect >= 1 && effect <= 5 {
+                let model_slot = word(tags, root + 52)? & 65535
+                if model_slot != 65535 {
+                    if !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+                        fail CatalogError.Malformed { at: root + 52 }
+                    }
+                    let copy: u32 = 0
+                    while copy < 8 {
+                        let before = mut_cursor
+                        let next = live_model(tags, base, tag_count, model_slot, 0, false, 0,
+                            layout.prim_base, layout.vert_base, layout.index_base,
+                            mut_cursor, mut out, write)?
+                        mut_cursor = next
+                        let count = mut_cursor.prim - before.prim
+                        if count == 0 { fail CatalogError.Malformed { at: model_slot.to_u64() } }
+                        if mut_bindings >= 256 { fail CatalogError.Malformed { at: mut_bindings.to_u64() } }
+                        if write && !live_put_triple(mut out,
+                            layout.bindings_at + mut_bindings.to_u64() * 12, true,
+                            t, before.prim, count) {
+                            fail CatalogError.Malformed { at: layout.bindings_at }
+                        }
+                        mut_bindings += 1
+                        copy += 1
+                    }
+                }
+            }
+        }
+        t += 1
+    }
+    // Skinned vehicle definitions form the suffix of the geometry.
+    let t: u32 = 0
+    while t < tag_count {
+        let entry = 36 + t.to_u64() * 32
+        if class_at(tags, entry, 105, 104, 101, 118) {
+            let root = bsp_resolve(tags, 0, tags.len(), base, word(tags, entry + 20)?, 56)?
+            let model_slot = word(tags, root + 52)? & 65535
+            if model_slot != 65535 {
+                if !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+                    fail CatalogError.Malformed { at: root + 52 }
+                }
+                let model_entry = 36 + model_slot.to_u64() * 32
+                let model_root = bsp_resolve(tags, 0, tags.len(), base,
+                    word(tags, model_entry + 20)?, 232)?
+                let joint_count = word(tags, model_root + 184)?
+                if joint_count == 0 || joint_count > 60 || mut_palette + joint_count > 60 {
+                    fail CatalogError.Malformed { at: model_root + 184 }
+                }
+                if !mut_seen_vehicle {
+                    mut_vehicle_start = mut_cursor.prim
+                    mut_seen_vehicle = true
+                }
+                let sec = EnvSection { section: 0, size: 0, magic: 0, root: 0,
+                    nodes: 0, node_count: 0, planes: 0, plane_count: 0,
+                    leaves: 0, leaf_count: 0, clusters: 0, cluster_count: 0,
+                    tags_base: base, scenario: 0, skies: 0, sky_count: 0 }
+                if !live_write_palette(tags, sec, model_root, mut_palette,
+                    layout.palette_at, mut out, write)? {
+                    fail CatalogError.Malformed { at: model_root + 184 }
+                }
+                if mut_rigs >= 256 { fail CatalogError.Malformed { at: mut_rigs.to_u64() } }
+                if write && !live_put_triple(mut out,
+                    layout.rigs_at + mut_rigs.to_u64() * 12, true,
+                    t, mut_palette, joint_count) {
+                    fail CatalogError.Malformed { at: layout.rigs_at }
+                }
+                let base_joint = mut_palette
+                mut_palette += joint_count
+                mut_rigs += 1
+                let copy: u32 = 0
+                while copy < 8 {
+                    let before = mut_cursor
+                    let next = live_model(tags, base, tag_count, model_slot, base_joint, true, 0,
+                        layout.prim_base, layout.vert_base, layout.index_base,
+                        mut_cursor, mut out, write)?
+                    mut_cursor = next
+                    let count = mut_cursor.prim - before.prim
+                    if count == 0 { fail CatalogError.Malformed { at: model_slot.to_u64() } }
+                    if mut_bindings >= 256 { fail CatalogError.Malformed { at: mut_bindings.to_u64() } }
+                    if write && !live_put_triple(mut out,
+                        layout.bindings_at + mut_bindings.to_u64() * 12, true,
+                        t, before.prim, count) {
+                        fail CatalogError.Malformed { at: layout.bindings_at }
+                    }
+                    mut_bindings += 1
+                    copy += 1
+                }
+            }
+        }
+        t += 1
+    }
+    let skin_start = if mut_seen_vehicle { mut_vehicle_start } else { mut_cursor.prim }
+    let plan = LivePlan { model_prims: mut_cursor.prim - info.prims,
+        model_verts: mut_cursor.vert - info.vertices,
+        model_indices: mut_cursor.index - info.indices,
+        total_prims: mut_cursor.prim, total_verts: mut_cursor.vert,
+        total_indices: mut_cursor.index, skin_start: skin_start,
+        palette: mut_palette, bindings: mut_bindings, rigs: mut_rigs, total: 0 }
+    if write &&
+        (plan.model_prims != probe.model_prims || plan.model_verts != probe.model_verts ||
+         plan.model_indices != probe.model_indices || plan.skin_start != probe.skin_start ||
+         plan.palette != probe.palette || plan.bindings != probe.bindings ||
+         plan.rigs != probe.rigs) {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    if write {
+        if plan.palette > 60 || plan.bindings > 256 || plan.rigs > 256 ||
+            (plan.skin_start.to_u64() < plan.total_prims.to_u64() && plan.palette == 0) {
+            fail CatalogError.Malformed { at: 0 }
+        }
+    }
+    plan
+}
+
+@export("chupa_blood_halo_world_live_geometry")
+pub fn ffi_world_live_geometry(tags: [u8], bsp_geometry: [u8], environment: [u8],
+    mut out: [u8]) -> u64 {
+    world_live_geometry(tags, bsp_geometry, environment, mut out)
+}
+
+pub fn world_live_geometry(tags: [u8], bsp_geometry: [u8], environment: [u8],
+    mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+        let zero = LivePlan { model_prims: 0, model_verts: 0, model_indices: 0,
+            total_prims: 0, total_verts: 0, total_indices: 0, skin_start: 0,
+            palette: 0, bindings: 0, rigs: 0, total: 0 }
+        let probe = try { live_pass(tags, bsp_geometry, environment, mut empty, false, zero)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        let info = try { glb_geometry_info(bsp_geometry)? } catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        let layout = live_layout(info, probe)
+        if layout.total > 0x40000000 { return 0 }
+        if out.len() < layout.total { return layout.total }
+        let plan = probe
+        let plan2 = LivePlan { model_prims: plan.model_prims, model_verts: plan.model_verts,
+            model_indices: plan.model_indices, total_prims: plan.total_prims,
+            total_verts: plan.total_verts, total_indices: plan.total_indices,
+            skin_start: plan.skin_start, palette: plan.palette,
+            bindings: plan.bindings, rigs: plan.rigs, total: layout.total }
+        let written = try { live_pass(tags, bsp_geometry, environment, mut out, true, plan2)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        if written.model_prims != plan.model_prims || written.model_verts != plan.model_verts ||
+            written.model_indices != plan.model_indices || written.skin_start != plan.skin_start ||
+            written.palette != plan.palette || written.bindings != plan.bindings ||
+            written.rigs != plan.rigs || written.total_prims != plan.total_prims ||
+            written.total_verts != plan.total_verts || written.total_indices != plan.total_indices {
+            return 0
+        }
+        layout.total
+}

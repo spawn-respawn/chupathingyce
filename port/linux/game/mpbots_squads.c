@@ -95,24 +95,24 @@ this at least, and near enough to wait for within this; a life's holding */
 
 struct mpbots_callout
 {
-	long team;
-	long caller;
-	long enemy_player_index;
+	int32_t team;
+	int32_t caller;
+	int32_t enemy_player_index;
 	real_point3d point;
-	long surface_index;
-	long tick;
+	int32_t surface_index;
+	int32_t tick;
 };
 
 static struct
 {
 	struct mpbots_callout callouts[MPBOTS_SQUAD_CALLOUTS];
-	long next;
+	int32_t next;
 	/* debug.txt's squads line */
-	long squads;
-	long callouts_made;
-	long helps;
-	long follows;
-	long paces;
+	int32_t squads;
+	int32_t callouts_made;
+	int32_t helps;
+	int32_t follows;
+	int32_t paces;
 } mpbots_squads;
 
 /* ---------- small helpers */
@@ -142,7 +142,7 @@ static real mpbots_squads_distance2d(real_point3d const *a, real_point3d const *
 	return (real)sqrt(dx * dx + dy * dy);
 }
 
-static struct mpbots_tactics_bot *mpbots_squads_bot(long bot_index)
+static struct mpbots_tactics_bot *mpbots_squads_bot(int32_t bot_index)
 {
 	return bot_index >= 0 && bot_index < MPBOTS_MAXIMUM ? &mpbots_tactics_bots[bot_index] : NULL;
 }
@@ -173,7 +173,7 @@ void mpbots_squads_reset(void)
 	csmemset(&mpbots_squads, 0, sizeof(mpbots_squads));
 }
 
-short mpbots_squads_squad_for(short rank, long attackers)
+short mpbots_squads_squad_for(short rank, int32_t attackers)
 {
 	short squad = (short)(rank / 2);
 
@@ -185,8 +185,8 @@ short mpbots_squads_squad_for(short rank, long attackers)
 void mpbots_squads_assign(void)
 {
 	boolean enabled = mpbots_squads_enabled();
-	long attackers[MPBOTS_SQUAD_TEAMS];
-	long index, other;
+	int32_t attackers[MPBOTS_SQUAD_TEAMS];
+	int32_t index, other;
 
 	csmemset(attackers, 0, sizeof(attackers));
 	for (index = 0; index < MPBOTS_MAXIMUM; index++)
@@ -219,7 +219,7 @@ void mpbots_squads_assign(void)
 	for (index = 0; index < MPBOTS_MAXIMUM; index++)
 	{
 		struct mpbots_tactics_bot *state = &mpbots_tactics_bots[index];
-		long leader = index;
+		int32_t leader = index;
 
 		if (state->squad == NONE)
 			continue;
@@ -250,7 +250,7 @@ void mpbots_squads_assign(void)
 	}
 }
 
-void mpbots_squads_bot_dead(long bot_index)
+void mpbots_squads_bot_dead(int32_t bot_index)
 {
 	struct mpbots_tactics_bot *state = mpbots_squads_bot(bot_index);
 
@@ -262,22 +262,22 @@ void mpbots_squads_bot_dead(long bot_index)
 	state->pace_ticks = 0;
 }
 
-void mpbots_squads_report(long now)
+void mpbots_squads_report(int32_t now)
 {
 	if (!mpbots_squads_enabled())
 		return;
-	platform_log("mpbots: squads at tick %ld: %ld squads; callouts %ld, gone to help %ld, followed the leader %ld, "
-		"held for the partner %ld", now, mpbots_squads.squads, mpbots_squads.callouts_made, mpbots_squads.helps,
+	platform_log("mpbots: squads at tick %d: %d squads; callouts %d, gone to help %d, followed the leader %d, "
+		"held for the partner %d", now, mpbots_squads.squads, mpbots_squads.callouts_made, mpbots_squads.helps,
 		mpbots_squads.follows, mpbots_squads.paces);
 }
 
 /* ---------- what mpbots.c tells */
 
-void mpbots_squads_callout(long bot_index, long enemy_player_index, real_point3d const *point, long surface_index)
+void mpbots_squads_callout(int32_t bot_index, int32_t enemy_player_index, real_point3d const *point, int32_t surface_index)
 {
 	struct mpbots_tactics_bot *state = mpbots_squads_bot(bot_index);
-	long now = game_time_get();
-	long index, slot = NONE;
+	int32_t now = game_time_get();
+	int32_t index, slot = NONE;
 
 	if (!state || state->team == NONE || surface_index == NONE || !mpbots_squads_enabled() ||
 		now - state->callout_tick < MPBOTS_CALLOUT_EVERY_TICKS)
@@ -307,11 +307,11 @@ void mpbots_squads_callout(long bot_index, long enemy_player_index, real_point3d
 	mpbots_squads.callouts[slot].tick = now;
 }
 
-boolean mpbots_squads_focus(long bot_index, long enemy_player_index)
+boolean mpbots_squads_focus(int32_t bot_index, int32_t enemy_player_index)
 {
 	struct mpbots_tactics_bot *state = mpbots_squads_bot(bot_index);
-	long now = game_time_get();
-	long index;
+	int32_t now = game_time_get();
+	int32_t index;
 
 	if (!state || state->team == NONE || enemy_player_index == NONE || !mpbots_squads_enabled())
 		return FALSE;
@@ -328,11 +328,11 @@ boolean mpbots_squads_focus(long bot_index, long enemy_player_index)
 	return FALSE;
 }
 
-boolean mpbots_squads_help_goal(long bot_index, real_point3d const *position, real_point3d *goal, long *surface_index)
+boolean mpbots_squads_help_goal(int32_t bot_index, real_point3d const *position, real_point3d *goal, int32_t *surface_index)
 {
 	struct mpbots_tactics_bot *state = mpbots_squads_bot(bot_index);
-	long now = game_time_get();
-	long index, best = NONE;
+	int32_t now = game_time_get();
+	int32_t index, best = NONE;
 
 	/* (a roamer alone: an attacker drawn off its objective took fewer
 	flags, the file's head) */
@@ -372,8 +372,8 @@ boolean mpbots_squads_help_goal(long bot_index, real_point3d const *position, re
 	return TRUE;
 }
 
-boolean mpbots_squads_follow_goal(long bot_index, real_point3d const *position, real_point3d *goal,
-	long *surface_index)
+boolean mpbots_squads_follow_goal(int32_t bot_index, real_point3d const *position, real_point3d *goal,
+	int32_t *surface_index)
 {
 	struct mpbots_tactics_bot *state = mpbots_squads_bot(bot_index);
 	struct mpbots_tactics_bot *leader;
@@ -395,7 +395,7 @@ boolean mpbots_squads_follow_goal(long bot_index, real_point3d const *position, 
 		mpbots_squads_distance2d(&state->follow_point, &leader_position) > MPBOTS_FOLLOW_MOVED)
 	{
 		real_point3d ground;
-		long surface = mpbots_routes_ground(&leader_position, &ground);
+		int32_t surface = mpbots_routes_ground(&leader_position, &ground);
 
 		if (surface == NONE)
 			return FALSE;
@@ -413,7 +413,7 @@ boolean mpbots_squads_escorts_limited(void)
 	return mpbots_squads_on();
 }
 
-boolean mpbots_squads_partner_of(long bot_index, long player_index)
+boolean mpbots_squads_partner_of(int32_t bot_index, int32_t player_index)
 {
 	struct mpbots_tactics_bot *state = mpbots_squads_bot(bot_index);
 	struct mpbots_tactics_bot *partner;
@@ -428,14 +428,14 @@ boolean mpbots_squads_partner_of(long bot_index, long player_index)
 partner (alive, on foot, further from the enemy stand than it, near enough
 to come up in a few seconds), holds where it is until the partner is with
 it, MPBOTS_PACE_TICKS a life at most, and never once in the enemy base */
-boolean mpbots_squads_pace_goal(long bot_index, real_point3d const *position, real_point3d const *objective,
-	real_point3d *goal, long *surface_index)
+boolean mpbots_squads_pace_goal(int32_t bot_index, real_point3d const *position, real_point3d const *objective,
+	real_point3d *goal, int32_t *surface_index)
 {
 	struct mpbots_tactics_bot *state = mpbots_squads_bot(bot_index);
 	struct mpbots_tactics_bot *partner;
 	real_point3d enemy, partner_position;
 	real mine, theirs, apart;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!state || state->squad == NONE || state->partner == NONE || state->role != _mpbots_role_attacker ||
 		!mpbots_squads_enabled() || mpbots_tactics_game() != game_engine_ctf || state->team < 0 || state->team > 1 ||

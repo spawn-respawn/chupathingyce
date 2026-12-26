@@ -43,7 +43,7 @@ struct content_library_game const *content_library_game_get(int index)
 	return index >= 0 && index < CONTENT_LIBRARY_GAME_COUNT ? &content_library_games[index] : NULL;
 }
 
-int content_library_loader_for_header(unsigned char const *header, unsigned long size, int *game_index)
+int content_library_loader_for_header(unsigned char const *header, uint32_t size, int *game_index)
 {
 	struct content_map_info info;
 	int index;
@@ -162,8 +162,8 @@ int mcc_content_name_stem(char const *name, char *stem)
 	char const *last = name;
 	char const *cursor;
 	struct mcc_content_map const *map;
-	unsigned long prefix_length = sizeof(MCC_CONTENT_NAME_PREFIX) - 1;
-	unsigned long index;
+	uint32_t prefix_length = sizeof(MCC_CONTENT_NAME_PREFIX) - 1;
+	uint32_t index;
 
 	stem[0] = 0;
 	if (!name)
@@ -249,7 +249,7 @@ int mcc_content_menu_source_choose(char const *setting, int xbox_ui, int mcc_ui,
 	return source;
 }
 
-int mcc_content_map_path(char const *stem, char *path, unsigned long path_size)
+int mcc_content_map_path(char const *stem, char *path, uint32_t path_size)
 {
 	struct mcc_content_map const *map = mcc_content_map_find(stem);
 	int written;
@@ -257,12 +257,12 @@ int mcc_content_map_path(char const *stem, char *path, unsigned long path_size)
 	if (menu_stem(stem) && path && path_size)
 	{
 		written = snprintf(path, path_size, "%sui.map", MCC_CONTENT_MAPS_DIRECTORY);
-		return written > 0 && (unsigned long)written < path_size;
+		return written > 0 && (uint32_t)written < path_size;
 	}
 	if (!map || !path || !path_size)
 		return 0;
 	written = snprintf(path, path_size, "%s%s.map", MCC_CONTENT_MAPS_DIRECTORY, map->stem);
-	return written > 0 && (unsigned long)written < path_size;
+	return written > 0 && (uint32_t)written < path_size;
 }
 
 char const *mcc_content_title(char const *stem)

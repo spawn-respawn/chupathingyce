@@ -19,6 +19,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef MENU_TEXT_FIT_H
 #define MENU_TEXT_FIT_H
+#include <stdint.h>
 
 #include <stddef.h>
 
@@ -30,7 +31,7 @@ enum
 
 /* the width of the first `length` characters of `text` drawn in the box's
 font (its cursor's end or its ink's right edge, whichever is further) */
-typedef long (*menu_text_measure)(void *context, const wchar_t *text, long length);
+typedef int32_t (*menu_text_measure)(void *context, const wchar_t *text, int32_t length);
 
 /* `text` (a buffer of `size` characters) fitted in place to lines less than
 `width` wide, as the game's text boxes break them: at spaces, with the
@@ -39,6 +40,6 @@ cut where it stops fitting with "..." after it, and the rest of its
 paragraph left out. When `lines` is more than 0, lines past that many are
 left out and the last kept ends with "...". Runs of spaces become one, and
 a line's leading spaces go. Returns 1 when the text changed. */
-int menu_text_fit(wchar_t *text, long size, long width, long lines, menu_text_measure measure, void *context);
+int menu_text_fit(wchar_t *text, int32_t size, int32_t width, int32_t lines, menu_text_measure measure, void *context);
 
 #endif

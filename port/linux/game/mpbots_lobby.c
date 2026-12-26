@@ -67,7 +67,7 @@ void network_event(char *format, ...);
 
 void platform_log(char const *format, ...);
 int config_boolean(char const *name);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 #ifdef HALO_GAME_BROWSER
 /* (p2p.c's) this copy hosts an internet game anyone may join */
 int p2p_hosting_public_game(void);
@@ -96,19 +96,19 @@ static struct
 	/* the server the bots were added to (a new one: none of them) */
 	struct network_game_server *server;
 	/* the most bots, as last logged (NONE: never) */
-	long said;
+	int32_t said;
 	/* why a hosted game takes none, as last logged */
 	char const *refused;
 	/* when a bot last joined or left a game under way */
-	unsigned long changed_time;
+	uint32_t changed_time;
 } mpbots_lobby = { NULL, NONE, NULL, 0 };
 
 /* the bots in the game: each bot's slot of the game's players (NONE: not
 in it yet, its player queued to join the game in progress), and how many
 (those queued too); bots whose virtual machine is gone are forgotten */
-static long mpbots_lobby_slots(struct network_game *game, long *slot_of_bot)
+static int32_t mpbots_lobby_slots(struct network_game *game, int32_t *slot_of_bot)
 {
-	long bot_index, slot, count = 0;
+	int32_t bot_index, slot, count = 0;
 
 	for (bot_index = 0; bot_index < MPBOTS_MAXIMUM; bot_index++)
 	{
@@ -131,9 +131,9 @@ static long mpbots_lobby_slots(struct network_game *game, long *slot_of_bot)
 }
 
 /* the players of each team, and of them the bots; the people */
-static long mpbots_lobby_counts(struct network_game *game, long *team_counts, long *bot_team_counts, long *human_team)
+static int32_t mpbots_lobby_counts(struct network_game *game, int32_t *team_counts, int32_t *bot_team_counts, int32_t *human_team)
 {
-	long slot, people = 0;
+	int32_t slot, people = 0;
 
 	team_counts[0] = team_counts[1] = 0;
 	bot_team_counts[0] = bot_team_counts[1] = 0;
@@ -207,11 +207,11 @@ char const *mpbots_lobby_refusal(void)
 	return NULL;
 }
 
-long mpbots_lobby_bot_players(void)
+int32_t mpbots_lobby_bot_players(void)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
-	long slot, bots = 0;
+	int32_t slot, bots = 0;
 
 	if (!game)
 		return 0;
@@ -228,23 +228,23 @@ long mpbots_lobby_bot_players(void)
 /* the players and machines a hosted game has room for now, past those in
 it (each bot is a machine and a player): its own limit, the most its
 machines take (an Xbox's), and the slots */
-static long mpbots_lobby_room(struct network_game *game)
+static int32_t mpbots_lobby_room(struct network_game *game)
 {
-	long players = MIN((long)game->maximum_players, (long)HALO_PORT_MAXIMUM_NETWORK_PLAYERS);
-	long room;
+	int32_t players = MIN((int32_t)game->maximum_players, (int32_t)HALO_PORT_MAXIMUM_NETWORK_PLAYERS);
+	int32_t room;
 
 #ifdef HALO_GAME_BROWSER
-	players = MIN(players, (long)delta_peer_host_player_limit());
+	players = MIN(players, (int32_t)delta_peer_host_player_limit());
 #endif
 	room = players - game->player_count;
-	room = MIN(room, (long)HALO_PORT_MAXIMUM_NETWORK_MACHINES - game->machine_count);
+	room = MIN(room, (int32_t)HALO_PORT_MAXIMUM_NETWORK_MACHINES - game->machine_count);
 	return MAX(room, 0);
 }
 
 /* the most bots the game takes now (0: none) */
-static long mpbots_lobby_wanted(struct network_game_server *server, struct network_game *game, long people, long bots)
+static int32_t mpbots_lobby_wanted(struct network_game_server *server, struct network_game *game, int32_t people, int32_t bots)
 {
-	long wanted = 0;
+	int32_t wanted = 0;
 	char const *refused = mpbots_lobby_refusal();
 	boolean dedicated = mpbots_lobby_dedicated();
 
@@ -268,7 +268,7 @@ static long mpbots_lobby_wanted(struct network_game_server *server, struct netwo
 	if (wanted != mpbots_lobby.said)
 	{
 		mpbots_lobby.said = wanted;
-		platform_log("mpbots: %ld wanted in this %s game", wanted, network_game_is_splitscreen_local() ? "local" :
+		platform_log("mpbots: %d wanted in this %s game", wanted, network_game_is_splitscreen_local() ? "local" :
 			dedicated ? "dedicated server's" : "hosted");
 	}
 	return PIN(wanted, 0, MPBOTS_MAXIMUM);
@@ -276,10 +276,10 @@ static long mpbots_lobby_wanted(struct network_game_server *server, struct netwo
 
 /* bot number `bot_index` into the game: its virtual machine and player, on
 `team_index` (NONE: the server's choice); FALSE if it found no room */
-static boolean mpbots_lobby_join(struct network_game_server *server, long bot_index, long team_index)
+static boolean mpbots_lobby_join(struct network_game_server *server, int32_t bot_index, int32_t team_index)
 {
 	struct network_player joining;
-	long machine_index;
+	int32_t machine_index;
 
 	mpbots_network_player(bot_index, &joining);
 	machine_index = network_game_server_port_add_virtual_machine(joining.name, 0);
@@ -296,7 +296,7 @@ static boolean mpbots_lobby_join(struct network_game_server *server, long bot_in
 	if (team_index != NONE && network_game_server_lobby_is_open(server))
 	{
 		struct network_game *game = network_game_server_get_game(server);
-		long slot;
+		int32_t slot;
 
 		for (slot = 0; slot < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; slot++)
 		{
@@ -310,28 +310,28 @@ static boolean mpbots_lobby_join(struct network_game_server *server, long bot_in
 			}
 		}
 	}
-	network_event("mpbots: bot %ld joined (machine #%ld, team %ld)", bot_index + 1, machine_index, team_index);
+	network_event("mpbots: bot %d joined (machine #%d, team %d)", bot_index + 1, machine_index, team_index);
 	return TRUE;
 }
 
 /* the bot leaves (its virtual machine and player: every machine told) */
-static void mpbots_lobby_leave(long bot_index, char const *why)
+static void mpbots_lobby_leave(int32_t bot_index, char const *why)
 {
-	long machine_index = mpbots_machine(bot_index);
+	int32_t machine_index = mpbots_machine(bot_index);
 
 	if (machine_index != NONE)
 		network_game_server_port_remove_virtual_machine(machine_index);
 	mpbots_set_machine(bot_index, NONE);
-	network_event("mpbots: bot %ld left (%s)", bot_index + 1, why);
+	network_event("mpbots: bot %d left (%s)", bot_index + 1, why);
 }
 
 void mpbots_lobby_update(void)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game;
-	long slot_of_bot[MPBOTS_MAXIMUM];
-	long team_counts[NUMBER_OF_MULTIPLAYER_TEAMS], bot_team_counts[NUMBER_OF_MULTIPLAYER_TEAMS];
-	long human_team, people, bots, wanted, bot_index;
+	int32_t slot_of_bot[MPBOTS_MAXIMUM];
+	int32_t team_counts[NUMBER_OF_MULTIPLAYER_TEAMS], bot_team_counts[NUMBER_OF_MULTIPLAYER_TEAMS];
+	int32_t human_team, people, bots, wanted, bot_index;
 	boolean teams, ingame;
 	word state;
 
@@ -367,8 +367,8 @@ void mpbots_lobby_update(void)
 	/* those not wanted leave: of the larger team in a team game, else the last */
 	while (bots > wanted)
 	{
-		long leaving = NONE;
-		long larger = team_counts[1] > team_counts[0] ? 1 : 0;
+		int32_t leaving = NONE;
+		int32_t larger = team_counts[1] > team_counts[0] ? 1 : 0;
 
 		for (bot_index = MPBOTS_MAXIMUM - 1; bot_index >= 0 && leaving == NONE; bot_index--)
 		{
@@ -397,14 +397,14 @@ void mpbots_lobby_update(void)
 	if (teams && !ingame)
 	{
 		boolean changed = FALSE;
-		long counts[NUMBER_OF_MULTIPLAYER_TEAMS];
+		int32_t counts[NUMBER_OF_MULTIPLAYER_TEAMS];
 
 		counts[0] = team_counts[0] - bot_team_counts[0];
 		counts[1] = team_counts[1] - bot_team_counts[1];
 		for (bot_index = 0; bot_index < MPBOTS_MAXIMUM; bot_index++)
 		{
 			struct network_player *player;
-			long team_index;
+			int32_t team_index;
 
 			if (slot_of_bot[bot_index] == NONE)
 				continue;
@@ -427,7 +427,7 @@ void mpbots_lobby_update(void)
 	/* one more joins, if wanted */
 	if (bots < wanted)
 	{
-		long team_index = NONE;
+		int32_t team_index = NONE;
 
 		if (teams)
 		{

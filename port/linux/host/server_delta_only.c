@@ -40,8 +40,8 @@ int delta_peer_game_machine_session(int machine_index);
 /* (chat.c's: a server line to one machine; network_distributed.c's: the
 host's notice to one machine, which OpenCE shows in its chat) */
 int chat_host_notice(int machine_index, char const *text);
-void distributed_send_notice_to_machine(long machine_index, char const *text);
-unsigned long system_milliseconds(void);
+void distributed_send_notice_to_machine(int32_t machine_index, char const *text);
+uint32_t system_milliseconds(void);
 void platform_log(const char *format, ...);
 
 enum
@@ -52,7 +52,7 @@ enum
 static struct
 {
 	boolean on;
-	unsigned long last_update;
+	uint32_t last_update;
 	struct delta_only rules;
 } server_delta_only_globals;
 
@@ -80,8 +80,8 @@ void server_delta_only_update(void)
 	static boolean spawned[DELTA_ONLY_MACHINES];
 	struct network_game_server *server;
 	struct network_game *game;
-	unsigned long now;
-	long index;
+	uint32_t now;
+	int32_t index;
 
 	if (!server_delta_only_globals.on)
 		return;
@@ -97,7 +97,7 @@ void server_delta_only_update(void)
 	{
 		for (index = 0; index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
 		{
-			long machine = game->players[index].machine_index;
+			int32_t machine = game->players[index].machine_index;
 
 			if (network_player_is_valid(&game->players[index]) && machine >= 0 && machine < DELTA_ONLY_MACHINES)
 				present[machine] = TRUE;
@@ -131,19 +131,19 @@ void server_delta_only_update(void)
 			{
 				distributed_send_notice_to_machine(index, delta_only_text);
 				delta_only_told(&server_delta_only_globals.rules, (int)index, now);
-				platform_log("delta only: machine %ld has no Delta: told, dropped in a few seconds", index);
+				platform_log("delta only: machine %d has no Delta: told, dropped in a few seconds", index);
 			}
 			else if (!game_in_progress() && chat_host_notice((int)index, delta_only_text))
 			{
 				delta_only_told(&server_delta_only_globals.rules, (int)index, now);
-				platform_log("delta only: machine %ld has no Delta: told in the lobby, dropped in a few seconds",
+				platform_log("delta only: machine %d has no Delta: told in the lobby, dropped in a few seconds",
 					index);
 			}
 			break;
 		case _delta_only_drop:
 			delta_only_dropped(&server_delta_only_globals.rules, (int)index, now);
 			if (network_game_server_drop_machine(index, _rejection_code_game_is_closed))
-				platform_log("delta only: machine %ld dropped (no Delta)", index);
+				platform_log("delta only: machine %d dropped (no Delta)", index);
 			break;
 		default:
 			break;

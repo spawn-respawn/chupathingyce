@@ -158,7 +158,7 @@ symbols in this file:
 #include "rasterizer/rasterizer_lights.h"
 #include "rasterizer/rasterizer_memory_pool.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
-#include "shaders/shader_definitions.h"
+#include "shaders/shader_environment_definition.h"
 #include "shaders/shaders.h"
 
 #include <xtl.h>
@@ -168,6 +168,10 @@ symbols in this file:
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
 #include "rasterizer_xbox_draw_primitives.h"
 #include "rasterizer_xbox_internal.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#include "metal_bsp_opaque.h"
+#endif
 
 #include "plasma_lighting.h" /* port: port/linux/game/plasma_falloff.c */
 #include "opensauce_shader_extensions.h" /* port: port/linux/game/opensauce_shader_extensions.c */
@@ -187,20 +191,6 @@ enum
 	_rasterizer_drawing_mode_diffuse_texture_times_bump_edge,
 	_rasterizer_drawing_mode_vectors,
 	NUMBER_OF_RASTERIZER_DRAWING_MODES,
-};
-
-enum
-{
-	_shader_environment_alpha_tested_bit = 0,
-	_shader_environment_bump_map_is_specular_mask_bit,
-	_shader_environment_true_atmospheric_fog_bit,
-};
-
-enum
-{
-	_shader_environment_specular_overbright_bit = 0,
-	_shader_environment_specular_extra_shiny_bit,
-	_shader_environment_specular_lightmap_bit,
 };
 
 enum
@@ -236,28 +226,6 @@ enum
 {
 	_rasterizer_vertex_shader_environment_reflection = 42,
 	_rasterizer_vertex_shader_environment_reflection_mirror = 51,
-};
-
-enum
-{
-	_shader_environment_diffuse_rescale_detail_maps_bit = 0,
-	_shader_environment_diffuse_rescale_bump_map_bit,
-};
-
-enum
-{
-	_shader_environment_type_normal = 0,
-	_shader_environment_type_blended,
-	_shader_environment_type_blended_base_specular,
-	NUMBER_OF_SHADER_ENVIRONMENT_TYPES,
-};
-
-enum
-{
-	_detail_map_function_double_biased_multiply = 0,
-	_detail_map_function_multiply,
-	_detail_map_function_double_biased_add,
-	NUMBER_OF_DETAIL_MAP_FUNCTIONS,
 };
 
 enum
@@ -298,20 +266,20 @@ struct bitmap_data;
 #ifndef HALO_64BIT
 struct transparent_geometry_group
 {
-	unsigned long geometry_flags;
-	long object_index;
-	long source_object_index;
+	uint32_t geometry_flags;
+	int32_t object_index;
+	int32_t source_object_index;
 	struct shader const *shader;
 	short shader_permutation_index;
 	short pad12;
 	short effect_type;
 	byte reserved16[0x26];
 	real_vector2d model_base_map_scale;
-	long dynamic_triangle_buffer_index;
-	long triangle_buffer_index;
-	long first_triangle_index;
-	long triangle_count;
-	long dynamic_vertex_buffer_index;
+	int32_t dynamic_triangle_buffer_index;
+	int32_t triangle_buffer_index;
+	int32_t first_triangle_index;
+	int32_t triangle_count;
+	int32_t dynamic_vertex_buffer_index;
 	struct vertex_buffer const *vertex_buffers;
 	struct bitmap_data const *lightmap;
 	void const *node_matrices;
@@ -322,10 +290,10 @@ struct transparent_geometry_group
 	real z_sort;
 	real_point3d centroid;
 	real_plane3d plane;
-	long sorted_index;
+	int32_t sorted_index;
 	short previous_group_presorted_index;
 	short next_group_presorted_index;
-	long active_camouflage_transparent_source_object_index;
+	int32_t active_camouflage_transparent_source_object_index;
 	byte reserved9C;
 	boolean cortana_hack;
 	byte reserved9E[2];
@@ -353,7 +321,7 @@ struct point_light_geometry_parameters
 	real runtime_cosine_cutoff_angle;
 	real specular_radius_multiplier;
 	real runtime_sine_cutoff_angle;
-	long unused[2];
+	int32_t unused[2];
 };
 
 struct point_light_gel_parameters
@@ -372,125 +340,21 @@ struct point_light_gel_parameters
 	word pad3;
 	short pitch_function;
 	real pitch_period;
-	long unused[2];
+	int32_t unused[2];
 };
 
 struct point_light_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct point_light_geometry_parameters geometry;
 	byte reserved34[0x30];
 	struct point_light_gel_parameters gel;
 };
 
-struct shader_environment_diffuse_properties
-{
-	word flags;
-	short pad02;
-	byte reserved04[0x18];
-	struct tag_reference base_map;
-	byte reserved2C[0x18];
-	short detail_map_function;
-	short pad46;
-	real primary_detail_map_scale;
-	struct tag_reference primary_detail_map;
-	real secondary_detail_map_scale;
-	struct tag_reference secondary_detail_map;
-	byte reserved70[0x18];
-	short micro_detail_map_function;
-	short pad8A;
-	real micro_detail_map_scale;
-	struct tag_reference micro_detail_map;
-	real_rgb_color material_color;
-	byte reservedAC[0xC];
-	real bump_map_scale;
-	struct tag_reference bump_map;
-	real_vector2d runtime_bump_map_scale;
-	byte reservedD4[0x40];
-};
-
-struct shader_environment_self_illumination_properties
-{
-	word flags;
-	short pad02;
-	byte reserved04[0x18];
-	real_rgb_color primary_on_color;
-	real_rgb_color primary_off_color;
-	short primary_animation_function;
-	short pad36;
-	real primary_animation_period;
-	real primary_animation_phase;
-	byte reserved40[0x18];
-	real_rgb_color secondary_on_color;
-	real_rgb_color secondary_off_color;
-	short secondary_animation_function;
-	short pad72;
-	real secondary_animation_period;
-	real secondary_animation_phase;
-	byte reserved7C[0x18];
-	real_rgb_color plasma_on_color;
-	real_rgb_color plasma_off_color;
-	short plasma_animation_function;
-	short padAE;
-	real plasma_animation_period;
-	real plasma_animation_phase;
-	byte reservedB8[0x18];
-	real map_scale;
-	struct tag_reference map;
-};
-
 struct rasterizer_environment_vector_mode
 {
 	short vertex_shader_permutation_index;
-	long final_combiner_input;
-};
-
-struct shader_environment_reflection_properties
-{
-	word flags;
-	short type;
-	real lightmap_brightness_scale;
-	long unused1[7];
-	real view_perpendicular_brightness;
-	real view_parallel_brightness;
-	long unused2[4];
-	real mirror_index_of_refraction;
-	real mirror_depth;
-	long unused3[4];
-	struct tag_reference cube_map;
-	long unused4[4];
-};
-
-struct shader_environment_specular_properties
-{
-	word flags;
-	short type;
-	long unused04[4];
-	real brightness;
-	long unused18[5];
-	real_rgb_color view_perpendicular_color;
-	real_rgb_color view_parallel_color;
-	long unused44[4];
-};
-
-struct shader_environment_properties
-{
-	word flags;
-	short type;
-	real lens_flare_spacing;
-	struct tag_reference lens_flare;
-	long unused[11];
-	struct shader_environment_diffuse_properties diffuse;
-	struct shader_environment_self_illumination_properties self_illumination;
-	byte reserved23C[0x18];
-	struct shader_environment_specular_properties specular;
-	struct shader_environment_reflection_properties reflection;
-};
-
-struct shader_environment_definition
-{
-	struct shader shader;
-	struct shader_environment_properties environment;
+	int32_t final_combiner_input;
 };
 
 struct shader_transparent_water_definition
@@ -502,7 +366,7 @@ struct shader_transparent_water_definition
 /* ---------- prototypes */
 
 static void rasterizer_environment_specular_spot_light_begin(
-	long light_index);
+	int32_t light_index);
 
 /* ---------- globals */
 
@@ -510,15 +374,46 @@ static struct rasterizer_environment_globals rasterizer_environment_globals;
 static boolean warned = FALSE;
 extern struct pixel_shader_definition pixel_shader;
 static short specular_light_vertex_shader_permutation_index= NONE;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+static struct metal_bsp_specular native_bsp_light;
+
+static void native_bsp_light_projection(unsigned mode, const float constants[20])
+{
+	native_bsp_light = (struct metal_bsp_specular){.mode = mode};
+	memcpy(native_bsp_light.light, constants, sizeof(native_bsp_light.light));
+	if (mode != METAL_BSP_LIGHT_POINT)
+		memcpy(native_bsp_light.gel, constants + 4, sizeof(native_bsp_light.gel));
+}
+
+static void native_bsp_light_rgb(float out[4], uint32_t pixel)
+{
+	out[0] = (float)((pixel >> 16) & 255) / 255;
+	out[1] = (float)((pixel >> 8) & 255) / 255;
+	out[2] = (float)(pixel & 255) / 255;
+}
+
+static bool native_bsp_light_draw(const struct shader_environment_properties *env,
+	const real_vector4d transform[3], uint32_t brightness, uint32_t perpendicular, uint32_t parallel)
+{
+	native_bsp_light.uv[0] = transform[0].i;
+	native_bsp_light.uv[1] = transform[0].j;
+	native_bsp_light.uv[2] = transform[1].l;
+	native_bsp_light.uv[3] = transform[2].l;
+	native_bsp_light.eye[3] = (float)(brightness >> 24) / 255;
+	native_bsp_light_rgb(native_bsp_light.perpendicular, perpendicular);
+	native_bsp_light_rgb(native_bsp_light.parallel, parallel);
+	return structure_render_native_bsp_dynamic_light(env, &native_bsp_light);
+}
+#endif
 
 /* ---------- public code */
 
 void _rasterizer_environment_lightmap_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_lightmap", shader))
@@ -1158,7 +1053,7 @@ void _rasterizer_environment_lightmap_begin(
 				/* the Xbox address, as January seeded with the pointer */
 				unsigned int seed = xbox_address(lightmap_bitmap);
 #else
-				unsigned long seed = (unsigned long)lightmap_bitmap;
+				uint32_t seed = (uint32_t)lightmap_bitmap;
 #endif
 				rasterizer_environment_globals.local_lightmap_ambient_color.red = real_seed_random(&seed);
 				rasterizer_environment_globals.local_lightmap_ambient_color.green = real_seed_random(&seed);
@@ -1270,7 +1165,7 @@ static void rasterizer_environment_light_scissor(
 
 #endif
 void _rasterizer_environment_diffuse_light_begin(
-	long light_index)
+	int32_t light_index)
 {
 	struct rasterizer_light_submit_parameters *light;
 
@@ -1358,6 +1253,10 @@ void _rasterizer_environment_diffuse_light_begin(
 				vertex_constants[17] = 0.0f;
 				vertex_constants[18] = 0.0f;
 				vertex_constants[19] = 1.0f;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+				native_bsp_light_projection(METAL_BSP_LIGHT_DIFFUSE, vertex_constants);
+				native_bsp_light_rgb(native_bsp_light.perpendicular, real_rgb_color_to_pixel32(&light->color));
+#endif
 				D3DDevice_SetVertexShaderConstant(-81, vertex_constants, 5);
 			}
 		}
@@ -1376,9 +1275,9 @@ void _rasterizer_environment_diffuse_light_begin(
 void _rasterizer_environment_diffuse_light_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_diffuse_light", shader))
@@ -1444,10 +1343,17 @@ void _rasterizer_environment_diffuse_light_draw(
 				&texture_transform_constants[1].l,
 				&texture_transform_constants[2].l);
 			D3DDevice_SetVertexShaderConstant(-84, texture_transform_constants, 3);
-			D3DDevice_SetRenderState(
-				D3DRS_PSFINALCOMBINERCONSTANT0,
-				real_rgb_color_to_pixel32(&shader_environment->environment.diffuse.material_color));
-
+			const uint32_t tint =
+				real_rgb_color_to_pixel32(&shader_environment->environment.diffuse.material_color);
+			D3DDevice_SetRenderState(D3DRS_PSFINALCOMBINERCONSTANT0, tint);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			native_bsp_light.uv[0] = texture_transform_constants[0].i;
+			native_bsp_light.uv[1] = texture_transform_constants[0].j;
+			native_bsp_light.uv[2] = texture_transform_constants[1].l;
+			native_bsp_light.uv[3] = texture_transform_constants[2].l;
+			native_bsp_light_rgb(native_bsp_light.parallel, tint);
+			if (!structure_render_native_bsp_dynamic_light(&shader_environment->environment, &native_bsp_light))
+#endif
 			rasterizer_draw_dynamic_triangles_static_vertices(
 				dynamic_triangle_buffer_index,
 				first_triangle_index,
@@ -1602,9 +1508,9 @@ void _rasterizer_environment_diffuse_textures_begin(
 void _rasterizer_environment_diffuse_texture_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_diffuse_texture", shader))
@@ -1892,6 +1798,9 @@ void _rasterizer_environment_diffuse_texture_draw(
 void _rasterizer_environment_specular_light_end(
 	void)
 {
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	native_bsp_light.light[3] = 0;
+#endif
 	plasma_falloff_end(); /* port: the stock attenuation back */
 	return;
 }
@@ -1945,7 +1854,7 @@ void _rasterizer_environment_specular_lights_begin(
 }
 
 void _rasterizer_environment_specular_light_begin(
-	long light_index)
+	int32_t light_index)
 {
 	plasma_specular_begin(light_index); /* port: a Light effects light's highlights in its own color */
 	match_assert(
@@ -1995,6 +1904,13 @@ void _rasterizer_environment_specular_light_begin(
 			vertex_constants[0].j = light->position.y;
 			vertex_constants[0].k = light->position.z;
 			vertex_constants[0].l = inverse_radius * 0.5f;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			native_bsp_light = (struct metal_bsp_specular){
+				.mode = METAL_BSP_LIGHT_POINT,
+				.light = {vertex_constants[0].i, vertex_constants[0].j,
+					vertex_constants[0].k, vertex_constants[0].l},
+			};
+#endif
 			vertex_constants[1].i = 0.0f;
 			vertex_constants[1].j = 0.0f;
 			vertex_constants[1].k = 0.0f;
@@ -2068,9 +1984,9 @@ void _rasterizer_environment_specular_light_begin(
 void _rasterizer_environment_specular_light_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_specular_light", shader))
@@ -2149,6 +2065,12 @@ void _rasterizer_environment_specular_light_draw(
 			pixel_shader.constant_0[3] = plasma_specular_color(pixel_shader.constant_0[3]);
 			pixel_shader.constant_1[3] = plasma_specular_color(pixel_shader.constant_1[3]);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			if (native_bsp_light_draw(&shader_environment->environment, texture_transform_constants,
+				pixel_shader.constant_0[2], pixel_shader.constant_0[3], pixel_shader.constant_1[3]))
+				goto record_specular_light_statistics;
+#endif
+
 			if (TEST_FLAG(
 				shader_environment->environment.flags,
 				_shader_environment_bump_map_is_specular_mask_bit))
@@ -2195,6 +2117,9 @@ void _rasterizer_environment_specular_light_draw(
 				first_triangle_index,
 				triangle_count,
 				vertex_buffer);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		record_specular_light_statistics:
+#endif
 			if (rasterizer_debug_options.statistics_mode == _rasterizer_statistics_mode_enabled)
 			{
 				rasterizer_frame_statistics.specular_light_dynamic_draw_count++;
@@ -2347,9 +2272,9 @@ void _rasterizer_environment_specular_lightmap_begin(
 void _rasterizer_environment_specular_lightmap_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_specular_lightmap", shader))
@@ -2570,9 +2495,9 @@ void _rasterizer_environment_reflection_lightmap_mask_begin(
 void _rasterizer_environment_reflection_lightmap_mask_draw(
 	struct shader const *shader,
 	short shader_permutation_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_reflection_mask", shader))
@@ -2658,9 +2583,9 @@ void _rasterizer_environment_reflection_mirrors_begin(
 void _rasterizer_environment_reflection_mirror_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_reflection_mirror", shader))
@@ -2683,9 +2608,13 @@ void _rasterizer_environment_reflection_mirror_draw(
 		shader_environment = (struct shader_environment_definition *)
 			shader_get_and_verify_type((struct shader *)shader, _shader_type_environment);
 
-		if (TEST_FLAG(
+		if ((TEST_FLAG(
 			shader_environment->environment.reflection.flags,
-			_shader_environment_reflection_dynamic_mirror_bit) &&
+			_shader_environment_reflection_dynamic_mirror_bit)
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			|| structure_render_native_bsp_fixture() == NATIVE_BSP_FIXTURE_MIRROR
+#endif
+			) &&
 			(shader_environment->environment.reflection.view_perpendicular_brightness > 0.0f ||
 			shader_environment->environment.reflection.view_parallel_brightness > 0.0f))
 		{
@@ -2916,9 +2845,9 @@ void _rasterizer_environment_reflections_begin(
 void _rasterizer_environment_reflection_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_reflection", shader))
@@ -3234,20 +3163,20 @@ void _rasterizer_environment_transparent_geometry_submit(
 	struct shader const *shader,
 	short shader_permutation_index,
 	struct bitmap_data const *lightmap,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffers,
 	real_point3d const *centroid,
 	real_plane3d const *plane,
 	real_vector3d const *offset,
 	void const *lighting,
-	unsigned long geometry_flags)
+	uint32_t geometry_flags)
 {
 	real_vector3d camera_to_centroid;
 	real_plane3d null_plane;
 	real_plane3d const *group_plane;
-	unsigned long no_queue_flag;
+	uint32_t no_queue_flag;
 	struct transparent_geometry_group *group;
 
 	match_assert(
@@ -3404,7 +3333,7 @@ void _rasterizer_environment_transparent_geometry_end(
 /* ---------- private code */
 
 static void rasterizer_environment_specular_spot_light_begin(
-	long light_index)
+	int32_t light_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_environment.c",
@@ -3416,7 +3345,7 @@ static void rasterizer_environment_specular_spot_light_begin(
 	{
 		struct rasterizer_light_submit_parameters *light;
 		real_matrix4x3 light_matrix;
-		long gel_bitmap_index;
+		int32_t gel_bitmap_index;
 		real radius;
 		real inner_radius;
 		real cone_scale;
@@ -3464,6 +3393,12 @@ static void rasterizer_environment_specular_spot_light_begin(
 		vertex_constants[4].j = light_matrix.forward.j * cone_scale;
 		vertex_constants[4].k = light_matrix.forward.k * cone_scale;
 		vertex_constants[4].l = -cone_scale * inner_radius;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		_Static_assert(sizeof(real_vector4d) == 4 * sizeof(float), "light projection layout");
+		float projection[20];
+		memcpy(projection, vertex_constants, sizeof(projection));
+		native_bsp_light_projection(METAL_BSP_LIGHT_SPOT, projection);
+#endif
 		D3DDevice_SetVertexShaderConstant(-81, vertex_constants, 5);
 
 		rasterizer_set_texture(1, 2, 1, gel_bitmap_index, 0);
@@ -3581,9 +3516,9 @@ void rasterizer_environment_glow_lightmap_begin(
 void rasterizer_environment_glow_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	HALO2(HALO2_DRAW_LABEL("env_glow", shader))
@@ -3592,7 +3527,7 @@ void rasterizer_environment_glow_draw(
 	real_vector4d texture_transform_constants[3];
 	real_rgb_color colour, glow;
 	real most;
-	long passes, pass;
+	int32_t passes, pass;
 
 	boolean halo2_glow;
 
@@ -3625,7 +3560,7 @@ void rasterizer_environment_glow_draw(
 		most = glow.blue;
 	if (!(most > 0.001f))
 		return;
-	passes = (long)ceilf(most - 0.001f);
+	passes = (int32_t)ceilf(most - 0.001f);
 	if (passes < 1)
 		passes = 1;
 	if (passes > 4)
@@ -3699,9 +3634,9 @@ pass goes on) */
 boolean rasterizer_environment_halo2_specular_lightmap_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	int halo2_mode_material_specular(void const *shader, float bump_scale_u, float bump_scale_v);

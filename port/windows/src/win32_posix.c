@@ -10,6 +10,7 @@ Xbox memory window uses. Also the process start-up the Windows build needs.
 #include <windows.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,7 +39,7 @@ void *win32_system_library(const char *name)
 	return (void *)LoadLibraryExW(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
 }
 
-void win32_library_identity(void *module, char *text, unsigned long size)
+void win32_library_identity(void *module, char *text, uint32_t size)
 {
 	typedef const char *(__cdecl *wine_version)(void);
 	wchar_t path[MAX_PATH];
@@ -77,7 +78,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 halo.log to the game it reports */
 int crash_reporter_process(void);
 /* xbox_files.c's: the logs folder, before the game knows its data root */
-int platform_logs_folder_early(char *path, unsigned long size);
+int platform_logs_folder_early(char *path, uint32_t size);
 
 /* Windows 11 throttles a process whose windows are minimized or behind
 others: EcoQoS (a slower, more efficient core and clock) and its timer
@@ -127,11 +128,11 @@ static void power_throttling_opt_out(void)
 	state.control_mask = POWER_THROTTLING_EXECUTION_SPEED;
 	if (set_information(GetCurrentProcess(), POWER_THROTTLING_INFORMATION_CLASS, &state, sizeof(state)))
 	{
-		fprintf(stderr, "power throttling: off; this Windows keeps the timer's own (error %lu)\n",
-			(unsigned long)error);
+		fprintf(stderr, "power throttling: off; this Windows keeps the timer's own (error %u)\n",
+			(uint32_t)error);
 		return;
 	}
-	fprintf(stderr, "power throttling: left to Windows (error %lu)\n", (unsigned long)GetLastError());
+	fprintf(stderr, "power throttling: left to Windows (error %u)\n", (uint32_t)GetLastError());
 }
 
 __attribute__((constructor))
@@ -539,7 +540,7 @@ int clock_gettime(clockid_t clock, struct timespec *time)
 			QueryPerformanceFrequency(&frequency);
 		QueryPerformanceCounter(&counter);
 		time->tv_sec = (time_t)(counter.QuadPart / frequency.QuadPart);
-		time->tv_nsec = (long)((counter.QuadPart % frequency.QuadPart) * 1000000000LL / frequency.QuadPart);
+		time->tv_nsec = (int32_t)((counter.QuadPart % frequency.QuadPart) * 1000000000LL / frequency.QuadPart);
 	}
 	else
 	{
@@ -551,7 +552,7 @@ int clock_gettime(clockid_t clock, struct timespec *time)
 		intervals = ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
 		intervals -= 116444736000000000ULL;
 		time->tv_sec = (time_t)(intervals / 10000000ULL);
-		time->tv_nsec = (long)(intervals % 10000000ULL) * 100;
+		time->tv_nsec = (int32_t)(intervals % 10000000ULL) * 100;
 	}
 	return 0;
 }
@@ -597,7 +598,7 @@ int sched_yield(void)
 	return 0;
 }
 
-long sysconf(int name)
+int32_t sysconf(int name)
 {
 	SYSTEM_INFO system;
 	MEMORYSTATUSEX memory;
@@ -606,15 +607,15 @@ long sysconf(int name)
 	switch (name)
 	{
 	case _SC_PAGESIZE:
-		return (long)system.dwPageSize;
+		return (int32_t)system.dwPageSize;
 	case _SC_NPROCESSORS_ONLN:
-		return (long)system.dwNumberOfProcessors;
+		return (int32_t)system.dwNumberOfProcessors;
 	case _SC_PHYS_PAGES:
 	case _SC_AVPHYS_PAGES:
 		memory.dwLength = sizeof(memory);
 		if (!GlobalMemoryStatusEx(&memory))
 			return -1;
-		return (long)((name == _SC_PHYS_PAGES ? memory.ullTotalPhys : memory.ullAvailPhys) / system.dwPageSize);
+		return (int32_t)((name == _SC_PHYS_PAGES ? memory.ullTotalPhys : memory.ullAvailPhys) / system.dwPageSize);
 	default:
 		errno = EINVAL;
 		return -1;
@@ -726,7 +727,7 @@ static int mman_error(void)
 	return errno_from_windows_error(mman_windows_error);
 }
 
-unsigned long mmap_last_error(char *text, size_t size)
+uint32_t mmap_last_error(char *text, size_t size)
 {
 	DWORD length = 0;
 
@@ -746,7 +747,7 @@ unsigned long mmap_last_error(char *text, size_t size)
 	return mman_windows_error;
 }
 
-void *mmap(void *address, size_t length, int protection, int flags, int descriptor, long offset)
+void *mmap(void *address, size_t length, int protection, int flags, int descriptor, int32_t offset)
 {
 	void *result;
 

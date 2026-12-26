@@ -25,15 +25,15 @@ menu's level asked for, its lobby's state (port/linux/game/halo2/h2_menu.c) */
 /* (main.c main_lost_map) Halo 2's main menu scene has no player to lose */
 #define HALO2_HOOK_LOST_MAP() \
 	{ extern int halo2_mode_menu_scene(void); if (halo2_mode_menu_scene()) return; \
-	if (halo2_mode_active() && local_player_get_player_index(0) != NONE) { long halo2_unit = player_get(local_player_get_player_index(0))->unit_index; \
-	platform_log("main: the game lost: the first player's unit %08lx%s", (unsigned long)halo2_unit, \
+	if (halo2_mode_active() && local_player_get_player_index(0) != NONE) { int32_t halo2_unit = player_get(local_player_get_player_index(0))->unit_index; \
+	platform_log("main: the game lost: the first player's unit %08x%s", (uint32_t)halo2_unit, \
 	halo2_unit != NONE && !object_try_and_get(halo2_unit) ? " (no longer an object)" : ""); } }
 
 /* (players.c player_spawn) Halo 2 mode: the player's own species, Spartan or
 Elite, from its appearance (port/linux/game/halo2/player_models.c; the host
 decides, every machine sees the unit it sent) */
 #define HALO2_HOOK_PLAYER_UNIT(player_index, unit_definition_index) \
-	{ extern long player_models_unit(long, long); (unit_definition_index) = player_models_unit((player_index), (unit_definition_index)); }
+	{ extern int32_t player_models_unit(int32_t, int32_t); (unit_definition_index) = player_models_unit((player_index), (unit_definition_index)); }
 
 /* (network_client_manager.c, a player's join asked for) Halo 2 mode's menus
 choose no Halo profile for the first player: the one its appearance belongs
@@ -122,7 +122,7 @@ Halo 3 level, in step with the doubled diffuse; it rests on the frame being a fl
 in place of this engine's weapon and unit HUD and its damage chevrons:
 whether it was, and whether the last one drawn was */
 #define HALO2_HUD_DRAWN(local_player_index, unit_index) \
-	(__extension__ ({ extern int halo2_mode_hud_draw(short, long); halo2_mode_hud_draw((local_player_index), (unit_index)); }))
+	(__extension__ ({ extern int halo2_mode_hud_draw(short, int32_t); halo2_mode_hud_draw((local_player_index), (unit_index)); }))
 #define HALO2_HUD_SHOWN() \
 	(__extension__ ({ extern int halo2_mode_hud_shown(void); halo2_mode_hud_shown(); }))
 
@@ -139,7 +139,7 @@ not the kit's globals' multiplayer vehicles the remap knows */
 #define HALO2_HOOK_ITEMS() \
 	{ extern int halo2_mode_rules_update_items(void); if (halo2_mode_rules_update_items()) return; }
 #define HALO2_HOOK_STARTING_GRENADES(nine, fragmentation, plasma) \
-	{ extern void halo2_mode_rules_starting_grenades(int, long *, long *); \
+	{ extern void halo2_mode_rules_starting_grenades(int, int32_t *, int32_t *); \
 	halo2_mode_rules_starting_grenades((nine), (fragmentation), (plasma)); }
 
 /* (object_lights.c) a Halo 2 level's object lit as Halo 2 lights it
@@ -157,7 +157,7 @@ bounce and shadow from that light */
 	short halo2_sky_index = TAG_BLOCK_GET_ELEMENT(&(structure_bsp)->clusters, halo2_location.cluster_index, \
 	struct structure_cluster)->sky_index; struct sky *halo2_s = halo2_sky_index != NONE ? scenario_get_sky(halo2_sky_index) : NULL; \
 	if (halo2_s) memcpy(halo2_sky, (char const *)halo2_s + 0x48, sizeof(halo2_sky)); \
-	if (*(unsigned long const *)((char const *)TAG_BLOCK_GET_ELEMENT(&(structure_bsp)->clusters, halo2_location.cluster_index, \
+	if (*(uint32_t const *)((char const *)TAG_BLOCK_GET_ELEMENT(&(structure_bsp)->clusters, halo2_location.cluster_index, \
 	struct structure_cluster) + 0x18) == 0x6832696EUL) halo2_sky[0] = -1.0f; } halo2_mode_object_sky(halo2_sky); } }
 #define HALO2_HOOK_OBJECT_TERMS(lighting, lightmap_color, accuracy, diffuse_color, radiosity_normal) \
 	{ extern int halo2_mode_object_terms(float const *, float, float const *, float *, float *, float *, float *, \
@@ -182,7 +182,7 @@ after the draw gives the translated programs back */
 	{ extern boolean h3_tex4_texture_pass(void const *, int, float); \
 	h3_tex4_texture_pass((shader_environment), (normal_mode), global_frame_parameters.game_time_sec); }
 #define HALO3_HOOK_TEX4_LIGHTMAP_PASS(shader_environment, material_color, bump_scale, self_illumination_map, lightmap_ok) \
-	{ extern boolean h3_tex4_lightmap_pass(void const *, unsigned long, float const *, short, int, float); \
+	{ extern boolean h3_tex4_lightmap_pass(void const *, uint32_t, float const *, short, int, float); \
 	h3_tex4_lightmap_pass((shader_environment), (material_color), (bump_scale), (self_illumination_map), (lightmap_ok), \
 	global_frame_parameters.game_time_sec); }
 #define HALO3_HOOK_TEX4_END() { extern void h3_tex4_pass_end(void); h3_tex4_pass_end(); }
@@ -190,7 +190,7 @@ after the draw gives the translated programs back */
 their lights, reflection and self-illumination at a quarter (the NV2A's vertex colours and combiners stop at 1) and the
 draw's colour times 4 into the float frame (d3d8_gl.c, nv2a_psh.c's _xgpu_hdr_tag_h3_object): h3_object_light.c */
 #define HALO3_HOOK_MODEL_BEGIN(sky, parameters) \
-	{ extern void h3_model_scale_begin(int, int, int, long); h3_model_scale_begin((sky), (parameters)->effect.type, \
+	{ extern void h3_model_scale_begin(int, int, int, int32_t); h3_model_scale_begin((sky), (parameters)->effect.type, \
 	TEST_FLAG((parameters)->geometry_flags, _rasterizer_geometry_first_person_bit) ? 1 : 0, (parameters)->unique_identifier); }
 #define HALO3_HOOK_MODEL_END() { extern void h3_model_scale_end(void); h3_model_scale_end(); }
 #define HALO3_HOOK_MODEL_LIGHTING(c) \
@@ -244,7 +244,7 @@ Scarab's hull drawn as a model) */
 /* (rasterizer_xbox.c rasterizer_set_texture_bitmap_data) a Halo 3 level's bitmap set at a stage drawn from its
 texels at the size the disc stores (h3_tex4.inc's substitutes) */
 #define HALO3_HOOK_TEX4_STAGE(stage, bitmap, texture) \
-	{ extern void h3_tex4_stage(short, long, short, short, long, void const *); \
+	{ extern void h3_tex4_stage(short, int32_t, short, short, int32_t, void const *); \
 	h3_tex4_stage((stage), (bitmap)->tag_index, (bitmap)->width, (bitmap)->height, (bitmap)->pixels_offset, (texture)); }
 
 /* (structure_render.c, after the environment's texture pass) a Halo 3
@@ -254,7 +254,7 @@ materials of h3_level.c's _h2_material_glow_added_bit) */
 #define HALO2_HOOK_ENVIRONMENT_GLOW() \
 	{ extern boolean rasterizer_environment_glow_begin(void); extern void rasterizer_environment_glow_end(void); \
 	extern void rasterizer_environment_glow_lightmap_begin(struct bitmap_data const *); \
-	extern void rasterizer_environment_glow_draw(struct shader const *, short, long, long, long, struct vertex_buffer const *); \
+	extern void rasterizer_environment_glow_draw(struct shader const *, short, int32_t, int32_t, int32_t, struct vertex_buffer const *); \
 	if (rasterizer_environment_glow_begin()) { structure_render_pass(render.environment_surface_indices, \
 	render.environment_surface_count, structure_render_globals.environment_triangles_index, \
 	rasterizer_environment_glow_lightmap_begin, rasterizer_environment_glow_draw, NULL, NULL); \
@@ -269,7 +269,7 @@ detail maps: scaled along v apart from u, three of them blended */
 Halo 2 material's own lightmap specular drawn in its place (the end of that
 file; h2_render_port.c) */
 #define HALO2_HOOK_SPECULAR_LIGHTMAP(shader, bitmap_index, dynamic_triangles, first_triangle, count, vertices) \
-	{ boolean rasterizer_environment_halo2_specular_lightmap_draw(struct shader const *, short, long, long, long, \
+	{ boolean rasterizer_environment_halo2_specular_lightmap_draw(struct shader const *, short, int32_t, int32_t, int32_t, \
 	struct vertex_buffer const *); if (rasterizer_environment_halo2_specular_lightmap_draw((shader), (bitmap_index), \
 	(dynamic_triangles), (first_triangle), (count), (vertices))) return; }
 
@@ -310,7 +310,7 @@ material's per-pixel pass over it (bump, specular; the end of that file) */
 /* (not over a part the per-pixel material program drew - h3_obj8.inc) */
 #define HALO2_MODEL_PASS(shader_model, permutation, triangles, dynamic_triangles, count, vertices, dynamic_vertices, \
 	decal) { void rasterizer_model_h2_pass_after_part(struct shader_model_definition const *, short, \
-	struct triangle_buffer const *, long, long, struct vertex_buffer const *, long, boolean); extern int h3_obj8_drew(void); \
+	struct triangle_buffer const *, int32_t, int32_t, struct vertex_buffer const *, int32_t, boolean); extern int h3_obj8_drew(void); \
 	if (!h3_obj8_drew()) rasterizer_model_h2_pass_after_part((shader_model), (permutation), (triangles), (dynamic_triangles), (count), \
 	(vertices), (dynamic_vertices), (decal)); }
 
@@ -330,13 +330,13 @@ this engine's reflection pass */
 /* (object_lights.c lights_prepare_for_object_static) a Halo 2 level's
 object: a cinematic's or a PRT object's light in place of the sample */
 #define HALO2_HOOK_OBJECT_STATIC_BEGIN(object_index, lighting) \
-	{ boolean halo2_object_static_begin(long, struct render_lighting *); void halo3_object_light_reset(void); \
+	{ boolean halo2_object_static_begin(int32_t, struct render_lighting *); void halo3_object_light_reset(void); \
 	halo3_object_light_reset(); if (halo2_object_static_begin((object_index), (lighting))) return; }
 
 /* (scenery.c scenery_place) a Halo 2 level's scenery: its baked light's
 key and its placement's scale */
 #define HALO2_HOOK_SCENERY_PLACE(object_index, scenario_scenery) \
-	{ void halo2_scenery_placed(long, struct scenario_scenery_datum *); halo2_scenery_placed((object_index), (scenario_scenery)); }
+	{ void halo2_scenery_placed(int32_t, struct scenario_scenery_datum *); halo2_scenery_placed((object_index), (scenario_scenery)); }
 
 /* (first_person_weapons.c) a Halo 2 weapon's first-person model has its
 own arms (h2_weapons.c flags it): no hands drawn with it - their table not
@@ -352,9 +352,9 @@ made - and the weapon drawn by its own table alone, as Project Ark's */
 /* (first_person_weapons.c) a weapon's first-person model and animation graph for the unit that holds it: an Elite's own
 set on a Halo 2 level (h2_dual_fp.c) */
 #define HALO2_FP_MODEL(weapon_definition, unit_index) \
-	(__extension__ ({ long h2_fp_model(struct weapon_definition const *, long); h2_fp_model((weapon_definition), (unit_index)); }))
+	(__extension__ ({ int32_t h2_fp_model(struct weapon_definition const *, int32_t); h2_fp_model((weapon_definition), (unit_index)); }))
 #define HALO2_FP_ANIMATIONS(weapon_definition, unit_index) \
-	(__extension__ ({ long h2_fp_animations(struct weapon_definition const *, long); h2_fp_animations((weapon_definition), (unit_index)); }))
+	(__extension__ ({ int32_t h2_fp_animations(struct weapon_definition const *, int32_t); h2_fp_animations((weapon_definition), (unit_index)); }))
 
 /* (first_person_weapons.c) the rate a first-person weapon's sway moves by: a Halo 2 weapon's own where it has one
 (h2_dual_fp.c), the engine's otherwise */
@@ -369,10 +369,10 @@ level's (h2_dual_fp.c), the engine's otherwise */
 /* (first_person_weapons.c) a Halo 2 weapon's first-person offset */
 #define HALO2_HOOK_FP_OFFSET(weapon_definition, node_matrices, node_count) \
 	{ boolean halo2_mode_active(void); \
-	void halo2_first_person_offset(struct weapon_definition const *, struct real_matrix4x3 *, long); \
-	void h2_dual_fp_right_arm(struct weapon_definition const *, struct real_matrix4x3 *, long); \
-	if (halo2_mode_active()) { halo2_first_person_offset((weapon_definition), (node_matrices), (long)(node_count)); \
-	h2_dual_fp_right_arm((weapon_definition), (node_matrices), (long)(node_count)); } }
+	void halo2_first_person_offset(struct weapon_definition const *, struct real_matrix4x3 *, int32_t); \
+	void h2_dual_fp_right_arm(struct weapon_definition const *, struct real_matrix4x3 *, int32_t); \
+	if (halo2_mode_active()) { halo2_first_person_offset((weapon_definition), (node_matrices), (int32_t)(node_count)); \
+	h2_dual_fp_right_arm((weapon_definition), (node_matrices), (int32_t)(node_count)); } }
 
 /* (the rasterizer's draw code) the per-draw log's label for the draws
 that follow: the pass and the shader's tag data (d3d8_gl.c,
@@ -380,8 +380,8 @@ HALO_RENDER_DRAWLOG); render_model's: the model and its light */
 #define HALO2_DRAW_LABEL(pass, shader) \
 	{ void xgpu_draw_label(char const *, void const *); xgpu_draw_label((pass), (shader)); }
 #define HALO2_DRAW_LABEL_MODEL(model_index, lighting, flags, first_person) \
-	{ void xgpu_draw_label_model(long, void const *, unsigned long, int); \
-	xgpu_draw_label_model((long)(model_index), (lighting), (unsigned long)(flags), (first_person)); }
+	{ void xgpu_draw_label_model(int32_t, void const *, uint32_t, int); \
+	xgpu_draw_label_model((int32_t)(model_index), (lighting), (uint32_t)(flags), (first_person)); }
 
 /* (render.c, after the lens flares) Halo 2's bloom over a Halo 2 level's
 frame - the player's window's, between the frame and its interface - as
@@ -430,10 +430,10 @@ harness's script and call events (HALO_H2_RUN) */
 #define HALO2_HS_DORMANT_LATER(script) \
 	&& !__extension__ ({ boolean halo2_hs_dormant_later(short); halo2_hs_dormant_later((script)->script_type); })
 #define HALO2_HS_UPDATE_ORDER(time, running) \
-	if (__extension__ ({ boolean halo2_hs_update_order(long, boolean *); halo2_hs_update_order((time), (running)); })) \
+	if (__extension__ ({ boolean halo2_hs_update_order(int32_t, boolean *); halo2_hs_update_order((time), (running)); })) \
 		thread_index = NONE; else
 #define HALO2_HS_WAKE_MAKE(thread_index, script) \
-	{ long halo2_hs_wake_make(short); if ((thread_index) == NONE) (thread_index) = halo2_hs_wake_make((short)(script)); }
+	{ int32_t halo2_hs_wake_make(short); if ((thread_index) == NONE) (thread_index) = halo2_hs_wake_make((short)(script)); }
 #define HALO2_HS_IF_TAIL(thread, expression_index) \
 	{ boolean h2_scripts_level(void); \
 	if (h2_scripts_level() && !TEST_FLAG(hs_syntax_get(*(expression_index))->flags, _hs_syntax_node_primitive_bit)) \
@@ -443,8 +443,8 @@ harness's script and call events (HALO_H2_RUN) */
 	(__extension__ ({ boolean h2_scripts_level(void); h2_scripts_level() ? game_time_get() : (forever); }))
 #define HALO2_HS_SCRIPT_START(script) { void halo2_hs_script_start(struct hs_script const *); halo2_hs_script_start(script); }
 #define HALO2_HS_SCRIPT_END(thread_index, script) \
-	{ void halo2_hs_script_end(long, struct hs_script const *); halo2_hs_script_end((thread_index), (script)); }
-#define HALO2_HS_CALL(expression_index) { void halo2_hs_call(long); halo2_hs_call(expression_index); }
+	{ void halo2_hs_script_end(int32_t, struct hs_script const *); halo2_hs_script_end((thread_index), (script)); }
+#define HALO2_HS_CALL(expression_index) { void halo2_hs_call(int32_t); halo2_hs_call(expression_index); }
 
 /* (actors.c actor_update) a Halo 2 level's actor as Project Ark's AI
 updates it (h2_ai.c): its ai_magically_see marks after its perception, its
@@ -453,14 +453,14 @@ destination and moves, a scripted driver's output before its unit's
 control, and no idle chatter while a command script runs it */
 #define HALO2_AI_ACTIVE() __extension__ ({ boolean halo2_mode_active(void); halo2_mode_active(); })
 #define HALO2_AI_PERCEIVED(actor_index) \
-	{ void h2_ai_magic_sight_update(long); if (HALO2_AI_ACTIVE()) h2_ai_magic_sight_update(actor_index); }
+	{ void h2_ai_magic_sight_update(int32_t); if (HALO2_AI_ACTIVE()) h2_ai_magic_sight_update(actor_index); }
 #define HALO2_AI_ORDERS(actor_index) \
-	{ void h2_ai_actor_orders(long); void h3_ai_actor_orders(long); boolean halo3_mode_active(void); \
+	{ void h2_ai_actor_orders(int32_t); void h3_ai_actor_orders(int32_t); boolean halo3_mode_active(void); \
 	if (HALO2_AI_ACTIVE()) h2_ai_actor_orders(actor_index); if (halo3_mode_active()) h3_ai_actor_orders(actor_index); }
 #define HALO2_AI_OUTPUT(actor_index) \
-	{ void h2_ai_actor_output(long); if (HALO2_AI_ACTIVE()) h2_ai_actor_output(actor_index); }
+	{ void h2_ai_actor_output(int32_t); if (HALO2_AI_ACTIVE()) h2_ai_actor_output(actor_index); }
 #define HALO2_AI_SPEAK_GATE(actor_index) \
-	if (!HALO2_AI_ACTIVE() || __extension__ ({ boolean h2_ai_actor_may_speak(long); h2_ai_actor_may_speak(actor_index); }))
+	if (!HALO2_AI_ACTIVE() || __extension__ ({ boolean h2_ai_actor_may_speak(int32_t); h2_ai_actor_may_speak(actor_index); }))
 
 /* (input_abstraction.c's default controls, player_ui.c's controls from a
 profile) Halo 2 and Halo 3 modes' own button layout over Halo's, each game's
@@ -511,7 +511,7 @@ test */
 #define HALO2_COLLIDES_INVISIBLE_MASK(object) (__extension__ ({ boolean halo2_mode_active(void); \
 	struct object_definition const *halo2_definition_ = object_definition_get((object)->definition_index); \
 	halo2_mode_active() && halo2_definition_ && halo2_definition_->object.model.index == NONE && \
-	halo2_definition_->object.collision_model.index != NONE ? ~(unsigned long)FLAG(_object_invisible_bit) : ~0UL; }))
+	halo2_definition_->object.collision_model.index != NONE ? ~(uint32_t)FLAG(_object_invisible_bit) : ~0UL; }))
 #ifndef HALO2_UNIT
 /* (an engine file's moved Ark code: the units' inline "is this a Halo 2
 level?" answers - h2_level_fast.h, h2_object_sleep.h, h2_item_physics.h -
@@ -520,8 +520,8 @@ unsigned char h2_rules_level(void);
 unsigned char h2_damage_rules(void);
 unsigned char h2_player_physics_level(void);
 unsigned char h2_lighting_overbright(void);
-void h2_object_sleep_wake(long object_index);
-void h2_item_physics_trace(long object_index);
+void h2_object_sleep_wake(int32_t object_index);
+void h2_item_physics_trace(int32_t object_index);
 #define h2_rules_level_fast() h2_rules_level()
 /* (h2_particle_styles.h's, for effects.c's moved code) */
 #define H2_EFFECT_SHAPE_MARK (('h' << 24) | ('2' << 16) | ('s' << 8) | 'h')

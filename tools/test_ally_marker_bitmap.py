@@ -1,13 +1,13 @@
 """A network co-op client crashed drawing the marker over a teammate on a
 Custom Edition campaign map whose globals have no multiplayer HUD bitmap:
 the marker passed the missing bitmap to the texture cache, which read it
-(source/interface/hud.c: hud_draw_friendly_indicator). No marker is drawn
+(games/halo/ui/hud.c: hud_draw_friendly_indicator). No marker is drawn
 there now. The player names' use of the same bitmap already checked."""
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HUD = (ROOT / "source" / "interface" / "hud.c").read_text(encoding="utf-8")
+HUD = (ROOT / "games" / "halo" / "ui" / "hud.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

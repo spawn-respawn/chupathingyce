@@ -26,6 +26,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef VRR_H
 #define VRR_H
+#include <stdint.h>
 
 #include <stddef.h>
 
@@ -64,7 +65,7 @@ int vrr_decide(int mode, int system, char *why, size_t size);
 /* the frames a second with VRR on: the refresh rate less VRR_HEADROOM, or
 max_fps where it is above 0 and lower; 0 when neither is known (vsync alone
 paces the frames) */
-float vrr_frame_rate(float refresh, long max_fps);
+float vrr_frame_rate(float refresh, int32_t max_fps);
 
 /* asks the system whether VRR is active (gamescope's X root window
 properties, through libX11 where it loads; else the DRM cards' CRTCs). Only

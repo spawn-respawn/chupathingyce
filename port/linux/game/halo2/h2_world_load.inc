@@ -24,16 +24,16 @@ found by name (tag_groups.h's layout, declared here: its guards are the
 release build's) */
 struct world_tag_instance
 {
-	long group_tag;
-	long parent_group_tags[2];
-	long tag_index;
+	int32_t group_tag;
+	int32_t parent_group_tags[2];
+	int32_t tag_index;
 	char *name;
 	void *base_address;
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 extern struct cache_file_tag_instance *global_tag_instances;
-extern long halo_loaded_tag_count;
-void h2_effects_weather_tags_set(long count, long const *tag_indices);
+extern int32_t halo_loaded_tag_count;
+void h2_effects_weather_tags_set(int32_t count, int32_t const *tag_indices);
 #include "rasterizer/rasterizer_geometry.h"
 #include "bitmaps/bitmap_group.h"
 #include "structures/structure_bsp_definitions.h"
@@ -43,16 +43,16 @@ extern void *global_d3d_device;
 void texture_cache_hardware_format_make(struct bitmap_data *bitmap, void *texture);
 /* (port/linux/src/xbox_memory.c) a block outside the tag cache the GPU reads
 where it is, for a world's geometry: NULL none */
-unsigned char *halo_world_geometry_acquire(unsigned long bytes);
+unsigned char *halo_world_geometry_acquire(uint32_t bytes);
 void halo_world_geometry_release(void *address);
-int halo_world_geometry_holds(const void *address, unsigned long size);
-unsigned long texture_cache_hardware_format_size(void);
-void *platform_contiguous_side_alloc(unsigned long size, unsigned long alignment);
+int halo_world_geometry_holds(const void *address, uint32_t size);
+uint32_t texture_cache_hardware_format_size(void);
+void *platform_contiguous_side_alloc(uint32_t size, uint32_t alignment);
 
 static struct
 {
 	boolean loaded;
-	long group_count;
+	int32_t group_count;
 	struct h2_world_group *groups;
 	short atlas_count;
 	struct bitmap_data atlas_bitmaps[MAXIMUM_ATLASES];
@@ -70,12 +70,12 @@ static struct
 	/* (a level with no world of its own) the BSP's room in the tag cache
 	the world is read into: its size, what was used, whether the GPU reads
 	it where it is (the contiguous window's) */
-	unsigned long room_size, room_used;
+	uint32_t room_size, room_used;
 	boolean room_contiguous;
 	/* (a level made with its world's geometry apart, world_room_carve) the
 	materials' buffers' block outside the tag cache, and its bytes */
 	unsigned char *apart;
-	unsigned long apart_size;
+	uint32_t apart_size;
 	/* the read's cost: its passes, microseconds */
 	unsigned long long us_collision, us_count, us_fill, us_take, us_total;
 	/* (each pass's - [0] the count, [1] the fill - sections read, lightmap
@@ -85,8 +85,8 @@ static struct
 
 /* (h2_world_snapshot.inc) a BSP's world kept as a file and read back */
 static void world_buffers_make(void);
-static boolean world_snapshot_restore(char const *maps_directory, char const *name, long bsp, unsigned char *room, unsigned long room_size);
-static void world_snapshot_write_begin(char const *maps_directory, char const *name, long bsp, unsigned char *room, unsigned long room_size);
+static boolean world_snapshot_restore(char const *maps_directory, char const *name, int32_t bsp, unsigned char *room, uint32_t room_size);
+static void world_snapshot_write_begin(char const *maps_directory, char const *name, int32_t bsp, unsigned char *room, uint32_t room_size);
 static void world_snapshot_write_finish(void);
 
 unsigned long long vita_host_time_us(void);
@@ -112,13 +112,13 @@ enum
 	WORLD_HEAP_SMALL = 64 * 1024 * 1024
 };
 
-void platform_heap_usage(unsigned long *in_use, unsigned long *capacity);
+void platform_heap_usage(uint32_t *in_use, uint32_t *capacity);
 
 /* (a small C heap - the Vita's 48 MB - holds 2 MB of them; one nearly
 full, 1 MB; the PC's, 6 MB) */
 static void world_segments_trim(struct h2_cache *cache)
 {
-	unsigned long in_use = 0, capacity = 0, held = WORLD_SEGMENTS_HELD;
+	uint32_t in_use = 0, capacity = 0, held = WORLD_SEGMENTS_HELD;
 	static int no_trim = -1;
 
 	/* (HALO_H2_WORLD_NO_TRIM=1, a test: the chunks kept through the read) */
@@ -145,7 +145,7 @@ enum
 (HALO_H2_DEBUG, or always on the Vita: its C heap is the read's limit) */
 static void world_memory_mark(struct build *build, char const *step)
 {
-	unsigned long inflated = 0, evicted = 0;
+	uint32_t inflated = 0, evicted = 0;
 	char when[96];
 
 	/* (the load's step, and a frame of the loading screen: h2_level.h) */
@@ -156,7 +156,7 @@ static void world_memory_mark(struct build *build, char const *step)
 		return;
 #endif
 	h2_cache_segment_counts(build->cache, &inflated, &evicted);
-	snprintf(when, sizeof(when), "h2 world: %s (%lu chunks inflated)", step, inflated);
+	snprintf(when, sizeof(when), "h2 world: %s (%u chunks inflated)", step, inflated);
 	platform_memory_log(when, h2_cache_name(build->cache));
 }
 
@@ -167,8 +167,8 @@ atlas is a texture at a new address each time the BSP changes - at the same
 address Vita3K drew the last BSP's atlas, the picture it had of it, black
 or the other BSP's light, on Old Mombasa's walls) */
 static void *world_atlas_pool[MAXIMUM_ATLASES];
-static unsigned long world_atlas_pool_bytes[MAXIMUM_ATLASES];
-static unsigned long world_atlas_pool_turn[MAXIMUM_ATLASES];
+static uint32_t world_atlas_pool_bytes[MAXIMUM_ATLASES];
+static uint32_t world_atlas_pool_turn[MAXIMUM_ATLASES];
 
 enum
 {
@@ -197,23 +197,23 @@ static void world_collision_install(boolean install)
 	{
 		if (!h2_world.collision_compared && block->count == 1 && block->address)
 		{
-			static unsigned long const sizes[8] = { 12, 16, 8, 8, 20, 12, 24, 16 };
+			static uint32_t const sizes[8] = { 12, 16, 8, 8, 20, 12, 24, 16 };
 			struct tag_block const *mine = (struct tag_block const *)h2_world.collision_element;
 			struct tag_block const *level = (struct tag_block const *)H2_XP(block->address);
 			int k, same = 0;
 
 			for (k = 0; k < 8; k++)
 				same += mine[k].count == level[k].count &&
-					(!mine[k].count || !memcmp(H2_XP(mine[k].address), H2_XP(level[k].address), (unsigned long)mine[k].count * sizes[k]));
+					(!mine[k].count || !memcmp(H2_XP(mine[k].address), H2_XP(level[k].address), (uint32_t)mine[k].count * sizes[k]));
 			platform_log("h2 world: the collision BSP read from the map: %d of its 8 blocks the level's to the byte "
-				"(%ld surfaces, %ld nodes; the level's %ld, %ld)", same, mine[5].count, mine[0].count, level[5].count, level[0].count);
+				"(%d surfaces, %d nodes; the level's %d, %d)", same, mine[5].count, mine[0].count, level[5].count, level[0].count);
 			h2_world.collision_compared = TRUE;
 			{
-				long g, triangles = 0;
+				int32_t g, triangles = 0;
 
 				for (g = 0; g < h2_world.group_count; g++)
 					triangles += h2_world.groups[g].triangle_count;
-				platform_log("h2 world: %ld triangles in %ld runs read; the level's BSP %ld surfaces in %ld lightmaps", triangles,
+				platform_log("h2 world: %d triangles in %d runs read; the level's BSP %d surfaces in %d lightmaps", triangles,
 					h2_world.group_count, bsp->surfaces.count, bsp->lightmaps.count);
 			}
 		}
@@ -248,8 +248,8 @@ static void world_follow_level(void);
 read from the map off and on in one run, its data kept) */
 boolean h2_world_active(void)
 {
-	extern volatile unsigned long halo_settings_generation;
-	static unsigned long settings_seen = (unsigned long)-1;
+	extern volatile uint32_t halo_settings_generation;
+	static uint32_t settings_seen = (uint32_t)-1;
 	static boolean drawn, required_seen;
 
 	/* (and when a level with no world of its own loads after one with:
@@ -267,12 +267,12 @@ boolean h2_world_active(void)
 	return drawn && h2_world.loaded && h2_world.group_count > 0;
 }
 
-long h2_world_group_count(void)
+int32_t h2_world_group_count(void)
 {
 	return h2_world.group_count;
 }
 
-struct h2_world_group *h2_world_group_get(long index)
+struct h2_world_group *h2_world_group_get(int32_t index)
 {
 	return index >= 0 && index < h2_world.group_count ? &h2_world.groups[index] : NULL;
 }
@@ -292,17 +292,17 @@ enum
 static struct
 {
 	boolean made, failed;
-	long count;
-	long *first;              /* each run's first box */
+	int32_t count;
+	int32_t *first;              /* each run's first box */
 	unsigned short (*boxes)[6]; /* lo x y z, hi x y z, in steps of the world's box */
 	float origin[3], step[3];
 	void *memory;
-	unsigned long bytes;
+	uint32_t bytes;
 	int uid;
 } world_boxes;
 
 #ifdef HALO_VITA
-void *vita_host_block_alloc(const char *name, unsigned long size, int *uid);
+void *vita_host_block_alloc(const char *name, uint32_t size, int *uid);
 void vita_host_block_free(int uid);
 #endif
 
@@ -332,8 +332,8 @@ static boolean world_run_data(struct h2_world_group const *group, BYTE **vertice
 
 static boolean world_boxes_make(void)
 {
-	long g, total = 0, b = 0, t;
-	unsigned long bytes;
+	int32_t g, total = 0, b = 0, t;
+	uint32_t bytes;
 	float lo[3] = { 1.0e30f, 1.0e30f, 1.0e30f }, hi[3] = { -1.0e30f, -1.0e30f, -1.0e30f };
 	int k, c;
 
@@ -350,7 +350,7 @@ static boolean world_boxes_make(void)
 			continue;
 		for (t = 0; t < group->vertex_count; t++)
 		{
-			float const *p = (float const *)(vertices + 32 * (unsigned long)t);
+			float const *p = (float const *)(vertices + 32 * (uint32_t)t);
 
 			for (k = 0; k < 3; k++)
 			{
@@ -371,7 +371,7 @@ static boolean world_boxes_make(void)
 		world_boxes.origin[k] = lo[k];
 		world_boxes.step[k] = (hi[k] - lo[k]) / 65000.0f + 1.0e-6f;
 	}
-	bytes = (unsigned long)(h2_world.group_count + 1) * sizeof(long) + (unsigned long)total * sizeof(unsigned short[6]);
+	bytes = (uint32_t)(h2_world.group_count + 1) * sizeof(int32_t) + (uint32_t)total * sizeof(unsigned short[6]);
 #ifdef HALO_VITA
 	/* (a memory block's size: whole 4 KB pages) */
 	world_boxes.bytes = (bytes + 4095) & ~4095UL;
@@ -385,8 +385,8 @@ static boolean world_boxes_make(void)
 		world_boxes.failed = TRUE;
 		return FALSE;
 	}
-	world_boxes.first = (long *)world_boxes.memory;
-	world_boxes.boxes = (unsigned short (*)[6])((long *)world_boxes.memory + h2_world.group_count + 1);
+	world_boxes.first = (int32_t *)world_boxes.memory;
+	world_boxes.boxes = (unsigned short (*)[6])((int32_t *)world_boxes.memory + h2_world.group_count + 1);
 	for (g = 0; g < h2_world.group_count; g++)
 	{
 		struct h2_world_group const *group = &h2_world.groups[g];
@@ -409,7 +409,7 @@ static boolean world_boxes_make(void)
 
 				if (index >= group->vertex_count)
 					continue;
-				p = (float const *)(vertices + 32 * (unsigned long)index);
+				p = (float const *)(vertices + 32 * (uint32_t)index);
 				for (k = 0; k < 3; k++)
 				{
 					if (p[k] < box[k])
@@ -438,7 +438,7 @@ static boolean world_boxes_make(void)
 	world_boxes.first[h2_world.group_count] = b;
 	world_boxes.count = total;
 	world_boxes.made = TRUE;
-	platform_log("h2 world: the decals' boxes of its triangles made: %ld boxes of %d triangles, %lu bytes", total, WORLD_BOX_TRIANGLES,
+	platform_log("h2 world: the decals' boxes of its triangles made: %d boxes of %d triangles, %u bytes", total, WORLD_BOX_TRIANGLES,
 		world_boxes.bytes);
 	return TRUE;
 }
@@ -446,11 +446,11 @@ static boolean world_boxes_make(void)
 /* (decals.c's gap check: every triangle of the ranges, the boxes not asked) */
 int h2_world_boxes_bypass;
 
-long h2_world_triangles_near(float const center[3], float radius,
+int32_t h2_world_triangles_near(float const center[3], float radius,
 	void (*each)(void *context, float const *a, float const *b, float const *c), void *context)
 {
 	boolean breakable_surface_extant(short breakable_surface_index);
-	long g, r, t, given = 0, query[6];
+	int32_t g, r, t, given = 0, query[6];
 	boolean boxed;
 	static int boxes_off = -1;
 
@@ -470,8 +470,8 @@ long h2_world_triangles_near(float const center[3], float radius,
 			float l = floorf((center[k] - radius - world_boxes.origin[k]) / world_boxes.step[k]);
 			float h = ceilf((center[k] + radius - world_boxes.origin[k]) / world_boxes.step[k]);
 
-			query[k] = l < 0.0f ? 0L : l > 65535.0f ? 65535L : (long)l;
-			query[3 + k] = h < 0.0f ? -1L : h > 65535.0f ? 65535L : (long)h;
+			query[k] = l < 0.0f ? 0L : l > 65535.0f ? 65535L : (int32_t)l;
+			query[3 + k] = h < 0.0f ? -1L : h > 65535.0f ? 65535L : (int32_t)h;
 		}
 	}
 	for (g = 0; g < h2_world.group_count; g++)
@@ -499,7 +499,7 @@ long h2_world_triangles_near(float const center[3], float radius,
 			struct h2_world_range const *range = &group->ranges[r];
 			float dx = range->center[0] - center[0], dy = range->center[1] - center[1], dz = range->center[2] - center[2];
 			float reach = range->radius + radius;
-			long end = range->first + range->count < group->triangle_count ? range->first + range->count : group->triangle_count;
+			int32_t end = range->first + range->count < group->triangle_count ? range->first + range->count : group->triangle_count;
 
 			if (dx * dx + dy * dy + dz * dz > reach * reach)
 				continue;
@@ -530,9 +530,9 @@ long h2_world_triangles_near(float const center[3], float radius,
 				if (triangle[0] >= group->vertex_count || triangle[1] >= group->vertex_count || triangle[2] >= group->vertex_count)
 					continue;
 				/* (a compressed environment vertex: its position first) */
-				each(context, (float const *)(vertices + 32 * (unsigned long)triangle[0]),
-					(float const *)(vertices + 32 * (unsigned long)triangle[1]),
-					(float const *)(vertices + 32 * (unsigned long)triangle[2]));
+				each(context, (float const *)(vertices + 32 * (uint32_t)triangle[0]),
+					(float const *)(vertices + 32 * (uint32_t)triangle[1]),
+					(float const *)(vertices + 32 * (uint32_t)triangle[2]));
 				given++;
 			}
 		}
@@ -550,12 +550,12 @@ and lightmap vertices (8), the point's place in it (s, t: point = v0 + s (v1
 map has no structure surfaces for the engine's own ray (its BSP a stub):
 without this every object took the BSP's default light */
 boolean h2_world_surface_below(float const point[3], float depth, float *height, short *atlas, void const *vertex[3],
-	void const *lightmap_vertex[3], float *s_out, float *t_out, long *shader_tag)
+	void const *lightmap_vertex[3], float *s_out, float *t_out, int32_t *shader_tag)
 {
 	boolean breakable_surface_extant(short breakable_surface_index);
 	boolean found = FALSE;
 	float best = point[2] - depth;
-	long g, r, t;
+	int32_t g, r, t;
 
 	if (!h2_world.loaded)
 		return FALSE;
@@ -578,7 +578,7 @@ boolean h2_world_surface_below(float const point[3], float depth, float *height,
 		{
 			struct h2_world_range const *range = &group->ranges[r];
 			float dx = range->center[0] - point[0], dy = range->center[1] - point[1];
-			long end = range->first + range->count < group->triangle_count ? range->first + range->count : group->triangle_count;
+			int32_t end = range->first + range->count < group->triangle_count ? range->first + range->count : group->triangle_count;
 
 			if (dx * dx + dy * dy > range->radius * range->radius || range->center[2] - range->radius > point[2] ||
 				range->center[2] + range->radius < best)
@@ -602,9 +602,9 @@ boolean h2_world_surface_below(float const point[3], float depth, float *height,
 				triangle = (unsigned short const *)indices + 3 * t;
 				if (triangle[0] >= group->vertex_count || triangle[1] >= group->vertex_count || triangle[2] >= group->vertex_count)
 					continue;
-				p0 = (float const *)(vertices + 32 * (unsigned long)triangle[0]);
-				p1 = (float const *)(vertices + 32 * (unsigned long)triangle[1]);
-				p2 = (float const *)(vertices + 32 * (unsigned long)triangle[2]);
+				p0 = (float const *)(vertices + 32 * (uint32_t)triangle[0]);
+				p1 = (float const *)(vertices + 32 * (uint32_t)triangle[1]);
+				p2 = (float const *)(vertices + 32 * (uint32_t)triangle[2]);
 				e1[0] = p1[0] - p0[0], e1[1] = p1[1] - p0[1], e1[2] = p1[2] - p0[2];
 				e2[0] = p2[0] - p0[0], e2[1] = p2[1] - p0[1], e2[2] = p2[2] - p0[2];
 				det = e1[0] * e2[1] - e1[1] * e2[0];
@@ -625,9 +625,9 @@ boolean h2_world_surface_below(float const point[3], float depth, float *height,
 				*height = z;
 				*atlas = group->atlas;
 				vertex[0] = p0, vertex[1] = p1, vertex[2] = p2;
-				lightmap_vertex[0] = lightmaps + 8 * (unsigned long)triangle[0];
-				lightmap_vertex[1] = lightmaps + 8 * (unsigned long)triangle[1];
-				lightmap_vertex[2] = lightmaps + 8 * (unsigned long)triangle[2];
+				lightmap_vertex[0] = lightmaps + 8 * (uint32_t)triangle[0];
+				lightmap_vertex[1] = lightmaps + 8 * (uint32_t)triangle[1];
+				lightmap_vertex[2] = lightmaps + 8 * (uint32_t)triangle[2];
 				*s_out = u;
 				*t_out = v;
 				*shader_tag = group->shader_tag;
@@ -644,24 +644,24 @@ boolean h2_world_atlas_texel(short atlas, float u, float v, float rgb[3])
 {
 	struct bitmap_data const *bitmap;
 	unsigned char const *texels;
-	long x, y;
+	int32_t x, y;
 
 	if (atlas < 0 || atlas >= h2_world.atlas_count || !(texels = h2_world.atlas_texels[atlas]))
 		return FALSE;
 	bitmap = &h2_world.atlas_bitmaps[atlas];
 	u -= floorf(u), v -= floorf(v);
-	x = (long)(u * bitmap->width), y = (long)(v * bitmap->height);
+	x = (int32_t)(u * bitmap->width), y = (int32_t)(v * bitmap->height);
 	x = x < 0 ? 0 : x >= bitmap->width ? bitmap->width - 1 : x;
 	y = y < 0 ? 0 : y >= bitmap->height ? bitmap->height - 1 : y;
 	if (bitmap->format == 11)
 	{
-		unsigned long c = read32(texels + 4 * morton((unsigned long)x, (unsigned long)y));
+		uint32_t c = read32(texels + 4 * morton((uint32_t)x, (uint32_t)y));
 
 		rgb[0] = (float)((c >> 16) & 255) / 255.0f, rgb[1] = (float)((c >> 8) & 255) / 255.0f, rgb[2] = (float)(c & 255) / 255.0f;
 	}
 	else
 	{
-		unsigned long c = (unsigned short)read16(texels + 2 * morton((unsigned long)x, (unsigned long)y));
+		uint32_t c = (unsigned short)read16(texels + 2 * morton((uint32_t)x, (uint32_t)y));
 
 		rgb[0] = (float)((c >> 11) & 31) / 31.0f, rgb[1] = (float)((c >> 5) & 63) / 63.0f, rgb[2] = (float)(c & 31) / 31.0f;
 	}
@@ -694,7 +694,7 @@ boolean h2_world_vertex_lit_triangle(short atlas, void const *coordinates)
 
 		for (k = 0; k < 3; k++)
 		{
-			long dx = lroundf(x[k] - low_x), dy = lroundf(y[k] - low_y);
+			int32_t dx = lroundf(x[k] - low_x), dy = lroundf(y[k] - low_y);
 
 			if (dx == 0 && dy == 0)
 				seen |= 1;
@@ -721,11 +721,11 @@ struct bitmap_data *h2_world_atlas_bitmap(short atlas)
 
 /* (the builder's shader_index, as little of it as the world needs: the
 engine's shader's path, the base map's scale its vertices take) */
-H2_ALIGN static short world_shader_index(struct build *build, long tag)
+H2_ALIGN static short world_shader_index(struct build *build, int32_t tag)
 {
 	struct h2_cache_tag t;
 	struct shader *s;
-	long i;
+	int32_t i;
 
 	if (tag == NONE)
 		return NONE;
@@ -740,7 +740,7 @@ H2_ALIGN static short world_shader_index(struct build *build, long tag)
 	s->rendered = TRUE;
 	snprintf(s->path, sizeof(s->path), "h2\\shaders\\%s", tag_short_name(h2_cache_tag_name(build->cache, tag)));
 	{
-		long template_tag = h2_cache_reference(build->cache, t.address);
+		int32_t template_tag = h2_cache_reference(build->cache, t.address);
 		char const *template_name = template_tag != NONE ? h2_cache_tag_name(build->cache, template_tag) : "";
 
 		if (h2_material_read(build->cache, t.address, template_name, &s->material) &&
@@ -758,8 +758,8 @@ H2_ALIGN static short world_shader_index(struct build *build, long tag)
 H2_ALIGN static boolean world_gather_begin(struct build *build)
 {
 	struct h2_cache *cache = build->cache;
-	unsigned long elements;
-	long count, i;
+	uint32_t elements;
+	int32_t count, i;
 
 	if (!h2_cache_block(cache, build->sbsp + H2_SBSP_MATERIALS, H2_MATERIAL_SIZE, &count, &elements))
 		return FALSE;
@@ -769,7 +769,7 @@ H2_ALIGN static boolean world_gather_begin(struct build *build)
 		return FALSE;
 	for (i = 0; i < count; i++)
 	{
-		long shader = h2_cache_reference(cache, elements + H2_MATERIAL_SIZE * i + 8);
+		int32_t shader = h2_cache_reference(cache, elements + H2_MATERIAL_SIZE * i + 8);
 
 		if (shader == NONE)
 			shader = h2_cache_reference(cache, elements + H2_MATERIAL_SIZE * i);
@@ -794,11 +794,11 @@ build->world_counting, else the geometry itself) */
 H2_ALIGN static boolean world_gather_pass(struct build *build)
 {
 	struct h2_cache *cache = build->cache;
-	unsigned long clusters, definitions, instances, cluster_info = 0, instance_info = 0;
-	long i, definition_count, instance_count, cluster_info_count = 0, instance_info_count = 0;
+	uint32_t clusters, definitions, instances, cluster_info = 0, instance_info = 0;
+	int32_t i, definition_count, instance_count, cluster_info_count = 0, instance_info_count = 0;
 	struct section *definition_sections;
 	boolean *definition_read;
-	long *definition_last;
+	int32_t *definition_last;
 
 	if (world_lightmaps_begun)
 	{
@@ -816,9 +816,9 @@ H2_ALIGN static boolean world_gather_pass(struct build *build)
 	build->page_order_count = build->page_order_next = 0;
 	if (build->world_counting && world_lightmaps_begun && cluster_info_count + instance_info_count > 0)
 	{
-		long n = 0;
+		int32_t n = 0;
 
-		build->page_order = malloc((size_t)(cluster_info_count + instance_info_count) * 2 * sizeof(long));
+		build->page_order = malloc((size_t)(cluster_info_count + instance_info_count) * 2 * sizeof(int32_t));
 		for (i = 0; build->page_order && i < cluster_info_count + instance_info_count; i++)
 		{
 			unsigned char const *info = i < cluster_info_count ? h2_cache_at(cache, cluster_info + 4 * i, 4) :
@@ -892,7 +892,7 @@ H2_ALIGN static boolean world_gather_pass(struct build *build)
 		int k;
 		boolean vertex_lit = FALSE;
 		struct section vertex_section;
-		long *vertex_corner = NULL;
+		int32_t *vertex_corner = NULL;
 
 		if (definition < 0 || definition >= definition_count)
 			continue;
@@ -937,20 +937,20 @@ H2_ALIGN static boolean world_gather_pass(struct build *build)
 			railings. HALO_H2_INSTANCE_VERTEX_OLD=1 the mean) */
 			if (!HALO_ENV_ONCE("HALO_H2_INSTANCE_VERTEX_OLD"))
 			{
-				unsigned long *colors = h2_lighting_instance_baked_colors(cache, build->lightmap_group, i, s->vertex_count);
+				uint32_t *colors = h2_lighting_instance_baked_colors(cache, build->lightmap_group, i, s->vertex_count);
 
 				if (colors)
 				{
 					vertex_lit = section_vertex_lit(build, s, colors, i, &vertex_section, &page, &vertex_corner);
 					free(colors);
 					if (HALO_ENV_ONCE("HALO_H2_INSTANCE_BAKED_DEBUG") && !build->world_counting)
-						platform_log("h2 world: instance %ld at %.1f %.1f %.1f per vertex: %ld vertices, %s (atlas %d at %ld %ld, %ld x %ld)", i,
+						platform_log("h2 world: instance %d at %.1f %.1f %.1f per vertex: %d vertices, %s (atlas %d at %d %d, %d x %d)", i,
 							matrix[9], matrix[10], matrix[11], s->vertex_count, vertex_lit ? "own patch" : "not made", vertex_lit ? (int)page->atlas : -1,
 							vertex_lit ? page->x : 0, vertex_lit ? page->y : 0, vertex_lit ? page->w : 0, vertex_lit ? page->h : 0);
 				}
 				else if (HALO_ENV_ONCE("HALO_H2_INSTANCE_BAKED_DEBUG") && !build->world_counting)
 				{
-					platform_log("h2 world: instance %ld at %.1f %.1f %.1f per vertex: no baked colours", i, matrix[9], matrix[10], matrix[11]);
+					platform_log("h2 world: instance %d at %.1f %.1f %.1f per vertex: no baked colours", i, matrix[9], matrix[10], matrix[11]);
 				}
 			}
 			if (vertex_lit)
@@ -964,7 +964,7 @@ H2_ALIGN static boolean world_gather_pass(struct build *build)
 					rgb[k] = (unsigned char)(rgb[k] & 0xF8);
 				page = page_of_cluster_light(build, rgb);
 				if (HALO_ENV_ONCE("HALO_H2_INSTANCE_BAKED_DEBUG") && !build->world_counting)
-					platform_log("h2 world: instance %ld at %.1f %.1f %.1f per vertex: baked mean %.3f %.3f %.3f -> %d %d %d", i, matrix[9],
+					platform_log("h2 world: instance %d at %.1f %.1f %.1f per vertex: baked mean %.3f %.3f %.3f -> %d %d %d", i, matrix[9],
 						matrix[10], matrix[11], baked[0], baked[1], baked[2], rgb[0], rgb[1], rgb[2]);
 			}
 		}
@@ -975,7 +975,7 @@ H2_ALIGN static boolean world_gather_pass(struct build *build)
 		if (vertex_lit && build->instance_incident)
 		{
 			float *spread = malloc(vertex_section.vertex_count * 3 * sizeof(float));
-			long v;
+			int32_t v;
 
 			for (v = 0; spread && v < vertex_section.vertex_count; v++)
 				memcpy(spread + 3 * v, build->instance_incident + 3 * vertex_corner[v], 3 * sizeof(float));
@@ -1039,19 +1039,19 @@ fills (world_atlas_closed: the builder would put it in its spill file and
 read it back into 3 MB this heap has no run of by a BSP switch) */
 H2_ALIGN static boolean world_atlas_close(struct build *build, short a)
 {
-	unsigned long texel_bytes = h2_lighting_atlas_32bit() ? 4 : 2;
+	uint32_t texel_bytes = h2_lighting_atlas_32bit() ? 4 : 2;
 	{
 		struct atlas *atlas = &build->atlases[a];
 		struct bitmap_data *bitmap = &h2_world.atlas_bitmaps[a];
 		unsigned char *texels;
-		long x, y;
-		unsigned long atlas_sum = 0;
+		int32_t x, y;
+		uint32_t atlas_sum = 0;
 		unsigned long long close_from, dithered_us, swizzled_us;
 
 		if (!atlas->rgb && atlas->spilled)
 		{
-			atlas->rgb = malloc((unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3);
-			if (!atlas->rgb || !spill_get(atlas->rgb, (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3, atlas->spill))
+			atlas->rgb = malloc((uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3);
+			if (!atlas->rgb || !spill_get(atlas->rgb, (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3, atlas->spill))
 				return platform_log("h2 world: atlas %d not back from the spill file", (int)a), FALSE;
 			atlas->spilled = FALSE;
 		}
@@ -1061,7 +1061,7 @@ H2_ALIGN static boolean world_atlas_close(struct build *build, short a)
 		given back, so each one is kept for the next BSP's - Outskirts' fifth
 		switch found none left) */
 		{
-			unsigned long block_bytes = (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes + ATLAS_POOL_SLACK;
+			uint32_t block_bytes = (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes + ATLAS_POOL_SLACK;
 			unsigned char *block = world_atlas_pool_bytes[a] == block_bytes && !getenv("HALO_H2_WORLD_ATLAS_FRESH") ?
 				world_atlas_pool[a] : NULL;
 
@@ -1084,12 +1084,12 @@ H2_ALIGN static boolean world_atlas_close(struct build *build, short a)
 			texels = block ? block + (world_atlas_pool_turn[a] & 1) * ATLAS_POOL_SLACK : NULL;
 		}
 		if (!texels)
-			return platform_log("h2 world: atlas %d: no side block of %lu KB", (int)a,
-				(unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes / 1024), FALSE;
+			return platform_log("h2 world: atlas %d: no side block of %u KB", (int)a,
+				(uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes / 1024), FALSE;
 		/* (the atlas's bytes summed: a read's texels compared with another's -
 		decoded one by one or on the worker threads - by the log alone) */
 		{
-			unsigned long sum = 0, n = (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3, q;
+			uint32_t sum = 0, n = (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3, q;
 
 			for (q = 0; q < n; q++)
 				sum += atlas->rgb[q];
@@ -1109,21 +1109,21 @@ H2_ALIGN static boolean world_atlas_close(struct build *build, short a)
 				unsigned char const *c = atlas->rgb + 3 * (y * LIGHTMAP_ATLAS + x);
 
 				if (texel_bytes == 4)
-					write32(texels + 4 * morton(x, y), 0xFF000000UL | (unsigned long)c[0] << 16 | (unsigned long)c[1] << 8 | c[2]);
+					write32(texels + 4 * morton(x, y), 0xFF000000UL | (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2]);
 				else
 					write16(texels + 2 * morton(x, y),
-						(long)(((unsigned long)(c[0] >> 3) << 11) | ((unsigned long)(c[1] >> 2) << 5) | (c[2] >> 3)));
+						(int32_t)(((uint32_t)(c[0] >> 3) << 11) | ((uint32_t)(c[1] >> 2) << 5) | (c[2] >> 3)));
 			}
 		}
 		{
 			/* (and the texels made: their FNV-1a, the swizzle's check) */
-			unsigned long made = 2166136261UL, q, n = (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes;
+			uint32_t made = 2166136261UL, q, n = (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes;
 
 			swizzled_us = vita_host_time_us() - close_from;
 			for (q = 0; q < n; q++)
 				made = (made ^ texels[q]) * 16777619UL;
-			platform_log("h2 world: atlas %d: its texels sum to %lu, made %08lx (dithered in %lu ms, swizzled in %lu ms)", (int)a,
-				atlas_sum, made & 0xFFFFFFFFUL, (unsigned long)(dithered_us / 1000), (unsigned long)(swizzled_us / 1000));
+			platform_log("h2 world: atlas %d: its texels sum to %u, made %08x (dithered in %u ms, swizzled in %u ms)", (int)a,
+				atlas_sum, made & 0xFFFFFFFFUL, (uint32_t)(dithered_us / 1000), (uint32_t)(swizzled_us / 1000));
 		}
 		memset(bitmap, 0, sizeof(*bitmap));
 		bitmap->signature = 'bitm';
@@ -1134,7 +1134,7 @@ H2_ALIGN static boolean world_atlas_close(struct build *build, short a)
 		bitmap->format = texel_bytes == 4 ? 11 : 6;
 		bitmap->flags = 1;  /* (power of two) */
 		bitmap->cache_block_index = NONE;
-		bitmap->pixels_size = (long)((unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes);
+		bitmap->pixels_size = (int32_t)((uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * texel_bytes);
 		bitmap->base_address = H2_XA(texels);
 		texture_cache_hardware_format_make(bitmap, h2_world.atlas_hardware + a * texture_cache_hardware_format_size());
 		bitmap->hardware_format = H2_XA(h2_world.atlas_hardware + a * texture_cache_hardware_format_size());
@@ -1143,7 +1143,7 @@ H2_ALIGN static boolean world_atlas_close(struct build *build, short a)
 	{
 		struct atlas *atlas = &build->atlases[a];
 
-		window_free(atlas->rgb, (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3);
+		window_free(atlas->rgb, (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3);
 		atlas->rgb = NULL;
 		atlas->spilled = FALSE;
 	}
@@ -1163,20 +1163,20 @@ H2_ALIGN static boolean world_atlas_closed(struct build *build, short a)
 and triangles copied out, the atlases made textures as bsp_write makes them */
 H2_ALIGN static boolean world_take(struct build *build)
 {
-	long i;
+	int32_t i;
 	short a;
 
 	h2_world.groups = calloc(build->ce_material_count + 1, sizeof(*h2_world.groups));
 	h2_world.buffers = calloc(2 * (build->ce_material_count + 1), sizeof(struct vertex_buffer));
 	if (!h2_world.groups || !h2_world.buffers)
-		return platform_log("h2 world: out of memory for %ld runs", build->ce_material_count), FALSE;
+		return platform_log("h2 world: out of memory for %d runs", build->ce_material_count), FALSE;
 	for (i = 0; i < build->ce_material_count; i++)
 	{
 		struct material *m = &build->materials[i];
 		struct h2_world_group *g = &h2_world.groups[h2_world.group_count];
 
 		if (m->spilled && !materials_unspill(m, 1))
-			return platform_log("h2 world: material %ld not back from the spill file", i), FALSE;
+			return platform_log("h2 world: material %d not back from the spill file", i), FALSE;
 		if (!m->vertex_count || !m->triangle_count || m->shader == NONE)
 			continue;
 		snprintf(g->path, sizeof(g->path), "%s", build->shaders[m->shader].path);
@@ -1193,7 +1193,7 @@ H2_ALIGN static boolean world_take(struct build *build)
 		g->in_room = m->vertices.fixed;
 		g->triangles = g->in_room ? (unsigned short *)m->triangles.data : malloc(m->triangles.size);
 		if (!g->triangles || !m->vertices.data || !m->lightmap_vertices.data)
-			return platform_log("h2 world: material %ld: out of memory", i), FALSE;
+			return platform_log("h2 world: material %d: out of memory", i), FALSE;
 		g->vertices = m->vertices.data;
 		g->lightmap_vertices = m->lightmap_vertices.data;
 		if (!g->in_room)
@@ -1205,8 +1205,8 @@ H2_ALIGN static boolean world_take(struct build *build)
 		cluster of each: an instance's its centre's) */
 		{
 			short const *clusters = (short const *)m->clusters.data;
-			long t, k, n = m->triangle_count;
-			long *order = clusters && m->clusters.size >= (unsigned long)n * 2 ? malloc(n * sizeof(long)) : NULL;
+			int32_t t, k, n = m->triangle_count;
+			int32_t *order = clusters && m->clusters.size >= (uint32_t)n * 2 ? malloc(n * sizeof(int32_t)) : NULL;
 			/* (in the room: sorted through a copy, back into place) */
 			unsigned short *sorted = order && g->in_room ? malloc(m->triangles.size) : g->triangles;
 
@@ -1219,7 +1219,7 @@ H2_ALIGN static boolean world_take(struct build *build)
 			{
 				/* (a counting sort by cluster, NONE first: the builder's
 				clusters are under 512) */
-				static long starts[514];
+				static int32_t starts[514];
 
 				memset(starts, 0, sizeof(starts));
 				for (t = 0; t < n; t++)
@@ -1232,7 +1232,7 @@ H2_ALIGN static boolean world_take(struct build *build)
 					memcpy(sorted + 3 * t, (unsigned short const *)m->triangles.data + 3 * order[t], 6);
 				if (sorted != g->triangles)
 				{
-					memcpy(g->triangles, sorted, (unsigned long)n * 6);
+					memcpy(g->triangles, sorted, (uint32_t)n * 6);
 					free(sorted);
 				}
 				/* (zeroed: the struct's padding and pad_visible, which nothing
@@ -1259,7 +1259,7 @@ H2_ALIGN static boolean world_take(struct build *build)
 				{
 					struct h2_world_range *range = &g->ranges[t];
 					float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
-					long u;
+					int32_t u;
 					int c3;
 
 					for (u = range->first; u < range->first + range->count; u++)
@@ -1290,7 +1290,7 @@ H2_ALIGN static boolean world_take(struct build *build)
 				/* (a range a triangle was made room for: as many as there are kept) */
 				if (g->ranges && g->range_count)
 				{
-					void *kept = realloc(g->ranges, (unsigned long)g->range_count * sizeof(*g->ranges));
+					void *kept = realloc(g->ranges, (uint32_t)g->range_count * sizeof(*g->ranges));
 
 					if (kept)
 						g->ranges = kept;
@@ -1300,7 +1300,7 @@ H2_ALIGN static boolean world_take(struct build *build)
 				memcpy(g->triangles, m->triangles.data, m->triangles.size);
 		}
 		{
-			long v;
+			int32_t v;
 			int k;
 
 			for (k = 0; k < 3; k++)
@@ -1325,7 +1325,7 @@ H2_ALIGN static boolean world_take(struct build *build)
 
 H2_ALIGN static void world_build_free(struct build *build)
 {
-	long i;
+	int32_t i;
 	short a;
 
 	for (i = 0; i < build->ce_material_count; i++)
@@ -1346,7 +1346,7 @@ H2_ALIGN static void world_build_free(struct build *build)
 	free(build->page_tiles);
 	free(build->page_order);
 	for (a = 0; a < build->atlas_count; a++)
-		window_free(build->atlases[a].rgb, (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3);
+		window_free(build->atlases[a].rgb, (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 3);
 	free(build->placed);
 	free(build->vertex_pages);
 	free(build->material_shader);
@@ -1361,9 +1361,9 @@ address the converted blocks take as theirs (region link), so that the
 engine reads it as it reads the level's */
 H2_ALIGN static boolean world_collision_read(struct build *build)
 {
-	unsigned long h2 = h2_cache_read32(build->cache, build->sbsp + H2_SBSP_COLLISION_BSP + 4);
+	uint32_t h2 = h2_cache_read32(build->cache, build->sbsp + H2_SBSP_COLLISION_BSP + 4);
 	struct region r;
-	unsigned long element, size;
+	uint32_t element, size;
 
 	memset(&r, 0, sizeof(r));
 	region_alloc(&r, 16);
@@ -1381,7 +1381,7 @@ H2_ALIGN static boolean world_collision_read(struct build *build)
 	memset(&r, 0, sizeof(r));
 	r.b.data = h2_world.collision_memory;
 	r.b.capacity = size + 64;
-	r.link = (unsigned long)H2_XA(h2_world.collision_memory);
+	r.link = (uint32_t)H2_XA(h2_world.collision_memory);
 	region_alloc(&r, 16);
 	element = region_block(&r, 0, 1, 0x60);
 	if (r.b.failed || r.b.data != h2_world.collision_memory || !collision_convert(build, &r, element, h2, NONE) ||
@@ -1401,23 +1401,23 @@ H2_ALIGN static boolean world_collision_read(struct build *build)
 cache, cache_files.c, the builder's measure of it): made there at once - the
 room is never grown or moved, past it the conversion fails - its element
 copied into the BSP's */
-H2_ALIGN static boolean world_collision_into(struct build *build, unsigned char *room, unsigned long room_size,
-	unsigned char *bsp_element, unsigned long *used)
+H2_ALIGN static boolean world_collision_into(struct build *build, unsigned char *room, uint32_t room_size,
+	unsigned char *bsp_element, uint32_t *used)
 {
-	unsigned long h2 = h2_cache_read32(build->cache, build->sbsp + H2_SBSP_COLLISION_BSP + 4);
+	uint32_t h2 = h2_cache_read32(build->cache, build->sbsp + H2_SBSP_COLLISION_BSP + 4);
 	struct region r;
-	unsigned long element;
+	uint32_t element;
 
 	memset(&r, 0, sizeof(r));
 	r.b.data = room;
 	r.b.capacity = room_size;
 	r.b.fixed = TRUE;
-	r.link = (unsigned long)H2_XA(room);
+	r.link = (uint32_t)H2_XA(room);
 	region_alloc(&r, 16);
 	element = region_block(&r, 0, 1, 0x60);
 	if (r.b.failed || !collision_convert(build, &r, element, h2, NONE) || r.b.failed || r.b.data != room)
 	{
-		platform_log("h2 world: the collision BSP %s (the level's room %lu bytes, %lu used)",
+		platform_log("h2 world: the collision BSP %s (the level's room %u bytes, %u used)",
 			r.b.failed ? "read from the map does not fit" : h2_cache_memory_failed(build->cache) ?
 			"cannot be read from the map: out of memory for its tags" : "cannot be read from the map", room_size, r.b.size);
 		return FALSE;
@@ -1431,7 +1431,7 @@ H2_ALIGN static boolean world_collision_into(struct build *build, unsigned char 
 in the tag cache -, as the made BSP's own buffers are registered
 (structure_bsp_header_register_vertex_buffers): nothing copied, nothing
 owned; unplace frees the buffer's record alone */
-H2_ALIGN static boolean world_vertex_buffer_place(struct vertex_buffer *vertex_buffer, long vertex_type, long count, void *vertices)
+H2_ALIGN static boolean world_vertex_buffer_place(struct vertex_buffer *vertex_buffer, int32_t vertex_type, int32_t count, void *vertices)
 {
 	D3DVertexBuffer *buffer = h2_window_calloc(1, sizeof(*buffer));
 
@@ -1464,12 +1464,12 @@ H2_ALIGN static void world_vertex_buffer_unplace(struct vertex_buffer *vertex_bu
 BSP, each the size the first pass counted and fixed there (the second pass
 fills them and no more), laid out as world_material_room measures them
 (h2_level.c); the counts cleared for the second pass */
-H2_ALIGN static boolean world_room_carve(struct build *build, unsigned char *room, unsigned long room_size,
-	unsigned long collision_used, char *why, long why_size)
+H2_ALIGN static boolean world_room_carve(struct build *build, unsigned char *room, uint32_t room_size,
+	uint32_t collision_used, char *why, int32_t why_size)
 {
 	unsigned char *at = room + world_room_align(collision_used);
-	unsigned long needed = world_room_align(collision_used);
-	long i;
+	uint32_t needed = world_room_align(collision_used);
+	int32_t i;
 
 	for (i = 0; i < build->ce_material_count; i++)
 	{
@@ -1484,23 +1484,23 @@ H2_ALIGN static boolean world_room_carve(struct build *build, unsigned char *roo
 	video memory first (halo_world_geometry_acquire) */
 	if (needed > room_size && world_room_align(collision_used) <= room_size)
 	{
-		unsigned long apart = needed - world_room_align(collision_used);
+		uint32_t apart = needed - world_room_align(collision_used);
 
 		at = halo_world_geometry_acquire(apart);
 		if (!at)
 		{
-			snprintf(why, (size_t)why_size, "no memory for its world's %lu KB of vertices and triangles apart from the tag cache "
-				"(%ld materials; %lu KB of tables in the room)", apart / 1024, build->ce_material_count, collision_used / 1024);
+			snprintf(why, (size_t)why_size, "no memory for its world's %u KB of vertices and triangles apart from the tag cache "
+				"(%d materials; %u KB of tables in the room)", apart / 1024, build->ce_material_count, collision_used / 1024);
 			return FALSE;
 		}
-		platform_log("h2 world: its %ld materials' vertices and triangles, %lu KB, apart from the tag cache (%lu KB of its room for "
+		platform_log("h2 world: its %d materials' vertices and triangles, %u KB, apart from the tag cache (%u KB of its room for "
 			"the tables and collision)", build->ce_material_count, apart / 1024, room_size / 1024);
 		h2_world.apart = at;
 		h2_world.apart_size = apart;
 	}
 	if (needed > room_size && !h2_world.apart)
 	{
-		snprintf(why, (size_t)why_size, "its world needs %lu KB of room after the BSP (%lu KB of tables, %ld materials' %lu KB), the level left %lu KB",
+		snprintf(why, (size_t)why_size, "its world needs %u KB of room after the BSP (%u KB of tables, %d materials' %u KB), the level left %u KB",
 			needed / 1024, world_room_align(collision_used) / 1024, build->ce_material_count,
 			(needed - world_room_align(collision_used)) / 1024, room_size / 1024);
 		return FALSE;
@@ -1509,13 +1509,13 @@ H2_ALIGN static boolean world_room_carve(struct build *build, unsigned char *roo
 	{
 		struct material *m = &build->materials[i];
 		struct bytes *buffers[4] = { &m->vertices, &m->lightmap_vertices, &m->triangles, &m->clusters };
-		unsigned long sizes[4];
+		uint32_t sizes[4];
 		int k;
 
-		sizes[0] = (unsigned long)m->vertex_count * COMPRESSED_VERTEX_SIZE;
-		sizes[1] = (unsigned long)m->vertex_count * COMPRESSED_LIGHTMAP_VERTEX_SIZE;
-		sizes[2] = (unsigned long)m->triangle_count * 6;
-		sizes[3] = (unsigned long)m->triangle_count * 2;
+		sizes[0] = (uint32_t)m->vertex_count * COMPRESSED_VERTEX_SIZE;
+		sizes[1] = (uint32_t)m->vertex_count * COMPRESSED_LIGHTMAP_VERTEX_SIZE;
+		sizes[2] = (uint32_t)m->triangle_count * 6;
+		sizes[3] = (uint32_t)m->triangle_count * 2;
 		for (k = 0; k < 4; k++)
 		{
 			bytes_free(buffers[k]);
@@ -1531,7 +1531,7 @@ H2_ALIGN static boolean world_room_carve(struct build *build, unsigned char *roo
 		m->lowest = 1e30f;
 	}
 	h2_world.room_size = room_size;
-	h2_world.room_used = h2_world.apart ? world_room_align(collision_used) : (unsigned long)(at - room);
+	h2_world.room_used = h2_world.apart ? world_room_align(collision_used) : (uint32_t)(at - room);
 	return TRUE;
 }
 
@@ -1540,12 +1540,12 @@ material's vertices and triangles, the room carved into buffers of those
 sizes, a second pass filling them - the passes read the same sections in
 the same order and decide alike, so the second finds the first's materials
 (material_for); if they disagree, the read fails */
-H2_ALIGN static boolean world_gather_room(struct build *build, unsigned char *room, unsigned long room_size,
-	unsigned long collision_used, char *why, long why_size)
+H2_ALIGN static boolean world_gather_room(struct build *build, unsigned char *room, uint32_t room_size,
+	uint32_t collision_used, char *why, int32_t why_size)
 {
 	unsigned long long started = vita_host_time_us();
 	boolean ok;
-	long i;
+	int32_t i;
 
 	world_memory_mark(build, "before the count");
 	build->world_counting = TRUE;
@@ -1572,7 +1572,7 @@ H2_ALIGN static boolean world_gather_room(struct build *build, unsigned char *ro
 		return FALSE;
 	if (build->ce_material_count != build->world_counted)
 	{
-		snprintf(why, (size_t)why_size, "its world's two passes disagree: %ld materials counted, %ld filled",
+		snprintf(why, (size_t)why_size, "its world's two passes disagree: %d materials counted, %d filled",
 			build->world_counted, build->ce_material_count);
 		return FALSE;
 	}
@@ -1582,7 +1582,7 @@ H2_ALIGN static boolean world_gather_room(struct build *build, unsigned char *ro
 
 		if (m->vertices.size != m->vertices.capacity || m->triangles.size != m->triangles.capacity)
 		{
-			snprintf(why, (size_t)why_size, "its world's two passes disagree on material %ld: %lu of %lu vertex bytes, %lu of %lu triangle bytes",
+			snprintf(why, (size_t)why_size, "its world's two passes disagree on material %d: %u of %u vertex bytes, %u of %u triangle bytes",
 				i, m->vertices.size, m->vertices.capacity, m->triangles.size, m->triangles.capacity);
 			return FALSE;
 		}
@@ -1592,7 +1592,7 @@ H2_ALIGN static boolean world_gather_room(struct build *build, unsigned char *ro
 	another's */
 	if (getenv("HALO_H2_WORLD_SUM"))
 	{
-		unsigned long sum = 2166136261UL, q;
+		uint32_t sum = 2166136261UL, q;
 
 		for (i = 0; i < build->ce_material_count; i++)
 		{
@@ -1604,7 +1604,7 @@ H2_ALIGN static boolean world_gather_room(struct build *build, unsigned char *ro
 				for (q = 0; q < parts[k]->size; q++)
 					sum = ((sum ^ parts[k]->data[q]) * 16777619UL) & 0xFFFFFFFFUL;
 		}
-		platform_log("h2 world: its %ld materials' buffers sum to %08lx", build->ce_material_count, sum);
+		platform_log("h2 world: its %d materials' buffers sum to %08x", build->ce_material_count, sum);
 	}
 	return TRUE;
 }
@@ -1615,7 +1615,7 @@ block and data empty - the tables are made again from the map as it loads
 (world_load's bsp_write into the BSP's memory, then its vertices after) */
 H2_ALIGN static boolean world_bsp_stub_write(struct build *build, struct region *r, struct region const *full)
 {
-	static unsigned long const blocks[] = {
+	static uint32_t const blocks[] = {
 		offsetof(struct structure_bsp, collision_materials), offsetof(struct structure_bsp, collision_bsp),
 		offsetof(struct structure_bsp, nodes), offsetof(struct structure_bsp, leaves),
 		offsetof(struct structure_bsp, surface_references), offsetof(struct structure_bsp, surfaces),
@@ -1629,11 +1629,11 @@ H2_ALIGN static boolean world_bsp_stub_write(struct build *build, struct region 
 		offsetof(struct structure_bsp, sound_environment_palette), offsetof(struct structure_bsp, markers),
 		offsetof(struct structure_bsp, detail_object_data), offsetof(struct structure_bsp, runtime_decals)
 	};
-	static unsigned long const datas[] = {
+	static uint32_t const datas[] = {
 		offsetof(struct structure_bsp, cluster_data), offsetof(struct structure_bsp, sound_cluster_data)
 	};
-	unsigned long header = region_alloc(r, 0x18), root = region_alloc(r, 0x288);
-	unsigned long k;
+	uint32_t header = region_alloc(r, 0x18), root = region_alloc(r, 0x288);
+	uint32_t k;
 
 	(void)build;
 	if (r->b.failed || full->b.size < 0x18 + 0x288)
@@ -1650,7 +1650,7 @@ H2_ALIGN static boolean world_bsp_stub_write(struct build *build, struct region 
 static void world_weather_tags_find(void)
 {
 	struct world_tag_instance const *instances = (struct world_tag_instance const *)global_tag_instances;
-	long indices[16], count = 0, i;
+	int32_t indices[16], count = 0, i;
 
 	for (i = 0; i < 16; i++)
 		indices[i] = NONE;
@@ -1658,7 +1658,7 @@ static void world_weather_tags_find(void)
 	{
 		char const *name = instances[i].name;
 		char const *space;
-		long k;
+		int32_t k;
 
 		if (instances[i].group_tag != 'weat' || !name || strncmp(name, "h2\\weather\\", 11))
 			continue;
@@ -1675,14 +1675,14 @@ static void world_weather_tags_find(void)
 }
 
 /* a shader's loaded tag, by its name (tag_ids.shader_id) */
-H2_ALIGN static unsigned long world_shader_id(struct build *build, long shader)
+H2_ALIGN static uint32_t world_shader_id(struct build *build, int32_t shader)
 {
-	long found;
+	int32_t found;
 
 	if (shader < 0 || shader >= build->shader_count)
 		return 0xFFFFFFFFUL;
 	found = tag_loaded(build->shaders[shader].group, build->shaders[shader].path);
-	return found == NONE ? 0xFFFFFFFFUL : (unsigned long)found;
+	return found == NONE ? 0xFFFFFFFFUL : (uint32_t)found;
 }
 
 /* the level's skies, fogs and water as the builder gathered them, in its
@@ -1690,11 +1690,11 @@ order over the level's BSPs up to this one (the sky slots and fog skies
 bsp_write names, the planar fogs' tags, the sea's cluster): the same code
 over the same data, no geometry - sky_add and water_add stop at their
 bookkeeping while build->world_loading / world_replaying */
-H2_ALIGN static boolean world_level_replay(struct build *build, long bsp, char *why, long why_size)
+H2_ALIGN static boolean world_level_replay(struct build *build, int32_t bsp, char *why, int32_t why_size)
 {
 	struct h2_cache *cache = build->cache;
-	unsigned long sbsp = build->sbsp, lightmap = build->lightmap;
-	long k;
+	uint32_t sbsp = build->sbsp, lightmap = build->lightmap;
+	int32_t k;
 
 	skies_wanted(build);
 	for (k = 0; k <= bsp; k++)
@@ -1718,8 +1718,8 @@ H2_ALIGN static boolean world_level_replay(struct build *build, long bsp, char *
 			if (!getenv("HALO_H2_NO_SKY") && !build->own_sky)
 			{
 				struct h2_cache_tag scenario_tag;
-				long sky_total = 1;
-				unsigned long sky_block;
+				int32_t sky_total = 1;
+				uint32_t sky_block;
 
 				build->sky_as_model = !getenv("HALO_H2_SKY_IN_BSP");
 				if (!h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario_tag) ||
@@ -1755,8 +1755,8 @@ H2_ALIGN static boolean world_level_replay(struct build *build, long bsp, char *
 	cluster - level_gather's, from the sections it read; here from their
 	headers) */
 	{
-		unsigned long clusters;
-		long count, i, most = 0;
+		uint32_t clusters;
+		int32_t count, i, most = 0;
 
 		build->water_cluster = NONE;
 		if (h2_cache_block(cache, build->sbsp + H2_SBSP_CLUSTERS, H2_CLUSTER_SIZE, &count, &clusters))
@@ -1764,7 +1764,7 @@ H2_ALIGN static boolean world_level_replay(struct build *build, long bsp, char *
 			for (i = 0; i < count; i++)
 			{
 				unsigned char const *g = h2_cache_at(cache, clusters + H2_CLUSTER_SIZE * i, 0x40);
-				long vertices = g ? (unsigned short)read16(g) : 0;
+				int32_t vertices = g ? (unsigned short)read16(g) : 0;
 
 				if (g && read32(g + 0x2C) && vertices > most)
 				{
@@ -1783,7 +1783,7 @@ H2_ALIGN static boolean world_level_replay(struct build *build, long bsp, char *
 (the side blocks are kept, as the texture streaming's are) */
 H2_ALIGN static void world_last_free(void)
 {
-	long i;
+	int32_t i;
 
 	/* (a snapshot of this world still being written reads it: finished first) */
 	world_snapshot_write_finish();
@@ -1836,20 +1836,20 @@ the block apart: read where they are; else copies of their own, the runs'
 bytes let go): the read's end and a snapshot's */
 H2_ALIGN static void world_buffers_make(void)
 {
-	long i;
+	int32_t i;
 
 	/* (the buffers made now, on the loading thread, as a Custom Edition
 	map's converted structure's are - custom_edition_geometry.c - and
 	read in place) */
-	boolean rasterizer_vertex_buffer_new(struct vertex_buffer *vertex_buffer, long vertex_type, long count,
-		void const *vertices, long buffer_size);
+	boolean rasterizer_vertex_buffer_new(struct vertex_buffer *vertex_buffer, int32_t vertex_type, int32_t count,
+		void const *vertices, int32_t buffer_size);
 
 	for (i = 0; i < h2_world.group_count; i++)
 	{
 		struct h2_world_group *g = &h2_world.groups[i];
 		/* (a run in the room, or in the geometry block apart from it -
 		world_room_carve: the block is the GPU's, read where it is) */
-		boolean in_place = g->in_room && (h2_world.apart ? halo_world_geometry_holds(g->triangles, (unsigned long)g->triangle_count * 6) :
+		boolean in_place = g->in_room && (h2_world.apart ? halo_world_geometry_holds(g->triangles, (uint32_t)g->triangle_count * 6) :
 			h2_world.room_contiguous);
 
 		{
@@ -1865,7 +1865,7 @@ H2_ALIGN static void world_buffers_make(void)
 			if (in_place && IDirect3DDevice8_CreateIndexBuffer(global_d3d_device, 2, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16,
 					D3DPOOL_MANAGED, &index_buffer) >= 0 && index_buffer && !halo_d3d_index_buffer_place(index_buffer, g->triangles))
 			{
-				platform_log("h2 world: run %ld's triangles not placed where they are (%p): copied", i, (void *)g->triangles);
+				platform_log("h2 world: run %d's triangles not placed where they are (%p): copied", i, (void *)g->triangles);
 				IDirect3DIndexBuffer8_Release(index_buffer);
 				index_buffer = NULL;
 				in_place = FALSE;
@@ -1877,7 +1877,7 @@ H2_ALIGN static void world_buffers_make(void)
 			{
 				IDirect3DIndexBuffer8_Lock(index_buffer, 0, (UINT)(g->triangle_count * 6), &locked, 0);
 				if (locked)
-					memcpy(locked, g->triangles, (unsigned long)g->triangle_count * 6);
+					memcpy(locked, g->triangles, (uint32_t)g->triangle_count * 6);
 				IDirect3DIndexBuffer8_Unlock(index_buffer);
 				g->index_buffer = index_buffer;
 			}
@@ -1910,15 +1910,15 @@ H2_ALIGN static void world_buffers_make(void)
 	}
 }
 
-H2_ALIGN static void world_load_body(char const *maps_directory, char const *name, long bsp, unsigned char *room,
-	unsigned long room_size)
+H2_ALIGN static void world_load_body(char const *maps_directory, char const *name, int32_t bsp, unsigned char *room,
+	uint32_t room_size)
 {
 	struct h2_level_build_result result;
 	struct build *build;
 	char why[H2_CACHE_WHY_SIZE];
-	long i;
+	int32_t i;
 	boolean ok;
-	unsigned long collision_used = 0;
+	uint32_t collision_used = 0;
 	unsigned long long started, mark;
 
 	world_last_free();
@@ -1978,7 +1978,7 @@ H2_ALIGN static void world_load_body(char const *maps_directory, char const *nam
 	{
 		struct region r;
 		struct tag_ids ids;
-		long k;
+		int32_t k;
 		char map_name[64];
 
 		if (!(ok = world_level_replay(build, bsp, why, sizeof(why))) && !why[0])
@@ -1994,17 +1994,17 @@ H2_ALIGN static void world_load_body(char const *maps_directory, char const *nam
 			memset(&ids, 0, sizeof(ids));
 			snprintf(why, sizeof(why), "h2\\%s_lightmaps", map_name);
 			k = tag_loaded('bitm', why);
-			ids.lightmap_bitmap = k == NONE ? 0xFFFFFFFFUL : (unsigned long)k;
+			ids.lightmap_bitmap = k == NONE ? 0xFFFFFFFFUL : (uint32_t)k;
 			snprintf(why, sizeof(why), "h2\\%s_sky", map_name);
 			ids.sky = tag_loaded('sky ', why) == NONE ? 0xFFFFFFFFUL : 0;
 			ids.fog = 0xFFFFFFFFUL;
 			for (k = 0; k < H2_MAXIMUM_PLANAR_FOGS; k++)
 			{
-				long found;
+				int32_t found;
 
-				snprintf(why, sizeof(why), "h2\\%s_planar_fog %ld", map_name, k);
+				snprintf(why, sizeof(why), "h2\\%s_planar_fog %d", map_name, k);
 				found = k < build->planar_fog_count ? tag_loaded('fog ', why) : NONE;
-				ids.fogs[k] = found == NONE ? 0xFFFFFFFFUL : (unsigned long)found;
+				ids.fogs[k] = found == NONE ? 0xFFFFFFFFUL : (uint32_t)found;
 				if (k == 0)
 					ids.fog = ids.fogs[0];
 			}
@@ -2019,8 +2019,8 @@ H2_ALIGN static void world_load_body(char const *maps_directory, char const *nam
 			if (!build->decal_palette_count && !getenv("HALO_H2_NO_DECALS") && !getenv("HALO_H2_WORLD_NO_RUNTIME_DECALS"))
 			{
 				struct h2_cache_tag scenario;
-				unsigned long palette;
-				long count;
+				uint32_t palette;
+				int32_t count;
 
 				if (h2_cache_tag_get(build->cache, h2_cache_scenario_tag(build->cache), &scenario) &&
 					h2_cache_block(build->cache, scenario.address + 0x140, 8, &count, &palette) && count > 0)
@@ -2031,7 +2031,7 @@ H2_ALIGN static void world_load_body(char const *maps_directory, char const *nam
 			r.b.data = room;
 			r.b.capacity = room_size;
 			r.b.fixed = TRUE;
-			r.link = (unsigned long)H2_XA(room);
+			r.link = (uint32_t)H2_XA(room);
 			if (!(ok = bsp_write(build, &r, &ids)) || r.b.failed || r.b.data != room)
 			{
 				ok = FALSE;
@@ -2058,7 +2058,7 @@ H2_ALIGN static void world_load_body(char const *maps_directory, char const *nam
 		snprintf(why, sizeof(why), "out of memory for the map's tags (the shaders)");
 	}
 	if (ok && room)
-		platform_log("h2 world: %s: its BSP made from the map in %lu KB: %ld clusters, %ld leaves, %ld fog planes, %ld skies, %ld fog skies",
+		platform_log("h2 world: %s: its BSP made from the map in %u KB: %d clusters, %d leaves, %d fog planes, %d skies, %d fog skies",
 			name, collision_used / 1024, build->cluster_count, build->leaf_count, build->planar_fog_count, build->sky_count,
 			build->fog_sky_count);
 	/* (a level with no world of its own: the geometry into the BSP's room,
@@ -2066,12 +2066,12 @@ H2_ALIGN static void world_load_body(char const *maps_directory, char const *nam
 	if (ok && !(ok = room ? world_gather_room(build, room, room_size, collision_used, why, sizeof(why)) : world_gather_pass(build)) &&
 		!why[0])
 	{
-		snprintf(why, sizeof(why), "its geometry not gathered (%ld materials, %ld clusters)", (long)build->material_count,
+		snprintf(why, sizeof(why), "its geometry not gathered (%d materials, %d clusters)", (int32_t)build->material_count,
 			build->cluster_count);
 	}
 	mark = vita_host_time_us();
 	if (ok && !(ok = world_take(build)))
-		snprintf(why, sizeof(why), "its runs not taken (%ld materials, %d atlases)", build->ce_material_count, (int)build->atlas_count);
+		snprintf(why, sizeof(why), "its runs not taken (%d materials, %d atlases)", build->ce_material_count, (int)build->atlas_count);
 	if (ok && !room && !(ok = world_collision_read(build)))
 		snprintf(why, sizeof(why), "its collision BSP not read");
 	if (ok)
@@ -2086,26 +2086,26 @@ H2_ALIGN static void world_load_body(char const *maps_directory, char const *nam
 		world_boxes_make();
 		h2_world.us_take = vita_host_time_us() - mark;
 		h2_world.us_total = vita_host_time_us() - started;
-		platform_log("h2 world: %s: its world read from the map - %ld runs, %d lightmap atlases (structure BSP %ld) in %lu ms: "
-			"collision %lu, count %lu, fill %lu, runs and buffers %lu%s", name, h2_world.group_count, (int)h2_world.atlas_count, bsp,
-			(unsigned long)(h2_world.us_total / 1000), (unsigned long)(h2_world.us_collision / 1000),
-			(unsigned long)(h2_world.us_count / 1000), (unsigned long)(h2_world.us_fill / 1000), (unsigned long)(h2_world.us_take / 1000),
+		platform_log("h2 world: %s: its world read from the map - %d runs, %d lightmap atlases (structure BSP %d) in %u ms: "
+			"collision %u, count %u, fill %u, runs and buffers %u%s", name, h2_world.group_count, (int)h2_world.atlas_count, bsp,
+			(uint32_t)(h2_world.us_total / 1000), (uint32_t)(h2_world.us_collision / 1000),
+			(uint32_t)(h2_world.us_count / 1000), (uint32_t)(h2_world.us_fill / 1000), (uint32_t)(h2_world.us_take / 1000),
 			room ? "" : " (the level's world drawn from the map beside its own)");
-		platform_log("h2 world: the passes' parts (ms; count / fill): sections read %lu / %lu, lightmap pages placed %lu / %lu, "
-			"geometry added %lu / %lu, decorators %lu / %lu",
-			(unsigned long)(h2_world.us_parts[0][0] / 1000), (unsigned long)(h2_world.us_parts[1][0] / 1000),
-			(unsigned long)(h2_world.us_parts[0][1] / 1000), (unsigned long)(h2_world.us_parts[1][1] / 1000),
-			(unsigned long)(h2_world.us_parts[0][2] / 1000), (unsigned long)(h2_world.us_parts[1][2] / 1000),
-			(unsigned long)(h2_world.us_parts[0][3] / 1000), (unsigned long)(h2_world.us_parts[1][3] / 1000));
+		platform_log("h2 world: the passes' parts (ms; count / fill): sections read %u / %u, lightmap pages placed %u / %u, "
+			"geometry added %u / %u, decorators %u / %u",
+			(uint32_t)(h2_world.us_parts[0][0] / 1000), (uint32_t)(h2_world.us_parts[1][0] / 1000),
+			(uint32_t)(h2_world.us_parts[0][1] / 1000), (uint32_t)(h2_world.us_parts[1][1] / 1000),
+			(uint32_t)(h2_world.us_parts[0][2] / 1000), (uint32_t)(h2_world.us_parts[1][2] / 1000),
+			(uint32_t)(h2_world.us_parts[0][3] / 1000), (uint32_t)(h2_world.us_parts[1][3] / 1000));
 		if (room)
-			platform_log("h2 world: the BSP's room: %lu of %lu KB used%s", h2_world.room_used / 1024, h2_world.room_size / 1024,
+			platform_log("h2 world: the BSP's room: %u of %u KB used%s", h2_world.room_used / 1024, h2_world.room_size / 1024,
 				h2_world.room_contiguous ? ", read by the GPU where it is" : ", NOT in the contiguous window: the triangles copied");
-		platform_log("h2 world: %ld lightmap pages placed, %ld not%s%s; %lu ms decoding %lu MB of them, %lu ms into the atlas "
-			"(the threads' time together; %ld batches, %lu ms in all, %d workers)",
+		platform_log("h2 world: %d lightmap pages placed, %d not%s%s; %u ms decoding %u MB of them, %u ms into the atlas "
+			"(the threads' time together; %d batches, %u ms in all, %d workers)",
 			build->world_pages_placed, build->world_pages_not_placed, build->world_pages_not_placed ? " - the first: " : "",
-			build->world_pages_not_placed ? build->world_page_why : "", (unsigned long)(build->us_pages_read / 1000),
-			build->pages_bytes / (1024 * 1024), (unsigned long)(build->us_pages_convert / 1000), build->pages_batches,
-			(unsigned long)(build->us_pages_batches / 1000), halo_mt_workers());
+			build->world_pages_not_placed ? build->world_page_why : "", (uint32_t)(build->us_pages_read / 1000),
+			build->pages_bytes / (1024 * 1024), (uint32_t)(build->us_pages_convert / 1000), build->pages_batches,
+			(uint32_t)(build->us_pages_batches / 1000), halo_mt_workers());
 	}
 	if (!h2_world.loaded)
 		platform_log("h2 world: %s: its world not read (%s): the level's own drawn", name, result.why[0] ? result.why : why);
@@ -2131,11 +2131,11 @@ after its direct make, a switch) a campaign BSP's pieces came to more than
 the Vita's 48 MB C heap had left - 01b_spacestation, 06b, 07a's world "out
 of memory for the map's tags (the BSP)", 06a's at a switch after a revert
 "its collision BSP is damaged" (fix/h2-direct-sweep) */
-H2_ALIGN static void world_load(char const *maps_directory, char const *name, long bsp, unsigned char *room,
-	unsigned long room_size)
+H2_ALIGN static void world_load(char const *maps_directory, char const *name, int32_t bsp, unsigned char *room,
+	uint32_t room_size)
 {
 	boolean heap = !h2_build_heap_active();
-	unsigned long cache_failures = h2_cache_memory_failures_count();
+	uint32_t cache_failures = h2_cache_memory_failures_count();
 
 	if (heap)
 		h2_build_heap_begin();
@@ -2155,12 +2155,12 @@ boolean h2_world_memory_short(void)
 }
 
 #ifdef HALO_VITA
-void vita_host_user_ram_census(char *line, unsigned long size);
+void vita_host_user_ram_census(char *line, uint32_t size);
 #endif
 
 void h2_scripts_structure_bsp_switching(void);
 boolean h2_menu_level_textures_release(void);
-unsigned long platform_contiguous_side_usage(unsigned long *blocks);
+uint32_t platform_contiguous_side_usage(uint32_t *blocks);
 
 /* (scenario.c) a structure BSP refused for memory at a switch: what the play
 can do without for a moment let go before it is tried again - the level's
@@ -2168,10 +2168,10 @@ pause menu textures (made again as the level plays on), the scripts' map
 pieces (read again as needed); said with what it gave. The shader
 compiler's heap cannot be: its compiler is never released (vita_gxm.c: a
 release then a compile faulted). The bytes let go (0: nothing) */
-unsigned long h2_world_switch_reclaim(void)
+uint32_t h2_world_switch_reclaim(void)
 {
-	unsigned long side_before = platform_contiguous_side_usage(NULL), side_after;
-	unsigned long heap_before = 0, heap_after = 0, capacity = 0, side_freed, heap_freed;
+	uint32_t side_before = platform_contiguous_side_usage(NULL), side_after;
+	uint32_t heap_before = 0, heap_after = 0, capacity = 0, side_freed, heap_freed;
 	boolean menu;
 
 	platform_heap_usage(&heap_before, &capacity);
@@ -2181,9 +2181,9 @@ unsigned long h2_world_switch_reclaim(void)
 	platform_heap_usage(&heap_after, &capacity);
 	side_freed = side_before > side_after ? side_before - side_after : 0;
 	heap_freed = heap_before > heap_after ? heap_before - heap_after : 0;
-	platform_log("bsp switch: memory let go to try again: the pause menu's textures %s (%lu KB of side blocks), the C heap %lu KB",
+	platform_log("bsp switch: memory let go to try again: the pause menu's textures %s (%u KB of side blocks), the C heap %u KB",
 		menu ? "let go (made again as the level plays on)" : "kept", side_freed / 1024, heap_freed / 1024);
-	return side_freed + heap_freed ? side_freed + heap_freed : (unsigned long)menu;
+	return side_freed + heap_freed ? side_freed + heap_freed : (uint32_t)menu;
 }
 
 /* (scenario.c) a structure BSP switch's memory as it begins and ends: the C
@@ -2192,7 +2192,7 @@ and, on the Vita, the user RAM's census - what a switch the play's memory
 could not hold had (the dev Vita's Cairo at Quality, Nov 11) */
 void h2_world_switch_memory_log(char const *when)
 {
-	unsigned long heap_in_use = 0, heap_capacity = 0, build_in_use = 0, build_peak = 0, build_blocks = 0;
+	uint32_t heap_in_use = 0, heap_capacity = 0, build_in_use = 0, build_peak = 0, build_blocks = 0;
 	struct h2_cache *scripts = h2_scripts_cache();
 	char line[1024];
 
@@ -2202,8 +2202,8 @@ void h2_world_switch_memory_log(char const *when)
 #ifdef HALO_VITA
 	vita_host_user_ram_census(line, sizeof(line));
 #endif
-	platform_log("bsp switch memory (%s): C heap %lu KB in use of %lu KB; the builder's heap %lu KB in %lu KB of blocks; the scripts' "
-		"map pieces %lu KB%s%s", when, heap_in_use / 1024, heap_capacity / 1024, build_in_use / 1024, build_blocks / 1024,
+	platform_log("bsp switch memory (%s): C heap %u KB in use of %u KB; the builder's heap %u KB in %u KB of blocks; the scripts' "
+		"map pieces %u KB%s%s", when, heap_in_use / 1024, heap_capacity / 1024, build_in_use / 1024, build_blocks / 1024,
 		scripts ? h2_cache_segment_bytes(scripts) / 1024 : 0UL, line[0] ? "; " : "", line);
 }
 
@@ -2212,7 +2212,7 @@ last: read as the level is first drawn - a level is resolved more than once
 (the menus' lists resolve each), not only before it loads */
 static char world_maps_directory[512];
 static char world_level[64];
-static long world_bsp = -1;
+static int32_t world_bsp = -1;
 
 /* (the map's unload, cache_files.c) the level's world let go now, not at
 the next level's read: what it holds in the build's heap - 8-11 MB on
@@ -2220,7 +2220,7 @@ the next level's read: what it holds in the build's heap - 8-11 MB on
 fresh start's on Vita3K) */
 void h2_world_unloaded(void)
 {
-	long a;
+	int32_t a;
 
 	world_last_free();
 	world_level[0] = 0;
@@ -2256,7 +2256,7 @@ void h2_world_level_resolved(char const *maps_directory, char const *name)
 the level changes */
 static void world_follow_level(void)
 {
-	extern long global_scenario_index;
+	extern int32_t global_scenario_index;
 	extern short global_structure_bsp_index;
 	char const *path, *name;
 
@@ -2306,14 +2306,14 @@ enum
 
 struct room_count_section
 {
-	unsigned long vertices, indices;
+	uint32_t vertices, indices;
 };
 
-H2_ALIGN static void room_count_section(struct h2_cache *cache, unsigned long geometry, struct room_count_section *out)
+H2_ALIGN static void room_count_section(struct h2_cache *cache, uint32_t geometry, struct room_count_section *out)
 {
 	unsigned char const *g = h2_cache_at(cache, geometry, 0x40);
-	long count, i;
-	unsigned long resources;
+	int32_t count, i;
+	uint32_t resources;
 
 	out->vertices = out->indices = 0;
 	if (!g || !read32(g + 0x2C))
@@ -2336,16 +2336,16 @@ strip indices, the instances' vertices and strip indices, the clusters, the
 instances, the decorators' vertices (their placements at their set's
 biggest model), the BSP's materials, the decorators' vertices at their set's
 mean model */
-unsigned long h2_world_bsp_room_count(struct h2_cache *cache, long bsp, unsigned long *features)
+uint32_t h2_world_bsp_room_count(struct h2_cache *cache, int32_t bsp, uint32_t *features)
 {
 	struct h2_cache_tag tag;
-	unsigned long clusters, definitions, instances, grids;
-	long cluster_count = 0, definition_count = 0, instance_count = 0, grid_count = 0, i;
-	unsigned long f[H2_ROOM_COUNT_FEATURES];
+	uint32_t clusters, definitions, instances, grids;
+	int32_t cluster_count = 0, definition_count = 0, instance_count = 0, grid_count = 0, i;
+	uint32_t f[H2_ROOM_COUNT_FEATURES];
 	struct room_count_section *defined = NULL;
 	unsigned long long room;
-	unsigned long set_biggest[ROOM_COUNT_DECORATOR_SETS], set_mean[ROOM_COUNT_DECORATOR_SETS];
-	long set_count = 0;
+	uint32_t set_biggest[ROOM_COUNT_DECORATOR_SETS], set_mean[ROOM_COUNT_DECORATOR_SETS];
+	int32_t set_count = 0;
 
 	memset(f, 0, sizeof(f));
 	if (features)
@@ -2387,15 +2387,15 @@ unsigned long h2_world_bsp_room_count(struct h2_cache *cache, long bsp, unsigned
 		}
 		free(defined);
 	}
-	f[5] = (unsigned long)cluster_count;
-	f[6] = (unsigned long)instance_count;
+	f[5] = (uint32_t)cluster_count;
+	f[6] = (uint32_t)instance_count;
 	/* (the decorators: their groups' placements, each its set's model's
 indices as vertices, twice as indices - both faces, decorators_add: counted
 at the set's biggest model) */
 	{
 		struct h2_cache_tag scenario;
-		long palette_count = 0;
-		unsigned long palette = 0;
+		int32_t palette_count = 0;
+		uint32_t palette = 0;
 
 		if (h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) &&
 			h2_cache_block(cache, scenario.address + 0x378, 8, &palette_count, &palette))
@@ -2403,8 +2403,8 @@ at the set's biggest model) */
 			for (i = 0; i < palette_count && i < ROOM_COUNT_DECORATOR_SETS; i++)
 			{
 				struct h2_cache_tag set;
-				long model_count = 0, m;
-				unsigned long models;
+				int32_t model_count = 0, m;
+				uint32_t models;
 
 				set_biggest[i] = set_mean[i] = 0;
 				if (!h2_cache_tag_get(cache, h2_cache_reference(cache, palette + 8 * i), &set) ||
@@ -2415,27 +2415,27 @@ at the set's biggest model) */
 				for (m = 0; m < model_count; m++)
 				{
 					unsigned char const *model = h2_cache_at(cache, models + 8 * m, 8);
-					unsigned long indices = model ? (unsigned short)read16(model + 6) : 0;
+					uint32_t indices = model ? (unsigned short)read16(model + 6) : 0;
 
 					if (indices > set_biggest[i])
 						set_biggest[i] = indices;
 					set_mean[i] += indices;
 				}
 				if (model_count > 0)
-					set_mean[i] /= (unsigned long)model_count;
+					set_mean[i] /= (uint32_t)model_count;
 				/* (a class of quads - grass, types 3 to 5: two crossed, 8
 				vertices a placement; the PC tier's, the Vita's leaves them
 				out - counted all the same) */
 				{
-					long class_count = 0, c;
-					unsigned long classes;
+					int32_t class_count = 0, c;
+					uint32_t classes;
 
 					if (h2_cache_block(cache, set.address + 0x10, 0x14, &class_count, &classes))
 					{
 						for (c = 0; c < class_count; c++)
 						{
 							unsigned char const *class_data = h2_cache_at(cache, classes + 0x14 * c, 0x14);
-							unsigned long type = class_data ? read32(class_data + 4) : 0;
+							uint32_t type = class_data ? read32(class_data + 4) : 0;
 
 							if (type >= 3 && type <= 5 && set_biggest[i] < 8)
 								set_biggest[i] = 8;
@@ -2452,8 +2452,8 @@ at the set's biggest model) */
 	{
 		for (i = 0; i < grid_count; i++)
 		{
-			long group_count = 0, g;
-			unsigned long groups;
+			int32_t group_count = 0, g;
+			uint32_t groups;
 
 			if (!h2_cache_block(cache, grids + 0x30 * i + 0x18, 0x18, &group_count, &groups))
 				continue;
@@ -2461,26 +2461,26 @@ at the set's biggest model) */
 			{
 				unsigned char const *group = h2_cache_at(cache, groups + 0x18 * g, 0x18);
 				short count = group ? read16(group + 0xA) : 0;
-				long set_index = group ? (signed char)group[0] : -1;
+				int32_t set_index = group ? (signed char)group[0] : -1;
 
 				/* (a group over 65535 vertices is left out by decorators_add:
 				none counts for more) */
 				if (count > 0 && set_index >= 0 && set_index < set_count)
 				{
-					unsigned long vertices = (unsigned long)count * set_biggest[set_index];
+					uint32_t vertices = (uint32_t)count * set_biggest[set_index];
 
 					f[7] += vertices < 65535 ? vertices : 65535;
-					f[9] += (unsigned long)count * set_mean[set_index];
+					f[9] += (uint32_t)count * set_mean[set_index];
 				}
 			}
 		}
 	}
 	{
-		long materials = 0;
-		unsigned long unused;
+		int32_t materials = 0;
+		uint32_t unused;
 
 		if (h2_cache_block(cache, tag.address + H2_SBSP_MATERIALS, H2_MATERIAL_SIZE, &materials, &unused))
-			f[8] = (unsigned long)materials;
+			f[8] = (uint32_t)materials;
 	}
 	if (features)
 		memcpy(features, f, sizeof(f));
@@ -2488,13 +2488,13 @@ at the set's biggest model) */
 	room = ((unsigned long long)f[0] * H2_ROOM_COUNT_TAG_PERMILLE + (unsigned long long)(f[1] + f[3]) * H2_ROOM_COUNT_VERTEX_PERMILLE +
 		(unsigned long long)(f[2] + f[4]) * H2_ROOM_COUNT_INDEX_PERMILLE + (unsigned long long)f[9] * H2_ROOM_COUNT_DECORATOR_PERMILLE) / 1000;
 	room += room * H2_ROOM_COUNT_MARGIN_PERCENT / 100 + H2_ROOM_COUNT_FIXED_BYTES;
-	return room > 0xFFFFFFFFULL ? 0xFFFFFFFFUL : (unsigned long)((room + 0xFFF) & ~0xFFFULL);
+	return room > 0xFFFFFFFFULL ? 0xFFFFFFFFUL : (uint32_t)((room + 0xFFF) & ~0xFFFULL);
 }
 
-unsigned long h2_world_structure_bsp_room(struct scenario_structure_bsp_reference const *reference)
+uint32_t h2_world_structure_bsp_room(struct scenario_structure_bsp_reference const *reference)
 {
 	boolean cache_file_is_halo2_level(void);
-	unsigned long room;
+	uint32_t room;
 
 	if (!reference || !cache_file_is_halo2_level())
 		return 0;
@@ -2503,12 +2503,12 @@ unsigned long h2_world_structure_bsp_room(struct scenario_structure_bsp_referenc
 }
 
 boolean h2_world_structure_bsp_read(struct scenario_structure_bsp_reference const *reference, void *bsp_base,
-	unsigned long file_size, unsigned long room_size)
+	uint32_t file_size, uint32_t room_size)
 {
-	extern long global_scenario_index;
+	extern int32_t global_scenario_index;
 	struct scenario *scenario;
 	char const *path, *name;
-	long index;
+	int32_t index;
 
 	/* (a BSP with its own world: nothing read here) */
 	world_required = room_size != 0;
@@ -2519,7 +2519,7 @@ boolean h2_world_structure_bsp_read(struct scenario_structure_bsp_reference cons
 	scenario = tag_get('scnr', global_scenario_index);
 	if (!scenario || (unsigned char const *)reference < (unsigned char const *)xbox_pointer(scenario->structure_bsp_references.address))
 		return FALSE;
-	index = (long)(((unsigned char const *)reference - (unsigned char const *)xbox_pointer(scenario->structure_bsp_references.address)) /
+	index = (int32_t)(((unsigned char const *)reference - (unsigned char const *)xbox_pointer(scenario->structure_bsp_references.address)) /
 		sizeof(struct scenario_structure_bsp_reference));
 	if (index >= scenario->structure_bsp_references.count)
 		return FALSE;

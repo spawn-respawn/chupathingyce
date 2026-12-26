@@ -617,7 +617,7 @@ extern int ZEXPORT zipCloseFileInZip (file)
 
     if (err==ZIP_OK)
     {
-        long cur_pos_inzip = ftell(zi->filezip);
+        int32_t cur_pos_inzip = ftell(zi->filezip);
 	    if (fseek(zi->filezip,
                   zi->ci.pos_local_header + 14,SEEK_SET)!=0)
 		    err = ZIP_ERRNO;

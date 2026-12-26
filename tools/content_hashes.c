@@ -76,7 +76,7 @@ static unsigned char *golden_file(const char *path, size_t *size)
 {
 	FILE *file = fopen(path, "rb");
 	unsigned char *data = NULL;
-	long length;
+	int32_t length;
 
 	*size = 0;
 	if (!file)
@@ -108,8 +108,8 @@ void p2p_sha256(const void *data, int size, unsigned char *digest);
 void p2p_hmac_sha256(const unsigned char *key, int key_size, const void *data, int size, unsigned char *digest);
 /* (what p2p_crypto.c's other parts call) */
 pthread_mutex_t p2p_lock = PTHREAD_MUTEX_INITIALIZER;
-void posix_random_bytes(void *buffer, unsigned long size);
-void posix_random_bytes(void *buffer, unsigned long size)
+void posix_random_bytes(void *buffer, uint32_t size);
+void posix_random_bytes(void *buffer, uint32_t size)
 {
 	memset(buffer, 0x5a, size);
 }
@@ -256,7 +256,7 @@ static int golden_sha256(void)
 	{
 		golden_bytes(data, size, (uint32_t)size + 1);
 		golden_digest(data, size, digest);
-		printf("bytes-%lu-%lu ", (unsigned long)size, (unsigned long)size + 1);
+		printf("bytes-%u-%u ", (uint32_t)size, (uint32_t)size + 1);
 		golden_hex(digest);
 		printf("\n");
 	}
@@ -264,7 +264,7 @@ static int golden_sha256(void)
 	{
 		golden_bytes(data, sizes[index], 77);
 		golden_digest(data, sizes[index], digest);
-		printf("bytes-%lu-77 ", (unsigned long)sizes[index]);
+		printf("bytes-%u-77 ", (uint32_t)sizes[index]);
 		golden_hex(digest);
 		printf("\n");
 #if GOLDEN_STREAMING
@@ -275,7 +275,7 @@ static int golden_sha256(void)
 			for (which = 0; which < sizeof(pieces) / sizeof(pieces[0]); which++)
 			{
 				golden_digest_pieces(data, sizes[index], pieces[which], 99, digest);
-				printf("bytes-%lu-77 ", (unsigned long)sizes[index]);
+				printf("bytes-%u-77 ", (uint32_t)sizes[index]);
 				golden_hex(digest);
 				printf("\n");
 			}
@@ -375,7 +375,7 @@ static void golden_vorbis_one(const char *name, const unsigned char *data, int s
 	{
 		void *stream = ce_vorbis_stream_open(data, size, &channels, &rate);
 		uint64_t hash = 0xcbf29ce484222325ULL;
-		long total = 0;
+		int32_t total = 0;
 
 		if (stream)
 		{
@@ -390,7 +390,7 @@ static void golden_vorbis_one(const char *name, const unsigned char *data, int s
 			}
 			ce_vorbis_stream_close(stream);
 		}
-		printf("%s ce-stream %d %ld %016llx\n", name, stream != NULL, total, (unsigned long long)hash);
+		printf("%s ce-stream %d %d %016llx\n", name, stream != NULL, total, (unsigned long long)hash);
 	}
 	{
 		short *pcm = NULL;
@@ -398,8 +398,8 @@ static void golden_vorbis_one(const char *name, const unsigned char *data, int s
 		int mcc_channels = 0;
 		int ok = mcc_vorbis_decode(data, (uint32_t)size, 0x1000000u, &pcm, &mcc_frames, &mcc_rate, &mcc_channels);
 
-		printf("%s mcc-decode %d %lu %lu %d %016llx\n", name, ok, (unsigned long)mcc_frames,
-			(unsigned long)mcc_rate, mcc_channels,
+		printf("%s mcc-decode %d %u %u %d %016llx\n", name, ok, (uint32_t)mcc_frames,
+			(uint32_t)mcc_rate, mcc_channels,
 			ok ? (unsigned long long)golden_fnv(pcm, (size_t)mcc_frames * mcc_channels * 2) : 0ULL);
 		if (pcm)
 			mcc_vorbis_free(pcm);
@@ -415,7 +415,7 @@ static int golden_vorbis(int count, char **paths)
 		const char *name = strrchr(paths[which], '/') ? strrchr(paths[which], '/') + 1 : paths[which];
 		FILE *file = fopen(paths[which], "rb");
 		unsigned char *data, *changed;
-		long size;
+		int32_t size;
 		char label[256];
 		int flip;
 
@@ -470,18 +470,18 @@ static int golden_adpcm_files(int count, char **paths)
 	{
 		size_t size;
 		unsigned char *data = golden_file(paths[which], &size);
-		unsigned long channels;
+		uint32_t channels;
 
 		if (!data)
 			return 1;
 		for (channels = 1; channels <= 2; channels++)
 		{
-			unsigned long frames = 0;
-			short *samples = decode_adpcm(data, (unsigned long)size, channels, &frames);
-			unsigned long block, blocks = (unsigned long)(size / (36 * channels)), refused = 0;
+			uint32_t frames = 0;
+			short *samples = decode_adpcm(data, (uint32_t)size, channels, &frames);
+			uint32_t block, blocks = (uint32_t)(size / (36 * channels)), refused = 0;
 			uint64_t hash = 0xcbf29ce484222325ULL;
 
-			printf("%s mixer-%lu %lu %016llx\n", paths[which], channels, frames,
+			printf("%s mixer-%u %u %016llx\n", paths[which], channels, frames,
 				samples ? (unsigned long long)golden_fnv(samples, frames * channels * 2) : 0ULL);
 			free(samples);
 			/* (MCC's, block by block, as mcc_pcm_open reads one) */
@@ -489,7 +489,7 @@ static int golden_adpcm_files(int count, char **paths)
 			{
 				const unsigned char *at = data + block * 36 * channels;
 				short out[64 * 2];
-				unsigned long channel;
+				uint32_t channel;
 				int ok = 1;
 
 				for (channel = 0; channel < channels; channel++)
@@ -519,7 +519,7 @@ static int golden_adpcm_files(int count, char **paths)
 				hash ^= golden_fnv(out, 64 * channels * 2);
 				hash *= 0x100000001b3ULL;
 			}
-			printf("%s mcc-%lu %lu %lu %016llx\n", paths[which], channels, blocks, refused, (unsigned long long)hash);
+			printf("%s mcc-%u %u %u %016llx\n", paths[which], channels, blocks, refused, (unsigned long long)hash);
 		}
 		free(data);
 	}
@@ -528,10 +528,10 @@ static int golden_adpcm_files(int count, char **paths)
 
 static int golden_adpcm(void)
 {
-	static const unsigned long sizes[] = { 0, 36, 72, 36 * 100, 36 * 2 * 37 };
+	static const uint32_t sizes[] = { 0, 36, 72, 36 * 100, 36 * 2 * 37 };
 	unsigned char *data = malloc(36 * 2 * 1000);
 	size_t which;
-	unsigned long channels;
+	uint32_t channels;
 
 	if (!data)
 		return 1;
@@ -541,12 +541,12 @@ static int golden_adpcm(void)
 	{
 		for (which = 0; which < sizeof(sizes) / sizeof(sizes[0]); which++)
 		{
-			unsigned long frames = 0;
+			uint32_t frames = 0;
 			short *samples;
 
 			golden_bytes(data, sizes[which] ? sizes[which] : 1, (uint32_t)(channels * 100 + which));
 			samples = decode_adpcm(data, sizes[which], channels, &frames);
-			printf("mixer-%lu-%lu %lu %016llx\n", channels, sizes[which], frames,
+			printf("mixer-%u-%u %u %016llx\n", channels, sizes[which], frames,
 				samples ? (unsigned long long)golden_fnv(samples, frames * channels * 2) : 0ULL);
 			free(samples);
 		}

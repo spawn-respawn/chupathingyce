@@ -10,7 +10,9 @@ header included in hcex build.
 
 /* ---------- headers */
 
+#include "cseries/cseries.h"
 #include "tag_files.h"
+#include <stdint.h>
 
 /* ---------- constants */
 
@@ -25,7 +27,7 @@ struct data_array
 	short size;
 	boolean valid;
 	boolean identifier_zero_invalid;
-	unsigned long signature;
+	uint32_t signature;
 	short first_free_absolute_index;
 	short count;
 	short actual_count;
@@ -62,8 +64,8 @@ struct data_iterator
 	struct data_array *data;
 	short absolute_index;
 	short pad;
-	long datum_index;
-	unsigned long signature;
+	int32_t datum_index;
+	uint32_t signature;
 };
 #ifndef HALO_64BIT
 
@@ -73,22 +75,22 @@ typedef char data_iterator_size_assert[
 
 /* ---------- prototypes/DATA.C */
 
-long data_allocation_size(short maximum_count, short size);
+int32_t data_allocation_size(short maximum_count, short size);
 void data_initialize(struct data_array *data, const char *name, short maximum_count, short size);
-void *datum_try_and_get(struct data_array *data, long index);
+void *datum_try_and_get(struct data_array *data, int32_t index);
 void data_verify(struct data_array *data);
-void *datum_get(struct data_array *data, long index);
+void *datum_get(struct data_array *data, int32_t index);
 struct data_array *data_new(const char *name, short maximum_count, short size);
 void data_dispose(struct data_array *data);
 void data_make_invalid(struct data_array *data);
-long datum_new_at_index(struct data_array *data, long index);
-long datum_new(struct data_array *data);
-void datum_delete(struct data_array *data, long index);
+int32_t datum_new_at_index(struct data_array *data, int32_t index);
+int32_t datum_new(struct data_array *data);
+void datum_delete(struct data_array *data, int32_t index);
 void data_delete_all(struct data_array *data);
 void data_iterator_new(struct data_iterator *iterator, struct data_array *data);
 void *data_iterator_next(struct data_iterator *iterator);
-long data_next_index(struct data_array *data, long index);
-long data_prev_index(struct data_array *data, long index);
+int32_t data_next_index(struct data_array *data, int32_t index);
+int32_t data_prev_index(struct data_array *data, int32_t index);
 void data_compact(struct data_array *data);
 void data_make_valid(struct data_array *data);
 
@@ -101,7 +103,7 @@ checks; datum_get_checked gives NULL if not). Anything else is the
 function's, which asserts on it or returns NULL, as always */
 static __inline__ void *datum_get_checked(
 	struct data_array *data,
-	long index)
+	int32_t index)
 {
 	short identifier = index>>16;
 	short absolute_index = index;
@@ -120,7 +122,7 @@ static __inline__ void *datum_get_checked(
 
 static __inline__ void *datum_get_fast(
 	struct data_array *data,
-	long index)
+	int32_t index)
 {
 	void *header = datum_get_checked(data, index);
 

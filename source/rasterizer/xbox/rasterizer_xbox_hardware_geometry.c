@@ -79,7 +79,7 @@ backend's handle is the value the hardware format holds
 (render_device_d3d8.h). On a 32-bit build that is the buffer's pointer, which
 a vertex buffer keeps as its Xbox address */
 static rd_buffer hardware_format_buffer(
-	unsigned long hardware_format_bits)
+	uint32_t hardware_format_bits)
 {
 	rd_buffer buffer;
 
@@ -111,10 +111,10 @@ void __stdcall code_00158460(
 
 boolean rasterizer_vertex_buffer_new(
 	struct vertex_buffer *vertex_buffer,
-	long vertex_type,
-	long count,
+	int32_t vertex_type,
+	int32_t count,
 	void const *vertices,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	rd_buffer d3d_vertex_buffer = { 0 };
 	void *locked_vertices = NULL;
@@ -199,13 +199,13 @@ void rasterizer_vertex_buffer_delete(
 boolean rasterizer_triangle_buffer_new(
 	struct triangle_buffer *triangle_buffer,
 	short triangle_type,
-	long count,
+	int32_t count,
 	void const *triangles)
 {
 	rd_buffer d3d_index_buffer = { 0 };
 	void *locked_triangles = NULL;
 	boolean success;
-	long buffer_size;
+	int32_t buffer_size;
 
 	success = TRUE;
 	buffer_size = 0;

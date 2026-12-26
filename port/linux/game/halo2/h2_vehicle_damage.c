@@ -180,49 +180,49 @@ static struct
 {
 	struct
 	{
-		long vehicle;
+		int32_t vehicle;
 		short kind;
 		float health[H2VD_MAXIMUM_SECTIONS];
-		unsigned long fired[H2VD_MAXIMUM_SECTIONS + 1];     /* each section's responses fired (bit each), the death's */
+		uint32_t fired[H2VD_MAXIMUM_SECTIONS + 1];     /* each section's responses fired (bit each), the death's */
 		/* (a vehicle with Halo 2's damage sections, read from its tags) */
 		short definition;               /* h2vd_definitions' (NONE: one of h2vd_kinds) */
 		boolean died, special_death;
 		float definition_health[H2VD_DEFINITION_SECTIONS];
 		unsigned short definition_fired[H2VD_DEFINITION_SECTIONS];
 		unsigned char region_states[MAXIMUM_REGIONS_PER_OBJECT];    /* (our regions') damage state 0..4 */
-		long next_loop;                 /* game time its looping effects play again */
-		long killer_player;             /* (its last damage's player: its blast's) */
-		long effects_tick;              /* game time its transition effects were counted for */
+		int32_t next_loop;                 /* game time its looping effects play again */
+		int32_t killer_player;             /* (its last damage's player: its blast's) */
+		int32_t effects_tick;              /* game time its transition effects were counted for */
 		short effects_this_tick;
 	} vehicles[H2VD_MAXIMUM_VEHICLES];
 	struct
 	{
-		long vehicle;                   /* NONE: free */
+		int32_t vehicle;                   /* NONE: free */
 		short slot, section, response;
-		long at;                        /* game time */
+		int32_t at;                        /* game time */
 	} pending[H2VD_MAXIMUM_PENDING];
-	long loop_tick;
+	int32_t loop_tick;
 	short loops_this_tick;
-	long debris[H2VD_MAXIMUM_DEBRIS];   /* (oldest first) */
+	int32_t debris[H2VD_MAXIMUM_DEBRIS];   /* (oldest first) */
 	struct
 	{
-		long object;
-		long born;                  /* game time */
+		int32_t object;
+		int32_t born;                  /* game time */
 		short bounces;
 		real last_k;                /* its last tick's vertical speed */
 		real launch;                /* the speed it was thrown at (a tick's) */
 		real_point3d from;
 	} motion[H2VD_MAXIMUM_DEBRIS];      /* (each thrown piece's settling: h2_vehicle_damage_debris_update) */
-	long scenario;
-	unsigned long generation;
+	int32_t scenario;
+	uint32_t generation;
 	boolean halo2;
-	unsigned long seed;
+	uint32_t seed;
 } h2vd = { { { 0 } } };
 
 /* the converted vehicles' damage (the builder's, h2_vehicle_damage_define) */
 static struct h2vd_definition *h2vd_definitions[H2VD_MAXIMUM_DEFINITIONS];
-static long h2vd_definition_count;
-static short h2vd_definition_from_level(long definition_index);
+static int32_t h2vd_definition_count;
+static short h2vd_definition_from_level(int32_t definition_index);
 
 /* Halo 2's effects this engine plays elsewhere (the collision model's
 damaged and depleted effects, h2_vehicle_wrecks.c's burning and the Ghost's
@@ -245,11 +245,11 @@ static char const *const h2vd_effects_elsewhere[] =
 /* (render_epoch.c) counted up each time the game state is replaced: a
 new map, a revert, a network game's start - the objects' datum indices are
 used again for new objects */
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* debris at once: a dead Warthog throws its hubcaps, fenders, bumper, hood
 and four tires (the Vita's capped effects tier fewer, the oldest going) */
-static long h2vd_debris_cap(void)
+static int32_t h2vd_debris_cap(void)
 {
 	return h2_particle_style_tier() == H2_PARTICLE_STYLE_TIER_CAPPED ? 8 : H2VD_MAXIMUM_DEBRIS;
 }
@@ -257,7 +257,7 @@ static long h2vd_debris_cap(void)
 static void h2vd_level(void)
 {
 	char const *name;
-	long i;
+	int32_t i;
 
 	if (h2vd.scenario == global_scenario_index && h2vd.generation == halo_map_generation)
 		return;
@@ -305,9 +305,9 @@ static void h2vd_region_sphere(struct model *model, short region, real_point3d *
 	*radius = fields[3];
 }
 
-static long h2vd_rank(char const *permutation)
+static int32_t h2vd_rank(char const *permutation)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; h2vd_order[i] && strcmp(h2vd_order[i], permutation); i++)
 		;
@@ -365,11 +365,11 @@ up to its cone angle, the vehicle's velocity added, spinning about a random
 axis at between its angular velocity bounds; without its marker (or a
 piece of the written-out kinds) from its region's middle, up and out,
 tumbling */
-static void h2vd_debris(long vehicle_index, struct object_datum *object, struct model *model, short region, char const *name,
+static void h2vd_debris(int32_t vehicle_index, struct object_datum *object, struct model *model, short region, char const *name,
 	struct h2vd_definition_debris const *piece)
 {
 	char path[96];
-	long definition, made, i;
+	int32_t definition, made, i;
 	struct object_placement_data data;
 	real_point3d local, from;
 	real radius, out, speed;
@@ -445,7 +445,7 @@ static void h2vd_debris(long vehicle_index, struct object_datum *object, struct 
 	}
 	else
 	{
-		long k, n = 0;
+		int32_t k, n = 0;
 
 		/* (the ones gone already out of the list) */
 		for (k = 0; k < H2VD_MAXIMUM_DEBRIS; k++)
@@ -461,7 +461,7 @@ static void h2vd_debris(long vehicle_index, struct object_datum *object, struct 
 	h2vd.debris[i] = made;
 	/* (its settling followed) */
 	{
-		long m, free_motion = NONE;
+		int32_t m, free_motion = NONE;
 
 		for (m = 0; m < H2VD_MAXIMUM_DEBRIS; m++)
 		{
@@ -482,15 +482,15 @@ static void h2vd_debris(long vehicle_index, struct object_datum *object, struct 
 		}
 	}
 	if (HALO_ENV_ONCE("HALO_H2_DEBUG") || HALO_ENV_ONCE("HALO_H2_VEHICLE_DAMAGE_LOG"))
-		platform_log("h2 vehicle damage: %08lx threw %s (%08lx) from %s at %.2f %.2f %.2f, %.2f wu/s (%.2f %.2f %.2f), spin %.0f deg/s",
-			(unsigned long)vehicle_index, name, (unsigned long)made, at_marker ? piece->marker : "its region's middle",
+		platform_log("h2 vehicle damage: %08x threw %s (%08x) from %s at %.2f %.2f %.2f, %.2f wu/s (%.2f %.2f %.2f), spin %.0f deg/s",
+			(uint32_t)vehicle_index, name, (uint32_t)made, at_marker ? piece->marker : "its region's middle",
 			data.position.x, data.position.y, data.position.z, magnitude3d(&data.translational_velocity) * 30.0f,
 			data.translational_velocity.i * 30.0f, data.translational_velocity.j * 30.0f, data.translational_velocity.k * 30.0f,
 			magnitude3d(&data.angular_velocity) * 30.0f * 57.29578f);
 }
 
 /* a response fired: its region's permutation (if worse) and its piece */
-static void h2vd_respond(long vehicle_index, struct object_datum *object, struct model *model, struct h2vd_response const *response)
+static void h2vd_respond(int32_t vehicle_index, struct object_datum *object, struct model *model, struct h2vd_response const *response)
 {
 	short region = h2vd_region(model, response->region), p;
 	struct model_region *r;
@@ -518,14 +518,14 @@ static void h2vd_respond(long vehicle_index, struct object_datum *object, struct
 	if (response->debris)
 		h2vd_debris(vehicle_index, object, model, region, response->debris, NULL);
 	if (HALO_ENV_ONCE("HALO_H2_DEBUG"))
-		platform_log("h2 vehicle damage: %08lx %s -> %s", (unsigned long)vehicle_index, response->region,
+		platform_log("h2 vehicle damage: %08x %s -> %s", (uint32_t)vehicle_index, response->region,
 			response->permutation ? response->permutation : "(as it is)");
 }
 
 /* the vehicle's state; NONE if it is not one of the kinds */
-static long h2vd_slot(long vehicle_index, struct object_datum *object, struct model *model)
+static int32_t h2vd_slot(int32_t vehicle_index, struct object_datum *object, struct model *model)
 {
-	long i, free_slot = NONE;
+	int32_t i, free_slot = NONE;
 	short kind, definition;
 
 	for (i = 0; i < H2VD_MAXIMUM_VEHICLES; i++)
@@ -536,7 +536,7 @@ static long h2vd_slot(long vehicle_index, struct object_datum *object, struct mo
 			free_slot = i;
 	}
 	{
-		long d;
+		int32_t d;
 		char const *name = tag_get_name(object->definition_index);
 
 		for (d = 0; d < h2vd_definition_count && strcmp(h2vd_definitions[d]->vehicle, name); d++)
@@ -560,7 +560,7 @@ static long h2vd_slot(long vehicle_index, struct object_datum *object, struct mo
 	h2vd.vehicles[free_slot].killer_player = NONE;
 	for (i = 0; i < H2VD_MAXIMUM_SECTIONS; i++)
 		h2vd.vehicles[free_slot].health[i] = 1.0f;
-	h2vd.seed ^= (unsigned long)vehicle_index * 2654435761UL;
+	h2vd.seed ^= (uint32_t)vehicle_index * 2654435761UL;
 	if (HALO_ENV_ONCE("HALO_H2_DEBUG"))
 	{
 		short r;
@@ -581,7 +581,7 @@ static long h2vd_slot(long vehicle_index, struct object_datum *object, struct mo
 
 				snprintf(names + n, sizeof(names) - n, " '%s'", TAG_BLOCK_GET_ELEMENT(&mr->permutations, p, struct model_region_permutation)->name);
 			}
-			platform_log("h2 vehicle damage: %08lx region %s at %.2f %.2f %.2f radius %.2f, %d permutations:%s", (unsigned long)vehicle_index,
+			platform_log("h2 vehicle damage: %08x region %s at %.2f %.2f %.2f radius %.2f, %d permutations:%s", (uint32_t)vehicle_index,
 				mr->name, center.x, center.y, center.z, radius, (int)mr->permutations.count, names);
 		}
 	}
@@ -592,7 +592,7 @@ static long h2vd_slot(long vehicle_index, struct object_datum *object, struct mo
 
 static boolean h2vd_elsewhere(char const *effect)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; h2vd_effects_elsewhere[i]; i++)
 	{
@@ -604,7 +604,7 @@ static boolean h2vd_elsewhere(char const *effect)
 
 /* a definition's effect (names[] index) as this level's tag (h2_effects.c
 made it: h2\<Halo 2's name>); NONE */
-static long h2vd_effect_tag(struct h2vd_definition const *d, short name)
+static int32_t h2vd_effect_tag(struct h2vd_definition const *d, short name)
 {
 	char path[96];
 
@@ -617,7 +617,7 @@ static long h2vd_effect_tag(struct h2vd_definition const *d, short name)
 /* an effect at a point of the vehicle (at marker - Halo 2's response's
 effect marker, the effect's "replace" -, facing its way (not yet confirmed);
 else its region's middle; its own middle) */
-static void h2vd_effect_at_marker(long effect, long vehicle_index, struct object_datum *object, struct model *model, short region,
+static void h2vd_effect_at_marker(int32_t effect, int32_t vehicle_index, struct object_datum *object, struct model *model, short region,
 	char const *marker_name)
 {
 	char const *names[1] = { "" };
@@ -644,7 +644,7 @@ static void h2vd_effect_at_marker(long effect, long vehicle_index, struct object
 		NULL, NULL, FALSE);
 }
 
-static void h2vd_effect_at(long effect, long vehicle_index, struct object_datum *object, struct model *model, short region)
+static void h2vd_effect_at(int32_t effect, int32_t vehicle_index, struct object_datum *object, struct model *model, short region)
 {
 	h2vd_effect_at_marker(effect, vehicle_index, object, model, region, NULL);
 }
@@ -726,10 +726,10 @@ static char const *h2vd_looping_marker(struct h2vd_definition const *d, struct m
 /* a response fired now: its region's damage state (only ever a worse
 one), its transition effect, its pieces, its seat's rider out; with
 kill, the vehicle's body gone (its kills-object flags, in a damage) */
-static void h2vd_definition_respond(long slot, struct object_datum *object, struct model *model, struct h2vd_definition const *d,
+static void h2vd_definition_respond(int32_t slot, struct object_datum *object, struct model *model, struct h2vd_definition const *d,
 	struct h2vd_definition_response const *response, boolean kill)
 {
-	long vehicle_index = h2vd.vehicles[slot].vehicle, now = game_time_get();
+	int32_t vehicle_index = h2vd.vehicles[slot].vehicle, now = game_time_get();
 	short region = response->region[0] ? h2vd_region(model, response->region) : NONE, k;
 
 	if (region != NONE && response->state > h2vd.vehicles[slot].region_states[region])
@@ -750,7 +750,7 @@ static void h2vd_definition_respond(long slot, struct object_datum *object, stru
 		else if (strstr(d->vehicle, "insertion_pod"))
 			object->object.region_permutations[region] = (byte)NONE;
 		if (HALO_ENV_ONCE("HALO_H2_VEHICLE_DAMAGE_LOG"))
-			platform_log("h2 vehicle damage: %08lx region %d (%s) permutation %d", (unsigned long)vehicle_index, (int)region, response->region, (int)p);
+			platform_log("h2 vehicle damage: %08x region %d (%s) permutation %d", (uint32_t)vehicle_index, (int)region, response->region, (int)p);
 	}
 	if (h2vd.vehicles[slot].effects_tick != now)
 	{
@@ -759,7 +759,7 @@ static void h2vd_definition_respond(long slot, struct object_datum *object, stru
 	}
 	if (response->effect != NONE && h2vd.vehicles[slot].effects_this_tick < H2VD_EFFECTS_A_TICK)
 	{
-		long effect = h2vd_effect_tag(d, response->effect);
+		int32_t effect = h2vd_effect_tag(d, response->effect);
 
 		if (effect != NONE)
 		{
@@ -775,7 +775,7 @@ static void h2vd_definition_respond(long slot, struct object_datum *object, stru
 	if (response->damage_effect != NONE && !HALO_ENV_ONCE("HALO_H2_NO_VEHICLE_BLASTS"))
 	{
 		char path[96];
-		long blast;
+		int32_t blast;
 
 		snprintf(path, sizeof(path), "h2\\vehicles\\damage\\%s", d->names[response->damage_effect] + 1);
 		if ((blast = tag_loaded('jpt!', path)) != NONE)
@@ -800,7 +800,7 @@ static void h2vd_definition_respond(long slot, struct object_datum *object, stru
 			scenario_location_from_point(&damage.location, &damage.origin);
 			area_of_effect_cause_damage(&damage, vehicle_index);
 			if (HALO_ENV_ONCE("HALO_H2_VEHICLE_DAMAGE_LOG"))
-				platform_log("h2 vehicle damage: %08lx blast %s at %.2f %.2f %.2f", (unsigned long)vehicle_index, path, point.x, point.y, point.z);
+				platform_log("h2 vehicle damage: %08x blast %s at %.2f %.2f %.2f", (uint32_t)vehicle_index, path, point.x, point.y, point.z);
 		}
 	}
 	if (response->eject[0])
@@ -812,7 +812,7 @@ static void h2vd_definition_respond(long slot, struct object_datum *object, stru
 		{
 			if (!strcmp(TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat, struct unit_seat)->label, response->eject))
 			{
-				long rider = unit_seat_occupant(vehicle_index, seat);
+				int32_t rider = unit_seat_occupant(vehicle_index, seat);
 
 				if (rider != NONE)
 					unit_try_and_exit_seat(rider);
@@ -827,18 +827,18 @@ static void h2vd_definition_respond(long slot, struct object_datum *object, stru
 		object->object.body_vitality = -0.001f;
 	}
 	if (HALO_ENV_ONCE("HALO_H2_DEBUG") || HALO_ENV_ONCE("HALO_H2_VEHICLE_DAMAGE_LOG"))
-		platform_log("h2 vehicle damage: %08lx %s -> state %d%s%s%s", (unsigned long)vehicle_index, response->region[0] ? response->region : "(none)",
+		platform_log("h2 vehicle damage: %08x %s -> state %d%s%s%s", (uint32_t)vehicle_index, response->region[0] ? response->region : "(none)",
 			(int)response->state, response->effect != NONE ? ", effect " : "", response->effect != NONE ? d->names[response->effect] + 1 : "",
 			kill && TEST_FLAG(response->flags, _h2vd_response_kills_object_bit) ? ", kills it" : "");
 }
 
 /* a response's turn: fired now, or (its delay) its delay effect now and
 the response later */
-static void h2vd_definition_fire(long slot, struct object_datum *object, struct model *model, struct h2vd_definition const *d,
+static void h2vd_definition_fire(int32_t slot, struct object_datum *object, struct model *model, struct h2vd_definition const *d,
 	short section, short response_index, boolean kill)
 {
 	struct h2vd_definition_response const *response = &d->sections[section].responses[response_index];
-	long k;
+	int32_t k;
 
 	/* (a Ghost's delay is h2_vehicle_wrecks.c's warm-up: the hull section
 	destroyed - by a grenade's blow at once, or by the body's end - starts
@@ -847,12 +847,12 @@ static void h2vd_definition_fire(long slot, struct object_datum *object, struct 
 	destroyed fired this at once and died - no whine, no second explosion) */
 	if (response->delay > 0.0f && strstr(d->vehicle, "ghost"))
 	{
-		extern boolean h2_vehicle_warmup_begin(long vehicle_index, real damage);
+		extern boolean h2_vehicle_warmup_begin(int32_t vehicle_index, real damage);
 		boolean held = h2_vehicle_warmup_begin(h2vd.vehicles[slot].vehicle, 0.0f);
 
 		if (HALO_ENV_ONCE("HALO_H2_WRECK_TRACE"))
-			platform_log("h2 vehicle damage: %08lx ghost response %d of section %d (delay %.1f s): warm-up %s",
-				(unsigned long)h2vd.vehicles[slot].vehicle, (int)response_index, (int)section, (double)response->delay, held ? "started" : "refused");
+			platform_log("h2 vehicle damage: %08x ghost response %d of section %d (delay %.1f s): warm-up %s",
+				(uint32_t)h2vd.vehicles[slot].vehicle, (int)response_index, (int)section, (double)response->delay, held ? "started" : "refused");
 		if (held)
 			return;
 	}
@@ -866,7 +866,7 @@ static void h2vd_definition_fire(long slot, struct object_datum *object, struct 
 			h2vd.pending[k].slot = (short)slot;
 			h2vd.pending[k].section = section;
 			h2vd.pending[k].response = response_index;
-			h2vd.pending[k].at = game_time_get() + (long)(response->delay * 30.0f);
+			h2vd.pending[k].at = game_time_get() + (int32_t)(response->delay * 30.0f);
 			h2vd_effect_at(h2vd_effect_tag(d, response->delay_effect), h2vd.vehicles[slot].vehicle, object, model,
 				response->region[0] ? h2vd_region(model, response->region) : NONE);
 			return;
@@ -878,7 +878,7 @@ static void h2vd_definition_fire(long slot, struct object_datum *object, struct 
 /* (h2_vehicle_damage_body) a vehicle of Halo 2's damage sections hurt:
 damage (of its body's maximum) dealt at point, area damage (an explosion's)
 or a hit's */
-static void h2vd_definition_damage(long slot, struct object_datum *object, struct model *model, real damage, real_point3d const *point,
+static void h2vd_definition_damage(int32_t slot, struct object_datum *object, struct model *model, real damage, real_point3d const *point,
 	boolean area)
 {
 	struct h2vd_definition const *d = h2vd_definitions[h2vd.vehicles[slot].definition];
@@ -980,13 +980,13 @@ static void h2vd_definition_damage(long slot, struct object_datum *object, struc
 effects */
 static void h2vd_definitions_update(void)
 {
-	long k, now = game_time_get();
+	int32_t k, now = game_time_get();
 
 	for (k = 0; k < H2VD_MAXIMUM_PENDING; k++)
 	{
 		struct object_datum *object;
 		struct model *model;
-		long slot = h2vd.pending[k].slot;
+		int32_t slot = h2vd.pending[k].slot;
 
 		if (h2vd.pending[k].vehicle == NONE || now < h2vd.pending[k].at)
 			continue;
@@ -1023,7 +1023,7 @@ static void h2vd_definitions_update(void)
 		{
 			for (region = 0; region < MIN(model->regions.count, MAXIMUM_REGIONS_PER_OBJECT) && played < H2VD_LOOPING_REGIONS; region++)
 			{
-				long effect;
+				int32_t effect;
 
 				if (h2vd.vehicles[k].region_states[region] != state)
 					continue;
@@ -1046,11 +1046,11 @@ model's depleted effect (the kit's fire explosion, the stand-in's: on the
 Scorpion, Banshee, Wraith and Spectre it played besides). The Warthog's and
 Ghost's depleted effects are Halo 2's own already (h2_effects.c), their
 wrecks' burning and warm-up h2_vehicle_wrecks.c's */
-boolean h2_vehicle_damage_owns_death(long vehicle_index)
+boolean h2_vehicle_damage_owns_death(int32_t vehicle_index)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
 	char const *name;
-	long d;
+	int32_t d;
 
 	if (!object || object->object.type != _object_type_vehicle || HALO_ENV_ONCE("HALO_H2_KIT_DEATH_EFFECT"))
 		return FALSE;
@@ -1076,7 +1076,7 @@ static struct
 	char vehicle[48];
 	wchar_t name[32];
 } h2vd_prompt_names[H2VD_MAXIMUM_DEFINITIONS];
-static long h2vd_prompt_name_count;
+static int32_t h2vd_prompt_name_count;
 
 /* each vehicle's seat prompts in Halo 2's words, h2_vehicle_seat_prompt_define */
 static struct
@@ -1084,7 +1084,7 @@ static struct
 	char vehicle[48];
 	wchar_t text[NUMBER_OF_H2_SEAT_PROMPTS][64];
 } h2vd_seat_prompts[H2VD_MAXIMUM_DEFINITIONS];
-static long h2vd_seat_prompt_count;
+static int32_t h2vd_seat_prompt_count;
 
 void h2_vehicle_prompt_names_clear(void)
 {
@@ -1092,20 +1092,20 @@ void h2_vehicle_prompt_names_clear(void)
 	h2vd_seat_prompt_count = 0;
 }
 
-void h2_vehicle_seat_prompt_define(char const *vehicle, long role, char const *words)
+void h2_vehicle_seat_prompt_define(char const *vehicle, int32_t role, char const *words)
 {
 	unsigned char const *in = (unsigned char const *)words;
 	wchar_t text[64];
-	long length = 0, i;
+	int32_t length = 0, i;
 
 	if (role < 0 || role >= NUMBER_OF_H2_SEAT_PROMPTS)
 		return;
 	/* (UTF-8 to the game's 16-bit characters; the words after the last of
 	the string's own characters - Halo 2's and MCC's verb and button, U+E000..
 	U+F8FF -, the engine drawing its own verb and button before them) */
-	for (; *in && length < (long)NUMBEROF(text) - 1; in++)
+	for (; *in && length < (int32_t)NUMBEROF(text) - 1; in++)
 	{
-		unsigned long c = *in;
+		uint32_t c = *in;
 
 		if (c >= 0xE0 && in[1] && in[2])
 			c = (c & 0x0F) << 12 | (in[1] & 0x3F) << 6 | (in[2] & 0x3F), in += 2;
@@ -1133,16 +1133,16 @@ void h2_vehicle_seat_prompt_define(char const *vehicle, long role, char const *w
 	}
 	/* (the first seat of the role's: the driver's own over a second's) */
 	if (!h2vd_seat_prompts[i].text[role][0])
-		csmemcpy(h2vd_seat_prompts[i].text[role], text, sizeof(wchar_t) * (unsigned long)(length + 1));
+		csmemcpy(h2vd_seat_prompts[i].text[role], text, sizeof(wchar_t) * (uint32_t)(length + 1));
 }
 
-wchar_t const *h2_vehicle_seat_prompt(long vehicle_index, short seat_index, boolean evict)
+wchar_t const *h2_vehicle_seat_prompt(int32_t vehicle_index, short seat_index, boolean evict)
 {
 	struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 	struct unit_definition *definition;
 	struct unit_seat const *seat;
 	char const *name;
-	long i, role;
+	int32_t i, role;
 
 	if (!vehicle || vehicle->object.type != _object_type_vehicle || seat_index < 0)
 		return NULL;
@@ -1176,7 +1176,7 @@ wchar_t const *h2_vehicle_seat_prompt(long vehicle_index, short seat_index, bool
 		if (!h2vd_seat_prompts[i].text[role][0] && (role == H2_SEAT_PROMPT_DRIVER || role == H2_SEAT_PROMPT_GUNNER) &&
 			!getenv("HALO_H2_SEAT_PROMPT_OLD"))
 		{
-			long other = role == H2_SEAT_PROMPT_DRIVER ? H2_SEAT_PROMPT_GUNNER : H2_SEAT_PROMPT_DRIVER;
+			int32_t other = role == H2_SEAT_PROMPT_DRIVER ? H2_SEAT_PROMPT_GUNNER : H2_SEAT_PROMPT_DRIVER;
 
 			if (h2vd_seat_prompts[i].text[other][0])
 				return h2vd_seat_prompts[i].text[other];
@@ -1188,7 +1188,7 @@ wchar_t const *h2_vehicle_seat_prompt(long vehicle_index, short seat_index, bool
 
 void h2_vehicle_prompt_name_define(char const *vehicle, char const *name)
 {
-	long i;
+	int32_t i;
 
 	if (h2vd_prompt_name_count >= H2VD_MAXIMUM_DEFINITIONS)
 		return;
@@ -1200,10 +1200,10 @@ void h2_vehicle_prompt_name_define(char const *vehicle, char const *name)
 }
 
 /* (hud.c) a Halo 2 level's vehicle's name in Halo 2's words; NULL none */
-wchar_t const *h2_vehicle_prompt_name(long definition_index)
+wchar_t const *h2_vehicle_prompt_name(int32_t definition_index)
 {
 	char const *name;
-	long i;
+	int32_t i;
 
 	if (definition_index == NONE)
 		return NULL;
@@ -1237,11 +1237,11 @@ enum
 	H2VD_PACKED_HEADER = 12
 };
 
-long h2_vehicle_damage_pack(struct h2vd_definition const *definition, unsigned char *out, long size)
+int32_t h2_vehicle_damage_pack(struct h2vd_definition const *definition, unsigned char *out, int32_t size)
 {
 	unsigned char const *in = (unsigned char const *)definition;
-	long length = (long)sizeof(*definition), i = 0, n = H2VD_PACKED_HEADER;
-	unsigned long header[3] = { H2VD_PACKED_MAGIC, H2VD_PACKED_VERSION, (unsigned long)sizeof(*definition) };
+	int32_t length = (int32_t)sizeof(*definition), i = 0, n = H2VD_PACKED_HEADER;
+	uint32_t header[3] = { H2VD_PACKED_MAGIC, H2VD_PACKED_VERSION, (uint32_t)sizeof(*definition) };
 
 	if (size < H2VD_PACKED_HEADER)
 		return 0;
@@ -1254,7 +1254,7 @@ long h2_vehicle_damage_pack(struct h2vd_definition const *definition, unsigned c
 			out[n++] = in[i++];
 		else
 		{
-			long run = 0;
+			int32_t run = 0;
 
 			while (i < length && !in[i] && run < 255)
 			{
@@ -1279,17 +1279,17 @@ long h2_vehicle_damage_pack(struct h2vd_definition const *definition, unsigned c
 /* a packed definition read back (h2_vehicle_damage_pack's), checked as
 anything read from a file is: its sizes, its counts within their room, its
 names' indices within its names, its text ended. FALSE: not one */
-static boolean h2vd_unpack(unsigned char const *in, long size, struct h2vd_definition *d)
+static boolean h2vd_unpack(unsigned char const *in, int32_t size, struct h2vd_definition *d)
 {
 #define H2VD_UNPACK_FAIL(n) do { if (HALO_ENV_ONCE("HALO_H2_DEBUG")) platform_log("h2 vehicle damage: a packed definition not one (%d)", n); return FALSE; } while (0)
 	unsigned char *out = (unsigned char *)d;
-	long length = (long)sizeof(*d), i = H2VD_PACKED_HEADER, n = 0, s, k, q;
-	unsigned long header[3];
+	int32_t length = (int32_t)sizeof(*d), i = H2VD_PACKED_HEADER, n = 0, s, k, q;
+	uint32_t header[3];
 
 	if (!in || size < H2VD_PACKED_HEADER)
 		H2VD_UNPACK_FAIL(1);
 	memcpy(header, in, H2VD_PACKED_HEADER);
-	if (header[0] != H2VD_PACKED_MAGIC || header[1] != H2VD_PACKED_VERSION || header[2] != (unsigned long)sizeof(*d))
+	if (header[0] != H2VD_PACKED_MAGIC || header[1] != H2VD_PACKED_VERSION || header[2] != (uint32_t)sizeof(*d))
 		H2VD_UNPACK_FAIL(2);
 	while (i < size && n < length)
 	{
@@ -1297,12 +1297,12 @@ static boolean h2vd_unpack(unsigned char const *in, long size, struct h2vd_defin
 			out[n++] = in[i++];
 		else
 		{
-			long run;
+			int32_t run;
 
 			if (i + 1 >= size || (run = in[i + 1]) == 0 || n + run > length)
 			{
 				if (HALO_ENV_ONCE("HALO_H2_DEBUG"))
-					platform_log("h2 vehicle damage: unpack stopped at %ld of %ld (out %ld of %ld): %02x %02x %02x %02x", i, size, n, length,
+					platform_log("h2 vehicle damage: unpack stopped at %d of %d (out %d of %d): %02x %02x %02x %02x", i, size, n, length,
 						in[i], i + 1 < size ? in[i + 1] : 0, i + 2 < size ? in[i + 2] : 0, i + 3 < size ? in[i + 3] : 0);
 				H2VD_UNPACK_FAIL(3);
 			}
@@ -1372,10 +1372,10 @@ static boolean h2vd_unpack(unsigned char const *in, long size, struct h2vd_defin
 
 /* (h2vd_slot) the vehicle's definition from its level's tags, kept with
 the builder's; NONE none */
-static short h2vd_definition_from_level(long definition_index)
+static short h2vd_definition_from_level(int32_t definition_index)
 {
 	char name[256];
-	long list;
+	int32_t list;
 	struct string_list *strings;
 	struct string_list_entry *entry;
 	struct h2vd_definition *d;
@@ -1395,7 +1395,7 @@ static short h2vd_definition_from_level(long definition_index)
 		platform_log("h2 vehicle damage: %s: its damage Halo 2's, from the level (%d sections)", d->vehicle, (int)d->section_count);
 		return made;
 	}
-	platform_log("h2 vehicle damage: %s: its level's damage not read (%ld bytes)", tag_get_name(definition_index), (long)entry->string.size);
+	platform_log("h2 vehicle damage: %s: its level's damage not read (%d bytes)", tag_get_name(definition_index), (int32_t)entry->string.size);
 	free(d);
 	return NONE;
 }
@@ -1412,7 +1412,7 @@ void h2_vehicle_damage_define(struct h2vd_definition const *definition)
 
 void h2_vehicle_damage_definitions_clear(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h2vd_definition_count; i++)
 		free(h2vd_definitions[i]);
@@ -1425,11 +1425,11 @@ death's, when its body is gone */
 /* (object_damage_damage_section, h2_ai.c) the named section of a vehicle taken to
 none by a script: its responses, all of them - an insertion pod's door off, with
 its ejection effect. FALSE: no such section */
-boolean h2_vehicle_damage_section(long vehicle_index, char const *name)
+boolean h2_vehicle_damage_section(int32_t vehicle_index, char const *name)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
 	struct model *model;
-	long slot;
+	int32_t slot;
 	struct h2vd_definition const *d;
 	short s, k;
 
@@ -1458,12 +1458,12 @@ boolean h2_vehicle_damage_section(long vehicle_index, char const *name)
 	return TRUE;
 }
 
-void h2_vehicle_damage_body(long vehicle_index, real damage, real_point3d const *point, boolean area, long owner_player_index)
+void h2_vehicle_damage_body(int32_t vehicle_index, real damage, real_point3d const *point, boolean area, int32_t owner_player_index)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
 	struct model *model;
 	struct h2vd_kind const *kind;
-	long slot, s, nearest = NONE;
+	int32_t slot, s, nearest = NONE;
 	real distance[H2VD_MAXIMUM_SECTIONS], least = 1e30f;
 	real_point3d local;
 
@@ -1476,7 +1476,7 @@ void h2_vehicle_damage_body(long vehicle_index, real damage, real_point3d const 
 	is no blow - the host's Ghost took none at its warm-up's end, and its
 	death's explosion is the one) */
 	{
-		extern boolean h2_vehicle_warming_on_client(long vehicle_index);
+		extern boolean h2_vehicle_warming_on_client(int32_t vehicle_index);
 
 		if (h2_vehicle_warming_on_client(vehicle_index))
 			return;
@@ -1514,7 +1514,7 @@ void h2_vehicle_damage_body(long vehicle_index, real damage, real_point3d const 
 	{
 		struct h2vd_section const *section = &kind->sections[s];
 		real share = 1.0f - (distance[s] - least) / H2VD_FALLOFF, r;
-		long k;
+		int32_t k;
 
 		if (!section->region || share <= 0.0f || section->vitality <= 0.0f)
 			continue;
@@ -1533,10 +1533,10 @@ void h2_vehicle_damage_body(long vehicle_index, real damage, real_point3d const 
 	none warming up, h2_vehicle_wrecks.c) */
 	if (object->object.body_vitality < 0.0f && !h2vd.vehicles[slot].fired[H2VD_DEATH])
 	{
-		long k;
+		int32_t k;
 
 		h2vd.vehicles[slot].fired[H2VD_DEATH] = 1;
-		for (k = 0; k < (long)NUMBEROF(kind->death) && kind->death[k].region; k++)
+		for (k = 0; k < (int32_t)NUMBEROF(kind->death) && kind->death[k].region; k++)
 			h2vd_respond(vehicle_index, object, model, &kind->death[k]);
 	}
 }
@@ -1545,10 +1545,10 @@ void h2_vehicle_damage_body(long vehicle_index, real damage, real_point3d const 
 it: a fall in it is damage here (its sections, their looks and effects; a Ghost
 at none starts its warm-up), which a client's replay of the hit has not already
 taken. The host alone decides its death */
-void h2_vehicle_network_body(long vehicle_index, real body)
+void h2_vehicle_network_body(int32_t vehicle_index, real body)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
-	extern boolean h2_vehicle_warmup_begin(long vehicle_index, real damage);
+	extern boolean h2_vehicle_warmup_begin(int32_t vehicle_index, real damage);
 	real before;
 
 	if (!object || object->object.type != _object_type_vehicle || TEST_FLAG(object->object.damage_flags, _object_dead_bit))
@@ -1576,7 +1576,7 @@ plays them before its body is depleted (h2_vehicle_wrecks.c's warm-up end).
 Its depleted effect finds the model's markers as the host's did: a Ghost's
 cockpit light and seat effect gone with its destroyed seat; made on a client
 before them it drew a second light and blob there, a yellow flash with it */
-void h2_vehicle_network_death(long vehicle_index)
+void h2_vehicle_network_death(int32_t vehicle_index)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
 
@@ -1591,7 +1591,7 @@ void h2_vehicle_network_death(long vehicle_index)
 
 /* (main.c's @hit) the damage dealt the vehicle at a point of its model's
 (forward, left, up) */
-void h2_vehicle_damage_test_hit(long vehicle_index, long damage_definition_index, real const *at)
+void h2_vehicle_damage_test_hit(int32_t vehicle_index, int32_t damage_definition_index, real const *at)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
 	struct damage_data damage;
@@ -1621,7 +1621,7 @@ void h2_vehicle_damage_test_hit(long vehicle_index, long damage_definition_index
 /* (h2_vehicle_wrecks.c) how damaged the vehicle's region of that name looks:
 0 its base permutation, 1 minor, 2 medium, 3 major, 4 destroyed, 5 gone;
 -1 none (not a Halo 2 level's vehicle, no such region) */
-long h2_vehicle_damage_state(long vehicle_index, char const *region_name)
+int32_t h2_vehicle_damage_state(int32_t vehicle_index, char const *region_name)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
 	struct model *model;
@@ -1639,10 +1639,10 @@ long h2_vehicle_damage_state(long vehicle_index, char const *region_name)
 	if (permutation >= MIN(r->permutations.count, MAXIMUM_PERMUTATIONS_PER_MODEL_REGION))
 		return 0;
 	{
-		long rank = h2vd_rank(TAG_BLOCK_GET_ELEMENT(&r->permutations, permutation, struct model_region_permutation)->name);
+		int32_t rank = h2vd_rank(TAG_BLOCK_GET_ELEMENT(&r->permutations, permutation, struct model_region_permutation)->name);
 
 		/* (a name not in the order: its undamaged look) */
-		return rank < (long)NUMBEROF(h2vd_order) - 1 ? rank : 0;
+		return rank < (int32_t)NUMBEROF(h2vd_order) - 1 ? rank : 0;
 	}
 }
 
@@ -1660,7 +1660,7 @@ seconds) it slows to a stop within a second */
 #define H2VD_DEBRIS_RISE (3.0f / 30.0f)       /* (its upward speed) */
 void h2_vehicle_damage_debris_update(void)
 {
-	long m, now = game_time_get();
+	int32_t m, now = game_time_get();
 	/* (HALO_H2_DEBRIS_FREE: none of it, a test's - the trace alone) */
 	boolean free_flight = HALO_ENV_ONCE("HALO_H2_DEBRIS_FREE") != NULL;
 
@@ -1728,8 +1728,8 @@ void h2_vehicle_damage_debris_update(void)
 		{
 			real dx = object->object.position.x - h2vd.motion[m].from.x, dy = object->object.position.y - h2vd.motion[m].from.y;
 
-			platform_log("h2 vehicle damage: debris %08lx %s t+%ld from its place %.2f (%.1f m) up %.2f speed %.3f/%.3f bounces %d",
-				(unsigned long)h2vd.motion[m].object, tag_get_name(object->definition_index), now - h2vd.motion[m].born,
+			platform_log("h2 vehicle damage: debris %08x %s t+%d from its place %.2f (%.1f m) up %.2f speed %.3f/%.3f bounces %d",
+				(uint32_t)h2vd.motion[m].object, tag_get_name(object->definition_index), now - h2vd.motion[m].born,
 				sqrtf(dx * dx + dy * dy), 3.0f * sqrtf(dx * dx + dy * dy), object->object.position.z - h2vd.motion[m].from.z,
 				sqrtf(v->i * v->i + v->j * v->j), v->k, (int)h2vd.motion[m].bounces);
 		}
@@ -1765,13 +1765,13 @@ enum
 
 static struct
 {
-	long unit;
-	long busy_until;            /* game time its blow or throw ends */
-	long strike_at;             /* game time it lands (NONE: landed) */
+	int32_t unit;
+	int32_t busy_until;            /* game time its blow or throw ends */
+	int32_t strike_at;             /* game time it lands (NONE: landed) */
 	short action;               /* 0 melee, 1 grenade, 2 its grenade dropped */
-	unsigned long held;         /* its control flags last tick */
-	long scenario;
-	unsigned long generation;
+	uint32_t held;         /* its control flags last tick */
+	int32_t scenario;
+	uint32_t generation;
 } h2vd_boarders[H2VD_MAXIMUM_HULL_BOARDERS];
 
 /* Halo 2's boarding grenade marker of a hull seat (vehi seats' "boarding
@@ -1787,7 +1787,7 @@ static char const *h2vd_hull_grenade_marker(char const *label)
 
 /* the boarder's seat animation in slot (its graph's seat it sits in),
 its frames; NULL none */
-static char const *h2vd_seat_animation(struct unit_datum *unit, long graph_index, short slot, short *frames)
+static char const *h2vd_seat_animation(struct unit_datum *unit, int32_t graph_index, short slot, short *frames)
 {
 	struct animation_graph *graph;
 	struct animation_graph_unit_seat *seat;
@@ -1811,10 +1811,10 @@ static char const *h2vd_seat_animation(struct unit_datum *unit, long graph_index
 }
 
 /* the blow: Halo 2's boarding melee damage on the driver */
-static void h2vd_hull_blow(long unit_index, long occupant_index, boolean past_shields)
+static void h2vd_hull_blow(int32_t unit_index, int32_t occupant_index, boolean past_shields)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long damage_index = tag_loaded('jpt!', "h2\\vehicles\\boarding melee");
+	int32_t damage_index = tag_loaded('jpt!', "h2\\vehicles\\boarding melee");
 	struct damage_data damage;
 
 	/* (a Halo 3 level makes no "boarding melee" - the
@@ -1824,7 +1824,7 @@ static void h2vd_hull_blow(long unit_index, long occupant_index, boolean past_sh
 	if (damage_index == NONE && !(getenv("HALO_H3_HULL_BLOW") && !atoi(getenv("HALO_H3_HULL_BLOW"))))
 	{
 		extern boolean h3_gameplay_boarding_seats_skipped(void);
-		long weapon_index = VALID_INDEX(unit->unit.current_weapon_index, MAXIMUM_WEAPONS_PER_UNIT) ?
+		int32_t weapon_index = VALID_INDEX(unit->unit.current_weapon_index, MAXIMUM_WEAPONS_PER_UNIT) ?
 			unit->unit.weapon_object_indices[unit->unit.current_weapon_index] : NONE;
 		short w;
 
@@ -1860,8 +1860,8 @@ static void h2vd_hull_blow(long unit_index, long occupant_index, boolean past_sh
 		struct collision_model const *cm = od->object.collision_model.index != NONE ?
 			collision_model_definition_get(od->object.collision_model.index) : NULL;
 
-		platform_log("h2 hull: %08lx beats on the hatch: %08lx body %.2f shield %.2f (recharge %.4f a tick, stun %d, collision %s)",
-			(unsigned long)unit_index, (unsigned long)occupant_index,
+		platform_log("h2 hull: %08x beats on the hatch: %08x body %.2f shield %.2f (recharge %.4f a tick, stun %d, collision %s)",
+			(uint32_t)unit_index, (uint32_t)occupant_index,
 			object_get(occupant_index)->object.body_vitality, object_get(occupant_index)->object.shield_vitality,
 			cm ? cm->resistance.runtime_shield_recharge_velocity : -1.0f, (int)object_get(occupant_index)->object.shield_stun_ticks,
 			od->object.collision_model.index != NONE ? tag_get_name(od->object.collision_model.index) : "none");
@@ -1869,7 +1869,7 @@ static void h2vd_hull_blow(long unit_index, long occupant_index, boolean past_sh
 }
 
 /* the grenade: one of the boarder's, stuck at the hatch's grenade marker */
-static void h2vd_hull_grenade(long unit_index, long vehicle_index, short seat_index, short target_seat_index)
+static void h2vd_hull_grenade(int32_t unit_index, int32_t vehicle_index, short seat_index, short target_seat_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *vehicle_definition = unit_definition_get(object_get(vehicle_index)->definition_index);
@@ -1879,7 +1879,7 @@ static void h2vd_hull_grenade(long unit_index, long vehicle_index, short seat_in
 	struct object_placement_data placement;
 	struct object_marker marker;
 	short type = unit->unit.current_grenade_index;
-	long grenade_index;
+	int32_t grenade_index;
 
 	if (type < 0 || type >= globals->grenades.count || type >= NUMBER_OF_UNIT_GRENADE_TYPES || unit->unit.grenade_counts[type] <= 0)
 		return;
@@ -1896,7 +1896,7 @@ static void h2vd_hull_grenade(long unit_index, long vehicle_index, short seat_in
 	own - its attached damage, or its area's at the seat's direct scale -
 	not the hull's, whose transfer to the driver is a fraction) */
 	{
-		long occupant_index = unit_seat_occupant(vehicle_index, target_seat_index);
+		int32_t occupant_index = unit_seat_occupant(vehicle_index, target_seat_index);
 
 		if (occupant_index != NONE)
 			projectile_attach_at(grenade_index, occupant_index, 0, &marker.matrix.position);
@@ -1904,23 +1904,23 @@ static void h2vd_hull_grenade(long unit_index, long vehicle_index, short seat_in
 			projectile_attach_at(grenade_index, vehicle_index, marker.node_index, &marker.matrix.position);
 	}
 	if (HALO_ENV_ONCE("HALO_H2_VEHICLE_LOG"))
-		platform_log("h2 hull: %08lx drops a grenade in at '%s' of %08lx", (unsigned long)unit_index, h2vd_hull_grenade_marker(seat->label),
-			(unsigned long)vehicle_index);
+		platform_log("h2 hull: %08x drops a grenade in at '%s' of %08x", (uint32_t)unit_index, h2vd_hull_grenade_marker(seat->label),
+			(uint32_t)vehicle_index);
 }
 
 /* (h2_board_net.c: the animation started and sent to the joiners; the
 network test's presses) */
-boolean h2_board_net_start_animation(long unit_index, long graph_index, char const *name);
-unsigned long h2_board_net_test_pressed(long unit_index);
+boolean h2_board_net_start_animation(int32_t unit_index, int32_t graph_index, char const *name);
+uint32_t h2_board_net_test_pressed(int32_t unit_index);
 
 /* (units.c's units_boarding_update, the host's: each boarder seated on a
 tank's hull, its board done) */
-void h2_vehicle_hull_boarder(long unit_index, long vehicle_index, short seat_index, short target_seat_index)
+void h2_vehicle_hull_boarder(int32_t unit_index, int32_t vehicle_index, short seat_index, short target_seat_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long occupant_index = unit_seat_occupant(vehicle_index, target_seat_index);
-	long now = game_time_get(), k, free_slot = NONE, graph_index;
-	unsigned long pressed;
+	int32_t occupant_index = unit_seat_occupant(vehicle_index, target_seat_index);
+	int32_t now = game_time_get(), k, free_slot = NONE, graph_index;
+	uint32_t pressed;
 
 	for (k = 0; k < H2VD_MAXIMUM_HULL_BOARDERS; k++)
 	{
@@ -1997,7 +1997,7 @@ void h2_vehicle_hull_boarder(long unit_index, long vehicle_index, short seat_ind
 		h2vd_boarders[k].busy_until = now + frames;
 		h2vd_boarders[k].strike_at = now + frames / 2;
 		if (HALO_ENV_ONCE("HALO_H2_VEHICLE_LOG"))
-			platform_log("h2 hull: %08lx %s (%s, %d frames)", (unsigned long)unit_index, action ? "drops a grenade" : "beats on the hatch",
+			platform_log("h2 hull: %08x %s (%s, %d frames)", (uint32_t)unit_index, action ? "drops a grenade" : "beats on the hatch",
 				name ? name : "no animation", (int)frames);
 	}
 }
@@ -2014,14 +2014,14 @@ detonation, none of the kit's on top) */
 void h2_vehicle_damage_test_projectiles(void)
 {
 	struct tag_iterator tags;
-	long tag_index;
+	int32_t tag_index;
 
 	tag_iterator_new(&tags, PROJECTILE_DEFINITION_TAG);
 	while ((tag_index = tag_iterator_next(&tags)) != NONE)
 	{
 		struct projectile_definition *p = projectile_definition_get(tag_index);
 		char parts[256] = "";
-		long e, k;
+		int32_t e, k;
 
 		if (p->projectile.effect.index != NONE)
 		{
@@ -2068,8 +2068,8 @@ void h2_vehicle_damage_test_rays(char const *name)
 
 		if (!strstr(tag_get_name(object->definition_index), name))
 			continue;
-		platform_log("test command: vray %s %08lx (left +, its rows forward from -2.4)", tag_get_name(object->definition_index),
-			(unsigned long)iterator.index);
+		platform_log("test command: vray %s %08x (left +, its rows forward from -2.4)", tag_get_name(object->definition_index),
+			(uint32_t)iterator.index);
 		for (x = 2.4f; x >= -2.41f; x -= 0.2f)
 		{
 			char row[64];
@@ -2104,12 +2104,12 @@ vehicle's frame (name in its tag's name), flying straight down at its own
 speed (1 world unit a tick if it is made at rest): a real hit on the part
 of the vehicle under that place - its impact and its detonation - and the
 node of its collision model that took it (HALO_H2_DAMAGE_LOG, damage.c) */
-void h2_vehicle_damage_test_drop(char const *name, char const *projectile_name, real forward, real left, real height, long nth)
+void h2_vehicle_damage_test_drop(char const *name, char const *projectile_name, real forward, real left, real height, int32_t nth)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
 	struct tag_iterator tags;
-	long tag_index, definition_index = NONE, seen = 0;
+	int32_t tag_index, definition_index = NONE, seen = 0;
 
 	tag_iterator_new(&tags, 'proj');
 	while ((tag_index = tag_iterator_next(&tags)) != NONE && definition_index == NONE)
@@ -2122,7 +2122,7 @@ void h2_vehicle_damage_test_drop(char const *name, char const *projectile_name, 
 	{
 		struct object_placement_data placement;
 		real_point3d local, at;
-		long projectile_index;
+		int32_t projectile_index;
 
 		if (!strstr(tag_get_name(object->definition_index), name) || seen++ != nth)
 			continue;
@@ -2153,8 +2153,8 @@ void h2_vehicle_damage_test_drop(char const *name, char const *projectile_name, 
 			subtract_vectors3d(&velocity, &projectile->object.translational_velocity, &change);
 			projectile_accelerate(projectile_index, &change);
 		}
-		platform_log("test command: vdrop %s at %s %08lx (forward %.2f left %.2f height %.2f; body %.3f of %.0f): %s", tag_get_name(definition_index),
-			tag_get_name(object->definition_index), (unsigned long)iterator.index, forward, left, height, object->object.body_vitality,
+		platform_log("test command: vdrop %s at %s %08x (forward %.2f left %.2f height %.2f; body %.3f of %.0f): %s", tag_get_name(definition_index),
+			tag_get_name(object->definition_index), (uint32_t)iterator.index, forward, left, height, object->object.body_vitality,
 			object->object.maximum_body_vitality, projectile_index != NONE ? "made" : "not made");
 		return;
 	}

@@ -4,6 +4,7 @@ EDITOR_STUBS.H
 
 #ifndef __EDITOR_STUBS_H
 #define __EDITOR_STUBS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- structures */
@@ -14,7 +15,7 @@ struct render_lighting;
 
 void editor_render(void);
 boolean game_in_editor(void);
-boolean editor_preprocess_rendered_object(long object_index, struct render_lighting *lighting);
+boolean editor_preprocess_rendered_object(int32_t object_index, struct render_lighting *lighting);
 boolean editor_should_exit(void);
 void editor_initialize(void);
 void editor_dispose(void);

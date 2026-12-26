@@ -12,7 +12,7 @@
 
 static const struct authored_emitter_profile
 {
-	long group;
+	int32_t group;
 	const char *object, *light;
 	float scale;
 	int category;
@@ -33,7 +33,7 @@ static const struct authored_emitter_profile
 	{'vehi', "vehicles\\warthog\\warthog", "vehicles\\warthog\\headlights light", 1.0f, 2},
 	{'vehi', "vehicles\\scorpion\\scorpion", "vehicles\\scorpion\\headlight scorpion", 1.0f, 2},
 };
-static struct { long object, light; } identities[NUMBEROF(profiles)];
+static struct { int32_t object, light; } identities[NUMBEROF(profiles)];
 static int identities_ready;
 
 /* Tiny prong spill is a close-range detail. Fade its radius continuously
@@ -73,7 +73,7 @@ void authored_emitter_lighting_forget(void)
 	identities_ready = FALSE;
 }
 
-int authored_emitter_lighting_profile(long object_index, long definition, float *scale)
+int authored_emitter_lighting_profile(int32_t object_index, int32_t definition, float *scale)
 {
 	struct object_datum *object;
 	int i;

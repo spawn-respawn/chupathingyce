@@ -1,0 +1,161 @@
+namespace chupa.platform
+
+pub struct WorldData {
+    geometry: std.bytes.Bytes,
+    collision: std.bytes.Bytes,
+    spawns: std.bytes.Bytes,
+    objects: std.bytes.Bytes,
+}
+
+fn bytes_equal(data: [u8], expected: [u8]) -> bool {
+    if data.len() != expected.len() { return false }
+    let i: u64 = 0
+    while i < data.len() {
+        if data[i] != expected[i] { return false }
+        i += 1
+    }
+    true
+}
+
+fn wf_field_string(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
+                  mut out: [u8]) -> i64 {
+    let value: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(data, obj, key, mut value) { return -1 }
+    chupa.serialization.value_string(data, value[0], mut out)
+}
+
+fn hex_digit(c: u8) -> i32 {
+    if c >= 48 && c <= 57 { (c - 48).to_i32() }
+    else if c >= 97 && c <= 102 { (c - 97).to_i32() + 10 }
+    else { -1 }
+}
+
+fn digest_matches(data: [u8], hex: [u8], length: u64) -> bool {
+    if length != 64 { return false }
+    let digest = chupa.serialization.sha256(data)
+    let i: u64 = 0
+    while i < 32 {
+        let hi = hex_digit(hex[2 * i])
+        let lo = hex_digit(hex[2 * i + 1])
+        if hi < 0 || lo < 0 || digest[i].to_u32() != (hi * 16 + lo).to_u32() {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn load_asset(catalog: [u8], assets: chupa.serialization.JsonRange,
+              reference: [u8], expected_kind: [u8], root: str)
+              -> std.bytes.Bytes needs { std.sys.Fs }
+              fails { std.sys.IoError, std.Malformed } {
+    let entry: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(catalog, assets, reference, mut entry) {
+        fail std.Malformed { at: 0 }
+    }
+    let obj = entry[0]
+    let file_buf: [u8; 256] = [0; 256]
+    let kind_buf: [u8; 16] = [0; 16]
+    let hex_buf: [u8; 65] = [0; 65]
+    let file_len = wf_field_string(catalog, obj, b"file", mut file_buf)
+    let kind_len = wf_field_string(catalog, obj, b"kind", mut kind_buf)
+    let hex_len = wf_field_string(catalog, obj, b"sha256", mut hex_buf)
+    if file_len < 0 || kind_len < 0 || hex_len < 0 ||
+        !bytes_equal(kind_buf[0..kind_len.to_u64()], expected_kind) {
+        fail std.Malformed { at: 0 }
+    }
+    let size_range: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(catalog, obj, b"size", mut size_range) {
+        fail std.Malformed { at: 0 }
+    }
+    let size_result = chupa.serialization.value_integer(catalog, size_range[0], 1, 536870912)
+    if !size_result.0 { fail std.Malformed { at: 0 } }
+    let size = size_result.1.to_u64()
+    let name = std.text.from_utf8_slice(file_buf[0..file_len.to_u64()])?
+    let path = std.path.join(root, name)
+    let data = std.sys.Fs.read_regular_bounded(path, 67108864)?
+    if data.len() != size ||
+        !digest_matches(data.view_of(), hex_buf, hex_len.to_u64()) {
+        fail std.Malformed { at: 0 }
+    }
+    data
+}
+
+pub fn load_world(root: str, world: str) -> WorldData needs { std.sys.Fs }
+    fails { std.sys.IoError, std.Malformed } {
+    let catalog_path = std.path.join(root, "catalog.json")
+    let catalog_bytes = std.sys.Fs.read_regular_bounded(catalog_path, 4194304)?
+    let catalog = catalog_bytes.view_of()
+    let root_cursor = chupa.serialization.Json.new(catalog, 0, catalog.len())
+    if !root_cursor.skip(0) { fail std.Malformed { at: 0 } }
+    root_cursor.skip_space()
+    if root_cursor.at != root_cursor.end { fail std.Malformed { at: 0 } }
+    let root_range = chupa.serialization.JsonRange { at: 0, end: catalog.len() }
+    let version: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    let assets: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    let worlds: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(catalog, root_range, b"version", mut version) ||
+        !chupa.serialization.member(catalog, root_range, b"assets", mut assets) ||
+        !chupa.serialization.member(catalog, root_range, b"worlds", mut worlds) {
+        fail std.Malformed { at: 0 }
+    }
+    let version_value = chupa.serialization.value_integer(catalog, version[0], 1, 1)
+    if !version_value.0 { fail std.Malformed { at: 0 } }
+    let world_bytes = std.bytes.of_str(world)
+    let sections: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(catalog, worlds[0], world_bytes, mut sections) {
+        fail std.Malformed { at: 0 }
+    }
+    let section_elements: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    let section_count = chupa.serialization.array_elements(catalog, sections[0],
+        mut section_elements)
+    if section_count != 1 { fail std.Malformed { at: 0 } }
+    let section = section_elements[0]
+    let geometry_ref: [u8; 2048] = [0; 2048]
+    let collision_ref: [u8; 2048] = [0; 2048]
+    let spawns_ref: [u8; 2048] = [0; 2048]
+    let objects_ref: [u8; 2048] = [0; 2048]
+    let geometry_range: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    let spawns_range: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    let objects_range: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    let collision_range: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    if !chupa.serialization.member(catalog, section, b"geometry", mut geometry_range) ||
+        !chupa.serialization.member(catalog, section, b"spawns", mut spawns_range) ||
+        !chupa.serialization.member(catalog, section, b"objects", mut objects_range) ||
+        !chupa.serialization.member(catalog, section, b"collision", mut collision_range) {
+        fail std.Malformed { at: 0 }
+    }
+    let geometry_len = wf_field_string(catalog, section, b"geometry", mut geometry_ref)
+    let spawns_len = wf_field_string(catalog, section, b"spawns", mut spawns_ref)
+    let objects_len = wf_field_string(catalog, section, b"objects", mut objects_ref)
+    let collision_elements: [chupa.serialization.JsonRange; 1] =
+        [chupa.serialization.JsonRange { at: 0, end: 0 }]
+    let collision_count = chupa.serialization.array_elements(catalog, collision_range[0],
+        mut collision_elements)
+    if geometry_len < 0 || spawns_len < 0 || objects_len < 0 || collision_count != 1 {
+        fail std.Malformed { at: 0 }
+    }
+    let collision_len = chupa.serialization.value_string(catalog, collision_elements[0], mut collision_ref)
+    if collision_len < 0 { fail std.Malformed { at: 0 } }
+    let geometry = load_asset(catalog, assets[0], geometry_ref[0..geometry_len.to_u64()],
+        b"glb", root)?
+    let collision_bytes = load_asset(catalog, assets[0], collision_ref[0..collision_len.to_u64()],
+        b"cbsp", root)?
+    let spawns = load_asset(catalog, assets[0], spawns_ref[0..spawns_len.to_u64()],
+        b"spawn", root)?
+    let objects = load_asset(catalog, assets[0], objects_ref[0..objects_len.to_u64()],
+        b"json", root)?
+    WorldData { geometry: geometry, collision: collision_bytes, spawns: spawns, objects: objects }
+}

@@ -1,0 +1,244 @@
+namespace chupa.state
+
+extern service StateHost {
+    fn save(callback: u64, context: u64, out_addr: u64, capacity: u64) -> u64 =
+        "chupa_host_state_save";
+    fn stage(callback: u64, context: u64, data: u64, bytes: u64) -> bool =
+        "chupa_host_state_stage";
+    fn publish(callback: u64, context: u64) = "chupa_host_state_publish";
+    fn validate(callback: u64, context: u64) -> bool = "chupa_host_state_validate";
+}
+
+@repr(C) @derive(Copy)
+pub struct Region {
+    id: u32,
+    version: u32,
+    context: u64,
+    save: u64,
+    stage: u64,
+    publish: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct State {
+    regions: u64,
+    count: u64,
+    ready: i32,
+    pad: i32,
+    validate: u64,
+    validation_context: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct RegionView {
+    id: u32,
+    version: u32,
+    data: u64,
+    bytes: u64,
+}
+
+const STATE_LIMIT: u64 = 256
+
+fn byte_read(addr: u64, at: u64) -> u8 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u8>(addr).read_at(at)
+}
+fn byte_write(addr: u64, at: u64, value: u8) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u8>(addr).write_at(at, value)
+}
+fn read_u32(addr: u64, at: u64) -> u32 needs { std.Unsafe } {
+    byte_read(addr, at).to_u32() | (byte_read(addr, at + 1).to_u32() << 8) |
+        (byte_read(addr, at + 2).to_u32() << 16) |
+        (byte_read(addr, at + 3).to_u32() << 24)
+}
+fn write_u32(addr: u64, at: u64, value: u32) needs { std.Unsafe } {
+    byte_write(addr, at, (value & 255).to_u8())
+    byte_write(addr, at + 1, ((value >> 8) & 255).to_u8())
+    byte_write(addr, at + 2, ((value >> 16) & 255).to_u8())
+    byte_write(addr, at + 3, ((value >> 24) & 255).to_u8())
+}
+fn crc32_raw(addr: u64, length: u64) -> u32 needs { std.Unsafe } {
+    let crc: u32 = 0xffffffff
+    let i: u64 = 0
+    while i < length {
+        crc = crc ^ byte_read(addr, i).to_u32()
+        let bit: u32 = 0
+        while bit < 8 {
+            if (crc & 1) != 0 { crc = (crc >> 1) ^ 0xedb88320 }
+            else { crc = crc >> 1 }
+            bit += 1
+        }
+        i += 1
+    }
+    crc ^ 0xffffffff
+}
+
+@export("chupa_blood_state_init")
+pub fn ffi_state_init(state_addr: u64, regions_addr: u64, count: u64) -> u32 {
+    provide { std.Unsafe } { state_init(state_addr, regions_addr, count) }
+}
+
+pub fn state_init(state_addr: u64, regions_addr: u64, count: u64) -> u32 needs { std.Unsafe } {
+    if state_addr == 0 { return 0 }
+            let zero = State { regions: 0, count: 0, ready: 0, pad: 0,
+                               validate: 0, validation_context: 0 }
+            std.ffi.MutPtr.from_raw<State>(state_addr).write_at(0, zero)
+            if regions_addr == 0 || count == 0 || count > STATE_LIMIT { return 0 }
+            let i: u64 = 0
+            while i < count {
+                let r = std.ffi.Ptr.from_raw<Region>(
+                    regions_addr + i * std.mem.size_of<Region>()).read_at(0)
+                if r.id == 0 || r.version == 0 || r.stage == 0 || r.publish == 0 {
+                    return 0
+                }
+                let j: u64 = 0
+                while j < i {
+                    let prior = std.ffi.Ptr.from_raw<Region>(
+                        regions_addr + j * std.mem.size_of<Region>()).read_at(0)
+                    if prior.id == r.id { return 0 }
+                    j += 1
+                }
+                i += 1
+            }
+            std.ffi.MutPtr.from_raw<State>(state_addr).write_at(0,
+                State { regions: regions_addr, count: count, ready: 0, pad: 0,
+                        validate: 0, validation_context: 0 })
+            1
+}
+
+fn stage_impl(state_addr: u64, views: [RegionView]) -> u32 needs { StateHost, std.Unsafe } {
+        if state_addr == 0 || views.len() == 0 { return 0 }
+        let state = std.ffi.Ptr.from_raw<State>(state_addr).read_at(0)
+        let mut_state = state
+        mut_state.ready = 0
+        std.ffi.MutPtr.from_raw<State>(state_addr).write_at(0, mut_state)
+        if views.len() != state.count { return 0 }
+        let i: u64 = 0
+        while i < state.count {
+            let r = std.ffi.Ptr.from_raw<Region>(
+                state.regions + i * std.mem.size_of<Region>()).read_at(0)
+            let mut_j: u64 = 0
+            let mut_found = false
+            while mut_j < views.len() {
+                if views[mut_j].id == r.id { mut_found = true; break }
+                mut_j += 1
+            }
+            if !mut_found { return 0 }
+            let view = views[mut_j]
+            if view.version != r.version || view.data == 0 || view.bytes == 0 ||
+                !StateHost.stage(r.stage, r.context, view.data, view.bytes) {
+                return 0
+            }
+            i += 1
+        }
+        if state.validate != 0 &&
+            !StateHost.validate(state.validate, state.validation_context) {
+            return 0
+        }
+        mut_state = state
+        mut_state.ready = 1
+        std.ffi.MutPtr.from_raw<State>(state_addr).write_at(0, mut_state)
+        1
+}
+
+@export("chupa_blood_state_stage")
+pub fn ffi_state_stage(state_addr: u64, views: [RegionView]) -> u32 {
+    provide { StateHost, std.Unsafe } {
+        stage_impl(state_addr, views)
+    }
+}
+
+fn publish_impl(state_addr: u64) -> u32 needs { StateHost, std.Unsafe } {
+        if state_addr == 0 { return 0 }
+        let state = std.ffi.Ptr.from_raw<State>(state_addr).read_at(0)
+        if state.ready == 0 { return 0 }
+        let mut_state = state
+        mut_state.ready = 0
+        std.ffi.MutPtr.from_raw<State>(state_addr).write_at(0, mut_state)
+        let i: u64 = 0
+        while i < state.count {
+            let r = std.ffi.Ptr.from_raw<Region>(
+                state.regions + i * std.mem.size_of<Region>()).read_at(0)
+            StateHost.publish(r.publish, r.context)
+            i += 1
+        }
+        1
+}
+
+@export("chupa_blood_state_publish")
+pub fn ffi_state_publish(state_addr: u64) -> u32 {
+    provide { StateHost, std.Unsafe } {
+        publish_impl(state_addr)
+    }
+}
+
+@export("chupa_blood_state_save")
+pub fn ffi_state_save(state_addr: u64, out_addr: u64, capacity: u64) -> u64 {
+    provide { StateHost, std.Unsafe } { state_save(state_addr, out_addr, capacity) }
+}
+
+pub fn state_save(state_addr: u64, out_addr: u64, capacity: u64) -> u64 needs { StateHost, std.Unsafe } {
+    if state_addr == 0 || out_addr == 0 || capacity < 8 { return 0 }
+            let state = std.ffi.Ptr.from_raw<State>(state_addr).read_at(0)
+            if state.count == 0 { return 0 }
+            byte_write(out_addr, 0, 67); byte_write(out_addr, 1, 83)
+            byte_write(out_addr, 2, 84); byte_write(out_addr, 3, 49)
+            let at: u64 = 4
+            let mut_at = at
+            let i: u64 = 0
+            while i < state.count {
+                let r = std.ffi.Ptr.from_raw<Region>(
+                    state.regions + i * std.mem.size_of<Region>()).read_at(0)
+                if r.save == 0 || capacity - mut_at < 16 { return 0 }
+                let room = capacity - mut_at - 16
+                let length = StateHost.save(r.save, r.context, out_addr + mut_at + 12, room)
+                if length == 0 || length > room || length > 0xffffffff { return 0 }
+                write_u32(out_addr, mut_at, r.id)
+                write_u32(out_addr, mut_at + 4, r.version)
+                write_u32(out_addr, mut_at + 8, length.to_u32())
+                mut_at += 12 + length
+                i += 1
+            }
+            write_u32(out_addr, mut_at, crc32_raw(out_addr, mut_at))
+            mut_at + 4
+}
+
+@export("chupa_blood_state_restore")
+pub fn ffi_state_restore(state_addr: u64, in_addr: u64, bytes: u64) -> u32 {
+    provide { StateHost, std.Unsafe } { state_restore(state_addr, in_addr, bytes) }
+}
+
+pub fn state_restore(state_addr: u64, in_addr: u64, bytes: u64) -> u32 needs { StateHost, std.Unsafe } {
+    if state_addr == 0 { return 0 }
+            let state = std.ffi.Ptr.from_raw<State>(state_addr).read_at(0)
+            let mut_state = state
+            mut_state.ready = 0
+            std.ffi.MutPtr.from_raw<State>(state_addr).write_at(0, mut_state)
+            if state.count == 0 || in_addr == 0 || bytes < 8 ||
+                byte_read(in_addr, 0) != 67 || byte_read(in_addr, 1) != 83 ||
+                byte_read(in_addr, 2) != 84 || byte_read(in_addr, 3) != 49 ||
+                crc32_raw(in_addr, bytes - 4) != read_u32(in_addr, bytes - 4) {
+                return 0
+            }
+            if state.count > STATE_LIMIT { return 0 }
+            let views: [RegionView; 256] = [RegionView {
+                id: 0, version: 0, data: 0, bytes: 0,
+            }; 256]
+            let mut_at: u64 = 4
+            let i: u64 = 0
+            while i < state.count {
+                if bytes - mut_at < 16 { return 0 }
+                let length = read_u32(in_addr, mut_at + 8).to_u64()
+                if length > bytes - mut_at - 16 { return 0 }
+                views[i] = RegionView {
+                    id: read_u32(in_addr, mut_at),
+                    version: read_u32(in_addr, mut_at + 4),
+                    data: in_addr + mut_at + 12,
+                    bytes: length,
+                }
+                mut_at += 12 + length
+                i += 1
+            }
+            if mut_at != bytes - 4 { return 0 }
+            if stage_impl(state_addr, views[0..state.count]) == 0 { return 0 }
+            publish_impl(state_addr)
+}

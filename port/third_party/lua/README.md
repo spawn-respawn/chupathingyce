@@ -17,4 +17,4 @@ limit can't reach, runs for minutes:
   `table.sort` raise an error past 2^24 elements to walk.
 
 It runs mods' Lua scripts written for Chimera's Lua API
-(`port/linux/game/lua_scripting.c`); it builds into the desktop builds only.
+(`games/halo/features/mods/lua_scripting.c`); it builds into the desktop builds only.

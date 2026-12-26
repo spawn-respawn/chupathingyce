@@ -17,7 +17,7 @@ Read byte by byte: the same on any host.
 
 /* a 16-bit or 32-bit texel of a map's pixels, at address */
 unsigned short bitmap_byte_order_read16(void const *address);
-unsigned long bitmap_byte_order_read32(void const *address);
+uint32_t bitmap_byte_order_read32(void const *address);
 
 /* a DXT block's colors and indices (8 bytes: two 16-bit colors and 32 bits
 of indices, bitmaps/s3tc/s3tc.h's s3tc_block_rgb) copied with their words
@@ -34,6 +34,6 @@ void bitmap_byte_order_s3tc_alpha3(void const *block, void *copy);
 
 /* the color s3tc.c decodes (its bytes blue, green, red, alpha, a pixel32 as
 the Xbox keeps it in memory) as a pixel32, 0xAARRGGBB */
-unsigned long bitmap_byte_order_s3tc_color(void const *color);
+uint32_t bitmap_byte_order_s3tc_color(void const *color);
 
 #endif

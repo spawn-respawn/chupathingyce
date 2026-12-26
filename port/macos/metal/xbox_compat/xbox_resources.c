@@ -21,19 +21,19 @@ static void *resource_data(DWORD data)
 	return data ? PLATFORM_PHYSICAL_TO_VIRTUAL(data) : NULL;
 }
 
-static void *allocate_resource_memory(unsigned long size)
+static void *allocate_resource_memory(uint32_t size)
 {
 	void *memory = platform_contiguous_alloc(size, D3DTEXTURE_ALIGNMENT,
 		PLATFORM_ANY_PHYSICAL_ADDRESS, PAGE_READWRITE);
 
 	if (!memory)
-		platform_log("Direct3D: out of contiguous memory for a %lu byte resource", size);
+		platform_log("Direct3D: out of contiguous memory for a %u byte resource", size);
 	return memory;
 }
 
-static unsigned long floor_log2_unsigned(unsigned long value)
+static uint32_t floor_log2_unsigned(uint32_t value)
 {
-	unsigned long result = 0;
+	uint32_t result = 0;
 
 	while (value > 1)
 	{
@@ -43,9 +43,9 @@ static unsigned long floor_log2_unsigned(unsigned long value)
 	return result;
 }
 
-static unsigned long level_dimension(unsigned long base, unsigned long level)
+static uint32_t level_dimension(uint32_t base, uint32_t level)
 {
-	unsigned long value = base >> level;
+	uint32_t value = base >> level;
 
 	return value ? value : 1;
 }
@@ -58,7 +58,7 @@ static BOOL format_is_linear(D3DFORMAT format)
 	return description.linear;
 }
 
-static unsigned long bytes_per_texel(D3DFORMAT format)
+static uint32_t bytes_per_texel(D3DFORMAT format)
 {
 	struct xgpu_texture_description description;
 
@@ -68,10 +68,10 @@ static unsigned long bytes_per_texel(D3DFORMAT format)
 
 /* ---------- surfaces used as the device's own targets */
 
-void d3d8_surface_initialize(D3DSurface *surface, D3DFORMAT format, unsigned long width, unsigned long height)
+void d3d8_surface_initialize(D3DSurface *surface, D3DFORMAT format, uint32_t width, uint32_t height)
 {
-	unsigned long pitch = (width * bytes_per_texel(format) + D3DTEXTURE_PITCH_ALIGNMENT - 1) &
-		~(unsigned long)(D3DTEXTURE_PITCH_ALIGNMENT - 1);
+	uint32_t pitch = (width * bytes_per_texel(format) + D3DTEXTURE_PITCH_ALIGNMENT - 1) &
+		~(uint32_t)(D3DTEXTURE_PITCH_ALIGNMENT - 1);
 	void *memory = allocate_resource_memory(pitch * height);
 
 	memset(surface, 0, sizeof(*surface));
@@ -85,10 +85,10 @@ void d3d8_surface_initialize(D3DSurface *surface, D3DFORMAT format, unsigned lon
 
 /* changes the size a surface describes, keeping its memory, which must
 hold the new size (the back buffer, when the screen's width changes) */
-void d3d8_surface_resize(D3DSurface *surface, D3DFORMAT format, unsigned long width, unsigned long height)
+void d3d8_surface_resize(D3DSurface *surface, D3DFORMAT format, uint32_t width, uint32_t height)
 {
-	unsigned long pitch = (width * bytes_per_texel(format) + D3DTEXTURE_PITCH_ALIGNMENT - 1) &
-		~(unsigned long)(D3DTEXTURE_PITCH_ALIGNMENT - 1);
+	uint32_t pitch = (width * bytes_per_texel(format) + D3DTEXTURE_PITCH_ALIGNMENT - 1) &
+		~(uint32_t)(D3DTEXTURE_PITCH_ALIGNMENT - 1);
 
 	surface->Size = ((pitch / D3DTEXTURE_PITCH_ALIGNMENT - 1) << D3DSIZE_PITCH_SHIFT) |
 		((height - 1) << D3DSIZE_HEIGHT_SHIFT) | (width - 1);
@@ -106,7 +106,7 @@ void WINAPI D3DResource_Register(D3DResource *resource, void *base)
 	address; either way it becomes a physical address */
 	fields[1] = ((base ? xbox_address(base) : 0) + fields[1]) & ~PLATFORM_CONTIGUOUS_BASE;
 #else
-	fields[1] = PLATFORM_VIRTUAL_TO_PHYSICAL((unsigned long)base + fields[1]);
+	fields[1] = PLATFORM_VIRTUAL_TO_PHYSICAL((uint32_t)base + fields[1]);
 #endif
 }
 
@@ -199,7 +199,7 @@ the GPU, 40 ms. The particles' is under 1 MB) */
 static struct renamed_buffer
 {
 	D3DVertexBuffer *buffer;
-	unsigned long size;
+	uint32_t size;
 	int count;
 	DWORD storage[RENAME_LIMIT];
 	/* the submission that last read each (D3DResource.Lock, kept here while
@@ -312,7 +312,7 @@ void WINAPI D3DResource_BlockUntilNotBusy(D3DResource *resource)
 
 /* ---------- textures */
 
-static HRESULT create_texture(unsigned long width, unsigned long height, unsigned long depth, unsigned long levels,
+static HRESULT create_texture(uint32_t width, uint32_t height, uint32_t depth, uint32_t levels,
 	D3DFORMAT format, BOOL cube_map, D3DBaseTexture **result)
 {
 #ifdef HALO_64BIT
@@ -321,7 +321,7 @@ static HRESULT create_texture(unsigned long width, unsigned long height, unsigne
 	D3DBaseTexture *texture = calloc(1, sizeof(*texture));
 #endif
 	struct xgpu_texture_description description;
-	unsigned long maximum_levels = floor_log2_unsigned(width > height ? width : height) + 1;
+	uint32_t maximum_levels = floor_log2_unsigned(width > height ? width : height) + 1;
 	void *memory;
 
 	if (!texture)
@@ -331,8 +331,8 @@ static HRESULT create_texture(unsigned long width, unsigned long height, unsigne
 	texture->Common = D3DCOMMON_TYPE_TEXTURE | D3DCOMMON_D3DCREATED | 1;
 	if (format_is_linear(format))
 	{
-		unsigned long pitch = (width * bytes_per_texel(format) + D3DTEXTURE_PITCH_ALIGNMENT - 1) &
-			~(unsigned long)(D3DTEXTURE_PITCH_ALIGNMENT - 1);
+		uint32_t pitch = (width * bytes_per_texel(format) + D3DTEXTURE_PITCH_ALIGNMENT - 1) &
+			~(uint32_t)(D3DTEXTURE_PITCH_ALIGNMENT - 1);
 
 		texture->Format = ((DWORD)format << D3DFORMAT_FORMAT_SHIFT) | (1 << D3DFORMAT_MIPMAP_SHIFT) |
 			(2 << D3DFORMAT_DIMENSION_SHIFT) | D3DFORMAT_DMACHANNEL_A;
@@ -391,11 +391,11 @@ HRESULT WINAPI D3DDevice_CreateCubeTexture(UINT edge_length, UINT levels, DWORD 
 	return create_texture(edge_length, edge_length, 1, levels, format, TRUE, (D3DBaseTexture **)texture);
 }
 
-static void lock_level(const DWORD *resource, unsigned long face, unsigned long level,
+static void lock_level(const DWORD *resource, uint32_t face, uint32_t level,
 	D3DLOCKED_RECT *locked, CONST RECT *rectangle)
 {
 	struct xgpu_texture_description description;
-	unsigned long pitch;
+	uint32_t pitch;
 	char *bits;
 
 	xgpu_texture_describe(resource[3], resource[4], &description);
@@ -407,7 +407,7 @@ static void lock_level(const DWORD *resource, unsigned long face, unsigned long 
 	{
 		/* swizzled textures cannot be addressed by rectangle; only linear
 		and compressed layouts have a meaningful row pitch */
-		unsigned long bytes = pitch / level_dimension(description.width, level);
+		uint32_t bytes = pitch / level_dimension(description.width, level);
 
 		if (description.compressed)
 			bits += (rectangle->top / 4) * pitch + (rectangle->left / 4) * (pitch / ((level_dimension(description.width, level) + 3) / 4));
@@ -445,7 +445,7 @@ void WINAPI D3DCubeTexture_LockRect(D3DCubeTexture *texture, D3DCUBEMAP_FACES fa
 #else
 	(void)flags;
 #endif
-	lock_level((const DWORD *)texture, (unsigned long)face, level, locked, rectangle);
+	lock_level((const DWORD *)texture, (uint32_t)face, level, locked, rectangle);
 }
 
 void WINAPI D3DVolumeTexture_LockBox(D3DVolumeTexture *texture, UINT level, D3DLOCKED_BOX *locked,
@@ -453,7 +453,7 @@ void WINAPI D3DVolumeTexture_LockBox(D3DVolumeTexture *texture, UINT level, D3DL
 {
 	const DWORD *resource = (const DWORD *)texture;
 	struct xgpu_texture_description description;
-	unsigned long row_pitch, slice;
+	uint32_t row_pitch, slice;
 	char *bits;
 
 #ifdef HALO_CONSOLE_GPU_RESOURCE_HOOKS
@@ -479,10 +479,10 @@ void WINAPI D3DVolumeTexture_LockBox(D3DVolumeTexture *texture, UINT level, D3DL
 #endif
 }
 
-static void describe_level(const DWORD *resource, unsigned long level, D3DSURFACE_DESC *description)
+static void describe_level(const DWORD *resource, uint32_t level, D3DSURFACE_DESC *description)
 {
 	struct xgpu_texture_description texture;
-	unsigned long width, height;
+	uint32_t width, height;
 
 	xgpu_texture_describe(resource[3], resource[4], &texture);
 	width = level_dimension(texture.width, level);
@@ -510,7 +510,7 @@ HRESULT WINAPI D3DTexture_GetSurfaceLevel(D3DTexture *texture, UINT level, D3DSu
 	unsigned int width, height;
 #else
 	D3DSurface *surface = calloc(1, sizeof(*surface));
-	unsigned long width, height;
+	uint32_t width, height;
 #endif
 
 	if (!surface)
@@ -585,15 +585,15 @@ void WINAPI D3DVertexBuffer_Lock(D3DVertexBuffer *buffer, UINT offset, UINT size
 		halo_resource_busy((D3DResource *)buffer) && !vertex_buffer_rename(buffer))
 	{
 		/* (a wait for the GPU in the middle of a frame: said, once in a while) */
-		static unsigned long waits, said_at;
+		static uint32_t waits, said_at;
 
 		if (waits++ - said_at >= 600 || waits == 1)
 		{
 			struct renamed_buffer *ring = renamed_find(buffer);
 
 			said_at = waits;
-			platform_log("a busy vertex buffer waited for the GPU (%lu times so far): %d of its %d storages in use, "
-				"%lu bytes each", waits, ring ? ring->count : 0, RENAME_LIMIT, ring ? ring->size : 0UL);
+			platform_log("a busy vertex buffer waited for the GPU (%u times so far): %d of its %d storages in use, "
+				"%u bytes each", waits, ring ? ring->count : 0, RENAME_LIMIT, ring ? ring->size : 0UL);
 		}
 	}
 	lock_wait(buffer, flags);
@@ -609,7 +609,7 @@ void WINAPI D3DVertexBuffer_Lock(D3DVertexBuffer *buffer, UINT offset, UINT size
 	{
 		if (!size)
 		{
-			unsigned long length = platform_contiguous_block_size(resource_data(buffer->Data));
+			uint32_t length = platform_contiguous_block_size(resource_data(buffer->Data));
 
 			size = length > offset ? (UINT)(length - offset) : 0;
 		}
@@ -675,7 +675,7 @@ void d3d8_index_buffer_locked(D3DIndexBuffer *buffer, UINT offset, UINT size)
 		return;
 	if (!size)
 	{
-		unsigned long length = platform_contiguous_block_size(data);
+		uint32_t length = platform_contiguous_block_size(data);
 
 		size = length > offset ? (UINT)(length - offset) : 0;
 	}
@@ -686,7 +686,7 @@ void d3d8_index_buffer_locked(D3DIndexBuffer *buffer, UINT offset, UINT size)
 
 /* ---------- palettes */
 
-static unsigned long palette_entry_count(D3DPALETTESIZE size)
+static uint32_t palette_entry_count(D3DPALETTESIZE size)
 {
 	switch (size)
 	{
@@ -738,7 +738,7 @@ void WINAPI D3DPalette_Lock(D3DPalette *palette, D3DCOLOR **colors, DWORD flags)
 	/* as lock_level */
 	if (*colors)
 	{
-		unsigned long length = platform_contiguous_block_size(*colors);
+		uint32_t length = platform_contiguous_block_size(*colors);
 
 		memory_watch_prepare_write(*colors, length ? length : 256 * sizeof(D3DCOLOR));
 	}

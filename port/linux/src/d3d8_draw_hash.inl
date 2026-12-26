@@ -49,7 +49,7 @@ the setting is on. From Lord BirchWood's Vita port, with his permission.
 
 /* (the game's: the log line's tick) */
 unsigned char game_time_initialized(void);
-long game_time_get(void);
+int32_t game_time_get(void);
 
 /* (all zeros to start, so that it sits in bss: a starting value here
 would put its 96 KB in every build's executable) */
@@ -59,16 +59,16 @@ static struct
 	int on;
 	/* debug.draw_hash_trace: the tick whose first frame is traced (-1:
 	none), and whether this frame is (-1 until its first operation) */
-	long trace_tick;
+	int32_t trace_tick;
 	int tracing;
 	BOOL traced;
 	struct draw_hash_frame frame;
-	unsigned long operations;
+	uint32_t operations;
 	/* each texture's pixels hashed once a frame: (data, format, size) to
 	the hash, for the frame it was made in */
 	struct
 	{
-		unsigned long data, format, size, frame;
+		uint32_t data, format, size, frame;
 		uint64_t hash;
 	} textures[4096];
 } draw_hash;
@@ -116,10 +116,10 @@ static uint64_t draw_hash_targets(void)
 /* a texture's pixels, once a frame (a texture still loading changes) */
 static uint64_t draw_hash_texture_pixels(const D3DBaseTexture *texture)
 {
-	unsigned long slot = (unsigned long)(((uint64_t)texture->Data * 0x9e3779b1u ^ texture->Format ^
+	uint32_t slot = (uint32_t)(((uint64_t)texture->Data * 0x9e3779b1u ^ texture->Format ^
 		(uint64_t)texture->Size * 31u) % (sizeof(draw_hash.textures) / sizeof(draw_hash.textures[0])));
 	struct xgpu_texture_description description;
-	unsigned long size;
+	uint32_t size;
 	uint64_t hash;
 
 	if (draw_hash.textures[slot].frame == device.frame + 1 && draw_hash.textures[slot].data == texture->Data &&
@@ -153,7 +153,7 @@ static uint64_t draw_hash_textures(void)
 	for (stage = 0; stage < D3DTSS_MAXSTAGES; stage++)
 	{
 		const D3DBaseTexture *texture = device.textures[stage];
-		unsigned long mode = stage_texture_mode(stage);
+		uint32_t mode = stage_texture_mode(stage);
 
 		hash = draw_hash_word(hash, mode);
 		/* (no texture read: as bind_textures) */
@@ -229,7 +229,7 @@ static uint64_t draw_hash_states(void)
 	hash = draw_hash_word(hash, (uint64_t)device.shader_constant_mode);
 	for (stage = 0; stage < D3DTSS_MAXSTAGES; stage++)
 	{
-		unsigned long mode = stage_texture_mode(stage);
+		uint32_t mode = stage_texture_mode(stage);
 		const D3DBaseTexture *texture = device.textures[stage];
 		DWORD texture_states[D3DTSS_MAX];
 
@@ -255,7 +255,7 @@ static uint64_t draw_hash_states(void)
 static uint32_t draw_hash_streamed_inputs(const struct vertex_shader_object *declaration)
 {
 	uint32_t inputs = 0;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; declaration && index < declaration->element_count; index++)
 	{
@@ -269,14 +269,14 @@ static uint32_t draw_hash_streamed_inputs(const struct vertex_shader_object *dec
 
 /* the bytes each streamed input reads of vertices first to last */
 static uint64_t draw_hash_vertices(uint64_t hash, const struct vertex_shader_object *declaration,
-	const struct draw_hash_reads *reads, unsigned long first, unsigned long last)
+	const struct draw_hash_reads *reads, uint32_t first, uint32_t last)
 {
-	unsigned long index, vertex;
+	uint32_t index, vertex;
 
 	for (index = 0; declaration && index < declaration->element_count; index++)
 	{
 		const struct vertex_element *element = &declaration->elements[index];
-		unsigned long stride = device.streams[element->stream].stride;
+		uint32_t stride = device.streams[element->stream].stride;
 		const unsigned char *base;
 
 		if (!device.streams[element->stream].data || element->type == D3DVSDT_NONE ||
@@ -305,7 +305,7 @@ static int draw_hash_tracing(void)
 {
 	if (draw_hash.tracing < 0)
 	{
-		long tick = game_time_initialized() ? game_time_get() : -1;
+		int32_t tick = game_time_initialized() ? game_time_get() : -1;
 
 		draw_hash.tracing = draw_hash.trace_tick >= 0 && tick == draw_hash.trace_tick && !draw_hash.traced;
 		if (draw_hash.tracing)
@@ -316,7 +316,7 @@ static int draw_hash_tracing(void)
 
 static void draw_hash_log_operation(const char *kind, uint64_t draw, const uint64_t parts[NUMBER_OF_DRAW_HASH_PARTS])
 {
-	platform_log("draw hash trace: frame %lu op %lu %s %016llx parts %016llx %016llx %016llx %016llx %016llx %016llx %016llx",
+	platform_log("draw hash trace: frame %u op %u %s %016llx parts %016llx %016llx %016llx %016llx %016llx %016llx %016llx",
 		device.frame, draw_hash.operations, kind, (unsigned long long)draw, (unsigned long long)parts[0],
 		(unsigned long long)parts[1], (unsigned long long)parts[2], (unsigned long long)parts[3],
 		(unsigned long long)parts[4], (unsigned long long)parts[5], (unsigned long long)parts[6]);
@@ -324,7 +324,7 @@ static void draw_hash_log_operation(const char *kind, uint64_t draw, const uint6
 
 /* a draw: kind 0 vertices (first..first+count-1), 1 indexed (indices), 2
 immediate (device.immediate_vertices) */
-static void draw_hash_draw(int kind, D3DPRIMITIVETYPE primitive_type, unsigned long first, unsigned long count,
+static void draw_hash_draw(int kind, D3DPRIMITIVETYPE primitive_type, uint32_t first, uint32_t count,
 	const WORD *indices)
 {
 	static const char *const kinds[] = { "draw", "indexed", "immediate" };
@@ -333,7 +333,7 @@ static void draw_hash_draw(int kind, D3DPRIMITIVETYPE primitive_type, unsigned l
 	struct draw_hash_reads reads;
 	uint64_t parts[NUMBER_OF_DRAW_HASH_PARTS];
 	uint64_t hash, draw;
-	unsigned long index;
+	uint32_t index;
 	uint32_t streamed;
 	int reg;
 
@@ -393,7 +393,7 @@ static void draw_hash_draw(int kind, D3DPRIMITIVETYPE primitive_type, unsigned l
 	}
 	else if (kind == 1)
 	{
-		unsigned long low = 0xffffffffUL, high = 0;
+		uint32_t low = 0xffffffffUL, high = 0;
 
 		hash = draw_hash_bytes(hash, indices, count * sizeof(WORD));
 		for (index = 0; indices && index < count; index++)
@@ -457,12 +457,12 @@ static void draw_hash_clear(DWORD count, CONST D3DRECT *rectangles, DWORD flags,
 /* the frame's line; picture is the frame's pixels when known */
 static void draw_hash_present(const uint64_t *picture)
 {
-	long tick = game_time_initialized() ? game_time_get() : -1;
+	int32_t tick = game_time_initialized() ? game_time_get() : -1;
 	char picture_text[24] = "-";
 
 	if (picture)
 		snprintf(picture_text, sizeof(picture_text), "%016llx", (unsigned long long)*picture);
-	platform_log("draw hash: frame %lu tick %ld draws %lu clears %lu stream %016llx set %016llx picture %s",
+	platform_log("draw hash: frame %u tick %d draws %u clears %u stream %016llx set %016llx picture %s",
 		device.frame, tick, draw_hash.frame.draws, draw_hash.frame.clears,
 		(unsigned long long)draw_hash.frame.stream, (unsigned long long)draw_hash.frame.set, picture_text);
 	draw_hash_frame_begin(&draw_hash.frame);
@@ -476,9 +476,9 @@ window ignores (write_screenshot_from); the read framebuffer left bound to
 it */
 static uint64_t draw_hash_picture(const struct render_target_entry *back_buffer)
 {
-	unsigned long width = back_buffer->target.gl_width, height = back_buffer->target.gl_height;
+	uint32_t width = back_buffer->target.gl_width, height = back_buffer->target.gl_height;
 	unsigned char *pixels = malloc(width * height * 4);
-	unsigned long pixel;
+	uint32_t pixel;
 	uint64_t hash;
 
 	glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer_get(back_buffer->target.texture, 0));

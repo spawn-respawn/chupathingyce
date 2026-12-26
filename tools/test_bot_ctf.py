@@ -29,15 +29,15 @@ def compile_fixture(fixture: str, name: str, extra=()):
         executable = Path(directory) / "test"
         source.write_text(fixture)
         subprocess.run([os.environ.get("CC", "clang"), "-std=gnu89", "-Wall", "-Wextra", "-Werror",
-                        "-Wno-sign-compare", "-fsanitize=address,undefined", "-I", str(ROOT / "source"),
+                        "-Wno-sign-compare", "-fsanitize=address,undefined", "-I", str(ROOT / "source"), "-I", str(ROOT / "games/halo"), "-I", str(ROOT / "engine"),
                         str(source), *[str(ROOT / path) for path in extra], "-o", str(executable)],
                        check=True, timeout=60)
         subprocess.run([str(executable)], check=True, timeout=30)
 
 
 def test_ctf_snapshot_and_goals():
-    engine = (ROOT / "source/game/game_engine_ctf.c").read_text()
-    manager = (ROOT / "source/features/bots/bot_manager.c").read_text()
+    engine = (ROOT / "games/halo/multiplayer/game_engine_ctf.c").read_text()
+    manager = (ROOT / "games/halo/features/bots/bot_manager.c").read_text()
     functions = "\n".join(body(engine, name) for name in (
         "ctf_set_flag_warning", "ctf_reset_flag", "ctf_award_capture", "ctf_position_near_flag",
         "ctf_player_drop_flag", "ctf_weapon_pickup", "ctf_engine_player_update",
@@ -51,31 +51,32 @@ def test_ctf_snapshot_and_goals():
         "bot_manager_find_ambition", "bot_manager_release_goal", "bot_manager_goal_claimed", "bot_manager_ctf_add", "bot_manager_ctf_observe", "bot_manager_publish_ctf", "bot_manager_sync_ambitions", "bot_manager_publish_ambitions"))
     fixture = (ROOT / "tools/test_bot_ctf_snapshot.c.in").read_text()
     fixture = fixture.replace("/* HEADERS */", header("port/linux/include/halo_bot_objectives.h") +
-                              header("source/features/bots/bot_manager.h"))
+                              header("games/halo/features/bots/bot_manager.h"))
     fixture = fixture.replace("/* FUNCTIONS */", functions)
-    compile_fixture(fixture, "snapshot", ("source/engine_ai/claims.c", "source/features/bots/bot_ambitions.c",
-                    "source/features/bots/bot_decision.c", "source/features/bots/bot_goal_policy_ce.c",
-                    "source/engine_ai/utility.c"))
+    compile_fixture(fixture, "snapshot", ("engine/ai/claims.c", "games/halo/features/bots/bot_ambitions.c",
+                    "games/halo/features/bots/bot_decision.c", "games/halo/features/bots/bot_goal_policy_ce.c",
+                    "engine/ai/utility.c"))
 
 
 def test_ctf_objective_execution():
-    source = (ROOT / "source/features/bots/bots.c").read_text()
+    source = (ROOT / "games/halo/features/bots/bots.c").read_text()
     functions = "\n".join(body(source, name) for name in (
         "bots_navigation_requested", "bot_carries_flag", "bot_objective_release", "bot_objective_cancel", "bot_update_objective", "bot_leaf_objective", "bot_avoid_direction_clear", "bot_leaf_avoid", "bot_behavior_tick", "bot_keep_moving", "bot_score_objectives", "bot_behavior_ambition_gate"))
     fixture = (ROOT / "tools/test_bot_ctf_execution.c.in").read_text()
-    fixture = fixture.replace("/* HEADERS */", header("source/features/bots/bot_manager.h"))
+    fixture = fixture.replace("/* HEADERS */", header("games/halo/features/bots/bot_manager.h"))
     fixture = fixture.replace("/* FUNCTIONS */", functions)
-    compile_fixture(fixture, "execution", ("source/features/bots/bot_ambitions.c",
-                    "source/features/bots/bot_decision.c", "source/features/bots/bot_goal_policy_ce.c",
-                    "source/features/bots/bot_movement.c", "source/features/bots/bot_profile.c",
-                    "source/engine_ai/utility.c"))
+    compile_fixture(fixture, "execution", ("games/halo/features/bots/bot_ambitions.c",
+                    "games/halo/features/bots/bot_decision.c", "games/halo/features/bots/bot_goal_policy_ce.c",
+                    "games/halo/features/bots/bot_movement.c", "games/halo/features/bots/bot_profile.c",
+                    "engine/ai/utility.c"))
 
 
 def test_ctf_arrival_requires_correct_floor():
-    source = (ROOT / "source/features/bots/bot_navigation.c").read_text()
+    source = (ROOT / "games/halo/features/bots/bot_navigation.c").read_text()
     functions = "\n".join(body(source, name) for name in (
         "bot_nav_abs", "bot_nav_distance", "bot_nav_horizontal_distance", "bot_nav_route_step"))
     fixture = r'''
+#include <stdint.h>
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -94,7 +95,7 @@ enum bot_navigation_result { BOT_NAVIGATION_UNAVAILABLE, BOT_NAVIGATION_WAITING,
 static struct sn_point origin;
 static struct sn_resource resource;
 static int available,resets,searches;
-static struct sn_point bot_nav_position(long unit) { assert(unit==100); return origin; }
+static struct sn_point bot_nav_position(int32_t unit) { assert(unit==100); return origin; }
 static void bot_navigation_agent_reset_path(struct bot_navigation_agent *a) {
     assert(a); a->searching=a->following=FALSE; resets++;
 }
@@ -102,11 +103,11 @@ static struct sn_resource const *navigation_world_resource(void) { return availa
 static int bot_nav_refresh(struct bot_navigation_agent *a,struct sn_point p,struct sn_point g) {
     assert(a); (void)p; (void)g; return 0;
 }
-static enum bot_navigation_result bot_nav_search(struct bot_navigation_agent *a,long u,
+static enum bot_navigation_result bot_nav_search(struct bot_navigation_agent *a,int32_t u,
     struct sn_resource const *r,struct sn_point start) {
     assert(a && u==100 && r==&resource); (void)start; searches++; return BOT_NAVIGATION_WAITING;
 }
-static enum bot_navigation_result bot_nav_follow(struct bot_navigation_agent *a,long u,
+static enum bot_navigation_result bot_nav_follow(struct bot_navigation_agent *a,int32_t u,
     struct sn_resource const *r,struct sn_point p,real speed,real arrival_distance,boolean patrol,struct bot_navigation_command *c) {
     assert(a && u==100 && r==&resource && c); (void)p; (void)speed; (void)arrival_distance; (void)patrol; return BOT_NAVIGATION_MOVING;
 }

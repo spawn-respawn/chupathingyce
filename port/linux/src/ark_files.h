@@ -7,6 +7,7 @@ Where the player's own files for Project Ark are (ark_files.c), for the mode
 
 #ifndef ARK_FILES_H
 #define ARK_FILES_H
+#include <stdint.h>
 
 /* the mode's id (game.pack_menus, --mode) */
 #define ARK_FILES_MODE_ID "ark"
@@ -17,7 +18,7 @@ Where the player's own files for Project Ark are (ark_files.c), for the mode
 /* the host folder holding the mode's maps (shared.map and the rest): the
 data root's maps_ark if it has them, else their folder in MCC's install in a
 Steam library. 1 and the path, or 0 with none here. Looked for once a run. */
-int ark_files_folder(char *path, unsigned long size);
+int ark_files_folder(char *path, uint32_t size);
 
 /* whether that folder is the data root's own (0: MCC's, or none) */
 int ark_files_local(void);
@@ -32,7 +33,7 @@ header) */
 #define ARK_FILES_HALO3_MODE_ID "halo3"
 #define ARK_FILES_HALO3_FOLDER "maps_halo3"
 #define ARK_FILES_HALO3_MCC_FOLDER "halo3/maps"
-int ark_files_halo3_folder(char *path, unsigned long size);
+int ark_files_halo3_folder(char *path, uint32_t size);
 int ark_files_halo3_local(void);
 
 #endif

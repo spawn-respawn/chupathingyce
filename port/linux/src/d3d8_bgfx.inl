@@ -112,7 +112,7 @@ static struct
 	the Mac), Vulkan's pipelines, Metal's libraries and pipelines */
 	struct bgfx_telemetry_compiles shaders, vulkan_pipelines, metal_libraries, metal_pipelines;
 	/* the kinds already logged as not made (bgfx_telemetry_first_failure) */
-	unsigned long failed;
+	uint32_t failed;
 	/* the map last loaded (bg_map_loaded, under bg_jobs.lock) */
 	char map[64];
 	/* the driver Vulkan names for the GPU it chose, and that GPU's most
@@ -209,7 +209,7 @@ shows the churn map by map rather than only each minute's last frame */
 struct bg_vertex_counts
 {
 	unsigned int most, dynamic_most, minute_most, minute_dynamic_most;
-	unsigned long made, dropped, updated, failed, frames;
+	uint32_t made, dropped, updated, failed, frames;
 	/* the GPU memory of the frame that had the most (bgfx's memoryUsed),
 	and that frame's by kind */
 	int64_t memory_most, memory_kinds[BGFX_MEMORY_TYPE_COUNT];
@@ -551,7 +551,7 @@ struct bg_shader
 	Uint64 hash;
 	bgfx_shader_handle_t shader;
 	/* its uniform block's bytes, which Metal copies at each draw */
-	unsigned long uniform_size;
+	uint32_t uniform_size;
 	BOOL fragment, failed;
 	/* while a compiler thread makes it (bg_shader_ready): its job, and
 	(under bg_jobs.lock) the code it made (Metal source, or Vulkan's
@@ -559,14 +559,14 @@ struct bg_shader
 	struct bg_shader_job *job;
 	BOOL done;
 	char *code;
-	unsigned long code_size;
+	uint32_t code_size;
 	char *error;
 };
 
 struct bg_fragment
 {
 	struct bg_fragment *next;
-	unsigned long hash;
+	uint32_t hash;
 	struct nv2a_pixel_shader_key key;
 	int flags;
 	struct bg_shader *shader;
@@ -583,13 +583,13 @@ struct bg_program
 	bgfx_program_handle_t program;
 	/* the frame it is made again from, when bgfx could not make it (out of
 	programs: bg_program_entry) */
-	unsigned long retry_frame;
+	uint32_t retry_frame;
 #ifdef HALO_SHADER_PREP
 	/* the map whose shader key list has it (d3d8_shader_prep.inl) */
-	unsigned long noted;
+	uint32_t noted;
 	/* and the pipelines it was drawn with that the list has (the last few:
 	bg_pipeline_note) */
-	unsigned long pipelines_noted;
+	uint32_t pipelines_noted;
 	uint64_t pipelines_seen[BG_PIPELINES_SEEN];
 	unsigned char pipelines_seen_count, pipelines_seen_next;
 #endif
@@ -599,8 +599,8 @@ struct bg_texture
 {
 	struct bg_texture *next;
 	DWORD data, format_word, size_word;
-	unsigned long palette_hash;
-	unsigned long address, size, generation;
+	uint32_t palette_hash;
+	uint32_t address, size, generation;
 	struct xgpu_texture_description description;
 	bgfx_texture_handle_t texture;
 	BOOL created, mipmapped, failed;
@@ -608,18 +608,18 @@ struct bg_texture
 	BOOL unpacked;
 	/* the frame it was last bound in: a change after that is a new
 	texture, so the frame's earlier draws keep what they drew with */
-	unsigned long used_frame;
+	uint32_t used_frame;
 	/* the high-res HUD texture drawn in its place (hud_hires.h), or -1, as
 	of its settings' changes */
-	long override;
-	unsigned long override_settings;
+	int32_t override;
+	uint32_t override_settings;
 	/* the frame it is made again from, when bgfx could not make it (out of
 	textures, game issue #2028: never given up on for the session) */
-	unsigned long retry_frame;
+	uint32_t retry_frame;
 	/* its pages' newest write generation, and the watch serial it was found
 	at (memory_watch_serial; 0 never): found again only once a watched page
 	has been written since */
-	unsigned long watched_serial, watched_generation;
+	uint32_t watched_serial, watched_generation;
 };
 
 /* a render target: a surface's address, its size and kind, at a scale */
@@ -642,7 +642,7 @@ struct bg_target
 {
 	struct bg_target *next;
 	DWORD data;
-	unsigned long width, height, pixel_width, pixel_height;
+	uint32_t width, height, pixel_width, pixel_height;
 	float scale[2];
 	BOOL depth, fresh;
 	/* samples a pixel (0: not multisampled; bg_screen_samples) */
@@ -657,7 +657,7 @@ struct bg_target
 	/* its kind, for the pipelines' list (bg_target_kinds) */
 	unsigned char kind;
 	bgfx_texture_handle_t texture;
-	unsigned long last_rendered, written;
+	uint32_t last_rendered, written;
 };
 
 struct bg_framebuffer
@@ -673,18 +673,18 @@ struct bg_composite
 {
 	struct bg_composite *next;
 	DWORD data;
-	unsigned long width, height, levels;
+	uint32_t width, height, levels;
 	bgfx_texture_handle_t texture;
 	uint16_t sources[BG_COMPOSITE_LEVELS];
-	unsigned long written[BG_COMPOSITE_LEVELS];
+	uint32_t written[BG_COMPOSITE_LEVELS];
 	/* how many levels the game rendered, from the first; the levels past
 	them are made of the last one it did (bg_composite_fill), each in a
 	target of its own, copied into the texture's level */
-	unsigned long rendered;
+	uint32_t rendered;
 	bgfx_texture_handle_t scratch[BG_COMPOSITE_LEVELS];
 	bgfx_frame_buffer_handle_t scratch_framebuffer[BG_COMPOSITE_LEVELS], level_framebuffer[BG_COMPOSITE_LEVELS];
 	/* the frame the levels were last made for, and whether they were */
-	unsigned long filled_frame;
+	uint32_t filled_frame;
 	BOOL filled;
 };
 
@@ -712,11 +712,11 @@ static struct
 	bgfx_uniform_handle_t plasma_samplers[2];
 	/* OpenSauce's model shader extensions' (BG_OPENSAUCE_STAGE) */
 	bgfx_uniform_handle_t opensauce_samplers[NUMBER_OF_OPENSAUCE_MODEL_TEXTURES];
-	unsigned long frame;
+	uint32_t frame;
 
 	/* the window's pixels, as bgfx's back buffer was last reset to */
 	int window_width, window_height;
-	unsigned long reset_flags;
+	uint32_t reset_flags;
 #ifdef HALO_ANDROID
 	/* the window's ANativeWindow bgfx draws on (bg_window_update): Android
 	makes the window a new one when the app comes back from the background.
@@ -731,9 +731,9 @@ static struct
 	struct bg_target *target_color, *target_depth;
 	bgfx_frame_buffer_handle_t framebuffer;
 	float target_scale[2];
-	unsigned long target_width, target_height;
+	uint32_t target_width, target_height;
 	int target_samples;
-	unsigned long write_serial;
+	uint32_t write_serial;
 
 	/* the frame's views: the one being drawn, its frame buffer and
 	rectangle, whether it has drawn or cleared yet, and the copies the next
@@ -768,7 +768,7 @@ static struct
 	BOOL wide_targets;
 	bgfx_program_handle_t tone_map;
 	bgfx_texture_handle_t tone_copy;
-	unsigned long tone_copy_width, tone_copy_height;
+	uint32_t tone_copy_width, tone_copy_height;
 	bgfx_uniform_handle_t tone, output_encoding;
 	BOOL swap_hdr10;
 	/* display.hdr's check of the tone mapping (bg_hdr_probe): the middle of
@@ -790,7 +790,7 @@ static struct
 	BOOL hdr_msaa_black, hdr_float_black;
 	bgfx_texture_handle_t sdr_copy;
 	bgfx_frame_buffer_handle_t sdr_copy_framebuffer;
-	unsigned long sdr_copy_width, sdr_copy_height;
+	uint32_t sdr_copy_width, sdr_copy_height;
 	/* display.glow's bloom (bg_glow): its programs (bright, down, up,
 	combine) and uniform, its copy of the back buffer (of the back buffer's
 	format and size) and its levels, made for that size */
@@ -800,7 +800,7 @@ static struct
 	BOOL glow_wide;
 	bgfx_texture_handle_t glow_levels[BG_GLOW_LEVELS];
 	bgfx_frame_buffer_handle_t glow_framebuffers[BG_GLOW_LEVELS];
-	unsigned long glow_width, glow_height;
+	uint32_t glow_width, glow_height;
 	/* (the handles above are this frame's transient ones, bgfx's to free:
 	bg_transient_targets) */
 	BOOL glow_transient;
@@ -821,7 +821,7 @@ static struct
 	bgfx_uniform_handle_t anti_alias_metrics, anti_alias_bounds;
 	bgfx_texture_handle_t anti_alias_copy, anti_alias_edges, anti_alias_weights;
 	bgfx_frame_buffer_handle_t anti_alias_edges_framebuffer, anti_alias_weights_framebuffer;
-	unsigned long anti_alias_width, anti_alias_height;
+	uint32_t anti_alias_width, anti_alias_height;
 	BOOL anti_alias_wide;
 	bgfx_texture_handle_t anti_alias_area, anti_alias_search;
 	/* a player's screenshot taken from the back buffer (bg_capture's
@@ -837,29 +837,29 @@ static struct
 	bgfx_vertex_buffer_handle_t full_quad;
 	/* the loading screen's picture (bg_draw_picture), its size */
 	bgfx_texture_handle_t picture;
-	long picture_width, picture_height;
+	int32_t picture_width, picture_height;
 
 	/* the visibility tests: the queries of the one running, and each slot's
 	latest, its count (in the game's pixels) and its target's pixels per
 	game pixel */
 	bgfx_occlusion_query_handle_t queries[BG_QUERY_COUNT];
-	unsigned long query_next;
+	uint32_t query_next;
 	BOOL test_active;
-	unsigned long test_first, test_count;
+	uint32_t test_first, test_count;
 	struct
 	{
 		/* its tests still waiting for their queries, oldest first */
 		struct
 		{
-			unsigned long first, count, frame;
+			uint32_t first, count, frame;
 			float area;
 			/* the test's number (D3DDevice_EndVisibilityTest) */
-			unsigned long number;
+			uint32_t number;
 		} pending[BG_TESTS_PENDING];
 		unsigned char pending_count;
 		UINT known;
 		/* the number of the test known is of (0: none yet) */
-		unsigned long known_number;
+		uint32_t known_number;
 	} tests[VISIBILITY_TEST_SLOTS];
 
 	/* the overlay's (xgpu_bgfx_overlay_draw) */
@@ -871,7 +871,7 @@ static struct
 	int overlay_picture_serial, overlay_plasma_serial;
 	BOOL overlay_failed, overlay_uniforms_made;
 	/* the frame it is made again from after it failed (#2028) */
-	unsigned long overlay_retry_frame;
+	uint32_t overlay_retry_frame;
 	/* the atlas's rows not yet in its texture: ui_overlay.c's dirty rows
 	of every frame since the last upload, kept through a frame the overlay
 	did not draw (a busy frame left too few vertices), and the whole atlas
@@ -880,31 +880,31 @@ static struct
 
 	/* vertices converted once and kept on the GPU (bg_vertex_cache_get) */
 	struct bg_vertex_entry *vertex_buckets[BG_VERTEX_BUCKETS];
-	unsigned long vertex_cache_bytes;
+	uint32_t vertex_cache_bytes;
 	/* the ranges kept on the GPU, the frame's time (stats_seconds) for
 	their use, and HALO_BGFX_VERTEX_CACHE=every's (BG_VERTEX_UNUSED_SECONDS) */
-	unsigned long vertex_kept, vertex_dynamic;
+	uint32_t vertex_kept, vertex_dynamic;
 	double vertex_now;
 	BOOL vertex_keep_every;
 	/* the ranges made and let go since debug.gpu_stats's last line, and
 	since the telemetry's last minute */
-	unsigned long stat_vertex_made, stat_vertex_dropped, minute_vertex_made, minute_vertex_dropped;
+	uint32_t stat_vertex_made, stat_vertex_dropped, minute_vertex_made, minute_vertex_dropped;
 	/* and the kept ranges converted again in place (BG_VERTEX_DYNAMIC_MAXIMUM) */
-	unsigned long stat_vertex_updated, minute_vertex_updated;
+	uint32_t stat_vertex_updated, minute_vertex_updated;
 	/* a map's first frame drawn through every shader (render_enumerate.c):
 	its draws, those left out for room (bg_enumerate_room), and the
 	pipelines bgfx had made when it was done, to count those made in play */
-	unsigned long enumerate_drawn, enumerate_skipped, enumerate_repeats;
-	unsigned long pipelines_made, pipelines_at_map;
+	uint32_t enumerate_drawn, enumerate_skipped, enumerate_repeats;
+	uint32_t pipelines_made, pipelines_at_map;
 	/* the last frame that made listed pipelines, and whether their views
 	are to be reset once a frame has not (bg_pipelines_warmed) */
-	unsigned long warm_frame;
+	uint32_t warm_frame;
 	BOOL warm_reset_pending;
-	unsigned long stat_cached_vertices, stat_streamed_vertices;
+	uint32_t stat_cached_vertices, stat_streamed_vertices;
 	/* this frame's shader and vertex work (bg_frame_account) */
 	struct
 	{
-		unsigned long translated, loaded, programs;
+		uint32_t translated, loaded, programs;
 		double translate_seconds, load_seconds, vertex_seconds;
 		uint32_t libraries, pipelines;
 		double library_seconds, pipeline_seconds;
@@ -917,7 +917,7 @@ static struct
 
 	/* debug.screenshot_every's copy of the back buffer, read back */
 	bgfx_texture_handle_t capture;
-	unsigned long capture_width, capture_height;
+	uint32_t capture_width, capture_height;
 	unsigned char *capture_pixels;
 	uint32_t capture_ready;
 	BOOL capture_pending;
@@ -931,7 +931,7 @@ and passed on after the frame (bg_present) */
 	int shot_frames;
 	int shot_crop[4];
 	unsigned char *shot_pixels;
-	long shot_width, shot_height;
+	int32_t shot_width, shot_height;
 	int shot_bgra;
 	/* the clips' frames (capture_clips.c): the back buffer read back whole
 	into one of a few buffers, each lent to the encoder once bgfx has
@@ -939,7 +939,7 @@ and passed on after the frame (bg_present) */
 	struct
 	{
 		bgfx_texture_handle_t texture;
-		unsigned long width, height;
+		uint32_t width, height;
 		unsigned char *pixels;
 		uint32_t ready;
 		int state;
@@ -948,17 +948,17 @@ and passed on after the frame (bg_present) */
 	} clip[3];
 #endif
 
-	unsigned long uniform_bytes;
+	uint32_t uniform_bytes;
 	/* the transient vertex and index bytes the frame's draws have taken
 	(bg_transient_cap) */
-	unsigned long transient_bytes;
-	unsigned long drawn, skipped, stat_tests, stat_seen, stat_waited;
+	uint32_t transient_bytes;
+	uint32_t drawn, skipped, stat_tests, stat_seen, stat_waited;
 	/* draws left out because the frame's transient vertices or indices ran
 	out and no buffer of their own could be made (bg_draw) */
-	unsigned long stat_starved;
+	uint32_t stat_starved;
 	/* draws past the frame's transient vertices or indices, drawn from
 	buffers of their own */
-	unsigned long stat_overflow;
+	uint32_t stat_overflow;
 	/* time in bgfx_frame (waiting for the render thread and the GPU) */
 	double stat_frame_wait;
 } bg;
@@ -985,7 +985,7 @@ static void bg_log_once(const char *what)
 	platform_log("bgfx: %s (not drawn yet)", what);
 }
 
-static Uint64 bg_hash(const void *data, unsigned long size, Uint64 hash)
+static Uint64 bg_hash(const void *data, uint32_t size, Uint64 hash)
 {
 	const unsigned char *bytes = data;
 
@@ -1019,7 +1019,7 @@ static void bg_replace_all(struct xgpu_text *text, const char *from, const char 
 {
 	struct xgpu_text out = { 0 };
 	const char *cursor = text->buffer, *found;
-	unsigned long length = (unsigned long)strlen(from);
+	uint32_t length = (uint32_t)strlen(from);
 
 	if (!cursor)
 		return;
@@ -1046,10 +1046,10 @@ static void bg_replace_all(struct xgpu_text *text, const char *from, const char 
 
 /* the vertex constants a shader reads: all of them with relative
 addressing, otherwise up to its highest */
-static unsigned long bg_constants_used(const char *source)
+static uint32_t bg_constants_used(const char *source)
 {
 	const char *cursor = source;
-	unsigned long highest = 0;
+	uint32_t highest = 0;
 
 	if (strstr(source, "clamp(a0") || strstr(source, "c[clamp("))
 		return XGPU_VERTEX_CONSTANT_COUNT;
@@ -1058,7 +1058,7 @@ static unsigned long bg_constants_used(const char *source)
 		if (cursor == source || !((cursor[-1] >= 'a' && cursor[-1] <= 'z') || cursor[-1] == '_' ||
 			(cursor[-1] >= 'A' && cursor[-1] <= 'Z') || (cursor[-1] >= '0' && cursor[-1] <= '9')))
 		{
-			unsigned long index = (unsigned long)strtoul(cursor + 2, NULL, 10);
+			uint32_t index = (uint32_t)strtoul(cursor + 2, NULL, 10);
 
 			if (cursor[2] >= '0' && cursor[2] <= '9' && index + 1 > highest)
 				highest = index + 1;
@@ -1089,11 +1089,11 @@ static int bg_stage_of_name(const char *name)
 #endif
 }
 
-static char *bg_vulkan_glsl(const char *source, BOOL fragment, int flags, unsigned long *uniform_size)
+static char *bg_vulkan_glsl(const char *source, BOOL fragment, int flags, uint32_t *uniform_size)
 {
 	struct xgpu_text block = { 0 }, defines = { 0 }, body = { 0 }, all = { 0 };
 	const char *line = source;
-	unsigned long index, size = 0;
+	uint32_t index, size = 0;
 	int sampler_next = 0;
 	BOOL declared[sizeof(bg_varyings) / sizeof(bg_varyings[0])] = { FALSE };
 	/* (OpenGL's uniforms are plain ones, which bgfx finds by name: the block's
@@ -1134,7 +1134,7 @@ static char *bg_vulkan_glsl(const char *source, BOOL fragment, int flags, unsign
 	while (*line)
 	{
 		const char *end = strchr(line, '\n');
-		unsigned long length = end ? (unsigned long)(end - line) : (unsigned long)strlen(line);
+		uint32_t length = end ? (uint32_t)(end - line) : (uint32_t)strlen(line);
 		char text[512], type[64], name[64];
 
 		if (length >= sizeof(text))
@@ -1157,7 +1157,7 @@ static char *bg_vulkan_glsl(const char *source, BOOL fragment, int flags, unsign
 		if (sscanf(text, "uniform %63s %63[A-Za-z0-9_]", type, name) == 2)
 		{
 			const char *bracket = strchr(text, '[');
-			unsigned long count = bracket ? (unsigned long)atol(bracket + 1) : 1;
+			uint32_t count = bracket ? (uint32_t)atol(bracket + 1) : 1;
 
 			if (strncmp(type, "sampler", 7) == 0)
 			{
@@ -1200,7 +1200,7 @@ static char *bg_vulkan_glsl(const char *source, BOOL fragment, int flags, unsign
 			if (!fragment && strcmp(name, "c") == 0)
 			{
 				count = bg_constants_used(source);
-				xgpu_text_append(&block, "%svec4 c[%lu];\n", member, count);
+				xgpu_text_append(&block, "%svec4 c[%u];\n", member, count);
 			}
 			else if (strcmp(type, "float") == 0 || strcmp(type, "vec2") == 0 || strcmp(type, "vec3") == 0)
 			{
@@ -1225,7 +1225,7 @@ static char *bg_vulkan_glsl(const char *source, BOOL fragment, int flags, unsign
 			}
 			if (index < sizeof(bg_varyings) / sizeof(bg_varyings[0]))
 			{
-				xgpu_text_append(&body, "layout(location = %lu) %s\n", index, text);
+				xgpu_text_append(&body, "layout(location = %u) %s\n", index, text);
 				declared[index] = TRUE;
 				continue;
 			}
@@ -1245,7 +1245,7 @@ static char *bg_vulkan_glsl(const char *source, BOOL fragment, int flags, unsign
 		for (index = 0; index < sizeof(bg_varyings) / sizeof(bg_varyings[0]); index++)
 		{
 			if (!declared[index])
-				xgpu_text_append(&body, "layout(location = %lu) %s %s %s;\n", index, fragment ? "in" : "out",
+				xgpu_text_append(&body, "layout(location = %u) %s %s %s;\n", index, fragment ? "in" : "out",
 					bg_varying_types[index], bg_varyings[index]);
 		}
 		/* (and the pixel shader reads each, so that each stays in its
@@ -1306,7 +1306,7 @@ static char *bg_vulkan_glsl(const char *source, BOOL fragment, int flags, unsign
 	{
 		char from[16];
 
-		snprintf(from, sizeof(from), "v%lu_in", index);
+		snprintf(from, sizeof(from), "v%u_in", index);
 		bg_replace_all(&all, from, bg_attribute_names[index]);
 	}
 	if (uniform_size)
@@ -1319,7 +1319,7 @@ static char *bg_vulkan_glsl(const char *source, BOOL fragment, int flags, unsign
 /* SPIR-V for Vulkan's GLSL (malloc'd words), or NULL with why (malloc'd):
 glslang, as bgfx's shader compiler has it, with the varyings and outputs
 given no location placed by it */
-static unsigned int *bg_spirv(const char *source, BOOL fragment, unsigned long *count, char **error)
+static unsigned int *bg_spirv(const char *source, BOOL fragment, uint32_t *count, char **error)
 {
 	glslang_input_t input;
 	glslang_shader_t *shader;
@@ -1359,7 +1359,7 @@ static unsigned int *bg_spirv(const char *source, BOOL fragment, unsigned long *
 		goto done;
 	}
 	glslang_program_SPIRV_generate(program, stage);
-	*count = (unsigned long)glslang_program_SPIRV_get_size(program);
+	*count = (uint32_t)glslang_program_SPIRV_get_size(program);
 	if (*count && (words = malloc(*count * sizeof(*words))) != NULL)
 		glslang_program_SPIRV_get(program, words);
 	else
@@ -1374,7 +1374,7 @@ done:
 #ifdef __APPLE__
 /* Metal's shading language for the SPIR-V: the uniform block is bgfx's
 _mtl_u in buffer 0, each sampler at its binding, the entry point bgfx's */
-static char *bg_msl(const unsigned int *words, unsigned long word_count, BOOL fragment, char **error)
+static char *bg_msl(const unsigned int *words, uint32_t word_count, BOOL fragment, char **error)
 {
 	spvc_context context = NULL;
 	spvc_parsed_ir ir;
@@ -1465,7 +1465,7 @@ static const struct
 is the stage's constant buffer 0, where bgfx puts its uniforms, at the
 block's std140 offsets; each sampler a texture and a sampler state at its
 stage (t and s); the inputs at bgfx's semantics */
-static char *bg_hlsl(const unsigned int *words, unsigned long word_count, BOOL fragment, char **error)
+static char *bg_hlsl(const unsigned int *words, uint32_t word_count, BOOL fragment, char **error)
 {
 	spvc_context context = NULL;
 	spvc_parsed_ir ir;
@@ -1532,9 +1532,9 @@ so that the Xbox's Direct3D 8 headers this file has need no Windows ones */
 struct bg_blob;
 struct bg_blob_table
 {
-	long (__stdcall *query_interface)(struct bg_blob *self, const void *id, void **out);
-	unsigned long (__stdcall *add_reference)(struct bg_blob *self);
-	unsigned long (__stdcall *release)(struct bg_blob *self);
+	int32_t (__stdcall *query_interface)(struct bg_blob *self, const void *id, void **out);
+	uint32_t (__stdcall *add_reference)(struct bg_blob *self);
+	uint32_t (__stdcall *release)(struct bg_blob *self);
 	void *(__stdcall *buffer)(struct bg_blob *self);
 	size_t (__stdcall *buffer_size)(struct bg_blob *self);
 };
@@ -1542,7 +1542,7 @@ struct bg_blob
 {
 	const struct bg_blob_table *table;
 };
-typedef long (__stdcall *bg_d3d_compile)(const void *source, size_t size, const char *name, const void *defines,
+typedef int32_t (__stdcall *bg_d3d_compile)(const void *source, size_t size, const char *name, const void *defines,
 	void *include, const char *entry, const char *target, unsigned flags, unsigned effect_flags,
 	struct bg_blob **code, struct bg_blob **errors);
 /* D3DCOMPILE_OPTIMIZATION_LEVEL3 */
@@ -1556,7 +1556,7 @@ static char bg_d3d_compiler_identity[96] = "none";
 /* win32_posix.c's: a DLL from System32 only; a loaded module's file version
 and whether it is Wine's, as text */
 void *win32_system_library(const char *name);
-void win32_library_identity(void *module, char *text, unsigned long size);
+void win32_library_identity(void *module, char *text, uint32_t size);
 
 /* whether Direct3D's shader compiler is there (bg_initialize, before bgfx
 starts on Direct3D 11) */
@@ -1581,11 +1581,11 @@ static BOOL bg_dxbc_available(void)
 }
 
 /* the DXBC for the HLSL (malloc'd, *size its bytes), or NULL with why */
-static unsigned int *bg_dxbc(const char *hlsl, BOOL fragment, unsigned long *size, char **error)
+static unsigned int *bg_dxbc(const char *hlsl, BOOL fragment, uint32_t *size, char **error)
 {
 	struct bg_blob *code = NULL, *errors = NULL;
 	unsigned int *words = NULL;
-	long result;
+	int32_t result;
 
 	*size = 0;
 	result = bg_d3d_compiler(hlsl, strlen(hlsl), fragment ? "pixel" : "vertex", NULL, NULL, "main",
@@ -1597,7 +1597,7 @@ static unsigned int *bg_dxbc(const char *hlsl, BOOL fragment, unsigned long *siz
 		if ((words = malloc(length + 4)) != NULL)
 		{
 			memcpy(words, code->table->buffer(code), length);
-			*size = (unsigned long)length;
+			*size = (uint32_t)length;
 		}
 	}
 	else
@@ -1624,8 +1624,8 @@ static const Uint16 bg_attribute_ids[XGPU_VERTEX_ATTRIBUTE_COUNT] =
 	0x000e, 0x000f, 0x0010, 0x0011, 0x0012, 0x0013, 0x0014, 0x0015,
 };
 
-static void bg_put(unsigned char **bytes, unsigned long *size, unsigned long *capacity, const void *data,
-	unsigned long length)
+static void bg_put(unsigned char **bytes, uint32_t *size, uint32_t *capacity, const void *data,
+	uint32_t length)
 {
 	if (*size + length > *capacity)
 	{
@@ -1655,11 +1655,11 @@ vec4 or an array of them, at their std140 offsets, and the samplers with
 their stages and kinds; the inputs are at the locations of bgfx's attributes
 (bg_attribute_names), which the list follows. Both hashes are 0 so that any
 vertex shader goes with any pixel shader. */
-static char *bg_vulkan_container(const void *code, unsigned long code_size, const char *source,
-	BOOL fragment, unsigned long *size)
+static char *bg_vulkan_container(const void *code, uint32_t code_size, const char *source,
+	BOOL fragment, uint32_t *size)
 {
 	unsigned char *bytes = NULL;
-	unsigned long capacity = 0, offset = 0, block = 0, count_at;
+	uint32_t capacity = 0, offset = 0, block = 0, count_at;
 	const char *line, *end;
 	Uint16 count = 0, highest = 0, index;
 	Uint32 value;
@@ -1682,7 +1682,7 @@ static char *bg_vulkan_container(const void *code, unsigned long code_size, cons
 	for (line = source; line && *line; line = end ? end + 1 : NULL)
 	{
 		char name[64], type[32];
-		unsigned long elements = 1;
+		uint32_t elements = 1;
 		int location, binding;
 
 		end = strchr(line, '\n');
@@ -1805,9 +1805,9 @@ are found by reflection (OpenGL's by name), so the table is empty, and both
 hashes are 0 so that any vertex shader goes with any pixel shader */
 static bgfx_shader_handle_t bg_container(const char *msl, BOOL fragment)
 {
-	unsigned long length = (unsigned long)strlen(msl);
+	uint32_t length = (uint32_t)strlen(msl);
 	unsigned char *bytes = malloc(length + 40);
-	unsigned long offset = 0;
+	uint32_t offset = 0;
 	Uint32 value;
 	Uint16 count = 0;
 	bgfx_shader_handle_t handle;
@@ -1872,7 +1872,7 @@ struct bg_shader_job
 	the cache folder, for Metal to compile (bg_metal_prepares) */
 	char *source;
 	char *code;
-	unsigned long code_size;
+	uint32_t code_size;
 	char what[32];
 	/* the compile's time on its thread (debug.bgfx_telemetry) */
 	double seconds;
@@ -1907,10 +1907,10 @@ static struct
 	char warm_map[64];
 	BOOL warm_pending;
 	Uint64 *warm_list;
-	unsigned long warm_count, warm_next;
+	uint32_t warm_count, warm_next;
 	/* the listed programs whose shaders are still being made, in pairs */
 	struct bg_shader **warm_waiting;
-	unsigned long warm_waiting_count, warm_waiting_capacity;
+	uint32_t warm_waiting_count, warm_waiting_capacity;
 	/* on macOS, bgfx's Metal device: the threads compile each shader's Metal
 	source on it (macos_metal_library_prepare) */
 	void *metal_device;
@@ -1935,7 +1935,7 @@ struct bg_cache_header
 
 /* the cached code of a shader (malloc'd, *size its bytes, followed by a
 0), or NULL */
-static char *bg_cache_read(Uint64 hash, unsigned long *uniform_size, unsigned long *size)
+static char *bg_cache_read(Uint64 hash, uint32_t *uniform_size, uint32_t *size)
 {
 	char path[1100];
 	struct bg_cache_header header;
@@ -1970,7 +1970,7 @@ static char *bg_cache_read(Uint64 hash, unsigned long *uniform_size, unsigned lo
 	return msl;
 }
 
-static void bg_cache_write(Uint64 hash, unsigned long uniform_size, const char *msl, unsigned long size)
+static void bg_cache_write(Uint64 hash, uint32_t uniform_size, const char *msl, uint32_t size)
 {
 	char path[1100], temporary[1120];
 	struct bg_cache_header header;
@@ -1979,7 +1979,7 @@ static void bg_cache_write(Uint64 hash, unsigned long uniform_size, const char *
 	if (!*bg_jobs.folder)
 		return;
 	bg_cache_entry_path(path, sizeof(path), hash);
-	snprintf(temporary, sizeof(temporary), "%s.%lu.tmp", path, (unsigned long)(uintptr_t)pthread_self() & 0xffff);
+	snprintf(temporary, sizeof(temporary), "%s.%u.tmp", path, (uint32_t)(uintptr_t)pthread_self() & 0xffff);
 	memcpy(header.magic, BG_SHADER_CACHE_MAGIC, 4);
 	header.format = BG_SHADER_CACHE_FORMAT;
 	header.versions = bg_jobs.versions;
@@ -2038,9 +2038,9 @@ static BOOL bg_gl_check(const char *source, BOOL fragment, char **error)
 /* the backend's code for a shader's Vulkan GLSL (malloc'd, *size its
 bytes): Metal source, OpenGL's GLSL, or the shader container with Vulkan's
 SPIR-V or Direct3D 11's DXBC; or NULL with why */
-static char *bg_compile(const char *source, BOOL fragment, const char *what, char **error, unsigned long *size)
+static char *bg_compile(const char *source, BOOL fragment, const char *what, char **error, uint32_t *size)
 {
-	unsigned long count = 0;
+	uint32_t count = 0;
 	unsigned int *words;
 	char *code = NULL;
 
@@ -2051,7 +2051,7 @@ static char *bg_compile(const char *source, BOOL fragment, const char *what, cha
 	if (bg_gl)
 	{
 		if (bg_gl_check(source, fragment, error) && (code = strdup(source)) != NULL)
-			*size = (unsigned long)strlen(code);
+			*size = (uint32_t)strlen(code);
 		return code;
 	}
 #endif
@@ -2067,7 +2067,7 @@ static char *bg_compile(const char *source, BOOL fragment, const char *what, cha
 	{
 		char *why = NULL;
 		char *hlsl = bg_hlsl(words, count, fragment, &why);
-		unsigned long dxbc_size = 0;
+		uint32_t dxbc_size = 0;
 		unsigned int *dxbc;
 
 		if (!hlsl)
@@ -2087,7 +2087,7 @@ static char *bg_compile(const char *source, BOOL fragment, const char *what, cha
 		char *why = NULL;
 
 		if ((code = bg_msl(words, count, fragment, &why)) != NULL)
-			*size = (unsigned long)strlen(code);
+			*size = (uint32_t)strlen(code);
 		else
 			*error = why ? why : strdup("SPIRV-Cross");
 	}
@@ -2109,7 +2109,7 @@ static void *bg_compiler_thread(void *unused)
 	{
 		struct bg_shader_job *job;
 		char *msl, *error = NULL;
-		unsigned long size = 0;
+		uint32_t size = 0;
 
 		while (!bg_jobs.first)
 			pthread_cond_wait(&bg_jobs.wake, &bg_jobs.lock);
@@ -2284,7 +2284,7 @@ static void bg_cache_start(void)
 
 /* debug.gpu_dump_shaders (as the OpenGL path's dump): a shader's text, to
 bgfx_<hash>.<vert|frag><suffix> in that folder */
-static void bg_shader_dump(Uint64 hash, BOOL fragment, const char *suffix, const char *text, unsigned long size)
+static void bg_shader_dump(Uint64 hash, BOOL fragment, const char *suffix, const char *text, uint32_t size)
 {
 	char path[1024];
 	FILE *file;
@@ -2308,7 +2308,7 @@ static struct bg_shader *bg_shader_failed(struct bg_shader *shader, const char *
 }
 
 /* a shader made from its code (on this thread: bgfx's) */
-static void bg_shader_finish(struct bg_shader *shader, char *msl, unsigned long size, const char *what)
+static void bg_shader_finish(struct bg_shader *shader, char *msl, uint32_t size, const char *what)
 {
 	/* (Metal's source; Vulkan's and Direct3D 11's are binary) */
 	if (!bg_vulkan && !bg_d3d11)
@@ -2323,7 +2323,7 @@ static void bg_shader_finish(struct bg_shader *shader, char *msl, unsigned long 
 static BOOL bg_shader_ready(struct bg_shader *shader)
 {
 	char *msl, *error;
-	unsigned long size;
+	uint32_t size;
 	struct bg_shader_job *job;
 
 	if (!shader || shader->failed)
@@ -2373,7 +2373,7 @@ static struct bg_shader *bg_shader_find(Uint64 hash)
 	return NULL;
 }
 
-static struct bg_shader *bg_shader_add(Uint64 hash, BOOL fragment, unsigned long uniform_size)
+static struct bg_shader *bg_shader_add(Uint64 hash, BOOL fragment, uint32_t uniform_size)
 {
 	struct bg_shader *shader = calloc(1, sizeof(*shader));
 
@@ -2388,7 +2388,7 @@ static struct bg_shader *bg_shader_add(Uint64 hash, BOOL fragment, unsigned long
 
 /* a shader handed to a compiler thread: its Vulkan GLSL to compile, or its
 code from the cache folder for Metal (both taken) */
-static void bg_shader_queue(struct bg_shader *shader, char *source, char *code, unsigned long code_size,
+static void bg_shader_queue(struct bg_shader *shader, char *source, char *code, uint32_t code_size,
 	const char *what)
 {
 	struct bg_shader_job *job = calloc(1, sizeof(*job));
@@ -2462,7 +2462,7 @@ static struct bg_shader *bg_shader_get(const char *glsl, BOOL fragment, int flag
 {
 	struct bg_shader *shader;
 	char *source, *msl;
-	unsigned long uniform_size = 0, size = 0;
+	uint32_t uniform_size = 0, size = 0;
 	double start = stats_seconds();
 	Uint64 hash;
 
@@ -2487,8 +2487,8 @@ static struct bg_shader *bg_shader_get(const char *glsl, BOOL fragment, int flag
 	}
 	shader = bg_shader_add(hash, fragment, uniform_size);
 	/* (the translators' GLSL, and as rewritten for bgfx's compiler) */
-	bg_shader_dump(hash, fragment, ".glsl", glsl, (unsigned long)strlen(glsl));
-	bg_shader_dump(hash, fragment, ".vulkan.glsl", source, (unsigned long)strlen(source));
+	bg_shader_dump(hash, fragment, ".glsl", glsl, (uint32_t)strlen(glsl));
+	bg_shader_dump(hash, fragment, ".vulkan.glsl", source, (uint32_t)strlen(source));
 	if ((msl = bg_cache_read(hash, NULL, &size)) != NULL)
 	{
 		if (!wait && bg_metal_prepares())
@@ -2565,7 +2565,7 @@ static struct bg_shader *bg_vertex_shader_world(struct vertex_shader_object *pro
 			snprintf(path, sizeof(path), "%s/bgfx_vertex_shaders.txt", debug_settings.dump_shaders);
 			if ((file = fopen(path, "a")) != NULL)
 			{
-				fprintf(file, "vs%03lu_%d%s%s bgfx_%016llx.vert\n", program->id, immediate ? 1 : 0, lit ? "_lit" : "",
+				fprintf(file, "vs%03u_%d%s%s bgfx_%016llx.vert\n", program->id, immediate ? 1 : 0, lit ? "_lit" : "",
 					plasma ? "_plasma" : "", (unsigned long long)((struct bg_shader *)*slot)->hash);
 				fclose(file);
 			}
@@ -2590,7 +2590,7 @@ static struct bg_shader *bg_vertex_shader(struct vertex_shader_object *program, 
 
 static struct bg_shader *bg_fragment_shader_entry(const struct nv2a_pixel_shader_key *key, int flags)
 {
-	unsigned long hash = (unsigned long)bg_hash(key, sizeof(*key), 14695981039346656037ULL) ^ (unsigned long)flags;
+	uint32_t hash = (uint32_t)bg_hash(key, sizeof(*key), 14695981039346656037ULL) ^ (uint32_t)flags;
 	struct bg_fragment **bucket = &bg.fragments[hash % BG_SHADER_BUCKETS], *entry;
 	char *glsl;
 
@@ -2637,7 +2637,7 @@ static FILE *bg_pairs_open(const char *map, const char *mode)
 
 static BOOL bg_pair_known(Uint64 vertex, Uint64 fragment, BOOL add)
 {
-	unsigned long bucket = (unsigned long)((vertex * 31 + fragment) % BG_SHADER_BUCKETS);
+	uint32_t bucket = (uint32_t)((vertex * 31 + fragment) % BG_SHADER_BUCKETS);
 	struct bg_pair *pair;
 
 	for (pair = bg_jobs.pairs[bucket]; pair; pair = pair->next)
@@ -2715,7 +2715,7 @@ static struct
 	bgfx_job_fn_t function;
 	void *data;
 	uint32_t num, grain, next;
-	unsigned long batch;
+	uint32_t batch;
 	int busy;
 } bg_pool = { .lock = PTHREAD_MUTEX_INITIALIZER, .start = PTHREAD_COND_INITIALIZER,
 	.done = PTHREAD_COND_INITIALIZER };
@@ -2735,7 +2735,7 @@ static void bg_pool_work(void)
 
 static void *bg_pool_thread(void *unused)
 {
-	unsigned long seen = 0;
+	uint32_t seen = 0;
 
 	(void)unused;
 	for (;;)
@@ -2829,22 +2829,22 @@ threads (bg_callback_parallel_for). Logged when the next map loads
 debug.gpu_stats; a frame's are in bg.account */
 static struct
 {
-	unsigned long made, cached, written;
+	uint32_t made, cached, written;
 	double seconds, worst, started;
 	/* the frames that made pipelines, and their time in bgfx_frame */
-	unsigned long frames;
+	uint32_t frames;
 	double frames_seconds;
 	/* the frame that spent the most on them */
-	unsigned long frame_made;
+	uint32_t frame_made;
 	double frame_seconds, frame_worst;
-	unsigned long frame_worst_made;
+	uint32_t frame_worst_made;
 } bg_pipelines;
 
 static void bg_pipelines_log(const char *map)
 {
 	if (bg_pipelines.made && *map)
-		platform_log("bgfx: %s made %lu %s pipelines, %.0f ms in all (the slowest %.1f ms; %lu in one frame, "
-			"%.0f ms), %lu with the cache folder's data, %lu written to it; %lu frames made them, %.0f ms in "
+		platform_log("bgfx: %s made %u %s pipelines, %.0f ms in all (the slowest %.1f ms; %u in one frame, "
+			"%.0f ms), %u with the cache folder's data, %u written to it; %u frames made them, %.0f ms in "
 			"bgfx_frame, with %d threads", map, bg_pipelines.made, bgfx_get_renderer_name(bgfx_get_renderer_type()),
 			bg_pipelines.seconds * 1000.0, bg_pipelines.worst * 1000.0, bg_pipelines.frame_worst_made,
 			bg_pipelines.frame_worst * 1000.0, bg_pipelines.cached, bg_pipelines.written, bg_pipelines.frames,
@@ -2902,8 +2902,8 @@ static void bg_vertex_map_line(const char *map, const struct bg_vertex_counts *c
 	const bgfx_caps_limits_t *limits = &bgfx_get_caps()->limits;
 
 	if (*map && counts->frames)
-		platform_log("bgfx: %s had at most %u of %u vertex buffers and %u of %u dynamic ones at once; %lu ranges made, "
-			"%lu let go and %lu converted again in %lu frames; %lu vertex buffers bgfx would not make", map,
+		platform_log("bgfx: %s had at most %u of %u vertex buffers and %u of %u dynamic ones at once; %u ranges made, "
+			"%u let go and %u converted again in %u frames; %u vertex buffers bgfx would not make", map,
 			counts->most, (unsigned)limits->maxVertexBuffers, counts->dynamic_most,
 			(unsigned)limits->maxDynamicVertexBuffers, counts->made, counts->dropped, counts->updated, counts->frames,
 			counts->failed);
@@ -2975,12 +2975,12 @@ static void bg_texture_cache_trim(void);
 shaders read from the cache folder (missing ones are left for the draws) */
 static void bg_warm(void)
 {
-	unsigned long made = 0;
+	uint32_t made = 0;
 
 	if (bg_jobs.warm_pending)
 	{
 		char map[64];
-		unsigned long bucket;
+		uint32_t bucket;
 		FILE *file;
 
 		pthread_mutex_lock(&bg_jobs.lock);
@@ -3019,7 +3019,7 @@ static void bg_warm(void)
 		if ((file = bg_pairs_open(map, "rb")) != NULL)
 		{
 			Uint64 record[2];
-			unsigned long capacity = 0;
+			uint32_t capacity = 0;
 
 			while (fread(record, sizeof(record), 1, file) == 1)
 			{
@@ -3039,7 +3039,7 @@ static void bg_warm(void)
 			}
 			fclose(file);
 			if (bg_jobs.warm_count)
-				platform_log("bgfx: making %lu programs of %s", bg_jobs.warm_count / 2, map);
+				platform_log("bgfx: making %u programs of %s", bg_jobs.warm_count / 2, map);
 		}
 	}
 	while (bg_jobs.warm_next < bg_jobs.warm_count && made < BG_WARM_PER_FRAME)
@@ -3053,7 +3053,7 @@ static void bg_warm(void)
 
 			if ((pair[which] = bg_shader_find(hash)) == NULL)
 			{
-				unsigned long uniform_size = 0, size = 0;
+				uint32_t uniform_size = 0, size = 0;
 				char *msl = bg_cache_read(hash, &uniform_size, &size);
 
 				if (msl)
@@ -3076,7 +3076,7 @@ static void bg_warm(void)
 		{
 			if (bg_jobs.warm_waiting_count + 2 > bg_jobs.warm_waiting_capacity)
 			{
-				unsigned long capacity = bg_jobs.warm_waiting_capacity ? bg_jobs.warm_waiting_capacity * 2 : 256;
+				uint32_t capacity = bg_jobs.warm_waiting_capacity ? bg_jobs.warm_waiting_capacity * 2 : 256;
 				struct bg_shader **grown = realloc(bg_jobs.warm_waiting, capacity * sizeof(*grown));
 
 				if (grown)
@@ -3095,7 +3095,7 @@ static void bg_warm(void)
 		made++;
 	}
 	{
-		unsigned long index, kept = 0;
+		uint32_t index, kept = 0;
 
 		for (index = 0; index < bg_jobs.warm_waiting_count; index += 2)
 		{
@@ -3129,7 +3129,7 @@ static bgfx_program_handle_t bg_program_get(struct bg_shader *vertex, struct bg_
 
 static struct bg_program *bg_program_entry(struct bg_shader *vertex, struct bg_shader *fragment)
 {
-	unsigned long hash = (unsigned long)(((uintptr_t)vertex >> 4) ^ ((uintptr_t)fragment >> 2) * 31);
+	uint32_t hash = (uint32_t)(((uintptr_t)vertex >> 4) ^ ((uintptr_t)fragment >> 2) * 31);
 	struct bg_program **bucket = &bg.programs[hash % BG_SHADER_BUCKETS], *entry;
 
 	for (entry = *bucket; entry; entry = entry->next)
@@ -3353,9 +3353,9 @@ static void bg_view_set(bgfx_frame_buffer_handle_t framebuffer, const unsigned s
 	bgfx_set_view_rect(bg.view, rect[0], rect[1], rect[2], rect[3], 0.0f, 1.0f);
 #ifndef HALO_CONSOLE_NO_GPU_TRACE
 	/* (the draw list's note of each view the frame's draws go to) */
-	if (draw_list.listing && draw_list.view != (long)bg.view)
+	if (draw_list.listing && draw_list.view != (int32_t)bg.view)
 	{
-		draw_list.view = (long)bg.view;
+		draw_list.view = (int32_t)bg.view;
 		fprintf(draw_list.file, "# bgfx view %u: frame buffer %u, %u,%u %ux%u\n", (unsigned)bg.view,
 			(unsigned)framebuffer.idx, rect[0], rect[1], rect[2], rect[3]);
 	}
@@ -3485,7 +3485,7 @@ static BOOL bg_depth_readable;
 static struct bg_target *bg_target_get(const D3DSurface *surface)
 {
 	struct bg_target *entry;
-	unsigned long width, height;
+	uint32_t width, height;
 	float scale[2] = { 1.0f, 1.0f };
 	BOOL depth, wide = FALSE, readable;
 	int samples = 0;
@@ -3497,7 +3497,7 @@ static struct bg_target *bg_target_get(const D3DSurface *surface)
 	target at the 3D view's pixels with its samples (it is drawn with the
 	back buffer's depth buffer, and a frame buffer is one size:
 	render_target_scale), and the shadow maps at display.shadow_resolution's */
-	if (width == (unsigned long)halo_screen_width() && height == SCREEN_HEIGHT)
+	if (width == (uint32_t)halo_screen_width() && height == SCREEN_HEIGHT)
 	{
 		scale[0] = screen_scale[0];
 		scale[1] = screen_scale[1];
@@ -3536,12 +3536,12 @@ static struct bg_target *bg_target_get(const D3DSurface *surface)
 	entry->wide = wide;
 	entry->readable = readable;
 	entry->kind = (unsigned char)(!depth && surface->Data == device.back_buffer.Data &&
-		width == (unsigned long)halo_screen_width() && height == SCREEN_HEIGHT ? _bg_target_back_buffer :
-		width == (unsigned long)halo_screen_width() && height == SCREEN_HEIGHT ? _bg_target_screen :
+		width == (uint32_t)halo_screen_width() && height == SCREEN_HEIGHT ? _bg_target_back_buffer :
+		width == (uint32_t)halo_screen_width() && height == SCREEN_HEIGHT ? _bg_target_screen :
 		!depth && width == SECONDARY_TARGET_WIDTH && height == SECONDARY_TARGET_HEIGHT ? _bg_target_screen :
 		_bg_target_plain);
-	entry->pixel_width = (unsigned long)(width * scale[0] + 0.5f);
-	entry->pixel_height = (unsigned long)(height * scale[1] + 0.5f);
+	entry->pixel_width = (uint32_t)(width * scale[0] + 0.5f);
+	entry->pixel_height = (uint32_t)(height * scale[1] + 0.5f);
 	entry->texture = bgfx_create_texture_2d((uint16_t)entry->pixel_width, (uint16_t)entry->pixel_height, false, 1,
 		depth ? bg.depth_format : wide ? BGFX_TEXTURE_FORMAT_RGBA16F : BGFX_TEXTURE_FORMAT_BGRA8,
 		bg_samples_flags(samples, depth && !readable) | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP, NULL, 0);
@@ -3551,7 +3551,7 @@ static struct bg_target *bg_target_get(const D3DSurface *surface)
 	*bg_target_bucket(entry->data) = entry;
 	if (!BGFX_HANDLE_IS_VALID(entry->texture))
 	{
-		platform_log("bgfx: a %lux%lu %s target (%d samples) cannot be made, so it is not drawn", entry->pixel_width,
+		platform_log("bgfx: a %ux%u %s target (%d samples) cannot be made, so it is not drawn", entry->pixel_width,
 			entry->pixel_height, depth ? "depth" : "color", samples);
 		return NULL;
 	}
@@ -3680,15 +3680,15 @@ static BOOL bg_bind_targets(BOOL *has_depth)
 /* a rectangle of the bound targets' units in their pixels, clipped to them */
 static BOOL bg_target_rect(float x, float y, float width, float height, unsigned short rect[4])
 {
-	long x0 = scaled_pixel(x, bg.target_scale[0]);
-	long y0 = scaled_pixel(y, bg.target_scale[1]);
-	long x1 = scaled_pixel(x + width, bg.target_scale[0]);
-	long y1 = scaled_pixel(y + height, bg.target_scale[1]);
+	int32_t x0 = scaled_pixel(x, bg.target_scale[0]);
+	int32_t y0 = scaled_pixel(y, bg.target_scale[1]);
+	int32_t x1 = scaled_pixel(x + width, bg.target_scale[0]);
+	int32_t y1 = scaled_pixel(y + height, bg.target_scale[1]);
 
 	x0 = x0 < 0 ? 0 : x0;
 	y0 = y0 < 0 ? 0 : y0;
-	x1 = x1 > (long)bg.target_width ? (long)bg.target_width : x1;
-	y1 = y1 > (long)bg.target_height ? (long)bg.target_height : y1;
+	x1 = x1 > (int32_t)bg.target_width ? (int32_t)bg.target_width : x1;
+	y1 = y1 > (int32_t)bg.target_height ? (int32_t)bg.target_height : y1;
 	if (x1 <= x0 || y1 <= y0)
 		return FALSE;
 	rect[0] = (unsigned short)x0;
@@ -3707,11 +3707,11 @@ bgfx blit into the texture is not used: on Metal, a draw in the same frame
 sampled the texture as it was before the blit.) The target of the first
 level alone when the texture cannot be made, or filling it failed. */
 static struct bg_composite *bg_composite_find(const struct xgpu_texture_description *description, DWORD data,
-	struct bg_target *first, struct bg_target *targets[BG_COMPOSITE_LEVELS], unsigned long *full,
-	unsigned long *rendered)
+	struct bg_target *first, struct bg_target *targets[BG_COMPOSITE_LEVELS], uint32_t *full,
+	uint32_t *rendered)
 {
 	struct bg_composite *composite;
-	unsigned long level, size;
+	uint32_t level, size;
 
 	*full = 1;
 	*rendered = 0;
@@ -3721,8 +3721,8 @@ static struct bg_composite *bg_composite_find(const struct xgpu_texture_descript
 		return NULL;
 	for (level = 0; level < *full; level++)
 	{
-		unsigned long width = description->width >> level ? description->width >> level : 1;
-		unsigned long height = description->height >> level ? description->height >> level : 1;
+		uint32_t width = description->width >> level ? description->width >> level : 1;
+		uint32_t height = description->height >> level ? description->height >> level : 1;
 
 		targets[level] = level ? bg_target_find(data + xgpu_texture_level_offset(description, level)) : first;
 		if (!targets[level] || targets[level]->width != width || targets[level]->height != height ||
@@ -3764,7 +3764,7 @@ static struct bg_composite *bg_composite_find(const struct xgpu_texture_descript
 the pixels' centers: at half the source's size, the box filter), in a view
 of its own, the draw's state untouched (nothing of it is set yet); FALSE if
 bgfx has no room for it */
-static BOOL bg_composite_copy(bgfx_frame_buffer_handle_t framebuffer, unsigned long width, unsigned long height,
+static BOOL bg_composite_copy(bgfx_frame_buffer_handle_t framebuffer, uint32_t width, uint32_t height,
 	bgfx_texture_handle_t source)
 {
 	if (!BGFX_HANDLE_IS_VALID(bg.copy) || !BGFX_HANDLE_IS_VALID(bg.full_quad) || !BGFX_HANDLE_IS_VALID(framebuffer) ||
@@ -3795,7 +3795,7 @@ static BOOL bg_composite_copy(bgfx_frame_buffer_handle_t framebuffer, unsigned l
 }
 
 /* the frame buffer of one level of the composite, made the first time */
-static bgfx_frame_buffer_handle_t bg_composite_level_framebuffer(struct bg_composite *composite, unsigned long level)
+static bgfx_frame_buffer_handle_t bg_composite_level_framebuffer(struct bg_composite *composite, uint32_t level)
 {
 	if (!BGFX_HANDLE_IS_VALID(composite->level_framebuffer[level]))
 	{
@@ -3809,11 +3809,11 @@ static bgfx_frame_buffer_handle_t bg_composite_level_framebuffer(struct bg_compo
 
 /* a level below the game's made of the one above it, in a target of its own
 (the composite's own levels are not sampled while one of them is drawn) */
-static bgfx_texture_handle_t bg_composite_scratch(struct bg_composite *composite, unsigned long level,
+static bgfx_texture_handle_t bg_composite_scratch(struct bg_composite *composite, uint32_t level,
 	bgfx_texture_handle_t above)
 {
-	unsigned long width = composite->width >> level ? composite->width >> level : 1;
-	unsigned long height = composite->height >> level ? composite->height >> level : 1;
+	uint32_t width = composite->width >> level ? composite->width >> level : 1;
+	uint32_t height = composite->height >> level ? composite->height >> level : 1;
 
 	if (!BGFX_HANDLE_IS_VALID(composite->scratch[level]))
 	{
@@ -3834,7 +3834,7 @@ static void bg_composite_fill(const struct xgpu_texture_description *description
 {
 	struct bg_target *targets[BG_COMPOSITE_LEVELS];
 	struct bg_composite *composite;
-	unsigned long level, full, rendered;
+	uint32_t level, full, rendered;
 	BOOL changed = FALSE;
 
 	composite = bg_composite_find(description, data, first, targets, &full, &rendered);
@@ -3856,8 +3856,8 @@ static void bg_composite_fill(const struct xgpu_texture_description *description
 	composite->rendered = rendered;
 	for (level = 0; level < full; level++)
 	{
-		unsigned long width = composite->width >> level ? composite->width >> level : 1;
-		unsigned long height = composite->height >> level ? composite->height >> level : 1;
+		uint32_t width = composite->width >> level ? composite->width >> level : 1;
+		uint32_t height = composite->height >> level ? composite->height >> level : 1;
 		bgfx_texture_handle_t source;
 
 		if (level < rendered)
@@ -3886,7 +3886,7 @@ static void bg_composites_prepare(void)
 	for (stage = 0; stage < D3DTSS_MAXSTAGES; stage++)
 	{
 		D3DBaseTexture *texture = device.textures[stage];
-		unsigned long mode = stage_texture_mode(stage);
+		uint32_t mode = stage_texture_mode(stage);
 		struct xgpu_texture_description description;
 		struct bg_target *target;
 
@@ -3906,7 +3906,7 @@ static bgfx_texture_handle_t bg_composite_get(const struct xgpu_texture_descript
 {
 	struct bg_target *targets[BG_COMPOSITE_LEVELS];
 	struct bg_composite *composite;
-	unsigned long full, rendered;
+	uint32_t full, rendered;
 
 	*mipmapped = FALSE;
 	composite = bg_composite_find(description, data, first, targets, &full, &rendered);
@@ -3918,30 +3918,30 @@ static bgfx_texture_handle_t bg_composite_get(const struct xgpu_texture_descript
 
 /* ---------- textures */
 
-static unsigned long bg_palette_hash(const D3DCOLOR *palette)
+static uint32_t bg_palette_hash(const D3DCOLOR *palette)
 {
-	return palette ? (unsigned long)bg_hash(palette, 256 * sizeof(D3DCOLOR), 14695981039346656037ULL) | 1 : 0;
+	return palette ? (uint32_t)bg_hash(palette, 256 * sizeof(D3DCOLOR), 14695981039346656037ULL) | 1 : 0;
 }
 
-static unsigned long bg_level_dimension(unsigned long base, unsigned long level)
+static uint32_t bg_level_dimension(uint32_t base, uint32_t level)
 {
-	unsigned long value = base >> level;
+	uint32_t value = base >> level;
 
 	return value ? value : 1;
 }
 
 /* a level of 32-bit texels box-filtered to half its size (or the source's
 smaller dimension kept at 1) */
-static void bg_downsample(const unsigned char *source, unsigned long width, unsigned long height, unsigned char *out)
+static void bg_downsample(const unsigned char *source, uint32_t width, uint32_t height, unsigned char *out)
 {
-	unsigned long out_width = width > 1 ? width / 2 : 1, out_height = height > 1 ? height / 2 : 1, x, y, channel;
+	uint32_t out_width = width > 1 ? width / 2 : 1, out_height = height > 1 ? height / 2 : 1, x, y, channel;
 
 	for (y = 0; y < out_height; y++)
 	{
 		for (x = 0; x < out_width; x++)
 		{
-			unsigned long x0 = x * 2 < width ? x * 2 : width - 1, x1 = x * 2 + 1 < width ? x * 2 + 1 : x0;
-			unsigned long y0 = y * 2 < height ? y * 2 : height - 1, y1 = y * 2 + 1 < height ? y * 2 + 1 : y0;
+			uint32_t x0 = x * 2 < width ? x * 2 : width - 1, x1 = x * 2 + 1 < width ? x * 2 + 1 : x0;
+			uint32_t y0 = y * 2 < height ? y * 2 : height - 1, y1 = y * 2 + 1 < height ? y * 2 + 1 : y0;
 
 			for (channel = 0; channel < 4; channel++)
 				out[(y * out_width + x) * 4 + channel] = (unsigned char)((source[(y0 * width + x0) * 4 + channel] +
@@ -3966,9 +3966,9 @@ red, green, blue and alpha (D3DCOMMON_PORT_PC_MULTIPURPOSE). A Halo PC HUD
 meter's are left where they are: the meter shader reads them there, and a
 static element drawing the same bitmap needs them as they are */
 static void bg_texture_channels(const struct xgpu_texture_description *description, unsigned int *texels,
-	unsigned long count)
+	uint32_t count)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -3982,8 +3982,8 @@ static void bg_texture_channels(const struct xgpu_texture_description *descripti
 
 /* a level as 32-bit texels, a DXT one decoded (bg_texture_unpacked's); a BC7
 one by the OpenGL upload's decoder, which the DXT one refuses */
-static BOOL bg_texture_decode(const struct xgpu_texture_description *description, unsigned long level,
-	const unsigned char *source, const D3DCOLOR *palette, unsigned long *destination)
+static BOOL bg_texture_decode(const struct xgpu_texture_description *description, uint32_t level,
+	const unsigned char *source, const D3DCOLOR *palette, uint32_t *destination)
 {
 	if (description->compressed && xgpu_texture_dxt(description))
 		return xgpu_texture_dxt_decode_level(description, level, source, destination);
@@ -4001,18 +4001,18 @@ BC7_UNORM, 98), which the four-character code DX10 says is there. The levels
 follow the header, zero, as many bytes as bimg reads for them (it asserts
 past the end of a header alone); the pixels are set after */
 static bgfx_texture_handle_t bg_texture_levels_create(const struct xgpu_texture_description *description, int dxt,
-	unsigned long levels)
+	uint32_t levels)
 {
 	BOOL volume = description->depth > 1;
-	unsigned long header_size = dxt == 7 ? 148 : 128, data = 0, level;
+	uint32_t header_size = dxt == 7 ? 148 : 128, data = 0, level;
 	const bgfx_memory_t *memory;
 	uint32_t *header;
 
 	for (level = 0; level < levels; level++)
 	{
-		unsigned long width = bg_level_dimension(description->width, level);
-		unsigned long height = bg_level_dimension(description->height, level);
-		unsigned long depth = volume ? bg_level_dimension(description->depth, level) : 1;
+		uint32_t width = bg_level_dimension(description->width, level);
+		uint32_t height = bg_level_dimension(description->height, level);
+		uint32_t depth = volume ? bg_level_dimension(description->depth, level) : 1;
 
 		/* (a compressed level in 4x4 blocks of 8 bytes, BC1's, or 16) */
 		data += dxt ? ((width + 3) / 4) * ((height + 3) / 4) * depth * (dxt == 1 ? 8 : 16) : width * height * depth * 4;
@@ -4070,7 +4070,7 @@ static void bg_texture_upload(struct bg_texture *entry, const unsigned char *bas
 	struct xgpu_texture_description *description = &entry->description;
 	BOOL unpacked = bg_texture_unpacked(description);
 	int dxt = description->compressed ? xgpu_texture_dxt(description) : 0;
-	unsigned long levels = description->levels ? description->levels : 1, level, face;
+	uint32_t levels = description->levels ? description->levels : 1, level, face;
 	BOOL volume = description->depth > 1;
 	BOOL bc7 = description->compressed && xgpu_texture_bc7(description);
 
@@ -4123,7 +4123,7 @@ static void bg_texture_upload(struct bg_texture *entry, const unsigned char *bas
 		if (!BGFX_HANDLE_IS_VALID(entry->texture))
 		{
 			if (!entry->retry_frame)
-				platform_log("bgfx: a %lux%lu texture cannot be made; tried again in a moment", description->width,
+				platform_log("bgfx: a %ux%u texture cannot be made; tried again in a moment", description->width,
 					description->height);
 			/* (uploaded again at the retry: bg_texture_get) */
 			entry->retry_frame = bg.frame + BG_RETRY_FRAMES;
@@ -4138,9 +4138,9 @@ static void bg_texture_upload(struct bg_texture *entry, const unsigned char *bas
 	for (face = 0; face < (description->cube_map ? 6UL : 1UL); face++)
 	for (level = 0; level < levels; level++)
 	{
-		unsigned long width = bg_level_dimension(description->width, level);
-		unsigned long height = bg_level_dimension(description->height, level);
-		unsigned long depth = volume ? bg_level_dimension(description->depth, level) : 1;
+		uint32_t width = bg_level_dimension(description->width, level);
+		uint32_t height = bg_level_dimension(description->height, level);
+		uint32_t depth = volume ? bg_level_dimension(description->depth, level) : 1;
 		const unsigned char *source = base + face * xgpu_texture_face_size(description) +
 			xgpu_texture_level_offset(description, level);
 		const bgfx_memory_t *memory;
@@ -4158,7 +4158,7 @@ static void bg_texture_upload(struct bg_texture *entry, const unsigned char *bas
 		else
 		{
 			memory = bgfx_alloc((uint32_t)(width * height * depth * 4));
-			if (!bg_texture_decode(description, level, source, palette, (unsigned long *)memory->data))
+			if (!bg_texture_decode(description, level, source, palette, (uint32_t *)memory->data))
 				memset(memory->data, 0, width * height * depth * 4);
 			if (unpacked)
 				bg_texture_channels(description, (unsigned int *)memory->data, width * height * depth);
@@ -4187,26 +4187,26 @@ struct bg_mcc_texture
 {
 	struct bg_mcc_texture *next;
 	const DWORD *resource;
-	unsigned long palette_hash;
+	uint32_t palette_hash;
 	struct bg_texture texture;
 };
 
 static struct bg_mcc_texture *bg_mcc_textures[BG_MCC_TEXTURE_BUCKETS];
 
-static unsigned long bg_mcc_bucket(const DWORD *resource)
+static uint32_t bg_mcc_bucket(const DWORD *resource)
 {
-	return (unsigned long)((((uintptr_t)resource >> 4) * 2654435761UL) % BG_MCC_TEXTURE_BUCKETS);
+	return (uint32_t)((((uintptr_t)resource >> 4) * 2654435761UL) % BG_MCC_TEXTURE_BUCKETS);
 }
 
 /* an MCC header's texture, as bg_texture_get's (override: its high-res HUD
 stand-in, or -1); -1 if resource is not an MCC texture's header */
 static int bg_mcc_texture_get(const DWORD *resource, const D3DCOLOR *palette,
-	struct xgpu_texture_description *description, bgfx_texture_handle_t *handle, BOOL *mipmapped, long *override)
+	struct xgpu_texture_description *description, bgfx_texture_handle_t *handle, BOOL *mipmapped, int32_t *override)
 {
 	struct xgpu_texture_description source;
 	const void *pixels;
-	unsigned long bytes, hash;
-	long hud_asset;
+	uint32_t bytes, hash;
+	int32_t hud_asset;
 	struct bg_mcc_texture *entry;
 
 	if (!xgpu_mcc_texture_source(resource, &source, &pixels, &bytes, &hud_asset))
@@ -4215,7 +4215,7 @@ static int bg_mcc_texture_get(const DWORD *resource, const D3DCOLOR *palette,
 	*override = -1;
 	if (hud_asset >= 0 && config_boolean("display.high_res_hud"))
 	{
-		unsigned long levels;
+		uint32_t levels;
 
 		if (hud_hires_override_texture(hud_asset, &levels))
 		{
@@ -4288,7 +4288,7 @@ static void bg_mcc_texture_forget(const DWORD *resource)
 /* a stage's texture (xgpu_texture_get's), uploaded again when its pages have
 been written; FALSE if it cannot be drawn yet */
 static BOOL bg_texture_get(const DWORD *resource, const D3DCOLOR *palette, struct xgpu_texture_description *description,
-	bgfx_texture_handle_t *handle, BOOL *mipmapped, long *override)
+	bgfx_texture_handle_t *handle, BOOL *mipmapped, int32_t *override)
 {
 	DWORD data = resource[1], format_word = resource[3], size_word = resource[4];
 	BOOL palettized = ((format_word & D3DFORMAT_FORMAT_MASK) >> D3DFORMAT_FORMAT_SHIFT) == 0x0b;
@@ -4296,13 +4296,13 @@ static BOOL bg_texture_get(const DWORD *resource, const D3DCOLOR *palette, struc
 	stage keeps the last one set, and hashing its 1 KB for every texture the
 	game binds was a third of the game thread's time on bgfx, game issue
 	#1802) */
-	unsigned long hash = palettized ? bg_palette_hash(palette) : 0;
-	unsigned long bucket = (unsigned long)(bg_hash(&data, sizeof(data), bg_hash(&format_word, sizeof(format_word),
+	uint32_t hash = palettized ? bg_palette_hash(palette) : 0;
+	uint32_t bucket = (uint32_t)(bg_hash(&data, sizeof(data), bg_hash(&format_word, sizeof(format_word),
 		bg_hash(&size_word, sizeof(size_word), 14695981039346656037ULL))) % BG_TEXTURE_BUCKETS);
 	struct bg_texture *entry;
-	unsigned long generation;
+	uint32_t generation;
 	/* (read before its pages are: a write after it is seen next time) */
-	unsigned long watch_serial = memory_watch_serial();
+	uint32_t watch_serial = memory_watch_serial();
 
 	*override = -1;
 	bg_texture_cache_trim();
@@ -4324,7 +4324,7 @@ static BOOL bg_texture_get(const DWORD *resource, const D3DCOLOR *palette, struc
 #ifdef HALO_64BIT
 		entry->address = (unsigned int)data | PLATFORM_CONTIGUOUS_BASE; /* an Xbox address */
 #else
-		entry->address = (unsigned long)PLATFORM_PHYSICAL_TO_VIRTUAL(data);
+		entry->address = (uint32_t)PLATFORM_PHYSICAL_TO_VIRTUAL(data);
 #endif
 		entry->size = xgpu_texture_face_size(&entry->description) * (entry->description.cube_map ? 6 : 1);
 		entry->next = bg.textures[bucket];
@@ -4359,7 +4359,7 @@ static BOOL bg_texture_get(const DWORD *resource, const D3DCOLOR *palette, struc
 		entry->override_settings = hud_hires_settings();
 		if (!palettized && !entry->description.cube_map && entry->description.depth == 1)
 		{
-			unsigned long levels;
+			uint32_t levels;
 
 			entry->override = hud_hires_override_find(entry->address, entry->description.width,
 				entry->description.height, entry->description.levels > 1 ?
@@ -4404,7 +4404,7 @@ not drawn with this frame let go (one drawn again is made again from its
 pixels) */
 static void bg_texture_cache_trim(void)
 {
-	unsigned long bucket, freed = 0;
+	uint32_t bucket, freed = 0;
 
 	if (!SDL_GetAtomicInt(&bg_textures_stale))
 		return;
@@ -4432,7 +4432,7 @@ static void bg_texture_cache_trim(void)
 		}
 	}
 	if (freed && bg_telemetry.on)
-		platform_log("bgfx telemetry: %lu textures of the last map let go", freed);
+		platform_log("bgfx telemetry: %u textures of the last map let go", freed);
 }
 
 /* flat: a 2D texture (not a cube or 3D one), the only kind given the
@@ -4476,7 +4476,7 @@ static uint32_t bg_sampler_flags(int stage, BOOL mipmapped, BOOL hires, BOOL fla
 	palette colors 0 to 2 for the other renderers) */
 	{
 		DWORD border = state[D3DTSS_BORDERCOLOR];
-		unsigned long luminance = ((border >> 16) & 0xff) + ((border >> 8) & 0xff) + (border & 0xff);
+		uint32_t luminance = ((border >> 16) & 0xff) + ((border >> 8) & 0xff) + (border & 0xff);
 
 		flags |= BGFX_SAMPLER_BORDER_COLOR((border >> 24) < 0x80 ? 0 : luminance >= 3 * 0x80 ? 2 : 1);
 	}
@@ -4533,7 +4533,7 @@ static void bg_bind_textures(struct nv2a_pixel_shader_key *key, float texture_sc
 	for (stage = 0; stage < D3DTSS_MAXSTAGES; stage++)
 	{
 		D3DBaseTexture *texture = device.textures[stage];
-		unsigned long mode = stage_texture_mode(stage);
+		uint32_t mode = stage_texture_mode(stage);
 		struct xgpu_texture_description description;
 		bgfx_texture_handle_t handle = bg.blank;
 		struct bg_target *target;
@@ -4568,7 +4568,7 @@ static void bg_bind_textures(struct nv2a_pixel_shader_key *key, float texture_sc
 		else
 		{
 			unsigned int name;
-			unsigned long levels = 1;
+			uint32_t levels = 1;
 
 #if defined(HALO_HALO2) && !defined(HALO_GL_ES)
 			/* (a Halo 3 level's texture drawn from its texture store, at
@@ -4602,7 +4602,7 @@ static void bg_bind_textures(struct nv2a_pixel_shader_key *key, float texture_sc
 			{
 				const D3DCOLOR *palette = device.palettes[stage] && device.palettes[stage]->Data ?
 					(const D3DCOLOR *)PLATFORM_PHYSICAL_TO_VIRTUAL(device.palettes[stage]->Data) : NULL;
-				long override;
+				int32_t override;
 				int mcc = bg_mcc_texture_get((const DWORD *)texture, palette, &description, &handle, &mipmapped,
 					&override);
 
@@ -4654,11 +4654,11 @@ static void bg_bind_textures(struct nv2a_pixel_shader_key *key, float texture_sc
 
 /* ---------- textures the port's own modules make (xgpu.h) */
 
-unsigned int xgpu_bgfx_texture_create(unsigned long width, unsigned long height, const unsigned char *rgba,
+unsigned int xgpu_bgfx_texture_create(uint32_t width, uint32_t height, const unsigned char *rgba,
 	BOOL mipmapped)
 {
 	bgfx_texture_handle_t handle;
-	unsigned long level_width = width, level_height = height;
+	uint32_t level_width = width, level_height = height;
 	unsigned char *level = NULL;
 	int mip = 0;
 
@@ -4674,8 +4674,8 @@ unsigned int xgpu_bgfx_texture_create(unsigned long width, unsigned long height,
 		bgfx_copy(rgba, (uint32_t)(width * height * 4)), UINT16_MAX);
 	while (mipmapped && (level_width > 1 || level_height > 1))
 	{
-		unsigned long next_width = level_width > 1 ? level_width / 2 : 1;
-		unsigned long next_height = level_height > 1 ? level_height / 2 : 1;
+		uint32_t next_width = level_width > 1 ? level_width / 2 : 1;
+		uint32_t next_height = level_height > 1 ? level_height / 2 : 1;
 		unsigned char *next = malloc(next_width * next_height * 4);
 
 		if (!next)
@@ -4692,7 +4692,7 @@ unsigned int xgpu_bgfx_texture_create(unsigned long width, unsigned long height,
 	return (unsigned int)handle.idx + 1;
 }
 
-void xgpu_bgfx_texture_rows(unsigned int name, unsigned long top, unsigned long width, unsigned long rows,
+void xgpu_bgfx_texture_rows(unsigned int name, uint32_t top, uint32_t width, uint32_t rows,
 	const unsigned char *rgba)
 {
 	if (bg.ready && name && rows)
@@ -4711,7 +4711,7 @@ void xgpu_bgfx_texture_delete(unsigned int name)
 static void bg_uniforms_update(float texture_scale[4][4])
 {
 	struct draw_uniforms *converted = &bg_uniforms;
-	unsigned long index;
+	uint32_t index;
 	int stage;
 
 	memcpy(converted->viewport_scale, device.viewport_scale, sizeof(converted->viewport_scale));
@@ -4786,7 +4786,7 @@ static void bg_uniforms_update(float texture_scale[4][4])
 (0, 0, 0, 1) as OpenGL's */
 static void bg_vertex_element(const struct vertex_element *element, const unsigned char *source, float *out)
 {
-	unsigned long count = 0, index;
+	uint32_t count = 0, index;
 
 	out[0] = out[1] = out[2] = 0.0f;
 	out[3] = 1.0f;
@@ -4857,7 +4857,7 @@ static uint64_t bg_topology(D3DPRIMITIVETYPE type)
 	}
 }
 
-static unsigned long bg_index_count(D3DPRIMITIVETYPE type, unsigned long count)
+static uint32_t bg_index_count(D3DPRIMITIVETYPE type, uint32_t count)
 {
 	switch (type)
 	{
@@ -4869,9 +4869,9 @@ static unsigned long bg_index_count(D3DPRIMITIVETYPE type, unsigned long count)
 	}
 }
 
-static void bg_indices(D3DPRIMITIVETYPE type, const WORD *source, unsigned long count, unsigned long rebase, WORD *out)
+static void bg_indices(D3DPRIMITIVETYPE type, const WORD *source, uint32_t count, uint32_t rebase, WORD *out)
 {
-	unsigned long index;
+	uint32_t index;
 
 #define BG_INDEX(i) ((WORD)((source ? source[i] : (i)) - rebase))
 	switch (type)
@@ -4909,7 +4909,7 @@ static void bg_indices(D3DPRIMITIVETYPE type, const WORD *source, unsigned long 
 /* the game's wireframe (rasterizer_wireframe: D3DRS_FILLMODE, OpenGL's
 glPolygonMode): the triangles' edges as lines, two indices each. (Lines are
 not culled: a culled triangle's edges still show, which OpenGL leaves out.) */
-static unsigned long bg_wire_triangles(D3DPRIMITIVETYPE type, unsigned long count)
+static uint32_t bg_wire_triangles(D3DPRIMITIVETYPE type, uint32_t count)
 {
 	switch (type)
 	{
@@ -4919,15 +4919,15 @@ static unsigned long bg_wire_triangles(D3DPRIMITIVETYPE type, unsigned long coun
 	}
 }
 
-static void bg_wire_indices(D3DPRIMITIVETYPE type, const WORD *source, unsigned long count, unsigned long rebase,
+static void bg_wire_indices(D3DPRIMITIVETYPE type, const WORD *source, uint32_t count, uint32_t rebase,
 	WORD *out)
 {
-	unsigned long triangle, triangles = bg_wire_triangles(type, count);
+	uint32_t triangle, triangles = bg_wire_triangles(type, count);
 
 #define BG_INDEX(i) ((WORD)((source ? source[i] : (i)) - rebase))
 	for (triangle = 0; triangle < triangles; triangle++)
 	{
-		unsigned long corners[3];
+		uint32_t corners[3];
 		int edge;
 
 		switch (type)
@@ -4958,8 +4958,8 @@ static void bg_wire_indices(D3DPRIMITIVETYPE type, const WORD *source, unsigned 
 }
 
 /* the indices a draw makes (bg_draw): its triangles' edges in wireframe */
-static void bg_draw_indices(D3DPRIMITIVETYPE type, BOOL wire, const WORD *source, unsigned long count,
-	unsigned long rebase, WORD *out)
+static void bg_draw_indices(D3DPRIMITIVETYPE type, BOOL wire, const WORD *source, uint32_t count,
+	uint32_t rebase, WORD *out)
 {
 	if (wire)
 		bg_wire_indices(type, source, count, rebase, out);
@@ -4981,10 +4981,10 @@ struct bg_vertex_entry
 	struct bg_vertex_entry *next;
 	const struct vertex_shader_object *declaration;
 	struct vertex_element elements[XGPU_VERTEX_ATTRIBUTE_COUNT];
-	unsigned long element_count;
+	uint32_t element_count;
 	/* each stream's first vertex (an Xbox address) and stride; 0 unused */
-	unsigned long address[16], stride[16];
-	unsigned long vertex_count;
+	uint32_t address[16], stride[16];
+	uint32_t vertex_count;
 	/* the current values standing for the registers the streams leave out */
 	unsigned short provided;
 	float attributes[XGPU_VERTEX_ATTRIBUTE_COUNT][4];
@@ -4992,11 +4992,11 @@ struct bg_vertex_entry
 	/* or, once the game has written it again, a buffer it is converted into
 	in place (BG_VERTEX_DYNAMIC_MAXIMUM) */
 	bgfx_dynamic_vertex_buffer_handle_t dynamic;
-	unsigned long generation;
+	uint32_t generation;
 	/* its streams' newest write generation, and the watch serial it was
 	found at (memory_watch_serial; 0 never) */
-	unsigned long watched_serial, watched_generation;
-	unsigned long used_frame, rewritten_frame, volatile_frame;
+	uint32_t watched_serial, watched_generation;
+	uint32_t used_frame, rewritten_frame, volatile_frame;
 	/* the time of its last draw, its draws (up to 2) and the times it was
 	written again (up to 2) */
 	double used_seconds;
@@ -5007,7 +5007,7 @@ struct bg_vertex_entry
 static unsigned short bg_vertex_provided(const struct vertex_shader_object *declaration)
 {
 	unsigned short provided = 0;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < declaration->element_count; index++)
 	{
@@ -5021,9 +5021,9 @@ static unsigned short bg_vertex_provided(const struct vertex_shader_object *decl
 }
 
 static void bg_vertices_convert(unsigned char *data, const struct vertex_shader_object *declaration,
-	unsigned long first, unsigned long vertex_count)
+	uint32_t first, uint32_t vertex_count)
 {
-	unsigned long vertex, index;
+	uint32_t vertex, index;
 
 	for (vertex = 0; vertex < vertex_count; vertex++)
 	{
@@ -5101,7 +5101,7 @@ static BOOL bg_vertex_entry_unused(const struct bg_vertex_entry *entry)
 /* drops the ranges not drawn from for a while (bg_present) */
 static void bg_vertex_cache_trim(void)
 {
-	unsigned long bucket;
+	uint32_t bucket;
 
 	for (bucket = 0; bucket < BG_VERTEX_BUCKETS; bucket++)
 	{
@@ -5128,7 +5128,7 @@ static void bg_vertex_cache_trim(void)
 its streams leave out */
 static BOOL bg_vertex_attributes_match(const struct bg_vertex_entry *entry, unsigned short provided)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < XGPU_VERTEX_ATTRIBUTE_COUNT; index++)
 	{
@@ -5148,12 +5148,12 @@ int render_enumerate_active(void);
 them: a vertex buffer, or a dynamic one in *dynamic_out; neither when they
 are to stream (outside the contiguous window, rewritten often, or no room) */
 static bgfx_vertex_buffer_handle_t bg_vertex_cache_get(const struct vertex_shader_object *declaration,
-	unsigned long first, unsigned long vertex_count, bgfx_dynamic_vertex_buffer_handle_t *dynamic_out)
+	uint32_t first, uint32_t vertex_count, bgfx_dynamic_vertex_buffer_handle_t *dynamic_out)
 {
 	bgfx_vertex_buffer_handle_t none = BGFX_INVALID_HANDLE;
-	unsigned long previous_use;
+	uint32_t previous_use;
 	BOOL to_dynamic = FALSE;
-	unsigned long address[16], stride[16], stream, index, hash, generation = 0, watch_serial;
+	uint32_t address[16], stride[16], stream, index, hash, generation = 0, watch_serial;
 	unsigned short provided = bg_vertex_provided(declaration);
 	struct bg_vertex_entry *entry;
 	const bgfx_memory_t *memory;
@@ -5164,7 +5164,7 @@ static bgfx_vertex_buffer_handle_t bg_vertex_cache_get(const struct vertex_shade
 	for (index = 0; index < declaration->element_count; index++)
 	{
 		const struct vertex_element *element = &declaration->elements[index];
-		unsigned long start;
+		uint32_t start;
 
 		stream = element->stream;
 		if (!device.streams[stream].data || element->type == D3DVSDT_NONE || address[stream])
@@ -5174,20 +5174,20 @@ static bgfx_vertex_buffer_handle_t bg_vertex_cache_get(const struct vertex_shade
 		if (!bg.vertex_keep_every && d3d8_dynamic_vertex_data(device.streams[stream].data))
 			return none;
 		stride[stream] = device.streams[stream].stride;
-		address[stream] = (unsigned long)XBOX_ADDRESS(PLATFORM_PHYSICAL_TO_VIRTUAL(device.streams[stream].data)) +
+		address[stream] = (uint32_t)XBOX_ADDRESS(PLATFORM_PHYSICAL_TO_VIRTUAL(device.streams[stream].data)) +
 			first * stride[stream];
 		start = address[stream] - PLATFORM_CONTIGUOUS_BASE;
 		if (address[stream] < PLATFORM_CONTIGUOUS_BASE ||
 			start + (stride[stream] ? stride[stream] * vertex_count : 64) > PLATFORM_CONTIGUOUS_SIZE)
 			return none;
 	}
-	hash = (unsigned long)(uintptr_t)declaration * 31 + vertex_count;
+	hash = (uint32_t)(uintptr_t)declaration * 31 + vertex_count;
 	for (stream = 0; stream < 16; stream++)
 		hash = hash * 33 + address[stream];
 	hash = (hash ^ (hash >> 13) ^ (hash >> 23)) % BG_VERTEX_BUCKETS;
 	{
 		struct bg_vertex_entry *least_used = NULL;
-		unsigned long variants = 0;
+		uint32_t variants = 0;
 
 		for (entry = bg.vertex_buckets[hash]; entry; entry = entry->next)
 		{
@@ -5261,7 +5261,7 @@ static bgfx_vertex_buffer_handle_t bg_vertex_cache_get(const struct vertex_shade
 		{
 			if (address[stream])
 			{
-				unsigned long newest = memory_watch_generation(address[stream],
+				uint32_t newest = memory_watch_generation(address[stream],
 					stride[stream] ? stride[stream] * vertex_count : 64);
 
 				if (newest > generation)
@@ -5328,8 +5328,8 @@ static bgfx_vertex_buffer_handle_t bg_vertex_cache_get(const struct vertex_shade
 	{
 		if (address[stream])
 		{
-			unsigned long size = stride[stream] ? stride[stream] * vertex_count : 64;
-			unsigned long newest;
+			uint32_t size = stride[stream] ? stride[stream] * vertex_count : 64;
+			uint32_t newest;
 
 			memory_watch_protect(address[stream], size);
 			newest = memory_watch_generation(address[stream], size);
@@ -5393,9 +5393,9 @@ static BOOL bg_enumerate_repeat(bgfx_program_handle_t program, uint64_t state, u
 	uint32_t back_stencil)
 {
 	static uint64_t *slots;
-	static unsigned long frame = ~0UL, used;
+	static uint32_t frame = ~0UL, used;
 	uint64_t key = state;
-	unsigned long index;
+	uint32_t index;
 
 	key = (key ^ ((uint64_t)program.idx << 48 ^ (uint64_t)bg.framebuffer.idx << 32)) * 1099511628211ULL;
 	key = (key ^ (stencil | (uint64_t)back_stencil << 32)) * 1099511628211ULL;
@@ -5408,7 +5408,7 @@ static BOOL bg_enumerate_repeat(bgfx_program_handle_t program, uint64_t state, u
 		memset(slots, 0, BG_ENUMERATE_SLOTS * sizeof(*slots));
 		used = 0;
 	}
-	for (index = (unsigned long)(key >> 17) % BG_ENUMERATE_SLOTS; slots[index]; index = (index + 1) % BG_ENUMERATE_SLOTS)
+	for (index = (uint32_t)(key >> 17) % BG_ENUMERATE_SLOTS; slots[index]; index = (index + 1) % BG_ENUMERATE_SLOTS)
 	{
 		if (slots[index] == key)
 			return TRUE;
@@ -5428,21 +5428,21 @@ its own, and the buffers stay that size a while), so without a ceiling a
 frame as dense as SPV3's b30 (game issue #1801) takes memory a phone or an
 old GPU doesn't have. Past it the draw is left out, as it was when the
 buffers were fixed. HALO_BGFX_TRANSIENT_CAP_MB sets it (2 to 4096) */
-static unsigned long bg_transient_cap(void)
+static uint32_t bg_transient_cap(void)
 {
-	static unsigned long cap;
+	static uint32_t cap;
 
 	if (!cap)
 	{
 #ifdef HALO_ANDROID
-		unsigned long mb = 128;
+		uint32_t mb = 128;
 #else
-		unsigned long mb = 256;
+		uint32_t mb = 256;
 #endif
 		const char *text = getenv("HALO_BGFX_TRANSIENT_CAP_MB");
 
 		if (text && atoi(text) >= 2 && atoi(text) <= 4096)
-			mb = (unsigned long)atoi(text);
+			mb = (uint32_t)atoi(text);
 		cap = mb << 20;
 	}
 	return cap;
@@ -5451,9 +5451,9 @@ static unsigned long bg_transient_cap(void)
 /* whether a draw of the pass through every shader leaves the frame that is
 shown half of the uniform space and of the transient buffers there were
 when the pass started */
-static BOOL bg_enumerate_room(unsigned long uniform_bytes, unsigned long vertices, unsigned long indices)
+static BOOL bg_enumerate_room(uint32_t uniform_bytes, uint32_t vertices, uint32_t indices)
 {
-	static unsigned long frame = ~0UL;
+	static uint32_t frame = ~0UL;
 	static uint32_t vertices_at_start, indices_at_start;
 
 	if (frame != bg.frame)
@@ -5520,7 +5520,7 @@ static void bg_lighting_update(unsigned int plasma_mask)
 		struct xgpu_texture_description description;
 		bgfx_texture_handle_t handle = BGFX_INVALID_HANDLE;
 		BOOL mipmapped = FALSE;
-		long override = -1;
+		int32_t override = -1;
 
 		if (resource && bg_texture_get(resource, NULL, &description, &handle, &mipmapped, &override) &&
 			override < 0 && BGFX_HANDLE_IS_VALID(handle) && description.depth > 1)
@@ -5571,7 +5571,7 @@ static unsigned char bg_opensauce_model_prepare(void)
 		struct xgpu_texture_description description;
 		bgfx_texture_handle_t handle = BGFX_INVALID_HANDLE;
 		BOOL mipmapped = FALSE;
-		long override = -1;
+		int32_t override = -1;
 		const D3DCOLOR *palette;
 
 		bg_opensauce_textures.handle[texture] = bg.blank;
@@ -5631,7 +5631,7 @@ static unsigned char bg_opensauce_lightmap_prepare(void)
 		struct xgpu_texture_description description;
 		bgfx_texture_handle_t handle = BGFX_INVALID_HANDLE;
 		BOOL mipmapped = FALSE;
-		long override = -1;
+		int32_t override = -1;
 
 		bg_opensauce_textures.handle[texture] = bg.blank;
 		bg_opensauce_textures.flags[texture] = BGFX_SAMPLER_MIP_POINT;
@@ -5752,7 +5752,7 @@ static struct bg_program *bg_draw_program(struct vertex_shader_object *program, 
 		entry = bg_form_program(program, immediate, lit, TRUE, key, flags, &failed);
 		if (failed)
 		{
-			platform_log("bgfx: vertex shader %lu cannot be drawn with the Light effects here (refer to the shader "
+			platform_log("bgfx: vertex shader %u cannot be drawn with the Light effects here (refer to the shader "
 				"log above): drawn without them", program->id);
 			program->plasma_lighting_failed = TRUE;
 		}
@@ -5769,7 +5769,7 @@ static struct bg_program *bg_draw_program(struct vertex_shader_object *program, 
 		entry = bg_form_program(program, immediate, TRUE, FALSE, key, flags, &failed);
 		if (failed)
 		{
-			platform_log("bgfx: vertex shader %lu cannot be lit for each pixel here (refer to the shader log above): "
+			platform_log("bgfx: vertex shader %u cannot be lit for each pixel here (refer to the shader log above): "
 				"lit for each vertex", program->id);
 			program->lighting_failed = TRUE;
 		}
@@ -5791,7 +5791,7 @@ yet (still on a compiler thread: shown once made) */
 static struct
 {
 	Uint64 pairs[BG_SKIPPED_SLOTS];
-	unsigned long count;
+	uint32_t count;
 } bg_skipped;
 
 static void bg_shader_skipped(struct vertex_shader_object *program, BOOL immediate,
@@ -5799,7 +5799,7 @@ static void bg_shader_skipped(struct vertex_shader_object *program, BOOL immedia
 {
 	struct bg_shader *vertex, *fragment;
 	Uint64 pair;
-	unsigned long slot, probe;
+	uint32_t slot, probe;
 
 	if (!debug_settings.statistics)
 		return;
@@ -5807,7 +5807,7 @@ static void bg_shader_skipped(struct vertex_shader_object *program, BOOL immedia
 	vertex = bg_vertex_shader_entry(program, immediate, FALSE, FALSE);
 	fragment = bg_fragment_shader_entry(key, flags);
 	pair = (vertex->hash * 31 + fragment->hash) * 2 + (failed ? 1 : 0);
-	slot = (unsigned long)(pair % BG_SKIPPED_SLOTS);
+	slot = (uint32_t)(pair % BG_SKIPPED_SLOTS);
 	for (probe = 0; probe < BG_SKIPPED_SLOTS; probe++, slot = (slot + 1) % BG_SKIPPED_SLOTS)
 	{
 		if (bg_skipped.pairs[slot] == pair)
@@ -5823,7 +5823,7 @@ static void bg_shader_skipped(struct vertex_shader_object *program, BOOL immedia
 	}
 	bg_skipped.pairs[slot] = pair;
 	bg_skipped.count++;
-	platform_log("bgfx: skipped shader: vertex shader %lu (%016llx) with pixel shader %016llx: %s",
+	platform_log("bgfx: skipped shader: vertex shader %u (%016llx) with pixel shader %016llx: %s",
 		program->id, (unsigned long long)vertex->hash, (unsigned long long)fragment->hash,
 		!failed ? "not made yet" : vertex->failed ? "the vertex shader failed" :
 		fragment->failed ? "the pixel shader failed" : "their program failed");
@@ -5832,20 +5832,20 @@ static void bg_shader_skipped(struct vertex_shader_object *program, BOOL immedia
 #ifdef HALO_SHADER_PREP
 /* the kinds of the targets bound (bg_bind_targets), as the pipelines' list
 has them: the color target's, and the depth buffer's four bits up */
-static unsigned long bg_target_kinds(void)
+static uint32_t bg_target_kinds(void)
 {
 	return (bg.target_color ? bg.target_color->kind : _bg_target_none) |
-		(unsigned long)(bg.target_depth ? bg.target_depth->kind : _bg_target_none) << 4;
+		(uint32_t)(bg.target_depth ? bg.target_depth->kind : _bg_target_none) << 4;
 }
 
 /* a draw's pipeline into the map's list (d3d8_shader_prep.inl), the first
 time the map draws its program with it: each program remembers the last
 few it has put there, and the list's writer drops the rest it has had */
 static void bg_pipeline_note(struct bg_program *entry, struct vertex_shader_object *program, BOOL immediate,
-	const struct nv2a_pixel_shader_key *key, BOOL plasma, BOOL depth_bias, unsigned long packed_mask, uint64_t state,
+	const struct nv2a_pixel_shader_key *key, BOOL plasma, BOOL depth_bias, uint32_t packed_mask, uint64_t state,
 	uint32_t stencil, uint32_t back_stencil)
 {
-	unsigned long target = bg_target_kinds();
+	uint32_t target = bg_target_kinds();
 	uint64_t pipeline_stencil = stencil | (uint64_t)back_stencil << 32, seen;
 	unsigned char index;
 
@@ -5882,7 +5882,7 @@ own (a view has one frame buffer a frame, whatever is set last) */
 /* a frame buffer of these kinds of target (bg_target_kinds) as this
 machine's settings make them: their formats and samples, and the depth
 buffer's readability (bg_target_get) */
-static bgfx_frame_buffer_handle_t bg_warm_frame_buffer(unsigned long kinds, int *samples_out)
+static bgfx_frame_buffer_handle_t bg_warm_frame_buffer(uint32_t kinds, int *samples_out)
 {
 	static struct
 	{
@@ -5891,7 +5891,7 @@ static bgfx_frame_buffer_handle_t bg_warm_frame_buffer(unsigned long kinds, int 
 		int samples;
 		BOOL wide, readable, made;
 	} buffers[4][4];
-	unsigned long color = kinds & 0xf, depth = (kinds >> 4) & 0xf;
+	uint32_t color = kinds & 0xf, depth = (kinds >> 4) & 0xf;
 	int samples;
 	BOOL wide, readable;
 
@@ -5953,12 +5953,12 @@ target's kinds, of a triangle with no area, which makes the pipeline and
 draws nothing. 1 if drawn, 0 if there is no room left this frame, -1 if
 it can't be (a kind of target this machine does not make, no program) */
 static int bg_pipeline_warm(struct bg_shader *vertex, struct bg_shader *fragment,
-	const struct nv2a_pixel_shader_key *key, BOOL plasma, uint64_t state, uint64_t stencil, unsigned long kinds)
+	const struct nv2a_pixel_shader_key *key, BOOL plasma, uint64_t state, uint64_t stencil, uint32_t kinds)
 {
 	bgfx_program_handle_t program = bg_program_get(vertex, fragment);
 	bgfx_frame_buffer_handle_t frame_buffer;
 	bgfx_transient_vertex_buffer_t vertices;
-	unsigned long uniform_bytes = ((vertex->uniform_size + 255) & ~255UL) + ((fragment->uniform_size + 255) & ~255UL);
+	uint32_t uniform_bytes = ((vertex->uniform_size + 255) & ~255UL) + ((fragment->uniform_size + 255) & ~255UL);
 	bgfx_view_id_t view;
 	int samples, stage;
 
@@ -6085,7 +6085,7 @@ static struct draw_hash_frame bg_rd_frame = { DRAW_HASH_SEED, 0, 0, 0 };
 /* (d3d8_draw_hash.inl's) */
 static uint64_t draw_hash_texture_pixels(const D3DBaseTexture *texture);
 unsigned char game_time_initialized(void);
-long game_time_get(void);
+int32_t game_time_get(void);
 
 /* HALO_RD_HASH_FAULT (tools/test_rd_hash.py): one part of the lowering made
 wrong on purpose, which the rd_ hash must show and the draw hash must not.
@@ -6131,11 +6131,11 @@ own vertices in frame memory hash the same. Nothing in it is a look's or the
 window's: no translated shader, no target pixels, no samples or room above
 white */
 static void bg_rd_hash_draw(D3DPRIMITIVETYPE type, const struct vertex_shader_object *program,
-	const struct vertex_shader_object *declaration, BOOL immediate, unsigned long first, unsigned long vertex_count,
-	const WORD *indices, unsigned long index_count)
+	const struct vertex_shader_object *declaration, BOOL immediate, uint32_t first, uint32_t vertex_count,
+	const WORD *indices, uint32_t index_count)
 {
 	static unsigned char *canonical;
-	static unsigned long canonical_count;
+	static uint32_t canonical_count;
 	struct rd_lower_input input;
 	struct rd_pixel_variant variant;
 	struct rd_pipeline_key key;
@@ -6231,9 +6231,9 @@ static void bg_rd_hash_draw(D3DPRIMITIVETYPE type, const struct vertex_shader_ob
 /* the frame's line (bg_present) */
 static void bg_rd_hash_present(void)
 {
-	long tick = game_time_initialized() ? game_time_get() : -1;
+	int32_t tick = game_time_initialized() ? game_time_get() : -1;
 
-	platform_log("rd hash: frame %lu tick %ld draws %lu clears %lu stream %016llx set %016llx", device.frame, tick,
+	platform_log("rd hash: frame %u tick %d draws %u clears %u stream %016llx set %016llx", device.frame, tick,
 		bg_rd_frame.draws, bg_rd_frame.clears, (unsigned long long)bg_rd_frame.stream,
 		(unsigned long long)bg_rd_frame.set);
 	draw_hash_frame_begin(&bg_rd_frame);
@@ -6489,8 +6489,8 @@ static void bg_h2_uniforms_set(void)
 }
 #endif
 
-static void bg_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, unsigned long vertex_count,
-	const WORD *indices, unsigned long index_count, unsigned long rebase)
+static void bg_draw(D3DPRIMITIVETYPE type, BOOL immediate, uint32_t first, uint32_t vertex_count,
+	const WORD *indices, uint32_t index_count, uint32_t rebase)
 {
 	struct vertex_shader_object *program = current_program();
 	struct vertex_shader_object *declaration = device.vertex_shader;
@@ -6505,7 +6505,7 @@ static void bg_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 	bgfx_index_buffer_handle_t own_indices = BGFX_INVALID_HANDLE;
 	float texture_scale[4][4];
 	unsigned short rect[4];
-	unsigned long generated, uniform_bytes, transient_need;
+	uint32_t generated, uniform_bytes, transient_need;
 	uint32_t stencil, back_stencil, rgba, constants[2];
 	uint64_t state, passes[2];
 	BOOL two_passes = FALSE;
@@ -6704,13 +6704,13 @@ static void bg_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 	/* a frame past the ceiling on its transient bytes: the draw is left out
 	(bg_transient_cap) */
 	transient_need = (BGFX_HANDLE_IS_VALID(cached) || BGFX_HANDLE_IS_VALID(cached_dynamic) ? 0 :
-		(unsigned long)vertex_count * BG_VERTEX_BYTES) + generated * sizeof(WORD);
+		(uint32_t)vertex_count * BG_VERTEX_BYTES) + generated * sizeof(WORD);
 	if (bg.transient_bytes + transient_need > bg_transient_cap())
 	{
 		static BOOL capped;
 
 		if (!capped)
-			platform_log("bgfx: a frame passed %lu MB of transient vertices and indices (HALO_BGFX_TRANSIENT_CAP_MB); "
+			platform_log("bgfx: a frame passed %u MB of transient vertices and indices (HALO_BGFX_TRANSIENT_CAP_MB); "
 				"its draws past it are left out", bg_transient_cap() >> 20);
 		capped = TRUE;
 		starved = past_cap = TRUE;
@@ -6721,7 +6721,7 @@ static void bg_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 
 		if (!grown)
 			platform_log("bgfx: a frame needs more than 64 MB of transient vertices and indices; the buffers grow "
-				"(up to %lu MB)", bg_transient_cap() >> 20);
+				"(up to %u MB)", bg_transient_cap() >> 20);
 		grown = TRUE;
 	}
 	/* a frame whose transient vertices or indices ran out (a map as dense
@@ -6898,14 +6898,14 @@ static void bg_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 	bg.drawn++;
 }
 
-static void bg_draw_vertices(D3DPRIMITIVETYPE type, unsigned long start, unsigned long count)
+static void bg_draw_vertices(D3DPRIMITIVETYPE type, uint32_t start, uint32_t count)
 {
 	bg_draw(type, FALSE, start, count, NULL, 0, 0);
 }
 
-static void bg_draw_indexed(D3DPRIMITIVETYPE type, unsigned long count, const WORD *indices)
+static void bg_draw_indexed(D3DPRIMITIVETYPE type, uint32_t count, const WORD *indices)
 {
-	unsigned long minimum = 0xffff, maximum = 0, index;
+	uint32_t minimum = 0xffff, maximum = 0, index;
 
 	if (!count || !indices)
 		return;
@@ -6921,7 +6921,7 @@ static void bg_draw_indexed(D3DPRIMITIVETYPE type, unsigned long count, const WO
 	bg_draw(type, FALSE, device.base_vertex_index + minimum, maximum - minimum + 1, indices, count, minimum);
 }
 
-static void bg_draw_immediate(D3DPRIMITIVETYPE type, unsigned long count)
+static void bg_draw_immediate(D3DPRIMITIVETYPE type, uint32_t count)
 {
 	bg_draw(type, TRUE, 0, count, NULL, 0, 0);
 }
@@ -7058,7 +7058,7 @@ static void bg_visibility_begin(void)
 
 /* number: the test's (D3DDevice_EndVisibilityTest); FALSE when no test
 was running */
-static BOOL bg_visibility_end(DWORD index, unsigned long number)
+static BOOL bg_visibility_end(DWORD index, uint32_t number)
 {
 	unsigned char count;
 
@@ -7091,10 +7091,10 @@ static BOOL bg_visibility_end(DWORD index, unsigned long number)
 results (bgfx's results are a query's latest, this test's once the GPU has
 finished its frame, which bgfx reads that many frames later); until then,
 the slot's earlier count. number: the test the count is of (0: none yet) */
-static UINT bg_visibility_result(DWORD index, unsigned long *number)
+static UINT bg_visibility_result(DWORD index, uint32_t *number)
 {
 	int test, done = -1;
-	unsigned long query;
+	uint32_t query;
 
 	index %= VISIBILITY_TEST_SLOTS;
 	*number = bg.tests[index].known_number;
@@ -7288,11 +7288,11 @@ the log says once */
 extern int bgfx_vsync_relaxed;
 extern int bgfx_max_anisotropy;
 
-static unsigned long bg_reset_flags(void)
+static uint32_t bg_reset_flags(void)
 {
 	int present = platform_present_mode();
-	unsigned long flags = present != PLATFORM_PRESENT_IMMEDIATE ? BGFX_RESET_VSYNC : BGFX_RESET_NONE;
-	long value = config_integer("display.anisotropic_filtering");
+	uint32_t flags = present != PLATFORM_PRESENT_IMMEDIATE ? BGFX_RESET_VSYNC : BGFX_RESET_NONE;
+	int32_t value = config_integer("display.anisotropic_filtering");
 
 	/* (as the OpenGL path's forced_anisotropy: a mode's own default when the
 	setting is not chosen - Halo 3 mode's 16 - and Halo 2 mode's floor while
@@ -7394,7 +7394,7 @@ static void bg_native_window_old_check(void)
 static void bg_window_update(void)
 {
 	int width = 0, height = 0;
-	unsigned long flags = bg_reset_flags();
+	uint32_t flags = bg_reset_flags();
 	BOOL hdr10 = bg_hdr10_wanted();
 
 #ifdef HALO_ANDROID
@@ -7496,7 +7496,7 @@ back buffer's pixels: x, y, width, height; FALSE if it has none */
 static BOOL bg_window_rect(const struct bg_target *back_buffer, short x0, short y0, short x1, short y1,
 	unsigned short rect[4])
 {
-	long px0, py0, px1, py1;
+	int32_t px0, py0, px1, py1;
 
 	px0 = scaled_pixel((float)x0, back_buffer->scale[0]);
 	py0 = scaled_pixel((float)y0, back_buffer->scale[1]);
@@ -7504,8 +7504,8 @@ static BOOL bg_window_rect(const struct bg_target *back_buffer, short x0, short 
 	py1 = scaled_pixel((float)y1, back_buffer->scale[1]);
 	px0 = px0 < 0 ? 0 : px0;
 	py0 = py0 < 0 ? 0 : py0;
-	px1 = px1 > (long)back_buffer->pixel_width ? (long)back_buffer->pixel_width : px1;
-	py1 = py1 > (long)back_buffer->pixel_height ? (long)back_buffer->pixel_height : py1;
+	px1 = px1 > (int32_t)back_buffer->pixel_width ? (int32_t)back_buffer->pixel_width : px1;
+	py1 = py1 > (int32_t)back_buffer->pixel_height ? (int32_t)back_buffer->pixel_height : py1;
 	if (px1 <= px0 || py1 <= py0)
 		return FALSE;
 	rect[0] = (unsigned short)px0;
@@ -7702,7 +7702,7 @@ static void bg_hdr_probe_read(void)
 	bg.hdr_float_black = TRUE;
 	/* (d3d8_gl.c's hdr_read reads the settings again, and finds no HDR
 	targets: bg_hdr_targets) */
-	hdr.read_at = (unsigned long)-1;
+	hdr.read_at = (uint32_t)-1;
 	platform_log("bgfx: HDR check: the 3D view drew black%s with HDR's RGBA16F back buffer, so HDR is off for this "
 		"start", bg.hdr_msaa_black ? " without multisampling too" : "");
 }
@@ -7902,9 +7902,9 @@ static const char bg_glow_combine_fragment_source[] =
 	"}\n";
 
 /* a level's size, from the back buffer's */
-static void bg_glow_level_size(unsigned long width, unsigned long height, int level, uint16_t size[2])
+static void bg_glow_level_size(uint32_t width, uint32_t height, int level, uint16_t size[2])
 {
-	unsigned long level_width = width >> (level + 1), level_height = height >> (level + 1);
+	uint32_t level_width = width >> (level + 1), level_height = height >> (level + 1);
 
 	size[0] = (uint16_t)(level_width > 1 ? level_width : 1);
 	size[1] = (uint16_t)(level_height > 1 ? level_height : 1);
@@ -7934,7 +7934,7 @@ format (its copy: bgfx's blit copies between one format only); FALSE if
 they cannot be made. Any one missing frees them all, so no pass draws into
 an invalid handle (an invalid framebuffer is the back buffer to bgfx), and
 they are tried again only when the back buffer's size or format changes */
-static BOOL bg_glow_textures(unsigned long width, unsigned long height, BOOL wide)
+static BOOL bg_glow_textures(uint32_t width, uint32_t height, BOOL wide)
 {
 	int level;
 	BOOL same;
@@ -8179,7 +8179,7 @@ static char *bg_anti_alias_text(int pass)
 	};
 	struct xgpu_text text = { 0 };
 	char *source = xgpu_post_anti_alias_source(pass, bg_vulkan ? bg_smaa_vulkan_language : NULL);
-	unsigned long index;
+	uint32_t index;
 
 	if (!source)
 		return NULL;
@@ -8214,7 +8214,7 @@ static bgfx_program_handle_t bg_anti_alias_program(int pass)
 /* SMAA's lookup texture (xgpu_post_smaa_lookup), or an invalid handle */
 static bgfx_texture_handle_t bg_anti_alias_lookup(BOOL search)
 {
-	unsigned long width, height, texel_size;
+	uint32_t width, height, texel_size;
 	unsigned char *texels = xgpu_post_smaa_lookup(search, &width, &height, &texel_size);
 	bgfx_texture_handle_t texture = BGFX_INVALID_HANDLE;
 
@@ -8460,7 +8460,7 @@ it fills */
 static void bg_blit(unsigned short view, int letterbox[4])
 {
 	struct bg_target *back_buffer = bg_target_get(&device.back_buffer);
-	unsigned long width = (unsigned long)bg.window_width, height;
+	uint32_t width = (uint32_t)bg.window_width, height;
 	float x0, y0;
 
 	bgfx_set_view_mode(view, BGFX_VIEW_MODE_SEQUENTIAL);
@@ -8470,11 +8470,11 @@ static void bg_blit(unsigned short view, int letterbox[4])
 	bgfx_touch(view);
 	if (!back_buffer || !BGFX_HANDLE_IS_VALID(bg.blit) || !BGFX_HANDLE_IS_VALID(bg.present_quad))
 		return;
-	height = (unsigned long)((unsigned long long)bg.window_width * back_buffer->pixel_height / back_buffer->pixel_width);
-	if (height > (unsigned long)bg.window_height)
+	height = (uint32_t)((unsigned long long)bg.window_width * back_buffer->pixel_height / back_buffer->pixel_width);
+	if (height > (uint32_t)bg.window_height)
 	{
-		height = (unsigned long)bg.window_height;
-		width = (unsigned long)((unsigned long long)bg.window_height * back_buffer->pixel_width / back_buffer->pixel_height);
+		height = (uint32_t)bg.window_height;
+		width = (uint32_t)((unsigned long long)bg.window_height * back_buffer->pixel_width / back_buffer->pixel_height);
 	}
 	letterbox[0] = (int)(bg.window_width - (int)width) / 2;
 	letterbox[1] = (int)(bg.window_height - (int)height) / 2;
@@ -8521,12 +8521,12 @@ it at its own shape, centered, black around it. Without it, bgfx showed a
 black loading screen with its sounds playing (game issue #2614). Two views
 of their own: the back buffer cleared, then the picture drawn into its
 rectangle; the game's next draw starts another (bg_view_set) */
-static void bg_draw_picture(const unsigned char *rgba, long width, long height)
+static void bg_draw_picture(const unsigned char *rgba, int32_t width, int32_t height)
 {
 	struct bg_target *back_buffer = bg_target_get(&device.back_buffer);
 	bgfx_frame_buffer_handle_t framebuffer;
 	unsigned short rect[4];
-	long fit_width, fit_height;
+	int32_t fit_width, fit_height;
 
 	if (!back_buffer || !BGFX_HANDLE_IS_VALID(back_buffer->texture) || !BGFX_HANDLE_IS_VALID(bg.copy) ||
 		!BGFX_HANDLE_IS_VALID(bg.full_quad) || width > 4096 || height > 4096)
@@ -8562,17 +8562,17 @@ static void bg_draw_picture(const unsigned char *rgba, long width, long height)
 	bgfx_touch(bg.view);
 	bg.view_used = TRUE;
 	/* (the picture, kept to its shape) */
-	fit_width = (long)back_buffer->pixel_width;
-	fit_height = (long)((long long)back_buffer->pixel_width * height / width);
-	if (fit_height > (long)back_buffer->pixel_height)
+	fit_width = (int32_t)back_buffer->pixel_width;
+	fit_height = (int32_t)((long long)back_buffer->pixel_width * height / width);
+	if (fit_height > (int32_t)back_buffer->pixel_height)
 	{
-		fit_height = (long)back_buffer->pixel_height;
-		fit_width = (long)((long long)back_buffer->pixel_height * width / height);
+		fit_height = (int32_t)back_buffer->pixel_height;
+		fit_width = (int32_t)((long long)back_buffer->pixel_height * width / height);
 	}
 	if (fit_width <= 0 || fit_height <= 0)
 		return;
-	rect[0] = (unsigned short)(((long)back_buffer->pixel_width - fit_width) / 2);
-	rect[1] = (unsigned short)(((long)back_buffer->pixel_height - fit_height) / 2);
+	rect[0] = (unsigned short)(((int32_t)back_buffer->pixel_width - fit_width) / 2);
+	rect[1] = (unsigned short)(((int32_t)back_buffer->pixel_height - fit_height) / 2);
 	rect[2] = (unsigned short)fit_width;
 	rect[3] = (unsigned short)fit_height;
 	bg_view_set(framebuffer, rect, TRUE);
@@ -8793,7 +8793,7 @@ static BOOL bg_overlay_prepare(int atlas_size, const unsigned char *icons, int i
 	}
 	for (index = 0; index < icon_count && icons; index++)
 	{
-		unsigned long width = (unsigned long)icon_size, height = (unsigned long)icon_size;
+		uint32_t width = (uint32_t)icon_size, height = (uint32_t)icon_size;
 		unsigned char *level = malloc(width * height * 4);
 		int mip = 0;
 
@@ -8903,7 +8903,7 @@ int xgpu_bgfx_overlay_draw(const void *vertices, int count, int vertex_bytes, co
 	the icons have) */
 	if (medals && !bg.overlay_medals_ready && medals_width > 0 && medals_height > 0)
 	{
-		unsigned long width = (unsigned long)medals_width, height = (unsigned long)medals_height;
+		uint32_t width = (uint32_t)medals_width, height = (uint32_t)medals_height;
 		unsigned char *level = malloc(width * height * 4);
 		int mip = 0;
 
@@ -9226,7 +9226,7 @@ counts as steady (bg_steady). Three of them: the game's frames
 screen's while its window is shown (xgpu_bgfx_launcher_frame) */
 struct bg_steady_stretch
 {
-	unsigned long frames;
+	uint32_t frames;
 	double since;
 };
 
@@ -9534,7 +9534,7 @@ made this frame, how many it had the cache folder's data for, and how many
 it wrote there); in bgfx_frame is the frame's submit, drawing and present */
 static void bg_frame_account(char *text, size_t size)
 {
-	snprintf(text, size, "; bgfx: %lu shaders translated %.1f ms, %lu from disk %.1f ms, %lu programs, "
+	snprintf(text, size, "; bgfx: %u shaders translated %.1f ms, %u from disk %.1f ms, %u programs, "
 		"%u pipelines %.1f ms (%u from the cache folder, %u written), Metal %u libraries %.1f ms; "
 		"vertices converted %.1f ms; in bgfx_frame %.1f ms",
 		bg.account.translated, bg.account.translate_seconds * 1000.0, bg.account.loaded,
@@ -9579,7 +9579,7 @@ static int bg_window_waits;
 #define BG_WINDOW_RECHECK 30.0
 /* when the window was paced, and config_changes() then */
 static double bg_window_paced_at;
-static unsigned long bg_window_paced_changes;
+static uint32_t bg_window_paced_changes;
 #endif
 
 /* the display's frame interval, in seconds: the refresh rate every
@@ -9707,8 +9707,8 @@ draws): the picture's part copied out, its rows from the top */
 static void bg_shot_taken(uint32_t width, uint32_t height, uint32_t pitch, bgfx_texture_format_t format,
 	const void *data, bool flip)
 {
-	long x = bg.shot_crop[0], y = bg.shot_crop[1], crop_width = bg.shot_crop[2], crop_height = bg.shot_crop[3];
-	long row;
+	int32_t x = bg.shot_crop[0], y = bg.shot_crop[1], crop_width = bg.shot_crop[2], crop_height = bg.shot_crop[3];
+	int32_t row;
 	unsigned char *pixels;
 
 	if (!bg.shot_pending || bg.shot_pixels)
@@ -9719,20 +9719,20 @@ static void bg_shot_taken(uint32_t width, uint32_t height, uint32_t pitch, bgfx_
 		return;
 	}
 	/* (the window may have changed size since the ask) */
-	if (x < 0 || y < 0 || x + crop_width > (long)width || y + crop_height > (long)height)
+	if (x < 0 || y < 0 || x + crop_width > (int32_t)width || y + crop_height > (int32_t)height)
 	{
 		x = y = 0;
-		crop_width = (long)width;
-		crop_height = (long)height;
+		crop_width = (int32_t)width;
+		crop_height = (int32_t)height;
 	}
 	pixels = malloc((size_t)crop_width * (size_t)crop_height * 4);
 	if (!pixels)
 		return;
 	for (row = 0; row < crop_height; row++)
 	{
-		long source = flip ? (long)height - 1 - (y + row) : y + row;
+		int32_t source = flip ? (int32_t)height - 1 - (y + row) : y + row;
 
-		memcpy(pixels + row * crop_width * 4, (const unsigned char *)data + source * (long)pitch + x * 4,
+		memcpy(pixels + row * crop_width * 4, (const unsigned char *)data + source * (int32_t)pitch + x * 4,
 			(size_t)crop_width * 4);
 	}
 	bg.shot_pixels = pixels;
@@ -9748,7 +9748,7 @@ read, 2 lent) */
 static void bg_clip_start(void)
 {
 	struct bg_target *back_buffer = bg_target_get(&device.back_buffer);
-	long width, height;
+	int32_t width, height;
 	double time;
 	int index;
 
@@ -9757,7 +9757,7 @@ static void bg_clip_start(void)
 		if (bg.clip[index].state == 2 && __atomic_load_n(&bg.clip[index].released, __ATOMIC_ACQUIRE))
 			bg.clip[index].state = 0;
 	}
-	if (!back_buffer || !capture_clip_frame_due((long)back_buffer->pixel_width, (long)back_buffer->pixel_height,
+	if (!back_buffer || !capture_clip_frame_due((int32_t)back_buffer->pixel_width, (int32_t)back_buffer->pixel_height,
 		&width, &height, &time))
 	{
 		return;
@@ -9802,8 +9802,8 @@ static void bg_clip_finish(uint32_t frame_number)
 		}
 		if (oldest < 0 || frame_number < bg.clip[oldest].ready)
 			return;
-		bg.clip[oldest].state = capture_clip_frame_lend(bg.clip[oldest].pixels, (long)bg.clip[oldest].width,
-			(long)bg.clip[oldest].height, (long)bg.clip[oldest].width * 4, TRUE, bg.clip[oldest].time,
+		bg.clip[oldest].state = capture_clip_frame_lend(bg.clip[oldest].pixels, (int32_t)bg.clip[oldest].width,
+			(int32_t)bg.clip[oldest].height, (int32_t)bg.clip[oldest].width * 4, TRUE, bg.clip[oldest].time,
 			&bg.clip[oldest].released) ? 2 : 0;
 	}
 }
@@ -9873,7 +9873,7 @@ static void bg_telemetry_start(int width, int height)
 	platform_log("bgfx telemetry: renderer bgfx %s on %s (vendor %04x, device %04x), driver %s",
 		bgfx_get_renderer_name(bgfx_get_renderer_type()), *bgfx_gpu_name ? bgfx_gpu_name : "an unnamed GPU",
 		(unsigned)caps->vendorId, (unsigned)caps->deviceId, driver);
-	platform_log("bgfx telemetry: window %dx%d pixels, %s, display %.2f Hz; present %s, display.max_fps %ld, "
+	platform_log("bgfx telemetry: window %dx%d pixels, %s, display %.2f Hz; present %s, display.max_fps %d, "
 		"smooth motion %s", width, height, mode, (double)platform_display_refresh_rate(),
 		present == PLATFORM_PRESENT_IMMEDIATE ? "immediate (V-Sync off)" :
 		present == PLATFORM_PRESENT_ADAPTIVE ? "adaptive (V-Sync, late frames at once)" : "V-Sync",
@@ -9892,7 +9892,7 @@ tester's log shows what a setting did on their GPU */
 static void bg_telemetry_settings(void)
 {
 	char anti_alias[64], anisotropy[64], text[sizeof(bg_telemetry.settings)];
-	long shadow = 128 * halo_shadow_map_scale();
+	int32_t shadow = 128 * halo_shadow_map_scale();
 	int mode = anti_aliasing(), level = bgfx_max_anisotropy;
 	const char *setting = anti_aliasing_values[anti_aliasing_value].name;
 
@@ -9926,7 +9926,7 @@ static void bg_telemetry_settings(void)
 		snprintf(anisotropy, sizeof(anisotropy), "%dx (the GPU's most %.0fx)",
 			(float)level > bg_telemetry.anisotropy ? (int)bg_telemetry.anisotropy : level,
 			(double)bg_telemetry.anisotropy);
-	snprintf(text, sizeof(text), "anti-aliasing %s, anisotropic filtering %s, shadow maps %ldx%ld", anti_alias,
+	snprintf(text, sizeof(text), "anti-aliasing %s, anisotropic filtering %s, shadow maps %dx%d", anti_alias,
 		anisotropy, shadow, shadow);
 	if (!strcmp(text, bg_telemetry.settings))
 		return;
@@ -9954,15 +9954,15 @@ static void bg_telemetry_frame(double now)
 	bg_telemetry_counts(counts, sizeof(counts));
 	bg_telemetry_settings();
 	platform_log("bgfx telemetry: handles: %s", counts);
-	platform_log("bgfx telemetry: vertex cache: %lu ranges kept (%lu converted in place), %lu MB; %lu made, %lu let go "
-		"and %lu converted again in the last %.0f s; at most %u vertex buffers and %u dynamic ones at once",
+	platform_log("bgfx telemetry: vertex cache: %u ranges kept (%u converted in place), %u MB; %u made, %u let go "
+		"and %u converted again in the last %.0f s; at most %u vertex buffers and %u dynamic ones at once",
 		bg.vertex_kept, bg.vertex_dynamic, bg.vertex_cache_bytes >> 20, bg.minute_vertex_made,
 		bg.minute_vertex_dropped, bg.minute_vertex_updated, BG_TELEMETRY_PERIOD, bg_vertex_map.minute_most,
 		bg_vertex_map.minute_dynamic_most);
 	bg.minute_vertex_made = bg.minute_vertex_dropped = bg.minute_vertex_updated = 0;
 	bg_vertex_map.minute_most = bg_vertex_map.minute_dynamic_most = 0;
-	platform_log("bgfx telemetry: frames: %lu in the last %.0f s on %s, min %.2f avg %.2f p99 %.2f max %.2f ms, "
-		"%lu of %.0f ms or more", bg_telemetry.frames.count, BG_TELEMETRY_PERIOD, map, bg_telemetry.frames.min_ms,
+	platform_log("bgfx telemetry: frames: %u in the last %.0f s on %s, min %.2f avg %.2f p99 %.2f max %.2f ms, "
+		"%u of %.0f ms or more", bg_telemetry.frames.count, BG_TELEMETRY_PERIOD, map, bg_telemetry.frames.min_ms,
 		bgfx_telemetry_frames_average(&bg_telemetry.frames),
 		bgfx_telemetry_frames_percentile(&bg_telemetry.frames, 99.0), bg_telemetry.frames.max_ms,
 		bg_telemetry.frames.hitches, BGFX_TELEMETRY_HITCH_MS);
@@ -9972,14 +9972,14 @@ static void bg_telemetry_frame(double now)
 	bg_telemetry.metal_libraries.slowest_ms = bgfx_mtl_stats.library_slowest * 1000.0;
 	bg_telemetry.metal_pipelines.slowest_ms = bgfx_mtl_stats.pipeline_slowest * 1000.0;
 	bgfx_mtl_stats.library_slowest = bgfx_mtl_stats.pipeline_slowest = 0.0;
-	platform_log("bgfx telemetry: compiles: %lu shaders %.0f ms (slowest %.1f ms), Metal %lu libraries %.0f ms "
-		"(slowest %.1f ms), %lu pipelines %.0f ms (slowest %.1f ms)", bg_telemetry.shaders.count,
+	platform_log("bgfx telemetry: compiles: %u shaders %.0f ms (slowest %.1f ms), Metal %u libraries %.0f ms "
+		"(slowest %.1f ms), %u pipelines %.0f ms (slowest %.1f ms)", bg_telemetry.shaders.count,
 		bg_telemetry.shaders.total_ms, bg_telemetry.shaders.slowest_ms, bg_telemetry.metal_libraries.count,
 		bg_telemetry.metal_libraries.total_ms, bg_telemetry.metal_libraries.slowest_ms,
 		bg_telemetry.metal_pipelines.count, bg_telemetry.metal_pipelines.total_ms,
 		bg_telemetry.metal_pipelines.slowest_ms);
 #else
-	platform_log("bgfx telemetry: compiles: %lu shaders %.0f ms (slowest %.1f ms), %lu %s pipelines %.0f ms "
+	platform_log("bgfx telemetry: compiles: %u shaders %.0f ms (slowest %.1f ms), %u %s pipelines %.0f ms "
 		"(slowest %.1f ms)", bg_telemetry.shaders.count, bg_telemetry.shaders.total_ms,
 		bg_telemetry.shaders.slowest_ms, bg_telemetry.vulkan_pipelines.count, bg_vulkan ? "Vulkan" : "timed",
 		bg_telemetry.vulkan_pipelines.total_ms, bg_telemetry.vulkan_pipelines.slowest_ms);
@@ -9994,7 +9994,7 @@ static void bg_telemetry_frame(double now)
 #ifndef HALO_CONSOLE_NO_GPU_TRACE
 #ifdef __APPLE__
 /* (port/macos/src/macos_video.c) */
-int macos_metal_capture_start(void *device, const char *path, char *why, unsigned long size);
+int macos_metal_capture_start(void *device, const char *path, char *why, uint32_t size);
 void macos_metal_capture_stop(void);
 #endif
 
@@ -10067,7 +10067,7 @@ static void bg_present(void)
 	double frame_start, frame_end;
 	uint32_t frame_number;
 	BOOL window;
-	static long screenshot_every = -1;
+	static int32_t screenshot_every = -1;
 	int letterbox[4] = { 0, 0, 0, 0 };
 
 	if (screenshot_every < 0)
@@ -10091,10 +10091,10 @@ static void bg_present(void)
 		char path[512];
 
 		test_screenshot_requested = FALSE;
-		snprintf(path, sizeof(path), "%s/window%05lu.bmp", config_string("debug.screenshot_directory"), device.frame);
+		snprintf(path, sizeof(path), "%s/window%05u.bmp", config_string("debug.screenshot_directory"), device.frame);
 		bgfx_request_screen_shot((bgfx_frame_buffer_handle_t)BGFX_INVALID_HANDLE, path);
 	}
-	if (screenshot_every > 0 && device.frame % (unsigned long)screenshot_every == 0)
+	if (screenshot_every > 0 && device.frame % (uint32_t)screenshot_every == 0)
 	{
 		char path[512];
 
@@ -10105,12 +10105,12 @@ static void bg_present(void)
 
 		if (config_boolean("debug.screenshot_window") || !back_buffer || bg.capture_pending)
 		{
-			snprintf(path, sizeof(path), "%s/window%05lu.bmp", config_string("debug.screenshot_directory"), device.frame);
+			snprintf(path, sizeof(path), "%s/window%05u.bmp", config_string("debug.screenshot_directory"), device.frame);
 			bgfx_request_screen_shot((bgfx_frame_buffer_handle_t)BGFX_INVALID_HANDLE, path);
 		}
 		else if (bg_capture_frame(back_buffer))
 		{
-			snprintf(bg.capture_path, sizeof(bg.capture_path), "%s/frame%05lu.bmp",
+			snprintf(bg.capture_path, sizeof(bg.capture_path), "%s/frame%05u.bmp",
 				config_string("debug.screenshot_directory"), device.frame);
 			bg.capture_for_shot = FALSE;
 		}
@@ -10126,7 +10126,7 @@ static void bg_present(void)
 		if (halo_screenshot_name[0] && *config_string("debug.screenshot_directory") && back_buffer &&
 			!bg.capture_pending && bg_capture_frame(back_buffer))
 		{
-			snprintf(bg.capture_path, sizeof(bg.capture_path), "%s/%s_%05lu.bmp",
+			snprintf(bg.capture_path, sizeof(bg.capture_path), "%s/%s_%05u.bmp",
 				config_string("debug.screenshot_directory"), halo_screenshot_name, device.frame);
 			bg.capture_for_shot = FALSE;
 			halo_screenshot_name[0] = 0;
@@ -10238,8 +10238,8 @@ static void bg_present(void)
 			{
 				memcpy(pixels, bg.capture_pixels, bg.capture_width * bg.capture_height * 4);
 				bg.shot_pixels = pixels;
-				bg.shot_width = (long)bg.capture_width;
-				bg.shot_height = (long)bg.capture_height;
+				bg.shot_width = (int32_t)bg.capture_width;
+				bg.shot_height = (int32_t)bg.capture_height;
 				bg.shot_bgra = TRUE;
 			}
 			else
@@ -10279,11 +10279,11 @@ static void bg_present(void)
 			(double)stats->gpuTimerFreq : 0.0;
 		double cpu = stats->cpuTimerFreq ? (double)stats->cpuTimeFrame * 1000.0 / (double)stats->cpuTimerFreq : 0.0;
 
-		platform_log("bgfx frame %lu: %lu draws, %lu skipped (%lu for transient room), %lu past the transient room, "
-			"%u views, %lu KB uniforms; "
-			"GPU %.2f ms, frame %.2f ms; %lu visibility tests, %lu seen, %lu waited; in bgfx_frame %.2f ms; vertices %lu cached, %lu streamed, "
-			"cache %lu MB, %lu ranges kept (%lu made, %lu let go, %lu converted again in place), %u vertex buffers, "
-			"%u dynamic; %lu pipelines since the map's first frame", device.frame, bg.drawn / 60, bg.skipped / 60, bg.stat_starved / 60, bg.stat_overflow / 60,
+		platform_log("bgfx frame %u: %u draws, %u skipped (%u for transient room), %u past the transient room, "
+			"%u views, %u KB uniforms; "
+			"GPU %.2f ms, frame %.2f ms; %u visibility tests, %u seen, %u waited; in bgfx_frame %.2f ms; vertices %u cached, %u streamed, "
+			"cache %u MB, %u ranges kept (%u made, %u let go, %u converted again in place), %u vertex buffers, "
+			"%u dynamic; %u pipelines since the map's first frame", device.frame, bg.drawn / 60, bg.skipped / 60, bg.stat_starved / 60, bg.stat_overflow / 60,
 			(unsigned)bg.present_view + 1, bg.uniform_bytes / 1024, gpu, cpu, bg.stat_tests / 60, bg.stat_seen / 60,
 			bg.stat_waited / 60, bg.stat_frame_wait * 1000.0 / 60.0, bg.stat_cached_vertices / 60,
 			bg.stat_streamed_vertices / 60, bg.vertex_cache_bytes >> 20, bg.vertex_kept, bg.stat_vertex_made,
@@ -10300,8 +10300,8 @@ static void bg_present(void)
 	left out, and the pipelines made in play counted from here) */
 	if (bg.enumerate_drawn || bg.enumerate_skipped || bg.enumerate_repeats)
 	{
-		platform_log("bgfx: the pass through every shader drew %lu draws, left out %lu that repeated a pipeline "
-			"and %lu for room", bg.enumerate_drawn, bg.enumerate_repeats, bg.enumerate_skipped);
+		platform_log("bgfx: the pass through every shader drew %u draws, left out %u that repeated a pipeline "
+			"and %u for room", bg.enumerate_drawn, bg.enumerate_repeats, bg.enumerate_skipped);
 		bg.enumerate_drawn = bg.enumerate_skipped = bg.enumerate_repeats = 0;
 		bg.pipelines_at_map = bg.pipelines_made;
 	}
@@ -10509,7 +10509,7 @@ static void bg_callback_screen_shot(bgfx_callback_interface_t *self, const char 
 	uint32_t height, uint32_t pitch, bgfx_texture_format_t format, const void *data, uint32_t size, bool flip)
 {
 	unsigned char header[54] = { 'B', 'M' };
-	unsigned long image_size = (unsigned long)width * height * 4, row, column;
+	uint32_t image_size = (uint32_t)width * height * 4, row, column;
 	FILE *file;
 
 	(void)self, (void)format, (void)size;
@@ -10655,7 +10655,7 @@ cannot be drawn into, blended or read leaves the game without HDR */
 #define BG_D3D11_SUPPORT_DISPLAY 0x80000u
 #define BG_D3D11_SUPPORT_MULTISAMPLE_RENDERTARGET 0x200000u
 
-typedef long (__stdcall *bg_d3d11_check_format_t)(void *device, unsigned int format, unsigned int *support);
+typedef int32_t (__stdcall *bg_d3d11_check_format_t)(void *device, unsigned int format, unsigned int *support);
 
 static void bg_d3d11_formats(void)
 {
@@ -10918,7 +10918,7 @@ static BOOL bg_start(bgfx_renderer_type_t type, int width, int height)
 
 static BOOL bg_initialize(void)
 {
-	unsigned long index;
+	uint32_t index;
 	int width = 0, height = 0;
 	static const unsigned int black = 0xff000000;
 
@@ -11167,7 +11167,7 @@ static BOOL bg_initialize(void)
 	{
 		char name[8];
 
-		snprintf(name, sizeof(name), "tex%lu", index);
+		snprintf(name, sizeof(name), "tex%u", index);
 		bg.samplers[index] = bgfx_create_uniform(name, BGFX_UNIFORM_TYPE_SAMPLER, 1);
 	}
 	for (index = 0; index < BG_QUERY_COUNT; index++)
@@ -11202,7 +11202,7 @@ static BOOL bg_initialize(void)
 	{
 		char name[8];
 
-		snprintf(name, sizeof(name), "os_tex%lu", index);
+		snprintf(name, sizeof(name), "os_tex%u", index);
 		bg.opensauce_samplers[index] = bgfx_create_uniform(name, BGFX_UNIFORM_TYPE_SAMPLER, 1);
 	}
 	{
@@ -11251,7 +11251,7 @@ static BOOL bg_initialize(void)
 		{
 			char name[24];
 
-			snprintf(name, sizeof(name), "crt_parameters%lu", index + 1);
+			snprintf(name, sizeof(name), "crt_parameters%u", index + 1);
 			bg.crt_parameters[index] = bgfx_create_uniform(name, BGFX_UNIFORM_TYPE_VEC4, 1);
 		}
 		fragment = bg_shader_get(bg_crt_fragment_source, TRUE, 0, "CRT filter pixel", TRUE);
@@ -11280,7 +11280,7 @@ static BOOL bg_initialize(void)
 	{
 		char name[8];
 
-		snprintf(name, sizeof(name), "tex%lu", index + 4);
+		snprintf(name, sizeof(name), "tex%u", index + 4);
 		bg.material_samplers[index] = bgfx_create_uniform(name, BGFX_UNIFORM_TYPE_SAMPLER, 1);
 	}
 	bg_h2_install();

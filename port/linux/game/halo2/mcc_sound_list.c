@@ -15,7 +15,7 @@ static uint32_t u32_le(uint8_t const *bytes)
 	return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8 | (uint32_t)bytes[2] << 16 | (uint32_t)bytes[3] << 24;
 }
 
-static void error_set(char *error, unsigned long error_size, char const *format, unsigned long value)
+static void error_set(char *error, uint32_t error_size, char const *format, uint32_t value)
 {
 	if (error && error_size)
 		snprintf(error, error_size, format, value);
@@ -72,7 +72,7 @@ int mcc_sound_list_parse(
 	uint32_t size,
 	struct mcc_sound_list *list,
 	char *error,
-	unsigned long error_size)
+	uint32_t error_size)
 {
 	uint32_t count;
 	uint32_t at = 8;
@@ -82,19 +82,19 @@ int mcc_sound_list_parse(
 	memset(list, 0, sizeof(*list));
 	if (size < 8)
 	{
-		error_set(error, error_size, "too short (%lu bytes)", size);
+		error_set(error, error_size, "too short (%u bytes)", size);
 		return 0;
 	}
 	if (u32_le(bytes) != MCC_SOUND_LIST_VERSION)
 	{
-		error_set(error, error_size, "version %lu is not 1", u32_le(bytes));
+		error_set(error, error_size, "version %u is not 1", u32_le(bytes));
 		return 0;
 	}
 	count = u32_le(bytes + 4);
 	/* (a record is 13 bytes at the least) */
 	if (count > MCC_SOUND_LIST_MAXIMUM_RECORDS || (uint64_t)count * 13 > size - 8)
 	{
-		error_set(error, error_size, "%lu records cannot fit", count);
+		error_set(error, error_size, "%u records cannot fit", count);
 		return 0;
 	}
 	list->records = (struct mcc_sound_list_record *)calloc(count ? count : 1, sizeof(*list->records));
@@ -103,7 +103,7 @@ int mcc_sound_list_parse(
 	if (!list->records || !list->sorted || !list->paths)
 	{
 		mcc_sound_list_free(list);
-		error_set(error, error_size, "out of memory (%lu records)", count);
+		error_set(error, error_size, "out of memory (%u records)", count);
 		return 0;
 	}
 	for (index = 0; index < count; index++)
@@ -117,21 +117,21 @@ int mcc_sound_list_parse(
 		at += 4;
 		if (path_bytes < 2 || path_bytes > MCC_SOUND_LIST_MAXIMUM_PATH_BYTES)
 		{
-			error_set(error, error_size, "record %lu has an impossible path length", index);
+			error_set(error, error_size, "record %u has an impossible path length", index);
 			goto fail;
 		}
 		if (size - at < path_bytes || size - at - path_bytes < 8)
 			goto cut;
 		if (bytes[at + path_bytes - 1] != 0)
 		{
-			error_set(error, error_size, "record %lu's path is not zero-terminated", index);
+			error_set(error, error_size, "record %u's path is not zero-terminated", index);
 			goto fail;
 		}
 		for (scan = 0; scan + 1 < path_bytes; scan++)
 		{
 			if (bytes[at + scan] == 0 || bytes[at + scan] < 0x20 || bytes[at + scan] >= 0x7F)
 			{
-				error_set(error, error_size, "record %lu's path has a character that is not text", index);
+				error_set(error, error_size, "record %u's path has a character that is not text", index);
 				goto fail;
 			}
 		}
@@ -146,7 +146,7 @@ int mcc_sound_list_parse(
 	}
 	if (at != size)
 	{
-		error_set(error, error_size, "%lu bytes follow the last record", size - at);
+		error_set(error, error_size, "%u bytes follow the last record", size - at);
 		goto fail;
 	}
 	list->count = count;
@@ -157,7 +157,7 @@ int mcc_sound_list_parse(
 	return 1;
 
 cut:
-	error_set(error, error_size, "cut off inside record %lu", index);
+	error_set(error, error_size, "cut off inside record %u", index);
 fail:
 	mcc_sound_list_free(list);
 	return 0;

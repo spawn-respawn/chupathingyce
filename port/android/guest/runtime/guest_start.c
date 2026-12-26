@@ -32,8 +32,8 @@ extern char **__environ;
 #ifdef HALO_WINDOW_REBASE
 /* where the host put the Xbox memory window, and how large it is
 (port/linux/src/xbox_memory.c; source/cseries/xbox_address.h) */
-extern unsigned long platform_contiguous_base;
-extern unsigned long platform_contiguous_size;
+extern uint32_t platform_contiguous_base;
+extern uint32_t platform_contiguous_size;
 #endif
 
 __attribute__((section("__TEXT,__guest_header"), used))
@@ -52,7 +52,7 @@ const struct halo_guest_header __guest_header =
 	(uint32_t)__guest_init_end,
 };
 
-/* the game's entry point (source/main/main.c) */
+/* the game's entry point (games/halo/main/main.c) */
 extern int main(int argc, char **argv);
 
 void __guest_start(const struct halo_guest_boot *boot)

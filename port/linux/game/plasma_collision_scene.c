@@ -27,12 +27,12 @@ static int scene_append(struct plasma_collision_scene *scene, int *offset, const
 	return changed;
 }
 
-unsigned long plasma_collision_scene_revision(struct plasma_collision_scene *scene,
+uint32_t plasma_collision_scene_revision(struct plasma_collision_scene *scene,
 	real_point3d const *point, float extent, int vehicles)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	unsigned long mask = _object_mask_scenery | _object_mask_machine;
+	uint32_t mask = _object_mask_scenery | _object_mask_machine;
 	int offset = 0, changed = FALSE;
 #define SNAPSHOT(value) changed |= scene_append(scene, &offset, &(value), sizeof(value))
 	SNAPSHOT(global_scenario_index);
@@ -44,7 +44,7 @@ unsigned long plasma_collision_scene_revision(struct plasma_collision_scene *sce
 	object_iterator_new(&iterator, mask, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL && offset >= 0)
 	{
-		unsigned long eligibility = object->object.flags & (FLAG(_object_invisible_bit) | FLAG(_object_has_collision_model_bit));
+		uint32_t eligibility = object->object.flags & (FLAG(_object_invisible_bit) | FLAG(_object_has_collision_model_bit));
 		int connected = object->object.first_cluster_reference_index != NONE;
 		struct collision_model_instance model;
 		struct object_cluster_iterator clusters;

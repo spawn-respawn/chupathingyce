@@ -1,0 +1,190 @@
+namespace chupa.entities
+
+@repr(C) @derive(Copy)
+pub struct Snapshot {
+    handle: u32,
+    definition: u32,
+    world: [f32; 16],
+}
+
+@repr(C) @derive(Copy)
+pub struct Binding {
+    definition: u32,
+    handle: u32,
+    source: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct EntityState {
+    capacity: u32,
+    slots: u32,
+    count: u32,
+}
+
+const BATCH_LIMIT: u32 = 256
+
+fn slot_of(handle: u32) -> u32 { handle & 0xffff }
+
+fn occupied(state: [EntityState], dense: [Snapshot], indices: [u16], slot: u32) -> u32 {
+    if state.len() == 0 || slot >= state[0].slots || slot >= indices.len().to_u32() { return 0xffffffff }
+    let i = indices[slot.to_u64()].to_u32()
+    if i < state[0].count && slot_of(dense[i.to_u64()].handle) == slot { i } else { 0xffffffff }
+}
+
+fn find(state: [EntityState], dense: [Snapshot], indices: [u16], handle: u32) -> u32 {
+    let i = occupied(state, dense, indices, slot_of(handle))
+    if i != 0xffffffff && dense[i.to_u64()].handle == handle { i } else { 0xffffffff }
+}
+
+@export("chupa_blood_entities_pool_init")
+pub fn ffi_entity_pool_init(mut state: [EntityState], dense: [Snapshot], capacity: u32,
+                            mut indices: [u16], slots: u32) -> u32 {
+    entity_pool_init(mut state, dense, capacity, mut indices, slots)
+}
+
+pub fn entity_pool_init(mut state: [EntityState], dense: [Snapshot], capacity: u32,
+                            mut indices: [u16], slots: u32) -> u32 {
+    if state.len() == 0 || capacity == 0 || capacity > slots || slots > 65536 ||
+            dense.len() < capacity.to_u64() || indices.len() < slots.to_u64() {
+            return 0
+        }
+        let i: u64 = 0
+        while i < slots.to_u64() {
+            indices[i] = 0
+            i += 1
+        }
+        state[0] = EntityState { capacity: capacity, slots: slots, count: 0 }
+        1
+}
+
+@export("chupa_blood_entities_find")
+pub fn ffi_entity_find(state: [EntityState], dense: [Snapshot], indices: [u16],
+                       handle: u32) -> u32 {
+    find(state, dense, indices, handle)
+}
+
+@export("chupa_blood_entities_insert")
+pub fn ffi_entity_insert(mut state: [EntityState], mut dense: [Snapshot],
+                         mut indices: [u16], entity: Snapshot) -> u32 {
+    entity_insert(mut state, mut dense, mut indices, entity)
+}
+
+pub fn entity_insert(mut state: [EntityState], mut dense: [Snapshot],
+                         mut indices: [u16], entity: Snapshot) -> u32 {
+    if state.len() == 0 || state[0].count >= state[0].capacity ||
+            dense.len() < state[0].capacity.to_u64() {
+            return 0
+        }
+        let slot = slot_of(entity.handle)
+        if slot >= state[0].slots || occupied(state, dense, indices, slot) != 0xffffffff {
+            return 0
+        }
+        let axis: u64 = 0
+        while axis < 16 {
+            if !entity.world[axis].is_finite() { return 0 }
+            axis += 1
+        }
+        let count = state[0].count
+        indices[slot.to_u64()] = count.to_u16()
+        dense[count.to_u64()] = entity
+        state[0].count = count + 1
+        1
+}
+
+@export("chupa_blood_entities_remove")
+pub fn ffi_entity_remove(mut state: [EntityState], mut dense: [Snapshot],
+                         mut indices: [u16], handle: u32) -> u32 {
+    entity_remove(mut state, mut dense, mut indices, handle)
+}
+
+pub fn entity_remove(mut state: [EntityState], mut dense: [Snapshot],
+                         mut indices: [u16], handle: u32) -> u32 {
+    if state.len() == 0 { return 0 }
+        let i = find(state, dense, indices, handle)
+        if i == 0xffffffff { return 0 }
+        state[0].count -= 1
+        let last = state[0].count
+        if i != last {
+            dense[i.to_u64()] = dense[last.to_u64()]
+            let moved_slot = slot_of(dense[i.to_u64()].handle)
+            indices[moved_slot.to_u64()] = i.to_u16()
+        }
+        1
+}
+
+@export("chupa_blood_entities_bind")
+pub fn ffi_entity_bind(mut bindings: [Binding], capacity: u32, state: [EntityState],
+                       dense: [Snapshot], indices: [u16]) -> u32 {
+    entity_bind(mut bindings, capacity, state, dense, indices)
+}
+
+pub fn entity_bind(mut bindings: [Binding], capacity: u32, state: [EntityState],
+                       dense: [Snapshot], indices: [u16]) -> u32 {
+    let next: [u32; 256] = [0; 256]
+        let retained: [u8; 256] = [0; 256]
+        if state.len() == 0 || capacity > BATCH_LIMIT || state[0].count > capacity ||
+            bindings.len() < capacity.to_u64() ||
+            dense.len() < state[0].count.to_u64() ||
+            indices.len() < state[0].slots.to_u64() {
+            return 0
+        }
+        let j: u32 = 0
+        while j < capacity {
+            if bindings[j.to_u64()].source != 0 {
+                let i = find(state, dense, indices, bindings[j.to_u64()].handle)
+                if i != 0xffffffff && retained[i.to_u64()] == 0 &&
+                    bindings[j.to_u64()].definition == dense[i.to_u64()].definition {
+                    next[j.to_u64()] = i + 1
+                    retained[i.to_u64()] = 1
+                }
+            }
+            j += 1
+        }
+        let i: u32 = 0
+        while i < state[0].count {
+            if retained[i.to_u64()] == 0 {
+                let mut_j: u32 = 0
+                while mut_j < capacity &&
+                    (next[mut_j.to_u64()] != 0 ||
+                     bindings[mut_j.to_u64()].definition != dense[i.to_u64()].definition) {
+                    mut_j += 1
+                }
+                if mut_j == capacity { return 0 }
+                next[mut_j.to_u64()] = i + 1
+            }
+            i += 1
+        }
+        let k: u32 = 0
+        while k < capacity {
+            let source = next[k.to_u64()]
+            bindings[k.to_u64()].source = source
+            bindings[k.to_u64()].handle = if source != 0 {
+                dense[(source - 1).to_u64()].handle
+            } else { 0 }
+            k += 1
+        }
+        1
+}
+
+test "entity pool inserts, removes and binds generations" {
+    let dense: [Snapshot; 2] = [Snapshot {
+        handle: 0, definition: 0, world: [0.0; 16],
+    }; 2]
+    let indices: [u16; 4] = [0; 4]
+    let state: [EntityState; 1] = [EntityState { capacity: 0, slots: 0, count: 0 }]
+    assert ffi_entity_pool_init(mut state, dense, 2, mut indices, 4) == 1
+    let entity = Snapshot {
+        handle: (1 << 16) | 2, definition: 7, world: [0.0; 16],
+    }
+    assert ffi_entity_insert(mut state, mut dense, mut indices, entity) == 1
+    assert ffi_entity_find(state, dense, indices, entity.handle) == 0
+    assert ffi_entity_remove(mut state, mut dense, mut indices, entity.handle) == 1
+    assert ffi_entity_find(state, dense, indices, entity.handle) == 0xffffffff
+    let bindings: [Binding; 2] = [
+        Binding { definition: 7, handle: 0, source: 0 },
+        Binding { definition: 8, handle: 0, source: 0 },
+    ]
+    assert ffi_entity_insert(mut state, mut dense, mut indices, entity) == 1
+    assert ffi_entity_bind(mut bindings, 2, state, dense, indices) == 1
+    assert bindings[0].source == 1 && bindings[0].handle == entity.handle
+}

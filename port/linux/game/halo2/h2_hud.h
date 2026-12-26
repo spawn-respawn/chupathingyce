@@ -82,22 +82,22 @@ the player is an Elite) */
 
 struct h2_hud_file_header
 {
-	unsigned long signature;
-	unsigned long version;
-	long hud_count;
+	uint32_t signature;
+	uint32_t version;
+	int32_t hud_count;
 	/* (the HUD globals' motion sensor: its range, world units, and the
 	slowest speed a unit moves at to show on it - a tick's; 0 none read) */
 	float motion_sensor_range;
 	float motion_sensor_minimum_speed;
 	/* (the HUD globals' waypoint arrows - the nav points' looks, after the
 	HUDs: h2_hud_file_waypoint each) */
-	long waypoint_count;
+	int32_t waypoint_count;
 	/* (the meters' marks, after the waypoints: h2_hud_file_cell each) */
-	long cell_count;
+	int32_t cell_count;
 	/* (the postgame carnage report's strings, after the cells:
 	h2_hud_file_word each - Halo 2's postgame string list, read from the
 	player's own main menu map; h2_medals.c, h2_menu.c, carnage_report.c) */
-	long word_count;
+	int32_t word_count;
 };
 
 /* a string of Halo 2's postgame string list
@@ -126,9 +126,9 @@ scripts' navpoint's): its colour and opacity, its image on screen, off it
 struct h2_hud_file_waypoint
 {
 	char name[32];
-	unsigned long color;
+	uint32_t color;
 	float opacity;
-	unsigned long flags;
+	uint32_t flags;
 	char bitmap[H2_HUD_WAYPOINT_IMAGES][64];
 	unsigned short width[H2_HUD_WAYPOINT_IMAGES], height[H2_HUD_WAYPOINT_IMAGES];
 	unsigned short canvas_width[H2_HUD_WAYPOINT_IMAGES], canvas_height[H2_HUD_WAYPOINT_IMAGES];
@@ -158,7 +158,7 @@ struct h2_hud_file_widget
 	short cutoffs[3];           /* age, clip, total */
 	short offset[2];
 	float registration[2];
-	long special;
+	int32_t special;
 	/* (a bitmap's) its image's tag's name and size, its canvas's */
 	char bitmap[64];
 	unsigned short width, height, canvas_width, canvas_height;
@@ -202,14 +202,14 @@ player's own map (H2_HUD_PROMPT_...), its glyphs kept: U+E47C/U+E47D the
 hold verb, U+E449/U+E46A the switch weapon button, U+E448, U+E45A, U+E45B,
 U+E461, U+E467 the action button, U+E1xx the weapon's picture, U+E422 a
 count, "\r\n" a new line; NULL none */
-wchar_t const *h2_hud_weapon_message(long definition_index, int which);
+wchar_t const *h2_hud_weapon_message(int32_t definition_index, int which);
 /* (hud_messaging.c) a weapon object's definition (NONE: no such weapon) */
-long h2_hud_weapon_object_definition(long weapon_index);
+int32_t h2_hud_weapon_object_definition(int32_t weapon_index);
 
 /* (hud.c) the local player's Halo 2 HUD drawn if the level is a Halo 2
 one with its HUD file: TRUE then (this engine's unit and weapon HUD are
 not drawn) */
-int h2_hud_draw(short local_player_index, long unit_index);
+int h2_hud_draw(short local_player_index, int32_t unit_index);
 
 /* (h2_campaign.c, a script's navpoint) the waypoint arrow of the level's
 HUD file named name; NONE if none */
@@ -227,12 +227,12 @@ int h2_hud_nav_point_draw(short local_player_index, short nav_index, short scree
 /* (game_engine_render_nav_points) the colour (0xRRGGBB) the next nav
 points are drawn in, NONE their arrow's own (a Territories territory's: its
 holder's) */
-void h2_hud_nav_point_tint(long rgb);
+void h2_hud_nav_point_tint(int32_t rgb);
 /* (game_engine_render_nav_points) the next nav points a multiplayer goal's,
 drawn for the viewer's player; the subject the player the goal is about (a
 carrier, the ball's holder: NONE none). NONE viewer: no goal's (a campaign
 script's) */
-void h2_hud_nav_point_goal(long viewer_player_index, long subject_player_index);
+void h2_hud_nav_point_goal(int32_t viewer_player_index, int32_t subject_player_index);
 /* (hud_nav_points.c) a goal's nav point named as this engine names it
 ("flag_blue", "ball_blue", "target_blue", "crown_blue", "default") as the
 level's Halo 2 waypoint arrow: NONE none (no Halo 2 HUD, not a goal's) */
@@ -248,11 +248,11 @@ no file) and its images (DXT5 sheets), each handed to `texture` as it is
 made (its pixels let go when it returns: TRUE, made a texture under path):
 see there */
 typedef boolean (*h2_hud_texture_proc)(void *context, char const *path, unsigned short width, unsigned short height,
-	unsigned char const *pixels, unsigned long size);
+	unsigned char const *pixels, uint32_t size);
 void h2_hud_loaded_free(unsigned char *widgets);
 /* (cache_files.c) the level's HUD textures let go as its map unloads */
 void h2_hud_map_unloaded(void);
-boolean h2_hud_make_loaded(char const *map_name, unsigned char **widgets, unsigned long *widgets_size,
-	h2_hud_texture_proc texture, void *context, long *image_count);
+boolean h2_hud_make_loaded(char const *map_name, unsigned char **widgets, uint32_t *widgets_size,
+	h2_hud_texture_proc texture, void *context, int32_t *image_count);
 
 #endif

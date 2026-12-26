@@ -1,0 +1,67 @@
+namespace chupa.halo_banks
+
+fn sample_index() -> Index {
+    let index = Index { name: [0; 32], build: [0; 32], kind: 2, checksum: 0x89abcdef,
+                        sizes: [2, 0, 3, 36], hashes: [0; 128] }
+    index.name[0] = 117
+    index.name[1] = 105
+    index.name[31] = 255
+    index.build[31] = 128
+    index.hashes[127] = 47
+    index
+}
+
+test "CHB1 preserves padding, empty banks, hashes and unaligned words" {
+    let input = [sample_index()]
+    let data: [u8; 220] = [0; 220]
+    assert encode(input, mut data)
+    assert data[72] == 0xef && data[75] == 0x89
+    assert data[35] == 255 && data[67] == 128 && data[219] == 47
+    let output = [sample_index()]
+    output[0].checksum = 0
+    output[0].hashes[127] = 0
+    assert parse(data, b"ui", mut output)? == 2089
+    assert output[0].checksum == 0x89abcdef && output[0].hashes[127] == 47
+    let again: [u8; 220] = [0; 220]
+    assert encode(output, mut again)
+    let i: u64 = 0
+    while i < 220 {
+        assert again[i] == data[i]
+        i += 1
+    }
+}
+
+test "invalid CHB1 cannot publish a candidate" {
+    let input = [sample_index()]
+    let data: [u8; 220] = [0; 220]
+    assert encode(input, mut data)
+    let output = [sample_index()]
+    output[0].checksum = 9
+    let n: u64 = 0
+    while n < 220 {
+        assert parse(data[..n], b"ui", mut output)? == 0
+        n += 1
+    }
+    assert parse(data, b"u", mut output)? == 0
+    assert parse(data, b"ui2", mut output)? == 0
+    assert parse(data, b"xx", mut output)? == 0
+    assert put(mut data, 88, 35)
+    assert parse(data, b"ui", mut output)? == 0
+    assert put(mut data, 88, 0x1600001)
+    assert parse(data, b"ui", mut output)? == 0
+    assert put(mut data, 88, 36)
+    assert put(mut data, 76, 0xffffffff)
+    assert parse(data, b"ui", mut output)? == 0
+    assert output[0].checksum == 9
+}
+
+test "CHB1 total extent includes the reserved prefix" {
+    let input = [sample_index()]
+    let data: [u8; 220] = [0; 220]
+    input[0].sizes[0] = 0x11600000 - 2048 - 39
+    assert encode(input, mut data)
+    assert parse(data, b"ui", mut input)? == 0x11600000
+    input[0].sizes[0] += 1
+    assert !encode(input, mut data)
+    assert parse(data, b"ui", mut input)? == 0x11600000
+}

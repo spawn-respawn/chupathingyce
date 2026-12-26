@@ -1,0 +1,21 @@
+Package {
+    name: "chupa_render_blood"
+    version: "0.1.0"
+    entry: "chupa.render"
+    ffi: Ffi { symbols: [
+        "chupa_blood_render_bc_decode",
+        "chupa_blood_render_texel_decode",
+        "chupa_blood_render_perspective_from_crop",
+        "chupa_blood_render_perspective_matrix",
+        "chupa_blood_render_frustum_build",
+        "chupa_blood_render_submission_validate",
+        "chupa_blood_render_submission_populate",
+        "chupa_blood_render_frame_begin",
+        "chupa_blood_render_frame_shadow",
+        "chupa_blood_render_frame_color",
+        "chupa_blood_render_frame_particle",
+        "chupa_blood_render_view_project",
+        "chupa_blood_render_view_box_overlaps_sphere",
+        "chupa_blood_render_view_classify_sphere",
+    ] }
+}

@@ -57,7 +57,7 @@ void platform_log(char const *format, ...);
 
 #ifdef HALO_JOLT
 
-long h2_cinematics_object_time(long object_index);
+int32_t h2_cinematics_object_time(int32_t object_index);
 
 #include "h2_physics_jolt.h"
 #include "h2_player_body.h"
@@ -67,10 +67,10 @@ long h2_cinematics_object_time(long object_index);
 
 struct h2jh_hull
 {
-	long object;
-	long definition_index;
+	int32_t object;
+	int32_t definition_index;
 	int body;
-	unsigned long generation;
+	uint32_t generation;
 	real mass;
 	float center[3];            /* its centre of mass from the object's position, the body's axes, world units */
 	/* what the body has: the object differing from these has been moved */
@@ -78,19 +78,19 @@ struct h2jh_hull
 	real_vector3d forward, up, velocity, angular_velocity;
 	/* (the object's velocities as the force model left them: what changed
 	them since is put on the body) */
-	long updated_tick;
+	int32_t updated_tick;
 	boolean out_of_world;
 	boolean resting;
 	boolean touching;
 	/* (the last step's new contacts, world units a second) */
 	real fixed, moving;
-	long other;
+	int32_t other;
 };
 
 static struct
 {
 	int on;
-	long scenario;
+	int32_t scenario;
 	boolean halo2;
 	struct h2jh_hull hulls[H2_PHYSICS_JOLT_HULLS];
 } h2jh = { -1, NONE };
@@ -125,7 +125,7 @@ static boolean h2jh_enabled(void)
 	return h2jh.on > 0;
 }
 
-static struct h2jh_hull *h2jh_get(long object_index)
+static struct h2jh_hull *h2jh_get(int32_t object_index)
 {
 	int i;
 
@@ -186,13 +186,13 @@ static void h2jh_velocities_to_body(struct h2jh_hull const *hull, struct object_
 	h2jh_spin(&object->object.angular_velocity, angular);
 }
 
-static struct h2jh_hull *h2jh_make(long vehicle_index, struct object_datum *object, struct h2vp_definition const *d, struct physics_definition const *physics)
+static struct h2jh_hull *h2jh_make(int32_t vehicle_index, struct object_datum *object, struct h2vp_definition const *d, struct physics_definition const *physics)
 {
 	struct h2_physics_jolt_hull_desc desc;
 	static float vertices[H2VP_MAXIMUM_HULL_VERTICES * 3];
 	struct h2jh_hull *hull = NULL;
 	float linear[3], angular[3], origin[3];
-	long used = 0, s;
+	int32_t used = 0, s;
 	int i, c;
 
 	for (i = 0; i < H2_PHYSICS_JOLT_HULLS && !hull; i++)
@@ -216,7 +216,7 @@ static struct h2jh_hull *h2jh_make(long vehicle_index, struct object_datum *obje
 	for (s = 0; s < d->hull_shape_count && s < H2_PHYSICS_JOLT_HULL_SHAPES; s++)
 	{
 		struct h2vp_hull_shape const *shape = &d->hull_shapes[s];
-		long v;
+		int32_t v;
 
 		desc.first[s] = (int)used;
 		desc.count[s] = (int)shape->vertex_count;
@@ -264,7 +264,7 @@ static struct h2jh_hull *h2jh_make(long vehicle_index, struct object_datum *obje
 	hull->other = NONE;
 	h2jh_velocities_to_body(hull, object, linear, angular);
 	h2_physics_jolt_set_velocity(hull->body, linear, angular);
-	platform_log("h2 vehicles: %08lx %s: rigid hull: %d shapes, %.0f kg, centre %.3f %.3f %.3f from the object's", (unsigned long)vehicle_index,
+	platform_log("h2 vehicles: %08x %s: rigid hull: %d shapes, %.0f kg, centre %.3f %.3f %.3f from the object's", (uint32_t)vehicle_index,
 		tag_get_name(object->definition_index), desc.shape_count, (double)hull->mass, (double)hull->center[0], (double)hull->center[1], (double)hull->center[2]);
 	return hull;
 }
@@ -323,7 +323,7 @@ static void h2jh_sync(struct h2jh_hull *hull, struct object_datum *object)
 
 /* ---------- public code */
 
-boolean h2_jolt_hull_begin(long vehicle_index, struct h2vp_definition const *d, struct physics_definition const *physics)
+boolean h2_jolt_hull_begin(int32_t vehicle_index, struct h2vp_definition const *d, struct physics_definition const *physics)
 {
 	struct object_datum *object = object_get(vehicle_index);
 	struct h2jh_hull *hull;
@@ -366,7 +366,7 @@ boolean h2_jolt_hull_begin(long vehicle_index, struct h2vp_definition const *d, 
 		}
 		if ((game_time_get() % 300) == 0 && probes < 3 && sscanf(text, "%f %f %f %f %f", &x0, &y0, &x1, &y1, &grid) == 5 && grid > 0.0f)
 		{
-			long compared = 0, differ = 0;
+			int32_t compared = 0, differ = 0;
 
 			probes++;
 			for (y = y0; y <= y1; y += grid)
@@ -391,12 +391,12 @@ boolean h2_jolt_hull_begin(long vehicle_index, struct h2vp_definition const *d, 
 					}
 				}
 			}
-			platform_log("h2 hull probe t%ld: %ld points, %ld differ over 0.1 wu", (long)game_time_get(), compared, differ);
+			platform_log("h2 hull probe t%d: %d points, %d differ over 0.1 wu", (int32_t)game_time_get(), compared, differ);
 		}
 	}
 	if (h2jh_log() >= 3)
-		platform_log("h2 hull %08lx t%ld: out %d resting %d flags %lx parent %lx at %.2f %.2f %.2f", (unsigned long)vehicle_index, (long)game_time_get(), (int)hull->out_of_world,
-			(int)hull->resting, (unsigned long)object->object.flags, (unsigned long)object->object.parent_object_index, (double)object->object.position.x, (double)object->object.position.y,
+		platform_log("h2 hull %08x t%d: out %d resting %d flags %x parent %x at %.2f %.2f %.2f", (uint32_t)vehicle_index, (int32_t)game_time_get(), (int)hull->out_of_world,
+			(int)hull->resting, (uint32_t)object->object.flags, (uint32_t)object->object.parent_object_index, (double)object->object.position.x, (double)object->object.position.y,
 			(double)object->object.position.z);
 	if (hull->out_of_world)
 		return TRUE;
@@ -434,8 +434,8 @@ boolean h2_jolt_hull_begin(long vehicle_index, struct h2vp_definition const *d, 
 	hull->angular_velocity = spin;
 	if (h2jh_log() >= 2)
 	{
-		platform_log("h2 hull %08lx t%ld: at %.3f %.3f %.3f velocity %.2f %.2f %.2f wu/s spin %.1f %.1f %.1f deg/s up %.3f %.3f %.3f", (unsigned long)vehicle_index,
-			(long)game_time_get(), (double)at.x, (double)at.y, (double)at.z, (double)(velocity.i * 30.0f), (double)(velocity.j * 30.0f), (double)(velocity.k * 30.0f),
+		platform_log("h2 hull %08x t%d: at %.3f %.3f %.3f velocity %.2f %.2f %.2f wu/s spin %.1f %.1f %.1f deg/s up %.3f %.3f %.3f", (uint32_t)vehicle_index,
+			(int32_t)game_time_get(), (double)at.x, (double)at.y, (double)at.z, (double)(velocity.i * 30.0f), (double)(velocity.j * 30.0f), (double)(velocity.k * 30.0f),
 			(double)RADIANS_TO_DEGREES(spin.i * 30.0f), (double)RADIANS_TO_DEGREES(spin.j * 30.0f), (double)RADIANS_TO_DEGREES(spin.k * 30.0f), (double)up.i, (double)up.j, (double)up.k);
 	}
 	physics_hull_move(vehicle_index, &at, &forward, &up, &velocity, &spin);
@@ -444,7 +444,7 @@ boolean h2_jolt_hull_begin(long vehicle_index, struct h2vp_definition const *d, 
 	return TRUE;
 }
 
-void h2_jolt_hull_center(long vehicle_index, real_point3d *center)
+void h2_jolt_hull_center(int32_t vehicle_index, real_point3d *center)
 {
 	struct object_datum const *object = object_get(vehicle_index);
 	struct h2jh_hull const *hull = h2jh_get(vehicle_index);
@@ -459,14 +459,14 @@ void h2_jolt_hull_center(long vehicle_index, real_point3d *center)
 	center->z += arm.k;
 }
 
-boolean h2_jolt_hull_touching(long vehicle_index)
+boolean h2_jolt_hull_touching(int32_t vehicle_index)
 {
 	struct h2jh_hull const *hull = h2jh_get(vehicle_index);
 
 	return hull && hull->touching;
 }
 
-void h2_jolt_hull_push(long vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning)
+void h2_jolt_hull_push(int32_t vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning)
 {
 	struct h2jh_hull const *hull = h2jh_get(vehicle_index);
 	float impulse[3], turn[3];
@@ -487,7 +487,7 @@ void h2_jolt_hull_push(long vehicle_index, real_vector3d const *acceleration, re
 }
 
 /* a push that wakes it: a dead Ghost's effects' */
-void h2_jolt_hull_kick(long vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning)
+void h2_jolt_hull_kick(int32_t vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning)
 {
 	struct h2jh_hull *hull = (struct h2jh_hull *)h2jh_get(vehicle_index);
 
@@ -499,14 +499,14 @@ void h2_jolt_hull_kick(long vehicle_index, real_vector3d const *acceleration, re
 	h2_jolt_hull_push(vehicle_index, acceleration, turning);
 }
 
-boolean h2_jolt_hull_of(long object_index)
+boolean h2_jolt_hull_of(int32_t object_index)
 {
 	return h2jh_get(object_index) != NULL;
 }
 
 void h2_jolt_hulls_before_step(void)
 {
-	long tick = game_time_get();
+	int32_t tick = game_time_get();
 	int i;
 
 	if (!h2jh_enabled())
@@ -621,7 +621,7 @@ void h2_jolt_hulls_after_step(void)
 		if (hull->object == NONE)
 			continue;
 		if (h2jh_log())
-			platform_log("h2 hull %08lx: a new contact closing at %.2f wu/s (%s) at %.2f %.2f %.2f normal %.2f %.2f %.2f", (unsigned long)hull->object, (double)speed,
+			platform_log("h2 hull %08x: a new contact closing at %.2f wu/s (%s) at %.2f %.2f %.2f normal %.2f %.2f %.2f", (uint32_t)hull->object, (double)speed,
 				contact->other < 0 ? "fixed" : "another hull", (double)(contact->point[0] / H2JH_METRES), (double)(contact->point[1] / H2JH_METRES), (double)(contact->point[2] / H2JH_METRES),
 				(double)contact->normal[0], (double)contact->normal[1], (double)contact->normal[2]);
 		if (contact->other >= 0 && h2jh.hulls[contact->other].object != NONE)
@@ -649,29 +649,29 @@ void h2_jolt_hulls_tick(void)
 
 #else // HALO_JOLT
 
-boolean h2_jolt_hull_begin(long vehicle_index, struct h2vp_definition const *definition, struct physics_definition const *physics)
+boolean h2_jolt_hull_begin(int32_t vehicle_index, struct h2vp_definition const *definition, struct physics_definition const *physics)
 {
 	return FALSE;
 }
 
-void h2_jolt_hull_center(long vehicle_index, real_point3d *center)
+void h2_jolt_hull_center(int32_t vehicle_index, real_point3d *center)
 {
 }
 
-boolean h2_jolt_hull_touching(long vehicle_index)
+boolean h2_jolt_hull_touching(int32_t vehicle_index)
 {
 	return FALSE;
 }
 
-void h2_jolt_hull_push(long vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning)
+void h2_jolt_hull_push(int32_t vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning)
 {
 }
 
-void h2_jolt_hull_kick(long vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning)
+void h2_jolt_hull_kick(int32_t vehicle_index, real_vector3d const *acceleration, real_vector3d const *turning)
 {
 }
 
-boolean h2_jolt_hull_of(long object_index)
+boolean h2_jolt_hull_of(int32_t object_index)
 {
 	return FALSE;
 }

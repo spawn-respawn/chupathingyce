@@ -391,7 +391,7 @@ static struct
 	maps folder") */
 	int welcome;
 	char *destination;
-	unsigned long destination_size;
+	uint32_t destination_size;
 
 	/* the data root, whole */
 	char root[PATH_SIZE];
@@ -558,7 +558,7 @@ maps_ce, maps_<pack>): in its game's folder (assets_halo/ce), else where it
 was when only that is there (platform_assets_folder, game_assets.h) */
 static void root_path(const char *name, char *path, size_t size)
 {
-	platform_assets_folder(launcher.root, name, path, (unsigned long)size);
+	platform_assets_folder(launcher.root, name, path, (uint32_t)size);
 }
 
 /* the data root's folders by the names the game's paths give them, each
@@ -641,7 +641,7 @@ static void logs_folder(char *path, size_t size)
 {
 	if (launcher.welcome)
 	{
-		if (!platform_logs_folder_early(path, (unsigned long)size))
+		if (!platform_logs_folder_early(path, (uint32_t)size))
 			snprintf(path, size, "%s/logs", launcher.root);
 		return;
 	}
@@ -680,19 +680,19 @@ that the disc's maps are damaged */
 
 /* a map file's cache version by its header (a compressed map's as its own),
 0 when it is not a cache file; family its family (content_map_header.h) */
-static long map_version(const char *path, int *family)
+static int32_t map_version(const char *path, int *family)
 {
 	unsigned char header[8];
 	FILE *file = fopen(path, "rb");
 	struct content_map_info map;
-	long version = 0;
+	int32_t version = 0;
 
 	*family = CONTENT_MAP_FAMILY_UNKNOWN;
 	if (!file)
 		return 0;
 	if (fread(header, 1, sizeof(header), file) == sizeof(header) && content_map_probe(header, sizeof(header), &map))
 	{
-		version = (long)map.cache_version;
+		version = (int32_t)map.cache_version;
 		*family = map.family;
 	}
 	fclose(file);
@@ -763,7 +763,7 @@ struct xbox_mod_pack
 
 struct xbox_mod_map
 {
-	unsigned long fingerprint;
+	uint32_t fingerprint;
 	char const *pack;
 	char const *file;
 	char const *name;
@@ -905,7 +905,7 @@ static int resource_map_is_custom_edition(const char *path, uint32_t type, const
 
 		if (!ending)
 			result = 1;
-		else if (paths && fseek(file, (long)header[1], SEEK_SET) == 0 && fread(paths, 1, size, file) == size)
+		else if (paths && fseek(file, (int32_t)header[1], SEEK_SET) == 0 && fread(paths, 1, size, file) == size)
 		{
 			size_t ending_length = strlen(ending);
 			uint32_t start = 0, at;
@@ -996,7 +996,7 @@ static void family_scan(struct family *family, int list)
 	while (posix_directory_next(directory, name, sizeof(name)))
 	{
 		char path[PATH_SIZE + 256];
-		long version;
+		int32_t version;
 		int map_family, kind, title;
 
 		if (!ends_with(name, ".map"))
@@ -1070,7 +1070,7 @@ static void family_scan(struct family *family, int list)
 			if (list)
 			{
 				map_entry_add(name, MCC_MAP_STATE, COLOR_AMBER);
-				platform_log("maps: %s/%s is a Halo MCC map (header version %ld): %s", family->folder, name,
+				platform_log("maps: %s/%s is a Halo MCC map (header version %d): %s", family->folder, name,
 					version, MCC_MAP_STATE);
 			}
 		}
@@ -1090,11 +1090,11 @@ static void family_scan(struct family *family, int list)
 			else if (map_family == CONTENT_MAP_FAMILY_HALO_PC)
 				snprintf(state, sizeof(state), "Halo PC map: goes in " GAME_ASSETS_SHOWN_PC);
 			else
-				snprintf(state, sizeof(state), "Unknown format (v%ld)", version);
+				snprintf(state, sizeof(state), "Unknown format (v%d)", version);
 			if (list)
 			{
 				map_entry_add(name, state, COLOR_RED);
-				platform_log("maps: %s/%s can't be played here: %s (header version %ld)", family->folder, name, state,
+				platform_log("maps: %s/%s can't be played here: %s (header version %d)", family->folder, name, state,
 					version);
 			}
 		}
@@ -1144,7 +1144,7 @@ static struct family *family_add(int kind, const char *folder, const char *name,
 /* every family's folder read again: the four of the families, then each
 pack's folder (maps_<pack>) */
 /* whether a folder is an OpenSauce mod's: its menus a ui.yelo, and no
-ui.map (port/linux/game/opensauce_maps.c) */
+ui.map (games/halo/compatibility/opensauce_maps.c) */
 static int opensauce_mod_folder(const char *path)
 {
 	char on_disk[256];
@@ -1633,7 +1633,7 @@ static void modes_find(void)
 			continue;
 		root_path(name, path, sizeof(path));
 		/* (SPV3: its menus are its ui.yelo, a Custom Edition map read
-		with OpenSauce's larger tag window, port/linux/game/spv3_mode.c; only
+		with OpenSauce's larger tag window, games/halo/compatibility/spv3_mode.c; only
 		with the player's own install here, never a download) */
 		if (!SDL_strcasecmp(suffix, "spv3"))
 		{
@@ -1651,7 +1651,7 @@ static void modes_find(void)
 		if (!SDL_strcasecmp(suffix, "os"))
 			continue;
 		/* (an OpenSauce mod with its own menus, its ui.yelo: a mode as any
-		map pack is, read as SPV3's is, port/linux/game/opensauce_maps.c) */
+		map pack is, read as SPV3's is, games/halo/compatibility/opensauce_maps.c) */
 		if (opensauce_mod_folder(path))
 		{
 #if defined(HALO_64BIT) && defined(HALO_CUSTOM_EDITION) && !defined(HALO_WINDOW_TRANSLATED)
@@ -1711,7 +1711,7 @@ static void modes_find(void)
 	and R6 folders), the s pack's, port/linux/game/shadowrun_mode.c. Only
 	with the player's own copy here: ADD SHADOWRUN MAPS) */
 	{
-		int platform_game_assets_present(const char *pack, char *game, unsigned long game_size);
+		int platform_game_assets_present(const char *pack, char *game, uint32_t game_size);
 		char game[64];
 
 		if (platform_game_assets_present("s", game, sizeof(game)))
@@ -2197,7 +2197,7 @@ enum
 static const struct
 {
 	const char *mode;
-	unsigned long game;
+	uint32_t game;
 } shelf_fetch_games[] =
 {
 	{ "vanilla", 38383 },
@@ -2208,7 +2208,7 @@ static const struct
 	{ "spv3", 5252528 },
 };
 
-static unsigned long shelf_fetch_game(const char *mode)
+static uint32_t shelf_fetch_game(const char *mode)
 {
 	size_t index;
 
@@ -2359,7 +2359,7 @@ struct shelf_fetch
 	/* the banners folder, and the title's mode id */
 	char folder[SHELF_FETCH_FOLDER];
 	char id[32];
-	unsigned long game;
+	uint32_t game;
 	/* what it came to, which pictures were saved, and why it failed */
 	int result;
 	int saved[2];
@@ -2402,7 +2402,7 @@ static int shelf_fetch_ask(struct shelf_fetch *fetch, const char *what, int size
 		snprintf(fetch->why, sizeof(fetch->why), "out of memory");
 		return SHELF_FETCH_FAILED;
 	}
-	snprintf(address, sizeof(address), "%s/%s/game/%lu?%s%s", fetch->api, what, fetch->game,
+	snprintf(address, sizeof(address), "%s/%s/game/%u?%s%s", fetch->api, what, fetch->game,
 		sized ? SHELF_FETCH_SIZES : "", SHELF_FETCH_FILTERS);
 	snprintf(headers, sizeof(headers), "Authorization: Bearer %s\r\nAccept: application/json\r\n", fetch->key);
 	status = posix_browser_send(address, NULL, 0, NULL, headers, answer, SHELF_FETCH_ANSWER, error, sizeof(error));
@@ -3980,7 +3980,7 @@ static unsigned char *shelf_smaller(const unsigned char *pixels, int width, int 
 	unsigned char *kept;
 	int x, y;
 
-	*kept_height = (int)((long)height * kept_width / width);
+	*kept_height = (int)((int32_t)height * kept_width / width);
 	if (*kept_height < 1)
 		*kept_height = 1;
 	kept = malloc((size_t)kept_width * (size_t)*kept_height * 4);
@@ -3988,14 +3988,14 @@ static unsigned char *shelf_smaller(const unsigned char *pixels, int width, int 
 		return NULL;
 	for (y = 0; y < *kept_height; y++)
 	{
-		int y0 = (int)((long)y * height / *kept_height), y1 = (int)((long)(y + 1) * height / *kept_height);
+		int y0 = (int)((int32_t)y * height / *kept_height), y1 = (int)((int32_t)(y + 1) * height / *kept_height);
 
 		if (y1 <= y0)
 			y1 = y0 + 1;
 		for (x = 0; x < kept_width; x++)
 		{
-			int x0 = (int)((long)x * width / kept_width), x1 = (int)((long)(x + 1) * width / kept_width);
-			unsigned long sums[4] = { 0, 0, 0, 0 }, count = 0;
+			int x0 = (int)((int32_t)x * width / kept_width), x1 = (int)((int32_t)(x + 1) * width / kept_width);
+			uint32_t sums[4] = { 0, 0, 0, 0 }, count = 0;
 			int from_x, from_y, channel;
 
 			if (x1 <= x0)
@@ -4037,7 +4037,7 @@ static const unsigned char *shelf_picture(int mode_index, int kind, int *width, 
 		static int steam_count = -1;
 		char path[PATH_SIZE + 600];
 		unsigned char *data = NULL, *pixels;
-		long size = 0;
+		int32_t size = 0;
 		int decoded_width = 0, decoded_height = 0, found, from_mcc = shelf_from_mcc(mode_index);
 		FILE *file = NULL;
 
@@ -4075,7 +4075,7 @@ static const unsigned char *shelf_picture(int mode_index, int kind, int *width, 
 					shelf_pictures[mode_index][kind].width = kept_width;
 					shelf_pictures[mode_index][kind].height = kept_height;
 					{
-						unsigned long sums[3] = { 0, 0, 0 }, count = (unsigned long)kept_width * (unsigned long)kept_height, at;
+						uint32_t sums[3] = { 0, 0, 0 }, count = (uint32_t)kept_width * (uint32_t)kept_height, at;
 
 						for (at = 0; at < count; at++)
 						{
@@ -6213,7 +6213,7 @@ static void input_taken(int button);
 struct used_state
 {
 	int screen, section, in_panel, selected, dialog;
-	unsigned long changes;
+	uint32_t changes;
 };
 
 static void used_state_read(struct used_state *state)
@@ -6949,11 +6949,11 @@ static void screenshot(const char *name)
 {
 	const char *directory = config_string("debug.screenshot_directory");
 	unsigned char header[54] = { 'B', 'M' };
-	unsigned long size = (unsigned long)launcher.window_width * (unsigned long)launcher.window_height * 4;
+	uint32_t size = (uint32_t)launcher.window_width * (uint32_t)launcher.window_height * 4;
 	unsigned char *pixels;
 	char path[PATH_SIZE];
 	FILE *file;
-	unsigned long index;
+	uint32_t index;
 
 	if (!*directory || !size)
 		return;
@@ -7164,7 +7164,7 @@ static int drawable(int early)
 #endif
 }
 
-int launcher_welcome(char *destination, unsigned long size)
+int launcher_welcome(char *destination, uint32_t size)
 {
 	/* (with the bgfx renderer, not before the device: launcher_at_start
 	opens then, on Maps - marked shown here, it never did, and the game

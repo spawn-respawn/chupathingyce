@@ -1152,14 +1152,14 @@ static boolean forge_menu_halo3_prompts_draw(
 	};
 	char const *setting = getenv("HALO_H3_FORGE_HINTS");
 	wchar_t line[192];
-	long length = 0;
+	int32_t length = 0;
 	boolean keyboard;
 	short index;
 
 	if (!halo3_mode_active() || (setting && !atoi(setting)) || !h3_forge_ui_available())
 		return FALSE;
 	keyboard = ui_overlay_keyboard() != 0;
-	for (index = 0; index < count && length < (long)NUMBEROF(line) - 48; index++)
+	for (index = 0; index < count && length < (int32_t)NUMBEROF(line) - 48; index++)
 	{
 		char const *word = prompts[index].word, *source, *start;
 		char shown[64];
@@ -1181,7 +1181,7 @@ static boolean forge_menu_halo3_prompts_draw(
 
 			key_cap(shown, cap, sizeof(cap));
 			line[length++] = '[';
-			for (c = cap; *c && length < (long)NUMBEROF(line) - 40; c++)
+			for (c = cap; *c && length < (int32_t)NUMBEROF(line) - 40; c++)
 				line[length++] = (wchar_t)(unsigned char)*c;
 			line[length++] = ']';
 		}
@@ -1211,7 +1211,7 @@ static boolean forge_menu_halo3_prompts_draw(
 		the first letter is the start of whichever text is copied - the word,
 		a part of it, or Halo 3's word from the table, whose byte before is
 		not ours to read) */
-		for (start = source; *source && length < (long)NUMBEROF(line) - 8; source++)
+		for (start = source; *source && length < (int32_t)NUMBEROF(line) - 8; source++)
 		{
 			unsigned char c = (unsigned char)*source;
 

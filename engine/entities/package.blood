@@ -1,0 +1,24 @@
+Package {
+    name: "chupa_entities_blood"
+    version: "0.1.0"
+    entry: "chupa.entities"
+    ffi: Ffi { symbols: [
+        "chupa_blood_entities_datum_init",
+        "chupa_blood_entities_datum_reset",
+        "chupa_blood_entities_datum_new",
+        "chupa_blood_entities_datum_new_at",
+        "chupa_blood_entities_datum_get",
+        "chupa_blood_entities_datum_delete",
+        "chupa_blood_entities_datum_scan",
+        "chupa_blood_entities_pool_init",
+        "chupa_blood_entities_find",
+        "chupa_blood_entities_insert",
+        "chupa_blood_entities_remove",
+        "chupa_blood_entities_bind",
+        "chupa_host_entities_codec_encode",
+        "chupa_host_entities_codec_decode",
+        "chupa_blood_entities_datum_save",
+        "chupa_blood_entities_datum_stage",
+        "chupa_blood_entities_datum_restore",
+    ] }
+}

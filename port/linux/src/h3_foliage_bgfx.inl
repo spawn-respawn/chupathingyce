@@ -44,11 +44,11 @@ at 0.5 on the texture's alpha x the placement's fade.
 static struct
 {
 	bgfx_texture_handle_t textures[BG_H3T4_TEXTURES];
-	unsigned long generation[BG_H3T4_TEXTURES];
-	unsigned long bytes_of[BG_H3T4_TEXTURES];
+	uint32_t generation[BG_H3T4_TEXTURES];
+	uint32_t bytes_of[BG_H3T4_TEXTURES];
 	BOOL made[BG_H3T4_TEXTURES];
 	unsigned long long bytes;
-	long count;
+	int32_t count;
 } bg_h3t4;
 
 static void bg_h3t4_forget(int id)
@@ -65,11 +65,11 @@ static void bg_h3t4_forget(int id)
 
 /* texture id of the store made from the caller's levels, in the disc's
 blocks or 8-bit texels: 1 made, 0 not */
-static int bg_h3t4_texture_make(int id, unsigned long generation, const struct h3t4_gl_upload *upload)
+static int bg_h3t4_texture_make(int id, uint32_t generation, const struct h3t4_gl_upload *upload)
 {
 	bgfx_texture_format_t format;
 	bgfx_texture_handle_t texture;
-	unsigned long bytes = 0;
+	uint32_t bytes = 0;
 	int base, level, levels, full = 1, size;
 	BOOL srgb;
 
@@ -133,14 +133,14 @@ static int bg_h3t4_texture_make(int id, unsigned long generation, const struct h
 
 /* (no custom program's slot here: the draw that reads the texture binds it,
 bg_h3_foliage_draw; 1 when it is made, so the store keeps it) */
-static int bg_h3t4_texture_bind(int slot, int id, unsigned long generation, int sampler)
+static int bg_h3t4_texture_bind(int slot, int id, uint32_t generation, int sampler)
 {
 	(void)slot;
 	(void)sampler;
 	return id >= 0 && id < BG_H3T4_TEXTURES && bg_h3t4.made[id] && bg_h3t4.generation[id] == generation;
 }
 
-static void bg_h3t4_release(unsigned long keep_generation)
+static void bg_h3t4_release(uint32_t keep_generation)
 {
 	int id;
 
@@ -157,7 +157,7 @@ static void bg_h3t4_release_id(int id)
 		bg_h3t4_forget(id);
 }
 
-static void bg_h3t4_texture_stats(long *count, unsigned long long *bytes)
+static void bg_h3t4_texture_stats(int32_t *count, unsigned long long *bytes)
 {
 	*count = bg_h3t4.count;
 	*bytes = bg_h3t4.bytes;
@@ -278,10 +278,10 @@ static struct
 	/* the slot's data in textures */
 	bgfx_texture_handle_t meshes, placements, light;
 	int slot;
-	unsigned long generation, light_serial;
-	long vertex_count, instance_count;
+	uint32_t generation, light_serial;
+	int32_t vertex_count, instance_count;
 	uint16_t light_rows;
-	long drawn, skipped, instances_drawn, frames;
+	int32_t drawn, skipped, instances_drawn, frames;
 } bg_h3fo = { .slot = -1 };
 
 /* the decorators' program and its numbers, made as the renderer starts
@@ -292,7 +292,7 @@ static void bg_h3fo_make(void)
 	struct bg_shader *vertex, *fragment;
 	const bgfx_memory_t *memory;
 	float *numbers;
-	long index;
+	int32_t index;
 
 	bg_h3fo.program = (bgfx_program_handle_t)BGFX_INVALID_HANDLE;
 	bg_h3fo.numbers = (bgfx_vertex_buffer_handle_t)BGFX_INVALID_HANDLE;
@@ -358,9 +358,9 @@ static void bg_h3_foliage_release(void)
 
 /* a float texture of rows of row_texels, holding count items of
 item_texels texels each (zero past them); its memory to fill, and its rows */
-static const bgfx_memory_t *bg_h3fo_texels(long count, int item_texels, int row_texels, uint16_t *rows)
+static const bgfx_memory_t *bg_h3fo_texels(int32_t count, int item_texels, int row_texels, uint16_t *rows)
 {
-	long needed = (count * item_texels + row_texels - 1) / row_texels;
+	int32_t needed = (count * item_texels + row_texels - 1) / row_texels;
 	const bgfx_memory_t *memory;
 
 	*rows = (uint16_t)(needed > 0 ? needed : 1);
@@ -374,7 +374,7 @@ static const bgfx_memory_t *bg_h3fo_light(const struct halo_h3_foliage_frame *fr
 {
 	const bgfx_memory_t *memory = bg_h3fo_texels(frame->instance_count, 1, BG_H3FO_PLACEMENT_ROW, rows);
 	float *out = (float *)memory->data;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < frame->instance_count; index++)
 	{
@@ -393,7 +393,7 @@ static BOOL bg_h3fo_upload(const struct halo_h3_foliage_frame *frame)
 	const bgfx_memory_t *memory;
 	uint16_t rows;
 	float *out;
-	long index;
+	int32_t index;
 
 	bg_h3_foliage_release();
 	bg_h3fo.slot = frame->slot;
@@ -427,7 +427,7 @@ static BOOL bg_h3fo_upload(const struct halo_h3_foliage_frame *frame)
 	}
 	bg_h3fo.vertex_count = frame->vertex_count;
 	bg_h3fo.instance_count = frame->instance_count;
-	platform_log("h3 foliage: slot %d uploaded: %ld vertices, %ld placements (%.1f MB)", frame->slot, frame->vertex_count,
+	platform_log("h3 foliage: slot %d uploaded: %d vertices, %d placements (%.1f MB)", frame->slot, frame->vertex_count,
 		frame->instance_count, ((double)frame->vertex_count * 32 + (double)frame->instance_count * 80) / 1048576.0);
 	return TRUE;
 }
@@ -474,7 +474,7 @@ static void bg_h3_foliage_draw(const struct halo_h3_foliage_frame *frame)
 	{
 		const struct halo_h3_foliage_draw *draw = &frame->draws[index];
 		const struct halo_h3_foliage_set *set;
-		long per, each, first, left;
+		int32_t per, each, first, left;
 		uint64_t state;
 
 		if (draw->set < 0 || draw->set >= frame->set_count || draw->variant < 0 || draw->variant >= H3_FOLIAGE_MAXIMUM_VARIANTS ||
@@ -506,7 +506,7 @@ static void bg_h3_foliage_draw(const struct halo_h3_foliage_frame *frame)
 		each = BG_H3FO_NUMBERS / per;
 		for (first = draw->first, left = draw->count; left > 0; first += each, left -= each)
 		{
-			long count = left < each ? left : each;
+			int32_t count = left < each ? left : each;
 
 			values[9][0] = (float)set->variant_first[draw->variant];
 			values[9][1] = (float)per;

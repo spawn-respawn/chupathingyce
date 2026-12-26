@@ -77,9 +77,9 @@ enum
 	H2_STAGGER_TURN_MASK = 0xFF,
 };
 
-void h2_burst_stop(long weapon_index, short trigger_index);
+void h2_burst_stop(int32_t weapon_index, short trigger_index);
 
-static struct weapon_trigger_definition *h2_burst_definition(long weapon_index, short trigger_index)
+static struct weapon_trigger_definition *h2_burst_definition(int32_t weapon_index, short trigger_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition *definition = weapon_definition_get(weapon->definition_index);
@@ -91,7 +91,7 @@ static struct weapon_trigger_definition *h2_burst_definition(long weapon_index, 
 	return trigger->port_burst_tag == WEAPON_TRIGGER_BURST_TAG && trigger->burst_shots > 1 ? trigger : NULL;
 }
 
-static unsigned long h2_burst_left(struct weapon_trigger const *trigger)
+static uint32_t h2_burst_left(struct weapon_trigger const *trigger)
 {
 	return (trigger->flags >> H2_BURST_LEFT_SHIFT) & H2_BURST_LEFT_MASK;
 }
@@ -99,7 +99,7 @@ static unsigned long h2_burst_left(struct weapon_trigger const *trigger)
 /* a single-shot Halo 2 weapon's fire recovery, seconds (0: none, or a
 weapon paced by its rounds a second): trigger 0 of a weapon whose barrel
 has no rate of its own */
-static real h2_recovery_single_time(long weapon_index, short trigger_index)
+static real h2_recovery_single_time(int32_t weapon_index, short trigger_index)
 {
 	struct h2_weapon_fields const *fields;
 
@@ -117,16 +117,16 @@ round, then waits its hard recovery, floor((1 - soft) x 30 x recovery)
 ticks and the carried tick when it is owed (at least one tick), then its
 soft recovery, the rest of floor(30 x recovery), and fires the tick after.
 (HALO_H2_RECOVERY_OLD=1: the recovery's own ticks, as before) */
-static real h2_recovery_parts(long weapon_index, struct weapon_trigger const *trigger, real recovery, long *soft_from)
+static real h2_recovery_parts(int32_t weapon_index, struct weapon_trigger const *trigger, real recovery, int32_t *soft_from)
 {
 	struct h2_weapon_fields const *fields = h2_weapon_fields_get(weapon_get(weapon_index)->definition_index);
 	real soft = fields ? fields->fire_soft_recovery_fraction : 0.0f;
 	real total = recovery * TICKS_PER_SECOND;
-	long hard, rest;
+	int32_t hard, rest;
 
-	hard = (long)floorf((1.0f - soft) * total);
-	rest = (long)floorf(total) - hard;
-	hard += (long)((trigger->flags >> H2_RECOVERY_OWED_BIT) & 1);
+	hard = (int32_t)floorf((1.0f - soft) * total);
+	rest = (int32_t)floorf(total) - hard;
+	hard += (int32_t)((trigger->flags >> H2_RECOVERY_OWED_BIT) & 1);
 	/* (the hard part ends 1 + its ticks after the last round; from the
 	tick after, a press is taken and kept - h2_burst_trigger_note) */
 	if (soft_from)
@@ -134,7 +134,7 @@ static real h2_recovery_parts(long weapon_index, struct weapon_trigger const *tr
 	return (real)(2 + MAX(hard, 1) + rest);
 }
 
-static real h2_recovery_ticks(long weapon_index, struct weapon_trigger const *trigger, real recovery)
+static real h2_recovery_ticks(int32_t weapon_index, struct weapon_trigger const *trigger, real recovery)
 {
 	if (HALO_ENV_ONCE("HALO_H2_RECOVERY_OLD"))
 		return recovery * TICKS_PER_SECOND;
@@ -143,7 +143,7 @@ static real h2_recovery_ticks(long weapon_index, struct weapon_trigger const *tr
 
 /* a Halo 2 weapon paced by its rounds a second (the plasma rifle, the SMG):
 its fields, NULL for any other */
-static struct h2_weapon_fields const *h2_paced_fields(long weapon_index, short trigger_index)
+static struct h2_weapon_fields const *h2_paced_fields(int32_t weapon_index, short trigger_index)
 {
 	struct h2_weapon_fields const *fields;
 
@@ -155,7 +155,7 @@ static struct h2_weapon_fields const *h2_paced_fields(long weapon_index, short t
 
 /* the trigger's fire recovery, seconds (0: none): its burst's, or a single
 shot weapon's */
-static real h2_recovery_time(long weapon_index, short trigger_index)
+static real h2_recovery_time(int32_t weapon_index, short trigger_index)
 {
 	struct weapon_trigger_definition *definition = h2_burst_definition(weapon_index, trigger_index);
 
@@ -168,16 +168,16 @@ reaches one */
 static void h2_recovery_carry(struct weapon_trigger *trigger, real recovery)
 {
 	real ticks = recovery * TICKS_PER_SECOND;
-	unsigned long carry = (trigger->flags >> H2_RECOVERY_CARRY_SHIFT) & H2_RECOVERY_CARRY_MASK;
-	unsigned long owed = 0;
+	uint32_t carry = (trigger->flags >> H2_RECOVERY_CARRY_SHIFT) & H2_RECOVERY_CARRY_MASK;
+	uint32_t owed = 0;
 
-	carry += (unsigned long)floorf((ticks - floorf(ticks)) * 10.0f + 0.5f);
+	carry += (uint32_t)floorf((ticks - floorf(ticks)) * 10.0f + 0.5f);
 	if (carry >= 10)
 	{
 		carry -= 10;
 		owed = 1;
 	}
-	trigger->flags &= ~(((unsigned long)H2_RECOVERY_CARRY_MASK << H2_RECOVERY_CARRY_SHIFT) | ((unsigned long)1 << H2_RECOVERY_OWED_BIT));
+	trigger->flags &= ~(((uint32_t)H2_RECOVERY_CARRY_MASK << H2_RECOVERY_CARRY_SHIFT) | ((uint32_t)1 << H2_RECOVERY_OWED_BIT));
 	trigger->flags |= (carry << H2_RECOVERY_CARRY_SHIFT) | (owed << H2_RECOVERY_OWED_BIT);
 }
 
@@ -197,7 +197,7 @@ static boolean h2_burst_magazine_empty(struct weapon_datum const *weapon, struct
 else whether the trigger may fire this tick: a burst's next round at the
 trigger's rate whatever the trigger, a new burst after the recovery and,
 for a player's latched trigger, only once it has been let go */
-H2_ALIGN int h2_burst_can_fire(long weapon_index, short trigger_index, real required_ticks, boolean latched, boolean released)
+H2_ALIGN int h2_burst_can_fire(int32_t weapon_index, short trigger_index, real required_ticks, boolean latched, boolean released)
 {
 	struct weapon_trigger_definition *definition = h2_burst_definition(weapon_index, trigger_index);
 	struct weapon_trigger *trigger;
@@ -220,7 +220,7 @@ H2_ALIGN int h2_burst_can_fire(long weapon_index, short trigger_index, real requ
 			since = (real)trigger->idle_ticks + 1.0f;
 			if (since >= required_ticks)
 				return TRUE;
-			if (!(trigger->flags & ((unsigned long)1 << H2_RELEASE_SEEN_BIT)))
+			if (!(trigger->flags & ((uint32_t)1 << H2_RELEASE_SEEN_BIT)))
 				return FALSE;
 			return since >= (real)((trigger->flags >> H2_RELEASE_SHIFT) & H2_RELEASE_MASK) - 1.0f +
 				h2_recovery_parts(weapon_index, trigger, paced->fire_recovery_time, NULL);
@@ -265,7 +265,7 @@ round - h2_burst_holds_grenade.) A weapon switch inside
 a burst was not seen (the press did not register): put away still ends it.
 The magazine emptied by the burst ends it too (no dry round: see
 h2_burst_can_fire). */
-H2_ALIGN boolean h2_burst_continues(long weapon_index, short trigger_index)
+H2_ALIGN boolean h2_burst_continues(int32_t weapon_index, short trigger_index)
 {
 	struct weapon_trigger_definition *definition = h2_burst_definition(weapon_index, trigger_index);
 	struct weapon_datum *weapon;
@@ -279,12 +279,12 @@ H2_ALIGN boolean h2_burst_continues(long weapon_index, short trigger_index)
 
 		weapon = weapon_get(weapon_index);
 		trigger = &weapon->weapon.triggers[trigger_index];
-		if (trigger->flags & ((unsigned long)1 << H2_RECOVERY_PENDING_BIT))
+		if (trigger->flags & ((uint32_t)1 << H2_RECOVERY_PENDING_BIT))
 		{
 			if (weapon->object.parent_object_index == NONE || weapon->weapon.state_timer > 0 ||
 				TEST_FLAG(weapon->weapon.flags, _weapon_overheated_bit))
 			{
-				trigger->flags &= ~((unsigned long)1 << H2_RECOVERY_PENDING_BIT);
+				trigger->flags &= ~((uint32_t)1 << H2_RECOVERY_PENDING_BIT);
 			}
 			else if (!definition || !h2_burst_left(trigger))
 				return TRUE;
@@ -310,16 +310,16 @@ H2_ALIGN boolean h2_burst_continues(long weapon_index, short trigger_index)
 
 /* (weapon_trigger_fire, a round fired) the rounds left of the burst: a new
 burst's are its count less this one */
-H2_ALIGN void h2_burst_fired(long weapon_index, short trigger_index)
+H2_ALIGN void h2_burst_fired(int32_t weapon_index, short trigger_index)
 {
 	struct weapon_trigger_definition *definition = h2_burst_definition(weapon_index, trigger_index);
 	struct weapon_trigger *trigger;
-	unsigned long left;
+	uint32_t left;
 
 	if (trigger_index >= 0 && trigger_index < 2 && h2_player_physics_level_fast())
 	{
-		weapon_get(weapon_index)->weapon.triggers[trigger_index].flags &= ~(((unsigned long)1 << H2_RECOVERY_PENDING_BIT) |
-			((unsigned long)1 << H2_RELEASE_SEEN_BIT) | ((unsigned long)H2_RELEASE_MASK << H2_RELEASE_SHIFT));
+		weapon_get(weapon_index)->weapon.triggers[trigger_index].flags &= ~(((uint32_t)1 << H2_RECOVERY_PENDING_BIT) |
+			((uint32_t)1 << H2_RELEASE_SEEN_BIT) | ((uint32_t)H2_RELEASE_MASK << H2_RELEASE_SHIFT));
 	}
 	if (!definition)
 	{
@@ -331,8 +331,8 @@ H2_ALIGN void h2_burst_fired(long weapon_index, short trigger_index)
 	}
 	trigger = &weapon_get(weapon_index)->weapon.triggers[trigger_index];
 	left = h2_burst_left(trigger);
-	left = left ? left - 1 : (unsigned long)MIN(definition->burst_shots, H2_BURST_LEFT_MASK + 1) - 1;
-	trigger->flags = (trigger->flags & ~((unsigned long)H2_BURST_LEFT_MASK << H2_BURST_LEFT_SHIFT)) | (left << H2_BURST_LEFT_SHIFT);
+	left = left ? left - 1 : (uint32_t)MIN(definition->burst_shots, H2_BURST_LEFT_MASK + 1) - 1;
+	trigger->flags = (trigger->flags & ~((uint32_t)H2_BURST_LEFT_MASK << H2_BURST_LEFT_SHIFT)) | (left << H2_BURST_LEFT_SHIFT);
 	/* (the burst's last round: its recovery's carried tick) */
 	if (!left)
 		h2_recovery_carry(trigger, definition->burst_recovery_time);
@@ -340,12 +340,12 @@ H2_ALIGN void h2_burst_fired(long weapon_index, short trigger_index)
 
 /* (weapon_trigger_fire, a shot that failed; h2_burst_continues: a burst
 the weapon cannot go on with) the rounds left are forgotten */
-H2_ALIGN void h2_burst_stop(long weapon_index, short trigger_index)
+H2_ALIGN void h2_burst_stop(int32_t weapon_index, short trigger_index)
 {
 	if (trigger_index >= 0 && trigger_index < 2 && h2_player_physics_level_fast())
-		weapon_get(weapon_index)->weapon.triggers[trigger_index].flags &= ~((unsigned long)1 << H2_RECOVERY_PENDING_BIT);
+		weapon_get(weapon_index)->weapon.triggers[trigger_index].flags &= ~((uint32_t)1 << H2_RECOVERY_PENDING_BIT);
 	if (h2_burst_definition(weapon_index, trigger_index))
-		weapon_get(weapon_index)->weapon.triggers[trigger_index].flags &= ~((unsigned long)H2_BURST_LEFT_MASK << H2_BURST_LEFT_SHIFT);
+		weapon_get(weapon_index)->weapon.triggers[trigger_index].flags &= ~((uint32_t)H2_BURST_LEFT_MASK << H2_BURST_LEFT_SHIFT);
 }
 
 /* (weapons.c, every tick, the trigger read) a press during the soft part
@@ -357,23 +357,23 @@ update). A press in the hard part is not kept: a held one fires when the
 recovery is over, as before. The carbine (soft 0.8) and the plasma pistol
 (all soft) have such a part; the battle rifle, magnum and sniper rifle
 none. HALO_H2_RECOVERY_OLD=1: no press kept */
-H2_ALIGN void h2_burst_trigger_note(long weapon_index, short trigger_index, boolean down)
+H2_ALIGN void h2_burst_trigger_note(int32_t weapon_index, short trigger_index, boolean down)
 {
 	struct weapon_trigger *trigger;
 	real recovery, interval, since;
-	long soft_from;
+	int32_t soft_from;
 
 	if (!down && h2_paced_fields(weapon_index, trigger_index))
 	{
 		/* (a paced weapon's trigger let go: the tick after its last round
 		it was let go, kept for its recovery - h2_burst_can_fire) */
 		trigger = &weapon_get(weapon_index)->weapon.triggers[trigger_index];
-		if (!(trigger->flags & ((unsigned long)1 << H2_RELEASE_SEEN_BIT)))
+		if (!(trigger->flags & ((uint32_t)1 << H2_RELEASE_SEEN_BIT)))
 		{
-			unsigned long at = (unsigned long)MIN((long)trigger->idle_ticks + 1, (long)H2_RELEASE_MASK);
+			uint32_t at = (uint32_t)MIN((int32_t)trigger->idle_ticks + 1, (int32_t)H2_RELEASE_MASK);
 
-			trigger->flags = (trigger->flags & ~((unsigned long)H2_RELEASE_MASK << H2_RELEASE_SHIFT)) |
-				((unsigned long)1 << H2_RELEASE_SEEN_BIT) | (at << H2_RELEASE_SHIFT);
+			trigger->flags = (trigger->flags & ~((uint32_t)H2_RELEASE_MASK << H2_RELEASE_SHIFT)) |
+				((uint32_t)1 << H2_RELEASE_SEEN_BIT) | (at << H2_RELEASE_SHIFT);
 		}
 		return;
 	}
@@ -384,14 +384,14 @@ H2_ALIGN void h2_burst_trigger_note(long weapon_index, short trigger_index, bool
 		return;
 	trigger = &weapon_get(weapon_index)->weapon.triggers[trigger_index];
 	if (trigger->state != 0 || !(trigger->flags & 1) /* (released since its last shot: weapons.c's bit 0) */ ||
-		(trigger->flags & ((unsigned long)1 << H2_RECOVERY_PENDING_BIT)) || h2_burst_left(trigger))
+		(trigger->flags & ((uint32_t)1 << H2_RECOVERY_PENDING_BIT)) || h2_burst_left(trigger))
 	{
 		return;
 	}
 	interval = h2_recovery_parts(weapon_index, trigger, recovery, &soft_from);
 	since = (real)trigger->idle_ticks + 1.0f;
 	if (since >= (real)soft_from && since < interval)
-		trigger->flags |= (unsigned long)1 << H2_RECOVERY_PENDING_BIT;
+		trigger->flags |= (uint32_t)1 << H2_RECOVERY_PENDING_BIT;
 }
 
 /* (weapons.c, the idle trigger: an empty magazine's reload) whether the
@@ -401,7 +401,7 @@ held trigger is not fired dry meanwhile: h2_burst_can_fire). An earlier
 attempt waited too but fired the held trigger dry, which locked it, and the
 weapon never reloaded. A weapon without a burst reloads the next tick, as
 before */
-H2_ALIGN boolean h2_burst_reload_waits(long weapon_index, short trigger_index)
+H2_ALIGN boolean h2_burst_reload_waits(int32_t weapon_index, short trigger_index)
 {
 	struct weapon_trigger_definition *definition = h2_burst_definition(weapon_index, trigger_index);
 
@@ -444,11 +444,11 @@ earlier in the burst is lost as before. Where retail's boundary between
 the two lies is not settled (the press's arrival tick is +-2 at that
 latency). HALO_H2_BURST_GRENADE_R4=1: the older rule (every press inside
 a burst lost) */
-H2_ALIGN boolean h2_burst_holds_grenade(long unit_index, boolean pressed)
+H2_ALIGN boolean h2_burst_holds_grenade(int32_t unit_index, boolean pressed)
 {
-	long weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_index);
+	int32_t weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_index);
 	struct weapon_trigger *trigger;
-	unsigned long const held = (unsigned long)1 << H2_BURST_GRENADE_HELD_BIT;
+	uint32_t const held = (uint32_t)1 << H2_BURST_GRENADE_HELD_BIT;
 
 	if (weapon_index == NONE || !h2_burst_definition(weapon_index, 0))
 		return FALSE;
@@ -477,7 +477,7 @@ overheated rate while overheated (weap @168, where it has one: the plasma
 rifle's and the Sentinel Beam's 0.35 a second against their 0.85), its
 heat loss a second otherwise (Kirk's Halo 2 decompilation, the weapon
 update); HALO_H2_OVERHEAT_LOSS_OLD=1: always the heat loss a second */
-H2_ALIGN real h2_weapon_heat_loss(long weapon_index, real heat_loss)
+H2_ALIGN real h2_weapon_heat_loss(int32_t weapon_index, real heat_loss)
 {
 	struct weapon_datum *weapon;
 	struct h2_weapon_fields const *fields;
@@ -496,14 +496,14 @@ staggered gun fires this shot, the next in turn - its vehicle's unit flag,
 h2_vehicles.c, set from its barrel's flag 12 -; NONE: every marker, as
 before (a Halo 1 level, a gun that does not stagger, one marker;
 HALO_H2_STAGGER_FIRE=0: as before) */
-H2_ALIGN short h2_burst_stagger_marker(long weapon_index, short trigger_index, long owner_object_index, short marker_count)
+H2_ALIGN short h2_burst_stagger_marker(int32_t weapon_index, short trigger_index, int32_t owner_object_index, short marker_count)
 {
 	boolean h2_rules_level(void);
 	boolean h3_level_direct_loaded(void);
 	struct weapon_datum *weapon;
 	struct unit_datum *owner;
 	struct weapon_trigger *trigger;
-	unsigned long turn;
+	uint32_t turn;
 
 	if (marker_count < 2 || trigger_index != 0 || owner_object_index == NONE || !(h2_rules_level() || h3_level_direct_loaded()))
 		return NONE;
@@ -518,7 +518,7 @@ H2_ALIGN short h2_burst_stagger_marker(long weapon_index, short trigger_index, l
 		return NONE;
 	weapon = weapon_get(weapon_index);
 	trigger = &weapon->weapon.triggers[trigger_index];
-	turn = (((trigger->flags >> H2_STAGGER_TURN_SHIFT) & H2_STAGGER_TURN_MASK) + 1) % (unsigned long)marker_count;
-	trigger->flags = (trigger->flags & ~((unsigned long)H2_STAGGER_TURN_MASK << H2_STAGGER_TURN_SHIFT)) | (turn << H2_STAGGER_TURN_SHIFT);
+	turn = (((trigger->flags >> H2_STAGGER_TURN_SHIFT) & H2_STAGGER_TURN_MASK) + 1) % (uint32_t)marker_count;
+	trigger->flags = (trigger->flags & ~((uint32_t)H2_STAGGER_TURN_MASK << H2_STAGGER_TURN_SHIFT)) | (turn << H2_STAGGER_TURN_SHIFT);
 	return (short)turn;
 }

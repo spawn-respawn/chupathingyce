@@ -59,7 +59,7 @@ static void check_reads_pass_bad_datagrams(void)
 }
 
 /* whether an address is among the candidates */
-static int offers(const struct p2p_candidate *candidates, int count, unsigned long address)
+static int offers(const struct p2p_candidate *candidates, int count, uint32_t address)
 {
 	int index;
 
@@ -78,7 +78,7 @@ static void check_home_address_stays_home(void)
 {
 	/* (network byte order, as the candidates hold them, on a little-endian
 	machine: 192.168.1.20, 203.0.113.7, 198.51.100.9, 192.168.1.30) */
-	const unsigned long lan = 0x1401A8C0, public_address = 0x077100CB, other = 0x096433C6, other_lan = 0x1E01A8C0;
+	const uint32_t lan = 0x1401A8C0, public_address = 0x077100CB, other = 0x096433C6, other_lan = 0x1E01A8C0;
 	struct p2p_candidate candidates[P2P_MAXIMUM_CANDIDATES];
 	struct p2p_candidate peer[2];
 	int count;
@@ -116,7 +116,7 @@ static void check_pings_to_unanswered_addresses(void)
 {
 	/* (network byte order on a little-endian machine: 203.0.113.7, and
 	198.51.100.9 to .12, 192.168.1.30, 127.0.0.1) */
-	const unsigned long public_address = 0x077100CB, inside = 0x1E01A8C0, loopback = 0x0100007F;
+	const uint32_t public_address = 0x077100CB, inside = 0x1E01A8C0, loopback = 0x0100007F;
 	static const unsigned char joiner[P2P_IDENTIFIER_SIZE] = { 0x21, 0x22, 0x23 };
 	static const unsigned char joiner2[P2P_IDENTIFIER_SIZE] = { 0x31, 0x32, 0x33 };
 	unsigned char secret[P2P_SHA256_SIZE];
@@ -132,7 +132,7 @@ static void check_pings_to_unanswered_addresses(void)
 	p2p.stun[0].mapped.port = 0x2222;
 	for (index = 0; index < 4; index++)
 	{
-		others[index].address = 0x096433C6 + ((unsigned long)index << 24);
+		others[index].address = 0x096433C6 + ((uint32_t)index << 24);
 		others[index].port = 0x4444;
 	}
 	memset(secret, 0x77, sizeof(secret));

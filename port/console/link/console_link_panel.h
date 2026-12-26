@@ -19,7 +19,7 @@ int console_link_panel_active(void);
 (input.h's _gamepad_* button index) */
 void console_link_panel_button(short button);
 /* every frame the panel is up, after the screen is drawn */
-void console_link_panel_render(long font, long heading_font);
+void console_link_panel_render(int32_t font, int32_t heading_font);
 /* the screen's one line about it: "DELTA: @HANDLE" or "DELTA: NOT LINKED" */
 void console_link_panel_summary(char *text, int size);
 

@@ -34,32 +34,32 @@ int h2_caps_tier(void)
 #endif
 }
 
-long h2_caps_graph_animations(void)
+int32_t h2_caps_graph_animations(void)
 {
 	return h2_caps_tier() == _h2_caps_tier_pc ? H2_CAPS_MAXIMUM_GRAPH_ANIMATIONS : 1024;
 }
 
-long h2_caps_animation_variants(void)
+int32_t h2_caps_animation_variants(void)
 {
 	return h2_caps_tier() == _h2_caps_tier_pc ? H2_CAPS_MAXIMUM_ANIMATION_VARIANTS : 3;
 }
 
-long h2_caps_graph_seats(void)
+int32_t h2_caps_graph_seats(void)
 {
 	return h2_caps_tier() == _h2_caps_tier_pc ? H2_CAPS_MAXIMUM_GRAPH_SEATS : 64;
 }
 
-long h2_caps_seat_classes(void)
+int32_t h2_caps_seat_classes(void)
 {
 	return h2_caps_tier() == _h2_caps_tier_pc ? H2_CAPS_MAXIMUM_SEAT_CLASSES : 16;
 }
 
-long h2_caps_class_types(void)
+int32_t h2_caps_class_types(void)
 {
 	return h2_caps_tier() == _h2_caps_tier_pc ? H2_CAPS_MAXIMUM_CLASS_TYPES : 32;
 }
 
-unsigned long h2_caps_level_word(void)
+uint32_t h2_caps_level_word(void)
 {
 	/* (the Vita tier's 'VT': its graphs past the Xbox's 256 too, Oct 24
 	2026 - 0 before, a level made then made again) */
@@ -79,9 +79,9 @@ int h2_caps_boarding(void)
 	return 1;
 }
 
-static unsigned long read32_le(unsigned char const *b)
+static uint32_t read32_le(unsigned char const *b)
 {
-	return (unsigned long)b[0] | (unsigned long)b[1] << 8 | (unsigned long)b[2] << 16 | (unsigned long)b[3] << 24;
+	return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
 }
 
 int h2_caps_level_lifted(void const *header)

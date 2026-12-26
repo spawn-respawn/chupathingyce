@@ -21,7 +21,7 @@ void platform_log(const char *format, ...);
 
 #ifdef __HALO_LINUX_POSIX_H
 
-void posix_random_bytes(void *buffer, unsigned long size);
+void posix_random_bytes(void *buffer, uint32_t size);
 int posix_socket_last_error(void);
 int posix_socket(int family, int type, int protocol);
 int posix_socket_close(int socket);
@@ -30,6 +30,6 @@ int posix_socket_send(int socket, const void *buffer, int length, int flags);
 int posix_socket_recv(int socket, void *buffer, int length, int flags);
 int posix_socket_set_nonblocking(int socket, int nonblocking);
 #else
-unsigned long GetTickCount(void);
-void Sleep(unsigned long milliseconds);
+uint32_t GetTickCount(void);
+void Sleep(uint32_t milliseconds);
 #endif

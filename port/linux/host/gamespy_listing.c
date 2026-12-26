@@ -646,7 +646,7 @@ void gamespy_challenge_response(const unsigned char *challenge, int length, char
 
 /* whether a reply to address (in network order) may go now: 1 (counted),
 or 0 */
-int gamespy_reply_allowed(unsigned int address, long now)
+int gamespy_reply_allowed(unsigned int address, int32_t now)
 {
 	int index, place = -1;
 
@@ -699,7 +699,7 @@ int gamespy_reply_allowed(unsigned int address, long now)
 
 static int reply_allowed(const struct sockaddr_in *to)
 {
-	return gamespy_reply_allowed((unsigned int)to->sin_addr.s_addr, (long)time(NULL));
+	return gamespy_reply_allowed((unsigned int)to->sin_addr.s_addr, (int32_t)time(NULL));
 }
 
 static int same_address(const struct sockaddr_in *a, const struct sockaddr_in *b)
@@ -982,7 +982,7 @@ static int parse_masters(const char *masters, char *problem, int problem_size)
 		char entry[MASTER_NAME_SIZE + 8];
 		char *colon;
 		struct master *master;
-		long port = 27900;
+		int32_t port = 27900;
 
 		while (length && (*cursor == ' ' || *cursor == '\t'))
 		{

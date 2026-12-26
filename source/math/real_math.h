@@ -6,6 +6,7 @@ file has inline function assertions.
 
 #ifndef __REAL_MATH_H
 #define __REAL_MATH_H
+#include <stdint.h>
 #pragma once
 
 #include <float.h>
@@ -33,7 +34,7 @@ vassert(									\
 		temporary,							\
 		"%s: assert_valid_real(0x%08X %f)",	\
 		#v,									\
-		*((long*)&v), v						\
+		*((int32_t*)&v), v						\
 	)										\
 )
 
@@ -205,7 +206,7 @@ match_vassert(									\
 		temporary,								\
 		"%s: assert_valid_real(0x%08X %f)",		\
 		#v,										\
-		*((long*)&v), v							\
+		*((int32_t*)&v), v							\
 	)											\
 )
 
@@ -695,7 +696,7 @@ boolean pill_intersects_triangle3d(
 	real_point3d const *triangle2);
 
 boolean vector_intersects_rectangle2d(real_point2d const *point, real_vector2d const *vector, real_rectangle2d const *bounds);
-long vector_intersects_pill3d(
+int32_t vector_intersects_pill3d(
 	real_point3d const *point,
 	real_vector3d const *vector,
 	real_point3d const *pill_base,
@@ -788,7 +789,7 @@ boolean accerate_to_position3d(
 	real_point3d *position,
 	real_vector3d *velocity,
 	real_point3d const *target_position,
-	long unused,
+	int32_t unused,
 	real maximum_length);
 
 boolean valid_real_sine_cosine(real sine, real cosine);
@@ -847,8 +848,8 @@ real_vector3d *matrix3x3_transform_vector(real_matrix3x3 const *matrix, real_vec
 
 /* ---------- prototypes/RANDOM_MATH.C */
 
-unsigned long *get_global_random_seed_address(void);
-unsigned long *get_global_local_random_seed_address(void);
+uint32_t *get_global_random_seed_address(void);
+uint32_t *get_global_local_random_seed_address(void);
 void random_seed_debug_log(
 	boolean log);
 void random_math_initialize(
@@ -859,17 +860,17 @@ void lock_global_random_seed(
 	void);
 void unlock_global_random_seed(
 	void);
-unsigned long get_random_seed(
+uint32_t get_random_seed(
 	void);
 
-unsigned short seed_random(unsigned long *seed);
-short seed_random_range(unsigned long *seed, short lower_bound, short upper_bound);
+unsigned short seed_random(uint32_t *seed);
+short seed_random_range(uint32_t *seed, short lower_bound, short upper_bound);
 
-real real_seed_random(unsigned long *seed);
-real real_seed_random_range(unsigned long *seed, real lower_bound, real upper_bound);
+real real_seed_random(uint32_t *seed);
+real real_seed_random_range(uint32_t *seed, real lower_bound, real upper_bound);
 
-real_vector3d *seed_random_direction3d(unsigned long *seed, real_vector3d *direction);
-real_vector3d *seed_random_vector_in_cone3d(unsigned long *seed, real_vector3d const *axis, real inner_cone_angle, real outer_cone_angle, real_vector3d *result);
+real_vector3d *seed_random_direction3d(uint32_t *seed, real_vector3d *direction);
+real_vector3d *seed_random_vector_in_cone3d(uint32_t *seed, real_vector3d const *axis, real inner_cone_angle, real outer_cone_angle, real_vector3d *result);
 
 /* ---------- prototypes/ACTOR_LOOKING.C */
 
@@ -1617,7 +1618,7 @@ __inline real_euler_angles2d *set_real_euler_angles2d(
 }
 
 __inline void set_random_seed(
-	unsigned long seed)
+	uint32_t seed)
 {
 	*get_global_random_seed_address() = seed;
 }
@@ -1868,7 +1869,7 @@ __inline void nonuniform_cubic_spline_vector3d(
 __inline boolean valid_real(
 	real n)
 {
-	return (*(long *)&n & 0x7F800000) != 0x7F800000;
+	return (*(int32_t *)&n & 0x7F800000) != 0x7F800000;
 }
 
 __inline boolean valid_realcmp(

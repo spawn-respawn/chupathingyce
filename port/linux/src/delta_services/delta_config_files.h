@@ -120,7 +120,7 @@ struct delta_config_files_io
 	/* one plain line for the log */
 	void (*note)(const char *line);
 	/* milliseconds, from anywhere */
-	unsigned long (*now)(void);
+	uint32_t (*now)(void);
 	/* the keys a manifest is taken from (game_files_delta_keys()) */
 	const struct game_files_keys *keys;
 };

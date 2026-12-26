@@ -77,7 +77,7 @@ boolean shadowrun_mode_active(
 boolean shadowrun_mode_map_file(
 	char const *map,
 	char *file,
-	long size)
+	int32_t size)
 {
 #if defined(HALO_MAP_LIST) && !defined(HALO_CONSOLE_NO_STUBBS)
 	const char *platform_game_assets_alias_file(const char *pack, const char *alias);
@@ -134,7 +134,7 @@ static boolean shadowrun_mode_pack_present(
 	char const *pack)
 {
 #if defined(HALO_MAP_LIST) && !defined(HALO_CONSOLE_NO_STUBBS)
-	int platform_game_assets_present(const char *pack, char *game, unsigned long game_size);
+	int platform_game_assets_present(const char *pack, char *game, uint32_t game_size);
 	char game[64];
 
 	return pack && !_stricmp(pack, SHADOWRUN_MODE_PACK_ID) &&
@@ -147,7 +147,7 @@ static boolean shadowrun_mode_pack_present(
 
 boolean shadowrun_mode_build(
 	char const *build,
-	unsigned long size)
+	uint32_t size)
 {
 	int kind = content_map_build_of(build, size);
 
@@ -289,18 +289,18 @@ short shadowrun_mode_wheel_scheme(
 static wchar_t shadowrun_map_message[128];
 
 void shadowrun_mode_map_cannot_hold(
-	long game_type)
+	int32_t game_type)
 {
 	static char const *const names[] = { "None", "Capture the Flag", "Slayer", "Oddball", "King of the Hill", "Race", "ShadowRun" };
 	char const *name = game_type == game_engine_shadowrun ? (game_engine_shadowrun_assault() ? "Assault" : "ShadowRun") :
-		game_type >= 0 && game_type < (long)NUMBEROF(names) - 1 ? names[game_type] : "This game type";
+		game_type >= 0 && game_type < (int32_t)NUMBEROF(names) - 1 ? names[game_type] : "This game type";
 	char text[128];
-	long index;
+	int32_t index;
 
 	snprintf(text, sizeof(text), "%s can't run on this map: it has no %s.", name,
 		game_type == 1 ? "flags" : game_type == 3 ? "ball" : game_type == 4 ? "hills" : game_type == 5 ? "checkpoints" : "spawn points for it");
 	shadowrun_mode_log("%s", text);
-	for (index = 0; text[index] && index < (long)NUMBEROF(shadowrun_map_message) - 1; index++)
+	for (index = 0; text[index] && index < (int32_t)NUMBEROF(shadowrun_map_message) - 1; index++)
 		shadowrun_map_message[index] = (wchar_t)text[index];
 	shadowrun_map_message[index] = 0;
 }
@@ -310,10 +310,10 @@ messages, shadowrun_buy_menu.c) */
 void shadowrun_mode_say(
 	char const *text)
 {
-	long index;
+	int32_t index;
 
 	shadowrun_mode_log("%s", text);
-	for (index = 0; text[index] && index < (long)NUMBEROF(shadowrun_map_message) - 1; index++)
+	for (index = 0; text[index] && index < (int32_t)NUMBEROF(shadowrun_map_message) - 1; index++)
 		shadowrun_map_message[index] = (wchar_t)text[index];
 	shadowrun_map_message[index] = 0;
 }
@@ -331,9 +331,9 @@ char const *shadowrun_mode_version_label(
 
 boolean shadowrun_mode_take_map_message(
 	wchar_t *message,
-	long size)
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
 	if (!shadowrun_map_message[0])
 		return FALSE;
@@ -369,7 +369,7 @@ short shadowrun_mode_hud_messages_top(
 	return top;
 }
 
-unsigned long shadowrun_mode_tag_cache_offset(
+uint32_t shadowrun_mode_tag_cache_offset(
 	void)
 {
 	return shadowrun_mode_open_map_2005() ?
@@ -492,7 +492,7 @@ short shadowrun_mode_campaign_rows(
 }
 
 char const *shadowrun_mode_campaign_row_level(
-	long row)
+	int32_t row)
 {
 	if (row >= 1 && row < shadowrun_mode_campaign_rows())
 		return shadowrun_campaign_rows[row - 1][1];
@@ -519,8 +519,8 @@ void shadowrun_mode_register(
 to 19) write it */
 static void shadowrun_roster_append(
 	wchar_t *text,
-	long *length,
-	long size,
+	int32_t *length,
+	int32_t size,
 	char const *ascii)
 {
 	for (; *ascii && *length < size - 1; ascii++)
@@ -530,14 +530,14 @@ static void shadowrun_roster_append(
 
 static void shadowrun_roster_number(
 	wchar_t *text,
-	long *length,
-	long size,
-	long number)
+	int32_t *length,
+	int32_t size,
+	int32_t number)
 {
 	char digits[8];
 
 	/* (theirs writes "1" then the units for 10 to 19, as here) */
-	snprintf(digits, sizeof(digits), "%ld", number);
+	snprintf(digits, sizeof(digits), "%d", number);
 	shadowrun_roster_append(text, length, size, digits);
 }
 
@@ -562,11 +562,11 @@ void shadowrun_lobby_roster_update(
 	struct widget_instance *header;
 	struct network_game *game;
 	char const *name;
-	long index, players = 0, red = 0, blue = 0, rows = 0;
+	int32_t index, players = 0, red = 0, blue = 0, rows = 0;
 	short local_machine_index;
-	long neutral, red_line, blue_line;
+	int32_t neutral, red_line, blue_line;
 	wchar_t *text;
-	long length;
+	int32_t length;
 
 	if (!shadowrun_mode_active())
 		return;
@@ -613,7 +613,7 @@ void shadowrun_lobby_roster_update(
 	for (index = 0; index < ROSTER_PLAYERS && index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
 	{
 		struct network_player const *player = &game->players[index];
-		long character;
+		int32_t character;
 
 		if ((unsigned char)player->machine_index >= 0x10 || (unsigned char)player->controller_index >= 4)
 			continue;
@@ -739,7 +739,7 @@ boolean shadowrun_mode_online_game(
 		if (client)
 		{
 			struct transport_address host;
-			unsigned long address;
+			uint32_t address;
 
 			memset(&host, 0, sizeof(host));
 			network_game_client_get_remote_server_address(client, &host);
@@ -796,7 +796,7 @@ enum
 
 static struct
 {
-	unsigned long heard_time;
+	uint32_t heard_time;
 	boolean heard;
 	char hud[9], wheel[9], buy_menu[9], version[9];
 	unsigned char flags, summon, tree, drops;
@@ -817,7 +817,7 @@ static char const *shadowrun_own_version(
 static boolean shadowrun_host_options_used(
 	void)
 {
-	unsigned long system_milliseconds(void);
+	uint32_t system_milliseconds(void);
 
 	if (!shadowrun_host_options.heard || global_network_game_server_get() ||
 		system_milliseconds() - shadowrun_host_options.heard_time >= SHADOWRUN_OPTIONS_FRESH)
@@ -841,7 +841,7 @@ int shadowrun_mode_host_options_write(
 	unsigned char *bytes)
 {
 	char const *config_string(char const *name);
-	long config_integer(char const *name);
+	int32_t config_integer(char const *name);
 	boolean config_boolean(char const *name);
 
 	memset(bytes, 0, SHADOWRUN_OPTIONS_SIZE);
@@ -866,7 +866,7 @@ void shadowrun_mode_host_options_read(
 	unsigned char const *bytes,
 	int size)
 {
-	unsigned long system_milliseconds(void);
+	uint32_t system_milliseconds(void);
 	boolean changed;
 
 	if (size < SHADOWRUN_OPTIONS_FIRST_SIZE || bytes[0] != 'S' || bytes[1] != 'O' || bytes[2] != 1)
@@ -934,10 +934,10 @@ char const *shadowrun_mode_option_string(
 	return config_string(key);
 }
 
-long shadowrun_mode_option_integer(
+int32_t shadowrun_mode_option_integer(
 	char const *key)
 {
-	long config_integer(char const *name);
+	int32_t config_integer(char const *name);
 
 	if (shadowrun_host_options_used())
 	{

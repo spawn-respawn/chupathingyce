@@ -1,0 +1,91 @@
+namespace chupa.serialization
+
+// Layout matches struct chupa_field in engine/serialization/schema.h (4 bytes).
+@repr(C) @derive(Copy)
+pub struct Field { offset: u16, width: u8 }
+
+fn schema_valid(fields: [Field], count: u32, record_bytes: u32, wire_bytes: u32) -> bool {
+    if count == 0 || count.to_u64() > fields.len() { return false }
+    let bytes: u64 = 0
+    let i: u32 = 0
+    while i < count {
+        let field = fields[i.to_u64()]
+        if (field.width != 1 && field.width != 2 && field.width != 4) ||
+            field.offset.to_u64() + field.width.to_u64() > record_bytes.to_u64() {
+            return false
+        }
+        bytes += field.width.to_u64()
+        i += 1
+    }
+    bytes == wire_bytes.to_u64()
+}
+
+@export("chupa_blood_serialization_schema_encode")
+pub fn ffi_schema_encode(fields: [Field], count: u32, record_bytes: u32,
+                         wire_bytes: u32, record: [u8], mut wire: [u8]) -> bool {
+    schema_encode(fields, count, record_bytes, wire_bytes, record, mut wire)
+}
+
+pub fn schema_encode(fields: [Field], count: u32, record_bytes: u32,
+                     wire_bytes: u32, record: [u8], mut wire: [u8]) -> bool {
+    if record.len() < record_bytes.to_u64() || wire.len() < wire_bytes.to_u64() ||
+        !schema_valid(fields, count, record_bytes, wire_bytes) {
+        return false
+    }
+    let position: u64 = 0
+    let i: u32 = 0
+    while i < count {
+        let field = fields[i.to_u64()]
+        let source = field.offset.to_u64()
+        let j: u64 = 0
+        while j < field.width.to_u64() {
+            wire[position + j] = record[source + j]
+            j += 1
+        }
+        position += field.width.to_u64()
+        i += 1
+    }
+    true
+}
+
+@export("chupa_blood_serialization_schema_decode")
+pub fn ffi_schema_decode(fields: [Field], count: u32, record_bytes: u32,
+                         wire_bytes: u32, wire: [u8], mut record: [u8]) -> bool {
+    schema_decode(fields, count, record_bytes, wire_bytes, wire, mut record)
+}
+
+pub fn schema_decode(fields: [Field], count: u32, record_bytes: u32,
+                     wire_bytes: u32, wire: [u8], mut record: [u8]) -> bool {
+    if wire.len() < wire_bytes.to_u64() || record.len() < record_bytes.to_u64() ||
+        !schema_valid(fields, count, record_bytes, wire_bytes) {
+        return false
+    }
+    let position: u64 = 0
+    let i: u32 = 0
+    while i < count {
+        let field = fields[i.to_u64()]
+        let destination = field.offset.to_u64()
+        let j: u64 = 0
+        while j < field.width.to_u64() {
+            record[destination + j] = wire[position + j]
+            j += 1
+        }
+        position += field.width.to_u64()
+        i += 1
+    }
+    true
+}
+
+test "schema projects packed little-endian scalar fields" {
+    let fields = [Field { offset: 2, width: 2 }, Field { offset: 0, width: 1 }]
+    let record: [u8; 4] = [0x11, 0, 0x22, 0x33]
+    let wire: [u8; 3] = [0; 3]
+    assert ffi_schema_encode(fields, 2, 4, 3, record, mut wire)
+    assert wire[0] == 0x22 && wire[1] == 0x33 && wire[2] == 0x11
+    let decoded: [u8; 4] = [0; 4]
+    assert ffi_schema_decode(fields, 2, 4, 3, wire, mut decoded)
+    assert decoded[0] == 0x11 && decoded[2] == 0x22 && decoded[3] == 0x33
+    assert !ffi_schema_encode(fields, 2, 3, 3, record, mut wire)
+    let bad = [Field { offset: 0, width: 3 }]
+    assert !ffi_schema_encode(bad, 1, 4, 3, record, mut wire)
+}

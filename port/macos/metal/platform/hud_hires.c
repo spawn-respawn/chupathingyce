@@ -31,7 +31,7 @@ the port's zlib (port/third_party/zlib: a menus folder's PNGs are anyone's).
 #include <string.h>
 
 /* the game's (port/linux/game/hud_hires_tags.c) */
-long hud_hires_asset_at(unsigned long address, long width, long height);
+int32_t hud_hires_asset_at(uint32_t address, int32_t width, int32_t height);
 
 #define MAXIMUM_TEXTURES 256
 /* a PNG's inflated rows and its texels, which are held at once: 128 MB for
@@ -42,29 +42,29 @@ no more for a small file that names a large size (a menus folder's) */
 static struct
 {
 	unsigned int texture;
-	unsigned long levels;
+	uint32_t levels;
 	int failed;
 	int other_pixels_logged;
 } textures[MAXIMUM_TEXTURES];
 
-long hud_hires_asset_count(void)
+int32_t hud_hires_asset_count(void)
 {
-	return hud_hires_embedded_count < MAXIMUM_TEXTURES ? (long)hud_hires_embedded_count : MAXIMUM_TEXTURES;
+	return hud_hires_embedded_count < MAXIMUM_TEXTURES ? (int32_t)hud_hires_embedded_count : MAXIMUM_TEXTURES;
 }
 
-char const *hud_hires_asset_tag(long asset)
+char const *hud_hires_asset_tag(int32_t asset)
 {
 	return hud_hires_embedded[asset].tag;
 }
 
-long hud_hires_asset_bitmap(long asset)
+int32_t hud_hires_asset_bitmap(int32_t asset)
 {
 	return hud_hires_embedded[asset].bitmap;
 }
 
 /* whether the texture can stand for a bitmap of this size: a whole multiple
 of it, the same both ways */
-long hud_hires_asset_fits(long asset, long width, long height)
+int32_t hud_hires_asset_fits(int32_t asset, int32_t width, int32_t height)
 {
 	const struct hud_hires_embedded *embedded = &hud_hires_embedded[asset];
 
@@ -72,31 +72,31 @@ long hud_hires_asset_fits(long asset, long width, long height)
 		embedded->width / width == embedded->height / height && embedded->width / width > 1;
 }
 
-long hud_hires_asset_mcc(long asset)
+int32_t hud_hires_asset_mcc(int32_t asset)
 {
 	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].mcc;
 }
 
-long hud_hires_asset_alternate(long asset)
+int32_t hud_hires_asset_alternate(int32_t asset)
 {
 	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].title == 2;
 }
 
 static int hud_enabled, titles_enabled;
-static unsigned long settings_changes;
+static uint32_t settings_changes;
 
 /* Render-thread settings snapshot. Unrelated config edits do not invalidate
 texture decisions. Unsigned wrap is intentional, as with config_changes(). */
 static void settings_read(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
 		int hud = config_boolean("display.high_res_hud");
 		int titles = config_boolean("display.high_res_text");
 
-		if (read_at != (unsigned long)-1 && (hud != hud_enabled || titles != titles_enabled))
+		if (read_at != (uint32_t)-1 && (hud != hud_enabled || titles != titles_enabled))
 			settings_changes++;
 		read_at = config_changes();
 		hud_enabled = hud;
@@ -104,21 +104,21 @@ static void settings_read(void)
 	}
 }
 
-unsigned long hud_hires_settings(void)
+uint32_t hud_hires_settings(void)
 {
 	settings_read();
 	return settings_changes;
 }
 
-long hud_hires_override_find(unsigned long address, unsigned long width, unsigned long height,
-	unsigned long level0_size)
+int32_t hud_hires_override_find(uint32_t address, uint32_t width, uint32_t height,
+	uint32_t level0_size)
 {
-	long asset;
+	int32_t asset;
 
 	settings_read();
 	if (!hud_enabled && !titles_enabled)
 		return -1;
-	asset = hud_hires_asset_at(address, (long)width, (long)height);
+	asset = hud_hires_asset_at(address, (int32_t)width, (int32_t)height);
 	if (asset < 0 || asset >= hud_hires_asset_count())
 		return -1;
 	if (!(hud_hires_embedded[asset].title ? titles_enabled : hud_enabled))
@@ -137,18 +137,18 @@ long hud_hires_override_find(unsigned long address, unsigned long width, unsigne
 	return asset;
 }
 
-int hud_hires_override_coverage(long asset)
+int hud_hires_override_coverage(int32_t asset)
 {
 	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].coverage;
 }
 
-int hud_hires_override_point_threshold(long asset)
+int hud_hires_override_point_threshold(int32_t asset)
 {
 	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].point_threshold;
 }
 
 /* MCC pause-menu placeholders do not use a native Metal replacement yet. */
-void hud_hires_register_placeholder(long asset, unsigned long const *texture)
+void hud_hires_register_placeholder(int32_t asset, uint32_t const *texture)
 {
 	(void)asset;
 	(void)texture;
@@ -156,10 +156,10 @@ void hud_hires_register_placeholder(long asset, unsigned long const *texture)
 
 /* ---------- decoding */
 
-static unsigned long big_endian_long(const unsigned char *bytes)
+static uint32_t big_endian_long(const unsigned char *bytes)
 {
-	return ((unsigned long)bytes[0] << 24) | ((unsigned long)bytes[1] << 16) |
-		((unsigned long)bytes[2] << 8) | bytes[3];
+	return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) |
+		((uint32_t)bytes[2] << 8) | bytes[3];
 }
 
 static unsigned char paeth(unsigned char left, unsigned char up, unsigned char up_left)
@@ -174,15 +174,15 @@ static unsigned char paeth(unsigned char left, unsigned char up, unsigned char u
 
 /* the PNG's texels, RGBA in rows top first, and its size; NULL if it is not
 one that tools/hud_assets.py writes */
-static unsigned char *png_decode(const unsigned char *data, unsigned long size, unsigned long *png_width,
-	unsigned long *png_height)
+static unsigned char *png_decode(const unsigned char *data, uint32_t size, uint32_t *png_width,
+	uint32_t *png_height)
 {
-	unsigned long position = 8;
-	unsigned long width = size >= 33 ? big_endian_long(data + 16) : 0;
-	unsigned long height = size >= 33 ? big_endian_long(data + 20) : 0;
-	unsigned long stride = width * 4, filtered_size = height * (stride + 1);
+	uint32_t position = 8;
+	uint32_t width = size >= 33 ? big_endian_long(data + 16) : 0;
+	uint32_t height = size >= 33 ? big_endian_long(data + 20) : 0;
+	uint32_t stride = width * 4, filtered_size = height * (stride + 1);
 	unsigned char *compressed = NULL, *filtered = NULL, *pixels = NULL;
-	unsigned long compressed_size = 0, row, column;
+	uint32_t compressed_size = 0, row, column;
 	uLongf inflated_size = filtered_size;
 	int result;
 
@@ -192,8 +192,8 @@ static unsigned char *png_decode(const unsigned char *data, unsigned long size, 
 		return NULL;
 	if (filtered_size + stride * height > MAXIMUM_DECODED_SIZE)
 	{
-		platform_log("png: %lux%lu is too large to decode (more than %lu MB)", width, height,
-			(unsigned long)(MAXIMUM_DECODED_SIZE >> 20));
+		platform_log("png: %ux%u is too large to decode (more than %u MB)", width, height,
+			(uint32_t)(MAXIMUM_DECODED_SIZE >> 20));
 		return NULL;
 	}
 	*png_width = width;
@@ -201,7 +201,7 @@ static unsigned char *png_decode(const unsigned char *data, unsigned long size, 
 	compressed = malloc(size);
 	while (compressed && position + 12 <= size)
 	{
-		unsigned long length = big_endian_long(data + position);
+		uint32_t length = big_endian_long(data + position);
 
 		if (length > size - position - 12)
 			break;
@@ -282,10 +282,10 @@ failed:
 }
 
 /* a texture of a decoded PNG's texels (which it frees), as below */
-static unsigned int png_pixels_texture(unsigned char *pixels, unsigned long width, unsigned long height,
-	unsigned long *levels)
+static unsigned int png_pixels_texture(unsigned char *pixels, uint32_t width, uint32_t height,
+	uint32_t *levels)
 {
-	unsigned long largest, index, count;
+	uint32_t largest, index, count;
 	struct gpu_texture_description description = { 0 };
 	gpu_texture texture;
 
@@ -317,9 +317,9 @@ static unsigned int png_pixels_texture(unsigned char *pixels, unsigned long widt
 	return texture;
 }
 
-unsigned int hud_hires_png_texture(const void *png, unsigned long size, unsigned long *levels)
+unsigned int hud_hires_png_texture(const void *png, uint32_t size, uint32_t *levels)
 {
-	unsigned long width = 0, height = 0;
+	uint32_t width = 0, height = 0;
 	unsigned char *pixels = png_decode(png, size, &width, &height);
 
 	return png_pixels_texture(pixels, width, height, levels);
@@ -329,7 +329,7 @@ unsigned int hud_hires_png_texture(const void *png, unsigned long size, unsigned
 
 static struct hud_preload_slot preload_slots[MAXIMUM_TEXTURES];
 
-static unsigned char *preload_decode(long asset, unsigned long *width, unsigned long *height, void *context)
+static unsigned char *preload_decode(int32_t asset, uint32_t *width, uint32_t *height, void *context)
 {
 	(void)context;
 	return png_decode((const unsigned char *)hud_hires_embedded[asset].png, hud_hires_embedded[asset].png_size,
@@ -337,7 +337,7 @@ static unsigned char *preload_decode(long asset, unsigned long *width, unsigned 
 }
 
 /* the textures not yet made, but titles (decoded when first drawn) */
-static int preload_wanted(long asset, void *context)
+static int preload_wanted(int32_t asset, void *context)
 {
 	(void)context;
 	return asset < hud_hires_asset_count() && !hud_hires_embedded[asset].title && !textures[asset].texture &&
@@ -351,9 +351,9 @@ void hud_hires_map_unloaded(void)
 	hud_preload_stop(&preload);
 }
 
-void hud_hires_map_loaded(const long *assets, long count)
+void hud_hires_map_loaded(const int32_t *assets, int32_t count)
 {
-	long queued;
+	int32_t queued;
 
 	hud_preload_stop(&preload);
 	/* (none for a run that draws nothing, or with the high-res HUD off:
@@ -362,10 +362,10 @@ void hud_hires_map_loaded(const long *assets, long count)
 		return;
 	queued = hud_preload_start(&preload, assets, count, preload_wanted);
 	if (queued)
-		platform_log("high-res hud: decoding %ld pictures ahead of the HUD's first frame", queued);
+		platform_log("high-res hud: decoding %d pictures ahead of the HUD's first frame", queued);
 }
 
-unsigned int hud_hires_override_texture(long asset, unsigned long *levels)
+unsigned int hud_hires_override_texture(int32_t asset, uint32_t *levels)
 {
 	const struct hud_hires_embedded *embedded;
 
@@ -379,7 +379,7 @@ unsigned int hud_hires_override_texture(long asset, unsigned long *levels)
 	embedded = &hud_hires_embedded[asset];
 	{
 		unsigned char *pixels = NULL;
-		unsigned long width = 0, height = 0;
+		uint32_t width = 0, height = 0;
 
 		/* (decoded as the map loaded, or being decoded: waited for) */
 		if (!hud_preload_take(&preload, asset, &pixels, &width, &height))

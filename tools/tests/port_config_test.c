@@ -133,7 +133,7 @@ void *SDL_LoadFile(const char *path, size_t *size)
 {
 	FILE *file = fopen(path, "rb");
 	char *data;
-	long length;
+	int32_t length;
 
 	if (!file)
 		return NULL;
@@ -419,7 +419,7 @@ int main(int argc, char **argv)
 	else if (argc >= 3 && !strcmp(argv[1], "bench"))
 	{
 		/* config_changes called as the menus' glyph checks call it */
-		unsigned long calls = strtoul(argv[2], NULL, 10), call, sum = 0;
+		uint32_t calls = strtoul(argv[2], NULL, 10), call, sum = 0;
 		struct timespec begin, end;
 
 		config_text("audio.effects_volume", text, sizeof(text));
@@ -427,7 +427,7 @@ int main(int argc, char **argv)
 		for (call = 0; call < calls; call++)
 			sum += config_changes();
 		clock_gettime(CLOCK_MONOTONIC, &end);
-		printf("bench_ns_per_call=%.2f sum=%lu\n", ((end.tv_sec - begin.tv_sec) * 1e9 + (end.tv_nsec - begin.tv_nsec)) / calls, sum);
+		printf("bench_ns_per_call=%.2f sum=%u\n", ((end.tv_sec - begin.tv_sec) * 1e9 + (end.tv_nsec - begin.tv_nsec)) / calls, sum);
 		return 0;
 	}
 	else if (argc >= 3 && !strcmp(argv[1], "follow"))
@@ -435,7 +435,7 @@ int main(int argc, char **argv)
 		/* config.toml edited while config_changes is called in a loop (as
 		the draw code calls it): how long until it moves, in milliseconds */
 		struct timespec begin, now;
-		unsigned long first;
+		uint32_t first;
 		double wait;
 		FILE *file;
 

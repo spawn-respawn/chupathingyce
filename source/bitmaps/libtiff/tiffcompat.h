@@ -26,6 +26,7 @@
 
 #ifndef _COMPAT_
 #define	_COMPAT_
+#include <stdint.h>
 /*
  * This file contains a hodgepodge of definitions and
  * declarations that are needed to provide compatibility
@@ -102,7 +103,7 @@
 typedef	unsigned char u_char;
 typedef	unsigned short u_short;
 typedef	unsigned int u_int;
-typedef	unsigned long u_long;
+typedef	uint32_t u_long;
 #endif
 
 /*
@@ -123,9 +124,9 @@ typedef	unsigned long u_long;
  * associated with the supplied file descriptor.
  */
 #if USE_PROTOTYPES
-extern	long TIFFGetFileSize(int fd);
+extern	int32_t TIFFGetFileSize(int fd);
 #else
-extern	long TIFFGetFileSize();
+extern	int32_t TIFFGetFileSize();
 #endif
 
 #ifdef MMAP_SUPPORT
@@ -138,8 +139,8 @@ extern	long TIFFGetFileSize();
  * TIFFUnmapFileContents does the inverse operation.
  */
 #if USE_PROTOTYPES
-extern	int TIFFMapFileContents(int fd, char **paddr, long *psize);
-extern	void TIFFUnmapFileContents(char *addr, long size);
+extern	int TIFFMapFileContents(int fd, char **paddr, int32_t *psize);
+extern	void TIFFUnmapFileContents(char *addr, int32_t size);
 #else
 extern	int TIFFMapFileContents();
 extern	void TIFFUnmapFileContents();
@@ -152,9 +153,9 @@ extern	void TIFFUnmapFileContents();
  */
 #ifdef applec
 #define	lseek	mpw_lseek
-extern long mpw_lseek(int, long, int);
+extern int32_t mpw_lseek(int, int32_t, int);
 #else
-extern	long lseek();
+extern	int32_t lseek();
 #endif
 
 /*
@@ -164,7 +165,7 @@ extern	long lseek();
 #define	ReadOK(fd, buf, size)	(read(fd, (char *)buf, size) == size)
 #endif
 #ifndef SeekOK
-#define	SeekOK(fd, off)	(lseek(fd, (long)off, L_SET) == (long)off)
+#define	SeekOK(fd, off)	(lseek(fd, (int32_t)off, L_SET) == (int32_t)off)
 #endif
 #ifndef WriteOK
 #define	WriteOK(fd, buf, size)	(write(fd, (char *)buf, size) == size)

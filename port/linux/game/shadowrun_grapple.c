@@ -109,17 +109,17 @@ enum
 struct shadowrun_grapple
 {
 	boolean used;
-	long unit_index;
-	long state;              /* 0xBE4 */
+	int32_t unit_index;
+	int32_t state;              /* 0xBE4 */
 	real_point3d hook;       /* 0xBCC */
 	real_vector3d direction; /* 0xBD8 */
-	long cooldown;           /* 0xBB4 */
-	long rope_ticks;         /* 0xBB8 */
-	long stuck_ticks;        /* 0xBBC */
+	int32_t cooldown;           /* 0xBB4 */
+	int32_t rope_ticks;         /* 0xBB8 */
+	int32_t stuck_ticks;        /* 0xBBC */
 	real_point3d last_position;
-	long target_index;       /* 0xBF8 */
-	long target_ticks;       /* 0xBF4 */
-	long line_index;         /* 0x78C */
+	int32_t target_index;       /* 0xBF8 */
+	int32_t target_ticks;       /* 0xBF4 */
+	int32_t line_index;         /* 0x78C */
 	boolean requested;
 	boolean light_held;
 };
@@ -131,10 +131,10 @@ static struct shadowrun_grapple shadowrun_grapples[SHADOWRUN_MAXIMUM_GRAPPLES];
 /* ---------- private code */
 
 static struct shadowrun_grapple *grapple_get(
-	long unit_index,
+	int32_t unit_index,
 	boolean add)
 {
-	long index;
+	int32_t index;
 	struct shadowrun_grapple *free_slot = NULL;
 
 	for (index = 0; index < SHADOWRUN_MAXIMUM_GRAPPLES; index++)
@@ -161,41 +161,41 @@ static struct shadowrun_grapple *grapple_get(
 
 /* the unit's t2ed (its 0x165B60), NULL without one */
 static byte const *grapple_tech(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get(unit_index);
 	byte const *biped_definition;
 	byte const *unit_data;
-	long index;
+	int32_t index;
 
 	if (!unit || unit->object.type != _object_type_biped)
 		return NULL;
 	biped_definition = (byte const *)object_definition_get(unit->definition_index);
-	index = *(long const *)(biped_definition + SHADOWRUN_GRAPPLE_BIPED_UNIT_DATA_INDEX);
+	index = *(int32_t const *)(biped_definition + SHADOWRUN_GRAPPLE_BIPED_UNIT_DATA_INDEX);
 	if (index == NONE)
 		return NULL;
 	unit_data = (byte const *)tag_get(0x73727564 /* 'srud' */, index);
-	index = unit_data ? *(long const *)(unit_data + SHADOWRUN_GRAPPLE_UNIT_DATA_TECH2_INDEX) : NONE;
+	index = unit_data ? *(int32_t const *)(unit_data + SHADOWRUN_GRAPPLE_UNIT_DATA_TECH2_INDEX) : NONE;
 	return index != NONE ? (byte const *)tag_get(0x74326564 /* 't2ed' */, index) : NULL;
 }
 
-static real grapple_real(byte const *tech, long offset) { return *(real const *)(tech + offset); }
-static long grapple_long(byte const *tech, long offset) { return *(long const *)(tech + offset); }
+static real grapple_real(byte const *tech, int32_t offset) { return *(real const *)(tech + offset); }
+static int32_t grapple_long(byte const *tech, int32_t offset) { return *(int32_t const *)(tech + offset); }
 
 /* one of its effects on a unit (its 0x7E080) */
 static void grapple_effect(
 	byte const *tech,
-	long offset,
-	long unit_index)
+	int32_t offset,
+	int32_t unit_index)
 {
-	long definition_index = grapple_long(tech, offset);
+	int32_t definition_index = grapple_long(tech, offset);
 
 	if (definition_index != NONE && unit_index != NONE && object_try_and_get(unit_index))
 		effect_new_from_object(definition_index, unit_index, unit_index, NONE, 0.0f, 0.0f, NULL, NULL);
 }
 
 static boolean grapple_has_tech(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get(unit_index);
 
@@ -229,7 +229,7 @@ static void grapple_release(
 				&target_object->object.translational_velocity);
 	}
 	if (grapple->state != _grapple_none)
-		shadowrun_mode_log("grapple: unit %08lX lets go (state %ld)", (unsigned long)grapple->unit_index, grapple->state);
+		shadowrun_mode_log("grapple: unit %08X lets go (state %d)", (uint32_t)grapple->unit_index, grapple->state);
 	grapple->state = _grapple_none;
 	grapple->target_index = NONE;
 }
@@ -255,7 +255,7 @@ static void grapple_fire(
 	grapple->cooldown = SHADOWRUN_GRAPPLE_COOLDOWN;
 	grapple->rope_ticks = grapple_long(tech, _grapple_rope_ticks);
 	grapple->state = _grapple_flying;
-	shadowrun_mode_log("grapple: unit %08lX fires", (unsigned long)grapple->unit_index);
+	shadowrun_mode_log("grapple: unit %08X fires", (uint32_t)grapple->unit_index);
 }
 
 /* the hook's flight (its 0x162570's state 1): along its line at its speed
@@ -316,7 +316,7 @@ static void grapple_fly(
 				}
 			}
 			grapple_effect(tech, _grapple_effect_caught, grapple->unit_index);
-			shadowrun_mode_log("grapple: unit %08lX caught %s at (%.2f %.2f %.2f)", (unsigned long)grapple->unit_index,
+			shadowrun_mode_log("grapple: unit %08X caught %s at (%.2f %.2f %.2f)", (uint32_t)grapple->unit_index,
 				grapple->state == _grapple_pulling ? "a biped" : "the world", grapple->hook.x, grapple->hook.y,
 				grapple->hook.z);
 		}
@@ -358,7 +358,7 @@ static void grapple_line(
 	if (grapple->line_index == NONE || !object_try_and_get(grapple->line_index))
 	{
 		struct object_placement_data placement;
-		long definition_index = grapple_long(tech, _grapple_scenery);
+		int32_t definition_index = grapple_long(tech, _grapple_scenery);
 
 		grapple->line_index = NONE;
 		if (definition_index == NONE)
@@ -376,7 +376,7 @@ static void grapple_line(
 /* ---------- public code */
 
 void shadowrun_grapple_request(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct shadowrun_grapple *grapple = grapple_has_tech(unit_index) ? grapple_get(unit_index, TRUE) : NULL;
 
@@ -385,7 +385,7 @@ void shadowrun_grapple_request(
 }
 
 void shadowrun_grapple_unit_update(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get(unit_index);
 	struct shadowrun_grapple *grapple;
@@ -417,10 +417,10 @@ void shadowrun_grapple_unit_update(
 	grapple->light_held = light;
 	{
 		char const *test = getenv("HALO_SHADOWRUN_TEST_GRAPPLE");
-		static unsigned long test_tick;
+		static uint32_t test_tick;
 
 		if (test && unit->unit.player_index != NONE && grapple_has_tech(unit_index) &&
-			++test_tick % (unsigned long)(MAX(atol(test), 1) * TICKS_PER_SECOND) == 0)
+			++test_tick % (uint32_t)(MAX(atol(test), 1) * TICKS_PER_SECOND) == 0)
 		{
 			grapple->requested = TRUE;
 		}
@@ -474,7 +474,7 @@ void shadowrun_grapple_unit_update(
 }
 
 boolean shadowrun_grapple_biped_physics(
-	long biped_index,
+	int32_t biped_index,
 	boolean airborne,
 	real_vector3d *velocity,
 	real_vector3d *movement_desired)
@@ -500,7 +500,7 @@ boolean shadowrun_grapple_biped_physics(
 		{
 			grapple->state = _grapple_hanging;
 			grapple_effect(tech, _grapple_effect_arrived, biped_index);
-			shadowrun_mode_log("grapple: unit %08lX hangs at (%.2f %.2f %.2f), %.2f from its hook%s", (unsigned long)biped_index,
+			shadowrun_mode_log("grapple: unit %08X hangs at (%.2f %.2f %.2f), %.2f from its hook%s", (uint32_t)biped_index,
 				object->object.position.x, object->object.position.y, object->object.position.z,
 				sqrtf(distance_squared3d(&object->object.position, &grapple->hook)),
 				grapple->stuck_ticks > SHADOWRUN_GRAPPLE_STUCK_TICKS ? " (stuck)" : "");

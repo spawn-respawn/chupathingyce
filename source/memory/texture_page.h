@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __TEXTURE_PAGE_H
 #define __TEXTURE_PAGE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -41,8 +42,8 @@ struct texture_page
 	short height;
 	short spacing;
 	short padE;
-	long texture_pixel_count;
-	long used_pixel_count;
+	int32_t texture_pixel_count;
+	int32_t used_pixel_count;
 	struct data_array *textures;
 };
 
@@ -69,8 +70,8 @@ void texture_page_textures_begin(
 	struct texture_page *texture_page);
 struct texture_page_texture *texture_page_texture_get(
 	struct texture_page *texture_page,
-	long texture_index);
-long texture_page_texture_new(
+	int32_t texture_index);
+int32_t texture_page_texture_new(
 	struct texture_page *texture_page,
 	short width,
 	short height,
@@ -81,7 +82,7 @@ boolean texture_page_textures_end(
 	struct texture_page *texture_page);
 void texture_page_texture_delete(
 	struct texture_page *texture_page,
-	long texture_index);
+	int32_t texture_index);
 boolean texture_page_resize(
 	struct texture_page *texture_page,
 	short width,

@@ -12,21 +12,21 @@ unlock, and inside a lock operation of the caller's, then each deleted.
 extern struct rasterizer_globals_definition rasterizer_globals;
 
 void trace(char const *format, ...);
-long d3d8_log_place(void const *pointer);
+int32_t d3d8_log_place(void const *pointer);
 void d3d8_log_begin(void);
 void d3d8_log_end(void);
 extern int d3d8_log_fail_create, d3d8_log_create_null, d3d8_log_fail_lock_at, d3d8_log_lock_count;
 extern int d3d8_log_fail_unlock_at, d3d8_log_unlock_count;
 extern void *global_d3d_device;
 
-boolean rasterizer_vertex_buffer_new(struct vertex_buffer *vertex_buffer, long vertex_type, long count,
-	void const *vertices, long buffer_size);
+boolean rasterizer_vertex_buffer_new(struct vertex_buffer *vertex_buffer, int32_t vertex_type, int32_t count,
+	void const *vertices, int32_t buffer_size);
 void rasterizer_vertex_buffer_delete(struct vertex_buffer *vertex_buffer);
-boolean rasterizer_triangle_buffer_new(struct triangle_buffer *triangle_buffer, short triangle_type, long count,
+boolean rasterizer_triangle_buffer_new(struct triangle_buffer *triangle_buffer, short triangle_type, int32_t count,
 	void const *triangles);
 void rasterizer_triangle_buffer_delete(struct triangle_buffer *triangle_buffer);
 
-long rasterizer_geometry_get_vertex_size(short type)
+int32_t rasterizer_geometry_get_vertex_size(short type)
 {
 	return 8 + type * 4;
 }
@@ -39,7 +39,7 @@ static void geometry_trace(void)
 	struct vertex_buffer vertex_buffer;
 	struct triangle_buffer triangle_buffer;
 	boolean success;
-	long type;
+	int32_t type;
 
 	trace("== fail_create %d create_null %d fail_lock_at %d fail_unlock_at %d device %d lock operation %d\n",
 		d3d8_log_fail_create, d3d8_log_create_null, d3d8_log_fail_lock_at, d3d8_log_fail_unlock_at,
@@ -51,14 +51,14 @@ static void geometry_trace(void)
 		csmemset(&vertex_buffer, 0xcd, sizeof(vertex_buffer));
 		success = rasterizer_vertex_buffer_new(&vertex_buffer, type, 4, source,
 			4 * rasterizer_geometry_get_vertex_size((short)type));
-		trace("vertex %d: %d lock operation %d type %d count %ld offset %ld base %ld hardware format %ld\n", (int)type,
+		trace("vertex %d: %d lock operation %d type %d count %d offset %d base %d hardware format %d\n", (int)type,
 			success, rasterizer_globals.current_lock_operation,
-			vertex_buffer.type, (long)vertex_buffer.count, (long)vertex_buffer.offset,
+			vertex_buffer.type, (int32_t)vertex_buffer.count, (int32_t)vertex_buffer.offset,
 			d3d8_log_place(xbox_pointer(vertex_buffer.base_address)), d3d8_log_place(xbox_pointer(vertex_buffer.hardware_format)));
 		rasterizer_vertex_buffer_delete(&vertex_buffer);
 		csmemset(&vertex_buffer, 0, sizeof(vertex_buffer));
 		success = rasterizer_vertex_buffer_new(&vertex_buffer, type, 4, NULL, 0);
-		trace("vertex %d without vertices: %d hardware format %ld lock operation %d\n", (int)type, success,
+		trace("vertex %d without vertices: %d hardware format %d lock operation %d\n", (int)type, success,
 			d3d8_log_place(xbox_pointer(vertex_buffer.hardware_format)), rasterizer_globals.current_lock_operation);
 	}
 	d3d8_log_lock_count = 0;
@@ -70,8 +70,8 @@ static void geometry_trace(void)
 		d3d8_log_unlock_count = 0;
 		csmemset(&triangle_buffer, 0xcd, sizeof(triangle_buffer));
 		success = rasterizer_triangle_buffer_new(&triangle_buffer, (short)type, 5, source + 64);
-		trace("triangles %d: %d type %d count %ld base %ld hardware format %ld\n", (int)type, success,
-			triangle_buffer.type, (long)triangle_buffer.count, d3d8_log_place(xbox_pointer(triangle_buffer.base_address)),
+		trace("triangles %d: %d type %d count %d base %d hardware format %d\n", (int)type, success,
+			triangle_buffer.type, (int32_t)triangle_buffer.count, d3d8_log_place(xbox_pointer(triangle_buffer.base_address)),
 			d3d8_log_place(xbox_pointer(triangle_buffer.hardware_format)));
 		rasterizer_triangle_buffer_delete(&triangle_buffer);
 	}

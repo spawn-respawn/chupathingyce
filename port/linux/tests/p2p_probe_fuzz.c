@@ -29,7 +29,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
 	static struct p2p_probe_host host;
 	static struct p2p_probe_prober prober;
-	unsigned long now = 100000;
+	uint32_t now = 100000;
 	size_t at = 0;
 
 	memset(&host, 0, sizeof(host));
@@ -43,11 +43,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		struct p2p_probe_address addresses[P2P_PROBE_MAXIMUM_ADDRESSES], to[P2P_PROBE_IN_FLIGHT];
 		struct p2p_probe_target *target;
 		unsigned short sequence;
-		unsigned long clock;
+		uint32_t clock;
 		unsigned char *bytes;
 		int count, type, signed_size, action, packet_count, rounds;
 
-		now += (unsigned long)data[at + 2] * 40;
+		now += (uint32_t)data[at + 2] * 40;
 		at += 3;
 		if (length > size - at)
 			length = (unsigned)(size - at);

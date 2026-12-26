@@ -12,7 +12,7 @@ the D3D declarations in rasterizer_xbox.h.
 #include "cseries.h"
 
 void rasterizer_set_stencil_mode(
-	long stencil_mode);
+	int32_t stencil_mode);
 void rasterizer_profile_begin(
 	short profile);
 void rasterizer_profile_end(

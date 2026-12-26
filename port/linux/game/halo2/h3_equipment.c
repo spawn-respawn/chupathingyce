@@ -164,7 +164,7 @@ nothing followed (as before).
 void platform_log(char const *format, ...);
 boolean h3_level_direct_loaded(void);
 boolean network_game_distributed_client(void);
-void network_damage_host_area(struct damage_data *damage, long ignore_object_index);
+void network_damage_host_area(struct damage_data *damage, int32_t ignore_object_index);
 extern struct data_array *effect_data;
 
 /* ---------- constants */
@@ -211,12 +211,12 @@ struct h3e_damage
 
 struct h3e_kind
 {
-	long pickup_tag;                 /* (the cache's) */
+	int32_t pickup_tag;                 /* (the cache's) */
 	char name[48];                   /* the deployed object's ("bubbleshield") */
 	char pickup_name[48];            /* the pickup's ("bubbleshield_equipment": the HUD's key) */
 	char made[2][40];                /* the made tags: the pickup's, the deployed object's */
-	unsigned long made_group[2];
-	long made_tag[2];                /* (found as the level is played; NONE: not made) */
+	uint32_t made_group[2];
+	int32_t made_tag[2];                /* (found as the level is played; NONE: not made) */
 	float made_radius[2];
 	short spawn_seconds;
 	/* the pickup's spawner */
@@ -229,7 +229,7 @@ struct h3e_kind
 	struct h3e_damage explosion, field;
 	boolean noise;
 	float noise_arm, noise_radius, noise_flash_radius;
-	long noise_count;
+	int32_t noise_count;
 	boolean tree;
 	/* its physics model's phantoms: a sphere for bipeds ([0]) and one for
 	vehicles ([1]; one sphere: both), the lift's pill and accelerations */
@@ -248,8 +248,8 @@ struct h3e_kind
 	it works), its creation effect, its explosion's; NONE where not made */
 	short effect_count;
 	char effect_name[H3E_MAXIMUM_EFFECTS][96];
-	long effect_tag[H3E_MAXIMUM_EFFECTS];
-	long loop_tag[H3E_MAXIMUM_EFFECTS];      /* (its loop alone, "h3\\<name> loop": NONE, one that loops not) */
+	int32_t effect_tag[H3E_MAXIMUM_EFFECTS];
+	int32_t loop_tag[H3E_MAXIMUM_EFFECTS];      /* (its loop alone, "h3\\<name> loop": NONE, one that loops not) */
 	/* its render model's markers where its effects play (the made object has
 	none): the first "" - its origin, up -, then each (spaced names, in the
 	object's space, its default pose) */
@@ -258,9 +258,9 @@ struct h3e_kind
 	real_point3d marker_point[H3E_MAXIMUM_MARKERS];
 	real_vector3d marker_forward[H3E_MAXIMUM_MARKERS];
 	char creation_name[96], explosion_name[96];
-	long creation_tag, explosion_tag;
+	int32_t creation_tag, explosion_tag;
 	char blast_name[96];             /* (its device's own small explosion as it is destroyed at its end) */
-	long blast_tag;
+	int32_t blast_tag;
 	/* the deployable cover's shield, its model's (hlmt 0x88 new damage info, MCC's 0xA4 each):
 	the body's and the shield's most vitality (45 and 200), the shield's stun (5 s) and recharge time
 	(0.1 s), its depleted and recharging effects (fx\shield_collapse, fx\shield_recharge: h3_effects.inc
@@ -268,38 +268,38 @@ struct h3e_kind
 	permutations (as the made model has them, by name: NONE where not) */
 	float cover_body, cover_shield, cover_stun, cover_recharge;
 	char cover_depleted_name[96], cover_recharging_name[96];
-	long cover_depleted_tag, cover_recharging_tag;
+	int32_t cover_depleted_tag, cover_recharging_tag;
 	short cover_region, cover_inactive, cover_active;
 };
 
 struct h3e_pickup
 {
 	short kind;
-	long object_index;               /* (NONE: taken) */
+	int32_t object_index;               /* (NONE: taken) */
 	real_point3d position;
 	real_vector3d forward, up;
-	long respawn_tick;               /* (NONE: never - one a player dropped) */
+	int32_t respawn_tick;               /* (NONE: never - one a player dropped) */
 	boolean dropped;
 };
 
 struct h3e_deployed
 {
 	short kind;
-	long object_index;
-	long owner_unit_index;
-	long born_tick;
+	int32_t object_index;
+	int32_t owner_unit_index;
+	int32_t born_tick;
 	real_vector3d velocity;          /* (world units a tick) */
 	boolean resting, exploded, effects_stopped, ended;
 	boolean forced;                  /* (a test's "@equip setoff": set off as if someone moved by it) */
 	short trigger_ticks;
-	long effects[H3E_MAXIMUM_EFFECTS];   /* (its effects' indices, NONE) */
+	int32_t effects[H3E_MAXIMUM_EFFECTS];   /* (its effects' indices, NONE) */
 	short animation;                 /* (what its model plays - h3e_animate's H3E_ANIMATION_*) */
-	long rest_tick;                  /* (when it came to rest - the bubble's dome grows from then) */
+	int32_t rest_tick;                  /* (when it came to rest - the bubble's dome grows from then) */
 	/* (the deployable cover) its shield down (depleted, its collapse played), the shield's
 	vitality last tick and the tick it last took damage (its stun counts from it) */
 	boolean cover_set, cover_down;
 	float cover_last_shield;
-	long cover_hit_tick;
+	int32_t cover_hit_tick;
 	/* (the network) the host's number for this deploy, which a client's copy has too */
 	unsigned short net_id;
 };
@@ -307,19 +307,19 @@ struct h3e_deployed
 static struct
 {
 	boolean any, resolved;
-	long serial;                     /* (a level's make) */
+	int32_t serial;                     /* (a level's make) */
 	short kind_count;
 	struct h3e_kind kinds[H3E_MAXIMUM_KINDS];
 	short pickup_count;
 	struct h3e_pickup pickups[H3E_MAXIMUM_PICKUPS];
 	struct h3e_deployed deployed[H3E_MAXIMUM_DEPLOYED];
 	short carried[H3E_MAXIMUM_PLAYERS];      /* (a kind; NONE) */
-	long carried_unit[H3E_MAXIMUM_PLAYERS];
-	unsigned long buttons[H3E_MAXIMUM_PLAYERS];
+	int32_t carried_unit[H3E_MAXIMUM_PLAYERS];
+	uint32_t buttons[H3E_MAXIMUM_PLAYERS];
 	boolean want_deploy[H3E_MAXIMUM_PLAYERS];
 	short bubbles;                   /* (deployed bubble shields alive) */
 	unsigned short next_net_id;      /* (the network: the last deploy's number) */
-	long base_damage_tag;            /* a loaded damage effect an explosion borrows */
+	int32_t base_damage_tag;            /* a loaded damage effect an explosion borrows */
 } h3e;
 
 static void h3e_cover_regions(struct h3e_kind *kind);
@@ -351,7 +351,7 @@ static char const *h3e_last_name(char const *path)
 
 /* ---------- private code: the level's make */
 
-static void h3e_damage_read(struct h3_cache *cache, long tag, struct h3e_damage *damage)
+static void h3e_damage_read(struct h3_cache *cache, int32_t tag, struct h3e_damage *damage)
 {
 	struct h3_cache_tag t;
 
@@ -369,11 +369,11 @@ static void h3e_damage_read(struct h3_cache *cache, long tag, struct h3e_damage 
 }
 
 /* the deployed object's physics model's phantoms */
-static void h3e_physics_read(struct h3_cache *cache, long model_tag, struct h3e_kind *kind)
+static void h3e_physics_read(struct h3_cache *cache, int32_t model_tag, struct h3e_kind *kind)
 {
 	struct h3_cache_tag h, p;
-	long type_count, material_count, count, i;
-	unsigned long types, materials, elements;
+	int32_t type_count, material_count, count, i;
+	uint32_t types, materials, elements;
 
 	if (!h3_cache_tag_get(cache, model_tag, &h) || !h3_cache_tag_get(cache, h3_cache_reference(cache, h.address + 0x30), &p) ||
 		p.group_tag != 'phmo' || !p.address)
@@ -440,11 +440,11 @@ static void h3e_physics_read(struct h3_cache *cache, long model_tag, struct h3e_
 
 /* the bubble's sphere: about the middle of the collision BSP of the most
 vertices, as far as its farthest vertex */
-static void h3e_bubble_read(struct h3_cache *cache, long model_tag, struct h3e_kind *kind)
+static void h3e_bubble_read(struct h3_cache *cache, int32_t model_tag, struct h3e_kind *kind)
 {
 	struct h3_cache_tag h, c;
-	long region_count, r, best_count = 0;
-	unsigned long regions, best = 0;
+	int32_t region_count, r, best_count = 0;
+	uint32_t regions, best = 0;
 
 	if (!h3_cache_tag_get(cache, model_tag, &h) || !h3_cache_tag_get(cache, h3_cache_reference(cache, h.address + 0x10), &c) ||
 		c.group_tag != 'coll' || !c.address || !h3_cache_block(cache, c.address + 0x20, 0x10, &region_count, &regions))
@@ -453,8 +453,8 @@ static void h3e_bubble_read(struct h3_cache *cache, long model_tag, struct h3e_k
 	}
 	for (r = 0; r < region_count; r++)
 	{
-		long permutation_count, bsp_count, b;
-		unsigned long permutations, bsps;
+		int32_t permutation_count, bsp_count, b;
+		uint32_t permutations, bsps;
 
 		if (!h3_cache_block(cache, regions + 0x10 * r + 4, 0x28, &permutation_count, &permutations) || permutation_count < 1 ||
 			!h3_cache_block(cache, permutations + 4, 0x64, &bsp_count, &bsps))
@@ -463,8 +463,8 @@ static void h3e_bubble_read(struct h3_cache *cache, long model_tag, struct h3e_k
 		}
 		for (b = 0; b < bsp_count; b++)
 		{
-			long count;
-			unsigned long vertices;
+			int32_t count;
+			uint32_t vertices;
 
 			if (h3_cache_block(cache, bsps + 0x64 * b + 4 + 12 * 7, 0x10, &count, &vertices) && count > best_count)
 				best_count = count, best = vertices;
@@ -473,7 +473,7 @@ static void h3e_bubble_read(struct h3_cache *cache, long model_tag, struct h3e_k
 	if (best_count >= 8)
 	{
 		float low[3] = { 1e9f, 1e9f, 1e9f }, high[3] = { -1e9f, -1e9f, -1e9f }, most = 0.0f;
-		long i;
+		int32_t i;
 		int k;
 
 		for (i = 0; i < best_count; i++)
@@ -514,11 +514,11 @@ at hlmt 0; mode nodes 0x30, 0x60 each - the inverse of its default pose at
 name, markers at 4, 0x24 each: node 2, translation 4, rotation 0x10), in
 the object's space: the node's transform the transpose of its inverse, as
 h2_level.c's model_markers_write */
-static void h3e_markers_read(struct h3_cache *cache, long model_tag, struct h3e_kind *kind)
+static void h3e_markers_read(struct h3_cache *cache, int32_t model_tag, struct h3e_kind *kind)
 {
 	struct h3_cache_tag hlmt, mode;
-	long node_count = 0, group_count = 0, g, n;
-	unsigned long nodes = 0, groups = 0;
+	int32_t node_count = 0, group_count = 0, g, n;
+	uint32_t nodes = 0, groups = 0;
 
 	kind->marker_count = 1;
 	kind->marker_name[0][0] = 0;
@@ -533,23 +533,23 @@ static void h3e_markers_read(struct h3_cache *cache, long model_tag, struct h3e_
 	h3_cache_block(cache, mode.address + 0x30, 0x60, &node_count, &nodes);
 	for (g = 0; g < group_count; g++)
 	{
-		long count = 0;
-		unsigned long markers = 0;
+		int32_t count = 0;
+		uint32_t markers = 0;
 		char name[32], *c;
 
-		snprintf(name, sizeof(name), "%s", h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (unsigned long)g)));
+		snprintf(name, sizeof(name), "%s", h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (uint32_t)g)));
 		for (c = name; *c; c++)
 		{
 			if (*c == '_')
 				*c = ' ';
 		}
-		if (!name[0] || !h3_cache_block(cache, groups + 0x10 * (unsigned long)g + 4, 0x24, &count, &markers))
+		if (!name[0] || !h3_cache_block(cache, groups + 0x10 * (uint32_t)g + 4, 0x24, &count, &markers))
 			continue;
 		for (n = 0; n < count && kind->marker_count < H3E_MAXIMUM_MARKERS; n++)
 		{
-			unsigned long e = markers + 0x24 * (unsigned long)n;
+			uint32_t e = markers + 0x24 * (uint32_t)n;
 			unsigned char const *bytes = h3_cache_at(cache, e, 0x24);
-			long node = bytes ? (long)bytes[2] : 0;
+			int32_t node = bytes ? (int32_t)bytes[2] : 0;
 			real_point3d point;
 			real_quaternion q;
 			real_matrix4x3 turn;
@@ -578,7 +578,7 @@ static void h3e_markers_read(struct h3_cache *cache, long model_tag, struct h3e_
 			if (node > 0 && node < node_count)
 			{
 				for (a = 0; a < 12; a++)
-					m[a] = h3_cache_readf(cache, nodes + 0x60 * (unsigned long)node + 0x2C + 4 * (unsigned long)a);
+					m[a] = h3_cache_readf(cache, nodes + 0x60 * (uint32_t)node + 0x2C + 4 * (uint32_t)a);
 				for (a = 0; a < 3; a++)
 				{
 					float tr = -(m[3 * a] * m[9] + m[3 * a + 1] * m[10] + m[3 * a + 2] * m[11]);
@@ -592,7 +592,7 @@ static void h3e_markers_read(struct h3_cache *cache, long model_tag, struct h3e_
 			kind->marker_forward[k] = turn.forward;
 			kind->marker_count++;
 			if (h3e_log())
-				platform_log("h3 equipment: %s: marker '%s' (node %ld) at %.3f %.3f %.3f, forward %.2f %.2f %.2f", kind->name, name, node,
+				platform_log("h3 equipment: %s: marker '%s' (node %d) at %.3f %.3f %.3f, forward %.2f %.2f %.2f", kind->name, name, node,
 					point.x, point.y, point.z, turn.forward.i, turn.forward.j, turn.forward.k);
 		}
 	}
@@ -603,11 +603,11 @@ static void h3e_markers_read(struct h3_cache *cache, long model_tag, struct h3e_
 time runs out, and the response to that names two
 effects, a blast (0x10) and the device's own transition (0x20: its explosion_name). NONE where the first section's
 response names no two (the deployable cover's). HALO_H3_EQUIPMENT_BLAST=0: NONE */
-long h3_equipment_blast(struct h3_cache *cache, long model_tag)
+int32_t h3_equipment_blast(struct h3_cache *cache, int32_t model_tag)
 {
 	struct h3_cache_tag model;
-	unsigned long info, sections, responses;
-	long count;
+	uint32_t info, sections, responses;
+	int32_t count;
 
 	if (h3e_setting_off("HALO_H3_EQUIPMENT_BLAST") || !h3_cache_tag_get(cache, model_tag, &model) || model.group_tag != 'hlmt' || !model.address ||
 		!h3_cache_block(cache, model.address + 0x88, 0xA4, &count, &info) || count < 1 ||
@@ -625,10 +625,10 @@ long h3_equipment_blast(struct h3_cache *cache, long model_tag)
 effects (obje 0xBC, 0x20 each: the reference at 0), its creation effect
 (0x70), its proximity mine block's explosion effect. HALO_H3_EQUIPMENT_FX=0:
 none played */
-static void h3e_effects_read(struct h3_cache *cache, struct h3_cache_tag const *d, long deployed, struct h3e_kind *kind)
+static void h3e_effects_read(struct h3_cache *cache, struct h3_cache_tag const *d, int32_t deployed, struct h3e_kind *kind)
 {
-	long count, k;
-	unsigned long elements;
+	int32_t count, k;
+	uint32_t elements;
 
 	kind->effect_count = 0;
 	kind->creation_name[0] = kind->explosion_name[0] = kind->blast_name[0] = 0;
@@ -636,7 +636,7 @@ static void h3e_effects_read(struct h3_cache *cache, struct h3_cache_tag const *
 	if (h3e_setting_off("HALO_H3_EQUIPMENT_FX"))
 		return;
 	{
-		long blast = h3_equipment_blast(cache, h3_cache_reference(cache, d->address + H3E_EQIP_MODEL));
+		int32_t blast = h3_equipment_blast(cache, h3_cache_reference(cache, d->address + H3E_EQIP_MODEL));
 
 		if (blast != NONE && h3_cache_tag_name(cache, blast))
 			snprintf(kind->blast_name, sizeof(kind->blast_name), "h3\\%s", h3_cache_tag_name(cache, blast));
@@ -645,7 +645,7 @@ static void h3e_effects_read(struct h3_cache *cache, struct h3_cache_tag const *
 	{
 		for (k = 0; k < count && kind->effect_count < H3E_MAXIMUM_EFFECTS; k++)
 		{
-			unsigned long a = elements + 0x20 * (unsigned long)k;
+			uint32_t a = elements + 0x20 * (uint32_t)k;
 
 			if (h3_cache_read32(cache, a) == 'effe' && h3_cache_tag_name(cache, h3_cache_reference(cache, a)))
 				snprintf(kind->effect_name[kind->effect_count++], sizeof(kind->effect_name[0]), "h3\\%s",
@@ -660,17 +660,17 @@ static void h3e_effects_read(struct h3_cache *cache, struct h3_cache_tag const *
 
 		for (k = 0; k < count && kind->effect_count < H3E_MAXIMUM_EFFECTS && deployed_name; k++)
 		{
-			unsigned long group = h3_cache_read32(cache, elements + 0x20 * (unsigned long)k);
+			uint32_t group = h3_cache_read32(cache, elements + 0x20 * (uint32_t)k);
 
 			if (group == 'ligh' || group == 'lens')
-				snprintf(kind->effect_name[kind->effect_count++], sizeof(kind->effect_name[0]), "h3\\%s attachment %ld", deployed_name, k);
+				snprintf(kind->effect_name[kind->effect_count++], sizeof(kind->effect_name[0]), "h3\\%s attachment %d", deployed_name, k);
 		}
 	}
 	h3e_markers_read(cache, h3_cache_reference(cache, d->address + H3E_EQIP_MODEL), kind);
 	/* (its model's new damage info - the deployable cover's shield) */
 	{
 		struct h3_cache_tag model;
-		unsigned long info;
+		uint32_t info;
 
 		kind->cover_body = kind->cover_shield = kind->cover_stun = kind->cover_recharge = 0.0f;
 		kind->cover_depleted_name[0] = kind->cover_recharging_name[0] = 0;
@@ -703,7 +703,7 @@ static void h3e_effects_read(struct h3_cache *cache, struct h3_cache_tag const *
 	if (!kind->explosion_name[0] && h3_cache_tag_name(cache, deployed))
 	{
 		char path[160], *slash;
-		long end;
+		int32_t end;
 
 		snprintf(path, sizeof(path), "%s", h3_cache_tag_name(cache, deployed));
 		slash = strrchr(path, '\\');
@@ -724,7 +724,7 @@ static void h3e_effects_read(struct h3_cache *cache, struct h3_cache_tag const *
 
 void h3_equipment_clear(void)
 {
-	long serial = h3e.serial + 1;
+	int32_t serial = h3e.serial + 1;
 	int i;
 
 	h3e_net_reset(TRUE);
@@ -741,13 +741,13 @@ void h3_equipment_clear(void)
 
 short h3_equipment_gather(
 	struct h3_cache *cache,
-	long pickup_tag,
-	long *deployed_tag)
+	int32_t pickup_tag,
+	int32_t *deployed_tag)
 {
 	struct h3_cache_tag t, d;
 	struct h3e_kind *kind;
-	long count, deployed;
-	unsigned long elements;
+	int32_t count, deployed;
+	uint32_t elements;
 	short k;
 
 	*deployed_tag = NONE;
@@ -797,7 +797,7 @@ short h3_equipment_gather(
 		kind->noise = TRUE;
 		kind->noise_arm = h3_cache_readf(cache, elements);
 		kind->noise_radius = h3_cache_readf(cache, elements + 4);
-		kind->noise_count = (long)h3_cache_read32(cache, elements + 8);
+		kind->noise_count = (int32_t)h3_cache_read32(cache, elements + 8);
 		kind->noise_flash_radius = h3_cache_readf(cache, elements + 0xC);
 	}
 	if (h3_cache_block(cache, d.address + H3E_EQIP_TREE, 4, &count, &elements) && count > 0)
@@ -811,7 +811,7 @@ short h3_equipment_gather(
 	{
 		char const *deployed_name = h3_cache_tag_name(cache, deployed);
 		char folder[160];
-		long tag_count = h3_cache_tag_count(cache), i;
+		int32_t tag_count = h3_cache_tag_count(cache), i;
 		char *slash;
 
 		snprintf(folder, sizeof(folder), "%s", deployed_name ? deployed_name : "");
@@ -834,8 +834,8 @@ short h3_equipment_gather(
 		{
 			struct h3_cache_tag j;
 			char const *name;
-			long effect_count;
-			unsigned long effects;
+			int32_t effect_count;
+			uint32_t effects;
 
 			if (!h3_cache_tag_get(cache, i, &j) || j.group_tag != 'sefc' || !j.address || !(name = h3_cache_tag_name(cache, i)) ||
 				strncmp(name, folder, strlen(folder)) || !h3_cache_block(cache, j.address, 0x78, &effect_count, &effects) || effect_count < 1)
@@ -856,7 +856,7 @@ short h3_equipment_gather(
 	{
 		platform_log("h3 equipment: %s: flags %x, spawn time %d s, bubble %.2f at %.2f %.2f %.2f, spheres %.2f / %.2f at %.2f %.2f %.2f, "
 			"pill %.2f from %.2f to %.2f: direction %.1f up to %.1f, axis %.1f up to %.1f; mine %.2f s at %.2f wu/s; explosion %.0f..%.0f in %.2f..%.2f; "
-			"field %.1f..%.1f in %.2f..%.2f (core %.2f); noise %ld in %.0f after %.1f s", kind->name, (unsigned)kind->flags, (int)kind->spawn_seconds,
+			"field %.1f..%.1f in %.2f..%.2f (core %.2f); noise %d in %.0f after %.1f s", kind->name, (unsigned)kind->flags, (int)kind->spawn_seconds,
 			kind->bubble_radius, kind->bubble_centre[0], kind->bubble_centre[1], kind->bubble_centre[2], kind->sphere_radius[0], kind->sphere_radius[1],
 			kind->sphere_centre[0], kind->sphere_centre[1], kind->sphere_centre[2], kind->pill_radius, kind->pill_bottom[2], kind->pill_top[2],
 			kind->direction_acceleration, kind->direction_speed, kind->axis_acceleration, kind->axis_speed, kind->trigger_time, kind->trigger_velocity,
@@ -891,7 +891,7 @@ boolean h3_equipment_deployed_collides(
 void h3_equipment_made(
 	short kind,
 	short role,
-	unsigned long group,
+	uint32_t group,
 	char const *name,
 	float radius)
 {
@@ -931,7 +931,7 @@ static void h3e_resolve(void)
 		int role;
 
 		for (role = 0; role < 2; role++)
-			h3e.kinds[k].made_tag[role] = h3e.kinds[k].made[role][0] ? tag_loaded((long)h3e.kinds[k].made_group[role], h3e.kinds[k].made[role]) : NONE;
+			h3e.kinds[k].made_tag[role] = h3e.kinds[k].made[role][0] ? tag_loaded((int32_t)h3e.kinds[k].made_group[role], h3e.kinds[k].made[role]) : NONE;
 		if (h3e.kinds[k].made_tag[0] == NONE || h3e.kinds[k].made_tag[1] == NONE)
 			platform_log("h3 equipment: %s: %s not made in this level: it cannot be used", h3e.kinds[k].pickup_name,
 				h3e.kinds[k].made_tag[0] == NONE ? "the pickup" : "what it deploys");
@@ -992,7 +992,7 @@ static void h3e_resolve(void)
 	HALO_H3_EQUIPMENT_BLAST_DAMAGING=0: the widest whatever it deals, as before) */
 	{
 		struct tag_iterator tags;
-		long tag;
+		int32_t tag;
 		float widest = 0.0f;
 		boolean damaging = !h3e_setting_off("HALO_H3_EQUIPMENT_BLAST_DAMAGING");
 
@@ -1025,7 +1025,7 @@ static void h3e_resolve(void)
 		h3e.base_damage_tag != NONE ? damage_effect_definition_get(h3e.base_damage_tag)->damage.material_modifiers[3] : 0.0f);
 }
 
-static long h3e_object_make(long definition, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up)
+static int32_t h3e_object_make(int32_t definition, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up)
 {
 	struct object_placement_data placement;
 
@@ -1040,7 +1040,7 @@ static long h3e_object_make(long definition, real_point3d const *position, real_
 
 /* an explosion at a point: the level's borrowed damage effect with this
 one's radii, damage and push for the call */
-static void h3e_explode(struct h3e_damage const *damage, real_point3d const *at, long owner_unit_index, long ignore_object_index)
+static void h3e_explode(struct h3e_damage const *damage, real_point3d const *at, int32_t owner_unit_index, int32_t ignore_object_index)
 {
 	struct damage_effect_definition *definition, saved;
 	struct damage_data data;
@@ -1095,7 +1095,7 @@ static void h3e_explode(struct h3e_damage const *damage, real_point3d const *at,
 
 /* (the tests' "@equip hurt") so many points of damage on an object, as a shot's would land on it
 (the level's borrowed damage effect, its damage set for the call) */
-static void h3e_hurt(long object_index, float points)
+static void h3e_hurt(int32_t object_index, float points)
 {
 	struct damage_effect_definition *definition, saved;
 	struct damage_data data;
@@ -1122,9 +1122,9 @@ static void h3e_hurt(long object_index, float points)
 	data.multiplier = 1.0f;
 	object_cause_damage(&data, object_index, NONE, NONE, NONE, NULL);
 	if (h3e_log())
-		platform_log("h3 equipment: hurt %08lx (%s): coll %ld, damage flags %x, definition flags %x, category %d, modifier %.2f, shield %.3f body %.3f",
-			(unsigned long)object_index, tag_get_name(object->definition_index),
-			(long)object_definition_get(object->definition_index)->object.collision_model.index, (unsigned)object->object.damage_flags,
+		platform_log("h3 equipment: hurt %08x (%s): coll %d, damage flags %x, definition flags %x, category %d, modifier %.2f, shield %.3f body %.3f",
+			(uint32_t)object_index, tag_get_name(object->definition_index),
+			(int32_t)object_definition_get(object->definition_index)->object.collision_model.index, (unsigned)object->object.damage_flags,
 			(unsigned)definition->damage.flags, (int)definition->damage.category, definition->damage.material_modifiers[0],
 			object->object.shield_vitality, object->object.body_vitality);
 	*definition = saved;
@@ -1134,7 +1134,7 @@ static void h3e_hurt(long object_index, float points)
 ("shield": "inactive", "active"); NONE where it has none */
 static void h3e_cover_regions(struct h3e_kind *kind)
 {
-	long model_tag;
+	int32_t model_tag;
 	struct model *model;
 	short r, p;
 
@@ -1171,7 +1171,7 @@ static void h3e_cover_regions(struct h3e_kind *kind)
 
 /* an effect of its own played on it at its render model's markers (the
 made object has none: a location's marker not among them is its origin) */
-static long h3e_effect_play(struct h3e_deployed const *d, long tag)
+static int32_t h3e_effect_play(struct h3e_deployed const *d, int32_t tag)
 {
 	struct h3e_kind const *kind = &h3e.kinds[d->kind];
 	char const *names[H3E_MAXIMUM_MARKERS];
@@ -1217,7 +1217,7 @@ static void h3e_effects_start(struct h3e_deployed *d)
 	{
 		d->effects[e] = h3e_effect_play(d, kind->effect_tag[e]);
 		if (h3e_log())
-			platform_log("h3 equipment: %s: effect %s: %08lx", kind->name, kind->effect_name[e], (unsigned long)d->effects[e]);
+			platform_log("h3 equipment: %s: effect %s: %08x", kind->name, kind->effect_name[e], (uint32_t)d->effects[e]);
 	}
 	h3e_effect_play(d, kind->creation_tag);
 }
@@ -1297,7 +1297,7 @@ static void h3e_deployed_delete(struct h3e_deployed *d)
 /* a kind's object deployed at a place, moving (world units a second): in a slot (a client's copy of its
 host's, in the host's slot), or NULL: a free one, else the oldest's */
 static struct h3e_deployed *h3e_deploy_in(struct h3e_deployed *d, short kind_index, real_point3d const *position,
-	real_vector3d const *facing, real_vector3d const *velocity, long owner_unit_index)
+	real_vector3d const *facing, real_vector3d const *velocity, int32_t owner_unit_index)
 {
 	struct h3e_kind const *kind = &h3e.kinds[kind_index];
 	real_vector3d forward, up = { 0.0f, 0.0f, 1.0f };
@@ -1342,20 +1342,20 @@ static struct h3e_deployed *h3e_deploy_in(struct h3e_deployed *d, short kind_ind
 	if (kind->bubble)
 		h3e.bubbles++;
 	h3e_effects_start(d);
-	platform_log("h3 equipment: %s deployed at %.2f %.2f %.2f (object %08lx) at tick %ld", kind->name, position->x, position->y, position->z,
-		(unsigned long)d->object_index, (long)game_time_get());
+	platform_log("h3 equipment: %s deployed at %.2f %.2f %.2f (object %08x) at tick %d", kind->name, position->x, position->y, position->z,
+		(uint32_t)d->object_index, (int32_t)game_time_get());
 	return d;
 }
 
 static struct h3e_deployed *h3e_deploy_at(short kind_index, real_point3d const *position, real_vector3d const *facing,
-	real_vector3d const *velocity, long owner_unit_index)
+	real_vector3d const *velocity, int32_t owner_unit_index)
 {
 	return h3e_deploy_in(NULL, kind_index, position, facing, velocity, owner_unit_index);
 }
 
 /* a player's unit deploys what it carries: the spawner's place and speed
 along its aim */
-static boolean h3e_deploy(short player, long unit_index)
+static boolean h3e_deploy(short player, int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct h3e_kind const *kind;
@@ -1424,7 +1424,7 @@ static void h3e_players_update(void)
 	{
 		short p = (short)(iterator.datum_index & 0xFFFF), i;
 		struct unit_datum *unit = player->unit_index != NONE ? unit_try_and_get(player->unit_index) : NULL;
-		unsigned long pressed;
+		uint32_t pressed;
 		boolean alive;
 
 		if (p < 0 || p >= H3E_MAXIMUM_PLAYERS)
@@ -1490,7 +1490,7 @@ static void h3e_players_update(void)
 				object_delete(pickup->object_index);
 			pickup->object_index = NONE;
 			pickup->respawn_tick = pickup->dropped || h3e.kinds[pickup->kind].spawn_seconds <= 0 ? NONE :
-				game_time_get() + (long)h3e.kinds[pickup->kind].spawn_seconds * TICKS_PER_SECOND;
+				game_time_get() + (int32_t)h3e.kinds[pickup->kind].spawn_seconds * TICKS_PER_SECOND;
 			{
 				short taken = pickup->kind;
 
@@ -1498,7 +1498,7 @@ static void h3e_players_update(void)
 					h3e_drop(p, &pickup->position);
 				h3e.carried[p] = taken;
 			}
-			platform_log("h3 equipment: player %d picked up %s at tick %ld", (int)p, h3e.kinds[h3e.carried[p]].pickup_name, (long)game_time_get());
+			platform_log("h3 equipment: player %d picked up %s at tick %d", (int)p, h3e.kinds[h3e.carried[p]].pickup_name, (int32_t)game_time_get());
 			break;
 		}
 	}
@@ -1658,7 +1658,7 @@ enum { H3E_ANIMATION_NONE, H3E_ANIMATION_IDLE, H3E_ANIMATION_DEPLOY, H3E_ANIMATI
 static boolean h3e_animation_start(struct h3e_deployed *d, char const *name)
 {
 	struct object_datum *object = object_try_and_get(d->object_index);
-	long graph;
+	int32_t graph;
 
 	if (!object || object->object.type != _object_type_scenery)
 		return FALSE;
@@ -1667,7 +1667,7 @@ static boolean h3e_animation_start(struct h3e_deployed *d, char const *name)
 		return FALSE;
 	scenery_animation_start(d->object_index, graph, name);
 	if (getenv("HALO_H3_EQUIPMENT_LOG"))
-		platform_log("h3 equipment: %s plays %s at tick %ld", h3e.kinds[d->kind].name, name, (long)game_time_get());
+		platform_log("h3 equipment: %s plays %s at tick %d", h3e.kinds[d->kind].name, name, (int32_t)game_time_get());
 	return TRUE;
 }
 
@@ -1683,7 +1683,7 @@ static short h3e_animation_time(struct h3e_deployed const *d)
 		return 0;
 	if (TEST_FLAG(scenery->flags, 0))
 	{
-		long graph = object->object.animation.animation_graph_index;
+		int32_t graph = object->object.animation.animation_graph_index;
 		short index = object->object.animation.state.index;
 
 		if (graph == NONE || index < 0 || index >= animation_graph_definition_get(graph)->animations.count)
@@ -1809,7 +1809,7 @@ static void h3e_effects(struct h3e_deployed *d, struct object_datum *object)
 		if (kind->tree && !vehicle && distance <= kind->sphere_radius[0] && unit->object.maximum_shield_vitality > 0.0f)
 		{
 			if (unit->object.shield_stun_ticks > 0 && h3e_log() && (game_time_get() % 15) == 0)
-				platform_log("h3 equipment: regenerator: unit %08lx shields %.2f, stun %d ticks cleared", (unsigned long)iterator.index,
+				platform_log("h3 equipment: regenerator: unit %08x shields %.2f, stun %d ticks cleared", (uint32_t)iterator.index,
 					unit->object.shield_vitality, (int)unit->object.shield_stun_ticks);
 			unit->object.shield_stun_ticks = 0;
 		}
@@ -1912,7 +1912,7 @@ static void h3e_effects(struct h3e_deployed *d, struct object_datum *object)
 		if (set_off && !d->exploded)
 		{
 			d->exploded = TRUE;
-			platform_log("h3 equipment: %s set off at tick %ld (%.1f s)", kind->name, (long)game_time_get(), seconds);
+			platform_log("h3 equipment: %s set off at tick %d (%.1f s)", kind->name, (int32_t)game_time_get(), seconds);
 			h3e_end_effect(d, object);
 			h3e_explode(&kind->explosion, at, d->owner_unit_index, d->object_index);
 			h3e_deployed_delete(d);
@@ -1945,7 +1945,7 @@ static void h3e_cover_permutation(struct h3e_deployed const *d, short permutatio
 static boolean h3e_cover_update(struct h3e_deployed *d, struct object_datum *object)
 {
 	struct h3e_kind const *kind = &h3e.kinds[d->kind];
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (kind->cover_shield <= 0.0f || h3e_setting_off("HALO_H3_COVER_SHIELD"))
 		return TRUE;
@@ -1970,7 +1970,7 @@ static boolean h3e_cover_update(struct h3e_deployed *d, struct object_datum *obj
 	{
 		if (kind->cover_depleted_tag != NONE && !d->cover_down)
 			h3e_effect_play(d, kind->cover_depleted_tag);
-		platform_log("h3 equipment: %s destroyed at tick %ld (%.1f s)", kind->name, now, h3e_seconds(d));
+		platform_log("h3 equipment: %s destroyed at tick %d (%.1f s)", kind->name, now, h3e_seconds(d));
 		h3e_deployed_delete(d);
 		return FALSE;
 	}
@@ -1981,7 +1981,7 @@ static boolean h3e_cover_update(struct h3e_deployed *d, struct object_datum *obj
 	{
 		boolean first = !d->cover_hit_tick && object->object.shield_vitality >= 1.0f;
 
-		if (!first && now - d->cover_hit_tick >= (long)(kind->cover_stun * TICKS_PER_SECOND))
+		if (!first && now - d->cover_hit_tick >= (int32_t)(kind->cover_stun * TICKS_PER_SECOND))
 		{
 			object->object.shield_vitality = MIN(1.0f, object->object.shield_vitality +
 				(kind->cover_recharge > 0.0f ? 1.0f / (kind->cover_recharge * TICKS_PER_SECOND) : 1.0f));
@@ -1993,7 +1993,7 @@ static boolean h3e_cover_update(struct h3e_deployed *d, struct object_datum *obj
 			if (!first)
 			{
 				h3e_effect_play(d, kind->cover_recharging_tag);
-				platform_log("h3 equipment: %s's shield back at tick %ld", kind->name, now);
+				platform_log("h3 equipment: %s's shield back at tick %d", kind->name, now);
 			}
 		}
 	}
@@ -2002,9 +2002,9 @@ static boolean h3e_cover_update(struct h3e_deployed *d, struct object_datum *obj
 		d->cover_down = TRUE;
 		h3e_cover_permutation(d, kind->cover_inactive);
 		h3e_effect_play(d, kind->cover_depleted_tag);
-		platform_log("h3 equipment: %s's shield down at tick %ld (%.1f s)", kind->name, now, h3e_seconds(d));
+		platform_log("h3 equipment: %s's shield down at tick %d (%.1f s)", kind->name, now, h3e_seconds(d));
 	}
-	else if (!d->cover_down && d->cover_hit_tick && now - d->cover_hit_tick >= (long)(kind->cover_stun * TICKS_PER_SECOND))
+	else if (!d->cover_down && d->cover_hit_tick && now - d->cover_hit_tick >= (int32_t)(kind->cover_stun * TICKS_PER_SECOND))
 	{
 		object->object.shield_vitality = MIN(1.0f, object->object.shield_vitality +
 			(kind->cover_recharge > 0.0f ? 1.0f / (kind->cover_recharge * TICKS_PER_SECOND) : 1.0f));
@@ -2063,7 +2063,7 @@ static void h3e_deployed_update(void)
 				/* (its blast destroys it: gone with its dome and its glow, not held to the end of its duration) */
 				if (kind->blast_tag != NONE)
 				{
-					platform_log("h3 equipment: %s destroyed at tick %ld (%.1f s)", kind->name, (long)game_time_get(), seconds);
+					platform_log("h3 equipment: %s destroyed at tick %d (%.1f s)", kind->name, (int32_t)game_time_get(), seconds);
 					h3e_deployed_delete(d);
 					continue;
 				}
@@ -2085,7 +2085,7 @@ static void h3e_deployed_update(void)
 		if (kind->explosion.valid && kind->self_destruct > 0.0f && seconds >= kind->self_destruct && !d->exploded)
 		{
 			d->exploded = TRUE;
-			platform_log("h3 equipment: %s explodes at tick %ld (%.1f s)", kind->name, (long)game_time_get(), seconds);
+			platform_log("h3 equipment: %s explodes at tick %d (%.1f s)", kind->name, (int32_t)game_time_get(), seconds);
 			h3e_end_effect(d, object);
 			h3e_explode(&kind->explosion, &object->object.position, d->owner_unit_index, d->object_index);
 			h3e_deployed_delete(d);
@@ -2094,7 +2094,7 @@ static void h3e_deployed_update(void)
 		if ((kind->duration > 0.0f || kind->self_destruct > 0.0f) &&
 			seconds >= (kind->duration > kind->self_destruct ? kind->duration : kind->self_destruct))
 		{
-			platform_log("h3 equipment: %s gone at tick %ld (%.1f s)", kind->name, (long)game_time_get(), seconds);
+			platform_log("h3 equipment: %s gone at tick %d (%.1f s)", kind->name, (int32_t)game_time_get(), seconds);
 			h3e_deployed_delete(d);
 		}
 	}
@@ -2152,7 +2152,7 @@ static struct
 	unsigned char sent[H3E_NET_SLOTS][H3E_NET_ENTRY_SIZE];
 	boolean sent_known[H3E_NET_SLOTS];
 	short refresh_next;
-	long refresh_time;
+	int32_t refresh_time;
 	/* (the host) each deployed slot's last: its number, whether it exploded, where (and, on a client, whether one
 	has ended there this level: a word of the host's about that number after it is stale) */
 	unsigned short ended_id[H3E_MAXIMUM_DEPLOYED];
@@ -2166,7 +2166,7 @@ static struct
 	boolean told_known[H3E_NET_SLOTS], told_fresh[H3E_NET_SLOTS];
 	short pickup_of_slot[H3E_MAXIMUM_PICKUPS];
 	boolean pickup_taken[H3E_MAXIMUM_PICKUPS];
-	long messages, entries;
+	int32_t messages, entries;
 } h3e_net;
 
 /* (the level's make: told_too) nothing sent, nothing heard; (a level begun again) the host tells all of it again,
@@ -2202,7 +2202,7 @@ static boolean h3e_follows(void)
 /* (the host) a deployed object about to go: its slot's last */
 static void h3e_net_ended(struct h3e_deployed const *d)
 {
-	long slot = (long)(d - h3e.deployed);
+	int32_t slot = (int32_t)(d - h3e.deployed);
 	struct object_datum *object;
 
 	if (slot < 0 || slot >= H3E_MAXIMUM_DEPLOYED)
@@ -2214,16 +2214,16 @@ static void h3e_net_ended(struct h3e_deployed const *d)
 		h3e_net.ended_at[slot] = object->object.position;
 }
 
-static unsigned long h3e_net_hash(char const *name)
+static uint32_t h3e_net_hash(char const *name)
 {
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 
 	for (; *name; name++)
 		hash = ((hash ^ (unsigned char)*name) * 16777619UL) & 0xFFFFFFFFUL;
 	return hash ? hash : 1;
 }
 
-static short h3e_net_kind(unsigned long hash)
+static short h3e_net_kind(uint32_t hash)
 {
 	short k;
 
@@ -2235,15 +2235,15 @@ static short h3e_net_kind(unsigned long hash)
 	return NONE;
 }
 
-static void h3e_net_put32(unsigned char *bytes, unsigned long value)
+static void h3e_net_put32(unsigned char *bytes, uint32_t value)
 {
 	bytes[0] = (unsigned char)value, bytes[1] = (unsigned char)(value >> 8), bytes[2] = (unsigned char)(value >> 16),
 		bytes[3] = (unsigned char)(value >> 24);
 }
 
-static unsigned long h3e_net_get32(unsigned char const *bytes)
+static uint32_t h3e_net_get32(unsigned char const *bytes)
 {
-	return (unsigned long)bytes[0] | (unsigned long)bytes[1] << 8 | (unsigned long)bytes[2] << 16 | (unsigned long)bytes[3] << 24;
+	return (uint32_t)bytes[0] | (uint32_t)bytes[1] << 8 | (uint32_t)bytes[2] << 16 | (uint32_t)bytes[3] << 24;
 }
 
 static void h3e_net_put_real(unsigned char *bytes, float value)
@@ -2269,7 +2269,7 @@ FALSE: none (a pickup slot never used) */
 static boolean h3e_net_entry(int which, unsigned char *entry)
 {
 	memset(entry, 0, H3E_NET_ENTRY_SIZE);
-	h3e_net_put32(entry + 24, (unsigned long)NONE);
+	h3e_net_put32(entry + 24, (uint32_t)NONE);
 	if (which < H3E_MAXIMUM_PLAYERS)
 	{
 		entry[0] = H3E_NET_CARRIED;
@@ -2326,11 +2326,11 @@ static boolean h3e_net_entry(int which, unsigned char *entry)
 		h3e_net_put_real(entry + 8, object->object.position.x);
 		h3e_net_put_real(entry + 12, object->object.position.y);
 		h3e_net_put_real(entry + 16, object->object.position.z);
-		h3e_net_put32(entry + 20, (unsigned long)(game_time_get() - d->born_tick));
-		h3e_net_put32(entry + 24, (unsigned long)d->owner_unit_index);
+		h3e_net_put32(entry + 20, (uint32_t)(game_time_get() - d->born_tick));
+		h3e_net_put32(entry + 24, (uint32_t)d->owner_unit_index);
 		entry[28] = (unsigned char)d->net_id, entry[29] = (unsigned char)(d->net_id >> 8);
 		{
-			long turn = (long)(atan2f(object->object.forward.j, object->object.forward.i) * (32768.0f / 3.14159265f));
+			int32_t turn = (int32_t)(atan2f(object->object.forward.j, object->object.forward.i) * (32768.0f / 3.14159265f));
 
 			entry[30] = (unsigned char)turn, entry[31] = (unsigned char)(turn >> 8);
 		}
@@ -2388,7 +2388,7 @@ void h3_equipment_net_host_tick(void)
 		memcpy(h3e_net.sent[which], compared, H3E_NET_ENTRY_SIZE);
 		h3e_net.sent_known[which] = TRUE;
 		if (h3e_log())
-			platform_log("h3 equipment: network: tick %ld: kind %d of %d %s (to every client)", (long)game_time_get(), (int)message.entries[count][0],
+			platform_log("h3 equipment: network: tick %d: kind %d of %d %s (to every client)", (int32_t)game_time_get(), (int)message.entries[count][0],
 				(int)message.entries[count][1], (message.entries[count][2] & H3E_NET_THERE) ? "there" : "not there");
 		if (++count == H3E_NET_ENTRIES)
 		{
@@ -2416,7 +2416,7 @@ void h3_equipment_net_host_tick(void)
 }
 
 /* (the host) all of it to a machine that has loaded, reliably */
-void h3_equipment_net_send_all(long machine_index)
+void h3_equipment_net_send_all(int32_t machine_index)
 {
 	struct h3e_net_message message;
 	short count = 0;
@@ -2441,7 +2441,7 @@ void h3_equipment_net_send_all(long machine_index)
 }
 
 /* a message of the kind: the host's, on a client - kept, and followed at this machine's next tick */
-void h3_equipment_net_handle(void const *entries, short count, long machine_index)
+void h3_equipment_net_handle(void const *entries, short count, int32_t machine_index)
 {
 	unsigned char const *bytes = (unsigned char const *)entries;
 	short index;
@@ -2537,7 +2537,7 @@ static void h3e_net_client_pickup(unsigned char const *entry)
 		{
 			h3e_pickup_show(pickup);
 			if (h3e_log())
-				platform_log("h3 equipment: network: tick %ld: pickup %d (%s) there at %.2f %.2f %.2f", (long)game_time_get(), (int)slot,
+				platform_log("h3 equipment: network: tick %d: pickup %d (%s) there at %.2f %.2f %.2f", (int32_t)game_time_get(), (int)slot,
 					h3e.kinds[k].pickup_name, at.x, at.y, at.z);
 		}
 		else if (moved)
@@ -2548,7 +2548,7 @@ static void h3e_net_client_pickup(unsigned char const *entry)
 		object_delete(pickup->object_index);
 		pickup->object_index = NONE;
 		if (h3e_log())
-			platform_log("h3 equipment: network: tick %ld: pickup %d (%s) taken", (long)game_time_get(), (int)slot, h3e.kinds[k].pickup_name);
+			platform_log("h3 equipment: network: tick %d: pickup %d (%s) taken", (int32_t)game_time_get(), (int)slot, h3e.kinds[k].pickup_name);
 	}
 }
 
@@ -2561,7 +2561,7 @@ static void h3e_net_client_deployed(unsigned char const *entry)
 	short k = h3e_net_kind(h3e_net_get32(entry + 4));
 	struct object_datum *object = d->kind != NONE ? object_try_and_get(d->object_index) : NULL;
 	real_point3d at;
-	long age = (long)(int)h3e_net_get32(entry + 20);
+	int32_t age = (int32_t)(int)h3e_net_get32(entry + 20);
 
 	h3e_net_point(entry + 8, &at);
 	if (!(entry[2] & H3E_NET_THERE) || k == NONE)
@@ -2571,13 +2571,13 @@ static void h3e_net_client_deployed(unsigned char const *entry)
 		if (object && (entry[2] & H3E_NET_EXPLODED) && d->net_id == id && !d->exploded)
 		{
 			d->exploded = TRUE;
-			platform_log("h3 equipment: %s explodes at tick %ld (%.1f s; the host's word)", h3e.kinds[d->kind].name, (long)game_time_get(),
+			platform_log("h3 equipment: %s explodes at tick %d (%.1f s; the host's word)", h3e.kinds[d->kind].name, (int32_t)game_time_get(),
 				h3e_seconds(d));
 			object_set_position(d->object_index, &at, NULL, NULL);
 			h3e_end_effect(d, object);
 		}
 		else
-			platform_log("h3 equipment: %s gone at tick %ld (%.1f s; the host's word)", h3e.kinds[d->kind].name, (long)game_time_get(),
+			platform_log("h3 equipment: %s gone at tick %d (%.1f s; the host's word)", h3e.kinds[d->kind].name, (int32_t)game_time_get(),
 				h3e_seconds(d));
 		h3e_deployed_delete(d);
 		return;
@@ -2602,7 +2602,7 @@ static void h3e_net_client_deployed(unsigned char const *entry)
 		velocity.i = h3e_net_get_real(entry + 32) * (float)TICKS_PER_SECOND;
 		velocity.j = h3e_net_get_real(entry + 36) * (float)TICKS_PER_SECOND;
 		velocity.k = h3e_net_get_real(entry + 40) * (float)TICKS_PER_SECOND;
-		if (!h3e_deploy_in(d, k, &at, &facing, &velocity, (long)(int)h3e_net_get32(entry + 24)))
+		if (!h3e_deploy_in(d, k, &at, &facing, &velocity, (int32_t)(int)h3e_net_get32(entry + 24)))
 			return;
 		d->net_id = id;
 		d->born_tick = game_time_get() - age;
@@ -2626,8 +2626,8 @@ static void h3e_net_client_deployed(unsigned char const *entry)
 			d->resting = TRUE;
 			d->rest_tick = game_time_get();
 			memset(&d->velocity, 0, sizeof(d->velocity));
-			platform_log("h3 equipment: %s at rest at %.2f %.2f %.2f at tick %ld (the host's word)", h3e.kinds[d->kind].name, at.x, at.y, at.z,
-				(long)game_time_get());
+			platform_log("h3 equipment: %s at rest at %.2f %.2f %.2f at tick %d (the host's word)", h3e.kinds[d->kind].name, at.x, at.y, at.z,
+				(int32_t)game_time_get());
 		}
 		/* (a deployable cover's shield, the host's: this machine's cover then goes down and comes back with it,
 		h3e_cover_update - its own permutation and effects -, a client's shots dealing nothing it keeps) */
@@ -2642,8 +2642,8 @@ static void h3e_net_client_deployed(unsigned char const *entry)
 			{
 				object->object.shield_vitality = left;
 				if (h3e_log())
-					platform_log("h3 equipment: %s's shield %.2f%s at tick %ld (the host's word)", h3e.kinds[d->kind].name, left,
-						down ? " (down)" : "", (long)game_time_get());
+					platform_log("h3 equipment: %s's shield %.2f%s at tick %d (the host's word)", h3e.kinds[d->kind].name, left,
+						down ? " (down)" : "", (int32_t)game_time_get());
 			}
 		}
 	}
@@ -2679,8 +2679,8 @@ static void h3e_net_client_apply(void)
 			short k = (entry[2] & H3E_NET_THERE) ? h3e_net_kind(h3e_net_get32(entry + 4)) : NONE;
 
 			if (h3e.carried[entry[1]] != k)
-				platform_log("h3 equipment: player %d %s %s at tick %ld (the host's word)", (int)entry[1], k != NONE ? "carries" : "no longer carries",
-					h3e.kinds[k != NONE ? k : h3e.carried[entry[1]]].pickup_name, (long)game_time_get());
+				platform_log("h3 equipment: player %d %s %s at tick %d (the host's word)", (int)entry[1], k != NONE ? "carries" : "no longer carries",
+					h3e.kinds[k != NONE ? k : h3e.carried[entry[1]]].pickup_name, (int32_t)game_time_get());
 			h3e.carried[entry[1]] = k;
 			break;
 		}
@@ -2697,7 +2697,7 @@ static void h3e_net_client_apply(void)
 /* (the host, network_damage.c: a client's hit report) whether one of the host's bubble shields stands between: a
 shot's line from the shooter's head to where it hit crosses one's sphere, or an explosion is on one side of one and
 its target on the other. The block is the host's: a client whose own copy let the shot through is not believed */
-boolean h3_equipment_net_refuses_hit(long shooter_unit_index, boolean explosion, union real_point3d const *at,
+boolean h3_equipment_net_refuses_hit(int32_t shooter_unit_index, boolean explosion, union real_point3d const *at,
 	union real_point3d const *target)
 {
 	real_point3d from;
@@ -2789,12 +2789,12 @@ static void h3_team_colours_update(void)
 		colour.blue = sqrtf(h3_level_team_colours[player->team_index][2]);
 		object->object.base_change_colors[0] = object->object.outgoing_change_colors[0] = colour;
 		{
-			static long said;
+			static int32_t said;
 
 			if (said < 8 && getenv("HALO_H3_TEAM_COLOURS_LOG"))
 			{
 				said++;
-				platform_log("h3 team colours: player %ld (team %d): its armour's primary %.2f %.2f %.2f", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index),
+				platform_log("h3 team colours: player %d (team %d): its armour's primary %.2f %.2f %.2f", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index),
 					(int)player->team_index, colour.red, colour.green, colour.blue);
 			}
 		}
@@ -2834,14 +2834,14 @@ enum { H3E_LEVEL_EFFECTS = 512 };
 
 static struct
 {
-	long count, seen_scenario;
+	int32_t count, seen_scenario;
 	boolean resolved;
 	struct
 	{
 		char name[128];
 		real_point3d point;
 		real_vector3d forward;
-		long tag, effect;
+		int32_t tag, effect;
 		/* (one a script makes: its object name's index and its editor folder; waits until it is made) */
 		short object_name, folder;
 		boolean waits;
@@ -2856,7 +2856,7 @@ void h3_level_effects_clear(void)
 
 void h3_level_effect_add(char const *effect, float const point[3], float const forward[3])
 {
-	long i = h3e_level.count;
+	int32_t i = h3e_level.count;
 
 	if (i >= H3E_LEVEL_EFFECTS || strlen(effect) >= sizeof(h3e_level.places[0].name))
 		return;
@@ -2869,9 +2869,9 @@ void h3_level_effect_add(char const *effect, float const point[3], float const f
 	h3e_level.count++;
 }
 
-void h3_level_effect_add_scripted(char const *effect, float const point[3], float const forward[3], long object_name, long folder)
+void h3_level_effect_add_scripted(char const *effect, float const point[3], float const forward[3], int32_t object_name, int32_t folder)
 {
-	long i = h3e_level.count;
+	int32_t i = h3e_level.count;
 
 	h3_level_effect_add(effect, point, forward);
 	if (h3e_level.count == i)
@@ -2881,9 +2881,9 @@ void h3_level_effect_add_scripted(char const *effect, float const point[3], floa
 	h3e_level.places[i].waits = TRUE;
 }
 
-void h3_level_effects_scripted(long object_name, long folder, boolean made)
+void h3_level_effects_scripted(int32_t object_name, int32_t folder, boolean made)
 {
-	long i, changed = 0;
+	int32_t i, changed = 0;
 
 	for (i = 0; i < h3e_level.count; i++)
 	{
@@ -2896,13 +2896,13 @@ void h3_level_effects_scripted(long object_name, long folder, boolean made)
 		}
 	}
 	if (changed && !h3e_setting_off("HALO_H3_LEVEL_FX"))
-		platform_log("h3 level: %ld of the level's effect scenery %s by a script (object name %ld, folder %ld)", changed,
+		platform_log("h3 level: %d of the level's effect scenery %s by a script (object name %d, folder %d)", changed,
 			made ? "made" : "destroyed", object_name, folder);
 }
 
 boolean h3_level_effect_forward_near(float const point[3], float distance, float forward[3])
 {
-	long i, nearest = NONE;
+	int32_t i, nearest = NONE;
 	real least = distance * distance, length;
 	real_vector3d const *way;
 
@@ -2931,7 +2931,7 @@ boolean h3_level_effect_forward_near(float const point[3], float distance, float
 static void h3e_level_effects_update(void)
 {
 	char const *markers[1] = { "" };
-	long i, found = 0;
+	int32_t i, found = 0;
 
 	if (h3e_level.count == 0 || !h3_level_direct_loaded() || game_time_get() < 2 || h3e_setting_off("HALO_H3_LEVEL_FX"))
 		return;
@@ -2945,7 +2945,7 @@ static void h3e_level_effects_update(void)
 			h3e_level.places[i].effect = NONE;
 			found += h3e_level.places[i].tag != NONE;
 		}
-		platform_log("h3 level: %ld of the level's %ld own effects found", found, h3e_level.count);
+		platform_log("h3 level: %d of the level's %d own effects found", found, h3e_level.count);
 	}
 	for (i = 0; i < h3e_level.count; i++)
 	{
@@ -2959,8 +2959,8 @@ static void h3e_level_effects_update(void)
 
 void h3_equipment_update(void)
 {
-	static long seen_serial = NONE;
-	static long seen_scenario = NONE;
+	static int32_t seen_serial = NONE;
+	static int32_t seen_scenario = NONE;
 
 	/* (the gameplay probe, tests only: h3_gameplay.c) */
 	h3_gameplay_update();
@@ -3005,7 +3005,7 @@ void h3_equipment_update(void)
 char const *h3_equipment_carried(
 	short local_player_index)
 {
-	long player_index;
+	int32_t player_index;
 	short p;
 
 	if (!h3e.any || !h3e.resolved)
@@ -3022,7 +3022,7 @@ short h3_equipment_sensor_noise(
 	float (*points)[2],
 	short maximum)
 {
-	long player_index;
+	int32_t player_index;
 	struct player_datum *player;
 	struct object_datum *unit;
 	short count = 0;
@@ -3040,7 +3040,7 @@ short h3_equipment_sensor_noise(
 		struct h3e_deployed const *d = &h3e.deployed[i];
 		struct h3e_kind const *kind;
 		struct object_datum *object;
-		long n;
+		int32_t n;
 
 		if (d->kind == NONE || !h3e.kinds[d->kind].noise || !h3e_working(d) || !(object = object_try_and_get(d->object_index)))
 			continue;
@@ -3051,7 +3051,7 @@ short h3_equipment_sensor_noise(
 		wanders the disc, a new place every third of a second) */
 		for (n = 0; n < kind->noise_count && count < maximum; n++)
 		{
-			unsigned long seed = (unsigned long)(game_time_get() / 10) * 2654435761UL + (unsigned long)(n + 1) * 40503UL + (unsigned long)i * 977UL;
+			uint32_t seed = (uint32_t)(game_time_get() / 10) * 2654435761UL + (uint32_t)(n + 1) * 40503UL + (uint32_t)i * 977UL;
 			float angle, radius;
 
 			seed ^= seed >> 13;
@@ -3142,8 +3142,8 @@ boolean h3_equipment_projectile_line(
 			collision->material_index = NONE;
 			met = TRUE;
 			if (h3e_log())
-				platform_log("h3 equipment: bubble: a projectile stopped at %.2f %.2f %.2f, tick %ld", collision->point.x, collision->point.y,
-					collision->point.z, (long)game_time_get());
+				platform_log("h3 equipment: bubble: a projectile stopped at %.2f %.2f %.2f, tick %d", collision->point.x, collision->point.y,
+					collision->point.z, (int32_t)game_time_get());
 		}
 	}
 	return met;
@@ -3151,7 +3151,7 @@ boolean h3_equipment_projectile_line(
 
 boolean h3_equipment_shields(
 	union real_point3d const *epicenter,
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *target;
 	int i;
@@ -3181,7 +3181,7 @@ boolean h3_equipment_last_deployed(
 	float *position)
 {
 	struct object_datum *object = NULL;
-	long born = -1;
+	int32_t born = -1;
 	int i;
 
 	for (i = 0; i < H3E_MAXIMUM_DEPLOYED; i++)
@@ -3244,18 +3244,18 @@ boolean h3_equipment_test_command(
 	/* "@equip state": a line of the first local player's unit - where it is, how fast, its shields and body */
 	else if (!strcmp(command, "@equip state"))
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *p = player_index != NONE ? player_try_and_get(player_index) : NULL;
 		struct unit_datum *unit = p && p->unit_index != NONE ? unit_try_and_get(p->unit_index) : NULL;
 
 		if (unit)
-			platform_log("equip state tick %ld: at %.2f %.2f %.2f, speed %.2f %.2f %.2f wu/s, shields %.3f (stun %d), body %.3f, carries %s",
-				(long)game_time_get(), unit->object.position.x, unit->object.position.y, unit->object.position.z,
+			platform_log("equip state tick %d: at %.2f %.2f %.2f, speed %.2f %.2f %.2f wu/s, shields %.3f (stun %d), body %.3f, carries %s",
+				(int32_t)game_time_get(), unit->object.position.x, unit->object.position.y, unit->object.position.z,
 				unit->object.translational_velocity.i * TICKS_PER_SECOND, unit->object.translational_velocity.j * TICKS_PER_SECOND,
 				unit->object.translational_velocity.k * TICKS_PER_SECOND, unit->object.shield_vitality, (int)unit->object.shield_stun_ticks,
 				unit->object.body_vitality, h3e.carried[player_index & 0xFFFF] != NONE ? h3e.kinds[h3e.carried[player_index & 0xFFFF]].pickup_name : "nothing");
 		else
-			platform_log("equip state tick %ld: no unit", (long)game_time_get());
+			platform_log("equip state tick %d: no unit", (int32_t)game_time_get());
 	}
 	else if (!strncmp(command, "@equip deploy", 13))
 	{
@@ -3268,7 +3268,7 @@ boolean h3_equipment_test_command(
 	/* "@equip throw <spike|firebomb> [speed]": a Halo 3 grenade thrown by the first local player (h3_grenades.c) */
 	else if (sscanf(command, "@equip throw %63s", name) == 1)
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *p = player_index != NONE ? player_try_and_get(player_index) : NULL;
 		float speed = 10.0f;
 
@@ -3320,7 +3320,7 @@ boolean h3_equipment_test_command(
 
 		if (fields >= 4)
 		{
-			long owner = NONE;
+			int32_t owner = NONE;
 
 			if (fields == 5)
 			{
@@ -3348,7 +3348,7 @@ boolean h3_equipment_test_command(
 	/* "@equip drop name [distance]": the deployed object itself in front of the first local player (the tag test's drop) */
 	else if (sscanf(command, "@equip drop %63s", name) == 1)
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *p = player_index != NONE ? player_try_and_get(player_index) : NULL;
 		struct unit_datum *unit = p && p->unit_index != NONE ? unit_try_and_get(p->unit_index) : NULL;
 		float distance = 1.0f;
@@ -3417,7 +3417,7 @@ void h3_level_effect_add(char const *effect, float const point[3], float const f
 	(void)forward;
 }
 
-void h3_level_effect_add_scripted(char const *effect, float const point[3], float const forward[3], long object_name, long folder)
+void h3_level_effect_add_scripted(char const *effect, float const point[3], float const forward[3], int32_t object_name, int32_t folder)
 {
 	(void)effect;
 	(void)point;
@@ -3426,7 +3426,7 @@ void h3_level_effect_add_scripted(char const *effect, float const point[3], floa
 	(void)folder;
 }
 
-void h3_level_effects_scripted(long object_name, long folder, boolean made)
+void h3_level_effects_scripted(int32_t object_name, int32_t folder, boolean made)
 {
 	(void)object_name;
 	(void)folder;
@@ -3441,7 +3441,7 @@ boolean h3_level_effect_forward_near(float const point[3], float distance, float
 	return FALSE;
 }
 
-long h3_equipment_blast(struct h3_cache *cache, long model_tag)
+int32_t h3_equipment_blast(struct h3_cache *cache, int32_t model_tag)
 {
 	(void)cache;
 	(void)model_tag;
@@ -3450,8 +3450,8 @@ long h3_equipment_blast(struct h3_cache *cache, long model_tag)
 
 short h3_equipment_gather(
 	struct h3_cache *cache,
-	long pickup_tag,
-	long *deployed_tag)
+	int32_t pickup_tag,
+	int32_t *deployed_tag)
 {
 	(void)cache;
 	(void)pickup_tag;
@@ -3476,7 +3476,7 @@ boolean h3_equipment_deployed_collides(
 void h3_equipment_made(
 	short kind,
 	short role,
-	unsigned long group,
+	uint32_t group,
 	char const *name,
 	float radius)
 {
@@ -3524,7 +3524,7 @@ boolean h3_equipment_projectile_line(
 
 boolean h3_equipment_shields(
 	union real_point3d const *epicenter,
-	long object_index)
+	int32_t object_index)
 {
 	(void)epicenter;
 	(void)object_index;
@@ -3547,19 +3547,19 @@ void h3_equipment_net_host_tick(void)
 {
 }
 
-void h3_equipment_net_send_all(long machine_index)
+void h3_equipment_net_send_all(int32_t machine_index)
 {
 	(void)machine_index;
 }
 
-void h3_equipment_net_handle(void const *entries, short count, long machine_index)
+void h3_equipment_net_handle(void const *entries, short count, int32_t machine_index)
 {
 	(void)entries;
 	(void)count;
 	(void)machine_index;
 }
 
-boolean h3_equipment_net_refuses_hit(long shooter_unit_index, boolean explosion, union real_point3d const *at,
+boolean h3_equipment_net_refuses_hit(int32_t shooter_unit_index, boolean explosion, union real_point3d const *at,
 	union real_point3d const *target)
 {
 	(void)shooter_unit_index;

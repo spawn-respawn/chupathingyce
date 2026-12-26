@@ -93,7 +93,7 @@ struct shader;
 /* the map's tags checked (opensauce_map.c): its model shaders' extensions read */
 void opensauce_shader_extensions_tags_loaded(
 	void *tag_instances,
-	long tag_count);
+	int32_t tag_count);
 
 /* the map unloaded: none */
 void opensauce_shader_extensions_map_unloaded(

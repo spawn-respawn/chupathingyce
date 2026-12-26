@@ -24,7 +24,7 @@ class MetalRegressionSetupTests(TestCase):
         self.assertIn('"70.0", "HALO_FIELD_OF_VIEW"', metal_match.group())
 
     def test_seed_override_is_opt_in_and_before_host_start(self):
-        source = (ROOT / "port/linux/game/network_test.c").read_text()
+        source = (ROOT / "games/halo/multiplayer/native/network_test.c").read_text()
         begin = source.index('const char *capture = getenv("HALO_RENDER_REGRESSION");')
         end = source.index("network_game_client_request_immediate_start();", begin)
         hook = source[begin:end]
@@ -33,7 +33,7 @@ class MetalRegressionSetupTests(TestCase):
         self.assertEqual(source.count("network_game_set_random_seed(0x12345678)"), 1)
 
     def test_menu_freeze_is_opt_in_and_at_simulation_time(self):
-        source = (ROOT / "port/linux/game/network_test.c").read_text()
+        source = (ROOT / "games/halo/multiplayer/native/network_test.c").read_text()
         begin = source.index("if (network_test.mode == _network_test_off)")
         end = source.index("if (network_test.mode == _network_test_download)", begin)
         hook = source[begin:end]
@@ -122,6 +122,55 @@ class MetalRegressionSetupTests(TestCase):
             with mock.patch.object(runner, "capture", side_effect=[(image, "a"), (image, "b")]), \
                     self.assertRaisesRegex(ValueError, "mismatched camera"):
                 runner.run_cases([runner.Case("bad")], {"OpenGL": image, "Metal": image}, folder, folder, 14)
+
+    def test_native_bsp_capture_requires_both_opaque_passes(self):
+        for diffuse_triangles in (0, 3):
+            with self.subTest(diffuse_triangles=diffuse_triangles), tempfile.TemporaryDirectory() as temporary:
+                folder = Path(temporary)
+
+                def game(argv, diffuse_triangles=diffuse_triangles, **_kwargs):
+                    self.assertIn("HALO_METAL_NATIVE_BSP=1", argv)
+                    output = Path(argv[1])
+                    (output / "run.log").write_text(
+                        "network test: renderer regression seed 12345678\n"
+                        "network test: tick 180 player 0 local 0 camera (1 2 3)\n"
+                        "Metal native BSP: encoded opaque diffuse draw (3 triangles)\n"
+                        "Metal native BSP: opaque lightmap pass (chunks/triangles): persistent=1/3 streamed=0/0\n"
+                        f"Metal native BSP: opaque diffuse pass (chunks/triangles): "
+                        f"persistent=0/0 streamed={int(bool(diffuse_triangles))}/{diffuse_triangles}\n"
+                        "renderer regression capture tick 180\n"
+                    )
+                    write_bmp(output / "shots" / "frame00480.bmp", Image(1, 1, bytes([1, 2, 3, 4])))
+
+                with mock.patch.object(runner.subprocess, "run", side_effect=game):
+                    args = (runner.Case("gameplay-off"), "MetalNativeBSP", Path("app"), folder, folder, 14)
+                    if diffuse_triangles:
+                        image, _ = runner.capture(*args, native_bsp=True)
+                        self.assertTrue(image.is_file())
+                    else:
+                        with self.assertRaisesRegex(ValueError, "no native BSP diffuse triangles at capture"):
+                            runner.capture(*args, native_bsp=True)
+
+    def test_damnation_fixture_requires_reflection_mask_triangles_at_capture(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+
+            def game(argv, **_kwargs):
+                self.assertIn("HALO_NETWORK_TEST=host:damnation", argv)
+                (Path(argv[1]) / "run.log").write_text(
+                    "network test: renderer regression seed 12345678\n"
+                    "network test: tick 180 player 0 local 0 camera (1 2 3)\n"
+                    "Metal native BSP: opaque lightmap pass (chunks/triangles): persistent=1/3 streamed=0/0\n"
+                    "Metal native BSP: opaque diffuse pass (chunks/triangles): persistent=1/3 streamed=0/0\n"
+                    "Metal native BSP: opaque specular pass (chunks/triangles): persistent=1/3 streamed=0/0\n"
+                    "Metal native BSP: opaque reflection-mask pass (chunks/triangles): persistent=0/0 streamed=0/0\n"
+                    "renderer regression capture tick 180\n"
+                )
+
+            with mock.patch.object(runner.subprocess, "run", side_effect=game), \
+                    self.assertRaisesRegex(ValueError, "no native BSP reflection-mask triangles at capture"):
+                runner.capture(runner.SPECULAR_CASE, "MetalNativeBSP", Path("app"),
+                               folder, folder, 14, native_bsp=True)
 
     def test_real_gl_metal_matrix(self):
         data = Path(os.environ.get("HALO_SOURCE_DATA", str(runner.DEFAULT_DATA)))

@@ -19,8 +19,8 @@ boolean h3_font_ready(void);
 boolean h3_font_has(short font_id, wchar_t character);
 short h3_font_ascent(short font_id);
 short h3_font_descent(short font_id);
-float h3_font_measure(short font_id, wchar_t const *text, long count);
-boolean h3_font_draw(short font_id, wchar_t const *text, long count, float x, float baseline, float scale, pixel32 color, short blend);
+float h3_font_measure(short font_id, wchar_t const *text, int32_t count);
+boolean h3_font_draw(short font_id, wchar_t const *text, int32_t count, float x, float baseline, float scale, pixel32 color, short blend);
 void h3_font_transform(float const *matrix);
 /* one character's glyph of a font: its advance, its bitmap's size and place from the pen (origin x right of it, origin
 y up from the baseline to the bitmap's top), all in font pixels, and its window in the font's texture; FALSE none */

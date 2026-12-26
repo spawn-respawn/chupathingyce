@@ -73,7 +73,7 @@ struct h2x_struct
 
 struct h2x_group
 {
-	unsigned long group_tag;
+	uint32_t group_tag;
 	struct h2x_struct const *root;
 };
 
@@ -87,12 +87,12 @@ struct h2x_group
 
 /* ---------- private code */
 
-static unsigned long read_le32(unsigned char const *p)
+static uint32_t read_le32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static void write_le32(unsigned char *p, unsigned long v)
+static void write_le32(unsigned char *p, uint32_t v)
 {
 	p[0] = (unsigned char)v;
 	p[1] = (unsigned char)(v >> 8);
@@ -108,11 +108,11 @@ enum
 
 static struct
 {
-	unsigned long structs, bytes, failures;
+	uint32_t structs, bytes, failures;
 } h2x_counts;
 
 /* the Xbox's struct at xbox made MCC's into out (mcc_size bytes, zeroed) */
-H2_ALIGN static boolean h2x_struct_translate(struct h2_cache *cache, struct h2x_struct const *table, unsigned long xb_address,
+H2_ALIGN static boolean h2x_struct_translate(struct h2_cache *cache, struct h2x_struct const *table, uint32_t xb_address,
 	unsigned char *out, int depth)
 {
 	unsigned char const *in = h2_cache_at(cache, xb_address, table->xb_size);
@@ -131,36 +131,36 @@ H2_ALIGN static boolean h2x_struct_translate(struct h2_cache *cache, struct h2x_
 	for (k = 0; k < table->block_count; k++)
 	{
 		struct h2x_block const *block = &table->blocks[k];
-		long count, i;
-		unsigned long elements, address;
+		int32_t count, i;
+		uint32_t elements, address;
 		unsigned char *made;
 		struct h2x_struct const *element = block->element;
 
 		/* (read again: h2_cache_at's bytes are the tag data's, never let go
 		for an Xbox map) */
 		in = h2_cache_at(cache, xb_address, table->xb_size);
-		count = (long)read_le32(in + block->xb);
+		count = (int32_t)read_le32(in + block->xb);
 		elements = read_le32(in + block->xb + 4);
 		write_le32(out + block->mcc, 0);
 		write_le32(out + block->mcc + 4, 0);
-		if (count <= 0 || count > H2X_MAXIMUM_ELEMENTS || !h2_cache_at(cache, elements, (unsigned long)count * element->xb_size))
+		if (count <= 0 || count > H2X_MAXIMUM_ELEMENTS || !h2_cache_at(cache, elements, (uint32_t)count * element->xb_size))
 			continue;
-		made = h2_cache_overlay_alloc(cache, (unsigned long)count * element->mcc_size, &address);
+		made = h2_cache_overlay_alloc(cache, (uint32_t)count * element->mcc_size, &address);
 		if (!made)
 		{
 			h2x_counts.failures++;
 			continue;
 		}
-		h2x_counts.bytes += (unsigned long)count * element->mcc_size;
+		h2x_counts.bytes += (uint32_t)count * element->mcc_size;
 		for (i = 0; i < count; i++)
 		{
-			if (!h2x_struct_translate(cache, element, elements + (unsigned long)i * element->xb_size,
-				made + (unsigned long)i * element->mcc_size, depth + 1))
+			if (!h2x_struct_translate(cache, element, elements + (uint32_t)i * element->xb_size,
+				made + (uint32_t)i * element->mcc_size, depth + 1))
 			{
 				h2x_counts.failures++;
 			}
 		}
-		write_le32(out + block->mcc, (unsigned long)count);
+		write_le32(out + block->mcc, (uint32_t)count);
 		write_le32(out + block->mcc + 4, address);
 	}
 	return TRUE;
@@ -171,7 +171,7 @@ H2_ALIGN static boolean h2x_struct_translate(struct h2_cache *cache, struct h2x_
 H2_ALIGN void h2_xbox_tags_translate(
 	struct h2_cache *cache)
 {
-	long i, count = h2_cache_tag_count(cache), translated = 0;
+	int32_t i, count = h2_cache_tag_count(cache), translated = 0;
 	short g;
 
 	if (h2_map_source_kind(cache) != _h2_map_source_xbox)
@@ -187,7 +187,7 @@ H2_ALIGN void h2_xbox_tags_translate(
 		{
 			struct h2x_struct const *root = h2x_groups[g].root;
 			unsigned char *made;
-			unsigned long address;
+			uint32_t address;
 
 			if (h2x_groups[g].group_tag != t.group_tag)
 				continue;
@@ -201,7 +201,7 @@ H2_ALIGN void h2_xbox_tags_translate(
 		}
 	}
 	if (translated)
-		platform_log("h2 xbox tags: %s: %ld tags made again in MCC's layout (%lu structs, %lu KB of blocks, %lu not made)",
+		platform_log("h2 xbox tags: %s: %d tags made again in MCC's layout (%u structs, %u KB of blocks, %u not made)",
 			h2_cache_name(cache), translated, h2x_counts.structs, h2x_counts.bytes / 1024, h2x_counts.failures);
 }
 
@@ -209,7 +209,7 @@ H2_ALIGN void h2_xbox_tags_translate(
 
 struct h2x_value
 {
-	unsigned long group_tag;
+	uint32_t group_tag;
 	char const *tag;
 	/* (a block's element: the block field's offset in the root, its
 	element size and which element; 0, 0, 0 the root) */
@@ -218,7 +218,7 @@ struct h2x_value
 	/* the Xbox disc's value (its maps') and the title update's */
 	float disc_value, update_value;
 	/* (where the update's value is: its default.xbe's file offset) */
-	unsigned long xbe_offset;
+	uint32_t xbe_offset;
 };
 
 /* The Xbox's last title update (its default.xbe of 2005-03-22) sets these
@@ -299,7 +299,7 @@ H2_ALIGN void h2_xbox_values_apply(
 	update's - "xbox" - whatever kinds it names) */
 	boolean disc = gameplay && !strcmp(gameplay, "disc") && !getenv("HALO_H2_MCC_VALUES");
 	boolean mcc = h2_cache_is_mcc(cache), debug = getenv("HALO_H2_DEBUG") != NULL;
-	long k, set = 0, already = 0, left = 0;
+	int32_t k, set = 0, already = 0, left = 0;
 
 	/* (a multiplayer level's, and MCC's shared map's, which holds the
 	multiplayer weapons' tags; the campaign plays the disc's everywhere) */
@@ -308,8 +308,8 @@ H2_ALIGN void h2_xbox_values_apply(
 	for (k = 0; k < H2X_COUNT(h2x_values); k++)
 	{
 		struct h2x_value const *v = &h2x_values[k];
-		long index = h2_cache_tag_find(cache, v->group_tag, v->tag);
-		unsigned long address = index != NONE ? h2_cache_tag_own_address(cache, index) : 0, bits;
+		int32_t index = h2_cache_tag_find(cache, v->group_tag, v->tag);
+		uint32_t address = index != NONE ? h2_cache_tag_own_address(cache, index) : 0, bits;
 		float now, after, from = disc ? v->update_value : v->disc_value, to = disc ? v->disc_value : v->update_value;
 
 		/* (not this map's tag, or one a shared map holds: that map's own) */
@@ -317,15 +317,15 @@ H2_ALIGN void h2_xbox_values_apply(
 			continue;
 		if (v->block)
 		{
-			long count;
-			unsigned long elements;
+			int32_t count;
+			uint32_t elements;
 
 			if (!h2_cache_block(cache, address + v->block, v->element_size, &count, &elements) || v->element >= count)
 			{
 				left++;
 				continue;
 			}
-			address = elements + (unsigned long)v->element * v->element_size;
+			address = elements + (uint32_t)v->element * v->element_size;
 		}
 		address += v->offset;
 		bits = h2_cache_read32(cache, address);
@@ -357,6 +357,6 @@ H2_ALIGN void h2_xbox_values_apply(
 	/* (an MCC map, already the update's, says nothing: its shared map opens
 	again and again) */
 	if (set || left || (debug && already))
-		platform_log("h2 gameplay: %s: %s: %ld values set, %ld already so, %ld the map's own", name ? name : "",
+		platform_log("h2 gameplay: %s: %s: %d values set, %d already so, %d the map's own", name ? name : "",
 			disc ? "the Xbox disc's (halo2.gameplay \"disc\")" : "the Xbox's last title update's", set, already, left);
 }

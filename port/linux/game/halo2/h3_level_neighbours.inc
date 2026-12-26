@@ -43,30 +43,30 @@ enum { NEIGHBOURS_MAXIMUM = 6 };
 
 struct neighbour
 {
-	long bsp;                        /* the map's nth structure BSP */
-	unsigned long sbsp, lbsp;
+	int32_t bsp;                        /* the map's nth structure BSP */
+	uint32_t sbsp, lbsp;
 	float bounds[6];
 	float distance;                  /* (to the made BSP's bounds) */
 	struct geometry geometry;
 	boolean open;
-	long material_count;
+	int32_t material_count;
 	short *material_shader;
-	long cluster_count;
-	unsigned long clusters;
-	long probe_side;
+	int32_t cluster_count;
+	uint32_t clusters;
+	int32_t probe_side;
 	float ranges[5];
 	unsigned char *lightprobe_slices, *intensity_slices;
 };
 
 static struct neighbour neighbours_made[2][NEIGHBOURS_MAXIMUM];   /* (the game thread's make, the parts worker's) */
-static long neighbours_made_count[2];
+static int32_t neighbours_made_count[2];
 
 #define NEIGHBOURS (neighbours_made[make_part.active ? 1 : 0])
 #define NEIGHBOUR_COUNT (neighbours_made_count[make_part.active ? 1 : 0])
 
 H3_ALIGN static void neighbours_close(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < NEIGHBOUR_COUNT; i++)
 	{
@@ -83,9 +83,9 @@ H3_ALIGN static void neighbours_close(void)
 }
 
 /* the address of the map's nth tag of a group (0 none) */
-H3_ALIGN static unsigned long nth_tag_address(struct h3_cache *cache, unsigned long group, long nth, long *index)
+H3_ALIGN static uint32_t nth_tag_address(struct h3_cache *cache, uint32_t group, int32_t nth, int32_t *index)
 {
-	long i, n = 0;
+	int32_t i, n = 0;
 
 	for (i = 0; i < h3_cache_tag_count(cache); i++)
 	{
@@ -113,13 +113,13 @@ H3_ALIGN static int neighbour_distance_compare(void const *a, void const *b)
 /* (level_read, after the made BSP's materials) the neighbours found, their
 materials' shaders asked for, their clusters' buffers and their lightprobe
 textures requested */
-H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request **requests, long *request_count, long *request_capacity)
+H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request **requests, int32_t *request_count, int32_t *request_capacity)
 {
 	struct h3_cache *cache = build->cache;
-	long wanted = getenv("HALO_H3_NEIGHBOURS") ? atol(getenv("HALO_H3_NEIGHBOURS")) : 3;
+	int32_t wanted = getenv("HALO_H3_NEIGHBOURS") ? atol(getenv("HALO_H3_NEIGHBOURS")) : 3;
 	boolean light = !(getenv("HALO_H3_NEIGHBOUR_LIGHT") && !atoi(getenv("HALO_H3_NEIGHBOUR_LIGHT")));
-	long made = NONE, i, j, found = 0;
-	unsigned long mask = 0;
+	int32_t made = NONE, i, j, found = 0;
+	uint32_t mask = 0;
 	float own[6], own_volume = 1.0f;
 	struct neighbour candidates[32];
 	unsigned char const *b;
@@ -133,7 +133,7 @@ H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request
 		wanted = NEIGHBOURS_MAXIMUM;
 	for (i = 0; i < 32; i++)
 	{
-		unsigned long a = nth_tag_address(cache, 'sbsp', i, NULL);
+		uint32_t a = nth_tag_address(cache, 'sbsp', i, NULL);
 
 		if (!a)
 			break;
@@ -180,11 +180,11 @@ H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request
 		}
 		n->distance = sqrtf(d);
 		if (getenv("HALO_H3_NEIGHBOUR_DEBUG"))
-			platform_log("h3 level: neighbours: BSP %ld bounds %.1f..%.1f %.1f..%.1f %.1f..%.1f (made BSP %ld: %.1f..%.1f %.1f..%.1f %.1f..%.1f)", i,
+			platform_log("h3 level: neighbours: BSP %d bounds %.1f..%.1f %.1f..%.1f %.1f..%.1f (made BSP %d: %.1f..%.1f %.1f..%.1f %.1f..%.1f)", i,
 				n->bounds[0], n->bounds[1], n->bounds[2], n->bounds[3], n->bounds[4], n->bounds[5], made, own[0], own[1], own[2], own[3], own[4], own[5]);
 		if (overlap > 0.5f * volume && overlap > 0.5f * own_volume && !(getenv("HALO_H3_NEIGHBOUR_ALL") && atoi(getenv("HALO_H3_NEIGHBOUR_ALL"))))
 		{
-			platform_log("h3 level: neighbours: structure BSP %ld left out: %.0f%% of it inside BSP %ld's bounds, %.0f%% of that (another version of the place)",
+			platform_log("h3 level: neighbours: structure BSP %d left out: %.0f%% of it inside BSP %d's bounds, %.0f%% of that (another version of the place)",
 				i, 100.0f * overlap / volume, made, 100.0f * overlap / own_volume);
 			continue;
 		}
@@ -194,8 +194,8 @@ H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request
 	for (i = 0; i < found && NEIGHBOUR_COUNT < wanted; i++)
 	{
 		struct neighbour *n = &NEIGHBOURS[NEIGHBOUR_COUNT];
-		long count = 0;
-		unsigned long elements = 0;
+		int32_t count = 0;
+		uint32_t elements = 0;
 		unsigned char *mesh_wanted;
 
 		*n = candidates[i];
@@ -237,21 +237,21 @@ H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request
 		/* (its lightprobe textures, as level_read reads the made BSP's) */
 		for (j = 0; light && j < 2; j++)
 		{
-			long tag = h3_cache_reference(cache, n->lbsp + (j ? H3_LBSP_INTENSITY_TEXTURE : H3_LBSP_LIGHTPROBE_TEXTURE));
+			int32_t tag = h3_cache_reference(cache, n->lbsp + (j ? H3_LBSP_INTENSITY_TEXTURE : H3_LBSP_LIGHTPROBE_TEXTURE));
 			struct h3_cache_tag t;
-			long resource_count, image_count = 0, side = H3_LIGHTPROBE_SIZE_STANDARD;
-			unsigned long resources, images = 0;
+			int32_t resource_count, image_count = 0, side = H3_LIGHTPROBE_SIZE_STANDARD;
+			uint32_t resources, images = 0;
 			struct h3_resource r;
 			struct h3_page_request *q;
 
 			if (!h3_cache_tag_get(cache, tag, &t) || !h3_cache_block(cache, t.address + 0x8C, 8, &resource_count, &resources) ||
-				resource_count < 1 || !h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
+				resource_count < 1 || !h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
 			{
 				continue;
 			}
 			if (h3_cache_block(cache, t.address + 0x60, 0x30, &image_count, &images) && image_count >= 1)
 			{
-				long w = (long)(short)h3_cache_read16(cache, images + 4), h = (long)(short)h3_cache_read16(cache, images + 6);
+				int32_t w = (int32_t)(short)h3_cache_read16(cache, images + 4), h = (int32_t)(short)h3_cache_read16(cache, images + 6);
 
 				if (w == h && w >= 64 && w <= 2048 && !(w & 3))
 					side = w;
@@ -259,12 +259,12 @@ H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request
 			if (!j)
 				n->probe_side = side;
 			if (side == n->probe_side && r.page[0] != NONE &&
-				r.size[0] >= (unsigned long)side * side * (j ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES) &&
+				r.size[0] >= (uint32_t)side * side * (j ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES) &&
 				(q = request_add(requests, request_count, request_capacity)) != NULL)
 			{
 				q->page = r.page[0];
 				q->offset = r.offset[0];
-				q->size = (unsigned long)side * side * (j ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES);
+				q->size = (uint32_t)side * side * (j ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES);
 				q->tag = j ? REQUEST_NEIGHBOUR_INTENSITY : REQUEST_NEIGHBOUR_LIGHTPROBE;
 				q->context = (void *)(uintptr_t)((NEIGHBOUR_COUNT - 1));
 			}
@@ -272,15 +272,15 @@ H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request
 		}
 		for (j = 0; j < 5; j++)
 			n->ranges[j] = h3_cache_readf(cache, n->lbsp + 8 + 24 * j);
-		platform_log("h3 level: neighbours: structure BSP %ld drawn with BSP %ld (%.0f from its bounds): %ld clusters, %ld materials, lightprobe %ld",
+		platform_log("h3 level: neighbours: structure BSP %d drawn with BSP %d (%.0f from its bounds): %d clusters, %d materials, lightprobe %d",
 			n->bsp, made, n->distance, n->cluster_count, n->material_count, n->probe_side);
 	}
 }
 
 /* (level_read's requests) the neighbour whose geometry this is, NONE */
-H3_ALIGN static long neighbour_index_of(void const *geometry)
+H3_ALIGN static int32_t neighbour_index_of(void const *geometry)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < NEIGHBOUR_COUNT; i++)
 		if (geometry == (void const *)&NEIGHBOURS[i].geometry)
@@ -289,7 +289,7 @@ H3_ALIGN static long neighbour_index_of(void const *geometry)
 }
 
 /* (request_done) a neighbour's request done */
-H3_ALIGN static void neighbour_got(struct build *build, long kind, long index, struct h3_page_request *r)
+H3_ALIGN static void neighbour_got(struct build *build, int32_t kind, int32_t index, struct h3_page_request *r)
 {
 	struct neighbour *n;
 
@@ -308,13 +308,13 @@ H3_ALIGN static void neighbour_got(struct build *build, long kind, long index, s
 	}
 	if (h3_x360)
 	{
-		unsigned long slice = (unsigned long)n->probe_side * n->probe_side, k;
+		uint32_t slice = (uint32_t)n->probe_side * n->probe_side, k;
 		unsigned char *tiled = malloc(slice);
 
 		for (k = 0; tiled && (k + 1) * slice <= r->size; k++)
 		{
 			memcpy(tiled, r->out + k * slice, slice);
-			if (!h3x_untile(tiled, slice, r->out + k * slice, (unsigned long)n->probe_side / 4, (unsigned long)n->probe_side / 4, 16, 2))
+			if (!h3x_untile(tiled, slice, r->out + k * slice, (uint32_t)n->probe_side / 4, (uint32_t)n->probe_side / 4, 16, 2))
 				break;
 		}
 		free(tiled);
@@ -335,15 +335,15 @@ H3_ALIGN static void neighbour_got(struct build *build, long kind, long index, s
 /* a neighbour's lightprobe at a lightmap coordinate (lightprobe_sample's) */
 H3_ALIGN static boolean neighbour_sample(struct neighbour const *n, float u, float v, float sh[4][3], float intensity[3])
 {
-	long side = n->probe_side, blocks = side / 4, x, y, t;
-	unsigned long slice = (unsigned long)blocks * blocks * 16, at;
+	int32_t side = n->probe_side, blocks = side / 4, x, y, t;
+	uint32_t slice = (uint32_t)blocks * blocks * 16, at;
 	float block_sh[16][3], block_intensity[16][3];
 	int c, k;
 
 	if (!n->lightprobe_slices || !n->intensity_slices || side < 4)
 		return FALSE;
-	x = (long)(u * side);
-	y = (long)(v * side);
+	x = (int32_t)(u * side);
+	y = (int32_t)(v * side);
 	x = x < 0 ? 0 : x >= side ? side - 1 : x;
 	y = y < 0 ? 0 : y >= side ? side - 1 : y;
 	at = 16UL * ((y / 4) * blocks + x / 4);
@@ -360,20 +360,20 @@ H3_ALIGN static boolean neighbour_sample(struct neighbour const *n, float u, flo
 	return TRUE;
 }
 
-struct neighbour_cluster { long neighbour, cluster; float distance; };
+struct neighbour_cluster { int32_t neighbour, cluster; float distance; };
 
-static long neighbour_cluster_triangles[512];   /* (HALO_H3_NEIGHBOUR_DEBUG: each made cluster's share) */
+static int32_t neighbour_cluster_triangles[512];   /* (HALO_H3_NEIGHBOUR_DEBUG: each made cluster's share) */
 
 /* a mesh part of a neighbour's added by the made BSP's clusters: each
 triangle in the cluster whose bounds are nearest its middle (inside one:
 the smallest that holds it), those of a cluster added together */
 H3_ALIGN static void neighbour_part_add(struct build *build, struct section const *s, struct section_part const *part,
-	struct placed_page const *page, float const *bounds, long cluster_count)
+	struct placed_page const *page, float const *bounds, int32_t cluster_count)
 {
-	long triangles = part->count / 3, t, c, used;
+	int32_t triangles = part->count / 3, t, c, used;
 	short *of = malloc(sizeof(short) * (size_t)(triangles + 1));
 	unsigned short *sorted = malloc(sizeof(unsigned short) * (size_t)(part->count + 3));
-	long *per = calloc((size_t)cluster_count + 1, sizeof(long));
+	int32_t *per = calloc((size_t)cluster_count + 1, sizeof(int32_t));
 
 	if (!of || !sorted || !per || cluster_count < 1)
 	{
@@ -458,17 +458,17 @@ H3_ALIGN static int neighbour_cluster_compare(void const *a, void const *b)
 
 /* (level_gather, after the made BSP's own geometry) the neighbours'
 clusters added, nearest to the made BSP first, while the budgets last */
-H3_ALIGN static void neighbours_add(struct build *build, long budget, long surface_budget, short sky_cluster)
+H3_ALIGN static void neighbours_add(struct build *build, int32_t budget, int32_t surface_budget, short sky_cluster)
 {
-	long cluster_mode = getenv("HALO_H3_NEIGHBOUR_CLUSTER") ? atol(getenv("HALO_H3_NEIGHBOUR_CLUSTER")) : 0;
+	int32_t cluster_mode = getenv("HALO_H3_NEIGHBOUR_CLUSTER") ? atol(getenv("HALO_H3_NEIGHBOUR_CLUSTER")) : 0;
 	struct h3_cache *cache = build->cache;
-	long limit = getenv("HALO_H3_NEIGHBOUR_VERTICES") ? atol(getenv("HALO_H3_NEIGHBOUR_VERTICES")) : 300000;
-	long total = 0, i, n, count = 0, added = 0, parts_added = 0, vertices = 0, surfaces = 0, lit = 0, left_out = 0;
+	int32_t limit = getenv("HALO_H3_NEIGHBOUR_VERTICES") ? atol(getenv("HALO_H3_NEIGHBOUR_VERTICES")) : 300000;
+	int32_t total = 0, i, n, count = 0, added = 0, parts_added = 0, vertices = 0, surfaces = 0, lit = 0, left_out = 0;
 	struct neighbour_cluster *order;
 	short *own_shader = build->material_shader;
-	long own_count = build->material_count;
+	int32_t own_count = build->material_count;
 	float own[6], *own_bounds;
-	long own_clusters;
+	int32_t own_clusters;
 	unsigned char const *b = h3_cache_at(cache, build->sbsp + H3_SBSP_WORLD_BOUNDS, 24);
 
 	if (!NEIGHBOUR_COUNT || !b)
@@ -532,7 +532,7 @@ H3_ALIGN static void neighbours_add(struct build *build, long budget, long surfa
 		struct neighbour *nb = &NEIGHBOURS[order[i].neighbour];
 		short mesh = h3_cache_read16(cache, nb->clusters + H3_CLUSTER_SIZE * order[i].cluster + 0xD8);
 		struct section s;
-		long p;
+		int32_t p;
 
 		if (!section_read(build, &nb->geometry, mesh, &s))
 			continue;
@@ -553,14 +553,14 @@ H3_ALIGN static void neighbours_add(struct build *build, long budget, long surfa
 			struct placed_page patch;
 			struct placed_page const *page = page_neutral(build);
 			float light[3] = { 0.0f, 0.0f, 0.0f }, centre[3] = { 0.0f, 0.0f, 0.0f };
-			long t, corners = 0, sampled = 0;
+			int32_t t, corners = 0, sampled = 0;
 			int k;
 
 			if (part->count < 3 || part->first < 0 || part->first + part->count > s.index_count)
 				continue;
 			for (t = part->first; t < part->first + part->count; t++)
 			{
-				long v = s.indices[t];
+				int32_t v = s.indices[t];
 				float sh[4][3], intensity[3], normal[3], one_light[3];
 
 				for (k = 0; k < 3; k++)
@@ -579,7 +579,7 @@ H3_ALIGN static void neighbours_add(struct build *build, long budget, long surfa
 				centre[k] /= (float)corners;
 			if (sampled)
 			{
-				long px, py;
+				int32_t px, py;
 				short atlas = atlas_place(build, 4, 4, &px, &py);
 
 				if (atlas != NONE)
@@ -626,8 +626,8 @@ H3_ALIGN static void neighbours_add(struct build *build, long budget, long surfa
 	{
 		for (i = 0; i < own_clusters && i < 512; i++)
 		{
-			long portal_count = 0, k;
-			unsigned long portals = 0;
+			int32_t portal_count = 0, k;
+			uint32_t portals = 0;
 			char list[160];
 			size_t at = 0;
 
@@ -638,22 +638,22 @@ H3_ALIGN static void neighbours_add(struct build *build, long budget, long surfa
 				{
 					short portal = h3_cache_read16(cache, portals + 2 * k);
 					unsigned char pp[4];
-					long pc = 0;
-					unsigned long pe = 0;
+					int32_t pc = 0;
+					uint32_t pe = 0;
 
 					if (h3_cache_block(cache, build->sbsp + H3_SBSP_CLUSTER_PORTALS, H3_PORTAL_SIZE, &pc, &pe) && portal >= 0 && portal < pc &&
 						h3_cache_read(cache, pe + H3_PORTAL_SIZE * portal, 4, pp))
 						at += (size_t)snprintf(list + at, sizeof(list) - at, " %d-%d", (int)read16(pp), (int)read16(pp + 2));
 				}
 			}
-			platform_log("h3 level: neighbours: made cluster %ld: %.0f..%.0f %.0f..%.0f %.0f..%.0f, %ld neighbour triangles, portals%s", i,
+			platform_log("h3 level: neighbours: made cluster %d: %.0f..%.0f %.0f..%.0f %.0f..%.0f, %d neighbour triangles, portals%s", i,
 				own_bounds[6 * i], own_bounds[6 * i + 1], own_bounds[6 * i + 2], own_bounds[6 * i + 3], own_bounds[6 * i + 4], own_bounds[6 * i + 5],
 				neighbour_cluster_triangles[i], list);
 		}
 	}
 	memset(neighbour_cluster_triangles, 0, sizeof(neighbour_cluster_triangles));
 	free(own_bounds);
-	platform_log("h3 level: neighbours: %ld of %ld clusters of %ld BSPs added (%ld vertices, %ld surfaces, %ld mesh parts, %ld lit by their own lightprobe), %ld left out for the budget",
+	platform_log("h3 level: neighbours: %d of %d clusters of %d BSPs added (%d vertices, %d surfaces, %d mesh parts, %d lit by their own lightprobe), %d left out for the budget",
 		added, count, NEIGHBOUR_COUNT, vertices, surfaces, parts_added, lit, left_out);
 	neighbours_close();
 }

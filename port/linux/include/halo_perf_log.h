@@ -20,6 +20,7 @@ formatted until the second's line.
 
 #ifndef __HALO_PERF_LOG_H
 #define __HALO_PERF_LOG_H
+#include <stdint.h>
 
 #if defined(HALO_CONSOLE_GL_LAYER) && !defined(HALO_PERF_LOG)
 #define HALO_PERF_LOG
@@ -153,7 +154,7 @@ enum halo_perf_counter
 
 #ifdef HALO_PERF_LOG
 extern int halo_perf_log_on;
-extern unsigned long halo_perf_counters[NUMBER_OF_HALO_PERF_COUNTERS];
+extern uint32_t halo_perf_counters[NUMBER_OF_HALO_PERF_COUNTERS];
 
 /* (a phase may nest in itself, as a collision test made inside another:
 only the outermost is timed. The collision tests count only inside a tick,

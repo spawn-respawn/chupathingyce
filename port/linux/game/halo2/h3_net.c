@@ -40,11 +40,11 @@ void h3_net_set_game(struct h3_net_game const *game) { (void)game; }
 boolean h3_net_start(void) { return FALSE; }
 void h3_net_leave(char const *why) { (void)why; }
 void h3_net_search(boolean on) { (void)on; }
-long h3_net_games(struct h3_net_listed *games, long maximum) { (void)games; (void)maximum; return 0; }
-boolean h3_net_join(long row) { (void)row; return FALSE; }
+int32_t h3_net_games(struct h3_net_listed *games, int32_t maximum) { (void)games; (void)maximum; return 0; }
+boolean h3_net_join(int32_t row) { (void)row; return FALSE; }
 boolean h3_net_join_invite(char const *invite, int open) { (void)invite; (void)open; return FALSE; }
 boolean h3_net_outside_join_take(void) { return FALSE; }
-long h3_net_players(struct h3_net_player *players, long maximum) { (void)players; (void)maximum; return 0; }
+int32_t h3_net_players(struct h3_net_player *players, int32_t maximum) { (void)players; (void)maximum; return 0; }
 boolean h3_net_change_team(void) { return FALSE; }
 boolean h3_net_is_host(void) { return FALSE; }
 short h3_net_seconds_to_start(void) { return NONE; }
@@ -61,8 +61,8 @@ void h3_net_password_close(struct h3_net_password *password) { (void)password; }
 void h3_net_password_keys(struct h3_net_password *password) { (void)password; }
 void h3_net_password_letter(struct h3_net_password *password, short delta) { (void)password; (void)delta; }
 void h3_net_password_move(struct h3_net_password *password, short delta) { (void)password; (void)delta; }
-void h3_net_password_shown(struct h3_net_password const *password, char *out, long size) { (void)password; if (size > 0) out[0] = 0; }
-int h3_net_password_try(struct h3_net_password *password, char *code, long size) { (void)password; (void)code; (void)size; return -1; }
+void h3_net_password_shown(struct h3_net_password const *password, char *out, int32_t size) { (void)password; if (size > 0) out[0] = 0; }
+int h3_net_password_try(struct h3_net_password *password, char *code, int32_t size) { (void)password; (void)code; (void)size; return -1; }
 char const *h3_net_join_refusal(void) { return ""; }
 
 #else
@@ -93,13 +93,13 @@ char const *h3_net_join_refusal(void) { return ""; }
 #include <string.h>
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 boolean halo3_mode_active(void);
 boolean h3_menu_scene(void);
 boolean h3_menu_basic_active(void);
 boolean main_menu_is_active(void);
 void forge_variant_build(struct game_variant *variant);
-long network_game_client_join_invite_host(char const *invite);
+int32_t network_game_client_join_invite_host(char const *invite);
 /* (halo2_mode.c) why the mode refused the last join - the host's files, its map -, "" for none */
 char const *halo2_mode_join_refusal(void);
 void halo2_mode_join_refusal_clear(void);
@@ -113,9 +113,9 @@ struct h3_net_advertised
 	byte key[16];
 	byte xnaddr[12];
 	byte nonce[8];
-	unsigned long update_time;
+	uint32_t update_time;
 	wchar_t game_name[16];
-	long map_version;
+	int32_t map_version;
 	char map_name[0x80];
 	short engine_type;
 	word machine_count;
@@ -162,7 +162,7 @@ static struct
 	/* (a join whose connection to its host could not be begun - the host's tunnel is heard before it carries a
 	connection - is begun again, its lobby kept: how many times, when next, and when it was first begun) */
 	short again;
-	unsigned long again_at, first_time;
+	uint32_t again_at, first_time;
 } h3_invite;
 
 static struct
@@ -171,7 +171,7 @@ static struct
 	struct h3_net_game game;
 	boolean game_set;           /* (the host's map and game set on its server) */
 	boolean player_added;       /* (this machine's player in the lobby) */
-	unsigned long since;        /* (the lobby's start, ms) */
+	uint32_t since;        /* (the lobby's start, ms) */
 	/* the connection the lobby plays under (the server's, the client's), set
 	local while the front end's level loads after a game */
 	short connection;
@@ -181,7 +181,7 @@ static struct
 	/* the front end opens the lobby when it is up again: the Forge's */
 	boolean forge;
 	/* a join asked for: when, and the game's (its SYSTEM LINK GAMES row's: key id and address) and name */
-	unsigned long join_time;
+	uint32_t join_time;
 	unsigned char join_id[20];
 	char join_name[H3_NET_NAME];
 	/* a join by an invite (h3_net_join_invite): its digits, joined once its host advertises the game through the
@@ -189,21 +189,21 @@ static struct
 	char invite[H3_NET_INVITE_DIGITS + 1];
 	/* the rows of SYSTEM LINK GAMES: each one's game in the client's list */
 	short listed[H3_NET_ADVERTISED_GAMES];
-	long listed_count;
-	long said_count;
-	long said_players;
+	int32_t listed_count;
+	int32_t said_count;
+	int32_t said_players;
 	boolean join_initiated;
 	/* (an invite's game as its host advertises it while the join waits: closed - not joined until it opens -, and since
 	when it is heard full) */
 	boolean invite_closed;
-	unsigned long invite_full_since;
+	uint32_t invite_full_since;
 	boolean named;
 	/* (SYSTEM LINK GAMES' rows kept a few seconds after their game was last heard) */
 	struct h3_net_listed kept[H3_NET_ADVERTISED_GAMES];
 	short kept_listed[H3_NET_ADVERTISED_GAMES];
-	long kept_count;
-	unsigned long kept_at;
-	unsigned long said_time;
+	int32_t kept_count;
+	uint32_t kept_at;
+	uint32_t said_time;
 } h3n = { H3_NET_NONE };
 
 static char const *mode_name(short mode)
@@ -326,7 +326,7 @@ static void game_apply(void)
 		memcpy(name, profile.player_name, sizeof(name) - sizeof(wchar_t));
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 		{
-			extern boolean profile_names_local_game_name(long local_player, wchar_t *name, long size);
+			extern boolean profile_names_local_game_name(int32_t local_player, wchar_t *name, int32_t size);
 
 			profile_names_local_game_name(0, name, NUMBEROF(name));
 		}
@@ -346,8 +346,8 @@ static void game_apply(void)
 		}
 	}
 	h3n.game_set = TRUE;
-	platform_log("h3 net: the lobby's game: %s on %s, score to win %ld, %s, time limit %d min, friendly fire %s", h3n.game.variant,
-		h3n.game.map, (long)variant.universal_variant.score_to_win, variant.universal_variant.teams ? "teams" : "free for all",
+	platform_log("h3 net: the lobby's game: %s on %s, score to win %d, %s, time limit %d min, friendly fire %s", h3n.game.variant,
+		h3n.game.map, (int32_t)variant.universal_variant.score_to_win, variant.universal_variant.teams ? "teams" : "free for all",
 		(int)options.time_limit, options.friendly_fire == _friendly_fire_off ? "off" : "on");
 }
 
@@ -433,20 +433,20 @@ void h3_net_search(boolean on)
 	}
 }
 
-static void ascii_of(wchar_t const *from, char *to, long size, long most)
+static void ascii_of(wchar_t const *from, char *to, int32_t size, int32_t most)
 {
-	long c;
+	int32_t c;
 
 	for (c = 0; c < size - 1 && c < most && from[c]; c++)
 		to[c] = from[c] >= 32 && from[c] < 127 ? (char)from[c] : '?';
 	to[c] = 0;
 }
 
-long h3_net_games(struct h3_net_listed *games, long maximum)
+int32_t h3_net_games(struct h3_net_listed *games, int32_t maximum)
 {
 	struct network_game_client *client = global_network_game_client_get();
 	struct h3_net_advertised *advertised;
-	long k, count = 0;
+	int32_t k, count = 0;
 
 	h3n.listed_count = 0;
 	if (h3n.mode != H3_NET_SEARCHING || !client)
@@ -499,7 +499,7 @@ long h3_net_games(struct h3_net_listed *games, long maximum)
 	if (count != h3n.said_count)
 	{
 		h3n.said_count = count;
-		platform_log("h3 net: SYSTEM LINK GAMES: %ld heard", count);
+		platform_log("h3 net: SYSTEM LINK GAMES: %d heard", count);
 		for (k = 0; k < count; k++)
 			platform_log("h3 net: SYSTEM LINK GAMES: \"%s\" %s, engine %d, %d/%d players, %s%s", games[k].leader, games[k].map,
 				(int)games[k].engine, (int)games[k].players, (int)games[k].maximum, games[k].open ? "open" : "closed",
@@ -518,7 +518,7 @@ static boolean advertised_is(struct h3_net_advertised const *game, unsigned char
 static boolean join_chosen(struct network_game_client *client)
 {
 	struct h3_net_advertised *advertised = (struct h3_net_advertised *)network_game_client_get_available_games(client);
-	long k;
+	int32_t k;
 
 	for (k = 0; advertised && k < H3_NET_ADVERTISED_GAMES; k++)
 	{
@@ -553,7 +553,7 @@ static boolean join_chosen(struct network_game_client *client)
 	return FALSE;
 }
 
-boolean h3_net_join(long row)
+boolean h3_net_join(int32_t row)
 {
 	struct network_game_client *client = global_network_game_client_get();
 	struct h3_net_advertised *advertised;
@@ -575,7 +575,7 @@ boolean h3_net_join(long row)
 
 		if (lapse && atoi(lapse) && advertised)
 		{
-			long k;
+			int32_t k;
 
 			for (k = 0; k < H3_NET_ADVERTISED_GAMES; k++)
 				advertised[k].valid = FALSE;
@@ -604,7 +604,7 @@ boolean h3_net_join(long row)
 	h3n.join_time = h3n.since = system_milliseconds();
 	h3n.player_added = FALSE;
 	h3n.said_players = NONE;
-	platform_log("h3 net: joining \"%s\" (row %ld, game %02x%02x%02x%02x)", name, row + 1, h3n.join_id[0], h3n.join_id[1],
+	platform_log("h3 net: joining \"%s\" (row %d, game %02x%02x%02x%02x)", name, row + 1, h3n.join_id[0], h3n.join_id[1],
 		h3n.join_id[2], h3n.join_id[3]);
 	return TRUE;
 }
@@ -626,7 +626,7 @@ advertises it there - as SYSTEM LINK GAMES' rows are joined, the lobby the host'
 map loaded at the host's start or at once for a game under way) */
 boolean h3_net_join_invite(char const *invite, int open)
 {
-	long length = 0;
+	int32_t length = 0;
 
 #if !defined(HALO_GAME_BROWSER)
 	(void)open;
@@ -721,7 +721,7 @@ static void password_test_type(struct h3_net_password *password)
 	for (k = 0; k < password->opened && strchr(script, ','); k++)
 		script = strchr(script, ',') + 1;
 	end = strchr(script, ',') ? strchr(script, ',') : script + strlen(script);
-	snprintf(password->text, sizeof(password->text), "%.*s", (int)MIN((long)(end - script), (long)H3_NET_PASSWORD_LENGTH), script);
+	snprintf(password->text, sizeof(password->text), "%.*s", (int)MIN((int32_t)(end - script), (int32_t)H3_NET_PASSWORD_LENGTH), script);
 	password->at = (short)strlen(password->text);
 	password->opened++;
 	platform_log("h3 net: password line: the test's entry %d typed", (int)password->opened);
@@ -744,7 +744,7 @@ void h3_net_password_close(struct h3_net_password *password)
 
 static void password_type(struct h3_net_password *password, char c)
 {
-	long length = (long)strlen(password->text);
+	int32_t length = (int32_t)strlen(password->text);
 
 	password->wrong = FALSE;
 	if (c == '\b')
@@ -796,7 +796,7 @@ void h3_net_password_keys(struct h3_net_password *password)
 
 void h3_net_password_letter(struct h3_net_password *password, short delta)
 {
-	long count = (long)sizeof(h3_net_password_letters) - 1, length = (long)strlen(password->text), k;
+	int32_t count = (int32_t)sizeof(h3_net_password_letters) - 1, length = (int32_t)strlen(password->text), k;
 	char const *found;
 
 	if (!password->on || password->at < 0 || password->at >= H3_NET_PASSWORD_LENGTH)
@@ -809,7 +809,7 @@ void h3_net_password_letter(struct h3_net_password *password, short delta)
 		password->text[length + 1] = 0;
 	}
 	found = strchr(h3_net_password_letters, password->text[password->at]);
-	k = found ? (long)(found - h3_net_password_letters) : 0;
+	k = found ? (int32_t)(found - h3_net_password_letters) : 0;
 	password->text[password->at] = h3_net_password_letters[(k + delta + count) % count];
 }
 
@@ -822,9 +822,9 @@ void h3_net_password_move(struct h3_net_password *password, short delta)
 	password->at = at;
 }
 
-void h3_net_password_shown(struct h3_net_password const *password, char *out, long size)
+void h3_net_password_shown(struct h3_net_password const *password, char *out, int32_t size)
 {
-	long length = (long)strlen(password->text), k, at = 0;
+	int32_t length = (int32_t)strlen(password->text), k, at = 0;
 
 	for (k = 0; k <= length && at < size - 4; k++)
 	{
@@ -841,11 +841,11 @@ void h3_net_password_shown(struct h3_net_password const *password, char *out, lo
 		out[at] = 0;
 }
 
-int h3_net_password_try(struct h3_net_password *password, char *code, long size)
+int h3_net_password_try(struct h3_net_password *password, char *code, int32_t size)
 {
 #if defined(HALO_GAME_BROWSER)
 	int browser_unlock_game(const char *invite, const char *password, char *code, int size);
-	long length = (long)strlen(password->text);
+	int32_t length = (int32_t)strlen(password->text);
 	int opened;
 
 	/* (a controller's spaces past the end are not the password's) */
@@ -894,12 +894,12 @@ static struct network_game *lobby_game(void)
 	return network_game_client_get_game(client);
 }
 
-long h3_net_players(struct h3_net_player *players, long maximum)
+int32_t h3_net_players(struct h3_net_player *players, int32_t maximum)
 {
 	struct network_game *game = lobby_game();
 	struct network_game_client *client = global_network_game_client_get();
 	short machine = client ? network_game_client_get_machine_index(client) : NONE;
-	long slot, count = 0;
+	int32_t slot, count = 0;
 
 	if (!game)
 		return 0;
@@ -907,7 +907,7 @@ long h3_net_players(struct h3_net_player *players, long maximum)
 	{
 		struct network_player *player = &game->players[slot];
 		struct h3_net_player *row = &players[count];
-		long c;
+		int32_t c;
 
 		if (!network_player_is_valid(player))
 			continue;
@@ -929,7 +929,7 @@ boolean h3_net_change_team(void)
 	struct network_game *game = lobby_game();
 
 	struct h3_net_player players[16];
-	long count, k;
+	int32_t count, k;
 
 	if (!game || !game->variant.universal_variant.teams)
 		return FALSE;
@@ -970,7 +970,7 @@ boolean h3_net_game_get(struct h3_net_game *out)
 	snprintf(out->map, sizeof(out->map), "%s", game->map.name);
 	name = h3_gametypes_variant_name(&game->variant);
 	snprintf(out->variant, sizeof(out->variant), "%s", name ? name : game->variant.game_engine_index >= 0 &&
-		game->variant.game_engine_index < (long)NUMBEROF(engines) ? engines[game->variant.game_engine_index] : "none");
+		game->variant.game_engine_index < (int32_t)NUMBEROF(engines) ? engines[game->variant.game_engine_index] : "none");
 	out->score_to_win = game->variant.universal_variant.score_to_win;
 	out->teams = game->variant.universal_variant.teams;
 	out->time_limit = game->variant_options.time_limit;
@@ -1062,37 +1062,37 @@ static void scores_log(void)
 			char name[13];
 
 			ascii_of(player->name, name, sizeof(name), 12);
-			long score = game_engine && game_engine->get_player_score ?
+			int32_t score = game_engine && game_engine->get_player_score ?
 				game_engine->get_player_score(iterator.datum_index, _get_score_individual) : -1L;
 
 			/* (King's and Oddball's scores are ticks held: in seconds here, as the score to win is) */
 			if (timed)
-				length += snprintf(line + length, sizeof(line) - (size_t)length, " %s s%lds k%d d%d t%ld;", name,
-					score / TICKS_PER_SECOND, (int)player->statistics.kills[0], (int)player->statistics.deaths, (long)player->team_index);
+				length += snprintf(line + length, sizeof(line) - (size_t)length, " %s s%ds k%d d%d t%d;", name,
+					score / TICKS_PER_SECOND, (int)player->statistics.kills[0], (int)player->statistics.deaths, (int32_t)player->team_index);
 			else
-				length += snprintf(line + length, sizeof(line) - (size_t)length, " %s s%ld k%d d%d t%ld;", name, score,
-					(int)player->statistics.kills[0], (int)player->statistics.deaths, (long)player->team_index);
+				length += snprintf(line + length, sizeof(line) - (size_t)length, " %s s%d k%d d%d t%d;", name, score,
+					(int)player->statistics.kills[0], (int)player->statistics.deaths, (int32_t)player->team_index);
 		}
 		if (game_engine_get_variant()->universal_variant.teams)
-			length += snprintf(line + length, sizeof(line) - (size_t)length, " teams %ld-%ld%s",
+			length += snprintf(line + length, sizeof(line) - (size_t)length, " teams %d-%d%s",
 				game_engine_get_team_score(0) / (timed ? TICKS_PER_SECOND : 1), game_engine_get_team_score(1) / (timed ? TICKS_PER_SECOND : 1),
 				timed ? " s" : "");
 	}
-	platform_log("h3 net: the %s lobby's game at %ld s, %s to %ld:%s", mode_name(h3n.mode), (long)(game_time_get() / TICKS_PER_SECOND),
+	platform_log("h3 net: the %s lobby's game at %d s, %s to %d:%s", mode_name(h3n.mode), (int32_t)(game_time_get() / TICKS_PER_SECOND),
 		!game_engine_running() ? "no game engine" : game_engine_can_score() ? "playing" : "game over",
-		game_engine_running() ? (long)game_engine_get_variant()->universal_variant.score_to_win : 0L, line);
+		game_engine_running() ? (int32_t)game_engine_get_variant()->universal_variant.score_to_win : 0L, line);
 }
 
 void h3_net_update(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	struct network_game_client *client = global_network_game_client_get();
 	struct network_game_server *server = global_network_game_server_get();
 
 #if defined(HALO_GAME_BROWSER)
 	/* (an invite to join: begun once the front end's level is up and plays as the local game) */
 	if (h3_invite.pending && front_end_up() && game_in_progress() && game_connection() == _game_connection_local &&
-		(!h3_invite.again_at || (long)(now - h3_invite.again_at) >= 0))
+		(!h3_invite.again_at || (int32_t)(now - h3_invite.again_at) >= 0))
 	{
 		/* (its client followed from the next frame) */
 		invite_begin();
@@ -1148,7 +1148,7 @@ void h3_net_update(void)
 			if (server && (h3n.mode == H3_NET_LOCAL || h3n.mode == H3_NET_SYSTEM_LINK))
 			{
 				struct network_game *game = network_game_server_get_game(server);
-				long slot, swapped = 0;
+				int32_t slot, swapped = 0;
 
 				for (slot = 0; game && game->variant.universal_variant.teams && slot < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; slot++)
 				{
@@ -1162,7 +1162,7 @@ void h3_net_update(void)
 				if (swapped)
 				{
 					network_game_server_send_game_data_pregame(server);
-					platform_log("h3 net: %ld players' teams as the lobby had them (this engine swaps red and blue after a game)",
+					platform_log("h3 net: %d players' teams as the lobby had them (this engine swaps red and blue after a game)",
 						swapped);
 				}
 			}
@@ -1199,7 +1199,7 @@ void h3_net_update(void)
 		if (h3n.player_added && server && !h3n.named)
 		{
 			struct network_game *game = network_game_server_get_game(server);
-			long slot;
+			int32_t slot;
 
 			for (slot = 0; game && slot < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; slot++)
 			{
@@ -1232,12 +1232,12 @@ void h3_net_update(void)
 			begun) */
 			char const *test = getenv("HALO_TEST_H3_INVITE_AGAIN");
 			boolean unbegun = test && h3_invite.again < atoi(test);
-			long joined = unbegun ? -1 : network_game_client_join_invite_host(h3n.invite);
+			int32_t joined = unbegun ? -1 : network_game_client_join_invite_host(h3n.invite);
 
 			if (joined > 0)
 			{
 				h3n.join_initiated = TRUE;
-				platform_log("h3 net: the invite's game heard through the tunnel: joining it (%lu ms)", now - h3n.join_time);
+				platform_log("h3 net: the invite's game heard through the tunnel: joining it (%u ms)", now - h3n.join_time);
 			}
 			/* (refused with a reason - another version, another title's game -: given up) */
 			else if (joined < 0 && !unbegun && network_game_client_refusal()[0])
@@ -1256,7 +1256,7 @@ void h3_net_update(void)
 				h3_invite.again++;
 				h3_invite.again_at = (now + H3_NET_INVITE_AGAIN_MS) | 1;
 				h3_invite.pending = TRUE;
-				platform_log("h3 net: the invite's game: no connection to its host yet (%lu ms): begun again in a second (%d)",
+				platform_log("h3 net: the invite's game: no connection to its host yet (%u ms): begun again in a second (%d)",
 					now - h3_invite.first_time, (int)h3_invite.again);
 				let_go();
 				return;
@@ -1318,7 +1318,7 @@ void h3_net_update(void)
 				platform_log("h3 net: joined: this machine's player is in the host's lobby");
 		}
 		/* (not reached in time: SYSTEM LINK GAMES again - h3_menu.c sees the mode) */
-		if (state < 2 && now - h3n.join_time > (unsigned long)(h3n.invite[0] ? H3_NET_INVITE_JOIN_MS : H3_NET_JOIN_MS))
+		if (state < 2 && now - h3n.join_time > (uint32_t)(h3n.invite[0] ? H3_NET_INVITE_JOIN_MS : H3_NET_JOIN_MS))
 		{
 			platform_log("h3 net: the game was not reached in %d s", (h3n.invite[0] ? H3_NET_INVITE_JOIN_MS : H3_NET_JOIN_MS) / 1000);
 			/* (an invite's: why, for the front ends' lists - its game stayed closed, or its host was never heard) */
@@ -1331,21 +1331,21 @@ void h3_net_update(void)
 	}
 	{
 		struct h3_net_player players[16];
-		long count = h3_net_players(players, 16), k, said = count;
+		int32_t count = h3_net_players(players, 16), k, said = count;
 
 		/* (said again as the roster or a player's team changes: LB/RB seen in the log) */
 		for (k = 0; k < count; k++)
-			said = said * 31 + (long)players[k].team + 2;
+			said = said * 31 + (int32_t)players[k].team + 2;
 		if (said != h3n.said_players)
 		{
 			h3n.said_players = said;
-			platform_log("h3 net: the lobby has %ld players (its map %s)", count, lobby_game() ? lobby_game()->map.name : "-");
+			platform_log("h3 net: the lobby has %d players (its map %s)", count, lobby_game() ? lobby_game()->map.name : "-");
 			for (k = 0; k < count; k++)
 			{
 				char name[16];
 
 				ascii_of(players[k].name, name, sizeof(name), 12);
-				platform_log("h3 net: lobby player %ld: %s%s%s%s team %d", k + 1, name, players[k].bot ? " (bot)" : "",
+				platform_log("h3 net: lobby player %d: %s%s%s%s team %d", k + 1, name, players[k].bot ? " (bot)" : "",
 					players[k].local ? " (this machine)" : "", players[k].host ? " (host)" : "", (int)players[k].team);
 			}
 		}

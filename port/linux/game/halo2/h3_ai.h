@@ -42,7 +42,7 @@ void h3_ai_sources_reset(void);
 /* (the characters' write) a character's weapon's firing patterns (count 0
 to 2, 16 reals each in the tag's order) and accuracy ramps (normal, heroic,
 legendary: start, end, seconds); its index (NONE: no room) */
-long h3_ai_source_add(
+int32_t h3_ai_source_add(
 	char const *name,
 	float const *patterns,
 	short pattern_count,
@@ -61,7 +61,7 @@ limits 0x70 (6 each: most kamikazing, most berserking in a clump; easy to
 legendary); its index (NONE: no room) */
 struct h3_ai_charge
 {
-	unsigned long flags;
+	uint32_t flags;
 	float leader_chance;
 	float shield_chance[2];
 	float shield_range[2];
@@ -71,16 +71,16 @@ struct h3_ai_charge
 	short most_berserk[4];
 	float body_vitality;
 };
-long h3_ai_berserk_add(
+int32_t h3_ai_berserk_add(
 	char const *name,
 	struct h3_ai_charge const *charge);
 
 /* (h2_ai.c's hooks, off a Halo 2 level) */
-void h3_ai_fire_update(long actor_index, short state, boolean changed);
-real const *h3_ai_fire_pattern(long actor_index);
-void h3_ai_fire_log_burst(long actor_index, real distance, real origin_radius, real return_radius, real error, short ticks);
-void h3_ai_fire_log_shot(long actor_index);
-void h3_ai_fire_log_hit(long object_index, long owner_object_index, long definition_index, real shield_before, real body_before);
+void h3_ai_fire_update(int32_t actor_index, short state, boolean changed);
+real const *h3_ai_fire_pattern(int32_t actor_index);
+void h3_ai_fire_log_burst(int32_t actor_index, real distance, real origin_radius, real return_radius, real error, short ticks);
+void h3_ai_fire_log_shot(int32_t actor_index);
+void h3_ai_fire_log_hit(int32_t object_index, int32_t owner_object_index, int32_t definition_index, real shield_before, real body_before);
 
 /* a tick of the game (hs_runtime.c): the test range */
 void h3_ai_update(void);
@@ -93,7 +93,7 @@ every surface it stands across closed open floor about the low ones, and The Pit
 the learnt list (32) in the first minute, after which every failure learnt "something" that was never
 kept, and the bot walked with no path. FALSE elsewhere, with HALO_H3_NAV_OBJECTS=0 (not tested), and
 with HALO_H3_NAV_LEARN=0 (the older rule: learnt as any scenery) */
-boolean h3_ai_nav_object_tested(long definition_index);
+boolean h3_ai_nav_object_tested(int32_t definition_index);
 /* whether mpbots.c's learnt list, full, stops learning (the path then taken without the
 avoidance, as when nothing new is learnt) rather than counting what it can't keep, and whether that path
 is the search's own steps (the surfaces' entry points, four at a time) rather than the smoothing's

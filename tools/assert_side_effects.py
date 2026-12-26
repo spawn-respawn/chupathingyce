@@ -55,12 +55,12 @@ WORK = re.compile(
 # found and looked at: each does nothing a console build needs
 KNOWN = {
     # dead code (no callers): its message type is read again where used
-    ("source/bungie_net/common/key_agreement.c", "(message_type= GET_MESSAGE_TYPE(*msgptr)) == _message_type_packet"),
+    ("games/halo/multiplayer/bungie_net/common/key_agreement.c", "(message_type= GET_MESSAGE_TYPE(*msgptr)) == _message_type_packet"),
     # retail's loop guard: only the debug build stopped a runaway search
-    ("source/models/model_animations.c", "++infinite_loop_killer<200"),
+    ("games/halo/models/model_animations.c", "++infinite_loop_killer<200"),
     # a test, not a delete: whether a Headhunter skull may go (headhunter.c)
-    ("source/items/weapons.c", "headhunter_can_delete_skull(weapon_index)"),
-    ("source/objects/objects.c", "headhunter_can_delete_skull(object_index)"),
+    ("games/halo/gameplay/items/weapons.c", "headhunter_can_delete_skull(weapon_index)"),
+    ("games/halo/gameplay/objects/objects.c", "headhunter_can_delete_skull(object_index)"),
 }
 
 

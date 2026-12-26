@@ -26,6 +26,7 @@ void macos_set_swap_interval(int interval)
 #endif
 
 #include <objc/message.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <objc/runtime.h>
 
@@ -34,7 +35,7 @@ minimized or on another space. bgfx's Metal shows nothing then, so nothing
 waits for the display (d3d8_bgfx.inl paces the frames itself) */
 int macos_window_occluded(void *window)
 {
-	typedef unsigned long (*occlusion_state)(void *, SEL);
+	typedef uint32_t (*occlusion_state)(void *, SEL);
 
 	if (!window)
 		return 0;
@@ -46,7 +47,7 @@ int macos_window_occluded(void *window)
 macOS's full screen: its style has NSWindowStyleMaskFullScreen */
 int macos_window_in_full_screen_space(void *window)
 {
-	typedef unsigned long (*style_mask)(void *, SEL);
+	typedef uint32_t (*style_mask)(void *, SEL);
 
 	if (!window)
 		return 0;
@@ -75,7 +76,7 @@ compiler threads (d3d8_bgfx.inl): a compile is tens of milliseconds the
 first time a build sees a shader, which a frame would otherwise wait for.
 0 if it did not compile, and Metal's reason in why (size bytes, when not
 NULL) */
-int macos_metal_library_compile(void *device, const char *source, char *why, unsigned long size)
+int macos_metal_library_compile(void *device, const char *source, char *why, uint32_t size)
 {
 	typedef void *(*object_message)(void *, SEL);
 	typedef void *(*string_message)(void *, SEL, const char *);
@@ -127,13 +128,13 @@ int macos_metal_library_prepare(void *device, const char *source)
 now to macos_metal_capture_stop, captured into a .gputrace document at path,
 which Xcode opens. Metal does it only with MTL_CAPTURE_ENABLED=1 set before
 its device was made. 1 if it started, else 0 with why */
-int macos_metal_capture_start(void *device, const char *path, char *why, unsigned long size)
+int macos_metal_capture_start(void *device, const char *path, char *why, uint32_t size)
 {
 	typedef void *(*object_message)(void *, SEL);
 	typedef void *(*string_message)(void *, SEL, const char *);
 	typedef void (*object_set_message)(void *, SEL, void *);
 	typedef void *(*object_argument_message)(void *, SEL, void *);
-	typedef void (*integer_set_message)(void *, SEL, long);
+	typedef void (*integer_set_message)(void *, SEL, int32_t);
 	typedef signed char (*start_message)(void *, SEL, void *, void **);
 	Class manager_class = objc_getClass("MTLCaptureManager"), descriptor_class = objc_getClass("MTLCaptureDescriptor");
 	Class string_class = objc_getClass("NSString"), url_class = objc_getClass("NSURL");

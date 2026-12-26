@@ -450,11 +450,11 @@ static struct
 	bgfx_program_handle_t programs[BG_H3F_PROGRAMS];
 	BOOL programs_made, failed;
 	/* the pass's targets, of the back buffer's size */
-	unsigned long width, height;
+	uint32_t width, height;
 	bgfx_texture_handle_t light, blooms[3][2], meter, cells, before, kept, meter_read, cells_read;
 	bgfx_frame_buffer_handle_t light_framebuffer, bloom_framebuffers[3][2], meter_framebuffer, cells_framebuffer;
 	/* (the frames the copies were made in) */
-	unsigned long before_frame, kept_frame;
+	uint32_t before_frame, kept_frame;
 	BOOL before_valid, kept_valid;
 	/* the meter's and its grid's read-backs: asked for, the frame they are
 	there in, the exposure of the frame they are of */
@@ -541,7 +541,7 @@ static void bg_h3f_targets_free(void)
 	bg_h3f.before_valid = bg_h3f.kept_valid = FALSE;
 }
 
-static bgfx_texture_handle_t bg_h3f_target_new(unsigned long width, unsigned long height,
+static bgfx_texture_handle_t bg_h3f_target_new(uint32_t width, uint32_t height,
 	bgfx_frame_buffer_handle_t *framebuffer)
 {
 	bgfx_texture_handle_t texture = bgfx_create_texture_2d((uint16_t)(width > 0 ? width : 1),
@@ -555,7 +555,7 @@ static bgfx_texture_handle_t bg_h3f_target_new(unsigned long width, unsigned lon
 
 /* the pass's targets for a back buffer of this size; FALSE if one cannot be
 made (tried again only at another size) */
-static BOOL bg_h3f_ready(unsigned long width, unsigned long height)
+static BOOL bg_h3f_ready(uint32_t width, uint32_t height)
 {
 	uint64_t copy = BGFX_TEXTURE_BLIT_DST | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
 	int level, side;
@@ -683,7 +683,7 @@ static void bg_h3_frame_keep(void)
 }
 
 /* a view of its own for one of the pass's draws, into framebuffer */
-static void bg_h3f_view(bgfx_frame_buffer_handle_t framebuffer, unsigned long width, unsigned long height)
+static void bg_h3f_view(bgfx_frame_buffer_handle_t framebuffer, uint32_t width, uint32_t height)
 {
 	bg.view++;
 	bgfx_set_view_mode(bg.view, BGFX_VIEW_MODE_SEQUENTIAL);
@@ -758,7 +758,7 @@ static void bg_h3_frame_pass(const struct halo_h3_frame_parameters *parameters, 
 	bgfx_frame_buffer_handle_t framebuffer;
 	uint64_t nearest = BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
 	uint64_t linear = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
-	unsigned long width, height, quarter_width, quarter_height;
+	uint32_t width, height, quarter_width, quarter_height;
 	BOOL has_before, has_kept;
 	int index, level;
 
@@ -876,8 +876,8 @@ static void bg_h3_frame_pass(const struct halo_h3_frame_parameters *parameters, 
 	/* the blurs: a quarter, an eighth, a sixteenth */
 	for (level = 0; level < 3; level++)
 	{
-		unsigned long level_width = (width >> (2 + level)) > 0 ? width >> (2 + level) : 1;
-		unsigned long level_height = (height >> (2 + level)) > 0 ? height >> (2 + level) : 1;
+		uint32_t level_width = (width >> (2 + level)) > 0 ? width >> (2 + level) : 1;
+		uint32_t level_height = (height >> (2 + level)) > 0 ? height >> (2 + level) : 1;
 
 		memset(values, 0, sizeof(values));
 		values[1][0] = (float)level_width;

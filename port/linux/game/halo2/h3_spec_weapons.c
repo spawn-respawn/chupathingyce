@@ -63,7 +63,7 @@ and after, in points) logged - for probing these rules.
 #include <string.h>
 
 void platform_log(char const *format, ...);
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* ---------- switches */
 
@@ -133,7 +133,7 @@ static int sw_log(void)
 	return log;
 }
 
-static char const *sw_short(long definition_index)
+static char const *sw_short(int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
 	char const *slash = name ? strrchr(name, '\\') : NULL;
@@ -147,25 +147,25 @@ static char const *sw_short(long definition_index)
 
 static struct
 {
-	long weapon[SW_MAXIMUM_WEAPONS];
-	long down_since[SW_MAXIMUM_WEAPONS];    /* first update of the trigger's current hold, NONE up */
-	long shell_due[SW_MAXIMUM_WEAPONS];     /* the update its shell timer set last runs out, NONE none */
-	long discharged[SW_MAXIMUM_WEAPONS];    /* the hold whose charge was let go (its down_since), NONE none */
-	long last_down[SW_MAXIMUM_WEAPONS];     /* the last update it was seen down */
-	long last_round[SW_MAXIMUM_WEAPONS];    /* the update of its last round */
-	long next_round_set[SW_MAXIMUM_WEAPONS]; /* the round (its update) the trigger was down in the update after, NONE none */
-	long charge_since[SW_MAXIMUM_WEAPONS];  /* the update its trigger's charge began, NONE not charging */
-	long next;
-	unsigned long generation;
-	unsigned long epoch;
-	long last_tick;
+	int32_t weapon[SW_MAXIMUM_WEAPONS];
+	int32_t down_since[SW_MAXIMUM_WEAPONS];    /* first update of the trigger's current hold, NONE up */
+	int32_t shell_due[SW_MAXIMUM_WEAPONS];     /* the update its shell timer set last runs out, NONE none */
+	int32_t discharged[SW_MAXIMUM_WEAPONS];    /* the hold whose charge was let go (its down_since), NONE none */
+	int32_t last_down[SW_MAXIMUM_WEAPONS];     /* the last update it was seen down */
+	int32_t last_round[SW_MAXIMUM_WEAPONS];    /* the update of its last round */
+	int32_t next_round_set[SW_MAXIMUM_WEAPONS]; /* the round (its update) the trigger was down in the update after, NONE none */
+	int32_t charge_since[SW_MAXIMUM_WEAPONS];  /* the update its trigger's charge began, NONE not charging */
+	int32_t next;
+	uint32_t generation;
+	uint32_t epoch;
+	int32_t last_tick;
 } sw_weapons;
 
 static void sw_laser_forget(void);
 
 static void sw_weapons_validate(void)
 {
-	long now = (long)game_time_get();
+	int32_t now = (int32_t)game_time_get();
 
 	/* (a new level, time going back, or
 	any game state load: a revert or a core load) */
@@ -179,9 +179,9 @@ static void sw_weapons_validate(void)
 	sw_weapons.last_tick = now;
 }
 
-static long sw_weapon_find(long weapon_index, boolean create)
+static int32_t sw_weapon_find(int32_t weapon_index, boolean create)
 {
-	long i;
+	int32_t i;
 
 	sw_weapons_validate();
 	for (i = 0; i < SW_MAXIMUM_WEAPONS; i++)
@@ -204,7 +204,7 @@ static long sw_weapon_find(long weapon_index, boolean create)
 }
 
 /* a Halo 3 weapon (made by h3_weapons.c) a player's unit holds */
-static boolean sw_player_h3_weapon(long weapon_index)
+static boolean sw_player_h3_weapon(int32_t weapon_index)
 {
 	struct object_datum *weapon = object_try_and_get(weapon_index);
 	struct unit_datum *unit;
@@ -221,7 +221,7 @@ static boolean sw_player_h3_weapon(long weapon_index)
 }
 
 /* whether the weapon is the Halo 3 weapon h2\weapons\h3_<NAME> */
-static boolean sw_weapon_is(long weapon_index, char const *h3_name)
+static boolean sw_weapon_is(int32_t weapon_index, char const *h3_name)
 {
 	struct object_datum *weapon = object_try_and_get(weapon_index);
 	char const *name = weapon ? tag_get_name(weapon->definition_index) : NULL;
@@ -231,13 +231,13 @@ static boolean sw_weapon_is(long weapon_index, char const *h3_name)
 
 /* (weapons.c, each update, before a trigger's state is run) the trigger's
 state this update, for the release rule below */
-void h3_spec_weapon_trigger_note(long weapon_index, short trigger_index, boolean down)
+void h3_spec_weapon_trigger_note(int32_t weapon_index, short trigger_index, boolean down)
 {
-	long i, now;
+	int32_t i, now;
 
 	if (trigger_index != 0 || !(sw_on(_sw_release) || sw_on(_sw_press) || sw_on(_sw_laser)) || !sw_player_h3_weapon(weapon_index))
 		return;
-	now = (long)game_time_get();
+	now = (int32_t)game_time_get();
 	i = sw_weapon_find(weapon_index, down);
 	if (i == NONE)
 		return;
@@ -255,7 +255,7 @@ void h3_spec_weapon_trigger_note(long weapon_index, short trigger_index, boolean
 		/* (a semi-automatic weapon's early press kept - h3_spec_rules.c) */
 		if (sw_weapons.last_round[i] != NONE && sw_weapons.down_since[i] != NONE && sw_weapons.down_since[i] > sw_weapons.last_round[i])
 		{
-			void h3_spec_semi_press(long weapon_index);
+			void h3_spec_semi_press(int32_t weapon_index);
 
 			h3_spec_semi_press(weapon_index);
 		}
@@ -279,7 +279,7 @@ static boolean sw_next_round_on(void)
 }
 
 /* whether the weapon's next round is set (the trigger was down in the update after its last round) and still to come */
-static boolean sw_next_round_pending(long weapon_index, long i, long now)
+static boolean sw_next_round_pending(int32_t weapon_index, int32_t i, int32_t now)
 {
 	return i != NONE && sw_weapons.last_round[i] != NONE && sw_weapons.next_round_set[i] == sw_weapons.last_round[i] &&
 		now > sw_weapons.last_round[i] && now - sw_weapons.last_round[i] <= SW_NEXT_ROUND_UPDATES && sw_next_round_on() &&
@@ -289,14 +289,14 @@ static boolean sw_next_round_pending(long weapon_index, long i, long now)
 
 /* (weapons.c, each update, the trigger's rate of fire rising or falling) TRUE: the rate rises as with the trigger
 down - a round that is set comes when a held trigger's would (the needler's second 4 updates after its first, not 5) */
-boolean h3_spec_weapon_next_round_set(long weapon_index, short trigger_index)
+boolean h3_spec_weapon_next_round_set(int32_t weapon_index, short trigger_index)
 {
-	long i;
+	int32_t i;
 
 	if (trigger_index != 0 || !sw_on(_sw_release) || !sw_player_h3_weapon(weapon_index))
 		return FALSE;
 	i = sw_weapon_find(weapon_index, FALSE);
-	return sw_next_round_pending(weapon_index, i, (long)game_time_get());
+	return sw_next_round_pending(weapon_index, i, (int32_t)game_time_get());
 }
 
 /* Measured on the original game: "an automatic hold of N updates fires
@@ -311,13 +311,13 @@ counts "assault-rifle rounds" and no other weapon's release was measured;
 giving it to every automatic weapon made the needler's 45-update hold 15
 rounds instead of the engine's 14.) TRUE: treat the trigger as down this
 update */
-boolean h3_spec_weapon_release_round(long weapon_index, short trigger_index, boolean latched)
+boolean h3_spec_weapon_release_round(int32_t weapon_index, short trigger_index, boolean latched)
 {
-	long i, now;
+	int32_t i, now;
 
 	/* (a semi-automatic weapon's kept early press - h3_spec_rules.c) */
 	{
-		boolean h3_spec_semi_kept_press(long weapon_index);
+		boolean h3_spec_semi_kept_press(int32_t weapon_index);
 
 		if (trigger_index == 0 && h3_spec_semi_kept_press(weapon_index))
 			return TRUE;
@@ -325,7 +325,7 @@ boolean h3_spec_weapon_release_round(long weapon_index, short trigger_index, boo
 
 	if (trigger_index != 0 || latched || !sw_on(_sw_release) || !sw_player_h3_weapon(weapon_index))
 		return FALSE;
-	now = (long)game_time_get();
+	now = (int32_t)game_time_get();
 	i = sw_weapon_find(weapon_index, FALSE);
 	/* Halo 3's automatic weapons decide their next round in the update after a round: with the trigger down then, the
 	next round fires when it falls due whether or not the trigger is still down. Measured on the original, rounds by
@@ -363,13 +363,13 @@ measured row is kept (taps every 2 -> every 4, the turrets' and needler's
 taps beating their spin-up), and a tap never fires faster than the weapon's
 top rate. Inferred, not yet confirmed: taps every 3.) -1: no
 rule (the engine's answer), else whether the trigger may fire */
-static long sw_press_wait(long weapon_index)
+static int32_t sw_press_wait(int32_t weapon_index)
 {
 	struct object_datum *weapon = object_try_and_get(weapon_index);
 	struct weapon_definition *definition = weapon ? (struct weapon_definition *)tag_get('weap', weapon->definition_index) : NULL;
 	struct weapon_trigger_definition *trigger;
 	real rate;
-	long wait = 3;
+	int32_t wait = 3;
 
 	/* (measured on the original game: "a new press fires as soon as 3 updates have passed since the last
 	round, whatever the weapon's held rate" - measured; the spike rifle tapped every 3 fires every 3. The earlier
@@ -382,30 +382,30 @@ static long sw_press_wait(long weapon_index)
 	rate = MAX(trigger->initial_rate_of_fire, trigger->final_rate_of_fire);
 	if (rate > 0.0f)
 	{
-		long top = (long)ceilf(30.0f / rate - 0.001f);
+		int32_t top = (int32_t)ceilf(30.0f / rate - 0.001f);
 
 		wait = MAX(wait, top);
 	}
 	{
-		static long logged = NONE;
+		static int32_t logged = NONE;
 
 		if (sw_log() && logged != weapon->definition_index)
 		{
 			logged = weapon->definition_index;
-			platform_log("h3 spec: press %s: rate %.2f..%.2f a second: a new press waits %ld", sw_short(weapon->definition_index),
+			platform_log("h3 spec: press %s: rate %.2f..%.2f a second: a new press waits %d", sw_short(weapon->definition_index),
 				trigger->initial_rate_of_fire, trigger->final_rate_of_fire, wait);
 		}
 	}
 	return wait;
 }
 
-int h3_spec_weapon_press_rule(long weapon_index, short trigger_index, boolean latched)
+int h3_spec_weapon_press_rule(int32_t weapon_index, short trigger_index, boolean latched)
 {
-	long i, now, wait;
+	int32_t i, now, wait;
 
 	if (trigger_index != 0 || latched || !sw_on(_sw_press) || !sw_player_h3_weapon(weapon_index))
 		return -1;
-	now = (long)game_time_get();
+	now = (int32_t)game_time_get();
 	i = sw_weapon_find(weapon_index, FALSE);
 	if (i == NONE || sw_weapons.last_round[i] == NONE || now < sw_weapons.last_round[i] || sw_weapons.last_down[i] != now ||
 		sw_weapons.down_since[i] == NONE || sw_weapons.down_since[i] <= sw_weapons.last_round[i])
@@ -414,7 +414,7 @@ int h3_spec_weapon_press_rule(long weapon_index, short trigger_index, boolean la
 	}
 	wait = sw_press_wait(weapon_index);
 	if (sw_log() && now - sw_weapons.last_round[i] == wait)
-		platform_log("h3 spec: press %s: a new press fires %ld updates after the last round", sw_short(object_get(weapon_index)->definition_index), wait);
+		platform_log("h3 spec: press %s: a new press fires %d updates after the last round", sw_short(object_get(weapon_index)->definition_index), wait);
 	return now - sw_weapons.last_round[i] >= wait;
 }
 
@@ -431,23 +431,23 @@ press: a trigger held through a switch to the laser charges from the
 weapon's ready, as measured: "the charge starts when the weapon is ready";
 for a press on a ready laser the two are the same update, the measured 76.)
 TRUE: the trigger up this update */
-boolean h3_spec_weapon_discharge(long weapon_index, short trigger_index, boolean down, boolean charging)
+boolean h3_spec_weapon_discharge(int32_t weapon_index, short trigger_index, boolean down, boolean charging)
 {
-	long i, now;
+	int32_t i, now;
 
 	if (trigger_index != 0 || !sw_on(_sw_laser) || !sw_player_h3_weapon(weapon_index) || !sw_weapon_is(weapon_index, "h3_spartan_laser") ||
 		(i = sw_weapon_find(weapon_index, charging && h3_spec_round9())) == NONE)
 	{
 		return FALSE;
 	}
-	now = (long)game_time_get();
+	now = (int32_t)game_time_get();
 	if (!charging)
 		sw_weapons.charge_since[i] = NONE;
 	else if (sw_weapons.charge_since[i] == NONE)
 	{
 		sw_weapons.charge_since[i] = now - 1;
 		if (sw_log())
-			platform_log("h3 spec: laser charge began at %ld (trigger down from %ld)", now - 1, sw_weapons.down_since[i]);
+			platform_log("h3 spec: laser charge began at %d (trigger down from %d)", now - 1, sw_weapons.down_since[i]);
 	}
 	if (!down || sw_weapons.down_since[i] == NONE)
 		return FALSE;
@@ -463,7 +463,7 @@ boolean h3_spec_weapon_discharge(long weapon_index, short trigger_index, boolean
 	{
 		sw_weapons.discharged[i] = sw_weapons.down_since[i];
 		if (sw_log())
-			platform_log("h3 spec: laser let go at %ld (charge from %ld, held from %ld)", now, sw_weapons.charge_since[i], sw_weapons.down_since[i]);
+			platform_log("h3 spec: laser let go at %d (charge from %d, held from %d)", now, sw_weapons.charge_since[i], sw_weapons.down_since[i]);
 		return TRUE;
 	}
 	return FALSE;
@@ -479,9 +479,9 @@ engine's first-trigger shot of the plasma pistol's kind (the laser's first
 barrel, its aiming tracer, fires no projectile but took 0.04 battery a tap)
 nor its charged shot (a first probe: a 30-update hold fired the
 beam on the release); h3_spec_weapon_discharge's own let-go at 76 fires */
-boolean h3_spec_weapon_charge_only(long weapon_index)
+boolean h3_spec_weapon_charge_only(int32_t weapon_index)
 {
-	long i, now = (long)game_time_get();
+	int32_t i, now = (int32_t)game_time_get();
 
 	if (!sw_on(_sw_laser) || !h3_spec_round9() || !sw_player_h3_weapon(weapon_index) || !sw_weapon_is(weapon_index, "h3_spartan_laser"))
 		return FALSE;
@@ -489,7 +489,7 @@ boolean h3_spec_weapon_charge_only(long weapon_index)
 	if (i != NONE && sw_weapons.charge_since[i] != NONE && now - sw_weapons.charge_since[i] >= 76)
 		return FALSE;
 	if (sw_log())
-		platform_log("h3 spec: laser let go at %ld before its charge (from %ld): nothing fired", now,
+		platform_log("h3 spec: laser let go at %d before its charge (from %d): nothing fired", now,
 			i != NONE ? sw_weapons.charge_since[i] : NONE);
 	return TRUE;
 }
@@ -512,21 +512,21 @@ damage, whatever the hold"). Near the beam's end, not on it: see below */
 
 static struct
 {
-	long object_index;
-	long next_tick;
+	int32_t object_index;
+	int32_t next_tick;
 	short left;
 	struct damage_data damage;
 } sw_laser[SW_LASER_MAXIMUM];
 
 static void sw_laser_forget(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < SW_LASER_MAXIMUM; k++)
 		sw_laser[k].left = 0;
 }
 
-static boolean sw_laser_effect(long definition_index)
+static boolean sw_laser_effect(int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
 
@@ -535,11 +535,11 @@ static boolean sw_laser_effect(long definition_index)
 
 /* (damage.c area damage, an object in the area, before its damage: scale > 0)
 the multiplier on the effect's damage (1 none) */
-real h3_spec_laser_beam(long object_index, struct damage_data const *damage)
+real h3_spec_laser_beam(int32_t object_index, struct damage_data const *damage)
 {
 	struct damage_effect_definition *definition;
 	real most, multiplier;
-	long k, free_slot = NONE;
+	int32_t k, free_slot = NONE;
 
 	if (!sw_on(_sw_laser) || !h3_spec_round9() || !damage || !sw_laser_effect(damage->definition_index) || damage->scale <= 0.0f ||
 		!(definition = (struct damage_effect_definition *)tag_get('jpt!', damage->definition_index)))
@@ -570,21 +570,21 @@ real h3_spec_laser_beam(long object_index, struct damage_data const *damage)
 	if (k == SW_LASER_MAXIMUM && free_slot != NONE)
 	{
 		sw_laser[free_slot].object_index = object_index;
-		sw_laser[free_slot].next_tick = (long)game_time_get() + 1;
+		sw_laser[free_slot].next_tick = (int32_t)game_time_get() + 1;
 		sw_laser[free_slot].left = SW_LASER_UPDATES - 1;
 		sw_laser[free_slot].damage = *damage;
 		sw_laser[free_slot].damage.multiplier = damage->multiplier * multiplier;
 	}
 	if (sw_log())
-		platform_log("h3 spec: laser beam on %lx at %ld: x%.3f (%.1f raw points, update 1 of %d)", (unsigned long)object_index,
-			(long)game_time_get(), multiplier, SW_LASER_POINTS, SW_LASER_UPDATES);
+		platform_log("h3 spec: laser beam on %x at %d: x%.3f (%.1f raw points, update 1 of %d)", (uint32_t)object_index,
+			(int32_t)game_time_get(), multiplier, SW_LASER_POINTS, SW_LASER_UPDATES);
 	return multiplier;
 }
 
 /* (each update) the beam's later updates on what it hit */
 static void sw_laser_update(void)
 {
-	long now = (long)game_time_get(), k;
+	int32_t now = (int32_t)game_time_get(), k;
 
 	for (k = 0; k < SW_LASER_MAXIMUM; k++)
 	{
@@ -601,7 +601,7 @@ static void sw_laser_update(void)
 		sw_laser[k].left--;
 		sw_laser[k].next_tick = now + 1;
 		if (sw_log())
-			platform_log("h3 spec: laser beam on %lx at %ld: update %d of %d", (unsigned long)sw_laser[k].object_index, now,
+			platform_log("h3 spec: laser beam on %x at %d: update %d of %d", (uint32_t)sw_laser[k].object_index, now,
 				(int)(SW_LASER_UPDATES - sw_laser[k].left), SW_LASER_UPDATES);
 		object_cause_damage(&damage, sw_laser[k].object_index, NONE, NONE, NONE, NULL);
 	}
@@ -616,11 +616,11 @@ the RB update, the reload's first being the next, it lands 26 after
 that first update), one that follows the last shell 17 (set in that shell's
 update, it lands 16 later). Measured on this engine: one run (28 / 16:
 26 / 15), another (29: 27). Other weapons: ticks as they were */
-short h3_spec_weapon_shell_ticks(long weapon_index, short magazine_index, short ticks)
+short h3_spec_weapon_shell_ticks(int32_t weapon_index, short magazine_index, short ticks)
 {
 	struct object_datum *weapon;
 	char const *name;
-	long i, now;
+	int32_t i, now;
 	boolean follows;
 
 	if (magazine_index != 0 || !sw_on(_sw_shells) || !sw_player_h3_weapon(weapon_index) || !(weapon = object_try_and_get(weapon_index)) ||
@@ -629,20 +629,20 @@ short h3_spec_weapon_shell_ticks(long weapon_index, short magazine_index, short 
 	{
 		return ticks;
 	}
-	now = (long)game_time_get();
+	now = (int32_t)game_time_get();
 	follows = sw_weapons.shell_due[i] != NONE && now >= sw_weapons.shell_due[i] - 1 && now <= sw_weapons.shell_due[i] + 1;
 	ticks = follows ? 17 : 28;
 	sw_weapons.shell_due[i] = now + ticks - (follows ? 1 : 2);
 	if (sw_log())
-		platform_log("h3 spec: shotgun shell timer %d at %ld (%s)", (int)ticks, now, follows ? "next shell" : "first shell");
+		platform_log("h3 spec: shotgun shell timer %d at %d (%s)", (int)ticks, now, follows ? "next shell" : "first shell");
 	return ticks;
 }
 
 /* (weapons.c weapon_trigger_fire, after its projectiles) a round fired */
-void h3_spec_weapon_round(long weapon_index, short trigger_index, short projectiles, boolean fired)
+void h3_spec_weapon_round(int32_t weapon_index, short trigger_index, short projectiles, boolean fired)
 {
 	struct weapon_datum *weapon;
-	long i, now = (long)game_time_get();
+	int32_t i, now = (int32_t)game_time_get();
 
 	if (!fired || !h3_spec_rules() || !(weapon = (struct weapon_datum *)object_try_and_get(weapon_index)))
 		return;
@@ -650,20 +650,20 @@ void h3_spec_weapon_round(long weapon_index, short trigger_index, short projecti
 		sw_weapons.last_round[i] = now;
 	if (sw_log() && sw_player_h3_weapon(weapon_index))
 	{
-		platform_log("h3 spec round: %ld %s trigger %d mag %d/%d projectiles %d", now, sw_short(weapon->definition_index), (int)trigger_index,
+		platform_log("h3 spec round: %d %s trigger %d mag %d/%d projectiles %d", now, sw_short(weapon->definition_index), (int)trigger_index,
 			(int)weapon->weapon.magazines[0].rounds_loaded, (int)weapon->weapon.magazines[0].rounds_total, (int)projectiles);
 	}
 }
 
 /* (damage.c, each object's damage done) a hit on a biped logged */
-void h3_spec_hit_log(long object_index, long definition_index, real shield_before, real body_before, short material_index)
+void h3_spec_hit_log(int32_t object_index, int32_t definition_index, real shield_before, real body_before, short material_index)
 {
 	struct object_datum *object;
 
 	if (!sw_log() || !h3_spec_rules() || !(object = object_try_and_get(object_index)) || object->object.type != _object_type_biped)
 		return;
-	platform_log("h3 spec hit: %ld %08lx %s by %s material %d: shield %.3f -> %.3f (-%.3f) body %.3f -> %.3f (-%.3f)%s",
-		(long)game_time_get(), (unsigned long)object_index, sw_short(object->definition_index), sw_short(definition_index), (int)material_index,
+	platform_log("h3 spec hit: %d %08x %s by %s material %d: shield %.3f -> %.3f (-%.3f) body %.3f -> %.3f (-%.3f)%s",
+		(int32_t)game_time_get(), (uint32_t)object_index, sw_short(object->definition_index), sw_short(definition_index), (int)material_index,
 		shield_before * object->object.maximum_shield_vitality, object->object.shield_vitality * object->object.maximum_shield_vitality,
 		(shield_before - object->object.shield_vitality) * object->object.maximum_shield_vitality,
 		body_before * object->object.maximum_body_vitality, object->object.body_vitality * object->object.maximum_body_vitality,
@@ -707,7 +707,7 @@ static void sw_head_read(void)
 }
 
 /* the middle of the head's reach of a multiplayer Spartan (FALSE: the object is none) */
-static boolean sw_head_centre(long object_index, real_point3d *centre)
+static boolean sw_head_centre(int32_t object_index, real_point3d *centre)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct biped_definition *definition;
@@ -730,7 +730,7 @@ static boolean sw_head_centre(long object_index, real_point3d *centre)
 }
 
 /* (damage.c, a hit about to be dealt: the material it met) the head's, where it landed within the head's reach */
-short h3_spec_head_material(struct damage_data const *damage, long object_index, short node_index, short material_index)
+short h3_spec_head_material(struct damage_data const *damage, int32_t object_index, short node_index, short material_index)
 {
 	struct object_datum *object;
 	struct object_definition *definition;
@@ -761,22 +761,22 @@ short h3_spec_head_material(struct damage_data const *damage, long object_index,
 
 /* (damage.c, with the hit's log) where a hit on a biped landed: the point,
 how far above the body's feet, and the node, region and material it met */
-void h3_spec_hit_point_log(long object_index, struct damage_data const *damage, short node_index, short region_index, short material_index)
+void h3_spec_hit_point_log(int32_t object_index, struct damage_data const *damage, short node_index, short region_index, short material_index)
 {
 	struct object_datum *object;
 
 	if (!sw_log() || !h3_spec_rules() || !damage || !(object = object_try_and_get(object_index)) || object->object.type != _object_type_biped)
 		return;
-	platform_log("h3 spec hit point: %ld %08lx at %.3f %.3f %.3f (%.3f above the feet), direction %.3f %.3f %.3f, node %d region %d material %d",
-		(long)game_time_get(), (unsigned long)object_index, damage->epicenter.x, damage->epicenter.y, damage->epicenter.z,
+	platform_log("h3 spec hit point: %d %08x at %.3f %.3f %.3f (%.3f above the feet), direction %.3f %.3f %.3f, node %d region %d material %d",
+		(int32_t)game_time_get(), (uint32_t)object_index, damage->epicenter.x, damage->epicenter.y, damage->epicenter.z,
 		damage->epicenter.z - object->object.position.z, damage->direction.i, damage->direction.j, damage->direction.k, (int)node_index,
 		(int)region_index, (int)material_index);
 	{
 		real_point3d centre;
 
 		if (sw_head_centre(object_index, &centre))
-			platform_log("h3 spec hit point: %ld %08lx the head's middle %.3f above the feet, %.3f in front of them; the hit %.3f from it",
-				(long)game_time_get(), (unsigned long)object_index, centre.z - object->object.position.z,
+			platform_log("h3 spec hit point: %d %08x the head's middle %.3f above the feet, %.3f in front of them; the hit %.3f from it",
+				(int32_t)game_time_get(), (uint32_t)object_index, centre.z - object->object.position.z,
 				(centre.x - object->object.position.x) * object->object.forward.i + (centre.y - object->object.position.y) * object->object.forward.j,
 				distance3d(&centre, &damage->epicenter));
 	}
@@ -808,9 +808,9 @@ static struct
 
 static void sw_pellets_apply(void)
 {
-	static unsigned long applied = ~0UL;
+	static uint32_t applied = ~0UL;
 	struct tag_iterator tags;
-	long tag_index;
+	int32_t tag_index;
 
 	if (applied == halo_map_generation)
 		return;
@@ -821,11 +821,11 @@ static void sw_pellets_apply(void)
 		char const *name = tag_get_name(tag_index);
 		struct weapon_definition *definition;
 		struct weapon_trigger_definition *trigger;
-		long k;
+		int32_t k;
 
-		for (k = 0; name && k < (long)NUMBEROF(sw_pellet_weapons) && strcmp(name, sw_pellet_weapons[k].name); k++)
+		for (k = 0; name && k < (int32_t)NUMBEROF(sw_pellet_weapons) && strcmp(name, sw_pellet_weapons[k].name); k++)
 			;
-		if (!name || k == (long)NUMBEROF(sw_pellet_weapons))
+		if (!name || k == (int32_t)NUMBEROF(sw_pellet_weapons))
 			continue;
 		/* (HALO_H3_MAULER_PELLETS=0: the mauler's one pellet, as before) */
 		if (k > 0 && getenv("HALO_H3_MAULER_PELLETS") && !atoi(getenv("HALO_H3_MAULER_PELLETS")))
@@ -881,11 +881,11 @@ The Pit's floor bounces every time in the game; by the part into the surface, 3 
 update began: one that slows below its bound within the update of the hit bounces still */
 static struct
 {
-	long projectile_index;
+	int32_t projectile_index;
 	real speed, update_speed;    /* (at the surface; as the update began) */
 } sw_impact = { NONE, 0.0f, 0.0f };
 
-real h3_spec_impact_velocity(long projectile_index, real_vector3d const *velocity, real impact_velocity)
+real h3_spec_impact_velocity(int32_t projectile_index, real_vector3d const *velocity, real impact_velocity)
 {
 	struct object_datum *projectile;
 	real speed;
@@ -906,7 +906,7 @@ into it) fired from the hip at The Pit's floor bounce 12 times of 12 aimed 50 an
 at 53 and never at 54: bounced speeds of 11.9, 11.8, 11.6, 11.5 and 11.3. Fired from 1.5 units higher they bounce at 38
 degrees (12.0) and not at 46 (11.0). So a bounce goes on from 0.96 of the minimum. By this engine's rule, the speed at
 the floor against the whole minimum, none bounced past 42 degrees. HALO_H3_BOUNCE_SPEED=0: as before */
-boolean h3_spec_bounce_goes_on(long projectile_index, real_vector3d const *bounced_velocity, real minimum_velocity)
+boolean h3_spec_bounce_goes_on(int32_t projectile_index, real_vector3d const *bounced_velocity, real minimum_velocity)
 {
 	static int off = -1;
 	real bounced;
@@ -935,13 +935,13 @@ damage effect's minimum = the game data's lower bound) at or past its far end,
 linear between, by the distance it flew from where it left (its odometer
 plus this update's part). Other rounds: scale as it was (their speed is
 constant: 1) */
-real h3_spec_projectile_scale(long projectile_index, real_point3d const *point, real scale)
+real h3_spec_projectile_scale(int32_t projectile_index, real_point3d const *point, real scale)
 {
 	struct projectile_datum *projectile;
 	struct object_datum *owner;
 	char const *name;
 	real flown, s;
-	long i;
+	int32_t i;
 
 	if (!(sw_on(_sw_falloff) || sw_on(_sw_pellets)) || !(projectile = (struct projectile_datum *)object_try_and_get(projectile_index)))
 		return scale;
@@ -978,7 +978,7 @@ real h3_spec_projectile_scale(long projectile_index, real_point3d const *point, 
 	s = PIN(s, 0.0f, 1.0f);
 	owner = object_try_and_get(projectile->object.owner_object_index);
 	if (sw_log())
-		platform_log("h3 spec falloff: %ld %s flew %.3f: scale %.3f%s", (long)game_time_get(), name, flown, s, owner ? "" : " (no owner)");
+		platform_log("h3 spec falloff: %d %s flew %.3f: scale %.3f%s", (int32_t)game_time_get(), name, flown, s, owner ? "" : " (no owner)");
 	return s;
 }
 
@@ -1003,7 +1003,7 @@ enum
 
 static struct
 {
-	long count;
+	int32_t count;
 	struct
 	{
 		char name[48];
@@ -1030,7 +1030,7 @@ static boolean sw_aim_on(void)
 
 void h3_spec_aim_falloff_note(char const *made_name, real autoaim_start, real magnetism_start)
 {
-	long i;
+	int32_t i;
 
 	if (!made_name || !made_name[0])
 		return;
@@ -1045,11 +1045,11 @@ void h3_spec_aim_falloff_note(char const *made_name, real autoaim_start, real ma
 	sw_aim.weapons[i].magnetism_start = magnetism_start;
 }
 
-void h3_spec_aim_weapon(long weapon_definition_index, real magnification, struct aim_assist_parameters const *parameters)
+void h3_spec_aim_weapon(int32_t weapon_definition_index, real magnification, struct aim_assist_parameters const *parameters)
 {
 	char const *name = weapon_definition_index != NONE ? tag_get_name(weapon_definition_index) : NULL;
 	char const *last = name ? strrchr(name, '\\') : NULL;
-	long i;
+	int32_t i;
 
 	sw_aim.current = FALSE;
 	if (!sw_aim_on() || !name || !parameters)
@@ -1128,11 +1128,11 @@ head that much lower, and a bolt pulled to the game's height went by it) */
 #define SW_AIM_HEAD 0.01f
 #define SW_AIM_PELVIS (-0.02f)   /* (the other over the pelvis's, 0.38) */
 
-void h3_spec_aim_point(long unit_index, long target_object_index, real_point3d const *from, real_vector3d const *direction,
+void h3_spec_aim_point(int32_t unit_index, int32_t target_object_index, real_point3d const *from, real_vector3d const *direction,
 	real_point3d *point, real *autoaim_level)
 {
-	boolean aim_assist_clear_line_of_sight(real_point3d const *point0, real_point3d const *point1, long ignore_object_index,
-		long target_object_index);
+	boolean aim_assist_clear_line_of_sight(real_point3d const *point0, real_point3d const *point1, int32_t ignore_object_index,
+		int32_t target_object_index);
 	struct object_datum *object = object_try_and_get(target_object_index);
 	char const *name = object && object->object.type == _object_type_biped ? tag_get_name(object->definition_index) : NULL;
 	real_point3d base;
@@ -1179,7 +1179,7 @@ void h3_spec_aim_point(long unit_index, long target_object_index, real_point3d c
 /* (aim_assist.c player_aim_projectile) what a player's round is guided to: the target, where the weapon's autoaim reaches it.
 The engine's is any target inside the wider magnetism angle, whose needles turned back to a Spartan they were aimed clear
 over; Halo 3's, aimed 4.7 degrees up past an autoaim of 4, fly dead straight */
-long h3_spec_aim_target(long target_object_index, real autoaim_level)
+int32_t h3_spec_aim_target(int32_t target_object_index, real autoaim_level)
 {
 	return sw_aim.current && sw_aim_on() && autoaim_level <= 0.0f ? NONE : target_object_index;
 }
@@ -1205,9 +1205,9 @@ TRUE, scaled here by the class's multiplier in place of the material type's
 boolean h3_spec_damage_class_scale(void const *definition, struct damage_resistance_material const *material, real *damage)
 {
 	struct h2_class_modifiers const *modifiers;
-	long armor_class;
+	int32_t armor_class;
 
-	if (!material || !definition || material->body_unused[0] != (long)H3_ARMOR_CLASS_MAGIC || !sw_on(_sw_table))
+	if (!material || !definition || material->body_unused[0] != (int32_t)H3_ARMOR_CLASS_MAGIC || !sw_on(_sw_table))
 		return FALSE;
 	armor_class = material->body_unused[1];
 	if (armor_class < 0 || armor_class >= H2_MAXIMUM_ARMOR_CLASSES)

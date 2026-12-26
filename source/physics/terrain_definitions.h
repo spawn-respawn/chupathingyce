@@ -1,23 +1,3 @@
-/*
-TERRAIN_DEFINITIONS.H
-
-header included in hcex build.
-*/
-
-#ifndef __TERRAIN_DEFINITIONS_H
-#define __TERRAIN_DEFINITIONS_H
+/* Halo implementation header; retained for legacy include paths. */
 #pragma once
-
-/* ---------- constants */
-
-/* ---------- macros */
-
-/* ---------- structures */
-
-/* ---------- prototypes/EXAMPLE.C */
-
-/* ---------- globals */
-
-/* ---------- public code */
-
-#endif // __TERRAIN_DEFINITIONS_H
+#include "../../games/halo/physics/terrain_definitions.h"

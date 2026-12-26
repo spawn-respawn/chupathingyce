@@ -7,7 +7,7 @@ repeats both end indices and the missing vertices run on from the count;
 any other index past the count still refuses the part.
 
 mg_missing_strip_vertices and mg_model_strip are taken from
-port/linux/game/mcc_geometry.c and compiled with a stand-in for error().
+games/halo/compatibility/mcc_geometry.c and compiled with a stand-in for error().
 The index cases are chester's (OpenCE 36486b477c)."""
 import re
 import shutil
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-GEOMETRY = (ROOT / "port" / "linux" / "game" / "mcc_geometry.c").read_text(encoding="utf-8")
+GEOMETRY = (ROOT / "games" / "halo" / "compatibility" / "mcc_geometry.c").read_text(encoding="utf-8")
 
 
 def function(source, name):
@@ -119,7 +119,7 @@ def test_part_uses_the_trimmed_strip():
 
 
 def test_unload_skips_unseated_riders():
-    units = (ROOT / "source" / "units" / "units.c").read_text(encoding="latin-1")
+    units = (ROOT / "games" / "halo" / "gameplay" / "units" / "units.c").read_text(encoding="latin-1")
     unload = units[units.index("short vehicle_scripting_unload("):]
     unload = unload[:unload.index("\n}\n")]
     assert "parent_object_index==vehicle_index && unit->unit.parent_seat_index!=NONE" in unload

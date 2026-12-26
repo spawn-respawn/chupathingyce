@@ -58,9 +58,9 @@ PC only (HALO_H3_HUD_WAYPOINTS=0: this engine's nav point arrows as before).
 #include <wchar.h>
 
 void platform_log(char const *format, ...);
-void render_interpolation_object_point(long object_index, real_point3d *point);
+void render_interpolation_object_point(int32_t object_index, real_point3d *point);
 short hud_nav_point_index(char const *name);
-long h2_hud_nav_point_tint_get(void);
+int32_t h2_hud_nav_point_tint_get(void);
 extern struct game_variant global_variant;
 
 /* ---------- constants */
@@ -154,16 +154,16 @@ struct waypoint_sprite
 struct waypoint_sheet
 {
 	struct bitmap_data *texture;
-	unsigned long rgb;
-	unsigned long used;
+	uint32_t rgb;
+	uint32_t used;
 };
 
 static struct
 {
 	boolean tried;
 	boolean loaded;
-	unsigned long serial;
-	long width, height, texture_width, texture_height;
+	uint32_t serial;
+	int32_t width, height, texture_width, texture_height;
 	unsigned char *pixels;
 	short sprite_count[WAYPOINT_SEQUENCES];
 	struct waypoint_sprite sprites[WAYPOINT_SEQUENCES][WAYPOINT_SPRITES];
@@ -171,15 +171,15 @@ static struct
 	float colors[2][NUMBER_OF_NAVPOINT_COLORS][3];
 	float distance_scale[2];
 	struct waypoint_sheet sheets[WAYPOINT_SHEETS];
-	unsigned long frame;
+	uint32_t frame;
 	/* (CTF: where each team's flag stands at home, and when it was last seen) */
 	boolean flag_home_known[2];
 	real_point3d flag_home[2];
-	long flag_home_time[2];
+	int32_t flag_home_time[2];
 	/* (each player's first and last update with the trigger held, NONE none) */
 	struct
 	{
-		long first, last;
+		int32_t first, last;
 	} fired[16];
 } h3w;
 
@@ -187,9 +187,9 @@ static struct
 
 static boolean h3_hud_waypoints_setting(void)
 {
-	static unsigned long seen = ~0UL;
+	static uint32_t seen = ~0UL;
 	static boolean on = TRUE;
-	extern volatile unsigned long halo_settings_generation;
+	extern volatile uint32_t halo_settings_generation;
 
 	if (seen != halo_settings_generation)
 	{
@@ -224,17 +224,17 @@ static void h3w_discard(void)
 	csmemset(&h3w, 0, sizeof(h3w));
 }
 
-static void h3w_colors_read(struct h3_cache *cache, unsigned long bipeds, long biped_count)
+static void h3w_colors_read(struct h3_cache *cache, uint32_t bipeds, int32_t biped_count)
 {
 	static float const fallback[NUMBER_OF_NAVPOINT_COLORS][3] = {
 		{ 0.29f, 0.63f, 1.0f }, { 0.37f, 0.37f, 0.37f }, { 0.85f, 0.2f, 0.2f }, { 0.96f, 0.02f, 0.04f },
 		{ 0.1f, 0.1f, 1.0f }, { 1.0f, 1.0f, 0.1f }, { 0.83f, 0.24f, 0.02f }, { 1.0f, 1.0f, 1.0f },
 	};
-	long b, k;
+	int32_t b, k;
 
 	for (b = 0; b < 2; b++)
 	{
-		unsigned char const *p = b < biped_count ? h3_cache_at(cache, bipeds + 0x1C8 * (unsigned long)b + 4, 28 * 4) : NULL;
+		unsigned char const *p = b < biped_count ? h3_cache_at(cache, bipeds + 0x1C8 * (uint32_t)b + 4, 28 * 4) : NULL;
 
 		for (k = 0; k < NUMBER_OF_NAVPOINT_COLORS; k++)
 		{
@@ -256,23 +256,23 @@ static void h3w_colors_read(struct h3_cache *cache, unsigned long bipeds, long b
 			char line[28 * 16], *o = line;
 
 			for (k = 0; k < 28; k++)
-				o += sprintf(o, " %ld:%d,%d,%d", k, p[4 * k + 2], p[4 * k + 1], p[4 * k]);
-			platform_log("h3 waypoints: biped HUD %ld colours%s", b, line);
+				o += sprintf(o, " %d:%d,%d,%d", k, p[4 * k + 2], p[4 * k + 1], p[4 * k]);
+			platform_log("h3 waypoints: biped HUD %d colours%s", b, line);
 		}
 	}
 }
 
 /* the chud globals' waypoints bitmap: the reference in its first part that
 names a bitmap called "waypoints" */
-static long h3w_bitmap_find(struct h3_cache *cache, unsigned long globals, unsigned long *field)
+static int32_t h3w_bitmap_find(struct h3_cache *cache, uint32_t globals, uint32_t *field)
 {
-	unsigned long offset;
+	uint32_t offset;
 
 	for (offset = 0; offset + 0x10 <= 0x600; offset += 4)
 	{
 		if (h3_cache_read32(cache, globals + offset) == 'bitm')
 		{
-			long tag = h3_cache_reference(cache, globals + offset);
+			int32_t tag = h3_cache_reference(cache, globals + offset);
 			char const *name = tag != NONE ? h3_cache_tag_name(cache, tag) : "";
 			char const *last = strrchr(name, '\\');
 
@@ -290,10 +290,10 @@ static void h3w_load(void)
 {
 	struct h3_cache *cache;
 	struct h3_cache_tag t;
-	long globals_tag, bitmap_tag, biped_count = 0, sequence_count = 0, s, k;
-	unsigned long bipeds = 0, sequences = 0, field = 0;
+	int32_t globals_tag, bitmap_tag, biped_count = 0, sequence_count = 0, s, k;
+	uint32_t bipeds = 0, sequences = 0, field = 0;
 	unsigned char *pixels = NULL;
-	unsigned long width = 0, height = 0;
+	uint32_t width = 0, height = 0;
 
 	if (h3w.tried && h3w.serial == h3_hud_parts_serial())
 		return;
@@ -301,7 +301,7 @@ static void h3w_load(void)
 	h3w.tried = TRUE;
 	h3w.serial = h3_hud_parts_serial();
 	h3w.distance_scale[0] = h3w.distance_scale[1] = 1.0f;
-	for (k = 0; k < (long)NUMBEROF(h3w.fired); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(h3w.fired); k++)
 		h3w.fired[k].first = h3w.fired[k].last = NONE;
 	if (!h3_hud_parts_ready() || (cache = h3_hud_parts_cache()) == NULL)
 		return;
@@ -328,8 +328,8 @@ static void h3w_load(void)
 			char line[40 * 14], *o = line;
 
 			for (k = 0; k < 40; k++)
-				o += sprintf(o, " %g", h3_cache_readf(cache, t.address + field - 0x40 + 4 * (unsigned long)k));
-			platform_log("h3 waypoints: bitmap reference at 0x%lX; floats from 0x%lX:%s", field, field - 0x40, line);
+				o += sprintf(o, " %g", h3_cache_readf(cache, t.address + field - 0x40 + 4 * (uint32_t)k));
+			platform_log("h3 waypoints: bitmap reference at 0x%X; floats from 0x%X:%s", field, field - 0x40, line);
 		}
 	}
 	else
@@ -349,7 +349,7 @@ static void h3w_load(void)
 			h3_bitmap_free(pixels);
 		return;
 	}
-	h3w.width = (long)width, h3w.height = (long)height;
+	h3w.width = (int32_t)width, h3w.height = (int32_t)height;
 	for (h3w.texture_width = 1; h3w.texture_width < h3w.width; h3w.texture_width <<= 1)
 		;
 	for (h3w.texture_height = 1; h3w.texture_height < h3w.height; h3w.texture_height <<= 1)
@@ -366,14 +366,14 @@ static void h3w_load(void)
 	{
 		for (s = 0; s < sequence_count && s < WAYPOINT_SEQUENCES; s++)
 		{
-			long sprite_count = 0;
-			unsigned long sprites = 0;
+			int32_t sprite_count = 0;
+			uint32_t sprites = 0;
 
-			if (!h3_cache_block(cache, sequences + 0x40 * (unsigned long)s + 0x34, 0x20, &sprite_count, &sprites))
+			if (!h3_cache_block(cache, sequences + 0x40 * (uint32_t)s + 0x34, 0x20, &sprite_count, &sprites))
 				continue;
 			for (k = 0; k < sprite_count && k < WAYPOINT_SPRITES; k++)
 			{
-				unsigned char const *p = h3_cache_at(cache, sprites + 0x20 * (unsigned long)k, 0x20);
+				unsigned char const *p = h3_cache_at(cache, sprites + 0x20 * (uint32_t)k, 0x20);
 				struct waypoint_sprite *sprite = &h3w.sprites[s][k];
 				float left, right, top, bottom;
 
@@ -391,7 +391,7 @@ static void h3w_load(void)
 				}
 				h3w.sprite_count[s] = (short)(k + 1);
 				if (h3w_log_on())
-					platform_log("h3 waypoints: sequence %ld sprite %ld: %d, %d, %d x %d", s, k, sprite->x0, sprite->y0,
+					platform_log("h3 waypoints: sequence %d sprite %d: %d, %d, %d x %d", s, k, sprite->x0, sprite->y0,
 						sprite->x1 - sprite->x0, sprite->y1 - sprite->y0);
 			}
 		}
@@ -405,7 +405,7 @@ static void h3w_load(void)
 		snprintf(path, sizeof(path), "%s/waypoints.pam", getenv("HALO_H3_WAYPOINTS_DUMP"));
 		if ((file = fopen(path, "wb")) != NULL)
 		{
-			fprintf(file, "P7\nWIDTH %ld\nHEIGHT %ld\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", h3w.width, h3w.height);
+			fprintf(file, "P7\nWIDTH %d\nHEIGHT %d\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", h3w.width, h3w.height);
 			fwrite(h3w.pixels, 4, (size_t)h3w.width * (size_t)h3w.height, file);
 			fclose(file);
 		}
@@ -415,7 +415,7 @@ static void h3w_load(void)
 		}
 	}
 	h3w.loaded = h3w.sprite_count[0] > 0;
-	platform_log("h3 waypoints: %ldx%ld sheet, %d and %d sprites, size by distance %.2f .. %.2f", h3w.width, h3w.height,
+	platform_log("h3 waypoints: %dx%d sheet, %d and %d sprites, size by distance %.2f .. %.2f", h3w.width, h3w.height,
 		(int)h3w.sprite_count[0], (int)h3w.sprite_count[1], h3w.distance_scale[0], h3w.distance_scale[1]);
 }
 
@@ -425,13 +425,13 @@ static void h3w_load(void)
 made again in its place when all are taken */
 static struct bitmap_data *h3w_sheet(float const *rgb)
 {
-	unsigned long key = ((unsigned long)(rgb[0] * 255.0f + 0.5f) << 16) | ((unsigned long)(rgb[1] * 255.0f + 0.5f) << 8) |
-		(unsigned long)(rgb[2] * 255.0f + 0.5f);
+	uint32_t key = ((uint32_t)(rgb[0] * 255.0f + 0.5f) << 16) | ((uint32_t)(rgb[1] * 255.0f + 0.5f) << 8) |
+		(uint32_t)(rgb[2] * 255.0f + 0.5f);
 	struct waypoint_sheet *sheet = NULL;
 	unsigned char *bgra;
 	boolean premultiplied = h3_hud_parts_premultiplied();
 	short k;
-	long x, y;
+	int32_t x, y;
 
 	for (k = 0; k < WAYPOINT_SHEETS; k++)
 	{
@@ -576,7 +576,7 @@ static boolean h3w_view_place(real_point3d const *point, float *nx, float *ny)
 
 static float h3w_distance(short local_player_index, real_point3d const *point)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	real_point3d camera;
 	float dx, dy, dz;
@@ -623,7 +623,7 @@ static boolean h3w_active(void)
 static void h3w_name_draw(wchar_t const *name, float x, float y, float height, float const *rgb, float alpha)
 {
 	wchar_t text[16];
-	long count = 0;
+	int32_t count = 0;
 	float scale = h3_font_ready() && h3_font_ascent(1) > 0 ? height / (float)h3_font_ascent(1) : h3_hud_parts_scale();
 	pixel32 color = h3_hud_parts_color(rgb, alpha, FALSE);
 
@@ -645,7 +645,7 @@ static void h3w_name_draw(wchar_t const *name, float x, float y, float height, f
 	else
 	{
 		char narrow[16];
-		long k;
+		int32_t k;
 
 		for (k = 0; k <= count; k++)
 			narrow[k] = text[k] < 128 ? (char)text[k] : '?';
@@ -657,7 +657,7 @@ static void h3w_name_draw(wchar_t const *name, float x, float y, float height, f
 	}
 }
 
-static boolean h3w_team_present(long team_index)
+static boolean h3w_team_present(int32_t team_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -675,14 +675,14 @@ static boolean h3w_team_present(long team_index)
 
 /* (game_engine_render_nav_points) a game's goal drawn as Halo 3's
 waypoint: TRUE when drawn here (this engine's arrow is not drawn then) */
-int h3_hud_waypoints_goal(short local_player_index, long player_index, long goal_index, real_point3d const *position, short nav_index,
-	short team_index, long goal_player_index, short render_type)
+int h3_hud_waypoints_goal(short local_player_index, int32_t player_index, int32_t goal_index, real_point3d const *position, short nav_index,
+	short team_index, int32_t goal_player_index, short render_type)
 {
 	struct player_datum *viewer;
 	short marker = _marker_target;
 	float const *rgb;
 	float x, y, distance, scale, t;
-	long tint;
+	int32_t tint;
 	char const *engine_name;
 
 	(void)render_type;
@@ -794,7 +794,7 @@ int h3_hud_waypoints_goal(short local_player_index, long player_index, long goal
 
 			x = 0.5f * wide * (1.0f + nx), y = 0.5f * high * (1.0f + ny);
 			if (marker == _marker_territory && goal_index >= 0)
-				index = number_sprites[goal_index % (long)NUMBEROF(number_sprites)];
+				index = number_sprites[goal_index % (int32_t)NUMBEROF(number_sprites)];
 			icon = h3w_sprite_high(sequence, index, scale);
 			h3w_sprite_draw(_marker_chevron, x, y - 0.5f * chevron, scale, rgb, 1.0f);
 			/* (the icon's foot a third of the way down the chevron: the sprites
@@ -816,7 +816,7 @@ int h3_hud_waypoints_goal(short local_player_index, long player_index, long goal
 		}
 	}
 	if (h3w_log_on() && (game_time_get() % 30) == 0)
-		platform_log("h3 waypoints: goal %ld %s at %.0f %.0f, %.1f away, scale %.2f", goal_index, marker_sprites[marker].name, x, y,
+		platform_log("h3 waypoints: goal %d %s at %.0f %.0f, %.1f away, scale %.2f", goal_index, marker_sprites[marker].name, x, y,
 			distance, scale);
 	return TRUE;
 }
@@ -876,7 +876,7 @@ int h3_hud_waypoints_players_drawn(void)
 each one's head in the colour of what he is doing, his name over it */
 void h3_hud_waypoints_players(short local_player_index)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 	struct player_datum *own, *player;
 	struct data_iterator iterator;
 
@@ -900,7 +900,7 @@ void h3_hud_waypoints_players(short local_player_index)
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long unit_index = *(volatile long *)&player->unit_index;
+		int32_t unit_index = *(volatile int32_t *)&player->unit_index;
 		struct unit_datum *unit;
 		real_point3d head;
 		float x, y;
@@ -927,11 +927,11 @@ void h3_hud_waypoints_players(short local_player_index)
 		{
 			/* (firing: from his first shot, a couple of updates after the
 			trigger, until about a second after his last) */
-			long slot = iterator.datum_index & 0xFFFF;
+			int32_t slot = iterator.datum_index & 0xFFFF;
 
-			if (slot >= 0 && slot < (long)NUMBEROF(h3w.fired))
+			if (slot >= 0 && slot < (int32_t)NUMBEROF(h3w.fired))
 			{
-				long now = game_time_get();
+				int32_t now = game_time_get();
 
 				if (unit->unit.primary_trigger > 0.0f)
 				{
@@ -960,6 +960,6 @@ void h3_hud_waypoints_players(short local_player_index)
 			h3w_name_draw(player->name, x, y - high - 9.0f * scale * unit_size, 18.75f * scale * unit_size, h3w_color(_navpoint_color_normal), 1.0f);
 		}
 		if (h3w_log_on() && (game_time_get() % 30) == 0)
-			platform_log("h3 waypoints: teammate %ld at %.0f %.0f, colour %d", iterator.datum_index, x, y, (int)state);
+			platform_log("h3 waypoints: teammate %d at %.0f %.0f, colour %d", iterator.datum_index, x, y, (int)state);
 	}
 }

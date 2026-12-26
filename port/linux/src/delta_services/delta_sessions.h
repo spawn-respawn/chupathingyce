@@ -58,7 +58,7 @@ struct delta_session
 	int locked;
 	/* a native core's own numbers (Halo 2: playlist, skill, ...), kept as
 	they are */
-	long attributes[DELTA_SESSION_ATTRIBUTES];
+	int32_t attributes[DELTA_SESSION_ATTRIBUTES];
 };
 
 /* the join link of an invite ("halo://join/<invite>"): its length, -1 for

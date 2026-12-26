@@ -15,7 +15,7 @@ game state load - a checkpoint revert, a core load (saved games/game_state.c's
 after-load procs call h3_spec_game_state_loaded): these rules' own tables
 (weapons, semi-automatic pace, grenade fuses, AI rule state) are outside the
 saved game and are forgotten when it changes */
-unsigned long h3_spec_load_epoch(void);
+uint32_t h3_spec_load_epoch(void);
 /* HALO_H3_SPEC_ROUND9=0: every later change to the weapons
 undone - the earlier rules (with HALO_H3_SPEC_DAMAGE_TABLE=0, their
 default, its game exactly): the armor class from the general armor only,
@@ -29,11 +29,11 @@ void h3_spec_game_state_loaded(void);
 boolean h3_spec_multiplayer(void);
 boolean h3_spec_explosions(void);
 /* the damage effect stops at the shield: no spill-over into the body */
-boolean h3_spec_damage_stops_at_shield(long definition_index);
+boolean h3_spec_damage_stops_at_shield(int32_t definition_index);
 /* the point of the object an explosion's distance is measured to */
-real h3_spec_explosion_capsule(long object_index, real_point3d const *epicenter, real_point3d *point);
+real h3_spec_explosion_capsule(int32_t object_index, real_point3d const *epicenter, real_point3d *point);
 /* an explosion's multiplier on an object whose body surface is this near (the spike zone), 1 none */
-real h3_spec_explosion_spike_object(long object_index, long definition_index, real distance);
+real h3_spec_explosion_spike_object(int32_t object_index, int32_t definition_index, real distance);
 void h3_spec_explosion_spike_done(void);
 /* no falling damage */
 boolean h3_spec_no_falling_damage(void);

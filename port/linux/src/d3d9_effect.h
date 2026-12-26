@@ -3,7 +3,7 @@ D3D9_EFFECT.H
 
 Direct3D 9 effects (compiled "fx_2_0" binaries, as fxc and D3DX make them)
 read and turned into GLSL, for OpenSauce's post-processing shaders
-(port/linux/game/opensauce_postprocess.c), which keep them in their tags
+(games/halo/compatibility/opensauce_postprocess.c), which keep them in their tags
 compiled: the effect's parameters, its techniques and passes with each
 pass's vertex and pixel shader, the samplers' states, and each shader's
 constant table and preshader. A shader's tokens (vs_1_1 to vs_3_0, ps_2_0 to
@@ -94,24 +94,24 @@ struct d3d9_constant
 struct d3d9_preshader
 {
 	struct d3d9_constant *inputs;
-	unsigned long input_count;
+	uint32_t input_count;
 	double *literals;
-	unsigned long literal_count;
+	uint32_t literal_count;
 	const uint32_t *code;
-	unsigned long code_size;
+	uint32_t code_size;
 	/* registers its temporaries and inputs take, in components */
-	unsigned long temporary_components, input_components;
+	uint32_t temporary_components, input_components;
 };
 
 struct d3d9_shader
 {
 	/* the tokens, from the version token to the end token */
 	const uint32_t *tokens;
-	unsigned long token_count;
+	uint32_t token_count;
 	int pixel;
 	int major, minor;
 	struct d3d9_constant *constants;
-	unsigned long constant_count;
+	uint32_t constant_count;
 	struct d3d9_preshader preshader;
 	int has_preshader;
 };
@@ -120,38 +120,38 @@ struct d3d9_parameter
 {
 	char name[D3D9_EFFECT_NAME_SIZE];
 	char semantic[D3D9_EFFECT_NAME_SIZE];
-	unsigned long type, klass, rows, columns, elements;
+	uint32_t type, klass, rows, columns, elements;
 	/* its default value, in 32-bit words (floats, ints or bools) */
 	const uint32_t *defaults;
-	unsigned long default_count;
+	uint32_t default_count;
 	/* a sampler's: the texture parameter its Texture state names (-1 for
 	none) and its states (D3D9_SAMPLER_STATE_UNSET where it sets none) */
-	long texture;
-	unsigned long sampler_states[NUMBER_OF_D3D9_SAMPLER_STATES];
+	int32_t texture;
+	uint32_t sampler_states[NUMBER_OF_D3D9_SAMPLER_STATES];
 };
 
 struct d3d9_pass
 {
 	char name[D3D9_EFFECT_NAME_SIZE];
 	/* the shaders' indices (-1 for none) */
-	long vertex_shader, pixel_shader;
+	int32_t vertex_shader, pixel_shader;
 };
 
 struct d3d9_technique
 {
 	char name[D3D9_EFFECT_NAME_SIZE];
 	struct d3d9_pass *passes;
-	unsigned long pass_count;
+	uint32_t pass_count;
 };
 
 struct d3d9_effect
 {
 	struct d3d9_parameter *parameters;
-	unsigned long parameter_count;
+	uint32_t parameter_count;
 	struct d3d9_technique *techniques;
-	unsigned long technique_count;
+	uint32_t technique_count;
 	struct d3d9_shader *shaders;
-	unsigned long shader_count;
+	uint32_t shader_count;
 };
 
 /* what a translation needs to know of the other stage */
@@ -159,7 +159,7 @@ struct d3d9_glsl_varyings
 {
 	/* the varyings' names ("TEXCOORD0", "COLOR1"), as many as count */
 	char names[16][24];
-	unsigned long count;
+	uint32_t count;
 };
 
 /* ---------- prototypes */
@@ -167,15 +167,15 @@ struct d3d9_glsl_varyings
 /* an effect read from its binary (kept by the caller while the effect is
 used: the shaders point into it); 0 if it is not one this reads, with why
 in error */
-int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *effect, char *error,
+int d3d9_effect_read(const void *data, uint32_t size, struct d3d9_effect *effect, char *error,
 	size_t error_size);
 void d3d9_effect_dispose(struct d3d9_effect *effect);
 
 /* a parameter's index by name or semantic (case not minded for the
 semantic, as D3DX doesn't), -1 if it has none */
-long d3d9_effect_parameter_find(const struct d3d9_effect *effect, const char *name);
-long d3d9_effect_parameter_by_semantic(const struct d3d9_effect *effect, const char *semantic);
-long d3d9_effect_technique_find(const struct d3d9_effect *effect, const char *name);
+int32_t d3d9_effect_parameter_find(const struct d3d9_effect *effect, const char *name);
+int32_t d3d9_effect_parameter_by_semantic(const struct d3d9_effect *effect, const char *semantic);
+int32_t d3d9_effect_technique_find(const struct d3d9_effect *effect, const char *name);
 
 /* GLSL for a shader, without the version line: the float constants are
 "uniform vec4 vc[n]" (n in *float_count; "pc" in a pixel shader), the
@@ -189,7 +189,7 @@ rasterizer puts its pixel centers by: 1 / width, 1 / height, and 1 or -1
 as y is turned over). A pixel shader lists its inputs in inputs. NULL if
 it does not translate, with why in error. The caller frees it. */
 char *d3d9_shader_glsl(const struct d3d9_shader *shader, const struct d3d9_glsl_varyings *want,
-	struct d3d9_glsl_varyings *inputs, unsigned long *float_count, unsigned char sampler_kinds[D3D9_SHADER_SAMPLERS],
+	struct d3d9_glsl_varyings *inputs, uint32_t *float_count, unsigned char sampler_kinds[D3D9_SHADER_SAMPLERS],
 	char *error, size_t error_size);
 
 /* a preshader run: inputs are its input registers (input_components

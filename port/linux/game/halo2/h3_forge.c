@@ -18,7 +18,7 @@ static struct
 	char map[64];
 	float budget;
 	struct h3_forge_entry entries[H3_FORGE_MAXIMUM_ENTRIES];
-	long count;
+	int32_t count;
 } h3_forge;
 
 void h3_forge_clear(void)
@@ -48,8 +48,8 @@ void h3_forge_add(
 void h3_forge_end(void)
 {
 	static char const *const words[NUMBER_OF_H3_FORGE_PALETTES] = { "vehicles", "weapons", "equipment", "scenery", "teleporters" };
-	long counts[NUMBER_OF_H3_FORGE_PALETTES] = { 0 }, made[NUMBER_OF_H3_FORGE_PALETTES] = { 0 };
-	long i;
+	int32_t counts[NUMBER_OF_H3_FORGE_PALETTES] = { 0 }, made[NUMBER_OF_H3_FORGE_PALETTES] = { 0 };
+	int32_t i;
 
 	for (i = 0; i < h3_forge.count; i++)
 	{
@@ -63,8 +63,8 @@ void h3_forge_end(void)
 		else
 			platform_log("h3 forge: %s's %s %s (%s) is not made: not offered", h3_forge.map, words[e->palette], e->display, e->path);
 	}
-	platform_log("h3 forge: %s's Map Variant palettes: budget %.0f; vehicles %ld of %ld made, weapons %ld of %ld, equipment %ld "
-		"of %ld, scenery %ld of %ld, teleporters %ld of %ld", h3_forge.map, h3_forge.budget, made[0], counts[0], made[1],
+	platform_log("h3 forge: %s's Map Variant palettes: budget %.0f; vehicles %d of %d made, weapons %d of %d, equipment %d "
+		"of %d, scenery %d of %d, teleporters %d of %d", h3_forge.map, h3_forge.budget, made[0], counts[0], made[1],
 		counts[1], made[2], counts[2], made[3], counts[3], made[4], counts[4]);
 }
 
@@ -78,13 +78,13 @@ float h3_forge_budget(void)
 	return h3_forge.budget;
 }
 
-long h3_forge_count(void)
+int32_t h3_forge_count(void)
 {
 	return h3_forge.count;
 }
 
 struct h3_forge_entry const *h3_forge_get(
-	long index)
+	int32_t index)
 {
 	return index >= 0 && index < h3_forge.count ? &h3_forge.entries[index] : NULL;
 }

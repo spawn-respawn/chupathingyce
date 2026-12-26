@@ -38,9 +38,9 @@ symbols in this file:
 
 /* ---------- public code */
 
-long factorial(short value)
+int32_t factorial(short value)
 {
-	long result = 0;
+	int32_t result = 0;
 	short factor;
 
 	if (value >= 0)
@@ -55,11 +55,11 @@ long factorial(short value)
 	return result;
 }
 
-long permutations(
+int32_t permutations(
 	short count,
 	short selection_count)
 {
-	long result = 0;
+	int32_t result = 0;
 
 	if (count >= selection_count && selection_count >= 0)
 	{
@@ -75,11 +75,11 @@ long permutations(
 	return result;
 }
 
-long combinations(
+int32_t combinations(
 	short count,
 	short selection_count)
 {
-	long result = 0;
+	int32_t result = 0;
 	short divisor;
 
 	if (count >= selection_count && selection_count >= 0)

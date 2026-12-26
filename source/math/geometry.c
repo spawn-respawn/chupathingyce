@@ -188,6 +188,7 @@ symbols in this file:
 #include "real_math.h"
 
 #include "geometry.h"
+#include "math/convex_clip.h"
 
 /* ---------- constants */
 
@@ -511,7 +512,7 @@ static short get_edge_vertex(
 	else
 	{
 		short *edge_vertex_index = vertex_subdivision_indices + va*MAXIMUM_GEOSPHERE_PRIMITIVE_VERTEX_COUNT + vb;
-		long offset;
+		int32_t offset;
 
 		if (*edge_vertex_index == NONE)
 		{
@@ -624,7 +625,7 @@ void build_torus(
 
 			if (ring_index == ring_segment_count)
 			{
-				long wrapped_index = (cylinder_segment_count + 1)*ring_segment_count;
+				int32_t wrapped_index = (cylinder_segment_count + 1)*ring_segment_count;
 
 				*points = points[-wrapped_index];
 				texture_uvs->x = texture_uvs[-wrapped_index].x;
@@ -819,12 +820,12 @@ boolean convex_hull2d_verify(
 
 	for (index = 0; index < index_count; index++)
 	{
-		long previous_index = index - 1 >= 0 ? index - 1 : index_count - 1;
+		int32_t previous_index = index - 1 >= 0 ? index - 1 : index_count - 1;
 		real_point2d const *previous = point_base + index_base[previous_index];
 		real_point2d const *current = point_base + index_base[index];
 		real_vector2d edge_previous;
 		real_vector2d edge_next;
-		long next_index;
+		int32_t next_index;
 		real_point2d const *next;
 
 		next_index = index + 1 < index_count ? index + 1 : 0;
@@ -857,7 +858,7 @@ boolean convex_hull2d_test_circle(
 
 	for (index = 0; index < count; index++)
 	{
-		long next_index = index + 1 < count ? index + 1 : 0;
+		int32_t next_index = index + 1 < count ? index + 1 : 0;
 		real_vector2d edge;
 		real_vector2d offset;
 		real edge_length_squared;
@@ -896,7 +897,7 @@ boolean convex_hull2d_test_point(
 	for (index = 0; index < count; index++)
 	{
 		real_point2d const *current = point_base + index;
-		long next_index = index + 1 < count ? index + 1 : 0;
+		int32_t next_index = index + 1 < count ? index + 1 : 0;
 		real_point2d const *next = point_base + next_index;
 		real_vector2d edge;
 		real_vector2d offset;
@@ -930,7 +931,7 @@ boolean convex_hull2d_test_point_indexed(
 	for (index = 0; index < count; index++)
 	{
 		real_point2d const *current = point_base + index_base[index];
-		long next_index = index + 1 < count ? index + 1 : 0;
+		int32_t next_index = index + 1 < count ? index + 1 : 0;
 		real_point2d const *next = point_base + index_base[next_index];
 		real_vector2d edge;
 		real_vector2d offset;
@@ -958,7 +959,7 @@ real convex_hull2d_area(
 	area = 0.f;
 	if (count > 2)
 	{
-		long remaining;
+		int32_t remaining;
 		real_point2d const *vertex = vertices + 1;
 		remaining = (unsigned short)(count - 2);
 		do
@@ -1011,7 +1012,7 @@ boolean convex_hull2d_test_vector(
 	{
 		do
 		{
-			long next_index = index + 1 < count ? index + 1 : 0;
+			int32_t next_index = index + 1 < count ? index + 1 : 0;
 			real_vector2d edge;
 			real_vector2d offset;
 			real denominator;
@@ -1138,14 +1139,14 @@ short convex_polygon2d_clip_to_plane(
 	real_plane2d const *plane,
 	short maximum_count,
 	real_point2d *result,
-	unsigned long *clip_flags,
+	uint32_t *clip_flags,
 	boolean *clipped,
 	real epsilon)
 {
 	real_point2d storage[CLIP_BUFFER_SIZE];
 	boolean any_in_front = FALSE;
 	boolean any_behind = FALSE;
-	unsigned long result_clip_flags = 0;
+	uint32_t result_clip_flags = 0;
 	short result_count = 0;
 	real_point2d const *previous_point;
 	boolean previous_in_front;
@@ -1315,140 +1316,21 @@ short convex_polygon3d_clip_to_plane(
 	real epsilon,
 	boolean keep_coplanar)
 {
-	real_point3d storage[CLIP_BUFFER_SIZE];
-	boolean any_in_front = FALSE;
-	boolean any_behind = FALSE;
-	short result_count = 0;
-	real_point3d const *previous_point;
-	boolean previous_in_front;
-	short point_index;
+	struct chupa_clip_plane3 clip_plane = {plane->n.i, plane->n.j, plane->n.k, plane->d};
+	bool did_clip;
+	int result_count;
 
-	match_assert(
-		"c:\\halo\\SOURCE\\math\\geometry.c",
-		1493,
-		count>=NUMBER_OF_VERTICES_PER_TRIANGLE);
+	_Static_assert(sizeof(real_point3d) == 3 * sizeof(float), "packed XYZ points");
+	_Static_assert(offsetof(real_point3d, y) == sizeof(float), "packed Y");
+	_Static_assert(offsetof(real_point3d, z) == 2 * sizeof(float), "packed Z");
+	_Static_assert(CHUPA_CLIP_NO_SPACE == NONE, "Halo clipper error code");
+	match_assert("c:\\halo\\SOURCE\\math\\geometry.c", 1493, count>=NUMBER_OF_VERTICES_PER_TRIANGLE);
 
+	result_count = chupa_convex_clip3(points, count, clip_plane, result, maximum_count, epsilon,
+		keep_coplanar != FALSE, clipped ? &did_clip : NULL);
 	if (clipped)
-	{
-		*clipped = FALSE;
-	}
-
-	if (points == result)
-	{
-		match_assert("c:\\halo\\SOURCE\\math\\geometry.c", 1500, count<=CLIP_BUFFER_SIZE);
-		csmemcpy(storage, points, sizeof(real_point3d)*count);
-		points = storage;
-	}
-
-	previous_point = points + count - 1;
-	previous_in_front = plane3d_distance_to_point(plane, previous_point) >= 0.f;
-
-	for (point_index = 0; point_index < count; point_index++)
-	{
-		real_point3d const *point = points + point_index;
-		real distance = plane3d_distance_to_point(plane, point);
-		boolean in_front = distance >= 0.f;
-
-		if (distance > epsilon)
-		{
-			any_in_front = TRUE;
-		}
-		else if (distance < -epsilon)
-		{
-			any_behind = TRUE;
-		}
-
-		if (in_front != previous_in_front)
-		{
-			real_vector3d vector;
-			real scale;
-
-			if (result_count == maximum_count)
-			{
-				result_count = NONE;
-				break;
-			}
-
-			if (clipped)
-			{
-				*clipped = TRUE;
-			}
-
-			vector_from_points3d(point, previous_point, &vector);
-			scale = PIN(vector_intersect_plane3d(point, &vector, plane), 0.f, 1.f);
-			result[result_count].x = vector.i*scale + point->x;
-			result[result_count].y = vector.j*scale + point->y;
-			result[result_count].z = vector.k*scale + point->z;
-			result_count++;
-
-			if (result_count != 1 &&
-				((fabs(result[result_count - 1].x - result[0].x) < epsilon &&
-					fabs(result[result_count - 1].y - result[0].y) < epsilon &&
-					fabs(result[result_count - 1].z - result[0].z) < epsilon) ||
-				(fabs(result[result_count - 1].x - result[result_count - 2].x) < epsilon &&
-					fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon &&
-					fabs(result[result_count - 1].z - result[result_count - 2].z) < epsilon)))
-			{
-				result_count--;
-			}
-		}
-
-		if (in_front)
-		{
-			if (result_count >= maximum_count)
-			{
-				result_count = NONE;
-				break;
-			}
-
-			result[result_count] = *point;
-			result_count++;
-
-			if (result_count != 1 &&
-				((fabs(result[result_count - 1].x - result[0].x) < epsilon &&
-					fabs(result[result_count - 1].y - result[0].y) < epsilon &&
-					fabs(result[result_count - 1].z - result[0].z) < epsilon) ||
-				(fabs(result[result_count - 1].x - result[result_count - 2].x) < epsilon &&
-					fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon &&
-					fabs(result[result_count - 1].z - result[result_count - 2].z) < epsilon)))
-			{
-				result_count--;
-			}
-		}
-
-		previous_point = point;
-		previous_in_front = in_front;
-	}
-
-	if (result_count == NONE)
-	{
-		match_assert("c:\\halo\\SOURCE\\math\\geometry.c", 1591, count>=0 && count<=maximum_count);
-		csmemcpy(result, points, sizeof(real_point3d)*count);
-	}
-	else
-	{
-		if (result_count < 3)
-		{
-			result_count = 0;
-		}
-
-		if (!any_in_front)
-		{
-			if (any_behind || !keep_coplanar)
-			{
-				return 0;
-			}
-		}
-
-		if (!any_behind)
-		{
-			match_assert("c:\\halo\\SOURCE\\math\\geometry.c", 1584, count>=0 && count<=maximum_count);
-			csmemcpy(result, points, sizeof(real_point3d)*count);
-			result_count = count;
-		}
-	}
-
-	return result_count;
+		*clipped = did_clip ? TRUE : FALSE;
+	return (short)result_count;
 }
 
 boolean convex_polygon3d_verify(

@@ -34,16 +34,16 @@ enum
 };
 
 /* reads length bytes at offset into out: 1, else 0 */
-typedef int (*ce_map_read_function)(void *context, unsigned long offset, void *out, unsigned long length);
+typedef int (*ce_map_read_function)(void *context, uint32_t offset, void *out, uint32_t length);
 
 /* the map's checksum (a Custom Edition cache file, engine 609, of size
 bytes): its kind (CE_MAP_CHECKSUM_NONE when it is not one) */
-int ce_map_checksum(ce_map_read_function read, void *context, unsigned long size, unsigned int *checksum);
+int ce_map_checksum(ce_map_read_function read, void *context, uint32_t size, unsigned int *checksum);
 /* the same from memory */
-int ce_map_checksum_memory(const unsigned char *data, unsigned long size, unsigned int *checksum);
+int ce_map_checksum_memory(const unsigned char *data, uint32_t size, unsigned int *checksum);
 /* the same from a file */
 int ce_map_checksum_file(const char *path, unsigned int *checksum);
 /* a CRC32 (zlib's) continued over more bytes, from 0 */
-unsigned int ce_map_crc32(unsigned int crc, const unsigned char *data, unsigned long length);
+unsigned int ce_map_crc32(unsigned int crc, const unsigned char *data, uint32_t length);
 
 #endif

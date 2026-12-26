@@ -18,7 +18,7 @@ enum
 	TITLE_PROFILE_LINE = 256
 };
 
-static boolean title_profile_path(long player_profile_index, char *path, size_t size)
+static boolean title_profile_path(int32_t player_profile_index, char *path, size_t size)
 {
 	char directory[256];
 	size_t length;
@@ -35,11 +35,11 @@ static boolean title_profile_path(long player_profile_index, char *path, size_t 
 }
 
 /* the file's lines read (their count; 0 with no file) */
-static long title_profile_read(long player_profile_index, char lines[TITLE_PROFILE_LINES][TITLE_PROFILE_LINE])
+static int32_t title_profile_read(int32_t player_profile_index, char lines[TITLE_PROFILE_LINES][TITLE_PROFILE_LINE])
 {
 	char path[300];
 	FILE *file;
-	long count = 0;
+	int32_t count = 0;
 
 	if (!title_profile_path(player_profile_index, path, sizeof(path)) || !(file = fopen(path, "rb")))
 		return 0;
@@ -67,10 +67,10 @@ static char const *title_profile_match(char const *line, int title, char const *
 	return !strncmp(line, prefix, length) ? line + length : NULL;
 }
 
-boolean title_profile_get(long player_profile_index, int title, char const *field, char *value, size_t size)
+boolean title_profile_get(int32_t player_profile_index, int title, char const *field, char *value, size_t size)
 {
 	static char lines[TITLE_PROFILE_LINES][TITLE_PROFILE_LINE];
-	long count = title_profile_read(player_profile_index, lines), k;
+	int32_t count = title_profile_read(player_profile_index, lines), k;
 
 	for (k = 0; k < count; k++)
 	{
@@ -85,10 +85,10 @@ boolean title_profile_get(long player_profile_index, int title, char const *fiel
 	return FALSE;
 }
 
-boolean title_profile_exists(long player_profile_index, int title)
+boolean title_profile_exists(int32_t player_profile_index, int title)
 {
 	static char lines[TITLE_PROFILE_LINES][TITLE_PROFILE_LINE];
-	long count = title_profile_read(player_profile_index, lines), k;
+	int32_t count = title_profile_read(player_profile_index, lines), k;
 	char prefix[16];
 
 	snprintf(prefix, sizeof(prefix), "%d ", title);
@@ -101,7 +101,7 @@ boolean title_profile_exists(long player_profile_index, int title)
 }
 
 /* (the profile's name, as plain text: what the game's own profile is called) */
-static void title_profile_name(long player_profile_index, char *name, size_t size)
+static void title_profile_name(int32_t player_profile_index, char *name, size_t size)
 {
 	struct player_profile profile;
 	size_t k;
@@ -114,7 +114,7 @@ static void title_profile_name(long player_profile_index, char *name, size_t siz
 	name[k] = 0;
 }
 
-boolean title_profile_name_get(long player_profile_index, int title, char *name, size_t size)
+boolean title_profile_name_get(int32_t player_profile_index, int title, char *name, size_t size)
 {
 	name[0] = 0;
 	if (player_profile_index == NONE)
@@ -125,11 +125,11 @@ boolean title_profile_name_get(long player_profile_index, int title, char *name,
 	return name[0] != 0;
 }
 
-boolean title_profile_set(long player_profile_index, int title, char const *field, char const *value)
+boolean title_profile_set(int32_t player_profile_index, int title, char const *field, char const *value)
 {
 	static char lines[TITLE_PROFILE_LINES][TITLE_PROFILE_LINE];
 	char path[300];
-	long count, k;
+	int32_t count, k;
 	boolean replaced = FALSE, named = FALSE;
 	FILE *file;
 

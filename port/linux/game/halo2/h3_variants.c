@@ -75,7 +75,7 @@ enum
 
 /* each type's variants: the element's size and where its score to win is
 (NONE: it has none) */
-static struct { char const *name; unsigned long size; long score; } const h3v_types[NUMBER_OF_H3_VARIANT_TYPES] =
+static struct { char const *name; uint32_t size; int32_t score; } const h3v_types[NUMBER_OF_H3_VARIANT_TYPES] =
 {
 	{ "slayer", 0x50, 0x3A }, { "oddball", 0x50, 0x3E }, { "ctf", 0x50, 0x46 }, { "assault", 0x58, 0x44 },
 	{ "infection", 0x5C, NONE }, { "king", 0x4C, 0x3C }, { "territories", 0x4C, NONE }, { "juggernaut", 0x54, 0x44 },
@@ -99,14 +99,14 @@ static short const h3v_hill_seconds[] = { 0, 10, 15, 30, 60, 120, 180, 240, 300 
 static struct
 {
 	boolean loaded;
-	long variant_count;
+	int32_t variant_count;
 	struct h3_variant_settings variants[H3V_MAXIMUM_VARIANTS];
-	long trait_count;
+	int32_t trait_count;
 	struct h3_variant_traits traits[H3V_MAXIMUM_TRAITS];
-	long weapon_count;
+	int32_t weapon_count;
 	struct { char name[H3_VARIANT_NAME_SIZE]; char path[H3V_PATH_SIZE]; } weapons[H3V_MAXIMUM_WEAPONS];
-	long weapon_set_count;
-	struct { char name[H3_VARIANT_NAME_SIZE]; long count, emptied; } weapon_sets[H3V_MAXIMUM_WEAPON_SETS];
+	int32_t weapon_set_count;
+	struct { char name[H3_VARIANT_NAME_SIZE]; int32_t count, emptied; } weapon_sets[H3V_MAXIMUM_WEAPON_SETS];
 } h3v;
 
 /* ---------- private code */
@@ -120,7 +120,7 @@ static boolean h3v_log(void)
 	return log > 0;
 }
 
-static unsigned h3v_byte(struct h3_cache *cache, unsigned long address)
+static unsigned h3v_byte(struct h3_cache *cache, uint32_t address)
 {
 	unsigned char value = 0;
 
@@ -128,17 +128,17 @@ static unsigned h3v_byte(struct h3_cache *cache, unsigned long address)
 	return value;
 }
 
-static void h3v_string(struct h3_cache *cache, unsigned long address, char *out)
+static void h3v_string(struct h3_cache *cache, uint32_t address, char *out)
 {
-	unsigned long id = h3_cache_read32(cache, address);
+	uint32_t id = h3_cache_read32(cache, address);
 
 	snprintf(out, H3_VARIANT_NAME_SIZE, "%s", id ? h3_cache_string(cache, id) : "");
 }
 
 /* a list of one element at address: its element (FALSE: none) */
-static boolean h3v_single(struct h3_cache *cache, unsigned long address, unsigned long size, unsigned long *element)
+static boolean h3v_single(struct h3_cache *cache, uint32_t address, uint32_t size, uint32_t *element)
 {
-	long count;
+	int32_t count;
 
 	return h3_cache_block(cache, address, size, &count, element) && count >= 1;
 }
@@ -149,9 +149,9 @@ static short h3v_switch(unsigned value, unsigned yes)
 	return value == 0 || value > 2 ? (short)NONE : (short)(value == yes);
 }
 
-static void h3v_traits_read(struct h3_cache *cache, unsigned long at, struct h3_variant_traits *traits)
+static void h3v_traits_read(struct h3_cache *cache, uint32_t at, struct h3_variant_traits *traits)
 {
-	unsigned long part;
+	uint32_t part;
 
 	memset(traits, 0, sizeof(*traits));
 	h3v_string(cache, at, traits->name);
@@ -198,10 +198,10 @@ static void h3v_traits_read(struct h3_cache *cache, unsigned long at, struct h3_
 		traits->secondary_weapon[0] = 0;
 }
 
-static void h3v_variant_read(struct h3_cache *cache, unsigned long at, short type, struct h3_variant_settings *variant)
+static void h3v_variant_read(struct h3_cache *cache, uint32_t at, short type, struct h3_variant_settings *variant)
 {
 	char name[H3_VARIANT_NAME_SIZE];
-	unsigned long part;
+	uint32_t part;
 
 	memset(variant, 0, sizeof(*variant));
 	h3v_string(cache, at, name);
@@ -233,7 +233,7 @@ static void h3v_variant_read(struct h3_cache *cache, unsigned long at, short typ
 		variant->friendly_fire = (h3_cache_read32(cache, part) & 8) != 0;
 	if (h3v_single(cache, at + 0x2C, 0x20, &part))
 	{
-		unsigned long flags = h3_cache_read32(cache, part);
+		uint32_t flags = h3_cache_read32(cache, part);
 
 		variant->grenades_on_map = (flags & 1) != 0;
 		variant->indestructible_vehicles = (flags & 2) != 0;
@@ -242,7 +242,7 @@ static void h3v_variant_read(struct h3_cache *cache, unsigned long at, short typ
 		h3v_string(cache, part + 0xC, variant->vehicle_set);
 	}
 	if (h3v_types[type].score != NONE)
-		variant->score_to_win = h3_cache_read16(cache, at + (unsigned long)h3v_types[type].score);
+		variant->score_to_win = h3_cache_read16(cache, at + (uint32_t)h3v_types[type].score);
 	switch (type)
 	{
 	case _h3_variant_slayer:
@@ -265,9 +265,9 @@ static void h3v_variant_read(struct h3_cache *cache, unsigned long at, short typ
 
 void h3_variants_level_read(struct h3_cache *cache)
 {
-	long globals = cache ? h3_cache_find_tag(cache, 'mulg', NULL) : NONE, settings, count, k;
+	int32_t globals = cache ? h3_cache_find_tag(cache, 'mulg', NULL) : NONE, settings, count, k;
 	struct h3_cache_tag tag;
-	unsigned long universal, list;
+	uint32_t universal, list;
 	short type;
 
 	memset(&h3v, 0, sizeof(h3v));
@@ -277,9 +277,9 @@ void h3_variants_level_read(struct h3_cache *cache)
 	{
 		for (k = 0; k < count && h3v.weapon_count < H3V_MAXIMUM_WEAPONS; k++)
 		{
-			long weapon = h3_cache_reference(cache, list + 0x18 * (unsigned long)k + 8);
+			int32_t weapon = h3_cache_reference(cache, list + 0x18 * (uint32_t)k + 8);
 
-			h3v_string(cache, list + 0x18 * (unsigned long)k, h3v.weapons[h3v.weapon_count].name);
+			h3v_string(cache, list + 0x18 * (uint32_t)k, h3v.weapons[h3v.weapon_count].name);
 			snprintf(h3v.weapons[h3v.weapon_count].path, H3V_PATH_SIZE, "%s", weapon != NONE ? h3_cache_tag_name(cache, weapon) : "");
 			if (h3v.weapons[h3v.weapon_count].name[0])
 				h3v.weapon_count++;
@@ -289,24 +289,24 @@ void h3_variants_level_read(struct h3_cache *cache)
 	{
 		for (k = 0; k < count && h3v.weapon_set_count < H3V_MAXIMUM_WEAPON_SETS; k++)
 		{
-			unsigned long entries;
-			long entry_count, e;
+			uint32_t entries;
+			int32_t entry_count, e;
 
-			h3v_string(cache, list + 0x10 * (unsigned long)k, h3v.weapon_sets[h3v.weapon_set_count].name);
-			if (h3_cache_block(cache, list + 0x10 * (unsigned long)k + 4, 0x8, &entry_count, &entries))
+			h3v_string(cache, list + 0x10 * (uint32_t)k, h3v.weapon_sets[h3v.weapon_set_count].name);
+			if (h3_cache_block(cache, list + 0x10 * (uint32_t)k + 4, 0x8, &entry_count, &entries))
 			{
 				h3v.weapon_sets[h3v.weapon_set_count].count = entry_count;
 				for (e = 0; e < entry_count; e++)
 				{
 					char to[H3_VARIANT_NAME_SIZE];
 
-					h3v_string(cache, entries + 8 * (unsigned long)e + 4, to);
+					h3v_string(cache, entries + 8 * (uint32_t)e + 4, to);
 					if (!to[0] || !strcmp(to, "none"))
 						h3v.weapon_sets[h3v.weapon_set_count].emptied++;
 				}
 			}
 			if (h3v_log())
-				platform_log("h3 variants: weapon set %s: %ld weapons named, %ld taken off the map", h3v.weapon_sets[h3v.weapon_set_count].name,
+				platform_log("h3 variants: weapon set %s: %d weapons named, %d taken off the map", h3v.weapon_sets[h3v.weapon_set_count].name,
 					h3v.weapon_sets[h3v.weapon_set_count].count, h3v.weapon_sets[h3v.weapon_set_count].emptied);
 			h3v.weapon_set_count++;
 		}
@@ -323,7 +323,7 @@ void h3_variants_level_read(struct h3_cache *cache)
 		{
 			struct h3_variant_traits *traits = &h3v.traits[h3v.trait_count++];
 
-			h3v_traits_read(cache, list + H3V_TRAIT_SET_SIZE * (unsigned long)k, traits);
+			h3v_traits_read(cache, list + H3V_TRAIT_SET_SIZE * (uint32_t)k, traits);
 			if (h3v_log())
 				platform_log("h3 variants: traits %s: resistance %d shields %d recharge %d headshot immunity %d, damage %d grenades recharge %d "
 					"pick-up %d infinite ammo %d primary '%s' secondary '%s' grenades %d, speed %d gravity %d vehicles %d, waypoint %d",
@@ -335,13 +335,13 @@ void h3_variants_level_read(struct h3_cache *cache)
 	}
 	for (type = 0; type < NUMBER_OF_H3_VARIANT_TYPES; type++)
 	{
-		if (!h3_cache_block(cache, tag.address + H3V_VARIANTS + 0xC * (unsigned long)type, h3v_types[type].size, &count, &list))
+		if (!h3_cache_block(cache, tag.address + H3V_VARIANTS + 0xC * (uint32_t)type, h3v_types[type].size, &count, &list))
 			continue;
 		for (k = 0; k < count && h3v.variant_count < H3V_MAXIMUM_VARIANTS; k++)
 		{
 			struct h3_variant_settings *variant = &h3v.variants[h3v.variant_count++];
 
-			h3v_variant_read(cache, list + h3v_types[type].size * (unsigned long)k, type, variant);
+			h3v_variant_read(cache, list + h3v_types[type].size * (uint32_t)k, type, variant);
 			if (h3v_log())
 				platform_log("h3 variants: %s %s: %s, rounds %d of %d min (early victory %d, reset %d), lives %d team lives %d, respawn %d s "
 					"suicide +%d s betrayal +%d s growth %d s, friendly fire %d, grenades on map %d, traits '%s' weapon set '%s' vehicle set '%s', "
@@ -356,7 +356,7 @@ void h3_variants_level_read(struct h3_cache *cache)
 		}
 	}
 	h3v.loaded = h3v.variant_count > 0;
-	platform_log("h3 variants: the level's game engine settings: %ld built-in variants, %ld trait sets, %ld weapon names, %ld weapon sets",
+	platform_log("h3 variants: the level's game engine settings: %d built-in variants, %d trait sets, %d weapon names, %d weapon sets",
 		h3v.variant_count, h3v.trait_count, h3v.weapon_count, h3v.weapon_set_count);
 }
 
@@ -367,7 +367,7 @@ boolean h3_variants_loaded(void)
 
 struct h3_variant_settings const *h3_variants_find(short type, char const *name)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; name && k < h3v.variant_count; k++)
 	{
@@ -379,7 +379,7 @@ struct h3_variant_settings const *h3_variants_find(short type, char const *name)
 
 struct h3_variant_traits const *h3_variants_traits(char const *name)
 {
-	long k;
+	int32_t k;
 
 	if (!name || !name[0])
 		return NULL;
@@ -393,7 +393,7 @@ struct h3_variant_traits const *h3_variants_traits(char const *name)
 
 char const *h3_variants_weapon_path(char const *name)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; name && name[0] && k < h3v.weapon_count; k++)
 	{
@@ -405,7 +405,7 @@ char const *h3_variants_weapon_path(char const *name)
 
 boolean h3_variants_weapon_set_empties(char const *name)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; name && name[0] && k < h3v.weapon_set_count; k++)
 	{

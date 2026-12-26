@@ -1,0 +1,302 @@
+namespace chupa.halo_banks
+
+// Blood-native portable world catalog.json writer. File names and world IDs
+// are validated as JSON-safe; resource sizes and SHA-256 digests are computed
+// from the supplied bytes.
+
+// "{"assets":{"
+const T_OPEN: [u8; 23] = [123, 34, 118, 101, 114, 115, 105, 111, 110, 34, 58, 49, 44, 34, 97, 115, 115, 101, 116, 115, 34, 58, 123]
+// "":{"
+// ":{"
+const T_ASSET_LIT: [u8; 2] = [58, 123]
+// ""file":"
+const T_FILE: [u8; 7] = [34, 102, 105, 108, 101, 34, 58]
+// ","kind":""
+const T_KIND: [u8; 9] = [44, 34, 107, 105, 110, 100, 34, 58, 34]
+// ","sha256":""
+const T_SHA: [u8; 11] = [44, 34, 115, 104, 97, 50, 53, 54, 34, 58, 34]
+// ","size":"
+const T_SIZE: [u8; 8] = [44, 34, 115, 105, 122, 101, 34, 58]
+// ","shaders":["
+const T_SHADERS: [u8; 12] = [44, 34, 115, 104, 97, 100, 101, 114, 115, 34, 58, 91]
+// "null"
+const T_NULL: [u8; 4] = [110, 117, 108, 108]
+// "}"
+const T_ASSET_END: [u8; 1] = [125]
+// "},"worlds":{"
+const T_WORLDS: [u8; 12] = [125, 44, 34, 119, 111, 114, 108, 100, 115, 34, 58, 123]
+// "":[{"id":"
+// ":[{"id":"
+const T_WORLD_OBJ: [u8; 8] = [58, 91, 123, 34, 105, 100, 34, 58]
+// ","geometry":"
+const T_GEOM_FIELD: [u8; 12] = [44, 34, 103, 101, 111, 109, 101, 116, 114, 121, 34, 58]
+// ","collision":["
+const T_COLL_FIELD: [u8; 14] = [44, 34, 99, 111, 108, 108, 105, 115, 105, 111, 110, 34, 58, 91]
+// "]}]}}"
+const T_WORLD_END: [u8; 5] = [93, 125, 93, 125, 125]
+// "/section/"
+const T_SECTION: [u8; 9] = [47, 115, 101, 99, 116, 105, 111, 110, 47]
+// "/geometry"
+const T_GEOM_SUFFIX: [u8; 9] = [47, 103, 101, 111, 109, 101, 116, 114, 121]
+// "/collision/0"
+const T_COLL_SUFFIX: [u8; 12] = [47, 99, 111, 108, 108, 105, 115, 105, 111, 110, 47, 48]
+
+// "/spawns"
+const T_SPAWN_SUFFIX: [u8; 7] = [47, 115, 112, 97, 119, 110, 115]
+// "spawn"
+const T_SPAWN_KIND: [u8; 5] = [115, 112, 97, 119, 110]
+// ","spawns":"
+const T_SPAWNS_FIELD: [u8; 10] = [44, 34, 115, 112, 97, 119, 110, 115, 34, 58]
+
+// "/objects"
+const T_OBJECTS_SUFFIX: [u8; 8] = [47, 111, 98, 106, 101, 99, 116, 115]
+// "json"
+const T_OBJECTS_KIND: [u8; 4] = [106, 115, 111, 110]
+// ","objects":"
+const T_OBJECTS_FIELD: [u8; 11] = [44, 34, 111, 98, 106, 101, 99, 116, 115, 34, 58]
+// "/hulls"
+const T_HULLS_SUFFIX: [u8; 6] = [47, 104, 117, 108, 108, 115]
+// "hulls"
+const T_HULLS_KIND: [u8; 5] = [104, 117, 108, 108, 115]
+// ","hulls":"
+const T_HULLS_FIELD: [u8; 9] = [44, 34, 104, 117, 108, 108, 115, 34, 58]
+// "glb"
+const T_GLB: [u8; 3] = [103, 108, 98]
+// "cbsp"
+const T_CBSP: [u8; 4] = [99, 98, 115, 112]
+
+fn man_valid(name: [u8]) -> bool {
+    if name.len() == 0 { return false }
+    let i: u64 = 0
+    while i < name.len() {
+        let c = name[i]
+        if c <= 32 || c >= 127 || c == 34 || c == 92 { return false }
+        i += 1
+    }
+    true
+}
+
+fn man_str(mut out: [u8], pos: u64, write: bool, value: [u8]) -> u64 {
+    let p = glb_ch(mut out, pos, 34, write)
+    let p2 = glb_lit(mut out, p, value, write)
+    glb_ch(mut out, p2, 34, write)
+}
+
+fn man_id(mut out: [u8], pos: u64, write: bool, world: [u8], section: [u8],
+    suffix: [u8]) -> u64 {
+    let p = glb_ch(mut out, pos, 34, write)
+    p = glb_lit(mut out, p, world, write)
+    p = glb_lit(mut out, p, T_SECTION, write)
+    p = glb_lit(mut out, p, section, write)
+    if suffix.len() != 0 {
+        p = glb_lit(mut out, p, suffix, write)
+    }
+    glb_ch(mut out, p, 34, write)
+}
+
+fn man_hex(mut out: [u8], pos: u64, write: bool, digest: [u8; 32]) -> u64 {
+    let digits: [u8; 16] = [48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102]
+    let i: u64 = 0
+    if write {
+        while i < 32 {
+            out[pos + i * 2] = digits[(digest[i] >> 4).to_u32()]
+            out[pos + i * 2 + 1] = digits[(digest[i] & 15).to_u32()]
+            i += 1
+        }
+    }
+    pos + 64
+}
+
+fn man_asset_key(mut out: [u8], pos: u64, write: bool, world: [u8], section: [u8],
+    suffix: [u8]) -> u64 {
+    let p = man_id(mut out, pos, write, world, section, suffix)
+    glb_lit(mut out, p, T_ASSET_LIT, write)
+}
+
+fn man_u64(data: [u8], at: u64) -> u64 {
+    (word(data, at) ?? 0).to_u64() | ((word(data, at + 4) ?? 0).to_u64() << 32)
+}
+
+fn hull_blob_valid(data: [u8]) -> bool {
+    if data.len() < 16 || data[0] != 72 || data[1] != 85 || data[2] != 76 ||
+        data[3] != 76 || (word(data, 4) ?? 0) != 1 { return false }
+    let count = word(data, 8) ?? 0xffffffff
+    if count > 65535 { return false }
+    let header = 16 + count.to_u64() * 32
+    if header > data.len() { return false }
+    let cursor = header
+    let i: u32 = 0
+    while i < count {
+        let entry = 16 + i.to_u64() * 32
+        let bytes = word(data, entry + 12) ?? 0
+        let offset = man_u64(data, entry + 16)
+        if bytes < 44 || offset != cursor || cursor + bytes.to_u64() > data.len() ||
+            data[offset] != 67 || data[offset + 1] != 66 ||
+            data[offset + 2] != 83 || data[offset + 3] != 80 ||
+            (word(data, offset + 4) ?? 0) != 1 { return false }
+        cursor += bytes.to_u64()
+        i += 1
+    }
+    cursor == data.len()
+}
+
+fn man_manifest(world: [u8], section: [u8], geometry_name: [u8], geometry: [u8],
+    collision_name: [u8], collision: [u8], spawns_name: [u8], spawns: [u8],
+    objects_name: [u8], objects: [u8], hulls_name: [u8], hulls: [u8],
+    mut out: [u8], write: bool) -> u64 {
+    if !man_valid(world) || !man_valid(section) || !man_valid(geometry_name) ||
+        geometry.len() < 20 || geometry[0] != 103 || geometry[1] != 108 ||
+        geometry[2] != 84 || geometry[3] != 70 || (word(geometry, 4) ?? 0) != 2 ||
+        (word(geometry, 8) ?? 0) != geometry.len().to_u32() { return 0 }
+    if collision.len() != 0 {
+        if !man_valid(collision_name) || collision.len() < 44 ||
+            !bsp_tables_valid(collision, 0, collision.len()) { return 0 }
+    }
+    if spawns.len() != 0 {
+        if !man_valid(spawns_name) || spawns.len() % 28 != 0 ||
+            spawns.len() > 65535 * 28 { return 0 }
+    }
+    if objects.len() != 0 {
+        if !man_valid(objects_name) || objects.len() < 2 || objects[0] != 123 { return 0 }
+    }
+    if hulls.len() != 0 {
+        if !man_valid(hulls_name) || !hull_blob_valid(hulls) { return 0 }
+    }
+    let material_count = if collision.len() == 0 { 0 } else { (word(collision, 40) ?? 0xffffffff) }
+    if material_count == 0xffffffff { return 0 }
+    let geo_hash = chupa.serialization.sha256(geometry)
+    let coll_hash = chupa.serialization.sha256(collision)
+    let spawn_hash = chupa.serialization.sha256(spawns)
+    let objects_hash = chupa.serialization.sha256(objects)
+    let hulls_hash = chupa.serialization.sha256(hulls)
+    let pos = glb_lit(mut out, 0, T_OPEN, write)
+    pos = man_asset_key(mut out, pos, write, world, section, T_GEOM_SUFFIX)
+    pos = glb_lit(mut out, pos, T_FILE, write)
+    pos = man_str(mut out, pos, write, geometry_name)
+    pos = glb_lit(mut out, pos, T_KIND, write)
+    pos = glb_lit(mut out, pos, T_GLB, write)
+    pos = glb_ch(mut out, pos, 34, write)
+    pos = glb_lit(mut out, pos, T_SHA, write)
+    pos = man_hex(mut out, pos, write, geo_hash)
+    pos = glb_ch(mut out, pos, 34, write)
+    pos = glb_lit(mut out, pos, T_SIZE, write)
+    pos = glb_dec(mut out, pos, write, geometry.len())
+    pos = glb_lit(mut out, pos, T_ASSET_END, write)
+    if collision.len() != 0 {
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = man_asset_key(mut out, pos, write, world, section, T_COLL_SUFFIX)
+        pos = glb_lit(mut out, pos, T_FILE, write)
+        pos = man_str(mut out, pos, write, collision_name)
+        pos = glb_lit(mut out, pos, T_KIND, write)
+        pos = glb_lit(mut out, pos, T_CBSP, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SHA, write)
+        pos = man_hex(mut out, pos, write, coll_hash)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SIZE, write)
+        pos = glb_dec(mut out, pos, write, collision.len())
+        pos = glb_lit(mut out, pos, T_SHADERS, write)
+        let m: u32 = 0
+        while m < material_count {
+            if m != 0 { pos = glb_ch(mut out, pos, 44, write) }
+            pos = glb_lit(mut out, pos, T_NULL, write)
+            m += 1
+        }
+        pos = glb_ch(mut out, pos, 93, write)
+        pos = glb_lit(mut out, pos, T_ASSET_END, write)
+    }
+    if spawns.len() != 0 {
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = man_asset_key(mut out, pos, write, world, section, T_SPAWN_SUFFIX)
+        pos = glb_lit(mut out, pos, T_FILE, write)
+        pos = man_str(mut out, pos, write, spawns_name)
+        pos = glb_lit(mut out, pos, T_KIND, write)
+        pos = glb_lit(mut out, pos, T_SPAWN_KIND, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SHA, write)
+        pos = man_hex(mut out, pos, write, spawn_hash)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SIZE, write)
+        pos = glb_dec(mut out, pos, write, spawns.len())
+        pos = glb_lit(mut out, pos, T_ASSET_END, write)
+    }
+    if objects.len() != 0 {
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = man_asset_key(mut out, pos, write, world, section, T_OBJECTS_SUFFIX)
+        pos = glb_lit(mut out, pos, T_FILE, write)
+        pos = man_str(mut out, pos, write, objects_name)
+        pos = glb_lit(mut out, pos, T_KIND, write)
+        pos = glb_lit(mut out, pos, T_OBJECTS_KIND, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SHA, write)
+        pos = man_hex(mut out, pos, write, objects_hash)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SIZE, write)
+        pos = glb_dec(mut out, pos, write, objects.len())
+        pos = glb_lit(mut out, pos, T_ASSET_END, write)
+    }
+    if hulls.len() != 0 {
+        pos = glb_ch(mut out, pos, 44, write)
+        pos = man_asset_key(mut out, pos, write, world, section, T_HULLS_SUFFIX)
+        pos = glb_lit(mut out, pos, T_FILE, write)
+        pos = man_str(mut out, pos, write, hulls_name)
+        pos = glb_lit(mut out, pos, T_KIND, write)
+        pos = glb_lit(mut out, pos, T_HULLS_KIND, write)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SHA, write)
+        pos = man_hex(mut out, pos, write, hulls_hash)
+        pos = glb_ch(mut out, pos, 34, write)
+        pos = glb_lit(mut out, pos, T_SIZE, write)
+        pos = glb_dec(mut out, pos, write, hulls.len())
+        pos = glb_lit(mut out, pos, T_ASSET_END, write)
+    }
+    pos = glb_lit(mut out, pos, T_WORLDS, write)
+    pos = man_str(mut out, pos, write, world)
+    pos = glb_lit(mut out, pos, T_WORLD_OBJ, write)
+    pos = man_id(mut out, pos, write, world, section, [])
+    pos = glb_lit(mut out, pos, T_GEOM_FIELD, write)
+    pos = man_id(mut out, pos, write, world, section, T_GEOM_SUFFIX)
+    if spawns.len() != 0 {
+        pos = glb_lit(mut out, pos, T_SPAWNS_FIELD, write)
+        pos = man_id(mut out, pos, write, world, section, T_SPAWN_SUFFIX)
+    }
+    if objects.len() != 0 {
+        pos = glb_lit(mut out, pos, T_OBJECTS_FIELD, write)
+        pos = man_id(mut out, pos, write, world, section, T_OBJECTS_SUFFIX)
+    }
+    if hulls.len() != 0 {
+        pos = glb_lit(mut out, pos, T_HULLS_FIELD, write)
+        pos = man_id(mut out, pos, write, world, section, T_HULLS_SUFFIX)
+    }
+    pos = glb_lit(mut out, pos, T_COLL_FIELD, write)
+    if collision.len() != 0 {
+        pos = man_id(mut out, pos, write, world, section, T_COLL_SUFFIX)
+    }
+    pos = glb_lit(mut out, pos, T_WORLD_END, write)
+    pos
+}
+
+@export("chupa_blood_halo_world_manifest")
+pub fn ffi_world_manifest(world: [u8], section: [u8], geometry_name: [u8], geometry: [u8],
+    collision_name: [u8], collision: [u8], spawns_name: [u8], spawns: [u8],
+    objects_name: [u8], objects: [u8], hulls_name: [u8], hulls: [u8],
+    mut out: [u8]) -> u64 {
+    world_manifest(world, section, geometry_name, geometry, collision_name, collision, spawns_name, spawns, objects_name, objects, hulls_name, hulls, mut out)
+}
+
+pub fn world_manifest(world: [u8], section: [u8], geometry_name: [u8], geometry: [u8],
+    collision_name: [u8], collision: [u8], spawns_name: [u8], spawns: [u8],
+    objects_name: [u8], objects: [u8], hulls_name: [u8], hulls: [u8],
+    mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+        let required = man_manifest(world, section, geometry_name, geometry,
+            collision_name, collision, spawns_name, spawns, objects_name, objects,
+            hulls_name, hulls, mut empty, false)
+        if required == 0 { return 0 }
+        if out.len() < required { return required }
+        let written = man_manifest(world, section, geometry_name, geometry,
+            collision_name, collision, spawns_name, spawns, objects_name, objects,
+            hulls_name, hulls, mut out, true)
+        if written != required { return 0 }
+        required
+}

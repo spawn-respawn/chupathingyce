@@ -72,26 +72,26 @@ gamepads, keyboard and mouse out of a monitor's run.
 /* the platform layer's (port/linux/src/port_config.c, platform) */
 const char *config_string(char const *name);
 double config_real(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 int config_boolean(char const *name);
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 /* xnet.c's: the datagrams the game's sockets sent and received, and their
 bytes */
-void xnet_datagram_counts(unsigned long *sent, unsigned long *sent_bytes, unsigned long *received,
-	unsigned long *received_bytes);
+void xnet_datagram_counts(uint32_t *sent, uint32_t *sent_bytes, uint32_t *received,
+	uint32_t *received_bytes);
 /* xnet.c's: the streams' reads and writes (the game's reliable connection
 is TCP), and their bytes */
-void xnet_stream_counts(unsigned long *writes, unsigned long *written_bytes, unsigned long *reads,
-	unsigned long *read_bytes);
+void xnet_stream_counts(uint32_t *writes, uint32_t *written_bytes, uint32_t *reads,
+	uint32_t *read_bytes);
 /* delta_peer_game.c's: the datagrams Delta Peer's socket read */
-void delta_peer_game_received_counts(unsigned long *datagrams, unsigned long *bytes, unsigned long *voice_datagrams,
-	unsigned long *voice_bytes);
+void delta_peer_game_received_counts(uint32_t *datagrams, uint32_t *bytes, uint32_t *voice_datagrams,
+	uint32_t *voice_bytes);
 /* browser_screen.c's */
 void browser_screen_open(void);
 boolean browser_screen_active(void);
-boolean browser_screen_debug_listing(long index, struct browser_game *game);
-void browser_screen_debug_join(long index);
+boolean browser_screen_debug_listing(int32_t index, struct browser_game *game);
+void browser_screen_debug_join(int32_t index);
 
 /* (network_client_manager.c's states, which it keeps to itself) */
 enum
@@ -135,67 +135,67 @@ enum
 /* (what a window counts, from nothing at each window's start) */
 struct monitor_window
 {
-	unsigned long started;
+	uint32_t started;
 	/* in a game every frame of it (not loading, not the scores) */
 	boolean whole_game;
 	/* the host's ticks: new ones, the ticks skipped between them, the gaps
 	between their arrivals (ms: sum, sum of squares, largest, buckets), and
 	the host's clock (its first and last tick in the window) */
-	long new_ticks;
-	long skipped_ticks;
-	long gaps;
+	int32_t new_ticks;
+	int32_t skipped_ticks;
+	int32_t gaps;
 	double gap_sum;
 	double gap_squares;
-	long gap_largest;
-	long gap_buckets[NUMBER_OF_GAP_BUCKETS];
-	long first_tick;
-	long last_tick;
-	unsigned long first_tick_time;
-	unsigned long last_tick_time;
+	int32_t gap_largest;
+	int32_t gap_buckets[NUMBER_OF_GAP_BUCKETS];
+	int32_t first_tick;
+	int32_t last_tick;
+	uint32_t first_tick_time;
+	uint32_t last_tick_time;
 	/* messages by kind: count and bytes, each way */
-	long in_count[MAXIMUM_KINDS];
-	long in_bytes[MAXIMUM_KINDS];
-	long out_count[MAXIMUM_KINDS];
-	long out_bytes[MAXIMUM_KINDS];
+	int32_t in_count[MAXIMUM_KINDS];
+	int32_t in_bytes[MAXIMUM_KINDS];
+	int32_t out_count[MAXIMUM_KINDS];
+	int32_t out_bytes[MAXIMUM_KINDS];
 	/* corrections by kind: count, snaps, sum and largest distance */
-	long corrections[NUMBER_OF_NET_MONITOR_CORRECTIONS];
-	long snaps[NUMBER_OF_NET_MONITOR_CORRECTIONS];
+	int32_t corrections[NUMBER_OF_NET_MONITOR_CORRECTIONS];
+	int32_t snaps[NUMBER_OF_NET_MONITOR_CORRECTIONS];
 	double correction_sum[NUMBER_OF_NET_MONITOR_CORRECTIONS];
 	float correction_largest[NUMBER_OF_NET_MONITOR_CORRECTIONS];
 	/* the host's word on each player's unit */
-	long unit_states[MAXIMUM_PLAYERS];
+	int32_t unit_states[MAXIMUM_PLAYERS];
 	/* chat lines: the server's (Delta's), the system's (a notice shown in
 	the chat) and the players', and their bytes; and the host's notices */
-	long server_lines;
-	long server_bytes;
-	long system_lines;
-	long system_bytes;
-	long player_lines;
-	long player_bytes;
-	long notices;
-	long notice_bytes;
-	long warnings[NUMBER_OF_NET_MONITOR_WARNINGS];
-	long warning_bytes[NUMBER_OF_NET_MONITOR_WARNINGS];
+	int32_t server_lines;
+	int32_t server_bytes;
+	int32_t system_lines;
+	int32_t system_bytes;
+	int32_t player_lines;
+	int32_t player_bytes;
+	int32_t notices;
+	int32_t notice_bytes;
+	int32_t warnings[NUMBER_OF_NET_MONITOR_WARNINGS];
+	int32_t warning_bytes[NUMBER_OF_NET_MONITOR_WARNINGS];
 	/* the distributed messages' bytes: as they came (alone, or batches
 	whole), the batches', and the messages in batches */
-	long distributed_bytes;
-	long layout_bytes;
-	long batch_bytes;
-	long batched_bytes;
+	int32_t distributed_bytes;
+	int32_t layout_bytes;
+	int32_t batch_bytes;
+	int32_t batched_bytes;
 	/* every message the game's connection read, by message type and a
 	packet's type, datagram [0] or stream [1]: count and bytes */
-	long game_count[MAXIMUM_MESSAGE_TYPES][256][2];
-	long game_bytes[MAXIMUM_MESSAGE_TYPES][256][2];
+	int32_t game_count[MAXIMUM_MESSAGE_TYPES][256][2];
+	int32_t game_bytes[MAXIMUM_MESSAGE_TYPES][256][2];
 	/* Delta Peer's socket's counts at the window's start, and the streams' */
-	unsigned long delta_peer[4];
-	unsigned long streams[4];
+	uint32_t delta_peer[4];
+	uint32_t streams[4];
 	/* this machine's frames: count, longest, over 50 and 100 ms */
-	long frames;
-	long frame_longest;
-	long frames_over_50;
-	long frames_over_100;
+	int32_t frames;
+	int32_t frame_longest;
+	int32_t frames_over_50;
+	int32_t frames_over_100;
 	/* the datagram counts at the window's start */
-	unsigned long datagrams[4];
+	uint32_t datagrams[4];
 };
 
 static struct
@@ -211,13 +211,13 @@ static struct
 	/* the listed game is a dedicated server's (its bots share a machine) */
 	boolean dedicated;
 	boolean write_failed;
-	unsigned long started;
-	unsigned long state_time;
+	uint32_t started;
+	uint32_t state_time;
 	real menu_seconds;
 	real minutes;
-	long games;
-	long free_slots;
-	unsigned long find_tried;
+	int32_t games;
+	int32_t free_slots;
+	uint32_t find_tried;
 	/* the game joined, as listed */
 	char listed_name[64];
 	char listed_map[64];
@@ -227,17 +227,17 @@ static struct
 	boolean was_connected;
 	char map[128];
 	char variant[32];
-	long games_ended;
+	int32_t games_ended;
 	short client_state;
 	/* (phase_names) */
 	short phase;
-	unsigned long host_tick_time;
-	long host_tick;
+	uint32_t host_tick_time;
+	int32_t host_tick;
 	struct monitor_window window;
 	/* the server's distinct lines (their text and count), over the run */
 	char server_lines[MAXIMUM_SERVER_LINES][SERVER_LINE_LENGTH];
-	unsigned long server_line_hashes[MAXIMUM_SERVER_LINES];
-	long server_line_counts[MAXIMUM_SERVER_LINES];
+	uint32_t server_line_hashes[MAXIMUM_SERVER_LINES];
+	int32_t server_line_counts[MAXIMUM_SERVER_LINES];
 	short server_line_count;
 	int exit_code;
 } monitor;
@@ -367,9 +367,9 @@ static void monitor_players(
 	short machine_players[256];
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long humans = 0, bots = 0, own = 0;
-	long human_states = 0, bot_states = 0, own_states = 0;
-	long most_on_a_machine = 0;
+	int32_t humans = 0, bots = 0, own = 0;
+	int32_t human_states = 0, bot_states = 0, own_states = 0;
+	int32_t most_on_a_machine = 0;
 
 	csmemset(machine_players, 0, sizeof(machine_players));
 	if (game_in_progress() && player_data)
@@ -380,8 +380,8 @@ static void monitor_players(
 		data_iterator_new(&iterator, player_data);
 		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-			long states = index >= 0 && index < MAXIMUM_PLAYERS ? monitor.window.unit_states[index] : 0;
+			int32_t index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+			int32_t states = index >= 0 && index < MAXIMUM_PLAYERS ? monitor.window.unit_states[index] : 0;
 			short sharing = machine_players[(unsigned char)player->network_player_data.machine_index];
 
 			most_on_a_machine = MAX(most_on_a_machine, sharing);
@@ -405,8 +405,8 @@ static void monitor_players(
 		}
 	}
 	monitor_append(line, size, length,
-		", \"players\": {\"listed\": %d, \"maximum\": %d, \"own\": %ld, \"people\": %ld, \"bots\": %ld, "
-		"\"most_on_one_machine\": %ld, \"unit_states_per_second\": {\"own\": %.1f, \"person\": %.1f, \"bot\": %.1f}}",
+		", \"players\": {\"listed\": %d, \"maximum\": %d, \"own\": %d, \"people\": %d, \"bots\": %d, "
+		"\"most_on_one_machine\": %d, \"unit_states_per_second\": {\"own\": %.1f, \"person\": %.1f, \"bot\": %.1f}}",
 		game ? (int)game->player_count : 0, game ? (int)game->maximum_players : 0, own, humans, bots, most_on_a_machine,
 		own && seconds > 0.0f ? own_states / own / seconds : 0.0,
 		humans && seconds > 0.0f ? human_states / humans / seconds : 0.0,
@@ -417,9 +417,9 @@ static void monitor_window_write(
 	void)
 {
 	struct monitor_window *window = &monitor.window;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	real seconds = (real)(now - window->started) / 1000.0f;
-	unsigned long datagrams[4];
+	uint32_t datagrams[4];
 	static char line[16384];
 	int length = 0;
 	int kind;
@@ -443,19 +443,19 @@ static void monitor_window_write(
 			(double)(window->last_tick - window->first_tick) / (span * TICKS_PER_SECOND) : 0.0;
 
 		monitor_append(line, sizeof(line), &length,
-			", \"host\": {\"new_ticks\": %ld, \"ticks_per_second\": %.2f, \"skipped_ticks\": %ld, "
-			"\"gap_mean_ms\": %.1f, \"gap_spread_ms\": %.1f, \"gap_largest_ms\": %ld, \"clock\": %.3f, \"gaps\": [",
+			", \"host\": {\"new_ticks\": %d, \"ticks_per_second\": %.2f, \"skipped_ticks\": %d, "
+			"\"gap_mean_ms\": %.1f, \"gap_spread_ms\": %.1f, \"gap_largest_ms\": %d, \"clock\": %.3f, \"gaps\": [",
 			window->new_ticks, seconds > 0.0f ? window->new_ticks / seconds : 0.0, window->skipped_ticks, mean, spread,
 			window->gap_largest, clock);
 		for (index = 0; index < NUMBER_OF_GAP_BUCKETS; index++)
-			monitor_append(line, sizeof(line), &length, "%s%ld", index ? ", " : "", window->gap_buckets[index]);
+			monitor_append(line, sizeof(line), &length, "%s%d", index ? ", " : "", window->gap_buckets[index]);
 		monitor_append(line, sizeof(line), &length, "]}");
 	}
 	/* corrections */
 	monitor_append(line, sizeof(line), &length, ", \"corrections\": {");
 	for (index = 0; index < NUMBER_OF_NET_MONITOR_CORRECTIONS; index++)
 	{
-		monitor_append(line, sizeof(line), &length, "%s\"%s\": [%ld, %ld, %.3f, %.3f]", index ? ", " : "",
+		monitor_append(line, sizeof(line), &length, "%s\"%s\": [%d, %d, %.3f, %.3f]", index ? ", " : "",
 			correction_names[index], window->corrections[index], window->snaps[index],
 			window->corrections[index] ? window->correction_sum[index] / window->corrections[index] : 0.0,
 			(double)window->correction_largest[index]);
@@ -467,7 +467,7 @@ static void monitor_window_write(
 	{
 		if (!window->in_count[kind])
 			continue;
-		monitor_append(line, sizeof(line), &length, "%s\"%d\": [%ld, %ld]", first ? "" : ", ", kind,
+		monitor_append(line, sizeof(line), &length, "%s\"%d\": [%d, %d]", first ? "" : ", ", kind,
 			window->in_count[kind], window->in_bytes[kind]);
 		first = FALSE;
 	}
@@ -476,20 +476,20 @@ static void monitor_window_write(
 	{
 		if (!window->out_count[kind])
 			continue;
-		monitor_append(line, sizeof(line), &length, "%s\"%d\": [%ld, %ld]", first ? "" : ", ", kind,
+		monitor_append(line, sizeof(line), &length, "%s\"%d\": [%d, %d]", first ? "" : ", ", kind,
 			window->out_count[kind], window->out_bytes[kind]);
 		first = FALSE;
 	}
 	monitor_append(line, sizeof(line), &length,
-		"}, \"datagrams\": {\"out\": %lu, \"out_bytes\": %lu, \"in\": %lu, \"in_bytes\": %lu}",
+		"}, \"datagrams\": {\"out\": %u, \"out_bytes\": %u, \"in\": %u, \"in_bytes\": %u}",
 		datagrams[0] - window->datagrams[0], datagrams[1] - window->datagrams[1], datagrams[2] - window->datagrams[2],
 		datagrams[3] - window->datagrams[3]);
 	{
-		unsigned long streams[4];
+		uint32_t streams[4];
 
 		xnet_stream_counts(&streams[0], &streams[1], &streams[2], &streams[3]);
 		monitor_append(line, sizeof(line), &length,
-			", \"streams\": {\"writes\": %lu, \"out_bytes\": %lu, \"reads\": %lu, \"in_bytes\": %lu}",
+			", \"streams\": {\"writes\": %u, \"out_bytes\": %u, \"reads\": %u, \"in_bytes\": %u}",
 			streams[0] - window->streams[0], streams[1] - window->streams[1], streams[2] - window->streams[2],
 			streams[3] - window->streams[3]);
 	}
@@ -507,7 +507,7 @@ static void monitor_window_write(
 				{
 					if (!window->game_count[type][packet][stream])
 						continue;
-					monitor_append(line, sizeof(line), &length, "%s\"%d.%d.%c\": [%ld, %ld]", first ? "" : ", ", type,
+					monitor_append(line, sizeof(line), &length, "%s\"%d.%d.%c\": [%d, %d]", first ? "" : ", ", type,
 						packet, stream ? 's' : 'd', window->game_count[type][packet][stream],
 						window->game_bytes[type][packet][stream]);
 					first = FALSE;
@@ -516,37 +516,37 @@ static void monitor_window_write(
 		}
 	}
 	{
-		unsigned long delta_peer[4];
+		uint32_t delta_peer[4];
 
 		delta_peer_game_received_counts(&delta_peer[0], &delta_peer[1], &delta_peer[2], &delta_peer[3]);
 		monitor_append(line, sizeof(line), &length,
-			"}, \"distributed_bytes\": %ld, \"layout_bytes\": %ld, \"batch_bytes\": %ld, \"batched_bytes\": %ld, "
-			"\"delta_peer\": {\"in\": %lu, \"in_bytes\": %lu, \"voice_in\": %lu, \"voice_in_bytes\": %lu}",
+			"}, \"distributed_bytes\": %d, \"layout_bytes\": %d, \"batch_bytes\": %d, \"batched_bytes\": %d, "
+			"\"delta_peer\": {\"in\": %u, \"in_bytes\": %u, \"voice_in\": %u, \"voice_in_bytes\": %u}",
 			window->distributed_bytes, window->layout_bytes, window->batch_bytes, window->batched_bytes,
 			delta_peer[0] - window->delta_peer[0], delta_peer[1] - window->delta_peer[1],
 			delta_peer[2] - window->delta_peer[2], delta_peer[3] - window->delta_peer[3]);
 	}
 	monitor_append(line, sizeof(line), &length,
-		", \"chat\": {\"server_lines\": %ld, \"server_bytes\": %ld, \"system_lines\": %ld, \"system_bytes\": %ld, "
-		"\"player_lines\": %ld, \"player_bytes\": %ld, \"notices\": %ld, \"notice_bytes\": %ld}",
+		", \"chat\": {\"server_lines\": %d, \"server_bytes\": %d, \"system_lines\": %d, \"system_bytes\": %d, "
+		"\"player_lines\": %d, \"player_bytes\": %d, \"notices\": %d, \"notice_bytes\": %d}",
 		window->server_lines, window->server_bytes, window->system_lines, window->system_bytes, window->player_lines,
 		window->player_bytes, window->notices, window->notice_bytes);
 	monitor_players(line, sizeof(line), &length, seconds);
 	monitor_append(line, sizeof(line), &length, ", \"warnings\": {");
 	for (index = 0; index < NUMBER_OF_NET_MONITOR_WARNINGS; index++)
 	{
-		monitor_append(line, sizeof(line), &length, "%s\"%s\": %ld", index ? ", " : "", warning_names[index],
+		monitor_append(line, sizeof(line), &length, "%s\"%s\": %d", index ? ", " : "", warning_names[index],
 			window->warnings[index]);
 	}
 	monitor_append(line, sizeof(line), &length, "}, \"warning_bytes\": {");
 	for (index = 0; index < NUMBER_OF_NET_MONITOR_WARNINGS; index++)
 	{
-		monitor_append(line, sizeof(line), &length, "%s\"%s\": %ld", index ? ", " : "", warning_names[index],
+		monitor_append(line, sizeof(line), &length, "%s\"%s\": %d", index ? ", " : "", warning_names[index],
 			window->warning_bytes[index]);
 	}
 	monitor_append(line, sizeof(line), &length,
-		"}, \"client\": {\"frames\": %ld, \"frame_longest_ms\": %ld, \"frames_over_50ms\": %ld, "
-		"\"frames_over_100ms\": %ld}}",
+		"}, \"client\": {\"frames\": %d, \"frame_longest_ms\": %d, \"frames_over_50ms\": %d, "
+		"\"frames_over_100ms\": %d}}",
 		window->frames, window->frame_longest, window->frames_over_50, window->frames_over_100);
 	monitor_write(line);
 	monitor_window_reset();
@@ -565,7 +565,7 @@ static boolean monitor_counting(
 void net_monitor_message_in(
 	int type,
 	int size,
-	long game_time,
+	int32_t game_time,
 	int in_batch,
 	int tick_sample)
 {
@@ -591,11 +591,11 @@ void net_monitor_message_in(
 	/* (a datagram's newest tick: the host's tick as it arrived) */
 	if (tick_sample && game_time > monitor.host_tick)
 	{
-		unsigned long now = system_milliseconds();
+		uint32_t now = system_milliseconds();
 
 		if (monitor.host_tick != NONE && monitor.host_tick_time)
 		{
-			long gap = (long)(now - monitor.host_tick_time);
+			int32_t gap = (int32_t)(now - monitor.host_tick_time);
 			short bucket;
 
 			window->gaps++;
@@ -651,7 +651,7 @@ void net_monitor_correction(
 }
 
 void net_monitor_unit_state(
-	long player_index)
+	int32_t player_index)
 {
 	if (monitor.state == _monitor_joined && player_index >= 0 && player_index < MAXIMUM_PLAYERS)
 		monitor.window.unit_states[player_index]++;
@@ -660,11 +660,11 @@ void net_monitor_unit_state(
 /* the server's distinct lines, by channel: an event for each new one, the
 first ones kept and counted */
 /* (FNV-1a: a line told from another without its text) */
-static unsigned long monitor_hash(
+static uint32_t monitor_hash(
 	char const *text,
 	int length)
 {
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 	int index;
 
 	for (index = 0; index < length; index++)
@@ -681,7 +681,7 @@ static void monitor_server_line(
 	char const *text,
 	int length)
 {
-	unsigned long hash;
+	uint32_t hash;
 	short index;
 
 	length = MAX(0, MIN(length, SERVER_LINE_LENGTH - 1));
@@ -701,7 +701,7 @@ static void monitor_server_line(
 		snprintf(monitor.server_lines[monitor.server_line_count], SERVER_LINE_LENGTH, "%s", channel);
 		monitor.server_line_hashes[monitor.server_line_count] = hash;
 		monitor.server_line_counts[monitor.server_line_count++] = 1;
-		snprintf(fields, sizeof(fields), "\"channel\": \"%s\", \"hash\": \"%08lx\", \"length\": %d, \"phase\": \"%s\"",
+		snprintf(fields, sizeof(fields), "\"channel\": \"%s\", \"hash\": \"%08x\", \"length\": %d, \"phase\": \"%s\"",
 			channel, hash, length, phase_names[monitor.phase]);
 		monitor_event("server_line", fields);
 		if (monitor.keep_text && text)
@@ -714,7 +714,7 @@ static void monitor_server_line(
 			snprintf(kept, sizeof(kept), "%.*s", length, text);
 			monitor_json_text(text_json, sizeof(text_json), kept);
 			snprintf(path, sizeof(path), "%s.text", monitor.output[0] ? monitor.output : "monitor.jsonl");
-			snprintf(line, sizeof(line), "{\"hash\": \"%08lx\", \"text\": \"%s\"}", hash, text_json);
+			snprintf(line, sizeof(line), "{\"hash\": \"%08x\", \"text\": \"%s\"}", hash, text_json);
 			map_share_append_line(path, line);
 		}
 	}
@@ -860,11 +860,11 @@ static void monitor_leave(
 	{
 		char line_fields[128];
 
-		snprintf(line_fields, sizeof(line_fields), "\"channel\": \"%s\", \"hash\": \"%08lx\", \"count\": %ld",
+		snprintf(line_fields, sizeof(line_fields), "\"channel\": \"%s\", \"hash\": \"%08x\", \"count\": %d",
 			monitor.server_lines[index], monitor.server_line_hashes[index], monitor.server_line_counts[index]);
 		monitor_event("server_line_total", line_fields);
 	}
-	snprintf(fields, sizeof(fields), "\"reason\": \"%s\", \"games_ended\": %ld", reason, monitor.games_ended);
+	snprintf(fields, sizeof(fields), "\"reason\": \"%s\", \"games_ended\": %d", reason, monitor.games_ended);
 	monitor_event("leave", fields);
 	monitor.exit_code = exit_code;
 	monitor_state(_monitor_leaving);
@@ -928,18 +928,18 @@ static void monitor_listed_name(
 /* the screen's game listed under the target's name: the same, else the same
 in any case, else the one whose name holds it; NONE for none (or, for the
 last, more than one) */
-static long monitor_find(
+static int32_t monitor_find(
 	struct browser_game *found)
 {
 	struct browser_game game;
 	char name[BROWSER_NAME_LENGTH + 1];
-	long index;
-	long pass;
+	int32_t index;
+	int32_t pass;
 
 	for (pass = 0; pass < 3; pass++)
 	{
-		long match = NONE;
-		long matches = 0;
+		int32_t match = NONE;
+		int32_t matches = 0;
 
 		for (index = 0; browser_screen_debug_listing(index, &game); index++)
 		{
@@ -966,10 +966,10 @@ static long monitor_find(
 }
 
 static void monitor_finding(
-	unsigned long now)
+	uint32_t now)
 {
 	struct browser_game game;
-	long index;
+	int32_t index;
 	char name[BROWSER_NAME_LENGTH + 1];
 	char name_json[2 * BROWSER_NAME_LENGTH + 2];
 	char map_json[2 * BROWSER_MAP_LENGTH + 2];
@@ -989,7 +989,7 @@ static void monitor_finding(
 			char listed[1024];
 			int length = 0;
 
-			long players_games = 0;
+			int32_t players_games = 0;
 
 			/* (the servers it had, by their listed names; a player's own game,
 			often named after the player, only counted) */
@@ -1006,7 +1006,7 @@ static void monitor_finding(
 				monitor_json_text(name_json, sizeof(name_json), name);
 				monitor_append(listed, sizeof(listed), &length, "%s\"%s\"", length ? ", " : "", name_json);
 			}
-			snprintf(fields, sizeof(fields), "\"servers\": [%.440s], \"players_games\": %ld", listed, players_games);
+			snprintf(fields, sizeof(fields), "\"servers\": [%.440s], \"players_games\": %d", listed, players_games);
 			monitor_event("not_listed", fields);
 			monitor_leave("not listed", 3);
 		}
@@ -1115,14 +1115,14 @@ static void monitor_follow_game(
 }
 
 static void monitor_joined(
-	unsigned long now,
+	uint32_t now,
 	boolean main_menu_loaded,
 	real seconds)
 {
 	struct monitor_window *window = &monitor.window;
 	struct network_game_client *client = global_network_game_client_get();
 	double elapsed_minutes = (double)(now - monitor.started) / 60000.0;
-	long frame = (long)(seconds * 1000.0f + 0.5f);
+	int32_t frame = (int32_t)(seconds * 1000.0f + 0.5f);
 	short state_data;
 
 	/* this machine's own frames */
@@ -1159,7 +1159,7 @@ void net_monitor_update(
 	int main_menu_loaded,
 	float seconds)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (!monitor.checked)
 		monitor_read_settings();
@@ -1183,7 +1183,7 @@ void net_monitor_update(
 
 			monitor_json_text(target, sizeof(target), monitor.target);
 			monitor_json_text(name, sizeof(name), monitor.name);
-			snprintf(fields, sizeof(fields), "\"target\": \"%s\", \"player\": \"%s\", \"minutes\": %.1f, \"games\": %ld",
+			snprintf(fields, sizeof(fields), "\"target\": \"%s\", \"player\": \"%s\", \"minutes\": %.1f, \"games\": %d",
 				target, name, (double)monitor.minutes, monitor.games);
 			monitor_event("start", fields);
 			browser_screen_open();

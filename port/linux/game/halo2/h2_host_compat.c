@@ -619,8 +619,8 @@ void *h2_heap_malloc(size_t size)
 		if (!told)
 		{
 			told = 1;
-			platform_log("halo2: the heap is full (%lu MB in use): the C library's from here, which a 32-bit "
-				"field cannot hold", (unsigned long)(h2_heap_in_use >> 20));
+			platform_log("halo2: the heap is full (%u MB in use): the C library's from here, which a 32-bit "
+				"field cannot hold", (uint32_t)(h2_heap_in_use >> 20));
 		}
 		pointer = malloc(size);
 	}

@@ -188,7 +188,7 @@ int do_list(uf)
 		else
 			string_method="Unkn. ";
 
-		printf("%7lu  %6s %7lu %3lu%%  %2.2lu-%2.2lu-%2.2lu  %2.2lu:%2.2lu  %8.8lx   %s\n",
+		printf("%7u  %6s %7u %3u%%  %2.2u-%2.2u-%2.2u  %2.2u:%2.2u  %8.8x   %s\n",
 			    file_info.uncompressed_size,string_method,file_info.compressed_size,
 				ratio,
 				(uLong)file_info.tmu_date.tm_mon + 1,

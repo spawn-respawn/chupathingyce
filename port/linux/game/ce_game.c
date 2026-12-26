@@ -42,19 +42,19 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 /* (elsewhere in the port) */
 void platform_log(char const *format, ...);
-void game_engine_slayer_set_scores(long const *team_scores, long const *individual_scores, long count);
-void game_engine_ctf_set_state(long const scores[2], long flag_swap_timer);
-void game_engine_oddball_set_state(long const *team_scores, long const *individual_scores, long count,
-	long const ball_owners[MAXIMUM_ODDBALLS]);
-void game_engine_king_set_scores(long const *scores, long count);
-void game_engine_king_set_hill(long hill_id, boolean sound);
-void game_engine_race_set_state(long const *team_laps, long const *first_flags, long const *lap_flags, long count,
-	unsigned long lap_completed_value, long rally_flag);
-long game_engine_write_network_state(byte *buffer, long size);
-void game_engine_read_network_state(byte const *buffer, long size);
-long game_engine_postgame_mode(void);
-void network_objects_foreign_set_weapon(long unit_index, short weapon_slot, long weapon_index);
-void network_objects_set_seat(long unit_index, long vehicle_index, short seat_index);
+void game_engine_slayer_set_scores(int32_t const *team_scores, int32_t const *individual_scores, int32_t count);
+void game_engine_ctf_set_state(int32_t const scores[2], int32_t flag_swap_timer);
+void game_engine_oddball_set_state(int32_t const *team_scores, int32_t const *individual_scores, int32_t count,
+	int32_t const ball_owners[MAXIMUM_ODDBALLS]);
+void game_engine_king_set_scores(int32_t const *scores, int32_t count);
+void game_engine_king_set_hill(int32_t hill_id, boolean sound);
+void game_engine_race_set_state(int32_t const *team_laps, int32_t const *first_flags, int32_t const *lap_flags, int32_t count,
+	uint32_t lap_completed_value, int32_t rally_flag);
+int32_t game_engine_write_network_state(byte *buffer, int32_t size);
+void game_engine_read_network_state(byte const *buffer, int32_t size);
+int32_t game_engine_postgame_mode(void);
+void network_objects_foreign_set_weapon(int32_t unit_index, short weapon_slot, int32_t weapon_index);
+void network_objects_set_seat(int32_t unit_index, int32_t vehicle_index, short seat_index);
 /* network_distributed.c's: how a player died, for the death the game
 shows (its killer by absolute index, 0xff: none) */
 void distributed_set_death(short dead_player_index, byte killing_player_index, boolean friendly_fire,
@@ -75,14 +75,14 @@ enum
 static struct
 {
 	/* counts, for the log */
-	long states, statistics, kills, results, reloads, refused, deaths_told;
+	int32_t states, statistics, kills, results, reloads, refused, deaths_told;
 	int mode;
 	/* King of the Hill: the hill had (first: none yet) */
 	boolean have_hill;
 	int hill;
 	/* by our player's absolute index: when a HUD message told its death
 	(NONE: not since its last) */
-	long death_told_time[PLAYERS];
+	int32_t death_told_time[PLAYERS];
 } ce_game;
 
 static void refuse(const struct ce_delta *delta, char const *why)
@@ -93,7 +93,7 @@ static void refuse(const struct ce_delta *delta, char const *why)
 }
 
 /* the game type the game plays (NONE: none) */
-static long engine_type(void)
+static int32_t engine_type(void)
 {
 	return game_engine ? game_engine->type : NONE;
 }
@@ -103,7 +103,7 @@ static long engine_type(void)
 static void game_type_state(const struct ce_delta *delta)
 {
 	struct ce_game_type_state read;
-	long team[SLOTS], individual[SLOTS];
+	int32_t team[SLOTS], individual[SLOTS];
 	int index;
 
 	if (!ce_game_type_state_read(delta, &read))
@@ -125,7 +125,7 @@ static void game_type_state(const struct ce_delta *delta)
 		return;
 	case CE_GAME_STATE_CTF:
 	{
-		long scores[2];
+		int32_t scores[2];
 
 		if (engine_type() != game_engine_ctf)
 			break;
@@ -137,15 +137,15 @@ static void game_type_state(const struct ce_delta *delta)
 	}
 	case CE_GAME_STATE_ODDBALL:
 	{
-		long owners[MAXIMUM_ODDBALLS];
+		int32_t owners[MAXIMUM_ODDBALLS];
 
 		if (engine_type() != game_engine_oddball)
 			break;
 		/* (seconds as ticks; a slot's ball, the ball's carrier) */
 		for (index = 0; index < SLOTS; index++)
 		{
-			team[index] = (long)read.team[index] * TICKS_PER_SECOND;
-			individual[index] = (long)read.individual[index] * TICKS_PER_SECOND;
+			team[index] = (int32_t)read.team[index] * TICKS_PER_SECOND;
+			individual[index] = (int32_t)read.individual[index] * TICKS_PER_SECOND;
 		}
 		for (index = 0; index < MAXIMUM_ODDBALLS; index++)
 			owners[index] = NONE;
@@ -165,7 +165,7 @@ static void game_type_state(const struct ce_delta *delta)
 		if (engine_type() != game_engine_king || !read.have_team)
 			break;
 		for (index = 0; index < SLOTS; index++)
-			team[index] = (long)read.team[index] * TICKS_PER_SECOND;
+			team[index] = (int32_t)read.team[index] * TICKS_PER_SECOND;
 		game_engine_king_set_scores(team, SLOTS);
 		/* (the hill the server has; the first is no move) */
 		if (read.hill >= 0)
@@ -180,7 +180,7 @@ static void game_type_state(const struct ce_delta *delta)
 		return;
 	case CE_GAME_STATE_RACE:
 	{
-		long first[SLOTS], laps[SLOTS];
+		int32_t first[SLOTS], laps[SLOTS];
 
 		if (engine_type() != game_engine_race)
 			break;
@@ -188,7 +188,7 @@ static void game_type_state(const struct ce_delta *delta)
 		{
 			team[index] = read.team[index];
 			first[index] = read.first_flag[index];
-			laps[index] = (long)read.lap_flags[index];
+			laps[index] = (int32_t)read.lap_flags[index];
 		}
 		game_engine_race_set_state(read.have_team ? team : NULL, read.have_race ? first : NULL,
 			read.have_race ? laps : NULL, SLOTS, read.lap_completed, read.rally_flag);
@@ -212,7 +212,7 @@ static void statistics(const struct ce_delta *delta)
 {
 	struct ce_player_statistics_read read;
 	struct player_datum *player;
-	long player_index;
+	int32_t player_index;
 	int index;
 
 	if (!ce_player_statistics_read(delta, &read) || (player_index = ce_objects_player(read.number)) == NONE)
@@ -238,7 +238,7 @@ static void statistics(const struct ce_delta *delta)
 			specific[index] = count_short(read.game_specific[index]);
 		/* (the ball's and the hill's time: seconds on the wire) */
 		if (engine_type() == game_engine_oddball || engine_type() == game_engine_king)
-			specific[0] = (short)MIN((long)read.game_specific[0] * TICKS_PER_SECOND, 32767L);
+			specific[0] = (short)MIN((int32_t)read.game_specific[0] * TICKS_PER_SECOND, 32767L);
 	}
 	player->multiplayer_special = read.special >= 0 ? ce_objects_player(read.special) : NONE;
 	if (read.have_speed)
@@ -250,7 +250,7 @@ static void unit_killed(const struct ce_delta *delta)
 {
 	struct ce_unit_kill read;
 	struct unit_datum *unit;
-	long unit_index;
+	int32_t unit_index;
 
 	if (!ce_unit_kill_read(delta, &read) || (unit_index = ce_objects_object(read.unit)) == NONE ||
 		!(unit = (struct unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit)))
@@ -266,11 +266,11 @@ static void unit_killed(const struct ce_delta *delta)
 	if (unit->unit.player_index != NONE && player_try_and_get(unit->unit.player_index) &&
 		!TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index);
 
 		if (absolute < PLAYERS)
 		{
-			long told = ce_game.death_told_time[absolute];
+			int32_t told = ce_game.death_told_time[absolute];
 
 			if (told == NONE || game_time_get() - told > DEATH_TOLD_TICKS)
 				distributed_set_death((short)absolute, NO_KILLER, FALSE, FALSE);
@@ -296,7 +296,7 @@ static void hud_message(const struct ce_delta *delta)
 {
 	struct ce_hud_message read;
 	struct ce_hud_death death;
-	long shown_to, other, dead, killer;
+	int32_t shown_to, other, dead, killer;
 
 	if (!ce_hud_message_read(delta, &read))
 	{
@@ -343,13 +343,13 @@ static void hud_message(const struct ce_delta *delta)
 	ce_game.deaths_told++;
 	if (ce_game.deaths_told <= 8)
 	{
-		platform_log("ce game: message %d: player %ld died, killer %ld", read.message,
-			(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(dead), killer != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(killer) : -1L);
+		platform_log("ce game: message %d: player %d died, killer %d", read.message,
+			(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(dead), killer != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(killer) : -1L);
 	}
 }
 
 /* the slot of a unit's weapons holding weapon_index (NONE: none) */
-static short weapon_slot(long unit_index, long weapon_index)
+static short weapon_slot(int32_t unit_index, int32_t weapon_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short slot;
@@ -366,7 +366,7 @@ static void action_result(const struct ce_delta *delta)
 {
 	struct ce_player_action_result read;
 	struct player_datum *player;
-	long player_index, unit_index, object_index;
+	int32_t player_index, unit_index, object_index;
 	short slot;
 
 	if (!ce_action_result_read(delta, &read) || (player_index = ce_objects_player(read.number)) == NONE)
@@ -416,7 +416,7 @@ static void action_result(const struct ce_delta *delta)
 static void reload(const struct ce_delta *delta)
 {
 	struct ce_reload read;
-	long weapon_index;
+	int32_t weapon_index;
 
 	if (!ce_reload_read(delta, &read) || (weapon_index = ce_objects_object(read.weapon)) == NONE ||
 		!object_try_and_get_and_verify_type(weapon_index, _object_mask_weapon))
@@ -440,10 +440,10 @@ static void reload(const struct ce_delta *delta)
 
 /* the game's mode (mode: 0 to 3, or -1): past 0, the game is over (as a
 host's state says it, game_engine_read_network_state) */
-static void game_mode(long mode)
+static void game_mode(int32_t mode)
 {
 	static byte state[STATE_SIZE];
-	long size;
+	int32_t size;
 
 	if (mode < 0)
 	{
@@ -454,7 +454,7 @@ static void game_mode(long mode)
 	if (!game_engine || mode == 0 || game_engine_postgame_mode() != 0)
 		return;
 	size = game_engine_write_network_state(state, sizeof(state));
-	if (size < (long)sizeof(long))
+	if (size < (int32_t)sizeof(int32_t))
 		return;
 	csmemcpy(state, &mode, sizeof(mode));
 	game_engine_read_network_state(state, size);
@@ -515,8 +515,8 @@ void ce_game_mode(unsigned int mode)
 
 void ce_game_summary(char *out, int size)
 {
-	snprintf(out, (size_t)size, "game: %ld states, %ld statistics, %ld kills, %ld action results, %ld reloads, "
-		"%ld deaths told, %ld refused, mode %d", ce_game.states, ce_game.statistics, ce_game.kills, ce_game.results,
+	snprintf(out, (size_t)size, "game: %d states, %d statistics, %d kills, %d action results, %d reloads, "
+		"%d deaths told, %d refused, mode %d", ce_game.states, ce_game.statistics, ce_game.kills, ce_game.results,
 		ce_game.reloads, ce_game.deaths_told, ce_game.refused, ce_game.mode);
 }
 

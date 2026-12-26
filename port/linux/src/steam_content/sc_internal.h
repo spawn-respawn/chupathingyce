@@ -178,7 +178,7 @@ struct sc_manifest
 /* Steam's symmetric decryption: AES-256, the IV the first block's ECB
 decryption, the rest CBC with PKCS#7. out has room for length bytes: the
 plain length, or -1 */
-long sc_symmetric_decrypt(const unsigned char key[32], const unsigned char *data, size_t length, unsigned char *out);
+int32_t sc_symmetric_decrypt(const unsigned char key[32], const unsigned char *data, size_t length, unsigned char *out);
 /* a zip's first file, unpacked (stored or deflated): malloc'ed, or NULL */
 unsigned char *sc_unzip_first(const unsigned char *data, size_t length, size_t *out_length, size_t maximum);
 /* a chunk from the content servers into its plain bytes (decrypted,

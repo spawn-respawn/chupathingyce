@@ -6,6 +6,7 @@
    ThreadSanitizer and AddressSanitizer (tools/test_metal_hud_preload.py). */
 #ifndef HALO_METAL_HUD_PRELOAD_H
 #define HALO_METAL_HUD_PRELOAD_H
+#include <stdint.h>
 #include <pthread.h>
 #include <stdlib.h>
 
@@ -21,11 +22,11 @@ struct hud_preload_slot
 {
     int state;
     unsigned char *pixels;
-    unsigned long width, height;
+    uint32_t width, height;
 };
 
 /* decodes asset's picture (malloc'd, or NULL), its size in *width, *height */
-typedef unsigned char *(*hud_preload_decoder)(long asset, unsigned long *width, unsigned long *height, void *context);
+typedef unsigned char *(*hud_preload_decoder)(int32_t asset, uint32_t *width, uint32_t *height, void *context);
 
 struct hud_preload
 {
@@ -33,7 +34,7 @@ struct hud_preload
     pthread_cond_t finished;
     int running, stopping;
     struct hud_preload_slot *slots;
-    long count;
+    int32_t count;
     hud_preload_decoder decode;
     void *context;
 };
@@ -44,12 +45,12 @@ struct hud_preload
 static void *hud_preload_thread(void *argument)
 {
     struct hud_preload *preload = argument;
-    long asset;
+    int32_t asset;
 
     for (asset = 0; asset < preload->count; asset++)
     {
         struct hud_preload_slot *slot = &preload->slots[asset];
-        unsigned long width = 0, height = 0;
+        uint32_t width = 0, height = 0;
         unsigned char *pixels;
 
         pthread_mutex_lock(&preload->lock);
@@ -85,7 +86,7 @@ static void *hud_preload_thread(void *argument)
    decoded that was not taken */
 static inline void hud_preload_stop(struct hud_preload *preload)
 {
-    long asset;
+    int32_t asset;
 
     pthread_mutex_lock(&preload->lock);
     preload->stopping = 1;
@@ -102,17 +103,17 @@ static inline void hud_preload_stop(struct hud_preload *preload)
 
 /* queues the assets (those in range, and wanted when wanted is given) and
    starts decoding them; returns how many were queued */
-static inline long hud_preload_start(struct hud_preload *preload, const long *assets, long count,
-    int (*wanted)(long asset, void *context))
+static inline int32_t hud_preload_start(struct hud_preload *preload, const int32_t *assets, int32_t count,
+    int (*wanted)(int32_t asset, void *context))
 {
-    long index, queued = 0;
+    int32_t index, queued = 0;
     pthread_t thread;
 
     hud_preload_stop(preload);
     pthread_mutex_lock(&preload->lock);
     for (index = 0; index < count; index++)
     {
-        long asset = assets[index];
+        int32_t asset = assets[index];
 
         if (asset >= 0 && asset < preload->count && preload->slots[asset].state == HUD_PRELOAD_NONE &&
             (!wanted || wanted(asset, preload->context)))
@@ -142,8 +143,8 @@ static inline long hud_preload_start(struct hud_preload *preload, const long *as
 /* asset's decoded picture, waiting for it while it is being decoded, now
    the caller's (returns 1); 0 when it was not decoded ahead (the caller
    decodes it itself) */
-static inline int hud_preload_take(struct hud_preload *preload, long asset, unsigned char **pixels,
-    unsigned long *width, unsigned long *height)
+static inline int hud_preload_take(struct hud_preload *preload, int32_t asset, unsigned char **pixels,
+    uint32_t *width, uint32_t *height)
 {
     int taken = 0;
 

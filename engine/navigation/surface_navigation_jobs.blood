@@ -1,0 +1,446 @@
+namespace chupa.navigation
+
+
+const JD_NONE: u32 = 0xffffffff
+const JD_CLIENTS_MAX: u32 = 32
+const JD_WORKSPACES_MAX: u32 = 4
+const JD_EXPANSIONS_PER_WORKSPACE: u32 = 16
+const JD_EXPANSIONS_PER_TICK: u32 = 64
+const JD_STRAIGHTENS_PER_TICK: u32 = 1
+const JD_QUERY_STEPS_MAX: u32 = (16384 + 15) / 16
+const JD_QUERY_SIZE: u64 = 295016
+const JD_ROUTE_SIZE: u64 = 20560
+const JD_CLIENT_SIZE: u64 = 168
+const JD_QUERIES: u64 = 0
+const JD_ROUTES: u64 = 1180064
+const JD_CLIENTS: u64 = 1262304
+const JD_OWNERS: u64 = 1267680
+const JD_WAITING: u64 = 1267696
+const JD_WAITING_COUNT: u64 = 1267824
+const JD_LAST_TICK: u64 = 1267832
+const JD_FOUND_COUNT: u64 = 1267840
+const JD_STARTS: u64 = 1267848
+const JD_WORK: u64 = 1267852
+const JD_STRAIGHTENS: u64 = 1267856
+const JD_TICK_VALID: u64 = 1267860
+
+fn sj_read_u32(addr: u64, at: u64) -> u32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u32>(addr + at).read_at(0)
+}
+fn sj_write_u32(addr: u64, at: u64, value: u32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u32>(addr + at).write_at(0, value)
+}
+fn sj_read_u64(addr: u64, at: u64) -> u64 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u64>(addr + at).read_at(0)
+}
+fn sj_write_u64(addr: u64, at: u64, value: u64) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u64>(addr + at).write_at(0, value)
+}
+fn sj_read_u8(addr: u64, at: u64) -> u8 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u8>(addr + at).read_at(0)
+}
+fn sj_write_u8(addr: u64, at: u64, value: u8) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u8>(addr + at).write_at(0, value)
+}
+fn sj_read_f32(addr: u64, at: u64) -> f32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<f32>(addr + at).read_at(0)
+}
+fn sj_write_f32(addr: u64, at: u64, value: f32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<f32>(addr + at).write_at(0, value)
+}
+fn sj_read_point(addr: u64, at: u64) -> SnPoint needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SnPoint>(addr + at).read_at(0)
+}
+fn sj_write_point(addr: u64, at: u64, p: SnPoint) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<SnPoint>(addr + at).write_at(0, p)
+}
+fn sj_zero(addr: u64, count: u64) needs { std.Unsafe } {
+    let i: u64 = 0
+    while i < count {
+        std.ffi.MutPtr.from_raw<u8>(addr + i).write_at(0, 0)
+        i += 1
+    }
+}
+fn sj_copy(source: u64, destination: u64, count: u64) needs { std.Unsafe } {
+    let i: u64 = 0
+    while i < count {
+        let value = std.ffi.Ptr.from_raw<u8>(source + i).read_at(0)
+        std.ffi.MutPtr.from_raw<u8>(destination + i).write_at(0, value)
+        i += 1
+    }
+}
+fn sj_client_addr(jobs: u64, client: u32) -> u64 {
+    jobs + JD_CLIENTS + client.to_u64() * JD_CLIENT_SIZE
+}
+fn sj_query_addr(jobs: u64, workspace: u32) -> u64 {
+    jobs + JD_QUERIES + workspace.to_u64() * JD_QUERY_SIZE
+}
+fn sj_route_addr(jobs: u64, workspace: u32) -> u64 {
+    jobs + JD_ROUTES + workspace.to_u64() * JD_ROUTE_SIZE
+}
+fn sj_same_key(a: SnKey, b: SnKey) -> bool {
+    a.map_identity == b.map_identity && a.overlay_revision == b.overlay_revision &&
+        a.checksum == b.checksum && a.bsp_index == b.bsp_index &&
+        a.agent_identity == b.agent_identity && a.format_version == b.format_version
+}
+fn sj_current(client_addr: u64, resource: u64, obstacles: u64) -> bool
+    needs { std.Unsafe } {
+    if resource == 0 || sj_read_u8(resource, R_READY) == 0 ||
+        sj_read_u32(resource, R_POLYGON_COUNT) > 16384 {
+        return false
+    }
+    let client_key = std.ffi.Ptr.from_raw<SnKey>(client_addr).read_at(0)
+    let resource_key = std.ffi.Ptr.from_raw<SnKey>(resource).read_at(0)
+    sj_same_key(client_key, resource_key) &&
+        sj_read_u64(client_addr, 136) == sj_read_u64(resource, R_REVISION) &&
+        sj_read_u64(client_addr, 32 + 32) == obstacles
+}
+fn sj_matches(jobs: u64, client: u32, token: u64) -> bool needs { std.Unsafe } {
+    if client >= JD_CLIENTS_MAX { return false }
+    let addr = sj_client_addr(jobs, client)
+    sj_read_u8(addr, 164) != 0 && sj_read_u64(addr, 128) == token
+}
+fn sj_finite_point(p: SnPoint) -> bool {
+    std.f32.is_finite(p.x) && std.f32.is_finite(p.y) && std.f32.is_finite(p.z) &&
+        std.f32.abs(p.x) < 1000000.0 && std.f32.abs(p.y) < 1000000.0 &&
+        std.f32.abs(p.z) < 1000000.0
+}
+fn sj_valid_ground(depth: f32, horizontal: f32) -> bool {
+    depth == 0.0 || (std.f32.is_finite(depth) && depth > 0.0 && depth <= 100.0 &&
+        std.f32.is_finite(horizontal) && horizontal > 0.0 && horizontal <= 10.0)
+}
+fn sj_remove_waiting(jobs: u64, client: u32) needs { std.Unsafe } {
+    let count = sj_read_u32(jobs, JD_WAITING_COUNT)
+    let mut_read: u32 = 0
+    let mut_write: u32 = 0
+    while mut_read < count {
+        let value = sj_read_u32(jobs, JD_WAITING + mut_read.to_u64() * 4)
+        if value != client {
+            sj_write_u32(jobs, JD_WAITING + mut_write.to_u64() * 4, value)
+            mut_write += 1
+        }
+        mut_read += 1
+    }
+    sj_write_u32(jobs, JD_WAITING_COUNT, mut_write)
+    sj_write_u8(sj_client_addr(jobs, client), 165, 0)
+}
+
+@export("chupa_blood_surface_jobs_reset")
+pub fn ffi_jobs_reset(jobs: u64) {
+    provide { std.Unsafe } { jobs_reset(jobs) }
+}
+
+pub fn jobs_reset(jobs: u64) needs { std.Unsafe } {
+    if jobs == 0 { return }
+            sj_zero(jobs + JD_CLIENTS, 5376)
+            let index: u32 = 0
+            while index < JD_WORKSPACES_MAX {
+                sj_write_u32(jobs, JD_OWNERS + index.to_u64() * 4, JD_NONE)
+                index += 1
+            }
+            sj_write_u32(jobs, JD_WAITING_COUNT, 0)
+            sj_write_u64(jobs, JD_LAST_TICK, 0)
+            sj_write_u64(jobs, JD_FOUND_COUNT, 0)
+            sj_write_u32(jobs, JD_STARTS, 0)
+            sj_write_u32(jobs, JD_WORK, 0)
+            sj_write_u32(jobs, JD_STRAIGHTENS, 0)
+            sj_write_u8(jobs, JD_TICK_VALID, 0)
+}
+
+@export("chupa_blood_surface_jobs_submit")
+pub fn ffi_jobs_submit(jobs: u64, client: u32, token: u64, resource: u64,
+                       request_addr: u64) -> bool {
+    provide { std.Unsafe } { jobs_submit(jobs, client, token, resource, request_addr) }
+}
+
+pub fn jobs_submit(jobs: u64, client: u32, token: u64, resource: u64,
+                       request_addr: u64) -> bool needs { std.Unsafe } {
+    if client >= JD_CLIENTS_MAX || jobs == 0 || request_addr == 0 ||
+                resource == 0 || sj_read_u32(jobs, JD_WAITING_COUNT) >= JD_CLIENTS_MAX {
+                return false
+            }
+            let addr = sj_client_addr(jobs, client)
+            if sj_read_u8(addr, 164) != 0 || sj_read_u8(resource, R_READY) == 0 ||
+                sj_read_u32(resource, R_POLYGON_COUNT) > 16384 {
+                return false
+            }
+            let start = sj_read_point(request_addr, 0)
+            let goal = sj_read_point(request_addr, 12)
+            let depth = sj_read_f32(request_addr, 24)
+            let horizontal = sj_read_f32(request_addr, 28)
+            if !sj_finite_point(start) || !sj_finite_point(goal) ||
+                !sj_valid_ground(depth, horizontal) {
+                return false
+            }
+            sj_zero(addr, JD_CLIENT_SIZE)
+            sj_copy(resource, addr, 32)
+            sj_write_u64(addr, 136, sj_read_u64(resource, R_REVISION))
+            sj_write_point(addr, 32, start)
+            sj_write_point(addr, 44, goal)
+            sj_write_f32(addr, 56, depth)
+            sj_write_f32(addr, 60, horizontal)
+            sj_write_u64(addr, 64, sj_read_u64(request_addr, 32))
+            sj_write_u8(addr, 72, sj_read_u8(request_addr, 40))
+            sj_write_u8(addr, 73, sj_read_u8(request_addr, 41))
+            sj_write_u64(addr, 128, token)
+            sj_write_u32(addr, 152, JD_NONE)
+            sj_write_u32(addr, 160, 1)
+            sj_write_u8(addr, 164, 1)
+            sj_write_u8(addr, 165, 1)
+            sj_write_point(addr, 80, start)
+            sj_write_point(addr, 92, goal)
+            sj_write_u32(addr, 104, JD_NONE)
+            sj_write_u32(addr, 108, JD_NONE)
+            let count = sj_read_u32(jobs, JD_WAITING_COUNT)
+            sj_write_u32(jobs, JD_WAITING + count.to_u64() * 4, client)
+            sj_write_u32(jobs, JD_WAITING_COUNT, count + 1)
+            true
+}
+
+@export("chupa_blood_surface_jobs_refresh")
+pub fn ffi_jobs_refresh(jobs: u64, client: u32, token: u64, sx: f32, sy: f32,
+                        sz: f32, gx: f32, gy: f32, gz: f32) -> bool {
+    provide { std.Unsafe } { jobs_refresh(jobs, client, token, sx, sy, sz, gx, gy, gz) }
+}
+
+pub fn jobs_refresh(jobs: u64, client: u32, token: u64, sx: f32, sy: f32,
+                        sz: f32, gx: f32, gy: f32, gz: f32) -> bool needs { std.Unsafe } {
+    if jobs == 0 || !sj_matches(jobs, client, token) { return false }
+            let addr = sj_client_addr(jobs, client)
+            if sj_read_u8(addr, 165) == 0 { return false }
+            let start = pt(sx, sy, sz)
+            let goal = pt(gx, gy, gz)
+            if !sj_finite_point(start) || !sj_finite_point(goal) { return false }
+            sj_write_point(addr, 32, start)
+            sj_write_point(addr, 44, goal)
+            sj_write_point(addr, 80, start)
+            sj_write_point(addr, 92, goal)
+            true
+}
+
+fn sj_place(resource: u64, point: SnPoint, depth: f32, horizontal: f32) -> SnPoint
+    needs { std.Unsafe } {
+    if depth > 0.0 {
+        let projected = project_near_native(resource, point.x, point.y, point.z,
+            depth, horizontal)
+        if projected.0 == 3 { return projected.2 }
+    }
+    point
+}
+fn sj_capture_diagnostics(client_addr: u64, query_addr: u64) needs { std.Unsafe } {
+    let start = sj_read_u32(query_addr, Q_START)
+    let goal = sj_read_u32(query_addr, Q_GOAL)
+    sj_write_u32(client_addr, 104, start)
+    sj_write_u32(client_addr, 108, goal)
+    if start != JD_NONE {
+        sj_write_point(client_addr, 80, sj_read_point(query_addr, Q_START_POINT))
+    }
+    if goal != JD_NONE {
+        sj_write_point(client_addr, 92, sj_read_point(query_addr, Q_GOAL_POINT))
+    }
+    sj_write_u32(client_addr, 112, sj_read_u32(query_addr, Q_REJECTED_EDGES))
+    sj_write_u8(client_addr, 120, sj_read_u8(query_addr, Q_START_REJECTED))
+    sj_write_u8(client_addr, 121, sj_read_u8(query_addr, Q_GOAL_REJECTED))
+    sj_write_u32(client_addr, 116, sj_read_u32(client_addr, 156))
+}
+fn sj_oldest_found(jobs: u64) -> u32 needs { std.Unsafe } {
+    let mut_best = JD_NONE
+    let mut_best_order: u64 = 0
+    let index: u32 = 0
+    while index < JD_WORKSPACES_MAX {
+        let owner = sj_read_u32(jobs, JD_OWNERS + index.to_u64() * 4)
+        if owner != JD_NONE {
+            let client_addr = sj_client_addr(jobs, owner)
+            if sj_read_u8(client_addr, 166) != 0 {
+                let order = sj_read_u64(client_addr, 144)
+                if mut_best == JD_NONE || order < mut_best_order {
+                    mut_best = index
+                    mut_best_order = order
+                }
+            }
+        }
+        index += 1
+    }
+    mut_best
+}
+
+@export("chupa_blood_surface_jobs_step")
+pub fn ffi_jobs_step(jobs: u64, resource: u64, obstacles: u64, tick: u64,
+                     clear_cb: u64, context: u64) {
+    provide { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } { jobs_step(jobs, resource, obstacles, tick, clear_cb, context) }
+}
+
+pub fn jobs_step(jobs: u64, resource: u64, obstacles: u64, tick: u64,
+                     clear_cb: u64, context: u64) needs { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } {
+    if sj_read_u8(jobs, JD_TICK_VALID) != 0 &&
+                sj_read_u64(jobs, JD_LAST_TICK) == tick {
+                return
+            }
+            sj_write_u8(jobs, JD_TICK_VALID, 1)
+            sj_write_u64(jobs, JD_LAST_TICK, tick)
+            sj_write_u32(jobs, JD_STARTS, 0)
+            sj_write_u32(jobs, JD_WORK, 0)
+            sj_write_u32(jobs, JD_STRAIGHTENS, 0)
+            let mut_client: u32 = 0
+            while mut_client < JD_CLIENTS_MAX {
+                let addr = sj_client_addr(jobs, mut_client)
+                if sj_read_u8(addr, 164) != 0 && !sj_current(addr, resource, obstacles) {
+                    if sj_read_u8(addr, 165) != 0 { sj_remove_waiting(jobs, mut_client) }
+                    sj_write_u32(addr, 160, 8)
+                    sj_write_u8(addr, 166, 0)
+                }
+                mut_client += 1
+            }
+            let mut_index: u32 = 0
+            while mut_index < JD_WORKSPACES_MAX {
+                let mut_owner = sj_read_u32(jobs, JD_OWNERS + mut_index.to_u64() * 4)
+                let query_addr = sj_query_addr(jobs, mut_index)
+                if mut_owner == JD_NONE && sj_read_u32(jobs, JD_WAITING_COUNT) > 0 {
+                    mut_owner = sj_read_u32(jobs, JD_WAITING)
+                    let client_addr = sj_client_addr(jobs, mut_owner)
+                    sj_remove_waiting(jobs, mut_owner)
+                    sj_write_u32(jobs, JD_OWNERS + mut_index.to_u64() * 4, mut_owner)
+                    sj_write_u32(client_addr, 152, mut_index)
+                    let start = sj_place(resource, sj_read_point(client_addr, 32),
+                        sj_read_f32(client_addr, 56), sj_read_f32(client_addr, 60))
+                    let goal = sj_place(resource, sj_read_point(client_addr, 44),
+                        sj_read_f32(client_addr, 56), sj_read_f32(client_addr, 60))
+                    let begin_status = query_begin_exec(query_addr, resource,
+                        start.x, start.y, start.z, goal.x, goal.y, goal.z, obstacles)
+                    sj_write_u8(query_addr, Q_CHECK_GOAL_SEGMENT,
+                        sj_read_u8(client_addr, 72))
+                    sj_write_u32(client_addr, 160, begin_status)
+                    sj_capture_diagnostics(client_addr, query_addr)
+                    sj_write_u32(jobs, JD_STARTS, sj_read_u32(jobs, JD_STARTS) + 1)
+                }
+                if mut_owner != JD_NONE {
+                    let client_addr = sj_client_addr(jobs, mut_owner)
+                    let status = sj_read_u32(client_addr, 160)
+                    if status == 1 && sj_read_u8(client_addr, 166) == 0 {
+                        let step_status = query_step_exec(query_addr, resource, obstacles,
+                            JD_EXPANSIONS_PER_WORKSPACE, 0, 0, clear_cb != 0, clear_cb,
+                            context, mut_owner, sj_read_u64(client_addr, 128))
+                        let mut_steps = sj_read_u32(client_addr, 156) + 1
+                        sj_write_u32(client_addr, 156, mut_steps)
+                        sj_write_u32(jobs, JD_WORK, sj_read_u32(jobs, JD_WORK) +
+                            JD_EXPANSIONS_PER_WORKSPACE)
+                        let mut_final = step_status
+                        if mut_final == 1 && mut_steps == JD_QUERY_STEPS_MAX {
+                            mut_final = 7
+                        }
+                        if mut_final == 3 {
+                            mut_final = query_result_exec(query_addr, resource, obstacles,
+                                sj_route_addr(jobs, mut_index))
+                        }
+                        if mut_final == 3 && sj_read_u8(client_addr, 73) != 0 {
+                            sj_write_u8(client_addr, 166, 1)
+                            let order = sj_read_u64(jobs, JD_FOUND_COUNT) + 1
+                            sj_write_u64(jobs, JD_FOUND_COUNT, order)
+                            sj_write_u64(client_addr, 144, order)
+                            mut_final = 1
+                        }
+                        sj_write_u32(client_addr, 160, mut_final)
+                        sj_capture_diagnostics(client_addr, query_addr)
+                    }
+                }
+                mut_index += 1
+            }
+            let mut_straight: u32 = 0
+            while mut_straight < JD_STRAIGHTENS_PER_TICK {
+                let workspace = sj_oldest_found(jobs)
+                if workspace == JD_NONE { break }
+                let owner = sj_read_u32(jobs, JD_OWNERS + workspace.to_u64() * 4)
+                let client_addr = sj_client_addr(jobs, owner)
+                let route_addr = sj_route_addr(jobs, workspace)
+                if clear_cb != 0 {
+                    let ok = route_straighten_checked_exec(route_addr, resource, 0, 0,
+                        true, clear_cb, context, owner, sj_read_u64(client_addr, 128))
+                    let _ = ok
+                } else {
+                    route_straighten_exec(route_addr, resource)
+                }
+                sj_write_u8(client_addr, 166, 0)
+                sj_write_u32(client_addr, 160, 3)
+                sj_write_u32(jobs, JD_STRAIGHTENS, sj_read_u32(jobs, JD_STRAIGHTENS) + 1)
+                mut_straight += 1
+            }
+}
+
+@export("chupa_blood_surface_jobs_active")
+pub fn ffi_jobs_active(jobs: u64, client: u32, token: u64) -> bool {
+    provide { std.Unsafe } { jobs_active(jobs, client, token) }
+}
+
+pub fn jobs_active(jobs: u64, client: u32, token: u64) -> bool needs { std.Unsafe } {
+    if jobs == 0 { return false }
+            sj_matches(jobs, client, token)
+}
+
+@export("chupa_blood_surface_jobs_status")
+pub fn ffi_jobs_status(jobs: u64, client: u32, token: u64) -> u32 {
+    provide { std.Unsafe } { jobs_status(jobs, client, token) }
+}
+
+pub fn jobs_status(jobs: u64, client: u32, token: u64) -> u32 needs { std.Unsafe } {
+    if jobs == 0 || !sj_matches(jobs, client, token) { return 0 }
+            sj_read_u32(sj_client_addr(jobs, client), 160)
+}
+
+fn jobs_cancel_exec(jobs: u64, client: u32, token: u64) -> bool needs { std.Unsafe } {
+    if jobs == 0 || !sj_matches(jobs, client, token) { return false }
+    let addr = sj_client_addr(jobs, client)
+    if sj_read_u8(addr, 165) != 0 { sj_remove_waiting(jobs, client) }
+    let workspace = sj_read_u32(addr, 152)
+    if workspace != JD_NONE && workspace < JD_WORKSPACES_MAX &&
+        sj_read_u32(jobs, JD_OWNERS + workspace.to_u64() * 4) == client {
+        sj_write_u32(jobs, JD_OWNERS + workspace.to_u64() * 4, JD_NONE)
+    }
+    sj_write_u8(addr, 164, 0)
+    sj_write_u8(addr, 166, 0)
+    sj_write_u32(addr, 152, JD_NONE)
+    sj_write_u32(addr, 160, 0)
+    true
+}
+
+@export("chupa_blood_surface_jobs_cancel")
+pub fn ffi_jobs_cancel(jobs: u64, client: u32, token: u64) -> bool {
+    provide { std.Unsafe } { jobs_cancel_exec(jobs, client, token) }
+}
+
+@export("chupa_blood_surface_jobs_take")
+pub fn ffi_jobs_take(jobs: u64, client: u32, token: u64, resource: u64,
+                     obstacles: u64, route_addr: u64, diagnostics_addr: u64) -> u32 {
+    provide { std.Unsafe } { jobs_take(jobs, client, token, resource, obstacles, route_addr, diagnostics_addr) }
+}
+
+pub fn jobs_take(jobs: u64, client: u32, token: u64, resource: u64,
+                     obstacles: u64, route_addr: u64, diagnostics_addr: u64) -> u32 needs { std.Unsafe } {
+    if jobs == 0 || route_addr == 0 || !sj_matches(jobs, client, token) {
+                return 0
+            }
+            let addr = sj_client_addr(jobs, client)
+            let status = sj_read_u32(addr, 160)
+            if status == 1 { return 1 }
+            sj_write_u32(route_addr, 48, 0)
+            sj_write_u32(route_addr, 16452, 0)
+            let mut_status = if sj_current(addr, resource, obstacles) { status } else { 8 }
+            if mut_status == 3 {
+                let workspace = sj_read_u32(addr, 152)
+                if workspace < JD_WORKSPACES_MAX {
+                    let found_addr = sj_route_addr(jobs, workspace)
+                    if route_current_exec(found_addr, resource, obstacles) {
+                        let found = std.ffi.Ptr.from_raw<SnRoute>(found_addr).read_at(0)
+                        std.ffi.MutPtr.from_raw<SnRoute>(route_addr).write_at(0, found)
+                    } else {
+                        mut_status = 8
+                    }
+                } else {
+                    mut_status = 8
+                }
+            }
+            if diagnostics_addr != 0 {
+                sj_copy(addr + 80, diagnostics_addr, 44)
+            }
+            let _ = jobs_cancel_exec(jobs, client, token)
+            mut_status
+}

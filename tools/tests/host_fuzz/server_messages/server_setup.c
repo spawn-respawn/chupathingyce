@@ -14,7 +14,7 @@ struct network_game_server *server_messages_fuzz_reset(
 	boolean teams)
 {
 	struct network_game_server *server = &server_messages_fuzz_server;
-	long index;
+	int32_t index;
 
 	csmemset(server, 0, sizeof(*server));
 	network_game_invalidate(&server->game);
@@ -69,7 +69,7 @@ struct network_game_server *server_messages_fuzz_reset(
 }
 
 struct network_game_server_client_machine *server_messages_fuzz_machine(
-	long index)
+	int32_t index)
 {
 	return &server_messages_fuzz_server.client_machines[index];
 }
@@ -80,10 +80,10 @@ boolean server_messages_fuzz_consistent(
 	void)
 {
 	struct network_game_server *server = &server_messages_fuzz_server;
-	long index;
-	long players = 0;
+	int32_t index;
+	int32_t players = 0;
 
-	for (index = 0; index < (long)NUMBEROF(server->game.players); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(server->game.players); index++)
 	{
 		struct network_player *player = &server->game.players[index];
 

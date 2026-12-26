@@ -68,10 +68,10 @@ static struct
 	boolean configured;
 	boolean enabled;
 	boolean joins;
-	long port;
+	int32_t port;
 	boolean failed;
-	unsigned long failed_time;
-	unsigned long publish_time;
+	uint32_t failed_time;
+	uint32_t publish_time;
 } gamespy;
 
 /* ---------- private code */
@@ -123,7 +123,7 @@ static void configure_from_settings(
 }
 
 static char const *game_type_name(
-	long engine)
+	int32_t engine)
 {
 	switch (engine)
 	{
@@ -141,15 +141,15 @@ static void gather(
 	struct gamespy_status *status)
 {
 	static char names[GAMESPY_MAXIMUM_PLAYERS * PLAYER_NAME_SIZE];
-	static long scores[GAMESPY_MAXIMUM_PLAYERS], pings[GAMESPY_MAXIMUM_PLAYERS], teams[GAMESPY_MAXIMUM_PLAYERS];
+	static int32_t scores[GAMESPY_MAXIMUM_PLAYERS], pings[GAMESPY_MAXIMUM_PLAYERS], teams[GAMESPY_MAXIMUM_PLAYERS];
 	struct dedicated_status server_status;
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
 	struct game_variant const *variant;
 	static struct game_variant resolved;
 	static struct game_variant_options options;
-	long count;
-	long index;
+	int32_t count;
+	int32_t index;
 
 	csmemset(status, 0, sizeof(*status));
 	dedicated_server_get_status(&server_status);
@@ -175,8 +175,8 @@ static void gather(
 	if (variant)
 	{
 		snprintf(status->gametype, sizeof(status->gametype), "%s", game_type_name(variant->game_engine_index));
-		for (index = 0; index < (long)NUMBEROF(variant->human_readable_game_description) &&
-			index < (long)sizeof(status->gamevariant) - 1 && variant->human_readable_game_description[index]; index++)
+		for (index = 0; index < (int32_t)NUMBEROF(variant->human_readable_game_description) &&
+			index < (int32_t)sizeof(status->gamevariant) - 1 && variant->human_readable_game_description[index]; index++)
 		{
 			wchar_t character = variant->human_readable_game_description[index];
 
@@ -190,7 +190,7 @@ static void gather(
 		status->fraglimit = (int)variant->universal_variant.score_to_win;
 		/* (the settings, packed for Custom Edition's Rules panel) */
 		{
-			unsigned long game_flags;
+			uint32_t game_flags;
 
 			server_ce_status_flags(variant, variant == &resolved ? &options : game_variant_options_get(),
 				status->player_flags, sizeof(status->player_flags), &game_flags);
@@ -252,7 +252,7 @@ static void start(
 		exit_registered = TRUE;
 		atexit(stop_at_exit);
 	}
-	error(_error_silent, "gamespy: answering status queries on UDP port %ld, version %s; %s", gamespy.port, version,
+	error(_error_silent, "gamespy: answering status queries on UDP port %d, version %s; %s", gamespy.port, version,
 		masters[0] ? "heartbeats to the masters" : "no masters");
 }
 
@@ -299,7 +299,7 @@ void server_gamespy_update(
 
 void server_gamespy_configure(
 	boolean enabled,
-	long port)
+	int32_t port)
 {
 	if (!gamespy.configured)
 		configure_from_settings();
@@ -339,7 +339,7 @@ boolean server_gamespy_enabled(
 	return gamespy.enabled;
 }
 
-long server_gamespy_port(
+int32_t server_gamespy_port(
 	void)
 {
 	if (!gamespy.configured)

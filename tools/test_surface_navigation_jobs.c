@@ -1,7 +1,7 @@
 /* The shared search scheduler (surface_navigation_jobs.c) on a 10x10 grid of
    2 m floors: its bounds per tick, queue order, result lifetime and
    invalidation, without Halo. */
-#include "../source/engine_ai/surface_navigation_jobs.h"
+#include "../engine/navigation/surface_navigation_jobs.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>

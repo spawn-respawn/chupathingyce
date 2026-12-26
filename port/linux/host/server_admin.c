@@ -94,8 +94,8 @@ boolean server_delta_only(void);
 #include "server_identity.h"
 #endif
 /* (the limit on machines of one address, port/linux/game/network_distributed.c) */
-void network_distributed_set_address_limit(long maximum);
-long network_distributed_address_limit(void);
+void network_distributed_set_address_limit(int32_t maximum);
+int32_t network_distributed_address_limit(void);
 /* (parties kept on one team, port/linux/game/party_teams.h) */
 void party_teams_host_set(boolean keep);
 boolean party_teams_host_on(void);
@@ -137,7 +137,7 @@ struct playlist_file
 struct name_list
 {
 	char names[MAXIMUM_LISTED][SERVER_CONFIG_NAME_SIZE];
-	long count;
+	int32_t count;
 };
 
 /* ---------- globals */
@@ -156,7 +156,7 @@ it (d:\admin\playlists\x.txt) */
 static void xbox_path(
 	char const *path,
 	char *out,
-	long size)
+	int32_t size)
 {
 	char *cursor;
 
@@ -188,10 +188,10 @@ there */
 static int read_text(
 	char const *path,
 	char *buffer,
-	long maximum,
-	long *length,
+	int32_t maximum,
+	int32_t *length,
 	char *problem,
-	long problem_size)
+	int32_t problem_size)
 {
 	char game_path[ADMIN_PATH_SIZE + 8];
 	FILE *file;
@@ -219,11 +219,11 @@ static int read_text(
 	fclose(file);
 	if (count > (size_t)maximum)
 	{
-		snprintf(problem, (size_t)problem_size, "%s is larger than %ld bytes", path, maximum);
+		snprintf(problem, (size_t)problem_size, "%s is larger than %d bytes", path, maximum);
 		return 0;
 	}
 	buffer[count] = 0;
-	*length = (long)count;
+	*length = (int32_t)count;
 	return 1;
 }
 
@@ -250,7 +250,7 @@ static boolean write_text(
 	char const *path,
 	char const *text,
 	char *problem,
-	long problem_size)
+	int32_t problem_size)
 {
 	char game_path[ADMIN_PATH_SIZE + 8];
 	char temporary[ADMIN_PATH_SIZE + 16];
@@ -298,7 +298,7 @@ static boolean write_text(
 static boolean delete_file(
 	char const *path,
 	char *problem,
-	long problem_size)
+	int32_t problem_size)
 {
 	char game_path[ADMIN_PATH_SIZE + 8];
 
@@ -390,9 +390,9 @@ static void json_string_or_null(
 static void normalized_path(
 	char const *path,
 	char *out,
-	long size)
+	int32_t size)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	while (path[0] == '.' && (path[1] == '/' || path[1] == '\\'))
 		path += 2;
@@ -420,7 +420,7 @@ boolean server_admin_read_settings(
 	static char text[SERVER_SETTINGS_TEXT_SIZE + 1];
 	char problem[SERVER_CONFIG_ERROR_SIZE + 64];
 	char parse_error[SERVER_CONFIG_ERROR_SIZE];
-	long length;
+	int32_t length;
 	int result;
 
 	csmemset(settings, 0, sizeof(*settings));
@@ -451,7 +451,7 @@ static boolean write_settings(
 	static struct server_settings settings;
 	static char text[SERVER_SETTINGS_TEXT_SIZE + 1];
 	char parse_error[SERVER_CONFIG_ERROR_SIZE];
-	long length;
+	int32_t length;
 	int result;
 	short setting;
 
@@ -525,12 +525,12 @@ static boolean gametype_read(
 	char const *name,
 	struct server_gametype *gametype,
 	char *problem,
-	long problem_size)
+	int32_t problem_size)
 {
 	static char text[SERVER_GAMETYPE_TEXT_SIZE + 1];
 	char path[ADMIN_PATH_SIZE];
 	char parse_error[SERVER_CONFIG_ERROR_SIZE];
-	long length;
+	int32_t length;
 	int result;
 
 	snprintf(path, sizeof(path), "%s/%s.toml", GAMETYPES_FOLDER, name);
@@ -558,7 +558,7 @@ boolean server_gametype_resolve(
 	struct game_variant *variant,
 	struct game_variant_options *options,
 	char *problem,
-	long problem_size)
+	int32_t problem_size)
 {
 	static struct server_gametype gametype;
 	int builtin = server_builtin_find(name);
@@ -577,7 +577,7 @@ boolean server_gametype_resolve(
 	}
 	if (builtin >= 0)
 	{
-		long mode_builtin = game_mode_builtin_named(name);
+		int32_t mode_builtin = game_mode_builtin_named(name);
 
 		game_engine_get_variant_by_name(variant, name);
 #ifdef HALO_HALO2
@@ -644,7 +644,7 @@ or empty */
 static void playlist_name_of(
 	char const *path,
 	char *name,
-	long size)
+	int32_t size)
 {
 	char normalized[ADMIN_PATH_SIZE];
 	char const *rest = NULL;
@@ -673,10 +673,10 @@ static boolean playlist_read(
 	struct server_playlist *playlist,
 	struct command_output *output)
 {
-	long length;
+	int32_t length;
 	int result = read_text(file->path, admin_text, SERVER_PLAYLIST_TEXT_SIZE, &length, admin_problem,
 		sizeof(admin_problem));
-	long index;
+	int32_t index;
 
 	if (result <= 0)
 	{
@@ -698,7 +698,7 @@ static boolean playlist_read(
 static void entry_problem(
 	struct server_playlist_entry const *entry,
 	char *problem,
-	long size)
+	int32_t size)
 {
 	static char scratch[256];
 	struct command_output output;
@@ -744,7 +744,7 @@ static boolean playlist_store(
 	char parse_error[SERVER_CONFIG_ERROR_SIZE];
 	boolean existed = playlist_find(name, &before);
 	boolean playing;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < playlist->count; index++)
 	{
@@ -753,7 +753,7 @@ static boolean playlist_store(
 		entry_problem(&playlist->entries[index], problem, sizeof(problem));
 		if (problem[0])
 		{
-			command_output_printf(output, "entry %ld (%s %s): %s: nothing saved\n", index + 1,
+			command_output_printf(output, "entry %d (%s %s): %s: nothing saved\n", index + 1,
 				playlist->entries[index].map, playlist->entries[index].game_type, problem);
 			return FALSE;
 		}
@@ -773,8 +773,8 @@ static boolean playlist_store(
 		command_output_printf(output, "%s\n", admin_problem);
 		return FALSE;
 	}
-	error(_error_silent, "dedicated: saved %s (%ld games)", path, (long)playlist->count);
-	command_output_printf(output, "saved %s (%ld game%s)\n", path, (long)playlist->count, playlist->count == 1 ? "" :
+	error(_error_silent, "dedicated: saved %s (%d games)", path, (int32_t)playlist->count);
+	command_output_printf(output, "saved %s (%d game%s)\n", path, (int32_t)playlist->count, playlist->count == 1 ? "" :
 		"s");
 	if (existed && !before.admin)
 	{
@@ -823,7 +823,7 @@ static boolean playlist_for_edit(
 name, else FALSE with why */
 static boolean playing_playlist_name(
 	char *name,
-	long size,
+	int32_t size,
 	struct command_output *output)
 {
 	struct dedicated_status status;
@@ -843,8 +843,8 @@ static boolean playing_playlist_name(
 none */
 static boolean entry_number(
 	char const *text,
-	long maximum,
-	long *number,
+	int32_t maximum,
+	int32_t *number,
 	struct command_output *output)
 {
 	if (maximum < 1 || !command_line_integer(text, 1, maximum, number))
@@ -852,7 +852,7 @@ static boolean entry_number(
 		if (maximum < 1)
 			command_output_printf(output, "the playlist has no games\n");
 		else
-			command_output_printf(output, "%s is not an entry's number, 1 to %ld\n", text, maximum);
+			command_output_printf(output, "%s is not an entry's number, 1 to %d\n", text, maximum);
 		return FALSE;
 	}
 	return TRUE;
@@ -866,8 +866,8 @@ boolean server_admin_playlists(
 	struct command_output *output)
 {
 	struct dedicated_status status;
-	long admin_index = 0, shipped_index = 0;
-	long count = 0;
+	int32_t admin_index = 0, shipped_index = 0;
+	int32_t count = 0;
 
 	(void)line;
 	dedicated_server_get_status(&status);
@@ -885,7 +885,7 @@ boolean server_admin_playlists(
 	{
 		char const *name;
 		struct playlist_file file;
-		long entries = 0;
+		int32_t entries = 0;
 		boolean active, next;
 
 		if (shipped_index >= admin_shipped_names.count || (admin_index < admin_names.count &&
@@ -900,7 +900,7 @@ boolean server_admin_playlists(
 		if (!playlist_find(name, &file))
 			continue;
 		{
-			long length;
+			int32_t length;
 
 			if (read_text(file.path, admin_text, SERVER_PLAYLIST_TEXT_SIZE, &length, admin_problem,
 				sizeof(admin_problem)) > 0)
@@ -917,13 +917,13 @@ boolean server_admin_playlists(
 			command_output_json_string(output, name);
 			command_output_printf(output, ", \"path\": ");
 			command_output_json_string(output, file.path);
-			command_output_printf(output, ", \"entries\": %ld, \"editable\": %s, \"shipped\": %s, \"active\": %s, "
+			command_output_printf(output, ", \"entries\": %d, \"editable\": %s, \"shipped\": %s, \"active\": %s, "
 				"\"next\": %s}", entries, file.admin ? "true" : "false", file.shipped ? "true" : "false",
 				active ? "true" : "false", next ? "true" : "false");
 		}
 		else
 		{
-			command_output_printf(output, "  %-24s %3ld game%s  %s%s%s\n", name, entries, entries == 1 ? " " : "s",
+			command_output_printf(output, "  %-24s %3d game%s  %s%s%s\n", name, entries, entries == 1 ? " " : "s",
 				file.path, active ? "  (playing)" : next ? "  (next)" : "",
 				file.admin && file.shipped ? "  (instead of the server's own)" : "");
 		}
@@ -953,7 +953,7 @@ boolean server_admin_playlist(
 	struct command_output *output)
 {
 	struct playlist_file file;
-	long index;
+	int32_t index;
 	boolean active;
 
 	if (!playlist_for_edit(line->words[1], &file, &admin_playlist, output))
@@ -990,7 +990,7 @@ boolean server_admin_playlist(
 		entry_problem(entry, problem, sizeof(problem));
 		if (json)
 		{
-			command_output_printf(output, "%s{\"number\": %ld, \"map\": ", index ? ", " : "", index + 1);
+			command_output_printf(output, "%s{\"number\": %d, \"map\": ", index ? ", " : "", index + 1);
 			command_output_json_string(output, entry->map);
 			command_output_printf(output, ", \"game_type\": ");
 			command_output_json_string(output, entry->game_type);
@@ -1000,7 +1000,7 @@ boolean server_admin_playlist(
 		}
 		else
 		{
-			command_output_printf(output, "%3ld  %-22s %-16s%s%s\n", index + 1, entry->map, entry->game_type,
+			command_output_printf(output, "%3d  %-22s %-16s%s%s\n", index + 1, entry->map, entry->game_type,
 				problem[0] ? "  ! " : "", problem);
 		}
 	}
@@ -1047,8 +1047,8 @@ boolean server_admin_playlist_add(
 	struct command_output *output)
 {
 	struct playlist_file file;
-	long position;
-	long index;
+	int32_t position;
+	int32_t index;
 
 	(void)json;
 	if (!playlist_for_edit(line->words[1], &file, &admin_playlist, output))
@@ -1086,8 +1086,8 @@ boolean server_admin_playlist_remove(
 	struct command_output *output)
 {
 	struct playlist_file file;
-	long number;
-	long index;
+	int32_t number;
+	int32_t index;
 
 	(void)json;
 	if (!playlist_for_edit(line->words[1], &file, &admin_playlist, output) ||
@@ -1108,8 +1108,8 @@ boolean server_admin_playlist_move(
 {
 	struct playlist_file file;
 	struct server_playlist_entry moved;
-	long from, to;
-	long index;
+	int32_t from, to;
+	int32_t index;
 
 	(void)json;
 	if (!playlist_for_edit(line->words[1], &file, &admin_playlist, output) ||
@@ -1265,8 +1265,8 @@ boolean server_admin_mapcycle_del(
 {
 	struct playlist_file file;
 	char name[SERVER_CONFIG_NAME_SIZE];
-	long number;
-	long index;
+	int32_t number;
+	int32_t index;
 
 	(void)json;
 	if (!playing_playlist_name(name, sizeof(name), output) || !playlist_for_edit(name, &file, &admin_playlist, output) ||
@@ -1304,7 +1304,7 @@ boolean server_admin_gametypes(
 	boolean json,
 	struct command_output *output)
 {
-	long index;
+	int32_t index;
 
 	(void)line;
 	list_folder(GAMETYPES_FOLDER, ".toml", &admin_names);
@@ -1598,7 +1598,7 @@ boolean server_admin_gametype_set(
 	}
 	if (field == SERVER_GAMETYPE_NAME)
 	{
-		long index;
+		int32_t index;
 
 		if (strlen(value) >= sizeof(admin_gametype.title))
 		{
@@ -1631,7 +1631,7 @@ boolean server_admin_gametype_delete(
 {
 	char const *name = line->words[1];
 	char path[ADMIN_PATH_SIZE];
-	long index;
+	int32_t index;
 	boolean used = FALSE;
 
 	(void)json;
@@ -1647,7 +1647,7 @@ boolean server_admin_gametype_delete(
 	{
 		if (!strcmp(dedicated_playlist_variant(index), name))
 		{
-			command_output_printf(output, "%s%ld", used ? ", " : "the playlist played has it (entries ", index + 1);
+			command_output_printf(output, "%s%d", used ? ", " : "the playlist played has it (entries ", index + 1);
 			used = TRUE;
 		}
 	}
@@ -1699,14 +1699,14 @@ static void setting_now(
 	short setting,
 	struct dedicated_status const *status,
 	char *text,
-	long size)
+	int32_t size)
 {
 	switch (setting)
 	{
 	case SERVER_SETTING_NAME: snprintf(text, (size_t)size, "%s", status->name); break;
-	case SERVER_SETTING_MAXIMUM_PLAYERS: snprintf(text, (size_t)size, "%ld", status->maximum_players); break;
-	case SERVER_SETTING_MINIMUM_PLAYERS: snprintf(text, (size_t)size, "%ld", status->minimum_players); break;
-	case SERVER_SETTING_IDLE_LIMIT: snprintf(text, (size_t)size, "%ld", status->idle_limit); break;
+	case SERVER_SETTING_MAXIMUM_PLAYERS: snprintf(text, (size_t)size, "%d", status->maximum_players); break;
+	case SERVER_SETTING_MINIMUM_PLAYERS: snprintf(text, (size_t)size, "%d", status->minimum_players); break;
+	case SERVER_SETTING_IDLE_LIMIT: snprintf(text, (size_t)size, "%d", status->idle_limit); break;
 	case SERVER_SETTING_PUBLIC: snprintf(text, (size_t)size, "%s", status->public_game ? "true" : "false"); break;
 	case SERVER_SETTING_NAME_FILTER: snprintf(text, (size_t)size, "%s", status->name_filter ? "true" : "false"); break;
 	case SERVER_SETTING_PLAYLIST: snprintf(text, (size_t)size, "%s", status->playlist); break;
@@ -1727,7 +1727,7 @@ static void setting_now(
 		snprintf(text, (size_t)size, "%s", chat_host_announcer() ? "true" : "false");
 		break;
 #endif
-	case SERVER_SETTING_POSTGAME_SECONDS: snprintf(text, (size_t)size, "%ld", status->postgame_seconds); break;
+	case SERVER_SETTING_POSTGAME_SECONDS: snprintf(text, (size_t)size, "%d", status->postgame_seconds); break;
 	case SERVER_SETTING_SKIP_LOBBY: snprintf(text, (size_t)size, "%s", status->skip_lobby ? "true" : "false"); break;
 	case SERVER_SETTING_PLAYLIST_SHUFFLE: snprintf(text, (size_t)size, "%s", status->playlist_shuffle ? "true" : "false"); break;
 	case SERVER_SETTING_TEAM_CHANGE: snprintf(text, (size_t)size, "%d", team_change_host_policy()); break;
@@ -1739,7 +1739,7 @@ static void setting_now(
 		snprintf(text, (size_t)size, "%s", host_rules_host_follow_camera() ? "true" : "false");
 		break;
 	case SERVER_SETTING_MAX_MACHINES_PER_ADDRESS:
-		snprintf(text, (size_t)size, "%ld", network_distributed_address_limit());
+		snprintf(text, (size_t)size, "%d", network_distributed_address_limit());
 		break;
 	case SERVER_SETTING_BETRAYAL_KICK: snprintf(text, (size_t)size, "%d", server_conduct_betrayal_limit()); break;
 	case SERVER_SETTING_TEAM_DAMAGE_KICK: snprintf(text, (size_t)size, "%d", server_conduct_team_damage_limit()); break;
@@ -1761,13 +1761,13 @@ static void setting_now(
 	case SERVER_SETTING_VOICE_KBPS:
 	{
 		struct voice_host_rules rules;
-		long number;
+		int32_t number;
 
 		voice_game_host_get(&rules);
 		number = setting == SERVER_SETTING_VOICE_RANGE ? rules.range : setting == SERVER_SETTING_VOICE_KBPS ?
 			rules.kbps : -1;
 		if (number >= 0)
-			snprintf(text, (size_t)size, "%ld", number);
+			snprintf(text, (size_t)size, "%d", number);
 		else
 		{
 			boolean value = setting == SERVER_SETTING_VOICE ? rules.on : setting == SERVER_SETTING_VOICE_TEAM ?
@@ -1782,7 +1782,7 @@ static void setting_now(
 #endif
 #ifdef HALO_SERVER
 	case SERVER_SETTING_GAMESPY_LISTING: snprintf(text, (size_t)size, "%s", server_gamespy_enabled() ? "true" : "false"); break;
-	case SERVER_SETTING_GAMESPY_PORT: snprintf(text, (size_t)size, "%ld", server_gamespy_port()); break;
+	case SERVER_SETTING_GAMESPY_PORT: snprintf(text, (size_t)size, "%d", server_gamespy_port()); break;
 	case SERVER_SETTING_CE_JOINS: snprintf(text, (size_t)size, "%s", server_gamespy_joins() ? "true" : "false"); break;
 	case SERVER_SETTING_CE_WELCOME: snprintf(text, (size_t)size, "%s", server_ce_welcome()); break;
 	case SERVER_SETTING_BAN_SHARE: snprintf(text, (size_t)size, "%s", server_bans_sharing() ? "true" : "false"); break;
@@ -1790,7 +1790,7 @@ static void setting_now(
 	case SERVER_SETTING_JOIN_HISTORY:
 		snprintf(text, (size_t)size, "%s", server_identity_join_history() ? "true" : "false");
 		break;
-	case SERVER_SETTING_JOIN_HISTORY_DAYS: snprintf(text, (size_t)size, "%ld", server_identity_join_history_days()); break;
+	case SERVER_SETTING_JOIN_HISTORY_DAYS: snprintf(text, (size_t)size, "%d", server_identity_join_history_days()); break;
 	case SERVER_SETTING_COMBAT_LOG:
 	case SERVER_SETTING_COMBAT_LOG_DAYS:
 	case SERVER_SETTING_COMBAT_FLAGS:
@@ -1903,7 +1903,7 @@ static void setting_saved(
 	short setting,
 	struct server_settings const *settings,
 	char *text,
-	long size)
+	int32_t size)
 {
 	text[0] = 0;
 	if (!settings->set[setting])
@@ -1971,7 +1971,7 @@ boolean server_admin_settings(
 	struct dedicated_status status;
 	char parse_error[SERVER_CONFIG_ERROR_SIZE];
 	char file_problem[SERVER_CONFIG_ERROR_SIZE + 64];
-	long length;
+	int32_t length;
 	int result;
 	short setting;
 
@@ -2096,12 +2096,12 @@ boolean server_admin_set(
 	dedicated_server_get_status(&status);
 	if (setting == SERVER_SETTING_MAXIMUM_PLAYERS && change.values[setting] < status.minimum_players)
 	{
-		command_output_printf(output, "a game waits for %ld players: no fewer\n", status.minimum_players);
+		command_output_printf(output, "a game waits for %d players: no fewer\n", status.minimum_players);
 		return FALSE;
 	}
 	if (setting == SERVER_SETTING_MINIMUM_PLAYERS && change.values[setting] > status.maximum_players)
 	{
-		command_output_printf(output, "a game takes %ld players at most: no more\n", status.maximum_players);
+		command_output_printf(output, "a game takes %d players at most: no more\n", status.maximum_players);
 		return FALSE;
 	}
 	if (!write_settings(&change, output))

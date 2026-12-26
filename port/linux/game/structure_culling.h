@@ -44,7 +44,7 @@ struct structure_culling_cone
 
 struct structure_culling_split_surface
 {
-	long surface_index;
+	int32_t surface_index;
 	real_point3d centroid;
 	real_vector3d normal;
 	boolean facing_eligible;
@@ -52,7 +52,7 @@ struct structure_culling_split_surface
 
 struct structure_culling_pairing
 {
-	long surface_index;
+	int32_t surface_index;
 	short material_index;
 	boolean testable; /* ownerless or invalid-vertex subcluster pairings stay visible without triangle tests */
 };
@@ -68,17 +68,17 @@ boolean structure_culling_triangle_outside(
 	real_plane3d const planes[6], real_point3d const *point0, real_point3d const *point1, real_point3d const *point2);
 boolean structure_culling_triangle_faces_away(
 	real_point3d const *camera, real_point3d const *point0, real_point3d const *point1, real_point3d const *point2);
-void structure_culling_cone_build(struct structure_culling_cone *cone, long triangle_count, real_point3d const *points);
+void structure_culling_cone_build(struct structure_culling_cone *cone, int32_t triangle_count, real_point3d const *points);
 /* away and toward apply to every triangle; mixed leaves each triangle to be tested */
 short structure_culling_cone_facing(struct structure_culling_cone const *cone, real_point3d const *camera);
 /* 0 is outside, 1 intersects a plane, and 2 is fully inside all six planes */
 short structure_culling_box_test(real_plane3d const planes[6], real_rectangle3d const *box);
 /* reserve one end slot per input surface; zero means there was not enough room */
-long structure_culling_split(
-	struct structure_culling_split_surface *surfaces, long surface_count, long *bucket_ends, long maximum_buckets);
+int32_t structure_culling_split(
+	struct structure_culling_split_surface *surfaces, int32_t surface_count, int32_t *bucket_ends, int32_t maximum_buckets);
 /* the caller resolves group materials or first owners into the same flat table */
-long structure_culling_gather_pairings(long const *list, long list_count, boolean from_surface_list,
-	short group_material, long surface_count, short const *surface_materials, long const *material_vertex_counts,
+int32_t structure_culling_gather_pairings(int32_t const *list, int32_t list_count, boolean from_surface_list,
+	short group_material, int32_t surface_count, short const *surface_materials, int32_t const *material_vertex_counts,
 	word const *surface_vertex_indices, struct structure_culling_pairing *pairings);
 #ifdef HALO_XBOX_CONSOLE
 /* (the original Xbox build draws the structure as the Xbox did: its 64 MB
@@ -96,7 +96,7 @@ void structure_culling_order_clusters(short *order, real const *distances, short
 #ifndef HALO_XBOX_CONSOLE
 boolean structure_culling_traverse(struct structure_bsp *structure);
 #endif
-void structure_culling_set_tests(long tests);
+void structure_culling_set_tests(int32_t tests);
 void structure_culling_debug(boolean enable);
 void structure_culling_render_debug(void);
 

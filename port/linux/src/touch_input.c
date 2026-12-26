@@ -228,7 +228,7 @@ none would otherwise hide the controls with no way to show them */
 static int touch_controls_setting(void)
 {
 	static int setting;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -342,7 +342,7 @@ void touch_input_look(float scale, float *yaw, float *pitch)
 		and input.gyro_invert_*, as a controller's does (xinput_sdl.c);
 		not by the touch controls' Look sensitivity, which is the swipe's */
 		static struct gyro_aim_settings settings;
-		static unsigned long read_at = (unsigned long)-1;
+		static uint32_t read_at = (uint32_t)-1;
 
 		if (read_at != config_changes())
 		{

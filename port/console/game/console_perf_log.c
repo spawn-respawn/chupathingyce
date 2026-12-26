@@ -32,7 +32,7 @@ target changes, data streamed), and the Wii U's its frame split.
 int config_boolean(const char *name);
 
 int halo_perf_log_on = FALSE;
-unsigned long halo_perf_counters[NUMBER_OF_HALO_PERF_COUNTERS];
+uint32_t halo_perf_counters[NUMBER_OF_HALO_PERF_COUNTERS];
 
 /* ---------- the clock */
 
@@ -53,7 +53,7 @@ measured against the performance counter over the log's first half second
 static perf_time perf_now(void)
 {
 #ifdef PERF_TIME_BASE
-	unsigned long upper, lower, again;
+	uint32_t upper, lower, again;
 
 	/* (the 32-bit reads of the 64-bit register: the upper half read again
 	in case the lower carried into it between them) */
@@ -110,10 +110,10 @@ static struct
 	/* (counter ticks a millisecond) */
 	double ticks_per_millisecond;
 
-	long frames;
+	int32_t frames;
 	perf_time frame_total;
 	perf_time frame_maximum;
-	long slow_frames;
+	int32_t slow_frames;
 
 	perf_time phase_start[NUMBER_OF_HALO_PERF_PHASES];
 	perf_time phase_total[NUMBER_OF_HALO_PERF_PHASES];
@@ -167,7 +167,7 @@ static void perf_zoom_update(void)
 
 	if (game_in_progress())
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 		struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 		if (player && player->unit_index != NONE)
@@ -186,16 +186,16 @@ static void perf_zoom_update(void)
 	}
 }
 
-static double perf_milliseconds(perf_time ticks, long frames)
+static double perf_milliseconds(perf_time ticks, int32_t frames)
 {
 	return frames > 0 ? (double)ticks / perf.ticks_per_millisecond / (double)frames : 0.0;
 }
 
 static void perf_second_log(perf_time now)
 {
-	long frames = perf.frames;
+	int32_t frames = perf.frames;
 	double frame_count = frames > 0 ? (double)frames : 1.0;
-	unsigned long elapsed = (unsigned long)((double)(now - perf.second_start) / perf.ticks_per_millisecond);
+	uint32_t elapsed = (uint32_t)((double)(now - perf.second_start) / perf.ticks_per_millisecond);
 	perf_time tick_other;
 
 	/* (the tick less its parts: the scripts, the first-person weapons, the
@@ -206,12 +206,12 @@ static void perf_second_log(perf_time now)
 		perf.phase_total[_halo_perf_tick_game_engine] - perf.phase_total[_halo_perf_tick_objects];
 
 	error(_error_log,
-		"perf: %ld frames in %lu ms, frame %.1f avg %.1f max, %ld over 34 ms; "
+		"perf: %d frames in %u ms, frame %.1f avg %.1f max, %d over 34 ms; "
 		"tick %.1f (%.1f ticks: units %.1f ai %.1f effects %.1f game engine %.1f objects %.1f (physics %.1f) "
 		"other %.1f; collision tests %.1f), netcode %.1f, render %.1f (world %.1f objects %.1f transparent %.1f effects %.1f hud %.1f), "
 		"sound %.1f, network %.1f, present %.1f, vsync wait %.1f; "
 		"%.0f draws, %.0f objects, %.0f models (%.0f high lod) a frame; zoom %d; "
-		"tick guard %lu frames (%lu ticks left)",
+		"tick guard %u frames (%u ticks left)",
 		frames, elapsed,
 		perf_milliseconds(perf.frame_total, frames),
 		perf_milliseconds(perf.frame_maximum, 1),

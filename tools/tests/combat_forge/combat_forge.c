@@ -67,12 +67,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdlib.h>
 #include <string.h>
 
-int server_bots_machine_is_bot(long machine_index);
-boolean tag_index_is_group(long tag_index, long group_tag);
-void server_combat_shots(long owner_object_index, long weapon_definition_index, short count);
-void network_damage_forge_report(long machine_index, struct damage_data const *damage, long object_index,
+int server_bots_machine_is_bot(int32_t machine_index);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
+void server_combat_shots(int32_t owner_object_index, int32_t weapon_definition_index, short count);
+void network_damage_forge_report(int32_t machine_index, struct damage_data const *damage, int32_t object_index,
 	short material_index);
-void network_damage_note_grenade(long unit_index, short grenade_type);
+void network_damage_note_grenade(int32_t unit_index, short grenade_type);
 
 enum
 {
@@ -108,7 +108,7 @@ static char const *const forge_check_names[NUMBER_OF_FORGE_CHECKS] = {
 	"no_shot", "aimless", "region", "explosion", "melee", "duplicate"
 };
 
-static long forge_cheater_player = NONE;
+static int32_t forge_cheater_player = NONE;
 
 static boolean forge_all(
 	void)
@@ -119,7 +119,7 @@ static boolean forge_all(
 }
 
 /* the cheater: the first bot */
-static long forge_find_cheater(
+static int32_t forge_find_cheater(
 	void)
 {
 	struct data_iterator iterator;
@@ -136,7 +136,7 @@ static long forge_find_cheater(
 	return NONE;
 }
 
-long combat_forge_cheater_machine(
+int32_t combat_forge_cheater_machine(
 	void)
 {
 	struct player_datum *player;
@@ -151,7 +151,7 @@ long combat_forge_cheater_machine(
 
 /* (every bot a Legacy client's, for HALO_COMBAT_FORGE_ALL) */
 int combat_forge_machine_is_cheater(
-	long machine_index)
+	int32_t machine_index)
 {
 	if (forge_all())
 		return server_bots_machine_is_bot(machine_index) ? 1 : 0;
@@ -159,11 +159,11 @@ int combat_forge_machine_is_cheater(
 }
 
 /* the cheater's held weapon, and its first trigger's projectile's damage */
-static long forge_weapon(
+static int32_t forge_weapon(
 	struct unit_datum const *unit,
-	long *damage_index)
+	int32_t *damage_index)
 {
-	long weapon_index;
+	int32_t weapon_index;
 	struct object_datum *weapon;
 	struct weapon_definition *definition;
 	short trigger_index;
@@ -194,7 +194,7 @@ static long forge_weapon(
 
 /* a unit's head material (its collision model's), else 0 */
 static short forge_head_material(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *object = object_try_and_get(unit_index);
 	struct object_definition const *definition;
@@ -220,13 +220,13 @@ static short forge_head_material(
 }
 
 /* another player's living unit (a different one each time) */
-static long forge_victim(
-	long cheater)
+static int32_t forge_victim(
+	int32_t cheater)
 {
-	static long turn;
+	static int32_t turn;
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long found = NONE, count = 0;
+	int32_t found = NONE, count = 0;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
@@ -242,8 +242,8 @@ static long forge_victim(
 
 /* the first damage effect an effect deals (its parts', then their
 effects'), NONE for none */
-static long forge_effect_damage(
-	long effect_index,
+static int32_t forge_effect_damage(
+	int32_t effect_index,
 	short depth)
 {
 	struct effect_definition *effect;
@@ -262,7 +262,7 @@ static long forge_effect_damage(
 		{
 			struct effect_part_definition *part = TAG_BLOCK_GET_ELEMENT(&event->parts, part_index,
 				struct effect_part_definition);
-			long found;
+			int32_t found;
 
 			if (part->reference.index == NONE)
 				continue;
@@ -280,7 +280,7 @@ static long forge_effect_damage(
 
 /* the first grenade's explosion's damage (its projectile's effect), NONE
 for none */
-static long forge_grenade_damage(
+static int32_t forge_grenade_damage(
 	void)
 {
 	struct game_globals *globals = scenario_get_game_globals();
@@ -297,10 +297,10 @@ static long forge_grenade_damage(
 }
 
 /* the held weapon's melee damage, NONE for none */
-static long forge_melee_damage(
+static int32_t forge_melee_damage(
 	struct unit_datum const *unit)
 {
-	long weapon_index;
+	int32_t weapon_index;
 	struct object_datum *weapon;
 
 	if (unit->unit.current_weapon_index < 0 || unit->unit.current_weapon_index >= MAXIMUM_WEAPONS_PER_UNIT)
@@ -317,7 +317,7 @@ victim's facing when it began (flat) */
 static struct
 {
 	short check;
-	long victim_index;
+	int32_t victim_index;
 	real_vector3d facing;
 } forge_scenario = { NONE, NONE, { 0.0f, 0.0f, 0.0f } };
 
@@ -326,7 +326,7 @@ the victim (melee: close; the rest a few units off), aiming at it (aimless:
 away from it) */
 static void forge_place(
 	struct unit_datum *unit,
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum const *victim)
 {
 	real distance = forge_scenario.check == _forge_melee ? 0.8f : 6.0f;
@@ -365,7 +365,7 @@ static void forge_place(
 static void forge_scenario_report(
 	struct player_datum *player,
 	struct unit_datum *unit,
-	long damage_index)
+	int32_t damage_index)
 {
 	struct unit_datum *victim = unit_try_and_get(forge_scenario.victim_index);
 	struct damage_data damage;
@@ -459,12 +459,12 @@ static void forge_scenario_report(
 /* the stricter checks' scenarios: the cheater put close to another player
 at the scenario's tick, kept there a few ticks, then the report */
 static boolean forge_scenarios(
-	long phase,
+	int32_t phase,
 	struct player_datum *player,
 	struct unit_datum *unit,
-	long damage_index)
+	int32_t damage_index)
 {
-	static long const ticks[NUMBER_OF_FORGE_CHECKS] = {
+	static int32_t const ticks[NUMBER_OF_FORGE_CHECKS] = {
 		FORGE_NO_SHOT_TICK, FORGE_AIMLESS_TICK, FORGE_REGION_TICK, FORGE_EXPLOSION_TICK, FORGE_MELEE_TICK,
 		FORGE_DUPLICATE_TICK
 	};
@@ -509,8 +509,8 @@ void combat_forge_frame(
 {
 	struct player_datum *player;
 	struct unit_datum *unit;
-	long phase = game_time_get() % FORGE_PERIOD_TICKS;
-	long weapon_definition, damage_index;
+	int32_t phase = game_time_get() % FORGE_PERIOD_TICKS;
+	int32_t weapon_definition, damage_index;
 
 	if (forge_all())
 		return;
@@ -529,7 +529,7 @@ void combat_forge_frame(
 		return;
 	if (phase == FORGE_KILL_TICK && damage_index != NONE)
 	{
-		long victim_index = forge_victim(forge_cheater_player);
+		int32_t victim_index = forge_victim(forge_cheater_player);
 		struct unit_datum *victim = victim_index != NONE ? unit_try_and_get(victim_index) : NULL;
 		struct damage_data damage;
 
@@ -552,7 +552,7 @@ void combat_forge_frame(
 	}
 	else if (phase == FORGE_REPORT_TICK && damage_index != NONE)
 	{
-		long victim_index = forge_victim(forge_cheater_player);
+		int32_t victim_index = forge_victim(forge_cheater_player);
 		struct unit_datum *victim = victim_index != NONE ? unit_try_and_get(victim_index) : NULL;
 		struct damage_data damage;
 		short head = victim ? forge_head_material(victim_index) : 0;

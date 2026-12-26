@@ -16,7 +16,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include "delta_adapters.h"
 #include "ark_menu.h"
 
-void ark_halo3_menu_player(long profile_index, struct ark_menu_player *player)
+void ark_halo3_menu_player(int32_t profile_index, struct ark_menu_player *player)
 {
 	ark_menu_player_for(TITLE_HALO3, profile_index, player);
 }
@@ -36,7 +36,7 @@ int ark_halo3_menu_rank(char *text, int size)
 	return ark_menu_rank_for(TITLE_HALO3, text, size);
 }
 
-void ark_halo3_menu_live(long profile_index, struct ark_menu_live *live)
+void ark_halo3_menu_live(int32_t profile_index, struct ark_menu_live *live)
 {
 	ark_menu_live_for(TITLE_HALO3, profile_index, live);
 }

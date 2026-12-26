@@ -1,4 +1,4 @@
-#include "../source/engine_ai/surface_navigation.h"
+#include "../engine/navigation/surface_navigation.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>

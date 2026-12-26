@@ -33,7 +33,7 @@ boolean server_matchmaking_pregame(struct network_game *game);
 
 /* (server_commands.c) the "match" member of the status the server tells the
 site, into text (size bytes): its length, 0 when not in the mode */
-long server_matchmaking_status_json(char *text, long size);
+int32_t server_matchmaking_status_json(char *text, int32_t size);
 /* whether the status changed since the site was last told (and forgotten) */
 boolean server_matchmaking_status_changed(void);
 

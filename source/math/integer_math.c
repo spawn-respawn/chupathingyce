@@ -6,6 +6,7 @@ INTEGER_MATH.C
 
 #include "cseries.h"
 #include "integer_math.h"
+#include "math/integer_bits.h"
 
 /* ---------- constants */
 
@@ -230,97 +231,41 @@ boolean equal_point2d(
 }
 
 short floor_log2(
-	unsigned long k)
+	uint32_t k)
 {
-	unsigned long counter = k;
-	long result = 0;
-
-	if (k > 0)
-	{
-		for (; counter!=1; result++)
-		{
-			counter>>= 1;
-		}
-	}
-
-	return result;
+	return (short)chupa_floor_log2_u32((uint32_t)k);
 }
 
 short ceiling_log2(
-	unsigned long k)
+	uint32_t k)
 {
-	unsigned long counter;
-	long result = 0;
-
-	if (k > 0)
-	{
-		counter = k - 1;
-		for (; counter != 1; result++)
-		{
-			counter >>= 1;
-		}
-	}
-
-	return result + 1;
+	/* Preserve the legacy zero sentinel; one has exponent zero. */
+	return k ? (short)chupa_ceil_log2_u32((uint32_t)k) : 1;
 }
 
-unsigned long floor_power2(
+uint32_t floor_power2(
 	word x)
 {
-	long result = 1;
-	while (result*2<= x)
-	{
-		result*= 2;
-	}
-
-	return result;
+	return UINT32_C(1) << chupa_floor_log2_u32(x);
 }
 
-unsigned long ceiling_power2(
+uint32_t ceiling_power2(
 	word x)
 {
-	long result = 1;
-	while (result < x)
-	{
-		result<<= 1;
-	}
-
-	return result;
+	return UINT32_C(1) << chupa_ceil_log2_u32(x);
 }
 
-unsigned long integer_square_root(
-	unsigned long k)
+uint32_t integer_square_root(
+	uint32_t k)
 {
-	unsigned long sum;
-	unsigned long result = 0;
-	unsigned long magic = 0x40000000;
-
-	do
-	{
-		sum = magic + result;
-		if (magic + result <= k)
-		{
-			k -= sum;
-			result = sum + magic;
-		}
-		magic>>= 2;
-		result>>= 1;
-	}
-	while (magic);
-	
-	if (k>result)
-	{
-		result++;
-	}
-
-	return result;
+	return chupa_isqrt_nearest_u32((uint32_t)k);
 }
 
 boolean bit_vector_and(
 	short count,
-	unsigned long const *v0,
-	unsigned long const *v1,
-	unsigned long *result)
+	uint32_t const *v0,
+	uint32_t const *v1,
+	uint32_t *result)
 {
 	short i;
 	boolean res = FALSE;
@@ -329,7 +274,7 @@ boolean bit_vector_and(
 
 	for (i = (BIT_VECTOR_SIZE_IN_LONGS(count))-1; i>= 0; i--)
 	{
-		long and_result = v0[i] & v1[i];
+		int32_t and_result = v0[i] & v1[i];
 		if (result)
 		{
 			result[i] = and_result;
@@ -345,9 +290,9 @@ boolean bit_vector_and(
 
 void bit_vector_or(
 	short count,
-	const unsigned long *v0,
-	const unsigned long *v1,
-	unsigned long *result)
+	const uint32_t *v0,
+	const uint32_t *v1,
+	uint32_t *result)
 {
 	short i;
 
@@ -364,8 +309,8 @@ void bit_vector_or(
 
 void bit_vector_not(
 	short count,
-	const unsigned long *vector,
-	unsigned long *result)
+	const uint32_t *vector,
+	uint32_t *result)
 {
 	short i;
 

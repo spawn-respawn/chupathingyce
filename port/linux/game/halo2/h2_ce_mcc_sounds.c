@@ -373,9 +373,9 @@ static int mcc_sound_map_chains(
 				{
 					if (source->trace)
 					{
-						snprintf(line, sizeof(line), "%s: head %ld of pitch range %ld (%.32s): %lu frames in the tag, stream %lu (%s) %lu",
-							path, (long)head, (long)range_index, (char const *)head_permutation, (unsigned long)expected,
-							(unsigned long)index, stream.name ? stream.name : "?", (unsigned long)stream.samples);
+						snprintf(line, sizeof(line), "%s: head %d of pitch range %d (%.32s): %u frames in the tag, stream %u (%s) %u",
+							path, (int32_t)head, (int32_t)range_index, (char const *)head_permutation, (uint32_t)expected,
+							(uint32_t)index, stream.name ? stream.name : "?", (uint32_t)stream.samples);
 						source->trace(source->context, line);
 					}
 					break;
@@ -417,8 +417,8 @@ static int mcc_sound_map_chains(
 		report->mcc_sounds_mismatched++;
 		if (source->trace)
 		{
-			snprintf(line, sizeof(line), "%s: %lu permutations in chains, %lu streams from %lu: %s (silent)", path,
-				(unsigned long)permutations, (unsigned long)total_count, (unsigned long)total_first, failure);
+			snprintf(line, sizeof(line), "%s: %u permutations in chains, %u streams from %u: %s (silent)", path,
+				(uint32_t)permutations, (uint32_t)total_count, (uint32_t)total_first, failure);
 			source->trace(source->context, line);
 		}
 		return 1;
@@ -432,9 +432,9 @@ static int mcc_sound_map_chains(
 	report->mcc_sound_celt_permutations_mapped += (int32_t)heads_mapped;
 	if (source->trace)
 	{
-		snprintf(line, sizeof(line), "%s: %lu chains of %lu permutations from stream %lu of bank %d, %lu Hz, %lu channels, %lu ms, CELT made Xbox ADPCM",
-			path, (unsigned long)heads_mapped, (unsigned long)permutations, (unsigned long)(named ? first[0] : total_first), bank,
-			(unsigned long)output_rate, (unsigned long)channels, (unsigned long)longest_ms);
+		snprintf(line, sizeof(line), "%s: %u chains of %u permutations from stream %u of bank %d, %u Hz, %u channels, %u ms, CELT made Xbox ADPCM",
+			path, (uint32_t)heads_mapped, (uint32_t)permutations, (uint32_t)(named ? first[0] : total_first), bank,
+			(uint32_t)output_rate, (uint32_t)channels, (uint32_t)longest_ms);
 		source->trace(source->context, line);
 	}
 	return 1;
@@ -653,8 +653,8 @@ static void mcc_sound_map(
 		report->mcc_sounds_mismatched++;
 		if (source->trace)
 		{
-			snprintf(line, sizeof(line), "%s: %lu streams from %lu, %s (silent)", path, (unsigned long)total_count,
-				(unsigned long)total_first, failure);
+			snprintf(line, sizeof(line), "%s: %u streams from %u, %s (silent)", path, (uint32_t)total_count,
+				(uint32_t)total_first, failure);
 			source->trace(source->context, line);
 		}
 		return;
@@ -677,9 +677,9 @@ static void mcc_sound_map(
 		}
 		if (source->trace)
 		{
-			snprintf(line, sizeof(line), "%s: %lu permutations from stream %lu of bank %d%s, %lu Hz, %lu channels, %lu ms (the tag says %lu, %s %s)%s%s", path,
-				(unsigned long)streams_done, (unsigned long)(named ? first[0] : total_first), bank, named ? " (a record to each pitch range)" : "",
-				(unsigned long)played_rate, (unsigned long)channels, (unsigned long)longest_ms, (unsigned long)tag_longest_ms,
+			snprintf(line, sizeof(line), "%s: %u permutations from stream %u of bank %d%s, %u Hz, %u channels, %u ms (the tag says %u, %s %s)%s%s", path,
+				(uint32_t)streams_done, (uint32_t)(named ? first[0] : total_first), bank, named ? " (a record to each pitch range)" : "",
+				(uint32_t)played_rate, (uint32_t)channels, (uint32_t)longest_ms, (uint32_t)tag_longest_ms,
 				tag_rate == SOUND_SAMPLE_RATE_44KHZ ? "44 kHz" : "22 kHz", tag_encoding == SOUND_ENCODING_STEREO ? "stereo" : "mono",
 				celt ? ", CELT made Xbox ADPCM" : "", celt && names_matched != streams_done ? ", stream names not the permutations'" : "");
 			source->trace(source->context, line);

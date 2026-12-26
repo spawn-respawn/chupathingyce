@@ -554,7 +554,7 @@ void rasterizer_screen_effect_port_get(
 /* port: the first bitmap of one of the video effect's bitmap groups, as
 rasterizer_screen_effect_set_video uses it */
 static struct bitmap_data *screen_effect_video_bitmap(
-	long bitmap_group_index)
+	int32_t bitmap_group_index)
 {
 	return TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(bitmap_group_index)->bitmaps, 0, struct bitmap_data);
 }

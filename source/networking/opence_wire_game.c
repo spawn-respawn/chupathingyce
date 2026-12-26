@@ -127,7 +127,7 @@ void opence_wire_host_join_features(int word)
 	}
 }
 
-int opence_wire_host_admission_refused(long machine_index, int local)
+int opence_wire_host_admission_refused(int32_t machine_index, int local)
 {
 	unsigned features = opence_wire_host.joining;
 
@@ -139,12 +139,12 @@ int opence_wire_host_admission_refused(long machine_index, int local)
 	return 0;
 }
 
-int opence_wire_host_machine_utf8_chat(long machine_index)
+int opence_wire_host_machine_utf8_chat(int32_t machine_index)
 {
 	return (opence_wire_host_machine_features(machine_index) & HALO_PORT_JOIN_UTF8) != 0;
 }
 
-unsigned opence_wire_host_machine_features(long machine_index)
+unsigned opence_wire_host_machine_features(int32_t machine_index)
 {
 	return machine_index >= 0 && machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES ?
 		opence_wire_host.machines[machine_index] : 0;
@@ -196,16 +196,16 @@ OpenCE PR #909). */
 
 /* (port_config.c's) */
 char const *config_string(char const *name);
-long config_integer(char const *name);
-unsigned long system_milliseconds(void);
+int32_t config_integer(char const *name);
+uint32_t system_milliseconds(void);
 /* (network_distributed.c's) */
-int network_distributed_lobby_send(long machine_index, byte type, void const *body, int body_size);
+int network_distributed_lobby_send(int32_t machine_index, byte type, void const *body, int body_size);
 
 static struct
 {
 	/* the host's: the sample last sent, when, and the machines it waits for */
 	int active;
-	unsigned long sent_at;
+	uint32_t sent_at;
 	short pings[OPENCE_WIRE_LOBBY_MACHINES];
 	unsigned char waiting[OPENCE_WIRE_LOBBY_MACHINES];
 	/* (the log's: each machine's first answer this lobby) */
@@ -214,7 +214,7 @@ static struct
 	status last taken, when (system_milliseconds) */
 	int offered;
 	int heard;
-	unsigned long heard_at;
+	uint32_t heard_at;
 	struct opence_wire_lobby_status status;
 } opence_wire_lobby;
 
@@ -237,7 +237,7 @@ int opence_wire_host_lobby_status(void)
 static void opence_wire_host_enemies(unsigned char *percent, unsigned char *multiplier)
 {
 	char const *mode = config_string("network.coop_enemies_mode");
-	long value;
+	int32_t value;
 
 	*percent = 0;
 	*multiplier = 0;
@@ -262,9 +262,9 @@ void opence_wire_lobby_host_frame(void)
 	struct opence_wire_lobby_status status;
 	unsigned char entry[OPENCE_WIRE_LOBBY_STATUS_SIZE];
 	unsigned char seen[OPENCE_WIRE_LOBBY_MACHINES];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short local = network_game_client_get_local_machine_index();
-	long index;
+	int32_t index;
 
 	if (!opence_wire_host_lobby_status())
 	{
@@ -316,13 +316,13 @@ void opence_wire_client_joined(unsigned word)
 	opence_wire_lobby.heard = 0;
 }
 
-void opence_wire_lobby_message(long machine_index, int type, void const *entry, int size)
+void opence_wire_lobby_message(int32_t machine_index, int type, void const *entry, int size)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (machine_index != NONE)
 	{
-		unsigned long sent_at;
+		uint32_t sent_at;
 
 		/* (the host: a machine's answer to the sample it waits for, within
 		the second) */
@@ -334,11 +334,11 @@ void opence_wire_lobby_message(long machine_index, int type, void const *entry, 
 			return;
 		}
 		opence_wire_lobby.waiting[machine_index] = 0;
-		opence_wire_lobby.pings[machine_index] = opence_wire_lobby_ping_clamp((long)(now - sent_at));
+		opence_wire_lobby.pings[machine_index] = opence_wire_lobby_ping_clamp((int32_t)(now - sent_at));
 		if (!opence_wire_lobby.answered[machine_index])
 		{
 			opence_wire_lobby.answered[machine_index] = 1;
-			network_event("OpenCE lobby status: machine #%ld answers (%d ms)", machine_index,
+			network_event("OpenCE lobby status: machine #%d answers (%d ms)", machine_index,
 				(int)opence_wire_lobby.pings[machine_index]);
 		}
 		return;
@@ -366,7 +366,7 @@ void opence_wire_lobby_message(long machine_index, int type, void const *entry, 
 	}
 }
 
-short opence_wire_lobby_ping(long machine_index)
+short opence_wire_lobby_ping(int32_t machine_index)
 {
 	if (machine_index < 0 || machine_index >= OPENCE_WIRE_LOBBY_MACHINES)
 		return -1;
@@ -408,7 +408,7 @@ format (chester's, OpenCE PR #909). */
 
 /* (network_distributed.c's) a machine's round trip as the host measures it,
 in milliseconds; NONE before it is known */
-long distributed_machine_ping_milliseconds(long machine_index);
+int32_t distributed_machine_ping_milliseconds(int32_t machine_index);
 
 int opence_wire_host_answers_previews(void)
 {
@@ -420,14 +420,14 @@ int opence_wire_host_answers_previews(void)
 /* (the host) a source address answered in the last
 OPENCE_WIRE_PREVIEW_PAGE_DELAY: never again within it, and no more than the
 table's sources at once */
-static int opence_wire_preview_allowed(unsigned long address)
+static int opence_wire_preview_allowed(uint32_t address)
 {
 	static struct
 	{
-		unsigned long address;
-		unsigned long time;
+		uint32_t address;
+		uint32_t time;
 	} answered[64];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int index, slot = -1;
 
 	for (index = 0; index < (int)NUMBEROF(answered); index++)
@@ -480,7 +480,7 @@ static void opence_wire_preview_players(struct opence_wire_preview *reply, struc
 				entry->ping = 0;
 			else
 			{
-				long ping = distributed_machine_ping_milliseconds(machine);
+				int32_t ping = distributed_machine_ping_milliseconds(machine);
 
 				entry->ping = (short)(ping < 0 ? -1 : ping > 0x7FFF ? 0x7FFF : ping);
 			}
@@ -547,9 +547,9 @@ static struct
 	struct opence_wire_preview_roster roster;
 	unsigned char challenge[8];
 	short first;
-	unsigned long sent;
-	unsigned long received;
-	unsigned long updated[OPENCE_WIRE_PREVIEW_PLAYERS / OPENCE_WIRE_PREVIEW_ROWS];
+	uint32_t sent;
+	uint32_t received;
+	uint32_t updated[OPENCE_WIRE_PREVIEW_PLAYERS / OPENCE_WIRE_PREVIEW_ROWS];
 	int requested;
 	int pending;
 	int ready;
@@ -562,7 +562,7 @@ void opence_wire_preview_reset(void)
 	opence_wire_preview.roster.host = NONE;
 }
 
-static void opence_wire_preview_request(struct network_game_client *client, short first, unsigned long now)
+static void opence_wire_preview_request(struct network_game_client *client, short first, uint32_t now)
 {
 	struct opence_wire_preview request;
 	unsigned char packet[OPENCE_WIRE_PREVIEW_SIZE];
@@ -592,17 +592,17 @@ static void opence_wire_preview_request(struct network_game_client *client, shor
 
 /* (a client) the next page to ask for: a page not heard yet, else the one
 heard longest ago once it is a second old; NONE for none now */
-static short opence_wire_preview_next_page(unsigned long now)
+static short opence_wire_preview_next_page(uint32_t now)
 {
 	short total = opence_wire_preview.roster.total, row, next = NONE;
-	unsigned long oldest = 0;
+	uint32_t oldest = 0;
 
 	if (!opence_wire_preview.ready || !total)
 		return 0;
 	for (row = 0; row < total; row += OPENCE_WIRE_PREVIEW_ROWS)
 	{
 		int index = row / OPENCE_WIRE_PREVIEW_ROWS;
-		unsigned long age = now - opence_wire_preview.updated[index];
+		uint32_t age = now - opence_wire_preview.updated[index];
 
 		if (age >= OPENCE_WIRE_PREVIEW_TIMEOUT)
 			opence_wire_preview.roster.loaded[index] = 0;
@@ -620,7 +620,7 @@ static short opence_wire_preview_next_page(unsigned long now)
 int opence_wire_preview_update(struct network_game_client *client, struct opence_wire_preview_target const *target,
 	struct opence_wire_preview_roster *roster)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short first;
 
 	if (!client || !target || !target->address || target->maximum < 1 ||
@@ -637,7 +637,7 @@ int opence_wire_preview_update(struct network_game_client *client, struct opence
 	}
 	first = opence_wire_preview_next_page(now);
 	if (first != NONE && (!opence_wire_preview.requested || now - opence_wire_preview.sent >=
-		(unsigned long)(first == opence_wire_preview.first ? OPENCE_WIRE_PREVIEW_REFRESH : OPENCE_WIRE_PREVIEW_PAGE_DELAY)))
+		(uint32_t)(first == opence_wire_preview.first ? OPENCE_WIRE_PREVIEW_REFRESH : OPENCE_WIRE_PREVIEW_PAGE_DELAY)))
 	{
 		opence_wire_preview_request(client, first, now);
 	}
@@ -652,7 +652,7 @@ void opence_wire_preview_receive(struct transport_address const *source, void co
 {
 	struct opence_wire_preview reply;
 	struct opence_wire_preview_roster *roster = &opence_wire_preview.roster;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int count, row;
 
 	if (size != OPENCE_WIRE_PREVIEW_SIZE || !source || !opence_wire_preview.pending ||

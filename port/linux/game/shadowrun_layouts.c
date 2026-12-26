@@ -73,23 +73,23 @@ enum
 		FLAG(_collision_test_objects_scenery_bit) | FLAG(_collision_test_objects_machines_bit),
 };
 
-void *cache_files_tag_room(unsigned long *size);
-extern unsigned long cache_files_reserved_after_tags;
+void *cache_files_tag_room(uint32_t *size);
+extern uint32_t cache_files_reserved_after_tags;
 
 /* ---------- globals */
 
 /* (the room this took last: given back if nothing took more since) */
-static unsigned long shadowrun_layout_room_from;
-static unsigned long shadowrun_layout_room_to;
+static uint32_t shadowrun_layout_room_from;
+static uint32_t shadowrun_layout_room_to;
 
 /* ---------- private code */
 
 static struct shadowrun_layout const *layout_find(
 	char const *name)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(shadowrun_layouts); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(shadowrun_layouts); index++)
 	{
 		if (!strcmp(shadowrun_layouts[index].name, name))
 			return &shadowrun_layouts[index];
@@ -144,15 +144,15 @@ static void layout_flag(
 /* a reference to a loaded tag, NONE if there is none */
 static void layout_reference(
 	struct tag_reference *reference,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *name)
 {
-	long index = tag_loaded((long)group_tag, name);
+	int32_t index = tag_loaded((int32_t)group_tag, name);
 
 	reference->group_tag = group_tag;
 	reference->index = index;
 	reference->name = index != NONE ? XBOX_ADDRESS(tag_get_name(index)) : 0;
-	reference->name_length = index != NONE ? (long)strlen(name) : 0;
+	reference->name_length = index != NONE ? (int32_t)strlen(name) : 0;
 }
 
 /* ---------- public code */
@@ -165,16 +165,16 @@ boolean shadowrun_layouts_apply(
 	struct scenario *scenario;
 	char const *name;
 	char const *default_name;
-	unsigned long room_size;
+	uint32_t room_size;
 	byte *room;
-	unsigned long starts_size;
-	unsigned long flags_size;
-	unsigned long size;
+	uint32_t starts_size;
+	uint32_t flags_size;
+	uint32_t size;
 	byte *memory;
 	struct player_starting_location *starts;
 	struct scenario_netgame_flag *flags;
 	struct game_globals *globals;
-	unsigned long information_size;
+	uint32_t information_size;
 	short index;
 
 	if (!shadowrun_mode_active() || global_scenario_index == NONE)
@@ -201,7 +201,7 @@ boolean shadowrun_layouts_apply(
 	/* (the room this took for the last map's is free again) */
 	if (cache_files_reserved_after_tags == shadowrun_layout_room_to && shadowrun_layout_room_to)
 		cache_files_reserved_after_tags = shadowrun_layout_room_from;
-	starts_size = (unsigned long)(layout->red_count + layout->blue_count) * sizeof(struct player_starting_location);
+	starts_size = (uint32_t)(layout->red_count + layout->blue_count) * sizeof(struct player_starting_location);
 	flags_size = 2 * sizeof(struct scenario_netgame_flag);
 	globals = scenario_get_game_globals();
 	information_size = globals && globals->multiplayer_information.count <= 0 ?
@@ -210,7 +210,7 @@ boolean shadowrun_layouts_apply(
 	room = (byte *)cache_files_tag_room(&room_size);
 	if (!room || cache_files_reserved_after_tags + size > room_size)
 	{
-		shadowrun_mode_log("layout: no room after the tags for %s (%lu bytes)", layout->name, size);
+		shadowrun_mode_log("layout: no room after the tags for %s (%u bytes)", layout->name, size);
 		return FALSE;
 	}
 	memory = room + cache_files_reserved_after_tags;
@@ -280,8 +280,8 @@ boolean shadowrun_layouts_map(
 }
 
 /* (the room the CTF flags took last: given back if nothing took more since) */
-static unsigned long shadowrun_ctf_room_from;
-static unsigned long shadowrun_ctf_room_to;
+static uint32_t shadowrun_ctf_room_from;
+static uint32_t shadowrun_ctf_room_to;
 
 /* port: CTF on a Shadowrun map with no CTF flags of its own (the 2005-era
 maps, ratrace): each team's flag at its own starting location nearest the
@@ -297,14 +297,14 @@ boolean shadowrun_layouts_ctf_flags(
 	struct scenario_netgame_flag *map_flags[2] = { NULL, NULL };
 	short best[2] = { NONE, NONE };
 	real middle[2][2] = { { 0.0f, 0.0f }, { 0.0f, 0.0f } };
-	long counts[2] = { 0, 0 };
+	int32_t counts[2] = { 0, 0 };
 	real best_distance[2] = { 0.0f, 0.0f };
-	unsigned long room_size;
-	unsigned long size;
+	uint32_t room_size;
+	uint32_t size;
 	byte *room;
 	short start_count;
 	short index;
-	long team;
+	int32_t team;
 
 	if (!shadowrun_mode_active() || global_scenario_index == NONE || !game_engine ||
 		game_engine->type != game_engine_ctf)
@@ -398,11 +398,11 @@ boolean shadowrun_layouts_ctf_flags(
 	/* (the room this took for the last map's is free again) */
 	if (cache_files_reserved_after_tags == shadowrun_ctf_room_to && shadowrun_ctf_room_to)
 		cache_files_reserved_after_tags = shadowrun_ctf_room_from;
-	size = ((unsigned long)(scenario->netgame_flags.count + 2) * sizeof(struct scenario_netgame_flag) + 15) & ~15UL;
+	size = ((uint32_t)(scenario->netgame_flags.count + 2) * sizeof(struct scenario_netgame_flag) + 15) & ~15UL;
 	room = (byte *)cache_files_tag_room(&room_size);
 	if (!room || cache_files_reserved_after_tags + size > room_size)
 	{
-		shadowrun_mode_log("ctf: no room after the tags for the flags (%lu bytes)", size);
+		shadowrun_mode_log("ctf: no room after the tags for the flags (%u bytes)", size);
 		return FALSE;
 	}
 	flags = (struct scenario_netgame_flag *)(room + cache_files_reserved_after_tags);

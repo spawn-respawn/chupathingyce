@@ -42,7 +42,7 @@ header per channel, the first sample and the step index, then 4-byte groups of
 eight nibbles, low nibble first, alternating between channels) into its 64
 samples, at out[0], out[stride], ... The header's sample is the first, and the
 nibbles code the 63 after it: the 64th only pads the block */
-void content_xbox_adpcm_decode(const unsigned char *block, int channels, int channel, short *out, long stride);
+void content_xbox_adpcm_decode(const unsigned char *block, int channels, int channel, short *out, int32_t stride);
 
 /* one Xbox ADPCM block of `channels` channels (1 or 2) from its 64 frames,
 frames[frame * stride + channel], into block (36 bytes a channel), as the
@@ -50,7 +50,7 @@ decoder above reads it: each channel's first sample and its step index
 (step_index[channel], carried from block to block) in its header, then the
 63 samples after it coded from the decoder's own arithmetic, and a padding
 nibble of 0 */
-void content_xbox_adpcm_encode(const short *frames, long stride, int channels, int *step_index, unsigned char *block);
+void content_xbox_adpcm_encode(const short *frames, int32_t stride, int channels, int *step_index, unsigned char *block);
 
 /* ---------- the rate converter
 
@@ -77,13 +77,13 @@ struct content_resample
 };
 
 /* the kernels' floats for input_rate to output_rate (0 for rates of 0) */
-size_t content_resample_kernel_floats(long input_rate, long output_rate);
+size_t content_resample_kernel_floats(int32_t input_rate, int32_t output_rate);
 
 /* starts converting input_rate to output_rate, its kernels into `kernels`
 (kernel_floats of them: content_resample_kernel_floats); 0 when they don't
 fit, need more than CONTENT_RESAMPLE_MAXIMUM_TAPS taps, or a rate is not
 above 0 */
-int content_resample_begin(struct content_resample *resample, long input_rate, long output_rate, float *kernels,
+int content_resample_begin(struct content_resample *resample, int32_t input_rate, int32_t output_rate, float *kernels,
 	size_t kernel_floats);
 
 /* output frames first..first + count - 1 of 16-bit `input` (input_frames

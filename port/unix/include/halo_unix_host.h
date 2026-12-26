@@ -43,7 +43,7 @@ the game's addresses are, with a 16-bit family (posix_net.c converts them). */
 The process's arguments (posix_net.c: posix_command_line_argument), from
 the kernel's own answer. 1 and the argument, or 0. */
 
-int halo_unix_command_line_argument(int index, char *buffer, unsigned long size);
+int halo_unix_command_line_argument(int index, char *buffer, uint32_t size);
 
 /* ---------- /proc/self/statm
 

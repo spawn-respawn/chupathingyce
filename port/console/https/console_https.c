@@ -66,19 +66,19 @@ static const struct console_https_port *https_port;
 /* the site's pins from the newest pin document (console_pins.h), beside the
 built-in ones; and when one was last asked for (0: not yet) */
 static struct console_pins saved_pins;
-static unsigned long pins_asked_at;
-static unsigned long pins_started_at;
+static uint32_t pins_asked_at;
+static uint32_t pins_started_at;
 static int pins_asked;
 /* (the last judge: the site's key was not one it pins) */
 static int pin_missed;
 static int pins_refusal_said;
 static int pins_due(int missed);
-static int pins_refresh(unsigned long timeout_ms);
+static int pins_refresh(uint32_t timeout_ms);
 static const struct console_https_trust *trust_table = console_https_hosts;
 static int trust_count;
 static int trust_count_set;
 #ifdef CONSOLE_HTTPS_TESTS
-static unsigned long arena_peak;
+static uint32_t arena_peak;
 #endif
 
 static const char *const error_strings[NUMBER_OF_CONSOLE_HTTPS_ERRORS] =
@@ -170,7 +170,7 @@ void console_https_trust_for_tests(const struct console_https_trust *trust, int 
 	trust_count_set = 1;
 }
 
-unsigned long console_https_arena_peak(void)
+uint32_t console_https_arena_peak(void)
 {
 	return arena_peak;
 }
@@ -321,14 +321,14 @@ static int judge(const struct console_https_trust *trust, mbedtls_ssl_context *s
 struct session
 {
 	console_https_socket socket;
-	unsigned long deadline;
+	uint32_t deadline;
 };
 
-static unsigned long time_left(const struct session *session)
+static uint32_t time_left(const struct session *session)
 {
-	unsigned long now = https_port->milliseconds();
+	uint32_t now = https_port->milliseconds();
 
-	if ((long)(session->deadline - now) <= 0)
+	if ((int32_t)(session->deadline - now) <= 0)
 		return 0;
 	return session->deadline - now;
 }
@@ -336,7 +336,7 @@ static unsigned long time_left(const struct session *session)
 static int bio_send(void *context, const unsigned char *data, size_t size)
 {
 	struct session *session = (struct session *)context;
-	unsigned long left = time_left(session);
+	uint32_t left = time_left(session);
 	int count;
 
 	if (!left)
@@ -352,7 +352,7 @@ static int bio_send(void *context, const unsigned char *data, size_t size)
 static int bio_receive(void *context, unsigned char *buffer, size_t size, uint32_t timeout)
 {
 	struct session *session = (struct session *)context;
-	unsigned long left = time_left(session);
+	uint32_t left = time_left(session);
 	int count;
 
 	(void)timeout;
@@ -368,9 +368,9 @@ static int bio_receive(void *context, unsigned char *buffer, size_t size, uint32
 
 /* ---------- the response */
 
-static unsigned long header_end(const char *data, unsigned long size)
+static uint32_t header_end(const char *data, uint32_t size)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 1; index < size; index++)
 	{
@@ -387,14 +387,14 @@ static int lower(int c)
 }
 
 /* Content-Length's value in the headers (data, size bytes), or -1 */
-static long content_length(const char *data, unsigned long size)
+static int32_t content_length(const char *data, uint32_t size)
 {
 	static const char name[] = "content-length:";
-	unsigned long index = 0;
+	uint32_t index = 0;
 
 	while (index < size)
 	{
-		unsigned long start = index, length;
+		uint32_t start = index, length;
 
 		while (index < size && data[index] != '\n')
 			index++;
@@ -402,8 +402,8 @@ static long content_length(const char *data, unsigned long size)
 		index++;
 		if (length > sizeof(name) - 1)
 		{
-			unsigned long at;
-			long value = 0;
+			uint32_t at;
+			int32_t value = 0;
 			int digits = 0;
 
 			for (at = 0; at < sizeof(name) - 1 && lower(data[start + at]) == name[at]; at++)
@@ -424,11 +424,11 @@ static long content_length(const char *data, unsigned long size)
 	return -1;
 }
 
-int console_https_parse_response(const char *data, unsigned long size, int *status, const char **body,
-	unsigned long *body_size)
+int console_https_parse_response(const char *data, uint32_t size, int *status, const char **body,
+	uint32_t *body_size)
 {
-	unsigned long end = header_end(data, size);
-	long length;
+	uint32_t end = header_end(data, size);
+	int32_t length;
 	int digit;
 
 	*status = 0;
@@ -447,16 +447,16 @@ int console_https_parse_response(const char *data, unsigned long size, int *stat
 	*body_size = size - end;
 	if (length >= 0)
 	{
-		if ((unsigned long)length > *body_size)
+		if ((uint32_t)length > *body_size)
 			return 0;
-		*body_size = (unsigned long)length;
+		*body_size = (uint32_t)length;
 	}
 	return 1;
 }
 
 /* ---------- a request */
 
-static int tls_write(mbedtls_ssl_context *ssl, const unsigned char *data, unsigned long size)
+static int tls_write(mbedtls_ssl_context *ssl, const unsigned char *data, uint32_t size)
 {
 	while (size)
 	{
@@ -469,17 +469,17 @@ static int tls_write(mbedtls_ssl_context *ssl, const unsigned char *data, unsign
 		if (count <= 0)
 			return CONSOLE_HTTPS_ERROR_SEND;
 		data += count;
-		size -= (unsigned long)count;
+		size -= (uint32_t)count;
 	}
 	return CONSOLE_HTTPS_OK;
 }
 
 /* (*first_byte: the millisecond counter when the reply's first byte came,
 if it was 0) */
-static int tls_read_all(mbedtls_ssl_context *ssl, char *response, unsigned long size, unsigned long *received,
-	unsigned long *first_byte)
+static int tls_read_all(mbedtls_ssl_context *ssl, char *response, uint32_t size, uint32_t *received,
+	uint32_t *first_byte)
 {
-	unsigned long total = 0;
+	uint32_t total = 0;
 	int headers = 0;
 
 	for (;;)
@@ -504,17 +504,17 @@ static int tls_read_all(mbedtls_ssl_context *ssl, char *response, unsigned long 
 			return CONSOLE_HTTPS_ERROR_RECEIVE;
 		if (!*first_byte)
 			*first_byte = https_port->milliseconds() | 1;
-		*received += (unsigned long)count;
+		*received += (uint32_t)count;
 		if (!headers)
 		{
-			unsigned long end = header_end(response, *received);
+			uint32_t end = header_end(response, *received);
 
 			if (end)
 			{
-				long length = content_length(response, end);
+				int32_t length = content_length(response, end);
 
 				headers = 1;
-				total = length >= 0 ? end + (unsigned long)length : 0;
+				total = length >= 0 ? end + (uint32_t)length : 0;
 			}
 		}
 		if (headers && total && *received >= total)
@@ -537,10 +537,10 @@ fit), then its body to the stream's callback as it comes, a buffer at a time;
 each piece that comes gives the session idle_ms more. Only a 2xx answer's body
 is passed on: another's status is the answer */
 static int tls_read_stream(mbedtls_ssl_context *ssl, struct session *session, struct stream *stream, char *buffer,
-	unsigned long size, unsigned long idle_ms)
+	uint32_t size, uint32_t idle_ms)
 {
-	unsigned long have = 0, end = 0, delivered = 0;
-	long length = -1;
+	uint32_t have = 0, end = 0, delivered = 0;
+	int32_t length = -1;
 
 	stream->status = 0;
 	for (;;)
@@ -558,7 +558,7 @@ static int tls_read_stream(mbedtls_ssl_context *ssl, struct session *session, st
 		if (count == 0 || count == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY || count == MBEDTLS_ERR_SSL_CONN_EOF)
 		{
 			/* (the end: the whole body, if its length was given) */
-			if (!end || (length >= 0 && delivered < (unsigned long)length))
+			if (!end || (length >= 0 && delivered < (uint32_t)length))
 				return CONSOLE_HTTPS_ERROR_RESPONSE;
 			return CONSOLE_HTTPS_OK;
 		}
@@ -567,7 +567,7 @@ static int tls_read_stream(mbedtls_ssl_context *ssl, struct session *session, st
 		if (count < 0)
 			return CONSOLE_HTTPS_ERROR_RECEIVE;
 		session->deadline = https_port->milliseconds() + idle_ms;
-		have += (unsigned long)count;
+		have += (uint32_t)count;
 		if (!end)
 		{
 			int digit;
@@ -588,22 +588,22 @@ static int tls_read_stream(mbedtls_ssl_context *ssl, struct session *session, st
 				return CONSOLE_HTTPS_OK;
 			length = content_length(buffer, end);
 			if (stream->size_proc)
-				stream->size_proc(length >= 0 ? (unsigned long)length : 0, stream->context);
+				stream->size_proc(length >= 0 ? (uint32_t)length : 0, stream->context);
 			have -= end;
 			memmove(buffer, buffer + end, have);
 		}
 		if (have)
 		{
-			unsigned long give = have;
+			uint32_t give = have;
 
-			if (length >= 0 && delivered + give > (unsigned long)length)
-				give = (unsigned long)length - delivered;
+			if (length >= 0 && delivered + give > (uint32_t)length)
+				give = (uint32_t)length - delivered;
 			if (give && !stream->body_proc(buffer, give, stream->context))
 				return CONSOLE_HTTPS_ERROR_STOPPED;
 			delivered += give;
 			have = 0;
 		}
-		if (length >= 0 && delivered >= (unsigned long)length)
+		if (length >= 0 && delivered >= (uint32_t)length)
 			return CONSOLE_HTTPS_OK;
 	}
 }
@@ -612,15 +612,15 @@ static int tls_read_stream(mbedtls_ssl_context *ssl, struct session *session, st
 body goes out as it is, never copied into the request, so a report of any
 size fits (warthog-xbox #140) */
 static int request_locked(const struct console_https_trust *trust, const char *request, int request_length,
-	const char *body, unsigned long body_length, char *response, unsigned long size, unsigned long *received,
-	unsigned long timeout_ms, struct stream *stream)
+	const char *body, uint32_t body_length, char *response, uint32_t size, uint32_t *received,
+	uint32_t timeout_ms, struct stream *stream)
 {
 	mbedtls_ssl_context ssl;
 	mbedtls_ssl_config config;
 	mbedtls_x509_crt roots;
 	struct session session;
 	/* (when each step ended, by the port's counter: 0, not reached) */
-	unsigned long started = 0, connected = 0, handshake = 0, sent = 0, first_byte = 0;
+	uint32_t started = 0, connected = 0, handshake = 0, sent = 0, first_byte = 0;
 	int result = CONSOLE_HTTPS_OK;
 	int sending = 0;
 	int code;
@@ -705,8 +705,8 @@ static int request_locked(const struct console_https_trust *trust, const char *r
 		{
 			char line[128];
 
-			snprintf(line, sizeof(line), "https: %s: %s (certificate flags 0x%lx)", trust->host,
-				console_https_error_string(result), (unsigned long)mbedtls_ssl_get_verify_result(&ssl));
+			snprintf(line, sizeof(line), "https: %s: %s (certificate flags 0x%x)", trust->host,
+				console_https_error_string(result), (uint32_t)mbedtls_ssl_get_verify_result(&ssl));
 			log_line(line);
 		}
 	}
@@ -717,7 +717,7 @@ static int request_locked(const struct console_https_trust *trust, const char *r
 	}
 	if (result == CONSOLE_HTTPS_OK)
 	{
-		result = tls_write(&ssl, (const unsigned char *)request, (unsigned long)request_length);
+		result = tls_write(&ssl, (const unsigned char *)request, (uint32_t)request_length);
 		if (result == CONSOLE_HTTPS_OK && body_length)
 			result = tls_write(&ssl, (const unsigned char *)body, body_length);
 		if (result == CONSOLE_HTTPS_OK)
@@ -735,16 +735,16 @@ static int request_locked(const struct console_https_trust *trust, const char *r
 		time from the start, so a reply that came late shows which wait it
 		was: a server that times out reading the request (408), or one slow
 		to answer) */
-		length = snprintf(line, sizeof(line), "https: %s: %s, connect %lu ms, handshake %lu ms", trust->host,
+		length = snprintf(line, sizeof(line), "https: %s: %s, connect %u ms, handshake %u ms", trust->host,
 			mbedtls_ssl_get_version(&ssl), connected - started, handshake - started);
 		if (sent && length > 0 && length < (int)sizeof(line))
-			length += snprintf(line + length, sizeof(line) - (size_t)length, ", sent %lu ms (%lu bytes)",
-				sent - started, (unsigned long)request_length + body_length);
+			length += snprintf(line + length, sizeof(line) - (size_t)length, ", sent %u ms (%u bytes)",
+				sent - started, (uint32_t)request_length + body_length);
 		if (first_byte && length > 0 && length < (int)sizeof(line))
-			length += snprintf(line + length, sizeof(line) - (size_t)length, ", first byte %lu ms",
+			length += snprintf(line + length, sizeof(line) - (size_t)length, ", first byte %u ms",
 				first_byte - started);
 		if (length > 0 && length < (int)sizeof(line))
-			snprintf(line + length, sizeof(line) - (size_t)length, ", %lu ms in all%s%s",
+			snprintf(line + length, sizeof(line) - (size_t)length, ", %u ms in all%s%s",
 				https_port->milliseconds() - started, result == CONSOLE_HTTPS_OK ? "" : ": ",
 				result == CONSOLE_HTTPS_OK ? "" : console_https_error_string(result));
 		log_line(line);
@@ -778,23 +778,23 @@ static int build_get(char *request, int size, const char *host, const char *path
 was not one it pins, else once a day */
 static int pins_due(int missed)
 {
-	unsigned long now = https_port->milliseconds();
+	uint32_t now = https_port->milliseconds();
 
 	if (!console_pins_have_key())
 		return 0;
 	if (!pins_asked)
-		return missed || (long)(now - pins_started_at) >= (long)PINS_DAY;
-	return (long)(now - pins_asked_at) >= (long)(missed ? PINS_RETRY : PINS_DAY);
+		return missed || (int32_t)(now - pins_started_at) >= (int32_t)PINS_DAY;
+	return (int32_t)(now - pins_asked_at) >= (int32_t)(missed ? PINS_RETRY : PINS_DAY);
 }
 
 /* one file of the document (path) from source: the whole answer into
 buffer, its body at *body; 1 if a 200 came. plain: over the port's plain
 HTTP from the console list's host, else over HTTPS from GitHub's raw files
 (the lock held) */
-static int pins_get(int plain, const char *path, char *buffer, unsigned long size, const char **body,
-	unsigned long *body_size, unsigned long timeout_ms)
+static int pins_get(int plain, const char *path, char *buffer, uint32_t size, const char **body,
+	uint32_t *body_size, uint32_t timeout_ms)
 {
-	unsigned long received = 0;
+	uint32_t received = 0;
 	int status;
 
 	if (plain)
@@ -816,7 +816,7 @@ static int pins_get(int plain, const char *path, char *buffer, unsigned long siz
 	return console_https_parse_response(buffer, received, &status, body, body_size) && status == 200;
 }
 
-static void pins_save(const char *document, unsigned long size, const char *signature)
+static void pins_save(const char *document, uint32_t size, const char *signature)
 {
 	char temporary[300];
 	FILE *file;
@@ -849,13 +849,13 @@ static void pins_load(void)
 	char signed_form[CONSOLE_PINS_SIGNED_SIZE + 1];
 	struct console_pins pins;
 	const char *why;
-	unsigned long size;
+	uint32_t size;
 	FILE *file;
 
 	memset(&saved_pins, 0, sizeof(saved_pins));
 	if (!https_port || !https_port->pins_path || !console_pins_have_key() || !(file = fopen(https_port->pins_path, "rb")))
 		return;
-	size = (unsigned long)fread(signed_form, 1, sizeof(signed_form), file);
+	size = (uint32_t)fread(signed_form, 1, sizeof(signed_form), file);
 	fclose(file);
 	if (console_pins_check_signed(CONSOLE_HTTPS_SITE, signed_form, size, &pins, &why))
 		saved_pins = pins;
@@ -870,12 +870,12 @@ static void pins_load(void)
 
 /* the pin document asked for (plain HTTP first, then GitHub), checked, and
 taken if its serial is past the one in use: 1 if new pins were taken */
-static int pins_refresh(unsigned long timeout_ms)
+static int pins_refresh(uint32_t timeout_ms)
 {
 	char document[CONSOLE_PINS_DOCUMENT_SIZE + 1024], signature[1024];
 	struct console_pins pins;
 	const char *document_body, *signature_body, *why = "it could not be had";
-	unsigned long document_size, signature_size;
+	uint32_t document_size, signature_size;
 	int plain;
 
 	pins_asked = 1;
@@ -909,7 +909,7 @@ static int pins_refresh(unsigned long timeout_ms)
 			pins_save(document_body, document_size, kept_signature);
 		}
 		saved_pins = pins;
-		snprintf(line, sizeof(line), "https: pin document %lu from %s taken: %d pins for %s", pins.serial,
+		snprintf(line, sizeof(line), "https: pin document %u from %s taken: %d pins for %s", pins.serial,
 			plain ? CONSOLE_HTTPS_PINS_PLAIN_HOST : CONSOLE_HTTPS_GITHUB, pins.count, CONSOLE_HTTPS_SITE);
 		log_line(line);
 		pins_refusal_said = 0;
@@ -928,7 +928,7 @@ static int pins_refresh(unsigned long timeout_ms)
 }
 
 int console_https_request(const char *host, const char *path, const char *body, const char *content_type,
-	char *response, unsigned long size, unsigned long *received, unsigned long timeout_ms)
+	char *response, uint32_t size, uint32_t *received, uint32_t timeout_ms)
 {
 	/* (Mbed TLS's heap: this thread's stack, aligned for any of its
 	structures) */
@@ -941,7 +941,7 @@ int console_https_request(const char *host, const char *path, const char *body, 
 	} arena;
 	char request[REQUEST_SIZE];
 	const struct console_https_trust *trust;
-	unsigned long body_length = body ? (unsigned long)strlen(body) : 0;
+	uint32_t body_length = body ? (uint32_t)strlen(body) : 0;
 	int length;
 	int result;
 
@@ -954,7 +954,7 @@ int console_https_request(const char *host, const char *path, const char *body, 
 	if (body)
 		length = snprintf(request, sizeof(request),
 			"POST %s HTTP/1.0\r\nHost: %s\r\nUser-Agent: %s\r\nAccept-Encoding: identity\r\n"
-			"Content-Type: %s\r\nContent-Length: %lu\r\nConnection: close\r\n\r\n", path, host,
+			"Content-Type: %s\r\nContent-Length: %u\r\nConnection: close\r\n\r\n", path, host,
 			https_port->user_agent ? https_port->user_agent : "Warthog/1",
 			content_type ? content_type : "application/json", body_length);
 	else
@@ -982,7 +982,7 @@ int console_https_request(const char *host, const char *path, const char *body, 
 		size_t used = 0, blocks = 0;
 
 		mbedtls_memory_buffer_alloc_max_get(&used, &blocks);
-		arena_peak = (unsigned long)used;
+		arena_peak = (uint32_t)used;
 		mbedtls_memory_buffer_alloc_cur_get(&used, &blocks);
 		/* (every byte given back: the arena goes with this frame) */
 		if (used)
@@ -998,9 +998,9 @@ int console_https_request(const char *host, const char *path, const char *body, 
 }
 
 int console_https_call(const char *host, const char *path, const char *body, int *status, char *reply,
-	int reply_size, unsigned long timeout_ms)
+	int reply_size, uint32_t timeout_ms)
 {
-	unsigned long received = 0, body_size;
+	uint32_t received = 0, body_size;
 	const char *body_start;
 	int result;
 
@@ -1009,7 +1009,7 @@ int console_https_call(const char *host, const char *path, const char *body, int
 		return CONSOLE_HTTPS_ERROR_TOO_LARGE;
 	reply[0] = 0;
 	/* (the whole answer into reply, then its body moved to the start) */
-	result = console_https_request(host, path, body, NULL, reply, (unsigned long)reply_size - 1, &received,
+	result = console_https_request(host, path, body, NULL, reply, (uint32_t)reply_size - 1, &received,
 		timeout_ms);
 	if (result != CONSOLE_HTTPS_OK)
 	{
@@ -1033,7 +1033,7 @@ int console_https_site_request(const char *path, const char *body, int *status, 
 }
 
 int console_https_get_stream(const char *host, const char *path, const char *headers, int *status,
-	console_https_size_proc size_proc, console_https_body_proc body_proc, void *context, unsigned long timeout_ms)
+	console_https_size_proc size_proc, console_https_body_proc body_proc, void *context, uint32_t timeout_ms)
 {
 	union
 	{
@@ -1047,7 +1047,7 @@ int console_https_get_stream(const char *host, const char *path, const char *hea
 	char buffer[CONSOLE_HTTPS_STREAM_BUFFER_SIZE];
 	struct stream stream;
 	const struct console_https_trust *trust;
-	unsigned long received = 0;
+	uint32_t received = 0;
 	int length;
 	int result;
 
@@ -1078,7 +1078,7 @@ int console_https_get_stream(const char *host, const char *path, const char *hea
 		size_t used = 0, blocks = 0;
 
 		mbedtls_memory_buffer_alloc_max_get(&used, &blocks);
-		arena_peak = (unsigned long)used;
+		arena_peak = (uint32_t)used;
 	}
 #endif
 	mbedtls_memory_buffer_alloc_free();

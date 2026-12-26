@@ -49,7 +49,7 @@ typedef struct __attribute__((aligned(8))) halo_cond
 is a definition in each object on COFF, which the linker then finds twice -
 the condition variable alone) */
 static inline int vita_host_wake_create(const char *name) { (void)name; return -1; }
-static inline int vita_host_wake_wait(int id, unsigned long timeout_us) { (void)id; (void)timeout_us; return 1; }
+static inline int vita_host_wake_wait(int id, uint32_t timeout_us) { (void)id; (void)timeout_us; return 1; }
 static inline void vita_host_wake_signal(int id) { (void)id; }
 static inline void vita_host_wake_delete(int id) { (void)id; }
 
@@ -59,7 +59,7 @@ static inline int halo_cond_semaphores(void)
 }
 #else
 int vita_host_wake_create(const char *name) __attribute__((weak));
-int vita_host_wake_wait(int id, unsigned long timeout_us) __attribute__((weak));
+int vita_host_wake_wait(int id, uint32_t timeout_us) __attribute__((weak));
 void vita_host_wake_signal(int id) __attribute__((weak));
 void vita_host_wake_delete(int id) __attribute__((weak));
 
@@ -103,7 +103,7 @@ static inline void halo_cond_destroy(halo_cond_t *cond)
 
 /* (the semaphores) one sleep of at most timeout_us (0: a slice), the mutex
 let go meanwhile; 1 when the time ran out */
-static inline int halo_cond_sleep(halo_cond_t *cond, pthread_mutex_t *mutex, unsigned long timeout_us)
+static inline int halo_cond_sleep(halo_cond_t *cond, pthread_mutex_t *mutex, uint32_t timeout_us)
 {
 	int wake = halo_cond_wake(cond), result;
 
@@ -199,7 +199,7 @@ static inline int halo_cond_timedwait(halo_cond_t *cond, pthread_mutex_t *mutex,
 		return ETIMEDOUT;
 	/* (a slice that ran out short of the deadline: a spurious wake-up, the
 	caller tests and waits again) */
-	if (halo_cond_sleep(cond, mutex, left_us < 1 ? 1 : (unsigned long)left_us) && left_us <= (long long)HALO_COND_SLICE_US)
+	if (halo_cond_sleep(cond, mutex, left_us < 1 ? 1 : (uint32_t)left_us) && left_us <= (long long)HALO_COND_SLICE_US)
 		return ETIMEDOUT;
 	return 0;
 }

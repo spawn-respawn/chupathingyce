@@ -16,6 +16,7 @@ Plain C99, header only: every build that joins by address includes it.
 
 #ifndef DIRECT_ADDRESS_H
 #define DIRECT_ADDRESS_H
+#include <stdint.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -50,7 +51,7 @@ struct direct_address
 {
 	enum direct_address_kind kind;
 	/* IPv4: first byte highest (1.2.3.4 is 0x01020304) */
-	unsigned long ipv4;
+	uint32_t ipv4;
 	/* IPv6: its 16 bytes, first byte first */
 	unsigned char ipv6[16];
 	/* a host name, lowercase */
@@ -60,7 +61,7 @@ struct direct_address
 };
 
 /* (one decimal number of 1 to 5 digits, no sign, up to maximum) */
-static inline int direct_address_number(const char *text, size_t length, unsigned long maximum, unsigned long *value)
+static inline int direct_address_number(const char *text, size_t length, uint32_t maximum, uint32_t *value)
 {
 	size_t index;
 
@@ -71,22 +72,22 @@ static inline int direct_address_number(const char *text, size_t length, unsigne
 	{
 		if (text[index] < '0' || text[index] > '9')
 			return 0;
-		*value = *value * 10 + (unsigned long)(text[index] - '0');
+		*value = *value * 10 + (uint32_t)(text[index] - '0');
 	}
 	return *value <= maximum;
 }
 
 /* a dotted quad filling text's length: 1 with *address */
-static inline int direct_address_ipv4(const char *text, size_t length, unsigned long *address)
+static inline int direct_address_ipv4(const char *text, size_t length, uint32_t *address)
 {
-	unsigned long value = 0;
+	uint32_t value = 0;
 	size_t start = 0;
 	int part;
 
 	for (part = 0; part < 4; part++)
 	{
 		size_t end = start;
-		unsigned long number;
+		uint32_t number;
 
 		while (end < length && text[end] != '.')
 			end++;
@@ -133,14 +134,14 @@ static inline int direct_address_ipv6(const char *text, size_t length, unsigned 
 	while (at < length)
 	{
 		size_t end = at;
-		unsigned long value = 0;
+		uint32_t value = 0;
 
 		while (end < length && text[end] != ':' && text[end] != '.')
 			end++;
 		/* (the last 32 bits as an IPv4 address) */
 		if (end < length && text[end] == '.')
 		{
-			unsigned long ipv4;
+			uint32_t ipv4;
 
 			if (count > 6 || !direct_address_ipv4(text + at, length - at, &ipv4))
 				return 0;
@@ -160,7 +161,7 @@ static inline int direct_address_ipv6(const char *text, size_t length, unsigned 
 
 			if (digit < 0)
 				return 0;
-			value = value << 4 | (unsigned long)digit;
+			value = value << 4 | (uint32_t)digit;
 		}
 		groups[count++] = (unsigned short)value;
 		at = end;
@@ -322,14 +323,14 @@ static inline enum direct_address_result direct_address_parse(const char *text, 
 		if (!memcmp(address->ipv6, mapped, sizeof(mapped)))
 		{
 			address->kind = _direct_address_ipv4;
-			address->ipv4 = (unsigned long)address->ipv6[12] << 24 | (unsigned long)address->ipv6[13] << 16 |
-				(unsigned long)address->ipv6[14] << 8 | (unsigned long)address->ipv6[15];
+			address->ipv4 = (uint32_t)address->ipv6[12] << 24 | (uint32_t)address->ipv6[13] << 16 |
+				(uint32_t)address->ipv6[14] << 8 | (uint32_t)address->ipv6[15];
 			memset(address->ipv6, 0, sizeof(address->ipv6));
 		}
 	}
 	if (port_text)
 	{
-		unsigned long port;
+		uint32_t port;
 
 		/* (a link, scheme:// or a path, is no address with a port) */
 		if (memchr(port_text, '/', port_length))

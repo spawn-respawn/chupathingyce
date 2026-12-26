@@ -2,7 +2,7 @@
 OPENSAUCE_SCRIPTS.H
 
 The script functions and globals OpenSauce's maps call that the game lacks
-(port/linux/game/opensauce_scripts.c): OpenSauce's own and the Halo PC
+(games/halo/compatibility/opensauce_scripts.c): OpenSauce's own and the Halo PC
 ones its maps lean on. Only on a map with an OpenSauce header
 (opensauce.h): elsewhere there are none, so no other map's scripts or the
 console ever meet them. And after them, on any map, the Halo PC globals the
@@ -15,6 +15,7 @@ in the scripts' globals like the scenario's.
 
 #ifndef OPENSAUCE_SCRIPTS_H
 #define OPENSAUCE_SCRIPTS_H
+#include <stdint.h>
 
 struct hs_function_definition;
 
@@ -24,9 +25,9 @@ struct hs_function_definition;
 
 /* how many functions there are (none but on an OpenSauce map), one by its
 index among them, a name's index (NONE) */
-long opensauce_script_function_count(void);
-struct hs_function_definition *opensauce_script_function_get(long index);
-long opensauce_script_function_find(char const *name);
+int32_t opensauce_script_function_count(void);
+struct hs_function_definition *opensauce_script_function_get(int32_t index);
+int32_t opensauce_script_function_find(char const *name);
 
 /* how many globals there are (none but on an OpenSauce map), a name's index
 (NONE), and one's type, name and starting value */
@@ -34,7 +35,7 @@ short opensauce_script_global_count(void);
 short opensauce_script_global_find(char const *name);
 short opensauce_script_global_type(short index);
 char const *opensauce_script_global_name(short index);
-long opensauce_script_global_initial(short index);
+int32_t opensauce_script_global_initial(short index);
 
 /* one of OpenSauce's boolean globals, as the map's scripts last set it
 (otherwise, where the map has none: not an OpenSauce map, or its scripts
@@ -62,14 +63,14 @@ void opensauce_scripts_game_state_loaded(void);
 
 #else
 
-static __inline long opensauce_script_function_count(void) { return 0; }
-static __inline struct hs_function_definition *opensauce_script_function_get(long index) { (void)index; return 0; }
-static __inline long opensauce_script_function_find(char const *name) { (void)name; return -1; }
+static __inline int32_t opensauce_script_function_count(void) { return 0; }
+static __inline struct hs_function_definition *opensauce_script_function_get(int32_t index) { (void)index; return 0; }
+static __inline int32_t opensauce_script_function_find(char const *name) { (void)name; return -1; }
 static __inline short opensauce_script_global_count(void) { return 0; }
 static __inline short opensauce_script_global_find(char const *name) { (void)name; return -1; }
 static __inline short opensauce_script_global_type(short index) { (void)index; return 0; }
 static __inline char const *opensauce_script_global_name(short index) { (void)index; return ""; }
-static __inline long opensauce_script_global_initial(short index) { (void)index; return 0; }
+static __inline int32_t opensauce_script_global_initial(short index) { (void)index; return 0; }
 static __inline boolean opensauce_script_global_boolean(char const *name, boolean otherwise)
 {
 	(void)name;

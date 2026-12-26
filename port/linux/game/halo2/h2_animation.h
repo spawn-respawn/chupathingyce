@@ -65,14 +65,14 @@ struct h2_graph;
 /* what was made of it */
 struct h2_graph_report
 {
-	long animations;            /* this engine's, written */
-	long h2_animations;         /* Halo 2's used */
-	long seats;
-	long classes;
-	long bytes;                 /* the animations' data */
-	long keys;
-	long codec_counts[9];       /* Halo 2's codecs decoded */
-	long missing;               /* slots with no Halo 2 animation */
+	int32_t animations;            /* this engine's, written */
+	int32_t h2_animations;         /* Halo 2's used */
+	int32_t seats;
+	int32_t classes;
+	int32_t bytes;                 /* the animations' data */
+	int32_t keys;
+	int32_t codec_counts[9];       /* Halo 2's codecs decoded */
+	int32_t missing;               /* slots with no Halo 2 animation */
 };
 
 /* ---------- a graph's source
@@ -111,9 +111,9 @@ struct h2_graph_layout
 struct h2_animation_data
 {
 	unsigned char const *bytes;
-	unsigned long static_size, animated_size;
-	unsigned long static_flags, animated_flags;
-	unsigned long movement;
+	uint32_t static_size, animated_size;
+	uint32_t static_flags, animated_flags;
+	uint32_t movement;
 };
 
 struct h2_graph_source
@@ -121,17 +121,17 @@ struct h2_graph_source
 	void *context;
 	struct h2_graph_layout const *layout;
 	/* a tag's group and address (FALSE: no such tag) */
-	boolean (*tag_get)(void *context, long tag, unsigned long *group_tag, unsigned long *address);
-	char const *(*tag_name)(void *context, long tag);
+	boolean (*tag_get)(void *context, int32_t tag, uint32_t *group_tag, uint32_t *address);
+	char const *(*tag_name)(void *context, int32_t tag);
 	/* a block at address: its count and its elements' address */
-	boolean (*block)(void *context, unsigned long address, unsigned long element_size, long *count, unsigned long *elements);
+	boolean (*block)(void *context, uint32_t address, uint32_t element_size, int32_t *count, uint32_t *elements);
 	/* size bytes at address, good until the next few calls (NULL: not there) */
-	void const *(*at)(void *context, unsigned long address, unsigned long size);
+	void const *(*at)(void *context, uint32_t address, uint32_t size);
 	/* a tag reference's tag (NONE) */
-	long (*reference)(void *context, unsigned long address);
-	boolean (*string)(void *context, unsigned long id, char *out, long size);
+	int32_t (*reference)(void *context, uint32_t address);
+	boolean (*string)(void *context, uint32_t id, char *out, int32_t size);
 	/* the animation entry's data (FALSE: not there); bytes good until the next call */
-	boolean (*animation_data)(void *context, unsigned long entry_address, struct h2_animation_data *out);
+	boolean (*animation_data)(void *context, uint32_t entry_address, struct h2_animation_data *out);
 };
 
 /* ---------- prototypes/H2_ANIMATION.C */
@@ -142,7 +142,7 @@ thread's next call */
 struct h2_cache;
 boolean h2_animation_entry_data(
 	struct h2_cache *cache,
-	unsigned long entry,
+	uint32_t entry,
 	struct h2_animation_data *out);
 
 /* the graph of a jmad tag read through a source (h2_graph_make's arguments
@@ -150,14 +150,14 @@ otherwise). The source is copied; its context must outlive the make (the
 graph reads nothing after it) */
 struct h2_graph *h2_graph_make_from(
 	struct h2_graph_source const *source,
-	long jmad_tag,
+	int32_t jmad_tag,
 	char const (*node_names)[32],
 	struct h2_animation_pose const *node_defaults,
 	short const *node_parents,
 	short node_count,
 	int flies,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* an animation's data in Halo 2's and Halo 3's form (the top of this file: static
 block, animated block, their flags) decoded over poses (frame_count frames of
@@ -169,10 +169,10 @@ boolean h2_animation_blocks_decode(
 	short node_count,
 	short frame_count,
 	unsigned char const *data,
-	unsigned long static_size,
-	unsigned long animated_size,
-	unsigned long static_flags_size,
-	unsigned long animated_flags_size);
+	uint32_t static_size,
+	uint32_t animated_size,
+	uint32_t static_flags_size,
+	uint32_t animated_flags_size);
 
 /* the graph of a jmad tag (its index) made for a model of node_count
 nodes (their names, default places in this engine's convention and
@@ -180,14 +180,14 @@ parents): NULL and why if it cannot be. The graph's nodes are the model's
 (Halo 2's by name; ones the model left out are not animated) */
 struct h2_graph *h2_graph_make(
 	struct h2_cache *cache,
-	long jmad_tag,
+	int32_t jmad_tag,
 	char const (*node_names)[32],
 	struct h2_animation_pose const *node_defaults,
 	short const *node_parents,
 	short node_count,
 	int flies,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* the map the graph reads from later (one made over another thread's view of
 the same map handed to the open that writes it) */
@@ -207,7 +207,7 @@ void h2_graph_grip_marker_set(
 	char const *marker_name);
 
 /* written as an antr tag's root (its offset; 0 if not) */
-unsigned long h2_graph_write(
+uint32_t h2_graph_write(
 	struct h2_graph *graph,
 	struct h2_biped_host const *host);
 
@@ -221,8 +221,8 @@ frame_count * node_count poses, Halo 2's convention, the nodes it sets
 if it cannot be */
 boolean h2_animation_decode_raw(
 	struct h2_cache *cache,
-	long jmad_tag,
-	long animation_index,
+	int32_t jmad_tag,
+	int32_t animation_index,
 	struct h2_animation_pose **poses,
 	unsigned char **node_sets,
 	short *node_count,
@@ -236,11 +236,11 @@ character of 55 nodes over 780 frames, 17 MB for Cairo's ceremony) and
 failed on the Vita's C heap ("cannot be played": the Arbiter, the Grunts
 and Marines of 01b's cutscene stood still or were not there) */
 struct h2_animation_source;
-struct h2_animation_source *h2_animation_source_open(struct h2_cache *cache, long jmad_tag, long animation_index);
+struct h2_animation_source *h2_animation_source_open(struct h2_cache *cache, int32_t jmad_tag, int32_t animation_index);
 struct h2_animation_source *h2_animation_source_copy(struct h2_animation_source const *from);
 void h2_animation_source_close(struct h2_animation_source *source);
 void h2_animation_source_figures(struct h2_animation_source const *source, short *node_count, short *frame_count, short *type,
-	unsigned long *bytes);
+	uint32_t *bytes);
 boolean h2_animation_source_same(struct h2_animation_source const *a, struct h2_animation_source const *b);
 /* frames [first, first + count) of every node into poses (count x
 node_count), the nodes it sets into sets (node_count + 1 bytes) */

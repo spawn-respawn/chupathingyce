@@ -108,7 +108,7 @@ void steam_bridge_platform_set_app_id(const char *app_id)
 
 void steam_bridge_platform_sleep(int milliseconds)
 {
-	struct timespec time = { milliseconds / 1000, (long)(milliseconds % 1000) * 1000000L };
+	struct timespec time = { milliseconds / 1000, (int32_t)(milliseconds % 1000) * 1000000L };
 
 	while (nanosleep(&time, &time) != 0 && errno == EINTR)
 		;

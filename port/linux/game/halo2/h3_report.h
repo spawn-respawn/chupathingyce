@@ -27,14 +27,14 @@ struct h3_report_ui_row
 	wchar_t name[48];
 	/* "" none */
 	char values[H3_REPORT_COLUMNS][24];
-	unsigned long color;    /* 0xRRGGBB */
+	uint32_t color;    /* 0xRRGGBB */
 	boolean team_row, local, quit;
 	/* (the medal page) the medals earned, most first: each its place in the map's list
 	(h3_medals.h) and how many; the total */
 	short medal_count;
 	short medals[H3_REPORT_MEDALS];
 	unsigned short medal_numbers[H3_REPORT_MEDALS];
-	long medal_total;
+	int32_t medal_total;
 };
 
 struct h3_report_ui_view

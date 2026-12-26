@@ -7,6 +7,8 @@ REAL_MATH.C
 #include "cseries.h"
 #include "real_math.h"
 #include "periodic_functions.h"
+#include "animation/quaternion_blend.h"
+#include "math/sphere_query.h"
 
 /* ---------- constants */
 
@@ -351,18 +353,14 @@ void quaternions_interpolate(
 	real t,
 	real_quaternion *result)
 {
-	real v = 1.f-t;
-	
-	if (q0->v.i*q1->v.i + q0->v.j*q1->v.j + q0->v.k*q1->v.k + q0->w*q1->w < 0.f)
-	{
-		t = -t;
-	}
+	struct chupa_quaternion a = {q0->v.i, q0->v.j, q0->v.k, q0->w};
+	struct chupa_quaternion b = {q1->v.i, q1->v.j, q1->v.k, q1->w};
+	struct chupa_quaternion blended = chupa_quaternion_blend(a, b, t);
 
-	result->v.i = q0->v.i*v + q1->v.i*t;
-	result->v.j = q0->v.j*v + q1->v.j*t;
-	result->v.k = q0->v.k*v + q1->v.k*t;
-	result->w = q0->w*v + q1->w*t;
-	return;
+	result->v.i = blended.x;
+	result->v.j = blended.y;
+	result->v.k = blended.z;
+	result->w = blended.w;
 }
 
 void quaternion_transform_point(
@@ -411,52 +409,9 @@ boolean fast_vector_intersects_sphere(
 	real_point3d const *center,
 	real radius)
 {
-	real_point3d p = {point->x-center->x, point->y-center->y, point->z - center->z};
-	real c = (p.x*p.x) + (p.y*p.y) + (p.z*p.z) - (radius*radius);
-	real_vector3d direction;
-
-	if (c < 0.f)
-	{
-		return TRUE;
-	}
-	else
-	{
-		real b;
-
-		direction = *vector;
-		b = direction.i*p.x + direction.j*p.y + direction.k*p.z;
-		
-		if (b >= 0.f)
-		{
-			return FALSE;
-		}
-		else
-		{
-			real a =
-				direction.i*direction.i +
-				direction.j*direction.j +
-				direction.k*direction.k;
-			real disc = b * b - a * c;
-			
-			if (disc <= 0.f)
-			{
-				return FALSE;
-			}
-			else
-			{
-				real neg_a_minus_b = -a - b;
-
-				if (neg_a_minus_b < 0.f)
-				{
-					return TRUE;
-				}
-				else
-				{
-					return neg_a_minus_b * neg_a_minus_b < disc;
-				}
-			}
-		}
-	}
+	struct chupa_vec3 offset = {point->x - center->x, point->y - center->y, point->z - center->z};
+	struct chupa_vec3 direction = {vector->i, vector->j, vector->k};
+	return chupa_sphere_query(offset, direction, radius, NULL);
 }
 
 real fast_vector_intersection_with_sphere(
@@ -465,38 +420,10 @@ real fast_vector_intersection_with_sphere(
 	real_point3d const *center,
 	real radius)
 {
-	real_point3d p =
-	{
-		point->x - center->x,
-		point->y - center->y,
-		point->z - center->z
-	};
-	real c = p.x * p.x + p.y * p.y + p.z * p.z - radius * radius;
-	real_vector3d direction;
-	real b;
-	real a;
-	real discriminant;
-
-	if (c < 0.0f)
-		return 0.0f;
-
-	direction = *vector;
-	b =
-		direction.i * p.x +
-		direction.j * p.y +
-		direction.k * p.z;
-	if (b >= 0.0f)
-		return REAL_MAX;
-
-	a =
-		direction.i * direction.i +
-		direction.j * direction.j +
-		direction.k * direction.k;
-	discriminant = b * b - a * c;
-	if (discriminant <= 0.0f)
-		return REAL_MAX;
-
-	return (-b - square_root(discriminant)) / a;
+	struct chupa_vec3 offset = {point->x - center->x, point->y - center->y, point->z - center->z};
+	struct chupa_vec3 direction = {vector->i, vector->j, vector->k};
+	real t;
+	return chupa_sphere_query(offset, direction, radius, &t) ? t : REAL_MAX;
 }
 
 boolean point_in_rectangle2d(
@@ -1638,7 +1565,7 @@ boolean vector_intersects_pill2d(
 	return magnitude_squared2d(&closest_offset) <= pill_width * pill_width;
 }
 
-long vector_intersects_pill3d(
+int32_t vector_intersects_pill3d(
 	real_point3d const *point,
 	real_vector3d const *vector,
 	real_point3d const *pill_base,
@@ -2057,7 +1984,7 @@ byte quantize_real_to_byte_lower_bound(
 	byte test;
 
 	range = max - min;
-	test = (byte)(long)(((value - min) / range) * 255.f);
+	test = (byte)(int32_t)(((value - min) / range) * 255.f);
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\math\\real_math.c",
@@ -2097,7 +2024,7 @@ byte quantize_real_to_byte_upper_bound(
 	byte test;
 
 	range = max - min;
-	test = (byte)(long)(((value - min) / range) * 255.f);
+	test = (byte)(int32_t)(((value - min) / range) * 255.f);
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\math\\real_math.c",
@@ -2223,9 +2150,9 @@ real angle_between_normals3d(
 {
 	real result = 0.f;
 
-	if ((*(long *)&a->i) == (*(long *)&b->i)
-		&& (*(long *)&a->j) == (*(long *)&b->j)
-		&& (*(long *)&a->k) == (*(long *)&b->k))
+	if ((*(int32_t *)&a->i) == (*(int32_t *)&b->i)
+		&& (*(int32_t *)&a->j) == (*(int32_t *)&b->j)
+		&& (*(int32_t *)&a->k) == (*(int32_t *)&b->k))
 	{
 		return result;
 	}
@@ -3005,7 +2932,7 @@ boolean accerate_to_position3d(
 	real_point3d *position,
 	real_vector3d *velocity,
 	real_point3d const *target_position,
-	long unused,
+	int32_t unused,
 	real maximum_length)
 {
 	volatile real delta[3];

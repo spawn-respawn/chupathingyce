@@ -53,7 +53,7 @@ struct h2_scripts_native
 {
 	char const *name;
 	short return_type;
-	void (*evaluate)(short function_index, long thread_index, boolean initialize);
+	void (*evaluate)(short function_index, int32_t thread_index, boolean initialize);
 	short parameter_count;
 	short parameter_types[8];
 };
@@ -89,28 +89,28 @@ boolean h2_scripts_call(struct h2_cache *cache, char const *function_name);
 boolean h2_scripts_write(
 	struct h2_cache *cache,
 	struct h2_objanim_host const *host,
-	unsigned long scenario_root,
+	uint32_t scenario_root,
 	boolean scripts_wanted,
 	char *why,
-	long why_size);
+	int32_t why_size);
 
 /* (the level builder, h2_effects.c) the effect tags the map's scripts
 name, each once (made into this engine's, "h2\\" and their names, for
 effect_new and effect_new_on_object_marker); how many */
-long h2_scripts_effect_tags(
+int32_t h2_scripts_effect_tags(
 	struct h2_cache *cache,
-	long *tags,
-	long maximum);
+	int32_t *tags,
+	int32_t maximum);
 
 /* (the level builder) the tags the map's scripts name as constants of a
 Halo 2 value type (33 effect, 34 damage: h2_vehicles.c makes the damage
 effects, "h2\\" and their names, for damage_new and damage_players), each
 once; how many */
-long h2_scripts_constant_tags(
+int32_t h2_scripts_constant_tags(
 	struct h2_cache *cache,
 	short h2_type,
-	long *tags,
-	long maximum);
+	int32_t *tags,
+	int32_t maximum);
 
 /* whether the loaded scenario's scripts are a Halo 2 level's */
 boolean h2_scripts_level(void);
@@ -134,9 +134,9 @@ void h2_scripts_update(void);
 (FALSE: the scripts set none so named); an object definition's incoming
 function slot (A..D) given a variable's name; the slots' values filled
 (objects.c, object_export_function_values) */
-boolean h2_scripts_object_function_value(long object_index, char const *name, real *value);
-void h2_scripts_object_function_slot_set(long definition_index, short slot, char const *name);
-void h2_scripts_object_function_values(long object_index, long definition_index, real *incoming);
+boolean h2_scripts_object_function_value(int32_t object_index, char const *name, real *value);
+void h2_scripts_object_function_slot_set(int32_t definition_index, short slot, char const *name);
+void h2_scripts_object_function_values(int32_t object_index, int32_t definition_index, real *incoming);
 void h2_script_text_objectives_clear(void);
 
 /* (weather_particle_systems.c) how much of the level's weather falls (1:
@@ -144,16 +144,16 @@ all of it, as a level whose scripts never touch it); (network_coop.c) the
 host's state, TRUE when its scripts have set it (changes: counted, to send
 it as it changes), and a client's made the host's */
 real h2_scripts_weather_scale(void);
-boolean h2_scripts_weather_get(struct h2_scripts_weather *weather, long *changes);
+boolean h2_scripts_weather_get(struct h2_scripts_weather *weather, int32_t *changes);
 void h2_scripts_weather_set(struct h2_scripts_weather const *weather);
 
 /* (render_objects.c) whether object_hide hid the object or what carries it */
-boolean h2_scripts_object_hidden(long object_index);
-void h2_scripts_object_hide(long object_index, boolean hide);
+boolean h2_scripts_object_hidden(int32_t object_index);
+void h2_scripts_object_hide(int32_t object_index, boolean hide);
 /* whether an object is lit by Halo 2's cinematic lighting (it or what it is
 attached to: object_uses_cinematic_lighting), and its lights: the ambient,
 the primary's and secondary's travel directions and colours */
-boolean h2_scripts_cinematic_lighting(long object_index, float ambient[3], float primary_direction[3], float primary[3],
+boolean h2_scripts_cinematic_lighting(int32_t object_index, float ambient[3], float primary_direction[3], float primary[3],
 	float secondary_direction[3], float secondary[3]);
 void h2_scripts_dispose_from_old_map(void);
 
@@ -166,9 +166,9 @@ void h2_script_text_load(struct h2_cache *cache);
 void h2_script_text_unload(void);
 boolean h2_script_text_training(char const *name);
 void h2_script_text_training_show(boolean shown);
-boolean h2_script_text_objective(long n, boolean finished);
+boolean h2_script_text_objective(int32_t n, boolean finished);
 /* (the pause) the objectives shown so far, a line each, ASCII */
-long h2_script_text_objectives_list(char *out, long out_size);
+int32_t h2_script_text_objectives_list(char *out, int32_t out_size);
 boolean h2_script_text_subtitle(char const *name, real seconds);
 boolean h2_script_text_title(short index);
 /* (hud.c) drawn on the HUD */
@@ -180,13 +180,13 @@ void h2_cinematics_dispose(void);
 /* (a checkpoint reverted to) */
 void h2_cinematics_reset(void);
 void h2_scripts_game_state_reverted(void);
-long h2_cinematics_camera_animation(long graph_handle, char const *name, long unit_index, short flag_index);
+int32_t h2_cinematics_camera_animation(int32_t graph_handle, char const *name, int32_t unit_index, short flag_index);
 void h2_cinematics_camera_stop(void);
 void h2_cinematics_field_of_view(real degrees, short ticks);
 /* texture_camera_set_object_marker (object, marker, field of view) and
 texture_camera_off: the texture camera the texture camera screens show
 (render.c draws its view, h2_level.c's texture_camera_shader_fill) */
-void h2_texture_camera_set(long object_index, char const *marker, real field_of_view_degrees);
+void h2_texture_camera_set(int32_t object_index, char const *marker, real field_of_view_degrees);
 void h2_texture_camera_off(void);
 /* (render.c) the texture camera's view now: FALSE if off (or its object or marker gone) */
 boolean h2_texture_camera_view(union real_point3d *position, union real_vector3d *forward, union real_vector3d *up,
@@ -195,26 +195,26 @@ void h2_cinematics_depth_of_field_set(real separation, real near_lower, real nea
 	real far_time);
 void h2_cinematics_depth_of_field_clear(void);
 void h2_cinematics_crossfade_start(real seconds, real exponent);
-long h2_cinematics_camera_time(void);
+int32_t h2_cinematics_camera_time(void);
 /* (anchor_flag: a relative animation whose anchor object is not there -
 the camera animation's anchor flag stands in) */
 #define H2_CINEMATICS_CAMERA_ANCHOR (-2)
-long h2_cinematics_object_animation(long object_index, long graph_handle, char const *name, long anchor_object, short anchor_flag,
+int32_t h2_cinematics_object_animation(int32_t object_index, int32_t graph_handle, char const *name, int32_t anchor_object, short anchor_flag,
 	boolean loop);
-long h2_cinematics_object_time(long object_index);
-void h2_cinematics_object_stop(long object_index);
+int32_t h2_cinematics_object_time(int32_t object_index);
+void h2_cinematics_object_stop(int32_t object_index);
 /* (device_set_position_track) a device's track by name played at its position, its last track's motion kept */
-boolean h2_cinematics_device_track(long device_index, char const *name, real interpolation_seconds);
+boolean h2_cinematics_device_track(int32_t device_index, char const *name, real interpolation_seconds);
 /* (device_set_overlay_track, device_animate_overlay) a device's overlay by name over its track, and its position */
-boolean h2_cinematics_device_overlay(long device_index, char const *name);
-void h2_cinematics_device_overlay_animate(long device_index, real position, real seconds);
+boolean h2_cinematics_device_overlay(int32_t device_index, char const *name);
+void h2_cinematics_device_overlay_animate(int32_t device_index, real position, real seconds);
 /* (sound_impulse_start on a character) its line's lip-sync on its face */
-boolean h2_cinematics_face_start(long object_index, char const *sound_name);
+boolean h2_cinematics_face_start(int32_t object_index, char const *sound_name);
 /* (unit_set_emotional_state) the unit's emotion on its face */
-boolean h2_cinematics_emotion(long object_index, char const *name, real weight, long ticks);
+boolean h2_cinematics_emotion(int32_t object_index, char const *name, real weight, int32_t ticks);
 /* (h2_scripts_update) each tick */
 void h2_cinematics_update(void);
-void h2_cinematics_counts(long *decoded, long *failed, long *objects_missing);
+void h2_cinematics_counts(int32_t *decoded, int32_t *failed, int32_t *objects_missing);
 
 /* ---------- engine entry points the scripts call (kept small: other
 branches fill them) */

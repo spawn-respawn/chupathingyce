@@ -34,7 +34,7 @@ void trace_note(char const *format, ...)
 
 /* memory at a fixed host address (inside the Xbox address window, so that
 xbox_address takes what the stand-ins make) */
-void *trace_map(unsigned long long at, unsigned long bytes)
+void *trace_map(unsigned long long at, uint32_t bytes)
 {
 #ifdef MAP_FIXED_NOREPLACE
 	return mmap((void *)at, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);

@@ -132,8 +132,8 @@ void test_gzio(out, in, uncompr, uncomprLen)
 
     pos = gzseek(file, -8L, SEEK_CUR);
     if (pos != 6 || gztell(file) != pos) {
-	fprintf(stderr, "gzseek error, pos=%ld, gztell=%ld\n",
-		(long)pos, (long)gztell(file));
+	fprintf(stderr, "gzseek error, pos=%d, gztell=%d\n",
+		(int32_t)pos, (int32_t)gztell(file));
 	exit(1);
     }
 
@@ -326,7 +326,7 @@ void test_large_inflate(compr, comprLen, uncompr, uncomprLen)
     CHECK_ERR(err, "inflateEnd");
 
     if (d_stream.total_out != 2*uncomprLen + comprLen/2) {
-        fprintf(stderr, "bad large inflate: %ld\n", d_stream.total_out);
+        fprintf(stderr, "bad large inflate: %d\n", d_stream.total_out);
 	exit(1);
     } else {
         printf("large_inflate(): OK\n");

@@ -45,7 +45,7 @@ struct font_character
 	short bitmap_origin_y;
 	short hardware_character_index;
 	word pad;
-	long pixels_offset;
+	int32_t pixels_offset;
 };
 
 /* port: the verified mark drawn for fonts that have no Delta (the maps'
@@ -90,7 +90,7 @@ struct font_character *font_get_character_by_ascii_code(
 	and packed codes whose order is already the order of the glyph block. */
 	if (font_uses_packed_character_codes(font))
 	{
-		long index = NONE;
+		int32_t index = NONE;
 
 		if (character_code >= PACKED_FONT_ASCII_FIRST && character_code < PACKED_FONT_ASCII_END)
 			index = character_code - PACKED_FONT_ASCII_FIRST;

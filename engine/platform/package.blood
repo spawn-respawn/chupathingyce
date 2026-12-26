@@ -1,0 +1,20 @@
+Package {
+    name: "chupa_platform_blood"
+    version: "0.1.0"
+    entry: "chupa.platform"
+    ffi: Ffi { symbols: [
+        "chupa_host_catalog_open",
+        "chupa_host_catalog_size",
+        "chupa_host_catalog_read",
+        "chupa_host_catalog_close",
+        "chupa_host_world_visit",
+        "chupa_blood_world_load",
+        "chupa_host_glb_stb_measure",
+        "chupa_host_glb_stb_decode_into",
+        "chupa_host_glb_ktx2_decode",
+        "chupa_host_glb_ktx2_release",
+        "chupa_blood_glb_memory_images",
+        "chupa_blood_glb_free_scene",
+        "chupa_blood_glb_free_motion",
+    ] }
+}

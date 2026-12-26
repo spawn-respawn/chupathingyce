@@ -101,8 +101,8 @@ unsigned char const *h3_menu_basic_map_picture(char const *file, int *width, int
 #else
 
 void platform_log(char const *format, ...);
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
-unsigned long system_milliseconds(void);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
+uint32_t system_milliseconds(void);
 boolean halo3_mode_active(void);
 boolean h3_menu_wanted(void);
 boolean halo3_mode_without_ui_map(void);
@@ -187,19 +187,19 @@ enum
 the full front end's OPTIONS (h3_menu_net.inc's h3o_scores: Slayer kills, Oddball and King seconds held, captures,
 detonations) and Halo 3's built-in variant's score to win first */
 enum { BASIC_SCORES = 14 };
-static long const basic_kills[BASIC_SCORES] = { 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 0 };
-static long const basic_counts[BASIC_SCORES] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0 };
-static long const basic_points[BASIC_SCORES] = { 25, 50, 75, 100, 150, 200, 250, 300, 500, 0 };
+static int32_t const basic_kills[BASIC_SCORES] = { 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 0 };
+static int32_t const basic_counts[BASIC_SCORES] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0 };
+static int32_t const basic_points[BASIC_SCORES] = { 25, 50, 75, 100, 150, 200, 250, 300, 500, 0 };
 /* (Infection ends by its rounds, not its score: the one value is the variant's own) */
-static long const basic_infection[BASIC_SCORES] = { 1000, 0 };
+static int32_t const basic_infection[BASIC_SCORES] = { 1000, 0 };
 static struct
 {
 	char const *label;
 	char const *variant;
 	boolean teams;
 	char const *score_label;
-	long const *scores;
-	long score;
+	int32_t const *scores;
+	int32_t score;
 } const basic_games[] =
 {
 	{ "SLAYER", "slayer", FALSE, "SCORE TO WIN", basic_kills, 25 },
@@ -296,32 +296,32 @@ static struct
 	short focus[NUMBER_OF_BASIC_SCREENS];
 	short game, map;
 	/* the options: each game's score to win (0: not chosen yet, its default) */
-	long score[BASIC_GAMES];
+	int32_t score[BASIC_GAMES];
 	short time_limit;
 	boolean no_friendly_fire;
 	struct basic_map maps[BASIC_MAXIMUM_MAPS];
 	short map_count;
 	struct h3_net_listed listed[BASIC_LISTED_GAMES];
-	long listed_count;
+	int32_t listed_count;
 	struct basic_online online[BASIC_ONLINE_GAMES];
-	long online_count;
-	unsigned long online_at;
+	int32_t online_count;
+	uint32_t online_at;
 	boolean held[NUMBER_OF_BASIC_INPUTS];
-	unsigned long next_repeat[NUMBER_OF_BASIC_INPUTS];
+	uint32_t next_repeat[NUMBER_OF_BASIC_INPUTS];
 	boolean pushed[NUMBER_OF_BASIC_INPUTS];
-	unsigned long shown_at;
+	uint32_t shown_at;
 	char note[BASIC_NOTE];
-	unsigned long note_at;
+	uint32_t note_at;
 	/* (a note that stays until the next press: why a join failed) */
 	boolean note_stays;
 	/* ONLINE GAMES: a locked row's password being typed; a join asked for, until its lobby opens; the lobby opened by
 	an invite's join, and whether its host's game was reached - ONLINE GAMES again with the reason when it is not */
 	struct h3_net_password password;
-	unsigned long online_join_asked;
+	uint32_t online_join_asked;
 	boolean online_lobby, online_reached;
 	/* (PROFILE: the profile colours, read once from the files' globals; the name being typed) */
 	boolean colors_read;
-	unsigned long colors[BASIC_COLORS];
+	uint32_t colors[BASIC_COLORS];
 	short color_count;
 	boolean naming;
 	char name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH];
@@ -336,7 +336,7 @@ static struct
 
 /* ---------- private code: the maps */
 
-static long utf8_put(char *out, long at, long size, unsigned long c)
+static int32_t utf8_put(char *out, int32_t at, int32_t size, uint32_t c)
 {
 	if (c < 0x80 && at + 1 < size)
 		out[at++] = (char)c;
@@ -355,13 +355,13 @@ static long utf8_put(char *out, long at, long size, unsigned long c)
 }
 
 /* big-endian UTF-16 (at most `most` characters, to its zero) as UTF-8 */
-static void utf8_of_be16(unsigned char const *in, long most, char *out, long size)
+static void utf8_of_be16(unsigned char const *in, int32_t most, char *out, int32_t size)
 {
-	long k, at = 0;
+	int32_t k, at = 0;
 
 	for (k = 0; k < most; k++)
 	{
-		unsigned long c = ((unsigned long)in[2 * k] << 8) | in[2 * k + 1];
+		uint32_t c = ((uint32_t)in[2 * k] << 8) | in[2 * k + 1];
 
 		if (!c)
 			break;
@@ -371,12 +371,12 @@ static void utf8_of_be16(unsigned char const *in, long most, char *out, long siz
 	out[at] = 0;
 }
 
-static void utf8_of_wide(wchar_t const *in, long most, char *out, long size)
+static void utf8_of_wide(wchar_t const *in, int32_t most, char *out, int32_t size)
 {
-	long k, at = 0;
+	int32_t k, at = 0;
 
 	for (k = 0; k < most && in[k]; k++)
-		at = utf8_put(out, at, size, (unsigned long)in[k] & 0xFFFF);
+		at = utf8_put(out, at, size, (uint32_t)in[k] & 0xFFFF);
 	out[at] = 0;
 }
 
@@ -657,7 +657,7 @@ unsigned char const *h3_menu_basic_map_picture(char const *file, int *width, int
 	{
 		char path[512];
 		unsigned char header[0x44], *data = NULL;
-		unsigned long size;
+		uint32_t size;
 		FILE *in;
 
 		if (picture.pixels)
@@ -668,8 +668,8 @@ unsigned char const *h3_menu_basic_map_picture(char const *file, int *width, int
 		if ((in = fopen(path, "rb")) != NULL)
 		{
 			if (fread(header, 1, sizeof(header), in) == sizeof(header) && !memcmp(header + 0x30, "mapi", 4) &&
-				(size = ((unsigned long)header[0x40] << 24) | ((unsigned long)header[0x41] << 16) |
-				((unsigned long)header[0x42] << 8) | header[0x43]) > 0 && size < (4UL << 20) &&
+				(size = ((uint32_t)header[0x40] << 24) | ((uint32_t)header[0x41] << 16) |
+				((uint32_t)header[0x42] << 8) | header[0x43]) > 0 && size < (4UL << 20) &&
 				(data = malloc(size)) != NULL && fread(data, 1, size, in) == size)
 			{
 				picture.pixels = posix_ui_image_decode(data, (int)size, &picture.width, &picture.height);
@@ -737,7 +737,7 @@ static void online_fill(void)
 {
 #if defined(HALO_GAME_BROWSER)
 	static struct browser_game games[BROWSER_MAXIMUM_GAMES];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int count, k;
 
 	if (basic.online_at && now - basic.online_at < 1000)
@@ -749,14 +749,14 @@ static void online_fill(void)
 	{
 		struct basic_online *row = &basic.online[basic.online_count];
 		short map;
-		long c;
+		int32_t c;
 
 		if ((games[k].version & TITLES_CLOSED_VERSION) || !browser_game_shown(&games[k]) ||
 			!halo2_mode_multiplayer_map(games[k].map))
 			continue;
 		memset(row, 0, sizeof(*row));
 		snprintf(row->invite, sizeof(row->invite), "%s", games[k].invite);
-		for (c = 0; c < (long)sizeof(row->name) - 1 && c < BROWSER_NAME_LENGTH && games[k].name[c]; c++)
+		for (c = 0; c < (int32_t)sizeof(row->name) - 1 && c < BROWSER_NAME_LENGTH && games[k].name[c]; c++)
 			row->name[c] = games[k].name[c] >= 32 && games[k].name[c] < 127 ? (char)games[k].name[c] : '?';
 		map = map_of_file(games[k].map);
 		snprintf(row->map, sizeof(row->map), "%s", map != NONE ? basic.maps[map].title : games[k].map);
@@ -821,8 +821,8 @@ static boolean option_change(short row, short delta)
 		break;
 	case _basic_lobby_score:
 	{
-		long const *scores = basic_games[basic.game].scores;
-		long now = basic.score[basic.game] ? basic.score[basic.game] : basic_games[basic.game].score;
+		int32_t const *scores = basic_games[basic.game].scores;
+		int32_t now = basic.score[basic.game] ? basic.score[basic.game] : basic_games[basic.game].score;
 
 		for (count = 0; count < BASIC_SCORES && scores[count]; count++)
 			;
@@ -844,11 +844,11 @@ static boolean option_change(short row, short delta)
 		break;
 	case _basic_lobby_bots:
 	{
-		long bots = (mpbots_wanted_count() + delta + MPBOTS_MAXIMUM + 1) % (MPBOTS_MAXIMUM + 1);
+		int32_t bots = (mpbots_wanted_count() + delta + MPBOTS_MAXIMUM + 1) % (MPBOTS_MAXIMUM + 1);
 		char text[8];
 
-		snprintf(text, sizeof(text), "%ld", bots);
-		platform_log("h3 menu: basic: bots %ld (%s)", bots, config_write_string("mpbots.count", text) ? "written" : "not written");
+		snprintf(text, sizeof(text), "%d", bots);
+		platform_log("h3 menu: basic: bots %d (%s)", bots, config_write_string("mpbots.count", text) ? "written" : "not written");
 		break;
 	}
 	case _basic_lobby_bot_skill:
@@ -861,7 +861,7 @@ static boolean option_change(short row, short delta)
 	}
 	lobby_game(&game);
 	h3_net_set_game(&game);
-	platform_log("h3 menu: basic: %s, score to win %ld, time limit %d, friendly fire %s", game.variant, game.score_to_win,
+	platform_log("h3 menu: basic: %s, score to win %d, time limit %d, friendly fire %s", game.variant, game.score_to_win,
 		(int)game.time_limit, game.no_friendly_fire ? "off" : "on");
 	return TRUE;
 }
@@ -913,16 +913,16 @@ char const *h3_maps_directory_of(char const *name);
 
 /* the profile that plays: the one in use, else the one last used or the only one (player_models.c); with make, one made
 when there is none (as Halo 2's EDIT PROFILE and the full front end make one) */
-static long profile_now(boolean make)
+static int32_t profile_now(boolean make)
 {
-	long index = player_models_first_profile();
+	int32_t index = player_models_first_profile();
 
 	if (index == NONE && make && menus_campaign_profile_ensure())
 		index = player_models_first_profile();
 	return index;
 }
 
-static void profile_name_of(long index, char *name, size_t size)
+static void profile_name_of(int32_t index, char *name, size_t size)
 {
 	struct player_profile profile;
 	size_t k;
@@ -938,7 +938,7 @@ static void profile_name_of(long index, char *name, size_t size)
 void halo2_mode_profile_remember(void);
 
 /* the profile made player 1's, the one that plays (its name, controls and look), and remembered for the next start */
-static void profile_use(long index)
+static void profile_use(int32_t index)
 {
 	struct player_profile profile;
 	char name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH];
@@ -948,13 +948,13 @@ static void profile_use(long index)
 	player_ui_set_active_player_profile(0, index, &profile);
 	halo2_mode_profile_remember();
 	profile_name_of(index, name, sizeof(name));
-	platform_log("h3 menu: basic: profile %ld (\"%s\") plays", index, name);
+	platform_log("h3 menu: basic: profile %d (\"%s\") plays", index, name);
 }
 
 /* PROFILE's first row: the next or the last of the profiles here */
 static void profile_step(short delta)
 {
-	long indices[BASIC_PROFILES], now = profile_now(FALSE);
+	int32_t indices[BASIC_PROFILES], now = profile_now(FALSE);
 	word count = BASIC_PROFILES;
 	short k;
 
@@ -973,15 +973,15 @@ static void profile_step(short delta)
 /* NEW PROFILE: one made with the first unused untitled name ("New001", else "Player 1": h2_port_stubs.c), and played */
 static void profile_new(void)
 {
-	long halo2_mode_profile_new(void);
-	long index = halo2_mode_profile_new();
+	int32_t halo2_mode_profile_new(void);
+	int32_t index = halo2_mode_profile_new();
 
 	if (index == NONE)
 	{
 		note("A new profile could not be made.");
 		return;
 	}
-	platform_log("h3 menu: basic: a new profile %ld made", index);
+	platform_log("h3 menu: basic: a new profile %d made", index);
 	profile_use(index);
 	note("Profile made. Name it below.");
 }
@@ -1001,9 +1001,9 @@ static void colors_read(void)
 	{
 		char why[160];
 		struct h3_cache *cache = h3_cache_open(h3_maps_directory_of(basic.maps[k].file), basic.maps[k].file, why, sizeof(why));
-		long tag, count = 0, i;
+		int32_t tag, count = 0, i;
 		struct h3_cache_tag t;
-		unsigned long elements = 0;
+		uint32_t elements = 0;
 
 		if (!cache)
 			continue;
@@ -1013,14 +1013,14 @@ static void colors_read(void)
 		{
 			for (i = 0; i < count; i++)
 			{
-				unsigned long rgb = 0;
+				uint32_t rgb = 0;
 				int c;
 
 				for (c = 0; c < 3; c++)
 				{
-					float v = h3_cache_readf(cache, elements + 0xC * (unsigned long)i + 4 * (unsigned long)c);
+					float v = h3_cache_readf(cache, elements + 0xC * (uint32_t)i + 4 * (uint32_t)c);
 
-					rgb = (rgb << 8) | (unsigned long)(255.0f * (v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v) + 0.5f);
+					rgb = (rgb << 8) | (uint32_t)(255.0f * (v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v) + 0.5f);
 				}
 				basic.colors[basic.color_count++] = rgb;
 			}
@@ -1034,7 +1034,7 @@ static void colors_read(void)
 		struct h3_appearance a;
 
 		h3_appearance_default(&a);
-		basic.colors[basic.color_count++] = ((unsigned long)a.colors[0][0] << 16) | ((unsigned long)a.colors[0][1] << 8) | a.colors[0][2];
+		basic.colors[basic.color_count++] = ((uint32_t)a.colors[0][0] << 16) | ((uint32_t)a.colors[0][1] << 8) | a.colors[0][2];
 	}
 }
 
@@ -1042,13 +1042,13 @@ static void colors_read(void)
 static short color_nearest(uint8_t const rgb[3])
 {
 	short best = 0, k;
-	long best_distance = -1;
+	int32_t best_distance = -1;
 
 	for (k = 0; k < basic.color_count; k++)
 	{
-		long dr = (long)((basic.colors[k] >> 16) & 0xFF) - rgb[0], dg = (long)((basic.colors[k] >> 8) & 0xFF) - rgb[1],
-			db = (long)(basic.colors[k] & 0xFF) - rgb[2];
-		long distance = dr * dr + dg * dg + db * db;
+		int32_t dr = (int32_t)((basic.colors[k] >> 16) & 0xFF) - rgb[0], dg = (int32_t)((basic.colors[k] >> 8) & 0xFF) - rgb[1],
+			db = (int32_t)(basic.colors[k] & 0xFF) - rgb[2];
+		int32_t distance = dr * dr + dg * dg + db * db;
 
 		if (best_distance < 0 || distance < best_distance)
 		{
@@ -1062,7 +1062,7 @@ static short color_nearest(uint8_t const rgb[3])
 /* a look row's value one choice on (delta 1) or back (-1), kept with the profile (one made if there is none) */
 static void look_change(short row, short delta)
 {
-	long index;
+	int32_t index;
 	struct h3_appearance a;
 	short k;
 
@@ -1091,7 +1091,7 @@ static void look_change(short row, short delta)
 		k = (short)(row - _basic_profile_primary);
 		{
 			short chosen = (short)((color_nearest(a.colors[k]) + delta + basic.color_count) % basic.color_count);
-			unsigned long rgb = basic.colors[chosen];
+			uint32_t rgb = basic.colors[chosen];
 
 			a.colors[k][0] = (uint8_t)(rgb >> 16);
 			a.colors[k][1] = (uint8_t)(rgb >> 8);
@@ -1107,7 +1107,7 @@ static void look_change(short row, short delta)
 	default:
 		return;
 	}
-	platform_log("h3 menu: basic: profile %ld's look: %s %02X%02X%02X %02X%02X%02X %02X%02X%02X, emblem %d on %d (%s)", index,
+	platform_log("h3 menu: basic: profile %d's look: %s %02X%02X%02X %02X%02X%02X %02X%02X%02X, emblem %d on %d (%s)", index,
 		a.model ? "elite" : "spartan", a.colors[0][0], a.colors[0][1], a.colors[0][2], a.colors[1][0], a.colors[1][1], a.colors[1][2],
 		a.colors[2][0], a.colors[2][1], a.colors[2][2], (int)a.emblem[0], (int)a.emblem[1],
 		h3_appearance_profile_set(index, &a) ? "kept" : "not kept");
@@ -1119,7 +1119,7 @@ static char const basic_name_letters[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijk
 
 static void name_begin(void)
 {
-	long index = profile_now(TRUE);
+	int32_t index = profile_now(TRUE);
 
 	if (index == NONE)
 	{
@@ -1136,13 +1136,13 @@ static void name_begin(void)
 
 static void name_letter(short delta)
 {
-	long length = (long)strlen(basic.name), count = (long)sizeof(basic_name_letters) - 1, k;
+	int32_t length = (int32_t)strlen(basic.name), count = (int32_t)sizeof(basic_name_letters) - 1, k;
 	char const *found;
 
 	while (length <= basic.name_at)
 		basic.name[length++] = ' ', basic.name[length] = 0;
 	found = strchr(basic_name_letters, basic.name[basic.name_at]);
-	k = found ? (long)(found - basic_name_letters) : 0;
+	k = found ? (int32_t)(found - basic_name_letters) : 0;
 	basic.name[basic.name_at] = basic_name_letters[(k + delta + count) % count];
 }
 
@@ -1159,7 +1159,7 @@ static void name_move(short delta)
 
 static void name_type(char c)
 {
-	long length = (long)strlen(basic.name);
+	int32_t length = (int32_t)strlen(basic.name);
 
 	if (c == '\b')
 	{
@@ -1180,7 +1180,7 @@ static void name_type(char c)
 
 static void name_end(boolean keep)
 {
-	long index = profile_now(FALSE), length = (long)strlen(basic.name), k;
+	int32_t index = profile_now(FALSE), length = (int32_t)strlen(basic.name), k;
 	struct player_profile profile;
 
 	basic.naming = FALSE;
@@ -1201,7 +1201,7 @@ static void name_end(boolean keep)
 	title_profile_set(index, TITLE_PROFILE_HALO3, "name", basic.name);
 	player_profile_save(index, &profile);
 	player_ui_set_active_player_profile(0, index, &profile);
-	platform_log("h3 menu: basic: profile %ld named \"%s\"", index, basic.name);
+	platform_log("h3 menu: basic: profile %d named \"%s\"", index, basic.name);
 }
 
 /* (while NAME is typed) the keyboard's letters, digits, space and backspace, each once as it goes down */
@@ -1540,7 +1540,7 @@ static void back(void)
 
 static boolean stick_toward(short input, short value, int sign)
 {
-	long along = sign * (long)value;
+	int32_t along = sign * (int32_t)value;
 
 	basic.pushed[input] = along > BASIC_STICK_PUSH || (basic.pushed[input] && along > BASIC_STICK_LET_GO);
 	return basic.pushed[input];
@@ -1578,7 +1578,7 @@ static boolean input_down(short input)
 	return FALSE;
 }
 
-static boolean pressed(short input, unsigned long now)
+static boolean pressed(short input, uint32_t now)
 {
 	boolean down = input_down(input), result = FALSE;
 
@@ -1587,7 +1587,7 @@ static boolean pressed(short input, unsigned long now)
 		result = TRUE;
 		basic.next_repeat[input] = now + BASIC_REPEAT_FIRST_MS;
 	}
-	else if (down && input <= _basic_right && (long)(now - basic.next_repeat[input]) >= 0)
+	else if (down && input <= _basic_right && (int32_t)(now - basic.next_repeat[input]) >= 0)
 	{
 		result = TRUE;
 		basic.next_repeat[input] = now + BASIC_REPEAT_MS;
@@ -1602,9 +1602,9 @@ machine's player is in the lobby - on the games' list, until a game is listed */
 static short test_press(void)
 {
 	char const *script = getenv("HALO_TEST_H3_MENU");
-	static long done, segment = -1, held_ms;
-	static unsigned long shown;
-	long due, k, step;
+	static int32_t done, segment = -1, held_ms;
+	static uint32_t shown;
+	int32_t due, k, step;
 	char const *p;
 
 	if (!script || !script[0] || !basic.shown_at)
@@ -1623,7 +1623,7 @@ static short test_press(void)
 	}
 	script = p;
 	step = getenv("HALO_TEST_H3_MENU_STEP_MS") && atol(getenv("HALO_TEST_H3_MENU_STEP_MS")) > 100 ? atol(getenv("HALO_TEST_H3_MENU_STEP_MS")) : 1500;
-	due = ((long)(system_milliseconds() - basic.shown_at) - 4000 - held_ms) / step;
+	due = ((int32_t)(system_milliseconds() - basic.shown_at) - 4000 - held_ms) / step;
 	if (due < done)
 		return NONE;
 	for (p = script, k = 0; *p && *p != ';' && k < done; p++)
@@ -1636,7 +1636,7 @@ static short test_press(void)
 	if (*p == 'h')
 	{
 		struct h3_net_player players[16];
-		long count = h3_net_players(players, 16), j, others = 0;
+		int32_t count = h3_net_players(players, 16), j, others = 0;
 
 		for (j = 0; j < count; j++)
 			others += !players[j].local && !players[j].bot;
@@ -1646,7 +1646,7 @@ static short test_press(void)
 			others = basic.online_count;
 		if (!others)
 		{
-			held_ms = (long)(system_milliseconds() - basic.shown_at) - 4000 - done * step;
+			held_ms = (int32_t)(system_milliseconds() - basic.shown_at) - 4000 - done * step;
 			return NONE;
 		}
 	}
@@ -1710,15 +1710,15 @@ static void text_draw(boolean title, float size, float x, float y, int align, un
 	}
 #endif
 	{
-		long font = interface_get_tag_index(title ? _interface_font_terminal : _interface_font_system);
+		int32_t font = interface_get_tag_index(title ? _interface_font_terminal : _interface_font_system);
 		real_argb_color color;
 		rectangle2d r;
 		wchar_t wide[200];
-		long k;
+		int32_t k;
 
 		if (font == NONE && (font = interface_get_tag_index(_interface_font_terminal)) == NONE)
 			return;
-		for (k = 0; k < (long)NUMBEROF(wide) - 1 && text[k]; k++)
+		for (k = 0; k < (int32_t)NUMBEROF(wide) - 1 && text[k]; k++)
 			wide[k] = (wchar_t)(unsigned char)text[k] < 0x80 ? (wchar_t)text[k] : '?';
 		wide[k] = 0;
 		color.alpha = (real)(rgba & 0xFF) / 255.0f;
@@ -1745,14 +1745,14 @@ static float text_width(float size, char const *text)
 }
 
 /* a text cut to a width, "..." in place of what is cut (never inside a UTF-8 character) */
-static void text_fit(float size, float width, char const *text, char *out, long out_size)
+static void text_fit(float size, float width, char const *text, char *out, int32_t out_size)
 {
-	long length;
+	int32_t length;
 
 	snprintf(out, (size_t)out_size, "%s", text);
 	if (text_width(size, out) <= width)
 		return;
-	for (length = (long)strlen(out); length > 0; length--)
+	for (length = (int32_t)strlen(out); length > 0; length--)
 	{
 		if (((unsigned char)out[length] & 0xC0) == 0x80 || length + 4 > out_size)
 			continue;
@@ -1801,14 +1801,14 @@ static float prompt_draw(float x, float y, int button, char const *key, char con
 }
 
 /* a description wrapped at spaces, `columns` characters a line at most */
-static void wrapped_draw(float x, float y, long columns, long lines, char const *text)
+static void wrapped_draw(float x, float y, int32_t columns, int32_t lines, char const *text)
 {
 	char line[160];
-	long at = 0, length = (long)strlen(text), n;
+	int32_t at = 0, length = (int32_t)strlen(text), n;
 
 	for (n = 0; n < lines && at < length; n++)
 	{
-		long take = length - at, k;
+		int32_t take = length - at, k;
 
 		if (take > columns)
 		{
@@ -1839,14 +1839,14 @@ static boolean note_shown(void)
 }
 
 /* a line wrapped at spaces to a width, `lines` lines at most (the last cut with "..."), 14 apart; the lines drawn */
-static long wrapped_width_draw(float x, float y, float width, long lines, float size, unsigned int rgba, char const *text)
+static int32_t wrapped_width_draw(float x, float y, float width, int32_t lines, float size, unsigned int rgba, char const *text)
 {
 	char line[BASIC_NOTE + 4];
-	long at = 0, length = (long)strlen(text), n;
+	int32_t at = 0, length = (int32_t)strlen(text), n;
 
 	for (n = 0; n < lines && at < length; n++)
 	{
-		long take = length - at, k, fits = 0;
+		int32_t take = length - at, k, fits = 0;
 
 		snprintf(line, sizeof(line), "%s", text + at);
 		if (text_width(size, line) > width && n < lines - 1)
@@ -1897,10 +1897,10 @@ static char const *host_game_label(struct h3_net_game const *game)
 static void roster_draw(float x, float y)
 {
 	struct h3_net_player players[16];
-	long count = h3_net_players(players, 16), k;
+	int32_t count = h3_net_players(players, 16), k;
 	char line[64];
 
-	snprintf(line, sizeof(line), "%ld %s (16 max)", count, count == 1 ? "Player" : "Players");
+	snprintf(line, sizeof(line), "%d %s (16 max)", count, count == 1 ? "Player" : "Players");
 	text_draw(FALSE, 10.0f, x + 200.0f, y, UI_ALIGN_RIGHT, BASIC_TEXT, line);
 	for (k = 0; k < count; k++)
 	{
@@ -1919,7 +1919,7 @@ static void roster_draw(float x, float y)
 	}
 }
 
-static void list_draw(float x, float y, float width, short count, short focus, void (*row)(short k, char *text, long size, char *value, long value_size))
+static void list_draw(float x, float y, float width, short count, short focus, void (*row)(short k, char *text, int32_t size, char *value, int32_t value_size))
 {
 	short first = 0, k;
 
@@ -1939,14 +1939,14 @@ static void list_draw(float x, float y, float width, short count, short focus, v
 		text_draw(FALSE, 9.0f, x + width + 6.0f, y + 22.0f * (float)(BASIC_ROWS_SHOWN - 1) + 4.0f, UI_ALIGN_LEFT, BASIC_DIM, "v");
 }
 
-static void map_row(short k, char *text, long size, char *value, long value_size)
+static void map_row(short k, char *text, int32_t size, char *value, int32_t value_size)
 {
 	(void)value;
 	(void)value_size;
 	snprintf(text, (size_t)size, "%s", basic.maps[k].title);
 }
 
-static void online_row(short k, char *text, long size, char *value, long value_size)
+static void online_row(short k, char *text, int32_t size, char *value, int32_t value_size)
 {
 	struct basic_online const *game = &basic.online[k];
 
@@ -1960,7 +1960,7 @@ static void online_row(short k, char *text, long size, char *value, long value_s
 }
 
 /* ONLINE GAMES' line under its list for the focused game: why it can't be joined, or how it is */
-static char const *online_line(short focus, char *line, long size)
+static char const *online_line(short focus, char *line, int32_t size)
 {
 	struct basic_online const *game = focus >= 0 && focus < basic.online_count ? &basic.online[focus] : NULL;
 
@@ -1977,21 +1977,21 @@ static char const *online_line(short focus, char *line, long size)
 	return line;
 }
 
-static void odst_level_row(short k, char *text, long size, char *value, long value_size)
+static void odst_level_row(short k, char *text, int32_t size, char *value, int32_t value_size)
 {
 	(void)value;
 	(void)value_size;
 	snprintf(text, (size_t)size, "%s", basic_odst_levels[basic.odst_levels[k]].title);
 }
 
-static void odst_arena_row(short k, char *text, long size, char *value, long value_size)
+static void odst_arena_row(short k, char *text, int32_t size, char *value, int32_t value_size)
 {
 	(void)value;
 	(void)value_size;
 	snprintf(text, (size_t)size, "%s", basic_odst_arenas[basic.odst_arenas[k]].title);
 }
 
-static void game_row(short k, char *text, long size, char *value, long value_size)
+static void game_row(short k, char *text, int32_t size, char *value, int32_t value_size)
 {
 	struct h3_net_listed const *game = &basic.listed[k];
 	short map = map_of_file(game->map);
@@ -2044,7 +2044,7 @@ boolean h3_menu_basic_shown(void)
 /* (halo2_mode.c, each frame, after h3_menu_update - which runs the lobby's network game, h3_net_update) */
 void h3_menu_basic_update(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	boolean was_on = basic.on;
 	short rows, input, scripted;
 
@@ -2293,7 +2293,7 @@ int h3_menu_basic_draw(void const *bounds)
 		/* (the brightness steps, darkest to brightest) */
 		static char const *const brightness_steps[5] = { "-2", "-1", "NORMAL", "+1", "+2" };
 		int brightness = h3_menu_brightness_step(0);
-		long index = profile_now(FALSE);
+		int32_t index = profile_now(FALSE);
 		struct h3_appearance a;
 		char name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH], value[48];
 		short k;
@@ -2368,7 +2368,7 @@ int h3_menu_basic_draw(void const *bounds)
 			for (g = 0; g < BASIC_GAMES; g++)
 				if (!strcmp(basic_games[g].variant, game.variant))
 					score_label = basic_games[g].score_label;
-			snprintf(value, sizeof(value), "%ld", game.score_to_win);
+			snprintf(value, sizeof(value), "%d", game.score_to_win);
 			row_draw(x, y + 22.0f * row++, 300.0f, !joined && focus == _basic_lobby_score, !joined, score_label, joined && !game.map[0] ? "" : value);
 			if (game.time_limit)
 				snprintf(value, sizeof(value), "%d MINUTE%s", (int)game.time_limit, game.time_limit == 1 ? "" : "S");
@@ -2380,14 +2380,14 @@ int h3_menu_basic_draw(void const *bounds)
 			if (!joined)
 			{
 				char const *skill = basic_skills[skill_index()];
-				long c;
+				int32_t c;
 
 				if (mpbots_wanted_count() > 0)
-					snprintf(value, sizeof(value), "%ld", mpbots_wanted_count());
+					snprintf(value, sizeof(value), "%d", mpbots_wanted_count());
 				else
 					snprintf(value, sizeof(value), "OFF");
 				row_draw(x, y + 22.0f * row++, 300.0f, focus == _basic_lobby_bots, TRUE, "BOTS", value);
-				for (c = 0; skill[c] && c < (long)sizeof(value) - 1; c++)
+				for (c = 0; skill[c] && c < (int32_t)sizeof(value) - 1; c++)
 					value[c] = (char)(skill[c] >= 'a' && skill[c] <= 'z' ? skill[c] - 32 : skill[c]);
 				value[c] = 0;
 				row_draw(x, y + 22.0f * row++, 300.0f, focus == _basic_lobby_bot_skill, TRUE, "BOT SKILL", value);

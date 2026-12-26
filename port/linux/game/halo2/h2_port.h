@@ -63,8 +63,8 @@ static __inline int h2_port_setenv(char const *name, char const *value, int over
 #define setenv h2_port_setenv
 /* (a folder made: Windows' mkdir takes no mode) */
 #define H2_MKDIR(path) mkdir(path)
-#define usleep(us) Sleep((unsigned long)((us) + 999) / 1000)
-__declspec(dllimport) void __stdcall Sleep(unsigned long milliseconds);
+#define usleep(us) Sleep((uint32_t)((us) + 999) / 1000)
+__declspec(dllimport) void __stdcall Sleep(uint32_t milliseconds);
 #elif defined(__APPLE__) || defined(HALO_64BIT)
 /* (macOS's and 64-bit Linux's game units build in strict C, which hides the
 C library's POSIX functions these units call: their own prototypes, which
@@ -130,11 +130,11 @@ int h2_host_fclose(FILE *stream);
 frame, or in a loop: read once, then again only when the settings change
 (halo_settings_generation), as the HUD's are (h2_hud.c). getenv walks the
 whole environment, and a Halo 3 campaign tick asked it thousands of times */
-extern volatile unsigned long halo_settings_generation;
+extern volatile uint32_t halo_settings_generation;
 #define HALO_ENV_TICK(name) (__extension__ ({ \
-	static unsigned long halo_env_generation_; \
+	static uint32_t halo_env_generation_; \
 	static char const *halo_env_value_; \
-	unsigned long halo_env_now_ = __atomic_load_n(&halo_settings_generation, __ATOMIC_ACQUIRE); \
+	uint32_t halo_env_now_ = __atomic_load_n(&halo_settings_generation, __ATOMIC_ACQUIRE); \
 	if (__atomic_load_n(&halo_env_generation_, __ATOMIC_ACQUIRE) != halo_env_now_) \
 	{ \
 		__atomic_store_n(&halo_env_value_, getenv(name), __ATOMIC_RELAXED); \
@@ -143,7 +143,7 @@ extern volatile unsigned long halo_settings_generation;
 	__atomic_load_n(&halo_env_value_, __ATOMIC_RELAXED); }))
 
 /* changes with every map loaded (halo2_mode.c) */
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* (Ark's cache_files.c) the loaded map's tag instances: tag_groups.h's */
 extern struct cache_file_tag_instance *global_tag_instances;
@@ -172,12 +172,12 @@ unsigned char assault_active(void); /* (boolean): h2_assault.c */
 /* (64-bit) a pointer into the Xbox address space as the 32-bit address the
 data hold, and back (cseries/xbox_address.h; the same value on a 32-bit
 build). Expanded where used, after cseries.h */
-#define H2_XA(pointer) ((unsigned long)(__UINTPTR_TYPE__)XBOX_ADDRESS(pointer))
-#define H2_XP(address) xbox_pointer((unsigned long)(address))
+#define H2_XA(pointer) ((uint32_t)(__UINTPTR_TYPE__)XBOX_ADDRESS(pointer))
+#define H2_XP(address) xbox_pointer((uint32_t)(address))
 /* (calloc in the Xbox address space - the game's heap, xbox_heap.c - for
 what a 32-bit field of the game's structures points to; freed with the
 game's free) */
-void *h2_window_calloc(unsigned long count, unsigned long size);
+void *h2_window_calloc(uint32_t count, uint32_t size);
 
 #if defined(__linux__) && (defined(HALO_MUSL) || defined(__BIONIC__))
 /* (musl, the static server's C library, and bionic, Android's: no

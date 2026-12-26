@@ -99,9 +99,9 @@ static struct
 	/* the tag's letters' widths (text_hires_font), which it is narrowed to,
 	and their sum */
 	short letter_widths[TEXT_HIRES_FIT_LETTERS];
-	long letters_width;
+	int32_t letters_width;
 } fonts[MAXIMUM_FONTS];
-static long font_count;
+static int32_t font_count;
 
 /* the player's font files (0 small, 1 large), as the settings were when
 last read: their paths ("" for the built-in fonts) and data (NULL when
@@ -111,12 +111,12 @@ static struct
 	char path[1024];
 	unsigned char *data;
 } player_fonts[2];
-static unsigned long player_fonts_read_at = (unsigned long)-1;
+static uint32_t player_fonts_read_at = (uint32_t)-1;
 
 static struct
 {
-	long font;          /* -1: free */
-	unsigned long code;
+	int32_t font;          /* -1: free */
+	uint32_t code;
 	short x, y, width, height;
 	short left, top;    /* the glyph's corner, in pixels from the pen on the baseline */
 	float advance;      /* in units of the 480 lines */
@@ -128,7 +128,7 @@ static int pack_x, pack_y, pack_row_height;
 /* the rows of the atlas (either kind's) written since they were last
 uploaded: [dirty_top, dirty_bottom) */
 static int dirty_top = ATLAS_SIZE, dirty_bottom;
-static unsigned long placeholder_data, placeholder_width, placeholder_height;
+static uint32_t placeholder_data, placeholder_width, placeholder_height;
 static GLuint atlas_texture;
 /* whether the texture holds the fields (made again when the kind changes) */
 static int atlas_texture_fields;
@@ -148,7 +148,7 @@ static int names_differ(const char *a, const char *b)
 int text_hires_enabled(void)
 {
 	static int enabled;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -164,7 +164,7 @@ static int fields_wanted(void)
 {
 #ifdef TEXT_FIELDS
 	static int wanted;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -180,13 +180,13 @@ static int fields_wanted(void)
 #ifdef TEXT_FIELDS
 static void fields_reset(void);
 static void fields_drain(void);
-static void fields_prewarm(long font);
+static void fields_prewarm(int32_t font);
 #endif
 
 /* the atlas emptied: every glyph to be rasterized again */
 static void atlas_reset(float scale)
 {
-	long index;
+	int32_t index;
 
 	if (!atlas)
 		atlas = malloc(ATLAS_SIZE * ATLAS_SIZE);
@@ -200,7 +200,7 @@ static void atlas_reset(float scale)
 	dirty_bottom = ATLAS_SIZE;
 }
 
-int text_hires_font_file(int large, char *path, unsigned long size)
+int text_hires_font_file(int large, char *path, uint32_t size)
 {
 	const char *value = large && *config_string("display.high_res_font_large") ?
 		config_string("display.high_res_font_large") : config_string("display.high_res_font");
@@ -228,7 +228,7 @@ static unsigned char *read_font_file(const char *path)
 {
 	FILE *file = fopen(path, "rb");
 	unsigned char *data = NULL;
-	long size = -1;
+	int32_t size = -1;
 	stbtt_fontinfo info;
 	int x0, y0, x1, y1;
 
@@ -277,7 +277,7 @@ static const struct text_hires_embedded *embedded_font(const char *tag_name)
 /* the slot's font narrowed where its letters are, summed, wider than its
 tag's (a Custom Edition loc.map's fonts are narrower than the Xbox maps'),
 so that they do not run into each other; returns how wide it is drawn */
-static float font_fit(long font)
+static float font_fit(int32_t font)
 {
 	float tag_width = 0.0f;
 	float font_width = 0.0f;
@@ -301,7 +301,7 @@ static float font_fit(long font)
 
 /* the font of a slot read (again), from the player's file for its role or
 else its built-in one: its scale 0 when it has none */
-static void font_load_face(long font)
+static void font_load_face(int32_t font)
 {
 	const struct text_hires_embedded *embedded = embedded_font(fonts[font].tag);
 	int large, x0, y0, x1, y1;
@@ -345,7 +345,7 @@ static void font_load_face(long font)
 
 /* the font of a slot read (again), and its common glyphs' fields made
 ahead, on the worker thread */
-static void font_load(long font)
+static void font_load(int32_t font)
 {
 	font_load_face(font);
 #ifdef TEXT_FIELDS
@@ -360,7 +360,7 @@ static void player_fonts_check(void)
 {
 	char paths[2][1024];
 	int role, changed = 0;
-	long font;
+	int32_t font;
 
 	if (player_fonts_read_at == config_changes())
 		return;
@@ -454,7 +454,7 @@ static struct
 	/* the time this frame's worth of time has spent making fields on its
 	own thread (fields_budget) */
 	struct timespec window;
-	long spent_us;
+	int32_t spent_us;
 } fields;
 /* (the mark's "font file") */
 static const unsigned char mark_data[1];
@@ -494,24 +494,24 @@ static struct
 	int running;
 	/* what the worker made ahead since it was last reported: fields and
 	microseconds */
-	long ahead_count, ahead_us;
+	int32_t ahead_count, ahead_us;
 } work = { { { NULL, NULL, 0, 0, NULL, 0, 0, 0, 0.0f, 0.0f, 0.0f } }, 0, 0, 0,
 	PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, PTHREAD_COND_INITIALIZER, 0, 0, 0 };
 
-static long elapsed_us(const struct timespec *from, const struct timespec *to)
+static int32_t elapsed_us(const struct timespec *from, const struct timespec *to)
 {
-	return (long)((to->tv_sec - from->tv_sec) * 1000000L + (to->tv_nsec - from->tv_nsec) / 1000L);
+	return (int32_t)((to->tv_sec - from->tv_sec) * 1000000L + (to->tv_nsec - from->tv_nsec) / 1000L);
 }
 
-static unsigned long field_hash(const unsigned char *data, int index)
+static uint32_t field_hash(const unsigned char *data, int index)
 {
-	return ((unsigned long)(size_t)data * 2654435761UL ^ (unsigned long)(index + 1) * 40503UL) &
+	return ((uint32_t)(size_t)data * 2654435761UL ^ (uint32_t)(index + 1) * 40503UL) &
 		(FIELD_TABLE_SIZE - 1);
 }
 
 static void field_table_add(int field)
 {
-	unsigned long slot = field_hash(fields.fields[field].data, fields.fields[field].index);
+	uint32_t slot = field_hash(fields.fields[field].data, fields.fields[field].index);
 
 	while (fields.table[slot])
 		slot = (slot + 1) & (FIELD_TABLE_SIZE - 1);
@@ -520,7 +520,7 @@ static void field_table_add(int field)
 
 static struct field *field_find(const unsigned char *data, int index)
 {
-	unsigned long slot = field_hash(data, index);
+	uint32_t slot = field_hash(data, index);
 
 	while (fields.table[slot])
 	{
@@ -783,7 +783,7 @@ static void fields_collect(void)
 	}
 	if (work.ahead_count && work.jobs[work.collect].state == _job_free)
 	{
-		platform_log("high-res text: %ld fields made ahead in %ld ms", work.ahead_count, work.ahead_us / 1000);
+		platform_log("high-res text: %d fields made ahead in %d ms", work.ahead_count, work.ahead_us / 1000);
 		work.ahead_count = 0;
 		work.ahead_us = 0;
 	}
@@ -836,11 +836,11 @@ static int fields_in_draw_order(void)
 
 /* a font's common glyphs (ASCII and Latin-1) queued for the worker, as
 the font is loaded, so that the text's first draw finds them made */
-static void fields_prewarm(long font)
+static void fields_prewarm(int32_t font)
 {
 	const stbtt_fontinfo *info = &fonts[font].info;
 	float scale = stbtt_ScaleForMappingEmToPixels(info, (float)FIELD_EM);
-	unsigned long code;
+	uint32_t code;
 
 	if (!fields_wanted() || fields_in_draw_order())
 		return;
@@ -884,7 +884,7 @@ static void fields_charge(const struct timespec *from)
 /* a font's glyph's field: made already (NULL while the worker is still
 making it, or when it cannot be, the field then marked failed), else made
 now within the frame's budget, else queued for the worker */
-static struct field *glyph_field(long font, int index)
+static struct field *glyph_field(int32_t font, int index)
 {
 	const stbtt_fontinfo *info = &fonts[font].info;
 	struct field *field = field_find(info->data, index);
@@ -924,7 +924,7 @@ would have it) into the fields' atlas, as a stand-in while its field is
 made or for good: its coverage written so that the shader's decode gives it
 back where the texels are the screen's pixels (the median 0.5 + (coverage
 - 0.5) / range); NULL when there is no room */
-static struct field *stand_in_field(long font, int index, float pixels_x, float pixels, int x0, int y0, int x1,
+static struct field *stand_in_field(int32_t font, int index, float pixels_x, float pixels, int x0, int y0, int x1,
 	int y1)
 {
 	const stbtt_fontinfo *info = &fonts[font].info;
@@ -1001,7 +1001,7 @@ static struct field *mark_field(void)
 /* text_hires_glyph, from the fields: the quad as the rasterized glyph's
 would be, mapped onto the glyph's field, or onto its stand-in while the
 field is made */
-static int fields_glyph(long font, unsigned long code, struct text_hires_glyph *glyph)
+static int fields_glyph(int32_t font, uint32_t code, struct text_hires_glyph *glyph)
 {
 	float scale = halo_screen_pixel_scale();
 	float pixel_scale = scale * fonts[font].oversample;
@@ -1072,10 +1072,10 @@ static int fields_glyph(long font, unsigned long code, struct text_hires_glyph *
 
 #endif /* TEXT_FIELDS */
 
-long text_hires_font(char const *tag_name, float cap_height, short const *letter_widths, float oversample)
+int32_t text_hires_font(char const *tag_name, float cap_height, short const *letter_widths, float oversample)
 {
-	long font;
-	long letters_width = 0;
+	int32_t font;
+	int32_t letters_width = 0;
 	int letter;
 
 	if (!text_hires_enabled() || !tag_name || cap_height <= 0.0f || !letter_widths)
@@ -1108,7 +1108,7 @@ long text_hires_font(char const *tag_name, float cap_height, short const *letter
 	return fonts[font].scale > 0.0f ? font : -1;
 }
 
-int text_hires_font_measures(long font, float *scale, float *width, int *large)
+int text_hires_font_measures(int32_t font, float *scale, float *width, int *large)
 {
 	const struct text_hires_embedded *embedded;
 
@@ -1122,7 +1122,7 @@ int text_hires_font_measures(long font, float *scale, float *width, int *large)
 	return 1;
 }
 
-int text_hires_covers(long font, unsigned long code)
+int text_hires_covers(int32_t font, uint32_t code)
 {
 	if (font < 0 || font >= font_count || fonts[font].scale <= 0.0f)
 		return 0;
@@ -1131,12 +1131,12 @@ without the font's Delta: text_hires_glyph) */
 	return code < 32 || code == ' ' || code == HALO_DELTA_MARK || stbtt_FindGlyphIndex(&fonts[font].info, (int)code) != 0;
 }
 
-int text_hires_glyph(long font, unsigned long code, struct text_hires_glyph *glyph)
+int text_hires_glyph(int32_t font, uint32_t code, struct text_hires_glyph *glyph)
 {
 	float scale = halo_screen_pixel_scale();
 	float pixel_scale;
-	unsigned long slot;
-	long probe;
+	uint32_t slot;
+	int32_t probe;
 
 	player_fonts_check();
 	if (font < 0 || font >= font_count || fonts[font].scale <= 0.0f || !placeholder_data || scale <= 0.0f)
@@ -1149,7 +1149,7 @@ int text_hires_glyph(long font, unsigned long code, struct text_hires_glyph *gly
 		atlas_reset(scale);
 	if (!atlas)
 		return 0;
-	slot = ((unsigned long)font * 2654435761UL ^ code * 40503UL) & (GLYPH_CACHE_SIZE - 1);
+	slot = ((uint32_t)font * 2654435761UL ^ code * 40503UL) & (GLYPH_CACHE_SIZE - 1);
 	for (probe = 0; probe < GLYPH_CACHE_SIZE; probe++, slot = (slot + 1) & (GLYPH_CACHE_SIZE - 1))
 	{
 		if (glyphs[slot].font == -1 || (glyphs[slot].font == font && glyphs[slot].code == code))
@@ -1253,7 +1253,7 @@ int text_hires_glyph(long font, unsigned long code, struct text_hires_glyph *gly
 	return 1;
 }
 
-void text_hires_register_atlas(const unsigned long *texture, unsigned long width, unsigned long height)
+void text_hires_register_atlas(const uint32_t *texture, uint32_t width, uint32_t height)
 {
 	placeholder_data = texture ? texture[1] : 0;
 	placeholder_width = width;
@@ -1266,7 +1266,7 @@ int text_hires_atlas_fields(void)
 }
 
 /* the rows [top, top + rows) of the texture written, RGBA */
-static void texture_rows(unsigned long top, unsigned long width, unsigned long rows, const unsigned char *rgba)
+static void texture_rows(uint32_t top, uint32_t width, uint32_t rows, const unsigned char *rgba)
 {
 #ifdef HALO_BGFX
 	if (xgpu_bgfx)
@@ -1313,10 +1313,10 @@ static void texture_delete(void)
 	atlas_texture = 0;
 }
 
-unsigned int text_hires_atlas_texture(unsigned long data)
+unsigned int text_hires_atlas_texture(uint32_t data)
 {
 	int kind = fields_wanted();
-	unsigned long width = ATLAS_SIZE, height = ATLAS_SIZE;
+	uint32_t width = ATLAS_SIZE, height = ATLAS_SIZE;
 
 	if (!data || data != placeholder_data)
 		return 0;
@@ -1370,13 +1370,13 @@ unsigned int text_hires_atlas_texture(unsigned long data)
 	}
 	if (atlas_texture && dirty_top < dirty_bottom)
 	{
-		long rows = dirty_bottom - dirty_top;
+		int32_t rows = dirty_bottom - dirty_top;
 
 #ifdef TEXT_FIELDS
 		if (kind)
 		{
 			/* (the fields, as they are) */
-			texture_rows((unsigned long)dirty_top, width, (unsigned long)rows,
+			texture_rows((uint32_t)dirty_top, width, (uint32_t)rows,
 				fields.pixels + (size_t)dirty_top * FIELDS_WIDTH * 4);
 			dirty_top = (int)height;
 			dirty_bottom = 0;
@@ -1389,15 +1389,15 @@ unsigned int text_hires_atlas_texture(unsigned long data)
 
 			if (texels)
 			{
-				long index;
-				const unsigned char *coverage = atlas + (long)dirty_top * ATLAS_SIZE;
+				int32_t index;
+				const unsigned char *coverage = atlas + (int32_t)dirty_top * ATLAS_SIZE;
 
 				for (index = 0; index < rows * ATLAS_SIZE; index++)
 				{
 					texels[index * 4 + 0] = texels[index * 4 + 1] = texels[index * 4 + 2] = 255;
 					texels[index * 4 + 3] = coverage[index];
 				}
-				texture_rows((unsigned long)dirty_top, ATLAS_SIZE, (unsigned long)rows, texels);
+				texture_rows((uint32_t)dirty_top, ATLAS_SIZE, (uint32_t)rows, texels);
 				free(texels);
 				dirty_top = (int)height;
 				dirty_bottom = 0;
@@ -1408,7 +1408,7 @@ unsigned int text_hires_atlas_texture(unsigned long data)
 }
 
 #ifdef HALO_CONSOLE_HOST_ART
-const unsigned char *text_hires_atlas_rows(unsigned long data, long *size, int all, long *top, long *bottom)
+const unsigned char *text_hires_atlas_rows(uint32_t data, int32_t *size, int all, int32_t *top, int32_t *bottom)
 {
 	if (!data || data != placeholder_data || !atlas)
 		return NULL;

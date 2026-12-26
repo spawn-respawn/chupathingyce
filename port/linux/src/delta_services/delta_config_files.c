@@ -86,7 +86,7 @@ static struct
 	struct files_set *set;
 	/* the title whose cache was read (0: none yet) */
 	int title_read;
-	unsigned long next;
+	uint32_t next;
 	int timed;
 	int refresh;
 	/* (the last line said: a refusal repeated each poll isn't said again) */
@@ -414,7 +414,7 @@ int delta_config_files_fetch(const struct delta_config_files_io *io)
 
 void delta_config_files_poll(const struct delta_config_files_io *io)
 {
-	unsigned long now;
+	uint32_t now;
 	int refresh;
 
 	if (!io || !io->now)
@@ -424,9 +424,9 @@ void delta_config_files_poll(const struct delta_config_files_io *io)
 	refresh = files.refresh;
 	files.refresh = 0;
 	pthread_mutex_unlock(&files_lock);
-	if (refresh && files.timed && (long)(files.next - now) > REFRESH_SOONEST)
+	if (refresh && files.timed && (int32_t)(files.next - now) > REFRESH_SOONEST)
 		files.next = now + REFRESH_SOONEST;
-	if (files.timed && (long)(now - files.next) < 0)
+	if (files.timed && (int32_t)(now - files.next) < 0)
 		return;
 	files.timed = 1;
 	files.next = now + (delta_config_files_fetch(io) == DELTA_CONFIG_FETCH_FAILED ? RETRY_INTERVAL : POLL_INTERVAL);

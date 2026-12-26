@@ -39,17 +39,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
 /* (network_server_manager_internal.h's) */
 struct network_game *network_game_server_get_game(struct network_game_server *server);
 /* (server_ce.c's: a Custom Edition player, and their address) */
-boolean server_ce_player(long machine_index, long controller_index, unsigned long *address);
+boolean server_ce_player(int32_t machine_index, int32_t controller_index, uint32_t *address);
 /* (delta_peer_game.c's: whether a machine speaks Delta with this host, -1
 not known yet; its HELLO's network version and build) */
 int delta_peer_game_machine_session(int machine_index);
 int delta_peer_game_machine_legacy_version(int machine_index);
 int delta_peer_game_machine_build(int machine_index, char *text, int size);
 /* (p2p.c's: an internet play peer's real address, network byte order) */
-unsigned long p2p_peer_endpoint_address(unsigned long virtual_address);
+uint32_t p2p_peer_endpoint_address(uint32_t virtual_address);
 /* (the platform layer's: the data folder) */
 const char *platform_data_root(void);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 void platform_log(const char *format, ...);
 
 /* ---------- constants */
@@ -71,17 +71,17 @@ static struct
 {
 	boolean configured;
 	boolean on;
-	long days;
-	unsigned long check_time;
+	int32_t days;
+	uint32_t check_time;
 	struct
 	{
 		boolean present;
 		boolean recorded;
-		long machine_index;
-		long controller_index;
-		long name_length;
+		int32_t machine_index;
+		int32_t controller_index;
+		int32_t name_length;
 		wchar_t name[16];
-		unsigned long first_seen;
+		uint32_t first_seen;
 	} slots[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 } identity;
 
@@ -90,12 +90,12 @@ static struct
 /* a machine's address as the internet has it (an internet play peer's
 stand-in, 100.64.0.0/10, its real one where known), dotted; empty if none */
 static void machine_address(
-	long machine_index,
-	long controller_index,
+	int32_t machine_index,
+	int32_t controller_index,
 	char *text,
-	long size)
+	int32_t size)
 {
-	unsigned long address = 0;
+	uint32_t address = 0;
 
 	text[0] = 0;
 	if (!server_ce_player(machine_index, controller_index, &address))
@@ -104,25 +104,25 @@ static void machine_address(
 		return;
 	if ((address & 0xFFC00000UL) == 0x64400000UL)
 	{
-		unsigned long network = ((address >> 24) & 0xFF) | ((address >> 8) & 0xFF00) | ((address << 8) & 0xFF0000) |
+		uint32_t network = ((address >> 24) & 0xFF) | ((address >> 8) & 0xFF00) | ((address << 8) & 0xFF0000) |
 			((address << 24) & 0xFF000000UL);
-		unsigned long real = p2p_peer_endpoint_address(network) & 0xFFFFFFFFUL;
+		uint32_t real = p2p_peer_endpoint_address(network) & 0xFFFFFFFFUL;
 
 		if (real)
 			address = (real >> 24) | ((real >> 8) & 0xFF00) | ((real << 8) & 0xFF0000) | ((real << 24) & 0xFF000000UL);
 	}
-	snprintf(text, (size_t)size, "%lu.%lu.%lu.%lu", (address >> 24) & 255, (address >> 16) & 255, (address >> 8) & 255,
+	snprintf(text, (size_t)size, "%u.%u.%u.%u", (address >> 24) & 255, (address >> 16) & 255, (address >> 8) & 255,
 		address & 255);
 }
 
 /* a machine's hardware id, its hex digits alone (empty: none told) */
 static void machine_hwid(
-	long machine_index,
+	int32_t machine_index,
 	char *text,
-	long size)
+	int32_t size)
 {
 	char const *hwid = network_game_server_machine_hardware_id(machine_index);
-	long length = 0;
+	int32_t length = 0;
 
 	for (; hwid && *hwid && length < size - 1; hwid++)
 	{
@@ -138,11 +138,11 @@ static void machine_hwid(
 
 static void hex(
 	unsigned char const *bytes,
-	long count,
+	int32_t count,
 	char *text)
 {
 	static char const digits[] = "0123456789abcdef";
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -156,9 +156,9 @@ static void hex(
 filled in, 0 not known yet (wait), -1 never to be recorded (a computer
 player) */
 static int decide_client(
-	long machine_index,
-	long controller_index,
-	unsigned long waited,
+	int32_t machine_index,
+	int32_t controller_index,
+	uint32_t waited,
 	struct server_join *join)
 {
 	unsigned char account[16];
@@ -217,7 +217,7 @@ static void configure(
 
 		snprintf(path, sizeof(path), "%s%s%s", root ? root : "", root && root[0] ? "/" : "", JOIN_HISTORY_FILE);
 		server_joins_set(path, (int)identity.days, (long long)time(NULL));
-		error(_error_silent, "dedicated: joins kept in %s for %ld days (join_history)", JOIN_HISTORY_FILE, identity.days);
+		error(_error_silent, "dedicated: joins kept in %s for %d days (join_history)", JOIN_HISTORY_FILE, identity.days);
 	}
 	else
 		server_joins_set(NULL, (int)identity.days, 0);
@@ -227,7 +227,7 @@ static void configure(
 
 void server_identity_set_join_history(
 	boolean on,
-	long days)
+	int32_t days)
 {
 	identity.on = on;
 	identity.days = days < 1 ? SERVER_JOINS_DEFAULT_DAYS : days > SERVER_JOINS_MAXIMUM_DAYS ? SERVER_JOINS_MAXIMUM_DAYS :
@@ -242,7 +242,7 @@ boolean server_identity_join_history(
 	return identity.on;
 }
 
-long server_identity_join_history_days(
+int32_t server_identity_join_history_days(
 	void)
 {
 	return identity.days ? identity.days : SERVER_JOINS_DEFAULT_DAYS;
@@ -253,8 +253,8 @@ void server_identity_update(
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
-	unsigned long now = system_milliseconds();
-	long index;
+	uint32_t now = system_milliseconds();
+	int32_t index;
 
 	configure();
 	if (identity.check_time && now - identity.check_time < CHECK_MILLISECONDS)
@@ -272,7 +272,7 @@ void server_identity_update(
 	for (index = 0; index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
 	{
 		struct network_player *player = &game->players[index];
-		long length;
+		int32_t length;
 		boolean same;
 
 		if (!network_player_is_valid(player))
@@ -280,7 +280,7 @@ void server_identity_update(
 			identity.slots[index].present = FALSE;
 			continue;
 		}
-		for (length = 0; length < (long)NUMBEROF(player->name) && length < (long)NUMBEROF(identity.slots[index].name) &&
+		for (length = 0; length < (int32_t)NUMBEROF(player->name) && length < (int32_t)NUMBEROF(identity.slots[index].name) &&
 			player->name[length]; length++)
 			;
 		same = identity.slots[index].present && identity.slots[index].machine_index == player->machine_index &&
@@ -301,7 +301,7 @@ void server_identity_update(
 			continue;
 		{
 			struct server_join join;
-			long character;
+			int32_t character;
 			int decided;
 
 			csmemset(&join, 0, sizeof(join));
@@ -313,13 +313,13 @@ void server_identity_update(
 			if (decided < 0)
 				continue;
 			join.when = (long long)time(NULL);
-			for (character = 0; character < length && character < (long)sizeof(join.name) - 1; character++)
+			for (character = 0; character < length && character < (int32_t)sizeof(join.name) - 1; character++)
 				join.name[character] = player_name_character_ascii(player->name[character]);
 			join.name[character] = 0;
 			machine_hwid(player->machine_index, join.hwid, sizeof(join.hwid));
 			machine_address(player->machine_index, player->controller_index, join.address, sizeof(join.address));
 			if (server_joins_record(&join))
-				error(_error_silent, "dedicated: player %ld's join recorded (%s)", index + 1, join.client);
+				error(_error_silent, "dedicated: player %d's join recorded (%s)", index + 1, join.client);
 			else
 				error(_error_silent, "dedicated: could not write %s", JOIN_HISTORY_FILE);
 		}
@@ -330,7 +330,7 @@ void server_identity_update(
 static void when_text(
 	long long when,
 	char *text,
-	long size)
+	int32_t size)
 {
 	time_t seconds = (time_t)when;
 	struct tm *parts = gmtime(&seconds);
@@ -341,9 +341,9 @@ static void when_text(
 
 static boolean all_digits(
 	char const *text,
-	long count)
+	int32_t count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; text[index]; index++)
 	{
@@ -369,12 +369,12 @@ boolean server_identity_command_history(
 	char hwid[SERVER_JOINS_HWID_SIZE] = "";
 	char address[SERVER_JOINS_ADDRESS_SIZE] = "";
 	char shown[96];
-	long total, count, index;
+	int32_t total, count, index;
 
 	configure();
 	if (!server_joins_on())
 	{
-		command_output_printf(output, "joins are not kept here: sv_set join_history true keeps them (in %s, for %ld "
+		command_output_printf(output, "joins are not kept here: sv_set join_history true keeps them (in %s, for %d "
 			"days)\n", JOIN_HISTORY_FILE, server_identity_join_history_days());
 		return FALSE;
 	}
@@ -382,7 +382,7 @@ boolean server_identity_command_history(
 	machine and their name) */
 	if (game)
 	{
-		long number = 0;
+		int32_t number = 0;
 
 		if (all_digits(query, 0))
 			number = atol(query);
@@ -390,12 +390,12 @@ boolean server_identity_command_history(
 		{
 			struct network_player *player = &game->players[index];
 			char player_name[SERVER_JOINS_NAME_SIZE];
-			long character;
+			int32_t character;
 
 			if (!network_player_is_valid(player))
 				continue;
-			for (character = 0; character < (long)NUMBEROF(player->name) && player->name[character] &&
-				character < (long)sizeof(player_name) - 1; character++)
+			for (character = 0; character < (int32_t)NUMBEROF(player->name) && player->name[character] &&
+				character < (int32_t)sizeof(player_name) - 1; character++)
 			{
 				player_name[character] = player_name_character_ascii(player->name[character]);
 			}
@@ -408,7 +408,7 @@ boolean server_identity_command_history(
 		}
 		if (number && !name[0] && strlen(query) < 32)
 		{
-			command_output_printf(output, "no player %ld in the game (sv_players)\n", number);
+			command_output_printf(output, "no player %d in the game (sv_players)\n", number);
 			return FALSE;
 		}
 	}
@@ -416,7 +416,7 @@ boolean server_identity_command_history(
 	{
 		if (all_digits(query, 32))
 		{
-			for (index = 0; query[index] && index < (long)sizeof(hwid) - 1; index++)
+			for (index = 0; query[index] && index < (int32_t)sizeof(hwid) - 1; index++)
 				hwid[index] = (char)(query[index] >= 'A' && query[index] <= 'F' ? query[index] - 'A' + 'a' : query[index]);
 			hwid[index] = 0;
 		}
@@ -432,23 +432,23 @@ boolean server_identity_command_history(
 	{
 		command_output_printf(output, "{\"query\": ");
 		command_output_json_string(output, shown);
-		command_output_printf(output, ", \"days\": %ld, \"machines\": [", server_identity_join_history_days());
+		command_output_printf(output, ", \"days\": %d, \"machines\": [", server_identity_join_history_days());
 	}
 	else if (!count)
 	{
-		command_output_printf(output, "no joins of %s in the last %ld days\n", shown, server_identity_join_history_days());
+		command_output_printf(output, "no joins of %s in the last %d days\n", shown, server_identity_join_history_days());
 		return TRUE;
 	}
 	else
 	{
-		command_output_printf(output, "%s: %ld machine%s in the last %ld days (newest first)\n", shown, total,
+		command_output_printf(output, "%s: %d machine%s in the last %d days (newest first)\n", shown, total,
 			total == 1 ? "" : "s", server_identity_join_history_days());
 	}
 	for (index = 0; index < count; index++)
 	{
 		struct server_joins_machine const *machine = &machines[index];
 		char first[24], last[24];
-		long entry;
+		int32_t entry;
 
 		when_text(machine->first, first, sizeof(first));
 		when_text(machine->last, last, sizeof(last));
@@ -490,7 +490,7 @@ boolean server_identity_command_history(
 			command_output_printf(output, "]}");
 			continue;
 		}
-		command_output_printf(output, "machine %ld: hardware id %s, address %s%s, %d join%s, %s to %s UTC\n", index + 1,
+		command_output_printf(output, "machine %d: hardware id %s, address %s%s, %d join%s, %s to %s UTC\n", index + 1,
 			machine->hwid[0] ? machine->hwid : "none", machine->address_tag,
 			machine->addresses ? " (and others before)" : "", machine->joins, machine->joins == 1 ? "" : "s", first, last);
 		for (entry = 0; entry < machine->name_count; entry++)
@@ -507,9 +507,9 @@ boolean server_identity_command_history(
 			command_output_printf(output, "  (more names than shown)\n");
 	}
 	if (json)
-		command_output_printf(output, "], \"count\": %ld}", total);
+		command_output_printf(output, "], \"count\": %d}", total);
 	else if (total > count)
-		command_output_printf(output, "(%ld more machines not shown)\n", total - count);
+		command_output_printf(output, "(%d more machines not shown)\n", total - count);
 	return TRUE;
 }
 

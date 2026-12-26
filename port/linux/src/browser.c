@@ -81,10 +81,10 @@ int halo2_mode_title_has_map(int title, const char *map_name);
 #include "halo_port_features.h"
 #if HALO_MPBOTS
 /* (mpbots_lobby.c's) the hosted game's players who are bots */
-long mpbots_lobby_bot_players(void);
+int32_t mpbots_lobby_bot_players(void);
 #endif
 
-/* an Xbox map pack's map's name, pack and tag (port/linux/game/map_packs.c) */
+/* an Xbox map pack's map's name, pack and tag (games/halo/compatibility/map_packs.c) */
 int map_pack_listing(char const *map, char *title, int title_size, char *pack, int pack_size, char *tag, int tag_size);
 
 enum
@@ -201,7 +201,7 @@ struct player_card
 {
 	char id[DELTA_PROFILE_ID_LENGTH + 1];
 	int state;
-	unsigned long time;
+	uint32_t time;
 	struct delta_profile_card card;
 };
 
@@ -212,7 +212,7 @@ static struct
 {
 	/* hosting (the game's threads write, the browser thread reads) */
 	struct hosted_game hosted;
-	unsigned long host_report_time;
+	uint32_t host_report_time;
 	int host_reported;
 	int host_changed;
 
@@ -222,7 +222,7 @@ static struct
 	/* the hosts this game joined and what they proved of their badges
 	(server_badge.h): a listed badge is shown only if it matches */
 	struct server_badge_joined_set badge_joined;
-	unsigned long announce_time;
+	uint32_t announce_time;
 	struct hosted_game announced;
 	/* whether the hosted game was offered to the list since it was last
 	listed or withdrawn, and the answer's HTTP status (0: no answer), for
@@ -237,7 +237,7 @@ static struct
 	key, which the browser thread adds), how often it was tried, and when */
 	char *client_report;
 	int client_report_attempts;
-	unsigned long client_report_time;
+	uint32_t client_report_time;
 
 	/* the local players' lines of a finished game, to confirm (the game's
 	thread asks, the browser thread sends) */
@@ -245,7 +245,7 @@ static struct
 	unsigned short claim_names[MAXIMUM_CLAIM_NAMES][BROWSER_PLAYER_NAME_LENGTH];
 	int claim_count;
 	int claim_attempts;
-	unsigned long claim_time;
+	uint32_t claim_time;
 
 	/* the profile page asked for (MY PROFILE: a sign-in link) */
 	int profile_wanted;
@@ -260,14 +260,14 @@ static struct
 	unsigned short connect_name[BROWSER_PLAYER_NAME_LENGTH];
 	char connect_code[16];
 	char connect_token[CONNECT_TOKEN_LENGTH + 1];
-	unsigned long connect_time;
-	unsigned long connect_lifetime;
-	unsigned long connect_poll_time;
+	uint32_t connect_time;
+	uint32_t connect_lifetime;
+	uint32_t connect_poll_time;
 	/* who typed the code (asked to confirm, then linked), and who the game
 	was linked to before */
 	char connect_handle[64];
 	char connect_previous[64];
-	unsigned long connect_confirm_time;
+	uint32_t connect_confirm_time;
 	/* the player's answer to the question: 1 yes, -1 no (0 none yet) */
 	int connect_answer;
 	int connect_answer_sent;
@@ -292,14 +292,14 @@ static struct
 	char approve_name[40];
 	char approve_platform[24];
 	char approve_message[96];
-	unsigned long approve_time;
+	uint32_t approve_time;
 
 #ifndef HALO_CONSOLE_NO_GUIDE
 	/* presence (social.h): whether the game says this copy is playing a
 	Delta game, when it last said so, and the schedule (the browser
 	thread's, under the lock) */
 	int presence_playing;
-	unsigned long presence_said;
+	uint32_t presence_said;
 	struct social_presence presence;
 	int presence_logged;
 
@@ -309,7 +309,7 @@ static struct
 	what it came to; a join the site allowed */
 	int social_in_game;
 	int social_guide_open;
-	unsigned long social_said;
+	uint32_t social_said;
 	struct social_poll social_poll;
 	struct social_state *social_state;
 	int social_status;
@@ -348,7 +348,7 @@ static struct
 	int profile_check_wanted;
 	int profile_check_done;
 	int profile_check_attempts;
-	unsigned long profile_check_time;
+	uint32_t profile_check_time;
 
 	/* Delta Profile in the game (browser_profile_*): the game's thread
 	asks, the browser thread asks the site (POST /v1/game/...) and keeps its
@@ -357,8 +357,8 @@ static struct
 	int game_profile_state;
 	int game_profile_has;
 	int game_profile_serial;
-	unsigned long game_profile_time;
-	unsigned long game_profile_asked;
+	uint32_t game_profile_time;
+	uint32_t game_profile_asked;
 	struct delta_profile game_profile;
 	int game_unlink_wanted;
 	/* the privacy settings to send (one request takes them all) */
@@ -386,7 +386,7 @@ static struct
 	/* other players' cards (by their shared player IDs) */
 	int card_count;
 	struct player_card cards[BROWSER_PLAYER_CARDS];
-	unsigned long cards_time;
+	uint32_t cards_time;
 	int cards_failed;
 
 	/* the estimates' anchors (browser_ping.c): asked for and timed once a
@@ -400,17 +400,17 @@ static struct
 
 	/* browsing */
 	int list_wanted;
-	unsigned long list_request_time;
-	unsigned long list_time;
+	uint32_t list_request_time;
+	uint32_t list_time;
 	int list_failed;
-	unsigned long list_answered_time;
+	uint32_t list_answered_time;
 	int game_count;
 	struct browser_game games[BROWSER_MAXIMUM_GAMES];
 } browser;
 
 /* ---------- text */
 
-static int elapsed(unsigned long since, unsigned long interval)
+static int elapsed(uint32_t since, uint32_t interval)
 {
 	return !since || p2p_now() - since >= interval;
 }
@@ -586,7 +586,7 @@ static void player_id_from_key(const unsigned char *key, char *text)
 
 /* a player's line tag: the hash of the invite and the address the host had
 them at (dotted, as the server writes the address a request comes from) */
-static void address_tag(const char *invite, unsigned long address, char *text)
+static void address_tag(const char *invite, uint32_t address, char *text)
 {
 	const unsigned char *bytes = (const unsigned char *)&address;
 	char data[160];
@@ -602,9 +602,9 @@ static void address_tag(const char *invite, unsigned long address, char *text)
 /* the public address a player was at: an internet player's, as the tunnel
 hears them; for the host's own machine, or one on its network (its game
 address private), the host's own public address (the same network's) */
-static unsigned long public_address(unsigned long game_address)
+static uint32_t public_address(uint32_t game_address)
 {
-	unsigned long address = game_address ? p2p_peer_public_address(game_address) : 0;
+	uint32_t address = game_address ? p2p_peer_public_address(game_address) : 0;
 	const unsigned char *bytes = (const unsigned char *)&game_address;
 	int private_address = !game_address || bytes[0] == 10 || bytes[0] == 127 ||
 		(bytes[0] == 172 && (bytes[1] & 0xF0) == 16) || (bytes[0] == 192 && bytes[1] == 168) ||
@@ -672,11 +672,11 @@ static int identity_key_changed;
 /* the last thing debug.txt was told (an identity answer), said once */
 static int identity_said = -1;
 
-static unsigned long identity_clock(void)
+static uint32_t identity_clock(void)
 {
 	time_t now = time(NULL);
 
-	return now > 0 ? (unsigned long)now : 0;
+	return now > 0 ? (uint32_t)now : 0;
 }
 
 static void identity_path(const char *name, char *path, int size)
@@ -770,12 +770,12 @@ static void identity_new_device(void)
 /* a certificate the site answered (or the file kept), taken when it checks;
 a saved one past its time is kept to refresh, never to enroll again */
 static int take_certificate(const unsigned char *certificate, int certificate_size, const unsigned char *issuer,
-	int issuer_size, unsigned long refresh_after, int saved)
+	int issuer_size, uint32_t refresh_after, int saved)
 {
 	unsigned char seed[IDENTITY_SEED_SIZE], public_key[IDENTITY_KEY_SIZE], id[IDENTITY_ID_SIZE];
 	struct identity_device device;
 	const unsigned char (*roots)[NETWORKS_KEY_SIZE];
-	unsigned long now = identity_clock();
+	uint32_t now = identity_clock();
 	int reason, root_count;
 
 	if (!device_key(seed, public_key, id))
@@ -957,7 +957,7 @@ static void identity_certificate(int status, const char *response, int enrolling
 {
 	unsigned char certificate[IDENTITY_DEVICE_MOST], issuer[IDENTITY_ISSUER_SIZE];
 	char number[16];
-	unsigned long refresh_after = 0;
+	uint32_t refresh_after = 0;
 	int certificate_size, issuer_size, index, length;
 
 	if (status != 200)
@@ -969,7 +969,7 @@ static void identity_certificate(int status, const char *response, int enrolling
 	/* (refresh_after: a duration, seconds from now) */
 	length = identity_json_member(response, "refresh_after", number, sizeof(number));
 	for (index = 0; index < length && number[index] >= '0' && number[index] <= '9'; index++)
-		refresh_after = refresh_after * 10 + (unsigned long)(number[index] - '0');
+		refresh_after = refresh_after * 10 + (uint32_t)(number[index] - '0');
 	if (index != length)
 		refresh_after = 0;
 	if (!identity_certificate_answer(response, certificate, &certificate_size, issuer, &issuer_size) ||
@@ -1096,7 +1096,7 @@ static void update_token(void)
 	char nonce_hex[2 * IDENTITY_NONCE_SIZE + 1], token[IDENTITY_TOKEN_SIZE];
 	char audience[IDENTITY_AUDIENCE_MOST + 1];
 	char url[512], body[512], response[512], error[256];
-	unsigned long lifetime;
+	uint32_t lifetime;
 	int status, size;
 
 	if (!identity_site(audience, sizeof(audience)))
@@ -1141,8 +1141,8 @@ int browser_identity_card(const unsigned char *account, unsigned char *certifica
 	pthread_mutex_lock(&browser_lock);
 	/* (in date by this machine's clock: an expired one proves nothing until
 	it refreshes) */
-	ok = shown_valid && now > 0 && (unsigned long)now >= shown_device.issued &&
-		(unsigned long)now < shown_device.expires && (shown_device.capabilities & IDENTITY_CAN_PLAY) &&
+	ok = shown_valid && now > 0 && (uint32_t)now >= shown_device.issued &&
+		(uint32_t)now < shown_device.expires && (shown_device.capabilities & IDENTITY_CAN_PLAY) &&
 		(!account || !memcmp(account, shown_device.account, IDENTITY_ID_SIZE));
 	if (ok)
 	{
@@ -1206,7 +1206,7 @@ static struct identity_revoked revoked_list;
 /* (each list taken: browser_identity_revoked_changes) */
 static int revoked_changes;
 /* (the browser thread's) */
-static unsigned long revoked_asked;
+static uint32_t revoked_asked;
 static int revoked_loaded;
 
 static void revoked_path(char *path, int size)
@@ -1233,7 +1233,7 @@ static int take_revoked(const unsigned char *list, int list_size, const unsigned
 	take revoked devices off) */
 	roots = networks_home_roots(&root_count);
 	issuer_check = list_size > REVOKED_BYTES ? IDENTITY_MALFORMED :
-		identity_check_issuer(issuer_data, issuer_size, roots, root_count, now > 0 ? (unsigned long)now : 0, &issuer);
+		identity_check_issuer(issuer_data, issuer_size, roots, root_count, now > 0 ? (uint32_t)now : 0, &issuer);
 	if (!identity_revoked_issuer_usable(issuer_check, !save) ||
 		identity_check_revoked(list, list_size, &issuer, &parsed) != IDENTITY_OK)
 	{
@@ -1251,7 +1251,7 @@ static int take_revoked(const unsigned char *list, int list_size, const unsigned
 		taken = 1;
 	}
 	pthread_mutex_unlock(&browser_lock);
-	if (taken && now > 0 && (unsigned long)now > parsed.next_update + IDENTITY_GRACE)
+	if (taken && now > 0 && (uint32_t)now > parsed.next_update + IDENTITY_GRACE)
 		platform_log("Delta identity: the revocation list is stale (its next update has passed): used until a newer one comes");
 	if (taken && save)
 	{
@@ -1306,9 +1306,9 @@ static void update_revoked(void)
 	const int response_size = 2 * (REVOKED_BYTES + IDENTITY_ISSUER_SIZE * 4) + 1024;
 
 	load_saved_revoked();
-	if (now <= 0 || (revoked_asked && (unsigned long)now < revoked_asked + REVOKED_INTERVAL))
+	if (now <= 0 || (revoked_asked && (uint32_t)now < revoked_asked + REVOKED_INTERVAL))
 		return;
-	revoked_asked = (unsigned long)now;
+	revoked_asked = (uint32_t)now;
 	server_url("/v1/identity/revoked", url, sizeof(url));
 	response = malloc((size_t)response_size);
 	text = malloc(2 * REVOKED_BYTES + 2);
@@ -1636,7 +1636,7 @@ static int quick_connect_start(int serial, const unsigned short *name)
 	char nonce_hex[2 * IDENTITY_NONCE_SIZE + 1], audience[IDENTITY_AUDIENCE_MOST + 1];
 	char url[512], body[768], response[1024], error[256], page[640], player[64];
 	char code[IDENTITY_CODE_TEXT], token[IDENTITY_POLL_TOKEN_SIZE];
-	unsigned long interval = 0, lifetime = 0;
+	uint32_t interval = 0, lifetime = 0;
 	int status = 0, size = 0, attempt, x, y, from_nonce = 0;
 
 	if (!identity_site(audience, sizeof(audience)))
@@ -1952,7 +1952,7 @@ static void start_connect(int serial, const unsigned short *name)
 		memcpy(browser.connect_code, code, sizeof(code));
 		memcpy(browser.connect_token, token, sizeof(token));
 		browser.connect_time = p2p_now();
-		browser.connect_lifetime = (unsigned long)seconds * 1000;
+		browser.connect_lifetime = (uint32_t)seconds * 1000;
 		browser.connect_poll_time = browser.connect_time;
 		browser.connect_qr_size = size;
 		for (y = 0; y < size; y++)
@@ -2917,7 +2917,7 @@ const char *browser_files_tag(const char *files)
 }
 
 /* (a set's kind in a map identity, delta_content.h; 0 for none) */
-static unsigned long files_kind(const char *files)
+static uint32_t files_kind(const char *files)
 {
 	if (!files)
 		return 0;
@@ -2939,7 +2939,7 @@ static void files_pick_name(int title, const char *files, char *text, size_t siz
 
 const char *browser_files_switch(const struct browser_game *game, int title, char *text, int size)
 {
-	unsigned long host = files_kind(game->files), mine = files_kind(browser_files_set(title));
+	uint32_t host = files_kind(game->files), mine = files_kind(browser_files_set(title));
 	const char *pick;
 
 	if (text && size > 0)
@@ -2957,7 +2957,7 @@ const char *browser_files_switch(const struct browser_game *game, int title, cha
 
 int browser_files_differ(const struct browser_game *game, int title, char *text, int size)
 {
-	unsigned long host = files_kind(game->files), mine = files_kind(browser_files_set(title));
+	uint32_t host = files_kind(game->files), mine = files_kind(browser_files_set(title));
 
 	if (text && size > 0)
 		text[0] = 0;
@@ -2998,7 +2998,7 @@ static void announce(const char *invite, const struct hosted_game *game)
 	form_add(form, sizeof(form), "name", text);
 	form_add(form, sizeof(form), "map", game->map);
 	/* (an Xbox map pack's map: its name, its pack's and the pack's tag, for
-	players without the pack: port/linux/game/map_packs.c) */
+	players without the pack: games/halo/compatibility/map_packs.c) */
 	{
 		char title[96], pack[96], tag[16];
 
@@ -3037,7 +3037,7 @@ static void announce(const char *invite, const struct hosted_game *game)
 		snprintf(text, sizeof(text), "%d", game->bots);
 		form_add(form, sizeof(form), "bots", text);
 	}
-	SERVER_BOTS(if (server_bots_count() > 0) { snprintf(text, sizeof(text), "%ld", server_bots_count()); form_add(form, sizeof(form), "bots", text); })
+	SERVER_BOTS(if (server_bots_count() > 0) { snprintf(text, sizeof(text), "%d", server_bots_count()); form_add(form, sizeof(form), "bots", text); })
 	form_add(form, sizeof(form), "open", game->open ? "1" : "0");
 	snprintf(text, sizeof(text), "%d", game->score_limit);
 	form_add(form, sizeof(form), "score_limit", text);
@@ -3365,7 +3365,7 @@ list's, a broker's listing), by what it says (title_of_listed_game). On a
 map both Halo 2 and Halo 3 have (zanzibar) it is Halo 2's in every title's
 copy, so that one game is in one title's lists alone: a Halo 3 game there
 is known by the title its listing says */
-static int listed_title_unsaid(int engine, unsigned long capabilities, unsigned int version, const char *map)
+static int listed_title_unsaid(int engine, uint32_t capabilities, unsigned int version, const char *map)
 {
 	int title = title_of_listed_game(engine, capabilities, version, map);
 
@@ -3689,11 +3689,11 @@ static void update_list(void)
 /* this machine's round trip to an anchor: a TCP connection's opening
 (answered or refused, both a round trip), the lower of two; -1 if neither
 came back in time. Nothing is sent */
-static long time_anchor(const struct browser_ping_anchor *anchor)
+static int32_t time_anchor(const struct browser_ping_anchor *anchor)
 {
 	enum { ATTEMPTS = 2, TIMEOUT = 1500 };
-	unsigned long address = posix_resolve_ipv4(anchor->host);
-	long best = -1;
+	uint32_t address = posix_resolve_ipv4(anchor->host);
+	int32_t best = -1;
 	int attempt;
 
 	if (!address)
@@ -3702,7 +3702,7 @@ static long time_anchor(const struct browser_ping_anchor *anchor)
 	{
 		struct sockaddr_in to;
 		int socket = posix_socket(AF_INET, SOCK_STREAM, 0);
-		unsigned long start;
+		uint32_t start;
 		int write[1], write_count = 1, read_count = 0, error[1], error_count = 1;
 
 		if (socket < 0)
@@ -3724,7 +3724,7 @@ static long time_anchor(const struct browser_ping_anchor *anchor)
 			(posix_socket_select(NULL, &read_count, write, &write_count, error, &error_count, 0, TIMEOUT * 1000L, 0) > 0 &&
 			(write_count || error_count)))
 		{
-			long round_trip = (long)(unsigned int)(p2p_now() - start);
+			int32_t round_trip = (int32_t)(unsigned int)(p2p_now() - start);
 
 			if (best < 0 || round_trip < best)
 				best = round_trip;
@@ -4267,7 +4267,7 @@ static struct
 	/* the site said it has no matchmaking (404): not asked again this
 	session */
 	int absent;
-	unsigned long listed_time;
+	uint32_t listed_time;
 	int list_wanted;
 	struct social_match match;
 	int serial;
@@ -4282,7 +4282,7 @@ static struct
 	struct browser_social_result result;
 	/* polled while searching or found */
 	int polling;
-	unsigned long poll_time;
+	uint32_t poll_time;
 	int logged_state;
 } matchmaking = { 0, 0, 0, 0, { 0 }, 0, 0, "", "", "", 1, "xbox", { 0 }, 0, 0, -1 };
 
@@ -4587,7 +4587,7 @@ static void update_clip_upload(void)
 	char path[1024], members[160], response[512], error[256], url[600], token[33], upload[80];
 	unsigned char token_bytes[16];
 	char *body, *found;
-	long length;
+	int32_t length;
 	FILE *file;
 	int no_key = 0, status;
 
@@ -4611,7 +4611,7 @@ static void update_clip_upload(void)
 		return;
 	}
 	fclose(file);
-	snprintf(members, sizeof(members), "\"token\": \"%s\", \"size\": %ld", token, length);
+	snprintf(members, sizeof(members), "\"token\": \"%s\", \"size\": %d", token, length);
 	status = site_request("/v1/game/clip/start", members, response, sizeof(response), error, sizeof(error), &no_key);
 	found = status == 200 ? strstr(response, "\"upload\"") : NULL;
 	if (found)
@@ -4656,7 +4656,7 @@ static void update_clip_upload(void)
 	status = posix_browser_send(url, body, (size_t)length, "video/mp4", NULL, response, sizeof(response), error,
 		sizeof(error));
 	free(body);
-	platform_log("clips: a report's clip sent (%ld bytes): HTTP %d", length, status);
+	platform_log("clips: a report's clip sent (%d bytes): HTTP %d", length, status);
 	clip_done(status == 200 ? BROWSER_CLIP_SENT : BROWSER_CLIP_FAILED);
 }
 
@@ -4738,7 +4738,7 @@ the site's own additions among them), read again each NAMES_INTERVAL and
 handed to the game's thread (take_list_names); until one is read, and when
 the site has none, the lists use the built-in copy */
 enum { NAMES_INTERVAL = 3600, NAMES_RETRY = 300, NAMES_RESPONSE_SIZE = 32768 };
-static unsigned long names_asked;
+static uint32_t names_asked;
 /* (read, not yet taken: under browser_lock) */
 static struct server_names_list *names_pending;
 
@@ -4763,9 +4763,9 @@ static void update_names(void)
 	char *response;
 	time_t now = time(NULL);
 
-	if (now <= 0 || (names_asked && (unsigned long)now < names_asked))
+	if (now <= 0 || (names_asked && (uint32_t)now < names_asked))
 		return;
-	names_asked = (unsigned long)now + NAMES_RETRY;
+	names_asked = (uint32_t)now + NAMES_RETRY;
 	server_url("/v1/blocked-names", url, sizeof(url));
 	response = malloc(NAMES_RESPONSE_SIZE);
 	list = malloc(sizeof(*list));
@@ -4778,7 +4778,7 @@ static void update_names(void)
 		names_pending = list;
 		list = NULL;
 		pthread_mutex_unlock(&browser_lock);
-		names_asked = (unsigned long)now + NAMES_INTERVAL;
+		names_asked = (uint32_t)now + NAMES_INTERVAL;
 	}
 	free(response);
 	free(list);
@@ -5002,7 +5002,7 @@ static int json_name(char *out, int size, const unsigned short *name, int length
 own report) */
 static int report_line_tag(const struct browser_report_player *player, void *context, char *tag)
 {
-	unsigned long address = public_address(player->address);
+	uint32_t address = public_address(player->address);
 
 	if (!address)
 		return 0;
@@ -5383,7 +5383,7 @@ static int listing_count;
 
 static void read_listings(void)
 {
-	static unsigned long listings_time;
+	static uint32_t listings_time;
 	static int listings_read;
 
 	if (!listings_read || elapsed(listings_time, LISTINGS_INTERVAL))
@@ -5552,7 +5552,7 @@ static void add_known(struct browser_game *games, int count)
 			games[index].ping = (short)p2p_probe_ping(games[index].invite, 1);
 		if (games[index].ping < 0 && games[index].region[0])
 		{
-			long estimate;
+			int32_t estimate;
 
 			pthread_mutex_lock(&browser_lock);
 			estimate = browser_ping_estimate(browser.anchors, browser.anchor_count, games[index].region);

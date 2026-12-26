@@ -19,6 +19,7 @@ built-in font drawn.
 
 #ifndef TEXT_HIRES_H
 #define TEXT_HIRES_H
+#include <stdint.h>
 
 /* an embedded font, and the font tag it draws (by name): its role ("large"
 or "small": which of the player's fonts stands in for it) and how wide its
@@ -54,32 +55,32 @@ cap_height units tall and narrowed where its letters are wider than the
 tag's letter_widths (TEXT_HIRES_FIT_LETTERS of them, 0 for a letter the tag
 has not), its glyphs rasterized with oversample times the display's pixels
 (for text drawn scaled up); -1 if none, or display.high_res_text is off */
-long text_hires_font(char const *tag_name, float cap_height, short const *letter_widths, float oversample);
+int32_t text_hires_font(char const *tag_name, float cap_height, short const *letter_widths, float oversample);
 /* the player's font file for the large role (or the small: every other),
 whole, into path: display.high_res_font_large, else display.high_res_font,
 a relative one in data/fonts/; 0 when neither is set (the built-in fonts),
 or the setting's path is refused (logged) */
-int text_hires_font_file(int large, char *path, unsigned long size);
+int text_hires_font_file(int large, char *path, uint32_t size);
 /* whether display.high_res_text is on, as it is now */
 int text_hires_enabled(void);
 /* a font's measures, as its glyphs are drawn: its scale (units of the 480
 lines a font unit), how wide (1: as the font has them), and whether it is
 the large role's (the overlay's menu face, else its small one: ui_overlay.c
 draws the same text with them); 0 if it has none */
-int text_hires_font_measures(long font, float *scale, float *width, int *large);
+int text_hires_font_measures(int32_t font, float *scale, float *width, int *large);
 /* whether the font has a glyph for the character (it draws a string only
 if it has all of its characters) */
-int text_hires_covers(long font, unsigned long code);
+int text_hires_covers(int32_t font, uint32_t code);
 /* the glyph of a character (rasterized into the atlas if it is not yet);
 0 if it has none */
-int text_hires_glyph(long font, unsigned long code, struct text_hires_glyph *glyph);
+int text_hires_glyph(int32_t font, uint32_t code, struct text_hires_glyph *glyph);
 /* the atlas's placeholder: the D3D texture of the bitmap the game binds,
 and its size; NULL forgets it */
-void text_hires_register_atlas(const unsigned long *texture, unsigned long width, unsigned long height);
+void text_hires_register_atlas(const uint32_t *texture, uint32_t width, uint32_t height);
 
 /* the GL texture of the atlas when data (a D3D texture's Data) is its
 placeholder's, its new glyphs uploaded; 0 otherwise */
-unsigned int text_hires_atlas_texture(unsigned long data);
+unsigned int text_hires_atlas_texture(uint32_t data);
 /* whether the atlas's texels are the glyphs' distance fields now
 (display.high_res_text_fields), which the pixel shader decodes
 (nv2a_pixel_shader_key's text_fields), rather than rasterized glyphs */
@@ -94,7 +95,7 @@ renderer): the atlas's coverage (*size texels square, a byte each) if data
 is its placeholder bitmap's, else NULL, and the rows written since the last
 call, [*top, *bottom) (empty if *top >= *bottom; all of them if all), which
 it then counts as sent */
-const unsigned char *text_hires_atlas_rows(unsigned long data, long *size, int all, long *top, long *bottom);
+const unsigned char *text_hires_atlas_rows(uint32_t data, int32_t *size, int all, int32_t *top, int32_t *bottom);
 #endif
 
 #endif

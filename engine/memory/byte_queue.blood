@@ -1,0 +1,95 @@
+namespace chupa.memory
+
+@repr(C) @derive(Copy)
+pub struct QueueWriteResult { ok: bool, write_offset: u64 }
+@repr(C) @derive(Copy)
+pub struct QueueReadResult { ok: bool, read_offset: u64 }
+
+pub fn queue_size(storage_bytes: u64, read_offset: u64, write_offset: u64) -> u64 {
+    if write_offset >= read_offset { write_offset - read_offset }
+    else { storage_bytes - read_offset + write_offset }
+}
+
+@export("chupa_blood_memory_byte_queue_size")
+pub fn ffi_queue_size(storage_bytes: u64, read_offset: u64, write_offset: u64) -> u64 {
+    queue_size(storage_bytes, read_offset, write_offset)
+}
+
+@export("chupa_blood_memory_byte_queue_free")
+pub fn ffi_queue_free(storage_bytes: u64, read_offset: u64, write_offset: u64) -> u64 {
+    queue_free(storage_bytes, read_offset, write_offset)
+}
+
+pub fn queue_free(storage_bytes: u64, read_offset: u64, write_offset: u64) -> u64 {
+    storage_bytes - 1 - queue_size(storage_bytes, read_offset, write_offset)
+}
+
+@export("chupa_blood_memory_byte_queue_write")
+pub fn ffi_queue_write(mut storage: [u8], read_offset: u64, write_offset: u64,
+                       source: [u8]) -> QueueWriteResult {
+    queue_write(mut storage, read_offset, write_offset, source)
+}
+
+pub fn queue_write(mut storage: [u8], read_offset: u64, write_offset: u64,
+                   source: [u8]) -> QueueWriteResult {
+    let bytes = source.len()
+    let unchanged = QueueWriteResult { ok: false, write_offset: write_offset }
+    if bytes == 0 { return QueueWriteResult { ok: true, write_offset: write_offset } }
+    if bytes > storage.len() - 1 -
+        queue_size(storage.len(), read_offset, write_offset) {
+        return unchanged
+    }
+    let tail = storage.len() - write_offset
+    if bytes < tail {
+        let i: u64 = 0
+        while i < bytes { storage[write_offset + i] = source[i]; i += 1 }
+        QueueWriteResult { ok: true, write_offset: write_offset + bytes }
+    } else {
+        let i: u64 = 0
+        while i < tail { storage[write_offset + i] = source[i]; i += 1 }
+        while i < bytes { storage[i - tail] = source[i]; i += 1 }
+        QueueWriteResult { ok: true, write_offset: bytes - tail }
+    }
+}
+
+@export("chupa_blood_memory_byte_queue_read")
+pub fn ffi_queue_read(storage: [u8], read_offset: u64, write_offset: u64,
+                      mut destination: [u8], advance: bool) -> QueueReadResult {
+    queue_read(storage, read_offset, write_offset, mut destination, advance)
+}
+
+pub fn queue_read(storage: [u8], read_offset: u64, write_offset: u64,
+                  mut destination: [u8], advance: bool) -> QueueReadResult {
+    let bytes = destination.len()
+    let unchanged = QueueReadResult { ok: false, read_offset: read_offset }
+    if bytes == 0 { return QueueReadResult { ok: true, read_offset: read_offset } }
+    if bytes > queue_size(storage.len(), read_offset, write_offset) { return unchanged }
+    let tail = storage.len() - read_offset
+    let mut_next = read_offset
+    if bytes < tail {
+        let i: u64 = 0
+        while i < bytes { destination[i] = storage[read_offset + i]; i += 1 }
+        if advance { mut_next = read_offset + bytes }
+    } else {
+        let i: u64 = 0
+        while i < tail { destination[i] = storage[read_offset + i]; i += 1 }
+        while i < bytes { destination[i] = storage[i - tail]; i += 1 }
+        if advance { mut_next = bytes - tail }
+    }
+    QueueReadResult { ok: true, read_offset: mut_next }
+}
+
+test "byte queue wraps and peeks without changing offsets" {
+    let storage: [u8; 8] = [0; 8]
+    let data: [u8; 5] = [1, 2, 3, 4, 5]
+    let write = ffi_queue_write(mut storage, 6, 6, data)
+    assert write.ok && write.write_offset == 3
+    assert ffi_queue_size(8, 6, 3) == 5 && ffi_queue_free(8, 6, 3) == 2
+    let out: [u8; 5] = [0; 5]
+    let peek = ffi_queue_read(storage, 6, 3, mut out, false)
+    assert peek.ok && peek.read_offset == 6
+    assert out[0] == 1 && out[4] == 5
+    let read = ffi_queue_read(storage, 6, 3, mut out, true)
+    assert read.ok && read.read_offset == 3
+    assert !ffi_queue_read(storage, read.read_offset, 3, mut out, true).ok
+}

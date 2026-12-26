@@ -19,7 +19,7 @@ units (tools/unix64_build.py: host_sources).
 
 #undef readlink
 
-int halo_unix_command_line_argument(int index, char *buffer, unsigned long size)
+int halo_unix_command_line_argument(int index, char *buffer, uint32_t size)
 {
 #ifdef __FreeBSD__
 	/* (KERN_PROC_ARGS: the arguments NUL-separated, as /proc/self/cmdline has
@@ -57,7 +57,7 @@ int halo_unix_resident_kb(void)
 
 	if (sysctl(name, 4, &process, &length, NULL, 0) != 0 || length != sizeof(process))
 		return -1;
-	return (int)((long)process.ki_rssize * sysconf(_SC_PAGESIZE) / 1024);
+	return (int)((int32_t)process.ki_rssize * sysconf(_SC_PAGESIZE) / 1024);
 #else
 	return -1;
 #endif

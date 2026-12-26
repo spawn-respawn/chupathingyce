@@ -1,0 +1,1869 @@
+namespace chupa.halo_banks
+
+// World environment streams: BSP partition planes, zone atmosphere/fog,
+// fog volumes, sky suns and the active skybox model references. Output is a
+// portable CENV blob consumed by glb.blood; all pointers and floats validate
+// before publication.
+
+const ENV_MAX_SKIES: u64 = 256
+const ENV_METERS: f64 = 3.048
+
+struct EnvPlan {
+    planes: u32,
+    zones: u32,
+    volumes: u32,
+    suns: u32,
+    skies: u32,
+    lights: u32,
+    particles: u32,
+    rotations: u32,
+    total: u64,
+}
+
+fn env_s16(value: u16) -> i32 {
+    if value >= 32768 { value.to_i32() - 65536 } else { value.to_i32() }
+}
+
+fn env_finite(bits: u32) -> bool {
+    std.f32.from_bits(bits).is_finite()
+}
+
+fn env_f32(bits: u32) -> f64 {
+    std.f32.from_bits(bits).to_f64()
+}
+
+fn env_put_u32(mut out: [u8], at: u64, value: u32, write: bool) -> bool {
+    if !write { return true }
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn env_put_f32(mut out: [u8], at: u64, value: f64, write: bool) -> bool {
+    if !value.is_finite() { return false }
+    if !write { return true }
+    chupa.serialization.write_u32_at(mut out, at, std.f32.to_bits(value.to_f32()), .Little)
+}
+
+fn env_put_bits(mut out: [u8], at: u64, bits: u32, write: bool) -> bool {
+    if !write { return true }
+    chupa.serialization.write_u32_at(mut out, at, bits, .Little)
+}
+
+fn env_resolve(data: [u8], section_start: u64, section_len: u64, base: u32,
+    address: u32, length: u64) -> u64 fails { CatalogError } {
+    let offset = address.to_u64()
+    if offset < base.to_u64() { fail CatalogError.Malformed { at: offset } }
+    let local = offset - base.to_u64()
+    if !chupa.assets.span_valid(section_len, local, length) {
+        fail CatalogError.Malformed { at: offset }
+    }
+    section_start + local
+}
+
+fn env_tag_resolve(tags: [u8], base: u32, address: u32, length: u64) -> u64 fails { CatalogError } {
+    let offset = address.to_u64()
+    if offset < base.to_u64() { fail CatalogError.Malformed { at: offset } }
+    let local = offset - base.to_u64()
+    if !chupa.assets.span_valid(tags.len(), local, length) {
+        fail CatalogError.Malformed { at: offset }
+    }
+    local
+}
+
+struct EnvSection {
+    section: u64,
+    size: u64,
+    magic: u32,
+    root: u64,
+    nodes: u64,
+    node_count: u32,
+    planes: u64,
+    plane_count: u32,
+    leaves: u64,
+    leaf_count: u32,
+    clusters: u64,
+    cluster_count: u32,
+    tags_base: u32,
+    scenario: u64,
+    skies: u64,
+    sky_count: u32,
+}
+
+fn env_block(data: [u8], start: u64, size: u64, base: u32, count_at: u64,
+    ptr_at: u64, stride: u64) -> (u32, u64) fails { CatalogError } {
+    let count = word(data, count_at)?
+    if count == 0 { return (0, 0) }
+    if count.to_u64() > 0x40000000 / stride { fail CatalogError.Malformed { at: count_at } }
+    let ptr = env_resolve(data, start, size, base, word(data, ptr_at)?, count.to_u64() * stride)?
+    (count, ptr)
+}
+
+fn env_open(tags: [u8], structures: [u8], bank_start: u32) -> EnvSection fails { CatalogError, chupa.serialization.ReadError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 || !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count == 0 || tag_count > 65535 ||
+        tag_count.to_u64() > (tags.len() - 36) / 32 { fail CatalogError.Malformed { at: 12 } }
+    if bank_start < 2048 ||
+        !chupa.assets.span_valid(0x11600000, bank_start.to_u64(), structures.len()) {
+        fail CatalogError.Malformed { at: bank_start.to_u64() }
+    }
+    let tags_base = first - 36
+    let found = false
+    let scenario: u64 = 0
+    let tag: u32 = 0
+    while tag < tag_count {
+        let entry = 36 + tag.to_u64() * 32
+        if class_at(tags, entry, 114, 110, 99, 115) {
+            if found { fail CatalogError.Malformed { at: entry } }
+            found = true
+            scenario = env_tag_resolve(tags, tags_base, word(tags, entry + 20)?, 1456)?
+        }
+        tag += 1
+    }
+    if !found { fail CatalogError.Malformed { at: 0 } }
+    let refs_count = word(tags, scenario + 1444)?
+    if refs_count == 0 || refs_count > 16 { fail CatalogError.Malformed { at: scenario + 1444 } }
+    let refs = env_tag_resolve(tags, tags_base, word(tags, scenario + 1448)?,
+        refs_count.to_u64() * 32)?
+    let ref = refs
+    let start = word(tags, ref)?
+    let size = word(tags, ref + 4)?
+    let magic = word(tags, ref + 8)?
+    let slot = word16(tags, ref + 28)?.to_u32()
+    if start != bank_start || size < 24 || size.to_u64() > structures.len() ||
+        slot >= tag_count || !class_at(tags, 36 + slot.to_u64() * 32, 112, 115, 98, 115) {
+        fail CatalogError.Malformed { at: ref }
+    }
+    let section = 0
+    let section_len = size.to_u64()
+    if !class_at(structures, section + 20, 112, 115, 98, 115) {
+        fail CatalogError.Malformed { at: section + 20 }
+    }
+    let root = env_resolve(structures, section, section_len, magic,
+        word(structures, section)?, 648)?
+    if word(structures, root + 176)? != 1 {
+        fail CatalogError.Malformed { at: root + 176 }
+    }
+    let tree = env_resolve(structures, section, section_len, magic,
+        word(structures, root + 180)?, 96)?
+    let node_count = word(structures, tree)?
+    if node_count == 0 || node_count > 131072 { fail CatalogError.Malformed { at: tree } }
+    let nodes = env_resolve(structures, section, section_len, magic,
+        word(structures, tree + 4)?, node_count.to_u64() * 12)?
+    let plane_count = word(structures, tree + 12)?
+    if plane_count == 0 || plane_count > 131072 { fail CatalogError.Malformed { at: tree + 12 } }
+    let planes = env_resolve(structures, section, section_len, magic,
+        word(structures, tree + 16)?, plane_count.to_u64() * 16)?
+    let (leaf_count, leaves) = env_block(structures, section, section_len, magic,
+        root + 224, root + 228, 16)?
+    if leaf_count == 0 || leaf_count > 131072 { fail CatalogError.Malformed { at: root + 224 } }
+    let (cluster_count, clusters) = env_block(structures, section, section_len, magic,
+        root + 308, root + 312, 104)?
+    if cluster_count == 0 || cluster_count > 4096 { fail CatalogError.Malformed { at: root + 308 } }
+    let (sky_count, skies) = env_block(tags, 0, tags.len(), tags_base,
+        scenario + 48, scenario + 52, 16)?
+    if sky_count > ENV_MAX_SKIES.to_u32() { fail CatalogError.Malformed { at: scenario + 48 } }
+    EnvSection { section: section, size: section_len, magic: magic, root: root,
+        nodes: nodes, node_count: node_count, planes: planes, plane_count: plane_count,
+        leaves: leaves, leaf_count: leaf_count, clusters: clusters,
+        cluster_count: cluster_count, tags_base: tags_base, scenario: scenario,
+        skies: skies, sky_count: sky_count }
+}
+
+fn env_sky_offset(tags: [u8], sec: EnvSection, entry: u64) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+    let slot = word(tags, entry + 12)? & 65535
+    if slot == 65535 { return 0xffffffffffffffff }
+    if slot >= word(tags, 12)? ||
+        !class_at(tags, 36 + slot.to_u64() * 32, 32, 121, 107, 115) {
+        fail CatalogError.Malformed { at: entry + 12 }
+    }
+    env_tag_resolve(tags, sec.tags_base, word(tags, 36 + slot.to_u64() * 32 + 20)?, 204)?
+}
+
+// Output offset of one fog plane table record (root+376, stride 32).
+fn env_fog_plane(structures: [u8], sec: EnvSection, index: u64) -> u64 fails { CatalogError } {
+    let count = word(structures, sec.root + 376)?
+    if index >= count.to_u64() { fail CatalogError.Malformed { at: sec.root + 376 } }
+    let ptr = env_resolve(structures, sec.section, sec.size, sec.magic,
+        word(structures, sec.root + 380)?, count.to_u64() * 32)?
+    ptr + index * 32
+}
+
+fn env_fog_entry(structures: [u8], sec: EnvSection, zone: i32) -> u64 fails { CatalogError } {
+    if zone < 0 { fail CatalogError.Malformed { at: sec.root + 388 } }
+    let count = word(structures, sec.root + 388)?
+    if zone.to_u32() >= count { fail CatalogError.Malformed { at: sec.root + 388 } }
+    let ptr = env_resolve(structures, sec.section, sec.size, sec.magic,
+        word(structures, sec.root + 392)?, count.to_u64() * 40)?
+    ptr + zone.to_u64() * 40
+}
+
+fn env_fog_slot(structures: [u8], sec: EnvSection, index: i32) -> u64 fails { CatalogError } {
+    if index < 0 { fail CatalogError.Malformed { at: sec.root + 400 } }
+    let count = word(structures, sec.root + 400)?
+    if index.to_u32() >= count { fail CatalogError.Malformed { at: sec.root + 400 } }
+    let ptr = env_resolve(structures, sec.section, sec.size, sec.magic,
+        word(structures, sec.root + 404)?, count.to_u64() * 136)?
+    ptr + index.to_u64() * 136
+}
+
+struct EnvFog {
+    x: f64, y: f64, z: f64, d: f64,
+    r: f64, g: f64, b: f64,
+    density: f64, distance: f64, depth: f64,
+    valid: bool,
+}
+
+fn env_fog(tags: [u8], structures: [u8], sec: EnvSection, ref: i32) -> EnvFog fails { CatalogError, chupa.serialization.ReadError } {
+    let zero = EnvFog { x: 0.0, y: 0.0, z: 0.0, d: 1.0, r: 0.0, g: 0.0, b: 0.0,
+        density: 0.0, distance: 0.0, depth: 0.0, valid: false }
+    if ref == -1 { return zero }
+    let zone = ref
+    let px: f64 = 0.0
+    let py: f64 = 0.0
+    let pz: f64 = 0.0
+    let pd: f64 = 1.0
+    if ref < 0 {
+        let at = env_fog_plane(structures, sec, (ref & 32767).to_u64())?
+        zone = env_s16(word16(structures, at)?)
+        let bx = word(structures, at + 4)?
+        let by = word(structures, at + 8)?
+        let bz = word(structures, at + 12)?
+        let bd = word(structures, at + 16)?
+        if !env_finite(bx) || !env_finite(by) || !env_finite(bz) || !env_finite(bd) {
+            fail CatalogError.Malformed { at: at + 4 }
+        }
+        px = env_f32(bx)
+        py = env_f32(by)
+        pz = env_f32(bz)
+        pd = env_f32(bd)
+    }
+    if zone < 0 { return zero }
+    let entry = env_fog_entry(structures, sec, zone)?
+    let index = env_s16(word16(structures, entry + 36)?)
+    if index < 0 { return zero }
+    let slot = env_fog_slot(structures, sec, index)?
+    let tag_slot = word(structures, slot + 44)? & 65535
+    if tag_slot == 65535 { return zero }
+    if tag_slot >= word(tags, 12)? ||
+        !class_at(tags, 36 + tag_slot.to_u64() * 32, 32, 103, 111, 102) {
+        fail CatalogError.Malformed { at: slot + 44 }
+    }
+    let palette = env_tag_resolve(tags, sec.tags_base,
+        word(tags, 36 + tag_slot.to_u64() * 32 + 20)?, 132)?
+    let values: [u32; 11] = [0; 11]
+    let i: u32 = 0
+    while i < 11 {
+        values[i] = word(tags, palette + 88 + i.to_u64() * 4)?
+        if !env_finite(values[i]) { fail CatalogError.Malformed { at: palette + 88 } }
+        i += 1
+    }
+    let pd = pd
+    if ref < 0 && (word(tags, palette)? & 1) != 0 {
+        pd -= env_f32(values[7]).to_f32().to_f64()
+    }
+    EnvFog {
+        x: px, y: py, z: pz, d: pd,
+        r: env_f32(values[8]), g: env_f32(values[9]), b: env_f32(values[10]),
+        density: env_f32(values[0]), distance: env_f32(values[2]),
+        depth: env_f32(values[4]), valid: true,
+    }
+}
+
+fn env_mat_identity() -> [f64; 16] {
+    [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+     0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+}
+
+fn env_mat_mul(a: [f64; 16], b: [f64; 16]) -> [f64; 16] {
+    let out: [f64; 16] = [0.0; 16]
+    let r: u64 = 0
+    while r < 4 {
+        let c: u64 = 0
+        while c < 4 {
+            let v: f64 = 0.0
+            let k: u64 = 0
+            while k < 4 {
+                v += a[r * 4 + k] * b[k * 4 + c]
+                k += 1
+            }
+            out[r * 4 + c] = v
+            c += 1
+        }
+        r += 1
+    }
+    out
+}
+
+fn env_mat_apply(m: [f64; 16], x: f64, y: f64, z: f64, w: f64) -> (f64, f64, f64, f64) {
+    (m[0] * x + m[1] * y + m[2] * z + m[3] * w,
+     m[4] * x + m[5] * y + m[6] * z + m[7] * w,
+     m[8] * x + m[9] * y + m[10] * z + m[11] * w,
+     m[12] * x + m[13] * y + m[14] * z + m[15] * w)
+}
+
+struct EnvJoints {
+    at: u64,
+    count: u32,
+    valid: bool,
+}
+
+fn env_joints(tags: [u8], sec: EnvSection, model_root: u64) -> EnvJoints fails { CatalogError } {
+    let count = word(tags, model_root + 184)?
+    if count == 0 { return EnvJoints { at: 0, count: 0, valid: false } }
+    if count > 64 { fail CatalogError.Malformed { at: model_root + 184 } }
+    let at = env_tag_resolve(tags, sec.tags_base, word(tags, model_root + 188)?,
+        count.to_u64() * 156)?
+    EnvJoints { at: at, count: count, valid: true }
+}
+
+fn env_joint_local(tags: [u8], joints: EnvJoints, index: u32) -> [f64; 16] fails { CatalogError } {
+    let joint = joints.at + index.to_u64() * 156
+    let tx = word(tags, joint + 40)?
+    let ty = word(tags, joint + 44)?
+    let tz = word(tags, joint + 48)?
+    let qx = word(tags, joint + 52)?
+    let qy = word(tags, joint + 56)?
+    let qz = word(tags, joint + 60)?
+    let qw = word(tags, joint + 64)?
+    if !env_finite(tx) || !env_finite(ty) || !env_finite(tz) ||
+        !env_finite(qx) || !env_finite(qy) || !env_finite(qz) || !env_finite(qw) {
+        fail CatalogError.Malformed { at: joint + 40 }
+    }
+    let x = env_f32(qx)
+    let y = env_f32(qz)
+    let z = -env_f32(qy)
+    let w = env_f32(qw)
+    let norm = std.f64.sqrt(x * x + y * y + z * z + w * w)
+    if norm <= 0.0 || !norm.is_finite() { fail CatalogError.Malformed { at: joint + 52 } }
+    let x = x / norm
+    let y = y / norm
+    let z = z / norm
+    let w = w / norm
+    let m: [f64; 16] = [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - w * z),
+        2.0 * (x * z + w * y), env_f32(tx) * ENV_METERS,
+        2.0 * (x * y + w * z), 1.0 - 2.0 * (x * x + z * z),
+        2.0 * (y * z - w * x), env_f32(tz) * ENV_METERS,
+        2.0 * (x * z - w * y), 2.0 * (y * z + w * x),
+        1.0 - 2.0 * (x * x + y * y), -env_f32(ty) * ENV_METERS,
+        0.0, 0.0, 0.0, 1.0]
+    m
+}
+
+fn env_joint_world(tags: [u8], joints: EnvJoints, index: u32) -> [f64; 16] fails { CatalogError } {
+    if !joints.valid || index >= joints.count { fail CatalogError.Malformed { at: index.to_u64() } }
+    let chain: [u32; 64] = [0; 64]
+    let depth: u32 = 0
+    let cur = index
+    let cycle = false
+    while !cycle {
+        if cur >= joints.count || depth >= 64 { fail CatalogError.Malformed { at: cur.to_u64() } }
+        chain[depth.to_u64()] = cur
+        depth += 1
+        let parent = env_s16(word16(tags, joints.at + cur.to_u64() * 156 + 36)?)
+        if parent == -1 {
+            cycle = true
+        } else if parent < 0 {
+            fail CatalogError.Malformed { at: cur.to_u64() }
+        } else {
+            cur = parent.to_u32()
+        }
+    }
+    let result = env_mat_identity()
+    while depth > 0 {
+        depth -= 1
+        let local = env_joint_local(tags, joints, chain[depth.to_u64()])?
+        result = env_mat_mul(result, local)
+    }
+    result
+}
+
+fn env_marker_local(tags: [u8], sec: EnvSection, joints: EnvJoints, joint_index: u32,
+    xb: u32, yb: u32, zb: u32) -> (f64, f64, f64) fails { CatalogError } {
+    if !env_finite(xb) || !env_finite(yb) || !env_finite(zb) {
+        fail CatalogError.Malformed { at: joints.at }
+    }
+    let world = env_joint_world(tags, joints, joint_index)?
+    let x = env_f32(xb) * ENV_METERS
+    let y = env_f32(yb) * ENV_METERS
+    let z = env_f32(zb) * ENV_METERS
+    let v = env_mat_apply(world, x, z, -y, 1.0)
+    (v.0, v.1, v.2)
+}
+
+fn env_zone_at(structures: [u8], sec: EnvSection, x: f64, y: f64, z: f64) -> i32 fails { CatalogError } {
+    let mut_node: u32 = 0
+    let depth: u32 = 0
+    while depth < 512 && mut_node < sec.node_count {
+        let node = sec.nodes + mut_node.to_u64() * 12
+        let plane = word(structures, node)?
+        if plane >= sec.plane_count { fail CatalogError.Malformed { at: node } }
+        let pt = sec.planes + plane.to_u64() * 16
+        let a = word(structures, pt)?
+        let b = word(structures, pt + 4)?
+        let c = word(structures, pt + 8)?
+        let d = word(structures, pt + 12)?
+        if !env_finite(a) || !env_finite(b) || !env_finite(c) || !env_finite(d) {
+            fail CatalogError.Malformed { at: pt }
+        }
+        let front = env_f32(a) * x + env_f32(b) * y + env_f32(c) * z >= env_f32(d)
+        let child = word(structures, node + if front { 8 } else { 4 })?
+        if (child & 0x80000000) != 0 {
+            if child == 0xffffffff { return -1 }
+            let leaf_index = child & 0x7fffffff
+            if leaf_index >= sec.leaf_count { fail CatalogError.Malformed { at: node } }
+            let leaf = sec.leaves + leaf_index.to_u64() * 16
+            let cluster = env_s16(word16(structures, leaf + 8)?)
+            if cluster < -1 || cluster >= sec.cluster_count.to_i32() {
+                fail CatalogError.Malformed { at: leaf + 8 }
+            }
+            return if cluster < 0 { -1 } else { cluster }
+        }
+        if child >= sec.node_count { fail CatalogError.Malformed { at: node } }
+        mut_node = child
+        depth += 1
+    }
+    -1
+}
+
+fn env_name_eq(tags: [u8], at: u64, limit: u64, want: [u8], want_len: u64) -> bool {
+    let n: u64 = 0
+    while n < limit && n < want_len {
+        let c = tags[at + n]
+        if c == 0 { return false }
+        let lc = if c >= 65 && c <= 90 { c + 32 } else { c }
+        let wc = want[n]
+        let lw = if wc >= 65 && wc <= 90 { wc + 32 } else { wc }
+        if lc != lw { return false }
+        n += 1
+    }
+    if n != want_len { return false }
+    n >= limit || tags[at + n] == 0 || true
+}
+
+fn env_marker_name_eq(tags: [u8], group_at: u64, key_at: u64) -> bool {
+    let n: u64 = 0
+    while n < 32 {
+        let key = tags[key_at + n]
+        let g = tags[group_at + n]
+        if key == 0 { return g == 0 }
+        if g == 0 { return false }
+        let lk = if key >= 65 && key <= 90 { key + 32 } else { key }
+        let lg = if g >= 65 && g <= 90 { g + 32 } else { g }
+        if lk != lg { return false }
+        n += 1
+    }
+    true
+}
+
+struct EnvLight {
+    valid: bool,
+    radius: f64,
+    r: f64,
+    g: f64,
+    b: f64,
+    blink: bool,
+}
+
+fn env_light_source(tags: [u8], sec: EnvSection, tag_slot: u32) -> EnvLight fails { CatalogError } {
+    if tag_slot == 65535 { return EnvLight { valid: false, radius: 0.0,
+        r: 0.0, g: 0.0, b: 0.0, blink: false } }
+    let entry = 36 + tag_slot.to_u64() * 32
+    if !class_at(tags, entry, 104, 103, 105, 108) {
+        return EnvLight { valid: false, radius: 0.0, r: 0.0, g: 0.0, b: 0.0, blink: false }
+    }
+    let p = env_tag_resolve(tags, sec.tags_base, word(tags, entry + 20)?, 88)?
+    let rb = word(tags, p + 4)?
+    let f: [u32; 8] = [word(tags, p + 56)?, word(tags, p + 60)?,
+        word(tags, p + 64)?, word(tags, p + 68)?, word(tags, p + 72)?,
+        word(tags, p + 76)?, word(tags, p + 80)?, word(tags, p + 84)?]
+    let i: u32 = 0
+    while i < 8 {
+        if !env_finite(f[i.to_u64()]) { fail CatalogError.Malformed { at: p + 56 } }
+        i += 1
+    }
+    if !env_finite(rb) { fail CatalogError.Malformed { at: p + 4 } }
+    let radius = env_f32(rb) * ENV_METERS
+    let r0 = env_f32(f[1])
+    let g0 = env_f32(f[2])
+    let b0 = env_f32(f[3])
+    let r1 = env_f32(f[5])
+    let g1 = env_f32(f[6])
+    let b1 = env_f32(f[7])
+    let r = if r0 > r1 { r0 } else { r1 }
+    let g = if g0 > g1 { g0 } else { g1 }
+    let b = if b0 > b1 { b0 } else { b1 }
+    let dr = r0 - r1
+    let dg = g0 - g1
+    let db = b0 - b1
+    let blink = dr * dr + dg * dg + db * db > 0.0001
+    let valid = radius > 0.0 && (r > 0.0 || g > 0.0 || b > 0.0)
+    EnvLight { valid: valid, radius: radius, r: r, g: g, b: b, blink: blink }
+}
+
+fn env_emit_light(mut out: [u8], at: u64, write: bool, origin: (f64, f64, f64),
+    light: EnvLight) -> bool {
+    if !write { return true }
+    env_put_f32(mut out, at, origin.0, true) &&
+        env_put_f32(mut out, at + 4, origin.1, true) &&
+        env_put_f32(mut out, at + 8, origin.2, true) &&
+        env_put_f32(mut out, at + 12, light.radius, true) &&
+        env_put_f32(mut out, at + 16, light.r, true) &&
+        env_put_f32(mut out, at + 20, light.g, true) &&
+        env_put_f32(mut out, at + 24, light.b, true) &&
+        env_put_f32(mut out, at + 28, if light.blink { 1.0 } else { 0.0 }, true)
+}
+
+fn env_lights(tags: [u8], structures: [u8], sec: EnvSection,
+    mut out: [u8], base_at: u64, write: bool) -> u32 fails { CatalogError } {
+    let tag_count = word(tags, 12)?
+    let offsets: [u64; 4] = [528, 660, 684, 708]
+    let strides: [u64; 4] = [72, 64, 64, 88]
+    let mut_out_count: u32 = 0
+    let b: u64 = 0
+    while b < 4 {
+        let off = offsets[b]
+        let stride = strides[b]
+        let (count, items) = env_block(tags, 0, tags.len(), sec.tags_base,
+            sec.scenario + off, sec.scenario + off + 4, stride)?
+        let (palette_count, palette) = env_block(tags, 0, tags.len(), sec.tags_base,
+            sec.scenario + off + 12, sec.scenario + off + 16, 48)?
+        if count != 0 {
+            if palette_count == 0 { fail CatalogError.Malformed { at: sec.scenario + off + 12 } }
+            let oi: u32 = 0
+            while oi < count {
+                let item = items + oi.to_u64() * stride
+                let slot = env_s16(word16(tags, item)?)
+                let flags = word16(tags, item + 4)?
+                if slot >= 0 && (flags & 1) == 0 {
+                    if slot.to_u32() >= palette_count { fail CatalogError.Malformed { at: item } }
+                    let selected = word(tags, palette + slot.to_u64() * 48 + 12)? & 65535
+                    if selected != 65535 {
+                        let entry = 36 + selected.to_u64() * 32
+                        if selected >= tag_count || !world_class_placement(tags, entry) {
+                            fail CatalogError.Malformed { at: item }
+                        }
+                        let obj = env_tag_resolve(tags, sec.tags_base, word(tags, entry + 20)?, 328)?
+                        let model_slot = word(tags, obj + 52)? & 65535
+                        if model_slot != 65535 {
+                            if model_slot >= tag_count ||
+                                !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+                                fail CatalogError.Malformed { at: obj + 52 }
+                            }
+                        }
+                        let px = env_f32(word(tags, item + 8)?)
+                        let py = env_f32(word(tags, item + 12)?)
+                        let pz = env_f32(word(tags, item + 16)?)
+                        let yaw = env_f32(word(tags, item + 20)?)
+                        let pitch = env_f32(word(tags, item + 24)?)
+                        let roll = env_f32(word(tags, item + 28)?)
+                        if !env_finite(word(tags, item + 8)?) || !env_finite(word(tags, item + 12)?) ||
+                            !env_finite(word(tags, item + 16)?) || !env_finite(word(tags, item + 20)?) ||
+                            !env_finite(word(tags, item + 24)?) || !env_finite(word(tags, item + 28)?) {
+                            fail CatalogError.Malformed { at: item + 8 }
+                        }
+                        if env_zone_at(structures, sec, px, py, pz)? >= 0 {
+                            let matrix = world_matrix(yaw, pitch, roll)
+                            let tx = px * ENV_METERS
+                            let ty = pz * ENV_METERS
+                            let tz = -py * ENV_METERS
+                            let model_root = if model_slot != 65535 {
+                                env_tag_resolve(tags, sec.tags_base,
+                                    word(tags, 36 + model_slot.to_u64() * 32 + 20)?, 232)?
+                            } else { 0 }
+                            let joints = if model_slot != 65535 {
+                                env_joints(tags, sec, model_root)?
+                            } else { EnvJoints { at: 0, count: 0, valid: false } }
+                            let (att_count, atts) = env_block(tags, 0, tags.len(), sec.tags_base,
+                                obj + 320, obj + 324, 72)?
+                            let ai: u32 = 0
+                            while ai < att_count {
+                                let att = atts + ai.to_u64() * 72
+                                let att_slot = word(tags, att + 12)? & 65535
+                                if att_slot != 65535 {
+                                    if att_slot >= tag_count { fail CatalogError.Malformed { at: att + 12 } }
+                                    let light = env_light_source(tags, sec, att_slot)?
+                                    if light.valid {
+                                        let matched: u32 = 0
+                                        if model_slot != 65535 {
+                                            let (group_count, groups) = env_block(tags, 0, tags.len(),
+                                                sec.tags_base, model_root + 172, model_root + 176, 64)?
+                                            let gi: u32 = 0
+                                            while gi < group_count {
+                                                let group = groups + gi.to_u64() * 64
+                                                if env_marker_name_eq(tags, group, att + 16) {
+                                                    let (marker_count, markers) = env_block(tags, 0,
+                                                        tags.len(), sec.tags_base, group + 52, group + 56, 32)?
+                                                    let mi: u32 = 0
+                                                    while mi < marker_count {
+                                                        let marker = markers + mi.to_u64() * 32
+                                                        let perm = tags[marker + 1]
+                                                        let joint_index = tags[marker + 2].to_u32()
+                                                        if (perm == 0 || perm == 255) &&
+                                                            joint_index < joints.count {
+                                                            let local = env_marker_local(tags, sec, joints,
+                                                                joint_index, word(tags, marker + 4)?,
+                                                                word(tags, marker + 8)?, word(tags, marker + 12)?)?
+                                                            let x = matrix[0] * local.0 + matrix[1] * local.1 +
+                                                                matrix[2] * local.2 + tx
+                                                            let y = matrix[3] * local.0 + matrix[4] * local.1 +
+                                                                matrix[5] * local.2 + ty
+                                                            let z = matrix[6] * local.0 + matrix[7] * local.1 +
+                                                                matrix[8] * local.2 + tz
+                                                            let origin = (-z, x, y)
+                                                            if write && !env_emit_light(mut out,
+                                                                base_at + mut_out_count.to_u64() * 32,
+                                                                true, origin, light) { return 0 }
+                                                            mut_out_count += 1
+                                                            matched += 1
+                                                        }
+                                                        mi += 1
+                                                    }
+                                                }
+                                                gi += 1
+                                            }
+                                        }
+                                        if matched == 0 {
+                                            let origin = (-tz, tx, ty)
+                                            if write && !env_emit_light(mut out,
+                                                base_at + mut_out_count.to_u64() * 32,
+                                                true, origin, light) { return 0 }
+                                            mut_out_count += 1
+                                        }
+                                    }
+                                }
+                                ai += 1
+                            }
+                        }
+                    }
+                }
+                oi += 1
+            }
+        }
+        b += 1
+    }
+    mut_out_count
+}
+
+fn env_bitmap_valid(tags: [u8], sec: EnvSection, slot: u32) -> bool fails { CatalogError } {
+    let count = word(tags, 12)?
+    if slot >= count { return false }
+    let entry = 36 + slot.to_u64() * 32
+    if !class_at(tags, entry, 109, 116, 105, 98) { return false }
+    let root = env_tag_resolve(tags, sec.tags_base, word(tags, entry + 20)?, 108)?
+    let (n, items) = env_block(tags, 0, tags.len(), sec.tags_base, root + 96, root + 100, 48)?
+    if n == 0 { return false }
+    class_at(tags, items, 109, 116, 105, 98)
+}
+
+fn env_emit_particle(mut out: [u8], at: u64, write: bool,
+    px: f64, py: f64, pz: f64, radius: f64, speed: f64,
+    red: f64, green: f64, blue: f64, alpha: f64,
+    count: u32, bitmap_tag: u32, weather: u32) -> bool {
+    if !write { return true }
+    env_put_f32(mut out, at, px, true) &&
+        env_put_f32(mut out, at + 4, py, true) &&
+        env_put_f32(mut out, at + 8, pz, true) &&
+        env_put_f32(mut out, at + 12, radius, true) &&
+        env_put_f32(mut out, at + 16, speed, true) &&
+        env_put_f32(mut out, at + 20, red, true) &&
+        env_put_f32(mut out, at + 24, green, true) &&
+        env_put_f32(mut out, at + 28, blue, true) &&
+        env_put_f32(mut out, at + 32, alpha, true) &&
+        env_put_f32(mut out, at + 36, count.to_f64(), true) &&
+        env_put_f32(mut out, at + 40, bitmap_tag.to_f64(), true) &&
+        env_put_f32(mut out, at + 44, weather.to_f64(), true)
+}
+
+fn env_weather(tags: [u8], structures: [u8], sec: EnvSection,
+    mut out: [u8], base_at: u64, write: bool, start: u32) -> u32 fails { CatalogError } {
+    let tag_count = word(tags, 12)?
+    let (slot_count, slots) = env_block(structures, sec.section, sec.size, sec.magic,
+        sec.root + 436, sec.root + 440, 240)?
+    let count = start
+    let i: u32 = 0
+    while i < slot_count {
+        let slot = slots + i.to_u64() * 240
+        let tag = word(structures, slot + 44)? & 65535
+        if tag != 65535 {
+            if tag >= tag_count { fail CatalogError.Malformed { at: slot + 44 } }
+            let entry = 36 + tag.to_u64() * 32
+            if class_at(tags, entry, 110, 105, 97, 114) {
+                let root = env_tag_resolve(tags, sec.tags_base, word(tags, entry + 20)?, 44)?
+                let (lines_count, lines) = env_block(tags, 0, tags.len(), sec.tags_base,
+                    root + 36, root + 40, 604)?
+                let li: u32 = 0
+                while li < lines_count {
+                    let t = lines + li.to_u64() * 604
+                    let db = word(tags, t + 164)?
+                    let rb = word(tags, t + 252)?
+                    let sb = word(tags, t + 204)?
+                    let ab = word(tags, t + 324)?
+                    let rb2 = word(tags, t + 328)?
+                    let gb = word(tags, t + 332)?
+                    let bb = word(tags, t + 336)?
+                    if !env_finite(db) || !env_finite(rb) || !env_finite(sb) ||
+                        !env_finite(ab) || !env_finite(rb2) || !env_finite(gb) || !env_finite(bb) {
+                        fail CatalogError.Malformed { at: t + 164 }
+                    }
+                    let bm = word(tags, t + 416)? & 65535
+                    if bm < tag_count && env_bitmap_valid(tags, sec, bm)? {
+                        let radius = env_f32(rb) * ENV_METERS * 0.1
+                        let speed_raw = env_f32(sb) * ENV_METERS
+                        let speed = if speed_raw > 0.2 { speed_raw } else { 0.2 }
+                        let density = env_f32(db) * 400.0
+                        let pcount: u32 = if density <= 8.0 { 8 } else if density >= 2048.0 {
+                            2048
+                        } else { density.to_u32() }
+                        if write {
+                            if !env_emit_particle(mut out, base_at + count.to_u64() * 48,
+                                true, 0.0, 0.0, 0.0, radius, speed, env_f32(rb2),
+                                env_f32(gb), env_f32(bb), env_f32(ab), pcount, bm,
+                                i + 1) { fail CatalogError.Malformed { at: base_at } }
+                        }
+                        count += 1
+                    }
+                    li += 1
+                }
+            }
+        }
+        i += 1
+    }
+    count
+}
+
+fn env_effects_at(tags: [u8], sec: EnvSection, tag_slot: u32,
+    ox: f64, oy: f64, oz: f64, mut out: [u8], base_at: u64,
+    count_in: u32, write: bool) -> u32 fails { CatalogError } {
+    let tag_count = word(tags, 12)?
+    let entry = 36 + tag_slot.to_u64() * 32
+    let root = env_tag_resolve(tags, sec.tags_base, word(tags, entry + 20)?, 56)?
+    let (event_count, events) = env_block(tags, 0, tags.len(), sec.tags_base,
+        root + 52, root + 56, 68)?
+    let count = count_in
+    let ei: u32 = 0
+    while ei < event_count {
+        let event = events + ei.to_u64() * 68
+        let (part_count, parts) = env_block(tags, 0, tags.len(), sec.tags_base,
+            event + 56, event + 60, 232)?
+        let pi: u32 = 0
+        while pi < part_count {
+            let part = parts + pi.to_u64() * 232
+            let ptag = word(tags, part + 96)? & 65535
+            if ptag != 65535 {
+                if ptag >= tag_count { fail CatalogError.Malformed { at: part + 96 } }
+                if class_at(tags, 36 + ptag.to_u64() * 32, 116, 114, 97, 112) {
+                    let part_root = env_tag_resolve(tags, sec.tags_base,
+                        word(tags, 36 + ptag.to_u64() * 32 + 20)?, 20)?
+                    let bm = word(tags, part_root + 16)? & 65535
+                    if bm < tag_count && env_bitmap_valid(tags, sec, bm)? {
+                        let raw_count = env_s16(word16(tags, part + 110)?)
+                        let pcount: u32 = if raw_count < 1 { 1 } else if raw_count > 64 {
+                            64
+                        } else { raw_count.to_u32() }
+                        let sb = word(tags, part + 136)?
+                        let rb = word(tags, part + 164)?
+                        let ab = word(tags, part + 192)?
+                        let rb2 = word(tags, part + 196)?
+                        let gb = word(tags, part + 200)?
+                        let bb = word(tags, part + 204)?
+                        if !env_finite(sb) || !env_finite(rb) || !env_finite(ab) ||
+                            !env_finite(rb2) || !env_finite(gb) || !env_finite(bb) {
+                            fail CatalogError.Malformed { at: part + 136 }
+                        }
+                        let radius_raw = env_f32(rb) * ENV_METERS
+                        let radius = if radius_raw > 0.02 { radius_raw } else { 0.02 }
+                        if write {
+                            if !env_emit_particle(mut out, base_at + count.to_u64() * 48,
+                                true, ox, oy, oz, radius, env_f32(sb) * ENV_METERS,
+                                env_f32(rb2), env_f32(gb), env_f32(bb), env_f32(ab),
+                                pcount, bm, 0) { fail CatalogError.Malformed { at: base_at } }
+                        }
+                        count += 1
+                    }
+                }
+            }
+            pi += 1
+        }
+        ei += 1
+    }
+    count
+}
+
+fn env_particle_systems_at(tags: [u8], sec: EnvSection, tag_slot: u32,
+    ox: f64, oy: f64, oz: f64, mut out: [u8], base_at: u64,
+    count_in: u32, write: bool) -> u32 fails { CatalogError } {
+    let tag_count = word(tags, 12)?
+    let entry = 36 + tag_slot.to_u64() * 32
+    let root = env_tag_resolve(tags, sec.tags_base, word(tags, entry + 20)?, 96)?
+    let (kind_count, kinds) = env_block(tags, 0, tags.len(), sec.tags_base,
+        root + 92, root + 96, 128)?
+    let count = count_in
+    let ki: u32 = 0
+    while ki < kind_count {
+        let kind = kinds + ki.to_u64() * 128
+        let raw_count = word(tags, kind + 36)?
+        let (state_count, states) = env_block(tags, 0, tags.len(), sec.tags_base,
+            kind + 116, kind + 120, 376)?
+        if state_count != 0 {
+            let state = states
+            let tag = word(tags, state + 60)? & 65535
+            let sb = word(tags, state + 72)?
+            let ab = word(tags, state + 96)?
+            let rb = word(tags, state + 100)?
+            let gb = word(tags, state + 104)?
+            let bb = word(tags, state + 108)?
+            if !env_finite(sb) || !env_finite(ab) || !env_finite(rb) ||
+                !env_finite(gb) || !env_finite(bb) {
+                fail CatalogError.Malformed { at: state + 72 }
+            }
+            if tag < tag_count && env_bitmap_valid(tags, sec, tag)? {
+                let pcount: u32 = if raw_count < 1 { 1 } else if raw_count > 64 {
+                    64
+                } else { raw_count }
+                let radius_raw = env_f32(sb) * ENV_METERS
+                let radius = if radius_raw > 0.02 { radius_raw } else { 0.02 }
+                if write {
+                    if !env_emit_particle(mut out, base_at + count.to_u64() * 48,
+                        true, ox, oy, oz, radius, 0.5, env_f32(rb), env_f32(gb),
+                        env_f32(bb), env_f32(ab), pcount, tag, 0) {
+                        fail CatalogError.Malformed { at: base_at }
+                    }
+                }
+                count += 1
+            }
+        }
+        ki += 1
+    }
+    count
+}
+
+fn env_emit_attachment_particles(tags: [u8], sec: EnvSection, att_slot: u32,
+    ox: f64, oy: f64, oz: f64, mut out: [u8], base_at: u64,
+    count_in: u32, write: bool) -> u32 fails { CatalogError } {
+    let entry = 36 + att_slot.to_u64() * 32
+    if class_at(tags, entry, 101, 102, 102, 101) {
+        return env_effects_at(tags, sec, att_slot, ox, oy, oz, mut out,
+            base_at, count_in, write)?
+    }
+    if class_at(tags, entry, 108, 116, 99, 112) {
+        return env_particle_systems_at(tags, sec, att_slot, ox, oy, oz, mut out,
+            base_at, count_in, write)?
+    }
+    count_in
+}
+
+fn env_particles(tags: [u8], structures: [u8], sec: EnvSection,
+    mut out: [u8], base_at: u64, write: bool) -> u32 fails { CatalogError } {
+    let tag_count = word(tags, 12)?
+    let count = env_weather(tags, structures, sec, mut out, base_at, write, 0)?
+    let offsets: [u64; 4] = [528, 660, 684, 708]
+    let strides: [u64; 4] = [72, 64, 64, 88]
+    let b: u64 = 0
+    while b < 4 {
+        let off = offsets[b]
+        let stride = strides[b]
+        let (item_count, items) = env_block(tags, 0, tags.len(), sec.tags_base,
+            sec.scenario + off, sec.scenario + off + 4, stride)?
+        let (palette_count, palette) = env_block(tags, 0, tags.len(), sec.tags_base,
+            sec.scenario + off + 12, sec.scenario + off + 16, 48)?
+        if item_count != 0 {
+            if palette_count == 0 { fail CatalogError.Malformed { at: sec.scenario + off + 12 } }
+            let oi: u32 = 0
+            while oi < item_count {
+                let item = items + oi.to_u64() * stride
+                let slot = env_s16(word16(tags, item)?)
+                let flags = word16(tags, item + 4)?
+                if slot >= 0 && (flags & 1) == 0 {
+                    if slot.to_u32() >= palette_count { fail CatalogError.Malformed { at: item } }
+                    let selected = word(tags, palette + slot.to_u64() * 48 + 12)? & 65535
+                    if selected != 65535 {
+                        let entry = 36 + selected.to_u64() * 32
+                        if selected >= tag_count || !world_class_placement(tags, entry) {
+                            fail CatalogError.Malformed { at: item }
+                        }
+                        let obj = env_tag_resolve(tags, sec.tags_base,
+                            word(tags, entry + 20)?, 328)?
+                        let model_slot = word(tags, obj + 52)? & 65535
+                        if model_slot != 65535 {
+                            if model_slot >= tag_count ||
+                                !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+                                fail CatalogError.Malformed { at: obj + 52 }
+                            }
+                        }
+                        let px = env_f32(word(tags, item + 8)?)
+                        let py = env_f32(word(tags, item + 12)?)
+                        let pz = env_f32(word(tags, item + 16)?)
+                        let yaw = env_f32(word(tags, item + 20)?)
+                        let pitch = env_f32(word(tags, item + 24)?)
+                        let roll = env_f32(word(tags, item + 28)?)
+                        if !env_finite(word(tags, item + 8)?) || !env_finite(word(tags, item + 12)?) ||
+                            !env_finite(word(tags, item + 16)?) || !env_finite(word(tags, item + 20)?) ||
+                            !env_finite(word(tags, item + 24)?) || !env_finite(word(tags, item + 28)?) {
+                            fail CatalogError.Malformed { at: item + 8 }
+                        }
+                        if env_zone_at(structures, sec, px, py, pz)? >= 0 {
+                            let matrix = world_matrix(yaw, pitch, roll)
+                            let tx = px * ENV_METERS
+                            let ty = pz * ENV_METERS
+                            let tz = -py * ENV_METERS
+                            let model_root = if model_slot != 65535 {
+                                env_tag_resolve(tags, sec.tags_base,
+                                    word(tags, 36 + model_slot.to_u64() * 32 + 20)?, 232)?
+                            } else { 0 }
+                            let joints = if model_slot != 65535 {
+                                env_joints(tags, sec, model_root)?
+                            } else { EnvJoints { at: 0, count: 0, valid: false } }
+                            let (att_count, atts) = env_block(tags, 0, tags.len(), sec.tags_base,
+                                obj + 320, obj + 324, 72)?
+                            let ai: u32 = 0
+                            while ai < att_count {
+                                let att = atts + ai.to_u64() * 72
+                                let att_slot = word(tags, att + 12)? & 65535
+                                if att_slot != 65535 {
+                                    if att_slot >= tag_count { fail CatalogError.Malformed { at: att + 12 } }
+                                    let att_entry = 36 + att_slot.to_u64() * 32
+                                    let is_effe = class_at(tags, att_entry, 101, 102, 102, 101)
+                                    let is_pctl = class_at(tags, att_entry, 108, 116, 99, 112)
+                                    if is_effe || is_pctl {
+                                        let matched: u32 = 0
+                                        if model_slot != 65535 {
+                                            let (group_count, groups) = env_block(tags, 0, tags.len(),
+                                                sec.tags_base, model_root + 172, model_root + 176, 64)?
+                                            let gi: u32 = 0
+                                            while gi < group_count {
+                                                let group = groups + gi.to_u64() * 64
+                                                if env_marker_name_eq(tags, group, att + 16) {
+                                                    let (marker_count, markers) = env_block(tags, 0,
+                                                        tags.len(), sec.tags_base, group + 52, group + 56, 32)?
+                                                    let mi: u32 = 0
+                                                    while mi < marker_count {
+                                                        let marker = markers + mi.to_u64() * 32
+                                                        let perm = tags[marker + 1]
+                                                        let joint_index = tags[marker + 2].to_u32()
+                                                        if (perm == 0 || perm == 255) &&
+                                                            joint_index < joints.count {
+                                                            let local = env_marker_local(tags, sec, joints,
+                                                                joint_index, word(tags, marker + 4)?,
+                                                                word(tags, marker + 8)?, word(tags, marker + 12)?)?
+                                                            let x = matrix[0] * local.0 + matrix[1] * local.1 +
+                                                                matrix[2] * local.2 + tx
+                                                            let y = matrix[3] * local.0 + matrix[4] * local.1 +
+                                                                matrix[5] * local.2 + ty
+                                                            let z = matrix[6] * local.0 + matrix[7] * local.1 +
+                                                                matrix[8] * local.2 + tz
+                                                            let origin = (-z, x, y)
+                                                            let next_count = env_emit_attachment_particles(tags,
+                                                                sec, att_slot, origin.0, origin.1, origin.2,
+                                                                mut out, base_at, count, write)?
+                                                            count = next_count
+                                                            matched += 1
+                                                        }
+                                                        mi += 1
+                                                    }
+                                                }
+                                                gi += 1
+                                            }
+                                        }
+                                        if matched == 0 {
+                                            let origin = (-tz, tx, ty)
+                                            let next_count = env_emit_attachment_particles(tags, sec,
+                                                att_slot, origin.0, origin.1, origin.2, mut out,
+                                                base_at, count, write)?
+                                            count = next_count
+                                        }
+                                    }
+                                }
+                                ai += 1
+                            }
+                        }
+                    }
+                }
+                oi += 1
+            }
+        }
+        b += 1
+    }
+    count
+}
+
+fn env_quat_raw(tags: [u8], at: u64) -> (f64, f64, f64, f64) fails { CatalogError } {
+    let qi = env_s16(word16(tags, at)?).to_f64()
+    let qj = env_s16(word16(tags, at + 2)?).to_f64()
+    let qk = env_s16(word16(tags, at + 4)?).to_f64()
+    let qw = env_s16(word16(tags, at + 6)?).to_f64()
+    let len = qi * qi + qj * qj + qk * qk + qw * qw
+    if len == 0.0 { return (0.0, 0.0, 0.0, 1.0) }
+    let inv = 1.0 / std.f64.sqrt(len)
+    (qi * inv, qj * inv, qk * inv, qw * inv)
+}
+
+fn env_frame_quat(tags: [u8], frame_at: u64, frame_size: u64, frame_count: u32,
+    index: u32, use_data: bool, overlay: bool, default_q: (f64, f64, f64, f64)) -> (f64, f64, f64, f64) fails { CatalogError } {
+    if !use_data { return default_q }
+    if overlay {
+        if index == 0 { return (0.0, 0.0, 0.0, 1.0) }
+        return env_quat_raw(tags, frame_at + (index - 1).to_u64() * frame_size)?
+    }
+    let frame = if index == frame_count { 0 } else { index }
+    env_quat_raw(tags, frame_at + frame.to_u64() * frame_size)?
+}
+
+fn env_decomp_quat48(tags: [u8], at: u64) -> (f64, f64, f64, f64) fails { CatalogError } {
+    let word0 = word16(tags, at)?.to_u64()
+    let word1 = word16(tags, at + 2)?.to_u64()
+    let word2 = word16(tags, at + 4)?.to_u64()
+    let packed = (word2 & 65535) | ((word1 & 65535) << 16) | ((word0 & 65535) << 32)
+    let mut_w = (packed & 4095).to_i64()
+    let mut_k = ((packed >> 12) & 4095).to_i64()
+    let mut_j = ((packed >> 24) & 4095).to_i64()
+    let mut_i = ((packed >> 36) & 4095).to_i64()
+    if (mut_i | mut_j | mut_k | mut_w) == 0 { return (0.0, 0.0, 0.0, 1.0) }
+    if (mut_i & 0x800) != 0 { mut_i -= 4095 }
+    if (mut_j & 0x800) != 0 { mut_j -= 4095 }
+    if (mut_k & 0x800) != 0 { mut_k -= 4095 }
+    if (mut_w & 0x800) != 0 { mut_w -= 4095 }
+    let fi = mut_i.to_f64()
+    let fj = mut_j.to_f64()
+    let fk = mut_k.to_f64()
+    let fw = mut_w.to_f64()
+    let inv = 1.0 / std.f64.sqrt(fi * fi + fj * fj + fk * fk + fw * fw)
+    (fi * inv, fj * inv, fk * inv, fw * inv)
+}
+
+fn env_comp_quat(tags: [u8], kfdata_at: u64, index: u32) -> (f64, f64, f64, f64) fails { CatalogError } {
+    env_decomp_quat48(tags, kfdata_at + index.to_u64() * 6)?
+}
+
+fn env_nlerp(q0: (f64, f64, f64, f64), q1: (f64, f64, f64, f64), ratio_raw: f64) -> (f64, f64, f64, f64) {
+    let ratio = if ratio_raw < 0.0 { 0.0 } else if ratio_raw > 1.0 { 1.0 } else { ratio_raw }
+    let r0 = 1.0 - ratio
+    let dot = q0.0 * q1.0 + q0.1 * q1.1 + q0.2 * q1.2 + q0.3 * q1.3
+    let r1 = if dot < 0.0 { -ratio } else { ratio }
+    (q0.0 * r0 + q1.0 * r1, q0.1 * r0 + q1.1 * r1,
+     q0.2 * r0 + q1.2 * r1, q0.3 * r0 + q1.3 * r1)
+}
+
+fn env_norm_quat(q: (f64, f64, f64, f64)) -> (f64, f64, f64, f64) {
+    let len = q.0 * q.0 + q.1 * q.1 + q.2 * q.2 + q.3 * q.3
+    if len == 0.0 { return (0.0, 0.0, 0.0, 1.0) }
+    let inv = 1.0 / std.f64.sqrt(len)
+    (q.0 * inv, q.1 * inv, q.2 * inv, q.3 * inv)
+}
+
+struct EnvCompClip {
+    frame_count: u32,
+    overlay: bool,
+    use_data: bool,
+    keyframes_at: u64,
+    kfdata_at: u64,
+    kf_count: u32,
+    kf_offset: u32,
+    first_kf: u32,
+    last_kf: u32,
+    default_q: (f64, f64, f64, f64),
+}
+
+fn env_comp_frame(tags: [u8], clip: EnvCompClip, index: u32) -> (f64, f64, f64, f64) fails { CatalogError } {
+    let fi = index
+    if fi == clip.frame_count {
+        if clip.overlay { return (0.0, 0.0, 0.0, 1.0) }
+        fi = 0
+    }
+    if !clip.use_data { return env_norm_quat(clip.default_q) }
+    let raw: (f64, f64, f64, f64) = if clip.kf_count == 0 || fi == 0 {
+        clip.default_q
+    } else if fi == clip.last_kf {
+        env_comp_quat(tags, clip.kfdata_at, clip.kf_offset + clip.kf_count - 1)?
+    } else if fi < clip.first_kf {
+        let first = env_comp_quat(tags, clip.kfdata_at, clip.kf_offset)?
+        env_nlerp(clip.default_q, first, fi.to_f64() / clip.first_kf.to_f64())
+    } else {
+        let found = false
+        let result: (f64, f64, f64, f64) = (0.0, 0.0, 0.0, 1.0)
+        let i: u32 = clip.kf_offset
+        while i + 1 < clip.kf_offset + clip.kf_count {
+            let k0 = word16(tags, clip.keyframes_at + i.to_u64() * 2)?.to_u32()
+            let k1 = word16(tags, clip.keyframes_at + (i + 1).to_u64() * 2)?.to_u32()
+            if k0 <= fi && fi < k1 {
+                let q0 = env_comp_quat(tags, clip.kfdata_at, i)?
+                if fi == k0 {
+                    result = q0
+                } else {
+                    let q1 = env_comp_quat(tags, clip.kfdata_at, i + 1)?
+                    result = env_nlerp(q0, q1,
+                        (fi - k0).to_f64() / (k1 - k0).to_f64())
+                }
+                found = true
+                i = clip.kf_offset + clip.kf_count
+            } else {
+                i += 1
+            }
+        }
+        if !found { fail CatalogError.Malformed { at: clip.keyframes_at } }
+        result
+    }
+    env_norm_quat(raw)
+}
+
+fn env_rotation_compressed(tags: [u8], sec: EnvSection, clip_at: u64,
+    frame_count: u32, frame_size: u64, node_count: u32, overlay: bool,
+    use_data: bool, raw_size: u32, raw_ptr: u32, offset_in_raw: u32,
+    sky_id: u32, mut out: [u8], base_at: u64, write: bool) -> u32 fails { CatalogError } {
+    if raw_size < 44 { fail CatalogError.Malformed { at: clip_at + 136 } }
+    let offset = offset_in_raw.to_u64()
+    if raw_size.to_u64() < offset + 44 { fail CatalogError.Malformed { at: clip_at + 136 } }
+    let raw = env_tag_resolve(tags, sec.tags_base, raw_ptr, raw_size.to_u64())?
+    let base = raw + offset
+    let kf_off = word(tags, base)?
+    let def_off = word(tags, base + 4)?
+    let data_off = word(tags, base + 8)?
+    let trans_head = word(tags, base + 12)?
+    let remain = raw_size.to_u64() - offset
+    if kf_off.to_u64() > remain || def_off.to_u64() > remain || data_off.to_u64() > remain ||
+        trans_head.to_u64() > remain || kf_off < 44 || def_off < kf_off || data_off < def_off ||
+        trans_head < data_off || (def_off - kf_off) % 2 != 0 {
+        fail CatalogError.Malformed { at: base }
+    }
+    let default_q = env_decomp_quat48(tags, base + def_off.to_u64())?
+    let kf_count: u32 = 0
+    let kf_offset: u32 = 0
+    let first_kf: u32 = 0
+    let last_kf: u32 = 0
+    let mut_kc = kf_count
+    let mut_ko = kf_offset
+    let mut_first = first_kf
+    let mut_last = last_kf
+    if use_data {
+        let head = word(tags, base + 44)?
+        mut_kc = head & 4095
+        mut_ko = head >> 12
+        if mut_kc > 4095 || mut_ko.to_u64() + mut_kc.to_u64() > (def_off - kf_off) / 2 ||
+            (mut_ko.to_u64() + mut_kc.to_u64()) * 3 > (trans_head - data_off) / 2 {
+            fail CatalogError.Malformed { at: base + 44 }
+        }
+        if mut_kc != 0 {
+            mut_first = word16(tags, base + kf_off.to_u64() + mut_ko.to_u64() * 2)?.to_u32()
+            mut_last = word16(tags, base + kf_off.to_u64() + (mut_ko + mut_kc - 1).to_u64() * 2)?.to_u32()
+            if mut_first > mut_last || mut_last >= frame_count {
+                fail CatalogError.Malformed { at: base + kf_off.to_u64() }
+            }
+            let i: u32 = 0
+            while i + 1 < mut_kc {
+                let a = word16(tags, base + kf_off.to_u64() + (mut_ko + i).to_u64() * 2)?.to_u32()
+                let b = word16(tags, base + kf_off.to_u64() + (mut_ko + i + 1).to_u64() * 2)?.to_u32()
+                if a > b { fail CatalogError.Malformed { at: base + kf_off.to_u64() } }
+                i += 1
+            }
+            if mut_ko.to_u64() + mut_kc.to_u64() > (def_off - kf_off) / 2 ||
+                (mut_ko.to_u64() + mut_kc.to_u64()) * 3 > (trans_head - data_off) / 2 {
+                fail CatalogError.Malformed { at: base + 44 }
+            }
+        }
+    } else if node_count == 0 || (def_off - kf_off) / 2 < 3 * node_count.to_u64() {
+        fail CatalogError.Malformed { at: base + 4 }
+    }
+    let clip = EnvCompClip { frame_count: frame_count, overlay: overlay,
+        use_data: use_data, keyframes_at: base + kf_off.to_u64(),
+        kfdata_at: base + data_off.to_u64(), kf_count: mut_kc, kf_offset: mut_ko,
+        first_kf: mut_first, last_kf: mut_last, default_q: default_q }
+    let total = frame_count + 1
+    let first_q = env_comp_frame(tags, clip, 0)?
+    let prev = (first_q.0, first_q.2, -first_q.1, first_q.3)
+    let first_v = prev
+    let mut_prev = prev
+    let mut_const = true
+    let k: u32 = 1
+    while k < total {
+        let q = env_comp_frame(tags, clip, k)?
+        let v0 = q.0
+        let v1 = q.2
+        let v2 = -q.1
+        let v3 = q.3
+        let dot = mut_prev.0 * v0 + mut_prev.1 * v1 + mut_prev.2 * v2 + mut_prev.3 * v3
+        let v0 = if dot < 0.0 { -v0 } else { v0 }
+        let v1 = if dot < 0.0 { -v1 } else { v1 }
+        let v2 = if dot < 0.0 { -v2 } else { v2 }
+        let v3 = if dot < 0.0 { -v3 } else { v3 }
+        if v0 != first_v.0 || v1 != first_v.1 || v2 != first_v.2 || v3 != first_v.3 {
+            mut_const = false
+        }
+        mut_prev = (v0, v1, v2, v3)
+        k += 1
+    }
+    let out_count: u32 = if mut_const { 1 } else { total }
+    if !write { return out_count }
+    let mut_prev = first_v
+    let k: u32 = 0
+    while k < out_count {
+        let v = if k == 0 {
+            (first_v.0, first_v.1, first_v.2, first_v.3)
+        } else {
+            let q = env_comp_frame(tags, clip, k)?
+            let v0 = q.0
+            let v1 = q.2
+            let v2 = -q.1
+            let v3 = q.3
+            let dot = mut_prev.0 * v0 + mut_prev.1 * v1 + mut_prev.2 * v2 + mut_prev.3 * v3
+            let v0 = if dot < 0.0 { -v0 } else { v0 }
+            let v1 = if dot < 0.0 { -v1 } else { v1 }
+            let v2 = if dot < 0.0 { -v2 } else { v2 }
+            let v3 = if dot < 0.0 { -v3 } else { v3 }
+            mut_prev = (v0, v1, v2, v3)
+            (v0, v1, v2, v3)
+        }
+        let dest = base_at + k.to_u64() * 20
+        if !env_put_f32(mut out, dest, sky_id.to_f64(), true) ||
+            !env_put_f32(mut out, dest + 4, -v.2, true) ||
+            !env_put_f32(mut out, dest + 8, v.0, true) ||
+            !env_put_f32(mut out, dest + 12, v.1, true) ||
+            !env_put_f32(mut out, dest + 16, v.3, true) {
+            fail CatalogError.Malformed { at: dest }
+        }
+        k += 1
+    }
+    out_count
+}
+
+fn env_rotation_clip(tags: [u8], sec: EnvSection, graph: u32, sky_id: u32,
+    mut out: [u8], base_at: u64, write: bool) -> u32 fails { CatalogError } {
+    let tag_count = word(tags, 12)?
+    if graph >= tag_count { fail CatalogError.Malformed { at: graph.to_u64() } }
+    let entry = 36 + graph.to_u64() * 32
+    if !class_at(tags, entry, 114, 116, 110, 97) {
+        fail CatalogError.Malformed { at: entry }
+    }
+    let root = env_tag_resolve(tags, sec.tags_base, word(tags, entry + 20)?, 128)?
+    let (clip_count, clips) = env_block(tags, 0, tags.len(), sec.tags_base,
+        root + 116, root + 120, 180)?
+    if clip_count == 0 { fail CatalogError.Malformed { at: root + 116 } }
+    let clip = clips
+    let kind = word16(tags, clip + 32)?.to_u32()
+    let frame_count_i = env_s16(word16(tags, clip + 34)?)
+    let frame_size_i = env_s16(word16(tags, clip + 36)?)
+    let node_count_i = env_s16(word16(tags, clip + 44)?)
+    let flags = word16(tags, clip + 58)?.to_u32()
+    if kind > 2 || frame_count_i <= 0 || frame_count_i > 16384 ||
+        frame_size_i < 0 || node_count_i <= 0 || node_count_i > 64 {
+        fail CatalogError.Malformed { at: clip + 32 }
+    }
+    let frame_count = frame_count_i.to_u32()
+    let frame_size = frame_size_i.to_u32().to_u64()
+    let overlay = kind == 1
+    let use_data = (word(tags, clip + 108)? & 1) != 0
+    if (flags & 1) != 0 {
+        let raw_size = word(tags, clip + 160)?
+        let offset_raw = word(tags, clip + 136)?
+        if raw_size == 0 || raw_size > 0x1000000 || offset_raw > raw_size {
+            fail CatalogError.Malformed { at: clip + 160 }
+        }
+        return env_rotation_compressed(tags, sec, clip, frame_count, frame_size,
+            node_count_i.to_u32(), overlay, use_data, raw_size,
+            word(tags, clip + 172)?, offset_raw, sky_id, mut out, base_at, write)?
+    }
+    let default_q: (f64, f64, f64, f64) = if use_data {
+        (0.0, 0.0, 0.0, 1.0)
+    } else {
+        let dsize = word(tags, clip + 140)?
+        if dsize < 8 { fail CatalogError.Malformed { at: clip + 140 } }
+        let dptr = env_tag_resolve(tags, sec.tags_base, word(tags, clip + 152)?, 8)?
+        env_quat_raw(tags, dptr)?
+    }
+    let frame_at: u64 = if use_data {
+        let fsize = word(tags, clip + 160)?
+        let required = (frame_count.to_u64() * frame_size)
+        if fsize.to_u64() < required || frame_size < 8 {
+            fail CatalogError.Malformed { at: clip + 160 }
+        }
+        env_tag_resolve(tags, sec.tags_base, word(tags, clip + 172)?, required)?
+    } else { 0 }
+    let total = frame_count + 1
+    if total > 4096 { fail CatalogError.Malformed { at: clip + 34 } }
+    let first_q = env_frame_quat(tags, frame_at, frame_size, frame_count, 0,
+        use_data, overlay, default_q)?
+    let mut_prev = (first_q.0, first_q.2, -first_q.1, first_q.3)
+    let first_v = mut_prev
+    let constant = true
+    let mut_const = constant
+    let k: u32 = 1
+    while k < total {
+        let q = env_frame_quat(tags, frame_at, frame_size, frame_count, k,
+            use_data, overlay, default_q)?
+        let v0 = q.0
+        let v1 = q.2
+        let v2 = -q.1
+        let v3 = q.3
+        let dot = mut_prev.0 * v0 + mut_prev.1 * v1 + mut_prev.2 * v2 + mut_prev.3 * v3
+        let v0 = if dot < 0.0 { -v0 } else { v0 }
+        let v1 = if dot < 0.0 { -v1 } else { v1 }
+        let v2 = if dot < 0.0 { -v2 } else { v2 }
+        let v3 = if dot < 0.0 { -v3 } else { v3 }
+        if v0 != first_v.0 || v1 != first_v.1 || v2 != first_v.2 || v3 != first_v.3 {
+            mut_const = false
+        }
+        mut_prev = (v0, v1, v2, v3)
+        k += 1
+    }
+    let out_count: u32 = if mut_const { 1 } else { total }
+    if !write { return out_count }
+    let mut_prev = (first_q.0, first_q.2, -first_q.1, first_q.3)
+    let limit = out_count
+    let k: u32 = 0
+    while k < limit {
+        let v = if k == 0 {
+            (mut_prev.0, mut_prev.1, mut_prev.2, mut_prev.3)
+        } else {
+            let q = env_frame_quat(tags, frame_at, frame_size, frame_count, k,
+                use_data, overlay, default_q)?
+            let v0 = q.0
+            let v1 = q.2
+            let v2 = -q.1
+            let v3 = q.3
+            let dot = mut_prev.0 * v0 + mut_prev.1 * v1 + mut_prev.2 * v2 + mut_prev.3 * v3
+            let v0 = if dot < 0.0 { -v0 } else { v0 }
+            let v1 = if dot < 0.0 { -v1 } else { v1 }
+            let v2 = if dot < 0.0 { -v2 } else { v2 }
+            let v3 = if dot < 0.0 { -v3 } else { v3 }
+            mut_prev = (v0, v1, v2, v3)
+            (v0, v1, v2, v3)
+        }
+        if k == 0 && limit > 1 {
+            mut_prev = (v.0, v.1, v.2, v.3)
+        }
+        let dest = base_at + k.to_u64() * 20
+        if !env_put_f32(mut out, dest, sky_id.to_f64(), true) ||
+            !env_put_f32(mut out, dest + 4, -v.2, true) ||
+            !env_put_f32(mut out, dest + 8, v.0, true) ||
+            !env_put_f32(mut out, dest + 12, v.1, true) ||
+            !env_put_f32(mut out, dest + 16, v.3, true) {
+            fail CatalogError.Malformed { at: dest }
+        }
+        k += 1
+    }
+    out_count
+}
+
+fn env_rotation(tags: [u8], structures: [u8], sec: EnvSection, cloud: EnvCloud,
+    mut out: [u8], base_at: u64, write: bool) -> u32 fails { CatalogError } {
+    let cursor: u32 = 0
+    let rank: u32 = 0
+    while rank < cloud.order_count {
+        let sky_index = cloud.active_order[rank.to_u64()]
+        let sky_at = cloud.sky_offsets[sky_index.to_u64()]
+        if sky_at != 0xffffffffffffffff {
+            let model_slot = word(tags, sky_at + 12)? & 65535
+            let graph = word(tags, sky_at + 28)? & 65535
+            if model_slot != 65535 && graph != 65535 {
+                let added = env_rotation_clip(tags, sec, graph, sky_index + 1,
+                    mut out, base_at + cursor.to_u64() * 20, write)?
+                cursor += added
+                if cursor > 4096 { fail CatalogError.Malformed { at: base_at } }
+            }
+        }
+        rank += 1
+    }
+    cursor
+}
+
+struct EnvCloud {
+    sky_offsets: [u64; 256],
+    active_count: u32,
+    order_count: u32,
+    active_order: [u32; 256],
+    sky_ids: [u32; 256],
+    sky_models: [u32; 256],
+    sun_count: u32,
+    light_count: u32,
+    particle_count: u32,
+    rotation_count: u32,
+    has_volume: bool,
+}
+
+fn env_sky_color(tags: [u8], structures: [u8], sec: EnvSection, sky_at: u64,
+    outdoor: bool, mut out: [u8], at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    if sky_at == 0xffffffffffffffff {
+        let i: u64 = 0
+        while i < 6 {
+            if !env_put_f32(mut out, at + i * 4, 0.0, write) { return false }
+            i += 1
+        }
+        return true
+    }
+    let start = sky_at + if outdoor { 88 } else { 120 }
+    let colors: [u32; 6] = [word(tags, start)?, word(tags, start + 4)?,
+        word(tags, start + 8)?, word(tags, start + 20)?,
+        word(tags, start + 24)?, word(tags, start + 28)?]
+    let i: u64 = 0
+    while i < 6 {
+        if !env_finite(colors[i]) { fail CatalogError.Malformed { at: start + i * 4 } }
+        let iu = i
+        if !env_put_bits(mut out, at + iu * 4, colors[i], write) { return false }
+        i += 1
+    }
+    let color_r = env_f32(colors[0]).to_f32()
+    let color_g = env_f32(colors[1]).to_f32()
+    let color_b = env_f32(colors[2]).to_f32()
+    let density = env_f32(colors[3]).to_f32()
+    let near = env_f32(colors[4]).to_f32()
+    let far = env_f32(colors[5]).to_f32()
+    if far > near && density > 0.0 {
+        if !env_put_bits(mut out, at, std.f32.to_bits(color_r), write) ||
+            !env_put_bits(mut out, at + 4, std.f32.to_bits(color_g), write) ||
+            !env_put_bits(mut out, at + 8, std.f32.to_bits(color_b), write) ||
+            !env_put_f32(mut out, at + 12, near.to_f64() * ENV_METERS, write) ||
+            !env_put_f32(mut out, at + 16, far.to_f64() * ENV_METERS, write) ||
+            !env_put_bits(mut out, at + 20, std.f32.to_bits(density), write) {
+            return false
+        }
+    } else {
+        let z: u64 = 0
+        while z < 6 {
+            if !env_put_f32(mut out, at + z * 4, 0.0, write) { return false }
+            z += 1
+        }
+    }
+    true
+}
+
+fn env_analyze(tags: [u8], structures: [u8], sec: EnvSection) -> EnvCloud fails { CatalogError, chupa.serialization.ReadError } {
+    let cloud = EnvCloud { sky_offsets: [0; 256], active_count: 0,
+        order_count: 0, active_order: [0; 256], sky_ids: [0; 256],
+        sky_models: [0; 256], sun_count: 0, light_count: 0, particle_count: 0,
+        rotation_count: 0, has_volume: false }
+    let si: u32 = 0
+    while si < sec.sky_count {
+        let entry = sec.skies + si.to_u64() * 16
+        cloud.sky_offsets[si.to_u64()] = env_sky_offset(tags, sec, entry)?
+        si += 1
+    }
+    let counts: [u32; 256] = [0; 256]
+    let order: [u32; 256] = [0; 256]
+    let order_count: u32 = 0
+    let ci: u32 = 0
+    while ci < sec.cluster_count {
+        let cluster = sec.clusters + ci.to_u64() * 104
+        let sky = env_s16(word16(structures, cluster)?)
+        if sky >= 0 {
+            if sky.to_u32() >= sec.sky_count { fail CatalogError.Malformed { at: cluster } }
+            let sk = sky.to_u32()
+            if counts[sk.to_u64()] == 0 {
+                if order_count >= ENV_MAX_SKIES.to_u32() { fail CatalogError.Malformed { at: cluster } }
+                order[order_count.to_u64()] = sk
+                order_count += 1
+            }
+            counts[sk.to_u64()] += 1
+        }
+        let fog = env_s16(word16(structures, cluster + 2)?)
+        let vol = env_fog(tags, structures, sec, fog)?
+        if vol.valid && vol.density > 0.0 { cloud.has_volume = true }
+        ci += 1
+    }
+    // Stable descending count order matches Python Counter.most_common().
+    let active: [u32; 256] = [0; 256]
+    let used: [bool; 256] = [false; 256]
+    let pos: u32 = 0
+    while pos < order_count {
+        let best: u32 = 0
+        let found = false
+        let k: u32 = 0
+        while k < order_count {
+            let candidate = order[k.to_u64()]
+            if !used[k.to_u64()] && (!found ||
+                counts[candidate.to_u64()] > counts[best.to_u64()]) {
+                best = candidate
+                found = true
+            }
+            k += 1
+        }
+        let mark: u32 = 0
+        while mark < order_count {
+            if !used[mark.to_u64()] && order[mark.to_u64()] == best {
+                used[mark.to_u64()] = true
+                mark = order_count
+            } else {
+                mark += 1
+            }
+        }
+        active[pos.to_u64()] = best
+        pos += 1
+    }
+    cloud.order_count = order_count
+    let rank: u32 = 0
+    while rank < order_count {
+        let sky_index = active[rank.to_u64()]
+        let sky_at = cloud.sky_offsets[sky_index.to_u64()]
+        cloud.active_order[rank.to_u64()] = sky_index
+        if sky_at != 0xffffffffffffffff {
+            let model_slot = word(tags, sky_at + 12)? & 65535
+            let (suns_count, suns_at) = env_block(tags, 0, tags.len(), sec.tags_base,
+                sky_at + 196, sky_at + 200, 116)?
+            let n: u32 = 0
+            while n < suns_count {
+                let source = suns_at + n.to_u64() * 116
+                let f: [u32; 6] = [word(tags, source + 80)?, word(tags, source + 84)?,
+                    word(tags, source + 88)?, word(tags, source + 92)?,
+                    word(tags, source + 104)?, word(tags, source + 108)?]
+                let k2: u32 = 0
+                while k2 < 6 {
+                    if !env_finite(f[k2.to_u64()]) { fail CatalogError.Malformed { at: source + 80 } }
+                    k2 += 1
+                }
+                if env_f32(f[3]) > 0.0 { cloud.sun_count += 1 }
+                n += 1
+            }
+            if model_slot != 65535 {
+                if model_slot >= word(tags, 12)? ||
+                    !class_at(tags, 36 + model_slot.to_u64() * 32, 101, 100, 111, 109) {
+                    fail CatalogError.Malformed { at: sky_at + 12 }
+                }
+                let out_at = cloud.active_count
+                cloud.sky_ids[out_at.to_u64()] = sky_index + 1
+                cloud.sky_models[out_at.to_u64()] = model_slot
+                cloud.active_count += 1
+            }
+        }
+        rank += 1
+    }
+    let empty: [u8; 0] = []
+    cloud.light_count = env_lights(tags, structures, sec, mut empty, 0, false)?
+    cloud.particle_count = env_particles(tags, structures, sec, mut empty, 0, false)?
+    cloud.rotation_count = env_rotation(tags, structures, sec, cloud, mut empty, 0, false)?
+    cloud
+}
+
+fn env_planes(tags: [u8], structures: [u8], sec: EnvSection,
+    mut out: [u8], base_at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    let ni: u32 = 0
+    while ni < sec.node_count {
+        let node = sec.nodes + ni.to_u64() * 12
+        let plane = word(structures, node)?
+        let back = word(structures, node + 4)?
+        let front = word(structures, node + 8)?
+        if plane >= sec.plane_count { fail CatalogError.Malformed { at: node } }
+        let pt = sec.planes + plane.to_u64() * 16
+        let eq: [u32; 4] = [word(structures, pt)?, word(structures, pt + 4)?,
+            word(structures, pt + 8)?, word(structures, pt + 12)?]
+        let k: u64 = 0
+        while k < 4 {
+            if !env_finite(eq[k]) { fail CatalogError.Malformed { at: pt + k * 4 } }
+            k += 1
+        }
+        let back_out = -1
+        let front_out = -1
+        if back != 0xffffffff {
+            if (back & 0x80000000) != 0 {
+                let leaf_index = back & 0x7fffffff
+                if leaf_index >= sec.leaf_count { fail CatalogError.Malformed { at: node + 4 } }
+                let leaf = sec.leaves + leaf_index.to_u64() * 16
+                let cluster = env_s16(word16(structures, leaf + 8)?)
+                if cluster < -1 || cluster >= sec.cluster_count.to_i32() {
+                    fail CatalogError.Malformed { at: leaf + 8 }
+                }
+                back_out = -2 - cluster
+            } else {
+                if back >= sec.node_count { fail CatalogError.Malformed { at: node + 4 } }
+                back_out = back.to_i32()
+            }
+        }
+        if front != 0xffffffff {
+            if (front & 0x80000000) != 0 {
+                let leaf_index = front & 0x7fffffff
+                if leaf_index >= sec.leaf_count { fail CatalogError.Malformed { at: node + 8 } }
+                let leaf = sec.leaves + leaf_index.to_u64() * 16
+                let cluster = env_s16(word16(structures, leaf + 8)?)
+                if cluster < -1 || cluster >= sec.cluster_count.to_i32() {
+                    fail CatalogError.Malformed { at: leaf + 8 }
+                }
+                front_out = -2 - cluster
+            } else {
+                if front >= sec.node_count { fail CatalogError.Malformed { at: node + 8 } }
+                front_out = front.to_i32()
+            }
+        }
+        let dest = base_at + ni.to_u64() * 24
+        let distance: f32 = env_f32(eq[3]).to_f32() * ENV_METERS.to_f32()
+        if !env_put_bits(mut out, dest, eq[1], write) ||
+            !env_put_bits(mut out, dest + 4, eq[0], write) ||
+            !env_put_bits(mut out, dest + 8, eq[2], write) ||
+            !env_put_bits(mut out, dest + 12, std.f32.to_bits(distance), write) ||
+            !env_put_f32(mut out, dest + 16, back_out.to_f64(), write) ||
+            !env_put_f32(mut out, dest + 20, front_out.to_f64(), write) {
+            return false
+        }
+        ni += 1
+    }
+    true
+}
+
+fn env_zones_and_volumes(tags: [u8], structures: [u8], sec: EnvSection, cloud: EnvCloud,
+    mut out: [u8], zones_at: u64, volumes_at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    let ci: u32 = 0
+    while ci < sec.cluster_count {
+        let cluster = sec.clusters + ci.to_u64() * 104
+        let sky = env_s16(word16(structures, cluster)?)
+        let fog = env_s16(word16(structures, cluster + 2)?)
+        let weather = env_s16(word16(structures, cluster + 8)?)
+        let zone = zones_at + ci.to_u64() * 32
+        let selected_index: i32 = if sky >= 0 {
+            sky
+        } else if cloud.sky_offsets[0] == 0 && sec.sky_count == 0 { -1 } else if sec.sky_count != 0 { 0 } else { -1 }
+        let sky_at = if selected_index >= 0 && selected_index.to_u32() < sec.sky_count {
+            cloud.sky_offsets[selected_index.to_u64()]
+        } else { 0xffffffffffffffff }
+        let outdoor = sky >= 0
+        if !env_sky_color(tags, structures, sec, sky_at, outdoor, mut out, zone, write)? { return false }
+        if !env_put_f32(mut out, zone + 24, (sky + 1).to_f64(), write) ||
+            !env_put_f32(mut out, zone + 28, (weather + 1).to_f64(), write) { return false }
+        if cloud.has_volume {
+            let vol = env_fog(tags, structures, sec, fog)?
+            let dst = volumes_at + ci.to_u64() * 40
+            if !vol.valid {
+                let vi: u64 = 0
+                while vi < 10 {
+                    if !env_put_f32(mut out, dst + vi * 4, 0.0, write) { return false }
+                    vi += 1
+                }
+            } else if !env_put_f32(mut out, dst, vol.y, write) ||
+                !env_put_f32(mut out, dst + 4, vol.x, write) ||
+                !env_put_f32(mut out, dst + 8, vol.z, write) ||
+                !env_put_f32(mut out, dst + 12, vol.d * ENV_METERS, write) ||
+                !env_put_f32(mut out, dst + 16, vol.r, write) ||
+                !env_put_f32(mut out, dst + 20, vol.g, write) ||
+                !env_put_f32(mut out, dst + 24, vol.b, write) ||
+                !env_put_f32(mut out, dst + 28, vol.density, write) ||
+                !env_put_f32(mut out, dst + 32, vol.distance * ENV_METERS, write) ||
+                !env_put_f32(mut out, dst + 36, vol.depth * ENV_METERS, write) {
+                return false
+            }
+        }
+        ci += 1
+    }
+    true
+}
+
+fn env_suns(tags: [u8], sec: EnvSection, cloud: EnvCloud,
+    mut out: [u8], base_at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    let cursor: u64 = 0
+    let r: u32 = 0
+    while r < cloud.order_count {
+        let sky_index = cloud.active_order[r.to_u64()]
+        let sky_at = cloud.sky_offsets[sky_index.to_u64()]
+        if sky_at != 0xffffffffffffffff {
+            let (suns_count, suns_at) = env_block(tags, 0, tags.len(), sec.tags_base,
+                sky_at + 196, sky_at + 200, 116)?
+            let i: u32 = 0
+            while i < suns_count {
+                let source = suns_at + i.to_u64() * 116
+                let red = env_f32(word(tags, source + 80)?)
+                let green = env_f32(word(tags, source + 84)?)
+                let blue = env_f32(word(tags, source + 88)?)
+                let power = env_f32(word(tags, source + 92)?)
+                if power > 0.0 {
+                    let dest = base_at + cursor * 28
+                    if !env_put_f32(mut out, dest, (sky_index + 1).to_f64(), write) ||
+                        !env_put_bits(mut out, dest + 4, word(tags, source + 104)?, write) ||
+                        !env_put_bits(mut out, dest + 8, word(tags, source + 108)?, write) ||
+                        !env_put_bits(mut out, dest + 12, std.f32.to_bits(red.to_f32()), write) ||
+                        !env_put_bits(mut out, dest + 16, std.f32.to_bits(green.to_f32()), write) ||
+                        !env_put_bits(mut out, dest + 20, std.f32.to_bits(blue.to_f32()), write) ||
+                        !env_put_bits(mut out, dest + 24, std.f32.to_bits(power.to_f32()), write) {
+                        return false
+                    }
+                    cursor += 1
+                }
+                i += 1
+            }
+        }
+        r += 1
+    }
+    cursor == cloud.sun_count.to_u64()
+}
+
+fn env_emit(tags: [u8], structures: [u8], sec: EnvSection, cloud: EnvCloud,
+    plan: EnvPlan, mut out: [u8], write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    let data_at = 48 + plan.skies.to_u64() * 8
+    let planes_at = data_at
+    let zones_at = planes_at + plan.planes.to_u64() * 24
+    let volumes_at = zones_at + plan.zones.to_u64() * 32
+    let suns_at = volumes_at + plan.volumes.to_u64() * 40
+    let lights_at = suns_at + plan.suns.to_u64() * 28
+    let particles_at = lights_at + plan.lights.to_u64() * 32
+    let rotations_at = particles_at + plan.particles.to_u64() * 48
+    if write {
+        if !env_put_u32(mut out, 0, 0x564e4543, true) ||
+            !env_put_u32(mut out, 4, 2, true) ||
+            !env_put_u32(mut out, 8, plan.planes, true) ||
+            !env_put_u32(mut out, 12, plan.zones, true) ||
+            !env_put_u32(mut out, 16, plan.volumes, true) ||
+            !env_put_u32(mut out, 20, plan.suns, true) ||
+            !env_put_u32(mut out, 24, plan.skies, true) ||
+            !env_put_u32(mut out, 28, plan.lights, true) ||
+            !env_put_u32(mut out, 32, plan.particles, true) ||
+            !env_put_u32(mut out, 36, plan.rotations, true) ||
+            !env_put_u32(mut out, 40, 0, true) ||
+            !env_put_u32(mut out, 44, 0, true) { return false }
+        let s: u32 = 0
+        while s < plan.skies {
+            let at = 48 + s.to_u64() * 8
+            if !env_put_u32(mut out, at, cloud.sky_ids[s.to_u64()], true) ||
+                !env_put_u32(mut out, at + 4, cloud.sky_models[s.to_u64()], true) { return false }
+            s += 1
+        }
+    }
+    if !env_planes(tags, structures, sec, mut out, planes_at, write)? { return false }
+    if !env_zones_and_volumes(tags, structures, sec, cloud, mut out, zones_at, volumes_at, write)? { return false }
+    if !env_suns(tags, sec, cloud, mut out, suns_at, write)? { return false }
+    let lights = env_lights(tags, structures, sec, mut out, lights_at, write)?
+    if lights != plan.lights { return false }
+    let particles = env_particles(tags, structures, sec, mut out, particles_at, write)?
+    if particles != plan.particles { return false }
+    let rotations = env_rotation(tags, structures, sec, cloud, mut out, rotations_at, write)?
+    if rotations != plan.rotations { return false }
+    true
+}
+
+fn env_build(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8], write: bool) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+    let sec = env_open(tags, structures, bank_start)?
+    let cloud = env_analyze(tags, structures, sec)?
+    let plan = EnvPlan { planes: sec.node_count, zones: sec.cluster_count,
+        volumes: if cloud.has_volume { sec.cluster_count } else { 0 },
+        suns: cloud.sun_count, skies: cloud.active_count, lights: cloud.light_count,
+        particles: cloud.particle_count, rotations: cloud.rotation_count,
+        total: 0 }
+    let total = 48 + plan.skies.to_u64() * 8 +
+        plan.planes.to_u64() * 24 + plan.zones.to_u64() * 32 +
+        plan.volumes.to_u64() * 40 + plan.suns.to_u64() * 28 +
+        plan.lights.to_u64() * 32 + plan.particles.to_u64() * 48 +
+        plan.rotations.to_u64() * 20
+    if total > 0x40000000 { fail CatalogError.Malformed { at: 0 } }
+    if write && out.len() < total { fail CatalogError.Malformed { at: 0 } }
+    let full = EnvPlan { planes: plan.planes, zones: plan.zones,
+        volumes: plan.volumes, suns: plan.suns, skies: plan.skies,
+        lights: plan.lights, particles: plan.particles,
+        rotations: plan.rotations, total: total }
+    if write && !env_emit(tags, structures, sec, cloud, full, mut out, true)? { return 0 }
+    if !write && !env_emit(tags, structures, sec, cloud, full, mut out, false)? { return 0 }
+    total
+}
+
+@export("chupa_blood_halo_world_environment")
+pub fn ffi_world_environment(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8]) -> u64 {
+    world_environment(tags, structures, bank_start, mut out)
+}
+
+pub fn world_environment(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+        let required = try { env_build(tags, structures, bank_start, mut empty, false)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        if required == 0 { return 0 }
+        if out.len() < required { return required }
+        let written = try { env_build(tags, structures, bank_start, mut out, true)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+        if written != required { return 0 }
+        required
+}
+
+test "sky rotation clip loops base frames and sign continuity" {
+    let tags: [u8; 800] = [0; 800]
+    let wr = chupa.serialization.write_u32_at(mut tags, 12, 1, .Little)
+    assert wr
+    tags[36] = 114; tags[37] = 116; tags[38] = 110; tags[39] = 97
+    assert chupa.serialization.write_u32_at(mut tags, 56, 100, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 216, 1, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 220, 200, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 232, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 234, 2, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 236, 8, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 244, 1, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 258, 0, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 308, 1, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 340, 8, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 360, 16, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 372, 500, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 500, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 502, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 504, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 506, 32767, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 508, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 510, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 512, 16384, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 514, 28377, .Little)
+    let sec = EnvSection { section: 0, size: 0, magic: 0, root: 0,
+        nodes: 0, node_count: 0, planes: 0, plane_count: 0,
+        leaves: 0, leaf_count: 0, clusters: 0, cluster_count: 0,
+        tags_base: 0, scenario: 0, skies: 0, sky_count: 0 }
+    let out: [u8; 60] = [0; 60]
+    let count = env_rotation_clip(tags, sec, 0, 5, mut out, 0, true)?
+    assert count == 3
+    assert std.f32.from_bits(word(out, 0)?) == 5.0
+    assert std.f32.from_bits(word(out, 16)?) == 1.0
+    let i: u64 = 0
+    while i < 20 {
+        assert out[40 + i] == out[i]
+        i += 1
+    }
+}
+
+test "compressed quaternion48 mirrors Halo decompression" {
+    let tags: [u8; 16] = [0; 16]
+    assert chupa.serialization.write_u16_at(mut tags, 0, 17619, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 2, 14399, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 4, 42084, .Little)
+    let q = env_decomp_quat48(tags, 0)?
+    assert q.0 > 0.537 && q.0 < 0.538
+    assert q.1 > 0.402 && q.1 < 0.403
+    assert q.2 > 0.497 && q.2 < 0.498
+    assert q.3 > 0.549 && q.3 < 0.550
+}
+
+test "compressed sky rotation clip reads keyframes and repeats base" {
+    let tags: [u8; 800] = [0; 800]
+    assert chupa.serialization.write_u32_at(mut tags, 12, 1, .Little)
+    tags[36] = 114; tags[37] = 116; tags[38] = 110; tags[39] = 97
+    assert chupa.serialization.write_u32_at(mut tags, 56, 100, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 216, 1, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 220, 200, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 232, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 234, 3, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 236, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 244, 1, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 258, 1, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 308, 1, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 336, 0, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 360, 200, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 372, 500, .Little)
+    // Compressed block at 500: header offsets are relative to the block base.
+    assert chupa.serialization.write_u32_at(mut tags, 500, 64, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 504, 72, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 508, 84, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 512, 96, .Little)
+    assert chupa.serialization.write_u32_at(mut tags, 544, 2, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 564, 1, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 566, 2, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 572, 17619, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 574, 14399, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 576, 42084, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 584, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 586, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 588, 2047, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 590, 32752, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 592, 0, .Little)
+    assert chupa.serialization.write_u16_at(mut tags, 594, 0, .Little)
+    let sec = EnvSection { section: 0, size: 0, magic: 0, root: 0,
+        nodes: 0, node_count: 0, planes: 0, plane_count: 0,
+        leaves: 0, leaf_count: 0, clusters: 0, cluster_count: 0,
+        tags_base: 0, scenario: 0, skies: 0, sky_count: 0 }
+    let out: [u8; 80] = [0; 80]
+    let count = env_rotation_clip(tags, sec, 0, 7, mut out, 0, true)?
+    assert count == 4
+    let i: u64 = 0
+    while i < 20 {
+        assert out[60 + i] == out[i]
+        i += 1
+    }
+}

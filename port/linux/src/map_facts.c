@@ -349,7 +349,7 @@ static void read_facts(const char *host_path, struct map_facts *facts)
 		else if ((unsigned long long)map.tag_data_offset + map.tag_data_size <= facts->file_size)
 		{
 			tags = malloc(map.tag_data_size);
-			if (tags && (fseek(stream, (long)map.tag_data_offset, SEEK_SET) ||
+			if (tags && (fseek(stream, (int32_t)map.tag_data_offset, SEEK_SET) ||
 				fread(tags, map.tag_data_size, 1, stream) != 1))
 			{
 				free(tags);

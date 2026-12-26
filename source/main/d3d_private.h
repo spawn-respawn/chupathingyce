@@ -4,6 +4,7 @@ D3D_PRIVATE.H
 
 #ifndef __D3D_PRIVATE_H
 #define __D3D_PRIVATE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- structures */
@@ -17,11 +18,11 @@ class CMiniport
 	byte __unknown00[0xA4];
 	BOOL m_InterruptsEnabled;
 	byte __unknownA8[0x13C];
-	void (*m_pVerticalBlankCallback)(unsigned long);
+	void (*m_pVerticalBlankCallback)(uint32_t);
 	byte __unknown1E8[0x28];
 	volatile unsigned int m_VBlankFlipCount;
 	byte __unknown214[0x608];
-	unsigned long m_GammaCurrentIndex;
+	uint32_t m_GammaCurrentIndex;
 	byte __unknown824[0x38];
 };
 

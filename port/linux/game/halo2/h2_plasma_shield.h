@@ -95,7 +95,7 @@ struct h2_plasma_shield_pass
 	short mode;
 	/* each colour at the input's 0 and 1 (ARGB); a constant one has both
 	the same and by_input 0 */
-	unsigned long colour_low[NUMBER_OF_H2_PLASMA_SHIELD_COLOURS], colour_high[NUMBER_OF_H2_PLASMA_SHIELD_COLOURS];
+	uint32_t colour_low[NUMBER_OF_H2_PLASMA_SHIELD_COLOURS], colour_high[NUMBER_OF_H2_PLASMA_SHIELD_COLOURS];
 	unsigned char colour_by_input[NUMBER_OF_H2_PLASMA_SHIELD_COLOURS];
 	/* (by the input) its transition function: linear, early, very early,
 	late, very late, cosine - Halo 2's order, this engine's
@@ -114,7 +114,7 @@ struct h2_plasma_shield_pass
 	char input_name[32];
 	/* the two noises' Halo 2 bitmaps (noyze0, noyze1: the shader's
 	postprocess bitmaps 0 and 1 - rasterizer\plasma_shield_noise), NONE */
-	long noise_tag[2];
+	int32_t noise_tag[2];
 };
 
 /* ---------- prototypes */
@@ -125,7 +125,7 @@ references, animated parameters and their references); FALSE if the shader
 is not one */
 boolean h2_plasma_shield_read(
 	struct h2_cache *cache,
-	long shader_tag,
+	int32_t shader_tag,
 	char const *template_name,
 	struct h2_plasma_shield_pass *pass);
 

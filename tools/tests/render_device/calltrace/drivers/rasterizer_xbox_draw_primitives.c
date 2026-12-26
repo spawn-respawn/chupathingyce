@@ -36,26 +36,26 @@ struct rasterizer_debug_options rasterizer_debug_options;
 struct rasterizer_window_begin_parameters global_window_parameters;
 struct rasterizer_frame_statistics_globals rasterizer_frame_statistics;
 int halo_perf_log_on;
-unsigned long halo_perf_counters[64];
+uint32_t halo_perf_counters[64];
 
 static short window_count = 1;
 
 boolean rasterizer_dynamic_geometry_initialize(void);
 void rasterizer_dynamic_geometry_begin(void);
 void rasterizer_dynamic_geometry_dispose(void);
-long _rasterizer_dynamic_triangles_new(long count);
-short *_rasterizer_dynamic_triangles_lock(long index);
-void _rasterizer_dynamic_triangles_unlock(long index);
-long _rasterizer_dynamic_vertices_new(short type, long count);
-void *_rasterizer_dynamic_vertices_lock(long index);
-void _rasterizer_dynamic_vertices_unlock(long index);
-void rasterizer_draw_dynamic_vertices(long first_primitive_index, long primitive_count, long dynamic_vertex_buffer_index,
+int32_t _rasterizer_dynamic_triangles_new(int32_t count);
+short *_rasterizer_dynamic_triangles_lock(int32_t index);
+void _rasterizer_dynamic_triangles_unlock(int32_t index);
+int32_t _rasterizer_dynamic_vertices_new(short type, int32_t count);
+void *_rasterizer_dynamic_vertices_lock(int32_t index);
+void _rasterizer_dynamic_vertices_unlock(int32_t index);
+void rasterizer_draw_dynamic_vertices(int32_t first_primitive_index, int32_t primitive_count, int32_t dynamic_vertex_buffer_index,
 	short vertices_per_primitive);
-void rasterizer_draw_dynamic_triangles_static_vertices2(long dynamic_triangle_buffer_index, long first_triangle_index,
-	long triangle_count, struct vertex_buffer const *vertex_buffer0, struct vertex_buffer const *vertex_buffer1);
-void rasterizer_draw(struct triangle_buffer const *triangle_buffer, long dynamic_triangle_buffer_index,
-	long first_triangle_index, long triangle_count, struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index);
+void rasterizer_draw_dynamic_triangles_static_vertices2(int32_t dynamic_triangle_buffer_index, int32_t first_triangle_index,
+	int32_t triangle_count, struct vertex_buffer const *vertex_buffer0, struct vertex_buffer const *vertex_buffer1);
+void rasterizer_draw(struct triangle_buffer const *triangle_buffer, int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index, int32_t triangle_count, struct vertex_buffer const *vertex_buffer,
+	int32_t dynamic_vertex_buffer_index);
 
 short main_get_window_count(void)
 {
@@ -64,7 +64,7 @@ short main_get_window_count(void)
 
 /* rasterizer_geometry.c's sizes (the layout check reads them from there and
 compares each stride) */
-long rasterizer_geometry_get_vertex_size(short type)
+int32_t rasterizer_geometry_get_vertex_size(short type)
 {
 	static short const sizes[NUMBER_OF_RASTERIZER_VERTEX_TYPES] = { 56, 32, 20, 8, 68, 32, 24, 36, 20, 16, 16, 8 };
 
@@ -73,7 +73,7 @@ long rasterizer_geometry_get_vertex_size(short type)
 
 /* a static buffer as rasterizer_xbox_hardware_geometry.c makes one: its
 handle the hardware format */
-static void static_vertices(struct vertex_buffer *buffer, short type, long count)
+static void static_vertices(struct vertex_buffer *buffer, short type, int32_t count)
 {
 	rd_buffer made = rd_buffer_make(_rd_buffer_static, _rd_buffer_vertices, (uint32_t)(count * 16), NULL);
 
@@ -87,7 +87,7 @@ static void static_vertices(struct vertex_buffer *buffer, short type, long count
 #endif
 }
 
-static void static_triangles(struct triangle_buffer *buffer, short type, long count)
+static void static_triangles(struct triangle_buffer *buffer, short type, int32_t count)
 {
 	rd_buffer made = rd_buffer_make(_rd_buffer_static, _rd_buffer_indices16, (uint32_t)(count * 6 + 16), NULL);
 
@@ -101,19 +101,19 @@ static void static_triangles(struct triangle_buffer *buffer, short type, long co
 #endif
 }
 
-static void triangles(long index, char const *what)
+static void triangles(int32_t index, char const *what)
 {
 	short *locked = _rasterizer_dynamic_triangles_lock(index);
 
-	trace("triangles %ld (%s) locked %d\n", index, what, locked != NULL);
+	trace("triangles %d (%s) locked %d\n", index, what, locked != NULL);
 	_rasterizer_dynamic_triangles_unlock(index);
 }
 
-static void vertices(long index, char const *what)
+static void vertices(int32_t index, char const *what)
 {
 	void *locked = _rasterizer_dynamic_vertices_lock(index);
 
-	trace("vertices %ld (%s) locked %d\n", index, what, locked != NULL);
+	trace("vertices %d (%s) locked %d\n", index, what, locked != NULL);
 	_rasterizer_dynamic_vertices_unlock(index);
 }
 
@@ -121,7 +121,7 @@ int main(void)
 {
 	struct vertex_buffer static_vertex_buffers[9];
 	struct triangle_buffer static_triangle_buffers[2];
-	long triangle_indices[4], vertex_indices[6];
+	int32_t triangle_indices[4], vertex_indices[6];
 	short window;
 
 	d3d8_log_begin();
@@ -169,12 +169,12 @@ int main(void)
 		rasterizer_globals.fps_accumulation_frame_index = window;
 		rasterizer_dynamic_geometry_begin();
 
-		trace("triangles new %ld\n", _rasterizer_dynamic_triangles_new(0));
-		trace("triangles new %ld\n", _rasterizer_dynamic_triangles_new(1 << 30));
+		trace("triangles new %d\n", _rasterizer_dynamic_triangles_new(0));
+		trace("triangles new %d\n", _rasterizer_dynamic_triangles_new(1 << 30));
 		triangle_indices[0] = _rasterizer_dynamic_triangles_new(20);
 		triangle_indices[1] = _rasterizer_dynamic_triangles_new(10500);
 		triangle_indices[2] = _rasterizer_dynamic_triangles_new(7);
-		trace("triangles new %ld %ld %ld\n", triangle_indices[0], triangle_indices[1], triangle_indices[2]);
+		trace("triangles new %d %d %d\n", triangle_indices[0], triangle_indices[1], triangle_indices[2]);
 		triangles(triangle_indices[0], "the frame's first");
 		triangles(triangle_indices[1], "after it");
 		d3d8_log_fail_lock_at = d3d8_log_lock_count;
@@ -182,13 +182,13 @@ int main(void)
 		d3d8_log_fail_lock_at = -1;
 		triangles(NONE, "none");
 
-		trace("vertices new %ld\n", _rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_dynamic_unlit, 0));
-		trace("vertices new %ld\n", _rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_debug, 1 << 30));
+		trace("vertices new %d\n", _rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_dynamic_unlit, 0));
+		trace("vertices new %d\n", _rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_debug, 1 << 30));
 		vertex_indices[0] = _rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_dynamic_unlit, 400);
 		vertex_indices[1] = _rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_dynamic_unlit, 12);
 		vertex_indices[2] = _rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_debug, 24000);
 		vertex_indices[3] = _rasterizer_dynamic_vertices_new(_rasterizer_vertex_type_model_compressed, 40);
-		trace("vertices new %ld %ld %ld %ld\n", vertex_indices[0], vertex_indices[1], vertex_indices[2],
+		trace("vertices new %d %d %d %d\n", vertex_indices[0], vertex_indices[1], vertex_indices[2],
 			vertex_indices[3]);
 		trace("vertex type %d\n", _rasterizer_dynamic_vertices_get_type(vertex_indices[3]));
 		rasterizer_globals.current_lock_operation = 7;

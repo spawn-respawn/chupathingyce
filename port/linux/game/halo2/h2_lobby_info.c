@@ -33,8 +33,8 @@ without it none is sent and the card shows the server's name.
 #include <string.h>
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
-boolean network_distributed_server_send_to_machine_reliably(long machine_index, void *message, word size);
+uint32_t system_milliseconds(void);
+boolean network_distributed_server_send_to_machine_reliably(int32_t machine_index, void *message, word size);
 int network_distributed_share_widen(boolean hosting, void const *message, int size, void *out, int room);
 int network_distributed_share_narrow(boolean hosting, void const *message, int size, void *out, int room);
 word network_game_server_get_state(struct network_game_server *server, short *substate);
@@ -67,9 +67,9 @@ static struct
 	/* (a joiner's: what its host told it last, and the game it was for) */
 	boolean known;
 	struct h2_lobby_info_message told;
-	unsigned long told_at_joiner;
+	uint32_t told_at_joiner;
 	/* (the server's) */
-	unsigned long told_at;
+	uint32_t told_at;
 	short told_machines;
 } h2_lobby_info;
 
@@ -97,11 +97,11 @@ void h2_lobby_info_update(void)
 	struct network_game *game = network_game_get_game();
 	struct h2_lobby_info_message message;
 	struct dedicated_status status;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	byte wide[sizeof(message) + 64];
 	int wide_size;
 	word header = 0;
-	long k;
+	int32_t k;
 
 	if (!halo2_mode_active() || !dedicated_server_active() || !server || !game || network_wire_crossplay() ||
 		network_game_server_get_state(server, NULL) != H2_LOBBY_INFO_SERVER_PREGAME)
@@ -129,7 +129,7 @@ void h2_lobby_info_update(void)
 		return;
 	for (k = 0; k < game->machine_count; k++)
 	{
-		long machine_index = game->machines[k].machine_index;
+		int32_t machine_index = game->machines[k].machine_index;
 
 		/* (the server's own machine, #0, has no player) */
 		if (machine_index > 0)
@@ -145,14 +145,14 @@ void h2_lobby_info_update(void)
 
 /* (network_client_message_handler.c) a stream message from the host: TRUE
 if it was the lobby's info (taken or dropped) */
-boolean h2_lobby_info_message(void const *message, long size)
+boolean h2_lobby_info_message(void const *message, int32_t size)
 {
 	byte narrow[sizeof(struct h2_lobby_info_message) + 64];
 	struct h2_lobby_info_message told;
 	int narrow_size;
 	struct distributed_message_header const *header;
 
-	if (!halo2_mode_active() || size < (long)sizeof(struct distributed_message_header) || size > (long)sizeof(narrow))
+	if (!halo2_mode_active() || size < (int32_t)sizeof(struct distributed_message_header) || size > (int32_t)sizeof(narrow))
 		return FALSE;
 	narrow_size = network_distributed_share_narrow(FALSE, message, (int)size, narrow, (int)sizeof(narrow));
 	if (narrow_size < (int)sizeof(struct distributed_message_header))
@@ -167,7 +167,7 @@ boolean h2_lobby_info_message(void const *message, long size)
 		return TRUE;
 	told.title[H2_LOBBY_INFO_TITLE_SIZE - 1] = 0;
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; told.title[k]; k++)
 		{

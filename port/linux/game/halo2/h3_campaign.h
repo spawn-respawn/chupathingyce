@@ -48,7 +48,7 @@ squad groups read from its scenario (its tag data's address); nothing kept
 if it has no scripts or HALO_H3_SCRIPTS=0 */
 void h3_campaign_gather(
 	struct h3_cache *cache,
-	unsigned long scenario);
+	uint32_t scenario);
 /* a level with no mission - a multiplayer level: its machines gathered alone, so that its automatic doors open */
 void h3_campaign_gather_machines(
 	struct h3_cache *cache);
@@ -56,22 +56,22 @@ void h3_campaign_gather_machines(
 /* (the level's make) Halo 3's squad h3_squad is this engine's encounter
 (NONE: not made) */
 void h3_campaign_squad_encounter(
-	long h3_squad,
+	int32_t h3_squad,
 	short encounter);
 
 /* (the level's make) whether the mission's scripts ever place Halo 3's
 squad h3_squad (TRUE when no scripts were gathered) */
 boolean h3_campaign_squad_named(
-	long h3_squad);
+	int32_t h3_squad);
 
 /* (the level's make) a named squad past the encounters' limit:
 its team, starting locations (x, y, z, facing) and actor variants (the
 level's actor palette's), placed in a finished squad's encounter when the
 scripts place it */
 void h3_campaign_spare_squad(
-	long h3_squad,
+	int32_t h3_squad,
 	short team,
-	long count,
+	int32_t count,
 	float const (*positions)[4],
 	short const *variants);
 
@@ -80,9 +80,9 @@ its places kept as well, so that its encounter can be lent to a spare
 while the squad is not in play and given back (as a spare's) when the
 scripts place it - encounters shared by the level's sections */
 void h3_campaign_squad_places(
-	long h3_squad,
+	int32_t h3_squad,
 	short team,
-	long count,
+	int32_t count,
 	float const (*positions)[4],
 	short const *variants);
 
@@ -96,7 +96,7 @@ void h3_campaign_update(void);
 /* Halo 3's scenario kill triggers: read with the level (h3_level.c), applied
 each tick (hs_runtime.c) */
 struct h3_cache;
-void h3_kill_volumes_gather(struct h3_cache *cache, unsigned long scenario);
+void h3_kill_volumes_gather(struct h3_cache *cache, uint32_t scenario);
 void h3_kill_volumes_update(void);
 
 /* a mission's own words on screen (h3_campaign_text.c): its chapter titles,
@@ -109,18 +109,18 @@ enum
 	H3_CAMPAIGN_TEXT_OBJECTIVES_CLEAR
 };
 
-void h3_campaign_text_load(struct h3_cache *cache, unsigned long scenario);
+void h3_campaign_text_load(struct h3_cache *cache, uint32_t scenario);
 void h3_campaign_text_clear(void);
-long h3_campaign_text_title_named(char const *name, long index);
-boolean h3_campaign_text_title_show(long title);
-boolean h3_campaign_text_line_show(long title);
+int32_t h3_campaign_text_title_named(char const *name, int32_t index);
+boolean h3_campaign_text_title_show(int32_t title);
+boolean h3_campaign_text_line_show(int32_t title);
 boolean h3_campaign_text_line(wchar_t const **words);
-char const *h3_campaign_text_title_words(long title);
-void h3_campaign_text_objectives(int what, long index);
-long h3_campaign_text_objective_count(void);
-wchar_t const *h3_campaign_text_objective(long index, boolean *shown, boolean *finished);
-char const *h3_campaign_text_objective_words(long index);
-void h3_campaign_text_nav_point(boolean on, long flag, float const *position, float offset);
+char const *h3_campaign_text_title_words(int32_t title);
+void h3_campaign_text_objectives(int what, int32_t index);
+int32_t h3_campaign_text_objective_count(void);
+wchar_t const *h3_campaign_text_objective(int32_t index, boolean *shown, boolean *finished);
+char const *h3_campaign_text_objective_words(int32_t index);
+void h3_campaign_text_nav_point(boolean on, int32_t flag, float const *position, float offset);
 void h3_campaign_text_checkpoint(boolean restore);
 void h3_campaign_text_draw(short local_player_index);
 
@@ -138,8 +138,8 @@ struct h3_trigger_box
 	float axis[3][3], corner[3], extents[3];
 };
 
-long h3_script_calls_find(struct h3_cache *cache, unsigned long scenario, char const *function, long argument_count,
-	unsigned long (*arguments)[H3_SCRIPT_CALL_ARGUMENTS], long maximum);
-boolean h3_trigger_box_read(struct h3_cache *cache, unsigned long scenario, long index, struct h3_trigger_box *box);
+int32_t h3_script_calls_find(struct h3_cache *cache, uint32_t scenario, char const *function, int32_t argument_count,
+	uint32_t (*arguments)[H3_SCRIPT_CALL_ARGUMENTS], int32_t maximum);
+boolean h3_trigger_box_read(struct h3_cache *cache, uint32_t scenario, int32_t index, struct h3_trigger_box *box);
 
 #endif

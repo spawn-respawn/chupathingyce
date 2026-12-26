@@ -70,7 +70,7 @@ played - the HUD as before).
 void platform_log(char const *format, ...);
 real render_interpolation_fraction(void);
 unsigned long long vita_host_time_us(void);
-extern volatile unsigned long halo_settings_generation;
+extern volatile uint32_t halo_settings_generation;
 
 /* ---------- constants */
 
@@ -119,7 +119,7 @@ struct anim_track
 
 struct anim_tag
 {
-	long tag;
+	int32_t tag;
 	char name[32];
 	unsigned short flags;
 	float period;                /* (milliseconds) */
@@ -142,9 +142,9 @@ struct anim_widget
 /* a widget as a player's HUD has it */
 struct anim_instance
 {
-	unsigned long life;          /* (the player's life it was made in: 0 never) */
-	unsigned long frame;         /* (the player's frame it was last asked in) */
-	unsigned long swap;
+	uint32_t life;          /* (the player's life it was made in: 0 never) */
+	uint32_t frame;         /* (the player's frame it was last asked in) */
+	uint32_t swap;
 	boolean shown, leaving, flashing;
 	short slot;                  /* (the slot played last: the log's) */
 	double born, came, left, flashed;   /* (updates) */
@@ -152,20 +152,20 @@ struct anim_instance
 
 struct anim_player
 {
-	long unit_index, weapon_index;
-	unsigned long life, frame, swap;
+	int32_t unit_index, weapon_index;
+	uint32_t life, frame, swap;
 	double now;
 	short grenades[4];
 	double grenade_time[4];      /* (when a grenade of the kind was last picked up; < 0 never) */
 	short grenade_gained[4];
-	struct { long weapon_index; long rounds, gained; double time; unsigned long frame; } weapons[ANIM_MAXIMUM_WEAPONS];
+	struct { int32_t weapon_index; int32_t rounds, gained; double time; uint32_t frame; } weapons[ANIM_MAXIMUM_WEAPONS];
 	double pickup_time;          /* (of the weapon whose HUD is drawn) */
-	long pickup_gained;
+	int32_t pickup_gained;
 };
 
 static struct
 {
-	long tag_count, widget_count, widget_capacity;
+	int32_t tag_count, widget_count, widget_capacity;
 	struct anim_tag tags[ANIM_MAXIMUM_TAGS];
 	struct anim_widget *widgets;
 	struct anim_instance *instances;   /* (a widget's, a player's: widget x ANIM_MAXIMUM_PLAYERS + player) */
@@ -173,7 +173,7 @@ static struct
 	struct anim_player players[ANIM_MAXIMUM_PLAYERS];
 	short player;
 	double made_seconds;               /* (the log's: the sprites' making since its last line) */
-	unsigned long made_frames;
+	uint32_t made_frames;
 } anims;
 
 /* ---------- private code */
@@ -185,7 +185,7 @@ static char const *anim_setting(char const *name)
 
 static boolean anim_log(void)
 {
-	static unsigned long seen = ~0UL;
+	static uint32_t seen = ~0UL;
 	static boolean on;
 
 	if (seen != halo_settings_generation)
@@ -209,17 +209,17 @@ static float function_float(unsigned char const *p, boolean big_endian)
 	return f == f ? f : 0.0f;
 }
 
-static unsigned long function_long(unsigned char const *p, boolean big_endian)
+static uint32_t function_long(unsigned char const *p, boolean big_endian)
 {
-	return big_endian ? ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | ((unsigned long)p[2] << 8) | (unsigned long)p[3] :
-		((unsigned long)p[3] << 24) | ((unsigned long)p[2] << 16) | ((unsigned long)p[1] << 8) | (unsigned long)p[0];
+	return big_endian ? ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3] :
+		((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | (uint32_t)p[0];
 }
 
 /* a track's function read (left the time as it is where it is not pieces,
 or a piece is of a kind not known) */
-static void function_read(struct h3_cache *cache, unsigned long field, struct anim_track *track)
+static void function_read(struct h3_cache *cache, uint32_t field, struct anim_track *track)
 {
-	unsigned long size, bytes, at, count, k;
+	uint32_t size, bytes, at, count, k;
 	unsigned char const *p;
 	boolean big_endian = h3_cache_is_x360(cache);
 
@@ -240,7 +240,7 @@ static void function_read(struct h3_cache *cache, unsigned long field, struct an
 			break;
 		kind = p[at];
 		terms = kind == 4 ? 2 : kind == 7 ? 4 : 0;
-		if (!terms || at + 8 + 4 * (unsigned long)terms > size)
+		if (!terms || at + 8 + 4 * (uint32_t)terms > size)
 			break;
 		track->pieces[k].end = function_float(p + at + 4, big_endian);
 		for (j = 0; j < 4; j++)
@@ -248,7 +248,7 @@ static void function_read(struct h3_cache *cache, unsigned long field, struct an
 		/* (the highest power first: a line's two are the cubic's last two) */
 		for (j = 0; j < terms; j++)
 			track->pieces[k].c[4 - terms + j] = function_float(p + at + 8 + 4 * j, big_endian);
-		at += 8 + 4 * (unsigned long)terms;
+		at += 8 + 4 * (uint32_t)terms;
 	}
 	/* (all of it or none: half a function is not the tag's) */
 	track->piece_count = k == count ? (short)k : 0;
@@ -257,13 +257,13 @@ static void function_read(struct h3_cache *cache, unsigned long field, struct an
 }
 
 /* an animation tag read (once): its index, NONE */
-static short tag_read(struct h3_cache *cache, long tag)
+static short tag_read(struct h3_cache *cache, int32_t tag)
 {
 	static short const widths[ANIM_TRACK_COUNT] = { 3, 3, 2, 1, 1, 1, 4 };
 	struct h3_cache_tag t;
 	struct anim_tag *a;
 	char const *name, *last;
-	long k;
+	int32_t k;
 	int track_index;
 
 	for (k = 0; k < anims.tag_count; k++)
@@ -280,18 +280,18 @@ static short tag_read(struct h3_cache *cache, long tag)
 	last = strrchr(name, '\\');
 	snprintf(a->name, sizeof(a->name), "%s", last ? last + 1 : name);
 	a->flags = (unsigned short)h3_cache_read16(cache, t.address);
-	a->period = (float)(long)h3_cache_read32(cache, t.address + 0x58);
+	a->period = (float)(int32_t)h3_cache_read32(cache, t.address + 0x58);
 	if (!(a->period >= 0.0f && a->period < 3.6e6f))
 		a->period = 0.0f;
 	for (track_index = 0; track_index < ANIM_TRACK_COUNT; track_index++)
 	{
 		struct anim_track *track = &a->tracks[track_index];
 		short width = widths[track_index];
-		unsigned long key_size = 4 + 4 * (unsigned long)width, blocks, keys;
-		long block_count, key_count, j;
+		uint32_t key_size = 4 + 4 * (uint32_t)width, blocks, keys;
+		int32_t block_count, key_count, j;
 		int v;
 
-		if (!h3_cache_block(cache, t.address + 4 + 0xC * (unsigned long)track_index, 0x20, &block_count, &blocks) || block_count < 1 ||
+		if (!h3_cache_block(cache, t.address + 4 + 0xC * (uint32_t)track_index, 0x20, &block_count, &blocks) || block_count < 1 ||
 			!h3_cache_block(cache, blocks, key_size, &key_count, &keys) || key_count < 1 || key_count > ANIM_MAXIMUM_KEYS)
 		{
 			continue;
@@ -302,12 +302,12 @@ static short tag_read(struct h3_cache *cache, long tag)
 		track->width = width;
 		for (j = 0; j < key_count; j++)
 		{
-			unsigned long at = keys + key_size * (unsigned long)j;
+			uint32_t at = keys + key_size * (uint32_t)j;
 			float *key = track->keys + j * (1 + width);
 
-			key[0] = (float)(long)h3_cache_read32(cache, at);
+			key[0] = (float)(int32_t)h3_cache_read32(cache, at);
 			for (v = 0; v < width; v++)
-				key[1 + v] = track_index == ANIM_TRACK_COLOR ? (float)h3_cache_read16(cache, at + 4) : h3_cache_readf(cache, at + 4 + 4 * (unsigned long)v);
+				key[1 + v] = track_index == ANIM_TRACK_COLOR ? (float)h3_cache_read16(cache, at + 4) : h3_cache_readf(cache, at + 4 + 4 * (uint32_t)v);
 		}
 		track->key_count = (short)key_count;
 		function_read(cache, blocks + 0xC, track);
@@ -510,7 +510,7 @@ void h3_hud_anims_measure(double since)
 
 boolean h3_hud_anims_enabled(void)
 {
-	static unsigned long seen = ~0UL;
+	static uint32_t seen = ~0UL;
 	static boolean on = TRUE;
 
 	if (seen != halo_settings_generation)
@@ -525,7 +525,7 @@ boolean h3_hud_anims_enabled(void)
 
 void h3_hud_anims_discard(void)
 {
-	long k;
+	int32_t k;
 	int track_index;
 
 	for (k = 0; k < anims.tag_count; k++)
@@ -544,11 +544,11 @@ void h3_hud_anims_discard(void)
 		anims.players[k].unit_index = NONE;
 }
 
-long h3_hud_anims_read(struct h3_cache *cache, unsigned long field, char const *name)
+int32_t h3_hud_anims_read(struct h3_cache *cache, uint32_t field, char const *name)
 {
 	struct anim_widget *widget;
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 	int slot;
 	boolean any = FALSE;
 
@@ -556,7 +556,7 @@ long h3_hud_anims_read(struct h3_cache *cache, unsigned long field, char const *
 		return NONE;
 	if (anims.widget_count >= anims.widget_capacity)
 	{
-		long capacity = anims.widget_capacity ? 2 * anims.widget_capacity : 512;
+		int32_t capacity = anims.widget_capacity ? 2 * anims.widget_capacity : 512;
 		struct anim_widget *grown = realloc(anims.widgets, (size_t)capacity * sizeof(*grown));
 
 		if (!grown)
@@ -576,8 +576,8 @@ long h3_hud_anims_read(struct h3_cache *cache, unsigned long field, char const *
 	{
 		for (slot = 0; slot < ANIM_SLOT_COUNT; slot++)
 		{
-			unsigned long at = elements + 0x14 * (unsigned long)slot;
-			long tag = h3_cache_reference(cache, at + 4);
+			uint32_t at = elements + 0x14 * (uint32_t)slot;
+			int32_t tag = h3_cache_reference(cache, at + 4);
 
 			if (tag == NONE)
 				continue;
@@ -602,12 +602,12 @@ long h3_hud_anims_read(struct h3_cache *cache, unsigned long field, char const *
 				at += snprintf(text + at, sizeof(text) - (size_t)at, " %d:%s%s%s", slot + 1, anims.tags[widget->slots[slot].animation].name,
 					widget->slots[slot].flags & ANIM_SLOT_FLAG_REVERSE ? " backwards" : "", widget->slots[slot].input ? " by an input" : "");
 		}
-		platform_log("h3 hud anims: widget %ld %s:%s", anims.widget_count, widget->name, text);
+		platform_log("h3 hud anims: widget %d %s:%s", anims.widget_count, widget->name, text);
 	}
 	return anims.widget_count++;
 }
 
-void h3_hud_anims_begin(short local_player_index, long unit_index, long weapon_index, short const *grenade_counts)
+void h3_hud_anims_begin(short local_player_index, int32_t unit_index, int32_t weapon_index, short const *grenade_counts)
 {
 	struct anim_player *p;
 	double now = anim_now();
@@ -637,7 +637,7 @@ void h3_hud_anims_begin(short local_player_index, long unit_index, long weapon_i
 	p->now = now;
 	if (local_player_index == 0 && anim_log() && ++anims.made_frames >= 600)
 	{
-		platform_log("h3 hud anims: sprites made in %.1f us a frame (%lu frames)", 1.0e6 * anims.made_seconds / (double)anims.made_frames,
+		platform_log("h3 hud anims: sprites made in %.1f us a frame (%u frames)", 1.0e6 * anims.made_seconds / (double)anims.made_frames,
 			anims.made_frames);
 		anims.made_seconds = 0.0;
 		anims.made_frames = 0;
@@ -660,7 +660,7 @@ void h3_hud_anims_begin(short local_player_index, long unit_index, long weapon_i
 	p->pickup_gained = 0;
 }
 
-void h3_hud_anims_weapon(long weapon_index, long rounds)
+void h3_hud_anims_weapon(int32_t weapon_index, int32_t rounds)
 {
 	struct anim_player *p = &anims.players[anims.player];
 	int k, spare = 0;
@@ -693,7 +693,7 @@ void h3_hud_anims_weapon(long weapon_index, long rounds)
 	p->pickup_gained = p->weapons[k].gained;
 }
 
-long h3_hud_anims_gained(short grenade)
+int32_t h3_hud_anims_gained(short grenade)
 {
 	struct anim_player const *p = &anims.players[anims.player];
 
@@ -717,7 +717,7 @@ unsigned short h3_hud_anims_pickups(void)
 	return bits;
 }
 
-boolean h3_hud_anims_widget(long index, boolean shown, boolean flashing, short grenade, float const *externals, boolean swaps,
+boolean h3_hud_anims_widget(int32_t index, boolean shown, boolean flashing, short grenade, float const *externals, boolean swaps,
 	boolean dies, struct h3_hud_anim_pose *pose)
 {
 	struct anim_player const *p = &anims.players[anims.player];
@@ -808,7 +808,7 @@ boolean h3_hud_anims_widget(long index, boolean shown, boolean flashing, short g
 		pose_apply(a, time, pose);
 	if (instance->slot != slot + 1 && anim_log())
 	{
-		platform_log("h3 hud anims: player %d at %.2f: widget %ld %s: slot %d%s%s (alpha %.2f flash %.2f)", (int)anims.player, now, index, widget->name, slot + 1,
+		platform_log("h3 hud anims: player %d at %.2f: widget %d %s: slot %d%s%s (alpha %.2f flash %.2f)", (int)anims.player, now, index, widget->name, slot + 1,
 			shown ? "" : ", leaving", flashing ? ", flashing" : "", pose->alpha, pose->flash);
 		instance->slot = (short)(slot + 1);
 	}

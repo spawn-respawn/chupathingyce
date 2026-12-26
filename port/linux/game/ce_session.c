@@ -80,12 +80,12 @@ xbox_files.c, which puts every path under the data root) */
 #endif
 
 /* (elsewhere in the port) */
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 void game_connection_set(short connection);
 const char *platform_save_root(void);
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 void platform_log(char const *format, ...);
-void network_player_detach_unit(long player_index);
+void network_player_detach_unit(int32_t player_index);
 
 /* an IPv4 address as the port's sockets take one (port/linux/src/posix.h:
 Winsock's layout, which posix_net.c turns into the host's): the family,
@@ -144,12 +144,12 @@ static struct
 	struct ce_correction correction;
 	struct ce_replay_state next_state;
 	boolean have_next_state;
-	long state_unit_index;
-	long last_input_tick;
+	int32_t state_unit_index;
+	int32_t last_input_tick;
 	boolean replay_due;
 	/* counts, for the log: updates sent, replays run, their ticks, and
 	corrections not run (by why) */
-	long updates_sent, updates_firing, replays_run, replay_ticks, replays_refused[CE_REPLAY_NONE + 1], vehicle_corrections;
+	int32_t updates_sent, updates_firing, replays_run, replay_ticks, replays_refused[CE_REPLAY_NONE + 1], vehicle_corrections;
 	/* where the server first had our player, and the farthest it has had
 	it from there since (it moves us from our input alone); and the server's
 	word on our weapons' rounds, the first few */
@@ -169,12 +169,12 @@ static boolean ipv4_parse(char const *text, unsigned char address[4])
 
 	for (index = 0; index < 4; index++)
 	{
-		unsigned long value = 0;
+		uint32_t value = 0;
 		int digits = 0;
 
 		while (*text >= '0' && *text <= '9' && digits < 4)
 		{
-			value = value * 10 + (unsigned long)(*text++ - '0');
+			value = value * 10 + (uint32_t)(*text++ - '0');
 			digits++;
 		}
 		if (!digits || value > 255 || (index < 3 ? *text != '.' : *text != 0))
@@ -286,7 +286,7 @@ direct_join.c picks it), printable ASCII; HALO_CE_NAME for a test run */
 static void our_name(char *out, int size)
 {
 	struct player_profile profile;
-	long profile_index = player_ui_get_player1_last_used_profile_index();
+	int32_t profile_index = player_ui_get_player1_last_used_profile_index();
 	char const *test_name = getenv("HALO_CE_NAME");
 	int index;
 
@@ -386,15 +386,15 @@ static void game_from_settings(struct ce_game_settings const *settings, struct c
 		SET_FLAG(universal->flags, _game_variant_always_invisible_bit, TRUE);
 	if (flags & 1u << 5)
 		SET_FLAG(universal->flags, _game_variant_generic_starting_equipment_bit, TRUE);
-	universal->goal_radar = (long)settings->universal[5];
+	universal->goal_radar = (int32_t)settings->universal[5];
 	universal->odd_man_out = settings->universal[6] ? TRUE : FALSE;
-	universal->respawn_time_growth = (long)settings->universal[10];
-	universal->respawn_time = (long)settings->universal[11];
-	universal->suicide_penalty = (long)settings->universal[12];
-	universal->lives = (long)settings->universal[13];
+	universal->respawn_time_growth = (int32_t)settings->universal[10];
+	universal->respawn_time = (int32_t)settings->universal[11];
+	universal->suicide_penalty = (int32_t)settings->universal[12];
+	universal->lives = (int32_t)settings->universal[13];
 	csmemcpy(&universal->health, &settings->universal[14], sizeof(universal->health));
-	universal->score_to_win = (long)settings->universal[15];
-	universal->weapon_set = (long)settings->universal[16];
+	universal->score_to_win = (int32_t)settings->universal[15];
+	universal->weapon_set = (int32_t)settings->universal[16];
 	game_variant_options_default(&game->variant, &game->variant_options);
 	if (flags & 1u << 6)
 		game->variant_options.radar_players = _radar_players_friends;
@@ -456,9 +456,9 @@ static void input_begin(void)
 }
 
 /* our player's unit (NONE: none) */
-static long our_unit(void)
+static int32_t our_unit(void)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	return player ? player->unit_index : NONE;
@@ -467,9 +467,9 @@ static long our_unit(void)
 /* our player's unit now: when it isn't the one the records were kept for
 (a spawn, a death), they are forgotten at once, before any correction can
 run one of them on another biped */
-static long unit_follow(void)
+static int32_t unit_follow(void)
 {
-	long unit_index = our_unit();
+	int32_t unit_index = our_unit();
 
 	if (unit_index != session.state_unit_index)
 	{
@@ -484,7 +484,7 @@ static long unit_follow(void)
 
 /* the update for the ticks since the last, if there is one to send: sent
 reliably, then kept with the state its ticks began from */
-static void input_send(long unit_index)
+static void input_send(int32_t unit_index)
 {
 	unsigned char payload[CE_INPUT_PAYLOAD];
 	int length = ce_input_payload(&session.input, payload, (int)sizeof(payload));
@@ -507,7 +507,7 @@ static void input_send(long unit_index)
 from it (a vehicle's: its motion taken) */
 static void correction_run(void)
 {
-	long unit_index = unit_follow();
+	int32_t unit_index = unit_follow();
 	real_point3d position;
 	int result, ticks;
 
@@ -557,7 +557,7 @@ TRUE when added (else the next roster tries again) */
 static boolean roster_joined(int slot, struct ce_settings_player const *joined)
 {
 	struct network_player *player = &session.game.players[slot];
-	long player_index;
+	int32_t player_index;
 
 	if (network_player_is_valid(player))
 		return FALSE;
@@ -593,7 +593,7 @@ same update); the unit stays the server's until it deletes it */
 static void roster_left(int slot)
 {
 	struct network_player *player = &session.game.players[slot];
-	long player_index;
+	int32_t player_index;
 
 	if (!network_player_is_valid(player))
 		return;
@@ -652,7 +652,7 @@ static void roster_follow(void)
 static void begin_game(void)
 {
 	struct ce_settings_clean clean;
-	long index;
+	int32_t index;
 	int refused = ce_settings_clean(&session.join.settings, session.join.map, &clean);
 
 	if (refused != CE_SETTINGS_OK)
@@ -864,9 +864,9 @@ static void on_delta(void *context, const struct ce_delta *delta)
 	{
 		/* (the server's word on a weapon of ours: its rounds, in the log a
 		few times, so a test run shows the server saw us fire) */
-		long weapon_index = (value = ce_delta_value(delta, 0, &count)) && count == 1 ?
+		int32_t weapon_index = (value = ce_delta_value(delta, 0, &count)) && count == 1 ?
 			ce_objects_object((int)*value) : NONE;
-		long unit_index = our_unit();
+		int32_t unit_index = our_unit();
 
 		if (weapon_index != NONE && unit_index != NONE && session.weapon_words < 12 &&
 			object_get(weapon_index)->object.parent_object_index == unit_index &&
@@ -941,7 +941,7 @@ void ce_session_console(char const *arguments)
 {
 	char host[256];
 	char const *colon;
-	unsigned long port = CE_DEFAULT_PORT;
+	uint32_t port = CE_DEFAULT_PORT;
 	unsigned char address[4];
 	unsigned int now = now_milliseconds();
 
@@ -1094,8 +1094,8 @@ void ce_session_update(void)
 
 			ce_objects_summary(objects, (int)sizeof(objects));
 			ce_game_summary(game, (int)sizeof(game));
-			platform_log("%s; %s; %s; input %ld sent (%ld firing), %d untaken; corrections %d taken, %d not used, %ld run (%ld ticks), "
-				"%ld vehicle, not run %ld/%ld/%ld; the server moved us %.1f at most", line, objects, game,
+			platform_log("%s; %s; %s; input %d sent (%d firing), %d untaken; corrections %d taken, %d not used, %d run (%d ticks), "
+				"%d vehicle, not run %d/%d/%d; the server moved us %.1f at most", line, objects, game,
 				session.updates_sent, session.updates_firing, ce_input_untaken(&session.input), session.correction.replays,
 				session.correction.ignored, session.replays_run, session.replay_ticks, session.vehicle_corrections,
 				session.replays_refused[CE_REPLAY_NOT_ON_FOOT], session.replays_refused[CE_REPLAY_NO_STATE],
@@ -1112,7 +1112,7 @@ void ce_session_tick(void)
 	struct player_action action;
 	struct ce_input_action input_action;
 	unsigned short control_flags[DISTRIBUTED_INPUT_HISTORY];
-	long tick, unit_index;
+	int32_t tick, unit_index;
 
 	if (!session.active || !session.game_up || session.join.state != CE_JOIN_PLAYING)
 		return;

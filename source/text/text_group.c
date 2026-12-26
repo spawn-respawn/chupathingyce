@@ -199,7 +199,7 @@ typedef char fallback_multiplayer_game_text_string_count_check[
 
 /* the built-in string for a string list too short to hold string_index,
 or NULL */
-static wchar_t *fallback_string(long tag_index, short string_index)
+static wchar_t *fallback_string(int32_t tag_index, short string_index)
 {
 	short fallback_index = string_index - FIRST_FALLBACK_MULTIPLAYER_GAME_TEXT_STRING;
 
@@ -221,7 +221,7 @@ Continue", "ESCAPE = Quit") and the first seconds' scoreboard prompt (100:
 this code does not do, so it showed "%s"). With a Custom Edition map's tags
 loaded those three are the console's, as with the Xbox's maps, the buttons
 drawn as their icons (draw_string_and_hack_in_icons) or named */
-static wchar_t *custom_edition_keyboard_string(long tag_index, short string_index)
+static wchar_t *custom_edition_keyboard_string(int32_t tag_index, short string_index)
 {
 	extern boolean cache_file_tags_are_ce(void);
 
@@ -237,7 +237,7 @@ static wchar_t *custom_edition_keyboard_string(long tag_index, short string_inde
 
 /* ---------- public code */
 
-char *string_list_get_string(long tag_index, short string_index)
+char *string_list_get_string(int32_t tag_index, short string_index)
 {
 	char *result = "<missing string>";
 
@@ -263,7 +263,7 @@ char *string_list_get_string(long tag_index, short string_index)
 	return result;
 }
 
-wchar_t *unicode_string_list_get_string(long tag_index, short string_index)
+wchar_t *unicode_string_list_get_string(int32_t tag_index, short string_index)
 {
 	wchar_t *result = L"<missing string>";
 
@@ -288,7 +288,7 @@ wchar_t *unicode_string_list_get_string(long tag_index, short string_index)
 			otherwise unchecked: ce_map_checks.c), and only a string of at
 			least one character, which is terminated within it (a size of 1
 			wrote before its data) */
-			if (entry->string.size >= (long)sizeof(wchar_t))
+			if (entry->string.size >= (int32_t)sizeof(wchar_t))
 			{
 				result = tag_data_get_pointer(&entry->string, 0, entry->string.size);
 				if (result)

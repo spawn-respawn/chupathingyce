@@ -71,7 +71,7 @@ an offline metrics script. HALO_H3_AI1_LOG=1: events logged.
 
 void platform_log(char const *format, ...);
 boolean h3_level_direct_loaded(void);
-short h3_spec_ai_status(long actor_index);
+short h3_spec_ai_status(int32_t actor_index);
 
 /* ---------- switches */
 
@@ -110,14 +110,14 @@ static struct
 	int asked;
 	FILE *file;
 	void const *scenario;
-	long last_tick;
+	int32_t last_tick;
 	unsigned char throwing[MAXIMUM_ACTORS];
-	long throws_tick;
+	int32_t throws_tick;
 } m1;
 
-#define M1_CENTI(x) ((long)floor((x) * 100.0 + 0.5))
+#define M1_CENTI(x) ((int32_t)floor((x) * 100.0 + 0.5))
 
-static char const *m1_task_name(long actor_index);
+static char const *m1_task_name(int32_t actor_index);
 
 static FILE *m1_file(void)
 {
@@ -137,9 +137,9 @@ static FILE *m1_file(void)
 	return h3_level_direct_loaded() ? m1.file : NULL;
 }
 
-static boolean m1_player(long *unit_index, real_point3d *at, short *team)
+static boolean m1_player(int32_t *unit_index, real_point3d *at, short *team)
 {
-	long player = local_player_get_player_index(0);
+	int32_t player = local_player_get_player_index(0);
 	struct object_datum *object;
 
 	if (player == NONE || (*unit_index = player_get(player)->unit_index) == NONE || !(object = object_try_and_get(*unit_index)))
@@ -149,7 +149,7 @@ static boolean m1_player(long *unit_index, real_point3d *at, short *team)
 	return TRUE;
 }
 
-static char const *m1_short_name(long definition_index)
+static char const *m1_short_name(int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
 	char const *slash = name ? strrchr(name, '\\') : NULL;
@@ -164,10 +164,10 @@ static boolean m1_actor_ally(struct actor_datum const *actor, short player_team)
 	return !game_team_is_enemy(unit ? unit->object.owner_team_index : actor->meta.team_index, player_team);
 }
 
-static void m1_sample(long tick)
+static void m1_sample(int32_t tick)
 {
 	FILE *file = m1_file();
-	long player_unit;
+	int32_t player_unit;
 	real_point3d at;
 	short team;
 	struct data_iterator iterator;
@@ -181,15 +181,15 @@ static void m1_sample(long tick)
 	if (m1.scenario != (void const *)global_scenario_get())
 	{
 		m1.scenario = global_scenario_get();
-		fprintf(file, "L %ld %s\n", tick, global_scenario_get() ? tag_get_name(global_scenario_index) : "-");
+		fprintf(file, "L %d %s\n", tick, global_scenario_get() ? tag_get_name(global_scenario_index) : "-");
 	}
-	fprintf(file, "P %ld %ld %ld %ld\n", tick, M1_CENTI(at.x), M1_CENTI(at.y), M1_CENTI(at.z));
+	fprintf(file, "P %d %d %d %d\n", tick, M1_CENTI(at.x), M1_CENTI(at.y), M1_CENTI(at.z));
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
 		struct object_datum *unit = actor->meta.unit_index != NONE ? object_try_and_get(actor->meta.unit_index) : NULL;
 		real_point3d origin;
-		long encounter = actor->meta.encounter_index;
+		int32_t encounter = actor->meta.encounter_index;
 		boolean active = FALSE, target_player = FALSE;
 
 		if (!unit || actor->meta.swarm || TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
@@ -216,8 +216,8 @@ static void m1_sample(long tick)
 				*c = '_';
 		/* (positions in hundredths: this build's -malign-double passes a double to the C library's printf where it does not
 		look) */
-		fprintf(file, "A %ld %lx %d %s %ld %d %d %d %d %d %d %ld %ld %ld %ld %d %s\n", tick, (unsigned long)iterator.datum_index,
-			(int)m1_actor_ally(actor, team), variant, encounter != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(encounter) : -1L,
+		fprintf(file, "A %d %x %d %s %d %d %d %d %d %d %d %d %d %d %d %d %s\n", tick, (uint32_t)iterator.datum_index,
+			(int)m1_actor_ally(actor, team), variant, encounter != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(encounter) : -1L,
 			(int)actor->state.mode, (int)actor->state.combat_status, (int)actor->state.action, (int)h3_spec_ai_status(iterator.datum_index),
 			(int)actor->meta.dormant, (int)active, M1_CENTI(sqrt(distance_squared3d(&origin, &at))), M1_CENTI(origin.x), M1_CENTI(origin.y),
 			M1_CENTI(origin.z), (int)target_player, m1_task_name(iterator.datum_index));
@@ -225,24 +225,24 @@ static void m1_sample(long tick)
 }
 
 /* (h3_ai.c h3_ai_fire_log_shot: each round an actor fires) */
-H2_ALIGN void h3_ai1_metric_shot(long actor_index)
+H2_ALIGN void h3_ai1_metric_shot(int32_t actor_index)
 {
 	FILE *file = m1_file();
-	long player_unit;
+	int32_t player_unit;
 	real_point3d at;
 	short team;
 	struct actor_datum *actor;
 
 	if (!file || !(actor = actor_try_and_get(actor_index)) || !m1_player(&player_unit, &at, &team))
 		return;
-	fprintf(file, "S %ld %lx %d\n", (long)game_time_get(), (unsigned long)actor_index, m1_actor_ally(actor, team));
+	fprintf(file, "S %d %x %d\n", (int32_t)game_time_get(), (uint32_t)actor_index, m1_actor_ally(actor, team));
 }
 
 /* (h3_ai.c h3_ai_fire_log_hit: damage done to a unit by an AI's unit) */
-H2_ALIGN void h3_ai1_metric_hit(long object_index, long owner_object_index)
+H2_ALIGN void h3_ai1_metric_hit(int32_t object_index, int32_t owner_object_index)
 {
 	FILE *file = m1_file();
-	long player_unit, owner_actor;
+	int32_t player_unit, owner_actor;
 	real_point3d at;
 	short team;
 	struct object_datum *owner;
@@ -254,7 +254,7 @@ H2_ALIGN void h3_ai1_metric_hit(long object_index, long owner_object_index)
 	{
 		return;
 	}
-	fprintf(file, "H %ld %d %lx %d\n", (long)game_time_get(), object_index == player_unit, (unsigned long)owner_actor, m1_actor_ally(actor, team));
+	fprintf(file, "H %d %d %x %d\n", (int32_t)game_time_get(), object_index == player_unit, (uint32_t)owner_actor, m1_actor_ally(actor, team));
 }
 
 
@@ -294,15 +294,15 @@ static struct
 	unsigned char forced[W0_ENCOUNTERS];        /* (1: this file set the encounter's force_active) */
 	unsigned char forced_actor[MAXIMUM_ACTORS];  /* (encounterless actors) */
 	float last_vitality[MAXIMUM_ACTORS];        /* (shield + body, -1 none: a hit seen by its fall) */
-	long last_owner[MAXIMUM_ACTORS];
-	long actor_of[MAXIMUM_ACTORS];
-	long squads_woken, actors_woken, kept_now, woken_from_sleep;
-	long last_logged, last_tick;
+	int32_t last_owner[MAXIMUM_ACTORS];
+	int32_t actor_of[MAXIMUM_ACTORS];
+	int32_t squads_woken, actors_woken, kept_now, woken_from_sleep;
+	int32_t last_logged, last_tick;
 } w0;
 
-extern void actor_handle_unit_effect(long actor_index, long prop_index, short effect_type);
-extern long prop_get_base_by_unit_index(long actor_index, long unit_index, boolean create_if_missing, boolean update_status);
-extern void encounter_force_activate(long encounter_index);
+extern void actor_handle_unit_effect(int32_t actor_index, int32_t prop_index, short effect_type);
+extern int32_t prop_get_base_by_unit_index(int32_t actor_index, int32_t unit_index, boolean create_if_missing, boolean update_status);
+extern void encounter_force_activate(int32_t encounter_index);
 
 enum
 {
@@ -314,7 +314,7 @@ enum
 
 /* the enemy unit an actor sees NOW (its target, seen within the last second - a member only told of
 the enemy is no source, so a squad's knowledge does not feed itself and search / give-up can happen), NONE none */
-static long w0_perceived_enemy(struct actor_datum const *actor)
+static int32_t w0_perceived_enemy(struct actor_datum const *actor)
 {
 	struct prop_datum *prop;
 
@@ -322,7 +322,7 @@ static long w0_perceived_enemy(struct actor_datum const *actor)
 		return NONE;
 	prop = prop_get(actor->target.target_prop_index);
 	if (!prop->enemy || prop->unit_index == NONE || !object_try_and_get(prop->unit_index) ||
-		prop->last_visible_time == NONE || prop->last_visible_time < (long)game_time_get() - TICKS_PER_SECOND)
+		prop->last_visible_time == NONE || prop->last_visible_time < (int32_t)game_time_get() - TICKS_PER_SECOND)
 	{
 		return NONE;
 	}
@@ -331,15 +331,15 @@ static long w0_perceived_enemy(struct actor_datum const *actor)
 
 /* the group a wake / a share reaches: the squads under one objective (measured: five actors of three squads reacted in one
 update), else the actor's own encounter; within W0_NEAR of the source (inferred). Defined with the tasks, below */
-static long a1_share_group(struct actor_datum const *actor);
+static int32_t a1_share_group(struct actor_datum const *actor);
 #define A1_SHARE_GROUPS (W0_ENCOUNTERS + 256)
 
 /* an actor told of an enemy unit as ai_magically_see_unit tells it; TRUE told */
-static boolean w0_tell(long actor_index, long unit_index)
+static boolean w0_tell(int32_t actor_index, int32_t unit_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct object_datum *unit = object_try_and_get(unit_index);
-	long prop_index;
+	int32_t prop_index;
 
 	if (!unit || TEST_FLAG(unit->object.damage_flags, _object_dead_bit) || actor->meta.swarm || actor->meta.unit_index == NONE)
 		return FALSE;
@@ -359,7 +359,7 @@ static boolean w0_tell(long actor_index, long unit_index)
 
 static void w0_reset(void)
 {
-	long k;
+	int32_t k;
 
 	memset(w0.forced, 0, sizeof(w0.forced));
 	memset(w0.forced_actor, 0, sizeof(w0.forced_actor));
@@ -371,21 +371,21 @@ static void w0_reset(void)
 }
 
 /* (step 0 on, each tick) */
-static void w0_update(long tick)
+static void w0_update(int32_t tick)
 {
 	struct scenario *scenario = global_scenario_get();
-	long player = local_player_get_player_index(0), player_unit;
+	int32_t player = local_player_get_player_index(0), player_unit;
 	struct object_datum *player_object;
 	struct data_iterator iterator;
 	struct actor_datum *actor;
 	real_point3d at;
 	static float nearest[W0_ENCOUNTERS];
-	static long waker_enemy[A1_SHARE_GROUPS];
+	static int32_t waker_enemy[A1_SHARE_GROUPS];
 	static real_point3d waker_at[A1_SHARE_GROUPS];
 	static unsigned char fighting_near[W0_ENCOUNTERS];
 	static real_point3d fights[64];
-	long fight_count = 0;
-	long i;
+	int32_t fight_count = 0;
+	int32_t i;
 
 	/* (a new level, or time gone back - a revert -: the flags this file set are not known to be its any more) */
 	if (w0.scenario != (void const *)scenario || tick < w0.last_tick)
@@ -411,11 +411,11 @@ static void w0_update(long tick)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-		long e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
 		struct object_datum *unit = actor->meta.unit_index != NONE ? object_try_and_get(actor->meta.unit_index) : NULL;
 		real_point3d origin;
-		long enemy;
+		int32_t enemy;
 		float vitality;
 
 		if (!unit || actor->meta.swarm || TEST_FLAG(unit->object.damage_flags, _object_dead_bit) || absolute < 0 || absolute >= MAXIMUM_ACTORS)
@@ -434,15 +434,15 @@ static void w0_update(long tick)
 				nearest[e] = d;
 		}
 		enemy = w0_perceived_enemy(actor);
-		if (enemy != NONE && fight_count < (long)NUMBEROF(fights))
+		if (enemy != NONE && fight_count < (int32_t)NUMBEROF(fights))
 			fights[fight_count++] = origin;
 		/* (a hit: its shield + body fell since the last update; the damage's owner, if a unit, is the enemy) */
 		vitality = unit->object.shield_vitality + unit->object.body_vitality;
 		if (enemy == NONE && w0.last_vitality[absolute] >= 0.0f && vitality < w0.last_vitality[absolute] - 1e-4f)
 		{
 			struct unit_datum *u = (struct unit_datum *)unit;
-			long owner = NONE, k;
-			unsigned long newest = 0;
+			int32_t owner = NONE, k;
+			uint32_t newest = 0;
 
 			/* (the attacker the unit keeps with the newest time) */
 			for (k = 0; k < MAXIMUM_ATTACKERS_PER_UNIT; k++)
@@ -462,7 +462,7 @@ static void w0_update(long tick)
 		}
 		w0.last_vitality[absolute] = vitality;
 		{
-			long g = a1_share_group(actor);
+			int32_t g = a1_share_group(actor);
 
 			if (g >= 0 && g < A1_SHARE_GROUPS && enemy != NONE && waker_enemy[g] == NONE)
 			{
@@ -477,9 +477,9 @@ static void w0_update(long tick)
 		data_iterator_new(&iterator, actor_data);
 		while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			long e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
+			int32_t e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
 			real_point3d origin;
-			long f;
+			int32_t f;
 
 			if (e < 0 || e >= W0_ENCOUNTERS || fighting_near[e] || actor->meta.unit_index == NONE || !object_try_and_get(actor->meta.unit_index))
 				continue;
@@ -519,7 +519,7 @@ static void w0_update(long tick)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 		if (!actor->meta.encounterless || actor->meta.unit_index == NONE || !object_try_and_get(actor->meta.unit_index) || absolute < 0 ||
 			absolute >= MAXIMUM_ACTORS || game_team_is_enemy(actor->meta.team_index, player_object->object.owner_team_index))
@@ -539,7 +539,7 @@ static void w0_update(long tick)
 		(actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
 		struct object_datum *unit = actor->meta.unit_index != NONE ? object_try_and_get(actor->meta.unit_index) : NULL;
-		long g = a1_share_group(actor);
+		int32_t g = a1_share_group(actor);
 		real_point3d origin;
 
 		if (g < 0 || g >= A1_SHARE_GROUPS || waker_enemy[g] == NONE || !unit || TEST_FLAG(unit->object.damage_flags, _object_dead_bit) ||
@@ -554,15 +554,15 @@ static void w0_update(long tick)
 		{
 			w0.actors_woken++;
 			if (a1.log)
-				platform_log("h3 ai1: wake %ld: actor %lx (%s) told of %lx (%s)", tick, (unsigned long)iterator.datum_index,
-					m1_short_name(actor->meta.variant_definition_index), (unsigned long)waker_enemy[g],
+				platform_log("h3 ai1: wake %d: actor %x (%s) told of %x (%s)", tick, (uint32_t)iterator.datum_index,
+					m1_short_name(actor->meta.variant_definition_index), (uint32_t)waker_enemy[g],
 					m1_short_name(object_get(waker_enemy[g])->definition_index));
 		}
 	}
 	if (tick - w0.last_logged >= 1800 || tick < w0.last_logged)
 	{
 		w0.last_logged = tick;
-		platform_log("h3 ai1: wake: %ld members woken (%ld from sleep); %ld squads kept active now", w0.actors_woken, w0.woken_from_sleep,
+		platform_log("h3 ai1: wake: %d members woken (%d from sleep); %d squads kept active now", w0.actors_woken, w0.woken_from_sleep,
 			w0.kept_now);
 	}
 }
@@ -669,14 +669,14 @@ struct t1_task
 	short condition;
 	short lifetime, filter_flags, filter, capacity_min, capacity_max, maximum_bodies, style;
 	float minimum_strength;
-	long area_first;
+	int32_t area_first;
 	short area_count;
 	/* (the run) */
 	boolean berserk_script;     /* (its command script makes its actor berserk) */
 	boolean active, was_active, went_off, exhausted, used, condition_unknown_logged;
 	short count, subtree, bodies, entered, most;
 	float strength, subtree_strength;
-	long active_since;
+	int32_t active_since;
 	/* (Firefight, ODST's tasks: the seconds a task stays on once it turns on - sc100's hold_task holds a new wave three
 	seconds; 0 none - and whether that time is over, until the scripts reset the objective) */
 	float duration;
@@ -687,7 +687,7 @@ struct t1_task
 struct t1_task_area
 {
 	short type, flags;
-	long area;              /* (this file's area index, NONE: not found) */
+	int32_t area;              /* (this file's area index, NONE: not found) */
 };
 
 struct t1_area
@@ -695,14 +695,14 @@ struct t1_area
 	char name[32];
 	short zone;
 	float mean[3];
-	long first_position, position_count;    /* (into t1.positions, by area) */
+	int32_t first_position, position_count;    /* (into t1.positions, by area) */
 };
 
 struct t1_objective
 {
 	char name[32];
 	short zone;
-	long first_task, task_count;
+	int32_t first_task, task_count;
 	short roots[64];
 	short root_count;
 };
@@ -711,43 +711,43 @@ static struct
 {
 	boolean loaded;
 	void const *made_for;   /* (the scenario the data was read for) */
-	long objective_count, task_count, task_area_count, area_count, position_count, zone_count;
+	int32_t objective_count, task_count, task_area_count, area_count, position_count, zone_count;
 	char mission[128];
 	struct t1_objective *objectives;
 	struct t1_task *tasks;
 	struct t1_task_area *task_areas;
 	struct t1_area *areas;
 	float (*positions)[3];
-	long zone_first_area[T1_MAXIMUM_ZONES];
+	int32_t zone_first_area[T1_MAXIMUM_ZONES];
 	short group_objective[T1_MAXIMUM_GROUPS];
 	short group_parent[T1_MAXIMUM_GROUPS];
-	long group_count;
+	int32_t group_count;
 	/* (the run) */
-	long last_tick;
+	int32_t last_tick;
 	short actor_task[MAXIMUM_ACTORS];        /* NONE none */
-	long actor_of[MAXIMUM_ACTORS];
+	int32_t actor_of[MAXIMUM_ACTORS];
 	short actor_squad[MAXIMUM_ACTORS];
-	unsigned long actor_mask[MAXIMUM_ACTORS];        /* (step 3: its areas' letters, searching and not) */
-	unsigned long actor_search_mask[MAXIMUM_ACTORS];
-	long actor_entered[MAXIMUM_ACTORS];
-	long actor_sent[MAXIMUM_ACTORS];         /* (step 3: when it was last sent to its task's positions) */
-	long actor_unit[MAXIMUM_ACTORS];         /* (its unit, for the body count) */
+	uint32_t actor_mask[MAXIMUM_ACTORS];        /* (step 3: its areas' letters, searching and not) */
+	uint32_t actor_search_mask[MAXIMUM_ACTORS];
+	int32_t actor_entered[MAXIMUM_ACTORS];
+	int32_t actor_sent[MAXIMUM_ACTORS];         /* (step 3: when it was last sent to its task's positions) */
+	int32_t actor_unit[MAXIMUM_ACTORS];         /* (its unit, for the body count) */
 	short encounter_objective[T1_ENCOUNTERS];
-	long erased_not_bodies;
+	int32_t erased_not_bodies;
 	/* (step 3: an encounter's letters - the area each holds - and what was last written) */
-	long slot_area[T1_ENCOUNTERS][T1_SLOTS];
+	int32_t slot_area[T1_ENCOUNTERS][T1_SLOTS];
 	unsigned char slots_written[T1_ENCOUNTERS];
-	unsigned long written_serial[T1_ENCOUNTERS];
-	long handovers, assignments, evaluations, unknown_conditions, writes, cleared, walked, exhausted, berserks;
-	long last_logged;
+	uint32_t written_serial[T1_ENCOUNTERS];
+	int32_t handovers, assignments, evaluations, unknown_conditions, writes, cleared, walked, exhausted, berserks;
+	int32_t last_logged;
 } t1;
 
-boolean h3_campaign_script_value(long script, float *value);
-boolean h3_campaign_script_mentions(long script, char const *word);
-extern void actor_berserk(long actor_index, boolean berserk);
-char const *h3_campaign_script_name(long script);
-long h3_campaign_squad_count(void);
-boolean h3_campaign_squad_get(long squad, char const **name, short *encounter, short *objective, short *group, boolean *placed);
+boolean h3_campaign_script_value(int32_t script, float *value);
+boolean h3_campaign_script_mentions(int32_t script, char const *word);
+extern void actor_berserk(int32_t actor_index, boolean berserk);
+char const *h3_campaign_script_name(int32_t script);
+int32_t h3_campaign_squad_count(void);
+boolean h3_campaign_squad_get(int32_t squad, char const **name, short *encounter, short *objective, short *group, boolean *placed);
 short game_difficulty_level_get(void);
 
 static boolean a1_switch(int step)
@@ -778,7 +778,7 @@ static void t1_free(void)
 	t1.objective_count = t1.task_count = t1.task_area_count = t1.area_count = t1.position_count = t1.zone_count = 0;
 }
 
-static void t1_text(struct h3_cache *cache, unsigned long address, char *out, size_t size)
+static void t1_text(struct h3_cache *cache, uint32_t address, char *out, size_t size)
 {
 	char text[33];
 
@@ -796,26 +796,26 @@ struct t1_run_state
 {
 	boolean active, was_active, went_off, exhausted, used;
 	short bodies, entered, most;
-	long active_since;
+	int32_t active_since;
 };
 
 struct t1_keep
 {
 	boolean taken;
 	char mission[128];
-	long task_count;
+	int32_t task_count;
 	struct t1_run_state tasks[T1_MAXIMUM_TASKS];
 	short actor_task[MAXIMUM_ACTORS];
-	long actor_of[MAXIMUM_ACTORS], actor_entered[MAXIMUM_ACTORS], actor_unit[MAXIMUM_ACTORS];
-	long slot_area[T1_ENCOUNTERS][T1_SLOTS];
+	int32_t actor_of[MAXIMUM_ACTORS], actor_entered[MAXIMUM_ACTORS], actor_unit[MAXIMUM_ACTORS];
+	int32_t slot_area[T1_ENCOUNTERS][T1_SLOTS];
 	unsigned char slots_written[T1_ENCOUNTERS];
-	long saved, restored;
+	int32_t saved, restored;
 };
 static struct t1_keep t1c, t1keep;
 
 static void t1_state_copy(boolean restore, struct t1_keep *keep)
 {
-	long k;
+	int32_t k;
 
 	if (!restore)
 	{
@@ -867,26 +867,26 @@ H2_ALIGN void h3_ai1_checkpoint(boolean restore)
 		return;
 	t1_state_copy(restore, &t1c);
 	if (restore)
-		platform_log("h3 ai1: checkpoint: the tasks' run state restored (%ld saves, %ld restores)", t1c.saved, t1c.restored);
+		platform_log("h3 ai1: checkpoint: the tasks' run state restored (%d saves, %d restores)", t1c.saved, t1c.restored);
 }
 
 /* (h3_campaign.c, the level's make) step 1 */
 boolean h3_level_odst(void);
 boolean h3_survival_asked(void);
-H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scenario)
+H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, uint32_t scenario)
 {
-	long zone_count = 0, objective_count = 0, group_count = 0, z, o, t, k;
-	unsigned long zones = 0, objectives = 0, groups = 0;
+	int32_t zone_count = 0, objective_count = 0, group_count = 0, z, o, t, k;
+	uint32_t zones = 0, objectives = 0, groups = 0;
 	static int stood;
 	/* (Halo 3: ODST, Firefight only - its campaign is left as it was: the same blocks at ODST's places, each offset checked in
 	sc100.map. Zones 0x3C4, 0x3C each, firing positions 0x24, areas 0x30 (0xA8 each); squad groups 0x3AC, the objective at 0x26;
 	objectives 0x718, 0x24 each: zone 0x12, first task 0x14, tasks 0x18; a task 0xE8: movement to radius 8 higher, the scripts
 	and group filter 0x18 higher, its name on 0x1C higher) */
 	boolean odst = h3_level_odst() && h3_survival_asked();
-	unsigned long zone_size = odst ? 0x3CUL : 0x40UL, zone_positions = odst ? 0x24UL : 0x28UL, zone_areas = odst ? 0x30UL : 0x34UL;
-	unsigned long area_size = odst ? 0xA8UL : 0x6CUL, objective_size = odst ? 0x24UL : 0x14UL, task_size = odst ? 0xE8UL : 0xCCUL;
-	unsigned long task_early = odst ? 8UL : 0UL, task_scripts = odst ? 0x18UL : 0UL, task_late = odst ? 0x1CUL : 0UL;
-	long counts[5] = { 0, 0, 0, 0, 0 };    /* (tasks with a follow, with a condition, gates, exclusive, a berserk command script) */
+	uint32_t zone_size = odst ? 0x3CUL : 0x40UL, zone_positions = odst ? 0x24UL : 0x28UL, zone_areas = odst ? 0x30UL : 0x34UL;
+	uint32_t area_size = odst ? 0xA8UL : 0x6CUL, objective_size = odst ? 0x24UL : 0x14UL, task_size = odst ? 0xE8UL : 0xCCUL;
+	uint32_t task_early = odst ? 8UL : 0UL, task_scripts = odst ? 0x18UL : 0UL, task_late = odst ? 0x1CUL : 0UL;
+	int32_t counts[5] = { 0, 0, 0, 0, 0 };    /* (tasks with a follow, with a condition, gates, exclusive, a berserk command script) */
 
 	/* (a level made again for another BSP of the same mission keeps the run; its encounters' letters are the new
 	level's to write) */
@@ -901,11 +901,11 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 	if (!stood)
 		stood = 1;
 	/* the zones: their areas and firing positions */
-	if (!h3_cache_block(cache, scenario + (odst ? 0x3C4UL : (unsigned long)T1_SCNR_ZONES), zone_size, &zone_count, &zones) || zone_count < 1 || zone_count > T1_MAXIMUM_ZONES ||
-		!h3_cache_block(cache, scenario + (odst ? 0x718UL : (unsigned long)T1_SCNR_OBJECTIVES), objective_size, &objective_count, &objectives) || objective_count < 1 ||
+	if (!h3_cache_block(cache, scenario + (odst ? 0x3C4UL : (uint32_t)T1_SCNR_ZONES), zone_size, &zone_count, &zones) || zone_count < 1 || zone_count > T1_MAXIMUM_ZONES ||
+		!h3_cache_block(cache, scenario + (odst ? 0x718UL : (uint32_t)T1_SCNR_OBJECTIVES), objective_size, &objective_count, &objectives) || objective_count < 1 ||
 		objective_count > T1_MAXIMUM_OBJECTIVES)
 	{
-		platform_log("h3 ai1: objectives: none read (zones %ld, objectives %ld)", zone_count, objective_count);
+		platform_log("h3 ai1: objectives: none read (zones %d, objectives %d)", zone_count, objective_count);
 		return;
 	}
 	t1.areas = calloc(T1_MAXIMUM_AREAS, sizeof(*t1.areas));
@@ -921,8 +921,8 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 	t1.zone_count = zone_count;
 	for (z = 0; z < zone_count; z++)
 	{
-		unsigned long zone = zones + zone_size * (unsigned long)z, positions = 0, areas = 0;
-		long position_count = 0, area_count = 0, a, f;
+		uint32_t zone = zones + zone_size * (uint32_t)z, positions = 0, areas = 0;
+		int32_t position_count = 0, area_count = 0, a, f;
 
 		t1.zone_first_area[z] = t1.area_count;
 		if (!h3_cache_block(cache, zone + zone_areas, area_size, &area_count, &areas))
@@ -932,16 +932,16 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 		for (a = 0; a < area_count && t1.area_count < T1_MAXIMUM_AREAS; a++)
 		{
 			struct t1_area *area = &t1.areas[t1.area_count++];
-			unsigned long at = areas + area_size * (unsigned long)a;
+			uint32_t at = areas + area_size * (uint32_t)a;
 
 			t1_text(cache, at, area->name, sizeof(area->name));
 			area->zone = (short)z;
 			for (k = 0; k < 3; k++)
-				area->mean[k] = h3_cache_readf(cache, at + 0x24 + 4 * (unsigned long)k);
+				area->mean[k] = h3_cache_readf(cache, at + 0x24 + 4 * (uint32_t)k);
 			area->first_position = t1.position_count;
 			for (f = 0; f < position_count && t1.position_count < T1_MAXIMUM_POSITIONS; f++)
 			{
-				unsigned long position = positions + 0x28UL * (unsigned long)f;
+				uint32_t position = positions + 0x28UL * (uint32_t)f;
 
 				if (h3_cache_read16(cache, position + 0x14) == a && h3_cache_read(cache, position, 12, t1.positions[t1.position_count]))
 					t1.position_count++;
@@ -950,13 +950,13 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 		}
 	}
 	/* the squad groups' initial objectives */
-	if (h3_cache_block(cache, scenario + (odst ? 0x3ACUL : (unsigned long)T1_SCNR_GROUPS), 0x28, &group_count, &groups) && group_count > 0)
+	if (h3_cache_block(cache, scenario + (odst ? 0x3ACUL : (uint32_t)T1_SCNR_GROUPS), 0x28, &group_count, &groups) && group_count > 0)
 	{
 		t1.group_count = group_count < T1_MAXIMUM_GROUPS ? group_count : T1_MAXIMUM_GROUPS;
 		for (k = 0; k < t1.group_count; k++)
 		{
-			t1.group_parent[k] = h3_cache_read16(cache, groups + 0x28UL * (unsigned long)k + 0x20);
-			t1.group_objective[k] = h3_cache_read16(cache, groups + 0x28UL * (unsigned long)k + (odst ? 0x26UL : 0x24UL));
+			t1.group_parent[k] = h3_cache_read16(cache, groups + 0x28UL * (uint32_t)k + 0x20);
+			t1.group_objective[k] = h3_cache_read16(cache, groups + 0x28UL * (uint32_t)k + (odst ? 0x26UL : 0x24UL));
 		}
 	}
 	/* the objectives and their tasks */
@@ -964,8 +964,8 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 	for (o = 0; o < objective_count; o++)
 	{
 		struct t1_objective *objective = &t1.objectives[o];
-		unsigned long at = objectives + objective_size * (unsigned long)o, tasks = 0;
-		long task_count = 0;
+		uint32_t at = objectives + objective_size * (uint32_t)o, tasks = 0;
+		int32_t task_count = 0;
 		char const *name = h3_cache_string(cache, h3_cache_read32(cache, at));
 
 		snprintf(objective->name, sizeof(objective->name), "%s", name ? name : "?");
@@ -976,8 +976,8 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 		for (t = 0; t < task_count && t1.task_count < T1_MAXIMUM_TASKS; t++)
 		{
 			struct t1_task *task = &t1.tasks[t1.task_count];
-			unsigned long e = tasks + task_size * (unsigned long)t, areas = 0;
-			long area_count = 0, a;
+			uint32_t e = tasks + task_size * (uint32_t)t, areas = 0;
+			int32_t area_count = 0, a;
 			short relative;
 
 			memset(task, 0, sizeof(*task));
@@ -1018,7 +1018,7 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 			for (a = 0; a < area_count && t1.task_area_count < T1_MAXIMUM_TASK_AREAS; a++)
 			{
 				struct t1_task_area *ta = &t1.task_areas[t1.task_area_count++];
-				unsigned long at2 = areas + 0x0AUL * (unsigned long)a;
+				uint32_t at2 = areas + 0x0AUL * (uint32_t)a;
 				short zone = h3_cache_read16(cache, at2 + 6), area = h3_cache_read16(cache, at2 + 8);
 
 				ta->type = h3_cache_read16(cache, at2);
@@ -1034,8 +1034,8 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 			if (odst && t1.task_area_count == task->area_first && (task->follow == 1 || task->follow == 3) && objective->zone >= 0 &&
 				objective->zone < zone_count && !(getenv("HALO_ODST_FOLLOW_AREAS") && !atoi(getenv("HALO_ODST_FOLLOW_AREAS"))))
 			{
-				long first = t1.zone_first_area[objective->zone];
-				long last = objective->zone + 1 < zone_count ? t1.zone_first_area[objective->zone + 1] : t1.area_count;
+				int32_t first = t1.zone_first_area[objective->zone];
+				int32_t last = objective->zone + 1 < zone_count ? t1.zone_first_area[objective->zone + 1] : t1.area_count;
 
 				for (a = first; a < last && t1.task_area_count < T1_MAXIMUM_TASK_AREAS; a++)
 				{
@@ -1074,7 +1074,7 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 				}
 			}
 			{
-				long roots = 0;
+				int32_t roots = 0;
 
 				for (t = objective->first_task; t < t1.task_count; t++)
 					roots += t1.tasks[t].parent == NONE;
@@ -1085,15 +1085,15 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 						if (t1.tasks[t].parent == NONE)
 							objective->roots[objective->root_count++] = (short)t;
 				}
-				if (roots > (long)NUMBEROF(objective->roots))
-					platform_log("h3 ai1: objectives: %s has %ld root tasks, %d kept (L5)", objective->name, roots, (int)NUMBEROF(objective->roots));
+				if (roots > (int32_t)NUMBEROF(objective->roots))
+					platform_log("h3 ai1: objectives: %s has %d root tasks, %d kept (L5)", objective->name, roots, (int)NUMBEROF(objective->roots));
 			}
 		}
 	}
 	if (t1.task_count >= T1_MAXIMUM_TASKS || t1.task_area_count >= T1_MAXIMUM_TASK_AREAS || t1.area_count >= T1_MAXIMUM_AREAS ||
 		t1.position_count >= T1_MAXIMUM_POSITIONS)
 	{
-		platform_log("h3 ai1: objectives: a limit was reached (L5): tasks %ld/%d, task areas %ld/%d, areas %ld/%d, positions %ld/%d",
+		platform_log("h3 ai1: objectives: a limit was reached (L5): tasks %d/%d, task areas %d/%d, areas %d/%d, positions %d/%d",
 			t1.task_count, (int)T1_MAXIMUM_TASKS, t1.task_area_count, (int)T1_MAXIMUM_TASK_AREAS, t1.area_count, (int)T1_MAXIMUM_AREAS,
 			t1.position_count, (int)T1_MAXIMUM_POSITIONS);
 	}
@@ -1105,9 +1105,9 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 		platform_log("h3 ai1: objectives: the same mission made again - the tasks' run state kept");
 	}
 	t1keep.taken = FALSE;
-	platform_log("h3 ai1: objectives read (step 1, section 1b): %ld objectives, %ld tasks (%ld with a condition, %ld gates, %ld follow or "
-		"lead the player, %ld exclusive, %ld with a berserk command script), %ld task areas, %ld zones with %ld areas and %ld firing positions, "
-		"%ld squad groups", t1.objective_count, t1.task_count, counts[1], counts[2], counts[0], counts[3], counts[4], t1.task_area_count,
+	platform_log("h3 ai1: objectives read (step 1, section 1b): %d objectives, %d tasks (%d with a condition, %d gates, %d follow or "
+		"lead the player, %d exclusive, %d with a berserk command script), %d task areas, %d zones with %d areas and %d firing positions, "
+		"%d squad groups", t1.objective_count, t1.task_count, counts[1], counts[2], counts[0], counts[3], counts[4], t1.task_area_count,
 		t1.zone_count, t1.area_count,
 		t1.position_count, t1.group_count);
 	{
@@ -1120,19 +1120,19 @@ H2_ALIGN void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scena
 			{
 				struct t1_objective const *objective = &t1.objectives[o];
 
-				fprintf(file, "objective %ld %s zone %d tasks %ld\n", o, objective->name, (int)objective->zone, objective->task_count);
+				fprintf(file, "objective %d %s zone %d tasks %d\n", o, objective->name, (int)objective->zone, objective->task_count);
 				for (t = objective->first_task; t < objective->first_task + objective->task_count; t++)
 				{
 					struct t1_task const *task = &t1.tasks[t];
 
-					fprintf(file, "  task %ld %s pri %d parent %d child %d next %d flags %x inhibit %x diff %x filter %d/%x group %d cap %d..%d "
-						"bodies %d style %d move %d follow %d r%ld cond %d areas %d cmd %d\n", t - objective->first_task, task->name,
+					fprintf(file, "  task %d %s pri %d parent %d child %d next %d flags %x inhibit %x diff %x filter %d/%x group %d cap %d..%d "
+						"bodies %d style %d move %d follow %d r%d cond %d areas %d cmd %d\n", t - objective->first_task, task->name,
 						(int)task->priority, task->parent != NONE ? (int)(task->parent - objective->first_task) : -1,
 						task->first_child != NONE ? (int)(task->first_child - objective->first_task) : -1,
 						task->next_sibling != NONE ? (int)(task->next_sibling - objective->first_task) : -1, (unsigned)task->flags,
 						(unsigned)task->inhibit, (unsigned)task->inhibit_difficulty, (int)task->filter, (unsigned)task->filter_flags,
 						(int)task->group_filter, (int)task->capacity_min, (int)task->capacity_max, (int)task->maximum_bodies, (int)task->style,
-						(int)task->movement, (int)task->follow, (long)(task->follow_radius * 10.0f), (int)task->condition,
+						(int)task->movement, (int)task->follow, (int32_t)(task->follow_radius * 10.0f), (int)task->condition,
 						(int)task->area_count, (int)task->command_script);
 				}
 			}
@@ -1186,7 +1186,7 @@ static float t1_strength(struct actor_datum const *actor)
 static char const *t1_vehicle_name(struct actor_datum const *actor)
 {
 	struct object_datum *unit = actor->meta.unit_index != NONE ? object_try_and_get(actor->meta.unit_index) : NULL;
-	long parent = unit ? object_get_ultimate_parent(actor->meta.unit_index) : NONE;
+	int32_t parent = unit ? object_get_ultimate_parent(actor->meta.unit_index) : NONE;
 
 	if (!unit || parent == NONE || parent == actor->meta.unit_index || !object_try_and_get(parent))
 		return NULL;
@@ -1196,14 +1196,14 @@ static char const *t1_vehicle_name(struct actor_datum const *actor)
 /* (t1_filter) the character of the actor being placed (computed once an actor) */
 static char t1_char_now[48];
 
-static boolean t1_filter_member(struct t1_task const *task, struct actor_datum const *actor, boolean squad_has_leader, long player_unit);
+static boolean t1_filter_member(struct t1_task const *task, struct actor_datum const *actor, boolean squad_has_leader, int32_t player_unit);
 /* each squad's race filters that one of its living members fails, and the squad of the actor filtered now */
-static unsigned long t1_squad_race_fail[T1_MAXIMUM_SQUADS];
+static uint32_t t1_squad_race_fail[T1_MAXIMUM_SQUADS];
 static short t1_squad_now = NONE;
 
 /* whether an actor passes a task's filter (the race filters inferred from the task counts):
 a race filter (20-33) admits a squad as a whole - only when every living member is of that race */
-static boolean t1_filter(struct t1_task const *task, struct actor_datum const *actor, boolean squad_has_leader, long player_unit)
+static boolean t1_filter(struct t1_task const *task, struct actor_datum const *actor, boolean squad_has_leader, int32_t player_unit)
 {
 	boolean h3_ai2_step(int step);
 
@@ -1212,7 +1212,7 @@ static boolean t1_filter(struct t1_task const *task, struct actor_datum const *a
 	return t1_filter_member(task, actor, squad_has_leader, player_unit);
 }
 
-static boolean t1_filter_member(struct t1_task const *task, struct actor_datum const *actor, boolean squad_has_leader, long player_unit)
+static boolean t1_filter_member(struct t1_task const *task, struct actor_datum const *actor, boolean squad_has_leader, int32_t player_unit)
 {
 	char const *character = t1_char_now;
 	char const *vehicle;
@@ -1336,7 +1336,7 @@ static void t1_activate(short task_index, boolean parent_active, short difficult
 		}
 		on = value != 0.0f;
 	}
-	if (on && task->active && task->duration > 0.0f && (float)((long)game_time_get() - task->active_since) >= 30.0f * task->duration)
+	if (on && task->active && task->duration > 0.0f && (float)((int32_t)game_time_get() - task->active_since) >= 30.0f * task->duration)
 		task->timed_out = TRUE;
 	if (task->timed_out)
 		on = FALSE;
@@ -1345,7 +1345,7 @@ static void t1_activate(short task_index, boolean parent_active, short difficult
 	if (task->was_active && !on)
 		task->went_off = TRUE;
 	if (on && !task->active)
-		task->active_since = (long)game_time_get();
+		task->active_since = (int32_t)game_time_get();
 	task->active = on;
 	if (on)
 		task->was_active = TRUE;
@@ -1355,7 +1355,7 @@ static void t1_activate(short task_index, boolean parent_active, short difficult
 
 /* the best task among a list of siblings for an actor, NONE none */
 static short t1_best(short const *list, short n, struct actor_datum const *actor, short current, short squad_group, boolean squad_has_leader,
-	long player_unit, short const *counts, int depth)
+	int32_t player_unit, short const *counts, int depth)
 {
 	short order[64], k, i, best = NONE;
 	boolean exclusive = FALSE;
@@ -1416,18 +1416,18 @@ static short t1_best(short const *list, short n, struct actor_datum const *actor
 	return best;
 }
 
-static long t1_player_unit(void)
+static int32_t t1_player_unit(void)
 {
-	long player = local_player_get_player_index(0);
+	int32_t player = local_player_get_player_index(0);
 
 	return player != NONE ? player_get(player)->unit_index : NONE;
 }
 
 /* a body: the actor in the slot died - its unit dead, or gone with a dead body left; one erased alive is none.
 Counted in its task and every task above it */
-static void t1_body(long absolute, long tick)
+static void t1_body(int32_t absolute, int32_t tick)
 {
-	long unit_index = t1.actor_unit[absolute];
+	int32_t unit_index = t1.actor_unit[absolute];
 	struct object_datum *unit = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
 	short up = t1.actor_task[absolute];
 	int depth = 0;
@@ -1444,9 +1444,9 @@ static void t1_body(long absolute, long tick)
 }
 
 /* (steps 0 and 4) the sharing group of an actor: its squad's objective's, else its encounter's */
-static long a1_share_group(struct actor_datum const *actor)
+static int32_t a1_share_group(struct actor_datum const *actor)
 {
-	long e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
+	int32_t e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
 
 	if (e < 0 || e >= W0_ENCOUNTERS)
 		return NONE;
@@ -1456,15 +1456,15 @@ static long a1_share_group(struct actor_datum const *actor)
 }
 
 /* step 2, every T1_PERIOD updates */
-static void t1_run(long tick)
+static void t1_run(int32_t tick)
 {
 	static short counts[T1_MAXIMUM_TASKS];
 	static short squad_objective[T1_MAXIMUM_SQUADS], squad_group[T1_MAXIMUM_SQUADS];
 	static short encounter_squad[T1_ENCOUNTERS];
 	static unsigned char squad_leader[T1_MAXIMUM_SQUADS], objective_used[T1_MAXIMUM_OBJECTIVES];
-	long squad_count = h3_campaign_squad_count(), s, o, t;
+	int32_t squad_count = h3_campaign_squad_count(), s, o, t;
 	short difficulty = game_difficulty_level_get();
-	long player_unit = t1_player_unit();
+	int32_t player_unit = t1_player_unit();
 	struct data_iterator iterator;
 	struct actor_datum *actor;
 
@@ -1489,7 +1489,7 @@ static void t1_run(long tick)
 		squad_group[s] = group;
 		encounter_squad[encounter] = (short)s;
 		if (a1.log >= 2 && tick % 900 == 0)
-			platform_log("h3 ai1: squad %ld %s: encounter %d, objective %d (its own %d, group %d) %s", tick, name, (int)encounter,
+			platform_log("h3 ai1: squad %d %s: encounter %d, objective %d (its own %d, group %d) %s", tick, name, (int)encounter,
 				(int)squad_objective[s], (int)objective, (int)group, squad_objective[s] != NONE ? t1.objectives[squad_objective[s]].name : "-");
 		if (squad_objective[s] != NONE)
 			objective_used[squad_objective[s]] = 1;
@@ -1500,8 +1500,8 @@ static void t1_run(long tick)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-		long e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
 		char character[48];
 
 		if (absolute < 0 || absolute >= MAXIMUM_ACTORS)
@@ -1580,7 +1580,7 @@ static void t1_run(long tick)
 			data_iterator_new(&iterator, actor_data);
 			while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 			{
-				long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+				int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 				short squad = absolute >= 0 && absolute < MAXIMUM_ACTORS ? t1.actor_squad[absolute] : (short)NONE;
 				short objective = squad != NONE ? squad_objective[squad] : (short)NONE;
 				short best = NONE, was;
@@ -1632,7 +1632,7 @@ static void t1_run(long tick)
 						t1.handovers++;
 					t1.assignments++;
 					if (a1.log && objective != NONE)
-						platform_log("h3 ai1: task %ld: actor %lx (%s) %s -> %s/%s", tick, (unsigned long)iterator.datum_index,
+						platform_log("h3 ai1: task %d: actor %x (%s) %s -> %s/%s", tick, (uint32_t)iterator.datum_index,
 							m1_short_name(actor->meta.variant_definition_index), was != NONE ? t1.tasks[was].name : "-",
 							t1.objectives[objective].name, best != NONE ? t1.tasks[best].name : "-");
 				}
@@ -1640,7 +1640,7 @@ static void t1_run(long tick)
 				/* (the task's command script run for the actor entering it - h3_ai_round2.c) */
 				if (best != NONE && best != was && t1.tasks[best].command_script >= 0)
 				{
-					boolean h3_ai2_task_entered(long actor_index, short script, boolean inhibit_berserk);
+					boolean h3_ai2_task_entered(int32_t actor_index, short script, boolean inhibit_berserk);
 
 					h3_ai2_task_entered(iterator.datum_index, t1.tasks[best].command_script, (t1.tasks[best].inhibit & T1_INHIBIT_BERSERK) != 0);
 				}
@@ -1654,8 +1654,8 @@ static void t1_run(long tick)
 					actor_berserk(iterator.datum_index, TRUE);
 					t1.berserks++;
 					if (a1.log)
-						platform_log("h3 ai1: task %ld: actor %lx (%s) in %s: berserk (its command script)", tick,
-							(unsigned long)iterator.datum_index, m1_short_name(actor->meta.variant_definition_index), t1.tasks[best].name);
+						platform_log("h3 ai1: task %d: actor %x (%s) in %s: berserk (its command script)", tick,
+							(uint32_t)iterator.datum_index, m1_short_name(actor->meta.variant_definition_index), t1.tasks[best].name);
 				}
 			}
 		}
@@ -1692,9 +1692,9 @@ static void t1_run(long tick)
 		{
 			task->exhausted = TRUE;
 			t1.exhausted++;
-			platform_log("h3 ai1: task %ld: %s/%s exhausted (%d bodies of %d; strength %ld%% of %ld)", tick, t1.objectives[task->objective].name,
-				task->name, (int)task->bodies, (int)task->maximum_bodies, (long)(holds > 0.0f ? 100.0f * task->subtree_strength / holds : 0.0f),
-				(long)(100.0f * task->minimum_strength));
+			platform_log("h3 ai1: task %d: %s/%s exhausted (%d bodies of %d; strength %d%% of %d)", tick, t1.objectives[task->objective].name,
+				task->name, (int)task->bodies, (int)task->maximum_bodies, (int32_t)(holds > 0.0f ? 100.0f * task->subtree_strength / holds : 0.0f),
+				(int32_t)(100.0f * task->minimum_strength));
 		}
 	}
 	t1.evaluations++;
@@ -1703,9 +1703,9 @@ static void t1_run(long tick)
 /* (h3_campaign.c, Firefight's ai_reset_objective: each wave's start) an objective's tasks - a task's own and those under it
 when one is named, NONE all - as they were before any actor came: off until their conditions turn them on again, none
 exhausted, used or timed out, no bodies counted. The actors keep their tasks until the next evaluation chooses again */
-H2_ALIGN void h3_ai1_objective_reset(long objective, long task)
+H2_ALIGN void h3_ai1_objective_reset(int32_t objective, int32_t task)
 {
-	long t, first, count = 0;
+	int32_t t, first, count = 0;
 
 	if (!t1.loaded || objective < 0 || objective >= t1.objective_count || task >= t1.objectives[objective].task_count)
 		return;
@@ -1725,14 +1725,14 @@ H2_ALIGN void h3_ai1_objective_reset(long objective, long task)
 		count++;
 	}
 	if (a1.log)
-		platform_log("h3 ai1: objective %s reset by the scripts: %ld tasks", t1.objectives[objective].name, count);
+		platform_log("h3 ai1: objective %s reset by the scripts: %d tasks", t1.objectives[objective].name, count);
 }
 
 /* (h3_campaign.c, an AI count of a task value: objective in the low 16 bits, the task in bits 16..28) its whole subtree's
 living actors (what 0), the actors it ever took (1), their mean strength (2); FALSE not this file's */
-H2_ALIGN boolean h3_ai1_task_value(unsigned long ai_value, int what, float *value)
+H2_ALIGN boolean h3_ai1_task_value(uint32_t ai_value, int what, float *value)
 {
-	long objective = (long)(ai_value & 0xFFFF), task = (long)((ai_value >> 16) & 0x1FFF);
+	int32_t objective = (int32_t)(ai_value & 0xFFFF), task = (int32_t)((ai_value >> 16) & 0x1FFF);
 	struct t1_task const *t;
 
 	if (!h3_ai1_step(2) || !t1.loaded || objective < 0 || objective >= t1.objective_count || task < 0 ||
@@ -1757,7 +1757,7 @@ H2_ALIGN boolean h3_ai1_task_value(unsigned long ai_value, int what, float *valu
 	else if (what == 2)
 	{
 		/* (the subtree's actors' mean strength) */
-		long k, n = 0;
+		int32_t k, n = 0;
 		float sum = 0.0f;
 
 		for (k = 0; k < MAXIMUM_ACTORS; k++)
@@ -1781,9 +1781,9 @@ H2_ALIGN boolean h3_ai1_task_value(unsigned long ai_value, int what, float *valu
 }
 
 /* (h3_ai_round2.c) the mean point of the held task's area nearest a point (FALSE: no task with areas) */
-H2_ALIGN boolean h3_ai1_actor_area_point(long actor_index, real_point3d const *near, real_point3d *point)
+H2_ALIGN boolean h3_ai1_actor_area_point(int32_t actor_index, real_point3d const *near, real_point3d *point)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), k;
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), k;
 	struct t1_task const *task;
 	float best = 1e30f;
 
@@ -1824,9 +1824,9 @@ H2_ALIGN boolean h3_ai1_objectives_loaded(void)
 }
 
 /* (h3_ai_round2.c) the flags of the task that holds an actor (0x10 suppress combat); FALSE none */
-H2_ALIGN boolean h3_ai1_actor_task_flags(long actor_index, unsigned short *flags)
+H2_ALIGN boolean h3_ai1_actor_task_flags(int32_t actor_index, unsigned short *flags)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	if (!h3_ai1_step(2) || !t1.loaded || absolute < 0 || absolute >= MAXIMUM_ACTORS || t1.actor_of[absolute] != actor_index ||
 		t1.actor_task[absolute] == NONE)
@@ -1838,9 +1838,9 @@ H2_ALIGN boolean h3_ai1_actor_task_flags(long actor_index, unsigned short *flags
 }
 
 /* (h3_ai.c h3_ai_actor_orders) an actor held by a task: the follow ring leaves it alone */
-H2_ALIGN boolean h3_ai1_actor_tasked(long actor_index)
+H2_ALIGN boolean h3_ai1_actor_tasked(int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	/* (only with step 3's areas on - else the ring keeps it) */
 	return h3_ai1_step(2) && h3_ai1_step(3) && t1.loaded && absolute >= 0 && absolute < MAXIMUM_ACTORS && t1.actor_of[absolute] == actor_index &&
@@ -1848,10 +1848,10 @@ H2_ALIGN boolean h3_ai1_actor_tasked(long actor_index)
 }
 
 /* (the metrics) an actor's task as "objective/task", "-" none */
-static char const *m1_task_name(long actor_index)
+static char const *m1_task_name(int32_t actor_index)
 {
 	static char text[72];
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	if (!t1.loaded || absolute < 0 || absolute >= MAXIMUM_ACTORS || t1.actor_of[absolute] != actor_index || t1.actor_task[absolute] == NONE)
 		return "-";
@@ -1861,10 +1861,10 @@ static char const *m1_task_name(long actor_index)
 
 /* ---------- step 3: the task's areas */
 
-extern void h3_ai1_point_resolve(real_point3d const *point, short *cluster_index, long *surface_index);
+extern void h3_ai1_point_resolve(real_point3d const *point, short *cluster_index, int32_t *surface_index);
 
 /* an area's slot (group letter) in an encounter, NONE none */
-static short t3_slot(long encounter, long area)
+static short t3_slot(int32_t encounter, int32_t area)
 {
 	short k;
 
@@ -1916,7 +1916,7 @@ static boolean t3_area_wanted(struct t1_task const *task, struct t1_task_area co
 static float t3_nearest_area(struct t1_task const *task, real_point3d const *player)
 {
 	float nearest = 1e9f;
-	long k;
+	int32_t k;
 
 	/* (a zone's follow - Firefight -: the distance of its T3_ZONE_FOLLOW_AREAS-th nearest area with places) */
 	if (task->zone_follow)
@@ -1965,11 +1965,11 @@ static float t3_nearest_area(struct t1_task const *task, real_point3d const *pla
 }
 
 /* an encounter's firing positions written from the areas its actors' tasks hold */
-static void t3_write(long encounter, long const *areas, short area_count)
+static void t3_write(int32_t encounter, int32_t const *areas, short area_count)
 {
 	struct scenario *scenario = global_scenario_get();
 	struct encounter_definition *definition;
-	long room, written = 0, k, per, extra;
+	int32_t room, written = 0, k, per, extra;
 	short a;
 
 	if (!scenario || encounter < 0 || encounter >= scenario->ai_encounters.count)
@@ -1984,7 +1984,7 @@ static void t3_write(long encounter, long const *areas, short area_count)
 	for (a = 0; a < area_count && written < room; a++)
 	{
 		struct t1_area const *area = &t1.areas[areas[a]];
-		long take = per + (a < extra ? 1 : 0), step, n = 0;
+		int32_t take = per + (a < extra ? 1 : 0), step, n = 0;
 
 		if (a == area_count - 1)
 			take = room - written;
@@ -2029,14 +2029,14 @@ static void t3_write(long encounter, long const *areas, short area_count)
 	}
 	if (a1.log >= 2)
 	{
-		long off = 0;
+		int32_t off = 0;
 
 		for (k = 0; k < written; k++)
 			off += TAG_BLOCK_GET_ELEMENT(&definition->firing_positions, k, struct firing_position_definition)->cluster_index == NONE;
-		platform_log("h3 ai1: areas: %s: %ld positions written in %d areas (%ld off this BSP's ground), first at %ld %ld %ld", definition->name,
-			written, (int)area_count, off, written ? (long)TAG_BLOCK_GET_ELEMENT(&definition->firing_positions, 0, struct firing_position_definition)->position.x : 0L,
-			written ? (long)TAG_BLOCK_GET_ELEMENT(&definition->firing_positions, 0, struct firing_position_definition)->position.y : 0L,
-			written ? (long)TAG_BLOCK_GET_ELEMENT(&definition->firing_positions, 0, struct firing_position_definition)->position.z : 0L);
+		platform_log("h3 ai1: areas: %s: %d positions written in %d areas (%d off this BSP's ground), first at %d %d %d", definition->name,
+			written, (int)area_count, off, written ? (int32_t)TAG_BLOCK_GET_ELEMENT(&definition->firing_positions, 0, struct firing_position_definition)->position.x : 0L,
+			written ? (int32_t)TAG_BLOCK_GET_ELEMENT(&definition->firing_positions, 0, struct firing_position_definition)->position.y : 0L,
+			written ? (int32_t)TAG_BLOCK_GET_ELEMENT(&definition->firing_positions, 0, struct firing_position_definition)->position.z : 0L);
 	}
 	/* (the rest of the room: the first ones again) */
 	for (k = written; k < room && written > 0; k++)
@@ -2046,7 +2046,7 @@ static void t3_write(long encounter, long const *areas, short area_count)
 }
 
 /* an actor sent to choose its position again when the one it has is not in its mask (as h2_ai.c's follow check) */
-static void t3_position_check(long actor_index, long absolute)
+static void t3_position_check(int32_t actor_index, int32_t absolute)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct encounter_definition *definition;
@@ -2072,7 +2072,7 @@ static void t3_position_check(long actor_index, long absolute)
 		/* (guarding where it stands - the squads' starting guard, h3_characters.c -: if that is not by one of its task's
 		positions (3 wu), it goes to choose one - the way a new task moves an actor that holds no firing position) */
 		real_point3d origin;
-		long k, nearest = NONE, tick = (long)game_time_get();
+		int32_t k, nearest = NONE, tick = (int32_t)game_time_get();
 		real best = 1e9f;
 
 		object_get_origin(actor->meta.unit_index, &origin);
@@ -2103,8 +2103,8 @@ static void t3_position_check(long actor_index, long absolute)
 			boolean moved = actor_move_to_point(actor_index, &p->position, p->surface_index, NONE);
 
 			if (a1.log >= 2 && t1.tasks[t1.actor_task[absolute]].zone_follow)
-				platform_log("h3 ai1: zone follow %lx walked to %.1f %.1f %.1f (surface %ld) from surface %ld: %d", (unsigned long)actor_index, p->position.x,
-					p->position.y, p->position.z, (long)p->surface_index, (long)actor->input.pathfinding_surface_index, (int)moved);
+				platform_log("h3 ai1: zone follow %x walked to %.1f %.1f %.1f (surface %d) from surface %d: %d", (uint32_t)actor_index, p->position.x,
+					p->position.y, p->position.z, (int32_t)p->surface_index, (int32_t)actor->input.pathfinding_surface_index, (int)moved);
 			t1.walked++;
 		}
 		else
@@ -2125,16 +2125,16 @@ static void t3_position_check(long actor_index, long absolute)
 }
 
 /* step 3, after each run */
-static void t3_update(long tick)
+static void t3_update(int32_t tick)
 {
-	static long areas[T1_ENCOUNTERS][T1_SLOTS];
+	static int32_t areas[T1_ENCOUNTERS][T1_SLOTS];
 	static short area_counts[T1_ENCOUNTERS];
 	static unsigned char missing[T1_ENCOUNTERS];
 	int pass;
 	struct scenario *scenario = global_scenario_get();
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long player_unit = t1_player_unit(), e;
+	int32_t player_unit = t1_player_unit(), e;
 	real_point3d player;
 	boolean have_player = player_unit != NONE && object_try_and_get(player_unit);
 
@@ -2153,10 +2153,10 @@ static void t3_update(long tick)
 		data_iterator_new(&iterator, actor_data);
 		while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+			int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 			struct t1_task const *task;
 			float nearest;
-			long k;
+			int32_t k;
 
 			e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
 			if (absolute < 0 || absolute >= MAXIMUM_ACTORS || e < 0 || e >= T1_ENCOUNTERS || t1.actor_task[absolute] == NONE)
@@ -2192,18 +2192,18 @@ static void t3_update(long tick)
 		missing[e] = 0;
 		t3_write(e, areas[e], area_counts[e]);
 		if (a1.log)
-			platform_log("h3 ai1: areas %ld: %s: %d areas written", tick,
+			platform_log("h3 ai1: areas %d: %s: %d areas written", tick,
 				TAG_BLOCK_GET_ELEMENT(&scenario->ai_encounters, e, struct encounter_definition)->name, (int)area_counts[e]);
 	}
 	/* the actors' masks */
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct t1_task const *task;
-		unsigned long mask = 0, search = 0;
+		uint32_t mask = 0, search = 0;
 		float nearest;
-		long k;
+		int32_t k;
 
 		e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
 		if (absolute < 0 || absolute >= MAXIMUM_ACTORS)
@@ -2234,8 +2234,8 @@ static void t3_update(long tick)
 		t1.actor_mask[absolute] = mask;
 		t1.actor_search_mask[absolute] = search;
 		if (task->zone_follow && a1.log >= 2 && tick % 150 == 0)
-			platform_log("h3 ai1: zone follow %lx at %.1f %.1f %.1f: nearest %.1f mask %lx slots %d action %d position %d guard %d/%d",
-				(unsigned long)iterator.datum_index, t3_from->x, t3_from->y, t3_from->z, nearest, mask, (int)t1.slots_written[e],
+			platform_log("h3 ai1: zone follow %x at %.1f %.1f %.1f: nearest %.1f mask %x slots %d action %d position %d guard %d/%d",
+				(uint32_t)iterator.datum_index, t3_from->x, t3_from->y, t3_from->z, nearest, mask, (int)t1.slots_written[e],
 				(int)actor->state.action, (int)actor->firing_positions.current_position_index,
 				(int)actor->state.action_data.guard.guard_location_type, (int)actor->state.action_data.guard.guard_firing_position_index);
 		if (mask)
@@ -2246,25 +2246,25 @@ static void t3_update(long tick)
 
 /* (actor_firing_position.c actor_get_firing_position_group) an actor's firing position letters: its task's areas'
 (search areas while it searches); the engine's own when it has no task here */
-H2_ALIGN long h3_ai1_position_groups(long actor_index, boolean searching, long engine_groups)
+H2_ALIGN int32_t h3_ai1_position_groups(int32_t actor_index, boolean searching, int32_t engine_groups)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	if (!h3_ai1_writes_positions() || absolute < 0 || absolute >= MAXIMUM_ACTORS || t1.actor_of[absolute] != actor_index ||
 		!t1.actor_mask[absolute] || !h3_level_direct_loaded())
 	{
 		return engine_groups;
 	}
-	return (long)(t1.actor_mask[absolute] | (searching ? t1.actor_search_mask[absolute] : 0));
+	return (int32_t)(t1.actor_mask[absolute] | (searching ? t1.actor_search_mask[absolute] : 0));
 }
 
-static void t1_update(long tick)
+static void t1_update(int32_t tick)
 {
 	if (!t1.loaded)
 		return;
 	if (t1.made_for != (void const *)global_scenario_get())
 	{
-		long k;
+		int32_t k;
 
 		/* (a new level - a mission, or the same made again for another BSP -: its actors are new; the tasks' run is kept
 		(objectives_load); time going back - a revert - is h3_ai1_checkpoint's) */
@@ -2288,7 +2288,7 @@ static void t1_update(long tick)
 		t3_update(tick);
 	if (tick - t1.last_logged >= 1800 || tick < t1.last_logged)
 	{
-		long k, active = 0, held = 0;
+		int32_t k, active = 0, held = 0;
 
 		t1.last_logged = tick;
 		for (k = 0; k < t1.task_count; k++)
@@ -2296,8 +2296,8 @@ static void t1_update(long tick)
 			active += t1.tasks[k].active;
 			held += t1.tasks[k].count > 0;
 		}
-		platform_log("h3 ai1: tasks: %ld active, %ld holding actors; %ld assignments, %ld hand-overs, %ld exhausted, %ld conditions not known "
-			"(evaluations), positions written %ld times, %ld actors sent to choose again (%ld walked there), %ld berserk by task", active, held,
+		platform_log("h3 ai1: tasks: %d active, %d holding actors; %d assignments, %d hand-overs, %d exhausted, %d conditions not known "
+			"(evaluations), positions written %d times, %d actors sent to choose again (%d walked there), %d berserk by task", active, held,
 			t1.assignments, t1.handovers, t1.exhausted, t1.unknown_conditions, t1.writes, t1.cleared, t1.walked, t1.berserks);
 	}
 }
@@ -2327,21 +2327,21 @@ enum
 static struct
 {
 	void const *scenario;
-	long told_at[MAXIMUM_ACTORS];
-	long actor_of[MAXIMUM_ACTORS];
-	long shared, magic;
-	long last_logged;
+	int32_t told_at[MAXIMUM_ACTORS];
+	int32_t actor_of[MAXIMUM_ACTORS];
+	int32_t shared, magic;
+	int32_t last_logged;
 } s4;
 
-static void s4_update(long tick)
+static void s4_update(int32_t tick)
 {
-	static long squad_enemy[A1_SHARE_GROUPS];
+	static int32_t squad_enemy[A1_SHARE_GROUPS];
 	static short squad_best[A1_SHARE_GROUPS];
 	static real_point3d source_at[A1_SHARE_GROUPS];
 	struct scenario *scenario = global_scenario_get();
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long player_unit = t1_player_unit(), i;
+	int32_t player_unit = t1_player_unit(), i;
 
 	if (s4.scenario != (void const *)scenario)
 	{
@@ -2360,8 +2360,8 @@ static void s4_update(long tick)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long e = a1_share_group(actor);
-		long enemy;
+		int32_t e = a1_share_group(actor);
+		int32_t enemy;
 
 		if (e < 0 || e >= A1_SHARE_GROUPS || actor->meta.swarm || t1_strength(actor) <= 0.0f)
 			continue;
@@ -2376,8 +2376,8 @@ static void s4_update(long tick)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-		long e = a1_share_group(actor);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t e = a1_share_group(actor);
 
 		if (absolute < 0 || absolute >= MAXIMUM_ACTORS || actor->meta.swarm || t1_strength(actor) <= 0.0f)
 			continue;
@@ -2421,7 +2421,7 @@ static void s4_update(long tick)
 	if (tick - s4.last_logged >= 1800 || tick < s4.last_logged)
 	{
 		s4.last_logged = tick;
-		platform_log("h3 ai1: shared: %ld times a squad's enemy given to a member, %ld magic sight tasks' players", s4.shared, s4.magic);
+		platform_log("h3 ai1: shared: %d times a squad's enemy given to a member, %d magic sight tasks' players", s4.shared, s4.magic);
 	}
 }
 
@@ -2442,9 +2442,9 @@ static struct
 {
 	void const *scenario;
 	int mission;            /* -1 not set by the mission, 0 off, 1 on */
-	long last_throw[MAXIMUM_ACTORS];
-	long actor_of[MAXIMUM_ACTORS];
-	long refused_task, refused_timer, refused_collateral, refused_test, decided, started, not_ready, held;
+	int32_t last_throw[MAXIMUM_ACTORS];
+	int32_t actor_of[MAXIMUM_ACTORS];
+	int32_t refused_task, refused_timer, refused_collateral, refused_test, decided, started, not_ready, held;
 } g5 = { .mission = -1 };
 
 /* (h3_campaign.c, ai_grenades walked) */
@@ -2453,13 +2453,13 @@ H2_ALIGN void h3_ai1_grenades_set(boolean on)
 	g5.mission = on ? 1 : 0;
 }
 
-static void g5_update(long tick)
+static void g5_update(int32_t tick)
 {
 	static char mission[128];
 
 	if (g5.scenario != (void const *)global_scenario_get())
 	{
-		long k;
+		int32_t k;
 		char const *name = global_scenario_get() ? tag_get_name(global_scenario_index) : "";
 
 		/* (a level made again for a BSP of the same mission keeps the mission's switch; a new mission's begins unset) */
@@ -2471,8 +2471,8 @@ static void g5_update(long tick)
 			g5.actor_of[k] = NONE;
 	}
 	if (tick % 1800 == 0 && tick > 0)
-		platform_log("h3 ai1: grenades: %ld throws decided (%ld started at once); refused: %ld by task, %ld by delay, %ld friend near "
-			"the target, %ld no trajectory, %ld updates not ready (busy, hurt, not facing); the mission's switch %d (held %ld times)",
+		platform_log("h3 ai1: grenades: %d throws decided (%d started at once); refused: %d by task, %d by delay, %d friend near "
+			"the target, %d no trajectory, %d updates not ready (busy, hurt, not facing); the mission's switch %d (held %d times)",
 			g5.decided, g5.started, g5.refused_task, g5.refused_timer, g5.refused_collateral, g5.refused_test, g5.not_ready, g5.mission,
 			g5.held);
 	if (g5.mission >= 0 && ai_globals && ai_globals->grenades_enabled != (g5.mission != 0))
@@ -2494,19 +2494,19 @@ decision, made here in place of the engine's (its own check runs once per delay 
 - a task that inhibits grenades: none; the grenades carried (1..2) do not limit throws (the engine gives the actor its
   grenade to throw).
 Returns FALSE when it decided (thrown or not); TRUE (the engine's own check) only with step 5 off. */
-extern boolean actor_action_test_grenade(long actor_index);
-extern boolean actor_action_try_to_throw_grenade(long actor_index, boolean known_trajectory);
+extern boolean actor_action_test_grenade(int32_t actor_index);
+extern boolean actor_action_try_to_throw_grenade(int32_t actor_index, boolean known_trajectory);
 
-H2_ALIGN boolean h3_ai1_grenades_allowed(long actor_index, boolean *started)
+H2_ALIGN boolean h3_ai1_grenades_allowed(int32_t actor_index, boolean *started)
 {
 	static float const timer_scale[4] = { 3.0f, 1.25f, 1.1f, 0.5f };
 	static float const chance_scale[4] = { 0.0f, 0.5f, 0.85f, 1.5f };
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 	struct actor_datum *actor;
 	struct actor_variant_definition const *variant;
 	struct prop_datum *prop;
 	real_point3d target_at;
-	long tick, target;
+	int32_t tick, target;
 	short difficulty;
 	real distance, chance, per_update, collateral = 2.0f;
 	struct data_iterator iterator;
@@ -2545,7 +2545,7 @@ H2_ALIGN boolean h3_ai1_grenades_allowed(long actor_index, boolean *started)
 	if (distance < variant->grenade_combat.grenade_range_lower_bound || distance > variant->grenade_combat.grenade_range_upper_bound)
 		return FALSE;
 	/* (its own delay) */
-	tick = (long)game_time_get();
+	tick = (int32_t)game_time_get();
 	if (g5.actor_of[absolute] != actor_index)
 	{
 		g5.actor_of[absolute] = actor_index;
@@ -2650,7 +2650,7 @@ H2_ALIGN boolean h3_ai1_grenades_allowed(long actor_index, boolean *started)
 }
 
 /* (units.c through m1: a throw begun) */
-static void g5_thrown(long absolute, long actor_index, long tick)
+static void g5_thrown(int32_t absolute, int32_t actor_index, int32_t tick)
 {
 	if (absolute < 0 || absolute >= MAXIMUM_ACTORS)
 		return;
@@ -2659,10 +2659,10 @@ static void g5_thrown(long absolute, long actor_index, long tick)
 }
 
 /* every update: a grenade throw begun by an actor's unit (step 5's timer, the metrics) */
-static void a1_throws(long tick)
+static void a1_throws(int32_t tick)
 {
 	FILE *file = m1_file();
-	long player_unit;
+	int32_t player_unit;
 	real_point3d at;
 	short team = NONE;
 	struct data_iterator iterator;
@@ -2673,7 +2673,7 @@ static void a1_throws(long tick)
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
 		struct unit_datum *unit = actor->meta.unit_index != NONE ? (struct unit_datum *)object_try_and_get(actor->meta.unit_index) : NULL;
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		boolean throwing = unit && unit->unit.animation.state == _unit_state_throw_grenade;
 
 		if (absolute < 0 || absolute >= MAXIMUM_ACTORS)
@@ -2682,7 +2682,7 @@ static void a1_throws(long tick)
 		{
 			g5_thrown(absolute, iterator.datum_index, tick);
 			if (file && have_player)
-				fprintf(file, "G %ld %lx %d\n", tick, (unsigned long)iterator.datum_index, (int)m1_actor_ally(actor, team));
+				fprintf(file, "G %d %x %d\n", tick, (uint32_t)iterator.datum_index, (int)m1_actor_ally(actor, team));
 		}
 		m1.throwing[absolute] = (unsigned char)throwing;
 	}
@@ -2692,11 +2692,11 @@ static void a1_throws(long tick)
 
 H2_ALIGN void h3_ai1_update(void)
 {
-	long tick;
+	int32_t tick;
 
 	if (!h3_level_direct_loaded() || !actor_data)
 		return;
-	tick = (long)game_time_get();
+	tick = (int32_t)game_time_get();
 	if (tick != m1.throws_tick)
 	{
 		m1.throws_tick = tick;
@@ -2718,23 +2718,23 @@ H2_ALIGN void h3_ai1_update(void)
 #else
 
 void h3_ai1_update(void) {}
-void h3_ai1_metric_shot(long actor_index) { (void)actor_index; }
-void h3_ai1_metric_hit(long object_index, long owner_object_index) { (void)object_index; (void)owner_object_index; }
+void h3_ai1_metric_shot(int32_t actor_index) { (void)actor_index; }
+void h3_ai1_metric_hit(int32_t object_index, int32_t owner_object_index) { (void)object_index; (void)owner_object_index; }
 boolean h3_ai1_step(int step) { (void)step; return FALSE; }
 boolean h3_ai1_keeps_awake(void) { return FALSE; }
 struct h3_cache;
 void h3_ai1_checkpoint(boolean restore) { (void)restore; }
-void h3_ai1_objectives_load(struct h3_cache *cache, unsigned long scenario) { (void)cache; (void)scenario; }
-void h3_ai1_objective_reset(long objective, long task) { (void)objective; (void)task; }
+void h3_ai1_objectives_load(struct h3_cache *cache, uint32_t scenario) { (void)cache; (void)scenario; }
+void h3_ai1_objective_reset(int32_t objective, int32_t task) { (void)objective; (void)task; }
 boolean h3_ai1_writes_positions(void) { return FALSE; }
-boolean h3_ai1_task_value(unsigned long ai_value, int what, float *value) { (void)ai_value; (void)what; (void)value; return FALSE; }
+boolean h3_ai1_task_value(uint32_t ai_value, int what, float *value) { (void)ai_value; (void)what; (void)value; return FALSE; }
 struct real_point3d;
-boolean h3_ai1_actor_area_point(long actor_index, void const *near, void *point) { (void)actor_index; (void)near; (void)point; return FALSE; }
+boolean h3_ai1_actor_area_point(int32_t actor_index, void const *near, void *point) { (void)actor_index; (void)near; (void)point; return FALSE; }
 boolean h3_ai1_objectives_loaded(void) { return FALSE; }
-boolean h3_ai1_actor_task_flags(long actor_index, unsigned short *flags) { (void)actor_index; (void)flags; return FALSE; }
-boolean h3_ai1_actor_tasked(long actor_index) { (void)actor_index; return FALSE; }
-long h3_ai1_position_groups(long actor_index, boolean searching, long engine_groups) { (void)actor_index; (void)searching; return engine_groups; }
+boolean h3_ai1_actor_task_flags(int32_t actor_index, unsigned short *flags) { (void)actor_index; (void)flags; return FALSE; }
+boolean h3_ai1_actor_tasked(int32_t actor_index) { (void)actor_index; return FALSE; }
+int32_t h3_ai1_position_groups(int32_t actor_index, boolean searching, int32_t engine_groups) { (void)actor_index; (void)searching; return engine_groups; }
 void h3_ai1_grenades_set(boolean on) { (void)on; }
-boolean h3_ai1_grenades_allowed(long actor_index, boolean *started) { (void)actor_index; (void)started; return TRUE; }
+boolean h3_ai1_grenades_allowed(int32_t actor_index, boolean *started) { (void)actor_index; (void)started; return TRUE; }
 
 #endif

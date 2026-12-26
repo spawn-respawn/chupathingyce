@@ -231,34 +231,34 @@ static char const bitmap_format_bits_per_pixel[NUMBER_OF_BITMAP_FORMATS] =
 /* a tag of the pack, as it is built */
 struct build_tag
 {
-	long source_index;
-	unsigned long group_tag;
-	unsigned long parent_group_tags[2];
-	unsigned long source_base;
-	unsigned long root_size;
+	int32_t source_index;
+	uint32_t group_tag;
+	uint32_t parent_group_tags[2];
+	uint32_t source_base;
+	uint32_t root_size;
 	char const *name;
-	unsigned long name_offset;
-	unsigned long base_offset;
+	uint32_t name_offset;
+	uint32_t base_offset;
 };
 
 /* bytes of the source's tag data copied into the pack (a root, a block's
 elements, a data) */
 struct build_extent
 {
-	unsigned long source;
-	unsigned long size;
-	unsigned long offset;
+	uint32_t source;
+	uint32_t size;
+	uint32_t offset;
 };
 
 /* a model part's vertex or index buffer */
 struct build_buffer
 {
-	unsigned long source_header;
-	unsigned long source_data;
-	unsigned long size;
+	uint32_t source_header;
+	uint32_t source_data;
+	uint32_t size;
 	boolean index;
-	unsigned long header_offset;
-	unsigned long data_offset;
+	uint32_t header_offset;
+	uint32_t data_offset;
 	/* (a Custom Edition model's: its bytes made by the builder,
 	scene_pack_ce_part_buffers, not the source's) */
 	unsigned char *made;
@@ -270,47 +270,47 @@ bitmap's or the permutation's place in the pack's tags, and its tag (the
 source's index: a bitmap's channel order) */
 struct build_item
 {
-	unsigned long location;
+	uint32_t location;
 	boolean bitmap;
-	long source_index;
+	int32_t source_index;
 	/* (a permutation's) its sound's place in the pack's tags */
-	unsigned long sound_location;
+	uint32_t sound_location;
 };
 
 /* a pointer of the pack to a buffer's header or bytes, made once they have
 their places */
 struct build_buffer_fixup
 {
-	unsigned long location;
-	long buffer;
+	uint32_t location;
+	int32_t buffer;
 	boolean data;
 };
 
 /* bytes of the source's file (pixels, samples) the pack holds */
 struct build_range
 {
-	unsigned long source;
-	unsigned long size;
+	uint32_t source;
+	uint32_t size;
 	/* (once placed) where in the pack's data */
-	unsigned long offset;
-	long order;
+	uint32_t offset;
+	int32_t order;
 };
 
 /* a file offset in the pack's tags made one of the pack's data: the range's
 place plus delta */
 struct build_range_fixup
 {
-	unsigned long location;
-	long range;
-	long delta;
+	uint32_t location;
+	int32_t range;
+	int32_t delta;
 };
 
 /* (a compressed map's) a place the inflate can begin again: its inflated
 offset, the compressed byte it is at (and its bit), the window before it */
 struct source_point
 {
-	unsigned long out;
-	unsigned long in;
+	uint32_t out;
+	uint32_t in;
 	int bits;
 	unsigned char *window;
 };
@@ -325,17 +325,17 @@ struct source_reader
 	boolean ended;
 	unsigned char *input;
 	unsigned char *bounce;
-	unsigned long position;
-	unsigned long file_length;
+	uint32_t position;
+	uint32_t file_length;
 	unsigned long long read_bytes;
 	int volatile const *cancel;
 	/* (the build's progress: where the read's part begins and how much
 	of it the read is (0 and 40, then 50 and 49), every pack's of the read
 	(the packs that share it show the same); read in place, the bytes the
 	part reads and has read) */
-	long progress_base;
-	long progress_span;
-	unsigned long progress_length;
+	int32_t progress_base;
+	int32_t progress_span;
+	uint32_t progress_length;
 	struct scene_pack_build_result *progress_results;
 	short progress_count;
 	unsigned long long phase_total;
@@ -343,21 +343,21 @@ struct source_reader
 	/* (read from the map's decompressed copy: scene_pack_copy_source) its
 	token, and the map's header it must still have */
 	boolean using_copy;
-	unsigned long copy_token;
+	uint32_t copy_token;
 	unsigned char map_header[CACHE_FILE_HEADER_SIZE];
 	/* (compressed) the file's offset after its last read; the places to
 	begin again (their windows in one block: scene_pack_big_alloc's or the C
 	heap's), made every span bytes of the inflated file */
-	unsigned long input_offset;
+	uint32_t input_offset;
 	struct source_point points[SOURCE_POINTS];
 	short point_count;
-	unsigned long point_span;
+	uint32_t point_span;
 	unsigned char *windows;
 	boolean windows_big;
 	boolean raw;
 	/* (the build's measure) bytes inflated, and the times it began again */
 	unsigned long long inflated_bytes;
-	long jumps;
+	int32_t jumps;
 	/* (the places read from its file: t:\packs\<map>.zidx) */
 	short points_loaded;
 };
@@ -370,56 +370,56 @@ struct build_state
 	/* the source's tag data (as the Xbox has it, at its tag cache's
 	address; a Custom Edition map's moved to where it is) and its table */
 	unsigned char *tags;
-	unsigned long tags_size;
-	unsigned long source_address;
+	uint32_t tags_size;
+	uint32_t source_address;
 	/* (a Custom Edition map's: scene_pack_ce.c) */
 	struct scene_pack_ce *custom_edition;
 	/* (a made bitmap's pixels offset fields, in the blob) */
-	unsigned long made_pixels[H3_SPARTAN_MAXIMUM_BITMAPS];
-	long made_pixels_count;
+	uint32_t made_pixels[H3_SPARTAN_MAXIMUM_BITMAPS];
+	int32_t made_pixels_count;
 	/* (a recipe with "blocks": Forge's building blocks, made from the
 	source's tags as more of them, its tags counting on from source_count:
 	scene_pack_blocks.c) */
 	struct scene_pack_blocks *blocks;
 	struct build_item *items;
-	long item_count;
-	long item_capacity;
-	unsigned long instances;
-	long source_count;
-	unsigned long vertex_buffers;
-	long vertex_buffer_count;
-	unsigned long index_buffers;
-	long index_buffer_count;
+	int32_t item_count;
+	int32_t item_capacity;
+	uint32_t instances;
+	int32_t source_count;
+	uint32_t vertex_buffers;
+	int32_t vertex_buffer_count;
+	uint32_t index_buffers;
+	int32_t index_buffer_count;
 	/* each source tag's place in the pack (NONE: not in it) */
-	long *pack_index;
+	int32_t *pack_index;
 
 	struct build_tag *pack_tags;
-	long pack_tag_count;
+	int32_t pack_tag_count;
 
 	unsigned char *blob;
-	unsigned long blob_size;
-	unsigned long blob_capacity;
+	uint32_t blob_size;
+	uint32_t blob_capacity;
 	boolean blob_big;   /* (scene_pack_big_alloc's) */
-	void (*blob_free)(void *data, unsigned long size);   /* (its own: the hook's when it was made) */
+	void (*blob_free)(void *data, uint32_t size);   /* (its own: the hook's when it was made) */
 
 	struct build_extent *extents;
-	long extent_count;
-	long extent_capacity;
+	int32_t extent_count;
+	int32_t extent_capacity;
 	boolean extents_sorted;
 
 	struct build_buffer *buffers;
-	long buffer_count;
-	long buffer_capacity;
+	int32_t buffer_count;
+	int32_t buffer_capacity;
 	struct build_buffer_fixup *buffer_fixups;
-	long buffer_fixup_count;
-	long buffer_fixup_capacity;
+	int32_t buffer_fixup_count;
+	int32_t buffer_fixup_capacity;
 
 	struct build_range *ranges;
-	long range_count;
-	long range_capacity;
+	int32_t range_count;
+	int32_t range_capacity;
 	struct build_range_fixup *range_fixups;
-	long range_fixup_count;
-	long range_fixup_capacity;
+	int32_t range_fixup_count;
+	int32_t range_fixup_capacity;
 
 	unsigned short model_part_layout;
 	/* (a backdrop's: scene_pack_backdrop_prepare) the structure bsp it
@@ -427,16 +427,16 @@ struct build_state
 	its Xbox address bsp_address), its tag (the source's index), its
 	header's buffers, and its materials' layout; the source's scenario */
 	unsigned char *bsp;
-	unsigned long bsp_address;
-	unsigned long bsp_size;
-	long bsp_tag;
-	unsigned long bsp_vertex_buffers;
-	long bsp_vertex_buffer_count;
-	unsigned long bsp_lightmap_buffers;
-	long bsp_lightmap_buffer_count;
+	uint32_t bsp_address;
+	uint32_t bsp_size;
+	int32_t bsp_tag;
+	uint32_t bsp_vertex_buffers;
+	int32_t bsp_vertex_buffer_count;
+	uint32_t bsp_lightmap_buffers;
+	int32_t bsp_lightmap_buffer_count;
 	unsigned short bsp_material_layout;
-	long scenario_tag;
-	long walked;
+	int32_t scenario_tag;
+	int32_t walked;
 	boolean failed;
 	int volatile const *cancel;
 
@@ -445,26 +445,26 @@ struct build_state
 	(build_animations_plan, build_animations_patch) */
 	struct build_reduced_animation
 	{
-		unsigned long animation;
+		uint32_t animation;
 	} *reduced;
-	long reduced_count;
-	long reduced_capacity;
-	long reduced_bytes;
+	int32_t reduced_count;
+	int32_t reduced_capacity;
+	int32_t reduced_bytes;
 };
 
 /* ---------- globals */
 
-void (*scene_pack_io_hook)(unsigned long bytes, boolean source, boolean write) = NULL;
-void (*scene_pack_blocks_source_hook)(unsigned char *tags, unsigned long size, unsigned long address,
-	unsigned long instances, long count) = NULL;
+void (*scene_pack_io_hook)(uint32_t bytes, boolean source, boolean write) = NULL;
+void (*scene_pack_blocks_source_hook)(unsigned char *tags, uint32_t size, uint32_t address,
+	uint32_t instances, int32_t count) = NULL;
 struct scene_pack_copy_source const *scene_pack_copy_source = NULL;
 
 /* ---------- prototypes */
 
-static boolean layout_copy(struct build_state *state, unsigned short layout, unsigned long source,
-	unsigned long offset, short depth);
+static boolean layout_copy(struct build_state *state, unsigned short layout, uint32_t source,
+	uint32_t offset, short depth);
 static short tuning_find(char const *name);
-static boolean tune_flyable_pelican(struct build_state *state, long pack_index, char *why, long why_size);
+static boolean tune_flyable_pelican(struct build_state *state, int32_t pack_index, char *why, int32_t why_size);
 
 /* the tunings a recipe may name (tune lines): what each changes in one of
 the pack's tags once it is built (our own values, never another map's
@@ -473,9 +473,9 @@ a pack made again) */
 static struct
 {
 	char const *name;
-	unsigned long group_tag;
+	uint32_t group_tag;
 	char const *version;
-	boolean (*apply)(struct build_state *state, long pack_index, char *why, long why_size);
+	boolean (*apply)(struct build_state *state, int32_t pack_index, char *why, int32_t why_size);
 } const scene_pack_tunings[] =
 {
 	{ "flyable_pelican", 'vehi', "1", tune_flyable_pelican },
@@ -483,12 +483,12 @@ static struct
 
 /* ---------- private code */
 
-static unsigned long read_u32(void const *address)
+static uint32_t read_u32(void const *address)
 {
 	unsigned char const *bytes = address;
 
-	return (unsigned long)bytes[0] | ((unsigned long)bytes[1] << 8) | ((unsigned long)bytes[2] << 16) |
-		((unsigned long)bytes[3] << 24);
+	return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) | ((uint32_t)bytes[2] << 16) |
+		((uint32_t)bytes[3] << 24);
 }
 
 static short read_s16(void const *address)
@@ -506,7 +506,7 @@ static void write_u16(void *address, unsigned short value)
 	bytes[1] = (unsigned char)(value >> 8);
 }
 
-static void write_u32(void *address, unsigned long value)
+static void write_u32(void *address, uint32_t value)
 {
 	unsigned char *bytes = address;
 
@@ -525,14 +525,14 @@ static unsigned long long read_u64(void const *address)
 
 static void write_u64(void *address, unsigned long long value)
 {
-	write_u32(address, (unsigned long)value);
-	write_u32((unsigned char *)address + 4, (unsigned long)(value >> 32));
+	write_u32(address, (uint32_t)value);
+	write_u32((unsigned char *)address + 4, (uint32_t)(value >> 32));
 }
 
-static unsigned long long fnv_bytes(unsigned long long hash, void const *data, unsigned long size)
+static unsigned long long fnv_bytes(unsigned long long hash, void const *data, uint32_t size)
 {
 	unsigned char const *bytes = data;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < size; index++)
 	{
@@ -544,28 +544,28 @@ static unsigned long long fnv_bytes(unsigned long long hash, void const *data, u
 
 #define FNV_BASIS 0xCBF29CE484222325ULL
 
-static unsigned long crc_bytes(unsigned long crc, void const *data, unsigned long size)
+static uint32_t crc_bytes(uint32_t crc, void const *data, uint32_t size)
 {
-	return (unsigned long)crc32((uLong)crc, (Bytef const *)data, (uInt)size);
+	return (uint32_t)crc32((uLong)crc, (Bytef const *)data, (uInt)size);
 }
 
 /* a read or write of a build's or a load's done (its pauses and pace:
 scene_pack_io_hook) */
-static void io_done(unsigned long bytes)
+static void io_done(uint32_t bytes)
 {
 	if (scene_pack_io_hook)
 		scene_pack_io_hook(bytes, FALSE, FALSE);
 }
 
 /* (the same, of the source map) */
-static void io_done_source(unsigned long bytes)
+static void io_done_source(uint32_t bytes)
 {
 	if (scene_pack_io_hook)
 		scene_pack_io_hook(bytes, TRUE, FALSE);
 }
 
 /* (the same, a write of a pack) */
-static void io_done_write(unsigned long bytes)
+static void io_done_write(uint32_t bytes)
 {
 	if (scene_pack_io_hook)
 		scene_pack_io_hook(bytes, FALSE, TRUE);
@@ -576,14 +576,14 @@ pause after it (scene_pack_io_hook): the memory card serves one request at
 a time, and one write of a backdrop's 9 MB of tags held it for 11 s on a
 tester's card (750 KB/s) - every other thread's file call behind it, the
 game thread's frame with them (insider.25). FALSE if a write failed */
-static boolean pack_write(FILE *file, void const *data, unsigned long size)
+static boolean pack_write(FILE *file, void const *data, uint32_t size)
 {
 	unsigned char const *bytes = (unsigned char const *)data;
-	unsigned long done = 0;
+	uint32_t done = 0;
 
 	while (done < size)
 	{
-		unsigned long chunk = size - done > WRITE_PIECE_SIZE ? WRITE_PIECE_SIZE : size - done;
+		uint32_t chunk = size - done > WRITE_PIECE_SIZE ? WRITE_PIECE_SIZE : size - done;
 
 		/* (a piece larger than stdio's buffer is written as it is: one
 		request of the card's; a smaller one waits in the buffer for more) */
@@ -597,7 +597,7 @@ static boolean pack_write(FILE *file, void const *data, unsigned long size)
 
 /* the build's progress, value of 100, given to every pack of its read (the
 lobby shows any of them: one that shares another's read moves with it) */
-static void progress_set(struct scene_pack_build_result *results, short count, long value)
+static void progress_set(struct scene_pack_build_result *results, short count, int32_t value)
 {
 	short index;
 
@@ -609,13 +609,13 @@ static void progress_set(struct scene_pack_build_result *results, short count, l
 job's step of BUILD_PROGRESS_JOB_STEPS begun */
 static void build_job_progress(struct scene_pack_build_result *results, short count, short job, short step)
 {
-	long done = (long)job * BUILD_PROGRESS_JOB_STEPS + step;
+	int32_t done = (int32_t)job * BUILD_PROGRESS_JOB_STEPS + step;
 
 	progress_set(results, count, BUILD_PROGRESS_TAGS_READ +
-		done * (BUILD_PROGRESS_TAGS_MADE - BUILD_PROGRESS_TAGS_READ) / ((long)count * BUILD_PROGRESS_JOB_STEPS));
+		done * (BUILD_PROGRESS_TAGS_MADE - BUILD_PROGRESS_TAGS_READ) / ((int32_t)count * BUILD_PROGRESS_JOB_STEPS));
 }
 
-static void why_set(char *why, long why_size, char const *format, char const *detail)
+static void why_set(char *why, int32_t why_size, char const *format, char const *detail)
 {
 	if (why && why_size > 0)
 		snprintf(why, why_size, format, detail ? detail : "");
@@ -658,7 +658,7 @@ static boolean names_match_prefix(char const *name, char const *prefix)
 /* a pack's, a map's name: letters, digits, '_' and '-' */
 static boolean name_valid(char const *name)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	for (; name[length]; length++)
 	{
@@ -675,7 +675,7 @@ static boolean name_valid(char const *name)
 }
 
 char *scene_pack_group_text(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char text[5])
 {
 	short index;
@@ -691,7 +691,7 @@ char *scene_pack_group_text(
 }
 
 static struct tag_schema_group const *schema_group_get(
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
 	struct tag_schema_group const *const *list;
 
@@ -711,11 +711,11 @@ static struct tag_schema_group const *schema_group_get(
 /* ---------- the recipe */
 
 /* the next line of text (from *cursor to end), its spaces trimmed */
-static boolean recipe_line(char const **cursor, char const *end, char *line, long line_size)
+static boolean recipe_line(char const **cursor, char const *end, char *line, int32_t line_size)
 {
 	char const *start = *cursor;
 	char const *stop;
-	long length;
+	int32_t length;
 
 	if (start >= end)
 		return FALSE;
@@ -727,7 +727,7 @@ static boolean recipe_line(char const **cursor, char const *end, char *line, lon
 		start++;
 	while (stop > start && (stop[-1] == ' ' || stop[-1] == '\t' || stop[-1] == '\r'))
 		stop--;
-	length = (long)(stop - start);
+	length = (int32_t)(stop - start);
 	if (length >= line_size)
 		length = -1;
 	if (length >= 0)
@@ -744,7 +744,7 @@ static boolean recipe_line(char const **cursor, char const *end, char *line, lon
 }
 
 /* a group's four characters (printable) */
-static boolean recipe_group(char const *text, unsigned long *group_tag)
+static boolean recipe_group(char const *text, uint32_t *group_tag)
 {
 	short index;
 
@@ -762,14 +762,14 @@ static boolean recipe_group(char const *text, unsigned long *group_tag)
 static boolean recipe_tag(char const *text, struct scene_pack_recipe_tag *tag, boolean path_needed)
 {
 	char const *path;
-	long length;
+	int32_t length;
 
 	if (!recipe_group(text, &tag->group_tag))
 		return FALSE;
 	path = text + 4;
 	while (*path == ' ' || *path == '\t')
 		path++;
-	length = (long)strlen(path);
+	length = (int32_t)strlen(path);
 	if ((path_needed && !length) || length >= SCENE_PACK_TAG_PATH_SIZE)
 		return FALSE;
 	for (; *path; path++)
@@ -784,15 +784,15 @@ static boolean recipe_tag(char const *text, struct scene_pack_recipe_tag *tag, b
 
 boolean scene_pack_recipe_parse(
 	char const *text,
-	long length,
+	int32_t length,
 	struct scene_pack_recipe *recipe,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	char const *cursor = text;
 	char const *end;
 	char line[SCENE_PACK_TAG_PATH_SIZE + 16];
-	long line_number = 0;
+	int32_t line_number = 0;
 	unsigned long long hash = FNV_BASIS;
 	char version[16];
 	short index;
@@ -808,18 +808,18 @@ boolean scene_pack_recipe_parse(
 	{
 		char word[16];
 		char const *rest;
-		long word_length;
+		int32_t word_length;
 
 		line_number++;
 		if (line[0] == 1)
 		{
-			snprintf(why, why_size, "the recipe's line %ld is too long", line_number);
+			snprintf(why, why_size, "the recipe's line %d is too long", line_number);
 			return FALSE;
 		}
 		if (!line[0] || line[0] == '#')
 			continue;
-		word_length = (long)strcspn(line, " \t");
-		if (word_length >= (long)sizeof(word))
+		word_length = (int32_t)strcspn(line, " \t");
+		if (word_length >= (int32_t)sizeof(word))
 			word_length = sizeof(word) - 1;
 		memcpy(word, line, word_length);
 		word[word_length] = 0;
@@ -834,7 +834,7 @@ boolean scene_pack_recipe_parse(
 		{
 			while (*rest)
 			{
-				long name_length = (long)strcspn(rest, " \t");
+				int32_t name_length = (int32_t)strcspn(rest, " \t");
 				char name[SCENE_PACK_NAME_SIZE];
 
 				if (recipe->map_count >= SCENE_PACK_MAXIMUM_MAPS || name_length >= SCENE_PACK_NAME_SIZE)
@@ -850,7 +850,7 @@ boolean scene_pack_recipe_parse(
 			}
 			if (*rest)
 			{
-				snprintf(why, why_size, "the recipe's line %ld names a map that cannot be one", line_number);
+				snprintf(why, why_size, "the recipe's line %d names a map that cannot be one", line_number);
 				return FALSE;
 			}
 		}
@@ -870,20 +870,20 @@ boolean scene_pack_recipe_parse(
 				strspn(size_text, "0123456789") != strlen(size_text) || strlen(size_text) > 10 ||
 				strlen(checksum_text) != 8 || strspn(checksum_text, "0123456789abcdefABCDEF") != 8)
 			{
-				snprintf(why, why_size, "the recipe's line %ld names a Custom Edition map that cannot be one", line_number);
+				snprintf(why, why_size, "the recipe's line %d names a Custom Edition map that cannot be one", line_number);
 				return FALSE;
 			}
 			for (size = 0, end = size_text; *end; end++)
 				size = size * 10 + (unsigned long long)(*end - '0');
 			if (!size || size > 0x7FFFFFFFULL)
 			{
-				snprintf(why, why_size, "the recipe's line %ld names a Custom Edition map that cannot be one", line_number);
+				snprintf(why, why_size, "the recipe's line %d names a Custom Edition map that cannot be one", line_number);
 				return FALSE;
 			}
 			map = &recipe->custom_edition_maps[recipe->custom_edition_map_count++];
 			memcpy(map->name, name, strlen(name) + 1);
-			map->file_size = (unsigned long)size;
-			map->checksum = (unsigned long)strtoul(checksum_text, &end, 16);
+			map->file_size = (uint32_t)size;
+			map->checksum = (uint32_t)strtoul(checksum_text, &end, 16);
 		}
 		/* (Halo 3's model of a look: h3_spartan.h; the look a word, no spaces) */
 		else if (!strcmp(word, "h3spartan") && strlen(rest) < sizeof(recipe->h3_look) && !strpbrk(rest, " \t"))
@@ -934,7 +934,7 @@ boolean scene_pack_recipe_parse(
 		else if (!strcmp(word, "tune") && recipe->tune_count < SCENE_PACK_MAXIMUM_TUNES)
 		{
 			struct scene_pack_recipe_tune *tune = &recipe->tunes[recipe->tune_count];
-			long tuning_length = (long)strcspn(rest, " \t");
+			int32_t tuning_length = (int32_t)strcspn(rest, " \t");
 			char const *tag_text = rest + tuning_length;
 			short tuning;
 
@@ -951,7 +951,7 @@ boolean scene_pack_recipe_parse(
 			if (tuning == NONE || !recipe_tag(tag_text, &tune->tag, TRUE) ||
 				tune->tag.group_tag != scene_pack_tunings[tuning].group_tag)
 			{
-				snprintf(why, why_size, "the recipe's line %ld names a tuning that is not one", line_number);
+				snprintf(why, why_size, "the recipe's line %d names a tuning that is not one", line_number);
 				return FALSE;
 			}
 			recipe->tune_count++;
@@ -969,7 +969,7 @@ boolean scene_pack_recipe_parse(
 		}
 		else
 		{
-			snprintf(why, why_size, "the recipe's line %ld is not one a recipe has", line_number);
+			snprintf(why, why_size, "the recipe's line %d is not one a recipe has", line_number);
 			return FALSE;
 		}
 	}
@@ -1134,7 +1134,7 @@ boolean scene_pack_recipe_parse(
 	return TRUE;
 }
 
-unsigned long scene_pack_recipe_size(
+uint32_t scene_pack_recipe_size(
 	void)
 {
 	return sizeof(struct scene_pack_recipe);
@@ -1156,11 +1156,11 @@ boolean scene_pack_recipe_root_is_multiplayer_unit(
 /* ---------- the source map */
 
 /* an Xbox map's header: its signatures, version, sizes */
-static boolean source_header_valid(unsigned char const *header, unsigned long file_size)
+static boolean source_header_valid(unsigned char const *header, uint32_t file_size)
 {
-	unsigned long file_length = read_u32(header + 8);
-	unsigned long tag_data_offset = read_u32(header + 16);
-	unsigned long tag_data_size = read_u32(header + 20);
+	uint32_t file_length = read_u32(header + 8);
+	uint32_t tag_data_offset = read_u32(header + 16);
+	uint32_t tag_data_size = read_u32(header + 20);
 
 	return read_u32(header) == CACHE_FILE_HEADER_SIGNATURE && read_u32(header + 0x7FC) == CACHE_FILE_FOOTER_SIGNATURE &&
 		read_u32(header + 4) == CACHE_FILE_XBOX_VERSION &&
@@ -1170,18 +1170,18 @@ static boolean source_header_valid(unsigned char const *header, unsigned long fi
 		tag_data_size <= file_length - tag_data_offset && file_size >= CACHE_FILE_HEADER_SIZE;
 }
 
-static void map_path(char *path, long path_size, char const *maps_directory, char const *map)
+static void map_path(char *path, int32_t path_size, char const *maps_directory, char const *map)
 {
-	long length = (long)strlen(maps_directory);
+	int32_t length = (int32_t)strlen(maps_directory);
 
 	snprintf(path, path_size, "%s%s%s.map", maps_directory,
 		length && maps_directory[length - 1] != '/' && maps_directory[length - 1] != '\\' ? "/" : "", map);
 }
 
 /* the file's size, or NONE */
-static long file_size_get(FILE *file)
+static int32_t file_size_get(FILE *file)
 {
-	long size;
+	int32_t size;
 
 	if (fseek(file, 0, SEEK_END))
 		return NONE;
@@ -1194,13 +1194,13 @@ static long file_size_get(FILE *file)
 /* the map of that name in maps_directory, an Xbox map: its header (if not
 NULL), its file's size, its identity as packs record it (FALSE if it is not
 there or not one) */
-static boolean map_identity(char const *maps_directory, char const *map, unsigned char *header_out, long *size_out,
+static boolean map_identity(char const *maps_directory, char const *map, unsigned char *header_out, int32_t *size_out,
 	unsigned long long *source_hash)
 {
 	char path[512];
 	unsigned char header[CACHE_FILE_HEADER_SIZE];
 	FILE *file;
-	long size;
+	int32_t size;
 	boolean found;
 
 	map_path(path, sizeof(path), maps_directory, map);
@@ -1209,7 +1209,7 @@ static boolean map_identity(char const *maps_directory, char const *map, unsigne
 		return FALSE;
 	size = file_size_get(file);
 	found = size >= CACHE_FILE_HEADER_SIZE && fread(header, 1, sizeof(header), file) == sizeof(header) &&
-		source_header_valid(header, (unsigned long)size);
+		source_header_valid(header, (uint32_t)size);
 	fclose(file);
 	if (!found)
 		return FALSE;
@@ -1221,13 +1221,13 @@ static boolean map_identity(char const *maps_directory, char const *map, unsigne
 	{
 		unsigned char size_bytes[4];
 
-		write_u32(size_bytes, (unsigned long)size);
+		write_u32(size_bytes, (uint32_t)size);
 		*source_hash = fnv_bytes(fnv_bytes(FNV_BASIS, header, sizeof(header)), size_bytes, 4);
 	}
 	return TRUE;
 }
 
-static FILE *copy_open(char const *map, unsigned char const *header, unsigned long *token);
+static FILE *copy_open(char const *map, unsigned char const *header, uint32_t *token);
 
 boolean scene_pack_recipe_mcc_fallback(
 	struct scene_pack_recipe *recipe,
@@ -1278,10 +1278,10 @@ boolean scene_pack_source_check(
 	struct scene_pack_recipe const *recipe,
 	char const *maps_directory,
 	char *map_name,
-	long map_name_size,
+	int32_t map_name_size,
 	unsigned long long *source_hash,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	if (recipe->custom_edition_map_count)
 		return scene_pack_ce_source_check(recipe, maps_directory, map_name, map_name_size, source_hash, why, why_size);
@@ -1296,7 +1296,7 @@ boolean scene_pack_source_find(
 	struct scene_pack_recipe const *recipe,
 	char const *maps_directory,
 	char *map_name,
-	long map_name_size,
+	int32_t map_name_size,
 	unsigned long long *source_hash)
 {
 	short index;
@@ -1336,12 +1336,12 @@ boolean scene_pack_source_identity(
 /* the map's decompressed copy (scene_pack_copy_source), opened, if it is
 that map's: its header header (the maps folder's map's) byte for byte, a
 checksum in it, and room in it for the map's whole length. NULL if not */
-static FILE *copy_open(char const *map, unsigned char const *header, unsigned long *token)
+static FILE *copy_open(char const *map, unsigned char const *header, uint32_t *token)
 {
 	unsigned char copy_header[CACHE_FILE_HEADER_SIZE];
-	unsigned long checksum = read_u32(header + 0x64);
+	uint32_t checksum = read_u32(header + 0x64);
 	FILE *file;
-	long size;
+	int32_t size;
 
 	if (!scene_pack_copy_source || !scene_pack_copy_source->open || checksum == 0 || checksum == 0xFFFFFFFFUL)
 		return NULL;
@@ -1349,7 +1349,7 @@ static FILE *copy_open(char const *map, unsigned char const *header, unsigned lo
 	if (!file)
 		return NULL;
 	size = file_size_get(file);
-	if (size < 0 || (unsigned long)size < read_u32(header + 8) ||
+	if (size < 0 || (uint32_t)size < read_u32(header + 8) ||
 		fread(copy_header, 1, sizeof(copy_header), file) != sizeof(copy_header) ||
 		memcmp(copy_header, header, sizeof(copy_header)))
 	{
@@ -1364,13 +1364,13 @@ boolean scene_pack_source_seekable(
 	char const *map)
 {
 	unsigned char header[CACHE_FILE_HEADER_SIZE];
-	long size = 0;
-	unsigned long token = 0;
+	int32_t size = 0;
+	uint32_t token = 0;
 	FILE *copy;
 
 	if (!map_identity(maps_directory, map, header, &size, NULL))
 		return FALSE;
-	if ((unsigned long)size == read_u32(header + 8))
+	if ((uint32_t)size == read_u32(header + 8))
 		return TRUE;
 	copy = copy_open(map, header, &token);
 	if (copy)
@@ -1396,7 +1396,7 @@ static void source_close(struct source_reader *reader)
 	if (reader->windows)
 	{
 		if (reader->windows_big)
-			scene_pack_big_free(reader->windows, (unsigned long)SOURCE_POINTS * SOURCE_POINT_WINDOW);
+			scene_pack_big_free(reader->windows, (uint32_t)SOURCE_POINTS * SOURCE_POINT_WINDOW);
 		else
 			free(reader->windows);
 	}
@@ -1406,9 +1406,9 @@ static void source_close(struct source_reader *reader)
 /* (compressed) the inflate begun again at point (NULL: the map's start) */
 static boolean source_restart(struct source_reader *reader, struct source_point const *point)
 {
-	unsigned long in = point ? point->in - (point->bits ? 1 : 0) : CACHE_FILE_HEADER_SIZE;
+	uint32_t in = point ? point->in - (point->bits ? 1 : 0) : CACHE_FILE_HEADER_SIZE;
 
-	if (fseek(reader->file, (long)in, SEEK_SET))
+	if (fseek(reader->file, (int32_t)in, SEEK_SET))
 		return FALSE;
 	reader->input_offset = in;
 	reader->ended = FALSE;
@@ -1493,11 +1493,11 @@ static boolean pack_path_in_memory(char const *pack_path)
 		!memcmp(pack_path, SCENE_PACK_MEMORY_PREFIX, sizeof(SCENE_PACK_MEMORY_PREFIX) - 1)) || pack_path_in_source(pack_path);
 }
 
-static void source_index_path(char *path, long path_size, char const *pack_path, char const *map)
+static void source_index_path(char *path, int32_t path_size, char const *pack_path, char const *map)
 {
 	char const *slash = NULL;
 	char const *cursor;
-	long length;
+	int32_t length;
 
 	/* (a pack built in memory names its would-be file after the prefix:
 	the index beside the packs' files is read, never written for it) */
@@ -1510,7 +1510,7 @@ static void source_index_path(char *path, long path_size, char const *pack_path,
 		if (*cursor == '\\' || *cursor == '/')
 			slash = cursor;
 	}
-	length = slash ? (long)(slash - pack_path + 1) : 0;
+	length = slash ? (int32_t)(slash - pack_path + 1) : 0;
 	snprintf(path, (size_t)path_size, "%.*s%s.zidx", (int)length, pack_path, map);
 }
 
@@ -1518,7 +1518,7 @@ static void source_index_load(struct source_reader *reader, char const *path, un
 {
 	unsigned char fixed[SOURCE_INDEX_FIXED];
 	unsigned char entry[12];
-	unsigned long crc, count, span, stored, index;
+	uint32_t crc, count, span, stored, index;
 	struct source_point points[SOURCE_POINTS];
 	FILE *file;
 	boolean good = FALSE;
@@ -1573,7 +1573,7 @@ static void source_index_save(struct source_reader const *reader, char const *pa
 	unsigned char fixed[SOURCE_INDEX_FIXED];
 	unsigned char entry[12];
 	char temporary[512];
-	unsigned long crc;
+	uint32_t crc;
 	short index;
 	FILE *file;
 	boolean good;
@@ -1588,14 +1588,14 @@ static void source_index_save(struct source_reader const *reader, char const *pa
 	write_u32(fixed + 8, SOURCE_INDEX_VERSION);
 	memcpy(fixed + 12, header, CACHE_FILE_HEADER_SIZE);
 	write_u32(fixed + 12 + CACHE_FILE_HEADER_SIZE, reader->point_span);
-	write_u32(fixed + 16 + CACHE_FILE_HEADER_SIZE, (unsigned long)reader->point_count);
+	write_u32(fixed + 16 + CACHE_FILE_HEADER_SIZE, (uint32_t)reader->point_count);
 	crc = crc_bytes(0, fixed, sizeof(fixed));
 	good = fwrite(fixed, 1, sizeof(fixed), file) == sizeof(fixed);
 	for (index = 0; good && index < reader->point_count; index++)
 	{
 		write_u32(entry, reader->points[index].out);
 		write_u32(entry + 4, reader->points[index].in);
-		write_u32(entry + 8, (unsigned long)reader->points[index].bits);
+		write_u32(entry + 8, (uint32_t)reader->points[index].bits);
 		crc = crc_bytes(crc, entry, sizeof(entry));
 		good = fwrite(entry, 1, sizeof(entry), file) == sizeof(entry);
 	}
@@ -1610,7 +1610,7 @@ static void source_index_save(struct source_reader const *reader, char const *pa
 	good = !fclose(file) && good;
 	if (good)
 	{
-		io_done_write((unsigned long)SOURCE_INDEX_FIXED + (unsigned long)reader->point_count * 12);
+		io_done_write((uint32_t)SOURCE_INDEX_FIXED + (uint32_t)reader->point_count * 12);
 		remove(path);
 		good = !rename(temporary, path);
 	}
@@ -1632,7 +1632,7 @@ static void source_point_add(struct source_reader *reader)
 		return;
 	}
 	point = &reader->points[reader->point_count];
-	point->window = reader->windows + (unsigned long)reader->point_count * SOURCE_POINT_WINDOW;
+	point->window = reader->windows + (uint32_t)reader->point_count * SOURCE_POINT_WINDOW;
 	if (inflateGetDictionary(&reader->stream, point->window, &length) != Z_OK || length != SOURCE_POINT_WINDOW)
 		return;
 	point->out = reader->position;
@@ -1660,7 +1660,7 @@ read from its decompressed copy instead when there is one of it
 static boolean source_open(struct source_reader *reader, char const *path, char const *map, unsigned char *header,
 	int volatile const *cancel, boolean try_copy)
 {
-	long size;
+	int32_t size;
 
 	memset(reader, 0, sizeof(*reader));
 	reader->cancel = cancel;
@@ -1674,17 +1674,17 @@ static boolean source_open(struct source_reader *reader, char const *path, char 
 	reader->bounce = malloc(BOUNCE_SIZE);
 	if (size < CACHE_FILE_HEADER_SIZE || !reader->input || !reader->bounce ||
 		fread(header, 1, CACHE_FILE_HEADER_SIZE, reader->file) != CACHE_FILE_HEADER_SIZE ||
-		!source_header_valid(header, (unsigned long)size))
+		!source_header_valid(header, (uint32_t)size))
 	{
 		source_close(reader);
 		return FALSE;
 	}
 	reader->file_length = read_u32(header + 8);
 	/* (a map whose file is its whole length is inflated already) */
-	reader->compressed = (unsigned long)size != reader->file_length;
+	reader->compressed = (uint32_t)size != reader->file_length;
 	if (reader->compressed && try_copy)
 	{
-		unsigned long token = 0;
+		uint32_t token = 0;
 		FILE *copy = copy_open(map, header, &token);
 
 		if (copy)
@@ -1699,7 +1699,7 @@ static boolean source_open(struct source_reader *reader, char const *path, char 
 	}
 	if (reader->compressed)
 	{
-		unsigned long windows_size = (unsigned long)SOURCE_POINTS * SOURCE_POINT_WINDOW;
+		uint32_t windows_size = (uint32_t)SOURCE_POINTS * SOURCE_POINT_WINDOW;
 
 		reader->point_span = MAX(SOURCE_POINT_SPAN_MINIMUM, reader->file_length / SOURCE_POINTS + 1);
 		reader->windows = scene_pack_big_alloc ? scene_pack_big_alloc(windows_size) : NULL;
@@ -1717,7 +1717,7 @@ static boolean source_open(struct source_reader *reader, char const *path, char 
 
 /* size bytes of the map's (inflated) file at offset, at or after where the
 last read ended, to buffer (NULL: passed over) */
-static boolean source_read(struct source_reader *reader, unsigned long offset, unsigned long size,
+static boolean source_read(struct source_reader *reader, uint32_t offset, uint32_t size,
 	unsigned char *buffer)
 {
 	if (offset > reader->file_length || size > reader->file_length - offset)
@@ -1745,14 +1745,14 @@ static boolean source_read(struct source_reader *reader, unsigned long offset, u
 		return FALSE;
 	if (!reader->compressed)
 	{
-		unsigned long done = 0;
+		uint32_t done = 0;
 
-		if (fseek(reader->file, (long)offset, SEEK_SET))
+		if (fseek(reader->file, (int32_t)offset, SEEK_SET))
 			return FALSE;
 		/* (in pieces: the pauses between them, scene_pack_io_hook) */
 		while (buffer && done < size)
 		{
-			unsigned long chunk = size - done > 4 * BOUNCE_SIZE ? 4 * BOUNCE_SIZE : size - done;
+			uint32_t chunk = size - done > 4 * BOUNCE_SIZE ? 4 * BOUNCE_SIZE : size - done;
 
 			if (source_cancelled(reader) || fread(buffer + done, 1, chunk, reader->file) != chunk)
 				return FALSE;
@@ -1761,7 +1761,7 @@ static boolean source_read(struct source_reader *reader, unsigned long offset, u
 			io_done_source(chunk);
 			if (reader->phase_total)
 				progress_set(reader->progress_results, reader->progress_count, reader->progress_base +
-					(long)(MIN(reader->phase_read, reader->phase_total) * (unsigned long long)reader->progress_span /
+					(int32_t)(MIN(reader->phase_read, reader->phase_total) * (unsigned long long)reader->progress_span /
 						reader->phase_total));
 		}
 		reader->position = offset + size;
@@ -1772,7 +1772,7 @@ static boolean source_read(struct source_reader *reader, unsigned long offset, u
 	while (reader->position < offset + size)
 	{
 		boolean skipping = reader->position < offset;
-		unsigned long want = skipping ? offset - reader->position : offset + size - reader->position;
+		uint32_t want = skipping ? offset - reader->position : offset + size - reader->position;
 		unsigned char *out = skipping || !buffer ? reader->bounce : buffer + (reader->position - offset);
 		int result;
 
@@ -1786,8 +1786,8 @@ static boolean source_read(struct source_reader *reader, unsigned long offset, u
 
 			if (!read)
 				return FALSE;
-			reader->input_offset += (unsigned long)read;
-			io_done_source((unsigned long)read);
+			reader->input_offset += (uint32_t)read;
+			io_done_source((uint32_t)read);
 			reader->stream.next_in = reader->input;
 			reader->stream.avail_in = (uInt)read;
 		}
@@ -1809,11 +1809,11 @@ static boolean source_read(struct source_reader *reader, unsigned long offset, u
 			reader->phase_read += want - reader->stream.avail_out;
 		if (reader->progress_length)
 			progress_set(reader->progress_results, reader->progress_count, reader->progress_base +
-				(long)((unsigned long long)MIN(reader->position, reader->progress_length) *
+				(int32_t)((unsigned long long)MIN(reader->position, reader->progress_length) *
 					(unsigned long long)reader->progress_span / reader->progress_length));
 		else if (reader->phase_total)
 			progress_set(reader->progress_results, reader->progress_count, reader->progress_base +
-				(long)(MIN(reader->phase_read, reader->phase_total) * (unsigned long long)reader->progress_span /
+				(int32_t)(MIN(reader->phase_read, reader->phase_total) * (unsigned long long)reader->progress_span /
 					reader->phase_total));
 		if (result == Z_BUF_ERROR && reader->stream.avail_out == want && reader->stream.avail_in)
 			return FALSE;
@@ -1823,10 +1823,10 @@ static boolean source_read(struct source_reader *reader, unsigned long offset, u
 
 /* ---------- the build's memory */
 
-static boolean grow(void **array, long *capacity, long count, long element_size, long most)
+static boolean grow(void **array, int32_t *capacity, int32_t count, int32_t element_size, int32_t most)
 {
 	void *grown;
-	long wanted;
+	int32_t wanted;
 
 	if (count < *capacity)
 		return TRUE;
@@ -1835,7 +1835,7 @@ static boolean grow(void **array, long *capacity, long count, long element_size,
 	wanted = *capacity ? *capacity * 2 : 64;
 	if (wanted > most)
 		wanted = most;
-	grown = realloc(*array, (unsigned long)wanted * element_size);
+	grown = realloc(*array, (uint32_t)wanted * element_size);
 	if (!grown)
 		return FALSE;
 	*array = grown;
@@ -1855,17 +1855,17 @@ static void build_fail(struct build_state *state, char const *format, char const
 /* the pack's tag data grown by size bytes (4-aligned, zeroed): their offset */
 /* (thread-local: set by the packs' worker around one build of its own,
 scene_packs.c - the menus' backdrop's - while other threads build theirs) */
-__thread void *(*scene_pack_big_alloc)(unsigned long size);
-__thread void (*scene_pack_big_free)(void *data, unsigned long size);
-__thread void *(*scene_pack_big_grow)(void *data, unsigned long size, unsigned long new_size);
+__thread void *(*scene_pack_big_alloc)(uint32_t size);
+__thread void (*scene_pack_big_free)(void *data, uint32_t size);
+__thread void *(*scene_pack_big_grow)(void *data, uint32_t size, uint32_t new_size);
 __thread boolean scene_pack_big_only;
 /* (the backdrop's build, scene_packs.c) whether the C heap can take a block of
 size bytes with room to spare - the Vita's has 15 MB free at the main menu, and
 the window, with the Halo PC pictures read, 3-4 MB short of the 17 MB the build
 holds at once (1.1.2, no_smoke._): one of the two 6 MB blocks goes there */
-__thread boolean (*scene_pack_heap_room)(unsigned long size);
-__thread void *(*scene_pack_scratch_alloc)(unsigned long size);
-__thread void (*scene_pack_scratch_free)(void *data, unsigned long size);
+__thread boolean (*scene_pack_heap_room)(uint32_t size);
+__thread void *(*scene_pack_scratch_alloc)(uint32_t size);
+__thread void (*scene_pack_scratch_free)(void *data, uint32_t size);
 
 /* the blob let go, where it came from */
 static void blob_release(struct build_state *state)
@@ -1878,10 +1878,10 @@ static void blob_release(struct build_state *state)
 	state->blob_big = FALSE;
 }
 
-static unsigned long blob_alloc(struct build_state *state, unsigned long size)
+static uint32_t blob_alloc(struct build_state *state, uint32_t size)
 {
-	unsigned long offset = (state->blob_size + 3) & ~3UL;
-	unsigned long end = offset + ((size + 3) & ~3UL);
+	uint32_t offset = (state->blob_size + 3) & ~3UL;
+	uint32_t end = offset + ((size + 3) & ~3UL);
 
 	if (end < offset || end > SCENE_PACK_MAXIMUM_TAG_BYTES)
 	{
@@ -1890,7 +1890,7 @@ static unsigned long blob_alloc(struct build_state *state, unsigned long size)
 	}
 	if (end > state->blob_capacity)
 	{
-		unsigned long capacity = state->blob_capacity ? state->blob_capacity : 256 * 1024;
+		uint32_t capacity = state->blob_capacity ? state->blob_capacity : 256 * 1024;
 		unsigned char *grown;
 
 		/* (doubling to 4 MB, then a quarter more: a backdrop's 8.7 MB of tags
@@ -1938,7 +1938,7 @@ static unsigned long blob_alloc(struct build_state *state, unsigned long size)
 		if (!grown)
 		{
 			/* (what was asked, and of what: a tester's log says which) */
-			platform_log("scene packs: the pack's tags (%lu KB) could not grow to %lu KB: %s", state->blob_capacity / 1024,
+			platform_log("scene packs: the pack's tags (%u KB) could not grow to %u KB: %s", state->blob_capacity / 1024,
 				capacity / 1024, scene_pack_big_alloc ? "the build's allocator and the C heap had no room" :
 				"the C heap had no room (no build allocator)");
 			build_fail(state, "there is no memory for the pack%s", NULL);
@@ -1954,9 +1954,9 @@ static unsigned long blob_alloc(struct build_state *state, unsigned long size)
 
 /* the source's size bytes at the Xbox address, if they are in its tag
 data: NULL otherwise */
-static unsigned char *source_at(struct build_state const *state, unsigned long address, unsigned long size)
+static unsigned char *source_at(struct build_state const *state, uint32_t address, uint32_t size)
 {
-	unsigned long offset = address - state->source_address;
+	uint32_t offset = address - state->source_address;
 
 	/* (the blocks' tags, at addresses of their own) */
 	if (state->blocks && address >= SCENE_PACK_BLOCKS_ADDRESS)
@@ -1965,7 +1965,7 @@ static unsigned char *source_at(struct build_state const *state, unsigned long a
 	the Xbox loads a bsp) */
 	if (state->bsp && address >= state->bsp_address)
 	{
-		unsigned long bsp_offset = address - state->bsp_address;
+		uint32_t bsp_offset = address - state->bsp_address;
 
 		if (bsp_offset > state->bsp_size || size > state->bsp_size - bsp_offset)
 			return NULL;
@@ -1977,23 +1977,23 @@ static unsigned char *source_at(struct build_state const *state, unsigned long a
 	return state->tags + offset;
 }
 
-static unsigned long link_address(unsigned long offset)
+static uint32_t link_address(uint32_t offset)
 {
 	return SCENE_PACK_LINK_BASE + offset;
 }
 
 /* a source tag (by its index in the source's table): its instance */
-static unsigned char *source_instance(struct build_state const *state, long index)
+static unsigned char *source_instance(struct build_state const *state, int32_t index)
 {
 	if (index < 0)
 		return NULL;
 	if (index >= state->source_count)
 		return scene_pack_blocks_instance(state->blocks, index - state->source_count);
-	return source_at(state, state->instances + (unsigned long)index * TAG_INSTANCE_SIZE, TAG_INSTANCE_SIZE);
+	return source_at(state, state->instances + (uint32_t)index * TAG_INSTANCE_SIZE, TAG_INSTANCE_SIZE);
 }
 
 /* the source tag a tag index names, or NONE */
-static long source_tag(struct build_state const *state, long tag_index)
+static int32_t source_tag(struct build_state const *state, int32_t tag_index)
 {
 	short absolute_index = (short)tag_index;
 	unsigned char *instance;
@@ -2004,21 +2004,21 @@ static long source_tag(struct build_state const *state, long tag_index)
 		return NONE;
 	}
 	instance = source_instance(state, absolute_index);
-	return instance && (long)read_u32(instance + 12) == tag_index ? absolute_index : NONE;
+	return instance && (int32_t)read_u32(instance + 12) == tag_index ? absolute_index : NONE;
 }
 
-static char const *source_tag_name(struct build_state const *state, long index)
+static char const *source_tag_name(struct build_state const *state, int32_t index)
 {
 	unsigned char *instance = source_instance(state, index);
-	unsigned long address = instance ? read_u32(instance + 16) : 0;
+	uint32_t address = instance ? read_u32(instance + 16) : 0;
 	unsigned char *name = source_at(state, address, 1);
 
-	if (!name || !memchr(name, 0, state->tags_size - (unsigned long)(name - state->tags)))
+	if (!name || !memchr(name, 0, state->tags_size - (uint32_t)(name - state->tags)))
 		return NULL;
 	return (char const *)name;
 }
 
-static boolean stripped(struct build_state const *state, unsigned long group_tag, char const *name)
+static boolean stripped(struct build_state const *state, uint32_t group_tag, char const *name)
 {
 	struct scene_pack_recipe const *recipe = state->recipe;
 	short index;
@@ -2038,10 +2038,10 @@ static boolean stripped(struct build_state const *state, unsigned long group_tag
 
 /* the source tag (by its index) in the pack: its place there, NONE if it
 is stripped (or cannot be: damaged) */
-static long pack_tag_add(struct build_state *state, long index)
+static int32_t pack_tag_add(struct build_state *state, int32_t index)
 {
 	unsigned char *instance;
-	unsigned long group_tag;
+	uint32_t group_tag;
 	struct tag_schema_group const *group;
 	struct build_tag *tag;
 	char const *name;
@@ -2066,8 +2066,8 @@ static long pack_tag_add(struct build_state *state, long index)
 			return NONE;
 		}
 		write_u32(instance, 'mode');
-		write_u32(instance + 4, (unsigned long)NONE);
-		write_u32(instance + 8, (unsigned long)NONE);
+		write_u32(instance + 4, (uint32_t)NONE);
+		write_u32(instance + 8, (uint32_t)NONE);
 		group_tag = 'mode';
 	}
 	if (!instance || !name || stripped(state, group_tag, name))
@@ -2108,7 +2108,7 @@ static long pack_tag_add(struct build_state *state, long index)
 	none for it) */
 	if (group_tag == 'sbsp')
 		tag->source_base = read_u32(state->bsp);
-	tag->root_size = (unsigned long)group->definition->size;
+	tag->root_size = (uint32_t)group->definition->size;
 	tag->name = state->custom_edition ? scene_pack_ce_tag_name(state->custom_edition, index, name) : name;
 	if (!source_at(state, tag->source_base, tag->root_size))
 	{
@@ -2125,30 +2125,30 @@ static long pack_tag_add(struct build_state *state, long index)
 
 /* the source's bytes, or a loaded pack's (its addresses its own): NULL if
 they are not there */
-typedef unsigned char *(*walk_resolve_proc)(void *context, unsigned long address, unsigned long size);
+typedef unsigned char *(*walk_resolve_proc)(void *context, uint32_t address, uint32_t size);
 /* a field of the schema's a walk meets (a reference, a tag index, a file's
 data), at address */
-typedef void (*walk_visit_proc)(void *context, struct tag_schema_field const *field, unsigned long address);
+typedef void (*walk_visit_proc)(void *context, struct tag_schema_field const *field, uint32_t address);
 
 struct schema_walk
 {
 	void *context;
 	walk_resolve_proc resolve;
 	walk_visit_proc visit;
-	long walked;
+	int32_t walked;
 	boolean failed;
 };
 
 /* an element of a schema's definition at address, through its fields */
 static void schema_walk_element(struct schema_walk *walk, struct tag_schema_definition const *definition,
-	unsigned long address, short depth)
+	uint32_t address, short depth)
 {
 	struct tag_schema_field const *field;
 
 	if (walk->failed)
 		return;
 	if (depth > MAXIMUM_WALK_DEPTH || ++walk->walked > MAXIMUM_WALK_ELEMENTS ||
-		!walk->resolve(walk->context, address, (unsigned long)definition->size))
+		!walk->resolve(walk->context, address, (uint32_t)definition->size))
 	{
 		walk->failed = TRUE;
 		return;
@@ -2159,7 +2159,7 @@ static void schema_walk_element(struct schema_walk *walk, struct tag_schema_defi
 
 		for (index = 0; index < field->count && !walk->failed; index++)
 		{
-			unsigned long at = address + (unsigned long)field->offset + (unsigned long)index * field->size;
+			uint32_t at = address + (uint32_t)field->offset + (uint32_t)index * field->size;
 
 			switch (field->type)
 			{
@@ -2170,19 +2170,19 @@ static void schema_walk_element(struct schema_walk *walk, struct tag_schema_defi
 			{
 				struct tag_schema_definition const *element = field->definition;
 				unsigned char *block = walk->resolve(walk->context, at, 12);
-				long count = block ? (long)read_u32(block) : 0;
-				unsigned long elements = block ? read_u32(block + 4) : 0;
-				long element_index;
+				int32_t count = block ? (int32_t)read_u32(block) : 0;
+				uint32_t elements = block ? read_u32(block + 4) : 0;
+				int32_t element_index;
 
 				if (!block || count < 0 || (count && (!element->size ||
-					(unsigned long)count > 0x7FFFFFFFUL / (unsigned long)element->size ||
-					!walk->resolve(walk->context, elements, (unsigned long)count * element->size))))
+					(uint32_t)count > 0x7FFFFFFFUL / (uint32_t)element->size ||
+					!walk->resolve(walk->context, elements, (uint32_t)count * element->size))))
 				{
 					walk->failed = TRUE;
 					break;
 				}
 				for (element_index = 0; element_index < count && !walk->failed; element_index++)
-					schema_walk_element(walk, element, elements + (unsigned long)element_index * element->size, depth + 1);
+					schema_walk_element(walk, element, elements + (uint32_t)element_index * element->size, depth + 1);
 				break;
 			}
 			case _tag_schema_reference:
@@ -2195,7 +2195,7 @@ static void schema_walk_element(struct schema_walk *walk, struct tag_schema_defi
 	}
 }
 
-static unsigned char *build_resolve(void *context, unsigned long address, unsigned long size)
+static unsigned char *build_resolve(void *context, uint32_t address, uint32_t size)
 {
 	return source_at(context, address, size);
 }
@@ -2204,7 +2204,7 @@ static unsigned char *build_resolve(void *context, unsigned long address, unsign
 Halo 3's Spartan's), a reference no schema knows: NULL if the shader has none */
 static unsigned char *shader_bump_index(unsigned char *extension)
 {
-	if (!extension || read_u32(extension) != 'h2mo' || read_u32(extension + 4) == (unsigned long)NONE)
+	if (!extension || read_u32(extension) != 'h2mo' || read_u32(extension + 4) == (uint32_t)NONE)
 		return NULL;
 	return extension + 4;
 }
@@ -2215,22 +2215,22 @@ shader's own fields, and the renderer takes its index as a bitmap's
 (rasterizer_set_texture) */
 static boolean shader_bumps_valid(unsigned char *tags)
 {
-	long count, index;
+	int32_t count, index;
 	unsigned char *instances = scene_pack_instances(tags, &count);
 
 	for (index = 0; index < count; index++)
 	{
 		unsigned char *instance = instances + index * TAG_INSTANCE_SIZE;
-		unsigned long base = read_u32(instance + 20);
+		uint32_t base = read_u32(instance + 20);
 		unsigned char *bump;
-		long bitmap;
+		int32_t bitmap;
 
 		if (read_u32(instance) != 'soso' || !base)
 			continue;
 		bump = shader_bump_index((unsigned char *)H2_XP(base) + SHADER_MODEL_EXTENSION);
 		if (!bump)
 			continue;
-		bitmap = (long)(short)read_u32(bump);
+		bitmap = (int32_t)(short)read_u32(bump);
 		if (bitmap < 0 || bitmap >= count || read_u32(instances + bitmap * TAG_INSTANCE_SIZE) != BITMAP_GROUP_TAG)
 			return FALSE;
 	}
@@ -2238,20 +2238,20 @@ static boolean shader_bumps_valid(unsigned char *tags)
 }
 
 /* (the closure) a tag index's tag needed too */
-static void closure_visit(void *context, struct tag_schema_field const *field, unsigned long address)
+static void closure_visit(void *context, struct tag_schema_field const *field, uint32_t address)
 {
 	struct build_state *state = context;
 	unsigned char *value = source_at(state, address, 4);
 
 	if (field->type == _tag_schema_tag_index && value)
-		pack_tag_add(state, source_tag(state, (long)read_u32(value)));
+		pack_tag_add(state, source_tag(state, (int32_t)read_u32(value)));
 }
 
 /* (the closure) every reference the layouts know: their tags needed too */
-static void layout_references(struct build_state *state, unsigned short layout, unsigned long address, short depth)
+static void layout_references(struct build_state *state, unsigned short layout, uint32_t address, short depth)
 {
-	long count = halo_tag_layout_field_count(layout);
-	long index;
+	int32_t count = halo_tag_layout_field_count(layout);
+	int32_t index;
 
 	if (state->failed)
 		return;
@@ -2263,7 +2263,7 @@ static void layout_references(struct build_state *state, unsigned short layout, 
 	for (index = 0; index < count && !state->failed; index++)
 	{
 		struct halo_tag_layout_field field;
-		unsigned long at;
+		uint32_t at;
 
 		if (!halo_tag_layout_field(layout, index, &field))
 			continue;
@@ -2273,13 +2273,13 @@ static void layout_references(struct build_state *state, unsigned short layout, 
 		case HALO_TAG_LAYOUT_FIELD_BLOCK:
 		{
 			unsigned char *block = source_at(state, at, 12);
-			long elements = block ? (long)read_u32(block) : 0;
-			unsigned long first = block ? read_u32(block + 4) : 0;
-			long element;
+			int32_t elements = block ? (int32_t)read_u32(block) : 0;
+			uint32_t first = block ? read_u32(block + 4) : 0;
+			int32_t element;
 
 			if (!block || elements < 0 || (elements && (!field.child_size ||
-				(unsigned long)elements > SCENE_PACK_MAXIMUM_TAG_BYTES / field.child_size ||
-				!source_at(state, first, (unsigned long)elements * field.child_size))))
+				(uint32_t)elements > SCENE_PACK_MAXIMUM_TAG_BYTES / field.child_size ||
+				!source_at(state, first, (uint32_t)elements * field.child_size))))
 			{
 				build_fail(state, "the source map has a block outside its tag data%s", NULL);
 				break;
@@ -2287,7 +2287,7 @@ static void layout_references(struct build_state *state, unsigned short layout, 
 			if (field.child != HALO_TAG_LAYOUT_NONE)
 			{
 				for (element = 0; element < elements && !state->failed; element++)
-					layout_references(state, field.child, first + (unsigned long)element * field.child_size, depth + 1);
+					layout_references(state, field.child, first + (uint32_t)element * field.child_size, depth + 1);
 			}
 			break;
 		}
@@ -2296,7 +2296,7 @@ static void layout_references(struct build_state *state, unsigned short layout, 
 			unsigned char *reference = source_at(state, at, 16);
 
 			if (reference)
-				pack_tag_add(state, source_tag(state, (long)read_u32(reference + 12)));
+				pack_tag_add(state, source_tag(state, (int32_t)read_u32(reference + 12)));
 			break;
 		}
 		case HALO_TAG_LAYOUT_FIELD_STRUCT:
@@ -2311,8 +2311,8 @@ static void layout_references(struct build_state *state, unsigned short layout, 
 found once among a model's: HALO_TAG_LAYOUT_NONE if none */
 static unsigned short model_part_layout_find(unsigned short layout, short depth)
 {
-	long count = halo_tag_layout_field_count(layout);
-	long index;
+	int32_t count = halo_tag_layout_field_count(layout);
+	int32_t index;
 
 	if (depth > 8)
 		return HALO_TAG_LAYOUT_NONE;
@@ -2327,8 +2327,8 @@ static unsigned short model_part_layout_find(unsigned short layout, short depth)
 		}
 		if (field.kind == HALO_TAG_LAYOUT_FIELD_BLOCK && field.child_size == MODEL_PART_SIZE)
 		{
-			long child_count = halo_tag_layout_field_count(field.child);
-			long child_index;
+			int32_t child_count = halo_tag_layout_field_count(field.child);
+			int32_t child_index;
 			short pointers = 0;
 
 			for (child_index = 0; child_index < child_count; child_index++)
@@ -2358,20 +2358,20 @@ static unsigned short model_part_layout_find(unsigned short layout, short depth)
 
 /* the pack's copy of the source's bytes there (exactly those): its offset,
 or NONE */
-static long extent_exact(struct build_state const *state, unsigned long source, unsigned long size)
+static int32_t extent_exact(struct build_state const *state, uint32_t source, uint32_t size)
 {
-	long index;
+	int32_t index;
 
 	/* (only for blocks and data copied a second time: rare in a map) */
 	for (index = state->extent_count - 1; index >= 0; index--)
 	{
 		if (state->extents[index].source == source && state->extents[index].size == size)
-			return (long)state->extents[index].offset;
+			return (int32_t)state->extents[index].offset;
 	}
 	return NONE;
 }
 
-static void extent_add(struct build_state *state, unsigned long source, unsigned long size, unsigned long offset)
+static void extent_add(struct build_state *state, uint32_t source, uint32_t size, uint32_t offset)
 {
 	if (!grow((void **)&state->extents, &state->extent_capacity, state->extent_count, sizeof(struct build_extent),
 		4 * 1024 * 1024))
@@ -2396,9 +2396,9 @@ static int extent_compare(void const *a, void const *b)
 
 /* where the source's byte at address is in the pack (a field of a copied
 tag): its offset, or NONE */
-static long extent_map(struct build_state *state, unsigned long address, unsigned long size)
+static int32_t extent_map(struct build_state *state, uint32_t address, uint32_t size)
 {
-	long low = 0, high;
+	int32_t low = 0, high;
 
 	if (!state->extents_sorted)
 	{
@@ -2409,7 +2409,7 @@ static long extent_map(struct build_state *state, unsigned long address, unsigne
 	/* (the last extent starting at or before address) */
 	while (low < high)
 	{
-		long middle = (low + high) / 2;
+		int32_t middle = (low + high) / 2;
 
 		if (state->extents[middle].source <= address)
 			low = middle + 1;
@@ -2423,21 +2423,21 @@ static long extent_map(struct build_state *state, unsigned long address, unsigne
 		if (address >= extent->source && address - extent->source <= extent->size &&
 			size <= extent->size - (address - extent->source))
 		{
-			return (long)(extent->offset + (address - extent->source));
+			return (int32_t)(extent->offset + (address - extent->source));
 		}
 	}
 	return NONE;
 }
 
-static long buffer_add(struct build_state *state, unsigned long header, boolean index, unsigned long size)
+static int32_t buffer_add(struct build_state *state, uint32_t header, boolean index, uint32_t size)
 {
-	unsigned long array = index ? state->index_buffers : state->vertex_buffers;
-	long array_count = index ? state->index_buffer_count : state->vertex_buffer_count;
+	uint32_t array = index ? state->index_buffers : state->vertex_buffers;
+	int32_t array_count = index ? state->index_buffer_count : state->vertex_buffer_count;
 	unsigned char *bytes;
-	unsigned long data;
-	long buffer;
+	uint32_t data;
+	int32_t buffer;
 
-	if (header < array || (header - array) % BUFFER_HEADER_SIZE || (header - array) / BUFFER_HEADER_SIZE >= (unsigned long)array_count ||
+	if (header < array || (header - array) % BUFFER_HEADER_SIZE || (header - array) / BUFFER_HEADER_SIZE >= (uint32_t)array_count ||
 		!(bytes = source_at(state, header, BUFFER_HEADER_SIZE)))
 	{
 		build_fail(state, "the source map has a model part's buffer not of its own%s", NULL);
@@ -2472,7 +2472,7 @@ static long buffer_add(struct build_state *state, unsigned long header, boolean 
 	return state->buffer_count++;
 }
 
-static void buffer_fixup(struct build_state *state, unsigned long location, long buffer, boolean data)
+static void buffer_fixup(struct build_state *state, uint32_t location, int32_t buffer, boolean data)
 {
 	if (buffer == NONE)
 		return;
@@ -2491,7 +2491,7 @@ static void buffer_fixup(struct build_state *state, unsigned long location, long
 /* a model part's buffers (the part's at source, copied to offset): copied
 with it, its pointers to them made the pack's once they have places */
 /* a buffer the builder made (a Custom Edition model part's): its place */
-static long buffer_made(struct build_state *state, unsigned char *bytes, unsigned long size, boolean index)
+static int32_t buffer_made(struct build_state *state, unsigned char *bytes, uint32_t size, boolean index)
 {
 	if (!bytes || !size || !grow((void **)&state->buffers, &state->buffer_capacity, state->buffer_count,
 		sizeof(struct build_buffer), SCENE_PACK_MAXIMUM_BUFFERS))
@@ -2507,7 +2507,7 @@ static long buffer_made(struct build_state *state, unsigned char *bytes, unsigne
 	return state->buffer_count++;
 }
 
-static void model_part_buffers(struct build_state *state, unsigned long source, unsigned long offset)
+static void model_part_buffers(struct build_state *state, uint32_t source, uint32_t offset)
 {
 	unsigned char *part = source_at(state, source, MODEL_PART_SIZE);
 
@@ -2515,8 +2515,8 @@ static void model_part_buffers(struct build_state *state, unsigned long source, 
 	if (state->blocks && part && source >= SCENE_PACK_BLOCKS_ADDRESS)
 	{
 		unsigned char *vertices = NULL, *indices = NULL;
-		unsigned long vertex_bytes = 0, index_bytes = 0;
-		long index_buffer, vertex_buffer;
+		uint32_t vertex_bytes = 0, index_bytes = 0;
+		int32_t index_buffer, vertex_buffer;
 
 		if (!scene_pack_blocks_part_buffers(state->blocks, source, &vertices, &vertex_bytes, &indices, &index_bytes))
 		{
@@ -2536,9 +2536,9 @@ static void model_part_buffers(struct build_state *state, unsigned long source, 
 	if (state->custom_edition && part)
 	{
 		unsigned char *vertices = NULL, *indices = NULL;
-		unsigned long vertex_bytes = 0, index_bytes = 0;
+		uint32_t vertex_bytes = 0, index_bytes = 0;
 		char why[SCENE_PACK_WHY_SIZE];
-		long index_buffer, vertex_buffer;
+		int32_t index_buffer, vertex_buffer;
 
 		if (!scene_pack_ce_part_buffers(state->custom_edition, source, &vertices, &vertex_bytes, &indices, &index_bytes,
 			why, sizeof(why)))
@@ -2554,18 +2554,18 @@ static void model_part_buffers(struct build_state *state, unsigned long source, 
 		buffer_fixup(state, offset + MODEL_PART_VERTEX_HARDWARE, vertex_buffer, FALSE);
 		return;
 	}
-	unsigned long triangles, vertices;
+	uint32_t triangles, vertices;
 	short triangle_type, vertex_type;
-	long triangle_count, vertex_count, index_count;
+	int32_t triangle_count, vertex_count, index_count;
 
 	if (!part)
 		return;
 	triangles = read_u32(part + MODEL_PART_TRIANGLE_HARDWARE);
 	vertices = read_u32(part + MODEL_PART_VERTEX_HARDWARE);
 	triangle_type = read_s16(part + MODEL_PART_TRIANGLE_TYPE);
-	triangle_count = (long)read_u32(part + MODEL_PART_TRIANGLE_COUNT);
+	triangle_count = (int32_t)read_u32(part + MODEL_PART_TRIANGLE_COUNT);
 	vertex_type = read_s16(part + MODEL_PART_VERTEX_TYPE);
-	vertex_count = (long)read_u32(part + MODEL_PART_VERTEX_COUNT);
+	vertex_count = (int32_t)read_u32(part + MODEL_PART_VERTEX_COUNT);
 	if (!triangles || !vertices)
 		return;
 	index_count = triangle_type == 0 ? 3 * triangle_count : triangle_type == 1 && triangle_count > 0 ? triangle_count + 2 : 0;
@@ -2577,9 +2577,9 @@ static void model_part_buffers(struct build_state *state, unsigned long source, 
 		return;
 	}
 	{
-		long index_buffer = buffer_add(state, triangles, TRUE, (unsigned long)index_count * 2);
-		long vertex_buffer = buffer_add(state, vertices, FALSE,
-			(unsigned long)vertex_count * model_vertex_type_sizes[vertex_type]);
+		int32_t index_buffer = buffer_add(state, triangles, TRUE, (uint32_t)index_count * 2);
+		int32_t vertex_buffer = buffer_add(state, vertices, FALSE,
+			(uint32_t)vertex_count * model_vertex_type_sizes[vertex_type]);
 
 		buffer_fixup(state, offset + MODEL_PART_TRIANGLE_BASE, index_buffer, TRUE);
 		buffer_fixup(state, offset + MODEL_PART_TRIANGLE_HARDWARE, index_buffer, FALSE);
@@ -2592,8 +2592,8 @@ static void model_part_buffers(struct build_state *state, unsigned long source, 
 at 0xC0 and 0xD4), found once among a bsp's: HALO_TAG_LAYOUT_NONE if none */
 static unsigned short bsp_material_layout_find(unsigned short layout, short depth)
 {
-	long count = halo_tag_layout_field_count(layout);
-	long index;
+	int32_t count = halo_tag_layout_field_count(layout);
+	int32_t index;
 
 	if (depth > 8)
 		return HALO_TAG_LAYOUT_NONE;
@@ -2608,8 +2608,8 @@ static unsigned short bsp_material_layout_find(unsigned short layout, short dept
 		}
 		if (field.kind == HALO_TAG_LAYOUT_FIELD_BLOCK && field.child_size == BSP_MATERIAL_SIZE)
 		{
-			long child_count = halo_tag_layout_field_count(field.child);
-			long child_index;
+			int32_t child_count = halo_tag_layout_field_count(field.child);
+			int32_t child_index;
 			short pointers = 0;
 
 			for (child_index = 0; child_index < child_count; child_index++)
@@ -2640,26 +2640,26 @@ or its lightmap's: which the pack keeps as an index buffer, as the game's
 checks call a bsp's lightmap vertex buffers, tag_validate.c; menu_backdrop.c
 registers them as the vertex buffers they are): copied with it, its pointer
 to it made the pack's once it has a place */
-static void bsp_material_buffer(struct build_state *state, unsigned long source, unsigned long offset,
-	unsigned long type_at, unsigned long count_at, unsigned long hardware_at, boolean lightmap)
+static void bsp_material_buffer(struct build_state *state, uint32_t source, uint32_t offset,
+	uint32_t type_at, uint32_t count_at, uint32_t hardware_at, boolean lightmap)
 {
 	/* (the environment's vertex types' sizes: uncompressed, compressed, then
 	their lightmaps': tag_schema_collision.c's) */
-	static unsigned long const sizes[4] = { 0x38, 0x20, 0x14, 0x8 };
+	static uint32_t const sizes[4] = { 0x38, 0x20, 0x14, 0x8 };
 	unsigned char *material = source_at(state, source, BSP_MATERIAL_SIZE);
-	unsigned long array = lightmap ? state->bsp_lightmap_buffers : state->bsp_vertex_buffers;
-	long array_count = lightmap ? state->bsp_lightmap_buffer_count : state->bsp_vertex_buffer_count;
-	unsigned long header, data, size;
+	uint32_t array = lightmap ? state->bsp_lightmap_buffers : state->bsp_vertex_buffers;
+	int32_t array_count = lightmap ? state->bsp_lightmap_buffer_count : state->bsp_vertex_buffer_count;
+	uint32_t header, data, size;
 	short type;
-	long count, buffer;
+	int32_t count, buffer;
 	unsigned char *bytes;
 
 	if (!material || !(header = read_u32(material + hardware_at)))
 		return;
 	type = read_s16(material + type_at);
-	count = (long)read_u32(material + count_at);
+	count = (int32_t)read_u32(material + count_at);
 	if (header < array || (header - array) % BUFFER_HEADER_SIZE ||
-		(header - array) / BUFFER_HEADER_SIZE >= (unsigned long)array_count ||
+		(header - array) / BUFFER_HEADER_SIZE >= (uint32_t)array_count ||
 		!(bytes = source_at(state, header, BUFFER_HEADER_SIZE)) ||
 		type < (lightmap ? 2 : 0) || type > (lightmap ? 3 : 1) || count < 0 || count > BSP_MAXIMUM_MATERIAL_VERTICES)
 	{
@@ -2669,7 +2669,7 @@ static void bsp_material_buffer(struct build_state *state, unsigned long source,
 	data = read_u32(bytes + 4);
 	/* (a material of no lightmap has a buffer of no lightmap vertices: a
 	word of it kept, its data somewhere) */
-	size = count ? (unsigned long)count * sizes[type] : 4;
+	size = count ? (uint32_t)count * sizes[type] : 4;
 	if (!source_at(state, data, size))
 	{
 		build_fail(state, "the source map's structure bsp has a material's vertices outside it%s", NULL);
@@ -2710,7 +2710,7 @@ each a buffer of the pack's (the lightmap's among the index buffers, as an
 Xbox map's: bsp_material_buffer), and the compressed vertices, environment
 then lightmap, the material's compressed vertex data (object lighting and
 the structure's point queries read them there) */
-static void bsp_material_buffers_custom_edition(struct build_state *state, unsigned long source, unsigned long offset)
+static void bsp_material_buffers_custom_edition(struct build_state *state, uint32_t source, uint32_t offset)
 {
 	enum
 	{
@@ -2726,9 +2726,9 @@ static void bsp_material_buffers_custom_edition(struct build_state *state, unsig
 	};
 	unsigned char *material = source_at(state, source, BSP_MATERIAL_SIZE);
 	unsigned char *vertices = NULL, *lightmap_vertices = NULL;
-	unsigned long vertex_bytes = 0, lightmap_vertex_bytes = 0, data;
+	uint32_t vertex_bytes = 0, lightmap_vertex_bytes = 0, data;
 	char why[SCENE_PACK_WHY_SIZE];
-	long vertex_buffer = NONE, lightmap_buffer = NONE;
+	int32_t vertex_buffer = NONE, lightmap_buffer = NONE;
 
 	if (!material)
 		return;
@@ -2789,7 +2789,7 @@ static void bsp_material_buffers_custom_edition(struct build_state *state, unsig
 		buffer_fixup(state, offset + BSP_MATERIAL_LIGHTMAP_VERTEX_HARDWARE, lightmap_buffer, FALSE);
 }
 
-static void bsp_material_buffers(struct build_state *state, unsigned long source, unsigned long offset)
+static void bsp_material_buffers(struct build_state *state, uint32_t source, uint32_t offset)
 {
 	bsp_material_buffer(state, source, offset, BSP_MATERIAL_VERTEX_TYPE, BSP_MATERIAL_VERTEX_COUNT,
 		BSP_MATERIAL_VERTEX_HARDWARE, FALSE);
@@ -2799,23 +2799,23 @@ static void bsp_material_buffers(struct build_state *state, unsigned long source
 
 /* a tag reference's or tag index's source tag index made the pack's (NONE
 for a tag not in it) */
-static unsigned long pack_tag_index(struct build_state const *state, unsigned long source_tag_index)
+static uint32_t pack_tag_index(struct build_state const *state, uint32_t source_tag_index)
 {
-	long index = source_tag(state, (long)source_tag_index);
-	long pack = index != NONE ? state->pack_index[index] : NONE;
+	int32_t index = source_tag(state, (int32_t)source_tag_index);
+	int32_t pack = index != NONE ? state->pack_index[index] : NONE;
 
-	return pack >= 0 ? (unsigned long)(((PACK_FIRST_SALT + pack) << 16) | pack) : (unsigned long)NONE;
+	return pack >= 0 ? (uint32_t)(((PACK_FIRST_SALT + pack) << 16) | pack) : (uint32_t)NONE;
 }
 
 /* whether a data field (at, in the source) is one of an animation kept
 without its frames */
-static boolean reduced_data_field(struct build_state const *state, unsigned long at)
+static boolean reduced_data_field(struct build_state const *state, uint32_t at)
 {
-	static unsigned long const fields[3] =
+	static uint32_t const fields[3] =
 	{
 		offsetof(struct animation, frame_info), offsetof(struct animation, default_data), offsetof(struct animation, data)
 	};
-	long index;
+	int32_t index;
 	short field;
 
 	for (index = 0; index < state->reduced_count; index++)
@@ -2836,11 +2836,11 @@ static boolean reduced_data_field(struct build_state const *state, unsigned long
 
 /* the struct of layout at source, copied already to offset: its blocks and
 data copied, its pointers made the pack's */
-static boolean layout_copy(struct build_state *state, unsigned short layout, unsigned long source,
-	unsigned long offset, short depth)
+static boolean layout_copy(struct build_state *state, unsigned short layout, uint32_t source,
+	uint32_t offset, short depth)
 {
-	long count = halo_tag_layout_field_count(layout);
-	long index;
+	int32_t count = halo_tag_layout_field_count(layout);
+	int32_t index;
 
 	if (state->failed)
 		return FALSE;
@@ -2852,7 +2852,7 @@ static boolean layout_copy(struct build_state *state, unsigned short layout, uns
 	for (index = 0; index < count && !state->failed; index++)
 	{
 		struct halo_tag_layout_field field;
-		unsigned long at, out;
+		uint32_t at, out;
 
 		if (!halo_tag_layout_field(layout, index, &field))
 			continue;
@@ -2863,12 +2863,12 @@ static boolean layout_copy(struct build_state *state, unsigned short layout, uns
 		case HALO_TAG_LAYOUT_FIELD_BLOCK:
 		{
 			unsigned char *block = source_at(state, at, 12);
-			long elements = block ? (long)read_u32(block) : 0;
-			unsigned long first = block ? read_u32(block + 4) : 0;
-			unsigned long size = (unsigned long)elements * field.child_size;
-			long existing;
-			unsigned long copy;
-			long element;
+			int32_t elements = block ? (int32_t)read_u32(block) : 0;
+			uint32_t first = block ? read_u32(block + 4) : 0;
+			uint32_t size = (uint32_t)elements * field.child_size;
+			int32_t existing;
+			uint32_t copy;
+			int32_t element;
 
 			write_u32(state->blob + out + 8, 0);
 			if (!elements || !field.child_size)
@@ -2877,7 +2877,7 @@ static boolean layout_copy(struct build_state *state, unsigned short layout, uns
 				write_u32(state->blob + out + 4, 0);
 				break;
 			}
-			if (!block || elements < 0 || (unsigned long)elements > SCENE_PACK_MAXIMUM_TAG_BYTES / field.child_size ||
+			if (!block || elements < 0 || (uint32_t)elements > SCENE_PACK_MAXIMUM_TAG_BYTES / field.child_size ||
 				!source_at(state, first, size))
 			{
 				build_fail(state, "the source map has a block outside its tag data%s", NULL);
@@ -2886,7 +2886,7 @@ static boolean layout_copy(struct build_state *state, unsigned short layout, uns
 			existing = extent_exact(state, first, size);
 			if (existing != NONE)
 			{
-				write_u32(state->blob + out + 4, link_address((unsigned long)existing));
+				write_u32(state->blob + out + 4, link_address((uint32_t)existing));
 				break;
 			}
 			copy = blob_alloc(state, size);
@@ -2899,8 +2899,8 @@ static boolean layout_copy(struct build_state *state, unsigned short layout, uns
 			{
 				for (element = 0; element < elements && !state->failed; element++)
 				{
-					layout_copy(state, field.child, first + (unsigned long)element * field.child_size,
-						copy + (unsigned long)element * field.child_size, depth + 1);
+					layout_copy(state, field.child, first + (uint32_t)element * field.child_size,
+						copy + (uint32_t)element * field.child_size, depth + 1);
 				}
 			}
 			break;
@@ -2912,38 +2912,38 @@ static boolean layout_copy(struct build_state *state, unsigned short layout, uns
 			/* (an animation kept without its frames: none of its bytes) */
 			if (state->reduced_count && reduced_data_field(state, at))
 				data = NULL;
-			long size = data ? (long)read_u32(data) : 0;
-			unsigned long address = data ? read_u32(data + 12) : 0;
-			long existing;
-			unsigned long copy;
+			int32_t size = data ? (int32_t)read_u32(data) : 0;
+			uint32_t address = data ? read_u32(data + 12) : 0;
+			int32_t existing;
+			uint32_t copy;
 
 			write_u32(state->blob + out + 12, 0);
 			write_u32(state->blob + out + 16, 0);
 			/* (a file's data, a bitmap's or a sound's, has no bytes here:
 			the schema's walk makes its offset the pack's) */
-			if (size <= 0 || !source_at(state, address, (unsigned long)size))
+			if (size <= 0 || !source_at(state, address, (uint32_t)size))
 				break;
-			existing = extent_exact(state, address, (unsigned long)size);
+			existing = extent_exact(state, address, (uint32_t)size);
 			if (existing != NONE)
 			{
-				write_u32(state->blob + out + 12, link_address((unsigned long)existing));
+				write_u32(state->blob + out + 12, link_address((uint32_t)existing));
 				break;
 			}
-			copy = blob_alloc(state, (unsigned long)size);
+			copy = blob_alloc(state, (uint32_t)size);
 			if (state->failed)
 				break;
-			memcpy(state->blob + copy, source_at(state, address, (unsigned long)size), (unsigned long)size);
-			extent_add(state, address, (unsigned long)size, copy);
+			memcpy(state->blob + copy, source_at(state, address, (uint32_t)size), (uint32_t)size);
+			extent_add(state, address, (uint32_t)size, copy);
 			write_u32(state->blob + out + 12, link_address(copy));
 			break;
 		}
 		case HALO_TAG_LAYOUT_FIELD_REFERENCE:
 		{
 			unsigned char *reference = source_at(state, at, 16);
-			unsigned long tag_index = reference ? pack_tag_index(state, read_u32(reference + 12)) : (unsigned long)NONE;
+			uint32_t tag_index = reference ? pack_tag_index(state, read_u32(reference + 12)) : (uint32_t)NONE;
 
 			write_u32(state->blob + out + 12, tag_index);
-			if (tag_index != (unsigned long)NONE)
+			if (tag_index != (uint32_t)NONE)
 			{
 				struct build_tag const *tag = &state->pack_tags[(short)tag_index];
 
@@ -2952,7 +2952,7 @@ static boolean layout_copy(struct build_state *state, unsigned short layout, uns
 				build's models and transparent chicago shaders) */
 				write_u32(state->blob + out, tag->group_tag);
 				write_u32(state->blob + out + 4, link_address(tag->name_offset));
-				write_u32(state->blob + out + 8, (unsigned long)strlen(tag->name));
+				write_u32(state->blob + out + 8, (uint32_t)strlen(tag->name));
 			}
 			else
 			{
@@ -2987,8 +2987,8 @@ static boolean layout_copy(struct build_state *state, unsigned short layout, uns
 
 /* (a Custom Edition source's) a bitmap's or permutation's data, made as it
 is written */
-static void item_add(struct build_state *state, unsigned long location, boolean bitmap, long source_index,
-	unsigned long sound_location)
+static void item_add(struct build_state *state, uint32_t location, boolean bitmap, int32_t source_index,
+	uint32_t sound_location)
 {
 	if (!grow((void **)&state->items, &state->item_capacity, state->item_count, sizeof(struct build_item), 256 * 1024))
 	{
@@ -3002,9 +3002,9 @@ static void item_add(struct build_state *state, unsigned long location, boolean 
 	state->item_count++;
 }
 
-static long range_add(struct build_state *state, unsigned long source, unsigned long size, unsigned long file_length)
+static int32_t range_add(struct build_state *state, uint32_t source, uint32_t size, uint32_t file_length)
 {
-	long index;
+	int32_t index;
 
 	if (!size || source > file_length || size > file_length - source || size > SCENE_PACK_MAXIMUM_DATA_BYTES)
 	{
@@ -3028,7 +3028,7 @@ static long range_add(struct build_state *state, unsigned long source, unsigned 
 	return state->range_count++;
 }
 
-static void range_fixup(struct build_state *state, unsigned long location, long range, long delta)
+static void range_fixup(struct build_state *state, uint32_t location, int32_t range, int32_t delta)
 {
 	if (range == NONE)
 		return;
@@ -3047,23 +3047,23 @@ static void range_fixup(struct build_state *state, unsigned long location, long 
 struct fixup_walk
 {
 	struct build_state *state;
-	unsigned long file_length;
+	uint32_t file_length;
 	/* (a sound tag's) its root's place in the pack */
-	unsigned long sound_location;
+	uint32_t sound_location;
 };
 
-static unsigned char *fixup_resolve(void *context, unsigned long address, unsigned long size)
+static unsigned char *fixup_resolve(void *context, uint32_t address, uint32_t size)
 {
 	return source_at(((struct fixup_walk *)context)->state, address, size);
 }
 
 /* (the schema's walk of a copied tag, in the source) its tag indices made
 the pack's, its file data (sounds' samples) the pack's data */
-static void fixup_visit(void *context, struct tag_schema_field const *field, unsigned long address)
+static void fixup_visit(void *context, struct tag_schema_field const *field, uint32_t address)
 {
 	struct fixup_walk *walk = context;
 	struct build_state *state = walk->state;
-	long out;
+	int32_t out;
 
 	if (field->type == _tag_schema_reference)
 		return;
@@ -3080,7 +3080,7 @@ static void fixup_visit(void *context, struct tag_schema_field const *field, uns
 	else
 	{
 		unsigned char *data = source_at(state, address, 20);
-		long size = (long)read_u32(data);
+		int32_t size = (int32_t)read_u32(data);
 
 		write_u32(state->blob + out + 12, 0);
 		/* (a Custom Edition map's: the permutation's samples made Xbox
@@ -3088,15 +3088,15 @@ static void fixup_visit(void *context, struct tag_schema_field const *field, uns
 		schemas know is a sound permutation's samples, at 0x40) */
 		if (state->custom_edition)
 		{
-			if (size > 0 && (unsigned long)out >= offsetof(struct sound_permutation, samples))
-				item_add(state, (unsigned long)out - offsetof(struct sound_permutation, samples), FALSE, NONE,
+			if (size > 0 && (uint32_t)out >= offsetof(struct sound_permutation, samples))
+				item_add(state, (uint32_t)out - offsetof(struct sound_permutation, samples), FALSE, NONE,
 					walk->sound_location);
 			else
 				write_u32(state->blob + out + 8, 0);
 			return;
 		}
 		if (size > 0)
-			range_fixup(state, (unsigned long)out + 8, range_add(state, read_u32(data + 8), (unsigned long)size,
+			range_fixup(state, (uint32_t)out + 8, range_add(state, read_u32(data + 8), (uint32_t)size,
 				walk->file_length), 0);
 		else
 			write_u32(state->blob + out + 8, 0);
@@ -3105,11 +3105,11 @@ static void fixup_visit(void *context, struct tag_schema_field const *field, uns
 
 /* the bytes of pixels the game reads for a bitmap (tag_schema_render.c),
 or 0 when it cannot say */
-static unsigned long bitmap_read_size(struct bitmap_data const *bitmap)
+static uint32_t bitmap_read_size(struct bitmap_data const *bitmap)
 {
 	boolean compressed = (bitmap->flags & (1 << BITMAP_COMPRESSED_BIT)) != 0;
-	long bits_per_pixel;
-	unsigned long pixels = 0;
+	int32_t bits_per_pixel;
+	uint32_t pixels = 0;
 	short mipmap;
 
 	if (bitmap->format < 0 || bitmap->format >= NUMBER_OF_BITMAP_FORMATS || bitmap->mipmap_count < 0 ||
@@ -3121,9 +3121,9 @@ static unsigned long bitmap_read_size(struct bitmap_data const *bitmap)
 	bits_per_pixel = bitmap_format_bits_per_pixel[bitmap->format];
 	for (mipmap = 0; mipmap <= bitmap->mipmap_count; mipmap++)
 	{
-		unsigned long width = MAX(bitmap->width >> mipmap, 1);
-		unsigned long height = MAX(bitmap->height >> mipmap, 1);
-		unsigned long depth = MAX(bitmap->depth >> mipmap, 1);
+		uint32_t width = MAX(bitmap->width >> mipmap, 1);
+		uint32_t height = MAX(bitmap->height >> mipmap, 1);
+		uint32_t depth = MAX(bitmap->depth >> mipmap, 1);
 
 		if (compressed)
 		{
@@ -3139,11 +3139,11 @@ static unsigned long bitmap_read_size(struct bitmap_data const *bitmap)
 
 /* a bitmap tag's pixels the pack's (the group's offset none, each
 bitmap's its own, as in the map) */
-static void bitmap_fixups(struct build_state *state, struct build_tag const *tag, unsigned long file_length)
+static void bitmap_fixups(struct build_state *state, struct build_tag const *tag, uint32_t file_length)
 {
 	unsigned char *source = source_at(state, tag->source_base, sizeof(struct bitmap_group));
 	struct bitmap_group group;
-	long index;
+	int32_t index;
 
 	if (!source)
 		return;
@@ -3151,11 +3151,11 @@ static void bitmap_fixups(struct build_state *state, struct build_tag const *tag
 	write_u32(state->blob + tag->base_offset + offsetof(struct bitmap_group, pixel_data) + 8, 0);
 	for (index = 0; index < group.bitmaps.count && !state->failed; index++)
 	{
-		unsigned long address = (unsigned long)group.bitmaps.address + (unsigned long)index * sizeof(struct bitmap_data);
+		uint32_t address = (uint32_t)group.bitmaps.address + (uint32_t)index * sizeof(struct bitmap_data);
 		unsigned char *bytes = source_at(state, address, sizeof(struct bitmap_data));
-		long out = extent_map(state, address, sizeof(struct bitmap_data));
+		int32_t out = extent_map(state, address, sizeof(struct bitmap_data));
 		struct bitmap_data bitmap;
-		unsigned long size;
+		uint32_t size;
 
 		if (!bytes || out == NONE)
 		{
@@ -3170,61 +3170,61 @@ static void bitmap_fixups(struct build_state *state, struct build_tag const *tag
 		be anywhere in the address space) */
 		if (state->blocks && tag->source_base >= SCENE_PACK_BLOCKS_ADDRESS)
 		{
-			if (state->made_pixels_count >= (long)NUMBEROF(state->made_pixels))
+			if (state->made_pixels_count >= (int32_t)NUMBEROF(state->made_pixels))
 			{
 				build_fail(state, "too many made bitmaps%s", NULL);
 				return;
 			}
-			state->made_pixels[state->made_pixels_count++] = (unsigned long)out + offsetof(struct bitmap_data, pixels_offset);
+			state->made_pixels[state->made_pixels_count++] = (uint32_t)out + offsetof(struct bitmap_data, pixels_offset);
 			continue;
 		}
 		/* (a Custom Edition map's: the pixels laid out as the Xbox's as they
 		are written, scene_pack_ce.c) */
 		if (state->custom_edition)
 		{
-			item_add(state, (unsigned long)out, TRUE, tag->source_index, 0);
+			item_add(state, (uint32_t)out, TRUE, tag->source_index, 0);
 			continue;
 		}
 		memcpy(&bitmap, bytes, sizeof(bitmap));
 		size = bitmap_read_size(&bitmap);
-		if ((unsigned long)bitmap.pixels_size > size)
-			size = (unsigned long)bitmap.pixels_size;
+		if ((uint32_t)bitmap.pixels_size > size)
+			size = (uint32_t)bitmap.pixels_size;
 		/* (a cache's bitmap's offset is the file's own: the group's is what
 		the tools left, which the texture cache adds only to a tag file's
 		bitmaps, texture_cache_bitmap_new, never a cache's) */
-		range_fixup(state, (unsigned long)out + offsetof(struct bitmap_data, pixels_offset),
-			range_add(state, (unsigned long)bitmap.pixels_offset, size, file_length), 0);
+		range_fixup(state, (uint32_t)out + offsetof(struct bitmap_data, pixels_offset),
+			range_add(state, (uint32_t)bitmap.pixels_offset, size, file_length), 0);
 	}
 }
 
 /* a sound tag's permutations' own tag indices (the sound cache's) the
 pack's */
-static void sound_fixups(struct build_state *state, struct build_tag const *tag, long pack_index)
+static void sound_fixups(struct build_state *state, struct build_tag const *tag, int32_t pack_index)
 {
 	unsigned char *source = source_at(state, tag->source_base, sizeof(struct sound_definition));
 	struct sound_definition definition;
-	unsigned long own = (unsigned long)(((PACK_FIRST_SALT + pack_index) << 16) | pack_index);
-	long range_index;
+	uint32_t own = (uint32_t)(((PACK_FIRST_SALT + pack_index) << 16) | pack_index);
+	int32_t range_index;
 
 	if (!source)
 		return;
 	memcpy(&definition, source, sizeof(definition));
 	for (range_index = 0; range_index < definition.pitch_ranges.count && !state->failed; range_index++)
 	{
-		unsigned long range_address = (unsigned long)definition.pitch_ranges.address +
-			(unsigned long)range_index * sizeof(struct sound_pitch_range);
+		uint32_t range_address = (uint32_t)definition.pitch_ranges.address +
+			(uint32_t)range_index * sizeof(struct sound_pitch_range);
 		unsigned char *range_bytes = source_at(state, range_address, sizeof(struct sound_pitch_range));
 		struct sound_pitch_range range;
-		long permutation;
+		int32_t permutation;
 
 		if (!range_bytes)
 			break;
 		memcpy(&range, range_bytes, sizeof(range));
 		for (permutation = 0; permutation < range.permutations.count; permutation++)
 		{
-			unsigned long address = (unsigned long)range.permutations.address +
-				(unsigned long)permutation * sizeof(struct sound_permutation);
-			long out = extent_map(state, address, sizeof(struct sound_permutation));
+			uint32_t address = (uint32_t)range.permutations.address +
+				(uint32_t)permutation * sizeof(struct sound_permutation);
+			int32_t out = extent_map(state, address, sizeof(struct sound_permutation));
 
 			if (out == NONE)
 			{
@@ -3250,12 +3250,12 @@ static int range_order_compare(void const *a, void const *b)
 /* the ranges given places in the pack's data, in the source's order, those
 that overlap sharing their bytes: the pieces to copy (source, size,
 offset, as ranges) returned, and their count */
-static struct build_range *ranges_place(struct build_state *state, long *piece_count, unsigned long *data_size)
+static struct build_range *ranges_place(struct build_state *state, int32_t *piece_count, uint32_t *data_size)
 {
 	struct build_range **order;
 	struct build_range *pieces;
-	long count = 0;
-	long index;
+	int32_t count = 0;
+	int32_t index;
 
 	*piece_count = 0;
 	*data_size = 0;
@@ -3280,7 +3280,7 @@ static struct build_range *ranges_place(struct build_state *state, long *piece_c
 
 		if (piece && range->source < piece->source + piece->size)
 		{
-			unsigned long end = range->source + range->size;
+			uint32_t end = range->source + range->size;
 
 			if (end > piece->source + piece->size)
 			{
@@ -3321,34 +3321,34 @@ static boolean source_table_read(struct build_state *state)
 	if (state->custom_edition)
 	{
 		state->instances = read_u32(header);
-		state->source_count = (long)read_u32(header + 12);
+		state->source_count = (int32_t)read_u32(header + 12);
 		state->vertex_buffer_count = state->index_buffer_count = 0;
 		state->vertex_buffers = state->index_buffers = 0;
 		return state->tags_size >= 0x28 && read_u32(header + 0x24) == CACHE_FILE_TAG_HEADER_SIGNATURE &&
 			state->source_count > 0 && state->source_count <= 0x7FFF &&
-			source_at(state, state->instances, (unsigned long)state->source_count * TAG_INSTANCE_SIZE);
+			source_at(state, state->instances, (uint32_t)state->source_count * TAG_INSTANCE_SIZE);
 	}
 	state->instances = read_u32(header);
-	state->source_count = (long)read_u32(header + 12);
-	state->vertex_buffer_count = (long)read_u32(header + 16);
+	state->source_count = (int32_t)read_u32(header + 12);
+	state->vertex_buffer_count = (int32_t)read_u32(header + 16);
 	state->vertex_buffers = read_u32(header + 20);
-	state->index_buffer_count = (long)read_u32(header + 24);
+	state->index_buffer_count = (int32_t)read_u32(header + 24);
 	state->index_buffers = read_u32(header + 28);
 	return read_u32(header + 32) == CACHE_FILE_TAG_HEADER_SIGNATURE &&
 		state->source_count > 0 && state->source_count <= 0x7FFF &&
-		source_at(state, state->instances, (unsigned long)state->source_count * TAG_INSTANCE_SIZE) &&
+		source_at(state, state->instances, (uint32_t)state->source_count * TAG_INSTANCE_SIZE) &&
 		state->vertex_buffer_count >= 0 && state->index_buffer_count >= 0 &&
 		state->vertex_buffer_count <= 0x100000 && state->index_buffer_count <= 0x100000 &&
 		(!state->vertex_buffer_count ||
-			source_at(state, state->vertex_buffers, (unsigned long)state->vertex_buffer_count * BUFFER_HEADER_SIZE)) &&
+			source_at(state, state->vertex_buffers, (uint32_t)state->vertex_buffer_count * BUFFER_HEADER_SIZE)) &&
 		(!state->index_buffer_count ||
-			source_at(state, state->index_buffers, (unsigned long)state->index_buffer_count * BUFFER_HEADER_SIZE));
+			source_at(state, state->index_buffers, (uint32_t)state->index_buffer_count * BUFFER_HEADER_SIZE));
 }
 
 /* the source's globals' multiplayer unit (unit multiplayer), or NONE */
-static long source_multiplayer_unit(struct build_state const *state)
+static int32_t source_multiplayer_unit(struct build_state const *state)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < state->source_count; index++)
 	{
@@ -3360,9 +3360,9 @@ static long source_multiplayer_unit(struct build_state const *state)
 			first element's unit reference at 0x10, the reference's tag index at
 			0x0C of it) */
 			unsigned char *globals = source_at(state, read_u32(instance + 20), 0x170);
-			unsigned char *information = globals && (long)read_u32(globals + 0x164) > 0 ?
+			unsigned char *information = globals && (int32_t)read_u32(globals + 0x164) > 0 ?
 				source_at(state, read_u32(globals + 0x168), 0xA0) : NULL;
-			long unit = information ? source_tag(state, (long)read_u32(information + 0x10 + 12)) : NONE;
+			int32_t unit = information ? source_tag(state, (int32_t)read_u32(information + 0x10 + 12)) : NONE;
 			unsigned char *unit_instance = unit != NONE ? source_instance(state, unit) : NULL;
 
 			/* (a unit: a biped, or a vehicle, which the game spawns as one) */
@@ -3377,9 +3377,9 @@ static long source_multiplayer_unit(struct build_state const *state)
 	return NONE;
 }
 
-static long source_find(struct build_state const *state, struct scene_pack_recipe_tag const *tag)
+static int32_t source_find(struct build_state const *state, struct scene_pack_recipe_tag const *tag)
 {
-	long index;
+	int32_t index;
 
 	if (scene_pack_recipe_root_is_multiplayer_unit(tag))
 		return source_multiplayer_unit(state);
@@ -3408,9 +3408,9 @@ static long source_find(struct build_state const *state, struct scene_pack_recip
 
 /* the source's scenario (its tag index's tag, a scenario): its index, its
 root (NULL: none) */
-static unsigned char *backdrop_scenario(struct build_state *state, long *index)
+static unsigned char *backdrop_scenario(struct build_state *state, int32_t *index)
 {
-	long scenario = source_tag(state, (long)read_u32(state->tags + 4));
+	int32_t scenario = source_tag(state, (int32_t)read_u32(state->tags + 4));
 	unsigned char *instance = source_instance(state, scenario);
 
 	*index = NONE;
@@ -3423,12 +3423,12 @@ static unsigned char *backdrop_scenario(struct build_state *state, long *index)
 /* the structure bsp the recipe holds (its one sbsp tag line): its place in
 the map's file and where the Xbox loads it, from the scenario's reference
 to it; FALSE (and the build failed) if the source has none */
-static boolean backdrop_bsp_range(struct build_state *state, unsigned long file_length, unsigned long *file_offset,
-	unsigned long *size, unsigned long *address)
+static boolean backdrop_bsp_range(struct build_state *state, uint32_t file_length, uint32_t *file_offset,
+	uint32_t *size, uint32_t *address)
 {
 	struct scene_pack_recipe const *recipe = state->recipe;
 	unsigned char *scenario, *block;
-	long scenario_index, bsp = NONE;
+	int32_t scenario_index, bsp = NONE;
 	short root;
 
 	for (root = 0; root < recipe->root_count; root++)
@@ -3446,16 +3446,16 @@ static boolean backdrop_bsp_range(struct build_state *state, unsigned long file_
 	block = scenario + SCENARIO_STRUCTURE_BSPS;
 	if (bsp != NONE)
 	{
-		long count = (long)read_u32(block);
+		int32_t count = (int32_t)read_u32(block);
 		unsigned char *references = count > 0 && count <= 32 ?
-			source_at(state, read_u32(block + 4), (unsigned long)count * SCENARIO_BSP_REFERENCE_SIZE) : NULL;
-		long index;
+			source_at(state, read_u32(block + 4), (uint32_t)count * SCENARIO_BSP_REFERENCE_SIZE) : NULL;
+		int32_t index;
 
 		for (index = 0; references && index < count; index++)
 		{
 			unsigned char *reference = references + index * SCENARIO_BSP_REFERENCE_SIZE;
 
-			if (source_tag(state, (long)read_u32(reference + 16 + 12)) != bsp)
+			if (source_tag(state, (int32_t)read_u32(reference + 16 + 12)) != bsp)
 				continue;
 			*file_offset = read_u32(reference);
 			*size = read_u32(reference + 4);
@@ -3484,14 +3484,14 @@ its skies, its scenery and their palette, its detail objects' palette, every
 other block, data and reference of it none (in the source's tag data the
 build read, which no other pack holds) - and its scenery named none (the
 pack has no names) */
-static void backdrop_prepare(struct build_state *state, unsigned char *bsp, unsigned long size, unsigned long address)
+static void backdrop_prepare(struct build_state *state, unsigned char *bsp, uint32_t size, uint32_t address)
 {
-	static unsigned long const kept_blocks[] =
+	static uint32_t const kept_blocks[] =
 	{
 		SCENARIO_SKIES, SCENARIO_SCENERY, SCENARIO_SCENERY_PALETTE, SCENARIO_DETAIL_OBJECT_PALETTE,
 		SCENARIO_SOUND_SCENERY, SCENARIO_SOUND_SCENERY_PALETTE, SCENARIO_MACHINES, SCENARIO_MACHINE_PALETTE
 	};
-	static unsigned long const references[] = { 0x00, 0x10, 0x20, 0x574, 0x584, 0x594 };
+	static uint32_t const references[] = { 0x00, 0x10, 0x20, 0x574, 0x584, 0x594 };
 	unsigned char trimmed[SCENARIO_ROOT_SIZE];
 	unsigned char *scenario;
 	short index;
@@ -3499,17 +3499,17 @@ static void backdrop_prepare(struct build_state *state, unsigned char *bsp, unsi
 	state->bsp = bsp;
 	state->bsp_size = size;
 	state->bsp_address = address;
-	state->bsp_vertex_buffer_count = (long)read_u32(bsp + 4);
+	state->bsp_vertex_buffer_count = (int32_t)read_u32(bsp + 4);
 	state->bsp_vertex_buffers = read_u32(bsp + 8);
-	state->bsp_lightmap_buffer_count = (long)read_u32(bsp + 12);
+	state->bsp_lightmap_buffer_count = (int32_t)read_u32(bsp + 12);
 	state->bsp_lightmap_buffers = read_u32(bsp + 16);
 	if (read_u32(bsp + 20) != BSP_HEADER_SIGNATURE || !source_at(state, read_u32(bsp), 4) ||
 		state->bsp_vertex_buffer_count < 0 || state->bsp_vertex_buffer_count > 0x10000 ||
 		state->bsp_lightmap_buffer_count < 0 || state->bsp_lightmap_buffer_count > 0x10000 ||
 		(state->bsp_vertex_buffer_count && !source_at(state, state->bsp_vertex_buffers,
-			(unsigned long)state->bsp_vertex_buffer_count * BUFFER_HEADER_SIZE)) ||
+			(uint32_t)state->bsp_vertex_buffer_count * BUFFER_HEADER_SIZE)) ||
 		(state->bsp_lightmap_buffer_count && !source_at(state, state->bsp_lightmap_buffers,
-			(unsigned long)state->bsp_lightmap_buffer_count * BUFFER_HEADER_SIZE)))
+			(uint32_t)state->bsp_lightmap_buffer_count * BUFFER_HEADER_SIZE)))
 	{
 		build_fail(state, "the source map's structure bsp has a damaged header%s", NULL);
 		return;
@@ -3527,14 +3527,14 @@ static void backdrop_prepare(struct build_state *state, unsigned char *bsp, unsi
 	for (index = 0; index < (short)NUMBEROF(references); index++)
 	{
 		memcpy(trimmed + references[index], scenario + references[index], 4);
-		write_u32(trimmed + references[index] + 12, (unsigned long)NONE);
+		write_u32(trimmed + references[index] + 12, (uint32_t)NONE);
 	}
 	memcpy(scenario, trimmed, sizeof(trimmed));
 	{
-		long count = (long)read_u32(scenario + SCENARIO_SCENERY);
+		int32_t count = (int32_t)read_u32(scenario + SCENARIO_SCENERY);
 		unsigned char *scenery = count > 0 && count <= 0x8000 ?
-			source_at(state, read_u32(scenario + SCENARIO_SCENERY + 4), (unsigned long)count * SCENARIO_SCENERY_SIZE) : NULL;
-		long element;
+			source_at(state, read_u32(scenario + SCENARIO_SCENERY + 4), (uint32_t)count * SCENARIO_SCENERY_SIZE) : NULL;
+		int32_t element;
 
 		for (element = 0; scenery && element < count; element++)
 		{
@@ -3545,10 +3545,10 @@ static void backdrop_prepare(struct build_state *state, unsigned char *bsp, unsi
 	/* (its machines - the beam emitter by the tower - named none, in no
 	device group: the pack has no names and no groups, each runs alone) */
 	{
-		long count = (long)read_u32(scenario + SCENARIO_MACHINES);
+		int32_t count = (int32_t)read_u32(scenario + SCENARIO_MACHINES);
 		unsigned char *machines = count > 0 && count <= 0x8000 ?
-			source_at(state, read_u32(scenario + SCENARIO_MACHINES + 4), (unsigned long)count * SCENARIO_MACHINE_SIZE) : NULL;
-		long element;
+			source_at(state, read_u32(scenario + SCENARIO_MACHINES + 4), (uint32_t)count * SCENARIO_MACHINE_SIZE) : NULL;
+		int32_t element;
 
 		for (element = 0; machines && element < count; element++)
 		{
@@ -3561,11 +3561,11 @@ static void backdrop_prepare(struct build_state *state, unsigned char *bsp, unsi
 	}
 	/* (its sound scenery - the waterfall's, the water's - named none too) */
 	{
-		long count = (long)read_u32(scenario + SCENARIO_SOUND_SCENERY);
+		int32_t count = (int32_t)read_u32(scenario + SCENARIO_SOUND_SCENERY);
 		unsigned char *sounds = count > 0 && count <= 0x8000 ?
 			source_at(state, read_u32(scenario + SCENARIO_SOUND_SCENERY + 4),
-				(unsigned long)count * SCENARIO_SOUND_SCENERY_SIZE) : NULL;
-		long element;
+				(uint32_t)count * SCENARIO_SOUND_SCENERY_SIZE) : NULL;
+		int32_t element;
 
 		for (element = 0; sounds && element < count; element++)
 		{
@@ -3580,12 +3580,12 @@ the recipe holds, read as the game reads it and moved past the source's tag
 data (where source_at finds a backdrop's bsp), then prepared as an Xbox
 map's; FALSE (and the build failed) if it cannot be. *bytes (*size bytes,
 *big: scene_pack_big_alloc's, else the C heap's) is the caller's to free */
-static boolean backdrop_custom_edition(struct build_state *state, unsigned char **bytes, unsigned long *bytes_size,
+static boolean backdrop_custom_edition(struct build_state *state, unsigned char **bytes, uint32_t *bytes_size,
 	boolean *big)
 {
 	struct scene_pack_recipe const *recipe = state->recipe;
 	unsigned char *scenario, *references = NULL;
-	long scenario_index, bsp = NONE, count, index;
+	int32_t scenario_index, bsp = NONE, count, index;
 	short root;
 	char why[SCENE_PACK_WHY_SIZE];
 
@@ -3602,17 +3602,17 @@ static boolean backdrop_custom_edition(struct build_state *state, unsigned char 
 		build_fail(state, "the backdrop has no structure bsp or the map no scenario%s", NULL);
 		return FALSE;
 	}
-	count = (long)read_u32(scenario + SCENARIO_STRUCTURE_BSPS);
+	count = (int32_t)read_u32(scenario + SCENARIO_STRUCTURE_BSPS);
 	if (count > 0 && count <= 32)
-		references = source_at(state, read_u32(scenario + SCENARIO_STRUCTURE_BSPS + 4), (unsigned long)count * SCENARIO_BSP_REFERENCE_SIZE);
+		references = source_at(state, read_u32(scenario + SCENARIO_STRUCTURE_BSPS + 4), (uint32_t)count * SCENARIO_BSP_REFERENCE_SIZE);
 	for (index = 0; references && index < count; index++)
 	{
 		unsigned char *reference = references + index * SCENARIO_BSP_REFERENCE_SIZE;
-		unsigned long file_offset = read_u32(reference), size = read_u32(reference + 4);
+		uint32_t file_offset = read_u32(reference), size = read_u32(reference + 4);
 		/* (past the source's tag data, 64 KB aligned) */
-		unsigned long address = (state->source_address + state->tags_size + 0xFFFFUL) & ~0xFFFFUL;
+		uint32_t address = (state->source_address + state->tags_size + 0xFFFFUL) & ~0xFFFFUL;
 
-		if (source_tag(state, (long)read_u32(reference + 16 + 12)) != bsp)
+		if (source_tag(state, (int32_t)read_u32(reference + 16 + 12)) != bsp)
 			continue;
 		if (size < BSP_HEADER_SIZE || size > 0x1000000UL || address + size < address)
 		{
@@ -3662,7 +3662,7 @@ static void build_state_free(struct build_state *state, void *scratch)
 		free(state->extents);
 	if (state->buffers)
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < state->buffer_count; index++)
 		{
@@ -3691,7 +3691,7 @@ animations of: every animation it does not keep is kept without its frames
 static void build_animations_plan(struct build_state *state)
 {
 	struct scene_pack_recipe const *recipe = state->recipe;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < state->pack_tag_count && !state->failed; index++)
 	{
@@ -3699,7 +3699,7 @@ static void build_animations_plan(struct build_state *state)
 		unsigned char *source = tag->group_tag == 'antr' ? source_at(state, tag->source_base, sizeof(struct animation_graph)) :
 			NULL;
 		struct animation_graph graph;
-		long animation, keep;
+		int32_t animation, keep;
 		boolean any = FALSE;
 
 		if (!source)
@@ -3710,14 +3710,14 @@ static void build_animations_plan(struct build_state *state)
 			continue;
 		memcpy(&graph, source, sizeof(graph));
 		if (graph.animations.count <= 0 || graph.animations.count > 0x7FFF ||
-			!source_at(state, (unsigned long)graph.animations.address,
-				(unsigned long)graph.animations.count * sizeof(struct animation)))
+			!source_at(state, (uint32_t)graph.animations.address,
+				(uint32_t)graph.animations.count * sizeof(struct animation)))
 		{
 			continue;
 		}
 		for (animation = 0; animation < graph.animations.count && !state->failed; animation++)
 		{
-			unsigned long address = (unsigned long)graph.animations.address + (unsigned long)animation * sizeof(struct animation);
+			uint32_t address = (uint32_t)graph.animations.address + (uint32_t)animation * sizeof(struct animation);
 			struct animation const *element = (struct animation const *)source_at(state, address, sizeof(struct animation));
 			char name[sizeof(element->name) + 1];
 			boolean kept = FALSE;
@@ -3747,11 +3747,11 @@ compressed - its frame count, frame indices, name, type and next animation
 its own (a scene never plays it; played, it would hold the rest pose) */
 static void build_animations_patch(struct build_state *state)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < state->reduced_count && !state->failed; index++)
 	{
-		long out = extent_map(state, state->reduced[index].animation, sizeof(struct animation));
+		int32_t out = extent_map(state, state->reduced[index].animation, sizeof(struct animation));
 		struct animation *copy;
 
 		if (out == NONE)
@@ -3776,18 +3776,18 @@ static void build_animations_patch(struct build_state *state)
 
 /* the pack's tag data put together from the source's (state->tags): its
 tags, their copies, buffers, header and table */
-static void build_tags(struct build_state *state, unsigned long file_length)
+static void build_tags(struct build_state *state, uint32_t file_length)
 {
 	struct scene_pack_recipe const *recipe = state->recipe;
-	unsigned long instances_offset, vertex_headers, index_headers;
-	long vertex_count = 0, index_count = 0;
-	long index;
+	uint32_t instances_offset, vertex_headers, index_headers;
+	int32_t vertex_count = 0, index_count = 0;
+	int32_t index;
 
 	state->model_part_layout = model_part_layout_find(halo_tag_layout_root('mode'), 0);
 	/* the recipe's tags, then all they need */
 	for (index = 0; index < recipe->root_count && !state->failed; index++)
 	{
-		long source = source_find(state, &recipe->roots[index]);
+		int32_t source = source_find(state, &recipe->roots[index]);
 		char text[5];
 
 		if (source == NONE || pack_tag_add(state, source) != index)
@@ -3829,7 +3829,7 @@ static void build_tags(struct build_state *state, unsigned long file_length)
 			unsigned char *bump = shader_bump_index(source_at(state, tag->source_base + SHADER_MODEL_EXTENSION, 8));
 
 			if (bump)
-				pack_tag_add(state, source_tag(state, (long)read_u32(bump)));
+				pack_tag_add(state, source_tag(state, (int32_t)read_u32(bump)));
 			tag = &state->pack_tags[index];
 		}
 	}
@@ -3838,11 +3838,11 @@ static void build_tags(struct build_state *state, unsigned long file_length)
 
 	/* the header, table and names */
 	blob_alloc(state, TAG_HEADER_SIZE);
-	instances_offset = blob_alloc(state, (unsigned long)state->pack_tag_count * TAG_INSTANCE_SIZE);
+	instances_offset = blob_alloc(state, (uint32_t)state->pack_tag_count * TAG_INSTANCE_SIZE);
 	for (index = 0; index < state->pack_tag_count && !state->failed; index++)
 	{
 		struct build_tag *tag = &state->pack_tags[index];
-		unsigned long length = (unsigned long)strlen(tag->name) + 1;
+		uint32_t length = (uint32_t)strlen(tag->name) + 1;
 
 		tag->name_offset = blob_alloc(state, length);
 		if (!state->failed)
@@ -3894,7 +3894,7 @@ static void build_tags(struct build_state *state, unsigned long file_length)
 
 			if (bump)
 			{
-				long out = extent_map(state, tag->source_base + SHADER_MODEL_EXTENSION + 4, 4);
+				int32_t out = extent_map(state, tag->source_base + SHADER_MODEL_EXTENSION + 4, 4);
 
 				if (out == NONE)
 					build_fail(state, "the source map has a tag field the copy missed%s", NULL);
@@ -3914,15 +3914,15 @@ static void build_tags(struct build_state *state, unsigned long file_length)
 		else
 			vertex_count++;
 	}
-	vertex_headers = blob_alloc(state, (unsigned long)vertex_count * BUFFER_HEADER_SIZE);
-	index_headers = blob_alloc(state, (unsigned long)index_count * BUFFER_HEADER_SIZE);
+	vertex_headers = blob_alloc(state, (uint32_t)vertex_count * BUFFER_HEADER_SIZE);
+	index_headers = blob_alloc(state, (uint32_t)index_count * BUFFER_HEADER_SIZE);
 	vertex_count = index_count = 0;
 	for (index = 0; index < state->buffer_count && !state->failed; index++)
 	{
 		struct build_buffer *buffer = &state->buffers[index];
 
-		buffer->header_offset = buffer->index ? index_headers + (unsigned long)index_count++ * BUFFER_HEADER_SIZE :
-			vertex_headers + (unsigned long)vertex_count++ * BUFFER_HEADER_SIZE;
+		buffer->header_offset = buffer->index ? index_headers + (uint32_t)index_count++ * BUFFER_HEADER_SIZE :
+			vertex_headers + (uint32_t)vertex_count++ * BUFFER_HEADER_SIZE;
 		buffer->data_offset = blob_alloc(state, buffer->size);
 		if (state->failed)
 			break;
@@ -3942,23 +3942,23 @@ static void build_tags(struct build_state *state, unsigned long file_length)
 
 	/* the header and table */
 	write_u32(state->blob + 0, link_address(instances_offset));
-	write_u32(state->blob + 4, (unsigned long)NONE);
-	write_u32(state->blob + 8, (unsigned long)recipe->hash);
-	write_u32(state->blob + 12, (unsigned long)state->pack_tag_count);
-	write_u32(state->blob + 16, (unsigned long)vertex_count);
+	write_u32(state->blob + 4, (uint32_t)NONE);
+	write_u32(state->blob + 8, (uint32_t)recipe->hash);
+	write_u32(state->blob + 12, (uint32_t)state->pack_tag_count);
+	write_u32(state->blob + 16, (uint32_t)vertex_count);
 	write_u32(state->blob + 20, vertex_count ? link_address(vertex_headers) : 0);
-	write_u32(state->blob + 24, (unsigned long)index_count);
+	write_u32(state->blob + 24, (uint32_t)index_count);
 	write_u32(state->blob + 28, index_count ? link_address(index_headers) : 0);
 	write_u32(state->blob + 32, CACHE_FILE_TAG_HEADER_SIGNATURE);
 	for (index = 0; index < state->pack_tag_count; index++)
 	{
 		struct build_tag const *tag = &state->pack_tags[index];
-		unsigned char *instance = state->blob + instances_offset + (unsigned long)index * TAG_INSTANCE_SIZE;
+		unsigned char *instance = state->blob + instances_offset + (uint32_t)index * TAG_INSTANCE_SIZE;
 
 		write_u32(instance + 0, tag->group_tag);
 		write_u32(instance + 4, tag->parent_group_tags[0]);
 		write_u32(instance + 8, tag->parent_group_tags[1]);
-		write_u32(instance + 12, (unsigned long)(((PACK_FIRST_SALT + index) << 16) | index));
+		write_u32(instance + 12, (uint32_t)(((PACK_FIRST_SALT + index) << 16) | index));
 		write_u32(instance + 16, link_address(tag->name_offset));
 		write_u32(instance + 20, link_address(tag->base_offset));
 		write_u32(instance + 24, 0);
@@ -3984,9 +3984,9 @@ static short tuning_find(
 
 /* the pack's bytes a pointer of its tags (a link address) names, or NULL
 when they are not all in the pack */
-static unsigned char *blob_at(struct build_state const *state, unsigned long address, unsigned long size)
+static unsigned char *blob_at(struct build_state const *state, uint32_t address, uint32_t size)
 {
-	unsigned long offset = address - SCENE_PACK_LINK_BASE;
+	uint32_t offset = address - SCENE_PACK_LINK_BASE;
 
 	if (address < SCENE_PACK_LINK_BASE || offset > state->blob_size || size > state->blob_size - offset)
 		return NULL;
@@ -3995,16 +3995,16 @@ static unsigned char *blob_at(struct build_state const *state, unsigned long add
 
 /* a tag block of the pack's tags: its elements, or NULL (none, or not in
 the pack); its count */
-static unsigned char *blob_block(struct build_state const *state, unsigned char const *block, unsigned long element_size,
-	long *count)
+static unsigned char *blob_block(struct build_state const *state, unsigned char const *block, uint32_t element_size,
+	int32_t *count)
 {
-	long elements = (long)read_u32(block);
+	int32_t elements = (int32_t)read_u32(block);
 
 	*count = 0;
-	if (elements <= 0 || (unsigned long)elements > SCENE_PACK_MAXIMUM_TAG_BYTES / element_size)
+	if (elements <= 0 || (uint32_t)elements > SCENE_PACK_MAXIMUM_TAG_BYTES / element_size)
 		return NULL;
 	*count = elements;
-	return blob_at(state, read_u32(block + 4), (unsigned long)elements * element_size);
+	return blob_at(state, read_u32(block + 4), (uint32_t)elements * element_size);
 }
 
 static boolean seat_string_is(char const *field, char const *text)
@@ -4054,15 +4054,15 @@ enum
 
 static boolean tune_flyable_pelican(
 	struct build_state *state,
-	long pack_index,
+	int32_t pack_index,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct build_tag const *tag = &state->pack_tags[pack_index];
 	unsigned char *root = state->blob + tag->base_offset;
 	unsigned char *seats;
 	unsigned char *markers = NULL;
-	long seat_count, marker_count = 0, index, model_index;
+	int32_t seat_count, marker_count = 0, index, model_index;
 	short driver = NONE, riders = 0;
 	boolean driver_enter = FALSE;
 	real speed = 0.9f, acceleration = 0.045f;
@@ -4073,8 +4073,8 @@ static boolean tune_flyable_pelican(
 		return FALSE;
 	}
 	seats = blob_block(state, root + offsetof(struct unit_definition, unit.seats), sizeof(struct unit_seat), &seat_count);
-	model_index = (long)(read_u32(root + offsetof(struct unit_definition, object.model) + offsetof(struct tag_reference, index)) & 0xFFFF);
-	if (read_u32(root + offsetof(struct unit_definition, object.model) + offsetof(struct tag_reference, index)) != (unsigned long)NONE &&
+	model_index = (int32_t)(read_u32(root + offsetof(struct unit_definition, object.model) + offsetof(struct tag_reference, index)) & 0xFFFF);
+	if (read_u32(root + offsetof(struct unit_definition, object.model) + offsetof(struct tag_reference, index)) != (uint32_t)NONE &&
 		model_index < state->pack_tag_count && state->pack_tags[model_index].group_tag == 'mode')
 	{
 		markers = blob_block(state, state->blob + state->pack_tags[model_index].base_offset + offsetof(struct model, markers),
@@ -4132,19 +4132,19 @@ The made level's own load corrects these in place; a pack kept on the disk canno
 load */
 static void build_model_nodes_fix(struct build_state *state)
 {
-	long tag_index;
+	int32_t tag_index;
 
 	for (tag_index = 0; tag_index < state->pack_tag_count; tag_index++)
 	{
 		struct build_tag const *tag = &state->pack_tags[tag_index];
 		unsigned char *nodes;
-		long count, node, read_index = 0, write_index = 0;
+		int32_t count, node, read_index = 0, write_index = 0;
 		short queue[MAXIMUM_NODES_PER_MODEL];
 		boolean reached[MAXIMUM_NODES_PER_MODEL];
 		short *tail = NULL;
-		long const sibling = offsetof(struct model_node, next_sibling_node_index);
-		long const child = offsetof(struct model_node, first_child_node_index);
-		long const parent = offsetof(struct model_node, parent_node_index);
+		int32_t const sibling = offsetof(struct model_node, next_sibling_node_index);
+		int32_t const child = offsetof(struct model_node, first_child_node_index);
+		int32_t const parent = offsetof(struct model_node, parent_node_index);
 #define NODE_LINK(index, offset) ((short *)(nodes + (index) * sizeof(struct model_node) + (offset)))
 
 		if (tag->group_tag != 'mode' || tag->root_size < sizeof(struct model))
@@ -4224,8 +4224,8 @@ static void build_tunes(struct build_state *state)
 	}
 }
 
-static void header_write(unsigned char *header, struct build_state const *state, unsigned long tags_crc,
-	unsigned long data_size, unsigned long data_crc, unsigned long long source_hash, char const *map)
+static void header_write(unsigned char *header, struct build_state const *state, uint32_t tags_crc,
+	uint32_t data_size, uint32_t data_crc, unsigned long long source_hash, char const *map)
 {
 	memset(header, 0, SCENE_PACK_HEADER_SIZE);
 	memcpy(header + HEADER_SIGNATURE, scene_pack_signature, sizeof(scene_pack_signature));
@@ -4236,8 +4236,8 @@ static void header_write(unsigned char *header, struct build_state const *state,
 	write_u32(header + HEADER_TAGS_SIZE, state->blob_size);
 	write_u32(header + HEADER_DATA_OFFSET, SCENE_PACK_HEADER_SIZE + state->blob_size);
 	write_u32(header + HEADER_DATA_SIZE, data_size);
-	write_u32(header + HEADER_TAG_COUNT, (unsigned long)state->pack_tag_count);
-	write_u32(header + HEADER_ROOT_COUNT, (unsigned long)state->recipe->root_count);
+	write_u32(header + HEADER_TAG_COUNT, (uint32_t)state->pack_tag_count);
+	write_u32(header + HEADER_ROOT_COUNT, (uint32_t)state->recipe->root_count);
 	write_u32(header + HEADER_TAGS_CRC, tags_crc);
 	write_u32(header + HEADER_DATA_CRC, data_crc);
 	write_u32(header + HEADER_BUILDER_VERSION, SCENE_PACK_BUILDER_VERSION);
@@ -4251,10 +4251,10 @@ static void header_write(unsigned char *header, struct build_state const *state,
 bitmaps Halo PC keeps in other channels, given to scene_pack_ce.c */
 static boolean build_channels(struct build_state *state)
 {
-	unsigned long *groups = malloc(sizeof(unsigned long) * (unsigned long)(state->pack_tag_count + 1));
-	unsigned long *roots = malloc(sizeof(unsigned long) * (unsigned long)(state->pack_tag_count + 1));
-	long count = 0;
-	long index;
+	uint32_t *groups = malloc(sizeof(uint32_t) * (uint32_t)(state->pack_tag_count + 1));
+	uint32_t *roots = malloc(sizeof(uint32_t) * (uint32_t)(state->pack_tag_count + 1));
+	int32_t count = 0;
+	int32_t index;
 
 	if (!groups || !roots)
 	{
@@ -4267,7 +4267,7 @@ static boolean build_channels(struct build_state *state)
 	}
 	for (index = 0; index < state->pack_tag_count; index++)
 	{
-		unsigned long group_tag = state->pack_tags[index].group_tag;
+		uint32_t group_tag = state->pack_tags[index].group_tag;
 
 		if (group_tag == 'soso' || group_tag == 'unhi' || group_tag == 'wphi')
 		{
@@ -4285,9 +4285,9 @@ static boolean build_channels(struct build_state *state)
 /* (a Custom Edition source's) its bitmaps' pixels and permutations' samples
 made this build's and written to data, their fields in the pack's tags made
 what was written: the data's size and CRC */
-static void build_items(struct build_state *state, FILE *data, unsigned long *data_size, unsigned long *data_crc)
+static void build_items(struct build_state *state, FILE *data, uint32_t *data_size, uint32_t *data_crc)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < state->item_count && !state->failed; index++)
 	{
@@ -4303,7 +4303,7 @@ static void build_items(struct build_state *state, FILE *data, unsigned long *da
 		if (item->bitmap)
 		{
 			struct build_tag const *tag = NULL;
-			long pack = item->source_index >= 0 && item->source_index < 0x8000 ? state->pack_index[item->source_index] : NONE;
+			int32_t pack = item->source_index >= 0 && item->source_index < 0x8000 ? state->pack_index[item->source_index] : NONE;
 
 			if (pack >= 0)
 				tag = &state->pack_tags[pack];
@@ -4319,14 +4319,14 @@ static void build_items(struct build_state *state, FILE *data, unsigned long *da
 			if (written)
 			{
 				struct bitmap_data bitmap;
-				unsigned long need;
+				uint32_t need;
 
 				memcpy(&bitmap, state->blob + item->location, sizeof(bitmap));
-				need = bitmap.pixels_size ? (unsigned long)bitmap.pixels_offset + bitmap_read_size(&bitmap) : 0;
+				need = bitmap.pixels_size ? (uint32_t)bitmap.pixels_offset + bitmap_read_size(&bitmap) : 0;
 				while (written && need > *data_size)
 				{
 					static unsigned char const zeros[64];
-					unsigned long more = MIN(need - *data_size, (unsigned long)sizeof(zeros));
+					uint32_t more = MIN(need - *data_size, (uint32_t)sizeof(zeros));
 
 					if (!pack_write(data, zeros, more))
 					{
@@ -4354,7 +4354,7 @@ static void build_items(struct build_state *state, FILE *data, unsigned long *da
 			build_fail(state, "the pack would hold more pixels and samples than a pack may%s", NULL);
 			break;
 		}
-		state->result->progress = 50 + (long)((unsigned long long)(index + 1) * 45 / (unsigned long long)state->item_count);
+		state->result->progress = 50 + (int32_t)((unsigned long long)(index + 1) * 45 / (unsigned long long)state->item_count);
 	}
 }
 
@@ -4362,14 +4362,14 @@ static void build_items(struct build_state *state, FILE *data, unsigned long *da
 the data's start, made the pack's file offsets */
 static void build_items_place(struct build_state *state)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < state->item_count; index++)
 	{
 		struct build_item const *item = &state->items[index];
-		unsigned long at = item->location + (item->bitmap ? offsetof(struct bitmap_data, pixels_offset) :
+		uint32_t at = item->location + (item->bitmap ? offsetof(struct bitmap_data, pixels_offset) :
 			offsetof(struct sound_permutation, samples) + offsetof(struct tag_data, file_offset));
-		unsigned long size_at = item->location + (item->bitmap ? offsetof(struct bitmap_data, pixels_size) :
+		uint32_t size_at = item->location + (item->bitmap ? offsetof(struct bitmap_data, pixels_size) :
 			offsetof(struct sound_permutation, samples));
 
 		/* (port: a stream of one of MCC's CELT banks is the bank's, not the
@@ -4405,7 +4405,7 @@ static boolean scene_pack_build_custom_edition_from(
 {
 	unsigned char *before = NULL;
 	unsigned char *backdrop_bsp = NULL;
-	unsigned long backdrop_bsp_size = 0;
+	uint32_t backdrop_bsp_size = 0;
 	boolean backdrop_bsp_big = FALSE;
 	unsigned long long phase[3] = { 0, 0, 0 };
 	struct build_state state;
@@ -4413,10 +4413,10 @@ static boolean scene_pack_build_custom_edition_from(
 	unsigned long long started = vita_host_time_us();
 	char temporary[512];
 	char data_path[512];
-	unsigned long data_size = 0, data_crc = 0, tags_crc;
+	uint32_t data_size = 0, data_crc = 0, tags_crc;
 	FILE *data = NULL;
 	FILE *file = NULL;
-	long index;
+	int32_t index;
 
 	memset(&state, 0, sizeof(state));
 	state.recipe = recipe;
@@ -4424,8 +4424,8 @@ static boolean scene_pack_build_custom_edition_from(
 	state.cancel = cancel;
 	state.custom_edition = ce;
 	state.tags = scene_pack_ce_tags(state.custom_edition, &state.tags_size);
-	state.source_address = (unsigned long)H2_XA(state.tags);
-	state.pack_index = malloc(sizeof(long) * 0x8000);
+	state.source_address = (uint32_t)H2_XA(state.tags);
+	state.pack_index = malloc(sizeof(int32_t) * 0x8000);
 	state.pack_tags = malloc(sizeof(struct build_tag) * SCENE_PACK_MAXIMUM_TAGS);
 	if (!state.pack_index || !state.pack_tags)
 		build_fail(&state, "there is no memory to build the pack%s", NULL);
@@ -4476,18 +4476,18 @@ static boolean scene_pack_build_custom_edition_from(
 	phase[1] = vita_host_time_us();
 	if (!state.failed)
 	{
-		unsigned long block;
+		uint32_t block;
 
 		build_items_place(&state);
 		tags_crc = crc_bytes(0, state.blob, state.blob_size);
 		header_write(pack_header, &state, tags_crc, data_size, data_crc, source_hash, result->map);
 		for (block = 0; block < state.blob_size && !state.failed; block += BLOB_BLOCK)
 		{
-			unsigned long size = state.blob_size - block > BLOB_BLOCK ? BLOB_BLOCK : state.blob_size - block;
+			uint32_t size = state.blob_size - block > BLOB_BLOCK ? BLOB_BLOCK : state.blob_size - block;
 
 			if (before && !memcmp(before + block, state.blob + block, size))
 				continue;
-			if (fseek(file, (long)(sizeof(pack_header) + block), SEEK_SET) || !pack_write(file, state.blob + block, size))
+			if (fseek(file, (int32_t)(sizeof(pack_header) + block), SEEK_SET) || !pack_write(file, state.blob + block, size))
 				build_fail(&state, "the pack cannot be written%s", NULL);
 		}
 		if (!state.failed && (fseek(file, 0, SEEK_SET) || fwrite(pack_header, 1, sizeof(pack_header), file) != sizeof(pack_header)))
@@ -4498,7 +4498,7 @@ static boolean scene_pack_build_custom_edition_from(
 	phase[2] = vita_host_time_us();
 	if (getenv("HALO_SCENE_PACK_BUILD_LOG"))
 		platform_log("scene packs: %s: the Custom Edition build: tags %llu ms, pixels and samples made and written %llu ms, "
-			"the pack written %llu ms (%lu KB of tags, %lu KB of data)", recipe->name, (phase[0] - started) / 1000ULL,
+			"the pack written %llu ms (%u KB of tags, %u KB of data)", recipe->name, (phase[0] - started) / 1000ULL,
 			(phase[1] - phase[0]) / 1000ULL, (phase[2] - phase[1]) / 1000ULL, state.blob_size / 1024, data_size / 1024);
 	(void)data;
 	if (file && fclose(file))
@@ -4538,7 +4538,7 @@ static boolean scene_pack_build_custom_edition(
 	char const *maps_directory,
 	char const *pack_path,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
 	struct scene_pack_build_result *result)
 {
@@ -4551,7 +4551,7 @@ boolean scene_pack_build_custom_edition_shared(
 	char const *maps_directory,
 	char const *const *pack_paths,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
 	struct scene_pack_build_result *results)
 {
@@ -4621,24 +4621,24 @@ struct build_job
 {
 	struct build_state state;
 	struct build_range *pieces;
-	long piece_count;
-	long piece_cursor;
-	unsigned long piece_done;
-	unsigned long data_size;
-	unsigned long data_crc;
-	unsigned long tags_crc;
+	int32_t piece_count;
+	int32_t piece_cursor;
+	uint32_t piece_done;
+	uint32_t data_size;
+	uint32_t data_crc;
+	uint32_t tags_crc;
 	FILE *file;
 	char temporary[512];
 	/* (a pack built in memory: SCENE_PACK_MEMORY_PREFIX) its bytes so far,
 	in place of the file */
 	boolean memory;
 	unsigned char *memory_bytes;
-	unsigned long memory_size;
-	unsigned long memory_capacity;
+	uint32_t memory_size;
+	uint32_t memory_capacity;
 	/* (SCENE_PACK_SOURCE_PREFIX) its data past the made pixels left in the
 	source's copy: its pieces given in its result, none written */
 	boolean in_source;
-	unsigned long held_bytes;
+	uint32_t held_bytes;
 };
 
 static boolean build_all_in_memory(char const *const *pack_paths, short count)
@@ -4654,13 +4654,13 @@ static boolean build_all_in_memory(char const *const *pack_paths, short count)
 }
 
 /* a job's pack written on: its file's (pack_write), or its memory's */
-static boolean job_write(struct build_job *job, void const *data, unsigned long size)
+static boolean job_write(struct build_job *job, void const *data, uint32_t size)
 {
 	if (!job->memory)
 		return pack_write(job->file, data, size);
 	if (job->memory_size + size > job->memory_capacity)
 	{
-		unsigned long capacity = job->memory_capacity ? job->memory_capacity : 1024UL * 1024UL;
+		uint32_t capacity = job->memory_capacity ? job->memory_capacity : 1024UL * 1024UL;
 		unsigned char *grown;
 
 		while (capacity < job->memory_size + size)
@@ -4715,7 +4715,7 @@ static boolean build_many_once(
 	char const *maps_directory,
 	char const *const *pack_paths,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
 	struct scene_pack_build_result *results,
 	boolean try_copy,
@@ -4731,22 +4731,22 @@ static boolean build_many_once(
 	char path[512];
 	char index_path[512];
 	unsigned char *tags = NULL;
-	unsigned long tags_size = 0;
+	uint32_t tags_size = 0;
 	struct build_range *unions = NULL;
 	/* (the tag data's copy, when it is not in the scratch: the scratch
 	hook's, scene_pack_scratch_alloc, or the C heap's) */
-	void (*tags_scratch_free)(void *data, unsigned long size) = NULL;
-	unsigned long tags_scratch_size = 0;
+	void (*tags_scratch_free)(void *data, uint32_t size) = NULL;
+	uint32_t tags_scratch_size = 0;
 	/* (a backdrop's structure bsp, read for its build alone) */
 	unsigned char *bsp_bytes = NULL;
-	unsigned long bsp_bytes_size = 0;
+	uint32_t bsp_bytes_size = 0;
 	boolean bsp_big = FALSE;
-	long union_count = 0;
+	int32_t union_count = 0;
 	unsigned long long union_bytes = 0;
 	boolean all = TRUE;
 	char const *failure = NULL;
 	short job_index;
-	long index;
+	int32_t index;
 
 	*copy_changed = FALSE;
 	memset(&reader, 0, sizeof(reader));
@@ -4806,7 +4806,7 @@ static boolean build_many_once(
 		{
 			tags_scratch_free = scene_pack_scratch_free;
 			tags_scratch_size = tags_size;
-			platform_log("scene packs: %s's %lu KB of tag data read beside the tag cache (its free room %lu KB)", map,
+			platform_log("scene packs: %s's %u KB of tag data read beside the tag cache (its free room %u KB)", map,
 				tags_size / 1024, scratch ? scratch_size / 1024 : 0);
 		}
 		if (!tags && !scene_pack_big_only)
@@ -4838,7 +4838,7 @@ static boolean build_many_once(
 			continue;
 		build_job_progress(results, count, job_index, 0);
 		/* the pack's tags, then its file begun: a header to come, its tags */
-		state->pack_index = malloc(sizeof(long) * 0x8000);
+		state->pack_index = malloc(sizeof(int32_t) * 0x8000);
 		state->pack_tags = malloc(sizeof(struct build_tag) * SCENE_PACK_MAXIMUM_TAGS);
 		if (!state->pack_index || !state->pack_tags)
 			build_fail(state, "there is no memory to build the pack%s", NULL);
@@ -4893,7 +4893,7 @@ static boolean build_many_once(
 		state->bsp_tag = state->scenario_tag = NONE;
 		if (!state->failed && state->recipe->backdrop)
 		{
-			unsigned long bsp_offset = 0, bsp_size = 0, bsp_address = 0;
+			uint32_t bsp_offset = 0, bsp_size = 0, bsp_address = 0;
 
 			if (backdrop_bsp_range(state, reader.file_length, &bsp_offset, &bsp_size, &bsp_address))
 			{
@@ -4937,14 +4937,14 @@ static boolean build_many_once(
 		{
 			unsigned char placeholder[SCENE_PACK_HEADER_SIZE];
 			unsigned char const *made_data = NULL;
-			unsigned long made_size = scene_pack_blocks_data(state->blocks, &made_data);
+			uint32_t made_size = scene_pack_blocks_data(state->blocks, &made_data);
 
 			for (index = 0; index < state->range_fixup_count; index++)
 			{
 				struct build_range_fixup const *fixup = &state->range_fixups[index];
 
 				write_u32(state->blob + fixup->location,
-					SCENE_PACK_FILE_BASE + made_size + state->ranges[fixup->range].offset + (unsigned long)fixup->delta);
+					SCENE_PACK_FILE_BASE + made_size + state->ranges[fixup->range].offset + (uint32_t)fixup->delta);
 			}
 			for (index = 0; index < state->made_pixels_count; index++)
 				write_u32(state->blob + state->made_pixels[index],
@@ -4989,7 +4989,7 @@ static boolean build_many_once(
 					build_fail(state, "%s has no decompressed copy in the game's cache to read its pixels from", map);
 				else
 				{
-					long piece;
+					int32_t piece;
 
 					result->pieces = malloc(sizeof(*result->pieces) * (size_t)(job->piece_count ? job->piece_count : 1));
 					if (!result->pieces)
@@ -5036,7 +5036,7 @@ static boolean build_many_once(
 	}
 	if (union_count)
 	{
-		long piece_total = union_count;
+		int32_t piece_total = union_count;
 
 		unions = malloc(sizeof(*unions) * (size_t)piece_total);
 		union_count = 0;
@@ -5051,14 +5051,14 @@ static boolean build_many_once(
 		}
 		if (unions)
 		{
-			long merged = 0;
+			int32_t merged = 0;
 
 			qsort(unions, (size_t)union_count, sizeof(*unions), range_source_compare);
 			for (index = 0; index < union_count; index++)
 			{
 				if (merged && unions[index].source <= unions[merged - 1].source + unions[merged - 1].size)
 				{
-					unsigned long end = unions[index].source + unions[index].size;
+					uint32_t end = unions[index].source + unions[index].size;
 
 					if (end > unions[merged - 1].source + unions[merged - 1].size)
 						unions[merged - 1].size = end - unions[merged - 1].source;
@@ -5083,12 +5083,12 @@ static boolean build_many_once(
 	}
 	for (index = 0; index < union_count && !failure; index++)
 	{
-		unsigned long position = unions[index].source;
-		unsigned long end = unions[index].source + unions[index].size;
+		uint32_t position = unions[index].source;
+		uint32_t end = unions[index].source + unions[index].size;
 
 		while (position < end && !failure)
 		{
-			unsigned long chunk = end - position > BOUNCE_SIZE ? BOUNCE_SIZE : end - position;
+			uint32_t chunk = end - position > BOUNCE_SIZE ? BOUNCE_SIZE : end - position;
 
 			if (!source_read(&reader, position, chunk, reader.bounce))
 			{
@@ -5104,8 +5104,8 @@ static boolean build_many_once(
 				while (job->piece_cursor < job->piece_count)
 				{
 					struct build_range const *piece = &job->pieces[job->piece_cursor];
-					unsigned long from = piece->source + job->piece_done;
-					unsigned long to = MIN(piece->source + piece->size, position + chunk);
+					uint32_t from = piece->source + job->piece_done;
+					uint32_t to = MIN(piece->source + piece->size, position + chunk);
 
 					if (from >= position + chunk)
 						break;
@@ -5208,7 +5208,7 @@ static boolean build_many_once(
 	}
 	if (reader.compressed)
 	{
-		platform_log("scene packs: %s: %.1f MB inflated, begun again %ld times at %d of its places (every %lu KB, %d of "
+		platform_log("scene packs: %s: %.1f MB inflated, begun again %d times at %d of its places (every %u KB, %d of "
 			"them kept from before)", map, (double)reader.inflated_bytes / (1024.0 * 1024.0), reader.jumps,
 			reader.point_count, reader.point_span / 1024, reader.points_loaded);
 		/* (not for packs built in memory alone: nothing written for them) */
@@ -5242,19 +5242,19 @@ boolean scene_pack_filter(
 	struct scene_pack_recipe const *recipe,
 	unsigned char *source_tags,
 	struct scene_pack_info const *source_info,
-	void *(*allocate)(unsigned long size),
+	void *(*allocate)(uint32_t size),
 	unsigned char **tags,
-	unsigned long *tags_size,
-	long *tag_count,
+	uint32_t *tags_size,
+	int32_t *tag_count,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	/* (malloc's: the game's free is its debug allocator's, which calloc's
 	blocks are not) */
 	struct build_state *state = malloc(sizeof(*state));
 	struct scene_pack_build_result *result = malloc(sizeof(*result));
 	boolean made = FALSE;
-	long index;
+	int32_t index;
 
 	if (state)
 		memset(state, 0, sizeof(*state));
@@ -5276,7 +5276,7 @@ boolean scene_pack_filter(
 	state->source_address = SCENE_PACK_LINK_BASE;
 	state->tags = source_tags;
 	state->tags_size = source_info->tags_size;
-	state->pack_index = malloc(sizeof(long) * 0x8000);
+	state->pack_index = malloc(sizeof(int32_t) * 0x8000);
 	state->pack_tags = malloc(sizeof(struct build_tag) * SCENE_PACK_MAXIMUM_TAGS);
 	state->bsp_tag = state->scenario_tag = NONE;
 	if (!state->pack_index || !state->pack_tags)
@@ -5298,7 +5298,7 @@ boolean scene_pack_filter(
 		if (!state->failed)
 			build_tunes(state);
 		if (getenv("HALO_SCENE_PACK_FILTER_LOG"))
-			platform_log("scene packs: filter: tags %llu us, model nodes %llu us, tunes %llu us; %ld extents, %ld ranges, %ld buffers",
+			platform_log("scene packs: filter: tags %llu us, model nodes %llu us, tunes %llu us; %d extents, %d ranges, %d buffers",
 				t1 - t0, t2 - t1, vita_host_time_us() - t2, state->extent_count, state->range_count, state->buffer_count);
 	}
 	if (!state->failed)
@@ -5308,7 +5308,7 @@ boolean scene_pack_filter(
 		{
 			struct build_range_fixup const *fixup = &state->range_fixups[index];
 
-			write_u32(state->blob + fixup->location, state->ranges[fixup->range].source + (unsigned long)fixup->delta);
+			write_u32(state->blob + fixup->location, state->ranges[fixup->range].source + (uint32_t)fixup->delta);
 		}
 		*tags = allocate ? allocate(state->blob_size) : malloc(state->blob_size);
 		if (!*tags)
@@ -5338,7 +5338,7 @@ boolean scene_pack_build_many(
 	char const *maps_directory,
 	char const *const *pack_paths,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
 	struct scene_pack_build_result *results)
 {
@@ -5365,7 +5365,7 @@ boolean scene_pack_build(
 	char const *maps_directory,
 	char const *pack_path,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
 	struct scene_pack_build_result *result)
 {
@@ -5388,7 +5388,7 @@ boolean scene_pack_open(
 	char const *path,
 	struct scene_pack_info *info,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	FILE *file;
 	boolean opened;
@@ -5405,24 +5405,24 @@ boolean scene_pack_open(
 	return opened;
 }
 
-static boolean pack_open_file(FILE *file, unsigned long held_bytes, boolean held, struct scene_pack_info *info, char *why,
-	long why_size);
+static boolean pack_open_file(FILE *file, uint32_t held_bytes, boolean held, struct scene_pack_info *info, char *why,
+	int32_t why_size);
 
 boolean scene_pack_open_file(
 	FILE *file,
 	struct scene_pack_info *info,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	return pack_open_file(file, 0, FALSE, info, why, why_size);
 }
 
 boolean scene_pack_open_file_held(
 	FILE *file,
-	unsigned long held_bytes,
+	uint32_t held_bytes,
 	struct scene_pack_info *info,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	return pack_open_file(file, held_bytes, TRUE, info, why, why_size);
 }
@@ -5431,15 +5431,15 @@ boolean scene_pack_open_file_held(
 the first held_bytes of its data (SCENE_PACK_SOURCE_PREFIX's) */
 static boolean pack_open_file(
 	FILE *file,
-	unsigned long held_bytes,
+	uint32_t held_bytes,
 	boolean held,
 	struct scene_pack_info *info,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	unsigned char header[SCENE_PACK_HEADER_SIZE];
 	unsigned char check[SCENE_PACK_HEADER_SIZE];
-	long size;
+	int32_t size;
 	short index;
 
 	memset(info, 0, sizeof(*info));
@@ -5465,8 +5465,8 @@ static boolean pack_open_file(
 	info->tags_size = read_u32(header + HEADER_TAGS_SIZE);
 	info->data_offset = read_u32(header + HEADER_DATA_OFFSET);
 	info->data_size = read_u32(header + HEADER_DATA_SIZE);
-	info->tag_count = (long)read_u32(header + HEADER_TAG_COUNT);
-	info->root_count = (long)read_u32(header + HEADER_ROOT_COUNT);
+	info->tag_count = (int32_t)read_u32(header + HEADER_TAG_COUNT);
+	info->root_count = (int32_t)read_u32(header + HEADER_ROOT_COUNT);
 	info->tags_crc = read_u32(header + HEADER_TAGS_CRC);
 	info->data_crc = read_u32(header + HEADER_DATA_CRC);
 	info->builder_version = read_u32(header + HEADER_BUILDER_VERSION);
@@ -5487,15 +5487,15 @@ static boolean pack_open_file(
 	}
 	/* (every section where the header says, nothing past them, nothing
 	larger than a pack may hold) */
-	if ((held ? (unsigned long)size != info->data_offset + held_bytes || held_bytes > info->data_size :
-			info->file_size != (unsigned long)size) ||
+	if ((held ? (uint32_t)size != info->data_offset + held_bytes || held_bytes > info->data_size :
+			info->file_size != (uint32_t)size) ||
 		info->tags_offset != SCENE_PACK_HEADER_SIZE ||
 		info->tags_size < TAG_HEADER_SIZE || info->tags_size > SCENE_PACK_MAXIMUM_TAG_BYTES || (info->tags_size & 3) ||
 		info->data_offset != info->tags_offset + info->tags_size ||
 		info->data_size > SCENE_PACK_MAXIMUM_DATA_BYTES ||
 		info->data_size != info->file_size - info->data_offset ||
 		info->tag_count < 1 || info->tag_count > SCENE_PACK_MAXIMUM_TAGS ||
-		(unsigned long)info->tag_count > info->tags_size / TAG_INSTANCE_SIZE ||
+		(uint32_t)info->tag_count > info->tags_size / TAG_INSTANCE_SIZE ||
 		info->root_count < 0 || info->root_count > SCENE_PACK_MAXIMUM_ROOTS || info->root_count > info->tag_count ||
 		index >= SCENE_PACK_NAME_SIZE || !name_valid(info->source_map))
 	{
@@ -5511,7 +5511,7 @@ boolean scene_pack_load(
 	struct scene_pack_info const *info,
 	void *destination,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	FILE *file = fopen(path, "rb");
 	boolean loaded;
@@ -5531,7 +5531,7 @@ boolean scene_pack_load_file(
 	struct scene_pack_info const *info,
 	void *destination,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	return scene_pack_load_file_checked(file, info, destination, FALSE, why, why_size);
 }
@@ -5540,15 +5540,15 @@ boolean scene_pack_data_check(
 	FILE *file,
 	struct scene_pack_info const *info,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	unsigned char *bounce = malloc(BOUNCE_SIZE);
-	unsigned long crc = 0, done = 0;
-	boolean read = file && bounce && !fseek(file, (long)info->data_offset, SEEK_SET);
+	uint32_t crc = 0, done = 0;
+	boolean read = file && bounce && !fseek(file, (int32_t)info->data_offset, SEEK_SET);
 
 	while (read && done < info->data_size)
 	{
-		unsigned long chunk = info->data_size - done > BOUNCE_SIZE ? BOUNCE_SIZE : info->data_size - done;
+		uint32_t chunk = info->data_size - done > BOUNCE_SIZE ? BOUNCE_SIZE : info->data_size - done;
 
 		read = fread(bounce, 1, chunk, file) == chunk;
 		crc = crc_bytes(crc, bounce, chunk);
@@ -5576,10 +5576,10 @@ boolean scene_pack_load_file_checked(
 	void *destination,
 	boolean data_checked,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	unsigned char *bounce;
-	unsigned long crc = 0, done = 0;
+	uint32_t crc = 0, done = 0;
 	boolean read;
 
 	if (!destination || ((__UINTPTR_TYPE__)destination & 3))
@@ -5588,12 +5588,12 @@ boolean scene_pack_load_file_checked(
 		return FALSE;
 	}
 	bounce = malloc(BOUNCE_SIZE);
-	read = file && bounce && !fseek(file, (long)info->tags_offset, SEEK_SET);
+	read = file && bounce && !fseek(file, (int32_t)info->tags_offset, SEEK_SET);
 	/* (the tags read once, into their place, and checked there: what is
 	checked is what is used) */
 	while (read && done < info->tags_size)
 	{
-		unsigned long chunk = info->tags_size - done > 4 * BOUNCE_SIZE ? 4 * BOUNCE_SIZE : info->tags_size - done;
+		uint32_t chunk = info->tags_size - done > 4 * BOUNCE_SIZE ? 4 * BOUNCE_SIZE : info->tags_size - done;
 
 		read = fread((unsigned char *)destination + done, 1, chunk, file) == chunk;
 		done += chunk;
@@ -5604,7 +5604,7 @@ boolean scene_pack_load_file_checked(
 	done = 0;
 	while (read && !data_checked && done < info->data_size)
 	{
-		unsigned long chunk = info->data_size - done > BOUNCE_SIZE ? BOUNCE_SIZE : info->data_size - done;
+		uint32_t chunk = info->data_size - done > BOUNCE_SIZE ? BOUNCE_SIZE : info->data_size - done;
 
 		read = fread(bounce, 1, chunk, file) == chunk;
 		crc = crc_bytes(crc, bounce, chunk);
@@ -5633,14 +5633,14 @@ boolean scene_pack_read_tags(
 	struct scene_pack_info const *info,
 	void *destination,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
-	unsigned long done = 0;
-	boolean read = file && destination && !fseek(file, (long)info->tags_offset, SEEK_SET);
+	uint32_t done = 0;
+	boolean read = file && destination && !fseek(file, (int32_t)info->tags_offset, SEEK_SET);
 
 	while (read && done < info->tags_size)
 	{
-		unsigned long chunk = info->tags_size - done > 4 * BOUNCE_SIZE ? 4 * BOUNCE_SIZE : info->tags_size - done;
+		uint32_t chunk = info->tags_size - done > 4 * BOUNCE_SIZE ? 4 * BOUNCE_SIZE : info->tags_size - done;
 
 		read = fread((unsigned char *)destination + done, 1, chunk, file) == chunk;
 		done += chunk;
@@ -5663,13 +5663,13 @@ boolean scene_pack_place_tags(
 	void *destination,
 	struct scene_pack_info const *info,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
-	unsigned long anomalies;
-	long corrections = 0;
+	uint32_t anomalies;
+	int32_t corrections = 0;
 	char name[SCENE_PACK_NAME_SIZE + 8];
 
-	if (read_u32((unsigned char *)destination + 12) != (unsigned long)info->tag_count)
+	if (read_u32((unsigned char *)destination + 12) != (uint32_t)info->tag_count)
 	{
 		why_set(why, why_size, "its tags are not as many as its header says%s", NULL);
 		return FALSE;
@@ -5677,16 +5677,16 @@ boolean scene_pack_place_tags(
 	anomalies = halo_tag_relocate_pack(destination, info->tags_size, SCENE_PACK_LINK_BASE);
 	if (anomalies)
 	{
-		why_set(why, why_size, anomalies == (unsigned long)-1 ? "there is no memory to check it%s" :
+		why_set(why, why_size, anomalies == (uint32_t)-1 ? "there is no memory to check it%s" :
 			"its tags point outside it%s", NULL);
 		return FALSE;
 	}
 	snprintf(name, sizeof(name), "pack %s", info->source_map);
-	if (!tag_validate_pack_tags(destination, (long)info->tags_size, SCENE_PACK_FILE_BASE, info->data_size, name,
+	if (!tag_validate_pack_tags(destination, (int32_t)info->tags_size, SCENE_PACK_FILE_BASE, info->data_size, name,
 		&corrections) || corrections)
 	{
 		if (why && why_size > 0)
-			snprintf(why, why_size, corrections ? "its tags needed %ld corrections" : "its tags failed the tag check",
+			snprintf(why, why_size, corrections ? "its tags needed %d corrections" : "its tags failed the tag check",
 				corrections);
 		return FALSE;
 	}
@@ -5700,7 +5700,7 @@ boolean scene_pack_place_tags(
 
 /* ---------- a loaded pack */
 
-static unsigned char *loaded_resolve(void *context, unsigned long address, unsigned long size)
+static unsigned char *loaded_resolve(void *context, uint32_t address, uint32_t size)
 {
 	(void)context;
 	(void)size;
@@ -5710,28 +5710,28 @@ static unsigned char *loaded_resolve(void *context, unsigned long address, unsig
 struct rebase_walk
 {
 	/* (its tags' first index now: 0 for a pack not given indices yet) */
-	long old_first_index;
-	long count;
-	long first_index;
-	long first_salt;
-	long file_delta;
+	int32_t old_first_index;
+	int32_t count;
+	int32_t first_index;
+	int32_t first_salt;
+	int32_t file_delta;
 };
 
-static unsigned long rebased(struct rebase_walk const *rebase, unsigned long tag_index)
+static uint32_t rebased(struct rebase_walk const *rebase, uint32_t tag_index)
 {
-	long local = (long)(short)tag_index - rebase->old_first_index;
+	int32_t local = (int32_t)(short)tag_index - rebase->old_first_index;
 
-	if (tag_index == (unsigned long)NONE || local < 0 || local >= rebase->count)
-		return (unsigned long)NONE;
+	if (tag_index == (uint32_t)NONE || local < 0 || local >= rebase->count)
+		return (uint32_t)NONE;
 	/* (port, Halo 2 mode: a level's kit takes the level's own salts, 0xE174 +
 	index with its high bit, as the level builder's references to the kit name
 	its tags - h2_level.c's tag_id -, so the map's check finds them the same) */
-	unsigned long mask = (rebase->first_salt & 0x8000) ? 0xFFFF : 0x7FFF;
+	uint32_t mask = (rebase->first_salt & 0x8000) ? 0xFFFF : 0x7FFF;
 
-	return (unsigned long)((((rebase->first_salt + local) & mask) << 16) | (rebase->first_index + local));
+	return (uint32_t)((((rebase->first_salt + local) & mask) << 16) | (rebase->first_index + local));
 }
 
-static void rebase_visit(void *context, struct tag_schema_field const *field, unsigned long address)
+static void rebase_visit(void *context, struct tag_schema_field const *field, uint32_t address)
 {
 	struct rebase_walk const *rebase = context;
 	unsigned char *value;
@@ -5758,8 +5758,8 @@ static void rebase_visit(void *context, struct tag_schema_field const *field, un
 by) made the game's */
 static void layout_rebase(struct rebase_walk const *rebase, unsigned short layout, unsigned char *address, short depth)
 {
-	long count = halo_tag_layout_field_count(layout);
-	long index;
+	int32_t count = halo_tag_layout_field_count(layout);
+	int32_t index;
 
 	if (depth > MAXIMUM_WALK_DEPTH)
 		return;
@@ -5775,14 +5775,14 @@ static void layout_rebase(struct rebase_walk const *rebase, unsigned short layou
 		{
 		case HALO_TAG_LAYOUT_FIELD_BLOCK:
 		{
-			long elements = (long)read_u32(at);
+			int32_t elements = (int32_t)read_u32(at);
 			unsigned char *first = (unsigned char *)H2_XP(read_u32(at + 4));
-			long element;
+			int32_t element;
 
 			if (field.child == HALO_TAG_LAYOUT_NONE || elements <= 0 || !first)
 				break;
 			for (element = 0; element < elements; element++)
-				layout_rebase(rebase, field.child, first + (unsigned long)element * field.child_size, depth + 1);
+				layout_rebase(rebase, field.child, first + (uint32_t)element * field.child_size, depth + 1);
 			break;
 		}
 		case HALO_TAG_LAYOUT_FIELD_REFERENCE:
@@ -5798,24 +5798,24 @@ static void layout_rebase(struct rebase_walk const *rebase, unsigned short layou
 
 void scene_pack_rebase(
 	void *tags,
-	long first_index,
-	long first_salt,
-	long file_delta)
+	int32_t first_index,
+	int32_t first_salt,
+	int32_t file_delta)
 {
 	scene_pack_rebase_again(tags, 0, first_index, first_salt, file_delta);
 }
 
 void scene_pack_rebase_again(
 	void *tags,
-	long old_first_index,
-	long first_index,
-	long first_salt,
-	long file_delta)
+	int32_t old_first_index,
+	int32_t first_index,
+	int32_t first_salt,
+	int32_t file_delta)
 {
-	long count;
+	int32_t count;
 	unsigned char *instances = scene_pack_instances(tags, &count);
 	struct rebase_walk rebase;
-	long index;
+	int32_t index;
 
 	rebase.old_first_index = old_first_index;
 	rebase.count = count;
@@ -5825,9 +5825,9 @@ void scene_pack_rebase_again(
 	for (index = 0; index < count; index++)
 	{
 		unsigned char *instance = instances + index * TAG_INSTANCE_SIZE;
-		unsigned long group_tag = read_u32(instance);
+		uint32_t group_tag = read_u32(instance);
 		struct tag_schema_group const *group = schema_group_get(group_tag);
-		unsigned long base = read_u32(instance + 20);
+		uint32_t base = read_u32(instance + 20);
 		struct schema_walk walk;
 
 		memset(&walk, 0, sizeof(walk));
@@ -5850,7 +5850,7 @@ void scene_pack_rebase_again(
 		if (group_tag == BITMAP_GROUP_TAG && base)
 		{
 			struct bitmap_group *bitmaps = (struct bitmap_group *)H2_XP(base);
-			long bitmap_index;
+			int32_t bitmap_index;
 
 			for (bitmap_index = 0; bitmap_index < bitmaps->bitmaps.count; bitmap_index++)
 				((struct bitmap_data *)H2_XP(bitmaps->bitmaps.address) + bitmap_index)->pixels_offset += file_delta;
@@ -5859,13 +5859,13 @@ void scene_pack_rebase_again(
 		if (group_tag == 'snd!' && base)
 		{
 			struct sound_definition *definition = (struct sound_definition *)H2_XP(base);
-			unsigned long own = rebased(&rebase, read_u32(instance + 12));
-			long range_index;
+			uint32_t own = rebased(&rebase, read_u32(instance + 12));
+			int32_t range_index;
 
 			for (range_index = 0; range_index < definition->pitch_ranges.count; range_index++)
 			{
 				struct sound_pitch_range *range = (struct sound_pitch_range *)H2_XP(definition->pitch_ranges.address) + range_index;
-				long permutation;
+				int32_t permutation;
 
 				for (permutation = 0; permutation < range->permutations.count; permutation++)
 				{
@@ -5889,11 +5889,11 @@ struct file_data_walk
 {
 	scene_pack_file_data_proc visit;
 	void *context;
-	long tag_index;
-	unsigned long group_tag;
+	int32_t tag_index;
+	uint32_t group_tag;
 };
 
-static void file_data_visit(void *context, struct tag_schema_field const *field, unsigned long address)
+static void file_data_visit(void *context, struct tag_schema_field const *field, uint32_t address)
 {
 	struct file_data_walk const *walk = context;
 	struct tag_data *data = (struct tag_data *)H2_XP(address);
@@ -5907,16 +5907,16 @@ void scene_pack_file_data_each(
 	scene_pack_file_data_proc visit,
 	void *context)
 {
-	long count;
+	int32_t count;
 	unsigned char *instances = scene_pack_instances(tags, &count);
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
 		unsigned char *instance = instances + index * TAG_INSTANCE_SIZE;
-		unsigned long group_tag = read_u32(instance);
+		uint32_t group_tag = read_u32(instance);
 		struct tag_schema_group const *group = schema_group_get(group_tag);
-		unsigned long base = read_u32(instance + 20);
+		uint32_t base = read_u32(instance + 20);
 		struct file_data_walk data;
 		struct schema_walk walk;
 
@@ -5935,7 +5935,7 @@ void scene_pack_file_data_each(
 		if (group_tag == BITMAP_GROUP_TAG)
 		{
 			struct bitmap_group *bitmaps = (struct bitmap_group *)H2_XP(base);
-			long bitmap_index;
+			int32_t bitmap_index;
 
 			for (bitmap_index = 0; bitmap_index < bitmaps->bitmaps.count; bitmap_index++)
 			{
@@ -5950,22 +5950,22 @@ void scene_pack_file_data_each(
 
 void *scene_pack_instances(
 	void *tags,
-	long *count)
+	int32_t *count)
 {
 	unsigned char *header = tags;
 
-	*count = (long)read_u32(header + 12);
+	*count = (int32_t)read_u32(header + 12);
 	return (void *)H2_XP(read_u32(header));
 }
 
-long scene_pack_find(
+int32_t scene_pack_find(
 	void *tags,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path)
 {
-	long count;
+	int32_t count;
 	unsigned char *instances = scene_pack_instances(tags, &count);
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{

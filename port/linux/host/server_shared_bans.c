@@ -33,7 +33,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 void network_distributed_set_more_bans(
 	boolean (*check)(char const *address, char const *hardware_id, char const *identity));
 /* (p2p.c's: an internet play peer's real address, of its stand-in) */
-unsigned long p2p_peer_endpoint_address(unsigned long virtual_address);
+uint32_t p2p_peer_endpoint_address(uint32_t virtual_address);
 /* (delta_peer_game.c's: a machine's bound accounts and device, as a ban
 line's fields) */
 int delta_peer_game_machine_identity_text(int machine_index, char *text, int size);
@@ -86,7 +86,7 @@ static boolean check(char const *address, char const *hardware_id, char const *i
 	return TRUE;
 }
 
-static void dotted(unsigned long address, char *text, int size)
+static void dotted(uint32_t address, char *text, int size)
 {
 	text[0] = 0;
 	if (!address)
@@ -94,26 +94,26 @@ static void dotted(unsigned long address, char *text, int size)
 	/* (an internet play peer's stand-in, 100.64.0.0/10: its real address) */
 	if ((address & 0xffc00000UL) == 0x64400000UL)
 	{
-		unsigned long real = p2p_peer_endpoint_address(address);
+		uint32_t real = p2p_peer_endpoint_address(address);
 
 		if (real)
 			address = real;
 	}
-	snprintf(text, (size_t)size, "%lu.%lu.%lu.%lu", (address >> 24) & 255, (address >> 16) & 255,
+	snprintf(text, (size_t)size, "%u.%u.%u.%u", (address >> 24) & 255, (address >> 16) & 255,
 		(address >> 8) & 255, address & 255);
 }
 
-static void left_text(long long until, unsigned long now, char *text, int size)
+static void left_text(long long until, uint32_t now, char *text, int size)
 {
 	if (!until)
 		snprintf(text, (size_t)size, "forever");
-	else if ((unsigned long)until <= now)
+	else if ((uint32_t)until <= now)
 		snprintf(text, (size_t)size, "over");
 	else
 	{
 		char duration[24];
 
-		command_line_duration_text((long)((unsigned long)until - now), duration, sizeof(duration));
+		command_line_duration_text((int32_t)((uint32_t)until - now), duration, sizeof(duration));
 		snprintf(text, (size_t)size, "%s left", duration);
 	}
 }
@@ -148,11 +148,11 @@ boolean server_shared_bans_on(void)
 }
 
 boolean server_shared_bans_ban_machine(
-	long machine_index,
-	unsigned long address,
+	int32_t machine_index,
+	uint32_t address,
 	char const *names,
 	char const *reason,
-	unsigned long until,
+	uint32_t until,
 	char *id,
 	int id_size)
 {
@@ -185,7 +185,7 @@ boolean server_shared_bans_name_banned(
 	unsigned int const *name,
 	int count,
 	char *rule,
-	long rule_size)
+	int32_t rule_size)
 {
 	static struct server_ban_file_entry entries[SERVER_BAN_FILE_MOST];
 	int total, index;
@@ -198,7 +198,7 @@ boolean server_shared_bans_name_banned(
 	for (index = 0; index < total && index < SERVER_BAN_FILE_MOST; index++)
 	{
 		char const *text;
-		long at = 0;
+		int32_t at = 0;
 
 		if (!entries[index].name[0] || !server_names_rule_matches(entries[index].name, name, count))
 			continue;
@@ -217,7 +217,7 @@ void server_shared_bans_list(
 	struct command_output *output)
 {
 	static struct server_ban_file_entry entries[MAXIMUM_LISTED];
-	unsigned long now = (unsigned long)time(NULL);
+	uint32_t now = (uint32_t)time(NULL);
 	int total = server_ban_file_on() ? server_ban_file_list((long long)now, entries, MAXIMUM_LISTED) : 0;
 	int index;
 

@@ -32,7 +32,7 @@ uint32_t ogg_sound_adpcm_bytes(uint32_t frames, int channels)
 	return xbox_adpcm_bytes(frames, channels);
 }
 
-uint32_t ogg_sound_output_frames(uint64_t frames, long stream_rate, long rate)
+uint32_t ogg_sound_output_frames(uint64_t frames, int32_t stream_rate, int32_t rate)
 {
 	return xbox_adpcm_rate_frames(frames, stream_rate, rate);
 }
@@ -81,7 +81,7 @@ int ogg_sound_measure(
 	if (packet[0] != 1 || memcmp(packet + 1, "vorbis", 6) || read_le32(packet + 7) != 0)
 		return 0;
 	info->channels = packet[11];
-	info->rate = (long)read_le32(packet + 12);
+	info->rate = (int32_t)read_le32(packet + 12);
 	serial = read_le32(head + 14);
 	if (info->channels < 1 || info->rate <= 0)
 		return 0;
@@ -112,7 +112,7 @@ enum ogg_sound_status ogg_sound_transcode(
 	unsigned char *input = NULL;
 	short *samples = NULL;
 	int channels = 0, sample_rate = 0, frames;
-	long frame;
+	int32_t frame;
 
 	memset(result, 0, sizeof(*result));
 	if (!request || !request->read || !request->output || !request->output_bytes || request->input_bytes < 27 ||

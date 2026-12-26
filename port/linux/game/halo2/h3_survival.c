@@ -50,8 +50,8 @@ enum
 enum { H3V_OVER_TICKS = 4 * 30 };
 
 static struct h3_survival_state h3v;
-static long h3v_starting_lives, h3v_maximum_lives;
-static long h3v_watched_count, h3v_event;   /* (the kills' and the events', below) */
+static int32_t h3v_starting_lives, h3v_maximum_lives;
+static int32_t h3v_watched_count, h3v_event;   /* (the kills' and the events', below) */
 
 static boolean log_on(void)
 {
@@ -64,7 +64,7 @@ static boolean log_on(void)
 
 /* (the menu's pick: h3_survival_pick) */
 static boolean h3v_picked;
-static long h3v_picked_insertion = NONE;
+static int32_t h3v_picked_insertion = NONE;
 
 boolean h3_survival_asked(void)
 {
@@ -73,14 +73,14 @@ boolean h3_survival_asked(void)
 	return (h3v_picked || (setting && atoi(setting) != 0)) && h3_level_odst();
 }
 
-void h3_survival_pick(boolean on, long insertion)
+void h3_survival_pick(boolean on, int32_t insertion)
 {
 	h3v_picked = on;
 	h3v_picked_insertion = on ? insertion : NONE;
-	platform_log("h3 survival: %s from the menu (insertion point %ld)", on ? "Firefight picked" : "the campaign picked", h3v_picked_insertion);
+	platform_log("h3 survival: %s from the menu (insertion point %d)", on ? "Firefight picked" : "the campaign picked", h3v_picked_insertion);
 }
 
-long h3_insertion_asked(void)
+int32_t h3_insertion_asked(void)
 {
 	char const *setting = getenv("HALO_H3_INSERTION");
 
@@ -108,7 +108,7 @@ void h3_survival_begin(void)
 	h3v.rounds_per_set = H3_SURVIVAL_STAND_IN_ROUNDS_PER_SET;
 	h3v.lives = h3v_starting_lives;
 	h3v.multiplier = 1.0f;
-	platform_log("h3 survival: a new game: %ld lives (a stand-in until the game variant is read)", h3v.lives);
+	platform_log("h3 survival: a new game: %d lives (a stand-in until the game variant is read)", h3v.lives);
 }
 
 struct h3_survival_state const *h3_survival_state(void)
@@ -125,10 +125,10 @@ short h3_survival_wave_kind(void)
 	return h3v.wave >= h3v.waves_per_round - 1 ? _h3_survival_wave_boss : _h3_survival_wave_main;
 }
 
-void h3_survival_award(long points)
+void h3_survival_award(int32_t points)
 {
 	if (h3v.on && !h3v.over && points > 0)
-		h3v.score += (long)((float)points * h3v.multiplier + 0.5f);
+		h3v.score += (int32_t)((float)points * h3v.multiplier + 0.5f);
 }
 
 /* the game over: the main menu once its line has been up its four seconds (each tick, the player's body or not) */
@@ -154,7 +154,7 @@ boolean h3_survival_death(void)
 	if (h3v.lives == 0)
 	{
 		if (!h3v.over)
-			platform_log("h3 survival: no lives left: the game is over (set %d, round %d, wave %d, score %ld)", (int)h3v.set + 1,
+			platform_log("h3 survival: no lives left: the game is over (set %d, round %d, wave %d, score %d)", (int)h3v.set + 1,
 				(int)h3v.round + 1, (int)h3v.wave + 1, h3v.score);
 		/* (a STAND-IN for the level's own ending: its survival_end_game waits for survival_players_dead, plays about four
 		seconds of sounds and calls game_won. The level's scripts are not walked while no player has a body, so that thread
@@ -174,7 +174,7 @@ boolean h3_survival_death(void)
 	h3v.deaths++;
 	/* (made again without a revert: the engine's own respawn of dead players, the co-op game's) */
 	players_respawn_at_checkpoint();
-	platform_log("h3 survival: the player died: back in the game, %ld lives left", h3v.lives);
+	platform_log("h3 survival: the player died: back in the game, %d lives left", h3v.lives);
 	return TRUE;
 }
 
@@ -195,17 +195,17 @@ difficulty's (not read). HALO_H3_SURVIVAL_LOG=1: each kill in the log */
 #include "memory/data.h"
 #include "tag_files/tag_groups.h"
 
-long h3_characters_kill_points(char const *variant_tag_name);
+int32_t h3_characters_kill_points(char const *variant_tag_name);
 
 enum { H3V_WATCHED = 512, H3V_CREDIT_TICKS = 90 };
 
-static struct { long unit; short points; } h3v_watched[H3V_WATCHED];
+static struct { int32_t unit; short points; } h3v_watched[H3V_WATCHED];
 
 static void kills_watch(void)
 {
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long player = local_player_get_player_index(0), player_unit;
+	int32_t player = local_player_get_player_index(0), player_unit;
 	short player_team;
 
 	if (!actor_data || player == NONE || (player_unit = player_get(player)->unit_index) == NONE || !object_try_and_get(player_unit))
@@ -214,7 +214,7 @@ static void kills_watch(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL && h3v_watched_count < H3V_WATCHED)
 	{
-		long unit = actor->meta.unit_index, k, points;
+		int32_t unit = actor->meta.unit_index, k, points;
 
 		if (unit == NONE || !object_try_and_get(unit) || !game_team_is_enemy(player_team, actor->meta.team_index))
 			continue;
@@ -233,7 +233,7 @@ static void kills_watch(void)
 
 void h3_survival_kills_update(void)
 {
-	long k;
+	int32_t k;
 
 	if (!h3v.on)
 	{
@@ -244,8 +244,8 @@ void h3_survival_kills_update(void)
 	for (k = 0; k < h3v_watched_count; k++)
 	{
 		struct unit_datum *unit = (struct unit_datum *)object_try_and_get(h3v_watched[k].unit);
-		long credited = NONE, a;
-		unsigned long latest = 0;
+		int32_t credited = NONE, a;
+		uint32_t latest = 0;
 
 		if (unit && !TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
 			continue;
@@ -256,7 +256,7 @@ void h3_survival_kills_update(void)
 				struct unit_attacker const *attacker = &unit->unit.attackers[a];
 
 				if (attacker->player_index != NONE && player_try_and_get(attacker->player_index) &&
-					attacker->game_time_stamp + H3V_CREDIT_TICKS >= (unsigned long)game_time_get() && attacker->game_time_stamp >= latest)
+					attacker->game_time_stamp + H3V_CREDIT_TICKS >= (uint32_t)game_time_get() && attacker->game_time_stamp >= latest)
 				{
 					latest = attacker->game_time_stamp;
 					credited = attacker->player_index;
@@ -265,11 +265,11 @@ void h3_survival_kills_update(void)
 		}
 		if (credited != NONE)
 		{
-			long before = h3v.score;
+			int32_t before = h3v.score;
 
 			h3_survival_award(h3v_watched[k].points);
 			if (log_on())
-				platform_log("h3 survival: a kill: %s, %d points (x%.1f): score %ld", tag_get_name(unit->definition_index),
+				platform_log("h3 survival: a kill: %s, %d points (x%.1f): score %d", tag_get_name(unit->definition_index),
 					(int)h3v_watched[k].points, h3v.multiplier, h3v.score);
 			(void)before;
 		}
@@ -293,51 +293,51 @@ static char const *const h3v_event_names[] =
 
 enum { H3V_EVENT_TICKS = 4 * 30 };
 
-static long h3v_event_tick;
+static int32_t h3v_event_tick;
 
 void h3_survival_event(char const *name)
 {
-	long k;
+	int32_t k;
 
 	if (!h3v.on || !name)
 		return;
-	for (k = 0; k < (long)(sizeof(h3v_event_names) / sizeof(h3v_event_names[0])); k++)
+	for (k = 0; k < (int32_t)(sizeof(h3v_event_names) / sizeof(h3v_event_names[0])); k++)
 	{
 		if (!strcmp(name, h3v_event_names[k]))
 		{
 			h3v_event = k;
-			h3v_event_tick = (long)game_time_get();
+			h3v_event_tick = (int32_t)game_time_get();
 			break;
 		}
 	}
 	if (log_on())
-		platform_log("h3 survival: event %s at tick %ld%s", name, (long)game_time_get(),
-			k < (long)(sizeof(h3v_event_names) / sizeof(h3v_event_names[0])) ? "" : " (not one shown)");
+		platform_log("h3 survival: event %s at tick %d%s", name, (int32_t)game_time_get(),
+			k < (int32_t)(sizeof(h3v_event_names) / sizeof(h3v_event_names[0])) ? "" : " (not one shown)");
 }
 
-long h3_survival_event_count(void)
+int32_t h3_survival_event_count(void)
 {
-	return (long)(sizeof(h3v_event_names) / sizeof(h3v_event_names[0]));
+	return (int32_t)(sizeof(h3v_event_names) / sizeof(h3v_event_names[0]));
 }
 
-char const *h3_survival_event_name(long event)
+char const *h3_survival_event_name(int32_t event)
 {
 	return event >= 0 && event < h3_survival_event_count() ? h3v_event_names[event] : NULL;
 }
 
 /* the bonus round's clock: its ticks left */
-long h3_survival_bonus_ticks_left(void)
+int32_t h3_survival_bonus_ticks_left(void)
 {
-	long left = h3v.bonus_timer_ticks;
+	int32_t left = h3v.bonus_timer_ticks;
 
 	if (h3v.bonus_timer_since != NONE)
-		left -= (long)game_time_get() - h3v.bonus_timer_since;
+		left -= (int32_t)game_time_get() - h3v.bonus_timer_since;
 	return left > 0 ? left : 0;
 }
 
-long h3_survival_event_shown(long *ticks)
+int32_t h3_survival_event_shown(int32_t *ticks)
 {
-	long age = (long)game_time_get() - h3v_event_tick;
+	int32_t age = (int32_t)game_time_get() - h3v_event_tick;
 
 	if (!h3v.on || h3v_event == NONE || age < 0 || age >= H3V_EVENT_TICKS)
 		return NONE;
@@ -417,7 +417,7 @@ static struct
 
 static short name_what(char const *name)
 {
-	unsigned long k;
+	uint32_t k;
 
 	for (k = 0; k < sizeof(h3v_names) / sizeof(h3v_names[0]); k++)
 	{
@@ -432,7 +432,7 @@ boolean h3_survival_names(char const *name)
 	return name && name_what(name) != NONE;
 }
 
-boolean h3_survival_value(char const *name, float const *arguments, long count, float *value)
+boolean h3_survival_value(char const *name, float const *arguments, int32_t count, float *value)
 {
 	short what = name_what(name);
 
@@ -465,7 +465,7 @@ boolean h3_survival_value(char const *name, float const *arguments, long count, 
 	return TRUE;
 }
 
-boolean h3_survival_statement(char const *name, float const *arguments, long count)
+boolean h3_survival_statement(char const *name, float const *arguments, int32_t count)
 {
 	short what = name_what(name);
 	float a = count > 0 ? arguments[0] : 0.0f;
@@ -483,7 +483,7 @@ boolean h3_survival_statement(char const *name, float const *arguments, long cou
 			h3v.rounds_per_set = (short)a;
 		break;
 	case _statement_lives:
-		h3v.lives = (long)a;
+		h3v.lives = (int32_t)a;
 		break;
 	case _statement_multiplier:
 		h3v.multiplier = a;
@@ -496,7 +496,7 @@ boolean h3_survival_statement(char const *name, float const *arguments, long cou
 		h3v.round = 0;
 		h3v.wave = NONE;
 		h3v.bonus = FALSE;
-		platform_log("h3 survival: set %d begins (score %ld, lives %ld)", (int)h3v.set + 1, h3v.score, h3v.lives);
+		platform_log("h3 survival: set %d begins (score %d, lives %d)", (int)h3v.set + 1, h3v.score, h3v.lives);
 		break;
 	case _statement_new_wave:
 		h3v.waves_begun++;
@@ -513,17 +513,17 @@ boolean h3_survival_statement(char const *name, float const *arguments, long cou
 				h3v.wave == 0 ? "initial" : h3v.wave == h3v.waves_per_round - 1 ? "boss" : "main");
 		break;
 	case _statement_end_wave:
-		platform_log("h3 survival: the wave is over (score %ld, lives %ld)", h3v.score, h3v.lives);
+		platform_log("h3 survival: the wave is over (score %d, lives %d)", h3v.score, h3v.lives);
 		break;
 	case _statement_end_set:
-		platform_log("h3 survival: set %d is over (score %ld)", (int)h3v.set + 1, h3v.score);
+		platform_log("h3 survival: set %d is over (score %d)", (int)h3v.set + 1, h3v.score);
 		break;
 	case _statement_bonus_target:
-		h3v.bonus_target = (long)a;
+		h3v.bonus_target = (int32_t)a;
 		break;
 	/* (the bonus round's clock: its seconds set - and stopped there -, shown or not, counting down or not) */
 	case _statement_bonus_timer_set:
-		h3v.bonus_timer_ticks = (long)(a * 30.0f);
+		h3v.bonus_timer_ticks = (int32_t)(a * 30.0f);
 		h3v.bonus_timer_since = NONE;
 		break;
 	case _statement_bonus_timer_show:
@@ -532,7 +532,7 @@ boolean h3_survival_statement(char const *name, float const *arguments, long cou
 	case _statement_bonus_timer_start:
 		if (a != 0.0f && h3v.bonus_timer_since == NONE)
 		{
-			h3v.bonus_timer_since = (long)game_time_get();
+			h3v.bonus_timer_since = (int32_t)game_time_get();
 			h3v.bonus_score_start = h3v.score;
 		}
 		else if (a == 0.0f && h3v.bonus_timer_since != NONE)
@@ -544,7 +544,7 @@ boolean h3_survival_statement(char const *name, float const *arguments, long cou
 	case _statement_award:
 		/* (its points are its last argument: a player first where there is one) */
 		if (count > 0)
-			h3_survival_award((long)arguments[count - 1]);
+			h3_survival_award((int32_t)arguments[count - 1]);
 		break;
 	default:
 		/* (survival_mode_event_new's line: h3_campaign.c's statement step calls h3_survival_event with its name) */
@@ -558,22 +558,22 @@ boolean h3_survival_statement(char const *name, float const *arguments, long cou
 #else
 
 boolean h3_survival_asked(void) { return FALSE; }
-void h3_survival_pick(boolean on, long insertion) { (void)on; (void)insertion; }
-long h3_insertion_asked(void) { return NONE; }
+void h3_survival_pick(boolean on, int32_t insertion) { (void)on; (void)insertion; }
+int32_t h3_insertion_asked(void) { return NONE; }
 void h3_survival_begin(void) { }
 boolean h3_survival_names(char const *name) { (void)name; return FALSE; }
-boolean h3_survival_value(char const *name, float const *arguments, long count, float *value) { (void)name; (void)arguments; (void)count; (void)value; return FALSE; }
-boolean h3_survival_statement(char const *name, float const *arguments, long count) { (void)name; (void)arguments; (void)count; return FALSE; }
+boolean h3_survival_value(char const *name, float const *arguments, int32_t count, float *value) { (void)name; (void)arguments; (void)count; (void)value; return FALSE; }
+boolean h3_survival_statement(char const *name, float const *arguments, int32_t count) { (void)name; (void)arguments; (void)count; return FALSE; }
 struct h3_survival_state const *h3_survival_state(void) { static struct h3_survival_state none; return &none; }
 short h3_survival_wave_kind(void) { return 0; }
-void h3_survival_award(long points) { (void)points; }
+void h3_survival_award(int32_t points) { (void)points; }
 void h3_survival_kills_update(void) { }
 void h3_survival_event(char const *name) { (void)name; }
-long h3_survival_event_count(void) { return 0; }
-char const *h3_survival_event_name(long event) { (void)event; return NULL; }
-long h3_survival_event_shown(long *ticks) { (void)ticks; return NONE; }
+int32_t h3_survival_event_count(void) { return 0; }
+char const *h3_survival_event_name(int32_t event) { (void)event; return NULL; }
+int32_t h3_survival_event_shown(int32_t *ticks) { (void)ticks; return NONE; }
 boolean h3_survival_death(void) { return FALSE; }
 void h3_survival_over_update(void) { }
-long h3_survival_bonus_ticks_left(void) { return 0; }
+int32_t h3_survival_bonus_ticks_left(void) { return 0; }
 
 #endif

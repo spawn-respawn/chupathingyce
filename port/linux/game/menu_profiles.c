@@ -55,7 +55,7 @@ choice.
 #include <stdio.h>
 #include <string.h>
 
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 void platform_log(char const *format, ...);
 
 enum
@@ -129,7 +129,7 @@ enum
 static struct
 {
 	short mode;
-	unsigned long mode_time;
+	uint32_t mode_time;
 	short first;
 	short button;
 	/* the places, for the pointer: the rows shown, the prompts, the
@@ -147,7 +147,7 @@ static void list_string(
 	char *text,
 	int size)
 {
-	long tag = tag_loaded('ustr', list);
+	int32_t tag = tag_loaded('ustr', list);
 	wchar_t const *string = tag != NONE ? unicode_string_list_get_string(tag, index) : NULL;
 	int used = 0;
 
@@ -171,7 +171,7 @@ static void mode_set(
 	event_manager_flush();
 }
 
-static unsigned long mode_age(
+static uint32_t mode_age(
 	void)
 {
 	return system_milliseconds() - menu_profiles.mode_time;
@@ -969,7 +969,7 @@ static void empty_render(
 static void creating_render(
 	void)
 {
-	unsigned long shown = mode_age();
+	uint32_t shown = mode_age();
 	unsigned int alpha = 0xFF;
 	unsigned int color;
 

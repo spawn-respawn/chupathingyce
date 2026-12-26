@@ -16,6 +16,7 @@ The hooks below cost one test each when the monitor is off.
 
 #ifndef __NET_MONITOR_H
 #define __NET_MONITOR_H
+#include <stdint.h>
 
 /* what a correction moved (net_monitor_correction) */
 enum
@@ -76,7 +77,7 @@ been drawn as, or, with none, further than a world unit) */
 /* a distributed message from the host: its kind and size, whether it came in
 a batch (a batch's own size holds its messages'), and whether its tick
 (game_time) is a sample of the host's tick rate (a datagram's outermost) */
-void net_monitor_message_in(int type, int size, long game_time, int in_batch, int tick_sample);
+void net_monitor_message_in(int type, int size, int32_t game_time, int in_batch, int tick_sample);
 /* every message of the game's connection the client's handler reads: its
 message type, a packet's type (else 0), its size and whether it came over
 the stream (else a datagram) */
@@ -92,7 +93,7 @@ void net_monitor_message_out(int type, int size);
 snap (net_monitor_snap) */
 void net_monitor_correction(int kind, float distance, int snap);
 /* the host's word on a player's unit (each entry of a unit states message) */
-void net_monitor_unit_state(long player_index);
+void net_monitor_unit_state(int32_t player_index);
 /* a chat line heard: 0 a player's, 1 the server's (Delta's), 2 a system
 line (a notice shown in the chat); its length and, but for a player's, its
 text (a player's is never kept) */

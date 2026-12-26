@@ -44,8 +44,8 @@ font's glyph centred in the cell (port/linux/src/text_hires.c), at scale
 the small's: so does the Chupathingy menus' overlay
 (port/linux/game/menu_screens.c). FALSE, and nothing handed, where the
 high-res text would not draw the string. */
-typedef void (*rasterizer_text_glyph_proc)(void *context, unsigned long code, real left, real width, real baseline,
-	unsigned long color);
+typedef void (*rasterizer_text_glyph_proc)(void *context, uint32_t code, real left, real width, real baseline,
+	uint32_t color);
 boolean rasterizer_text_lay_out(
 	rectangle2d const *bounds,
 	wchar_t const *string,

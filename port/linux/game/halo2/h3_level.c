@@ -110,7 +110,7 @@ make's: h2_build_heap.h; the desktop's PC tier as before) */
 
 void platform_log(char const *format, ...);
 /* (h3_survival.c: the insertion point asked for, NONE for none) */
-long h3_insertion_asked(void);
+int32_t h3_insertion_asked(void);
 unsigned long long vita_host_time_us(void);
 void tag_validate_pack_allow_globals(boolean allowed);
 
@@ -138,20 +138,20 @@ static boolean h3_x360;
 have smaller ones - Kikowani Station's first structure BSP's is 768 -, which
 read as 1024 came out as bands of rainbow colors. The side is the bitmap
 tag's own; HALO_H3_LIGHTPROBE_SIZE_FIXED=1: 1024 whatever the tag says) */
-static long h3_lightprobe_size = 1024;
+static int32_t h3_lightprobe_size = 1024;
 /* (a 360 map's "fake lightmap" - the main menu's: its lightprobe textures
 16 x 16, each slice a tiled texture padded to its tile - its side, else 0:
 read and spread over a standard texture, lightprobe_small_spread) */
-static long h3_lightprobe_small_side;
+static int32_t h3_lightprobe_small_side;
 /* (a lightprobe texture larger than this engine's lightmap page - Edge's and Icebox's are 1536 x 1536, the page
 1024 - found no place on it: nothing was baked and the level's own surfaces stood black. Such a texture is kept at
 every second texel a side (every fourth, were one past 2048), so it has its place: h3_lightprobe_step.
 HALO_H3_LIGHTPROBE_STEP=0: as before) */
-static long h3_lightprobe_step = 1;
+static int32_t h3_lightprobe_step = 1;
 #define H3_LIGHTPROBE_SIZE h3_lightprobe_size
 #define LIGHTPROBE_KEPT (h3_lightprobe_size / h3_lightprobe_step)
 
-#define H3_SBSP_FIELD(h3) ((unsigned long)(h3) - (h3_odst ? 0xC : 0))
+#define H3_SBSP_FIELD(h3) ((uint32_t)(h3) - (h3_odst ? 0xC : 0))
 #define H3_SBSP_CLUSTER_PORTALS H3_SBSP_FIELD(0x7C)
 #define H3_SBSP_CLUSTERS H3_SBSP_FIELD(0xC4)
 #define H3_SBSP_MATERIALS H3_SBSP_FIELD(0xD0)
@@ -176,7 +176,7 @@ offset from the skies on lies 0x1C higher, from the controls on 0x34, from
 the character palette on 0x40. Read against both games' maps block by block
 (the palettes' groups, the element sizes); a player starting location is
 0x1C bytes, the insertion point it belongs to at 0x14) */
-#define H3_SCNR(h3) ((unsigned long)(h3) + (!h3_odst || (h3) < 0x34 ? 0 : (h3) < 0x168 ? 0x1C : (h3) < 0x39C ? 0x34 : 0x40))
+#define H3_SCNR(h3) ((uint32_t)(h3) + (!h3_odst || (h3) < 0x34 ? 0 : (h3) < 0x168 ? 0x1C : (h3) < 0x39C ? 0x34 : 0x40))
 #define H3_PLAYER_START_SIZE (h3_odst ? 0x1CUL : 0x18UL)
 /* (a render method's postprocess texture: ODST's 0x18 bytes - the bitmap,
 its index, the address and filter modes, the extern mode, then the
@@ -284,8 +284,8 @@ enum
 struct bytes
 {
 	unsigned char *data;
-	unsigned long size;
-	unsigned long capacity;
+	uint32_t size;
+	uint32_t capacity;
 	boolean failed;
 	/* (memory not its own - the tag cache the tags are made into: never
 	grown past its capacity, never freed) */
@@ -298,9 +298,9 @@ struct vertex_buffer
 {
 	short declaration;
 	short stride;
-	long count;
-	unsigned long offset;
-	unsigned long size;
+	int32_t count;
+	uint32_t offset;
+	uint32_t size;
 	unsigned char *data;
 	float light[3];          /* (per-vertex lighting's) its average */
 	boolean light_done;
@@ -309,23 +309,23 @@ struct vertex_buffer
 
 struct index_buffer
 {
-	long type;
-	unsigned long offset;
-	unsigned long size;
+	int32_t type;
+	uint32_t offset;
+	uint32_t size;
 	unsigned char *data;
 };
 
 struct geometry
 {
 	struct h3_resource resource;
-	long vertex_buffer_count;
+	int32_t vertex_buffer_count;
 	struct vertex_buffer *vertex_buffers;
-	long index_buffer_count;
+	int32_t index_buffer_count;
 	struct index_buffer *index_buffers;
-	unsigned long meshes;
-	long mesh_count;
-	unsigned long compression;
-	long compression_count;
+	uint32_t meshes;
+	int32_t mesh_count;
+	uint32_t compression;
+	int32_t compression_count;
 };
 
 /* a mesh decoded: positions, texture coordinates, packed normal, binormal
@@ -337,13 +337,13 @@ enum { TEXEL_GRID = 256 };
 
 struct section
 {
-	long vertex_count;
+	int32_t vertex_count;
 	float *positions;
 	float *coordinates;
-	unsigned long *packed;
+	uint32_t *packed;
 	/* (a world vertex's own normal, tangent and binormal as the 360 stores them - three DHEN3N words
 	after its texture coordinates, declaration 1 stride 32 - NULL none: section_frame then makes them from the faces) */
-	unsigned long *stored;
+	uint32_t *stored;
 	float *lightmap_coordinates;
 	float *colours;              /* (a mesh drawn by its per-vertex colour - a sky's: its vertex buffer of declaration 14, three reals a vertex) NULL none */
 	/* (the level's water: a vertex's own coordinates in the water's colour and shape maps, then in its wave maps; a
@@ -354,33 +354,33 @@ struct section
 	on the made model's vertices - h3_menu_characters.c) NULL none */
 	float *rest;
 	unsigned char *skin_nodes, *skin_weights;
-	long index_count;
+	int32_t index_count;
 	unsigned short *indices;
-	long part_count;
+	int32_t part_count;
 	struct section_part
 	{
 		short type;
 		short material;
-		long first;
-		long count;
+		int32_t first;
+		int32_t count;
 	} *parts;
 };
 
 struct shader
 {
-	long h3_tag;
+	int32_t h3_tag;
 	short h3_water;              /* its Halo 3 water (h3_waters') + 1; 0 none */
-	long bitmap;                /* base map */
-	long detail;                /* primary detail map, or NONE */
-	long detail2;               /* secondary detail map, or NONE */
+	int32_t bitmap;                /* base map */
+	int32_t detail;                /* primary detail map, or NONE */
+	int32_t detail2;               /* secondary detail map, or NONE */
 	float base_scale[2];        /* the base map's (baked into the texture coordinates) */
 	float detail_scale;
 	float detail2_scale;
 	/* (two_detail's second detail, the environment shader's micro detail - biased
 	multiply -: its bitmap + 1, 0 none; its scale over the base's) */
-	long micro_plus_one;
+	int32_t micro_plus_one;
 	float micro_scale;
-	unsigned long group;        /* 'senv' or 'schi' */
+	uint32_t group;        /* 'senv' or 'schi' */
 	boolean alpha_tested;
 	boolean water;
 	boolean scrolled;
@@ -392,8 +392,8 @@ struct shader
 	boolean detail_added;        /* (the storm's wall: its second map - its self-illumination - added, not multiplied) */
 	boolean dome;
 	boolean blended;            /* this engine's blended type: base map alpha picks the detail */
-	long ripple;                /* (swat) its ripple map, reflection cube */
-	long reflection;
+	int32_t ripple;                /* (swat) its ripple map, reflection cube */
+	int32_t reflection;
 	short blend;
 	boolean edge_fade;          /* (a halogram) faded edge-on: this engine's framebuffer fade */
 	float rim[3], rim_power;    /* (a halogram lit at its edge alone, the bubble shield's shell: group 'sotr') its light face-on, and the
@@ -412,40 +412,40 @@ struct shader
 	/* (its base map's address modes, the render method's texture entry's byte: low nibble u, high nibble v - 0 wrap,
 	1 clamp, 2 mirror; shader_texture_address) */
 	unsigned char base_address;
-	long change_map;
+	int32_t change_map;
 	float pixel_values[12];     /* (8..10 its specular tint, 11 its diffuse coefficient) */      /* (4..7: its fresnel colour and albedo blend - the highlight's tint) */ /* specular coefficient (its analytical share), roughness, flags (1 a bump map, 2 change colours, 4 the third and fourth colours too), its environment's share */
 	char path[256];
 	/* (Halo 3's material on this engine's environment shader: the Halo 2
 	extension's passes - h2_materials.h) */
-	long bump;                  /* its bump map (mode 7: this engine's P8 bump), NONE none */
+	int32_t bump;                  /* its bump map (mode 7: this engine's P8 bump), NONE none */
 	float bump_scale[2];        /* over the base map's */
 	float detail_aspect;        /* the primary detail's v scale over its u scale (1 the same) */
-	unsigned long specular_color;   /* X8R8G8B8, 0 none: its cook-torrance's analytical highlight */
+	uint32_t specular_color;   /* X8R8G8B8, 0 none: its cook-torrance's analytical highlight */
 	unsigned char lightmap_type;    /* _h2_lightmap_type_*: its highlight's curve */
 	/* its analytical highlight as this engine's environment shader's specular lightmap pass draws
 	it (senv 0x27C flags: 2 the lightmap's, 1 extra shiny, 0 overbright; 0x290 brightness; 0x2A8 / 0x2B4
 	the face-on and grazing colours): brightness, face-on rgb, grazing rgb; flags 0: not drawn */
 	float ce_specular[7];
 	unsigned short ce_specular_flags;
-	long terrain_bumps[4];      /* (a terrain) its materials' bump maps: the most used one's its bump */
+	int32_t terrain_bumps[4];      /* (a terrain) its materials' bump maps: the most used one's its bump */
 	/* an opaque material's self-illumination as this engine's
 	environment shader has it: light in the lightmap pass, its map's red
 	(and green) times a colour */
 	boolean has_illum;
-	long illum;
+	int32_t illum;
 	float illum_scale;          /* over the base map's */
 	float illum_colours[2][3];  /* the map's red's, green's */
 	/* its self-illumination added after the texture pass, as Halo 3 adds it (not times the base map):
 	colour x intensity, linear (the writer makes it the square root of that times the bake's exposure) */
 	boolean glow_added;
-	long model_glow;            /* drawn as a model (instanced geometry, objects): its self-illumination map tinted, its base (NONE: none) */
-	long model_glow_white;      /* and the white multipurpose map that makes it self-lit whole */
+	int32_t model_glow;            /* drawn as a model (instanced geometry, objects): its self-illumination map tinted, its base (NONE: none) */
+	int32_t model_glow_white;      /* and the white multipurpose map that makes it self-lit whole */
 	float model_glow_scale;
 	float glow_colour[3];
 	float terrain_bump_scales[4][2];
 	/* a static environment map (environment mapping per_pixel) drawn as this engine's reflection: its cube
 	(build->bitmaps' + 1, 0 none) and Halo 3's specular_coefficient x environment_map_specular_contribution, env_tint */
-	long env_cube_plus_one;
+	int32_t env_cube_plus_one;
 	float env_reflection[4];
 	boolean env_terrain;        /* (h3t4_terrain_cube_shader) its reflection a terrain's static cube, its strength in the cube */
 	/* (h3_tex4.inc) its record + 1 (0 none): drawn per pixel from its textures as stored */
@@ -458,13 +458,13 @@ struct shader
 
 struct bitmap
 {
-	long h3_tag;
+	int32_t h3_tag;
 	char path[256];
 	unsigned short width, height, mipmaps, format;
-	long page;
-	unsigned long offset, size;  /* the pixels wanted in the page */
-	unsigned long file_offset;   /* in the cache file */
-	unsigned long file_size;
+	int32_t page;
+	uint32_t offset, size;  /* the pixels wanted in the page */
+	uint32_t file_offset;   /* in the cache file */
+	uint32_t file_size;
 	unsigned short tint;         /* (water's) its colours this one, R5G6B5; 0 none */
 	unsigned char alpha;         /* (water's) its alpha this one; 0 its own */
 	boolean written;
@@ -474,7 +474,7 @@ struct bitmap
 	unsigned char x360_packed[2];  /* (and its top level packed with its smaller ones in one tile: its place, blocks x y) */
 	boolean generated;           /* made here (the sky's gradient) */
 	short mode;                  /* 0 as it is; 1 a detail (grey, its mean a half); 2 read and kept, not written */
-	unsigned long tint_key;      /* 0 none; its material's tint (bitmap_tint_wanted): a map a tint */
+	uint32_t tint_key;      /* 0 none; its material's tint (bitmap_tint_wanted): a map a tint */
 	boolean premultiplied;       /* its colour made times its alpha (light x alpha: the drawn colour x its square root), drawn added */
 	boolean under_light;         /* (a lit decal's map, lit_decals_set) made the share of the surface under it that shows, drawn double multiplied */
 	float material_tint[3];      /* its albedo color times its diffuse coefficient (linear light) */
@@ -484,14 +484,14 @@ struct bitmap
 	unsigned char *kept;         /* (mode 2) its RGBA at its made size */
 	float mean[4];               /* its texels' mean colour and lightness (made ones) */
 	boolean composite;           /* a terrain's base map made of its materials (bitmap_composite_write) */
-	long sources[6];             /* (composite) its overlay, blend map, materials' textures */
-	long scale_source;           /* (mode 3) the detail whose mean lightness scales it */
-	long scale_source2_plus_one; /* (mode 3) two_detail's second detail + 1 (0 none): its mean too, times 4.59 */
+	int32_t sources[6];             /* (composite) its overlay, blend map, materials' textures */
+	int32_t scale_source;           /* (mode 3) the detail whose mean lightness scales it */
+	int32_t scale_source2_plus_one; /* (mode 3) two_detail's second detail + 1 (0 none): its mean too, times 4.59 */
 	short type;                  /* 0 2D, 2 a cube (the water's reflection) */
 	boolean swizzled;            /* its pixels swizzled already */
 	short generated_kind;        /* (generated) 0 the sky's gradient, 1 the water's reflection cube, 2 a flat colour, 3/4 the water's slopes and cube, 5 a halogram's glow */
 	float source_scales[4];
-	long detail_sources[4];
+	int32_t detail_sources[4];
 	boolean needs_alpha;         /* a shader of it draws its alpha (alpha tested, transparent, water, blended) */
 	short force_alpha;           /* its alpha made this (0: its own): water made a colour */
 	boolean keep;                /* (mode 1) its pixels kept too, for a terrain's composite */
@@ -531,7 +531,7 @@ struct bitmap
 	boolean haze_coloured;       /* (hazed) its sky vertices have colours: haze_sum's extinction is times them */
 	boolean haze_added;          /* (haze_texel) an added layer: its light through the extinction, no inscatter */
 	boolean haze_texel;          /* (the main menu's far terrain and skyline) hazed vertex by vertex over its map: haze_cells */
-	long haze_detail;            /* (render-distance round) its sky material's detail map, multiplied in under the haze (NONE) */
+	int32_t haze_detail;            /* (render-distance round) its sky material's detail map, multiplied in under the haze (NONE) */
 	float haze_detail_scale;
 	short haze_detail_shader;    /* that material's shader: its detail taken off once multiplied in */
 	float *haze_cells;           /* (haze_texel) its sky vertices' extinction and inscatter spread over its map, TEXEL_GRID x TEXEL_GRID
@@ -542,7 +542,7 @@ struct bitmap
 	boolean native_stats;        /* (native) read at the make for its means and alpha alone (bitmap_needs_stats) */
 	boolean stats_known;         /* (native_stats) read: its means and stats_alpha as the whole make has them */
 	boolean stats_alpha;         /* its made texels' alpha under 250 somewhere: made DXT5 (image_encode's choice) */
-	long native_record;          /* (native) its record (native.records) */
+	int32_t native_record;          /* (native) its record (native.records) */
 	boolean lit_blend;           /* a blended material's map Halo 3 lights: held (held_rgba), then made in its surfaces' light (lit_blend_write) */
 	short lit_blend_shader;      /* (lit_blend) that material's shader */
 };
@@ -560,13 +560,13 @@ struct build;
 /* (h3_object_light.c: HALO_H3_OBJ_MATERIALS and a part's switch) */
 int h3_obj8_on(char const *name);
 H3_ALIGN static boolean h3t4_wanted(void);
-H3_ALIGN static long h3sm_layer(struct build *build, unsigned long postprocess, long template_tag, char const *name, int option,
-	char const *base_name, char const *detail_name, char const *detail2_name, float const *base_scale, long blend_mode, boolean added);
-H3_ALIGN static void h3sm_alpha_one(long record, boolean alpha_one);
+H3_ALIGN static int32_t h3sm_layer(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name, int option,
+	char const *base_name, char const *detail_name, char const *detail2_name, float const *base_scale, int32_t blend_mode, boolean added);
+H3_ALIGN static void h3sm_alpha_one(int32_t record, boolean alpha_one);
 H3_ALIGN static void h3sm_shader_write(unsigned char *schi, struct shader const *s);
-H3_ALIGN static void h3t4_terrain(struct build *build, struct shader *s, unsigned long postprocess, long template_tag, char const *name);
-H3_ALIGN static void h3t4_plain(struct build *build, struct shader *s, unsigned long postprocess, long template_tag, char const *name,
-	unsigned long group_tag, int albedo);
+H3_ALIGN static void h3t4_terrain(struct build *build, struct shader *s, uint32_t postprocess, int32_t template_tag, char const *name);
+H3_ALIGN static void h3t4_plain(struct build *build, struct shader *s, uint32_t postprocess, int32_t template_tag, char const *name,
+	uint32_t group_tag, int albedo);
 
 enum
 {
@@ -589,48 +589,48 @@ struct material
 	index among the material's and a cluster, an instance's as the 360's
 	clusters list it: instance_buckets_read) */
 	struct bytes more_clusters;
-	long vertex_count;
-	long triangle_count;
+	int32_t vertex_count;
+	int32_t triangle_count;
 	double centroid[3];
 };
 
 struct atlas
 {
 	unsigned char *rgb;
-	long x, y, row;
+	int32_t x, y, row;
 	/* (per-vertex lighting's texels, linear light as Halo 3's, encoded once
 	the exposure is known: lightprobe_bake) each texel written, in order - a
 	texel written again takes the later value, as when they were a 12 MB
 	array of the whole atlas's texels (h3vita: an eighth of them are
 	written, 2 MB) */
 	struct atlas_pending_light *pending;
-	long pending_count, pending_capacity;
+	int32_t pending_count, pending_capacity;
 };
 
 struct atlas_pending_light
 {
-	long index;
+	int32_t index;
 	float light[3];
 };
 
 struct placed_page
 {
 	short atlas;
-	long x, y, w, h;
+	int32_t x, y, w, h;
 	boolean whole;      /* the H3 lightprobe atlas: lightmap coordinates used */
 };
 
 struct model_part_made
 {
 	short shader;
-	long vertex_count;
-	long triangle_count;
+	int32_t vertex_count;
+	int32_t triangle_count;
 	unsigned char *vertices;
-	unsigned long vertex_bytes;
+	uint32_t vertex_bytes;
 	unsigned char *strip;
-	unsigned long strip_bytes;
+	uint32_t strip_bytes;
 	float centroid[3];
-	long *sources;               /* (model_sources_wanted: each made vertex's vertex of its section; else NULL) */
+	int32_t *sources;               /* (model_sources_wanted: each made vertex's vertex of its section; else NULL) */
 };
 
 /* a model of nodes and its animations, this engine's (prop_animate): the model's
@@ -647,9 +647,9 @@ struct prop_nodes
 	{
 		unsigned char entry[0xB4];
 		unsigned char *frames, *defaults;
-		unsigned long frames_size, defaults_size;
+		uint32_t frames_size, defaults_size;
 	} animations[PROP_ANIMATIONS_MOST];
-	long graph;                 /* its graph's index among the level's graphs (NONE: none) */
+	int32_t graph;                 /* its graph's index among the level's graphs (NONE: none) */
 	/* (the bubble shield's dome - its render model's "physical" region's meshes - on a
 	node of its own, made here, that the animations scale: NONE none) */
 	short dome, dome_mesh_first, dome_mesh_count;
@@ -658,7 +658,7 @@ struct prop_nodes
 /* an instanced geometry definition made a model */
 struct model_made
 {
-	long part_count;
+	int32_t part_count;
 	struct model_part_made *parts;
 	float scale;
 	float radius;
@@ -670,10 +670,10 @@ palettes (NONE: none), its model (NONE: drawn in the BSP) */
 struct object_key
 {
 	short definition;
-	long scale;
-	long uses;
-	long slot;
-	long model;
+	int32_t scale;
+	int32_t uses;
+	int32_t slot;
+	int32_t model;
 	float radius;
 	/* its bounding sphere's centre (this engine's object's bounding
 	offset) and whether a placement of it would not be placed as scenery
@@ -681,30 +681,30 @@ struct object_key
 	the level's leaves) */
 	float centre[3];
 	boolean outside;
-	long prop;               /* (a scenario object's: its prop, else NONE) */
+	int32_t prop;               /* (a scenario object's: its prop, else NONE) */
 	boolean equipment;       /* (Halo 3 equipment's - h3_equipment.c makes and deletes its objects -: a scenery slot always) */
 };
 
 /* where the tags written by objects_write are */
 struct tag_layout
 {
-	long shader_first;
-	long soso_first;
-	long model_first;
-	long object_first;
-	long *slot_collision;
+	int32_t shader_first;
+	int32_t soso_first;
+	int32_t model_first;
+	int32_t object_first;
+	int32_t *slot_collision;
 	short *shader_soso;
-	unsigned long kit_offset;
-	unsigned long kit_size;
-	long gear_object;          /* the gear's machine tag, NONE */
-	long gear_graph;           /* its animation graph's */
-	long graph_first;          /* the animated props' graphs' first tag, NONE none (prop_animate) */
-	long graph_count;
+	uint32_t kit_offset;
+	uint32_t kit_size;
+	int32_t gear_object;          /* the gear's machine tag, NONE */
+	int32_t gear_graph;           /* its animation graph's */
+	int32_t graph_first;          /* the animated props' graphs' first tag, NONE none (prop_animate) */
+	int32_t graph_count;
 };
 
 struct collision_bsp
 {
-	long counts[8];
+	int32_t counts[8];
 	unsigned char *arrays[8];
 	boolean large;   /* ODST's large collision BSP: 32-bit indices (h3_collision_large_sizes) */
 };
@@ -742,24 +742,24 @@ struct build
 	struct h3_cache *cache;
 	struct h3_level_build_result *result;
 	struct stream *stream;
-	unsigned long sbsp;
-	unsigned long lbsp;
-	unsigned long scenario;
+	uint32_t sbsp;
+	uint32_t lbsp;
+	uint32_t scenario;
 	/* (h3_sandbox.c) the sandbox's models' parts: buffer entries after the
 	level's own - their count, and (objects_write) the tables written and the
 	first entry free past the level's */
-	long sandbox_buffer_count;
-	unsigned long vertex_table, index_table;
-	long buffer_next;
+	int32_t sandbox_buffer_count;
+	uint32_t vertex_table, index_table;
+	int32_t buffer_next;
 
-	long material_count;
+	int32_t material_count;
 	short *material_shader;
 	/* (the structure's collision materials' types of this engine's, NONE none: bsp_write; its instanced geometry's
 	surfaces name them too) */
 	signed char collision_types[H3_LEVEL_COLLISION_MATERIALS];
-	long collision_type_count;
+	int32_t collision_type_count;
 	struct shader shaders[MAXIMUM_SHADERS];
-	long shader_count;
+	int32_t shader_count;
 	/* (lit_blend_variant) a lit blended material's shaders by the light on their parts: the material's first shader,
 	the light's half stop, the shader drawn in it */
 	struct lit_blend_variant
@@ -767,14 +767,14 @@ struct build
 		short base, shader;
 		int step;
 	} lit_blend_variants[LIT_BLEND_VARIANTS];
-	long lit_blend_variant_count;
+	int32_t lit_blend_variant_count;
 	struct bitmap *bitmaps;
-	long bitmap_count;
-	unsigned long bitmap_planned;   /* (their bytes as planned: bitmap_for) */
+	int32_t bitmap_count;
+	uint32_t bitmap_planned;   /* (their bytes as planned: bitmap_for) */
 
 	struct material *materials;
-	long ce_material_count;
-	long ce_material_capacity;
+	int32_t ce_material_count;
+	int32_t ce_material_capacity;
 
 	struct atlas atlases[MAXIMUM_ATLASES];
 	short atlas_count;
@@ -793,12 +793,12 @@ struct build
 	float exposure;              /* the level's (lightprobe_bake) */
 	struct atmosphere atmosphere_level, atmosphere_sky;
 	struct atmosphere sky_settings[H3_FRAME_SETTINGS];   /* (every setting of the level's: the sky's layers name theirs) */
-	long sky_setting_count;
+	int32_t sky_setting_count;
 	/* (the sky's setting as the sky's lit layers and the storm's wall take their sun - the earlier reading on
 	the main menu, where those stand-ins were fitted with it; the sky's own elsewhere) */
 	struct atmosphere atmosphere_sky_lit;
 	double sky_extinction_sum;   /* (sky_add) the sky setting's extinction to the sky model's vertices, rgb's mean, summed */
-	long sky_extinction_count;
+	int32_t sky_extinction_count;
 	double sky_inscatter_sum;    /* (beside it) the inscatter to those vertices, luminance, summed */
 	float view_point[3];         /* (the atmosphere's) the level's middle */
 	float start_point[3];        /* (ODST) the player's first starting location: the atmosphere's view point there */
@@ -813,20 +813,20 @@ struct build
 	float sky_dome_albedo[3];    /* (the sky dome's render method's albedo colour: what the atmosphere's extinction shows of space) */
 	/* (a sky dome whose albedo is a map - Isolation's: the map kept (its bitmap's index plus one, 0 none) and its scale,
 	drawn into the dome's own map under its vertices' colours, sky_dome_draw) */
-	long sky_dome_map_plus_one;
+	int32_t sky_dome_map_plus_one;
 	float sky_dome_map_scale[2];
 	/* the sky model's vertices' mean distance from the view point by elevation (H3_SKY_RADIUS_BINS bins of 5
 	degrees from -30): where the frame pass puts a sky pixel for its atmosphere (sky_pixel_haze) */
 	double sky_radius_sum[H3_SKY_RADIUS_BINS];
-	long sky_radius_count[H3_SKY_RADIUS_BINS];
+	int32_t sky_radius_count[H3_SKY_RADIUS_BINS];
 	float *instance_probes;      /* (the objects' light) each instance placed as an object: its position, then its per-vertex lighting's mean (15 floats) */
-	long instance_probe_count;
+	int32_t instance_probe_count;
 	float exposure_range[3];     /* the level's camera fx (cfxs): exposure stops, least and most, and its target (log2) */
 	boolean menu_level;          /* the main menu's level (levels\ui\mainmenu\mainmenu): its own sky rules, menu_rule */
 	double air_light_sum[4][3];  /* (the air and scenery probes, summed: L0 and the three linear terms of each colour, as x y z - the dominant light's in -) and their number (h3t4 terrain cubes: the light along a ray) */
-	long air_light_count;
+	int32_t air_light_count;
 	double fake_light_sum[3];    /* (a fake lightmap's: its texels' light summed, lightprobe_bake - the main menu's one light) */
-	long fake_light_count;
+	int32_t fake_light_count;
 	double fake_light_up[3], fake_light_down[3];   /* (the same on a surface facing up / down) */
 	float sky_exposure;          /* the exposure the sky's maps are made at: the frame pass's own for the sky's pixels; 0 the level's */
 	float sky_light;             /* the brightest broad sky layer's mean light (luminance, at exposure 1): the frame pass's sky ceiling (h3_frame.c); 0 not known */
@@ -839,14 +839,14 @@ struct build
 	/* collision */
 	struct h3_resource collision_resource;
 	struct collision_bsp collision;
-	long definition_count;
+	int32_t definition_count;
 	struct collision_bsp *definition_collision;
 	float *definition_radius;
 	float *definition_centre;
 	struct object_key *keys;
-	long key_count;
+	int32_t key_count;
 	struct model_made *models;
-	long model_count;
+	int32_t model_count;
 	struct model_made sky_model;    /* the sky's, being made */
 	/* the map's gear machine (Zanzibar's windmill): where it is, its model,
 	its turn (a key's quaternions from its device position animation), its
@@ -854,45 +854,45 @@ struct build
 	struct gear
 	{
 		boolean found;
-		long mode_tag;
+		int32_t mode_tag;
 		float position[3];
 		float rotation[3];
 		float velocity;              /* turns a second */
-		long frame_count;
+		int32_t frame_count;
 		unsigned char *animation;    /* its animation resource's first bytes */
-		unsigned long animation_size;
+		uint32_t animation_size;
 		struct geometry geometry;
 		struct model_made model;
-		long model_index;
+		int32_t model_index;
 		float axis[3];
 		float radius;
 		char name[64];
 	} gear;
-	long sky_model_index;           /* its model's index among the models, NONE */
+	int32_t sky_model_index;           /* its model's index among the models, NONE */
 	/* (a slot's palette: 0 scenery, 1 light fixtures, 2 machines - which goes
 	on past its hundredth - and its index there) */
 #define SLOT_PALETTE(slot) ((slot) < MAXIMUM_OBJECT_PALETTE ? 0 : (slot) < 2 * MAXIMUM_OBJECT_PALETTE ? 1 : 2)
 #define SLOT_PALETTE_INDEX(slot) ((slot) - MAXIMUM_OBJECT_PALETTE * SLOT_PALETTE(slot))
-	long slot_key[MAXIMUM_OBJECT_SLOTS];
-	long slot_count;
+	int32_t slot_key[MAXIMUM_OBJECT_SLOTS];
+	int32_t slot_count;
 
-	long cluster_count;
-	unsigned long clusters;
+	int32_t cluster_count;
+	uint32_t clusters;
 	short *leaf_cluster;
-	long leaf_count;
+	int32_t leaf_count;
 
-	long instance_count;
-	struct instance { short definition; long key; boolean placed; float matrix[13]; } *instances;
+	int32_t instance_count;
+	struct instance { short definition; int32_t key; boolean placed; float matrix[13]; } *instances;
 	/* the clusters whose meshes' instance buckets list each instance (instance_buckets_read):
 	instance i's are instance_clusters[instance_cluster_first[i] ..], instance_cluster_first[i + 1] excluded; and the
 	ones geometry_add puts the triangles it adds through besides its cluster (NULL none) */
-	long *instance_cluster_first;
+	int32_t *instance_cluster_first;
 	short *instance_clusters;
 	short const *more_clusters;
-	long more_cluster_count;
+	int32_t more_cluster_count;
 	/* each cluster's surfaces so far (this engine's most a cluster:
 	MAXIMUM_SURFACES_PER_CLUSTER, 32768 - past it the cluster is not drawn) */
-	long cluster_surfaces[512];
+	int32_t cluster_surfaces[512];
 
 	/* the scenario's static objects (its crates, scenery, and machines and
 	controls but the gear) made this engine's scenery as the instanced
@@ -900,23 +900,23 @@ struct build
 	whose node is not turned (moved to the model's space) */
 	struct prop
 	{
-		long object_tag;
+		int32_t object_tag;
 		char name[64];
 		struct geometry geometry;
 		boolean geometry_open;
 		struct collision_bsp collision;
-		long collision_bsps_left_out;   /* (the object's others) */
+		int32_t collision_bsps_left_out;   /* (the object's others) */
 		/* (its collision's materials' types of this engine's, NONE as it was: prop_collision_types) */
 		signed char collision_types[H3_OBJECT_COLLISION_MATERIALS];
-		long collision_type_count;
+		int32_t collision_type_count;
 		/* (a giant's other collision BSPs - the Scarab's legs, its
 		turret's -, each in the model's space at its node's default place:
 		written as more BSPs of the collision model's one node) */
 		struct collision_bsp *more_collision;
-		long more_collision_count;
+		int32_t more_collision_count;
 		short *shaders;
-		long material_count;
-		long placement_count;
+		int32_t material_count;
+		int32_t placement_count;
 		struct prop_placement
 		{
 			float position[3]; float angles[3]; float scale;
@@ -928,14 +928,14 @@ struct build
 		the pose's - a turn (i j k w) then a move -, and its place in the pose) */
 		float (*skin)[7];
 		float (*posed)[7];
-		long skin_count;
+		int32_t skin_count;
 		/* (and every frame of the idle: frame_count x skin_count of each, for h3_menu_characters.c) */
 		float (*skin_frames)[7];
 		/* (the appearance panes' card's pose - the script's appearance scene's idle - beside the lobby's) */
 		float (*card_skin_frames)[7], (*card_posed_frames)[7];
-		long card_frame_count;
+		int32_t card_frame_count;
 		float (*posed_frames)[7];
-		long frame_count;
+		int32_t frame_count;
 		/* (Halo 3 equipment, h3_equipment.c: its kind there + 1 - 0 none -,
 		and whether this is the pickup, 0, or what it deploys, 1) */
 		short equipment_kind, equipment_role;
@@ -951,42 +951,42 @@ struct build
 		this engine's, and its graph's animations; NULL none) */
 		struct prop_nodes *animated;
 		/* (h3_objphys_make.inc: a crate's - the scenario's crate block's - Halo 3 object tag; 0 none) */
-		long crate_object;
+		int32_t crate_object;
 	} *props;
-	long prop_count;
+	int32_t prop_count;
 
 	/* the structure BSP's decorators kept as geometry (decorators_find):
 	each wanted set's model, its shader (its texture alpha tested), and the
 	placements' buffer (the sbsp's decorator resource) */
 	struct decorator_set
 	{
-		long set_index;
+		int32_t set_index;
 		char name[64];
 		struct geometry geometry;
 		boolean geometry_open;
 		short shader;
-		long budget;                 /* the triangles it may take */
-		long placed, total;
+		int32_t budget;                 /* the triangles it may take */
+		int32_t placed, total;
 	} *decorators;
-	long decorator_count;
+	int32_t decorator_count;
 	struct geometry decorator_buffers;
 	boolean decorator_buffers_open;
 	unsigned char *decorator_wanted_buffers;
-	long decorator_triangles;
+	int32_t decorator_triangles;
 	/* the decorators' grass as detail objects (grass_gather) */
-	struct grass_set { long set_index; char name[64]; long bitmap; } grass_sets[4];
-	long grass_set_count;
-	struct grass_cell { short x, y, z; unsigned long layers; long start, count_index; } *grass_cells;
-	long grass_cell_count;
+	struct grass_set { int32_t set_index; char name[64]; int32_t bitmap; } grass_sets[4];
+	int32_t grass_set_count;
+	struct grass_cell { short x, y, z; uint32_t layers; int32_t start, count_index; } *grass_cells;
+	int32_t grass_cell_count;
 	unsigned char *grass_objects;
-	long grass_object_count;
+	int32_t grass_object_count;
 	unsigned short *grass_counts;
-	long grass_count_count;
+	int32_t grass_count_count;
 };
 
 /* ---------- private code: buffers */
 
-H3_ALIGN static void *bytes_grow(struct bytes *b, unsigned long size)
+H3_ALIGN static void *bytes_grow(struct bytes *b, uint32_t size)
 {
 	if (b->failed)
 		return NULL;
@@ -997,7 +997,7 @@ H3_ALIGN static void *bytes_grow(struct bytes *b, unsigned long size)
 	}
 	if (b->size + size > b->capacity)
 	{
-		unsigned long capacity = b->capacity ? b->capacity : 4096;
+		uint32_t capacity = b->capacity ? b->capacity : 4096;
 		unsigned char *data;
 
 		while (capacity < b->size + size)
@@ -1016,7 +1016,7 @@ H3_ALIGN static void *bytes_grow(struct bytes *b, unsigned long size)
 	return b->data + b->size - size;
 }
 
-H3_ALIGN static boolean bytes_put(struct bytes *b, void const *data, unsigned long size)
+H3_ALIGN static boolean bytes_put(struct bytes *b, void const *data, uint32_t size)
 {
 	void *p = bytes_grow(b, size);
 
@@ -1032,11 +1032,11 @@ H3_ALIGN static void bytes_free(struct bytes *b)
 	memset(b, 0, sizeof(*b));
 }
 
-H3_ALIGN static unsigned long read32(void const *p)
+H3_ALIGN static uint32_t read32(void const *p)
 {
 	unsigned char const *b = p;
 
-	return (unsigned long)b[0] | ((unsigned long)b[1] << 8) | ((unsigned long)b[2] << 16) | ((unsigned long)b[3] << 24);
+	return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
 }
 
 H3_ALIGN static short read16(void const *p)
@@ -1054,7 +1054,7 @@ H3_ALIGN static float readf(void const *p)
 	return f;
 }
 
-H3_ALIGN static void write32(void *p, unsigned long v)
+H3_ALIGN static void write32(void *p, uint32_t v)
 {
 	unsigned char *b = p;
 
@@ -1064,7 +1064,7 @@ H3_ALIGN static void write32(void *p, unsigned long v)
 	b[3] = (unsigned char)(v >> 24);
 }
 
-H3_ALIGN static void write16(void *p, long v)
+H3_ALIGN static void write16(void *p, int32_t v)
 {
 	unsigned char *b = p;
 
@@ -1100,37 +1100,37 @@ H3_ALIGN static float env_float(char const *name, float fallback)
 /* ---------- private code: vectors */
 
 /* this engine's 11:11:10 packing (the Xbox's NORMPACKED3) */
-H3_ALIGN static unsigned long pack_component(float f, int bits)
+H3_ALIGN static uint32_t pack_component(float f, int bits)
 {
-	unsigned long sign = 1UL << (bits - 1);
-	unsigned long mask = sign - 1;
+	uint32_t sign = 1UL << (bits - 1);
+	uint32_t mask = sign - 1;
 
 	if (f > 1.0f)
 		f = 1.0f;
 	if (f < -1.0f)
 		f = -1.0f;
 	if (f >= 0.0f)
-		return (unsigned long)(f * mask + 0.5f);
-	return ((unsigned long)((1.0f + f) * mask + 0.5f)) | sign;
+		return (uint32_t)(f * mask + 0.5f);
+	return ((uint32_t)((1.0f + f) * mask + 0.5f)) | sign;
 }
 
-H3_ALIGN static unsigned long pack_vector(float const v[3])
+H3_ALIGN static uint32_t pack_vector(float const v[3])
 {
 	return pack_component(v[0], 11) | (pack_component(v[1], 11) << 11) | (pack_component(v[2], 10) << 22);
 }
 
-H3_ALIGN static float unpack_component(unsigned long v, int bits)
+H3_ALIGN static float unpack_component(uint32_t v, int bits)
 {
-	unsigned long sign = 1UL << (bits - 1);
-	unsigned long mask = sign - 1;
-	long value = (long)(v & (sign | mask));
+	uint32_t sign = 1UL << (bits - 1);
+	uint32_t mask = sign - 1;
+	int32_t value = (int32_t)(v & (sign | mask));
 
 	if (value & sign)
-		value -= (long)(sign << 1);
+		value -= (int32_t)(sign << 1);
 	return (float)value / (float)mask;
 }
 
-H3_ALIGN static void unpack_vector(unsigned long v, float out[3])
+H3_ALIGN static void unpack_vector(uint32_t v, float out[3])
 {
 	out[0] = unpack_component(v, 11);
 	out[1] = unpack_component(v >> 11, 11);
@@ -1160,26 +1160,26 @@ H3_ALIGN static void normalize3(float v[3])
 /* a render geometry's resource read (its control: the vertex and index
 buffers' descriptions; their bytes are asked for later), its meshes and
 compression at the tag's addresses */
-H3_ALIGN static boolean geometry_open(struct build *build, struct geometry *g, unsigned long resource_datum,
-	unsigned long meshes_field, unsigned long compression_field)
+H3_ALIGN static boolean geometry_open(struct build *build, struct geometry *g, uint32_t resource_datum,
+	uint32_t meshes_field, uint32_t compression_field)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_resource *r = &g->resource;
-	unsigned long kind, at;
-	long count, i;
+	uint32_t kind, at;
+	int32_t count, i;
 
 	memset(g, 0, sizeof(*g));
 	if (!h3_cache_block(cache, meshes_field, H3_MESH_SIZE, &g->mesh_count, &g->meshes) ||
 		!h3_cache_block(cache, compression_field, H3_COMPRESSION_SIZE, &g->compression_count, &g->compression) ||
-		resource_datum == 0xFFFFFFFFUL || !h3_cache_resource_get(cache, (long)(resource_datum & 0xFFFF), r) ||
+		resource_datum == 0xFFFFFFFFUL || !h3_cache_resource_get(cache, (int32_t)(resource_datum & 0xFFFF), r) ||
 		r->page[0] == NONE)
 	{
 		return FALSE;
 	}
 	/* (the root: vertex buffers at 0x18, index buffers at 0x24) */
-	count = (long)h3_resource_read32(r, r->root + 0x18);
+	count = (int32_t)h3_resource_read32(r, r->root + 0x18);
 	if (count < 0 || count > 0x10000 || (count && !h3_resource_pointer(r, r->root + 0x1C, &kind, &at)) ||
-		(count && (kind != 2 || at + 12 * (unsigned long)count > r->control_size)))
+		(count && (kind != 2 || at + 12 * (uint32_t)count > r->control_size)))
 	{
 		return FALSE;
 	}
@@ -1189,7 +1189,7 @@ H3_ALIGN static boolean geometry_open(struct build *build, struct geometry *g, u
 	g->vertex_buffer_count = count;
 	for (i = 0; i < count; i++)
 	{
-		unsigned long definition, data_kind, data;
+		uint32_t definition, data_kind, data;
 		struct vertex_buffer *v = &g->vertex_buffers[i];
 
 		if (!h3_resource_pointer(r, at + 12 * i, &kind, &definition) || kind != 2 ||
@@ -1199,20 +1199,20 @@ H3_ALIGN static boolean geometry_open(struct build *build, struct geometry *g, u
 			v->declaration = -1;
 			continue;
 		}
-		v->count = (long)h3_resource_read32(r, definition);
+		v->count = (int32_t)h3_resource_read32(r, definition);
 		v->declaration = (short)(h3_resource_read32(r, definition + 4) & 0xFFFF);
 		v->stride = (short)(h3_resource_read32(r, definition + 4) >> 16);
 		v->size = h3_resource_read32(r, definition + 8);
 		v->offset = data;
-		if (v->stride <= 0 || v->count < 0 || (unsigned long)v->count * (unsigned long)v->stride > v->size ||
+		if (v->stride <= 0 || v->count < 0 || (uint32_t)v->count * (uint32_t)v->stride > v->size ||
 			v->offset > r->size[0] || v->size > r->size[0] - v->offset)
 		{
 			v->declaration = -1;
 		}
 	}
-	count = (long)h3_resource_read32(r, r->root + 0x24);
+	count = (int32_t)h3_resource_read32(r, r->root + 0x24);
 	if (count < 0 || count > 0x10000 || (count && !h3_resource_pointer(r, r->root + 0x28, &kind, &at)) ||
-		(count && (kind != 2 || at + 12 * (unsigned long)count > r->control_size)))
+		(count && (kind != 2 || at + 12 * (uint32_t)count > r->control_size)))
 	{
 		return FALSE;
 	}
@@ -1222,7 +1222,7 @@ H3_ALIGN static boolean geometry_open(struct build *build, struct geometry *g, u
 	g->index_buffer_count = count;
 	for (i = 0; i < count; i++)
 	{
-		unsigned long definition, data_kind, data;
+		uint32_t definition, data_kind, data;
 		struct index_buffer *b = &g->index_buffers[i];
 
 		if (!h3_resource_pointer(r, at + 12 * i, &kind, &definition) || kind != 2 ||
@@ -1232,7 +1232,7 @@ H3_ALIGN static boolean geometry_open(struct build *build, struct geometry *g, u
 			b->type = -1;
 			continue;
 		}
-		b->type = (long)h3_resource_read32(r, definition);
+		b->type = (int32_t)h3_resource_read32(r, definition);
 		b->size = h3_resource_read32(r, definition + 4);
 		b->offset = data;
 		if (b->offset > r->size[0] || b->size > r->size[0] - b->offset)
@@ -1244,7 +1244,7 @@ H3_ALIGN static boolean geometry_open(struct build *build, struct geometry *g, u
 
 H3_ALIGN static void geometry_close(struct geometry *g)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < g->vertex_buffer_count; i++)
 	{
@@ -1263,10 +1263,10 @@ H3_ALIGN static void geometry_close(struct geometry *g)
 vertex buffers 0 and 1 - positions, lightmap coordinates - and its index
 buffer), each its own buffer */
 H3_ALIGN static void geometry_request_some(struct build *build, struct geometry *g, unsigned char const *mesh_wanted,
-	struct h3_page_request **requests, long *count, long *capacity);
+	struct h3_page_request **requests, int32_t *count, int32_t *capacity);
 
 H3_ALIGN static void geometry_request(struct build *build, struct geometry *g, struct h3_page_request **requests,
-	long *count, long *capacity)
+	int32_t *count, int32_t *capacity)
 {
 	geometry_request_some(build, g, NULL, requests, count, capacity);
 }
@@ -1274,9 +1274,9 @@ H3_ALIGN static void geometry_request(struct build *build, struct geometry *g, s
 /* the same for the meshes mesh_wanted names alone (NULL all: a
 neighbouring BSP's clusters, h3_level_neighbours.inc) */
 H3_ALIGN static void geometry_request_some(struct build *build, struct geometry *g, unsigned char const *mesh_wanted,
-	struct h3_page_request **requests, long *count, long *capacity)
+	struct h3_page_request **requests, int32_t *count, int32_t *capacity)
 {
-	long m, k;
+	int32_t m, k;
 	unsigned char *want_vertices = calloc(g->vertex_buffer_count + 1, 1);
 	unsigned char *want_indices = calloc(g->index_buffer_count + 1, 1);
 
@@ -1313,14 +1313,14 @@ H3_ALIGN static void geometry_request_some(struct build *build, struct geometry 
 	for (k = 0; k < g->vertex_buffer_count + g->index_buffer_count; k++)
 	{
 		boolean vertex = k < g->vertex_buffer_count;
-		long n = vertex ? k : k - g->vertex_buffer_count;
+		int32_t n = vertex ? k : k - g->vertex_buffer_count;
 		struct h3_page_request *r;
 
 		if (!(vertex ? want_vertices[n] : want_indices[n]))
 			continue;
 		if (*count >= *capacity)
 		{
-			long grown_capacity = *capacity ? *capacity * 2 : 256;
+			int32_t grown_capacity = *capacity ? *capacity * 2 : 256;
 			struct h3_page_request *grown = realloc(*requests, grown_capacity * sizeof(**requests));
 
 			if (!grown)
@@ -1379,9 +1379,9 @@ H3_ALIGN static void section_free(struct section *s)
 
 /* a DHEN3N word as the 360's world vertices hold their normal, tangent and binormal: x the low 10 bits,
 y the next 11, z the top 11, each signed (found on The Pit: a floor's 7fe00000 is 0 0 1, a wall's 000ffc00 0 1 0) */
-H3_ALIGN static void dhen3n_unpack(unsigned long w, float v[3])
+H3_ALIGN static void dhen3n_unpack(uint32_t w, float v[3])
 {
-	long x = (long)(w & 0x3FF), y = (long)((w >> 10) & 0x7FF), z = (long)((w >> 21) & 0x7FF);
+	int32_t x = (int32_t)(w & 0x3FF), y = (int32_t)((w >> 10) & 0x7FF), z = (int32_t)((w >> 21) & 0x7FF);
 
 	if (x & 0x200)
 		x -= 0x400;
@@ -1395,10 +1395,10 @@ H3_ALIGN static void dhen3n_unpack(unsigned long w, float v[3])
 }
 
 /* (an MCC map's vertex: its normal, tangent or binormal three signed 16-bit fractions) made the 360's DHEN3N word */
-H3_ALIGN static unsigned long dhen3n_from_shorts(unsigned char const *p)
+H3_ALIGN static uint32_t dhen3n_from_shorts(unsigned char const *p)
 {
 	float v[3];
-	long c[3];
+	int32_t c[3];
 	int k;
 
 	for (k = 0; k < 3; k++)
@@ -1407,7 +1407,7 @@ H3_ALIGN static unsigned long dhen3n_from_shorts(unsigned char const *p)
 	c[0] = c[0] > 511 ? 511 : c[0] < -511 ? -511 : c[0];
 	for (k = 1; k < 3; k++)
 		c[k] = c[k] > 1023 ? 1023 : c[k] < -1023 ? -1023 : c[k];
-	return ((unsigned long)c[0] & 0x3FF) | (((unsigned long)c[1] & 0x7FF) << 10) | (((unsigned long)c[2] & 0x7FF) << 21);
+	return ((uint32_t)c[0] & 0x3FF) | (((uint32_t)c[1] & 0x7FF) << 10) | (((uint32_t)c[2] & 0x7FF) << 21);
 }
 
 H3_ALIGN static boolean stored_normals_wanted(void)
@@ -1423,7 +1423,7 @@ H3_ALIGN static boolean stored_normals_wanted(void)
 tangent frame from its texture coordinates, packed */
 H3_ALIGN static void section_frame(struct section *s)
 {
-	long i, n;
+	int32_t i, n;
 
 	/* normals from the faces (Halo 3's counter-clockwise), a tangent frame
 	from the texture coordinates */
@@ -1466,7 +1466,7 @@ H3_ALIGN static void section_frame(struct section *s)
 				if (s->stored && getenv("HALO_H3_VERTEX_LOG") && atoi(getenv("HALO_H3_VERTEX_LOG")) == 4)
 				{
 					static double sums[4];
-					static long count;
+					static int32_t count;
 					float sn[3], fn[3] = { nn[0], nn[1], nn[2] };
 
 					dhen3n_unpack(s->stored[3 * n], sn);
@@ -1476,7 +1476,7 @@ H3_ALIGN static void section_frame(struct section *s)
 					sums[2] += sn[2] * fn[2];
 					sums[3] += sn[0] * fn[0] + sn[1] * fn[1] + sn[2] * fn[2];
 					if (++count % 20000 == 0)
-						platform_log("h3 vertex: stored . faces over %ld vertices: x %.3f y %.3f z %.3f all %.3f", count, sums[0] / count,
+						platform_log("h3 vertex: stored . faces over %d vertices: x %.3f y %.3f z %.3f all %.3f", count, sums[0] / count,
 							sums[1] / count, sums[2] / count, sums[3] / count);
 				}
 				if (s->stored && stored_normals_wanted())
@@ -1538,16 +1538,16 @@ H3_ALIGN static void section_frame(struct section *s)
 /* (and its vertices' lightmap coordinates, some of them: the lightmap's light on the water) */
 enum { H3_WATER_LIGHT_SAMPLES = 4096 };
 static float h3_water_light_at[H3_WATER_LIGHT_SAMPLES][2];
-static long h3_water_light_count;
-static long h3_water_vertex_count;   /* (the water vertices that hold their maps' own coordinates) */
+static int32_t h3_water_light_count;
+static int32_t h3_water_vertex_count;   /* (the water vertices that hold their maps' own coordinates) */
 /* (the water triangles' corners: x y and their colour and shape map coordinates, four reals a corner - the map of a
 world place's coordinates is made from them, h3_water_coordinates_make) */
 static float *h3_water_corners;
-static long h3_water_corner_count, h3_water_corner_room;
+static int32_t h3_water_corner_count, h3_water_corner_room;
 /* (the made map: RGBA, side x side; red and green a place's coordinates (0..1), blue 255 where water lies, over the
 water's bounds h3_water_coordinates_at: x0 y0, x and y scale) */
 static unsigned char *h3_water_coordinates;
-static long h3_water_coordinates_side;
+static int32_t h3_water_coordinates_side;
 static float h3_water_coordinates_at[4];
 
 /* (a posed prop's meshes, prop_pose: each vertex moved by its nodes' ways - a skinned mesh's four
@@ -1557,11 +1557,11 @@ static boolean model_sources_wanted;
 /* (an animated prop's model, prop_animate: its vertices' nodes written) */
 static boolean model_nodes_wanted;
 static float (*section_skin)[7];
-static long section_skin_count;
+static int32_t section_skin_count;
 /* (a giant prop's render model nodes - its rigid meshes put at their nodes' default places) */
-static unsigned long section_rigid_nodes;
-static long section_rigid_node_count, section_rigid_moved;
-H3_ALIGN static boolean node_place(struct h3_cache *cache, unsigned long nodes, short node, float turn[3][3], float offset[3], boolean *turned);
+static uint32_t section_rigid_nodes;
+static int32_t section_rigid_node_count, section_rigid_moved;
+H3_ALIGN static boolean node_place(struct h3_cache *cache, uint32_t nodes, short node, float turn[3][3], float offset[3], boolean *turned);
 
 H3_ALIGN static void pose_turn(float const *q, float const *v, float *out)
 {
@@ -1589,18 +1589,18 @@ H3_ALIGN static void pose_product(float const *a, float const *b, float *out)
 /* a geometry's mesh decoded (its positions and texture coordinates out of
 their compression, its strips as lists, its normals from its faces);
 FALSE if it cannot be */
-H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, long mesh_index, struct section *s)
+H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, int32_t mesh_index, struct section *s)
 {
 	struct h3_cache *cache = build->cache;
 	unsigned char mesh[H3_MESH_SIZE];
 	struct vertex_buffer *vb, *lb = NULL;
 	struct index_buffer *ib;
 	float bounds[10] = { 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f };
-	long part_count, i, n;
-	unsigned long parts;
+	int32_t part_count, i, n;
+	uint32_t parts;
 	short vb_index, lb_index, ib_index;
 	unsigned short *list;
-	long used = 0;
+	int32_t used = 0;
 
 	memset(s, 0, sizeof(*s));
 	if (mesh_index < 0 || mesh_index >= g->mesh_count ||
@@ -1624,28 +1624,28 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 
 		for (o = 0; o < H3_MESH_SIZE; o++)
 			at += snprintf(line + at, sizeof(line) - at, "%02x%s", mesh[o], (o & 3) == 3 ? " " : "");
-		platform_log("h3 mesh audit %ld: %s", mesh_index, line);
-		platform_log("h3 mesh audit %ld: vb %d decl %d stride %d count %ld size %lu; ib %d type %ld size %lu (%lu indices); meshes %ld vbs %ld ibs %ld",
-			mesh_index, vb_index, (int)vb->declaration, (int)vb->stride, vb->count, (unsigned long)vb->size, ib_index, (long)ib->type,
-			(unsigned long)ib->size, (unsigned long)ib->size / 2, g->mesh_count, g->vertex_buffer_count, g->index_buffer_count);
+		platform_log("h3 mesh audit %d: %s", mesh_index, line);
+		platform_log("h3 mesh audit %d: vb %d decl %d stride %d count %d size %u; ib %d type %d size %u (%u indices); meshes %d vbs %d ibs %d",
+			mesh_index, vb_index, (int)vb->declaration, (int)vb->stride, vb->count, (uint32_t)vb->size, ib_index, (int32_t)ib->type,
+			(uint32_t)ib->size, (uint32_t)ib->size / 2, g->mesh_count, g->vertex_buffer_count, g->index_buffer_count);
 		for (o = 0; o + 12 <= H3_MESH_SIZE; o += 4)
 		{
-			long bc = (long)read32(mesh + o);
-			unsigned long ba = read32(mesh + o + 4);
+			int32_t bc = (int32_t)read32(mesh + o);
+			uint32_t ba = read32(mesh + o + 4);
 
 			if (bc > 0 && bc < 100000 && ba)
 			{
-				long n2, e;
-				unsigned long a2;
+				int32_t n2, e;
+				uint32_t a2;
 
 				h3_cache_block(cache, g->meshes + H3_MESH_SIZE * mesh_index + o, 1, &n2, &a2);
-				platform_log("h3 mesh audit %ld: block at +%02x: %ld elements at %08lx", mesh_index, o, n2, a2);
+				platform_log("h3 mesh audit %d: block at +%02x: %d elements at %08x", mesh_index, o, n2, a2);
 				for (e = 0; e < n2 && e < 64; e++)
 				{
 					unsigned char const *p = h3_cache_at(cache, a2 + 16 * e, 16);
 
 					if (p)
-						platform_log("h3 mesh audit %ld:   +%02x [%ld] %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x", mesh_index, o, e,
+						platform_log("h3 mesh audit %d:   +%02x [%d] %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x", mesh_index, o, e,
 							p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]);
 				}
 			}
@@ -1667,7 +1667,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 		/* (the mesh's compression, else the first; a skinned mesh's - 3 -
 		as a rigid one's, its vertices in the model's space at its default
 		pose, its nodes and weights after) */
-		long c = mesh_index < g->compression_count ? mesh_index : 0;
+		int32_t c = mesh_index < g->compression_count ? mesh_index : 0;
 		unsigned char const *comp = g->compression_count ? h3_cache_at(cache, g->compression + H3_COMPRESSION_SIZE * c,
 			H3_COMPRESSION_SIZE) : NULL;
 
@@ -1709,10 +1709,10 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 	/* (a test: HALO_H3_VERTEX_LOG=2 - each mesh's vertex declaration, stride and count; 4 - the stored
 	normals against the faces', section_frame) */
 	if (getenv("HALO_H3_VERTEX_LOG") && atoi(getenv("HALO_H3_VERTEX_LOG")) == 2)
-		platform_log("h3 vertex: mesh %ld declaration %d stride %d vertices %ld", mesh_index, (int)vb->declaration, (int)vb->stride, s->vertex_count);
+		platform_log("h3 vertex: mesh %d declaration %d stride %d vertices %d", mesh_index, (int)vb->declaration, (int)vb->stride, s->vertex_count);
 	for (n = 0; n < s->vertex_count; n++)
 	{
-		unsigned char const *v = vb->data + (unsigned long)vb->stride * n;
+		unsigned char const *v = vb->data + (uint32_t)vb->stride * n;
 		int k;
 
 		if (vb->declaration == 1)
@@ -1724,7 +1724,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 			if (vb->stride == 32)
 			{
 				if (n == 0)
-					s->stored = malloc(s->vertex_count * 3 * sizeof(unsigned long));
+					s->stored = malloc(s->vertex_count * 3 * sizeof(uint32_t));
 				if (s->stored)
 					for (k = 0; k < 3; k++)
 						s->stored[3 * n + k] = read32(v + 20 + 4 * k);
@@ -1752,7 +1752,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 			if (!h3_x360 && ((vb->declaration == 2 && vb->stride == 36) || (vb->declaration == 3 && vb->stride == 44)) && !section_skin)
 			{
 				if (n == 0)
-					s->stored = malloc(s->vertex_count * 3 * sizeof(unsigned long));
+					s->stored = malloc(s->vertex_count * 3 * sizeof(uint32_t));
 				if (s->stored)
 					for (k = 0; k < 3; k++)
 						s->stored[3 * n + k] = dhen3n_from_shorts(v + 12 + 8 * k);
@@ -1760,7 +1760,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 			else if (((vb->declaration == 2 && vb->stride >= 24) || (vb->declaration == 3 && vb->stride == 32)) && !section_skin)
 			{
 				if (n == 0)
-					s->stored = malloc(s->vertex_count * 3 * sizeof(unsigned long));
+					s->stored = malloc(s->vertex_count * 3 * sizeof(uint32_t));
 				if (s->stored)
 					for (k = 0; k < 3; k++)
 						s->stored[3 * n + k] = read32(v + 12 + 4 * k);
@@ -1778,7 +1778,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 	as before) */
 	if (section_rigid_nodes && !section_skin && vb->declaration == 2)
 	{
-		long node = (long)(signed char)mesh[0x2D];
+		int32_t node = (int32_t)(signed char)mesh[0x2D];
 		float turn[3][3], offset[3];
 		boolean turned;
 
@@ -1803,7 +1803,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 	if (section_skin && vb->declaration != 1)
 	{
 		boolean skinned = vb->declaration == 3 && (vb->stride == 32 || vb->stride >= 44);
-		long rigid = (long)(signed char)mesh[0x2D];
+		int32_t rigid = (int32_t)(signed char)mesh[0x2D];
 
 		s->rest = malloc(s->vertex_count * 12 + 12);
 		s->skin_nodes = calloc(s->vertex_count + 1, 4);
@@ -1812,18 +1812,18 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 			memcpy(s->rest, s->positions, s->vertex_count * 12);
 		for (n = 0; n < s->vertex_count; n++)
 		{
-			unsigned char const *v = vb->data + (unsigned long)vb->stride * n;
+			unsigned char const *v = vb->data + (uint32_t)vb->stride * n;
 			float moved[3] = { 0.0f, 0.0f, 0.0f }, total = 0.0f;
 			int k, c;
 
 			for (k = 0; k < (skinned ? 4 : 1); k++)
 			{
 				/* (an Xbox 360 map's nodes and weights were swapped as words: their bytes are in reverse) */
-				long node = !skinned ? rigid : vb->stride == 32 ? (long)v[24 + 3 - k] : (long)v[36 + k];
+				int32_t node = !skinned ? rigid : vb->stride == 32 ? (int32_t)v[24 + 3 - k] : (int32_t)v[36 + k];
 				float weight = !skinned ? 1.0f : (float)(vb->stride == 32 ? v[28 + 3 - k] : v[40 + k]) / 255.0f, turned[3];
 
 				if (skinned && k == 3 && total == 0.0f)
-					node = vb->stride == 32 ? (long)v[24 + 3] : (long)v[36], weight = 1.0f;
+					node = vb->stride == 32 ? (int32_t)v[24 + 3] : (int32_t)v[36], weight = 1.0f;
 				if (weight <= 0.0f || node < 0 || node >= section_skin_count)
 					continue;
 				pose_turn(section_skin[node] + 3, s->positions + 3 * n, turned);
@@ -1847,8 +1847,8 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 	for (i = 0; i < part_count; i++)
 	{
 		unsigned char const *p = h3_cache_at(cache, parts + H3_PART_SIZE * i, H3_PART_SIZE);
-		long first = p ? (unsigned short)read16(p + 4) : 0, count = p ? (unsigned short)read16(p + 6) : 0;
-		long total = (long)(ib->size / 2), start = used, k;
+		int32_t first = p ? (unsigned short)read16(p + 4) : 0, count = p ? (unsigned short)read16(p + 6) : 0;
+		int32_t total = (int32_t)(ib->size / 2), start = used, k;
 		unsigned short const *indices = (unsigned short const *)ib->data;
 
 		s->parts[i].material = p ? read16(p) : NONE;
@@ -1906,62 +1906,62 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 
 		/* (tests, HALO_H3_WATER_BUFFER_LOG=1: each such mesh's two buffers as read) */
 		if (getenv("HALO_H3_WATER_BUFFER_LOG") && (t || w))
-			platform_log("h3 level: water buffers of mesh %ld: triangles %s declaration %d stride %d size %lu count %ld; vertices %s declaration %d stride %d size %lu count %ld",
-				mesh_index, t && t->data ? "read" : "-", t ? (int)t->declaration : -1, t ? (int)t->stride : -1, t ? (unsigned long)t->size : 0UL,
-				t ? (long)t->count : -1L, w && w->data ? "read" : "-", w ? (int)w->declaration : -1, w ? (int)w->stride : -1,
-				w ? (unsigned long)w->size : 0UL, w ? (long)w->count : -1L);
+			platform_log("h3 level: water buffers of mesh %d: triangles %s declaration %d stride %d size %u count %d; vertices %s declaration %d stride %d size %u count %d",
+				mesh_index, t && t->data ? "read" : "-", t ? (int)t->declaration : -1, t ? (int)t->stride : -1, t ? (uint32_t)t->size : 0UL,
+				t ? (int32_t)t->count : -1L, w && w->data ? "read" : "-", w ? (int)w->declaration : -1, w ? (int)w->stride : -1,
+				w ? (uint32_t)w->size : 0UL, w ? (int32_t)w->count : -1L);
 		if (getenv("HALO_H3_WATER_BUFFER_LOG") && t && t->data && t->size >= 2UL * t->stride && t->stride >= 12)
 		{
 			char line[1200];
 			int at = 0, r;
-			unsigned long k;
+			uint32_t k;
 
 			for (r = 0; r < 2; r++)
 			{
 				at = 0;
-				for (k = 0; k < (unsigned long)t->stride && k < 128; k += 4)
-					at += snprintf(line + at, sizeof(line) - at, " %08lx", (unsigned long)read32(t->data + r * t->stride + k));
-				platform_log("h3 level: water triangle record %d of mesh %ld:%s", r, mesh_index, line);
+				for (k = 0; k < (uint32_t)t->stride && k < 128; k += 4)
+					at += snprintf(line + at, sizeof(line) - at, " %08x", (uint32_t)read32(t->data + r * t->stride + k));
+				platform_log("h3 level: water triangle record %d of mesh %d:%s", r, mesh_index, line);
 			}
 			for (r = 0; r < 2 && w && w->data; r++)
 			{
 				at = 0;
 				for (k = 0; k < 36; k += 4)
 					at += snprintf(line + at, sizeof(line) - at, " %.3f", readf(w->data + r * 36 + k));
-				platform_log("h3 level: water vertex record %d of mesh %ld:%s", r, mesh_index, line);
+				platform_log("h3 level: water vertex record %d of mesh %d:%s", r, mesh_index, line);
 			}
 		}
 		if (t && w && t->data && w->data && t->stride == 12 && w->stride == 36 && t->size >= 12 && w->size >= 36 && s->vertex_count > 0)
 		{
-			unsigned long corners = (unsigned long)(t->size / 12) * 3, records = (unsigned long)(w->size / 36), j;
+			uint32_t corners = (uint32_t)(t->size / 12) * 3, records = (uint32_t)(w->size / 36), j;
 			int order = -1, c;
 
 			/* (which half of a corner is the mesh's vertex: the one that fits both lists) */
 			for (c = 0; c < 2 && order < 0; c++)
 			{
-				unsigned long most = 0;
+				uint32_t most = 0;
 				boolean fits = TRUE;
 
 				for (j = 0; j < corners && fits; j++)
 				{
-					unsigned long word = read32(t->data + 4 * j);
-					unsigned long water_vertex = c ? word >> 16 : word & 0xFFFF, vertex = c ? word & 0xFFFF : word >> 16;
+					uint32_t word = read32(t->data + 4 * j);
+					uint32_t water_vertex = c ? word >> 16 : word & 0xFFFF, vertex = c ? word & 0xFFFF : word >> 16;
 
-					fits = water_vertex < records && vertex < (unsigned long)s->vertex_count;
+					fits = water_vertex < records && vertex < (uint32_t)s->vertex_count;
 					if (water_vertex > most)
 						most = water_vertex;
 				}
 				if (fits && most + 1 == records)
 					order = c;
 			}
-			if (order >= 0 && (s->water = malloc((unsigned long)s->vertex_count * 4 * sizeof(float))) != NULL)
+			if (order >= 0 && (s->water = malloc((uint32_t)s->vertex_count * 4 * sizeof(float))) != NULL)
 			{
 				for (n = 0; n < s->vertex_count; n++)
 					s->water[4 * n] = 1e30f;
 				for (j = 0; j < corners; j++)
 				{
-					unsigned long word = read32(t->data + 4 * j);
-					unsigned long water_vertex = order ? word >> 16 : word & 0xFFFF, vertex = order ? word & 0xFFFF : word >> 16;
+					uint32_t word = read32(t->data + 4 * j);
+					uint32_t water_vertex = order ? word >> 16 : word & 0xFFFF, vertex = order ? word & 0xFFFF : word >> 16;
 					unsigned char const *e = w->data + 36 * water_vertex;
 
 					if (s->water[4 * vertex] < 1e29f)
@@ -1980,7 +1980,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 				}
 			}
 			else if (order < 0)
-				platform_log("h3 level: water: mesh %ld's water corners (%lu) and vertices (%lu) do not fit one another: its maps' middles read", mesh_index, corners, records);
+				platform_log("h3 level: water: mesh %d's water corners (%u) and vertices (%u) do not fit one another: its maps' middles read", mesh_index, corners, records);
 		}
 		/* (an MCC map's water: its triangle buffer is not filled (0xCD bytes), and its eighth buffer holds a record of 24
 		bytes for each place of the mesh's index strip - its waves' scale and the water's depth there, then its colour and
@@ -1988,7 +1988,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 		are water's goes into the map of the coordinates as the 360's water triangles do: h3_water_coordinates_make) */
 		else if (!h3_x360 && w && w->data && w->size >= 72 && ib->data && env_float("HALO_H3_WATER_MCC_CORNERS", 1.0f) != 0.0f)
 		{
-			unsigned long records = (unsigned long)(w->size / 24), total = (unsigned long)(ib->size / 2), j, taken = 0;
+			uint32_t records = (uint32_t)(w->size / 24), total = (uint32_t)(ib->size / 2), j, taken = 0;
 			unsigned short const *strip = (unsigned short const *)ib->data;
 
 			for (j = 0; j + 2 < records && j + 2 < total; j++)
@@ -2004,7 +2004,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 				}
 				if (h3_water_corner_count + 3 > h3_water_corner_room)
 				{
-					long room = h3_water_corner_room ? 2 * h3_water_corner_room : 4096;
+					int32_t room = h3_water_corner_room ? 2 * h3_water_corner_room : 4096;
 					float *grown = realloc(h3_water_corners, (size_t)room * 4 * sizeof(float));
 
 					if (!grown)
@@ -2023,9 +2023,9 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 				}
 				taken++;
 			}
-			h3_water_vertex_count += (long)(3 * taken);
+			h3_water_vertex_count += (int32_t)(3 * taken);
 			if (getenv("HALO_H3_WATER_BUFFER_LOG"))
-				platform_log("h3 level: water: mesh %ld: %lu strip triangles with MCC's water records", mesh_index, taken);
+				platform_log("h3 level: water: mesh %d: %u strip triangles with MCC's water records", mesh_index, taken);
 		}
 	}
 	s->part_count = part_count;
@@ -2033,7 +2033,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 	/* (the water triangles' corners with their maps' coordinates, for the map of them: h3_water_coordinates_make) */
 	if (s->water && g == &build->bsp_geometry)
 	{
-		long q;
+		int32_t q;
 
 		for (q = 0; q + 2 < used; q += 3)
 		{
@@ -2043,7 +2043,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 				continue;
 			if (h3_water_corner_count + 3 > h3_water_corner_room)
 			{
-				long room = h3_water_corner_room ? 2 * h3_water_corner_room : 4096;
+				int32_t room = h3_water_corner_room ? 2 * h3_water_corner_room : 4096;
 				float *grown = realloc(h3_water_corners, (size_t)room * 4 * sizeof(float));
 
 				if (!grown)
@@ -2054,7 +2054,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 			for (k = 0; k < 3; k++)
 			{
 				float *o = h3_water_corners + 4 * h3_water_corner_count++;
-				long v = list[q + k];
+				int32_t v = list[q + k];
 
 				o[0] = s->positions[3 * v];
 				o[1] = s->positions[3 * v + 1];
@@ -2070,7 +2070,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 		{
 			unsigned char const *p = h3_cache_at(cache, parts + H3_PART_SIZE * i, H3_PART_SIZE);
 			float lo[3] = { 1e9f, 1e9f, 1e9f }, hi[3] = { -1e9f, -1e9f, -1e9f };
-			long k;
+			int32_t k;
 			int c;
 
 			for (k = s->parts[i].first; k < s->parts[i].first + s->parts[i].count; k++)
@@ -2081,7 +2081,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 					lo[c] = x < lo[c] ? x : lo[c];
 					hi[c] = x > hi[c] ? x : hi[c];
 				}
-			platform_log("h3 mesh audit %ld: part %ld raw %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x -> %ld triangles, %.2f %.2f %.2f .. %.2f %.2f %.2f",
+			platform_log("h3 mesh audit %d: part %d raw %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x %02x%02x -> %d triangles, %.2f %.2f %.2f .. %.2f %.2f %.2f",
 				mesh_index, i, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15],
 				s->parts[i].count / 3, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
 		}
@@ -2097,7 +2097,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 					lo[c] = x < lo[c] ? x : lo[c];
 					hi[c] = x > hi[c] ? x : hi[c];
 				}
-			platform_log("h3 mesh audit %ld: all %ld vertices %.2f %.2f %.2f .. %.2f %.2f %.2f", mesh_index, s->vertex_count,
+			platform_log("h3 mesh audit %d: all %d vertices %.2f %.2f %.2f .. %.2f %.2f %.2f", mesh_index, s->vertex_count,
 				lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
 		}
 	}
@@ -2109,7 +2109,7 @@ H3_ALIGN static boolean section_read(struct build *build, struct geometry *g, lo
 /* ---------- private code: bitmaps */
 
 /* the bytes of a mip of a format (0: not a format read here) */
-H3_ALIGN static unsigned long mip_bytes(unsigned short format, unsigned long w, unsigned long h)
+H3_ALIGN static uint32_t mip_bytes(unsigned short format, uint32_t w, uint32_t h)
 {
 	if (w < 1)
 		w = 1;
@@ -2128,7 +2128,7 @@ H3_ALIGN static unsigned long mip_bytes(unsigned short format, unsigned long w, 
 	return 0;
 }
 
-H3_ALIGN static boolean is_power_of_two(unsigned long v)
+H3_ALIGN static boolean is_power_of_two(uint32_t v)
 {
 	return v && !(v & (v - 1));
 }
@@ -2136,9 +2136,9 @@ H3_ALIGN static boolean is_power_of_two(unsigned long v)
 /* the side a texture is made (a power of two, at most limit): the largest
 power of two not more than side, or the next one when side is half as big
 again (384 -> 512) */
-H3_ALIGN static unsigned long side_made(unsigned long side, unsigned long limit)
+H3_ALIGN static uint32_t side_made(uint32_t side, uint32_t limit)
 {
-	unsigned long p = 1;
+	uint32_t p = 1;
 
 	while (p * 2 <= side)
 		p *= 2;
@@ -2155,7 +2155,7 @@ mip not more than HALO_H3_MAXIMUM_TEXTURE, 512 by default, a side, and the
 ones below it); any other (Halo 3's sides of 384, 640, 768; its 32-bit,
 8-bit and DXT5a ones) is made again when it is read: decoded, resized to
 powers of two, encoded DXT1 or DXT5 with its mips (bitmap_got) */
-H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode);
+H3_ALIGN static int32_t bitmap_for_mode(struct build *build, int32_t tag, short mode);
 H3_ALIGN static boolean menu_rule(struct build const *build, char const *setting);
 H3_ALIGN static float sky_exposure_of(struct build *build);
 H3_ALIGN static float additive_drawn(struct build *build, float light);
@@ -2166,7 +2166,7 @@ calc_albedo_default_ps: base x detail x 4.59 x albedo_color; its material
 models: the diffuse light times diffuse_coefficient). This engine's opaque
 shader has no tint of its own, so the base map is made in the tint - a map
 a tint, each its own bitmap. Key 0: none */
-static unsigned long bitmap_tint_key;
+static uint32_t bitmap_tint_key;
 static float bitmap_tint_wanted[3];
 /* (a scenario object's materials being asked for: prop_shaders_ask) */
 static boolean shader_asked_by_prop;
@@ -2198,21 +2198,21 @@ H3_ALIGN static boolean menu_pixel_light(void)
 /* an object's own change colours: its change colours block (0xD4, 0x18 each), the first initial
 permutation (0x20 each: a weight, a colour's lower bound at 4) of the primary's and the secondary's, into
 character_colours; FALSE when it has none */
-H3_ALIGN static boolean object_change_colours(struct build *build, unsigned long object)
+H3_ALIGN static boolean object_change_colours(struct build *build, uint32_t object)
 {
 	struct h3_cache *cache = build->cache;
-	long colour_count = 0, c;
-	unsigned long colours_at = 0;
+	int32_t colour_count = 0, c;
+	uint32_t colours_at = 0;
 
 	if (!h3_cache_block(cache, object + 0xD4, 0x18, &colour_count, &colours_at) || colour_count < 1)
 		return FALSE;
 	for (c = 0; c < 2; c++)
 	{
-		long permutation_count = 0;
-		unsigned long permutations_at = 0;
+		int32_t permutation_count = 0;
+		uint32_t permutations_at = 0;
 		unsigned char const *first;
 
-		if (c >= colour_count || !h3_cache_block(cache, colours_at + 0x18 * (unsigned long)c, 0x20, &permutation_count, &permutations_at) ||
+		if (c >= colour_count || !h3_cache_block(cache, colours_at + 0x18 * (uint32_t)c, 0x20, &permutation_count, &permutations_at) ||
 			permutation_count < 1 || !(first = h3_cache_at(cache, permutations_at, 0x20)))
 		{
 			if (c == 0)
@@ -2251,14 +2251,14 @@ H3_ALIGN static void bitmap_tint_set(float const *tint, float add)
 	if (tint)
 	{
 		int k;
-		unsigned long key = 0;
+		uint32_t key = 0;
 
 		for (k = 0; k < 3; k++)
 		{
 			float v = tint[k] < 0.0f ? 0.0f : tint[k] > 4.0f ? 4.0f : tint[k];
 
 			bitmap_tint_wanted[k] = v;
-			key = key << 10 | (unsigned long)(v * 255.0f + 0.5f);
+			key = key << 10 | (uint32_t)(v * 255.0f + 0.5f);
 		}
 		/* (white: no tint) */
 		if (key != ((255UL << 20) | (255UL << 10) | 255UL) || add > 0.0f)
@@ -2280,10 +2280,10 @@ fade the tag's real at 0xC (0.5 on most, 0.25 on Sandtrap's broken stone, 0 on s
 of Sandtrap's detail maps: 0.02 off in the mean; its colour maps keep their contrast. The levels made here (h3t4_make)
 follow it.
 The level it ends at; 0 no detail map. HALO_H3_DETAIL_FADE=0: none, as before */
-H3_ALIGN static float detail_fade_levels(struct h3_cache *cache, unsigned long bitmap_address, unsigned long side)
+H3_ALIGN static float detail_fade_levels(struct h3_cache *cache, uint32_t bitmap_address, uint32_t side)
 {
 	float fade;
-	long count = 1;
+	int32_t count = 1;
 
 	if (h3_cache_read32(cache, bitmap_address) != 4 || (getenv("HALO_H3_DETAIL_FADE") && !atoi(getenv("HALO_H3_DETAIL_FADE"))))
 		return 0.0f;
@@ -2293,23 +2293,23 @@ H3_ALIGN static float detail_fade_levels(struct h3_cache *cache, unsigned long b
 	return !(fade >= 0.0f) ? 0.0f : fade < 0.95f ? (1.0f - fade) * (float)count : 0.05f * (float)count;
 }
 
-H3_ALIGN static long bitmap_for(struct build *build, long tag)
+H3_ALIGN static int32_t bitmap_for(struct build *build, int32_t tag)
 {
 	return bitmap_for_mode(build, tag, 0);
 }
 
-H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
+H3_ALIGN static int32_t bitmap_for_mode(struct build *build, int32_t tag, short mode)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
-	long count, i, resources_count;
-	unsigned long images, resources;
+	int32_t count, i, resources_count;
+	uint32_t images, resources;
 	unsigned char image[0x30];
 	struct h3_resource r;
 	struct bitmap *b;
-	unsigned long top_w, top_h, limit, skip = 0, chain = 0, req_size, opt_size;
-	long level, levels, page, optional_levels = 0;
-	unsigned long offset;
+	uint32_t top_w, top_h, limit, skip = 0, chain = 0, req_size, opt_size;
+	int32_t level, levels, page, optional_levels = 0;
+	uint32_t offset;
 	unsigned short format;
 	boolean optional, convert;
 
@@ -2343,20 +2343,20 @@ H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
 		top_w > 4096 || top_h > 4096 || ((format == 34 || format == 39) && getenv("HALO_H3_CTX1_DXNMA") && !atoi(getenv("HALO_H3_CTX1_DXNMA"))))
 	{
 		/* (logged: a refused bitmap leaves its shader undrawn) */
-		platform_log("h3 level: bitmap %s REFUSED: format 0x%x, %lux%lu, type %d, depth %d", h3_cache_tag_name(cache, tag), (unsigned)format,
+		platform_log("h3 level: bitmap %s REFUSED: format 0x%x, %ux%u, type %d, depth %d", h3_cache_tag_name(cache, tag), (unsigned)format,
 			top_w, top_h, (int)image[8], (int)read16(image + 0xA));
 		return NONE;
 	}
-	if (!h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
+	if (!h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
 		return NONE;
 	req_size = h3_resource_read32(&r, 0);
 	opt_size = h3_resource_read32(&r, 0x14);
 	optional = r.page[1] != NONE && opt_size > 0;
 	/* (512 a side; the Vita's texture cache: 256) */
 #ifdef HALO_VITA
-	limit = getenv("HALO_H3_MAXIMUM_TEXTURE") ? (unsigned long)atol(getenv("HALO_H3_MAXIMUM_TEXTURE")) : 256;
+	limit = getenv("HALO_H3_MAXIMUM_TEXTURE") ? (uint32_t)atol(getenv("HALO_H3_MAXIMUM_TEXTURE")) : 256;
 #else
-	limit = getenv("HALO_H3_MAXIMUM_TEXTURE") ? (unsigned long)atol(getenv("HALO_H3_MAXIMUM_TEXTURE")) : 1024;
+	limit = getenv("HALO_H3_MAXIMUM_TEXTURE") ? (uint32_t)atol(getenv("HALO_H3_MAXIMUM_TEXTURE")) : 1024;
 #endif
 	if (limit < 4)
 		limit = 4;
@@ -2366,7 +2366,7 @@ H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
 	it is full - the later ones at half the side, not less than 256: the
 	scenario's objects', planned last; the Vita's 256 are not touched) */
 	if (limit > 256 && build->bitmap_planned > (getenv("HALO_H3_TEXTURE_BUDGET") ?
-		(unsigned long)atol(getenv("HALO_H3_TEXTURE_BUDGET")) : 64UL << 20) && !(h3t4_wanted() && !h3_odst && !getenv("HALO_H3_TEXTURE_BUDGET")))
+		(uint32_t)atol(getenv("HALO_H3_TEXTURE_BUDGET")) : 64UL << 20) && !(h3t4_wanted() && !h3_odst && !getenv("HALO_H3_TEXTURE_BUDGET")))
 	{
 		/* (not by the order they are planned in, as Halo 3; HALO_H3_TEX_ROUND4=0 as before) */
 		limit /= 2;
@@ -2390,11 +2390,11 @@ H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
 	limit's side when it is more) */
 	if (h3_x360)
 	{
-		unsigned long side = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1;
-		unsigned long block = mip_bytes(format, side, side);
+		uint32_t side = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1;
+		uint32_t block = mip_bytes(format, side, side);
 		/* (or linear, where its resource says so: h3_x360.h) */
 		boolean stored_linear = !(h3_resource_read32(&r, H3X_TEXTURE_TILED_WORD) & H3X_TEXTURE_TILED_BIT);
-		unsigned long tiled = stored_linear ? h3x_linear_size((top_w + side - 1) / side, (top_h + side - 1) / side, block) :
+		uint32_t tiled = stored_linear ? h3x_linear_size((top_w + side - 1) / side, (top_h + side - 1) / side, block) :
 			h3x_tiled_extent((top_w + side - 1) / side, (top_h + side - 1) / side, block);
 		/* (a small texture's - its shorter side 16 texels or less, with smaller levels -: the 360 packs its levels in one
 		tile, each at its own place - the top level beside the others, its own width (in blocks for a block format) to
@@ -2405,7 +2405,7 @@ H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
 
 		if (!stored_linear && levels > 1 && (top_w <= 16 || top_h <= 16) && top_w >= 4 && top_h >= 4)
 		{
-			unsigned long bw = (top_w + side - 1) / side, bh = (top_h + side - 1) / side;
+			uint32_t bw = (top_w + side - 1) / side, bh = (top_h + side - 1) / side;
 
 			if (top_w > top_h)
 				packed[1] = (unsigned char)bh;
@@ -2429,31 +2429,31 @@ H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
 		}
 		else
 		{
-			platform_log("h3 level: bitmap %s REFUSED: its %s top level (%lu bytes, format 0x%x, %lux%lu) is not in its pages (%lu, %lu)",
+			platform_log("h3 level: bitmap %s REFUSED: its %s top level (%u bytes, format 0x%x, %ux%u) is not in its pages (%u, %u)",
 				h3_cache_tag_name(cache, tag), stored_linear ? "linear" : "tiled", tiled, (unsigned)format, top_w, top_h,
-				(unsigned long)r.size[0], (unsigned long)r.size[1]);
+				(uint32_t)r.size[0], (uint32_t)r.size[1]);
 			h3_resource_free(&r);
 			return NONE;
 		}
 		/* (tests: HALO_H3_BITMAP_LOG=part-of-a-path - the 360 bitmap's pages and the top level's place) */
 		if (getenv("HALO_H3_BITMAP_LOG") && strstr(h3_cache_tag_name(cache, tag), getenv("HALO_H3_BITMAP_LOG")))
-			platform_log("h3 level: bitmap %s: %lux%lu format 0x%x levels %ld flags %02x curve %d, %s, tiled %lu; pages %ld (%lu at %lu) %ld (%lu at %lu), "
-				"read from %ld at %lu, resource words %08lx %08lx %08lx %08lx %08lx %08lx", h3_cache_tag_name(cache, tag), top_w, top_h, (unsigned)format,
-				levels, (unsigned long)image[9], (int)image[0x15], stored_linear ? "linear" : "tiled", tiled, (long)r.page[0], (unsigned long)r.size[0],
-				(unsigned long)r.offset[0], (long)r.page[1], (unsigned long)r.size[1], (unsigned long)r.offset[1], (long)page, (unsigned long)offset,
+			platform_log("h3 level: bitmap %s: %ux%u format 0x%x levels %d flags %02x curve %d, %s, tiled %u; pages %d (%u at %u) %d (%u at %u), "
+				"read from %d at %u, resource words %08x %08x %08x %08x %08x %08x", h3_cache_tag_name(cache, tag), top_w, top_h, (unsigned)format,
+				levels, (uint32_t)image[9], (int)image[0x15], stored_linear ? "linear" : "tiled", tiled, (int32_t)r.page[0], (uint32_t)r.size[0],
+				(uint32_t)r.offset[0], (int32_t)r.page[1], (uint32_t)r.size[1], (uint32_t)r.offset[1], (int32_t)page, (uint32_t)offset,
 				h3_resource_read32(&r, 0), h3_resource_read32(&r, 4), h3_resource_read32(&r, 8), h3_resource_read32(&r, 0xC),
 				h3_resource_read32(&r, 0x10), h3_resource_read32(&r, 0x14));
 		/* (tests: HALO_H3_TILE_LOG=1 - each tiled top level that reaches less
 		than its padded tiles: before h3x_tiled_extent it was read from the
 		wrong page when its optional page held just that much) */
 		if (!stored_linear && getenv("HALO_H3_TILE_LOG") && tiled < h3x_tiled_size((top_w + side - 1) / side, (top_h + side - 1) / side, block))
-			platform_log("h3 level: bitmap %s %lux%lu format 0x%x: tiles reach %lu of %lu bytes; optional page %lu: %s", h3_cache_tag_name(cache, tag),
+			platform_log("h3 level: bitmap %s %ux%u format 0x%x: tiles reach %u of %u bytes; optional page %u: %s", h3_cache_tag_name(cache, tag),
 				top_w, top_h, (unsigned)format, tiled, h3x_tiled_size((top_w + side - 1) / side, (top_h + side - 1) / side, block),
-				optional ? (unsigned long)r.size[1] : 0UL, page == r.page[1] && optional ? "optional" : "required");
+				optional ? (uint32_t)r.size[1] : 0UL, page == r.page[1] && optional ? "optional" : "required");
 		if (getenv("HALO_H3_BITMAP_RAW") && strstr(h3_cache_tag_name(cache, tag), getenv("HALO_H3_BITMAP_RAW")))
-			platform_log("h3 level: bitmap %s %lux%lu format 0x%x levels %ld: req %lu opt %lu, pages (%ld %lu) (%ld %lu), top %lu bytes from page %ld",
-				h3_cache_tag_name(cache, tag), top_w, top_h, (unsigned)format, levels, req_size, opt_size, (long)r.page[0],
-				(unsigned long)r.size[0], (long)r.page[1], (unsigned long)r.size[1], tiled, page);
+			platform_log("h3 level: bitmap %s %ux%u format 0x%x levels %d: req %u opt %u, pages (%d %u) (%d %u), top %u bytes from page %d",
+				h3_cache_tag_name(cache, tag), top_w, top_h, (unsigned)format, levels, req_size, opt_size, (int32_t)r.page[0],
+				(uint32_t)r.size[0], (int32_t)r.page[1], (uint32_t)r.size[1], tiled, page);
 		h3_resource_free(&r);
 		b = realloc(build->bitmaps, (build->bitmap_count + 1) * sizeof(*b));
 		if (!b)
@@ -2482,7 +2482,7 @@ H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
 	}
 	if (convert)
 	{
-		unsigned long made_w = side_made(top_w, limit), made_h = side_made(top_h, limit);
+		uint32_t made_w = side_made(top_w, limit), made_h = side_made(top_h, limit);
 
 		for (level = 0; level + 1 < levels && (top_w >> (level + 1)) >= made_w && (top_h >> (level + 1)) >= made_h; level++)
 			;
@@ -2496,7 +2496,7 @@ H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
 	one, or two on a 2048 -, the others in the required one) */
 	if (optional)
 	{
-		unsigned long bytes = 0;
+		uint32_t bytes = 0;
 
 		for (optional_levels = 0; optional_levels < levels && bytes < opt_size; optional_levels++)
 		{
@@ -2534,7 +2534,7 @@ H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
 	}
 	h3_resource_free(&r);
 	if (getenv("HALO_H3_DEBUG"))
-		platform_log("h3 level: bitmap %s mode %d: %lux%lu fmt %d level %ld of %ld, pages %ld %ld, sizes %lu %lu chain %lu skip %lu", h3_cache_tag_name(cache, tag),
+		platform_log("h3 level: bitmap %s mode %d: %ux%u fmt %d level %d of %d, pages %d %d, sizes %u %u chain %u skip %u", h3_cache_tag_name(cache, tag),
 			(int)mode, top_w, top_h, (int)format, level, levels, r.page[0], r.page[1], req_size, opt_size, chain, skip);
 	b = realloc(build->bitmaps, (build->bitmap_count + 1) * sizeof(*b));
 	if (!b)
@@ -2559,12 +2559,12 @@ H3_ALIGN static long bitmap_for_mode(struct build *build, long tag, short mode)
 	/* (DXT as it is: the smaller mips too, when they follow in the same page) */
 	if (!convert && page == r.page[0] && level + 1 < levels)
 	{
-		long m;
-		unsigned long more = 0;
+		int32_t m;
+		uint32_t more = 0;
 
 		for (m = level + 1; m < levels && (top_w >> m) >= 4 && (top_h >> m) >= 4; m++)
 		{
-			unsigned long bytes = mip_bytes(format, top_w >> m, top_h >> m);
+			uint32_t bytes = mip_bytes(format, top_w >> m, top_h >> m);
 
 			if (skip + chain + more + bytes > req_size || skip + chain + more + bytes > r.size[0])
 				break;
@@ -2596,7 +2596,7 @@ planned:
 	{
 		size_t length = strlen(b->path);
 
-		snprintf(b->path + length, sizeof(b->path) - length, " tint %08lx", b->tint_key & 0x3FFFFFFFUL);
+		snprintf(b->path + length, sizeof(b->path) - length, " tint %08x", b->tint_key & 0x3FFFFFFFUL);
 		if (b->material_add > 0.0f)
 		{
 			length = strlen(b->path);
@@ -2645,9 +2645,9 @@ H3_ALIGN static void bc4_decode(unsigned char const *block, unsigned char out[16
 /* a DXT colour block's 16 RGBA texels (four-colour always: DXT3 and DXT5) */
 H3_ALIGN static void bc1_decode(unsigned char const *block, unsigned char out[16][4], boolean dxt1)
 {
-	unsigned long c0 = (unsigned long)block[0] | ((unsigned long)block[1] << 8);
-	unsigned long c1 = (unsigned long)block[2] | ((unsigned long)block[3] << 8);
-	unsigned long bits = read32(block + 4);
+	uint32_t c0 = (uint32_t)block[0] | ((uint32_t)block[1] << 8);
+	uint32_t c1 = (uint32_t)block[2] | ((uint32_t)block[3] << 8);
+	uint32_t bits = read32(block + 4);
 	unsigned char colors[4][4];
 	int i, k;
 
@@ -2678,17 +2678,17 @@ H3_ALIGN static void bc1_decode(unsigned char const *block, unsigned char out[16
 }
 
 /* an image of a format decoded to RGBA (w x h) */
-H3_ALIGN static boolean image_decode(unsigned short format, unsigned long w, unsigned long h, unsigned char const *p,
-	unsigned long size, unsigned char *rgba)
+H3_ALIGN static boolean image_decode(unsigned short format, uint32_t w, uint32_t h, unsigned char const *p,
+	uint32_t size, unsigned char *rgba)
 {
-	unsigned long x, y;
+	uint32_t x, y;
 
 	if (size < mip_bytes(format, w, h))
 		return FALSE;
 	if (format == 14 || format == 15 || format == 16 || format == 31 || (format >= 33 && format <= 39))
 	{
-		unsigned long bw = (w + 3) / 4, bh = (h + 3) / 4, bx, by;
-		unsigned long block_size = format == 15 || format == 16 || format == 33 || format == 39 ? 16 : 8;
+		uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4, bx, by;
+		uint32_t block_size = format == 15 || format == 16 || format == 33 || format == 39 ? 16 : 8;
 
 		for (by = 0; by < bh; by++)
 		{
@@ -2739,8 +2739,8 @@ H3_ALIGN static boolean image_decode(unsigned short format, unsigned long w, uns
 					channel for channel (High Ground's rock_horiz_bump), -0.06
 					with x first as it was read, its relief lit from the side) */
 					unsigned char points[4][2];
-					unsigned long bits = (unsigned long)block[4] | ((unsigned long)block[5] << 8) | ((unsigned long)block[6] << 16) |
-						((unsigned long)block[7] << 24);
+					uint32_t bits = (uint32_t)block[4] | ((uint32_t)block[5] << 8) | ((uint32_t)block[6] << 16) |
+						((uint32_t)block[7] << 24);
 					int c;
 
 					for (c = 0; c < 2; c++)
@@ -2810,8 +2810,8 @@ H3_ALIGN static boolean image_decode(unsigned short format, unsigned long w, uns
 		for (x = 0; x < w; x++)
 		{
 			unsigned char *o = rgba + 4 * (y * w + x);
-			unsigned long i = y * w + x;
-			unsigned long v;
+			uint32_t i = y * w + x;
+			uint32_t v;
 
 			switch (format)
 			{
@@ -2823,17 +2823,17 @@ H3_ALIGN static boolean image_decode(unsigned short format, unsigned long w, uns
 				case 2: o[0] = o[1] = o[2] = o[3] = p[i]; break;
 				case 3: o[0] = o[1] = o[2] = p[2 * i]; o[3] = p[2 * i + 1]; break;
 				case 6:
-					v = (unsigned long)p[2 * i] | ((unsigned long)p[2 * i + 1] << 8);
+					v = (uint32_t)p[2 * i] | ((uint32_t)p[2 * i + 1] << 8);
 					o[0] = (unsigned char)(((v >> 11) & 31) * 255 / 31); o[1] = (unsigned char)(((v >> 5) & 63) * 255 / 63);
 					o[2] = (unsigned char)((v & 31) * 255 / 31); o[3] = 255;
 					break;
 				case 8:
-					v = (unsigned long)p[2 * i] | ((unsigned long)p[2 * i + 1] << 8);
+					v = (uint32_t)p[2 * i] | ((uint32_t)p[2 * i + 1] << 8);
 					o[0] = (unsigned char)(((v >> 10) & 31) * 255 / 31); o[1] = (unsigned char)(((v >> 5) & 31) * 255 / 31);
 					o[2] = (unsigned char)((v & 31) * 255 / 31); o[3] = (v & 0x8000) ? 255 : 0;
 					break;
 				case 9:
-					v = (unsigned long)p[2 * i] | ((unsigned long)p[2 * i + 1] << 8);
+					v = (uint32_t)p[2 * i] | ((uint32_t)p[2 * i + 1] << 8);
 					o[0] = (unsigned char)(((v >> 8) & 15) * 17); o[1] = (unsigned char)(((v >> 4) & 15) * 17);
 					o[2] = (unsigned char)((v & 15) * 17); o[3] = (unsigned char)(((v >> 12) & 15) * 17);
 					break;
@@ -2847,10 +2847,10 @@ H3_ALIGN static boolean image_decode(unsigned short format, unsigned long w, uns
 
 /* an RGBA image resized (each made texel the average of the source's
 texels it covers, bilinear when it is made larger) */
-H3_ALIGN static void image_resize_reference(unsigned char const *in, unsigned long w, unsigned long h, unsigned char *out,
-	unsigned long nw, unsigned long nh)
+H3_ALIGN static void image_resize_reference(unsigned char const *in, uint32_t w, uint32_t h, unsigned char *out,
+	uint32_t nw, uint32_t nh)
 {
-	unsigned long x, y;
+	uint32_t x, y;
 
 	for (y = 0; y < nh; y++)
 	{
@@ -2859,22 +2859,22 @@ H3_ALIGN static void image_resize_reference(unsigned char const *in, unsigned lo
 			float fx0 = (float)x * w / nw, fx1 = (float)(x + 1) * w / nw;
 			float fy0 = (float)y * h / nh, fy1 = (float)(y + 1) * h / nh;
 			float sum[4] = { 0, 0, 0, 0 }, total = 0.0f;
-			long sx, sy;
+			int32_t sx, sy;
 			int k;
 
 			if (fx1 - fx0 < 1.0f || fy1 - fy0 < 1.0f)
 			{
 				/* (larger: bilinear at the texel's middle) */
 				float cx = (x + 0.5f) * w / nw - 0.5f, cy = (y + 0.5f) * h / nh - 0.5f;
-				long x0 = (long)floorf(cx), y0 = (long)floorf(cy);
+				int32_t x0 = (int32_t)floorf(cx), y0 = (int32_t)floorf(cy);
 				float ax = cx - x0, ay = cy - y0;
-				long xs[2], ys[2];
+				int32_t xs[2], ys[2];
 				int i, j;
 
-				xs[0] = x0 < 0 ? 0 : x0; xs[1] = x0 + 1 >= (long)w ? (long)w - 1 : x0 + 1;
-				ys[0] = y0 < 0 ? 0 : y0; ys[1] = y0 + 1 >= (long)h ? (long)h - 1 : y0 + 1;
-				if (xs[0] >= (long)w) xs[0] = (long)w - 1;
-				if (ys[0] >= (long)h) ys[0] = (long)h - 1;
+				xs[0] = x0 < 0 ? 0 : x0; xs[1] = x0 + 1 >= (int32_t)w ? (int32_t)w - 1 : x0 + 1;
+				ys[0] = y0 < 0 ? 0 : y0; ys[1] = y0 + 1 >= (int32_t)h ? (int32_t)h - 1 : y0 + 1;
+				if (xs[0] >= (int32_t)w) xs[0] = (int32_t)w - 1;
+				if (ys[0] >= (int32_t)h) ys[0] = (int32_t)h - 1;
 				for (j = 0; j < 2; j++)
 				{
 					for (i = 0; i < 2; i++)
@@ -2889,11 +2889,11 @@ H3_ALIGN static void image_resize_reference(unsigned char const *in, unsigned lo
 			}
 			else
 			{
-				for (sy = (long)fy0; sy < (long)ceilf(fy1) && sy < (long)h; sy++)
+				for (sy = (int32_t)fy0; sy < (int32_t)ceilf(fy1) && sy < (int32_t)h; sy++)
 				{
 					float wy = fminf(fy1, (float)sy + 1.0f) - fmaxf(fy0, (float)sy);
 
-					for (sx = (long)fx0; sx < (long)ceilf(fx1) && sx < (long)w; sx++)
+					for (sx = (int32_t)fx0; sx < (int32_t)ceilf(fx1) && sx < (int32_t)w; sx++)
 					{
 						float weight = wy * (fminf(fx1, (float)sx + 1.0f) - fmaxf(fx0, (float)sx));
 
@@ -2915,21 +2915,21 @@ H3_ALIGN static void image_resize_reference(unsigned char const *in, unsigned lo
 same floats - each column's and row's spans and weights worked once, not at
 every texel: the bytes are the same (HALO_H3_RESIZE_CHECK=1 compares the
 two). The same sides and half the sides are copies and fours' means */
-H3_ALIGN static void image_resize_worked(unsigned char const *in, unsigned long w, unsigned long h, unsigned char *out,
-	unsigned long nw, unsigned long nh)
+H3_ALIGN static void image_resize_worked(unsigned char const *in, uint32_t w, uint32_t h, unsigned char *out,
+	uint32_t nw, uint32_t nh)
 {
 	struct resize_axis
 	{
 		boolean bilinear;            /* the span under a texel: the middle's two, by a */
-		long at[2];
+		int32_t at[2];
 		float a;
-		long first, count;           /* (box) its texels from first, their weights in weights[] */
-		long weight_at;
+		int32_t first, count;           /* (box) its texels from first, their weights in weights[] */
+		int32_t weight_at;
 	};
 	struct resize_axis *xs, *ys;
 	float *weights;
-	long span = (long)(w > nw ? (w + nw - 1) / nw : 1) + 2, spany = (long)(h > nh ? (h + nh - 1) / nh : 1) + 2;
-	unsigned long x, y;
+	int32_t span = (int32_t)(w > nw ? (w + nw - 1) / nw : 1) + 2, spany = (int32_t)(h > nh ? (h + nh - 1) / nh : 1) + 2;
+	uint32_t x, y;
 
 	if (nw == w && nh == h)
 	{
@@ -2967,30 +2967,30 @@ H3_ALIGN static void image_resize_worked(unsigned char const *in, unsigned long 
 		return;
 	}
 	{
-		long next = 0;
+		int32_t next = 0;
 		int axis;
 
 		for (axis = 0; axis < 2; axis++)
 		{
-			unsigned long n = axis ? nh : nw, size = axis ? h : w, i;
+			uint32_t n = axis ? nh : nw, size = axis ? h : w, i;
 			struct resize_axis *a = axis ? ys : xs;
 
 			for (i = 0; i < n; i++)
 			{
 				float f0 = (float)i * size / n, f1 = (float)(i + 1) * size / n;
 				float c = (i + 0.5f) * size / n - 0.5f;
-				long c0 = (long)floorf(c), s;
+				int32_t c0 = (int32_t)floorf(c), s;
 
 				a[i].bilinear = f1 - f0 < 1.0f;
 				a[i].a = c - c0;
 				a[i].at[0] = c0 < 0 ? 0 : c0;
-				a[i].at[1] = c0 + 1 >= (long)size ? (long)size - 1 : c0 + 1;
-				if (a[i].at[0] >= (long)size)
-					a[i].at[0] = (long)size - 1;
-				a[i].first = (long)f0;
+				a[i].at[1] = c0 + 1 >= (int32_t)size ? (int32_t)size - 1 : c0 + 1;
+				if (a[i].at[0] >= (int32_t)size)
+					a[i].at[0] = (int32_t)size - 1;
+				a[i].first = (int32_t)f0;
 				a[i].count = 0;
 				a[i].weight_at = next;
-				for (s = (long)f0; s < (long)ceilf(f1) && s < (long)size; s++)
+				for (s = (int32_t)f0; s < (int32_t)ceilf(f1) && s < (int32_t)size; s++)
 					weights[next + a[i].count++] = fminf(f1, (float)s + 1.0f) - fmaxf(f0, (float)s);
 				next += a[i].count;
 			}
@@ -3025,7 +3025,7 @@ H3_ALIGN static void image_resize_worked(unsigned char const *in, unsigned long 
 			}
 			else
 			{
-				long sy, sx;
+				int32_t sy, sx;
 
 				for (sy = 0; sy < ay->count; sy++)
 				{
@@ -3053,8 +3053,8 @@ H3_ALIGN static void image_resize_worked(unsigned char const *in, unsigned long 
 	free(weights);
 }
 
-H3_ALIGN static void image_resize(unsigned char const *in, unsigned long w, unsigned long h, unsigned char *out,
-	unsigned long nw, unsigned long nh)
+H3_ALIGN static void image_resize(unsigned char const *in, uint32_t w, uint32_t h, unsigned char *out,
+	uint32_t nw, uint32_t nh)
 {
 	image_resize_worked(in, w, h, out, nw, nh);
 	if (getenv("HALO_H3_RESIZE_CHECK"))
@@ -3064,15 +3064,15 @@ H3_ALIGN static void image_resize(unsigned char const *in, unsigned long w, unsi
 		if (check)
 		{
 			image_resize_reference(in, w, h, check, nw, nh);
-			platform_log("h3 level: resize %lux%lu to %lux%lu: %s", w, h, nw, nh, memcmp(check, out, nw * nh * 4) ? "DIFFERENT" : "the same");
+			platform_log("h3 level: resize %ux%u to %ux%u: %s", w, h, nw, nh, memcmp(check, out, nw * nh * 4) ? "DIFFERENT" : "the same");
 			free(check);
 		}
 	}
 }
 
-H3_ALIGN static unsigned long rgb565(unsigned char const *c)
+H3_ALIGN static uint32_t rgb565(unsigned char const *c)
 {
-	return ((unsigned long)(c[0] >> 3) << 11) | ((unsigned long)(c[1] >> 2) << 5) | (c[2] >> 3);
+	return ((uint32_t)(c[0] >> 3) << 11) | ((uint32_t)(c[1] >> 2) << 5) | (c[2] >> 3);
 }
 
 /* a 4x4 block encoded: its colours (DXT1's four-colour mode: the ends the
@@ -3081,7 +3081,7 @@ of the four) and, for DXT5, its alpha (the ends its least and most) */
 H3_ALIGN static void block_encode(unsigned char const texels[16][4], unsigned char *out, boolean dxt5)
 {
 	unsigned char lo[3] = { 255, 255, 255 }, hi[3] = { 0, 0, 0 }, ends[2][3];
-	unsigned long c0, c1, bits = 0;
+	uint32_t c0, c1, bits = 0;
 	float palette[4][3];
 	int i, k;
 
@@ -3099,16 +3099,16 @@ H3_ALIGN static void block_encode(unsigned char const texels[16][4], unsigned ch
 		out[1] = a_lo;
 		for (i = 0; i < 16; i++)
 		{
-			unsigned long index;
+			uint32_t index;
 
 			if (a_hi == a_lo)
 				index = 0;
 			else
 			{
 				/* (a0 > a1: 0 is a0, 1 is a1, 2..7 between, from a0 toward a1) */
-				long step = (long)((float)(a_hi - texels[i][3]) * 7.0f / (float)(a_hi - a_lo) + 0.5f);
+				int32_t step = (int32_t)((float)(a_hi - texels[i][3]) * 7.0f / (float)(a_hi - a_lo) + 0.5f);
 
-				index = step == 0 ? 0 : step == 7 ? 1 : (unsigned long)(step + 1);
+				index = step == 0 ? 0 : step == 7 ? 1 : (uint32_t)(step + 1);
 			}
 			abits |= (unsigned long long)index << (3 * i);
 		}
@@ -3150,7 +3150,7 @@ H3_ALIGN static void block_encode(unsigned char const texels[16][4], unsigned ch
 	c1 = rgb565(ends[1]);
 	if (c0 < c1)
 	{
-		unsigned long swap = c0;
+		uint32_t swap = c0;
 
 		c0 = c1;
 		c1 = swap;
@@ -3185,21 +3185,21 @@ H3_ALIGN static void block_encode(unsigned char const texels[16][4], unsigned ch
 		/* (c0 == c1: all the first) */
 		if (c0 == c1)
 			choice = 0;
-		bits |= (unsigned long)choice << (2 * i);
+		bits |= (uint32_t)choice << (2 * i);
 	}
-	write16(out, (long)c0);
-	write16(out + 2, (long)c1);
+	write16(out, (int32_t)c0);
+	write16(out + 2, (int32_t)c1);
 	write32(out + 4, bits);
 }
 
 /* an RGBA image (power-of-two sides) encoded with its mips down to 4 a
 side: DXT5 if any texel is not opaque, else DXT1; the bytes in *out (the
 caller frees), its format and mip count */
-H3_ALIGN static boolean image_encode(unsigned char *rgba, unsigned long w, unsigned long h, unsigned char **out,
-	unsigned long *out_size, unsigned short *format, unsigned short *mipmaps)
+H3_ALIGN static boolean image_encode(unsigned char *rgba, uint32_t w, uint32_t h, unsigned char **out,
+	uint32_t *out_size, unsigned short *format, unsigned short *mipmaps)
 {
 	boolean dxt5 = FALSE;
-	unsigned long i, total = 0, at = 0, mw = w, mh = h;
+	uint32_t i, total = 0, at = 0, mw = w, mh = h;
 	unsigned short levels = 0;
 	unsigned char *level = rgba;
 
@@ -3217,7 +3217,7 @@ H3_ALIGN static boolean image_encode(unsigned char *rgba, unsigned long w, unsig
 		return FALSE;
 	for (mw = w, mh = h; ; )
 	{
-		unsigned long bx, by;
+		uint32_t bx, by;
 		unsigned char *smaller;
 
 		for (by = 0; by < (mh + 3) / 4; by++)
@@ -3229,7 +3229,7 @@ H3_ALIGN static boolean image_encode(unsigned char *rgba, unsigned long w, unsig
 
 				for (t = 0; t < 16; t++)
 				{
-					unsigned long x = bx * 4 + (t & 3), y = by * 4 + (t >> 2);
+					uint32_t x = bx * 4 + (t & 3), y = by * 4 + (t >> 2);
 
 					if (x >= mw) x = mw - 1;
 					if (y >= mh) y = mh - 1;
@@ -3251,7 +3251,7 @@ H3_ALIGN static boolean image_encode(unsigned char *rgba, unsigned long w, unsig
 
 				for (k = 0; k < 4; k++)
 				{
-					unsigned long sum = level[4 * ((2 * by) * mw + 2 * bx) + k] + level[4 * ((2 * by) * mw + 2 * bx + 1) + k] +
+					uint32_t sum = level[4 * ((2 * by) * mw + 2 * bx) + k] + level[4 * ((2 * by) * mw + 2 * bx + 1) + k] +
 						level[4 * ((2 * by + 1) * mw + 2 * bx) + k] + level[4 * ((2 * by + 1) * mw + 2 * bx + 1) + k];
 
 					smaller[4 * (by * (mw / 2) + bx) + k] = (unsigned char)((sum + 2) / 4);
@@ -3268,7 +3268,7 @@ H3_ALIGN static boolean image_encode(unsigned char *rgba, unsigned long w, unsig
 	return TRUE;
 }
 
-H3_ALIGN static unsigned long morton(unsigned long x, unsigned long y);
+H3_ALIGN static uint32_t morton(uint32_t x, uint32_t y);
 H3_ALIGN static boolean menu_rule(struct build const *build, char const *setting);
 
 /* an image made A8R8G8B8 (B G R A in memory), swizzled as this engine's
@@ -3277,12 +3277,12 @@ Xbox textures are, its mips 2x2 averaged - not DXT. A sky's smooth layers
 colour a 4x4 block, and moved from the bake's exposure to the frame's they
 showed hard bands and blocky steps. On the desktop (4 bytes a texel), the
 main menu's rule (menu_rule: HALO_H3_SKY_ARGB); else image_encode's DXT */
-H3_ALIGN static boolean image_encode_argb(unsigned char *rgba, unsigned long w, unsigned long h,
-	unsigned char **out, unsigned long *out_size, unsigned short *format, unsigned short *mipmaps)
+H3_ALIGN static boolean image_encode_argb(unsigned char *rgba, uint32_t w, uint32_t h,
+	unsigned char **out, uint32_t *out_size, unsigned short *format, unsigned short *mipmaps)
 {
 	if (w >= 4 && h >= 4 && !(w & (w - 1)) && !(h & (h - 1)))
 	{
-		unsigned long total = 0, at = 0, mw, mh, x, y;
+		uint32_t total = 0, at = 0, mw, mh, x, y;
 		unsigned short levels = 0;
 		unsigned char *level = rgba;
 
@@ -3298,7 +3298,7 @@ H3_ALIGN static boolean image_encode_argb(unsigned char *rgba, unsigned long w, 
 			return FALSE;
 		for (mw = w, mh = h; ; )
 		{
-			unsigned long m = mw < mh ? mw : mh;
+			uint32_t m = mw < mh ? mw : mh;
 
 			for (y = 0; y < mh; y++)
 			{
@@ -3335,14 +3335,14 @@ H3_ALIGN static boolean image_encode_argb(unsigned char *rgba, unsigned long w, 
 		*format = 11;
 		*mipmaps = levels;
 		if (getenv("HALO_H3_SKY_DEBUG"))
-			platform_log("h3 level: a sky image %lux%lu made A8R8G8B8 (%lu bytes)", w, h, total);
+			platform_log("h3 level: a sky image %ux%u made A8R8G8B8 (%u bytes)", w, h, total);
 		return TRUE;
 	}
 	return FALSE;
 }
 
-H3_ALIGN static boolean image_encode_sky(struct build const *build, unsigned char *rgba, unsigned long w, unsigned long h,
-	unsigned char **out, unsigned long *out_size, unsigned short *format, unsigned short *mipmaps)
+H3_ALIGN static boolean image_encode_sky(struct build const *build, unsigned char *rgba, uint32_t w, uint32_t h,
+	unsigned char **out, uint32_t *out_size, unsigned short *format, unsigned short *mipmaps)
 {
 #if !defined(HALO_VITA) && !defined(HALO_GXM_NULL)
 	if (menu_rule(build, "HALO_H3_SKY_ARGB") && image_encode_argb(rgba, w, h, out, out_size, format, mipmaps))
@@ -3354,8 +3354,8 @@ H3_ALIGN static boolean image_encode_sky(struct build const *build, unsigned cha
 /* a sky layer's base kept alone (bitmap_product_base): a small smooth map drawn many times its size and multiplied
 by its details per pixel (h3_sky_maps.inc), where a block encoding's 4 x 4 texel steps show as squares - as stored,
 not encoded */
-H3_ALIGN static boolean image_encode_layer_base(struct build const *build, unsigned char *rgba, unsigned long w, unsigned long h,
-	unsigned char **out, unsigned long *out_size, unsigned short *format, unsigned short *mipmaps)
+H3_ALIGN static boolean image_encode_layer_base(struct build const *build, unsigned char *rgba, uint32_t w, uint32_t h,
+	unsigned char **out, uint32_t *out_size, unsigned short *format, unsigned short *mipmaps)
 {
 #if !defined(HALO_VITA) && !defined(HALO_GXM_NULL)
 	if (image_encode_argb(rgba, w, h, out, out_size, format, mipmaps))
@@ -3367,10 +3367,10 @@ H3_ALIGN static boolean image_encode_layer_base(struct build const *build, unsig
 /* a bitmap made here: the sky dome's gradient (4 x 64: zenith at the top,
 the horizon at the bottom, then the haze below it), DXT1, written once the
 pages are read */
-H3_ALIGN static long bitmap_generated(struct build *build, char const *path, short kind)
+H3_ALIGN static int32_t bitmap_generated(struct build *build, char const *path, short kind)
 {
 	struct bitmap *b;
-	long i;
+	int32_t i;
 
 	for (i = 0; i < build->bitmap_count; i++)
 	{
@@ -3397,28 +3397,28 @@ H3_ALIGN static long bitmap_generated(struct build *build, char const *path, sho
 	return build->bitmap_count++;
 }
 
-H3_ALIGN static long shader_texture(struct build *build, unsigned long postprocess, long template_tag, char const *name,
+H3_ALIGN static int32_t shader_texture(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name,
 	float scale[2]);
-H3_ALIGN static boolean bitmap_is_real(struct build *build, long tag);
+H3_ALIGN static boolean bitmap_is_real(struct build *build, int32_t tag);
 
 /* ---------- private code: Halo 3's water (h3_level_water) */
 
 enum { H3_MAXIMUM_WATERS = 8 };
 
 static struct h3_level_water h3_waters[H3_MAXIMUM_WATERS];
-static long h3_water_count;
+static int32_t h3_water_count;
 
 #include "h3_level_parts_state.inc"
 
 H3_ALIGN static boolean water_cube_readable(unsigned char const *image);
-H3_ALIGN static unsigned char *bitmap_bytes_now(struct build *build, long tag, unsigned char image[0x30], unsigned long *size);
+H3_ALIGN static unsigned char *bitmap_bytes_now(struct build *build, int32_t tag, unsigned char image[0x30], uint32_t *size);
 
 /* ---------- private code: Halo 3's water splashes (h3_water.h) */
 
 /* a particle property (0x20: input, range input, output modifier and its
 input bytes, the function's data at 4, its constant at 0x18) read by the
 shared Halo 3 effects reader (h3_fx_tags.c) */
-H3_ALIGN static void splash_function(struct h3_cache *cache, unsigned long at, struct h3_water_function *f)
+H3_ALIGN static void splash_function(struct h3_cache *cache, uint32_t at, struct h3_water_function *f)
 {
 	h3fxt_function_read(cache, at, &f->f);
 }
@@ -3450,10 +3450,10 @@ H3_ALIGN static char const *splash_function_text(struct h3_water_function const 
 }
 
 /* a render water ripple (rwrd) read */
-H3_ALIGN static boolean splash_ripple(struct h3_cache *cache, long tag, struct h3_water_ripple_definition *r)
+H3_ALIGN static boolean splash_ripple(struct h3_cache *cache, int32_t tag, struct h3_water_ripple_definition *r)
 {
 	struct h3_cache_tag t;
-	unsigned long a;
+	uint32_t a;
 
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || t.group_tag != 'rwrd' || !t.address)
 		return FALSE;
@@ -3496,13 +3496,13 @@ blend mode - 1 additive, 8/9 added by alpha, 6 maximum, 7 multiply-add: added;
 [6] the black point), its billboard (0x14), appearance (0x10: bit 2 random
 starting rotation) and its functions (0x9C colour, 0xBC intensity, 0xDC
 alpha, 0x100 frame index) */
-H3_ALIGN static long splash_particle(struct build *build, long prt3, struct h3_water_emitter *m)
+H3_ALIGN static int32_t splash_particle(struct build *build, int32_t prt3, struct h3_water_emitter *m)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
 	struct h3fxt_particle particle;
-	long i, bitmap = NONE;
-	unsigned long rm;
+	int32_t i, bitmap = NONE;
+	uint32_t rm;
 	short blend;
 	char const *black;
 
@@ -3530,8 +3530,8 @@ H3_ALIGN static long splash_particle(struct build *build, long prt3, struct h3_w
 	m->grey = FALSE;
 	if (bitmap != NONE && h3_cache_tag_get(cache, bitmap, &t) && t.address)
 	{
-		long images = 0;
-		unsigned long image_at;
+		int32_t images = 0;
+		uint32_t image_at;
 
 		if (h3_cache_block(cache, t.address + H3FXT_BITM_IMAGES, H3FXT_BITM_IMAGE_SIZE, &images, &image_at) && images > 0)
 		{
@@ -3542,7 +3542,7 @@ H3_ALIGN static long splash_particle(struct build *build, long prt3, struct h3_w
 	}
 	if (bitmap != NONE && h3_cache_tag_get(cache, bitmap, &t) && t.address)
 	{
-		long sequences = h3fxt_sequence_count(cache, bitmap), first;
+		int32_t sequences = h3fxt_sequence_count(cache, bitmap), first;
 		struct h3fxt_sprite sprites[H3_WATER_SPRITES];
 
 		if (sequences > 0)
@@ -3561,10 +3561,10 @@ H3_ALIGN static long splash_particle(struct build *build, long prt3, struct h3_w
 
 /* a movement's physics parameters (its movements block: 0x18 each - 0 type,
 4 parameters, 0x24 each: 0 id, 4 its property): 0 gravity scale, 1 drag */
-H3_ALIGN static void splash_movement(struct h3_cache *cache, unsigned long block, float *gravity, float *drag)
+H3_ALIGN static void splash_movement(struct h3_cache *cache, uint32_t block, float *gravity, float *drag)
 {
-	long movements = 0, parameters = 0, i, k;
-	unsigned long at, p;
+	int32_t movements = 0, parameters = 0, i, k;
+	uint32_t at, p;
 
 	if (!h3_cache_block(cache, block, 0x18, &movements, &at))
 		return;
@@ -3575,7 +3575,7 @@ H3_ALIGN static void splash_movement(struct h3_cache *cache, unsigned long block
 		for (k = 0; k < parameters; k++)
 		{
 			struct h3_water_function f;
-			long id = (long)h3_cache_read32(cache, p + 0x24 * k);
+			int32_t id = (int32_t)h3_cache_read32(cache, p + 0x24 * k);
 			float value, lo, hi;
 
 			splash_function(cache, p + 0x24 * k + 4, &f);
@@ -3620,7 +3620,7 @@ H3_ALIGN static void splash_fingerprint_function(struct h3fxt_hash *h, struct h3
 H3_ALIGN static void splash_fingerprint(int kind, struct h3_water_splash const *s, boolean set)
 {
 	struct h3fxt_hash h;
-	long e;
+	int32_t e;
 	int k;
 
 	if (!h3fxt_fingerprint_level())
@@ -3634,7 +3634,7 @@ H3_ALIGN static void splash_fingerprint(int kind, struct h3_water_splash const *
 	{
 		struct h3_water_ripple_definition const *r = &s->ripple;
 
-		h3fxt_hash_long(&h, (long)r->flags);
+		h3fxt_hash_long(&h, (int32_t)r->flags);
 		h3fxt_hash_float(&h, r->radius), h3fxt_hash_float(&h, r->amplitude), h3fxt_hash_float(&h, r->spread);
 		h3fxt_hash_float(&h, r->bias), h3fxt_hash_float(&h, r->random), h3fxt_hash_bytes(&h, r->duration, sizeof(r->duration));
 		h3fxt_hash_float(&h, r->rise), h3fxt_hash_long(&h, r->rise_function), h3fxt_hash_long(&h, r->descend_function);
@@ -3653,7 +3653,7 @@ H3_ALIGN static void splash_fingerprint(int kind, struct h3_water_splash const *
 		h3fxt_hash_long(&h, m->bitmap);
 		h3fxt_hash_long(&h, m->shape), h3fxt_hash_long(&h, m->billboard), h3fxt_hash_long(&h, m->environment);
 		h3fxt_hash_long(&h, m->sprite_count);
-		h3fxt_hash_bytes(&h, m->sprites, sizeof(m->sprites[0]) * (unsigned long)m->sprite_count);
+		h3fxt_hash_bytes(&h, m->sprites, sizeof(m->sprites[0]) * (uint32_t)m->sprite_count);
 		h3fxt_hash_long(&h, m->additive), h3fxt_hash_long(&h, m->multiply), h3fxt_hash_long(&h, m->black_point);
 		h3fxt_hash_long(&h, m->inherit_velocity), h3fxt_hash_long(&h, m->random_rotation), h3fxt_hash_long(&h, m->grey);
 		h3fxt_hash_float(&h, m->gravity), h3fxt_hash_float(&h, m->drag), h3fxt_hash_float(&h, m->delay);
@@ -3672,8 +3672,8 @@ H3_ALIGN static void splash_read(struct build *build, int kind, char const *name
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_water_splash s;
-	long tag = h3_cache_find_tag(cache, 'effe', name), events = 0, e;
-	unsigned long event_at;
+	int32_t tag = h3_cache_find_tag(cache, 'effe', name), events = 0, e;
+	uint32_t event_at;
 	struct h3_cache_tag t;
 
 	memset(&s, 0, sizeof(s));
@@ -3692,8 +3692,8 @@ H3_ALIGN static void splash_read(struct build *build, int kind, char const *name
 		return;
 	for (e = 0; e < events; e++)
 	{
-		unsigned long ev = event_at + H3FXT_EVENT_SIZE * e, parts_at, systems_at;
-		long parts = 0, systems = 0, p;
+		uint32_t ev = event_at + H3FXT_EVENT_SIZE * e, parts_at, systems_at;
+		int32_t parts = 0, systems = 0, p;
 		float delay = h3_cache_readf(cache, ev + H3FXT_EVENT_DELAY);
 
 		if (h3_cache_block(cache, ev + H3FXT_EVENT_PARTS, H3FXT_PART_SIZE, &parts, &parts_at))
@@ -3705,8 +3705,8 @@ H3_ALIGN static void splash_read(struct build *build, int kind, char const *name
 			continue;
 		for (p = 0; p < systems; p++)
 		{
-			unsigned long system = systems_at + H3FXT_SYSTEM_SIZE * p, emitters_at;
-			long emitters = 0, k, prt3 = h3_cache_reference(cache, system + H3FXT_SYSTEM_PRT3);
+			uint32_t system = systems_at + H3FXT_SYSTEM_SIZE * p, emitters_at;
+			int32_t emitters = 0, k, prt3 = h3_cache_reference(cache, system + H3FXT_SYSTEM_PRT3);
 			short environment = h3_cache_read16(cache, system + H3FXT_SYSTEM_ENVIRONMENT);
 			boolean inherit = (h3_cache_read16(cache, system + H3FXT_SYSTEM_FLAGS) & 0x40) != 0;
 
@@ -3714,7 +3714,7 @@ H3_ALIGN static void splash_read(struct build *build, int kind, char const *name
 				continue;
 			for (k = 0; k < emitters && s.emitter_count < H3_WATER_SPLASH_EMITTERS; k++)
 			{
-				unsigned long a = emitters_at + h3fxt_emitter_size(cache) * k;
+				uint32_t a = emitters_at + h3fxt_emitter_size(cache) * k;
 				struct h3_water_emitter *m = &s.emitters[s.emitter_count];
 				struct h3fxt_emitter emitter;
 
@@ -3742,15 +3742,15 @@ H3_ALIGN static void splash_read(struct build *build, int kind, char const *name
 				/* (its movement: the template's physics, then its own) */
 				m->gravity = 1.0f, m->drag = 0.0f;
 				{
-					long template_tag = emitter.physics;
+					int32_t template_tag = emitter.physics;
 					struct h3_cache_tag template_t;
 
 					if (template_tag != NONE && h3_cache_tag_get(cache, template_tag, &template_t) && template_t.address)
 						splash_movement(cache, template_t.address + 0x14, &m->gravity, &m->drag);
 					splash_movement(cache, a + h3fxt_emitter_at(H3FXT_EMITTER_MOVEMENTS), &m->gravity, &m->drag);
 				}
-				platform_log("h3 water: splash %s: %s emitter %ld shape %d env %d billboard %d%s%s%s: start %s rate %s life %s radius %s "
-					"angle %s speed %s size %s scale %s alpha %s black %s; gravity %.2f drag %.2f delay %.2f, sprite %ld (%d sprites)",
+				platform_log("h3 water: splash %s: %s emitter %d shape %d env %d billboard %d%s%s%s: start %s rate %s life %s radius %s "
+					"angle %s speed %s size %s scale %s alpha %s black %s; gravity %.2f drag %.2f delay %.2f, sprite %d (%d sprites)",
 					name, tag_short_name(h3_cache_tag_name(cache, prt3)), k, (int)m->shape, (int)environment, (int)m->billboard,
 					m->additive ? " added" : "", m->black_point ? " black-point" : "", inherit ? " inherits" : "",
 					splash_function_text(&m->start), splash_function_text(&m->rate), splash_function_text(&m->life),
@@ -3763,7 +3763,7 @@ H3_ALIGN static void splash_read(struct build *build, int kind, char const *name
 		}
 	}
 	if (s.has_ripple)
-		platform_log("h3 water: splash %s: ripple radius %.3f amplitude %.3f spread %.3f, %.2f..%.2f s, flags %lx, pendulum %.2f %.2f, "
+		platform_log("h3 water: splash %s: ripple radius %.3f amplitude %.3f spread %.3f, %.2f..%.2f s, flags %x, pendulum %.2f %.2f, "
 			"pattern %.1f..%.1f, foam %.3f/%.3f %.2f s", name, s.ripple.radius, s.ripple.amplitude, s.ripple.spread, s.ripple.duration[0],
 			s.ripple.duration[1], s.ripple.flags, s.ripple.phase_speed, s.ripple.phase_repeat, s.ripple.pattern[0], s.ripple.pattern[1],
 			s.ripple.foam_radius, s.ripple.foam_fade, s.ripple.foam_duration);
@@ -3779,11 +3779,11 @@ HALO_H3_WATER_PATTERN_CHANNEL) made 64 a side into h3_water.c */
 H3_ALIGN static void water_ripple_pattern_read(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long rasg = h3_cache_find_tag(cache, 'rasg', "globals\\rasterizer_globals"), count = 0, tag;
-	unsigned long at, size = 0, tiled, chain;
+	int32_t rasg = h3_cache_find_tag(cache, 'rasg', "globals\\rasterizer_globals"), count = 0, tag;
+	uint32_t at, size = 0, tiled, chain;
 	struct h3_cache_tag t;
 	unsigned char image[0x30], *bytes, *linear;
-	long width, height, slices, k, x, y;
+	int32_t width, height, slices, k, x, y;
 	enum { SIDE = 64 };
 	static float heights[8 * SIDE * SIDE];
 	int channel = (int)env_float("HALO_H3_WATER_PATTERN_CHANNEL", 2.0f);
@@ -3798,23 +3798,23 @@ H3_ALIGN static void water_ripple_pattern_read(struct build *build)
 	width = (unsigned short)read16(image + 4), height = (unsigned short)read16(image + 6), slices = image[8];
 	if (!bytes || read16(image + 0xC) != 11 || width < SIDE || height < SIDE || slices < 1 || slices > 8)
 	{
-		platform_log("h3 water: ripple pattern %s not read (%ldx%ld x%ld, format %d, %lu bytes)", h3_cache_tag_name(cache, tag), width, height,
+		platform_log("h3 water: ripple pattern %s not read (%dx%d x%d, format %d, %u bytes)", h3_cache_tag_name(cache, tag), width, height,
 			slices, (int)read16(image + 0xC), size);
 		free(bytes);
 		return;
 	}
-	chain = (unsigned long)width * height * 4;
-	tiled = h3_x360 ? h3x_tiled_size((unsigned long)width, (unsigned long)height, 4) : chain;
+	chain = (uint32_t)width * height * 4;
+	tiled = h3_x360 ? h3x_tiled_size((uint32_t)width, (uint32_t)height, 4) : chain;
 	linear = malloc(chain);
 	for (k = 0; linear && k < slices; k++)
 	{
-		unsigned char const *in = bytes + (unsigned long)k * tiled;
+		unsigned char const *in = bytes + (uint32_t)k * tiled;
 
-		if ((unsigned long)(k + 1) * tiled > size)
+		if ((uint32_t)(k + 1) * tiled > size)
 			break;
 		if (h3_x360)
 		{
-			if (!h3x_untile(in, tiled, linear, (unsigned long)width, (unsigned long)height, 4, 4))
+			if (!h3x_untile(in, tiled, linear, (uint32_t)width, (uint32_t)height, 4, 4))
 				break;
 		}
 		else
@@ -3824,7 +3824,7 @@ H3_ALIGN static void water_ripple_pattern_read(struct build *build)
 		{
 			for (x = 0; x < SIDE; x++)
 			{
-				long sx, sy, step = width / SIDE, n = 0;
+				int32_t sx, sy, step = width / SIDE, n = 0;
 				float sum = 0.0f;
 
 				for (sy = y * step; sy < (y + 1) * step; sy++)
@@ -3851,7 +3851,7 @@ H3_ALIGN static void water_ripple_pattern_read(struct build *build)
 				o += snprintf(line + o, sizeof(line) - o, "  |");
 				for (i = 0; i < 16; i++)
 					o += snprintf(line + o, sizeof(line) - o, "%4d", linear[((i * height / 16) * width + width / 2) * 4 + byte]);
-				platform_log("h3 water: ripple pattern slice %ld byte %d: %s", k, byte, line);
+				platform_log("h3 water: ripple pattern slice %d byte %d: %s", k, byte, line);
 			}
 		}
 		if (getenv("HALO_H3_WATER_PATTERN_DUMP"))
@@ -3859,14 +3859,14 @@ H3_ALIGN static void water_ripple_pattern_read(struct build *build)
 			char path[512];
 			FILE *f;
 
-			snprintf(path, sizeof(path), "%s-%ld.ppm", getenv("HALO_H3_WATER_PATTERN_DUMP"), k);
+			snprintf(path, sizeof(path), "%s-%d.ppm", getenv("HALO_H3_WATER_PATTERN_DUMP"), k);
 			if ((f = fopen(path, "wb")) == NULL)
 				platform_log("h3 water: %s not written", path);
 			if (f != NULL)
 			{
-				long i;
+				int32_t i;
 
-				fprintf(f, "P6\n%ld %ld\n255\n", width * 2, height);
+				fprintf(f, "P6\n%d %d\n255\n", width * 2, height);
 				for (y = 0; y < height; y++)
 				{
 					for (x = 0; x < width * 2; x++)
@@ -3887,10 +3887,10 @@ H3_ALIGN static void water_ripple_pattern_read(struct build *build)
 	if (k == slices)
 	{
 		h3_water_pattern_set(slices, SIDE, heights);
-		platform_log("h3 water: ripple pattern %s: %ld slices of %ldx%ld (channel %d)", h3_cache_tag_name(cache, tag), slices, width, height, channel);
+		platform_log("h3 water: ripple pattern %s: %d slices of %dx%d (channel %d)", h3_cache_tag_name(cache, tag), slices, width, height, channel);
 	}
 	else
-		platform_log("h3 water: ripple pattern %s: slice %ld not untiled (%lu bytes, %lu a slice)", h3_cache_tag_name(cache, tag), k, size, tiled);
+		platform_log("h3 water: ripple pattern %s: slice %d not untiled (%u bytes, %u a slice)", h3_cache_tag_name(cache, tag), k, size, tiled);
 	free(linear);
 	free(bytes);
 }
@@ -3942,10 +3942,10 @@ H3_ALIGN static void water_splashes_read(struct build *build)
 (h3_water.h: sddt 0x34 instances - 0 group, 4 flow, 0x10 angle, 0x14 planes,
 0x20 debug triangles -, every BSP's: they are in world space), into
 h3_water's list begun */
-H3_ALIGN static void water_volumes_read(struct h3_cache *cache, unsigned long scenario)
+H3_ALIGN static void water_volumes_read(struct h3_cache *cache, uint32_t scenario)
 {
-	long bsp_count = 0, b;
-	unsigned long bsps;
+	int32_t bsp_count = 0, b;
+	uint32_t bsps;
 
 	h3_water_begin();
 	{
@@ -3960,7 +3960,7 @@ H3_ALIGN static void water_volumes_read(struct h3_cache *cache, unsigned long sc
 	0.5 q 2 e 1.65 on the retail riverworld.map, Assembly's matg plugin -
 	is h3_water.c's defaults: not read here) */
 	{
-		long n = h3_cache_tag_count(cache), i;
+		int32_t n = h3_cache_tag_count(cache), i;
 
 		for (i = 0; i < n; i++)
 		{
@@ -3983,25 +3983,25 @@ H3_ALIGN static void water_volumes_read(struct h3_cache *cache, unsigned long sc
 		return;
 	for (b = 0; b < bsp_count; b++)
 	{
-		long design = h3_cache_reference(cache, bsps + 0x6C * b + 0x10);
+		int32_t design = h3_cache_reference(cache, bsps + 0x6C * b + 0x10);
 		struct h3_cache_tag t;
-		long count = 0, i;
-		unsigned long instances;
+		int32_t count = 0, i;
+		uint32_t instances;
 
 		if (design != NONE && h3_cache_tag_get(cache, design, &t) && t.group_tag == 'sddt' && t.address)
 		{
 			/* (its soft ceilings - 0x10, 0x14 each: 0 name, 4 kind, 8 triangles of 0x44: plane,
 			bounding sphere, three corners - for h3_spec_vehicles.c) */
-			void h3_soft_ceiling_add(long kind, float const values[17]);
-			long ceilings = 0, c;
-			unsigned long ceiling_block;
+			void h3_soft_ceiling_add(int32_t kind, float const values[17]);
+			int32_t ceilings = 0, c;
+			uint32_t ceiling_block;
 
 			if (h3_cache_block(cache, t.address + 0x10, 0x14, &ceilings, &ceiling_block))
 			{
 				for (c = 0; c < ceilings; c++)
 				{
-					long kind = h3_cache_read16(cache, ceiling_block + 0x14 * c + 4), triangle_count = 0, k;
-					unsigned long triangles;
+					int32_t kind = h3_cache_read16(cache, ceiling_block + 0x14 * c + 4), triangle_count = 0, k;
+					uint32_t triangles;
 
 					if (!h3_cache_block(cache, ceiling_block + 0x14 * c + 8, 0x44, &triangle_count, &triangles))
 						continue;
@@ -4024,14 +4024,14 @@ H3_ALIGN static void water_volumes_read(struct h3_cache *cache, unsigned long sc
 		}
 		for (i = 0; i < count; i++)
 		{
-			unsigned long e = instances + 0x2C * i, planes, triangles;
-			long plane_count = 0, triangle_count = 0, k;
+			uint32_t e = instances + 0x2C * i, planes, triangles;
+			int32_t plane_count = 0, triangle_count = 0, k;
 			float p[H3_WATER_MAXIMUM_PLANES][4], flow[3], lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
 
 			if (!h3_cache_block(cache, e + 0x14, 0x10, &plane_count, &planes) || plane_count < 1 ||
 				plane_count > H3_WATER_MAXIMUM_PLANES)
 			{
-				platform_log("h3 water: %s instance %ld: %ld planes: left out", h3_cache_tag_name(cache, design), i, plane_count);
+				platform_log("h3 water: %s instance %d: %d planes: left out", h3_cache_tag_name(cache, design), i, plane_count);
 				continue;
 			}
 			for (k = 0; k < plane_count; k++)
@@ -4061,17 +4061,17 @@ H3_ALIGN static void water_volumes_read(struct h3_cache *cache, unsigned long sc
 			if (!h3_water_add((float const (*)[4])p, plane_count, triangle_count > 0 ? lo : NULL, triangle_count > 0 ? hi : NULL, flow,
 				h3_cache_readf(cache, e + 0x10)))
 			{
-				platform_log("h3 water: %s instance %ld: not added (no surface plane, or the list is full)",
+				platform_log("h3 water: %s instance %d: not added (no surface plane, or the list is full)",
 					h3_cache_tag_name(cache, design), i);
 			}
 		}
 	}
 }
-H3_ALIGN static boolean bitmap_image_header(struct build *build, long tag, unsigned char image[0x30]);
+H3_ALIGN static boolean bitmap_image_header(struct build *build, int32_t tag, unsigned char image[0x30]);
 
-const struct h3_level_water *h3_level_water(long shader_tag_index)
+const struct h3_level_water *h3_level_water(int32_t shader_tag_index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3_water_count_live; i++)
 	{
@@ -4092,7 +4092,7 @@ water splashes' sprites drawn into the frame) */
 void (*halo_custom_fragment_image)(int slot, int width, int height, const unsigned char *rgba) = NULL;
 void (*halo_custom_billboards)(const float *vertices, int vertex_count, int stage, int additive, const float *parameters) = NULL;
 
-const struct h3_level_water *h3_level_water_by_index(long index)
+const struct h3_level_water *h3_level_water_by_index(int32_t index)
 {
 	return index >= 0 && index < h3_water_count_live && h3_waters_live[index].shader_tag != NONE ? &h3_waters_live[index] : NULL;
 }
@@ -4111,7 +4111,7 @@ its corners -, and the pass reads its place there. Made once a level; side 1024 
 H3_ALIGN static void h3_water_coordinates_make(void)
 {
 	float lo[2] = { 1e30f, 1e30f }, hi[2] = { -1e30f, -1e30f }, span;
-	long side, t, n;
+	int32_t side, t, n;
 
 	free(h3_water_coordinates);
 	h3_water_coordinates = NULL;
@@ -4147,12 +4147,12 @@ H3_ALIGN static void h3_water_coordinates_make(void)
 		float bx = (b[0] - h3_water_coordinates_at[0]) * h3_water_coordinates_at[2], by = (b[1] - h3_water_coordinates_at[1]) * h3_water_coordinates_at[3];
 		float cx = (c[0] - h3_water_coordinates_at[0]) * h3_water_coordinates_at[2], cy = (c[1] - h3_water_coordinates_at[1]) * h3_water_coordinates_at[3];
 		float area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-		long x0, x1, y0, y1, x, y;
+		int32_t x0, x1, y0, y1, x, y;
 
 		if (fabsf(area) < 1e-9f)
 			continue;
-		x0 = (long)floorf(fminf(ax, fminf(bx, cx))) - 1, x1 = (long)ceilf(fmaxf(ax, fmaxf(bx, cx))) + 1;
-		y0 = (long)floorf(fminf(ay, fminf(by, cy))) - 1, y1 = (long)ceilf(fmaxf(ay, fmaxf(by, cy))) + 1;
+		x0 = (int32_t)floorf(fminf(ax, fminf(bx, cx))) - 1, x1 = (int32_t)ceilf(fmaxf(ax, fmaxf(bx, cx))) + 1;
+		y0 = (int32_t)floorf(fminf(ay, fminf(by, cy))) - 1, y1 = (int32_t)ceilf(fmaxf(ay, fmaxf(by, cy))) + 1;
 		for (y = y0 < 0 ? 0 : y0; y <= y1 && y < side; y++)
 		{
 			for (x = x0 < 0 ? 0 : x0; x <= x1 && x < side; x++)
@@ -4179,13 +4179,13 @@ H3_ALIGN static void h3_water_coordinates_make(void)
 		}
 	}
 	h3_water_coordinates_side = side;
-	platform_log("h3 level: water: its maps' coordinates drawn into a map of %ld x %ld over %.0f..%.0f, %.0f..%.0f (%ld triangles)", side, side,
+	platform_log("h3 level: water: its maps' coordinates drawn into a map of %d x %d over %.0f..%.0f, %.0f..%.0f (%d triangles)", side, side,
 		lo[0], hi[0], lo[1], hi[1], h3_water_corner_count / 3);
 }
 
 /* (rasterizer_xbox_water.c) the map of the water's colour and shape map coordinates (RGBA, side a side) and where it lies
 (x0, y0, x scale, y scale); NULL none */
-unsigned char const *h3_level_water_coordinate_map(long *side, float at[4])
+unsigned char const *h3_level_water_coordinate_map(int32_t *side, float at[4])
 {
 	if (!h3_water_coordinates || !h3_water_coordinates_side)
 		return NULL;
@@ -4194,7 +4194,7 @@ unsigned char const *h3_level_water_coordinate_map(long *side, float at[4])
 	return h3_water_coordinates;
 }
 
-boolean h3_level_water_pass_values(long index, float time, int has_base_map, float u[24][4], long maps[2])
+boolean h3_level_water_pass_values(int32_t index, float time, int has_base_map, float u[24][4], int32_t maps[2])
 {
 	const struct h3_level_water *w = h3_level_water_by_index(index);
 	static float pass = -1.0f, reflection, cube_gamma, cube_mips, slope_scale, light, debug, fresnel_power;
@@ -4266,7 +4266,7 @@ boolean h3_level_water_pass_values(long index, float time, int has_base_map, flo
 	{
 		static float const views[5] = { 0.0f, 4.0f, 5.0f, 3.0f, 8.0f };
 
-		u[18][3] = views[(long)(time / 3.0f) % 5];
+		u[18][3] = views[(int32_t)(time / 3.0f) % 5];
 	}
 	else
 		u[18][3] = debug;
@@ -4317,12 +4317,12 @@ boolean h3_level_water_pass_values(long index, float time, int has_base_map, flo
 
 /* a bitmap's first image and its required page's bytes, read now (the
 caller's to free); NULL if they cannot be */
-H3_ALIGN static unsigned char *bitmap_bytes_now(struct build *build, long tag, unsigned char image[0x30], unsigned long *size)
+H3_ALIGN static unsigned char *bitmap_bytes_now(struct build *build, int32_t tag, unsigned char image[0x30], uint32_t *size)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
-	long count, resources_count;
-	unsigned long images, resources;
+	int32_t count, resources_count;
+	uint32_t images, resources;
 	struct h3_resource r;
 	struct h3_page_request request;
 	char why[160];
@@ -4331,7 +4331,7 @@ H3_ALIGN static unsigned char *bitmap_bytes_now(struct build *build, long tag, u
 		!h3_cache_block(cache, t.address + 0x60, 0x30, &count, &images) || count < 1 ||
 		!h3_cache_read(cache, images, 0x30, image) ||
 		!h3_cache_block(cache, t.address + 0x8C, 8, &resources_count, &resources) || resources_count < 1 ||
-		!h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
+		!h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
 	{
 		return NULL;
 	}
@@ -4364,12 +4364,12 @@ H3_ALIGN static unsigned char *bitmap_bytes_now(struct build *build, long tag, u
 
 /* (tests, HALO_H3_BITMAP_PAGES=folder: a bitmap's first image header and each of its resource's two pages as
 they are in the map, written there as NAME.header / NAME.page0 / NAME.page1) */
-H3_ALIGN static void bitmap_pages_dump(struct build *build, long tag, char const *name)
+H3_ALIGN static void bitmap_pages_dump(struct build *build, int32_t tag, char const *name)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
-	long count, resources_count, k;
-	unsigned long images, resources;
+	int32_t count, resources_count, k;
+	uint32_t images, resources;
 	unsigned char image[0x30];
 	struct h3_resource r;
 	char file[256], why[160];
@@ -4378,7 +4378,7 @@ H3_ALIGN static void bitmap_pages_dump(struct build *build, long tag, char const
 	if (!getenv("HALO_H3_BITMAP_PAGES") || tag == NONE || !h3_cache_tag_get(cache, tag, &t) || t.group_tag != 'bitm' ||
 		!h3_cache_block(cache, t.address + 0x60, 0x30, &count, &images) || count < 1 || !h3_cache_read(cache, images, 0x30, image) ||
 		!h3_cache_block(cache, t.address + 0x8C, 8, &resources_count, &resources) || resources_count < 1 ||
-		!h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
+		!h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
 	{
 		return;
 	}
@@ -4388,10 +4388,10 @@ H3_ALIGN static void bitmap_pages_dump(struct build *build, long tag, char const
 		fwrite(image, 1, 0x30, f);
 		fclose(f);
 	}
-	platform_log("h3 level: bitmap pages %s: images %ld, resource words %lu %lu %lu %lu %lu %lu, pages (%ld +%lu %lu) (%ld +%lu %lu)", name, count,
-		(unsigned long)h3_resource_read32(&r, 0), (unsigned long)h3_resource_read32(&r, 4), (unsigned long)h3_resource_read32(&r, 8),
-		(unsigned long)h3_resource_read32(&r, 0xC), (unsigned long)h3_resource_read32(&r, 0x10), (unsigned long)h3_resource_read32(&r, 0x14),
-		(long)r.page[0], (unsigned long)r.offset[0], (unsigned long)r.size[0], (long)r.page[1], (unsigned long)r.offset[1], (unsigned long)r.size[1]);
+	platform_log("h3 level: bitmap pages %s: images %d, resource words %u %u %u %u %u %u, pages (%d +%u %u) (%d +%u %u)", name, count,
+		(uint32_t)h3_resource_read32(&r, 0), (uint32_t)h3_resource_read32(&r, 4), (uint32_t)h3_resource_read32(&r, 8),
+		(uint32_t)h3_resource_read32(&r, 0xC), (uint32_t)h3_resource_read32(&r, 0x10), (uint32_t)h3_resource_read32(&r, 0x14),
+		(int32_t)r.page[0], (uint32_t)r.offset[0], (uint32_t)r.size[0], (int32_t)r.page[1], (uint32_t)r.offset[1], (uint32_t)r.size[1]);
 	for (k = 0; k < 2; k++)
 	{
 		struct h3_page_request request;
@@ -4406,7 +4406,7 @@ H3_ALIGN static void bitmap_pages_dump(struct build *build, long tag, char const
 			free(request.out);
 			continue;
 		}
-		snprintf(file, sizeof(file), "%s/%s.page%ld", getenv("HALO_H3_BITMAP_PAGES"), name, k);
+		snprintf(file, sizeof(file), "%s/%s.page%d", getenv("HALO_H3_BITMAP_PAGES"), name, k);
 		if ((f = fopen(file, "wb")) != NULL)
 		{
 			fwrite(request.out, 1, request.size, f);
@@ -4420,13 +4420,13 @@ H3_ALIGN static void bitmap_pages_dump(struct build *build, long tag, char const
 /* a terrain's composite base map: its blend map and overlay read and kept,
 its materials' textures (the overlay's detail maps, or their own base maps)
 as grey details; NONE if it has no blend map */
-H3_ALIGN static long bitmap_composite(struct build *build, unsigned long postprocess, long template_tag, char const *name)
+H3_ALIGN static int32_t bitmap_composite(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name)
 {
-	long base[4], detail[4], blend, i, count = 0, first_base = NONE;
+	int32_t base[4], detail[4], blend, i, count = 0, first_base = NONE;
 	float base_scale[4][2], detail_scale[4][2], blend_scale[2];
 	boolean overlay = TRUE;
 	struct bitmap *b;
-	long index;
+	int32_t index;
 
 	blend = shader_texture(build, postprocess, template_tag, "blend_map", blend_scale);
 	for (i = 0; i < 4; i++)
@@ -4451,7 +4451,7 @@ H3_ALIGN static long bitmap_composite(struct build *build, unsigned long postpro
 	if (count < 2)
 		overlay = FALSE;
 	if (getenv("HALO_H3_DEBUG"))
-		platform_log("h3 level: terrain %s: blend %ld, %ld materials: %ld %ld %ld %ld overlay %d", name, blend, count, base[0],
+		platform_log("h3 level: terrain %s: blend %d, %d materials: %d %d %d %d overlay %d", name, blend, count, base[0],
 			base[1], base[2], base[3], (int)overlay);
 	if (blend == NONE || count < 1)
 		return NONE;
@@ -4460,7 +4460,7 @@ H3_ALIGN static long bitmap_composite(struct build *build, unsigned long postpro
 	hills, its distant cliff map alone at 10 and two grey defaults, came out
 	of the composite one flat grey slab) */
 	{
-		long real = 0;
+		int32_t real = 0;
 
 		for (i = 0; i < 4; i++)
 			real += base[i] != NONE && bitmap_is_real(build, base[i]);
@@ -4484,14 +4484,14 @@ H3_ALIGN static long bitmap_composite(struct build *build, unsigned long postpro
 		b->detail_sources[i] = NONE;
 	/* (the sources: bitmap_for_mode may move the bitmaps: indices only) */
 	{
-		long sources[6], details[4];
+		int32_t sources[6], details[4];
 		float scales[4];
 
 		sources[0] = overlay ? bitmap_for_mode(build, first_base, 2) : NONE;
 		sources[1] = bitmap_for_mode(build, blend, 2);
 		for (i = 0; i < 4; i++)
 		{
-			long texture = base[i] != NONE ? (overlay ? detail[i] : base[i]) : NONE;
+			int32_t texture = base[i] != NONE ? (overlay ? detail[i] : base[i]) : NONE;
 
 			scales[i] = base[i] != NONE ? (overlay ? detail_scale[i][0] : base_scale[i][0]) : 1.0f;
 			sources[2 + i] = texture != NONE && bitmap_is_real(build, texture) ? bitmap_for_mode(build, texture, 1) : NONE;
@@ -4525,12 +4525,12 @@ H3_ALIGN static long bitmap_composite(struct build *build, unsigned long postpro
 
 /* a render method's texture named name: its address modes byte (the texture entry's 0x12: low nibble u, high nibble v -
 0 wrap, 1 clamp, 2 mirror); 0 (wrap) when it has none */
-H3_ALIGN static unsigned char shader_texture_address(struct build *build, unsigned long postprocess, long template_tag, char const *name)
+H3_ALIGN static unsigned char shader_texture_address(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag template_info;
-	long name_count, texture_count, i;
-	unsigned long names, textures;
+	int32_t name_count, texture_count, i;
+	uint32_t names, textures;
 
 	if (h3_odst || !h3_cache_tag_get(cache, template_tag, &template_info) ||
 		!h3_cache_block(cache, template_info.address + 0x6C, 4, &name_count, &names) ||
@@ -4552,13 +4552,13 @@ H3_ALIGN static unsigned char shader_texture_address(struct build *build, unsign
 
 /* a render method's postprocess texture named name: its bitmap tag (NONE)
 and its transform's scale */
-H3_ALIGN static long shader_texture(struct build *build, unsigned long postprocess, long template_tag, char const *name,
+H3_ALIGN static int32_t shader_texture(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name,
 	float scale[2])
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag template_info;
-	long name_count, texture_count, constant_count, i;
-	unsigned long names, textures, constants;
+	int32_t name_count, texture_count, constant_count, i;
+	uint32_t names, textures, constants;
 
 	scale[0] = scale[1] = 1.0f;
 	if (!h3_cache_tag_get(cache, template_tag, &template_info) ||
@@ -4578,8 +4578,8 @@ H3_ALIGN static long shader_texture(struct build *build, unsigned long postproce
 			if (!texture)
 				return NONE;
 			if (getenv("HALO_H3_TEXTURE_ENTRY_LOG"))
-				platform_log("h3 entry: %s bytes 10..17: %02x %02x %02x %02x %02x %02x %02x %02x (constants %ld)", name, texture[0x10], texture[0x11],
-					texture[0x12], texture[0x13], texture[0x14], texture[0x15], texture[0x16], texture[0x17], (long)constant_count);
+				platform_log("h3 entry: %s bytes 10..17: %02x %02x %02x %02x %02x %02x %02x %02x (constants %d)", name, texture[0x10], texture[0x11],
+					texture[0x12], texture[0x13], texture[0x14], texture[0x15], texture[0x16], texture[0x17], (int32_t)constant_count);
 			if (transform >= 0 && transform < constant_count)
 			{
 				scale[0] = h3_cache_readf(cache, constants + 0x10 * transform);
@@ -4601,13 +4601,13 @@ H3_ALIGN static long shader_texture(struct build *build, unsigned long postproce
 /* a render method's float parameter named name (its template's parameters
 at 0x48, its float constants one each in that order - a texture's its
 transform - when there are as many; FALSE when not) */
-H3_ALIGN static boolean shader_constant(struct build *build, unsigned long postprocess, long template_tag, char const *name,
+H3_ALIGN static boolean shader_constant(struct build *build, uint32_t postprocess, int32_t template_tag, char const *name,
 	float value[4])
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag template_info;
-	long name_count, constant_count, i;
-	unsigned long names, constants;
+	int32_t name_count, constant_count, i;
+	uint32_t names, constants;
 
 	if (!h3_cache_tag_get(cache, template_tag, &template_info) ||
 		!h3_cache_block(cache, template_info.address + 0x48, 4, &name_count, &names) ||
@@ -4635,13 +4635,13 @@ postprocess's functions at 0x5C, 0x24 each - the kind at 0, the function's
 bytes at 0x10: its type at 0, its range at 4 and 8 -, routed to parameters
 by the table at 0x50: the function its third byte, the parameter its last);
 FALSE when none drives it. kind: the function's kind wanted, -1 any */
-H3_ALIGN static boolean shader_animated_most(struct build *build, unsigned long postprocess, long template_tag, char const *wanted,
-	long kind_wanted, float *most)
+H3_ALIGN static boolean shader_animated_most(struct build *build, uint32_t postprocess, int32_t template_tag, char const *wanted,
+	int32_t kind_wanted, float *most)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag template_info;
-	long name_count, function_count, route_count, i;
-	unsigned long names, functions, routes;
+	int32_t name_count, function_count, route_count, i;
+	uint32_t names, functions, routes;
 	boolean found = FALSE;
 
 	if (!h3_cache_tag_get(cache, template_tag, &template_info) ||
@@ -4654,8 +4654,8 @@ H3_ALIGN static boolean shader_animated_most(struct build *build, unsigned long 
 	for (i = 0; i < function_count; i++)
 	{
 		unsigned char e[0x24], d[0x20];
-		unsigned long size = 0, at = 0;
-		long r, parameter = NONE;
+		uint32_t size = 0, at = 0;
+		int32_t r, parameter = NONE;
 
 		if (!h3_cache_read(cache, functions + 0x24 * i, sizeof(e), e) ||
 			!h3_cache_data(cache, functions + 0x24 * i + 0x10, &size, &at) || size < 0xC || !h3_cache_read(cache, at, 0xC, d))
@@ -4674,15 +4674,15 @@ H3_ALIGN static boolean shader_animated_most(struct build *build, unsigned long 
 		{
 			continue;
 		}
-		if (kind_wanted >= 0 && (long)read32(e) != kind_wanted)
+		if (kind_wanted >= 0 && (int32_t)read32(e) != kind_wanted)
 			continue;
 		{
 			/* (the function's bytes are as the 360 stores them: big-endian) */
-			union { unsigned long u; float f; } lo, hi;
+			union { uint32_t u; float f; } lo, hi;
 			float a, b, m;
 
-			lo.u = (unsigned long)d[4] << 24 | (unsigned long)d[5] << 16 | (unsigned long)d[6] << 8 | d[7];
-			hi.u = (unsigned long)d[8] << 24 | (unsigned long)d[9] << 16 | (unsigned long)d[10] << 8 | d[11];
+			lo.u = (uint32_t)d[4] << 24 | (uint32_t)d[5] << 16 | (uint32_t)d[6] << 8 | d[7];
+			hi.u = (uint32_t)d[8] << 24 | (uint32_t)d[9] << 16 | (uint32_t)d[10] << 8 | d[11];
 			a = fabsf(lo.f);
 			b = fabsf(hi.f);
 			m = a > b ? a : b;
@@ -4715,7 +4715,7 @@ struct h3_menu_curve
 static struct h3_menu_flash
 {
 	char path[128];
-	unsigned long w, h;
+	uint32_t w, h;
 	unsigned char *source;       /* (w x h texels: the illumination map's red, green, blue) */
 	float colour[3][3];          /* (a channel's colour times the intensity's constant and the scale) */
 	float alpha[3], intensity;   /* (the constants, where no function drives them) */
@@ -4740,7 +4740,7 @@ static struct h3_menu_flash
 	} wave[4];                   /* (channels a, b, c; the intensity) */
 	boolean waves;
 } h3_menu_flashes[H3_MENU_FLASHES];
-static long h3_menu_flash_count;
+static int32_t h3_menu_flash_count;
 
 /* the main menu's player's armour maps (bitmap_change_color's, the custom games lobby's Spartan's
 and Elite's): each one's texels kept as they are before the dye - the base times its detail and
@@ -4751,11 +4751,11 @@ enum { H3_MENU_ARMORS = 40 };
 static struct h3_menu_armor
 {
 	char path[128];
-	unsigned long w, h;
+	uint32_t w, h;
 	unsigned char *source;       /* (w x h texels, 5 bytes each: r g b, primary, secondary) */
 	boolean argb;
 } h3_menu_armors[H3_MENU_ARMORS];
-static long h3_menu_armor_count;
+static int32_t h3_menu_armor_count;
 
 H3_ALIGN static float h3_menu_curve_at(struct h3_menu_curve const *c, float seconds, float constant)
 {
@@ -4779,13 +4779,13 @@ H3_ALIGN static float h3_menu_curve_at(struct h3_menu_curve const *c, float seco
 
 /* a render method's parameter's function, a curve of lines over a period (shader_animated_most's
 walk): FALSE when none drives it or it is not such a curve */
-H3_ALIGN static boolean shader_function_curve(struct build *build, unsigned long postprocess, long template_tag, char const *wanted,
+H3_ALIGN static boolean shader_function_curve(struct build *build, uint32_t postprocess, int32_t template_tag, char const *wanted,
 	struct h3_menu_curve *curve)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag template_info;
-	long name_count, function_count, route_count, i;
-	unsigned long names, functions, routes;
+	int32_t name_count, function_count, route_count, i;
+	uint32_t names, functions, routes;
 
 	memset(curve, 0, sizeof(*curve));
 	if (!h3_cache_tag_get(cache, template_tag, &template_info) ||
@@ -4798,8 +4798,8 @@ H3_ALIGN static boolean shader_function_curve(struct build *build, unsigned long
 	for (i = 0; i < function_count; i++)
 	{
 		unsigned char e[0x24], d[0x24 + 16 * H3_MENU_CURVE_PIECES];
-		unsigned long size = 0, at = 0, pieces;
-		long r, parameter = NONE;
+		uint32_t size = 0, at = 0, pieces;
+		int32_t r, parameter = NONE;
 		short k;
 
 		if (!h3_cache_read(cache, functions + 0x24 * i, sizeof(e), e) ||
@@ -4820,14 +4820,14 @@ H3_ALIGN static boolean shader_function_curve(struct build *build, unsigned long
 		{
 			continue;
 		}
-		pieces = (unsigned long)d[0x20] << 24 | (unsigned long)d[0x21] << 16 | (unsigned long)d[0x22] << 8 | d[0x23];
+		pieces = (uint32_t)d[0x20] << 24 | (uint32_t)d[0x21] << 16 | (uint32_t)d[0x22] << 8 | d[0x23];
 		if (d[0] != 8 || pieces < 1 || pieces > H3_MENU_CURVE_PIECES || 0x24 + 16 * pieces > size)
 		{
-			platform_log("h3 level: %s's function is not a curve of lines (type %d, %lu pieces): held", wanted, (int)d[0], pieces);
+			platform_log("h3 level: %s's function is not a curve of lines (type %d, %u pieces): held", wanted, (int)d[0], pieces);
 			continue;
 		}
-#define H3_BE_FLOAT(p, out) do { union { unsigned long u; float f; } v_; v_.u = (unsigned long)(p)[0] << 24 | (unsigned long)(p)[1] << 16 | \
-	(unsigned long)(p)[2] << 8 | (p)[3]; (out) = v_.f; } while (0)
+#define H3_BE_FLOAT(p, out) do { union { uint32_t u; float f; } v_; v_.u = (uint32_t)(p)[0] << 24 | (uint32_t)(p)[1] << 16 | \
+	(uint32_t)(p)[2] << 8 | (p)[3]; (out) = v_.f; } while (0)
 		H3_BE_FLOAT(d + 4, curve->low);
 		H3_BE_FLOAT(d + 8, curve->high);
 		curve->period = readf(e + 0xC);
@@ -4855,13 +4855,13 @@ H3_ALIGN static boolean shader_function_curve(struct build *build, unsigned long
 /* a render method's parameter's function of a kind (0 a value, 1 a colour, 5 / 6 a translation along
 x / y ...; -1 any): its period and its first bytes, big-endian as the 360 stores them
 (shader_animated_most's walk) */
-H3_ALIGN static boolean shader_function_bytes(struct build *build, unsigned long postprocess, long template_tag, char const *wanted,
-	long kind_wanted, float *period, unsigned char *bytes, unsigned long room, unsigned long *got)
+H3_ALIGN static boolean shader_function_bytes(struct build *build, uint32_t postprocess, int32_t template_tag, char const *wanted,
+	int32_t kind_wanted, float *period, unsigned char *bytes, uint32_t room, uint32_t *got)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag template_info;
-	long name_count, function_count, route_count, i;
-	unsigned long names, functions, routes;
+	int32_t name_count, function_count, route_count, i;
+	uint32_t names, functions, routes;
 
 	if (!h3_cache_tag_get(cache, template_tag, &template_info) ||
 		!h3_cache_block(cache, template_info.address + 0x48, 4, &name_count, &names) ||
@@ -4873,8 +4873,8 @@ H3_ALIGN static boolean shader_function_bytes(struct build *build, unsigned long
 	for (i = 0; i < function_count; i++)
 	{
 		unsigned char e[0x24];
-		unsigned long size = 0, at = 0;
-		long r, parameter = NONE;
+		uint32_t size = 0, at = 0;
+		int32_t r, parameter = NONE;
 
 		if (!h3_cache_read(cache, functions + 0x24 * i, sizeof(e), e) || !h3_cache_data(cache, functions + 0x24 * i + 0x10, &size, &at) || size < 0x20)
 			continue;
@@ -4890,7 +4890,7 @@ H3_ALIGN static boolean shader_function_bytes(struct build *build, unsigned long
 		{
 			continue;
 		}
-		if (kind_wanted >= 0 && (long)read32(e) != kind_wanted)
+		if (kind_wanted >= 0 && (int32_t)read32(e) != kind_wanted)
 			continue;
 		if (size > room)
 			size = room;
@@ -4909,11 +4909,11 @@ function's floats came out near 0 or huge: animated texture offsets (Construct's
 waves and object-driven curves did not move or jumped off */
 H3_ALIGN static float be_float(unsigned char const *p)
 {
-	union { unsigned long u; float f; } v;
+	union { uint32_t u; float f; } v;
 
 	if (!h3_x360)
 		return readf(p);
-	v.u = (unsigned long)p[0] << 24 | (unsigned long)p[1] << 16 | (unsigned long)p[2] << 8 | p[3];
+	v.u = (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
 	return v.f;
 }
 
@@ -4923,13 +4923,13 @@ that value is input: kind 0 a value (between its range's ends at 4 and 8), 1 a c
 colours at 4, A R G B a byte each, as the float constants hold them: not squared). The curve: its pieces' count at
 0x20, a piece 16 bytes from 0x24 - its kind at 0 (4 a line, else its offset held), the end of its span, the line's
 slope and offset. FALSE when no such function drives it, or its input is not the one named */
-H3_ALIGN static boolean shader_object_function_at(struct build *build, unsigned long postprocess, long template_tag, char const *wanted,
-	long kind, char const *input_name, float input, float value[4])
+H3_ALIGN static boolean shader_object_function_at(struct build *build, uint32_t postprocess, int32_t template_tag, char const *wanted,
+	int32_t kind, char const *input_name, float input, float value[4])
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag template_info;
-	long name_count, function_count, route_count, i;
-	unsigned long names, functions, routes;
+	int32_t name_count, function_count, route_count, i;
+	uint32_t names, functions, routes;
 
 	if (!h3_cache_tag_get(cache, template_tag, &template_info) ||
 		!h3_cache_block(cache, template_info.address + 0x48, 4, &name_count, &names) ||
@@ -4941,12 +4941,12 @@ H3_ALIGN static boolean shader_object_function_at(struct build *build, unsigned 
 	for (i = 0; i < function_count; i++)
 	{
 		unsigned char e[0x24], d[0x24 + 16 * 8];
-		unsigned long size = 0, at = 0, pieces, k;
-		long r, parameter = NONE;
+		uint32_t size = 0, at = 0, pieces, k;
+		int32_t r, parameter = NONE;
 		float v = 0.0f;
 		char const *input_string;
 
-		if (!h3_cache_read(cache, functions + 0x24 * i, sizeof(e), e) || (long)read32(e) != kind ||
+		if (!h3_cache_read(cache, functions + 0x24 * i, sizeof(e), e) || (int32_t)read32(e) != kind ||
 			!h3_cache_data(cache, functions + 0x24 * i + 0x10, &size, &at) || size < 0x34)
 		{
 			continue;
@@ -4970,7 +4970,7 @@ H3_ALIGN static boolean shader_object_function_at(struct build *build, unsigned 
 			size = sizeof(d);
 		if (!h3_cache_read(cache, at, size, d) || d[0] != 8)
 			continue;
-		pieces = (unsigned long)d[0x20] << 24 | (unsigned long)d[0x21] << 16 | (unsigned long)d[0x22] << 8 | d[0x23];
+		pieces = (uint32_t)d[0x20] << 24 | (uint32_t)d[0x21] << 16 | (uint32_t)d[0x22] << 8 | d[0x23];
 		if (pieces < 1 || pieces > 8 || 0x24 + 16 * pieces > size)
 			continue;
 		for (k = 0; k < pieces; k++)
@@ -5022,11 +5022,11 @@ H3_ALIGN static boolean shader_object_function_at(struct build *build, unsigned 
 -, its colours' count at 2 and the colours at 4 (A R G B a byte each; two colours are the first
 and the last, three the first, second and last), or a value's range at 4 and 8; then at 0x20 the
 periodic function, at 0x24 its frequency, phase, least and most) */
-H3_ALIGN static boolean shader_function_wave(struct build *build, unsigned long postprocess, long template_tag, char const *wanted, long kind,
+H3_ALIGN static boolean shader_function_wave(struct build *build, uint32_t postprocess, int32_t template_tag, char const *wanted, int32_t kind,
 	struct h3_menu_wave *wave)
 {
 	unsigned char d[0x40];
-	unsigned long got = 0;
+	uint32_t got = 0;
 	float period = 0.0f;
 	int j, c;
 
@@ -5113,7 +5113,7 @@ H3_ALIGN static boolean sky_dome_name(char const *name)
 
 /* a render method template's option in a category (its name's numbers:
 shader_templates\_A_B_C..., A the albedo's, B the bump mapping's ...); -1 */
-H3_ALIGN static int template_option(struct build *build, long template_tag, int category)
+H3_ALIGN static int template_option(struct build *build, int32_t template_tag, int category)
 {
 	char const *name = tag_short_name(h3_cache_tag_name(build->cache, template_tag));
 	int i;
@@ -5131,7 +5131,7 @@ H3_ALIGN static int template_option(struct build *build, long template_tag, int 
 	return -1;
 }
 
-H3_ALIGN static boolean bitmap_is_real(struct build *build, long tag);
+H3_ALIGN static boolean bitmap_is_real(struct build *build, int32_t tag);
 
 /* the light an opaque material's environment map gives back, as a
 share of the light that falls on it: this engine draws no environment map
@@ -5145,7 +5145,7 @@ env_tint_color (their mean), times the light (bitmap_tables adds it in
 linear light; by the texel's alpha where the specular mask is the base's
 alpha: returned negative). Not for materials without an environment map.
 HALO_H3_ENV_AS_LIGHT: its scale (0: none, as before) */
-H3_ALIGN static boolean menu_cube_light(struct build *build, long tag, float light[3]);
+H3_ALIGN static boolean menu_cube_light(struct build *build, int32_t tag, float light[3]);
 
 /* Halo 3's team colours (the multiplayer globals'), read with the level: h3_level.h */
 float h3_level_team_colours[8][3];
@@ -5165,10 +5165,10 @@ that texture. The texture is not read here, and at the constants alone the crate
 A STAND-IN: such a material is drawn by its diffuse light alone - no highlight, no area or environment share.
 The retail maps' materials name the default grey there and say not to use it (use_material_texture 0): unchanged.
 HALO_H3_MATERIAL_TEXTURE_SPECULAR=1: the constants alone, as before */
-H3_ALIGN static boolean material_texture_unread(struct build *build, unsigned long postprocess, long template_tag)
+H3_ALIGN static boolean material_texture_unread(struct build *build, uint32_t postprocess, int32_t template_tag)
 {
 	float scale[2] = { 1.0f, 1.0f }, use[4];
-	long tag;
+	int32_t tag;
 	char const *name;
 
 	if (env_float("HALO_H3_MATERIAL_TEXTURE_SPECULAR", 0.0f) != 0.0f)
@@ -5184,7 +5184,7 @@ H3_ALIGN static boolean material_texture_unread(struct build *build, unsigned lo
 	return TRUE;
 }
 
-H3_ALIGN static float material_area_share(struct build *build, unsigned long postprocess, long template_tag, float rgb[3])
+H3_ALIGN static float material_area_share(struct build *build, uint32_t postprocess, int32_t template_tag, float rgb[3])
 {
 	float scale = env_float("HALO_H3_AREA_SPECULAR", 1.0f), coefficient[4], area[4], tint[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, share;
 	int model = template_option(build, template_tag, 4), k;
@@ -5204,7 +5204,7 @@ H3_ALIGN static float material_area_share(struct build *build, unsigned long pos
 }
 
 /* the last material_env_share's static cube drawn as a reflection: its tag (NONE none), brightness and tint */
-static long material_env_reflection_tag = NONE;
+static int32_t material_env_reflection_tag = NONE;
 static float material_env_reflection[4];
 
 /* Halo 3's environment mapping per_pixel: a STATIC cube (Epitaph's Forerunner panels:
@@ -5222,7 +5222,7 @@ H3_ALIGN static boolean material_env_reflection_wanted(struct build *build, int 
 	return env == 1 && (model == 1 || model == 2) && !build->menu_level && env_float("HALO_H3_ENV_REFLECTION", 0.0f) > 0.0f;
 }
 
-H3_ALIGN static float material_env_share(struct build *build, unsigned long postprocess, long template_tag)
+H3_ALIGN static float material_env_share(struct build *build, uint32_t postprocess, int32_t template_tag)
 {
 	float scale = env_float("HALO_H3_ENV_AS_LIGHT", 1.0f), coefficient[4], contribution[4], tint[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, share;
 	int env = template_option(build, template_tag, 5), model = template_option(build, template_tag, 4);
@@ -5246,19 +5246,19 @@ H3_ALIGN static float material_env_share(struct build *build, unsigned long post
 	if (getenv("HALO_H3_ENV_LOG") && atoi(getenv("HALO_H3_ENV_LOG")) == 2)
 	{
 		struct h3_cache_tag template_info;
-		long name_count, constant_count, i;
-		unsigned long names, constants;
+		int32_t name_count, constant_count, i;
+		uint32_t names, constants;
 
 		if (h3_cache_tag_get(build->cache, template_tag, &template_info) && h3_cache_block(build->cache, template_info.address + 0x48, 4, &name_count, &names) &&
 			h3_cache_block(build->cache, postprocess + 0x1C, 0x10, &constant_count, &constants) && constant_count == name_count)
 		{
 			for (i = 0; i < name_count; i++)
-				platform_log("h3 constant: pp %08lx %s: %s = %.3f %.3f %.3f %.3f", postprocess, tag_short_name(h3_cache_tag_name(build->cache, template_tag)),
+				platform_log("h3 constant: pp %08x %s: %s = %.3f %.3f %.3f %.3f", postprocess, tag_short_name(h3_cache_tag_name(build->cache, template_tag)),
 					h3_cache_string(build->cache, h3_cache_read32(build->cache, names + 4 * i)), h3_cache_readf(build->cache, constants + 0x10 * i),
 					h3_cache_readf(build->cache, constants + 0x10 * i + 4), h3_cache_readf(build->cache, constants + 0x10 * i + 8),
 					h3_cache_readf(build->cache, constants + 0x10 * i + 12));
 		}
-		platform_log("h3 constant: pp %08lx area share %.3f", postprocess, area_share);
+		platform_log("h3 constant: pp %08x area share %.3f", postprocess, area_share);
 	}
 
 	/* (a level's single lobe phong material as well: Sandtrap's copper strips and Forerunner trims are nearly black
@@ -5324,7 +5324,7 @@ H3_ALIGN static float material_env_share(struct build *build, unsigned long post
 			menu_cube_light(build, h3_cache_find_tag(build->cache, 'bitm', getenv("HALO_H3_ENV_CUBE_STATS")), light);
 		}
 		float face[4] = { -1, -1, -1, -1 }, grazing[4] = { -1, -1, -1, -1 }, diffuse[4] = { -1 }, roughness[4] = { -1 }, area[4] = { -1 }, analytical[4] = { -1 }, cube_scale[2];
-		long cube = shader_texture(build, postprocess, template_tag, "environment_map", cube_scale);
+		int32_t cube = shader_texture(build, postprocess, template_tag, "environment_map", cube_scale);
 
 		shader_constant(build, postprocess, template_tag, model == 2 ? "normal_specular_tint" : "specular_tint", face);
 		shader_constant(build, postprocess, template_tag, model == 2 ? "glancing_specular_tint" : "fresnel_color", grazing);
@@ -5332,7 +5332,7 @@ H3_ALIGN static float material_env_share(struct build *build, unsigned long post
 		shader_constant(build, postprocess, template_tag, model == 2 ? "env_roughness_scale" : "roughness", roughness);
 		shader_constant(build, postprocess, template_tag, "area_specular_contribution", area);
 		shader_constant(build, postprocess, template_tag, "analytical_specular_contribution", analytical);
-		platform_log("h3 env: %s pp %08lx model %d env %d mask %d: coefficient %.3f env contribution %.3f env tint %.2f %.2f %.2f, tint %.2f %.2f %.2f / %.2f %.2f %.2f, diffuse %.2f, rough %.2f, area %.2f, analytical %.2f, cube %s; share %.3f + area %.3f",
+		platform_log("h3 env: %s pp %08x model %d env %d mask %d: coefficient %.3f env contribution %.3f env tint %.2f %.2f %.2f, tint %.2f %.2f %.2f / %.2f %.2f %.2f, diffuse %.2f, rough %.2f, area %.2f, analytical %.2f, cube %s; share %.3f + area %.3f",
 			tag_short_name(h3_cache_tag_name(build->cache, template_tag)), postprocess, model, env, template_option(build, template_tag, 3), coefficient[0], contribution[0],
 			tint[0], tint[1], tint[2], face[0], face[1], face[2], grazing[0], grazing[1], grazing[2], diffuse[0], roughness[0], area[0], analytical[0],
 			cube != NONE ? h3_cache_tag_name(build->cache, cube) : "-", share, area_share);
@@ -5341,7 +5341,7 @@ H3_ALIGN static float material_env_share(struct build *build, unsigned long post
 	if (material_env_reflection_wanted(build, env, model))
 	{
 		float cube_scale[2];
-		long cube_tag = shader_texture(build, postprocess, template_tag, "environment_map", cube_scale);
+		int32_t cube_tag = shader_texture(build, postprocess, template_tag, "environment_map", cube_scale);
 		unsigned char image[0x30];
 
 		if (cube_tag != NONE && bitmap_image_header(build, cube_tag, image) && water_cube_readable(image))
@@ -5404,31 +5404,31 @@ H3_ALIGN static float material_env_share(struct build *build, unsigned long post
 	return template_option(build, template_tag, 3) == 1 ? -share : share;
 }
 
-H3_ALIGN static unsigned char *bitmap_bytes_now(struct build *build, long tag, unsigned char image[0x30], unsigned long *size);
+H3_ALIGN static unsigned char *bitmap_bytes_now(struct build *build, int32_t tag, unsigned char image[0x30], uint32_t *size);
 H3_ALIGN static boolean water_cube_readable(unsigned char const *image);
 
 /* a cube map's light toward the horizon: the mean of its four side faces' top levels (linear: its
 colours squared, as this engine draws a map), read as the water's cube is (bitmap_water_cube_write: six face
 chains). FALSE when it is not read. HALO_H3_MENU_CUBE_PPM=1: each face written, cube-NAME-N.ppm, in the data folder */
-H3_ALIGN static boolean menu_cube_light(struct build *build, long tag, float light[3])
+H3_ALIGN static boolean menu_cube_light(struct build *build, int32_t tag, float light[3])
 {
 	unsigned char image[0x30];
-	unsigned long size = 0, chain = 0, n;
+	uint32_t size = 0, chain = 0, n;
 	unsigned char *bytes = tag != NONE ? bitmap_bytes_now(build, tag, image, &size) : NULL;
-	unsigned long side = bytes ? (unsigned short)read16(image + 4) : 0;
+	uint32_t side = bytes ? (unsigned short)read16(image + 4) : 0;
 	unsigned short format = bytes ? (unsigned short)read16(image + 0xC) : 0;
-	long levels = bytes ? 1 + image[0x14] : 0, k;
+	int32_t levels = bytes ? 1 + image[0x14] : 0, k;
 	unsigned char *rgba = side ? malloc(side * side * 4) : NULL, *linear = NULL;
-	unsigned long tile = 0, top = 0;
+	uint32_t tile = 0, top = 0;
 	double sum[3] = { 0.0, 0.0, 0.0 };
-	long counted = 0;
+	int32_t counted = 0;
 	int face;
 
 	for (k = 0; k < levels; k++)
 		chain += mip_bytes(format, side >> k, side >> k);
 	if (!bytes || !rgba || !water_cube_readable(image) || size < 6 * chain)
 	{
-		platform_log("h3 level: cube %s: not read (%lu bytes of %lu, format %d, side %lu, %ld levels)", h3_cache_tag_name(build->cache, tag),
+		platform_log("h3 level: cube %s: not read (%u bytes of %u, format %d, side %u, %d levels)", h3_cache_tag_name(build->cache, tag),
 			size, 6 * chain, (int)format, side, levels);
 		free(bytes);
 		free(rgba);
@@ -5438,8 +5438,8 @@ H3_ALIGN static boolean menu_cube_light(struct build *build, long tag, float lig
 	tiles - bitmap_water_cube_write's reading) */
 	if (h3_x360 && env_float("HALO_H3_X360_CUBE", 1.0f) != 0.0f)
 	{
-		unsigned long unit = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1, block = mip_bytes(format, unit, unit);
-		unsigned long across = (side + unit - 1) / unit;
+		uint32_t unit = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1, block = mip_bytes(format, unit, unit);
+		uint32_t across = (side + unit - 1) / unit;
 
 		tile = h3x_tiled_size(across, across, block);
 		top = mip_bytes(format, side, side);
@@ -5451,16 +5451,16 @@ H3_ALIGN static boolean menu_cube_light(struct build *build, long tag, float lig
 
 		if (linear)
 		{
-			unsigned long unit = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1, block = mip_bytes(format, unit, unit);
-			unsigned long across = (side + unit - 1) / unit, have = size - (unsigned long)face * tile;
+			uint32_t unit = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1, block = mip_bytes(format, unit, unit);
+			uint32_t across = (side + unit - 1) / unit, have = size - (uint32_t)face * tile;
 
-			if (!h3x_untile(bytes + (unsigned long)face * tile, have < tile ? have : tile, linear, across, across, block, block == 4 && unit == 1 ? 4 : 2) ||
+			if (!h3x_untile(bytes + (uint32_t)face * tile, have < tile ? have : tile, linear, across, across, block, block == 4 && unit == 1 ? 4 : 2) ||
 				!image_decode(format, side, side, linear, top, rgba))
 			{
 				continue;
 			}
 		}
-		else if (!image_decode(format, side, side, bytes + (unsigned long)face * chain, chain, rgba))
+		else if (!image_decode(format, side, side, bytes + (uint32_t)face * chain, chain, rgba))
 			continue;
 		for (n = 0; n < side * side; n++)
 			for (k = 0; k < 3; k++)
@@ -5475,7 +5475,7 @@ H3_ALIGN static boolean menu_cube_light(struct build *build, long tag, float lig
 				low = rgba[4 * n + 3] < low ? rgba[4 * n + 3] : low;
 				high = rgba[4 * n + 3] > high ? rgba[4 * n + 3] : high;
 			}
-			platform_log("h3 level: cube %s face %d: light %.3f %.3f %.3f, alpha %.0f (%d..%d), format %d side %lu", tag_short_name(h3_cache_tag_name(build->cache, tag)), face,
+			platform_log("h3 level: cube %s face %d: light %.3f %.3f %.3f, alpha %.0f (%d..%d), format %d side %u", tag_short_name(h3_cache_tag_name(build->cache, tag)), face,
 				face_sum[0] / (side * side), face_sum[1] / (side * side), face_sum[2] / (side * side), alpha / (side * side), (int)low, (int)high,
 				(int)format, side);
 		}
@@ -5487,7 +5487,7 @@ H3_ALIGN static boolean menu_cube_light(struct build *build, long tag, float lig
 			snprintf(file, sizeof(file), "cube-%s-%d.ppm", tag_short_name(h3_cache_tag_name(build->cache, tag)), face);
 			if ((f = fopen(file, "wb")) != NULL)
 			{
-				fprintf(f, "P6 %lu %lu 255\n", side, side);
+				fprintf(f, "P6 %u %u 255\n", side, side);
 				for (n = 0; n < side * side; n++)
 					fwrite(rgba + 4 * n, 1, 3, f);
 				fclose(f);
@@ -5523,10 +5523,10 @@ detail x detail 2 x 4.59 squared; 9's alpha the base's black point) */
 /* a sky layer's product of its base map alone (h3_sky_maps.inc): the base as the product's rule takes it, its alpha
 kept. The layer's other maps are not in it - each is drawn with it by its own transform, sampler and animation.
 One a layer: the make tells its record what it found of the base's alpha */
-H3_ALIGN static long bitmap_product_base(struct build *build, int option, long base_tag, long record)
+H3_ALIGN static int32_t bitmap_product_base(struct build *build, int option, int32_t base_tag, int32_t record)
 {
 	struct bitmap *b;
-	long index, source;
+	int32_t index, source;
 	int i;
 
 	if (getenv("HALO_H3_NO_PRODUCT") || base_tag == NONE || record == NONE)
@@ -5561,15 +5561,15 @@ H3_ALIGN static long bitmap_product_base(struct build *build, int option, long b
 	b->product_tint[0] = b->product_tint[1] = b->product_tint[2] = 1.0f;
 	b->needs_alpha = TRUE;
 	build->bitmaps[source].needs_alpha = TRUE;
-	snprintf(b->path, sizeof(b->path), "h3\\bitmaps\\%s base %ld", tag_short_name(h3_cache_tag_name(build->cache, base_tag)), record);
+	snprintf(b->path, sizeof(b->path), "h3\\bitmaps\\%s base %d", tag_short_name(h3_cache_tag_name(build->cache, base_tag)), record);
 	return index;
 }
 
-H3_ALIGN static long bitmap_product(struct build *build, int option, long base_tag, float const *base_scale, long detail_tag,
-	float const *detail_scale, long detail2_tag, float const *detail2_scale)
+H3_ALIGN static int32_t bitmap_product(struct build *build, int option, int32_t base_tag, float const *base_scale, int32_t detail_tag,
+	float const *detail_scale, int32_t detail2_tag, float const *detail2_scale)
 {
 	struct bitmap *b;
-	long index, sources[3];
+	int32_t index, sources[3];
 	int i;
 
 	if (option == 101 || option == 102 || option == 103 || option == 104 || option == 107)
@@ -5652,12 +5652,12 @@ H3_ALIGN static long bitmap_product(struct build *build, int option, long base_t
 how near the two noise maps are to each other there, the nearer the thinner the colour's band - a moment of it, still:
 the maps slide over each other in Halo 3. NONE when a map cannot be had. HALO_H3_PLASMA_BANDS=0: none made, each colour
 over its thinness instead, the bands' mean guessed */
-H3_ALIGN static long bitmap_plasma(struct build *build, unsigned long postprocess, long template_tag, long shape, float const *shape_scale)
+H3_ALIGN static int32_t bitmap_plasma(struct build *build, uint32_t postprocess, int32_t template_tag, int32_t shape, float const *shape_scale)
 {
 	static char const *const colours[3] = { "color_medium", "color_wide", "color_sharp" };
 	static char const *const thinness[3] = { "thinness_medium", "thinness_wide", "thinness_sharp" };
 	float scale_a[2] = { 1.0f, 1.0f }, scale_b[2] = { 1.0f, 1.0f }, intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-	long a, b, product;
+	int32_t a, b, product;
 	int j, c;
 
 	if (env_float("HALO_H3_PLASMA_BANDS", 1.0f) == 0.0f)
@@ -5692,12 +5692,12 @@ The colours: HALO_H3_PLAYER_COLOR and HALO_H3_PLAYER_COLOR2 (RRGGBB; steel 5E6A7
 3's default, both - this engine's profile holds no Halo 3 colours: a STAND-IN), times
 HALO_H3_MENU_ARMOR (3: a STAND-IN for the armour's specular and environment light, which this
 engine's opaque shader does not draw - at 1 the Spartans were near black against the reference) */
-H3_ALIGN static long bitmap_change_color(struct build *build, long base_tag, long change_tag, long detail_tag, float detail_u, float detail_v,
+H3_ALIGN static int32_t bitmap_change_color(struct build *build, int32_t base_tag, int32_t change_tag, int32_t detail_tag, float detail_u, float detail_v,
 	float diffuse)
 {
 	struct bitmap *b;
-	long index, sources[3];
-	unsigned long colours[2];
+	int32_t index, sources[3];
+	uint32_t colours[2];
 	int i, k;
 
 	if (getenv("HALO_H3_NO_PRODUCT"))
@@ -5769,7 +5769,7 @@ H3_ALIGN static long bitmap_change_color(struct build *build, long base_tag, lon
 	/* (the player's: its texels kept for another dye. HALO_H3_MENU_ARMOR_LIVE=0: not kept) */
 	if (!character_colours_set && env_float("HALO_H3_MENU_ARMOR_LIVE", 1.0f) != 0.0f && !menu_pixel_light())
 	{
-		long slot;
+		int32_t slot;
 
 		for (slot = 0; slot < h3_menu_armor_count && strcmp(h3_menu_armors[slot].path, b->path); slot++)
 			;
@@ -5800,14 +5800,14 @@ from the value at 4 to the one at 8; the parameter each drives the last
 byte of its entry in the table at 0x50), its wave slope array as a sheet
 and its environment cube. The water's index + 1; 0 if it cannot be drawn so
 (no slope array or cube read: the level's water as before) */
-H3_ALIGN static short water_gather(struct build *build, struct shader *s, unsigned long postprocess, long template_tag)
+H3_ALIGN static short water_gather(struct build *build, struct shader *s, uint32_t postprocess, int32_t template_tag)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_level_water *w;
 	struct h3_cache_tag template_info;
 	float v[4], unused[2];
-	long slope_tag, cube_tag, function_count = 0, route_count = 0, name_count = 0, i;
-	unsigned long functions = 0, routes = 0, names = 0;
+	int32_t slope_tag, cube_tag, function_count = 0, route_count = 0, name_count = 0, i;
+	uint32_t functions = 0, routes = 0, names = 0;
 	char path[256];
 
 	if (h3_water_count >= H3_MAXIMUM_WATERS || env_float("HALO_H3_WATER", 1.0f) == 0.0f)
@@ -5901,8 +5901,8 @@ H3_ALIGN static short water_gather(struct build *build, struct shader *s, unsign
 		for (i = 0; i < function_count; i++)
 		{
 			unsigned char e[0x24], d[0x20];
-			unsigned long size = 0, at = 0;
-			long kind, r, parameter = NONE;
+			uint32_t size = 0, at = 0;
+			int32_t kind, r, parameter = NONE;
 			float period, span, rate;
 			char const *name;
 
@@ -5918,7 +5918,7 @@ H3_ALIGN static short water_gather(struct build *build, struct shader *s, unsign
 				if (h3_cache_read(cache, routes + 4 * r, 4, route) && route[2] == i)
 					parameter = route[3];
 			}
-			kind = (long)read32(e);
+			kind = (int32_t)read32(e);
 			period = readf(e + 0xC);
 			/* (an Xbox 360 map's function bytes are left as the 360 stores them - its range's two floats big-endian,
 			its first byte 2 or 8 where MCC's is 0, the same range - h3_x360.c turns the tag's fields, not a function's
@@ -5945,7 +5945,7 @@ H3_ALIGN static short water_gather(struct build *build, struct shader *s, unsign
 			else if ((kind == 5 || kind == 6) && !strcmp(name, "foam_texture_detail"))
 				w->foam_detail_scroll[kind - 5] = rate;
 			else
-				platform_log("h3 level: water: animated %s (kind %ld, %.2f s) not followed", name, kind, period);
+				platform_log("h3 level: water: animated %s (kind %d, %.2f s) not followed", name, kind, period);
 		}
 	}
 	/* its maps: the slope sheet and the environment cube made here, the foam
@@ -5968,20 +5968,20 @@ H3_ALIGN static short water_gather(struct build *build, struct shader *s, unsign
 	if (getenv("HALO_H3_WATER_DEBUG"))
 	{
 		unsigned char image[0x30];
-		unsigned long size = 0;
-		long shape = shader_texture(build, postprocess, template_tag, "global_shape_texture", unused);
+		uint32_t size = 0;
+		int32_t shape = shader_texture(build, postprocess, template_tag, "global_shape_texture", unused);
 		unsigned char *bytes = bitmap_bytes_now(build, shape, image, &size);
 
 		if (bytes)
 		{
-			unsigned long sw = (unsigned short)read16(image + 4) / 2, sh = (unsigned short)read16(image + 6) / 2;
+			uint32_t sw = (unsigned short)read16(image + 4) / 2, sh = (unsigned short)read16(image + 6) / 2;
 			unsigned char *rgba = malloc(sw * sh * 4);
 
 			if (rgba && image_decode((unsigned short)read16(image + 0xC), sw, sh, bytes, size, rgba))
 			{
-				unsigned long gx, gy;
+				uint32_t gx, gy;
 
-				platform_log("h3 level: water: shape map %lux%lu (its second level), red x10 on a grid of 8 across, 16 down:", sw, sh);
+				platform_log("h3 level: water: shape map %ux%u (its second level), red x10 on a grid of 8 across, 16 down:", sw, sh);
 				for (gy = 0; gy < 16; gy++)
 				{
 					char line[128];
@@ -6021,7 +6021,7 @@ H3_ALIGN static short water_gather(struct build *build, struct shader *s, unsign
 }
 
 /* a bitmap not one of Halo 3's stand-ins (default_*, color_* ...) */
-H3_ALIGN static boolean bitmap_is_real(struct build *build, long tag)
+H3_ALIGN static boolean bitmap_is_real(struct build *build, int32_t tag)
 {
 	char const *name = tag != NONE ? tag_short_name(h3_cache_tag_name(build->cache, tag)) : "";
 
@@ -6029,25 +6029,25 @@ H3_ALIGN static boolean bitmap_is_real(struct build *build, long tag)
 		strcmp(name, "white") && strcmp(name, "black");
 }
 
-static short shader_index(struct build *build, long tag);
+static short shader_index(struct build *build, int32_t tag);
 
-H3_ALIGN static short shader_for(struct build *build, long tag)
+H3_ALIGN static short shader_for(struct build *build, int32_t tag)
 {
 	short index = shader_index(build, tag);
 
 	return index != NONE && build->shaders[index].rendered ? index : NONE;
 }
 
-H3_ALIGN static short shader_index(struct build *build, long tag)
+H3_ALIGN static short shader_index(struct build *build, int32_t tag)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
 	struct shader *s;
-	long i, count, template_tag = NONE, base_tag = NONE, detail_tag = NONE, detail2_tag = NONE;
+	int32_t i, count, template_tag = NONE, base_tag = NONE, detail_tag = NONE, detail2_tag = NONE;
 	boolean plain_water = FALSE, flat_colour = FALSE;
-	unsigned long postprocess;
+	uint32_t postprocess;
 	float base_scale[2] = { 1.0f, 1.0f }, detail_scale[2] = { 1.0f, 1.0f }, detail2_scale[2] = { 1.0f, 1.0f };
-	long blend_mode = 0;
+	int32_t blend_mode = 0;
 	char const *name;
 
 	if (tag == NONE)
@@ -6084,8 +6084,8 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 		h3_cache_block(cache, t.address + 0x28, 0x8C, &count, &postprocess) && count > 0)
 	{
 		struct h3_cache_tag tt;
-		long n, j, f;
-		unsigned long block;
+		int32_t n, j, f;
+		uint32_t block;
 
 		fprintf(stderr, "h3 dump: %s template %s\n", name, h3_cache_tag_name(cache, h3_cache_reference(cache, postprocess)));
 		if (h3_cache_tag_get(cache, h3_cache_reference(cache, postprocess), &tt))
@@ -6094,7 +6094,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 			{
 				if (!h3_cache_block(cache, tt.address + f, 4, &n, &block) || n <= 0 || n > 64)
 					continue;
-				fprintf(stderr, "h3 dump:  template +%lx:", f);
+				fprintf(stderr, "h3 dump:  template +%x:", f);
 				for (j = 0; j < n; j++)
 					fprintf(stderr, " %s", h3_cache_string(cache, h3_cache_read32(cache, block + 4 * j)));
 				fprintf(stderr, "\n");
@@ -6103,7 +6103,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 		if (h3_cache_block(cache, postprocess + 0x1C, 0x10, &n, &block))
 		{
 			for (j = 0; j < n; j++)
-				fprintf(stderr, "h3 dump:  constant %ld: %.3f %.3f %.3f %.3f\n", j, h3_cache_readf(cache, block + 16 * j),
+				fprintf(stderr, "h3 dump:  constant %d: %.3f %.3f %.3f %.3f\n", j, h3_cache_readf(cache, block + 16 * j),
 					h3_cache_readf(cache, block + 16 * j + 4), h3_cache_readf(cache, block + 16 * j + 8), h3_cache_readf(cache, block + 16 * j + 12));
 		}
 	}
@@ -6113,8 +6113,8 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 		if (getenv("HALO_H3_SHADER_DEBUG") && strstr(h3_cache_tag_name(cache, tag), getenv("HALO_H3_SHADER_DEBUG")))
 		{
 			struct h3_cache_tag ti;
-			long nc = 0, cc = 0, tn = 0, tc = 0, q;
-			unsigned long names = 0, constants = 0, tnames = 0, textures = 0;
+			int32_t nc = 0, cc = 0, tn = 0, tc = 0, q;
+			uint32_t names = 0, constants = 0, tnames = 0, textures = 0;
 
 			platform_log("h3 shader: %s template %s", h3_cache_tag_name(cache, tag), h3_cache_tag_name(cache, template_tag));
 			if (h3_cache_tag_get(cache, template_tag, &ti) && h3_cache_block(cache, ti.address + 0x48, 4, &nc, &names) &&
@@ -6135,14 +6135,14 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 				}
 			}
 		}
-		blend_mode = (long)h3_cache_read32(cache, postprocess + 0x68);
+		blend_mode = (int32_t)h3_cache_read32(cache, postprocess + 0x68);
 		if (t.group_tag == 'rmtr' && !getenv("HALO_H3_NO_TERRAIN"))
 		{
 			/* terrain: its materials (up to four, a blend map's channels each)
 			made one base map (bitmap_composite_write), this engine's blended
 			environment shader: the two most used materials' textures its
 			details, the base map's alpha choosing between them */
-			long composite = bitmap_composite(build, postprocess, template_tag, name);
+			int32_t composite = bitmap_composite(build, postprocess, template_tag, name);
 
 			if (composite != NONE)
 			{
@@ -6150,7 +6150,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 
 				for (i = 0; i < 4 && !getenv("HALO_H3_NO_BUMP"); i++)
 				{
-					long bump_tag = shader_texture(build, postprocess, template_tag, bump_names[i], s->terrain_bump_scales[i]);
+					int32_t bump_tag = shader_texture(build, postprocess, template_tag, bump_names[i], s->terrain_bump_scales[i]);
 
 					s = &build->shaders[build->shader_count];
 					if (bump_tag != NONE && bitmap_is_real(build, bump_tag))
@@ -6165,7 +6165,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 				s = &build->shaders[build->shader_count];
 				snprintf(s->path, sizeof(s->path), "h3\\shaders\\%s", name);
 				if (getenv("HALO_H3_SHADER_AUDIT"))
-					platform_log("h3 audit: rmtr %s terrain blend %ld %s", tag_short_name(h3_cache_tag_name(cache, template_tag)), blend_mode,
+					platform_log("h3 audit: rmtr %s terrain blend %d %s", tag_short_name(h3_cache_tag_name(cache, template_tag)), blend_mode,
 						h3_cache_tag_name(cache, tag));
 				build->shader_count++;
 				return (short)(build->shader_count - 1);
@@ -6183,7 +6183,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 			/* water (its waves, colour and reflection Halo 3's shaders' own):
 			the level's sky's ocean's base map (an rmsh named water, beside the
 			sky), else its foam - scrolled, blended (below) */
-			long ocean = NONE;
+			int32_t ocean = NONE;
 
 			for (i = 0; i < h3_cache_tag_count(cache) && ocean == NONE; i++)
 			{
@@ -6194,13 +6194,13 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 				if (length > 6 && !strcmp(other + length - 6, "\\water") && h3_cache_tag_get(cache, i, &o) &&
 					o.group_tag == 'rmsh')
 				{
-					unsigned long ocean_postprocess;
-					long ocean_count;
+					uint32_t ocean_postprocess;
+					int32_t ocean_count;
 
 					if (h3_cache_block(cache, o.address + 0x28, 0x8C, &ocean_count, &ocean_postprocess) && ocean_count > 0)
 					{
 						float unused[2];
-						long bump = shader_texture(build, ocean_postprocess, h3_cache_reference(cache, ocean_postprocess), "bump_map", unused);
+						int32_t bump = shader_texture(build, ocean_postprocess, h3_cache_reference(cache, ocean_postprocess), "bump_map", unused);
 
 						ocean = shader_texture(build, ocean_postprocess, h3_cache_reference(cache, ocean_postprocess), "base_map", base_scale);
 						if (bump != NONE && !getenv("HALO_H3_WATER_SCHI"))
@@ -6225,12 +6225,12 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 			/* (the desktop: Halo 3's own water pass - its colour texture the
 			base map, where it has one) */
 			{
-				long before_ripple = s->ripple, before_reflection = s->reflection;
+				int32_t before_ripple = s->ripple, before_reflection = s->reflection;
 
 				s->h3_water = water_gather(build, s, postprocess, template_tag);
 				if (s->h3_water)
 				{
-					long colour = shader_texture(build, postprocess, template_tag, "watercolor_texture", base_scale);
+					int32_t colour = shader_texture(build, postprocess, template_tag, "watercolor_texture", base_scale);
 
 					if (colour != NONE)
 						base_tag = colour;
@@ -6275,7 +6275,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 			{
 				float unused[2];
 
-				long alpha_tag = shader_texture(build, postprocess, template_tag, "alpha_test_map", unused);
+				int32_t alpha_tag = shader_texture(build, postprocess, template_tag, "alpha_test_map", unused);
 
 				/* (the main menu: the custom games lobby's banner, flag_cloth_new, tests a map of its own
 				(alpha_test_map), not its base's alpha - this engine tests the base's, whose alpha keeps the emblem's
@@ -6292,7 +6292,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 			if ((t.group_tag == 'rmsh' || t.group_tag == 'rmtr') && !getenv("HALO_H3_NO_BUMP"))
 			{
 				float bump_scale[2];
-				long bump_tag = shader_texture(build, postprocess, template_tag, t.group_tag == 'rmtr' ? "bump_map_m_0" : "bump_map", bump_scale);
+				int32_t bump_tag = shader_texture(build, postprocess, template_tag, t.group_tag == 'rmtr' ? "bump_map_m_0" : "bump_map", bump_scale);
 
 				if (bump_tag != NONE && bitmap_is_real(build, bump_tag))
 				{
@@ -6318,7 +6318,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 					{
 						float v = tint[c] * k;
 
-						s->specular_color |= (unsigned long)(v > 1.0f ? 255.0f : v < 0.0f ? 0.0f : v * 255.0f + 0.5f) << (16 - 8 * c);
+						s->specular_color |= (uint32_t)(v > 1.0f ? 255.0f : v < 0.0f ? 0.0f : v * 255.0f + 0.5f) << (16 - 8 * c);
 					}
 					s->lightmap_type = _h2_lightmap_type_default;
 					if (shader_constant(build, postprocess, template_tag, "normal_specular_power", power))
@@ -6402,8 +6402,8 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 	if (t.group_tag == 'rmhg' && getenv("HALO_H3_DEBUG") && h3_cache_block(cache, t.address + 0x28, 0x8C, &count, &postprocess) && count > 0)
 	{
 		float unused[2], albedo[4] = { 0, 0, 0, 0 }, color[4] = { 0, 0, 0, 0 }, intensity[4] = { 0, 0, 0, 0 };
-		long illum = shader_texture(build, postprocess, template_tag, "self_illum_map", unused);
-		long overlay = shader_texture(build, postprocess, template_tag, "overlay_map", unused);
+		int32_t illum = shader_texture(build, postprocess, template_tag, "self_illum_map", unused);
+		int32_t overlay = shader_texture(build, postprocess, template_tag, "overlay_map", unused);
 
 		shader_constant(build, postprocess, template_tag, "albedo_color", albedo);
 		shader_constant(build, postprocess, template_tag, "self_illum_color", color);
@@ -6423,8 +6423,8 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 	{
 		float illum_scale[2] = { 1.0f, 1.0f }, illum_detail_scale[2] = { 1.0f, 1.0f }, colour[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 		float intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, albedo[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		long illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
-		long illum_detail_tag = shader_texture(build, postprocess, template_tag, "self_illum_detail_map", illum_detail_scale);
+		int32_t illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
+		int32_t illum_detail_tag = shader_texture(build, postprocess, template_tag, "self_illum_detail_map", illum_detail_scale);
 		int option = template_option(build, template_tag, 1) == 5 && bitmap_is_real(build, illum_detail_tag) ? 100 : 101;
 
 		shader_constant(build, postprocess, template_tag, "albedo_color", albedo);
@@ -6440,7 +6440,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 		}
 		if (illum_tag != NONE && bitmap_is_real(build, illum_tag) && albedo[0] + albedo[1] + albedo[2] < 0.05f)
 		{
-			long product = bitmap_product(build, option, illum_tag, illum_scale, illum_detail_tag, illum_detail_scale, NONE, NULL);
+			int32_t product = bitmap_product(build, option, illum_tag, illum_scale, illum_detail_tag, illum_detail_scale, NONE, NULL);
 
 			s = &build->shaders[build->shader_count];
 			if (product != NONE)
@@ -6485,8 +6485,8 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 		float illum_scale[2] = { 1.0f, 1.0f }, colour[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 		float contrast[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, layers[4] = { 4.0f, 0, 0, 0 }, edge[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 		float centre[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
-		long product = illum_tag != NONE && bitmap_is_real(build, illum_tag) ?
+		int32_t illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
+		int32_t product = illum_tag != NONE && bitmap_is_real(build, illum_tag) ?
 			bitmap_product(build, 102, illum_tag, illum_scale, NONE, illum_scale, NONE, NULL) : NONE;
 
 		if (product != NONE)
@@ -6549,8 +6549,8 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 	{
 		static char const *const colours[3] = { "color_medium", "color_wide", "color_sharp" };
 		float mask_scale[2] = { 1.0f, 1.0f }, intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, colour[3][4];
-		long mask = shader_texture(build, postprocess, template_tag, "alpha_mask_map", mask_scale);
-		long product = NONE;
+		int32_t mask = shader_texture(build, postprocess, template_tag, "alpha_mask_map", mask_scale);
+		int32_t product = NONE;
 		boolean driven;
 		int j, c;
 
@@ -6619,7 +6619,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 		float power[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 		float unused[2], colour[4] = { 0.0f, 0.0f, 0.0f, 0.0f }, k = 0.0f;
 		float strength[4] = { 0.0f, 0.0f, 0.0f, 0.0f }, centre[4] = { 0.0f, 0.0f, 0.0f, 0.0f }, edge[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		long illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", unused);
+		int32_t illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", unused);
 		boolean faded = FALSE;
 
 		shader_constant(build, postprocess, template_tag, "self_illum_intensity", strength);
@@ -6640,7 +6640,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 			shader_constant(build, postprocess, template_tag, "self_illum_color", colour) && colour[0] + colour[1] + colour[2] > 0.05f)
 		{
 			char path[64];
-			long glow;
+			int32_t glow;
 			int c;
 
 			snprintf(path, sizeof(path), "h3\\bitmaps\\glow %02x%02x%02x", (int)(colour[0] * 255.0f) & 0xFF, (int)(colour[1] * 255.0f) & 0xFF,
@@ -6686,9 +6686,9 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 		h3_cache_block(cache, t.address + 0x28, 0x8C, &count, &postprocess) && count > 0 && env_float("HALO_H3_MIST_LIGHT", 0.25f) > 0.0f)
 	{
 		float overlay_scale[2] = { 1.0f, 1.0f }, mask_scale[2] = { 1.0f, 1.0f }, albedo[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long overlay_tag = shader_texture(build, postprocess, template_tag, "overlay_map", overlay_scale);
-		long mask_tag = shader_texture(build, postprocess, template_tag, "alpha_mask_map", mask_scale);
-		long product = bitmap_is_real(build, overlay_tag) && bitmap_is_real(build, mask_tag) ?
+		int32_t overlay_tag = shader_texture(build, postprocess, template_tag, "overlay_map", overlay_scale);
+		int32_t mask_tag = shader_texture(build, postprocess, template_tag, "alpha_mask_map", mask_scale);
+		int32_t product = bitmap_is_real(build, overlay_tag) && bitmap_is_real(build, mask_tag) ?
 			bitmap_product(build, 100, mask_tag, mask_scale, overlay_tag, overlay_scale, NONE, NULL) : NONE;
 
 		if (product != NONE)
@@ -6720,8 +6720,8 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 		h3_cache_block(cache, t.address + 0x28, 0x8C, &count, &postprocess) && count > 0)
 	{
 		float illum_scale[2] = { 1.0f, 1.0f }, channel[3][4], intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
-		long product = illum_tag != NONE && bitmap_is_real(build, illum_tag) ?
+		int32_t illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
+		int32_t product = illum_tag != NONE && bitmap_is_real(build, illum_tag) ?
 			bitmap_product(build, 103, illum_tag, illum_scale, NONE, illum_scale, NONE, NULL) : NONE;
 		static char const *const names[3] = { "channel_a", "channel_b", "channel_c" };
 		int j, c;
@@ -6764,7 +6764,7 @@ H3_ALIGN static short shader_index(struct build *build, long tag)
 				struct h3_menu_flash *flash;
 				boolean any = FALSE;
 				char flash_path[128];
-				long slot;
+				int32_t slot;
 
 				snprintf(flash_path, sizeof(flash_path), "h3\\bitmaps\\%s flash", name);
 				for (slot = 0; slot < h3_menu_flash_count && strcmp(h3_menu_flashes[slot].path, flash_path); slot++)
@@ -6825,13 +6825,13 @@ flash_done:
 	{
 		float illum_scale[2] = { 1.0f, 1.0f }, illum_detail_scale[2] = { 1.0f, 1.0f }, colour[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 		float intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
-		long illum_detail_tag = shader_texture(build, postprocess, template_tag, "self_illum_detail_map", illum_detail_scale);
+		int32_t illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
+		int32_t illum_detail_tag = shader_texture(build, postprocess, template_tag, "self_illum_detail_map", illum_detail_scale);
 
 		if (illum_tag != NONE && bitmap_is_real(build, illum_tag))
 		{
 			int option = bitmap_is_real(build, illum_detail_tag) ? 100 : 101, c;
-			long product = bitmap_product(build, option, illum_tag, illum_scale, illum_detail_tag, illum_detail_scale, NONE, NULL);
+			int32_t product = bitmap_product(build, option, illum_tag, illum_scale, illum_detail_tag, illum_detail_scale, NONE, NULL);
 
 			s = &build->shaders[build->shader_count];
 			if (product != NONE)
@@ -6870,7 +6870,7 @@ flash_done:
 		int illum = template_option(build, template_tag, 6), c;
 		float map_scale[2] = { 1.0f, 1.0f }, detail_scale[2] = { 1.0f, 1.0f }, tint[3] = { 0.0f, 0.0f, 0.0f };
 		float intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long map = NONE, detail = NONE;
+		int32_t map = NONE, detail = NONE;
 
 		shader_constant(build, postprocess, template_tag, "self_illum_intensity", intensity);
 		if (illum == 1 || illum == 5)
@@ -6906,7 +6906,7 @@ flash_done:
 		if (map != NONE && bitmap_is_real(build, map) && tint[0] + tint[1] + tint[2] > 0.01f)
 		{
 			int option = illum == 5 && bitmap_is_real(build, detail) ? 100 : 101;
-			long product = illum == 3 ? bitmap_plasma(build, postprocess, template_tag, map, map_scale) : NONE;
+			int32_t product = illum == 3 ? bitmap_plasma(build, postprocess, template_tag, map, map_scale) : NONE;
 
 			if (product == NONE)
 				product = bitmap_product(build, option, map, map_scale, detail, detail_scale, NONE, NULL);
@@ -6941,7 +6941,7 @@ flash_done:
 		static char const *const colours[3] = { "color_medium", "color_wide", "color_sharp" };
 		static char const *const thinness[3] = { "thinness_medium", "thinness_wide", "thinness_sharp" };
 		float map_scale[2] = { 1.0f, 1.0f }, tint[3], intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, albedo[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long map = shader_texture(build, postprocess, template_tag, "base_map", map_scale), product;
+		int32_t map = shader_texture(build, postprocess, template_tag, "base_map", map_scale), product;
 		int j, c;
 
 		shader_constant(build, postprocess, template_tag, "self_illum_intensity", intensity);
@@ -6992,16 +6992,16 @@ flash_done:
 	{
 		float illum_scale[2] = { 1.0f, 1.0f }, illum_detail_scale[2] = { 1.0f, 1.0f }, colour[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 		float intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
-		long illum_detail_tag = shader_texture(build, postprocess, template_tag, "self_illum_detail_map", illum_detail_scale);
+		int32_t illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
+		int32_t illum_detail_tag = shader_texture(build, postprocess, template_tag, "self_illum_detail_map", illum_detail_scale);
 		int option = template_option(build, template_tag, 6) == 5 && bitmap_is_real(build, illum_detail_tag) ? 100 : 101;
 
 		if (illum_tag != NONE && bitmap_is_real(build, illum_tag))
 		{
 			/* (its detail drawn with it, sliding: h3_sky_maps.inc) */
-			long maps_record = option == 100 && !build->menu_level ? h3sm_layer(build, postprocess, template_tag, name, 100, "self_illum_map",
+			int32_t maps_record = option == 100 && !build->menu_level ? h3sm_layer(build, postprocess, template_tag, name, 100, "self_illum_map",
 				"self_illum_detail_map", NULL, illum_scale, blend_mode, FALSE) : NONE;
-			long product = maps_record != NONE ? bitmap_product_base(build, option, illum_tag, maps_record) : NONE;
+			int32_t product = maps_record != NONE ? bitmap_product_base(build, option, illum_tag, maps_record) : NONE;
 
 			if (product != NONE)
 				build->shaders[build->shader_count].sky_maps_plus_one = (short)(maps_record + 1);
@@ -7027,7 +7027,7 @@ flash_done:
 				base_scale[0] = illum_scale[0];
 				base_scale[1] = illum_scale[1];
 				detail_tag = NONE;
-				platform_log("h3 level: %s: a sky layer drawn by its self-illumination (%s%s, color %.3f %.3f %.3f x %.2f, blend %ld, template %s)", name,
+				platform_log("h3 level: %s: a sky layer drawn by its self-illumination (%s%s, color %.3f %.3f %.3f x %.2f, blend %d, template %s)", name,
 					tag_short_name(h3_cache_tag_name(cache, illum_tag)), option == 100 ? " x its detail" : "", colour[0], colour[1], colour[2],
 					intensity[0], blend_mode, tag_short_name(h3_cache_tag_name(cache, template_tag)));
 			}
@@ -7045,7 +7045,7 @@ flash_done:
 	{
 		float albedo[4] = { 0.5f, 0.5f, 0.5f, 1.0f };
 		char path[64];
-		long plain;
+		int32_t plain;
 		int c;
 
 		if (!shader_constant(build, postprocess, template_tag, "albedo_color", albedo) || albedo[0] + albedo[1] + albedo[2] <= 0.0f)
@@ -7100,23 +7100,23 @@ flash_done:
 		boolean sky_layer = strstr(h3_cache_tag_name(cache, tag), "\\sky\\") && !h3_odst && env_float("HALO_H3_SKY_LAYERS", 1.0f) != 0.0f;
 		int option = t.group_tag == 'rmcs' ? (detail2_tag != NONE ? 7 : 0) : template_option(build, template_tag, 0);
 		float overlay_scale[2] = { 1.0f, 1.0f };
-		long overlay_tag = sky_layer && option == 6 ? shader_texture(build, postprocess, template_tag, "detail_map_overlay", overlay_scale) : NONE;
+		int32_t overlay_tag = sky_layer && option == 6 ? shader_texture(build, postprocess, template_tag, "detail_map_overlay", overlay_scale) : NONE;
 		/* (two detail overlay: its details' blend (here the first detail) times the overlay - made as option 7,
 		base x detail x overlay; without an overlay as option 1) */
 		boolean with_overlay = overlay_tag != NONE && bitmap_is_real(build, overlay_tag);
 		int made_option = sky_layer && option == 6 ? (with_overlay ? 7 : 1) : option;
-		long second_tag = with_overlay ? overlay_tag : detail2_tag;
+		int32_t second_tag = with_overlay ? overlay_tag : detail2_tag;
 		/* (a level's sky layer whose albedo has more than its base map - clouds: a still shape times one or two details
 		that slide, each by its own scale and period. Made one map they stood still, the shape was read without
 		filtering at the details' size (steps), and details whose repeats do not divide each other's were cut at the
 		map's edge (seams). Its base is made alone and the others are drawn with it: h3_sky_maps.inc.
 		HALO_H3_SKY_MAPS=0: one map, as before) */
-		long maps_record = strstr(h3_cache_tag_name(cache, tag), "\\sky\\") && t.group_tag == 'rmsh' && !build->menu_level &&
+		int32_t maps_record = strstr(h3_cache_tag_name(cache, tag), "\\sky\\") && t.group_tag == 'rmsh' && !build->menu_level &&
 			(made_option == 0 || made_option == 1 || made_option == 7 || made_option == 9) && bitmap_is_real(build, detail_tag) &&
 			(made_option == 0 || second_tag != NONE) ?
 			h3sm_layer(build, postprocess, template_tag, name, made_option, "base_map", "detail_map",
 				made_option == 0 ? NULL : with_overlay ? "detail_map_overlay" : "detail_map2", base_scale, blend_mode, sky_layer && blend_mode == 1) : NONE;
-		long product = maps_record != NONE ? bitmap_product_base(build, made_option, base_tag, maps_record) : NONE;
+		int32_t product = maps_record != NONE ? bitmap_product_base(build, made_option, base_tag, maps_record) : NONE;
 
 		if (product != NONE)
 			build->shaders[build->shader_count].sky_maps_plus_one = (short)(maps_record + 1);
@@ -7217,7 +7217,7 @@ flash_done:
 			static char const *const colours[3] = { "color_medium", "color_wide", "color_sharp" };
 			static char const *const thinness[3] = { "thinness_medium", "thinness_wide", "thinness_sharp" };
 			float map_scale[2] = { 1.0f, 1.0f }, intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, tint[3] = { 0.0f, 0.0f, 0.0f };
-			long map = shader_texture(build, postprocess, template_tag, "alpha_mask_map", map_scale), illum;
+			int32_t map = shader_texture(build, postprocess, template_tag, "alpha_mask_map", map_scale), illum;
 			int j, c;
 
 			shader_constant(build, postprocess, template_tag, "self_illum_intensity", intensity);
@@ -7260,7 +7260,7 @@ flash_done:
 		{
 			float illum_scale[2] = { 1.0f, 1.0f }, colour[2][4] = { { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.0f, 0.0f, 0.0f, 0.0f } };
 			float intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, k = env_float("HALO_H3_OPAQUE_ILLUM", 1.0f);
-			long illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
+			int32_t illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
 			int c, j;
 
 			if (option == 2)
@@ -7277,7 +7277,7 @@ flash_done:
 			shader_constant(build, postprocess, template_tag, "self_illum_intensity", intensity);
 			if (illum_tag != NONE && bitmap_is_real(build, illum_tag) && intensity[0] > 0.0f)
 			{
-				long illum;
+				int32_t illum;
 
 				bitmap_tint_set(NULL, 0.0f);
 				illum = bitmap_for(build, illum_tag);
@@ -7323,8 +7323,8 @@ flash_done:
 					multipurpose map, self-illumination white): unlit, as Halo 3 adds it. HALO_H3_MODEL_GLOW=0: as before */
 					if ((option == 1 || option == 5) && !bitmap_is_real(build, base_tag) && env_float("HALO_H3_MODEL_GLOW", 1.0f) != 0.0f)
 					{
-						long glow = bitmap_product(build, 101, illum_tag, illum_scale, NONE, illum_scale, NONE, NULL);
-						long white = bitmap_generated(build, "h3\\bitmaps\\glow ffffff", 5);
+						int32_t glow = bitmap_product(build, 101, illum_tag, illum_scale, NONE, illum_scale, NONE, NULL);
+						int32_t white = bitmap_generated(build, "h3\\bitmaps\\glow ffffff", 5);
 
 						s = &build->shaders[build->shader_count];
 						if (glow != NONE && white != NONE)
@@ -7362,17 +7362,17 @@ flash_done:
 		s->bitmap == NONE && t.group_tag == 'rmsh' && count > 0 && env_float("HALO_H3_MENU_CHANGE_COLORS", 1.0f) != 0.0f)
 	{
 		float change_scale[2], diffuse[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long change_tag = shader_texture(build, postprocess, template_tag, "change_color_map", change_scale);
+		int32_t change_tag = shader_texture(build, postprocess, template_tag, "change_color_map", change_scale);
 		int option = template_option(build, template_tag, 0);
 
 		if (getenv("HALO_H3_MENU_LOG") || getenv("HALO_H3_DEBUG"))
-			platform_log("h3 level: character material %s: albedo option %d, blend %ld, base %s, detail %s, change colour map %s", name, option,
+			platform_log("h3 level: character material %s: albedo option %d, blend %d, base %s, detail %s, change colour map %s", name, option,
 				blend_mode, tag_short_name(h3_cache_tag_name(cache, base_tag)),
 				detail_tag != NONE ? tag_short_name(h3_cache_tag_name(cache, detail_tag)) : "-",
 				change_tag != NONE ? tag_short_name(h3_cache_tag_name(cache, change_tag)) : "-");
 		if (change_tag != NONE && bitmap_is_real(build, change_tag) && !blend_mode)
 		{
-			long made;
+			int32_t made;
 
 			if (!shader_constant(build, postprocess, template_tag, "diffuse_coefficient", diffuse) || diffuse[0] < 0.0f)
 				diffuse[0] = 1.0f;
@@ -7386,7 +7386,7 @@ flash_done:
 			character's dyed in its object's colours) */
 			if (made != NONE && menu_pixel_light() && !character_colours_set)
 			{
-				long change = bitmap_for(build, change_tag);
+				int32_t change = bitmap_for(build, change_tag);
 
 				s = &build->shaders[build->shader_count];
 				s->change_map = change;
@@ -7429,7 +7429,7 @@ flash_done:
 		HALO_H3_MENU_ARMOR=0: as stored) */
 		if (build->menu_level && shader_asked_by_character && menu_flat_dye())
 		{
-			unsigned long colour = getenv("HALO_H3_PLAYER_COLOR") ? strtoul(getenv("HALO_H3_PLAYER_COLOR"), NULL, 16) : 0x5E6A73UL;
+			uint32_t colour = getenv("HALO_H3_PLAYER_COLOR") ? strtoul(getenv("HALO_H3_PLAYER_COLOR"), NULL, 16) : 0x5E6A73UL;
 
 			for (k = 0; k < 3; k++)
 			{
@@ -7493,12 +7493,12 @@ flash_done:
 				light[0], light[1], light[2], exposure);
 		}
 		if (getenv("HALO_H3_ENV_LOG"))
-			platform_log("h3 material: %s pp %08lx template %s", name, postprocess, tag_short_name(h3_cache_tag_name(build->cache, template_tag)));
+			platform_log("h3 material: %s pp %08x template %s", name, postprocess, tag_short_name(h3_cache_tag_name(build->cache, template_tag)));
 		bitmap_tint_set(tint, material_env_share(build, postprocess, template_tag));
 		if (material_env_reflection_tag != NONE)
 		{
 			char cube_path[160];
-			long cube;
+			int32_t cube;
 
 			snprintf(cube_path, sizeof(cube_path), "h3\\bitmaps\\%s reflection cube", tag_short_name(h3_cache_tag_name(build->cache, material_env_reflection_tag)));
 			cube = bitmap_generated(build, cube_path, 4);
@@ -7539,8 +7539,8 @@ flash_done:
 		{
 			float quarter[3], period = 0.0f;
 			unsigned char d[0x30];
-			unsigned long got = 0;
-			long lit = bitmap_for(build, base_tag), detail;
+			uint32_t got = 0;
+			int32_t lit = bitmap_for(build, base_tag), detail;
 
 			for (k = 0; k < 3; k++)
 				quarter[k] = detail_multiplier_drawn() * detail_multiplier_drawn() * 0.25f;
@@ -7577,13 +7577,13 @@ flash_done:
 			template_option(build, template_tag, 6) == 2)
 		{
 			float illum_scale[2] = { 1.0f, 1.0f }, intensity[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-			long illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
+			int32_t illum_tag = shader_texture(build, postprocess, template_tag, "self_illum_map", illum_scale);
 			float bump_scale[2] = { 1.0f, 1.0f };
-			long bump_tag = shader_texture(build, postprocess, template_tag, "bump_map", bump_scale);
-			long relief = bump_tag != NONE && bitmap_is_real(build, bump_tag) && env_float("HALO_H3_MENU_STORM_WALL_BUMP", 1.0f) != 0.0f ?
+			int32_t bump_tag = shader_texture(build, postprocess, template_tag, "bump_map", bump_scale);
+			int32_t relief = bump_tag != NONE && bitmap_is_real(build, bump_tag) && env_float("HALO_H3_MENU_STORM_WALL_BUMP", 1.0f) != 0.0f ?
 				bitmap_product(build, 105, base_tag, base_scale, bump_tag, bump_scale, NONE, NULL) : NONE;
-			long lit = relief != NONE ? relief : bitmap_for(build, base_tag);
-			long product = illum_tag != NONE && bitmap_is_real(build, illum_tag) && h3_menu_flash_count < H3_MENU_FLASHES ?
+			int32_t lit = relief != NONE ? relief : bitmap_for(build, base_tag);
+			int32_t product = illum_tag != NONE && bitmap_is_real(build, illum_tag) && h3_menu_flash_count < H3_MENU_FLASHES ?
 				bitmap_product(build, 104, illum_tag, illum_scale, NONE, illum_scale, NONE, NULL) : NONE;
 			static char const *const names[4] = { "channel_a", "channel_b", "channel_c", "self_illum_intensity" };
 
@@ -7600,7 +7600,7 @@ flash_done:
 			{
 				struct h3_menu_flash *flash;
 				char flash_path[128];
-				long slot;
+				int32_t slot;
 				int j;
 
 				snprintf(flash_path, sizeof(flash_path), "h3\\bitmaps\\%s flash", name);
@@ -7650,7 +7650,7 @@ flash_done:
 		env_float("HALO_H3_BLEND_LIT", 1.0f) != 0.0f)
 	{
 		float albedo[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		long made = s->bitmap;
+		int32_t made = s->bitmap;
 		int k;
 
 		if (made == NONE)
@@ -7676,8 +7676,8 @@ flash_done:
 	}
 	if (base_tag != NONE && s->bitmap == NONE && !getenv("HALO_H3_NO_DETAIL") && bitmap_is_real(build, detail_tag) && !s->water)
 	{
-		long detail = bitmap_for_mode(build, detail_tag, 1);
-		long base = detail != NONE ? bitmap_for_mode(build, base_tag, 3) : NONE;
+		int32_t detail = bitmap_for_mode(build, detail_tag, 1);
+		int32_t base = detail != NONE ? bitmap_for_mode(build, base_tag, 3) : NONE;
 
 		if (base != NONE)
 		{
@@ -7701,7 +7701,7 @@ flash_done:
 
 				if ((albedo == 7 || albedo == 9) && bitmap_is_real(build, detail2_tag) && env_float("HALO_H3_TWO_DETAIL_SECOND", 1.0f) != 0.0f)
 				{
-					long micro = bitmap_for_mode(build, detail2_tag, 1);
+					int32_t micro = bitmap_for_mode(build, detail2_tag, 1);
 
 					if (micro != NONE && (build->bitmaps[base].scale_source2_plus_one == 0 || build->bitmaps[base].scale_source2_plus_one == micro + 1))
 					{
@@ -7722,7 +7722,7 @@ flash_done:
 			if (t.group_tag == 'rmsh' && template_option(build, template_tag, 0) == 6 && bitmap_is_real(build, detail2_tag) &&
 				env_float("HALO_H3_TWO_DETAIL", 1.0f) != 0.0f)
 			{
-				long second = bitmap_for_mode(build, detail2_tag, 1);
+				int32_t second = bitmap_for_mode(build, detail2_tag, 1);
 
 				s = &build->shaders[build->shader_count];
 				if (second != NONE)
@@ -7792,7 +7792,7 @@ flash_done:
 		was. HALO_H3_SKY_DOME_MAP=0: a plain layer, as before) */
 		if (base_tag != NONE)
 		{
-			long kept = bitmap_for_mode(build, base_tag, 2);
+			int32_t kept = bitmap_for_mode(build, base_tag, 2);
 
 			build->sky_dome_map_plus_one = kept != NONE ? kept + 1 : 0;
 			build->sky_dome_map_scale[0] = base_scale[0] > 0.0f ? base_scale[0] : 1.0f;
@@ -7848,7 +7848,7 @@ flash_done:
 		env_float("HALO_H3_MENU_SKY_SOLID", 0.6f) > 0.0f)
 	{
 		float tint[3] = { 0.83f, 0.70f, 0.55f };
-		long lit;
+		int32_t lit;
 		int k;
 
 		for (k = 0; k < 3; k++)
@@ -7881,9 +7881,9 @@ flash_done:
 	if (build->menu_level && shader_asked_by_character && s->bitmap != NONE && base_tag != NONE && !build->bitmaps[s->bitmap].tint_key &&
 		!build->bitmaps[s->bitmap].product && s->group != 'schi' && menu_flat_dye())
 	{
-		unsigned long colour = getenv("HALO_H3_PLAYER_COLOR") ? strtoul(getenv("HALO_H3_PLAYER_COLOR"), NULL, 16) : 0x5E6A73UL;
+		uint32_t colour = getenv("HALO_H3_PLAYER_COLOR") ? strtoul(getenv("HALO_H3_PLAYER_COLOR"), NULL, 16) : 0x5E6A73UL;
 		float tint[3];
-		long dyed;
+		int32_t dyed;
 		int k;
 
 		for (k = 0; k < 3; k++)
@@ -7903,7 +7903,7 @@ flash_done:
 		build->bitmaps[s->bitmap].product_option < 100 && !build->bitmaps[s->bitmap].tint_key && s->group != 'schi' &&
 		menu_flat_dye())
 	{
-		unsigned long colour = getenv("HALO_H3_PLAYER_COLOR") ? strtoul(getenv("HALO_H3_PLAYER_COLOR"), NULL, 16) : 0x5E6A73UL;
+		uint32_t colour = getenv("HALO_H3_PLAYER_COLOR") ? strtoul(getenv("HALO_H3_PLAYER_COLOR"), NULL, 16) : 0x5E6A73UL;
 		int k;
 
 		for (k = 0; k < 3; k++)
@@ -7935,7 +7935,7 @@ flash_done:
 	if (build->menu_level && shader_asked_by_character && s->bitmap == NONE && (!strcmp(name, "mp_personal_decals") || !strcmp(name, "mc_emblem")) &&
 		env_float("HALO_H3_MENU_EMBLEM", 1.0f) != 0.0f)
 	{
-		long emblem = bitmap_generated(build, "h3\\bitmaps\\emblem", 6);
+		int32_t emblem = bitmap_generated(build, "h3\\bitmaps\\emblem", 6);
 
 		s = &build->shaders[build->shader_count];
 		if (emblem != NONE)
@@ -7956,7 +7956,7 @@ flash_done:
 	if (build->menu_level && shader_asked_by_character && character_light_set && s->bitmap != NONE && s->group == 'senv' && !s->water &&
 		env_float("HALO_H3_MENU_SPECULAR", 1.7f) != 0.0f)
 	{
-		long cube = bitmap_generated(build, character_light_set == 1 ? "h3\\bitmaps\\menu light custom" : "h3\\bitmaps\\menu light campaign",
+		int32_t cube = bitmap_generated(build, character_light_set == 1 ? "h3\\bitmaps\\menu light custom" : "h3\\bitmaps\\menu light campaign",
 			(short)(character_light_set == 1 ? 7 : 8));
 
 		s = &build->shaders[build->shader_count];
@@ -8015,8 +8015,8 @@ flash_done:
 				if (getenv("HALO_H3_SHADER_CONSTANTS") && strstr(name, getenv("HALO_H3_SHADER_CONSTANTS")))
 				{
 					struct h3_cache_tag template_info;
-					long name_count, constant_count, i;
-					unsigned long names, constants;
+					int32_t name_count, constant_count, i;
+					uint32_t names, constants;
 
 					if (h3_cache_tag_get(cache, template_tag, &template_info) && h3_cache_block(cache, template_info.address + 0x48, 4, &name_count, &names) &&
 						h3_cache_block(cache, postprocess + 0x1C, 0x10, &constant_count, &constants) && constant_count == name_count)
@@ -8045,7 +8045,7 @@ flash_done:
 	snprintf(s->path, sizeof(s->path), "h3\\shaders\\%s", name);
 	if (getenv("HALO_H3_DEBUG"))
 	{
-		fprintf(stderr, "h3 level: shader %ld %s (%c%c%c%c) base %s (%.2f) detail %s (%.2f) blend %ld%s%s\n",
+		fprintf(stderr, "h3 level: shader %d %s (%c%c%c%c) base %s (%.2f) detail %s (%.2f) blend %d%s%s\n",
 			build->shader_count, name, (char)(t.group_tag >> 24), (char)(t.group_tag >> 16), (char)(t.group_tag >> 8),
 			(char)t.group_tag, s->bitmap != NONE ? build->bitmaps[s->bitmap].path : "-", s->base_scale[0],
 			s->detail != NONE ? build->bitmaps[s->detail].path : "-", s->detail_scale, blend_mode,
@@ -8069,10 +8069,10 @@ flash_done:
 			b->product && b->product_option >= 100 ? "illum" : b->product ? "albedo-product" :
 			s->detail != NONE ? "base+detail" : "base";
 
-		void h3_draw_material_note(char const *name, char const *full_name, char const *template_name, char const *kind, long blend);
+		void h3_draw_material_note(char const *name, char const *full_name, char const *template_name, char const *kind, int32_t blend);
 
 		if (getenv("HALO_H3_SHADER_AUDIT"))
-			platform_log("h3 audit: %c%c%c%c %s %s blend %ld %s%s", (char)(t.group_tag >> 24), (char)(t.group_tag >> 16),
+			platform_log("h3 audit: %c%c%c%c %s %s blend %d %s%s", (char)(t.group_tag >> 24), (char)(t.group_tag >> 16),
 				(char)(t.group_tag >> 8), (char)t.group_tag, template_tag != NONE ? tag_short_name(h3_cache_tag_name(cache, template_tag)) : "-",
 				kind, blend_mode, h3_cache_tag_name(cache, tag), base_tag != NONE && !bitmap_is_real(build, base_tag) ? " (stand-in base)" : "");
 		/* (the per-draw log names this material's draws by it) */
@@ -8110,7 +8110,7 @@ H3_ALIGN static int menu_atmosphere_data(struct build const *build)
 	return (int)env_float("HALO_H3_MENU_ATMOSPHERE_DATA", 1.0f);
 }
 
-H3_ALIGN static void atmosphere_setting_read(struct h3_cache *cache, unsigned long at, struct atmosphere *a)
+H3_ALIGN static void atmosphere_setting_read(struct h3_cache *cache, uint32_t at, struct atmosphere *a)
 {
 	float pitch = h3_cache_readf(cache, at + 0x08) * 3.1415926535f / 180.0f;
 	float heading = h3_cache_readf(cache, at + 0x0C) * 3.1415926535f / 180.0f;
@@ -8177,8 +8177,8 @@ atmosphere, bit 0) is not there */
 H3_ALIGN static void atmosphere_read(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long tag = h3_cache_find_tag(cache, 'skya', NULL), count, i, sky = NONE;
-	unsigned long settings;
+	int32_t tag = h3_cache_find_tag(cache, 'skya', NULL), count, i, sky = NONE;
+	uint32_t settings;
 	struct h3_cache_tag t;
 
 	atmosphere_menu_r20 = build->menu_level && !h3_frame_menu_from_data();
@@ -8264,8 +8264,8 @@ maps), take the first setting */
 H3_ALIGN static void frame_atmospheres_write(struct build *build, struct h3_frame_level *f)
 {
 	struct h3_cache *cache = build->cache;
-	long tag = h3_cache_find_tag(cache, 'skya', NULL), count = 0, palette_count = 0, cluster_count = 0, i, used[H3_FRAME_SETTINGS];
-	unsigned long settings = 0, palette = 0, clusters = 0;
+	int32_t tag = h3_cache_find_tag(cache, 'skya', NULL), count = 0, palette_count = 0, cluster_count = 0, i, used[H3_FRAME_SETTINGS];
+	uint32_t settings = 0, palette = 0, clusters = 0;
 	struct h3_cache_tag t;
 
 	frame_atmosphere_copy(&build->atmosphere_level, &f->level);
@@ -8309,7 +8309,7 @@ H3_ALIGN static void frame_atmospheres_write(struct build *build, struct h3_fram
 		if (index >= 0 && index < palette_count)
 			setting = h3_cache_read16(cache, palette + 8 * index + 4);
 		if (getenv("HALO_H3_FRAME_LOG"))
-			platform_log("h3 level: cluster %ld: atmosphere index %d of %ld, setting %d", i, index, palette_count, setting);
+			platform_log("h3 level: cluster %d: atmosphere index %d of %d, setting %d", i, index, palette_count, setting);
 		if (setting < 0 || setting >= f->setting_count)
 			setting = 0;
 		f->cluster_setting[i] = (signed char)setting;
@@ -8318,7 +8318,7 @@ H3_ALIGN static void frame_atmospheres_write(struct build *build, struct h3_fram
 	for (i = 0; i < f->setting_count; i++)
 	{
 		if (used[i])
-			platform_log("h3 level: atmosphere setting %ld %s: %ld clusters (sun x %.2f %.2f %.2f, mie %.5f height %.1f)", i, f->setting_names[i], used[i],
+			platform_log("h3 level: atmosphere setting %d %s: %d clusters (sun x %.2f %.2f %.2f, mie %.5f height %.1f)", i, f->setting_names[i], used[i],
 				f->settings[i].sun_intensity[0], f->settings[i].sun_intensity[1], f->settings[i].sun_intensity[2], f->settings[i].mie[1],
 				f->settings[i].mie_height);
 	}
@@ -8410,16 +8410,16 @@ H3_ALIGN static boolean sky_layers_own(struct build const *build)
 
 /* a sky material's atmosphere from its render method: its fog flags (0x34: 1 no fog, 2 a setting of its own) and that
 setting's index (0x38) */
-H3_ALIGN static short sky_layer_of(struct build *build, long tag)
+H3_ALIGN static short sky_layer_of(struct build *build, int32_t tag)
 {
 	struct h3_cache_tag t;
 	int flags;
-	long setting;
+	int32_t setting;
 
 	if (!sky_layers_own(build) || tag == NONE || !h3_cache_tag_get(build->cache, tag, &t))
 		return H3_SKY_LAYER_FRAME;
 	flags = h3_cache_read16(build->cache, t.address + 0x34);
-	setting = (long)(int)h3_cache_read32(build->cache, t.address + 0x38);
+	setting = (int32_t)(int)h3_cache_read32(build->cache, t.address + 0x38);
 	if (flags & 1)
 		return H3_SKY_LAYER_NONE;
 	return (flags & 2) && setting >= 0 && setting < build->sky_setting_count ? (short)(H3_SKY_LAYER_SETTING + setting) : H3_SKY_LAYER_FRAME;
@@ -8450,7 +8450,7 @@ H3_ALIGN static struct atlas *atlas_new(struct build *build)
 	if (build->atlas_count >= MAXIMUM_ATLASES)
 		return NULL;
 	a = &build->atlases[build->atlas_count];
-	a->rgb = calloc((unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS, 3);
+	a->rgb = calloc((uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS, 3);
 	if (!a->rgb)
 		return NULL;
 	a->x = a->y = a->row = 0;
@@ -8459,7 +8459,7 @@ H3_ALIGN static struct atlas *atlas_new(struct build *build)
 	return a;
 }
 
-H3_ALIGN static short atlas_place(struct build *build, long w, long h, long *x, long *y)
+H3_ALIGN static short atlas_place(struct build *build, int32_t w, int32_t h, int32_t *x, int32_t *y)
 {
 	struct atlas *a = build->atlas_count ? &build->atlases[build->atlas_count - 1] : atlas_new(build);
 
@@ -8536,7 +8536,7 @@ H3_ALIGN static unsigned char light_texel(float value)
 H3_ALIGN static struct placed_page patch_place(struct build *build, float const light[3])
 {
 	struct placed_page p;
-	long i, j;
+	int32_t i, j;
 
 	memset(&p, 0, sizeof(p));
 	p.atlas = atlas_place(build, 4, 4, &p.x, &p.y);
@@ -8588,9 +8588,9 @@ H3_ALIGN static struct placed_page const *page_bright(struct build *build)
 /* DXT5's colour block decoded (16 RGB texels, 0..1) */
 H3_ALIGN static void dxt_colors(unsigned char const *block, float out[16][3])
 {
-	unsigned long c0 = (unsigned long)block[0] | ((unsigned long)block[1] << 8);
-	unsigned long c1 = (unsigned long)block[2] | ((unsigned long)block[3] << 8);
-	unsigned long bits = read32(block + 4);
+	uint32_t c0 = (uint32_t)block[0] | ((uint32_t)block[1] << 8);
+	uint32_t c1 = (uint32_t)block[2] | ((uint32_t)block[3] << 8);
+	uint32_t bits = read32(block + 4);
 	float colors[4][3];
 	int i, k;
 
@@ -8624,7 +8624,7 @@ H3_ALIGN static void lightprobe_place(struct build *build)
 	p->w = p->h = LIGHTPROBE_KEPT;
 	p->whole = TRUE;
 	if (p->atlas != NONE)
-		build->lightprobe_normals = calloc((unsigned long)LIGHTPROBE_KEPT * LIGHTPROBE_KEPT, 3 * sizeof(float));
+		build->lightprobe_normals = calloc((uint32_t)LIGHTPROBE_KEPT * LIGHTPROBE_KEPT, 3 * sizeof(float));
 }
 
 /* the main menu's fake lightmap as a palette of normals. Its level has ONE light - a 16 x 16 lightprobe
@@ -8672,7 +8672,7 @@ texel of the triangle's rim too: the sampler reads a little past it) */
 H3_ALIGN static void lightprobe_normals_add(struct build *build, float const *uv, float const *normals)
 {
 	float x[3], y[3], area, margin;
-	long x0, x1, y0, y1, px, py;
+	int32_t x0, x1, y0, y1, px, py;
 	int k;
 
 	if (!build->lightprobe_normals)
@@ -8685,10 +8685,10 @@ H3_ALIGN static void lightprobe_normals_add(struct build *build, float const *uv
 	area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
 	if (fabsf(area) < 1e-4f)
 		return;
-	x0 = (long)floorf(fminf(x[0], fminf(x[1], x[2]))) - 1;
-	x1 = (long)ceilf(fmaxf(x[0], fmaxf(x[1], x[2]))) + 1;
-	y0 = (long)floorf(fminf(y[0], fminf(y[1], y[2]))) - 1;
-	y1 = (long)ceilf(fmaxf(y[0], fmaxf(y[1], y[2]))) + 1;
+	x0 = (int32_t)floorf(fminf(x[0], fminf(x[1], x[2]))) - 1;
+	x1 = (int32_t)ceilf(fmaxf(x[0], fmaxf(x[1], x[2]))) + 1;
+	y0 = (int32_t)floorf(fminf(y[0], fminf(y[1], y[2]))) - 1;
+	y1 = (int32_t)ceilf(fmaxf(y[0], fmaxf(y[1], y[2]))) + 1;
 	if (x0 < 0) x0 = 0;
 	if (y0 < 0) y0 = 0;
 	if (x1 >= LIGHTPROBE_KEPT) x1 = LIGHTPROBE_KEPT - 1;
@@ -8830,9 +8830,9 @@ least-squares fit of a directional light to order-2 SH is c = pi (Y00 L00 + Y1 |
 each texel's light the dominant term is, and the light with no dominant split at all, by luminance) */
 enum { DOMINANT_STATS_MOST = 1 << 20 };
 static float *dominant_stats[5];
-static long dominant_stats_count;
+static int32_t dominant_stats_count;
 static float *vertex_stats;
-static long vertex_stats_count;
+static int32_t vertex_stats_count;
 
 H3_ALIGN static void dominant_stats_add(float const sh[4][3], float const intensity[3], float const *normal, float const light[3])
 {
@@ -8871,19 +8871,19 @@ H3_ALIGN static void dominant_stats_add(float const sh[4][3], float const intens
 H3_ALIGN static void dominant_stats_log(void)
 {
 	static char const *const names[5] = { "I / fit", "Y00 I / L00", "light", "light without the split", "|L1| / L00" };
-	long n = dominant_stats_count;
+	int32_t n = dominant_stats_count;
 	int k;
 
 	for (k = 0; k < 5 && n > 0 && dominant_stats[k]; k++)
 	{
 		qsort(dominant_stats[k], (size_t)n, sizeof(float), float_compare);
-		platform_log("h3 level: dominant stats: %s: p10 %.3f p25 %.3f median %.3f p75 %.3f p90 %.3f (%ld texels)", names[k], dominant_stats[k][n / 10],
+		platform_log("h3 level: dominant stats: %s: p10 %.3f p25 %.3f median %.3f p75 %.3f p90 %.3f (%d texels)", names[k], dominant_stats[k][n / 10],
 			dominant_stats[k][n / 4], dominant_stats[k][n / 2], dominant_stats[k][3 * n / 4], dominant_stats[k][9 * n / 10], n);
 	}
 	if (vertex_stats_count > 0)
 	{
 		qsort(vertex_stats, (size_t)vertex_stats_count, sizeof(float), float_compare);
-		platform_log("h3 level: dominant stats: per-vertex light: p10 %.3f p25 %.3f median %.3f p75 %.3f p90 %.3f (%ld vertices)", vertex_stats[vertex_stats_count / 10],
+		platform_log("h3 level: dominant stats: per-vertex light: p10 %.3f p25 %.3f median %.3f p75 %.3f p90 %.3f (%d vertices)", vertex_stats[vertex_stats_count / 10],
 			vertex_stats[vertex_stats_count / 4], vertex_stats[vertex_stats_count / 2], vertex_stats[3 * vertex_stats_count / 4], vertex_stats[9 * vertex_stats_count / 10],
 			vertex_stats_count);
 	}
@@ -8949,7 +8949,7 @@ held at the probe's (refitted until the probe's own d stays): an up face takes t
 bottom pulls only the down direction - no median, no size limit. A small pull toward the mean probe keeps directions no
 vertex faces (a flat panel's back) at the mean's. vertex_lights: rgb a vertex, normals: world, unit; probe: 15 floats
 (intensity, then the order-2 terms) in: the mean, out: the fit. FALSE: not fitted (the mean kept) */
-H3_ALIGN static boolean instance_probe_fit(float const *normals, float const *vertex_lights, long count, float probe[15])
+H3_ALIGN static boolean instance_probe_fit(float const *normals, float const *vertex_lights, int32_t count, float probe[15])
 {
 	enum { P = 5 };
 	double const pull = 0.02;
@@ -8981,7 +8981,7 @@ H3_ALIGN static boolean instance_probe_fit(float const *normals, float const *ve
 			double m[P][P + 1], prior[P];
 			float intensity = probe[c], l0 = probe[3 + c];
 			float l1[3] = { probe[3 + 9 + c], probe[3 + 3 + c], -probe[3 + 6 + c] };
-			long n;
+			int32_t n;
 			int i, j, r, attempt;
 			double solution[P];
 
@@ -9135,7 +9135,7 @@ the dominant light's share of the surface's light (its cosine lobe's
 slope over the light: Halo 3 evaluates the whole at the bump's normal,
 ravi_order_2_with_dominant_light, whose change with the normal is the
 dominant light's alone). A surface of no light keeps its normal */
-H3_ALIGN static unsigned long incident_pack(float const sh[4][3], float const intensity[3], float const *normal)
+H3_ALIGN static uint32_t incident_pack(float const sh[4][3], float const intensity[3], float const *normal)
 {
 	float d[3], light[3], length, total, share;
 	int k;
@@ -9159,15 +9159,15 @@ H3_ALIGN static unsigned long incident_pack(float const sh[4][3], float const in
 4 x 4 block decoded); FALSE when not read */
 H3_ALIGN static boolean lightprobe_sample(struct build *build, float u, float v, float sh[4][3], float intensity[3])
 {
-	long blocks = H3_LIGHTPROBE_SIZE / 4, x, y, t;
-	unsigned long slice = (unsigned long)blocks * blocks * 16, at;
+	int32_t blocks = H3_LIGHTPROBE_SIZE / 4, x, y, t;
+	uint32_t slice = (uint32_t)blocks * blocks * 16, at;
 	float block_sh[16][3], block_intensity[16][3];
 	int c, k;
 
 	if (!build->lightprobe_slices || !build->intensity_slices)
 		return FALSE;
-	x = (long)(u * H3_LIGHTPROBE_SIZE);
-	y = (long)(v * H3_LIGHTPROBE_SIZE);
+	x = (int32_t)(u * H3_LIGHTPROBE_SIZE);
+	y = (int32_t)(v * H3_LIGHTPROBE_SIZE);
 	x = x < 0 ? 0 : x >= H3_LIGHTPROBE_SIZE ? H3_LIGHTPROBE_SIZE - 1 : x;
 	y = y < 0 ? 0 : y >= H3_LIGHTPROBE_SIZE ? H3_LIGHTPROBE_SIZE - 1 : y;
 	at = 16UL * ((y / 4) * blocks + x / 4);
@@ -9223,7 +9223,7 @@ sky's left out. 0 none known */
 H3_ALIGN static float level_albedo(struct build *build)
 {
 	double area_sum = 0.0, albedo_sum = 0.0;
-	long i, t;
+	int32_t i, t;
 
 	for (i = 0; i < build->ce_material_count; i++)
 	{
@@ -9249,7 +9249,7 @@ H3_ALIGN static float level_albedo(struct build *build)
 				unsigned short index = (unsigned short)read16(tri + 2 * k);
 
 				for (j = 0; j < 3; j++)
-					p[k][j] = readf(m->vertices.data + (unsigned long)index * COMPRESSED_VERTEX_SIZE + 4 * j);
+					p[k][j] = readf(m->vertices.data + (uint32_t)index * COMPRESSED_VERTEX_SIZE + 4 * j);
 			}
 			for (j = 0; j < 3; j++)
 			{
@@ -9269,14 +9269,14 @@ H3_ALIGN static float level_albedo(struct build *build)
 
 /* a texel's light kept for later (per-vertex lighting's: the exposure is
 the lightprobe's, lightprobe_bake) */
-H3_ALIGN static void light_pending(struct build *build, short atlas, long x, long y, float const light[3])
+H3_ALIGN static void light_pending(struct build *build, short atlas, int32_t x, int32_t y, float const light[3])
 {
 	struct atlas *a = &build->atlases[atlas];
 	struct atlas_pending_light *e;
 
 	if (a->pending_count >= a->pending_capacity)
 	{
-		long capacity = a->pending_capacity ? 2 * a->pending_capacity : 4096;
+		int32_t capacity = a->pending_capacity ? 2 * a->pending_capacity : 4096;
 		struct atlas_pending_light *grown = realloc(a->pending, (size_t)capacity * sizeof(*grown));
 
 		if (!grown)
@@ -9298,11 +9298,11 @@ lighting's too */
 H3_ALIGN static void lightprobe_bake(struct build *build)
 {
 	struct placed_page *p = &build->lightprobe;
-	long blocks = H3_LIGHTPROBE_SIZE / 4, bx, by, i;
-	unsigned long slice = (unsigned long)blocks * blocks * 16;
+	int32_t blocks = H3_LIGHTPROBE_SIZE / 4, bx, by, i;
+	uint32_t slice = (uint32_t)blocks * blocks * 16;
 	float ambient = env_float("HALO_H3_LIGHTMAP_AMBIENT", 0.0f);
 	float *grown, *light_stats = NULL, *lights = NULL, exposure;
-	long stats_count = 0, a;
+	int32_t stats_count = 0, a;
 	boolean debug = getenv("HALO_H3_VERTEX_DEBUG") != NULL;
 
 	boolean baking = p->atlas != NONE && p->whole && build->lightprobe_slices;
@@ -9317,8 +9317,8 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 
 	if (baking)
 	{
-		lights = two_pass ? NULL : malloc((unsigned long)LIGHTPROBE_KEPT * LIGHTPROBE_KEPT * 3 * sizeof(float));
-		light_stats = malloc((unsigned long)LIGHTPROBE_KEPT * LIGHTPROBE_KEPT * sizeof(float));
+		lights = two_pass ? NULL : malloc((uint32_t)LIGHTPROBE_KEPT * LIGHTPROBE_KEPT * 3 * sizeof(float));
+		light_stats = malloc((uint32_t)LIGHTPROBE_KEPT * LIGHTPROBE_KEPT * sizeof(float));
 		if (!two_pass && !lights)
 			baking = FALSE;
 	}
@@ -9327,23 +9327,23 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 	rows before and at the one worked are kept as they were - 24 KB -, the
 	row after is not yet touched: the same sums as from a copy of the whole
 	12 MB, h3vita) */
-	grown = baking && build->lightprobe_normals ? malloc(2 * (unsigned long)LIGHTPROBE_KEPT * 3 * sizeof(float)) : NULL;
+	grown = baking && build->lightprobe_normals ? malloc(2 * (uint32_t)LIGHTPROBE_KEPT * 3 * sizeof(float)) : NULL;
 	for (i = 0; grown && i < 2; i++)
 	{
-		long x, y;
+		int32_t x, y;
 		float *row_before = grown, *row_at = grown + 3 * LIGHTPROBE_KEPT;
 
-		memcpy(row_before, build->lightprobe_normals, (unsigned long)LIGHTPROBE_KEPT * 3 * sizeof(float));
+		memcpy(row_before, build->lightprobe_normals, (uint32_t)LIGHTPROBE_KEPT * 3 * sizeof(float));
 		for (y = 1; y + 1 < LIGHTPROBE_KEPT; y++)
 		{
 			float *swap;
 
-			memcpy(row_at, build->lightprobe_normals + 3 * (y * LIGHTPROBE_KEPT), (unsigned long)LIGHTPROBE_KEPT * 3 * sizeof(float));
+			memcpy(row_at, build->lightprobe_normals + 3 * (y * LIGHTPROBE_KEPT), (uint32_t)LIGHTPROBE_KEPT * 3 * sizeof(float));
 			for (x = 1; x + 1 < LIGHTPROBE_KEPT; x++)
 			{
 				float const *q = row_at + 3 * x;
 				float *o = build->lightprobe_normals + 3 * (y * LIGHTPROBE_KEPT + x);
-				long dx, dy;
+				int32_t dx, dy;
 
 				if (q[0] != 0.0f || q[1] != 0.0f || q[2] != 0.0f)
 					continue;
@@ -9374,7 +9374,7 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 		{
 			for (bx = 0; bx < blocks; bx++)
 			{
-				unsigned long at = 16UL * (by * blocks + bx);
+				uint32_t at = 16UL * (by * blocks + bx);
 				float sh[4][16][3], intensity[16][3];
 				int c, t;
 
@@ -9393,13 +9393,13 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 					bc4_decode(build->lightprobe_slices + slice + at, a1);
 					dxt_colors(build->lightprobe_slices + at + 8, c0);
 					dxt_colors(build->lightprobe_slices + slice + at + 8, c1);
-					platform_log("h3 level: luvw raw %ld %ld: a0 %d %d %d %d a1 %d %d %d %d c0 %.3f %.3f %.3f c1 %.3f %.3f %.3f", bx, by, a0[0], a0[5], a0[10], a0[15],
+					platform_log("h3 level: luvw raw %d %d: a0 %d %d %d %d a1 %d %d %d %d c0 %.3f %.3f %.3f c1 %.3f %.3f %.3f", bx, by, a0[0], a0[5], a0[10], a0[15],
 						a1[0], a1[5], a1[10], a1[15], c0[0][0], c0[0][1], c0[0][2], c1[0][0], c1[0][1], c1[0][2]);
 				}
 				for (t = 0; t < 16; t++)
 				{
-					long sx = bx * 4 + (t & 3), sy = by * 4 + (t >> 2);
-					long x = sx / h3_lightprobe_step, y = sy / h3_lightprobe_step;
+					int32_t sx = bx * 4 + (t & 3), sy = by * 4 + (t >> 2);
+					int32_t x = sx / h3_lightprobe_step, y = sy / h3_lightprobe_step;
 					float const *normal = build->lightprobe_normals ? build->lightprobe_normals + 3 * (y * LIGHTPROBE_KEPT + x) : NULL;
 					float texel_sh[4][3], own[3], *light = lights ? lights + 3 * (y * LIGHTPROBE_KEPT + x) : own;
 					static float const level_normal[3] = { 0.0f, 0.0f, 1.0f };
@@ -9444,7 +9444,7 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 						continue;
 					}
 					if (debug && (x % 128) == 64 && (y % 128) == 64 && normal && (normal[0] != 0.0f || normal[1] != 0.0f))
-						platform_log("h3 texel light: %ld %ld normal %.2f %.2f %.2f light %.3f %.3f %.3f I %.3f %.3f %.3f sh0 %.3f %.3f %.3f dir %.2f %.2f %.2f", x, y,
+						platform_log("h3 texel light: %d %d normal %.2f %.2f %.2f light %.3f %.3f %.3f I %.3f %.3f %.3f sh0 %.3f %.3f %.3f dir %.2f %.2f %.2f", x, y,
 							normal[0], normal[1], normal[2], light[0], light[1], light[2], intensity[t][0], intensity[t][1], intensity[t][2],
 							texel_sh[0][0], texel_sh[0][1], texel_sh[0][2], -texel_sh[3][1], -texel_sh[1][1], texel_sh[2][1]);
 					if (round == 0 && h3_lightprobe_small_side)
@@ -9478,7 +9478,7 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 		if (round == 0 && getenv("HALO_H3_DOMINANT_STATS"))
 			dominant_stats_log();
 		if (round == 0 && build->fake_light_count)
-			platform_log("h3 level: lighting: the fake lightmap's light %.3f %.3f %.3f (%ld texels)",
+			platform_log("h3 level: lighting: the fake lightmap's light %.3f %.3f %.3f (%d texels)",
 				build->fake_light_sum[0] / build->fake_light_count, build->fake_light_sum[1] / build->fake_light_count,
 				build->fake_light_sum[2] / build->fake_light_count, build->fake_light_count);
 		if (round == 0 && build->fake_light_count && build->menu_level &&
@@ -9506,7 +9506,7 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 			fixes it */
 			if (h3_frame_enabled() && !build->exposure_set && build->exposure_known)
 			{
-				float bright = light_stats[(long)((double)stats_count * 0.995)];
+				float bright = light_stats[(int32_t)((double)stats_count * 0.995)];
 
 				exposure = env_float("HALO_H3_BAKE_HEADROOM", 3.6f) / (bright > 0.001f ? bright : 0.001f);
 				if (exposure < 0.25f)
@@ -9516,7 +9516,7 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 				platform_log("h3 level: lighting: the bake's exposure %.2f (the brightest texels' light %.3f); the frame pass sets the frame's", exposure, bright);
 			}
 			build->exposure = exposure;
-			platform_log("h3 level: lighting: %ld lit texels, median light %.3f (p90 %.3f, p99 %.3f), albedo %.3f; exposure %.2f (stops %.2f..%.2f, target %.2f)%s%s",
+			platform_log("h3 level: lighting: %d lit texels, median light %.3f (p90 %.3f, p99 %.3f), albedo %.3f; exposure %.2f (stops %.2f..%.2f, target %.2f)%s%s",
 				stats_count, light_stats[stats_count / 2], light_stats[stats_count * 9 / 10], light_stats[stats_count * 99 / 100], level_albedo(build), exposure,
 				build->exposure_range[0], build->exposure_range[1], build->exposure_range[2], build->exposure_set ? " (set)" : "",
 				two_pass ? " (two passes)" : "");
@@ -9528,9 +9528,9 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 		}
 	}
 	free(light_stats);
-	for (i = 0; lights && i < (long)LIGHTPROBE_KEPT * LIGHTPROBE_KEPT; i++)
+	for (i = 0; lights && i < (int32_t)LIGHTPROBE_KEPT * LIGHTPROBE_KEPT; i++)
 	{
-		long x = i % LIGHTPROBE_KEPT, y = i / LIGHTPROBE_KEPT;
+		int32_t x = i % LIGHTPROBE_KEPT, y = i / LIGHTPROBE_KEPT;
 		unsigned char *o = build->atlases[p->atlas].rgb + 3 * ((p->y + y) * LIGHTMAP_ATLAS + p->x + x);
 		int k;
 
@@ -9558,7 +9558,7 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 			char file[32];
 			FILE *f;
 
-			snprintf(file, sizeof(file), "atlas-%ld.ppm", a);
+			snprintf(file, sizeof(file), "atlas-%d.ppm", a);
 			if ((f = fopen(file, "wb")) != NULL)
 			{
 				fprintf(f, "P6 %d %d 255\n", (int)LIGHTMAP_ATLAS, (int)LIGHTMAP_ATLAS);
@@ -9567,8 +9567,8 @@ H3_ALIGN static void lightprobe_bake(struct build *build)
 			}
 		}
 		if (atlas->pending && getenv("HALO_H3_HEAP_LOG"))
-			platform_log("h3 level: lighting: atlas %ld: %ld texels of per-vertex light held (%lu KB)", a, atlas->pending_count,
-				(unsigned long)atlas->pending_capacity * sizeof(*atlas->pending) / 1024);
+			platform_log("h3 level: lighting: atlas %d: %d texels of per-vertex light held (%u KB)", a, atlas->pending_count,
+				(uint32_t)atlas->pending_capacity * sizeof(*atlas->pending) / 1024);
 		free(atlas->pending);
 		atlas->pending = NULL;
 		atlas->pending_count = atlas->pending_capacity = 0;
@@ -9588,15 +9588,15 @@ static struct
 
 boolean h3_level_lightprobe_at(float u, float v, float sh[4][3], float intensity[3])
 {
-	long blocks = H3_LIGHTPROBE_SIZE / 4, x, y, t;
-	unsigned long slice = (unsigned long)blocks * blocks * 16, at;
+	int32_t blocks = H3_LIGHTPROBE_SIZE / 4, x, y, t;
+	uint32_t slice = (uint32_t)blocks * blocks * 16, at;
 	float block_sh[16][3];
 	int c, k;
 
 	if (!object_lightprobe.lightprobe_slices || !object_lightprobe.intensity_slices)
 		return FALSE;
-	x = (long)(u * H3_LIGHTPROBE_SIZE);
-	y = (long)(v * H3_LIGHTPROBE_SIZE);
+	x = (int32_t)(u * H3_LIGHTPROBE_SIZE);
+	y = (int32_t)(v * H3_LIGHTPROBE_SIZE);
 	x = x < 0 ? 0 : x >= H3_LIGHTPROBE_SIZE ? H3_LIGHTPROBE_SIZE - 1 : x;
 	y = y < 0 ? 0 : y >= H3_LIGHTPROBE_SIZE ? H3_LIGHTPROBE_SIZE - 1 : y;
 	at = 16UL * ((y / 4) * blocks + x / 4);
@@ -9618,8 +9618,8 @@ boolean h3_level_lightprobe_at(float u, float v, float sh[4][3], float intensity
 /* a 16-bit float */
 H3_ALIGN static float half_value(unsigned char const *p)
 {
-	unsigned long h = (unsigned long)p[0] | ((unsigned long)p[1] << 8);
-	long exponent = (long)((h >> 10) & 31);
+	uint32_t h = (uint32_t)p[0] | ((uint32_t)p[1] << 8);
+	int32_t exponent = (int32_t)((h >> 10) & 31);
 	float mantissa = (float)(h & 1023) / 1024.0f, value;
 
 	if (exponent == 0)
@@ -9644,9 +9644,9 @@ probes (0x34) are not read. Then the lightprobe texture kept */
 H3_ALIGN static void object_light_gather(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long sldt = h3_cache_find_tag(cache, 'sLdT', NULL), count, i, air = 0, scenery = 0, unplaced = 0;
-	long placement_count = 0;
-	unsigned long elements, placements = 0;
+	int32_t sldt = h3_cache_find_tag(cache, 'sLdT', NULL), count, i, air = 0, scenery = 0, unplaced = 0;
+	int32_t placement_count = 0;
+	uint32_t elements, placements = 0;
 	struct h3_cache_tag t;
 	int pass;
 
@@ -9659,7 +9659,7 @@ H3_ALIGN static void object_light_gather(struct build *build)
 	h3_cache_block(cache, build->scenario + H3_SCNR_SCENERY, 0xB4, &placement_count, &placements);
 	for (pass = 0; pass < 2 && sldt != NONE && h3_cache_tag_get(cache, sldt, &t); pass++)
 	{
-		unsigned long size = pass ? 0x50 : 0x5C, probe_at = pass ? 8 : 0x14;
+		uint32_t size = pass ? 0x50 : 0x5C, probe_at = pass ? 8 : 0x14;
 
 		if (!h3_cache_block(cache, t.address + (pass ? 0x28 : 0x1C), size, &count, &elements))
 			continue;
@@ -9685,7 +9685,7 @@ H3_ALIGN static void object_light_gather(struct build *build)
 			}
 			else
 			{
-				long q;
+				int32_t q;
 
 				for (q = 0; q < placement_count; q++)
 				{
@@ -9717,7 +9717,7 @@ H3_ALIGN static void object_light_gather(struct build *build)
 			build->air_light_count++;
 			/* (a test: HALO_H3_PROBE_DUMP=1 - each probe as stored, to set beside the 360's object constants) */
 			if (getenv("HALO_H3_PROBE_DUMP"))
-				platform_log("h3 probe %s %ld at %.2f %.2f %.2f: direction %.4f %.4f %.4f intensity %.4f %.4f %.4f L00 %.4f %.4f %.4f L1 r %.4f %.4f %.4f",
+				platform_log("h3 probe %s %d at %.2f %.2f %.2f: direction %.4f %.4f %.4f intensity %.4f %.4f %.4f L00 %.4f %.4f %.4f L1 r %.4f %.4f %.4f",
 					pass ? "scenery" : "air", i, position[0], position[1], position[2], direction[0], direction[1], direction[2],
 					intensity[0], intensity[1], intensity[2], terms[0][0], terms[0][1], terms[0][2], terms[1][0], terms[2][0], terms[3][0]);
 			h3_object_light_probe_add(pass ? _h3_object_light_probe_scenery : _h3_object_light_probe_air, position, direction,
@@ -9741,7 +9741,7 @@ H3_ALIGN static void object_light_gather(struct build *build)
 	if (build->lightprobe_slices && build->intensity_slices && build->lightprobe.atlas != NONE && build->lightprobe.whole &&
 		build->lightprobe.x == 0 && build->lightprobe.y == 0 && build->lightprobe.w == LIGHTMAP_ATLAS)
 	{
-		unsigned long texels = (unsigned long)H3_LIGHTPROBE_SIZE * H3_LIGHTPROBE_SIZE;
+		uint32_t texels = (uint32_t)H3_LIGHTPROBE_SIZE * H3_LIGHTPROBE_SIZE;
 
 		object_lightprobe.lightprobe_slices = malloc(texels * H3_LIGHTPROBE_SLICES);
 		object_lightprobe.intensity_slices = malloc(texels * H3_INTENSITY_SLICES);
@@ -9759,16 +9759,16 @@ H3_ALIGN static void object_light_gather(struct build *build)
 		}
 	}
 	h3_object_light_end(build->exposure, build->lightprobe.atlas);
-	platform_log("h3 level: objects' light: %ld air probes, %ld scenery probes at their placements (%ld with no placement), %ld instances' per-vertex lighting, the lightprobe texture %s, exposure %.2f",
+	platform_log("h3 level: objects' light: %d air probes, %d scenery probes at their placements (%d with no placement), %d instances' per-vertex lighting, the lightprobe texture %s, exposure %.2f",
 		air, scenery, unplaced, build->instance_probe_count, object_lightprobe.lightprobe_slices ? "kept" : "not kept", build->exposure);
 }
 #endif
 
 /* ---------- private code: render geometry */
 
-H3_ALIGN static struct material *material_for(struct build *build, short shader, short atlas, long vertices, long triangles)
+H3_ALIGN static struct material *material_for(struct build *build, short shader, short atlas, int32_t vertices, int32_t triangles)
 {
-	long i;
+	int32_t i;
 	struct material *m;
 
 	for (i = build->ce_material_count - 1; i >= 0; i--)
@@ -9786,7 +9786,7 @@ H3_ALIGN static struct material *material_for(struct build *build, short shader,
 	}
 	if (build->ce_material_count >= build->ce_material_capacity)
 	{
-		long capacity = build->ce_material_capacity ? build->ce_material_capacity * 2 : 64;
+		int32_t capacity = build->ce_material_capacity ? build->ce_material_capacity * 2 : 64;
 		struct material *grown = realloc(build->materials, capacity * sizeof(*grown));
 
 		if (!grown)
@@ -9809,10 +9809,10 @@ when any cluster that lists it is seen - Epitaph's sloped walls and hex floors o
 one instance (definition 59, 2406 triangles) placed in the level's middle, listed by the balconies' clusters
 21 and 26 among others; this build drew it through the one cluster its centre fell in (13), and a balcony
 looked out at nothing */
-H3_ALIGN static void instance_buckets_read(struct build *build, long instance_count)
+H3_ALIGN static void instance_buckets_read(struct build *build, int32_t instance_count)
 {
 	struct h3_cache *cache = build->cache;
-	long *counts, c, b, k, total = 0, listed = 0;
+	int32_t *counts, c, b, k, total = 0, listed = 0;
 
 	free(build->instance_cluster_first);
 	free(build->instance_clusters);
@@ -9820,7 +9820,7 @@ H3_ALIGN static void instance_buckets_read(struct build *build, long instance_co
 	build->instance_clusters = NULL;
 	if (instance_count <= 0 || build->cluster_count <= 0)
 		return;
-	counts = calloc((size_t)instance_count + 1, sizeof(long));
+	counts = calloc((size_t)instance_count + 1, sizeof(int32_t));
 	if (!counts)
 		return;
 	/* (twice: counted, then written) */
@@ -9829,8 +9829,8 @@ H3_ALIGN static void instance_buckets_read(struct build *build, long instance_co
 		for (c = 0; c < build->cluster_count; c++)
 		{
 			short mesh = h3_cache_read16(cache, build->clusters + H3_CLUSTER_SIZE * c + 0xD8);
-			long bucket_count, element_count;
-			unsigned long buckets, elements;
+			int32_t bucket_count, element_count;
+			uint32_t buckets, elements;
 
 			if (mesh < 0 || mesh >= build->bsp_geometry.mesh_count ||
 				!h3_cache_block(cache, build->bsp_geometry.meshes + H3_MESH_SIZE * mesh + 0x34, 0x10, &bucket_count, &buckets))
@@ -9844,7 +9844,7 @@ H3_ALIGN static void instance_buckets_read(struct build *build, long instance_co
 				for (k = 0; k < element_count && k < 65536; k++)
 				{
 					short instance = h3_cache_read16(cache, elements + 2 * k);
-					long j;
+					int32_t j;
 					boolean seen = FALSE;
 
 					if (instance < 0 || instance >= instance_count)
@@ -9863,7 +9863,7 @@ H3_ALIGN static void instance_buckets_read(struct build *build, long instance_co
 		}
 		if (pass == 0)
 		{
-			build->instance_cluster_first = calloc((size_t)instance_count + 1, sizeof(long));
+			build->instance_cluster_first = calloc((size_t)instance_count + 1, sizeof(int32_t));
 			for (k = 0; k < instance_count; k++)
 				total += counts[k];
 			build->instance_clusters = malloc((size_t)total * sizeof(short) + sizeof(short));
@@ -9886,19 +9886,19 @@ H3_ALIGN static void instance_buckets_read(struct build *build, long instance_co
 	/* (the ends: each instance's own count, duplicates left out) */
 	for (k = 0; k < instance_count; k++)
 	{
-		long first = build->instance_cluster_first[k];
+		int32_t first = build->instance_cluster_first[k];
 
 		listed += counts[k] > 0;
 		if (getenv("HALO_H3_INSTANCE_LOG") && counts[k] > 1)
-			platform_log("h3 level: instance %ld drawn through %ld clusters (%d ..)", k, counts[k], (int)build->instance_clusters[first]);
+			platform_log("h3 level: instance %d drawn through %d clusters (%d ..)", k, counts[k], (int)build->instance_clusters[first]);
 	}
 	/* (compacted to the counts: a duplicate leaves its slot unused) */
 	{
-		long at = 0;
+		int32_t at = 0;
 
 		for (k = 0; k < instance_count; k++)
 		{
-			long first = build->instance_cluster_first[k];
+			int32_t first = build->instance_cluster_first[k];
 
 			memmove(build->instance_clusters + at, build->instance_clusters + first, (size_t)counts[k] * sizeof(short));
 			build->instance_cluster_first[k] = at;
@@ -9906,7 +9906,7 @@ H3_ALIGN static void instance_buckets_read(struct build *build, long instance_co
 		}
 		build->instance_cluster_first[instance_count] = at;
 	}
-	platform_log("h3 level: instance buckets: %ld of %ld instances listed by the clusters' meshes (%ld listings)", listed, instance_count, total);
+	platform_log("h3 level: instance buckets: %d of %d instances listed by the clusters' meshes (%d listings)", listed, instance_count, total);
 	free(counts);
 }
 
@@ -9914,11 +9914,11 @@ H3_ALIGN static void instance_buckets_read(struct build *build, long instance_co
 an instance's, as the 360's clusters list it (instance_buckets_read) */
 H3_ALIGN static void more_clusters_put(struct build *build, struct material *m, short cluster)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < build->more_cluster_count; k++)
 	{
-		long pair[2];
+		int32_t pair[2];
 
 		if (build->more_clusters[k] == cluster || build->more_clusters[k] < 0 || build->more_clusters[k] >= 512)
 			continue;
@@ -9935,29 +9935,29 @@ coordinates the lightprobe atlas's (page whole) or the page's middle */
 H3_ALIGN static void geometry_add(struct build *build, struct section const *s, short cluster, float const *matrix,
 	struct placed_page const *page_given)
 {
-	long p;
+	int32_t p;
 
 	for (p = 0; p < s->part_count; p++)
 	{
 		struct section_part const *part = &s->parts[p];
 		struct placed_page const *page = page_given;
 		short shader;
-		long first = part->first, count = part->count, t, n;
-		long *remap;
+		int32_t first = part->first, count = part->count, t, n;
+		int32_t *remap;
 		struct material *m;
-		long used = 0;
+		int32_t used = 0;
 
 		if (part->material < 0 || part->material >= build->material_count || count < 3)
 		{
 			if (getenv("HALO_H3_DEBUG"))
-				fprintf(stderr, "h3 level: dropped part: material %d of %ld, %ld triangles\n", part->material, build->material_count, count / 3);
+				fprintf(stderr, "h3 level: dropped part: material %d of %d, %d triangles\n", part->material, build->material_count, count / 3);
 			continue;
 		}
 		shader = build->material_shader[part->material];
 		if (shader == NONE)
 		{
 			if (getenv("HALO_H3_DEBUG"))
-				fprintf(stderr, "h3 level: dropped part: material %d has no shader, %ld triangles\n", part->material, count / 3);
+				fprintf(stderr, "h3 level: dropped part: material %d has no shader, %d triangles\n", part->material, count / 3);
 			continue;
 		}
 		if (first < 0 || first > s->index_count || count > s->index_count - first)
@@ -9981,16 +9981,16 @@ H3_ALIGN static void geometry_add(struct build *build, struct section const *s, 
 			if (build->more_clusters[n] != cluster && build->more_clusters[n] >= 0 && build->more_clusters[n] < 512)
 				build->cluster_surfaces[build->more_clusters[n]] += count / 3;
 		if (getenv("HALO_H3_DEBUG"))
-			fprintf(stderr, "h3 level: kept part: shader %d %s, cluster %d, %s, %ld triangles\n", shader,
+			fprintf(stderr, "h3 level: kept part: shader %d %s, cluster %d, %s, %d triangles\n", shader,
 				tag_short_name(build->shaders[shader].path), cluster, matrix ? "instance" : "cluster", count / 3);
-		remap = malloc(s->vertex_count * sizeof(long));
+		remap = malloc(s->vertex_count * sizeof(int32_t));
 		if (!remap)
 			continue;
 		for (n = 0; n < s->vertex_count; n++)
 			remap[n] = -1;
 		for (t = 0; t < count; t++)
 		{
-			long v = s->indices[first + t];
+			int32_t v = s->indices[first + t];
 
 			if (remap[v] < 0)
 				remap[v] = used++;
@@ -10003,13 +10003,13 @@ H3_ALIGN static void geometry_add(struct build *build, struct section const *s, 
 			return;
 		}
 		{
-			long base = m->vertex_count;
-			unsigned char *out = bytes_grow(&m->vertices, (unsigned long)used * COMPRESSED_VERTEX_SIZE);
+			int32_t base = m->vertex_count;
+			unsigned char *out = bytes_grow(&m->vertices, (uint32_t)used * COMPRESSED_VERTEX_SIZE);
 			unsigned char *lightmap_out = bytes_grow(&m->lightmap_vertices,
-				(unsigned long)used * COMPRESSED_LIGHTMAP_VERTEX_SIZE);
+				(uint32_t)used * COMPRESSED_LIGHTMAP_VERTEX_SIZE);
 			float const *scale = build->shaders[shader].base_scale;
 			float *bake_normals = page->whole && s->lightmap_coordinates && build->lightprobe_normals ?
-				malloc((unsigned long)used * 3 * sizeof(float)) : NULL;
+				malloc((uint32_t)used * 3 * sizeof(float)) : NULL;
 
 			if (!out || !lightmap_out)
 			{
@@ -10022,7 +10022,7 @@ H3_ALIGN static void geometry_add(struct build *build, struct section const *s, 
 			{
 				unsigned char *o, *lo;
 				float position[3], lu, lv;
-				unsigned long packed[3];
+				uint32_t packed[3];
 				int k;
 
 				if (remap[n] < 0)
@@ -10084,8 +10084,8 @@ H3_ALIGN static void geometry_add(struct build *build, struct section const *s, 
 					unpack_vector(packed[0], normal);
 					normal_chart_place(normal, &lu, &lv);
 					if (getenv("HALO_H3_VERTEX_DEBUG") && n % 97 == 0)
-						platform_log("h3 normal light: %s vertex %ld normal %.2f %.2f %.2f at %.3f %.3f, page %ld %ld %ld x %ld%s", build->shaders[shader].path, (long)n,
-							normal[0], normal[1], normal[2], lu, lv, (long)page->x, (long)page->y, (long)page->w, (long)page->h, page->whole ? " whole" : "");
+						platform_log("h3 normal light: %s vertex %d normal %.2f %.2f %.2f at %.3f %.3f, page %d %d %d x %d%s", build->shaders[shader].path, (int32_t)n,
+							normal[0], normal[1], normal[2], lu, lv, (int32_t)page->x, (int32_t)page->y, (int32_t)page->w, (int32_t)page->h, page->whole ? " whole" : "");
 				}
 				lu = (page->x + lu * page->w) / (float)LIGHTMAP_ATLAS;
 				lv = (page->y + lv * page->h) / (float)LIGHTMAP_ATLAS;
@@ -10099,7 +10099,7 @@ H3_ALIGN static void geometry_add(struct build *build, struct section const *s, 
 				/* (its incident direction: the lightprobe's dominant light there) */
 				{
 					float sh[4][3], intensity[3], normal[3];
-					unsigned long incident = packed[0];
+					uint32_t incident = packed[0];
 
 					if (page->whole && s->lightmap_coordinates &&
 						lightprobe_sample(build, s->lightmap_coordinates[2 * n], s->lightmap_coordinates[2 * n + 1], sh, intensity))
@@ -10109,16 +10109,16 @@ H3_ALIGN static void geometry_add(struct build *build, struct section const *s, 
 					}
 					write32(lo, incident);
 				}
-				write16(lo + 4, (long)(lu * 32767.0f + 0.5f));
-				write16(lo + 6, (long)(lv * 32767.0f + 0.5f));
+				write16(lo + 4, (int32_t)(lu * 32767.0f + 0.5f));
+				write16(lo + 6, (int32_t)(lv * 32767.0f + 0.5f));
 			}
 			/* the triangles: Halo 3's counter-clockwise, this engine's clockwise */
 			for (t = 0; t < count; t += 3)
 			{
 				unsigned char triangle[6];
-				long a = remap[s->indices[first + t]];
-				long b = remap[s->indices[first + t + 1]];
-				long c = remap[s->indices[first + t + 2]];
+				int32_t a = remap[s->indices[first + t]];
+				int32_t b = remap[s->indices[first + t + 1]];
+				int32_t c = remap[s->indices[first + t + 2]];
 				float bounds[6];
 				int k;
 
@@ -10127,8 +10127,8 @@ H3_ALIGN static void geometry_add(struct build *build, struct section const *s, 
 				if (bake_normals)
 				{
 					float uv[6], normals[9];
-					long const corners[3] = { s->indices[first + t], s->indices[first + t + 1], s->indices[first + t + 2] };
-					long const used_corners[3] = { a, b, c };
+					int32_t const corners[3] = { s->indices[first + t], s->indices[first + t + 1], s->indices[first + t + 2] };
+					int32_t const used_corners[3] = { a, b, c };
 
 					for (k = 0; k < 3; k++)
 					{
@@ -10177,15 +10177,15 @@ H3_ALIGN static short lit_blend_variant(struct build *build, short shader, struc
 	struct bitmap *grown;
 	struct lit_blend_variant *e;
 	double sum = 0.0;
-	long t, i, nearest = NONE, count = part->count - part->count % 3;
+	int32_t t, i, nearest = NONE, count = part->count - part->count % 3;
 	int step, k;
-	unsigned long bytes;
+	uint32_t bytes;
 
 	if (base->bitmap == NONE || !build->bitmaps[base->bitmap].lit_blend || !build->bitmaps[base->bitmap].held_rgba || count <= 0)
 		return shader;
 	for (t = 0; t < count; t++)
 	{
-		long n = s->indices[part->first + t];
+		int32_t n = s->indices[part->first + t];
 		float normal[3], turned[3], light[3];
 
 		unpack_vector(s->packed[3 * n], normal);
@@ -10216,7 +10216,7 @@ H3_ALIGN static short lit_blend_variant(struct build *build, short shader, struc
 	if (nearest != NONE)
 	{
 		/* (not the material's first light: a copy of its shader and of its held map) */
-		bytes = (unsigned long)build->bitmaps[base->bitmap].made_width * build->bitmaps[base->bitmap].made_height * 4;
+		bytes = (uint32_t)build->bitmaps[base->bitmap].made_width * build->bitmaps[base->bitmap].made_height * 4;
 		if (build->shader_count >= MAXIMUM_SHADERS || !bytes || !(grown = realloc(build->bitmaps, (build->bitmap_count + 1) * sizeof(*grown))))
 			return build->lit_blend_variants[nearest].shader;
 		build->bitmaps = grown;
@@ -10250,17 +10250,17 @@ caller's patch then) */
 H3_ALIGN static boolean geometry_add_per_vertex(struct build *build, struct section const *s, short cluster, float const *matrix,
 	float const *vertex_sh)
 {
-	long p;
+	int32_t p;
 	boolean added = FALSE;
 
 	for (p = 0; p < s->part_count; p++)
 	{
 		struct section_part const *part = &s->parts[p];
-		long first = part->first, count = part->count, t, triangles, all, columns, rows, bx, by, done;
+		int32_t first = part->first, count = part->count, t, triangles, all, columns, rows, bx, by, done;
 		short shader, atlas;
 		struct material *m;
 		unsigned char *out, *lightmap_out;
-		long base;
+		int32_t base;
 		float const *scale;
 
 		if (part->material < 0 || part->material >= build->material_count || count < 3 ||
@@ -10278,7 +10278,7 @@ H3_ALIGN static boolean geometry_add_per_vertex(struct build *build, struct sect
 		{
 		done = 0;
 		triangles = all < MAXIMUM_MATERIAL_VERTICES / 3 - 1 ? all : MAXIMUM_MATERIAL_VERTICES / 3 - 1;
-		columns = (long)ceilf(sqrtf((float)triangles));
+		columns = (int32_t)ceilf(sqrtf((float)triangles));
 		rows = (triangles + columns - 1) / columns;
 		atlas = atlas_place(build, 2 * columns, 2 * rows, &bx, &by);
 		if (atlas == NONE)
@@ -10287,7 +10287,7 @@ H3_ALIGN static boolean geometry_add_per_vertex(struct build *build, struct sect
 			piece left out, logged) */
 			if (!added)
 				return FALSE;
-			platform_log("h3 level: no lightmap room for %ld triangles of per-vertex light: left out", triangles);
+			platform_log("h3 level: no lightmap room for %d triangles of per-vertex light: left out", triangles);
 			continue;
 		}
 		added = TRUE;
@@ -10300,8 +10300,8 @@ H3_ALIGN static boolean geometry_add_per_vertex(struct build *build, struct sect
 			return FALSE;
 		}
 		base = m->vertex_count;
-		out = bytes_grow(&m->vertices, (unsigned long)3 * triangles * COMPRESSED_VERTEX_SIZE);
-		lightmap_out = bytes_grow(&m->lightmap_vertices, (unsigned long)3 * triangles * COMPRESSED_LIGHTMAP_VERTEX_SIZE);
+		out = bytes_grow(&m->vertices, (uint32_t)3 * triangles * COMPRESSED_VERTEX_SIZE);
+		lightmap_out = bytes_grow(&m->lightmap_vertices, (uint32_t)3 * triangles * COMPRESSED_LIGHTMAP_VERTEX_SIZE);
 		if (!out || !lightmap_out)
 		{
 			build_fail(build, "out of memory");
@@ -10310,18 +10310,18 @@ H3_ALIGN static boolean geometry_add_per_vertex(struct build *build, struct sect
 		scale = build->shaders[shader].base_scale;
 		for (t = 0; t < triangles; t++)
 		{
-			long cx = bx + 2 * (t % columns), cy = by + 2 * (t / columns);
+			int32_t cx = bx + 2 * (t % columns), cy = by + 2 * (t / columns);
 			float corner_light[3][3], fourth[3], bounds[6];
 			unsigned char triangle[6];
 			int c, k;
 
 			for (c = 0; c < 3; c++)
 			{
-				long n = s->indices[first + 3 * t + c];
+				int32_t n = s->indices[first + 3 * t + c];
 				unsigned char *o = out + (3 * done + c) * COMPRESSED_VERTEX_SIZE;
 				unsigned char *lo = lightmap_out + (3 * done + c) * COMPRESSED_LIGHTMAP_VERTEX_SIZE;
 				float position[3], normal[3], lu, lv;
-				unsigned long packed[3];
+				uint32_t packed[3];
 
 				for (k = 0; k < 3; k++)
 				{
@@ -10384,8 +10384,8 @@ H3_ALIGN static boolean geometry_add_per_vertex(struct build *build, struct sect
 					sh_sign_apply(sh);
 					write32(lo, incident_pack(sh, v, normal));
 				}
-				write16(lo + 4, (long)(lu * 32767.0f + 0.5f));
-				write16(lo + 6, (long)(lv * 32767.0f + 0.5f));
+				write16(lo + 4, (int32_t)(lu * 32767.0f + 0.5f));
+				write16(lo + 6, (int32_t)(lv * 32767.0f + 0.5f));
 			}
 			for (k = 0; k < 3; k++)
 			{
@@ -10427,12 +10427,12 @@ H3_ALIGN static boolean geometry_add_per_vertex(struct build *build, struct sect
 struct region
 {
 	struct bytes b;
-	unsigned long link;
+	uint32_t link;
 };
 
-H3_ALIGN static unsigned long region_alloc(struct region *r, unsigned long size)
+H3_ALIGN static uint32_t region_alloc(struct region *r, uint32_t size)
 {
-	unsigned long offset;
+	uint32_t offset;
 
 	while (r->b.size & 3)
 		bytes_grow(&r->b, 1), r->b.data[r->b.size - 1] = 0;
@@ -10443,27 +10443,27 @@ H3_ALIGN static unsigned long region_alloc(struct region *r, unsigned long size)
 	return offset;
 }
 
-H3_ALIGN static unsigned char *region_at(struct region *r, unsigned long offset)
+H3_ALIGN static unsigned char *region_at(struct region *r, uint32_t offset)
 {
 	return r->b.data + offset;
 }
 
-H3_ALIGN static unsigned long region_block(struct region *r, unsigned long field, long count, unsigned long size)
+H3_ALIGN static uint32_t region_block(struct region *r, uint32_t field, int32_t count, uint32_t size)
 {
-	unsigned long offset = count ? region_alloc(r, (unsigned long)count * size) : 0;
+	uint32_t offset = count ? region_alloc(r, (uint32_t)count * size) : 0;
 
 	if (r->b.failed)
 		return 0;
-	write32(region_at(r, field), (unsigned long)count);
+	write32(region_at(r, field), (uint32_t)count);
 	write32(region_at(r, field + 4), count ? r->link + offset : 0);
 	write32(region_at(r, field + 8), 0);
 
 	return offset;
 }
 
-H3_ALIGN static void region_data(struct region *r, unsigned long field, void const *data, unsigned long size)
+H3_ALIGN static void region_data(struct region *r, uint32_t field, void const *data, uint32_t size)
 {
-	unsigned long offset = size ? region_alloc(r, size) : 0;
+	uint32_t offset = size ? region_alloc(r, size) : 0;
 
 	if (r->b.failed)
 		return;
@@ -10476,13 +10476,13 @@ H3_ALIGN static void region_data(struct region *r, unsigned long field, void con
 	write32(region_at(r, field + 16), 0);
 }
 
-static unsigned long *reference_names;
-static long reference_name_count;
+static uint32_t *reference_names;
+static int32_t reference_name_count;
 
-H3_ALIGN static void region_reference(struct region *r, unsigned long field, unsigned long group, unsigned long id)
+H3_ALIGN static void region_reference(struct region *r, uint32_t field, uint32_t group, uint32_t id)
 {
 	unsigned char *p = region_at(r, field);
-	long index = (long)(id & 0xFFFF);
+	int32_t index = (int32_t)(id & 0xFFFF);
 
 	write32(p, id == 0xFFFFFFFFUL ? 0xFFFFFFFFUL : group);
 	write32(p + 4, id != 0xFFFFFFFFUL && index < reference_name_count ? reference_names[index] : 0);
@@ -10492,7 +10492,7 @@ H3_ALIGN static void region_reference(struct region *r, unsigned long field, uns
 
 /* ---------- private code: collision */
 
-static unsigned long const h3_collision_sizes[8] = { 8, 16, 8, 4, 16, 12, 12, 16 };
+static uint32_t const h3_collision_sizes[8] = { 8, 16, 8, 4, 16, 12, 12, 16 };
 
 /* ODST's large collision BSP (its levels' own: the structure BSP resource's
 second block, the first then empty), the layout of the ODST kit's
@@ -10505,14 +10505,14 @@ breakable surface set and breakable surface - shorts - and the flags at
 right surface), vertices 20 (point, first edge, sink). Its indices are
 longs, a child or plane's top bit its flag: this engine's own layout but
 for the surfaces' tail and the vertices' sink */
-static unsigned long const h3_collision_large_sizes[8] = { 12, 16, 8, 8, 20, 16, 24, 20 };
+static uint32_t const h3_collision_large_sizes[8] = { 12, 16, 8, 8, 20, 16, 24, 20 };
 
 #define COLLISION_SIZE(bsp, k) ((bsp)->large ? h3_collision_large_sizes[k] : h3_collision_sizes[k])
 
 /* a collision BSP's eight blocks (at control offset field of the collision
 resource): the requests for their elements */
-H3_ALIGN static boolean collision_request(struct build *build, unsigned long field, struct collision_bsp *bsp,
-	struct h3_page_request **requests, long *count, long *capacity, boolean large)
+H3_ALIGN static boolean collision_request(struct build *build, uint32_t field, struct collision_bsp *bsp,
+	struct h3_page_request **requests, int32_t *count, int32_t *capacity, boolean large)
 {
 	struct h3_resource *r = &build->collision_resource;
 	int k;
@@ -10521,8 +10521,8 @@ H3_ALIGN static boolean collision_request(struct build *build, unsigned long fie
 	bsp->large = large;
 	for (k = 0; k < 8; k++)
 	{
-		long n = (long)h3_resource_read32(r, field + 12 * k);
-		unsigned long kind, at;
+		int32_t n = (int32_t)h3_resource_read32(r, field + 12 * k);
+		uint32_t kind, at;
 		struct h3_page_request *q;
 
 		if (n < 0 || n > 0x800000)
@@ -10531,13 +10531,13 @@ H3_ALIGN static boolean collision_request(struct build *build, unsigned long fie
 		if (!n)
 			continue;
 		if (!h3_resource_pointer(r, field + 12 * k + 4, &kind, &at) || kind != 4 ||
-			at > r->size[0] || (unsigned long)n * COLLISION_SIZE(bsp, k) > r->size[0] - at)
+			at > r->size[0] || (uint32_t)n * COLLISION_SIZE(bsp, k) > r->size[0] - at)
 		{
 			return FALSE;
 		}
 		if (*count >= *capacity)
 		{
-			long grown_capacity = *capacity ? *capacity * 2 : 256;
+			int32_t grown_capacity = *capacity ? *capacity * 2 : 256;
 			struct h3_page_request *grown = realloc(*requests, grown_capacity * sizeof(**requests));
 
 			if (!grown)
@@ -10549,7 +10549,7 @@ H3_ALIGN static boolean collision_request(struct build *build, unsigned long fie
 		memset(q, 0, sizeof(*q));
 		q->page = r->page[0];
 		q->offset = r->offset[0] + at;
-		q->size = (unsigned long)n * COLLISION_SIZE(bsp, k);
+		q->size = (uint32_t)n * COLLISION_SIZE(bsp, k);
 		q->context = bsp;
 		q->tag = 1000 + k;
 	}
@@ -10583,36 +10583,36 @@ enum
 
 struct collision_split
 {
-	long *pieces;        /* a surface's piece count (1 if not cut), NULL if none is */
-	long extra_nodes;    /* the most new 2D nodes the cuts need */
+	int32_t *pieces;        /* a surface's piece count (1 if not cut), NULL if none is */
+	int32_t extra_nodes;    /* the most new 2D nodes the cuts need */
 };
 
 extern short const global_projection3d_mappings[3][2][2];
 
-H3_ALIGN static long split_piece_count(long edges)
+H3_ALIGN static int32_t split_piece_count(int32_t edges)
 {
 	return edges <= SPLIT_EDGES ? 1 : 1 + (edges - SPLIT_EDGES + (SPLIT_EDGES - 3)) / (SPLIT_EDGES - 2);
 }
 
 /* (the same count over ODST's large arrays) */
-H3_ALIGN static long collision_split_count_large(struct collision_bsp const *bsp, struct collision_split *split)
+H3_ALIGN static int32_t collision_split_count_large(struct collision_bsp const *bsp, struct collision_split *split)
 {
-	long i, extra = 0;
+	int32_t i, extra = 0;
 
 	for (i = 0; i < bsp->counts[5]; i++)
 	{
 		unsigned char const *surface = bsp->arrays[5] + 16 * i;
-		unsigned long first = read32(surface + 4), e = first;
-		long n = 0;
+		uint32_t first = read32(surface + 4), e = first;
+		int32_t n = 0;
 
 		if (first == 0xFFFFFFFFUL)
 			continue;
-		while (e < (unsigned long)bsp->counts[6] && n < SPLIT_RING_MOST)
+		while (e < (uint32_t)bsp->counts[6] && n < SPLIT_RING_MOST)
 		{
 			unsigned char const *edge = bsp->arrays[6] + 24 * e;
 
 			n++;
-			e = read32(edge + 8 + 4 * (read32(edge + 20) == (unsigned long)i));
+			e = read32(edge + 8 + 4 * (read32(edge + 20) == (uint32_t)i));
 			if (e == first)
 				break;
 		}
@@ -10620,7 +10620,7 @@ H3_ALIGN static long collision_split_count_large(struct collision_bsp const *bsp
 			continue;
 		if (!split->pieces)
 		{
-			split->pieces = calloc(bsp->counts[5], sizeof(long));
+			split->pieces = calloc(bsp->counts[5], sizeof(int32_t));
 			if (!split->pieces)
 				return 0;
 		}
@@ -10636,17 +10636,17 @@ H3_ALIGN static long collision_split_count_large(struct collision_bsp const *bsp
 
 		for (c = 0; c < 2; c++)
 		{
-			unsigned long child = read32(node + 12 + 4 * c);
+			uint32_t child = read32(node + 12 + 4 * c);
 
-			if ((child & 0x80000000UL) && (long)(child & 0x7FFFFFFFUL) < bsp->counts[5] && split->pieces[child & 0x7FFFFFFFUL] > 1)
+			if ((child & 0x80000000UL) && (int32_t)(child & 0x7FFFFFFFUL) < bsp->counts[5] && split->pieces[child & 0x7FFFFFFFUL] > 1)
 				split->extra_nodes += split->pieces[child & 0x7FFFFFFFUL] - 1;
 		}
 	}
 	for (i = 0; i < bsp->counts[3]; i++)
 	{
-		unsigned long root = read32(bsp->arrays[3] + 8 * i + 4);
+		uint32_t root = read32(bsp->arrays[3] + 8 * i + 4);
 
-		if ((root & 0x80000000UL) && (long)(root & 0x7FFFFFFFUL) < bsp->counts[5] && split->pieces[root & 0x7FFFFFFFUL] > 1)
+		if ((root & 0x80000000UL) && (int32_t)(root & 0x7FFFFFFFUL) < bsp->counts[5] && split->pieces[root & 0x7FFFFFFFUL] > 1)
 			split->extra_nodes += split->pieces[root & 0x7FFFFFFFUL] - 1;
 	}
 	return extra;
@@ -10655,9 +10655,9 @@ H3_ALIGN static long collision_split_count_large(struct collision_bsp const *bsp
 /* the surfaces to cut (Halo 3's arrays): the new surfaces (and edges) they
 need; split->extra_nodes the 2D nodes, counting each place a surface ends a
 2D BSP (a node's child or a reference's root) */
-H3_ALIGN static long collision_split_count(struct collision_bsp const *bsp, struct collision_split *split)
+H3_ALIGN static int32_t collision_split_count(struct collision_bsp const *bsp, struct collision_split *split)
 {
-	long i, extra = 0;
+	int32_t i, extra = 0;
 
 	memset(split, 0, sizeof(*split));
 	if (bsp->large)
@@ -10665,7 +10665,7 @@ H3_ALIGN static long collision_split_count(struct collision_bsp const *bsp, stru
 	for (i = 0; i < bsp->counts[5]; i++)
 	{
 		unsigned char const *surface = bsp->arrays[5] + 12 * i;
-		long first = (long)(unsigned short)read16(surface + 2), e = first, n = 0;
+		int32_t first = (int32_t)(unsigned short)read16(surface + 2), e = first, n = 0;
 
 		if (first == 0xFFFF)
 			continue;
@@ -10674,7 +10674,7 @@ H3_ALIGN static long collision_split_count(struct collision_bsp const *bsp, stru
 			unsigned char const *edge = bsp->arrays[6] + 12 * e;
 
 			n++;
-			e = (long)(unsigned short)read16(edge + 4 + 2 * ((unsigned short)read16(edge + 10) == i));
+			e = (int32_t)(unsigned short)read16(edge + 4 + 2 * ((unsigned short)read16(edge + 10) == i));
 			if (e == first)
 				break;
 		}
@@ -10682,7 +10682,7 @@ H3_ALIGN static long collision_split_count(struct collision_bsp const *bsp, stru
 			continue;
 		if (!split->pieces)
 		{
-			split->pieces = calloc(bsp->counts[5], sizeof(long));
+			split->pieces = calloc(bsp->counts[5], sizeof(int32_t));
 			if (!split->pieces)
 				return 0;
 		}
@@ -10698,17 +10698,17 @@ H3_ALIGN static long collision_split_count(struct collision_bsp const *bsp, stru
 
 		for (c = 0; c < 2; c++)
 		{
-			unsigned long child = (unsigned short)read16(node + 12 + 2 * c);
+			uint32_t child = (unsigned short)read16(node + 12 + 2 * c);
 
-			if ((child & 0x8000) && (long)(child & 0x7FFF) < bsp->counts[5] && split->pieces[child & 0x7FFF] > 1)
+			if ((child & 0x8000) && (int32_t)(child & 0x7FFF) < bsp->counts[5] && split->pieces[child & 0x7FFF] > 1)
 				split->extra_nodes += split->pieces[child & 0x7FFF] - 1;
 		}
 	}
 	for (i = 0; i < bsp->counts[3]; i++)
 	{
-		unsigned long root = (unsigned short)read16(bsp->arrays[3] + 4 * i + 2);
+		uint32_t root = (unsigned short)read16(bsp->arrays[3] + 4 * i + 2);
 
-		if ((root & 0x8000) && (long)(root & 0x7FFF) < bsp->counts[5] && split->pieces[root & 0x7FFF] > 1)
+		if ((root & 0x8000) && (int32_t)(root & 0x7FFF) < bsp->counts[5] && split->pieces[root & 0x7FFF] > 1)
 			split->extra_nodes += split->pieces[root & 0x7FFF] - 1;
 	}
 	return extra;
@@ -10723,48 +10723,48 @@ H3_ALIGN static void collision_split_free(struct collision_split *split)
 /* (a cut surface's pieces: its first surface index, and its corners) */
 struct split_surface
 {
-	long first_piece;    /* the second piece's surface; the rest follow */
-	long count;
-	long corners;        /* its ring's edge count */
-	long *vertices;      /* each edge's first corner, in ring order */
+	int32_t first_piece;    /* the second piece's surface; the rest follow */
+	int32_t count;
+	int32_t corners;        /* its ring's edge count */
+	int32_t *vertices;      /* each edge's first corner, in ring order */
 };
 
 /* the cuts made in this engine's arrays (out[k] each block, counts Halo
 3's, the blocks counts plus the new elements) */
-H3_ALIGN static void collision_split_surfaces(struct region *r, unsigned long field, unsigned long const *out,
-	long const *counts, struct collision_split const *split)
+H3_ALIGN static void collision_split_surfaces(struct region *r, uint32_t field, uint32_t const *out,
+	int32_t const *counts, struct collision_split const *split)
 {
-	static unsigned long const ce_sizes[8] = { 12, 16, 8, 8, 20, 12, 24, 16 };
-	long surface_next = counts[5], edge_next = counts[6], node_next = counts[4], node_most;
-	long i, t, k;
+	static uint32_t const ce_sizes[8] = { 12, 16, 8, 8, 20, 12, 24, 16 };
+	int32_t surface_next = counts[5], edge_next = counts[6], node_next = counts[4], node_most;
+	int32_t i, t, k;
 	struct split_surface *cut = calloc(counts[5], sizeof(*cut));
-	long *ring = malloc(SPLIT_RING_MOST * sizeof(long));
-	long *stack = NULL, stack_size = 0, stack_capacity = 0;
-	long cut_surfaces = 0;
+	int32_t *ring = malloc(SPLIT_RING_MOST * sizeof(int32_t));
+	int32_t *stack = NULL, stack_size = 0, stack_capacity = 0;
+	int32_t cut_surfaces = 0;
 
 	node_most = counts[4] + split->extra_nodes;
-#define AT(k, i) (region_at(r, out[k] + ce_sizes[k] * (unsigned long)(i)))
+#define AT(k, i) (region_at(r, out[k] + ce_sizes[k] * (uint32_t)(i)))
 	if (!cut || !ring)
 		goto done;
 	/* the surfaces and edges */
 	for (i = 0; i < counts[5]; i++)
 	{
-		long n = 0, e, first, pieces = split->pieces[i], piece;
+		int32_t n = 0, e, first, pieces = split->pieces[i], piece;
 		unsigned char *surface;
 
 		if (pieces <= 1)
 			continue;
 		surface = AT(5, i);
-		first = (long)read32(surface + 4);
+		first = (int32_t)read32(surface + 4);
 		e = first;
 		do
 		{
 			unsigned char *edge = AT(6, e);
 
 			ring[n++] = e;
-			e = (long)read32(edge + 8 + 4 * (read32(edge + 20) == (unsigned long)i));
+			e = (int32_t)read32(edge + 8 + 4 * (read32(edge + 20) == (uint32_t)i));
 		} while (e != first && n < SPLIT_RING_MOST);
-		cut[i].vertices = malloc(n * sizeof(long));
+		cut[i].vertices = malloc(n * sizeof(int32_t));
 		if (!cut[i].vertices)
 			continue;
 		cut[i].first_piece = surface_next;
@@ -10774,50 +10774,50 @@ H3_ALIGN static void collision_split_surfaces(struct region *r, unsigned long fi
 		{
 			unsigned char *edge = AT(6, ring[t]);
 
-			cut[i].vertices[t] = (long)read32(edge + 4 * (read32(edge + 20) == (unsigned long)i));
+			cut[i].vertices[t] = (int32_t)read32(edge + 4 * (read32(edge + 20) == (uint32_t)i));
 		}
 		/* piece 0: edges 0..6 then cut 0 (corner 7 to corner 0); piece p
 		(0 < p < last): cut p-1 the other way, edges 7+6(p-1).. six of them,
 		cut p; the last: cut p-1 the other way and the edges left */
 		for (piece = 0; piece < pieces; piece++)
 		{
-			long surface_index = piece ? surface_next + piece - 1 : i;
-			long from = piece ? SPLIT_EDGES - 1 + (SPLIT_EDGES - 2) * (piece - 1) : 0;
-			long to = piece == pieces - 1 ? n : SPLIT_EDGES - 1 + (SPLIT_EDGES - 2) * piece;  /* edges [from, to) */
-			long cut_in = piece ? edge_next + piece - 1 : NONE, cut_out = piece < pieces - 1 ? edge_next + piece : NONE;
-			long first_edge = piece ? cut_in : ring[0];
+			int32_t surface_index = piece ? surface_next + piece - 1 : i;
+			int32_t from = piece ? SPLIT_EDGES - 1 + (SPLIT_EDGES - 2) * (piece - 1) : 0;
+			int32_t to = piece == pieces - 1 ? n : SPLIT_EDGES - 1 + (SPLIT_EDGES - 2) * piece;  /* edges [from, to) */
+			int32_t cut_in = piece ? edge_next + piece - 1 : NONE, cut_out = piece < pieces - 1 ? edge_next + piece : NONE;
+			int32_t first_edge = piece ? cut_in : ring[0];
 
 			if (piece)
 			{
 				memcpy(AT(5, surface_index), surface, 12);
-				write32(AT(5, surface_index) + 4, (unsigned long)cut_in);
+				write32(AT(5, surface_index) + 4, (uint32_t)cut_in);
 			}
 			for (t = from; t < to; t++)
 			{
 				unsigned char *edge = AT(6, ring[t]);
-				int side = read32(edge + 20) == (unsigned long)i;
+				int side = read32(edge + 20) == (uint32_t)i;
 
-				write32(edge + 16 + 4 * side, (unsigned long)surface_index);
+				write32(edge + 16 + 4 * side, (uint32_t)surface_index);
 				if (t == to - 1)
-					write32(edge + 8 + 4 * side, (unsigned long)(cut_out != NONE ? cut_out : first_edge));
+					write32(edge + 8 + 4 * side, (uint32_t)(cut_out != NONE ? cut_out : first_edge));
 			}
 			if (cut_in != NONE)
 			{
 				/* (the cut into this piece: its side 1, corner 0 to corner from) */
 				unsigned char *edge = AT(6, cut_in);
 
-				write32(edge + 12, (unsigned long)ring[from]);
-				write32(edge + 20, (unsigned long)surface_index);
+				write32(edge + 12, (uint32_t)ring[from]);
+				write32(edge + 20, (uint32_t)surface_index);
 			}
 			if (cut_out != NONE)
 			{
 				/* (the cut out of it: side 0, corner to back to corner 0) */
 				unsigned char *edge = AT(6, cut_out);
 
-				write32(edge, (unsigned long)cut[i].vertices[to]);
-				write32(edge + 4, (unsigned long)cut[i].vertices[0]);
-				write32(edge + 8, (unsigned long)first_edge);
-				write32(edge + 16, (unsigned long)surface_index);
+				write32(edge, (uint32_t)cut[i].vertices[to]);
+				write32(edge + 4, (uint32_t)cut[i].vertices[0]);
+				write32(edge + 8, (uint32_t)first_edge);
+				write32(edge + 16, (uint32_t)surface_index);
 			}
 		}
 		surface_next += pieces - 1;
@@ -10829,13 +10829,13 @@ H3_ALIGN static void collision_split_surfaces(struct region *r, unsigned long fi
 	for (i = 0; i < counts[3]; i++)
 	{
 		unsigned char *reference = AT(3, i);
-		unsigned long designator = read32(reference);
-		long plane = (long)(designator & 0x7FFFFFFFUL);
+		uint32_t designator = read32(reference);
+		int32_t plane = (int32_t)(designator & 0x7FFFFFFFUL);
 		float n3[3];
 		short projection, sign;
 		short const *mapping;
 
-		if (plane >= (long)read32(region_at(r, field + 12 * 1)))
+		if (plane >= (int32_t)read32(region_at(r, field + 12 * 1)))
 			continue;
 		for (k = 0; k < 3; k++)
 			n3[k] = readf(AT(1, plane) + 4 * k);
@@ -10847,29 +10847,29 @@ H3_ALIGN static void collision_split_surfaces(struct region *r, unsigned long fi
 		for (t = -1; ; )
 		{
 			unsigned char *slot = t < 0 ? reference + 4 : AT(4, t / 2) + 12 + 4 * (t & 1);
-			unsigned long child = read32(slot);
+			uint32_t child = read32(slot);
 
 			if (child & 0x80000000UL)
 			{
-				long surface_index = (long)(child & 0x7FFFFFFFUL);
+				int32_t surface_index = (int32_t)(child & 0x7FFFFFFFUL);
 
 				if (child != 0xFFFFFFFFUL && surface_index < counts[5] && cut[surface_index].count > 1 &&
 					node_next + cut[surface_index].count - 1 <= node_most)
 				{
 					struct split_surface const *c = &cut[surface_index];
-					long piece;
+					int32_t piece;
 
-					write32(slot, (unsigned long)node_next);
+					write32(slot, (uint32_t)node_next);
 					for (piece = 0; piece < c->count - 1; piece++)
 					{
 						unsigned char *node = AT(4, node_next);
-						long corner = SPLIT_EDGES - 1 + (SPLIT_EDGES - 2) * piece;
+						int32_t corner = SPLIT_EDGES - 1 + (SPLIT_EDGES - 2) * piece;
 						unsigned char *a = AT(7, c->vertices[0]), *b = AT(7, c->vertices[corner]);
 						unsigned char *inside = AT(7, c->vertices[corner - 1]);
 						float ax = readf(a + 4 * mapping[0]), ay = readf(a + 4 * mapping[1]);
 						float bx = readf(b + 4 * mapping[0]), by = readf(b + 4 * mapping[1]);
 						float nx = by - ay, ny = ax - bx, length = sqrtf(nx * nx + ny * ny), d, in;
-						long other = piece == c->count - 2 ? (long)(0x80000000UL | (unsigned long)(c->first_piece + piece)) :
+						int32_t other = piece == c->count - 2 ? (int32_t)(0x80000000UL | (uint32_t)(c->first_piece + piece)) :
 							node_next + 1;
 
 						if (length > 0.0f)
@@ -10880,28 +10880,28 @@ H3_ALIGN static void collision_split_surfaces(struct region *r, unsigned long fi
 						writef(node + 4, ny);
 						writef(node + 8, d);
 						/* (this piece where its inside corner is; the rest the other side) */
-						write32(node + 12 + 4 * (in >= 0.0f), piece ? 0x80000000UL | (unsigned long)(c->first_piece + piece - 1) :
-							0x80000000UL | (unsigned long)surface_index);
-						write32(node + 12 + 4 * (in < 0.0f), (unsigned long)other);
+						write32(node + 12 + 4 * (in >= 0.0f), piece ? 0x80000000UL | (uint32_t)(c->first_piece + piece - 1) :
+							0x80000000UL | (uint32_t)surface_index);
+						write32(node + 12 + 4 * (in < 0.0f), (uint32_t)other);
 						node_next++;
 					}
 				}
 			}
-			else if ((long)child < counts[4])
+			else if ((int32_t)child < counts[4])
 			{
 				/* (a node of the map's: its two children looked at) */
 				if (stack_size + 2 > stack_capacity)
 				{
-					long grown_capacity = stack_capacity ? stack_capacity * 2 : 256;
-					long *grown = realloc(stack, grown_capacity * sizeof(long));
+					int32_t grown_capacity = stack_capacity ? stack_capacity * 2 : 256;
+					int32_t *grown = realloc(stack, grown_capacity * sizeof(int32_t));
 
 					if (!grown)
 						break;
 					stack = grown;
 					stack_capacity = grown_capacity;
 				}
-				stack[stack_size++] = (long)child * 2;
-				stack[stack_size++] = (long)child * 2 + 1;
+				stack[stack_size++] = (int32_t)child * 2;
+				stack[stack_size++] = (int32_t)child * 2 + 1;
 			}
 			if (!stack_size)
 				break;
@@ -10910,9 +10910,9 @@ H3_ALIGN static void collision_split_surfaces(struct region *r, unsigned long fi
 	}
 	/* (the 2D nodes block as many as made: a node shared by references is
 	cut once) */
-	write32(region_at(r, field + 12 * 4), (unsigned long)node_next);
+	write32(region_at(r, field + 12 * 4), (uint32_t)node_next);
 	if (getenv("HALO_H3_DEBUG"))
-		fprintf(stderr, "h3 level: collision: %ld surfaces of more than %d edges cut into %ld more, %ld 2D nodes added (of %ld)\n",
+		fprintf(stderr, "h3 level: collision: %d surfaces of more than %d edges cut into %d more, %d 2D nodes added (of %d)\n",
 			cut_surfaces, SPLIT_EDGES, surface_next - counts[5], node_next - counts[4], split->extra_nodes);
 done:
 #undef AT
@@ -10934,8 +10934,8 @@ short h2_effects_surface_material(char const *name);
 /* the name of a global material by its index (matg's, 0x464, 0x170 each, the name first: h3_weapons.c), NULL none */
 H3_ALIGN static char const *global_material_name(struct h3_cache *cache, short index)
 {
-	long matg = index >= 0 ? h3_cache_find_tag(cache, 'matg', NULL) : NONE, count = 0;
-	unsigned long materials = 0;
+	int32_t matg = index >= 0 ? h3_cache_find_tag(cache, 'matg', NULL) : NONE, count = 0;
+	uint32_t materials = 0;
 	struct h3_cache_tag t;
 
 	if (matg == NONE || !h3_cache_tag_get(cache, matg, &t) || !t.address || !h3_cache_block(cache, t.address + 0x464, 0x170, &count, &materials) ||
@@ -10943,15 +10943,15 @@ H3_ALIGN static char const *global_material_name(struct h3_cache *cache, short i
 	{
 		return NULL;
 	}
-	return h3_cache_string(cache, h3_cache_read32(cache, materials + 0x170 * (unsigned long)index));
+	return h3_cache_string(cache, h3_cache_read32(cache, materials + 0x170 * (uint32_t)index));
 }
 
 /* this engine's material type of each of the structure BSP's collision materials, by its global material (its index at 0x10,
 physics-objects.md PO-8a): before the instanced geometry's objects and the BSP are written, which both take them */
 H3_ALIGN static void structure_material_types(struct build *build)
 {
-	long count, i;
-	unsigned long elements;
+	int32_t count, i;
+	uint32_t elements;
 
 	build->collision_type_count = 0;
 	if (getenv("HALO_H3_NO_SURFACE_MATERIALS") ||
@@ -10961,7 +10961,7 @@ H3_ALIGN static void structure_material_types(struct build *build)
 	}
 	for (i = 0; i < count && i < H3_LEVEL_COLLISION_MATERIALS; i++)
 		build->collision_types[i] = (signed char)h2_effects_surface_material(global_material_name(build->cache,
-			(short)h3_cache_read16(build->cache, elements + H3_COLLISION_MATERIAL_SIZE * (unsigned long)i + 0x10)));
+			(short)h3_cache_read16(build->cache, elements + H3_COLLISION_MATERIAL_SIZE * (uint32_t)i + 0x10)));
 	build->collision_type_count = i;
 }
 
@@ -10981,17 +10981,17 @@ static __thread unsigned char h3_seam_materials[2048];   /* (its breakable surfa
 /* the BSPs on a seam's other side, a bit each by the map's order: every other sbsp whose seam identifiers
 (0x10, 0x28 each: a 16-byte ID first - Assembly's sbsp plugin) hold the ID of this one's seam_mapping'th (010's grunt camp
 seam is shared by BSP 0 and BSP 12); 0 none */
-H3_ALIGN static unsigned long seam_other_bsps_by_id(struct build *build, short seam_mapping, unsigned char const *id, long only_order)
+H3_ALIGN static uint32_t seam_other_bsps_by_id(struct build *build, short seam_mapping, unsigned char const *id, int32_t only_order)
 {
 	struct h3_cache *cache = build->cache;
-	long t, order = 0;
-	unsigned long mask = 0;
+	int32_t t, order = 0;
+	uint32_t mask = 0;
 
 	for (t = 0; t < h3_cache_tag_count(cache); t++)
 	{
 		struct h3_cache_tag tag;
-		long n = 0, k;
-		unsigned long others = 0;
+		int32_t n = 0, k;
+		uint32_t others = 0;
 
 		if (!h3_cache_tag_get(cache, t, &tag) || tag.group_tag != 'sbsp')
 			continue;
@@ -11003,23 +11003,23 @@ H3_ALIGN static unsigned long seam_other_bsps_by_id(struct build *build, short s
 		{
 			unsigned char other[16];
 
-			if (h3_cache_read(cache, others + 0x28 * (unsigned long)k, 16, other) && !memcmp(id, other, 16))
+			if (h3_cache_read(cache, others + 0x28 * (uint32_t)k, 16, other) && !memcmp(id, other, 16))
 			{
 				/* (every sbsp lists nearly every seam identifier of the map - 010's masks came
 				out 3ff, 7fd: the rule shut nothing. Only a BSP whose entry for it has clusters - its Cluster Mapping
 				(0x1C, 0x10 each: the clusters on the seam; Assembly's sbsp plugin) - borders it.
 				HALO_H3_SEAM_BORDER=0: any BSP holding the ID, as before) */
-				long edges = 0, clusters = 0;
-				unsigned long at = 0;
+				int32_t edges = 0, clusters = 0;
+				uint32_t at = 0;
 
 				if (!(getenv("HALO_H3_SEAM_BORDER") && !atoi(getenv("HALO_H3_SEAM_BORDER"))))
 				{
-					if (!h3_cache_block(cache, others + 0x28 * (unsigned long)k + 0x10, 4, &edges, &at))
+					if (!h3_cache_block(cache, others + 0x28 * (uint32_t)k + 0x10, 4, &edges, &at))
 						edges = 0;
-					if (!h3_cache_block(cache, others + 0x28 * (unsigned long)k + 0x1C, 0x10, &clusters, &at))
+					if (!h3_cache_block(cache, others + 0x28 * (uint32_t)k + 0x1C, 0x10, &clusters, &at))
 						clusters = 0;
 					if (getenv("HALO_H3_SEAM_LOG"))
-						platform_log("h3 level: seam %d: BSP %ld (by the map's order) holds its ID with %ld edges, %ld clusters", (int)seam_mapping,
+						platform_log("h3 level: seam %d: BSP %d (by the map's order) holds its ID with %d edges, %d clusters", (int)seam_mapping,
 							order - 1, edges, clusters);
 					if (clusters <= 0)
 						break;
@@ -11039,27 +11039,27 @@ maps, read from the retail maps with a small script - and the entry AT THE SAME 
 that border the seam (010: 0-1, 1-2, 5-10, 3-4, 5-6, 7-8, 4-5, 6-7, 8-9, 7-10, 9-10, 6-10, 2-3). So: the other sbsps whose
 entry at seam_mapping has clusters; an sbsp whose entry there has another edge count (or none: 070 lists 18 or 19) is
 logged and read by the ID as before. HALO_H3_SEAM_INDEX=0: by the ID for all, as before) */
-H3_ALIGN static unsigned long seam_other_bsps(struct build *build, short seam_mapping)
+H3_ALIGN static uint32_t seam_other_bsps(struct build *build, short seam_mapping)
 {
 	struct h3_cache *cache = build->cache;
-	long count = 0, t, order = 0, own_order = -1, own_edges = 0;
-	unsigned long elements = 0, mask = 0, at = 0;
+	int32_t count = 0, t, order = 0, own_order = -1, own_edges = 0;
+	uint32_t elements = 0, mask = 0, at = 0;
 	unsigned char id[16];
 	boolean by_index = !(getenv("HALO_H3_SEAM_INDEX") && !atoi(getenv("HALO_H3_SEAM_INDEX"))) &&
 		!(getenv("HALO_H3_SEAM_BORDER") && !atoi(getenv("HALO_H3_SEAM_BORDER")));
 
 	if (!h3_cache_block(cache, build->sbsp + 0x10, 0x28, &count, &elements) || seam_mapping >= count ||
-		!h3_cache_read(cache, elements + 0x28 * (unsigned long)seam_mapping, 16, id))
+		!h3_cache_read(cache, elements + 0x28 * (uint32_t)seam_mapping, 16, id))
 		return 0;
 	if (!by_index)
 		return seam_other_bsps_by_id(build, seam_mapping, id, -1);
-	if (!h3_cache_block(cache, elements + 0x28 * (unsigned long)seam_mapping + 0x10, 4, &own_edges, &at))
+	if (!h3_cache_block(cache, elements + 0x28 * (uint32_t)seam_mapping + 0x10, 4, &own_edges, &at))
 		own_edges = 0;
 	for (t = 0; t < h3_cache_tag_count(cache); t++)
 	{
 		struct h3_cache_tag tag;
-		long n = 0, edges = 0, clusters = 0;
-		unsigned long others = 0, entry;
+		int32_t n = 0, edges = 0, clusters = 0;
+		uint32_t others = 0, entry;
 
 		if (!h3_cache_tag_get(cache, t, &tag) || tag.group_tag != 'sbsp')
 			continue;
@@ -11071,12 +11071,12 @@ H3_ALIGN static unsigned long seam_other_bsps(struct build *build, short seam_ma
 		}
 		if (order > 32 || !h3_cache_block(cache, tag.address + 0x10, 0x28, &n, &others))
 			continue;
-		entry = others + 0x28 * (unsigned long)seam_mapping;
+		entry = others + 0x28 * (uint32_t)seam_mapping;
 		if (seam_mapping >= n || !h3_cache_block(cache, entry + 0x10, 4, &edges, &at) || edges != own_edges)
 		{
-			unsigned long by_id = seam_other_bsps_by_id(build, seam_mapping, id, order - 1);
+			uint32_t by_id = seam_other_bsps_by_id(build, seam_mapping, id, order - 1);
 
-			platform_log("h3 level: seam %d: BSP %ld's entry %d has %ld edges (this BSP's %ld; it lists %ld): read by the ID (%s)",
+			platform_log("h3 level: seam %d: BSP %d's entry %d has %d edges (this BSP's %d; it lists %d): read by the ID (%s)",
 				(int)seam_mapping, order - 1, (int)seam_mapping, seam_mapping < n ? edges : -1L, own_edges, n, by_id ? "borders" : "does not border");
 			mask |= by_id;
 			continue;
@@ -11086,20 +11086,20 @@ H3_ALIGN static unsigned long seam_other_bsps(struct build *build, short seam_ma
 		if (clusters > 0)
 			mask |= 1UL << (order - 1);
 	}
-	platform_log("h3 level: seam %d of structure BSP %ld (by the map's order): far side BSPs %lx (by the index)", (int)seam_mapping, own_order, mask);
+	platform_log("h3 level: seam %d of structure BSP %d (by the map's order): far side BSPs %x (by the index)", (int)seam_mapping, own_order, mask);
 	return mask;
 }
 
 /* the far sides' masks, each a breakable index 200 + its slot (h3_campaign.c opens a slot's surfaces
 while the zone set loads any BSP of its mask); slots shared by every part of the map made (the worker makes them in turn) */
 enum { H3_SEAM_SLOTS = 54 };
-static unsigned long h3_seam_slot_masks[H3_SEAM_SLOTS];
-static long h3_seam_slot_count;
+static uint32_t h3_seam_slot_masks[H3_SEAM_SLOTS];
+static int32_t h3_seam_slot_count;
 static void const *h3_seam_slots_cache;
 
-H3_ALIGN static long seam_slot(struct h3_cache *cache, unsigned long mask)
+H3_ALIGN static int32_t seam_slot(struct h3_cache *cache, uint32_t mask)
 {
-	long k;
+	int32_t k;
 
 	/* (the one worker writes, the game's tick reads - a slot's mask is stored before the count that
 	publishes it, with release/acquire order; a full table is logged, its seams always open) */
@@ -11113,7 +11113,7 @@ H3_ALIGN static long seam_slot(struct h3_cache *cache, unsigned long mask)
 			return k;
 	if (h3_seam_slot_count >= H3_SEAM_SLOTS)
 	{
-		platform_log("h3 level: the seam slots are full (%d): a seam to BSPs %lx stays open", (int)H3_SEAM_SLOTS, mask);
+		platform_log("h3 level: the seam slots are full (%d): a seam to BSPs %x stays open", (int)H3_SEAM_SLOTS, mask);
 		return NONE;
 	}
 	k = h3_seam_slot_count;
@@ -11123,22 +11123,22 @@ H3_ALIGN static long seam_slot(struct h3_cache *cache, unsigned long mask)
 }
 
 /* (h3_campaign.c) a seam slot's far-side BSPs (0: no slot) */
-unsigned long h3_level_seam_slot_mask(long slot)
+uint32_t h3_level_seam_slot_mask(int32_t slot)
 {
-	long count = __atomic_load_n(&h3_seam_slot_count, __ATOMIC_ACQUIRE);
+	int32_t count = __atomic_load_n(&h3_seam_slot_count, __ATOMIC_ACQUIRE);
 
 	return slot >= 0 && slot < count ? __atomic_load_n(&h3_seam_slot_masks[slot], __ATOMIC_RELAXED) : 0;
 }
-static __thread long h3_seam_material_count;
-long h3_level_seam_surfaces_made;
+static __thread int32_t h3_seam_material_count;
+int32_t h3_level_seam_surfaces_made;
 
-static __thread long h3_level_seam_floors_kept;
+static __thread int32_t h3_level_seam_floors_kept;
 
 /* whether a collision surface's plane (its index, the top bit: reversed) faces up or down */
 H3_ALIGN static boolean h3_seam_floor(struct collision_bsp const *bsp, unsigned short plane_field)
 {
 	static int open = -1;
-	long plane = (long)(plane_field & 0x7FFF);
+	int32_t plane = (int32_t)(plane_field & 0x7FFF);
 	float k;
 
 	if (open < 0)
@@ -11158,21 +11158,21 @@ H3_ALIGN static boolean h3_seam_floor(struct collision_bsp const *bsp, unsigned 
 static __thread signed char const *collision_remap;
 /* (the level's collision made: the elements to leave room for after its own - planes, surfaces, edges,
 vertices: the objects' floors, h3_level_nav.inc - and where that room begins) */
-static __thread long collision_nav_extra[8];
-static __thread long collision_nav_base[8];
-static __thread long collision_remap_count;
+static __thread int32_t collision_nav_extra[8];
+static __thread int32_t collision_nav_base[8];
+static __thread int32_t collision_remap_count;
 
-H3_ALIGN static boolean collision_convert(struct region *r, unsigned long field, struct collision_bsp const *bsp,
-	short material, long material_count, float scale)
+H3_ALIGN static boolean collision_convert(struct region *r, uint32_t field, struct collision_bsp const *bsp,
+	short material, int32_t material_count, float scale)
 {
-	static unsigned long const ce_sizes[8] = { 12, 16, 8, 8, 20, 12, 24, 16 };
-	unsigned long out[8];
-	long i, k;
+	static uint32_t const ce_sizes[8] = { 12, 16, 8, 8, 20, 12, 24, 16 };
+	uint32_t out[8];
+	int32_t i, k;
 
 	struct collision_split split;
-	long extra_surfaces;
-	long breakable = 0;
-	long floor_count[64];
+	int32_t extra_surfaces;
+	int32_t breakable = 0;
+	int32_t floor_count[64];
 	float floor_box[64][6];
 
 	for (k = 0; k < 8; k++)
@@ -11184,7 +11184,7 @@ H3_ALIGN static boolean collision_convert(struct region *r, unsigned long field,
 	extra_surfaces = collision_split_count(bsp, &split);
 	for (k = 0; k < 8; k++)
 	{
-		long extra = k == 5 || k == 6 ? extra_surfaces : k == 4 ? split.extra_nodes : 0;
+		int32_t extra = k == 5 || k == 6 ? extra_surfaces : k == 4 ? split.extra_nodes : 0;
 
 		/* (the level's: room after its own elements for the objects' floors, h3_level_nav.inc) */
 		collision_nav_base[k] = bsp->counts[k] + extra;
@@ -11256,13 +11256,13 @@ H3_ALIGN static boolean collision_convert(struct region *r, unsigned long field,
 		}
 		goto converted;
 	}
-#define FLAG16(v) (((unsigned long)(v) & 0x8000) ? (0x80000000UL | ((unsigned long)(v) & 0x7FFF)) : ((unsigned long)(v) & 0x7FFF))
-#define INDEX16(v) ((unsigned short)(v) == 0xFFFF ? 0xFFFFFFFFUL : (unsigned long)(unsigned short)(v))
+#define FLAG16(v) (((uint32_t)(v) & 0x8000) ? (0x80000000UL | ((uint32_t)(v) & 0x7FFF)) : ((uint32_t)(v) & 0x7FFF))
+#define INDEX16(v) ((unsigned short)(v) == 0xFFFF ? 0xFFFFFFFFUL : (uint32_t)(unsigned short)(v))
 	for (i = 0; i < bsp->counts[0]; i++)
 	{
 		unsigned char const *n = H3_AT(0, i);
-		unsigned long back = n[2] | (n[3] << 8) | ((unsigned long)n[4] << 16);
-		unsigned long front = n[5] | (n[6] << 8) | ((unsigned long)n[7] << 16);
+		uint32_t back = n[2] | (n[3] << 8) | ((uint32_t)n[4] << 16);
+		uint32_t front = n[5] | (n[6] << 8) | ((uint32_t)n[7] << 16);
 		unsigned char *o = CE_AT(0, i);
 
 		write32(o, INDEX16(read16(n)));
@@ -11328,12 +11328,12 @@ H3_ALIGN static boolean collision_convert(struct region *r, unsigned long field,
 			/* (a kept seam floor is marked - surface flag 0x80, which this engine's collision does not
 			read - so h3_campaign.c does not take it for the made BSP's ground when the player stands on it inside a loaded BSP's
 			clusters: a drop or a lift shaft's seam floor was an invisible floor that stopped the switch. And each is listed) */
-			long e = INDEX16(read16(s + 2));
+			int32_t e = INDEX16(read16(s + 2));
 
 			o[8] |= 0x80;
 			if (m < 64 && e >= 0 && e < bsp->counts[6])
 			{
-				long v = INDEX16(read16(H3_AT(6, e)));
+				int32_t v = INDEX16(read16(H3_AT(6, e)));
 
 				if (v >= 0 && v < bsp->counts[7])
 				{
@@ -11356,7 +11356,7 @@ H3_ALIGN static boolean collision_convert(struct region *r, unsigned long field,
 	}
 	for (i = 0; i < 64; i++)
 		if (floor_count[i])
-			platform_log("h3 level: seam floor kept (material %ld, %s): %ld surfaces about x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f", i,
+			platform_log("h3 level: seam floor kept (material %d, %s): %d surfaces about x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f", i,
 				h3_seam_materials[i] == H3_SEAM_BREAKABLE ? "other side unknown" : "far side known", floor_count[i], floor_box[i][0],
 				floor_box[i][1], floor_box[i][2], floor_box[i][3], floor_box[i][4], floor_box[i][5]);
 	for (i = 0; i < bsp->counts[6]; i++)
@@ -11379,7 +11379,7 @@ H3_ALIGN static boolean collision_convert(struct region *r, unsigned long field,
 	}
 converted:
 	if (breakable && getenv("HALO_H3_COLLISION_LOG"))
-		platform_log("h3 level: collision: %ld of %ld surfaces flagged breakable (material %d, %ld nodes)", breakable, bsp->counts[5],
+		platform_log("h3 level: collision: %d of %d surfaces flagged breakable (material %d, %d nodes)", breakable, bsp->counts[5],
 			(int)material, bsp->counts[0]);
 	if (extra_surfaces)
 		collision_split_surfaces(r, field, out, bsp->counts, &split);
@@ -11396,7 +11396,7 @@ converted:
 
 struct surface_ref
 {
-	long surface;
+	int32_t surface;
 	float center;
 	float bounds[6];
 	boolean last;  /* (the main menu: a decorator's, ordered after the rest - menu_decorators_last) */
@@ -11431,8 +11431,8 @@ H3_ALIGN static int material_compare(void const *a, void const *b)
 
 struct tag_ids
 {
-	unsigned long lightmap_bitmap;
-	unsigned long first_shader;
+	uint32_t lightmap_bitmap;
+	uint32_t first_shader;
 };
 
 /* the structure BSP laid out in r (h2_level.c's bsp_write, from Halo 3's) */
@@ -11440,25 +11440,25 @@ struct tag_ids
 the bots' searches and lanes, bots_nav.c / bots_routes.c), h2_level.c's
 rule: a surface facing up (within about 46 degrees) that is not invisible,
 and a step's riser (steep, at most 0.35 units from bottom to top) */
-H3_ALIGN static void pathfinding_write(struct region *r, unsigned long root, unsigned long field)
+H3_ALIGN static void pathfinding_write(struct region *r, uint32_t root, uint32_t field)
 {
-	long surface_count = (long)read32(region_at(r, field + 12 * 5));
-	long plane_count = (long)read32(region_at(r, field + 12 * 1));
-	long edge_count = (long)read32(region_at(r, field + 12 * 6)), vertex_count = (long)read32(region_at(r, field + 12 * 7));
-	unsigned long surfaces = surface_count ? read32(region_at(r, field + 12 * 5 + 4)) - r->link : 0;
-	unsigned long planes = plane_count ? read32(region_at(r, field + 12 * 1 + 4)) - r->link : 0;
-	unsigned long edges = edge_count ? read32(region_at(r, field + 12 * 6 + 4)) - r->link : 0;
-	unsigned long vertices = vertex_count ? read32(region_at(r, field + 12 * 7 + 4)) - r->link : 0;
-	unsigned long flags = region_block(r, root + 0x1E4, surface_count, 1);
-	long i, walkable = 0, risers = 0;
+	int32_t surface_count = (int32_t)read32(region_at(r, field + 12 * 5));
+	int32_t plane_count = (int32_t)read32(region_at(r, field + 12 * 1));
+	int32_t edge_count = (int32_t)read32(region_at(r, field + 12 * 6)), vertex_count = (int32_t)read32(region_at(r, field + 12 * 7));
+	uint32_t surfaces = surface_count ? read32(region_at(r, field + 12 * 5 + 4)) - r->link : 0;
+	uint32_t planes = plane_count ? read32(region_at(r, field + 12 * 1 + 4)) - r->link : 0;
+	uint32_t edges = edge_count ? read32(region_at(r, field + 12 * 6 + 4)) - r->link : 0;
+	uint32_t vertices = vertex_count ? read32(region_at(r, field + 12 * 7 + 4)) - r->link : 0;
+	uint32_t flags = region_block(r, root + 0x1E4, surface_count, 1);
+	int32_t i, walkable = 0, risers = 0;
 
 	if (r->b.failed)
 		return;
 	for (i = 0; i < surface_count; i++)
 	{
 		unsigned char const *surface = region_at(r, surfaces + 12 * i);
-		unsigned long designator = read32(surface);
-		long plane = (long)(designator & 0x7FFFFFFFUL);
+		uint32_t designator = read32(surface);
+		int32_t plane = (int32_t)(designator & 0x7FFFFFFFUL);
 		float up;
 
 		if (plane >= plane_count || (surface[8] & 2))
@@ -11468,7 +11468,7 @@ H3_ALIGN static void pathfinding_write(struct region *r, unsigned long root, uns
 			up = -up;
 		if (up <= 0.7f && up > -0.2f && edge_count > 0)
 		{
-			unsigned long first = read32(surface + 4), edge = first;
+			uint32_t first = read32(surface + 4), edge = first;
 			float low = 1e30f, high = -1e30f;
 			int corners = 0;
 
@@ -11476,17 +11476,17 @@ H3_ALIGN static void pathfinding_write(struct region *r, unsigned long root, uns
 			{
 				unsigned char const *e;
 				int right;
-				unsigned long vertex;
+				uint32_t vertex;
 
-				if (edge >= (unsigned long)edge_count)
+				if (edge >= (uint32_t)edge_count)
 				{
 					corners = 0;
 					break;
 				}
 				e = region_at(r, edges + 24 * edge);
-				right = read32(e + 20) == (unsigned long)i;
+				right = read32(e + 20) == (uint32_t)i;
 				vertex = read32(e + 4 * right);
-				if (vertex >= (unsigned long)vertex_count)
+				if (vertex >= (uint32_t)vertex_count)
 				{
 					corners = 0;
 					break;
@@ -11508,7 +11508,7 @@ H3_ALIGN static void pathfinding_write(struct region *r, unsigned long root, uns
 			walkable++;
 		}
 	}
-	platform_log("h3 level: pathfinding: %ld of %ld surfaces walkable (%ld steps' risers)", walkable, surface_count, risers);
+	platform_log("h3 level: pathfinding: %d of %d surfaces walkable (%d steps' risers)", walkable, surface_count, risers);
 }
 
 
@@ -11526,26 +11526,26 @@ large path), the level's arrays first. HALO_H3_COLLISION_MERGE=0: not. */
 
 struct object_key;
 H3_ALIGN static struct collision_bsp const *key_collision(struct build const *build, struct object_key const *key);
-H3_ALIGN static unsigned long slot_group(long slot);
+H3_ALIGN static uint32_t slot_group(int32_t slot);
 
 struct merged_bsp
 {
 	struct collision_bsp bsp;   /* large */
-	long level_nodes;           /* the level's own nodes: the first ones */
-	long capacity[8];
+	int32_t level_nodes;           /* the level's own nodes: the first ones */
+	int32_t capacity[8];
 	short *leaf_cluster;
-	long leaf_cluster_capacity;
+	int32_t leaf_cluster_capacity;
 };
 
-static unsigned long const merge_sizes[8] = { 12, 16, 8, 8, 20, 16, 24, 20 };
+static uint32_t const merge_sizes[8] = { 12, 16, 8, 8, 20, 16, 24, 20 };
 
-H3_ALIGN static unsigned char *merge_add(struct merged_bsp *m, int k, long count)
+H3_ALIGN static unsigned char *merge_add(struct merged_bsp *m, int k, int32_t count)
 {
 	unsigned char *at;
 
 	if (m->bsp.counts[k] + count > m->capacity[k])
 	{
-		long want = m->capacity[k] ? m->capacity[k] : 1024;
+		int32_t want = m->capacity[k] ? m->capacity[k] : 1024;
 		unsigned char *grown;
 
 		while (want < m->bsp.counts[k] + count)
@@ -11556,14 +11556,14 @@ H3_ALIGN static unsigned char *merge_add(struct merged_bsp *m, int k, long count
 		m->bsp.arrays[k] = grown;
 		m->capacity[k] = want;
 	}
-	at = m->bsp.arrays[k] + merge_sizes[k] * (unsigned long)m->bsp.counts[k];
+	at = m->bsp.arrays[k] + merge_sizes[k] * (uint32_t)m->bsp.counts[k];
 	memset(at, 0, (size_t)count * merge_sizes[k]);
 	m->bsp.counts[k] += count;
 	return at;
 }
 
-#define MERGE_FLAG16(v) (((unsigned long)(v) & 0x8000) ? (0x80000000UL | ((unsigned long)(v) & 0x7FFF)) : ((unsigned long)(v) & 0x7FFF))
-#define MERGE_INDEX16(v) ((unsigned short)(v) == 0xFFFF ? 0xFFFFFFFFUL : (unsigned long)(unsigned short)(v))
+#define MERGE_FLAG16(v) (((uint32_t)(v) & 0x8000) ? (0x80000000UL | ((uint32_t)(v) & 0x7FFF)) : ((uint32_t)(v) & 0x7FFF))
+#define MERGE_INDEX16(v) ((unsigned short)(v) == 0xFFFF ? 0xFFFFFFFFUL : (uint32_t)(unsigned short)(v))
 #define MERGE_CHILD24(v) ((v) == 0xFFFFFFUL ? 0xFFFFFFFFUL : ((v) & 0x800000UL) ? (0x80000000UL | ((v) & 0x7FFFFFUL)) : (v))
 /* an index of the large layout moved by base (none and flags kept) */
 #define MERGE_MOVE(v, flagged_base, base) ((v) == 0xFFFFFFFFUL ? (v) : ((v) & 0x80000000UL) ? \
@@ -11585,10 +11585,10 @@ matrix (an instance's; NULL: as it is): its planes, vertices and 2D nodes
 and after the placing); its index bases into base[8]. Its leaves and 3D
 nodes appended too (the level's, as they are; a piece's are copied again
 for each leaf it is put in: merge_put) */
-H3_ALIGN static boolean merge_append(struct merged_bsp *m, struct collision_bsp const *b, float const *matrix, long base[8])
+H3_ALIGN static boolean merge_append(struct merged_bsp *m, struct collision_bsp const *b, float const *matrix, int32_t base[8])
 {
 	static short const mappings[3][2][2] = { { { 2, 1 }, { 1, 2 } }, { { 0, 2 }, { 2, 0 } }, { { 1, 0 }, { 0, 1 } } };
-	long i, k;
+	int32_t i, k;
 	unsigned char *o;
 	float *map2d = NULL;   /* each 2D node's: a b c d (the inverse transpose), e f (the origin) */
 	unsigned char *mapped = NULL;
@@ -11690,9 +11690,9 @@ H3_ALIGN static boolean merge_append(struct merged_bsp *m, struct collision_bsp 
 	for (i = 0; i < b->counts[0]; i++)
 	{
 		unsigned char const *n = b->arrays[0] + 8 * i;
-		unsigned long back = n[2] | (n[3] << 8) | ((unsigned long)n[4] << 16), front = n[5] | (n[6] << 8) | ((unsigned long)n[7] << 16);
+		uint32_t back = n[2] | (n[3] << 8) | ((uint32_t)n[4] << 16), front = n[5] | (n[6] << 8) | ((uint32_t)n[7] << 16);
 
-		write32(o + 12 * i, (unsigned long)(unsigned short)read16(n) + base[1]);
+		write32(o + 12 * i, (uint32_t)(unsigned short)read16(n) + base[1]);
 		write32(o + 12 * i + 4, MERGE_MOVE(MERGE_CHILD24(back), base[2], base[0]));
 		write32(o + 12 * i + 8, MERGE_MOVE(MERGE_CHILD24(front), base[2], base[0]));
 	}
@@ -11738,7 +11738,7 @@ H3_ALIGN static boolean merge_append(struct merged_bsp *m, struct collision_bsp 
 	for (i = 0; i < b->counts[3]; i++)
 	{
 		unsigned char const *f = b->arrays[3] + 4 * i;
-		unsigned long plane = MERGE_FLAG16(read16(f)), node = MERGE_FLAG16(read16(f + 2));
+		uint32_t plane = MERGE_FLAG16(read16(f)), node = MERGE_FLAG16(read16(f + 2));
 
 		write32(o + 8 * i, (plane & 0x80000000UL) | ((plane & 0x7FFFFFFFUL) + base[1]));
 		write32(o + 8 * i + 4, MERGE_MOVE(node, base[5], base[4]));
@@ -11772,7 +11772,7 @@ H3_ALIGN static boolean merge_append(struct merged_bsp *m, struct collision_bsp 
 	for (i = 0; i < b->counts[5]; i++)
 	{
 		unsigned char const *f = b->arrays[5] + 12 * i;
-		unsigned long plane = MERGE_FLAG16(read16(f));
+		uint32_t plane = MERGE_FLAG16(read16(f));
 
 		write32(o + 16 * i, (plane & 0x80000000UL) | ((plane & 0x7FFFFFFFUL) + base[1]));
 		write32(o + 16 * i + 4, MERGE_MOVE(MERGE_INDEX16(read16(f + 2)), 0, base[6]));
@@ -11789,7 +11789,7 @@ H3_ALIGN static boolean merge_append(struct merged_bsp *m, struct collision_bsp 
 
 		for (k = 0; k < 6; k++)
 		{
-			unsigned long v = MERGE_INDEX16(read16(e + 2 * k));
+			uint32_t v = MERGE_INDEX16(read16(e + 2 * k));
 
 			write32(o + 24 * i + 4 * k, v == 0xFFFFFFFFUL ? v : v + (k < 2 ? base[7] : k < 4 ? base[6] : base[5]));
 		}
@@ -11799,7 +11799,7 @@ H3_ALIGN static boolean merge_append(struct merged_bsp *m, struct collision_bsp 
 	for (i = 0; i < b->counts[7]; i++)
 	{
 		unsigned char const *v = b->arrays[7] + 16 * i;
-		unsigned long first = MERGE_INDEX16(read16(v + 12)), sink = MERGE_INDEX16(read16(v + 14));
+		uint32_t first = MERGE_INDEX16(read16(v + 12)), sink = MERGE_INDEX16(read16(v + 14));
 
 		if (matrix)
 		{
@@ -11833,14 +11833,14 @@ failed:
 level's leaf child (a node's child word at child_at): its nodes copied, its
 leaves new ones of its own 2D references then the level's leaf's; its
 leaves' cluster the leaf's */
-H3_ALIGN static boolean merge_put(struct merged_bsp *m, long base[8], long node_count, long leaf_count, unsigned long child_at,
-	unsigned long level_leaf, short cluster, long box_plane)
+H3_ALIGN static boolean merge_put(struct merged_bsp *m, int32_t base[8], int32_t node_count, int32_t leaf_count, uint32_t child_at,
+	uint32_t level_leaf, short cluster, int32_t box_plane)
 {
-	long first_node, first_leaf = m->bsp.counts[2], i, box_node = NONE;
+	int32_t first_node, first_leaf = m->bsp.counts[2], i, box_node = NONE;
 	unsigned char *o, *leaves;
-	unsigned long level_ref_count, level_first_ref;
+	uint32_t level_ref_count, level_first_ref;
 
-	if (!node_count || level_leaf >= (unsigned long)m->bsp.counts[2])
+	if (!node_count || level_leaf >= (uint32_t)m->bsp.counts[2])
 		return FALSE;
 	level_ref_count = (unsigned short)read16(m->bsp.arrays[2] + 8 * level_leaf + 2);
 	level_first_ref = read32(m->bsp.arrays[2] + 8 * level_leaf + 4);
@@ -11853,8 +11853,8 @@ H3_ALIGN static boolean merge_put(struct merged_bsp *m, long base[8], long node_
 			return FALSE;
 		for (i = 0; i < 6; i++)
 		{
-			write32(o + 12 * i, (unsigned long)(box_plane + i));
-			write32(o + 12 * i + 4, (unsigned long)(box_node + i + 1));
+			write32(o + 12 * i, (uint32_t)(box_plane + i));
+			write32(o + 12 * i + 4, (uint32_t)(box_node + i + 1));
 			write32(o + 12 * i + 8, 0x80000000UL | level_leaf);
 		}
 	}
@@ -11869,7 +11869,7 @@ H3_ALIGN static boolean merge_put(struct merged_bsp *m, long base[8], long node_
 		write32(o + 12 * i, read32(n));
 		for (c = 0; c < 2; c++)
 		{
-			unsigned long child = read32(n + 4 + 4 * c);
+			uint32_t child = read32(n + 4 + 4 * c);
 
 			if (child != 0xFFFFFFFFUL && (child & 0x80000000UL))
 				child = 0x80000000UL | ((child & 0x7FFFFFFFUL) - base[2] + first_leaf);
@@ -11883,10 +11883,10 @@ H3_ALIGN static boolean merge_put(struct merged_bsp *m, long base[8], long node_
 	for (i = 0; i < leaf_count; i++)
 	{
 		unsigned char const *piece = m->bsp.arrays[2] + 8 * (base[2] + i);
-		unsigned long count = (unsigned short)read16(piece + 2), first = read32(piece + 4), k;
+		uint32_t count = (unsigned short)read16(piece + 2), first = read32(piece + 4), k;
 		unsigned char *refs, *l = m->bsp.arrays[2] + 8 * (first_leaf + i);
 
-		if (!(refs = merge_add(m, 3, (long)(count + level_ref_count))))
+		if (!(refs = merge_add(m, 3, (int32_t)(count + level_ref_count))))
 			return FALSE;
 		l = m->bsp.arrays[2] + 8 * (first_leaf + i);
 		piece = m->bsp.arrays[2] + 8 * (base[2] + i);
@@ -11896,11 +11896,11 @@ H3_ALIGN static boolean merge_put(struct merged_bsp *m, long base[8], long node_
 			memcpy(refs + 8 * (count + k), m->bsp.arrays[3] + 8 * (level_first_ref + k), 8);
 		write16(l, (read16(piece) | read16(m->bsp.arrays[2] + 8 * level_leaf)) & 1);
 		write16(l + 2, (short)(count + level_ref_count));
-		write32(l + 4, (unsigned long)(m->bsp.counts[3] - (long)(count + level_ref_count)));
+		write32(l + 4, (uint32_t)(m->bsp.counts[3] - (int32_t)(count + level_ref_count)));
 	}
 	if (m->bsp.counts[2] > m->leaf_cluster_capacity)
 	{
-		long want = m->bsp.counts[2] * 2;
+		int32_t want = m->bsp.counts[2] * 2;
 		short *grown = realloc(m->leaf_cluster, (size_t)want * sizeof(short));
 
 		if (!grown)
@@ -11911,7 +11911,7 @@ H3_ALIGN static boolean merge_put(struct merged_bsp *m, long base[8], long node_
 	for (i = 0; i < leaf_count; i++)
 		m->leaf_cluster[first_leaf + i] = cluster;
 	/* (the level's node now leads to the piece's box, or root) */
-	write32(m->bsp.arrays[0] + child_at, (unsigned long)(box_node != NONE ? box_node : first_node));
+	write32(m->bsp.arrays[0] + child_at, (uint32_t)(box_node != NONE ? box_node : first_node));
 	return TRUE;
 }
 
@@ -11925,12 +11925,12 @@ flag stand and the players there were outside the level (no leaf at z
 piece is boxed: its vertices' bounds and a quarter unit; outside them the
 level's leaf stands. HALO_H3_MERGE_BOX=0: not (the old merge). These are
 the box's six planes, appended; NONE: none */
-H3_ALIGN static long merge_box_planes(struct merged_bsp *m, long first_vertex, long vertex_count)
+H3_ALIGN static int32_t merge_box_planes(struct merged_bsp *m, int32_t first_vertex, int32_t vertex_count)
 {
 	float low[3] = { 1e30f, 1e30f, 1e30f }, high[3] = { -1e30f, -1e30f, -1e30f };
 	char const *setting = getenv("HALO_H3_MERGE_BOX");
 	unsigned char *o;
-	long i, first;
+	int32_t i, first;
 	int k;
 
 	if ((setting && !atoi(setting)) || vertex_count <= 0)
@@ -11950,7 +11950,7 @@ H3_ALIGN static long merge_box_planes(struct merged_bsp *m, long first_vertex, l
 		}
 	}
 	if (getenv("HALO_H3_MERGE_LOG"))
-		platform_log("h3 level: collision: a merged piece's box %.2f %.2f %.2f .. %.2f %.2f %.2f (%ld vertices)", low[0], low[1], low[2],
+		platform_log("h3 level: collision: a merged piece's box %.2f %.2f %.2f .. %.2f %.2f %.2f (%d vertices)", low[0], low[1], low[2],
 			high[0], high[1], high[2], vertex_count);
 	first = m->bsp.counts[1];
 	if (!(o = merge_add(m, 1, 6)))
@@ -11972,22 +11972,22 @@ H3_ALIGN static long merge_box_planes(struct merged_bsp *m, long first_vertex, l
 }
 
 /* the level's leaves a sphere reaches: each one's parent's child word */
-H3_ALIGN static void merge_reach(struct merged_bsp const *m, unsigned long node, float const centre[3], float radius,
-	unsigned long *children, long *count, long most, int depth)
+H3_ALIGN static void merge_reach(struct merged_bsp const *m, uint32_t node, float const centre[3], float radius,
+	uint32_t *children, int32_t *count, int32_t most, int depth)
 {
 	unsigned char const *n;
 	unsigned char const *plane;
 	float d;
 	int c;
 
-	if (depth > 256 || node >= (unsigned long)m->bsp.counts[0] || *count >= most)
+	if (depth > 256 || node >= (uint32_t)m->bsp.counts[0] || *count >= most)
 		return;
 	n = m->bsp.arrays[0] + 12 * node;
 	plane = m->bsp.arrays[1] + 16 * (read32(n) & 0x7FFFFFFFUL);
 	d = readf(plane) * centre[0] + readf(plane + 4) * centre[1] + readf(plane + 8) * centre[2] - readf(plane + 12);
 	for (c = 0; c < 2; c++)
 	{
-		unsigned long child = read32(n + 4 + 4 * c);
+		uint32_t child = read32(n + 4 + 4 * c);
 
 		/* (back 0, front 1) */
 		if ((c == 0 && d > radius) || (c == 1 && d < -radius))
@@ -11997,12 +11997,12 @@ H3_ALIGN static void merge_reach(struct merged_bsp const *m, unsigned long node,
 		if (child & 0x80000000UL)
 		{
 			if (*count < most)
-				children[(*count)++] = 12 * node + 4 + 4 * (unsigned long)c;
+				children[(*count)++] = 12 * node + 4 + 4 * (uint32_t)c;
 		}
 		/* (the level's own nodes alone: a piece is not put into another's
 		leaves - where two overlap, the first one's stands - so that the
 		pieces' copies add up, not multiply) */
-		else if (child < (unsigned long)m->level_nodes)
+		else if (child < (uint32_t)m->level_nodes)
 			merge_reach(m, child, centre, radius, children, count, most, depth + 1);
 	}
 }
@@ -12016,50 +12016,50 @@ collision, a floor that is not there - is counted and named */
 static struct
 {
 	struct h3_level_collision_sample *samples;
-	long count, capacity;
+	int32_t count, capacity;
 } collision_samples;
 
 H3_ALIGN static void instance_angles(struct instance const *instance, float angles[3]);
 
-long h3_level_collision_samples(struct h3_level_collision_sample const **samples)
+int32_t h3_level_collision_samples(struct h3_level_collision_sample const **samples)
 {
 	*samples = collision_samples.samples;
 	return collision_samples.count;
 }
 
-H3_ALIGN static void collision_samples_add(struct collision_bsp const *b, float const *matrix, long piece)
+H3_ALIGN static void collision_samples_add(struct collision_bsp const *b, float const *matrix, int32_t piece)
 {
-	unsigned long const surface_size = COLLISION_SIZE(b, 5), edge_size = COLLISION_SIZE(b, 6), vertex_size = COLLISION_SIZE(b, 7);
-	long i;
+	uint32_t const surface_size = COLLISION_SIZE(b, 5), edge_size = COLLISION_SIZE(b, 6), vertex_size = COLLISION_SIZE(b, 7);
+	int32_t i;
 
 	for (i = 0; i < b->counts[5]; i++)
 	{
 		unsigned char const *surface = b->arrays[5] + surface_size * i;
-		unsigned long plane = b->large ? read32(surface) : (unsigned long)(unsigned short)read16(surface);
-		unsigned long first = b->large ? read32(surface + 4) : (unsigned long)(unsigned short)read16(surface + 2);
+		uint32_t plane = b->large ? read32(surface) : (uint32_t)(unsigned short)read16(surface);
+		uint32_t first = b->large ? read32(surface + 4) : (uint32_t)(unsigned short)read16(surface + 2);
 		boolean flipped = b->large ? (plane & 0x80000000UL) != 0 : (plane & 0x8000) != 0;
-		unsigned long edge = first;
+		uint32_t edge = first;
 		float sum[3] = { 0.0f, 0.0f, 0.0f }, normal[3], point[3], total = 0.0f, weight, ring[64][3], across = 0.0f;
 		struct h3_level_collision_sample *sample;
-		long corners = 0;
+		int32_t corners = 0;
 		int k;
 
 		plane &= b->large ? 0x7FFFFFFFUL : 0x7FFFUL;
-		if (plane >= (unsigned long)b->counts[1])
+		if (plane >= (uint32_t)b->counts[1])
 			continue;
 		do
 		{
 			unsigned char const *e;
-			unsigned long word[6], vertex;
+			uint32_t word[6], vertex;
 
-			if (edge >= (unsigned long)b->counts[6])
+			if (edge >= (uint32_t)b->counts[6])
 				break;
 			e = b->arrays[6] + edge_size * edge;
 			for (k = 0; k < 6; k++)
-				word[k] = b->large ? read32(e + 4 * k) : (unsigned long)(unsigned short)read16(e + 2 * k);
-			vertex = word[4] == (unsigned long)i ? word[0] : word[1];
-			edge = word[4] == (unsigned long)i ? word[2] : word[3];
-			if (vertex >= (unsigned long)b->counts[7])
+				word[k] = b->large ? read32(e + 4 * k) : (uint32_t)(unsigned short)read16(e + 2 * k);
+			vertex = word[4] == (uint32_t)i ? word[0] : word[1];
+			edge = word[4] == (uint32_t)i ? word[2] : word[3];
+			if (vertex >= (uint32_t)b->counts[7])
 				break;
 			/* (not the exact middle: the first corners weigh more, so the
 			point lies on no line of symmetry - a surface of more than eight
@@ -12083,7 +12083,7 @@ H3_ALIGN static void collision_samples_add(struct collision_bsp const *b, float 
 		}
 		if (collision_samples.count >= collision_samples.capacity)
 		{
-			long capacity = collision_samples.capacity ? 2 * collision_samples.capacity : 16384;
+			int32_t capacity = collision_samples.capacity ? 2 * collision_samples.capacity : 16384;
 			struct h3_level_collision_sample *grown = realloc(collision_samples.samples, (size_t)capacity * sizeof(*grown));
 
 			if (!grown)
@@ -12108,7 +12108,7 @@ H3_ALIGN static void collision_samples_add(struct collision_bsp const *b, float 
 		/* (how far its corners are from the point, in the level's units: a
 		surface a few hundredths across is no gap a player fits through) */
 		{
-			long c;
+			int32_t c;
 
 			for (c = 0; c < corners; c++)
 			{
@@ -12126,16 +12126,16 @@ H3_ALIGN static void collision_samples_add(struct collision_bsp const *b, float 
 		reaches in the map's own collision either; marked, and counted apart) */
 		{
 			float scale = matrix && matrix[12] > 0.0f ? matrix[12] : 1.0f, q[3];
-			unsigned long node = 0;
+			uint32_t node = 0;
 			int depth;
 
 			for (k = 0; k < 3; k++)
 				q[k] = point[k] + normal[k] * 0.05f / scale;
 			sample->front_solid = 0;
-			for (depth = 0; depth < 512 && node < (unsigned long)b->counts[0]; depth++)
+			for (depth = 0; depth < 512 && node < (uint32_t)b->counts[0]; depth++)
 			{
 				unsigned char const *n = b->arrays[0] + COLLISION_SIZE(b, 0) * node;
-				unsigned long node_plane, child[2];
+				uint32_t node_plane, child[2];
 				boolean node_flipped;
 				float d;
 
@@ -12149,16 +12149,16 @@ H3_ALIGN static void collision_samples_add(struct collision_bsp const *b, float 
 				}
 				else
 				{
-					unsigned long back = n[2] | (n[3] << 8) | ((unsigned long)n[4] << 16);
-					unsigned long front = n[5] | (n[6] << 8) | ((unsigned long)n[7] << 16);
+					uint32_t back = n[2] | (n[3] << 8) | ((uint32_t)n[4] << 16);
+					uint32_t front = n[5] | (n[6] << 8) | ((uint32_t)n[7] << 16);
 
-					node_plane = (unsigned long)(unsigned short)read16(n);
+					node_plane = (uint32_t)(unsigned short)read16(n);
 					node_flipped = (node_plane & 0x8000) != 0;
 					node_plane &= 0x7FFF;
 					child[0] = back == 0xFFFFFFUL ? 0xFFFFFFFFUL : (back & 0x800000UL) ? (0x80000000UL | (back & 0x7FFFFFUL)) : back;
 					child[1] = front == 0xFFFFFFUL ? 0xFFFFFFFFUL : (front & 0x800000UL) ? (0x80000000UL | (front & 0x7FFFFFUL)) : front;
 				}
-				if (node_plane >= (unsigned long)b->counts[1])
+				if (node_plane >= (uint32_t)b->counts[1])
 					break;
 				d = readf(b->arrays[1] + 16 * node_plane) * q[0] + readf(b->arrays[1] + 16 * node_plane + 4) * q[1] +
 					readf(b->arrays[1] + 16 * node_plane + 8) * q[2] - readf(b->arrays[1] + 16 * node_plane + 12);
@@ -12182,10 +12182,10 @@ H3_ALIGN static void collision_samples_add(struct collision_bsp const *b, float 
 /* the merged BSP made (FALSE: none - nothing to merge, or the switch off) */
 H3_ALIGN static boolean collision_merge(struct build *build, struct merged_bsp *m)
 {
-	long i, merged = 0, places = 0;
-	long base[8];
+	int32_t i, merged = 0, places = 0;
+	int32_t base[8];
 	char const *setting = getenv("HALO_H3_COLLISION_MERGE");
-	unsigned long *children = NULL;
+	uint32_t *children = NULL;
 
 	memset(m, 0, sizeof(*m));
 	if ((setting && !atoi(setting)) || !build->collision.counts[0])
@@ -12219,7 +12219,7 @@ H3_ALIGN static boolean collision_merge(struct build *build, struct merged_bsp *
 		struct collision_bsp const *piece;
 		float const *x = instance->matrix;
 		float centre[3], radius;
-		long count = 0, k, box_plane;
+		int32_t count = 0, k, box_plane;
 
 		if (!key || key->definition < 0 || key->slot == NONE || slot_group(key->slot) != 'lifi' || !(piece = key_collision(build, key)))
 			continue;
@@ -12255,7 +12255,7 @@ H3_ALIGN static boolean collision_merge(struct build *build, struct merged_bsp *
 		if (count * piece->counts[0] > 60000L ||
 			(count * piece->counts[0] > 20000L && m->bsp.counts[0] + count * piece->counts[0] > 3 * m->level_nodes + 100000L))
 		{
-			platform_log("h3 level: collision: definition %d at %.1f %.1f %.1f reaches %ld leaves (%ld nodes each): not merged",
+			platform_log("h3 level: collision: definition %d at %.1f %.1f %.1f reaches %d leaves (%d nodes each): not merged",
 				key->definition, x[9], x[10], x[11], count, piece->counts[0]);
 			continue;
 		}
@@ -12267,12 +12267,12 @@ H3_ALIGN static boolean collision_merge(struct build *build, struct merged_bsp *
 		collision). HALO_H3_MERGE_LIMITS=0: as before) */
 		if (!(getenv("HALO_H3_MERGE_LIMITS") && !atoi(getenv("HALO_H3_MERGE_LIMITS"))))
 		{
-			long add_nodes = 0, add_leaves = 0, add_refs = 0;
+			int32_t add_nodes = 0, add_leaves = 0, add_refs = 0;
 
 			for (k = 0; k < count; k++)
 			{
-				unsigned long leaf = read32(m->bsp.arrays[0] + children[k]) & 0x7FFFFFFFUL;
-				long level_refs = leaf < (unsigned long)m->bsp.counts[2] ? (unsigned short)read16(m->bsp.arrays[2] + 8 * leaf + 2) : 0;
+				uint32_t leaf = read32(m->bsp.arrays[0] + children[k]) & 0x7FFFFFFFUL;
+				int32_t level_refs = leaf < (uint32_t)m->bsp.counts[2] ? (unsigned short)read16(m->bsp.arrays[2] + 8 * leaf + 2) : 0;
 
 				add_nodes += piece->counts[0] + (box_plane != NONE ? 6 : 0);
 				add_leaves += piece->counts[2];
@@ -12280,18 +12280,18 @@ H3_ALIGN static boolean collision_merge(struct build *build, struct merged_bsp *
 			}
 			if (m->bsp.counts[0] + add_nodes > 0x20000L || m->bsp.counts[2] + add_leaves > 0x10000L || m->bsp.counts[3] + add_refs > 131072L)
 			{
-				platform_log("h3 level: collision: definition %d at %.1f %.1f %.1f not merged: past the game's maxima (%ld + %ld nodes, %ld + %ld "
-					"leaves, %ld + %ld 2D references)", key->definition, x[9], x[10], x[11], m->bsp.counts[0], add_nodes, m->bsp.counts[2], add_leaves,
+				platform_log("h3 level: collision: definition %d at %.1f %.1f %.1f not merged: past the game's maxima (%d + %d nodes, %d + %d "
+					"leaves, %d + %d 2D references)", key->definition, x[9], x[10], x[11], m->bsp.counts[0], add_nodes, m->bsp.counts[2], add_leaves,
 					m->bsp.counts[3], add_refs);
 				continue;
 			}
 		}
 		for (k = 0; k < count; k++)
 		{
-			unsigned long leaf = read32(m->bsp.arrays[0] + children[k]) & 0x7FFFFFFFUL;
+			uint32_t leaf = read32(m->bsp.arrays[0] + children[k]) & 0x7FFFFFFFUL;
 
 			if (!merge_put(m, base, piece->counts[0], piece->counts[2], children[k], leaf,
-				leaf < (unsigned long)m->leaf_cluster_capacity ? m->leaf_cluster[leaf] : 0, box_plane))
+				leaf < (uint32_t)m->leaf_cluster_capacity ? m->leaf_cluster[leaf] : 0, box_plane))
 			{
 				goto failed;
 			}
@@ -12308,13 +12308,13 @@ H3_ALIGN static boolean collision_merge(struct build *build, struct merged_bsp *
 
 		if (probe && sscanf(probe, "%f,%f,%f", &p[0], &p[1], &p[2]) == 3)
 		{
-			unsigned long node = 0;
+			uint32_t node = 0;
 			int step;
 
 			for (step = 0; step < 200; step++)
 			{
 				unsigned char const *n = m->bsp.arrays[0] + 12 * node, *pl;
-				unsigned long plane = read32(n), child;
+				uint32_t plane = read32(n), child;
 				float dist;
 
 				pl = m->bsp.arrays[1] + 16 * (plane & 0x7FFFFFFFUL);
@@ -12322,8 +12322,8 @@ H3_ALIGN static boolean collision_merge(struct build *build, struct merged_bsp *
 				if (plane & 0x80000000UL)
 					dist = -dist;
 				child = read32(n + 4 + 4 * (dist >= 0.0f));
-				platform_log("h3 level: merge probe: node %lu%s plane %lu (%.3f %.3f %.3f %.3f) dist %.3f -> %08lx", node,
-					node >= (unsigned long)m->level_nodes ? " (merged)" : "", plane, readf(pl), readf(pl + 4), readf(pl + 8), readf(pl + 12),
+				platform_log("h3 level: merge probe: node %u%s plane %u (%.3f %.3f %.3f %.3f) dist %.3f -> %08x", node,
+					node >= (uint32_t)m->level_nodes ? " (merged)" : "", plane, readf(pl), readf(pl + 4), readf(pl + 8), readf(pl + 12),
 					dist, child);
 				if (child == 0xFFFFFFFFUL || (child & 0x80000000UL))
 					break;
@@ -12331,8 +12331,8 @@ H3_ALIGN static boolean collision_merge(struct build *build, struct merged_bsp *
 			}
 		}
 	}
-	platform_log("h3 level: collision: %ld placements of light fixtures' kinds merged into the level's BSP (%ld leaves reached): "
-		"%ld nodes, %ld leaves, %ld surfaces", merged, places, m->bsp.counts[0], m->bsp.counts[2], m->bsp.counts[5]);
+	platform_log("h3 level: collision: %d placements of light fixtures' kinds merged into the level's BSP (%d leaves reached): "
+		"%d nodes, %d leaves, %d surfaces", merged, places, m->bsp.counts[0], m->bsp.counts[2], m->bsp.counts[5]);
 	return merged > 0;
 
 failed:
@@ -12373,7 +12373,7 @@ objects and walkable surfaces about x y, each surface's points filled (tests). *
 that cannot be walked: not */
 H3_ALIGN static boolean collision_point_solid(struct collision_bsp const *bsp, float const p[3])
 {
-	unsigned long node = 0;
+	uint32_t node = 0;
 	int depth = 0;
 
 	if (!bsp->counts[0] || !bsp->arrays[0] || !bsp->arrays[1])
@@ -12381,10 +12381,10 @@ H3_ALIGN static boolean collision_point_solid(struct collision_bsp const *bsp, f
 	for (;;)
 	{
 		unsigned char const *n, *plane;
-		unsigned long plane_index;
+		uint32_t plane_index;
 		float d;
 
-		if (node >= (unsigned long)bsp->counts[0] || depth++ > 256)
+		if (node >= (uint32_t)bsp->counts[0] || depth++ > 256)
 			return FALSE;
 		if (bsp->large)
 		{
@@ -12396,7 +12396,7 @@ H3_ALIGN static boolean collision_point_solid(struct collision_bsp const *bsp, f
 			n = bsp->arrays[0] + 8 * node;
 			plane_index = (unsigned short)read16(n);
 		}
-		if (plane_index >= (unsigned long)bsp->counts[1])
+		if (plane_index >= (uint32_t)bsp->counts[1])
 			return FALSE;
 		plane = bsp->arrays[1] + 16 * plane_index;
 		d = readf(plane) * p[0] + readf(plane + 4) * p[1] + readf(plane + 8) * p[2] - readf(plane + 12);
@@ -12410,7 +12410,7 @@ H3_ALIGN static boolean collision_point_solid(struct collision_bsp const *bsp, f
 		}
 		else
 		{
-			node = d >= 0.0f ? (n[5] | (n[6] << 8) | ((unsigned long)n[7] << 16)) : (n[2] | (n[3] << 8) | ((unsigned long)n[4] << 16));
+			node = d >= 0.0f ? (n[5] | (n[6] << 8) | ((uint32_t)n[7] << 16)) : (n[2] | (n[3] << 8) | ((uint32_t)n[4] << 16));
 			if (node == 0xFFFFFF)
 				return TRUE;
 			if (node & 0x800000)
@@ -12424,28 +12424,28 @@ struct nav_object
 	struct collision_bsp const *bsp;
 	float const *matrix;
 	float low[3], high[3];   /* its world bounds */
-	long instance;
-	long closed;
+	int32_t instance;
+	int32_t closed;
 };
 
 /* (bsp_write, after pathfinding_write) the level's walkable surfaces the
 instanced objects stand on closed (above) */
-H3_ALIGN static void pathfinding_close_objects(struct build *build, struct region *r, unsigned long root, unsigned long field)
+H3_ALIGN static void pathfinding_close_objects(struct build *build, struct region *r, uint32_t root, uint32_t field)
 {
-	long surface_count = (long)read32(region_at(r, field + 12 * 5));
-	long edge_count = (long)read32(region_at(r, field + 12 * 6)), vertex_count = (long)read32(region_at(r, field + 12 * 7));
-	unsigned long surfaces = surface_count ? read32(region_at(r, field + 12 * 5 + 4)) - r->link : 0;
-	unsigned long edges = edge_count ? read32(region_at(r, field + 12 * 6 + 4)) - r->link : 0;
-	unsigned long vertices = vertex_count ? read32(region_at(r, field + 12 * 7 + 4)) - r->link : 0;
-	unsigned long flags;
+	int32_t surface_count = (int32_t)read32(region_at(r, field + 12 * 5));
+	int32_t edge_count = (int32_t)read32(region_at(r, field + 12 * 6)), vertex_count = (int32_t)read32(region_at(r, field + 12 * 7));
+	uint32_t surfaces = surface_count ? read32(region_at(r, field + 12 * 5 + 4)) - r->link : 0;
+	uint32_t edges = edge_count ? read32(region_at(r, field + 12 * 6 + 4)) - r->link : 0;
+	uint32_t vertices = vertex_count ? read32(region_at(r, field + 12 * 7 + 4)) - r->link : 0;
+	uint32_t flags;
 	struct nav_object *objects;
-	long object_count = 0, i, o, closed = 0;
+	int32_t object_count = 0, i, o, closed = 0;
 	boolean logging = getenv("HALO_H3_NAV_LOG") && atoi(getenv("HALO_H3_NAV_LOG"));
 
 	if (r->b.failed || !surface_count || !edge_count || !vertex_count || env_float("HALO_H3_NAV_OBJECTS", 1.0f) == 0.0f)
 		return;
 	flags = read32(region_at(r, root + 0x1E4 + 4)) - r->link;
-	if (read32(region_at(r, root + 0x1E4)) != (unsigned long)surface_count)
+	if (read32(region_at(r, root + 0x1E4)) != (uint32_t)surface_count)
 		return;
 	objects = calloc((size_t)build->instance_count + 1, sizeof(*objects));
 	if (!objects)
@@ -12458,8 +12458,8 @@ H3_ALIGN static void pathfinding_close_objects(struct build *build, struct regio
 		struct object_key const *key = instance->key != NONE ? &build->keys[instance->key] : NULL;
 		struct nav_object *n = &objects[object_count];
 		float low[3] = { 1e30f, 1e30f, 1e30f }, high[3] = { -1e30f, -1e30f, -1e30f };
-		unsigned long vertex_size;
-		long v;
+		uint32_t vertex_size;
+		int32_t v;
 		int c;
 
 		if (!key || !instance->placed || key->slot == NONE || key->outside || key->equipment ||
@@ -12502,7 +12502,7 @@ H3_ALIGN static void pathfinding_close_objects(struct build *build, struct regio
 		sscanf(getenv("HALO_H3_NAV_DUMP"), "%f,%f,%f", &dx, &dy, &dr);
 		for (o = 0; o < object_count; o++)
 			if (objects[o].low[0] < dx + dr && objects[o].high[0] > dx - dr && objects[o].low[1] < dy + dr && objects[o].high[1] > dy - dr)
-				platform_log("h3 level: nav dump: object %ld (definition %d, key %ld) bounds %.2f %.2f %.2f .. %.2f %.2f %.2f, %ld nodes",
+				platform_log("h3 level: nav dump: object %d (definition %d, key %d) bounds %.2f %.2f %.2f .. %.2f %.2f %.2f, %d nodes",
 					objects[o].instance, (int)build->instances[objects[o].instance].definition, build->instances[objects[o].instance].key,
 					objects[o].low[0], objects[o].low[1], objects[o].low[2], objects[o].high[0], objects[o].high[1], objects[o].high[2],
 					objects[o].bsp->counts[0]);
@@ -12510,7 +12510,7 @@ H3_ALIGN static void pathfinding_close_objects(struct build *build, struct regio
 	for (i = 0; i < surface_count && object_count; i++)
 	{
 		unsigned char const *surface = region_at(r, surfaces + 12 * i);
-		unsigned long first = read32(surface + 4), edge = first;
+		uint32_t first = read32(surface + 4), edge = first;
 		float corners[16][3], middle[3] = { 0.0f, 0.0f, 0.0f }, low[3] = { 1e30f, 1e30f, 1e30f }, high[3] = { -1e30f, -1e30f, -1e30f };
 		int corner_count = 0, c, k;
 
@@ -12520,14 +12520,14 @@ H3_ALIGN static void pathfinding_close_objects(struct build *build, struct regio
 		{
 			unsigned char const *e;
 			int right;
-			unsigned long vertex;
+			uint32_t vertex;
 
-			if (edge >= (unsigned long)edge_count)
+			if (edge >= (uint32_t)edge_count)
 				break;
 			e = region_at(r, edges + 24 * edge);
-			right = read32(e + 20) == (unsigned long)i;
+			right = read32(e + 20) == (uint32_t)i;
 			vertex = read32(e + 4 * right);
-			if (vertex >= (unsigned long)vertex_count)
+			if (vertex >= (uint32_t)vertex_count)
 				break;
 			for (c = 0; c < 3; c++)
 				corners[corner_count][c] = readf(region_at(r, vertices + 16 * vertex + 4 * c));
@@ -12596,7 +12596,7 @@ H3_ALIGN static void pathfinding_close_objects(struct build *build, struct regio
 
 					for (k = 0; k < corner_count && used < 360; k++)
 						used += snprintf(text + used, sizeof(text) - (size_t)used, " (%.2f %.2f %.2f)", corners[k][0], corners[k][1], corners[k][2]);
-					platform_log("h3 level: nav dump: surface %ld object %ld: middle %d, %d of %d filled:%s", i, n->instance, middle_filled, filled,
+					platform_log("h3 level: nav dump: surface %d object %d: middle %d, %d of %d filled:%s", i, n->instance, middle_filled, filled,
 						corner_count, text);
 				}
 			}
@@ -12606,7 +12606,7 @@ H3_ALIGN static void pathfinding_close_objects(struct build *build, struct regio
 				n->closed++;
 				closed++;
 				if (logging)
-					platform_log("h3 level: pathfinding: surface %ld (middle %.1f %.1f %.1f, %d corners) closed by object %ld at %.1f %.1f %.1f",
+					platform_log("h3 level: pathfinding: surface %d (middle %.1f %.1f %.1f, %d corners) closed by object %d at %.1f %.1f %.1f",
 						i, middle[0], middle[1], middle[2], corner_count, n->instance, x[9], x[10], x[11]);
 				break;
 			}
@@ -12617,12 +12617,12 @@ H3_ALIGN static void pathfinding_close_objects(struct build *build, struct regio
 		for (o = 0; o < object_count; o++)
 		{
 			if (objects[o].closed)
-				platform_log("h3 level: pathfinding: object %ld (definition %d) at %.1f %.1f %.1f closed %ld surfaces",
+				platform_log("h3 level: pathfinding: object %d (definition %d) at %.1f %.1f %.1f closed %d surfaces",
 					objects[o].instance, (int)build->instances[objects[o].instance].definition, objects[o].matrix[9],
 					objects[o].matrix[10], objects[o].matrix[11], objects[o].closed);
 		}
 	}
-	platform_log("h3 level: pathfinding: %ld walkable surfaces closed under %ld objects (HALO_H3_NAV_OBJECTS)", closed, object_count);
+	platform_log("h3 level: pathfinding: %d walkable surfaces closed under %d objects (HALO_H3_NAV_OBJECTS)", closed, object_count);
 	free(objects);
 }
 
@@ -12632,11 +12632,11 @@ start open - the placement's device flags (0x70) bit 0, or its position group's 
 each) initial value (0x20) - and its automatic doors, which open for whoever comes: powered (device flags bit 1 clear),
 operating by themselves (machine flags 0x74, bit 0 clear), a door (the machine's 0x190: 0) with a radius (0x18C). The
 others are shut: walls across their way. The count */
-H3_ALIGN static long open_machine_places(struct build *build, float (*places)[3], boolean *shut, long maximum)
+H3_ALIGN static int32_t open_machine_places(struct build *build, float (*places)[3], boolean *shut, int32_t maximum)
 {
 	struct h3_cache *cache = build->cache;
-	long count, palette_count, group_count = 0, found = 0, i;
-	unsigned long placements, palette, groups = 0;
+	int32_t count, palette_count, group_count = 0, found = 0, i;
+	uint32_t placements, palette, groups = 0;
 
 	if (h3_cache_read16(cache, build->scenario) != 1 || env_float("HALO_H3_NAV_DOORS", 1.0f) == 0.0f ||
 		!h3_cache_block(cache, build->scenario + H3_SCNR(H3_SCNR_MACHINES), 0x88, &count, &placements) ||
@@ -12650,21 +12650,21 @@ H3_ALIGN static long open_machine_places(struct build *build, float (*places)[3]
 	{
 		unsigned char e[0x88];
 		struct h3_cache_tag t;
-		long tag, index, group;
+		int32_t tag, index, group;
 		boolean open, automatic;
 
-		if (!h3_cache_read(cache, placements + 0x88 * (unsigned long)i, 0x88, e))
+		if (!h3_cache_read(cache, placements + 0x88 * (uint32_t)i, 0x88, e))
 			continue;
 		index = (short)read16(e);
 		if (index < 0 || index >= palette_count || (read32(e + 4) & 0x9))
 			continue;
-		tag = h3_cache_reference(cache, palette + 0x10 * (unsigned long)index);
+		tag = h3_cache_reference(cache, palette + 0x10 * (uint32_t)index);
 		if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || !t.address)
 			continue;
 		group = (short)read16(e + 0x6E);
 		open = (read32(e + 0x70) & 1) != 0;
 		if (group >= 0 && group < group_count)
-			open = h3_cache_readf(cache, groups + 0x28 * (unsigned long)group + 0x20) > 0.5f;
+			open = h3_cache_readf(cache, groups + 0x28 * (uint32_t)group + 0x20) > 0.5f;
 		automatic = !(read32(e + 0x70) & 2) && !(read32(e + 0x74) & 1) && h3_cache_read16(cache, t.address + 0x190) == 0 &&
 			h3_cache_readf(cache, t.address + 0x18C) > 0.0f;
 		memcpy(places[found], e + 8, 12);
@@ -12684,17 +12684,17 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 	struct h3_cache *cache = build->cache;
 	struct merged_bsp merged;
 	boolean have_merged = FALSE;
-	unsigned long header = region_alloc(r, 0x18);
-	unsigned long root = region_alloc(r, 0x288);
-	unsigned long field;
-	long i, k, count;
-	unsigned long elements;
-	long total_surfaces = 0, total_vertices = 0;
+	uint32_t header = region_alloc(r, 0x18);
+	uint32_t root = region_alloc(r, 0x288);
+	uint32_t field;
+	int32_t i, k, count;
+	uint32_t elements;
+	int32_t total_surfaces = 0, total_vertices = 0;
 	short lightmap_count = 0;
-	long *material_first;
+	int32_t *material_first;
 	struct surface_ref **cluster_surfaces;
-	long *cluster_surface_counts;
-	long collision_material_count;
+	int32_t *cluster_surface_counts;
+	int32_t collision_material_count;
 
 	region_reference(r, root + 0x00, 'bitm', ids->lightmap_bitmap);
 	/* the grass's detail objects (grass_gather; structure_detail_objects.c):
@@ -12703,10 +12703,10 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 	reference vectors (the default: z up), valid */
 	if (build->grass_object_count)
 	{
-		unsigned long data = region_block(r, root + 0x24C, 1, 0x40);
-		unsigned long cells = r->b.failed ? 0 : region_block(r, data + 0x00, build->grass_cell_count, 0x20);
-		unsigned long objects = r->b.failed ? 0 : region_block(r, data + 0x0C, build->grass_object_count, 6);
-		unsigned long counts = r->b.failed ? 0 : region_block(r, data + 0x18, build->grass_count_count, 2);
+		uint32_t data = region_block(r, root + 0x24C, 1, 0x40);
+		uint32_t cells = r->b.failed ? 0 : region_block(r, data + 0x00, build->grass_cell_count, 0x20);
+		uint32_t objects = r->b.failed ? 0 : region_block(r, data + 0x0C, build->grass_object_count, 6);
+		uint32_t counts = r->b.failed ? 0 : region_block(r, data + 0x18, build->grass_count_count, 2);
 
 		if (!r->b.failed)
 		{
@@ -12720,10 +12720,10 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 				write16(o + 4, c->z);
 				write16(o + 6, 0);
 				write32(o + 8, c->layers);
-				write32(o + 12, (unsigned long)c->start);
-				write32(o + 16, (unsigned long)c->count_index);
+				write32(o + 12, (uint32_t)c->start);
+				write32(o + 16, (uint32_t)c->count_index);
 			}
-			memcpy(region_at(r, objects), build->grass_objects, 6 * (unsigned long)build->grass_object_count);
+			memcpy(region_at(r, objects), build->grass_objects, 6 * (uint32_t)build->grass_object_count);
 			for (i = 0; i < build->grass_count_count; i++)
 				write16(region_at(r, counts + 2 * i), build->grass_counts[i]);
 			region_at(r, data + 0x30)[0] = 1;
@@ -12765,7 +12765,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 		short shader = i < count ? shader_index(build, h3_cache_reference(cache, elements + H3_COLLISION_MATERIAL_SIZE * i)) : NONE;
 
 		/* (a seam sealer's material) */
-		if (i < (long)sizeof(h3_seam_materials))
+		if (i < (int32_t)sizeof(h3_seam_materials))
 		{
 			char const *name = i < count ? h3_cache_tag_name(cache, h3_cache_reference(cache, elements + H3_COLLISION_MATERIAL_SIZE * i)) : NULL;
 
@@ -12780,24 +12780,24 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 			(h3_campaign_update). HALO_H3_SEAMS_BY_ZONE=0: every seam open, as before) */
 			if (h3_seam_materials[i] && seam_mapping >= 0)
 			{
-				unsigned long others = seam_other_bsps(build, seam_mapping);
-				long slot = others ? seam_slot(cache, others) : NONE;
+				uint32_t others = seam_other_bsps(build, seam_mapping);
+				int32_t slot = others ? seam_slot(cache, others) : NONE;
 
 				if (slot != NONE && !(getenv("HALO_H3_SEAMS_BY_ZONE") && !atoi(getenv("HALO_H3_SEAMS_BY_ZONE"))))
 					h3_seam_materials[i] = (unsigned char)(H3_SEAM_BREAKABLE_FIRST + slot);
 			}
 			h3_seam_material_count = i + 1;
 			if (h3_seam_materials[i])
-				platform_log("h3 level: collision material %ld is a seam sealer (seam mapping %d%s%s): its surfaces let the player through%s%x", i, (int)seam_mapping,
+				platform_log("h3 level: collision material %d is a seam sealer (seam mapping %d%s%s): its surfaces let the player through%s%x", i, (int)seam_mapping,
 					name && name[0] ? ", " : "", name ? name : "", h3_seam_materials[i] != H3_SEAM_BREAKABLE ? " while the zone set loads a BSP of " : "; other side unknown ",
 					h3_seam_materials[i] != H3_SEAM_BREAKABLE ? (int)h3_seam_slot_masks[h3_seam_materials[i] - H3_SEAM_BREAKABLE_FIRST] : -1);
 			else if (getenv("HALO_H3_MATERIAL_LOG"))
-				platform_log("h3 level: collision material %ld: %s (seam mapping %d)", i, name ? name : "(none)", (int)seam_mapping);
+				platform_log("h3 level: collision material %d: %s (seam mapping %d)", i, name ? name : "(none)", (int)seam_mapping);
 		}
 
 		if (shader == NONE)
 			shader = 0;
-		region_reference(r, field + 20 * i, build->shaders[shader].group, ids->first_shader + ((unsigned long)shader << 16) + shader);
+		region_reference(r, field + 20 * i, build->shaders[shader].group, ids->first_shader + ((uint32_t)shader << 16) + shader);
 		/* (the collision material's type of this engine's, what a hit on the surface reads: structure_material_types. Left 0
 		every hit on a Halo 3 level was dirt: a needle stuck in a concrete floor it bounces off, and metal and glass threw
 		dirt. HALO_H3_NO_SURFACE_MATERIALS: left so) */
@@ -12810,7 +12810,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 			if (type != NONE)
 				write16(region_at(r, field + 20 * i + 18), (unsigned short)type);
 			if (getenv("HALO_H3_MATERIAL_LOG"))
-				platform_log("h3 level: collision material %ld: global material %d %s, type %d", i, (int)global, material ? material : "(none)", (int)type);
+				platform_log("h3 level: collision material %d: global material %d %s, type %d", i, (int)global, material ? material : "(none)", (int)type);
 			/* (the material's friction for the crates, in the made collision material's pad word,
 			0x8000 + thousandths; HALO_H3_OBJPHYS on only) */
 			if (h3_objphys_wanted())
@@ -12819,7 +12819,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 
 				write16(region_at(r, field + 20 * i + 16), (unsigned short)(0x8000u | (unsigned)(friction * 1000.0f + 0.5f)));
 				if (getenv("HALO_H3_OBJPHYS_DUMP") && atoi(getenv("HALO_H3_OBJPHYS_DUMP")))
-					platform_log("h3 objphys: collision material %ld: global material %d %s, friction %.2f", i, (int)global,
+					platform_log("h3 objphys: collision material %d: global material %d %s, friction %.2f", i, (int)global,
 						material ? material : "(none)", friction);
 			}
 		}
@@ -12841,7 +12841,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 			struct object_key const *key = instance->key != NONE ? &build->keys[instance->key] : NULL;
 			struct collision_bsp const *piece = key && key->definition >= 0 ? key_collision(build, key) : NULL;
 			float centre[3];
-			unsigned long group;
+			uint32_t group;
 
 			if (!piece)
 				continue;
@@ -12866,7 +12866,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 					if (fabsf(made[k] - x[k]) > worst)
 						worst = fabsf(made[k] - x[k]);
 				det = x[0] * (x[4] * x[8] - x[5] * x[7]) - x[1] * (x[3] * x[8] - x[5] * x[6]) + x[2] * (x[3] * x[7] - x[4] * x[6]);
-				platform_log("h3 level: collision piece %ld: definition %d centre %.3f %.3f %.3f radius %.3f, %ld surfaces, %s%s; "
+				platform_log("h3 level: collision piece %d: definition %d centre %.3f %.3f %.3f radius %.3f, %d surfaces, %s%s; "
 					"scale %.3f (kind's %.4f), axes' determinant %.3f, turn off by %.3f", i,
 					key->definition, centre[0], centre[1], centre[2],
 					build->definition_radius[key->definition] * (x[12] > 0.0f ? x[12] : 1.0f), piece->counts[5],
@@ -12886,12 +12886,12 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 	navf_write(r, field);
 	memset(collision_nav_extra, 0, sizeof(collision_nav_extra));
 	if (h3_level_seam_surfaces_made || h3_level_seam_floors_kept)
-		platform_log("h3 level: seam sealers: %ld surfaces let through, %ld floors kept solid", h3_level_seam_surfaces_made, h3_level_seam_floors_kept);
+		platform_log("h3 level: seam sealers: %d surfaces let through, %d floors kept solid", h3_level_seam_surfaces_made, h3_level_seam_floors_kept);
 	pathfinding_write(r, root, field);
 	pathfinding_close_objects(build, r, root, field);
 	navf_flags(r, root);
 	{
-		long node_count = have_merged ? merged.bsp.counts[0] : build->collision.counts[0];
+		int32_t node_count = have_merged ? merged.bsp.counts[0] : build->collision.counts[0];
 
 		field = region_block(r, root + 0xBC, node_count, 6);
 		/* (a region that could not grow: no writing through it - 070_waste's
@@ -12931,7 +12931,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 
 	/* surfaces and lightmaps: the materials in atlas order */
 	qsort(build->materials, build->ce_material_count, sizeof(*build->materials), material_compare);
-	material_first = calloc(build->ce_material_count + 1, sizeof(long));
+	material_first = calloc(build->ce_material_count + 1, sizeof(int32_t));
 	if (!material_first)
 		return build_fail(build, "out of memory"), FALSE;
 	for (i = 0; i < build->ce_material_count; i++)
@@ -12942,10 +12942,10 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 		frame, its lightmap's last material holding no surface - Longshore, 135892 surfaces of its own against 131072) */
 		if (total_surfaces + build->materials[i].triangle_count > MAXIMUM_BSP_SURFACES)
 		{
-			long kept = MAXIMUM_BSP_SURFACES - total_surfaces;
+			int32_t kept = MAXIMUM_BSP_SURFACES - total_surfaces;
 
-			platform_log("h3 level: material %ld: %ld of its %ld surfaces are past the structure BSP's %ld: left out", i,
-				build->materials[i].triangle_count - kept, build->materials[i].triangle_count, (long)MAXIMUM_BSP_SURFACES);
+			platform_log("h3 level: material %d: %d of its %d surfaces are past the structure BSP's %d: left out", i,
+				build->materials[i].triangle_count - kept, build->materials[i].triangle_count, (int32_t)MAXIMUM_BSP_SURFACES);
 			build->materials[i].triangle_count = kept;
 		}
 		total_surfaces += build->materials[i].triangle_count;
@@ -12956,7 +12956,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 	{
 		if (build->materials[i].triangle_count)
 			memcpy(region_at(r, field + 6 * material_first[i]), build->materials[i].triangles.data,
-				(unsigned long)build->materials[i].triangle_count * 6);
+				(uint32_t)build->materials[i].triangle_count * 6);
 		bytes_free(&build->materials[i].triangles);
 	}
 	for (i = 0; i < build->ce_material_count; i++)
@@ -12965,14 +12965,14 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 			lightmap_count++;
 	}
 	{
-		unsigned long lightmaps = region_block(r, root + 0x104, lightmap_count, 32);
+		uint32_t lightmaps = region_block(r, root + 0x104, lightmap_count, 32);
 		short lightmap = -1;
-		long first = 0;
+		int32_t first = 0;
 
 		for (i = 0; i < build->ce_material_count; i = first)
 		{
-			long n;
-			unsigned long materials;
+			int32_t n;
+			uint32_t materials;
 
 			lightmap++;
 			for (first = i; first < build->ce_material_count && build->materials[first].atlas == build->materials[i].atlas; first++)
@@ -12983,10 +12983,10 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 			{
 				struct material *m = &build->materials[n];
 				unsigned char *o;
-				unsigned long data;
+				uint32_t data;
 
 				region_reference(r, materials + 256 * (n - i), build->shaders[m->shader].group,
-					ids->first_shader + ((unsigned long)m->shader << 16) + m->shader);
+					ids->first_shader + ((uint32_t)m->shader << 16) + m->shader);
 				o = region_at(r, materials + 256 * (n - i));
 				write32(o + 0x14, material_first[n]);
 				write32(o + 0x18, m->triangle_count);
@@ -13024,7 +13024,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 
 	/* clusters: their surfaces in subclusters of 128, their portals */
 	cluster_surfaces = calloc(build->cluster_count + 1, sizeof(*cluster_surfaces));
-	cluster_surface_counts = calloc(build->cluster_count + 1, sizeof(long));
+	cluster_surface_counts = calloc(build->cluster_count + 1, sizeof(int32_t));
 	if (!cluster_surfaces || !cluster_surface_counts)
 		return build_fail(build, "out of memory"), FALSE;
 	for (i = 0; i < build->ce_material_count; i++)
@@ -13039,9 +13039,9 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 			if (c >= 0 && c < build->cluster_count)
 				cluster_surface_counts[c]++;
 		}
-		for (k = 0; k < (long)(m->more_clusters.size / (2 * sizeof(long))); k++)
+		for (k = 0; k < (int32_t)(m->more_clusters.size / (2 * sizeof(int32_t))); k++)
 		{
-			long c = ((long const *)m->more_clusters.data)[2 * k + 1];
+			int32_t c = ((int32_t const *)m->more_clusters.data)[2 * k + 1];
 
 			if (c >= 0 && c < build->cluster_count)
 				cluster_surface_counts[c]++;
@@ -13071,9 +13071,9 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 			s->last = menu_decorators_last(build) && m->shader >= 0 &&
 				!strncmp(build->shaders[m->shader].path, "h3\\shaders\\decorator", 19);
 		}
-		for (k = 0; k < (long)(m->more_clusters.size / (2 * sizeof(long))); k++)
+		for (k = 0; k < (int32_t)(m->more_clusters.size / (2 * sizeof(int32_t))); k++)
 		{
-			long t = ((long const *)m->more_clusters.data)[2 * k], c = ((long const *)m->more_clusters.data)[2 * k + 1];
+			int32_t t = ((int32_t const *)m->more_clusters.data)[2 * k], c = ((int32_t const *)m->more_clusters.data)[2 * k + 1];
 			struct surface_ref *s;
 
 			if (c < 0 || c >= build->cluster_count || !cluster_surfaces[c] || t < 0 || t >= m->triangle_count)
@@ -13089,15 +13089,15 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 	field = region_block(r, root + 0x134, build->cluster_count, 104);
 	for (i = 0; i < build->cluster_count; i++)
 	{
-		unsigned long cluster = build->clusters + H3_CLUSTER_SIZE * i;
+		uint32_t cluster = build->clusters + H3_CLUSTER_SIZE * i;
 		unsigned char *o = region_at(r, field + 104 * i);
 		struct surface_ref *s = cluster_surfaces[i];
-		long n = cluster_surface_counts[i];
+		int32_t n = cluster_surface_counts[i];
 		float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
 		int axis = 0;
-		long portal_count;
-		unsigned long portals;
-		unsigned long subclusters;
+		int32_t portal_count;
+		uint32_t portals;
+		uint32_t subclusters;
 
 		write16(o + 0, build->sky_model_index != NONE ? 0 : -1);
 		write16(o + 2, -1);
@@ -13131,7 +13131,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 		if (n && s)
 			qsort(s, n, sizeof(*s), surface_ref_compare);
 		if (getenv("HALO_H3_DEBUG"))
-			fprintf(stderr, "h3 level: cluster %ld: %ld surfaces, centres %.1f %.1f %.1f .. %.1f %.1f %.1f\n", i, n, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
+			fprintf(stderr, "h3 level: cluster %d: %d surfaces, centres %.1f %.1f %.1f .. %.1f %.1f %.1f\n", i, n, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
 		/* (an empty cluster keeps one empty subcluster: this engine takes the
 		first cluster's having none as a level without them, and then draws no
 		surface - Valhalla's clusters 0 and 1 are empty) */
@@ -13154,11 +13154,11 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 		}
 		for (k = 0; k < n && !r->b.failed; k += MAXIMUM_SUBCLUSTER_SURFACES)
 		{
-			long sub = k / MAXIMUM_SUBCLUSTER_SURFACES;
-			long m = n - k < MAXIMUM_SUBCLUSTER_SURFACES ? n - k : MAXIMUM_SUBCLUSTER_SURFACES;
+			int32_t sub = k / MAXIMUM_SUBCLUSTER_SURFACES;
+			int32_t m = n - k < MAXIMUM_SUBCLUSTER_SURFACES ? n - k : MAXIMUM_SUBCLUSTER_SURFACES;
 			float blo[3] = { 1e30f, 1e30f, 1e30f }, bhi[3] = { -1e30f, -1e30f, -1e30f };
-			unsigned long indices;
-			long j;
+			uint32_t indices;
+			int32_t j;
 			int c;
 
 			for (j = 0; j < m; j++)
@@ -13180,7 +13180,7 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 		}
 		if (h3_cache_block(cache, cluster + 0x3C, 2, &portal_count, &portals))
 		{
-			unsigned long out = region_block(r, field + 104 * i + 0x5C, portal_count, 2);
+			uint32_t out = region_block(r, field + 104 * i + 0x5C, portal_count, 2);
 
 			for (k = 0; k < portal_count && !r->b.failed; k++)
 				write16(region_at(r, out + 2 * k), h3_cache_read16(cache, portals + 2 * k));
@@ -13194,8 +13194,8 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 
 	/* every cluster sees every other (the portals cull) */
 	{
-		long words = (build->cluster_count + 31) / 32;
-		unsigned long size = (unsigned long)build->cluster_count * words * 4;
+		int32_t words = (build->cluster_count + 31) / 32;
+		uint32_t size = (uint32_t)build->cluster_count * words * 4;
 		unsigned char *all = malloc(size + 1);
 
 		if (all)
@@ -13213,8 +13213,8 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 		{
 			unsigned char p[H3_PORTAL_SIZE];
 			unsigned char *o;
-			long vertex_count;
-			unsigned long vertices, out;
+			int32_t vertex_count;
+			uint32_t vertices, out;
 
 			if (!h3_cache_read(cache, elements + H3_PORTAL_SIZE * i, H3_PORTAL_SIZE, p))
 				continue;
@@ -13229,13 +13229,13 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 				repeat one - makes this engine's hull intersection fail: the
 				cluster behind it is not drawn) */
 				{
-					float *kept = malloc(((unsigned long)vertex_count + 1) * 12);
-					long used = 0;
+					float *kept = malloc(((uint32_t)vertex_count + 1) * 12);
+					int32_t used = 0;
 
 					for (k = 0; kept && k < vertex_count; k++)
 					{
 						float q[3];
-						long j;
+						int32_t j;
 						boolean again = FALSE;
 
 						if (!h3_cache_read(cache, vertices + 12 * k, 12, q))
@@ -13254,12 +13254,12 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 					vertex_count = used;
 					out = region_block(r, field + 64 * i + 0x34, vertex_count, 12);
 					if (kept && !r->b.failed)
-						memcpy(region_at(r, out), kept, (unsigned long)vertex_count * 12);
+						memcpy(region_at(r, out), kept, (uint32_t)vertex_count * 12);
 					free(kept);
 				}
 				if (getenv("HALO_H3_DEBUG"))
 				{
-					long plane = (long)read32(p + 4) & 0x7FFFFFFF;
+					int32_t plane = (int32_t)read32(p + 4) & 0x7FFFFFFF;
 					float worst = 0.0f;
 
 					if (plane < build->collision.counts[1])
@@ -13274,19 +13274,19 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 							if (fabsf(d) > fabsf(worst))
 								worst = d;
 						}
-						fprintf(stderr, "h3 level: portal %ld clusters %d %d plane %ld of %ld (%.2f %.2f %.2f %.2f) vertices %ld worst %.2f\n", i,
+						fprintf(stderr, "h3 level: portal %d clusters %d %d plane %d of %d (%.2f %.2f %.2f %.2f) vertices %d worst %.2f\n", i,
 							(int)read16(p), (int)read16(p + 2), plane, build->collision.counts[1], readf(q), readf(q + 4), readf(q + 8), readf(q + 12),
 							vertex_count, worst);
 					}
 					else
-						fprintf(stderr, "h3 level: portal %ld clusters %d %d plane %ld of %ld: none\n", i, (int)read16(p), (int)read16(p + 2), plane,
+						fprintf(stderr, "h3 level: portal %d clusters %d %d plane %d of %d: none\n", i, (int)read16(p), (int)read16(p + 2), plane,
 							build->collision.counts[1]);
 				}
 			}
 		}
 	}
 	{
-		unsigned long size = (unsigned long)build->cluster_count * (build->cluster_count - 1) / 2 + 4;
+		uint32_t size = (uint32_t)build->cluster_count * (build->cluster_count - 1) / 2 + 4;
 		unsigned char *zeros = calloc(size, 1);
 
 		if (zeros)
@@ -13298,23 +13298,23 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 
 	/* the header: the BSP, then each material's vertex and lightmap vertex buffers */
 	{
-		unsigned long vertex_buffers = region_alloc(r, 12UL * build->ce_material_count);
-		unsigned long lightmap_buffers = region_alloc(r, 12UL * build->ce_material_count);
-		unsigned long lightmaps = read32(region_at(r, root + 0x104 + 4)) - r->link;
-		long material = 0;
+		uint32_t vertex_buffers = region_alloc(r, 12UL * build->ce_material_count);
+		uint32_t lightmap_buffers = region_alloc(r, 12UL * build->ce_material_count);
+		uint32_t lightmaps = read32(region_at(r, root + 0x104 + 4)) - r->link;
+		int32_t material = 0;
 
 		if (r->b.failed)
 			return build_fail(build, "out of memory"), FALSE;
 		for (i = 0; i < lightmap_count; i++)
 		{
-			long n = (long)read32(region_at(r, lightmaps + 32 * i + 0x14));
-			unsigned long materials = read32(region_at(r, lightmaps + 32 * i + 0x18)) - r->link;
+			int32_t n = (int32_t)read32(region_at(r, lightmaps + 32 * i + 0x14));
+			uint32_t materials = read32(region_at(r, lightmaps + 32 * i + 0x18)) - r->link;
 
 			for (k = 0; k < n; k++, material++)
 			{
 				unsigned char *o = region_at(r, materials + 256 * k);
-				unsigned long data = read32(o + 0xEC + 12);
-				unsigned long vertices_size = read32(o + 0xB8);
+				uint32_t data = read32(o + 0xEC + 12);
+				uint32_t vertices_size = read32(o + 0xB8);
 
 				write32(region_at(r, vertex_buffers + 12 * material + 4), data);
 				write32(region_at(r, lightmap_buffers + 12 * material + 4), data + vertices_size);
@@ -13341,11 +13341,11 @@ H3_ALIGN static boolean bsp_write(struct build *build, struct region *r, struct 
 /* ---------- private code: the other tags (h2_level.c's) */
 
 /* an environment shader of the base map bitmap_id, its details */
-H3_ALIGN static void shader_write(struct region *r, unsigned long root, unsigned long bitmap_id,
-	unsigned long detail_id, float detail_scale, unsigned long detail2_id, float detail2_scale)
+H3_ALIGN static void shader_write(struct region *r, uint32_t root, uint32_t bitmap_id,
+	uint32_t detail_id, float detail_scale, uint32_t detail2_id, float detail2_scale)
 {
 	unsigned char *o = region_at(r, root);
-	static unsigned long const one_offsets[] = {
+	static uint32_t const one_offsets[] = {
 		0xB4, 0xC8, 0xF8, 0x154, 0x158, 0x160, 0x164, 0x1B8, 0x1F4, 0x230, 0x250,
 	};
 	int k;
@@ -13397,11 +13397,11 @@ H3_ALIGN static unsigned short sky_map_clamps(struct shader const *s)
 
 /* a transparent shader (shader_transparent_chicago) of one map; water's
 scrolled (its map sliding along u and v) */
-H3_ALIGN static void transparent_shader_write(struct region *r, unsigned long root, unsigned long bitmap_id, short blend,
-	boolean water, float map_scale, float slide_period, unsigned long second_id, float second_scale, float const *second_slide, boolean second_added,
+H3_ALIGN static void transparent_shader_write(struct region *r, uint32_t root, uint32_t bitmap_id, short blend,
+	boolean water, float map_scale, float slide_period, uint32_t second_id, float second_scale, float const *second_slide, boolean second_added,
 	unsigned short map_flags)
 {
-	unsigned long maps;
+	uint32_t maps;
 	unsigned char *o;
 	/* (the map's rotation, its function always one: this many degrees. It was 1: a map repeated 22 times along Construct's
 	lift beam turned a third of its width aside at the end. HALO_H3_MAP_TURN=1: as before) */
@@ -13488,9 +13488,9 @@ below 0 - next to nothing face-on, bright in a thin line where the shell turns a
 1 - n.v (vertex colour 1's alpha): four stages, each the square of the last, make its sixteenth power, as thin a line;
 a fifth gives it its colour. The frame holds the square root of light, so a line over a lit background is less than its
 own root: the two are matched at n.v 0.07 over a background of 0.55 */
-H3_ALIGN static void rim_shader_write(struct region *r, unsigned long root, float const *light, float power, float exposure)
+H3_ALIGN static void rim_shader_write(struct region *r, uint32_t root, float const *light, float power, float exposure)
 {
-	unsigned long stages;
+	uint32_t stages;
 	unsigned char *o;
 	float const behind = 0.55f;
 	float at = powf(0.07f, power);
@@ -13530,10 +13530,10 @@ water_shader_write, its values Zanzibar's own where Halo 3 has them): four
 ripple layers of the ripple map, the reflection cube, looking down the
 water's colour (water_color_pure, its fresnel coefficient 0.1: dim), along
 it the sky's */
-H3_ALIGN static void water_shader_write(struct region *r, unsigned long root, unsigned long ripple_id,
-	unsigned long reflection_id, unsigned long base_id)
+H3_ALIGN static void water_shader_write(struct region *r, uint32_t root, uint32_t ripple_id,
+	uint32_t reflection_id, uint32_t base_id)
 {
-	unsigned long ripples;
+	uint32_t ripples;
 	unsigned char *o;
 	static float const angles[4] = { 0.0f, 2.0944f, 1.5708f, -1.5708f };
 	static float const speeds[4] = { 0.03f, 0.02f, 0.05f, 0.025f };
@@ -13574,11 +13574,11 @@ H3_ALIGN static void water_shader_write(struct region *r, unsigned long root, un
 	}
 }
 
-H3_ALIGN static void bitmap_write(struct region *r, unsigned long root, unsigned long id, unsigned short width,
+H3_ALIGN static void bitmap_write(struct region *r, uint32_t root, uint32_t id, unsigned short width,
 	unsigned short height, unsigned short format, unsigned short flags, unsigned short mipmaps,
-	unsigned long file_offset, unsigned long size, unsigned short usage, short type)
+	uint32_t file_offset, uint32_t size, unsigned short usage, short type)
 {
-	unsigned long sequence, data;
+	uint32_t sequence, data;
 	unsigned char *o;
 
 	write16(region_at(r, root + 0x04), usage);
@@ -13628,10 +13628,10 @@ enum direct_range_kind
 
 struct direct_range
 {
-	unsigned long offset, size;
+	uint32_t offset, size;
 	short kind;
 	unsigned char *memory;
-	unsigned long pack_offset;
+	uint32_t pack_offset;
 };
 
 static struct
@@ -13643,11 +13643,11 @@ static struct
 	char maps_directory[512];
 	unsigned char header[CACHE_HEADER_SIZE];
 	struct direct_range *ranges;
-	long range_count, range_capacity;
-	unsigned long end;              /* the virtual file's length */
+	int32_t range_count, range_capacity;
+	uint32_t end;              /* the virtual file's length */
 	FILE *pack;                     /* h2kit.pack, open for the kit's data */
-	unsigned long kept_bytes;       /* (the log) memory kept */
-	unsigned long spilled_bytes;    /* (the log) the spill's */
+	uint32_t kept_bytes;       /* (the log) memory kept */
+	uint32_t spilled_bytes;    /* (the log) the spill's */
 	/* (another level prepared while this one is made and may be up: the host's map looked up from its lobby, over the
 	front end's level. Kept apart until it is made; before, this one's pixels were let go and its frame pass ended) */
 	struct
@@ -13704,10 +13704,10 @@ H3_ALIGN static boolean spill_wanted(void)
 }
 
 /* size bytes of data written to the spill: their page there, or -1 */
-H3_ALIGN static long spill_write(void const *data, unsigned long size)
+H3_ALIGN static int32_t spill_write(void const *data, uint32_t size)
 {
 	long long at;
-	unsigned long done = 0;
+	uint32_t done = 0;
 
 	if (!spill_wanted() || size < SPILL_MINIMUM)
 		return -1;
@@ -13729,46 +13729,46 @@ H3_ALIGN static long spill_write(void const *data, unsigned long size)
 	pthread_mutex_unlock(&spill.lock);
 	while (done < size)
 	{
-		long n = pwrite64(spill.fd, (unsigned char const *)data + done, size - done, at + (long long)done);
+		int32_t n = pwrite64(spill.fd, (unsigned char const *)data + done, size - done, at + (long long)done);
 
 		if (n <= 0)
 		{
-			platform_log("h3 level: the spill's write of %lu bytes failed: kept in the heap", size);
+			platform_log("h3 level: the spill's write of %u bytes failed: kept in the heap", size);
 			return -1;
 		}
-		done += (unsigned long)n;
+		done += (uint32_t)n;
 	}
 	pthread_mutex_lock(&spill.lock);
 	spill.bytes += size;
 	if (spill.bytes > spill.peak)
 		spill.peak = spill.bytes;
 	pthread_mutex_unlock(&spill.lock);
-	return (long)(at / SPILL_PAGE);
+	return (int32_t)(at / SPILL_PAGE);
 }
 
 /* (under direct.lock: its bounce) size bytes at offset of the range at page, to out */
-H3_ALIGN static boolean spill_read(unsigned long page, unsigned long offset, unsigned long size, unsigned char *out)
+H3_ALIGN static boolean spill_read(uint32_t page, uint32_t offset, uint32_t size, unsigned char *out)
 {
 	/* (through a buffer: out may be texture cache pages the memory watch
 	has write-protected, where read() fails - h3_level_direct_read's kit reads) */
 	static unsigned char bounce[0x10000];
-	unsigned long done = 0;
+	uint32_t done = 0;
 
 	while (done < size)
 	{
-		unsigned long n = size - done < sizeof(bounce) ? size - done : sizeof(bounce);
-		long got = pread64(spill.fd, bounce, n, (long long)page * SPILL_PAGE + (long long)(offset + done));
+		uint32_t n = size - done < sizeof(bounce) ? size - done : sizeof(bounce);
+		int32_t got = pread64(spill.fd, bounce, n, (long long)page * SPILL_PAGE + (long long)(offset + done));
 
 		if (got <= 0)
 			return FALSE;
 		memcpy(out + done, bounce, (size_t)got);
-		done += (unsigned long)got;
+		done += (uint32_t)got;
 	}
 	return TRUE;
 }
 
 /* a spilled range let go: its pages given back */
-H3_ALIGN static void spill_release(unsigned long page, unsigned long size)
+H3_ALIGN static void spill_release(uint32_t page, uint32_t size)
 {
 	long long length = ((long long)size + SPILL_PAGE - 1) & ~(long long)(SPILL_PAGE - 1);
 
@@ -13782,11 +13782,11 @@ H3_ALIGN static void spill_release(unsigned long page, unsigned long size)
 }
 
 /* (h3_memory.c's log) the spill's bytes held now and at most */
-void h3_level_spill_figures(unsigned long *held_kb, unsigned long *peak_kb)
+void h3_level_spill_figures(uint32_t *held_kb, uint32_t *peak_kb)
 {
 	pthread_mutex_lock(&spill.lock);
-	*held_kb = (unsigned long)(spill.bytes / 1024);
-	*peak_kb = (unsigned long)(spill.peak / 1024);
+	*held_kb = (uint32_t)(spill.bytes / 1024);
+	*peak_kb = (uint32_t)(spill.peak / 1024);
 	pthread_mutex_unlock(&spill.lock);
 }
 
@@ -13802,13 +13802,13 @@ static struct
 		struct bitmap source;
 		float scale_mean;
 		boolean scaled;
-		unsigned long size;
+		uint32_t size;
 		unsigned short width, height, format, mipmaps;
-		unsigned long tag_datum;    /* its bitmap tag in the made level (h3_level_native_bitmaps_warm) */
+		uint32_t tag_datum;    /* its bitmap tag in the made level (h3_level_native_bitmaps_warm) */
 	} *records;
-	long count, capacity;
+	int32_t count, capacity;
 	/* (the log) */
-	long reads, failures, mismatches;
+	int32_t reads, failures, mismatches;
 	unsigned long long read_us, most_us, read_bytes;
 } native;
 
@@ -13821,8 +13821,8 @@ enum { NATIVE_WORKERS_MAXIMUM = 16 };
 
 struct native_job
 {
-	long record;
-	unsigned long start, size, zeros;   /* the bitmap's bytes from start, then zeros */
+	int32_t record;
+	uint32_t start, size, zeros;   /* the bitmap's bytes from start, then zeros */
 	unsigned char *out;
 	void *completion;
 	struct native_job *next;
@@ -13836,7 +13836,7 @@ static struct
 	int count;
 	boolean started;
 	struct native_job *head, *tail;
-	long queued, running;
+	int32_t queued, running;
 } native_workers = { PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, PTHREAD_COND_INITIALIZER, PTHREAD_MUTEX_INITIALIZER };
 
 /* (h3pc6, the desktop) the native bitmaps' made bytes kept for their next
@@ -13856,15 +13856,15 @@ static struct
 	struct native_kept_entry
 	{
 		unsigned char *bytes;
-		unsigned long size;
+		uint32_t size;
 		unsigned long long used;    /* (the last read's serial: the least let go first) */
 	} *entries;                     /* (native.count of them, from the first read) */
-	long count;
-	unsigned long bytes, budget;
+	int32_t count;
+	uint32_t bytes, budget;
 	unsigned long long serial;
 	boolean budget_known;
 	/* (the log) */
-	long hits, kept_count, let_go;
+	int32_t hits, kept_count, let_go;
 } native_kept;
 
 /* (h3vita) what the virtual file keeps in memory for the game - the pixels,
@@ -13889,15 +13889,15 @@ enum
 
 static struct
 {
-	struct { unsigned char *base; unsigned long size, used; } pieces[KEPT_PIECES_MAXIMUM];
-	long count;
-	unsigned long bytes;            /* (the log) the pieces' bytes */
+	struct { unsigned char *base; uint32_t size, used; } pieces[KEPT_PIECES_MAXIMUM];
+	int32_t count;
+	uint32_t bytes;            /* (the log) the pieces' bytes */
 } kept;
 
-H3_ALIGN static unsigned char *kept_alloc(unsigned long size)
+H3_ALIGN static unsigned char *kept_alloc(uint32_t size)
 {
 	unsigned char *at;
-	long i;
+	int32_t i;
 
 #if !H2_BUILD_HEAP
 	if (!getenv("HALO_H3_KEPT_BLOCKS") || !atoi(getenv("HALO_H3_KEPT_BLOCKS")))
@@ -13908,7 +13908,7 @@ H3_ALIGN static unsigned char *kept_alloc(unsigned long size)
 #endif
 	if (!size || kept.count >= KEPT_PIECES_MAXIMUM || make_part.active)
 		return NULL;
-	size = (size + KEPT_ALIGNMENT - 1) & ~(unsigned long)(KEPT_ALIGNMENT - 1);
+	size = (size + KEPT_ALIGNMENT - 1) & ~(uint32_t)(KEPT_ALIGNMENT - 1);
 	if (size > KEPT_PIECE / 2)
 	{
 		at = h2_phycont_block_alloc_named("h3 level kept", size);
@@ -13959,7 +13959,7 @@ H3_ALIGN static unsigned char *kept_alloc(unsigned long size)
 
 H3_ALIGN static void kept_free_all(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < kept.count; i++)
 		h2_user_block_free(kept.pieces[i].base);
@@ -13972,7 +13972,7 @@ H3_ALIGN static void native_kept_free(void);
 /* (under the lock, or before any read) every range let go, the pack closed */
 H3_ALIGN static void direct_ranges_free(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < direct.range_count; i++)
 	{
@@ -13984,8 +13984,8 @@ H3_ALIGN static void direct_ranges_free(void)
 	kept_free_all();
 	native_workers_drain();
 	if (native.reads || native.failures)
-		platform_log("h3 level: native bitmaps: %ld reads where they were used in %.0f ms (the longest %.1f ms), %llu KB made; the map's "
-			"pages %llu KB inflated, %lu KB of access points; %ld failed, %ld not as their tags said", native.reads, native.read_us / 1e3,
+		platform_log("h3 level: native bitmaps: %d reads where they were used in %.0f ms (the longest %.1f ms), %llu KB made; the map's "
+			"pages %llu KB inflated, %u KB of access points; %d failed, %d not as their tags said", native.reads, native.read_us / 1e3,
 			native.most_us / 1e3, native.read_bytes / 1024, h3_cache_access_inflated(native.cache) / 1024,
 			h3_cache_access_bytes(native.cache) / 1024, native.failures, native.mismatches);
 	native_kept_free();
@@ -14005,11 +14005,11 @@ H3_ALIGN static void direct_ranges_free(void)
 
 /* a range of the virtual file at offset: memory's (taken: freed at unload)
 or the pack's */
-H3_ALIGN static boolean part_range_add(unsigned long offset, unsigned long size, short kind, unsigned char *memory,
-	unsigned long pack_offset);
+H3_ALIGN static boolean part_range_add(uint32_t offset, uint32_t size, short kind, unsigned char *memory,
+	uint32_t pack_offset);
 
-H3_ALIGN static boolean direct_range_add(unsigned long offset, unsigned long size, short kind, unsigned char *memory,
-	unsigned long pack_offset)
+H3_ALIGN static boolean direct_range_add(uint32_t offset, uint32_t size, short kind, unsigned char *memory,
+	uint32_t pack_offset)
 {
 	struct direct_range *r;
 
@@ -14026,19 +14026,19 @@ H3_ALIGN static boolean direct_range_add(unsigned long offset, unsigned long siz
 	/* (a large range of the heap's: to the spill, the heap's block freed) */
 	if (kind == _direct_range_memory && memory)
 	{
-		long page = spill_write(memory, size);
+		int32_t page = spill_write(memory, size);
 
 		if (page >= 0)
 		{
 			free(memory);
 			memory = NULL;
 			kind = _direct_range_spilled;
-			pack_offset = (unsigned long)page;
+			pack_offset = (uint32_t)page;
 		}
 	}
 	if (direct.range_count >= direct.range_capacity)
 	{
-		long capacity = direct.range_capacity ? 2 * direct.range_capacity : 1024;
+		int32_t capacity = direct.range_capacity ? 2 * direct.range_capacity : 1024;
 		struct direct_range *grown = realloc(direct.ranges, (size_t)capacity * sizeof(*grown));
 
 		if (!grown)
@@ -14064,7 +14064,7 @@ H3_ALIGN static boolean direct_range_add(unsigned long offset, unsigned long siz
 /* size bytes at data kept for the game at the virtual file's offset: in the
 kept pieces (data copied there and freed), else data itself adopted (freed
 at unload); FALSE if neither could be */
-H3_ALIGN static boolean direct_range_keep(unsigned long offset, unsigned char *data, unsigned long size)
+H3_ALIGN static boolean direct_range_keep(uint32_t offset, unsigned char *data, uint32_t size)
 {
 	unsigned char *at = kept_alloc(size);
 
@@ -14079,30 +14079,30 @@ H3_ALIGN static boolean direct_range_keep(unsigned long offset, unsigned char *d
 
 struct stream
 {
-	unsigned long total;
+	uint32_t total;
 	boolean failed;
-	unsigned long base;             /* (a part's: its window's offset; 0 the level's, from its header) */
+	uint32_t base;             /* (a part's: its window's offset; 0 the level's, from its header) */
 };
 
-H3_ALIGN static unsigned long stream_offset(struct stream const *s);
+H3_ALIGN static uint32_t stream_offset(struct stream const *s);
 
 /* size bytes of data at the stream's end: a copy kept (data NULL: zeros,
 kept nowhere) */
-H3_ALIGN static void stream_put(struct stream *s, void const *data, unsigned long size)
+H3_ALIGN static void stream_put(struct stream *s, void const *data, uint32_t size)
 {
 	if (s->failed)
 		return;
 	if (data && size)
 	{
 		unsigned char *copy = kept_alloc(size);
-		long page;
+		int32_t page;
 
 		/* (a large one straight to the spill: no copy in the heap) */
 		if (!copy && (page = spill_write(data, size)) >= 0)
 		{
-			if (!direct_range_add(stream_offset(s), size, _direct_range_spilled, NULL, (unsigned long)page))
+			if (!direct_range_add(stream_offset(s), size, _direct_range_spilled, NULL, (uint32_t)page))
 			{
-				spill_release((unsigned long)page, size);
+				spill_release((uint32_t)page, size);
 				s->failed = TRUE;
 				return;
 			}
@@ -14138,7 +14138,7 @@ H3_ALIGN static void stream_put(struct stream *s, void const *data, unsigned lon
 
 /* size bytes of the kit pack's data (at pack_offset in h2kit.pack) at the
 stream's end, read from the pack when asked */
-H3_ALIGN static void stream_put_pack(struct stream *s, unsigned long pack_offset, unsigned long size)
+H3_ALIGN static void stream_put_pack(struct stream *s, uint32_t pack_offset, uint32_t size)
 {
 	if (!s->failed && !direct_range_add(stream_offset(s), size, _direct_range_pack, NULL, pack_offset))
 		s->failed = TRUE;
@@ -14147,20 +14147,20 @@ H3_ALIGN static void stream_put_pack(struct stream *s, unsigned long pack_offset
 
 /* size bytes of a native bitmap's pixels (its record) at the stream's end,
 made from the map when asked */
-H3_ALIGN static void stream_put_native(struct stream *s, long record, unsigned long size)
+H3_ALIGN static void stream_put_native(struct stream *s, int32_t record, uint32_t size)
 {
-	if (!s->failed && !direct_range_add(stream_offset(s), size, _direct_range_native_bitmap, NULL, (unsigned long)record))
+	if (!s->failed && !direct_range_add(stream_offset(s), size, _direct_range_native_bitmap, NULL, (uint32_t)record))
 		s->failed = TRUE;
 	s->total += size;
 }
 
-H3_ALIGN static void stream_pad(struct stream *s, unsigned long alignment)
+H3_ALIGN static void stream_pad(struct stream *s, uint32_t alignment)
 {
 	while (stream_offset(s) & (alignment - 1))
 		s->total++;
 }
 
-H3_ALIGN static unsigned long stream_offset(struct stream const *s)
+H3_ALIGN static uint32_t stream_offset(struct stream const *s)
 {
 	return (s->base ? s->base : CACHE_HEADER_SIZE) + s->total;
 }
@@ -14168,19 +14168,19 @@ H3_ALIGN static unsigned long stream_offset(struct stream const *s)
 #if defined(__GLIBC__) && !defined(HALO_VITA)
 struct h3_mallinfo2 { size_t arena, ordblks, smblks, hblks, hblkhd, usmblks, fsmblks, uordblks, fordblks, keepcost; };
 extern struct h3_mallinfo2 h3_mallinfo2(void) __asm__("mallinfo2");
-static unsigned long heap_in_use(void)
+static uint32_t heap_in_use(void)
 {
 	struct h3_mallinfo2 info = h3_mallinfo2();
 
-	return (unsigned long)(info.uordblks + info.hblkhd);
+	return (uint32_t)(info.uordblks + info.hblkhd);
 }
 #else
-static unsigned long heap_in_use(void)
+static uint32_t heap_in_use(void)
 {
 	return 0;
 }
 #endif
-static unsigned long heap_base, heap_peak;
+static uint32_t heap_base, heap_peak;
 
 /* (the log) where a make's time goes, microseconds: the level's read (of it
 the pages' reads - their inflating and the requests' work -, the bitmaps'
@@ -14191,34 +14191,34 @@ static struct make_times
 {
 	unsigned long long read, pages, bitmaps, products, gather, light, sky, sandbox, writes;
 	unsigned long long decode, resize;
-	long bitmap_reads;
+	int32_t bitmap_reads;
 	unsigned long long bitmap_read_bytes;
 } make_times;
 /* (HALO_H3_HEAP_LOG=1) each sample logged with the builder's heap's
 figures (h2_build_heap.h: the Vita tier's; 0 on the desktop) and its line:
 where the make's peak lies */
-H3_ALIGN static void heap_sample_log(long line)
+H3_ALIGN static void heap_sample_log(int32_t line)
 {
-	unsigned long in_use = 0, peak = 0, blocks = 0;
+	uint32_t in_use = 0, peak = 0, blocks = 0;
 
 	if (!getenv("HALO_H3_HEAP_LOG"))
 		return;
 	h2_build_heap_figures(&in_use, &peak, &blocks);
-	platform_log("h3 level: heap at line %ld: the build's heap %lu KB in use (%lu KB at most, %lu KB of blocks), the C heap %lu KB", line,
+	platform_log("h3 level: heap at line %d: the build's heap %u KB in use (%u KB at most, %u KB of blocks), the C heap %u KB", line,
 		in_use / 1024, peak / 1024, blocks / 1024, heap_in_use() / 1024);
 	/* (HALO_H3_TRACE_LINE=<line> with HALO_H2_BUILD_HEAP_TRACE=1: what the
 	heap holds at that sample, by caller) */
 	if (getenv("HALO_H3_TRACE_LINE") && atol(getenv("HALO_H3_TRACE_LINE")) == line)
 		h2_build_heap_trace_log("an h3 heap sample");
 }
-#define HEAP_SAMPLE() do { unsigned long in_use_ = heap_in_use(); if (in_use_ > heap_peak) heap_peak = in_use_; heap_sample_log(__LINE__); } while (0)
+#define HEAP_SAMPLE() do { uint32_t in_use_ = heap_in_use(); if (in_use_ > heap_peak) heap_peak = in_use_; heap_sample_log(__LINE__); } while (0)
 
 /* ---------- private code: the bitmaps' pixels, as they are read */
 
 /* the Xbox's swizzle of a power-of-two texture (h2_level.c's) */
-H3_ALIGN static unsigned long morton(unsigned long x, unsigned long y)
+H3_ALIGN static uint32_t morton(uint32_t x, uint32_t y)
 {
-	unsigned long r = 0;
+	uint32_t r = 0;
 	int i;
 
 	for (i = 0; i < 16; i++)
@@ -14311,14 +14311,14 @@ H3_ALIGN static boolean bitmap_tables(struct bitmap const *b, unsigned char tabl
 }
 
 /* a 5- or 6-bit channel through the table */
-H3_ALIGN static unsigned long curve_channel(unsigned char const *table, unsigned long value, unsigned long top)
+H3_ALIGN static uint32_t curve_channel(unsigned char const *table, uint32_t value, uint32_t top)
 {
-	unsigned long v = table[(value * 255 + top / 2) / top];
+	uint32_t v = table[(value * 255 + top / 2) / top];
 
 	return (v * top + 127) / 255;
 }
 
-H3_ALIGN static unsigned long curve_565(unsigned char tables[3][256], unsigned long c)
+H3_ALIGN static uint32_t curve_565(unsigned char tables[3][256], uint32_t c)
 {
 	return curve_channel(tables[0], c >> 11 & 31, 31) << 11 | curve_channel(tables[1], c >> 5 & 63, 63) << 5 | curve_channel(tables[2], c & 31, 31);
 }
@@ -14326,15 +14326,15 @@ H3_ALIGN static unsigned long curve_565(unsigned char tables[3][256], unsigned l
 /* DXT1/3/5 blocks' colours through the table (their two end colours: the
 texels between them follow; a DXT1 block keeps its kind - four colours
 when the first is the greater, three and transparent black when not) */
-H3_ALIGN static void curve_blocks(unsigned char table[3][256], unsigned char *p, unsigned long size, unsigned short format)
+H3_ALIGN static void curve_blocks(unsigned char table[3][256], unsigned char *p, uint32_t size, unsigned short format)
 {
-	unsigned long step = format == 14 ? 8 : 16, colour = format == 14 ? 0 : 8, k;
+	uint32_t step = format == 14 ? 8 : 16, colour = format == 14 ? 0 : 8, k;
 
 	for (k = 0; k + step <= size; k += step)
 	{
 		unsigned char *b = p + k + colour;
-		unsigned long c0 = read16(b), c1 = read16(b + 2), n0 = curve_565(table, c0), n1 = curve_565(table, c1);
-		unsigned long bits = read32(b + 4), swapped = 0;
+		uint32_t c0 = read16(b), c1 = read16(b + 2), n0 = curve_565(table, c0), n1 = curve_565(table, c1);
+		uint32_t bits = read32(b + 4), swapped = 0;
 		int i;
 
 		if (format == 14 && (c0 > c1) != (n0 > n1))
@@ -14347,13 +14347,13 @@ H3_ALIGN static void curve_blocks(unsigned char table[3][256], unsigned char *p,
 			}
 			else
 			{
-				unsigned long t = n0;
+				uint32_t t = n0;
 
 				n0 = n1;
 				n1 = t;
 				for (i = 0; i < 16; i++)
 				{
-					unsigned long index = bits >> (2 * i) & 3;
+					uint32_t index = bits >> (2 * i) & 3;
 
 					/* (four colours: 0 1 2 3 -> 1 0 3 2; three: 0 1 -> 1 0, 2 and 3 kept) */
 					index = index < 2 ? index ^ 1 : c0 > c1 ? index ^ 1 : index;
@@ -14404,10 +14404,10 @@ H3_ALIGN static void bc4_signed_decode(unsigned char const *block, unsigned char
 	}
 }
 
-H3_ALIGN static boolean bc5_signed_decode(unsigned long w, unsigned long h, unsigned char const *p, unsigned long size,
+H3_ALIGN static boolean bc5_signed_decode(uint32_t w, uint32_t h, unsigned char const *p, uint32_t size,
 	unsigned char *rgba)
 {
-	unsigned long bw = (w + 3) / 4, bh = (h + 3) / 4, bx, by;
+	uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4, bx, by;
 
 	if (size < bw * bh * 16)
 		return FALSE;
@@ -14422,7 +14422,7 @@ H3_ALIGN static boolean bc5_signed_decode(unsigned long w, unsigned long h, unsi
 			bc4_signed_decode(p + 16 * (by * bw + bx) + 8, ny);
 			for (i = 0; i < 16; i++)
 			{
-				unsigned long x = bx * 4 + (i & 3), y = by * 4 + (i >> 2);
+				uint32_t x = bx * 4 + (i & 3), y = by * 4 + (i >> 2);
 
 				if (x < w && y < h)
 				{
@@ -14442,13 +14442,13 @@ H3_ALIGN static boolean bc5_signed_decode(unsigned long w, unsigned long h, unsi
 /* a normal map (RGBA: x, y about 128; z made) as this engine's P8 bump:
 each texel the nearest of its vector palette (bitmaps.c's; h2_level.c's
 lookup), its mips the normals averaged, swizzled - the caller frees it */
-H3_ALIGN static unsigned char *bump_p8_make(unsigned char const *rgba, unsigned long w, unsigned long h, unsigned long *size,
+H3_ALIGN static unsigned char *bump_p8_make(unsigned char const *rgba, uint32_t w, uint32_t h, uint32_t *size,
 	unsigned short *mipmaps)
 {
-	extern unsigned long global_vector_palette[];
+	extern uint32_t global_vector_palette[];
 	static unsigned char lookup[32][32][32];
 	static boolean lookup_made;
-	unsigned long total = 0, lw, lh, at = 0, x, y;
+	uint32_t total = 0, lw, lh, at = 0, x, y;
 	float *normals, *next;
 	unsigned char *out;
 	short levels = 0;
@@ -14461,15 +14461,15 @@ H3_ALIGN static unsigned char *bump_p8_make(unsigned char const *rgba, unsigned 
 			for (g = 0; g < 32; g++)
 				for (bl = 0; bl < 32; bl++)
 				{
-					long best = 0, k;
-					unsigned long best_distance = 0xFFFFFFFFUL;
+					int32_t best = 0, k;
+					uint32_t best_distance = 0xFFFFFFFFUL;
 
 					for (k = 0; k < 256; k++)
 					{
-						long dr = (long)((global_vector_palette[k] >> 16) & 255) - (r * 8 + 4);
-						long dg = (long)((global_vector_palette[k] >> 8) & 255) - (g * 8 + 4);
-						long db = (long)(global_vector_palette[k] & 255) - (bl * 8 + 4);
-						unsigned long distance = (unsigned long)(dr * dr + dg * dg + db * db);
+						int32_t dr = (int32_t)((global_vector_palette[k] >> 16) & 255) - (r * 8 + 4);
+						int32_t dg = (int32_t)((global_vector_palette[k] >> 8) & 255) - (g * 8 + 4);
+						int32_t db = (int32_t)(global_vector_palette[k] & 255) - (bl * 8 + 4);
+						uint32_t distance = (uint32_t)(dr * dr + dg * dg + db * db);
 
 						if (distance < best_distance)
 							best_distance = distance, best = k;
@@ -14507,7 +14507,7 @@ H3_ALIGN static unsigned char *bump_p8_make(unsigned char const *rgba, unsigned 
 	}
 	for (lw = w, lh = h; ; )
 	{
-		unsigned long m = lw < lh ? lw : lh;
+		uint32_t m = lw < lh ? lw : lh;
 
 		for (y = 0; y < lh; y++)
 		{
@@ -14531,29 +14531,29 @@ H3_ALIGN static unsigned char *bump_p8_make(unsigned char const *rgba, unsigned 
 		if (getenv("HALO_H3_BUMP_LOG") && lw >= 16)
 		{
 			double sum[3] = { 0.0, 0.0, 0.0 };
-			unsigned long i2;
+			uint32_t i2;
 			int k2;
 
 			for (i2 = 0; i2 < lw * lh; i2++)
 				for (k2 = 0; k2 < 3; k2++)
 					sum[k2] += ((global_vector_palette[out[at + i2]] >> (16 - 8 * k2)) & 255) / 127.5 - 1.0;
 			{
-				unsigned long counts[256], most = 0;
+				uint32_t counts[256], most = 0;
 
 				memset(counts, 0, sizeof(counts));
 				for (i2 = 0; i2 < lw * lh; i2++)
 					counts[out[at + i2]]++;
 				for (i2 = 1; i2 < 256; i2++)
 					most = counts[i2] > counts[most] ? i2 : most;
-				platform_log("h3 bump: %lux%lu level: palette mean %.3f %.3f %.3f; most %lu (%08lx, %lu), lookup flat %d, palette[164] %08lx", lw, lh, sum[0] / (lw * lh), sum[1] / (lw * lh), sum[2] / (lw * lh),
-					most, (unsigned long)global_vector_palette[most], counts[most], (int)lookup[16][16][31], (unsigned long)global_vector_palette[164]);
+				platform_log("h3 bump: %ux%u level: palette mean %.3f %.3f %.3f; most %u (%08x, %u), lookup flat %d, palette[164] %08x", lw, lh, sum[0] / (lw * lh), sum[1] / (lw * lh), sum[2] / (lw * lh),
+					most, (uint32_t)global_vector_palette[most], counts[most], (int)lookup[16][16][31], (uint32_t)global_vector_palette[164]);
 			}
 		}
 		at += lw * lh;
 		if (lw == 1 && lh == 1)
 			break;
 		{
-			unsigned long nw = lw > 1 ? lw / 2 : 1, nh = lh > 1 ? lh / 2 : 1;
+			uint32_t nw = lw > 1 ? lw / 2 : 1, nh = lh > 1 ? lh / 2 : 1;
 
 			for (y = 0; y < nh; y++)
 			{
@@ -14561,8 +14561,8 @@ H3_ALIGN static unsigned char *bump_p8_make(unsigned char const *rgba, unsigned 
 				{
 					int k;
 
-					unsigned long x0 = lw > 1 ? 2 * x : x, x1 = lw > 1 ? 2 * x + 1 : x;
-					unsigned long y0 = lh > 1 ? 2 * y : y, y1 = lh > 1 ? 2 * y + 1 : y;
+					uint32_t x0 = lw > 1 ? 2 * x : x, x1 = lw > 1 ? 2 * x + 1 : x;
+					uint32_t y0 = lh > 1 ? 2 * y : y, y1 = lh > 1 ? 2 * y + 1 : y;
 
 					for (k = 0; k < 3; k++)
 					{
@@ -14620,12 +14620,12 @@ h3t4_captured and encodes nothing */
 /* (thread-local: a part's make runs bitmap_made on its own thread while the render thread makes a substitute) */
 static __thread boolean h3t4_capturing;
 static __thread unsigned char *h3t4_captured;
-static __thread unsigned long h3t4_captured_width, h3t4_captured_height;
+static __thread uint32_t h3t4_captured_width, h3t4_captured_height;
 
 H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_mean, boolean stats, unsigned char *p,
-	unsigned long *got_out, unsigned char **made_out)
+	uint32_t *got_out, unsigned char **made_out)
 {
-	unsigned long got = b->size;
+	uint32_t got = b->size;
 	unsigned char *made = NULL;
 	boolean opaque = bitmap_convert_decide(b);
 
@@ -14640,9 +14640,9 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 	}
 	if (b->convert)
 	{
-		unsigned char *rgba = malloc((unsigned long)b->width * b->height * 4);
-		unsigned char *resized = malloc((unsigned long)b->made_width * b->made_height * 4);
-		unsigned long made_size;
+		unsigned char *rgba = malloc((uint32_t)b->width * b->height * 4);
+		unsigned char *resized = malloc((uint32_t)b->made_width * b->made_height * 4);
+		uint32_t made_size;
 		unsigned short format, mipmaps;
 
 		unsigned long long at = vita_host_time_us();
@@ -14657,7 +14657,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 		{
 			char file[96];
 			FILE *f;
-			unsigned long i;
+			uint32_t i;
 
 			snprintf(file, sizeof(file), "bitmap-%s-m%d-f%d.ppm", tag_short_name(b->path), (int)b->mode, (int)b->format);
 			for (i = 0; file[i]; i++)
@@ -14665,8 +14665,8 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 					file[i] = '_';
 			if ((f = fopen(file, "wb")) != NULL)
 			{
-				fprintf(f, "P6 %lu %lu 255\n", (unsigned long)b->width, (unsigned long)b->height);
-				for (i = 0; i < (unsigned long)b->width * b->height; i++)
+				fprintf(f, "P6 %u %u 255\n", (uint32_t)b->width, (uint32_t)b->height);
+				for (i = 0; i < (uint32_t)b->width * b->height; i++)
 					fwrite(rgba + 4 * i, 1, 3, f);
 				fclose(f);
 			}
@@ -14674,8 +14674,8 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 			file[strlen(file) - 2] = 'g';
 			if ((f = fopen(file, "wb")) != NULL)
 			{
-				fprintf(f, "P5 %lu %lu 255\n", (unsigned long)b->width, (unsigned long)b->height);
-				for (i = 0; i < (unsigned long)b->width * b->height; i++)
+				fprintf(f, "P5 %u %u 255\n", (uint32_t)b->width, (uint32_t)b->height);
+				for (i = 0; i < (uint32_t)b->width * b->height; i++)
 					fwrite(rgba + 4 * i + 3, 1, 1, f);
 				fclose(f);
 			}
@@ -14684,7 +14684,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 		}
 		if (decoded)
 		{
-			unsigned long n = (unsigned long)b->made_width * b->made_height, i;
+			uint32_t n = (uint32_t)b->made_width * b->made_height, i;
 			double sum[4] = { 0, 0, 0, 0 };
 
 			at = vita_host_time_us();
@@ -14736,7 +14736,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 				b->mean[i] = (float)(sum[i] / n / 255.0);
 			if (getenv("HALO_H3_DEBUG") && strstr(b->path, "cloud"))
 			{
-				unsigned long lo[4] = { 255, 255, 255, 255 }, hi[4] = { 0, 0, 0, 0 };
+				uint32_t lo[4] = { 255, 255, 255, 255 }, hi[4] = { 0, 0, 0, 0 };
 				int k;
 
 				for (i = 0; i < n; i++)
@@ -14747,7 +14747,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 						if (resized[4 * i + k] > hi[k]) hi[k] = resized[4 * i + k];
 					}
 				}
-				fprintf(stderr, "h3 level: cloud bitmap %s format %d: r %lu-%lu g %lu-%lu b %lu-%lu a %lu-%lu\n", b->path, (int)b->format,
+				fprintf(stderr, "h3 level: cloud bitmap %s format %d: r %u-%u g %u-%u b %u-%u a %u-%u\n", b->path, (int)b->format,
 					lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], lo[3], hi[3]);
 			}
 			if (b->under_light)
@@ -14872,7 +14872,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 			{
 				/* (the read's means and alpha alone: image_encode's choice of
 				DXT5 - a texel's alpha under 250 - as it would be made) */
-				unsigned long k;
+				uint32_t k;
 
 				b->stats_alpha = FALSE;
 				for (k = 0; resized && k < n && !b->stats_alpha; k++)
@@ -14910,7 +14910,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 				/* (the water's ripples: its normals (x, y; z made) as this
 				engine's water wants them, A8R8G8B8 B G R = z y x, 4 mips,
 				swizzled - h2_level.c's water_maps) */
-				unsigned long lw, at = 0, total = 0, x, y;
+				uint32_t lw, at = 0, total = 0, x, y;
 				short levels = 0;
 
 				for (lw = b->made_width; lw >= 16 && levels < 4; lw /= 2, levels++)
@@ -14931,7 +14931,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 					}
 					for (lw = b->made_width; at < total; lw /= 2)
 					{
-						unsigned long m = lw;
+						uint32_t m = lw;
 
 						for (y = 0; y < lw; y++)
 						{
@@ -15007,9 +15007,9 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 	}
 	else if (!(b->format >= 14 && b->format <= 16))
 	{
-		unsigned long bpp = b->format == 10 || b->format == 11 ? 4 : b->format == 3 || b->format == 6 ||
+		uint32_t bpp = b->format == 10 || b->format == 11 ? 4 : b->format == 3 || b->format == 6 ||
 			b->format == 8 || b->format == 9 ? 2 : 1;
-		unsigned long w = b->width, h = b->height, x, y, m = w < h ? w : h;
+		uint32_t w = b->width, h = b->height, x, y, m = w < h ? w : h;
 		unsigned char *swizzled = got < w * h * bpp ? NULL : malloc(w * h * bpp);
 
 		if (swizzled)
@@ -15018,7 +15018,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 			{
 				for (x = 0; x < w; x++)
 				{
-					unsigned long index = (x / m + (y / m) * (w / m)) * m * m + morton(x % m, y % m);
+					uint32_t index = (x / m + (y / m) * (w / m)) * m * m + morton(x % m, y % m);
 
 					memcpy(swizzled + bpp * index, p + bpp * (y * w + x), bpp);
 				}
@@ -15029,7 +15029,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 	}
 	if (b->tint && b->format == 16)
 	{
-		unsigned long k;
+		uint32_t k;
 
 		for (k = 0; k + 16 <= got; k += 16)
 		{
@@ -15047,7 +15047,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 	alpha would fail the alpha test, the thin blades gone a few units off) */
 	if (b->sprite && b->mipmaps && b->format >= 14 && b->format <= 16 && !b->swizzled)
 	{
-		unsigned long top = mip_bytes(b->format, b->width, b->height);
+		uint32_t top = mip_bytes(b->format, b->width, b->height);
 
 		if (top && top < got)
 		{
@@ -15064,7 +15064,7 @@ H3_ALIGN static unsigned char *bitmap_made(struct bitmap *b, float const *scale_
 /* (an Xbox 360 map's texture: its top level untiled in place, h3_x360.h) */
 H3_ALIGN static void bitmap_untile(struct bitmap const *b, unsigned char *p)
 {
-	unsigned long side, block, linear;
+	uint32_t side, block, linear;
 	unsigned char *tiled;
 
 	if (!b->x360_tiled || !p)
@@ -15081,7 +15081,7 @@ H3_ALIGN static void bitmap_untile(struct bitmap const *b, unsigned char *p)
 	if (getenv("HALO_H3_BITMAP_RAW") && strstr(b->path, getenv("HALO_H3_BITMAP_RAW")))
 	{
 		char file[96];
-		unsigned long i;
+		uint32_t i;
 		FILE *f;
 
 		snprintf(file, sizeof(file), "raw-%s-f%d-%ux%u-%s.bin", tag_short_name(b->path), (int)b->format, (unsigned)b->width,
@@ -15098,8 +15098,8 @@ H3_ALIGN static void bitmap_untile(struct bitmap const *b, unsigned char *p)
 	/* (a packed small texture: the surface to its place's far corner untiled, its own blocks taken from it) */
 	if (!b->x360_linear && (b->x360_packed[0] || b->x360_packed[1]))
 	{
-		unsigned long bw = (b->width + side - 1) / side, bh = (b->height + side - 1) / side;
-		unsigned long sw = bw + b->x360_packed[0], sh = bh + b->x360_packed[1], y;
+		uint32_t bw = (b->width + side - 1) / side, bh = (b->height + side - 1) / side;
+		uint32_t sw = bw + b->x360_packed[0], sh = bh + b->x360_packed[1], y;
 		unsigned char *surface = malloc(sw * sh * block);
 
 		if (surface && h3x_untile(tiled, b->size, surface, sw, sh, block, block == 4 && side == 1 ? 4 : 2))
@@ -15119,7 +15119,7 @@ H3_ALIGN static void bitmap_untile(struct bitmap const *b, unsigned char *p)
 	if (!(b->x360_linear ? h3x_unlinear : h3x_untile)(tiled, b->size, p, (b->width + side - 1) / side, (b->height + side - 1) / side,
 		block, block == 4 && side == 1 ? 4 : 2))
 	{
-		platform_log("h3 level: %s: its 360 tiles could not be untiled (%ux%u format %u, %lu bytes): black", b->path, b->width,
+		platform_log("h3 level: %s: its 360 tiles could not be untiled (%ux%u format %u, %u bytes): black", b->path, b->width,
 			b->height, b->format, b->size);
 		memset(p, 0, linear);
 	}
@@ -15127,7 +15127,7 @@ H3_ALIGN static void bitmap_untile(struct bitmap const *b, unsigned char *p)
 }
 
 /* the object whose model's materials are being asked (prop_shaders_ask; NONE outside it) */
-static long h3o8_asking_object = NONE;
+static int32_t h3o8_asking_object = NONE;
 #include "h3_tex4.inc"
 #include "h3_obj8.inc"
 #include "h3_sky_maps.inc"
@@ -15138,7 +15138,7 @@ H3_ALIGN static void bitmap_got(struct build *build, struct bitmap *b, unsigned 
 	struct stream *stream = build->stream;
 	float scale_mean = bitmap_scale_mean(build, b);
 	unsigned char *made = NULL, *bytes;
-	unsigned long got = 0;
+	uint32_t got = 0;
 
 	bitmap_untile(b, p);
 
@@ -15155,7 +15155,7 @@ H3_ALIGN static void bitmap_got(struct build *build, struct bitmap *b, unsigned 
 	b->written = TRUE;
 	build->result->bitmap_bytes += got;
 	if (getenv("HALO_H3_DEBUG"))
-		fprintf(stderr, "h3 level: bitmap written %lu %ux%u %s (format %d mode %d convert %d)\n", got, b->width, b->height, b->path, (int)b->format, (int)b->mode, (int)b->convert);
+		fprintf(stderr, "h3 level: bitmap written %u %ux%u %s (format %d mode %d convert %d)\n", got, b->width, b->height, b->path, (int)b->format, (int)b->mode, (int)b->convert);
 }
 
 /* ---------- private code: Halo 3's bitmaps read where they are used
@@ -15203,11 +15203,11 @@ format hangs on its texels, not read yet */
 H3_ALIGN static boolean bitmap_shape(struct bitmap *b)
 {
 	boolean opaque = bitmap_convert_decide(b);
-	unsigned long size;
+	uint32_t size;
 
 	if (b->convert)
 	{
-		unsigned long lw, lh, total = 0;
+		uint32_t lw, lh, total = 0;
 		short levels = 0;
 
 		if (b->mode == 7)
@@ -15252,7 +15252,7 @@ H3_ALIGN static boolean bitmap_shape(struct bitmap *b)
 		}
 		else
 		{
-			unsigned long mw, mh;
+			uint32_t mw, mh;
 			boolean dxt5;
 
 			/* (image_encode's DXT5 when a texel's alpha is under 250: a
@@ -15287,7 +15287,7 @@ H3_ALIGN static boolean bitmap_shape(struct bitmap *b)
 	/* (a detail object's sprite: its top level alone) */
 	if (b->sprite && b->mipmaps && b->format >= 14 && b->format <= 16 && !b->swizzled)
 	{
-		unsigned long top = mip_bytes(b->format, b->width, b->height);
+		uint32_t top = mip_bytes(b->format, b->width, b->height);
 
 		if (top && top < size)
 		{
@@ -15303,10 +15303,10 @@ H3_ALIGN static boolean bitmap_shape(struct bitmap *b)
 made format hangs on its texels', or the make uses its mean - a lit base's
 detail (mode 3's scale), a terrain's material (its composite), a shader's
 base map (the level's albedo, level_albedo). Only one made again has means (an as-it-is DXT has none) */
-H3_ALIGN static boolean bitmap_needs_stats(struct build *build, long index)
+H3_ALIGN static boolean bitmap_needs_stats(struct build *build, int32_t index)
 {
 	struct bitmap copy = build->bitmaps[index];
-	long i;
+	int32_t i;
 
 	bitmap_convert_decide(&copy);
 	if (!copy.convert)
@@ -15341,14 +15341,14 @@ H3_ALIGN static void bitmap_stats_got(struct build *build, struct bitmap *b, uns
 {
 	float scale_mean = bitmap_scale_mean(build, b);
 	unsigned char *made = NULL;
-	unsigned long got = 0;
+	uint32_t got = 0;
 
 	bitmap_untile(b, p);
 	bitmap_made(b, b->scale_source != NONE ? &scale_mean : NULL, TRUE, p, &got, &made);
 	free(made);
 }
 
-H3_ALIGN static void stream_put_native(struct stream *s, long record, unsigned long size);
+H3_ALIGN static void stream_put_native(struct stream *s, int32_t record, uint32_t size);
 
 /* the level's native bitmaps put in the virtual file: each one's tag fields
 as bitmap_made will make it, its range naming its record (the bitmap as it
@@ -15356,8 +15356,8 @@ was planned, before those fields were set). FALSE: out of memory, or one's
 pixels not known (a stats read missing) */
 H3_ALIGN static boolean native_bitmaps_place(struct build *build)
 {
-	long i, placed = 0, stats = 0;
-	unsigned long bytes = 0;
+	int32_t i, placed = 0, stats = 0;
+	uint32_t bytes = 0;
 
 	for (i = 0; i < build->bitmap_count; i++)
 	{
@@ -15379,7 +15379,7 @@ H3_ALIGN static boolean native_bitmaps_place(struct build *build)
 		{
 			if (make_part.record_count >= make_part.record_capacity)
 			{
-				long capacity = make_part.record_capacity ? 2 * make_part.record_capacity : 256;
+				int32_t capacity = make_part.record_capacity ? 2 * make_part.record_capacity : 256;
 				struct native_bitmap *grown = realloc(make_part.records, (size_t)capacity * sizeof(*grown));
 
 				if (!grown)
@@ -15410,7 +15410,7 @@ H3_ALIGN static boolean native_bitmaps_place(struct build *build)
 		}
 		if (native.count >= native.capacity)
 		{
-			long capacity = native.capacity ? 2 * native.capacity : 256;
+			int32_t capacity = native.capacity ? 2 * native.capacity : 256;
 			struct native_bitmap *grown = realloc(native.records, (size_t)capacity * sizeof(*grown));
 
 			if (!grown)
@@ -15439,41 +15439,41 @@ H3_ALIGN static boolean native_bitmaps_place(struct build *build)
 		bytes += b->file_size;
 	}
 	build->result->native_bitmaps = placed;
-	build->result->native_bitmap_bytes = (long)bytes;
-	platform_log("h3 level: native bitmaps: %ld of %ld read from the map where they are used (%lu KB, none of it kept); %ld of them "
+	build->result->native_bitmap_bytes = (int32_t)bytes;
+	platform_log("h3 level: native bitmaps: %d of %d read from the map where they are used (%u KB, none of it kept); %d of them "
 		"read at the make for their means and alpha alone", placed, build->bitmap_count, bytes / 1024, stats);
 	return TRUE;
 }
 
-H3_ALIGN static unsigned long native_kept_budget(void)
+H3_ALIGN static uint32_t native_kept_budget(void)
 {
 	if (!native_kept.budget_known)
 	{
 		char const *setting = getenv("HALO_H3_NATIVE_KEEP_MB");
 #if defined(HALO_VITA) || defined(HALO_GXM_NULL)
-		long mb = setting ? atol(setting) : 0;
+		int32_t mb = setting ? atol(setting) : 0;
 #else
-		long mb = setting ? atol(setting) : 192;
+		int32_t mb = setting ? atol(setting) : 192;
 #endif
 
-		native_kept.budget = mb > 0 ? (unsigned long)mb << 20 : 0;
+		native_kept.budget = mb > 0 ? (uint32_t)mb << 20 : 0;
 		native_kept.budget_known = TRUE;
 	}
 	return native_kept.budget;
 }
 
 /* (under native_workers.lock) whether a record's made bytes are kept */
-H3_ALIGN static boolean native_kept_has(long record)
+H3_ALIGN static boolean native_kept_has(int32_t record)
 {
 	return native_kept.entries && record >= 0 && record < native_kept.count && native_kept.entries[record].bytes;
 }
 
 /* (under native_workers.lock) a record's made bytes from start into out,
 if kept: TRUE so */
-H3_ALIGN static boolean native_kept_copy(long record, unsigned long start, unsigned long size, unsigned char *out)
+H3_ALIGN static boolean native_kept_copy(int32_t record, uint32_t start, uint32_t size, unsigned char *out)
 {
 	struct native_kept_entry *e;
-	unsigned long k;
+	uint32_t k;
 
 	if (!native_kept_has(record))
 		return FALSE;
@@ -15487,9 +15487,9 @@ H3_ALIGN static boolean native_kept_copy(long record, unsigned long start, unsig
 
 /* (under native_workers.lock) a record's made bytes kept (a copy), the
 least recently read let go until they fit the budget */
-H3_ALIGN static void native_kept_add(long record, unsigned char const *bytes, unsigned long size)
+H3_ALIGN static void native_kept_add(int32_t record, unsigned char const *bytes, uint32_t size)
 {
-	unsigned long budget = native_kept_budget();
+	uint32_t budget = native_kept_budget();
 	unsigned char *copy;
 
 	if (!budget || size > budget / 4 || record < 0 || record >= native.count || native_kept_has(record))
@@ -15514,7 +15514,7 @@ H3_ALIGN static void native_kept_add(long record, unsigned char const *bytes, un
 	}
 	while (native_kept.bytes + size > budget)
 	{
-		long i, oldest = NONE;
+		int32_t i, oldest = NONE;
 
 		for (i = 0; i < native_kept.count; i++)
 		{
@@ -15544,10 +15544,10 @@ H3_ALIGN static void native_kept_add(long record, unsigned char const *bytes, un
 /* (with the virtual file) every kept byte let go */
 H3_ALIGN static void native_kept_free(void)
 {
-	long i;
+	int32_t i;
 
 	if (native_kept.hits || native_kept.kept_count)
-		platform_log("h3 level: native bitmaps: %ld reads served from %ld kept (%lu KB, %ld let go for the budget's %lu MB)",
+		platform_log("h3 level: native bitmaps: %d reads served from %d kept (%u KB, %d let go for the budget's %u MB)",
 			native_kept.hits, native_kept.kept_count, native_kept.bytes / 1024, native_kept.let_go, native_kept.budget >> 20);
 	for (i = 0; native_kept.entries && i < native_kept.count; i++)
 		free(native_kept.entries[i].bytes);
@@ -15557,12 +15557,12 @@ H3_ALIGN static void native_kept_free(void)
 
 /* (the cache file thread) size bytes from start of a native bitmap's
 pixels into out: read from the map's page, made by bitmap_made */
-H3_ALIGN static boolean native_bitmap_read(long record, unsigned long start, unsigned long size, unsigned char *out)
+H3_ALIGN static boolean native_bitmap_read(int32_t record, uint32_t start, uint32_t size, unsigned char *out)
 {
 	struct native_bitmap const *n;
 	struct bitmap b;
 	unsigned char *source, *made = NULL, *bytes = NULL;
-	unsigned long got = 0, k;
+	uint32_t got = 0, k;
 	unsigned long long began = vita_host_time_us(), took;
 	boolean ok;
 
@@ -15607,7 +15607,7 @@ H3_ALIGN static boolean native_bitmap_read(long record, unsigned long start, uns
 		native.mismatches++;
 		pthread_mutex_unlock(&native_workers.lock);
 		if (native.mismatches <= 8)
-			platform_log("h3 level: native bitmap %s: made %lu bytes %ux%u format %d, %d levels; its tag says %lu bytes %ux%u format %d, %d levels",
+			platform_log("h3 level: native bitmap %s: made %u bytes %ux%u format %d, %d levels; its tag says %u bytes %ux%u format %d, %d levels",
 				b.path, got, b.width, b.height, (int)b.format, (int)b.mipmaps, n->size, n->width, n->height, (int)n->format, (int)n->mipmaps);
 	}
 	for (k = 0; k < size; k++)
@@ -15626,14 +15626,14 @@ H3_ALIGN static boolean native_bitmap_read(long record, unsigned long start, uns
 	native.read_bytes += got;
 	if (native.reads == 16 || native.reads == 64 || native.reads == 256 || !(native.reads & 1023))
 	{
-		platform_log("h3 level: native bitmaps: %ld reads where they were used in %.0f ms (the longest %.1f ms), %llu KB made; the map's "
-			"pages %llu KB inflated, %lu KB of access points; %ld failed, %ld not as their tags said", native.reads, native.read_us / 1e3,
+		platform_log("h3 level: native bitmaps: %d reads where they were used in %.0f ms (the longest %.1f ms), %llu KB made; the map's "
+			"pages %llu KB inflated, %u KB of access points; %d failed, %d not as their tags said", native.reads, native.read_us / 1e3,
 			native.most_us / 1e3, native.read_bytes / 1024, h3_cache_access_inflated(native.cache) / 1024,
 			h3_cache_access_bytes(native.cache) / 1024, native.failures, native.mismatches);
 	}
 	pthread_mutex_unlock(&native_workers.lock);
 	if (getenv("HALO_H3_NATIVE_LOG"))
-		platform_log("h3 level: native bitmap read: %s, %lu bytes in %.1f ms", b.path, got, took / 1e3);
+		platform_log("h3 level: native bitmap read: %s, %u bytes in %.1f ms", b.path, got, took / 1e3);
 	return TRUE;
 }
 
@@ -15658,7 +15658,7 @@ H3_ALIGN static void *native_worker(void *unused)
 		native_workers.running++;
 		pthread_mutex_unlock(&native_workers.lock);
 		if (getenv("HALO_H3_NATIVE_LOG"))
-			platform_log("h3 level: native worker: record %ld, %lu bytes from %lu", job->record, job->size, job->start);
+			platform_log("h3 level: native worker: record %d, %u bytes from %u", job->record, job->size, job->start);
 		ok = native_bitmap_read(job->record, job->start, job->size, job->out);
 		if (job->zeros)
 			memset(job->out + job->size, 0, job->zeros);
@@ -15879,7 +15879,7 @@ H3_ALIGN static boolean atmosphere_sky_hidden(struct build *build)
 	if (!build->atmosphere_sky.on || build->sky_extinction_count <= 0 || (env && atoi(env) == 0))
 		return FALSE;
 	mean = (float)(build->sky_extinction_sum / build->sky_extinction_count);
-	platform_log("h3 level: the sky model's vertices keep %.3f of their colour through the sky's atmosphere, inscatter %.4f, sky light %.3f (%ld vertices)", mean,
+	platform_log("h3 level: the sky model's vertices keep %.3f of their colour through the sky's atmosphere, inscatter %.4f, sky light %.3f (%d vertices)", mean,
 		build->sky_inscatter_sum / build->sky_extinction_count, build->sky_light, build->sky_extinction_count);
 	if (mean >= env_float("HALO_H3_FOG_SKY_LEFT", 0.3f))
 		return FALSE;
@@ -15907,7 +15907,7 @@ colours the atmosphere's: sky_atmosphere_color) */
 step (a hash of the texel): the sky's smooth gradients - its dome, haze and
 clouds - held 8 bits, and the frame moves them from the sky's exposure to
 its own; their steps showed as bands. HALO_H3_SKY_DITHER=0: rounded */
-H3_ALIGN static unsigned char sky_byte(float v, unsigned long texel, int channel)
+H3_ALIGN static unsigned char sky_byte(float v, uint32_t texel, int channel)
 {
 	static int dither = -1;
 	float noise = 0.0f;
@@ -15916,7 +15916,7 @@ H3_ALIGN static unsigned char sky_byte(float v, unsigned long texel, int channel
 		dither = env_float("HALO_H3_SKY_DITHER", 1.0f) != 0.0f;
 	if (dither)
 	{
-		unsigned long h = (unsigned long)(texel * 2654435761UL) ^ ((unsigned long)channel * 40503UL);
+		uint32_t h = (uint32_t)(texel * 2654435761UL) ^ ((uint32_t)channel * 40503UL);
 
 		h ^= h >> 15;
 		h *= 2246822519UL;
@@ -15931,7 +15931,7 @@ H3_ALIGN static void kept_sample(struct bitmap const *b, float u, float v, float
 
 /* (render-distance round) a hazed sky map's texel j's detail, channel k, as this engine's detail
 draws it (twice the detail, drawn values) in light - 1 with none (haze_detail) */
-H3_ALIGN static float sky_haze_detail(struct build const *build, struct bitmap const *b, unsigned long j, int k)
+H3_ALIGN static float sky_haze_detail(struct build const *build, struct bitmap const *b, uint32_t j, int k)
 {
 	struct bitmap const *d;
 	float t[4];
@@ -15954,16 +15954,16 @@ lightmap's texels at their vertices, decoded: light times the bake's exposure). 
 level is written as it is */
 H3_ALIGN static void lit_blend_write(struct build *build)
 {
-	long i, j, v;
+	int32_t i, j, v;
 
 	for (i = 0; i < build->bitmap_count; i++)
 	{
 		struct bitmap *b = &build->bitmaps[i];
 		unsigned char *made = NULL;
-		unsigned long made_size, n, t;
+		uint32_t made_size, n, t;
 		unsigned short format, mipmaps;
 		double sum[3] = { 0.0, 0.0, 0.0 };
-		long count = 0;
+		int32_t count = 0;
 		int k;
 
 		if (!b->lit_blend || !b->held_rgba)
@@ -15975,11 +15975,11 @@ H3_ALIGN static void lit_blend_write(struct build *build)
 
 			if (m->shader != b->lit_blend_shader || !rgb || !m->lightmap_vertices.data)
 				continue;
-			for (v = 0; v < m->vertex_count && (unsigned long)(v + 1) * COMPRESSED_LIGHTMAP_VERTEX_SIZE <= m->lightmap_vertices.size; v++)
+			for (v = 0; v < m->vertex_count && (uint32_t)(v + 1) * COMPRESSED_LIGHTMAP_VERTEX_SIZE <= m->lightmap_vertices.size; v++)
 			{
 				unsigned char const *lo = m->lightmap_vertices.data + v * COMPRESSED_LIGHTMAP_VERTEX_SIZE;
-				long x = (long)((float)(short)read16(lo + 4) / 32767.0f * (float)LIGHTMAP_ATLAS);
-				long y = (long)((float)(short)read16(lo + 6) / 32767.0f * (float)LIGHTMAP_ATLAS);
+				int32_t x = (int32_t)((float)(short)read16(lo + 4) / 32767.0f * (float)LIGHTMAP_ATLAS);
+				int32_t y = (int32_t)((float)(short)read16(lo + 6) / 32767.0f * (float)LIGHTMAP_ATLAS);
 
 				if (x < 0 || y < 0 || x >= LIGHTMAP_ATLAS || y >= LIGHTMAP_ATLAS)
 					continue;
@@ -15992,7 +15992,7 @@ H3_ALIGN static void lit_blend_write(struct build *build)
 				count++;
 			}
 		}
-		n = (unsigned long)b->made_width * b->made_height;
+		n = (uint32_t)b->made_width * b->made_height;
 		if (count > 0)
 		{
 			float light[3];
@@ -16009,7 +16009,7 @@ H3_ALIGN static void lit_blend_write(struct build *build)
 					b->held_rgba[4 * t + k] = (unsigned char)(lit > 1.0f ? 255.0f : lit * 255.0f + 0.5f);
 				}
 			}
-			platform_log("h3 level: %s: a blended material lit by its surfaces' light, %.3f %.3f %.3f (%ld vertices)", b->path,
+			platform_log("h3 level: %s: a blended material lit by its surfaces' light, %.3f %.3f %.3f (%d vertices)", b->path,
 				light[0], light[1], light[2], count);
 		}
 		else
@@ -16035,13 +16035,13 @@ H3_ALIGN static void lit_blend_write(struct build *build)
 
 H3_ALIGN static void sky_haze_write(struct build *build)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < build->bitmap_count; i++)
 	{
 		struct bitmap *b = &build->bitmaps[i];
 		unsigned char *made = NULL;
-		unsigned long made_size, n, j;
+		uint32_t made_size, n, j;
 		unsigned short format, mipmaps;
 		float extinction[3] = { 1.0f, 1.0f, 1.0f }, inscatter[3] = { 0.0f, 0.0f, 0.0f }, lit[3];
 		int k;
@@ -16081,7 +16081,7 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 		platform_log("h3 level: sky haze %s: extinction %.2f %.2f %.2f, inscatter %.2f %.2f %.2f (%.0f vertices%s)", b->path, extinction[0],
 			extinction[1], extinction[2], inscatter[0], inscatter[1], inscatter[2], b->haze_sum[6],
 			b->cloud ? b->haze_coloured ? ", a cloud by its vertices' colours" : ", a cloud brightened" : "");
-		n = (unsigned long)b->made_width * b->made_height;
+		n = (uint32_t)b->made_width * b->made_height;
 		if (b->flash > 0 && b->flash <= h3_menu_flash_count)
 		{
 			/* (the main menu's flashing explosion: the make's map stays black - an added layer takes
@@ -16163,7 +16163,7 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 			extinction, plus the inscatter) times the exposure; an added cloud
 			takes no inscatter, its colour by its alpha; a mask's albedo white) */
 			float exposure = sky_exposure_of(build);
-			long filled = 0, cells = 0;
+			int32_t filled = 0, cells = 0;
 
 			/* (its light cell by cell, haze_grid: the cells no triangle covers took
 			their neighbours' (passes), the rest the layer's mean; each texel its
@@ -16171,7 +16171,7 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 			if (b->haze_grid)
 			{
 				float *grid = b->haze_grid, *next = malloc(sizeof(float) * HAZE_GRID * HAZE_GRID * 7);
-				long pass, c, x, y;
+				int32_t pass, c, x, y;
 
 				for (c = 0; c < HAZE_GRID * HAZE_GRID; c++)
 				{
@@ -16190,7 +16190,7 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 						for (x = 0; x < HAZE_GRID; x++)
 						{
 							float sum[6] = { 0, 0, 0, 0, 0, 0 }, w = 0.0f;
-							long dx, dy;
+							int32_t dx, dy;
 
 							if (grid[7 * (y * HAZE_GRID + x) + 6] > 0.0f)
 								continue;
@@ -16229,7 +16229,7 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 					else
 						filled++;
 				}
-				platform_log("h3 level: %s: its light by its map's cells (%ld of %d covered, %ld filled)", b->path, cells,
+				platform_log("h3 level: %s: its light by its map's cells (%d of %d covered, %d filled)", b->path, cells,
 					HAZE_GRID * HAZE_GRID, filled);
 			}
 			for (j = 0; j < n; j++)
@@ -16240,7 +16240,7 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 				{
 					float gx = ((float)(j % b->made_width) + 0.5f) * HAZE_GRID / b->made_width - 0.5f;
 					float gy = ((float)(j / b->made_width) + 0.5f) * HAZE_GRID / b->made_height - 0.5f;
-					long ix = (long)floorf(gx), iy = (long)floorf(gy);
+					int32_t ix = (int32_t)floorf(gx), iy = (int32_t)floorf(gy);
 					float fx = gx - ix, fy = gy - iy;
 					float const *c00 = b->haze_grid + 7 * (((iy + HAZE_GRID) % HAZE_GRID) * HAZE_GRID + (ix + HAZE_GRID) % HAZE_GRID);
 					float const *c10 = b->haze_grid + 7 * (((iy + HAZE_GRID) % HAZE_GRID) * HAZE_GRID + (ix + 1 + HAZE_GRID) % HAZE_GRID);
@@ -16289,7 +16289,7 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 			below drew the terrain at its light over that scale with no exposure at all: 6.7 times the level's
 			ground of the same albedo, a white bank under the cliff once the plane of haze was off it) */
 			float exposure = sky_exposure_of(build), told = sky_exposure_told(build), ground[3];
-			long pass, c, x, y, cells = 0;
+			int32_t pass, c, x, y, cells = 0;
 
 			for (k = 0; k < 3; k++)
 				ground[k] = (build->fake_light_count > 0 ? (float)(build->fake_light_sum[k] / build->fake_light_count) : 1.0f) *
@@ -16312,7 +16312,7 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 					for (x = 0; x < TEXEL_GRID; x++)
 					{
 						float sum[6] = { 0, 0, 0, 0, 0, 0 }, w = 0.0f;
-						long dx, dy;
+						int32_t dx, dy;
 
 						if (grid[7 * (y * TEXEL_GRID + x) + 6] > 0.0f)
 							continue;
@@ -16352,15 +16352,15 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 					}
 				}
 			}
-			platform_log("h3 level: %s: its haze by its map's cells (%ld of %d covered)", b->path, cells, TEXEL_GRID * TEXEL_GRID);
+			platform_log("h3 level: %s: its haze by its map's cells (%d of %d covered)", b->path, cells, TEXEL_GRID * TEXEL_GRID);
 			for (j = 0; j < n; j++)
 			{
 				float gx = ((float)(j % b->made_width) + 0.5f) * TEXEL_GRID / b->made_width - 0.5f;
 				float gy = ((float)(j / b->made_width) + 0.5f) * TEXEL_GRID / b->made_height - 0.5f;
-				long ix = (long)floorf(gx), iy = (long)floorf(gy);
+				int32_t ix = (int32_t)floorf(gx), iy = (int32_t)floorf(gy);
 				float fx = gx - ix, fy = gy - iy;
-				long x0 = ix < 0 ? 0 : ix, x1 = ix + 1 >= TEXEL_GRID ? TEXEL_GRID - 1 : ix + 1;
-				long y0 = iy < 0 ? 0 : iy, y1 = iy + 1 >= TEXEL_GRID ? TEXEL_GRID - 1 : iy + 1;
+				int32_t x0 = ix < 0 ? 0 : ix, x1 = ix + 1 >= TEXEL_GRID ? TEXEL_GRID - 1 : ix + 1;
+				int32_t y0 = iy < 0 ? 0 : iy, y1 = iy + 1 >= TEXEL_GRID ? TEXEL_GRID - 1 : iy + 1;
 				float const *c00 = grid + 7 * (y0 * TEXEL_GRID + x0), *c10 = grid + 7 * (y0 * TEXEL_GRID + x1);
 				float const *c01 = grid + 7 * (y1 * TEXEL_GRID + x0), *c11 = grid + 7 * (y1 * TEXEL_GRID + x1);
 
@@ -16418,7 +16418,7 @@ H3_ALIGN static void sky_haze_write(struct build *build)
 			/* (a dome drawn with a base map is lit by its vertices' colours (sky_layer_lights_add): its light as drawn,
 			not its map's - its map alone held Sandtrap's sky ceiling 0.7 stops under its own sky) */
 			{
-				long m;
+				int32_t m;
 
 				for (m = 0; m < build->shader_count; m++)
 				{
@@ -16513,7 +16513,7 @@ tint's direction) */
 H3_ALIGN static void bitmap_cube_write(struct build *build, struct bitmap *b)
 {
 	enum { FACE = 64 };
-	unsigned char *faces = malloc(6UL * FACE * FACE * 4), *linear = malloc((unsigned long)FACE * FACE * 4);
+	unsigned char *faces = malloc(6UL * FACE * FACE * 4), *linear = malloc((uint32_t)FACE * FACE * 4);
 	int face;
 
 	if (!faces || !linear)
@@ -16524,7 +16524,7 @@ H3_ALIGN static void bitmap_cube_write(struct build *build, struct bitmap *b)
 	}
 	for (face = 0; face < 6; face++)
 	{
-		unsigned long x, y, m = FACE;
+		uint32_t x, y, m = FACE;
 
 		for (y = 0; y < FACE; y++)
 		{
@@ -16596,18 +16596,18 @@ struct menu_light
 	short set; /* 1 custom games, 2 campaign, 3 appearance, 4 another's */
 };
 
-H3_ALIGN static long menu_lights_read(struct build *build, struct menu_light *lights, long maximum)
+H3_ALIGN static int32_t menu_lights_read(struct build *build, struct menu_light *lights, int32_t maximum)
 {
 	struct h3_cache *cache = build->cache;
-	long count = 0, palette_count = 0, i, made = 0;
-	unsigned long placements = 0, palette = 0;
+	int32_t count = 0, palette_count = 0, i, made = 0;
+	uint32_t placements = 0, palette = 0;
 
 	if (!h3_cache_block(cache, build->scenario + H3_SCNR(0x1C8), 0x8C, &count, &placements) ||
 		!h3_cache_block(cache, build->scenario + H3_SCNR(0x1D4), 0x10, &palette_count, &palette))
 		return 0;
 	for (i = 0; i < count && made < maximum; i++)
 	{
-		unsigned char const *e = h3_cache_at(cache, placements + 0x8C * (unsigned long)i, 0x8C);
+		unsigned char const *e = h3_cache_at(cache, placements + 0x8C * (uint32_t)i, 0x8C);
 		short index = e ? read16(e) : NONE;
 		char const *name;
 		float yaw, pitch;
@@ -16615,7 +16615,7 @@ H3_ALIGN static long menu_lights_read(struct build *build, struct menu_light *li
 		if (!e || index < 0 || index >= palette_count)
 			continue;
 		/* (the palette: a reference each, 0x10) */
-		name = h3_cache_tag_name(cache, h3_cache_reference(cache, palette + 0x10 * (unsigned long)index));
+		name = h3_cache_tag_name(cache, h3_cache_reference(cache, palette + 0x10 * (uint32_t)index));
 		name = name ? tag_short_name(name) : "";
 		yaw = readf(e + 0x14);
 		pitch = readf(e + 0x18);
@@ -16646,7 +16646,7 @@ H3_ALIGN static long menu_lights_read(struct build *build, struct menu_light *li
 		}
 		lights[made].intensity = 1.0f;
 		if (getenv("HALO_H3_MENU_LOG"))
-			platform_log("h3 level: light placement %ld: %s at %.2f %.2f %.2f yaw %.2f pitch %.2f", i, name, readf(e + 8), readf(e + 12), readf(e + 16), yaw, pitch);
+			platform_log("h3 level: light placement %d: %s at %.2f %.2f %.2f yaw %.2f pitch %.2f", i, name, readf(e + 8), readf(e + 12), readf(e + 16), yaw, pitch);
 		lights[made].set = !strcmp(name, "custom_games") ? 1 : !strcmp(name, "campaign") ? 2 : !strcmp(name, "appearance") ? 3 : 4;
 		made++;
 	}
@@ -16656,9 +16656,9 @@ H3_ALIGN static long menu_lights_read(struct build *build, struct menu_light *li
 H3_ALIGN static void bitmap_light_cube_write(struct build *build, struct bitmap *b)
 {
 	enum { FACE = 64 };
-	unsigned char *faces = malloc(6UL * FACE * FACE * 4), *linear = malloc((unsigned long)FACE * FACE * 4);
+	unsigned char *faces = malloc(6UL * FACE * FACE * 4), *linear = malloc((uint32_t)FACE * FACE * 4);
 	struct menu_light lights[16];
-	long light_count = menu_lights_read(build, lights, 16), i;
+	int32_t light_count = menu_lights_read(build, lights, 16), i;
 	short set = (short)(b->generated_kind == 7 ? 1 : 2);
 	float lobe = env_float("HALO_H3_MENU_SPECULAR", 1.7f), power = env_float("HALO_H3_MENU_SPECULAR_POWER", 12.0f);
 	float sky = env_float("HALO_H3_MENU_RIM_SKY", 0.2f);
@@ -16685,7 +16685,7 @@ H3_ALIGN static void bitmap_light_cube_write(struct build *build, struct bitmap 
 		found ? "read" : "NOT FOUND (overhead)", from[0], from[1], from[2]);
 	for (face = 0; face < 6; face++)
 	{
-		unsigned long x, y, m = FACE;
+		uint32_t x, y, m = FACE;
 
 		for (y = 0; y < FACE; y++)
 		{
@@ -16747,15 +16747,15 @@ H3_ALIGN static void bitmap_slope_sheet_write(struct build *build, struct bitmap
 {
 	enum { CELL = 128, ACROSS = 4, SIDE = CELL * ACROSS, LEVELS = 8 };
 	unsigned char image[0x30];
-	unsigned long size = 0, chain = 0, lw, at = 0, total = 0, x, y;
+	uint32_t size = 0, chain = 0, lw, at = 0, total = 0, x, y;
 	unsigned char *bytes = bitmap_bytes_now(build, b->h3_tag, image, &size);
-	unsigned char *sheet = malloc((unsigned long)SIDE * SIDE * 4), *made = NULL;
-	long slices = bytes ? image[8] : 0, levels = bytes ? 1 + image[0x14] : 0, k;
+	unsigned char *sheet = malloc((uint32_t)SIDE * SIDE * 4), *made = NULL;
+	int32_t slices = bytes ? image[8] : 0, levels = bytes ? 1 + image[0x14] : 0, k;
 	double sum = 0.0;
-	long least = 127, most = -128;
+	int32_t least = 127, most = -128;
 
 	for (k = 0; k < levels; k++)
-		chain += (unsigned long)((CELL >> k) ? (CELL >> k) : 1) * ((CELL >> k) ? (CELL >> k) : 1) * 2;
+		chain += (uint32_t)((CELL >> k) ? (CELL >> k) : 1) * ((CELL >> k) ? (CELL >> k) : 1) * 2;
 	for (lw = SIDE, k = 0; k < LEVELS; lw /= 2, k++)
 		total += lw * lw * 4;
 	made = malloc(total);
@@ -16764,13 +16764,13 @@ H3_ALIGN static void bitmap_slope_sheet_write(struct build *build, struct bitmap
 	below: each slice at its chain's place) */
 	if (h3_x360 && bytes && slices == ACROSS * ACROSS && read16(image + 4) == CELL && read16(image + 6) == CELL)
 	{
-		unsigned long tiled = h3x_tiled_size(CELL, CELL, 2);
-		unsigned char *linear = calloc((unsigned long)slices, chain);
+		uint32_t tiled = h3x_tiled_size(CELL, CELL, 2);
+		unsigned char *linear = calloc((uint32_t)slices, chain);
 
 		for (k = 0; linear && k < slices; k++)
 		{
-			if ((unsigned long)(k + 1) * tiled > size ||
-				!h3x_untile(bytes + (unsigned long)k * tiled, tiled, linear + (unsigned long)k * chain, CELL, CELL, 2, 2))
+			if ((uint32_t)(k + 1) * tiled > size ||
+				!h3x_untile(bytes + (uint32_t)k * tiled, tiled, linear + (uint32_t)k * chain, CELL, CELL, 2, 2))
 			{
 				break;
 			}
@@ -16779,15 +16779,15 @@ H3_ALIGN static void bitmap_slope_sheet_write(struct build *build, struct bitmap
 		{
 			free(bytes);
 			bytes = linear;
-			size = (unsigned long)slices * chain;
+			size = (uint32_t)slices * chain;
 		}
 		else
 			free(linear);
 	}
 	if (!bytes || !sheet || !made || read16(image + 4) != CELL || read16(image + 6) != CELL || slices != ACROSS * ACROSS ||
-		read16(image + 0xC) != 22 || size < (unsigned long)slices * chain)
+		read16(image + 0xC) != 22 || size < (uint32_t)slices * chain)
 	{
-		platform_log("h3 level: water: the wave slope array %s is not 16 slices of 128 (V8U8): none made (%dx%d, %ld slices, format %d, %lu bytes)",
+		platform_log("h3 level: water: the wave slope array %s is not 16 slices of 128 (V8U8): none made (%dx%d, %d slices, format %d, %u bytes)",
 			b->path, bytes ? (int)read16(image + 4) : 0, bytes ? (int)read16(image + 6) : 0, slices, bytes ? (int)read16(image + 0xC) : -1, size);
 		free(bytes);
 		free(sheet);
@@ -16796,7 +16796,7 @@ H3_ALIGN static void bitmap_slope_sheet_write(struct build *build, struct bitmap
 	}
 	for (k = 0; k < slices; k++)
 	{
-		unsigned char const *slice = bytes + (unsigned long)k * chain;
+		unsigned char const *slice = bytes + (uint32_t)k * chain;
 
 		for (y = 0; y < CELL; y++)
 		{
@@ -16815,7 +16815,7 @@ H3_ALIGN static void bitmap_slope_sheet_write(struct build *build, struct bitmap
 			}
 		}
 	}
-	platform_log("h3 level: water: wave slopes %s: %ld slices, x slope bytes %ld..%ld mean %.1f", b->path, slices, least, most,
+	platform_log("h3 level: water: wave slopes %s: %d slices, x slope bytes %d..%d mean %.1f", b->path, slices, least, most,
 		sum / ((double)slices * CELL * CELL));
 	for (lw = SIDE; at < total; lw /= 2)
 	{
@@ -16857,18 +16857,18 @@ H3_ALIGN static void bitmap_slope_sheet_write(struct build *build, struct bitmap
 here (image_decode), a power of two a side, 16 to 256 */
 H3_ALIGN static boolean water_cube_readable(unsigned char const *image)
 {
-	unsigned long side = (unsigned short)read16(image + 4);
+	uint32_t side = (unsigned short)read16(image + 4);
 
 	return read16(image + 0xA) == 2 && mip_bytes((unsigned short)read16(image + 0xC), 4, 4) != 0 &&
 		side == (unsigned short)read16(image + 6) && side >= 16 && side <= 256 && is_power_of_two(side);
 }
 
 /* a bitmap tag's first image (0x30 bytes); FALSE if there is none */
-H3_ALIGN static boolean bitmap_image_header(struct build *build, long tag, unsigned char image[0x30])
+H3_ALIGN static boolean bitmap_image_header(struct build *build, int32_t tag, unsigned char image[0x30])
 {
 	struct h3_cache_tag t;
-	long count;
-	unsigned long images;
+	int32_t count;
+	uint32_t images;
 
 	return tag != NONE && h3_cache_tag_get(build->cache, tag, &t) && t.group_tag == 'bitm' &&
 		h3_cache_block(build->cache, t.address + 0x60, 0x30, &count, &images) && count > 0 &&
@@ -16881,18 +16881,18 @@ faces in D3D's order, as Halo 3 looks them up, each swizzled */
 H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap *b)
 {
 	unsigned char image[0x30];
-	unsigned long size = 0, chain = 0, x, y;
+	uint32_t size = 0, chain = 0, x, y;
 	unsigned char *bytes = bitmap_bytes_now(build, b->h3_tag, image, &size);
-	unsigned long FACE = bytes ? (unsigned short)read16(image + 4) : 0;
+	uint32_t FACE = bytes ? (unsigned short)read16(image + 4) : 0;
 	unsigned char *faces = FACE ? malloc(6UL * FACE * FACE * 4) : NULL;
-	long levels = bytes ? 1 + image[0x14] : 0, k;
+	int32_t levels = bytes ? 1 + image[0x14] : 0, k;
 	int face;
 
 	unsigned short format = bytes ? (unsigned short)read16(image + 0xC) : 0;
 	unsigned char *rgba = FACE ? malloc(FACE * FACE * 4) : NULL;
 	unsigned char *faces_rgba = FACE ? malloc(6UL * FACE * FACE * 4) : NULL;
 	boolean x360_faces = FALSE;
-	unsigned long need;
+	uint32_t need;
 
 	for (k = 0; k < levels; k++)
 		chain += mip_bytes(format, FACE >> k, FACE >> k);
@@ -16906,15 +16906,15 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 	one level each: the cube is made with no levels under the first) */
 	if (h3_x360 && bytes && FACE && env_float("HALO_H3_X360_CUBE", 1.0f) == 0.0f && water_cube_readable(image) && size < 6 * chain)
 	{
-		unsigned long side = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1;
-		unsigned long block = mip_bytes(format, side, side);
-		unsigned long wide = (FACE + side - 1) / side, tiled = h3x_tiled_size(wide, wide, block);
-		unsigned long level = mip_bytes(format, FACE, FACE);
+		uint32_t side = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1;
+		uint32_t block = mip_bytes(format, side, side);
+		uint32_t wide = (FACE + side - 1) / side, tiled = h3x_tiled_size(wide, wide, block);
+		uint32_t level = mip_bytes(format, FACE, FACE);
 		unsigned char *linear = tiled && size >= 6 * tiled ? malloc(6 * level) : NULL;
 
 		for (face = 0; linear && face < 6; face++)
 		{
-			if (!h3x_untile(bytes + (unsigned long)face * tiled, tiled, linear + (unsigned long)face * level, wide, wide, block,
+			if (!h3x_untile(bytes + (uint32_t)face * tiled, tiled, linear + (uint32_t)face * level, wide, wide, block,
 				block == 4 && side == 1 ? 4 : 2))
 			{
 				break;
@@ -16927,7 +16927,7 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 			size = 6 * level;
 			chain = level;
 			if (getenv("HALO_H3_WATER_DEBUG"))
-				platform_log("h3 level: water: the environment map %s untiled (360: six faces of %lu bytes, format %u)", b->path, tiled,
+				platform_log("h3 level: water: the environment map %s untiled (360: six faces of %u bytes, format %u)", b->path, tiled,
 					(unsigned)format);
 		}
 		else
@@ -16936,8 +16936,8 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 	need = 6 * chain;
 	if (bytes && h3_x360 && FACE && env_float("HALO_H3_X360_CUBE", 1.0f) != 0.0f)
 	{
-		unsigned long side = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1, block = mip_bytes(format, side, side);
-		unsigned long across = (FACE + side - 1) / side, tile = h3x_tiled_size(across, across, block);
+		uint32_t side = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1, block = mip_bytes(format, side, side);
+		uint32_t across = (FACE + side - 1) / side, tile = h3x_tiled_size(across, across, block);
 
 		if (tile && size >= 5 * tile + h3x_tiled_extent(across, across, block) && size < need)
 			need = 5 * tile + h3x_tiled_extent(across, across, block);
@@ -16946,7 +16946,7 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 	{
 		/* (checked when the water was gathered, water_cube_readable: a page
 		that cannot be read. A grey cube stands in) */
-		platform_log("h3 level: water: the environment map %s could not be read (%lu bytes of %lu)", b->path, size, 6 * chain);
+		platform_log("h3 level: water: the environment map %s could not be read (%u bytes of %u)", b->path, size, 6 * chain);
 		free(bytes);
 		free(faces);
 		FACE = 4;
@@ -16966,17 +16966,17 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 	same way is inferred from this one. HALO_H3_X360_CUBE=0: the reader as it was) */
 	if (bytes && h3_x360 && env_float("HALO_H3_X360_CUBE", 1.0f) != 0.0f)
 	{
-		unsigned long side = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1, block = mip_bytes(format, side, side);
-		unsigned long across = (FACE + side - 1) / side, tile = h3x_tiled_size(across, across, block);
-		unsigned long last = h3x_tiled_extent(across, across, block), top = mip_bytes(format, FACE, FACE);
+		uint32_t side = mip_bytes(format, 4, 4) == mip_bytes(format, 1, 1) ? 4 : 1, block = mip_bytes(format, side, side);
+		uint32_t across = (FACE + side - 1) / side, tile = h3x_tiled_size(across, across, block);
+		uint32_t last = h3x_tiled_extent(across, across, block), top = mip_bytes(format, FACE, FACE);
 		unsigned char *linear = top ? malloc(top) : NULL;
 
 		x360_faces = linear != NULL && size >= 5 * tile + last;
 		for (face = 0; x360_faces && face < 6; face++)
 		{
-			unsigned long have = size - (unsigned long)face * tile;
+			uint32_t have = size - (uint32_t)face * tile;
 
-			if (!h3x_untile(bytes + (unsigned long)face * tile, have < tile ? have : tile, linear, across, across, block, block == 4 && side == 1 ? 4 : 2) ||
+			if (!h3x_untile(bytes + (uint32_t)face * tile, have < tile ? have : tile, linear, across, across, block, block == 4 && side == 1 ? 4 : 2) ||
 				!image_decode(format, FACE, FACE, linear, top, faces_rgba + 4UL * FACE * FACE * face))
 			{
 				x360_faces = FALSE;
@@ -16984,7 +16984,7 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 		}
 		free(linear);
 		if (!x360_faces)
-			platform_log("h3 level: %s: its 360 cube faces could not be untiled (%lu bytes, six tiles of %lu): read as before", b->path, size, tile);
+			platform_log("h3 level: %s: its 360 cube faces could not be untiled (%u bytes, six tiles of %u): read as before", b->path, size, tile);
 	}
 	for (face = 0; bytes && face < 6; face++)
 	{
@@ -16995,14 +16995,14 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 		levels. Read so, each face is a whole picture, the 360's own; but MCC stores faces 1 and 2 the other way round: as read,
 		Last Resort's water cube's faces met at their edges with a mean step of 12.1 (seam test), traded back 0.9 - the
 		360's, the same bytes - so they are read traded) */
-		else if (size < 6 * chain || !image_decode(format, FACE, FACE, bytes + (unsigned long)(face == 1 ? 2 : face == 2 ? 1 : face) *
+		else if (size < 6 * chain || !image_decode(format, FACE, FACE, bytes + (uint32_t)(face == 1 ? 2 : face == 2 ? 1 : face) *
 				mip_bytes(format, FACE, FACE), chain, rgba))
 			memset(rgba, 0x40, FACE * FACE * 4);
 		/* (tests, HALO_H3_CUBE_DUMP=1: each face as decoded, face-N.ppm and its alpha face-N-a.ppm, in the working directory) */
 		if (getenv("HALO_H3_CUBE_DUMP"))
 		{
 			char file[64];
-			unsigned long n;
+			uint32_t n;
 			int alpha;
 			FILE *f;
 
@@ -17011,7 +17011,7 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 				snprintf(file, sizeof(file), alpha ? "face-%d-a.ppm" : "face-%d.ppm", face);
 				if ((f = fopen(file, "wb")) != NULL)
 				{
-					fprintf(f, "P6 %lu %lu 255\n", FACE, FACE);
+					fprintf(f, "P6 %u %u 255\n", FACE, FACE);
 					for (n = 0; n < FACE * FACE; n++)
 					{
 						if (alpha)
@@ -17025,7 +17025,7 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 		}
 		if (getenv("HALO_H3_WATER_DEBUG"))
 		{
-			unsigned long n, bins[6] = { 0, 0, 0, 0, 0, 0 }, sum[4] = { 0, 0, 0, 0 }, top[4] = { 0, 0, 0, 0 }, top_n = 0;
+			uint32_t n, bins[6] = { 0, 0, 0, 0, 0, 0 }, sum[4] = { 0, 0, 0, 0 }, top[4] = { 0, 0, 0, 0 }, top_n = 0;
 
 			for (n = 0; n < FACE * FACE; n++)
 			{
@@ -17036,7 +17036,7 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 				if (n < FACE * 8)
 					top[0] += rgba[4 * n], top[1] += rgba[4 * n + 1], top[2] += rgba[4 * n + 2], top[3] += a, top_n++;
 			}
-			platform_log("h3 level: water: cube face %d: mean rgb %lu %lu %lu alpha %lu; first rows %lu %lu %lu alpha %lu; alpha <2 %lu, <4 %lu, <8 %lu, <32 %lu, <128 %lu, more %lu",
+			platform_log("h3 level: water: cube face %d: mean rgb %u %u %u alpha %u; first rows %u %u %u alpha %u; alpha <2 %u, <4 %u, <8 %u, <32 %u, <128 %u, more %u",
 				face, sum[0] / n, sum[1] / n, sum[2] / n, sum[3] / n, top[0] / top_n, top[1] / top_n, top[2] / top_n, top[3] / top_n,
 				bins[0], bins[1], bins[2], bins[3], bins[4], bins[5]);
 		}
@@ -17071,12 +17071,12 @@ H3_ALIGN static void bitmap_water_cube_write(struct build *build, struct bitmap 
 taken from their drawn neighbours, each at the level's exposure, as drawn */
 H3_ALIGN static boolean sky_dome_write(struct build *build, struct bitmap *b)
 {
-	unsigned long n = (unsigned long)SKY_DOME_SIDE * SKY_DOME_SIDE, i, made_size;
+	uint32_t n = (uint32_t)SKY_DOME_SIDE * SKY_DOME_SIDE, i, made_size;
 	unsigned char *rgba = malloc(n * 4), *made = NULL;
 	float *image = build->sky_dome_image, *next = malloc(n * 4 * sizeof(float));
 	unsigned short format, mipmaps;
 	float scale = sky_exposure_of(build) * env_float("HALO_H3_SKY_DOME_SCALE", 1.0f);
-	long pass, x, y, drawn = 0;
+	int32_t pass, x, y, drawn = 0;
 
 	boolean ok = FALSE;
 
@@ -17090,7 +17090,7 @@ H3_ALIGN static boolean sky_dome_write(struct build *build, struct bitmap *b)
 	}
 	for (pass = 0; pass < 2 * SKY_DOME_SIDE; pass++)
 	{
-		long filled = 0;
+		int32_t filled = 0;
 
 		memcpy(next, image, n * 4 * sizeof(float));
 		for (y = 0; y < SKY_DOME_SIDE; y++)
@@ -17107,7 +17107,7 @@ H3_ALIGN static boolean sky_dome_write(struct build *build, struct bitmap *b)
 				{
 					for (dx = -1; dx <= 1; dx++)
 					{
-						long nx = x + dx, ny = y + dy;
+						int32_t nx = x + dx, ny = y + dy;
 						float const *q;
 
 						if (nx < 0 || ny < 0 || nx >= SKY_DOME_SIDE || ny >= SKY_DOME_SIDE)
@@ -17173,7 +17173,7 @@ H3_ALIGN static boolean sky_dome_write(struct build *build, struct bitmap *b)
 		b->written = TRUE;
 		build->result->bitmap_bytes += made_size;
 		ok = TRUE;
-		platform_log("h3 level: the sky dome drawn by its vertices' colours through the sky's atmosphere (%ld of %lu texels drawn, exposure %.2f)",
+		platform_log("h3 level: the sky dome drawn by its vertices' colours through the sky's atmosphere (%d of %u texels drawn, exposure %.2f)",
 			drawn, n, scale);
 	}
 	free(made);
@@ -17190,8 +17190,8 @@ HALO_H3_EMBLEM=n: the sheet's image n) - a STAND-IN for the profile's emblem, wh
 engine has not; drawn unlit by this engine's transparent shader, so made at
 HALO_H3_MENU_EMBLEM_LIGHT of its colours (0.6: the lobby's dusk). HALO_H3_EMBLEM_BACKGROUND=n: an
 image under it (none) */
-void h3_bitmap_image_read_rgba(struct h3_cache *cache, long tag, long image, unsigned char **pixels, unsigned long *width,
-	unsigned long *height);
+void h3_bitmap_image_read_rgba(struct h3_cache *cache, int32_t tag, int32_t image, unsigned char **pixels, uint32_t *width,
+	uint32_t *height);
 void h3_bitmap_free(unsigned char *pixels);
 
 /* the emblem sheet kept whole - 80 images of 128, three masks each, all opaque - so
@@ -17205,17 +17205,17 @@ others), not read from the emblem's shader. */
 static struct
 {
 	unsigned char *masks;        /* (count x side x side x 3) */
-	long count;
-	unsigned long side;
+	int32_t count;
+	uint32_t side;
 	float light;
 } h3_menu_emblems;
 
-H3_ALIGN static unsigned char *emblem_compose(long foreground, long background, boolean toggle, unsigned long const colours[3])
+H3_ALIGN static unsigned char *emblem_compose(int32_t foreground, int32_t background, boolean toggle, uint32_t const colours[3])
 {
-	unsigned long side = h3_menu_emblems.side, n = side * side, i;
+	uint32_t side = h3_menu_emblems.side, n = side * side, i;
 	unsigned char *rgba = h3_menu_emblems.masks && n ? malloc(n * 4) : NULL;
-	unsigned char const *fg = foreground >= 0 && foreground < h3_menu_emblems.count ? h3_menu_emblems.masks + (unsigned long)foreground * n * 3 : NULL;
-	unsigned char const *bg = background >= 0 && background < h3_menu_emblems.count ? h3_menu_emblems.masks + (unsigned long)background * n * 3 : NULL;
+	unsigned char const *fg = foreground >= 0 && foreground < h3_menu_emblems.count ? h3_menu_emblems.masks + (uint32_t)foreground * n * 3 : NULL;
+	unsigned char const *bg = background >= 0 && background < h3_menu_emblems.count ? h3_menu_emblems.masks + (uint32_t)background * n * 3 : NULL;
 
 	if (!rgba)
 		return NULL;
@@ -17252,12 +17252,12 @@ H3_ALIGN static unsigned char *emblem_compose(long foreground, long background, 
 
 H3_ALIGN static void bitmap_emblem_write(struct build *build, struct bitmap *b)
 {
-	long tag = h3_cache_find_tag(build->cache, 'bitm', "ui\\halox\\common\\common_bitmaps\\emblems");
+	int32_t tag = h3_cache_find_tag(build->cache, 'bitm', "ui\\halox\\common\\common_bitmaps\\emblems");
 	unsigned char *rgba, *made = NULL;
-	unsigned long made_size, side = 0, n;
-	unsigned long colours[3] = { 0xE8E8E8, 0x5A7590, 0x2C3A4C };
+	uint32_t made_size, side = 0, n;
+	uint32_t colours[3] = { 0xE8E8E8, 0x5A7590, 0x2C3A4C };
 	unsigned short format, mipmaps;
-	long image;
+	int32_t image;
 
 	free(h3_menu_emblems.masks);
 	memset(&h3_menu_emblems, 0, sizeof(h3_menu_emblems));
@@ -17265,7 +17265,7 @@ H3_ALIGN static void bitmap_emblem_write(struct build *build, struct bitmap *b)
 	for (image = 0; tag != NONE && image < 256; image++)
 	{
 		unsigned char *pixels = NULL, *grown;
-		unsigned long w = 0, h = 0, i;
+		uint32_t w = 0, h = 0, i;
 
 		h3_bitmap_image_read_rgba(build->cache, tag, image, &pixels, &w, &h);
 		if (!pixels || !w || w != h || (w & (w - 1)) || (side && w != side))
@@ -17275,7 +17275,7 @@ H3_ALIGN static void bitmap_emblem_write(struct build *build, struct bitmap *b)
 		}
 		side = w;
 		n = side * side;
-		grown = realloc(h3_menu_emblems.masks, (unsigned long)(image + 1) * n * 3);
+		grown = realloc(h3_menu_emblems.masks, (uint32_t)(image + 1) * n * 3);
 		if (!grown)
 		{
 			h3_bitmap_free(pixels);
@@ -17283,19 +17283,19 @@ H3_ALIGN static void bitmap_emblem_write(struct build *build, struct bitmap *b)
 		}
 		h3_menu_emblems.masks = grown;
 		for (i = 0; i < n; i++)
-			memcpy(grown + (unsigned long)image * n * 3 + 3 * i, pixels + 4 * i, 3);
+			memcpy(grown + (uint32_t)image * n * 3 + 3 * i, pixels + 4 * i, 3);
 		h3_bitmap_free(pixels);
 		h3_menu_emblems.count = image + 1;
 		h3_menu_emblems.side = side;
 	}
 	if (!h3_menu_emblems.count)
 	{
-		platform_log("h3 level: the emblem sheet was not read (tag %ld): no emblem on the armour", tag);
+		platform_log("h3 level: the emblem sheet was not read (tag %d): no emblem on the armour", tag);
 		return;
 	}
 	if (getenv("HALO_H3_EMBLEM_COLORS"))
-		sscanf(getenv("HALO_H3_EMBLEM_COLORS"), "%lx,%lx,%lx", &colours[0], &colours[1], &colours[2]);
-	rgba = emblem_compose((long)env_float("HALO_H3_EMBLEM", 0.0f), (long)env_float("HALO_H3_EMBLEM_BACKGROUND", -1.0f), FALSE, colours);
+		sscanf(getenv("HALO_H3_EMBLEM_COLORS"), "%x,%x,%x", &colours[0], &colours[1], &colours[2]);
+	rgba = emblem_compose((int32_t)env_float("HALO_H3_EMBLEM", 0.0f), (int32_t)env_float("HALO_H3_EMBLEM_BACKGROUND", -1.0f), FALSE, colours);
 	if (rgba && image_encode_argb(rgba, side, side, &made, &made_size, &format, &mipmaps))
 	{
 		b->width = b->made_width = (unsigned short)side;
@@ -17308,7 +17308,7 @@ H3_ALIGN static void bitmap_emblem_write(struct build *build, struct bitmap *b)
 		stream_put(build->stream, made, made_size);
 		b->written = TRUE;
 		build->result->bitmap_bytes += made_size;
-		platform_log("h3 level: the emblem on the lobby characters' armour: %lux%lu, %ld emblems kept", side, side, h3_menu_emblems.count);
+		platform_log("h3 level: the emblem on the lobby characters' armour: %ux%u, %d emblems kept", side, side, h3_menu_emblems.count);
 	}
 	free(made);
 	free(rgba);
@@ -17350,10 +17350,10 @@ H3_ALIGN static void cube_face_direction(int face, float s, float t, float d[3])
 }
 
 /* the face and texel a direction looks up (D3D's rule), side texels a face */
-H3_ALIGN static void cube_direction_texel(float const d[3], int side, int *face, long *x, long *y)
+H3_ALIGN static void cube_direction_texel(float const d[3], int side, int *face, int32_t *x, int32_t *y)
 {
 	float ax = fabsf(d[0]), ay = fabsf(d[1]), az = fabsf(d[2]), sc, tc, ma;
-	long u, v;
+	int32_t u, v;
 
 	if (ax >= ay && ax >= az)
 		*face = d[0] > 0.0f ? 0 : 1, ma = ax, sc = d[0] > 0.0f ? -d[2] : d[2], tc = -d[1];
@@ -17362,8 +17362,8 @@ H3_ALIGN static void cube_direction_texel(float const d[3], int side, int *face,
 	else
 		*face = d[2] > 0.0f ? 4 : 5, ma = az, sc = d[2] > 0.0f ? d[0] : -d[0], tc = -d[1];
 	ma = ma > 1e-6f ? ma : 1e-6f;
-	u = (long)floorf((sc / ma * 0.5f + 0.5f) * side);
-	v = (long)floorf((tc / ma * 0.5f + 0.5f) * side);
+	u = (int32_t)floorf((sc / ma * 0.5f + 0.5f) * side);
+	v = (int32_t)floorf((tc / ma * 0.5f + 0.5f) * side);
 	*x = u < 0 ? 0 : u >= side ? side - 1 : u;
 	*y = v < 0 ? 0 : v >= side ? side - 1 : v;
 }
@@ -17406,7 +17406,7 @@ H3_ALIGN static void bitmap_terrain_cube_write(struct build *build, struct bitma
 	float exposure = build->exposure > 0.0f ? build->exposure : 1.0f, strength = b->product_tint[0];
 	unsigned char *faces;
 	boolean alpha = FALSE;
-	long k, texels;
+	int32_t k, texels;
 	double sum = 0.0, most = 0.0;
 	int axis[3], sign[3];
 	/* (the area light: Halo 3 multiplies an environment cube by the area light along the reflection (the object pass,
@@ -17427,7 +17427,7 @@ H3_ALIGN static void bitmap_terrain_cube_write(struct build *build, struct bitma
 				l1[a] += luma[c] * (float)(build->air_light_sum[1 + a][c] / build->air_light_count);
 		}
 		area = l0 > 1e-6f;
-		platform_log("h3 level: %s: the probes' mean light, L0 %.3f, linear %.3f %.3f %.3f (%ld probes)", b->path, l0, l1[0], l1[1], l1[2],
+		platform_log("h3 level: %s: the probes' mean light, L0 %.3f, linear %.3f %.3f %.3f (%d probes)", b->path, l0, l1[0], l1[1], l1[2],
 			build->air_light_count);
 	}
 
@@ -17466,7 +17466,7 @@ H3_ALIGN static void bitmap_terrain_cube_write(struct build *build, struct bitma
 	axes_parse(getenv("HALO_H3_TERRAIN_ENV_CUBE_AXES") ? getenv("HALO_H3_TERRAIN_ENV_CUBE_AXES") : "-y -z -x", axis, sign);
 	for (face = 0; face < 6; face++)
 	{
-		long x, y;
+		int32_t x, y;
 
 		for (y = 0; y < side; y++)
 		{
@@ -17474,9 +17474,9 @@ H3_ALIGN static void bitmap_terrain_cube_write(struct build *build, struct bitma
 			{
 				float d[3], e[3];
 				unsigned char const *in;
-				unsigned char *out = faces + 4UL * side * side * face + 4 * morton((unsigned long)x, (unsigned long)y);
+				unsigned char *out = faces + 4UL * side * side * face + 4 * morton((uint32_t)x, (uint32_t)y);
 				int c, from;
-				long sx, sy;
+				int32_t sx, sy;
 
 				cube_face_direction(face, (x + 0.5f) / side, (y + 0.5f) / side, d);
 				/* (the light along the ray, over the mean: the object pass's area light along R from the level's air probes) */
@@ -17494,7 +17494,7 @@ H3_ALIGN static void bitmap_terrain_cube_write(struct build *build, struct bitma
 				traded back, 5.5 the 360's as read) */
 				if (!h3_x360 && env_float("HALO_H3_TERRAIN_ENV_MCC_FACES", 1.0f) != 0.0f && (from == 1 || from == 2))
 					from = 3 - from;
-				in = atlas + 4 * (sy * 6L * side + (long)from * side + sx);
+				in = atlas + 4 * (sy * 6L * side + (int32_t)from * side + sx);
 				for (c = 0; c < 3; c++)
 				{
 					/* (the atlas is B G R A) */
@@ -17525,7 +17525,7 @@ H3_ALIGN static void bitmap_terrain_cube_write(struct build *build, struct bitma
 	b->width = b->height = (unsigned short)side;
 	stream_pad(build->stream, 0x80);
 	b->file_offset = stream_offset(build->stream);
-	b->file_size = (unsigned long)texels * 4;
+	b->file_size = (uint32_t)texels * 4;
 	stream_put(build->stream, faces, b->file_size);
 	b->written = TRUE;
 	build->result->bitmap_bytes += b->file_size;
@@ -17573,7 +17573,7 @@ H3_ALIGN static void bitmap_generated_write(struct build *build, struct bitmap *
 		the 360's layout was not worked out); now read right (bitmap_water_cube_write) and ON. HALO_H3_MENU_LEVEL_CUBE=0: the sky's two colours) */
 		if (build->menu_level && menu_pixel_light() && env_float("HALO_H3_MENU_LEVEL_CUBE", 1.0f) != 0.0f)
 		{
-			long cube = h3_cache_find_tag(build->cache, 'bitm', "shaders\\default_bitmaps\\bitmaps\\default_dynamic_cube_map");
+			int32_t cube = h3_cache_find_tag(build->cache, 'bitm', "shaders\\default_bitmaps\\bitmaps\\default_dynamic_cube_map");
 			unsigned char image[0x30];
 
 			bitmap_pages_dump(build, cube, "level_cube");
@@ -17590,9 +17590,9 @@ H3_ALIGN static void bitmap_generated_write(struct build *build, struct bitmap *
 		return;
 	}
 
-	unsigned char *rgba = malloc((unsigned long)b->width * b->height * 4);
+	unsigned char *rgba = malloc((uint32_t)b->width * b->height * 4);
 	unsigned char *made = NULL;
-	unsigned long made_size, x, y;
+	uint32_t made_size, x, y;
 	unsigned short format, mipmaps;
 	float zenith[3] = { 0.36f, 0.56f, 0.86f }, horizon[3] = { 0.84f, 0.88f, 0.92f }, below[3] = { 0.62f, 0.70f, 0.76f };
 
@@ -17671,13 +17671,13 @@ H3_ALIGN static void bitmap_generated_write(struct build *build, struct bitmap *
 colours as light (the drawn colour squared) */
 H3_ALIGN static void kept_sample(struct bitmap const *b, float u, float v, float out[4])
 {
-	long w = b->made_width, h = b->made_height, x, y;
+	int32_t w = b->made_width, h = b->made_height, x, y;
 	unsigned char const *t;
 
 	u -= floorf(u);
 	v -= floorf(v);
-	x = (long)(u * w) % w;
-	y = (long)(v * h) % h;
+	x = (int32_t)(u * w) % w;
+	y = (int32_t)(v * h) % h;
 	t = b->kept + 4 * (y * w + x);
 	out[0] = t[0] / 255.0f * (t[0] / 255.0f);
 	out[1] = t[1] / 255.0f * (t[1] / 255.0f);
@@ -17709,7 +17709,7 @@ H3_ALIGN static float sky_background_light(struct build *build)
 	if (build->sky_dome_image)
 	{
 		double sum = 0.0;
-		unsigned long i, n = (unsigned long)SKY_DOME_SIDE * SKY_DOME_SIDE, drawn = 0;
+		uint32_t i, n = (uint32_t)SKY_DOME_SIDE * SKY_DOME_SIDE, drawn = 0;
 
 		for (i = 0; i < n; i++)
 		{
@@ -17758,13 +17758,13 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 	boolean additive_rule = menu_rule(build, "HALO_H3_ADDITIVE_FRAME");
 	struct bitmap const *base = &build->bitmaps[b->sources[0]], *detail = b->sources[1] != NONE ? &build->bitmaps[b->sources[1]] : NULL;
 	struct bitmap const *detail2 = b->sources[2] != NONE ? &build->bitmaps[b->sources[2]] : NULL;
-	unsigned long w = base->made_width, h = base->made_height, x, y;
+	uint32_t w = base->made_width, h = base->made_height, x, y;
 	unsigned char *rgba, *made = NULL;
-	unsigned long made_size;
+	uint32_t made_size;
 	unsigned short format, mipmaps;
 	float m = detail_multiplier_drawn() * detail_multiplier_drawn();
 	float *layered = NULL;  /* (option 102's layers - its map to its contrast, */
-	long layer_tap[8 * 64][2], layer_taps = 0;  /* the layers' samples' texel steps */
+	int32_t layer_tap[8 * 64][2], layer_taps = 0;  /* the layers' samples' texel steps */
 	float layer_weight[8 * 64];  /* and weights) */
 	boolean sky_alpha_empty;     /* (a sky layer whose base map has no alpha: drawn as before the render-distance round) */
 	int plasma_channels[3];      /* (option 106: which channel each noise map holds its value in, and whether the shape is its map's alpha) */
@@ -17781,7 +17781,7 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 	plasma_channels[0] = plasma_channels[1] = plasma_channels[2] = 0;
 	if (b->product_option == 106 && detail && detail2)
 	{
-		unsigned long i, j;
+		uint32_t i, j;
 		int n;
 
 		/* (a noise's value: its alpha where that varies, else its red; the shape's the same) */
@@ -17813,7 +17813,7 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 		if (b->sky_layer && !(getenv("HALO_H3_SKY_ALPHA_ANY") && atoi(getenv("HALO_H3_SKY_ALPHA_ANY"))))
 		{
 			float lowest = 2.0f, highest = -1.0f, c[4];
-			unsigned long i, j;
+			uint32_t i, j;
 
 			for (j = 0; j < 64; j++)
 				for (i = 0; i < 64; i++)
@@ -17977,14 +17977,14 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 				layer_depth (0.6)) */
 				if (b->layer_count > 1)
 				{
-					long bw = base->made_width, bh = base->made_height, tx = (long)(u * bw), ty = (long)(v * bh), q;
+					int32_t bw = base->made_width, bh = base->made_height, tx = (int32_t)(u * bw), ty = (int32_t)(v * bh), q;
 					float sum = 0.0f;
 
 					/* (once: the map to its contrast (a grey map - its red), and the layers' samples as texel steps
 					with their weights) */
 					if (!layered)
 					{
-						unsigned long i, count = (unsigned long)bw * bh;
+						uint32_t i, count = (uint32_t)bw * bh;
 						float spread = env_float("HALO_H3_EARTH_LAYER_SPREAD", 0.6f), weight = 0.0f;
 						int layer, ring;
 
@@ -18005,8 +18005,8 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 							{
 								float angle = ring * 0.785398f + layer * 0.39f;
 
-								layer_tap[layer_taps][0] = (long)floorf(reach * cosf(angle) * bw + 0.5f);
-								layer_tap[layer_taps][1] = (long)floorf(2.0f * reach * sinf(angle) * bh + 0.5f);
+								layer_tap[layer_taps][0] = (int32_t)floorf(reach * cosf(angle) * bw + 0.5f);
+								layer_tap[layer_taps][1] = (int32_t)floorf(2.0f * reach * sinf(angle) * bh + 0.5f);
 								layer_weight[layer_taps++] = fade * (layer ? 0.125f : 1.0f);
 							}
 							weight += fade;
@@ -18016,7 +18016,7 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 					}
 					for (q = 0; layered && q < layer_taps; q++)
 					{
-						long sx = ((tx + layer_tap[q][0]) % bw + bw) % bw, sy = ((ty + layer_tap[q][1]) % bh + bh) % bh;
+						int32_t sx = ((tx + layer_tap[q][0]) % bw + bw) % bw, sy = ((ty + layer_tap[q][1]) % bh + bh) % bh;
 
 						sum += layered[sy * bw + sx] * layer_weight[q];
 					}
@@ -18130,12 +18130,12 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 	if (getenv("HALO_H3_DEBUG") && b->product_option >= 100)
 	{
 		double sum[4] = { 0, 0, 0, 0 };
-		unsigned long i, n = w * h;
+		uint32_t i, n = w * h;
 
 		for (i = 0; i < n; i++)
 			for (int k = 0; k < 4; k++)
 				sum[k] += rgba[4 * i + k];
-		platform_log("h3 level: product %s option %d: %lux%lu, drawn mean %.3f %.3f %.3f a %.3f (tint %.2f, contrast %.2f)", b->path,
+		platform_log("h3 level: product %s option %d: %ux%u, drawn mean %.3f %.3f %.3f a %.3f (tint %.2f, contrast %.2f)", b->path,
 			(int)b->product_option, w, h, sum[0] / n / 255.0, sum[1] / n / 255.0, sum[2] / n / 255.0, sum[3] / n / 255.0, b->product_tint[0],
 			b->source_scales[2]);
 	}
@@ -18145,11 +18145,11 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 	if (getenv("HALO_H3_PRODUCT_PPM") && strstr(b->path, getenv("HALO_H3_PRODUCT_PPM")))
 	{
 		FILE *f = fopen("product.ppm", "wb");
-		unsigned long i;
+		uint32_t i;
 
 		if (f)
 		{
-			fprintf(f, "P6 %lu %lu 255\n", w, h);
+			fprintf(f, "P6 %u %u 255\n", w, h);
 			for (i = 0; i < w * h; i++)
 				fwrite(rgba + 4 * i, 1, 3, f);
 			fclose(f);
@@ -18158,7 +18158,7 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 		if (f)
 		{
 			fprintf(f, "P6 %d %d 255\n", (int)base->made_width, (int)base->made_height);
-			for (i = 0; i < (unsigned long)base->made_width * base->made_height; i++)
+			for (i = 0; i < (uint32_t)base->made_width * base->made_height; i++)
 				fwrite(base->kept + 4 * i, 1, 3, f);
 			fclose(f);
 		}
@@ -18166,7 +18166,7 @@ H3_ALIGN static void bitmap_product_write(struct build *build, struct bitmap *b)
 		if (f)
 		{
 			fprintf(f, "P5 %d %d 255\n", (int)base->made_width, (int)base->made_height);
-			for (i = 0; i < (unsigned long)base->made_width * base->made_height; i++)
+			for (i = 0; i < (uint32_t)base->made_width * base->made_height; i++)
 				fwrite(base->kept + 4 * i + 3, 1, 1, f);
 			fclose(f);
 		}
@@ -18221,7 +18221,7 @@ the primary detail, 0 the secondary - rasterizer_xbox_environment.c's
 blended combiner, primary x base alpha + secondary x (1 - base alpha). It
 was the other way round: Guardian's trees, 84% bark, were drawn as their
 16% of leaves - bright green trunks. HALO_H3_TERRAIN_SWAP=1: as before) */
-H3_ALIGN static void bitmap_composite_write(struct build *build, long index)
+H3_ALIGN static void bitmap_composite_write(struct build *build, int32_t index)
 {
 	struct bitmap *b = &build->bitmaps[index];
 	/* (a blend map that could not be named has no record: the record before
@@ -18229,13 +18229,13 @@ H3_ALIGN static void bitmap_composite_write(struct build *build, long index)
 	static struct bitmap const no_blend;
 	struct bitmap const *blend = b->sources[1] != NONE ? &build->bitmaps[b->sources[1]] : &no_blend;
 	struct bitmap *overlay = b->sources[0] != NONE ? &build->bitmaps[b->sources[0]] : NULL;
-	unsigned long w = blend->made_width, h = blend->made_height, x, y;
+	uint32_t w = blend->made_width, h = blend->made_height, x, y;
 	unsigned char *rgba;
 	unsigned char *made = NULL;
-	unsigned long made_size;
+	uint32_t made_size;
 	unsigned short format, mipmaps;
 	double use[4] = { 0, 0, 0, 0 };
-	long first = NONE, second = NONE, i;
+	int32_t first = NONE, second = NONE, i;
 	float means[4][3];
 	struct shader *shader = &build->shaders[b->shader];
 	boolean swap = getenv("HALO_H3_TERRAIN_SWAP") != NULL;
@@ -18253,7 +18253,7 @@ H3_ALIGN static void bitmap_composite_write(struct build *build, long index)
 			(int)blend->format);
 		w = h = 4;
 		stand_in = calloc(w * h, 4);
-		for (i = 0; stand_in && i < (long)(w * h); i++)
+		for (i = 0; stand_in && i < (int32_t)(w * h); i++)
 			stand_in[4 * i] = 255;
 		kept = stand_in;
 	}
@@ -18270,12 +18270,12 @@ H3_ALIGN static void bitmap_composite_write(struct build *build, long index)
 	b->height = b->made_height = (unsigned short)h;
 	for (i = 0; i < 4; i++)
 	{
-		long source = b->sources[2 + i];
+		int32_t source = b->sources[2 + i];
 		int k;
 
 		for (k = 0; k < 3; k++)
 		{
-			long detail = b->detail_sources[i];
+			int32_t detail = b->detail_sources[i];
 
 			means[i][k] = source != NONE ? build->bitmaps[source].mean[3] : 0.5f;
 			/* (Halo 3's albedo the base times the detail times 4.59: the base's
@@ -18285,10 +18285,10 @@ H3_ALIGN static void bitmap_composite_write(struct build *build, long index)
 				means[i][k] *= build->bitmaps[detail].mean[k] * detail_multiplier;
 		}
 		if (getenv("HALO_H3_DEBUG"))
-			platform_log("h3 level: terrain %s: material %ld source %ld scale %.2f kept %d mean %.2f %.2f %.2f", b->path, i, source,
+			platform_log("h3 level: terrain %s: material %d source %d scale %.2f kept %d mean %.2f %.2f %.2f", b->path, i, source,
 				b->source_scales[i], source != NONE && build->bitmaps[source].kept ? 1 : 0, means[i][0], means[i][1], means[i][2]);
 	}
-	for (i = 0; i < (long)(w * h); i++)
+	for (i = 0; i < (int32_t)(w * h); i++)
 	{
 		int k;
 
@@ -18315,7 +18315,7 @@ H3_ALIGN static void bitmap_composite_write(struct build *build, long index)
 		}
 		/* (ODST: a terrain shader none of whose materials' maps is read does
 		not stop the level - a flat mid grey, no detail) */
-		for (i = 0; i < (long)(w * h); i++)
+		for (i = 0; i < (int32_t)(w * h); i++)
 		{
 			rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = 128;
 			rgba[4 * i + 3] = 0;
@@ -18345,8 +18345,8 @@ H3_ALIGN static void bitmap_composite_write(struct build *build, long index)
 				look left to the detail pass) */
 				if (material->kept && scale <= sampled_tiling)
 				{
-					unsigned long mx = (unsigned long)((float)x / (float)w * scale * material->made_width) % material->made_width;
-					unsigned long my = (unsigned long)((float)y / (float)h * scale * material->made_height) % material->made_height;
+					uint32_t mx = (uint32_t)((float)x / (float)w * scale * material->made_width) % material->made_width;
+					uint32_t my = (uint32_t)((float)y / (float)h * scale * material->made_height) % material->made_height;
 					unsigned char const *t = material->kept + 4 * (my * material->made_width + mx);
 
 					for (k = 0; k < 3; k++)
@@ -18366,7 +18366,7 @@ H3_ALIGN static void bitmap_composite_write(struct build *build, long index)
 			}
 			if (overlay && overlay->kept && overlay->mean[3] > 0.01f)
 			{
-				unsigned long ox = x * overlay->made_width / w, oy = y * overlay->made_height / h;
+				uint32_t ox = x * overlay->made_width / w, oy = y * overlay->made_height / h;
 				unsigned char const *t = overlay->kept + 4 * (oy * overlay->made_width + ox);
 
 				/* (its overlay is the materials' base map - Halo 3's albedo the
@@ -18393,9 +18393,9 @@ encode:
 	if (getenv("HALO_H3_DEBUG"))
 	{
 		double sum[3] = { 0, 0, 0 };
-		unsigned long n = w * h;
+		uint32_t n = w * h;
 
-		for (i = 0; i < (long)n; i++)
+		for (i = 0; i < (int32_t)n; i++)
 		{
 			sum[0] += rgba[4 * i];
 			sum[1] += rgba[4 * i + 1];
@@ -18405,7 +18405,7 @@ encode:
 			double wsum = 0.0, wch[4] = { 0, 0, 0, 0 };
 			int q;
 
-			for (i = 0; i < (long)n; i++)
+			for (i = 0; i < (int32_t)n; i++)
 				for (q = 0; q < 4; q++)
 				{
 					wch[q] += kept[4 * i + q];
@@ -18447,7 +18447,7 @@ encode:
 		shader->detail2 = second != NONE ? b->sources[2 + second] : NONE;
 		shader->detail2_scale = second != NONE ? b->source_scales[second] : 1.0f;
 		if (getenv("HALO_H3_DEBUG"))
-			fprintf(stderr, "h3 level: terrain %s: materials %ld (%.0f%%) and %ld, details %.1f and %.1f\n", b->path, first,
+			fprintf(stderr, "h3 level: terrain %s: materials %d (%.0f%%) and %d, details %.1f and %.1f\n", b->path, first,
 				100.0 * use[first] / (use[0] + use[1] + use[2] + use[3] + 1), second, shader->detail_scale, shader->detail2_scale);
 	}
 encoded:
@@ -18460,15 +18460,15 @@ encoded:
 tiled DXT5 texture padded to its tile) untiled and spread over standard
 slices: each standard block the small one's block over it (the rest of the
 make reads the standard side). NULL if out of memory or short */
-H3_ALIGN static unsigned char *lightprobe_small_spread(unsigned char const *in, unsigned long size, int slices)
+H3_ALIGN static unsigned char *lightprobe_small_spread(unsigned char const *in, uint32_t size, int slices)
 {
-	unsigned long small_blocks = (unsigned long)h3_lightprobe_small_side / 4, blocks = (unsigned long)H3_LIGHTPROBE_SIZE / 4;
-	unsigned long stride = h3x_tiled_size(small_blocks, small_blocks, 16), small_slice = small_blocks * small_blocks * 16;
-	unsigned long slice = blocks * blocks * 16, bx, by;
-	unsigned char *out = malloc(slice * (unsigned long)slices), *small = malloc(small_slice);
+	uint32_t small_blocks = (uint32_t)h3_lightprobe_small_side / 4, blocks = (uint32_t)H3_LIGHTPROBE_SIZE / 4;
+	uint32_t stride = h3x_tiled_size(small_blocks, small_blocks, 16), small_slice = small_blocks * small_blocks * 16;
+	uint32_t slice = blocks * blocks * 16, bx, by;
+	unsigned char *out = malloc(slice * (uint32_t)slices), *small = malloc(small_slice);
 	int k;
 
-	if (!out || !small || size < stride * (unsigned long)slices)
+	if (!out || !small || size < stride * (uint32_t)slices)
 	{
 		free(out);
 		free(small);
@@ -18476,11 +18476,11 @@ H3_ALIGN static unsigned char *lightprobe_small_spread(unsigned char const *in, 
 	}
 	for (k = 0; k < slices; k++)
 	{
-		if (!h3x_untile(in + stride * (unsigned long)k, stride, small, small_blocks, small_blocks, 16, 2))
+		if (!h3x_untile(in + stride * (uint32_t)k, stride, small, small_blocks, small_blocks, 16, 2))
 			memset(small, 0, small_slice);
 		for (by = 0; by < blocks; by++)
 			for (bx = 0; bx < blocks; bx++)
-				memcpy(out + slice * (unsigned long)k + 16 * (by * blocks + bx),
+				memcpy(out + slice * (uint32_t)k + 16 * (by * blocks + bx),
 					small + 16 * ((by * small_blocks / blocks) * small_blocks + bx * small_blocks / blocks), 16);
 	}
 	free(small);
@@ -18509,17 +18509,17 @@ enum
 	REQUEST_T4,                     /* (h3_tex4.inc's store) */
 };
 
-H3_ALIGN static void neighbour_got(struct build *build, long kind, long index, struct h3_page_request *r);
-H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request **requests, long *request_count, long *request_capacity);
-H3_ALIGN static void neighbours_add(struct build *build, long budget, long surface_budget, short sky_cluster);
+H3_ALIGN static void neighbour_got(struct build *build, int32_t kind, int32_t index, struct h3_page_request *r);
+H3_ALIGN static void neighbours_read(struct build *build, struct h3_page_request **requests, int32_t *request_count, int32_t *request_capacity);
+H3_ALIGN static void neighbours_add(struct build *build, int32_t budget, int32_t surface_budget, short sky_cluster);
 H3_ALIGN static void neighbours_close(void);
-H3_ALIGN static long neighbour_index_of(void const *geometry);
+H3_ALIGN static int32_t neighbour_index_of(void const *geometry);
 
 struct request_context
 {
 	struct build *build;
-	long kind;
-	long index;
+	int32_t kind;
+	int32_t index;
 };
 
 H3_ALIGN static void request_done(void *context, struct h3_page_request *r)
@@ -18569,7 +18569,7 @@ H3_ALIGN static void request_done(void *context, struct h3_page_request *r)
 				bsp->arrays[r->tag - 1000] = r->out;
 				/* (an Xbox 360 map's: big-endian, h3_x360.h; ODST's large BSP is never a 360's here) */
 				if (h3_cache_is_x360(build->cache) && !bsp->large)
-					h3x_swap_collision((int)(r->tag - 1000), r->out, (long)(r->size / h3_collision_sizes[r->tag - 1000]));
+					h3x_swap_collision((int)(r->tag - 1000), r->out, (int32_t)(r->size / h3_collision_sizes[r->tag - 1000]));
 			}
 			else
 				free(r->out);
@@ -18615,7 +18615,7 @@ H3_ALIGN static void request_done(void *context, struct h3_page_request *r)
 			/* (an Xbox 360 map's: each slice a tiled DXT5 texture of its own, h3_x360.h) */
 			if (h3_x360)
 			{
-				unsigned long slice = (unsigned long)H3_LIGHTPROBE_SIZE * H3_LIGHTPROBE_SIZE, k;
+				uint32_t slice = (uint32_t)H3_LIGHTPROBE_SIZE * H3_LIGHTPROBE_SIZE, k;
 				unsigned char *tiled = malloc(slice);
 
 				for (k = 0; tiled && (k + 1) * slice <= r->size; k++)
@@ -18639,7 +18639,7 @@ H3_ALIGN static void request_done(void *context, struct h3_page_request *r)
 			2 to the 31.75 E) */
 			struct vertex_buffer *v = &build->bsp_geometry.vertex_buffers[c->index];
 			double sum[3] = { 0.0, 0.0, 0.0 };
-			long n, count = (long)(r->size / 20);
+			int32_t n, count = (int32_t)(r->size / 20);
 
 			/* (an Xbox 360 map's are in this order already - four bytes a
 			word, the exponent last, not a big-endian word -, but their
@@ -18663,7 +18663,7 @@ H3_ALIGN static void request_done(void *context, struct h3_page_request *r)
 			as s + 128 every colour and exponent byte was one step high) */
 			if (h3_x360 && !getenv("HALO_H3_VERTEX_LIGHT_OLD"))
 			{
-				unsigned long b;
+				uint32_t b;
 
 				for (b = 0; b + 3 < r->size; b += 4)
 				{
@@ -18681,7 +18681,7 @@ H3_ALIGN static void request_done(void *context, struct h3_page_request *r)
 			}
 			else if (h3_x360)
 			{
-				unsigned long b;
+				uint32_t b;
 
 				for (b = 0; b + 3 < r->size; b += 4)
 				{
@@ -18695,7 +18695,7 @@ H3_ALIGN static void request_done(void *context, struct h3_page_request *r)
 				}
 			}
 			free(v->sh);
-			v->sh = malloc((unsigned long)count * 15 * sizeof(float));
+			v->sh = malloc((uint32_t)count * 15 * sizeof(float));
 			for (n = 0; n < count; n++)
 			{
 				double magnitude = r->out[20 * n + 3] / 255.0;
@@ -18736,13 +18736,13 @@ H3_ALIGN static void request_done(void *context, struct h3_page_request *r)
 /* ---------- private code: gathering */
 
 /* a request added (grown as need be); NULL if out of memory */
-H3_ALIGN static struct h3_page_request *request_add(struct h3_page_request **requests, long *count, long *capacity)
+H3_ALIGN static struct h3_page_request *request_add(struct h3_page_request **requests, int32_t *count, int32_t *capacity)
 {
 	struct h3_page_request *r;
 
 	if (*count >= *capacity)
 	{
-		long grown_capacity = *capacity ? *capacity * 2 : 256;
+		int32_t grown_capacity = *capacity ? *capacity * 2 : 256;
 		struct h3_page_request *grown = realloc(*requests, grown_capacity * sizeof(**requests));
 
 		if (!grown)
@@ -18775,13 +18775,13 @@ H3_ALIGN static struct collision_bsp const *key_collision(struct build const *bu
 /* a scenario object kept as a prop: not a game type's marker (a spawn
 point, a goal, a hill, a zone: Halo 3 draws them in Forge only), nor a
 Forge stand-in of a triangle or two */
-H3_ALIGN static boolean prop_wanted(struct build *build, long object_tag, long model)
+H3_ALIGN static boolean prop_wanted(struct build *build, int32_t object_tag, int32_t model)
 {
 	static char const *const markers[] = { "spawn", "_zone", "_area", "_static", "destination" };
 	char const *name = tag_short_name(h3_cache_tag_name(build->cache, object_tag));
 	struct h3_cache_tag t;
-	long mesh_count, m, indices = 0;
-	unsigned long meshes;
+	int32_t mesh_count, m, indices = 0;
+	uint32_t meshes;
 	unsigned k;
 
 	for (k = 0; k < sizeof(markers) / sizeof(markers[0]); k++)
@@ -18801,8 +18801,8 @@ H3_ALIGN static boolean prop_wanted(struct build *build, long object_tag, long m
 	}
 	for (m = 0; m < mesh_count; m++)
 	{
-		long part_count, n;
-		unsigned long parts;
+		int32_t part_count, n;
+		uint32_t parts;
 
 		if (!h3_cache_block(build->cache, meshes + H3_MESH_SIZE * m, H3_PART_SIZE, &part_count, &parts))
 			continue;
@@ -18827,14 +18827,14 @@ dominant axis's: the line where the turned plane meets the turned one,
 the dropped axis solved from the plane's equation, made unit). A 2D node
 two references share is laid on the first's (counted). FALSE: not turned
 (a mirror) */
-H3_ALIGN static boolean collision_turn(struct collision_bsp *bsp, float const T[3][3], float const offset[3], long *shared)
+H3_ALIGN static boolean collision_turn(struct collision_bsp *bsp, float const T[3][3], float const offset[3], int32_t *shared)
 {
 	static short const mappings[3][2][2] = { { { 2, 1 }, { 1, 2 } }, { { 0, 2 }, { 2, 0 } }, { { 1, 0 }, { 0, 1 } } };
 	float det = T[0][0] * (T[1][1] * T[2][2] - T[1][2] * T[2][1]) - T[0][1] * (T[1][0] * T[2][2] - T[1][2] * T[2][0]) +
 		T[0][2] * (T[1][0] * T[2][1] - T[1][1] * T[2][0]);
 	float *old_planes;
 	unsigned char *done;
-	long i;
+	int32_t i;
 	int k, j;
 
 	if (det < 0.5f || det > 1.5f)
@@ -18878,7 +18878,7 @@ H3_ALIGN static boolean collision_turn(struct collision_bsp *bsp, float const T[
 		unsigned char const *reference = bsp->arrays[3] + 4 * i;
 		unsigned short designator = (unsigned short)read16(reference);
 		unsigned short root = (unsigned short)read16(reference + 2);
-		long plane_index = designator & 0x7FFF;
+		int32_t plane_index = designator & 0x7FFF;
 		float const *n0;
 		float n1[3], d1;
 		int axis0, sign0, axis1, sign1;
@@ -18955,12 +18955,12 @@ static boolean prop_collision_turned_wanted;
 default pose) - HALO_H3_MACHINE_TURNED=0: not, as before; HALO_H3_PROP_COLLISION_LOG=1: every prop's BSPs logged */
 static __thread boolean prop_collision_machine;
 
-H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *prop, unsigned long base, boolean turned,
-	float const turn[3][3], float const offset[3], long surfaces, struct collision_bsp *out);
+H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *prop, uint32_t base, boolean turned,
+	float const turn[3][3], float const offset[3], int32_t surfaces, struct collision_bsp *out);
 
 /* a render model node's default place: its turn (rows forward,
 left, up) and the offset that takes the node's space to the model's */
-H3_ALIGN static boolean node_place(struct h3_cache *cache, unsigned long nodes, short node, float turn[3][3], float offset[3], boolean *turned)
+H3_ALIGN static boolean node_place(struct h3_cache *cache, uint32_t nodes, short node, float turn[3][3], float offset[3], boolean *turned)
 {
 	unsigned char const *n = h3_cache_at(cache, nodes + 0x60 * node, 0x60);
 	float f[3], l[3], u[3], q[3];
@@ -18990,10 +18990,10 @@ H3_ALIGN static boolean node_place(struct h3_cache *cache, unsigned long nodes, 
 
 /* an object's collision materials' types: a collision model's materials (0x14, 4 each: the name) are named in its model's
 (hlmt's 0x7C, 0x14 each: the name, its global material's name at 0xC and index at 0x10), and that is what a hit on it reads */
-H3_ALIGN static void prop_collision_types(struct h3_cache *cache, struct prop *prop, unsigned long collision, unsigned long hlmt)
+H3_ALIGN static void prop_collision_types(struct h3_cache *cache, struct prop *prop, uint32_t collision, uint32_t hlmt)
 {
-	long count, named, i, k;
-	unsigned long materials, names;
+	int32_t count, named, i, k;
+	uint32_t materials, names;
 
 	prop->collision_type_count = 0;
 	if (getenv("HALO_H3_NO_SURFACE_MATERIALS") || !h3_cache_block(cache, collision + 0x14, 4, &count, &materials) ||
@@ -19003,12 +19003,12 @@ H3_ALIGN static void prop_collision_types(struct h3_cache *cache, struct prop *p
 	}
 	for (i = 0; i < count && i < H3_OBJECT_COLLISION_MATERIALS; i++)
 	{
-		unsigned long name = h3_cache_read32(cache, materials + 4 * (unsigned long)i);
+		uint32_t name = h3_cache_read32(cache, materials + 4 * (uint32_t)i);
 
 		prop->collision_types[i] = NONE;
 		for (k = 0; k < named; k++)
 		{
-			unsigned long at = names + 0x14 * (unsigned long)k;
+			uint32_t at = names + 0x14 * (uint32_t)k;
 
 			if (h3_cache_read32(cache, at) == name)
 			{
@@ -19019,7 +19019,7 @@ H3_ALIGN static void prop_collision_types(struct h3_cache *cache, struct prop *p
 					material = global_material_name(cache, index);
 				prop->collision_types[i] = (signed char)h2_effects_surface_material(material);
 				if (getenv("HALO_H3_MATERIAL_LOG"))
-					platform_log("h3 level: %s: collision material %ld (%s): global material %d %s, type %d", prop->name, i,
+					platform_log("h3 level: %s: collision material %d (%s): global material %d %s, type %d", prop->name, i,
 						h3_cache_string(cache, name), (int)index, material ? material : "(none)", (int)prop->collision_types[i]);
 				break;
 			}
@@ -19028,13 +19028,13 @@ H3_ALIGN static void prop_collision_types(struct h3_cache *cache, struct prop *p
 	prop->collision_type_count = i;
 }
 
-H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, unsigned long hlmt, long model)
+H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, uint32_t hlmt, int32_t model)
 {
-	long collision_tag = h3_cache_reference(build->cache, hlmt + 0x10);
+	int32_t collision_tag = h3_cache_reference(build->cache, hlmt + 0x10);
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag c, m;
-	long region_count, r, node_count = 0, best_surfaces = 0, considered = 0;
-	unsigned long regions, nodes = 0, best = 0;
+	int32_t region_count, r, node_count = 0, best_surfaces = 0, considered = 0;
+	uint32_t regions, nodes = 0, best = 0;
 	float best_offset[3] = { 0.0f, 0.0f, 0.0f }, best_turn[3][3];
 	boolean best_turned = FALSE;
 	int k;
@@ -19046,8 +19046,8 @@ H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, unsi
 		h3_cache_block(cache, m.address + H3_MODE_NODES, 0x60, &node_count, &nodes);
 	for (r = 0; r < region_count; r++)
 	{
-		long permutation_count, bsp_count, b;
-		unsigned long permutations, bsps;
+		int32_t permutation_count, bsp_count, b;
+		uint32_t permutations, bsps;
 
 		if (!h3_cache_block(cache, regions + 0x10 * r + 4, 0x28, &permutation_count, &permutations) || permutation_count < 1 ||
 			!h3_cache_block(cache, permutations + 4, 0x64, &bsp_count, &bsps))
@@ -19056,9 +19056,9 @@ H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, unsi
 		}
 		for (b = 0; b < bsp_count; b++)
 		{
-			unsigned long base = bsps + 0x64 * b;
+			uint32_t base = bsps + 0x64 * b;
 			short node = h3_cache_read16(cache, base);
-			long surfaces = (long)h3_cache_read32(cache, base + 4 + 12 * 5);
+			int32_t surfaces = (int32_t)h3_cache_read32(cache, base + 4 + 12 * 5);
 			float offset[3] = { 0.0f, 0.0f, 0.0f }, turn[3][3] = { { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } };
 			boolean turned = FALSE;
 
@@ -19066,7 +19066,7 @@ H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, unsi
 			if (node >= 0 && node < node_count && !node_place(cache, nodes, node, turn, offset, &turned))
 				continue;
 			if (getenv("HALO_H3_PROP_COLLISION_LOG") && atoi(getenv("HALO_H3_PROP_COLLISION_LOG")))
-				platform_log("h3 level: %s%s: collision region %ld BSP %ld: node %d, %ld surfaces, turned %d", prop->name,
+				platform_log("h3 level: %s%s: collision region %d BSP %d: node %d, %d surfaces, turned %d", prop->name,
 					prop_collision_machine ? " (machine)" : "", r, b, (int)node, surfaces, (int)turned);
 			if (turned && prop_collision_machine && !prop_collision_turned_wanted && surfaces > best_surfaces &&
 				!(getenv("HALO_H3_MACHINE_TURNED") && !atoi(getenv("HALO_H3_MACHINE_TURNED"))))
@@ -19079,7 +19079,7 @@ H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, unsi
 				continue;
 			}
 			if (prop_collision_turned_wanted && getenv("HALO_H3_GIANT_LOG"))
-				platform_log("h3 level: %s: collision region %ld BSP %ld: node %d, %ld surfaces, turned %d (f %.2f %.2f %.2f l %.2f %.2f %.2f u %.2f %.2f %.2f)",
+				platform_log("h3 level: %s: collision region %d BSP %d: node %d, %d surfaces, turned %d (f %.2f %.2f %.2f l %.2f %.2f %.2f u %.2f %.2f %.2f)",
 					prop->name, r, b, (int)node, surfaces, (int)turned, turn[0][0], turn[0][1], turn[0][2], turn[1][0], turn[1][1], turn[1][2],
 					turn[2][0], turn[2][1], turn[2][2]);
 			if ((turned && !prop_collision_turned_wanted) || surfaces <= best_surfaces)
@@ -19093,7 +19093,7 @@ H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, unsi
 	}
 	prop->collision_bsps_left_out = considered - (best ? 1 : 0);
 	if (getenv("HALO_H3_PROP_COLLISION_LOG") && atoi(getenv("HALO_H3_PROP_COLLISION_LOG")))
-		platform_log("h3 level: %s%s: collision of %ld BSPs: %s (%ld surfaces%s)", prop->name, prop_collision_machine ? " (machine)" : "", considered,
+		platform_log("h3 level: %s%s: collision of %d BSPs: %s (%d surfaces%s)", prop->name, prop_collision_machine ? " (machine)" : "", considered,
 			best ? "one taken" : "none taken", best_surfaces, best_turned ? ", its node turned" : "");
 	if (!best || !prop_collision_read(build, prop, best, best_turned, (float const (*)[3])best_turn, best_offset, best_surfaces, &prop->collision))
 		return;
@@ -19107,8 +19107,8 @@ H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, unsi
 	{
 		for (r = 0; r < region_count; r++)
 		{
-			long permutation_count, bsp_count, b;
-			unsigned long permutations, bsps;
+			int32_t permutation_count, bsp_count, b;
+			uint32_t permutations, bsps;
 
 			if (!h3_cache_block(cache, regions + 0x10 * r + 4, 0x28, &permutation_count, &permutations) || permutation_count < 1 ||
 				!h3_cache_block(cache, permutations + 4, 0x64, &bsp_count, &bsps))
@@ -19117,9 +19117,9 @@ H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, unsi
 			}
 			for (b = 0; b < bsp_count; b++)
 			{
-				unsigned long base = bsps + 0x64 * b;
+				uint32_t base = bsps + 0x64 * b;
 				short node = h3_cache_read16(cache, base);
-				long surfaces = (long)h3_cache_read32(cache, base + 4 + 12 * 5);
+				int32_t surfaces = (int32_t)h3_cache_read32(cache, base + 4 + 12 * 5);
 				float offset[3] = { 0.0f, 0.0f, 0.0f }, turn[3][3] = { { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } };
 				boolean turned = FALSE;
 				struct collision_bsp *grown;
@@ -19138,15 +19138,15 @@ H3_ALIGN static void prop_collision(struct build *build, struct prop *prop, unsi
 				}
 			}
 		}
-		platform_log("h3 level: %s: %ld more collision BSPs (%s) at their nodes' default places", prop->name, prop->more_collision_count,
+		platform_log("h3 level: %s: %d more collision BSPs (%s) at their nodes' default places", prop->name, prop->more_collision_count,
 			prop_collision_machine ? "a machine's other parts" : "legs, turret");
 	}
 }
 
 /* one collision BSP of a prop's model read into out, put in the
 model's space by its node's default place (turn and offset); FALSE none */
-H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *prop, unsigned long base, boolean turned,
-	float const turn[3][3], float const offset[3], long surfaces, struct collision_bsp *out)
+H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *prop, uint32_t base, boolean turned,
+	float const turn[3][3], float const offset[3], int32_t surfaces, struct collision_bsp *out)
 {
 	static short const mappings[3][2][2] = { { { 2, 1 }, { 1, 2 } }, { { 0, 2 }, { 2, 0 } }, { { 1, 0 }, { 0, 1 } } };
 	struct h3_cache *cache = build->cache;
@@ -19155,8 +19155,8 @@ H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *pr
 	memset(out, 0, sizeof(*out));
 	for (k = 0; k < 8; k++)
 	{
-		long count;
-		unsigned long elements;
+		int32_t count;
+		uint32_t elements;
 		void const *data;
 
 		if (!h3_cache_block(cache, base + 4 + 12 * k, h3_collision_sizes[k], &count, &elements))
@@ -19165,12 +19165,12 @@ H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *pr
 		at most, and the Scarab's hull's arrays are more) */
 		data = NULL;
 		out->counts[k] = count;
-		out->arrays[k] = count ? malloc((unsigned long)count * h3_collision_sizes[k]) : NULL;
+		out->arrays[k] = count ? malloc((uint32_t)count * h3_collision_sizes[k]) : NULL;
 		if (count && (!out->arrays[k] ||
-			!h3_cache_read(cache, elements, (unsigned long)count * h3_collision_sizes[k], out->arrays[k])))
+			!h3_cache_read(cache, elements, (uint32_t)count * h3_collision_sizes[k], out->arrays[k])))
 		{
 			if (prop_collision_turned_wanted)
-				platform_log("h3 level: %s: its collision BSP's array %d (%ld of %lu bytes) cannot be read", prop->name, k, count,
+				platform_log("h3 level: %s: its collision BSP's array %d (%d of %u bytes) cannot be read", prop->name, k, count,
 					h3_collision_sizes[k]);
 			collision_free(out);
 			return FALSE;
@@ -19179,7 +19179,7 @@ H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *pr
 	}
 	if (turned)
 	{
-		long shared = 0;
+		int32_t shared = 0;
 
 		if (!collision_turn(out, (float const (*)[3])turn, offset, &shared))
 		{
@@ -19187,14 +19187,14 @@ H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *pr
 			collision_free(out);
 			return FALSE;
 		}
-		platform_log("h3 level: %s: a collision BSP (%ld surfaces) is on a turned node: turned into the model's space (%ld 2D nodes shared)",
+		platform_log("h3 level: %s: a collision BSP (%d surfaces) is on a turned node: turned into the model's space (%d 2D nodes shared)",
 			prop->name, surfaces, shared);
 	}
 	else if (offset[0] != 0.0f || offset[1] != 0.0f || offset[2] != 0.0f)
 	{
 		struct collision_bsp *bsp = out;
 		unsigned char *done = calloc(bsp->counts[4] + 1, 1);
-		long i;
+		int32_t i;
 
 		for (i = 0; i < bsp->counts[1]; i++)
 		{
@@ -19259,8 +19259,8 @@ H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *pr
 	if (getenv("HALO_H3_PROP_COLLISION_LOG") && atoi(getenv("HALO_H3_PROP_COLLISION_LOG")) && out->counts[7])
 	{
 		float low[3] = { 1e30f, 1e30f, 1e30f }, high[3] = { -1e30f, -1e30f, -1e30f };
-		unsigned long vs = out->large ? 20 : 16;
-		long v;
+		uint32_t vs = out->large ? 20 : 16;
+		int32_t v;
 
 		for (v = 0; v < out->counts[7]; v++)
 			for (k = 0; k < 3; k++)
@@ -19270,7 +19270,7 @@ H3_ALIGN static boolean prop_collision_read(struct build *build, struct prop *pr
 				low[k] = x < low[k] ? x : low[k];
 				high[k] = x > high[k] ? x : high[k];
 			}
-		platform_log("h3 level: %s: a collision BSP of %ld surfaces%s: box %.2f %.2f %.2f .. %.2f %.2f %.2f", prop->name, surfaces,
+		platform_log("h3 level: %s: a collision BSP of %d surfaces%s: box %.2f %.2f %.2f .. %.2f %.2f %.2f", prop->name, surfaces,
 			turned ? " (turned node)" : "", low[0], low[1], low[2], high[0], high[1], high[2]);
 	}
 	return TRUE;
@@ -19299,10 +19299,10 @@ H3_ALIGN static short prop_character_variant(struct build *build, struct prop co
 /* (for the Covenant crates' textures, which looked off) the object whose model's materials are being asked: its tag, for
 h3_obj8.inc's change colour materials (h3o8_change_read: the object's own change colours where the material names none) */
 
-H3_ALIGN static void prop_shaders_ask(struct build *build, long model)
+H3_ALIGN static void prop_shaders_ask(struct build *build, int32_t model)
 {
-	long material_count, k;
-	unsigned long materials;
+	int32_t material_count, k;
+	uint32_t materials;
 	struct h3_cache_tag r;
 
 	/* (the prop made last is the one asking: every caller makes its prop, then asks) */
@@ -19316,7 +19316,7 @@ H3_ALIGN static void prop_shaders_ask(struct build *build, long model)
 		/* (the main menu's flag: its cloth's shader with them - prop_model makes the banner) */
 		if (build->menu_level && h3_cache_tag_name(build->cache, model) && !strcmp(h3_cache_tag_name(build->cache, model), "objects\\weapons\\multiplayer\\flag\\flag"))
 		{
-			long cloth = h3_cache_find_tag(build->cache, 'clwd', "objects\\weapons\\multiplayer\\flag\\flag");
+			int32_t cloth = h3_cache_find_tag(build->cache, 'clwd', "objects\\weapons\\multiplayer\\flag\\flag");
 
 			if (cloth != NONE && h3_cache_tag_get(build->cache, cloth, &r))
 				shader_index(build, h3_cache_reference(build->cache, r.address + 0xC));
@@ -19336,9 +19336,9 @@ models' shaders asked for and their collision read */
 /* (h3 campaign) an object slot's tag name when it holds a dropship's kind
 (props_find): "h3\\dropships\\<its vehicle palette index>", which
 h3_campaign.c finds it by in the level and each part made */
-H3_ALIGN static boolean slot_dropship_name(struct build const *build, long slot, unsigned long *group, char *text, size_t size)
+H3_ALIGN static boolean slot_dropship_name(struct build const *build, int32_t slot, uint32_t *group, char *text, size_t size)
 {
-	long key;
+	int32_t key;
 
 	if (slot < 0 || slot >= build->slot_count || (key = build->slot_key[slot]) < 0 || key >= build->key_count ||
 		build->keys[key].prop == NONE || !build->props[build->keys[key].prop].dropship_palette)
@@ -19418,23 +19418,23 @@ static struct { char const *weapon, *holder, *marker; } const menu_held[] =
 	{ "custom_pr_02", "custom_elite_01", "left_hand_elite" },
 };
 
-H3_ALIGN static void pose_key(char const *name, char *out, unsigned long size)
+H3_ALIGN static void pose_key(char const *name, char *out, uint32_t size)
 {
-	unsigned long k;
+	uint32_t k;
 
 	for (k = 0; name && name[k] && k + 1 < size; k++)
 		out[k] = name[k] == '_' ? ' ' : (char)(name[k] >= 'A' && name[k] <= 'Z' ? name[k] + 32 : name[k]);
 	out[k] = 0;
 }
 
-H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, long model)
+H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, int32_t model)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
 	struct h2_graph_source source;
 	struct h3_animation_source *opened = NULL;
-	long node_count = 0, graph_node_count = 0, animation_count = 0, jmad, i, n, entry = NONE;
-	unsigned long nodes = 0, graph_nodes = 0, animations = 0, group_tag, address;
+	int32_t node_count = 0, graph_node_count = 0, animation_count = 0, jmad, i, n, entry = NONE;
+	uint32_t nodes = 0, graph_nodes = 0, animations = 0, group_tag, address;
 	struct h2_animation_pose *poses = NULL, *rest = NULL, *posed = NULL;
 	unsigned char *sets = NULL;
 	char (*keys)[40] = NULL, why[160];
@@ -19455,7 +19455,7 @@ H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, long mode
 		!h3_cache_block(cache, t.address + H3_MODE_NODES, 0x60, &node_count, &nodes) || node_count < 1 || node_count > 255 ||
 		!(opened = h3_animation_source_open(cache, jmad, &source, why, sizeof(why))))
 	{
-		platform_log("h3 level: %s: not posed (graph %ld, %ld nodes): %s", prop->name, jmad, node_count, why);
+		platform_log("h3 level: %s: not posed (graph %d, %d nodes): %s", prop->name, jmad, node_count, why);
 		return;
 	}
 	if (!source.tag_get(source.context, jmad, &group_tag, &address) ||
@@ -19467,9 +19467,9 @@ H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, long mode
 	}
 	for (i = 0; i < animation_count && entry == NONE; i++)
 	{
-		unsigned char const *e = source.at(source.context, animations + source.layout->animation_size * (unsigned long)i, source.layout->animation_size);
+		unsigned char const *e = source.at(source.context, animations + source.layout->animation_size * (uint32_t)i, source.layout->animation_size);
 		char text[64] = "";
-		unsigned long id = 0;
+		uint32_t id = 0;
 
 		if (!e)
 			continue;
@@ -19486,13 +19486,13 @@ H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, long mode
 	if (entry == NONE || frames < 1 || frames > 4096 || !rest || !posed || !keys || !sets ||
 		!(poses = calloc((size_t)frames * (size_t)graph_node_count, sizeof(*poses))))
 	{
-		platform_log("h3 level: %s: not posed: %s not in %s (%ld animations)", prop->name, menu_poses[w].animation, menu_poses[w].graph, animation_count);
+		platform_log("h3 level: %s: not posed: %s not in %s (%d animations)", prop->name, menu_poses[w].animation, menu_poses[w].graph, animation_count);
 		goto done;
 	}
 	/* the model's nodes' default places (their own, by their parents) */
 	for (n = 0; n < node_count; n++)
 	{
-		unsigned char const *node = h3_cache_at(cache, nodes + 0x60 * (unsigned long)n, 0x60);
+		unsigned char const *node = h3_cache_at(cache, nodes + 0x60 * (uint32_t)n, 0x60);
 		int c;
 
 		rest[n].rotation[3] = 1.0f;
@@ -19509,16 +19509,16 @@ H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, long mode
 	/* the graph's nodes at rest as the model's of their names, then the animation over them */
 	{
 		short *model_of = calloc((size_t)graph_node_count, sizeof(short));
-		long f;
+		int32_t f;
 		struct h2_animation_data d;
 
 		if (!model_of)
 			goto done;
 		for (i = 0; i < graph_node_count; i++)
 		{
-			unsigned char const *c = source.at(source.context, graph_nodes + source.layout->node_size * (unsigned long)i, source.layout->node_size);
+			unsigned char const *c = source.at(source.context, graph_nodes + source.layout->node_size * (uint32_t)i, source.layout->node_size);
 			char text[64] = "", key[40];
-			unsigned long id = 0;
+			uint32_t id = 0;
 
 			model_of[i] = NONE;
 			poses[i].rotation[3] = 1.0f;
@@ -19538,7 +19538,7 @@ H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, long mode
 			for (f = 1; f < frames; f++)
 				poses[f * graph_node_count + i] = poses[i];
 		}
-		if (!source.animation_data(source.context, animations + source.layout->animation_size * (unsigned long)entry, &d) || !d.bytes ||
+		if (!source.animation_data(source.context, animations + source.layout->animation_size * (uint32_t)entry, &d) || !d.bytes ||
 			!h2_animation_blocks_decode(poses, sets, (short)graph_node_count, frames, d.bytes, d.static_size, d.animated_size, d.static_flags,
 				d.animated_flags))
 		{
@@ -19551,7 +19551,7 @@ H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, long mode
 			if (model_of[i] != NONE)
 				posed[model_of[i]] = poses[i], f++;
 		}
-		platform_log("h3 level: %s posed in %s (%d frames; %ld of its %ld nodes are the graph's)", prop->name, menu_poses[w].animation, (int)frames,
+		platform_log("h3 level: %s posed in %s (%d frames; %d of its %d nodes are the graph's)", prop->name, menu_poses[w].animation, (int)frames,
 			f, node_count);
 		model_of_kept = model_of;
 	}
@@ -19582,11 +19582,11 @@ H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, long mode
 			memcpy(posed, rest_local, (size_t)node_count * sizeof(*posed));
 			for (i = 0; i < graph_node_count; i++)
 				if (model_of_kept[i] != NONE)
-					posed[model_of_kept[i]] = poses[(long)frame * graph_node_count + i];
+					posed[model_of_kept[i]] = poses[(int32_t)frame * graph_node_count + i];
 		}
 		for (n = 0; n < node_count; n++)
 		{
-			unsigned char const *node = h3_cache_at(cache, nodes + 0x60 * (unsigned long)n, 0x60);
+			unsigned char const *node = h3_cache_at(cache, nodes + 0x60 * (uint32_t)n, 0x60);
 			short parent = node ? read16(node + 4) : NONE;
 			struct h2_animation_pose world = all[n];
 			int c;
@@ -19609,7 +19609,7 @@ H3_ALIGN static void prop_pose(struct build *build, struct prop *prop, long mode
 			if (frame >= 0)
 			{
 				float inverse[4] = { -rest[n].rotation[0], -rest[n].rotation[1], -rest[n].rotation[2], rest[n].rotation[3] }, turned[3];
-				float *skin = prop->skin_frames[(long)frame * node_count + n], *place = prop->posed_frames[(long)frame * node_count + n];
+				float *skin = prop->skin_frames[(int32_t)frame * node_count + n], *place = prop->posed_frames[(int32_t)frame * node_count + n];
 
 				pose_product(posed[n].rotation, inverse, skin + 3);
 				pose_turn(skin + 3, rest[n].translation, turned);
@@ -19663,7 +19663,7 @@ HALO_H3_PROP_LOG=1: each animation's name and frames in the log. */
 
 H3_ALIGN static short prop_compress_component(float v)
 {
-	long x = (long)floorf(v * 32767.0f + 0.5f);
+	int32_t x = (int32_t)floorf(v * 32767.0f + 0.5f);
 
 	return (short)(x > 32767 ? 32767 : x < -32767 ? -32767 : x);
 }
@@ -19672,7 +19672,7 @@ H3_ALIGN static short prop_compress_component(float v)
 the shield effect's "pop" event's (0.5 s) - quickly at first, settling (ease out) */
 enum { PROP_DOME_GROWTH_FRAMES = 15, PROP_DOME_COLLAPSE_FRAMES = 10 };
 
-H3_ALIGN static float prop_dome_growth(long frame)
+H3_ALIGN static float prop_dome_growth(int32_t frame)
 {
 	float t = (float)frame / (float)PROP_DOME_GROWTH_FRAMES, u;
 
@@ -19684,24 +19684,24 @@ H3_ALIGN static float prop_dome_growth(long frame)
 
 /* a render model's region's meshes by the region's name (its permutations' meshes,
 the first's to the last's): FALSE if it has none */
-H3_ALIGN static boolean prop_region_meshes(struct h3_cache *cache, long model, char const *name, short *first, short *count)
+H3_ALIGN static boolean prop_region_meshes(struct h3_cache *cache, int32_t model, char const *name, short *first, short *count)
 {
 	struct h3_cache_tag t;
-	long region_count = 0, r, permutation_count = 0, j;
-	unsigned long regions = 0, permutations = 0;
+	int32_t region_count = 0, r, permutation_count = 0, j;
+	uint32_t regions = 0, permutations = 0;
 	short low = 0x7FFF, high = -1;
 
 	if (!h3_cache_tag_get(cache, model, &t) || !h3_cache_block(cache, t.address + 0xC, 0x10, &region_count, &regions))
 		return FALSE;
 	for (r = 0; r < region_count; r++)
 	{
-		char const *text = h3_cache_string(cache, h3_cache_read32(cache, regions + 0x10 * (unsigned long)r));
+		char const *text = h3_cache_string(cache, h3_cache_read32(cache, regions + 0x10 * (uint32_t)r));
 
-		if (!text || strcmp(text, name) || !h3_cache_block(cache, regions + 0x10 * (unsigned long)r + 4, 0x18, &permutation_count, &permutations))
+		if (!text || strcmp(text, name) || !h3_cache_block(cache, regions + 0x10 * (uint32_t)r + 4, 0x18, &permutation_count, &permutations))
 			continue;
 		for (j = 0; j < permutation_count; j++)
 		{
-			unsigned char const *pm = h3_cache_at(cache, permutations + 0x18 * (unsigned long)j, 0x18);
+			unsigned char const *pm = h3_cache_at(cache, permutations + 0x18 * (uint32_t)j, 0x18);
 			short mesh = pm ? read16(pm + 4) : -1, n = pm ? read16(pm + 6) : 0;
 
 			if (mesh < 0 || n < 1)
@@ -19721,11 +19721,11 @@ H3_ALIGN static boolean prop_region_meshes(struct h3_cache *cache, long model, c
 frames - each node's pose in each frame, in the model's nodes' order - made the entry, the
 frames and the defaults; FALSE if out of memory */
 H3_ALIGN static boolean prop_animation_write(struct prop_animation *a, struct prop_nodes const *p, char const *prop_name,
-	char const *text, struct h2_animation_pose const *model_poses, struct h2_animation_pose const *rest, long node_count, long frames)
+	char const *text, struct h2_animation_pose const *model_poses, struct h2_animation_pose const *rest, int32_t node_count, int32_t frames)
 {
 	unsigned long long flags[3] = { 0, 0, 0 };
 	unsigned frame_size = 0, defaults_size = 0;
-	long f, n;
+	int32_t f, n;
 	unsigned char *o;
 
 	/* (what moves: a part differing from the rest in some frame) */
@@ -19753,7 +19753,7 @@ H3_ALIGN static boolean prop_animation_write(struct prop_animation *a, struct pr
 		defaults_size += (flags[1] >> n & 1) ? 0 : 12;
 		defaults_size += (flags[2] >> n & 1) ? 0 : 4;
 	}
-	a->frames_size = (unsigned long)frame_size * (unsigned long)frames;
+	a->frames_size = (uint32_t)frame_size * (uint32_t)frames;
 	a->defaults_size = defaults_size;
 	a->frames = malloc(a->frames_size + 1);
 	a->defaults = malloc(a->defaults_size + 1);
@@ -19834,8 +19834,8 @@ H3_ALIGN static boolean prop_animation_write(struct prop_animation *a, struct pr
 	writef(o + 0x44, 1.0f);
 	for (n = 0; n < 3; n++)
 	{
-		write32(o + 0x5C + 0x10 * n, (unsigned long)flags[n == 0 ? 1 : n == 1 ? 0 : 2]);
-		write32(o + 0x60 + 0x10 * n, (unsigned long)(flags[n == 0 ? 1 : n == 1 ? 0 : 2] >> 32));
+		write32(o + 0x5C + 0x10 * n, (uint32_t)flags[n == 0 ? 1 : n == 1 ? 0 : 2]);
+		write32(o + 0x60 + 0x10 * n, (uint32_t)(flags[n == 0 ? 1 : n == 1 ? 0 : 2] >> 32));
 	}
 	if (getenv("HALO_H3_PROP_LOG"))
 	{
@@ -19852,15 +19852,15 @@ H3_ALIGN static boolean prop_animation_write(struct prop_animation *a, struct pr
 	return TRUE;
 }
 
-H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, long model)
+H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, int32_t model)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
 	struct h2_graph_source source;
 	struct h3_animation_source *opened = NULL;
 	struct prop_nodes *p = NULL;
-	long node_count = 0, graph_node_count = 0, animation_count = 0, jmad = NONE, i, n;
-	unsigned long nodes = 0, graph_nodes = 0, animations = 0, group_tag, address;
+	int32_t node_count = 0, graph_node_count = 0, animation_count = 0, jmad = NONE, i, n;
+	uint32_t nodes = 0, graph_nodes = 0, animations = 0, group_tag, address;
 	struct h2_animation_pose rest[PROP_NODES_MOST], *poses = NULL;
 	short *model_of = NULL;
 	unsigned char *sets = NULL;
@@ -19882,7 +19882,7 @@ H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, long m
 		!h3_cache_block(cache, t.address + H3_MODE_NODES, 0x60, &node_count, &nodes) || node_count < 2 || node_count > PROP_NODES_MOST)
 	{
 		if (getenv("HALO_H3_PROP_LOG"))
-			platform_log("h3 level: %s: not animated (graph %ld, %ld nodes)", prop->name, jmad, node_count);
+			platform_log("h3 level: %s: not animated (graph %d, %d nodes)", prop->name, jmad, node_count);
 		return;
 	}
 	if (!(opened = h3_animation_source_open(cache, jmad, &source, why, sizeof(why))))
@@ -19907,7 +19907,7 @@ H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, long m
 	/* the model's nodes */
 	for (n = 0; n < node_count; n++)
 	{
-		unsigned char const *node = h3_cache_at(cache, nodes + 0x60 * (unsigned long)n, 0x60);
+		unsigned char const *node = h3_cache_at(cache, nodes + 0x60 * (uint32_t)n, 0x60);
 		unsigned char *o = p->model_nodes[n], *g = p->graph_nodes[n];
 		char const *name;
 		short links[3];
@@ -19921,7 +19921,7 @@ H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, long m
 		pose_key(name, keys[n], sizeof(keys[n]));
 		/* (parent, first child, next sibling: Halo 3's 4, 6, 8; this engine's next sibling 0x20,
 		first child 0x22, parent 0x24, the model's and the graph's) */
-		node = h3_cache_at(cache, nodes + 0x60 * (unsigned long)n, 0x60);
+		node = h3_cache_at(cache, nodes + 0x60 * (uint32_t)n, 0x60);
 		if (!node)
 			goto done;
 		for (c = 0; c < 3; c++)
@@ -19991,9 +19991,9 @@ H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, long m
 	}
 	for (i = 0; i < graph_node_count; i++)
 	{
-		unsigned char const *e = source.at(source.context, graph_nodes + source.layout->node_size * (unsigned long)i, source.layout->node_size);
+		unsigned char const *e = source.at(source.context, graph_nodes + source.layout->node_size * (uint32_t)i, source.layout->node_size);
 		char text[64] = "", key[40];
-		unsigned long id = 0;
+		uint32_t id = 0;
 
 		model_of[i] = NONE;
 		if (!e)
@@ -20008,13 +20008,13 @@ H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, long m
 	/* each animation */
 	for (i = 0; i < animation_count && p->animation_count < PROP_ANIMATIONS_MOST; i++)
 	{
-		unsigned char const *e = source.at(source.context, animations + source.layout->animation_size * (unsigned long)i, source.layout->animation_size);
+		unsigned char const *e = source.at(source.context, animations + source.layout->animation_size * (uint32_t)i, source.layout->animation_size);
 		struct prop_animation *a = &p->animations[p->animation_count];
 		struct h2_animation_data d;
 		char text[64] = "";
-		unsigned long id = 0;
+		uint32_t id = 0;
 		short frames = 0;
-		long f;
+		int32_t f;
 
 		if (!e)
 			continue;
@@ -20038,8 +20038,8 @@ H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, long m
 				poses[f * graph_node_count + n] = at_rest;
 		}
 		memset(sets, 0, (size_t)graph_node_count + 1);
-		e = source.at(source.context, animations + source.layout->animation_size * (unsigned long)i, source.layout->animation_size);
-		if (!e || !source.animation_data(source.context, animations + source.layout->animation_size * (unsigned long)i, &d) || !d.bytes ||
+		e = source.at(source.context, animations + source.layout->animation_size * (uint32_t)i, source.layout->animation_size);
+		if (!e || !source.animation_data(source.context, animations + source.layout->animation_size * (uint32_t)i, &d) || !d.bytes ||
 			!h2_animation_blocks_decode(poses, sets, (short)graph_node_count, frames, d.bytes, d.static_size, d.animated_size, d.static_flags,
 				d.animated_flags))
 		{
@@ -20086,7 +20086,7 @@ H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, long m
 	time) */
 	if (p->dome != NONE && held_set && p->animation_count < PROP_ANIMATIONS_MOST)
 	{
-		long frames = PROP_DOME_COLLAPSE_FRAMES, f;
+		int32_t frames = PROP_DOME_COLLAPSE_FRAMES, f;
 		struct h2_animation_pose *model_poses = calloc((size_t)frames * (size_t)node_count, sizeof(*model_poses));
 
 		if (model_poses)
@@ -20105,13 +20105,13 @@ H3_ALIGN static void prop_animate(struct build *build, struct prop *prop, long m
 				p->animation_count++;
 				animation_count++;
 				if (used < (int)sizeof(list) - 1)
-					used += snprintf(list + used, sizeof(list) - (size_t)used, ", any:collapse (%ld, made)", frames);
+					used += snprintf(list + used, sizeof(list) - (size_t)used, ", any:collapse (%d, made)", frames);
 			}
 			free(model_poses);
 		}
 	}
 	if (getenv("HALO_H3_PROP_LOG") || p->animation_count)
-		platform_log("h3 level: %s: %ld nodes, %d of %ld animations made (%s)", prop->name, node_count, (int)p->animation_count,
+		platform_log("h3 level: %s: %d nodes, %d of %d animations made (%s)", prop->name, node_count, (int)p->animation_count,
 			animation_count, list);
 	if (p->animation_count)
 	{
@@ -20141,17 +20141,17 @@ it through the idle, h3_menu_characters.c) */
 static int prop_marker_node;
 static float prop_marker_own[7];
 
-H3_ALIGN static long sky_model(struct build *build);
+H3_ALIGN static int32_t sky_model(struct build *build);
 
 /* a marker of the level's sky model by its name (its string id): its place and turn (i j k w) in the
 sky's own space - the sky stands at the world's origin, its one node still. The main menu's far
 objects are held at such markers (below) */
-H3_ALIGN static boolean sky_marker(struct build *build, unsigned long name, float *place)
+H3_ALIGN static boolean sky_marker(struct build *build, uint32_t name, float *place)
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
-	long group_count, marker_count, i;
-	unsigned long groups, markers;
+	int32_t group_count, marker_count, i;
+	uint32_t groups, markers;
 	unsigned char const *c;
 	int k;
 
@@ -20159,8 +20159,8 @@ H3_ALIGN static boolean sky_marker(struct build *build, unsigned long name, floa
 		return FALSE;
 	for (i = 0; i < group_count; i++)
 	{
-		if (h3_cache_read32(cache, groups + 0x10 * (unsigned long)i) != name ||
-			!h3_cache_block(cache, groups + 0x10 * (unsigned long)i + 4, 0x24, &marker_count, &markers) || marker_count < 1 ||
+		if (h3_cache_read32(cache, groups + 0x10 * (uint32_t)i) != name ||
+			!h3_cache_block(cache, groups + 0x10 * (uint32_t)i + 4, 0x24, &marker_count, &markers) || marker_count < 1 ||
 			!(c = h3_cache_at(cache, markers, 0x24)))
 		{
 			continue;
@@ -20178,8 +20178,8 @@ H3_ALIGN static boolean prop_marker(struct build *build, struct prop const *prop
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t, h;
-	long group_count, i;
-	unsigned long groups;
+	int32_t group_count, i;
+	uint32_t groups;
 	char wanted[40];
 
 	if (!prop->posed || !h3_cache_tag_get(cache, prop->object_tag, &t) || !h3_cache_tag_get(cache, h3_cache_reference(cache, t.address + 0x34), &h) ||
@@ -20192,14 +20192,14 @@ H3_ALIGN static boolean prop_marker(struct build *build, struct prop const *prop
 	for (i = 0; i < group_count; i++)
 	{
 		char key[40];
-		long marker_count;
-		unsigned long markers;
+		int32_t marker_count;
+		uint32_t markers;
 		unsigned char const *c;
 		float own[7], turned[3];
 		int k, node;
 
-		pose_key(h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (unsigned long)i)), key, sizeof(key));
-		if (strcmp(key, wanted) || !h3_cache_block(cache, groups + 0x10 * (unsigned long)i + 4, 0x24, &marker_count, &markers) || marker_count < 1 ||
+		pose_key(h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (uint32_t)i)), key, sizeof(key));
+		if (strcmp(key, wanted) || !h3_cache_block(cache, groups + 0x10 * (uint32_t)i + 4, 0x24, &marker_count, &markers) || marker_count < 1 ||
 			!(c = h3_cache_at(cache, markers, 0x24)))
 		{
 			continue;
@@ -20226,7 +20226,7 @@ H3_ALIGN static boolean prop_marker(struct build *build, struct prop const *prop
 
 H3_ALIGN static void props_find(struct build *build)
 {
-	static struct { unsigned long placements, palette, size; } const blocks[] = {
+	static struct { uint32_t placements, palette, size; } const blocks[] = {
 		{ H3_SCNR_SCENERY, H3_SCNR_SCENERY_PALETTE, 0xB4 },
 		{ 0x5BC, 0x5C8, 0xB0 },
 		{ H3_SCNR_MACHINES, H3_SCNR_MACHINE_PALETTE, 0x88 },
@@ -20245,14 +20245,14 @@ H3_ALIGN static void props_find(struct build *build)
 	};
 	struct h3_cache *cache = build->cache;
 	unsigned b;
-	long i, total = 0, equipment = 0;
+	int32_t i, total = 0, equipment = 0;
 
 	h3_menu_characters_reset();
 	h3_menu_scene_storm_part(NONE, 0, 0.0f, 0, NULL, NULL);
 	/* (the lobbies' lights for their characters: h3_object_light.c asks h3_menu_characters.c) */
 	{
 		struct menu_light lights[16];
-		long light_count = build->menu_level ? menu_lights_read(build, lights, 16) : 0, l;
+		int32_t light_count = build->menu_level ? menu_lights_read(build, lights, 16) : 0, l;
 
 		h3_menu_character_lights_reset();
 		for (l = 0; l < light_count; l++)
@@ -20269,8 +20269,8 @@ H3_ALIGN static void props_find(struct build *build)
 		return;
 	for (b = 0; b < sizeof(blocks) / sizeof(blocks[0]); b++)
 	{
-		long count, palette_count;
-		unsigned long placements, palette;
+		int32_t count, palette_count;
+		uint32_t placements, palette;
 
 		if (!h3_cache_block(cache, build->scenario + H3_SCNR(blocks[b].placements), blocks[b].size, &count, &placements) ||
 			!h3_cache_block(cache, build->scenario + H3_SCNR(blocks[b].palette), 0x10, &palette_count, &palette))
@@ -20281,12 +20281,12 @@ H3_ALIGN static void props_find(struct build *build)
 		{
 			unsigned char e[0x24];
 			short index;
-			long object, model, p;
+			int32_t object, model, p;
 			struct h3_cache_tag t, h;
 			struct prop *prop = NULL;
 			struct prop_placement *placement;
 			short equipment_kind = NONE;
-			long equipment_deployed = NONE;
+			int32_t equipment_deployed = NONE;
 			char object_name[32] = "";
 			boolean character = blocks[b].placements == 0xCC || blocks[b].placements == H3_SCNR_WEAPONS;
 
@@ -20298,13 +20298,13 @@ H3_ALIGN static void props_find(struct build *build)
 			/* (the object's name: the scenario's object names, 0xA8, 0x24 each) */
 			if (menu_level)
 			{
-				long name_count;
-				unsigned long names;
+				int32_t name_count;
+				uint32_t names;
 				short name_index = read16(e + 2);
 
 				if (h3_cache_block(cache, build->scenario + H3_SCNR(0xA8), 0x24, &name_count, &names) && name_index >= 0 && name_index < name_count)
 				{
-					h3_cache_read(cache, names + 0x24 * (unsigned long)name_index, sizeof(object_name) - 1, object_name);
+					h3_cache_read(cache, names + 0x24 * (uint32_t)name_index, sizeof(object_name) - 1, object_name);
 					object_name[sizeof(object_name) - 1] = 0;
 				}
 			}
@@ -20352,8 +20352,8 @@ H3_ALIGN static void props_find(struct build *build)
 				platform_log("h3 level: the machine under the player's start (script-created) placed: %s",
 					h3_cache_tag_name(cache, h3_cache_reference(cache, palette + 0x10 * index)));
 			if (getenv("HALO_H3_PROP_LOG") && index >= 0 && index < palette_count)
-				platform_log("h3 level: prop placement %lx[%ld] %s flags %lx at %.1f %.1f %.1f", blocks[b].placements, i,
-					h3_cache_tag_name(cache, h3_cache_reference(cache, palette + 0x10 * index)), (unsigned long)read32(e + 4),
+				platform_log("h3 level: prop placement %x[%d] %s flags %x at %.1f %.1f %.1f", blocks[b].placements, i,
+					h3_cache_tag_name(cache, h3_cache_reference(cache, palette + 0x10 * index)), (uint32_t)read32(e + 4),
 					readf(e + 8), readf(e + 12), readf(e + 16));
 			if (index < 0 || index >= palette_count || ((read32(e + 4) & 0x9) && !under_start))
 				continue;
@@ -20361,7 +20361,7 @@ H3_ALIGN static void props_find(struct build *build)
 			if (!h3_cache_tag_get(cache, object, &t) || !h3_cache_tag_get(cache, h3_cache_reference(cache, t.address + 0x34), &h))
 			{
 				if (getenv("HALO_H3_PROP_LOG"))
-					platform_log("h3 level: prop placement %lx[%ld]: no object or model of it", blocks[b].placements, i);
+					platform_log("h3 level: prop placement %x[%d]: no object or model of it", blocks[b].placements, i);
 				continue;
 			}
 			if (blocks[b].placements == H3_SCNR_EQUIPMENT)
@@ -20390,7 +20390,7 @@ H3_ALIGN static void props_find(struct build *build)
 				if (!prop_wanted(build, object, model))
 				{
 					if (getenv("HALO_H3_PROP_LOG"))
-						platform_log("h3 level: prop placement %lx[%ld]: not wanted (model %s)", blocks[b].placements, i, h3_cache_tag_name(cache, model));
+						platform_log("h3 level: prop placement %x[%d]: not wanted (model %s)", blocks[b].placements, i, h3_cache_tag_name(cache, model));
 					continue;
 				}
 				grown = realloc(build->props, (build->prop_count + 1) * sizeof(*grown));
@@ -20474,19 +20474,19 @@ H3_ALIGN static void props_find(struct build *build)
 					character_colours_set = FALSE;
 					if (character_light_set == 2 && env_float("HALO_H3_MENU_CHIEF_COLORS", 1.0f) != 0.0f)
 					{
-						long colour_count = 0, c2;
-						unsigned long colours_at = 0;
+						int32_t colour_count = 0, c2;
+						uint32_t colours_at = 0;
 
 						if (h3_cache_block(cache, t.address + 0xD4, 0x18, &colour_count, &colours_at) && colour_count >= 2)
 						{
 							character_colours_set = TRUE;
 							for (c2 = 0; c2 < 2; c2++)
 							{
-								long permutation_count = 0;
-								unsigned long permutations_at = 0;
+								int32_t permutation_count = 0;
+								uint32_t permutations_at = 0;
 								unsigned char const *first;
 
-								if (!h3_cache_block(cache, colours_at + 0x18 * (unsigned long)c2, 0x20, &permutation_count, &permutations_at) ||
+								if (!h3_cache_block(cache, colours_at + 0x18 * (uint32_t)c2, 0x20, &permutation_count, &permutations_at) ||
 									permutation_count < 1 || !(first = h3_cache_at(cache, permutations_at, 0x20)))
 								{
 									character_colours_set = FALSE;
@@ -20541,7 +20541,7 @@ H3_ALIGN static void props_find(struct build *build)
 				if (equipment_kind != NONE && equipment_deployed != NONE)
 				{
 					struct h3_cache_tag dt, dh;
-					long dm, q;
+					int32_t dm, q;
 					boolean known = FALSE;
 
 					for (q = 0; q < build->prop_count; q++)
@@ -20619,8 +20619,8 @@ H3_ALIGN static void props_find(struct build *build)
 				env_float("HALO_H3_MENU_SKY_MARKERS", 1.0f) != 0.0f)
 			{
 				unsigned char parent[8];
-				long sky_count;
-				unsigned long skies;
+				int32_t sky_count;
+				uint32_t skies;
 				float place[7];
 
 				if (h3_cache_read(cache, placements + blocks[b].size * i + 0x44, 8, parent) && read16(parent + 2) >= 0 &&
@@ -20648,7 +20648,7 @@ H3_ALIGN static void props_find(struct build *build)
 			if (character && blocks[b].placements == H3_SCNR_WEAPONS)
 			{
 				unsigned w;
-				long q, j;
+				int32_t q, j;
 
 				for (w = 0; w < sizeof(menu_held) / sizeof(menu_held[0]) && strcmp(object_name, menu_held[w].weapon); w++)
 					;
@@ -20703,14 +20703,14 @@ H3_ALIGN static void props_find(struct build *build)
 	squads. HALO_H3_DROPSHIPS=0: none, as before) */
 	if (!(getenv("HALO_H3_DROPSHIPS") && !atoi(getenv("HALO_H3_DROPSHIPS"))))
 	{
-		long count;
-		unsigned long palette;
+		int32_t count;
+		uint32_t palette;
 
 		if (h3_cache_block(cache, build->scenario + H3_SCNR(0xF0), 0x10, &count, &palette))
 		{
 			for (i = 0; i < count && i < 64; i++)
 			{
-				long object = h3_cache_reference(cache, palette + 0x10 * (unsigned long)i), model;
+				int32_t object = h3_cache_reference(cache, palette + 0x10 * (uint32_t)i), model;
 				char const *path = object != NONE ? h3_cache_tag_name(cache, object) : NULL;
 				struct h3_cache_tag t, h;
 				struct prop *grown, *prop;
@@ -20741,20 +20741,20 @@ H3_ALIGN static void props_find(struct build *build)
 	HALO_H3_FORGE_KINDS=0: none) */
 	if (h3_forge_kinds_wanted(build))
 	{
-		static unsigned long const forge_palettes[] = { 0x204, 0x210, 0x1F8 };
+		static uint32_t const forge_palettes[] = { 0x204, 0x210, 0x1F8 };
 		unsigned f;
-		long added = 0;
+		int32_t added = 0;
 
 		for (f = 0; f < sizeof(forge_palettes) / sizeof(forge_palettes[0]); f++)
 		{
-			long count;
-			unsigned long palette;
+			int32_t count;
+			uint32_t palette;
 
 			if (!h3_cache_block(cache, build->scenario + H3_SCNR(forge_palettes[f]), 0x1C, &count, &palette))
 				continue;
 			for (i = 0; i < count && i < 128; i++)
 			{
-				long object = h3_cache_reference(cache, palette + 0x1C * (unsigned long)i), model, p, deployed = NONE;
+				int32_t object = h3_cache_reference(cache, palette + 0x1C * (uint32_t)i), model, p, deployed = NONE;
 				char const *path = object != NONE ? h3_cache_tag_name(cache, object) : NULL;
 				struct h3_cache_tag t, h;
 				struct prop *grown, *prop;
@@ -20794,7 +20794,7 @@ H3_ALIGN static void props_find(struct build *build)
 				if (kind != NONE && deployed != NONE)
 				{
 					struct h3_cache_tag dt, dh;
-					long dm;
+					int32_t dm;
 
 					known = FALSE;
 					for (p = 0; p < build->prop_count; p++)
@@ -20821,7 +20821,7 @@ H3_ALIGN static void props_find(struct build *build)
 				}
 			}
 		}
-		platform_log("h3 level: forge: %ld kinds of the Map Variant palettes made for Forge (no placement of theirs)", added);
+		platform_log("h3 level: forge: %d kinds of the Map Variant palettes made for Forge (no placement of theirs)", added);
 	}
 	/* (h3 campaign: the giants - a character whose unit is a gint, 040's
 	Scarab -: as the dropships, a prop of no placements named by its
@@ -20829,14 +20829,14 @@ H3_ALIGN static void props_find(struct build *build)
 	HALO_H3_GIANTS=0: none) */
 	if (!(getenv("HALO_H3_GIANTS") && !atoi(getenv("HALO_H3_GIANTS"))) && !h3_odst)
 	{
-		long count;
-		unsigned long palette;
+		int32_t count;
+		uint32_t palette;
 
 		if (h3_cache_block(cache, build->scenario + 0x3A8, 0x10, &count, &palette))
 		{
 			for (i = 0; i < count && i < 256; i++)
 			{
-				long character = h3_cache_reference(cache, palette + 0x10 * (unsigned long)i), unit, model;
+				int32_t character = h3_cache_reference(cache, palette + 0x10 * (uint32_t)i), unit, model;
 				struct h3_cache_tag c, t, h;
 				struct prop *grown, *prop;
 
@@ -20867,18 +20867,18 @@ H3_ALIGN static void props_find(struct build *build)
 					prop_collision_turned_wanted = FALSE;
 				}
 				prop_shaders_ask(build, model);
-				platform_log("h3 level: giant %s (character %ld) made a scenery kind for the scripts (collision: %ld surfaces)", prop->name, i,
+				platform_log("h3 level: giant %s (character %d) made a scenery kind for the scripts (collision: %d surfaces)", prop->name, i,
 					prop->collision.counts[5]);
 			}
 		}
 	}
 	/* (h3pc5: the scenario's kill triggers, h3_campaign.c) */
 	h3_kill_volumes_gather(cache, build->scenario);
-	platform_log("h3 level: props: %ld placements of %ld scenario objects (%ld of them Halo 3 equipment, drawn where placed)", total,
+	platform_log("h3 level: props: %d placements of %d scenario objects (%d of them Halo 3 equipment, drawn where placed)", total,
 		build->prop_count, equipment);
 	for (i = 0; i < build->prop_count && getenv("HALO_H3_DEBUG"); i++)
 	{
-		fprintf(stderr, "h3 level: prop %s: %ld placed, collision %ld surfaces (%ld BSPs left out)\n", build->props[i].name,
+		fprintf(stderr, "h3 level: prop %s: %d placed, collision %d surfaces (%d BSPs left out)\n", build->props[i].name,
 			build->props[i].placement_count, build->props[i].collision.counts[5], build->props[i].collision_bsps_left_out);
 	}
 }
@@ -20890,17 +20890,17 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 {
 	struct h3_cache *cache = build->cache;
 	struct h3_cache_tag t;
-	long material_count = 0, i, mo = NONE;
-	unsigned long materials = 0;
+	int32_t material_count = 0, i, mo = NONE;
+	uint32_t materials = 0;
 	short *shaders, *saved_shaders;
-	long saved_count;
+	int32_t saved_count;
 	float low[3] = { 1e30f, 1e30f, 1e30f }, high[3] = { -1e30f, -1e30f, -1e30f };
 	float uv_scale = 0.0f;
 	int k;
 	unsigned char *mesh_left_out = NULL;
 	signed char *mesh_region = NULL;
 	short *mesh_permutation = NULL;
-	long character = NONE;
+	int32_t character = NONE;
 	boolean storm = FALSE;
 
 	memset(model, 0, sizeof(*model));
@@ -20948,10 +20948,10 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 		if (shaders[i] != NONE && getenv("HALO_H3_SKIP") && strstr(getenv("HALO_H3_SKIP"), tag_short_name(build->shaders[shaders[i]].path)))
 			shaders[i] = NONE;
 		if (shaders[i] == NONE && getenv("HALO_H3_PROP_LOG"))
-			platform_log("h3 level: prop %s: material %ld %s: no shader", prop->name, i,
+			platform_log("h3 level: prop %s: material %d %s: no shader", prop->name, i,
 				h3_cache_tag_name(cache, h3_cache_reference(cache, materials + 0x24 * i)));
 		if (prop->equipment_kind && getenv("HALO_H3_PROP_LOG"))
-			platform_log("h3 level: equipment prop %s: material %ld %s -> shader %d", prop->name, i,
+			platform_log("h3 level: equipment prop %s: material %d %s -> shader %d", prop->name, i,
 				h3_cache_tag_name(cache, h3_cache_reference(cache, materials + 0x24 * i)), (int)shaders[i]);
 	}
 	/* (a main menu lobby character: its model holds every armour of its kind - the campaign
@@ -20969,12 +20969,12 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 	HALO_H3_MENU_PERMUTATIONS_LIVE=0: the base alone made, as before) */
 	if (build->menu_level && prop->skin && prop->geometry.mesh_count > 0 && env_float("HALO_H3_MENU_PERMUTATIONS", 1.0f) != 0.0f)
 	{
-		long region_count = 0, r;
-		unsigned long regions = 0;
+		int32_t region_count = 0, r;
+		uint32_t regions = 0;
 		char const *asked = getenv("HALO_H3_MENU_PERMUTATION");
 		boolean live = prop_character_variant(build, prop) == 1 && prop->skin_frames && prop->frame_count > 1 &&
 			env_float("HALO_H3_MENU_IDLE", 1.0f) != 0.0f && env_float("HALO_H3_MENU_PERMUTATIONS_LIVE", 1.0f) != 0.0f;
-		long species = !strcmp(prop->name, "spartan_cheap") ? 0 : 1;
+		int32_t species = !strcmp(prop->name, "spartan_cheap") ? 0 : 1;
 
 		mesh_left_out = calloc((size_t)prop->geometry.mesh_count, 1);
 		if (live)
@@ -20990,21 +20990,21 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 		{
 			for (r = 0; r < region_count; r++)
 			{
-				long permutation_count = 0, j, chosen = NONE;
-				unsigned long permutations = 0;
+				int32_t permutation_count = 0, j, chosen = NONE;
+				uint32_t permutations = 0;
 
-				if (!h3_cache_block(cache, regions + 0x10 * (unsigned long)r + 4, 0x18, &permutation_count, &permutations))
+				if (!h3_cache_block(cache, regions + 0x10 * (uint32_t)r + 4, 0x18, &permutation_count, &permutations))
 					continue;
 				for (j = 0; j < permutation_count; j++)
 				{
-					char const *text = h3_cache_string(cache, h3_cache_read32(cache, permutations + 0x18 * (unsigned long)j));
+					char const *text = h3_cache_string(cache, h3_cache_read32(cache, permutations + 0x18 * (uint32_t)j));
 
 					if (getenv("HALO_H3_MENU_LOG"))
 					{
-						unsigned char const *p2 = h3_cache_at(cache, permutations + 0x18 * (unsigned long)j, 0x18);
+						unsigned char const *p2 = h3_cache_at(cache, permutations + 0x18 * (uint32_t)j, 0x18);
 
 						platform_log("h3 level: character %s: region %s permutation %s: meshes %d + %d", prop->name,
-							h3_cache_string(cache, h3_cache_read32(cache, regions + 0x10 * (unsigned long)r)), text ? text : "?",
+							h3_cache_string(cache, h3_cache_read32(cache, regions + 0x10 * (uint32_t)r)), text ? text : "?",
 							p2 ? (int)read16(p2 + 4) : -1, p2 ? (int)read16(p2 + 6) : 0);
 					}
 					if (text && asked && !strcmp(text, asked))
@@ -21018,7 +21018,7 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 				/* (the player's: a region that is an armour's choice - its permutations' meshes all made) */
 				if (live)
 				{
-					char const *region_name = h3_cache_string(cache, h3_cache_read32(cache, regions + 0x10 * (unsigned long)r));
+					char const *region_name = h3_cache_string(cache, h3_cache_read32(cache, regions + 0x10 * (uint32_t)r));
 					int slot = !region_name ? -1 : !strcmp(region_name, "helmet") || !strcmp(region_name, "head") ? 0 :
 						!strcmp(region_name, "leftshoulder") ? 1 : !strcmp(region_name, "rightshoulder") ? 2 : !strcmp(region_name, "chest") ? 3 : -1;
 
@@ -21028,8 +21028,8 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 						h3_menu_character_permutation(species, slot, (short)chosen, "base");
 						for (j = 0; j < permutation_count; j++)
 						{
-							unsigned char const *p = h3_cache_at(cache, permutations + 0x18 * (unsigned long)j, 0x18);
-							char const *text = h3_cache_string(cache, h3_cache_read32(cache, permutations + 0x18 * (unsigned long)j));
+							unsigned char const *p = h3_cache_at(cache, permutations + 0x18 * (uint32_t)j, 0x18);
+							char const *text = h3_cache_string(cache, h3_cache_read32(cache, permutations + 0x18 * (uint32_t)j));
 							short first = p ? read16(p + 4) : NONE, n = p ? read16(p + 6) : 0, k2;
 							boolean offered = text && strcmp(text, "realtime") && strcmp(text, "ui");
 
@@ -21053,7 +21053,7 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 				}
 				for (j = 0; j < permutation_count; j++)
 				{
-					unsigned char const *p = h3_cache_at(cache, permutations + 0x18 * (unsigned long)j, 0x18);
+					unsigned char const *p = h3_cache_at(cache, permutations + 0x18 * (uint32_t)j, 0x18);
 					short first = p ? read16(p + 4) : NONE, n = p ? read16(p + 6) : 0, k2;
 
 					for (k2 = 0; j != chosen && first >= 0 && k2 < n; k2++)
@@ -21063,7 +21063,7 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 				/* (a mesh the chosen one shares with another stays) */
 				if (chosen != NONE)
 				{
-					unsigned char const *p = h3_cache_at(cache, permutations + 0x18 * (unsigned long)chosen, 0x18);
+					unsigned char const *p = h3_cache_at(cache, permutations + 0x18 * (uint32_t)chosen, 0x18);
 					short first = p ? read16(p + 4) : NONE, n = p ? read16(p + 6) : 0, k2;
 
 					for (k2 = 0; first >= 0 && k2 < n; k2++)
@@ -21080,8 +21080,8 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 	HALO_ODST_PERMUTATIONS=0: every mesh, as before) */
 	else if (h3_odst && !build->menu_level && prop->geometry.mesh_count > 0 && env_float("HALO_ODST_PERMUTATIONS", 1.0f) != 0.0f)
 	{
-		long region_count = 0, r, left = 0;
-		unsigned long regions = 0;
+		int32_t region_count = 0, r, left = 0;
+		uint32_t regions = 0;
 
 		mesh_left_out = calloc((size_t)prop->geometry.mesh_count, 1);
 		if (mesh_left_out && h3_cache_block(cache, t.address + 0xC, 0x10, &region_count, &regions))
@@ -21090,28 +21090,28 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 
 			for (r = 0; kept && r < region_count; r++)
 			{
-				long permutation_count = 0, j, chosen = 0;
-				unsigned long permutations = 0;
+				int32_t permutation_count = 0, j, chosen = 0;
+				uint32_t permutations = 0;
 
-				if (!h3_cache_block(cache, regions + 0x10 * (unsigned long)r + 4, 0x18, &permutation_count, &permutations) || permutation_count < 1)
+				if (!h3_cache_block(cache, regions + 0x10 * (uint32_t)r + 4, 0x18, &permutation_count, &permutations) || permutation_count < 1)
 					continue;
 				for (j = permutation_count - 1; j >= 0; j--)
 				{
-					char const *text = h3_cache_string(cache, h3_cache_read32(cache, permutations + 0x18 * (unsigned long)j));
+					char const *text = h3_cache_string(cache, h3_cache_read32(cache, permutations + 0x18 * (uint32_t)j));
 
 					if (text && !strcmp(text, "base"))
 						chosen = j;
 				}
 				for (j = permutation_count - 1; j >= 0; j--)
 				{
-					char const *text = h3_cache_string(cache, h3_cache_read32(cache, permutations + 0x18 * (unsigned long)j));
+					char const *text = h3_cache_string(cache, h3_cache_read32(cache, permutations + 0x18 * (uint32_t)j));
 
 					if (text && !strcmp(text, "default"))
 						chosen = j;
 				}
 				for (j = 0; j < permutation_count; j++)
 				{
-					unsigned char const *p = h3_cache_at(cache, permutations + 0x18 * (unsigned long)j, 0x18);
+					unsigned char const *p = h3_cache_at(cache, permutations + 0x18 * (uint32_t)j, 0x18);
 					short first = p ? read16(p + 4) : NONE, n = p ? read16(p + 6) : 0, k2;
 
 					for (k2 = 0; first >= 0 && k2 < n; k2++)
@@ -21134,7 +21134,7 @@ H3_ALIGN static boolean prop_model(struct build *build, struct prop *prop, float
 			free(kept);
 		}
 		if (left && getenv("HALO_H3_PROP_LOG"))
-			platform_log("h3 level: prop %s: %ld meshes of other permutations left out", prop->name, left);
+			platform_log("h3 level: prop %s: %d meshes of other permutations left out", prop->name, left);
 	}
 	saved_shaders = build->material_shader;
 	saved_count = build->material_count;
@@ -21193,14 +21193,14 @@ theirs, found by a first pass) */
 	{
 		struct section s;
 		struct model_made mesh;
-		long before = build->result->model_vertices;
+		int32_t before = build->result->model_vertices;
 
 		if (mesh_left_out && mesh_left_out[i])
 			continue;
 		if (!section_read(build, &prop->geometry, i, &s))
 		{
 			if (getenv("HALO_H3_PROP_LOG"))
-				platform_log("h3 level: prop %s: mesh %ld not read", prop->name, i);
+				platform_log("h3 level: prop %s: mesh %d not read", prop->name, i);
 			continue;
 		}
 		if (model_make(build, &s, scale, &mesh, 0.0f))
@@ -21210,11 +21210,11 @@ theirs, found by a first pass) */
 		}
 		else if (getenv("HALO_H3_PROP_LOG"))
 		{
-			long p2;
+			int32_t p2;
 
-			platform_log("h3 level: prop %s: mesh %ld refused: %ld vertices, %ld parts", prop->name, i, s.vertex_count, (long)s.part_count);
+			platform_log("h3 level: prop %s: mesh %d refused: %d vertices, %d parts", prop->name, i, s.vertex_count, (int32_t)s.part_count);
 			for (p2 = 0; p2 < s.part_count && p2 < 8; p2++)
-				platform_log("h3 level:   part %ld material %d shader %d", p2, (int)s.parts[p2].material,
+				platform_log("h3 level:   part %d material %d shader %d", p2, (int)s.parts[p2].material,
 					s.parts[p2].material >= 0 && s.parts[p2].material < build->material_count ? (int)build->material_shader[s.parts[p2].material] : -9);
 		}
 		build->result->model_vertices = before;
@@ -21224,7 +21224,7 @@ theirs, found by a first pass) */
 	{
 		struct section s;
 		struct model_made mesh;
-		long v;
+		int32_t v;
 
 		if ((mesh_left_out && mesh_left_out[i]) || !section_read(build, &prop->geometry, i, &s))
 			continue;
@@ -21252,25 +21252,25 @@ theirs, found by a first pass) */
 
 					lo[k] = x < lo[k] ? x : lo[k], hi[k] = x > hi[k] ? x : hi[k];
 				}
-			platform_log("h3 level: storm mesh %ld: %ld vertices, node %d, x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f, u %.3f..%.3f v %.3f..%.3f, material %d (scale %.3f)", i,
+			platform_log("h3 level: storm mesh %d: %d vertices, node %d, x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f, u %.3f..%.3f v %.3f..%.3f, material %d (scale %.3f)", i,
 				s.vertex_count, (int)s.skin_nodes[0], lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], lo[3], hi[3], lo[4], hi[4], s.part_count ? (int)s.parts[0].material : -1, scale);
 			for (v = 0; v < s.vertex_count && atoi(getenv("HALO_H3_MENU_STORM_LOG")) > 1; v++)
-				platform_log("h3 level:   vertex %ld: %.1f %.1f %.1f uv %.4f %.4f", v, s.rest[3 * v], s.rest[3 * v + 1], s.rest[3 * v + 2], s.coordinates[2 * v], s.coordinates[2 * v + 1]);
+				platform_log("h3 level:   vertex %d: %.1f %.1f %.1f uv %.4f %.4f", v, s.rest[3 * v], s.rest[3 * v + 1], s.rest[3 * v + 2], s.coordinates[2 * v], s.coordinates[2 * v + 1]);
 		}
 		/* (HALO_H3_PROP_LOG=name: that prop's small meshes, their vertices, texture coordinates and triangles) */
 		if (getenv("HALO_H3_PROP_LOG") && !strcmp(getenv("HALO_H3_PROP_LOG"), prop->name) && s.vertex_count < 400)
 		{
 			for (v = 0; v < s.vertex_count; v++)
-				platform_log("h3 level: %s mesh %ld vertex %ld: %.3f %.3f %.3f uv %.3f %.3f", prop->name, i, v, s.positions[3 * v],
+				platform_log("h3 level: %s mesh %d vertex %d: %.3f %.3f %.3f uv %.3f %.3f", prop->name, i, v, s.positions[3 * v],
 					s.positions[3 * v + 1], s.positions[3 * v + 2], s.coordinates[2 * v], s.coordinates[2 * v + 1]);
 			for (k = 0; k < s.part_count; k++)
 				for (v = s.parts[k].first; v + 2 < s.parts[k].first + s.parts[k].count; v += 3)
-					platform_log("h3 level: %s mesh %ld part %d material %d: %d %d %d", prop->name, i, (int)k, (int)s.parts[k].material,
+					platform_log("h3 level: %s mesh %d part %d material %d: %d %d %d", prop->name, i, (int)k, (int)s.parts[k].material,
 						(int)s.indices[v], (int)s.indices[v + 1], (int)s.indices[v + 2]);
 		}
 		if (getenv("HALO_H3_MENU_DECAL_LOG") && s.vertex_count < 400 && s.rest && s.skin_nodes)
 			for (v = 0; v < s.vertex_count; v++)
-				platform_log("h3 level: %s mesh %ld vertex %ld: %.3f %.3f %.3f uv %.3f %.3f node %d", prop->name, i, v, s.rest[3 * v], s.rest[3 * v + 1],
+				platform_log("h3 level: %s mesh %d vertex %d: %.3f %.3f %.3f uv %.3f %.3f node %d", prop->name, i, v, s.rest[3 * v], s.rest[3 * v + 1],
 					s.rest[3 * v + 2], s.coordinates[2 * v], s.coordinates[2 * v + 1], (int)s.skin_nodes[4 * v]);
 		for (v = 0; v < s.vertex_count; v++)
 		{
@@ -21285,7 +21285,7 @@ theirs, found by a first pass) */
 		if (model_make(build, &s, scale, &mesh, uv_scale))
 		{
 			struct model_part_made *grown = realloc(model->parts, (model->part_count + mesh.part_count) * sizeof(*grown));
-			long made;
+			int32_t made;
 
 			/* (a character's: each made part's vertices before the pose, with their nodes) */
 			for (made = 0; made < mesh.part_count; made++)
@@ -21300,7 +21300,7 @@ theirs, found by a first pass) */
 
 					for (v = 0; rest && nodes && weights && v < part->vertex_count; v++)
 					{
-						long from = part->sources[v];
+						int32_t from = part->sources[v];
 
 						memcpy(rest + 3 * v, s.rest + 3 * from, 12);
 						memcpy(nodes + 4 * v, s.skin_nodes + 4 * from, 4);
@@ -21321,7 +21321,7 @@ theirs, found by a first pass) */
 
 					for (v = 0; rest && nodes && v < part->vertex_count; v++)
 					{
-						long from = part->sources[v];
+						int32_t from = part->sources[v];
 
 						memcpy(rest + 3 * v, s.rest + 3 * from, 12);
 						nodes[v] = s.skin_nodes[4 * from];
@@ -21360,10 +21360,10 @@ theirs, found by a first pass) */
 	does not move). HALO_H3_MENU_FLAG_CLOTH=0: the pole alone, as before) */
 	if (build->menu_level && !strcmp(prop->name, "flag") && uv_scale > 0.0f && env_float("HALO_H3_MENU_FLAG_CLOTH", 1.0f) != 0.0f)
 	{
-		long cloth = h3_cache_find_tag(cache, 'clwd', "objects\\weapons\\multiplayer\\flag\\flag");
+		int32_t cloth = h3_cache_find_tag(cache, 'clwd', "objects\\weapons\\multiplayer\\flag\\flag");
 		struct h3_cache_tag c;
-		long vertex_count = 0, index_count = 0, group_count = 0, node_count = 0, g, v;
-		unsigned long vertices = 0, indices = 0, groups = 0, nodes = 0;
+		int32_t vertex_count = 0, index_count = 0, group_count = 0, node_count = 0, g, v;
+		uint32_t vertices = 0, indices = 0, groups = 0, nodes = 0;
 		float place[7] = { 0, 0, 0, 0, 0, 0, 1 };
 		boolean placed = FALSE;
 
@@ -21376,18 +21376,18 @@ theirs, found by a first pass) */
 			(0.245 along x, 0.455 down z) fits between them from the crossbar's end, unturned: its
 			top row along the crossbar to the pole, its far corner at flag_attach) */
 			char const *wanted = h3_cache_string(cache, h3_cache_read32(cache, c.address + 8));
-			long cloth_shader = shader_for(build, h3_cache_reference(cache, c.address + 0xC));
+			int32_t cloth_shader = shader_for(build, h3_cache_reference(cache, c.address + 0xC));
 
 			h3_cache_block(cache, t.address + 0x3C, 0x10, &group_count, &groups);
 			h3_cache_block(cache, t.address + H3_MODE_NODES, 0x60, &node_count, &nodes);
 			for (g = 0; g < group_count; g++)
 			{
-				char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (unsigned long)g));
-				long marker_count = 0;
-				unsigned long markers = 0;
+				char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (uint32_t)g));
+				int32_t marker_count = 0;
+				uint32_t markers = 0;
 				unsigned char const *m;
 
-				if (!h3_cache_block(cache, groups + 0x10 * (unsigned long)g + 4, 0x24, &marker_count, &markers) || marker_count < 1 ||
+				if (!h3_cache_block(cache, groups + 0x10 * (uint32_t)g + 4, 0x24, &marker_count, &markers) || marker_count < 1 ||
 					!(m = h3_cache_at(cache, markers, 0x24)))
 				{
 					continue;
@@ -21397,7 +21397,7 @@ theirs, found by a first pass) */
 					name && wanted && !strcmp(name, wanted) ? " (the cloth's)" : "");
 				if (name && wanted && !strcmp(name, wanted))
 				{
-					unsigned char const *n = m[2] < node_count ? h3_cache_at(cache, nodes + 0x60 * (unsigned long)m[2], 0x60) : NULL;
+					unsigned char const *n = m[2] < node_count ? h3_cache_at(cache, nodes + 0x60 * (uint32_t)m[2], 0x60) : NULL;
 
 					for (k = 0; k < 3; k++)
 						place[k] = readf(m + 4 + 4 * k);
@@ -21430,7 +21430,7 @@ theirs, found by a first pass) */
 			{
 				struct section s;
 				struct model_made mesh;
-				long triangles = index_count / 3, n = 0;
+				int32_t triangles = index_count / 3, n = 0;
 
 				memset(&s, 0, sizeof(s));
 				/* (each vertex twice: the other face's own, its triangles the other way round) */
@@ -21438,7 +21438,7 @@ theirs, found by a first pass) */
 				s.positions = calloc((size_t)s.vertex_count * 3, sizeof(float));
 				s.coordinates = calloc((size_t)s.vertex_count * 2, sizeof(float));
 				s.indices = calloc((size_t)triangles * 6, sizeof(unsigned short));
-				s.packed = calloc((size_t)s.vertex_count * 3, sizeof(unsigned long));
+				s.packed = calloc((size_t)s.vertex_count * 3, sizeof(uint32_t));
 				s.parts = calloc(1, sizeof(*s.parts));
 				if (s.positions && s.coordinates && s.indices && s.parts && s.packed)
 				{
@@ -21446,7 +21446,7 @@ theirs, found by a first pass) */
 
 					for (v = 0; v < vertex_count; v++)
 					{
-						unsigned char const *e = h3_cache_at(cache, vertices + 0x14 * (unsigned long)v, 0x14);
+						unsigned char const *e = h3_cache_at(cache, vertices + 0x14 * (uint32_t)v, 0x14);
 						float own[3] = { 0, 0, 0 }, turned[3], along, down;
 
 						if (!e)
@@ -21465,9 +21465,9 @@ theirs, found by a first pass) */
 					}
 					for (v = 0; v < triangles; v++)
 					{
-						unsigned short a = (unsigned short)h3_cache_read16(cache, indices + 2 * (unsigned long)(3 * v));
-						unsigned short b = (unsigned short)h3_cache_read16(cache, indices + 2 * (unsigned long)(3 * v + 1));
-						unsigned short d = (unsigned short)h3_cache_read16(cache, indices + 2 * (unsigned long)(3 * v + 2));
+						unsigned short a = (unsigned short)h3_cache_read16(cache, indices + 2 * (uint32_t)(3 * v));
+						unsigned short b = (unsigned short)h3_cache_read16(cache, indices + 2 * (uint32_t)(3 * v + 1));
+						unsigned short d = (unsigned short)h3_cache_read16(cache, indices + 2 * (uint32_t)(3 * v + 2));
 
 						if (a >= vertex_count || b >= vertex_count || d >= vertex_count)
 							continue;
@@ -21505,7 +21505,7 @@ theirs, found by a first pass) */
 							model->part_count += mesh.part_count;
 							model->radius = mesh.radius > model->radius ? mesh.radius : model->radius;
 							free(mesh.parts);
-							platform_log("h3 level: the flag's cloth made: %ld vertices, %ld triangles, at its marker %s %.3f %.3f %.3f (shader %s)",
+							platform_log("h3 level: the flag's cloth made: %d vertices, %d triangles, at its marker %s %.3f %.3f %.3f (shader %s)",
 								s.vertex_count, n / 3, wanted ? wanted : "?", place[0], place[1], place[2], build->shaders[cloth_shader].path);
 						}
 						else
@@ -21520,12 +21520,12 @@ theirs, found by a first pass) */
 				platform_log("h3 level: the flag's cloth: no shader");
 		}
 		else
-			platform_log("h3 level: the flag's cloth: its tag not read (%ld, %ld vertices, %ld indices)", cloth, vertex_count, index_count);
+			platform_log("h3 level: the flag's cloth: its tag not read (%d, %d vertices, %d indices)", cloth, vertex_count, index_count);
 	}
 	build->material_shader = saved_shaders;
 	build->material_count = saved_count;
 	if (section_rigid_nodes)
-		platform_log("h3 level: giant %s: %ld rigid meshes put at their nodes' default places", prop->name, section_rigid_moved);
+		platform_log("h3 level: giant %s: %d rigid meshes put at their nodes' default places", prop->name, section_rigid_moved);
 	section_rigid_nodes = 0, section_rigid_node_count = 0;
 	section_skin = NULL;
 	section_skin_count = 0;
@@ -21598,9 +21598,9 @@ H3_ALIGN static void decorators_find(struct build *build)
 H3_ALIGN static void decorators_find_baked(struct build *build, boolean tags_only)
 {
 	struct h3_cache *cache = build->cache;
-	long set_count, i;
-	unsigned long sets;
-	long total = getenv("HALO_H3_DECORATOR_TRIANGLES") ? atol(getenv("HALO_H3_DECORATOR_TRIANGLES")) : 6000;
+	int32_t set_count, i;
+	uint32_t sets;
+	int32_t total = getenv("HALO_H3_DECORATOR_TRIANGLES") ? atol(getenv("HALO_H3_DECORATOR_TRIANGLES")) : 6000;
 	struct decorator_set scratch;
 
 	if (!tags_only)
@@ -21613,7 +21613,7 @@ H3_ALIGN static void decorators_find_baked(struct build *build, boolean tags_onl
 		return;
 	for (i = 0; i < set_count; i++)
 	{
-		long set = h3_cache_reference(cache, sets + 0x10 * i), model, texture;
+		int32_t set = h3_cache_reference(cache, sets + 0x10 * i), model, texture;
 		char const *name;
 		struct h3_cache_tag t, mt;
 		struct decorator_set *d, *grown;
@@ -21647,8 +21647,8 @@ H3_ALIGN static void decorators_find_baked(struct build *build, boolean tags_onl
 		if (share <= 0.0f && (!strcmp(name, "thick_grass_green") || !strcmp(name, "tall_grass")) && build->grass_set_count < 4 &&
 			getenv("HALO_H3_GRASS") && atol(getenv("HALO_H3_GRASS")) > 0)
 		{
-			long texture_tag = h3_cache_reference(cache, t.address + 0x20);
-			long bitmap = texture_tag != NONE ? bitmap_for(build, texture_tag) : NONE;
+			int32_t texture_tag = h3_cache_reference(cache, t.address + 0x20);
+			int32_t bitmap = texture_tag != NONE ? bitmap_for(build, texture_tag) : NONE;
 
 			if (bitmap != NONE && tags_only)
 			{
@@ -21685,7 +21685,7 @@ H3_ALIGN static void decorators_find_baked(struct build *build, boolean tags_onl
 		}
 		memset(d, 0, sizeof(*d));
 		d->set_index = i;
-		d->budget = (long)(total * share);
+		d->budget = (int32_t)(total * share);
 		snprintf(d->name, sizeof(d->name), "%s", name);
 		if (!geometry_open(build, &d->geometry, h3_cache_read32(cache, mt.address + H3_MODE_RESOURCE),
 			mt.address + H3_MODE_MESHES, mt.address + H3_MODE_COMPRESSION))
@@ -21770,12 +21770,12 @@ H3_ALIGN static void decorators_find_baked(struct build *build, boolean tags_onl
 
 /* the requests: each set's model (its meshes' buffers) and the placement
 buffers its groups name */
-H3_ALIGN static void decorators_request(struct build *build, struct h3_page_request **requests, long *count, long *capacity)
+H3_ALIGN static void decorators_request(struct build *build, struct h3_page_request **requests, int32_t *count, int32_t *capacity)
 {
 	struct h3_cache *cache = build->cache;
 	struct geometry *g = &build->decorator_buffers;
-	long i, j, cluster_count;
-	unsigned long clusters;
+	int32_t i, j, cluster_count;
+	uint32_t clusters;
 
 	for (i = 0; i < build->decorator_count; i++)
 		geometry_request(build, &build->decorators[i].geometry, requests, count, capacity);
@@ -21789,15 +21789,15 @@ H3_ALIGN static void decorators_request(struct build *build, struct h3_page_requ
 	}
 	for (i = 0; i < cluster_count; i++)
 	{
-		long group_count;
-		unsigned long groups;
+		int32_t group_count;
+		uint32_t groups;
 
 		if (!h3_cache_block(cache, clusters + H3_CLUSTER_SIZE * i + 0xE8, 0x3C, &group_count, &groups))
 			continue;
 		for (j = 0; j < group_count; j++)
 		{
 			unsigned char const *e = h3_cache_at(cache, groups + 0x3C * j, 8);
-			long k;
+			int32_t k;
 
 			if (!e)
 				continue;
@@ -21841,8 +21841,8 @@ now */
 H3_ALIGN static void gear_find(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long count, palette_count, i;
-	unsigned long machines, palette;
+	int32_t count, palette_count, i;
+	uint32_t machines, palette;
 
 	memset(&build->gear, 0, sizeof(build->gear));
 	build->gear.model_index = NONE;
@@ -21863,7 +21863,7 @@ H3_ALIGN static void gear_find(struct build *build)
 	{
 		unsigned char m[0x20];
 		short index;
-		long definition, model, render_model, graph;
+		int32_t definition, model, render_model, graph;
 		struct h3_cache_tag t, h;
 
 		if (!h3_cache_read(cache, machines + 0x88 * i, 0x20, m))
@@ -21893,23 +21893,23 @@ H3_ALIGN static void gear_find(struct build *build)
 		low 16 bits, the resource in the high, until it is asked for) */
 		{
 			struct h3_cache_tag g;
-			long animation_count, group_count;
-			unsigned long animations, groups;
+			int32_t animation_count, group_count;
+			uint32_t animations, groups;
 
 			if (h3_cache_tag_get(cache, graph, &g) &&
 				h3_cache_block(cache, g.address + 0x50, 0x88, &animation_count, &animations) && animation_count > 0 &&
 				h3_cache_block(cache, g.address + 0xF8, 0x40, &group_count, &groups) && group_count > 0)
 			{
-				unsigned long datum = h3_cache_read32(cache, groups + 4);
+				uint32_t datum = h3_cache_read32(cache, groups + 4);
 
-				build->gear.frame_count = (h3_cache_read16(cache, animations + 0x10) & 0xFFFF) | (long)((datum & 0xFFFF) << 16);
+				build->gear.frame_count = (h3_cache_read16(cache, animations + 0x10) & 0xFFFF) | (int32_t)((datum & 0xFFFF) << 16);
 				build->gear.animation_size = 0x400;
 			}
 		}
 		/* its materials' shaders */
 		{
-			long material_count, k;
-			unsigned long materials;
+			int32_t material_count, k;
+			uint32_t materials;
 			struct h3_cache_tag r;
 
 			if (h3_cache_tag_get(cache, render_model, &r) &&
@@ -21931,10 +21931,10 @@ H3_ALIGN static void gear_make(struct build *build)
 	struct h3_cache *cache = build->cache;
 	struct gear *g = &build->gear;
 	struct h3_cache_tag t;
-	long material_count, i;
-	unsigned long materials;
+	int32_t material_count, i;
+	uint32_t materials;
 	short *shaders, *saved_shaders;
-	long saved_count;
+	int32_t saved_count;
 
 	if (!g->found || !h3_cache_tag_get(cache, g->mode_tag, &t) ||
 		!h3_cache_block(cache, t.address + H3_MODE_MATERIALS, 0x24, &material_count, &materials))
@@ -21945,11 +21945,11 @@ H3_ALIGN static void gear_make(struct build *build)
 	g->axis[0] = 0.0f, g->axis[1] = 1.0f, g->axis[2] = 0.0f;
 	if (g->animation && g->frame_count >= 2)
 	{
-		unsigned long at;
+		uint32_t at;
 
-		for (at = 0x10; at + 8 * (unsigned long)g->frame_count <= g->animation_size && at < 0x200; at += 2)
+		for (at = 0x10; at + 8 * (uint32_t)g->frame_count <= g->animation_size && at < 0x200; at += 2)
 		{
-			long k;
+			int32_t k;
 			boolean unit = TRUE;
 
 			for (k = 0; k < g->frame_count && unit; k++)
@@ -21986,7 +21986,7 @@ H3_ALIGN static void gear_make(struct build *build)
 		}
 	}
 	if (getenv("HALO_H3_DEBUG"))
-		fprintf(stderr, "h3 level: gear %s at %.2f %.2f %.2f: axis %.2f %.2f %.2f, %.3f turns a second, %ld frames\n", g->name,
+		fprintf(stderr, "h3 level: gear %s at %.2f %.2f %.2f: axis %.2f %.2f %.2f, %.3f turns a second, %d frames\n", g->name,
 			g->position[0], g->position[1], g->position[2], g->axis[0], g->axis[1], g->axis[2], g->velocity, g->frame_count);
 	shaders = malloc((material_count + 1) * sizeof(short));
 	if (!shaders)
@@ -22031,11 +22031,11 @@ H3_ALIGN static void gear_make(struct build *build)
 }
 
 /* the scenario's sky (its first: a scenery), its model's geometry */
-H3_ALIGN static long sky_model(struct build *build)
+H3_ALIGN static int32_t sky_model(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long count, scenery, model, render_model;
-	unsigned long skies;
+	int32_t count, scenery, model, render_model;
+	uint32_t skies;
 	struct h3_cache_tag t;
 
 	if (!h3_cache_block(cache, build->scenario + H3_SCNR(H3_SCNR_SKIES), 0x14, &count, &skies) || count < 1)
@@ -22062,7 +22062,7 @@ fence, Last Resort's palm leaves, Valhalla's waterfall - must keep its own brigh
 HALO_H3_LIT_DECALS=0: blended at its map's own brightness, as before */
 H3_ALIGN static void lit_decals_set(struct build *build)
 {
-	long i, j;
+	int32_t i, j;
 
 	if (env_float("HALO_H3_LIT_DECALS", 1.0f) == 0.0f)
 		return;
@@ -22088,17 +22088,17 @@ wants read in one pass (the bitmaps into the file as they come) */
 H3_ALIGN static boolean level_read(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long count, i;
-	unsigned long elements;
+	int32_t count, i;
+	uint32_t elements;
 	struct h3_page_request *requests = NULL;
 	struct request_context *contexts = NULL;
-	long request_count = 0, request_capacity = 0;
-	long sky_tag = sky_model(build);
+	int32_t request_count = 0, request_capacity = 0;
+	int32_t sky_tag = sky_model(build);
 	char why[H3_CACHE_WHY_SIZE];
 	boolean ok = FALSE;
-	long first_bsp_request, first_sky_request = 0, sky_request_end = 0, first_gear_request = 0, gear_request_end = 0;
-	long first_prop_request = 0, prop_request_end = 0, first_decorator_request = 0, decorator_request_end = 0;
-	long first_neighbour_request = 0, neighbour_request_end = 0;
+	int32_t first_bsp_request, first_sky_request = 0, sky_request_end = 0, first_gear_request = 0, gear_request_end = 0;
+	int32_t first_prop_request = 0, prop_request_end = 0, first_decorator_request = 0, decorator_request_end = 0;
+	int32_t first_neighbour_request = 0, neighbour_request_end = 0;
 
 	/* the atmosphere (the sky's maps are hazed by it) */
 	atmosphere_read(build);
@@ -22214,7 +22214,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 					!strstr(tag_short_name(h3_cache_tag_name(cache, sh->h3_tag)), "sun") && !getenv("HALO_H3_NO_SKY_HAZE"))
 				{
 					struct bitmap *hb = &build->bitmaps[sh->bitmap];
-					long other;
+					int32_t other;
 
 					/* (a map a level surface draws too - Last Resort's ocean, its
 					water's - is not the sky's alone: left as it is) */
@@ -22319,9 +22319,9 @@ H3_ALIGN static boolean level_read(struct build *build)
 					colour a cloud's white - the detail's look left out; an additive
 					cloud's colour goes by its alpha, dimmed: its dark detail isn't
 					multiplied in) */
-					long source = build->bitmaps[sh->bitmap].h3_tag;
+					int32_t source = build->bitmaps[sh->bitmap].h3_tag;
 					boolean masked = strstr(tag_short_name(h3_cache_tag_name(cache, source)), "_mask") != NULL;
-					long bright = bitmap_for_mode(build, source, 5);
+					int32_t bright = bitmap_for_mode(build, source, 5);
 
 					if (bright != NONE)
 					{
@@ -22360,7 +22360,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 	{
 		for (i = 0; i < count; i++)
 		{
-			long vb = h3_cache_read16(cache, elements + 0x10 * i + 0xC);
+			int32_t vb = h3_cache_read16(cache, elements + 0x10 * i + 0xC);
 			struct vertex_buffer *v;
 			struct h3_page_request *r;
 
@@ -22412,7 +22412,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 	{
 		struct prop *prop = &build->props[i];
 		struct h3_cache_tag t;
-		long model = NONE;
+		int32_t model = NONE;
 
 		if (h3_cache_tag_get(cache, prop->object_tag, &t) && h3_cache_tag_get(cache, h3_cache_reference(cache, t.address + 0x34), &t))
 			model = h3_cache_reference(cache, t.address);
@@ -22439,7 +22439,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 		struct h3_page_request *q = request_add(&requests, &request_count, &request_capacity);
 		struct h3_resource r;
 
-		if (q && h3_cache_resource_get(cache, (long)build->gear.frame_count >> 16, &r) && r.page[0] != NONE)
+		if (q && h3_cache_resource_get(cache, (int32_t)build->gear.frame_count >> 16, &r) && r.page[0] != NONE)
 		{
 			q->page = r.page[0];
 			q->offset = r.offset[0];
@@ -22458,7 +22458,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 	{
 		for (i = 0; i < count; i++)
 		{
-			long vb = (long)h3_cache_read32(cache, elements + 0x10 * i + 0xC);
+			int32_t vb = (int32_t)h3_cache_read32(cache, elements + 0x10 * i + 0xC);
 			struct vertex_buffer *v;
 			struct h3_page_request *r;
 
@@ -22469,7 +22469,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 				continue;
 			r->page = build->bsp_geometry.resource.page[0];
 			r->offset = build->bsp_geometry.resource.offset[0] + v->offset;
-			r->size = (unsigned long)v->count * 20;
+			r->size = (uint32_t)v->count * 20;
 			r->tag = REQUEST_VERTEX_LIGHT;
 			r->context = (void *)(uintptr_t)(vb);
 			v->light_done = TRUE;   /* (asked for once) */
@@ -22481,27 +22481,27 @@ H3_ALIGN static boolean level_read(struct build *build)
 	/* the lightprobe textures, every slice */
 	for (i = 0; i < 2; i++)
 	{
-		long tag = h3_cache_reference(cache, build->lbsp + (i ? H3_LBSP_INTENSITY_TEXTURE : H3_LBSP_LIGHTPROBE_TEXTURE));
+		int32_t tag = h3_cache_reference(cache, build->lbsp + (i ? H3_LBSP_INTENSITY_TEXTURE : H3_LBSP_LIGHTPROBE_TEXTURE));
 		struct h3_cache_tag t;
-		long resource_count;
-		unsigned long resources;
+		int32_t resource_count;
+		uint32_t resources;
 		struct h3_resource r;
 		struct h3_page_request *q;
 
 		if (!h3_cache_tag_get(cache, tag, &t) || !h3_cache_block(cache, t.address + 0x8C, 8, &resource_count, &resources) ||
-			resource_count < 1 || !h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
+			resource_count < 1 || !h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, resources) & 0xFFFF), &r))
 		{
 			continue;
 		}
 		if (!i)
 		{
-			long image_count = 0;
-			unsigned long images = 0;
-			long side = H3_LIGHTPROBE_SIZE_STANDARD;
+			int32_t image_count = 0;
+			uint32_t images = 0;
+			int32_t side = H3_LIGHTPROBE_SIZE_STANDARD;
 
 			if (h3_cache_block(cache, t.address + 0x60, 0x30, &image_count, &images) && image_count >= 1)
 			{
-				long w = (long)(short)h3_cache_read16(cache, images + 4), h = (long)(short)h3_cache_read16(cache, images + 6);
+				int32_t w = (int32_t)(short)h3_cache_read16(cache, images + 4), h = (int32_t)(short)h3_cache_read16(cache, images + 6);
 
 				if (w == h && w >= 64 && w <= 2048 && !(w & 3) && !(getenv("HALO_H3_LIGHTPROBE_SIZE_FIXED") && atoi(getenv("HALO_H3_LIGHTPROBE_SIZE_FIXED"))))
 					side = w;
@@ -22513,28 +22513,28 @@ H3_ALIGN static boolean level_read(struct build *build)
 			h3_lightprobe_small_side = 0;
 			if (h3_x360 && image_count >= 1 && env_float("HALO_H3_FAKE_LIGHTMAP", 1.0f) != 0.0f)
 			{
-				long w = (long)(short)h3_cache_read16(cache, images + 4), h = (long)(short)h3_cache_read16(cache, images + 6);
+				int32_t w = (int32_t)(short)h3_cache_read16(cache, images + 4), h = (int32_t)(short)h3_cache_read16(cache, images + 6);
 
 				if (w == h && w >= 4 && w < 64 && !(w & (w - 1)))
 				{
 					h3_lightprobe_small_side = w;
-					platform_log("h3 level: the lightprobe texture is %ld x %ld (a fake lightmap): spread over %ld x %ld", w, w,
-						(long)H3_LIGHTPROBE_SIZE_STANDARD, (long)H3_LIGHTPROBE_SIZE_STANDARD);
+					platform_log("h3 level: the lightprobe texture is %d x %d (a fake lightmap): spread over %d x %d", w, w,
+						(int32_t)H3_LIGHTPROBE_SIZE_STANDARD, (int32_t)H3_LIGHTPROBE_SIZE_STANDARD);
 				}
 			}
 			if (side != H3_LIGHTPROBE_SIZE_STANDARD)
-				platform_log("h3 level: the lightprobe texture is %ld x %ld", side, side);
+				platform_log("h3 level: the lightprobe texture is %d x %d", side, side);
 			h3_lightprobe_size = side;
 			for (h3_lightprobe_step = 1; side / h3_lightprobe_step > LIGHTMAP_ATLAS && env_float("HALO_H3_LIGHTPROBE_STEP", 1.0f) != 0.0f; h3_lightprobe_step *= 2)
 				;
 			if (h3_lightprobe_step > 1)
-				platform_log("h3 level: the lightprobe texture is kept at %ld x %ld (the lightmap page's %ld)", side / h3_lightprobe_step,
-					side / h3_lightprobe_step, (long)LIGHTMAP_ATLAS);
+				platform_log("h3 level: the lightprobe texture is kept at %d x %d (the lightmap page's %d)", side / h3_lightprobe_step,
+					side / h3_lightprobe_step, (int32_t)LIGHTMAP_ATLAS);
 		}
 		if (h3_lightprobe_small_side)
 		{
-			unsigned long stride = h3x_tiled_size((unsigned long)h3_lightprobe_small_side / 4, (unsigned long)h3_lightprobe_small_side / 4, 16);
-			unsigned long need = stride * (i ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES);
+			uint32_t stride = h3x_tiled_size((uint32_t)h3_lightprobe_small_side / 4, (uint32_t)h3_lightprobe_small_side / 4, 16);
+			uint32_t need = stride * (i ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES);
 
 			if (r.page[0] != NONE && r.size[0] >= need && (q = request_add(&requests, &request_count, &request_capacity)) != NULL)
 			{
@@ -22546,12 +22546,12 @@ H3_ALIGN static boolean level_read(struct build *build)
 			h3_resource_free(&r);
 			continue;
 		}
-		if (r.page[0] != NONE && r.size[0] >= (unsigned long)H3_LIGHTPROBE_SIZE * H3_LIGHTPROBE_SIZE * (i ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES) &&
+		if (r.page[0] != NONE && r.size[0] >= (uint32_t)H3_LIGHTPROBE_SIZE * H3_LIGHTPROBE_SIZE * (i ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES) &&
 			(q = request_add(&requests, &request_count, &request_capacity)) != NULL)
 		{
 			q->page = r.page[0];
 			q->offset = r.offset[0];
-			q->size = (unsigned long)H3_LIGHTPROBE_SIZE * H3_LIGHTPROBE_SIZE * (i ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES);
+			q->size = (uint32_t)H3_LIGHTPROBE_SIZE * H3_LIGHTPROBE_SIZE * (i ? H3_INTENSITY_SLICES : H3_LIGHTPROBE_SLICES);
 			q->tag = i ? REQUEST_INTENSITY : REQUEST_LIGHTPROBE;
 		}
 		h3_resource_free(&r);
@@ -22559,14 +22559,14 @@ H3_ALIGN static boolean level_read(struct build *build)
 
 	/* the collision: the level's BSP and the instanced geometry's */
 	{
-		unsigned long datum = h3_cache_read32(cache, build->sbsp + H3_SBSP_COLLISION_RESOURCE);
+		uint32_t datum = h3_cache_read32(cache, build->sbsp + H3_SBSP_COLLISION_RESOURCE);
 		struct h3_resource *r = &build->collision_resource;
-		long first;
-		unsigned long kind, at, definitions;
+		int32_t first;
+		uint32_t kind, at, definitions;
 
 		boolean large = FALSE;
 
-		if (datum == 0xFFFFFFFFUL || !h3_cache_resource_get(cache, (long)(datum & 0xFFFF), r) || r->page[0] == NONE)
+		if (datum == 0xFFFFFFFFUL || !h3_cache_resource_get(cache, (int32_t)(datum & 0xFFFF), r) || r->page[0] == NONE)
 		{
 			build_fail(build, "its collision is damaged");
 			goto done;
@@ -22589,23 +22589,23 @@ H3_ALIGN static boolean level_read(struct build *build)
 		}
 		for (i = first; i < request_count; i++)
 			requests[i].tag = 1000 + (requests[i].tag - 1000), requests[i].context = (void *)-1L;
-		build->definition_count = (long)h3_resource_read32(r, r->root + H3_DEFINITIONS_FIELD);
+		build->definition_count = (int32_t)h3_resource_read32(r, r->root + H3_DEFINITIONS_FIELD);
 		if (build->definition_count < 0 || build->definition_count > 0x4000 ||
 			(build->definition_count && (!h3_resource_pointer(r, r->root + H3_DEFINITIONS_FIELD + 4, &kind, &definitions) || kind != 2 ||
-				definitions > r->control_size || (unsigned long)build->definition_count * H3_DEFINITION_SIZE > r->control_size - definitions)))
+				definitions > r->control_size || (uint32_t)build->definition_count * H3_DEFINITION_SIZE > r->control_size - definitions)))
 		{
 			build->definition_count = 0;
 		}
 		if (getenv("HALO_H3_COLLISION_DEBUG"))
 		{
-			unsigned long o;
+			uint32_t o;
 
-			fprintf(stderr, "h3 collision: control %lu bytes, root %lu, large %d, definitions %ld at %lu\n", r->control_size, r->root,
+			fprintf(stderr, "h3 collision: control %u bytes, root %u, large %d, definitions %d at %u\n", r->control_size, r->root,
 				(int)large, build->definition_count, build->definition_count ? definitions : 0);
 			for (o = 0; o < 0x30; o += 4)
-				fprintf(stderr, " root+%02lX %08lX\n", o, h3_resource_read32(r, r->root + o));
+				fprintf(stderr, " root+%02X %08X\n", o, h3_resource_read32(r, r->root + o));
 			for (o = 0; build->definition_count && o < 0x1A0 && definitions + o + 4 <= r->control_size; o += 4)
-				fprintf(stderr, " def+%03lX %08lX %g\n", o, read32(r->control + definitions + o), readf(r->control + definitions + o));
+				fprintf(stderr, " def+%03X %08X %g\n", o, read32(r->control + definitions + o), readf(r->control + definitions + o));
 		}
 		build->definition_collision = calloc(build->definition_count + 1, sizeof(*build->definition_collision));
 		build->definition_radius = calloc(build->definition_count + 1, sizeof(float));
@@ -22617,7 +22617,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 		}
 		for (i = 0; i < build->definition_count; i++)
 		{
-			long k;
+			int32_t k;
 
 			first = request_count;
 			build->definition_radius[i] = readf(r->control + definitions + H3_DEFINITION_SIZE * i + 0x10);
@@ -22703,7 +22703,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 		}
 		else if (i >= first_decorator_request && i < decorator_request_end)
 		{
-			long p;
+			int32_t p;
 
 			c->kind = REQUEST_DECORATOR_BUFFER;
 			c->index = 0;
@@ -22715,7 +22715,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 		}
 		else if (i >= first_prop_request && i < prop_request_end)
 		{
-			long p;
+			int32_t p;
 
 			c->kind = REQUEST_PROP_GEOMETRY;
 			c->index = 0;
@@ -22727,7 +22727,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 		}
 		else if (q->tag >= 1000 && q->tag < 1008)
 		{
-			long which = (long)(uintptr_t)q->context;
+			int32_t which = (int32_t)(uintptr_t)q->context;
 
 			c->kind = which == -1 ? REQUEST_COLLISION : REQUEST_DEFINITION_COLLISION;
 			c->index = which == -1 ? 0 : -2 - which;
@@ -22738,7 +22738,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 		else
 		{
 			c->kind = q->tag;
-			c->index = (long)(uintptr_t)q->context;
+			c->index = (int32_t)(uintptr_t)q->context;
 		}
 		if (c->kind == REQUEST_GEOMETRY || c->kind == REQUEST_SKY_GEOMETRY)
 		{
@@ -22763,7 +22763,7 @@ H3_ALIGN static boolean level_read(struct build *build)
 	{
 		struct h3_page_request *second = calloc(build->bitmap_count + 1, sizeof(*second));
 		struct request_context *second_contexts = calloc(build->bitmap_count + 1, sizeof(*second_contexts));
-		long n = 0;
+		int32_t n = 0;
 		boolean read_second;
 
 		if (!second || !second_contexts)
@@ -22853,7 +22853,7 @@ done:
 /* a strip's next triangle (a, b, c counter-clockwise, Halo 3's): joined to
 what is there by repeated indices, turned as its place turns it, given
 clockwise (this engine's) - scene_pack_blocks.c's strip_triangle */
-H3_ALIGN static void strip_triangle(unsigned short *strip, long *count, unsigned short a, unsigned short b, unsigned short c)
+H3_ALIGN static void strip_triangle(unsigned short *strip, int32_t *count, unsigned short a, unsigned short b, unsigned short c)
 {
 	unsigned short swap = b;
 
@@ -22874,23 +22874,23 @@ H3_ALIGN static void strip_triangle(unsigned short *strip, long *count, unsigned
 }
 
 /* (rasterizer_geometry.c's compress_real_vector3d_to_int32_clamp) */
-H3_ALIGN static unsigned long compress_model_vector(float const *vector)
+H3_ALIGN static uint32_t compress_model_vector(float const *vector)
 {
 	float i = vector[0] < -1.f ? -1.f : vector[0] > 1.f ? 1.f : vector[0];
 	float j = vector[1] < -1.f ? -1.f : vector[1] > 1.f ? 1.f : vector[1];
 	float k = vector[2] < -1.f ? -1.f : vector[2] > 1.f ? 1.f : vector[2];
-	long ci = (long)floor((double)i * 1023.5f) & 0x7FF;
-	long cj = (long)floor((double)j * 1023.5f) & 0x7FF;
-	long ck = (long)floor((double)k * 511.5f) & 0x3FF;
+	int32_t ci = (int32_t)floor((double)i * 1023.5f) & 0x7FF;
+	int32_t cj = (int32_t)floor((double)j * 1023.5f) & 0x7FF;
+	int32_t ck = (int32_t)floor((double)k * 511.5f) & 0x3FF;
 
-	return (unsigned long)((((ck << 11) | cj) << 11) | ci);
+	return (uint32_t)((((ck << 11) | cj) << 11) | ci);
 }
 
 H3_ALIGN static short compress_model_real(float value)
 {
 	float clamped = value < -1.f ? -1.f : value > 1.f ? 1.f : value;
 
-	return (short)(long)floor((double)clamped * 32767.5f);
+	return (short)(int32_t)floor((double)clamped * 32767.5f);
 }
 
 /* a definition's mesh made a model (at scale): its parts, one a shader,
@@ -22902,11 +22902,11 @@ enum { MODEL_PART_TRIANGLES = 10000 };
 H3_ALIGN static boolean model_make(struct build *build, struct section const *s, float scale, struct model_made *model,
 	float uv_scale)
 {
-	long p, n;
+	int32_t p, n;
 	float largest = 0.0f;
-	long *remap = malloc((s->vertex_count + 1) * sizeof(long));
+	int32_t *remap = malloc((s->vertex_count + 1) * sizeof(int32_t));
 
-	long chunk_parts = 0;
+	int32_t chunk_parts = 0;
 
 	memset(model, 0, sizeof(*model));
 	/* (a part of more triangles than a strip of this engine's holds - 65535
@@ -22937,13 +22937,13 @@ H3_ALIGN static boolean model_make(struct build *build, struct section const *s,
 	{
 		short shader = s->parts[p].material >= 0 && s->parts[p].material < build->material_count ?
 			build->material_shader[s->parts[p].material] : NONE;
-		long t;
+		int32_t t;
 
 		if (shader == NONE)
 			continue;
 		for (t = 0; t < s->parts[p].count; t++)
 		{
-			long v = s->indices[s->parts[p].first + t];
+			int32_t v = s->indices[s->parts[p].first + t];
 			float u = fabsf(s->coordinates[2 * v] * build->shaders[shader].base_scale[0]);
 			float w = fabsf(s->coordinates[2 * v + 1] * build->shaders[shader].base_scale[1]);
 
@@ -22957,15 +22957,15 @@ H3_ALIGN static boolean model_make(struct build *build, struct section const *s,
 		model->scale = uv_scale;
 	for (p = 0; p < s->part_count; p++)
 	{
-	long part_first = s->parts[p].first, part_count = s->parts[p].count - s->parts[p].count % 3, chunk_first;
+	int32_t part_first = s->parts[p].first, part_count = s->parts[p].count - s->parts[p].count % 3, chunk_first;
 
 	for (chunk_first = 0; chunk_first < part_count || (chunk_first == 0 && part_count == 0); chunk_first += 3 * MODEL_PART_TRIANGLES)
 	{
 		short shader = s->parts[p].material >= 0 && s->parts[p].material < build->material_count ?
 			build->material_shader[s->parts[p].material] : NONE;
 		struct model_part_made *part;
-		long first = part_first + chunk_first, t, used = 0;
-		long count = part_count - chunk_first < 3 * MODEL_PART_TRIANGLES ? part_count - chunk_first : 3 * MODEL_PART_TRIANGLES;
+		int32_t first = part_first + chunk_first, t, used = 0;
+		int32_t count = part_count - chunk_first < 3 * MODEL_PART_TRIANGLES ? part_count - chunk_first : 3 * MODEL_PART_TRIANGLES;
 		unsigned short *strip;
 		unsigned char *out;
 		double centroid[3] = { 0.0, 0.0, 0.0 };
@@ -22973,22 +22973,22 @@ H3_ALIGN static boolean model_make(struct build *build, struct section const *s,
 		if (shader == NONE || count < 3)
 		{
 			if (getenv("HALO_H3_DEBUG") && count >= 3)
-				fprintf(stderr, "h3 level: dropped model part: material %d has no shader, %ld triangles\n", s->parts[p].material, count / 3);
+				fprintf(stderr, "h3 level: dropped model part: material %d has no shader, %d triangles\n", s->parts[p].material, count / 3);
 			continue;
 		}
 		for (n = 0; n < s->vertex_count; n++)
 			remap[n] = -1;
 		for (t = 0; t < count; t++)
 		{
-			long v = s->indices[first + t];
+			int32_t v = s->indices[first + t];
 
 			if (remap[v] < 0)
 				remap[v] = used++;
 		}
 		part = &model->parts[model->part_count];
 		part->shader = shader;
-		part->vertices = malloc((unsigned long)used * 32);
-		strip = malloc((unsigned long)count * 2 * sizeof(unsigned short) + 8);
+		part->vertices = malloc((uint32_t)used * 32);
+		strip = malloc((uint32_t)count * 2 * sizeof(unsigned short) + 8);
 		if (!part->vertices || !strip)
 		{
 			free(part->vertices);
@@ -23048,7 +23048,7 @@ H3_ALIGN static boolean model_make(struct build *build, struct section const *s,
 			}
 		}
 		{
-			long indices = 0;
+			int32_t indices = 0;
 
 			for (t = 0; t + 2 < count; t += 3)
 			{
@@ -23056,7 +23056,7 @@ H3_ALIGN static boolean model_make(struct build *build, struct section const *s,
 					(unsigned short)remap[s->indices[first + t + 1]], (unsigned short)remap[s->indices[first + t + 2]]);
 			}
 			part->strip = (unsigned char *)strip;
-			part->strip_bytes = (unsigned long)indices * 2;
+			part->strip_bytes = (uint32_t)indices * 2;
 			part->triangle_count = indices - 2;
 			for (t = 0; t < indices; t++)
 			{
@@ -23065,14 +23065,14 @@ H3_ALIGN static boolean model_make(struct build *build, struct section const *s,
 				write16(part->strip + 2 * t, value);
 			}
 		}
-		if (model_sources_wanted && (part->sources = malloc((unsigned long)(used + 1) * sizeof(long))) != NULL)
+		if (model_sources_wanted && (part->sources = malloc((uint32_t)(used + 1) * sizeof(int32_t))) != NULL)
 		{
 			for (n = 0; n < s->vertex_count; n++)
 				if (remap[n] >= 0)
 					part->sources[remap[n]] = n;
 		}
 		part->vertex_count = used;
-		part->vertex_bytes = (unsigned long)used * 32;
+		part->vertex_bytes = (uint32_t)used * 32;
 		for (n = 0; n < 3; n++)
 			part->centroid[n] = used ? (float)(centroid[n] / used) : 0.0f;
 		/* (the matchmaking Earth's core under its shell: blended parts are drawn by their
@@ -23093,7 +23093,7 @@ H3_ALIGN static boolean model_make(struct build *build, struct section const *s,
 
 H3_ALIGN static void model_free(struct model_made *model)
 {
-	long p;
+	int32_t p;
 
 	for (p = 0; p < model->part_count; p++)
 	{
@@ -23107,9 +23107,9 @@ H3_ALIGN static void model_free(struct model_made *model)
 
 /* an instance's scale as a key's (SCALE_KEY_UNIT: ten-thousandths), kept to
 the hundredth */
-H3_ALIGN static long scale_key(float scale)
+H3_ALIGN static int32_t scale_key(float scale)
 {
-	long key = (long)floorf(scale * 100.0f + 0.5f);
+	int32_t key = (int32_t)floorf(scale * 100.0f + 0.5f);
 
 	return (key < 1 ? 100 : key) * (SCALE_KEY_UNIT / 100);
 }
@@ -23123,9 +23123,9 @@ copies, 0.025 to 0.8, of definitions up to 26 units across: at 0.025 kept as
 lay 0.14 from where the map has them. Few placements share a hundredth and
 not the scale itself - 2 kinds more on Guardian, 12 on High Ground.
 HALO_H3_COLLISION_SCALE=0: the hundredth, as before) */
-H3_ALIGN static long scale_key_collision(float scale)
+H3_ALIGN static int32_t scale_key_collision(float scale)
 {
-	long key = (long)floorf(scale * (float)SCALE_KEY_UNIT + 0.5f);
+	int32_t key = (int32_t)floorf(scale * (float)SCALE_KEY_UNIT + 0.5f);
 
 	if (key < 1 || (getenv("HALO_H3_COLLISION_SCALE") && !atoi(getenv("HALO_H3_COLLISION_SCALE"))))
 		return scale_key(scale);
@@ -23133,9 +23133,9 @@ H3_ALIGN static long scale_key_collision(float scale)
 }
 
 /* the object (key) of a definition at a scale: found or added (NONE: none) */
-H3_ALIGN static long object_key(struct build *build, short definition, long scale)
+H3_ALIGN static int32_t object_key(struct build *build, short definition, int32_t scale)
 {
-	long i;
+	int32_t i;
 	struct object_key *grown;
 
 	for (i = 0; i < build->key_count; i++)
@@ -23163,11 +23163,11 @@ enum { CLUSTER_SURFACE_ROOM = 32000 };
 /* the cluster that holds a point (the smallest whose bounds hold it, else
 the nearest) with room for surfaces more (CLUSTER_SURFACE_ROOM; else the
 nearest that has) */
-H3_ALIGN static short cluster_of_room(struct build *build, float const centre[3], long surfaces)
+H3_ALIGN static short cluster_of_room(struct build *build, float const centre[3], int32_t surfaces)
 {
 	float best = 1e30f;
 	short cluster = 0;
-	long j;
+	int32_t j;
 	int k;
 
 	for (j = 0; j < build->cluster_count; j++)
@@ -23201,7 +23201,7 @@ H3_ALIGN static short cluster_of_room(struct build *build, float const centre[3]
 #include "h3_level_neighbours.inc"
 #include "h3_objphys_make.inc"
 
-struct instance_order { long index; float size; };
+struct instance_order { int32_t index; float size; };
 
 H3_ALIGN static int instance_order_compare(void const *a, void const *b)
 {
@@ -23225,7 +23225,7 @@ H3_ALIGN static void sky_dome_coordinates(float const *q, float *uv)
 /* a dome texel's light from its triangle's corners (weights w): their lit
 colours mixed (texel_atmosphere off), or their albedo and positions mixed
 and that point put through the sky's atmosphere (sky_dome_draw) */
-H3_ALIGN static void sky_dome_texel(struct build *build, short shader, struct section const *s, long const corner[3], float const w[3],
+H3_ALIGN static void sky_dome_texel(struct build *build, short shader, struct section const *s, int32_t const corner[3], float const w[3],
 	float const *lit, float const *albedo, boolean texel_atmosphere, float const *map, float *o)
 {
 	int k;
@@ -23254,10 +23254,10 @@ vertex's colour times the albedo, times the atmosphere's extinction, plus its
 inscatter, between a triangle's corners), and the vertices given the map's
 coordinates. FALSE: it has no vertex colours or the sky no atmosphere (the
 made gradient, as before), or HALO_H3_SKY_DOME=0 */
-H3_ALIGN static boolean sky_dome_draw(struct build *build, short shader, struct section *s, long first, long count)
+H3_ALIGN static boolean sky_dome_draw(struct build *build, short shader, struct section *s, int32_t first, int32_t count)
 {
 	float *lit, *albedo;
-	long t, v;
+	int32_t t, v;
 	/* (the atmosphere at each texel: Halo 3 draws the dome's own triangles
 	on the screen, this engine a map of it; with the atmosphere worked at
 	the 526 vertices and drawn straight between them, the sun's Mie glow -
@@ -23313,9 +23313,9 @@ H3_ALIGN static boolean sky_dome_draw(struct build *build, short shader, struct 
 	}
 	for (t = 0; t + 2 < count; t += 3)
 	{
-		long corner[3] = { s->indices[first + t], s->indices[first + t + 1], s->indices[first + t + 2] };
+		int32_t corner[3] = { s->indices[first + t], s->indices[first + t + 1], s->indices[first + t + 2] };
 		float uv[3][2], mesh_uv[3][2], area;
-		long x0, x1, y0, y1, x, y;
+		int32_t x0, x1, y0, y1, x, y;
 		int k;
 
 		for (k = 0; k < 3; k++)
@@ -23329,10 +23329,10 @@ H3_ALIGN static boolean sky_dome_draw(struct build *build, short shader, struct 
 		area = (uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]);
 		if (fabsf(area) < 1e-6f)
 			continue;
-		x0 = (long)floorf(fminf(uv[0][0], fminf(uv[1][0], uv[2][0])));
-		x1 = (long)ceilf(fmaxf(uv[0][0], fmaxf(uv[1][0], uv[2][0])));
-		y0 = (long)floorf(fminf(uv[0][1], fminf(uv[1][1], uv[2][1])));
-		y1 = (long)ceilf(fmaxf(uv[0][1], fmaxf(uv[1][1], uv[2][1])));
+		x0 = (int32_t)floorf(fminf(uv[0][0], fminf(uv[1][0], uv[2][0])));
+		x1 = (int32_t)ceilf(fmaxf(uv[0][0], fmaxf(uv[1][0], uv[2][0])));
+		y0 = (int32_t)floorf(fminf(uv[0][1], fminf(uv[1][1], uv[2][1])));
+		y1 = (int32_t)ceilf(fmaxf(uv[0][1], fmaxf(uv[1][1], uv[2][1])));
 		x0 = x0 < 0 ? 0 : x0, y0 = y0 < 0 ? 0 : y0;
 		x1 = x1 > SKY_DOME_SIDE - 1 ? SKY_DOME_SIDE - 1 : x1, y1 = y1 > SKY_DOME_SIDE - 1 ? SKY_DOME_SIDE - 1 : y1;
 		for (y = y0; y <= y1; y++)
@@ -23427,14 +23427,14 @@ H3_ALIGN static void haze_grid_triangle(float *grid, float const *uv0, float con
 	float u[3] = { uv0[0] * HAZE_GRID, uv1[0] * HAZE_GRID, uv2[0] * HAZE_GRID };
 	float v[3] = { uv0[1] * HAZE_GRID, uv1[1] * HAZE_GRID, uv2[1] * HAZE_GRID };
 	float area = (u[1] - u[0]) * (v[2] - v[0]) - (u[2] - u[0]) * (v[1] - v[0]);
-	long x0, x1, y0, y1, x, y;
+	int32_t x0, x1, y0, y1, x, y;
 
 	if (fabsf(area) < 1e-6f)
 		return;
-	x0 = (long)floorf(fminf(u[0], fminf(u[1], u[2])));
-	x1 = (long)ceilf(fmaxf(u[0], fmaxf(u[1], u[2])));
-	y0 = (long)floorf(fminf(v[0], fminf(v[1], v[2])));
-	y1 = (long)ceilf(fmaxf(v[0], fmaxf(v[1], v[2])));
+	x0 = (int32_t)floorf(fminf(u[0], fminf(u[1], u[2])));
+	x1 = (int32_t)ceilf(fmaxf(u[0], fmaxf(u[1], u[2])));
+	y0 = (int32_t)floorf(fminf(v[0], fminf(v[1], v[2])));
+	y1 = (int32_t)ceilf(fmaxf(v[0], fmaxf(v[1], v[2])));
 	if (x1 - x0 > 4 * HAZE_GRID || y1 - y0 > 4 * HAZE_GRID)
 		return;
 	for (y = y0; y <= y1; y++)
@@ -23465,14 +23465,14 @@ H3_ALIGN static void haze_cells_triangle(float *grid, float const *uv0, float co
 	float u[3] = { uv0[0] * TEXEL_GRID, uv1[0] * TEXEL_GRID, uv2[0] * TEXEL_GRID };
 	float v[3] = { uv0[1] * TEXEL_GRID, uv1[1] * TEXEL_GRID, uv2[1] * TEXEL_GRID };
 	float area = (u[1] - u[0]) * (v[2] - v[0]) - (u[2] - u[0]) * (v[1] - v[0]);
-	long x0, x1, y0, y1, x, y;
+	int32_t x0, x1, y0, y1, x, y;
 
 	if (fabsf(area) < 1e-6f)
 		return;
-	x0 = (long)floorf(fminf(u[0], fminf(u[1], u[2]))) - 1;
-	x1 = (long)ceilf(fmaxf(u[0], fmaxf(u[1], u[2]))) + 1;
-	y0 = (long)floorf(fminf(v[0], fminf(v[1], v[2]))) - 1;
-	y1 = (long)ceilf(fmaxf(v[0], fmaxf(v[1], v[2]))) + 1;
+	x0 = (int32_t)floorf(fminf(u[0], fminf(u[1], u[2]))) - 1;
+	x1 = (int32_t)ceilf(fmaxf(u[0], fmaxf(u[1], u[2]))) + 1;
+	y0 = (int32_t)floorf(fminf(v[0], fminf(v[1], v[2]))) - 1;
+	y1 = (int32_t)ceilf(fmaxf(v[0], fmaxf(v[1], v[2]))) + 1;
 	for (y = y0 < 0 ? 0 : y0; y <= y1 && y < TEXEL_GRID; y++)
 	{
 		for (x = x0 < 0 ? 0 : x0; x <= x1 && x < TEXEL_GRID; x++)
@@ -23524,11 +23524,11 @@ H3_ALIGN static boolean sky_part_opaque(struct build const *build, short shader)
 }
 
 /* a material's self-illumination option, 0 none */
-H3_ALIGN static int material_self_illumination(struct build *build, long tag)
+H3_ALIGN static int material_self_illumination(struct build *build, int32_t tag)
 {
 	struct h3_cache_tag t;
-	long count;
-	unsigned long postprocess;
+	int32_t count;
+	uint32_t postprocess;
 
 	if (tag == NONE || !h3_cache_tag_get(build->cache, tag, &t) ||
 		!h3_cache_block(build->cache, t.address + 0x28, 0x8C, &count, &postprocess) || count < 1)
@@ -23544,9 +23544,9 @@ out at beside the original). A cloud of one map has them in its map (sky_haze_wr
 nebula and the backdrop it lies over, Valhalla's wisps - were drawn as their maps alone, as bright as the frame goes:
 their vertices' mean colour goes with their draws (h3_sky_layer.h). A material that lights itself keeps its own.
 HALO_H3_SKY_LAYER_LIGHT: the factor; 0: their maps alone, as before */
-H3_ALIGN static void sky_layer_lights_add(struct build *build, struct section const *s, short const *shaders, long material_count)
+H3_ALIGN static void sky_layer_lights_add(struct build *build, struct section const *s, short const *shaders, int32_t material_count)
 {
-	long p, t;
+	int32_t p, t;
 
 	if (!s->colours || !sky_layers_own(build) || !sky_pixel_haze(build) || env_float("HALO_H3_SKY_LAYER_LIGHT", 1.0f) == 0.0f)
 		return;
@@ -23596,12 +23596,12 @@ H3_ALIGN static void sky_layer_lights_add(struct build *build, struct section co
 H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bounds)
 {
 	struct h3_cache *cache = build->cache;
-	long sky_tag = sky_model(build);
+	int32_t sky_tag = sky_model(build);
 	struct h3_cache_tag t;
-	long material_count, i;
-	unsigned long materials;
+	int32_t material_count, i;
+	uint32_t materials;
 	short *shaders, *saved_shaders;
-	long saved_count;
+	int32_t saved_count;
 	float matrix[13];
 
 	if (sky_tag == NONE || !build->sky_geometry.mesh_count || !h3_cache_tag_get(cache, sky_tag, &t) ||
@@ -23640,8 +23640,8 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 				s->group = 'schi', s->blend = 3 | 0x100;
 		}
 		if (shaders[i] != NONE && getenv("HALO_H3_SKY_DEBUG"))
-			platform_log("h3 sky: material %ld %s: group %08lx blend %x bitmap %d", i, build->shaders[shaders[i]].path,
-				(unsigned long)build->shaders[shaders[i]].group, (unsigned)build->shaders[shaders[i]].blend, (int)build->shaders[shaders[i]].bitmap);
+			platform_log("h3 sky: material %d %s: group %08x blend %x bitmap %d", i, build->shaders[shaders[i]].path,
+				(uint32_t)build->shaders[shaders[i]].group, (unsigned)build->shaders[shaders[i]].blend, (int)build->shaders[shaders[i]].bitmap);
 	}
 	memset(matrix, 0, sizeof(matrix));
 	matrix[0] = matrix[4] = matrix[8] = 1.0f;
@@ -23667,7 +23667,7 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 		/* (how much of the sky model Halo 3's sky atmosphere
 		lets through, its vertices' mean - atmosphere_sky_hidden) */
 		{
-			long v;
+			int32_t v;
 
 			for (v = 0; v < s.vertex_count && build->atmosphere_sky.on; v++)
 			{
@@ -23689,11 +23689,11 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 			}
 		}
 		if (getenv("HALO_H3_DEBUG"))
-			fprintf(stderr, "h3 level: sky mesh %ld: %ld vertices, %ld indices, %ld parts, material %d\n", i, s.vertex_count,
+			fprintf(stderr, "h3 level: sky mesh %d: %d vertices, %d indices, %d parts, material %d\n", i, s.vertex_count,
 				s.index_count, s.part_count, s.part_count ? s.parts[0].material : -1);
 		/* (the dome's texture coordinates its elevation's: the gradient's) */
 		{
-			long p, t;
+			int32_t p, t;
 
 			for (p = 0; p < s.part_count; p++)
 			{
@@ -23705,7 +23705,7 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 					continue;
 				for (t = 0; t < s.parts[p].count; t++)
 				{
-					long v = s.indices[s.parts[p].first + t];
+					int32_t v = s.indices[s.parts[p].first + t];
 					float const *q = s.positions + 3 * v;
 					float elevation = atan2f(q[2], sqrtf(q[0] * q[0] + q[1] * q[1]) + 1.0f);
 
@@ -23720,7 +23720,7 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 		}
 		if (getenv("HALO_H3_SKY_UV_DEBUG"))
 		{
-			long p, t;
+			int32_t p, t;
 
 			for (p = 0; p < s.part_count; p++)
 			{
@@ -23730,7 +23730,7 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 
 				for (t = 0; t < s.parts[p].count; t++)
 				{
-					long v = s.indices[s.parts[p].first + t];
+					int32_t v = s.indices[s.parts[p].first + t];
 					float const *q = s.positions + 3 * v;
 					float place[4] = { q[0], q[1], q[2], sqrtf(q[0] * q[0] + q[1] * q[1]) };
 					int k;
@@ -23746,9 +23746,9 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 						phi[k] = fmaxf(phi[k], place[k]);
 					}
 				}
-				platform_log("h3 sky uv: mesh %ld part %ld %s: u %.3f..%.3f v %.3f..%.3f, x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f, from the axis %.0f..%.0f (%ld indices)", i, p,
+				platform_log("h3 sky uv: mesh %d part %d %s: u %.3f..%.3f v %.3f..%.3f, x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f, from the axis %.0f..%.0f (%d indices)", i, p,
 					shader != NONE ? build->shaders[shader].path : "-", lo[0], hi[0], lo[1], hi[1], plo[0], phi[0], plo[1], phi[1], plo[2], phi[2],
-					plo[3], phi[3], (long)s.parts[p].count);
+					plo[3], phi[3], (int32_t)s.parts[p].count);
 			}
 		}
 		sky_layer_lights_add(build, &s, shaders, material_count);
@@ -23756,7 +23756,7 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 		middle, summed - the sky model's own coordinates, Halo 3's sky object
 		at the origin) */
 		{
-			long p, t;
+			int32_t p, t;
 
 			for (p = 0; p < s.part_count; p++)
 			{
@@ -23767,7 +23767,7 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 					continue;
 				for (t = 0; t < s.parts[p].count; t++)
 				{
-					long v = s.indices[s.parts[p].first + t];
+					int32_t v = s.indices[s.parts[p].first + t];
 					float extinction[3], inscatter[3];
 					int k;
 
@@ -23815,13 +23815,13 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 				the horizon and left the skyline out) */
 				if (hb->haze_texel && s.coordinates && (hb->haze_cells || (hb->haze_cells = calloc(TEXEL_GRID * TEXEL_GRID * 7, sizeof(float))) != NULL))
 				{
-					long first = s.parts[p].first;
+					int32_t first = s.parts[p].first;
 					float view[3];
 
 					menu_haze_view(build, view);
 					for (t = 0; t + 2 < s.parts[p].count; t += 3)
 					{
-						long tri[3], q;
+						int32_t tri[3], q;
 						float light[3][6];
 
 						tri[0] = s.indices[first + t];
@@ -23838,11 +23838,11 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 				if (hb->cloud && s.colours && s.coordinates && menu_rule(build, "HALO_H3_CLOUD_TEXEL_LIGHT") &&
 					(hb->haze_grid || (hb->haze_grid = calloc(HAZE_GRID * HAZE_GRID * 7, sizeof(float))) != NULL))
 				{
-					long first = s.parts[p].first, count = s.parts[p].count;
+					int32_t first = s.parts[p].first, count = s.parts[p].count;
 
 					for (t = 0; t + 2 < count; t += s.parts[p].type == 5 ? 1 : 3)
 					{
-						long tri[3], q;
+						int32_t tri[3], q;
 						float light[3][6];
 
 						tri[0] = s.indices[first + t];
@@ -23888,12 +23888,12 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 				rule, menu_rule: HALO_H3_SKY_SORT) */
 				if (menu_rule(build, "HALO_H3_SKY_SORT") || sky_depth_order(build))
 				{
-					long j, p, t;
+					int32_t j, p, t;
 
 					for (j = 0; j < mesh.part_count; j++)
 					{
 						double sum = 0.0;
-						long used = 0;
+						int32_t used = 0;
 						float length, *c = mesh.parts[j].centroid;
 
 						for (p = 0; p < s.part_count; p++)
@@ -23923,7 +23923,7 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 							c[0] *= r, c[1] *= r, c[2] *= r;
 						}
 						if (getenv("HALO_H3_SKY_DEBUG"))
-							platform_log("h3 sky: part %ld shader %d: centroid %.1f %.1f %.1f (mean distance %.1f)", j, (int)mesh.parts[j].shader,
+							platform_log("h3 sky: part %d shader %d: centroid %.1f %.1f %.1f (mean distance %.1f)", j, (int)mesh.parts[j].shader,
 								c[0], c[1], c[2], (float)(sum / used) * env_float("HALO_H3_SKY_MODEL_SCALE", 1.0f));
 					}
 				}
@@ -23950,7 +23950,7 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 	if ((menu_rule(build, "HALO_H3_SKY_SORT") || sky_depth_order(build)) && build->sky_model.part_count > 1)
 	{
 		boolean opaque_first = sky_depth_order(build);
-		long a, b;
+		int32_t a, b;
 
 		for (a = 1; a < build->sky_model.part_count; a++)
 		{
@@ -23987,12 +23987,12 @@ H3_ALIGN static void sky_add(struct build *build, short cluster, float const *bo
 the walk of this engine's bsp3d_test_point over the Halo 3 collision BSP's
 3D nodes (h3_collision_sizes: plane at 0, back and front children of 24
 bits at 2 and 5, the top bit a leaf, all ones none) */
-H3_ALIGN static unsigned long slot_group(long slot);
+H3_ALIGN static uint32_t slot_group(int32_t slot);
 
 H3_ALIGN static boolean point_in_level(struct build const *build, float const p[3])
 {
 	struct collision_bsp const *bsp = &build->collision;
-	unsigned long node = 0;
+	uint32_t node = 0;
 	int depth = 0;
 
 	if (!bsp->counts[0] || !bsp->arrays[0] || !bsp->arrays[1])
@@ -24004,16 +24004,16 @@ H3_ALIGN static boolean point_in_level(struct build const *build, float const p[
 		unsigned short plane_index;
 		float d;
 
-		if (node >= (unsigned long)bsp->counts[0] || depth++ > 256)
+		if (node >= (uint32_t)bsp->counts[0] || depth++ > 256)
 			return FALSE;
 		if (bsp->large)
 		{
-			unsigned long large_plane;
+			uint32_t large_plane;
 
 			/* (ODST's large collision BSP: longs, the top bit a leaf) */
 			n = bsp->arrays[0] + 12 * node;
 			large_plane = read32(n) & 0x7FFFFFFFUL;
-			if (large_plane >= (unsigned long)bsp->counts[1])
+			if (large_plane >= (uint32_t)bsp->counts[1])
 				return FALSE;
 			plane = bsp->arrays[1] + 16 * large_plane;
 			d = readf(plane) * p[0] + readf(plane + 4) * p[1] + readf(plane + 8) * p[2] - readf(plane + 12);
@@ -24030,7 +24030,7 @@ H3_ALIGN static boolean point_in_level(struct build const *build, float const p[
 			return FALSE;
 		plane = bsp->arrays[1] + 16 * plane_index;
 		d = readf(plane) * p[0] + readf(plane + 4) * p[1] + readf(plane + 8) * p[2] - readf(plane + 12);
-		node = d >= 0.0f ? (n[5] | (n[6] << 8) | ((unsigned long)n[7] << 16)) : (n[2] | (n[3] << 8) | ((unsigned long)n[4] << 16));
+		node = d >= 0.0f ? (n[5] | (n[6] << 8) | ((uint32_t)n[7] << 16)) : (n[2] | (n[3] << 8) | ((uint32_t)n[4] << 16));
 		if (node == 0xFFFFFF)
 			return FALSE;
 		if (node & 0x800000)
@@ -24118,20 +24118,20 @@ surfaces, the one that brings the most of such placements' centres into a
 leaf (the nearest to the old centre of those), and the radius grown to hold
 the old sphere. How many placements that brought in; *left those whose
 centre is still in none. HALO_H3_COLLISION_CENTRE=0: not */
-H3_ALIGN static long key_centre_into_level(struct build *build, long key_index, long *left)
+H3_ALIGN static int32_t key_centre_into_level(struct build *build, int32_t key_index, int32_t *left)
 {
 	struct object_key *key = &build->keys[key_index];
 	struct collision_bsp const *b = key_collision(build, key);
 	static float const fronts[3] = { 0.1f, 0.3f, 0.6f };
 	float scale = key->scale / (float)SCALE_KEY_UNIT, old[3], best[3], best_distance = 1e30f;
-	long *needing, needing_count = 0, best_count = 0, best_open = 0, i, step;
+	int32_t *needing, needing_count = 0, best_count = 0, best_open = 0, i, step;
 	boolean centre_open = !(getenv("HALO_H3_COLLISION_CENTRE_OPEN") && !atoi(getenv("HALO_H3_COLLISION_CENTRE_OPEN")));
 	int k, f;
 
 	*left = 0;
 	if (!b || key->definition < 0 || scale <= 0.0f || (getenv("HALO_H3_COLLISION_CENTRE") && !atoi(getenv("HALO_H3_COLLISION_CENTRE"))))
 		return 0;
-	needing = malloc((size_t)(key->uses + 1) * sizeof(long));
+	needing = malloc((size_t)(key->uses + 1) * sizeof(int32_t));
 	if (!needing)
 		return 0;
 	for (i = 0; i < build->instance_count && needing_count < key->uses; i++)
@@ -24153,28 +24153,28 @@ H3_ALIGN static long key_centre_into_level(struct build *build, long key_index, 
 	for (i = 0; i < b->counts[5]; i += step)
 	{
 		unsigned char const *surface = b->arrays[5] + COLLISION_SIZE(b, 5) * i;
-		unsigned long plane = b->large ? read32(surface) : (unsigned long)(unsigned short)read16(surface);
-		unsigned long first = b->large ? read32(surface + 4) : (unsigned long)(unsigned short)read16(surface + 2), edge = first;
+		uint32_t plane = b->large ? read32(surface) : (uint32_t)(unsigned short)read16(surface);
+		uint32_t first = b->large ? read32(surface + 4) : (uint32_t)(unsigned short)read16(surface + 2), edge = first;
 		boolean flipped = b->large ? (plane & 0x80000000UL) != 0 : (plane & 0x8000) != 0;
 		float sum[3] = { 0.0f, 0.0f, 0.0f };
-		long corners = 0;
+		int32_t corners = 0;
 
 		plane &= b->large ? 0x7FFFFFFFUL : 0x7FFFUL;
-		if (plane >= (unsigned long)b->counts[1])
+		if (plane >= (uint32_t)b->counts[1])
 			continue;
 		do
 		{
 			unsigned char const *e;
-			unsigned long word[6], vertex;
+			uint32_t word[6], vertex;
 
-			if (edge >= (unsigned long)b->counts[6])
+			if (edge >= (uint32_t)b->counts[6])
 				break;
 			e = b->arrays[6] + COLLISION_SIZE(b, 6) * edge;
 			for (k = 0; k < 6; k++)
-				word[k] = b->large ? read32(e + 4 * k) : (unsigned long)(unsigned short)read16(e + 2 * k);
-			vertex = word[4] == (unsigned long)i ? word[0] : word[1];
-			edge = word[4] == (unsigned long)i ? word[2] : word[3];
-			if (vertex >= (unsigned long)b->counts[7])
+				word[k] = b->large ? read32(e + 4 * k) : (uint32_t)(unsigned short)read16(e + 2 * k);
+			vertex = word[4] == (uint32_t)i ? word[0] : word[1];
+			edge = word[4] == (uint32_t)i ? word[2] : word[3];
+			if (vertex >= (uint32_t)b->counts[7])
 				break;
 			for (k = 0; k < 3; k++)
 				sum[k] += readf(b->arrays[7] + COLLISION_SIZE(b, 7) * vertex + 4 * k);
@@ -24185,7 +24185,7 @@ H3_ALIGN static long key_centre_into_level(struct build *build, long key_index, 
 		for (f = 0; f < 3; f++)
 		{
 			float distance = 0.0f;
-			long count = 0, open = 0, n;
+			int32_t count = 0, open = 0, n;
 
 			for (k = 0; k < 3; k++)
 			{
@@ -24256,8 +24256,8 @@ fits the set's triangles), the first of each cell placed */
 H3_ALIGN static void decorators_add(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long cluster_count, d;
-	unsigned long clusters;
+	int32_t cluster_count, d;
+	uint32_t clusters;
 	float light[3];
 	struct placed_page page;
 
@@ -24278,13 +24278,13 @@ H3_ALIGN static void decorators_add(struct build *build)
 		unsigned char mesh[H3_MESH_SIZE];
 		struct vertex_buffer *vb;
 		float bounds[10];
-		long subpart_count, pass, i, j;
-		unsigned long subparts;
+		int32_t subpart_count, pass, i, j;
+		uint32_t subparts;
 		struct section variants[16];
-		long variant_count = 0, variant_triangles = 0;
+		int32_t variant_count = 0, variant_triangles = 0;
 		float cell = 0.1f;
 		short *saved_shaders = build->material_shader;
-		long saved_count = build->material_count;
+		int32_t saved_count = build->material_count;
 		short shader = set->shader;
 		boolean x360_layout = h3_cache_is_x360(cache) && (getenv("HALO_H3_DECORATOR_X360") ? atoi(getenv("HALO_H3_DECORATOR_X360")) != 0 : build->menu_level);
 
@@ -24304,35 +24304,35 @@ H3_ALIGN static void decorators_add(struct build *build)
 		if (getenv("HALO_H3_DECORATOR_LOG"))
 		{
 			char hex[200] = "";
-			long k;
+			int32_t k;
 
 			for (k = 0; k < 0x30; k++)
 				snprintf(hex + 3 * k, 4, "%02x ", mesh[k]);
-			platform_log("h3 level: decorator %s model: %ld meshes, mesh %s; vertex buffer %d: stride %d count %ld declaration %d; %ld index buffers; %ld subparts",
-				set->name, (long)g->mesh_count, hex, (int)read16(mesh + 0x18), (int)vb->stride, (long)vb->count, (int)vb->declaration, (long)g->index_buffer_count, subpart_count);
+			platform_log("h3 level: decorator %s model: %d meshes, mesh %s; vertex buffer %d: stride %d count %d declaration %d; %d index buffers; %d subparts",
+				set->name, (int32_t)g->mesh_count, hex, (int)read16(mesh + 0x18), (int)vb->stride, (int32_t)vb->count, (int)vb->declaration, (int32_t)g->index_buffer_count, subpart_count);
 			for (k = 0; k < 6 && k < vb->count; k++)
 			{
-				unsigned char const *x = vb->data + (unsigned long)vb->stride * k;
+				unsigned char const *x = vb->data + (uint32_t)vb->stride * k;
 				char v[100] = "";
-				long j;
+				int32_t j;
 
 				for (j = 0; j < vb->stride && j < 32; j++)
 					snprintf(v + 3 * j, 4, "%02x ", x[j]);
-				platform_log("h3 level: decorator %s vertex %ld: %s", set->name, k, v);
+				platform_log("h3 level: decorator %s vertex %d: %s", set->name, k, v);
 			}
 			for (k = 0; k < subpart_count && k < 6; k++)
 			{
 				unsigned char const *sp = h3_cache_at(cache, subparts + 8 * k, 8);
 
 				if (sp)
-					platform_log("h3 level: decorator %s subpart %ld: %02x %02x %02x %02x %02x %02x %02x %02x", set->name, k, sp[0], sp[1], sp[2], sp[3], sp[4], sp[5], sp[6], sp[7]);
+					platform_log("h3 level: decorator %s subpart %d: %02x %02x %02x %02x %02x %02x %02x %02x", set->name, k, sp[0], sp[1], sp[2], sp[3], sp[4], sp[5], sp[6], sp[7]);
 			}
 		}
 		/* the variants: a subpart's strip each */
 		for (i = 0; i < subpart_count && variant_count < 16; i++)
 		{
 			unsigned char const *sp = h3_cache_at(cache, subparts + 8 * i, 8);
-			long first = sp ? (unsigned short)read16(sp) : 0, count = sp ? (unsigned short)read16(sp + 2) : 0, k, used = 0;
+			int32_t first = sp ? (unsigned short)read16(sp) : 0, count = sp ? (unsigned short)read16(sp + 2) : 0, k, used = 0;
 			struct section *s = &variants[variant_count];
 
 			if (count < 3 || first + count > vb->count)
@@ -24350,7 +24350,7 @@ H3_ALIGN static void decorators_add(struct build *build)
 			}
 			for (k = 0; k < count; k++)
 			{
-				unsigned char const *x = vb->data + (unsigned long)vb->stride * (first + k);
+				unsigned char const *x = vb->data + (uint32_t)vb->stride * (first + k);
 				int c;
 
 				/* (the 360's: four 16-bit position words and two of texture coordinates, big-endian,
@@ -24375,7 +24375,7 @@ H3_ALIGN static void decorators_add(struct build *build)
 				s->indices[used++] = (unsigned short)((k & 1) ? k + 1 : k + 2);
 			}
 			if (getenv("HALO_H3_DECORATOR_LOG"))
-				platform_log("h3 level: decorator %s variant %ld: %ld vertices, uv bounds %.3f..%.3f %.3f..%.3f; uv %.3f %.3f, %.3f %.3f, %.3f %.3f, %.3f %.3f; z %.2f %.2f %.2f %.2f", set->name, i, count,
+				platform_log("h3 level: decorator %s variant %d: %d vertices, uv bounds %.3f..%.3f %.3f..%.3f; uv %.3f %.3f, %.3f %.3f, %.3f %.3f, %.3f %.3f; z %.2f %.2f %.2f %.2f", set->name, i, count,
 					bounds[6], bounds[7], bounds[8], bounds[9], s->coordinates[0], s->coordinates[1], s->coordinates[6], s->coordinates[7], s->coordinates[8], s->coordinates[9],
 					s->coordinates[10], s->coordinates[11], s->positions[2], s->positions[11], s->positions[14], s->positions[17]);
 			s->index_count = used;
@@ -24399,14 +24399,14 @@ H3_ALIGN static void decorators_add(struct build *build)
 		{
 			for (;;)
 			{
-				long kept = 0, taken_capacity = 4096, taken_count = 0;
-				long *taken = malloc(taken_capacity * sizeof(long));
+				int32_t kept = 0, taken_capacity = 4096, taken_count = 0;
+				int32_t *taken = malloc(taken_capacity * sizeof(int32_t));
 
 				set->total = 0;
 				for (i = 0; i < cluster_count && taken; i++)
 				{
-					long group_count;
-					unsigned long groups;
+					int32_t group_count;
+					uint32_t groups;
 
 					if (!h3_cache_block(cache, clusters + H3_CLUSTER_SIZE * i + 0xE8, 0x3C, &group_count, &groups))
 						continue;
@@ -24414,7 +24414,7 @@ H3_ALIGN static void decorators_add(struct build *build)
 					{
 						unsigned char e[0x24];
 						struct vertex_buffer *pb;
-						long n, count, offset;
+						int32_t n, count, offset;
 
 						if (!h3_cache_read(cache, groups + 0x3C * j, 0x24, e) || (signed char)e[2] != set->set_index ||
 							e[3] >= build->decorator_buffers.vertex_buffer_count)
@@ -24423,12 +24423,12 @@ H3_ALIGN static void decorators_add(struct build *build)
 						}
 						pb = &build->decorator_buffers.vertex_buffers[e[3]];
 						count = (unsigned short)read16(e);
-						offset = (long)read32(e + 4) / 16;   /* (in bytes) */
+						offset = (int32_t)read32(e + 4) / 16;   /* (in bytes) */
 						for (n = 0; n < count && pb->data && offset >= 0 && (unsigned long long)(offset + n + 1) * 16 <= pb->size; n++)
 						{
 							unsigned char const *x = pb->data + 16 * (offset + n);
 							float position[3], q[4], length = 0.0f, scale;
-							long key, t;
+							int32_t key, t;
 							boolean seen = FALSE;
 							int c;
 
@@ -24448,7 +24448,7 @@ H3_ALIGN static void decorators_add(struct build *build)
 							}
 							if (pass == 1 && getenv("HALO_H3_DECORATOR_LOG"))
 							{
-								static float box[6]; static long near_count; static struct decorator_set *of;
+								static float box[6]; static int32_t near_count; static struct decorator_set *of;
 								if (of != set) { of = set; box[0] = box[2] = box[4] = 1e9f; box[1] = box[3] = box[5] = -1e9f; near_count = 0; }
 								for (c = 0; c < 3; c++) { if (position[c] < box[2 * c]) box[2 * c] = position[c]; if (position[c] > box[2 * c + 1]) box[2 * c + 1] = position[c]; }
 								if (fabsf(position[0] + 7.4f) < 5.0f && fabsf(position[1] + 1.1f) < 5.0f) near_count++;
@@ -24456,21 +24456,21 @@ H3_ALIGN static void decorators_add(struct build *build)
 									platform_log("h3 level: decorator %s near the Spartan: %.2f %.2f %.2f (group floor %.2f step %.6f, bytes %02x %02x %02x %02x %02x %02x %02x %02x q %d %d %d %d)", set->name, position[0], position[1], position[2],
 										readf(e + 16), readf(e + 0x20), x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], (int)(signed char)x[8], (int)(signed char)x[9], (int)(signed char)x[10], (int)(signed char)x[11]);
 								if (!(set->total % 200) || set->total < 3)
-									platform_log("h3 level: decorator %s: %ld so far, box %.1f..%.1f %.1f..%.1f %.1f..%.1f, %ld near the custom lobby", set->name, set->total, box[0], box[1], box[2], box[3], box[4], box[5], near_count);
+									platform_log("h3 level: decorator %s: %d so far, box %.1f..%.1f %.1f..%.1f %.1f..%.1f, %d near the custom lobby", set->name, set->total, box[0], box[1], box[2], box[3], box[4], box[5], near_count);
 							}
 							if (pass == 1 && set->total <= 4 && getenv("HALO_H3_DECORATOR_LOG"))
-								platform_log("h3 level: decorator %s placement at %.2f %.2f %.2f: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x (model x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f, %ld variants)",
+								platform_log("h3 level: decorator %s placement at %.2f %.2f %.2f: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x (model x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f, %d variants)",
 									set->name, position[0], position[1], position[2], x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7], x[8], x[9], x[10],
 									x[11], x[12], x[13], x[14], x[15], bounds[0], bounds[1], bounds[2], bounds[3], bounds[4], bounds[5], variant_count);
-							key = ((long)floorf(position[0] / cell) * 73856093L) ^ ((long)floorf(position[1] / cell) * 19349663L) ^
-								((long)floorf(position[2] / cell) * 83492791L);
+							key = ((int32_t)floorf(position[0] / cell) * 73856093L) ^ ((int32_t)floorf(position[1] / cell) * 19349663L) ^
+								((int32_t)floorf(position[2] / cell) * 83492791L);
 							for (t = 0; t < taken_count && !seen; t++)
 								seen = taken[t] == key;
 							if (seen)
 								continue;
 							if (taken_count >= taken_capacity)
 							{
-								long *more = realloc(taken, 2 * taken_capacity * sizeof(long));
+								int32_t *more = realloc(taken, 2 * taken_capacity * sizeof(int32_t));
 
 								if (!more)
 									continue;
@@ -24523,7 +24523,7 @@ H3_ALIGN static void decorators_add(struct build *build)
 		build->material_count = saved_count;
 		for (i = 0; i < variant_count; i++)
 			section_free(&variants[i]);
-		platform_log("h3 level: decorators: %s: %ld of %ld placed (one a %.2f-unit cell), %ld triangles a placement",
+		platform_log("h3 level: decorators: %s: %d of %d placed (one a %.2f-unit cell), %d triangles a placement",
 			set->name, set->placed, set->total, cell, variant_triangles);
 	}
 }
@@ -24566,11 +24566,11 @@ H3_ALIGN static int grass_item_compare(void const *a, void const *b)
 H3_ALIGN static void grass_gather(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long cluster_count, i, j, g, kept_total = 0, total = 0;
-	unsigned long clusters;
-	long budget = getenv("HALO_H3_GRASS") ? atol(getenv("HALO_H3_GRASS")) : 0;
+	int32_t cluster_count, i, j, g, kept_total = 0, total = 0;
+	uint32_t clusters;
+	int32_t budget = getenv("HALO_H3_GRASS") ? atol(getenv("HALO_H3_GRASS")) : 0;
 	struct grass_item *items = NULL;
-	long item_count = 0, item_capacity = 0;
+	int32_t item_count = 0, item_capacity = 0;
 	float cell_side = 0.15f;
 
 	if (!build->grass_set_count || budget <= 0 || !build->decorator_buffers_open ||
@@ -24583,7 +24583,7 @@ H3_ALIGN static void grass_gather(struct build *build)
 	{
 		/* (the cells taken: an open-addressed set of their keys) */
 		enum { TAKEN_SIZE = 1 << 16 };
-		long *taken = calloc(TAKEN_SIZE, sizeof(long));
+		int32_t *taken = calloc(TAKEN_SIZE, sizeof(int32_t));
 		unsigned char *used = calloc(TAKEN_SIZE, 1);
 
 		item_count = 0;
@@ -24593,8 +24593,8 @@ H3_ALIGN static void grass_gather(struct build *build)
 			memset(used, 0, TAKEN_SIZE);
 			for (i = 0; i < cluster_count; i++)
 			{
-				long group_count;
-				unsigned long groups;
+				int32_t group_count;
+				uint32_t groups;
 
 				if (!h3_cache_block(cache, clusters + H3_CLUSTER_SIZE * i + 0xE8, 0x3C, &group_count, &groups))
 					continue;
@@ -24602,7 +24602,7 @@ H3_ALIGN static void grass_gather(struct build *build)
 				{
 					unsigned char e[0x24];
 					struct vertex_buffer *pb;
-					long n, count, offset;
+					int32_t n, count, offset;
 
 					if (!h3_cache_read(cache, groups + 0x3C * j, 0x24, e) ||
 						(signed char)e[2] != build->grass_sets[g].set_index ||
@@ -24612,22 +24612,22 @@ H3_ALIGN static void grass_gather(struct build *build)
 					}
 					pb = &build->decorator_buffers.vertex_buffers[e[3]];
 					count = (unsigned short)read16(e);
-					offset = (long)read32(e + 4) / 16;
+					offset = (int32_t)read32(e + 4) / 16;
 					for (n = 0; n < count && pb->data && offset >= 0 && (unsigned long long)(offset + n + 1) * 16 <= pb->size; n++)
 					{
 						unsigned char const *x = pb->data + 16 * (offset + n);
 						float position[3];
-						long key;
-						unsigned long slot;
+						int32_t key;
+						uint32_t slot;
 						boolean seen = FALSE;
 						int c;
 
 						total++;
 						for (c = 0; c < 3; c++)
 							position[c] = readf(e + 8 + 4 * c) + (unsigned short)read16(x + 2 * c) * readf(e + 0x18 + 4 * c);
-						key = ((long)floorf(position[0] / cell_side) * 73856093L) ^ ((long)floorf(position[1] / cell_side) * 19349663L) ^
-							((long)floorf(position[2] / cell_side) * 83492791L);
-						for (slot = (unsigned long)key * 2654435761UL % TAKEN_SIZE; used[slot]; slot = (slot + 1) % TAKEN_SIZE)
+						key = ((int32_t)floorf(position[0] / cell_side) * 73856093L) ^ ((int32_t)floorf(position[1] / cell_side) * 19349663L) ^
+							((int32_t)floorf(position[2] / cell_side) * 83492791L);
+						for (slot = (uint32_t)key * 2654435761UL % TAKEN_SIZE; used[slot]; slot = (slot + 1) % TAKEN_SIZE)
 						{
 							if (taken[slot] == key)
 							{
@@ -24641,7 +24641,7 @@ H3_ALIGN static void grass_gather(struct build *build)
 						taken[slot] = key;
 						if (item_count >= item_capacity)
 						{
-							long capacity = item_capacity ? 2 * item_capacity : 4096;
+							int32_t capacity = item_capacity ? 2 * item_capacity : 4096;
 							struct grass_item *more = realloc(items, capacity * sizeof(*more));
 
 							if (!more)
@@ -24656,7 +24656,7 @@ H3_ALIGN static void grass_gather(struct build *build)
 							{
 								float in = position[c] / 8.0f;
 								float whole = floorf(in);
-								long byte = (long)((in - whole) * 255.0f + 0.5f);
+								int32_t byte = (int32_t)((in - whole) * 255.0f + 0.5f);
 
 								if (byte > 255)
 									byte = 255;
@@ -24683,7 +24683,7 @@ H3_ALIGN static void grass_gather(struct build *build)
 	}
 	qsort(items, (size_t)item_count, sizeof(*items), grass_item_compare);
 	build->grass_cells = calloc(item_count + 1, sizeof(*build->grass_cells));
-	build->grass_objects = malloc(6 * (unsigned long)item_count);
+	build->grass_objects = malloc(6 * (uint32_t)item_count);
 	build->grass_counts = calloc(item_count + 1, sizeof(unsigned short));
 	if (!build->grass_cells || !build->grass_objects || !build->grass_counts)
 	{
@@ -24721,32 +24721,32 @@ H3_ALIGN static void grass_gather(struct build *build)
 	}
 	build->grass_object_count = item_count;
 	free(items);
-	platform_log("h3 level: grass: %ld of %ld placements as detail objects (one a %.2f-unit cell) in %ld cells, %ld sets",
+	platform_log("h3 level: grass: %d of %d placements as detail objects (one a %.2f-unit cell) in %d cells, %d sets",
 		kept_total, total, cell_side, build->grass_cell_count, build->grass_set_count);
 }
 
 /* (level_make_fitted: the budgets of a make again, its BSP too big for the
 tag cache's room after its tags; 0 the defaults - and first the per-vertex
 light averaged an instance, its vertices shared) */
-static long fit_vertex_budget, fit_surface_budget;
+static int32_t fit_vertex_budget, fit_surface_budget;
 /* (a level made again because its tags alone overran the room: the object
 slots it may hand out; 0 no budget) */
-static long fit_slot_budget;
+static int32_t fit_slot_budget;
 static boolean fit_shared_vertex_light;
 /* (level_make_fitted: the instances' surface budget in place of DEFAULT_SURFACE_BUDGET; 0 that one) */
-static long fit_surface_default;
+static int32_t fit_surface_default;
 /* (level_make_fitted) the last make was a level made in parts */
 static boolean parts_made_last;
 
 /* (level_make_fitted: no repeated piece in the level's geometry, a make with them being too big; and how many the last
 make put there) */
 static boolean fit_no_repeats;
-static long repeats_baked_last;
+static int32_t repeats_baked_last;
 
 /* a definition's triangles counted in each cluster that draws one of its places */
-H3_ALIGN static void repeats_cluster_surfaces(struct build *build, long instance_count, long definition, long triangles, long held[512])
+H3_ALIGN static void repeats_cluster_surfaces(struct build *build, int32_t instance_count, int32_t definition, int32_t triangles, int32_t held[512])
 {
-	long i, j;
+	int32_t i, j;
 
 	for (i = 0; i < instance_count; i++)
 	{
@@ -24766,19 +24766,19 @@ light -, the largest first, while the level keeps a quarter of its budgets free 
 room for them (CLUSTER_SURFACE_ROOM: past it a cluster leaves pieces out, Construct's outer walls); the rest stay models. Their
 collision is made as before. HALO_H3_REPEATS: 0 none (as before; the Vita's default: its budgets are small and it draws
 no material per pixel), 1 terrain ones alone, 2 (the default) large ones too */
-H3_ALIGN static void repeats_bake(struct build *build, struct instance_order const *order, long instance_count, long const *uses,
-	boolean *modelled, struct section *sections, boolean *sections_read, long vertex_budget, long surface_budget)
+H3_ALIGN static void repeats_bake(struct build *build, struct instance_order const *order, int32_t instance_count, int32_t const *uses,
+	boolean *modelled, struct section *sections, boolean *sections_read, int32_t vertex_budget, int32_t surface_budget)
 {
 #if defined(HALO_VITA) || defined(HALO_GXM_NULL)
-	long mode = getenv("HALO_H3_REPEATS") ? atol(getenv("HALO_H3_REPEATS")) : 0;
+	int32_t mode = getenv("HALO_H3_REPEATS") ? atol(getenv("HALO_H3_REPEATS")) : 0;
 #else
-	long mode = getenv("HALO_H3_REPEATS") ? atol(getenv("HALO_H3_REPEATS")) : 2;
+	int32_t mode = getenv("HALO_H3_REPEATS") ? atol(getenv("HALO_H3_REPEATS")) : 2;
 #endif
-	long mesh_count = build->bsp_geometry.mesh_count, vertices = build->result->vertices, surfaces = build->result->surfaces;
-	long candidates = 0, baked = 0, placed = 0, full = 0, i;
+	int32_t mesh_count = build->bsp_geometry.mesh_count, vertices = build->result->vertices, surfaces = build->result->surfaces;
+	int32_t candidates = 0, baked = 0, placed = 0, full = 0, i;
 	float large = env_float("HALO_H3_REPEATS_LARGE", 2.5f);
 	float *size;
-	long held[512], added[512];
+	int32_t held[512], added[512];
 
 	repeats_baked_last = 0;
 	if (mode <= 0 || fit_no_repeats || build->menu_level || !build->instance_cluster_first ||
@@ -24798,7 +24798,7 @@ H3_ALIGN static void repeats_bake(struct build *build, struct instance_order con
 	{
 		struct section *s = &sections[i];
 		boolean terrain = FALSE, foliage = FALSE;
-		long p;
+		int32_t p;
 
 		if (!uses[i])
 			continue;
@@ -24835,7 +24835,7 @@ H3_ALIGN static void repeats_bake(struct build *build, struct instance_order con
 	}
 	for (;;)
 	{
-		long best = NONE;
+		int32_t best = NONE;
 		struct section const *s;
 
 		for (i = 0; i < mesh_count; i++)
@@ -24868,27 +24868,27 @@ H3_ALIGN static void repeats_bake(struct build *build, struct instance_order con
 	}
 	free(size);
 	repeats_baked_last = placed;
-	platform_log("h3 level: %ld repeated definitions of %ld that are walls or floors put into the level's geometry at their %ld places (%ld surfaces of %ld, %ld vertices of %ld; %ld stay models, their clusters full)",
+	platform_log("h3 level: %d repeated definitions of %d that are walls or floors put into the level's geometry at their %d places (%d surfaces of %d, %d vertices of %d; %d stay models, their clusters full)",
 		baked, candidates, placed, surfaces, surface_budget, vertices, vertex_budget, full);
 }
 
 H3_ALIGN static boolean level_gather(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long count, i, instance_count;
-	unsigned long elements, instances, lbsp_instances = 0, per_vertex = 0;
-	long lbsp_instance_count = 0, per_vertex_count = 0;
+	int32_t count, i, instance_count;
+	uint32_t elements, instances, lbsp_instances = 0, per_vertex = 0;
+	int32_t lbsp_instance_count = 0, per_vertex_count = 0;
 	struct section *definition_sections;
-	long bucket_unlisted = 0, bucket_unlisted_triangles = 0, bucket_full = 0, more_count = 0;
+	int32_t bucket_unlisted = 0, bucket_unlisted_triangles = 0, bucket_full = 0, more_count = 0;
 	short more[512];
 	boolean *definition_read;
 	struct instance_order *order;
-	long budget = fit_vertex_budget ? fit_vertex_budget :
+	int32_t budget = fit_vertex_budget ? fit_vertex_budget :
 		getenv("HALO_H3_VERTEX_BUDGET") ? atol(getenv("HALO_H3_VERTEX_BUDGET")) : DEFAULT_VERTEX_BUDGET;
-	long surface_budget = fit_surface_budget ? fit_surface_budget :
+	int32_t surface_budget = fit_surface_budget ? fit_surface_budget :
 		getenv("HALO_H3_SURFACE_BUDGET") ? atol(getenv("HALO_H3_SURFACE_BUDGET")) :
 		fit_surface_default ? fit_surface_default : DEFAULT_SURFACE_BUDGET;
-	long sky_cluster = 0, sky_cluster_size = -1;
+	int32_t sky_cluster = 0, sky_cluster_size = -1;
 	boolean *modelled = NULL;
 
 	/* leaves' clusters */
@@ -24910,7 +24910,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 	/* (the level's camera fx: its exposure's stops and target - the one
 	that is not globals\default, else that) */
 	{
-		long n, chosen = NONE;
+		int32_t n, chosen = NONE;
 		struct h3_cache_tag cfxs;
 
 		for (n = 0; n < h3_cache_tag_count(cache); n++)
@@ -24927,7 +24927,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 		(ODST 0x6A0, Halo 3 0x660); HALO_ODST_CAMERA_FX_LAST=1: as before) */
 		if (h3_odst && !(getenv("HALO_ODST_CAMERA_FX_LAST") && atoi(getenv("HALO_ODST_CAMERA_FX_LAST"))))
 		{
-			long named = h3_cache_reference(cache, build->scenario + H3_SCNR(0x660));
+			int32_t named = h3_cache_reference(cache, build->scenario + H3_SCNR(0x660));
 
 			if (named != NONE && h3_cache_tag_get(cache, named, &cfxs) && cfxs.group_tag == 'cfxs')
 				chosen = named;
@@ -24949,8 +24949,8 @@ H3_ALIGN static boolean level_gather(struct build *build)
 		for (n = 0; n < h3_cache_tag_count(cache); n++)
 		{
 			struct h3_cache_tag g;
-			long universal_count = 0, colour_count = 0, k;
-			unsigned long universal = 0, colours = 0;
+			int32_t universal_count = 0, colour_count = 0, k;
+			uint32_t universal = 0, colours = 0;
 
 			if (!h3_cache_tag_get(cache, n, &g) || g.group_tag != 'mulg')
 				continue;
@@ -24974,7 +24974,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 					h3_level_team_colours[1][0], h3_level_team_colours[1][1], h3_level_team_colours[1][2]);
 			}
 			else
-				platform_log("h3 level: %s: its team colours not read (%ld universal)", h3_cache_tag_name(cache, n), universal_count);
+				platform_log("h3 level: %s: its team colours not read (%d universal)", h3_cache_tag_name(cache, n), universal_count);
 			break;
 		}
 		/* the whole camera fx for the frame pass (h3_frame.c). The
@@ -25036,9 +25036,9 @@ H3_ALIGN static boolean level_gather(struct build *build)
 				microcode) weighs the meter's 18 x 10 grid by this bitmap's texels (weight_sampler) - read here
 				(Y8, rows from the top); every cell 1 when it is not in the map */
 				{
-					long weights = h3_cache_find_tag(cache, 'bitm', "shaders\\default_bitmaps\\bitmaps\\auto_exposure_weight");
+					int32_t weights = h3_cache_find_tag(cache, 'bitm', "shaders\\default_bitmaps\\bitmaps\\auto_exposure_weight");
 					unsigned char *pixels = NULL;
-					unsigned long w = 0, h = 0;
+					uint32_t w = 0, h = 0;
 					int x, y;
 
 					f->meter_weights_read = FALSE;
@@ -25056,7 +25056,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 					}
 					if (getenv("HALO_H3_FRAME_LOG") || getenv("HALO_H3_DEBUG"))
 					{
-						platform_log("h3 level: auto exposure weights %s (%lux%lu)", f->meter_weights_read ? "read" : "not read, all 1", w, h);
+						platform_log("h3 level: auto exposure weights %s (%ux%u)", f->meter_weights_read ? "read" : "not read, all 1", w, h);
 						for (y = 0; f->meter_weights_read && y < H3_FRAME_CELLS_Y; y++)
 						{
 							char line[H3_FRAME_CELLS_X * 4 + 1];
@@ -25079,14 +25079,14 @@ H3_ALIGN static boolean level_gather(struct build *build)
 				Data Hive). HALO_ODST_VISR=0: none) */
 				if (h3_odst)
 				{
-					long vmdx = h3_cache_find_tag(cache, 'vmdx', NULL);
+					int32_t vmdx = h3_cache_find_tag(cache, 'vmdx', NULL);
 					struct h3_cache_tag v;
 
 					f->visr_valid = FALSE;
 					if (vmdx != NONE && h3_cache_tag_get(cache, vmdx, &v))
 					{
-						unsigned long at = v.address + 0x50 + 0x38 * 3;
-						unsigned long size = 0, bytes = 0;
+						uint32_t at = v.address + 0x50 + 0x38 * 3;
+						uint32_t size = 0, bytes = 0;
 						unsigned char const *d = h3_cache_data(cache, at, &size, &bytes) && size >= 8 ? h3_cache_at(cache, bytes, 8) : NULL;
 						float intensity = h3_cache_readf(cache, at + 0x2C);
 						int c;
@@ -25103,8 +25103,8 @@ H3_ALIGN static boolean level_gather(struct build *build)
 
 								for (cl = 0; cl < 5; cl++)
 								{
-									unsigned long cat = v.address + 0x50 + 0x38 * cl;
-									unsigned long csize = 0, cbytes = 0;
+									uint32_t cat = v.address + 0x50 + 0x38 * cl;
+									uint32_t csize = 0, cbytes = 0;
 									unsigned char const *cd = h3_cache_data(cache, cat, &csize, &cbytes) && csize >= 8 ? h3_cache_at(cache, cbytes, 8) : NULL;
 									float ci = h3_cache_readf(cache, cat + 0x2C);
 
@@ -25131,8 +25131,8 @@ H3_ALIGN static boolean level_gather(struct build *build)
 							f->visr_exposure_valid = f->visr_minimum <= f->visr_maximum;
 							/* (its exposure's target, 0x18, as the level's camera fx has it) */
 							f->visr_target = h3_cache_readf(cache, x.address + 0x18);
-							platform_log("h3 level: VISR camera fx %s: exposure %.2f..%.2f, flags %08lx, stops %.2f, target %.2f", xn, f->visr_minimum, f->visr_maximum,
-								(unsigned long)h3_cache_read32(cache, x.address), h3_cache_readf(cache, x.address + 4), f->visr_target);
+							platform_log("h3 level: VISR camera fx %s: exposure %.2f..%.2f, flags %08x, stops %.2f, target %.2f", xn, f->visr_minimum, f->visr_maximum,
+								(uint32_t)h3_cache_read32(cache, x.address), h3_cache_readf(cache, x.address + 4), f->visr_target);
 							break;
 						}
 					}
@@ -25158,7 +25158,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 	if (getenv("HALO_H3_DOMINANT_STATS"))
 	{
 		for (i = 0; i < 6; i++)
-			platform_log("h3 level: lbsp +%02lx: %.5g %.5g %.5g %.5g %.5g %.5g", (unsigned long)(24 * i), h3_cache_readf(cache, build->lbsp + 24 * i),
+			platform_log("h3 level: lbsp +%02x: %.5g %.5g %.5g %.5g %.5g %.5g", (uint32_t)(24 * i), h3_cache_readf(cache, build->lbsp + 24 * i),
 				h3_cache_readf(cache, build->lbsp + 24 * i + 4), h3_cache_readf(cache, build->lbsp + 24 * i + 8), h3_cache_readf(cache, build->lbsp + 24 * i + 12),
 				h3_cache_readf(cache, build->lbsp + 24 * i + 16), h3_cache_readf(cache, build->lbsp + 24 * i + 20));
 	}
@@ -25168,7 +25168,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 	lightprobe_place(build);
 	page_neutral(build);
 	if (getenv("HALO_H3_DEBUG"))
-		fprintf(stderr, "h3 level: lightprobe %s, atlas %d at %ld %ld size %ld, atlases %d\n", build->lightprobe_slices ? "read" : "NOT READ",
+		fprintf(stderr, "h3 level: lightprobe %s, atlas %d at %d %d size %d, atlases %d\n", build->lightprobe_slices ? "read" : "NOT READ",
 			(int)build->lightprobe.atlas, build->lightprobe.x, build->lightprobe.y, build->lightprobe.w, (int)build->atlas_count);
 	h3_cache_block(cache, build->lbsp + H3_LBSP_INSTANCES, 8, &lbsp_instance_count, &lbsp_instances);
 	h3_cache_block(cache, build->lbsp + H3_LBSP_PER_VERTEX, 0x10, &per_vertex_count, &per_vertex);
@@ -25194,7 +25194,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 				sky_cluster = i;
 			}
 			if (getenv("HALO_H3_DEBUG"))
-				fprintf(stderr, "h3 level: cluster %ld: mesh %d, %ld vertices, %ld indices, %ld parts%s\n", i, mesh,
+				fprintf(stderr, "h3 level: cluster %d: mesh %d, %d vertices, %d indices, %d parts%s\n", i, mesh,
 					s.vertex_count, s.index_count, s.part_count, s.lightmap_coordinates ? ", lightmapped" : "");
 			geometry_add(build, &s, (short)i, NULL, s.lightmap_coordinates ? page : page_neutral(build));
 			section_free(&s);
@@ -25248,7 +25248,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 			{
 				float const *m = build->instances[i].matrix;
 
-				platform_log("h3 level: instance %ld: definition %d at %.1f %.1f %.1f scale %.2f size %.1f f %.2f %.2f %.2f l %.2f %.2f %.2f u %.2f %.2f %.2f det %.2f",
+				platform_log("h3 level: instance %d: definition %d at %.1f %.1f %.1f scale %.2f size %.1f f %.2f %.2f %.2f l %.2f %.2f %.2f u %.2f %.2f %.2f det %.2f",
 					i, (int)build->instances[i].definition, m[9], m[10], m[11], m[12], order[i].size, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8],
 					m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]));
 			}
@@ -25261,8 +25261,8 @@ H3_ALIGN static boolean level_gather(struct build *build)
 	geometry once, an object at each place: HALO_H3_MODEL_MINIMUM, 2 by
 	default; 0 none), once in the BSP */
 	{
-		long *uses = calloc(build->bsp_geometry.mesh_count + 1, sizeof(long));
-		long minimum = getenv("HALO_H3_MODEL_MINIMUM") ? atol(getenv("HALO_H3_MODEL_MINIMUM")) : 2;
+		int32_t *uses = calloc(build->bsp_geometry.mesh_count + 1, sizeof(int32_t));
+		int32_t minimum = getenv("HALO_H3_MODEL_MINIMUM") ? atol(getenv("HALO_H3_MODEL_MINIMUM")) : 2;
 
 		modelled = calloc(build->bsp_geometry.mesh_count + 1, sizeof(boolean));
 		if (!uses || !modelled)
@@ -25299,7 +25299,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 	qsort(order, instance_count, sizeof(*order), instance_order_compare);
 	for (i = 0; i < instance_count && !build->result->why[0]; i++)
 	{
-		long index = order[i].index;
+		int32_t index = order[i].index;
 		struct instance *instance = &build->instances[index];
 		short definition = instance->definition;
 		struct section *s;
@@ -25307,7 +25307,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 		struct placed_page const *page = page_neutral(build);
 		float centre[3] = { 0.0f, 0.0f, 0.0f };
 		float const *per_vertex_sh = NULL;
-		long v;
+		int32_t v;
 		int k;
 
 		if (definition < 0 || definition >= build->bsp_geometry.mesh_count)
@@ -25323,7 +25323,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 		if (modelled[definition])
 		{
 #if !defined(HALO_VITA) && !defined(HALO_GXM_NULL)
-			long probes_before = build->instance_probe_count;
+			int32_t probes_before = build->instance_probe_count;
 
 			/* (the object's light, h3_object_light.c: Halo 3 lights the
 			instance by its own per-vertex lighting - the mean of its
@@ -25333,7 +25333,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 			{
 				unsigned char const *l = h3_cache_at(cache, lbsp_instances + 8 * index, 8);
 				short block = l ? read16(l + 2) : NONE;
-				long vb = block >= 0 && block < per_vertex_count ? (long)h3_cache_read32(cache, per_vertex + 0x10 * block + 0xC) : NONE;
+				int32_t vb = block >= 0 && block < per_vertex_count ? (int32_t)h3_cache_read32(cache, per_vertex + 0x10 * block + 0xC) : NONE;
 
 				if (vb >= 0 && vb < build->bsp_geometry.vertex_buffer_count && build->bsp_geometry.vertex_buffers[vb].light_done &&
 					build->bsp_geometry.vertex_buffers[vb].sh && build->bsp_geometry.vertex_buffers[vb].count >= s->vertex_count)
@@ -25344,7 +25344,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 					{
 						float *o = grown + 18 * build->instance_probe_count++;
 						float const *sh = build->bsp_geometry.vertex_buffers[vb].sh;
-						long n;
+						int32_t n;
 
 						build->instance_probes = grown;
 						memcpy(o, instance->matrix + 9, 12);
@@ -25383,7 +25383,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 								}
 								fitted = instance_probe_fit(normals, lights, s->vertex_count, o + 3);
 								if (fitted && getenv("HALO_H3_INSTANCE_LOG"))
-									platform_log("h3 level: instance %ld (definition %d, an object) probe fitted to its %ld vertices: L0 %.4f %.4f %.4f, dominant %.4f %.4f %.4f",
+									platform_log("h3 level: instance %d (definition %d, an object) probe fitted to its %d vertices: L0 %.4f %.4f %.4f, dominant %.4f %.4f %.4f",
 										index, (int)definition, s->vertex_count, o[6], o[7], o[8], o[3], o[4], o[5]);
 							}
 							free(normals);
@@ -25410,7 +25410,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 							if (lum && sorted)
 							{
 								float median;
-								long kept = 0;
+								int32_t kept = 0;
 
 								for (n = 0; n < s->vertex_count; n++)
 								{
@@ -25486,13 +25486,13 @@ H3_ALIGN static boolean level_gather(struct build *build)
 			if (build->instance_probe_count == probes_before && s->vertex_count && h3_obj8_on("HALO_H3_INSTANCE_OWN_PROBE") && build->lightprobe.whole)
 			{
 				short block = index < instance_count ? h3_cache_read16(cache, instances + H3_INSTANCE_SIZE * index + 0x38) : NONE;
-				long list_count = 0;
-				unsigned long list = 0;
+				int32_t list_count = 0;
+				uint32_t list = 0;
 
 				if (block >= 0 && h3_cache_block(cache, build->lbsp + H3_LBSP_INSTANCE_TEXCOORDS, 0x10, &list_count, &list) &&
 					block < list_count)
 				{
-					long vb = h3_cache_read16(cache, list + 0x10 * block + 0xC);
+					int32_t vb = h3_cache_read16(cache, list + 0x10 * block + 0xC);
 					struct vertex_buffer const *b = vb >= 0 && vb < build->bsp_geometry.vertex_buffer_count ?
 						&build->bsp_geometry.vertex_buffers[vb] : NULL;
 					float *grown = b && b->data && b->stride == 4 && b->count >= s->vertex_count ?
@@ -25501,7 +25501,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 					if (grown)
 					{
 						float *o = grown + 18 * build->instance_probe_count;
-						long counted = 0;
+						int32_t counted = 0;
 
 						build->instance_probes = grown;
 						memset(o, 0, 18 * sizeof(float));
@@ -25526,7 +25526,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 							memcpy(o, instance->matrix + 9, 12);
 							build->instance_probe_count++;
 							if (getenv("HALO_H3_INSTANCE_LOG"))
-								platform_log("h3 level: instance %ld (definition %d, an object) lit by its own lightmap coordinates: L0 %.4f %.4f %.4f, dominant %.4f %.4f %.4f",
+								platform_log("h3 level: instance %d (definition %d, an object) lit by its own lightmap coordinates: L0 %.4f %.4f %.4f, dominant %.4f %.4f %.4f",
 									index, (int)definition, o[6], o[7], o[8], o[3], o[4], o[5]);
 						}
 					}
@@ -25562,7 +25562,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 
 			if (block >= 0 && block < per_vertex_count)
 			{
-				long vb = (long)h3_cache_read32(cache, per_vertex + 0x10 * block + 0xC);
+				int32_t vb = (int32_t)h3_cache_read32(cache, per_vertex + 0x10 * block + 0xC);
 
 				if (vb >= 0 && vb < build->bsp_geometry.vertex_buffer_count && build->bsp_geometry.vertex_buffers[vb].light_done &&
 					build->bsp_geometry.vertex_buffers[vb].sh && build->bsp_geometry.vertex_buffers[vb].count >= s->vertex_count &&
@@ -25576,7 +25576,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 					if (fit_shared_vertex_light)
 					{
 						float light[3] = { 0.0f, 0.0f, 0.0f }, one[3], normal[3];
-						long px, py, count = 0;
+						int32_t px, py, count = 0;
 						short atlas;
 
 						for (v = 0; v < s->vertex_count; v++, count++)
@@ -25639,15 +25639,15 @@ H3_ALIGN static boolean level_gather(struct build *build)
 		/* (per-pixel, sharing the atlas: its own coordinates, the Lbsp's list's) */
 		{
 			float *own = NULL, *shared = s->lightmap_coordinates;
-			long list_count = 0;
-			unsigned long list = 0;
+			int32_t list_count = 0;
+			uint32_t list = 0;
 			short block = index < instance_count ? h3_cache_read16(cache, instances + H3_INSTANCE_SIZE * index + 0x38) : NONE;
 
 			if (block >= 0 && build->lightprobe.whole && build->lightprobe.atlas != NONE && !(getenv("HALO_H3_INSTANCE_OWN_COORDINATES") &&
 				!atoi(getenv("HALO_H3_INSTANCE_OWN_COORDINATES"))) &&
 				h3_cache_block(cache, build->lbsp + H3_LBSP_INSTANCE_TEXCOORDS, 0x10, &list_count, &list) && block < list_count)
 			{
-				long vb = h3_cache_read16(cache, list + 0x10 * block + 0xC);
+				int32_t vb = h3_cache_read16(cache, list + 0x10 * block + 0xC);
 
 				if (vb >= 0 && vb < build->bsp_geometry.vertex_buffer_count)
 				{
@@ -25671,11 +25671,11 @@ H3_ALIGN static boolean level_gather(struct build *build)
 			if (build->instance_cluster_first && !getenv("HALO_H3_INSTANCE_ONE_CLUSTER"))
 			{
 				short const *list = build->instance_clusters + build->instance_cluster_first[index];
-				long list_count = build->instance_cluster_first[index + 1] - build->instance_cluster_first[index];
+				int32_t list_count = build->instance_cluster_first[index + 1] - build->instance_cluster_first[index];
 
 				/* (those with room for it: a cluster past MAXIMUM_SURFACES_PER_CLUSTER is not drawn at all) */
 				more_count = 0;
-				for (k = 0; k < list_count && more_count < (long)(sizeof(more) / sizeof(more[0])); k++)
+				for (k = 0; k < list_count && more_count < (int32_t)(sizeof(more) / sizeof(more[0])); k++)
 				{
 					if (list[k] >= 0 && list[k] < 512 && build->cluster_surfaces[list[k]] + s->index_count / 3 <= CLUSTER_SURFACE_ROOM)
 						more[more_count++] = list[k];
@@ -25683,7 +25683,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 					{
 						bucket_full++;
 						if (getenv("HALO_H3_INSTANCE_LOG"))
-							platform_log("h3 level: instance %ld (%ld triangles): cluster %d full (%ld surfaces)", index, s->index_count / 3, (int)list[k],
+							platform_log("h3 level: instance %d (%d triangles): cluster %d full (%d surfaces)", index, s->index_count / 3, (int)list[k],
 								list[k] >= 0 && list[k] < 512 ? build->cluster_surfaces[list[k]] : -1L);
 					}
 				}
@@ -25700,7 +25700,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 						bucket_unlisted++;
 						bucket_unlisted_triangles += s->index_count / 3;
 						if (getenv("HALO_H3_INSTANCE_LOG"))
-							platform_log("h3 level: instance %ld (definition %d, %ld triangles): its centre's cluster %d is not among the %ld that list it",
+							platform_log("h3 level: instance %d (definition %d, %d triangles): its centre's cluster %d is not among the %d that list it",
 								index, (int)definition, s->index_count / 3, (int)own, build->more_cluster_count);
 					}
 				}
@@ -25724,7 +25724,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 							mean[k] += (one[k] > 0.0f ? one[k] : 0.0f) / (float)s->vertex_count;
 					}
 				}
-				platform_log("h3 level: instance %ld (definition %d) at %.1f %.1f %.1f: lit by %s, mean %.4f %.4f %.4f", index, (int)definition,
+				platform_log("h3 level: instance %d (definition %d) at %.1f %.1f %.1f: lit by %s, mean %.4f %.4f %.4f", index, (int)definition,
 					centre[0], centre[1], centre[2],
 					page == &build->lightprobe ? "the lightprobe atlas (its own coordinates)" : per_vertex_sh ? "its per-vertex light" : "a patch",
 					mean[0], mean[1], mean[2]);
@@ -25744,9 +25744,9 @@ H3_ALIGN static boolean level_gather(struct build *build)
 		build->result->instances++;
 	}
 
-	platform_log("h3 level: instance buckets: %ld instances (%ld triangles) whose centre's cluster does not list them, now drawn through those that do; %ld listings left out (cluster full)",
+	platform_log("h3 level: instance buckets: %d instances (%d triangles) whose centre's cluster does not list them, now drawn through those that do; %d listings left out (cluster full)",
 		bucket_unlisted, bucket_unlisted_triangles, bucket_full);
-	platform_log("h3 level: %ld instances of %ld baked on the lightprobe atlas's own coordinates, %ld lit by their per-vertex light, %ld by it averaged",
+	platform_log("h3 level: %d instances of %d baked on the lightprobe atlas's own coordinates, %d lit by their per-vertex light, %d by it averaged",
 		build->result->instances_lightmapped, build->result->instances, build->result->instances_vertex_lit,
 		build->result->instances_vertex_averaged);
 
@@ -25768,7 +25768,7 @@ H3_ALIGN static boolean level_gather(struct build *build)
 scale each): turned as the engine turns them (matrix4x3_rotation_from_angles
 of Halo 3's angles, which instance_angles gives back) */
 	{
-		long total = 0, p, n = build->instance_count;
+		int32_t total = 0, p, n = build->instance_count;
 		struct instance *grown;
 
 		for (p = 0; p < build->prop_count; p++)
@@ -25780,7 +25780,7 @@ of Halo 3's angles, which instance_angles gives back) */
 			for (p = 0; p < build->prop_count; p++)
 			{
 				struct prop const *prop = &build->props[p];
-				long j;
+				int32_t j;
 
 				for (j = 0; j < prop->placement_count; j++)
 				{
@@ -25789,7 +25789,7 @@ of Halo 3's angles, which instance_angles gives back) */
 					float cy = cosf(placement->angles[0]), sy = sinf(placement->angles[0]);
 					float cp = cosf(placement->angles[1]), sp = sinf(placement->angles[1]);
 					float cr = cosf(placement->angles[2]), sr = sinf(placement->angles[2]);
-					long scale = scale_key(placement->scale), key = NONE, q;
+					int32_t scale = scale_key(placement->scale), key = NONE, q;
 
 					memset(instance, 0, sizeof(*instance));
 					instance->definition = NONE;
@@ -25873,9 +25873,9 @@ of Halo 3's angles, which instance_angles gives back) */
 			if (prop_model(build, &build->props[key->prop], scale, &build->models[build->model_count], key))
 				key->model = build->model_count++;
 			else
-				platform_log("h3 level: prop %s: no model made (its geometry %s, %ld meshes)", build->props[key->prop].name,
+				platform_log("h3 level: prop %s: no model made (its geometry %s, %d meshes)", build->props[key->prop].name,
 					build->props[key->prop].geometry_open ? "read" : "not read",
-					build->props[key->prop].geometry_open ? (long)build->props[key->prop].geometry.mesh_count : -1L);
+					build->props[key->prop].geometry_open ? (int32_t)build->props[key->prop].geometry.mesh_count : -1L);
 			/* (the object's bounding sphere - tested before its collision by a ray and a biped - was the
 			render model's alone: 020's door_standard 1.5 about its model's middle, elevator_hangar_door 0 (no model); a door's
 			panels, each a collision BSP of its own, lay outside it and nothing met them. Grown to hold every collision BSP's
@@ -25884,13 +25884,13 @@ of Halo 3's angles, which instance_angles gives back) */
 			{
 				struct prop const *pp = &build->props[key->prop];
 				float low[3] = { 1e30f, 1e30f, 1e30f }, high[3] = { -1e30f, -1e30f, -1e30f }, most = 0.0f, before = key->radius;
-				long b, v, total = 0;
+				int32_t b, v, total = 0;
 				int c;
 
 				for (b = -1; b < pp->more_collision_count; b++)
 				{
 					struct collision_bsp const *cb = b < 0 ? &pp->collision : &pp->more_collision[b];
-					unsigned long vs = cb->large ? 20 : 16;
+					uint32_t vs = cb->large ? 20 : 16;
 
 					for (v = 0; cb->arrays[7] && v < cb->counts[7]; v++, total++)
 						for (c = 0; c < 3; c++)
@@ -25909,7 +25909,7 @@ of Halo 3's angles, which instance_angles gives back) */
 					for (b = -1; b < pp->more_collision_count; b++)
 					{
 						struct collision_bsp const *cb = b < 0 ? &pp->collision : &pp->more_collision[b];
-						unsigned long vs = cb->large ? 20 : 16;
+						uint32_t vs = cb->large ? 20 : 16;
 
 						for (v = 0; cb->arrays[7] && v < cb->counts[7]; v++)
 						{
@@ -25927,23 +25927,23 @@ of Halo 3's angles, which instance_angles gives back) */
 					if (sqrtf(most) > key->radius + 0.01f)
 					{
 						key->radius = sqrtf(most);
-						platform_log("h3 level: prop %s: bounding radius %.2f -> %.2f to hold its %ld collision BSPs (centre %.2f %.2f %.2f; collision box "
+						platform_log("h3 level: prop %s: bounding radius %.2f -> %.2f to hold its %d collision BSPs (centre %.2f %.2f %.2f; collision box "
 							"%.2f %.2f %.2f .. %.2f %.2f %.2f)", pp->name, before, key->radius, 1 + pp->more_collision_count, key->centre[0], key->centre[1],
 							key->centre[2], low[0], low[1], low[2], high[0], high[1], high[2]);
 					}
 				}
 			}
 			if (build->props[key->prop].equipment_kind && getenv("HALO_H3_PROP_LOG"))
-				platform_log("h3 level: equipment prop %s (role %d): %s, %ld meshes, %ld parts, radius %.2f", build->props[key->prop].name,
+				platform_log("h3 level: equipment prop %s (role %d): %s, %d meshes, %d parts, radius %.2f", build->props[key->prop].name,
 					(int)build->props[key->prop].equipment_role, key->model != NONE ? "model made" : "NO MODEL",
-					build->props[key->prop].geometry_open ? (long)build->props[key->prop].geometry.mesh_count : -1L,
-					key->model != NONE ? (long)build->models[key->model].part_count : 0L, key->radius);
+					build->props[key->prop].geometry_open ? (int32_t)build->props[key->prop].geometry.mesh_count : -1L,
+					key->model != NONE ? (int32_t)build->models[key->model].part_count : 0L, key->radius);
 			/* (h3vita: the keys come in prop order - the placements' loop
 			above -: a prop's buffers as read are let go after its last key's
 			model, not after every prop's: the gather's peak, Guardian 11 MB) */
 			if (build->props[key->prop].geometry_open)
 			{
-				long q;
+				int32_t q;
 
 				for (q = i + 1; q < build->key_count && build->keys[q].prop != key->prop; q++)
 					;
@@ -25967,13 +25967,13 @@ of Halo 3's angles, which instance_angles gives back) */
 		its collision alone stands: logged with why) */
 		if (!s->vertex_count)
 		{
-			platform_log("h3 level: instance definition %d (%ld uses) NOT DRAWN: no vertices read (%ld parts)", key->definition, key->uses,
-				(long)s->part_count);
+			platform_log("h3 level: instance definition %d (%d uses) NOT DRAWN: no vertices read (%d parts)", key->definition, key->uses,
+				(int32_t)s->part_count);
 			continue;
 		}
 		if (!model_make(build, s, scale, &build->models[build->model_count], 0.0f))
 		{
-			long p, no_shader = 0;
+			int32_t p, no_shader = 0;
 
 			for (p = 0; p < s->part_count; p++)
 			{
@@ -25981,12 +25981,12 @@ of Halo 3's angles, which instance_angles gives back) */
 					build->material_shader[s->parts[p].material] != NONE))
 					no_shader++;
 			}
-			platform_log("h3 level: instance definition %d (%ld uses) NOT DRAWN: model refused (%ld vertices, %ld parts, %ld of them no shader, first material %d)",
-				key->definition, key->uses, s->vertex_count, (long)s->part_count, no_shader, s->part_count ? s->parts[0].material : -1);
+			platform_log("h3 level: instance definition %d (%d uses) NOT DRAWN: model refused (%d vertices, %d parts, %d of them no shader, first material %d)",
+				key->definition, key->uses, s->vertex_count, (int32_t)s->part_count, no_shader, s->part_count ? s->parts[0].material : -1);
 		}
 		else
 		{
-			long v;
+			int32_t v;
 			float most = 0.0f;
 
 			for (v = 0; v < s->vertex_count; v++)
@@ -26011,7 +26011,7 @@ of Halo 3's angles, which instance_angles gives back) */
 	while (build->slot_count < 3 * MAXIMUM_OBJECT_PALETTE - (build->gear.found ? 1 : 0) &&
 		(!fit_slot_budget || build->slot_count < fit_slot_budget))
 	{
-		long best = NONE;
+		int32_t best = NONE;
 
 		for (i = 0; i < build->key_count; i++)
 		{
@@ -26047,22 +26047,22 @@ of Halo 3's angles, which instance_angles gives back) */
 	in a wall) made machines, which are placed wherever they are: the slots'
 	order kept but for those, last (the machines' palette) */
 	{
-		long kinds = 0, brought = 0, still = 0;
+		int32_t kinds = 0, brought = 0, still = 0;
 
 		for (i = 0; i < build->key_count; i++)
 		{
-			long left = 0, count = key_centre_into_level(build, i, &left);
+			int32_t left = 0, count = key_centre_into_level(build, i, &left);
 
 			kinds += count > 0;
 			brought += count;
 			still += left;
 		}
-		platform_log("h3 level: objects: %ld kinds with collision had their sphere's centre moved into the level's leaves: %ld placements' "
-			"centres that were in no leaf are in one now, %ld are still in none", kinds, brought, still);
+		platform_log("h3 level: objects: %d kinds with collision had their sphere's centre moved into the level's leaves: %d placements' "
+			"centres that were in no leaf are in one now, %d are still in none", kinds, brought, still);
 	}
 	{
-		long *order_keys = malloc((build->slot_count + 1) * sizeof(long));
-		long outside_keys = 0, outside_placements = 0, lost = 0, n = 0, pass;
+		int32_t *order_keys = malloc((build->slot_count + 1) * sizeof(int32_t));
+		int32_t outside_keys = 0, outside_placements = 0, lost = 0, n = 0, pass;
 
 		for (i = 0; i < build->instance_count; i++)
 		{
@@ -26112,7 +26112,7 @@ of Halo 3's angles, which instance_angles gives back) */
 			}
 		}
 		free(order_keys);
-		platform_log("h3 level: objects: %ld placements outside the level's leaves; %ld kinds of them made machines (%ld kinds left scenery)",
+		platform_log("h3 level: objects: %d placements outside the level's leaves; %d kinds of them made machines (%d kinds left scenery)",
 			outside_placements, outside_keys, lost);
 	}
 	/* the palettes' placements within the scenario's most (scenery 2000,
@@ -26121,9 +26121,9 @@ of Halo 3's angles, which instance_angles gives back) */
 	machine's kind of the most placements (not one outside the leaves)
 	traded for a scenery kind of fewer while its palette is over */
 	{
-		static long const most[3] = { 2000, 500, 400 };
-		long *placed = calloc(build->key_count + 1, sizeof(long));
-		long total[3] = { 0, 0, 0 }, swaps = 0;
+		static int32_t const most[3] = { 2000, 500, 400 };
+		int32_t *placed = calloc(build->key_count + 1, sizeof(int32_t));
+		int32_t total[3] = { 0, 0, 0 }, swaps = 0;
 		int g;
 
 		if (placed)
@@ -26139,7 +26139,7 @@ of Halo 3's angles, which instance_angles gives back) */
 			{
 				while (total[g] > most[g] && swaps < 1000)
 				{
-					long heavy = NONE, light = NONE, j;
+					int32_t heavy = NONE, light = NONE, j;
 
 					for (j = g * MAXIMUM_OBJECT_PALETTE; j < (g + 1) * MAXIMUM_OBJECT_PALETTE && j < build->slot_count; j++)
 					{
@@ -26155,7 +26155,7 @@ of Halo 3's angles, which instance_angles gives back) */
 							light = j;
 					}
 					if (getenv("HALO_H3_DEBUG"))
-						fprintf(stderr, "h3 trade: group %d total %ld heavy %ld (%ld) light %ld (%ld) scenery %ld\n", g, total[g], heavy,
+						fprintf(stderr, "h3 trade: group %d total %d heavy %d (%d) light %d (%d) scenery %d\n", g, total[g], heavy,
 							heavy != NONE ? placed[build->slot_key[heavy]] : -1, light, light != NONE ? placed[build->slot_key[light]] : -1, total[0]);
 					if (heavy == NONE || light == NONE || placed[build->slot_key[light]] >= placed[build->slot_key[heavy]] ||
 						total[0] - placed[build->slot_key[light]] + placed[build->slot_key[heavy]] > most[0])
@@ -26173,7 +26173,7 @@ of Halo 3's angles, which instance_angles gives back) */
 				}
 			}
 			if (swaps || total[1] > most[1] || total[2] > most[2])
-				platform_log("h3 level: objects: %ld kinds traded into the scenery palette: placements scenery %ld, light fixtures %ld, machines %ld",
+				platform_log("h3 level: objects: %d kinds traded into the scenery palette: placements scenery %d, light fixtures %d, machines %d",
 					swaps, total[0], total[1], total[2]);
 			free(placed);
 		}
@@ -26189,14 +26189,14 @@ of Halo 3's angles, which instance_angles gives back) */
 	as before */
 	if (!(getenv("HALO_H3_LIGHT_FIXTURE_COLLISION") && !atoi(getenv("HALO_H3_LIGHT_FIXTURE_COLLISION"))))
 	{
-		long traded = 0, stuck = 0, filled = 0, given = 0, j;
+		int32_t traded = 0, stuck = 0, filled = 0, given = 0, j;
 		/* (HALO_H3_MACHINE_PALETTE_MORE=0: no machine's slot past the 300th, as before) */
-		long slot_limit = 3 * MAXIMUM_OBJECT_PALETTE + (getenv("HALO_H3_MACHINE_PALETTE_MORE") &&
+		int32_t slot_limit = 3 * MAXIMUM_OBJECT_PALETTE + (getenv("HALO_H3_MACHINE_PALETTE_MORE") &&
 			!atoi(getenv("HALO_H3_MACHINE_PALETTE_MORE")) ? 0 : MAXIMUM_MACHINE_PALETTE_MORE);
 
 		/* (the largest first: those left are merged into the level's BSP,
 		collision_merge, and a small one there costs little) */
-		long order[MAXIMUM_OBJECT_PALETTE], n = 0, q;
+		int32_t order[MAXIMUM_OBJECT_PALETTE], n = 0, q;
 
 		for (i = MAXIMUM_OBJECT_PALETTE; i < 2 * MAXIMUM_OBJECT_PALETTE && i < build->slot_count; i++)
 		{
@@ -26205,7 +26205,7 @@ of Halo 3's angles, which instance_angles gives back) */
 		}
 		for (q = 1; q < n; q++)
 		{
-			long v = order[q], w = q;
+			int32_t v = order[q], w = q;
 
 			while (w > 0 && build->keys[build->slot_key[order[w - 1]]].radius < build->keys[build->slot_key[v]].radius)
 			{
@@ -26216,7 +26216,7 @@ of Halo 3's angles, which instance_angles gives back) */
 		}
 		for (q = 0; q < n; q++)
 		{
-			long key, other = NONE;
+			int32_t key, other = NONE;
 
 			i = order[q];
 			key = build->slot_key[i];
@@ -26242,14 +26242,14 @@ of Halo 3's angles, which instance_angles gives back) */
 				rocks' collision pieces so, too large to merge. The light
 				fixtures' palette is filled up with kinds of nothing first.
 				HALO_H3_LIGHT_FIXTURE_FILL=0: as before) */
-				long fill = build->slot_count < 2 * MAXIMUM_OBJECT_PALETTE &&
+				int32_t fill = build->slot_count < 2 * MAXIMUM_OBJECT_PALETTE &&
 					!(getenv("HALO_H3_LIGHT_FIXTURE_FILL") && !atoi(getenv("HALO_H3_LIGHT_FIXTURE_FILL"))) ?
 					2 * MAXIMUM_OBJECT_PALETTE - build->slot_count : 0;
 				struct object_key *grown = realloc(build->keys, (build->key_count + fill + 1) * sizeof(*grown));
 
 				if (grown)
 				{
-					long empty;
+					int32_t empty;
 
 					build->keys = grown;
 					for (; fill > 0; fill--)
@@ -26297,7 +26297,7 @@ of Halo 3's angles, which instance_angles gives back) */
 		while the machines' palette has room) */
 		while (slot_limit > 3 * MAXIMUM_OBJECT_PALETTE && build->slot_count >= 2 * MAXIMUM_OBJECT_PALETTE && build->slot_count < slot_limit)
 		{
-			long best = NONE;
+			int32_t best = NONE;
 
 			for (i = 0; i < build->key_count; i++)
 			{
@@ -26315,19 +26315,19 @@ of Halo 3's angles, which instance_angles gives back) */
 			build->slot_key[build->slot_count++] = best;
 			given++;
 		}
-		platform_log("h3 level: objects: %ld kinds with collision moved out of the light fixtures' palette (%ld left there: no room; "
-			"%ld slots of that palette filled with kinds of nothing); %ld kinds of collision alone given machines' slots", traded, stuck,
+		platform_log("h3 level: objects: %d kinds with collision moved out of the light fixtures' palette (%d left there: no room; "
+			"%d slots of that palette filled with kinds of nothing); %d kinds of collision alone given machines' slots", traded, stuck,
 			filled, given);
 	}
 	{
-		long collision_only = 0, collision_placements = 0;
+		int32_t collision_only = 0, collision_placements = 0;
 
 		for (i = 0; i < build->key_count; i++)
 		{
 			if (build->keys[i].model == NONE && build->keys[i].slot == NONE && key_collision(build, &build->keys[i]))
 				collision_only++, collision_placements += build->keys[i].uses;
 		}
-		platform_log("h3 level: objects: %ld slots of %d; %ld collision-only kinds (%ld placements) without one",
+		platform_log("h3 level: objects: %d slots of %d; %d collision-only kinds (%d placements) without one",
 			build->slot_count, 3 * MAXIMUM_OBJECT_PALETTE, collision_only, collision_placements);
 	}
 	/* (HALO_H3_KEY_LOG=1: each instanced geometry definition's object - its
@@ -26340,18 +26340,18 @@ of Halo 3's angles, which instance_angles gives back) */
 
 			if (build->keys[i].definition < 0 && getenv("HALO_H3_KEY_LOG")[0] != '2')
 				continue;
-			platform_log("h3 key %ld: definition %d scale %ld uses %ld slot %ld model %ld outside %d collision %ld nodes %ld surfaces centre %.1f %.1f %.1f radius %.1f",
+			platform_log("h3 key %d: definition %d scale %d uses %d slot %d model %d outside %d collision %d nodes %d surfaces centre %.1f %.1f %.1f radius %.1f",
 				i, build->keys[i].definition, build->keys[i].scale, build->keys[i].uses, build->keys[i].slot, build->keys[i].model,
 				build->keys[i].outside, c ? c->counts[0] : 0L, c ? c->counts[5] : 0L,
 				build->keys[i].centre[0], build->keys[i].centre[1], build->keys[i].centre[2], build->keys[i].radius);
 			{
-				long j, shown = 0;
+				int32_t j, shown = 0;
 
 				for (j = 0; j < build->instance_count && shown < 4; j++)
 				{
 					if (build->instances[j].key == i)
 					{
-						platform_log("h3 key %ld: placement %ld at %.2f %.2f %.2f%s", i, j, build->instances[j].matrix[9],
+						platform_log("h3 key %d: placement %d at %.2f %.2f %.2f%s", i, j, build->instances[j].matrix[9],
 							build->instances[j].matrix[10], build->instances[j].matrix[11], build->instances[j].placed ? "" : " (not placed)");
 						shown++;
 					}
@@ -26409,34 +26409,34 @@ of Halo 3's angles, which instance_angles gives back) */
 struct relink
 {
 	unsigned char *base;
-	unsigned long size;
-	unsigned long link;
+	uint32_t size;
+	uint32_t link;
 	unsigned char *done;
 };
 
 H3_ALIGN static void relink_word(struct relink *r, unsigned char *word)
 {
-	unsigned long offset = (unsigned long)(word - r->base);
-	unsigned long value;
+	uint32_t offset = (uint32_t)(word - r->base);
+	uint32_t value;
 
 	if (offset + 4 > r->size || (offset & 3))
 		return;
 	if (r->done[offset / 32] & (1 << ((offset / 4) & 7)))
 		return;
 	value = read32(word);
-	if (value >= (unsigned long)H2_XA(r->base) && value - (unsigned long)H2_XA(r->base) < r->size)
+	if (value >= (uint32_t)H2_XA(r->base) && value - (uint32_t)H2_XA(r->base) < r->size)
 	{
-		write32(word, value - (unsigned long)H2_XA(r->base) + r->link);
+		write32(word, value - (uint32_t)H2_XA(r->base) + r->link);
 		r->done[offset / 32] |= (unsigned char)(1 << ((offset / 4) & 7));
 	}
 }
 
-H3_ALIGN static unsigned char *relink_target(struct relink *r, unsigned char const *word, unsigned long size)
+H3_ALIGN static unsigned char *relink_target(struct relink *r, unsigned char const *word, uint32_t size)
 {
-	unsigned long value = read32(word);
+	uint32_t value = read32(word);
 
-	if (value < (unsigned long)H2_XA(r->base) || value - (unsigned long)H2_XA(r->base) >= r->size ||
-		size > r->size - (value - (unsigned long)H2_XA(r->base)))
+	if (value < (uint32_t)H2_XA(r->base) || value - (uint32_t)H2_XA(r->base) >= r->size ||
+		size > r->size - (value - (uint32_t)H2_XA(r->base)))
 	{
 		return NULL;
 	}
@@ -26446,8 +26446,8 @@ H3_ALIGN static unsigned char *relink_target(struct relink *r, unsigned char con
 
 H3_ALIGN static void relink_walk(struct relink *r, unsigned short layout, unsigned char *at, int depth)
 {
-	long count = halo_tag_layout_field_count(layout);
-	long i;
+	int32_t count = halo_tag_layout_field_count(layout);
+	int32_t i;
 
 	if (layout == HALO_TAG_LAYOUT_NONE || layout == HALO_TAG_LAYOUT_UNKNOWN || depth > 32)
 		return;
@@ -26459,15 +26459,15 @@ H3_ALIGN static void relink_walk(struct relink *r, unsigned short layout, unsign
 		if (!halo_tag_layout_field(layout, i, &field))
 			continue;
 		f = at + field.offset;
-		if ((unsigned long)(f - r->base) + 4 > r->size)
+		if ((uint32_t)(f - r->base) + 4 > r->size)
 			continue;
 		switch (field.kind)
 		{
 			case HALO_TAG_LAYOUT_FIELD_BLOCK:
 			{
-				long n = (long)read32(f);
-				unsigned char *elements = n > 0 && field.child_size ? relink_target(r, f + 4, (unsigned long)n * field.child_size) : NULL;
-				long e;
+				int32_t n = (int32_t)read32(f);
+				unsigned char *elements = n > 0 && field.child_size ? relink_target(r, f + 4, (uint32_t)n * field.child_size) : NULL;
+				int32_t e;
 
 				if (elements && field.child != HALO_TAG_LAYOUT_NONE)
 				{
@@ -26493,10 +26493,10 @@ H3_ALIGN static void relink_walk(struct relink *r, unsigned short layout, unsign
 	}
 }
 
-H3_ALIGN static boolean kit_relink(unsigned char *tags, unsigned long size, unsigned long link)
+H3_ALIGN static boolean kit_relink(unsigned char *tags, uint32_t size, uint32_t link)
 {
 	struct relink r;
-	long count, i;
+	int32_t count, i;
 	unsigned char *instances;
 
 	r.base = tags;
@@ -26506,8 +26506,8 @@ H3_ALIGN static boolean kit_relink(unsigned char *tags, unsigned long size, unsi
 	if (!r.done)
 		return FALSE;
 	instances = relink_target(&r, tags, 0);
-	count = (long)read32(tags + 12);
-	if (!instances || count < 0 || (unsigned long)count * XBOX_TAG_INSTANCE_SIZE > size)
+	count = (int32_t)read32(tags + 12);
+	if (!instances || count < 0 || (uint32_t)count * XBOX_TAG_INSTANCE_SIZE > size)
 	{
 		free(r.done);
 		return FALSE;
@@ -26523,9 +26523,9 @@ H3_ALIGN static boolean kit_relink(unsigned char *tags, unsigned long size, unsi
 		relink_word(&r, instance + 20);
 	}
 	{
-		long vertex_count = (long)read32(tags + 16), index_count = (long)read32(tags + 24);
-		unsigned char *vertex_buffers = vertex_count > 0 ? relink_target(&r, tags + 20, (unsigned long)vertex_count * 12) : NULL;
-		unsigned char *index_buffers = index_count > 0 ? relink_target(&r, tags + 28, (unsigned long)index_count * 12) : NULL;
+		int32_t vertex_count = (int32_t)read32(tags + 16), index_count = (int32_t)read32(tags + 24);
+		unsigned char *vertex_buffers = vertex_count > 0 ? relink_target(&r, tags + 20, (uint32_t)vertex_count * 12) : NULL;
+		unsigned char *index_buffers = index_count > 0 ? relink_target(&r, tags + 28, (uint32_t)index_count * 12) : NULL;
 
 		for (i = 0; vertex_buffers && i < vertex_count; i++)
 			relink_word(&r, vertex_buffers + 12 * i + 4);
@@ -26569,7 +26569,7 @@ H3_ALIGN static unsigned char *kit_load(struct build *build, struct scene_pack_i
 		return NULL;
 	}
 	tag_validate_pack_allow_globals(FALSE);
-	platform_log("h3 level: the kit from h2kit.pack: %ld tags, %lu KB of tags, %lu KB of data", info->tag_count,
+	platform_log("h3 level: the kit from h2kit.pack: %d tags, %u KB of tags, %u KB of data", info->tag_count,
 		info->tags_size / 1024, info->data_size / 1024);
 
 	return tags;
@@ -26596,9 +26596,9 @@ H3_ALIGN static unsigned char *kit_reload(struct build *build, struct scene_pack
 	return tags;
 }
 
-H3_ALIGN static unsigned long tag_id(long index)
+H3_ALIGN static uint32_t tag_id(int32_t index)
 {
-	return ((unsigned long)(0xE174 + index) << 16) | (unsigned long)index;
+	return ((uint32_t)(0xE174 + index) << 16) | (uint32_t)index;
 }
 
 /* the made static devices' scenario device groups (objects_write) */
@@ -26610,7 +26610,7 @@ enum
 
 /* the kind of object a slot is: scenery (100), machines (100), light
 fixtures (100): each palette's most */
-H3_ALIGN static unsigned long slot_group(long slot)
+H3_ALIGN static uint32_t slot_group(int32_t slot)
 {
 	return slot < MAXIMUM_OBJECT_PALETTE ? 'scen' : slot < 2 * MAXIMUM_OBJECT_PALETTE ? 'lifi' : 'mach';
 }
@@ -26620,7 +26620,7 @@ model takes ONE BSP of a node - the one its region's permutation names (collisio
 BSPs of a machine, written into the one node, were never tested (16 of 17 closed doors passable). Each is its own node now,
 and the object's model gets as many nodes (identity, children of "frame") so the object has a node matrix for each. Not
 for a model with an animation graph (its own nodes) nor one with no model. HALO_H3_MACHINE_NODES=0: one node, as before */
-H3_ALIGN static long key_extra_nodes(struct build const *build, struct object_key const *key, struct tag_layout const *layout)
+H3_ALIGN static int32_t key_extra_nodes(struct build const *build, struct object_key const *key, struct tag_layout const *layout)
 {
 	struct model_made const *model;
 
@@ -26635,11 +26635,11 @@ H3_ALIGN static long key_extra_nodes(struct build const *build, struct object_ke
 
 /* an object's made collision materials: the types its surfaces have (types, at most H3_OBJECT_MATERIAL_TYPES: how many)
 and which of them each of its source's materials is (remap). A material of no type of its own is metal, as all were */
-H3_ALIGN static long object_material_types(struct build const *build, struct object_key const *key, short *types, signed char *remap, long *remap_count)
+H3_ALIGN static int32_t object_material_types(struct build const *build, struct object_key const *key, short *types, signed char *remap, int32_t *remap_count)
 {
 	struct prop const *prop = key->prop != NONE ? &build->props[key->prop] : NULL;
 	signed char const *from = prop ? prop->collision_types : build->collision_types;
-	long count = prop ? prop->collision_type_count : build->collision_type_count, made = 0, b, i, k;
+	int32_t count = prop ? prop->collision_type_count : build->collision_type_count, made = 0, b, i, k;
 
 	memset(remap, -1, H3_LEVEL_COLLISION_MATERIALS);
 	for (b = -1; b < (prop ? prop->more_collision_count : 0); b++)
@@ -26675,33 +26675,33 @@ H3_ALIGN static long object_material_types(struct build const *build, struct obj
 (its definition's BSP at its scale), each model, each slot's object, the
 scenario's palettes and placements; the models' vertices and strips in the
 tag data, their buffers added to the vertex and index buffer tables */
-H3_ALIGN static void objects_write(struct build *build, struct region *ti, struct region *tags, unsigned long instances,
-	unsigned long header, unsigned long scenario_root, struct tag_layout const *layout, int mode, struct part_placements *placed)
+H3_ALIGN static void objects_write(struct build *build, struct region *ti, struct region *tags, uint32_t instances,
+	uint32_t header, uint32_t scenario_root, struct tag_layout const *layout, int mode, struct part_placements *placed)
 {
-	long i, k;
-	long kind_count[3] = { 0, 0, 0 };
-	long kind_placed[3] = { 0, 0, 0 }, kind_done[3] = { 0, 0, 0 };
-	unsigned long placements[3], palettes[3];
-	static unsigned long const palette_fields[3] = { 0x21C, 0x2D0, 0x2A0 };
-	static unsigned long const placement_fields[3] = { 0x210, 0x2C4, 0x294 };
-	static unsigned long const placement_sizes[3] = { 72, 0x58, 64 };
-	static unsigned long const palette_groups[3] = { 'scen', 'lifi', 'mach' };
+	int32_t i, k;
+	int32_t kind_count[3] = { 0, 0, 0 };
+	int32_t kind_placed[3] = { 0, 0, 0 }, kind_done[3] = { 0, 0, 0 };
+	uint32_t placements[3], palettes[3];
+	static uint32_t const palette_fields[3] = { 0x21C, 0x2D0, 0x2A0 };
+	static uint32_t const placement_fields[3] = { 0x210, 0x2C4, 0x294 };
+	static uint32_t const placement_sizes[3] = { 72, 0x58, 64 };
+	static uint32_t const palette_groups[3] = { 'scen', 'lifi', 'mach' };
 
 	/* collision models */
 	for (i = 0; mode != OBJECTS_TABLES && i < build->slot_count && !tags->b.failed; i++)
 	{
 		struct object_key const *key = &build->keys[build->slot_key[i]];
-		unsigned long root, field, nodes;
-		static unsigned long const collision_nulls[] = { 0x70, 0x84, 0x98, 0xA8, 0xBC, 0x188, 0x198, 0x1A8 };
+		uint32_t root, field, nodes;
+		static uint32_t const collision_nulls[] = { 0x70, 0x84, 0x98, 0xA8, 0xBC, 0x188, 0x198, 0x1A8 };
 		short types[H3_OBJECT_MATERIAL_TYPES];
 		signed char remap[H3_LEVEL_COLLISION_MATERIALS];
-		long type_count;
+		int32_t type_count;
 
 		if (layout->slot_collision[i] == NONE)
 			continue;
 		root = region_alloc(tags, 664);
 		write32(region_at(ti, instances + XBOX_TAG_INSTANCE_SIZE * layout->slot_collision[i] + 20), tags->link + root);
-		for (k = 0; k < (long)(sizeof(collision_nulls) / sizeof(collision_nulls[0])); k++)
+		for (k = 0; k < (int32_t)(sizeof(collision_nulls) / sizeof(collision_nulls[0])); k++)
 			region_reference(tags, root + collision_nulls[k], 0, 0xFFFFFFFFUL);
 		writef(region_at(tags, root + 0x08), 1.0f);
 		type_count = object_material_types(build, key, types, remap, &collision_remap_count);
@@ -26711,7 +26711,7 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 			return;
 		for (k = 0; k < type_count; k++)
 		{
-			unsigned long at = field + 72 * (unsigned long)k;
+			uint32_t at = field + 72 * (uint32_t)k;
 
 			memcpy(region_at(tags, at), "default", 8);
 			write16(region_at(tags, at + 0x24), (unsigned short)types[k]);
@@ -26724,23 +26724,23 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 		memcpy(region_at(tags, field), "default", 8);
 		region_reference(tags, field + 0x38, 0, 0xFFFFFFFFUL);
 		{
-			unsigned long permutation = region_block(tags, field + 0x48, 1, 32);
+			uint32_t permutation = region_block(tags, field + 0x48, 1, 32);
 
 			if (!tags->b.failed)
 				memcpy(region_at(tags, permutation), "__base", 7);
 		}
 		{
-			long extra = key_extra_nodes(build, key, layout), j;
+			int32_t extra = key_extra_nodes(build, key, layout), j;
 
 			nodes = region_block(tags, root + 0x28C, 1 + extra, 64);
 			if (tags->b.failed)
 				return;
 			for (j = 0; j <= extra; j++)
 			{
-				unsigned long n = nodes + 64 * (unsigned long)j;
+				uint32_t n = nodes + 64 * (uint32_t)j;
 
 				if (j)
-					snprintf((char *)region_at(tags, n), 32, "frame%ld", j);
+					snprintf((char *)region_at(tags, n), 32, "frame%d", j);
 				else
 					memcpy(region_at(tags, n), "frame", 6);
 				write16(region_at(tags, n + 0x20), 0);
@@ -26760,7 +26760,7 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 				}
 				for (j = 0; j < extra; j++)
 				{
-					field = region_block(tags, nodes + 64 * (unsigned long)(j + 1) + 0x34, 1, 0x60);
+					field = region_block(tags, nodes + 64 * (uint32_t)(j + 1) + 0x34, 1, 0x60);
 					if (tags->b.failed || !collision_convert(tags, field, &kp->more_collision[j], 0, 1, key->scale / (float)SCALE_KEY_UNIT))
 					{
 						build_fail(build, "a machine's collision BSP is damaged");
@@ -26773,7 +26773,7 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 		/* (a giant's other BSPs after its first, the node's too) */
 		{
 			struct prop const *kp = key->prop != NONE ? &build->props[key->prop] : NULL;
-			long more = kp ? kp->more_collision_count : 0, j;
+			int32_t more = kp ? kp->more_collision_count : 0, j;
 
 			field = region_block(tags, nodes + 0x34, 1 + more, 0x60);
 			if (tags->b.failed || !collision_convert(tags, field, key_collision(build, key), 0, 1,
@@ -26784,7 +26784,7 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 			}
 			for (j = 0; j < more; j++)
 			{
-				if (tags->b.failed || !collision_convert(tags, field + 0x60 * (unsigned long)(j + 1), &kp->more_collision[j], 0, 1,
+				if (tags->b.failed || !collision_convert(tags, field + 0x60 * (uint32_t)(j + 1), &kp->more_collision[j], 0, 1,
 					key->scale / (float)SCALE_KEY_UNIT))
 				{
 					build_fail(build, "a giant's collision BSP is damaged");
@@ -26799,10 +26799,10 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 
 	/* models: their vertices and strips in the tag data, a buffer each */
 	{
-		long total = 0, kit_vertex_count, kit_index_count;
-		unsigned long kit_vertex_table, kit_index_table;
-		unsigned long vertex_table, index_table;
-		long next = 0;
+		int32_t total = 0, kit_vertex_count, kit_index_count;
+		uint32_t kit_vertex_table, kit_index_table;
+		uint32_t vertex_table, index_table;
+		int32_t next = 0;
 
 		/* (a part's: its buffers in the room the level's tables keep for
 		the parts' models, after the kit's and the sandbox's - parts) */
@@ -26814,7 +26814,7 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 			{
 				char text[H3_LEVEL_WHY_SIZE];
 
-				snprintf(text, sizeof(text), "its models' %ld parts are more than the tables' room for a part's (%ld)", total, parts.table_room);
+				snprintf(text, sizeof(text), "its models' %d parts are more than the tables' room for a part's (%d)", total, parts.table_room);
 				build_fail(build, text);
 				return;
 			}
@@ -26824,8 +26824,8 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 			kit_vertex_table = kit_index_table = 0;
 			goto models;
 		}
-		kit_vertex_count = (long)read32(region_at(ti, header + 16));
-		kit_index_count = (long)read32(region_at(ti, header + 24));
+		kit_vertex_count = (int32_t)read32(region_at(ti, header + 16));
+		kit_index_count = (int32_t)read32(region_at(ti, header + 24));
 		kit_vertex_table = read32(region_at(ti, header + 20));
 		kit_index_table = read32(region_at(ti, header + 28));
 		for (i = 0; mode == OBJECTS_ALL && i < build->model_count; i++)
@@ -26848,11 +26848,11 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 		if (kit_index_count && kit_index_table)
 			memcpy(region_at(ti, index_table), region_at(ti, kit_index_table - ti->link), 12UL * kit_index_count);
 		{
-			unsigned long at, end = layout->kit_offset + layout->kit_size;
+			uint32_t at, end = layout->kit_offset + layout->kit_size;
 
 			for (at = layout->kit_offset; at + 4 <= end; at += 4)
 			{
-				unsigned long v = read32(region_at(ti, at));
+				uint32_t v = read32(region_at(ti, at));
 
 				if (kit_vertex_count && v >= kit_vertex_table && v < kit_vertex_table + 12UL * kit_vertex_count &&
 					(v - kit_vertex_table) % 12 == 0)
@@ -26873,7 +26873,7 @@ H3_ALIGN static void objects_write(struct build *build, struct region *ti, struc
 		/* (the tables alone: the parts' room is after the sandbox's) */
 		if (mode == OBJECTS_TABLES)
 		{
-			long n;
+			int32_t n;
 
 			parts.vertex_table = vertex_table;
 			parts.index_table = index_table;
@@ -26893,7 +26893,7 @@ models:
 		for (i = 0; i < build->model_count && !tags->b.failed; i++)
 		{
 			struct model_made *model = &build->models[i];
-			unsigned long root = region_alloc(tags, 0xE8), node, region, permutation, geometry, parts, shaders;
+			uint32_t root = region_alloc(tags, 0xE8), node, region, permutation, geometry, parts, shaders;
 
 			write32(region_at(ti, instances + XBOX_TAG_INSTANCE_SIZE * (layout->model_first + i) + 20), tags->link + root);
 			writef(region_at(tags, root + 0x30), model->scale);
@@ -26902,7 +26902,7 @@ models:
 			if (model->nodes && model->nodes->graph != NONE && layout->graph_first != NONE)
 			{
 				struct prop_nodes const *pn = model->nodes;
-				unsigned long graph = region_alloc(tags, 0x80), graph_nodes, animations;
+				uint32_t graph = region_alloc(tags, 0x80), graph_nodes, animations;
 
 				node = region_block(tags, root + 0xB8, pn->node_count, 0x9C);
 				graph_nodes = region_block(tags, graph + 0x68, pn->node_count, 0x40);
@@ -26926,7 +26926,7 @@ models:
 				goto model_nodes_done;
 			}
 			{
-				long extra = 0, q, j;
+				int32_t extra = 0, q, j;
 
 				for (q = 0; q < build->key_count; q++)
 					if (build->keys[q].model == i && key_extra_nodes(build, &build->keys[q], layout) > extra)
@@ -26936,10 +26936,10 @@ models:
 					return;
 				for (j = 0; j <= extra; j++)
 				{
-					unsigned long n = node + 0x9C * (unsigned long)j;
+					uint32_t n = node + 0x9C * (uint32_t)j;
 
 					if (j)
-						snprintf((char *)region_at(tags, n), 32, "frame%ld", j);
+						snprintf((char *)region_at(tags, n), 32, "frame%d", j);
 					else
 						memcpy(region_at(tags, n), "frame", 6);
 					/* (the next sibling, first child, parent; the extra nodes children of the first, at its place) */
@@ -26959,8 +26959,8 @@ model_nodes_done:
 			region, each region's one permutation drawing its own; its
 			shaders each once, at most the model's 32) */
 			{
-				long geometry_count = (model->part_count + MAXIMUM_PARTS_PER_GEOMETRY - 1) / MAXIMUM_PARTS_PER_GEOMETRY;
-				long *unique = malloc((model->part_count + 1) * sizeof(long)), unique_count = 0, g;
+				int32_t geometry_count = (model->part_count + MAXIMUM_PARTS_PER_GEOMETRY - 1) / MAXIMUM_PARTS_PER_GEOMETRY;
+				int32_t *unique = malloc((model->part_count + 1) * sizeof(int32_t)), unique_count = 0, g;
 
 				if (!unique)
 				{
@@ -26973,7 +26973,7 @@ model_nodes_done:
 					geometry_count = MAXIMUM_PARTS_PER_GEOMETRY;
 				for (k = 0; k < model->part_count; k++)
 				{
-					long u;
+					int32_t u;
 
 					for (u = 0; u < unique_count && unique[u] != model->parts[k].shader; u++)
 						;
@@ -26981,7 +26981,7 @@ model_nodes_done:
 						unique[unique_count++] = model->parts[k].shader;
 				}
 				if (unique_count > MAXIMUM_PARTS_PER_GEOMETRY)
-					platform_log("h3 level: model %ld: %ld shaders, the model's most 32: the rest drawn with its 32nd", i, unique_count);
+					platform_log("h3 level: model %d: %d shaders, the model's most 32: the rest drawn with its 32nd", i, unique_count);
 				region = region_block(tags, root + 0xC4, geometry_count, 0x4C);
 				geometry = region_block(tags, root + 0xD0, geometry_count, 0x30);
 				shaders = region_block(tags, root + 0xDC, unique_count < MAXIMUM_PARTS_PER_GEOMETRY ? unique_count : MAXIMUM_PARTS_PER_GEOMETRY, 0x20);
@@ -27001,13 +27001,13 @@ model_nodes_done:
 				}
 				for (g = 0; g < geometry_count && !tags->b.failed; g++)
 				{
-					long first_part = g * MAXIMUM_PARTS_PER_GEOMETRY;
-					long part_count = model->part_count - first_part < MAXIMUM_PARTS_PER_GEOMETRY ? model->part_count - first_part :
+					int32_t first_part = g * MAXIMUM_PARTS_PER_GEOMETRY;
+					int32_t part_count = model->part_count - first_part < MAXIMUM_PARTS_PER_GEOMETRY ? model->part_count - first_part :
 						MAXIMUM_PARTS_PER_GEOMETRY;
-					unsigned long region_at_g = region + 0x4C * g;
+					uint32_t region_at_g = region + 0x4C * g;
 
 					if (g)
-						snprintf((char *)region_at(tags, region_at_g), 32, "base%ld", g);
+						snprintf((char *)region_at(tags, region_at_g), 32, "base%d", g);
 					else
 						memcpy(region_at(tags, region_at_g), "base", 5);
 					permutation = region_block(tags, region_at_g + 0x40, 1, 0x58);
@@ -27020,10 +27020,10 @@ model_nodes_done:
 					for (k = 0; k < part_count && !tags->b.failed; k++)
 					{
 						struct model_part_made *part = &model->parts[first_part + k];
-						unsigned long vertices = region_alloc(tags, part->vertex_bytes);
-						unsigned long strip = region_alloc(tags, part->strip_bytes);
+						uint32_t vertices = region_alloc(tags, part->vertex_bytes);
+						uint32_t strip = region_alloc(tags, part->strip_bytes);
 						unsigned char *o;
-						long vb = kit_vertex_count + next, ib = kit_index_count + next, u;
+						int32_t vb = kit_vertex_count + next, ib = kit_index_count + next, u;
 
 						if (tags->b.failed)
 							break;
@@ -27046,11 +27046,11 @@ model_nodes_done:
 						for (vb = 0; vb < 3; vb++)
 							writef(o + 0x14 + 4 * vb, part->centroid[vb]);
 						write16(o + 0x44, 1);   /* a strip */
-						write32(o + 0x48, (unsigned long)part->triangle_count);
+						write32(o + 0x48, (uint32_t)part->triangle_count);
 						write32(o + 0x4C, tags->link + strip);
 						write32(o + 0x50, ti->link + index_table + 12 * ib);
 						write16(o + 0x54, 5);   /* compressed model vertices */
-						write32(o + 0x58, (unsigned long)part->vertex_count);
+						write32(o + 0x58, (uint32_t)part->vertex_count);
 						write32(o + 0x60, tags->link + vertices);
 						write32(o + 0x64, ti->link + vertex_table + 12 * (kit_vertex_count + next - 1));
 					}
@@ -27064,14 +27064,14 @@ model_nodes_done:
 	for (i = 0; i < build->slot_count && !tags->b.failed; i++)
 	{
 		struct object_key const *key = &build->keys[build->slot_key[i]];
-		unsigned long group = slot_group(i);
-		unsigned long size = group == 'scen' ? 0x1FC : group == 'mach' ? 0x324 : 0x290;
-		unsigned long root = region_alloc(tags, size);
+		uint32_t group = slot_group(i);
+		uint32_t size = group == 'scen' ? 0x1FC : group == 'mach' ? 0x324 : 0x290;
+		uint32_t root = region_alloc(tags, size);
 		float radius = key->radius > 0.0f ? key->radius : 1.0f;
-		static unsigned long const object_nulls[] = { 0x28, 0x38, 0x70, 0x80, 0x90, 0xA0 };
+		static uint32_t const object_nulls[] = { 0x28, 0x38, 0x70, 0x80, 0x90, 0xA0 };
 
 		write32(region_at(ti, instances + XBOX_TAG_INSTANCE_SIZE * (layout->object_first + i) + 20), tags->link + root);
-		for (k = 0; k < (long)(sizeof(object_nulls) / sizeof(object_nulls[0])); k++)
+		for (k = 0; k < (int32_t)(sizeof(object_nulls) / sizeof(object_nulls[0])); k++)
 			region_reference(tags, root + object_nulls[k], 0, 0xFFFFFFFFUL);
 		if (key->model != NONE)
 			region_reference(tags, root + 0x28, 'mode', tag_id(layout->model_first + key->model));
@@ -27088,12 +27088,12 @@ model_nodes_done:
 		write16(region_at(tags, root + 2), 1);
 		if (group != 'scen')
 		{
-			static unsigned long const device_nulls[] = { 0x1A0, 0x1B0, 0x1C0, 0x1D0, 0x1E0, 0x1F0, 0x20C };
-			static unsigned long const ones[] = { 0x180, 0x184, 0x188, 0x18C, 0x190, 0x194, 0x274, 0x278, 0x27C, 0x280, 0x284, 0x288 };
+			static uint32_t const device_nulls[] = { 0x1A0, 0x1B0, 0x1C0, 0x1D0, 0x1E0, 0x1F0, 0x20C };
+			static uint32_t const ones[] = { 0x180, 0x184, 0x188, 0x18C, 0x190, 0x194, 0x274, 0x278, 0x27C, 0x280, 0x284, 0x288 };
 
-			for (k = 0; k < (long)(sizeof(device_nulls) / sizeof(device_nulls[0])); k++)
+			for (k = 0; k < (int32_t)(sizeof(device_nulls) / sizeof(device_nulls[0])); k++)
 				region_reference(tags, root + device_nulls[k], 0, 0xFFFFFFFFUL);
-			for (k = 0; k < (long)(sizeof(ones) / sizeof(ones[0])); k++)
+			for (k = 0; k < (int32_t)(sizeof(ones) / sizeof(ones[0])); k++)
 				writef(region_at(tags, root + ones[k]), 1.0f);
 			if (group == 'mach')
 				write16(region_at(tags, root + 0x2EA), -1);
@@ -27114,13 +27114,13 @@ model_nodes_done:
 
 			int kind;
 
-			snprintf(name, sizeof(name), "h3\\instances\\object %ld", i);
+			snprintf(name, sizeof(name), "h3\\instances\\object %d", i);
 			kind = objphys_kind_make(build, build->props[key->prop].crate_object, name, key_collision(build, key));
 			/* (the mark h3_objphys.c knows the kind by: H3_OBJPHYS_TAG_MAGIC, the kind, in the object's unused words) */
 			if (kind >= 0)
 			{
 				write32(region_at(tags, root + H3_OBJPHYS_TAG_MARK_OFFSET), H3_OBJPHYS_TAG_MAGIC);
-				write32(region_at(tags, root + H3_OBJPHYS_TAG_MARK_OFFSET + 4), (unsigned long)kind);
+				write32(region_at(tags, root + H3_OBJPHYS_TAG_MARK_OFFSET + 4), (uint32_t)kind);
 			}
 			else if (h3_objphys_wanted())
 				write32(region_at(tags, root + H3_OBJPHYS_TAG_MARK_OFFSET), H3_OBJPHYS_TAG_FIXED_MAGIC);
@@ -27129,7 +27129,7 @@ model_nodes_done:
 		{
 			char name[64];
 
-			snprintf(name, sizeof(name), "h3\\instances\\object %ld", i);
+			snprintf(name, sizeof(name), "h3\\instances\\object %d", i);
 			h3_equipment_made((short)(build->props[key->prop].equipment_kind - 1), build->props[key->prop].equipment_role, group, name,
 				key->radius);
 		}
@@ -27143,13 +27143,13 @@ model_nodes_done:
 		{
 			struct instance const *instance = &build->instances[i];
 			struct part_placement *o;
-			long slot;
+			int32_t slot;
 
 			if (instance->key == NONE || build->keys[instance->key].slot == NONE || !instance->placed)
 				continue;
 			if (placed->count >= placed->capacity)
 			{
-				long capacity = placed->capacity ? 2 * placed->capacity : 512;
+				int32_t capacity = placed->capacity ? 2 * placed->capacity : 512;
 				struct part_placement *grown = realloc(placed->items, (size_t)capacity * sizeof(*grown));
 
 				if (!grown)
@@ -27172,7 +27172,7 @@ model_nodes_done:
 	/* palettes and placements */
 	for (k = 0; k < 3; k++)
 	{
-		long extra = k == 2 && layout->gear_object != NONE ? 1 : 0;
+		int32_t extra = k == 2 && layout->gear_object != NONE ? 1 : 0;
 
 		palettes[k] = region_block(ti, scenario_root + palette_fields[k], kind_count[k] + extra, 48);
 		for (i = 0; i < kind_count[k] && !ti->b.failed; i++)
@@ -27182,13 +27182,13 @@ model_nodes_done:
 	}
 	for (i = 0; i < build->instance_count; i++)
 	{
-		long key = build->instances[i].key;
+		int32_t key = build->instances[i].key;
 
 		if (key != NONE && build->keys[key].slot != NONE && build->instances[i].placed)
 			kind_placed[SLOT_PALETTE(build->keys[key].slot)]++;
 	}
 	if (getenv("HALO_H3_DEBUG"))
-		fprintf(stderr, "h3 level: objects: scenery %ld types %ld placed, light fixtures %ld types %ld placed, machines %ld types %ld placed\n",
+		fprintf(stderr, "h3 level: objects: scenery %d types %d placed, light fixtures %d types %d placed, machines %d types %d placed\n",
 			kind_count[0], kind_placed[0], kind_count[1], kind_placed[1], kind_count[2], kind_placed[2]);
 	/* the scenario's device groups: Halo 3's instanced geometry placed as
 	light fixtures and machines is static, so every such placement shares
@@ -27198,7 +27198,7 @@ model_nodes_done:
 	("no more free device groups", then a crash on the NONE group) */
 	if (kind_placed[1] || kind_placed[2])
 	{
-		unsigned long groups = region_block(ti, scenario_root + 0x288, 2, 0x34);
+		uint32_t groups = region_block(ti, scenario_root + 0x288, 2, 0x34);
 
 		if (!ti->b.failed)
 		{
@@ -27230,7 +27230,7 @@ model_nodes_done:
 		struct instance const *instance = &build->instances[i];
 		unsigned char *o;
 		float angles[3];
-		long slot, kind;
+		int32_t slot, kind;
 
 		if (instance->key == NONE || build->keys[instance->key].slot == NONE || !instance->placed)
 			continue;
@@ -27282,9 +27282,9 @@ are read once a build. */
 
 struct bsp_clusters
 {
-	unsigned long sbsp;
-	long order;         /* the map's nth structure BSP (HALO_H3_BSP's count) */
-	long count;
+	uint32_t sbsp;
+	int32_t order;         /* the map's nth structure BSP (HALO_H3_BSP's count) */
+	int32_t count;
 	float *bounds;      /* 6 each */
 };
 
@@ -27292,12 +27292,12 @@ struct bsp_clusters
 h3_level_point_bsp) */
 static struct
 {
-	long count;
-	long made;          /* bsps' (NONE: none) */
+	int32_t count;
+	int32_t made;          /* bsps' (NONE: none) */
 	/* (the BSPs a point of this level may be in: the made one and those a
 	zone set of the mission loads with it - not its cutscenes' BSPs, which
 	lie over the others) */
-	unsigned long mask;
+	uint32_t mask;
 	struct bsp_clusters bsps[32];
 } level_clusters = { 0, NONE, 0xFFFFFFFFUL, { { 0, 0, 0, NULL } } };
 
@@ -27307,7 +27307,7 @@ game ticks in the level made for it) */
 static struct
 {
 	boolean pending;
-	long bsp;
+	int32_t bsp;
 	float position[3];
 	float facing;
 	char name[64];
@@ -27315,7 +27315,7 @@ static struct
 
 H3_ALIGN static void level_clusters_free(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < level_clusters.count; i++)
 		free(level_clusters.bsps[i].bounds);
@@ -27327,15 +27327,15 @@ H3_ALIGN static void level_clusters_free(void)
 /* every structure BSP's clusters' bounds read; the made one build->sbsp */
 H3_ALIGN static void level_clusters_read(struct build *build)
 {
-	long i, order = 0;
+	int32_t i, order = 0;
 
 	level_clusters_free();
 	for (i = 0; i < h3_cache_tag_count(build->cache) && level_clusters.count < 32; i++)
 	{
 		struct h3_cache_tag s;
 		struct bsp_clusters *b = &level_clusters.bsps[level_clusters.count];
-		long cluster_count = 0, c;
-		unsigned long clusters = 0;
+		int32_t cluster_count = 0, c;
+		uint32_t clusters = 0;
 
 		if (!h3_cache_tag_get(build->cache, i, &s) || s.group_tag != 'sbsp')
 			continue;
@@ -27364,9 +27364,9 @@ H3_ALIGN static void level_clusters_read(struct build *build)
 	a mask at 0xC - those of every set that loads the made one) */
 	if (level_clusters.made != NONE && level_clusters.bsps[level_clusters.made].order < 32)
 	{
-		unsigned long made_bit = 1UL << level_clusters.bsps[level_clusters.made].order, mask = 0;
-		long set_count = 0;
-		unsigned long sets = 0;
+		uint32_t made_bit = 1UL << level_clusters.bsps[level_clusters.made].order, mask = 0;
+		int32_t set_count = 0;
+		uint32_t sets = 0;
 
 		/* (Halo 3: ODST's scenario: 0x1C later, 0x74 - h3_campaign.c's H3S_AT. Before, 0x58 read another block there
 		and the mask was anything) */
@@ -27375,11 +27375,11 @@ H3_ALIGN static void level_clusters_read(struct build *build)
 			level_zone_mask_count = 0;
 			for (i = 0; i < set_count; i++)
 			{
-				unsigned long loaded = h3_cache_read32(build->cache, sets + 0x28 * (unsigned long)i + 0xC);
+				uint32_t loaded = h3_cache_read32(build->cache, sets + 0x28 * (uint32_t)i + 0xC);
 
 				if (loaded & made_bit)
 					mask |= loaded;
-				if (level_zone_mask_count < (long)(sizeof(level_zone_masks) / sizeof(level_zone_masks[0])))
+				if (level_zone_mask_count < (int32_t)(sizeof(level_zone_masks) / sizeof(level_zone_masks[0])))
 					level_zone_masks[level_zone_mask_count++] = loaded;
 			}
 		}
@@ -27388,9 +27388,9 @@ H3_ALIGN static void level_clusters_read(struct build *build)
 }
 
 /* of every BSP's clusters, the BSP of the smallest whose bounds hold the point (NONE) */
-H3_ALIGN static long level_clusters_of(float const *p, unsigned long mask)
+H3_ALIGN static int32_t level_clusters_of(float const *p, uint32_t mask)
 {
-	long i, c, best = NONE;
+	int32_t i, c, best = NONE;
 	float best_volume = 3.0e38f;
 
 	for (i = 0; i < level_clusters.count; i++)
@@ -27422,7 +27422,7 @@ H3_ALIGN static long level_clusters_of(float const *p, unsigned long mask)
 
 H3_ALIGN static boolean level_holds_point(void *context, float const *p)
 {
-	long best;
+	int32_t best;
 
 	(void)context;
 	best = level_clusters_of(p, level_clusters.mask);
@@ -27431,14 +27431,14 @@ H3_ALIGN static boolean level_holds_point(void *context, float const *p)
 
 /* (h3_campaign.c) the structure BSP (the map's nth) a point is in, and the
 one made; NONE: none */
-long h3_level_point_bsp(float const *point, unsigned long mask)
+int32_t h3_level_point_bsp(float const *point, uint32_t mask)
 {
-	long best = level_clusters_of(point, mask);
+	int32_t best = level_clusters_of(point, mask);
 
 	return best != NONE ? level_clusters.bsps[best].order : NONE;
 }
 
-long h3_level_made_bsp(void)
+int32_t h3_level_made_bsp(void)
 {
 	return level_clusters.made != NONE ? level_clusters.bsps[level_clusters.made].order : NONE;
 }
@@ -27446,7 +27446,7 @@ long h3_level_made_bsp(void)
 /* (h3_campaign.c) the level `name` made next on its nth structure BSP, the
 player standing at position, facing (a yaw): asked before the map is loaded
 again; arrived: the game ticks in it */
-void h3_level_segment_request(char const *name, long bsp, float const *position, float facing)
+void h3_level_segment_request(char const *name, int32_t bsp, float const *position, float facing)
 {
 	level_segment.pending = TRUE;
 	level_segment.bsp = bsp;
@@ -27472,11 +27472,11 @@ surfaces keeping their materials (below material_count); FALSE if it
 cannot be read or made */
 static void collision_bsp_turn(struct collision_bsp *bsp, float const *turn);
 
-boolean h3_level_collision_bsp_write_turned(void *region, unsigned long field, struct h3_cache *cache, unsigned long address,
-	long material_count, float const *turn);
+boolean h3_level_collision_bsp_write_turned(void *region, uint32_t field, struct h3_cache *cache, uint32_t address,
+	int32_t material_count, float const *turn);
 
-boolean h3_level_collision_bsp_write(void *region, unsigned long field, struct h3_cache *cache, unsigned long address,
-	long material_count)
+boolean h3_level_collision_bsp_write(void *region, uint32_t field, struct h3_cache *cache, uint32_t address,
+	int32_t material_count)
 {
 	return h3_level_collision_bsp_write_turned(region, field, cache, address, material_count, NULL);
 }
@@ -27488,13 +27488,13 @@ axes the turned plane has, the third put out by the plane itself */
 static void collision_bsp_turn(struct collision_bsp *bsp, float const *turn)
 {
 	unsigned char *planes = bsp->arrays[1], *done = calloc(bsp->counts[4] > 0 ? bsp->counts[4] : 1, 1);
-	long *stack = malloc(sizeof(long) * (bsp->counts[4] > 0 ? bsp->counts[4] : 1)), i;
+	int32_t *stack = malloc(sizeof(int32_t) * (bsp->counts[4] > 0 ? bsp->counts[4] : 1)), i;
 	int c;
 
 	for (i = 0; done && stack && i < bsp->counts[3]; i++)
 	{
 		unsigned short designator = read16(bsp->arrays[3] + 4 * i), root = read16(bsp->arrays[3] + 4 * i + 2);
-		long plane = designator & 0x7FFF, depth = 0;
+		int32_t plane = designator & 0x7FFF, depth = 0;
 		float n[3], m[3], d;
 		short from, to;
 		boolean from_sign, to_sign;
@@ -27568,8 +27568,8 @@ static void collision_bsp_turn(struct collision_bsp *bsp, float const *turn)
 }
 
 /* (turn: NULL, or the turn of the node it is on: collision_bsp_turn) */
-boolean h3_level_collision_bsp_write_turned(void *region, unsigned long field, struct h3_cache *cache, unsigned long address,
-	long material_count, float const *turn)
+boolean h3_level_collision_bsp_write_turned(void *region, uint32_t field, struct h3_cache *cache, uint32_t address,
+	int32_t material_count, float const *turn)
 {
 	struct collision_bsp bsp;
 	boolean made = TRUE;
@@ -27578,16 +27578,16 @@ boolean h3_level_collision_bsp_write_turned(void *region, unsigned long field, s
 	memset(&bsp, 0, sizeof(bsp));
 	for (k = 0; k < 8 && made; k++)
 	{
-		long count;
-		unsigned long elements;
+		int32_t count;
+		uint32_t elements;
 
-		if (!h3_cache_block(cache, address + 12 * (unsigned long)k, h3_collision_sizes[k], &count, &elements))
+		if (!h3_cache_block(cache, address + 12 * (uint32_t)k, h3_collision_sizes[k], &count, &elements))
 			count = 0;
 		bsp.counts[k] = count;
 		if (!count)
 			continue;
-		bsp.arrays[k] = malloc((unsigned long)count * h3_collision_sizes[k]);
-		made = bsp.arrays[k] && h3_cache_read(cache, elements, (unsigned long)count * h3_collision_sizes[k], bsp.arrays[k]);
+		bsp.arrays[k] = malloc((uint32_t)count * h3_collision_sizes[k]);
+		made = bsp.arrays[k] && h3_cache_read(cache, elements, (uint32_t)count * h3_collision_sizes[k], bsp.arrays[k]);
 	}
 	if (made && turn)
 		collision_bsp_turn(&bsp, turn);
@@ -27614,7 +27614,7 @@ vehicle placements - every item and vehicle the kit's STAND-IN for Halo 3's
 static struct
 {
 	char const *h3;         /* in the palette object's path */
-	unsigned long group;    /* the kit's tag's */
+	uint32_t group;    /* the kit's tag's */
 	char const *ce;
 } const h3_stand_ins[] =
 {
@@ -27678,9 +27678,9 @@ enum
 kit's tag index) */
 struct netgame_key
 {
-	long sandbox;
-	long kit;
-	unsigned long group;
+	int32_t sandbox;
+	int32_t kit;
+	uint32_t group;
 	boolean vehicle;
 	short path;
 };
@@ -27689,40 +27689,40 @@ struct netgame
 {
 	boolean multiplayer;
 	boolean menu;           /* the main menu's level: nobody plays on it */
-	long start_count, item_count, vehicle_count, left_out, equipment_count;
+	int32_t start_count, item_count, vehicle_count, left_out, equipment_count;
 	struct netgame_placement starts[NETGAME_MAXIMUM_STARTS];
 	/* the game types' flags (this engine's netgame flags: type, team -
 	a teleporter's channel), from Halo 3's multiplayer objects */
 	struct netgame_flag { float position[3]; float yaw; short type; short team; } flags[NETGAME_MAXIMUM_STARTS];
-	long flag_count;
+	int32_t flag_count;
 	short hill_count, ball_count;
 	short start_team[NETGAME_MAXIMUM_STARTS];
 	/* (CTF's respawn zones: the starts inside are their team's first choice) */
 	struct netgame_zone { float position[3]; float radius, above, below; short team; } zones[NETGAME_MAXIMUM_ZONES];
-	long zone_count;
+	int32_t zone_count;
 	struct netgame_placement items[NETGAME_MAXIMUM_ITEMS];
 	struct netgame_placement vehicles[NETGAME_MAXIMUM_ITEMS];
-	long kit[H3_STAND_IN_COUNT];     /* the kit's tag index of each stand-in (NONE: not in the kit) */
+	int32_t kit[H3_STAND_IN_COUNT];     /* the kit's tag index of each stand-in (NONE: not in the kit) */
 	/* the palettes' tag paths: the weapons' and equipment's first, the
 	vehicles' after (what the sandbox makes: h3_sandbox_palettes) */
 	char paths[NETGAME_MAXIMUM_PATHS][NETGAME_PATH_SIZE];
 	char const *path_pointers[NETGAME_MAXIMUM_PATHS];
-	long path_count, weapon_path_count;
+	int32_t path_count, weapon_path_count;
 	/* the collections placed (netgame_resolve) */
 	struct netgame_key keys[NETGAME_MAXIMUM_KEYS];
-	long key_count;
+	int32_t key_count;
 	short start_key[2];                 /* the players' start: Halo 3's assault rifle and magnum (their keys; NONE none) */
 	/* (h3 campaign: a mission's first player starting profile's weapons -
 	scnr 0x240, 0x58 each: primary 0x28, secondary 0x3C -; empty none) */
 	char start_profile[2][NETGAME_PATH_SIZE];
-	long itmc[NETGAME_MAXIMUM_KEYS];    /* each key's item collection (NONE: a vehicle's), from 0 */
-	long vehicle_slot[NETGAME_MAXIMUM_KEYS];
-	long itmc_count, vehicle_kinds;
+	int32_t itmc[NETGAME_MAXIMUM_KEYS];    /* each key's item collection (NONE: a vehicle's), from 0 */
+	int32_t vehicle_slot[NETGAME_MAXIMUM_KEYS];
+	int32_t itmc_count, vehicle_kinds;
 };
 
-H3_ALIGN static long h3_stand_in(char const *path)
+H3_ALIGN static int32_t h3_stand_in(char const *path)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; path && i < H3_STAND_IN_COUNT; i++)
 	{
@@ -27763,7 +27763,7 @@ H3_ALIGN static short h3_spawn_game_type(char const *path)
 H3_ALIGN static unsigned char netgame_start_zones(struct netgame const *ng, float const position[3])
 {
 	unsigned char teams = 0;
-	long i;
+	int32_t i;
 
 	for (i = 0; i < ng->zone_count; i++)
 	{
@@ -27779,7 +27779,7 @@ H3_ALIGN static unsigned char netgame_start_zones(struct netgame const *ng, floa
 /* a palette's path kept (once), its index; NONE if there is no room */
 H3_ALIGN static short netgame_path(struct netgame *ng, char const *path)
 {
-	long i;
+	int32_t i;
 
 	if (!path || !path[0])
 		return NONE;
@@ -27798,7 +27798,7 @@ H3_ALIGN static short netgame_path(struct netgame *ng, char const *path)
 /* Halo 3's game types by the multiplayer objects a map places (scenery and
 crates under objects\multi\<game type>\): counted for the log's summary of
 what the map supports and what this engine plays of it */
-static struct { char const *key; char const *word; long count; } h3_game_type_objects[] =
+static struct { char const *key; char const *word; int32_t count; } h3_game_type_objects[] =
 {
 	{ "\\multi\\slayer\\", "slayer", 0 },
 	{ "\\multi\\ctf\\ctf_flag_spawn_point", "ctf flags", 0 },
@@ -27815,7 +27815,7 @@ static struct { char const *key; char const *word; long count; } h3_game_type_ob
 
 H3_ALIGN static void netgame_gather(struct build *build, unsigned char *kit, struct netgame *ng)
 {
-	static struct { unsigned long placements, palette, size; int kind; } const blocks[] = {
+	static struct { uint32_t placements, palette, size; int kind; } const blocks[] = {
 		{ H3_SCNR_SCENERY, H3_SCNR_SCENERY_PALETTE, 0xB4, 0 },
 		{ H3_SCNR_WEAPONS, H3_SCNR_WEAPON_PALETTE, 0xA8, 1 },
 		{ H3_SCNR_EQUIPMENT, H3_SCNR_EQUIPMENT_PALETTE, 0x8C, 1 },
@@ -27826,7 +27826,7 @@ H3_ALIGN static void netgame_gather(struct build *build, unsigned char *kit, str
 	};
 	struct h3_cache *cache = build->cache;
 	unsigned b;
-	long i;
+	int32_t i;
 	/* (each flag's: a CTF flag stand placed for asymmetric games only 1, or no team's 2) */
 	unsigned char flag_spare[NETGAME_MAXIMUM_STARTS];
 
@@ -27850,16 +27850,16 @@ H3_ALIGN static void netgame_gather(struct build *build, unsigned char *kit, str
 	/* the palettes' paths (the weapons' and equipment's, then the vehicles') */
 	for (b = 1; b < sizeof(blocks) / sizeof(blocks[0]); b++)
 	{
-		long palette_count;
-		unsigned long palette;
+		int32_t palette_count;
+		uint32_t palette;
 
 		/* (h3 campaign: the first player starting profile's weapons, a
 		mission's start - The Ark's sniper rifle and battle rifle -, made with
 		the palette's. HALO_H3_START_PROFILE=0: the multiplayer start, as before) */
 		if (b == 3 && !(getenv("HALO_H3_START_PROFILE") && !atoi(getenv("HALO_H3_START_PROFILE"))))
 		{
-			long profile_count;
-			unsigned long profiles;
+			int32_t profile_count;
+			uint32_t profiles;
 
 			if (h3_cache_block(cache, build->scenario + H3_SCNR(0x240), 0x58, &profile_count, &profiles) && profile_count > 0)
 			{
@@ -27882,26 +27882,26 @@ H3_ALIGN static void netgame_gather(struct build *build, unsigned char *kit, str
 		h3_map_variant_weapons_wanted) */
 		if (b == 3 && (h3_forge_kinds_wanted(build) || h3_map_variant_weapons_wanted(build)))
 		{
-			long mv_count;
-			unsigned long mv;
+			int32_t mv_count;
+			uint32_t mv;
 
 			if (h3_cache_block(cache, build->scenario + H3_SCNR(0x1EC), 0x1C, &mv_count, &mv))
 			{
 				for (i = 0; i < mv_count && i < 128; i++)
-					netgame_path(ng, h3_cache_tag_name(cache, h3_cache_reference(cache, mv + 0x1C * (unsigned long)i)));
+					netgame_path(ng, h3_cache_tag_name(cache, h3_cache_reference(cache, mv + 0x1C * (uint32_t)i)));
 			}
 		}
 		if (b == 3)
 			ng->weapon_path_count = ng->path_count;
 		if (b == 4 && h3_forge_kinds_wanted(build))
 		{
-			long mv_count;
-			unsigned long mv;
+			int32_t mv_count;
+			uint32_t mv;
 
 			if (h3_cache_block(cache, build->scenario + H3_SCNR(0x1E0), 0x1C, &mv_count, &mv))
 			{
 				for (i = 0; i < mv_count && i < 128; i++)
-					netgame_path(ng, h3_cache_tag_name(cache, h3_cache_reference(cache, mv + 0x1C * (unsigned long)i)));
+					netgame_path(ng, h3_cache_tag_name(cache, h3_cache_reference(cache, mv + 0x1C * (uint32_t)i)));
 			}
 		}
 		if (blocks[b].kind == 0)
@@ -27913,8 +27913,8 @@ H3_ALIGN static void netgame_gather(struct build *build, unsigned char *kit, str
 	}
 	for (b = 0; b < sizeof(blocks) / sizeof(blocks[0]); b++)
 	{
-		long count, palette_count;
-		unsigned long placements, palette;
+		int32_t count, palette_count;
+		uint32_t placements, palette;
 
 		if (!h3_cache_block(cache, build->scenario + H3_SCNR(blocks[b].placements), blocks[b].size, &count, &placements) ||
 			!h3_cache_block(cache, build->scenario + H3_SCNR(blocks[b].palette), 0x10, &palette_count, &palette))
@@ -28154,12 +28154,12 @@ H3_ALIGN static void netgame_gather(struct build *build, unsigned char *kit, str
 	the next one's receiver (two of a channel: each to the other), by a number of their own past the one-way
 	teleporters' channels (0..255) */
 	{
-		long a, c, link = 256;
+		int32_t a, c, link = 256;
 
 		for (a = 0; a < ng->flag_count; a++)
 		{
 			short channel = ng->flags[a].team;
-			long ring[16], count = 0;
+			int32_t ring[16], count = 0;
 
 			if (ng->flags[a].type != 6 || channel >= 0)
 				continue;
@@ -28173,7 +28173,7 @@ H3_ALIGN static void netgame_gather(struct build *build, unsigned char *kit, str
 				ng->flags[ring[(c + 1) % count] + 1].team = (short)(count > 1 ? link : -1);
 				link++;
 			}
-			platform_log("h3 level: netgame: %ld two-way teleporters of channel %d joined", count, -1 - (int)channel);
+			platform_log("h3 level: netgame: %d two-way teleporters of channel %d joined", count, -1 - (int)channel);
 		}
 	}
 	/* CTF's flags: this engine's are symmetric - a flag at each team's stand, one-flag games swapping between
@@ -28183,7 +28183,7 @@ H3_ALIGN static void netgame_gather(struct build *build, unsigned char *kit, str
 	(Turf's flags stood at its asymmetric stands). HALO_H3_CTF_SYMMETRY=0: all, as before */
 	if (!(getenv("HALO_H3_CTF_SYMMETRY") && !atoi(getenv("HALO_H3_CTF_SYMMETRY"))))
 	{
-		long a, c, kept = 0;
+		int32_t a, c, kept = 0;
 
 		for (a = 0; a < ng->flag_count; a++)
 		{
@@ -28215,7 +28215,7 @@ H3_ALIGN static void netgame_gather(struct build *build, unsigned char *kit, str
 
 		for (k = 0; k < sizeof(h3_game_type_objects) / sizeof(h3_game_type_objects[0]); k++)
 		{
-			at += snprintf(line + at, sizeof(line) - (size_t)at, "%s%s %ld", k ? ", " : "", h3_game_type_objects[k].word,
+			at += snprintf(line + at, sizeof(line) - (size_t)at, "%s%s %d", k ? ", " : "", h3_game_type_objects[k].word,
 				h3_game_type_objects[k].count);
 			h3_game_type_objects[k].count = 0;
 			if (at >= (int)sizeof(line))
@@ -28230,9 +28230,9 @@ level has nothing for it (no Halo 3 one made, no stand-in in the kit) */
 H3_ALIGN static short netgame_key(struct netgame *ng, struct h3_sandbox const *sandbox, struct netgame_placement const *p, boolean vehicle)
 {
 	char const *path = p->path != NONE ? ng->paths[p->path] : NULL;
-	long sandbox_tag = vehicle ? h3_sandbox_vehicle(sandbox, path) : h3_sandbox_weapon(sandbox, path);
-	long kit = p->stand_in != NONE ? ng->kit[p->stand_in] : NONE;
-	long i;
+	int32_t sandbox_tag = vehicle ? h3_sandbox_vehicle(sandbox, path) : h3_sandbox_weapon(sandbox, path);
+	int32_t kit = p->stand_in != NONE ? ng->kit[p->stand_in] : NONE;
+	int32_t i;
 	/* (a spike or firebomb grenade: the sandbox's grenade equipment of its own) */
 	boolean grenade = !vehicle && sandbox_tag == NONE && (sandbox_tag = h3_sandbox_grenade(sandbox, path)) != NONE;
 
@@ -28266,9 +28266,9 @@ H3_ALIGN static short netgame_key(struct netgame *ng, struct h3_sandbox const *s
 /* the multiplayer vehicles placed tilted - place, then
 forward and up as placed -, for h3_gameplay.c's parked hold */
 static float h3_level_tilted[32][9];
-static long h3_level_tilted_count;
+static int32_t h3_level_tilted_count;
 
-long h3_level_tilted_placements(float const (**placements)[9])
+int32_t h3_level_tilted_placements(float const (**placements)[9])
 {
 	*placements = (float const (*)[9])h3_level_tilted;
 	return h3_level_tilted_count;
@@ -28285,7 +28285,7 @@ H3_ALIGN static void netgame_resolve(struct netgame *ng, struct h3_sandbox const
 	{
 		"objects\\weapons\\rifle\\assault_rifle\\assault_rifle", "objects\\weapons\\pistol\\magnum\\magnum"
 	};
-	long i, kept, kind;
+	int32_t i, kept, kind;
 
 	for (i = 0; i < 2; i++)
 	{
@@ -28329,7 +28329,7 @@ H3_ALIGN static void netgame_resolve(struct netgame *ng, struct h3_sandbox const
 	for (kind = 0; kind < 2; kind++)
 	{
 		struct netgame_placement *list = kind ? ng->vehicles : ng->items;
-		long *count = kind ? &ng->vehicle_count : &ng->item_count;
+		int32_t *count = kind ? &ng->vehicle_count : &ng->item_count;
 
 		for (i = kept = 0; i < *count; i++)
 		{
@@ -28368,13 +28368,13 @@ H3_ALIGN static void netgame_resolve(struct netgame *ng, struct h3_sandbox const
 		}
 		*count = kept;
 	}
-	platform_log("h3 level: netgame: %ld spawns, %ld items (%ld collections), %ld equipment pickups, %ld vehicles (%ld kinds), %ld placements left out",
+	platform_log("h3 level: netgame: %d spawns, %d items (%d collections), %d equipment pickups, %d vehicles (%d kinds), %d placements left out",
 		ng->start_count, ng->item_count, ng->itmc_count, ng->equipment_count, ng->vehicle_count, ng->vehicle_kinds, ng->left_out);
 }
 
 /* a key's tag id: the sandbox's tag's (from sandbox_first) or the kit's
 instance's */
-H3_ALIGN static unsigned long netgame_key_id(struct region *tags, struct netgame const *ng, long key, unsigned long instances, long sandbox_first)
+H3_ALIGN static uint32_t netgame_key_id(struct region *tags, struct netgame const *ng, int32_t key, uint32_t instances, int32_t sandbox_first)
 {
 	if (ng->keys[key].sandbox != NONE)
 		return tag_id(sandbox_first + ng->keys[key].sandbox);
@@ -28386,11 +28386,11 @@ scenario; instances the tag table; itmc_first the item collections' first
 tag; sandbox_first the sandbox's): the starting locations, netgame
 equipment, vehicle palette and placements, the item collections' tags, the
 scenario multiplayer */
-H3_ALIGN static void netgame_write(struct region *tags, struct netgame const *ng, unsigned long scenario_root,
-	unsigned long instances, long itmc_first, long sandbox_first)
+H3_ALIGN static void netgame_write(struct region *tags, struct netgame const *ng, uint32_t scenario_root,
+	uint32_t instances, int32_t itmc_first, int32_t sandbox_first)
 {
-	unsigned long starts, equipment, palette, vehicles;
-	long i;
+	uint32_t starts, equipment, palette, vehicles;
+	int32_t i;
 
 	if (!ng->multiplayer)
 	{
@@ -28401,15 +28401,15 @@ H3_ALIGN static void netgame_write(struct region *tags, struct netgame const *ng
 
 		for (kind = 0; kind < 2 && !tags->b.failed; kind++)
 		{
-			unsigned long group = kind ? 'eqip' : 'weap', size = kind ? 0x28 : 0x5C;
-			long slot[NETGAME_MAXIMUM_KEYS], slots = 0, placed = 0, done = 0;
-			unsigned long out;
+			uint32_t group = kind ? 'eqip' : 'weap', size = kind ? 0x28 : 0x5C;
+			int32_t slot[NETGAME_MAXIMUM_KEYS], slots = 0, placed = 0, done = 0;
+			uint32_t out;
 
 			for (i = 0; i < ng->key_count; i++)
 				slot[i] = NONE;
 			for (i = 0; i < ng->item_count; i++)
 			{
-				long key = ng->items[i].key;
+				int32_t key = ng->items[i].key;
 
 				if (ng->keys[key].group != group)
 					continue;
@@ -28464,7 +28464,7 @@ H3_ALIGN static void netgame_write(struct region *tags, struct netgame const *ng
 	}
 	/* the netgame flags (148 bytes: position, facing, type, team) */
 	{
-		unsigned long flags = region_block(tags, scenario_root + 0x378, ng->flag_count, 148);
+		uint32_t flags = region_block(tags, scenario_root + 0x378, ng->flag_count, 148);
 
 		for (i = 0; i < ng->flag_count && !tags->b.failed; i++)
 		{
@@ -28505,8 +28505,8 @@ H3_ALIGN static void netgame_write(struct region *tags, struct netgame const *ng
 	/* the starting equipment (every game type): the start's collections */
 	if (ng->start_key[0] != NONE || ng->start_key[1] != NONE)
 	{
-		unsigned long starting = region_block(tags, scenario_root + 0x390, 1, 204);
-		long k, n = 0;
+		uint32_t starting = region_block(tags, scenario_root + 0x390, 1, 204);
+		int32_t k, n = 0;
 
 		if (!tags->b.failed)
 		{
@@ -28571,7 +28571,7 @@ H3_ALIGN static void netgame_write(struct region *tags, struct netgame const *ng
 			writef(o + 0x18, angles.pitch);
 			writef(o + 0x1C, angles.roll);
 			/* (kept for h3_gameplay.c's parked hold: the place and turn as placed) */
-			if (h3_level_tilted_count < (long)(sizeof(h3_level_tilted) / sizeof(h3_level_tilted[0])))
+			if (h3_level_tilted_count < (int32_t)(sizeof(h3_level_tilted) / sizeof(h3_level_tilted[0])))
 			{
 				float *k = h3_level_tilted[h3_level_tilted_count++];
 
@@ -28582,7 +28582,7 @@ H3_ALIGN static void netgame_write(struct region *tags, struct netgame const *ng
 				real_vector3d f4, u4;
 
 				vectors3d_from_euler_angles3d(&f4, &u4, &angles);
-				platform_log("h3 level: netgame: vehicle %ld at %.1f %.1f %.1f placed yaw %.1f pitch %.1f roll %.1f deg: forward %.2f %.2f %.2f up %.2f %.2f %.2f (made %.2f %.2f %.2f / %.2f %.2f %.2f)",
+				platform_log("h3 level: netgame: vehicle %d at %.1f %.1f %.1f placed yaw %.1f pitch %.1f roll %.1f deg: forward %.2f %.2f %.2f up %.2f %.2f %.2f (made %.2f %.2f %.2f / %.2f %.2f %.2f)",
 					i, ng->vehicles[i].position[0], ng->vehicles[i].position[1], ng->vehicles[i].position[2], y * 57.29578f, pt * 57.29578f,
 					rl * 57.29578f, f3.i, f3.j, f3.k, u3.i, u3.j, u3.k, f4.i, f4.j, f4.k, u4.i, u4.j, u4.k);
 			}
@@ -28595,7 +28595,7 @@ H3_ALIGN static void netgame_write(struct region *tags, struct netgame const *ng
 	/* the item collections: one item each, Halo 3's or the stand-in */
 	for (i = 0; i < ng->key_count && !tags->b.failed; i++)
 	{
-		unsigned long root, permutations;
+		uint32_t root, permutations;
 
 		if (ng->itmc[i] == NONE)
 			continue;
@@ -28621,7 +28621,7 @@ damage 0x28, stun 0x2C, recharge time 0x30): read here, written into the
 cyborg's collision model (h3_gameplay.c says how they were checked against
 the disc in Xenia). The players' Elite's (elite) from his own biped's and
 model's. HALO_H3_PLAYER_RULES=0: Halo CE's, as before. */
-H3_ALIGN static void player_rules_write(struct build *build, struct region *tags, unsigned long instances, long biped, boolean elite)
+H3_ALIGN static void player_rules_write(struct build *build, struct region *tags, uint32_t instances, int32_t biped, boolean elite)
 {
 	static char const *const spartans[] =
 	{
@@ -28633,13 +28633,13 @@ H3_ALIGN static void player_rules_write(struct build *build, struct region *tags
 	than Halo 3's; its biped's jump at 0x2F0, camera 0x310 (crouching 0x318), collision 0x3A8. Its landings' times
 	read none there, left the cyborg's. HALO_ODST_PLAYER_RULES=0: Halo CE's, as before) */
 	boolean odst = h3_odst && !elite && !(getenv("HALO_ODST_PLAYER_RULES") && !atoi(getenv("HALO_ODST_PLAYER_RULES")));
-	unsigned long damage_info = odst ? 0x94 : 0x88;
+	uint32_t damage_info = odst ? 0x94 : 0x88;
 	char const *const *models = odst ? rookies : elite ? elites : spartans;
 	size_t model_count = odst ? 1 : elite ? sizeof(elites) / sizeof(elites[0]) : sizeof(spartans) / sizeof(spartans[0]);
 	struct h3_player_rules rules;
 	struct h3_cache_tag t;
-	unsigned long info = 0, biped_root, coll_root, coll_id;
-	long model = NONE, count = 0;
+	uint32_t info = 0, biped_root, coll_root, coll_id;
+	int32_t model = NONE, count = 0;
 	size_t i;
 
 	if (biped == NONE || (getenv("HALO_H3_PLAYER_RULES") && !atoi(getenv("HALO_H3_PLAYER_RULES"))))
@@ -28674,7 +28674,7 @@ H3_ALIGN static void player_rules_write(struct build *build, struct region *tags
 	0x2E8/0x2EC, collision heights 0x340/0x344, radius 0x348) */
 	{
 		struct h3_cache_tag b;
-		long tag = NONE;
+		int32_t tag = NONE;
 
 		for (i = 0; i < model_count && tag == NONE; i++)
 			tag = h3_cache_find_tag(build->cache, 0x62697064UL, models[i]);
@@ -28729,10 +28729,10 @@ medium and wide band, at 0x74 a hit's) on this level's copy of the kit's shield 
 where its two noises are near. That colour is the medium band's, the widest that is bright. The shader's colour source is
 made the object's first colour, and render_objects.c gives the hit's or the overshield's there (h3_level_shield_look):
 both are kept in the shader's padding. HALO_H3_SHIELD_COLOURS=0: Halo CE's */
-H3_ALIGN static void player_shield_write(struct build *build, struct region *tags, unsigned long instances, long shield)
+H3_ALIGN static void player_shield_write(struct build *build, struct region *tags, uint32_t instances, int32_t shield)
 {
 	struct h3_cache_tag t;
-	long look = h3_cache_find_tag(build->cache, 0x73686974UL, "globals\\global_shield_impact_settings");
+	int32_t look = h3_cache_find_tag(build->cache, 0x73686974UL, "globals\\global_shield_impact_settings");
 	float exposure = build->exposure > 0.0f ? build->exposure : 1.0f, colours[2][3];
 	unsigned char *o;
 	int i, k;
@@ -28744,7 +28744,7 @@ H3_ALIGN static void player_shield_write(struct build *build, struct region *tag
 	}
 	for (i = 0; i < 2; i++)
 	{
-		unsigned long at = t.address + (i ? 0x54 : 0x84);
+		uint32_t at = t.address + (i ? 0x54 : 0x84);
 		float strength = h3_cache_readf(build->cache, at + 0xC), most = 0.0f;
 
 		/* (the frame holds the square root of light; past white, the hue is kept) */
@@ -28788,9 +28788,9 @@ enum { SPARTAN_GRAPH_MAXIMUM_NODES = 64 };
 relinked) and the level's own map; NULL (why logged) if not */
 H3_ALIGN static struct h2_graph *spartan_graph_make(struct build *build, unsigned char *kit)
 {
-	long count = 0, model, node_count, n;
+	int32_t count = 0, model, node_count, n;
 	unsigned char *kit_instances = scene_pack_instances(kit, &count);
-	unsigned long pack_link, nodes;
+	uint32_t pack_link, nodes;
 	unsigned char const *root;
 	char names[SPARTAN_GRAPH_MAXIMUM_NODES][32];
 	struct h2_animation_pose defaults[SPARTAN_GRAPH_MAXIMUM_NODES];
@@ -28808,13 +28808,13 @@ H3_ALIGN static struct h2_graph *spartan_graph_make(struct build *build, unsigne
 	}
 	/* (the pack's addresses: its table's address, read from its header, is
 	where its table lies) */
-	pack_link = read32(kit) - (unsigned long)(kit_instances - kit);
+	pack_link = read32(kit) - (uint32_t)(kit_instances - kit);
 	root = kit + (read32(kit_instances + XBOX_TAG_INSTANCE_SIZE * model + 20) - pack_link);
-	node_count = (long)read32(root + 0xB8);
+	node_count = (int32_t)read32(root + 0xB8);
 	nodes = read32(root + 0xBC) - pack_link;
 	if (node_count < 1 || node_count > SPARTAN_GRAPH_MAXIMUM_NODES)
 	{
-		platform_log("h3 level: the Spartan's graph: the cyborg model has %ld nodes: Halo CE's graph stays", node_count);
+		platform_log("h3 level: the Spartan's graph: the cyborg model has %d nodes: Halo CE's graph stays", node_count);
 		return NULL;
 	}
 	for (n = 0; n < node_count; n++)
@@ -28840,22 +28840,22 @@ H3_ALIGN static struct h2_graph *spartan_graph_make(struct build *build, unsigne
 }
 
 /* (h2_graph_write) the level's tag data as the graph writer's host */
-H3_ALIGN static unsigned long graph_host_alloc(void *context, unsigned long size)
+H3_ALIGN static uint32_t graph_host_alloc(void *context, uint32_t size)
 {
 	return region_alloc(context, size);
 }
 
-H3_ALIGN static unsigned char *graph_host_at(void *context, unsigned long offset)
+H3_ALIGN static unsigned char *graph_host_at(void *context, uint32_t offset)
 {
 	return region_at(context, offset);
 }
 
-H3_ALIGN static unsigned long graph_host_block(void *context, unsigned long field, long count, unsigned long element_size)
+H3_ALIGN static uint32_t graph_host_block(void *context, uint32_t field, int32_t count, uint32_t element_size)
 {
 	return region_block(context, field, count, element_size);
 }
 
-H3_ALIGN static void graph_host_data(void *context, unsigned long field, void const *bytes, unsigned long size)
+H3_ALIGN static void graph_host_data(void *context, uint32_t field, void const *bytes, uint32_t size)
 {
 	region_data(context, field, bytes, size);
 }
@@ -28867,11 +28867,11 @@ H3_ALIGN static boolean graph_host_failed(void *context)
 
 /* the graph written as the level's antr tag index, the kit biped (its
 tag index) given it; FALSE if it could not be */
-H3_ALIGN static boolean spartan_graph_write(struct region *tags, unsigned long instances, struct h2_graph *graph, long index, long biped,
-	long cyborg_sp)
+H3_ALIGN static boolean spartan_graph_write(struct region *tags, uint32_t instances, struct h2_graph *graph, int32_t index, int32_t biped,
+	int32_t cyborg_sp)
 {
 	struct h2_biped_host host;
-	unsigned long root;
+	uint32_t root;
 
 	memset(&host, 0, sizeof(host));
 	host.context = tags;
@@ -28887,7 +28887,7 @@ H3_ALIGN static boolean spartan_graph_write(struct region *tags, unsigned long i
 	write32(region_at(tags, instances + XBOX_TAG_INSTANCE_SIZE * index + 20), tags->link + root);
 	if (biped != NONE)
 	{
-		unsigned long biped_root = read32(region_at(tags, instances + XBOX_TAG_INSTANCE_SIZE * biped + 20)) - tags->link;
+		uint32_t biped_root = read32(region_at(tags, instances + XBOX_TAG_INSTANCE_SIZE * biped + 20)) - tags->link;
 
 		/* (object_definition.animation_graph) */
 		region_reference(tags, biped_root + 0x38, 'antr', tag_id(index));
@@ -28901,7 +28901,7 @@ H3_ALIGN static boolean spartan_graph_write(struct region *tags, unsigned long i
 	HALO_H3_MISSION_SPARTAN_GRAPH=0: Halo CE's, as before */
 	if (cyborg_sp != NONE && !(getenv("HALO_H3_MISSION_SPARTAN_GRAPH") && !atoi(getenv("HALO_H3_MISSION_SPARTAN_GRAPH"))))
 	{
-		unsigned long sp_root = read32(region_at(tags, instances + XBOX_TAG_INSTANCE_SIZE * cyborg_sp + 20)) - tags->link;
+		uint32_t sp_root = read32(region_at(tags, instances + XBOX_TAG_INSTANCE_SIZE * cyborg_sp + 20)) - tags->link;
 
 		region_reference(tags, sp_root + 0x38, 'antr', tag_id(index));
 		platform_log("h3 level: the Spartan's Halo 3 graph on the single-player cyborg too (a mission's player)");
@@ -28914,38 +28914,38 @@ the gap to the next tag's address, the last's to the data's end -, the
 largest groups first: what fills the tag cache (the Vita's fixed one holds
 22 MB; a level over it takes a large one, a block of user RAM of its own
 there) */
-struct tags_census_entry { unsigned long address, group; };
-struct tags_census_group { unsigned long group, bytes; long count; };
+struct tags_census_entry { uint32_t address, group; };
+struct tags_census_group { uint32_t group, bytes; int32_t count; };
 
 H3_ALIGN static int tags_census_address_compare(void const *a, void const *b)
 {
-	unsigned long x = ((struct tags_census_entry const *)a)->address, y = ((struct tags_census_entry const *)b)->address;
+	uint32_t x = ((struct tags_census_entry const *)a)->address, y = ((struct tags_census_entry const *)b)->address;
 
 	return x < y ? -1 : x > y ? 1 : 0;
 }
 
 H3_ALIGN static int tags_census_bytes_compare(void const *a, void const *b)
 {
-	unsigned long x = ((struct tags_census_group const *)a)->bytes, y = ((struct tags_census_group const *)b)->bytes;
+	uint32_t x = ((struct tags_census_group const *)a)->bytes, y = ((struct tags_census_group const *)b)->bytes;
 
 	return x > y ? -1 : x < y ? 1 : 0;
 }
 
-H3_ALIGN static void tags_census_log(struct region *tags, unsigned long instances, long tag_count)
+H3_ALIGN static void tags_census_log(struct region *tags, uint32_t instances, int32_t tag_count)
 {
 	enum { GROUPS = 96 };
 	struct tags_census_entry *list = malloc((size_t)(tag_count + 1) * sizeof(*list));
 	struct tags_census_group groups[GROUPS];
 	char text[640];
-	long n = 0, i, k, group_count = 0, at = 0;
-	unsigned long total = 0;
+	int32_t n = 0, i, k, group_count = 0, at = 0;
+	uint32_t total = 0;
 
 	if (!list)
 		return;
 	for (i = 0; i < tag_count; i++)
 	{
 		unsigned char const *e = region_at(tags, instances + XBOX_TAG_INSTANCE_SIZE * i);
-		unsigned long address = read32(e + 20);
+		uint32_t address = read32(e + 20);
 
 		if (address < tags->link || address >= tags->link + tags->b.size)
 			continue;
@@ -28956,8 +28956,8 @@ H3_ALIGN static void tags_census_log(struct region *tags, unsigned long instance
 	qsort(list, (size_t)n, sizeof(*list), tags_census_address_compare);
 	for (i = 0; i < n; i++)
 	{
-		unsigned long next = i + 1 < n ? list[i + 1].address : tags->link + tags->b.size;
-		unsigned long bytes = next - list[i].address;
+		uint32_t next = i + 1 < n ? list[i + 1].address : tags->link + tags->b.size;
+		uint32_t bytes = next - list[i].address;
 
 		for (k = 0; k < group_count && groups[k].group != list[i].group; k++)
 			;
@@ -28980,22 +28980,22 @@ H3_ALIGN static void tags_census_log(struct region *tags, unsigned long instance
 	free(list);
 	qsort(groups, (size_t)group_count, sizeof(*groups), tags_census_bytes_compare);
 	text[0] = 0;
-	for (k = 0; k < group_count && k < 16 && at < (long)sizeof(text) - 40; k++)
+	for (k = 0; k < group_count && k < 16 && at < (int32_t)sizeof(text) - 40; k++)
 	{
-		unsigned long g = groups[k].group;
+		uint32_t g = groups[k].group;
 
-		at += snprintf(text + at, sizeof(text) - (size_t)at, " %c%c%c%c %lu KB (%ld)", (int)((g >> 24) & 255), (int)((g >> 16) & 255),
+		at += snprintf(text + at, sizeof(text) - (size_t)at, " %c%c%c%c %u KB (%d)", (int)((g >> 24) & 255), (int)((g >> 16) & 255),
 			(int)((g >> 8) & 255), (int)(g & 255), groups[k].bytes / 1024, groups[k].count);
 	}
-	platform_log("h3 level: tags by group (%lu KB in %ld tags):%s", total / 1024, n, text);
+	platform_log("h3 level: tags by group (%u KB in %d tags):%s", total / 1024, n, text);
 }
 
 /* (h3_sandbox_write) the sandbox's bitmaps' pixels at the level's file's
 end: their offset */
-H3_ALIGN static unsigned long sandbox_pixels_put(void *context, void const *pixels, unsigned long size)
+H3_ALIGN static uint32_t sandbox_pixels_put(void *context, void const *pixels, uint32_t size)
 {
 	struct stream *s = context;
-	unsigned long at;
+	uint32_t at;
 
 	stream_pad(s, 0x80);
 	at = stream_offset(s);
@@ -29012,9 +29012,9 @@ H3_ALIGN static boolean part_tags_write_a(struct part_writer const *wr)
 {
 	struct build *build = wr->build;
 	struct tag_layout *L = wr->layout;
-	unsigned long instances = wr->instances, header = wr->header, scenario_root = wr->scenario_root;
-	long sky_index = wr->sky_index, dobc_first = wr->dobc_first, bitmap_first = wr->bitmap_first;
-	long i;
+	uint32_t instances = wr->instances, header = wr->header, scenario_root = wr->scenario_root;
+	int32_t sky_index = wr->sky_index, dobc_first = wr->dobc_first, bitmap_first = wr->bitmap_first;
+	int32_t i;
 
 	(void)header;
 	(void)scenario_root;
@@ -29024,8 +29024,8 @@ H3_ALIGN static boolean part_tags_write_a(struct part_writer const *wr)
 	/* the sky: its model, in the scenario's skies */
 	if (sky_index != NONE)
 	{
-		unsigned long root = region_alloc(wr->pt, 0xD0);
-		unsigned long skies = wr->parts ? 0 : region_block(wr->ti, scenario_root + 0x30, 1, 16);
+		uint32_t root = region_alloc(wr->pt, 0xD0);
+		uint32_t skies = wr->parts ? 0 : region_block(wr->ti, scenario_root + 0x30, 1, 16);
 
 		boolean sky_model = TRUE;
 
@@ -29126,13 +29126,13 @@ H3_ALIGN static boolean part_tags_write_a(struct part_writer const *wr)
 	them, a layer each */
 	if (build->grass_object_count && !wr->pt->b.failed)
 	{
-		unsigned long palette = wr->parts ? 0 : region_block(wr->ti, scenario_root + 0x3C0, build->grass_set_count, 0x30);
+		uint32_t palette = wr->parts ? 0 : region_block(wr->ti, scenario_root + 0x3C0, build->grass_set_count, 0x30);
 		float size = env_float("HALO_H3_GRASS_SIZE", 3.0f);
 
 		for (i = 0; i < build->grass_set_count && !wr->pt->b.failed; i++)
 		{
-			unsigned long root = region_alloc(wr->pt, 0x80);
-			unsigned long types;
+			uint32_t root = region_alloc(wr->pt, 0x80);
+			uint32_t types;
 			struct bitmap const *b = &build->bitmaps[build->grass_sets[i].bitmap];
 			unsigned char *o;
 
@@ -29165,14 +29165,14 @@ H3_ALIGN static boolean part_tags_write_a(struct part_writer const *wr)
 	if (L->gear_object != NONE)
 	{
 		enum { GEAR_FRAMES = 64 };
-		unsigned long root = region_alloc(wr->pt, 0x324);
-		unsigned long graph = region_alloc(wr->pt, 0x80);
-		unsigned long devices, nodes, animations, indices;
+		uint32_t root = region_alloc(wr->pt, 0x324);
+		uint32_t graph = region_alloc(wr->pt, 0x80);
+		uint32_t devices, nodes, animations, indices;
 		unsigned char frames[8 * GEAR_FRAMES], defaults[16];
 		float radius = build->models[build->gear.model_index].radius;
-		static unsigned long const device_nulls[] = { 0x28, 0x38, 0x70, 0x80, 0x90, 0xA0, 0x1A0, 0x1B0, 0x1C0, 0x1D0,
+		static uint32_t const device_nulls[] = { 0x28, 0x38, 0x70, 0x80, 0x90, 0xA0, 0x1A0, 0x1B0, 0x1C0, 0x1D0,
 			0x1E0, 0x1F0, 0x20C };
-		static unsigned long const ones[] = { 0x180, 0x184, 0x188, 0x18C, 0x190, 0x194, 0x274, 0x278, 0x27C, 0x284 };
+		static uint32_t const ones[] = { 0x180, 0x184, 0x188, 0x18C, 0x190, 0x194, 0x274, 0x278, 0x27C, 0x284 };
 		float tick_velocity = build->gear.velocity / 30.0f;
 		int k;
 
@@ -29222,7 +29222,7 @@ H3_ALIGN static boolean part_tags_write_a(struct part_writer const *wr)
 				q[c] = build->gear.axis[c] * sinf(half);
 			q[3] = cosf(half);
 			for (c = 0; c < 4; c++)
-				write16(frames + 8 * k + 2 * c, (long)floorf(q[c] * 32767.0f + 0.5f));
+				write16(frames + 8 * k + 2 * c, (int32_t)floorf(q[c] * 32767.0f + 0.5f));
 		}
 		memset(defaults, 0, sizeof(defaults));
 		writef(defaults + 12, 1.0f);
@@ -29258,12 +29258,12 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 {
 	struct build *build = wr->build;
 	struct tag_layout *L = wr->layout;
-	unsigned long instances = wr->instances;
-	long soso_count = wr->soso_count, shader_first = wr->shader_first, bitmap_first = wr->bitmap_first;
-	long lightmap_index = wr->lightmap_index;
-	unsigned long lightmap_file_offset = wr->lightmap_file_offset;
+	uint32_t instances = wr->instances;
+	int32_t soso_count = wr->soso_count, shader_first = wr->shader_first, bitmap_first = wr->bitmap_first;
+	int32_t lightmap_index = wr->lightmap_index;
+	uint32_t lightmap_file_offset = wr->lightmap_file_offset;
 	short const *soso_shader = wr->soso_shader;
-	long i;
+	int32_t i;
 
 
 	/* the models' shaders (shader_model: the environment shader's base and
@@ -29271,7 +29271,7 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 	for (i = 0; i < soso_count && !wr->pt->b.failed; i++)
 	{
 		struct shader const *sh = &build->shaders[soso_shader[i]];
-		unsigned long root = region_alloc(wr->pt, 0x1B8);
+		uint32_t root = region_alloc(wr->pt, 0x1B8);
 		unsigned char *o;
 
 		write32(region_at(wr->ti, instances + XBOX_TAG_INSTANCE_SIZE * (L->soso_first + i) + 20), wr->pt->link + root);
@@ -29382,8 +29382,8 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 	for (i = 0; i < build->shader_count && !wr->pt->b.failed; i++)
 	{
 		struct shader const *s = &build->shaders[i];
-		unsigned long root = region_alloc(wr->pt, s->group == 'schi' || s->group == 'sotr' ? 108 : s->group == 'swat' ? 0x140 : 836);
-		unsigned long bitmap = s->bitmap != NONE && !getenv("HALO_H3_NO_BASE_MAPS") ? tag_id(bitmap_first + s->bitmap) : 0xFFFFFFFFUL;
+		uint32_t root = region_alloc(wr->pt, s->group == 'schi' || s->group == 'sotr' ? 108 : s->group == 'swat' ? 0x140 : 836);
+		uint32_t bitmap = s->bitmap != NONE && !getenv("HALO_H3_NO_BASE_MAPS") ? tag_id(bitmap_first + s->bitmap) : 0xFFFFFFFFUL;
 
 		write32(region_at(wr->ti, instances + XBOX_TAG_INSTANCE_SIZE * (shader_first + i) + 20), wr->pt->link + root);
 		if ((s->sky_layer || s->sky_light_index) && !wr->pt->b.failed)
@@ -29400,8 +29400,8 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 				int k;
 
 				w->shader_tag = shader_first + i;
-				w->foam_tag = w->foam_tag != NONE ? (long)tag_id(bitmap_first + w->foam_tag) : NONE;
-				w->shape_tag = w->shape_tag != NONE ? (long)tag_id(bitmap_first + w->shape_tag) : NONE;
+				w->foam_tag = w->foam_tag != NONE ? (int32_t)tag_id(bitmap_first + w->foam_tag) : NONE;
+				w->shape_tag = w->shape_tag != NONE ? (int32_t)tag_id(bitmap_first + w->shape_tag) : NONE;
 				/* (this engine's water's flags: Halo 3's pass, bit 9; which water, bits 12 to 14) */
 				write16(region_at(wr->pt, root + 0x28), (1 << 2) | (1 << 9) | ((s->h3_water - 1) << 12));
 				w->exposure = build->exposure > 0.0f ? build->exposure : 1.0f;
@@ -29410,7 +29410,7 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 				here its mean over the water's vertices) */
 				{
 					double sum[3] = { 0.0, 0.0, 0.0 };
-					long n, got = 0;
+					int32_t n, got = 0;
 
 					for (n = 0; n < h3_water_light_count; n++)
 					{
@@ -29425,7 +29425,7 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 					}
 					for (k = 0; k < 3; k++)
 						w->light[k] = got ? (float)(sum[k] / got) : 1.0f;
-					platform_log("h3 level: water: the lightmap's light on it %.3f %.3f %.3f (%ld vertices); shadow mark %.2f", w->light[0],
+					platform_log("h3 level: water: the lightmap's light on it %.3f %.3f %.3f (%d vertices); shadow mark %.2f", w->light[0],
 						w->light[1], w->light[2], got, w->shadow_intensity_mark);
 				}
 				/* (its colour and shape maps are read at its vertices' own coordinates when the level holds them;
@@ -29434,7 +29434,7 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 				w->base_map_vertices = h3_water_vertex_count > 0 && env_float("HALO_H3_WATER_VERTEX_MAPS", 1.0f) != 0.0f;
 				if (w->base_map_vertices && !h3_water_coordinates_side)
 					h3_water_coordinates_make();
-				platform_log("h3 level: water: %ld water vertices hold their maps' coordinates: %s", h3_water_vertex_count,
+				platform_log("h3 level: water: %d water vertices hold their maps' coordinates: %s", h3_water_vertex_count,
 					w->base_map_vertices ? "used" : "not used - the colour texture's and the shape map's middle read");
 			}
 			continue;
@@ -29607,7 +29607,7 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 	for (i = 0; i < build->bitmap_count && !wr->pt->b.failed; i++)
 	{
 		struct bitmap *b = &build->bitmaps[i];
-		unsigned long root = region_alloc(wr->pt, 108);
+		uint32_t root = region_alloc(wr->pt, 108);
 		unsigned short flags = b->format >= 14 && b->format <= 16 ? 0x83 : b->format == 17 ? 0x8D : 0x89;
 
 		write32(region_at(wr->ti, instances + XBOX_TAG_INSTANCE_SIZE * (bitmap_first + i) + 20), wr->pt->link + root);
@@ -29623,8 +29623,8 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 		it, its registration point its bottom's middle) */
 		if (b->sprite && !wr->pt->b.failed)
 		{
-			unsigned long sequence = read32(region_at(wr->pt, root + 0x54 + 4)) - wr->pt->link;
-			unsigned long sprites = region_block(wr->pt, sequence + 0x34, 1, 0x20);
+			uint32_t sequence = read32(region_at(wr->pt, root + 0x54 + 4)) - wr->pt->link;
+			uint32_t sprites = region_block(wr->pt, sequence + 0x34, 1, 0x20);
 
 			if (!wr->pt->b.failed)
 			{
@@ -29641,8 +29641,8 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 		}
 	}
 	{
-		unsigned long root = region_alloc(wr->pt, 108);
-		unsigned long sequences, data;
+		uint32_t root = region_alloc(wr->pt, 108);
+		uint32_t sequences, data;
 		short a;
 
 		write32(region_at(wr->ti, instances + XBOX_TAG_INSTANCE_SIZE * lightmap_index + 20), wr->pt->link + root);
@@ -29664,7 +29664,7 @@ H3_ALIGN static boolean part_tags_write_b(struct part_writer const *wr)
 			write16(o + 0xE, 0x89);
 			write16(o + 0x10, LIGHTMAP_ATLAS / 2);
 			write16(o + 0x12, LIGHTMAP_ATLAS / 2);
-			write32(o + 0x18, lightmap_file_offset + (unsigned long)a * LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 2);
+			write32(o + 0x18, lightmap_file_offset + (uint32_t)a * LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 2);
 			write32(o + 0x1C, LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 2);
 			write32(o + 0x20, tag_id(lightmap_index));
 			write32(o + 0x24, 0xFFFFFFFFUL);
@@ -29684,7 +29684,7 @@ scenery, teleporter or equipment kind its object slot's
 ("h3\\instances\\object <slot>"). Not a multiplayer map's: none */
 H3_ALIGN static void forge_palette_made(struct build *build, struct h3_sandbox const *sandbox)
 {
-	static unsigned long const palettes[NUMBER_OF_H3_FORGE_PALETTES] = { 0x1E0, 0x1EC, 0x1F8, 0x204, 0x210 };
+	static uint32_t const palettes[NUMBER_OF_H3_FORGE_PALETTES] = { 0x1E0, 0x1EC, 0x1F8, 0x204, 0x210 };
 	struct h3_cache *cache = build->cache;
 	short f;
 
@@ -29696,15 +29696,15 @@ H3_ALIGN static void forge_palette_made(struct build *build, struct h3_sandbox c
 	h3_forge_begin(h3_cache_name(cache), h3_cache_readf(cache, build->scenario + H3_SCNR(0x14)));
 	for (f = 0; f < NUMBER_OF_H3_FORGE_PALETTES; f++)
 	{
-		long count, i;
-		unsigned long palette;
+		int32_t count, i;
+		uint32_t palette;
 
 		if (!h3_cache_block(cache, build->scenario + H3_SCNR(palettes[f]), 0x1C, &count, &palette))
 			continue;
 		for (i = 0; i < count && i < 128; i++)
 		{
-			unsigned long e = palette + 0x1C * (unsigned long)i;
-			long object = h3_cache_reference(cache, e);
+			uint32_t e = palette + 0x1C * (uint32_t)i;
+			int32_t object = h3_cache_reference(cache, e);
 			char const *path = object != NONE ? h3_cache_tag_name(cache, object) : NULL;
 			char const *display = h3_cache_string(cache, h3_cache_read32(cache, e + 0x10));
 			struct h3_forge_entry entry;
@@ -29726,7 +29726,7 @@ H3_ALIGN static void forge_palette_made(struct build *build, struct h3_sandbox c
 				upper = entry.display[k] == ' ';
 			}
 			entry.display_id = h3_cache_read32(cache, e + 0x10);
-			entry.maximum = (long)h3_cache_read32(cache, e + 0x14);
+			entry.maximum = (int32_t)h3_cache_read32(cache, e + 0x14);
 			entry.price = h3_cache_readf(cache, e + 0x18);
 			/* (the grenades: a spike or firebomb grenade the sandbox's own
 			equipment, a frag or plasma grenade the kit's, which carries
@@ -29743,7 +29743,7 @@ H3_ALIGN static void forge_palette_made(struct build *build, struct h3_sandbox c
 			}
 			else if (sandbox && (f == H3_FORGE_WEAPONS || f == H3_FORGE_VEHICLES))
 			{
-				long made = f == H3_FORGE_WEAPONS ? h3_sandbox_weapon(sandbox, path) : h3_sandbox_vehicle(sandbox, path);
+				int32_t made = f == H3_FORGE_WEAPONS ? h3_sandbox_weapon(sandbox, path) : h3_sandbox_vehicle(sandbox, path);
 
 				/* (the weapons palette's Machinegun Turret - the turret Halo 3's Forge
 				places - is the mounted turret the vehicles made of the same object) */
@@ -29754,7 +29754,7 @@ H3_ALIGN static void forge_palette_made(struct build *build, struct h3_sandbox c
 			}
 			else
 			{
-				long p, k2, slot = NONE;
+				int32_t p, k2, slot = NONE;
 
 				for (p = 0; p < build->prop_count && slot == NONE; p++)
 				{
@@ -29772,7 +29772,7 @@ H3_ALIGN static void forge_palette_made(struct build *build, struct h3_sandbox c
 				if (slot != NONE)
 				{
 					entry.made_group = slot_group(slot);
-					snprintf(entry.made_name, sizeof(entry.made_name), "h3\\instances\\object %ld", slot);
+					snprintf(entry.made_name, sizeof(entry.made_name), "h3\\instances\\object %d", slot);
 				}
 			}
 			h3_forge_add(&entry);
@@ -29903,7 +29903,7 @@ H3_ALIGN static boolean level_make(
 	char const *maps_directory,
 	char const *name,
 	unsigned char *tags_base,
-	unsigned long room,
+	uint32_t room,
 	unsigned char *header,
 	struct h3_level_build_result *result)
 {
@@ -29912,14 +29912,14 @@ H3_ALIGN static boolean level_make(
 	struct scene_pack_info kit_info;
 	FILE *kit_file = NULL;
 	unsigned char *kit = NULL;
-	long kit_count = 0;
+	int32_t kit_count = 0;
 	struct stream *stream = NULL;
 	struct region tags = { { 0 }, 0 };
 	struct region bsp = { { 0 }, 0 };
 	/* (a level made in parts: the part's own tags, after its BSP) */
 	struct region ptags = { { 0 }, 0 };
 	boolean parts_mode = FALSE;
-	long part_end = 0, part_made_count = 0;
+	int32_t part_end = 0, part_made_count = 0;
 	struct part_writer writer;
 	struct part_placements part_placed = { NULL, 0, 0 };
 	/* (another structure BSP's part made for a level made in parts, in play: make_part) */
@@ -29928,18 +29928,18 @@ H3_ALIGN static boolean level_make(
 	struct netgame *ng = NULL;
 	struct h3_sandbox *sandbox = NULL;
 	struct h2_graph *spartan_graph = NULL;
-	long itmc_first = NONE, sandbox_first = NONE, spartan_graph_index = NONE, cyborg_mp = NONE, cyborg_sp = NONE;
-	unsigned long kit_data_offset, bsp_file_offset, instances_offset = 0;
-	long h3_first, scenario_index, sbsp_index, lightmap_index, shader_first, bitmap_first, tag_count;
-	long collision_first, collision_count = 0;
+	int32_t itmc_first = NONE, sandbox_first = NONE, spartan_graph_index = NONE, cyborg_mp = NONE, cyborg_sp = NONE;
+	uint32_t kit_data_offset, bsp_file_offset, instances_offset = 0;
+	int32_t h3_first, scenario_index, sbsp_index, lightmap_index, shader_first, bitmap_first, tag_count;
+	int32_t collision_first, collision_count = 0;
 	struct tag_layout layout;
-	long sky_index = NONE, dobc_first = NONE;
+	int32_t sky_index = NONE, dobc_first = NONE;
 	short *soso_shader = NULL;
-	long soso_count = 0;
-	unsigned long lightmap_file_offset;
-	unsigned long scenario_root, sbsp_instance;
+	int32_t soso_count = 0;
+	uint32_t lightmap_file_offset;
+	uint32_t scenario_root, sbsp_instance;
 	boolean ok = FALSE;
-	long i;
+	int32_t i;
 	char why[H3_CACHE_WHY_SIZE];
 
 	unsigned long long phase = started;
@@ -29962,7 +29962,7 @@ H3_ALIGN static boolean level_make(
 	tags.b.data = tags_base;
 	tags.b.capacity = room;
 	tags.b.fixed = TRUE;
-	tags.link = (unsigned long)H2_XA(tags_base);
+	tags.link = (uint32_t)H2_XA(tags_base);
 	if (make_part.active)
 	{
 		/* (its table's instances and buffers written to a copy of the level's
@@ -29976,7 +29976,7 @@ H3_ALIGN static boolean level_make(
 		memcpy(scratch + parts.instances + (size_t)parts.tag_base * XBOX_TAG_INSTANCE_SIZE, parts.placeholders,
 			(size_t)parts.tag_room * XBOX_TAG_INSTANCE_SIZE);
 		{
-			long n;
+			int32_t n;
 
 			for (n = parts.table_base; n < parts.table_base + parts.table_room; n++)
 			{
@@ -30028,9 +30028,9 @@ H3_ALIGN static boolean level_make(
 		platform_log("h3 level: %s is a Halo 3: ODST map: read by ODST's layouts", name);
 #endif
 	{
-		long sbsp = h3_cache_find_tag(build->cache, 'sbsp', NULL);
-		long lbsp = h3_cache_find_tag(build->cache, 'Lbsp', NULL);
-		long scenario = h3_cache_find_tag(build->cache, 'scnr', NULL);
+		int32_t sbsp = h3_cache_find_tag(build->cache, 'sbsp', NULL);
+		int32_t lbsp = h3_cache_find_tag(build->cache, 'Lbsp', NULL);
+		int32_t scenario = h3_cache_find_tag(build->cache, 'scnr', NULL);
 		struct h3_cache_tag t;
 
 		if (sbsp == NONE || lbsp == NONE || scenario == NONE)
@@ -30052,9 +30052,9 @@ H3_ALIGN static boolean level_make(
 		map's first when none holds it, as a multiplayer level's one is.
 		HALO_H3_BSP=n: the map's nth */
 		{
-			long start_count = 0, i, n = 0, best = NONE, wanted = make_part.active ? make_part.bsp : level_segment_for(name) ? level_segment.bsp :
+			int32_t start_count = 0, i, n = 0, best = NONE, wanted = make_part.active ? make_part.bsp : level_segment_for(name) ? level_segment.bsp :
 				getenv("HALO_H3_BSP") ? atol(getenv("HALO_H3_BSP")) : NONE;
-			unsigned long starts = 0;
+			uint32_t starts = 0;
 			float p[3], best_volume = 0.0f;
 			boolean have = FALSE;
 
@@ -30106,8 +30106,8 @@ H3_ALIGN static boolean level_make(
 					another's: The Covenant's and Floodgate's first, whose
 					clusters do not reach it, the first whose bounds hold it
 					when no cluster does) */
-					long cluster_count = 0, c;
-					unsigned long clusters = 0;
+					int32_t cluster_count = 0, c;
+					uint32_t clusters = 0;
 					float volume = 3.0e38f;
 
 					if (h3_cache_block(build->cache, s.address + H3_SBSP_CLUSTERS, H3_CLUSTER_SIZE, &cluster_count, &clusters))
@@ -30149,7 +30149,7 @@ H3_ALIGN static boolean level_make(
 						break;
 					}
 				}
-				platform_log("h3 level: structure BSP %ld (%s; lightmap %s): the player's start %.1f %.1f %.1f is in it", best,
+				platform_log("h3 level: structure BSP %d (%s; lightmap %s): the player's start %.1f %.1f %.1f is in it", best,
 					h3_cache_tag_name(build->cache, sbsp), h3_cache_tag_name(build->cache, lbsp), p[0], p[1], p[2]);
 			}
 		}
@@ -30167,7 +30167,7 @@ H3_ALIGN static boolean level_make(
 	if (getenv("HALO_H3_REF_DEBUG"))
 	{
 		struct h3_cache *cache = build->cache;
-		long n = h3_cache_tag_count(cache), i, j, k;
+		int32_t n = h3_cache_tag_count(cache), i, j, k;
 
 		for (i = 0; i < n; i++)
 		{
@@ -30175,12 +30175,12 @@ H3_ALIGN static boolean level_make(
 
 			if (!h3_cache_tag_get(cache, i, &ti) || !strstr(h3_cache_tag_name(cache, i), getenv("HALO_H3_REF_DEBUG")))
 				continue;
-			platform_log("h3 refs: %c%c%c%c %s (tag %ld)", (char)(ti.group_tag >> 24), (char)(ti.group_tag >> 16), (char)(ti.group_tag >> 8),
+			platform_log("h3 refs: %c%c%c%c %s (tag %d)", (char)(ti.group_tag >> 24), (char)(ti.group_tag >> 16), (char)(ti.group_tag >> 8),
 				(char)ti.group_tag, h3_cache_tag_name(cache, i), i);
 			for (j = 0; j < n; j++)
 			{
 				struct h3_cache_tag tj, tk;
-				unsigned long end = 0xFFFFFFFFUL, at;
+				uint32_t end = 0xFFFFFFFFUL, at;
 
 				if (j == i || !h3_cache_tag_get(cache, j, &tj) || !tj.address)
 					continue;
@@ -30197,10 +30197,10 @@ H3_ALIGN static boolean level_make(
 
 					if (!e)
 						break;
-					if (read32(e) == ti.group_tag && !read32(e + 4) && !read32(e + 8) && (read32(e + 12) & 0xFFFF) == (unsigned long)i &&
+					if (read32(e) == ti.group_tag && !read32(e + 4) && !read32(e + 8) && (read32(e + 12) & 0xFFFF) == (uint32_t)i &&
 						read32(e + 12) != 0xFFFFFFFFUL)
 					{
-						platform_log("h3 refs:   from %c%c%c%c %s +0x%lX", (char)(tj.group_tag >> 24), (char)(tj.group_tag >> 16),
+						platform_log("h3 refs:   from %c%c%c%c %s +0x%X", (char)(tj.group_tag >> 24), (char)(tj.group_tag >> 16),
 							(char)(tj.group_tag >> 8), (char)tj.group_tag, h3_cache_tag_name(cache, j), at - tj.address);
 						break;
 					}
@@ -30239,7 +30239,7 @@ H3_ALIGN static boolean level_make(
 	parts_made_last = parts_mode;
 	if (parts_mode)
 	{
-		long k, c = 1;
+		int32_t k, c = 1;
 
 		parts.on = TRUE;
 		parts.installed = NONE;
@@ -30249,7 +30249,7 @@ H3_ALIGN static boolean level_make(
 		/* (the scenario's first structure BSP the made one: the engine loads its first) */
 		for (k = 0; k < level_clusters.count; k++)
 		{
-			long order = level_clusters.bsps[k].order;
+			int32_t order = level_clusters.bsps[k].order;
 
 			if (order < 0 || order >= PARTS_MAXIMUM)
 				continue;
@@ -30260,7 +30260,7 @@ H3_ALIGN static boolean level_make(
 		}
 		parts.bsp_count = c;
 		parts.table_room = 4096;
-		platform_log("h3 parts: %s made in parts: %ld structure BSPs, the first BSP %ld", name, parts.bsp_count,
+		platform_log("h3 parts: %s made in parts: %d structure BSPs, the first BSP %d", name, parts.bsp_count,
 			level_clusters.bsps[level_clusters.made].order);
 	}
 	/* (the sandbox - the Halo 3 weapons, grenades and vehicles the scenario
@@ -30294,7 +30294,7 @@ part_things_done:
 	build->stream = stream;
 	/* (a part's: its window of the virtual file, past the level's) */
 	if (part_only)
-		stream->base = parts.window_first + parts.window_size * (unsigned long)parts_window_of(make_part.bsp);
+		stream->base = parts.window_first + parts.window_size * (uint32_t)parts_window_of(make_part.bsp);
 	kit_data_offset = stream_offset(stream);
 	if (!part_only)
 		stream_put_pack(stream, kit_info.data_offset, kit_info.data_size);
@@ -30311,7 +30311,7 @@ part_things_done:
 		if (!build->bitmaps[i].written && !build->bitmaps[i].generated &&
 			!((build->bitmaps[i].hazed || build->bitmaps[i].lit_blend) && build->bitmaps[i].held_rgba))
 		{
-			platform_log("h3 level: bitmap %ld of %ld not written: %s, format %d, %dx%d, mode %d, page %ld, composite %d, generated %d",
+			platform_log("h3 level: bitmap %d of %d not written: %s, format %d, %dx%d, mode %d, page %d, composite %d, generated %d",
 				i, build->bitmap_count, build->bitmaps[i].path, (int)build->bitmaps[i].format, (int)build->bitmaps[i].width,
 				(int)build->bitmaps[i].height, (int)build->bitmaps[i].mode, build->bitmaps[i].page,
 				(int)build->bitmaps[i].composite, (int)build->bitmaps[i].generated);
@@ -30394,7 +30394,7 @@ part_things_done:
 	{
 		if (!build->bitmaps[i].written)
 		{
-			platform_log("h3 level: sky bitmap %ld not written: %s", i, build->bitmaps[i].path);
+			platform_log("h3 level: sky bitmap %d not written: %s", i, build->bitmaps[i].path);
 			build_fail(build, "a sky bitmap could not be made");
 			goto done;
 		}
@@ -30402,11 +30402,11 @@ part_things_done:
 	stream_pad(stream, 0x80);
 	lightmap_file_offset = stream_offset(stream);
 	{
-		unsigned char *p = malloc((unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 2);
+		unsigned char *p = malloc((uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 2);
 
 		for (i = 0; p && i < build->atlas_count; i++)
 		{
-			long x, y;
+			int32_t x, y;
 
 			for (y = 0; y < LIGHTMAP_ATLAS; y++)
 			{
@@ -30416,15 +30416,15 @@ part_things_done:
 					/* (ordered dither, 4 x 4: the light's steps - 32 a channel,
 					its half the albedo's overbright - spread, not banded) */
 					static unsigned char const bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-					unsigned long d = bayer[(y & 3) * 4 + (x & 3)];
-					unsigned long r = c[0] + (d >> 1), g = c[1] + (d >> 2), b = c[2] + (d >> 1);
-					unsigned long v = ((unsigned long)((r > 255 ? 255 : r) >> 3) << 11) | ((unsigned long)((g > 255 ? 255 : g) >> 2) << 5) |
+					uint32_t d = bayer[(y & 3) * 4 + (x & 3)];
+					uint32_t r = c[0] + (d >> 1), g = c[1] + (d >> 2), b = c[2] + (d >> 1);
+					uint32_t v = ((uint32_t)((r > 255 ? 255 : r) >> 3) << 11) | ((uint32_t)((g > 255 ? 255 : g) >> 2) << 5) |
 						((b > 255 ? 255 : b) >> 3);
 
-					write16(p + 2 * morton(x, y), (long)v);
+					write16(p + 2 * morton(x, y), (int32_t)v);
 				}
 			}
-			stream_put(stream, p, (unsigned long)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 2);
+			stream_put(stream, p, (uint32_t)LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 2);
 			free(build->atlases[i].rgb);
 			build->atlases[i].rgb = NULL;
 			result->lightmap_bytes += LIGHTMAP_ATLAS * LIGHTMAP_ATLAS * 2;
@@ -30448,7 +30448,7 @@ part_things_done:
 	/* (the models' environment shaders as model shaders: one each) */
 	layout.shader_soso = malloc((build->shader_count + 1) * sizeof(short));
 	soso_shader = malloc((build->shader_count + 1) * sizeof(short));
-	layout.slot_collision = malloc((build->slot_count + 1) * sizeof(long));
+	layout.slot_collision = malloc((build->slot_count + 1) * sizeof(int32_t));
 	if (!layout.shader_soso || !soso_shader || !layout.slot_collision)
 	{
 		build_fail(build, "out of memory");
@@ -30458,7 +30458,7 @@ part_things_done:
 		layout.shader_soso[i] = NONE;
 	for (i = 0; i < build->model_count; i++)
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < build->models[i].part_count; k++)
 		{
@@ -30573,13 +30573,13 @@ part_sandbox_done:
 	if (part_only)
 	{
 		/* (a part made in play: its tags in the room the level keeps) */
-		long first_part = h3_first + 1, part_count = part_end - first_part, delta = parts.tag_base - first_part;
+		int32_t first_part = h3_first + 1, part_count = part_end - first_part, delta = parts.tag_base - first_part;
 
 		if (part_count > parts.tag_room)
 		{
 			char text[H3_LEVEL_WHY_SIZE];
 
-			snprintf(text, sizeof(text), "its %ld tags are more than the room the level keeps for a part's (%ld)", part_count, parts.tag_room);
+			snprintf(text, sizeof(text), "its %d tags are more than the room the level keeps for a part's (%d)", part_count, parts.tag_room);
 			build_fail(build, text);
 			goto done;
 		}
@@ -30605,7 +30605,7 @@ part_sandbox_done:
 	}
 	else if (parts_mode)
 	{
-		long first_part = h3_first + 1, part_count = part_end - first_part, delta;
+		int32_t first_part = h3_first + 1, part_count = part_end - first_part, delta;
 
 		itmc_first -= part_count;
 		sandbox_first -= part_count;
@@ -30632,7 +30632,7 @@ part_sandbox_done:
 		parts.tag_room = part_count * 2 > 4096 ? part_count * 2 : 4096;
 		tag_count = parts.tag_base + parts.tag_room;
 		parts.part[parts.bsp_of_ce[0]].tag_count = part_count;
-		platform_log("h3 parts: the level's own tags 0..%ld, the part's from %ld (%ld of room %ld)", parts.tag_base - 1, parts.tag_base,
+		platform_log("h3 parts: the level's own tags 0..%d, the part's from %d (%d of room %d)", parts.tag_base - 1, parts.tag_base,
 			part_count, parts.tag_room);
 	}
 	result->tag_count = tag_count;
@@ -30646,7 +30646,7 @@ part_sandbox_done:
 		if (key->prop != NONE && key->prop >= 0 && key->prop < build->prop_count)
 			h3o8_props_add(build, tag_id(layout.object_first + i), build->props[key->prop].object_tag);
 	}
-	platform_log("h3 obj8: RT-3b: %ld level objects' own change colours kept (%ld name none: black where a change colour "
+	platform_log("h3 obj8: RT-3b: %d level objects' own change colours kept (%d name none: black where a change colour "
 		"material masks them)", h3o8_props.added, h3o8_props.none);
 	if (part_only)
 	{
@@ -30658,17 +30658,17 @@ part_sandbox_done:
 	}
 	else
 	{
-		unsigned long header = region_alloc(&tags, XBOX_TAG_HEADER_SIZE);
-		unsigned long instances = region_alloc(&tags, XBOX_TAG_INSTANCE_SIZE * (unsigned long)tag_count);
+		uint32_t header = region_alloc(&tags, XBOX_TAG_HEADER_SIZE);
+		uint32_t instances = region_alloc(&tags, XBOX_TAG_INSTANCE_SIZE * (uint32_t)tag_count);
 
 		instances_offset = instances;
-		unsigned long kit_offset;
+		uint32_t kit_offset;
 		unsigned char *kit_instances;
-		long count, ar, pistol;
+		int32_t count, ar, pistol;
 
 		ar = scene_pack_find(kit, 'weap', "weapons\\assault rifle\\assault rifle");
 		pistol = scene_pack_find(kit, 'weap', "weapons\\pistol\\pistol");
-		scene_pack_rebase(kit, 0, 0xE174, (long)(kit_data_offset - SCENE_PACK_FILE_BASE));
+		scene_pack_rebase(kit, 0, 0xE174, (int32_t)(kit_data_offset - SCENE_PACK_FILE_BASE));
 		kit_offset = region_alloc(&tags, kit_info.tags_size);
 		if (tags.b.failed || !kit_relink(kit, kit_info.tags_size, tags.link + kit_offset))
 		{
@@ -30677,8 +30677,8 @@ part_sandbox_done:
 		}
 		memcpy(region_at(&tags, kit_offset), kit, kit_info.tags_size);
 		kit_instances = region_at(&tags, read32(kit) - tags.link);
-		count = (long)read32(kit + 12);
-		memcpy(region_at(&tags, instances), kit_instances, XBOX_TAG_INSTANCE_SIZE * (unsigned long)count);
+		count = (int32_t)read32(kit + 12);
+		memcpy(region_at(&tags, instances), kit_instances, XBOX_TAG_INSTANCE_SIZE * (uint32_t)count);
 		write32(region_at(&tags, header), tags.link + instances);
 		write32(region_at(&tags, header + 4), tag_id(scenario_index));
 		write32(region_at(&tags, header + 8), 0);
@@ -30687,7 +30687,7 @@ part_sandbox_done:
 		write32(region_at(&tags, header + 32), 'tags');
 
 		free(reference_names);
-		reference_names = calloc(tag_count + 1, sizeof(unsigned long));
+		reference_names = calloc(tag_count + 1, sizeof(uint32_t));
 		reference_name_count = reference_names ? tag_count : 0;
 		for (i = 0; i < count && reference_names; i++)
 			reference_names[i] = read32(region_at(&tags, instances + XBOX_TAG_INSTANCE_SIZE * i + 16));
@@ -30701,15 +30701,15 @@ part_sandbox_done:
 		for (i = h3_first; i < tag_count; i++)
 		{
 			char text[300];
-			unsigned long group = 0, name_offset;
-			long size;
+			uint32_t group = 0, name_offset;
+			int32_t size;
 
 			/* (a part's: a placeholder - an empty string list, its own 12 bytes
 			of data: the tag check wants a tag there - until its pass, below) */
 			if (parts_mode && i >= parts.tag_base)
 			{
 				unsigned char *instance;
-				unsigned long data = region_alloc(&tags, 12);
+				uint32_t data = region_alloc(&tags, 12);
 
 				if (tags.b.failed)
 					break;
@@ -30739,9 +30739,9 @@ part_sandbox_done:
 			else if (i >= bitmap_first && i < collision_first)
 				group = 'bitm', snprintf(text, sizeof(text), "%s", build->bitmaps[i - bitmap_first].path);
 			else if (i >= collision_first && i < layout.model_first)
-				group = 'coll', snprintf(text, sizeof(text), "h3\\instances\\collision %ld", i - collision_first);
+				group = 'coll', snprintf(text, sizeof(text), "h3\\instances\\collision %d", i - collision_first);
 			else if (i >= layout.model_first && i < layout.object_first)
-				group = 'mode', snprintf(text, sizeof(text), "h3\\instances\\model %ld", i - layout.model_first);
+				group = 'mode', snprintf(text, sizeof(text), "h3\\instances\\model %d", i - layout.model_first);
 			else if (i == sky_index)
 				group = 'sky ', snprintf(text, sizeof(text), "h3\\%s_sky", h3_cache_name(build->cache));
 			else if (build->grass_object_count && i >= dobc_first && i < dobc_first + build->grass_set_count)
@@ -30751,10 +30751,10 @@ part_sandbox_done:
 			else if (i == layout.gear_graph)
 				group = 'antr', snprintf(text, sizeof(text), "h3\\machines\\%s", build->gear.name);
 			else if (layout.graph_first != NONE && i >= layout.graph_first && i < layout.graph_first + layout.graph_count)
-				group = 'antr', snprintf(text, sizeof(text), "h3\\instances\\graph %ld", i - layout.graph_first);
+				group = 'antr', snprintf(text, sizeof(text), "h3\\instances\\graph %d", i - layout.graph_first);
 			else if (i >= itmc_first && i < itmc_first + ng->itmc_count)
 			{
-				long n;
+				int32_t n;
 				char const *path = "item", *slash;
 
 				for (n = 0; n < ng->key_count && ng->itmc[n] != i - itmc_first; n++)
@@ -30769,17 +30769,17 @@ part_sandbox_done:
 			else if (i == spartan_graph_index)
 				group = 'antr', snprintf(text, sizeof(text), "h3\\characters\\spartan");
 			else if (!slot_dropship_name(build, i - layout.object_first, &group, text, sizeof(text)))
-				group = slot_group(i - layout.object_first), snprintf(text, sizeof(text), "h3\\instances\\object %ld",
+				group = slot_group(i - layout.object_first), snprintf(text, sizeof(text), "h3\\instances\\object %d",
 					i - layout.object_first);
-			size = (long)strlen(text) + 1;
-			name_offset = region_alloc(&tags, (unsigned long)size);
+			size = (int32_t)strlen(text) + 1;
+			name_offset = region_alloc(&tags, (uint32_t)size);
 			if (tags.b.failed)
 				break;
 			memcpy(region_at(&tags, name_offset), text, size);
 			{
 				unsigned char *instance = region_at(&tags, instances + XBOX_TAG_INSTANCE_SIZE * i);
 
-				unsigned long parent, grandparent;
+				uint32_t parent, grandparent;
 
 				h3_sandbox_tag_parents(group, &parent, &grandparent);
 				write32(instance, group);
@@ -30798,23 +30798,23 @@ part_sandbox_done:
 		scenario_root = region_alloc(&tags, 1456);
 		write32(region_at(&tags, instances + XBOX_TAG_INSTANCE_SIZE * scenario_index + 20), tags.link + scenario_root);
 		{
-			unsigned long starts, profiles;
-			long start_count = 0;
-			unsigned long h3_starts = 0;
-			static unsigned long const null_references[] = { 0x0, 0x10, 0x20, 0x574, 0x584, 0x594 };
+			uint32_t starts, profiles;
+			int32_t start_count = 0;
+			uint32_t h3_starts = 0;
+			static uint32_t const null_references[] = { 0x0, 0x10, 0x20, 0x574, 0x584, 0x594 };
 			int r;
 
 			for (r = 0; r < (int)(sizeof(null_references) / sizeof(null_references[0])); r++)
 				region_reference(&tags, scenario_root + null_references[r], 0, 0xFFFFFFFFUL);
 			{
-				unsigned long nodes = 19001, size = 0x38 + nodes * 20;
+				uint32_t nodes = 19001, size = 0x38 + nodes * 20;
 				unsigned char *syntax = calloc(size, 1);
 				unsigned char *strings = calloc(0x400, 1);
 
 				if (syntax && strings)
 				{
 					memcpy(syntax, "script node", 12);
-					write16(syntax + 0x20, (long)nodes);
+					write16(syntax + 0x20, (int32_t)nodes);
 					write16(syntax + 0x22, 20);
 					syntax[0x24] = 1;
 					write32(syntax + 0x28, 0x64407440UL);
@@ -30826,8 +30826,8 @@ part_sandbox_done:
 				free(strings);
 			}
 			{
-				long count = parts_mode ? parts.bsp_count : 1, t;
-				unsigned long bsps = region_block(&tags, scenario_root + 0x5A4, count, 32);
+				int32_t count = parts_mode ? parts.bsp_count : 1, t;
+				uint32_t bsps = region_block(&tags, scenario_root + 0x5A4, count, 32);
 
 				for (t = 0; t < count; t++)
 					region_reference(&tags, bsps + 32 * t + 0x10, 'sbsp', tag_id(sbsp_index));
@@ -30856,14 +30856,14 @@ part_sandbox_done:
 				start_count = 64;
 			{
 				unsigned char h[64][0x18];
-				long kept = 0, chiefs = 0;
+				int32_t kept = 0, chiefs = 0;
 
 				for (count = 0; count < start_count; count++)
 				{
 					if (h3_cache_read(build->cache, h3_starts + H3_PLAYER_START_SIZE * count, 0x18, h[kept]))
 					{
 						if (h3_odst && getenv("HALO_ODST_SQUAD_LOG") && atoi(getenv("HALO_ODST_SQUAD_LOG")))
-							platform_log("odst player start %ld: %.2f %.2f %.2f, words %04x %04x %04x %04x", count, readf(h[kept]), readf(h[kept] + 4),
+							platform_log("odst player start %d: %.2f %.2f %.2f, words %04x %04x %04x %04x", count, readf(h[kept]), readf(h[kept] + 4),
 								readf(h[kept] + 8), (unsigned)read16(h[kept] + 0x10), (unsigned)read16(h[kept] + 0x12), (unsigned)read16(h[kept] + 0x14),
 								(unsigned)read16(h[kept] + 0x16));
 						/* (ODST: the starts of the first insertion point the level's) */
@@ -30880,7 +30880,7 @@ part_sandbox_done:
 				}
 				if (chiefs && !getenv("HALO_H3_ALL_STARTS"))
 				{
-					long n = 0;
+					int32_t n = 0;
 
 					for (count = 0; count < kept; count++)
 					{
@@ -30896,7 +30896,7 @@ part_sandbox_done:
 				{
 					float fallback[4];
 					boolean inside = FALSE;
-					long k;
+					int32_t k;
 
 					for (k = 0; k < kept && !inside; k++)
 					{
@@ -30943,7 +30943,7 @@ part_sandbox_done:
 							}
 						}
 						if (!ng->multiplayer)
-							platform_log("h3 level: player start %ld at %.2f %.2f %.2f facing %.1f", count, readf(o), readf(o + 4),
+							platform_log("h3 level: player start %d at %.2f %.2f %.2f facing %.1f", count, readf(o), readf(o + 4),
 								readf(o + 8), readf(o + 12) * 57.29578f);
 					}
 					else
@@ -30958,8 +30958,8 @@ part_sandbox_done:
 			player spawns with the first. Their weapons are the sandbox's
 			Halo 3 ones (the kit's stand-in where one is not made) */
 			{
-				long profile_count = 0, done = 0;
-				unsigned long h3_profiles = 0;
+				int32_t profile_count = 0, done = 0;
+				uint32_t h3_profiles = 0;
 
 				/* (a multiplayer map's too - its spawn's
 				grenades are the first's, h3_gameplay.c) */
@@ -30971,7 +30971,7 @@ part_sandbox_done:
 				for (count = 0; count < profile_count && !tags.b.failed; count++)
 				{
 					unsigned char h[0x58];
-					unsigned long weapon[2];
+					uint32_t weapon[2];
 					int k;
 
 					if (!h3_cache_read(build->cache, h3_profiles + 0x58 * count, sizeof(h), h))
@@ -30980,9 +30980,9 @@ part_sandbox_done:
 					{
 						char const *path = h3_cache_tag_name(build->cache, h3_cache_reference(build->cache,
 							h3_profiles + 0x58 * count + (k ? 0x3C : 0x28)));
-						long made = path ? h3_sandbox_weapon(sandbox, path) : NONE;
-						long stand_in = path ? h3_stand_in(path) : NONE;
-						unsigned long field = profiles + 104 * count + (k ? 0x3C : 0x28);
+						int32_t made = path ? h3_sandbox_weapon(sandbox, path) : NONE;
+						int32_t stand_in = path ? h3_stand_in(path) : NONE;
+						uint32_t field = profiles + 104 * count + (k ? 0x3C : 0x28);
 						short loaded = (short)read16(h + (k ? 0x4C : 0x38)), total = (short)read16(h + (k ? 0x4E : 0x3A));
 						short asked = loaded, magazine = made != NONE ? h3_sandbox_weapon_magazine(sandbox, path) : 0;
 
@@ -31099,7 +31099,7 @@ part_sandbox_done:
 				build_fail(build, "the Spartan's Halo 3 animation graph could not be written");
 				goto done;
 			}
-			platform_log("h3 level: the Spartan's Halo 3 graph written: tag %ld, the kit's %s plays it", spartan_graph_index,
+			platform_log("h3 level: the Spartan's Halo 3 graph written: tag %d, the kit's %s plays it", spartan_graph_index,
 				cyborg_mp != NONE ? "cyborg_mp" : "(no cyborg_mp biped: nothing)");
 		}
 		/* the player's Halo 3 damage rules */
@@ -31144,20 +31144,20 @@ part_sandbox_done:
 		/* (debug: a vertex buffer's data outside the BSP) */
 		if (getenv("HALO_H3_PARTS_DEBUG") && !bsp.b.failed)
 		{
-			unsigned long count = read32(bsp.b.data + 4), table = read32(bsp.b.data + 8) - bsp.link, n, bad = 0;
+			uint32_t count = read32(bsp.b.data + 4), table = read32(bsp.b.data + 8) - bsp.link, n, bad = 0;
 
 			for (n = 0; n < count && table + 12 * n + 8 <= bsp.b.size; n++)
 			{
-				unsigned long data = read32(bsp.b.data + table + 12 * n + 4);
+				uint32_t data = read32(bsp.b.data + table + 12 * n + 4);
 
 				if (data < bsp.link || data >= bsp.link + bsp.b.size)
 				{
 					if (bad++ < 4)
-						platform_log("h3 parts: debug: BSP %ld's vertex buffer %lu of %lu: data %08lx outside %08lx..%08lx (materials %ld)",
+						platform_log("h3 parts: debug: BSP %d's vertex buffer %u of %u: data %08x outside %08x..%08x (materials %d)",
 							make_part.active ? make_part.bsp : -1L, n, count, data, bsp.link, bsp.link + bsp.b.size, build->ce_material_count);
 				}
 			}
-			platform_log("h3 parts: debug: BSP's vertex buffers: %lu, %lu outside", count, bad);
+			platform_log("h3 parts: debug: BSP's vertex buffers: %u, %u outside", count, bad);
 		}
 		if (parts_mode && !bsp.b.failed)
 		{
@@ -31171,7 +31171,7 @@ part_sandbox_done:
 					build_fail(build, "out of memory for the part's tags");
 					goto done;
 				}
-				memcpy(parts.placeholders, region_at(&tags, instances_offset + (unsigned long)parts.tag_base * XBOX_TAG_INSTANCE_SIZE),
+				memcpy(parts.placeholders, region_at(&tags, instances_offset + (uint32_t)parts.tag_base * XBOX_TAG_INSTANCE_SIZE),
 					(size_t)parts.tag_room * XBOX_TAG_INSTANCE_SIZE);
 			}
 			ptags.link = bsp.link + bsp.b.size;
@@ -31212,17 +31212,17 @@ part_sandbox_done:
 				build_fail(build, "out of memory for the part's tags");
 				goto done;
 			}
-			platform_log("h3 parts: structure BSP %ld's image: its BSP %lu KB, its tags %lu KB at %08lx", part_only ? make_part.bsp : parts.bsp_of_ce[0],
+			platform_log("h3 parts: structure BSP %d's image: its BSP %u KB, its tags %u KB at %08x", part_only ? make_part.bsp : parts.bsp_of_ce[0],
 				(bsp.b.size - ptags.b.size) / 1024, ptags.b.size / 1024, ptags.link);
 			bytes_free(&ptags.b);
 		}
-		result->bsp_bytes = (long)bsp.b.size;
-		result->tag_bytes = (long)tags.b.size;
+		result->bsp_bytes = (int32_t)bsp.b.size;
+		result->tag_bytes = (int32_t)tags.b.size;
 		if (part_only ? bsp.b.size > parts.room : tags.b.size + bsp.b.size > room)
 		{
 			char text[H3_LEVEL_WHY_SIZE];
 
-			snprintf(text, sizeof(text), "the level is too big for the tag cache (%lu KB of tags and %lu KB of BSP, %lu KB room)",
+			snprintf(text, sizeof(text), "the level is too big for the tag cache (%u KB of tags and %u KB of BSP, %u KB room)",
 				tags.b.size / 1024, bsp.b.size / 1024, room / 1024);
 			build_fail(build, text);
 			result->too_big = TRUE;
@@ -31244,7 +31244,7 @@ part_sandbox_done:
 	}
 	if (part_only)
 	{
-		unsigned long size = bsp.b.size;
+		uint32_t size = bsp.b.size;
 
 		if (!direct_range_add(bsp_file_offset, size, _direct_range_memory, bsp.b.data, 0))
 		{
@@ -31268,7 +31268,7 @@ part_sandbox_done:
 		}
 		memcpy(kept, bsp.b.data, bsp.b.size);
 		bytes_free(&bsp.b);
-		if (!direct_range_add(bsp_file_offset, (unsigned long)result->bsp_bytes, _direct_range_memory, kept, 0))
+		if (!direct_range_add(bsp_file_offset, (uint32_t)result->bsp_bytes, _direct_range_memory, kept, 0))
 		{
 			free(kept);
 			build_fail(build, "out of memory for the level's BSP");
@@ -31283,11 +31283,11 @@ part_sandbox_done:
 
 		memcpy(home, bsp.b.data, bsp.b.size);
 		if (getenv("HALO_H3_HEAP_LOG") || getenv("HALO_H3_DEBUG"))
-			platform_log("h3 level: the BSP in place at %p (%lu bytes, file offset %lu): first word %08lx", (void *)home, bsp.b.size,
+			platform_log("h3 level: the BSP in place at %p (%u bytes, file offset %u): first word %08x", (void *)home, bsp.b.size,
 				bsp_file_offset, read32(home));
 		bytes_free(&bsp.b);
 		memcpy(direct.in_place_header, home, sizeof(direct.in_place_header));
-		if (!direct_range_add(bsp_file_offset, (unsigned long)result->bsp_bytes, _direct_range_in_place, home, 0))
+		if (!direct_range_add(bsp_file_offset, (uint32_t)result->bsp_bytes, _direct_range_in_place, home, 0))
 		{
 			build_fail(build, "out of memory for the level's BSP");
 			goto done;
@@ -31299,7 +31299,7 @@ part_sandbox_done:
 		build_fail(build, "out of memory for the level's BSP");
 		goto done;
 	}
-	stream->total += (unsigned long)result->bsp_bytes;
+	stream->total += (uint32_t)result->bsp_bytes;
 	memset(&bsp.b, 0, sizeof(bsp.b));
 	/* (a part made in play: kept - its table's entries, placements, water and
 	atmospheres, ranges and records - for part_publish on the game thread) */
@@ -31308,7 +31308,7 @@ part_sandbox_done:
 	{
 		char text[H3_LEVEL_WHY_SIZE];
 
-		snprintf(text, sizeof(text), "its %lu MB of the virtual file are more than its window (%lu MB)",
+		snprintf(text, sizeof(text), "its %u MB of the virtual file are more than its window (%u MB)",
 			(stream_offset(stream) - stream->base) >> 20, parts.window_size >> 20);
 		build_fail(build, text);
 		goto done;
@@ -31319,7 +31319,7 @@ part_sandbox_done:
 
 		made->bsp = make_part.bsp;
 		made->file_offset = bsp_file_offset;
-		made->size = (unsigned long)result->bsp_bytes;
+		made->size = (uint32_t)result->bsp_bytes;
 		made->sky_index = sky_index;
 		made->dobc_first = dobc_first;
 		made->dobc_count = build->grass_object_count ? build->grass_set_count : 0;
@@ -31334,28 +31334,28 @@ part_sandbox_done:
 		made->made_us = vita_host_time_us() - started;
 		if (getenv("HALO_H3_PARTS_DEBUG"))
 		{
-			long d;
+			int32_t d;
 
 			for (d = 0; d < 8 && d < build->shader_count; d++)
 			{
 				unsigned char const *e = made->instances + (size_t)(shader_first + d - parts.tag_base) * XBOX_TAG_INSTANCE_SIZE;
 
-				platform_log("h3 parts: debug: part %ld shader %ld (tag %ld): built %08lx, entry %08lx '%s' at %08lx", make_part.bsp, d,
-					shader_first + d, (unsigned long)build->shaders[d].group, read32(e), "", read32(e + 20));
+				platform_log("h3 parts: debug: part %d shader %d (tag %d): built %08x, entry %08x '%s' at %08x", make_part.bsp, d,
+					shader_first + d, (uint32_t)build->shaders[d].group, read32(e), "", read32(e + 20));
 			}
 		}
 		ok = TRUE;
 		goto done;
 	}
 	{
-		unsigned long bsps = read32(region_at(&tags, scenario_root + 0x5A4 + 4)) - tags.link;
+		uint32_t bsps = read32(region_at(&tags, scenario_root + 0x5A4 + 4)) - tags.link;
 
-		long count = parts_mode ? parts.bsp_count : 1, t;
+		int32_t count = parts_mode ? parts.bsp_count : 1, t;
 
 		for (t = 0; t < count; t++)
 		{
 			write32(region_at(&tags, bsps + 32 * t), bsp_file_offset);
-			write32(region_at(&tags, bsps + 32 * t + 4), (unsigned long)result->bsp_bytes);
+			write32(region_at(&tags, bsps + 32 * t + 4), (uint32_t)result->bsp_bytes);
 			write32(region_at(&tags, bsps + 32 * t + 8), bsp.link);
 		}
 		/* (in parts: the first part kept - its tags' entries as written, its
@@ -31370,7 +31370,7 @@ part_sandbox_done:
 			parts.room = room - tags.b.size;
 			first->bsp = parts.bsp_of_ce[0];
 			first->file_offset = bsp_file_offset;
-			first->size = (unsigned long)result->bsp_bytes;
+			first->size = (uint32_t)result->bsp_bytes;
 			first->sky_index = sky_index;
 			first->dobc_first = dobc_first;
 			first->dobc_count = build->grass_object_count ? build->grass_set_count : 0;
@@ -31408,12 +31408,12 @@ part_sandbox_done:
 			parts.window_slots = 0;
 		parts.window_used = 0;
 		parts.window_size = parts.window_first < 0x7F000000UL ? ((0x7F000000UL - parts.window_first) /
-			(unsigned long)(parts.window_slots ? parts.window_slots : parts.bsp_count)) & ~0xFFFFFFUL : 0;
+			(uint32_t)(parts.window_slots ? parts.window_slots : parts.bsp_count)) & ~0xFFFFFFUL : 0;
 		if (parts.window_size > 0x10000000UL)
 			parts.window_size = 0x10000000UL;
-		platform_log("h3 parts: the parts' windows of the virtual file: %lu MB each from %lu MB", parts.window_size >> 20, parts.window_first >> 20);
+		platform_log("h3 parts: the parts' windows of the virtual file: %u MB each from %u MB", parts.window_size >> 20, parts.window_first >> 20);
 	}
-	write32(header + 8, parts_mode ? parts.window_first + parts.window_size * (unsigned long)(parts.window_slots ? parts.window_slots :
+	write32(header + 8, parts_mode ? parts.window_first + parts.window_size * (uint32_t)(parts.window_slots ? parts.window_slots :
 		parts.bsp_count) : stream_offset(stream));
 	write32(header + 0x10, CACHE_HEADER_SIZE);
 	write32(header + 0x14, tags.b.size);
@@ -31479,7 +31479,7 @@ done:
 			geometry_close(&build->props[i].geometry);
 		collision_free(&build->props[i].collision);
 		{
-			long e;
+			int32_t e;
 
 			for (e = 0; e < build->props[i].more_collision_count; e++)
 				collision_free(&build->props[i].more_collision[e]);
@@ -31496,7 +31496,7 @@ done:
 		free(build->props[i].posed);
 		if (build->props[i].animated)
 		{
-			long a;
+			int32_t a;
 
 			for (a = 0; a < build->props[i].animated->animation_count; a++)
 			{
@@ -31525,7 +31525,7 @@ done:
 	go; with the virtual file - direct_ranges_free) */
 	if (build->cache && ok && native.count && !native.cache)
 	{
-		long *pages = malloc((size_t)native.count * sizeof(long));
+		int32_t *pages = malloc((size_t)native.count * sizeof(int32_t));
 
 		/* (the access points the make kept of its pages: those of the native
 		bitmaps' pages alone kept for their reads) */
@@ -31581,16 +31581,16 @@ done:
 	free(soso_shader);
 	free(build);
 	result->heap_peak = heap_peak - heap_base;
-	platform_log("h3 level: memory: the build's heap peak about %lu KB (the samples' most less the %lu KB before)",
+	platform_log("h3 level: memory: the build's heap peak about %u KB (the samples' most less the %u KB before)",
 		(heap_peak - heap_base) / 1024, heap_base / 1024);
 	platform_log("h3 level: %s: the make's ms: read %.0f (the pages' reads %.0f, of them the bitmaps' pixels made %.0f; the made albedos "
-		"and terrains %.0f; %ld bitmap reads, %llu KB; decoding %.0f, resizing %.0f), gather %.0f, light %.0f, sky %.0f, sandbox %.0f, writes %.0f", name,
+		"and terrains %.0f; %d bitmap reads, %llu KB; decoding %.0f, resizing %.0f), gather %.0f, light %.0f, sky %.0f, sandbox %.0f, writes %.0f", name,
 		make_times.read / 1e3, make_times.pages / 1e3, make_times.bitmaps / 1e3, make_times.products / 1e3, make_times.bitmap_reads,
 		make_times.bitmap_read_bytes / 1024, make_times.decode / 1e3, make_times.resize / 1e3, make_times.gather / 1e3, make_times.light / 1e3, make_times.sky / 1e3,
 		make_times.sandbox / 1e3, make_times.writes / 1e3);
-	platform_log("h3 level: %s %s in %.1f s: %ld tags (%ld the globals' pack's), BSP %ld KB, tags %ld KB, "
-		"bitmaps %ld KB, lightmaps %ld KB, %ld surfaces, %ld vertices, %ld materials, %ld clusters, %ld instances "
-		"(%ld left out), %ld placed as objects of %ld models (%ld vertices), %ld object definitions%s%s",
+	platform_log("h3 level: %s %s in %.1f s: %d tags (%d the globals' pack's), BSP %d KB, tags %d KB, "
+		"bitmaps %d KB, lightmaps %d KB, %d surfaces, %d vertices, %d materials, %d clusters, %d instances "
+		"(%d left out), %d placed as objects of %d models (%d vertices), %d object definitions%s%s",
 		name, ok ? "made" : "not made", result->microseconds / 1e6, result->tag_count, result->kit_tag_count,
 		result->bsp_bytes / 1024, result->tag_bytes / 1024, result->bitmap_bytes / 1024, result->lightmap_bytes / 1024,
 		result->surfaces, result->vertices, result->materials, result->clusters, result->instances,
@@ -31612,10 +31612,10 @@ boolean h3_level_direct_enabled(void)
 }
 
 enum { H3_DIRECT_ROOMS = 32 };
-static struct { char name[32]; unsigned long room; } h3_direct_rooms[H3_DIRECT_ROOMS];
+static struct { char name[32]; uint32_t room; } h3_direct_rooms[H3_DIRECT_ROOMS];
 static int h3_direct_room_next;
 
-static unsigned long h3_direct_room_hint(char const *name)
+static uint32_t h3_direct_room_hint(char const *name)
 {
 	int k;
 
@@ -31625,7 +31625,7 @@ static unsigned long h3_direct_room_hint(char const *name)
 	return 0;
 }
 
-void h3_level_direct_room_remember(char const *name, unsigned long room)
+void h3_level_direct_room_remember(char const *name, uint32_t room)
 {
 	int k;
 
@@ -31669,8 +31669,8 @@ H3_ALIGN static boolean direct_file_exists(char const *path)
 	return file != NULL;
 }
 
-H3_ALIGN boolean h3_level_direct_prepare(char const *maps_directory, char const *name, char *path, long path_size, char *why,
-	long why_size)
+H3_ALIGN boolean h3_level_direct_prepare(char const *maps_directory, char const *name, char *path, int32_t path_size, char *why,
+	int32_t why_size)
 {
 	char source[512], shared[512];
 	unsigned char *h;
@@ -31728,9 +31728,9 @@ H3_ALIGN boolean h3_level_direct_prepare(char const *maps_directory, char const 
 	Last Resort, over the fixed 22 MB - made in the fixed one first, each was
 	made twice, the first failing late after a 168 MB build peak) */
 	{
-		unsigned long hint = h3_direct_room_hint(name);
+		uint32_t hint = h3_direct_room_hint(name);
 
-		write32(h + 0x730, hint ? hint : (unsigned long)TAG_CACHE_SIZE);
+		write32(h + 0x730, hint ? hint : (uint32_t)TAG_CACHE_SIZE);
 	}
 	write32(h + 0x7FC, 'foot');
 	if (apart)
@@ -31791,7 +31791,7 @@ struct direct_make_job
 {
 	char const *maps_directory, *name;
 	unsigned char *tags;
-	unsigned long room;
+	uint32_t room;
 	unsigned char *header;
 	struct h3_level_build_result *result;
 	boolean ok;
@@ -31799,14 +31799,14 @@ struct direct_make_job
 };
 
 void game_loading_screen_frame(float progress);
-void Sleep(unsigned long milliseconds);
+void Sleep(uint32_t milliseconds);
 
 /* a level made, and made again with its BSP's instances cut to fit when
 the tags and BSP are more than the tag cache holds (Edge: 32 MB of tags and
 39 MB of BSP with all of its instanced geometry, 64 MB room): its surface
 and vertex budgets scaled down by the room over the BSP's bytes, at most
 three times. The instances left out are logged ("left out") */
-H3_ALIGN static boolean level_make_fitted_earlier(char const *maps_directory, char const *name, unsigned char *tags, unsigned long room,
+H3_ALIGN static boolean level_make_fitted_earlier(char const *maps_directory, char const *name, unsigned char *tags, uint32_t room,
 	unsigned char *header, struct h3_level_build_result *result)
 {
 	boolean ok;
@@ -31815,10 +31815,10 @@ H3_ALIGN static boolean level_make_fitted_earlier(char const *maps_directory, ch
 	fit_vertex_budget = fit_surface_budget = 0;
 	fit_shared_vertex_light = FALSE;
 	ok = level_make(maps_directory, name, tags, room, header, result);
-	if (!ok && result->too_big && !result->tags_overflowed && !(result->tag_bytes > (long)(room / 5 * 4) && result->sceneries >= 30) &&
+	if (!ok && result->too_big && !result->tags_overflowed && !(result->tag_bytes > (int32_t)(room / 5 * 4) && result->sceneries >= 30) &&
 		!getenv("HALO_H3_FIT_SCALE_FIRST"))
 	{
-		platform_log("h3 level: %s: %ld KB of tags and %ld KB of BSP over %lu KB room: made again, its instances' per-vertex light averaged (STAND-IN)",
+		platform_log("h3 level: %s: %d KB of tags and %d KB of BSP over %u KB room: made again, its instances' per-vertex light averaged (STAND-IN)",
 			name, result->tag_bytes / 1024, result->bsp_bytes / 1024, room / 1024);
 		fit_shared_vertex_light = TRUE;
 		pthread_mutex_lock(&direct.lock);
@@ -31831,12 +31831,12 @@ H3_ALIGN static boolean level_make_fitted_earlier(char const *maps_directory, ch
 	most placed kept, at most three times) */
 	for (attempt = 0; !ok && result->too_big && result->tags_overflowed && attempt < 3; attempt++)
 	{
-		long slots = result->sceneries;
+		int32_t slots = result->sceneries;
 
 		if (slots < 30)
 			break;
 		fit_slot_budget = slots * 2 / 3;
-		platform_log("h3 level: %s: its tags over %lu KB room on their own: made again with %ld object kinds of %ld",
+		platform_log("h3 level: %s: its tags over %u KB room on their own: made again with %d object kinds of %d",
 			name, room / 1024, fit_slot_budget, slots);
 		pthread_mutex_lock(&direct.lock);
 		direct_ranges_free();
@@ -31846,11 +31846,11 @@ H3_ALIGN static boolean level_make_fitted_earlier(char const *maps_directory, ch
 	/* (tags over 4/5 of the room - Tsavo Highway's fourth BSP: 58 MB of 64 -
 	leave the BSP no room whatever its budgets: fewer object kinds first,
 	as above; HALO_H3_FIT_SLOTS=0 as before) */
-	for (attempt = 0; !ok && result->too_big && !result->tags_overflowed && result->tag_bytes > (long)(room / 5 * 4) &&
+	for (attempt = 0; !ok && result->too_big && !result->tags_overflowed && result->tag_bytes > (int32_t)(room / 5 * 4) &&
 		result->sceneries >= 30 && attempt < 3 && !(getenv("HALO_H3_FIT_SLOTS") && !atoi(getenv("HALO_H3_FIT_SLOTS"))); attempt++)
 	{
 		fit_slot_budget = result->sceneries * 2 / 3;
-		platform_log("h3 level: %s: %ld KB of tags of %lu KB room: made again with %ld object kinds of %ld",
+		platform_log("h3 level: %s: %d KB of tags of %u KB room: made again with %d object kinds of %d",
 			name, result->tag_bytes / 1024, room / 1024, fit_slot_budget, result->sceneries);
 		pthread_mutex_lock(&direct.lock);
 		direct_ranges_free();
@@ -31863,8 +31863,8 @@ H3_ALIGN static boolean level_make_fitted_earlier(char const *maps_directory, ch
 	for (attempt = 0; !ok && result->too_big && !result->tags_overflowed && parts_made_last && attempt < 2; attempt++)
 	{
 		fit_slot_budget = (fit_slot_budget ? fit_slot_budget : 300) * 2 / 3;
-		platform_log("h3 level: %s: its first part %ld KB over %lu KB room: made again with %ld object kinds",
-			name, result->bsp_bytes / 1024, (room - (unsigned long)result->tag_bytes) / 1024, fit_slot_budget);
+		platform_log("h3 level: %s: its first part %d KB over %u KB room: made again with %d object kinds",
+			name, result->bsp_bytes / 1024, (room - (uint32_t)result->tag_bytes) / 1024, fit_slot_budget);
 		pthread_mutex_lock(&direct.lock);
 		direct_ranges_free();
 		pthread_mutex_unlock(&direct.lock);
@@ -31872,15 +31872,15 @@ H3_ALIGN static boolean level_make_fitted_earlier(char const *maps_directory, ch
 	}
 	for (attempt = 0; !ok && result->too_big && !result->tags_overflowed && attempt < 3; attempt++)
 	{
-		long margin = 256 * 1024;
-		double scale = (double)((long)room - result->tag_bytes - margin) / (double)(result->bsp_bytes > 0 ? result->bsp_bytes : 1);
+		int32_t margin = 256 * 1024;
+		double scale = (double)((int32_t)room - result->tag_bytes - margin) / (double)(result->bsp_bytes > 0 ? result->bsp_bytes : 1);
 
 		if (scale <= 0.05 || result->surfaces <= 0 || result->vertices <= 0)
 			break;
 		scale *= 0.97;
-		fit_vertex_budget = (long)(result->vertices * scale);
-		fit_surface_budget = (long)(result->surfaces * scale);
-		platform_log("h3 level: %s: %ld KB of tags and %ld KB of BSP over %lu KB room: made again, the BSP's budgets %ld surfaces, %ld vertices",
+		fit_vertex_budget = (int32_t)(result->vertices * scale);
+		fit_surface_budget = (int32_t)(result->surfaces * scale);
+		platform_log("h3 level: %s: %d KB of tags and %d KB of BSP over %u KB room: made again, the BSP's budgets %d surfaces, %d vertices",
 			name, result->tag_bytes / 1024, result->bsp_bytes / 1024, room / 1024, fit_surface_budget, fit_vertex_budget);
 		/* (the failed make's ranges of the virtual file let go) */
 		pthread_mutex_lock(&direct.lock);
@@ -31900,7 +31900,7 @@ instances' per-vertex light kept, when that still leaves more than the earlier b
 as before the room was raised (EARLIER_SURFACE_BUDGET, then the steps above). Made first with the larger budget and
 too big, Edge's instances had their per-vertex light averaged. HALO_H3_SURFACE_BUDGET: that budget, the steps above
 alone */
-H3_ALIGN static boolean level_make_fitted(char const *maps_directory, char const *name, unsigned char *tags, unsigned long room,
+H3_ALIGN static boolean level_make_fitted(char const *maps_directory, char const *name, unsigned char *tags, uint32_t room,
 	unsigned char *header, struct h3_level_build_result *result)
 {
 	boolean ok;
@@ -31916,7 +31916,7 @@ H3_ALIGN static boolean level_make_fitted(char const *maps_directory, char const
 	/* (too big with its repeated pieces in the BSP: those models again, before anything is made coarser) */
 	if (!ok && result->too_big && repeats_baked_last > 0)
 	{
-		platform_log("h3 level: %s: %ld KB of tags and %ld KB of BSP over %lu KB room: made again, its repeated pieces models",
+		platform_log("h3 level: %s: %d KB of tags and %d KB of BSP over %u KB room: made again, its repeated pieces models",
 			name, result->tag_bytes / 1024, result->bsp_bytes / 1024, room / 1024);
 		pthread_mutex_lock(&direct.lock);
 		direct_ranges_free();
@@ -31927,14 +31927,14 @@ H3_ALIGN static boolean level_make_fitted(char const *maps_directory, char const
 	if (ok || !result->too_big || result->tags_overflowed)
 		return ok;
 	{
-		long margin = 256 * 1024;
-		double scale = (double)((long)room - result->tag_bytes - margin) / (double)(result->bsp_bytes > 0 ? result->bsp_bytes : 1) * 0.97;
+		int32_t margin = 256 * 1024;
+		double scale = (double)((int32_t)room - result->tag_bytes - margin) / (double)(result->bsp_bytes > 0 ? result->bsp_bytes : 1) * 0.97;
 
 		if (scale > 0.05 && scale < 1.0 && result->surfaces * scale > EARLIER_SURFACE_BUDGET && result->vertices > 0)
 		{
-			fit_vertex_budget = (long)(result->vertices * scale);
-			fit_surface_budget = (long)(result->surfaces * scale);
-			platform_log("h3 level: %s: %ld KB of tags and %ld KB of BSP over %lu KB room: made again, the instances' budgets %ld surfaces, %ld vertices",
+			fit_vertex_budget = (int32_t)(result->vertices * scale);
+			fit_surface_budget = (int32_t)(result->surfaces * scale);
+			platform_log("h3 level: %s: %d KB of tags and %d KB of BSP over %u KB room: made again, the instances' budgets %d surfaces, %d vertices",
 				name, result->tag_bytes / 1024, result->bsp_bytes / 1024, room / 1024, fit_surface_budget, fit_vertex_budget);
 			pthread_mutex_lock(&direct.lock);
 			direct_ranges_free();
@@ -31945,7 +31945,7 @@ H3_ALIGN static boolean level_make_fitted(char const *maps_directory, char const
 				return ok;
 		}
 	}
-	platform_log("h3 level: %s: made again with the earlier instances' budget, %ld surfaces", name, (long)EARLIER_SURFACE_BUDGET);
+	platform_log("h3 level: %s: made again with the earlier instances' budget, %d surfaces", name, (int32_t)EARLIER_SURFACE_BUDGET);
 	pthread_mutex_lock(&direct.lock);
 	direct_ranges_free();
 	pthread_mutex_unlock(&direct.lock);
@@ -31964,7 +31964,7 @@ H3_ALIGN static void *direct_make_thread(void *argument)
 	return NULL;
 }
 
-H3_ALIGN static boolean direct_make_run(char const *maps_directory, char const *name, unsigned char *tags, unsigned long room,
+H3_ALIGN static boolean direct_make_run(char const *maps_directory, char const *name, unsigned char *tags, uint32_t room,
 	unsigned char *header, struct h3_level_build_result *result)
 {
 	struct direct_make_job job;
@@ -32013,8 +32013,8 @@ H3_ALIGN static boolean direct_make_run(char const *maps_directory, char const *
 	return job.ok;
 }
 
-H3_ALIGN boolean h3_level_direct_make(char const *name, unsigned char *tags, unsigned long room, void *header, char *why,
-	long why_size)
+H3_ALIGN boolean h3_level_direct_make(char const *name, unsigned char *tags, uint32_t room, void *header, char *why,
+	int32_t why_size)
 {
 	struct h3_level_build_result result;
 	unsigned char made_header[CACHE_HEADER_SIZE];
@@ -32080,8 +32080,8 @@ H3_ALIGN boolean h3_level_direct_make(char const *name, unsigned char *tags, uns
 	memcpy(header, made_header, CACHE_HEADER_SIZE);
 	direct.made = TRUE;
 	pthread_mutex_unlock(&direct.lock);
-	platform_log("h3 level: %s: made directly in %.1f s: %ld tags (%ld the kit's), tags %ld KB, BSP %ld KB, bitmaps %ld KB, "
-		"lightmaps %ld KB; the virtual file %lu KB in %ld ranges, %lu KB of it kept in memory (%lu KB in %ld blocks of its own), %lu KB in the spill", name,
+	platform_log("h3 level: %s: made directly in %.1f s: %d tags (%d the kit's), tags %d KB, BSP %d KB, bitmaps %d KB, "
+		"lightmaps %d KB; the virtual file %u KB in %d ranges, %u KB of it kept in memory (%u KB in %d blocks of its own), %u KB in the spill", name,
 		result.microseconds / 1e6, result.tag_count, result.kit_tag_count, result.tag_bytes / 1024, result.bsp_bytes / 1024,
 		result.bitmap_bytes / 1024, result.lightmap_bytes / 1024, direct.end / 1024, direct.range_count, direct.kept_bytes / 1024,
 		kept.bytes / 1024, kept.count, direct.spilled_bytes / 1024);
@@ -32104,7 +32104,7 @@ HALO_H3_NATIVE_WARM=0: not asked */
 H3_ALIGN void h3_level_native_bitmaps_warm(void)
 {
 	char const *setting = getenv("HALO_H3_NATIVE_WARM");
-	long i, asked = 0;
+	int32_t i, asked = 0;
 
 	if ((setting && !atoi(setting)) || !h3_level_direct_loaded() || !native.count || !native_workers_start())
 		return;
@@ -32120,7 +32120,7 @@ H3_ALIGN void h3_level_native_bitmaps_warm(void)
 
 		if (!native.records[i].tag_datum)
 			continue;
-		group = tag_get('bitm', (long)native.records[i].tag_datum);
+		group = tag_get('bitm', (int32_t)native.records[i].tag_datum);
 		/* (its bitmaps block: count at 0x60, its first element's address at 0x64 - bitmap_write's) */
 		if (!group || read32(group + 0x60) < 1)
 			continue;
@@ -32137,7 +32137,7 @@ H3_ALIGN void h3_level_native_bitmaps_warm(void)
 	a texture the cache did not read again is not waited for past it) */
 	{
 		unsigned long long began = vita_host_time_us();
-		long done = 0, target, first, counted = NONE;
+		int32_t done = 0, target, first, counted = NONE;
 		float from = h3_load_make_done() + 0.02f;
 
 		pthread_mutex_lock(&native_workers.lock);
@@ -32167,14 +32167,14 @@ H3_ALIGN void h3_level_native_bitmaps_warm(void)
 		}
 		/* (then the first frame, its shaders made as it draws: the bar held) */
 		h3_loading_first_frame_shown();
-		platform_log("h3 level: native bitmaps: %ld asked of the texture cache as the level starts, %ld made in %.0f ms", asked,
+		platform_log("h3 level: native bitmaps: %d asked of the texture cache as the level starts, %d made in %.0f ms", asked,
 			asked - (target - done), (vita_host_time_us() - began) / 1e3);
 	}
 }
 
-H3_ALIGN boolean h3_level_direct_park(unsigned long offset, unsigned long size, void *buffer, void *completion)
+H3_ALIGN boolean h3_level_direct_park(uint32_t offset, uint32_t size, void *buffer, void *completion)
 {
-	long lo, hi;
+	int32_t lo, hi;
 	boolean parked = FALSE;
 
 	if (!buffer || !completion || !size)
@@ -32186,7 +32186,7 @@ H3_ALIGN boolean h3_level_direct_park(unsigned long offset, unsigned long size, 
 		hi = direct.range_count;
 		while (lo < hi)
 		{
-			long mid = (lo + hi) / 2;
+			int32_t mid = (lo + hi) / 2;
 
 			if (direct.ranges[mid].offset + direct.ranges[mid].size <= offset)
 				lo = mid + 1;
@@ -32209,14 +32209,14 @@ H3_ALIGN boolean h3_level_direct_park(unsigned long offset, unsigned long size, 
 			/* (its bytes kept: copied on the cache file thread at once, not
 			parked - native_kept) */
 			pthread_mutex_lock(&native_workers.lock);
-			kept_already = native_kept_has((long)r->pack_offset);
+			kept_already = native_kept_has((int32_t)r->pack_offset);
 			pthread_mutex_unlock(&native_workers.lock);
 			job = kept_already ? NULL : malloc(sizeof(*job));
 			if (job)
 			{
-				unsigned long end = r->offset + r->size;
+				uint32_t end = r->offset + r->size;
 
-				job->record = (long)r->pack_offset;
+				job->record = (int32_t)r->pack_offset;
 				job->start = offset - r->offset;
 				job->size = offset + size <= end ? size : end - offset;
 				job->zeros = size - job->size;
@@ -32234,7 +32234,7 @@ H3_ALIGN boolean h3_level_direct_park(unsigned long offset, unsigned long size, 
 				pthread_mutex_unlock(&native_workers.lock);
 				parked = TRUE;
 				if (getenv("HALO_H3_NATIVE_LOG"))
-					platform_log("h3 level: native read parked: record %ld", job->record);
+					platform_log("h3 level: native read parked: record %d", job->record);
 			}
 		}
 	}
@@ -32242,12 +32242,12 @@ H3_ALIGN boolean h3_level_direct_park(unsigned long offset, unsigned long size, 
 	return parked;
 }
 
-H3_ALIGN boolean h3_level_direct_read(unsigned long offset, unsigned long size, void *buffer)
+H3_ALIGN boolean h3_level_direct_read(uint32_t offset, uint32_t size, void *buffer)
 {
 	unsigned char *out = buffer;
-	long lo, hi, k;
+	int32_t lo, hi, k;
 	boolean ok = TRUE;
-	unsigned long zeroed = offset;      /* (the gaps between ranges are zeros: zeroed up to here) */
+	uint32_t zeroed = offset;      /* (the gaps between ranges are zeros: zeroed up to here) */
 
 	pthread_mutex_lock(&direct.lock);
 	if (!direct.made)
@@ -32261,7 +32261,7 @@ H3_ALIGN boolean h3_level_direct_read(unsigned long offset, unsigned long size, 
 	hi = direct.range_count;
 	while (lo < hi)
 	{
-		long mid = (lo + hi) / 2;
+		int32_t mid = (lo + hi) / 2;
 
 		if (direct.ranges[mid].offset + direct.ranges[mid].size <= offset)
 			lo = mid + 1;
@@ -32271,8 +32271,8 @@ H3_ALIGN boolean h3_level_direct_read(unsigned long offset, unsigned long size, 
 	for (k = lo; k < direct.range_count && direct.ranges[k].offset < offset + size && ok; k++)
 	{
 		struct direct_range const *r = &direct.ranges[k];
-		unsigned long start = r->offset > offset ? r->offset : offset;
-		unsigned long end = r->offset + r->size < offset + size ? r->offset + r->size : offset + size;
+		uint32_t start = r->offset > offset ? r->offset : offset;
+		uint32_t end = r->offset + r->size < offset + size ? r->offset + r->size : offset + size;
 
 		if (end <= start)
 			continue;
@@ -32288,20 +32288,20 @@ H3_ALIGN boolean h3_level_direct_read(unsigned long offset, unsigned long size, 
 			if (start == r->offset && end - start >= sizeof(direct.in_place_header) &&
 				memcmp(r->memory, direct.in_place_header, sizeof(direct.in_place_header)))
 			{
-				platform_log("h3 level: %s: the structure BSP made in the tag cache (%lu bytes at %p, file offset %lu) was overwritten "
-					"before its read (first word %08lx, made %08lx): the level will not load. HALO_H3_BSP_IN_PLACE=0 keeps a copy "
+				platform_log("h3 level: %s: the structure BSP made in the tag cache (%u bytes at %p, file offset %u) was overwritten "
+					"before its read (first word %08x, made %08x): the level will not load. HALO_H3_BSP_IN_PLACE=0 keeps a copy "
 					"to read from instead", direct.name, r->size, (void *)r->memory, r->offset, read32(r->memory),
 					read32(direct.in_place_header));
 				ok = FALSE;
 			}
 			/* (h3vita: the BSP made where it loads - the bytes are there) */
 			if (getenv("HALO_H3_HEAP_LOG") || getenv("HALO_H3_DEBUG"))
-				platform_log("h3 level: in-place read of %lu at %lu (range %lu+%lu at %p): first word %08lx", end - start, start, r->offset,
+				platform_log("h3 level: in-place read of %u at %u (range %u+%u at %p): first word %08x", end - start, start, r->offset,
 					r->size, (void *)r->memory, read32(r->memory));
 		}
 		else if (r->kind == _direct_range_in_place && (getenv("HALO_H3_HEAP_LOG") || getenv("HALO_H3_DEBUG")))
 		{
-			platform_log("h3 level: in-place range read ELSEWHERE: %lu at %lu to %p (the range at %p): first word %08lx", end - start, start,
+			platform_log("h3 level: in-place range read ELSEWHERE: %u at %u to %p (the range at %p): first word %08x", end - start, start,
 				(void *)(out + (start - offset)), (void *)r->memory, read32(r->memory));
 			memcpy(out + (start - offset), r->memory + (start - r->offset), end - start);
 		}
@@ -32311,15 +32311,15 @@ H3_ALIGN boolean h3_level_direct_read(unsigned long offset, unsigned long size, 
 		{
 			ok = spill_read(r->pack_offset, start - r->offset, end - start, out + (start - offset));
 			if (!ok)
-				platform_log("h3 level: the spill's read of %lu bytes at %lu failed", end - start, start);
+				platform_log("h3 level: the spill's read of %u bytes at %u failed", end - start, start);
 		}
 		else if (r->kind == _direct_range_native_bitmap)
 		{
 			unsigned long long began = vita_host_time_us();
 
-			ok = native_bitmap_read((long)r->pack_offset, start - r->offset, end - start, out + (start - offset));
+			ok = native_bitmap_read((int32_t)r->pack_offset, start - r->offset, end - start, out + (start - offset));
 			if (getenv("HALO_H3_NATIVE_LOG"))
-				platform_log("h3 level: native bitmap read on the cache file thread (blocking): record %lu, %.1f ms", r->pack_offset,
+				platform_log("h3 level: native bitmap read on the cache file thread (blocking): record %u, %.1f ms", r->pack_offset,
 					(vita_host_time_us() - began) / 1e3);
 		}
 		else
@@ -32334,12 +32334,12 @@ H3_ALIGN boolean h3_level_direct_read(unsigned long offset, unsigned long size, 
 			if (!getenv("HALO_H3_KIT_READ_DIRECT"))
 			{
 				static unsigned char bounce[0x10000];
-				unsigned long done = 0;
+				uint32_t done = 0;
 
-				ok = direct.pack && fseek(direct.pack, (long)(r->pack_offset + (start - r->offset)), SEEK_SET) == 0;
+				ok = direct.pack && fseek(direct.pack, (int32_t)(r->pack_offset + (start - r->offset)), SEEK_SET) == 0;
 				while (ok && done < end - start)
 				{
-					unsigned long n = end - start - done < sizeof(bounce) ? end - start - done : sizeof(bounce);
+					uint32_t n = end - start - done < sizeof(bounce) ? end - start - done : sizeof(bounce);
 
 					ok = fread(bounce, 1, n, direct.pack) == n;
 					if (ok)
@@ -32350,14 +32350,14 @@ H3_ALIGN boolean h3_level_direct_read(unsigned long offset, unsigned long size, 
 			else
 #endif
 			{
-				ok = direct.pack && fseek(direct.pack, (long)(r->pack_offset + (start - r->offset)), SEEK_SET) == 0 &&
+				ok = direct.pack && fseek(direct.pack, (int32_t)(r->pack_offset + (start - r->offset)), SEEK_SET) == 0 &&
 					fread(out + (start - offset), 1, end - start, direct.pack) == end - start;
 			}
 			if (!ok)
 			{
 				if (direct.pack)
 					clearerr(direct.pack);
-				platform_log("h3 level: the direct level's read of %lu bytes at %lu from the kit pack failed", end - start, start);
+				platform_log("h3 level: the direct level's read of %u bytes at %u from the kit pack failed", end - start, start);
 			}
 		}
 	}
@@ -32374,7 +32374,7 @@ H3_ALIGN void h3_level_direct_unload_named(char const *name)
 		direct.next.prepared = FALSE;
 	if ((direct.made || direct.prepared) && (!name || !name[0] || !strcasecmp(direct.name, name)))
 	{
-		platform_log("h3 level: %s: the direct level let go (%lu KB of memory)", direct.name, direct.kept_bytes / 1024);
+		platform_log("h3 level: %s: the direct level let go (%u KB of memory)", direct.name, direct.kept_bytes / 1024);
 		direct_ranges_free();
 		direct.made = FALSE;
 		direct.prepared = FALSE;
@@ -32404,7 +32404,7 @@ boolean h3_level_odst(void)
 
 boolean h3_level_direct_in_place_range(unsigned char **first, unsigned char **end)
 {
-	long i;
+	int32_t i;
 	boolean found = FALSE;
 
 	*first = *end = NULL;
@@ -32431,15 +32431,15 @@ boolean h3_level_direct_in_place_range(unsigned char **first, unsigned char **en
 }
 
 /* the armour's emblem made again (emblem_compose's rule), encoded as the level's own map */
-long h3_level_menu_emblem_count(void)
+int32_t h3_level_menu_emblem_count(void)
 {
 	return h3_menu_emblems.count;
 }
 
-H3_ALIGN boolean h3_level_menu_emblem_bytes(struct h3_menu_appearance const *look, unsigned char **bytes, unsigned long *size, unsigned long *width,
-	unsigned long *height, unsigned short *format)
+H3_ALIGN boolean h3_level_menu_emblem_bytes(struct h3_menu_appearance const *look, unsigned char **bytes, uint32_t *size, uint32_t *width,
+	uint32_t *height, unsigned short *format)
 {
-	unsigned long colours[3] = { look->emblem_primary, look->emblem_secondary, look->emblem_background_colour };
+	uint32_t colours[3] = { look->emblem_primary, look->emblem_secondary, look->emblem_background_colour };
 	unsigned char *rgba = emblem_compose(look->emblem_foreground, look->emblem_background, look->emblem_toggle != 0, colours);
 	unsigned short mipmaps;
 	boolean encoded;
@@ -32452,24 +32452,24 @@ H3_ALIGN boolean h3_level_menu_emblem_bytes(struct h3_menu_appearance const *loo
 	return encoded;
 }
 
-long h3_level_menu_armor_count(void)
+int32_t h3_level_menu_armor_count(void)
 {
 	return h3_menu_armor_count;
 }
 
-char const *h3_level_menu_armor_path(long index)
+char const *h3_level_menu_armor_path(int32_t index)
 {
 	return index >= 0 && index < h3_menu_armor_count ? h3_menu_armors[index].path : NULL;
 }
 
 /* the player's armour map made again in the colours given (0xRRGGBB, as the tags' and the
 profile's: squared for their light, bitmap_change_color's rule), encoded as the level's own */
-H3_ALIGN boolean h3_level_menu_armor_bytes(long index, unsigned long primary, unsigned long secondary, unsigned char **bytes,
-	unsigned long *size, unsigned long *width, unsigned long *height, unsigned short *format)
+H3_ALIGN boolean h3_level_menu_armor_bytes(int32_t index, uint32_t primary, uint32_t secondary, unsigned char **bytes,
+	uint32_t *size, uint32_t *width, uint32_t *height, unsigned short *format)
 {
 	struct h3_menu_armor *armor;
 	unsigned char *rgba;
-	unsigned long i, n;
+	uint32_t i, n;
 	unsigned short mipmaps;
 	float tints[2][3];
 	boolean encoded;
@@ -32513,25 +32513,25 @@ H3_ALIGN boolean h3_level_menu_armor_bytes(long index, unsigned long primary, un
 	return TRUE;
 }
 
-long h3_level_menu_flash_count(void)
+int32_t h3_level_menu_flash_count(void)
 {
 	return h3_menu_flash_count;
 }
 
-char const *h3_level_menu_flash_path(long index)
+char const *h3_level_menu_flash_path(int32_t index)
 {
 	return index >= 0 && index < h3_menu_flash_count ? h3_menu_flashes[index].path : NULL;
 }
 
 /* a flashing map's texels at a time (its format's bytes with their mips, the caller frees; its
 sides and format): FALSE when it has not changed since it was last made (force: made anyway) */
-H3_ALIGN boolean h3_level_menu_flash_bytes(long index, float seconds, boolean force, unsigned char **bytes, unsigned long *size,
-	unsigned long *width, unsigned long *height, unsigned short *format, float *brightest)
+H3_ALIGN boolean h3_level_menu_flash_bytes(int32_t index, float seconds, boolean force, unsigned char **bytes, uint32_t *size,
+	uint32_t *width, uint32_t *height, unsigned short *format, float *brightest)
 {
 	struct h3_menu_flash *flash;
 	float tints[3][3], intensity, most = 0.0f, change = 0.0f;
 	unsigned char *rgba;
-	unsigned long i, n;
+	uint32_t i, n;
 	unsigned short mipmaps;
 	int j, c;
 	boolean encoded;
@@ -32609,13 +32609,13 @@ H3_ALIGN boolean h3_level_menu_flash_bytes(long index, float seconds, boolean fo
 	return TRUE;
 }
 
-boolean h3_level_image_encode(unsigned char *rgba, unsigned long w, unsigned long h, unsigned char **out,
-	unsigned long *out_size, unsigned short *format, unsigned short *mipmaps)
+boolean h3_level_image_encode(unsigned char *rgba, uint32_t w, uint32_t h, unsigned char **out,
+	uint32_t *out_size, unsigned short *format, unsigned short *mipmaps)
 {
 	return image_encode(rgba, w, h, out, out_size, format, mipmaps);
 }
 
-unsigned char *h3_level_bump_p8_make(unsigned char const *rgba, unsigned long w, unsigned long h, unsigned long *size,
+unsigned char *h3_level_bump_p8_make(unsigned char const *rgba, uint32_t w, uint32_t h, uint32_t *size,
 	unsigned short *mipmaps)
 {
 	return bump_p8_make(rgba, w, h, size, mipmaps);

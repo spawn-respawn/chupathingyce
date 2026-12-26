@@ -1,5 +1,5 @@
 """A Halo 3 level: scenery and machines broken before a machine loaded
-(port/linux/game/network_damage.c, the end of its Halo 2 mode block).
+(games/halo/multiplayer/native/network_damage.c, the end of its Halo 2 mode block).
 
 A static target's damage reaches the other machines as an event when it is
 dealt. A machine that loads later was sent none of the earlier ones, so its
@@ -18,8 +18,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DAMAGE = (ROOT / "port/linux/game/network_damage.c").read_text(encoding="latin-1")
-DISTRIBUTED = (ROOT / "port/linux/game/network_distributed.c").read_text(encoding="latin-1")
+DAMAGE = (ROOT / "games/halo/multiplayer/native/network_damage.c").read_text(encoding="latin-1")
+DISTRIBUTED = (ROOT / "games/halo/multiplayer/native/network_distributed.c").read_text(encoding="latin-1")
 
 
 def function(text, name):

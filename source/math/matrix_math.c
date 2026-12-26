@@ -88,6 +88,7 @@ symbols in this file:
 
 #include "cseries.h"
 #include "real_math.h"
+#include "math/transform3.h"
 
 /* ---------- constants */
 
@@ -548,39 +549,34 @@ void matrix3x3_rotation_to_quaternion(
 	return;
 }
 
+static struct chupa_vec3 engine_vector3(real_vector3d value);
+static real_vector3d halo_vector3(struct chupa_vec3 value);
+static struct chupa_transform3 engine_transform3(real_matrix4x3 const *matrix);
+
+static void halo_transform3(struct chupa_transform3 value, real_matrix4x3 *result)
+{
+	result->forward = halo_vector3(value.basis.x_axis);
+	result->left = halo_vector3(value.basis.y_axis);
+	result->up = halo_vector3(value.basis.z_axis);
+	result->position.x = value.translation.x;
+	result->position.y = value.translation.y;
+	result->position.z = value.translation.z;
+	result->scale = value.scale;
+}
+
 real_matrix3x3 *matrix3x3_inverse(
 	real_matrix3x3 const *matrix,
 	real determinant,
 	real_matrix3x3 *result)
 {
-	real_matrix3x3 temporary;
-	real inverse;
-	short i, j;
-
-	if (matrix == result)
-	{
-		temporary = *matrix;
-		matrix = &temporary;
-	}
-
 	match_assert("c:\\halo\\SOURCE\\math\\matrix_math.c", 787, !realcmp(determinant, 0.0f));
 
-	inverse = 1.f / determinant;
-
-	for (i = 0; i < 3; i++)
-	{
-		for (j = 0; j < 3; j++)
-		{
-			short next_i = i < 2 ? i + 1 : 0;
-			short previous_i = i > 0 ? i - 1 : 2;
-			short next_j = j < 2 ? j + 1 : 0;
-			short previous_j = j > 0 ? j - 1 : 2;
-
-			result->n[j][i] = (matrix->n[next_i][next_j] * matrix->n[previous_i][previous_j]
-				- matrix->n[next_i][previous_j] * matrix->n[previous_i][next_j]) * inverse;
-		}
-	}
-
+	struct chupa_mat3 basis = {engine_vector3(matrix->forward), engine_vector3(matrix->left),
+		engine_vector3(matrix->up)};
+	struct chupa_mat3 inverse = chupa_mat3_inverse(basis, determinant);
+	result->forward = halo_vector3(inverse.x_axis);
+	result->left = halo_vector3(inverse.y_axis);
+	result->up = halo_vector3(inverse.z_axis);
 	return result;
 }
 
@@ -588,53 +584,10 @@ void matrix4x3_inverse(
 	real_matrix4x3 const *matrix,
 	real_matrix4x3 *result)
 {
-	if (matrix->scale!=0.f)
-	{
-		real temp;
-
-		real x = -matrix->position.x;
-		real y = -matrix->position.y;
-		real z = -matrix->position.z;
-
-		if (matrix->scale!=1.f)
-		{
-			real scale = 1.f / matrix->scale;
-			result->scale = scale;
-			x *= scale;
-			y *= scale;
-			z *= scale;
-		}
-		else
-		{
-			result->scale = 1.f;
-		}
-
-		result->n[0][0] = matrix->n[0][0];
-		result->n[1][1] = matrix->n[1][1];
-		result->n[2][2] = matrix->n[2][2];
-
-		temp = matrix->n[1][0];
-		result->n[1][0] = matrix->n[0][1];
-		result->n[0][1] = temp;
-
-		temp = matrix->n[2][0];
-		result->n[2][0] = matrix->n[0][2];
-		result->n[0][2] = temp;
-
-		temp = matrix->n[2][1];
-		result->n[2][1] = matrix->n[1][2];
-		result->n[1][2] = temp;
-
-		result->n[3][0] = (x*result->n[0][0]) + y*result->n[1][0] + (z*result->n[2][0]);
-		result->n[3][1] = (x*result->n[0][1]) + y*result->n[1][1] + (z*result->n[2][1]);
-		result->n[3][2] = (x*result->n[0][2]) + y*result->n[1][2] + (z*result->n[2][2]);
-	}
+	if (matrix->scale != 0.f)
+		halo_transform3(chupa_transform3_inverse(engine_transform3(matrix)), result);
 	else
-	{
 		memset(result, 0, sizeof(*result));
-	}
-
-	return;
 }
 
 void matrix4x3_rotation_from_vectors(
@@ -759,25 +712,39 @@ real_vector3d *vector_from_matrices4x3(
 	return rotation;
 }
 
+static struct chupa_vec3 engine_vector3(real_vector3d value)
+{
+	return (struct chupa_vec3){value.i, value.j, value.k};
+}
+
+static real_vector3d halo_vector3(struct chupa_vec3 value)
+{
+	real_vector3d result;
+	result.i = value.x;
+	result.j = value.y;
+	result.k = value.z;
+	return result;
+}
+
+static struct chupa_transform3 engine_transform3(real_matrix4x3 const *matrix)
+{
+	return (struct chupa_transform3){
+		{engine_vector3(matrix->forward), engine_vector3(matrix->left), engine_vector3(matrix->up)},
+		{matrix->position.x, matrix->position.y, matrix->position.z},
+		matrix->scale,
+	};
+}
+
 real_point3d *matrix4x3_transform_point(
 	real_matrix4x3 const *matrix,
 	real_point3d const *point,
 	real_point3d *result)
 {
-	real x = point->x;
-	real y = point->y;
-	real z = point->z;
-
-	if (matrix->scale != 1.f)
-	{
-		x *= matrix->scale;
-		y *= matrix->scale;
-		z *= matrix->scale;
-	}
-
-	result->x = matrix->up.i*z + matrix->left.i*y + matrix->forward.i*x + matrix->position.x;
-	result->y = matrix->up.j*z + matrix->left.j*y + matrix->forward.j*x + matrix->position.y;
-	result->z = matrix->up.k*z + matrix->left.k*y + matrix->forward.k*x + matrix->position.z;
+	struct chupa_vec3 transformed = chupa_transform3_point(engine_transform3(matrix),
+		(struct chupa_vec3){point->x, point->y, point->z});
+	result->x = transformed.x;
+	result->y = transformed.y;
+	result->z = transformed.z;
 	return result;
 }
 
@@ -786,21 +753,7 @@ real_vector3d *matrix4x3_transform_vector(
 	real_vector3d const *vector,
 	real_vector3d *result)
 {
-	real i = vector->i;
-	real j = vector->j;
-	real k = vector->k;
-
-	if (matrix->scale != 1.f)
-	{
-		i *= matrix->scale;
-		j *= matrix->scale;
-		k *= matrix->scale;
-	}
-
-	result->i = i*matrix->forward.i + j*matrix->left.i + k*matrix->up.i;
-	result->j = i*matrix->forward.j + j*matrix->left.j + k*matrix->up.j;
-	result->k = i*matrix->forward.k + j*matrix->left.k + k*matrix->up.k;
-
+	*result = halo_vector3(chupa_transform3_vector(engine_transform3(matrix), engine_vector3(*vector)));
 	return result;
 }
 
@@ -809,31 +762,13 @@ real_point3d *matrix4x3_inverse_transform_point(
 	real_point3d const *point,
 	real_point3d *result)
 {
+	struct chupa_vec3 local = {0};
 	if (matrix->scale != 0.f)
-	{
-		real x = point->x - matrix->position.x;
-		real y = point->y - matrix->position.y;
-		real z = point->z - matrix->position.z;
-
-		if (matrix->scale != 1.f)
-		{
-			real scale = 1.f / matrix->scale;
-			x *= scale;
-			y *= scale;
-			z *= scale;
-		}
-
-		result->x = x * matrix->forward.i + y * matrix->forward.j + z * matrix->forward.k;
-		result->y = x * matrix->left.i + y * matrix->left.j + z * matrix->left.k;
-		result->z = x * matrix->up.i + y * matrix->up.j + z * matrix->up.k;
-	}
-	else
-	{
-		result->x = 0.f;
-		result->y = 0.f;
-		result->z = 0.f;
-	}
-
+		local = chupa_transform3_inverse_point(engine_transform3(matrix),
+			(struct chupa_vec3){point->x, point->y, point->z});
+	result->x = local.x;
+	result->y = local.y;
+	result->z = local.z;
 	return result;
 }
 
@@ -842,13 +777,9 @@ real_vector3d *matrix4x3_transform_normal(
 	real_vector3d const *normal,
 	real_vector3d *result)
 {
-	real i = normal->i;
-	real j = normal->j;
-	real k = normal->k;
-
-	result->i = i*matrix->forward.i + j*matrix->left.i + k*matrix->up.i;
-	result->j = i*matrix->forward.j + j*matrix->left.j + k*matrix->up.j;
-	result->k = i*matrix->forward.k + j*matrix->left.k + k*matrix->up.k;
+	struct chupa_mat3 basis = {engine_vector3(matrix->forward), engine_vector3(matrix->left),
+		engine_vector3(matrix->up)};
+	*result = halo_vector3(chupa_mat3_apply(basis, engine_vector3(*normal)));
 	return result;
 }
 
@@ -858,14 +789,9 @@ matrix4x3_inverse_transform_normal(
 	real_vector3d const *normal,
 	real_vector3d *result)
 {
-	real i = normal->i;
-	real j = normal->j;
-	real k = normal->k;
-
-	result->i = i * matrix->forward.i + j * matrix->forward.j + k * matrix->forward.k;
-	result->j = i * matrix->left.i + j * matrix->left.j + k * matrix->left.k;
-	result->k = i * matrix->up.i + j * matrix->up.j + k * matrix->up.k;
-
+	struct chupa_mat3 basis = {engine_vector3(matrix->forward), engine_vector3(matrix->left),
+		engine_vector3(matrix->up)};
+	*result = halo_vector3(chupa_mat3_apply(chupa_mat3_transpose(basis), engine_vector3(*normal)));
 	return result;
 }
 
@@ -874,22 +800,17 @@ real_vector3d *matrix4x3_inverse_transform_vector(
 	real_vector3d const *vector,
 	real_vector3d *result)
 {
-	real i = vector->i;
-	real j = vector->j;
-	real k = vector->k;
-
-	if (matrix->scale != 1.f)
+	struct chupa_transform3 transform = engine_transform3(matrix);
+	struct chupa_vec3 v = engine_vector3(*vector);
+	/* Keep the legacy IEEE behavior for a zero scale. */
+	if (transform.scale == 0.f)
 	{
-		real scale = 1.f / matrix->scale;
-		i *= scale;
-		j *= scale;
-		k *= scale;
+		transform.scale = 1.f / transform.scale;
+		transform.basis = chupa_mat3_transpose(transform.basis);
+		*result = halo_vector3(chupa_transform3_vector(transform, v));
 	}
-
-	result->i = i * matrix->forward.i + j * matrix->forward.j + k * matrix->forward.k;
-	result->j = i * matrix->left.i + j * matrix->left.j + k * matrix->left.k;
-	result->k = i * matrix->up.i + j * matrix->up.j + k * matrix->up.k;
-
+	else
+		*result = halo_vector3(chupa_transform3_inverse_vector(transform, v));
 	return result;
 }
 
@@ -931,49 +852,16 @@ void matrix4x3_multiply(
 	real_matrix4x3 const *b,
 	real_matrix4x3 *result)
 {
-	real const *a_elements = a->n[0];
-	real const *b_elements = b->n[0];
-	real *result_elements = result->n[0];
-	real const *a_scale = &a->scale;
-
-	{
-		/* the SSE block below: rows of b combine the rows of a, and the
-		position is scaled by a's scale before a's own is added */
-		real product[12];
-		long row, column;
-
-		for (row = 0; row < 4; row++)
-		{
-			for (column = 0; column < 3; column++)
-			{
-				real value = b_elements[row * 3 + 0] * a_elements[column] +
-					b_elements[row * 3 + 1] * a_elements[3 + column] +
-					b_elements[row * 3 + 2] * a_elements[6 + column];
-
-				if (row == 3)
-					value = value * *a_scale + a_elements[9 + column];
-				product[row * 3 + column] = value;
-			}
-		}
-		for (row = 0; row < 12; row++)
-			result_elements[row] = product[row];
-	}
-
-	result->scale = a->scale * b->scale;
-
-	return;
+	halo_transform3(chupa_transform3_compose(engine_transform3(a), engine_transform3(b)), result);
 }
 
 real
 matrix3x3_determinant(
 	real_matrix3x3 const *matrix)
 {
-	return matrix->up.i * matrix->forward.j * matrix->left.k
-		+ matrix->forward.k * matrix->left.i * matrix->up.j
-		+ matrix->up.k * matrix->forward.i * matrix->left.j
-		- matrix->forward.i * matrix->up.j * matrix->left.k
-		- matrix->up.k * matrix->forward.j * matrix->left.i
-		- matrix->up.i * matrix->forward.k * matrix->left.j;
+	struct chupa_mat3 basis = {engine_vector3(matrix->forward), engine_vector3(matrix->left),
+		engine_vector3(matrix->up)};
+	return chupa_mat3_determinant(basis);
 }
 
 real_vector3d *matrix3x3_transform_vector(

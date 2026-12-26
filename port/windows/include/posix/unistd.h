@@ -31,7 +31,7 @@ typedef int ssize_t;
 typedef long long halo_windows_off_t;
 #define off_t halo_windows_off_t
 
-long sysconf(int name);
+int32_t sysconf(int name);
 /* reads and writes at a file position, as ReadFile and WriteFile do with an
 OVERLAPPED offset (which also moves the file pointer) */
 ssize_t pread(int descriptor, void *buffer, size_t count, off_t offset);

@@ -243,7 +243,7 @@ boolean h2_ce_map_load(
 	uint32_t room,
 	struct h2_ce_map_tags *tags,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	memset(tags, 0, sizeof(*tags));
 	tags->data = buffer;
@@ -258,8 +258,8 @@ boolean h2_ce_map_load(
 		}
 		if (checked.size > room)
 		{
-			snprintf(why, (size_t)why_size, "its tags (%lu bytes) are more than the room for them (%lu)",
-				(unsigned long)checked.size, (unsigned long)room);
+			snprintf(why, (size_t)why_size, "its tags (%u bytes) are more than the room for them (%u)",
+				(uint32_t)checked.size, (uint32_t)room);
 			ce_map_tags_free(&checked);
 			return FALSE;
 		}
@@ -291,8 +291,8 @@ boolean h2_ce_map_load(
 		status = mcc_cache_load(&mcc, buffer, room, report);
 		if (status != MCC_CACHE_OK)
 		{
-			snprintf(why, (size_t)why_size, "%s (tag %lu, 0x%08lX)", mcc_cache_status_string(status),
-				(unsigned long)report->problem_tag, (unsigned long)report->problem_location);
+			snprintf(why, (size_t)why_size, "%s (tag %u, 0x%08X)", mcc_cache_status_string(status),
+				(uint32_t)report->problem_tag, (uint32_t)report->problem_location);
 			free(report);
 			return FALSE;
 		}
@@ -302,7 +302,7 @@ boolean h2_ce_map_load(
 		tags->model_data_offset = report->model_file_offset;
 		tags->model_index_data_offset = report->model_vertex_bytes;
 		tags->model_data_bytes = report->model_bytes;
-		tags->bsp_count = report->bsp_count < H2_CE_MAP_MAXIMUM_BSPS ? (long)report->bsp_count : H2_CE_MAP_MAXIMUM_BSPS;
+		tags->bsp_count = report->bsp_count < H2_CE_MAP_MAXIMUM_BSPS ? (int32_t)report->bsp_count : H2_CE_MAP_MAXIMUM_BSPS;
 		for (index = 0; index < (uint32_t)tags->bsp_count; index++)
 		{
 			tags->bsps[index].file_offset = report->bsps[index].file_offset;

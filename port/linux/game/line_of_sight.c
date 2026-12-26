@@ -354,17 +354,17 @@ int line_of_sight_explosion(
 }
 
 void line_of_sight_rewind_window(
-	long stamp,
-	long now,
+	int32_t stamp,
+	int32_t now,
 	float round_trip,
 	float jitter,
 	float flight_ticks,
-	long oldest,
+	int32_t oldest,
 	struct line_of_sight_rewind *window)
 {
-	long spread = (long)ceilf(2.0f * (jitter > 0.0f ? jitter : 0.0f)) + LINE_OF_SIGHT_REWIND_SLACK_TICKS;
-	long flight = flight_ticks > 0.0f ? (long)ceilf(flight_ticks) : 0;
-	long rewound = stamp + (long)((round_trip > 0.0f ? round_trip : 0.0f) + 0.5f);
+	int32_t spread = (int32_t)ceilf(2.0f * (jitter > 0.0f ? jitter : 0.0f)) + LINE_OF_SIGHT_REWIND_SLACK_TICKS;
+	int32_t flight = flight_ticks > 0.0f ? (int32_t)ceilf(flight_ticks) : 0;
+	int32_t rewound = stamp + (int32_t)((round_trip > 0.0f ? round_trip : 0.0f) + 0.5f);
 
 	/* (a report that came sooner than its round trip: now and back) */
 	window->center = rewound < now ? rewound : now;
@@ -447,7 +447,7 @@ void line_of_sight_flight_ticks(
 }
 
 int line_of_sight_flight_lands(
-	long tick,
+	int32_t tick,
 	float fewest,
 	float most,
 	struct line_of_sight_rewind const *window)
@@ -469,12 +469,12 @@ enum line_of_sight_verdict line_of_sight_verdict(
 
 int line_of_sight_log_allowed(
 	struct line_of_sight_log_limit *limit,
-	long tick,
-	long window_ticks)
+	int32_t tick,
+	int32_t window_ticks)
 {
 	/* (a window ends at the tick its summary is due: ticks 1 to window_ticks
 	are one, as line_of_sight_summary_due sums them) */
-	long window = window_ticks > 0 && tick > 0 ? (tick + window_ticks - 1) / window_ticks : 0;
+	int32_t window = window_ticks > 0 && tick > 0 ? (tick + window_ticks - 1) / window_ticks : 0;
 
 	if (window != limit->window)
 	{
@@ -491,10 +491,10 @@ int line_of_sight_log_allowed(
 }
 
 int line_of_sight_summary_due(
-	long tick,
-	long window_ticks,
-	long refused_since,
-	long logged_since)
+	int32_t tick,
+	int32_t window_ticks,
+	int32_t refused_since,
+	int32_t logged_since)
 {
 	if (window_ticks <= 0 || tick % window_ticks != 0)
 		return 0;

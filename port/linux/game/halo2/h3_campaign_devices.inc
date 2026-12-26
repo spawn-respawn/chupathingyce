@@ -45,17 +45,17 @@ struct h3d_machine
 	short name;             /* (its Object Names index, NONE) */
 	short type;             /* (mach 0x190: 0 door, 1 platform, 2 gear) */
 	short position_group;
-	unsigned long device_flags, machine_flags;
+	uint32_t device_flags, machine_flags;
 	float place[3];
 	float radius, open_time;
 	float position, wanted;
 	float power;            /* (device_set_power; 1 unless initially off) */
-	long object;            /* (its object in the level made now, NONE) */
+	int32_t object;            /* (its object in the level made now, NONE) */
 	float lift;             /* (its height: a door's travel up) */
-	long bound_segment;
+	int32_t bound_segment;
 	boolean logged, moved_ever;
 	float (*path)[3];       /* (a platform: its elevator node's place at each frame of its position animation, NULL none) */
-	long path_frames;
+	int32_t path_frames;
 	short elevator_node;
 	boolean tour_open;      /* (HALO_H3_DEVICE_TOUR: held open) */
 	short power_group;
@@ -70,19 +70,19 @@ struct h3d_machine
 	float stay_open;        /* (Door Open Time 0x194: how long an automatic door stays open with no one near before it closes) */
 	float raw_open_time, raw_transition;
 	unsigned short seen_serial, seen_group_serial;
-	long open_ticks;
+	int32_t open_ticks;
 	float move_time;        /* (this move's time: device_animate_position's, else 0 = travel) */
 	boolean apply_once;     /* (after a revert or a rebind: its object set to its position once) */
 	boolean held;           /* (a closing door held open: a unit under it) */
 	real_vector3d center_offset;   /* (its bounding sphere's centre from its place, closed) */
 	float bounding_radius;
-	long held_count;
-	long held_since;        /* (the clock the hold began) */
+	int32_t held_count;
+	int32_t held_since;        /* (the clock the hold began) */
 	boolean riding;         /* (the player on it this move) */
-	long ride_log_at;       /* (half a second after it stops: where the player is) */
-	long sticky[8];         /* (this move's riders and their height over the platform's place) */
+	int32_t ride_log_at;       /* (half a second after it stops: where the player is) */
+	int32_t sticky[8];         /* (this move's riders and their height over the platform's place) */
 	float sticky_dz[8];
-	long sticky_count;
+	int32_t sticky_count;
 };
 
 /* (Halo 3's controls - the switches and door panels the player presses -: the scenario's
@@ -98,10 +98,10 @@ HALO_H3_CONTROLS=0: none, as before) */
 
 static struct
 {
-	long count, uses, script_sets;
-	struct { short name, power_group, position_group; unsigned long device_flags; float place[3]; float power; long last_use; float yaw; } c[H3D_MAXIMUM_CONTROLS];
+	int32_t count, uses, script_sets;
+	struct { short name, power_group, position_group; uint32_t device_flags; float place[3]; float power; int32_t last_use; float yaw; } c[H3D_MAXIMUM_CONTROLS];
 	boolean action_was;
-	long front_refused;
+	int32_t front_refused;
 } h3dk;
 
 /* a door's opening: its position, or one less it when the placement's device flags say Position Reversed (bit 3 -
@@ -111,24 +111,24 @@ static struct
 static struct
 {
 	boolean on, log;
-	long count;
+	int32_t count;
 	struct h3d_machine machines[H3D_MAXIMUM_MACHINES];
-	long bind_clock;
+	int32_t bind_clock;
 	/* (play mode, HALO_H3_DEVICE_LOOK=1: a door opening near the player looked at for 4 s - for door screenshots) */
 	real_point3d look_point;
-	long look_until;
+	int32_t look_until;
 	boolean census_done;
-	long opened, moves, destroyed, not_created, bound;
+	int32_t opened, moves, destroyed, not_created, bound;
 	unsigned char destroyed_done[H3S_MAXIMUM_DEVICES];
 	/* (an object taken out: its kind and place, to make it again when the scripts create it anew - 020's evac elevator is
 	destroyed at the start and created again for the end) */
-	struct { long definition, segment; real_point3d position; real_vector3d forward, up; } taken[H3S_MAXIMUM_DEVICES];
-	long remade;
-	long destroyed_segment;
+	struct { int32_t definition, segment; real_point3d position; real_vector3d forward, up; } taken[H3S_MAXIMUM_DEVICES];
+	int32_t remade;
+	int32_t destroyed_segment;
 } h3d;
 
 static void devices_tour(void);
-static void devices_take(long name, long object_index);
+static void devices_take(int32_t name, int32_t object_index);
 static void devices_remake(void);
 static void devices_platform_place(struct h3d_machine const *m, float position, real_vector3d const *forward, real_vector3d const *up,
 	real_point3d *at);
@@ -139,10 +139,10 @@ model (0x34) -> hlmt animation (0x20) -> the jmad's animation whose name
 holds "position" (0x50, 0x88 each: name, frame count 0x10), decoded with
 Halo 2's codec blocks as the dropships' vignettes are; the node the mach's
 Elevator Node (0x1A2) names, else the root. FALSE: none */
-static boolean devices_platform_path(struct h3_cache *cache, struct h3d_machine *m, unsigned long machine)
+static boolean devices_platform_path(struct h3_cache *cache, struct h3d_machine *m, uint32_t machine)
 {
-	long model, graph, count = 0, node_count = 0, i, frames, f;
-	unsigned long animations = 0, nodes = 0, entry;
+	int32_t model, graph, count = 0, node_count = 0, i, frames, f;
+	uint32_t animations = 0, nodes = 0, entry;
 	struct h3_cache_tag t, h, g;
 	struct h2_graph_source source;
 	struct h3_animation_source *opened;
@@ -162,14 +162,14 @@ static boolean devices_platform_path(struct h3_cache *cache, struct h3d_machine 
 	(void)t;
 	for (i = 0; i < count; i++)
 	{
-		char const *name = h3_cache_string(cache, h3_cache_read32(cache, animations + 0x88 * (unsigned long)i));
+		char const *name = h3_cache_string(cache, h3_cache_read32(cache, animations + 0x88 * (uint32_t)i));
 
 		if (name && strstr(name, "position"))
 			break;
 	}
 	if (i == count)
 		return FALSE;
-	entry = animations + 0x88 * (unsigned long)i;
+	entry = animations + 0x88 * (uint32_t)i;
 	frames = (unsigned short)h3_cache_read16(cache, entry + 0x10);
 	node = h3_cache_read16(cache, machine + 0x1A2);
 	if (node < 0 || node >= node_count)
@@ -221,7 +221,7 @@ static boolean devices_platform_path(struct h3_cache *cache, struct h3d_machine 
 			goto done;
 		}
 	}
-	platform_log("h3 devices: platform %s (%s): its position animation %s, %ld frames, node %d: %.2f %.2f %.2f -> %.2f %.2f %.2f",
+	platform_log("h3 devices: platform %s (%s): its position animation %s, %d frames, node %d: %.2f %.2f %.2f -> %.2f %.2f %.2f",
 		m->name >= 0 && m->name < h3s.object_count ? h3s.objects[m->name].name : "(no name)", m->tag,
 		h3_cache_string(cache, h3_cache_read32(cache, entry)), frames, (int)node, m->path[0][0], m->path[0][1], m->path[0][2],
 		m->path[frames - 1][0], m->path[frames - 1][1], m->path[frames - 1][2]);
@@ -239,19 +239,19 @@ done:
 
 /* (ODST: its scenario's blocks lie higher - H3S_AT. Read there in Firefight alone, whose closets' doors must open for a
 wave; ODST's campaign is left as it was) */
-#define H3D_AT(h3) (h3s_odst_objects() ? H3S_AT(h3) : (unsigned long)(h3))
+#define H3D_AT(h3) (h3s_odst_objects() ? H3S_AT(h3) : (uint32_t)(h3))
 
 /* (ODST's mach tag: its device and machine fields 0x10 higher than Halo 3's - the transition time at 0x114, the automatic radius
 0x19C, the type 0x1A0, the door open time 0x1A4: checked in sc120.map's glass_door_split_firefight, 1.5 wu, 3 s; read so in
 Firefight alone, as H3D_AT) */
-#define H3D_MACH(h3) ((unsigned long)(h3) + (h3s_odst_objects() ? 0x10UL : 0UL))
+#define H3D_MACH(h3) ((uint32_t)(h3) + (h3s_odst_objects() ? 0x10UL : 0UL))
 
 /* the machines read (objects_gather) */
-static void devices_gather(struct h3_cache *cache, unsigned long scenario)
+static void devices_gather(struct h3_cache *cache, uint32_t scenario)
 {
-	long count, palette_count, i;
-	unsigned long placements, palette;
-	long doors = 0, platforms = 0, automatic = 0, named = 0;
+	int32_t count, palette_count, i;
+	uint32_t placements, palette;
+	int32_t doors = 0, platforms = 0, automatic = 0, named = 0;
 
 	for (i = 0; i < h3d.count; i++)
 		free(h3d.machines[i].path);
@@ -267,15 +267,15 @@ static void devices_gather(struct h3_cache *cache, unsigned long scenario)
 		struct h3d_machine *m;
 		struct h3_cache_tag t;
 		short index;
-		long tag;
+		int32_t tag;
 		char const *path;
 
-		if (!h3_cache_read(cache, placements + 0x88 * (unsigned long)i, 0x88, e))
+		if (!h3_cache_read(cache, placements + 0x88 * (uint32_t)i, 0x88, e))
 			continue;
 		index = (short)get16(e);
 		if (index < 0 || index >= palette_count || (get32(e + 4) & 0x9))
 			continue;
-		tag = h3_cache_reference(cache, palette + 0x10 * (unsigned long)index);
+		tag = h3_cache_reference(cache, palette + 0x10 * (uint32_t)index);
 		if (tag == NONE || !h3_cache_tag_get(cache, tag, &t))
 			continue;
 		m = &h3d.machines[h3d.count++];
@@ -334,7 +334,7 @@ static void devices_gather(struct h3_cache *cache, unsigned long scenario)
 		if (m->type == 1 && m->path && m->path_frames > 1)
 		{
 			float length = 0.0f, speed = getenv("HALO_H3_PLATFORM_SPEED") ? (float)atof(getenv("HALO_H3_PLATFORM_SPEED")) : 3.0f;
-			long f;
+			int32_t f;
 
 			for (f = 1; f < m->path_frames; f++)
 			{
@@ -352,7 +352,7 @@ static void devices_gather(struct h3_cache *cache, unsigned long scenario)
 				m->raw_transition, m->raw_open_time, m->depowered_travel, m->type == 1 && m->path && !(m->raw_transition > 0.05f) ?
 				"; its animation's length" : "");
 		if (h3d.log)
-			platform_log("h3 devices: machine %ld %s at %.1f %.1f %.1f: device flags %lx, machine flags %lx, power group %d, position group %d, type %d, "
+			platform_log("h3 devices: machine %d %s at %.1f %.1f %.1f: device flags %x, machine flags %x, power group %d, position group %d, type %d, "
 				"radius %.2f, tag flags %x", i, m->tag, m->place[0], m->place[1], m->place[2], m->device_flags, m->machine_flags, (int)m->power_group,
 				(int)m->position_group, (int)m->type, m->radius, (unsigned)m->tag_flags);
 		/* (moved out of the way: a "door" that is one - a pathfinding obstacle not when open, a portal blocker, or named a
@@ -365,7 +365,7 @@ static void devices_gather(struct h3_cache *cache, unsigned long scenario)
 		automatic += m->type == 0 && m->radius > 0.0f && !(m->machine_flags & 1);
 		named += m->name >= 0;
 	}
-	platform_log("h3 devices: %ld machines the level places (%ld doors, %ld of them automatic; %ld platforms; %ld named)", h3d.count, doors,
+	platform_log("h3 devices: %d machines the level places (%d doors, %d of them automatic; %d platforms; %d named)", h3d.count, doors,
 		automatic, platforms, named);
 	memset(&h3dk, 0, sizeof(h3dk));
 	if (!(getenv("HALO_H3_CONTROLS") && !atoi(getenv("HALO_H3_CONTROLS"))) && h3_cache_block(cache, scenario + H3D_AT(0x168), 0x78, &count, &placements))
@@ -373,10 +373,10 @@ static void devices_gather(struct h3_cache *cache, unsigned long scenario)
 		for (i = 0; i < count && h3dk.count < H3D_MAXIMUM_CONTROLS; i++)
 		{
 			unsigned char e[0x78];
-			long k, doors_in_group = 0;
+			int32_t k, doors_in_group = 0;
 			char first[64];
 
-			if (!h3_cache_read(cache, placements + 0x78 * (unsigned long)i, 0x78, e) || (short)get16(e) < 0 || (get32(e + 4) & 0x9))
+			if (!h3_cache_read(cache, placements + 0x78 * (uint32_t)i, 0x78, e) || (short)get16(e) < 0 || (get32(e + 4) & 0x9))
 				continue;
 			h3dk.c[h3dk.count].name = (short)get16(e + 2);
 			h3dk.c[h3dk.count].place[0] = getf(e + 8), h3dk.c[h3dk.count].place[1] = getf(e + 12), h3dk.c[h3dk.count].place[2] = getf(e + 16);
@@ -396,18 +396,18 @@ static void devices_gather(struct h3_cache *cache, unsigned long scenario)
 							h3s.objects[h3d.machines[k].name].name : h3d.machines[k].tag);
 				}
 			if (h3d.log || doors_in_group)
-				platform_log("h3 devices: control %s at %.1f %.1f %.1f yaw %.2f: power group %d, position group %d, flags %lx; machines of its group %ld (%s)",
+				platform_log("h3 devices: control %s at %.1f %.1f %.1f yaw %.2f: power group %d, position group %d, flags %x; machines of its group %d (%s)",
 					h3dk.c[h3dk.count].name >= 0 && h3dk.c[h3dk.count].name < h3s.object_count ? h3s.objects[h3dk.c[h3dk.count].name].name : "(no name)",
 					h3dk.c[h3dk.count].place[0], h3dk.c[h3dk.count].place[1], h3dk.c[h3dk.count].place[2], h3dk.c[h3dk.count].yaw, (int)h3dk.c[h3dk.count].power_group,
 					(int)h3dk.c[h3dk.count].position_group, h3dk.c[h3dk.count].device_flags, doors_in_group, first);
 			h3dk.count++;
 		}
-		platform_log("h3 devices: %ld controls the level places", h3dk.count);
+		platform_log("h3 devices: %d controls the level places", h3dk.count);
 	}
 }
 
 /* a control's power (its own, and its power group's when the scripts set one) */
-static boolean devices_control_powered(long k)
+static boolean devices_control_powered(int32_t k)
 {
 	short g = h3dk.c[k].power_group;
 
@@ -417,9 +417,9 @@ static boolean devices_control_powered(long k)
 }
 
 /* (h3_campaign.c's device step) a script's device_set_position of a named control: its position group set */
-static void devices_control_set(long name, float value)
+static void devices_control_set(int32_t name, float value)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3dk.count; k++)
 	{
@@ -470,9 +470,9 @@ structure first is the back. 1: the facing is the front, -1: the other way, 0: n
 Cached per control while its BSP is in */
 /* a control that rides a platform - a lift's switch on the lift (at its bottom or top): a machine that is a
 platform, within 2.5 units across and 2 up or down (100's tower1_eleswitch_bottom, 0.5 from tower1_elevator) */
-static boolean control_on_platform(long k)
+static boolean control_on_platform(int32_t k)
 {
-	long m;
+	int32_t m;
 
 	for (m = 0; m < h3d.count; m++)
 	{
@@ -490,11 +490,11 @@ static boolean control_on_platform(long k)
 	return FALSE;
 }
 
-static int control_front_sign(long k)
+static int control_front_sign(int32_t k)
 {
 	static signed char side[H3D_MAXIMUM_CONTROLS];
-	static long side_bsp[H3D_MAXIMUM_CONTROLS];
-	long bsp = h3_level_parts_on() ? h3_level_parts_installed() : h3_level_made_bsp();
+	static int32_t side_bsp[H3D_MAXIMUM_CONTROLS];
+	int32_t bsp = h3_level_parts_on() ? h3_level_parts_installed() : h3_level_made_bsp();
 	int t;
 	float hit_at[2];
 
@@ -528,12 +528,12 @@ static int control_front_sign(long k)
 Halo's control_toggle */
 static void devices_controls_update(void)
 {
-	long player = local_player_get_player_index(0);
-	long unit = player != NONE ? player_get(player)->unit_index : NONE;
+	int32_t player = local_player_get_player_index(0);
+	int32_t unit = player != NONE ? player_get(player)->unit_index : NONE;
 	struct object_datum *object = unit != NONE ? object_try_and_get(unit) : NULL;
 	boolean action;
 	real_point3d here;
-	long k, best = NONE;
+	int32_t k, best = NONE;
 	float best_d = H3D_CONTROL_REACH;
 
 	/* (a revert sends the level's clock back; a use later than the
@@ -618,7 +618,7 @@ static void devices_controls_update(void)
 	/* (a press that worked nothing within 2 units of controls: each one's failing test, once in 5 s - the play log) */
 	if (best == NONE)
 	{
-		static long told = -1000;
+		static int32_t told = -1000;
 
 		if (h3s.clock - told > 150 || h3s.clock < told)
 		{
@@ -691,7 +691,7 @@ static void devices_bind(void)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long i, unbound = 0;
+	int32_t i, unbound = 0;
 
 	for (i = 0; i < h3d.count; i++)
 	{
@@ -712,7 +712,7 @@ static void devices_bind(void)
 		{
 			struct h3d_machine const *m = &h3d.machines[i];
 			float best = 1.0e12f;
-			long best_index = NONE;
+			int32_t best_index = NONE;
 
 			object_iterator_new(&iterator, _object_mask_all, 0);
 			while ((object = object_iterator_next(&iterator)) != NULL)
@@ -771,8 +771,8 @@ static void devices_bind(void)
 				m->lift = 12.0f;
 			h3d.bound++;
 			if (h3d.log)
-				platform_log("h3 devices: %s (%s, type %d) is object %lx at %.1f %.1f %.1f, lift %.1f", m->name >= 0 && m->name < h3s.object_count ?
-					h3s.objects[m->name].name : "(no name)", m->tag, (int)m->type, (unsigned long)iterator.index, m->place[0], m->place[1], m->place[2],
+				platform_log("h3 devices: %s (%s, type %d) is object %x at %.1f %.1f %.1f, lift %.1f", m->name >= 0 && m->name < h3s.object_count ?
+					h3s.objects[m->name].name : "(no name)", m->tag, (int)m->type, (uint32_t)iterator.index, m->place[0], m->place[1], m->place[2],
 					m->lift);
 			break;
 		}
@@ -784,8 +784,8 @@ static boolean devices_someone_near(struct h3d_machine const *m)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long player = local_player_get_player_index(0);
-	long player_unit = player != NONE ? player_get(player)->unit_index : NONE;
+	int32_t player = local_player_get_player_index(0);
+	int32_t player_unit = player != NONE ? player_get(player)->unit_index : NONE;
 	float r2 = m->radius * m->radius, ai_r2 = r2;
 
 	/* (Firefight: a wave's AI behind one of its doors - sc120's glass_door_split_firefight, 1.5 wu - stands farther from it
@@ -838,7 +838,7 @@ static void devices_alone_start(struct h3d_machine *m)
 /* (a level without scripts, its game begun again: every machine as placed, its object found again) */
 static void devices_alone_reset(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3d.count; i++)
 	{
@@ -884,7 +884,7 @@ static void devices_census(void)
 {
 	enum { MOST = 160 };
 	struct use { short name; short count; char functions[120]; } *uses = calloc(MOST, sizeof(struct use));
-	long count = 0, i, k;
+	int32_t count = 0, i, k;
 
 	if (!uses)
 		return;
@@ -892,9 +892,9 @@ static void devices_census(void)
 	{
 		unsigned char const *e = h3s.expressions + H3S_EXPRESSION_SIZE * i;
 		unsigned char const *head, *first;
-		unsigned long argument;
+		uint32_t argument;
 		char const *text;
-		long name;
+		int32_t name;
 
 		if (get16(e) == 0 || !expression_is_group(e) || !(head = expression_at(get32(e + 0x10))))
 			continue;
@@ -930,7 +930,7 @@ static void devices_census(void)
 		for (i = 0; i < h3d.count && !m; i++)
 			if (h3d.machines[i].name == uses[k].name)
 				m = &h3d.machines[i];
-		platform_log("h3 devices: uses %s (object type %d%s%s, at %.1f %.1f %.1f; %s; machine %s type %d radius %.1f open %.1f s flags %lx/%lx): %d calls:%s",
+		platform_log("h3 devices: uses %s (object type %d%s%s, at %.1f %.1f %.1f; %s; machine %s type %d radius %.1f open %.1f s flags %x/%x): %d calls:%s",
 			o->name, (int)o->type, o->placed ? ", placed by the level" : ", not placed", o->has_position ? "" : ", no placement", o->position[0],
 			o->position[1], o->position[2], o->type == 7 ? "machine" : o->type == 8 ? "control" : o->type == 6 ? "scenery" : "other",
 			m ? m->tag : "-", m ? (int)m->type : -1, m ? m->radius : 0.0f, m ? m->open_time : 0.0f, m ? m->device_flags : 0UL,
@@ -946,7 +946,7 @@ static void devices_platform_place(struct h3d_machine const *m, float position, 
 	real_point3d *at)
 {
 	float frame = position * (float)(m->path_frames - 1), d[3];
-	long f0 = (long)frame, f1 = f0 + 1 < m->path_frames ? f0 + 1 : f0;
+	int32_t f0 = (int32_t)frame, f1 = f0 + 1 < m->path_frames ? f0 + 1 : f0;
 	float u = frame - (float)f0;
 	real_vector3d left;
 	int k;
@@ -960,9 +960,9 @@ static void devices_platform_place(struct h3d_machine const *m, float position, 
 }
 
 /* whether a machine of the level made now is bound to the object name */
-static boolean devices_bound(long name)
+static boolean devices_bound(int32_t name)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3d.count; i++)
 		if (h3d.machines[i].name == name && h3d.machines[i].object != NONE)
@@ -976,15 +976,15 @@ carried him 5 units, then the shaft took him into BSP 4's clusters, the switch l
 stood on BSP 4's seam floor for the rest of a test run on 100) */
 static struct h3d_machine const *devices_player_platform(void)
 {
-	long player = local_player_get_player_index(0);
-	long unit = player != NONE ? player_get(player)->unit_index : NONE;
+	int32_t player = local_player_get_player_index(0);
+	int32_t unit = player != NONE ? player_get(player)->unit_index : NONE;
 	struct collision_result collision;
 	real_point3d start;
 	real_vector3d down = { 0.0f, 0.0f, -2.0f };
-	long i, n, under = NONE;
+	int32_t i, n, under = NONE;
 
 	if (getenv("HALO_H3_RIDE_LOG"))
-		platform_log("h3 devices: ride check at clock %ld: %ld machines", h3s.clock, h3d.count);
+		platform_log("h3 devices: ride check at clock %d: %d machines", h3s.clock, h3d.count);
 	if (unit == NONE || !object_try_and_get(unit) || object_get(unit)->object.parent_object_index != NONE)
 		return NULL;
 	start = object_get(unit)->object.position;
@@ -997,9 +997,9 @@ static struct h3d_machine const *devices_player_platform(void)
 		struct h3d_machine const *m = &h3d.machines[i];
 
 		if (getenv("HALO_H3_RIDE_LOG") && m->type == 1)
-			platform_log("h3 devices: ride check: under %08lx (%d), platform %s object %08lx position %.2f wanted %.2f riders %ld, the player %08lx at z %.2f",
-				(unsigned long)under, (int)collision.type, m->tag, (unsigned long)m->object, m->position, m->wanted, (long)m->sticky_count,
-				(unsigned long)unit, start.z - 0.3f);
+			platform_log("h3 devices: ride check: under %08x (%d), platform %s object %08x position %.2f wanted %.2f riders %d, the player %08x at z %.2f",
+				(uint32_t)under, (int)collision.type, m->tag, (uint32_t)m->object, m->position, m->wanted, (int32_t)m->sticky_count,
+				(uint32_t)unit, start.z - 0.3f);
 
 		if (m->type != 1 || m->object == NONE)
 			continue;
@@ -1022,14 +1022,14 @@ static void devices_platform_move(struct h3d_machine *m, float before)
 	real_vector3d delta;
 	struct object_iterator iterator;
 	struct object_datum *other;
-	long riders[16], rider_count = 0, k;
+	int32_t riders[16], rider_count = 0, k;
 	float rider_dz[16];
 
 	devices_platform_place(m, before, &forward, &up, &from);
 	devices_platform_place(m, m->position, &forward, &up, &to);
 	if (getenv("HALO_H3_RIDE_LOG"))
-		platform_log("h3 devices: platform %s %08lx moves %.3f -> %.3f: z %.2f -> %.2f, its object at %.2f %.2f %.2f radius %.1f", m->tag,
-			(unsigned long)m->object, before, m->position, from.z, to.z, object->object.position.x, object->object.position.y,
+		platform_log("h3 devices: platform %s %08x moves %.3f -> %.3f: z %.2f -> %.2f, its object at %.2f %.2f %.2f radius %.1f", m->tag,
+			(uint32_t)m->object, before, m->position, from.z, to.z, object->object.position.x, object->object.position.y,
 			object->object.position.z, object->object.bounding_sphere_radius);
 	delta.i = to.x - from.x, delta.j = to.y - from.y, delta.k = to.z - from.z;
 	object_iterator_new(&iterator, _object_mask_unit, 0);
@@ -1051,7 +1051,7 @@ static void devices_platform_move(struct h3d_machine *m, float before)
 		/* (a rider of this move stays one while it stays at its height over the platform - 020's evac lift
 		lost the player half way down, its path's speed rising past the ray's reach; HALO_H3_PLATFORM_STICKY=0: not) */
 		{
-			long n;
+			int32_t n;
 
 			for (n = 0; n < m->sticky_count && m->sticky[n] != iterator.index; n++)
 				;
@@ -1067,9 +1067,9 @@ static void devices_platform_move(struct h3d_machine *m, float before)
 				FLAG(_collision_test_front_facing_surfaces_bit), &start, &down, iterator.index, &collision);
 
 			if (getenv("HALO_H3_RIDE_LOG"))
-				platform_log("h3 devices: rider test: platform %s %08lx at z %.2f, unit %08lx at %.2f %.2f %.2f: %s %d %08lx at z %.2f", m->tag,
-					(unsigned long)m->object, from.z, (unsigned long)iterator.index, other->object.position.x, other->object.position.y,
-					other->object.position.z, hit ? "hit" : "no hit", (int)collision.type, (unsigned long)(hit ? collision.object_index : NONE),
+				platform_log("h3 devices: rider test: platform %s %08x at z %.2f, unit %08x at %.2f %.2f %.2f: %s %d %08x at z %.2f", m->tag,
+					(uint32_t)m->object, from.z, (uint32_t)iterator.index, other->object.position.x, other->object.position.y,
+					other->object.position.z, hit ? "hit" : "no hit", (int)collision.type, (uint32_t)(hit ? collision.object_index : NONE),
 					hit ? collision.point.z : 0.0f);
 		}
 		if (collision_test_vector(FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_machines_bit) | FLAG(_collision_test_objects_scenery_bit) |
@@ -1078,7 +1078,7 @@ static void devices_platform_move(struct h3d_machine *m, float before)
 		{
 			/* (on its floor, not sunk in it) */
 			rider_dz[rider_count] = (other->object.position.z > collision.point.z + 0.02f ? other->object.position.z : collision.point.z + 0.02f) - from.z;
-			if (m->sticky_count < (long)NUMBEROF(m->sticky) && !(getenv("HALO_H3_PLATFORM_STICKY") && !atoi(getenv("HALO_H3_PLATFORM_STICKY"))))
+			if (m->sticky_count < (int32_t)NUMBEROF(m->sticky) && !(getenv("HALO_H3_PLATFORM_STICKY") && !atoi(getenv("HALO_H3_PLATFORM_STICKY"))))
 			{
 				m->sticky_dz[m->sticky_count] = rider_dz[rider_count];
 				m->sticky[m->sticky_count++] = iterator.index;
@@ -1100,21 +1100,21 @@ static void devices_platform_move(struct h3d_machine *m, float before)
 	if (m->position == m->wanted)
 		m->sticky_count = 0;
 	if (h3d.log && rider_count)
-		platform_log("h3 devices: platform %s at %.2f carries %ld units by %.2f %.2f %.2f (its place z %.2f, the first rider at z %.2f, set to %.2f)", m->tag,
+		platform_log("h3 devices: platform %s at %.2f carries %d units by %.2f %.2f %.2f (its place z %.2f, the first rider at z %.2f, set to %.2f)", m->tag,
 			m->position, rider_count, delta.i, delta.j, delta.k, to.z, object_get(riders[0])->object.position.z, to.z + rider_dz[0]);
 	else if (h3d.log && m->sticky_count)
 		platform_log("h3 devices: platform %s at %.2f carries none; its rider of this move at z %.2f, wanted %.2f", m->tag, m->position,
 			object_try_and_get(m->sticky[0]) ? object_get(m->sticky[0])->object.position.z : -999.0f, from.z + m->sticky_dz[0]);
 	/* (the player's ride logged - its start, and where he is when the platform stops) */
 	{
-		long player = local_player_get_player_index(0);
-		long player_unit = player != NONE ? player_get(player)->unit_index : NONE;
+		int32_t player = local_player_get_player_index(0);
+		int32_t player_unit = player != NONE ? player_get(player)->unit_index : NONE;
 		boolean player_on = FALSE;
 
 		for (k = 0; k < rider_count; k++)
 			player_on |= riders[k] == player_unit;
 		if (player_on && !m->riding)
-			run_event("device", "%s (%s, platform) carries %ld units with the player, from %.2f toward %.2f", m->name >= 0 && m->name < h3s.object_count ?
+			run_event("device", "%s (%s, platform) carries %d units with the player, from %.2f toward %.2f", m->name >= 0 && m->name < h3s.object_count ?
 				h3s.objects[m->name].name : "a machine", m->tag, rider_count, before, m->wanted);
 		m->riding |= player_on;
 		if (m->riding && m->position == m->wanted && !m->ride_log_at)
@@ -1138,14 +1138,14 @@ static void devices_test_commands(void)
 		char name[64], how[16];
 		float seconds = 0.0f, value = 0.0f;
 		int n;
-		long i;
+		int32_t i;
 
 		how[0] = 0;
 		n = sscanf(at, " %63s %f %f %15[a-z]", name, &seconds, &value, how);
 		at = strchr(at, ',');
 		if (at)
 			at++;
-		if (n < 3 || (long)(seconds * 30.0f + 0.5f) != h3s.clock)
+		if (n < 3 || (int32_t)(seconds * 30.0f + 0.5f) != h3s.clock)
 			continue;
 		for (i = 0; i < h3s.object_count && strcmp(h3s.objects[i].name, name); i++)
 			;
@@ -1168,7 +1168,7 @@ static void devices_test_commands(void)
 /* (each tick) the machines moved; the destroyed named objects taken out */
 static void devices_update(void)
 {
-	long i;
+	int32_t i;
 
 	if (!h3d.census_done && h3s.started)
 	{
@@ -1241,7 +1241,7 @@ static void devices_update(void)
 		if (m->type == 0 && m->position >= 1.0f && !round1)
 		{
 			m->open_ticks++;
-			if (automatic && !m->tour_open && m->open_ticks > (m->stay_open * 30.0f > 20.0f ? (long)(m->stay_open * 30.0f) : 20L) && !(m->machine_flags & (1UL << 5)) && m->wanted >= 1.0f)
+			if (automatic && !m->tour_open && m->open_ticks > (m->stay_open * 30.0f > 20.0f ? (int32_t)(m->stay_open * 30.0f) : 20L) && !(m->machine_flags & (1UL << 5)) && m->wanted >= 1.0f)
 			{
 				m->wanted = 0.0f;
 				m->move_time = 0.0f;
@@ -1323,8 +1323,8 @@ static void devices_update(void)
 		}
 		if (m->ride_log_at && h3s.clock >= m->ride_log_at)
 		{
-			long player = local_player_get_player_index(0);
-			long player_unit = player != NONE ? player_get(player)->unit_index : NONE;
+			int32_t player = local_player_get_player_index(0);
+			int32_t player_unit = player != NONE ? player_get(player)->unit_index : NONE;
 
 			if (player_unit != NONE && object_try_and_get(player_unit))
 			{
@@ -1432,24 +1432,24 @@ on meanwhile (HALO_H3_SCRIPTS=0 to hold them) */
 static struct
 {
 	int on;
-	long machine, phase, phase_clock;
+	int32_t machine, phase, phase_clock;
 	char before[80];
-	long passable_before, passable_after, blocked_after, not_made;
+	int32_t passable_before, passable_after, blocked_after, not_made;
 	real_vector3d axis;
 	boolean axis_known;
 	real_point3d centre;
 	boolean in_bsp;
 	/* (part by part - each structure BSP's part switched to and its machines toured with it in;
 	a machine never found in any part is "not tested") */
-	long bsp, bsp_since;
+	int32_t bsp, bsp_since;
 	unsigned char visited[H3D_MAXIMUM_MACHINES];
-	long not_tested;
+	int32_t not_tested;
 } h3dt;
 
 static boolean h3dt_with_level;
 
 static char const *devices_tour_ray(struct h3d_machine const *m, real_point3d const *from_side, real_vector3d const *across, float height,
-	long ignore, char *out, size_t size)
+	int32_t ignore, char *out, size_t size)
 {
 	struct collision_result collision;
 	real_point3d from = *from_side;
@@ -1515,8 +1515,8 @@ static void devices_tour_axis(struct h3d_machine const *m, real_vector3d *axis)
 
 static void devices_tour(void)
 {
-	long player = local_player_get_player_index(0);
-	long unit = player != NONE ? player_get(player)->unit_index : NONE;
+	int32_t player = local_player_get_player_index(0);
+	int32_t unit = player != NONE ? player_get(player)->unit_index : NONE;
 	struct h3d_machine *m;
 	real_vector3d forward, across;
 	real_point3d side;
@@ -1533,7 +1533,7 @@ static void devices_tour(void)
 		h3dt.machine = -1;
 		h3dt.phase_clock = h3s.clock;
 		h3dt.bsp = h3_level_parts_on() ? -1 : 0;
-		platform_log("h3 devices: tour: %ld machines", h3d.count);
+		platform_log("h3 devices: tour: %d machines", h3d.count);
 	}
 	if (h3dt.on != 1 || unit == NONE || !object_try_and_get(unit) || h3s.clock - h3dt.phase_clock < 0)
 		return;
@@ -1560,15 +1560,15 @@ static void devices_tour(void)
 			{
 				h3dt.bsp++;
 				if (h3dt.bsp != h3_level_parts_installed() && !teleport_switch(h3dt.bsp))
-					platform_log("h3 devices: tour: structure BSP %ld's part could not be made", h3dt.bsp);
-				platform_log("h3 devices: tour: structure BSP %ld (in: %ld)", h3dt.bsp, h3_level_parts_installed());
+					platform_log("h3 devices: tour: structure BSP %d's part could not be made", h3dt.bsp);
+				platform_log("h3 devices: tour: structure BSP %d (in: %d)", h3dt.bsp, h3_level_parts_installed());
 				h3d.bind_clock = h3s.clock - 60;
 				h3dt.machine = -1;
 				h3dt.phase_clock = h3s.clock + 90;
 				return;
 			}
 			{
-				long k;
+				int32_t k;
 
 				for (k = 0; k < h3d.count; k++)
 					if (!h3dt.visited[k] && h3d.machines[k].type <= 1 && (h3d.machines[k].moves || h3d.machines[k].type == 1) &&
@@ -1580,7 +1580,7 @@ static void devices_tour(void)
 							h3d.machines[k].place[0], h3d.machines[k].place[1], h3d.machines[k].place[2]);
 					}
 			}
-			platform_log("h3 devices: tour: done - passable before %ld, after %ld, still blocked after %ld, not made here %ld, not tested %ld", h3dt.passable_before,
+			platform_log("h3 devices: tour: done - passable before %d, after %d, still blocked after %d, not made here %d, not tested %d", h3dt.passable_before,
 				h3dt.passable_after, h3dt.blocked_after, h3dt.not_made, h3dt.not_tested);
 			h3dt.on = 2;
 			return;
@@ -1667,14 +1667,14 @@ static void devices_tour(void)
 			h3dt.in_bsp = h3_level_point_bsp(p, 0xFFFFFFFFUL) == h3_level_made_bsp();
 		}
 		if (h3dt.in_bsp)
-			platform_log("h3 devices: tour shot: %ld-%s-before", h3dt.machine, m->name >= 0 && m->name < h3s.object_count ? h3s.objects[m->name].name : m->tag);
+			platform_log("h3 devices: tour shot: %d-%s-before", h3dt.machine, m->name >= 0 && m->name < h3s.object_count ? h3s.objects[m->name].name : m->tag);
 		/* (opened as the scripts would) */
 		if (m->name >= 0 && m->name < H3S_MAXIMUM_DEVICES)
 			h3s.device_position[m->name] = 1.0f, h3s.device_known[m->name] = TRUE;
 		m->tour_open = TRUE;
 		m->power = 1.0f;
 		h3dt.phase = 5;
-		h3dt.phase_clock = h3s.clock + 30 + (long)(30.0f * (m->open_time < 4.0f ? m->open_time : 4.0f)) + 30;
+		h3dt.phase_clock = h3s.clock + 30 + (int32_t)(30.0f * (m->open_time < 4.0f ? m->open_time : 4.0f)) + 30;
 		return;
 	}
 	if (h3dt.phase == 5)
@@ -1682,7 +1682,7 @@ static void devices_tour(void)
 		devices_tour_ray(m, &side, &across, 0.3f, unit, knee, sizeof(knee));
 		devices_tour_ray(m, &side, &across, 0.6f, unit, chest, sizeof(chest));
 		if (h3dt.in_bsp)
-			platform_log("h3 devices: tour shot: %ld-%s-after", h3dt.machine, m->name >= 0 && m->name < h3s.object_count ? h3s.objects[m->name].name : m->tag);
+			platform_log("h3 devices: tour shot: %d-%s-after", h3dt.machine, m->name >= 0 && m->name < h3s.object_count ? h3s.objects[m->name].name : m->tag);
 		{
 			char level[96];
 
@@ -1692,7 +1692,7 @@ static void devices_tour(void)
 			platform_log("h3 devices: tour: %s: through it after, the level as well: %s%s", m->name >= 0 && m->name < h3s.object_count ?
 				h3s.objects[m->name].name : "(no name)", level, h3dt.in_bsp ? "" : " (its structure BSP not made now)");
 		}
-		platform_log("h3 devices: tour: %s (%s, %s, radius %.1f, flags %lx/%lx) at %.1f %.1f %.1f, lift %.1f: before (closed) %s; after (position %.2f) knee %s, chest %s",
+		platform_log("h3 devices: tour: %s (%s, %s, radius %.1f, flags %x/%x) at %.1f %.1f %.1f, lift %.1f: before (closed) %s; after (position %.2f) knee %s, chest %s",
 			m->name >= 0 && m->name < h3s.object_count ? h3s.objects[m->name].name : "(no name)", m->tag, m->type ? "platform" : "door", m->radius,
 			m->device_flags, m->machine_flags, m->place[0], m->place[1], m->place[2], m->lift, h3dt.before, m->position, knee, chest);
 		if (!strcmp(knee, "clear") && !strcmp(chest, "clear"))
@@ -1705,7 +1705,7 @@ static void devices_tour(void)
 }
 
 /* a named object taken out of the level, its kind and place kept */
-static void devices_take(long name, long object_index)
+static void devices_take(int32_t name, int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 
@@ -1724,12 +1724,12 @@ static void devices_take(long name, long object_index)
 /* named objects taken out that the scripts created again: made again where they were (in the same part) */
 static void devices_remake(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3s.object_count && i < H3S_MAXIMUM_DEVICES; i++)
 	{
 		struct object_placement_data placement;
-		long object;
+		int32_t object;
 
 		if (h3d.taken[i].definition == 0 || h3d.taken[i].definition == NONE || h3s.object_state[i] != H3S_OBJECT_CREATED)
 			continue;
@@ -1767,9 +1767,9 @@ static void devices_remake(void)
 }
 
 /* (device_get_position) a tracked machine's moved position (FALSE: none of it here) */
-static boolean devices_position(long name, float *value)
+static boolean devices_position(int32_t name, float *value)
 {
-	long i;
+	int32_t i;
 
 	if (!h3d.on)
 		return FALSE;
@@ -1785,9 +1785,9 @@ static boolean devices_position(long name, float *value)
 }
 
 /* a platform (a lift) of the level tracked here: its simulated position (FALSE: not one) */
-static boolean devices_platform_position(long name, float *value)
+static boolean devices_platform_position(int32_t name, float *value)
 {
-	long i;
+	int32_t i;
 
 	if (!h3d.on)
 		return FALSE;
@@ -1802,9 +1802,9 @@ static boolean devices_platform_position(long name, float *value)
 
 /* (device_get_position of a device the scripts never set) an automatic door
 tracked here: its moved position (FALSE: not one) */
-static boolean devices_automatic_position(long name, float *value)
+static boolean devices_automatic_position(int32_t name, float *value)
 {
-	long i;
+	int32_t i;
 
 	if (!h3d.on)
 		return FALSE;
@@ -1823,9 +1823,9 @@ static boolean devices_automatic_position(long name, float *value)
 
 /* (device_set_power, device_operates_automatically_set,
 device_closes_automatically_set) a named machine's state */
-static void devices_flag(long name, long which, float value, char const *who)
+static void devices_flag(int32_t name, int32_t which, float value, char const *who)
 {
-	long i, changed = 0;
+	int32_t i, changed = 0;
 
 	for (i = 0; i < h3d.count; i++)
 	{
@@ -1843,20 +1843,20 @@ static void devices_flag(long name, long which, float value, char const *who)
 	}
 	if (which == 1)
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < h3dk.count; k++)
 			if (h3dk.c[k].name == name)
 				h3dk.c[k].power = value, changed++;
 	}
 	if (h3d.log && name >= 0 && name < h3s.object_count)
-		platform_log("h3 devices: %s: %s %s %.0f (%ld machines)", who, h3s.objects[name].name, which == 1 ? "power" : which == 2 ?
+		platform_log("h3 devices: %s: %s %s %.0f (%d machines)", who, h3s.objects[name].name, which == 1 ? "power" : which == 2 ?
 			"operates automatically" : "closes automatically", value, changed);
 }
 
-static float devices_power(long name)
+static float devices_power(int32_t name)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3d.count; i++)
 		if (h3d.machines[i].name == name)
@@ -1871,15 +1871,15 @@ the saved game's or made again by the switch back) and set to its position once 
 static struct
 {
 	boolean kept;
-	struct { float position, wanted, power, move_time; unsigned long machine_flags; boolean moved_ever; long open_ticks; } machines[H3D_MAXIMUM_MACHINES];
-	struct { long definition, segment; real_point3d position; real_vector3d forward, up; } taken[H3S_MAXIMUM_DEVICES];
-	struct { long object; char seat[32]; } reserved[H3SV_MAXIMUM_RESERVED];
-	long reserved_count;
+	struct { float position, wanted, power, move_time; uint32_t machine_flags; boolean moved_ever; int32_t open_ticks; } machines[H3D_MAXIMUM_MACHINES];
+	struct { int32_t definition, segment; real_point3d position; real_vector3d forward, up; } taken[H3S_MAXIMUM_DEVICES];
+	struct { int32_t object; char seat[32]; } reserved[H3SV_MAXIMUM_RESERVED];
+	int32_t reserved_count;
 } h3dc;
 
 static void devices_checkpoint(boolean restore)
 {
-	long i;
+	int32_t i;
 
 	if (getenv("HALO_H3_CHECKPOINT_DEVICES") && !atoi(getenv("HALO_H3_CHECKPOINT_DEVICES")))
 		return;
@@ -1922,7 +1922,7 @@ static void devices_checkpoint(boolean restore)
 	memset(h3d.destroyed_done, 0, sizeof(h3d.destroyed_done));
 	/* (found again at once) */
 	h3d.bind_clock = h3s.clock - 60;
-	run_event("revert", "the machines (%ld), the objects taken out and the %ld seats reserved as they were", h3d.count, h3sv_reserved_count);
+	run_event("revert", "the machines (%d), the objects taken out and the %d seats reserved as they were", h3d.count, h3sv_reserved_count);
 }
 
 
@@ -1947,7 +1947,7 @@ static boolean stand_in_on(void)
 	return on != 0;
 }
 
-static float stand_in_dealt(long boss)
+static float stand_in_dealt(int32_t boss)
 {
 	struct object_datum *o = object_try_and_get(boss);
 	float dealt = 0.0f;
@@ -1960,15 +1960,15 @@ static float stand_in_dealt(long boss)
 		struct unit_attacker const *attacker = &((struct unit_datum *)o)->unit.attackers[k];
 
 		/* (an unused record is all NONE bytes: its damage is not a number) */
-		if (attacker->game_time_stamp != (unsigned long)NONE && attacker->player_index != NONE && attacker->damage_inflicted > 0.0f)
+		if (attacker->game_time_stamp != (uint32_t)NONE && attacker->player_index != NONE && attacker->damage_inflicted > 0.0f)
 			dealt += attacker->damage_inflicted;
 	}
 	return dealt;
 }
 
-static long stand_in_find(long name)
+static int32_t stand_in_find(int32_t name)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3s.stand_in_count; i++)
 	{
@@ -1978,16 +1978,16 @@ static long stand_in_find(long name)
 	return NONE;
 }
 
-static void stand_in_shield_set(long name, float value, char const *who)
+static void stand_in_shield_set(int32_t name, float value, char const *who)
 {
-	long i;
+	int32_t i;
 
 	if (!stand_in_on() || name < 0 || name >= h3s.object_count || h3s.objects[name].type != 7 || !h3s.objects[name].has_position ||
 		h3s.objects[name].placed || devices_bound(name))
 		return;
 	if ((i = stand_in_find(name)) == NONE)
 	{
-		if (h3s.stand_in_count >= (long)NUMBEROF(h3s.stand_in))
+		if (h3s.stand_in_count >= (int32_t)NUMBEROF(h3s.stand_in))
 			return;
 		i = h3s.stand_in_count++;
 		h3s.stand_in[i].name = name;
@@ -2002,9 +2002,9 @@ static void stand_in_shield_set(long name, float value, char const *who)
 	run_event("device", "%s: %s's stand-in shield %.2f (lowered only by the player's damage on the boss)", who, h3s.objects[name].name, value);
 }
 
-static boolean stand_in_shield_get(long name, float *value)
+static boolean stand_in_shield_get(int32_t name, float *value)
 {
-	long i = stand_in_on() ? stand_in_find(name) : NONE;
+	int32_t i = stand_in_on() ? stand_in_find(name) : NONE;
 	struct object_datum *boss;
 	float now;
 
@@ -2038,7 +2038,7 @@ static boolean stand_in_shield_get(long name, float *value)
 		}
 		if (boss)
 		{
-			long b = h3s.stand_in[i].boss;
+			int32_t b = h3s.stand_in[i].boss;
 
 			h3s.stand_in[i].base = stand_in_dealt(b);
 			/* (a quarter of the boss's whole vitality a phase: 343 Guilty Spark's is 2000 points here (on 120) - a
@@ -2047,8 +2047,8 @@ static boolean stand_in_shield_get(long name, float *value)
 			if (h3s.stand_in[i].scale < 1.0f)
 				h3s.stand_in[i].scale = 1.0f;
 			SET_FLAG(boss->object.damage_flags, _object_cannot_take_damage_bit, TRUE);
-			run_event("device", "%s's stand-in shield stands for %s %lx (%.0f points a phase), made unable to take damage", h3s.objects[name].name,
-				tag_get_name(boss->definition_index), (unsigned long)b, h3s.stand_in[i].scale);
+			run_event("device", "%s's stand-in shield stands for %s %x (%.0f points a phase), made unable to take damage", h3s.objects[name].name,
+				tag_get_name(boss->definition_index), (uint32_t)b, h3s.stand_in[i].scale);
 		}
 	}
 	now = h3s.stand_in[i].shield;
@@ -2076,10 +2076,10 @@ static boolean group_initial_on(void)
 	return on != 0;
 }
 
-static void groups_gather(struct h3_cache *cache, unsigned long scenario)
+static void groups_gather(struct h3_cache *cache, uint32_t scenario)
 {
-	long count, i, on = 0;
-	unsigned long elements;
+	int32_t count, i, on = 0;
+	uint32_t elements;
 
 	memset(h3s.group_initial_known, 0, sizeof(h3s.group_initial_known));
 	h3s.group_initial_count = 0;
@@ -2089,19 +2089,19 @@ static void groups_gather(struct h3_cache *cache, unsigned long scenario)
 	{
 		char name[33];
 
-		if (!h3_cache_read(cache, elements + 0x28 * (unsigned long)i, 32, name))
+		if (!h3_cache_read(cache, elements + 0x28 * (uint32_t)i, 32, name))
 			break;
 		name[32] = 0;
-		h3s.group_initial[i] = h3_cache_readf(cache, elements + 0x28 * (unsigned long)i + 0x20);
+		h3s.group_initial[i] = h3_cache_readf(cache, elements + 0x28 * (uint32_t)i + 0x20);
 		if (!(h3s.group_initial[i] >= 0.0f && h3s.group_initial[i] <= 1.0f))
 			h3s.group_initial[i] = 0.0f;
 		h3s.group_initial_known[i] = TRUE;
 		h3s.group_initial_count++;
 		on += h3s.group_initial[i] > 0.5f;
 		if (h3d.log || i < 4)
-			platform_log("h3 devices: device group %ld %s: initial value %.2f", i, name, h3s.group_initial[i]);
+			platform_log("h3 devices: device group %d %s: initial value %.2f", i, name, h3s.group_initial[i]);
 	}
-	platform_log("h3 devices: %ld device groups (%ld of them start on)", h3s.group_initial_count, on);
+	platform_log("h3 devices: %d device groups (%d of them start on)", h3s.group_initial_count, on);
 }
 
 /* ---------- unit_add_equipment of the player: the scenario's starting profile given (players.c's
@@ -2109,14 +2109,14 @@ player_add_equipment - its weapons, rounds and grenades; reset: what he had take
 static void equipment_give(short profile, boolean reset, char const *who)
 {
 	struct scenario *scenario = global_scenario_get();
-	long player = local_player_get_player_index(0);
-	long unit = player != NONE ? player_get(player)->unit_index : NONE;
+	int32_t player = local_player_get_player_index(0);
+	int32_t unit = player != NONE ? player_get(player)->unit_index : NONE;
 	struct scenario_starting_profile const *p;
 
 	if (!scenario || profile < 0 || profile >= scenario->starting_profiles.count)
 	{
-		run_event("equipment", "%s: starting profile %d not in this level (%ld): nothing given", who, (int)profile,
-			scenario ? (long)scenario->starting_profiles.count : 0L);
+		run_event("equipment", "%s: starting profile %d not in this level (%d): nothing given", who, (int)profile,
+			scenario ? (int32_t)scenario->starting_profiles.count : 0L);
 		h3s.equipment_pending = 0;
 		return;
 	}
@@ -2152,7 +2152,7 @@ campaign player's starting profile (not measured). The profiles are logged. HALO
 static void equipment_spawn_check(void)
 {
 	struct scenario *scenario = global_scenario_get();
-	long k, chosen = NONE;
+	int32_t k, chosen = NONE;
 	char names[400];
 	size_t at = 0;
 
@@ -2170,7 +2170,7 @@ static void equipment_spawn_check(void)
 		struct scenario_starting_profile const *p = TAG_BLOCK_GET_ELEMENT(&scenario->starting_profiles, k, struct scenario_starting_profile);
 
 		if (at < sizeof(names) - 40)
-			at += (size_t)snprintf(names + at, sizeof(names) - at, " %ld:%.31s%s", k, p->name, p->primary_weapon.weapon.index != NONE ? "(armed)" : "");
+			at += (size_t)snprintf(names + at, sizeof(names) - at, " %d:%.31s%s", k, p->name, p->primary_weapon.weapon.index != NONE ? "(armed)" : "");
 		if (chosen == NONE && k > 0 && !strncmp(p->name, "chief", 5) && p->primary_weapon.weapon.index != NONE)
 			chosen = k;
 	}

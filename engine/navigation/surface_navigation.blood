@@ -1,0 +1,1638 @@
+namespace chupa.navigation
+
+extern service SurfaceReadHost {
+    fn read(callback: u64, context: u64, index: u32, mut out: [SnPolygon]) -> i32 =
+        "chupa_host_surface_read_polygon";
+}
+extern service SurfaceClearHost {
+    fn clear(callback: u64, context: u64, ax: f32, ay: f32, az: f32, ap: u32,
+             bx: f32, by: f32, bz: f32, bp: u32) -> bool =
+        "chupa_host_surface_segment_clear";
+}
+extern service SurfaceJobsClearHost {
+    fn clear(callback: u64, context: u64, client: u32, token: u64,
+             ax: f32, ay: f32, az: f32, ap: u32,
+             bx: f32, by: f32, bz: f32, bp: u32) -> bool =
+        "chupa_host_surface_jobs_clear";
+}
+
+const SN_NONE: u32 = 0xffffffff
+const SN_FORMAT_VERSION: u32 = 1
+const SN_HEAP_CLOSED: u16 = 0xffff
+const SN_VIA_NONE: u16 = 0xffff
+const SN_SOURCE_MAX: u32 = 131072
+const SN_POLYGONS_MAX: u32 = 16384
+const SN_VERTICES_MAX: u32 = 8
+const SN_ROUTE_POLYGONS_MAX: u32 = 512
+const SN_WAYPOINTS_MAX: u32 = 1025
+const SN_STRAIGHTEN_CHECKS_MAX: u32 = 256
+const SN_JUMP_TICKS_MAX: u32 = 60
+
+const R_AGENT: u64 = 32
+const R_REVISION: u64 = 48
+const R_POLYGON_COUNT: u64 = 56
+const R_READY: u64 = 60
+const R_REQUIRES: u64 = 61
+const R_POLYGONS: u64 = 64
+const R_COMPONENTS: u64 = 2752576
+const POLY_SIZE: u64 = 168
+
+const Q_KEY: u64 = 0
+const Q_HEAP: u64 = 32
+const Q_PREVIOUS: u64 = 65568
+const Q_HEAP_SLOT: u64 = 131104
+const Q_COST: u64 = 163872
+const Q_PREVIOUS_EDGE: u64 = 229408
+const Q_VIA: u64 = 245792
+const Q_VIA_EDGE: u64 = 278560
+const Q_HEAP_COUNT: u64 = 294944
+const Q_START: u64 = 294948
+const Q_GOAL: u64 = 294952
+const Q_REVISION: u64 = 294960
+const Q_OBSTACLE_REVISION: u64 = 294968
+const Q_START_POINT: u64 = 294976
+const Q_GOAL_POINT: u64 = 294988
+const Q_STATUS: u64 = 295000
+const Q_REJECTED_EDGES: u64 = 295004
+const Q_START_REJECTED: u64 = 295008
+const Q_GOAL_REJECTED: u64 = 295009
+const Q_CHECK_GOAL_SEGMENT: u64 = 295010
+
+@repr(C) @derive(Copy)
+pub struct SnPoint { x: f32, y: f32, z: f32 }
+
+@repr(C) @derive(Copy)
+pub struct SnAgent {
+    radius: f32, height: f32, minimum_normal_z: f32, projection_height: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SnKey {
+    map_identity: u64, overlay_revision: u64,
+    checksum: u32, bsp_index: u32, agent_identity: u32, format_version: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SnPolygon {
+    vertices: [SnPoint; 8],
+    neighbors: [u32; 8],
+    normal: SnPoint,
+    center: SnPoint,
+    width: f32,
+    height: f32,
+    source_index: u32,
+    vertex_count: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct SnRoute {
+    key: SnKey,
+    revision: u64,
+    obstacle_revision: u64,
+    count: u32,
+    points: [SnPoint; 1025],
+    polygons: [u32; 1025],
+    corridor_count: u32,
+    corridor: [u32; 512],
+    corridor_index: [u16; 1025],
+}
+
+fn pt(x: f32, y: f32, z: f32) -> SnPoint { SnPoint { x: x, y: y, z: z } }
+
+fn read_point(addr: u64) -> SnPoint needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SnPoint>(addr).read_at(0)
+}
+fn write_point(addr: u64, p: SnPoint) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<SnPoint>(addr).write_at(0, p)
+}
+fn read_u32_at(addr: u64, at: u64) -> u32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u32>(addr + at).read_at(0)
+}
+fn write_u32_at(addr: u64, at: u64, value: u32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u32>(addr + at).write_at(0, value)
+}
+fn read_u64_at(addr: u64, at: u64) -> u64 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u64>(addr + at).read_at(0)
+}
+fn write_u64_at(addr: u64, at: u64, value: u64) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u64>(addr + at).write_at(0, value)
+}
+fn read_u16_at(addr: u64, at: u64) -> u16 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u16>(addr + at).read_at(0)
+}
+fn write_u16_at(addr: u64, at: u64, value: u16) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u16>(addr + at).write_at(0, value)
+}
+fn read_u8_at(addr: u64, at: u64) -> u8 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u8>(addr + at).read_at(0)
+}
+fn write_u8_at(addr: u64, at: u64, value: u8) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u8>(addr + at).write_at(0, value)
+}
+fn read_f32_at(addr: u64, at: u64) -> f32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<f32>(addr + at).read_at(0)
+}
+fn write_f32_at(addr: u64, at: u64, value: f32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<f32>(addr + at).write_at(0, value)
+}
+fn key_at(addr: u64) -> SnKey needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SnKey>(addr).read_at(0)
+}
+fn write_key(addr: u64, key: SnKey) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<SnKey>(addr).write_at(0, key)
+}
+
+fn poly_addr(resource: u64, index: u32) -> u64 {
+    resource + R_POLYGONS + index.to_u64() * POLY_SIZE
+}
+fn read_poly(resource: u64, index: u32) -> SnPolygon needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SnPolygon>(poly_addr(resource, index)).read_at(0)
+}
+fn write_poly(resource: u64, index: u32, p: SnPolygon) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<SnPolygon>(poly_addr(resource, index)).write_at(0, p)
+}
+fn comp_at(resource: u64, index: u32) -> u32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u32>(resource + R_COMPONENTS).read_at(index.to_u64())
+}
+fn write_comp(resource: u64, index: u32, value: u32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u32>(resource + R_COMPONENTS).write_at(index.to_u64(), value)
+}
+fn agent_of(resource: u64) -> SnAgent needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SnAgent>(resource + R_AGENT).read_at(0)
+}
+fn poly_count(resource: u64) -> u32 needs { std.Unsafe } {
+    read_u32_at(resource, R_POLYGON_COUNT)
+}
+fn set_status(q: u64, status: u32) -> u32 needs { std.Unsafe } {
+    write_u32_at(q, Q_STATUS, status)
+    status
+}
+
+fn finite_point(p: SnPoint) -> bool {
+    std.f32.is_finite(p.x) && std.f32.is_finite(p.y) && std.f32.is_finite(p.z) &&
+        std.f32.abs(p.x) < 1000000.0 && std.f32.abs(p.y) < 1000000.0 &&
+        std.f32.abs(p.z) < 1000000.0
+}
+fn distance_squared(a: SnPoint, b: SnPoint) -> f32 {
+    let x = a.x - b.x
+    let y = a.y - b.y
+    let z = a.z - b.z
+    x * x + y * y + z * z
+}
+fn midpoint(a: SnPoint, b: SnPoint) -> SnPoint {
+    SnPoint { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5, z: (a.z + b.z) * 0.5 }
+}
+fn point_segment_distance(p: SnPoint, a: SnPoint, b: SnPoint) -> f32 {
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    let length = dx * dx + dy * dy
+    let t: f32 = if length > 0.0 {
+        ((p.x - a.x) * dx + (p.y - a.y) * dy) / length
+    } else { 0.0 }
+    let mut_t = if t < 0.0 { 0.0 } else if t > 1.0 { 1.0 } else { t }
+    let x = p.x - a.x - mut_t * dx
+    let y = p.y - a.y - mut_t * dy
+    std.f32.sqrt(x * x + y * y)
+}
+fn side(o: SnPoint, p: SnPoint, q: SnPoint) -> f32 {
+    (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x)
+}
+fn segment_distance(a: SnPoint, b: SnPoint, c: SnPoint, d: SnPoint) -> f32 {
+    let mut_best = point_segment_distance(a, c, d)
+    let other = point_segment_distance(b, c, d)
+    if other < mut_best { mut_best = other }
+    if (side(a, b, c) > 0.0) != (side(a, b, d) > 0.0) &&
+        (side(c, d, a) > 0.0) != (side(c, d, b) > 0.0) {
+        return 0.0
+    }
+    let third = point_segment_distance(c, a, b)
+    if third < mut_best { mut_best = third }
+    let fourth = point_segment_distance(d, a, b)
+    if fourth < mut_best { mut_best = fourth }
+    mut_best
+}
+fn polygon_area(p: SnPolygon) -> f32 {
+    let area: f32 = 0.0
+    let mut_area = area
+    let i: u32 = 0
+    while i < p.vertex_count.to_u32() {
+        let a = p.vertices[i.to_u64()]
+        let next = (i + 1) % p.vertex_count.to_u32()
+        let b = p.vertices[next.to_u64()]
+        mut_area += a.x * b.y - b.x * a.y
+        i += 1
+    }
+    mut_area
+}
+fn edge_distance(p: SnPolygon, edge: u32, q: SnPoint) -> f32 {
+    let count = p.vertex_count.to_u32()
+    let a = p.vertices[edge.to_u64()]
+    let b = p.vertices[((edge + 1) % count).to_u64()]
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    let length = std.f32.sqrt(dx * dx + dy * dy)
+    let cross = dx * (q.y - a.y) - dy * (q.x - a.x)
+    (if polygon_area(p) > 0.0 { cross } else { -cross }) / length
+}
+fn valid_agent(a: SnAgent) -> bool {
+    std.f32.is_finite(a.radius) && a.radius > 0.0 && a.radius < 10.0 &&
+        std.f32.is_finite(a.height) && a.height >= 2.0 * a.radius && a.height < 20.0 &&
+        std.f32.is_finite(a.minimum_normal_z) && a.minimum_normal_z > 0.0 &&
+        a.minimum_normal_z <= 1.0 && std.f32.is_finite(a.projection_height) &&
+        a.projection_height > 0.0 && a.projection_height < 10.0
+}
+fn prepare_polygon(p: SnPolygon, agent: SnAgent, sources: u32) -> (i32, SnPolygon) {
+    let mut_p = p
+    let count = p.vertex_count.to_u32()
+    let norm = p.normal.x * p.normal.x + p.normal.y * p.normal.y + p.normal.z * p.normal.z
+    if count < 3 || count > SN_VERTICES_MAX || !finite_point(p.normal) ||
+        std.f32.abs(norm - 1.0) > 0.01 || !std.f32.is_finite(p.width) ||
+        !std.f32.is_finite(p.height) || p.width < 0.0 || p.height < 0.0 ||
+        ((p.width == 0.0) != (p.height == 0.0)) {
+        return (-1, mut_p)
+    }
+    let center = pt(0.0, 0.0, 0.0)
+    let i: u32 = 0
+    while i < count {
+        let a = p.vertices[i.to_u64()]
+        let next = (i + 1) % count
+        let b = p.vertices[next.to_u64()]
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let origin = p.vertices[0]
+        let dx0 = a.x - origin.x
+        let dy0 = a.y - origin.y
+        let dz0 = a.z - origin.z
+        if !finite_point(a) || dx * dx + dy * dy < 0.00000001 ||
+            std.f32.abs(dx0 * p.normal.x + dy0 * p.normal.y + dz0 * p.normal.z) > 0.03 ||
+            (p.neighbors[i.to_u64()] != SN_NONE && p.neighbors[i.to_u64()] >= sources) {
+            return (-1, mut_p)
+        }
+        center.x += a.x
+        center.y += a.y
+        center.z += a.z
+        i += 1
+    }
+    if std.f32.abs(polygon_area(p)) < 0.000001 { return (-1, mut_p) }
+    i = 0
+    while i < count {
+        let j: u32 = 0
+        while j < count {
+            if edge_distance(p, i, p.vertices[j.to_u64()]) < -0.003 {
+                return (-1, mut_p)
+            }
+            j += 1
+        }
+        i += 1
+    }
+    let inv = 1.0 / count.to_f32()
+    mut_p.center = pt(center.x * inv, center.y * inv, center.z * inv)
+    let usable = p.normal.z >= agent.minimum_normal_z &&
+        (p.width == 0.0 || (p.width >= 2.0 * agent.radius && p.height >= agent.height))
+    (if usable { 1 } else { 0 }, mut_p)
+}
+fn empty_poly() -> SnPolygon {
+    SnPolygon {
+        vertices: [pt(0.0, 0.0, 0.0); 8], neighbors: [0; 8],
+        normal: pt(0.0, 0.0, 0.0), center: pt(0.0, 0.0, 0.0),
+        width: 0.0, height: 0.0, source_index: 0, vertex_count: 0,
+    }
+}
+fn empty_route() -> SnRoute {
+    SnRoute {
+        key: SnKey { map_identity: 0, overlay_revision: 0, checksum: 0, bsp_index: 0,
+                     agent_identity: 0, format_version: 0 },
+        revision: 0, obstacle_revision: 0, count: 0,
+        points: [pt(0.0, 0.0, 0.0); 1025], polygons: [0; 1025],
+        corridor_count: 0, corridor: [0; 512], corridor_index: [0; 1025],
+    }
+}
+
+fn map_get(build_addr: u64, index: u32) -> u32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u32>(build_addr).read_at(index.to_u64())
+}
+fn map_set(build_addr: u64, index: u32, value: u32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u32>(build_addr).write_at(index.to_u64(), value)
+}
+
+@export("chupa_blood_surface_build_begin")
+pub fn ffi_build_begin(build_addr: u64, out_addr: u64, source_count: u32,
+                       key_addr: u64, revision: u64, agent_addr: u64) -> u32 {
+    provide { std.Unsafe } { build_begin(build_addr, out_addr, source_count, key_addr, revision, agent_addr) }
+}
+
+pub fn build_begin(build_addr: u64, out_addr: u64, source_count: u32,
+                       key_addr: u64, revision: u64, agent_addr: u64) -> u32 needs { std.Unsafe } {
+    if out_addr == 0 || build_addr == 0 || key_addr == 0 || agent_addr == 0 {
+                return 0
+            }
+            write_u8_at(out_addr, R_READY, 0)
+            write_u8_at(out_addr, R_REQUIRES, 0)
+            write_u32_at(out_addr, R_POLYGON_COUNT, 0)
+            write_u32_at(build_addr, 524300, 0)
+            let agent = std.ffi.Ptr.from_raw<SnAgent>(agent_addr).read_at(0)
+            let key = key_at(key_addr)
+            if !valid_agent(agent) || key.format_version != SN_FORMAT_VERSION ||
+                revision == 0 || source_count == 0 {
+                return 0
+            }
+            if source_count > SN_SOURCE_MAX {
+                write_u32_at(build_addr, 524300, 7)
+                return 7
+            }
+            let i: u32 = 0
+            while i < source_count {
+                map_set(build_addr, i, SN_NONE)
+                i += 1
+            }
+            write_u32_at(build_addr, 524288, source_count)
+            write_u32_at(build_addr, 524292, 0)
+            write_u32_at(build_addr, 524296, 0)
+            write_key(out_addr, key)
+            std.ffi.MutPtr.from_raw<SnAgent>(out_addr + R_AGENT).write_at(0, agent)
+            write_u64_at(out_addr, R_REVISION, revision)
+            write_u32_at(build_addr, 524300, 1)
+            1
+}
+
+fn read_row(build_addr: u64, out_addr: u64, read_cb: u64, context: u64) -> u32
+    needs { SurfaceReadHost, std.Unsafe } {
+    let poly: [SnPolygon; 1] = [empty_poly()]
+    let cursor = read_u32_at(build_addr, 524292)
+    let result = SurfaceReadHost.read(read_cb, context, cursor, mut poly)
+    if result < 0 || result > 1 { return 0 }
+    if result == 0 { return 1 }
+    let prepared = prepare_polygon(poly[0], agent_of(out_addr),
+        read_u32_at(build_addr, 524288))
+    if prepared.0 < 0 { return 0 }
+    if prepared.0 == 0 { return 1 }
+    let count = poly_count(out_addr)
+    if count == SN_POLYGONS_MAX { return 7 }
+    let mut_p = prepared.1
+    if mut_p.width == 0.0 { write_u8_at(out_addr, R_REQUIRES, 1) }
+    mut_p.source_index = cursor
+    map_set(build_addr, cursor, count)
+    write_poly(out_addr, count, mut_p)
+    write_u32_at(out_addr, R_POLYGON_COUNT, count + 1)
+    1
+}
+fn map_row(build_addr: u64, out_addr: u64, row: u32) needs { std.Unsafe } {
+    let mut_p = read_poly(out_addr, row)
+    let radius = agent_of(out_addr).radius
+    let e: u32 = 0
+    while e < mut_p.vertex_count.to_u32() {
+        let next_poly = mut_p.neighbors[e.to_u64()]
+        let a = mut_p.vertices[e.to_u64()]
+        let n = (e + 1) % mut_p.vertex_count.to_u32()
+        let z = mut_p.vertices[n.to_u64()]
+        let dx = a.x - z.x
+        let dy = a.y - z.y
+        mut_p.neighbors[e.to_u64()] = if next_poly != SN_NONE &&
+            dx * dx + dy * dy > 4.0 * radius * radius {
+            map_get(build_addr, next_poly)
+        } else { SN_NONE }
+        e += 1
+    }
+    write_poly(out_addr, row, mut_p)
+}
+fn valid_adjacency(resource: u64, row: u32) -> bool needs { std.Unsafe } {
+    let p = read_poly(resource, row)
+    let e: u32 = 0
+    while e < p.vertex_count.to_u32() {
+        let n = p.neighbors[e.to_u64()]
+        if n != SN_NONE {
+            if n >= poly_count(resource) || n == row { return false }
+            let q = read_poly(resource, n)
+            let mut_found = false
+            let j: u32 = 0
+            while j < q.vertex_count.to_u32() {
+                let a = p.vertices[e.to_u64()]
+                let b = p.vertices[((e + 1) % p.vertex_count.to_u32()).to_u64()]
+                let c = q.vertices[j.to_u64()]
+                let d = q.vertices[((j + 1) % q.vertex_count.to_u32()).to_u64()]
+                if q.neighbors[j.to_u64()] == row &&
+                    ((distance_squared(a, c) < 0.0001 && distance_squared(b, d) < 0.0001) ||
+                     (distance_squared(a, d) < 0.0001 && distance_squared(b, c) < 0.0001)) {
+                    mut_found = true
+                }
+                j += 1
+            }
+            if !mut_found { return false }
+        }
+        e += 1
+    }
+    true
+}
+fn component_root(resource: u64, row: u32) -> u32 needs { std.Unsafe } {
+    let mut_row = row
+    while comp_at(resource, mut_row) != mut_row {
+        let parent = comp_at(resource, mut_row)
+        write_comp(resource, mut_row, comp_at(resource, parent))
+        mut_row = parent
+    }
+    mut_row
+}
+fn join_components(resource: u64, x: u32, y: u32) needs { std.Unsafe } {
+    let a = component_root(resource, x)
+    let b = component_root(resource, y)
+    if a < b { write_comp(resource, b, a) }
+    else if b < a { write_comp(resource, a, b) }
+}
+fn narrow_clear(resource: u64, row: u32, a: SnPoint, b: SnPoint) -> bool needs { std.Unsafe } {
+    let p = read_poly(resource, row)
+    let e: u32 = 0
+    while e < p.vertex_count.to_u32() {
+        if p.neighbors[e.to_u64()] == SN_NONE &&
+            segment_distance(a, b, p.vertices[e.to_u64()],
+                p.vertices[((e + 1) % p.vertex_count.to_u32()).to_u64()]) <
+                agent_of(resource).radius - 0.0001 {
+            return false
+        }
+        e += 1
+    }
+    true
+}
+fn crossing(resource: u64, row: u32, in_edge: u32, out_edge: u32) -> bool needs { std.Unsafe } {
+    let p = read_poly(resource, row)
+    let count = p.vertex_count.to_u32()
+    if in_edge == out_edge || p.neighbors[in_edge.to_u64()] == SN_NONE ||
+        p.neighbors[out_edge.to_u64()] == SN_NONE ||
+        p.neighbors[in_edge.to_u64()] == p.neighbors[out_edge.to_u64()] {
+        return false
+    }
+    let a = midpoint(p.vertices[in_edge.to_u64()],
+        p.vertices[((in_edge + 1) % count).to_u64()])
+    let b = midpoint(p.vertices[out_edge.to_u64()],
+        p.vertices[((out_edge + 1) % count).to_u64()])
+    narrow_clear(resource, row, a, b)
+}
+fn union_row(resource: u64, row: u32) needs { std.Unsafe } {
+    let p = read_poly(resource, row)
+    let count = p.vertex_count.to_u32()
+    if comp_at(resource, row) != SN_NONE {
+        let e: u32 = 0
+        while e < count {
+            let n = p.neighbors[e.to_u64()]
+            if n != SN_NONE && comp_at(resource, n) != SN_NONE {
+                join_components(resource, row, n)
+            }
+            e += 1
+        }
+        return
+    }
+    let e: u32 = 0
+    while e < count {
+        let f: u32 = e + 1
+        while f < count {
+            let a = p.neighbors[e.to_u64()]
+            let b = p.neighbors[f.to_u64()]
+            if a != SN_NONE && b != SN_NONE && comp_at(resource, a) != SN_NONE &&
+                comp_at(resource, b) != SN_NONE && crossing(resource, row, e, f) {
+                join_components(resource, a, b)
+            }
+            f += 1
+        }
+        e += 1
+    }
+}
+fn contains(resource: u64, index: u32, point: SnPoint) -> bool needs { std.Unsafe } {
+    let p = read_poly(resource, index)
+    let radius = agent_of(resource).radius
+    let edge: u32 = 0
+    while edge < p.vertex_count.to_u32() {
+        let clearance = if p.neighbors[edge.to_u64()] == SN_NONE { radius } else { 0.0 }
+        if edge_distance(p, edge, point) < clearance - 0.0001 { return false }
+        edge += 1
+    }
+    true
+}
+fn plane_z(p: SnPolygon, q: SnPoint) -> f32 {
+    let v = p.vertices[0]
+    v.z - (p.normal.x * (q.x - v.x) + p.normal.y * (q.y - v.y)) / p.normal.z
+}
+pub fn project_raw(resource: u64, point: SnPoint) -> (u32, u32, SnPoint) needs { std.Unsafe } {
+    if read_u8_at(resource, R_READY) == 0 || !finite_point(point) {
+        return (0, SN_NONE, point)
+    }
+    let mut_best = agent_of(resource).projection_height + 0.00001
+    let mut_poly = SN_NONE
+    let mut_q = point
+    let count = poly_count(resource)
+    let i: u32 = 0
+    while i < count {
+        let p = read_poly(resource, i)
+        if contains(resource, i, p.center) && contains(resource, i, point) {
+            let q = pt(point.x, point.y, plane_z(p, point))
+            let dz = std.f32.abs(q.z - point.z)
+            if dz < mut_best {
+                mut_best = dz
+                mut_poly = i
+                mut_q = q
+            }
+        }
+        i += 1
+    }
+    (if mut_poly == SN_NONE { 4 } else { 3 }, mut_poly, mut_q)
+}
+
+pub fn project_below_native(resource: u64, x: f32, y: f32, z: f32,
+                            depth: f32) -> (u32, u32, SnPoint) needs { std.Unsafe } {
+    if !std.f32.is_finite(depth) || depth <= 0.0 || depth > 100.0 {
+        return (0, SN_NONE, pt(x, y, z))
+    }
+    let point = pt(x, y, z)
+    let mut_result = project_raw(resource, point)
+    if mut_result.0 != 4 { return mut_result }
+    let mut_step = agent_of(resource).projection_height * 0.5
+    if mut_step < depth / 64.0 { mut_step = depth / 64.0 }
+    let mut_band: u32 = 1
+    let max_band = (depth / mut_step).to_u32() + 1
+    while mut_band <= 64 && mut_band <= max_band {
+        let drop = mut_band.to_f32() * mut_step
+        let probe = pt(x, y, z - if drop < depth { drop } else { depth })
+        let rr = project_raw(resource, probe)
+        if rr.0 != 4 { return rr }
+        mut_band += 1
+    }
+    (4, SN_NONE, point)
+}
+
+pub fn project_near_native(resource: u64, x: f32, y: f32, z: f32, depth: f32,
+                           horizontal: f32) -> (u32, u32, SnPoint) needs { std.Unsafe } {
+    let point = pt(x, y, z)
+    if !std.f32.is_finite(horizontal) || horizontal <= 0.0 || horizontal > 10.0 {
+        return (0, SN_NONE, point)
+    }
+    let below = project_below_native(resource, x, y, z, depth)
+    if below.0 != 4 { return below }
+    let mut_status: u32 = 4
+    let mut_best = horizontal * horizontal
+    let mut_poly = SN_NONE
+    let mut_projected = point
+    let count = poly_count(resource)
+    let i: u32 = 0
+    while i < count {
+        let p = read_poly(resource, i)
+        if comp_at(resource, i) == SN_NONE { i += 1; continue }
+        if contains(resource, i, point) { i += 1; continue }
+        let c = p.center
+        let dx = c.x - point.x
+        let dy = c.y - point.y
+        let mut_lo: f32 = 0.0
+        let mut_hi: f32 = 1.0
+        let mut_bisect: u32 = 0
+        while mut_bisect < 12 {
+            let t = (mut_lo + mut_hi) * 0.5
+            let q = pt(point.x + dx * t, point.y + dy * t, 0.0)
+            if contains(resource, i, q) { mut_hi = t } else { mut_lo = t }
+            mut_bisect += 1
+        }
+        let q = pt(point.x + dx * mut_hi, point.y + dy * mut_hi, 0.0)
+        let ndx = q.x - point.x
+        let ndy = q.y - point.y
+        if ndx * ndx + ndy * ndy >= mut_best { i += 1; continue }
+        let floor_z = plane_z(p, q)
+        if floor_z < point.z - depth ||
+            floor_z > point.z + agent_of(resource).projection_height {
+            i += 1
+            continue
+        }
+        mut_best = ndx * ndx + ndy * ndy
+        mut_poly = i
+        mut_projected = pt(q.x, q.y, floor_z)
+        mut_status = 3
+        i += 1
+    }
+    (mut_status, mut_poly, mut_projected)
+}
+
+@export("chupa_blood_surface_project")
+pub fn ffi_project(resource: u64, x: f32, y: f32, z: f32,
+                   polygon_out: u64, point_out: u64) -> u32 {
+    provide { std.Unsafe } { project(resource, x, y, z, polygon_out, point_out) }
+}
+
+pub fn project(resource: u64, x: f32, y: f32, z: f32,
+                   polygon_out: u64, point_out: u64) -> u32 needs { std.Unsafe } {
+    if polygon_out != 0 { write_u32_at(polygon_out, 0, SN_NONE) }
+            let result = project_raw(resource, pt(x, y, z))
+            if result.0 == 3 {
+                if polygon_out != 0 { write_u32_at(polygon_out, 0, result.1) }
+                if point_out != 0 { write_point(point_out, result.2) }
+            }
+            result.0
+}
+
+@export("chupa_blood_surface_project_below")
+pub fn ffi_project_below(resource: u64, x: f32, y: f32, z: f32, depth: f32,
+                         polygon_out: u64, point_out: u64) -> u32 {
+    provide { std.Unsafe } {
+        project_below_exec(resource, x, y, z, depth, polygon_out, point_out)
+    }
+}
+
+pub fn project_below_exec(resource: u64, x: f32, y: f32, z: f32, depth: f32,
+                         polygon_out: u64, point_out: u64) -> u32  needs { std.Unsafe } {
+    if polygon_out != 0 { write_u32_at(polygon_out, 0, SN_NONE) }
+    if !std.f32.is_finite(depth) || depth <= 0.0 || depth > 100.0 { return 0 }
+    let point = pt(x, y, z)
+    let mut_result = project_raw(resource, point)
+    if mut_result.0 != 4 {
+        if mut_result.0 == 3 {
+            if polygon_out != 0 { write_u32_at(polygon_out, 0, mut_result.1) }
+            if point_out != 0 { write_point(point_out, mut_result.2) }
+        }
+        return mut_result.0
+    }
+    let mut_step = agent_of(resource).projection_height * 0.5
+    if mut_step < depth / 64.0 { mut_step = depth / 64.0 }
+    let mut_band: u32 = 1
+    let max_band = (depth / mut_step).to_u32() + 1
+    while mut_band <= 64 && mut_band <= max_band {
+        let drop = mut_band.to_f32() * mut_step
+        let probe = pt(x, y, z - if drop < depth { drop } else { depth })
+        let rr = project_raw(resource, probe)
+        if rr.0 != 4 {
+            if rr.0 == 3 {
+                if polygon_out != 0 { write_u32_at(polygon_out, 0, rr.1) }
+                if point_out != 0 { write_point(point_out, rr.2) }
+            }
+            return rr.0
+        }
+        mut_band += 1
+    }
+    4
+}
+@export("chupa_blood_surface_project_near")
+pub fn ffi_project_near(resource: u64, x: f32, y: f32, z: f32, depth: f32,
+                        horizontal: f32, polygon_out: u64, point_out: u64) -> u32 {
+    provide { std.Unsafe } {
+        project_near_exec(resource, x, y, z, depth, horizontal, polygon_out, point_out)
+    }
+}
+
+pub fn project_near_exec(resource: u64, x: f32, y: f32, z: f32, depth: f32,
+                        horizontal: f32, polygon_out: u64, point_out: u64) -> u32  needs { std.Unsafe } {
+    if polygon_out != 0 { write_u32_at(polygon_out, 0, SN_NONE) }
+    if !std.f32.is_finite(horizontal) || horizontal <= 0.0 || horizontal > 10.0 {
+        return 0
+    }
+    let point = pt(x, y, z)
+    let below = project_below_exec(resource, x, y, z, depth, polygon_out, point_out)
+    if below != 4 { return below }
+    let mut_status = 4u32
+    let mut_best = horizontal * horizontal
+    let count = poly_count(resource)
+    let i: u32 = 0
+    while i < count {
+        let p = read_poly(resource, i)
+        if comp_at(resource, i) == SN_NONE { i += 1; continue }
+        if contains(resource, i, point) { i += 1; continue }
+        let c = p.center
+        let dx = c.x - point.x
+        let dy = c.y - point.y
+        let mut_lo: f32 = 0.0
+        let mut_hi: f32 = 1.0
+        let mut_bisect: u32 = 0
+        while mut_bisect < 12 {
+            let t = (mut_lo + mut_hi) * 0.5
+            let q = pt(point.x + dx * t, point.y + dy * t, 0.0)
+            if contains(resource, i, q) { mut_hi = t } else { mut_lo = t }
+            mut_bisect += 1
+        }
+        let q = pt(point.x + dx * mut_hi, point.y + dy * mut_hi, 0.0)
+        let ndx = q.x - point.x
+        let ndy = q.y - point.y
+        if ndx * ndx + ndy * ndy >= mut_best { i += 1; continue }
+        let floor_z = plane_z(p, q)
+        if floor_z < point.z - depth ||
+            floor_z > point.z + agent_of(resource).projection_height {
+            i += 1
+            continue
+        }
+        mut_best = ndx * ndx + ndy * ndy
+        let projected = pt(q.x, q.y, floor_z)
+        if polygon_out != 0 { write_u32_at(polygon_out, 0, i) }
+        if point_out != 0 { write_point(point_out, projected) }
+        mut_status = 3
+        i += 1
+    }
+    mut_status
+}
+@export("chupa_blood_surface_component")
+pub fn ffi_component(resource: u64, polygon: u32) -> u32 {
+    provide { std.Unsafe } { component(resource, polygon) }
+}
+
+pub fn component(resource: u64, polygon: u32) -> u32 needs { std.Unsafe } {
+    if resource == 0 || read_u8_at(resource, R_READY) == 0 ||
+                polygon >= poly_count(resource) {
+                SN_NONE
+            } else {
+                comp_at(resource, polygon)
+            }
+}
+
+@export("chupa_blood_surface_build_step")
+pub fn ffi_build_step(build_addr: u64, out_addr: u64, budget: u32,
+                      read_cb: u64, context: u64) -> u32 {
+    provide { SurfaceReadHost, std.Unsafe } { build_step(build_addr, out_addr, budget, read_cb, context) }
+}
+
+pub fn build_step(build_addr: u64, out_addr: u64, budget: u32,
+                      read_cb: u64, context: u64) -> u32 needs { SurfaceReadHost, std.Unsafe } {
+    let status = read_u32_at(build_addr, 524300)
+            if status != 1 { return status }
+            if read_cb == 0 || budget == 0 || budget > 256 {
+                write_u32_at(build_addr, 524300, 0)
+                return 0
+            }
+            let work: u32 = 0
+            while work < budget {
+                let phase = read_u32_at(build_addr, 524296)
+                let count = if phase == 0 {
+                    read_u32_at(build_addr, 524288)
+                } else { poly_count(out_addr) }
+                let cursor = read_u32_at(build_addr, 524292)
+                if cursor == count {
+                    write_u32_at(build_addr, 524292, 0)
+                    let next_phase = phase + 1
+                    write_u32_at(build_addr, 524296, next_phase)
+                    if next_phase == 5 {
+                        write_u8_at(out_addr, R_READY, 1)
+                        write_u32_at(build_addr, 524300, 2)
+                        return 2
+                    }
+                } else {
+                    if phase == 0 {
+                        let status = read_row(build_addr, out_addr, read_cb, context)
+                        write_u32_at(build_addr, 524300, status)
+                    } else if phase == 1 {
+                        map_row(build_addr, out_addr, cursor)
+                    } else if phase == 2 {
+                        if !valid_adjacency(out_addr, cursor) {
+                            write_u32_at(build_addr, 524300, 0)
+                        } else {
+                            let p = read_poly(out_addr, cursor)
+                            write_comp(out_addr, cursor,
+                                if contains(out_addr, cursor, p.center) { cursor } else { SN_NONE })
+                        }
+                    } else if phase == 3 {
+                        union_row(out_addr, cursor)
+                    } else {
+                        let c = comp_at(out_addr, cursor)
+                        if c != SN_NONE {
+                            write_comp(out_addr, cursor, component_root(out_addr, c))
+                        }
+                    }
+                    if read_u32_at(build_addr, 524300) != 1 {
+                        return read_u32_at(build_addr, 524300)
+                    }
+                    write_u32_at(build_addr, 524292, cursor + 1)
+                }
+                work += 1
+            }
+            1
+}
+
+fn same_key(a: SnKey, b: SnKey) -> bool {
+    a.map_identity == b.map_identity && a.overlay_revision == b.overlay_revision &&
+        a.checksum == b.checksum && a.bsp_index == b.bsp_index &&
+        a.agent_identity == b.agent_identity && a.format_version == b.format_version
+}
+fn query_current(q: u64, r: u64, obstacles: u64) -> bool needs { std.Unsafe } {
+    if read_u8_at(r, R_READY) == 0 { return false }
+    let rkey = key_at(r)
+    let qkey = key_at(q + Q_KEY)
+    same_key(qkey, rkey) && read_u64_at(r, R_REVISION) ==
+        read_u64_at(q, Q_REVISION) && read_u64_at(q, Q_OBSTACLE_REVISION) == obstacles
+}
+fn q_heap(q: u64, index: u32) -> u32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u32>(q + Q_HEAP).read_at(index.to_u64())
+}
+fn q_set_heap(q: u64, index: u32, value: u32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u32>(q + Q_HEAP).write_at(index.to_u64(), value)
+}
+fn q_previous(q: u64, index: u32) -> u32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u32>(q + Q_PREVIOUS).read_at(index.to_u64())
+}
+fn q_set_previous(q: u64, index: u32, value: u32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u32>(q + Q_PREVIOUS).write_at(index.to_u64(), value)
+}
+fn q_heap_slot(q: u64, index: u32) -> u16 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u16>(q + Q_HEAP_SLOT).read_at(index.to_u64())
+}
+fn q_set_heap_slot(q: u64, index: u32, value: u16) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u16>(q + Q_HEAP_SLOT).write_at(index.to_u64(), value)
+}
+fn q_cost(q: u64, index: u32) -> f32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<f32>(q + Q_COST).read_at(index.to_u64())
+}
+fn q_set_cost(q: u64, index: u32, value: f32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<f32>(q + Q_COST).write_at(index.to_u64(), value)
+}
+fn q_prev_edge(q: u64, index: u32) -> u8 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u8>(q + Q_PREVIOUS_EDGE).read_at(index.to_u64())
+}
+fn q_set_prev_edge(q: u64, index: u32, value: u8) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u8>(q + Q_PREVIOUS_EDGE).write_at(index.to_u64(), value)
+}
+fn q_via(q: u64, index: u32) -> u16 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u16>(q + Q_VIA).read_at(index.to_u64())
+}
+fn q_set_via(q: u64, index: u32, value: u16) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u16>(q + Q_VIA).write_at(index.to_u64(), value)
+}
+fn q_via_edge(q: u64, index: u32) -> u8 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u8>(q + Q_VIA_EDGE).read_at(index.to_u64())
+}
+fn q_set_via_edge(q: u64, index: u32, value: u8) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u8>(q + Q_VIA_EDGE).write_at(index.to_u64(), value)
+}
+fn q_start_point(q: u64) -> SnPoint needs { std.Unsafe } {
+    read_point(q + Q_START_POINT)
+}
+fn q_goal_point(q: u64) -> SnPoint needs { std.Unsafe } {
+    read_point(q + Q_GOAL_POINT)
+}
+fn distance(a: SnPoint, b: SnPoint) -> f32 {
+    std.f32.sqrt(distance_squared(a, b))
+}
+fn estimate(q: u64, r: u64, row: u32) -> f32 needs { std.Unsafe } {
+    let start = read_u32_at(q, Q_START)
+    let goal = read_u32_at(q, Q_GOAL)
+    let from = if row == start { q_start_point(q) } else { read_poly(r, row).center }
+    q_cost(q, row) + (if row == goal { 0.0 } else { distance(from, q_goal_point(q)) })
+}
+fn heap_before(q: u64, r: u64, a: u32, b: u32) -> bool needs { std.Unsafe } {
+    let x = estimate(q, r, a)
+    let y = estimate(q, r, b)
+    x < y || (x == y && a < b)
+}
+fn heap_place(q: u64, slot: u32, row: u32) needs { std.Unsafe } {
+    q_set_heap(q, slot, row)
+    q_set_heap_slot(q, row, slot.to_u16())
+}
+fn heap_up(q: u64, r: u64, slot_in: u32) needs { std.Unsafe } {
+    let mut_slot = slot_in
+    let row = q_heap(q, mut_slot)
+    while mut_slot > 0 && heap_before(q, r, row, q_heap(q, (mut_slot - 1) / 2)) {
+        let parent = q_heap(q, (mut_slot - 1) / 2)
+        heap_place(q, mut_slot, parent)
+        mut_slot = (mut_slot - 1) / 2
+    }
+    heap_place(q, mut_slot, row)
+}
+fn heap_push(q: u64, r: u64, row: u32) needs { std.Unsafe } {
+    let count = read_u32_at(q, Q_HEAP_COUNT)
+    heap_place(q, count, row)
+    write_u32_at(q, Q_HEAP_COUNT, count + 1)
+    heap_up(q, r, count)
+}
+fn heap_pop(q: u64, r: u64) -> u32 needs { std.Unsafe } {
+    let top = q_heap(q, 0)
+    let mut_count = read_u32_at(q, Q_HEAP_COUNT) - 1
+    write_u32_at(q, Q_HEAP_COUNT, mut_count)
+    let row = q_heap(q, mut_count)
+    let mut_slot: u32 = 0
+    while mut_count > 0 {
+        let mut_child = 2 * mut_slot + 1
+        if mut_child >= mut_count { break }
+        if mut_child + 1 < mut_count &&
+            heap_before(q, r, q_heap(q, mut_child + 1), q_heap(q, mut_child)) {
+            mut_child += 1
+        }
+        if !heap_before(q, r, q_heap(q, mut_child), row) { break }
+        heap_place(q, mut_slot, q_heap(q, mut_child))
+        mut_slot = mut_child
+    }
+    if mut_count > 0 { heap_place(q, mut_slot, row) }
+    q_set_heap_slot(q, top, SN_HEAP_CLOSED)
+    top
+}
+
+@export("chupa_blood_surface_query_begin")
+pub fn ffi_query_begin(q: u64, r: u64, sx: f32, sy: f32, sz: f32,
+                       gx: f32, gy: f32, gz: f32, obstacles: u64) -> u32 {
+    provide { std.Unsafe } {
+        query_begin_exec(q, r, sx, sy, sz, gx, gy, gz, obstacles)
+    }
+}
+
+pub fn query_begin_exec(q: u64, r: u64, sx: f32, sy: f32, sz: f32,
+                       gx: f32, gy: f32, gz: f32, obstacles: u64) -> u32  needs { std.Unsafe } {
+    write_u32_at(q, Q_STATUS, 0)
+    if read_u8_at(r, R_READY) == 0 { return 0 }
+    write_key(q + Q_KEY, key_at(r))
+    write_u64_at(q, Q_REVISION, read_u64_at(r, R_REVISION))
+    write_u64_at(q, Q_OBSTACLE_REVISION, obstacles)
+    write_u32_at(q, Q_START, SN_NONE)
+    write_u32_at(q, Q_GOAL, SN_NONE)
+    write_u32_at(q, Q_REJECTED_EDGES, 0)
+    write_u8_at(q, Q_START_REJECTED, 0)
+    write_u8_at(q, Q_GOAL_REJECTED, 0)
+    write_u8_at(q, Q_CHECK_GOAL_SEGMENT, 1)
+    let start_result = project_raw(r, pt(sx, sy, sz))
+    if start_result.0 != 3 {
+        let status = if start_result.0 == 0 { 0 } else { 5 }
+        write_u32_at(q, Q_STATUS, status)
+        return status
+    }
+    write_u32_at(q, Q_START, start_result.1)
+    write_point(q + Q_START_POINT, start_result.2)
+    let goal_result = project_raw(r, pt(gx, gy, gz))
+    if goal_result.0 != 3 {
+        let status = if goal_result.0 == 0 { 0 } else { 6 }
+        write_u32_at(q, Q_STATUS, status)
+        return status
+    }
+    write_u32_at(q, Q_GOAL, goal_result.1)
+    write_point(q + Q_GOAL_POINT, goal_result.2)
+    let start = read_u32_at(q, Q_START)
+    let goal = read_u32_at(q, Q_GOAL)
+    if comp_at(r, start) != comp_at(r, goal) {
+        write_u32_at(q, Q_STATUS, 9)
+        return 9
+    }
+    let count = poly_count(r)
+    let i: u32 = 0
+    while i < count {
+        q_set_previous(q, i, SN_NONE)
+        i += 1
+    }
+    q_set_previous(q, start, start)
+    q_set_via(q, start, SN_VIA_NONE)
+    q_set_cost(q, start, 0.0)
+    write_u32_at(q, Q_HEAP_COUNT, 0)
+    heap_push(q, r, start)
+    write_u32_at(q, Q_STATUS, 1)
+    1
+}
+
+fn query_clear_segment(clear_cb: u64, context: u64, jobs_mode: bool, jobs_cb: u64,
+                   jobs_context: u64, jobs_client: u32, jobs_token: u64,
+                   a: SnPoint, ap: u32, b: SnPoint, bp: u32) -> bool
+needs { SurfaceClearHost, SurfaceJobsClearHost } {
+if jobs_mode {
+    SurfaceJobsClearHost.clear(jobs_cb, jobs_context, jobs_client, jobs_token,
+        a.x, a.y, a.z, ap, b.x, b.y, b.z, bp)
+} else {
+    SurfaceClearHost.clear(clear_cb, context, a.x, a.y, a.z, ap, b.x, b.y, b.z, bp)
+}
+}
+
+fn relax(q: u64, r: u64, row: u32, edge: u32, from: SnPoint, n: u32,
+     portal: SnPoint, via: u32, via_edge: u32, via_portal: SnPoint,
+     clear_cb: u64, context: u64, jobs_mode: bool, jobs_cb: u64,
+     jobs_context: u64, jobs_client: u32, jobs_token: u64) -> (u32, u32)
+     needs { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } {
+let start = read_u32_at(q, Q_START)
+let goal = read_u32_at(q, Q_GOAL)
+let into_goal = n == goal
+let seen = q_previous(q, n) != SN_NONE
+let entry = if via == SN_NONE { portal } else { via_portal }
+let to = if into_goal { q_goal_point(q) } else { read_poly(r, n).center }
+if seen && q_heap_slot(q, n) == SN_HEAP_CLOSED { return (0, 0) }
+let length = q_cost(q, row) + distance(from, portal) + distance(portal, entry) +
+    distance(entry, to)
+if seen && length >= q_cost(q, n) { return (0, 0) }
+let candidates: u32 = 1
+if jobs_mode || clear_cb != 0 {
+    let first = !query_clear_segment(clear_cb, context, jobs_mode, jobs_cb,
+        jobs_context, jobs_client, jobs_token, from, row, portal, row)
+    let second = via != SN_NONE &&
+        !query_clear_segment(clear_cb, context, jobs_mode, jobs_cb,
+            jobs_context, jobs_client, jobs_token, portal, via, via_portal, via)
+    let check_goal = !into_goal ||
+        read_u8_at(q, Q_CHECK_GOAL_SEGMENT) != 0
+    let third = check_goal &&
+        !query_clear_segment(clear_cb, context, jobs_mode, jobs_cb,
+            jobs_context, jobs_client, jobs_token, entry, n, to, n)
+    if first || second || third {
+        write_u32_at(q, Q_REJECTED_EDGES, read_u32_at(q, Q_REJECTED_EDGES) + 1)
+        if into_goal { write_u8_at(q, Q_GOAL_REJECTED, 1) }
+        return (candidates, 0)
+    }
+}
+q_set_previous(q, n, row)
+q_set_prev_edge(q, n, edge.to_u8())
+q_set_cost(q, n, length)
+q_set_via(q, n, if via == SN_NONE { SN_VIA_NONE } else { via.to_u16() })
+q_set_via_edge(q, n, via_edge.to_u8())
+if seen { heap_up(q, r, q_heap_slot(q, n).to_u32()) } else { heap_push(q, r, n) }
+(candidates, 1)
+}
+
+fn expand(q: u64, r: u64, row: u32, clear_cb: u64, context: u64,
+      jobs_mode: bool, jobs_cb: u64, jobs_context: u64, jobs_client: u32,
+      jobs_token: u64) needs { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } {
+let p = read_poly(r, row)
+let start = read_u32_at(q, Q_START)
+let from = if row == start { q_start_point(q) } else { p.center }
+let mut_candidates: u32 = 0
+let mut_accepted: u32 = 0
+let e: u32 = 0
+while e < p.vertex_count.to_u32() {
+    let n = p.neighbors[e.to_u64()]
+    if n == SN_NONE { e += 1; continue }
+    let portal = midpoint(p.vertices[e.to_u64()],
+        p.vertices[((e + 1) % p.vertex_count.to_u32()).to_u64()])
+    if comp_at(r, n) != SN_NONE {
+        let result = relax(q, r, row, e, from, n, portal, SN_NONE, 0, portal,
+            clear_cb, context, jobs_mode, jobs_cb, jobs_context, jobs_client,
+            jobs_token)
+        mut_candidates += result.0
+        mut_accepted += result.1
+        e += 1
+        continue
+    }
+    let narrow = read_poly(r, n)
+    let in_edge: u32 = 0
+    let mut_in = 0xffffffff
+    let k: u32 = 0
+    while k < narrow.vertex_count.to_u32() {
+        if narrow.neighbors[k.to_u64()] == row {
+            mut_in = k
+            break
+        }
+        k += 1
+    }
+    if mut_in == 0xffffffff { e += 1; continue }
+    let out_edge: u32 = 0
+    while out_edge < narrow.vertex_count.to_u32() {
+        let m = narrow.neighbors[out_edge.to_u64()]
+        if m != SN_NONE && m != row && comp_at(r, m) != SN_NONE &&
+            crossing(r, n, mut_in, out_edge) {
+            let via_portal = midpoint(narrow.vertices[out_edge.to_u64()],
+                narrow.vertices[((out_edge + 1) % narrow.vertex_count.to_u32()).to_u64()])
+            let result = relax(q, r, row, e, from, m, portal, n, out_edge,
+                via_portal, clear_cb, context, jobs_mode, jobs_cb, jobs_context,
+                jobs_client, jobs_token)
+            mut_candidates += result.0
+            mut_accepted += result.1
+        }
+        out_edge += 1
+    }
+    e += 1
+}
+if row == start && mut_candidates > 0 && mut_accepted == 0 {
+    write_u8_at(q, Q_START_REJECTED, 1)
+}
+}
+
+pub fn query_step_exec(q: u64, r: u64, obstacles: u64, budget: u32,
+                       clear_cb: u64, context: u64, jobs_mode: bool, jobs_cb: u64,
+                       jobs_context: u64, jobs_client: u32, jobs_token: u64) -> u32
+    needs { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } {
+    if !query_current(q, r, obstacles) {
+        write_u32_at(q, Q_STATUS, 8)
+        return 8
+    }
+    let status = read_u32_at(q, Q_STATUS)
+    if status != 1 { return status }
+    let active_clear = jobs_mode || clear_cb != 0
+    if budget == 0 || budget > 256 ||
+        (read_u8_at(r, R_REQUIRES) != 0 && !active_clear) {
+        write_u32_at(q, Q_STATUS, 0)
+        return 0
+    }
+    let start = read_u32_at(q, Q_START)
+    let goal = read_u32_at(q, Q_GOAL)
+    if active_clear && start == goal &&
+        read_u8_at(q, Q_CHECK_GOAL_SEGMENT) != 0 &&
+        !query_clear_segment(clear_cb, context, jobs_mode, jobs_cb, jobs_context,
+            jobs_client, jobs_token, q_start_point(q), start, q_goal_point(q), goal) {
+        write_u8_at(q, Q_START_REJECTED, 1)
+        write_u8_at(q, Q_GOAL_REJECTED, 1)
+        write_u32_at(q, Q_STATUS, 4)
+        return 4
+    }
+    let work: u32 = 0
+    while work < budget && read_u32_at(q, Q_HEAP_COUNT) > 0 {
+        let row = heap_pop(q, r)
+        if row == goal {
+            write_u32_at(q, Q_STATUS, 3)
+            return 3
+        }
+        expand(q, r, row, clear_cb, context, jobs_mode, jobs_cb, jobs_context,
+            jobs_client, jobs_token)
+        work += 1
+    }
+    let final_status = if read_u32_at(q, Q_HEAP_COUNT) > 0 { 1 } else { 4 }
+    write_u32_at(q, Q_STATUS, final_status)
+    final_status
+}
+
+@export("chupa_blood_surface_query_step")
+pub fn ffi_query_step(q: u64, r: u64, obstacles: u64, budget: u32,
+                      clear_cb: u64, context: u64) -> u32 {
+    provide { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } {
+        query_step_exec(q, r, obstacles, budget, clear_cb, context, false, 0, 0, 0, 0)
+    }
+}
+
+fn append_route(mut route: [SnRoute], point: SnPoint, polygon: u32, step: u32) {
+    let count = route[0].count
+    route[0].points[count.to_u64()] = point
+    route[0].polygons[count.to_u64()] = polygon
+    route[0].corridor_index[count.to_u64()] = step.to_u16()
+    route[0].count = count + 1
+}
+
+@export("chupa_blood_surface_query_result")
+pub fn ffi_query_result(q: u64, r: u64, obstacles: u64, route_addr: u64) -> u32 {
+    provide { std.Unsafe } { query_result_exec(q, r, obstacles, route_addr) }
+}
+
+pub fn query_result_exec(q: u64, r: u64, obstacles: u64, route_addr: u64) -> u32  needs { std.Unsafe } {
+    write_u32_at(route_addr, 48, 0)
+    if !query_current(q, r, obstacles) { return 8 }
+    let status = read_u32_at(q, Q_STATUS)
+    if status != 3 { return status }
+    let start = read_u32_at(q, Q_START)
+    let goal = read_u32_at(q, Q_GOAL)
+    let chain: [u32; 512] = [0; 512]
+    let leave: [u8; 512] = [0; 512]
+    let mut_count: u32 = 0
+    let mut_row = goal
+    while mut_count < SN_ROUTE_POLYGONS_MAX {
+        chain[mut_count.to_u64()] = mut_row
+        mut_count += 1
+        if mut_row == start { break }
+        if q_via(q, mut_row) != SN_VIA_NONE {
+            if mut_count == SN_ROUTE_POLYGONS_MAX { return 7 }
+            leave[mut_count.to_u64()] = q_via_edge(q, mut_row)
+            chain[mut_count.to_u64()] = q_via(q, mut_row).to_u32()
+            mut_count += 1
+        }
+        if mut_count < SN_ROUTE_POLYGONS_MAX {
+            leave[mut_count.to_u64()] = q_prev_edge(q, mut_row)
+        }
+        mut_row = q_previous(q, mut_row)
+        if mut_row >= poly_count(r) { return 0 }
+    }
+    if chain[(mut_count - 1).to_u64()] != start { return 7 }
+    let mut_route: [SnRoute; 1] = [empty_route()]
+    mut_route[0].key = key_at(q + Q_KEY)
+    mut_route[0].revision = read_u64_at(q, Q_REVISION)
+    mut_route[0].obstacle_revision = read_u64_at(q, Q_OBSTACLE_REVISION)
+    mut_route[0].corridor_count = mut_count
+    let i: u32 = 0
+    while i < mut_count {
+        mut_route[0].corridor[i.to_u64()] =
+            chain[(mut_count - 1 - i).to_u64()]
+        i += 1
+    }
+    append_route(mut mut_route, q_start_point(q), start, 0)
+    let mut_i = mut_count
+    while mut_i > 0 {
+        let n = chain[(mut_i - 1).to_u64()]
+        let step = mut_count - mut_i
+        let p = read_poly(r, n)
+        if n != start && n != goal && comp_at(r, n) != SN_NONE {
+            append_route(mut mut_route, p.center, n, step)
+        }
+        if mut_i > 1 {
+            let e = leave[(mut_i - 1).to_u64()].to_u32()
+            let portal = midpoint(p.vertices[e.to_u64()],
+                p.vertices[((e + 1) % p.vertex_count.to_u32()).to_u64()])
+            append_route(mut mut_route, portal, n, step)
+        }
+        mut_i -= 1
+    }
+    append_route(mut mut_route, q_goal_point(q), goal, mut_count - 1)
+    std.ffi.MutPtr.from_raw<SnRoute>(route_addr).write_at(0, mut_route[0])
+    3
+}
+fn turn(a: SnPoint, b: SnPoint, c: SnPoint) -> f32 {
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+}
+fn same_point(a: SnPoint, b: SnPoint) -> bool {
+    distance_squared(a, b) < 0.000001
+}
+fn portal_ends(route: SnRoute, r: u64, step: u32) -> (bool, SnPoint, SnPoint)
+    needs { std.Unsafe } {
+    let p = read_poly(r, route.corridor[(step - 1).to_u64()])
+    let mut_e = 0xffffffff
+    let k: u32 = 0
+    while k < p.vertex_count.to_u32() {
+        if p.neighbors[k.to_u64()] == route.corridor[step.to_u64()] {
+            mut_e = k
+            break
+        }
+        k += 1
+    }
+    if mut_e == 0xffffffff { return (false, pt(0.0, 0.0, 0.0), pt(0.0, 0.0, 0.0)) }
+    let a = p.vertices[mut_e.to_u64()]
+    let b = p.vertices[((mut_e + 1) % p.vertex_count.to_u32()).to_u64()]
+    let from = if step == 1 { route.points[0] } else { p.center }
+    let length = std.f32.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y))
+    let mut_t = if length > 0.0 { agent_of(r).radius / length } else { 0.5 }
+    if mut_t > 0.5 { mut_t = 0.5 }
+    let left = if turn(from, midpoint(a, b), a) >= 0.0 { a } else { b }
+    let right = if turn(from, midpoint(a, b), a) >= 0.0 { b } else { a }
+    let mut_left = left
+    let mut_right = right
+    mut_left.x = left.x + (right.x - left.x) * mut_t
+    mut_left.y = left.y + (right.y - left.y) * mut_t
+    mut_left.z = left.z + (right.z - left.z) * mut_t
+    mut_right.x = right.x + (left.x - right.x) * mut_t
+    mut_right.y = right.y + (left.y - right.y) * mut_t
+    mut_right.z = right.z + (left.z - right.z) * mut_t
+    (true, mut_left, mut_right)
+}
+fn route_matches(route: SnRoute, r: u64, obstacles: u64) -> bool needs { std.Unsafe } {
+    read_u8_at(r, R_READY) != 0 && same_key(route.key, key_at(r)) &&
+        route.revision == read_u64_at(r, R_REVISION) &&
+        route.obstacle_revision == obstacles
+}
+fn valid_route(route: SnRoute, r: u64) -> bool needs { std.Unsafe } {
+    if !route_matches(route, r, route.obstacle_revision) || route.count < 2 ||
+        route.count > SN_WAYPOINTS_MAX || route.corridor_count == 0 ||
+        route.corridor_count > SN_ROUTE_POLYGONS_MAX {
+        return false
+    }
+    let i: u32 = 0
+    while i < route.corridor_count {
+        if route.corridor[i.to_u64()] >= poly_count(r) { return false }
+        i += 1
+    }
+    i = 0
+    while i < route.count {
+        if !finite_point(route.points[i.to_u64()]) ||
+            route.corridor_index[i.to_u64()].to_u32() >= route.corridor_count ||
+            route.polygons[i.to_u64()] !=
+                route.corridor[route.corridor_index[i.to_u64()].to_u64()] ||
+            (i != 0 && route.corridor_index[i.to_u64()] <
+                route.corridor_index[(i - 1).to_u64()]) {
+            return false
+        }
+        i += 1
+    }
+    route.corridor_index[0] == 0 &&
+        route.corridor_index[(route.count - 1).to_u64()] ==
+            (route.corridor_count - 1).to_u16()
+}
+fn funnel_portals(route: SnRoute, r: u64, mut left: [SnPoint; 512],
+                  mut right: [SnPoint; 512]) -> bool needs { std.Unsafe } {
+    let i: u32 = 1
+    while i < route.corridor_count {
+        let ends = portal_ends(route, r, i)
+        if !ends.0 { return false }
+        left[i.to_u64()] = ends.1
+        right[i.to_u64()] = ends.2
+        i += 1
+    }
+    true
+}
+fn funnel(route: SnRoute, r: u64, first: u32, last: u32, start: SnPoint,
+          goal: SnPoint, mut work: [u32; 1], work_max: u32, left: [SnPoint; 512],
+          right: [SnPoint; 512], mut out: [SnRoute]) -> bool {
+    let apex_start = start
+    let mut_apex = apex_start
+    let mut_left = start
+    let mut_right = start
+    let mut_apex_step = first
+    let mut_left_step = first
+    let mut_right_step = first
+    let base = out[0].count
+    let mut_work = work[0]
+    let mut_i = first + 1
+    while mut_i <= last + 1 {
+        if mut_work >= work_max { return false }
+        mut_work += 1
+        work[0] = mut_work
+        let mut_l = goal
+        let mut_q = goal
+        if mut_i <= last {
+            mut_l = left[mut_i.to_u64()]
+            mut_q = right[mut_i.to_u64()]
+        }
+        if turn(mut_apex, mut_right, mut_q) >= 0.0 {
+            if same_point(mut_apex, mut_right) ||
+                turn(mut_apex, mut_left, mut_q) < 0.0 {
+                mut_right = mut_q
+                mut_right_step = mut_i
+            } else {
+                if out[0].count >= SN_WAYPOINTS_MAX - 1 { return false }
+                let step = if mut_left_step <= last { mut_left_step } else { last }
+                append_route(mut out, mut_left, route.corridor[step.to_u64()], step)
+                mut_apex = mut_left
+                mut_right = mut_left
+                mut_apex_step = mut_left_step
+                mut_right_step = mut_left_step
+                mut_i = mut_apex_step + 1
+                continue
+            }
+        }
+        if turn(mut_apex, mut_left, mut_l) <= 0.0 {
+            if same_point(mut_apex, mut_left) ||
+                turn(mut_apex, mut_right, mut_l) > 0.0 {
+                mut_left = mut_l
+                mut_left_step = mut_i
+            } else {
+                if out[0].count >= SN_WAYPOINTS_MAX - 1 { return false }
+                let step = if mut_right_step <= last { mut_right_step } else { last }
+                append_route(mut out, mut_right, route.corridor[step.to_u64()], step)
+                mut_apex = mut_right
+                mut_left = mut_right
+                mut_apex_step = mut_right_step
+                mut_left_step = mut_right_step
+                mut_i = mut_apex_step + 1
+                continue
+            }
+        }
+        mut_i += 1
+    }
+    work[0] = mut_work
+    if out[0].count > base &&
+        same_point(out[0].points[(out[0].count - 1).to_u64()], goal) {
+        out[0].count -= 1
+    }
+    if out[0].count >= SN_WAYPOINTS_MAX { return false }
+    append_route(mut out, goal, route.corridor[last.to_u64()], last)
+    true
+}
+fn shortcut_portal(route: SnRoute, r: u64, step: u32, from: SnPoint, to: SnPoint,
+                   mut progress: [f32; 1], mut crossing_point: [SnPoint; 1]) -> bool
+                   needs { std.Unsafe } {
+    let p = read_poly(r, route.corridor[(step - 1).to_u64()])
+    let mut_e = 0xffffffff
+    let k: u32 = 0
+    while k < p.vertex_count.to_u32() {
+        if p.neighbors[k.to_u64()] == route.corridor[step.to_u64()] {
+            mut_e = k
+            break
+        }
+        k += 1
+    }
+    if mut_e == 0xffffffff { return false }
+    let a = p.vertices[mut_e.to_u64()]
+    let b = p.vertices[((mut_e + 1) % p.vertex_count.to_u32()).to_u64()]
+    let dx = to.x - from.x
+    let dy = to.y - from.y
+    let ex = b.x - a.x
+    let ey = b.y - a.y
+    let denominator = dx * ey - dy * ex
+    if std.f32.abs(denominator) < 0.000001 { return false }
+    let mut_t = ((a.x - from.x) * ey - (a.y - from.y) * ex) / denominator
+    let u = ((a.x - from.x) * dy - (a.y - from.y) * dx) / denominator
+    if mut_t < progress[0] - 0.0001 || mut_t > 1.0001 || u < -0.0001 || u > 1.0001 {
+        return false
+    }
+    if mut_t < progress[0] { mut_t = progress[0] }
+    if mut_t > 1.0 { mut_t = 1.0 }
+    progress[0] = mut_t
+    let mut_q = pt(from.x + dx * mut_t, from.y + dy * mut_t, 0.0)
+    mut_q.z = plane_z(p, mut_q)
+    crossing_point[0] = mut_q
+    true
+}
+fn checked_segment_clear(clear_cb: u64, context: u64, jobs_mode: bool, jobs_cb: u64,
+                         jobs_context: u64, jobs_client: u32, jobs_token: u64,
+                         a: SnPoint, ap: u32, b: SnPoint, bp: u32) -> bool
+    needs { SurfaceClearHost, SurfaceJobsClearHost } {
+    if jobs_mode {
+        SurfaceJobsClearHost.clear(jobs_cb, jobs_context, jobs_client, jobs_token,
+            a.x, a.y, a.z, ap, b.x, b.y, b.z, bp)
+    } else {
+        SurfaceClearHost.clear(clear_cb, context, a.x, a.y, a.z, ap, b.x, b.y, b.z, bp)
+    }
+}
+fn segment_clear(route: SnRoute, r: u64, from: SnPoint, first: u32, to: SnPoint,
+                 last: u32, clear_cb: u64, context: u64, jobs_mode: bool, jobs_cb: u64,
+                 jobs_context: u64, jobs_client: u32, jobs_token: u64,
+                 mut checks: [u32; 1], mut fail_step: [u32; 1]) -> bool
+    needs { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } {
+    let mut_a_start = from
+    let mut_a = mut_a_start
+    let progress: [f32; 1] = [0.0]
+    let crossing: [SnPoint; 1] = [pt(0.0, 0.0, 0.0)]
+    let mut_step = first
+    while mut_step <= last {
+        let polygon = route.corridor[mut_step.to_u64()]
+        let p = read_poly(r, polygon)
+        fail_step[0] = mut_step
+        let mut_b = to
+        if mut_step < last {
+            if !shortcut_portal(route, r, mut_step + 1, from, to, mut progress, mut crossing) {
+                return false
+            }
+            mut_b = crossing[0]
+        }
+        mut_a.z = plane_z(p, mut_a)
+        mut_b.z = plane_z(p, mut_b)
+        if comp_at(r, polygon) == SN_NONE && !narrow_clear(r, polygon, mut_a, mut_b) {
+            return false
+        }
+        if !same_point(mut_a, mut_b) {
+            if checks[0] >= SN_STRAIGHTEN_CHECKS_MAX { return false }
+            checks[0] += 1
+            if !checked_segment_clear(clear_cb, context, jobs_mode, jobs_cb,
+                jobs_context, jobs_client, jobs_token, mut_a, polygon, mut_b, polygon) {
+                return false
+            }
+        }
+        mut_a = mut_b
+        mut_step += 1
+    }
+    let _ = mut_a_start
+    true
+}
+fn span_clear(route: SnRoute, r: u64, from: u32, clear_cb: u64, context: u64,
+              jobs_mode: bool, jobs_cb: u64, jobs_context: u64, jobs_client: u32,
+              jobs_token: u64, mut checks: [u32; 1], mut fail_step: [u32; 1],
+              out: SnRoute) -> bool
+    needs { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } {
+    let i = from + 1
+    let mut_i = i
+    while mut_i < out.count {
+        if !segment_clear(route, r, out.points[(mut_i - 1).to_u64()],
+            out.corridor_index[(mut_i - 1).to_u64()].to_u32(),
+            out.points[mut_i.to_u64()],
+            out.corridor_index[mut_i.to_u64()].to_u32(),
+            clear_cb, context, jobs_mode, jobs_cb, jobs_context, jobs_client,
+            jobs_token, mut checks, mut fail_step) {
+            return false
+        }
+        mut_i += 1
+    }
+    true
+}
+fn center_point(route: SnRoute, r: u64, j: u32) -> bool needs { std.Unsafe } {
+    if j == 0 || j + 1 >= route.count { return false }
+    let c = read_poly(r, route.polygons[j.to_u64()]).center
+    let p = route.points[j.to_u64()]
+    p.x == c.x && p.y == c.y && p.z == c.z
+}
+fn span_pin(route: SnRoute, r: u64, p: u32, q: u32, fail_step: u32) -> u32
+    needs { std.Unsafe } {
+    let mut_best = SN_NONE
+    let mut_gap = 0xffffffff
+    let mut_j = p + 1
+    while mut_j < q {
+        let step = route.corridor_index[mut_j.to_u64()].to_u32()
+        let gap = if step > fail_step { step - fail_step } else { fail_step - step }
+        if gap < mut_gap && center_point(route, r, mut_j) {
+            mut_best = mut_j
+            mut_gap = gap
+        }
+        mut_j += 1
+    }
+    mut_best
+}
+fn straighten_begin(route: SnRoute, mut out: [SnRoute]) {
+    out[0] = route
+    out[0].count = 0
+    append_route(mut out, route.points[0], route.corridor[0], 0)
+}
+
+pub fn route_straighten_exec(route_addr: u64, r: u64) needs { std.Unsafe } {
+    let route = std.ffi.Ptr.from_raw<SnRoute>(route_addr).read_at(0)
+    if !valid_route(route, r) || route.corridor_count < 2 { return }
+    let left: [SnPoint; 512] = [pt(0.0, 0.0, 0.0); 512]
+    let right: [SnPoint; 512] = [pt(0.0, 0.0, 0.0); 512]
+    if !funnel_portals(route, r, mut left, mut right) { return }
+    let out: [SnRoute; 1] = [empty_route()]
+    straighten_begin(route, mut out)
+    let work: [u32; 1] = [0]
+    if !funnel(route, r, 0, route.corridor_count - 1, route.points[0],
+        route.points[(route.count - 1).to_u64()], mut work, 1048576, left, right, mut out) {
+        return
+    }
+    std.ffi.MutPtr.from_raw<SnRoute>(route_addr).write_at(0, out[0])
+}
+
+@export("chupa_blood_surface_route_straighten")
+pub fn ffi_route_straighten(route_addr: u64, r: u64) {
+    provide { std.Unsafe } { route_straighten_exec(route_addr, r) }
+}
+
+pub fn route_straighten_checked_exec(route_addr: u64, r: u64, clear_cb: u64,
+    context: u64, jobs_mode: bool, jobs_cb: u64, jobs_context: u64,
+    jobs_client: u32, jobs_token: u64) -> bool
+    needs { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } {
+    if !jobs_mode && clear_cb == 0 { return false }
+    let route = std.ffi.Ptr.from_raw<SnRoute>(route_addr).read_at(0)
+    if !valid_route(route, r) { return false }
+    let left: [SnPoint; 512] = [pt(0.0, 0.0, 0.0); 512]
+    let right: [SnPoint; 512] = [pt(0.0, 0.0, 0.0); 512]
+    if !funnel_portals(route, r, mut left, mut right) { return false }
+    let out: [SnRoute; 1] = [empty_route()]
+    straighten_begin(route, mut out)
+    let span_from: [u32; 32] = [0; 32]
+    let span_to: [u32; 32] = [0; 32]
+    span_from[0] = 0
+    span_to[0] = route.count - 1
+    let checks: [u32; 1] = [0]
+    let work: [u32; 1] = [0]
+    let fail_step: [u32; 1] = [0]
+    let mut_depth: u32 = 1
+    let mut_pops: u32 = 0
+    while mut_depth > 0 {
+        mut_pops += 1
+        mut_depth -= 1
+        let p = span_from[mut_depth.to_u64()]
+        let q = span_to[mut_depth.to_u64()]
+        let base = out[0].count
+        if q > p + 1 && checks[0] < SN_STRAIGHTEN_CHECKS_MAX && work[0] < 8192 {
+            fail_step[0] = (route.corridor_index[p.to_u64()].to_u32() +
+                route.corridor_index[q.to_u64()].to_u32()) / 2
+            let funnel_ok = funnel(route, r, route.corridor_index[p.to_u64()].to_u32(),
+                route.corridor_index[q.to_u64()].to_u32(), route.points[p.to_u64()],
+                route.points[q.to_u64()], mut work, 8192, left, right, mut out)
+            if funnel_ok && span_clear(route, r, base - 1, clear_cb, context,
+                jobs_mode, jobs_cb, jobs_context, jobs_client, jobs_token,
+                mut checks, mut fail_step, out[0]) {
+                continue
+            }
+            out[0].count = base
+            let pin = span_pin(route, r, p, q, fail_step[0])
+            if pin != SN_NONE && checks[0] < SN_STRAIGHTEN_CHECKS_MAX &&
+                work[0] < 8192 && mut_depth + 2 <= 32 {
+                span_from[mut_depth.to_u64()] = pin
+                span_to[mut_depth.to_u64()] = q
+                mut_depth += 1
+                span_from[mut_depth.to_u64()] = p
+                span_to[mut_depth.to_u64()] = pin
+                mut_depth += 1
+                continue
+            }
+        }
+        let mut_j = p + 1
+        while mut_j <= q {
+            append_route(mut out, route.points[mut_j.to_u64()],
+                route.polygons[mut_j.to_u64()],
+                route.corridor_index[mut_j.to_u64()].to_u32())
+            mut_j += 1
+        }
+    }
+    std.ffi.MutPtr.from_raw<SnRoute>(route_addr).write_at(0, out[0])
+    true
+}
+
+@export("chupa_blood_surface_route_straighten_checked")
+pub fn ffi_route_straighten_checked(route_addr: u64, r: u64,
+                                    clear_cb: u64, context: u64) -> bool {
+    provide { SurfaceClearHost, SurfaceJobsClearHost, std.Unsafe } {
+        route_straighten_checked_exec(route_addr, r, clear_cb, context, false, 0, 0, 0, 0)
+    }
+}
+
+pub fn route_current_exec(route_addr: u64, r: u64, obstacles: u64) -> bool
+    needs { std.Unsafe } {
+    let route = std.ffi.Ptr.from_raw<SnRoute>(route_addr).read_at(0)
+    route.count > 0 && route_matches(route, r, obstacles)
+}
+
+@export("chupa_blood_surface_route_current")
+pub fn ffi_route_current(route_addr: u64, r: u64, obstacles: u64) -> bool {
+    provide { std.Unsafe } { route_current_exec(route_addr, r, obstacles) }
+}
+
+@export("chupa_blood_surface_jump_candidate")
+pub fn ffi_jump_candidate(sx: f32, sy: f32, sz: f32, gx: f32, gy: f32, gz: f32,
+                          vx: f32, vy: f32, impulse: f32, gravity: f32,
+                          tolerance: f32, arc_addr: u64) -> bool {
+    provide { std.Unsafe } { jump_candidate(sx, sy, sz, gx, gy, gz, vx, vy, impulse, gravity, tolerance, arc_addr) }
+}
+
+pub fn jump_candidate(sx: f32, sy: f32, sz: f32, gx: f32, gy: f32, gz: f32,
+                          vx: f32, vy: f32, impulse: f32, gravity: f32,
+                          tolerance: f32, arc_addr: u64) -> bool needs { std.Unsafe } {
+    let start = pt(sx, sy, sz)
+            let goal = pt(gx, gy, gz)
+            write_u32_at(arc_addr, 0, 0)
+            if !finite_point(start) || !finite_point(goal) || !std.f32.is_finite(vx) ||
+                !std.f32.is_finite(vy) || !std.f32.is_finite(impulse) ||
+                !std.f32.is_finite(gravity) || !std.f32.is_finite(tolerance) ||
+                std.f32.abs(vx) > 1.0 || std.f32.abs(vy) > 1.0 || impulse <= 0.0 ||
+                impulse > 1.0 || gravity <= 0.0 || gravity > impulse || tolerance <= 0.0 ||
+                tolerance > 0.5 {
+                return false
+            }
+            let mut_point = start
+            write_point(arc_addr + 4, mut_point)
+            let mut_vertical = impulse
+            let mut_tick: u32 = 1
+            while mut_tick <= SN_JUMP_TICKS_MAX {
+                mut_vertical -= gravity
+                mut_point.x += vx
+                mut_point.y += vy
+                mut_point.z += mut_vertical
+                write_point(arc_addr + 4 + mut_tick.to_u64() * 12, mut_point)
+                let dx = mut_point.x - goal.x
+                let dy = mut_point.y - goal.y
+                if mut_vertical < 0.0 &&
+                    std.f32.abs(mut_point.z - goal.z) < tolerance &&
+                    dx * dx + dy * dy < tolerance * tolerance {
+                    write_u32_at(arc_addr, 0, mut_tick)
+                    return true
+                }
+                if mut_vertical < 0.0 && mut_point.z < goal.z - tolerance {
+                    return false
+                }
+                mut_tick += 1
+            }
+            false
+}

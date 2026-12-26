@@ -86,9 +86,9 @@ static const unsigned int crc_table[256] =
 	0xb40bbe37u, 0xc30c8ea1u, 0x5a05df1bu, 0x2d02ef8du,
 };
 
-unsigned int ce_map_crc32(unsigned int crc, const unsigned char *data, unsigned long length)
+unsigned int ce_map_crc32(unsigned int crc, const unsigned char *data, uint32_t length)
 {
-	unsigned long index;
+	uint32_t index;
 
 	crc = ~crc;
 	for (index = 0; index < length; index++)
@@ -100,17 +100,17 @@ struct map
 {
 	ce_map_read_function read;
 	void *context;
-	unsigned long size;
+	uint32_t size;
 };
 
-static int read_at(const struct map *map, unsigned long offset, void *out, unsigned long length)
+static int read_at(const struct map *map, uint32_t offset, void *out, uint32_t length)
 {
 	if (offset > map->size || length > map->size - offset)
 		return 0;
 	return map->read(map->context, offset, out, length);
 }
 
-static int read_u32(const struct map *map, unsigned long offset, unsigned int *value)
+static int read_u32(const struct map *map, uint32_t offset, unsigned int *value)
 {
 	unsigned char bytes[4];
 
@@ -124,8 +124,8 @@ static int read_u32(const struct map *map, unsigned long offset, unsigned int *v
 /* the CRC continued over a part of the file; *budget the bytes still
 allowed (all the parts together no more than the file: a map whose list
 names one part many times is none) */
-static int crc_range(const struct map *map, unsigned long offset, unsigned long length, unsigned int *crc,
-	unsigned long *budget)
+static int crc_range(const struct map *map, uint32_t offset, uint32_t length, unsigned int *crc,
+	uint32_t *budget)
 {
 	unsigned char chunk[CHUNK];
 
@@ -134,7 +134,7 @@ static int crc_range(const struct map *map, unsigned long offset, unsigned long 
 	*budget -= length;
 	while (length)
 	{
-		unsigned long step = length < CHUNK ? length : CHUNK;
+		uint32_t step = length < CHUNK ? length : CHUNK;
 
 		if (!map->read(map->context, offset, chunk, step))
 			return 0;
@@ -146,17 +146,17 @@ static int crc_range(const struct map *map, unsigned long offset, unsigned long 
 }
 
 /* an address in the tag data as an offset in the file */
-static int tag_offset(unsigned int address, unsigned int tag_data, unsigned int tag_data_size, unsigned long length,
-	unsigned long *offset)
+static int tag_offset(unsigned int address, unsigned int tag_data, unsigned int tag_data_size, uint32_t length,
+	uint32_t *offset)
 {
-	unsigned long inside;
+	uint32_t inside;
 
 	if (address < TAG_DATA_ADDRESS)
 		return 0;
-	inside = (unsigned long)(address - TAG_DATA_ADDRESS);
+	inside = (uint32_t)(address - TAG_DATA_ADDRESS);
 	if (inside > tag_data_size || length > tag_data_size - inside)
 		return 0;
-	*offset = (unsigned long)tag_data + inside;
+	*offset = (uint32_t)tag_data + inside;
 	return 1;
 }
 
@@ -164,13 +164,13 @@ static int computed(const struct map *map, unsigned int *checksum)
 {
 	unsigned int tag_data, tag_data_size, tag_array, scenario_id, tag_count, model_offset, model_size;
 	unsigned int bsp_count, bsp_address, crc = 0;
-	unsigned long budget = map->size;
-	unsigned long array_offset, scenario_offset = 0, list_offset = 0;
+	uint32_t budget = map->size;
+	uint32_t array_offset, scenario_offset = 0, list_offset = 0;
 	unsigned int index;
 	int found = 0;
 
 	if (!read_u32(map, 16, &tag_data) || !read_u32(map, 20, &tag_data_size) ||
-		(unsigned long)tag_data > map->size || (unsigned long)tag_data_size > map->size - tag_data || tag_data_size < 40)
+		(uint32_t)tag_data > map->size || (uint32_t)tag_data_size > map->size - tag_data || tag_data_size < 40)
 	{
 		return 0;
 	}
@@ -181,7 +181,7 @@ static int computed(const struct map *map, unsigned int *checksum)
 		return 0;
 	}
 	if (tag_count == 0 || tag_count > MOST_TAGS ||
-		!tag_offset(tag_array, tag_data, tag_data_size, (unsigned long)tag_count * TAG_SIZE, &array_offset))
+		!tag_offset(tag_array, tag_data, tag_data_size, (uint32_t)tag_count * TAG_SIZE, &array_offset))
 	{
 		return 0;
 	}
@@ -189,11 +189,11 @@ static int computed(const struct map *map, unsigned int *checksum)
 	{
 		unsigned int id, address;
 
-		if (!read_u32(map, array_offset + (unsigned long)index * TAG_SIZE + 12, &id))
+		if (!read_u32(map, array_offset + (uint32_t)index * TAG_SIZE + 12, &id))
 			return 0;
 		if (id != scenario_id)
 			continue;
-		if (!read_u32(map, array_offset + (unsigned long)index * TAG_SIZE + 20, &address) ||
+		if (!read_u32(map, array_offset + (uint32_t)index * TAG_SIZE + 20, &address) ||
 			!tag_offset(address, tag_data, tag_data_size, SCENARIO_BSPS + 12, &scenario_offset))
 		{
 			return 0;
@@ -205,14 +205,14 @@ static int computed(const struct map *map, unsigned int *checksum)
 	{
 		return 0;
 	}
-	if (bsp_count && !tag_offset(bsp_address, tag_data, tag_data_size, (unsigned long)bsp_count * BSP_SIZE, &list_offset))
+	if (bsp_count && !tag_offset(bsp_address, tag_data, tag_data_size, (uint32_t)bsp_count * BSP_SIZE, &list_offset))
 		return 0;
 	for (index = 0; index < bsp_count; index++)
 	{
 		unsigned int start, size;
 
-		if (!read_u32(map, list_offset + (unsigned long)index * BSP_SIZE, &start) ||
-			!read_u32(map, list_offset + (unsigned long)index * BSP_SIZE + 4, &size) ||
+		if (!read_u32(map, list_offset + (uint32_t)index * BSP_SIZE, &start) ||
+			!read_u32(map, list_offset + (uint32_t)index * BSP_SIZE + 4, &size) ||
 			!crc_range(map, start, size, &crc, &budget))
 		{
 			return 0;
@@ -225,7 +225,7 @@ static int computed(const struct map *map, unsigned int *checksum)
 	return 1;
 }
 
-int ce_map_checksum(ce_map_read_function read, void *context, unsigned long size, unsigned int *checksum)
+int ce_map_checksum(ce_map_read_function read, void *context, uint32_t size, unsigned int *checksum)
 {
 	struct map map;
 	unsigned char head[8];
@@ -251,10 +251,10 @@ int ce_map_checksum(ce_map_read_function read, void *context, unsigned long size
 struct memory
 {
 	const unsigned char *data;
-	unsigned long size;
+	uint32_t size;
 };
 
-static int memory_read(void *context, unsigned long offset, void *out, unsigned long length)
+static int memory_read(void *context, uint32_t offset, void *out, uint32_t length)
 {
 	const struct memory *memory = context;
 
@@ -264,7 +264,7 @@ static int memory_read(void *context, unsigned long offset, void *out, unsigned 
 	return 1;
 }
 
-int ce_map_checksum_memory(const unsigned char *data, unsigned long size, unsigned int *checksum)
+int ce_map_checksum_memory(const unsigned char *data, uint32_t size, unsigned int *checksum)
 {
 	struct memory memory;
 
@@ -273,11 +273,11 @@ int ce_map_checksum_memory(const unsigned char *data, unsigned long size, unsign
 	return ce_map_checksum(memory_read, &memory, size, checksum);
 }
 
-static int file_read(void *context, unsigned long offset, void *out, unsigned long length)
+static int file_read(void *context, uint32_t offset, void *out, uint32_t length)
 {
 	FILE *file = context;
 
-	if (offset > 0x7fffffffUL || fseek(file, (long)offset, SEEK_SET))
+	if (offset > 0x7fffffffUL || fseek(file, (int32_t)offset, SEEK_SET))
 		return 0;
 	return fread(out, 1, length, file) == length;
 }
@@ -285,7 +285,7 @@ static int file_read(void *context, unsigned long offset, void *out, unsigned lo
 int ce_map_checksum_file(const char *path, unsigned int *checksum)
 {
 	FILE *file = fopen(path, "rb");
-	long size;
+	int32_t size;
 	int kind;
 
 	*checksum = 0;
@@ -296,7 +296,7 @@ int ce_map_checksum_file(const char *path, unsigned int *checksum)
 		fclose(file);
 		return CE_MAP_CHECKSUM_NONE;
 	}
-	kind = ce_map_checksum(file_read, file, (unsigned long)size, checksum);
+	kind = ce_map_checksum(file_read, file, (uint32_t)size, checksum);
 	fclose(file);
 	return kind;
 }

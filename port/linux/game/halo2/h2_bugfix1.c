@@ -49,7 +49,7 @@ campaign, the player's colours in multiplayer). The unit's colours (its armour's
 h2_biped.c / h2_player_models.c) are used for the whole model; the weapons' own first-person shaders are not change
 colour ones except the Sentinel beam's (sentinel_gun_two) - inferred that it takes the holder's too (no picture).
 HALO_H2_FP_ARMS_COLOUR=0: the weapon's, as before */
-long halo2_first_person_colour_object(long weapon_index, long unit_index)
+int32_t halo2_first_person_colour_object(int32_t weapon_index, int32_t unit_index)
 {
 	static int on = -1;
 	struct weapon_datum *weapon;
@@ -257,9 +257,9 @@ void halo2_plasma_chicago_program_set(unsigned short extra_flags, struct tag_blo
 		/* (the offsets' scroll, time in updates) */
 		static float const t_steps[14] = { 0.58f, 0.32f, 0.07f, 0.05f, 0.76f, 0.22f, 0.98f, 0.85f, 0.86f, 1.00f, 0.42f, 0.03f, 0.00f, 0.81f };
 		double updates = (double)time * 30.0;
-		long update = (long)floor(updates);
+		int32_t update = (int32_t)floor(updates);
 		float t = t_steps[(update / 3) % 14], seconds = (float)time;
-		unsigned long hash = (unsigned long)update * 2654435761UL;
+		uint32_t hash = (uint32_t)update * 2654435761UL;
 		float mask_uniforms[4][4];
 
 		memset(mask_uniforms, 0, sizeof(mask_uniforms));
@@ -461,12 +461,12 @@ boolean halo2_glass_pass_set(void const *glass, float fade)
 }
 
 /* its illumination map's bitmap tag (NONE: the device's default map; its colour is black then) */
-long halo2_glass_pass_illumination_map(void const *glass)
+int32_t halo2_glass_pass_illumination_map(void const *glass)
 {
 	int index;
 
 	memcpy(&index, (unsigned char const *)glass + GLASS_ILLUMINATION_MAP, sizeof(index));
-	return (long)index;
+	return (int32_t)index;
 }
 
 /* whether the pass draws one side only - default_transparent_one_sided: one_alpha_env, one_alpha_env_illum and the
@@ -497,7 +497,7 @@ void halo2_glass_pass_clear(void)
 
 /* (the engine's own glass passes, a device with no programs of its own) the diffuse pass's detail map: none for
 Halo 2's glass - that slot keeps its specular map, which is the reflection's alone */
-long halo2_glass_detail_map(void const *glass, long detail_map)
+int32_t halo2_glass_detail_map(void const *glass, int32_t detail_map)
 {
 	return h2bf_glass_marked(glass) ? NONE : detail_map;
 }
@@ -535,7 +535,7 @@ int h2_bugfix1_pad_look_used(int x, int y)
 #include "game/game_engine.h"
 
 /* (h2_engine_stubs.c game_engine_time_left_seconds) the running game's time limit in minutes, 0 none */
-long h2_bugfix1_time_limit_minutes(void)
+int32_t h2_bugfix1_time_limit_minutes(void)
 {
 	if (!game_engine)
 		return 0;
@@ -544,7 +544,7 @@ long h2_bugfix1_time_limit_minutes(void)
 	if (getenv("HALO_H2_TEST_TIME_LIMIT") && atol(getenv("HALO_H2_TEST_TIME_LIMIT")) > 0)
 		return atol(getenv("HALO_H2_TEST_TIME_LIMIT"));
 #endif
-	return (long)game_variant_options_get()->time_limit;
+	return (int32_t)game_variant_options_get()->time_limit;
 }
 
 /* ---------- FP_VIEW: the first-person view's field of view and view pitch */
@@ -619,7 +619,7 @@ void h2_first_person_view(short local_player_index, boolean first_person, boolea
 	}
 	if (getenv("HALO_H2_FP_VIEW_LOG"))
 	{
-		static long logged;
+		static int32_t logged;
 
 		if (logged++ < 10)
 			platform_log("h2 fp view: player %d aspect %.3f vertical %.2f deg (across %.2f), camera %.2f deg over the aim",
@@ -652,12 +652,12 @@ float halo2_first_person_view_pitch(short local_player_index)
 world's: 1.123 times the size, by the battle rifle, sniper rifle and shotgun of an Xbox at 640x480 (points matched on
 each within 2 pixels). This engine has one view for both, so the pose is drawn in along the camera's forward by as much:
 the same picture, the muzzle and its effects with it. A Halo 3 level's is left as it is */
-void h2_first_person_weapon_view(struct real_matrix4x3 *matrices, long count)
+void h2_first_person_weapon_view(struct real_matrix4x3 *matrices, int32_t count)
 {
 	static real const narrower = 1.123f;
 	real_vector3d const *forward = &render.camera.forward;
 	real back;
-	long n;
+	int32_t n;
 	short k;
 
 	if (!h2_rules_level_fast() || halo3_mode_active())
@@ -700,8 +700,8 @@ measured: on 04a one skip a load (the opening's first part); the drop then plays
 known (inferred, not yet confirmed). HALO_H2_SKIP_04A_ONCE=0: every skip window answers, as before */
 boolean h2_bugfix1_cinematic_skip_allowed(void)
 {
-	extern unsigned long halo_map_generation;
-	static unsigned long generation = (unsigned long)-1;
+	extern uint32_t halo_map_generation;
+	static uint32_t generation = (uint32_t)-1;
 	static int skips;
 	static int on = -1;
 	char const *name;

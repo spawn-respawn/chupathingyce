@@ -75,7 +75,7 @@ struct entry
 	int width, height, serial;
 	/* the download failed (not a 404): when, to ask again after a while */
 	time_t failed_time;
-	unsigned long used;
+	uint32_t used;
 };
 
 static pthread_mutex_t art_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -84,7 +84,7 @@ static struct
 	struct entry entries[KEPT];
 	int busy;
 	int next_serial;
-	unsigned long uses;
+	uint32_t uses;
 } art;
 
 int map_art_site_path(int xbox_set, const char *file, char *path, int size)

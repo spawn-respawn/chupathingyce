@@ -75,7 +75,7 @@ a pad held as a player would hold it.
 
 void platform_log(char const *format, ...);
 void test_input_hold_pad(float lx, float ly, float rx, float ry, int trigger, int reads);
-void h2_range_inject(char const *command, long delay);
+void h2_range_inject(char const *command, int32_t delay);
 struct player_control *player_control_get(short local_player_index);
 
 enum { PROBE_MAXIMUM_LINES = 512 };
@@ -83,24 +83,24 @@ enum { PROBE_MAXIMUM_LINES = 512 };
 static struct
 {
 	int loaded;                 /* 0 not read, 1 read, -1 none */
-	long start;                 /* the tick TICK 0 is (NONE: not yet) */
-	unsigned long generation;
+	int32_t start;                 /* the tick TICK 0 is (NONE: not yet) */
+	uint32_t generation;
 	int line_count, next;
-	long tick[PROBE_MAXIMUM_LINES];
+	int32_t tick[PROBE_MAXIMUM_LINES];
 	char text[PROBE_MAXIMUM_LINES][160];
-	long trace_until;
-	long hold_until;
+	int32_t trace_until;
+	int32_t hold_until;
 	real last_yaw;
 	boolean have_yaw;
-	long vehicle;               /* the last one spawned */
-	long dummy;                 /* the last biped spawned (a target) */
-	long grenade;               /* the player's thrown grenade, followed until it is gone */
-	long grenade_since;
+	int32_t vehicle;               /* the last one spawned */
+	int32_t dummy;                 /* the last biped spawned (a target) */
+	int32_t grenade;               /* the player's thrown grenade, followed until it is gone */
+	int32_t grenade_since;
 	real turn;                  /* (the next dummy's turn from facing the player) */
 	real_vector3d dummy_facing; /* (held each update, as a unit's controller holds its facing: a hit's push turns it) */
 	real_point3d last_vehicle_position;
 	boolean have_vehicle_position;
-	long fired;                 /* the last projectile "fire" made */
+	int32_t fired;                 /* the last projectile "fire" made */
 } pr = { 0, NONE, 0, 0, 0, { 0 }, { { 0 } }, NONE, NONE, 0.0f, FALSE, NONE, NONE, NONE, NONE, 0.0f, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f }, FALSE, NONE };
 
 static void probe_read(void)
@@ -114,11 +114,11 @@ static void probe_read(void)
 		return;
 	while (fgets(line, sizeof(line), file) && pr.line_count < PROBE_MAXIMUM_LINES)
 	{
-		long t;
+		int32_t t;
 		int used = 0;
 
 		line[strcspn(line, "\r\n")] = 0;
-		if (line[0] == '#' || sscanf(line, "%ld %n", &t, &used) < 1 || !line[used])
+		if (line[0] == '#' || sscanf(line, "%d %n", &t, &used) < 1 || !line[used])
 			continue;
 		pr.tick[pr.line_count] = t;
 		snprintf(pr.text[pr.line_count], sizeof(pr.text[0]), "%s", line + used);
@@ -129,7 +129,7 @@ static void probe_read(void)
 	platform_log("h2 probe: %s: %d lines", path, pr.line_count);
 }
 
-static char const *probe_short_name(long definition_index)
+static char const *probe_short_name(int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
 	char const *slash = name ? strrchr(name, '\\') : NULL;
@@ -137,7 +137,7 @@ static char const *probe_short_name(long definition_index)
 	return slash ? slash + 1 : name ? name : "-";
 }
 
-static void probe_animation_name(long graph_index, struct animation_state const *state, char *out, size_t size)
+static void probe_animation_name(int32_t graph_index, struct animation_state const *state, char *out, size_t size)
 {
 	struct animation_graph *graph;
 
@@ -149,29 +149,29 @@ static void probe_animation_name(long graph_index, struct animation_state const 
 		snprintf(out, size, "%s@%d", TAG_BLOCK_GET_ELEMENT(&graph->animations, state->index, struct animation)->name, (int)state->frame_index);
 }
 
-static unsigned long halo_map_generation_now(void)
+static uint32_t halo_map_generation_now(void)
 {
-	extern unsigned long halo_map_generation;
+	extern uint32_t halo_map_generation;
 
 	return halo_map_generation;
 }
 
-static long probe_unit(void)
+static int32_t probe_unit(void)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	return player ? player->unit_index : NONE;
 }
 
-static void probe_line(long tick, long unit_index)
+static void probe_line(int32_t tick, int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct weapon_datum *weapon = NULL;
 	char base[72], action[72], overlay[72], vtext[600] = "";
 	short slot;
 	real speed, forward_speed, yaw;
-	long graph;
+	int32_t graph;
 
 	if (!unit)
 		return;
@@ -227,11 +227,11 @@ static void probe_line(long tick, long unit_index)
 				sideways speed, the forward and up vectors - so slip and roll can be read) */
 				real_vector3d const *fv = &vehicle->object.forward, *uv = &vehicle->object.up;
 				real_vector3d lv;
-				long h2_vehicle_physics_contacts(long vehicle_index);
+				int32_t h2_vehicle_physics_contacts(int32_t vehicle_index);
 
 				cross_product3d(uv, fv, &lv);
 				snprintf(vtext, sizeof(vtext), " | veh %s seat %d spd %.3f fwd %.3f moved %.3f mfwd %.3f vz %.3f yaw %.2f rate %.1f wz %.1f up %.2f fk %.2f body %.4f dead %d"
-					" | pitch %.2f roll %.2f side %.3f f %.4f %.4f %.4f u %.4f %.4f %.4f contacts %ld",
+					" | pitch %.2f roll %.2f side %.3f f %.4f %.4f %.4f u %.4f %.4f %.4f contacts %d",
 					probe_short_name(vehicle->definition_index), (int)unit->unit.parent_seat_index,
 					sqrtf(v->i * v->i + v->j * v->j + v->k * v->k) * TICKS_PER_SECOND, vforward, dall, dfwd, v->k * TICKS_PER_SECOND, yaw, rate,
 					vehicle->object.angular_velocity.k * TICKS_PER_SECOND * 57.29578f, vehicle->object.up.k, vehicle->object.forward.k,
@@ -271,16 +271,16 @@ static void probe_line(long tick, long unit_index)
 	{
 		pr.grenade = unit->unit.grenade_object_index;
 		pr.grenade_since = tick;
-		platform_log("h2 probe %ld: grenade %lx made", tick, (unsigned long)pr.grenade);
+		platform_log("h2 probe %d: grenade %x made", tick, (uint32_t)pr.grenade);
 	}
 	if (pr.grenade != NONE && !object_try_and_get(pr.grenade))
 	{
-		platform_log("h2 probe %ld: grenade %lx gone (%ld ticks after it was made)", tick, (unsigned long)pr.grenade, tick - pr.grenade_since);
+		platform_log("h2 probe %d: grenade %x gone (%d ticks after it was made)", tick, (uint32_t)pr.grenade, tick - pr.grenade_since);
 		pr.grenade = NONE;
 	}
-	platform_log("probe %ld: pos %.3f %.3f %.3f spd %.3f fwd %.3f thr %.2f %.2f ctl %lx | base %s act %s ov %s | w%d %s ld %d tot %d st %d/%d ms %d/%d | gr %d %d th %d | sh %.3f bo %.3f dead %d crouch %.2f%s | pvz %.3f | lk %.3f pt %.3f | zoom %d %d %d | heat %.3f oh %d age %.4f",
+	platform_log("probe %d: pos %.3f %.3f %.3f spd %.3f fwd %.3f thr %.2f %.2f ctl %x | base %s act %s ov %s | w%d %s ld %d tot %d st %d/%d ms %d/%d | gr %d %d th %d | sh %.3f bo %.3f dead %d crouch %.2f%s | pvz %.3f | lk %.3f pt %.3f | zoom %d %d %d | heat %.3f oh %d age %.4f",
 		tick, unit->object.position.x, unit->object.position.y, unit->object.position.z, speed, forward_speed, unit->unit.throttle.i,
-		unit->unit.throttle.j, (unsigned long)unit->unit.control_flags, base, action, overlay, (int)slot,
+		unit->unit.throttle.j, (uint32_t)unit->unit.control_flags, base, action, overlay, (int)slot,
 		weapon ? probe_short_name(weapon->definition_index) : "-", weapon ? (int)weapon->weapon.magazines[0].rounds_loaded : -1,
 		weapon ? (int)weapon->weapon.magazines[0].rounds_total : -1, weapon ? (int)weapon->weapon.state : -1,
 		weapon ? (int)weapon->weapon.state_timer : -1, weapon ? (int)weapon->weapon.magazines[0].state : -1,
@@ -307,19 +307,19 @@ static void probe_line(long tick, long unit_index)
 		{
 			struct unit_datum *vehicle = unit_get(unit->object.parent_object_index);
 			short at = vehicle->unit.current_weapon_index;
-			long index = at >= 0 ? vehicle->unit.weapon_object_indices[at] : NONE;
+			int32_t index = at >= 0 ? vehicle->unit.weapon_object_indices[at] : NONE;
 
 			gun = index != NONE && object_try_and_get(index) ? weapon_get(index) : NULL;
 		}
 		if (gun)
-			platform_log("probe %ld: error %.4f", tick, gun->weapon.triggers[0].error);
+			platform_log("probe %d: error %.4f", tick, gun->weapon.triggers[0].error);
 	}
 	/* (each new projectile of the player's or of his vehicle's: its angle off
 	that unit's aim, degrees - a gun's spread as fired) */
 	{
-		static long seen[64];
-		static long seen_next;
-		long shooter = unit->object.parent_object_index != NONE && object_try_and_get(unit->object.parent_object_index) ?
+		static int32_t seen[64];
+		static int32_t seen_next;
+		int32_t shooter = unit->object.parent_object_index != NONE && object_try_and_get(unit->object.parent_object_index) ?
 			unit->object.parent_object_index : unit_index;
 		struct object_iterator projectiles;
 		struct object_datum *object;
@@ -327,7 +327,7 @@ static void probe_line(long tick, long unit_index)
 		object_iterator_new(&projectiles, _object_mask_projectile, 0);
 		while ((object = object_iterator_next(&projectiles)) != NULL)
 		{
-			long k, index = projectiles.index;
+			int32_t k, index = projectiles.index;
 			real_vector3d direction = object->object.translational_velocity;
 			real_vector3d const *aim = &unit_get(shooter)->unit.aiming_vector;
 			real dot;
@@ -340,16 +340,16 @@ static void probe_line(long tick, long unit_index)
 				continue;
 			seen[seen_next++ % 64] = index;
 			dot = direction.i * aim->i + direction.j * aim->j + direction.k * aim->k;
-			platform_log("probe %ld: shot %s %.3f deg off the aim, direction %.6f %.6f %.6f", tick, probe_short_name(object->definition_index),
+			platform_log("probe %d: shot %s %.3f deg off the aim, direction %.6f %.6f %.6f", tick, probe_short_name(object->definition_index),
 				(real)acos(PIN(dot, -1.0f, 1.0f)) * 57.29578f, direction.i, direction.j, direction.k);
 		}
 	}
 }
 
-static void probe_spawn(long unit_index, char const *name, real distance, tag group)
+static void probe_spawn(int32_t unit_index, char const *name, real distance, tag group)
 {
 	struct tag_iterator tags;
-	long tag_index, found = NONE;
+	int32_t tag_index, found = NONE;
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct object_placement_data placement;
 	real dx, dy, d;
@@ -428,16 +428,16 @@ static void probe_spawn(long unit_index, char const *name, real distance, tag gr
 	{
 		struct object_datum *made = object_try_and_get(group == 'vehi' ? pr.vehicle : pr.dummy);
 
-		platform_log("h2 probe: spawned %s: %lx at %.2f %.2f %.2f, vitality body %.1f shield %.1f", tag_get_name(found),
-			(unsigned long)(group == 'vehi' ? pr.vehicle : pr.dummy), placement.position.x, placement.position.y, placement.position.z,
+		platform_log("h2 probe: spawned %s: %x at %.2f %.2f %.2f, vitality body %.1f shield %.1f", tag_get_name(found),
+			(uint32_t)(group == 'vehi' ? pr.vehicle : pr.dummy), placement.position.x, placement.position.y, placement.position.z,
 			made ? made->object.maximum_body_vitality : -1.0f, made ? made->object.maximum_shield_vitality : -1.0f);
 	}
 }
 
-static long probe_packed[16];
+static int32_t probe_packed[16];
 static int probe_packed_count;
 
-static void probe_weapon_set(long weapon_index, int loaded, int reserve, float age)
+static void probe_weapon_set(int32_t weapon_index, int loaded, int reserve, float age)
 {
 	struct weapon_datum *weapon = weapon_index != NONE ? weapon_try_and_get(weapon_index) : NULL;
 
@@ -451,7 +451,7 @@ static void probe_weapon_set(long weapon_index, int loaded, int reserve, float a
 		weapon->weapon.age = age;
 }
 
-static long probe_weapon_at(long unit_index, char where)
+static int32_t probe_weapon_at(int32_t unit_index, char where)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short slot;
@@ -466,7 +466,7 @@ static long probe_weapon_at(long unit_index, char where)
 	return NONE;
 }
 
-static void probe_pack(long unit_index, char const *text)
+static void probe_pack(int32_t unit_index, char const *text)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct object_placement_data placement;
@@ -474,7 +474,7 @@ static void probe_pack(long unit_index, char const *text)
 	char where = 0, name[64] = "";
 	int loaded = -1, reserve = -1;
 	float age = -1.0f;
-	long tag_index, found = NONE, weapon;
+	int32_t tag_index, found = NONE, weapon;
 	boolean done = TRUE;
 
 	if (!unit || sscanf(text, " %c %63s %d %d %f", &where, name, &loaded, &reserve, &age) < 2)
@@ -513,10 +513,10 @@ static void probe_pack(long unit_index, char const *text)
 		done = unit_add_weapon_to_inventory(unit_index, weapon, _unit_add_weapon_normal);
 	if (weapon != NONE && probe_packed_count < 16)
 		probe_packed[probe_packed_count++] = weapon;
-	platform_log("h2 probe: pack %c %s: %08lx %s", where, name, (unsigned long)weapon, done ? "done" : "REFUSED");
+	platform_log("h2 probe: pack %c %s: %08x %s", where, name, (uint32_t)weapon, done ? "done" : "REFUSED");
 }
 
-static void probe_hands(long tick, long unit_index, char const *text)
+static void probe_hands(int32_t tick, int32_t unit_index, char const *text)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	char line[600];
@@ -529,7 +529,7 @@ static void probe_hands(long tick, long unit_index, char const *text)
 	line[0] = 0;
 	for (i = 0; i < 2 + MAXIMUM_WEAPONS_PER_UNIT + probe_packed_count && n < sizeof(line) - 100; i++)
 	{
-		long w = NONE;
+		int32_t w = NONE;
 		char const *place;
 		struct weapon_datum *weapon;
 
@@ -552,27 +552,27 @@ static void probe_hands(long tick, long unit_index, char const *text)
 		}
 		weapon = w != NONE ? weapon_try_and_get(w) : NULL;
 		if (weapon)
-			n += snprintf(line + n, sizeof(line) - n, "%s%s %s[%03lx] %d/%d a%.2f", n ? " | " : "", place, probe_short_name(weapon->definition_index),
-				(unsigned long)w & 0xfff, (int)weapon->weapon.magazines[0].rounds_loaded, (int)weapon->weapon.magazines[0].rounds_total, weapon->weapon.age);
+			n += snprintf(line + n, sizeof(line) - n, "%s%s %s[%03x] %d/%d a%.2f", n ? " | " : "", place, probe_short_name(weapon->definition_index),
+				(uint32_t)w & 0xfff, (int)weapon->weapon.magazines[0].rounds_loaded, (int)weapon->weapon.magazines[0].rounds_total, weapon->weapon.age);
 		else
 			n += snprintf(line + n, sizeof(line) - n, "%s%s %s", n ? " | " : "", place, w == NONE ? "-" : "gone");
 	}
-	platform_log("h2 probe %ld: hands %s: %s", tick, text, line);
+	platform_log("h2 probe %d: hands %s: %s", tick, text, line);
 }
 
-static void probe_command(long tick, long unit_index, char const *text)
+static void probe_command(int32_t tick, int32_t unit_index, char const *text)
 {
 	char word[16] = "";
 	int used = 0;
 
 	sscanf(text, "%15s %n", word, &used);
-	platform_log("h2 probe %ld: %s", tick, text);
+	platform_log("h2 probe %d: %s", tick, text);
 	if (!strcmp(word, "hold"))
 	{
-		long buttons = 0, n = 0;
+		int32_t buttons = 0, n = 0;
 		float s[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
-		sscanf(text + used, "%ld %ld %f %f %f %f", &buttons, &n, &s[0], &s[1], &s[2], &s[3]);
+		sscanf(text + used, "%d %d %f %f %f %f", &buttons, &n, &s[0], &s[1], &s[2], &s[3]);
 		test_input_hold_pad(s[0], s[1], s[2], s[3], (int)buttons, n > 0 ? 100000 : 0);
 		pr.hold_until = n > 0 ? tick + n : NONE;
 	}
@@ -592,7 +592,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 		/* (breakable glass: "explode NAME X Y Z" - the damage effect named NAME (a Halo 2
 		level's own first) set off as area damage at the point, owned by no one) */
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 		char name[96] = "";
 		struct damage_data damage;
 		real_point3d at;
@@ -635,13 +635,13 @@ static void probe_command(long tick, long unit_index, char const *text)
 		of the player the way it looks, the player's (OWNED 1) or no one's
 		(0), and its speed logged, world units a second) */
 		struct tag_iterator tags;
-		long tag_index, found = NONE, made;
+		int32_t tag_index, found = NONE, made;
 		char name[96] = "";
-		long owned = 0;
+		int32_t owned = 0;
 		struct unit_datum *unit = unit_try_and_get(unit_index);
 		struct object_placement_data placement;
 
-		sscanf(text + used, "%95s %ld", name, &owned);
+		sscanf(text + used, "%95s %d", name, &owned);
 		/* (a '+' in NAME stands for a space) */
 		{
 			char *c;
@@ -672,7 +672,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 			{
 				real_vector3d const *v = &object_get(made)->object.translational_velocity;
 
-				platform_log("h2 probe: fire %s owned %ld: speed %.3f", tag_get_name(found), owned,
+				platform_log("h2 probe: fire %s owned %d: speed %.3f", tag_get_name(found), owned,
 					sqrtf(v->i * v->i + v->j * v->j + v->k * v->k) * 30.0f);
 				pr.fired = made;
 			}
@@ -746,7 +746,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 		/* (a vehicle as the target: its body logged as the dummy's) */
 		char name[64] = "";
 		float distance = 4.0f;
-		long vehicle = pr.vehicle;
+		int32_t vehicle = pr.vehicle;
 
 		sscanf(text + used, "%63s %f", name, &distance);
 		probe_spawn(unit_index, name, distance, 'vehi');
@@ -765,19 +765,19 @@ static void probe_command(long tick, long unit_index, char const *text)
 	}
 	else if (!strcmp(word, "seatdummy"))
 	{
-		boolean unit_enter_seat_ignoring_enemies(long unit_index, long target_unit_index, short seat_index);
+		boolean unit_enter_seat_ignoring_enemies(int32_t unit_index, int32_t target_unit_index, short seat_index);
 		short seat = (short)atoi(text + used);
 		boolean done = pr.dummy != NONE && pr.vehicle != NONE && object_try_and_get(pr.dummy) && object_try_and_get(pr.vehicle) &&
 			unit_enter_seat_ignoring_enemies(pr.dummy, pr.vehicle, seat);
 
-		platform_log("h2 probe: seatdummy %lx in %lx seat %d: %s", (unsigned long)pr.dummy, (unsigned long)pr.vehicle, (int)seat, done ? "seated" : "failed");
+		platform_log("h2 probe: seatdummy %x in %x seat %d: %s", (uint32_t)pr.dummy, (uint32_t)pr.vehicle, (int)seat, done ? "seated" : "failed");
 	}
 	else if (!strcmp(word, "plasmaat"))
 	{
 		/* (a plasma grenade made 0.6 wu in front of the dummy's (or the spawned vehicle's, with
 		"plasmaat veh") middle, flying into it at 6 wu/s, thrown by the player - it sticks) */
 		struct tag_iterator tags;
-		long tag_index, found = NONE, target = strstr(text + used, "veh") ? pr.vehicle : pr.dummy;
+		int32_t tag_index, found = NONE, target = strstr(text + used, "veh") ? pr.vehicle : pr.dummy;
 		struct object_datum *object;
 
 		/* ("plasmaat player" - the first other player's unit, a network game's other machine) */
@@ -815,7 +815,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 		{
 			struct object_placement_data placement;
 			real_vector3d way;
-			long grenade;
+			int32_t grenade;
 
 			way.i = object->object.bounding_sphere_center.x - unit->object.position.x;
 			way.j = object->object.bounding_sphere_center.y - unit->object.position.y;
@@ -839,10 +839,10 @@ static void probe_command(long tick, long unit_index, char const *text)
 				made->object.owner_player_index = unit->unit.player_index;
 				made->object.owner_team_index = unit->object.owner_team_index;
 			}
-			platform_log("h2 probe: plasmaat: %s %lx at %lx", tag_get_name(found), (unsigned long)grenade, (unsigned long)target);
+			platform_log("h2 probe: plasmaat: %s %x at %x", tag_get_name(found), (uint32_t)grenade, (uint32_t)target);
 		}
 		else
-			platform_log("h2 probe: plasmaat: no plasma grenade tag (%ld) or no target", found);
+			platform_log("h2 probe: plasmaat: no plasma grenade tag (%d) or no target", found);
 	}
 	else if (!strcmp(word, "dummyteam"))
 	{
@@ -853,7 +853,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 		/* ("dummyteam enemy": another team than the player's) */
 		if (dummy && me)
 			dummy->object.owner_team_index = strstr(text + used, "enemy") ? (short)((me->object.owner_team_index + 1) % 8) : me->object.owner_team_index;
-		platform_log("h2 probe %ld: dummy team %d (the player's %d)", tick, dummy ? (int)dummy->object.owner_team_index : -1,
+		platform_log("h2 probe %d: dummy team %d (the player's %d)", tick, dummy ? (int)dummy->object.owner_team_index : -1,
 			me ? (int)me->object.owner_team_index : -1);
 	}
 	else if (!strcmp(word, "dummyshield"))
@@ -863,7 +863,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 
 		if (dummy)
 			dummy->object.shield_vitality = (real)atof(text + used);
-		platform_log("h2 probe %ld: dummy shield %.2f (%s)", tick, dummy ? dummy->object.shield_vitality : -1.0f, dummy ? "set" : "no dummy");
+		platform_log("h2 probe %d: dummy shield %.2f (%s)", tick, dummy ? dummy->object.shield_vitality : -1.0f, dummy ? "set" : "no dummy");
 	}
 	else if (!strcmp(word, "vpush"))
 	{
@@ -878,7 +878,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 			vehicle->object.translational_velocity.j = vehicle->object.forward.j * v / TICKS_PER_SECOND;
 			SET_FLAG(vehicle->object.flags, _object_at_rest_bit, FALSE);
 		}
-		platform_log("h2 probe %ld: vpush %.2f (%s)", tick, v, vehicle ? "sent" : "no vehicle");
+		platform_log("h2 probe %d: vpush %.2f (%s)", tick, v, vehicle ? "sent" : "no vehicle");
 	}
 	else if (!strcmp(word, "overturn"))
 	{
@@ -901,7 +901,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 				up.i = -up.i, up.j = -up.j, up.k = -up.k;
 			position.z += 1.0f;
 			object_set_position(pr.vehicle, &position, &forward, &up);
-			platform_log("h2 probe: overturned %lx: up %.2f %.2f %.2f", (unsigned long)pr.vehicle, up.i, up.j, up.k);
+			platform_log("h2 probe: overturned %x: up %.2f %.2f %.2f", (uint32_t)pr.vehicle, up.i, up.j, up.k);
 		}
 	}
 	else if (!strcmp(word, "nearveh"))
@@ -924,7 +924,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 				position.y = vehicle->object.bounding_sphere_center.y + dy / d * distance;
 				position.z = unit->object.position.z + 0.2f;
 				object_set_position(unit_index, &position, NULL, NULL);
-				platform_log("h2 probe: nearveh: the player %.2f wu (level) from %lx's centre", distance, (unsigned long)pr.vehicle);
+				platform_log("h2 probe: nearveh: the player %.2f wu (level) from %x's centre", distance, (uint32_t)pr.vehicle);
 			}
 		}
 	}
@@ -936,11 +936,11 @@ static void probe_command(long tick, long unit_index, char const *text)
 		static real_point3d saved_position;
 		static real_vector3d saved_forward, saved_up;
 		static boolean saved;
-		static long saved_vehicle = NONE;
+		static int32_t saved_vehicle = NONE;
 		struct unit_datum *unit = unit_try_and_get(unit_index);
-		long vehicle_index = unit ? unit->object.parent_object_index : NONE;
+		int32_t vehicle_index = unit ? unit->object.parent_object_index : NONE;
 		struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
-		void h2_vehicle_physics_forget(long vehicle_index);
+		void h2_vehicle_physics_forget(int32_t vehicle_index);
 
 		/* (thrown out by a flip: back in the saved vehicle's driver's seat, put back first) */
 		if (!vehicle && unit && saved && !strcmp(word, "vload") && saved_vehicle != NONE && object_try_and_get(saved_vehicle))
@@ -987,7 +987,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 			h2_vehicle_physics_forget(vehicle_index);
 			vehicle->object.flags &= ~FLAG(_object_at_rest_bit);
 		}
-		platform_log("h2 probe %ld: %s: %s", tick, word, vehicle ? "done" : "not in a vehicle");
+		platform_log("h2 probe %d: %s: %s", tick, word, vehicle ? "done" : "not in a vehicle");
 	}
 	else if (!strcmp(word, "lookveh"))
 	{
@@ -1024,7 +1024,7 @@ static void probe_command(long tick, long unit_index, char const *text)
 		owned by him - the riders rule's credited path, which a script's kill no longer takes) */
 		struct object_datum *vehicle = pr.vehicle != NONE ? object_try_and_get(pr.vehicle) : NULL;
 		struct unit_datum *unit = unit_try_and_get(unit_index);
-		struct spec_falling { long unused0[2]; real lower, upper; struct tag_reference falling_damage; };
+		struct spec_falling { int32_t unused0[2]; real lower, upper; struct tag_reference falling_damage; };
 		struct spec_falling const *falling = scenario_get_game_globals()->falling_damage.count > 0 ?
 			TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->falling_damage, 0, struct spec_falling) : NULL;
 
@@ -1106,9 +1106,9 @@ static void probe_command(long tick, long unit_index, char const *text)
 
 void h2_spec_probe_update(void)
 {
-	long unit_index, tick = (long)game_time_get();
+	int32_t unit_index, tick = (int32_t)game_time_get();
 	struct unit_datum *unit;
-	extern unsigned long halo_map_generation;
+	extern uint32_t halo_map_generation;
 
 	if (!pr.loaded)
 		probe_read();
@@ -1129,7 +1129,7 @@ void h2_spec_probe_update(void)
 		if (!unit || TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
 			return;
 		pr.start = tick;
-		platform_log("h2 probe: tick 0 = game tick %ld", tick);
+		platform_log("h2 probe: tick 0 = game tick %d", tick);
 	}
 	tick -= pr.start;
 	{
@@ -1156,16 +1156,16 @@ void h2_spec_probe_update(void)
 	{
 		test_input_hold_pad(0.0f, 0.0f, 0.0f, 0.0f, 0, 0);
 		pr.hold_until = NONE;
-		platform_log("h2 probe %ld: released", tick);
+		platform_log("h2 probe %d: released", tick);
 	}
 	while (pr.next < pr.line_count && pr.tick[pr.next] <= tick)
 		probe_command(tick, unit_index, pr.text[pr.next++]);
 }
 
 /* (every biped's death: its animation from the killing update on, 90 updates) */
-static struct { long object; long died; char last[72]; } probe_deaths[24];
+static struct { int32_t object; int32_t died; char last[72]; } probe_deaths[24];
 
-static void probe_deaths_update(long tick)
+static void probe_deaths_update(int32_t tick)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -1199,7 +1199,7 @@ static void probe_deaths_update(long tick)
 			probe_animation_name(object->object.animation.animation_graph_index, &object->object.animation.state, anim, sizeof(anim));
 			if (strcmp(anim, probe_deaths[found].last) || tick - probe_deaths[found].died == 90)
 			{
-				platform_log("h2 probe death %ld: %lx %s +%ld %s (state %d) z %.2f vz %.2f", tick, (unsigned long)iterator.index,
+				platform_log("h2 probe death %d: %x %s +%d %s (state %d) z %.2f vz %.2f", tick, (uint32_t)iterator.index,
 					probe_short_name(object->definition_index), tick - probe_deaths[found].died, anim, (int)unit->unit.animation.state,
 					object->object.position.z, object->object.translational_velocity.k * TICKS_PER_SECOND);
 				snprintf(probe_deaths[found].last, sizeof(probe_deaths[found].last), "%s", anim);
@@ -1210,11 +1210,11 @@ static void probe_deaths_update(long tick)
 
 /* (HALO_H2_PROBE_AI_SPEEDS=1) every AI biped's horizontal speed per update by its character and base animation
 (each AI move cycle has one speed), and how many frames the animation advanced */
-static struct { char key[112]; long n, moving, one_frame; double sum, sum2, top; short last_frame; } ai_speeds[256];
+static struct { char key[112]; int32_t n, moving, one_frame; double sum, sum2, top; short last_frame; } ai_speeds[256];
 static int ai_speed_count;
-static struct { long object; short index, frame; } ai_last[64];
+static struct { int32_t object; short index, frame; } ai_last[64];
 
-static void probe_ai_speeds(long tick)
+static void probe_ai_speeds(int32_t tick)
 {
 	static int on = -1;
 	struct object_iterator iterator;
@@ -1291,14 +1291,14 @@ static void probe_ai_speeds(long tick)
 	}
 	if (tick % 600 == 0 && ai_speed_count > 0)
 	{
-		platform_log("h2 probe ai speed at %ld: %d keys (character animation: updates, moving updates, mean / sd / top wu/s while moving, updates advancing one frame)", tick,
+		platform_log("h2 probe ai speed at %d: %d keys (character animation: updates, moving updates, mean / sd / top wu/s while moving, updates advancing one frame)", tick,
 			ai_speed_count);
 		for (k = 0; k < ai_speed_count; k++)
 		{
 			double mean = ai_speeds[k].moving ? ai_speeds[k].sum / ai_speeds[k].moving : 0.0;
 			double var = ai_speeds[k].moving ? ai_speeds[k].sum2 / ai_speeds[k].moving - mean * mean : 0.0;
 
-			platform_log("h2 probe ai speed: %s: n %ld moving %ld mean %.3f sd %.3f top %.3f one-frame %ld", ai_speeds[k].key, ai_speeds[k].n,
+			platform_log("h2 probe ai speed: %s: n %d moving %d mean %.3f sd %.3f top %.3f one-frame %d", ai_speeds[k].key, ai_speeds[k].n,
 				ai_speeds[k].moving, mean, var > 0.0 ? sqrt(var) : 0.0, ai_speeds[k].top, ai_speeds[k].one_frame);
 		}
 	}
@@ -1307,7 +1307,7 @@ static void probe_ai_speeds(long tick)
 /* (after the tick's objects moved: the line shows this tick's result) */
 void h2_spec_probe_tick_end(void)
 {
-	long tick = (long)game_time_get();
+	int32_t tick = (int32_t)game_time_get();
 
 	probe_ai_speeds(tick);
 	if (pr.loaded <= 0 || pr.start == NONE || pr.generation != halo_map_generation_now())

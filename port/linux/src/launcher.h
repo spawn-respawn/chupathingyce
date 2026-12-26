@@ -21,6 +21,7 @@ own for the start (HALO_CONSOLE_SETUP_SCREENS) has those.
 
 #ifndef __HALO_LAUNCHER_H
 #define __HALO_LAUNCHER_H
+#include <stdint.h>
 
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_ANDROID) && !defined(HALO_SERVER) && \
 	!defined(HALO_CONSOLE_SETUP_SCREENS) && !defined(HALO_MACOS_METAL_EXPERIMENTAL)
@@ -34,7 +35,7 @@ for the game folder destination (size bytes). Nonzero once destination has
 the Xbox maps; the player may point at a folder that has them elsewhere
 (paths.data is written), which destination then is. Quits if the player
 does. */
-int launcher_welcome(char *destination, unsigned long size);
+int launcher_welcome(char *destination, uint32_t size);
 
 /* the maps folder isn't the Xbox maps (data_check_maps): the launcher opens
 on Maps when the window opens, rather than the game quitting */

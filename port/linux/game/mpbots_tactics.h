@@ -73,47 +73,47 @@ vantage points made a bounded step a tick, and the teams' roles */
 void mpbots_tactics_update(void);
 /* a bot made for a player (mpbots_bot_reset: its index, its player), and a bot
 dead (its vantage point let go, its lane's waypoints forgotten) */
-void mpbots_tactics_bot_reset(long bot_index, long player_index);
-void mpbots_tactics_bot_dead(long bot_index);
+void mpbots_tactics_bot_reset(int32_t bot_index, int32_t player_index);
+void mpbots_tactics_bot_dead(int32_t bot_index);
 
 /* mpbots_choose_goal: a defender's post or a vantage point the bot goes to (and
 holds), with its surface; FALSE for none (the game's goals as before) */
-boolean mpbots_tactics_goal(long bot_index, long player_index, real_point3d const *position, real_point3d *goal,
-	long *surface_index);
+boolean mpbots_tactics_goal(int32_t bot_index, int32_t player_index, real_point3d const *position, real_point3d *goal,
+	int32_t *surface_index);
 /* mpbots_search_ask, on foot to the goal given (an objective, a roaming place,
 an enemy last seen): the waypoint of the bot's lane its search goes to
 instead, into *goal and *surface_index; FALSE for the goal itself */
-boolean mpbots_routes_search_goal(long bot_index, real_point3d const *start, real_point3d *goal, long *surface_index);
+boolean mpbots_routes_search_goal(int32_t bot_index, real_point3d const *start, real_point3d *goal, int32_t *surface_index);
 /* mpbots_follow_path, each tick: TRUE when the bot has come to its lane's
 waypoint (or gave it up): a new path, on to the goal */
-boolean mpbots_routes_waypoint_reached(long bot_index, real_point3d const *position);
+boolean mpbots_routes_waypoint_reached(int32_t bot_index, real_point3d const *position);
 /* mpbots_search_take: a search's answer for the goal it went to, reached or not
 and its surfaces all tried (spent): TRUE when that was a waypoint or a
 vantage point now given up (a new search, on to the goal) */
-boolean mpbots_tactics_search_answer(long bot_index, real_point3d const *goal, boolean reached, boolean spent);
+boolean mpbots_tactics_search_answer(int32_t bot_index, real_point3d const *goal, boolean reached, boolean spent);
 /* mpbots_bot_walk, standing (not moving): where the bot looks, at a vantage
 point or a post (towards the places it watches), turned into *yaw and *pitch */
-void mpbots_tactics_look(long bot_index, real_point3d const *position, long now, real *yaw, real *pitch);
+void mpbots_tactics_look(int32_t bot_index, real_point3d const *position, int32_t now, real *yaw, real *pitch);
 /* mpbots_bot_update, fighting on foot: at its vantage point the bot stays
 there (*moving, *direction and *throttle changed), and leaves it when the
 enemy comes this near */
-void mpbots_tactics_fight(long bot_index, real_point3d const *position, real target_distance, boolean *moving,
+void mpbots_tactics_fight(int32_t bot_index, real_point3d const *position, real target_distance, boolean *moving,
 	real *direction, real *throttle);
 /* mpbots_choose_goal, first: off its vantage point when it is time (its
 weapon changed, nearly empty, hurt, its time up), whatever it goes for
 meanwhile (a powerup, a vehicle); and whether it holds one now (mpbots_
 powerup_goal: a health pack alone takes it off it) */
-void mpbots_tactics_check(long bot_index, long player_index);
-boolean mpbots_tactics_holding(long bot_index);
+void mpbots_tactics_check(int32_t bot_index, int32_t player_index);
+boolean mpbots_tactics_holding(int32_t bot_index);
 /* mpbots_choose_goal: the game's objective comes first now (the flag or the
 ball carried, its own flag to bring back, its carrier to chase): off its
 vantage point */
-void mpbots_tactics_objective(long bot_index);
+void mpbots_tactics_objective(int32_t bot_index);
 /* mpbots_target_score: how much further the bot sees an enemy (1 as before;
 more through its scope at its vantage point) */
-real mpbots_tactics_sight_scale(long bot_index);
+real mpbots_tactics_sight_scale(int32_t bot_index);
 /* mpbots_report, each minute: debug.txt's tactics line */
-void mpbots_tactics_report(long now);
+void mpbots_tactics_report(int32_t now);
 
 /* squads (mpbots_squads.c), team games: mpbots_bot_update, the enemy the bot
 sees (or, hurt, where it is: enemy_player_index NONE) called out to its
@@ -122,29 +122,29 @@ team; mpbots_target_score, whether a teammate called this enemy out just now
 to help at and the squad's leader to follow (Slayer's roamers), and in CTF,
 on the way to the enemy flag at home (`objective`), where an attacker holds
 for its partner coming up behind - each TRUE with the goal and its surface */
-void mpbots_squads_callout(long bot_index, long enemy_player_index, real_point3d const *point, long surface_index);
-boolean mpbots_squads_focus(long bot_index, long enemy_player_index);
-boolean mpbots_squads_help_goal(long bot_index, real_point3d const *position, real_point3d *goal, long *surface_index);
-boolean mpbots_squads_follow_goal(long bot_index, real_point3d const *position, real_point3d *goal,
-	long *surface_index);
-boolean mpbots_squads_pace_goal(long bot_index, real_point3d const *position, real_point3d const *objective,
-	real_point3d *goal, long *surface_index);
+void mpbots_squads_callout(int32_t bot_index, int32_t enemy_player_index, real_point3d const *point, int32_t surface_index);
+boolean mpbots_squads_focus(int32_t bot_index, int32_t enemy_player_index);
+boolean mpbots_squads_help_goal(int32_t bot_index, real_point3d const *position, real_point3d *goal, int32_t *surface_index);
+boolean mpbots_squads_follow_goal(int32_t bot_index, real_point3d const *position, real_point3d *goal,
+	int32_t *surface_index);
+boolean mpbots_squads_pace_goal(int32_t bot_index, real_point3d const *position, real_point3d const *objective,
+	real_point3d *goal, int32_t *surface_index);
 /* mpbots_ctf_goal: whether only the flag carrier's partner and the two bots
 nearest it escort it (squads on), and whether the bot is the carrier's
 partner (it escorts it before others) */
 boolean mpbots_squads_escorts_limited(void);
-boolean mpbots_squads_partner_of(long bot_index, long player_index);
+boolean mpbots_squads_partner_of(int32_t bot_index, int32_t player_index);
 
 /* ---------- between the three files */
 
 /* a bot's part: its role and lane, its lane's waypoints, its vantage point */
 struct mpbots_tactics_bot
 {
-	long player_index;
-	unsigned long random;
+	int32_t player_index;
+	uint32_t random;
 	/* its team (0 in a game without teams), its role, its lane (0 the direct
 	route, 1 and 2 the side lanes) and its place among its team's attackers */
-	long team;
+	int32_t team;
 	short role;
 	short lane;
 	short rank;
@@ -152,20 +152,20 @@ struct mpbots_tactics_bot
 	none), since when; the waypoints passed this life; the lane given up this
 	life (a waypoint it found no way to, or did not come to) */
 	short waypoint;
-	long waypoint_tick;
+	int32_t waypoint_tick;
 	boolean passed[MPBOTS_LANE_WAYPOINTS];
 	boolean lane_given_up;
 	/* vantage: the point it goes to (NONE for none), since when, when it got
 	there (0 before) and for how long it holds it; none until then (after
 	one), the last held, and those it found no way to, not until then */
 	short vantage;
-	long vantage_tick;
-	long hold_tick;
-	long hold_ticks;
-	long rest_until_tick;
+	int32_t vantage_tick;
+	int32_t hold_tick;
+	int32_t hold_ticks;
+	int32_t rest_until_tick;
 	short last_vantage;
-	unsigned long failed_vantages;
-	long failed_until_tick;
+	uint32_t failed_vantages;
+	int32_t failed_until_tick;
 	/* the precision weapon it holds the vantage point for (mpbots_weapon_
 	precision: none for its role's, a sniper's or a King defender's) */
 	short vantage_weapon;
@@ -174,30 +174,30 @@ struct mpbots_tactics_bot
 	short rest_weapon;
 	/* looking about there: at which watched place, until when */
 	short look_place;
-	long look_until_tick;
+	int32_t look_until_tick;
 	/* a defender's post (of its team's), until when */
 	short post;
-	long post_until_tick;
+	int32_t post_until_tick;
 	/* squads (mpbots_squads.c; team games): its squad among its team's
 	attackers or roamers (NONE for none), its partner there (a bot's index:
 	the leader's its second, the others' the leader; NONE alone), whether
 	it leads; the teammate it follows (where it last went to); the place a
 	teammate called that it goes to, until when; when it last called out */
 	short squad;
-	long partner;
+	int32_t partner;
 	boolean leader;
 	real_point3d follow_point;
-	long follow_surface;
+	int32_t follow_surface;
 	real_point3d help_point;
-	long help_surface;
-	long help_until_tick;
-	long callout_tick;
+	int32_t help_surface;
+	int32_t help_until_tick;
+	int32_t callout_tick;
 	/* CTF: held for its partner (mpbots_squads_pace_goal): where, since when
 	(0 not), the ticks held this life */
 	real_point3d pace_point;
-	long pace_surface;
-	long pace_tick;
-	long pace_ticks;
+	int32_t pace_surface;
+	int32_t pace_tick;
+	int32_t pace_ticks;
 };
 
 extern struct mpbots_tactics_bot mpbots_tactics_bots[];
@@ -211,7 +211,7 @@ struct mpbots_graph_node
 	real_point3d middle;
 	real area;
 	real normal_k;
-	long surface_index;
+	int32_t surface_index;
 	/* the cost of the way from the first base (REAL_MAX: not reached) */
 	real cost;
 	/* across the direct route: how far from it, on which side, and how far
@@ -223,11 +223,11 @@ struct mpbots_graph_node
 
 struct mpbots_graph
 {
-	long node_count;
+	int32_t node_count;
 	struct mpbots_graph_node *nodes;
-	long *link_first;
-	long *links;
-	long link_count;
+	int32_t *link_first;
+	int32_t *links;
+	int32_t link_count;
 };
 
 extern struct mpbots_graph mpbots_graph;
@@ -248,11 +248,11 @@ struct mpbots_routes_map
 	boolean ready;
 	boolean has_bases;
 	real_point3d bases[2];
-	long base_surfaces[2];
-	long route_point_count;
+	int32_t base_surfaces[2];
+	int32_t route_point_count;
 	real_point3d route_points[MPBOTS_ROUTE_POINTS];
 	real route_length;
-	long lane_count;
+	int32_t lane_count;
 };
 
 extern struct mpbots_routes_map mpbots_routes_map;
@@ -273,25 +273,25 @@ lane's waypoint (FALSE past its last) */
 short mpbots_routes_lane_for_rank(short rank);
 short mpbots_routes_lane_for_squad(short squad, short team);
 char const *mpbots_routes_lane_name(short lane);
-boolean mpbots_routes_lane_waypoint(long lane_index, long waypoint, real_point3d *point);
+boolean mpbots_routes_lane_waypoint(int32_t lane_index, int32_t waypoint, real_point3d *point);
 /* a search to the bot's waypoint found no way: the lane given up (TRUE when
 the goal was its waypoint) */
-boolean mpbots_routes_search_failed(long bot_index, real_point3d const *goal);
+boolean mpbots_routes_search_failed(int32_t bot_index, real_point3d const *goal);
 /* the direct route's polyline: how far along (0 to 1) and
 how far off it (signed: the side) a point is */
 void mpbots_routes_place_on_route(real_point3d const *point, real *along, real *offset);
 /* a point's ground: the walkable surface under it (NONE for none), and the
 point there */
-long mpbots_routes_ground(real_point3d const *point, real_point3d *ground);
+int32_t mpbots_routes_ground(real_point3d const *point, real_point3d *ground);
 /* (debug: HALO_MPBOT_ROLES=0, neither roles nor vantage points: the bots as
 before but for their routes) */
 boolean mpbots_tactics_enabled(void);
 /* the gametype's engine (game_engine_ctf ...), read once a tick */
-long mpbots_tactics_game(void);
+int32_t mpbots_tactics_game(void);
 /* mpbots.c's: the precision of a weapon object (NONE: none) */
-short mpbots_weapon_precision(long weapon_index);
+short mpbots_weapon_precision(int32_t weapon_index);
 /* a bot's next random number (its own, seeded by its index and the game's) */
-unsigned long mpbots_tactics_random(struct mpbots_tactics_bot *state);
+uint32_t mpbots_tactics_random(struct mpbots_tactics_bot *state);
 
 /* mpbots_squads.c's: the squads and partners made from the roles (mpbots_roles_
 assign, once a second); a bot dead (its staging and help forgotten); all
@@ -299,36 +299,36 @@ forgotten (a new map); debug.txt's squads line (mpbots_tactics_report) */
 void mpbots_squads_assign(void);
 /* the squad of the attacker or roamer of this rank among its team's
 `attackers`: two to a squad, an odd one out in the squad before it */
-short mpbots_squads_squad_for(short rank, long attackers);
+short mpbots_squads_squad_for(short rank, int32_t attackers);
 /* whether squads are on at all (HALO_MPBOT_SQUADS, not 0) */
 boolean mpbots_squads_on(void);
-void mpbots_squads_bot_dead(long bot_index);
+void mpbots_squads_bot_dead(int32_t bot_index);
 void mpbots_squads_reset(void);
-void mpbots_squads_report(long now);
+void mpbots_squads_report(int32_t now);
 
 /* mpbots_vantage.c's: the map's vantage points made after the routes, a step a
 tick (TRUE when done); its memory let go; and a bot's vantage point let go */
 void mpbots_vantage_begin(void);
 boolean mpbots_vantage_step(void);
 void mpbots_vantage_dispose(void);
-void mpbots_vantage_release(long bot_index, char const *why);
+void mpbots_vantage_release(int32_t bot_index, char const *why);
 /* the vantage point for a bot of the role: the best not another's, near
 `position` and no further than `maximum_distance` from it (NONE for none);
 for a defender, one over its team's stand (CTF, a sniper rifle's) or the hill
 (King: the game's goal), `objective` */
-short mpbots_vantage_choose(long bot_index, real_point3d const *position, real_point3d const *objective,
+short mpbots_vantage_choose(int32_t bot_index, real_point3d const *position, real_point3d const *objective,
 	real maximum_distance);
 /* a team's flag stand (the place the vantage points see; FALSE for none) */
-boolean mpbots_vantage_stand(long team, real_point3d *point);
+boolean mpbots_vantage_stand(int32_t team, real_point3d *point);
 /* a vantage point's ground and surface; a defender's post of its team */
-void mpbots_vantage_point(short vantage, real_point3d *point, long *surface_index);
-boolean mpbots_vantage_post(long team, short post, real_point3d *point, long *surface_index);
-long mpbots_vantage_post_count(long team);
-long mpbots_vantage_count(void);
+void mpbots_vantage_point(short vantage, real_point3d *point, int32_t *surface_index);
+boolean mpbots_vantage_post(int32_t team, short post, real_point3d *point, int32_t *surface_index);
+int32_t mpbots_vantage_post_count(int32_t team);
+int32_t mpbots_vantage_count(void);
 /* the places a vantage point sees (a bit a place), and the places */
-unsigned long mpbots_vantage_sees(short vantage);
-long mpbots_places_count(void);
-struct mpbots_place const *mpbots_place_get(long index);
+uint32_t mpbots_vantage_sees(short vantage);
+int32_t mpbots_places_count(void);
+struct mpbots_place const *mpbots_place_get(int32_t index);
 /* why a bot left its vantage point */
 enum
 {
@@ -347,14 +347,14 @@ enum
 /* the statistics of debug.txt's tactics line */
 struct mpbots_tactics_counts
 {
-	long lanes_taken;
-	long waypoints_passed;
-	long lanes_given_up;
-	long vantages_chosen;
-	long vantages_reached;
-	long vantage_leaves[NUMBER_OF_BOTS_VANTAGE_LEFT];
-	long vantage_failures;
-	long posts_taken;
+	int32_t lanes_taken;
+	int32_t waypoints_passed;
+	int32_t lanes_given_up;
+	int32_t vantages_chosen;
+	int32_t vantages_reached;
+	int32_t vantage_leaves[NUMBER_OF_BOTS_VANTAGE_LEFT];
+	int32_t vantage_failures;
+	int32_t posts_taken;
 };
 
 extern struct mpbots_tactics_counts mpbots_tactics_counts;

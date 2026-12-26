@@ -36,10 +36,10 @@ the port's zlib (port/third_party/zlib: a menus folder's PNGs are anyone's).
 #include <time.h>
 
 /* the game's (port/linux/game/hud_hires_tags.c) */
-long hud_hires_asset_at(unsigned long address, long width, long height);
+int32_t hud_hires_asset_at(uint32_t address, int32_t width, int32_t height);
 #ifdef HALO_MODS
 /* (port/linux/game/mod_hud_pictures.c) */
-long mod_hud_picture_at(unsigned long address, long width, long height);
+int32_t mod_hud_picture_at(uint32_t address, int32_t width, int32_t height);
 #endif
 
 /* (the HUD's, both sets of titles and the MCC maps' sheets: 84, 35, 35
@@ -62,14 +62,14 @@ enum
 static struct
 {
 	unsigned int texture;
-	unsigned long levels;
+	uint32_t levels;
 	int failed;
 	int other_pixels_logged;
 	/* (decoded ahead: these, the decoding thread's until it is done, under
 	decode_lock) */
 	int decode_state;
 	unsigned char *pixels;
-	unsigned long width, height;
+	uint32_t width, height;
 } textures[MAXIMUM_TEXTURES];
 
 /* (the thread, detached, is waited for by its decode_running) */
@@ -77,30 +77,30 @@ static pthread_mutex_t decode_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t decode_finished = PTHREAD_COND_INITIALIZER;
 static int decode_running, decode_stopping;
 
-static unsigned char *png_decode(const unsigned char *data, unsigned long size, unsigned long *png_width,
-	unsigned long *png_height);
-static unsigned long big_endian_long(const unsigned char *bytes);
-static unsigned int png_pixels_texture(unsigned char *pixels, unsigned long width, unsigned long height,
-	unsigned long *levels);
+static unsigned char *png_decode(const unsigned char *data, uint32_t size, uint32_t *png_width,
+	uint32_t *png_height);
+static uint32_t big_endian_long(const unsigned char *bytes);
+static unsigned int png_pixels_texture(unsigned char *pixels, uint32_t width, uint32_t height,
+	uint32_t *levels);
 
-long hud_hires_asset_count(void)
+int32_t hud_hires_asset_count(void)
 {
-	return hud_hires_embedded_count < MAXIMUM_TEXTURES ? (long)hud_hires_embedded_count : MAXIMUM_TEXTURES;
+	return hud_hires_embedded_count < MAXIMUM_TEXTURES ? (int32_t)hud_hires_embedded_count : MAXIMUM_TEXTURES;
 }
 
-char const *hud_hires_asset_tag(long asset)
+char const *hud_hires_asset_tag(int32_t asset)
 {
 	return hud_hires_embedded[asset].tag;
 }
 
-long hud_hires_asset_bitmap(long asset)
+int32_t hud_hires_asset_bitmap(int32_t asset)
 {
 	return hud_hires_embedded[asset].bitmap;
 }
 
 /* whether the texture can stand for a bitmap of this size: a whole multiple
 of it, the same both ways */
-long hud_hires_asset_fits(long asset, long width, long height)
+int32_t hud_hires_asset_fits(int32_t asset, int32_t width, int32_t height)
 {
 	const struct hud_hires_embedded *embedded = &hud_hires_embedded[asset];
 
@@ -108,19 +108,19 @@ long hud_hires_asset_fits(long asset, long width, long height)
 		embedded->width / width == embedded->height / height && embedded->width / width > 1;
 }
 
-long hud_hires_asset_mcc(long asset)
+int32_t hud_hires_asset_mcc(int32_t asset)
 {
 	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].mcc;
 }
 
 static int hud_enabled, titles_enabled, titles_cyborg, titles_from_files;
-static unsigned long settings_changes;
+static uint32_t settings_changes;
 
 /* the settings read again when the configuration has changed, counted when
 either is not as it was */
 static void settings_read(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -130,7 +130,7 @@ static void settings_read(void)
 		int cyborg = title_font && !strcmp(title_font, "cyborg");
 		int from_files = title_font && !strcmp(title_font, "halo");
 
-		if (read_at != (unsigned long)-1 && (hud != hud_enabled || titles != titles_enabled || cyborg != titles_cyborg ||
+		if (read_at != (uint32_t)-1 && (hud != hud_enabled || titles != titles_enabled || cyborg != titles_cyborg ||
 			from_files != titles_from_files))
 			settings_changes++;
 		read_at = config_changes();
@@ -141,7 +141,7 @@ static void settings_read(void)
 	}
 }
 
-unsigned long hud_hires_settings(void)
+uint32_t hud_hires_settings(void)
 {
 	settings_read();
 	return settings_changes;
@@ -164,12 +164,12 @@ and chester (OpenCE #918), relicensed under their 12-05 grant. */
 static struct
 {
 	char *path;
-	unsigned long size, stamp[2];
+	uint32_t size, stamp[2];
 	/* the picture's size, from its header */
-	unsigned long width, height;
+	uint32_t width, height;
 	unsigned char *png;
 	unsigned int texture;
-	unsigned long levels;
+	uint32_t levels;
 	int failed;
 	/* (its misfit said once) */
 	int misfit_logged;
@@ -180,7 +180,7 @@ void hud_hires_mod_pictures_changed(void)
 	settings_changes++;
 }
 
-static int mod_picture_asset(long asset)
+static int mod_picture_asset(int32_t asset)
 {
 	return asset >= MOD_PICTURES && asset < MOD_PICTURES + MOD_PICTURE_COUNT && mod_pictures[asset - MOD_PICTURES].path;
 }
@@ -188,12 +188,12 @@ static int mod_picture_asset(long asset)
 #ifdef HALO_MODS
 /* the slot of the mods' file's picture (read now if it is new or changed),
 if it can stand for a bitmap of this size, else -1 */
-static long mod_picture_slot(long file, unsigned long width, unsigned long height)
+static int32_t mod_picture_slot(int32_t file, uint32_t width, uint32_t height)
 {
 	static int mod_pictures_full_logged;
 	const char *path = port_mods_file_path(file);
-	unsigned long size, stamp[2];
-	long index, slot = -1;
+	uint32_t size, stamp[2];
+	int32_t index, slot = -1;
 
 	if (!path || !port_mods_file_stamp(file, &size, stamp) || !width || !height)
 		return -1;
@@ -258,7 +258,7 @@ static long mod_picture_slot(long file, unsigned long width, unsigned long heigh
 		mod_pictures[slot].width / width != mod_pictures[slot].height / height || mod_pictures[slot].width / width < 2)
 	{
 		if (!mod_pictures[slot].misfit_logged)
-			platform_log("mods: %s is %lux%lu, not a multiple of its %lux%lu bitmap: the bitmap is drawn as it is",
+			platform_log("mods: %s is %ux%u, not a multiple of its %ux%u bitmap: the bitmap is drawn as it is",
 				path, mod_pictures[slot].width, mod_pictures[slot].height, width, height);
 		mod_pictures[slot].misfit_logged = 1;
 		return -1;
@@ -281,17 +281,17 @@ int hud_hires_title_font_cyborg(void)
 
 /* whether the asset is a title of the cyborg set, which stands in for its
 classic one (hud_hires_tags.c leaves it out of a map's bitmaps) */
-long hud_hires_asset_alternate(long asset)
+int32_t hud_hires_asset_alternate(int32_t asset)
 {
 	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].title == 2;
 }
 
 /* the cyborg set's title for a classic one, or the classic one itself if
 the build has no cyborg set (HALO_CONSOLE_NO_TITLE_CHOICE) */
-static long cyborg_title(long asset)
+static int32_t cyborg_title(int32_t asset)
 {
 	const struct hud_hires_embedded *classic = &hud_hires_embedded[asset];
-	long other;
+	int32_t other;
 
 	for (other = 0; other < hud_hires_asset_count(); other++)
 	{
@@ -317,11 +317,11 @@ drawn and kept */
 static struct title_tool *title_tool;
 static int title_tool_tried;
 /* each classic title's in title_tool_titles, or -1 */
-static long title_tool_index[MAXIMUM_TEXTURES];
+static int32_t title_tool_index[MAXIMUM_TEXTURES];
 static struct
 {
 	unsigned int texture;
-	unsigned long levels;
+	uint32_t levels;
 	int failed;
 } generated[MAXIMUM_TEXTURES];
 
@@ -329,7 +329,7 @@ static struct
 static void title_tool_load(void)
 {
 	char path[1024];
-	long asset, index;
+	int32_t asset, index;
 	clock_t started = clock();
 
 	if (title_tool_tried)
@@ -338,7 +338,7 @@ static void title_tool_load(void)
 	for (asset = 0; asset < MAXIMUM_TEXTURES; asset++)
 		title_tool_index[asset] = -1;
 	platform_translate_path("d:\\maps\\ui.map", path, sizeof(path));
-	title_tool = title_tool_new(path, title_tool_titles, (long)title_tool_title_count);
+	title_tool = title_tool_new(path, title_tool_titles, (int32_t)title_tool_title_count);
 	if (!title_tool)
 	{
 		platform_log("titles: none could be made from ui.map (its titles are not the English ones): "
@@ -351,7 +351,7 @@ static void title_tool_load(void)
 
 		if (embedded->title != 1)
 			continue;
-		for (index = 0; index < (long)title_tool_title_count; index++)
+		for (index = 0; index < (int32_t)title_tool_title_count; index++)
 		{
 			const struct title_tool_title *title = &title_tool_titles[index];
 
@@ -360,13 +360,13 @@ static void title_tool_load(void)
 				title_tool_index[asset] = index;
 		}
 	}
-	platform_log("titles: Halo's titles made from ui.map in %ld ms",
-		(long)((clock() - started) * 1000 / CLOCKS_PER_SEC));
+	platform_log("titles: Halo's titles made from ui.map in %d ms",
+		(int32_t)((clock() - started) * 1000 / CLOCKS_PER_SEC));
 }
 
 /* the title from the player's files standing for a classic one, or the
 classic one itself (the tool cannot make it) */
-static long from_files_title(long asset)
+static int32_t from_files_title(int32_t asset)
 {
 	title_tool_load();
 	if (title_tool_index[asset] < 0 || generated[asset].failed)
@@ -374,9 +374,9 @@ static long from_files_title(long asset)
 	return GENERATED + asset;
 }
 
-static unsigned int from_files_texture(long asset, unsigned long *levels)
+static unsigned int from_files_texture(int32_t asset, uint32_t *levels)
 {
-	unsigned long width = 0, height = 0;
+	uint32_t width = 0, height = 0;
 	unsigned char *pixels;
 
 	if (generated[asset].failed)
@@ -398,10 +398,10 @@ static unsigned int from_files_texture(long asset, unsigned long *levels)
 }
 #endif
 
-long hud_hires_override_find(unsigned long address, unsigned long width, unsigned long height,
-	unsigned long level0_size)
+int32_t hud_hires_override_find(uint32_t address, uint32_t width, uint32_t height,
+	uint32_t level0_size)
 {
-	long asset;
+	int32_t asset;
 
 	settings_read();
 	if (!hud_enabled && !titles_enabled)
@@ -410,14 +410,14 @@ long hud_hires_override_find(unsigned long address, unsigned long width, unsigne
 	/* (a mod's picture of the bitmap first: the HUD's, any pixels) */
 	if (hud_enabled)
 	{
-		long file = mod_hud_picture_at(address, (long)width, (long)height);
-		long slot = file >= 0 ? mod_picture_slot(file, width, height) : -1;
+		int32_t file = mod_hud_picture_at(address, (int32_t)width, (int32_t)height);
+		int32_t slot = file >= 0 ? mod_picture_slot(file, width, height) : -1;
 
 		if (slot >= 0)
 			return MOD_PICTURES + slot;
 	}
 #endif
-	asset = hud_hires_asset_at(address, (long)width, (long)height);
+	asset = hud_hires_asset_at(address, (int32_t)width, (int32_t)height);
 	if (asset < 0 || asset >= hud_hires_asset_count())
 		return -1;
 	if (!(hud_hires_embedded[asset].title ? titles_enabled : hud_enabled))
@@ -450,22 +450,22 @@ long hud_hires_override_find(unsigned long address, unsigned long width, unsigne
 	return asset;
 }
 
-int hud_hires_override_coverage(long asset)
+int hud_hires_override_coverage(int32_t asset)
 {
 	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].coverage;
 }
 
-int hud_hires_override_point_threshold(long asset)
+int hud_hires_override_point_threshold(int32_t asset)
 {
 	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].point_threshold;
 }
 
 /* ---------- decoding */
 
-static unsigned long big_endian_long(const unsigned char *bytes)
+static uint32_t big_endian_long(const unsigned char *bytes)
 {
-	return ((unsigned long)bytes[0] << 24) | ((unsigned long)bytes[1] << 16) |
-		((unsigned long)bytes[2] << 8) | bytes[3];
+	return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) |
+		((uint32_t)bytes[2] << 8) | bytes[3];
 }
 
 static unsigned char paeth(unsigned char left, unsigned char up, unsigned char up_left)
@@ -480,15 +480,15 @@ static unsigned char paeth(unsigned char left, unsigned char up, unsigned char u
 
 /* the PNG's texels, RGBA in rows top first, and its size; NULL if it is not
 one that tools/hud_assets.py writes */
-static unsigned char *png_decode(const unsigned char *data, unsigned long size, unsigned long *png_width,
-	unsigned long *png_height)
+static unsigned char *png_decode(const unsigned char *data, uint32_t size, uint32_t *png_width,
+	uint32_t *png_height)
 {
-	unsigned long position = 8;
-	unsigned long width = size >= 33 ? big_endian_long(data + 16) : 0;
-	unsigned long height = size >= 33 ? big_endian_long(data + 20) : 0;
-	unsigned long stride = width * 4, filtered_size = height * (stride + 1);
+	uint32_t position = 8;
+	uint32_t width = size >= 33 ? big_endian_long(data + 16) : 0;
+	uint32_t height = size >= 33 ? big_endian_long(data + 20) : 0;
+	uint32_t stride = width * 4, filtered_size = height * (stride + 1);
 	unsigned char *compressed = NULL, *filtered = NULL, *pixels = NULL;
-	unsigned long compressed_size = 0, row, column;
+	uint32_t compressed_size = 0, row, column;
 	uLongf inflated_size = filtered_size;
 	int result;
 
@@ -498,8 +498,8 @@ static unsigned char *png_decode(const unsigned char *data, unsigned long size, 
 		return NULL;
 	if (filtered_size + stride * height > MAXIMUM_DECODED_SIZE)
 	{
-		platform_log("png: %lux%lu is too large to decode (more than %lu MB)", width, height,
-			(unsigned long)(MAXIMUM_DECODED_SIZE >> 20));
+		platform_log("png: %ux%u is too large to decode (more than %u MB)", width, height,
+			(uint32_t)(MAXIMUM_DECODED_SIZE >> 20));
 		return NULL;
 	}
 	*png_width = width;
@@ -507,7 +507,7 @@ static unsigned char *png_decode(const unsigned char *data, unsigned long size, 
 	compressed = malloc(size);
 	while (compressed && position + 12 <= size)
 	{
-		unsigned long length = big_endian_long(data + position);
+		uint32_t length = big_endian_long(data + position);
 
 		if (length > size - position - 12)
 			break;
@@ -588,10 +588,10 @@ failed:
 }
 
 /* a GL texture of a decoded PNG's texels (which it frees), as below */
-static unsigned int png_pixels_texture(unsigned char *pixels, unsigned long width, unsigned long height,
-	unsigned long *levels)
+static unsigned int png_pixels_texture(unsigned char *pixels, uint32_t width, uint32_t height,
+	uint32_t *levels)
 {
-	unsigned long largest;
+	uint32_t largest;
 	GLuint texture;
 
 	if (!pixels)
@@ -632,26 +632,26 @@ static unsigned int png_pixels_texture(unsigned char *pixels, unsigned long widt
 	return texture;
 }
 
-unsigned int hud_hires_png_texture(const void *png, unsigned long size, unsigned long *levels)
+unsigned int hud_hires_png_texture(const void *png, uint32_t size, uint32_t *levels)
 {
-	unsigned long width = 0, height = 0;
+	uint32_t width = 0, height = 0;
 	unsigned char *pixels = png_decode(png, size, &width, &height);
 
 	return png_pixels_texture(pixels, width, height, levels);
 }
 
-unsigned char *hud_hires_png_pixels(const void *png, unsigned long size, unsigned long *width, unsigned long *height)
+unsigned char *hud_hires_png_pixels(const void *png, uint32_t size, uint32_t *width, uint32_t *height)
 {
 	*width = *height = 0;
 	return png_decode(png, size, width, height);
 }
 
-unsigned char *hud_hires_override_pixels(long asset, unsigned long *width, unsigned long *height)
+unsigned char *hud_hires_override_pixels(int32_t asset, uint32_t *width, uint32_t *height)
 {
 	*width = *height = 0;
 	if (mod_picture_asset(asset))
 	{
-		long slot = asset - MOD_PICTURES;
+		int32_t slot = asset - MOD_PICTURES;
 
 		return mod_pictures[slot].png ? png_decode(mod_pictures[slot].png, mod_pictures[slot].size, width, height) : NULL;
 	}
@@ -661,7 +661,7 @@ unsigned char *hud_hires_override_pixels(long asset, unsigned long *width, unsig
 		height);
 }
 
-unsigned int hud_hires_override_texture(long asset, unsigned long *levels)
+unsigned int hud_hires_override_texture(int32_t asset, uint32_t *levels)
 {
 	const struct hud_hires_embedded *embedded;
 
@@ -671,8 +671,8 @@ unsigned int hud_hires_override_texture(long asset, unsigned long *levels)
 #endif
 	if (mod_picture_asset(asset))
 	{
-		long slot = asset - MOD_PICTURES;
-		unsigned long width = 0, height = 0;
+		int32_t slot = asset - MOD_PICTURES;
+		uint32_t width = 0, height = 0;
 
 		if (!mod_pictures[slot].texture && mod_pictures[slot].png && !mod_pictures[slot].failed)
 		{
@@ -697,7 +697,7 @@ unsigned int hud_hires_override_texture(long asset, unsigned long *levels)
 	embedded = &hud_hires_embedded[asset];
 	{
 		unsigned char *pixels = NULL;
-		unsigned long width = 0, height = 0;
+		uint32_t width = 0, height = 0;
 		int decoded = 0;
 
 		/* (its PNG decoded as the map loaded, or being decoded: waited for) */
@@ -735,13 +735,13 @@ unsigned int hud_hires_override_texture(long asset, unsigned long *levels)
 
 static void *decode_thread_main(void *unused)
 {
-	long asset, count = hud_hires_asset_count();
+	int32_t asset, count = hud_hires_asset_count();
 
 	(void)unused;
 	for (asset = 0; asset < count; asset++)
 	{
 		const struct hud_hires_embedded *embedded = &hud_hires_embedded[asset];
-		unsigned long width = 0, height = 0;
+		uint32_t width = 0, height = 0;
 		unsigned char *pixels;
 
 		pthread_mutex_lock(&decode_lock);
@@ -774,12 +774,12 @@ static void *decode_thread_main(void *unused)
 }
 
 #ifdef HALO_CONSOLE_HOST_ART
-static long assets_queued[MAXIMUM_TEXTURES];
+static int32_t assets_queued[MAXIMUM_TEXTURES];
 #endif
 
 void hud_hires_map_unloaded(void)
 {
-	long asset;
+	int32_t asset;
 
 #ifdef HALO_CONSOLE_HOST_ART
 	/* (the host's sheets decoded for the map and not drawn) */
@@ -798,9 +798,9 @@ void hud_hires_map_unloaded(void)
 	}
 }
 
-void hud_hires_map_loaded(const long *assets, long count)
+void hud_hires_map_loaded(const int32_t *assets, int32_t count)
 {
-	long index, queued = 0;
+	int32_t index, queued = 0;
 	pthread_t thread;
 
 	hud_hires_map_unloaded();
@@ -834,7 +834,7 @@ void hud_hires_map_loaded(const long *assets, long count)
 		return;
 	for (index = 0; index < count; index++)
 	{
-		long asset = assets[index];
+		int32_t asset = assets[index];
 
 		if (asset >= 0 && asset < hud_hires_asset_count() && !hud_hires_embedded[asset].title &&
 			!textures[asset].texture && !textures[asset].failed)

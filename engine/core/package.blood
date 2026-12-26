@@ -1,0 +1,13 @@
+Package {
+    name: "chupa_core_blood"
+    version: "0.1.0"
+    entry: "chupa.core"
+    ffi: Ffi { symbols: [
+        "chupa_blood_core_fixed_step_ticks",
+        "chupa_blood_core_vblank_cadence",
+        "chupa_blood_core_vblank_until_tick",
+        "chupa_blood_core_counter_seconds",
+        "chupa_host_core_sort_after",
+        "chupa_blood_core_sort",
+    ] }
+}

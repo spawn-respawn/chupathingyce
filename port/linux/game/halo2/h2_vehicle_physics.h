@@ -49,7 +49,7 @@ friction velocity difference (+0x18) and its e-brake values (+0x1C..0x24) */
 struct h2vp_friction_point
 {
 	float position[3];
-	unsigned long flags;
+	uint32_t flags;
 	float fraction;
 	float radius;
 	float moving_velocity_difference;
@@ -64,7 +64,7 @@ strength (+8), height (+0x10), damp (+0x14), normal k1 (+0x18) and k0
 struct h2vp_antigrav_point
 {
 	float position[3];
-	unsigned long flags;
+	uint32_t flags;
 	float strength;
 	float height;
 	float damp;
@@ -93,17 +93,17 @@ box): its vertices in hull_vertices, its contact friction and restitution
 (the shape's +0xC, +0x10) */
 struct h2vp_hull_shape
 {
-	long first_vertex;
-	long vertex_count;
+	int32_t first_vertex;
+	int32_t vertex_count;
 	float friction;
 	float restitution;
 };
 
 struct h2vp_definition
 {
-	unsigned long magic;
-	unsigned long version;
-	unsigned long vehicle_flags;        /* 0x1EC */
+	uint32_t magic;
+	uint32_t version;
+	uint32_t vehicle_flags;        /* 0x1EC */
 	short type;                         /* 0x1F0 */
 	short control;                      /* 0x1F2 */
 	short specific_type;                /* 0x218 */
@@ -146,12 +146,12 @@ struct h2vp_definition
 	damage for its children, bit 1 body damage - and the nodes only they
 	have, by their name here; a hit on them is theirs, not its:
 	h2_vehicle_physics_child_part) */
-	unsigned long damage_info_flags;
-	long child_node_count;
+	uint32_t damage_info_flags;
+	int32_t child_node_count;
 	char child_nodes[H2VP_MAXIMUM_CHILD_NODES][32];
-	long has_death_push;
+	int32_t has_death_push;
 	/* the havok vehicle physics (0x2AC) */
-	unsigned long physics_flags;        /* +0 */
+	uint32_t physics_flags;        /* +0 */
 	float ground_friction;              /* +4 */
 	float ground_depth;                 /* +8 */
 	float ground_damp;                  /* +0xC */
@@ -174,7 +174,7 @@ struct h2vp_definition
 	mean: each body's centre, 0x50, in its node's space - 0 its node, -1 the
 	model's) and whether it was read */
 	float center_of_mass[3];
-	long has_center_of_mass;
+	int32_t has_center_of_mass;
 	/* its rigid hull, for a solver's rigid body (h2_jolt_hull.c): the
 	physics model's shapes of its living rigid bodies - the regions' "base"
 	permutations, not "destroyed" -, in the model's space, world units; their
@@ -187,28 +187,28 @@ struct h2vp_definition
 	float hull_angular_damping;
 	float hull_center[3];
 	float hull_inertia[9];
-	long hull_shape_count;
+	int32_t hull_shape_count;
 	struct h2vp_hull_shape hull_shapes[H2VP_MAXIMUM_HULL_SHAPES];
 	float hull_vertices[H2VP_MAXIMUM_HULL_VERTICES][3];
 	/* (a vehicle whose body is its own - h2_vehicles.c's own_body: its
 	physics' centre of mass Halo 2's, level with the stand-in's - weighs at
 	its body's centre, not at center_of_mass) */
-	long weight_at_body;
+	int32_t weight_at_body;
 	/* (how far its aim turns from its forward, radians: a standing turret's
 	its Halo 2 aim screen's, h2v_turret_aim_limits - the anti-personnel
 	turret's yaw -90..90, pitch -50..50; else its first seat's yaw limits,
 	0x88/0x8C, pitch free. has_yaw_limits 0 none) */
 	float yaw_limits[2];
 	float pitch_limits[2];
-	long has_yaw_limits;
+	int32_t has_yaw_limits;
 	/* (its gun's second trigger on the melee button - the Banshee's fuel
 	rod bomb, Halo 2's trigger input "melee attack") */
-	long secondary_on_melee;
+	int32_t secondary_on_melee;
 	/* (its hatch or canopy: Halo 2's "combat:opening" and "combat:closing"
 	lengths, seconds - the graph's hatch overlay played open while a rider
 	gets in or out, h2_vehicle_hatch_value; has_hatch 0 none) */
 	float hatch_seconds[2];
-	long has_hatch;
+	int32_t has_hatch;
 	/* (its collision damage, obje 0x6C..0x8C: "apply collision damage
 	scale" - what it passes to what it hits -, then the limits of what it
 	takes: from another body's blow
@@ -217,10 +217,10 @@ struct h2vp_definition
 	acceleration and damage scale; world units a second: Havok's contact
 	impulse per mass. h2_collision_damage.c; has_collision 0 not read) */
 	float collision[9];
-	long has_collision;
-	long gear_count;
-	long friction_count;
-	long antigrav_count;
+	int32_t has_collision;
+	int32_t gear_count;
+	int32_t friction_count;
+	int32_t antigrav_count;
 	struct h2vp_gear gears[H2VP_MAXIMUM_GEARS];
 	struct h2vp_friction_point friction[H2VP_MAXIMUM_POINTS];
 	struct h2vp_antigrav_point antigrav[H2VP_MAXIMUM_POINTS];
@@ -228,14 +228,14 @@ struct h2vp_definition
 	definitions - Halo 3's Warthog 2.2, Mongoose 2.0, Ghost 3: how far past one g a contact's normal force may go;
 	0 not read) */
 	float maximum_normal_force;
-	unsigned long end;                  /* (0: the string list's terminator) */
+	uint32_t end;                  /* (0: the string list's terminator) */
 };
 
 /* ---------- prototypes */
 
 /* a vehicle definition's values (its "<name> physics" string list), NULL if
 it has none (not a Halo 2 level, or HALO_H2_STOCK_VEHICLE_PHYSICS) */
-struct h2vp_definition const *h2_vehicle_physics_definition(long definition_index);
-struct h2vp_definition const *h2_vehicle_physics_definition_made(long definition_index);
+struct h2vp_definition const *h2_vehicle_physics_definition(int32_t definition_index);
+struct h2vp_definition const *h2_vehicle_physics_definition_made(int32_t definition_index);
 
 #endif

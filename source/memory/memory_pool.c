@@ -85,11 +85,11 @@ symbols in this file:
 
 /* ---------- prototypes */
 
-static long memory_pool_block_compute_actual_size(
-	long size);
+static int32_t memory_pool_block_compute_actual_size(
+	int32_t size);
 static void *memory_pool_block_new(
 	struct memory_pool *pool,
-	long size);
+	int32_t size);
 static void memory_pool_verify(
 	struct memory_pool *pool);
 static struct memory_pool_block *memory_pool_block_get(
@@ -100,8 +100,8 @@ static struct memory_pool_block *memory_pool_block_get(
 
 /* ---------- public code */
 
-long memory_pool_allocation_size(
-	long size)
+int32_t memory_pool_allocation_size(
+	int32_t size)
 {
 	return size+sizeof(struct memory_pool);
 }
@@ -109,7 +109,7 @@ long memory_pool_allocation_size(
 void memory_pool_initialize(
 	struct memory_pool *pool,
 	char const *name,
-	long size)
+	int32_t size)
 {
 	csmemset(pool, 0, sizeof(struct memory_pool));
 	pool->signature = 'pool';
@@ -123,7 +123,7 @@ void memory_pool_initialize(
 
 struct memory_pool *memory_pool_new(
 	char const *name,
-	long size)
+	int32_t size)
 {
 	struct memory_pool *pool = match_malloc(
 		"c:\\halo\\SOURCE\\memory\\memory_pool.c",
@@ -150,9 +150,9 @@ void memory_pool_delete(
 boolean memory_pool_block_allocate(
 	struct memory_pool *pool,
 	void **reference,
-	long size)
+	int32_t size)
 {
-	long actual_size;
+	int32_t actual_size;
 	struct memory_pool_block *block;
 
 	actual_size = size+sizeof(*block);
@@ -251,9 +251,9 @@ void memory_pool_compact(
 boolean memory_pool_block_reallocate(
 	struct memory_pool *pool,
 	void **reference,
-	long new_size)
+	int32_t new_size)
 {
-	long actual_new_size;
+	int32_t actual_new_size;
 	struct memory_pool_block *block;
 	byte *next_block_address;
 
@@ -291,23 +291,23 @@ boolean memory_pool_block_reallocate(
 	return FALSE;
 }
 
-long memory_pool_get_free_size(
+int32_t memory_pool_get_free_size(
 	struct memory_pool *pool)
 {
 	return pool->free_size;
 }
 
-long memory_pool_get_used_size(
+int32_t memory_pool_get_used_size(
 	struct memory_pool *pool)
 {
 #ifdef HALO_64BIT
-	return !pool->last_block ? 0 : (unsigned long)((byte *)pool->last_block + pool->last_block->size - (byte *)pool->base_address);
+	return !pool->last_block ? 0 : (uint32_t)((byte *)pool->last_block + pool->last_block->size - (byte *)pool->base_address);
 #else
-	return !pool->last_block ? 0 : (unsigned long)pool->last_block + pool->last_block->size - (unsigned long)pool->base_address;
+	return !pool->last_block ? 0 : (uint32_t)pool->last_block + pool->last_block->size - (uint32_t)pool->base_address;
 #endif
 }
 
-long memory_pool_get_contiguous_free_size(
+int32_t memory_pool_get_contiguous_free_size(
 	struct memory_pool *pool)
 {
 	return pool->size - memory_pool_get_used_size(pool);
@@ -315,8 +315,8 @@ long memory_pool_get_contiguous_free_size(
 
 /* ---------- private code */
 
-static long memory_pool_block_compute_actual_size(
-	long size)
+static int32_t memory_pool_block_compute_actual_size(
+	int32_t size)
 {
 	size += sizeof(struct memory_pool_block);
 	if (size&3)
@@ -329,7 +329,7 @@ static long memory_pool_block_compute_actual_size(
 
 static void *memory_pool_block_new(
 	struct memory_pool *pool,
-	long size)
+	int32_t size)
 {
 	byte *address;
 

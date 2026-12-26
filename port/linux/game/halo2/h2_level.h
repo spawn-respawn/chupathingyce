@@ -128,10 +128,10 @@ enum h2_level_part
 };
 
 /* the build-time test switches set, as bits (h2_level.c) */
-unsigned long h2_level_build_switches(void);
+uint32_t h2_level_build_switches(void);
 
 /* a made level's header: what `part` was made at (its table's), 0 if not said */
-unsigned long h2_level_header_part_version(
+uint32_t h2_level_header_part_version(
 	unsigned char const *header,
 	short part);
 
@@ -166,18 +166,18 @@ rasterizer_texture_camera_map) */
 
 struct h2_level_build_result
 {
-	long tag_count;
-	long kit_tag_count;
-	long bsp_bytes;
-	long tag_bytes;
-	long bitmap_bytes;
-	long lightmap_bytes;
-	long surfaces;
-	long vertices;
-	long materials;
-	long clusters;
-	long instances;
-	long instance_surfaces;
+	int32_t tag_count;
+	int32_t kit_tag_count;
+	int32_t bsp_bytes;
+	int32_t tag_bytes;
+	int32_t bitmap_bytes;
+	int32_t lightmap_bytes;
+	int32_t surfaces;
+	int32_t vertices;
+	int32_t materials;
+	int32_t clusters;
+	int32_t instances;
+	int32_t instance_surfaces;
 	unsigned long long microseconds;
 	char why[H2_LEVEL_WHY_SIZE];
 };
@@ -212,7 +212,7 @@ the old t:\\h2's when only that has it; written always to H2_LEVEL_FOLDER */
 void h2_level_folder_file(
 	char const *file,
 	char *path,
-	long path_size);
+	int32_t path_size);
 
 /* whether maps_directory/name.map is a Halo 2 map (the maps folder's) */
 boolean h2_level_is_halo2_map(
@@ -222,7 +222,7 @@ boolean h2_level_is_halo2_map(
 /* the level this machine makes of maps_directory/name.map, as a
 multiplayer game names its map (never 0; 0: no such map): two machines'
 differ when their levels would */
-unsigned long h2_level_network_identity(
+uint32_t h2_level_network_identity(
 	char const *maps_directory,
 	char const *name);
 
@@ -241,14 +241,14 @@ boolean h2_level_cache_path(
 	char const *maps_directory,
 	char const *name,
 	char *path,
-	long path_size,
+	int32_t path_size,
 	struct h2_level_build_result *result);
 
 /* (the sound loader: h2_cache_segment_memory) a block in the memory window
 when it has room (NULL: none, or under 256 KB - then the C heap), and one
 let go (the window's or the C heap's) */
-void *h2_level_window_alloc(unsigned long size);
-void h2_level_window_free(void *p, unsigned long size);
+void *h2_level_window_alloc(uint32_t size);
+void h2_level_window_free(void *p, uint32_t size);
 
 /* this build's Halo 2 compatibility (15 bits, never 0), 0 with no MCC Halo 2
 maps in maps_directory: a join's and a listing's (network_wire.h) */
@@ -264,7 +264,7 @@ char const *h2_level_title(char const *maps_directory, char const *name);
 
 /* a Halo 2 campaign level's own description (the map's strings, English):
 TRUE with it in out, FALSE with none there */
-boolean h2_level_description(char const *maps_directory, char const *name, char *out, long out_size);
+boolean h2_level_description(char const *maps_directory, char const *name, char *out, int32_t out_size);
 
 /* the maps folder the last level was asked for from ("" before one) */
 char const *h2_level_maps_directory(void);
@@ -273,8 +273,8 @@ char const *h2_level_maps_directory(void);
 multiplayer map's own, or a campaign level's map shot -, B8G8R8A8 pixels
 width x height, the caller frees; NULL when there is none, `why` saying
 why */
-unsigned char *h2_level_map_picture_read(char const *maps_directory, char const *name, boolean campaign, long *width,
-	long *height, char *why, long why_size);
+unsigned char *h2_level_map_picture_read(char const *maps_directory, char const *name, boolean campaign, int32_t *width,
+	int32_t *height, char *why, int32_t why_size);
 
 /* made, whatever is there (tools and tests) */
 boolean h2_level_build(
@@ -313,19 +313,19 @@ void h2_load_draw_coarse(void);
 /* (map_loaders.c's resolve) the level maps_directory/name.map named, to be
 made as it loads: its header made for the loader's slot, path (path_size)
 the MCC map's own; FALSE and why if it cannot be */
-boolean h2_level_direct_prepare(char const *maps_directory, char const *name, char *path, long path_size, char *why, long why_size);
+boolean h2_level_direct_prepare(char const *maps_directory, char const *name, char *path, int32_t path_size, char *why, int32_t why_size);
 /* (cache_files_windows.c) the header (CACHE_HEADER_SIZE bytes) of the direct
 level prepared for name, if one was */
 boolean h2_level_direct_header(char const *name, void *header);
 /* (cache_files.c, where the tag data would be read) the direct level's tags
 made into the tag cache at tags, room bytes, and its header made whole into
 header; FALSE and why if not */
-boolean h2_level_direct_make(char const *name, unsigned char *tags, unsigned long room, void *header, char *why, long why_size);
+boolean h2_level_direct_make(char const *name, unsigned char *tags, uint32_t room, void *header, char *why, int32_t why_size);
 /* (cache_files.c) the tag cache room a direct level's make came to, remembered for its next load */
-void h2_level_direct_room_remember(char const *name, unsigned long room);
+void h2_level_direct_room_remember(char const *name, uint32_t room);
 /* (the cache file thread) size bytes at offset of the direct level's virtual
 file into buffer (zeros where it holds nothing) */
-boolean h2_level_direct_read(unsigned long offset, unsigned long size, void *buffer);
+boolean h2_level_direct_read(uint32_t offset, uint32_t size, void *buffer);
 /* the direct level let go if it is the one named (NULL or "": whichever it is) */
 void h2_level_direct_unload_named(char const *name);
 /* the direct level let go (the level unloaded) */
@@ -335,11 +335,11 @@ boolean h2_level_direct_loaded(void);
 /* (h2_texture_sidecar.c, the PC tier) the direct level's sidecar entries
 (H2_TEXTURE_SIDECAR_ENTRY_SIZE each, in memory): their offsets the texture
 source's records of the full-size pixels; FALSE if none */
-boolean h2_level_direct_sidecar(unsigned char const **entries, long *count);
+boolean h2_level_direct_sidecar(unsigned char const **entries, int32_t *count);
 /* (HALO_H2_DIRECT_CHECK=1, cache_files.c: a file level's tags read and
 relocated) the compare tool: the level made again directly and compared */
-void h2_level_direct_check(char const *map_name, unsigned char *tags, unsigned long tag_data_size, unsigned long tag_cache_size,
-	int (*file_read)(void *context, unsigned long offset, unsigned long size, void *to));
+void h2_level_direct_check(char const *map_name, unsigned char *tags, uint32_t tag_data_size, uint32_t tag_cache_size,
+	int (*file_read)(void *context, uint32_t offset, uint32_t size, void *to));
 
 /* a multiplayer vehicle placement's spawn flags past its game types' (0x5A,
 h2_level.c h2_vehicle_spawn_flags): a spot the game type's vehicles fill (its

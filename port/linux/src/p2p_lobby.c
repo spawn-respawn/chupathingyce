@@ -155,8 +155,8 @@ struct listing
 {
 	int version;
 	int flags;
-	unsigned long sequence;
-	unsigned long time;
+	uint32_t sequence;
+	uint32_t time;
 	unsigned char key[P2P_KEY_SIZE];
 	unsigned char token[P2P_TOKEN_SIZE];
 	/* (_listing_password: its token, sealed) */
@@ -182,8 +182,8 @@ struct game
 {
 	int used;
 	unsigned char key_hash[P2P_KEY_HASH_SIZE];
-	unsigned long sequence;
-	unsigned long heard_time;
+	uint32_t sequence;
+	uint32_t heard_time;
 	/* as it came (one the same again needs no check) */
 	unsigned char payload[MAXIMUM_LISTING_SIZE];
 	int payload_size;
@@ -193,8 +193,8 @@ struct game
 struct tombstone
 {
 	unsigned char key_hash[P2P_KEY_HASH_SIZE];
-	unsigned long sequence;
-	unsigned long time;
+	uint32_t sequence;
+	uint32_t time;
 };
 
 struct queued
@@ -233,17 +233,17 @@ static struct
 	/* listed: with this token; its listing as last published */
 	int listed;
 	unsigned char token[P2P_TOKEN_SIZE];
-	unsigned long sequence;
+	uint32_t sequence;
 	unsigned char listing[MAXIMUM_LISTING_SIZE];
 	int listing_size;
 	/* (the network version it carries: a newer one the legacy table proves
 	publishes it again at once, delta.c's auto-announce) */
 	int listing_version;
-	unsigned long published_time;
+	uint32_t published_time;
 	/* a publish wanted (the game changed, a query, the slot needs mending),
 	not before this */
 	int republish_wanted;
-	unsigned long republish_time;
+	uint32_t republish_time;
 
 	/* browsing */
 	int browsing;
@@ -258,7 +258,7 @@ static struct
 	int failed_count;
 } lobby;
 
-static int elapsed(unsigned long since, unsigned long time)
+static int elapsed(uint32_t since, uint32_t time)
 {
 	return (unsigned int)(p2p_now() - since) >= (unsigned int)time;
 }
@@ -299,7 +299,7 @@ static int signing_key_hash(const unsigned char *key, unsigned char *hash)
 
 /* ---------- the listing */
 
-static void put_long(unsigned char *bytes, unsigned long value)
+static void put_long(unsigned char *bytes, uint32_t value)
 {
 	bytes[0] = (unsigned char)(value >> 24);
 	bytes[1] = (unsigned char)(value >> 16);
@@ -307,9 +307,9 @@ static void put_long(unsigned char *bytes, unsigned long value)
 	bytes[3] = (unsigned char)value;
 }
 
-static unsigned long get_long(const unsigned char *bytes)
+static uint32_t get_long(const unsigned char *bytes)
 {
-	return (unsigned long)bytes[0] << 24 | (unsigned long)bytes[1] << 16 | (unsigned long)bytes[2] << 8 | bytes[3];
+	return (uint32_t)bytes[0] << 24 | (uint32_t)bytes[1] << 16 | (uint32_t)bytes[2] << 8 | bytes[3];
 }
 
 static int put_text(unsigned char *bytes, const char *text, int maximum)
@@ -348,7 +348,7 @@ static int listing_make(unsigned char *bytes, int flags)
 	bytes[size++] = (unsigned char)flags;
 	put_long(bytes + size, ++lobby.sequence);
 	size += 4;
-	put_long(bytes + size, (unsigned long)time(NULL));
+	put_long(bytes + size, (uint32_t)time(NULL));
 	size += 4;
 	memcpy(bytes + size, p2p_signing_key(), P2P_KEY_SIZE);
 	size += P2P_KEY_SIZE;
@@ -518,14 +518,14 @@ static void publish(void)
 
 /* a publish soon: at once if none was lately, else when TRIGGER_INTERVAL
 has passed (plus jitter) */
-static void republish_soon(unsigned long jitter)
+static void republish_soon(uint32_t jitter)
 {
-	unsigned long earliest = lobby.published_time + TRIGGER_INTERVAL;
-	unsigned long when = p2p_now() + jitter;
+	uint32_t earliest = lobby.published_time + TRIGGER_INTERVAL;
+	uint32_t when = p2p_now() + jitter;
 
-	if ((long)(earliest - when) > 0)
+	if ((int32_t)(earliest - when) > 0)
 		when = earliest;
-	if (!lobby.republish_wanted || (long)(lobby.republish_time - when) > 0)
+	if (!lobby.republish_wanted || (int32_t)(lobby.republish_time - when) > 0)
 		lobby.republish_time = when;
 	lobby.republish_wanted = 1;
 }
@@ -566,7 +566,7 @@ static void update_hosting(const unsigned char *token, int player_count, int max
 		platform_log("Internet play: the game is listed in everyone's server browser (public)");
 		return;
 	}
-	if ((lobby.republish_wanted && (long)(p2p_now() - lobby.republish_time) >= 0) ||
+	if ((lobby.republish_wanted && (int32_t)(p2p_now() - lobby.republish_time) >= 0) ||
 		elapsed(lobby.published_time, REPUBLISH_INTERVAL) || (int)title_advertised_version((unsigned int)delta_legacy_announce()) != lobby.listing_version)
 	{
 		publish();
@@ -664,7 +664,7 @@ and nothing cleared it); a live one: within LIVE_WINDOW, not one long gone,
 published again by someone who kept it */
 static int listing_current(const unsigned char *payload, int size, int retained)
 {
-	long difference, window = retained ? RETAINED_WINDOW : LIVE_WINDOW;
+	int32_t difference, window = retained ? RETAINED_WINDOW : LIVE_WINDOW;
 
 	if (size < MINIMUM_LISTING_SIZE || size > MAXIMUM_LISTING_SIZE || payload[0] != 'H' || payload[1] != 'L' ||
 		payload[2] != LISTING_FORMAT)
@@ -672,7 +672,7 @@ static int listing_current(const unsigned char *payload, int size, int retained)
 		return 0;
 	}
 	/* (the time: bytes 10 to 13) */
-	difference = (long)(get_long(payload + 10) - (unsigned long)time(NULL));
+	difference = (int32_t)(get_long(payload + 10) - (uint32_t)time(NULL));
 	return difference <= window && difference >= -window;
 }
 
@@ -798,7 +798,7 @@ static void listing_take(const struct queued *queued, const struct listing *list
 					if (!theirs)
 						oldest = index;
 				}
-				else if ((long)(lobby.games[index].heard_time - lobby.games[oldest].heard_time) < 0)
+				else if ((int32_t)(lobby.games[index].heard_time - lobby.games[oldest].heard_time) < 0)
 					oldest = index;
 			}
 			if (oldest < 0)
@@ -855,7 +855,7 @@ static void listing_take(const struct queued *queued, const struct listing *list
 
 static void update_browsing(void)
 {
-	unsigned long start = p2p_now();
+	uint32_t start = p2p_now();
 	int index;
 
 	if (lobby.query_wanted)
@@ -1112,7 +1112,7 @@ static int listing_order(const void *first, const void *second)
 
 int p2p_lobby_games(struct p2p_listing *games, int maximum_count)
 {
-	unsigned long heard_times[MAXIMUM_GAMES];
+	uint32_t heard_times[MAXIMUM_GAMES];
 	unsigned char copies[MAXIMUM_GAMES];
 	int count = 0, kept = 0;
 	int index, pass;

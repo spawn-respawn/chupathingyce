@@ -82,7 +82,7 @@ damage effect, shield and body before and after).
 #define H2_ALIGN __attribute__((force_align_arg_pointer))
 
 void platform_log(char const *format, ...);
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* ---------- constants */
 
@@ -197,18 +197,18 @@ static struct
 
 /* ---------- private code (the builder) */
 
-H2_ALIGN static float h2d_real(struct h2_cache *cache, unsigned long address)
+H2_ALIGN static float h2d_real(struct h2_cache *cache, uint32_t address)
 {
-	unsigned long bits = h2_cache_read32(cache, address);
+	uint32_t bits = h2_cache_read32(cache, address);
 	float value;
 
 	memcpy(&value, &bits, sizeof(value));
 	return value;
 }
 
-H2_ALIGN static unsigned long h2d_globals(struct h2_cache *cache)
+H2_ALIGN static uint32_t h2d_globals(struct h2_cache *cache)
 {
-	long matg = h2_cache_tag_find(cache, 'matg', "globals\\globals");
+	int32_t matg = h2_cache_tag_find(cache, 'matg', "globals\\globals");
 	struct h2_cache_tag t;
 
 	return matg != NONE && h2_cache_tag_get(cache, matg, &t) ? t.address : 0;
@@ -216,16 +216,16 @@ H2_ALIGN static unsigned long h2d_globals(struct h2_cache *cache)
 
 /* a global material's (by name) armor: its general and specific armor's
 string ids; FALSE: no such material */
-H2_ALIGN static boolean h2d_armor(struct h2_cache *cache, unsigned long globals, unsigned long material, unsigned long armor[2])
+H2_ALIGN static boolean h2d_armor(struct h2_cache *cache, uint32_t globals, uint32_t material, uint32_t armor[2])
 {
-	long count, i;
-	unsigned long elements;
+	int32_t count, i;
+	uint32_t elements;
 
 	if (!globals || !h2_cache_block(cache, globals + H2D_GLOBALS_MATERIALS, H2D_GLOBAL_MATERIAL_SIZE, &count, &elements))
 		return FALSE;
 	for (i = 0; i < count; i++)
 	{
-		unsigned long at = elements + H2D_GLOBAL_MATERIAL_SIZE * i;
+		uint32_t at = elements + H2D_GLOBAL_MATERIAL_SIZE * i;
 
 		if (h2_cache_read32(cache, at) == material)
 		{
@@ -239,10 +239,10 @@ H2_ALIGN static boolean h2d_armor(struct h2_cache *cache, unsigned long globals,
 
 /* the damage table's multiplier for damage groups on armors (each
 group's modifier for each armor, multiplied) */
-H2_ALIGN static float h2d_table(struct h2_cache *cache, unsigned long globals, unsigned long const groups[2], unsigned long const armor[2])
+H2_ALIGN static float h2d_table(struct h2_cache *cache, uint32_t globals, uint32_t const groups[2], uint32_t const armor[2])
 {
-	long table_count, group_count, i, j, k;
-	unsigned long table, group_elements;
+	int32_t table_count, group_count, i, j, k;
+	uint32_t table, group_elements;
 	float result = 1.0f;
 
 	if (!h2_cache_block(cache, globals + H2D_GLOBALS_DAMAGE_TABLE, 0x8, &table_count, &table) || table_count < 1 ||
@@ -254,9 +254,9 @@ H2_ALIGN static float h2d_table(struct h2_cache *cache, unsigned long globals, u
 	{
 		for (j = 0; j < group_count; j++)
 		{
-			unsigned long group = group_elements + 0xC * j;
-			long modifier_count;
-			unsigned long modifiers;
+			uint32_t group = group_elements + 0xC * j;
+			int32_t modifier_count;
+			uint32_t modifiers;
 
 			if (h2_cache_read32(cache, group) != groups[i])
 				continue;
@@ -264,7 +264,7 @@ H2_ALIGN static float h2d_table(struct h2_cache *cache, unsigned long globals, u
 			{
 				for (k = 0; k < 2; k++)
 				{
-					long m;
+					int32_t m;
 
 					for (m = 0; m < modifier_count; m++)
 					{
@@ -309,11 +309,11 @@ short h2_damage_player_material_type(short species, short layer)
 	return h2d_species[species].material_types[layer];
 }
 
-H2_ALIGN boolean h2_damage_info_read(struct h2_cache *cache, long object_tag, struct h2_damage_info *info)
+H2_ALIGN boolean h2_damage_info_read(struct h2_cache *cache, int32_t object_tag, struct h2_damage_info *info)
 {
 	struct h2_cache_tag t, model;
-	long model_tag, count;
-	unsigned long elements;
+	int32_t model_tag, count;
+	uint32_t elements;
 
 	memset(info, 0, sizeof(*info));
 	if (object_tag == NONE || !h2_cache_tag_get(cache, object_tag, &t) ||
@@ -343,14 +343,14 @@ section at 6), its damage info's sections at 0xBC (0x38 each: flags at 4 -
 0x80 headshotable; 0x100 ignores shields) */
 H2_ALIGN boolean h2_damage_material_section_flags(
 	struct h2_cache *cache,
-	long object_tag,
-	unsigned long material_name,
+	int32_t object_tag,
+	uint32_t material_name,
 	short *section_out,
-	unsigned long *flags)
+	uint32_t *flags)
 {
 	struct h2_cache_tag t, model;
-	long model_tag, material_count, info_count, section_count, i;
-	unsigned long materials, info, sections;
+	int32_t model_tag, material_count, info_count, section_count, i;
+	uint32_t materials, info, sections;
 
 	*section_out = NONE;
 	*flags = 0;
@@ -384,21 +384,21 @@ Regret's: a hit there goes to the body, whatever shield the object has; that
 shield is for the sections without it (the Jackal's arm shield) */
 H2_ALIGN boolean h2_damage_material_ignores_shields(
 	struct h2_cache *cache,
-	long object_tag,
-	unsigned long material_name)
+	int32_t object_tag,
+	uint32_t material_name)
 {
 	short section;
-	unsigned long flags;
+	uint32_t flags;
 
 	return h2_damage_material_section_flags(cache, object_tag, material_name, &section, &flags) && (flags & 0x100) != 0;
 }
 
 /* a Halo 2 model's (hlmt) damage info */
-H2_ALIGN static boolean h2d_model_info_read(struct h2_cache *cache, long model_tag, struct h2_damage_info *info)
+H2_ALIGN static boolean h2d_model_info_read(struct h2_cache *cache, int32_t model_tag, struct h2_damage_info *info)
 {
 	struct h2_cache_tag model;
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 
 	memset(info, 0, sizeof(*info));
 	if (model_tag == NONE || !h2_cache_tag_get(cache, model_tag, &model) ||
@@ -414,9 +414,9 @@ H2_ALIGN static boolean h2d_model_info_read(struct h2_cache *cache, long model_t
 	return info->found;
 }
 
-H2_ALIGN float h2_damage_multiplier(struct h2_cache *cache, long damage_tag, unsigned long global_material)
+H2_ALIGN float h2_damage_multiplier(struct h2_cache *cache, int32_t damage_tag, uint32_t global_material)
 {
-	unsigned long globals = h2d_globals(cache), groups[2], armor[2];
+	uint32_t globals = h2d_globals(cache), groups[2], armor[2];
 	struct h2_cache_tag d;
 
 	if (!globals || damage_tag == NONE || !h2_cache_tag_get(cache, damage_tag, &d) || !h2d_armor(cache, globals, global_material, armor))
@@ -426,25 +426,25 @@ H2_ALIGN float h2_damage_multiplier(struct h2_cache *cache, long damage_tag, uns
 	return h2d_table(cache, globals, groups, armor);
 }
 
-H2_ALIGN static unsigned long h2d_material_named(struct h2_cache *cache, char const *name);
+H2_ALIGN static uint32_t h2d_material_named(struct h2_cache *cache, char const *name);
 
 /* a global material's armors (string ids) */
-H2_ALIGN static boolean h2d_class_armor(struct h2_cache *cache, unsigned long material, unsigned long armor[2])
+H2_ALIGN static boolean h2d_class_armor(struct h2_cache *cache, uint32_t material, uint32_t armor[2])
 {
 	return h2d_armor(cache, h2d_globals(cache), material, armor);
 }
 
 /* a global material's named by its string id: its class */
-H2_ALIGN short h2_damage_armor_class(struct h2_cache *cache, unsigned long global_material)
+H2_ALIGN short h2_damage_armor_class(struct h2_cache *cache, uint32_t global_material)
 {
-	unsigned long armor[2], representative[2];
-	long k;
+	uint32_t armor[2], representative[2];
+	int32_t k;
 
 	if (!global_material || !h2d_class_armor(cache, global_material, armor))
 		return NONE;
-	for (k = 0; k < (long)NUMBEROF(h2d_class_materials); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(h2d_class_materials); k++)
 	{
-		unsigned long id = h2d_material_named(cache, h2d_class_materials[k]);
+		uint32_t id = h2d_material_named(cache, h2d_class_materials[k]);
 
 		if (id && h2d_class_armor(cache, id, representative) && representative[0] == armor[0] && representative[1] == armor[1])
 			return (short)k;
@@ -460,9 +460,9 @@ H2_ALIGN short h2_damage_armor_class_named(struct h2_cache *cache, char const *n
 
 short h2_damage_vehicle_material_type(char const *name)
 {
-	long v;
+	int32_t v;
 
-	for (v = 0; name && v < (long)NUMBEROF(h2d_vehicles); v++)
+	for (v = 0; name && v < (int32_t)NUMBEROF(h2d_vehicles); v++)
 	{
 		if (!strncmp(name, h2d_vehicles[v].name, strlen(h2d_vehicles[v].name)))
 			return h2d_vehicles[v].material_type;
@@ -471,17 +471,17 @@ short h2_damage_vehicle_material_type(char const *name)
 }
 
 /* a global material's string id by its name; 0: none */
-H2_ALIGN static unsigned long h2d_material_named(struct h2_cache *cache, char const *name)
+H2_ALIGN static uint32_t h2d_material_named(struct h2_cache *cache, char const *name)
 {
-	unsigned long globals = h2d_globals(cache), elements;
-	long count, i;
+	uint32_t globals = h2d_globals(cache), elements;
+	int32_t count, i;
 	char text[64];
 
 	if (!globals || !h2_cache_block(cache, globals + H2D_GLOBALS_MATERIALS, H2D_GLOBAL_MATERIAL_SIZE, &count, &elements))
 		return 0;
 	for (i = 0; i < count; i++)
 	{
-		unsigned long id = h2_cache_read32(cache, elements + H2D_GLOBAL_MATERIAL_SIZE * i);
+		uint32_t id = h2_cache_read32(cache, elements + H2D_GLOBAL_MATERIAL_SIZE * i);
 
 		if (h2_cache_string(cache, id, text, sizeof(text)) && !strcmp(text, name))
 			return id;
@@ -489,11 +489,11 @@ H2_ALIGN static unsigned long h2d_material_named(struct h2_cache *cache, char co
 	return 0;
 }
 
-H2_ALIGN boolean h2_damage_modifiers_write(struct h2_cache *cache, long damage_tag, void *modifiers,
+H2_ALIGN boolean h2_damage_modifiers_write(struct h2_cache *cache, int32_t damage_tag, void *modifiers,
 	void (*write_real)(void *at, float value))
 {
 	short s, layer;
-	long v;
+	int32_t v;
 	boolean written = FALSE;
 	struct h2_cache_tag d;
 
@@ -513,11 +513,11 @@ H2_ALIGN boolean h2_damage_modifiers_write(struct h2_cache *cache, long damage_t
 	write_real((char *)modifiers + sizeof(float) * H2_DAMAGE_THIN_METAL_SLOT,
 		h2_damage_multiplier(cache, damage_tag, h2d_material_named(cache, "hard_metal_thin")));
 	/* (the vehicles' armor; a type two vehicles share has the first's) */
-	for (v = 0; v < (long)NUMBEROF(h2d_vehicles); v++)
+	for (v = 0; v < (int32_t)NUMBEROF(h2d_vehicles); v++)
 	{
 		struct h2_damage_info info;
 		float multiplier;
-		long w;
+		int32_t w;
 
 		if (!h2d_model_info_read(cache, h2_cache_tag_find(cache, 'hlmt', h2d_vehicles[v].model), &info))
 			continue;
@@ -546,19 +546,19 @@ H2_ALIGN boolean h2_damage_modifiers_write(struct h2_cache *cache, long damage_t
 	{
 		unsigned short *classes = (unsigned short *)((char *)modifiers - offsetof(struct damage_effect_definition, damage.material_modifiers) +
 			H2_CLASS_MODIFIERS_OFFSET + offsetof(struct h2_class_modifiers, multiplier));
-		unsigned long magic = H2_CLASS_MODIFIERS_MAGIC;
-		long k;
+		uint32_t magic = H2_CLASS_MODIFIERS_MAGIC;
+		int32_t k;
 
 		memcpy((char *)classes - offsetof(struct h2_class_modifiers, multiplier), &magic, sizeof(magic));
-		for (k = 0; k < (long)NUMBEROF(h2d_class_materials); k++)
+		for (k = 0; k < (int32_t)NUMBEROF(h2d_class_materials); k++)
 		{
-			unsigned long material = h2d_material_named(cache, h2d_class_materials[k]);
+			uint32_t material = h2d_material_named(cache, h2d_class_materials[k]);
 			float multiplier = material ? h2_damage_multiplier(cache, damage_tag, material) : 1.0f;
-			long fixed = (long)(multiplier * 1024.0f + 0.5f);
+			int32_t fixed = (int32_t)(multiplier * 1024.0f + 0.5f);
 
 			classes[k] = (unsigned short)(fixed < 0 ? 0 : fixed > 65535 ? 65535 : fixed);
 			if (HALO_ENV_ONCE("HALO_H2_DEBUG"))
-				platform_log("h2 damage: %s on class %ld (%s): x%.2f", h2_cache_tag_name(cache, damage_tag), k, h2d_class_materials[k], multiplier);
+				platform_log("h2 damage: %s on class %d (%s): x%.2f", h2_cache_tag_name(cache, damage_tag), k, h2d_class_materials[k], multiplier);
 		}
 		written = TRUE;
 	}
@@ -570,7 +570,7 @@ H2_ALIGN boolean h2_damage_modifiers_write(struct h2_cache *cache, long damage_t
 			continue;
 		for (layer = 0; layer < NUMBER_OF_H2_DAMAGE_LAYERS; layer++)
 		{
-			unsigned long material = layer == _h2_damage_body ? info.body_material : info.shield_material;
+			uint32_t material = layer == _h2_damage_body ? info.body_material : info.shield_material;
 			float multiplier = h2_damage_multiplier(cache, damage_tag, material);
 
 			write_real((char *)modifiers + sizeof(float) * h2d_species[s].material_types[layer], multiplier);
@@ -583,7 +583,7 @@ H2_ALIGN boolean h2_damage_modifiers_write(struct h2_cache *cache, long damage_t
 	return written;
 }
 
-H2_ALIGN boolean h2_damage_effect_write(struct h2_cache *cache, long damage_tag, void *definition,
+H2_ALIGN boolean h2_damage_effect_write(struct h2_cache *cache, int32_t damage_tag, void *definition,
 	void (*write_real)(void *at, float value))
 {
 	struct h2_cache_tag d;
@@ -613,14 +613,14 @@ H2_ALIGN boolean h2_damage_effect_write(struct h2_cache *cache, long damage_tag,
 
 static struct
 {
-	long scenario;
-	unsigned long generation;
+	int32_t scenario;
+	uint32_t generation;
 	boolean halo2;
 	boolean log;
 	boolean transferring;       /* (a vehicle's damage passed to its riders: no direct scale again) */
 	struct
 	{
-		long object;
+		int32_t object;
 		short stun_ticks;
 	} bodies[MAXIMUM_OBJECTS_PER_MAP];
 	/* vehicles whose body ran out with riders in them, alive until their
@@ -628,16 +628,16 @@ static struct
 	living riders as last seen */
 	struct
 	{
-		long vehicle;
+		int32_t vehicle;
 		short rider_count;
-		long riders[H2D_MAXIMUM_RIDERS];
+		int32_t riders[H2D_MAXIMUM_RIDERS];
 	} held[H2D_MAXIMUM_HELD];
 } h2d = { NONE };
 
 static void h2d_level(void)
 {
 	char const *name;
-	long i;
+	int32_t i;
 
 	if (h2d.scenario == global_scenario_index && h2d.generation == halo_map_generation)
 		return;
@@ -658,10 +658,10 @@ static void h2d_level(void)
 /* a vehicle's living riders - units in its seats, and in its children's
 (a turret's gunner) - up to `maximum` of them in riders; how many
 (any unit seated in it or what it carries) */
-static short h2d_riders(long vehicle_index, long *riders, short count, short maximum)
+static short h2d_riders(int32_t vehicle_index, int32_t *riders, short count, short maximum)
 {
 	struct object_datum *vehicle = object_try_and_get(vehicle_index);
-	long child_index = vehicle ? vehicle->object.first_child_object_index : NONE;
+	int32_t child_index = vehicle ? vehicle->object.first_child_object_index : NONE;
 
 	while (child_index != NONE)
 	{
@@ -681,9 +681,9 @@ static short h2d_riders(long vehicle_index, long *riders, short count, short max
 	return count;
 }
 
-static long h2d_held_slot(long vehicle_index, boolean add)
+static int32_t h2d_held_slot(int32_t vehicle_index, boolean add)
 {
-	long i, free_slot = NONE;
+	int32_t i, free_slot = NONE;
 
 	for (i = 0; i < H2D_MAXIMUM_HELD; i++)
 	{
@@ -702,9 +702,9 @@ static long h2d_held_slot(long vehicle_index, boolean add)
 
 /* a held vehicle each tick: its riders as they are; once the last is gone,
 dead it dies, out alive it is whole again to a quarter */
-static void h2d_held_update(long vehicle_index)
+static void h2d_held_update(int32_t vehicle_index)
 {
-	long slot = h2d_held_slot(vehicle_index, FALSE), riders[H2D_MAXIMUM_RIDERS];
+	int32_t slot = h2d_held_slot(vehicle_index, FALSE), riders[H2D_MAXIMUM_RIDERS];
 	struct object_datum *vehicle = object_try_and_get(vehicle_index);
 	short count, k;
 	boolean died = FALSE;
@@ -720,7 +720,7 @@ static void h2d_held_update(long vehicle_index)
 	if (count > 0)
 	{
 		h2d.held[slot].rider_count = MIN(count, H2D_MAXIMUM_RIDERS);
-		csmemcpy(h2d.held[slot].riders, riders, sizeof(long) * h2d.held[slot].rider_count);
+		csmemcpy(h2d.held[slot].riders, riders, sizeof(int32_t) * h2d.held[slot].rider_count);
 		return;
 	}
 	/* (the last gone: dead, or out alive) */
@@ -734,10 +734,10 @@ static void h2d_held_update(long vehicle_index)
 	h2d.held[slot].vehicle = NONE;
 	if (died)
 	{
-		extern void h2_vehicle_damage_body(long vehicle_index, real damage, real_point3d const *point, boolean area, long owner_player_index);
+		extern void h2_vehicle_damage_body(int32_t vehicle_index, real damage, real_point3d const *point, boolean area, int32_t owner_player_index);
 
 		if (h2d.log)
-			platform_log("h2 damage: %08lx's last rider died: it dies", (unsigned long)vehicle_index);
+			platform_log("h2 damage: %08x's last rider died: it dies", (uint32_t)vehicle_index);
 		vehicle->object.body_vitality = -0.001f;
 		h2_vehicle_damage_body(vehicle_index, 0.0f, &vehicle->object.bounding_sphere_center, TRUE, NONE);
 		object_deplete_body(vehicle_index);
@@ -747,13 +747,13 @@ static void h2d_held_update(long vehicle_index)
 		if (vehicle->object.body_vitality < 0.25f)
 			vehicle->object.body_vitality = 0.25f;
 		if (h2d.log)
-			platform_log("h2 damage: %08lx's last rider got out: its body back to %.2f", (unsigned long)vehicle_index,
+			platform_log("h2 damage: %08x's last rider got out: its body back to %.2f", (uint32_t)vehicle_index,
 				vehicle->object.body_vitality);
 	}
 }
 
 /* the object's collision model's regeneration (NULL: none) */
-static struct damage_resistance const *h2d_regenerates(long object_index, struct object_datum **out)
+static struct damage_resistance const *h2d_regenerates(int32_t object_index, struct object_datum **out)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct object_definition *definition;
@@ -776,8 +776,8 @@ static struct damage_resistance const *h2d_regenerates(long object_index, struct
 
 /* (perf/ce-floor-2, h2_level_fast.h h2_damage_rules_fast) the answer and what
 it was found for, read inline by the hot callers */
-long h2_damage_rules_seen_scenario = NONE;
-unsigned long h2_damage_rules_seen_generation = ~0UL;
+int32_t h2_damage_rules_seen_scenario = NONE;
+uint32_t h2_damage_rules_seen_generation = ~0UL;
 boolean h2_damage_rules_answer;
 
 /* (damage.c's area_of_effect_cause_damage_to_object, on a
@@ -808,7 +808,7 @@ boolean h2_damage_aoe_direct(void)
 	return !HALO_ENV_ONCE("HALO_H2_AOE_SPREAD_OLD") && !HALO_ENV_ONCE("HALO_H2_AOE_SIDE_LINES");
 }
 
-unsigned long h2_damage_aoe_flags(void)
+uint32_t h2_damage_aoe_flags(void)
 {
 	return HALO_ENV_ONCE("HALO_H2_AOE_SPREAD_OLD") || HALO_ENV_ONCE("HALO_H2_AOE_NO_OBJECTS") ? 0 : FLAG(_collision_test_objects_bit);
 }
@@ -819,14 +819,14 @@ the epicenter to the object's middle meets first (structure or an object,
 by name), and any object whose bounding sphere holds the epicenter (the
 blast starting on or inside it: a vehicle's death, a coil, a stuck plasma
 grenade). Logging only; nothing decided here */
-void h2_damage_aoe_note(struct damage_data const *damage, long object_index, boolean blocked)
+void h2_damage_aoe_note(struct damage_data const *damage, int32_t object_index, boolean blocked)
 {
 	struct object_datum *object, *other;
 	struct object_iterator iterator;
 	struct collision_result hit;
 	real_vector3d line;
 	char inside[160];
-	long parent;
+	int32_t parent;
 	int n = 0;
 
 	if (!HALO_ENV_ONCE("HALO_H2_AOE_LOG"))
@@ -843,7 +843,7 @@ void h2_damage_aoe_note(struct damage_data const *damage, long object_index, boo
 		{
 			char const *name = tag_get_name(other->definition_index);
 			char const *leaf = strrchr(name, '\\');
-			n += snprintf(inside + n, sizeof(inside) - n, " %08lx:%s", (unsigned long)iterator.index, leaf ? leaf + 1 : name);
+			n += snprintf(inside + n, sizeof(inside) - n, " %08x:%s", (uint32_t)iterator.index, leaf ? leaf + 1 : name);
 		}
 	}
 	vector_from_points3d(&damage->epicenter, &object->object.bounding_sphere_center, &line);
@@ -853,18 +853,18 @@ void h2_damage_aoe_note(struct damage_data const *damage, long object_index, boo
 	{
 		char const *what = hit.type == _collision_result_object ? tag_get_name(object_get(hit.object_index)->definition_index) : "structure";
 		char const *leaf = strrchr(what, '\\');
-		platform_log("h2 damage: aoe %s at %.2f %.2f %.2f -> %08lx %s (%.2f %.2f %.2f, %.2f off): %s; line meets %s%s%08lx at %.2f%s%s",
+		platform_log("h2 damage: aoe %s at %.2f %.2f %.2f -> %08x %s (%.2f %.2f %.2f, %.2f off): %s; line meets %s%s%08x at %.2f%s%s",
 			tag_get_name(damage->definition_index), damage->epicenter.x, damage->epicenter.y, damage->epicenter.z,
-			(unsigned long)object_index, strrchr(tag_get_name(object->definition_index), '\\') ? strrchr(tag_get_name(object->definition_index), '\\') + 1 : "?",
+			(uint32_t)object_index, strrchr(tag_get_name(object->definition_index), '\\') ? strrchr(tag_get_name(object->definition_index), '\\') + 1 : "?",
 			object->object.bounding_sphere_center.x, object->object.bounding_sphere_center.y, object->object.bounding_sphere_center.z,
 			distance3d(&damage->epicenter, &object->object.bounding_sphere_center), blocked ? "BLOCKED" : "reached",
-			leaf ? leaf + 1 : what, hit.type == _collision_result_object ? " " : " ", hit.type == _collision_result_object ? (unsigned long)hit.object_index : 0UL,
+			leaf ? leaf + 1 : what, hit.type == _collision_result_object ? " " : " ", hit.type == _collision_result_object ? (uint32_t)hit.object_index : 0UL,
 			hit.t, inside[0] ? "; epicenter inside" : "", inside);
 	}
 	else
-		platform_log("h2 damage: aoe %s at %.2f %.2f %.2f -> %08lx %s (%.2f off): %s; line clear%s%s",
+		platform_log("h2 damage: aoe %s at %.2f %.2f %.2f -> %08x %s (%.2f off): %s; line clear%s%s",
 			tag_get_name(damage->definition_index), damage->epicenter.x, damage->epicenter.y, damage->epicenter.z,
-			(unsigned long)object_index, strrchr(tag_get_name(object->definition_index), '\\') ? strrchr(tag_get_name(object->definition_index), '\\') + 1 : "?",
+			(uint32_t)object_index, strrchr(tag_get_name(object->definition_index), '\\') ? strrchr(tag_get_name(object->definition_index), '\\') + 1 : "?",
 			distance3d(&damage->epicenter, &object->object.bounding_sphere_center), blocked ? "BLOCKED" : "reached",
 			inside[0] ? "; epicenter inside" : "", inside);
 }
@@ -880,7 +880,7 @@ boolean h2_damage_rules(void)
 
 /* a rider's seat's Halo 2 damage scales (h2_vehicles.c wrote them:
 unit_seat's unused3); FALSE: none (Halo 2's seat has no entry: a gunner) */
-static boolean h2d_seat_scales(long rider_index, long *vehicle_index, real scales[4])
+static boolean h2d_seat_scales(int32_t rider_index, int32_t *vehicle_index, real scales[4])
 {
 	struct unit_datum *rider = unit_try_and_get(rider_index);
 	struct object_datum *vehicle;
@@ -898,7 +898,7 @@ static boolean h2d_seat_scales(long rider_index, long *vehicle_index, real scale
 	if (seat_index >= definition->unit.seats.count)
 		return FALSE;
 	seat = TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat_index, struct unit_seat);
-	if ((unsigned long)seat->unused3[0] != H2_DAMAGE_SEAT_MAGIC && (unsigned long)seat->unused3[0] != H2_DAMAGE_SEAT_MAGIC_CHILD)
+	if ((uint32_t)seat->unused3[0] != H2_DAMAGE_SEAT_MAGIC && (uint32_t)seat->unused3[0] != H2_DAMAGE_SEAT_MAGIC_CHILD)
 		return FALSE;
 	for (k = 0; k < 4; k++)
 		memcpy(&scales[k], &seat->unused3[1 + k], sizeof(real));
@@ -908,7 +908,7 @@ static boolean h2d_seat_scales(long rider_index, long *vehicle_index, real scale
 
 /* a damage effect's riders' scales (direct, maximum and minimum transfer);
 FALSE: not one made from Halo 2's */
-static boolean h2d_effect_rider_scales(long definition_index, real scales[3])
+static boolean h2d_effect_rider_scales(int32_t definition_index, real scales[3])
 {
 	struct damage_effect_definition const *effect;
 	int k;
@@ -923,7 +923,7 @@ static boolean h2d_effect_rider_scales(long definition_index, real scales[3])
 	return TRUE;
 }
 
-real h2_damage_metal_multiplier(long definition_index, boolean thin)
+real h2_damage_metal_multiplier(int32_t definition_index, boolean thin)
 {
 	struct damage_effect_definition const *effect = definition_index != NONE ? damage_effect_definition_get(definition_index) : NULL;
 
@@ -932,10 +932,10 @@ real h2_damage_metal_multiplier(long definition_index, boolean thin)
 	return effect->damage.material_modifiers[thin ? H2_DAMAGE_THIN_METAL_SLOT : H2_DAMAGE_THICK_METAL_SLOT];
 }
 
-real h2_damage_rider_direct_scale(long definition_index, long rider_index)
+real h2_damage_rider_direct_scale(int32_t definition_index, int32_t rider_index)
 {
 	real seat[4], effect[3] = { 1.0f, 1.0f, 1.0f };
-	long vehicle_index;
+	int32_t vehicle_index;
 
 	if (!h2_damage_rules() || h2d.transferring || !h2d_seat_scales(rider_index, &vehicle_index, seat))
 		return 1.0f;
@@ -949,7 +949,7 @@ marines on foot took full damage. The seat's and the effect's direct scales (1.0
 the transfer (0.75 x 0.75) the second; the direct one was read but never used. Campaign with the measured rules on only */
 boolean h2_spec_damage_on(void);
 
-real h2_spec_rider_direct_scale(long definition_index, long object_index)
+real h2_spec_rider_direct_scale(int32_t definition_index, int32_t object_index)
 {
 	struct object_datum *object;
 
@@ -961,10 +961,10 @@ real h2_spec_rider_direct_scale(long definition_index, long object_index)
 	return h2_damage_rider_direct_scale(definition_index, object_index);
 }
 
-real h2_damage_rider_transfer_scale(long definition_index, long rider_index, real_point3d const *origin)
+real h2_damage_rider_transfer_scale(int32_t definition_index, int32_t rider_index, real_point3d const *origin)
 {
 	real seat[4], effect[3] = { 1.0f, 1.0f, 1.0f };
-	long vehicle_index;
+	int32_t vehicle_index;
 	struct object_datum *rider = object_try_and_get(rider_index);
 
 	if (!rider || !h2d_seat_scales(rider_index, &vehicle_index, seat))
@@ -977,7 +977,7 @@ real h2_damage_rider_transfer_scale(long definition_index, long rider_index, rea
 	return seat[3] * effect[2];
 }
 
-boolean h2_damage_rider_child_seat(long rider_index)
+boolean h2_damage_rider_child_seat(int32_t rider_index)
 {
 	struct unit_datum *rider = unit_try_and_get(rider_index);
 	struct object_datum *vehicle;
@@ -991,7 +991,7 @@ boolean h2_damage_rider_child_seat(long rider_index)
 	}
 	definition = unit_definition_get(vehicle->definition_index);
 	return seat_index < definition->unit.seats.count &&
-		(unsigned long)TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat_index, struct unit_seat)->unused3[0] == H2_DAMAGE_SEAT_MAGIC_CHILD;
+		(uint32_t)TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, seat_index, struct unit_seat)->unused3[0] == H2_DAMAGE_SEAT_MAGIC_CHILD;
 }
 
 void h2_damage_transferring(boolean transferring)
@@ -999,11 +999,11 @@ void h2_damage_transferring(boolean transferring)
 	h2d.transferring = transferring;
 }
 
-void h2_damage_body_damaged(long object_index, real damage)
+void h2_damage_body_damaged(int32_t object_index, real damage)
 {
 	struct object_datum *object;
 	struct damage_resistance const *resistance;
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 
 	if (!h2_damage_rules() || slot >= MAXIMUM_OBJECTS_PER_MAP || !(resistance = h2d_regenerates(object_index, &object)))
 		return;
@@ -1015,10 +1015,10 @@ void h2_damage_body_damaged(long object_index, real damage)
 	}
 }
 
-boolean h2_damage_vehicle_hold(long vehicle_index)
+boolean h2_damage_vehicle_hold(int32_t vehicle_index)
 {
 	struct object_datum *vehicle = object_try_and_get(vehicle_index);
-	long riders[H2D_MAXIMUM_RIDERS], slot;
+	int32_t riders[H2D_MAXIMUM_RIDERS], slot;
 	short count;
 
 	if (!vehicle || vehicle->object.type != _object_type_vehicle || vehicle->object.body_vitality >= 0.0f ||
@@ -1029,18 +1029,18 @@ boolean h2_damage_vehicle_hold(long vehicle_index)
 	if ((count = h2d_riders(vehicle_index, riders, 0, H2D_MAXIMUM_RIDERS)) <= 0 || (slot = h2d_held_slot(vehicle_index, TRUE)) == NONE)
 		return FALSE;
 	if (h2d.log && h2d.held[slot].rider_count == 0)
-		platform_log("h2 damage: %08lx's body gone with %d riders in it: held until they go", (unsigned long)vehicle_index, (int)count);
+		platform_log("h2 damage: %08x's body gone with %d riders in it: held until they go", (uint32_t)vehicle_index, (int)count);
 	h2d.held[slot].rider_count = MIN(count, H2D_MAXIMUM_RIDERS);
-	csmemcpy(h2d.held[slot].riders, riders, sizeof(long) * h2d.held[slot].rider_count);
+	csmemcpy(h2d.held[slot].riders, riders, sizeof(int32_t) * h2d.held[slot].rider_count);
 	vehicle->object.body_vitality = 0.0f;
 	return TRUE;
 }
 
-void h2_damage_body_update(long object_index)
+void h2_damage_body_update(int32_t object_index)
 {
 	struct object_datum *object;
 	struct damage_resistance const *resistance;
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	real fraction;
 
 	if (!h2_damage_rules() || slot >= MAXIMUM_OBJECTS_PER_MAP)
@@ -1070,11 +1070,11 @@ void h2_damage_body_update(long object_index)
 	{
 		object->object.body_vitality = fraction;
 		if (h2d.log)
-			platform_log("h2 damage: %08lx body recharged to %.3f", (unsigned long)object_index, fraction);
+			platform_log("h2 damage: %08x body recharged to %.3f", (uint32_t)object_index, fraction);
 	}
 }
 
-void h2_damage_log(long object_index, long definition_index, real shield_before, real body_before)
+void h2_damage_log(int32_t object_index, int32_t definition_index, real shield_before, real body_before)
 {
 	struct object_datum *object;
 
@@ -1083,8 +1083,8 @@ void h2_damage_log(long object_index, long definition_index, real shield_before,
 	{
 		return;
 	}
-	platform_log("h2 damage: %08lx hit by %s: shield %.1f -> %.1f of %.0f, body %.1f -> %.1f of %.0f%s",
-		(unsigned long)object_index, definition_index != NONE ? tag_get_name(definition_index) : "(none)",
+	platform_log("h2 damage: %08x hit by %s: shield %.1f -> %.1f of %.0f, body %.1f -> %.1f of %.0f%s",
+		(uint32_t)object_index, definition_index != NONE ? tag_get_name(definition_index) : "(none)",
 		shield_before * object->object.maximum_shield_vitality, object->object.shield_vitality * object->object.maximum_shield_vitality,
 		object->object.maximum_shield_vitality, body_before * object->object.maximum_body_vitality,
 		object->object.body_vitality * object->object.maximum_body_vitality, object->object.maximum_body_vitality,
@@ -1153,7 +1153,7 @@ measured were the SMG (to 25 wu), magnum, battle rifle, plasma pistol, plasma ri
 others (shotgun pellets, needles, the carbine, beam rifle, Brute weapons, vehicle guns...) keep this engine's falloff
 until measured. A Halo 2 projectile tag is named "<weapon> bullet" (h2_weapons.c). HALO_H2_FULL_SCALE_ALL=1: every
 projectile, as before */
-H2_ALIGN real h2_spec_projectile_scale_for(long projectile_definition_index, real scale)
+H2_ALIGN real h2_spec_projectile_scale_for(int32_t projectile_definition_index, real scale)
 {
 	static char const *const measured[] = { "smg bullet", "magnum bullet", "battle_rifle bullet", "plasma_pistol bullet",
 		"plasma_rifle bullet" };
@@ -1202,7 +1202,7 @@ static struct h2_spec_capsule const h2_spec_capsules[] =
 	{ "marine", 0.12f, 0.0f, 0.0f },
 };
 #define H2_SPEC_DEAD_RADIUS 0.2975f
-H2_ALIGN real h2_spec_area_distance(long object_index, real_point3d const *epicenter, real distance)
+H2_ALIGN real h2_spec_area_distance(int32_t object_index, real_point3d const *epicenter, real distance)
 {
 	struct object_datum *object;
 	struct biped_definition const *definition;
@@ -1267,9 +1267,9 @@ Wraith, Banshee, Warthog or Scorpion it did nothing (0 of 10; the grenade's ordi
 So not "killed outright": HALO_H2_SPEC_STUCK (ON; =0 the outright kill as before). Hunters (not measured) and the
 other units (turrets...) keep the effect's own damage. The stuck object noted for the damage that follows at once
 (projectiles.c calls object_cause_damage right after this) */
-static struct { long object; long tick; } h2_spec_stuck = { NONE, 0 };
+static struct { int32_t object; int32_t tick; } h2_spec_stuck = { NONE, 0 };
 /* (the biped the 400 went into this update - its own grenade's blast spares it) */
-static struct { long object; long tick; } h2_spec_stuck_spared = { NONE, 0 };
+static struct { int32_t object; int32_t tick; } h2_spec_stuck_spared = { NONE, 0 };
 
 static int h2_spec_stuck_400(void)
 {
@@ -1284,7 +1284,7 @@ static int h2_spec_stuck_400(void)
 	return on;
 }
 
-H2_ALIGN void h2_spec_stuck_damage(long object_index, long definition_index, unsigned long damage_flags, real *total_damage)
+H2_ALIGN void h2_spec_stuck_damage(int32_t object_index, int32_t definition_index, uint32_t damage_flags, real *total_damage)
 {
 	struct object_datum *object;
 	char const *name, *slash;
@@ -1294,24 +1294,24 @@ H2_ALIGN void h2_spec_stuck_damage(long object_index, long definition_index, uns
 	if (HALO_ENV_ONCE("HALO_H2_SPEC_VEHICLE_DAMAGE_LOG") && (object = object_try_and_get(object_index)) != NULL &&
 		object->object.type == _object_type_vehicle)
 	{
-		platform_log("h2 spec vehicle damage %ld: %s %08lx takes %s %.3f (area %d) body %.1f",
-			(long)game_time_get(), tag_get_name(object->definition_index), (unsigned long)object_index,
+		platform_log("h2 spec vehicle damage %d: %s %08x takes %s %.3f (area %d) body %.1f",
+			(int32_t)game_time_get(), tag_get_name(object->definition_index), (uint32_t)object_index,
 			definition_index != NONE ? tag_get_name(definition_index) : "-", *total_damage,
 			TEST_FLAG(damage_flags, _damage_area_of_effect_bit) ? 1 : 0, object->object.body_vitality);
 	}
 	/* ("then the explosion hits everyone else" - the grenade's own damage (its blast, its
 	other effects) does not land again on the biped it was stuck to, in the update the 400 went in: the measured 3x
 	overshield took 200 in all, 9.45 left) */
-	if (h2_spec_stuck_spared.object == object_index && h2_spec_stuck_spared.tick == (long)game_time_get() &&
+	if (h2_spec_stuck_spared.object == object_index && h2_spec_stuck_spared.tick == (int32_t)game_time_get() &&
 		definition_index != NONE && tag_get_name(definition_index) && strstr(tag_get_name(definition_index), "grenade"))
 	{
 		if (HALO_ENV_ONCE("HALO_H2_SPEC_AREA_LOG"))
-			platform_log("h2 spec stuck: %08lx: its own grenade's %s %.1f (area %d) -> 0 (D-15b: the others)", (unsigned long)object_index,
+			platform_log("h2 spec stuck: %08x: its own grenade's %s %.1f (area %d) -> 0 (D-15b: the others)", (uint32_t)object_index,
 				tag_get_name(definition_index), *total_damage, TEST_FLAG(damage_flags, _damage_area_of_effect_bit) ? 1 : 0);
 		*total_damage = 0.0f;
 		return;
 	}
-	if (h2_spec_stuck.object == NONE || h2_spec_stuck.object != object_index || h2_spec_stuck.tick != (long)game_time_get() ||
+	if (h2_spec_stuck.object == NONE || h2_spec_stuck.object != object_index || h2_spec_stuck.tick != (int32_t)game_time_get() ||
 		TEST_FLAG(damage_flags, _damage_area_of_effect_bit))
 	{
 		return;
@@ -1331,18 +1331,18 @@ H2_ALIGN void h2_spec_stuck_damage(long object_index, long definition_index, uns
 		real shield_points = object->object.shield_vitality * object->object.maximum_shield_vitality;
 
 		h2_spec_stuck_spared.object = object_index;
-		h2_spec_stuck_spared.tick = (long)game_time_get();
+		h2_spec_stuck_spared.tick = (int32_t)game_time_get();
 		if (shield_points > 200.0f && object->object.maximum_shield_vitality > 0.0f)
 		{
 			object->object.shield_vitality -= 200.0f / object->object.maximum_shield_vitality;
 			if (HALO_ENV_ONCE("HALO_H2_SPEC_AREA_LOG"))
-				platform_log("h2 spec stuck: %s %08lx: the attached effect %.1f -> 200 off a %.1f-point shield (%.1f left), body untouched", name,
-					(unsigned long)object_index, *total_damage, shield_points, shield_points - 200.0f);
+				platform_log("h2 spec stuck: %s %08x: the attached effect %.1f -> 200 off a %.1f-point shield (%.1f left), body untouched", name,
+					(uint32_t)object_index, *total_damage, shield_points, shield_points - 200.0f);
 			*total_damage = 0.0f;
 			return;
 		}
 		if (HALO_ENV_ONCE("HALO_H2_SPEC_AREA_LOG"))
-			platform_log("h2 spec stuck: %s %08lx: the attached effect %.1f -> 400 raw", name, (unsigned long)object_index, *total_damage);
+			platform_log("h2 spec stuck: %s %08x: the attached effect %.1f -> 400 raw", name, (uint32_t)object_index, *total_damage);
 		*total_damage = 400.0f;
 		return;
 	}
@@ -1355,7 +1355,7 @@ H2_ALIGN void h2_spec_stuck_damage(long object_index, long definition_index, uns
 			if (!strncmp(name, vehicles[k], n) && (name[n] == 0 || name[n] == '_'))
 			{
 				if (HALO_ENV_ONCE("HALO_H2_SPEC_AREA_LOG"))
-					platform_log("h2 spec stuck: %s %08lx: the attached effect %.1f -> 0", name, (unsigned long)object_index, *total_damage);
+					platform_log("h2 spec stuck: %s %08x: the attached effect %.1f -> 0", name, (uint32_t)object_index, *total_damage);
 				*total_damage = 0.0f;
 				return;
 			}
@@ -1363,7 +1363,7 @@ H2_ALIGN void h2_spec_stuck_damage(long object_index, long definition_index, uns
 	}
 }
 
-boolean h2_spec_stuck_kills(long object_index)
+boolean h2_spec_stuck_kills(int32_t object_index)
 {
 	struct object_datum *object;
 	char const *name;
@@ -1373,7 +1373,7 @@ boolean h2_spec_stuck_kills(long object_index)
 	if (h2_spec_stuck_400())
 	{
 		h2_spec_stuck.object = object_index;
-		h2_spec_stuck.tick = (long)game_time_get();
+		h2_spec_stuck.tick = (int32_t)game_time_get();
 		return FALSE;
 	}
 	if (getenv("HALO_H2_STUCK_KILLS_ALL_UNITS") && atoi(getenv("HALO_H2_STUCK_KILLS_ALL_UNITS")))

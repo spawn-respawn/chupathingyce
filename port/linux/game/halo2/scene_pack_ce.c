@@ -171,7 +171,7 @@ enum
 struct ce_file
 {
 	FILE *file;
-	unsigned long size;
+	uint32_t size;
 	struct cache_file_source source;
 	/* (the map's own: scene_pack_ce_read_hook sees its reads) */
 	boolean hooked;
@@ -181,11 +181,11 @@ struct ce_file
 is, and what scene_pack_ce_part_buffers reads of the model data for it */
 struct ce_part
 {
-	unsigned long address;
-	unsigned long vertex_offset;
-	long vertex_count;
-	unsigned long strip_offset;
-	long strip_index_count;
+	uint32_t address;
+	uint32_t vertex_offset;
+	int32_t vertex_count;
+	uint32_t strip_offset;
+	int32_t strip_index_count;
 	short model_node_count;
 	byte local_node_count;
 	byte local_nodes[MAXIMUM_PART_LOCAL_NODES];
@@ -201,59 +201,59 @@ struct scene_pack_ce
 	boolean mcc;
 	char name[SCENE_PACK_NAME_SIZE];
 	unsigned char *tags;
-	unsigned long tags_room;
+	uint32_t tags_room;
 	boolean tags_owned;
 	/* (an owned block of scene_pack_scratch_alloc's: its free, its size) */
-	void (*tags_free)(void *data, unsigned long size);
-	unsigned long tags_size;
-	unsigned long loaded_bytes;
-	long tag_count;
-	unsigned long model_data_offset;
-	unsigned long model_index_data_offset;
-	unsigned long model_data_bytes;
+	void (*tags_free)(void *data, uint32_t size);
+	uint32_t tags_size;
+	uint32_t loaded_bytes;
+	int32_t tag_count;
+	uint32_t model_data_offset;
+	uint32_t model_index_data_offset;
+	uint32_t model_data_bytes;
 	struct ce_part *parts;
-	long part_count;
-	long part_capacity;
+	int32_t part_count;
+	int32_t part_capacity;
 	/* each tag's channel order, by its index (scene_pack_ce_channels) */
 	unsigned char *channels;
 	/* names made for tags of none (protected maps') */
 	char *names;
-	unsigned long names_size;
-	unsigned long names_capacity;
+	uint32_t names_size;
+	uint32_t names_capacity;
 	/* the Ogg Vorbis decoder's working memory (made when first wanted), and
 	where in it the decoder's 8-byte-aligned part starts */
 	void *working;
 	void *working_aligned;
 	/* what was made (logged) */
-	long bitmaps_reordered;
-	long bitmaps_reduced;
-	long bitmaps_halved;
-	long permutations_transcoded;
-	long permutations_truncated;
+	int32_t bitmaps_reordered;
+	int32_t bitmaps_reduced;
+	int32_t bitmaps_halved;
+	int32_t permutations_transcoded;
+	int32_t permutations_truncated;
 	/* (port) MCC's CELT streams left out (silent): scene_pack_ce_permutation_write */
-	long permutations_silent;
+	int32_t permutations_silent;
 	/* (port) MCC's own map's structure bsps as the map links them, and the
 	one read's vertices in the file (the menus' backdrop from MCC's a30:
 	scene_pack_ce_structure_bsp, scene_pack_ce_bsp_material_buffers) */
-	long mcc_bsp_count;
+	int32_t mcc_bsp_count;
 	struct h2_ce_map_bsp mcc_bsps[H2_CE_MAP_MAXIMUM_BSPS];
 	boolean bsp_read;
-	unsigned long bsp_vertices_offset;
-	unsigned long bsp_vertices_size;
+	uint32_t bsp_vertices_offset;
+	uint32_t bsp_vertices_size;
 };
 
 /* ---------- globals */
 
-void (*scene_pack_ce_read_hook)(unsigned long offset, void *buffer, unsigned long size) = NULL;
+void (*scene_pack_ce_read_hook)(uint32_t offset, void *buffer, uint32_t size) = NULL;
 
 /* ---------- private code */
 
-static unsigned long read_u32(void const *address)
+static uint32_t read_u32(void const *address)
 {
 	unsigned char const *bytes = address;
 
-	return (unsigned long)bytes[0] | ((unsigned long)bytes[1] << 8) | ((unsigned long)bytes[2] << 16) |
-		((unsigned long)bytes[3] << 24);
+	return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) | ((uint32_t)bytes[2] << 16) |
+		((uint32_t)bytes[3] << 24);
 }
 
 static short read_s16(void const *address)
@@ -263,7 +263,7 @@ static short read_s16(void const *address)
 	return (short)(bytes[0] | (bytes[1] << 8));
 }
 
-static void write_u32(void *address, unsigned long value)
+static void write_u32(void *address, uint32_t value)
 {
 	unsigned char *bytes = address;
 
@@ -281,10 +281,10 @@ static void write_u16(void *address, unsigned short value)
 	bytes[1] = (unsigned char)(value >> 8);
 }
 
-static unsigned long long fnv_bytes(unsigned long long hash, void const *data, unsigned long size)
+static unsigned long long fnv_bytes(unsigned long long hash, void const *data, uint32_t size)
 {
 	unsigned char const *bytes = data;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < size; index++)
 	{
@@ -294,7 +294,7 @@ static unsigned long long fnv_bytes(unsigned long long hash, void const *data, u
 	return hash;
 }
 
-static void why_set(char *why, long why_size, char const *format, char const *detail)
+static void why_set(char *why, int32_t why_size, char const *format, char const *detail)
 {
 	if (why && why_size > 0)
 		snprintf(why, (size_t)why_size, format, detail ? detail : "");
@@ -302,7 +302,7 @@ static void why_set(char *why, long why_size, char const *format, char const *de
 
 /* zeroed memory of the game's heap (cseries.h's malloc: never calloc,
 which is the C library's) */
-static void *zeroed(unsigned long size)
+static void *zeroed(uint32_t size)
 {
 	void *memory = malloc(size ? size : 1);
 
@@ -346,13 +346,13 @@ static struct
 	{ "ui\\hud\\bitmaps\\sniper\\sniper_scope_mask_sm", 512, 512, 256, 256 },
 };
 
-static boolean mcc_sheet_size(char const *name, long width, long height, long *to_width, long *to_height)
+static boolean mcc_sheet_size(char const *name, int32_t width, int32_t height, int32_t *to_width, int32_t *to_height)
 {
-	long i;
+	int32_t i;
 
 	if (!name)
 		return FALSE;
-	for (i = 0; i < (long)(sizeof(mcc_sheet_sizes) / sizeof(mcc_sheet_sizes[0])); i++)
+	for (i = 0; i < (int32_t)(sizeof(mcc_sheet_sizes) / sizeof(mcc_sheet_sizes[0])); i++)
 	{
 		if (mcc_sheet_sizes[i].width == width && mcc_sheet_sizes[i].height == height &&
 			!strcmp(mcc_sheet_sizes[i].name, name))
@@ -378,12 +378,12 @@ static boolean name_starts(char const *name, char const *prefix)
 	return TRUE;
 }
 
-static boolean power_of_two(long value)
+static boolean power_of_two(int32_t value)
 {
 	return value > 0 && !(value & (value - 1));
 }
 
-static short ce_floor_log2(long value)
+static short ce_floor_log2(int32_t value)
 {
 	short log = -1;
 
@@ -403,7 +403,7 @@ static int ce_file_read(void *context, uint32_t offset, uint32_t size, void *buf
 
 	if (!file->file || offset > file->size || size > file->size - offset)
 		return 0;
-	if (size && (fseek(file->file, (long)offset, SEEK_SET) || fread(buffer, 1, size, file->file) != size))
+	if (size && (fseek(file->file, (int32_t)offset, SEEK_SET) || fread(buffer, 1, size, file->file) != size))
 		return 0;
 	if (file->hooked && scene_pack_ce_read_hook && size)
 		scene_pack_ce_read_hook(offset, buffer, size);
@@ -412,7 +412,7 @@ static int ce_file_read(void *context, uint32_t offset, uint32_t size, void *buf
 
 static boolean ce_file_open(struct ce_file *file, char const *path)
 {
-	long size;
+	int32_t size;
 
 	memset(file, 0, sizeof(*file));
 	file->file = fopen(path, "rb");
@@ -424,7 +424,7 @@ static boolean ce_file_open(struct ce_file *file, char const *path)
 		file->file = NULL;
 		return FALSE;
 	}
-	file->size = (unsigned long)size;
+	file->size = (uint32_t)size;
 	file->source.context = file;
 	file->source.read = ce_file_read;
 	file->source.size = (uint32_t)file->size;
@@ -438,9 +438,9 @@ static void ce_file_close(struct ce_file *file)
 	memset(file, 0, sizeof(*file));
 }
 
-static void map_path(char *path, long path_size, char const *maps_directory, char const *name)
+static void map_path(char *path, int32_t path_size, char const *maps_directory, char const *name)
 {
-	long length = (long)strlen(maps_directory);
+	int32_t length = (int32_t)strlen(maps_directory);
 
 	snprintf(path, (size_t)path_size, "%s%s%s.map", maps_directory,
 		length && maps_directory[length - 1] != '/' && maps_directory[length - 1] != '\\' ? "/" : "", name);
@@ -448,20 +448,20 @@ static void map_path(char *path, long path_size, char const *maps_directory, cha
 
 static char const *const resource_map_names[NUMBER_OF_RESOURCE_MAP_TYPES] = { NULL, "bitmaps", "sounds", "loc" };
 
-boolean (*scene_pack_ce_mcc_sound_open)(unsigned long combined_offset, unsigned long bank_bytes, char *reason,
-	long reason_size) = NULL;
+boolean (*scene_pack_ce_mcc_sound_open)(uint32_t combined_offset, uint32_t bank_bytes, char *reason,
+	int32_t reason_size) = NULL;
 void (*scene_pack_ce_mcc_sound_close)(void) = NULL;
 
 /* (port) the sound effects' bank of MCC's own maps, which have no sounds.map
 (the game's MCC sounds): its path (mcc_sound.h's) */
-static void mcc_sound_bank_path(char *path, long path_size)
+static void mcc_sound_bank_path(char *path, int32_t path_size)
 {
 	snprintf(path, (size_t)path_size, "d:\\mcc\\halo1\\sound\\pc\\sounds_adpcm.fsb");
 }
 
 /* the bytes of the combined offset space (the map, bitmaps.map, sounds.map)
 at offset */
-static boolean ce_combined_read(struct scene_pack_ce *ce, unsigned long offset, unsigned long size, void *buffer)
+static boolean ce_combined_read(struct scene_pack_ce *ce, uint32_t offset, uint32_t size, void *buffer)
 {
 	struct ce_file *file = &ce->map;
 
@@ -490,10 +490,10 @@ boolean scene_pack_ce_source_check(
 	struct scene_pack_recipe const *recipe,
 	char const *maps_directory,
 	char *map_name,
-	long map_name_size,
+	int32_t map_name_size,
 	unsigned long long *source_hash,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	short index;
 	boolean other_version = FALSE;
@@ -597,11 +597,11 @@ struct scene_pack_ce *scene_pack_ce_open(
 	char const *maps_directory,
 	char const *map_name,
 	void *scratch,
-	unsigned long scratch_size,
+	uint32_t scratch_size,
 	int volatile const *cancel,
-	long volatile *progress,
+	int32_t volatile *progress,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct scene_pack_ce *ce = zeroed(sizeof(*ce));
 	struct h2_ce_map_identity identity;
@@ -614,9 +614,9 @@ struct scene_pack_ce *scene_pack_ce_open(
 	char path[512];
 	char map_file[512];
 	char reason[200];
-	unsigned long room;
-	unsigned long anomalies;
-	long corrections = 0;
+	uint32_t room;
+	uint32_t anomalies;
+	int32_t corrections = 0;
 	short type;
 
 	if (!ce)
@@ -745,7 +745,7 @@ struct scene_pack_ce *scene_pack_ce_open(
 	h2_ce_hud_convert(tags, ce->mcc, &hud);
 	h2_ce_pause_lists_trim(tags, &pause);
 	anomalies = halo_tag_relocate_linked_tags_isolated(ce->tags, ce->loaded_bytes, tags->linked_address, ce->tags_room);
-	if (anomalies == (unsigned long)-1)
+	if (anomalies == (uint32_t)-1)
 	{
 		why_set(why, why_size, "there is no memory to move the map's tags%s", NULL);
 		goto failed;
@@ -761,28 +761,28 @@ struct scene_pack_ce *scene_pack_ce_open(
 	ranges[3].size = 0x7FFFFFFFUL;
 	if (cancel && *cancel)
 		goto stopped;
-	if (!tag_validate_custom_edition_tags_isolated(ce->tags, (long)ce->loaded_bytes, ce->tags_room, ranges, ce->mcc ? 4 : 3,
+	if (!tag_validate_custom_edition_tags_isolated(ce->tags, (int32_t)ce->loaded_bytes, ce->tags_room, ranges, ce->mcc ? 4 : 3,
 		identity.name,
 		&corrections))
 	{
 		snprintf(why, (size_t)why_size, "%s.map failed the tag check", map_name);
 		goto failed;
 	}
-	platform_log("scene packs: %s.map: %ld tags loaded (%lu KB, %lu KB from the resource maps), %ld shaders renumbered, "
-		"%ld bitmaps prepared, %ld Ogg Vorbis sounds, %ld HUD placements, %ld MCC sounds given their streams; the walk "
-		"found %lu inconsistencies, the check made %ld corrections",
-		map_name, ce->tag_count, ce->loaded_bytes / 1024, (unsigned long)tags->resource_tag_bytes / 1024,
+	platform_log("scene packs: %s.map: %d tags loaded (%u KB, %u KB from the resource maps), %d shaders renumbered, "
+		"%d bitmaps prepared, %d Ogg Vorbis sounds, %d HUD placements, %d MCC sounds given their streams; the walk "
+		"found %u inconsistencies, the check made %d corrections",
+		map_name, ce->tag_count, ce->loaded_bytes / 1024, (uint32_t)tags->resource_tag_bytes / 1024,
 		conversion.shaders_renumbered, conversion.bitmaps_prepared, conversion.sounds_ogg_vorbis, hud.placements,
-		(long)sounds.mcc_sounds_mapped, anomalies, corrections);
+		(int32_t)sounds.mcc_sounds_mapped, anomalies, corrections);
 	if (progress)
 		*progress = 30;
-	ce->channels = malloc((unsigned long)ce->tag_count);
+	ce->channels = malloc((uint32_t)ce->tag_count);
 	if (!ce->channels)
 	{
 		why_set(why, why_size, "there is no memory to build the pack%s", NULL);
 		goto failed;
 	}
-	memset(ce->channels, CHANNELS_UNKNOWN, (unsigned long)ce->tag_count);
+	memset(ce->channels, CHANNELS_UNKNOWN, (uint32_t)ce->tag_count);
 	free(tags);
 	return ce;
 
@@ -803,7 +803,7 @@ void scene_pack_ce_close(
 	if (!ce)
 		return;
 	if (ce->permutations_silent)
-		platform_log("scene packs: %s.map: %ld sounds of MCC's CELT banks left silent (no reader of them here)",
+		platform_log("scene packs: %s.map: %d sounds of MCC's CELT banks left silent (no reader of them here)",
 			ce->name, ce->permutations_silent);
 	ce_file_close(&ce->map);
 	for (type = 0; type < NUMBER_OF_RESOURCE_MAP_TYPES; type++)
@@ -831,18 +831,18 @@ void scene_pack_ce_close(
 
 unsigned char *scene_pack_ce_tags(
 	struct scene_pack_ce *ce,
-	unsigned long *size)
+	uint32_t *size)
 {
 	*size = ce->loaded_bytes;
 	return ce->tags;
 }
 
 /* the converted tags' bytes at a (moved) address, if they are loaded */
-static unsigned char *ce_at(struct scene_pack_ce const *ce, unsigned long address, unsigned long size)
+static unsigned char *ce_at(struct scene_pack_ce const *ce, uint32_t address, uint32_t size)
 {
 	/* (the tags hold Xbox addresses: the window's, xbox_address.h) */
-	unsigned long base = (unsigned long)(uintptr_t)XBOX_ADDRESS(ce->tags);
-	unsigned long offset = address - base;
+	uint32_t base = (uint32_t)(uintptr_t)XBOX_ADDRESS(ce->tags);
+	uint32_t offset = address - base;
 
 	if (address < base || offset > ce->loaded_bytes || size > ce->loaded_bytes - offset)
 		return NULL;
@@ -850,22 +850,22 @@ static unsigned char *ce_at(struct scene_pack_ce const *ce, unsigned long addres
 }
 
 /* a tag's instance, by index */
-static unsigned char *ce_instance(struct scene_pack_ce const *ce, long index)
+static unsigned char *ce_instance(struct scene_pack_ce const *ce, int32_t index)
 {
 	unsigned char *header = ce->tags;
 
 	if (index < 0 || index >= ce->tag_count)
 		return NULL;
-	return ce_at(ce, read_u32(header) + (unsigned long)index * 32, 32);
+	return ce_at(ce, read_u32(header) + (uint32_t)index * 32, 32);
 }
 
 /* a tag handle's index, if it names one of the map's tags */
-static long ce_tag(struct scene_pack_ce const *ce, unsigned long handle)
+static int32_t ce_tag(struct scene_pack_ce const *ce, uint32_t handle)
 {
-	long index = (long)(handle & 0xFFFF);
+	int32_t index = (int32_t)(handle & 0xFFFF);
 	unsigned char *instance;
 
-	if (handle == (unsigned long)NONE || index >= ce->tag_count)
+	if (handle == (uint32_t)NONE || index >= ce->tag_count)
 		return NONE;
 	instance = ce_instance(ce, index);
 	return instance && read_u32(instance + 12) == handle ? index : NONE;
@@ -873,13 +873,13 @@ static long ce_tag(struct scene_pack_ce const *ce, unsigned long handle)
 
 char const *scene_pack_ce_tag_name(
 	struct scene_pack_ce *ce,
-	long source_index,
+	int32_t source_index,
 	char const *name)
 {
 	unsigned char *instance = ce_instance(ce, source_index);
 	char made[64];
 	char group[5];
-	unsigned long length;
+	uint32_t length;
 	short index;
 
 	/* (port) Halo PC's multiplayer maps name the Warthog with the chain gun
@@ -897,13 +897,13 @@ char const *scene_pack_ce_tag_name(
 		group[index] = character >= 'a' && character <= 'z' ? character : character >= '0' && character <= '9' ? character : '_';
 	}
 	group[4] = 0;
-	snprintf(made, sizeof(made), "protected\\%s\\%s %ld", ce->name, group, source_index);
-	length = (unsigned long)strlen(made) + 1;
+	snprintf(made, sizeof(made), "protected\\%s\\%s %d", ce->name, group, source_index);
+	length = (uint32_t)strlen(made) + 1;
 	if (ce->names_size + length > ce->names_capacity)
 	{
 		/* (the names are pointed at as the pack is built: never moved, so
 		a new block for each that does not fit, kept until the source closes) */
-		unsigned long capacity = 64 * 1024;
+		uint32_t capacity = 64 * 1024;
 		char *block = malloc(capacity + sizeof(char *));
 
 		if (!block)
@@ -922,47 +922,47 @@ char const *scene_pack_ce_tag_name(
 
 boolean scene_pack_ce_model_convert(
 	struct scene_pack_ce *ce,
-	unsigned long model_address,
-	long source_index,
+	uint32_t model_address,
+	int32_t source_index,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	unsigned char *model = ce_at(ce, model_address, MODEL_ROOT_SIZE);
-	long node_count, shader_count, geometry_count, geometry_index;
+	int32_t node_count, shader_count, geometry_count, geometry_index;
 	boolean local_nodes;
-	unsigned long geometries;
+	uint32_t geometries;
 
 	if (!model)
 	{
 		why_set(why, why_size, "a model of the map is outside its tags%s", NULL);
 		return FALSE;
 	}
-	node_count = (long)read_u32(model + MODEL_NODES_OFFSET);
-	shader_count = (long)read_u32(model + MODEL_SHADERS_OFFSET);
-	geometry_count = (long)read_u32(model + MODEL_GEOMETRIES_OFFSET);
+	node_count = (int32_t)read_u32(model + MODEL_NODES_OFFSET);
+	shader_count = (int32_t)read_u32(model + MODEL_SHADERS_OFFSET);
+	geometry_count = (int32_t)read_u32(model + MODEL_GEOMETRIES_OFFSET);
 	geometries = read_u32(model + MODEL_GEOMETRIES_OFFSET + 4);
 	local_nodes = (read_u32(model) & (1UL << MODEL_FLAGS_LOCAL_NODES_BIT)) != 0;
 	if (node_count < 1 || node_count > MAXIMUM_SKINNED_NODES)
 	{
 		if (why && why_size > 0)
-			snprintf(why, (size_t)why_size, "a model of the map has %ld nodes: a pack's are drawn with at most %d",
+			snprintf(why, (size_t)why_size, "a model of the map has %d nodes: a pack's are drawn with at most %d",
 				node_count, MAXIMUM_SKINNED_NODES);
 		return FALSE;
 	}
-	if (geometry_count < 0 || (geometry_count && !ce_at(ce, geometries, (unsigned long)geometry_count * MODEL_GEOMETRY_SIZE)))
+	if (geometry_count < 0 || (geometry_count && !ce_at(ce, geometries, (uint32_t)geometry_count * MODEL_GEOMETRY_SIZE)))
 	{
 		why_set(why, why_size, "a model of the map has its geometries outside its tags%s", NULL);
 		return FALSE;
 	}
 	for (geometry_index = 0; geometry_index < geometry_count; geometry_index++)
 	{
-		unsigned char *geometry = ce_at(ce, geometries + (unsigned long)geometry_index * MODEL_GEOMETRY_SIZE,
+		unsigned char *geometry = ce_at(ce, geometries + (uint32_t)geometry_index * MODEL_GEOMETRY_SIZE,
 			MODEL_GEOMETRY_SIZE);
-		long part_count = (long)read_u32(geometry + MODEL_GEOMETRY_PARTS_OFFSET);
-		unsigned long parts = read_u32(geometry + MODEL_GEOMETRY_PARTS_OFFSET + 4);
-		long part_index;
+		int32_t part_count = (int32_t)read_u32(geometry + MODEL_GEOMETRY_PARTS_OFFSET);
+		uint32_t parts = read_u32(geometry + MODEL_GEOMETRY_PARTS_OFFSET + 4);
+		int32_t part_index;
 
-		if (part_count < 0 || (part_count && !ce_at(ce, parts, (unsigned long)part_count * GBXMODEL_PART_SIZE)))
+		if (part_count < 0 || (part_count && !ce_at(ce, parts, (uint32_t)part_count * GBXMODEL_PART_SIZE)))
 		{
 			why_set(why, why_size, "a model of the map has its parts outside its tags%s", NULL);
 			return FALSE;
@@ -972,24 +972,24 @@ boolean scene_pack_ce_model_convert(
 		for (part_index = 0; part_index < part_count; part_index++)
 		{
 			unsigned char source[GBXMODEL_PART_SIZE];
-			unsigned char *part = ce_at(ce, parts + (unsigned long)part_index * MODEL_PART_SIZE, MODEL_PART_SIZE);
+			unsigned char *part = ce_at(ce, parts + (uint32_t)part_index * MODEL_PART_SIZE, MODEL_PART_SIZE);
 			struct ce_part *record;
 			short shader_index;
-			long strip_triangle_count, vertex_count;
+			int32_t strip_triangle_count, vertex_count;
 			short primary, secondary;
 			char previous, next;
 			byte local_count;
 			short node;
 
-			memcpy(source, ce_at(ce, parts + (unsigned long)part_index * GBXMODEL_PART_SIZE, GBXMODEL_PART_SIZE),
+			memcpy(source, ce_at(ce, parts + (uint32_t)part_index * GBXMODEL_PART_SIZE, GBXMODEL_PART_SIZE),
 				GBXMODEL_PART_SIZE);
 			shader_index = read_s16(source + 4);
 			previous = (char)source[6];
 			next = (char)source[7];
 			primary = read_s16(source + 8);
 			secondary = read_s16(source + 10);
-			strip_triangle_count = (long)read_u32(source + 0x48);
-			vertex_count = (long)read_u32(source + 0x58);
+			strip_triangle_count = (int32_t)read_u32(source + 0x48);
+			vertex_count = (int32_t)read_u32(source + 0x58);
 			local_count = source[0x6B];
 			/* (custom_edition_geometry.c's custom_edition_model_part_verify,
 			before the vertices: the part's indices) */
@@ -1024,8 +1024,8 @@ boolean scene_pack_ce_model_convert(
 			}
 			if (ce->part_count == ce->part_capacity)
 			{
-				long capacity = ce->part_capacity ? ce->part_capacity * 2 : 64;
-				struct ce_part *grown = capacity <= 65536 ? realloc(ce->parts, sizeof(*grown) * (unsigned long)capacity) : NULL;
+				int32_t capacity = ce->part_capacity ? ce->part_capacity * 2 : 64;
+				struct ce_part *grown = capacity <= 65536 ? realloc(ce->parts, sizeof(*grown) * (uint32_t)capacity) : NULL;
 
 				if (!grown)
 				{
@@ -1037,7 +1037,7 @@ boolean scene_pack_ce_model_convert(
 			}
 			record = &ce->parts[ce->part_count++];
 			memset(record, 0, sizeof(*record));
-			record->address = parts + (unsigned long)part_index * MODEL_PART_SIZE;
+			record->address = parts + (uint32_t)part_index * MODEL_PART_SIZE;
 			record->vertex_offset = read_u32(source + 0x64);
 			record->vertex_count = vertex_count;
 			record->strip_offset = read_u32(source + 0x4C);
@@ -1060,9 +1060,9 @@ boolean scene_pack_ce_model_convert(
 			/* (the centroid's node weights and point) */
 			memcpy(part + 12, source + 12, 20);
 			write_u16(part + 0x44, TRIANGLE_BUFFER_TYPE_STRIP);
-			write_u32(part + 0x48, (unsigned long)strip_triangle_count);
+			write_u32(part + 0x48, (uint32_t)strip_triangle_count);
 			write_u16(part + 0x54, RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED);
-			write_u32(part + 0x58, (unsigned long)vertex_count);
+			write_u32(part + 0x58, (uint32_t)vertex_count);
 		}
 	}
 	/* (the parts' nodes are the model's now) */
@@ -1071,17 +1071,17 @@ boolean scene_pack_ce_model_convert(
 	return TRUE;
 }
 
-static unsigned long compress_vector(float const *vector)
+static uint32_t compress_vector(float const *vector)
 {
 	/* (rasterizer_geometry.c's compress_real_vector3d_to_int32_clamp) */
 	float i = vector[0] < -1.f ? -1.f : vector[0] > 1.f ? 1.f : vector[0];
 	float j = vector[1] < -1.f ? -1.f : vector[1] > 1.f ? 1.f : vector[1];
 	float k = vector[2] < -1.f ? -1.f : vector[2] > 1.f ? 1.f : vector[2];
-	long ci = (long)floor((double)i * 1023.5f) & 0x7FF;
-	long cj = (long)floor((double)j * 1023.5f) & 0x7FF;
-	long ck = (long)floor((double)k * 511.5f) & 0x3FF;
+	int32_t ci = (int32_t)floor((double)i * 1023.5f) & 0x7FF;
+	int32_t cj = (int32_t)floor((double)j * 1023.5f) & 0x7FF;
+	int32_t ck = (int32_t)floor((double)k * 511.5f) & 0x3FF;
 
-	return (unsigned long)((((ck << 11) | cj) << 11) | ci);
+	return (uint32_t)((((ck << 11) | cj) << 11) | ci);
 }
 
 static short compress_real(float value)
@@ -1089,7 +1089,7 @@ static short compress_real(float value)
 	/* (compress_real_to_int16_clamp) */
 	float clamped = value < -1.f ? -1.f : value > 1.f ? 1.f : value;
 
-	return (short)(long)floor((double)clamped * 32767.5f);
+	return (short)(int32_t)floor((double)clamped * 32767.5f);
 }
 
 /* a vector the compressor takes (custom_edition_geometry.c's
@@ -1107,16 +1107,16 @@ are in the file) and cleared, its pointers moved from where the map links
 them to `address` */
 boolean scene_pack_ce_structure_bsp(
 	struct scene_pack_ce *ce,
-	unsigned long file_offset,
-	unsigned long size,
-	unsigned long address,
+	uint32_t file_offset,
+	uint32_t size,
+	uint32_t address,
 	unsigned char *bytes,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h2_ce_map_bsp const *found = NULL;
-	long index;
-	unsigned long anomalies;
+	int32_t index;
+	uint32_t anomalies;
 
 	for (index = 0; ce->mcc && index < ce->mcc_bsp_count; index++)
 	{
@@ -1155,11 +1155,11 @@ boolean scene_pack_ce_bsp_material_vertices(
 	struct scene_pack_ce *ce,
 	unsigned char const *material,
 	unsigned char **vertices,
-	unsigned long *vertex_bytes,
+	uint32_t *vertex_bytes,
 	unsigned char **lightmap_vertices,
-	unsigned long *lightmap_vertex_bytes,
+	uint32_t *lightmap_vertex_bytes,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	enum
 	{
@@ -1175,28 +1175,28 @@ boolean scene_pack_ce_bsp_material_vertices(
 		COMPRESSED_LIGHTMAP_BYTES = 8,
 		MAXIMUM_VERTICES = 0xFFFF
 	};
-	long count = (long)read_u32(material + VERTEX_COUNT);
-	long lightmap_count = (long)read_u32(material + LIGHTMAP_VERTEX_COUNT);
-	unsigned long offset = read_u32(material + VERTEX_OFFSET);
-	unsigned long lightmap_offset = read_u32(material + LIGHTMAP_VERTEX_OFFSET);
+	int32_t count = (int32_t)read_u32(material + VERTEX_COUNT);
+	int32_t lightmap_count = (int32_t)read_u32(material + LIGHTMAP_VERTEX_COUNT);
+	uint32_t offset = read_u32(material + VERTEX_OFFSET);
+	uint32_t lightmap_offset = read_u32(material + LIGHTMAP_VERTEX_OFFSET);
 	unsigned char *source = NULL;
 	unsigned char *made = NULL;
 	unsigned char *made_lightmap = NULL;
-	long index;
+	int32_t index;
 
 	*vertices = *lightmap_vertices = NULL;
 	*vertex_bytes = *lightmap_vertex_bytes = 0;
 	if (!ce->bsp_read || count < 0 || count > MAXIMUM_VERTICES || lightmap_count < 0 || lightmap_count > MAXIMUM_VERTICES ||
-		offset > ce->bsp_vertices_size || (unsigned long)count * UNCOMPRESSED_BYTES > ce->bsp_vertices_size - offset ||
+		offset > ce->bsp_vertices_size || (uint32_t)count * UNCOMPRESSED_BYTES > ce->bsp_vertices_size - offset ||
 		lightmap_offset > ce->bsp_vertices_size ||
-		(unsigned long)lightmap_count * UNCOMPRESSED_LIGHTMAP_BYTES > ce->bsp_vertices_size - lightmap_offset)
+		(uint32_t)lightmap_count * UNCOMPRESSED_LIGHTMAP_BYTES > ce->bsp_vertices_size - lightmap_offset)
 	{
 		why_set(why, why_size, "a structure bsp material's vertices are not in the map's file%s", NULL);
 		return FALSE;
 	}
-	source = malloc((unsigned long)MAX(count * UNCOMPRESSED_BYTES, lightmap_count * UNCOMPRESSED_LIGHTMAP_BYTES) + 4);
-	made = malloc((unsigned long)count * COMPRESSED_BYTES + 4);
-	made_lightmap = malloc((unsigned long)lightmap_count * COMPRESSED_LIGHTMAP_BYTES + 4);
+	source = malloc((uint32_t)MAX(count * UNCOMPRESSED_BYTES, lightmap_count * UNCOMPRESSED_LIGHTMAP_BYTES) + 4);
+	made = malloc((uint32_t)count * COMPRESSED_BYTES + 4);
+	made_lightmap = malloc((uint32_t)lightmap_count * COMPRESSED_LIGHTMAP_BYTES + 4);
 	if (!source || !made || !made_lightmap)
 	{
 		why_set(why, why_size, "there is no memory for a structure bsp material%s", NULL);
@@ -1205,7 +1205,7 @@ boolean scene_pack_ce_bsp_material_vertices(
 	/* (an environment vertex: its position, normal, binormal and tangent,
 	its texture coordinates; compressed as rasterizer_geometry.c's
 	rasterizer_geometry_compress_vertices does, the vectors packed) */
-	if (count && !ce_combined_read(ce, ce->bsp_vertices_offset + offset, (unsigned long)count * UNCOMPRESSED_BYTES, source))
+	if (count && !ce_combined_read(ce, ce->bsp_vertices_offset + offset, (uint32_t)count * UNCOMPRESSED_BYTES, source))
 	{
 		why_set(why, why_size, "a structure bsp material's vertices cannot be read%s", NULL);
 		goto failed;
@@ -1231,7 +1231,7 @@ boolean scene_pack_ce_bsp_material_vertices(
 	/* (a lightmap vertex: its incident radiosity, then its texture
 	coordinates, each a short) */
 	if (lightmap_count && !ce_combined_read(ce, ce->bsp_vertices_offset + lightmap_offset,
-		(unsigned long)lightmap_count * UNCOMPRESSED_LIGHTMAP_BYTES, source))
+		(uint32_t)lightmap_count * UNCOMPRESSED_LIGHTMAP_BYTES, source))
 	{
 		why_set(why, why_size, "a structure bsp material's lightmap vertices cannot be read%s", NULL);
 		goto failed;
@@ -1255,9 +1255,9 @@ boolean scene_pack_ce_bsp_material_vertices(
 	if (source)
 		free(source);
 	*vertices = made;
-	*vertex_bytes = (unsigned long)count * COMPRESSED_BYTES;
+	*vertex_bytes = (uint32_t)count * COMPRESSED_BYTES;
 	*lightmap_vertices = made_lightmap;
-	*lightmap_vertex_bytes = (unsigned long)lightmap_count * COMPRESSED_LIGHTMAP_BYTES;
+	*lightmap_vertex_bytes = (uint32_t)lightmap_count * COMPRESSED_LIGHTMAP_BYTES;
 	return TRUE;
 
 failed:
@@ -1272,20 +1272,20 @@ failed:
 
 boolean scene_pack_ce_part_buffers(
 	struct scene_pack_ce *ce,
-	unsigned long part_address,
+	uint32_t part_address,
 	unsigned char **vertices,
-	unsigned long *vertex_bytes,
+	uint32_t *vertex_bytes,
 	unsigned char **indices,
-	unsigned long *index_bytes,
+	uint32_t *index_bytes,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct ce_part const *part = NULL;
 	unsigned char *source = NULL;
 	unsigned char *compressed = NULL;
 	unsigned char *strip = NULL;
-	unsigned long source_bytes, strip_bytes;
-	long index;
+	uint32_t source_bytes, strip_bytes;
+	int32_t index;
 
 	*vertices = *indices = NULL;
 	*vertex_bytes = *index_bytes = 0;
@@ -1302,8 +1302,8 @@ boolean scene_pack_ce_part_buffers(
 		why_set(why, why_size, "a model part of the map was not made this game's%s", NULL);
 		return FALSE;
 	}
-	source_bytes = (unsigned long)part->vertex_count * UNCOMPRESSED_MODEL_VERTEX_SIZE;
-	strip_bytes = (unsigned long)part->strip_index_count * 2;
+	source_bytes = (uint32_t)part->vertex_count * UNCOMPRESSED_MODEL_VERTEX_SIZE;
+	strip_bytes = (uint32_t)part->strip_index_count * 2;
 	/* (the reader checked both lie within the model data; again) */
 	if (part->vertex_offset > ce->model_data_bytes || source_bytes > ce->model_data_bytes - part->vertex_offset ||
 		ce->model_index_data_offset > ce->model_data_bytes ||
@@ -1314,7 +1314,7 @@ boolean scene_pack_ce_part_buffers(
 		return FALSE;
 	}
 	source = malloc(source_bytes);
-	compressed = malloc((unsigned long)part->vertex_count * COMPRESSED_MODEL_VERTEX_SIZE);
+	compressed = malloc((uint32_t)part->vertex_count * COMPRESSED_MODEL_VERTEX_SIZE);
 	strip = malloc(strip_bytes);
 	if (!source || !compressed || !strip)
 	{
@@ -1330,7 +1330,7 @@ boolean scene_pack_ce_part_buffers(
 	}
 	for (index = 0; index < part->strip_index_count; index++)
 	{
-		if ((long)(strip[index * 2] | (strip[index * 2 + 1] << 8)) >= part->vertex_count)
+		if ((int32_t)(strip[index * 2] | (strip[index * 2 + 1] << 8)) >= part->vertex_count)
 		{
 			why_set(why, why_size, "a model part's strip names a vertex it has not%s", NULL);
 			goto failed;
@@ -1344,7 +1344,7 @@ boolean scene_pack_ce_part_buffers(
 		unsigned char *out = compressed + index * COMPRESSED_MODEL_VERTEX_SIZE;
 		float values[14];
 		short nodes[2];
-		long limit = part->local_node_count ? part->local_node_count : part->model_node_count;
+		int32_t limit = part->local_node_count ? part->local_node_count : part->model_node_count;
 		short slot;
 
 		memcpy(values, vertex, sizeof(values));
@@ -1386,7 +1386,7 @@ boolean scene_pack_ce_part_buffers(
 	}
 	free(source);
 	*vertices = compressed;
-	*vertex_bytes = (unsigned long)part->vertex_count * COMPRESSED_MODEL_VERTEX_SIZE;
+	*vertex_bytes = (uint32_t)part->vertex_count * COMPRESSED_MODEL_VERTEX_SIZE;
 	*indices = strip;
 	*index_bytes = strip_bytes;
 	return TRUE;
@@ -1423,9 +1423,9 @@ enum
 
 /* the bitmap handle names noted as drawn in order (CHANNELS_XBOX: as a
 texture of this build's channels) */
-static void channel_note(struct scene_pack_ce *ce, unsigned long handle, unsigned char order)
+static void channel_note(struct scene_pack_ce *ce, uint32_t handle, unsigned char order)
 {
-	long index = ce_tag(ce, handle);
+	int32_t index = ce_tag(ce, handle);
 	unsigned char *instance = index != NONE ? ce_instance(ce, index) : NULL;
 
 	if (!instance || read_u32(instance) != BITMAP_GROUP_TAG)
@@ -1438,17 +1438,17 @@ static void channel_note(struct scene_pack_ce *ce, unsigned long handle, unsigne
 
 static void meter_note(struct scene_pack_ce *ce, struct meter_hud_element_definition const *meter)
 {
-	channel_note(ce, (unsigned long)meter->meter_bitmap.index,
+	channel_note(ce, (uint32_t)meter->meter_bitmap.index,
 		(meter->meter_flags & (1 << HUD_METER_USE_XBOX_SHADING_BIT)) ? CHANNELS_XBOX : CHANNELS_HUD_METER);
 }
 
 void scene_pack_ce_channels(
 	struct scene_pack_ce *ce,
-	unsigned long const *groups,
-	unsigned long const *roots,
-	long count)
+	uint32_t const *groups,
+	uint32_t const *roots,
+	int32_t count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -1469,36 +1469,36 @@ void scene_pack_ce_channels(
 		{
 			struct unit_hud_interface_definition *hud = (struct unit_hud_interface_definition *)
 				ce_at(ce, roots[index], sizeof(struct unit_hud_interface_definition));
-			long element;
+			int32_t element;
 
 			if (!hud)
 				continue;
 			meter_note(ce, &hud->shield_meter.meter);
 			meter_note(ce, &hud->health_meter.meter);
-			channel_note(ce, (unsigned long)hud->background.interface_bitmap.index, CHANNELS_XBOX);
-			channel_note(ce, (unsigned long)hud->shield_meter.background.interface_bitmap.index, CHANNELS_XBOX);
-			channel_note(ce, (unsigned long)hud->health_meter.background.interface_bitmap.index, CHANNELS_XBOX);
-			channel_note(ce, (unsigned long)hud->motion_sensor.background.interface_bitmap.index, CHANNELS_XBOX);
-			channel_note(ce, (unsigned long)hud->motion_sensor.foreground.interface_bitmap.index, CHANNELS_XBOX);
+			channel_note(ce, (uint32_t)hud->background.interface_bitmap.index, CHANNELS_XBOX);
+			channel_note(ce, (uint32_t)hud->shield_meter.background.interface_bitmap.index, CHANNELS_XBOX);
+			channel_note(ce, (uint32_t)hud->health_meter.background.interface_bitmap.index, CHANNELS_XBOX);
+			channel_note(ce, (uint32_t)hud->motion_sensor.background.interface_bitmap.index, CHANNELS_XBOX);
+			channel_note(ce, (uint32_t)hud->motion_sensor.foreground.interface_bitmap.index, CHANNELS_XBOX);
 			for (element = 0; element < hud->auxilary_meters.count; element++)
 			{
 				struct auxilary_meter_definition *meter = (struct auxilary_meter_definition *)ce_at(ce,
-					(unsigned long)hud->auxilary_meters.address + (unsigned long)element * sizeof(*meter), sizeof(*meter));
+					(uint32_t)hud->auxilary_meters.address + (uint32_t)element * sizeof(*meter), sizeof(*meter));
 
 				if (!meter)
 					break;
 				meter_note(ce, &meter->panel.meter);
-				channel_note(ce, (unsigned long)meter->panel.background.interface_bitmap.index, CHANNELS_XBOX);
+				channel_note(ce, (uint32_t)meter->panel.background.interface_bitmap.index, CHANNELS_XBOX);
 			}
 			for (element = 0; element < hud->auxilary_panel.auxilary_overlays.count; element++)
 			{
 				struct auxilary_overlay_definition *overlay = (struct auxilary_overlay_definition *)ce_at(ce,
-					(unsigned long)hud->auxilary_panel.auxilary_overlays.address + (unsigned long)element * sizeof(*overlay),
+					(uint32_t)hud->auxilary_panel.auxilary_overlays.address + (uint32_t)element * sizeof(*overlay),
 					sizeof(*overlay));
 
 				if (!overlay)
 					break;
-				channel_note(ce, (unsigned long)overlay->static_element.interface_bitmap.index, CHANNELS_XBOX);
+				channel_note(ce, (uint32_t)overlay->static_element.interface_bitmap.index, CHANNELS_XBOX);
 			}
 		}
 		else if (groups[index] == 'wphi')
@@ -1511,12 +1511,12 @@ void scene_pack_ce_channels(
 			for (which = 0; which < 2; which++)
 			{
 				unsigned char *block = hud + (which ? WEAPON_HUD_METERS_OFFSET : WEAPON_HUD_STATICS_OFFSET);
-				long element_count = (long)read_u32(block);
-				long element;
+				int32_t element_count = (int32_t)read_u32(block);
+				int32_t element;
 
 				for (element = 0; element < element_count; element++)
 				{
-					unsigned char *definition = ce_at(ce, read_u32(block + 4) + (unsigned long)element * WEAPON_HUD_ELEMENT_SIZE,
+					unsigned char *definition = ce_at(ce, read_u32(block + 4) + (uint32_t)element * WEAPON_HUD_ELEMENT_SIZE,
 						WEAPON_HUD_ELEMENT_SIZE);
 
 					if (!definition)
@@ -1524,7 +1524,7 @@ void scene_pack_ce_channels(
 					if (which)
 						meter_note(ce, (struct meter_hud_element_definition const *)(definition + WEAPON_HUD_ELEMENT_DEFINITION_OFFSET));
 					else
-						channel_note(ce, (unsigned long)((struct static_hud_element_definition const *)
+						channel_note(ce, (uint32_t)((struct static_hud_element_definition const *)
 							(definition + WEAPON_HUD_ELEMENT_DEFINITION_OFFSET))->interface_bitmap.index, CHANNELS_XBOX);
 				}
 			}
@@ -1542,7 +1542,7 @@ static char const bitmap_bits_per_pixel[NUMBER_OF_BITMAP_FORMATS] =
 
 /* a level's width, height and depth as the game takes them (bitmaps.c:
 compressed levels padded to whole blocks) */
-static void level_dimensions(struct bitmap_data const *bitmap, short level, long *width, long *height, long *depth)
+static void level_dimensions(struct bitmap_data const *bitmap, short level, int32_t *width, int32_t *height, int32_t *depth)
 {
 	*width = MAX(bitmap->width >> level, 1);
 	*height = MAX(bitmap->height >> level, 1);
@@ -1556,38 +1556,38 @@ static void level_dimensions(struct bitmap_data const *bitmap, short level, long
 
 /* a level's bytes (all six faces of a cube map's: bitmap_mipmap_get_pixel_
 data_size) */
-static unsigned long level_bytes(struct bitmap_data const *bitmap, short level)
+static uint32_t level_bytes(struct bitmap_data const *bitmap, short level)
 {
-	long width, height, depth;
+	int32_t width, height, depth;
 
 	level_dimensions(bitmap, level, &width, &height, &depth);
-	return (unsigned long)(width * height * depth * (bitmap->type == BITMAP_TYPE_CUBE_MAP ? 6 : 1)) *
-		(unsigned long)bitmap_bits_per_pixel[bitmap->format] / 8;
+	return (uint32_t)(width * height * depth * (bitmap->type == BITMAP_TYPE_CUBE_MAP ? 6 : 1)) *
+		(uint32_t)bitmap_bits_per_pixel[bitmap->format] / 8;
 }
 
 /* where a level is in Halo PC's layout (bitmap_2d/3d/cube_map_address:
 levels one after another, compressed levels at least 4 by 4 - the first
 too, so a level's room here is level_bytes's) */
-static unsigned long pc_level_offset(struct bitmap_data const *bitmap, short level)
+static uint32_t pc_level_offset(struct bitmap_data const *bitmap, short level)
 {
-	long minimum = (bitmap->flags & BITMAP_FLAG_COMPRESSED) ? 4 : 1;
-	long width = MAX(minimum, bitmap->width), height = MAX(minimum, bitmap->height), depth = bitmap->depth;
-	unsigned long pixels = 0;
+	int32_t minimum = (bitmap->flags & BITMAP_FLAG_COMPRESSED) ? 4 : 1;
+	int32_t width = MAX(minimum, bitmap->width), height = MAX(minimum, bitmap->height), depth = bitmap->depth;
+	uint32_t pixels = 0;
 	short index;
 
 	for (index = 0; index < level; index++)
 	{
 		if (bitmap->type == BITMAP_TYPE_CUBE_MAP)
-			pixels += (unsigned long)(width * width * 6);
+			pixels += (uint32_t)(width * width * 6);
 		else if (bitmap->type == BITMAP_TYPE_3D)
-			pixels += (unsigned long)(width * height * depth);
+			pixels += (uint32_t)(width * height * depth);
 		else
-			pixels += (unsigned long)(width * height);
+			pixels += (uint32_t)(width * height);
 		width = MAX(minimum, width >> 1);
 		height = MAX(minimum, height >> 1);
 		depth = MAX(1, depth >> 1);
 	}
-	return pixels * (unsigned long)bitmap_bits_per_pixel[bitmap->format] / 8;
+	return pixels * (uint32_t)bitmap_bits_per_pixel[bitmap->format] / 8;
 }
 
 /* the Xbox's levels of it (rasterizer_xbox_bitmap_get_max_mipmap_count) */
@@ -1602,30 +1602,30 @@ static short xbox_maximum_level(struct bitmap_data const *bitmap)
 
 /* its pixels' bytes as the Xbox lays them out (rasterizer_xbox_bitmap_get_
 pixel_data_size) */
-static unsigned long xbox_bytes(struct bitmap_data const *bitmap)
+static uint32_t xbox_bytes(struct bitmap_data const *bitmap)
 {
 	short maximum = xbox_maximum_level(bitmap);
-	unsigned long offset = 0;
+	uint32_t offset = 0;
 	short level;
 
 	for (level = 0; level <= maximum; level++)
 	{
-		unsigned long size = level_bytes(bitmap, level);
+		uint32_t size = level_bytes(bitmap, level);
 
 		if (bitmap->flags & BITMAP_FLAG_LINEAR)
 		{
-			long width, height, depth;
-			unsigned long pitch;
+			int32_t width, height, depth;
+			uint32_t pitch;
 
 			level_dimensions(bitmap, level, &width, &height, &depth);
-			pitch = (unsigned long)width * (unsigned long)bitmap_bits_per_pixel[bitmap->format] / 8;
-			size += (unsigned long)height * ((-(long)pitch) & 63);
+			pitch = (uint32_t)width * (uint32_t)bitmap_bits_per_pixel[bitmap->format] / 8;
+			size += (uint32_t)height * ((-(int32_t)pitch) & 63);
 		}
 		if (bitmap->type == BITMAP_TYPE_CUBE_MAP)
 			size /= 6;
 		offset += size;
 	}
-	offset += (-(long)offset) & 127;
+	offset += (-(int32_t)offset) & 127;
 	if (bitmap->type == BITMAP_TYPE_CUBE_MAP)
 		offset *= 6;
 	return offset;
@@ -1634,31 +1634,31 @@ static unsigned long xbox_bytes(struct bitmap_data const *bitmap)
 /* the Xbox's swizzle (compute_swizzle_masks and the swizzles of
 rasterizer_swizzle.c): each coordinate's bits interleaved, x's first, then
 y's, then z's, while each is below its dimension */
-static void swizzle_level(unsigned char *destination, unsigned char const *source, long width, long height, long depth,
-	long bytes_per_pixel)
+static void swizzle_level(unsigned char *destination, unsigned char const *source, int32_t width, int32_t height, int32_t depth,
+	int32_t bytes_per_pixel)
 {
-	unsigned long x_mask = 0, y_mask = 0, z_mask = 0, bit = 1, size = 1;
-	unsigned long x_swizzle, y_swizzle, z_swizzle = 0;
-	unsigned long source_index = 0;
+	uint32_t x_mask = 0, y_mask = 0, z_mask = 0, bit = 1, size = 1;
+	uint32_t x_swizzle, y_swizzle, z_swizzle = 0;
+	uint32_t source_index = 0;
 	boolean advanced;
-	long x, y, z;
+	int32_t x, y, z;
 
 	do
 	{
 		advanced = FALSE;
-		if (size < (unsigned long)width)
+		if (size < (uint32_t)width)
 		{
 			x_mask |= bit;
 			bit <<= 1;
 			advanced = TRUE;
 		}
-		if (size < (unsigned long)height)
+		if (size < (uint32_t)height)
 		{
 			y_mask |= bit;
 			bit <<= 1;
 			advanced = TRUE;
 		}
-		if (size < (unsigned long)depth)
+		if (size < (uint32_t)depth)
 		{
 			z_mask |= bit;
 			bit <<= 1;
@@ -1675,8 +1675,8 @@ static void swizzle_level(unsigned char *destination, unsigned char const *sourc
 			x_swizzle = 0;
 			for (x = 0; x < width; x++)
 			{
-				memcpy(destination + (z_swizzle | y_swizzle | x_swizzle) * (unsigned long)bytes_per_pixel,
-					source + source_index * (unsigned long)bytes_per_pixel, (size_t)bytes_per_pixel);
+				memcpy(destination + (z_swizzle | y_swizzle | x_swizzle) * (uint32_t)bytes_per_pixel,
+					source + source_index * (uint32_t)bytes_per_pixel, (size_t)bytes_per_pixel);
 				source_index++;
 				x_swizzle = (x_swizzle - x_mask) & x_mask;
 			}
@@ -1691,12 +1691,12 @@ lays them out (pc_bytes of them, at the least, its levels need): a format
 it has a hardware texture for, in range, whose compression its flag says;
 sides it can swizzle (powers of two) unless it is a linear 2D one, which
 holds no compressed or bump pixels; a cube map's faces square */
-static boolean bitmap_drawable(struct bitmap_data const *bitmap, unsigned long pc_bytes)
+static boolean bitmap_drawable(struct bitmap_data const *bitmap, uint32_t pc_bytes)
 {
 	boolean is_linear = (bitmap->flags & BITMAP_FLAG_LINEAR) != 0;
 	boolean is_dxt = bitmap->format >= BITMAP_FORMAT_DXT1 && bitmap->format <= BITMAP_FORMAT_DXT5;
 	boolean says_compressed = (bitmap->flags & BITMAP_FLAG_COMPRESSED) != 0;
-	long largest;
+	int32_t largest;
 
 	if (bitmap->format < 0 || bitmap->format >= NUMBER_OF_BITMAP_FORMATS || !bitmap_bits_per_pixel[bitmap->format])
 		return FALSE;
@@ -1719,12 +1719,12 @@ static boolean bitmap_drawable(struct bitmap_data const *bitmap, unsigned long p
 		return FALSE;
 	if (bitmap->type == BITMAP_TYPE_CUBE_MAP && bitmap->width != bitmap->height)
 		return FALSE;
-	return (unsigned long)bitmap->pixels_size >= pc_bytes;
+	return (uint32_t)bitmap->pixels_size >= pc_bytes;
 }
 
 /* the pixels of every level of it (bitmap_get_pixel_data_size, as Halo PC
 lays them out: every level, compressed ones at least a block) */
-static unsigned long pc_bytes_of(struct bitmap_data const *bitmap)
+static uint32_t pc_bytes_of(struct bitmap_data const *bitmap)
 {
 	return pc_level_offset(bitmap, (short)(bitmap->mipmap_count + 1));
 }
@@ -1752,7 +1752,7 @@ static void dxt_block_decode(unsigned char const *block, short format, unsigned 
 	unsigned char const *color_block = format == BITMAP_FORMAT_DXT1 ? block : block + 8;
 	unsigned short c0 = rgb565(color_block), c1 = rgb565(color_block + 2);
 	unsigned char palette[4][4];
-	unsigned long bits = read_u32(color_block + 4);
+	uint32_t bits = read_u32(color_block + 4);
 	short index;
 
 	color565(c0, palette[0]);
@@ -1864,16 +1864,16 @@ static boolean pixel_decode(short format, unsigned char const *source, unsigned 
 
 /* a face (or a 3D level) of width by height (by depth) in format, decoded
 to BGRA: FALSE for a format that cannot be */
-static boolean face_decode(short format, unsigned char const *source, long width, long height, long depth,
-	long visible_width, long visible_height, unsigned char *bgra)
+static boolean face_decode(short format, unsigned char const *source, int32_t width, int32_t height, int32_t depth,
+	int32_t visible_width, int32_t visible_height, unsigned char *bgra)
 {
-	long x, y, z;
+	int32_t x, y, z;
 
 	if (format >= BITMAP_FORMAT_DXT1 && format <= BITMAP_FORMAT_DXT5)
 	{
-		long block_bytes = format == BITMAP_FORMAT_DXT1 ? 8 : 16;
-		long blocks_across = width / 4;
-		long slice_bytes = blocks_across * (height / 4) * block_bytes;
+		int32_t block_bytes = format == BITMAP_FORMAT_DXT1 ? 8 : 16;
+		int32_t blocks_across = width / 4;
+		int32_t slice_bytes = blocks_across * (height / 4) * block_bytes;
 
 		/* (a compressed level is whole blocks; its visible part is what
 		the uncompressed level keeps; a 3D level slice by slice) */
@@ -1889,7 +1889,7 @@ static boolean face_decode(short format, unsigned char const *source, long width
 					dxt_block_decode(source + z * slice_bytes + ((y / 4) * blocks_across + x / 4) * block_bytes, format, pixels);
 					for (index = 0; index < 16; index++)
 					{
-						long px = x + (index & 3), py = y + (index >> 2);
+						int32_t px = x + (index & 3), py = y + (index >> 2);
 
 						if (px < visible_width && py < visible_height)
 							memcpy(bgra + ((z * visible_height + py) * visible_width + px) * 4, pixels[index], 4);
@@ -1905,7 +1905,7 @@ static boolean face_decode(short format, unsigned char const *source, long width
 		{
 			for (x = 0; x < width; x++)
 			{
-				long index = (z * height + y) * width + x;
+				int32_t index = (z * height + y) * width + x;
 
 				if (!pixel_decode(format, source + index * (bitmap_bits_per_pixel[format] / 8), bgra + index * 4))
 					return FALSE;
@@ -1918,10 +1918,10 @@ static boolean face_decode(short format, unsigned char const *source, long width
 /* the channels of BGRA pixels put where this build reads them
 (xbox_textures.c's custom_edition_channel_sources: each channel of the
 output, red, green, blue, alpha, from that channel of Halo PC's) */
-static void channels_reorder(unsigned char *bgra, unsigned long count, unsigned char order)
+static void channels_reorder(unsigned char *bgra, uint32_t count, unsigned char order)
 {
 	static unsigned char const sources[3][4] = { { 0, 1, 2, 3 }, { 2, 1, 3, 0 }, { 3, 3, 3, 0 } };
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -1939,13 +1939,13 @@ static void channels_reorder(unsigned char *bgra, unsigned long count, unsigned 
 boolean scene_pack_ce_bitmap_write(
 	struct scene_pack_ce *ce,
 	void *bitmap_bytes,
-	long source_index,
+	int32_t source_index,
 	void const *group_root,
 	FILE *data,
-	unsigned long *data_size,
-	unsigned long *data_crc,
+	uint32_t *data_size,
+	uint32_t *data_crc,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct bitmap_data bitmap;
 	struct bitmap_group group;
@@ -1954,7 +1954,7 @@ boolean scene_pack_ce_bitmap_write(
 	unsigned char order = source_index >= 0 && source_index < ce->tag_count ? ce->channels[source_index] : CHANNELS_UNKNOWN;
 	unsigned char *pc = NULL;
 	unsigned char *laid = NULL;
-	unsigned long pc_bytes, size, offset;
+	uint32_t pc_bytes, size, offset;
 	short faces, face, level, maximum;
 	boolean reorder;
 
@@ -1979,7 +1979,7 @@ boolean scene_pack_ce_bitmap_write(
 	fire) from their second level too, a sheet of several pictures that the
 	tag cuts by fractions of its size, the HUD's by the halving below to
 	64 a side */
-	long sheet_width = 0, sheet_height = 0;
+	int32_t sheet_width = 0, sheet_height = 0;
 	boolean sheet_sized = ce->mcc && mcc_sheet_size(name, bitmap.width, bitmap.height, &sheet_width, &sheet_height);
 	boolean mcc_sheet = ce->mcc && name && !sheet_sized && name_starts(name, "ui\\hud\\") &&
 		level_bytes(&bitmap, 0) >= REDUCED_TEXTURE_LEVEL_BYTES / 2;
@@ -1989,10 +1989,10 @@ boolean scene_pack_ce_bitmap_write(
 		bitmap.mipmap_count >= 1 && bitmap.width >= 8 && bitmap.height >= 8 &&
 		level_bytes(&bitmap, 0) >= (ce->mcc ? REDUCED_TEXTURE_LEVEL_BYTES / 4 : REDUCED_TEXTURE_LEVEL_BYTES))
 	{
-		unsigned long first = pc_level_offset(&bitmap, 1);
+		uint32_t first = pc_level_offset(&bitmap, 1);
 
-		bitmap.pixels_offset += (long)first;
-		bitmap.pixels_size -= (long)first;
+		bitmap.pixels_offset += (int32_t)first;
+		bitmap.pixels_size -= (int32_t)first;
 		bitmap.width /= 2;
 		bitmap.height /= 2;
 		bitmap.mipmap_count--;
@@ -2006,7 +2006,7 @@ boolean scene_pack_ce_bitmap_write(
 		why_set(why, why_size, "there is no memory for a bitmap's pixels%s", NULL);
 		return FALSE;
 	}
-	if (!ce_combined_read(ce, (unsigned long)bitmap.pixels_offset, pc_bytes, pc))
+	if (!ce_combined_read(ce, (uint32_t)bitmap.pixels_offset, pc_bytes, pc))
 	{
 		free(pc);
 		why_set(why, why_size, "a bitmap's pixels cannot be read%s", NULL);
@@ -2022,7 +2022,7 @@ boolean scene_pack_ce_bitmap_write(
 	if (reorder)
 	{
 		struct bitmap_data decoded = bitmap;
-		unsigned long decoded_bytes;
+		uint32_t decoded_bytes;
 		unsigned char *bgra;
 
 		decoded.format = BITMAP_FORMAT_A8R8G8B8;
@@ -2037,17 +2037,17 @@ boolean scene_pack_ce_bitmap_write(
 		}
 		for (level = 0; level <= bitmap.mipmap_count; level++)
 		{
-			long width, height, depth, visible_width, visible_height, visible_depth;
-			unsigned long source_face = level_bytes(&bitmap, level) / (unsigned long)faces;
-			unsigned long decoded_face = level_bytes(&decoded, level) / (unsigned long)faces;
+			int32_t width, height, depth, visible_width, visible_height, visible_depth;
+			uint32_t source_face = level_bytes(&bitmap, level) / (uint32_t)faces;
+			uint32_t decoded_face = level_bytes(&decoded, level) / (uint32_t)faces;
 
 			level_dimensions(&bitmap, level, &width, &height, &depth);
 			level_dimensions(&decoded, level, &visible_width, &visible_height, &visible_depth);
 			for (face = 0; face < faces; face++)
 			{
-				unsigned char *out = bgra + pc_level_offset(&decoded, level) + (unsigned long)face * decoded_face;
+				unsigned char *out = bgra + pc_level_offset(&decoded, level) + (uint32_t)face * decoded_face;
 
-				face_decode(bitmap.format, pc + pc_level_offset(&bitmap, level) + (unsigned long)face * source_face,
+				face_decode(bitmap.format, pc + pc_level_offset(&bitmap, level) + (uint32_t)face * source_face,
 					width, height, depth, visible_width, visible_height, out);
 				channels_reorder(out, decoded_face / 4, order);
 			}
@@ -2070,7 +2070,7 @@ boolean scene_pack_ce_bitmap_write(
 	if (ce->mcc && group.type == BITMAP_GROUP_TYPE_SPRITES && bitmap.type == 0 && faces == 1 &&
 		bitmap.format == BITMAP_FORMAT_A8R8G8B8 && !(bitmap.flags & BITMAP_FLAG_COMPRESSED) && pc_bytes % 4 == 0)
 	{
-		unsigned long texels = pc_bytes / 4, t;
+		uint32_t texels = pc_bytes / 4, t;
 
 		for (t = 0; t < texels && pc[4 * t] == pc[4 * t + 1] && pc[4 * t] == pc[4 * t + 2]; t++)
 			;
@@ -2083,21 +2083,21 @@ boolean scene_pack_ce_bitmap_write(
 			}
 			bitmap.format = 3;
 			pc_bytes = texels * 2;
-			bitmap.pixels_size = (long)pc_bytes;
+			bitmap.pixels_size = (int32_t)pc_bytes;
 		}
 	}
 	if (sheet_sized && bitmap.type == 0 && faces == 1 && bitmap.depth <= 1)
 	{
 		/* (the formats of whole bytes a channel, as below; the top level boxed down) */
-		long bpp = bitmap.format <= 2 ? 1 : bitmap.format == 3 ? 2 :
+		int32_t bpp = bitmap.format <= 2 ? 1 : bitmap.format == 3 ? 2 :
 			bitmap.format == BITMAP_FORMAT_A8R8G8B8 || bitmap.format == BITMAP_FORMAT_A8R8G8B8 - 1 ? 4 : 0;
-		long fx = bitmap.width / sheet_width, fy = bitmap.height / sheet_height;
+		int32_t fx = bitmap.width / sheet_width, fy = bitmap.height / sheet_height;
 
 		if (bpp && fx >= 1 && fy >= 1 && fx * sheet_width == bitmap.width && fy * sheet_height == bitmap.height &&
-			pc_bytes >= (unsigned long)bitmap.width * (unsigned long)bitmap.height * (unsigned long)bpp)
+			pc_bytes >= (uint32_t)bitmap.width * (uint32_t)bitmap.height * (uint32_t)bpp)
 		{
-			unsigned char *small = malloc((unsigned long)sheet_width * (unsigned long)sheet_height * (unsigned long)bpp);
-			long x, y, k, u, v;
+			unsigned char *small = malloc((uint32_t)sheet_width * (uint32_t)sheet_height * (uint32_t)bpp);
+			int32_t x, y, k, u, v;
 
 			if (!small)
 			{
@@ -2111,15 +2111,15 @@ boolean scene_pack_ce_bitmap_write(
 				{
 					for (k = 0; k < bpp; k++)
 					{
-						unsigned long sum = 0;
+						uint32_t sum = 0;
 
 						for (v = 0; v < fy; v++)
 						{
 							for (u = 0; u < fx; u++)
-								sum += pc[((unsigned long)(y * fy + v) * (unsigned long)bitmap.width + (unsigned long)(x * fx + u)) * (unsigned long)bpp + (unsigned long)k];
+								sum += pc[((uint32_t)(y * fy + v) * (uint32_t)bitmap.width + (uint32_t)(x * fx + u)) * (uint32_t)bpp + (uint32_t)k];
 						}
-						small[((unsigned long)y * (unsigned long)sheet_width + (unsigned long)x) * (unsigned long)bpp + (unsigned long)k] =
-							(unsigned char)((sum + (unsigned long)(fx * fy) / 2) / (unsigned long)(fx * fy));
+						small[((uint32_t)y * (uint32_t)sheet_width + (uint32_t)x) * (uint32_t)bpp + (uint32_t)k] =
+							(unsigned char)((sum + (uint32_t)(fx * fy) / 2) / (uint32_t)(fx * fy));
 					}
 				}
 			}
@@ -2128,12 +2128,12 @@ boolean scene_pack_ce_bitmap_write(
 			bitmap.width = (short)sheet_width;
 			bitmap.height = (short)sheet_height;
 			bitmap.mipmap_count = 0;
-			pc_bytes = (unsigned long)sheet_width * (unsigned long)sheet_height * (unsigned long)bpp;
+			pc_bytes = (uint32_t)sheet_width * (uint32_t)sheet_height * (uint32_t)bpp;
 			/* (a 32-bit sheet of greys - the Xbox's the same tag is two bytes a texel, A8Y8 -
 			kept as A8Y8: nothing is lost, half the bytes) */
 			if (bpp == 4 && bitmap.format == BITMAP_FORMAT_A8R8G8B8)
 			{
-				unsigned long texels = (unsigned long)sheet_width * (unsigned long)sheet_height, t;
+				uint32_t texels = (uint32_t)sheet_width * (uint32_t)sheet_height, t;
 
 				for (t = 0; t < texels && small[4 * t] == small[4 * t + 1] && small[4 * t] == small[4 * t + 2]; t++)
 					;
@@ -2148,7 +2148,7 @@ boolean scene_pack_ce_bitmap_write(
 					pc_bytes = texels * 2;
 				}
 			}
-			bitmap.pixels_size = (long)pc_bytes;
+			bitmap.pixels_size = (int32_t)pc_bytes;
 			ce->bitmaps_halved++;
 		}
 	}
@@ -2156,14 +2156,14 @@ boolean scene_pack_ce_bitmap_write(
 	{
 		/* (the formats of whole bytes a channel: a8, y8, ay8 one byte, a8y8
 		two, x8r8g8b8 and a8r8g8b8 four; the packed 16-bit ones are left) */
-		long bpp = bitmap.format <= 2 ? 1 : bitmap.format == 3 ? 2 :
+		int32_t bpp = bitmap.format <= 2 ? 1 : bitmap.format == 3 ? 2 :
 			bitmap.format == BITMAP_FORMAT_A8R8G8B8 || bitmap.format == BITMAP_FORMAT_A8R8G8B8 - 1 ? 4 : 0;
 
 		while (bpp && bitmap.width > 64 && bitmap.height >= 32 && !(bitmap.width & 1) && !(bitmap.height & 1) &&
-			pc_bytes == (unsigned long)bitmap.width * (unsigned long)bitmap.height * (unsigned long)bpp)
+			pc_bytes == (uint32_t)bitmap.width * (uint32_t)bitmap.height * (uint32_t)bpp)
 		{
-			long width = bitmap.width / 2, height = bitmap.height / 2, x, y, k;
-			unsigned char *small = malloc((unsigned long)width * (unsigned long)height * (unsigned long)bpp);
+			int32_t width = bitmap.width / 2, height = bitmap.height / 2, x, y, k;
+			unsigned char *small = malloc((uint32_t)width * (uint32_t)height * (uint32_t)bpp);
 
 			if (!small)
 				break;
@@ -2171,9 +2171,9 @@ boolean scene_pack_ce_bitmap_write(
 			{
 				for (x = 0; x < width; x++)
 				{
-					unsigned char const *a = pc + ((unsigned long)(2 * y) * (unsigned long)bitmap.width + (unsigned long)(2 * x)) * (unsigned long)bpp;
-					unsigned char const *b = a + (unsigned long)bitmap.width * (unsigned long)bpp;
-					unsigned char *out = small + ((unsigned long)y * (unsigned long)width + (unsigned long)x) * (unsigned long)bpp;
+					unsigned char const *a = pc + ((uint32_t)(2 * y) * (uint32_t)bitmap.width + (uint32_t)(2 * x)) * (uint32_t)bpp;
+					unsigned char const *b = a + (uint32_t)bitmap.width * (uint32_t)bpp;
+					unsigned char *out = small + ((uint32_t)y * (uint32_t)width + (uint32_t)x) * (uint32_t)bpp;
 
 					for (k = 0; k < bpp; k++)
 						out[k] = (unsigned char)(((unsigned)a[k] + a[bpp + k] + b[k] + b[bpp + k] + 2) / 4);
@@ -2183,8 +2183,8 @@ boolean scene_pack_ce_bitmap_write(
 			pc = small;
 			bitmap.width = (short)width;
 			bitmap.height = (short)height;
-			pc_bytes = (unsigned long)width * (unsigned long)height * (unsigned long)bpp;
-			bitmap.pixels_size = (long)pc_bytes;
+			pc_bytes = (uint32_t)width * (uint32_t)height * (uint32_t)bpp;
+			bitmap.pixels_size = (int32_t)pc_bytes;
 			ce->bitmaps_halved++;
 		}
 	}
@@ -2212,20 +2212,20 @@ boolean scene_pack_ce_bitmap_write(
 
 		for (level = 0; level <= maximum; level++)
 		{
-			unsigned long face_bytes = level_bytes(&bitmap, level) / (unsigned long)faces;
-			unsigned char const *source = pc + pc_level_offset(&bitmap, level) + (unsigned long)face_mapping[face] * face_bytes;
-			long width, height, depth;
+			uint32_t face_bytes = level_bytes(&bitmap, level) / (uint32_t)faces;
+			unsigned char const *source = pc + pc_level_offset(&bitmap, level) + (uint32_t)face_mapping[face] * face_bytes;
+			int32_t width, height, depth;
 
 			level_dimensions(&bitmap, level, &width, &height, &depth);
 			if (bitmap.flags & BITMAP_FLAG_LINEAR)
 			{
-				unsigned long pitch = (unsigned long)width * (unsigned long)bitmap_bits_per_pixel[bitmap.format] / 8;
-				unsigned long padding = (unsigned long)((-(long)pitch) & 63);
-				long row;
+				uint32_t pitch = (uint32_t)width * (uint32_t)bitmap_bits_per_pixel[bitmap.format] / 8;
+				uint32_t padding = (uint32_t)((-(int32_t)pitch) & 63);
+				int32_t row;
 
 				for (row = 0; row < height; row++)
 				{
-					memcpy(laid + offset, source + (unsigned long)row * pitch, pitch);
+					memcpy(laid + offset, source + (uint32_t)row * pitch, pitch);
 					offset += pitch + padding;
 				}
 			}
@@ -2241,7 +2241,7 @@ boolean scene_pack_ce_bitmap_write(
 				offset += face_bytes;
 			}
 		}
-		offset += (unsigned long)((-(long)offset) & 127);
+		offset += (uint32_t)((-(int32_t)offset) & 127);
 	}
 	free(pc);
 	if (offset != size)
@@ -2256,16 +2256,16 @@ boolean scene_pack_ce_bitmap_write(
 		why_set(why, why_size, "the pack cannot be written%s", NULL);
 		return FALSE;
 	}
-	*data_crc = (unsigned long)crc32((uLong)*data_crc, (Bytef const *)laid, (uInt)size);
+	*data_crc = (uint32_t)crc32((uLong)*data_crc, (Bytef const *)laid, (uInt)size);
 	free(laid);
 	if (!(bitmap.flags & BITMAP_FLAG_COMPRESSED) && !(bitmap.flags & BITMAP_FLAG_LINEAR))
 		bitmap.flags |= BITMAP_FLAG_SWIZZLED;
 	bitmap.flags |= BITMAP_FLAG_CACHED;
-	bitmap.pixels_offset = (long)*data_size;
+	bitmap.pixels_offset = (int32_t)*data_size;
 	if (getenv("HALO_PACK_BITMAP_LOG"))
-		platform_log("pack bitmap: %s: %dx%d format %d mips %d %s%s: %lu bytes", name ? name : "?", bitmap.width, bitmap.height,
+		platform_log("pack bitmap: %s: %dx%d format %d mips %d %s%s: %u bytes", name ? name : "?", bitmap.width, bitmap.height,
 			bitmap.format, bitmap.mipmap_count, reorder ? "reordered 32-bit" : "as is", bitmap.levels_dropped ? " reduced" : "", size);
-	bitmap.pixels_size = (long)size;
+	bitmap.pixels_size = (int32_t)size;
 	*data_size += size;
 	memcpy(bitmap_bytes, &bitmap, sizeof(bitmap));
 	return TRUE;
@@ -2276,8 +2276,8 @@ boolean scene_pack_ce_bitmap_write(
 struct pcm_reader
 {
 	struct scene_pack_ce *ce;
-	unsigned long offset;
-	unsigned long size;
+	uint32_t offset;
+	uint32_t size;
 };
 
 static int ogg_read(void *context, uint32_t offset, uint32_t size, void *buffer)
@@ -2294,18 +2294,18 @@ boolean scene_pack_ce_permutation_write(
 	void *permutation_bytes,
 	void const *sound_bytes,
 	FILE *data,
-	unsigned long *data_size,
-	unsigned long *data_crc,
+	uint32_t *data_size,
+	uint32_t *data_crc,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct sound_permutation permutation;
 	struct sound_definition sound;
 	int channels;
-	long rate;
-	unsigned long output_bytes;
+	int32_t rate;
+	uint32_t output_bytes;
 	unsigned char *output = NULL;
-	unsigned long written = 0;
+	uint32_t written = 0;
 	short compression;
 	struct pcm_reader reader;
 
@@ -2315,8 +2315,8 @@ boolean scene_pack_ce_permutation_write(
 	rate = sound.sample_rate == SOUND_SAMPLE_RATE_44KHZ ? 44100 : 22050;
 	compression = permutation.compression;
 	reader.ce = ce;
-	reader.offset = (unsigned long)permutation.samples.file_offset;
-	reader.size = permutation.samples.size > 0 ? (unsigned long)permutation.samples.size : 0;
+	reader.offset = (uint32_t)permutation.samples.file_offset;
+	reader.size = permutation.samples.size > 0 ? (uint32_t)permutation.samples.size : 0;
 	if (!reader.size)
 	{
 		permutation.samples.size = 0;
@@ -2333,7 +2333,7 @@ boolean scene_pack_ce_permutation_write(
 		the map's own are: nothing in the pack's data (decoding them here took
 		29 s of the PC for a30's marines; the tag check takes the stream as the
 		bank's: tag_validate.c) */
-		unsigned long block_bytes = (unsigned long)OGG_SOUND_ADPCM_BLOCK_BYTES * (unsigned long)channels;
+		uint32_t block_bytes = (uint32_t)OGG_SOUND_ADPCM_BLOCK_BYTES * (uint32_t)channels;
 
 #ifdef HALO_HALO2
 		/* (port) this game's packs have no reader of MCC's CELT banks
@@ -2386,8 +2386,8 @@ boolean scene_pack_ce_permutation_write(
 			/* (a length the loader could not give: measured from the
 			stream's first and last pages) */
 			unsigned char head[4096], tail[65536];
-			unsigned long head_bytes = reader.size < sizeof(head) ? reader.size : sizeof(head);
-			unsigned long tail_bytes = reader.size < sizeof(tail) ? reader.size : sizeof(tail);
+			uint32_t head_bytes = reader.size < sizeof(head) ? reader.size : sizeof(head);
+			uint32_t tail_bytes = reader.size < sizeof(tail) ? reader.size : sizeof(tail);
 			struct ogg_sound_stream_info info;
 
 			if (ogg_read(&reader, 0, (uint32_t)head_bytes, head) &&
@@ -2399,8 +2399,8 @@ boolean scene_pack_ce_permutation_write(
 		}
 		if (output_bytes > OGG_SOUND_MAXIMUM_ADPCM_BYTES)
 		{
-			output_bytes = OGG_SOUND_MAXIMUM_ADPCM_BYTES / (OGG_SOUND_ADPCM_BLOCK_BYTES * (unsigned long)channels) *
-				(OGG_SOUND_ADPCM_BLOCK_BYTES * (unsigned long)channels);
+			output_bytes = OGG_SOUND_MAXIMUM_ADPCM_BYTES / (OGG_SOUND_ADPCM_BLOCK_BYTES * (uint32_t)channels) *
+				(OGG_SOUND_ADPCM_BLOCK_BYTES * (uint32_t)channels);
 			ce->permutations_truncated++;
 		}
 		output = output_bytes ? malloc(output_bytes) : NULL;
@@ -2446,10 +2446,10 @@ boolean scene_pack_ce_permutation_write(
 			struct xbox_adpcm_rate rate_state;
 			unsigned char piece[PCM_READ_BYTES];
 			boolean adpcm = halved && (compression & 0xFF) == SOUND_COMPRESSION_XBOX_ADPCM;
-			unsigned long unit = adpcm ? (unsigned long)OGG_SOUND_ADPCM_BLOCK_BYTES * (unsigned long)channels :
-				2UL * (unsigned long)channels;
-			unsigned long piece_bytes = sizeof(piece) / unit * unit;
-			unsigned long offset = 0;
+			uint32_t unit = adpcm ? (uint32_t)OGG_SOUND_ADPCM_BLOCK_BYTES * (uint32_t)channels :
+				2UL * (uint32_t)channels;
+			uint32_t piece_bytes = sizeof(piece) / unit * unit;
+			uint32_t offset = 0;
 
 			if (!xbox_adpcm_encoder_begin(&encoder, output, (uint32_t)output_bytes, channels) ||
 				!xbox_adpcm_rate_begin(&rate_state, &encoder, halved ? 2 * rate : rate, rate))
@@ -2460,8 +2460,8 @@ boolean scene_pack_ce_permutation_write(
 			}
 			while (offset + unit <= reader.size && !encoder.full)
 			{
-				unsigned long size = reader.size - offset < piece_bytes ? (reader.size - offset) / unit * unit : piece_bytes;
-				unsigned long at;
+				uint32_t size = reader.size - offset < piece_bytes ? (reader.size - offset) / unit * unit : piece_bytes;
+				uint32_t at;
 
 				if (!ogg_read(&reader, (uint32_t)offset, (uint32_t)size, piece))
 				{
@@ -2507,7 +2507,7 @@ boolean scene_pack_ce_permutation_write(
 		}
 		ce->permutations_transcoded++;
 	}
-	if (written && written < (unsigned long)OGG_SOUND_ADPCM_BLOCK_BYTES * (unsigned long)channels)
+	if (written && written < (uint32_t)OGG_SOUND_ADPCM_BLOCK_BYTES * (uint32_t)channels)
 		written = 0;
 	if (written && fwrite(output, 1, written, data) != written)
 	{
@@ -2516,13 +2516,13 @@ boolean scene_pack_ce_permutation_write(
 		return FALSE;
 	}
 	if (written)
-		*data_crc = (unsigned long)crc32((uLong)*data_crc, (Bytef const *)output, (uInt)written);
+		*data_crc = (uint32_t)crc32((uLong)*data_crc, (Bytef const *)output, (uInt)written);
 	if (output)
 		free(output);
 	permutation.compression = SOUND_COMPRESSION_XBOX_ADPCM;
 	permutation.sample_buffer_size = 0;
-	permutation.samples.size = (long)written;
-	permutation.samples.file_offset = written ? (long)*data_size : 0;
+	permutation.samples.size = (int32_t)written;
+	permutation.samples.file_offset = written ? (int32_t)*data_size : 0;
 	*data_size += written;
 	memcpy(permutation_bytes, &permutation, sizeof(permutation));
 	return TRUE;
@@ -2532,10 +2532,10 @@ boolean scene_pack_ce_permutation_write(
 
 /* the bytes of a CE map's tag data at a linked address, read from its file:
 FALSE if they are not all within its tag data */
-static boolean unit_scan_read(struct ce_file *file, struct h2_ce_map_identity const *identity, unsigned long address,
-	unsigned long size, void *buffer)
+static boolean unit_scan_read(struct ce_file *file, struct h2_ce_map_identity const *identity, uint32_t address,
+	uint32_t size, void *buffer)
 {
-	unsigned long offset = address - CUSTOM_EDITION_TAG_CACHE_ADDRESS;
+	uint32_t offset = address - CUSTOM_EDITION_TAG_CACHE_ADDRESS;
 
 	if (address < CUSTOM_EDITION_TAG_CACHE_ADDRESS || offset > identity->tag_data_size ||
 		size > identity->tag_data_size - offset)
@@ -2547,16 +2547,16 @@ static boolean unit_scan_read(struct ce_file *file, struct h2_ce_map_identity co
 
 /* a tag's name (at most size - 1 characters, printable), read from the tag
 data: FALSE if it is not there */
-static boolean unit_scan_name(struct ce_file *file, struct h2_ce_map_identity const *identity, unsigned long address,
-	char *name, long size)
+static boolean unit_scan_name(struct ce_file *file, struct h2_ce_map_identity const *identity, uint32_t address,
+	char *name, int32_t size)
 {
-	long length;
+	int32_t length;
 
 	if (size < 2)
 		return FALSE;
 	memset(name, 0, (size_t)size);
 	/* (the name may end before size: read what lies in the tag data) */
-	for (length = size - 1; length > 0 && !unit_scan_read(file, identity, address, (unsigned long)length, name); length /= 2)
+	for (length = size - 1; length > 0 && !unit_scan_read(file, identity, address, (uint32_t)length, name); length /= 2)
 		;
 	if (length <= 0)
 		return FALSE;
@@ -2574,7 +2574,7 @@ boolean scene_pack_ce_multiplayer_unit(
 	char const *map_name,
 	struct scene_pack_ce_unit *unit,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct ce_file file;
 	struct h2_ce_map_identity identity;
@@ -2585,7 +2585,7 @@ boolean scene_pack_ce_multiplayer_unit(
 	unsigned char biped[0x38];
 	unsigned char model[MODEL_ROOT_SIZE];
 	char path[512];
-	long count, index, unit_index, model_index;
+	int32_t count, index, unit_index, model_index;
 	boolean found = FALSE;
 
 	memset(unit, 0, sizeof(*unit));
@@ -2609,9 +2609,9 @@ boolean scene_pack_ce_multiplayer_unit(
 	if (identity.tag_data_size < sizeof(header) ||
 		!ce_file_read(&file, identity.tag_data_offset, sizeof(header), header) ||
 		read_u32(header + 0x24) != 'tags' ||
-		(count = (long)read_u32(header + 12)) <= 0 || count > 0x8000 ||
-		!(instances = malloc((unsigned long)count * 32)) ||
-		!unit_scan_read(&file, &identity, read_u32(header), (unsigned long)count * 32, instances))
+		(count = (int32_t)read_u32(header + 12)) <= 0 || count > 0x8000 ||
+		!(instances = malloc((uint32_t)count * 32)) ||
+		!unit_scan_read(&file, &identity, read_u32(header), (uint32_t)count * 32, instances))
 	{
 		if (instances)
 			free(instances);
@@ -2622,19 +2622,19 @@ boolean scene_pack_ce_multiplayer_unit(
 	for (index = 0; index < count && !found; index++)
 	{
 		unsigned char *instance = instances + index * 32;
-		long information_count;
+		int32_t information_count;
 
 		if (read_u32(instance) != 'matg' || read_u32(instance + 24))
 			continue;
 		/* (the globals' multiplayer information, its unit reference) */
 		if (!unit_scan_read(&file, &identity, read_u32(instance + 20), sizeof(globals), globals) ||
-			(information_count = (long)read_u32(globals + 0x164)) < 1 ||
+			(information_count = (int32_t)read_u32(globals + 0x164)) < 1 ||
 			!unit_scan_read(&file, &identity, read_u32(globals + 0x168), sizeof(information), information))
 		{
 			break;
 		}
-		unit_index = (long)(read_u32(information + 0x10 + 12) & 0xFFFF);
-		if (read_u32(information + 0x10 + 12) == (unsigned long)NONE || unit_index >= count ||
+		unit_index = (int32_t)(read_u32(information + 0x10 + 12) & 0xFFFF);
+		if (read_u32(information + 0x10 + 12) == (uint32_t)NONE || unit_index >= count ||
 			read_u32(instances + unit_index * 32 + 12) != read_u32(information + 0x10 + 12))
 		{
 			break;
@@ -2647,15 +2647,15 @@ boolean scene_pack_ce_multiplayer_unit(
 		/* (its model, and the model's nodes) */
 		if (unit->group_tag == 'bipd' && unit_scan_read(&file, &identity, read_u32(instance + 20), sizeof(biped), biped))
 		{
-			model_index = (long)(read_u32(biped + 0x34) & 0xFFFF);
-			if (read_u32(biped + 0x34) != (unsigned long)NONE && model_index < count &&
+			model_index = (int32_t)(read_u32(biped + 0x34) & 0xFFFF);
+			if (read_u32(biped + 0x34) != (uint32_t)NONE && model_index < count &&
 				read_u32(instances + model_index * 32 + 12) == read_u32(biped + 0x34))
 			{
 				unsigned char *model_instance = instances + model_index * 32;
 
 				unit_scan_name(&file, &identity, read_u32(model_instance + 16), unit->model_name, sizeof(unit->model_name));
 				if (unit_scan_read(&file, &identity, read_u32(model_instance + 20), sizeof(model), model))
-					unit->model_nodes = (long)read_u32(model + MODEL_NODES_OFFSET);
+					unit->model_nodes = (int32_t)read_u32(model + MODEL_NODES_OFFSET);
 			}
 		}
 		found = TRUE;

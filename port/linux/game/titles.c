@@ -64,7 +64,7 @@ title whose maps this copy has its map among (a Halo 2 host's game on
 zanzibar, with the player's Halo 2 files here); else Halo 1 */
 int title_of_listed_game(
 	int engine,
-	unsigned long capabilities,
+	uint32_t capabilities,
 	unsigned int version,
 	char const *map_name)
 {

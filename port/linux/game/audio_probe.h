@@ -7,17 +7,18 @@ to compare one build's mix with another's or with the Xbox's.
 
 #ifndef __AUDIO_PROBE_H
 #define __AUDIO_PROBE_H
+#include <stdint.h>
 
 /* the I3DL2 listener properties the game gave the platform's DirectSound
 (sound_dsound_xbox.c's dsound_set_listener_properties), in DSI3DL2LISTENER's
 order and units */
 struct audio_probe_environment
 {
-	long room, room_hf;
+	int32_t room, room_hf;
 	float room_rolloff_factor, decay_time, decay_hf_ratio;
-	long reflections;
+	int32_t reflections;
 	float reflections_delay;
-	long reverb;
+	int32_t reverb;
 	float reverb_delay, diffusion, density, hf_reference;
 };
 
@@ -28,7 +29,7 @@ void audio_probe_environment_changed(struct audio_probe_environment const *envir
 
 /* a channel started a sound (sound_dsound_xbox.c), for debug.audio_capture_seconds's
 log */
-void audio_probe_sound_started(short channel, short type, char const *name, long bytes, float gain,
+void audio_probe_sound_started(short channel, short type, char const *name, int32_t bytes, float gain,
 	float obstruction, float occlusion, int spatialized);
 
 /* ---------- the platform's recording of its final mix
@@ -43,8 +44,8 @@ platform's; false if it cannot */
 int audio_capture_start(char const *path_prefix);
 /* the output frames recorded since the start (a frame is a stereo sample
 pair at audio_capture_rate) */
-unsigned long audio_capture_frames(void);
-unsigned long audio_capture_rate(void);
+uint32_t audio_capture_frames(void);
+uint32_t audio_capture_rate(void);
 /* what is recorded written out (from the main loop) */
 void audio_capture_update(void);
 /* the recording ended, its files finished */

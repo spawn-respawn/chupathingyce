@@ -31,7 +31,7 @@ static unsigned char *read_file(const char *path, size_t *length)
 {
 	FILE *file = fopen(path, "rb");
 	unsigned char *data;
-	long size;
+	int32_t size;
 
 	if (!file)
 		return NULL;

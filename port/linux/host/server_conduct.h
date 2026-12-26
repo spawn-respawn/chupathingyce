@@ -30,6 +30,6 @@ int server_conduct_team_damage_limit(void);
 /* (game_events.c, as damage.c deals damage) a hit by a player on a unit:
 counted against the team damage limit when the unit is a teammate's, in
 a team game. Off (nothing counted) unless the limit is set */
-void server_conduct_team_damage(long owner_player_index, long victim_object_index);
+void server_conduct_team_damage(int32_t owner_player_index, int32_t victim_object_index);
 
 #endif

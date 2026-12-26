@@ -1,0 +1,66 @@
+namespace chupa.halo_shell
+
+// Synchronous host capability. The token names one stack-owned staging area;
+// it must never be retained or used outside this invocation.
+extern service BankFiles {
+    fn stage(token: u64, slot: u32, start: u32, size: u32, mut digest: [u8]) -> bool = "chupa_host_stage_bank";
+}
+
+// The host publishes none of the candidate byte views until this succeeds.
+@export("chupa_blood_load_banks")
+pub fn load_banks(records: [chupa.halo_banks.Index], token: u64) -> bool needs { BankFiles } {
+    load_banks_native(records, token)
+}
+
+pub fn load_banks_native(records: [chupa.halo_banks.Index], token: u64) -> bool needs { BankFiles } {
+    if records.len() != 1 || chupa.halo_banks.extent(records[0]) == 0 { return false }
+        let start: u32 = 2048
+        let slot: u64 = 0
+        while slot < 4 {
+            let digest: [u8; 32] = [0; 32]
+            let size = records[0].sizes[slot]
+            if !BankFiles.stage(token, slot.to_u32(), start, size, mut digest) { return false }
+            let i: u64 = 0
+            while i < 32 {
+                if digest[i] != records[0].hashes[slot * 32 + i] { return false }
+                i += 1
+            }
+            start += size
+            slot += 1
+        }
+        true
+}
+
+
+@repr(C) @derive(Copy)
+struct LevelOut {
+    build: [u8; 32],
+    kind: u32,
+    checksum: u32,
+    extent: u32,
+    tags_size: u32,
+    tags_start: u32,
+}
+
+@export("chupa_blood_halo_describe")
+pub fn describe(encoded: [u8], name: [u8], index_addr: u64, level_addr: u64) -> bool {
+    provide { std.Unsafe } { describe_native(encoded, name, index_addr, level_addr) }
+}
+
+pub fn describe_native(encoded: [u8], name: [u8], index_addr: u64, level_addr: u64) -> bool needs { std.Unsafe } {
+    let records: [chupa.halo_banks.Index; 1] = [chupa.halo_banks.Index {
+                name: [0; 32], build: [0; 32], kind: 0, checksum: 0,
+                sizes: [0; 4], hashes: [0; 128],
+            }]
+            let end = chupa.halo_banks.decode_index(encoded, name, mut records)
+            if end == 0 || index_addr == 0 || level_addr == 0 { return false }
+            let record = records[0]
+            std.ffi.MutPtr.from_raw<chupa.halo_banks.Index>(index_addr).write_at(0, record)
+            let level = LevelOut {
+                build: record.build, kind: record.kind, checksum: record.checksum,
+                extent: end, tags_size: record.sizes[3],
+                tags_start: end - record.sizes[3],
+            }
+            std.ffi.MutPtr.from_raw<LevelOut>(level_addr).write_at(0, level)
+            true
+}

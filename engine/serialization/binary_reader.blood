@@ -1,0 +1,119 @@
+namespace chupa.serialization
+
+@derive(Copy, Eq)
+pub enum ByteOrder { Little, Big }
+pub enum ReadError { Truncated { offset: u64, width: u64 } }
+
+// Check the extent before forming either a product or an end offset.
+pub fn fits(length: u64, offset: u64, count: u64, stride: u64) -> bool {
+    stride != 0 && offset <= length && count <= (length - offset) / stride
+}
+
+pub fn read_u16_at(bytes: [u8], offset: u64, order: ByteOrder) -> u16 fails { ReadError } {
+    if !fits(bytes.len(), offset, 1, 2) {
+        fail ReadError.Truncated { offset: offset, width: 2 }
+    }
+    let a = bytes[offset].to_u16()
+    let b = bytes[offset + 1].to_u16()
+    match order {
+        ByteOrder.Little => a | (b << 8),
+        ByteOrder.Big => (a << 8) | b,
+    }
+}
+
+pub fn read_u64_at(bytes: [u8], offset: u64, order: ByteOrder) -> u64 fails { ReadError } {
+    if !fits(bytes.len(), offset, 1, 8) {
+        fail ReadError.Truncated { offset: offset, width: 8 }
+    }
+    let low = read_u32_at(bytes, offset, ByteOrder.Little)?.to_u64()
+    let high = read_u32_at(bytes, offset + 4, ByteOrder.Little)?.to_u64()
+    let little = low | (high << 32)
+    if order == ByteOrder.Little {
+        little
+    } else {
+        let first = read_u32_at(bytes, offset, ByteOrder.Big)?.to_u64()
+        let second = read_u32_at(bytes, offset + 4, ByteOrder.Big)?.to_u64()
+        (first << 32) | second
+    }
+}
+
+pub fn read_u32_at(bytes: [u8], offset: u64, order: ByteOrder) -> u32 fails { ReadError } {
+    if !fits(bytes.len(), offset, 1, 4) {
+        fail ReadError.Truncated { offset: offset, width: 4 }
+    }
+    let a = bytes[offset].to_u32()
+    let b = bytes[offset + 1].to_u32()
+    let c = bytes[offset + 2].to_u32()
+    let d = bytes[offset + 3].to_u32()
+    match order {
+        ByteOrder.Little => a | (b << 8) | (c << 16) | (d << 24),
+        ByteOrder.Big => (a << 24) | (b << 16) | (c << 8) | d,
+    }
+}
+
+pub struct Reader { bytes: [u8], cursor: u64 }
+
+pub fn Reader.new(bytes: [u8]) -> Reader {
+    Reader { bytes: bytes, cursor: 0 }
+}
+
+pub fn Reader.position(reader: Reader) -> u64 { reader.cursor }
+pub fn Reader.remaining(reader: Reader) -> u64 { reader.bytes.len() - reader.cursor }
+
+pub fn Reader.read_u16(mut reader: Reader, order: ByteOrder) -> u16 fails { ReadError } {
+    if reader.remaining() < 2 { fail ReadError.Truncated { offset: reader.cursor, width: 2 } }
+    let a = reader.bytes[reader.cursor].to_u16()
+    let b = reader.bytes[reader.cursor + 1].to_u16()
+    reader.cursor += 2
+    match order {
+        ByteOrder.Little => a | (b << 8),
+        ByteOrder.Big => (a << 8) | b,
+    }
+}
+
+pub fn Reader.read_u32(mut reader: Reader, order: ByteOrder) -> u32 fails { ReadError } {
+    let value = read_u32_at(reader.bytes, reader.cursor, order)?
+    reader.cursor += 4
+    value
+}
+
+pub fn Reader.skip(mut reader: Reader, count: u64) fails { ReadError } {
+    if count > reader.remaining() {
+        fail ReadError.Truncated { offset: reader.cursor, width: count }
+    }
+    reader.cursor += count
+}
+
+test "reader decodes explicit endian widths and advances" {
+    let bytes = [0x34u8, 0x12, 0x89, 0x67, 0x45, 0x23]
+    let r = Reader.new(bytes)
+    assert r.read_u16(ByteOrder.Little)? == 0x1234
+    assert r.position() == 2
+    assert r.read_u32(ByteOrder.Little)? == 0x23456789
+    assert read_u32_at(bytes, 1, ByteOrder.Big)? == 0x12896745
+    assert read_u16_at(bytes, 4, ByteOrder.Little)? == 0x2345
+    assert read_u16_at(bytes, 1, ByteOrder.Big)? == 0x1289
+    assert (read_u16_at(bytes, 5, ByteOrder.Little) ?? 7) == 7
+    let wide = [0xefu8, 0xcd, 0xab, 0x89, 0x67, 0x45, 0x23, 0x01]
+    assert read_u64_at(wide, 0, ByteOrder.Little)? == 0x0123456789abcdef
+    assert read_u64_at(wide, 0, ByteOrder.Big)? == 0xefcdab8967452301
+    assert (read_u64_at(wide, 1, ByteOrder.Little) ?? 7) == 7
+}
+
+test "reader rejects a truncated record without advancing" {
+    let bytes = [0x01u8, 0x02]
+    let r = Reader.new(bytes)
+    let outcome = try { r.read_u32(ByteOrder.Little)? } catch { ReadError.Truncated { .. } => 7 }
+    assert outcome == 7
+    assert r.position() == 0
+    assert r.read_u16(ByteOrder.Big)? == 258
+}
+
+test "record ranges cannot wrap" {
+    assert fits(12, 4, 2, 4)
+    assert fits(12, 12, 0, 4)
+    assert !fits(12, 0, 0, 0)
+    assert !fits(12, 13, 0, 4)
+    assert !fits(12, 1, 0xffffffffffffffff, 4)
+    assert !fits(12, 0xffffffffffffffff, 1, 1)
+}

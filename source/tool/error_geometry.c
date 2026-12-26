@@ -448,14 +448,14 @@ void error_geometry_polygon(
 }
 
 void error_geometry_polygon_list(
-	long polygon_count,
+	int32_t polygon_count,
 	short const *point_counts,
 	real_point3d const *points,
 	real_argb_color const *colors)
 {
 	real_point3d point;
-	long point_index;
-	long polygon_index;
+	int32_t point_index;
+	int32_t polygon_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\tool\\error_geometry.c",
@@ -536,8 +536,8 @@ void error_geometry_polygon_list(
 }
 
 void error_geometry_polygon_mesh__textured_with_no_import_scale(
-	long width,
-	long height,
+	int32_t width,
+	int32_t height,
 	real_point3d const *points,
 	real_point2d const *texcoords)
 {
@@ -560,8 +560,8 @@ void error_geometry_polygon_mesh__textured_with_no_import_scale(
 
 	if (error_geometry_file_is_open())
 	{
-		long point_count;
-		long point_index, x, y;
+		int32_t point_count;
+		int32_t point_index, x, y;
 
 		fprintf(error_geometry_file, "Separator\n{\n");
 		fprintf(error_geometry_file, "\tCoordinate3\n\t{\n\t\tpoint\n\t\t[\n");

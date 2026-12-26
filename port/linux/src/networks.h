@@ -23,6 +23,7 @@ and its parser is a fuzz target (tools/tests/host_fuzz/networks).
 
 #ifndef NETWORKS_H
 #define NETWORKS_H
+#include <stdint.h>
 
 enum
 {
@@ -56,7 +57,7 @@ struct networks_root
 {
 	unsigned char key[NETWORKS_KEY_SIZE];
 	/* the last Unix second it vouches for an issuer certificate; 0: no end */
-	unsigned long until;
+	uint32_t until;
 };
 
 struct networks_network
@@ -70,8 +71,8 @@ struct networks_network
 
 struct networks_list
 {
-	unsigned long serial;
-	unsigned long issued;
+	uint32_t serial;
+	uint32_t issued;
 	int count;
 	struct networks_network networks[NETWORKS_LIST_MOST];
 };
@@ -135,7 +136,7 @@ that key in date at now (until 0 or now <= until): its index in trust (0 is
 home), or -1 for none. roots and root_count, when not NULL, get that
 network's root keys in date */
 int networks_issuer_network(const struct networks_trust *trust, const unsigned char *issuer, int issuer_size,
-	unsigned long now, unsigned char (*roots)[NETWORKS_KEY_SIZE], int *root_count);
+	uint32_t now, unsigned char (*roots)[NETWORKS_KEY_SIZE], int *root_count);
 
 /* ---------- what a game remembers of the issuer certificates it saw
 (delta-spec's link.md, "How a game checks a name") */
@@ -179,11 +180,11 @@ struct networks_memory
 	/* (each machine's looks this minute: minute is now / 60 + 1, 0 none) */
 	struct
 	{
-		unsigned long minute;
+		uint32_t minute;
 		int count, said;
 	} machines[NETWORKS_MACHINES];
 	/* counts each issuer key refused */
-	unsigned long changes;
+	uint32_t changes;
 };
 
 /* (trust made again: what was found for it forgotten; the refused issuer
@@ -201,7 +202,7 @@ proven under two other networks is refused for both from then on
 (NETWORKS_TWO_NETWORKS). Home's own issuer is never refused. The network's
 index, or NETWORKS_NONE */
 int networks_issuer_lookup(const struct networks_trust *trust, struct networks_memory *memory,
-	const unsigned char *issuer, int issuer_size, unsigned long now, int machine,
+	const unsigned char *issuer, int issuer_size, uint32_t now, int machine,
 	unsigned char (*roots)[NETWORKS_KEY_SIZE], int *root_count);
 
 #endif

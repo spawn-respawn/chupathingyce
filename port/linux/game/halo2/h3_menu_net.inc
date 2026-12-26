@@ -24,7 +24,7 @@ GAME, kept after it), SYSTEM LINK hosted at HOST GAME, or joined.
 /* the games this front end offers (h3m_games' rows): each one's score choices (points: Slayer kills, Oddball and King
 seconds, CTF captures, Assault detonations), its default (Halo 3's: the free for all variant's, then the team one's) */
 enum { H3O_GAMES = 9, H3O_SCORES = 14 };
-static long const h3o_scores[H3O_GAMES][H3O_SCORES] =
+static int32_t const h3o_scores[H3O_GAMES][H3O_SCORES] =
 {
 	{ 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 0 },
 	{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0 },
@@ -39,7 +39,7 @@ static long const h3o_scores[H3O_GAMES][H3O_SCORES] =
 };
 /* (Xenia, the disc's built-in variants, 12-09: Slayer 25 / Team Slayer 50, Multi Flag 3, Oddball 50 / TEAM ODDBALL 100,
 Crazy King 100 / TEAM KING 150 - "Hold the Hill as a team ... 150 points to win." -, Assault 3) */
-static long const h3o_default_scores[H3O_GAMES][2] = { { 25, 50 }, { 3, 3 }, { 50, 100 }, { 100, 150 }, { 3, 3 },
+static int32_t const h3o_default_scores[H3O_GAMES][2] = { { 25, 50 }, { 3, 3 }, { 50, 100 }, { 100, 150 }, { 3, 3 },
 	{ 5, 5 }, { 10, 10 }, { 0, 0 }, { 10, 10 } };
 /* (TIME LIMIT's: minutes, 0 No Limit) */
 static short const h3o_time_limits[] = { 0, 1, 2, 3, 4, 5, 8, 10, 15, 20, 25, 30, 45, 60 };
@@ -88,7 +88,7 @@ static struct
 	short network;
 	/* SELECT NETWORK MODE's and SELECT GAME TYPE's second column: its focused row, NONE while the first is */
 	short sub;
-	long score[H3O_GAMES];
+	int32_t score[H3O_GAMES];
 	boolean teams[H3O_GAMES];
 	/* the type's built-in variant picked, where it is one the level's own settings say how to play (h3_gametypes.c):
 	its place in the type's list - Slayer's ROCKETS 2 and ELIMINATION 3, Capture the Flag's ONE FLAG 1; 0: none */
@@ -102,12 +102,12 @@ static struct
 	boolean forge;
 	/* SYSTEM LINK GAMES' rows (XBOX LIVE's: the game list's games, the same rows made of them) */
 	struct h3_net_listed listed[H3O_ONLINE_GAMES];
-	long listed_count;
+	int32_t listed_count;
 	/* XBOX LIVE: the list opened from SELECT NETWORK MODE's XBOX LIVE (its rows the game list's); the lobby's game joined
 	there or by an invite (NETWORK: XBOX LIVE); the line its row's description says after a join that failed */
 	boolean live_list, live;
 	struct h3o_online online[H3O_ONLINE_GAMES];
-	unsigned long online_at;
+	uint32_t online_at;
 	char live_note[200];
 	short live_note_row;    /* (the row it is said on; NONE: every row's) */
 	/* (the list was opened again to say why a lobby's game is gone: h3o_live_gone) */
@@ -115,10 +115,10 @@ static struct
 	/* (XBOX LIVE GAMES: a locked row's password being typed, in its description) */
 	struct h3_net_password password;
 	boolean live_reached;   /* (the joined game's lobby heard: its map) */
-	unsigned long live_join_asked;
+	uint32_t live_join_asked;
 	/* LOCAL's START GAME: the game hosted, its start asked for once this machine's player and the bots are in */
 	boolean start_pending;
-	unsigned long start_asked;
+	uint32_t start_asked;
 } h3o;
 
 static void h3o_defaults(void)
@@ -260,7 +260,7 @@ static short h3o_skill(void)
 	return 1;
 }
 
-static void h3o_row_name(short row, wchar_t *out, long size)
+static void h3o_row_name(short row, wchar_t *out, int32_t size)
 {
 	short game = h3m.game;
 	char const *name = "";
@@ -280,7 +280,7 @@ static void h3o_row_name(short row, wchar_t *out, long size)
 	wide_from_ascii(out, size, name);
 }
 
-static void h3o_row_value(short row, wchar_t *out, long size)
+static void h3o_row_value(short row, wchar_t *out, int32_t size)
 {
 	char made[32];
 	short game = (short)(h3m.game >= 0 && h3m.game < H3O_GAMES ? h3m.game : 0);
@@ -288,7 +288,7 @@ static void h3o_row_value(short row, wchar_t *out, long size)
 	made[0] = 0;
 	switch (row >= 0 && row < h3o.row_count ? h3o.rows[row] : NONE)
 	{
-	case _h3o_score: snprintf(made, sizeof(made), "%ld", h3o.score[game]); break;
+	case _h3o_score: snprintf(made, sizeof(made), "%d", h3o.score[game]); break;
 	case _h3o_teams: snprintf(made, sizeof(made), "%s", h3o.teams[game] ? "ENABLED" : "DISABLED"); break;
 	case _h3o_rounds: snprintf(made, sizeof(made), "1"); break;
 	/* (a category: Xenia's triangle, drawn as ">") */
@@ -302,16 +302,16 @@ static void h3o_row_value(short row, wchar_t *out, long size)
 		break;
 	case _h3o_bots:
 		if (mpbots_wanted_count() > 0)
-			snprintf(made, sizeof(made), "%ld", mpbots_wanted_count());
+			snprintf(made, sizeof(made), "%d", mpbots_wanted_count());
 		else
 			snprintf(made, sizeof(made), "OFF");
 		break;
 	case _h3o_bot_skill:
 	{
 		char const *skill = h3o_skills[h3o_skill()];
-		long c;
+		int32_t c;
 
-		for (c = 0; skill[c] && c < (long)sizeof(made) - 1; c++)
+		for (c = 0; skill[c] && c < (int32_t)sizeof(made) - 1; c++)
 			made[c] = (char)(skill[c] >= 'a' && skill[c] <= 'z' ? skill[c] - 32 : skill[c]);
 		made[c] = 0;
 		break;
@@ -320,7 +320,7 @@ static void h3o_row_value(short row, wchar_t *out, long size)
 	wide_from_ascii(out, size, made);
 }
 
-static void h3o_row_description(short row, wchar_t *out, long size)
+static void h3o_row_description(short row, wchar_t *out, int32_t size)
 {
 	char const *text = "";
 
@@ -387,11 +387,11 @@ static void h3o_change(short row, short delta)
 		break;
 	case _h3o_bots:
 	{
-		long bots = (mpbots_wanted_count() + delta + MPBOTS_MAXIMUM + 1) % (MPBOTS_MAXIMUM + 1);
+		int32_t bots = (mpbots_wanted_count() + delta + MPBOTS_MAXIMUM + 1) % (MPBOTS_MAXIMUM + 1);
 		char text[8];
 
-		snprintf(text, sizeof(text), "%ld", bots);
-		platform_log("h3 menu: options: bots %ld (%s)", bots, config_write_string("mpbots.count", text) ? "written" : "not written");
+		snprintf(text, sizeof(text), "%d", bots);
+		platform_log("h3 menu: options: bots %d (%s)", bots, config_write_string("mpbots.count", text) ? "written" : "not written");
 		break;
 	}
 	case _h3o_bot_skill:
@@ -400,7 +400,7 @@ static void h3o_change(short row, short delta)
 			"written" : "not written");
 		break;
 	}
-	platform_log("h3 menu: options: %s, score to win %ld, %s, time limit %d", h3o_variant(game), h3o.score[game],
+	platform_log("h3 menu: options: %s, score to win %d, %s, time limit %d", h3o_variant(game), h3o.score[game],
 		h3o_team_game(game) ? "teams" : "free for all", (int)h3o.time_limit);
 	h3o_sync();
 }
@@ -430,7 +430,7 @@ static void h3o_browser_fill(void)
 	if (h3o.live_list)
 		h3o_online_fill();
 	else
-		h3o.listed_count = h3_net_games(h3o.listed, (long)NUMBEROF(h3o.listed));
+		h3o.listed_count = h3_net_games(h3o.listed, (int32_t)NUMBEROF(h3o.listed));
 }
 
 /* XBOX LIVE's rows, each second: the game list's games this copy plays as its own title - those on a Halo 3
@@ -440,7 +440,7 @@ static void h3o_online_fill(void)
 {
 #if defined(HALO_GAME_BROWSER)
 	static struct browser_game games[BROWSER_MAXIMUM_GAMES];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int count, k;
 
 	if (h3o.online_at && now - h3o.online_at < 1000)
@@ -453,7 +453,7 @@ static void h3o_online_fill(void)
 		struct h3_net_listed *row = &h3o.listed[h3o.listed_count];
 		struct h3o_online *online = &h3o.online[h3o.listed_count];
 		char const *file = strrchr(games[k].map, '\\'), *pick;
-		long c;
+		int32_t c;
 
 		if ((games[k].version & TITLES_CLOSED_VERSION) || !browser_game_shown(&games[k]) ||
 			!halo2_mode_multiplayer_map(games[k].map))
@@ -461,7 +461,7 @@ static void h3o_online_fill(void)
 		memset(row, 0, sizeof(*row));
 		memset(online, 0, sizeof(*online));
 		snprintf(online->invite, sizeof(online->invite), "%s", games[k].invite);
-		for (c = 0; c < (long)sizeof(row->leader) - 1 && c < BROWSER_NAME_LENGTH && games[k].name[c]; c++)
+		for (c = 0; c < (int32_t)sizeof(row->leader) - 1 && c < BROWSER_NAME_LENGTH && games[k].name[c]; c++)
 			row->leader[c] = games[k].name[c] >= 32 && games[k].name[c] < 127 ? (char)games[k].name[c] : '?';
 		if (!row->leader[0])
 			snprintf(row->leader, sizeof(row->leader), "Halo 3");
@@ -593,7 +593,7 @@ static boolean h3o_live_offered(void)
 
 /* XBOX LIVE's description: Delta's line for the profile (who plays, their friends, the playlist), as Halo 2's XBOX LIVE
 says it (ark_halo3.c); not offered: why */
-static void h3o_live_description(wchar_t *out, long size)
+static void h3o_live_description(wchar_t *out, int32_t size)
 {
 #if defined(HALO_GAME_BROWSER)
 	if (h3o_live_offered())
@@ -618,7 +618,7 @@ static char const *h3o_engine_name(short engine);
 
 /* XBOX LIVE GAMES' description: the focused game's (its party leader - the server's name -, game, map, players and
 bots apart), its line when it can't be joined, or the line of a join just tried */
-static void h3o_online_description(short focus, wchar_t *out, long size)
+static void h3o_online_description(short focus, wchar_t *out, int32_t size)
 {
 	char made[384];
 
@@ -668,7 +668,7 @@ static char const *h3o_engine_name(short engine)
 }
 
 /* a map's name as the disc names it (maps\info), from its file name */
-static void h3o_map_name(char const *file, wchar_t *out, long size)
+static void h3o_map_name(char const *file, wchar_t *out, int32_t size)
 {
 	short k;
 
@@ -686,9 +686,9 @@ static void h3o_map_name(char const *file, wchar_t *out, long size)
 
 /* the roster's rows: the lobby's players (its network game's), else this machine's and - LOCAL, before its game is
 hosted - the bots that will join */
-static long h3o_roster(struct h3_net_player *players, long maximum)
+static int32_t h3o_roster(struct h3_net_player *players, int32_t maximum)
 {
-	long count = h3_net_players(players, maximum), k;
+	int32_t count = h3_net_players(players, maximum), k;
 
 	if (count > 0 || maximum < 1)
 		return count;
@@ -702,7 +702,7 @@ static long h3o_roster(struct h3_net_player *players, long maximum)
 		for (k = 0; k < mpbots_wanted_count() && count < maximum; k++)
 		{
 			struct network_player bot;
-			long c;
+			int32_t c;
 
 			mpbots_network_player(k, &bot);
 			memset(&players[count], 0, sizeof(players[count]));
@@ -739,7 +739,7 @@ static char const *h3o_game_label(void)
 }
 
 /* the lobby's map's name: a joined machine's the host's */
-static void h3o_lobby_map_name(wchar_t *out, long size)
+static void h3o_lobby_map_name(wchar_t *out, int32_t size)
 {
 	struct h3_net_game joined;
 

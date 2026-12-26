@@ -21,6 +21,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef __FORGE_STORE_H
 #define __FORGE_STORE_H
+#include <stdint.h>
 
 #include "../game/forge_files.h"
 
@@ -48,7 +49,7 @@ struct forge_store_entry
 	/* refused by the validator: listed so that it can be deleted, never
 	read further */
 	int damaged;
-	unsigned long size;
+	uint32_t size;
 };
 
 /* ---------- prototypes/FORGE_STORE.C */

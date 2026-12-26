@@ -27,16 +27,16 @@ struct map_swap_cache_part
 	/* the map: a hash of its header (which has its own checksum), its
 	file's size and last write time; and the swap code's version
 	(tag_byte_swap_version) */
-	unsigned long map_hash;
-	unsigned long map_size;
-	unsigned long swap_version;
+	uint32_t map_hash;
+	uint32_t map_size;
+	uint32_t swap_version;
 	/* the part: where it is in the map's file, its size, and the Xbox
 	address it is read to (the pointers in it are that address's) */
-	unsigned long file_offset;
-	unsigned long size;
-	unsigned long address;
+	uint32_t file_offset;
+	uint32_t size;
+	uint32_t address;
 	/* 0 the tag data, 1 a structure BSP */
-	unsigned long kind;
+	uint32_t kind;
 };
 
 enum
@@ -61,6 +61,6 @@ int map_swap_cache_read(const struct map_swap_cache_part *part, void *destinatio
 of room. load_milliseconds is what reading and swapping it took, for the
 line that says what a later load saved */
 void map_swap_cache_write(const struct map_swap_cache_part *part, const void *data,
-	unsigned long load_milliseconds);
+	uint32_t load_milliseconds);
 
 #endif

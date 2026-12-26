@@ -365,7 +365,7 @@ static struct
 	short page;
 	short row[MAXIMUM_PAGES];
 	short first[MAXIMUM_PAGES];
-	unsigned long opened_time;
+	uint32_t opened_time;
 	short staged_count;
 	struct staged staged[MAXIMUM_STAGED];
 	short target_count;
@@ -384,7 +384,7 @@ static struct
 	(menu_screens_open_widget): it comes back when the screen of widgets
 	under them both (under_tag) is up again */
 	struct menu_screen_class const *suspended;
-	long under_tag;
+	int32_t under_tag;
 	/* the controller of the last button */
 	short controller;
 	/* a nested page's frame: the screen's header picture left out (its
@@ -438,8 +438,8 @@ static struct menu_screen_class const *const menu_screen_classes[] =
 #endif
 };
 
-long ui_widget_port_active_screen_tag(void);
-boolean ui_widget_port_screen_shown_or_behind(long tag);
+int32_t ui_widget_port_active_screen_tag(void);
+boolean ui_widget_port_screen_shown_or_behind(int32_t tag);
 boolean ui_widget_port_open_screen(char const *name);
 
 static struct screen const *screen_now(
@@ -1082,10 +1082,10 @@ static void held_press(
 {
 	void (*pressed)(short button) = menu_screens.class ? menu_screens.class->press : press;
 
-	static unsigned long last_event_time, last_press_time;
+	static uint32_t last_event_time, last_press_time;
 	static short last_button;
 	static boolean repeating;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (button != last_button || now - last_event_time > STEP_RELEASE_GAP)
 	{
@@ -1135,15 +1135,15 @@ static void size_shown(
 	int value_size)
 {
 	char const *key = settings_row_key(row);
-	long width, height;
+	int32_t width, height;
 	char const *size = value;
 
 	if (!key || (strcmp(key, "display.resolution") && strcmp(key, "display.window_size")))
 		return;
 	if (!strncmp(size, "NATIVE ", 7))
 		size += 7;
-	if (sscanf(size, "%ldx%ld", &width, &height) == 2)
-		snprintf(value, (size_t)value_size, "%ld x %ld", width, height);
+	if (sscanf(size, "%dx%d", &width, &height) == 2)
+		snprintf(value, (size_t)value_size, "%d x %d", width, height);
 }
 
 /* a line's label, value (NULL: none, a row that opens a page), whether it
@@ -1395,8 +1395,8 @@ static boolean value_fitted(
 	int out_size)
 {
 	static char marquee_value[GUIDE_LAYOUT_LINE_SIZE];
-	static unsigned long marquee_since, marquee_seen;
-	unsigned long now = system_milliseconds();
+	static uint32_t marquee_since, marquee_seen;
+	uint32_t now = system_milliseconds();
 	float drawn = menu_text_width(font, value);
 
 	if (drawn <= width || drawn <= 0.0f || width <= 0.0f)
@@ -1859,7 +1859,7 @@ boolean menu_screens_open_widget(
 	char const *name)
 {
 	struct menu_screen_class const *class = menu_screens.class;
-	long under = ui_widget_port_active_screen_tag();
+	int32_t under = ui_widget_port_active_screen_tag();
 
 	if (!menu_screens.active || !class)
 		return FALSE;
@@ -1877,7 +1877,7 @@ boolean menu_screens_open_widget(
 	return TRUE;
 }
 
-unsigned long menu_screens_open_time(
+uint32_t menu_screens_open_time(
 	void)
 {
 	return system_milliseconds() - menu_screens.opened_time;
@@ -1939,7 +1939,7 @@ void menu_screens_update(
 	gone and the one under both is up; gone with it, if that one is too) */
 	if (menu_screens.suspended && !menu_screens.active)
 	{
-		long up = ui_widget_port_active_screen_tag();
+		int32_t up = ui_widget_port_active_screen_tag();
 
 		if (up == menu_screens.under_tag)
 		{

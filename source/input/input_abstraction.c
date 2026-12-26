@@ -135,7 +135,7 @@ struct game_input_state
 struct vehicle_definition
 {
 	struct unit_definition unit;
-	unsigned long flags;
+	uint32_t flags;
 	short vehicle_type;
 };
 
@@ -146,10 +146,10 @@ struct input_abstraction_runtime_globals
 {
 	struct game_input_preferences player_control_preferences[MAXIMUM_GAMEPADS];
 	struct game_input_state input_states[MAXIMUM_GAMEPADS];
-	unsigned long device_enumeration_startup_timer;
+	uint32_t device_enumeration_startup_timer;
 	boolean controller_available[MAXIMUM_GAMEPADS];
 	boolean initialized;
-	unsigned long time_of_first_device_insertion;
+	uint32_t time_of_first_device_insertion;
 };
 
 typedef char verify_game_input_state_size[
@@ -209,14 +209,14 @@ static signed char const keyboard_game_controls[NUMBER_OF_GAME_CONTROLS] =
 static struct
 {
 	byte ticks[NUMBER_OF_GAME_CONTROLS];
-	long down_times[NUMBER_OF_GAME_CONTROLS];
+	int32_t down_times[NUMBER_OF_GAME_CONTROLS];
 	byte reload_ticks;
-	long reload_down_time;
+	int32_t reload_down_time;
 } keyboard_controls[MAXIMUM_GAMEPADS];
 
 static void keyboard_hold_ticks(
 	byte *ticks,
-	long *down_time,
+	int32_t *down_time,
 	boolean down)
 {
 	/* (the clock is read only for a control held: this runs for every
@@ -228,13 +228,13 @@ static void keyboard_hold_ticks(
 	else if (*ticks == 0)
 	{
 		*ticks = 1;
-		*down_time = (long)system_milliseconds();
+		*down_time = (int32_t)system_milliseconds();
 	}
 	else
 	{
-		long held = (long)system_milliseconds() - *down_time;
+		int32_t held = (int32_t)system_milliseconds() - *down_time;
 
-		held = held < 0 ? 0 : MIN(held, (long)UNSIGNED_CHAR_MAX * 1000 / TICKS_PER_SECOND);
+		held = held < 0 ? 0 : MIN(held, (int32_t)UNSIGNED_CHAR_MAX * 1000 / TICKS_PER_SECOND);
 		*ticks = (byte)PIN(1 + held * TICKS_PER_SECOND / 1000, 2, UNSIGNED_CHAR_MAX);
 	}
 	return;
@@ -315,14 +315,14 @@ static real input_script_stick_movement(
 #endif
 
 static void keyboard_controls_update(
-	long controller_index,
+	int32_t controller_index,
 	struct game_input_state *state)
 {
-	unsigned long held = halo_keyboard_actions((short)controller_index);
-	long control_index;
-	long x, y;
+	uint32_t held = halo_keyboard_actions((short)controller_index);
+	int32_t control_index;
+	int32_t x, y;
 
-	HALO2({ extern unsigned long halo2_mode_controls_keyboard(short, unsigned long, boolean); /* port: Halo 2 and Halo 3 modes' own actions' keys given to the game's controls (halo2_mode.c; the controller's own switch weapon button, keyboard_game_controls' fourth, told apart from them); Halo's own as they are */ held = halo2_mode_controls_keyboard((short)controller_index, held, state->buttons[3] != 0); })
+	HALO2({ extern uint32_t halo2_mode_controls_keyboard(short, uint32_t, boolean); /* port: Halo 2 and Halo 3 modes' own actions' keys given to the game's controls (halo2_mode.c; the controller's own switch weapon button, keyboard_game_controls' fourth, told apart from them); Halo's own as they are */ held = halo2_mode_controls_keyboard((short)controller_index, held, state->buttons[3] != 0); })
 	/* (controls.vehicle_secondary_fire, when it has a key: in a vehicle's
 	seat the grenade control, a vehicle's secondary fire, is its key's and
 	not the grenade key's) */
@@ -415,7 +415,7 @@ enum
 
 /* (the keyboard's action of each of the game's controls' icons, action to
 crouch: retail's maps put zoom before crouch) */
-static long const port_icon_keyboard_actions[_port_icon_crouch - _port_icon_action + 1] =
+static int32_t const port_icon_keyboard_actions[_port_icon_crouch - _port_icon_action + 1] =
 {
 	HALO_KEYBOARD_ACTION,
 	HALO_KEYBOARD_THROW_GRENADE,
@@ -432,12 +432,12 @@ static long const port_icon_keyboard_actions[_port_icon_crouch - _port_icon_acti
 /* the keyboard's action for one of the Xbox's buttons in a game: the game
 control the player's layout puts on it (Start pauses, Back the
 scoreboard), else NONE */
-static long port_icon_button_action(
+static int32_t port_icon_button_action(
 	short local_player_index,
 	short button)
 {
 	struct game_input_preferences preferences;
-	long control_index;
+	int32_t control_index;
 
 	if (button == _port_icon_start_button)
 		return HALO_KEYBOARD_PAUSE;
@@ -483,11 +483,11 @@ boolean input_abstraction_port_icon_key(
 	short icon_type,
 	boolean menus,
 	wchar_t *text,
-	long count)
+	int32_t count)
 {
 	char shown[64] = "";
-	long action = NONE;
-	long index;
+	int32_t action = NONE;
+	int32_t index;
 
 	if (local_player_index == NONE)
 		local_player_index = 0;
@@ -513,7 +513,7 @@ boolean input_abstraction_port_icon_key(
 	{
 		/* (the four keys together, "WASD", where each is one letter; else
 		forward's) */
-		static long const moves[4] =
+		static int32_t const moves[4] =
 			{ HALO_KEYBOARD_MOVE_FORWARD, HALO_KEYBOARD_STRAFE_LEFT, HALO_KEYBOARD_MOVE_BACKWARD, HALO_KEYBOARD_STRAFE_RIGHT };
 		char key[64];
 
@@ -578,10 +578,10 @@ score", as the Xbox's BACK: input_abstraction_port_prompt_capitals); a
 controller's stays the Xbox's, BACK with none */
 void input_abstraction_port_back_word(
 	wchar_t *message,
-	long count)
+	int32_t count)
 {
 	wchar_t key[40];
-	long start, length, key_length, index, quotes;
+	int32_t start, length, key_length, index, quotes;
 
 	if (!message || !input_abstraction_port_icon_key(0, _port_icon_back_button, FALSE, key, NUMBEROF(key)))
 		return;
@@ -645,7 +645,7 @@ byte input_abstraction_port_back(
 	short controller_index)
 {
 	struct game_input_preferences preferences;
-	long control_index;
+	int32_t control_index;
 
 	if (controller_index < 0 || controller_index >= MAXIMUM_GAMEPADS)
 		return 0;
@@ -707,7 +707,7 @@ real input_abstraction_port_primary_trigger(
 void input_abstraction_initialize(
 	void)
 {
-	long controller_index;
+	int32_t controller_index;
 
 	csmemset(
 		&input_abstraction_globals,
@@ -805,7 +805,7 @@ struct game_input_state *input_abstraction_get_input_state(
 }
 
 void input_abstraction_update_device_changes(
-	unsigned long device_change_flags)
+	uint32_t device_change_flags)
 {
 	if (input_abstraction_globals.initialized)
 	{
@@ -833,7 +833,7 @@ void input_abstraction_update_device_changes(
 void input_abstraction_update(
 	void)
 {
-	long controller_index;
+	int32_t controller_index;
 
 	TAG_BLOCK_GET_ELEMENT(
 		&scenario_get_game_globals()->player_control,
@@ -850,7 +850,7 @@ void input_abstraction_update(
 			real right_angle;
 			real_point2d left_stick;
 			real_point2d right_stick;
-			long control_index;
+			int32_t control_index;
 			boolean invert_look;
 			byte dpad_up;
 
@@ -1109,8 +1109,8 @@ void input_abstraction_update(
 
 				if (main_menu_is_active())
 				{
-					long available_controllers = 0;
-					long index = 0;
+					int32_t available_controllers = 0;
+					int32_t index = 0;
 
 					do
 					{
@@ -1180,7 +1180,7 @@ void input_abstraction_update(
 static boolean local_player_is_seated(
 	short controller_index)
 {
-	long player_index;
+	int32_t player_index;
 	struct player_datum *player;
 	struct unit_datum *unit;
 
@@ -1196,7 +1196,7 @@ static boolean local_player_is_piloting_aircraft(
 	short controller_index)
 {
 	boolean piloting_aircraft = FALSE;
-	long player_index;
+	int32_t player_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\input\\input_abstraction.c",

@@ -4,6 +4,7 @@ INTEGER_MATH.H
 
 #ifndef __INTEGER_MATH_H
 #define __INTEGER_MATH_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -41,7 +42,7 @@ union byte_rectangle3d
 typedef union byte_rectangle3d byte_rectangle3d;
 
 
-typedef unsigned long pixel32;
+typedef uint32_t pixel32;
 
 /* ---------- prototypes/INTEGER_MATH.C */
 
@@ -60,14 +61,14 @@ unsigned char point2d_in_rectangle2d(const rectangle2d *rectangle, const point2d
 unsigned char interior_rectangle2d(const rectangle2d *outer, const rectangle2d *inner);
 unsigned char equal_rectangle2d(const rectangle2d *r1, const rectangle2d *r2);
 unsigned char equal_point2d(const point2d *p1, const point2d *p2);
-short floor_log2(unsigned long k);
-short ceiling_log2(unsigned long k);
-unsigned long floor_power2(word x);
-unsigned long ceiling_power2(word x);
-unsigned long integer_square_root(unsigned long k);
-unsigned char bit_vector_and(short count, const unsigned long *v0, const unsigned long *v1, unsigned long *result);
-void bit_vector_or(short count, const unsigned long *v0, const unsigned long *v1, unsigned long *result);
-void bit_vector_not(short count, const unsigned long *vector, unsigned long *result);
+short floor_log2(uint32_t k);
+short ceiling_log2(uint32_t k);
+uint32_t floor_power2(word x);
+uint32_t ceiling_power2(word x);
+uint32_t integer_square_root(uint32_t k);
+unsigned char bit_vector_and(short count, const uint32_t *v0, const uint32_t *v1, uint32_t *result);
+void bit_vector_or(short count, const uint32_t *v0, const uint32_t *v1, uint32_t *result);
+void bit_vector_not(short count, const uint32_t *vector, uint32_t *result);
 
 
 /* ---------- globals */

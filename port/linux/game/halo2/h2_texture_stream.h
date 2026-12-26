@@ -29,13 +29,13 @@ enum
 level file, for the decoder's read */
 struct h2_texture_stream_detail
 {
-	long tag_index;
+	int32_t tag_index;
 	/* the file's offset and size of the levels wanted, the largest first,
 	down to the level above the base: one contiguous run */
-	long file_offset, bytes;
+	int32_t file_offset, bytes;
 	/* the levels above the base the texture has in the file, and those the
 	run holds (1..dropped) */
-	unsigned long dropped, levels;
+	uint32_t dropped, levels;
 };
 
 /* ---------- prototypes/H2_TEXTURE_STREAM.C */
@@ -53,11 +53,11 @@ void *h2_texture_stream_resident(struct bitmap_data *bitmap);
 /* the base at the address is a streamed texture's: its detail run for levels
 above the base (1..dropped); 0 when the address is no base's. The serial
 changes with each map (an address's bytes are another texture's then) */
-int h2_texture_stream_detail(unsigned long base_address, unsigned long levels, struct h2_texture_stream_detail *detail);
+int h2_texture_stream_detail(uint32_t base_address, uint32_t levels, struct h2_texture_stream_detail *detail);
 /* the detail run read from the level file into the buffer, whose size is
 the run's rounded up to 512 bytes; waited for (the decoder's thread) */
 int h2_texture_stream_read(struct h2_texture_stream_detail const *detail, void *buffer);
-unsigned long h2_texture_stream_serial(void);
+uint32_t h2_texture_stream_serial(void);
 /* the count of textures streamed and their bases' bytes (halo.log) */
 void h2_texture_stream_report(void);
 

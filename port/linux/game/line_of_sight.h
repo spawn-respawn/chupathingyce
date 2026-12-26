@@ -41,6 +41,7 @@ network.hit_line_of_sight on, it refuses it.
 
 #ifndef __LINE_OF_SIGHT_H
 #define __LINE_OF_SIGHT_H
+#include <stdint.h>
 
 /* ---------- constants */
 
@@ -139,10 +140,10 @@ struct line_of_sight_flight
 struct line_of_sight_log_limit
 {
 	/* the window (tick / window ticks; -1 for none yet) and its lines */
-	long window;
+	int32_t window;
 	int lines;
 	/* lines held back past the limit, since the summary last took them */
-	long held;
+	int32_t held;
 };
 
 /* the host's ticks a shot's shooter is looked for at
@@ -152,10 +153,10 @@ first to core_first those of the projectile's flight before it; empty when
 last < first (none the host still keeps) */
 struct line_of_sight_rewind
 {
-	long first;
-	long core_first;
-	long center;
-	long last;
+	int32_t first;
+	int32_t core_first;
+	int32_t center;
+	int32_t last;
 };
 
 struct line_of_sight_query
@@ -184,8 +185,8 @@ either side of it, never before the stamp nor after now (a report that came
 sooner than its round trip looks at now and back); then back for as long as
 the projectile flew (flight_ticks), as it was fired before it hit. None of
 it before oldest, the host's oldest tick it keeps the shooter at. */
-void line_of_sight_rewind_window(long stamp, long now, float round_trip, float jitter, float flight_ticks,
-	long oldest, struct line_of_sight_rewind *window);
+void line_of_sight_rewind_window(int32_t stamp, int32_t now, float round_trip, float jitter, float flight_ticks,
+	int32_t oldest, struct line_of_sight_rewind *window);
 
 /* the fewest and most ticks the projectile takes to fly the distance (world
 units): at its speeds as projectiles.c changes them, its slowing started
@@ -198,7 +199,7 @@ void line_of_sight_flight_ticks(struct line_of_sight_flight const *flight, float
 /* whether a shot fired at the tick, its projectile taking from fewest to most
 ticks to the target, landed within the window's core (core_first to last,
 the ticks its hit was at) give or take LINE_OF_SIGHT_FLIGHT_SLACK_TICKS */
-int line_of_sight_flight_lands(long tick, float fewest, float most, struct line_of_sight_rewind const *window);
+int line_of_sight_flight_lands(int32_t tick, float fewest, float most, struct line_of_sight_rewind const *window);
 
 /* the target's points as seen from the point: center, impact (when it has
 one), and the edges of its sphere (with the tolerance) across the line to
@@ -232,10 +233,10 @@ enum line_of_sight_verdict line_of_sight_verdict(int clear, int enforce);
 LINE_OF_SIGHT_LOG_LINES_PER_WINDOW in each window of window_ticks, which
 ends at the tick the summary is due (a tick from another window, a new
 game's too, starts one); one held back is counted in held */
-int line_of_sight_log_allowed(struct line_of_sight_log_limit *limit, long tick, long window_ticks);
+int line_of_sight_log_allowed(struct line_of_sight_log_limit *limit, int32_t tick, int32_t window_ticks);
 
 /* whether the summary is due at the tick: a window's last tick, with hits
 refused or logged since the last summary */
-int line_of_sight_summary_due(long tick, long window_ticks, long refused_since, long logged_since);
+int line_of_sight_summary_due(int32_t tick, int32_t window_ticks, int32_t refused_since, int32_t logged_since);
 
 #endif /* __LINE_OF_SIGHT_H */

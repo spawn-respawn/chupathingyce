@@ -367,7 +367,7 @@ H2_ALIGN static void write_float(unsigned char *p, float f)
 	memcpy(p, &f, sizeof(f));
 }
 
-H2_ALIGN static void write_long(unsigned char *p, unsigned long v)
+H2_ALIGN static void write_long(unsigned char *p, uint32_t v)
 {
 	p[0] = (unsigned char)v;
 	p[1] = (unsigned char)(v >> 8);
@@ -414,11 +414,11 @@ H2_ALIGN static struct material_template const *template_find(char const *templa
 	char const *name = slash ? slash + 1 : template_name;
 	size_t length = strlen(name);
 	struct material_template const *found = NULL, *old = NULL;
-	long i;
+	int32_t i;
 
 	if (!strstr(template_name, "\\opaque\\"))
 		return NULL;
-	for (i = 0; i < (long)(sizeof(material_templates) / sizeof(material_templates[0])); i++)
+	for (i = 0; i < (int32_t)(sizeof(material_templates) / sizeof(material_templates[0])); i++)
 	{
 		char const *row = material_templates[i].name;
 
@@ -435,7 +435,7 @@ H2_ALIGN static struct material_template const *template_find(char const *templa
 
 /* a bitmap of the shader's, NONE for none or one of the templates' own
 defaults (default_detail, default_vector: a flat bump map...) */
-H2_ALIGN static long material_bitmap(struct h2_cache *cache, long const *bitmaps, long count, int index)
+H2_ALIGN static int32_t material_bitmap(struct h2_cache *cache, int32_t const *bitmaps, int32_t count, int index)
 {
 	char const *name;
 
@@ -451,7 +451,7 @@ H2_ALIGN static long material_bitmap(struct h2_cache *cache, long const *bitmaps
 the map's offset, which a template adds after the scale - Midship's
 cov_machine_a's base 1 by 2 has 1 1 there, and was read as 1 by 1. The
 offset is not taken. HALO_H2_SCALE_OLD=1: z w 0 only, as before */
-H2_ALIGN static void material_scale(float const (*constants)[4], long count, int index, float scale[2])
+H2_ALIGN static void material_scale(float const (*constants)[4], int32_t count, int index, float scale[2])
 {
 	static int old = -1;
 
@@ -468,10 +468,10 @@ H2_ALIGN static void material_scale(float const (*constants)[4], long count, int
 
 /* a colour constant (C_PC, C_VC; -1 none: black, or white into rgb):
 X8R8G8B8, and as floats into rgb when it is given */
-H2_ALIGN static unsigned long material_colour(unsigned long const *colours, long colour_count,
-	float const (*constants)[4], long constant_count, int which, float *rgb)
+H2_ALIGN static uint32_t material_colour(uint32_t const *colours, int32_t colour_count,
+	float const (*constants)[4], int32_t constant_count, int which, float *rgb)
 {
-	unsigned long packed = 0;
+	uint32_t packed = 0;
 	int c;
 
 	if (which >= 0 && which < 64 && which < colour_count)
@@ -481,9 +481,9 @@ H2_ALIGN static unsigned long material_colour(unsigned long const *colours, long
 		for (c = 0; c < 3; c++)
 		{
 			float f = constants[which - 64][c];
-			long v = (long)((f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f) * 255.0f + 0.5f);
+			int32_t v = (int32_t)((f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f) * 255.0f + 0.5f);
 
-			packed |= (unsigned long)v << (16 - 8 * c);
+			packed |= (uint32_t)v << (16 - 8 * c);
 		}
 	}
 	else
@@ -498,8 +498,8 @@ H2_ALIGN static unsigned long material_colour(unsigned long const *colours, long
 
 /* a value constant (V_PC: a pixel constant's alpha, V_VC: a vertex
 constant's component; -1 none: 1) */
-H2_ALIGN static float material_value(unsigned long const *colours, long colour_count,
-	float const (*constants)[4], long constant_count, int which)
+H2_ALIGN static float material_value(uint32_t const *colours, int32_t colour_count,
+	float const (*constants)[4], int32_t constant_count, int which)
 {
 	if (which >= 0 && which < 64 && which < colour_count)
 		return (colours[which] >> 24) / 255.0f;
@@ -566,15 +566,15 @@ static struct
 };
 
 /* (an Xbox map's shader) its first vertex constants put in MCC's order */
-H2_ALIGN static void xbox_constants_reorder(char const *template_name, float (*constants)[4], long count)
+H2_ALIGN static void xbox_constants_reorder(char const *template_name, float (*constants)[4], int32_t count)
 {
 	char const *slash = strrchr(template_name, '\\');
 	char const *name = slash ? slash + 1 : template_name;
 	float was[5][4];
-	long i;
+	int32_t i;
 	int k;
 
-	for (i = 0; i < (long)(sizeof(xbox_constant_orders) / sizeof(xbox_constant_orders[0])); i++)
+	for (i = 0; i < (int32_t)(sizeof(xbox_constant_orders) / sizeof(xbox_constant_orders[0])); i++)
 	{
 		if (strcmp(xbox_constant_orders[i].name, name))
 			continue;
@@ -600,41 +600,41 @@ H2_ALIGN static void xbox_constants_reorder(char const *template_name, float (*c
 constants and vertex constants as its tag keeps them - debug output only) */
 /* (HALO_H2_DUMP_TAG: a tag's string ids and references, word by word -
 a template's parameter names, its passes) */
-H2_ALIGN static void tag_words_dump(struct h2_cache *cache, long index, int depth)
+H2_ALIGN static void tag_words_dump(struct h2_cache *cache, int32_t index, int depth)
 {
 	struct h2_cache_tag tag;
-	unsigned long k;
+	uint32_t k;
 
 	if (index == NONE || !h2_cache_tag_get(cache, index, &tag))
 		return;
-	fprintf(stderr, "h2 dump: %*stag %s (%c%c%c%c) %lu bytes\n", 2 * depth, "", h2_cache_tag_name(cache, index),
+	fprintf(stderr, "h2 dump: %*stag %s (%c%c%c%c) %u bytes\n", 2 * depth, "", h2_cache_tag_name(cache, index),
 		(int)(tag.group_tag >> 24), (int)(tag.group_tag >> 16 & 255), (int)(tag.group_tag >> 8 & 255), (int)(tag.group_tag & 255), tag.size);
 	if (getenv("HALO_H2_DUMP_RAW"))
 	{
-		unsigned long w;
+		uint32_t w;
 
 		for (w = 0; w + 4 <= tag.size; w += 4)
 		{
 			if (w % 64 == 0)
-				fprintf(stderr, "%sh2 raw: %s %08lx %06lx ", w ? "\n" : "", h2_cache_tag_name(cache, index), tag.address, w);
-			fprintf(stderr, "%08lx", h2_cache_read32(cache, tag.address + w));
+				fprintf(stderr, "%sh2 raw: %s %08x %06x ", w ? "\n" : "", h2_cache_tag_name(cache, index), tag.address, w);
+			fprintf(stderr, "%08x", h2_cache_read32(cache, tag.address + w));
 		}
 		fprintf(stderr, "\n");
 	}
 	for (k = 0; k + 4 <= tag.size && k < 0x10000; k += 4)
 	{
-		unsigned long word = h2_cache_read32(cache, tag.address + k);
+		uint32_t word = h2_cache_read32(cache, tag.address + k);
 		char text[128];
-		long referenced;
+		int32_t referenced;
 
 		if (depth == 0 && atoi(getenv("HALO_H2_DUMP_TAG")) == 2)
-			fprintf(stderr, "h2 dump:   +%04lx %08lx %s\n", k, word, h2_cache_string(cache, word, text, sizeof(text)) ? text : "");
+			fprintf(stderr, "h2 dump:   +%04x %08x %s\n", k, word, h2_cache_string(cache, word, text, sizeof(text)) ? text : "");
 		else if ((word >> 24) && h2_cache_string(cache, word, text, sizeof(text)) && strlen(text) == (word >> 24))
-			fprintf(stderr, "h2 dump: %*s  +%04lx string %s\n", 2 * depth, "", k, text);
+			fprintf(stderr, "h2 dump: %*s  +%04x string %s\n", 2 * depth, "", k, text);
 		else if (k + 8 <= tag.size && word && word != 0xFFFFFFFFUL && (referenced = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, tag.address + k + 4))) != NONE &&
 			referenced != index)
 		{
-			fprintf(stderr, "h2 dump: %*s  +%04lx reference %s\n", 2 * depth, "", k, h2_cache_tag_name(cache, referenced));
+			fprintf(stderr, "h2 dump: %*s  +%04x reference %s\n", 2 * depth, "", k, h2_cache_tag_name(cache, referenced));
 			if (depth < 1 && getenv("HALO_H2_DUMP_DEEP"))
 				tag_words_dump(cache, referenced, depth + 1);
 		}
@@ -643,12 +643,12 @@ H2_ALIGN static void tag_words_dump(struct h2_cache *cache, long index, int dept
 
 H2_ALIGN void h2_material_dump(
 	struct h2_cache *cache,
-	unsigned long shader_address,
+	uint32_t shader_address,
 	char const *shader_name,
 	char const *template_name)
 {
-	long definition_count, count, k;
-	unsigned long definitions, block;
+	int32_t definition_count, count, k;
+	uint32_t definitions, block;
 	char const *want = getenv("HALO_H2_DUMP");
 
 	if (!want || !shader_name || !strstr(shader_name, want) ||
@@ -661,16 +661,16 @@ H2_ALIGN void h2_material_dump(
 	{
 		for (k = 0; k < count; k++)
 		{
-			long tag = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, block + 0xC * k));
+			int32_t tag = h2_cache_tag_from_handle(cache, h2_cache_read32(cache, block + 0xC * k));
 			char const *name = tag != NONE ? h2_cache_tag_name(cache, tag) : NULL;
 
-			fprintf(stderr, "h2 dump:   map %ld %s\n", k, name ? name : "-");
+			fprintf(stderr, "h2 dump:   map %d %s\n", k, name ? name : "-");
 		}
 	}
 	if (h2_cache_block(cache, definitions + 0x0C, 4, &count, &block))
 	{
 		for (k = 0; k < count; k++)
-			fprintf(stderr, "h2 dump:   pixel constant %ld %08lx\n", k, (unsigned long)h2_cache_read32(cache, block + 4 * k));
+			fprintf(stderr, "h2 dump:   pixel constant %d %08x\n", k, (uint32_t)h2_cache_read32(cache, block + 4 * k));
 	}
 	if (h2_cache_block(cache, definitions + 0x14, 0x10, &count, &block))
 	{
@@ -679,7 +679,7 @@ H2_ALIGN void h2_material_dump(
 			unsigned char const *c = h2_cache_at(cache, block + 0x10 * k, 16);
 
 			if (c)
-				fprintf(stderr, "h2 dump:   vertex constant %ld %g %g %g %g\n", k, read_float(c), read_float(c + 4), read_float(c + 8), read_float(c + 12));
+				fprintf(stderr, "h2 dump:   vertex constant %d %g %g %g %g\n", k, read_float(c), read_float(c + 4), read_float(c + 8), read_float(c + 12));
 		}
 	}
 }
@@ -687,16 +687,16 @@ H2_ALIGN void h2_material_dump(
 
 H2_ALIGN boolean h2_material_read(
 	struct h2_cache *cache,
-	unsigned long shader_address,
+	uint32_t shader_address,
 	char const *template_name,
 	struct h2_material *material)
 {
 	struct material_template const *t = template_find(template_name ? template_name : "");
-	long definition_count, bitmap_count = 0, constant_count = 0, colour_count = 0, k;
-	unsigned long definitions, bitmaps, constants, colours;
-	long bitmap_tags[MAXIMUM_BITMAPS];
+	int32_t definition_count, bitmap_count = 0, constant_count = 0, colour_count = 0, k;
+	uint32_t definitions, bitmaps, constants, colours;
+	int32_t bitmap_tags[MAXIMUM_BITMAPS];
 	float scales[MAXIMUM_CONSTANTS][4];
-	unsigned long colour_values[MAXIMUM_CONSTANTS];
+	uint32_t colour_values[MAXIMUM_CONSTANTS];
 
 	memset(material, 0, sizeof(*material));
 	material->bump_tag = material->base_tag = material->detail_tag = material->secondary_tag = material->cube_tag = material->change_colour_tag = NONE;
@@ -894,7 +894,7 @@ H2_ALIGN boolean h2_material_read(
 	detail a alone - its textures block was read as binding a alone) */
 	if (!strcmp(t->name, "tex_bump_three_detail_blend") && !getenv("HALO_H2_THREE_DETAIL_A_ONLY"))
 	{
-		long b = material_bitmap(cache, bitmap_tags, bitmap_count, 3), c = material_bitmap(cache, bitmap_tags, bitmap_count, 4);
+		int32_t b = material_bitmap(cache, bitmap_tags, bitmap_count, 3), c = material_bitmap(cache, bitmap_tags, bitmap_count, 4);
 
 		if (material->detail_tag != NONE && b != NONE && c != NONE)
 		{
@@ -1015,7 +1015,7 @@ H2_ALIGN void h2_material_shader_write(
 	if (material->lightmap_specular_brightness >= 0.0f)
 	{
 		float brightness = material->lightmap_specular_brightness * 64.0f + 0.5f;
-		unsigned long byte = brightness > 255.0f ? 255UL : (unsigned long)brightness;
+		uint32_t byte = brightness > 255.0f ? 255UL : (uint32_t)brightness;
 
 		flags |= _h2_material_specular_brightness_bit | material->specular_mask;
 		extension[6] = (unsigned char)flags;
@@ -1029,13 +1029,13 @@ H2_ALIGN void h2_material_shader_write(
 
 H2_ALIGN unsigned char *h2_material_alpha_mask(
 	unsigned char const *pixels,
-	unsigned long size,
-	unsigned long width,
-	unsigned long height,
+	uint32_t size,
+	uint32_t width,
+	uint32_t height,
 	unsigned short format,
-	unsigned long side)
+	uint32_t side)
 {
-	unsigned long bw = (width + 3) / 4, bh = (height + 3) / 4, x, y;
+	uint32_t bw = (width + 3) / 4, bh = (height + 3) / 4, x, y;
 	unsigned char *blocks, *out;
 
 	if (!pixels || !width || !height || !side)
@@ -1065,13 +1065,13 @@ H2_ALIGN unsigned char *h2_material_alpha_mask(
 		for (x = 0; x < bw; x++)
 		{
 			unsigned char const *b = format == 10 || format == 11 ? pixels + 4 * (y * width + x) : pixels + 16 * (y * bw + x);
-			unsigned long sum = 0;
+			uint32_t sum = 0;
 			int i;
 
 			if (format == 10)
 				sum = 255 * 16;
 			else if (format == 11)
-				sum = (unsigned long)b[3] * 16;
+				sum = (uint32_t)b[3] * 16;
 			else if (format == 15)
 			{
 				for (i = 0; i < 16; i++)
@@ -1079,7 +1079,7 @@ H2_ALIGN unsigned char *h2_material_alpha_mask(
 			}
 			else
 			{
-				unsigned long a0 = b[0], a1 = b[1], palette[8];
+				uint32_t a0 = b[0], a1 = b[1], palette[8];
 				unsigned long long bits = 0;
 
 				for (i = 0; i < 6; i++)
@@ -1100,8 +1100,8 @@ H2_ALIGN unsigned char *h2_material_alpha_mask(
 	{
 		for (x = 0; x < side; x++)
 		{
-			unsigned long x0 = x * bw / side, x1 = (x + 1) * bw / side, y0 = y * bh / side, y1 = (y + 1) * bh / side;
-			unsigned long sum = 0, n = 0, sx, sy;
+			uint32_t x0 = x * bw / side, x1 = (x + 1) * bw / side, y0 = y * bh / side, y1 = (y + 1) * bh / side;
+			uint32_t sum = 0, n = 0, sx, sy;
 
 			if (x1 <= x0)
 				x1 = x0 + 1;
@@ -1125,7 +1125,7 @@ H2_ALIGN unsigned char *h2_material_alpha_mask(
 H2_ALIGN void h2_material_model_shader_write(
 	unsigned char *shader,
 	struct h2_material const *material,
-	unsigned long bump_map)
+	uint32_t bump_map)
 {
 	unsigned char *extension = shader + H2_MODEL_MATERIAL_EXTENSION_OFFSET;
 
@@ -1166,7 +1166,7 @@ H2_ALIGN void h2_material_model_detail_alpha_write(
 	float alpha)
 {
 	unsigned char *extension = shader + H2_MODEL_MATERIAL_EXTENSION_OFFSET;
-	long value = (long)(alpha * 65535.0f + 0.5f);
+	int32_t value = (int32_t)(alpha * 65535.0f + 0.5f);
 
 	if (value < 1)
 		value = 1;
@@ -1199,11 +1199,11 @@ H2_ALIGN boolean h2_material_glow_colour(
 	char const *shader_name,
 	float *colour)
 {
-	long i;
+	int32_t i;
 
 	if (!shader_name || getenv("HALO_H2_MATERIALS_OLD"))
 		return FALSE;
-	for (i = 0; i < (long)(sizeof(glow_colours) / sizeof(glow_colours[0])); i++)
+	for (i = 0; i < (int32_t)(sizeof(glow_colours) / sizeof(glow_colours[0])); i++)
 	{
 		char const *at = strstr(shader_name, glow_colours[i].name);
 
@@ -1222,7 +1222,7 @@ constant: c is the H panels' amber captured frames show, a and b the
 plasma's blue-white) */
 H2_ALIGN boolean h2_material_plasma_illum_colours(
 	char const *shader_name,
-	unsigned long *colours)
+	uint32_t *colours)
 {
 	if (!shader_name || (!strstr(shader_name, "\\fusion_coil_core") && !strstr(shader_name, "\\fusion_bolt")))
 		return FALSE;
@@ -1246,7 +1246,7 @@ lower bound, upper bound, variant name; the hlmt's variants 0x38 each at
 0x50, their names first) */
 H2_ALIGN static boolean change_colour_name_empty(
 	struct h2_cache *cache,
-	unsigned long id)
+	uint32_t id)
 {
 	char name[64];
 
@@ -1255,12 +1255,12 @@ H2_ALIGN static boolean change_colour_name_empty(
 
 H2_ALIGN boolean h2_change_colours_read(
 	struct h2_cache *cache,
-	long h2_object_tag,
+	int32_t h2_object_tag,
 	struct h2_change_colours *colours)
 {
 	struct h2_cache_tag t, h;
-	long colour_count = 0, variant_count = 0, i, hlmt;
-	unsigned long colour_elements, variants = 0, default_variant = 0;
+	int32_t colour_count = 0, variant_count = 0, i, hlmt;
+	uint32_t colour_elements, variants = 0, default_variant = 0;
 	boolean any = FALSE;
 	int k;
 
@@ -1276,7 +1276,7 @@ H2_ALIGN boolean h2_change_colours_read(
 	if (hlmt != NONE && h2_cache_tag_get(cache, hlmt, &h) &&
 		h2_cache_block(cache, h.address + 0x50, 0x38, &variant_count, &variants) && variant_count > 0)
 	{
-		long chosen = NONE, pass;
+		int32_t chosen = NONE, pass;
 
 		if (variant_count > 31)
 			variant_count = 31;
@@ -1300,30 +1300,30 @@ H2_ALIGN boolean h2_change_colours_read(
 	/* (Halo 2's primary this engine's C, its secondary D) */
 	for (k = 0; k < 2 && k < colour_count; k++)
 	{
-		long permutation_count = 0, v;
-		unsigned long permutations;
+		int32_t permutation_count = 0, v;
+		uint32_t permutations;
 		struct h2_change_colour_permutation *out = colours->permutations[2 + k];
 		short *count = &colours->count[2 + k];
-		long default_count = 0;
+		int32_t default_count = 0;
 
 		if (!h2_cache_block(cache, colour_elements + 0x10 * k, 0x20, &permutation_count, &permutations) || permutation_count < 1)
 			continue;
 		for (v = 0; v <= variant_count; v++)
 		{
-			unsigned long variant = v ? h2_cache_read32(cache, variants + 0x38 * (v - 1)) : default_variant;
+			uint32_t variant = v ? h2_cache_read32(cache, variants + 0x38 * (v - 1)) : default_variant;
 			float total = 0.0f, sum = 0.0f;
-			long n = 0, first = *count, j;
+			int32_t n = 0, first = *count, j;
 
 			for (i = 0; i < permutation_count; i++)
 			{
 				unsigned char const *p = h2_cache_at(cache, permutations + 0x20 * i, 0x20);
-				unsigned long name;
+				uint32_t name;
 				float weight;
 
 				if (!p)
 					continue;
-				name = (unsigned long)p[0x1C] | ((unsigned long)p[0x1D] << 8) | ((unsigned long)p[0x1E] << 16) |
-					((unsigned long)p[0x1F] << 24);
+				name = (uint32_t)p[0x1C] | ((uint32_t)p[0x1D] << 8) | ((uint32_t)p[0x1E] << 16) |
+					((uint32_t)p[0x1F] << 24);
 				if (!(name == variant && variant) && !change_colour_name_empty(cache, name))
 					continue;
 				if (*count >= H2_CHANGE_COLOUR_PERMUTATIONS)

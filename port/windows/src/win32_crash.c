@@ -77,7 +77,7 @@ an application's own code) */
 
 void platform_log(const char *format, ...);
 /* xbox_files.c's: the logs folder, before the game knows its data root */
-int platform_logs_folder_early(char *path, unsigned long size);
+int platform_logs_folder_early(char *path, uint32_t size);
 /* errors.c's: debug.txt, whose first lines (its reference address) place
 the addresses here in the build */
 void write_to_error_file(char *string, unsigned char date);
@@ -341,7 +341,7 @@ static DWORD crash_post(const char *body, size_t length, char *answer, DWORD ans
 	}
 	else
 	{
-		platform_log("crash report: could not reach %ls (error %lu)", host, (unsigned long)GetLastError());
+		platform_log("crash report: could not reach %ls (error %u)", host, (uint32_t)GetLastError());
 	}
 	if (request)
 		WinHttpCloseHandle(request);
@@ -385,7 +385,7 @@ static int crash_upload(const wchar_t *folder, const wchar_t *name)
 		platform_log("crash report: sent %ls: %s", name, answer);
 		return 1;
 	}
-	platform_log("crash report: the site answered %lu to %ls: %s", (unsigned long)status, name, answer);
+	platform_log("crash report: the site answered %u to %ls: %s", (uint32_t)status, name, answer);
 	/* (no answer, a server error or too many reports: again later; any other
 	refusal would be the same the next time) */
 	return status >= 400 && status < 500 && status != 408 && status != 429;
@@ -482,7 +482,7 @@ static void crash_build_id(char *text, size_t size)
 {
 	char record[1024];
 	const unsigned char *guid = (const unsigned char *)record + 4;
-	unsigned long data1, age;
+	uint32_t data1, age;
 	unsigned int data2, data3;
 
 	text[0] = 0;
@@ -491,13 +491,13 @@ static void crash_build_id(char *text, size_t size)
 	{
 		return;
 	}
-	data1 = (unsigned long)guid[0] | (unsigned long)guid[1] << 8 | (unsigned long)guid[2] << 16 |
-		(unsigned long)guid[3] << 24;
+	data1 = (uint32_t)guid[0] | (uint32_t)guid[1] << 8 | (uint32_t)guid[2] << 16 |
+		(uint32_t)guid[3] << 24;
 	data2 = (unsigned int)guid[4] | (unsigned int)guid[5] << 8;
 	data3 = (unsigned int)guid[6] | (unsigned int)guid[7] << 8;
-	age = (unsigned long)(unsigned char)record[20] | (unsigned long)(unsigned char)record[21] << 8 |
-		(unsigned long)(unsigned char)record[22] << 16 | (unsigned long)(unsigned char)record[23] << 24;
-	snprintf(text, size, "%08lX%04X%04X%02X%02X%02X%02X%02X%02X%02X%02X%lX", data1, data2, data3, guid[8], guid[9],
+	age = (uint32_t)(unsigned char)record[20] | (uint32_t)(unsigned char)record[21] << 8 |
+		(uint32_t)(unsigned char)record[22] << 16 | (uint32_t)(unsigned char)record[23] << 24;
+	snprintf(text, size, "%08X%04X%04X%02X%02X%02X%02X%02X%02X%02X%02X%X", data1, data2, data3, guid[8], guid[9],
 		guid[10], guid[11], guid[12], guid[13], guid[14], guid[15], age);
 }
 
@@ -655,8 +655,8 @@ static void crash_os(char *text, size_t size)
 	version.dwOSVersionInfoSize = sizeof(version);
 	if (!rtl_get_version || rtl_get_version(&version))
 		version.dwMajorVersion = version.dwMinorVersion = version.dwBuildNumber = 0;
-	length = snprintf(text, size, "Windows %lu.%lu.%lu", (unsigned long)version.dwMajorVersion,
-		(unsigned long)version.dwMinorVersion, (unsigned long)version.dwBuildNumber);
+	length = snprintf(text, size, "Windows %u.%u.%u", (uint32_t)version.dwMajorVersion,
+		(uint32_t)version.dwMinorVersion, (uint32_t)version.dwBuildNumber);
 	if (wine_get_version && length > 0 && (size_t)length < size)
 		snprintf(text + length, size - (size_t)length, " (Wine %.32s)", wine_get_version());
 }
@@ -715,13 +715,13 @@ static void crash_write_report(HANDLE process, DWORD thread_id, ULONG_PTR except
 		!ReadProcessMemory(process, pointers.ExceptionRecord, &record, sizeof(record), NULL) ||
 		!ReadProcessMemory(process, pointers.ContextRecord, &context, sizeof(context), NULL))
 	{
-		platform_log("crash report: cannot read the exception (error %lu)", (unsigned long)GetLastError());
+		platform_log("crash report: cannot read the exception (error %u)", (uint32_t)GetLastError());
 		return;
 	}
 	crash_os(os, sizeof(os));
 	snprintf(line, sizeof(line), "version %s\nchannel %s\ncommit %s\nplatform %s\narchitecture %s\nos %s\n"
-		"exception %08lx\n", build_identity_version(), build_identity_channel(), build_identity_commit(),
-		build_identity_platform(), build_identity_architecture(), os, (unsigned long)record.ExceptionCode);
+		"exception %08x\n", build_identity_version(), build_identity_channel(), build_identity_commit(),
+		build_identity_platform(), build_identity_architecture(), os, (uint32_t)record.ExceptionCode);
 	body_text(&report, line);
 	/* (which symbols are this build's: crash_report.h) */
 	crash_build_id(build_id, sizeof(build_id));
@@ -813,7 +813,7 @@ static void crash_signal_dumped(DWORD process_id)
 	wchar_t name[64];
 	HANDLE event;
 
-	_snwprintf(name, 64, L"Local\\halo-crash-dumped-%lu", (unsigned long)process_id);
+	_snwprintf(name, 64, L"Local\\halo-crash-dumped-%u", (uint32_t)process_id);
 	event = OpenEventW(EVENT_MODIFY_STATE, FALSE, name);
 	if (event)
 	{
@@ -850,12 +850,12 @@ static void crash_reporter(DWORD process_id, DWORD thread_id, ULONG_PTR exceptio
 		process_id);
 	if (!process)
 	{
-		platform_log("crash report: cannot open the game's process (error %lu)", (unsigned long)GetLastError());
+		platform_log("crash report: cannot open the game's process (error %u)", (uint32_t)GetLastError());
 		return;
 	}
 	GetSystemTime(&now);
-	_snwprintf(name, MAX_PATH, L"%04u%02u%02u-%02u%02u%02u-%lu", now.wYear, now.wMonth, now.wDay, now.wHour,
-		now.wMinute, now.wSecond, (unsigned long)process_id);
+	_snwprintf(name, MAX_PATH, L"%04u%02u%02u-%02u%02u%02u-%u", now.wYear, now.wMonth, now.wDay, now.wHour,
+		now.wMinute, now.wSecond, (uint32_t)process_id);
 	name[MAX_PATH - 1] = 0;
 	if (!crash_path(dump, PATH_SIZE, folder, name, L".dmp") || !crash_path(log, PATH_SIZE, folder, name, L".log"))
 	{
@@ -865,7 +865,7 @@ static void crash_reporter(DWORD process_id, DWORD thread_id, ULONG_PTR exceptio
 	file = CreateFileW(dump, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (file == INVALID_HANDLE_VALUE)
 	{
-		platform_log("crash report: cannot write %ls (error %lu)", dump, (unsigned long)GetLastError());
+		platform_log("crash report: cannot write %ls (error %u)", dump, (uint32_t)GetLastError());
 		CloseHandle(process);
 		return;
 	}
@@ -880,7 +880,7 @@ static void crash_reporter(DWORD process_id, DWORD thread_id, ULONG_PTR exceptio
 	CloseHandle(file);
 	if (!dumped)
 	{
-		platform_log("crash report: the minidump failed (error %lu)", (unsigned long)GetLastError());
+		platform_log("crash report: the minidump failed (error %u)", (uint32_t)GetLastError());
 		DeleteFileW(dump);
 		CloseHandle(process);
 		return;
@@ -988,12 +988,12 @@ static int crash_dump(EXCEPTION_POINTERS *exception)
 	HANDLE event, waits[2];
 	DWORD result;
 
-	_snwprintf(name, 64, L"Local\\halo-crash-dumped-%lu", (unsigned long)GetCurrentProcessId());
+	_snwprintf(name, 64, L"Local\\halo-crash-dumped-%u", (uint32_t)GetCurrentProcessId());
 	event = CreateEventW(NULL, TRUE, FALSE, name);
 	if (!event)
 		return 0;
-	_snwprintf(arguments, 128, CRASH_REPORT_OPTION L" %lu %lu %llx", (unsigned long)GetCurrentProcessId(),
-		(unsigned long)GetCurrentThreadId(), (unsigned long long)(ULONG_PTR)exception);
+	_snwprintf(arguments, 128, CRASH_REPORT_OPTION L" %u %u %llx", (uint32_t)GetCurrentProcessId(),
+		(uint32_t)GetCurrentThreadId(), (unsigned long long)(ULONG_PTR)exception);
 	waits[0] = event;
 	waits[1] = crash_start_reporter(arguments);
 	if (!waits[1])
@@ -1077,7 +1077,7 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *exception)
 		void *frames[32];
 		int count, depth;
 
-		crash_line("crash: exception %08lx at %p (accessing %p), rip %016llx rbp %016llx rsp %016llx",
+		crash_line("crash: exception %08x at %p (accessing %p), rip %016llx rbp %016llx rsp %016llx",
 			record->ExceptionCode, record->ExceptionAddress,
 			record->NumberParameters >= 2 ? (void *)record->ExceptionInformation[1] : NULL,
 			context->Rip, context->Rbp, context->Rsp);
@@ -1094,13 +1094,13 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *exception)
 #else
 	const DWORD *stack = (const DWORD *)context->Esp;
 
-	crash_line("crash: exception %08lx at %p (accessing %p), eip %08lx ebp %08lx esp %08lx",
+	crash_line("crash: exception %08x at %p (accessing %p), eip %08x ebp %08x esp %08x",
 		record->ExceptionCode, record->ExceptionAddress,
 		record->NumberParameters >= 2 ? (void *)record->ExceptionInformation[1] : NULL,
 		context->Eip, context->Ebp, context->Esp);
 	if (!IsBadReadPtr(stack, 6 * sizeof(DWORD)))
 	{
-		crash_line("crash: stack %08lx %08lx %08lx %08lx %08lx %08lx",
+		crash_line("crash: stack %08x %08x %08x %08x %08x %08x",
 			stack[0], stack[1], stack[2], stack[3], stack[4], stack[5]);
 	}
 	{
@@ -1110,7 +1110,7 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *exception)
 
 		for (depth = 0; depth < 32 && frame && !IsBadReadPtr(frame, 2 * sizeof(DWORD)); depth++)
 		{
-			crash_line("crash: called from %08lx", frame[1]);
+			crash_line("crash: called from %08x", frame[1]);
 			if ((const DWORD *)frame[0] <= frame)
 				break;
 			frame = (const DWORD *)frame[0];
@@ -1168,11 +1168,11 @@ static void crash_reports_install(void)
 
 	if ((arguments = crash_option(CRASH_REPORT_OPTION)) != NULL)
 	{
-		unsigned long process_id = 0, thread_id = 0;
+		uint32_t process_id = 0, thread_id = 0;
 		/* (a pointer of the game's: 64 bits in the 64-bit build) */
 		unsigned long long exception_pointers = 0;
 
-		if (swscanf(arguments, L" %lu %lu %llx", &process_id, &thread_id, &exception_pointers) == 3)
+		if (swscanf(arguments, L" %u %u %llx", &process_id, &thread_id, &exception_pointers) == 3)
 			crash_reporter((DWORD)process_id, (DWORD)thread_id, (ULONG_PTR)exception_pointers);
 		ExitProcess(0);
 	}

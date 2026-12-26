@@ -74,8 +74,8 @@ static struct
 	boolean initialized;
 	boolean active;
 	boolean joined;
-	unsigned long join_time;
-	unsigned long frame_time;
+	uint32_t join_time;
+	uint32_t frame_time;
 	char invite[65];
 } probe;
 
@@ -85,15 +85,15 @@ static void initialize(
 	void)
 {
 	char const *invite = browser_probe();
-	long length = invite ? (long)strlen(invite) : 0;
+	int32_t length = invite ? (int32_t)strlen(invite) : 0;
 
 	probe.initialized = TRUE;
 	if (!invite)
 		return;
 	probe.active = TRUE;
-	if (length >= (long)sizeof(probe.invite))
-		length = (long)sizeof(probe.invite) - 1;
-	csmemcpy(probe.invite, invite, (unsigned long)length);
+	if (length >= (int32_t)sizeof(probe.invite))
+		length = (int32_t)sizeof(probe.invite) - 1;
+	csmemcpy(probe.invite, invite, (uint32_t)length);
 	probe.invite[length] = 0;
 }
 
@@ -118,12 +118,12 @@ static void fail(
 
 /* how many bytes of well-formed UTF-8 start at text (2 to 4; 0: none, or a
 plain character): no overlong form, no surrogate, nothing past U+10FFFF */
-static long utf8_sequence(
+static int32_t utf8_sequence(
 	unsigned char const *text)
 {
-	unsigned long code;
-	long length;
-	long index;
+	uint32_t code;
+	int32_t length;
+	int32_t index;
 
 	if (text[0] >= 0xC2 && text[0] <= 0xDF)
 	{
@@ -163,17 +163,17 @@ static long utf8_sequence(
 What is written is always UTF-8: a byte that is part of no well-formed
 character (a map's name is bytes, of no set encoding) is written as the
 escape of its own value */
-static long json_text(
+static int32_t json_text(
 	char *out,
-	long size,
+	int32_t size,
 	char const *text)
 {
-	long used = 0;
+	int32_t used = 0;
 
 	while (*text && used < size - 7)
 	{
 		unsigned char character = (unsigned char)*text;
-		long sequence = character >= 0x80 ? utf8_sequence((unsigned char const *)text) : 0;
+		int32_t sequence = character >= 0x80 ? utf8_sequence((unsigned char const *)text) : 0;
 
 		if (character == '"' || character == '\\')
 		{
@@ -206,16 +206,16 @@ static long json_text(
 surrogates is one character, and half a pair is U+FFFD */
 static void utf8_name(
 	wchar_t const *name,
-	long length,
+	int32_t length,
 	char *text,
-	long size)
+	int32_t size)
 {
-	long used = 0;
-	long index;
+	int32_t used = 0;
+	int32_t index;
 
 	for (index = 0; index < length && name[index] && used < size - 4; index++)
 	{
-		unsigned long code = (unsigned short)name[index];
+		uint32_t code = (unsigned short)name[index];
 
 		if (code >= 0xD800 && code <= 0xDBFF && index + 1 < length &&
 			(unsigned short)name[index + 1] >= 0xDC00 && (unsigned short)name[index + 1] <= 0xDFFF)
@@ -325,15 +325,15 @@ void probe_update(
 	void)
 {
 	struct network_invite_advertisement advertisement;
-	long found;
+	int32_t found;
 
 	if (!probe_active())
 		return;
 
 	/* (the rest of the frame waits: the probe spins otherwise) */
 	{
-		unsigned long now = system_milliseconds();
-		unsigned long elapsed = now - probe.frame_time;
+		uint32_t now = system_milliseconds();
+		uint32_t elapsed = now - probe.frame_time;
 
 		if (probe.frame_time && elapsed < PROBE_FRAME_MILLISECONDS)
 			Sleep(PROBE_FRAME_MILLISECONDS - elapsed);

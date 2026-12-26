@@ -51,7 +51,7 @@ static uint32_t u16(const unsigned char *bytes)
 	return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8);
 }
 
-long sc_symmetric_decrypt(const unsigned char key[32], const unsigned char *data, size_t length, unsigned char *out)
+int32_t sc_symmetric_decrypt(const unsigned char key[32], const unsigned char *data, size_t length, unsigned char *out)
 {
 	mbedtls_aes_context aes;
 	unsigned char iv[16];
@@ -77,7 +77,7 @@ long sc_symmetric_decrypt(const unsigned char key[32], const unsigned char *data
 		if (out[plain - 1 - index] != pad)
 			return -1;
 	}
-	return (long)(plain - pad);
+	return (int32_t)(plain - pad);
 }
 
 /* ---------- zip */
@@ -247,7 +247,7 @@ int sc_chunk_decode(const unsigned char key[32], const unsigned char *data, size
 	const struct sc_chunk *chunk, unsigned char *out, char *why, int why_size)
 {
 	unsigned char *plain;
-	long plain_length;
+	int32_t plain_length;
 	int ok;
 
 	if (chunk->size > SC_MAXIMUM_CHUNK || length > SC_MAXIMUM_CHUNK)
@@ -381,7 +381,7 @@ static int file_name(const unsigned char *bytes, size_t length, int encrypted, c
 	{
 		unsigned char cipher[1024], plain[1024];
 		size_t cipher_length = 0;
-		long plain_length;
+		int32_t plain_length;
 
 		if (mbedtls_base64_decode(cipher, sizeof(cipher), &cipher_length, bytes, length) != 0)
 			return 0;

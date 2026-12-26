@@ -63,10 +63,10 @@ void h3fxt_hash_begin(struct h3fxt_hash *h)
 	h->count = 0;
 }
 
-void h3fxt_hash_bytes(struct h3fxt_hash *h, void const *bytes, unsigned long size)
+void h3fxt_hash_bytes(struct h3fxt_hash *h, void const *bytes, uint32_t size)
 {
 	unsigned char const *p = bytes;
-	unsigned long i;
+	uint32_t i;
 
 	for (i = 0; i < size; i++)
 	{
@@ -84,7 +84,7 @@ void h3fxt_hash_float(struct h3fxt_hash *h, float value)
 	h3fxt_hash_bytes(h, &bits, 4);
 }
 
-void h3fxt_hash_long(struct h3fxt_hash *h, long value)
+void h3fxt_hash_long(struct h3fxt_hash *h, int32_t value)
 {
 	long long v = value;
 
@@ -93,7 +93,7 @@ void h3fxt_hash_long(struct h3fxt_hash *h, long value)
 
 void h3fxt_hash_string(struct h3fxt_hash *h, char const *text)
 {
-	h3fxt_hash_bytes(h, text ? text : "", text ? (unsigned long)strlen(text) + 1 : 1);
+	h3fxt_hash_bytes(h, text ? text : "", text ? (uint32_t)strlen(text) + 1 : 1);
 }
 
 void h3fxt_hash_hash(struct h3fxt_hash *h, struct h3fxt_hash const *other)
@@ -104,7 +104,7 @@ void h3fxt_hash_hash(struct h3fxt_hash *h, struct h3fxt_hash const *other)
 
 void h3fxt_hash_log(char const *user, char const *what, struct h3fxt_hash const *h)
 {
-	platform_log("h3 fx fingerprint: %s %s: %016llx (%ld values)", user, what, h->value, h->count);
+	platform_log("h3 fx fingerprint: %s %s: %016llx (%d values)", user, what, h->value, h->count);
 }
 
 float h3fxt_grid_x(int index)
@@ -119,10 +119,10 @@ float h3fxt_grid_range(int index)
 
 /* ---------- public code: functions */
 
-void h3fxt_function_read(struct h3_cache *cache, unsigned long address, struct h3fxt_function *f)
+void h3fxt_function_read(struct h3_cache *cache, uint32_t address, struct h3fxt_function *f)
 {
 	unsigned char head[4], bytes[H3FXT_FUNCTION_BYTES];
-	unsigned long size = 0, at = 0, k;
+	uint32_t size = 0, at = 0, k;
 
 	memset(f, 0, sizeof(*f));
 	f->constant = h3_cache_readf(cache, address + 0x18);
@@ -162,7 +162,7 @@ void h3fxt_function_read(struct h3_cache *cache, unsigned long address, struct h
 		f->color[k][1] = (float)((v >> 8) & 0xFF) / 255.0f;
 		f->color[k][2] = (float)(v & 0xFF) / 255.0f;
 	}
-	f->word_count = (long)(size - 0x20) / 4;
+	f->word_count = (int32_t)(size - 0x20) / 4;
 	memcpy(f->words, bytes + 0x20, 4 * (size_t)f->word_count);
 }
 
@@ -179,9 +179,9 @@ static unsigned int h3fxt_word(float const *s)
 	return u;
 }
 
-float h3fxt_curve(float const *s, long words, boolean little, float x, long *used, float *split, long *segments, int *status)
+float h3fxt_curve(float const *s, int32_t words, boolean little, float x, int32_t *used, float *split, int32_t *segments, int *status)
 {
-	long count, k, at = 1;
+	int32_t count, k, at = 1;
 	float value = 0.0f;
 	boolean found = FALSE;
 
@@ -191,7 +191,7 @@ float h3fxt_curve(float const *s, long words, boolean little, float x, long *use
 	*status = H3FXT_CURVE_COUNT;
 	if (words < 1)
 		return value;
-	count = (long)h3fxt_word(s);
+	count = (int32_t)h3fxt_word(s);
 	if (count < 1 || count > 16)
 		return value;
 	for (k = 0; k < count; k++)
@@ -247,18 +247,18 @@ float h3fxt_curve(float const *s, long words, boolean little, float x, long *use
 }
 
 /* an input's value: the menu's masked index, else (H3FXT_RULE_INPUT_BOUNDS) none past the count */
-static float h3fxt_input(float const *inputs, long input_count, unsigned char index, float none, unsigned long rules)
+static float h3fxt_input(float const *inputs, int32_t input_count, unsigned char index, float none, uint32_t rules)
 {
 	if (rules & H3FXT_RULE_INPUT_BOUNDS)
-		return (long)index < input_count ? inputs[index] : none;
+		return (int32_t)index < input_count ? inputs[index] : none;
 	return inputs[index & (input_count - 1)];
 }
 
-float h3fxt_fraction(struct h3fxt_function const *f, float const *inputs, long input_count, unsigned long tick, unsigned long rules)
+float h3fxt_fraction(struct h3fxt_function const *f, float const *inputs, int32_t input_count, uint32_t tick, uint32_t rules)
 {
 	float x = h3fxt_input(inputs, input_count, f->input, 0.0f, rules), r = h3fxt_input(inputs, input_count, f->range, 0.5f, rules), a, b, split;
 	float basic = f->ranged ? r : 0.0f;
-	long used = 0, more = 0, segments = 0;
+	int32_t used = 0, more = 0, segments = 0;
 	int status;
 
 	switch (f->type)
@@ -289,7 +289,7 @@ float h3fxt_fraction(struct h3fxt_function const *f, float const *inputs, long i
 			else if (kind >= 8)
 			{
 				/* (noise, jitter, wander, spark: a random a tick) */
-				unsigned long h = tick * 2654435761UL + 0x9E3779B9UL;
+				uint32_t h = tick * 2654435761UL + 0x9E3779B9UL;
 
 				h ^= h >> 15, h *= 2246822519UL, h ^= h >> 13;
 				v = (rules & H3FXT_RULE_NOISE_HELD) ? 1.0f : (float)(h & 0xFFFF) / 65535.0f;
@@ -304,7 +304,7 @@ float h3fxt_fraction(struct h3fxt_function const *f, float const *inputs, long i
 	}
 }
 
-float h3fxt_value(struct h3fxt_function const *f, float const *inputs, long input_count, unsigned long tick, unsigned long rules)
+float h3fxt_value(struct h3fxt_function const *f, float const *inputs, int32_t input_count, uint32_t tick, uint32_t rules)
 {
 	float lo = f->minimum, hi = f->maximum, v;
 
@@ -324,15 +324,15 @@ float h3fxt_value(struct h3fxt_function const *f, float const *inputs, long inpu
 	}
 	if (rules & H3FXT_RULE_MODIFIER)
 	{
-		if (f->modifier == 1 && (long)f->modifier_input < input_count)
+		if (f->modifier == 1 && (int32_t)f->modifier_input < input_count)
 			v += inputs[f->modifier_input];
-		else if (f->modifier == 2 && (long)f->modifier_input < input_count)
+		else if (f->modifier == 2 && (int32_t)f->modifier_input < input_count)
 			v *= inputs[f->modifier_input];
 	}
 	return v;
 }
 
-void h3fxt_color(struct h3fxt_function const *f, float const *inputs, long input_count, unsigned long tick, unsigned long rules, float rgb[3])
+void h3fxt_color(struct h3fxt_function const *f, float const *inputs, int32_t input_count, uint32_t tick, uint32_t rules, float rgb[3])
 {
 	float v, const *a, *b;
 	short k;
@@ -380,11 +380,11 @@ void h3fxt_color(struct h3fxt_function const *f, float const *inputs, long input
 
 /* ---------- public code: render methods, bitmaps */
 
-short h3fxt_rm_option(struct h3_cache *cache, unsigned long rm, char const *category, char const **name)
+short h3fxt_rm_option(struct h3_cache *cache, uint32_t rm, char const *category, char const **name)
 {
 	struct h3_cache_tag d;
-	long definition = h3_cache_reference(cache, rm), count, options, i;
-	unsigned long categories, values;
+	int32_t definition = h3_cache_reference(cache, rm), count, options, i;
+	uint32_t categories, values;
 
 	if (name)
 		*name = "";
@@ -395,36 +395,36 @@ short h3fxt_rm_option(struct h3_cache *cache, unsigned long rm, char const *cate
 	}
 	for (i = 0; i < count && i < options; i++)
 	{
-		if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, categories + 0x18 * (unsigned long)i)), category))
+		if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, categories + 0x18 * (uint32_t)i)), category))
 		{
-			short value = h3_cache_read16(cache, values + 2 * (unsigned long)i);
-			long option_count;
-			unsigned long option_names;
+			short value = h3_cache_read16(cache, values + 2 * (uint32_t)i);
+			int32_t option_count;
+			uint32_t option_names;
 
-			if (name && value >= 0 && h3_cache_block(cache, categories + 0x18 * (unsigned long)i + 4, 0x1C, &option_count, &option_names) &&
+			if (name && value >= 0 && h3_cache_block(cache, categories + 0x18 * (uint32_t)i + 4, 0x1C, &option_count, &option_names) &&
 				value < option_count)
-				*name = h3_cache_string(cache, h3_cache_read32(cache, option_names + 0x1C * (unsigned long)value));
+				*name = h3_cache_string(cache, h3_cache_read32(cache, option_names + 0x1C * (uint32_t)value));
 			return value;
 		}
 	}
 	return -1;
 }
 
-long h3fxt_rm_bitmap(struct h3_cache *cache, unsigned long rm, char const *name)
+int32_t h3fxt_rm_bitmap(struct h3_cache *cache, uint32_t rm, char const *name)
 {
-	long count, i, post_count, name_count, texture_count;
-	unsigned long parameters, post, names, textures;
+	int32_t count, i, post_count, name_count, texture_count;
+	uint32_t parameters, post, names, textures;
 	/* (a postprocess texture: 0x1C each, Halo 3: ODST's 0x18 - Assembly's ODSTMCC plugin, checked against the hub's 643
 	particles: read as 0x1C each, every texture after the first was another's bytes, and a smoke whose base map is the
 	white default and whose shape is its alpha map was drawn as plain squares) */
-	unsigned long texture_size = h3fxt_odst() ? 0x18 : 0x1C;
+	uint32_t texture_size = h3fxt_odst() ? 0x18 : 0x1C;
 	struct h3_cache_tag template_info;
 
 	if (h3_cache_block(cache, rm + H3FXT_RM_PARAMETERS, H3FXT_PRT3_PARAMETER_SIZE, &count, &parameters))
 	{
 		for (i = 0; i < count; i++)
 		{
-			unsigned long p = parameters + H3FXT_PRT3_PARAMETER_SIZE * (unsigned long)i;
+			uint32_t p = parameters + H3FXT_PRT3_PARAMETER_SIZE * (uint32_t)i;
 
 			if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, p)), name) && h3_cache_reference(cache, p + 8) != NONE)
 				return h3_cache_reference(cache, p + 8);
@@ -436,46 +436,46 @@ long h3fxt_rm_bitmap(struct h3_cache *cache, unsigned long rm, char const *name)
 	{
 		for (i = 0; i < name_count && i < texture_count; i++)
 		{
-			if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, names + 4 * (unsigned long)i)), name))
-				return h3_cache_reference(cache, textures + texture_size * (unsigned long)i);
+			if (!strcmp(h3_cache_string(cache, h3_cache_read32(cache, names + 4 * (uint32_t)i)), name))
+				return h3_cache_reference(cache, textures + texture_size * (uint32_t)i);
 		}
 	}
 	return NONE;
 }
 
-long h3fxt_sequence_count(struct h3_cache *cache, long bitm)
+int32_t h3fxt_sequence_count(struct h3_cache *cache, int32_t bitm)
 {
 	struct h3_cache_tag t;
-	long count = 0;
-	unsigned long sequences;
+	int32_t count = 0;
+	uint32_t sequences;
 
 	if (bitm == NONE || !h3_cache_tag_get(cache, bitm, &t) || !h3_cache_block(cache, t.address + H3FXT_BITM_SEQUENCES, H3FXT_BITM_SEQUENCE_SIZE, &count, &sequences))
 		return 0;
 	return count;
 }
 
-long h3fxt_sprites(struct h3_cache *cache, long bitm, long sequence, unsigned long rules, struct h3fxt_sprite *out, long most)
+int32_t h3fxt_sprites(struct h3_cache *cache, int32_t bitm, int32_t sequence, uint32_t rules, struct h3fxt_sprite *out, int32_t most)
 {
 	struct h3_cache_tag t;
-	long count = 0, sprite_count = 0, i, n = 0;
-	unsigned long sequences, sprites;
+	int32_t count = 0, sprite_count = 0, i, n = 0;
+	uint32_t sequences, sprites;
 
 	if (bitm == NONE || !h3_cache_tag_get(cache, bitm, &t) || !h3_cache_block(cache, t.address + H3FXT_BITM_SEQUENCES, H3FXT_BITM_SEQUENCE_SIZE, &count, &sequences) ||
 		sequence < 0 || sequence >= count ||
-		!h3_cache_block(cache, sequences + H3FXT_BITM_SEQUENCE_SIZE * (unsigned long)sequence + H3FXT_SEQUENCE_SPRITES, H3FXT_BITM_SPRITE_SIZE, &sprite_count, &sprites))
+		!h3_cache_block(cache, sequences + H3FXT_BITM_SEQUENCE_SIZE * (uint32_t)sequence + H3FXT_SEQUENCE_SPRITES, H3FXT_BITM_SPRITE_SIZE, &sprite_count, &sprites))
 	{
 		return 0;
 	}
 	for (i = 0; i < sprite_count && n < most; i++)
 	{
-		unsigned long at = sprites + H3FXT_BITM_SPRITE_SIZE * (unsigned long)i;
+		uint32_t at = sprites + H3FXT_BITM_SPRITE_SIZE * (uint32_t)i;
 		short image = h3_cache_read16(cache, at), k;
 
 		if (image != 0 && !(rules & H3FXT_RULE_ALL_IMAGES))
 			continue;
 		out[n].image = image;
 		for (k = 0; k < 4; k++)
-			out[n].bounds[k] = h3_cache_readf(cache, at + 8 + 4 * (unsigned long)k);
+			out[n].bounds[k] = h3_cache_readf(cache, at + 8 + 4 * (uint32_t)k);
 		out[n].registration[0] = h3_cache_readf(cache, at + 0x18);
 		out[n].registration[1] = h3_cache_readf(cache, at + 0x1C);
 		n++;
@@ -494,19 +494,19 @@ boolean h3fxt_odst(void)
 	return wanted && h3_level_odst();
 }
 
-unsigned long h3fxt_emitter_size(struct h3_cache *cache)
+uint32_t h3fxt_emitter_size(struct h3_cache *cache)
 {
 	if (!h3fxt_odst())
 		return H3FXT_EMITTER_SIZE;
 	return h3_cache_is_x360(cache) ? H3FXT_EMITTER_SIZE_ODST_360 : H3FXT_EMITTER_SIZE_ODST;
 }
 
-unsigned long h3fxt_emitter_at(unsigned long field)
+uint32_t h3fxt_emitter_at(uint32_t field)
 {
 	return field >= 0x8 && h3fxt_odst() ? field + H3FXT_EMITTER_ODST_SHIFT : field;
 }
 
-void h3fxt_emitter_read(struct h3_cache *cache, unsigned long address, struct h3fxt_emitter *e)
+void h3fxt_emitter_read(struct h3_cache *cache, uint32_t address, struct h3fxt_emitter *e)
 {
 	unsigned char shape = 0;
 	short k;
@@ -516,10 +516,10 @@ void h3fxt_emitter_read(struct h3_cache *cache, unsigned long address, struct h3
 		e->shape = shape;
 	for (k = 0; k < 3; k++)
 	{
-		e->offset_from[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_OFFSET_FROM) + 4 * (unsigned long)k);
-		e->offset_to[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_OFFSET_TO) + 4 * (unsigned long)k);
-		e->acceleration_from[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_ACCELERATION_ENDS) + 4 * (unsigned long)k);
-		e->acceleration_to[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_ACCELERATION_ENDS) + 0xC + 4 * (unsigned long)k);
+		e->offset_from[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_OFFSET_FROM) + 4 * (uint32_t)k);
+		e->offset_to[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_OFFSET_TO) + 4 * (uint32_t)k);
+		e->acceleration_from[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_ACCELERATION_ENDS) + 4 * (uint32_t)k);
+		e->acceleration_to[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_ACCELERATION_ENDS) + 0xC + 4 * (uint32_t)k);
 	}
 	if (h3fxt_odst())
 	{
@@ -527,7 +527,7 @@ void h3fxt_emitter_read(struct h3_cache *cache, unsigned long address, struct h3
 		float v[3], flat;
 
 		for (k = 0; k < 3; k++)
-			v[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_DIRECTION_ENDS) + 4 * (unsigned long)k);
+			v[k] = h3_cache_readf(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_DIRECTION_ENDS) + 4 * (uint32_t)k);
 		flat = sqrtf(v[0] * v[0] + v[1] * v[1]);
 		if (flat > 0.0f || v[2] != 0.0f)
 		{
@@ -559,10 +559,10 @@ void h3fxt_emitter_read(struct h3_cache *cache, unsigned long address, struct h3
 	h3fxt_function_read(cache, address + h3fxt_emitter_at(H3FXT_EMITTER_BLACK_POINT), &e->black_point);
 }
 
-boolean h3fxt_particle_read(struct h3_cache *cache, long prt3, struct h3fxt_particle *p)
+boolean h3fxt_particle_read(struct h3_cache *cache, int32_t prt3, struct h3fxt_particle *p)
 {
 	struct h3_cache_tag t;
-	unsigned long a;
+	uint32_t a;
 
 	memset(p, 0, sizeof(*p));
 	p->model = NONE;

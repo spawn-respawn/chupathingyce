@@ -257,16 +257,16 @@ struct broker
 	/* the doorbell this connection named as its user name (empty: none) */
 	char doorbell[DOORBELL_SIZE];
 	unsigned short port;
-	unsigned long address;
+	uint32_t address;
 	int looked_up;
 	int socket;
 	int state;
-	unsigned long state_time;
-	unsigned long sent_time;
-	unsigned long heard_time;
+	uint32_t state_time;
+	uint32_t sent_time;
+	uint32_t heard_time;
 	int failures;
 	/* when its CONNACK came (STABLE_CONNECTION_TIME) */
-	unsigned long ready_time;
+	uint32_t ready_time;
 	unsigned short packet_identifier;
 	/* 5 (MQTT 5), or 4 (3.1.1: the broker refused 5) */
 	int protocol;
@@ -279,7 +279,7 @@ struct broker
 	int receive_maximum;
 	/* the bucket its publishes spend from */
 	int publish_tokens;
-	unsigned long publish_time;
+	uint32_t publish_time;
 	/* the topics it has been asked for (_topic_*) */
 	char topics[NUMBER_OF_TOPICS][TOPIC_SIZE];
 	/* the listing's version it was given (signalling.lobby_version); and
@@ -293,7 +293,7 @@ struct broker
 	{
 		int used;
 		unsigned short identifier;
-		unsigned long sent_time;
+		uint32_t sent_time;
 		/* a listing, which a newer one replaces (not a tombstone or a
 		clearing) */
 		int listing;
@@ -322,13 +322,13 @@ struct joiner
 	/* pair_base's, and their session's secret */
 	unsigned char base[P2P_SHA256_SIZE];
 	unsigned char secret[P2P_SHA256_SIZE];
-	unsigned long answered_time;
+	uint32_t answered_time;
 	/* (a joiner's) when it was answered through each broker */
-	unsigned long answered_broker_times[MAXIMUM_BROKERS];
+	uint32_t answered_broker_times[MAXIMUM_BROKERS];
 	/* (an asker's) its latest nonces answered, through which broker, when */
 	unsigned char answered_nonces[ASKER_NONCES][NONCE_SIZE];
 	signed char answered_nonce_brokers[ASKER_NONCES];
-	unsigned long answered_nonce_times[ASKER_NONCES];
+	uint32_t answered_nonce_times[ASKER_NONCES];
 	int used;
 };
 
@@ -337,14 +337,14 @@ struct budget
 {
 	int left;
 	/* as of when */
-	unsigned long time;
+	uint32_t time;
 };
 
 struct used_request
 {
 	/* the joiner's identifier and nonce */
 	unsigned char request[P2P_IDENTIFIER_SIZE + NONCE_SIZE];
-	unsigned long time;
+	uint32_t time;
 };
 
 static struct
@@ -411,10 +411,10 @@ static struct
 	unsigned char join_base[P2P_SHA256_SIZE];
 	char join_host_topic[TOPIC_SIZE];
 	char join_topic[TOPIC_SIZE];
-	unsigned long join_sent_time;
+	uint32_t join_sent_time;
 	/* when join_nonce was made, and whether the host answered it (with
 	join_host_nonce, which its proof carries) */
-	unsigned long join_nonce_time;
+	uint32_t join_nonce_time;
 	int join_answered;
 	/* the version the host answered in (its JOINs from then on), or 0: the
 	JOIN goes in both */
@@ -426,7 +426,7 @@ static struct
 	int join_host_candidate_count;
 } signalling;
 
-static int elapsed(unsigned long since, unsigned long time)
+static int elapsed(uint32_t since, uint32_t time)
 {
 	/* 0 is "never", which is long ago (p2p.c's elapsed); unsigned, as the
 	clock wraps */
@@ -446,10 +446,10 @@ static unsigned short network_short(unsigned short value)
 interval); spend takes one */
 static int budget_left(struct budget *budget, int maximum, int interval, int spend)
 {
-	unsigned long now = p2p_now();
-	unsigned long earned = (now - budget->time) / (unsigned long)interval;
+	uint32_t now = p2p_now();
+	uint32_t earned = (now - budget->time) / (uint32_t)interval;
 
-	if (earned >= (unsigned long)maximum || budget->left + (int)earned >= maximum)
+	if (earned >= (uint32_t)maximum || budget->left + (int)earned >= maximum)
 	{
 		budget->left = maximum;
 		budget->time = now;
@@ -457,7 +457,7 @@ static int budget_left(struct budget *budget, int maximum, int interval, int spe
 	else if (earned)
 	{
 		budget->left += (int)earned;
-		budget->time += earned * (unsigned long)interval;
+		budget->time += earned * (uint32_t)interval;
 	}
 	if (budget->left <= 0)
 		return 0;
@@ -611,14 +611,14 @@ static unsigned short next_packet_identifier(struct broker *broker)
 how many must be left after (UNPROVEN_RESERVE for what may wait) */
 static int broker_may_publish(struct broker *broker, int reserve)
 {
-	unsigned long now = p2p_now();
+	uint32_t now = p2p_now();
 	int gained = (int)((now - broker->publish_time) / PUBLISH_INTERVAL);
 
 	if (gained > 0)
 	{
 		broker->publish_tokens = broker->publish_tokens + gained > PUBLISH_BURST ? PUBLISH_BURST :
 			broker->publish_tokens + gained;
-		broker->publish_time += (unsigned long)gained * PUBLISH_INTERVAL;
+		broker->publish_time += (uint32_t)gained * PUBLISH_INTERVAL;
 		if (broker->publish_tokens == PUBLISH_BURST)
 			broker->publish_time = now;
 	}
@@ -1067,7 +1067,7 @@ static int tag_right(const unsigned char *base, const char *label, const unsigne
 
 /* the host's nonce for a request (a joiner's public key and nonce) in a
 period of HOST_NONCE_PERIOD */
-static void host_nonce_for(const unsigned char *public_key, const unsigned char *nonce, unsigned long period,
+static void host_nonce_for(const unsigned char *public_key, const unsigned char *nonce, uint32_t period,
 	unsigned char *host_nonce)
 {
 	unsigned char data[4 + P2P_KEY_SIZE + NONCE_SIZE];
@@ -1087,7 +1087,7 @@ period, or the last */
 static int host_nonce_current(const unsigned char *public_key, const unsigned char *nonce,
 	const unsigned char *host_nonce)
 {
-	unsigned long period = p2p_now() / HOST_NONCE_PERIOD;
+	uint32_t period = p2p_now() / HOST_NONCE_PERIOD;
 	unsigned char expected[NONCE_SIZE];
 
 	host_nonce_for(public_key, nonce, period, expected);
@@ -1309,7 +1309,7 @@ static void join_received(struct broker *broker, const unsigned char *message, i
 					slot = index;
 					break;
 				}
-				if ((long)(asker->answered_nonce_times[index] - asker->answered_nonce_times[slot]) < 0)
+				if ((int32_t)(asker->answered_nonce_times[index] - asker->answered_nonce_times[slot]) < 0)
 					slot = index;
 			}
 			if (index < ASKER_NONCES && !elapsed(asker->answered_nonce_times[index], ANSWER_INTERVAL))
@@ -2004,7 +2004,7 @@ void p2p_signal_update(const int *read, int read_count, const int *write, int wr
 		switch (broker->state)
 		{
 		case _broker_idle:
-			if (elapsed(broker->state_time, (unsigned long)retry))
+			if (elapsed(broker->state_time, (uint32_t)retry))
 				broker_connect(broker);
 			break;
 		case _broker_connecting:
@@ -2028,14 +2028,14 @@ void p2p_signal_update(const int *read, int read_count, const int *write, int wr
 			continue;
 		if (broker->failures && elapsed(broker->ready_time, STABLE_CONNECTION_TIME))
 			broker->failures = 0;
-		if (elapsed(broker->heard_time, (unsigned long)broker->keep_alive * 1500 > SILENCE_TIMEOUT ?
-			(unsigned long)broker->keep_alive * 1500 : SILENCE_TIMEOUT))
+		if (elapsed(broker->heard_time, (uint32_t)broker->keep_alive * 1500 > SILENCE_TIMEOUT ?
+			(uint32_t)broker->keep_alive * 1500 : SILENCE_TIMEOUT))
 		{
 			broker_close(broker, 1);
 			continue;
 		}
-		if (elapsed(broker->sent_time, (unsigned long)broker->keep_alive * 500 < PING_INTERVAL ?
-			(unsigned long)broker->keep_alive * 500 : PING_INTERVAL))
+		if (elapsed(broker->sent_time, (uint32_t)broker->keep_alive * 500 < PING_INTERVAL ?
+			(uint32_t)broker->keep_alive * 500 : PING_INTERVAL))
 		{
 			broker_send(broker, 0xC0, NULL, 0);
 		}

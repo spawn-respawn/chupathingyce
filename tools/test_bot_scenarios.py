@@ -139,7 +139,7 @@ def test_runner_lists():
 
 def test_runner_settings_exist_in_the_game():
     """every HALO_BOT_SCENARIO_* the runner sets is a setting of the bots feature"""
-    settings = (ROOT / "source/features/bots/settings.inc").read_text(encoding="utf-8")
+    settings = (ROOT / "games/halo/features/bots/settings.inc").read_text(encoding="utf-8")
     declared = set(re.findall(r'"(HALO_BOT_SCENARIO[A-Z_]*)"', settings))
     runner = (ROOT / "tools/run_bot_scenarios.py").read_text(encoding="utf-8")
     used = set(re.findall(r'"(HALO_BOT_SCENARIO[A-Z_]*)"', runner))

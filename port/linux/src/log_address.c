@@ -144,7 +144,7 @@ const char *log_address(const unsigned char *bytes, int length, int port, char *
 	return write_address(bytes, length, port, text, size, 1);
 }
 
-const char *log_address_ipv4(unsigned long network_address, unsigned short network_port, char *text, int size)
+const char *log_address_ipv4(uint32_t network_address, unsigned short network_port, char *text, int size)
 {
 	/* (the 32 bits of a sockaddr_in's address, in its byte order) */
 	unsigned int value = (unsigned int)network_address;
@@ -156,7 +156,7 @@ const char *log_address_ipv4(unsigned long network_address, unsigned short netwo
 	return log_address(bytes, 4, network_port ? (port[0] << 8 | port[1]) : -1, text, size);
 }
 
-const char *log_address_ipv4_peer(unsigned long network_address, unsigned short network_port, char *text, int size)
+const char *log_address_ipv4_peer(uint32_t network_address, unsigned short network_port, char *text, int size)
 {
 	unsigned int value = (unsigned int)network_address;
 	unsigned char bytes[4];

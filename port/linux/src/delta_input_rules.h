@@ -18,6 +18,7 @@ SDL so that they build anywhere:
 
 #ifndef DELTA_INPUT_RULES_H
 #define DELTA_INPUT_RULES_H
+#include <stdint.h>
 
 enum
 {
@@ -43,11 +44,11 @@ struct delta_back_hold
 {
 	/* Back is down, since when, and whether this press opened DELTA */
 	int held;
-	unsigned long since;
+	uint32_t since;
 	int opened;
 	/* a tap's press for the menus, since when, and the reads it was in */
 	int tapping;
-	unsigned long tap_since;
+	uint32_t tap_since;
 	int tap_reads;
 };
 
@@ -62,7 +63,7 @@ enum
 /* each poll: Back down now, whether a hold may open DELTA (delta.hold_back
 on, in the menus, DELTA not open), and a millisecond clock: DELTA_BACK_*
 flags */
-int delta_back_hold_step(struct delta_back_hold *hold, int back_down, int armed, unsigned long now);
+int delta_back_hold_step(struct delta_back_hold *hold, int back_down, int armed, uint32_t now);
 /* Back taken by something else this read (the capture buttons' Back and a
 stick): the press opens nothing and leaves no tap, until it is let go.
 Called before delta_back_hold_step, each read it is taken */
@@ -87,7 +88,7 @@ struct delta_back_start
 	/* both down since when; whether this hold opened DELTA; both kept
 	from the games until both are let go */
 	int both;
-	unsigned long since;
+	uint32_t since;
 	int opened;
 	int taken;
 };
@@ -102,7 +103,7 @@ enum
 
 /* each poll: Back and Start down now, whether the hold may open DELTA (on,
 nothing typed into), and a millisecond clock: DELTA_BACK_START_* flags */
-int delta_back_start_step(struct delta_back_start *hold, int back_down, int start_down, int armed, unsigned long now);
+int delta_back_start_step(struct delta_back_start *hold, int back_down, int start_down, int armed, uint32_t now);
 
 /* ---------- the hint on reaching the main menu (with delta.menu_item off):
 "Press F3 for the Delta Guide" (its line: friends, party and settings), by the

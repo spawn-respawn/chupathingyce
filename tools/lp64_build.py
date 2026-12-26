@@ -4,15 +4,15 @@
 
 The game and most of the platform layer are the Linux build's
 (tools/linux_build.py, port/linux); the 64-bit builds compile them as native
-64-bit code, which the 32-bit builds never are. Two things make that work
-without changing what the other builds compile:
+64-bit code from the same source files:
 
   - HALO_64BIT selects the game's 64-bit code paths: pointers inside Xbox
     data are 32-bit Xbox addresses (source/cseries/xbox_address.h) into a
     4 GB region the platform layer reserves (port/linux/src/xbox_memory.c).
-  - the sources compiled with the Xbox's ABI are compiled from a copy in
-    which `long` is spelled `int` (tools/lp64_rewrite.py): MSVC's `long` is
-    32 bits, an LP64 host's is 64.
+  - Fixed-width types preserve 32-bit game fields on LP64 and LLP64 hosts.
+
+The reusable engine compiles directly with the host ABI. Its public types
+must have the same widths for native callers and the legacy adapters.
 
 What differs between the hosts (the target, the C library's feature macros,
 the libraries and the host's own units) is an Lp64Host; the rest is here.
@@ -79,9 +79,14 @@ from .linux_build import (
 from .host_sources import HOST_DIR, director_sources
 from .modules import configure_inputs as modules_configure_inputs, manifest
 from .ninja_syntax import Writer
+from .source_layout import (
+    ENGINE_ROOT, halo_port_game_sources, halo_semantics_inputs, halo_semantics_scan, halo_source_roots,
+)
+from .version import VERSION_SOURCES
 
 LINUX_PORT_DIR = Path("port/linux")
 LINUX_PORT_CONFIG = LINUX_PORT_DIR / "port.json"
+LEGACY_ROOTS = tuple(root for root in halo_source_roots() if root != ENGINE_ROOT)
 
 # The Xbox ABI the sources were written against, as far as a 64-bit host can
 # reproduce it (compare linux_build.LINUX_ABI_FLAGS): 16-bit wchar_t, MSVC's
@@ -156,7 +161,7 @@ class Lp64Host:
     target_flags: List[str]
     # lp64_game_flags(...)
     game_flags: List[str]
-    # the posix_*.c units', with the host's own ABI and no rewrite (their
+    # the posix_*.c units', with the host's own ABI (their
     # boundary types are posix.h's), after target_flags
     posix_flags: List[str]
     # where the host's libraries' headers are (SDL3), or ""
@@ -170,7 +175,9 @@ class Lp64Host:
     # the platform units' extra flags, ahead of halo_linux_prefix.h (the
     # host's own force-included headers: port/unix)
     platform_flags: List[str] = field(default_factory=list)
-    # more platform units with the Xbox's ABI, rewritten and built as
+    # flags for engine-owned C units only, separate from Halo's platform adapters
+    engine_flags: list[str] = field(default_factory=list)
+    # more platform units with the Xbox's ABI, built as
     # port/linux/src's (the dedicated server's: tools/server_build.py)
     platform_sources: List[Path] = field(default_factory=list)
     # the movies' FFmpeg (linux_build.ffmpeg_build): its define and headers, for
@@ -220,68 +227,31 @@ def lp64_configure_inputs() -> List[Path]:
             *modules_configure_inputs()]
 
 
-def rewritten_inputs(extra_roots: Sequence[Path] = ()) -> List[Path]:
-    """Every file compiled or included with the Xbox's ABI: the rewrite's
-    inputs. Headers come along whole, so that includes relative to the
-    including file find the rewritten copies."""
-    roots = [Path("source"), LINUX_PORT_DIR / "game", LINUX_PORT_DIR / "src", LINUX_PORT_DIR / "include",
-             Path("port/include"), KCP_DIR, TOML_DIR, HOST_DIR, *extra_roots]
-    # (Project Ark's units, port/linux/game/ark, are 32-bit code only: no
-    # 64-bit build compiles or includes them; nor the units the manifest
-    # gives the host's ABI, host-abi, as posix_*.c)
-    ark = LINUX_PORT_DIR / "game" / "ark"
-    modules = manifest()
-    files = []
-    for root in roots:
-        for path in sorted(root.rglob("*")):
-            if not path.is_file() or path.suffix.lower() not in (".c", ".h", ".inl", ".inc") or ark in path.parents:
-                continue
-            entry = modules.entry(path)
-            if entry is not None and ("host-abi" in entry.tags or entry.set == "ark"):
-                continue
-            files.append(path)
-    return files
-
-
 class Lp64Build:
-    """One 64-bit build's shared rules: the rewritten sources, the MSVC
-    semantics headers and the compile rule (``{name}_cc``)."""
+    """One 64-bit build's MSVC semantics headers and compile rule."""
 
-    def __init__(self, n: Writer, sln: Any, name: str, cc: str, extra_roots: Sequence[Path] = ()) -> None:
+    def __init__(self, n: Writer, sln: Any, name: str, cc: str) -> None:
         self.n = n
         self.sln = sln
         self.name = name
         self.build_dir: Path = sln.build_dir / name
-        self.lp64_dir = self.build_dir / "lp64"
         self.semantics_header = self.build_dir / "halo_msvc_semantics.h"
         self.platform_semantics_header = self.build_dir / "platform_msvc_semantics.h"
         label = name.upper()
 
         n.variable(f"{name}_cc", cc)
         n.rule(
-            name=f"{name}_lp64",
-            command="$python tools/lp64_rewrite.py --output $out $in",
-            description=f"{label} LP64 $in",
-            restat=True,
-        )
-        rewritten = []
-        for source in rewritten_inputs(extra_roots):
-            n.build(outputs=self.lp64(source), rule=f"{name}_lp64", inputs=source,
-                    implicit=[Path("tools/lp64_rewrite.py")])
-            rewritten.append(self.lp64(source))
-        n.build(outputs=self.build_dir / "lp64.stamp", rule="phony", inputs=rewritten)
-
-        n.rule(
             name=f"{name}_msvc_semantics",
             command="$python tools/linux_msvc_semantics.py --output $out $scan",
             description=f"{label} MSVC SEMANTICS $out",
             restat=True,
         )
-        game_headers = sorted(p for p in Path("source").rglob("*") if p.suffix in (".c", ".h"))
+        game_headers = halo_semantics_inputs(roots=LEGACY_ROOTS)
+        scan = halo_semantics_scan("--tags", "--inlines", roots=LEGACY_ROOTS)
         # (the scan reads the original sources: tags and inline names, not types)
         n.build(outputs=self.semantics_header, rule=f"{name}_msvc_semantics",
                 implicit=[Path("tools/linux_msvc_semantics.py"), *game_headers, *sorted(XDK_INCLUDE.glob("*.h"))],
-                variables={"scan": f"--all-inlines --tags source --inlines source --inlines {XDK_INCLUDE}"})
+                variables={"scan": f"--all-inlines {scan} --inlines {XDK_INCLUDE}"})
         n.build(outputs=self.platform_semantics_header, rule=f"{name}_msvc_semantics",
                 implicit=[Path("tools/linux_msvc_semantics.py"), *sorted(XDK_INCLUDE.glob("*.h"))],
                 variables={"scan": f"--inlines {XDK_INCLUDE}"})
@@ -294,19 +264,9 @@ class Lp64Build:
             deps="gcc",
         )
 
-    def lp64(self, path: Path) -> Path:
-        """the rewritten copy of path (one outside the game's tree, a server
-        module's, under _outside: never beside or over the original)"""
-        path = Path(path)
-        if path.is_absolute() or (path.parts and path.parts[0] == ".."):
-            parts = [part for part in path.parts if part != path.anchor]
-            return self.lp64_dir / "_outside" / Path(*["_up" if part == ".." else part for part in parts])
-        return self.lp64_dir / path
-
     def units(self, host: Lp64Host, generated_sources: List[Path]) -> List[Lp64Unit]:
         """every unit of the game for host, in link order"""
         sln = self.sln
-        lp64 = self.lp64
         linux_config = load_json(LINUX_PORT_CONFIG)
         excluded = host.excluded
         release = ["-DHALO_RELEASE"] if getattr(sln, "port_release", False) else []
@@ -317,9 +277,9 @@ class Lp64Build:
         abi = " ".join([*host.target_flags, *LP64_ABI_FLAGS, *release, *game_browser_defines(sln),
                         *compressed_maps, *lua, *(["-DHALO_JOLT"] if host.jolt else []),
                         *(HALO2_DEFINES if host.halo2 else [])])
-        prefix_header = lp64(LINUX_PORT_DIR / "include" / "halo_linux_prefix.h")
-        port_include = lp64(LINUX_PORT_DIR / "include")
-        xdk = _quote(lp64(XDK_INCLUDE))
+        prefix_header = LINUX_PORT_DIR / "include" / "halo_linux_prefix.h"
+        port_include = LINUX_PORT_DIR / "include"
+        xdk = _quote(XDK_INCLUDE)
         units: List[Lp64Unit] = []
 
         def add(source: Path, cflags: str, native: bool = False) -> None:
@@ -327,31 +287,36 @@ class Lp64Build:
 
         game = linux_config["game"]
         defines = " ".join(f"-D{d}" for d in game.get("defines", []))
-        # (the rewritten copies first; then the originals, for what is not
-        # rewritten, such as port/third_party/stb's)
-        includes = " ".join([f"-I{_quote(lp64(Path(d)))}" for d in game.get("include_dirs", [])] +
-                            [f"-idirafter {_quote(Path(d))}" for d in game.get("include_dirs", [])])
+        includes = " ".join(f"-I{_quote(Path(d))}" for d in game.get("include_dirs", []))
         game_cflags = " ".join([
             abi, " ".join(host.game_flags),
             f"-include {_quote(prefix_header)}", f"-include {_quote(self.semantics_header)}",
             defines, " ".join(feature_defines(sln)), f"-I{_quote(port_include)}",
             # the headers of the port's own game units (port/linux/game), for
             # the game sources that call them
-            f"-iquote {_quote(lp64(Path(linux_config['game_sources'])))}",
-            *([f"-iquote {_quote(lp64(HALO2_DIR))}"] if host.halo2 else []),
-            includes, f"-idirafter {xdk}",
+            f"-iquote {_quote(Path(linux_config['game_sources']))}",
+            *([f"-iquote {_quote(HALO2_DIR)}"] if host.halo2 else []),
+            # Relative engine includes in the port adapters need a non-system
+            # fallback: -idirafter would omit those headers from -MMD depfiles.
+            includes, f"-I{LINUX_PORT_DIR / 'game'}", f"-idirafter {xdk}",
         ])
+        # Preserve Halo's object/link order without injecting Xbox headers,
+        # short wchar_t, MSVC inline aliases or the game's file I/O macros.
+        engine_cflags = " ".join([*host.target_flags, *host.engine_flags, "-std=c11", OPTIMISATION, "-g",
+                                  "-ffp-contract=off", "-fwrapv", "-fno-strict-aliasing", f"-I{ENGINE_ROOT}"])
         for source in game_sources(linux_config, sln):
+            if source.as_posix() in excluded:
+                continue
+            if source.is_relative_to(ENGINE_ROOT):
+                add(source, engine_cflags, native=True)
+            else:
+                add(source, game_cflags)
+        # the port's own units that see the game as its sources do (port/linux/game)
+        for source in halo_port_game_sources(linux_config["game_sources"]):
             if source.as_posix() not in excluded:
-                add(lp64(source), game_cflags)
-        # the port's own units that see the game as its sources do (the
-        # manifest's port-game set)
-        modules = manifest()
-        for source in modules.units("port-game"):
-            if source.as_posix() not in excluded:
-                add(lp64(source), game_cflags)
+                add(source, game_cflags)
         for source in host.game_unit_sources:
-            add(lp64(source), " ".join([game_cflags, *host.game_unit_flags]))
+            add(source, " ".join([game_cflags, *host.game_unit_flags]))
         # Halo 2 mode's units (port/linux/game/halo2), as port/linux/game's
         if host.halo2:
             for source in halo2_sources():
@@ -359,22 +324,22 @@ class Lp64Build:
                 # ../../../third_party, which the rewritten copy has none of;
                 # FFmpeg's define and headers: Halo 3's sounds are XMA2, decoded
                 # by the movies' FFmpeg, h3_sound.c)
-                add(lp64(source), f"{game_cflags} -DHALO2_UNIT {' '.join(HALO2_WMA_FLAGS)} "
-                    f"-iquote {_quote(HALO2_DIR)} -include {_quote(lp64(HALO2_PORT_HEADER))} "
+                add(source, f"{game_cflags} -DHALO2_UNIT {' '.join(HALO2_WMA_FLAGS)} "
+                    f"-iquote {_quote(HALO2_DIR)} -include {_quote(HALO2_PORT_HEADER)} "
                     + " ".join(host.ffmpeg_cflags))
             add(WMA_DIR / "wma_decoder.c", " ".join([*host.target_flags, "-std=gnu11", "-O2", "-w"]), native=True)
         # the dedicated server's director, with the game browser (port/linux/host)
         if getattr(sln, "game_browser", False):
             for source in director_sources():
-                add(lp64(source), game_cflags)
+                add(source, game_cflags)
 
         platform_dir = Path(linux_config["platform_sources"])
         platform_cflags = " ".join([
             abi, " ".join(LP64_PLATFORM_FLAGS), *([" ".join(host.platform_flags)] if host.platform_flags else []),
             f"-include {_quote(prefix_header)}", f"-include {_quote(self.platform_semantics_header)}",
             " ".join(feature_defines(sln)),
-            f"-I{_quote(lp64(platform_dir))}", f"-I{_quote(port_include)}",
-            f"-I{_quote(lp64(TOML_DIR))}", f"-I{_quote(lp64(KCP_DIR))}",
+            f"-I{_quote(platform_dir)}", f"-I{_quote(port_include)}",
+            f"-I{_quote(TOML_DIR)}", f"-I{_quote(KCP_DIR)}",
             # (the menus' XML parser's own headers, not rewritten: Expat is
             # built with the host's ABI, below)
             f"-I{EXPAT_DIR}",
@@ -388,7 +353,8 @@ class Lp64Build:
             f"-I{ZSTD_DIR / 'lib'}",
             # (and Opus's: voice.c's codec)
             f"-I{OPUS_DIR / 'include'}",
-            f"-I{_quote(lp64(Path('source')))} -I{_quote(lp64(Path('source/cseries')))}",
+            f"-I{_quote(Path('source'))} -I{_quote(Path('source/cseries'))}",
+            # The original directory also anchors relative engine and stb includes.
             host.host_include, f"-idirafter {xdk}",
         ])
         posix_cflags = " ".join([*host.target_flags, *host.posix_flags, f"-I{platform_dir}", host.host_include,
@@ -396,8 +362,9 @@ class Lp64Build:
         mbedtls_include = f"-I{MBEDTLS_DIR / 'include'}"
         # (the platform layer: the manifest's platform set, each unit as its
         # tags say; host-abi, the host's own ABI, as posix_*.c)
+        modules = manifest()
         for source in modules.units("platform"):
-            if str(source) in excluded:
+            if str(source) in excluded or not source.is_file():
                 continue
             if modules.has(source, "tls"):
                 add(source, f"{posix_cflags} {mbedtls_include}", native=True)
@@ -410,19 +377,15 @@ class Lp64Build:
             elif modules.has(source, "host-abi"):
                 add(source, posix_cflags, native=True)
             elif modules.has(source, "version"):
-                add(lp64(source), f"{platform_cflags} {updater_defines(getattr(sln, 'port_release', False))}")
+                add(source, f"{platform_cflags} {updater_defines(getattr(sln, 'port_release', False))}")
             elif modules.has(source, "movies") or modules.has(source, "vaapi"):
-                add(lp64(source), " ".join([platform_cflags, *host.ffmpeg_cflags]))
-            elif modules.has(source, "stb-beside"):
-                # (they include stb by a path from their own folder: the
-                # copy's folder has no third_party beside it, the original's has)
-                add(lp64(source), f"{platform_cflags} -idirafter {LINUX_PORT_DIR / 'src'}")
+                add(source, " ".join([platform_cflags, *host.ffmpeg_cflags]))
             else:
-                add(lp64(source), platform_cflags)
+                add(source, platform_cflags)
         # (the dedicated server's own platform units, with the version's
         # defines as updater.c: tools/server_build.py)
         for source in host.platform_sources:
-            add(lp64(source), f"{platform_cflags} {updater_defines(getattr(sln, 'port_release', False))}")
+            add(source, f"{platform_cflags} {updater_defines(getattr(sln, 'port_release', False))}")
         # the high-res HUD's textures (port/assets/hud; port/linux/src/hud_hires.c),
         # with the platform units' flags: its table is hud_hires.h's, from the
         # 64-bit tree
@@ -495,8 +458,8 @@ class Lp64Build:
             for source in jolt_sources(host.halo2):
                 add(source, jolt_cflags(host.target_flags, host.halo2), native=True)
         third_party = " ".join([abi, "-std=gnu11", "-w"])
-        add(lp64(TOML_DIR / "tomlc17.c"), third_party)
-        add(lp64(KCP_DIR / "ikcp.c"), third_party)
+        add(TOML_DIR / "tomlc17.c", third_party)
+        add(KCP_DIR / "ikcp.c", third_party)
         for source in musl_math_sources():
             add(source, " ".join([abi, "-std=gnu11", "-w", f"-I{MUSL_MATH_DIR}/include",
                                   f"-include {MUSL_MATH_DIR}/include/libm.h"]))
@@ -510,13 +473,12 @@ class Lp64Build:
         objects = []
         extra = " ".join(extra_cflags)
         for unit in self.units(host, generated_sources):
-            # (a rewritten copy's object sits where the original's would)
-            relative = unit.source.relative_to(self.lp64_dir) if self.lp64_dir in unit.source.parents else unit.source
-            obj = obj_dir / relative.with_suffix(".o")
+            obj = obj_dir / unit.source.with_suffix(".o")
             objects.append(obj)
+            native_engine = unit.source.is_relative_to(ENGINE_ROOT)
+            semantics = [] if native_engine else [self.semantics_header, self.platform_semantics_header]
             self.n.build(outputs=obj, rule=f"{self.name}_cc", inputs=unit.source,
-                         implicit=[self.semantics_header, self.platform_semantics_header, *implicit_inputs],
-                         order_only=[self.build_dir / "lp64.stamp"],
+                         implicit=[*semantics, *implicit_inputs],
                          variables={"cflags": unit.cflags if unit.native or not extra
                                     else f"{unit.cflags} {extra}"})
         return objects

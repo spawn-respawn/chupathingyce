@@ -41,42 +41,42 @@ boolean territories_active(
 /* (game_engine_render_nav_points) a territory's nav point colour (0xRRGGBB)
 for the player (FALSE: the nav point's own) */
 boolean territories_goal_color(
-	long player_index,
-	long goal_index,
-	unsigned long *rgb);
+	int32_t player_index,
+	int32_t goal_index,
+	uint32_t *rgb);
 /* (game_engine_port_player_goals) where a bot goes: the territories its side
 does not hold; how many */
-long territories_bot_goals(
-	long player_index,
+int32_t territories_bot_goals(
+	int32_t player_index,
 	real_point3d *positions,
-	long maximum);
+	int32_t maximum);
 /* the distributed netcode: the game type's state, in King's place */
-long territories_network_state_size(
+int32_t territories_network_state_size(
 	void);
-long territories_write_network_state(
+int32_t territories_write_network_state(
 	byte *buffer,
-	long size);
+	int32_t size);
 boolean territories_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first);
 
 /* (h2_hud.c) the territories in play for the HUD's bars: each one's
 holder, the contender of a neutral one, its bar's fraction; the player's
 own capture progress (his charge): the count, 0 if not a Territories game */
-long h2_territories_hud(
-	long player_index,
-	long *holders,
-	long *contenders,
+int32_t h2_territories_hud(
+	int32_t player_index,
+	int32_t *holders,
+	int32_t *contenders,
 	real *fractions,
-	long maximum,
+	int32_t maximum,
 	real *charge);
 
 /* (h2_rules.c, a player's spawn) the middles of the territories the
 player's side holds; how many */
-long h2_territories_held(
-	long player_index,
+int32_t h2_territories_held(
+	int32_t player_index,
 	real_point3d *centers,
-	long maximum);
+	int32_t maximum);
 
 #endif

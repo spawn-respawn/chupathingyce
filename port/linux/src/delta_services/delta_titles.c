@@ -34,7 +34,7 @@ const struct delta_title *delta_title(int title)
 	return title >= 0 && title < DELTA_TITLE_ROWS ? &rows[title] : NULL;
 }
 
-const struct delta_title *delta_title_by_console_id(unsigned long console_title_id)
+const struct delta_title *delta_title_by_console_id(uint32_t console_title_id)
 {
 	int title;
 

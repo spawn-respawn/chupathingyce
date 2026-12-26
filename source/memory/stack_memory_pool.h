@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __STACK_MEMORY_POOL_H
 #define __STACK_MEMORY_POOL_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -22,23 +23,23 @@ void stack_memory_pool_reset(
 	struct stack_memory_pool *pool);
 void *pool_new_pointer(
 	struct stack_memory_pool *pool,
-	long allocation_size,
+	int32_t allocation_size,
 	char const *file,
-	unsigned long line);
+	uint32_t line);
 void dispose_pointer(
 	struct stack_memory_pool *pool,
 	void *pointer);
 void *pool_resize_pointer(
 	struct stack_memory_pool *pool,
 	void *pointer,
-	long allocation_size,
+	int32_t allocation_size,
 	char const *file,
-	unsigned long line);
+	uint32_t line);
 /* port: the most the pool has held at once, its bytes and its blocks */
 void stack_memory_pool_usage(
 	struct stack_memory_pool *pool,
-	long *maximum_bytes_used,
-	unsigned long *maximum_blocks_used);
+	int32_t *maximum_bytes_used,
+	uint32_t *maximum_blocks_used);
 
 /* ---------- globals */
 

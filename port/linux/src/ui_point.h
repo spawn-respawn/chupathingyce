@@ -14,6 +14,7 @@ No SDL or game types, so that the build machine can build it alone.
 
 #ifndef UI_POINT_H
 #define UI_POINT_H
+#include <stdint.h>
 
 struct ui_point_view
 {
@@ -25,7 +26,7 @@ struct ui_point_view
 	int target_width, target_height;
 	int gl_width, gl_height;
 	/* the game's screen width: 640, or more for a wide screen */
-	long screen_width;
+	int32_t screen_width;
 	/* the part of the window's pixels the picture is shown in, from the
 	top left (platform_video_present_area); a width or height of 0 is the
 	whole window */

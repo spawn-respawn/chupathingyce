@@ -65,7 +65,7 @@ struct ai_budget_actor
 };
 
 static struct ai_budget_actor budget_actors[HALO_PORT_MAXIMUM_ACTORS];
-static long budget_cursor = NONE;
+static int32_t budget_cursor = NONE;
 /* (the second slot's g_4f55d0+0xc/+0xe/+0x10) */
 static short budget_slot_last_highest, budget_slot_current_highest;
 static boolean budget_slot_given_this_tick;
@@ -73,8 +73,8 @@ static boolean budget_slot_given_this_tick;
 boolean h2_ai_budget_active(
 	void)
 {
-	extern volatile unsigned long halo_settings_generation;
-	static unsigned long settings_seen;
+	extern volatile uint32_t halo_settings_generation;
+	static uint32_t settings_seen;
 	static int enabled = -1;
 
 	if (enabled < 0 || settings_seen != halo_settings_generation)
@@ -97,9 +97,9 @@ void h2_ai_budget_reset(
 }
 
 static struct ai_budget_actor *budget_actor_get(
-	long actor_index)
+	int32_t actor_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 	short identifier = DATUM_INDEX_TO_IDENTIFIER(actor_index);
 	struct ai_budget_actor *entry;
 
@@ -114,8 +114,8 @@ static struct ai_budget_actor *budget_actor_get(
 	return entry;
 }
 
-static long budget_indices[HALO_PORT_MAXIMUM_ACTORS];
-static long budget_count;
+static int32_t budget_indices[HALO_PORT_MAXIMUM_ACTORS];
+static int32_t budget_count;
 
 void h2_ai_budget_tick_begin(
 	void)
@@ -128,7 +128,7 @@ void h2_ai_budget_tick_begin(
 }
 
 void h2_ai_budget_tick_note_actor(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct ai_budget_actor *entry = budget_actor_get(actor_index);
 
@@ -143,7 +143,7 @@ void h2_ai_budget_tick_note_actor(
 void h2_ai_budget_tick_assign(
 	void)
 {
-	long count = budget_count, i, start = 0, remaining;
+	int32_t count = budget_count, i, start = 0, remaining;
 
 	if (count == 0)
 		return;
@@ -154,7 +154,7 @@ void h2_ai_budget_tick_assign(
 	again - 05a ledge Grunts' player props frozen 30 s) */
 	for (i = 1; i < count; i++)
 	{
-		long key = budget_indices[i], j = i - 1;
+		int32_t key = budget_indices[i], j = i - 1;
 
 		while (j >= 0 && DATUM_INDEX_TO_ABSOLUTE_INDEX(budget_indices[j]) > DATUM_INDEX_TO_ABSOLUTE_INDEX(key))
 		{
@@ -190,7 +190,7 @@ void h2_ai_budget_tick_assign(
 }
 
 boolean h2_ai_budget_perception_slice(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct ai_budget_actor *entry = budget_actor_get(actor_index);
 
@@ -198,7 +198,7 @@ boolean h2_ai_budget_perception_slice(
 }
 
 boolean h2_ai_budget_prop_slot(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct ai_budget_actor *entry = budget_actor_get(actor_index);
 	boolean result = FALSE;
@@ -226,7 +226,7 @@ boolean h2_ai_budget_prop_slot(
 }
 
 boolean h2_ai_budget_prop_slot_given(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct ai_budget_actor *entry = budget_actor_get(actor_index);
 

@@ -52,13 +52,13 @@ enum
 /* ---------- globals */
 
 /* the open map's kinds (map_kind.c); read through map_kind_is */
-extern unsigned long map_kind_flags;
+extern uint32_t map_kind_flags;
 
 /* ---------- prototypes */
 
 /* whether the open map is any of kinds */
 static __inline__ boolean map_kind_is(
-	unsigned long kinds)
+	uint32_t kinds)
 {
 	return (map_kind_flags & kinds) != 0;
 }
@@ -69,7 +69,7 @@ What its own tools put in it is read only for a Halo PC cache whose header
 was verified (halo_pc_verified) */
 void map_kind_open(
 	void const *cache_header,
-	long version,
+	int32_t version,
 	char const *map_name,
 	boolean halo_pc_verified);
 
@@ -108,7 +108,7 @@ enum
 struct map_kind_mode
 {
 	/* its kind (MAP_KIND_SPV3, MAP_KIND_STUBBS, MAP_KIND_OPENSAUCE) */
-	unsigned long kind;
+	uint32_t kind;
 	/* whether the mode is on (its kind then given to every map) */
 	boolean (*active)(void);
 	/* whether a verified Halo PC cache's header is of its kind */
@@ -116,13 +116,13 @@ struct map_kind_mode
 
 	/* a Custom Edition map's file, <file>.yelo (or .map), into path: looked
 	for before Custom Edition's own places (first) and after them (last) */
-	boolean (*map_path_first)(char const *file, char *path, long size);
-	boolean (*map_path_last)(char const *file, char *path, long size);
+	boolean (*map_path_first)(char const *file, char *path, int32_t size);
+	boolean (*map_path_last)(char const *file, char *path, int32_t size);
 	/* a folder ("maps_os") whose Custom Edition campaigns, <file>.yelo or
 	<file>.map, are in the campaign's lists too, found by map_path_last */
 	char const *campaign_folder;
 	/* a resource map (bitmaps, sounds, loc) of its own into path */
-	boolean (*resource_path)(char const *name, char *path, long size);
+	boolean (*resource_path)(char const *name, char *path, int32_t size);
 	/* whether a cache's header (its first 0x78 bytes) is for local play
 	only: never in the lists games are hosted from */
 	boolean (*header_local_only)(void const *cache_header);
@@ -133,9 +133,9 @@ struct map_kind_mode
 	char const *own_campaign_pack;
 
 	/* whether tag data is in a block of its own (tag_validate.c) */
-	boolean (*owns_data)(void const *address, long size);
+	boolean (*owns_data)(void const *address, int32_t size);
 	/* the Custom Edition tag cache's size, from the size so far */
-	unsigned long (*tag_cache_size)(unsigned long size);
+	uint32_t (*tag_cache_size)(uint32_t size);
 
 	/* a Custom Edition map's checks (ce_map_checks.c): they start; whether
 	what its OpenSauce header asks for (flags; the header's bytes from its
@@ -143,7 +143,7 @@ struct map_kind_mode
 	(_map_kind_online_*); they end, passed or not; and what came of them
 	(refusal NULL when it passed) */
 	void (*check_started)(char const *map_name);
-	boolean (*header_accepts)(char const *map_name, void const *header, unsigned long size, unsigned short flags);
+	boolean (*header_accepts)(char const *map_name, void const *header, uint32_t size, unsigned short flags);
 	short (*online_rule)(char const *map_name, unsigned short flags, boolean multiplayer);
 	void (*check_done)(boolean passed);
 	void (*checked)(char const *map_name, char const *refusal);
@@ -151,10 +151,10 @@ struct map_kind_mode
 	survey_tags_limit: whether a cache's header (0x800 bytes) wants its tags
 	read too, and the survey of the header and the tags (NULL when not
 	wanted) */
-	unsigned long survey_tags_limit;
+	uint32_t survey_tags_limit;
 	boolean (*survey_wanted)(void const *cache_header);
-	void (*survey)(char const *map_name, void const *cache_header, void const *tags, unsigned long tag_data_size,
-		unsigned long file_size);
+	void (*survey)(char const *map_name, void const *cache_header, void const *tags, uint32_t tag_data_size,
+		uint32_t file_size);
 
 	/* the resource maps' (ce_resources.c): the set whose resources must be
 	the stock files' own (NULL for none), and a resource missing from them */
@@ -168,21 +168,21 @@ void map_kind_mode_register(
 
 /* the modes registered, in order: NULL past the last */
 struct map_kind_mode const *map_kind_mode_get(
-	long index);
+	int32_t index);
 
 /* whether a mode of any of kinds is on */
 boolean map_kind_mode_on(
-	unsigned long kinds);
+	uint32_t kinds);
 
 /* whether tag data is in a mode's own block */
 boolean map_kind_owns_data(
 	void const *address,
-	long size);
+	int32_t size);
 
 /* the Custom Edition tag cache's size: custom_edition_size, or a mode's
 for the map being checked or loaded */
-unsigned long map_kind_tag_cache_size(
-	unsigned long custom_edition_size);
+uint32_t map_kind_tag_cache_size(
+	uint32_t custom_edition_size);
 
 /* a Custom Edition map's checks, through the modes' hooks (above).
 map_kind_header_accepted is FALSE when no mode meets what the header asks;
@@ -193,7 +193,7 @@ void map_kind_check_started(
 boolean map_kind_header_accepted(
 	char const *map_name,
 	void const *header,
-	unsigned long size,
+	uint32_t size,
 	unsigned short flags);
 short map_kind_online_rule(
 	char const *map_name,
@@ -204,7 +204,7 @@ void map_kind_check_done(
 void map_kind_checked(
 	char const *map_name,
 	char const *refusal);
-unsigned long map_kind_survey_limit(
+uint32_t map_kind_survey_limit(
 	void);
 boolean map_kind_survey_wanted(
 	void const *cache_header);
@@ -212,8 +212,8 @@ void map_kind_survey(
 	char const *map_name,
 	void const *cache_header,
 	void const *tags,
-	unsigned long tag_data_size,
-	unsigned long file_size);
+	uint32_t tag_data_size,
+	uint32_t file_size);
 
 /* the set whose resources must be the stock resource maps' own, NULL for
 none; and a resource the resource maps lack */

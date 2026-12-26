@@ -1,0 +1,132 @@
+namespace chupa.audio
+
+const IMA_STEP_MAX: i32 = 88
+const XBOX_BYTES_PER_CHANNEL: u64 = 36
+const XBOX_FRAMES_PER_BLOCK: u64 = 64
+
+const IMA_STEPS: [i32; 89] = [
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
+    50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
+    253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
+    1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
+    3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442,
+    11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794,
+    32767,
+]
+
+const IMA_CHANGES: [i32; 16] = [
+    -1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8,
+]
+
+@repr(C) @derive(Copy)
+pub struct ExpandResult { predictor: i32, index: i32, value: i32 }
+
+@repr(C) @derive(Copy)
+pub struct QuantizeResult { code: u32, predictor: i32, index: i32 }
+
+@export("chupa_blood_audio_ima_expand")
+pub fn ffi_ima_expand(code: u32, predictor: i32, index: i32) -> ExpandResult {
+    ima_expand(code, predictor, index)
+}
+
+pub fn ima_expand(code: u32, predictor: i32, index: i32) -> ExpandResult {
+    assert index >= 0 && index <= IMA_STEP_MAX
+    assert predictor >= -32768 && predictor <= 32767
+    let step = IMA_STEPS[index.to_u64()]
+    let mut_difference = step >> 3
+    let low = (code & 15).to_i32()
+    if (low & 1) != 0 { mut_difference += step >> 2 }
+    if (low & 2) != 0 { mut_difference += step >> 1 }
+    if (low & 4) != 0 { mut_difference += step }
+    if (low & 8) != 0 { mut_difference = -mut_difference }
+    let mut_predictor = predictor + mut_difference
+    let clipped = if mut_predictor > 32767 { 32767 }
+        else if mut_predictor < -32768 { -32768 } else { mut_predictor }
+    let mut_index = index + IMA_CHANGES[low.to_u64()]
+    let clamped_index = if mut_index < 0 { 0 }
+        else if mut_index > IMA_STEP_MAX { IMA_STEP_MAX } else { mut_index }
+    ExpandResult { predictor: clipped, index: clamped_index, value: clipped }
+}
+
+@export("chupa_blood_audio_ima_quantize")
+pub fn ffi_ima_quantize(sample: i16, predictor: i32, index: i32) -> QuantizeResult {
+    ima_quantize(sample, predictor, index)
+}
+
+pub fn ima_quantize(sample: i16, predictor: i32, index: i32) -> QuantizeResult {
+    assert index >= 0 && index <= IMA_STEP_MAX
+    assert predictor >= -32768 && predictor <= 32767
+    let mut_error = sample.to_i32() - predictor
+    let mut_divisor = IMA_STEPS[index.to_u64()]
+    let mut_code: u32 = if mut_error < 0 { 8 } else { 0 }
+    if mut_error < 0 { mut_error = -mut_error }
+    let bit: u32 = 4
+    while bit != 0 {
+        if mut_error >= mut_divisor {
+            mut_code |= bit
+            mut_error -= mut_divisor
+        }
+        mut_divisor >>= 1
+        bit >>= 1
+    }
+    let expanded = ima_expand(mut_code, predictor, index)
+    QuantizeResult { code: mut_code, predictor: expanded.predictor, index: expanded.index }
+}
+
+@export("chupa_blood_audio_xbox_adpcm_decode_block")
+pub fn ffi_xbox_adpcm_decode_block(source: [u8], channels: u32,
+                                   mut pcm: [i16]) -> bool {
+    xbox_adpcm_decode_block(source, channels, mut pcm)
+}
+
+pub fn xbox_adpcm_decode_block(source: [u8], channels: u32,
+                               mut pcm: [i16]) -> bool {
+    if channels < 1 || channels > 2 { return false }
+    if source.len() < channels.to_u64() * XBOX_BYTES_PER_CHANNEL ||
+        pcm.len() < channels.to_u64() * XBOX_FRAMES_PER_BLOCK {
+        return false
+    }
+    let channel: u64 = 0
+    while channel < channels.to_u64() {
+        let header = channel * 4
+        let mut_predictor = source[header].to_i32() | (source[header + 1].to_i32() << 8)
+        let mut_index = source[header + 2].to_i32()
+        let predictor = if mut_predictor > 32767 { mut_predictor - 65536 } else { mut_predictor }
+        let start_index = if mut_index > IMA_STEP_MAX { IMA_STEP_MAX } else { mut_index }
+        pcm[channel] = predictor.to_i16()
+        let mut_p = predictor
+        let mut_i = start_index
+        let nibble: u64 = 0
+        while nibble < XBOX_FRAMES_PER_BLOCK - 1 {
+            let offset = 4 * channels.to_u64() +
+                ((nibble / 8) * channels.to_u64() + channel) * 4 + (nibble % 8) / 2
+            let code = (source[offset].to_u32() >> ((nibble % 2) * 4).to_u32()) & 15
+            let expanded = ima_expand(code, mut_p, mut_i)
+            mut_p = expanded.predictor
+            mut_i = expanded.index
+            pcm[(nibble + 1) * channels.to_u64() + channel] = expanded.value.to_i16()
+            nibble += 1
+        }
+        channel += 1
+    }
+    true
+}
+
+test "ima expansion and quantization advance state" {
+    let first = ffi_ima_expand(0, 0, 0)
+    assert first.value == 0 && first.index == 0
+    let next = ffi_ima_expand(15, 0, 0)
+    assert next.value == -11 && next.index == 8
+    let q = ffi_ima_quantize(100, 0, 0)
+    assert q.code == 7 && q.predictor == 11 && q.index == 8
+}
+
+test "xbox block decodes mono and rejects short buffers" {
+    let block: [u8; 36] = [0; 36]
+    let pcm: [i16; 64] = [0; 64]
+    assert ffi_xbox_adpcm_decode_block(block, 1, mut pcm)
+    assert pcm[0] == 0
+    let short: [u8; 35] = [0; 35]
+    assert !ffi_xbox_adpcm_decode_block(short, 1, mut pcm)
+    assert !ffi_xbox_adpcm_decode_block(block, 3, mut pcm)
+}

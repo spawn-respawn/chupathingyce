@@ -113,10 +113,10 @@ int pthread_mutexattr_settype(pthread_mutexattr_t *attributes, int kind);
 #endif
 
 void platform_log(char const *format, ...);
-long h3_level_made_bsp(void);
+int32_t h3_level_made_bsp(void);
 boolean halo3_mode_active(void);
 unsigned long long vita_host_time_us(void);
-unsigned long audio_capture_frames(void);
+uint32_t audio_capture_frames(void);
 
 /* ---------- constants */
 
@@ -200,22 +200,22 @@ struct s1_class
 
 struct s1_permutation
 {
-	long resource;
-	unsigned long offset, size, frames;
+	int32_t resource;
+	uint32_t offset, size, frames;
 	int channels;
-	long rate;
+	int32_t rate;
 	float gain_db;
 	/* the decoded samples (16-bit, interleaved), once made */
 	short *pcm;
-	unsigned long pcm_frames;
+	uint32_t pcm_frames;
 	volatile int state;         /* 0 not asked, 1 asked, 2 made, 3 failed */
 	int users;
-	unsigned long used_at;
+	uint32_t used_at;
 };
 
 struct s1_sound
 {
-	long tag;
+	int32_t tag;
 	unsigned short flags;
 	unsigned char sound_class;
 	short range_count;
@@ -225,69 +225,69 @@ struct s1_sound
 	boolean own_distance[2], own_attack;
 	float skip;
 	int channels;
-	long rate;
-	long first_permutation[S1_RANGES], permutation_count[S1_RANGES];
+	int32_t rate;
+	int32_t first_permutation[S1_RANGES], permutation_count[S1_RANGES];
 	short bend[S1_RANGES][2];
 	short last;
 	float longest;              /* seconds */
-	long lod_far;               /* (the far layer: <name>_lod_far, NONE none) */
+	int32_t lod_far;               /* (the far layer: <name>_lod_far, NONE none) */
 	boolean read_ok;
 };
 
 struct s1_voice
 {
 	boolean used;
-	unsigned long id;
+	uint32_t id;
 	IDirectSoundStream *stream;
 	short role;
-	long sound;                 /* (s1 sound index) */
-	long permutation;
-	unsigned long cursor;       /* frames of the permutation submitted */
+	int32_t sound;                 /* (s1 sound index) */
+	int32_t permutation;
+	uint32_t cursor;       /* frames of the permutation submitted */
 	int channels;
-	long rate;
+	int32_t rate;
 	float pitch;                /* (a factor) */
 	float level_db;             /* its own level (sound, class, track...) */
 	float fade, fade_target, fade_rate;  /* (linear; a second's change) */
 	boolean three_d;
 	short bins;                 /* (2D: 0 front, 1 rear, 2 centre) */
-	long object;
+	int32_t object;
 	real_point3d point;
 	float distance[2], attack[2];
 	unsigned char sound_class;
-	long loop, track;           /* (a track's voice: its loop and track) */
+	int32_t loop, track;           /* (a track's voice: its loop and track) */
 	short part;
 	boolean waiting;            /* (its samples not made yet) */
 	boolean ending;             /* (no more to queue: freed once played) */
 	boolean stopping;
-	long started_tick;
-	unsigned long statuses[S1_PACKETS];
-	unsigned long sizes[S1_PACKETS];
+	int32_t started_tick;
+	uint32_t statuses[S1_PACKETS];
+	uint32_t sizes[S1_PACKETS];
 	int next_packet;
-	long lfe_of;                /* (an LFE voice: the voice it follows) */
-	long next_permutation;      /* (a track's: the one it goes on with, asked for; NONE none yet) */
+	int32_t lfe_of;                /* (an LFE voice: the voice it follows) */
+	int32_t next_permutation;      /* (a track's: the one it goes on with, asked for; NONE none yet) */
 	short next_part;
 	boolean has_lfe;
 };
 
 struct s1_track
 {
-	long sound[6];              /* by part (s1 sounds, NONE none) */
+	int32_t sound[6];              /* by part (s1 sounds, NONE none) */
 	float gain_db;
 	float fade_in, fade_out;
-	unsigned long flags;
+	uint32_t flags;
 	short effect;
-	long voice;                 /* (NONE none) */
+	int32_t voice;                 /* (NONE none) */
 	short part;
-	long pending_permutations;
-	long played;
+	int32_t pending_permutations;
+	int32_t played;
 };
 
 struct s1_detail
 {
-	long sound;
+	int32_t sound;
 	float period[2];
 	float gain_db;
-	unsigned long flags;
+	uint32_t flags;
 	float yaw[2], pitch[2], distance[2];
 	float next;                 /* seconds until it plays */
 };
@@ -295,64 +295,64 @@ struct s1_detail
 struct s1_loop
 {
 	boolean used;
-	long tag;
-	unsigned long flags;
+	int32_t tag;
+	uint32_t flags;
 	unsigned char sound_class;
 	float distance[2];
 	boolean three_d;
-	long object;
+	int32_t object;
 	real_point3d point;
 	float gain_db;              /* (the caller's: a placement's, the scripts') */
 	float fade, fade_target, fade_rate;
 	struct s1_track tracks[S1_TRACKS];
-	long track_count;
+	int32_t track_count;
 	struct s1_detail details[S1_DETAILS];
-	long detail_count;
+	int32_t detail_count;
 	boolean alternate;
 	boolean stopping;
 	short owner;                /* 0 scripts, 1 background, 2 scenery, 3 weapon, 4 radio, 5 an object's (h3_sound1_object_loop_start) */
-	long owner_index;
+	int32_t owner_index;
 };
 
 struct s1_scenery
 {
-	long loop_tag;
-	long sound_tag;
+	int32_t loop_tag;
+	int32_t sound_tag;
 	real_point3d point;
 	float distance[2];
-	long loop;                  /* (playing: its loop, NONE none) */
+	int32_t loop;                  /* (playing: its loop, NONE none) */
 };
 
 struct s1_weapon_sound
 {
 	unsigned char sound_class;
-	long tag;                   /* (lsnd or snd!) */
+	int32_t tag;                   /* (lsnd or snd!) */
 	boolean looping;
 	short source;               /* 0 a firing effect, 1 an empty effect, 2 other effects, 3 the animations */
 };
 
 struct s1_weapon
 {
-	long ce_definition;
+	int32_t ce_definition;
 	char name[48];
 	struct s1_weapon_sound sounds[S1_WEAPON_SOUNDS];
-	long count;
-	long charge_loop;           /* (playing: its loop, NONE none) */
-	long charge_object;
-	long charge_started;
+	int32_t count;
+	int32_t charge_loop;           /* (playing: its loop, NONE none) */
+	int32_t charge_object;
+	int32_t charge_started;
 	short shots_per_effect;     /* (its firing effect's shot count: a BR's burst plays it once) */
-	long rounds;
-	long fire_loop;             /* (a weapon whose fire is a looping sound - the SMG's: playing, NONE none) */
-	long fire_loop_object;
-	long last_round_tick;
+	int32_t rounds;
+	int32_t fire_loop;             /* (a weapon whose fire is a looping sound - the SMG's: playing, NONE none) */
+	int32_t fire_loop_object;
+	int32_t last_round_tick;
 	boolean preloaded;          /* (its sounds asked for: first seen near the listener or in a hand, or first used) */
 };
 
 struct s1_line
 {
-	long tag;                   /* snd! */
+	int32_t tag;                   /* snd! */
 	boolean radio;
-	long object;
+	int32_t object;
 	real_point3d point;
 	boolean has_point;
 	char name[48];
@@ -360,7 +360,7 @@ struct s1_line
 
 struct s1_job
 {
-	long permutation;
+	int32_t permutation;
 };
 
 static struct
@@ -381,46 +381,46 @@ static struct
 	volatile int quit;
 	pthread_cond_t work;
 	struct s1_job jobs[S1_JOBS];
-	long job_head, job_count;
+	int32_t job_head, job_count;
 	/* the gestalt */
-	unsigned long gestalt;
-	long codec_count, playback_count, scale_count, parameter_count, range_count, permutation_count, chunk_count;
-	unsigned long codecs, playbacks, scales, parameters, ranges, permutations_at, chunks;
+	uint32_t gestalt;
+	int32_t codec_count, playback_count, scale_count, parameter_count, range_count, permutation_count, chunk_count;
+	uint32_t codecs, playbacks, scales, parameters, ranges, permutations_at, chunks;
 	struct s1_permutation *permutations;
-	unsigned long decoded_bytes, decoded_limit, decoded_peak, trimmed;
-	unsigned long clock;
+	uint32_t decoded_bytes, decoded_limit, decoded_peak, trimmed;
+	uint32_t clock;
 	/* sounds read */
 	struct s1_sound *sounds;
-	long sound_count;
-	long *sound_of_tag;         /* (by the cache's tag index: s1 sound or NONE; -2 not a sound) */
-	long tag_count;
+	int32_t sound_count;
+	int32_t *sound_of_tag;         /* (by the cache's tag index: s1 sound or NONE; -2 not a sound) */
+	int32_t tag_count;
 	struct s1_class classes[S1_CLASSES];
 	struct s1_voice voices[S1_VOICES];
-	unsigned long next_id;
+	uint32_t next_id;
 	struct s1_loop loops[S1_LOOPS];
 	/* the bed */
-	unsigned long scenario;
-	long acoustics_count, cluster_data_count;
-	unsigned long acoustics, cluster_data;
-	long background_index;      /* (acoustics palette entry playing) */
-	long background_loop[2];    /* (its background sound, its inside sound) */
-	long first_background;
+	uint32_t scenario;
+	int32_t acoustics_count, cluster_data_count;
+	uint32_t acoustics, cluster_data;
+	int32_t background_index;      /* (acoustics palette entry playing) */
+	int32_t background_loop[2];    /* (its background sound, its inside sound) */
+	int32_t first_background;
 	/* sound scenery */
 	struct s1_scenery scenery[S1_SCENERY];
-	long scenery_count;
+	int32_t scenery_count;
 	float scenery_timer, weapons_timer;
 	/* weapons */
 	struct s1_weapon weapons[S1_WEAPONS];
-	long weapon_count, weapons_preloaded;
+	int32_t weapon_count, weapons_preloaded;
 	/* mission dialogue */
-	long dialogue_tag;
+	int32_t dialogue_tag;
 	struct s1_line line_queue[S1_LINES];
-	long line_count;
-	long line_voice;            /* (playing) */
+	int32_t line_count;
+	int32_t line_voice;            /* (playing) */
 	struct s1_line line_playing; /* (the line line_voice plays: kept with a checkpoint) */
-	long line_ended;            /* (the tick the last one ended) */
-	long radio_loop;
-	long radio_static_tag;
+	int32_t line_ended;            /* (the tick the last one ended) */
+	int32_t radio_loop;
+	int32_t radio_static_tag;
 	/* listener */
 	real_point3d listener;
 	real_vector3d listener_forward, listener_up;
@@ -428,22 +428,22 @@ static struct
 	boolean listener_known;
 	boolean surround;
 	int log;
-	unsigned long rng;
-	long ticks;
+	uint32_t rng;
+	int32_t ticks;
 	float seconds;
 	/* stats */
-	unsigned long started, made, failed, ce_silenced, ce_seen;
-	unsigned long frame_us_total, frame_count, frame_us_max;
+	uint32_t started, made, failed, ce_silenced, ce_seen;
+	uint32_t frame_us_total, frame_count, frame_us_max;
 	/* (the game thread's cost counted from before cache_lock is taken: a
 	frame = its update and every hook since the last one) */
-	unsigned long hook_us;                  /* (hooks since the last update) */
-	unsigned long wait_us_max, waits_over_1ms;
+	uint32_t hook_us;                  /* (hooks since the last update) */
+	uint32_t wait_us_max, waits_over_1ms;
 	unsigned long long wait_us_total;
-	unsigned long frame_over[5];            /* (frames over 1, 2, 4, 8, 16 ms) */
-	unsigned long first_frames_us_max;      /* (the worst of the level's first 300 frames) */
-	unsigned long worker_hold_us_max;       /* (the worker's longest hold of cache_lock, the shared reader only) */
+	uint32_t frame_over[5];            /* (frames over 1, 2, 4, 8, 16 ms) */
+	uint32_t first_frames_us_max;      /* (the worst of the level's first 300 frames) */
+	uint32_t worker_hold_us_max;       /* (the worker's longest hold of cache_lock, the shared reader only) */
 	char const *test;
-	long test_next;
+	int32_t test_next;
 } s1;
 
 /* (the update's parts' worst times: update_locked's S1_PART - and this
@@ -453,12 +453,12 @@ preloaded, 6 mission lines, 7 decoded samples let go; then two that sit
 inside the others: 8 voices freed or stopped (anywhere), 9 the log's
 writes) */
 enum { S1_PARTS = 10, S1_PARTS_DISJOINT = 8 };
-static unsigned long s1_part_max[S1_PARTS];
-static unsigned long s1_part_frame[S1_PARTS];
-static unsigned long s1_frees_frame, s1_trims_frame, s1_hitches_logged;
+static uint32_t s1_part_max[S1_PARTS];
+static uint32_t s1_part_frame[S1_PARTS];
+static uint32_t s1_frees_frame, s1_trims_frame, s1_hitches_logged;
 static int s1_free_depth;
 
-static void s1_part_add(int n, unsigned long us)
+static void s1_part_add(int n, uint32_t us)
 {
 	s1_part_frame[n] += us;
 	if (us > s1_part_max[n])
@@ -467,7 +467,7 @@ static void s1_part_add(int n, unsigned long us)
 
 /* (the log's own writes timed: part 9) */
 #define platform_log(...) do { unsigned long long log_t0 = vita_host_time_us(); platform_log(__VA_ARGS__); \
-	s1_part_add(9, (unsigned long)(vita_host_time_us() - log_t0)); } while (0)
+	s1_part_add(9, (uint32_t)(vita_host_time_us() - log_t0)); } while (0)
 
 /* the scripts' sound kept with the walker's checkpoint */
 enum
@@ -478,24 +478,24 @@ enum
 static struct
 {
 	boolean taken;
-	long tick;
+	int32_t tick;
 	struct
 	{
-		long tag;
+		int32_t tag;
 		boolean three_d;
-		long object;
+		int32_t object;
 		real_point3d point;
 		float gain_db;
 		boolean alternate;
 	} loops[S1_SAVED_LOOPS];
-	long loop_count;
+	int32_t loop_count;
 	float gain[S1_CLASSES], target[S1_CLASSES], step[S1_CLASSES];
 	/* (the mission lines asked for and not yet over: the one playing first,
 	then the queue - the walker's scripts are past those calls and never ask
 	again, so a revert plays them from here) */
 	struct s1_line lines[S1_LINES];
-	long line_count;
-	unsigned long taken_count, restored_count;
+	int32_t line_count;
+	uint32_t taken_count, restored_count;
 } s1_checkpoint;
 
 /* ---------- the routing of Custom Edition sounds with no Halo 3 source here
@@ -555,8 +555,8 @@ static struct
 
 /* (a Custom Edition sound's route, by its tag index: the s1 sound, NONE none,
 -2 not looked at yet) */
-static long *s1_route_of_ce;
-static long s1_route_ce_count;
+static int32_t *s1_route_of_ce;
+static int32_t s1_route_ce_count;
 
 static char const *const s1_class_names[S1_CLASSES] =
 {
@@ -571,12 +571,12 @@ static char const *const s1_class_names[S1_CLASSES] =
 	"cinematic_dialog", "scripted_cinematic_foley", "game_event", "ui", "test", "multilingual_test",
 };
 
-static long h3_sound1_script_call_locked(char const *name, struct h3_sound1_argument const *a, long count);
-static long footstep_route(char const *name);
+static int32_t h3_sound1_script_call_locked(char const *name, struct h3_sound1_argument const *a, int32_t count);
+static int32_t footstep_route(char const *name);
 
 /* ---------- private code: small things */
 
-static unsigned long s1_random(void)
+static uint32_t s1_random(void)
 {
 	/* (this file's own: the game's seeds are never drawn from, S-replays) */
 	s1.rng ^= s1.rng << 13;
@@ -595,22 +595,22 @@ static float db_to_gain(float db)
 	return powf(10.0f, db / 20.0f);
 }
 
-static unsigned long field32(unsigned long address)
+static uint32_t field32(uint32_t address)
 {
 	return h3_cache_read32(s1.cache, address);
 }
 
-static short field16(unsigned long address)
+static short field16(uint32_t address)
 {
 	return h3_cache_read16(s1.cache, address);
 }
 
-static float fieldf(unsigned long address)
+static float fieldf(uint32_t address)
 {
 	return h3_cache_readf(s1.cache, address);
 }
 
-static unsigned char field8(unsigned long address)
+static unsigned char field8(uint32_t address)
 {
 	unsigned char const *p = h3_cache_at(s1.cache, address, 1);
 
@@ -634,7 +634,7 @@ static boolean s1_test_switch(char const *name)
 
 static boolean gestalt_read(void)
 {
-	long tag = h3_cache_find_tag(s1.cache, 'ugh!', NULL);
+	int32_t tag = h3_cache_find_tag(s1.cache, 'ugh!', NULL);
 	struct h3_cache_tag t;
 
 	if (tag == NONE || !h3_cache_tag_get(s1.cache, tag, &t) || !t.address)
@@ -656,8 +656,8 @@ static boolean gestalt_read(void)
 
 static void classes_read(void)
 {
-	long tag = h3_cache_find_tag(s1.cache, 'sncl', NULL), count = 0, i;
-	unsigned long at = 0;
+	int32_t tag = h3_cache_find_tag(s1.cache, 'sncl', NULL), count = 0, i;
+	uint32_t at = 0;
 	struct h3_cache_tag t;
 
 	for (i = 0; i < S1_CLASSES; i++)
@@ -676,7 +676,7 @@ static void classes_read(void)
 	}
 	for (i = 0; i < count && i < S1_CLASSES; i++)
 	{
-		unsigned long o = at + 0x98 * (unsigned long)i;
+		uint32_t o = at + 0x98 * (uint32_t)i;
 		struct s1_class *c = &s1.classes[i];
 
 		c->reverb = fieldf(o + 0x10);
@@ -687,23 +687,23 @@ static void classes_read(void)
 		c->gain[0] = fieldf(o + 0x44);
 		c->gain[1] = fieldf(o + 0x48);
 		if (s1_log(2))
-			platform_log("h3 sound1: class %ld %s: distances %.1f..%.1f, attack %.1f..%.1f, gain %.1f..%.1f, reverb %.1f", i, c->name,
+			platform_log("h3 sound1: class %d %s: distances %.1f..%.1f, attack %.1f..%.1f, gain %.1f..%.1f, reverb %.1f", i, c->name,
 				c->distance[0], c->distance[1], c->attack[0], c->attack[1], c->gain[0], c->gain[1], c->reverb);
 	}
 }
 
-static long tag_index_of(unsigned long group, char const *name)
+static int32_t tag_index_of(uint32_t group, char const *name)
 {
 	return h3_cache_find_tag(s1.cache, group, name);
 }
 
 /* a sound tag read (the cache's tag index): its s1 index, NONE if it is not one */
-static long sound_get(long tag)
+static int32_t sound_get(int32_t tag)
 {
 	struct h3_cache_tag t;
 	struct s1_sound *s;
 	short playback, scale, codec, first_range;
-	long r, index;
+	int32_t r, index;
 	unsigned char const *codec_bytes;
 
 	if (tag < 0 || tag >= s1.tag_count)
@@ -732,7 +732,7 @@ static long sound_get(long tag)
 	if (s->range_count > S1_RANGES)
 		s->range_count = S1_RANGES;
 	if (codec < 0 || codec >= s1.codec_count || first_range < 0 || first_range + s->range_count > s1.range_count ||
-		!(codec_bytes = h3_cache_at(s1.cache, s1.codecs + 3 * (unsigned long)codec, 3)) || codec_bytes[2] != 7)
+		!(codec_bytes = h3_cache_at(s1.cache, s1.codecs + 3 * (uint32_t)codec, 3)) || codec_bytes[2] != 7)
 	{
 		return NONE;
 	}
@@ -747,8 +747,8 @@ static long sound_get(long tag)
 	s->attack[1] = s1.classes[s->sound_class].attack[1];
 	if (playback >= 0 && playback < s1.playback_count)
 	{
-		unsigned long o = s1.playbacks + 0x44 * (unsigned long)playback;
-		unsigned long ignore = field32(o);
+		uint32_t o = s1.playbacks + 0x44 * (uint32_t)playback;
+		uint32_t ignore = field32(o);
 
 		if (!(ignore & 4) && fieldf(o + 0xC) > 0.0f)
 			s->distance[0] = fieldf(o + 0xC), s->own_distance[0] = TRUE;
@@ -766,28 +766,28 @@ static long sound_get(long tag)
 	}
 	for (r = 0; r < s->range_count; r++)
 	{
-		unsigned long o = s1.ranges + 0xC * (unsigned long)(first_range + r);
-		unsigned long encoded = field32(o + 8);
+		uint32_t o = s1.ranges + 0xC * (uint32_t)(first_range + r);
+		uint32_t encoded = field32(o + 8);
 		short parameter = field16(o + 2);
-		long k;
+		int32_t k;
 
-		s->first_permutation[r] = (long)(encoded & 0xFFFFF);
-		s->permutation_count[r] = (long)((encoded >> 20) & 0x3F);
+		s->first_permutation[r] = (int32_t)(encoded & 0xFFFFF);
+		s->permutation_count[r] = (int32_t)((encoded >> 20) & 0x3F);
 		s->bend[r][0] = -32768;
 		s->bend[r][1] = 32767;
 		if (parameter >= 0 && parameter < s1.parameter_count)
 		{
-			s->bend[r][0] = field16(s1.parameters + 0xE * (unsigned long)parameter + 2);
-			s->bend[r][1] = field16(s1.parameters + 0xE * (unsigned long)parameter + 4);
+			s->bend[r][0] = field16(s1.parameters + 0xE * (uint32_t)parameter + 2);
+			s->bend[r][1] = field16(s1.parameters + 0xE * (uint32_t)parameter + 4);
 		}
 		if (s->first_permutation[r] + s->permutation_count[r] > s1.permutation_count)
 			s->permutation_count[r] = 0;
 		for (k = 0; k < s->permutation_count[r]; k++)
 		{
-			long p = s->first_permutation[r] + k;
+			int32_t p = s->first_permutation[r] + k;
 			struct s1_permutation *q = &s1.permutations[p];
-			unsigned long pa = s1.permutations_at + 0x14 * (unsigned long)p;
-			long first_chunk = (long)field32(pa + 8), chunk_count = field16(pa + 0xC), c;
+			uint32_t pa = s1.permutations_at + 0x14 * (uint32_t)p;
+			int32_t first_chunk = (int32_t)field32(pa + 8), chunk_count = field16(pa + 0xC), c;
 			signed char gain = (signed char)field8(pa + 0xE);
 
 			if (q->size)
@@ -796,14 +796,14 @@ static long sound_get(long tag)
 			q->gain_db = (float)gain;
 			q->channels = s->channels;
 			q->rate = s->rate;
-			q->resource = (long)(field32(t.address + 0x18) & 0xFFFF);
+			q->resource = (int32_t)(field32(t.address + 0x18) & 0xFFFF);
 			if (chunk_count < 1 || first_chunk < 0 || first_chunk + chunk_count > s1.chunk_count)
 				continue;
-			q->offset = field32(s1.chunks + 0x20 * (unsigned long)first_chunk);
-			q->size = field32(s1.chunks + 0x20 * (unsigned long)first_chunk + 4) & 0x3FFFFFFUL;
+			q->offset = field32(s1.chunks + 0x20 * (uint32_t)first_chunk);
+			q->size = field32(s1.chunks + 0x20 * (uint32_t)first_chunk + 4) & 0x3FFFFFFUL;
 			for (c = 1; c < chunk_count; c++)
 			{
-				unsigned long at = s1.chunks + 0x20 * (unsigned long)(first_chunk + c);
+				uint32_t at = s1.chunks + 0x20 * (uint32_t)(first_chunk + c);
 
 				if (field32(at) != q->offset + q->size)
 					break;
@@ -829,7 +829,7 @@ static long sound_get(long tag)
 	return index;
 }
 
-static long sound_named(char const *name)
+static int32_t sound_named(char const *name)
 {
 	char path[256];
 
@@ -840,9 +840,9 @@ static long sound_named(char const *name)
 /* whether a sound can play here: a permutation of it with samples on the
 disc that has not failed to decode (the engine's own sound is kept silent
 only for one that can) */
-static boolean sound_decodable(long sound)
+static boolean sound_decodable(int32_t sound)
 {
-	long r, k;
+	int32_t r, k;
 
 	if (sound == NONE)
 		return FALSE;
@@ -862,7 +862,7 @@ static boolean sound_decodable(long sound)
 /* ---------- private code: decoding (the worker thread) */
 
 #if defined(HALO_BINK_FFMPEG)
-static boolean permutation_decode(struct s1_permutation *q, short **out, unsigned long *out_frames)
+static boolean permutation_decode(struct s1_permutation *q, short **out, uint32_t *out_frames)
 {
 	struct h3_resource r;
 	unsigned char *stream = NULL;
@@ -870,9 +870,9 @@ static boolean permutation_decode(struct s1_permutation *q, short **out, unsigne
 	AVPacket *packet = NULL;
 	AVFrame *frame = NULL;
 	boolean ok = FALSE, have_resource = FALSE;
-	unsigned long at, capacity, frames = 0;
+	uint32_t at, capacity, frames = 0;
 	uint8_t extra[34];
-	unsigned long mask = q->channels == 2 ? 3 : 4;
+	uint32_t mask = q->channels == 2 ? 3 : 4;
 	const AVCodec *codec = avcodec_find_decoder(AV_CODEC_ID_XMA2);
 	short *pcm = NULL;
 
@@ -880,7 +880,7 @@ static boolean permutation_decode(struct s1_permutation *q, short **out, unsigne
 		return FALSE;
 	/* (a damaged map's frame count: no more than its stream could hold - 64
 	samples a byte -, and no buffer size that wraps) */
-	if (q->channels < 1 || q->frames > q->size * 64UL || q->frames > (64UL << 20) / (unsigned long)q->channels)
+	if (q->channels < 1 || q->frames > q->size * 64UL || q->frames > (64UL << 20) / (uint32_t)q->channels)
 		return FALSE;
 	/* (the worker's own reader: no lock - the game's thread reads through
 	the other; without one, the shared reader under cache_lock as before) */
@@ -914,8 +914,8 @@ static boolean permutation_decode(struct s1_permutation *q, short **out, unsigne
 			h3_resource_free(&r);
 		}
 		held = vita_host_time_us() - held;
-		if ((unsigned long)held > s1.worker_hold_us_max)
-			s1.worker_hold_us_max = (unsigned long)held;
+		if ((uint32_t)held > s1.worker_hold_us_max)
+			s1.worker_hold_us_max = (uint32_t)held;
 		pthread_mutex_unlock(&s1.cache_lock);
 	}
 	if (!have_resource || !stream)
@@ -944,7 +944,7 @@ static boolean permutation_decode(struct s1_permutation *q, short **out, unsigne
 	if (avcodec_open2(context, codec, NULL) < 0)
 		goto done;
 	capacity = q->frames + 4096;
-	if (!(pcm = malloc(capacity * (unsigned long)q->channels * sizeof(short))))
+	if (!(pcm = malloc(capacity * (uint32_t)q->channels * sizeof(short))))
 		goto done;
 	for (at = 0; at <= q->size; at += XMA_PACKET)
 	{
@@ -977,7 +977,7 @@ static boolean permutation_decode(struct s1_permutation *q, short **out, unsigne
 					float v = ((float const *)frame->extended_data[c < channels ? c : 0])[n];
 					int sample = (int)lrintf(v * 32767.0f);
 
-					pcm[frames * (unsigned long)q->channels + (unsigned long)c] =
+					pcm[frames * (uint32_t)q->channels + (uint32_t)c] =
 						(short)(sample > 32767 ? 32767 : sample < -32768 ? -32768 : sample);
 				}
 			}
@@ -1004,7 +1004,7 @@ done:
 	return ok;
 }
 #else
-static boolean permutation_decode(struct s1_permutation *q, short **out, unsigned long *out_frames)
+static boolean permutation_decode(struct s1_permutation *q, short **out, uint32_t *out_frames)
 {
 	(void)q;
 	*out = NULL;
@@ -1019,10 +1019,10 @@ static void *worker(void *unused)
 	pthread_mutex_lock(&s1.lock);
 	while (!s1.quit)
 	{
-		long p;
+		int32_t p;
 		struct s1_permutation *q;
 		short *pcm = NULL;
-		unsigned long frames = 0;
+		uint32_t frames = 0;
 		boolean ok;
 
 		if (!s1.job_count)
@@ -1042,13 +1042,13 @@ static void *worker(void *unused)
 			if (s1.log >= 3 && ok)
 			{
 				double sum = 0.0;
-				unsigned long n;
+				uint32_t n;
 
-				for (n = 0; n < frames * (unsigned long)q->channels; n++)
+				for (n = 0; n < frames * (uint32_t)q->channels; n++)
 					sum += (double)pcm[n] * (double)pcm[n];
-				platform_log("h3 sound1: permutation %ld decoded in %.1f ms (%lu frames, %d ch, %.1f dBFS RMS)", p,
+				platform_log("h3 sound1: permutation %d decoded in %.1f ms (%u frames, %d ch, %.1f dBFS RMS)", p,
 					(double)(vita_host_time_us() - at) / 1000.0, frames, q->channels,
-					sum > 0.0 ? 10.0 * log10(sum / (double)(frames * (unsigned long)q->channels) / (32768.0 * 32768.0)) : -180.0);
+					sum > 0.0 ? 10.0 * log10(sum / (double)(frames * (uint32_t)q->channels) / (32768.0 * 32768.0)) : -180.0);
 			}
 		}
 		pthread_mutex_lock(&s1.lock);
@@ -1056,7 +1056,7 @@ static void *worker(void *unused)
 		{
 			q->pcm = pcm;
 			q->pcm_frames = frames;
-			s1.decoded_bytes += frames * (unsigned long)q->channels * sizeof(short);
+			s1.decoded_bytes += frames * (uint32_t)q->channels * sizeof(short);
 			if (s1.decoded_bytes > s1.decoded_peak)
 				s1.decoded_peak = s1.decoded_bytes;
 			q->state = 2;
@@ -1078,7 +1078,7 @@ static void decoded_trim(void)
 {
 	while (s1.decoded_bytes > s1.decoded_limit)
 	{
-		long p, oldest = NONE;
+		int32_t p, oldest = NONE;
 
 		for (p = 0; p < s1.permutation_count; p++)
 		{
@@ -1092,7 +1092,7 @@ static void decoded_trim(void)
 		pthread_mutex_lock(&s1.lock);
 		s1.trimmed++;
 		s1_trims_frame++;
-		s1.decoded_bytes -= s1.permutations[oldest].pcm_frames * (unsigned long)s1.permutations[oldest].channels * sizeof(short);
+		s1.decoded_bytes -= s1.permutations[oldest].pcm_frames * (uint32_t)s1.permutations[oldest].channels * sizeof(short);
 		free(s1.permutations[oldest].pcm);
 		s1.permutations[oldest].pcm = NULL;
 		s1.permutations[oldest].state = 0;
@@ -1100,16 +1100,16 @@ static void decoded_trim(void)
 	}
 }
 
-static boolean permutation_ask(long p, boolean urgent);
+static boolean permutation_ask(int32_t p, boolean urgent);
 
 /* a permutation asked for (made on the worker thread, before those only
 preloaded): TRUE once its samples are there */
-static boolean permutation_ready(long p)
+static boolean permutation_ready(int32_t p)
 {
 	return permutation_ask(p, TRUE);
 }
 
-static boolean permutation_ask(long p, boolean urgent)
+static boolean permutation_ask(int32_t p, boolean urgent)
 {
 	struct s1_permutation *q;
 
@@ -1139,13 +1139,13 @@ static boolean permutation_ask(long p, boolean urgent)
 	}
 	else if (q->state == 1 && urgent)
 	{
-		long k;
+		int32_t k;
 
 		/* (already asked, behind others: moved to the front) */
 		pthread_mutex_lock(&s1.lock);
 		for (k = 1; k < s1.job_count; k++)
 		{
-			long slot = (s1.job_head + k) % S1_JOBS;
+			int32_t slot = (s1.job_head + k) % S1_JOBS;
 
 			if (s1.jobs[slot].permutation == p)
 			{
@@ -1160,9 +1160,9 @@ static boolean permutation_ask(long p, boolean urgent)
 }
 
 /* every permutation of a sound asked for ahead of its first play */
-static void sound_preload(long sound)
+static void sound_preload(int32_t sound)
 {
-	long r, k;
+	int32_t r, k;
 
 	if (sound == NONE)
 		return;
@@ -1175,10 +1175,10 @@ static void sound_preload(long sound)
 
 /* ---------- private code: voices */
 
-static long sound_pick_permutation(long sound, float pitch_cents)
+static int32_t sound_pick_permutation(int32_t sound, float pitch_cents)
 {
 	struct s1_sound *s = &s1.sounds[sound];
-	long r, range = 0, count, pick;
+	int32_t r, range = 0, count, pick;
 
 	for (r = 0; r < s->range_count; r++)
 	{
@@ -1191,15 +1191,15 @@ static long sound_pick_permutation(long sound, float pitch_cents)
 	count = s->permutation_count[range];
 	if (count < 1)
 		return NONE;
-	pick = (long)(s1_random() % (unsigned long)count);
+	pick = (int32_t)(s1_random() % (uint32_t)count);
 	/* (never the same take twice in a row) */
 	if (count > 1 && s->first_permutation[range] + pick == s->last)
-		pick = (pick + 1 + (long)(s1_random() % (unsigned long)(count - 1))) % count;
+		pick = (pick + 1 + (int32_t)(s1_random() % (uint32_t)(count - 1))) % count;
 	s->last = (short)(s->first_permutation[range] + pick);
 	return s->first_permutation[range] + pick;
 }
 
-static boolean object_alive(long object)
+static boolean object_alive(int32_t object)
 {
 	return object != NONE && object_try_and_get(object) != NULL;
 }
@@ -1305,7 +1305,7 @@ static void voice_apply(struct s1_voice *v)
 		}
 		voice_bins_level(v, lfe);
 		if (s1_log(2) && (s1.ticks % 15) == 0)
-			platform_log("h3 sound1: LFE voice %lu of %ld: %.4f (%ld mB) cursor %lu ending %d", v->id, v->lfe_of, lfe, (long)millibels(lfe), v->cursor,
+			platform_log("h3 sound1: LFE voice %u of %d: %.4f (%d mB) cursor %u ending %d", v->id, v->lfe_of, lfe, (int32_t)millibels(lfe), v->cursor,
 				(int)v->ending);
 		return;
 	}
@@ -1396,15 +1396,15 @@ static boolean voice_open(struct s1_voice *v)
 	}
 	voice_apply(v);
 	if (v->role == _role_lfe && s1_log(1))
-		platform_log("h3 sound1: LFE voice of %ld opened (%d ch)", v->lfe_of, v->channels);
+		platform_log("h3 sound1: LFE voice of %d opened (%d ch)", v->lfe_of, v->channels);
 	return TRUE;
 }
 
-static void voice_free_body(long index);
+static void voice_free_body(int32_t index);
 
 /* (a voice freed: timed, part 8 - its stream flushed and let go takes the
 mixer's lock) */
-static void voice_free(long index)
+static void voice_free(int32_t index)
 {
 	unsigned long long t0;
 
@@ -1419,11 +1419,11 @@ static void voice_free(long index)
 	t0 = vita_host_time_us();
 	voice_free_body(index);
 	s1_frees_frame++;
-	s1_part_add(8, (unsigned long)(vita_host_time_us() - t0));
+	s1_part_add(8, (uint32_t)(vita_host_time_us() - t0));
 	s1_free_depth--;
 }
 
-static void voice_free_body(long index)
+static void voice_free_body(int32_t index)
 {
 	struct s1_voice *v = &s1.voices[index];
 
@@ -1438,7 +1438,7 @@ static void voice_free_body(long index)
 		s1.permutations[v->permutation].users--;
 	if (v->has_lfe)
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < S1_VOICES; k++)
 		{
@@ -1460,9 +1460,9 @@ static void voice_free_body(long index)
 	v->lfe_of = NONE;
 }
 
-static long voice_new(void)
+static int32_t voice_new(void)
 {
-	long i, quietest = NONE;
+	int32_t i, quietest = NONE;
 
 	for (i = 0; i < S1_VOICES; i++)
 	{
@@ -1491,13 +1491,13 @@ static long voice_new(void)
 
 /* where a track's voice goes once its permutation is queued to its end: the
 next permutation to queue on it (the same format), NONE none (it ends) */
-static long track_next(struct s1_voice *v);
+static int32_t track_next(struct s1_voice *v);
 
 /* packets queued on a voice: up to S1_AHEAD_FRAMES ahead */
-static void voice_feed(long index)
+static void voice_feed(int32_t index)
 {
 	struct s1_voice *v = &s1.voices[index];
-	unsigned long pending = 0;
+	uint32_t pending = 0;
 	int k;
 
 	if (!v->stream || v->waiting)
@@ -1509,7 +1509,7 @@ static void voice_feed(long index)
 	}
 	/* (a track's next permutation chosen and asked for 2 s before its end, so it is made in time) */
 	if (v->role == _role_track && v->next_permutation == NONE && !v->ending &&
-		s1.permutations[v->permutation].pcm_frames < v->cursor + (unsigned long)(2 * v->rate))
+		s1.permutations[v->permutation].pcm_frames < v->cursor + (uint32_t)(2 * v->rate))
 	{
 		v->next_permutation = track_next(v);
 		if (v->next_permutation != NONE)
@@ -1518,7 +1518,7 @@ static void voice_feed(long index)
 	while (pending < (v->role == _role_track ? S1_TRACK_AHEAD_FRAMES : S1_AHEAD_FRAMES) && !v->ending)
 	{
 		struct s1_permutation *q = &s1.permutations[v->permutation];
-		unsigned long count;
+		uint32_t count;
 		XMEDIAPACKET packet;
 		int slot = v->next_packet;
 
@@ -1526,7 +1526,7 @@ static void voice_feed(long index)
 			break;
 		if (v->cursor >= q->pcm_frames)
 		{
-			long next;
+			int32_t next;
 
 			/* (the next chosen once, then waited for: track_next moves the track on) */
 			if (v->role == _role_track && v->next_permutation == NONE)
@@ -1557,8 +1557,8 @@ static void voice_feed(long index)
 		if (count > S1_PACKET_FRAMES)
 			count = S1_PACKET_FRAMES;
 		memset(&packet, 0, sizeof(packet));
-		packet.pvBuffer = q->pcm + v->cursor * (unsigned long)v->channels;
-		packet.dwMaxSize = count * 2 * (unsigned long)v->channels;
+		packet.pvBuffer = q->pcm + v->cursor * (uint32_t)v->channels;
+		packet.dwMaxSize = count * 2 * (uint32_t)v->channels;
 		packet.pdwStatus = &v->statuses[slot];
 		v->statuses[slot] = XMEDIAPACKET_STATUS_PENDING;
 		v->sizes[slot] = count;
@@ -1590,22 +1590,22 @@ static boolean voice_finished(struct s1_voice const *v)
 /* a voice started: the sound's permutation (by pitch), its level, its place */
 struct s1_play
 {
-	long sound;
+	int32_t sound;
 	float level_db;             /* (added: track, detail, line gains) */
 	float scale;                /* (0..1: the class gain's place between its bounds) */
 	float pitch_cents;
 	boolean three_d;
-	long object;
+	int32_t object;
 	real_point3d point;
 	short bins;
 	short role;
-	long loop, track;
+	int32_t loop, track;
 	short part;
 	float fade_in;              /* (seconds; 0 none) */
-	long permutation;           /* (NONE: picked here) */
+	int32_t permutation;           /* (NONE: picked here) */
 };
 
-static void play_defaults(struct s1_play *p, long sound)
+static void play_defaults(struct s1_play *p, int32_t sound)
 {
 	memset(p, 0, sizeof(*p));
 	p->sound = sound;
@@ -1630,11 +1630,11 @@ static boolean s1_class_gains(void)
 	return wanted > 0;
 }
 
-static long play(struct s1_play const *p)
+static int32_t play(struct s1_play const *p)
 {
 	struct s1_sound *s;
 	struct s1_class const *c;
-	long index, permutation;
+	int32_t index, permutation;
 	struct s1_voice *v;
 	float pitch;
 
@@ -1686,15 +1686,15 @@ static long play(struct s1_play const *p)
 	v->waiting = TRUE;
 	s1.started++;
 	if (s1_log(1))
-		platform_log("h3 sound1: %lu %s %s (%s) %.1f dB%s perm %ld %d ch %ld Hz at %.1f %.1f %.1f (object %lx, %.1f wu, distances %.1f..%.1f) tick %ld frame %lu",
+		platform_log("h3 sound1: %u %s %s (%s) %.1f dB%s perm %d %d ch %d Hz at %.1f %.1f %.1f (object %x, %.1f wu, distances %.1f..%.1f) tick %d frame %u",
 			v->id, p->role == _role_track ? "track" : p->role == _role_detail ? "detail" : p->role == _role_line ? "line" : "impulse",
 			h3_cache_tag_name(s1.cache, s->tag), c->name, v->level_db, v->three_d ? " 3D" : p->bins == 1 ? " 2D rear" : " 2D",
-			permutation, v->channels, v->rate, p->point.x, p->point.y, p->point.z, (unsigned long)p->object,
+			permutation, v->channels, v->rate, p->point.x, p->point.y, p->point.z, (uint32_t)p->object,
 			v->three_d ? distance_to_listener(&p->point) : 0.0f, v->distance[0], v->distance[1], s1.ticks, audio_capture_frames());
 	/* (explosions: the subwoofer's share) */
 	if (s->sound_class == 1 && v->three_d && s1.surround)
 	{
-		long l = voice_new();
+		int32_t l = voice_new();
 
 		if (l != NONE)
 		{
@@ -1715,7 +1715,7 @@ static long play(struct s1_play const *p)
 	return index;
 }
 
-static void voice_stop(long index, float fade_seconds)
+static void voice_stop(int32_t index, float fade_seconds)
 {
 	struct s1_voice *v;
 
@@ -1734,23 +1734,23 @@ static void voice_stop(long index, float fade_seconds)
 
 /* ---------- private code: looping sounds */
 
-static long loop_start(long tag, boolean three_d, long object, real_point3d const *point, float gain_db, short owner, long owner_index);
-static void loop_stop(long index, boolean immediately);
+static int32_t loop_start(int32_t tag, boolean three_d, int32_t object, real_point3d const *point, float gain_db, short owner, int32_t owner_index);
+static void loop_stop(int32_t index, boolean immediately);
 
-static long reference_sound(unsigned long address)
+static int32_t reference_sound(uint32_t address)
 {
-	long tag = h3_cache_reference(s1.cache, address);
+	int32_t tag = h3_cache_reference(s1.cache, address);
 
 	return tag == NONE ? NONE : sound_get(tag);
 }
 
 /* a track's next part's sound: in -> loop -> (alt) -> out */
-static void track_start_part(long loop, long track, short part, float fade_in)
+static void track_start_part(int32_t loop, int32_t track, short part, float fade_in)
 {
 	struct s1_loop *l = &s1.loops[loop];
 	struct s1_track *t = &l->tracks[track];
 	struct s1_play p;
-	long sound = t->sound[part];
+	int32_t sound = t->sound[part];
 
 	if (sound == NONE)
 		return;
@@ -1780,7 +1780,7 @@ static void track_start_part(long loop, long track, short part, float fade_in)
 	}
 }
 
-static long track_next(struct s1_voice *v)
+static int32_t track_next(struct s1_voice *v)
 {
 	struct s1_loop *l;
 	struct s1_track *t;
@@ -1819,12 +1819,12 @@ static long track_next(struct s1_voice *v)
 	return sound_pick_permutation(t->sound[part], 0.0f);
 }
 
-static long loop_start(long tag, boolean three_d, long object, real_point3d const *point, float gain_db, short owner, long owner_index)
+static int32_t loop_start(int32_t tag, boolean three_d, int32_t object, real_point3d const *point, float gain_db, short owner, int32_t owner_index)
 {
 	struct h3_cache_tag ht;
 	struct s1_loop *l;
-	long i, count = 0;
-	unsigned long at = 0;
+	int32_t i, count = 0;
+	uint32_t at = 0;
 
 	if (!s1.active || tag == NONE || !h3_cache_tag_get(s1.cache, tag, &ht) || ht.group_tag != 'lsnd' || !ht.address)
 		return NONE;
@@ -1852,11 +1852,11 @@ static long loop_start(long tag, boolean three_d, long object, real_point3d cons
 	l->owner_index = owner_index;
 	if (h3_cache_block(s1.cache, ht.address + 0x28, 0x90, &count, &at))
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < count && l->track_count < S1_TRACKS; k++)
 		{
-			unsigned long o = at + 0x90 * (unsigned long)k;
+			uint32_t o = at + 0x90 * (uint32_t)k;
 			struct s1_track *t = &l->tracks[l->track_count++];
 
 			t->flags = field32(o + 4);
@@ -1876,11 +1876,11 @@ static long loop_start(long tag, boolean three_d, long object, real_point3d cons
 	count = 0;
 	if (h3_cache_block(s1.cache, ht.address + 0x34, 0x3C, &count, &at))
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < count && l->detail_count < S1_DETAILS; k++)
 		{
-			unsigned long o = at + 0x3C * (unsigned long)k;
+			uint32_t o = at + 0x3C * (uint32_t)k;
 			struct s1_detail *d = &l->details[l->detail_count++];
 
 			d->sound = reference_sound(o + 4);
@@ -1902,7 +1902,7 @@ static long loop_start(long tag, boolean three_d, long object, real_point3d cons
 	/* (music that stops the other music: bit 2) */
 	if (l->flags & 4)
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < S1_LOOPS; k++)
 		{
@@ -1919,15 +1919,15 @@ static long loop_start(long tag, boolean three_d, long object, real_point3d cons
 		track_start_part(i, count, t->sound[_part_in] != NONE ? _part_in : _part_loop, 0.0f);
 	}
 	if (s1_log(1))
-		platform_log("h3 sound1: loop %ld %s started (%ld tracks, %ld details, %s, owner %d) tick %ld", i, h3_cache_tag_name(s1.cache, tag),
+		platform_log("h3 sound1: loop %d %s started (%d tracks, %d details, %s, owner %d) tick %d", i, h3_cache_tag_name(s1.cache, tag),
 			l->track_count, l->detail_count, three_d ? "3D" : "2D", (int)owner, s1.ticks);
 	return i;
 }
 
-static void loop_stop(long index, boolean immediately)
+static void loop_stop(int32_t index, boolean immediately)
 {
 	struct s1_loop *l;
-	long k;
+	int32_t k;
 
 	if (index == NONE || !s1.loops[index].used)
 		return;
@@ -1965,13 +1965,13 @@ static void loop_stop(long index, boolean immediately)
 		}
 	}
 	if (s1_log(1))
-		platform_log("h3 sound1: loop %ld %s stopping tick %ld", index, h3_cache_tag_name(s1.cache, l->tag), s1.ticks);
+		platform_log("h3 sound1: loop %d %s stopping tick %d", index, h3_cache_tag_name(s1.cache, l->tag), s1.ticks);
 }
 
-static void loop_update(long index, float dt)
+static void loop_update(int32_t index, float dt)
 {
 	struct s1_loop *l = &s1.loops[index];
-	long k;
+	int32_t k;
 	boolean any = FALSE;
 	real_point3d centre = l->point;
 
@@ -2029,7 +2029,7 @@ static void loop_update(long index, float dt)
 		p.point.y = centre.y + distance * cp * sinf(yaw);
 		p.point.z = centre.z + distance * sinf(pitch);
 		{
-			long v = play(&p);
+			int32_t v = play(&p);
 
 			/* (a detail's distance bounds are where it plays, not how far it is
 			heard: the sound's own distances unless it would be out of reach) */
@@ -2042,33 +2042,33 @@ static void loop_update(long index, float dt)
 
 /* ---------- private code: the bed (acoustics palette by cluster) */
 
-static long acoustics_of_cluster(short cluster)
+static int32_t acoustics_of_cluster(short cluster)
 {
-	long bsp = h3_level_made_bsp(), count = 0;
-	unsigned long at = 0;
+	int32_t bsp = h3_level_made_bsp(), count = 0;
+	uint32_t at = 0;
 
 	if (bsp < 0 || bsp >= s1.cluster_data_count || cluster < 0)
 		return NONE;
-	if (!h3_cache_block(s1.cache, s1.cluster_data + 0x68 * (unsigned long)bsp + 0x10, 4, &count, &at) || cluster >= count)
+	if (!h3_cache_block(s1.cache, s1.cluster_data + 0x68 * (uint32_t)bsp + 0x10, 4, &count, &at) || cluster >= count)
 		return NONE;
-	return field16(at + 4 * (unsigned long)cluster);
+	return field16(at + 4 * (uint32_t)cluster);
 }
 
 /* (before the listener's cluster is known: the BSP's most used entry,
 inferred) */
-static long acoustics_most_used(void)
+static int32_t acoustics_most_used(void)
 {
-	long bsp = h3_level_made_bsp(), count = 0, i, best = NONE, votes[64];
-	unsigned long at = 0;
+	int32_t bsp = h3_level_made_bsp(), count = 0, i, best = NONE, votes[64];
+	uint32_t at = 0;
 
 	if (bsp < 0)
 		bsp = 0;
-	if (bsp >= s1.cluster_data_count || !h3_cache_block(s1.cache, s1.cluster_data + 0x68 * (unsigned long)bsp + 0x10, 4, &count, &at))
+	if (bsp >= s1.cluster_data_count || !h3_cache_block(s1.cache, s1.cluster_data + 0x68 * (uint32_t)bsp + 0x10, 4, &count, &at))
 		return s1.acoustics_count > 0 ? 0 : NONE;
 	memset(votes, 0, sizeof(votes));
 	for (i = 0; i < count; i++)
 	{
-		short a = field16(at + 4 * (unsigned long)i);
+		short a = field16(at + 4 * (uint32_t)i);
 
 		if (a >= 0 && a < 64)
 			votes[a]++;
@@ -2083,18 +2083,18 @@ static long acoustics_most_used(void)
 
 static void background_update(void)
 {
-	long entry = s1.listener_known ? acoustics_of_cluster(s1.listener_cluster) : NONE;
-	long tags[2], k;
+	int32_t entry = s1.listener_known ? acoustics_of_cluster(s1.listener_cluster) : NONE;
+	int32_t tags[2], k;
 
 	if (entry == NONE)
 		entry = s1.background_index != NONE ? s1.background_index : acoustics_most_used();
 	if (entry == s1.background_index || entry == NONE || entry >= s1.acoustics_count)
 		return;
-	tags[0] = h3_cache_reference(s1.cache, s1.acoustics + 0x54 * (unsigned long)entry + 0x1C);
-	tags[1] = h3_cache_reference(s1.cache, s1.acoustics + 0x54 * (unsigned long)entry + 0x2C);
+	tags[0] = h3_cache_reference(s1.cache, s1.acoustics + 0x54 * (uint32_t)entry + 0x1C);
+	tags[1] = h3_cache_reference(s1.cache, s1.acoustics + 0x54 * (uint32_t)entry + 0x2C);
 	for (k = 0; k < 2; k++)
 	{
-		long playing = s1.background_loop[k] != NONE && s1.loops[s1.background_loop[k]].used ? s1.loops[s1.background_loop[k]].tag : NONE;
+		int32_t playing = s1.background_loop[k] != NONE && s1.loops[s1.background_loop[k]].used ? s1.loops[s1.background_loop[k]].tag : NONE;
 
 		if (playing == tags[k] && tags[k] != NONE)
 			continue;
@@ -2107,11 +2107,11 @@ static void background_update(void)
 			/* (a change of bed fades in: 1 s, inferred) */
 			if (s1.background_loop[k] != NONE && s1.background_index != NONE)
 			{
-				long t;
+				int32_t t;
 
 				for (t = 0; t < s1.loops[s1.background_loop[k]].track_count; t++)
 				{
-					long v = s1.loops[s1.background_loop[k]].tracks[t].voice;
+					int32_t v = s1.loops[s1.background_loop[k]].tracks[t].voice;
 
 					if (v != NONE)
 						s1.voices[v].fade = 0.0f, s1.voices[v].fade_rate = 1.0f;
@@ -2120,7 +2120,7 @@ static void background_update(void)
 		}
 	}
 	if (s1_log(1))
-		platform_log("h3 sound1: bed: acoustics %ld (cluster %d): %s (loop %ld), %s (loop %ld) tick %ld", entry, (int)s1.listener_cluster,
+		platform_log("h3 sound1: bed: acoustics %d (cluster %d): %s (loop %d), %s (loop %d) tick %d", entry, (int)s1.listener_cluster,
 			tags[0] != NONE ? h3_cache_tag_name(s1.cache, tags[0]) : "none", s1.background_loop[0],
 			tags[1] != NONE ? h3_cache_tag_name(s1.cache, tags[1]) : "none", s1.background_loop[1], s1.ticks);
 	s1.background_index = entry;
@@ -2130,8 +2130,8 @@ static void background_update(void)
 
 static void scenery_read(void)
 {
-	long count = 0, palette_count = 0, i;
-	unsigned long at = 0, palette = 0;
+	int32_t count = 0, palette_count = 0, i;
+	uint32_t at = 0, palette = 0;
 
 	if (!h3_cache_block(s1.cache, s1.scenario + SCNR_SOUND_SCENERY, 0x70, &count, &at) ||
 		!h3_cache_block(s1.cache, s1.scenario + SCNR_SOUND_SCENERY_PALETTE, 0x10, &palette_count, &palette))
@@ -2140,14 +2140,14 @@ static void scenery_read(void)
 	}
 	for (i = 0; i < count && s1.scenery_count < S1_SCENERY; i++)
 	{
-		unsigned long o = at + 0x70 * (unsigned long)i;
+		uint32_t o = at + 0x70 * (uint32_t)i;
 		short type = field16(o);
-		long ssce, k, attachments = 0;
-		unsigned long attached = 0;
+		int32_t ssce, k, attachments = 0;
+		uint32_t attached = 0;
 		struct h3_cache_tag t;
 		struct s1_scenery *sc;
 
-		if (type < 0 || type >= palette_count || (ssce = h3_cache_reference(s1.cache, palette + 0x10 * (unsigned long)type)) == NONE ||
+		if (type < 0 || type >= palette_count || (ssce = h3_cache_reference(s1.cache, palette + 0x10 * (uint32_t)type)) == NONE ||
 			!h3_cache_tag_get(s1.cache, ssce, &t) || !t.address)
 		{
 			continue;
@@ -2172,7 +2172,7 @@ static void scenery_read(void)
 		{
 			for (k = 0; k < attachments; k++)
 			{
-				long a = h3_cache_reference(s1.cache, attached + 0x20 * (unsigned long)k);
+				int32_t a = h3_cache_reference(s1.cache, attached + 0x20 * (uint32_t)k);
 				struct h3_cache_tag at2;
 
 				if (a != NONE && h3_cache_tag_get(s1.cache, a, &at2) && at2.group_tag == 'lsnd')
@@ -2198,12 +2198,12 @@ static void scenery_read(void)
 			sc->distance[1] = 20.0f;
 		s1.scenery_count++;
 	}
-	platform_log("h3 sound1: %ld sound scenery placements of %ld with a looping sound", s1.scenery_count, count);
+	platform_log("h3 sound1: %d sound scenery placements of %d with a looping sound", s1.scenery_count, count);
 }
 
 static void scenery_update(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < s1.scenery_count; i++)
 	{
@@ -2232,10 +2232,10 @@ static void scenery_update(void)
 
 /* ---------- private code: weapons */
 
-static void weapon_sound_add(struct s1_weapon *w, long tag, short source)
+static void weapon_sound_add(struct s1_weapon *w, int32_t tag, short source)
 {
 	struct h3_cache_tag t;
-	long k;
+	int32_t k;
 
 	if (tag == NONE || w->count >= S1_WEAPON_SOUNDS || !h3_cache_tag_get(s1.cache, tag, &t) || !t.address)
 		return;
@@ -2246,7 +2246,7 @@ static void weapon_sound_add(struct s1_weapon *w, long tag, short source)
 	}
 	if (t.group_tag == 'snd!')
 	{
-		long s = sound_get(tag);
+		int32_t s = sound_get(tag);
 
 		if (s == NONE)
 			return;
@@ -2266,11 +2266,11 @@ static void weapon_sound_add(struct s1_weapon *w, long tag, short source)
 }
 
 /* an effect's sound parts (effe: events 0x2C (0x44), parts 0x20 (0x60): group 0xC, tag 0x10) */
-static void weapon_effect_sounds(struct s1_weapon *w, long effect, short source)
+static void weapon_effect_sounds(struct s1_weapon *w, int32_t effect, short source)
 {
 	struct h3_cache_tag t;
-	long events = 0, e;
-	unsigned long event_at = 0;
+	int32_t events = 0, e;
+	uint32_t event_at = 0;
 
 	if (effect == NONE || !h3_cache_tag_get(s1.cache, effect, &t) || t.group_tag != 'effe' || !t.address)
 		return;
@@ -2280,21 +2280,21 @@ static void weapon_effect_sounds(struct s1_weapon *w, long effect, short source)
 		return;
 	for (e = 0; e < events; e++)
 	{
-		long parts = 0, k;
-		unsigned long part_at = 0;
+		int32_t parts = 0, k;
+		uint32_t part_at = 0;
 
-		if (!h3_cache_block(s1.cache, event_at + 0x44 * (unsigned long)e + 0x20, 0x60, &parts, &part_at))
+		if (!h3_cache_block(s1.cache, event_at + 0x44 * (uint32_t)e + 0x20, 0x60, &parts, &part_at))
 			continue;
 		for (k = 0; k < parts; k++)
-			weapon_sound_add(w, h3_cache_reference(s1.cache, part_at + 0x60 * (unsigned long)k + 0x10), source);
+			weapon_sound_add(w, h3_cache_reference(s1.cache, part_at + 0x60 * (uint32_t)k + 0x10), source);
 	}
 }
 
-static void weapon_read(long ce_definition, char const *h3_short)
+static void weapon_read(int32_t ce_definition, char const *h3_short)
 {
 	struct s1_weapon *w;
-	long tag = NONE, i, count = 0, k;
-	unsigned long at = 0;
+	int32_t tag = NONE, i, count = 0, k;
+	uint32_t at = 0;
 	struct h3_cache_tag t;
 
 	if (s1.weapon_count >= S1_WEAPONS)
@@ -2328,14 +2328,14 @@ static void weapon_read(long ce_definition, char const *h3_short)
 	{
 		for (i = 0; i < count; i++)
 		{
-			long effects = 0;
-			unsigned long effect_at = 0;
+			int32_t effects = 0;
+			uint32_t effect_at = 0;
 
-			if (!h3_cache_block(s1.cache, at + 0x134 * (unsigned long)i + 0x128, 0xC4, &effects, &effect_at))
+			if (!h3_cache_block(s1.cache, at + 0x134 * (uint32_t)i + 0x128, 0xC4, &effects, &effect_at))
 				continue;
 			for (k = 0; k < effects; k++)
 			{
-				unsigned long o = effect_at + 0xC4 * (unsigned long)k;
+				uint32_t o = effect_at + 0xC4 * (uint32_t)k;
 
 				/* (its shot count: the effect plays once in that many rounds) */
 				if (i == 0 && k == 0)
@@ -2352,8 +2352,8 @@ static void weapon_read(long ce_definition, char const *h3_short)
 	{
 		for (i = 0; i < count; i++)
 		{
-			weapon_effect_sounds(w, h3_cache_reference(s1.cache, at + 0x90 * (unsigned long)i + 0x30), 2);
-			weapon_effect_sounds(w, h3_cache_reference(s1.cache, at + 0x90 * (unsigned long)i + 0x64), 2);
+			weapon_effect_sounds(w, h3_cache_reference(s1.cache, at + 0x90 * (uint32_t)i + 0x30), 2);
+			weapon_effect_sounds(w, h3_cache_reference(s1.cache, at + 0x90 * (uint32_t)i + 0x64), 2);
 		}
 	}
 	/* magazines 0x424 (0x80): reloading 0x34, chambering 0x54 */
@@ -2361,8 +2361,8 @@ static void weapon_read(long ce_definition, char const *h3_short)
 	{
 		for (i = 0; i < count; i++)
 		{
-			weapon_effect_sounds(w, h3_cache_reference(s1.cache, at + 0x80 * (unsigned long)i + 0x34), 2);
-			weapon_effect_sounds(w, h3_cache_reference(s1.cache, at + 0x80 * (unsigned long)i + 0x54), 2);
+			weapon_effect_sounds(w, h3_cache_reference(s1.cache, at + 0x80 * (uint32_t)i + 0x34), 2);
+			weapon_effect_sounds(w, h3_cache_reference(s1.cache, at + 0x80 * (uint32_t)i + 0x54), 2);
 		}
 	}
 	/* the object's attachments (0xBC, 0x20: type 0): its looping sounds - the laser's charge */
@@ -2370,7 +2370,7 @@ static void weapon_read(long ce_definition, char const *h3_short)
 	{
 		for (i = 0; i < count; i++)
 		{
-			long a = h3_cache_reference(s1.cache, at + 0x20 * (unsigned long)i);
+			int32_t a = h3_cache_reference(s1.cache, at + 0x20 * (uint32_t)i);
 			struct h3_cache_tag at2;
 
 			if (a == NONE || !h3_cache_tag_get(s1.cache, a, &at2))
@@ -2387,15 +2387,15 @@ static void weapon_read(long ce_definition, char const *h3_short)
 	/* the first-person animations' sounds (first person 0x3FC: jmad at 0x10; its sound references 0x20, 0x14 each) */
 	if (h3_cache_block(s1.cache, t.address + 0x3FC, 0x20, &count, &at) && count > 0)
 	{
-		long jmad = h3_cache_reference(s1.cache, at + 0x10), refs = 0;
+		int32_t jmad = h3_cache_reference(s1.cache, at + 0x10), refs = 0;
 		struct h3_cache_tag jt;
-		unsigned long ref_at = 0;
+		uint32_t ref_at = 0;
 
 		if (jmad != NONE && h3_cache_tag_get(s1.cache, jmad, &jt) && jt.address &&
 			h3_cache_block(s1.cache, jt.address + 0x20, 0x14, &refs, &ref_at))
 		{
 			for (k = 0; k < refs; k++)
-				weapon_sound_add(w, h3_cache_reference(s1.cache, ref_at + 0x14 * (unsigned long)k), 3);
+				weapon_sound_add(w, h3_cache_reference(s1.cache, ref_at + 0x14 * (uint32_t)k), 3);
 		}
 	}
 	/* (its sounds are not asked for here: weapons_preload_update asks for a
@@ -2412,7 +2412,7 @@ static void weapon_read(long ce_definition, char const *h3_short)
 
 static void weapons_read(void)
 {
-	long i;
+	int32_t i;
 
 	/* (this level's made weapons: h2\weapons\h3_<name> - h3_weapons.c -,
 	each the Halo 3 weapon of that short name) */
@@ -2421,7 +2421,7 @@ static void weapons_read(void)
 		struct h3_cache_tag t;
 		char const *name, *slash;
 		char ce[160];
-		long definition;
+		int32_t definition;
 
 		if (!h3_cache_tag_get(s1.cache, i, &t) || t.group_tag != 'weap' || !t.address)
 			continue;
@@ -2431,15 +2431,15 @@ static void weapons_read(void)
 		if ((definition = tag_loaded(WEAPON_DEFINITION_TAG, ce)) != NONE)
 			weapon_read(definition, slash ? slash + 1 : name);
 	}
-	platform_log("h3 sound1: %ld weapons given their own sounds", s1.weapon_count);
+	platform_log("h3 sound1: %d weapons given their own sounds", s1.weapon_count);
 }
 
 /* a weapon's sounds asked for ahead of their first play (its looping
 sounds' parts when the loop starts) */
 static void weapon_preload(struct s1_weapon *w, char const *why)
 {
-	long k;
-	unsigned long before = s1.decoded_bytes;
+	int32_t k;
+	uint32_t before = s1.decoded_bytes;
 
 	if (w->preloaded)
 		return;
@@ -2451,7 +2451,7 @@ static void weapon_preload(struct s1_weapon *w, char const *why)
 	}
 	s1.weapons_preloaded++;
 	if (s1_log(1))
-		platform_log("h3 sound1: weapon %s's sounds asked for (%s; %lu KB held) tick %ld", w->name, why, before / 1024, s1.ticks);
+		platform_log("h3 sound1: weapon %s's sounds asked for (%s; %u KB held) tick %d", w->name, why, before / 1024, s1.ticks);
 }
 
 /* (every 0.5 s) the weapons in play: one in a unit's hand or within 30
@@ -2462,14 +2462,14 @@ static void weapons_preload_update(void)
 {
 	struct object_iterator iterator;
 	struct object_datum *o;
-	long asked = 0;
+	int32_t asked = 0;
 
 	if (s1.weapons_preloaded >= s1.weapon_count || s1.decoded_bytes > s1.decoded_limit / 4 * 3)
 		return;
 	object_iterator_new(&iterator, _object_mask_weapon, 0);
 	while ((o = object_iterator_next(&iterator)) != NULL && asked < 2)
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < s1.weapon_count; k++)
 		{
@@ -2489,17 +2489,17 @@ static void weapons_preload_update(void)
 	}
 }
 
-static struct s1_weapon *weapon_of_object(long object, long *weapon_object)
+static struct s1_weapon *weapon_of_object(int32_t object, int32_t *weapon_object)
 {
 	struct object_datum *o = object_try_and_get(object);
-	long k;
+	int32_t k;
 
 	if (!o)
 		return NULL;
 	if (o->object.type != _object_type_weapon)
 	{
 		/* (a unit: its weapon in hand) */
-		long w = NONE;
+		int32_t w = NONE;
 
 		if (o->object.type == _object_type_biped || o->object.type == _object_type_vehicle)
 		{
@@ -2527,7 +2527,7 @@ static struct s1_weapon *weapon_of_object(long object, long *weapon_object)
 /* a weapon's sound of a class (fire: from its firing effect first; empty: its empty effect's) */
 static struct s1_weapon_sound const *weapon_sound_of_class(struct s1_weapon const *w, unsigned char sound_class)
 {
-	long k, best = NONE;
+	int32_t k, best = NONE;
 
 	for (k = 0; k < w->count; k++)
 	{
@@ -2550,7 +2550,7 @@ plays: the charge's (a weapon with a fire sound of its own: the laser's
 dual wielder's left/right; inferred) */
 static struct s1_weapon_sound const *weapon_loop_sound(struct s1_weapon const *w, boolean charge)
 {
-	long k;
+	int32_t k;
 	boolean own_fire = FALSE;
 
 	for (k = 0; k < w->count; k++)
@@ -2575,7 +2575,7 @@ h3_sound1_unit_event, others by the class's sound itself (ws) - each only
 when it decodes (a build or a map whose samples fail: the engine's sound) */
 static boolean weapon_plays_class(struct s1_weapon const *w, unsigned char sound_class, struct s1_weapon_sound const *ws)
 {
-	long k;
+	int32_t k;
 
 	if (sound_class == 4 || sound_class == 7)
 	{
@@ -2620,10 +2620,10 @@ static void weapon_charge_stop(struct s1_weapon *w)
 
 /* ---------- private code: mission dialogue */
 
-static long line_sound(char const *line, long object)
+static int32_t line_sound(char const *line, int32_t object)
 {
-	long count = 0, i;
-	unsigned long at = 0;
+	int32_t count = 0, i;
+	uint32_t at = 0;
 	struct h3_cache_tag t;
 
 	(void)object;
@@ -2634,9 +2634,9 @@ static long line_sound(char const *line, long object)
 	}
 	for (i = 0; i < count; i++)
 	{
-		unsigned long o = at + 0x14 * (unsigned long)i;
-		long variants = 0;
-		unsigned long variant_at = 0;
+		uint32_t o = at + 0x14 * (uint32_t)i;
+		int32_t variants = 0;
+		uint32_t variant_at = 0;
 
 		if (strcmp(h3_cache_string(s1.cache, field32(o)), line))
 			continue;
@@ -2651,7 +2651,7 @@ static long line_sound(char const *line, long object)
 static void line_begin(struct s1_line const *line)
 {
 	struct s1_play p;
-	long s = sound_get(line->tag);
+	int32_t s = sound_get(line->tag);
 
 	if (s == NONE)
 		return;
@@ -2685,7 +2685,7 @@ static void line_begin(struct s1_line const *line)
 		s1.voices[s1.line_voice].distance[1] = s1.voices[s1.line_voice].distance[1] > 0.0f ? s1.voices[s1.line_voice].distance[1] : 45.0f;
 	}
 	if (s1_log(1))
-		platform_log("h3 sound1: line %s (%s) %s tick %ld", line->name, h3_cache_tag_name(s1.cache, line->tag),
+		platform_log("h3 sound1: line %s (%s) %s tick %d", line->name, h3_cache_tag_name(s1.cache, line->tag),
 			line->radio ? "radio" : line->object != NONE ? "at its speaker" : line->has_point ? "at a point" : "2D", s1.ticks);
 }
 
@@ -2737,7 +2737,7 @@ static void test_update(void)
 	while (s1.test && s1.test_next >= 0)
 	{
 		char const *cue = s1.test;
-		long k, tick;
+		int32_t k, tick;
 		char what[16], name[200];
 
 		for (k = 0; k < s1.test_next && cue; k++)
@@ -2746,7 +2746,7 @@ static void test_update(void)
 			if (cue)
 				cue++;
 		}
-		if (!cue || !*cue || sscanf(cue, "%ld:%15[^=]=%199[^;]", &tick, what, name) != 3)
+		if (!cue || !*cue || sscanf(cue, "%d:%15[^=]=%199[^;]", &tick, what, name) != 3)
 		{
 			s1.test_next = -1;
 			return;
@@ -2761,7 +2761,7 @@ static void test_update(void)
 			if (!strcmp(what, "impulse"))
 			{
 				struct s1_play p;
-				long s = sound_named(name);
+				int32_t s = sound_named(name);
 
 				if (s != NONE)
 				{
@@ -2772,12 +2772,12 @@ static void test_update(void)
 			else if (!strcmp(what, "loop") || !strcmp(what, "stop") || !strcmp(what, "alt"))
 			{
 				char path[256];
-				long tag;
+				int32_t tag;
 
 				snprintf(path, sizeof(path), "%s", name);
 				tag = tag_index_of('lsnd', path);
 				a[0].kind = H3_SOUND1_ARGUMENT_TAG;
-				a[0].datum = (unsigned long)tag;
+				a[0].datum = (uint32_t)tag;
 				a[1].kind = H3_SOUND1_ARGUMENT_NONE;
 				a[2].kind = H3_SOUND1_ARGUMENT_NUMBER;
 				a[2].number = 1.0f;
@@ -2792,7 +2792,7 @@ static void test_update(void)
 				snprintf(a[1].text, sizeof(a[1].text), "%s", name);
 				if (!strcmp(what, "line"))
 				{
-					long player = local_player_get_player_index(0);
+					int32_t player = local_player_get_player_index(0);
 
 					a[0].kind = H3_SOUND1_ARGUMENT_POINT;
 					if (player != NONE && player_get(player)->unit_index != NONE)
@@ -2807,7 +2807,7 @@ static void test_update(void)
 				}
 				h3_sound1_script_call(!strcmp(what, "line") ? "ai_play_line" : "ai_play_line_on_object", a, 2);
 			}
-			platform_log("h3 sound1: test %s %s tick %ld", what, name, s1.ticks);
+			platform_log("h3 sound1: test %s %s tick %d", what, name, s1.ticks);
 		}
 	}
 }
@@ -2816,9 +2816,9 @@ static void test_update(void)
 
 /* the sound clock's stamps moved by delta ticks (the game's clock went back:
 a revert), so each "ticks since" stays what it was */
-static void clock_moved(long delta)
+static void clock_moved(int32_t delta)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < S1_VOICES; i++)
 	{
@@ -2834,12 +2834,12 @@ static void clock_moved(long delta)
 the scripts that asked for them went back - and the next one free to start */
 static void lines_drop(void)
 {
-	long dropped = s1.line_count + (s1.line_voice != NONE);
+	int32_t dropped = s1.line_count + (s1.line_voice != NONE);
 
 	s1.line_count = 0;
 	if (s1.line_voice != NONE)
 	{
-		long v = s1.line_voice;
+		int32_t v = s1.line_voice;
 
 		s1.line_voice = NONE;
 		voice_stop(v, 0.1f);
@@ -2851,12 +2851,12 @@ static void lines_drop(void)
 	}
 	s1.line_ended = s1.ticks - 10;
 	if (dropped && s1_log(1))
-		platform_log("h3 sound1: %ld mission lines dropped (the scripts went back) tick %ld", dropped, s1.ticks);
+		platform_log("h3 sound1: %d mission lines dropped (the scripts went back) tick %d", dropped, s1.ticks);
 }
 
 static void checkpoint_locked(int what)
 {
-	long now = (long)game_time_get(), i, k;
+	int32_t now = (int32_t)game_time_get(), i, k;
 	boolean matched[S1_SAVED_LOOPS];
 
 	if (!s1.active)
@@ -2894,7 +2894,7 @@ static void checkpoint_locked(int what)
 			s1_checkpoint.lines[s1_checkpoint.line_count++] = s1.line_queue[i];
 		s1_checkpoint.taken_count++;
 		if (s1_log(1))
-			platform_log("h3 sound1: checkpoint kept at tick %ld: %ld script loops, the classes' script gains, %ld mission lines",
+			platform_log("h3 sound1: checkpoint kept at tick %d: %d script loops, the classes' script gains, %d mission lines",
 				now, s1_checkpoint.loop_count, s1_checkpoint.line_count);
 		return;
 	}
@@ -2927,7 +2927,7 @@ static void checkpoint_locked(int what)
 			s1.classes[i].script_step = 0.0f;
 		}
 		if (s1_log(1))
-			platform_log("h3 sound1: the scripts begin again: their loops stopped, the classes' gains whole tick %ld", now);
+			platform_log("h3 sound1: the scripts begin again: their loops stopped, the classes' gains whole tick %d", now);
 		return;
 	}
 	/* (each script loop playing: kept if the checkpoint had it, else stopped) */
@@ -2953,7 +2953,7 @@ static void checkpoint_locked(int what)
 	/* (one the checkpoint had and stopped since: started again) */
 	for (k = 0; k < s1_checkpoint.loop_count; k++)
 	{
-		long object = s1_checkpoint.loops[k].object, loop;
+		int32_t object = s1_checkpoint.loops[k].object, loop;
 
 		if (matched[k])
 			continue;
@@ -2985,8 +2985,8 @@ static void checkpoint_locked(int what)
 	}
 	s1_checkpoint.restored_count++;
 	if (s1_log(1))
-		platform_log("h3 sound1: back to the checkpoint of tick %ld: %ld script loops as they were, the classes' script gains, %ld mission "
-			"lines queued again, the line clock (tick %ld)", s1_checkpoint.tick, s1_checkpoint.loop_count, s1.line_count, now);
+		platform_log("h3 sound1: back to the checkpoint of tick %d: %d script loops as they were, the classes' script gains, %d mission "
+			"lines queued again, the line clock (tick %d)", s1_checkpoint.tick, s1_checkpoint.loop_count, s1.line_count, now);
 }
 
 /* ---------- public code */
@@ -3027,7 +3027,7 @@ boolean h3_sound1_active(void)
 
 void h3_sound1_level_loaded(struct h3_cache *cache, char const *map_name)
 {
-	long i;
+	int32_t i;
 	char const *log = getenv("HALO_H3_SOUND1_LOG");
 
 	h3_sound1_level_unloaded();
@@ -3060,7 +3060,7 @@ void h3_sound1_level_loaded(struct h3_cache *cache, char const *map_name)
 		return;
 	}
 	s1.sounds = calloc(S1_SOUNDS, sizeof(*s1.sounds));
-	s1.sound_of_tag = malloc((size_t)(s1.tag_count > 0 ? s1.tag_count : 1) * sizeof(long));
+	s1.sound_of_tag = malloc((size_t)(s1.tag_count > 0 ? s1.tag_count : 1) * sizeof(int32_t));
 	if (!s1.sounds || !s1.sound_of_tag)
 		return;
 	for (i = 0; i < s1.tag_count; i++)
@@ -3072,7 +3072,7 @@ with every weapon's. HALO_H3_SOUND1_MB= another) */
 		char const *limit = getenv("HALO_H3_SOUND1_MB");
 
 		if (limit && atoi(limit) > 16)
-			s1.decoded_limit = (unsigned long)atoi(limit) << 20;
+			s1.decoded_limit = (uint32_t)atoi(limit) << 20;
 	}
 	classes_read();
 	for (i = 0; i < S1_VOICES; i++)
@@ -3125,13 +3125,13 @@ with every weapon's. HALO_H3_SOUND1_MB= another) */
 	s1.active = TRUE;
 	/* the scenario's bed, scenery, dialogue */
 	{
-		long scenario = h3_cache_find_tag(cache, 'scnr', NULL);
+		int32_t scenario = h3_cache_find_tag(cache, 'scnr', NULL);
 		struct h3_cache_tag t;
 
 		if (scenario != NONE && h3_cache_tag_get(cache, scenario, &t) && t.address)
 		{
-			long count = 0;
-			unsigned long at = 0;
+			int32_t count = 0;
+			uint32_t at = 0;
 
 			s1.scenario = t.address;
 			h3_cache_block(cache, t.address + SCNR_ACOUSTICS, 0x54, &s1.acoustics_count, &s1.acoustics);
@@ -3146,26 +3146,26 @@ with every weapon's. HALO_H3_SOUND1_MB= another) */
 	weapons_read();
 	/* (the bed's loops asked for now, so they are there by update 3) */
 	{
-		long entry = acoustics_most_used();
+		int32_t entry = acoustics_most_used();
 
 		if (entry != NONE && entry < s1.acoustics_count)
 		{
-			long k;
+			int32_t k;
 
 			for (k = 0; k < 2; k++)
 			{
-				long tag = h3_cache_reference(cache, s1.acoustics + 0x54 * (unsigned long)entry + (k ? 0x2C : 0x1C));
+				int32_t tag = h3_cache_reference(cache, s1.acoustics + 0x54 * (uint32_t)entry + (k ? 0x2C : 0x1C));
 				struct h3_cache_tag lt;
-				long tracks = 0, n;
-				unsigned long track_at = 0;
+				int32_t tracks = 0, n;
+				uint32_t track_at = 0;
 
 				if (tag != NONE && h3_cache_tag_get(cache, tag, &lt) && lt.address &&
 					h3_cache_block(cache, lt.address + 0x28, 0x90, &tracks, &track_at))
 				{
 					for (n = 0; n < tracks; n++)
 					{
-						sound_preload(reference_sound(track_at + 0x90 * (unsigned long)n + 0x14));
-						sound_preload(reference_sound(track_at + 0x90 * (unsigned long)n + 0x24));
+						sound_preload(reference_sound(track_at + 0x90 * (uint32_t)n + 0x14));
+						sound_preload(reference_sound(track_at + 0x90 * (uint32_t)n + 0x24));
 					}
 				}
 			}
@@ -3175,21 +3175,21 @@ with every weapon's. HALO_H3_SOUND1_MB= another) */
 	s1.test_next = 0;
 	s1.ticks = 0;
 	s1.seconds = 0.0f;
-	platform_log("h3 sound1: %s: Halo 3's own sound (%ld classes, %ld permutations in the gestalt, %ld acoustics, %ld clusters' data, "
-		"dialogue %s, %s output; HALO_H3_SOUND1=0: B.3)", s1.map, (long)S1_CLASSES, s1.permutation_count, s1.acoustics_count,
+	platform_log("h3 sound1: %s: Halo 3's own sound (%d classes, %d permutations in the gestalt, %d acoustics, %d clusters' data, "
+		"dialogue %s, %s output; HALO_H3_SOUND1=0: B.3)", s1.map, (int32_t)S1_CLASSES, s1.permutation_count, s1.acoustics_count,
 		s1.cluster_data_count, s1.dialogue_tag != NONE ? h3_cache_tag_name(cache, s1.dialogue_tag) : "none", s1.surround ? "5.1" : "stereo");
 }
 
 void h3_sound1_level_unloaded(void)
 {
-	long i;
+	int32_t i;
 
 	if (!s1.active && !s1.sounds)
 		return;
 	if (s1.active)
-		platform_log("h3 sound1: %s: %lu sounds started, %lu permutations made (%lu not, %lu KB held at most, %lu let go over the "
-			"budget, %ld of %ld weapons' sounds asked for), %lu engine sounds kept silent of %lu; sound %.3f ms a frame on average, %.3f at most (%.3f in the first 300 frames), frames over 1/2/4/8/16 ms "
-			"%lu/%lu/%lu/%lu/%lu of %lu, lock wait %.3f ms at most (%lu over 1 ms), the worker's longest hold %.3f ms", s1.map, s1.started,
+		platform_log("h3 sound1: %s: %u sounds started, %u permutations made (%u not, %u KB held at most, %u let go over the "
+			"budget, %d of %d weapons' sounds asked for), %u engine sounds kept silent of %u; sound %.3f ms a frame on average, %.3f at most (%.3f in the first 300 frames), frames over 1/2/4/8/16 ms "
+			"%u/%u/%u/%u/%u of %u, lock wait %.3f ms at most (%u over 1 ms), the worker's longest hold %.3f ms", s1.map, s1.started,
 			s1.made, s1.failed, s1.decoded_peak / 1024, s1.trimmed, s1.weapons_preloaded, s1.weapon_count, s1.ce_silenced, s1.ce_seen,
 			s1.frame_count ? (double)s1.frame_us_total / s1.frame_count / 1000.0 : 0.0, (double)s1.frame_us_max / 1000.0,
 			(double)s1.first_frames_us_max / 1000.0, s1.frame_over[0], s1.frame_over[1], s1.frame_over[2], s1.frame_over[3],
@@ -3249,13 +3249,13 @@ void h3_sound1_level_unloaded(void)
 figures - where a hitch comes from: 0 bed and scenery, 1 loops, 2 voices
 opened, 3 voices fed, 4 the rest) */
 #define S1_PART(n, statement) do { unsigned long long part_t0 = vita_host_time_us(); statement; \
-	s1_part_add(n, (unsigned long)(vita_host_time_us() - part_t0)); } while (0)
+	s1_part_add(n, (uint32_t)(vita_host_time_us() - part_t0)); } while (0)
 
 static void h3_sound1_update_locked(real dt)
 {
-	long i;
+	int32_t i;
 	unsigned long long t0;
-	long tick_now;
+	int32_t tick_now;
 
 	if (!s1.active)
 		return;
@@ -3263,7 +3263,7 @@ static void h3_sound1_update_locked(real dt)
 	if (dt < 0.0f || dt > 0.25f)
 		dt = dt < 0.0f ? 0.0f : 0.25f;
 	s1.seconds += dt;
-	tick_now = (long)game_time_get();
+	tick_now = (int32_t)game_time_get();
 	/* (the clock went back - a revert, or the scripts begun again - before
 	the walker told: the stamps move with it, the lines are dropped) */
 	if (tick_now < s1.ticks)
@@ -3406,15 +3406,15 @@ static void h3_sound1_update_locked(real dt)
 		is the worker's) */
 		if (s1.frame_count > 0 && (s1.frame_count + 1) % 1800 == 0)
 		{
-			long voices = 0, loops = 0;
+			int32_t voices = 0, loops = 0;
 
 			for (i = 0; i < S1_VOICES; i++)
 				voices += s1.voices[i].used;
 			for (i = 0; i < S1_LOOPS; i++)
 				loops += s1.loops[i].used;
-			platform_log("h3 sound1: %s: %lu frames, sound %.3f ms a frame on average (%.3f at most, %.3f in the first 300), lock wait "
-				"%.3f ms at most (%lu over 1 ms), frames over 1/2/4/8/16 ms %lu/%lu/%lu/%lu/%lu, %ld voices, %ld loops, %lu KB decoded held, "
-				"%lu sounds started, %lu permutations made, %lu engine sounds kept silent; worst parts ms: bed %.2f loops %.2f opens %.2f "
+			platform_log("h3 sound1: %s: %u frames, sound %.3f ms a frame on average (%.3f at most, %.3f in the first 300), lock wait "
+				"%.3f ms at most (%u over 1 ms), frames over 1/2/4/8/16 ms %u/%u/%u/%u/%u, %d voices, %d loops, %u KB decoded held, "
+				"%u sounds started, %u permutations made, %u engine sounds kept silent; worst parts ms: bed %.2f loops %.2f opens %.2f "
 				"feeds %.2f one hook %.2f weapons %.2f lines %.2f trim %.2f one free %.2f one log write %.2f", s1.map, s1.frame_count,
 				(double)s1.frame_us_total / s1.frame_count / 1000.0, (double)s1.frame_us_max / 1000.0,
 				(double)s1.first_frames_us_max / 1000.0, (double)s1.wait_us_max / 1000.0, s1.waits_over_1ms, s1.frame_over[0],
@@ -3428,16 +3428,16 @@ static void h3_sound1_update_locked(real dt)
 
 /* ---------- public code: the engine's sounds */
 
-static long route_of_ce(long definition_index)
+static int32_t route_of_ce(int32_t definition_index)
 {
-	long k;
+	int32_t k;
 	char const *name;
 
-	definition_index = (long)(definition_index & 0xFFFF);
+	definition_index = (int32_t)(definition_index & 0xFFFF);
 	if (!s1_route_of_ce || definition_index >= s1_route_ce_count)
 	{
-		long count = definition_index + 1024, i;
-		long *grown = realloc(s1_route_of_ce, (size_t)count * sizeof(long));
+		int32_t count = definition_index + 1024, i;
+		int32_t *grown = realloc(s1_route_of_ce, (size_t)count * sizeof(int32_t));
 
 		if (!grown)
 			return NONE;
@@ -3471,7 +3471,7 @@ Chief's own of that material and gait where the map has them
 its alias; the gait's name, else its alias). Played at the tag's own level
 (-8.5 .. -23.5 dB measured, with a random part). STAND-IN routing by name until
 the Halo 3 material under the foot is known here, inferred */
-static long footstep_route(char const *name)
+static int32_t footstep_route(char const *name)
 {
 	static char const *const materials[][2] =
 	{
@@ -3487,12 +3487,12 @@ static long footstep_route(char const *name)
 	char const *prefix = "sound\\sfx\\impulse\\footsteps\\cyborg\\";
 	char material[64], gait[64], path[200];
 	char const *at, *slash;
-	long m, g, sound = NONE;
+	int32_t m, g, sound = NONE;
 
 	if (strncmp(name, prefix, strlen(prefix)))
 		return NONE;
 	at = name + strlen(prefix);
-	if (!(slash = strchr(at, '\\')) || slash - at >= (long)sizeof(material) || strchr(slash + 1, '\\'))
+	if (!(slash = strchr(at, '\\')) || slash - at >= (int32_t)sizeof(material) || strchr(slash + 1, '\\'))
 		return NONE;
 	memcpy(material, at, (size_t)(slash - at));
 	material[slash - at] = 0;
@@ -3532,12 +3532,12 @@ struct s1_ce_source
 	struct sound_location location;
 };
 
-static boolean h3_sound1_ce_impulse_locked(long definition_index, struct sound_source const *source_in, long source_identifier)
+static boolean h3_sound1_ce_impulse_locked(int32_t definition_index, struct sound_source const *source_in, int32_t source_identifier)
 {
 	struct s1_ce_source const *source = (struct s1_ce_source const *)source_in;
 	struct sound_definition const *definition;
 	struct s1_play p;
-	long sound = NONE, weapon_object = NONE;
+	int32_t sound = NONE, weapon_object = NONE;
 	struct s1_weapon *w = NULL;
 
 	if (!s1.active || definition_index == NONE || !(definition = (struct sound_definition const *)tag_get(SOUND_DEFINITION_TAG, definition_index)))
@@ -3555,8 +3555,8 @@ static boolean h3_sound1_ce_impulse_locked(long definition_index, struct sound_s
 			w = weapon_of_object(source_identifier, &weapon_object);
 	}
 	if (s1_log(2))
-		platform_log("h3 sound1: engine sound %s (class %d) object %lx%s%s tick %ld", tag_get_name(definition_index), (int)definition->sound_class,
-			(unsigned long)source_identifier, w ? " weapon " : "", w ? w->name : "", s1.ticks);
+		platform_log("h3 sound1: engine sound %s (class %d) object %x%s%s tick %d", tag_get_name(definition_index), (int)definition->sound_class,
+			(uint32_t)source_identifier, w ? " weapon " : "", w ? w->name : "", s1.ticks);
 	if (w)
 	{
 		struct s1_weapon_sound const *ws = weapon_sound_of_class(w, (unsigned char)definition->sound_class);
@@ -3575,9 +3575,9 @@ static boolean h3_sound1_ce_impulse_locked(long definition_index, struct sound_s
 			/* (a charge's looping sound, until the shot) */
 			if (w->charge_loop == NONE || !s1.loops[w->charge_loop].used)
 			{
-				w->charge_loop = loop_start(ws->tag, TRUE, weapon_object, NULL, 0.0f, 3, (long)(w - s1.weapons));
+				w->charge_loop = loop_start(ws->tag, TRUE, weapon_object, NULL, 0.0f, 3, (int32_t)(w - s1.weapons));
 				w->charge_object = weapon_object;
-				w->charge_started = (long)(s1.seconds * 1000.0f);
+				w->charge_started = (int32_t)(s1.seconds * 1000.0f);
 			}
 			return TRUE;
 		}
@@ -3610,7 +3610,7 @@ static boolean h3_sound1_ce_impulse_locked(long definition_index, struct sound_s
 	HALO_H3_SOUND1_FAR_OWN=1: its own distances, as the first version) */
 	if (p.three_d && s1.sounds[sound].lod_far != NONE && sound_get(s1.sounds[sound].lod_far) != NONE)
 	{
-		long far;
+		int32_t far;
 
 		play_defaults(&p, sound_get(s1.sounds[sound].lod_far));
 		p.three_d = TRUE;
@@ -3622,9 +3622,9 @@ static boolean h3_sound1_ce_impulse_locked(long definition_index, struct sound_s
 	return TRUE;
 }
 
-static void h3_sound1_weapon_round_locked(long weapon_index, short trigger_index, short kind)
+static void h3_sound1_weapon_round_locked(int32_t weapon_index, short trigger_index, short kind)
 {
-	long weapon_object = NONE, k;
+	int32_t weapon_object = NONE, k;
 	struct s1_weapon *w;
 	struct s1_play p;
 
@@ -3643,7 +3643,7 @@ static void h3_sound1_weapon_round_locked(long weapon_index, short trigger_index
 		{
 			if (w->fire_loop == NONE || !s1.loops[w->fire_loop].used || s1.loops[w->fire_loop].stopping)
 			{
-				w->fire_loop = loop_start(fire_loop->tag, TRUE, weapon_object, NULL, 0.0f, 3, (long)(w - s1.weapons));
+				w->fire_loop = loop_start(fire_loop->tag, TRUE, weapon_object, NULL, 0.0f, 3, (int32_t)(w - s1.weapons));
 				w->fire_loop_object = weapon_object;
 			}
 			return;
@@ -3655,7 +3655,7 @@ static void h3_sound1_weapon_round_locked(long weapon_index, short trigger_index
 	for (k = 0; k < w->count; k++)
 	{
 		struct s1_weapon_sound const *ws = &w->sounds[k];
-		long sound, n;
+		int32_t sound, n;
 
 		/* (a round: its firing effect's sounds, the fire and its far layer; a
 		round with none loaded: its empty effect's click) */
@@ -3703,13 +3703,13 @@ weapon in hand. A weapon with several of the class: the first its
 first-person animations name (inferred: which reload/melee take of a
 weapon plays - the empty or the full reload, the left or right of a dual
 pair - was not measured) */
-static void h3_sound1_unit_event_locked(long object_index, short sound_class)
+static void h3_sound1_unit_event_locked(int32_t object_index, short sound_class)
 {
-	long weapon_object = NONE;
+	int32_t weapon_object = NONE;
 	struct s1_weapon *w;
 	struct s1_weapon_sound const *ws;
 	struct s1_play p;
-	long k, count = 0, pick = NONE;
+	int32_t k, count = 0, pick = NONE;
 
 	if (!s1.active || !(w = weapon_of_object(object_index, &weapon_object)))
 		return;
@@ -3719,9 +3719,9 @@ static void h3_sound1_unit_event_locked(long object_index, short sound_class)
 		ws = weapon_loop_sound(w, TRUE);
 		if (ws && (w->charge_loop == NONE || !s1.loops[w->charge_loop].used))
 		{
-			w->charge_loop = loop_start(ws->tag, TRUE, weapon_object, NULL, 0.0f, 3, (long)(w - s1.weapons));
+			w->charge_loop = loop_start(ws->tag, TRUE, weapon_object, NULL, 0.0f, 3, (int32_t)(w - s1.weapons));
 			w->charge_object = weapon_object;
-			w->charge_started = (long)(s1.seconds * 1000.0f);
+			w->charge_started = (int32_t)(s1.seconds * 1000.0f);
 		}
 		return;
 	}
@@ -3730,7 +3730,7 @@ static void h3_sound1_unit_event_locked(long object_index, short sound_class)
 		if (w->sounds[k].sound_class == (unsigned char)sound_class && !w->sounds[k].looping)
 		{
 			/* (melee: one of its takes at random) */
-			if (sound_class == 11 ? (s1_random() % (unsigned long)(++count)) == 0 : pick == NONE)
+			if (sound_class == 11 ? (s1_random() % (uint32_t)(++count)) == 0 : pick == NONE)
 				pick = k;
 		}
 	}
@@ -3764,7 +3764,7 @@ static char const *const s1_script_functions[] =
 
 boolean h3_sound1_script_function(char const *name)
 {
-	long k;
+	int32_t k;
 
 	if (!s1.active || !name)
 		return FALSE;
@@ -3776,16 +3776,16 @@ boolean h3_sound1_script_function(char const *name)
 	return FALSE;
 }
 
-static long argument_tag(struct h3_sound1_argument const *a, unsigned long group)
+static int32_t argument_tag(struct h3_sound1_argument const *a, uint32_t group)
 {
 	struct h3_cache_tag t;
-	long tag;
+	int32_t tag;
 
 	if (a->kind != H3_SOUND1_ARGUMENT_TAG)
 		return NONE;
 	tag = h3_cache_tag_from_datum(s1.cache, a->datum);
-	if (tag == NONE && (long)a->datum >= 0 && (long)a->datum < s1.tag_count)
-		tag = (long)a->datum;
+	if (tag == NONE && (int32_t)a->datum >= 0 && (int32_t)a->datum < s1.tag_count)
+		tag = (int32_t)a->datum;
 	if (tag == NONE || !h3_cache_tag_get(s1.cache, tag, &t) || t.group_tag != group)
 		return NONE;
 	return tag;
@@ -3809,26 +3809,26 @@ static void argument_place(struct h3_sound1_argument const *a, struct s1_play *p
 	}
 }
 
-static long ticks_of(long sound, long voice)
+static int32_t ticks_of(int32_t sound, int32_t voice)
 {
 	if (voice != NONE && s1.voices[voice].used && s1.voices[voice].permutation != NONE)
 	{
 		struct s1_permutation const *q = &s1.permutations[s1.voices[voice].permutation];
 
-		return q->rate > 0 ? (long)ceilf(30.0f * (float)q->frames / (float)q->rate) : 0;
+		return q->rate > 0 ? (int32_t)ceilf(30.0f * (float)q->frames / (float)q->rate) : 0;
 	}
-	return sound != NONE ? (long)ceilf(30.0f * s1.sounds[sound].longest) : 0;
+	return sound != NONE ? (int32_t)ceilf(30.0f * s1.sounds[sound].longest) : 0;
 }
 
-static long h3_sound1_script_call_locked(char const *name, struct h3_sound1_argument const *a, long count)
+static int32_t h3_sound1_script_call_locked(char const *name, struct h3_sound1_argument const *a, int32_t count)
 {
 	if (!s1.active || !name)
 		return -1;
 	if (s1_log(1))
-		platform_log("h3 sound1: script %s (%ld arguments) tick %ld", name, count, s1.ticks);
+		platform_log("h3 sound1: script %s (%d arguments) tick %d", name, count, s1.ticks);
 	if (!strncmp(name, "sound_impulse_start", 19) || !strcmp(name, "sound_impulse_trigger"))
 	{
-		long tag = count > 0 ? argument_tag(&a[0], 'snd!') : NONE, sound = tag != NONE ? sound_get(tag) : NONE, voice;
+		int32_t tag = count > 0 ? argument_tag(&a[0], 'snd!') : NONE, sound = tag != NONE ? sound_get(tag) : NONE, voice;
 		struct s1_play p;
 
 		if (sound == NONE)
@@ -3843,7 +3843,7 @@ static long h3_sound1_script_call_locked(char const *name, struct h3_sound1_argu
 	}
 	if (!strcmp(name, "sound_looping_start"))
 	{
-		long tag = count > 0 ? argument_tag(&a[0], 'lsnd') : NONE, k;
+		int32_t tag = count > 0 ? argument_tag(&a[0], 'lsnd') : NONE, k;
 		struct s1_play p;
 
 		if (tag == NONE)
@@ -3863,7 +3863,7 @@ static long h3_sound1_script_call_locked(char const *name, struct h3_sound1_argu
 	}
 	if (!strncmp(name, "sound_looping_stop", 18) || !strcmp(name, "sound_looping_set_alternate"))
 	{
-		long tag = count > 0 ? argument_tag(&a[0], 'lsnd') : NONE, k;
+		int32_t tag = count > 0 ? argument_tag(&a[0], 'lsnd') : NONE, k;
 
 		if (tag == NONE)
 			return -1;
@@ -3883,7 +3883,7 @@ static long h3_sound1_script_call_locked(char const *name, struct h3_sound1_argu
 		char const *which = count > 0 && a[0].kind == H3_SOUND1_ARGUMENT_TEXT ? a[0].text : "";
 		float gain = count > 1 && a[1].kind == H3_SOUND1_ARGUMENT_NUMBER ? a[1].number : 1.0f;
 		float ticks = count > 2 && a[2].kind == H3_SOUND1_ARGUMENT_NUMBER ? a[2].number : 0.0f;
-		long k;
+		int32_t k;
 
 		/* (a class named by the start of its name, "" all - inferred) */
 		for (k = 0; k < S1_CLASSES; k++)
@@ -3904,7 +3904,7 @@ static long h3_sound1_script_call_locked(char const *name, struct h3_sound1_argu
 	{
 		struct s1_line line;
 		struct h3_sound1_argument const *speaker = NULL, *text = NULL;
-		long k, sound;
+		int32_t k, sound;
 
 		/* (the line: the last text argument; the speaker: the first argument but for cs_play_line) */
 		for (k = 0; k < count; k++)
@@ -3936,7 +3936,7 @@ static long h3_sound1_script_call_locked(char const *name, struct h3_sound1_argu
 		}
 		else if (!line.radio && !strcmp(name, "ai_play_line_at_player"))
 		{
-			long player = local_player_get_player_index(0);
+			int32_t player = local_player_get_player_index(0);
 
 			if (player != NONE && player_get(player)->unit_index != NONE)
 				line.object = player_get(player)->unit_index;
@@ -3963,8 +3963,8 @@ static unsigned long long entry_lock(void)
 	pthread_mutex_lock(&s1.cache_lock);
 	waited = vita_host_time_us() - t0;
 	s1.wait_us_total += waited;
-	if ((unsigned long)waited > s1.wait_us_max)
-		s1.wait_us_max = (unsigned long)waited;
+	if ((uint32_t)waited > s1.wait_us_max)
+		s1.wait_us_max = (uint32_t)waited;
 	if (waited > 1000)
 		s1.waits_over_1ms++;
 	return t0;
@@ -3972,10 +3972,10 @@ static unsigned long long entry_lock(void)
 
 static void entry_unlock(unsigned long long t0, boolean frame)
 {
-	unsigned long us;
+	uint32_t us;
 
 	pthread_mutex_unlock(&s1.cache_lock);
-	us = (unsigned long)(vita_host_time_us() - t0);
+	us = (uint32_t)(vita_host_time_us() - t0);
 	if (!frame)
 	{
 		s1.hook_us += us;
@@ -3999,15 +3999,15 @@ static void entry_unlock(unsigned long long t0, boolean frame)
 	/* (a hitch: this frame's parts - logged at any log level, the first 64) */
 	if (us > 4000 && s1_hitches_logged < 64)
 	{
-		unsigned long timed = 0;
+		uint32_t timed = 0;
 		int n;
 
 		for (n = 0; n < S1_PARTS_DISJOINT; n++)
 			timed += s1_part_frame[n];
 		s1_hitches_logged++;
 		platform_log("h3 sound1: hitch: the frame's sound took %.2f ms: bed %.2f loops %.2f opens %.2f feeds %.2f hooks %.2f weapons %.2f "
-			"lines %.2f trim %.2f (%lu let go), not in a part %.2f; inside those: frees %.2f (%lu), log %.2f; lock wait at most %.2f so "
-			"far, %lu KB decoded held, tick %ld", (double)us / 1000.0, s1_part_frame[0] / 1000.0, s1_part_frame[1] / 1000.0,
+			"lines %.2f trim %.2f (%u let go), not in a part %.2f; inside those: frees %.2f (%u), log %.2f; lock wait at most %.2f so "
+			"far, %u KB decoded held, tick %d", (double)us / 1000.0, s1_part_frame[0] / 1000.0, s1_part_frame[1] / 1000.0,
 			s1_part_frame[2] / 1000.0, s1_part_frame[3] / 1000.0, s1_part_frame[4] / 1000.0, s1_part_frame[5] / 1000.0,
 			s1_part_frame[6] / 1000.0, s1_part_frame[7] / 1000.0, s1_trims_frame,
 			(double)(us > timed ? us - timed : 0) / 1000.0, s1_part_frame[8] / 1000.0, s1_frees_frame, s1_part_frame[9] / 1000.0,
@@ -4028,7 +4028,7 @@ void h3_sound1_update(real dt)
 	entry_unlock(t0, TRUE);
 }
 
-boolean h3_sound1_ce_impulse(long definition_index, struct sound_source const *source_in, long source_identifier)
+boolean h3_sound1_ce_impulse(int32_t definition_index, struct sound_source const *source_in, int32_t source_identifier)
 {
 	boolean result;
 	unsigned long long t0;
@@ -4041,7 +4041,7 @@ boolean h3_sound1_ce_impulse(long definition_index, struct sound_source const *s
 	return result;
 }
 
-void h3_sound1_weapon_round(long weapon_index, short trigger_index, short kind)
+void h3_sound1_weapon_round(int32_t weapon_index, short trigger_index, short kind)
 {
 	unsigned long long t0;
 
@@ -4052,7 +4052,7 @@ void h3_sound1_weapon_round(long weapon_index, short trigger_index, short kind)
 	entry_unlock(t0, FALSE);
 }
 
-void h3_sound1_unit_event(long object_index, short sound_class)
+void h3_sound1_unit_event(int32_t object_index, short sound_class)
 {
 	unsigned long long t0;
 
@@ -4063,9 +4063,9 @@ void h3_sound1_unit_event(long object_index, short sound_class)
 	entry_unlock(t0, FALSE);
 }
 
-long h3_sound1_object_loop_start(char const *name, long object_index)
+int32_t h3_sound1_object_loop_start(char const *name, int32_t object_index)
 {
-	long count, i, tag = NONE, loop = NONE;
+	int32_t count, i, tag = NONE, loop = NONE;
 	size_t length = name ? strlen(name) : 0;
 	unsigned long long t0;
 
@@ -4094,7 +4094,7 @@ long h3_sound1_object_loop_start(char const *name, long object_index)
 	return loop;
 }
 
-void h3_sound1_object_loop_stop(long loop, long object_index)
+void h3_sound1_object_loop_stop(int32_t loop, int32_t object_index)
 {
 	unsigned long long t0;
 
@@ -4106,9 +4106,9 @@ void h3_sound1_object_loop_stop(long loop, long object_index)
 	entry_unlock(t0, FALSE);
 }
 
-long h3_sound1_script_call(char const *name, struct h3_sound1_argument const *a, long count)
+int32_t h3_sound1_script_call(char const *name, struct h3_sound1_argument const *a, int32_t count)
 {
-	long result;
+	int32_t result;
 	unsigned long long t0;
 
 	if (!s1.active)
@@ -4122,16 +4122,16 @@ long h3_sound1_script_call(char const *name, struct h3_sound1_argument const *a,
 /* (h3_medals.c) a sound of the level's map by its tag's name, played
 unplaced as the announcer's lines are: its length in ticks; -1 when it is
 not in the map or nothing played */
-long h3_sound1_play_named(char const *tag_name)
+int32_t h3_sound1_play_named(char const *tag_name)
 {
-	long result = -1;
+	int32_t result = -1;
 	unsigned long long t0;
 
 	if (!s1.active || !tag_name || !tag_name[0])
 		return -1;
 	t0 = entry_lock();
 	{
-		long tag = tag_index_of('snd!', tag_name), sound = tag != NONE ? sound_get(tag) : NONE, voice;
+		int32_t tag = tag_index_of('snd!', tag_name), sound = tag != NONE ? sound_get(tag) : NONE, voice;
 		struct s1_play p;
 
 		if (sound != NONE)

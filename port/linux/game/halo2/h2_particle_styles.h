@@ -68,7 +68,7 @@ screen's height) */
 
 struct h2_particle_style
 {
-	unsigned long flags;
+	uint32_t flags;
 	float scale[H2_PARTICLE_STYLE_SAMPLES];     /* of its radius, 0..1 */
 	float alpha[H2_PARTICLE_STYLE_SAMPLES];     /* 0..1 */
 	float color[H2_PARTICLE_STYLE_SAMPLES][3];  /* 0..1, times its tint */
@@ -116,7 +116,7 @@ unsigned char h3_particle_acceleration_add(struct h3_particle_acceleration const
 life): the first end turned toward the second by the function's value times the angle between them - past the second
 for a value over 1 -, its length from the first's to the second's by the value. *local (not NULL): whether it is
 in its effect's own coordinates. FALSE none of that number */
-int h3_particle_acceleration(unsigned char number, float age, unsigned long seed, float acceleration[3], int *local);
+int h3_particle_acceleration(unsigned char number, float age, uint32_t seed, float acceleration[3], int *local);
 /* (h2_particle_draw.c) the same for the particle whose translational velocity this is, added to it for dt seconds */
 void h3_particle_accelerate(unsigned char number, float velocity[3], float dt);
 /* (h2_particle_draw.c; a test's, HALO_H3_FX_ACCEL_LOG=2) the log's line for a particle with none */
@@ -130,7 +130,7 @@ flying from the particle along its velocity within cone at velocity[0..1]
 world units a second, radius[0..1] across */
 struct h2_particle_child
 {
-	long definition_index;      /* the child's particle tag, NONE */
+	int32_t definition_index;      /* the child's particle tag, NONE */
 	float rate;                 /* children a tick (fractions accumulate) */
 	float velocity[2];
 	float cone;                 /* radians, the half angle */
@@ -206,8 +206,8 @@ int h2_particle_style_edge(void const *definition, float *from, float *to);
 
 /* how many times over itself a particle's sprite is drawn (a Halo 3 flash's light past white, in a frame that holds it):
 written into its tag after its style, 1 for any other */
-void h2_particle_style_layers_write(void *definition, long layers, int soft, int both_sides);
-long h2_particle_style_layers(void const *definition);
+void h2_particle_style_layers_write(void *definition, int32_t layers, int soft, int both_sides);
+int32_t h2_particle_style_layers(void const *definition);
 
 /* whether a particle's mesh is drawn from both its sides (Halo 3's bubble shield's hexagons, seen from within as well) */
 int h2_particle_style_both_sides(void const *definition);

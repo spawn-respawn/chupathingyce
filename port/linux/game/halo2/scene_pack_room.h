@@ -26,7 +26,7 @@ struct scene_pack_room_range
 
 /* the bytes from first to end filled, but the kept ranges (any order, they may
 overlap, or reach past either end); how many bytes were filled */
-unsigned long scene_pack_room_fill(
+uint32_t scene_pack_room_fill(
 	unsigned char *first,
 	unsigned char *end,
 	struct scene_pack_room_range const *kept,

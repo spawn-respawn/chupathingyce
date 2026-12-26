@@ -65,7 +65,7 @@ static int inside(const struct p2p_listing *game, int minimum, int maximum)
 
 /* p2p_listing_older_copy among the copies on the same side of the window of
 versions this client joins (the others do not count) */
-static int older_among(const struct p2p_listing *games, const unsigned long *heard_times, int count, int index,
+static int older_among(const struct p2p_listing *games, const uint32_t *heard_times, int count, int index,
 	int minimum, int maximum)
 {
 	const struct p2p_listing *game = &games[index];
@@ -83,7 +83,7 @@ static int older_among(const struct p2p_listing *games, const unsigned long *hea
 			return 1;
 		if (copy->version < game->version)
 			older = 1;
-		else if ((long)(heard_times[other] - heard_times[index]) > 0 ||
+		else if ((int32_t)(heard_times[other] - heard_times[index]) > 0 ||
 			(heard_times[other] == heard_times[index] && other < index))
 		{
 			/* (of copies of one version heard at once, the first) */
@@ -94,12 +94,12 @@ static int older_among(const struct p2p_listing *games, const unsigned long *hea
 	return older && later;
 }
 
-int p2p_listing_older_copy(const struct p2p_listing *games, const unsigned long *heard_times, int count, int index)
+int p2p_listing_older_copy(const struct p2p_listing *games, const uint32_t *heard_times, int count, int index)
 {
 	return older_among(games, heard_times, count, index, 0, 65535);
 }
 
-int p2p_listing_hidden_copy(const struct p2p_listing *games, const unsigned long *heard_times, int count, int index,
+int p2p_listing_hidden_copy(const struct p2p_listing *games, const uint32_t *heard_times, int count, int index,
 	int minimum, int maximum)
 {
 	int other;

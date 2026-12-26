@@ -39,8 +39,8 @@ the lobby on, for the machines still in it.
 #include <string.h>
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
-int bots_player_is_bot(long player_index);
+uint32_t system_milliseconds(void);
+int bots_player_is_bot(int32_t player_index);
 
 /* ---------- constants */
 
@@ -91,8 +91,8 @@ static struct
 	uint32_t sent_serial;
 	struct h3_appearance own[EMBLEM_NET_PLAYERS];
 	boolean own_known[EMBLEM_NET_PLAYERS];
-	unsigned long told_at;
-	long game;
+	uint32_t told_at;
+	int32_t game;
 } h3_appearance_net;
 
 /* ---------- the appearance */
@@ -146,7 +146,7 @@ int h3_appearance_valid(struct h3_appearance const *appearance)
 
 static boolean h3_appearance_color_parse(char const *text, uint8_t color[3])
 {
-	unsigned long value;
+	uint32_t value;
 	char *end;
 
 	if (strlen(text) != 6)
@@ -183,7 +183,7 @@ static void h3_appearance_parse(char const *text, struct h3_appearance *appearan
 		*appearance = wanted;
 }
 
-void h3_appearance_profile_get(long profile_index, struct h3_appearance *appearance)
+void h3_appearance_profile_get(int32_t profile_index, struct h3_appearance *appearance)
 {
 	char text[TITLE_PROFILE_VALUE_LENGTH];
 	struct h3_appearance wanted;
@@ -233,7 +233,7 @@ void h3_appearance_profile_get(long profile_index, struct h3_appearance *appeara
 		*appearance = wanted;
 }
 
-boolean h3_appearance_profile_set(long profile_index, struct h3_appearance const *appearance)
+boolean h3_appearance_profile_set(int32_t profile_index, struct h3_appearance const *appearance)
 {
 	char text[TITLE_PROFILE_VALUE_LENGTH];
 	uint8_t const (*c)[3] = appearance->colors;
@@ -278,7 +278,7 @@ static void h3_appearance_test_profile(void)
 	char const *picked[8];
 	struct h3_appearance appearance;
 	wchar_t name[128];
-	long profile_index, count = 0;
+	int32_t profile_index, count = 0;
 
 	if (tried || !setting || !*setting)
 		return;
@@ -301,7 +301,7 @@ static void h3_appearance_test_profile(void)
 	}
 	h3_appearance_default(&appearance);
 	h3_appearance_parse(picked[(dot ? atoi(dot + 1) : 0) % count], &appearance);
-	platform_log("h3 appearance: the test's profile %ld made, its appearance %s", profile_index,
+	platform_log("h3 appearance: the test's profile %d made, its appearance %s", profile_index,
 		h3_appearance_profile_set(profile_index, &appearance) ? "kept in its store" : "not kept");
 }
 
@@ -332,7 +332,7 @@ static struct h3_appearance const *h3_appearance_table_get(int machine, int cont
 	return &h3_appearance_net.entries[machine][controller].appearance;
 }
 
-boolean h3_appearance_player(long player_index, struct h3_appearance *appearance)
+boolean h3_appearance_player(int32_t player_index, struct h3_appearance *appearance)
 {
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 	struct h3_appearance const *known;
@@ -360,10 +360,10 @@ boolean h3_appearance_player(long player_index, struct h3_appearance *appearance
 
 /* ---------- the game */
 
-long h3_appearance_unit(long player_index, long unit_definition_index)
+int32_t h3_appearance_unit(int32_t player_index, int32_t unit_definition_index)
 {
 	struct h3_appearance appearance;
-	long elite;
+	int32_t elite;
 
 	if (halo2_mode_game() != 3 || player_index == NONE || unit_definition_index == NONE)
 		return unit_definition_index;
@@ -375,18 +375,18 @@ long h3_appearance_unit(long player_index, long unit_definition_index)
 		return unit_definition_index;
 	h3_appearance_player(player_index, &appearance);
 	if (h3_appearance_log())
-		platform_log("h3 appearance: player %ld spawns as the %s", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index),
+		platform_log("h3 appearance: player %d spawns as the %s", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index),
 			appearance.model ? "Elite" : "Spartan");
 	return appearance.model ? elite : unit_definition_index;
 }
 
 /* whether a definition is a player's biped with a model h3_players.inc made (its first region the body's, then the
 armour's) - not the kit's own cyborg; asked each draw (h3_object_light.c), so the last answers are kept for the map */
-boolean h3_appearance_player_model(long definition_index)
+boolean h3_appearance_player_model(int32_t definition_index)
 {
-	extern unsigned long halo_map_generation;
-	static unsigned long generation;
-	static long known[2] = { NONE, NONE };
+	extern uint32_t halo_map_generation;
+	static uint32_t generation;
+	static int32_t known[2] = { NONE, NONE };
 	static boolean made[2];
 	struct object_definition const *definition;
 	struct model const *model;
@@ -423,7 +423,7 @@ struct weapon_definition *h3_first_person_definition(struct weapon_datum const *
 	static int next;
 	struct weapon_definition *definition = weapon_definition_get(weapon->definition_index), *copy;
 	struct object_datum const *holder;
-	long model, animations;
+	int32_t model, animations;
 
 	if (halo2_mode_game() != 3)
 		return definition;
@@ -471,7 +471,7 @@ void h3_appearance_update(void)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long kit, elite;
+	int32_t kit, elite;
 
 	if (halo2_mode_game() != 3 || !player_data || !game_in_progress())
 		return;
@@ -486,7 +486,7 @@ void h3_appearance_update(void)
 		struct object_datum *object;
 		struct object_definition const *definition;
 		struct model const *model;
-		long r, p;
+		int32_t r, p;
 		int k;
 
 		if (player->unit_index == NONE || !(object = object_try_and_get_and_verify_type(player->unit_index, _object_mask_unit)) ||
@@ -513,21 +513,21 @@ void h3_appearance_update(void)
 			/* (a part this map has no permutation of - MCC's armour on the Xbox 360's files, say -: its base) */
 			if (part != NONE && !wanted && strcmp(appearance.armor[part], "base") && h3_appearance_log())
 			{
-				static unsigned long told[16];
-				long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index) & 15;
+				static uint32_t told[16];
+				int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index) & 15;
 
 				if (r < 32 && !(told[slot] >> r & 1))
 				{
 					told[slot] |= 1UL << r;
 					char names[400];
 					size_t used = 0;
-					long q;
+					int32_t q;
 
 					names[0] = 0;
 					for (q = 0; q < region->permutations.count && used + 40 < sizeof(names); q++)
 						used += (size_t)snprintf(names + used, sizeof(names) - used, " %s",
 							TAG_BLOCK_GET_ELEMENT(&region->permutations, q, struct model_region_permutation)->name);
-					platform_log("h3 appearance: player %ld's %s: no %s in this map, its base (it has%s)", slot, region->name,
+					platform_log("h3 appearance: player %d's %s: no %s in this map, its base (it has%s)", slot, region->name,
 						appearance.armor[part], names);
 				}
 			}
@@ -535,7 +535,7 @@ void h3_appearance_update(void)
 			{
 				object->object.region_permutations[r] = wanted;
 				if (h3_appearance_log())
-					platform_log("h3 appearance: player %ld's %s: %s", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), region->name,
+					platform_log("h3 appearance: player %d's %s: %s", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), region->name,
 						TAG_BLOCK_GET_ELEMENT(&region->permutations, wanted, struct model_region_permutation)->name);
 			}
 		}
@@ -558,8 +558,8 @@ void h3_appearance_update(void)
 				if (k == 0 && h3_appearance_log() && (object->object.base_change_colors[2].red != color.red ||
 					object->object.base_change_colors[2].green != color.green || object->object.base_change_colors[2].blue != color.blue))
 				{
-					platform_log("h3 appearance: player %ld (local %d)'s armour %02X%02X%02X / %02X%02X%02X, the %s",
-						(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (int)player->local_player_index, c[0], c[1], c[2],
+					platform_log("h3 appearance: player %d (local %d)'s armour %02X%02X%02X / %02X%02X%02X, the %s",
+						(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (int)player->local_player_index, c[0], c[1], c[2],
 						appearance.colors[1][0], appearance.colors[1][1], appearance.colors[1][2],
 						object->definition_index == elite ? "Elite" : "Spartan");
 				}
@@ -596,11 +596,11 @@ static void h3_appearance_net_keep_present(void)
 
 static void h3_appearance_net_game_check(void)
 {
-	extern unsigned long halo_map_generation;
+	extern uint32_t halo_map_generation;
 
-	if (h3_appearance_net.game != (long)halo_map_generation)
+	if (h3_appearance_net.game != (int32_t)halo_map_generation)
 	{
-		h3_appearance_net.game = (long)halo_map_generation;
+		h3_appearance_net.game = (int32_t)halo_map_generation;
 		h3_appearance_net_keep_present();
 		h3_appearance_net.sent_serial = 0;
 		memset(h3_appearance_net.own_known, 0, sizeof(h3_appearance_net.own_known));
@@ -658,7 +658,7 @@ unsigned short h3_appearance_net_entry_size(void)
 	return (unsigned short)sizeof(struct h3_appearance_net_entry);
 }
 
-static void h3_appearance_net_send(struct h3_appearance_net_message *message, short count, short destination, long machine_index)
+static void h3_appearance_net_send(struct h3_appearance_net_message *message, short count, short destination, int32_t machine_index)
 {
 	word size = (word)(sizeof(message->header) + (size_t)count * sizeof(struct h3_appearance_net_entry));
 
@@ -671,7 +671,7 @@ static void h3_appearance_net_send(struct h3_appearance_net_message *message, sh
 }
 
 /* (the host) entries of the table newer than since, to its joiners or one of them */
-static void h3_appearance_net_send_table(uint32_t since, long machine_index)
+static void h3_appearance_net_send_table(uint32_t since, int32_t machine_index)
 {
 	struct h3_appearance_net_message message;
 	short count = 0;
@@ -725,7 +725,7 @@ void h3_appearance_net_host_tick(void)
 	}
 }
 
-void h3_appearance_net_send_all(long machine_index)
+void h3_appearance_net_send_all(int32_t machine_index)
 {
 	h3_appearance_net_game_check();
 	if (!h3_appearance_net_wanted() || machine_index == NONE)
@@ -738,7 +738,7 @@ void h3_appearance_net_client_tick(void)
 	struct h3_appearance_net_message message;
 	struct data_iterator iterator;
 	struct player_datum *player;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	boolean changed = FALSE;
 	short count = 0;
 
@@ -771,7 +771,7 @@ void h3_appearance_net_client_tick(void)
 		platform_log("h3 appearance net: %d of this machine's players' appearances told the host", (int)count);
 }
 
-void h3_appearance_net_handle(void const *entries, short count, long machine_index)
+void h3_appearance_net_handle(void const *entries, short count, int32_t machine_index)
 {
 	struct h3_appearance_net_entry const *entry = (struct h3_appearance_net_entry const *)entries;
 	boolean host = global_network_game_server_get() != NULL;
@@ -826,13 +826,13 @@ int network_distributed_share_narrow(boolean hosting, void const *message, int s
 /* (halo2_mode.c, each frame of the menus) */
 void h3_appearance_net_lobby_tick(void)
 {
-	static unsigned long told_at;
+	static uint32_t told_at;
 	static short told_count;
 	struct network_game *game = network_game_get_game();
 	struct network_game_client *client = global_network_game_client_get();
 	struct h3_appearance_net_message message;
 	byte wide[sizeof(message) + 64];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	boolean playing[EMBLEM_NET_PLAYERS], changed = FALSE;
 	short own, k, count = 0, players = 0;
 	word size, header = 0;
@@ -895,13 +895,13 @@ void h3_appearance_net_lobby_tick(void)
 
 /* (h2_emblem_net.c's h2_emblem_net_lobby_message: a machine's stream message, machine_index NONE on a joiner) TRUE if
 it was a joiner's lobby appearances (taken or dropped) */
-boolean h3_appearance_net_lobby_message(long machine_index, void const *message, long size)
+boolean h3_appearance_net_lobby_message(int32_t machine_index, void const *message, int32_t size)
 {
 	byte narrow[sizeof(struct h3_appearance_net_message) + 64];
 	struct distributed_message_header const *header;
 	int narrow_size;
 
-	if (halo2_mode_game() != 3 || size < (long)sizeof(struct distributed_message_header) || size > (long)sizeof(narrow))
+	if (halo2_mode_game() != 3 || size < (int32_t)sizeof(struct distributed_message_header) || size > (int32_t)sizeof(narrow))
 		return FALSE;
 	narrow_size = network_distributed_share_narrow(machine_index != NONE, message, (int)size, narrow, (int)sizeof(narrow));
 	if (narrow_size < (int)sizeof(struct distributed_message_header))

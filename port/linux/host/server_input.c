@@ -143,26 +143,26 @@ void halo_input_shown_name(const char *binding, char *shown, size_t size)
 		snprintf(shown, size, "%s", binding);
 }
 
-unsigned long halo_keyboard_actions(short controller_index)
+uint32_t halo_keyboard_actions(short controller_index)
 {
 	(void)controller_index;
 	return 0;
 }
 
 /* (the number keys: the server has no keyboard) */
-unsigned long halo_keyboard_number_keys(void)
+uint32_t halo_keyboard_number_keys(void)
 {
 	return 0;
 }
 
 /* (B and the menus' back keys: the server has no keyboard) */
-unsigned long halo_keyboard_game_menu_keys(void)
+uint32_t halo_keyboard_game_menu_keys(void)
 {
 	return 0;
 }
 
 /* (the main menu's letters: the server has no keyboard) */
-unsigned long halo_keyboard_menu_letters(void)
+uint32_t halo_keyboard_menu_letters(void)
 {
 	return 0;
 }
@@ -180,7 +180,7 @@ int halo_keyboard_prompts_player(int local_player_index)
 }
 #endif
 
-int halo_keyboard_action_shown(int action, char *shown, unsigned long size)
+int halo_keyboard_action_shown(int action, char *shown, uint32_t size)
 {
 	(void)action;
 	if (size)
@@ -190,12 +190,12 @@ int halo_keyboard_action_shown(int action, char *shown, unsigned long size)
 
 /* Forge's monitor's keys (port/linux/game/forge.c, which the server builds
 with the rest of port/linux/game): a server has no keyboard */
-unsigned long halo_forge_keys(void)
+uint32_t halo_forge_keys(void)
 {
 	return 0;
 }
 
-int halo_forge_key_shown(int key, char *shown, unsigned long size)
+int halo_forge_key_shown(int key, char *shown, uint32_t size)
 {
 	(void)key;
 	if (size)

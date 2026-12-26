@@ -62,7 +62,7 @@ folder, saved mission identity or network map name is renamed.
 
 ## Reading route and boundaries
 
-1. [menu_functions.c](../../port/linux/game/menu_functions.c):
+1. [menu_functions.c](../../games/halo/ui/native/menu_functions.c):
    `mcc_map_description_show` and `lobby_map_show` supply MCC display indices.
 2. [mcc_manifest.c](../../port/linux/src/mcc_manifest.c):
    `mcc_manifest_package_root` follows the actual existing MCC path mapping.
@@ -80,10 +80,10 @@ folder, saved mission identity or network map name is renamed.
    paths. POSIX uses held directory descriptors; Windows checks reparse points
    and the opened file's final path. This file runs in the Android host through
    the generated `posix.h` guest bridge.
-6. [mcc_menu_preview.c](../../port/linux/game/mcc_menu_preview.c):
+6. [mcc_menu_preview.c](../../games/halo/compatibility/mcc_menu_preview.c):
    `mcc_menu_preview_draw` owns texture caching, centered cropping and clipping.
 
-The minimal hooks in [ui_widget.c](../../source/interface/ui_widget.c) are
+The minimal hooks in [ui_widget.c](../../games/halo/ui/ui_widget.c) are
 necessary because the shared widget renderer otherwise treats a picture's
 display index as a frame in the loaded tag and draws text without MCC-aware
 wrapping. Only MCC indices on the level-picture tag enter the new image path;
@@ -117,7 +117,7 @@ Edition maps; there is no separate MCC browser.
 
 ## MCC completion badges
 
-[mcc_progress.c](../../port/linux/game/mcc_progress.c) stores completion in
+[mcc_progress.c](../../games/halo/compatibility/mcc_progress.c) stores completion in
 `mcc_completed.dat` beside each player's native profile. Records identify the
 full `mcc_maps\\package\\mission` path, so equally named missions in different
 packages and different profiles do not share awards. Normal, Heroic and Legendary

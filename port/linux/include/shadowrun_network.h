@@ -28,74 +28,74 @@ SPDX-License-Identifier: GPL-3.0-or-later
 /* its round, as the host has it */
 struct shadowrun_network_round
 {
-	long round;
-	long team_rounds[2];
-	long team_lives[2];
+	int32_t round;
+	int32_t team_rounds[2];
+	int32_t team_lives[2];
 	boolean buy_phase;
 	boolean between_rounds;
 	boolean buy_menus_closed;
 	boolean game_over;
 	boolean artifact_taken;
 	boolean capturing;
-	long phase_start_time;
-	long round_start_time;
-	long capture_ticks;
+	int32_t phase_start_time;
+	int32_t round_start_time;
+	int32_t capture_ticks;
 };
 
 /* a player's round */
 struct shadowrun_network_player
 {
-	long money;
-	long kills;
-	long magic_kills;
-	long deaths;
-	long death_round;
+	int32_t money;
+	int32_t kills;
+	int32_t magic_kills;
+	int32_t deaths;
+	int32_t death_round;
 	boolean last_survivor;
 	boolean zombie;
 };
 
 void game_engine_shadowrun_network_round(struct shadowrun_network_round *round);
 void game_engine_shadowrun_network_set_round(struct shadowrun_network_round const *round);
-boolean game_engine_shadowrun_network_player(long player_index, struct shadowrun_network_player *player);
-void game_engine_shadowrun_network_set_player(long player_index, struct shadowrun_network_player const *player);
+boolean game_engine_shadowrun_network_player(int32_t player_index, struct shadowrun_network_player *player);
+void game_engine_shadowrun_network_set_player(int32_t player_index, struct shadowrun_network_player const *player);
 
 /* ---------- the abilities' (shadowrun_abilities.c) */
 
 /* a player's unit's abilities, as the host has them */
 struct shadowrun_network_abilities
 {
-	unsigned long charges;      /* a bit an ability it has */
+	uint32_t charges;      /* a bit an ability it has */
 	byte tech[16];
-	long selected_slot;
+	int32_t selected_slot;
 	real essence;
-	long essence_held;
-	long cooldown;
+	int32_t essence_held;
+	int32_t cooldown;
 	boolean ghost;
 	boolean spirit_animal;
 	boolean gliding;            /* its Glider (its object's 0x1A4 below 1) */
-	long casts;                 /* counted up a cast, its slot below */
-	long cast_slot;
+	int32_t casts;                 /* counted up a cast, its slot below */
+	int32_t cast_slot;
 };
 
 /* FALSE when the player has no unit */
-boolean shadowrun_abilities_network(long player_index, struct shadowrun_network_abilities *abilities);
+boolean shadowrun_abilities_network(int32_t player_index, struct shadowrun_network_abilities *abilities);
 /* (a client) set from its host's; its own selection kept while a request
 for it is on its way */
-void shadowrun_abilities_network_set(long player_index, struct shadowrun_network_abilities const *abilities,
+void shadowrun_abilities_network_set(int32_t player_index, struct shadowrun_network_abilities const *abilities,
 	boolean keep_selection);
 /* a player's grenade button made a cast with a magic selected (its
 0x9B810): the button taken from the unit's controls, the cast asked of the
 abilities; on every machine, as the player's action reaches its unit */
-void shadowrun_abilities_player_control(long player_index, word *control_flags);
+void shadowrun_abilities_player_control(int32_t player_index, word *control_flags);
 
 /* ---------- the buy menu's (shadowrun_buy_menu.c) */
 
 /* (the host) a purchase of an item of its table, a gift of 250 to a
 teammate, a rack for the weapon held, for any player: checked as its own
 menu checks them. TRUE when made */
-boolean shadowrun_buy_menu_apply_item(long player_index, long item);
-boolean shadowrun_buy_menu_apply_gift(long player_index, long teammate_player_index);
-boolean shadowrun_buy_menu_apply_rack(long player_index);
+boolean shadowrun_buy_menu_apply_item(int32_t player_index, int32_t item);
+boolean shadowrun_buy_menu_apply_gift(int32_t player_index, int32_t teammate_player_index);
+boolean shadowrun_buy_menu_apply_rack(int32_t player_index);
 
 /* ---------- this module's */
 
@@ -121,16 +121,16 @@ void shadowrun_network_update(void);
 state is its host's */
 boolean shadowrun_network_client(void);
 /* (a client) a player's purchase or selection asked of the host */
-void shadowrun_network_request(long player_index, long kind, long argument);
+void shadowrun_network_request(int32_t player_index, int32_t kind, int32_t argument);
 /* (a client) whether a player's request of that kind waits for its host
 to take it */
-boolean shadowrun_network_request_pending(long player_index, long kind);
+boolean shadowrun_network_request_pending(int32_t player_index, int32_t kind);
 
 /* the console link's (shadowrun_network.c): a client's while its host is a
 console without Delta Peer, and the test of a console host's */
 boolean shadowrun_network_console_host(void);
-void shadowrun_network_console_link_client_frame(boolean joined, unsigned long host_address, long machine_index);
-void shadowrun_network_console_link_host_frame(unsigned char const *machine_indices, unsigned long const *addresses,
+void shadowrun_network_console_link_client_frame(boolean joined, uint32_t host_address, int32_t machine_index);
+void shadowrun_network_console_link_host_frame(unsigned char const *machine_indices, uint32_t const *addresses,
 	int count);
 
 #endif

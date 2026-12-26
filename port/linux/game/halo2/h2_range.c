@@ -62,20 +62,20 @@ The measurements are the same ones the real engine's scripts produce (tools/h2ra
 #define H2_ALIGN __attribute__((force_align_arg_pointer))
 
 void platform_log(char const *format, ...);
-long h2_ai_range_variants(char const *filter);
-long h2_ai_range_squads(char const *filter);
-long h2_ai_range_spawn(char const *character, char const *weapon, real_point3d const *position, real facing, short team,
-	short rank, boolean braindead, long *out_actor_index, char *why, size_t why_size);
-long hs_runtime_end_all_threads(void);
-long hs_runtime_sleep_all_script_threads(void);
-void h2_ai_range_see(long actor_index, long unit_index);
-short h2_ai_range_squad(char const *name, int place, long *actors, short maximum);
-void h2_ai_range_describe(long actor_index, char *out, size_t size);
-void h2_ai_range_animations(long actor_index, char *base, char *action, size_t size);
-static void range_anim_log(long const *actors, int count);
-void unit_kill(long unit_index);
-void h2_range_inject(char const *command, long delay);
-void actor_braindead(long actor_index, boolean braindead);
+int32_t h2_ai_range_variants(char const *filter);
+int32_t h2_ai_range_squads(char const *filter);
+int32_t h2_ai_range_spawn(char const *character, char const *weapon, real_point3d const *position, real facing, short team,
+	short rank, boolean braindead, int32_t *out_actor_index, char *why, size_t why_size);
+int32_t hs_runtime_end_all_threads(void);
+int32_t hs_runtime_sleep_all_script_threads(void);
+void h2_ai_range_see(int32_t actor_index, int32_t unit_index);
+short h2_ai_range_squad(char const *name, int place, int32_t *actors, short maximum);
+void h2_ai_range_describe(int32_t actor_index, char *out, size_t size);
+void h2_ai_range_animations(int32_t actor_index, char *base, char *action, size_t size);
+static void range_anim_log(int32_t const *actors, int count);
+void unit_kill(int32_t unit_index);
+void h2_range_inject(char const *command, int32_t delay);
+void actor_braindead(int32_t actor_index, boolean braindead);
 boolean cinematic_in_progress(void);
 void main_skip_cinematic(void);
 
@@ -93,8 +93,8 @@ struct range_thing
 	real face;                  /* degrees; 1000 = toward the origin, 1001 = away */
 	short team;
 	short rank;                 /* 3: the regular character (default), 4: its major (rank=major) - the squad's "major upgrade" */
-	long object_index;
-	long actor_index;
+	int32_t object_index;
+	int32_t actor_index;
 	real_point3d position;
 };
 
@@ -109,13 +109,13 @@ struct range_state
 	boolean log_rounds;
 	FILE *results, *rounds;
 	char out_folder[256];
-	long player_unit;
+	int32_t player_unit;
 	/* (the script) */
 	char lines[RANGE_MAXIMUM_LINES][200];
 	int line_count, line_next;
 	boolean busy;
 	int step;
-	long step_tick;
+	int32_t step_tick;
 	char current[200];
 	boolean env_started;
 	/* (the trigger) */
@@ -130,27 +130,27 @@ struct range_test
 {
 	boolean active;
 	char kind[8], weapon[48], target[32];
-	long target_object, player_unit;
+	int32_t target_object, player_unit;
 	real distance;
-	long first_fire_tick, kill_tick, start_tick;
-	long fired, on_target, other_object, structure, nothing;
-	long assisted;               /* (rounds the player's aim assist had the target for: player_aim_projectile's) */
-	long hidden, hidden_hits;    /* (rounds fired with the level between the camera and all of the target - its head, middle and feet - and of those, hits) */
-	long hidden_rounds[32];
-	long damage_events, direct_events;
+	int32_t first_fire_tick, kill_tick, start_tick;
+	int32_t fired, on_target, other_object, structure, nothing;
+	int32_t assisted;               /* (rounds the player's aim assist had the target for: player_aim_projectile's) */
+	int32_t hidden, hidden_hits;    /* (rounds fired with the level between the camera and all of the target - its head, middle and feet - and of those, hits) */
+	int32_t hidden_rounds[32];
+	int32_t damage_events, direct_events;
 	double shield_damage, body_damage;
 	double shield_fraction, body_fraction;      /* the same, of the target's maximum shield / body */
 	real maximum_shield, maximum_body;
 	boolean heal;
 	char first_hit_region[40], first_hit_material[40];
 	char other_names[160];
-	long regions_hit[8];
+	int32_t regions_hit[8];
 	char region_names[8][40];
 };
 
 static struct range_test T;
 
-static char const *tag_short(long tag_index)
+static char const *tag_short(int32_t tag_index)
 {
 	char const *name = tag_index != NONE ? tag_get_name(tag_index) : "-";
 	char const *slash = strrchr(name, '\\');
@@ -197,7 +197,7 @@ static struct range_thing *thing_find(char const *name)
 	return NULL;
 }
 
-static struct damage_resistance const *collision_resistance(long object_index)
+static struct damage_resistance const *collision_resistance(int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct object_definition *definition;
@@ -210,7 +210,7 @@ static struct damage_resistance const *collision_resistance(long object_index)
 	return &collision_model_definition_get(definition->object.collision_model.index)->resistance;
 }
 
-static char const *material_name(long object_index, short material)
+static char const *material_name(int32_t object_index, short material)
 {
 	struct damage_resistance const *resistance = collision_resistance(object_index);
 
@@ -219,7 +219,7 @@ static char const *material_name(long object_index, short material)
 	return TAG_BLOCK_GET_ELEMENT(&resistance->materials, material, struct damage_resistance_material)->name;
 }
 
-static char const *region_name(long object_index, short region)
+static char const *region_name(int32_t object_index, short region)
 {
 	struct damage_resistance const *resistance = collision_resistance(object_index);
 
@@ -240,15 +240,15 @@ static real distance_from_player(real_point3d const *point)
 }
 
 /* a projectile of the player's unit made (a round fired) */
-H2_ALIGN void h2_range_projectile_new(long projectile_index)
+H2_ALIGN void h2_range_projectile_new(int32_t projectile_index)
 {
 	struct object_datum *projectile;
 
 	if (!T.active || T.player_unit == NONE || !(projectile = object_try_and_get(projectile_index)))
 		return;
 	if (getenv("HALO_H2_RANGE_DEBUG"))
-		platform_log("range: projectile %s owner %lx (player %lx) trigger %.1f", tag_short(projectile->definition_index),
-			(unsigned long)projectile->object.owner_object_index, (unsigned long)T.player_unit, (double)R.trigger);
+		platform_log("range: projectile %s owner %x (player %x) trigger %.1f", tag_short(projectile->definition_index),
+			(uint32_t)projectile->object.owner_object_index, (uint32_t)T.player_unit, (double)R.trigger);
 	if (projectile->object.owner_object_index != T.player_unit)
 		return;
 	if (!T.fired)
@@ -292,11 +292,11 @@ H2_ALIGN void h2_range_projectile_new(long projectile_index)
 }
 
 /* a projectile struck something: what, where, which collision region and material */
-H2_ALIGN void h2_range_shot(long projectile_index, struct collision_result const *collision)
+H2_ALIGN void h2_range_shot(int32_t projectile_index, struct collision_result const *collision)
 {
 	struct object_datum *projectile = object_try_and_get(projectile_index);
 	char const *what = "nothing";
-	long target;
+	int32_t target;
 	real err_degrees;
 
 	if (!T.active || !projectile || projectile->object.owner_object_index != T.player_unit)
@@ -304,7 +304,7 @@ H2_ALIGN void h2_range_shot(long projectile_index, struct collision_result const
 	target = T.target_object;
 	if (collision->type == _collision_result_object && collision->object_index != NONE && object_try_and_get(collision->object_index))
 	{
-		long ultimate = object_get_ultimate_parent(collision->object_index);
+		int32_t ultimate = object_get_ultimate_parent(collision->object_index);
 
 		if (collision->object_index == target || ultimate == target)
 		{
@@ -316,7 +316,7 @@ H2_ALIGN void h2_range_shot(long projectile_index, struct collision_result const
 				{
 					T.hidden_hits++;
 					T.hidden_rounds[k] = NONE;
-					rounds_line("hidden-hit\t%ld\ta round fired with the target out of the camera's sight struck it", (long)game_time_get());
+					rounds_line("hidden-hit\t%d\ta round fired with the target out of the camera's sight struck it", (int32_t)game_time_get());
 				}
 			}
 			T.on_target++;
@@ -389,10 +389,10 @@ H2_ALIGN void h2_range_shot(long projectile_index, struct collision_result const
 
 		if (R.player_unit != NONE && object_try_and_get(R.player_unit))
 			unit_get_camera_position(R.player_unit, &camera);
-		rounds_line("shot-at\t%ld\thit %.3f above the target's feet\tthe player's camera %.3f above its feet", (long)game_time_get(),
+		rounds_line("shot-at\t%d\thit %.3f above the target's feet\tthe player's camera %.3f above its feet", (int32_t)game_time_get(),
 			(double)(collision->point.z - feet.z), (double)(camera.z - me.z));
 	}
-	rounds_line("shot\t%ld\t%s\t%s\t%s\tregion=%s\tmaterial=%s\tnode=%d\tdist=%.2f\terr=%.2f", (long)game_time_get(), tag_short(projectile->definition_index), what,
+	rounds_line("shot\t%d\t%s\t%s\t%s\tregion=%s\tmaterial=%s\tnode=%d\tdist=%.2f\terr=%.2f", (int32_t)game_time_get(), tag_short(projectile->definition_index), what,
 		collision->type == _collision_result_object && collision->object_index != NONE && object_try_and_get(collision->object_index) ?
 		tag_short(object_get(collision->object_index)->definition_index) : (collision->type == _collision_result_structure ? "bsp" : "-"),
 		collision->type == _collision_result_object ? region_name(collision->object_index, collision->region_index) : "-",
@@ -401,7 +401,7 @@ H2_ALIGN void h2_range_shot(long projectile_index, struct collision_result const
 }
 
 /* damage an object took */
-H2_ALIGN void h2_range_damage(long object_index, struct damage_data const *damage, real shield_before, real body_before, short node_index,
+H2_ALIGN void h2_range_damage(int32_t object_index, struct damage_data const *damage, real shield_before, real body_before, short node_index,
 	short region_index, short material_index, boolean direct)
 {
 	struct object_datum *object = object_try_and_get(object_index);
@@ -434,7 +434,7 @@ H2_ALIGN void h2_range_damage(long object_index, struct damage_data const *damag
 		if (!T.kill_tick)
 			T.kill_tick = game_time_get();
 	}
-	rounds_line("damage\t%ld\t%s\tshield %.2f->%.2f\tbody %.2f->%.2f\tregion=%s\tmaterial=%s\t%s\tregion_damage=%d\tdestroyed=%04x", (long)game_time_get(),
+	rounds_line("damage\t%d\t%s\tshield %.2f->%.2f\tbody %.2f->%.2f\tregion=%s\tmaterial=%s\t%s\tregion_damage=%d\tdestroyed=%04x", (int32_t)game_time_get(),
 		damage->definition_index != NONE ? tag_short(damage->definition_index) : "-",
 		(double)(shield_before * object->object.maximum_shield_vitality), (double)(object->object.shield_vitality * object->object.maximum_shield_vitality),
 		(double)(body_before * object->object.maximum_body_vitality), (double)(object->object.body_vitality * object->object.maximum_body_vitality),
@@ -444,9 +444,9 @@ H2_ALIGN void h2_range_damage(long object_index, struct damage_data const *damag
 
 /* (player_control.c, the range's line) the trace's presses this tick: jump, crouch, grenade, reload as the unit's
 control flags, "run" as the forward throttle */
-static unsigned long range_flags_now;
+static uint32_t range_flags_now;
 static real range_forward_now;
-H2_ALIGN unsigned long h2_range_control_flags(real *forward)
+H2_ALIGN uint32_t h2_range_control_flags(real *forward)
 {
 	*forward = R.env_started ? range_forward_now : 0.0f;
 	return R.env_started ? range_flags_now : 0;
@@ -482,7 +482,7 @@ static void results_write(char const *json)
 
 static boolean player_unit_get(void)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 
 	/* (HALO_H2_RANGE_FIRST_PLAYER=1: a dedicated server's range drives the
 	first player's unit, a joined client's, for a network test of what the
@@ -523,10 +523,10 @@ static void polar_position(struct range_thing const *thing, real_point3d *out)
 		out->z = R.origin.z;
 }
 
-static long tag_find_named(long group, char const *needle)
+static int32_t tag_find_named(int32_t group, char const *needle)
 {
 	struct tag_iterator tags;
-	long tag_index, found = NONE;
+	int32_t tag_index, found = NONE;
 
 	/* (a whole name first - "h2\vehicles\warthog" is also the start of the gauss hog's) */
 	tag_iterator_new(&tags, group);
@@ -549,7 +549,7 @@ static long tag_find_named(long group, char const *needle)
 	return found;
 }
 
-static void face_object(long object_index, real_point3d const *at, real degrees)
+static void face_object(int32_t object_index, real_point3d const *at, real degrees)
 {
 	real yaw;
 	real_vector3d forward, up = { 0.0f, 0.0f, 1.0f };
@@ -585,7 +585,7 @@ static boolean thing_spawn(struct range_thing *thing)
 	thing->actor_index = NONE;
 	if (thing->kind == THING_ACTOR)
 	{
-		long actor_index = NONE;
+		int32_t actor_index = NONE;
 		real_point3d lifted = at;
 		short team = thing->team;
 
@@ -617,7 +617,7 @@ static boolean thing_spawn(struct range_thing *thing)
 	}
 	else
 	{
-		long definition = tag_find_named(thing->kind == THING_WEAPON ? 'weap' : thing->kind == THING_UNIT ? 'bipd' : 'vehi', thing->what1);
+		int32_t definition = tag_find_named(thing->kind == THING_WEAPON ? 'weap' : thing->kind == THING_UNIT ? 'bipd' : 'vehi', thing->what1);
 		struct object_placement_data placement;
 		real yaw;
 
@@ -769,7 +769,7 @@ yaw" lines (a layout's origin line takes them) */
 static void range_spot(real x, real y, real z)
 {
 	static const real distances[] = { 5.0f, 10.0f, 15.0f, 20.0f, 30.0f };
-	unsigned long const flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit);
+	uint32_t const flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit);
 	int d, k;
 
 	for (k = 0; k < (int)NUMBEROF(distances); k++)
@@ -801,8 +801,8 @@ static void range_scan(int radius, int step)
 	real_point3d base;
 	int x, y, kept = 0, i;
 	struct { real flat, x, y, z, yaw; } best[8];
-	unsigned long const flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit);
-	long grounded = 0, level = 0;
+	uint32_t const flags = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit);
+	int32_t grounded = 0, level = 0;
 
 	memset(best, 0, sizeof(best));
 	if (!player_unit_get())
@@ -889,7 +889,7 @@ static void range_scan(int radius, int step)
 			}
 		}
 	}
-	platform_log("range: scan: %ld ground points, %ld level fans", grounded, level);
+	platform_log("range: scan: %d ground points, %d level fans", grounded, level);
 	for (i = 0; i < kept; i++)
 		platform_log("range: scan: origin %.1f %.1f %.2f %.0f   (ground varies %.2f wu over the fan)", (double)best[i].x, (double)best[i].y,
 			(double)best[i].z + 0.05, (double)(best[i].yaw * 180.0f / 3.14159265f), (double)best[i].flat);
@@ -969,7 +969,7 @@ static void player_aim_at(real_point3d const *point)
 }
 
 /* refill a thing's shield and body (a corpse cannot be) */
-static boolean object_refill(long object_index)
+static boolean object_refill(int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 
@@ -983,23 +983,23 @@ static boolean object_refill(long object_index)
 /* "trace NAME|player TICKS [press=fire|melee|grenade|jump|reload@TICK:HOLD,...]": every tick something changes, a line
 with the tick, the object's shield and body points, its place and speed, and (the player) its weapon's rounds and its
 grenades - the same numbers a memory reader takes from the retail game, for timings and damage over time */
-static struct { long object_index; long start, ticks; char name[32]; char last[300]; char presses[160]; char aimat[32]; float aimz; char plast[400]; float pitch; int have_pitch; char also[32]; } TR = { NONE };
-static int trace_press_now(long t, char const *what)
+static struct { int32_t object_index; int32_t start, ticks; char name[32]; char last[300]; char presses[160]; char aimat[32]; float aimz; char plast[400]; float pitch; int have_pitch; char also[32]; } TR = { NONE };
+static int trace_press_now(int32_t t, char const *what)
 {
 	char const *p = TR.presses;
 
 	while ((p = strstr(p, what)) != NULL)
 	{
-		long at = 0, hold = 1;
+		int32_t at = 0, hold = 1;
 
-		if (sscanf(p + strlen(what), "@%ld:%ld", &at, &hold) >= 1 && t >= at && t < at + hold)
+		if (sscanf(p + strlen(what), "@%d:%d", &at, &hold) >= 1 && t >= at && t < at + hold)
 			return 1;
 		p += strlen(what);
 	}
 	return 0;
 }
 
-static short model_get_node_count_for_range(long definition_index)
+static short model_get_node_count_for_range(int32_t definition_index)
 {
 	struct object_definition *od = object_definition_get(definition_index);
 	struct model *model = od->object.model.index != NONE ? model_definition_get(od->object.model.index) : NULL;
@@ -1052,13 +1052,13 @@ struct test_fire
 	char weapon[48], target[32], mode[8], aim[40];
 	real off;                /* (off=DEG: the aim that many degrees left of the target, from the player's camera; - right) */
 	int pulls, interval, done_pulls, hold;   /* (hold: ticks the trigger is held each pull, 1 a tap) */
-	long next_pull, trigger_off, end_tick;
+	int32_t next_pull, trigger_off, end_tick;
 	int kill_pull;           /* the pull in whose window the target died (0: it did not) */
 	/* (the window of the pull now: what the counters were when it began) */
-	long window_fired, window_on, window_events;
+	int32_t window_fired, window_on, window_events;
 	double window_shield, window_body, window_shield_fraction, window_body_fraction;
 	double shield_loss[FIRE_MAXIMUM_PULLS], body_loss[FIRE_MAXIMUM_PULLS], shield_frac[FIRE_MAXIMUM_PULLS], body_frac[FIRE_MAXIMUM_PULLS];
-	long rounds[FIRE_MAXIMUM_PULLS], on_target[FIRE_MAXIMUM_PULLS], events[FIRE_MAXIMUM_PULLS];
+	int32_t rounds[FIRE_MAXIMUM_PULLS], on_target[FIRE_MAXIMUM_PULLS], events[FIRE_MAXIMUM_PULLS];
 	int window_open;
 };
 static struct test_fire F;
@@ -1094,13 +1094,13 @@ static void fire_window_close(void)
 	F.rounds[n] = T.fired - F.window_fired;
 	F.on_target[n] = T.on_target - F.window_on;
 	F.events[n] = T.damage_events - F.window_events;
-	rounds_line("pull\t%d\tshield %.2f\tbody %.2f\trounds %ld\ton_target %ld\tevents %ld", n + 1, F.shield_loss[n], F.body_loss[n], F.rounds[n], F.on_target[n], F.events[n]);
+	rounds_line("pull\t%d\tshield %.2f\tbody %.2f\trounds %d\ton_target %d\tevents %d", n + 1, F.shield_loss[n], F.body_loss[n], F.rounds[n], F.on_target[n], F.events[n]);
 }
 
 static void fire_finish(void)
 {
 	char json[2200];
-	long ticks_to_kill = T.kill_tick && T.first_fire_tick ? T.kill_tick - T.first_fire_tick : 0;
+	int32_t ticks_to_kill = T.kill_tick && T.first_fire_tick ? T.kill_tick - T.first_fire_tick : 0;
 	int k, n, pulls_hit = 0, pulls = F.done_pulls < FIRE_MAXIMUM_PULLS ? F.done_pulls : FIRE_MAXIMUM_PULLS, killed_pull = F.kill_pull;
 	double shield_sum = 0.0, body_sum = 0.0, rounds_sum = 0.0, on_sum = 0.0, shield_frac_sum = 0.0, body_frac_sum = 0.0;
 	char regions[200] = "";
@@ -1119,13 +1119,13 @@ static void fire_finish(void)
 	if (killed_pull > 0 && killed_pull < pulls)
 		pulls = killed_pull;       /* (the pulls up to the kill: what a runner that stops at the kill counts) */
 	for (k = 0; k < 8 && T.region_names[k][0]; k++)
-		snprintf(regions + strlen(regions), sizeof(regions) - strlen(regions), "%s%s:%ld", k ? "," : "", T.region_names[k], T.regions_hit[k]);
+		snprintf(regions + strlen(regions), sizeof(regions) - strlen(regions), "%s%s:%d", k ? "," : "", T.region_names[k], T.regions_hit[k]);
 	snprintf(json, sizeof(json),
 		"{\"engine\":\"ours\",\"kind\":\"fire\",\"weapon\":\"%s\",\"target\":\"%s\",\"dist\":%.1f,\"mode\":\"%s\",\"aim\":\"%s\",\"off\":%.1f,\"pulls\":%d,"
 		"\"pulls_hit\":%d,\"hit_pull_rate\":%.3f,\"shield_frac_per_pull\":%.4f,\"body_frac_per_pull\":%.4f,\"max_shield\":%.1f,\"max_body\":%.1f,\"shield_per_pull\":%.3f,\"body_per_pull\":%.3f,\"shield_per_hit_pull\":%.3f,\"body_per_hit_pull\":%.3f,"
 		"\"killed\":%s,\"ttk_s\":%.2f,\"pulls_to_kill\":%d,"
-		"\"rounds\":%ld,\"on_target\":%ld,\"round_hit_rate\":%.3f,\"rounds_per_pull\":%.2f,\"shield_per_round\":%.3f,\"body_per_round\":%.3f,"
-		"\"other_object\":%ld,\"structure\":%ld,\"assisted\":%ld,\"hidden\":%ld,\"hidden_hits\":%ld,\"regions\":\"%s\",\"first_region\":\"%s\",\"first_material\":\"%s\",\"blocked_by\":\"%s\"}",
+		"\"rounds\":%d,\"on_target\":%d,\"round_hit_rate\":%.3f,\"rounds_per_pull\":%.2f,\"shield_per_round\":%.3f,\"body_per_round\":%.3f,"
+		"\"other_object\":%d,\"structure\":%d,\"assisted\":%d,\"hidden\":%d,\"hidden_hits\":%d,\"regions\":\"%s\",\"first_region\":\"%s\",\"first_material\":\"%s\",\"blocked_by\":\"%s\"}",
 		T.weapon, T.target, (double)T.distance, F.mode, F.aim, (double)F.off, pulls, pulls_hit, pulls > 0 ? (double)pulls_hit / pulls : 0.0,
 		pulls > 0 ? shield_frac_sum / pulls : 0.0, pulls > 0 ? body_frac_sum / pulls : 0.0, (double)T.maximum_shield, (double)T.maximum_body,
 		pulls > 0 ? shield_sum / pulls : 0.0, pulls > 0 ? body_sum / pulls : 0.0, pulls_hit > 0 ? shield_sum / pulls_hit : 0.0, pulls_hit > 0 ? body_sum / pulls_hit : 0.0,
@@ -1142,7 +1142,7 @@ static void fire_finish(void)
 /* returns TRUE while the test runs */
 static boolean test_fire_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	struct range_thing *thing = thing_find(F.target);
 	real_point3d aim;
 
@@ -1315,9 +1315,9 @@ struct test_ai
 	char a[32], b[32];
 	int seconds;
 	boolean ai_on;
-	long start;
+	int32_t start;
 	int a_total, b_total;
-	long first_death, wipe_tick;
+	int32_t first_death, wipe_tick;
 	char winner[8];
 };
 static struct test_ai A;
@@ -1347,7 +1347,7 @@ static void group_count(char const *group, int *living, int *total, double *shie
 
 static boolean test_ai_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	int a_living, b_living, at, bt, i;
 	double as, ab, bs, bb;
 
@@ -1391,7 +1391,7 @@ static boolean test_ai_update(void)
 	if (!A.first_death && (a_living < at || b_living < bt))
 		A.first_death = now;
 	if ((now - A.start) % RANGE_TICKS_PER_SECOND == 0)
-		rounds_line("ai\t%ld\t%s=%d(%.0f/%.0f)\t%s=%d(%.0f/%.0f)", (long)(now - A.start) / RANGE_TICKS_PER_SECOND, A.a, a_living, as, ab, A.b, b_living, bs, bb);
+		rounds_line("ai\t%d\t%s=%d(%.0f/%.0f)\t%s=%d(%.0f/%.0f)", (int32_t)(now - A.start) / RANGE_TICKS_PER_SECOND, A.a, a_living, as, ab, A.b, b_living, bs, bb);
 	if ((a_living == 0 || b_living == 0 || now - A.start >= A.seconds * RANGE_TICKS_PER_SECOND) && A.ai_on)
 	{
 		char json[600];
@@ -1417,21 +1417,21 @@ struct test_crash
 {
 	char vehicle[48], dir[8];
 	real speed;
-	long vehicle_object;
+	int32_t vehicle_object;
 	real body_before, min_body;
-	long start, spawn_tick;
+	int32_t start, spawn_tick;
 	real wall_bearing, wall_distance;
 };
 static struct test_crash C;
 
 static boolean test_crash_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	struct object_datum *object = C.vehicle_object != NONE ? object_try_and_get(C.vehicle_object) : NULL;
 
 	if (R.step == 0)
 	{
-		long definition = tag_find_named('vehi', C.vehicle);
+		int32_t definition = tag_find_named('vehi', C.vehicle);
 		struct object_placement_data placement;
 		real_point3d at = R.origin;
 		real yaw = R.yaw;
@@ -1598,7 +1598,7 @@ struct test_watch
 	int seconds, every;
 	int see, flee, unflee, kill, kill2, shoot2, shoot, shootn, shot;
 	char other[48];
-	long start;
+	int32_t start;
 	real_point3d last;
 	boolean have_last;
 	/* orders=NAME: the squad's orders set right after it is placed; moves=T:X,Y,Z;...: the player stood
@@ -1611,7 +1611,7 @@ struct test_watch
 	char quiet[48];
 };
 static struct test_watch W;
-static struct { long object_index; int every; char name[48]; } DL = { NONE, 0, "" };
+static struct { int32_t object_index; int every; char name[48]; } DL = { NONE, 0, "" };
 static FILE *track_file;
 
 static void track_line(char const *format, ...) __attribute__((format(printf, 1, 2)));
@@ -1636,7 +1636,7 @@ static void track_line(char const *format, ...)
 }
 
 /* (unit_dialogue.c) a unit's vocalization chosen, the Halo 2 line it speaks ("-": none) */
-H2_ALIGN void h2_range_voice(long unit_index, short vocalization_type, char const *type_name, char const *line)
+H2_ALIGN void h2_range_voice(int32_t unit_index, short vocalization_type, char const *type_name, char const *line)
 {
 	int i;
 	char const *who = "?";
@@ -1651,30 +1651,30 @@ H2_ALIGN void h2_range_voice(long unit_index, short vocalization_type, char cons
 	}
 	if (!strcmp(who, "?"))
 	{
-		snprintf(unit_name, sizeof(unit_name), "u%lx", (unsigned long)unit_index);
+		snprintf(unit_name, sizeof(unit_name), "u%x", (uint32_t)unit_index);
 		who = unit_name;
 	}
-	track_line("voice\t%ld\t%.2f\t%s\t%d\t%s\t%s", (long)game_time_get(), (double)(game_time_get() - W.start) / RANGE_TICKS_PER_SECOND, who,
+	track_line("voice\t%d\t%.2f\t%s\t%d\t%s\t%s", (int32_t)game_time_get(), (double)(game_time_get() - W.start) / RANGE_TICKS_PER_SECOND, who,
 		(int)vocalization_type, type_name ? type_name : "?", line ? line : "-");
 }
 
 /* (source/ai: RANGE_STAT) a behaviour's decision - a grenade considered / thrown, a dive tried, a surprise, an evade ... -
 one row to range-track.tsv: "stat TICK S ACTOR KEY VALUE" */
-H2_ALIGN void h2_range_stat(long actor_index, char const *key, long value)
+H2_ALIGN void h2_range_stat(int32_t actor_index, char const *key, int32_t value)
 {
 	if (!R.env_started)
 		return;
-	track_line("stat\t%ld\t%.2f\ta%lx\t%s\t%ld", (long)game_time_get(), (double)(game_time_get() - W.start) / RANGE_TICKS_PER_SECOND,
-		(unsigned long)actor_index, key, value);
+	track_line("stat\t%d\t%.2f\ta%x\t%s\t%d", (int32_t)game_time_get(), (double)(game_time_get() - W.start) / RANGE_TICKS_PER_SECOND,
+		(uint32_t)actor_index, key, value);
 }
 
 /* "watch @SQUAD ...": a level squad placed (its own orders and zones), every actor of it tracked as SQUAD/N */
 static boolean test_watch_squad_update(void)
 {
-	long now = game_time_get();
-	long second = (now - W.start) / RANGE_TICKS_PER_SECOND;
+	int32_t now = game_time_get();
+	int32_t second = (now - W.start) / RANGE_TICKS_PER_SECOND;
 	boolean on_second = R.step != 0 && (now - W.start) % RANGE_TICKS_PER_SECOND == 0;
-	long actors[32];
+	int32_t actors[32];
 	short count, k;
 	char line[200];
 	static real_point3d last[32];
@@ -1687,7 +1687,7 @@ static boolean test_watch_squad_update(void)
 		count = h2_ai_range_squad(W.name + 1, 1, actors, 32);
 		if (W.other[0])
 		{
-			long others[32];
+			int32_t others[32];
 
 			h2_ai_range_squad(W.other, 3, others, 32);
 			h2_ai_range_squad(W.other, 1, others, 32);
@@ -1700,7 +1700,7 @@ static boolean test_watch_squad_update(void)
 		memset(have, 0, sizeof(have));
 		W.start = now;
 		R.step = 1;
-		track_line("start\t%ld\t0\t%s\t%d actors", (long)now, W.name, (int)count);
+		track_line("start\t%d\t0\t%s\t%d actors", (int32_t)now, W.name, (int)count);
 		W.move_next = 0;
 	}
 	/* (the orders two ticks after the placing: the placed squad takes its initial order on its first tick) */
@@ -1709,7 +1709,7 @@ static boolean test_watch_squad_update(void)
 		extern boolean h2_ai_range_set_orders(char const *squad_name, char const *order_name);
 		boolean set = h2_ai_range_set_orders(W.name + 1, W.orders);
 
-		track_line("event\t%ld\t%.2f\t%s\torders %s%s", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name, W.orders,
+		track_line("event\t%d\t%.2f\t%s\torders %s%s", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name, W.orders,
 			set ? "" : " (unknown)");
 	}
 	while (W.move_next < W.move_count && (real)(now - W.start) >= W.moves[W.move_next].t * RANGE_TICKS_PER_SECOND && player_unit_get())
@@ -1718,7 +1718,7 @@ static boolean test_watch_squad_update(void)
 
 		at.x = W.moves[W.move_next].x, at.y = W.moves[W.move_next].y, at.z = W.moves[W.move_next].z;
 		player_stand(&at, 0.0f);
-		track_line("event\t%ld\t%.2f\t%s\tmove %.2f %.2f %.2f", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name,
+		track_line("event\t%d\t%.2f\t%s\tmove %.2f %.2f %.2f", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name,
 			(double)at.x, (double)at.y, (double)at.z);
 		W.move_next++;
 	}
@@ -1729,7 +1729,7 @@ static boolean test_watch_squad_update(void)
 		real_point3d at;
 
 		object_get_origin(R.player_unit, &at);
-		track_line("player\t%ld\t%ld\t%s\t%.3f\t%.3f\t%.3f", (long)now, second, W.name, (double)at.x, (double)at.y, (double)at.z);
+		track_line("player\t%d\t%d\t%s\t%.3f\t%.3f\t%.3f", (int32_t)now, second, W.name, (double)at.x, (double)at.y, (double)at.z);
 	}
 	if (R.step == 1 && now == W.start)
 		return TRUE;
@@ -1741,24 +1741,24 @@ static boolean test_watch_squad_update(void)
 	{
 		for (k = 0; k < count; k++)
 			h2_ai_range_see(actors[k], R.player_unit);
-		track_line("event\t%ld\t%ld\t%s\tsee", (long)now, second, W.name);
+		track_line("event\t%d\t%d\t%s\tsee", (int32_t)now, second, W.name);
 	}
 	if (on_second && W.flee >= 0 && second == W.flee)
 	{
 		hs_compile_and_evaluate("ai_debug_flee_always 1");
-		track_line("event\t%ld\t%ld\t%s\tflee", (long)now, second, W.name);
+		track_line("event\t%d\t%d\t%s\tflee", (int32_t)now, second, W.name);
 	}
 	if (on_second && W.unflee >= 0 && second == W.unflee)
 	{
 		hs_compile_and_evaluate("ai_debug_flee_always 0");
-		track_line("event\t%ld\t%ld\t%s\tunflee", (long)now, second, W.name);
+		track_line("event\t%d\t%d\t%s\tunflee", (int32_t)now, second, W.name);
 	}
 	/* (shoot2=S: the other squad shot dead - sniper rounds by no one, damage_object, as the real runner does: the real engine's
 	Grunts do not react to an ai_kill of their leaders) */
 	if (((W.shoot2 >= 0 && second >= W.shoot2 && second < W.shoot2 + 5 && W.other[0]) || (W.shoot >= 0 && second >= W.shoot && second < W.shoot + 5)) &&
 		(now - W.start) % 6 == 0)
 	{
-		long others[32];
+		int32_t others[32];
 		char line[300];
 		char const *target = W.shoot >= 0 && second >= W.shoot && second < W.shoot + 5 ? W.name + 1 : W.other;
 		short n = h2_ai_range_squad(target, 0, others, 32);
@@ -1779,12 +1779,12 @@ static boolean test_watch_squad_update(void)
 					/* (a sniper round's damage effect, as the real runner's damage_object: pain, death lines and
 					the AI's reactions follow a real hit - the shield and body depleted as before when the level
 					has no such effect) */
-					static long sniper = NONE - 1;
+					static int32_t sniper = NONE - 1;
 
 					if (sniper == NONE - 1)
 					{
 						struct tag_iterator tags;
-						long tag;
+						int32_t tag;
 
 						sniper = NONE;
 						tag_iterator_new(&tags, 'jpt!');
@@ -1802,7 +1802,7 @@ static boolean test_watch_squad_update(void)
 						}
 						platform_log("range: shots deal %s", sniper != NONE ? tag_get_name(sniper) : "(none: depleted)");
 					}
-					static long last_target = NONE;
+					static int32_t last_target = NONE;
 					static int hits;
 
 					hits = last_target == leader->meta.unit_index ? hits + 1 : 1;
@@ -1821,8 +1821,8 @@ static boolean test_watch_squad_update(void)
 					else
 					{
 						/* (no such effect, or the target took 5 rounds and lives - a Hunter: depleted) */
-						track_line("event\t%ld\t%.2f\t%s\tdepleted u%lx", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name,
-							(unsigned long)leader->meta.unit_index);
+						track_line("event\t%d\t%.2f\t%s\tdepleted u%x", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name,
+							(uint32_t)leader->meta.unit_index);
 						object_deplete_shield(leader->meta.unit_index);
 						object_deplete_body(leader->meta.unit_index);
 					}
@@ -1832,20 +1832,20 @@ static boolean test_watch_squad_update(void)
 				}
 			}
 			if (h2_ai_range_squad(target, 0, others, 32) == 0)
-				track_line("event\t%ld\t%.2f\t%s\tshot2 %s", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name, target);
+				track_line("event\t%d\t%.2f\t%s\tshot2 %s", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name, target);
 		}
 	}
 	if (on_second && W.kill2 >= 0 && second == W.kill2 && W.other[0])
 	{
-		long others[32];
+		int32_t others[32];
 
 		h2_ai_range_squad(W.other, 2, others, 32);
-		track_line("event\t%ld\t%ld\t%s\tkill2 %s", (long)now, second, W.name, W.other);
+		track_line("event\t%d\t%d\t%s\tkill2 %s", (int32_t)now, second, W.name, W.other);
 	}
 	if (on_second && W.kill >= 0 && second == W.kill)
 	{
 		h2_ai_range_squad(W.name + 1, 2, actors, 32);
-		track_line("event\t%ld\t%ld\t%s\tkill", (long)now, second, W.name);
+		track_line("event\t%d\t%d\t%s\tkill", (int32_t)now, second, W.name);
 	}
 	/* (each second: the living actors of the squad and of the other squad, and every living biped of the level by its tag's
 	name - the Flood audit's carriers bursting, combat forms dropping infection forms, bodies getting up: "count TICK S SQ=N
@@ -1853,10 +1853,10 @@ static boolean test_watch_squad_update(void)
 	/* (each living biped of the last tick that is not now: "gone TICK S TAG dead|deleted KILLER-TAG DAMAGE Z" - the attacker
 	that did it the most harm) */
 	{
-		static long previous[256], previous_tag[256];
+		static int32_t previous[256], previous_tag[256];
 		static real previous_z[256];
 		static short previous_count;
-		long living[256], living_tag[256];
+		int32_t living[256], living_tag[256];
 		real living_z[256];
 		short living_count = 0, p;
 		struct object_iterator iterator;
@@ -1866,7 +1866,7 @@ static boolean test_watch_squad_update(void)
 		{
 			struct object_datum *was = object_try_and_get(previous[p]);
 			char const *name = tag_get_name(previous_tag[p]), *killer_name = "-";
-			long killer = NONE;
+			int32_t killer = NONE;
 			real most = 0.0f;
 
 			if (was && was->definition_index == previous_tag[p] && !TEST_FLAG(was->object.damage_flags, _object_dead_bit))
@@ -1884,7 +1884,7 @@ static boolean test_watch_squad_update(void)
 				if (killer != NONE && (k_object = object_try_and_get(killer)) != NULL)
 					killer_name = tag_get_name(k_object->definition_index);
 			}
-			track_line("gone\t%ld\t%.2f\t%s\t%s\t%s\t%s\t%.2f\t%.2f", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name,
+			track_line("gone\t%d\t%.2f\t%s\t%s\t%s\t%s\t%.2f\t%.2f", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name,
 				name ? (strrchr(name, '\\') ? strrchr(name, '\\') + 1 : name) : "?", was && was->definition_index == previous_tag[p] ? "dead" : "deleted",
 				strrchr(killer_name, '\\') ? strrchr(killer_name, '\\') + 1 : killer_name, (double)most, (double)previous_z[p]);
 		}
@@ -1897,8 +1897,8 @@ static boolean test_watch_squad_update(void)
 			living_tag[living_count] = object->definition_index;
 			living_z[living_count++] = object->object.position.z;
 		}
-		memcpy(previous, living, sizeof(long) * living_count);
-		memcpy(previous_tag, living_tag, sizeof(long) * living_count);
+		memcpy(previous, living, sizeof(int32_t) * living_count);
+		memcpy(previous_tag, living_tag, sizeof(int32_t) * living_count);
 		memcpy(previous_z, living_z, sizeof(real) * living_count);
 		previous_count = living_count;
 	}
@@ -1910,7 +1910,7 @@ static boolean test_watch_squad_update(void)
 		int counts[24], kinds = 0, j;
 		char census[600];
 		size_t used = 0;
-		long others[32];
+		int32_t others[32];
 		short n_other = W.other[0] ? h2_ai_range_squad(W.other, 0, others, 32) : -1;
 
 		R.step = 2;
@@ -1933,17 +1933,17 @@ static boolean test_watch_squad_update(void)
 		census[0] = 0;
 		for (j = 0; j < kinds && used < sizeof(census); j++)
 			used += snprintf(census + used, sizeof(census) - used, " %s=%d", names[j], counts[j]);
-		track_line("count\t%ld\t%.2f\t%s\t%s=%d |%s", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name, W.name + 1, (int)count,
+		track_line("count\t%d\t%.2f\t%s\t%s=%d |%s", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name, W.name + 1, (int)count,
 			census);
 		if (n_other >= 0)
-			track_line("count2\t%ld\t%.2f\t%s\t%s=%d", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name, W.other, (int)n_other);
+			track_line("count2\t%d\t%.2f\t%s\t%s=%d", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name, W.other, (int)n_other);
 	}
 	if ((now - W.start) % W.every == 0)
 	{
 		for (k = 0; k < count && k < 32; k++)
 		{
 			struct actor_datum *actor = (struct actor_datum *)datum_try_and_get(actor_data, actors[k]);
-			long unit_index = actor ? actor->meta.unit_index : NONE;
+			int32_t unit_index = actor ? actor->meta.unit_index : NONE;
 			real_point3d at;
 			real speed = 0.0f;
 			char what[300];
@@ -1951,16 +1951,16 @@ static boolean test_watch_squad_update(void)
 			/* (a swarm - the infection forms -: its first units, each a row "SQUAD/K.N" with no actor description) */
 			if (actor && actor->meta.swarm)
 			{
-				long u = actor->meta.swarm_unit_index;
+				int32_t u = actor->meta.swarm_unit_index;
 				int n;
 
 				for (n = 0; u != NONE && n < 4 && object_try_and_get(u); n++, u = unit_get(u)->unit.swarm_next_unit_index)
 				{
 					object_get_origin(u, &at);
-					track_line("track\t%ld\t%.2f\t%s/%d.%d\t%.3f\t%.3f\t%.3f\t-\t%s\t-1\tswarm\t%d\t-\t-\tbody=%.2f\tu%lx", (long)now,
+					track_line("track\t%d\t%.2f\t%s/%d.%d\t%.3f\t%.3f\t%.3f\t-\t%s\t-1\tswarm\t%d\t-\t-\tbody=%.2f\tu%x", (int32_t)now,
 						(double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name + 1, (int)k, n, (double)at.x, (double)at.y, (double)at.z,
 						unit_get(u)->unit.melee_attack_state ? "melee" : "-", (int)actor->state.combat_status, (double)unit_get(u)->object.body_vitality,
-						(unsigned long)u);
+						(uint32_t)u);
 				}
 				continue;
 			}
@@ -1972,18 +1972,18 @@ static boolean test_watch_squad_update(void)
 			last[k] = at;
 			have[k] = TRUE;
 			h2_ai_range_describe(actors[k], what, sizeof(what));
-			track_line("track\t%ld\t%.2f\t%s/%d\t%.3f\t%.3f\t%.3f\t%.3f\t%s\tu%lx", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name + 1, (int)k,
-				(double)at.x, (double)at.y, (double)at.z, (double)speed, what, (unsigned long)unit_index);
+			track_line("track\t%d\t%.2f\t%s/%d\t%.3f\t%.3f\t%.3f\t%.3f\t%s\tu%x", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name + 1, (int)k,
+				(double)at.x, (double)at.y, (double)at.z, (double)speed, what, (uint32_t)unit_index);
 		}
 	}
 	if (now - W.start >= W.seconds * RANGE_TICKS_PER_SECOND)
 	{
 		hs_compile_and_evaluate("ai_debug_flee_always 0");
-		track_line("end\t%ld\t%.2f\t%s", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name);
+		track_line("end\t%d\t%.2f\t%s", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name);
 		h2_ai_range_squad(W.name + 1, 3, actors, 32);
 		if (W.other[0])
 		{
-			long others[32];
+			int32_t others[32];
 
 			h2_ai_range_squad(W.other, 3, others, 32);
 		}
@@ -1995,7 +1995,7 @@ static boolean test_watch_squad_update(void)
 /* (watch, fight) every animation an actor starts that is not plain locomotion - a dive, an evade, a surprise, a throw, a
 gesture, a melee, a mode of its own (flee, panic, stunned, cower ...) - one row each to range-track.tsv:
 "anim TICK S UNIT CHANNEL NAME ACTION" (for the special behaviours' tables) */
-static struct { long actor; char base[64], action[64]; } range_anim_seen[64];
+static struct { int32_t actor; char base[64], action[64]; } range_anim_seen[64];
 
 static boolean range_anim_plain(char const *name)
 {
@@ -2022,7 +2022,7 @@ static boolean range_anim_plain(char const *name)
 	return FALSE;
 }
 
-static void range_anim_log(long const *actors, int count)
+static void range_anim_log(int32_t const *actors, int count)
 {
 	int k, j, free_slot;
 
@@ -2059,22 +2059,22 @@ static void range_anim_log(long const *actors, int count)
 				*end = 0;
 		}
 		if (strcmp(base, range_anim_seen[j].base) && !range_anim_plain(base))
-			track_line("anim\t%ld\t%.2f\ta%lx\tbase\t%s\t%s", (long)game_time_get(), (double)(game_time_get() - W.start) / RANGE_TICKS_PER_SECOND,
-				(unsigned long)actors[k], base, act ? act : "?");
+			track_line("anim\t%d\t%.2f\ta%x\tbase\t%s\t%s", (int32_t)game_time_get(), (double)(game_time_get() - W.start) / RANGE_TICKS_PER_SECOND,
+				(uint32_t)actors[k], base, act ? act : "?");
 		if (strcmp(action, range_anim_seen[j].action) && strcmp(action, "-"))
-			track_line("anim\t%ld\t%.2f\ta%lx\taction\t%s\t%s", (long)game_time_get(), (double)(game_time_get() - W.start) / RANGE_TICKS_PER_SECOND,
-				(unsigned long)actors[k], action, act ? act : "?");
+			track_line("anim\t%d\t%.2f\ta%x\taction\t%s\t%s", (int32_t)game_time_get(), (double)(game_time_get() - W.start) / RANGE_TICKS_PER_SECOND,
+				(uint32_t)actors[k], action, act ? act : "?");
 		snprintf(range_anim_seen[j].base, sizeof(range_anim_seen[j].base), "%s", base);
 		snprintf(range_anim_seen[j].action, sizeof(range_anim_seen[j].action), "%s", action);
 	}
 }
 
 /* "fight SECONDS SQUAD...": level squads placed together and left to fight SECONDS (their voices to range-track.tsv), then erased */
-static struct { int seconds; char squads[6][48]; int count; long start; } FG;
+static struct { int seconds; char squads[6][48]; int count; int32_t start; } FG;
 
 static boolean test_fight_update(void)
 {
-	long now = game_time_get(), actors[32];
+	int32_t now = game_time_get(), actors[32];
 	int i;
 
 	if (R.step == 0)
@@ -2088,7 +2088,7 @@ static boolean test_fight_update(void)
 		FG.start = now;
 		W.start = now;
 		R.step = 1;
-		track_line("start\t%ld\t0\tfight:%s\t%d squads", (long)now, FG.squads[0], FG.count);
+		track_line("start\t%d\t0\tfight:%s\t%d squads", (int32_t)now, FG.squads[0], FG.count);
 		return TRUE;
 	}
 	for (i = 0; i < FG.count; i++)
@@ -2121,9 +2121,9 @@ static boolean test_fight_update(void)
 					*strchr(strchr(action, '\t') + 1, '\t') = 0;
 				{
 					/* (then its firing position, its path's destination and its squad's order) */
-					extern char const *h2_ai_actor_order_name(long actor_index);
+					extern char const *h2_ai_actor_order_name(int32_t actor_index);
 
-					track_line("pos\t%ld\t%.2f\t%s/%d\t%.3f\t%.3f\t%.3f\t%s\tfp %d\tdest %.1f %.1f %.1f\t%s\tdanger %.1f crouch %d", (long)now,
+					track_line("pos\t%d\t%.2f\t%s/%d\t%.3f\t%.3f\t%.3f\t%s\tfp %d\tdest %.1f %.1f %.1f\t%s\tdanger %.1f crouch %d", (int32_t)now,
 						(double)(now - FG.start) / RANGE_TICKS_PER_SECOND,
 						FG.squads[i], k, (double)a->input.position.body_position.x, (double)a->input.position.body_position.y,
 						(double)a->input.position.body_position.z, action, (int)a->firing_positions.current_position_index,
@@ -2140,7 +2140,7 @@ static boolean test_fight_update(void)
 
 		for (i = 0; i < FG.count; i++)
 			snprintf(counts + strlen(counts), sizeof(counts) - strlen(counts), " %s=%d", FG.squads[i], (int)h2_ai_range_squad(FG.squads[i], 0, actors, 32));
-		track_line("living\t%ld\t%.2f\tfight\t%s", (long)now, (double)(now - FG.start) / RANGE_TICKS_PER_SECOND, counts);
+		track_line("living\t%d\t%.2f\tfight\t%s", (int32_t)now, (double)(now - FG.start) / RANGE_TICKS_PER_SECOND, counts);
 		/* (each squad's median distance from its actors to their nearest living enemy actor of the other squads: where they
 		fight from - a Grunt throws inside 2-15 wu) */
 		{
@@ -2149,7 +2149,7 @@ static boolean test_fight_update(void)
 
 			for (i = 0; i < FG.count; i++)
 			{
-				long mine[32], theirs[32];
+				int32_t mine[32], theirs[32];
 				short n = h2_ai_range_squad(FG.squads[i], 0, mine, 32), k;
 				real nearest[32];
 				short m = 0;
@@ -2195,12 +2195,12 @@ static boolean test_fight_update(void)
 					snprintf(distances + strlen(distances), sizeof(distances) - strlen(distances), " %s=%.1f", FG.squads[i], (double)nearest[m / 2]);
 				}
 			}
-			track_line("distance\t%ld\t%.2f\tfight\t%s", (long)now, (double)(now - FG.start) / RANGE_TICKS_PER_SECOND, distances);
+			track_line("distance\t%d\t%.2f\tfight\t%s", (int32_t)now, (double)(now - FG.start) / RANGE_TICKS_PER_SECOND, distances);
 		}
 	}
 	if (now - FG.start >= FG.seconds * RANGE_TICKS_PER_SECOND)
 	{
-		track_line("end\t%ld\t%.2f\tfight", (long)now, (double)(now - FG.start) / RANGE_TICKS_PER_SECOND);
+		track_line("end\t%d\t%.2f\tfight", (int32_t)now, (double)(now - FG.start) / RANGE_TICKS_PER_SECOND);
 		for (i = 0; i < FG.count; i++)
 			h2_ai_range_squad(FG.squads[i], 3, actors, 32);
 		return FALSE;
@@ -2210,9 +2210,9 @@ static boolean test_fight_update(void)
 
 static boolean test_watch_update(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	struct range_thing *t = thing_find(W.name);
-	long second = (now - W.start) / RANGE_TICKS_PER_SECOND;
+	int32_t second = (now - W.start) / RANGE_TICKS_PER_SECOND;
 	boolean on_second = R.step != 0 && (now - W.start) % RANGE_TICKS_PER_SECOND == 0;
 
 	if (!t || t->kind != THING_ACTOR)
@@ -2240,28 +2240,28 @@ static boolean test_watch_update(void)
 		W.start = now;
 		W.have_last = FALSE;
 		R.step = 1;
-		track_line("start\t%ld\t0\t%s\t%s\t%s", (long)now, W.name, t->what1, t->what2);
+		track_line("start\t%d\t0\t%s\t%s\t%s", (int32_t)now, W.name, t->what1, t->what2);
 		return TRUE;
 	}
 	if (on_second && W.see >= 0 && second == W.see && t->actor_index != NONE && player_unit_get())
 	{
 		h2_ai_range_see(t->actor_index, R.player_unit);
-		track_line("event\t%ld\t%ld\t%s\tsee", (long)now, second, W.name);
+		track_line("event\t%d\t%d\t%s\tsee", (int32_t)now, second, W.name);
 	}
 	if (on_second && W.flee >= 0 && second == W.flee)
 	{
 		hs_compile_and_evaluate("ai_debug_flee_always 1");
-		track_line("event\t%ld\t%ld\t%s\tflee", (long)now, second, W.name);
+		track_line("event\t%d\t%d\t%s\tflee", (int32_t)now, second, W.name);
 	}
 	if (on_second && W.unflee >= 0 && second == W.unflee)
 	{
 		hs_compile_and_evaluate("ai_debug_flee_always 0");
-		track_line("event\t%ld\t%ld\t%s\tunflee", (long)now, second, W.name);
+		track_line("event\t%d\t%d\t%s\tunflee", (int32_t)now, second, W.name);
 	}
 	if (on_second && W.kill >= 0 && second == W.kill && t->object_index != NONE && object_try_and_get(t->object_index))
 	{
 		unit_kill(t->object_index);
-		track_line("event\t%ld\t%ld\t%s\tkill", (long)now, second, W.name);
+		track_line("event\t%d\t%d\t%s\tkill", (int32_t)now, second, W.name);
 	}
 	if ((now - W.start) % W.every == 0 && t->object_index != NONE && object_try_and_get(t->object_index))
 	{
@@ -2281,13 +2281,13 @@ static boolean test_watch_update(void)
 		what[0] = 0;
 		if (t->actor_index != NONE)
 			h2_ai_range_describe(t->actor_index, what, sizeof(what));
-		track_line("track\t%ld\t%.2f\t%s\t%.3f\t%.3f\t%.3f\t%.3f\t%s", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name,
+		track_line("track\t%d\t%.2f\t%s\t%.3f\t%.3f\t%.3f\t%.3f\t%s", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name,
 			(double)at.x, (double)at.y, (double)at.z, (double)speed, what);
 	}
 	if (now - W.start >= W.seconds * RANGE_TICKS_PER_SECOND)
 	{
 		hs_compile_and_evaluate("ai_debug_flee_always 0");
-		track_line("end\t%ld\t%.2f\t%s", (long)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name);
+		track_line("end\t%d\t%.2f\t%s", (int32_t)now, (double)(now - W.start) / RANGE_TICKS_PER_SECOND, W.name);
 		if (t->object_index != NONE && object_try_and_get(t->object_index))
 			object_delete(t->object_index);
 		t->object_index = t->actor_index = NONE;
@@ -2377,7 +2377,7 @@ static boolean line_start(char const *line)
 	{
 		char what[160] = "";
 		real_point3d at;
-		long effect;
+		int32_t effect;
 		int i;
 
 		char *plus;
@@ -2427,7 +2427,7 @@ static boolean line_start(char const *line)
 	if (!strcmp(word, "place") || !strcmp(word, "erase"))
 	{
 		char squad[48];
-		long actors[32];
+		int32_t actors[32];
 
 		if (sscanf(line, "%*s %47s", squad) == 1)
 			platform_log("range: %s %s: %d actors", word, squad, (int)h2_ai_range_squad(squad, !strcmp(word, "place") ? 1 : 3, actors, 32));
@@ -2436,7 +2436,7 @@ static boolean line_start(char const *line)
 	if (!strcmp(word, "killchar"))
 	{
 		char squad[48], prefix[32];
-		long actors[32];
+		int32_t actors[32];
 		short n, k;
 
 		if (sscanf(line, "%*s %47s %31s", squad, prefix) == 2 && (n = h2_ai_range_squad(squad, 0, actors, 32)) > 0)
@@ -2449,15 +2449,15 @@ static boolean line_start(char const *line)
 
 				if (!name || strncmp(slash ? slash + 1 : name, prefix, strlen(prefix)) || actor->meta.unit_index == NONE)
 					continue;
-				platform_log("range: killchar %s: %s (unit %08lx)", squad, slash ? slash + 1 : name, (unsigned long)actor->meta.unit_index);
-				track_line("event\t%ld\t0\t%s\tkillchar %s %08lx", (long)game_time_get(), squad, slash ? slash + 1 : name,
-					(unsigned long)actor->meta.unit_index);
+				platform_log("range: killchar %s: %s (unit %08x)", squad, slash ? slash + 1 : name, (uint32_t)actor->meta.unit_index);
+				track_line("event\t%d\t0\t%s\tkillchar %s %08x", (int32_t)game_time_get(), squad, slash ? slash + 1 : name,
+					(uint32_t)actor->meta.unit_index);
 				/* (killed by the player's battle-rifle round with kill-instantly, as the original game's tests kill the
 				leader with the BR - unit_kill's act of god never came for an actor asleep in the object sleep, and a
 				death by damage is credited to the player; falls back to unit_kill) */
 				{
-					long effect = tag_find_named('jpt!', "h2\\weapons\\battle_rifle bullet damage");
-					long player_unit = R.player_unit != NONE && object_try_and_get(R.player_unit) ? R.player_unit : NONE;
+					int32_t effect = tag_find_named('jpt!', "h2\\weapons\\battle_rifle bullet damage");
+					int32_t player_unit = R.player_unit != NONE && object_try_and_get(R.player_unit) ? R.player_unit : NONE;
 
 					if (effect != NONE)
 					{
@@ -2494,7 +2494,7 @@ static boolean line_start(char const *line)
 	{
 		char what[160] = "", *plus;
 		float dx = 0.0f, dy = 0.0f, dz = 0.0f;
-		long effect, unit = player_unit_get() ? R.player_unit : NONE;
+		int32_t effect, unit = player_unit_get() ? R.player_unit : NONE;
 
 		if (sscanf(line, "%*s %159s %f %f %f", what, &dx, &dy, &dz) >= 1 && unit != NONE)
 		{
@@ -2521,7 +2521,7 @@ static boolean line_start(char const *line)
 		char what[160] = "", name[32] = "", *plus;
 		float dx = 0.0f, dy = 0.0f, dz = 0.0f;
 		struct range_thing *thing;
-		long effect;
+		int32_t effect;
 
 		if (sscanf(line, "%*s %159s %31s %f %f %f", what, name, &dx, &dy, &dz) >= 2 && (thing = thing_find(name)) != NULL &&
 			thing->object_index != NONE && object_try_and_get(thing->object_index))
@@ -2579,7 +2579,7 @@ static boolean line_start(char const *line)
 		memset(&TR, 0, sizeof(TR));
 		TR.object_index = NONE;
 		TR.ticks = 150;
-		if (sscanf(line, "%*s %31s %ld", TR.name, &TR.ticks) < 1)
+		if (sscanf(line, "%*s %31s %d", TR.name, &TR.ticks) < 1)
 			return FALSE;
 		if ((k = arg_value(line, "press=")) != NULL)
 			sscanf(k, "%159s", TR.presses);
@@ -2605,40 +2605,40 @@ static boolean line_start(char const *line)
 	{
 		struct data_iterator players;
 		struct player_datum *player, *victim = NULL, *killer = NULL;
-		long who = NONE, by = NONE, seat = 0;
+		int32_t who = NONE, by = NONE, seat = 0;
 		char name[32] = "";
 		struct range_thing *thing = NULL;
 
-		if (!strcmp(word, "seat") && sscanf(line, "%*s %ld %31s %ld", &who, name, &seat) < 3)
+		if (!strcmp(word, "seat") && sscanf(line, "%*s %d %31s %d", &who, name, &seat) < 3)
 			return FALSE;
-		if (!strcmp(word, "killplayer") && sscanf(line, "%*s %ld by %ld", &who, &by) < 2)
+		if (!strcmp(word, "killplayer") && sscanf(line, "%*s %d by %d", &who, &by) < 2)
 			return FALSE;
 		data_iterator_new(&players, player_data);
 		while ((player = (struct player_datum *)data_iterator_next(&players)) != NULL)
 		{
-			long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(players.datum_index);
+			int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(players.datum_index);
 
 			if (absolute == who)
 				victim = player;
 			if (absolute == by)
 				killer = player;
 			if (!strcmp(word, "stats"))
-				platform_log("range: stats player %ld team %d: kills %d assists %d deaths %d", absolute, (int)player->team_index,
+				platform_log("range: stats player %d team %d: kills %d assists %d deaths %d", absolute, (int)player->team_index,
 					(int)player->statistics.kills[0], (int)player->statistics.assists[0], (int)player->statistics.deaths);
 		}
 		if (!strcmp(word, "seat"))
 		{
 			if (victim && victim->unit_index != NONE && (thing = thing_find(name)) != NULL && thing->object_index != NONE)
-				platform_log("range: seat player %ld in %s seat %ld: %s", who, name, seat,
+				platform_log("range: seat player %d in %s seat %d: %s", who, name, seat,
 					unit_enter_seat_ignoring_enemies(victim->unit_index, thing->object_index, (short)seat) ? "in" : "refused");
 			else
-				platform_log("range: seat player %ld in %s seat %ld: no such player or thing", who, name, seat);
+				platform_log("range: seat player %d in %s seat %d: no such player or thing", who, name, seat);
 		}
 		if (!strcmp(word, "killplayer") && victim && killer && victim->unit_index != NONE && killer->unit_index != NONE)
 		{
-			long victim_unit = victim->unit_index, killer_unit = killer->unit_index;
+			int32_t victim_unit = victim->unit_index, killer_unit = killer->unit_index;
 			struct damage_data damage;
-			long effect = tag_find_named('jpt!', "melee");
+			int32_t effect = tag_find_named('jpt!', "melee");
 			struct object_datum *o;
 
 			if (effect != NONE && (o = object_try_and_get(victim_unit)) != NULL)
@@ -2654,7 +2654,7 @@ static boolean line_start(char const *line)
 				o->object.shield_vitality = 0.0f;
 				object_cause_damage(&damage, victim_unit, NONE, NONE, NONE, NULL);
 			}
-			platform_log("range: killplayer %ld by %ld (%s): %s", who, by, effect != NONE ? tag_get_name(effect) : "no damage effect",
+			platform_log("range: killplayer %d by %d (%s): %s", who, by, effect != NONE ? tag_get_name(effect) : "no damage effect",
 				(o = object_try_and_get(victim_unit)) == NULL || TEST_FLAG(o->object.damage_flags, _object_dead_bit) ? "dead" : "alive");
 		}
 		return FALSE;
@@ -2852,7 +2852,7 @@ static boolean line_start(char const *line)
 
 			DL.object_index = n != NONE ? object_index_from_name_index(n) : NONE;
 			snprintf(DL.name, sizeof(DL.name), "%s", name);
-			platform_log("range: devlog %s -> object %ld", name, (long)DL.object_index);
+			platform_log("range: devlog %s -> object %d", name, (int32_t)DL.object_index);
 		}
 		return FALSE;
 	}
@@ -2868,7 +2868,7 @@ static boolean line_start(char const *line)
 			struct object_datum const *p = object_get(R.player_unit);
 			real_matrix4x3 const *nodes = (real_matrix4x3 const *)object_get_node_matrices(R.player_unit);
 
-			track_line("biped\t%ld\tplayer\torigin %.3f %.3f %.3f\tnode0 %.3f %.3f %.3f\tsphere %.3f %.3f %.3f r %.3f", (long)game_time_get(),
+			track_line("biped\t%d\tplayer\torigin %.3f %.3f %.3f\tnode0 %.3f %.3f %.3f\tsphere %.3f %.3f %.3f r %.3f", (int32_t)game_time_get(),
 				(double)p->object.position.x, (double)p->object.position.y, (double)p->object.position.z,
 				nodes ? (double)nodes[0].position.x : 0.0, nodes ? (double)nodes[0].position.y : 0.0, nodes ? (double)nodes[0].position.z : 0.0,
 				(double)p->object.bounding_sphere_center.x, (double)p->object.bounding_sphere_center.y,
@@ -2881,9 +2881,9 @@ static boolean line_start(char const *line)
 
 			if (TEST_FLAG(object->object.damage_flags, _object_dead_bit) || iterator.index == R.player_unit)
 				continue;
-			track_line("biped\t%ld\t%s\t%.2f\t%.2f\t%.2f\tactor %lx\tteam %d\tvitality %.1f/%.1f\t%s", (long)game_time_get(), tag_get_name(object->definition_index),
+			track_line("biped\t%d\t%s\t%.2f\t%.2f\t%.2f\tactor %x\tteam %d\tvitality %.1f/%.1f\t%s", (int32_t)game_time_get(), tag_get_name(object->definition_index),
 				(double)object->object.position.x, (double)object->object.position.y, (double)object->object.position.z,
-				(unsigned long)unit->unit.actor_index, (int)object->object.owner_team_index,
+				(uint32_t)unit->unit.actor_index, (int)object->object.owner_team_index,
 				/* (its maximum body / shield and its actor variant - the Legendary vitality) */
 				(double)object->object.maximum_body_vitality, (double)object->object.maximum_shield_vitality,
 				unit->unit.actor_index != NONE && actor_try_and_get(unit->unit.actor_index) &&
@@ -2914,7 +2914,7 @@ static boolean line_start(char const *line)
 			for (r = 0; r < OBJECT_REGIONS_WITH_STATE; r++)
 				n += snprintf(buf + n, sizeof(buf) - n, " %d:%d/%d%s", r, (int)object_region_permutation_get(t->object_index, r),
 					(int)object_region_damage_get(t->object_index, r), TEST_FLAG(object->object.regions_destroyed_flags, r) ? "D" : "");
-			rounds_line("regions\t%ld\t%s\tdestroyed=%04x\t%s", (long)game_time_get(), name, (unsigned)object->object.regions_destroyed_flags, buf);
+			rounds_line("regions\t%d\t%s\tdestroyed=%04x\t%s", (int32_t)game_time_get(), name, (unsigned)object->object.regions_destroyed_flags, buf);
 			platform_log("range: regions %s destroyed=%04x%s", name, (unsigned)object->object.regions_destroyed_flags, buf);
 		}
 		else
@@ -2954,11 +2954,11 @@ static boolean line_start(char const *line)
 
 					object_get_origin(R.player_unit, &player);
 					vector_from_points3d(&root->position, &player, &d);
-					rounds_line("player\t%ld\t%s\tlocal(f,l,u)=%.3f %.3f %.3f", (long)game_time_get(), name,
+					rounds_line("player\t%d\t%s\tlocal(f,l,u)=%.3f %.3f %.3f", (int32_t)game_time_get(), name,
 						dot_product3d(&d, &root->forward), dot_product3d(&d, &root->left), dot_product3d(&d, &root->up));
 				}
 				for (j = 0; j < 3; j++)
-					rounds_line("vector\t%ld\t%s\t%s\tlocal(f,l,u)=%.3f %.3f %.3f", (long)game_time_get(), name, j == 0 ? "facing" : j == 1 ? "aiming" : "looking",
+					rounds_line("vector\t%d\t%s\t%s\tlocal(f,l,u)=%.3f %.3f %.3f", (int32_t)game_time_get(), name, j == 0 ? "facing" : j == 1 ? "aiming" : "looking",
 						dot_product3d(v[j], &root->forward), dot_product3d(v[j], &root->left), dot_product3d(v[j], &root->up));
 			}
 			for (j = 0; j < node_count; j++)
@@ -2967,7 +2967,7 @@ static boolean line_start(char const *line)
 				real_vector3d d;
 
 				vector_from_points3d(&root->position, w, &d);
-				rounds_line("node\t%ld\t%s\t%d\tlocal(f,l,u)=%.3f %.3f %.3f", (long)game_time_get(), name, j,
+				rounds_line("node\t%d\t%s\t%d\tlocal(f,l,u)=%.3f %.3f %.3f", (int32_t)game_time_get(), name, j,
 					dot_product3d(&d, &root->forward), dot_product3d(&d, &root->left), dot_product3d(&d, &root->up));
 			}
 
@@ -2982,7 +2982,7 @@ static boolean line_start(char const *line)
 					real_vector3d d;
 
 					vector_from_points3d(&root->position, w, &d);
-					rounds_line("marker\t%ld\t%s\t%s\t#%d\tnode=%d\tworld=%.3f %.3f %.3f\tlocal(f,l,u)=%.3f %.3f %.3f", (long)game_time_get(), name,
+					rounds_line("marker\t%d\t%s\t%s\t#%d\tnode=%d\tworld=%.3f %.3f %.3f\tlocal(f,l,u)=%.3f %.3f %.3f", (int32_t)game_time_get(), name,
 						marker_names[k], i, markers[i].node_index, w->x, w->y, w->z,
 						dot_product3d(&d, &root->forward), dot_product3d(&d, &root->left), dot_product3d(&d, &root->up));
 				}
@@ -3002,7 +3002,7 @@ static boolean line_start(char const *line)
 		{
 			struct unit_datum *u = unit_get(R.player_unit);
 			short slot = u->unit.current_weapon_index;
-			long w = slot >= 0 ? u->unit.weapon_object_indices[slot] : NONE;
+			int32_t w = slot >= 0 ? u->unit.weapon_object_indices[slot] : NONE;
 
 			if (w != NONE && object_try_and_get(w))
 			{
@@ -3045,7 +3045,7 @@ static boolean line_start(char const *line)
 static boolean line_update(void)
 {
 	char word[16] = "";
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	sscanf(R.current, "%15s", word);
 	if (!strcmp(word, "load"))
@@ -3060,14 +3060,14 @@ static boolean line_update(void)
 			hs_runtime_end_all_threads();
 			/* (a Halo 2 campaign level's scripts asleep for good - HALO_H2_RANGE_SCRIPTS=1 keeps them running, as before) */
 			if (h2_ai_running() && !(getenv("HALO_H2_RANGE_SCRIPTS") && atoi(getenv("HALO_H2_RANGE_SCRIPTS"))))
-				platform_log("range: %ld script threads put to sleep", hs_runtime_sleep_all_script_threads());
+				platform_log("range: %d script threads put to sleep", hs_runtime_sleep_all_script_threads());
 			hs_compile_and_evaluate("ai_erase_all");
 			/* (HALO_H2_RANGE_SEED=n: another sample of a deterministic run) */
 			if (getenv("HALO_H2_RANGE_SEED"))
 			{
-				extern void set_random_seed(unsigned long seed);
+				extern void set_random_seed(uint32_t seed);
 
-				set_random_seed((unsigned long)atol(getenv("HALO_H2_RANGE_SEED")));
+				set_random_seed((uint32_t)atol(getenv("HALO_H2_RANGE_SEED")));
 			}
 			hs_compile_and_evaluate("cheat_deathless_player 1");
 			hs_compile_and_evaluate("cheat_infinite_ammo 1");
@@ -3117,14 +3117,14 @@ static boolean line_update(void)
 	if (!strcmp(word, "trace"))
 	{
 		struct object_datum *o;
-		long t = now - TR.start;
+		int32_t t = now - TR.start;
 		char line[300];
 		real_point3d at;
-		long rounds = -1, reserve = -1;
+		int32_t rounds = -1, reserve = -1;
 		int frags = -1, plasmas = -1, mag_state = -1, mag_timer = -1;
 		/* (the unit's control flags, its melee ticks (bipeds), grenade throw state, the weapon's
 		trigger 0 state and flags - to see what a press inside a burst does) */
-		unsigned long ctl = 0, trig_flags = 0;
+		uint32_t ctl = 0, trig_flags = 0;
 		int melee_ticks = -1, throw_state = -1, trig_state = -1, no_melee = -1;
 
 		if (t > TR.ticks || TR.object_index == NONE || !(o = object_try_and_get(TR.object_index)))
@@ -3174,7 +3174,7 @@ static boolean line_update(void)
 			if (strcmp(places, TR.plast))
 			{
 				snprintf(TR.plast, sizeof(TR.plast), "%s", places);
-				platform_log("range: projectiles\t%ld\t%ld\t%s", now, t, places[0] ? places : " none");
+				platform_log("range: projectiles\t%d\t%d\t%s", now, t, places[0] ? places : " none");
 			}
 		}
 		R.trigger = trace_press_now(t, "fire") ? 1.0f : 0.0f;
@@ -3199,7 +3199,7 @@ static boolean line_update(void)
 		{
 			struct unit_datum *u = unit_get(TR.object_index);
 			short slot = u->unit.current_weapon_index;
-			long w = slot >= 0 ? u->unit.weapon_object_indices[slot] : NONE;
+			int32_t w = slot >= 0 ? u->unit.weapon_object_indices[slot] : NONE;
 
 			if (w != NONE && object_try_and_get(w))
 			{
@@ -3218,8 +3218,8 @@ static boolean line_update(void)
 			if (o->object.type == _object_type_biped)
 				melee_ticks = ((struct biped_datum *)u)->biped.player_melee_ticks;
 		}
-		snprintf(line, sizeof(line), "shield %.3f body %.3f at %.3f %.3f %.3f v %.3f %.3f %.3f rounds %ld %ld grenades %d %d mag %d %d"
-			" ctl %lx melee %d throw %d trig %d %lx nomelee %d",
+		snprintf(line, sizeof(line), "shield %.3f body %.3f at %.3f %.3f %.3f v %.3f %.3f %.3f rounds %d %d grenades %d %d mag %d %d"
+			" ctl %x melee %d throw %d trig %d %x nomelee %d",
 			(double)(o->object.shield_vitality * o->object.maximum_shield_vitality), (double)(o->object.body_vitality * o->object.maximum_body_vitality),
 			(double)at.x, (double)at.y, (double)at.z, (double)o->object.translational_velocity.i * RANGE_TICKS_PER_SECOND,
 			(double)o->object.translational_velocity.j * RANGE_TICKS_PER_SECOND, (double)o->object.translational_velocity.k * RANGE_TICKS_PER_SECOND,
@@ -3243,7 +3243,7 @@ static boolean line_update(void)
 		if (strcmp(line, TR.last))
 		{
 			snprintf(TR.last, sizeof(TR.last), "%s", line);
-			platform_log("range: trace\t%ld\t%ld\t%s\t%s", now, t, TR.name, line);
+			platform_log("range: trace\t%d\t%d\t%s\t%s", now, t, TR.name, line);
 		}
 		return TRUE;
 	}
@@ -3253,7 +3253,7 @@ static boolean line_update(void)
 static void devlog_update(void)
 {
 	real_point3d at = { 0 };
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (DL.object_index == NONE || DL.every <= 0 || now % DL.every)
 		return;
@@ -3271,16 +3271,16 @@ static void devlog_update(void)
 	{
 		struct machine_datum *m = (struct machine_datum *)object_get(DL.object_index);
 
-		track_line("dev\t%ld\t%s\t%.4f\t%.2f %.2f %.2f\tpower %.2f group %d mflags %lx open_ticks %ld sphere %.2f %.2f %.2f r %.2f fwd %.2f %.2f scale %.3f",
+		track_line("dev\t%d\t%s\t%.4f\t%.2f %.2f %.2f\tpower %.2f group %d mflags %x open_ticks %d sphere %.2f %.2f %.2f r %.2f fwd %.2f %.2f scale %.3f",
 			now, DL.name, (double)device_get_position(DL.object_index), (double)at.x, (double)at.y, (double)at.z,
-			(double)m->device.power, (int)m->device.position_group_index, (unsigned long)m->machine.flags, (long)m->machine.door_open_ticks,
+			(double)m->device.power, (int)m->device.position_group_index, (uint32_t)m->machine.flags, (int32_t)m->machine.door_open_ticks,
 			(double)m->object.bounding_sphere_center.x, (double)m->object.bounding_sphere_center.y, (double)m->object.bounding_sphere_center.z,
 			(double)m->object.bounding_sphere_radius, (double)m->object.forward.i, (double)m->object.forward.j, (double)m->object.scale);
 		if (player_unit_get())
 		{
 			struct object_datum *p = object_get(R.player_unit);
 
-			track_line("devp\t%ld\tplayer sphere %.2f %.2f %.2f r %.2f", now, (double)p->object.bounding_sphere_center.x,
+			track_line("devp\t%d\tplayer sphere %.2f %.2f %.2f r %.2f", now, (double)p->object.bounding_sphere_center.x,
 				(double)p->object.bounding_sphere_center.y, (double)p->object.bounding_sphere_center.z, (double)p->object.bounding_sphere_radius);
 		}
 	}
@@ -3308,12 +3308,12 @@ H2_ALIGN void h2_range_update(void)
 		if (!player_unit_get() || game_time_get() < 5 * RANGE_TICKS_PER_SECOND)
 		{
 			if (game_time_get() % (10 * RANGE_TICKS_PER_SECOND) == 0)
-				platform_log("range: waiting to start (tick %ld, player unit %s)", (long)game_time_get(), player_unit_get() ? "yes" : "none");
+				platform_log("range: waiting to start (tick %d, player unit %s)", (int32_t)game_time_get(), player_unit_get() ? "yes" : "none");
 			return;
 		}
 		R.env_started = TRUE;
 		R.trigger = -1.0f;
-		platform_log("range: started at tick %ld", (long)game_time_get());
+		platform_log("range: started at tick %d", (int32_t)game_time_get());
 		if (getenv("HALO_H2_RANGE"))
 		{
 			char line[260];
@@ -3327,7 +3327,7 @@ H2_ALIGN void h2_range_update(void)
 	if (!player_unit_get())
 	{
 		if (game_time_get() % (10 * RANGE_TICKS_PER_SECOND) == 0)
-			platform_log("range: no player unit at tick %ld (%ld lines waiting)", (long)game_time_get(), (long)R.line_count);
+			platform_log("range: no player unit at tick %d (%d lines waiting)", (int32_t)game_time_get(), (int32_t)R.line_count);
 		return;
 	}
 	devlog_update();
@@ -3375,12 +3375,12 @@ H2_ALIGN void h2_range_command(char const *text)
 	{
 		char group[8] = "", filter[100] = "";
 		struct tag_iterator tags;
-		long tag_index, count = 0;
+		int32_t tag_index, count = 0;
 
 		sscanf(rest, "%7s %99s", group, filter);
 		if (strlen(group) == 4)
 		{
-			long tag = ((long)group[0] << 24) | ((long)group[1] << 16) | ((long)group[2] << 8) | (long)group[3];
+			int32_t tag = ((int32_t)group[0] << 24) | ((int32_t)group[1] << 16) | ((int32_t)group[2] << 8) | (int32_t)group[3];
 
 			tag_iterator_new(&tags, tag);
 			while ((tag_index = tag_iterator_next(&tags)) != NONE)
@@ -3391,7 +3391,7 @@ H2_ALIGN void h2_range_command(char const *text)
 					count++;
 				}
 			}
-			platform_log("range: %ld %s tags", count, group);
+			platform_log("range: %d %s tags", count, group);
 		}
 	}
 	else if (!strcmp(word, "sight"))
@@ -3417,7 +3417,7 @@ H2_ALIGN void h2_range_command(char const *text)
 	{
 		real_point3d at;
 		real radius = 0.0f;
-		long object_index;
+		int32_t object_index;
 
 		if (sscanf(rest, "%f %f %f %f", &at.x, &at.y, &at.z, &radius) == 4)
 		{
@@ -3432,17 +3432,17 @@ H2_ALIGN void h2_range_command(char const *text)
 				{
 					struct device_datum *device = (struct device_datum *)object;
 
-					platform_log("range: object %08lx %s: body %.3f damage flags %lx, power %.3f position %.4f, flags %lx at %.2f %.2f %.2f",
-						(unsigned long)object_index, tag_get_name(object->definition_index), object->object.body_vitality,
-						(unsigned long)object->object.damage_flags, device->device.power, device->device.position,
-						(unsigned long)object->object.flags, object->object.position.x, object->object.position.y, object->object.position.z);
+					platform_log("range: object %08x %s: body %.3f damage flags %x, power %.3f position %.4f, flags %x at %.2f %.2f %.2f",
+						(uint32_t)object_index, tag_get_name(object->definition_index), object->object.body_vitality,
+						(uint32_t)object->object.damage_flags, device->device.power, device->device.position,
+						(uint32_t)object->object.flags, object->object.position.x, object->object.position.y, object->object.position.z);
 				}
 				else
 				{
-					platform_log("range: object %08lx %s at %.2f %.2f %.2f: body %.3f shield %.3f damage flags %lx flags %lx, colour A %.2f %.2f %.2f, function A %.3f",
-						(unsigned long)object_index, tag_get_name(object->definition_index), object->object.position.x, object->object.position.y,
+					platform_log("range: object %08x %s at %.2f %.2f %.2f: body %.3f shield %.3f damage flags %x flags %x, colour A %.2f %.2f %.2f, function A %.3f",
+						(uint32_t)object_index, tag_get_name(object->definition_index), object->object.position.x, object->object.position.y,
 						object->object.position.z, object->object.body_vitality, object->object.shield_vitality,
-						(unsigned long)object->object.damage_flags, (unsigned long)object->object.flags,
+						(uint32_t)object->object.damage_flags, (uint32_t)object->object.flags,
 						object->object.outgoing_change_colors[0].red, object->object.outgoing_change_colors[0].green,
 						object->object.outgoing_change_colors[0].blue, object->object.incoming_function_values[0]);
 				}
@@ -3455,7 +3455,7 @@ H2_ALIGN void h2_range_command(char const *text)
 	object index used as a player's action uses it, logged before and after) */
 	else if (!strcmp(word, "devices"))
 	{
-		long use_index = NONE, object_index;
+		int32_t use_index = NONE, object_index;
 
 		if (!strncmp(rest, "use ", 4))
 			use_index = strtol(rest + 4, NULL, 16);
@@ -3468,16 +3468,16 @@ H2_ALIGN void h2_range_command(char const *text)
 			return;
 		}
 		{
-			long player_index = data_next_index(player_data, NONE);
+			int32_t player_index = data_next_index(player_data, NONE);
 			struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 
 			if (player && player->unit_index != NONE)
 			{
 				struct object_datum const *unit = object_get(player->unit_index);
 
-				platform_log("range: devices: player at %.2f %.2f %.2f, action result %d object %08lx",
+				platform_log("range: devices: player at %.2f %.2f %.2f, action result %d object %08x",
 					(double)unit->object.position.x, (double)unit->object.position.y, (double)unit->object.position.z,
-					(int)player->action_result, (unsigned long)player->action_object_index);
+					(int)player->action_result, (uint32_t)player->action_object_index);
 			}
 		}
 		for (object_index = data_next_index(object_header_data, NONE); object_index != NONE;
@@ -3491,10 +3491,10 @@ H2_ALIGN void h2_range_command(char const *text)
 			if (use_index != NONE && object_index != use_index)
 				continue;
 			device = (struct device_datum *)object;
-			platform_log("range: device %08lx %s %s: name %d flags %lx power group %d (%.3f) position group %d (%.3f), "
+			platform_log("range: device %08x %s %s: name %d flags %x power group %d (%.3f) position group %d (%.3f), "
 				"power %.3f position %.4f velocity %.4f, changeable %d, at %.2f %.2f %.2f r %.2f",
-				(unsigned long)object_index, object->object.type == _object_type_control ? "ctrl" : "mach",
-				tag_get_name(object->definition_index), (int)object->object.name_index, (unsigned long)device->device.flags,
+				(uint32_t)object_index, object->object.type == _object_type_control ? "ctrl" : "mach",
+				tag_get_name(object->definition_index), (int)object->object.name_index, (uint32_t)device->device.flags,
 				(int)device->device.power_group_index,
 				device->device.power_group_index != NONE ? (double)device_group_get_value(device->device.power_group_index) : -1.0,
 				(int)device->device.position_group_index,
@@ -3506,7 +3506,7 @@ H2_ALIGN void h2_range_command(char const *text)
 			if (use_index != NONE && object->object.type == _object_type_control)
 			{
 				device_touched(object_index, R.player_unit);
-				platform_log("range: device %08lx used: position group %d now wants %.3f", (unsigned long)object_index,
+				platform_log("range: device %08x used: position group %d now wants %.3f", (uint32_t)object_index,
 					(int)device->device.position_group_index,
 					device->device.position_group_index != NONE ? (double)device_group_get_value(device->device.position_group_index) : -1.0);
 			}
@@ -3517,7 +3517,7 @@ H2_ALIGN void h2_range_command(char const *text)
 	else if (!strcmp(word, "drop"))
 	{
 		struct tag_iterator tags;
-		long tag_index, definition = NONE, player_index;
+		int32_t tag_index, definition = NONE, player_index;
 		struct player_datum *player;
 
 		tag_iterator_new(&tags, 'weap');
@@ -3537,7 +3537,7 @@ H2_ALIGN void h2_range_command(char const *text)
 
 			object_placement_data_new(&placement, definition, NONE);
 			placement.position = object_get(player->unit_index)->object.position;
-			platform_log("range: dropped %s: %08lx", tag_get_name(definition), (unsigned long)object_new(&placement));
+			platform_log("range: dropped %s: %08x", tag_get_name(definition), (uint32_t)object_new(&placement));
 		}
 		else
 			platform_log("range: no weapon %s to drop", rest);

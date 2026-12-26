@@ -146,11 +146,11 @@ static int encode(const char *device, int pictures, const char *file)
 	{
 		/* (the stand-in, already loaded by the loader) */
 		void *mock = dlopen(mock_libva_path(), RTLD_NOW | RTLD_NOLOAD);
-		unsigned long (*encoded)(void) = mock ? (unsigned long (*)(void))dlsym(mock, "mock_va_pictures") : NULL;
+		uint32_t (*encoded)(void) = mock ? (uint32_t (*)(void))dlsym(mock, "mock_va_pictures") : NULL;
 		int (*luma)(void) = mock ? (int (*)(void))dlsym(mock, "mock_va_last_luma") : NULL;
 
 		if (encoded && luma)
-			printf("mock: %lu pictures encoded, luma %d\n", encoded(), luma());
+			printf("mock: %u pictures encoded, luma %d\n", encoded(), luma());
 	}
 	/* (capture_clips.c's save_main) */
 	if (avformat_alloc_output_context2(&output, NULL, "mp4", file) >= 0 && output)

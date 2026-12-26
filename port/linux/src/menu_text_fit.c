@@ -19,22 +19,22 @@ enum { DOTS = 3 };
 struct fit
 {
 	wchar_t *out;
-	long size, length;
+	int32_t size, length;
 	/* where the line being filled starts in out, and the lines so far */
-	long line_start, lines;
-	long width, line_limit;
+	int32_t line_start, lines;
+	int32_t width, line_limit;
 	menu_text_measure measure;
 	void *context;
 	int changed;
 };
 
 /* whether `length` characters of `text` fit a line (nothing always does) */
-static int fits(const struct fit *fit, const wchar_t *text, long length)
+static int fits(const struct fit *fit, const wchar_t *text, int32_t length)
 {
 	return length <= 0 || fit->measure(fit->context, text, length) < fit->width;
 }
 
-static int put(struct fit *fit, const wchar_t *text, long length)
+static int put(struct fit *fit, const wchar_t *text, int32_t length)
 {
 	if (length <= 0)
 		return 1;
@@ -50,7 +50,7 @@ dropped) until that fits; nothing when it ends with "..." already */
 static void end_with_dots(struct fit *fit)
 {
 	wchar_t *line = fit->out + fit->line_start;
-	long length = fit->length - fit->line_start;
+	int32_t length = fit->length - fit->line_start;
 	wchar_t try[MENU_TEXT_FIT_LENGTH + DOTS];
 
 	if (length >= DOTS && !memcmp(line + length - DOTS, dots, DOTS * sizeof(wchar_t)))
@@ -74,10 +74,10 @@ static void end_with_dots(struct fit *fit)
 
 /* a word at the start of a line: whole when it fits, else cut with "..."
 where it stops fitting */
-static void put_word(struct fit *fit, const wchar_t *word, long length, int *cut)
+static void put_word(struct fit *fit, const wchar_t *word, int32_t length, int *cut)
 {
 	wchar_t try[MENU_TEXT_FIT_LENGTH + DOTS];
-	long keep;
+	int32_t keep;
 
 	if (fits(fit, word, length))
 	{
@@ -99,12 +99,12 @@ static void put_word(struct fit *fit, const wchar_t *word, long length, int *cut
 	*cut = 1;
 }
 
-int menu_text_fit(wchar_t *text, long size, long width, long lines, menu_text_measure measure, void *context)
+int menu_text_fit(wchar_t *text, int32_t size, int32_t width, int32_t lines, menu_text_measure measure, void *context)
 {
 	wchar_t in[MENU_TEXT_FIT_LENGTH];
 	wchar_t try[MENU_TEXT_FIT_LENGTH + 1];
 	struct fit fit;
-	long at = 0, length;
+	int32_t at = 0, length;
 	/* the rest of a paragraph after a word that was cut: left out */
 	int cut = 0;
 
@@ -121,20 +121,20 @@ int menu_text_fit(wchar_t *text, long size, long width, long lines, menu_text_me
 	fit.line_limit = lines;
 	fit.measure = measure;
 	fit.context = context;
-	fit.changed = length != (long)wcslen(text);
+	fit.changed = length != (int32_t)wcslen(text);
 	while (in[at])
 	{
-		long word, line_length;
+		int32_t word, line_length;
 
 		if (in[at] == L'\r' || in[at] == L'\n')
 		{
 			/* the text's own line break */
-			long count = in[at] == L'\r' && in[at + 1] == L'\n' ? 2 : 1;
+			int32_t count = in[at] == L'\r' && in[at + 1] == L'\n' ? 2 : 1;
 
 			if (fit.line_limit > 0 && fit.lines >= fit.line_limit)
 			{
 				int more = 0;
-				long rest;
+				int32_t rest;
 
 				/* (nothing left to show: the break goes without "...") */
 				for (rest = at + count; in[rest]; rest++)

@@ -64,16 +64,16 @@ line every 300 ticks with what the rule decided.
 
 boolean h2_rules_level(void);
 void platform_log(char const *format, ...);
-boolean h2_play_distance_allows(long effect_definition_index, struct collision_result const *collision);
-void h2_play_distance_note_visible(short local_player_index, unsigned long const *cluster_flags, long cluster_count);
+boolean h2_play_distance_allows(int32_t effect_definition_index, struct collision_result const *collision);
+void h2_play_distance_note_visible(short local_player_index, uint32_t const *cluster_flags, int32_t cluster_count);
 void h2_play_distance_tick_begin(void);
-boolean h2_effect_particle_in_distance(long const *mark, long const *distances, real_point3d const *point);
+boolean h2_effect_particle_in_distance(int32_t const *mark, int32_t const *distances, real_point3d const *point);
 boolean h2_effect_emission(short shape, real_euler_angles2d const *angles, real radius, real cone_angle,
 	real_vector3d *offset, real_vector3d *direction);
 boolean h2_effect_marker_forward(char const *name, short count, char const *const *names, real_vector3d const *forwards,
 	real_vector3d *forward);
-void h2_projectile_surface_hit(long projectile_index, real_vector3d const *normal);
-void h2_projectile_surface_normal(long projectile_index, real_vector3d *normal);
+void h2_projectile_surface_hit(int32_t projectile_index, real_vector3d const *normal);
+void h2_projectile_surface_normal(int32_t projectile_index, real_vector3d *normal);
 int h2_particle_rules(void);   /* (h2_particle_draw.c) */
 
 /* ---------- globals */
@@ -89,14 +89,14 @@ half old is a frame the rule could have seen anyway) */
 static struct
 {
 	short bsp_index[H2_PLAY_DISTANCE_WINDOWS];
-	unsigned long frame[H2_PLAY_DISTANCE_WINDOWS];
-	unsigned long flags[H2_PLAY_DISTANCE_WINDOWS][MAXIMUM_CLUSTERS_PER_STRUCTURE / LONG_BITS];
+	uint32_t frame[H2_PLAY_DISTANCE_WINDOWS];
+	uint32_t flags[H2_PLAY_DISTANCE_WINDOWS][MAXIMUM_CLUSTERS_PER_STRUCTURE / LONG_BITS];
 } visible = {{NONE, NONE, NONE, NONE}};
 
 static struct
 {
-	long tick;
-	unsigned long asked, unset, cinematic, near, visible, hidden, far;
+	int32_t tick;
+	uint32_t asked, unset, cinematic, near, visible, hidden, far;
 } census = {NONE};
 
 /* ---------- code */
@@ -104,8 +104,8 @@ static struct
 static boolean play_distance_enabled(
 	void)
 {
-	extern volatile unsigned long halo_settings_generation;
-	static unsigned long settings_seen;
+	extern volatile uint32_t halo_settings_generation;
+	static uint32_t settings_seen;
 	static int enabled = -1;
 
 	if (enabled < 0 || settings_seen != halo_settings_generation)
@@ -120,8 +120,8 @@ static boolean play_distance_enabled(
 
 void h2_play_distance_note_visible(
 	short local_player_index,
-	unsigned long const *cluster_flags,
-	long cluster_count)
+	uint32_t const *cluster_flags,
+	int32_t cluster_count)
 {
 	if (local_player_index < 0 || local_player_index >= H2_PLAY_DISTANCE_WINDOWS ||
 		cluster_count <= 0 || cluster_count > MAXIMUM_CLUSTERS_PER_STRUCTURE)
@@ -137,7 +137,7 @@ parallel tick's speculated ones too, asks the same frame's clusters) */
 static struct
 {
 	boolean any;
-	unsigned long flags[MAXIMUM_CLUSTERS_PER_STRUCTURE / LONG_BITS];
+	uint32_t flags[MAXIMUM_CLUSTERS_PER_STRUCTURE / LONG_BITS];
 	/* (the local observers' camera positions, taken with them) */
 	short camera_count;
 	real_point3d cameras[H2_PLAY_DISTANCE_WINDOWS];
@@ -148,7 +148,7 @@ void h2_play_distance_tick_begin(
 {
 	short bsp_index = global_structure_bsp_index_get();
 	short window;
-	long word;
+	int32_t word;
 
 	memset(&tick_visible, 0, sizeof(tick_visible));
 	for (window = 0; window < H2_PLAY_DISTANCE_WINDOWS && window < local_player_count(); window++)
@@ -180,7 +180,7 @@ static void play_distance_census(
 	void)
 {
 	static int log_enabled = -1;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (log_enabled < 0)
 		log_enabled = getenv("HALO_H2_PLAY_DISTANCE_LOG") != NULL;
@@ -190,8 +190,8 @@ static void play_distance_census(
 		census.tick = now;
 	if (now - census.tick >= H2_PLAY_DISTANCE_LOG_TICKS)
 	{
-		platform_log("h2 play distance (%ld ticks to tick %ld): impacts %lu - no distances %lu, cinematic %lu, near %lu, "
-			"visible %lu, NOT made: hidden %lu, far %lu",
+		platform_log("h2 play distance (%d ticks to tick %d): impacts %u - no distances %u, cinematic %u, near %u, "
+			"visible %u, NOT made: hidden %u, far %u",
 			now - census.tick, now, census.asked, census.unset, census.cinematic, census.near, census.visible,
 			census.hidden, census.far);
 		memset(&census, 0, sizeof(census));
@@ -200,7 +200,7 @@ static void play_distance_census(
 }
 
 boolean h2_play_distance_allows(
-	long effect_definition_index,
+	int32_t effect_definition_index,
 	struct collision_result const *collision)
 {
 	struct effect_definition const *definition;
@@ -269,16 +269,16 @@ a life of about a tick left none, one or two ticks' sprites in a frame as
 the frame rate went. The entry's particle is its own (h2_effects.c writes a
 particle tag an emitter), so the particles of that tag are the entry's */
 static void h2_effect_one_generation(
-	long const *mark)
+	int32_t const *mark)
 {
 	enum { ENTRIES = 256 };
 	static struct
 	{
-		long definition_index, tick;
+		int32_t definition_index, tick;
 	} seen[ENTRIES];
-	static long seen_tick = NONE;
-	long tick = game_time_get(), definition_index, particle_index, next;
-	unsigned long slot;
+	static int32_t seen_tick = NONE;
+	int32_t tick = game_time_get(), definition_index, particle_index, next;
+	uint32_t slot;
 
 	/* (the entry's particle reference at 0x54, its tag index at 0x60; the mark at 0x78) */
 	memcpy(&definition_index, (char const *)mark - 0x18, sizeof(definition_index));
@@ -288,7 +288,7 @@ static void h2_effect_one_generation(
 	if (seen_tick == NONE || tick < seen_tick)
 		memset(seen, 0xFF, sizeof(seen));
 	seen_tick = tick;
-	slot = ((unsigned long)definition_index & 0xFFFF) % ENTRIES;
+	slot = ((uint32_t)definition_index & 0xFFFF) % ENTRIES;
 	if (seen[slot].definition_index == definition_index && seen[slot].tick == tick)
 		return;
 	seen[slot].definition_index = definition_index;
@@ -302,14 +302,14 @@ static void h2_effect_one_generation(
 }
 
 boolean h2_effect_particle_in_distance(
-	long const *mark,
-	long const *distances,
+	int32_t const *mark,
+	int32_t const *distances,
 	real_point3d const *point)
 {
 	real range[4], nearest = REAL_MAX, distance, fade;
 	short local_player_index;
 
-	if ((unsigned long)mark[0] != H2_EFFECT_SHAPE_MARK)
+	if ((uint32_t)mark[0] != H2_EFFECT_SHAPE_MARK)
 		return TRUE;
 	if (mark[2] & 1)
 		h2_effect_one_generation(mark);
@@ -362,7 +362,7 @@ boolean h2_effect_emission(
 	real_vector3d *offset,
 	real_vector3d *direction)
 {
-	unsigned long *seed = get_global_local_random_seed_address();
+	uint32_t *seed = get_global_local_random_seed_address();
 	real_vector3d place, way, forward, left, up;
 	real around, off, y, z;
 
@@ -457,12 +457,12 @@ effect: "normal" there is that surface's, straight up before any (Halo 2
 keeps it in the projectile). For effects alone: the newest hits, by slot */
 static struct
 {
-	long projectile_index;
+	int32_t projectile_index;
 	real_vector3d normal;
 } h2_surface_hits[256];
 
 void h2_projectile_surface_hit(
-	long projectile_index,
+	int32_t projectile_index,
 	real_vector3d const *normal)
 {
 	h2_surface_hits[projectile_index & 255].projectile_index = projectile_index;
@@ -470,7 +470,7 @@ void h2_projectile_surface_hit(
 }
 
 void h2_projectile_surface_normal(
-	long projectile_index,
+	int32_t projectile_index,
 	real_vector3d *normal)
 {
 	if (!h2_particle_rules())

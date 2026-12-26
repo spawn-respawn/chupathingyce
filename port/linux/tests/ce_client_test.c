@@ -903,7 +903,7 @@ static void many_server_send(void *context, const void *address, const unsigned 
 
 static void many_client_send(void *context, const unsigned char *packet, int length)
 {
-	push(&many_to_server[(int)(long)context], packet, length);
+	push(&many_to_server[(int)(int32_t)context], packet, length);
 }
 
 static void many_tick(int talking)
@@ -968,7 +968,7 @@ static void test_many_reconnect_together(void)
 	memset(many_to_server, 0, sizeof(many_to_server));
 	memset(many_to_client, 0, sizeof(many_to_client));
 	for (index = 0; index < MANY; index++)
-		ce_client_start(&many[index], many_client_send, NULL, (void *)(long)index, 200u + (unsigned int)index, now);
+		ce_client_start(&many[index], many_client_send, NULL, (void *)(int32_t)index, 200u + (unsigned int)index, now);
 	for (ticks = 0; ticks < 600 && many_connected() < MANY; ticks++)
 		many_tick(1);
 	CHECK(many_connected() == MANY);
@@ -981,7 +981,7 @@ static void test_many_reconnect_together(void)
 	{
 		many_to_server[index].count = 0;
 		many_to_client[index].count = 0;
-		ce_client_start(&many[index], many_client_send, NULL, (void *)(long)index, 300u + (unsigned int)index, now);
+		ce_client_start(&many[index], many_client_send, NULL, (void *)(int32_t)index, 300u + (unsigned int)index, now);
 	}
 	for (ticks = 0; ticks < 5000 / TICK && many_connected() < MANY; ticks++)
 		many_tick(1);

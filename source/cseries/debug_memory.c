@@ -120,14 +120,14 @@ enum
 
 struct debug_memory_globals
 {
-	unsigned long signature;
-	long current_heap_size;
-	long maximum_pointer_size;
+	uint32_t signature;
+	int32_t current_heap_size;
+	int32_t maximum_pointer_size;
 	struct debug_memory_header *first_pointer;
 	struct debug_memory_header *minimum_pointer;
 	struct debug_memory_header *maximum_pointer;
-	long next_allocation_id;
-	unsigned long trailing_signature;
+	int32_t next_allocation_id;
+	uint32_t trailing_signature;
 };
 
 #ifndef HALO_64BIT
@@ -137,14 +137,14 @@ typedef char debug_memory_globals_size_must_be_0x20[
 #endif
 struct debug_memory_header
 {
-	unsigned long signature;
+	uint32_t signature;
 	struct debug_memory_header *next;
 	struct debug_memory_header *previous;
-	unsigned long size;
+	uint32_t size;
 	const char *file;
-	long line;
-	long allocation_id;
-	unsigned long checksum;
+	int32_t line;
+	int32_t allocation_id;
+	uint32_t checksum;
 };
 #ifndef HALO_64BIT
 
@@ -156,17 +156,17 @@ typedef char debug_memory_header_checksum_offset_must_be_0x1c[
 
 struct memory_status
 {
-	unsigned long minimum_available_memory;
-	unsigned long maximum_available_memory;
+	uint32_t minimum_available_memory;
+	uint32_t maximum_available_memory;
 };
 
 struct file_pointer_totals
 {
 	const char *file;
-	long pointer_count;
-	long minimum_size;
-	long maximum_size;
-	long total_size;
+	int32_t pointer_count;
+	int32_t minimum_size;
+	int32_t maximum_size;
+	int32_t total_size;
 };
 
 /* ---------- prototypes */
@@ -177,22 +177,22 @@ static int compare_file_pointer_totals(
 static void debug_check_pointer_header(
 	struct debug_memory_header *header,
 	const char *file,
-	long line);
+	int32_t line);
 static void debug_check_pointer_overrun(
 	void *pointer,
 	const char *file,
-	long line);
+	int32_t line);
 #ifdef DEBUG_MEMORY_RANDOM_FILL
 static void debug_memory_fill_with_random(
 	void *pointer,
-	unsigned long size);
+	uint32_t size);
 #endif
 static void debug_memory_add_pointer(
 	struct debug_memory_header *header);
 static void debug_memory_remove_pointer(
 	struct debug_memory_header *header,
 	const char *file,
-	long line);
+	int32_t line);
 
 /* ---------- globals */
 
@@ -226,7 +226,7 @@ void debug_memory_manager_initialize(
 
 static void debug_check_memory_globals(
 	const char *file,
-	long line)
+	int32_t line)
 {
 	match_vassert(
 		"c:\\halo\\SOURCE\\cseries\\debug_memory.c",
@@ -246,7 +246,7 @@ void debug_dump_memory_for_file(
 {
 	struct debug_memory_header *header;
 	FILE *dump_file = NULL;
-	long total_size = 0;
+	int32_t total_size = 0;
 
 	header = debug_memory_globals.first_pointer;
 	debug_check_memory("c:\\halo\\SOURCE\\cseries\\debug_memory.c", 513);
@@ -302,8 +302,8 @@ void debug_dump_memory_by_file(
 {
 	struct file_pointer_totals files[MAXIMUM_FILES_WITH_POINTERS];
 	short file_count = 0;
-	long total_pointer_size = 0;
-	long pointer_count = 0;
+	int32_t total_pointer_size = 0;
+	int32_t pointer_count = 0;
 	struct debug_memory_header *header;
 	short file_index;
 	FILE *dump_file;
@@ -399,7 +399,7 @@ void check_memory_status(
 	const char *location)
 {
 	MEMORYSTATUS status;
-	unsigned long difference;
+	uint32_t difference;
 
 	GlobalMemoryStatus(&status);
 	memory_status->minimum_available_memory =
@@ -426,7 +426,7 @@ void check_memory_status(
 
 void debug_check_memory(
 	const char *file,
-	long line)
+	int32_t line)
 {
 	struct debug_memory_header *header;
 
@@ -438,7 +438,7 @@ void debug_check_memory(
 		match_vassert(
 			"c:\\halo\\SOURCE\\cseries\\debug_memory.c",
 			199,
-			*(unsigned long *)((byte *)(header + 1) + header->size) ==
+			*(uint32_t *)((byte *)(header + 1) + header->size) ==
 				debug_memory_trailing_signature,
 			csprintf(
 				temporary,
@@ -458,10 +458,10 @@ void *debug_malloc(
 	unsigned int size,
 	boolean clear,
 	const char *file,
-	long line)
+	int32_t line)
 {
-	unsigned long allocation_size =
-		size + sizeof(struct debug_memory_header) + sizeof(unsigned long);
+	uint32_t allocation_size =
+		size + sizeof(struct debug_memory_header) + sizeof(uint32_t);
 	struct debug_memory_header *header;
 	void *pointer = NULL;
 
@@ -481,7 +481,7 @@ void *debug_malloc(
 		header->line = line;
 		header->allocation_id = debug_memory_globals.next_allocation_id++;
 		header->size = size;
-		*(unsigned long *)((byte *)(header + 1) + size) =
+		*(uint32_t *)((byte *)(header + 1) + size) =
 			debug_memory_trailing_signature;
 		debug_memory_add_pointer(header);
 
@@ -513,7 +513,7 @@ void *debug_malloc(
 	if (pointer == NULL || size >= 0x4000)
 #endif
 	{
-		void xbox_memory_heap_allocation(char const *file, long line, unsigned long size, void const *address);
+		void xbox_memory_heap_allocation(char const *file, int32_t line, uint32_t size, void const *address);
 
 		xbox_memory_heap_allocation(file, line, size, pointer);
 	}
@@ -533,7 +533,7 @@ void *debug_malloc(
 void debug_free(
 	void *pointer,
 	const char *file,
-	long line)
+	int32_t line)
 {
 	struct debug_memory_header *header =
 		(struct debug_memory_header *)pointer - 1;
@@ -554,13 +554,13 @@ void *debug_realloc(
 	void *pointer,
 	unsigned int size,
 	const char *file,
-	long line)
+	int32_t line)
 {
 	void *result = NULL;
 	struct debug_memory_header *header = NULL;
-	unsigned long allocation_size =
-		size + sizeof(struct debug_memory_header) + sizeof(unsigned long);
-	unsigned long old_size = 0;
+	uint32_t allocation_size =
+		size + sizeof(struct debug_memory_header) + sizeof(uint32_t);
+	uint32_t old_size = 0;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\cseries\\debug_memory.c",
@@ -597,7 +597,7 @@ void *debug_realloc(
 		header->file = file;
 		header->allocation_id = debug_memory_globals.next_allocation_id++;
 		header->size = size;
-		*(unsigned long *)((byte *)(header + 1) + size) =
+		*(uint32_t *)((byte *)(header + 1) + size) =
 			debug_memory_trailing_signature;
 		debug_memory_add_pointer(header);
 
@@ -637,10 +637,10 @@ void *debug_realloc(
 
 /* ---------- private code */
 
-static unsigned long debug_memory_header_checksum(
+static uint32_t debug_memory_header_checksum(
 	struct debug_memory_header const *header)
 {
-	unsigned long checksum;
+	uint32_t checksum;
 
 	crc_new(&checksum);
 	crc_checksum_buffer(&checksum, header, offsetof(struct debug_memory_header, checksum));
@@ -661,10 +661,10 @@ static int compare_file_pointer_totals(
 static void debug_check_pointer_header(
 	struct debug_memory_header *header,
 	const char *file,
-	long line)
+	int32_t line)
 {
 	const char *reason = NULL;
-	unsigned long checksum;
+	uint32_t checksum;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\cseries\\debug_memory.c",
@@ -731,14 +731,14 @@ static void debug_check_pointer_header(
 static void debug_check_pointer_overrun(
 	void *pointer,
 	const char *file,
-	long line)
+	int32_t line)
 {
 	struct debug_memory_header *header = (struct debug_memory_header *)pointer - 1;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\cseries\\debug_memory.c",
 		199,
-		*(unsigned long *)((byte *)(header + 1) + header->size) ==
+		*(uint32_t *)((byte *)(header + 1) + header->size) ==
 			debug_memory_trailing_signature,
 		csprintf(
 			temporary,
@@ -755,7 +755,7 @@ static void debug_check_pointer_overrun(
 #ifdef DEBUG_MEMORY_RANDOM_FILL
 static void debug_memory_fill_with_random(
 	void *pointer,
-	unsigned long size)
+	uint32_t size)
 {
 	byte *current;
 
@@ -809,7 +809,7 @@ static void debug_memory_add_pointer(
 static void debug_memory_remove_pointer(
 	struct debug_memory_header *header,
 	const char *file,
-	long line)
+	int32_t line)
 {
 	struct debug_memory_header *previous;
 

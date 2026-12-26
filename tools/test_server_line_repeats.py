@@ -1,4 +1,4 @@
-"""The chat's repeat check for the server's lines (port/linux/game/chat.c's
+"""The chat's repeat check for the server's lines (games/halo/ui/native/chat.c's
 server_line_repeated, game issue #1530): the same line again in a burst
 (a host that sends it both ways, as a notice and over Delta, or a notice
 sent every second) shows once, however long the burst goes on; a line the
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-CHAT = (ROOT / "port" / "linux" / "game" / "chat.c").read_text(encoding="utf-8")
+CHAT = (ROOT / "games" / "halo" / "ui" / "native" / "chat.c").read_text(encoding="utf-8")
 
 HARNESS = r"""
 #include <stdio.h>

@@ -49,18 +49,18 @@ movie is. The FFmpeg the builds make has nothing else in it either
 #include <string.h>
 #include <stdint.h>
 
-typedef void *(__stdcall *rad_memory_allocate_proc)(unsigned long size);
+typedef void *(__stdcall *rad_memory_allocate_proc)(uint32_t size);
 typedef void (__stdcall *rad_memory_free_proc)(void *memory);
-typedef void *(__stdcall *bink_sound_system_open_proc)(unsigned long param);
+typedef void *(__stdcall *bink_sound_system_open_proc)(uint32_t param);
 
 /* the five the game reads, in its order; the rest is ours */
 struct BINK
 {
-	unsigned long Width;
-	unsigned long Height;
-	unsigned long Frames;
-	unsigned long FrameNum;
-	unsigned long LastFrameNum;
+	uint32_t Width;
+	uint32_t Height;
+	uint32_t Frames;
+	uint32_t FrameNum;
+	uint32_t LastFrameNum;
 
 	AVFormatContext *format;
 	AVCodecContext *video;
@@ -73,7 +73,7 @@ struct BINK
 	AVFrame *audio_frame;
 	struct SwsContext *to_rgba;
 	unsigned char *pixels;      /* one frame, X8R8G8B8, Width x Height */
-	long pixels_pitch;
+	int32_t pixels_pitch;
 	int decoded_frame;          /* the frame in pixels now */
 	int submitted;              /* the frame BinkDoFrame was asked for */
 	uint64_t start_ticks;       /* when the movie started, for BinkWait */
@@ -94,7 +94,7 @@ void __stdcall RADSetMemory(rad_memory_allocate_proc allocate, rad_memory_free_p
 	(void)release;
 }
 
-void __stdcall BinkSetIOSize(unsigned long io_size)
+void __stdcall BinkSetIOSize(uint32_t io_size)
 {
 	(void)io_size;
 }
@@ -115,13 +115,13 @@ LPDIRECTSOUND dsound_get(void);
 
 static LPDIRECTSOUND bink_dsound;
 
-void *__stdcall BinkOpenDirectSound(unsigned long param)
+void *__stdcall BinkOpenDirectSound(uint32_t param)
 {
 	bink_dsound = param ? dsound_get() : NULL;
 	return bink_dsound ? (void *)bink_dsound : NULL;
 }
 
-long __stdcall BinkSetSoundSystem(bink_sound_system_open_proc open, unsigned long param)
+int32_t __stdcall BinkSetSoundSystem(bink_sound_system_open_proc open, uint32_t param)
 {
 	/* (the game's check: true when the sound system was taken) */
 	return (open && open(param)) ? 1 : 0;
@@ -143,7 +143,7 @@ static int bink_audio_open(struct BINK *bink)
 	memset(&format, 0, sizeof(format));
 	format.wFormatTag = WAVE_FORMAT_PCM;
 	format.nChannels = 2;
-	format.nSamplesPerSec = (unsigned long)bink->audio->sample_rate;
+	format.nSamplesPerSec = (uint32_t)bink->audio->sample_rate;
 	format.wBitsPerSample = 16;
 	format.nBlockAlign = (unsigned short)(format.nChannels * format.wBitsPerSample / 8);
 	format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
@@ -167,7 +167,7 @@ resamples it, mixes it with the game's sounds and retires it once played,
 from DirectSoundDoWork, which the game calls every frame). */
 static void bink_audio_queue(struct BINK *bink)
 {
-	unsigned long status;
+	uint32_t status;
 	XMEDIAPACKET packet;
 	uint8_t *out[1];
 	int samples = bink->audio_frame->nb_samples * 2;  /* (the stream is stereo) */
@@ -199,7 +199,7 @@ static void bink_audio_queue(struct BINK *bink)
 	}
 	memset(&packet, 0, sizeof(packet));
 	packet.pvBuffer = bink->audio_out;
-	packet.dwMaxSize = (unsigned long)(got * 2 * (int)sizeof(short));
+	packet.dwMaxSize = (uint32_t)(got * 2 * (int)sizeof(short));
 	if (IDirectSoundStream_Process(bink->stream, &packet, NULL) < 0)
 		platform_log("Bink video: the game's DirectSound refused an audio packet");
 }
@@ -215,7 +215,7 @@ static int bink_movie_path(const char *name, char *path, size_t path_size)
 	FILE *file;
 
 	if (name[0] && name[1] == ':')
-		platform_translate_path(name, path, (unsigned long)path_size);
+		platform_translate_path(name, path, (uint32_t)path_size);
 	else
 		snprintf(path, path_size, "%s", name);
 	file = fopen(path, "rb");
@@ -260,7 +260,7 @@ static HBINK bink_skip(struct BINK *bink, const char *name, const char *reason)
 	return NULL;
 }
 
-HBINK __stdcall BinkOpen(const char *name, unsigned long flags)
+HBINK __stdcall BinkOpen(const char *name, uint32_t flags)
 {
 	struct BINK *bink;
 	const AVCodec *codec;
@@ -326,19 +326,19 @@ HBINK __stdcall BinkOpen(const char *name, unsigned long flags)
 		return bink_skip(bink, name, "its video cannot be decoded");
 	}
 
-	bink->Width = (unsigned long)bink->video->width;
-	bink->Height = (unsigned long)bink->video->height;
+	bink->Width = (uint32_t)bink->video->width;
+	bink->Height = (uint32_t)bink->video->height;
 	rate = av_guess_frame_rate(bink->format, bink->format->streams[bink->video_stream], NULL);
 	fps = rate.den ? rate.num / (double)rate.den : 0.0;
 	bink->frame_seconds = fps > 0.0 ? 1.0 / fps : 1.0 / 15.0;
 	/* (the Bink header's own count, which the demuxer reads) */
 	bink->Frames = bink->format->streams[bink->video_stream]->nb_frames > 0 ?
-		(unsigned long)bink->format->streams[bink->video_stream]->nb_frames :
-		(unsigned long)(bink->format->duration / (AV_TIME_BASE * bink->frame_seconds) + 0.5);
+		(uint32_t)bink->format->streams[bink->video_stream]->nb_frames :
+		(uint32_t)(bink->format->duration / (AV_TIME_BASE * bink->frame_seconds) + 0.5);
 	if (bink->Frames < 1)
 		return bink_skip(bink, name, "no frames");
 
-	bink->pixels_pitch = (long)bink->Width * 4;
+	bink->pixels_pitch = (int32_t)bink->Width * 4;
 	bink->pixels = malloc((size_t)bink->pixels_pitch * bink->Height);
 	if (!bink->pixels)
 		return bink_skip(bink, name, "out of memory");
@@ -485,7 +485,7 @@ static void bink_decode_to(struct BINK *bink, int frame)
 			return;
 }
 
-long __stdcall BinkDoFrame(HBINK bink)
+int32_t __stdcall BinkDoFrame(HBINK bink)
 {
 	if (!bink)
 		return 1;
@@ -494,7 +494,7 @@ long __stdcall BinkDoFrame(HBINK bink)
 	return 0;
 }
 
-long __stdcall BinkWait(HBINK bink)
+int32_t __stdcall BinkWait(HBINK bink)
 {
 	uint64_t due;
 	uint64_t now;
@@ -507,7 +507,7 @@ long __stdcall BinkWait(HBINK bink)
 		return 0;
 	/* (the game polls this; a short nap keeps its frame loop from spinning) */
 	SDL_Delay((uint32_t)(due - now > 8 ? 8 : due - now));
-	return (long)(due - now);
+	return (int32_t)(due - now);
 }
 
 void __stdcall BinkNextFrame(HBINK bink)
@@ -523,14 +523,14 @@ void __stdcall BinkNextFrame(HBINK bink)
 		bink->Frames = bink->FrameNum + 1;
 }
 
-long __stdcall BinkCopyToBuffer(HBINK bink, void *destination, long destination_pitch,
-	unsigned long destination_height, unsigned long destination_x, unsigned long destination_y,
-	unsigned long flags)
+int32_t __stdcall BinkCopyToBuffer(HBINK bink, void *destination, int32_t destination_pitch,
+	uint32_t destination_height, uint32_t destination_x, uint32_t destination_y,
+	uint32_t flags)
 {
-	unsigned long row;
+	uint32_t row;
 	const unsigned char *source;
 	unsigned char *target;
-	unsigned long copy_width;
+	uint32_t copy_width;
 
 	(void)flags;
 	if (!bink || !destination || !bink->pixels)
@@ -538,8 +538,8 @@ long __stdcall BinkCopyToBuffer(HBINK bink, void *destination, long destination_
 	if (bink->decoded_frame < (int)bink->submitted)
 		bink_decode_to(bink, bink->submitted);
 	copy_width = bink->Width;
-	if (destination_x + copy_width > (unsigned long)(destination_pitch / 4))
-		copy_width = (unsigned long)(destination_pitch / 4) - destination_x;
+	if (destination_x + copy_width > (uint32_t)(destination_pitch / 4))
+		copy_width = (uint32_t)(destination_pitch / 4) - destination_x;
 	if (destination_y >= destination_height)
 		return 0;
 	if (destination_y + bink->Height > destination_height)
@@ -548,7 +548,7 @@ long __stdcall BinkCopyToBuffer(HBINK bink, void *destination, long destination_
 		row = bink->Height;
 	source = bink->pixels;
 	target = (unsigned char *)destination + destination_y * destination_pitch + destination_x * 4;
-	for (unsigned long y = 0; y < row; y++)
+	for (uint32_t y = 0; y < row; y++)
 	{
 		memcpy(target, source, copy_width * 4);
 		target += destination_pitch;
@@ -559,7 +559,7 @@ long __stdcall BinkCopyToBuffer(HBINK bink, void *destination, long destination_
 
 void __stdcall BinkGetSummary(HBINK bink, void *summary)
 {
-	unsigned long *fields = summary;
+	uint32_t *fields = summary;
 
 	if (!fields)
 		return;
@@ -571,9 +571,9 @@ void __stdcall BinkGetSummary(HBINK bink, void *summary)
 	fields[9] = bink ? bink->Frames : 0;
 }
 
-void __stdcall BinkGetRealtime(HBINK bink, void *realtime, unsigned long frame_count)
+void __stdcall BinkGetRealtime(HBINK bink, void *realtime, uint32_t frame_count)
 {
-	unsigned long *fields = realtime;
+	uint32_t *fields = realtime;
 
 	(void)frame_count;
 	if (!fields)

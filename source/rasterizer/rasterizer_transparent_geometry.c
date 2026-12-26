@@ -114,17 +114,17 @@ the stride: the group array is walked with a 0xA0 element size. */
 #ifndef HALO_64BIT
 struct transparent_geometry_group
 {
-	unsigned long geometry_flags;
-	long object_index;
-	long source_object_index;
+	uint32_t geometry_flags;
+	int32_t object_index;
+	int32_t source_object_index;
 	struct shader *shader;
 	byte opaque10[0x44];
-	long dynamic_vertex_buffer_index;
+	int32_t dynamic_vertex_buffer_index;
 	struct vertex_buffer const *vertex_buffer;
 	byte opaque5c[0x14];
 	real z_sort;
 	byte opaque74[0x1C];
-	long sorted_index;
+	int32_t sorted_index;
 	byte opaque94[9];
 	boolean cortana_hack;
 	byte opaque9e[2];
@@ -163,15 +163,15 @@ static void rasterizer_sort_external(
 static short transparent_geometry_group_index = 0;
 /* (port: sized for a console above its memory baseline's groups, 80 bytes
 more: halo_console_memory.h) */
-static unsigned long transparent_geometry_group_pending_flags[
+static uint32_t transparent_geometry_group_pending_flags[
 	BIT_VECTOR_SIZE_IN_LONGS(RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS_EXTRAS)] = { 0 };
 /* port: the groups a frame may have: the Xbox's, or more on a console above
 its memory baseline, set as the arrays are made */
-static long transparent_geometry_group_maximum = RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS;
+static int32_t transparent_geometry_group_maximum = RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS;
 static struct transparent_geometry_group *transparent_geometry_groups = NULL;
 static struct transparent_geometry_group *transparent_geometry_groups2 = NULL;
-static long transparent_geometry_group_count = 0;
-static long transparent_geometry_group_count2 = 0;
+static int32_t transparent_geometry_group_count = 0;
+static int32_t transparent_geometry_group_count2 = 0;
 static short *transparent_geometry_group_sorted_indices = NULL;
 static short transparent_geometry_next_group_sorted_index = 0;
 /* port: each group's effect shader secondary map radius, as it was when the
@@ -310,7 +310,7 @@ short rasterizer_transparent_geometry_get_group_presorted_index(
 #ifdef HALO_64BIT
 			((byte const *)group-(byte const *)transparent_geometry_groups)%sizeof(struct transparent_geometry_group)==0);
 #else
-			((unsigned long)group-(unsigned long)transparent_geometry_groups)%sizeof(struct transparent_geometry_group)==0);
+			((uint32_t)group-(uint32_t)transparent_geometry_groups)%sizeof(struct transparent_geometry_group)==0);
 #endif
 	}
 
@@ -381,7 +381,7 @@ struct transparent_geometry_group *rasterizer_transparent_geometry_new_group(
 	void)
 {
 	struct transparent_geometry_group *group = NULL;
-	long group_index = transparent_geometry_group_count;
+	int32_t group_index = transparent_geometry_group_count;
 
 	if (group_index<transparent_geometry_group_maximum)
 	{
@@ -401,7 +401,7 @@ struct transparent_geometry_group *rasterizer_transparent_geometry_new_group2(
 	void)
 {
 	struct transparent_geometry_group *group = NULL;
-	long group_index = transparent_geometry_group_count2;
+	int32_t group_index = transparent_geometry_group_count2;
 
 	if (group_index<RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS2)
 	{
@@ -452,24 +452,24 @@ void rasterizer_transparent_geometry_dispose(
 
 /* port: how many more groups the queue has room for (render_particles):
 the frame's maximum, more on a console above its memory baseline */
-long rasterizer_transparent_geometry_free_group_count(
+int32_t rasterizer_transparent_geometry_free_group_count(
 	void)
 {
-	long free_count = transparent_geometry_group_maximum - transparent_geometry_group_count;
+	int32_t free_count = transparent_geometry_group_maximum - transparent_geometry_group_count;
 
 	return free_count > 0 ? free_count : 0;
 }
 
 /* port: the index of one of the queue's groups, or NONE (groups2's) */
-static long transparent_geometry_group_index_of(
+static int32_t transparent_geometry_group_index_of(
 	struct transparent_geometry_group const *group)
 {
-	long group_index = NONE;
+	int32_t group_index = NONE;
 
 	if (transparent_geometry_groups && group >= transparent_geometry_groups &&
 		group < transparent_geometry_groups + transparent_geometry_group_count)
 	{
-		group_index = (long)(group - transparent_geometry_groups);
+		group_index = (int32_t)(group - transparent_geometry_groups);
 	}
 
 	return group_index;
@@ -480,7 +480,7 @@ void rasterizer_transparent_geometry_group_set_secondary_map_radius(
 	struct transparent_geometry_group const *group,
 	real radius)
 {
-	long group_index = transparent_geometry_group_index_of(group);
+	int32_t group_index = transparent_geometry_group_index_of(group);
 
 	if (group_index != NONE)
 	{
@@ -494,7 +494,7 @@ real rasterizer_transparent_geometry_group_secondary_map_radius(
 	struct transparent_geometry_group const *group,
 	real shader_radius)
 {
-	long group_index = transparent_geometry_group_index_of(group);
+	int32_t group_index = transparent_geometry_group_index_of(group);
 	real radius = shader_radius;
 
 	if (group_index != NONE && transparent_geometry_group_secondary_map_radii[group_index] >= 0.0f)
@@ -522,13 +522,13 @@ which render_particles cuts a run of particles, whose one centroid would
 otherwise put an object amid the run in front of all of it or behind it.
 Not water and what is drawn before it, nor the first-person weapon's or a
 cortana hack's groups, which the sort keeps apart from the depths. */
-long rasterizer_transparent_geometry_sort_depths(
+int32_t rasterizer_transparent_geometry_sort_depths(
 	real *depths,
-	long maximum_depth_count)
+	int32_t maximum_depth_count)
 {
-	long depth_count = 0;
-	long unique_count = 0;
-	long depth_index;
+	int32_t depth_count = 0;
+	int32_t unique_count = 0;
+	int32_t depth_index;
 	short group_index;
 
 	for (group_index = 0;
@@ -581,7 +581,7 @@ static int __cdecl group_sorted_indices_cmpfn(
 	short const *group_index2 = group_index2_pointer;
 	struct transparent_geometry_group *group1;
 	struct transparent_geometry_group *group2;
-	long comparison = 0;
+	int32_t comparison = 0;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\rasterizer_transparent_geometry.c",
@@ -705,14 +705,14 @@ boolean rasterizer_transparent_geometry_group_camouflaged(struct transparent_geo
 void rasterizer_set_depth_range(real minimum, real maximum);
 /* (the platform layer's: port/linux/src/port_config.c) */
 int config_boolean(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 /* port: display.camo_weapon_fix, read once per change of the settings: off
 (the default) draws the camouflaged weapon as the Xbox did, cut by walls */
 static boolean rasterizer_camo_weapon_fix(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean fix;
 
 	if (read_at != config_changes())
@@ -725,9 +725,9 @@ static boolean rasterizer_camo_weapon_fix(
 }
 
 static boolean rasterizer_first_person_camouflaged(
-	long first_group_index)
+	int32_t first_group_index)
 {
-	long group_index;
+	int32_t group_index;
 
 	if (!rasterizer_camo_weapon_fix())
 	{
@@ -754,7 +754,7 @@ static boolean rasterizer_first_person_camouflaged(
 void rasterizer_transparent_geometry_draw(
 	boolean water)
 {
-	long profile = water
+	int32_t profile = water
 		? _rasterizer_profile_water
 		: _rasterizer_profile_queued_transparents;
 

@@ -3,7 +3,7 @@ region that kills it, or a script setting its vitality to 0) kept its AI
 actor: only unit_died takes it away. Its encounter counted it living, its
 nav points stayed on the body, and Mercury Rising's science complex waited
 for good in network co-op. The AI update now gives such a unit its death
-(source/ai/actors.c), off the Xbox's own maps.
+(games/halo/campaign/ai/actors.c), off the Xbox's own maps.
 
 actors_port_unit_dead_without_dying is taken from the game's source and
 compiled with stand-ins."""
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-ACTORS = (ROOT / "source" / "ai" / "actors.c").read_text(encoding="utf-8")
+ACTORS = (ROOT / "games" / "halo" / "campaign" / "ai" / "actors.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

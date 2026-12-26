@@ -292,7 +292,7 @@ struct tag_schema_group const *const tag_schema_shadowrun_group_lists[] =
 /* ---------- private code */
 
 static struct tag_schema_group const *halo_group(
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
 	struct tag_schema_group const *group;
 
@@ -309,7 +309,7 @@ group Halo has no schema of left out (NULL: no schema) */
 static void wrap(
 	struct tag_schema_definition *wrapper,
 	struct tag_schema_field *fields,
-	unsigned long group_tag,
+	uint32_t group_tag,
 	short entry)
 {
 	struct tag_schema_group const *halo = halo_group(group_tag);

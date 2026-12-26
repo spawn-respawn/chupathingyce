@@ -1,5 +1,5 @@
 """A unit acting on an object it no longer holds detached it from a parent it
-doesn't have (source/units/units.c):
+doesn't have (games/halo/gameplay/units/units.c):
 
 - unit_throw_grenade_release, a grenade in hand that is gone or attached to
   nothing (#2607: an MCC Workshop campaign, a crash in object_detach): taken
@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-UNITS = (ROOT / "source" / "units" / "units.c").read_text(encoding="utf-8")
+UNITS = (ROOT / "games" / "halo" / "gameplay" / "units" / "units.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

@@ -18,10 +18,10 @@ import os
 import platform
 import subprocess
 from pathlib import Path
-from typing import Any, List
+from typing import Any
 
 from .android_build import SDL_TAG, SDL_URL, check_sdl_commit
-from .bgfx_build import BgfxTarget, bgfx_build, bgfx_available, bgfx_include_flags
+from .bgfx_build import BgfxTarget, bgfx_available, bgfx_build, bgfx_include_flags
 from .embed_assets import hud_assets_build, hud_configure_inputs, ui_fonts_build
 from .linux_build import OPTIMISATION, compile_launcher, ffmpeg_build
 from .lp64_build import (
@@ -34,16 +34,27 @@ from .lp64_build import (
     lp64_excluded,
     lp64_game_flags,
 )
-from .metal_manifest import MAC_DIRS, MANIFEST, Manifest, ManifestError, drift, load, structure_problems
+from .metal_manifest import (
+    MAC_DIRS,
+    MANIFEST,
+    Manifest,
+    ManifestError,
+    drift,
+    load,
+    structure_problems,
+)
 from .modules import manifest
-from .ninja_syntax import Writer
+from .ninja_syntax import NinjaPathOrPaths, Writer
+from .source_layout import ENGINE_ROOT, HALO_NATIVE_BSP_MESH
 from .version import version
 
 PORT_DIR = Path("port/macos")
 PORT_CONFIG = PORT_DIR / "port.json"
 METAL_DIR = PORT_DIR / "metal"
-# the oldest macOS the build runs on
+# the normal game stays compatible with Ventura and Sonoma. Blood's current
+# staticlib target requires a newer deployment target, only for opted-in builds.
 MACOS_MINIMUM = "13.0"
+MACOS_BLOOD_MINIMUM = "15.0"
 # SDL3 and the other libraries, from Homebrew
 HOMEBREW = Path("/opt/homebrew")
 # an application for other Macs (configure.py --portable) is built with an
@@ -64,7 +75,7 @@ def fetch_portable_sdl() -> bool:
     PORTABLE_SDL_DIR.parent.mkdir(parents=True, exist_ok=True)
     print(f"Cloning SDL3 {SDL_TAG} (the portable macOS build's)")
     if subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", SDL_TAG, SDL_URL,
-                       str(PORTABLE_SDL_DIR)]).returncode != 0:
+                       str(PORTABLE_SDL_DIR)], check=False).returncode != 0:
         return False
     check_sdl_commit(PORTABLE_SDL_DIR)
     return True
@@ -77,7 +88,7 @@ LTO_FLAGS = ["-flto"] if os.environ.get("HALO_LTO") == "1" else []
 MACOS_GAME_FLAGS = [*lp64_game_flags(["-D_ANSI_SOURCE"]), *LTO_FLAGS]
 
 # Platform files named posix_*.c talk to the C library only, with the host's
-# own ABI and no rewrite (their boundary types are posix.h's).
+# own ABI (their boundary types are posix.h's).
 MACOS_POSIX_FLAGS = [
     "-std=gnu11",
     "-D_DARWIN_C_SOURCE",
@@ -97,7 +108,7 @@ def macos_configure_inputs() -> list[Path]:
             *(METAL_DIR / folder for folder in MAC_DIRS), *lp64_configure_inputs(), *hud_configure_inputs()]
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def metal_manifest() -> Manifest:
     """port/macos/metal/manifest.json, which must describe the tree: the
     Metal build is made from it, so a file it does not account for stops
@@ -105,7 +116,7 @@ def metal_manifest() -> Manifest:
     try:
         manifest = load()
     except ManifestError as error:
-        raise SystemExit(str(error))
+        raise SystemExit(str(error)) from error
     problems = structure_problems(manifest)
     if problems:
         raise SystemExit("port/macos/metal/manifest.json does not describe the tree:\n  " + "\n  ".join(problems))
@@ -122,10 +133,13 @@ def generate_macos_metal_build(n: Writer, sln: Any, architectures: list[str]) ->
         return
     build_dir = sln.build_dir / "macos"
     source = METAL_DIR / "renderer" / "metal_smoke.m"
+    material = METAL_DIR / "renderer" / "metal_bsp_opaque.m"
+    schedule = METAL_DIR / "renderer" / "metal_world_schedule.c"
+    bsp_mesh = HALO_NATIVE_BSP_MESH
     n.rule(
         name="macos_metal_smoke",
         command=("clang $target -std=gnu11 -fobjc-arc -Wall -Wextra -Werror "
-                 "-DHALO_MACOS_METAL_EXPERIMENTAL=1 $in -framework Foundation "
+                 "-DHALO_MACOS_METAL_EXPERIMENTAL=1 -Iengine $in -framework Foundation "
                  "-framework Metal -o $out"),
         description="MACOS METAL SMOKE $out",
     )
@@ -133,7 +147,9 @@ def generate_macos_metal_build(n: Writer, sln: Any, architectures: list[str]) ->
     output = build_dir / "metal-smoke"
     for arch in architectures:
         executable = output if len(architectures) == 1 else build_dir / f"metal-smoke-{arch}"
-        n.build(outputs=executable, rule="macos_metal_smoke", inputs=source,
+        n.build(outputs=executable, rule="macos_metal_smoke", inputs=[source, material, schedule, bsp_mesh],
+                implicit=[material.with_suffix(".h"), schedule.with_suffix(".h"),
+                          bsp_mesh.with_suffix(".h"), Path("engine/assets/content_bytes.h")],
                 variables={"target": f"--target={arch}-apple-macos{MACOS_MINIMUM}"})
         slices.append(executable)
     if len(architectures) > 1:
@@ -151,11 +167,10 @@ def metal_contract(n: Writer, lp64: Lp64Build, name: str, build_dir: Path, metal
     contract_dir = build_dir / "metal-contract"
     upstream_objects = []
     for unit in getattr(lp64, "contract_units", []):
-        relative = unit.source.relative_to(lp64.lp64_dir) if lp64.lp64_dir in unit.source.parents else unit.source
-        obj = contract_dir / relative.with_suffix(".o")
+        obj = contract_dir / unit.source.with_suffix(".o")
         n.build(outputs=obj, rule=f"{name}_cc", inputs=unit.source,
                 implicit=[lp64.semantics_header, lp64.platform_semantics_header],
-                order_only=[build_dir / "lp64.stamp"], variables={"cflags": unit.cflags})
+                variables={"cflags": unit.cflags})
         upstream_objects.append(obj)
     n.rule(
         name=f"{name}_metal_contract",
@@ -178,7 +193,7 @@ class MetalLp64Build(Lp64Build):
     def units(self, host: Lp64Host, generated_sources: list[Path]) -> list[Lp64Unit]:
         metal_spec = metal_manifest()
         units = super().units(host, generated_sources)
-        includes = " ".join(f"-I{self.lp64(METAL_DIR / folder)}" for folder in MAC_DIRS)
+        includes = " ".join(f"-I{METAL_DIR / folder}" for folder in MAC_DIRS)
         metal_define = "-DHALO_MACOS_METAL_EXPERIMENTAL=1"
         # the upstream units the Metal build replaces or drops, as upstream
         # compiles them: the symbol contract's (tools/metal_manifest.py symbols)
@@ -186,8 +201,7 @@ class MetalLp64Build(Lp64Build):
         platform_flags = None
         result = []
         for unit in units:
-            rewritten = self.lp64_dir in unit.source.parents
-            original = unit.source.relative_to(self.lp64_dir) if rewritten else unit.source
+            original = unit.source
             if original.parent == metal_spec.upstream:
                 name = original.name
                 if name == "d3d8_gl.c":
@@ -199,16 +213,18 @@ class MetalLp64Build(Lp64Build):
                 if name in metal_spec.replaced:
                     replacement = metal_spec.replaced[name].mac
                     assert replacement is not None
-                    unit.source = self.lp64(METAL_DIR / replacement)
+                    unit.source = METAL_DIR / replacement
                 elif name not in metal_spec.shared:
                     raise SystemExit(f"{original} is not in port/macos/metal/manifest.json")
-            if rewritten:
+            if not unit.native:
                 unit.cflags = f"{includes} {unit.cflags} {metal_define}"
             result.append(unit)
         if platform_flags is None:
             raise SystemExit("the Metal build replaces port/linux/src/d3d8_gl.c, which the build no longer compiles")
+        result.append(Lp64Unit(HALO_NATIVE_BSP_MESH,
+                               f"-I{ENGINE_ROOT} {includes} {platform_flags} {metal_define}"))
         for source in metal_spec.mac_sources:
-            result.append(Lp64Unit(self.lp64(METAL_DIR / source), f"{includes} {platform_flags} {metal_define}"))
+            result.append(Lp64Unit(METAL_DIR / source, f"{includes} {platform_flags} {metal_define}"))
         return result
 
 
@@ -241,8 +257,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
     n.comment("Native macOS build (ninja macos)")
     metal_spec = metal_manifest() if metal else None
     build_type = MetalLp64Build if metal else Lp64Build
-    lp64 = build_type(n, sln, name, cc,
-                     extra_roots=[METAL_DIR / folder for folder in MAC_DIRS] if metal else [])
+    lp64 = build_type(n, sln, name, cc)
     n.rule(
         name=f"{name}_link",
         command=f"${name}_cc $ldflags -o $out @$out.rsp $libs",
@@ -273,18 +288,25 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         build_dir=build_dir / "bgfx", archive_command="rm -f $out && libtool -static -o $out $in 2>/dev/null",
     )) if use_bgfx else []
 
+    live = getattr(getattr(sln, "args", None), "chupa_live", False)
+    if live:
+        from .engine_build import embed_metal
+        embed_metal(n, build_dir, "live_msl")
+
     def emit(arch: str, arch_obj_dir: Path, arch_output: Path) -> None:
         """the game for one architecture: its objects and its executable"""
-        target = f"--target={arch}-apple-macos{MACOS_MINIMUM}"
+        blood_enabled = getattr(getattr(sln, "args", None), "with_blood", False)
+        minimum = MACOS_BLOOD_MINIMUM if blood_enabled else MACOS_MINIMUM
+        target = f"--target={arch}-apple-macos{minimum}"
         excluded = set(lp64_excluded()) | set(config.get("exclude_sources", []))
         if metal:
             excluded.update({"port/linux/src/gl_functions.c", "port/linux/src/plasma_occlusion_gl.c"})
         # the movies' FFmpeg, for this architecture: static, so the application
         # carries no library of Homebrew's (configure.py --without-ffmpeg: the
         # stubs, and the game skips the movies)
-        ffmpeg_cflags: List[str] = []
-        ffmpeg_libs: List[str] = []
-        ffmpeg_inputs: List[Path] = []
+        ffmpeg_cflags: list[str] = []
+        ffmpeg_libs: list[str] = []
+        ffmpeg_inputs: list[Path] = []
         if getattr(sln, "with_ffmpeg", True):
             ffmpeg_cflags, ffmpeg_libs, ffmpeg_stamp, ffmpeg_archives = ffmpeg_build(
                 n, f"macos_{arch}", build_dir / "third_party" / f"ffmpeg-{arch}", cc, "darwin",
@@ -297,13 +319,14 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             jolt=getattr(sln, "with_ragdolls", True),
             # (Halo 2 mode's units: configure.py --halo2)
             halo2=getattr(sln, "halo2", False),
-            target_flags=[target],
-            game_flags=MACOS_GAME_FLAGS,
+            target_flags=[target, *(["-DCHUPA_BLOOD_INPUT=1"] if blood_enabled else [])],
+            game_flags=[*MACOS_GAME_FLAGS, *(["-DCHUPA_LIVE"] if live else [])],
             posix_flags=[*MACOS_POSIX_FLAGS, *(["-DHALO_MACOS_METAL_EXPERIMENTAL=1"] if metal else [])],
             host_include=f"{sdl_include}-idirafter {HOMEBREW / 'include'}",
             excluded=excluded,
             # macOS-only platform units, with the host's ABI (the manifest's macos set)
             host_sources=manifest().units("macos"),
+            engine_flags=["-DCHUPA_BLOOD_MATH=1", "-DCHUPA_BLOOD_ANIMATION=1", "-DCHUPA_BLOOD_RENDER=1", "-DCHUPA_BLOOD_ASSETS=1", "-DCHUPA_BLOOD_MEMORY=1", "-DCHUPA_BLOOD_ENTITIES=1", "-DCHUPA_BLOOD_AUDIO=1", "-DCHUPA_BLOOD_NETWORK=1", "-DCHUPA_BLOOD_SERIALIZATION=1", "-DCHUPA_BLOOD_STATE=1", "-DCHUPA_BLOOD_AI=1", "-DCHUPA_BLOOD_NAVIGATION=1", "-DCHUPA_BLOOD_CORE=1", "-DCHUPA_BLOOD_PHYSICS=1", "-DCHUPA_BLOOD_SIMULATION=1"] if blood_enabled else [],
             ffmpeg_cflags=ffmpeg_cflags,
         )
         objects = lp64.objects(host, generated_sources, arch_obj_dir, implicit_inputs=ffmpeg_inputs)
@@ -320,26 +343,113 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             if arch == architectures[0]:
                 metal_contract(n, lp64, name, build_dir, objects)
 
+        live_variants = {}
+        if live:
+            # Native ABI: never feed GPU headers or the GLB importer through the Xbox rewrite.
+            for filename in ("port/macos/chupa_live.c", "engine/platform/glb.c", "engine/platform/glb_motion.c",
+                             "engine/platform/metal_renderer.m", "games/halo/assets/media/modern_media.c",
+                             "games/halo/assets/media/media_catalog.c"):
+                source = Path(filename)
+                obj = arch_obj_dir / "live" / source.with_suffix(".o")
+                flags = (f"{target} -std=c11 -O2 -Wall -Iengine -Iport/third_party/stb -I{build_dir} "
+                         f"{sdl_include}-idirafter {HOMEBREW / 'include'}")
+                if blood_enabled and source.name in ("glb.c", "glb_motion.c"):
+                    flags += " -DCHUPA_BLOOD_GLB_LOADER=1"
+                objc = source.suffix == ".m"
+                n.build(outputs=obj, rule=f"{name}_cc", inputs=source,
+                        implicit=[build_dir / "scene_msl.h"] if objc else None,
+                        variables={"cflags": flags + (" -fobjc-arc" if objc else "")})
+                objects.append(obj)
+                if source.name == 'chupa_live.c':
+                    # Only the converted shell can validate live bindings against CHB1 definitions.
+                    live_variants[obj] = arch_obj_dir / 'chupa/chupa_live.o'
+                    n.build(outputs=live_variants[obj], rule=f"{name}_cc", inputs=source,
+                            variables={"cflags": flags + " -DCHUPA_SHELL"})
         libraries = config.get("libraries", [])
         frameworks = [fw for fw in config.get("frameworks", []) if not metal or fw != "OpenGL"]
         if metal:
             frameworks += ["QuartzCore", "Foundation", "AppKit", "MetalFX"]
+        if live:
+            frameworks += ["Foundation", "Metal", "QuartzCore"]
         # (Jolt's C++, and bgfx's: the system's libc++)
         bgfx_libs = ["-lc++"]
         if use_bgfx:
             frameworks = [*frameworks, "QuartzCore", "Cocoa", "IOKit"]
             bgfx_libs = [*(str(library) for library in bgfx_libraries), "-lc++", "-lobjc"]
-        n.build(
-            outputs=arch_output,
-            rule=f"{name}_link",
-            inputs=objects,
-            implicit=[*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries],
-            variables={
-                "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
-                "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []), f"-L{HOMEBREW / 'lib'}",
-                                  *(f"-l{lib}" for lib in libraries), *(f"-framework {fw}" for fw in frameworks)]),
-            },
-        )
+        link_inputs = [*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries]
+        blood_link_inputs = [sln.build_dir / "engine/libchupa_blood.a"] if blood_enabled else []
+        link_flags: dict[str, NinjaPathOrPaths | None] = {
+            "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
+            "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []),
+                              f"-L{HOMEBREW / 'lib'}", *(f"-l{lib}" for lib in libraries),
+                              *(f"-framework {fw}" for fw in frameworks)]),
+        }
+        n.build(outputs=arch_output, rule=f"{name}_link", inputs=[*objects, *blood_link_inputs], implicit=link_inputs,
+                variables=link_flags)
+
+        # Reuse the real game, compiling just its storage boundary and entry point twice.
+        variants = {"shell_xbox.c", "cache_files_windows.c", "ui_map_list.c", "xbox_files.c", "cache_files.c",
+                    "game_engine.c", "equipment.c", "device_machines.c", "devices.c", "data.c", "game_time.c",
+                    "game_state.c", "light_volumes.c", "lightning.c", "widgets.c",
+                    "players.c", "player_control.c", "game_allegiance.c", "ai.c", "props.c", "encounters.c", "ai_communication.c", "recorded_animations.c",
+                    "objects.c", "network_objects.c", "lua_twiddlings_objects.c", "actors.c",
+                    "hs_runtime.c", "effects.c", "particles.c", "contrails.c", "particle_systems.c", "decals.c", "flags.c", "antenna.c", "glow.c", "object_lists.c"}
+        converted = [live_variants.get(obj, obj) for obj in objects]
+        for unit in lp64.units(host, generated_sources):
+            if unit.source.name not in variants:
+                continue
+            variants.remove(unit.source.name)
+            original = arch_obj_dir / unit.source.with_suffix(".o")
+            obj = arch_obj_dir / "chupa" / unit.source.with_suffix(".o")
+            flags = f"{unit.cflags} -DCHUPA_SHELL -Igames/halo/state"
+            if unit.source.name in {"cache_files.c", "cache_files_windows.c", "xbox_files.c",
+                                    "ui_map_list.c", "game_engine.c"}:
+                flags += " -Igames/halo_chupa"
+            if unit.source.name == "shell_xbox.c":
+                flags += " -Dmain=halo_shell_main"
+            n.build(outputs=obj, rule=f"{name}_cc", inputs=unit.source,
+                    implicit=[lp64.semantics_header, lp64.platform_semantics_header, *ffmpeg_inputs],
+                    variables={"cflags": flags})
+            converted[converted.index(original)] = obj
+        if variants:
+            raise ValueError(f"missing converted shell sources: {sorted(variants)}")
+        host_units = [
+            *(Path("games/halo_chupa") / f"{name}.c" for name in
+              ("shell", "model_catalog", "object_catalog", "bsp_catalog")),
+            Path("games/halo/assets/media/v5/bitmap_catalog.c"),
+            Path("games/halo/assets/media/v5/blood_texture.c"),
+            Path("games/halo/assets/media/v5/blood_glb.c"),
+            Path("games/halo/assets/media/v5/blood_objects.c"),
+            Path("games/halo/assets/media/v5/sample_catalog.c"),
+            *([] if live else [Path("games/halo/assets/media/media_catalog.c")]),
+            *(Path("games/halo/state") / f"{name}.c" for name in
+              ("simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames")),
+        ]
+        for source in host_units:
+            obj = arch_obj_dir / f"chupa/{source.stem}.o"
+            flags = f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"
+            if blood_enabled and source.name == "shell.c":
+                flags += " -DCHUPA_BLOOD_BANKS"
+            if blood_enabled and source.name == "sample_catalog.c":
+                flags += " -DCHUPA_BLOOD_SAMPLES"
+            if blood_enabled and source.name in ("bitmap_catalog.c", "blood_texture.c"):
+                flags += " -DCHUPA_BLOOD_BITMAPS"
+            if blood_enabled and source.name == "blood_glb.c":
+                flags += " -DCHUPA_BLOOD_GLB"
+            if blood_enabled and source.name == "blood_objects.c":
+                flags += " -DCHUPA_BLOOD_OBJECTS"
+            if blood_enabled and source.name == "bsp_catalog.c":
+                flags += " -DCHUPA_BLOOD_BSP"
+            if blood_enabled and source.name == "model_catalog.c":
+                flags += " -DCHUPA_BLOOD_MODELS"
+            if blood_enabled and source.name == "object_catalog.c":
+                flags += " -DCHUPA_BLOOD_OBJECTS"
+            n.build(outputs=obj, rule=f"{name}_cc", inputs=source, variables={"cflags": flags})
+            converted.append(obj)
+        dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"
+        shell_blood = [sln.build_dir / "engine/libchupa_shell_blood.a"] if blood_enabled else []
+        n.build(outputs=dest, rule=f"{name}_link", inputs=[*converted, *shell_blood],
+                implicit=link_inputs, variables=link_flags)
 
     if len(architectures) == 1:
         emit(architectures[0], obj_dir, output)
@@ -351,6 +461,9 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             slices.append(build_dir / f"chupathingy-{arch}")
         n.rule(name=f"{name}_lipo", command="lipo -create -output $out $in", description=f"{name.upper()} LIPO $out")
         n.build(outputs=output, rule=f"{name}_lipo", inputs=slices)
+        n.build(outputs=sln.build_dir/"chupa", rule=f"{name}_lipo",
+                inputs=[build_dir/f"chupa-{arch}" for arch in architectures])
+    n.build(outputs="chupa", rule="phony", inputs=sln.build_dir/"chupa")
 
     # the application bundle, which macOS shows with the game's name and icon
     bundle = build_dir / "ChupathingyCE.app"

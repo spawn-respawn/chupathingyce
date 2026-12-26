@@ -86,14 +86,14 @@ enum
 
 struct h2_lock
 {
-	long weapon_index;
+	int32_t weapon_index;
 	short state;
 	short timer;
 	boolean released;           /* (flag0: the trigger was up since its last shot) */
-	long target_index;          /* the target being locked or locked */
-	long seen_index;            /* the last target in the reticle, and when */
-	long seen_time;
-	long fire_target_index;     /* the shot fired now: its target (NONE: unguided) */
+	int32_t target_index;          /* the target being locked or locked */
+	int32_t seen_index;            /* the last target in the reticle, and when */
+	int32_t seen_time;
+	int32_t fire_target_index;     /* the shot fired now: its target (NONE: unguided) */
 	boolean firing;
 };
 
@@ -101,21 +101,21 @@ struct h2_lock
 
 static struct
 {
-	long time;                  /* (the game time last seen: a new game starts over) */
+	int32_t time;                  /* (the game time last seen: a new game starts over) */
 	struct h2_lock locks[H2_LOCK_MAXIMUM_WEAPONS];
 } h2_lock_globals;
 
 /* ---------- private code */
 
-static void const *h2_object_port(long definition_index, unsigned long tag)
+static void const *h2_object_port(int32_t definition_index, uint32_t tag)
 {
 	struct object_definition const *definition;
-	unsigned long const *words;
+	uint32_t const *words;
 
 	if (definition_index == NONE)
 		return NULL;
 	definition = (struct object_definition const *)tag_get('obje', definition_index);
-	words = (unsigned long const *)definition->object.unused2 + H2_OBJECT_PORT_WORD;
+	words = (uint32_t const *)definition->object.unused2 + H2_OBJECT_PORT_WORD;
 	return words[0] == tag ? words : NULL;
 }
 
@@ -129,9 +129,9 @@ static boolean h2_lock_log(void)
 }
 
 /* a weapon's lock (a new one if it has none; NULL if there is no room) */
-static struct h2_lock *h2_lock_get(long weapon_index, boolean make)
+static struct h2_lock *h2_lock_get(int32_t weapon_index, boolean make)
 {
-	long now = game_time_get(), i;
+	int32_t now = game_time_get(), i;
 	struct h2_lock *free_lock = NULL;
 
 	if (now < h2_lock_globals.time)
@@ -163,15 +163,15 @@ to the reticle); NONE */
 #define H2_LOCK_REJECT(reason) \
 	{ \
 		if (h2_lock_log() && game_time_get() % 15 == 0) \
-			platform_log("h2 lock: tick %ld: vehicle %08lx not lockable: %s", (long)game_time_get(), (unsigned long)vehicle_index, reason); \
+			platform_log("h2 lock: tick %d: vehicle %08x not lockable: %s", (int32_t)game_time_get(), (uint32_t)vehicle_index, reason); \
 		continue; \
 	}
 
-static long h2_lock_find(long weapon_index)
+static int32_t h2_lock_find(int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct weapon_definition const *definition = weapon_definition_get(weapon->definition_index);
-	long unit_index = weapon->object.parent_object_index, vehicle_of_unit, best = NONE, team = NONE, holder_team;
+	int32_t unit_index = weapon->object.parent_object_index, vehicle_of_unit, best = NONE, team = NONE, holder_team;
 	struct unit_datum *unit;
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -190,7 +190,7 @@ static long h2_lock_find(long weapon_index)
 	if (unit->unit.current_zoom_level == NONE || definition->weapon.zoom_level_count < 1)
 	{
 		if (h2_lock_log() && game_time_get() % 15 == 0)
-			platform_log("h2 lock: tick %ld: not zoomed (level %d of %d): nothing lockable", (long)game_time_get(),
+			platform_log("h2 lock: tick %d: not zoomed (level %d of %d): nothing lockable", (int32_t)game_time_get(),
 				(int)unit->unit.current_zoom_level, (int)definition->weapon.zoom_level_count);
 		return NONE;
 	}
@@ -206,7 +206,7 @@ static long h2_lock_find(long weapon_index)
 	object_iterator_new(&iterator, _object_mask_vehicle, 0);
 	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 	{
-		long vehicle_index = iterator.index;
+		int32_t vehicle_index = iterator.index;
 		struct h2_lock_port const *port = (struct h2_lock_port const *)h2_object_port(object->definition_index, H2_LOCK_PORT_TAG);
 		struct unit_datum *vehicle = (struct unit_datum *)object;
 		real_point3d point = object->object.bounding_sphere_center;
@@ -260,8 +260,8 @@ static long h2_lock_find(long weapon_index)
 static void h2_lock_state(struct h2_lock *lock, short state, short timer, char const *why)
 {
 	if (h2_lock_log() && lock->state != state)
-		platform_log("h2 lock: weapon %08lx tick %ld: %d -> %d (%s), target %08lx", (unsigned long)lock->weapon_index, (long)game_time_get(),
-			(int)lock->state, (int)state, why, (unsigned long)lock->target_index);
+		platform_log("h2 lock: weapon %08x tick %d: %d -> %d (%s), target %08x", (uint32_t)lock->weapon_index, (int32_t)game_time_get(),
+			(int)lock->state, (int)state, why, (uint32_t)lock->target_index);
 	lock->state = state;
 	lock->timer = timer;
 }
@@ -270,7 +270,7 @@ static void h2_lock_state(struct h2_lock *lock, short state, short timer, char c
 
 struct h2_projectile_port const *h2_projectile_port(struct projectile_definition const *definition)
 {
-	unsigned long const *words = (unsigned long const *)definition->object.unused2 + H2_OBJECT_PORT_WORD;
+	uint32_t const *words = (uint32_t const *)definition->object.unused2 + H2_OBJECT_PORT_WORD;
 
 	return words[0] == H2_PROJECTILE_PORT_TAG ? (struct h2_projectile_port const *)words : NULL;
 }
@@ -291,7 +291,7 @@ acceleration range, not the air damage range, being the distance). This engine i
 its air damage range and set one slower than its final speed straight to the final speed, so the rocket flew at 20
 from its first update and the Brute Shot's shell never slowed. TRUE: the speed is set here (the engine's slowing
 skipped). HALO_H2_PROJECTILE_RAMP=0: as before */
-boolean h2_projectile_speed(long projectile_index, real time_remaining, real_vector3d *new_velocity, real_vector3d *average_velocity,
+boolean h2_projectile_speed(int32_t projectile_index, real time_remaining, real_vector3d *new_velocity, real_vector3d *average_velocity,
 	real *average_speed)
 {
 	static int answer = -1;
@@ -336,7 +336,7 @@ boolean h2_projectile_speed(long projectile_index, real time_remaining, real_vec
 		return FALSE;
 	/* (HALO_H2_PROJECTILE_RAMP_LOG=1: each update's distance and speed, world units a second) */
 	if (getenv("HALO_H2_PROJECTILE_RAMP_LOG"))
-		platform_log("h2 projectile %lx %ld: flown %.2f, speed %.2f -> %.2f (was %.2f)", (unsigned long)projectile_index, (long)game_time_get(),
+		platform_log("h2 projectile %x %d: flown %.2f, speed %.2f -> %.2f (was %.2f)", (uint32_t)projectile_index, (int32_t)game_time_get(),
 			projectile->projectile.odometer, now * 30.0f, next * 30.0f, length * 30.0f);
 	scale_vector3d(new_velocity, next / length, new_velocity);
 	*average_velocity = *new_velocity;
@@ -352,12 +352,12 @@ scale is the difficulty's row 10 (Kirk's Halo 2 decompilation, the
 projectile's creation: 1.5 with an owning player, the difficulty table's
 value without). Its speed is kept so after (h2_projectile_speed).
 HALO_H2_PROJECTILE_OWNER_SPEED_OLD=1: every shot a player's */
-void h2_projectile_owner_speed(long projectile_index, real initial_velocity)
+void h2_projectile_owner_speed(int32_t projectile_index, real initial_velocity)
 {
 	struct projectile_datum *projectile = projectile_get(projectile_index);
 	struct projectile_definition const *definition = projectile_definition_get(projectile->definition_index);
 	struct h2_projectile_port const *port = h2_projectile_port(definition);
-	long owner = projectile->object.owner_object_index;
+	int32_t owner = projectile->object.owner_object_index;
 	real scale;
 
 	if (!port || !TEST_FLAG(port->flags, _h2_projectile_difficulty_scaled_bit) || HALO_ENV_ONCE("HALO_H2_PROJECTILE_OWNER_SPEED_OLD"))
@@ -373,11 +373,11 @@ void h2_projectile_owner_speed(long projectile_index, real initial_velocity)
 	SET_FLAG(projectile->projectile.flags, H2_PROJECTILE_DIFFICULTY_SPEED_BIT, TRUE);
 }
 
-real h2_projectile_guided_angular_velocity(struct h2_projectile_port const *port, long projectile_index)
+real h2_projectile_guided_angular_velocity(struct h2_projectile_port const *port, int32_t projectile_index)
 {
 	/* (rule 3: a random one between the bounds for each
 	projectile - here from its identifier, the same on every machine) */
-	unsigned long hash = (unsigned long)DATUM_INDEX_TO_IDENTIFIER(projectile_index) * 2654435761UL;
+	uint32_t hash = (uint32_t)DATUM_INDEX_TO_IDENTIFIER(projectile_index) * 2654435761UL;
 	real fraction = (real)((hash >> 16) & 0xFFFF) / 65535.0f;
 
 	return port->guided_angular_velocity[0] + fraction * (port->guided_angular_velocity[1] - port->guided_angular_velocity[0]);
@@ -388,10 +388,10 @@ short h2_trigger_tracking(struct weapon_trigger_definition const *trigger)
 	return trigger->port_tracking_tag == H2_TRACKING_PORT_TAG ? trigger->port_tracking_type : _h2_tracking_none;
 }
 
-boolean h2_lock_on_trigger_update(long weapon_index, short trigger_index, boolean down)
+boolean h2_lock_on_trigger_update(int32_t weapon_index, short trigger_index, boolean down)
 {
 	struct h2_lock *lock = h2_lock_get(weapon_index, TRUE);
-	long now = game_time_get(), found;
+	int32_t now = game_time_get(), found;
 	boolean available;
 
 	(void)trigger_index;
@@ -481,31 +481,31 @@ boolean h2_lock_on_trigger_update(long weapon_index, short trigger_index, boolea
 	}
 }
 
-long h2_tracking_target(long weapon_index, struct weapon_trigger_definition const *trigger, long aim_target_index)
+int32_t h2_tracking_target(int32_t weapon_index, struct weapon_trigger_definition const *trigger, int32_t aim_target_index)
 {
 	switch (h2_trigger_tracking(trigger))
 	{
 	case _h2_tracking_human:
 		{
 			struct h2_lock *lock = h2_lock_get(weapon_index, FALSE);
-			long target = lock ? lock->fire_target_index : NONE;
+			int32_t target = lock ? lock->fire_target_index : NONE;
 
 			if (lock)
 				lock->fire_target_index = NONE;
 			if (h2_lock_log())
-				platform_log("h2 lock: weapon %08lx tick %ld: fired, %s %08lx", (unsigned long)weapon_index, (long)game_time_get(),
-					target != NONE ? "guided at" : "unguided", (unsigned long)target);
+				platform_log("h2 lock: weapon %08x tick %d: fired, %s %08x", (uint32_t)weapon_index, (int32_t)game_time_get(),
+					target != NONE ? "guided at" : "unguided", (uint32_t)target);
 			return target;
 		}
 	case _h2_tracking_plasma:
 		/* (its targets the bipeds': the vehicles' are not locked by plasma
 		tracking) */
 		{
-			long target = aim_target_index != NONE && object_try_and_get_and_verify_type(aim_target_index, _object_mask_biped) ? aim_target_index : NONE;
+			int32_t target = aim_target_index != NONE && object_try_and_get_and_verify_type(aim_target_index, _object_mask_biped) ? aim_target_index : NONE;
 
 			if (h2_lock_log())
-				platform_log("h2 lock: weapon %08lx tick %ld: plasma tracking, aimed at %08lx, tracks %08lx", (unsigned long)weapon_index,
-					(long)game_time_get(), (unsigned long)aim_target_index, (unsigned long)target);
+				platform_log("h2 lock: weapon %08x tick %d: plasma tracking, aimed at %08x, tracks %08x", (uint32_t)weapon_index,
+					(int32_t)game_time_get(), (uint32_t)aim_target_index, (uint32_t)target);
 			return target;
 		}
 	default:
@@ -513,12 +513,12 @@ long h2_tracking_target(long weapon_index, struct weapon_trigger_definition cons
 	}
 }
 
-boolean h2_lock_on_hud(long weapon_index, boolean *lockable, boolean *locking, boolean *locked, real *fraction, long *target_index)
+boolean h2_lock_on_hud(int32_t weapon_index, boolean *lockable, boolean *locking, boolean *locked, real *fraction, int32_t *target_index)
 {
 	struct weapon_datum *weapon = weapon_index != NONE ? (struct weapon_datum *)object_try_and_get_and_verify_type(weapon_index, _object_mask_weapon) : NULL;
 	struct weapon_definition const *definition;
 	struct h2_lock *lock;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	*lockable = *locking = *locked = FALSE;
 	*fraction = 0.0f;
@@ -569,8 +569,8 @@ Observed in the retail Xbox game: the needles
 past the count stuck in a Spartan went off together, its shield 47.5 to 0
 and its body to -260 in one tick (rule 4, confirmed: the parent's damage) */
 #include "objects/damage.h"
-short h2_projectile_super_combine_count(long definition_index, short fallback);
-void h2_projectile_super_combined(long projectile_index, long parent_index)
+short h2_projectile_super_combine_count(int32_t definition_index, short fallback);
+void h2_projectile_super_combined(int32_t projectile_index, int32_t parent_index)
 {
 	struct projectile_datum *projectile = projectile_get(projectile_index);
 	struct h2_projectile_port const *port = h2_projectile_port(projectile_definition_get(projectile->definition_index));
@@ -579,7 +579,7 @@ void h2_projectile_super_combined(long projectile_index, long parent_index)
 	/* (HALO_H2_SUPER_COMBINE_LOG=1: a line each super-combine, with how many of its kind were stuck) */
 	if (getenv("HALO_H2_SUPER_COMBINE_LOG") && atoi(getenv("HALO_H2_SUPER_COMBINE_LOG")) && parent_index != NONE && object_try_and_get(parent_index))
 	{
-		long child_index, stuck = 0;
+		int32_t child_index, stuck = 0;
 
 		for (child_index = object_get(parent_index)->object.first_child_object_index; child_index != NONE;
 			child_index = object_get(child_index)->object.next_object_index)
@@ -587,13 +587,13 @@ void h2_projectile_super_combined(long projectile_index, long parent_index)
 			if (object_get(child_index)->definition_index == projectile->definition_index)
 				stuck++;
 		}
-		platform_log("h2 projectiles %ld: super-combine in %s with %ld stuck (more than %d)", (long)game_time_get(),
+		platform_log("h2 projectiles %d: super-combine in %s with %d stuck (more than %d)", (int32_t)game_time_get(),
 			tag_get_name(object_get(parent_index)->definition_index), stuck,
 			(int)h2_projectile_super_combine_count(projectile->definition_index, 6));
 #if !defined(HALO_RELEASE) && !defined(HALO_VITA)
 		/* (a test's: HALO_H2_SUPER_COMBINE_SHOT=NAME, a screenshot of the first one) */
 		{
-			void h2_range_inject(char const *command, long delay);
+			void h2_range_inject(char const *command, int32_t delay);
 			static boolean shot;
 			char command[80];
 
@@ -628,7 +628,7 @@ against the tag's, the blast moved to the combined projectiles' average
 place, the sum divided by the tag's count). HALO_H2_SUPER_COMBINE_OLD=1:
 the fixed count and the parent's origin */
 boolean h2_rules_level(void);
-short h2_projectile_super_combine_count(long definition_index, short fallback)
+short h2_projectile_super_combine_count(int32_t definition_index, short fallback)
 {
 	struct h2_projectile_port const *port;
 	static int old = -1;
@@ -682,7 +682,7 @@ divides by is read from the projectile tag's word at 0x16C, the air
 damage range's upper bound, where this rule was marked PRJ-2 "to re-derive"
 above). Every other projectile: its scale. HALO_H2_DISTANCE_SCALE_OLD=1:
 full damage to the range's end, as before. */
-real h2_projectile_distance_scale(long projectile_index, real_point3d const *point, real scale)
+real h2_projectile_distance_scale(int32_t projectile_index, real_point3d const *point, real scale)
 {
 	struct projectile_datum *projectile = (struct projectile_datum *)object_try_and_get(projectile_index);
 	struct h2_projectile_port const *port;
@@ -696,7 +696,7 @@ real h2_projectile_distance_scale(long projectile_index, real_point3d const *poi
 	}
 	flown = projectile->projectile.odometer + distance3d(&projectile->object.position, point);
 	if (HALO_ENV_ONCE("HALO_H2_DISTANCE_SCALE_LOG"))
-		platform_log("h2 distance scale: projectile %08lx flown %.3f of %.2f: x%.3f", (unsigned long)projectile_index, flown,
+		platform_log("h2 distance scale: projectile %08x flown %.3f of %.2f: x%.3f", (uint32_t)projectile_index, flown,
 			port->damage_range, PIN(scale * (1.0f - flown / port->damage_range), 0.0f, 1.0f));
 	return PIN(scale * (1.0f - flown / port->damage_range), 0.0f, 1.0f);
 }

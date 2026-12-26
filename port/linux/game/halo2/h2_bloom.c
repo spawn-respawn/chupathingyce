@@ -98,7 +98,7 @@ static float h2_bloom_saturate(float value)
 
 void h2_bloom_render(void)
 {
-	static long scenario_index = NONE;
+	static int32_t scenario_index = NONE;
 	static boolean level;
 	char const *setting = HALO_ENV_ONCE("HALO_H2_BLOOM");
 	char const *gamma_setting = HALO_ENV_ONCE("HALO_H2_SKY_GAMMA");

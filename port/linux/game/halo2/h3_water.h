@@ -60,7 +60,7 @@ k z <= d), its debug triangles' bounds (lo, hi; NULL: none), its flow
 direction and slope angle (radians); FALSE if the list is full */
 boolean h3_water_add(
 	float const (*planes)[4],
-	long plane_count,
+	int32_t plane_count,
 	float const *lo,
 	float const *hi,
 	float const flow[3],
@@ -70,7 +70,7 @@ boolean h3_water_add(
 void h3_water_commit(void);
 
 /* the volumes the level has (0: none, or not a Halo 3 level) */
-long h3_water_volume_count(void);
+int32_t h3_water_volume_count(void);
 
 /* the water's depth at a point (positive under the surface, negative above
 it, over a volume's footprint); FALSE if it is over none (and no Halo 3
@@ -100,7 +100,7 @@ boolean h3_water_surface_crossing(
 /* (bipeds.c) a player-physics biped's desired movement in a tick, slowed
 when it wades (real_vector3d) */
 void h3_water_biped_movement(
-	long biped_index,
+	int32_t biped_index,
 	void *movement);
 
 /* (the level's make) an object's Halo 3 water density (its object
@@ -125,11 +125,11 @@ boolean h3_water_current(
 /* (rasterizer_xbox_water.c) the ripples nearest the camera, at most
 maximum (16): x y, age in seconds, strength each (zeros past the count);
 parameters their speed, width, fade a second and wave number. The count */
-long h3_water_ripples(
+int32_t h3_water_ripples(
 	real camera_x,
 	real camera_y,
 	float ripples[][4],
-	long maximum,
+	int32_t maximum,
 	float parameters[4]);
 
 /* Halo 3's water splashes, read when the level is made from the map's own
@@ -177,7 +177,7 @@ enum
 /* a render water ripple (rwrd, 0x4C: Assembly's Halo 3 plugin) */
 struct h3_water_ripple_definition
 {
-	unsigned long flags;             /* 0 drifted by flow, 1 pendulum, 2 flash foam, 3 foam size in world units */
+	uint32_t flags;             /* 0 drifted by flow, 1 pendulum, 2 flash foam, 3 foam size in world units */
 	float radius, amplitude, spread, bias, random;
 	float duration[2];               /* (minimum, maximum) */
 	float rise;                      /* rise period ratio */
@@ -204,7 +204,7 @@ properties, its movement (the physics movement's gravity and drag: its own
 movement's, else its template's) */
 struct h3_water_emitter
 {
-	long bitmap;                     /* the sprite: a made bitmap's tag index, NONE none */
+	int32_t bitmap;                     /* the sprite: a made bitmap's tag index, NONE none */
 	short shape;                     /* sprayer, disc, globe, implode, tube, halo, impact contour, impact area, ... */
 	short billboard;                 /* the particle's billboard style: 0 screen facing, 2 along its motion, 4/6 vertical */
 	short environment;               /* its system's: 0 any, 1 air only, 2 water only */
@@ -223,7 +223,7 @@ struct h3_water_splash
 	char name[96];
 	boolean has_ripple;
 	struct h3_water_ripple_definition ripple;
-	long emitter_count;
+	int32_t emitter_count;
 	struct h3_water_emitter emitters[H3_WATER_SPLASH_EMITTERS];
 };
 
@@ -236,8 +236,8 @@ float h3_water_function_value(
 /* (the level's make, its tags laid) the splashes' sprites made the made
 bitmaps' tag datums: map(first + their index in the made bitmaps) */
 void h3_water_splash_bitmaps_map(
-	unsigned long (*map)(long index),
-	long first);
+	uint32_t (*map)(int32_t index),
+	int32_t first);
 
 /* (merge of the campaign and the water: a mission made in parts) the
 splashes' sprites' datums are not their made bitmaps' there (010 halted
@@ -257,8 +257,8 @@ default bitmap 11, levels\shared\bitmaps\nature\water\water_ripples: 3
 slices of 256x256 A8R8G8B8 in the retail maps), made side x side a slice:
 its height at each texel (signed, -1..1) */
 void h3_water_pattern_set(
-	long slices,
-	long side,
+	int32_t slices,
+	int32_t side,
 	float const *heights);
 
 /* (rasterizer_xbox_water.c) the ripple buffer - Halo 3's ripple height
@@ -270,7 +270,7 @@ unsigned char const *h3_water_ripple_buffer(
 	real camera_x,
 	real camera_y,
 	float now,
-	long *side_texels,
+	int32_t *side_texels,
 	float origin_and_size[3]);
 
 /* (rasterizer_xbox_water.c) the splashes' particles to draw: up to maximum
@@ -281,13 +281,13 @@ struct h3_water_particle_draw
 {
 	float x, y, z, size, alpha, rotation;
 	float uv[4], rgb[3], black_point, velocity[3];
-	long bitmap;
+	int32_t bitmap;
 	short billboard;
 	boolean additive, multiply, lit, grey;
 };
-long h3_water_particles(
+int32_t h3_water_particles(
 	struct h3_water_particle_draw *out,
-	long maximum);
+	int32_t maximum);
 
 /* (rasterizer_xbox_water.c) whether the camera is under the water: the
 depth there and the surface's height over it */

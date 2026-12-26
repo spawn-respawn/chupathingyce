@@ -104,7 +104,7 @@ static void *window_reserve_anywhere(void)
 				MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
 			if (result == (void *)(uintptr_t)base)
 			{
-				platform_contiguous_base = (unsigned long)base;
+				platform_contiguous_base = (uint32_t)base;
 				return result;
 			}
 			if (result != MAP_FAILED)
@@ -126,7 +126,7 @@ static void *window_reserve_anywhere(void)
 first page of a block also records the block length. As many as the largest
 window has (platform.h); CONTIGUOUS_PAGE_COUNT is this one's */
 static DWORD page_protection[PLATFORM_CONTIGUOUS_MAXIMUM / PAGE_SIZE_BYTES];
-static unsigned long block_page_count[PLATFORM_CONTIGUOUS_MAXIMUM / PAGE_SIZE_BYTES];
+static uint32_t block_page_count[PLATFORM_CONTIGUOUS_MAXIMUM / PAGE_SIZE_BYTES];
 static BOOL arena_reserved = FALSE;
 static pthread_mutex_t arena_lock = PTHREAD_MUTEX_INITIALIZER;
 #ifdef HALO_CUSTOM_EDITION
@@ -138,8 +138,8 @@ unsigned int platform_ce_conversion_room = 0;
 address until the guest's runtime is told the host's, before any
 constructor runs (port/android/guest/runtime/guest_start.c), or the Linux
 build reads HALO_WINDOW_BASE (below) */
-unsigned long platform_contiguous_base = 0x80000000UL;
-unsigned long platform_contiguous_size = PLATFORM_CONTIGUOUS_MINIMUM;
+uint32_t platform_contiguous_base = 0x80000000UL;
+uint32_t platform_contiguous_size = PLATFORM_CONTIGUOUS_MINIMUM;
 #endif
 #ifdef HALO_64BIT
 
@@ -219,7 +219,7 @@ static void contiguous_arena_reserve(void)
 #ifdef HALO_64BIT
 	void *wanted = (void *)XBOX_ADDRESS_SPACE_BASE;
 	void *result;
-	long host_page_size = sysconf(_SC_PAGESIZE);
+	int32_t host_page_size = sysconf(_SC_PAGESIZE);
 #else
 #if defined(HALO_WINDOW_REBASE) && !defined(HALO_ANDROID)
 	/* the Linux build's test of a moved window: HALO_WINDOW_BASE, in hex,
@@ -233,7 +233,7 @@ static void contiguous_arena_reserve(void)
 
 	if (setting && *setting)
 	{
-		unsigned long base = strtoul(setting, NULL, 16);
+		uint32_t base = strtoul(setting, NULL, 16);
 
 		if (base && !(base % PLATFORM_CONTIGUOUS_SIZE) && base <= 0xffffffffUL - PLATFORM_CONTIGUOUS_SIZE + 1)
 		{
@@ -243,25 +243,25 @@ static void contiguous_arena_reserve(void)
 #endif
 		}
 		else
-			platform_log("HALO_WINDOW_BASE=%s is not a multiple of %#lx: the window stays at %#lx", setting,
-				(unsigned long)PLATFORM_CONTIGUOUS_SIZE, platform_contiguous_base);
+			platform_log("HALO_WINDOW_BASE=%s is not a multiple of %#x: the window stays at %#x", setting,
+				(uint32_t)PLATFORM_CONTIGUOUS_SIZE, platform_contiguous_base);
 	}
 #endif
 #ifdef HALO_WINDOW_REBASE
 	if (platform_contiguous_size < PLATFORM_CONTIGUOUS_MINIMUM)
 	{
-		platform_log("the host's window is %lu MB at %#lx; this build needs %lu MB", platform_contiguous_size >> 20,
-			platform_contiguous_base, (unsigned long)PLATFORM_CONTIGUOUS_MINIMUM >> 20);
+		platform_log("the host's window is %u MB at %#x; this build needs %u MB", platform_contiguous_size >> 20,
+			platform_contiguous_base, (uint32_t)PLATFORM_CONTIGUOUS_MINIMUM >> 20);
 		abort();
 	}
 	/* (a larger window than the tables are for: the rest goes unused) */
 	if (platform_contiguous_size > PLATFORM_CONTIGUOUS_MAXIMUM)
 	{
-		platform_log("the host's window is %lu MB; this build uses %lu MB of it", platform_contiguous_size >> 20,
-			(unsigned long)PLATFORM_CONTIGUOUS_MAXIMUM >> 20);
+		platform_log("the host's window is %u MB; this build uses %u MB of it", platform_contiguous_size >> 20,
+			(uint32_t)PLATFORM_CONTIGUOUS_MAXIMUM >> 20);
 		platform_contiguous_size = PLATFORM_CONTIGUOUS_MAXIMUM;
 	}
-	platform_log("contiguous window at %08lx, %lu MB", platform_contiguous_base, platform_contiguous_size >> 20);
+	platform_log("contiguous window at %08x, %u MB", platform_contiguous_base, platform_contiguous_size >> 20);
 #endif
 	void *wanted = (void *)PLATFORM_CONTIGUOUS_BASE;
 	void *result = mmap(wanted, PLATFORM_CONTIGUOUS_SIZE, PROT_NONE,
@@ -271,12 +271,12 @@ static void contiguous_arena_reserve(void)
 	{
 		if (result != MAP_FAILED)
 			munmap(result, PLATFORM_CONTIGUOUS_SIZE);
-		platform_log("no room for the window at %08lx: looking for another place", platform_contiguous_base);
+		platform_log("no room for the window at %08x: looking for another place", platform_contiguous_base);
 		result = window_reserve_anywhere();
 		if (result != MAP_FAILED)
 		{
 			wanted = result;
-			platform_log("contiguous window at %08lx, %lu MB", platform_contiguous_base,
+			platform_log("contiguous window at %08x, %u MB", platform_contiguous_base,
 				platform_contiguous_size >> 20);
 		}
 	}
@@ -290,7 +290,7 @@ static void contiguous_arena_reserve(void)
 			MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
 
 		if (guard == (void *)XBOX_WINDOW_LINKED_BASE)
-			platform_log("the window's linked addresses (%08lx, %lu MB) kept free", XBOX_WINDOW_LINKED_BASE,
+			platform_log("the window's linked addresses (%08x, %u MB) kept free", XBOX_WINDOW_LINKED_BASE,
 				XBOX_WINDOW_LINKED_SIZE >> 20);
 		else if (guard != MAP_FAILED)
 			munmap(guard, XBOX_WINDOW_LINKED_SIZE);
@@ -492,7 +492,7 @@ BOOL platform_is_contiguous(const void *address)
 #ifdef HALO_64BIT
 	unsigned long long offset = PLATFORM_XBOX_OFFSET(address);
 #else
-	unsigned long value = (unsigned long)address;
+	uint32_t value = (uint32_t)address;
 #endif
 
 #ifdef HALO_64BIT
@@ -505,7 +505,7 @@ BOOL platform_is_contiguous(const void *address)
 #ifdef HALO_64BIT
 static unsigned int contiguous_page(const void *address)
 #else
-static BOOL pages_free(unsigned long first, unsigned long count)
+static BOOL pages_free(uint32_t first, uint32_t count)
 #endif
 {
 #ifdef HALO_64BIT
@@ -578,10 +578,10 @@ static BOOL clear_block(void *address, size_t size)
 #ifdef _WIN32
 		/* (Windows' own reason: errno has only a few of them) */
 		char reason[160];
-		unsigned long error = mmap_last_error(reason, sizeof(reason));
+		uint32_t error = mmap_last_error(reason, sizeof(reason));
 
-		platform_log("not enough memory: Windows would not commit %lu KB for a block of the Xbox's memory "
-			"(error %lu: %s)", (unsigned long)(size >> 10), error, reason[0] ? reason : strerror(errno));
+		platform_log("not enough memory: Windows would not commit %u KB for a block of the Xbox's memory "
+			"(error %u: %s)", (uint32_t)(size >> 10), error, reason[0] ? reason : strerror(errno));
 		return FALSE;
 #else
 		memset(address, 0, size);
@@ -597,7 +597,7 @@ static BOOL pages_free(unsigned int first, unsigned int count)
 {
 	unsigned int page;
 #else
-	unsigned long page;
+	uint32_t page;
 #endif
 
 	if (first + count > CONTIGUOUS_PAGE_COUNT)
@@ -610,13 +610,13 @@ static BOOL pages_free(unsigned int first, unsigned int count)
 	return TRUE;
 }
 
-void *platform_contiguous_alloc(unsigned long size, unsigned long alignment,
-	unsigned long physical_address, DWORD protect)
+void *platform_contiguous_alloc(uint32_t size, uint32_t alignment,
+	uint32_t physical_address, DWORD protect)
 {
-	unsigned long count = (size + PAGE_SIZE_BYTES - 1) / PAGE_SIZE_BYTES;
-	unsigned long alignment_pages = alignment > PAGE_SIZE_BYTES ? alignment / PAGE_SIZE_BYTES : 1;
-	unsigned long first = CONTIGUOUS_PAGE_COUNT;
-	unsigned long page;
+	uint32_t count = (size + PAGE_SIZE_BYTES - 1) / PAGE_SIZE_BYTES;
+	uint32_t alignment_pages = alignment > PAGE_SIZE_BYTES ? alignment / PAGE_SIZE_BYTES : 1;
+	uint32_t first = CONTIGUOUS_PAGE_COUNT;
+	uint32_t page;
 	void *address;
 
 	if (!count)
@@ -633,7 +633,7 @@ void *platform_contiguous_alloc(unsigned long size, unsigned long alignment,
 	}
 	if (physical_address != PLATFORM_ANY_PHYSICAL_ADDRESS)
 	{
-		unsigned long wanted = (physical_address & ~PLATFORM_CONTIGUOUS_BASE) / PAGE_SIZE_BYTES;
+		uint32_t wanted = (physical_address & ~PLATFORM_CONTIGUOUS_BASE) / PAGE_SIZE_BYTES;
 
 		if (pages_free(wanted, count))
 			first = wanted;
@@ -641,7 +641,7 @@ void *platform_contiguous_alloc(unsigned long size, unsigned long alignment,
 	else if (count <= CONTIGUOUS_PAGE_COUNT)
 	{
 		/* top-down first fit, like the Xbox contiguous allocator */
-		unsigned long candidate = CONTIGUOUS_PAGE_COUNT - count;
+		uint32_t candidate = CONTIGUOUS_PAGE_COUNT - count;
 
 		for (;;)
 		{
@@ -705,16 +705,16 @@ void *platform_contiguous_alloc(unsigned long size, unsigned long alignment,
 
 #if defined(HALO_CONSOLE_GPU_RESOURCE_HOOKS) || defined(HALO_CONSOLE_NO_WRITE_WATCH)
 /* the length of the block address is the start of, or 0 */
-unsigned long platform_contiguous_block_size(const void *address)
+uint32_t platform_contiguous_block_size(const void *address)
 {
-	unsigned long first, count = 0;
+	uint32_t first, count = 0;
 
 	if (!platform_is_contiguous(address))
 		return 0;
 #ifdef HALO_64BIT
 	first = contiguous_page(address);
 #else
-	first = ((unsigned long)address - PLATFORM_CONTIGUOUS_BASE) / PAGE_SIZE_BYTES;
+	first = ((uint32_t)address - PLATFORM_CONTIGUOUS_BASE) / PAGE_SIZE_BYTES;
 #endif
 	pthread_mutex_lock(&arena_lock);
 	count = block_page_count[first];
@@ -725,14 +725,14 @@ unsigned long platform_contiguous_block_size(const void *address)
 
 void platform_contiguous_free(void *address)
 {
-	unsigned long first, count, page;
+	uint32_t first, count, page;
 
 	if (!platform_is_contiguous(address))
 		return;
 #ifdef HALO_64BIT
 	first = contiguous_page(address);
 #else
-	first = ((unsigned long)address - PLATFORM_CONTIGUOUS_BASE) / PAGE_SIZE_BYTES;
+	first = ((uint32_t)address - PLATFORM_CONTIGUOUS_BASE) / PAGE_SIZE_BYTES;
 #endif
 	pthread_mutex_lock(&arena_lock);
 	count = block_page_count[first];
@@ -796,8 +796,8 @@ LPVOID WINAPI XPhysicalAlloc(SIZE_T size, ULONG_PTR physical_address, ULONG_PTR 
 		platform_log("XPhysicalAlloc: cannot allocate %u bytes (physical address 0x%08x)",
 			(unsigned int)size, (unsigned int)physical_address);
 #else
-		platform_log("XPhysicalAlloc: cannot allocate %lu bytes (physical address 0x%08lx)",
-			(unsigned long)size, (unsigned long)physical_address);
+		platform_log("XPhysicalAlloc: cannot allocate %u bytes (physical address 0x%08x)",
+			(uint32_t)size, (uint32_t)physical_address);
 #endif
 		SetLastError(ERROR_NOT_ENOUGH_MEMORY);
 	}
@@ -862,8 +862,8 @@ BOOL WINAPI VirtualProtect(LPVOID address, SIZE_T size, DWORD new_protect, PDWOR
 #else
 BOOL WINAPI VirtualProtect(LPVOID address, SIZE_T size, DWORD new_protect, PDWORD old_protect)
 {
-	unsigned long start = (unsigned long)address & ~(PAGE_SIZE_BYTES - 1);
-	unsigned long end = ((unsigned long)address + size + PAGE_SIZE_BYTES - 1) & ~(PAGE_SIZE_BYTES - 1);
+	uint32_t start = (uint32_t)address & ~(PAGE_SIZE_BYTES - 1);
+	uint32_t end = ((uint32_t)address + size + PAGE_SIZE_BYTES - 1) & ~(PAGE_SIZE_BYTES - 1);
 
 	if (old_protect)
 		*old_protect = platform_is_contiguous(address) ?
@@ -876,7 +876,7 @@ BOOL WINAPI VirtualProtect(LPVOID address, SIZE_T size, DWORD new_protect, PDWOR
 	}
 	if (platform_is_contiguous((void *)start))
 	{
-		unsigned long page;
+		uint32_t page;
 
 		pthread_mutex_lock(&arena_lock);
 		for (page = (start - PLATFORM_CONTIGUOUS_BASE) / PAGE_SIZE_BYTES;
@@ -907,7 +907,7 @@ DWORD WINAPI XQueryMemoryProtect(LPVOID address)
 #ifdef HALO_64BIT
 		protect = page_protection[contiguous_page(address)];
 #else
-		protect = page_protection[((unsigned long)address - PLATFORM_CONTIGUOUS_BASE) / PAGE_SIZE_BYTES];
+		protect = page_protection[((uint32_t)address - PLATFORM_CONTIGUOUS_BASE) / PAGE_SIZE_BYTES];
 #endif
 		pthread_mutex_unlock(&arena_lock);
 		if (!protect)

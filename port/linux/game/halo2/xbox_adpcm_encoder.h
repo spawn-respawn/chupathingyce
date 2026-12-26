@@ -200,8 +200,8 @@ given then are left out). */
 int xbox_adpcm_rate_begin(
 	struct xbox_adpcm_rate *rate,
 	struct xbox_adpcm_encoder *encoder,
-	long input_rate,
-	long output_rate);
+	int32_t input_rate,
+	int32_t output_rate);
 
 /* One frame of the input: a sample by the encoder's channel. */
 void xbox_adpcm_rate_frame(
@@ -235,8 +235,8 @@ output frames that lie before the input's end; 0 when the rates are not
 within the bounds above, or the count passes 32 bits. */
 uint32_t xbox_adpcm_rate_frames(
 	uint64_t input_frames,
-	long input_rate,
-	long output_rate);
+	int32_t input_rate,
+	int32_t output_rate);
 
 /* The 64 frames of one Xbox ADPCM block of `channels` channels (1 or 2:
 XBOX_ADPCM_BLOCK_BYTES a channel), as the mixer decodes them (dsound_sdl.c,

@@ -1,0 +1,11 @@
+Package {
+    name: "chupa_serialization_blood"
+    version: "0.1.0"
+    entry: "chupa.serialization"
+    ffi: Ffi { symbols: [
+        "chupa_blood_serialization_crc32_begin",
+        "chupa_blood_serialization_crc32_update",
+        "chupa_blood_serialization_schema_encode",
+        "chupa_blood_serialization_schema_decode",
+    ] }
+}

@@ -352,7 +352,7 @@ enum
 the settings change */
 static void button_settings(int *style, int *flat)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static int read_style, read_flat;
 
 	if (read_at != config_changes())
@@ -561,7 +561,7 @@ display.high_res_font_large: text_hires.c), read again when the settings
 change; the glyphs drawn before go */
 static void player_fonts_check(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static char used[2][1024];
 	char paths[2][1024];
 	int role;
@@ -1264,19 +1264,19 @@ static int art_add(int key, const unsigned char *pixels, int width, int height)
 
 /* a picture made half as wide and high, in place (each texel the average
 of the four it takes the place of) */
-static void art_halve(unsigned char *pixels, unsigned long *width, unsigned long *height)
+static void art_halve(unsigned char *pixels, uint32_t *width, uint32_t *height)
 {
-	unsigned long half_width = (*width + 1) / 2, half_height = (*height + 1) / 2, row, column;
+	uint32_t half_width = (*width + 1) / 2, half_height = (*height + 1) / 2, row, column;
 
 	for (row = 0; row < half_height; row++)
 	for (column = 0; column < half_width; column++)
 	{
-		unsigned long sum[4] = { 0, 0, 0, 0 }, count = 0, dy, dx, channel;
+		uint32_t sum[4] = { 0, 0, 0, 0 }, count = 0, dy, dx, channel;
 
 		for (dy = 0; dy < 2; dy++)
 		for (dx = 0; dx < 2; dx++)
 		{
-			unsigned long y = MIN(row * 2 + dy, *height - 1), x = MIN(column * 2 + dx, *width - 1);
+			uint32_t y = MIN(row * 2 + dy, *height - 1), x = MIN(column * 2 + dx, *width - 1);
 
 			for (channel = 0; channel < 4; channel++)
 				sum[channel] += pixels[(y * *width + x) * 4 + channel];
@@ -1294,11 +1294,11 @@ static void art_halve(unsigned char *pixels, unsigned long *width, unsigned long
 fewer pixels than that: at most a quarter of the atlas's pixels, and never
 smaller than its half. Nonzero when it was (*pixels a new block, the old
 one freed); 0 when halving it is as good */
-static int art_fit_to_window(unsigned char **pixels, unsigned long *width, unsigned long *height, float draw_width,
+static int art_fit_to_window(unsigned char **pixels, uint32_t *width, uint32_t *height, float draw_width,
 	float draw_height)
 {
 	double want_width, want_height, most = (double)(ART_SIZE / 2) * (double)(ART_SIZE / 2);
-	unsigned long to_width, to_height, row, column;
+	uint32_t to_width, to_height, row, column;
 	unsigned char *to;
 
 	if (draw_width <= 0.0f || draw_height <= 0.0f || overlay.last_scale <= 0.0f || *width < 2 || *height < 2)
@@ -1322,8 +1322,8 @@ static int art_fit_to_window(unsigned char **pixels, unsigned long *width, unsig
 		want_width *= shrink;
 		want_height *= shrink;
 	}
-	to_width = (unsigned long)want_width;
-	to_height = (unsigned long)want_height;
+	to_width = (uint32_t)want_width;
+	to_height = (uint32_t)want_height;
 	if (to_width > ART_SIZE - 2 * ART_GAP - ART_COLUMN)
 		to_width = ART_SIZE - 2 * ART_GAP - ART_COLUMN;
 	if (to_height > ART_SIZE - ART_PICTURE_ROWS - 2 * ART_GAP)
@@ -1338,13 +1338,13 @@ static int art_fit_to_window(unsigned char **pixels, unsigned long *width, unsig
 	for (row = 0; row < to_height; row++)
 	{
 		double y = ((double)row + 0.5) * (double)*height / (double)to_height - 0.5;
-		unsigned long y0 = y > 0.0 ? (unsigned long)y : 0, y1 = MIN(y0 + 1, *height - 1);
+		uint32_t y0 = y > 0.0 ? (uint32_t)y : 0, y1 = MIN(y0 + 1, *height - 1);
 		double fy = y > 0.0 ? y - (double)y0 : 0.0;
 
 		for (column = 0; column < to_width; column++)
 		{
 			double x = ((double)column + 0.5) * (double)*width / (double)to_width - 0.5;
-			unsigned long x0 = x > 0.0 ? (unsigned long)x : 0, x1 = MIN(x0 + 1, *width - 1), channel;
+			uint32_t x0 = x > 0.0 ? (uint32_t)x : 0, x1 = MIN(x0 + 1, *width - 1), channel;
 			double fx = x > 0.0 ? x - (double)x0 : 0.0;
 			const unsigned char *a = *pixels + (y0 * *width + x0) * 4, *b = *pixels + (y0 * *width + x1) * 4;
 			const unsigned char *c = *pixels + (y1 * *width + x0) * 4, *d = *pixels + (y1 * *width + x1) * 4;
@@ -1375,8 +1375,8 @@ and the atlas made again at the next one's start (ui_overlay_present), as
 the glyphs' atlas is. A piece that still doesn't fit an atlas made again for
 the frame is too much for it beside the others: halved (pixels NULL: not
 drawn) until it fits */
-static int art_place(int key, unsigned char *pixels, const unsigned char *fixed, unsigned long *width,
-	unsigned long *height)
+static int art_place(int key, unsigned char *pixels, const unsigned char *fixed, uint32_t *width,
+	uint32_t *height)
 {
 	int index = art_add(key, pixels ? pixels : fixed, (int)*width, (int)*height);
 
@@ -1462,7 +1462,7 @@ int ui_overlay_art_part(int key, const unsigned char *pixels, int width, int hei
 	index = art_index(key);
 	if (index < 0)
 	{
-		unsigned long piece_width = width > 0 ? (unsigned long)width : 0, piece_height = height > 0 ? (unsigned long)height : 0;
+		uint32_t piece_width = width > 0 ? (uint32_t)width : 0, piece_height = height > 0 ? (uint32_t)height : 0;
 
 		if (!pixels)
 			return 0;
@@ -1526,7 +1526,7 @@ int ui_overlay_art_size(int key, int *width, int *height)
 int ui_overlay_art_load(int key, const void *texture, float draw_width, float draw_height)
 {
 	unsigned char *pixels = NULL;
-	unsigned long width = 0, height = 0;
+	uint32_t width = 0, height = 0;
 	int index, whole = 0;
 
 	if (!key)
@@ -1540,8 +1540,8 @@ int ui_overlay_art_load(int key, const void *texture, float draw_width, float dr
 	{
 		int kept = index;
 
-		width = (unsigned long)overlay.kept[kept].width;
-		height = (unsigned long)overlay.kept[kept].height;
+		width = (uint32_t)overlay.kept[kept].width;
+		height = (uint32_t)overlay.kept[kept].height;
 		overlay.kept[kept].used = ++overlay.kept_clock;
 		index = art_place(key, NULL, overlay.kept[kept].pixels, &width, &height);
 		if (index < 0)
@@ -1555,7 +1555,7 @@ int ui_overlay_art_load(int key, const void *texture, float draw_width, float dr
 	/* (the menus' own art: its PNG, the whole picture at its own size; else
 	the game's texture, decoded) */
 	{
-		unsigned long data = ((const unsigned long *)texture)[1];
+		uint32_t data = ((const uint32_t *)texture)[1];
 
 		whole = menu_art_registered(data);
 		pixels = whole ? menu_art_pixels(data, &width, &height) : NULL;
@@ -1576,8 +1576,8 @@ int ui_overlay_art_load(int key, const void *texture, float draw_width, float dr
 	ui_overlay_present) */
 	while (width > ART_SIZE / 2 || height > ART_SIZE / 2 ||
 		(draw_width > 0.0f && draw_height > 0.0f && overlay.last_scale > 0.0f &&
-			width / 2 >= (unsigned long)(draw_width * overlay.last_scale) &&
-			height / 2 >= (unsigned long)(draw_height * overlay.last_scale)))
+			width / 2 >= (uint32_t)(draw_width * overlay.last_scale) &&
+			height / 2 >= (uint32_t)(draw_height * overlay.last_scale)))
 	{
 		/* (one that halved would have fewer pixels than the window draws it
 		with, the main menu's logo, 1440 wide at 1080 lines: made the
@@ -1807,7 +1807,7 @@ int ui_overlay_plasma_from_texture(const void *hardware_format)
 	(void)hardware_format;
 	return 0;
 #else
-	unsigned long width = 0, height = 0;
+	uint32_t width = 0, height = 0;
 	unsigned char *pixels;
 
 	if (!hardware_format)
@@ -1820,7 +1820,7 @@ int ui_overlay_plasma_from_texture(const void *hardware_format)
 	/* (serial 1: the game's own, never read again) */
 	ui_overlay_plasma_source(1, pixels, (int)width, (int)height);
 	free(pixels);
-	platform_log("DELTA: the plasma is drawn from ui.map's (%lux%lu)", width, height);
+	platform_log("DELTA: the plasma is drawn from ui.map's (%ux%u)", width, height);
 	return 1;
 #endif
 }

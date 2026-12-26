@@ -29,12 +29,12 @@ network_game_server_machine_address has it; 0 if none), its hardware id and
 Delta proofs (machine_index NONE for a Custom Edition player: their address
 alone), the players' names, why, and until (unix seconds; 0 for ever).
 TRUE and its id (16 hex digits, sv_banlist's G and the first 8 of them) */
-boolean server_shared_bans_ban_machine(long machine_index, unsigned long address, char const *names,
-	char const *reason, unsigned long until, char *id, int id_size);
+boolean server_shared_bans_ban_machine(int32_t machine_index, uint32_t address, char const *names,
+	char const *reason, uint32_t until, char *id, int id_size);
 
 /* whether a name (count characters, as Unicode code points) is one of the
 file's name rules, the rule kept to printable ASCII in rule */
-boolean server_shared_bans_name_banned(unsigned int const *name, int count, char *rule, long rule_size);
+boolean server_shared_bans_name_banned(unsigned int const *name, int count, char *rule, int32_t rule_size);
 
 /* sv_banlist's part: the file's bans, G<8 hex digits> each (json: the
 "file" array's entries and its count, after the shared lists'; the caller

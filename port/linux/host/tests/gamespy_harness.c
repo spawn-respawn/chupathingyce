@@ -137,14 +137,14 @@ int main(int argc, char **argv)
 		unit (a respawn) at 175. One line per place
 		told: the tick and its sequence number) */
 		struct ce_place_state state;
-		long tick;
+		int32_t tick;
 
 		ce_place_reset(&state);
 		for (tick = 0; tick < 240; tick++)
 		{
 			float position[3] = { 0.07f * (float)tick, 0.0f, 0.0f };
-			long unit = tick < 175 ? 1 : 2;
-			long parent = tick >= 100 && tick < 160 ? 9 : -1;
+			int32_t unit = tick < 175 ? 1 : 2;
+			int32_t parent = tick >= 100 && tick < 160 ? 9 : -1;
 			int seat = parent == -1 ? -1 : tick < 130 ? 0 : 1;
 			int driving = parent != -1 && seat == 0;
 
@@ -156,7 +156,7 @@ int main(int argc, char **argv)
 				position[1] += 30.0f;
 			if (ce_place_due(&state, tick, unit, parent, seat, position, driving) && (parent == -1 || driving))
 			{
-				printf("%ld %d\n", tick, state.sequence);
+				printf("%d %d\n", tick, state.sequence);
 				ce_place_told(&state, tick);
 			}
 		}

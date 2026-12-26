@@ -65,17 +65,17 @@ void h3_appearance_default(struct h3_appearance *appearance);
 /* what came from a file or the wire checked: 0 not one to keep */
 int h3_appearance_valid(struct h3_appearance const *appearance);
 /* a profile's (the default where it keeps none), kept */
-void h3_appearance_profile_get(long profile_index, struct h3_appearance *appearance);
-boolean h3_appearance_profile_set(long profile_index, struct h3_appearance const *appearance);
+void h3_appearance_profile_get(int32_t profile_index, struct h3_appearance *appearance);
+boolean h3_appearance_profile_set(int32_t profile_index, struct h3_appearance const *appearance);
 /* a local player's (its profile's; tests: HALO_H3_APPEARANCE, HALO_H3_APPEARANCE_<player 1..4>,
 "<model> <helmet> <left> <right> <chest> <primary> <secondary> <detail>") */
 void h3_appearance_local(short local_player_index, struct h3_appearance *appearance);
 /* any player's of the game; FALSE: none known (the default given) */
-boolean h3_appearance_player(long player_index, struct h3_appearance *appearance);
+boolean h3_appearance_player(int32_t player_index, struct h3_appearance *appearance);
 
 /* (players.c, through player_models_unit) the unit a player spawns as on a
 Halo 3 level: the host's choice */
-long h3_appearance_unit(long player_index, long unit_definition_index);
+int32_t h3_appearance_unit(int32_t player_index, int32_t unit_definition_index);
 /* (halo2_mode.c, each pass in Halo 3 mode) each player's armour and colours
 put on its unit */
 void h3_appearance_update(void);
@@ -84,7 +84,7 @@ void h3_appearance_update(void);
 unsigned short h3_appearance_net_entry_size(void);
 void h3_appearance_net_host_tick(void);
 void h3_appearance_net_client_tick(void);
-void h3_appearance_net_send_all(long machine_index);
-void h3_appearance_net_handle(void const *entries, short count, long machine_index);
+void h3_appearance_net_send_all(int32_t machine_index);
+void h3_appearance_net_handle(void const *entries, short count, int32_t machine_index);
 
 #endif

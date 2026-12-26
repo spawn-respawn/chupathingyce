@@ -90,7 +90,7 @@ static void Quantize(
 	struct s3tc_fcolor *pfcolor0,
 	struct s3tc_fcolor *pfcolor1,
 	struct s3tc_block_rgb *pblock,
-	long cOpaque);
+	int32_t cOpaque);
 static void ClipExtrema(
 	struct s3tc_fcolor *plower,
 	struct s3tc_fcolor *pupper);
@@ -105,8 +105,8 @@ static void AllSame(
 static real wtPrimary[3] = { 0.082f, 0.6094f, 0.3086f };
 
 /* line-position index to block color index, four- and three-color blocks */
-static long mapRGB4[4] = { 0, 2, 3, 1 };
-static long mapRGB3[4] = { 0, 2, 1, 3 };
+static int32_t mapRGB4[4] = { 0, 2, 3, 1 };
+static int32_t mapRGB3[4] = { 0, 2, 1, 3 };
 
 /* ---------- private code */
 
@@ -115,7 +115,7 @@ static void ColorToFcolor(
 	struct s3tc_fcolor *pfcolor)
 {
 	real value;
-	long channel;
+	int32_t channel;
 
 	for (channel = 0; channel < 3; ++channel)
 	{
@@ -199,7 +199,7 @@ static void Quantize(
 	struct s3tc_fcolor *pfcolor0,
 	struct s3tc_fcolor *pfcolor1,
 	struct s3tc_block_rgb *pblock,
-	long cOpaque)
+	int32_t cOpaque)
 {
 	struct s3tc_color color;
 	word rgb;
@@ -230,7 +230,7 @@ static void ClipExtrema(
 {
 	struct s3tc_fcolor *pmove;
 	real t;
-	long i;
+	int32_t i;
 
 	for (i = 0; i < 3; ++i)
 	{
@@ -279,8 +279,8 @@ static void AllSame(
 {
 	struct s3tc_color color = *pcolor;
 	word bit;
-	unsigned long mask;
-	long i;
+	uint32_t mask;
+	int32_t i;
 
 	ColorToRGB(pcolor, &pblock->color0);
 	pblock->color1 = pblock->color0;
@@ -340,14 +340,14 @@ void EncodeBlockRGBColorKey(
 	real db;
 	word wAlpha = 0;
 	word bit;
-	long cOpaque = 0;
-	long same;
-	long axis = 0;
-	long iteration;
-	long channel;
-	long row;
-	long column;
-	long i;
+	int32_t cOpaque = 0;
+	int32_t same;
+	int32_t axis = 0;
+	int32_t iteration;
+	int32_t channel;
+	int32_t row;
+	int32_t column;
+	int32_t i;
 
 	if (pblockDst == NULL)
 	{
@@ -555,7 +555,7 @@ void EncodeBlockRGBColorKey(
 					t = 3.0f;
 				}
 				pblockDst->bitmap <<= 2;
-				pblockDst->bitmap |= mapRGB4[(long)t];
+				pblockDst->bitmap |= mapRGB4[(int32_t)t];
 			}
 			else
 			{
@@ -569,7 +569,7 @@ void EncodeBlockRGBColorKey(
 					t = 2.0f;
 				}
 				pblockDst->bitmap <<= 2;
-				pblockDst->bitmap |= mapRGB3[(long)t];
+				pblockDst->bitmap |= mapRGB3[(int32_t)t];
 			}
 		}
 		else
@@ -588,9 +588,9 @@ void DecodeBlockRGB(
 	struct s3tc_color colors[S3TC_BLOCK_PIXELS])
 {
 	struct s3tc_color color[4];
-	unsigned long bitmap;
-	long pixel;
-	long channel;
+	uint32_t bitmap;
+	int32_t pixel;
+	int32_t channel;
 
 	if (source == NULL)
 	{
@@ -651,7 +651,7 @@ void DecodeBlockRGB__single_pixel(
 	short v)
 {
 	struct s3tc_color colors[4];
-	long channel;
+	int32_t channel;
 
 	if (pblockSrc == NULL)
 	{
@@ -704,8 +704,8 @@ void DecodeBlockAlpha4(
 	struct s3tc_block_alpha4 *source,
 	struct s3tc_color colors[S3TC_BLOCK_PIXELS])
 {
-	long row;
-	long column;
+	int32_t row;
+	int32_t column;
 	word alpha;
 
 	DecodeBlockRGB(&source->rgb, colors);
@@ -745,9 +745,9 @@ void DecodeBlockAlpha3(
 	struct s3tc_block_alpha3 *source,
 	struct s3tc_color colors[S3TC_BLOCK_PIXELS])
 {
-	long pixel;
-	long alpha[8];
-	unsigned long bitmap = 0;
+	int32_t pixel;
+	int32_t alpha[8];
+	uint32_t bitmap = 0;
 
 	DecodeBlockRGB(&source->rgb, colors);
 
@@ -809,7 +809,7 @@ void DecodeBlockAlpha3__single_pixel(
 	short v)
 {
 	word alpha[8];
-	unsigned long bitmap;
+	uint32_t bitmap;
 
 	DecodeBlockRGB__single_pixel(&source->rgb, color, u, v);
 
@@ -872,8 +872,8 @@ void EncodeBlockAlpha4(
 	struct s3tc_color colors[S3TC_BLOCK_PIXELS],
 	struct s3tc_block_alpha4 *block)
 {
-	long row;
-	long column;
+	int32_t row;
+	int32_t column;
 
 	for (row = 0; row < 4; ++row)
 	{
@@ -896,13 +896,13 @@ void EncodeBlockAlpha3(
 	byte alpha0;
 	byte alpha1;
 	byte alpha;
-	long six_alpha;
-	long range;
-	long bias;
-	long steps;
-	long index;
-	long pixel;
-	unsigned long bitmap = 0;
+	int32_t six_alpha;
+	int32_t range;
+	int32_t bias;
+	int32_t steps;
+	int32_t index;
+	int32_t pixel;
+	uint32_t bitmap = 0;
 
 	alpha0 = alpha1 = colors[0].rgba[S3TC_ALPHA];
 	for (pixel = 1; pixel < S3TC_BLOCK_PIXELS; ++pixel)

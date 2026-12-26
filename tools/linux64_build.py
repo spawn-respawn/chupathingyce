@@ -2,7 +2,7 @@
 
 The 32-bit Linux build's game and platform layer (tools/linux_build.py,
 port/linux), compiled as native x86-64 code as the macOS build is
-(tools/lp64_build.py: HALO_64BIT and the `long` rewrite), with glibc, SDL3
+(tools/lp64_build.py: HALO_64BIT and fixed-width game types), with glibc, SDL3
 and desktop OpenGL. It links build/linux64/chupathingy, which is also a dedicated
 server (server/README.md) with the game browser.
 

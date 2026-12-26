@@ -1,0 +1,1105 @@
+namespace chupa.render
+
+@repr(C) @derive(Copy)
+pub struct SubStream { data: u64, count: u64 }
+
+@repr(C) @derive(Copy)
+pub struct SubMesh { vertices: u64, count: u64, capacity: u64 }
+
+@repr(C) @derive(Copy)
+pub struct SubTexture {
+    rgba: u64,
+    width: u32,
+    height: u32,
+    levels: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubSurface {
+    fog: [f32; 6],
+    motion: [f32; 3],
+    reflection: [f32; 7],
+    layers: [[f32; 6]; 2],
+    sky: f32,
+    baked_highlight: [f32; 3],
+    glow: [f32; 15],
+    reflection_curve: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct SubMaterial {
+    texture: u64,
+    lightmap: u64,
+    emission: u64,
+    glow_mask: u64,
+    base_color: [f32; 3],
+    emissive: [f32; 3],
+    opacity: f32,
+    cutoff: f32,
+    blend: u32,
+    reflection: u64,
+    specular: u64,
+    layers: [u64; 2],
+    normal: u64,
+    bump_scale: [f32; 2],
+    program: f32,
+    surface: SubSurface,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubBounds { min: [f32; 3], max: [f32; 3] }
+
+@repr(C) @derive(Copy)
+pub struct SubPrimitive {
+    first: u64,
+    count: u64,
+    bounds: SubBounds,
+    material: SubMaterial,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubInstance { primitive: u64, world: [f32; 16] }
+
+@repr(C) @derive(Copy)
+pub struct SubScene {
+    mesh: SubMesh,
+    textures: u64,
+    primitives: u64,
+    instances: u64,
+    texture_count: u64,
+    primitive_count: u64,
+    instance_count: u64,
+    streams: [SubStream; 10],
+    display_space: bool,
+    indices: u64,
+    index_count: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubInfluence { joint: [u8; 4], weight: [f32; 4] }
+
+@repr(C) @derive(Copy)
+pub struct SubSkin {
+    vertices: u64,
+    count: u64,
+    joint_count: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubCamera {
+    eye: Vec3,
+    yaw: f32,
+    pitch: f32,
+    vertical_fov: f32,
+    near_z: f32,
+    far_z: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubDrawPose {
+    world: Mat4,
+    pose: u64,
+    hidden: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct Mat4 { m: [f32; 16] }
+
+@repr(C) @derive(Copy)
+pub struct SubLighting {
+    shadow: [f32; 16],
+    eye: [f32; 4],
+    sun: [f32; 4],
+    sunlight: [f32; 4],
+    points: [[f32; 8]; 16],
+}
+
+@repr(C) @derive(Copy)
+pub struct SubStats { draws: u64, triangles: u64, skinned_draws: u64 }
+
+@repr(C) @derive(Copy)
+pub struct SubSubmission {
+    instances: u64,
+    primitives: u64,
+    instance_count: u64,
+    joints: u16,
+    streams: [SubStream; 10],
+    bounds: SubBounds,
+    clear: [f32; 3],
+    zone: [f32; 8],
+    volume: [f32; 10],
+    last_time: f32,
+    zone_set: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubFrame {
+    matrix: [f32; 16],
+    clear: [f32; 3],
+    volume: [f32; 10],
+    light: SubLighting,
+    stats: SubStats,
+    scene: u64,
+    poses: u64,
+    elapsed: f32,
+    next: u64,
+    emitter: u64,
+    pass: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubCounts {
+    instance_count: u64,
+    primitive_count: u64,
+    joints: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubPacketResult {
+    ok: u32,
+    pass: u32,
+    primitive_index: u64,
+    pose: u64,
+    program_index: i64,
+    clip: [f32; 16],
+    relative: [f32; 16],
+    surface: SubSurface,
+}
+
+@repr(C) @derive(Copy)
+pub struct SubParticleResult { ok: u32, index: u64, v: [f32; 12] }
+
+const STREAM_WIDTH: [u64; 10] = [6, 8, 8, 12, 5, 452, 7, 10, 3, 3]
+const STREAM_LIMIT: [u64; 10] = [131072, 4096, 1024, 2048, 4096, 1024, 128, 4096, 256, 60]
+const PROGRAM_FLOATS: u64 = 452
+const POSE_COUNT_OFFSET: u64 = 7680
+
+fn empty_surface() -> SubSurface {
+    SubSurface {
+        fog: [0.0; 6], motion: [0.0; 3], reflection: [0.0; 7],
+        layers: [[0.0; 6]; 2], sky: 0.0, baked_highlight: [0.0; 3],
+        glow: [0.0; 15], reflection_curve: [0.0; 3],
+    }
+}
+
+fn empty_lighting() -> SubLighting {
+    SubLighting {
+        shadow: [0.0; 16], eye: [0.0; 4], sun: [0.0; 4],
+        sunlight: [0.0; 4], points: [[0.0; 8]; 16],
+    }
+}
+
+fn empty_counts() -> SubCounts {
+    SubCounts { instance_count: 0, primitive_count: 0, joints: 0 }
+}
+
+fn read_f32(address: u64, index: u64) -> f32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<f32>(address).read_at(index)
+}
+
+fn write_f32(address: u64, index: u64, value: f32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<f32>(address).write_at(index, value)
+}
+
+fn read_u32(address: u64, index: u64) -> u32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u32>(address).read_at(index)
+}
+
+fn read_texture(address: u64, index: u64) -> SubTexture needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SubTexture>(address).read_at(index)
+}
+
+fn read_primitive(address: u64, index: u64) -> SubPrimitive needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SubPrimitive>(address).read_at(index)
+}
+
+fn read_instance(address: u64, index: u64) -> SubInstance needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SubInstance>(address).read_at(index)
+}
+
+fn read_influence(address: u64, index: u64) -> SubInfluence needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SubInfluence>(address).read_at(index)
+}
+
+fn read_draw(address: u64, index: u64) -> SubDrawPose needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SubDrawPose>(address).read_at(index)
+}
+
+fn read_submission(address: u64) -> SubSubmission needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<SubSubmission>(address).read_at(0)
+}
+
+fn write_submission(address: u64, value: SubSubmission) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<SubSubmission>(address).write_at(0, value)
+}
+
+fn finite_world(world: [f32; 16]) -> bool {
+    let i: u64 = 0
+    while i < 16 {
+        if !world[i].is_finite() { return false }
+        i += 1
+    }
+    true
+}
+
+fn valid_skin(skin: SubSkin, has_skin: bool, vertex_count: u64) -> bool needs { std.Unsafe } {
+    if !has_skin { return true }
+    if skin.vertices == 0 || skin.count != vertex_count ||
+        skin.joint_count == 0 || skin.joint_count > 60 {
+        return false
+    }
+    let i: u64 = 0
+    while i < skin.count {
+        let v = read_influence(skin.vertices, i)
+        let mut_total: f32 = 0.0
+        let k: u64 = 0
+        while k < 4 {
+            if v.joint[k].to_u32() >= skin.joint_count.to_u32() ||
+                !(v.weight[k] >= 0.0 && v.weight[k] <= 1.0) {
+                return false
+            }
+            mut_total += v.weight[k]
+            k += 1
+        }
+        if !(std.f32.abs(mut_total - 1.0) <= 0.0001) { return false }
+        i += 1
+    }
+    true
+}
+
+fn valid_scene(scene: SubScene, skin: SubSkin, has_skin: bool) -> bool needs { std.Unsafe } {
+    let mesh = scene.mesh
+    let has_indices = scene.indices != 0
+    let elements = if has_indices { scene.index_count } else { mesh.count }
+    if mesh.vertices == 0 || mesh.count == 0 || mesh.count > mesh.capacity ||
+        mesh.count > 0xffffffff || mesh.count > 0xffffffffffffffff / 56 ||
+        (has_indices != (scene.index_count != 0)) || elements % 3 != 0 ||
+        elements > 0xffffffff || elements > 0xffffffffffffffff / 4 ||
+        scene.textures == 0 || scene.texture_count == 0 || scene.texture_count > 1024 ||
+        scene.instances == 0 || scene.instance_count == 0 || scene.instance_count > 65536 ||
+        scene.primitives == 0 || scene.primitive_count == 0 || scene.primitive_count > 65536 {
+        return false
+    }
+    let i: u64 = 0
+    while i < scene.index_count {
+        if read_u32(scene.indices, i).to_u64() >= mesh.count { return false }
+        i += 1
+    }
+    i = 0
+    while i < scene.texture_count {
+        let t = read_texture(scene.textures, i)
+        if t.rgba == 0 || t.width == 0 || t.height == 0 ||
+            t.width > 16384 || t.height > 16384 {
+            return false
+        }
+        let extent = if t.width > t.height { t.width } else { t.height }
+        if t.levels > 15 || (t.levels != 0 && (extent >> (t.levels - 1)) == 0) {
+            return false
+        }
+        i += 1
+    }
+    i = 0
+    while i < scene.primitive_count {
+        let p = read_primitive(scene.primitives, i)
+        let m = p.material
+        if p.first > elements || p.count > elements - p.first ||
+            p.count == 0 || p.count % 3 != 0 ||
+            m.texture >= scene.texture_count ||
+            std.f32.floor(m.program) != m.program ||
+            m.normal >= scene.texture_count || m.glow_mask >= scene.texture_count ||
+            !(m.program >= 0.0 && m.program.to_f64() <= scene.streams[5].count.to_f64()) ||
+            m.reflection >= scene.texture_count || m.specular >= scene.texture_count ||
+            m.layers[0] >= scene.texture_count || m.layers[1] >= scene.texture_count ||
+            m.lightmap >= scene.texture_count || m.emission >= scene.texture_count ||
+            m.blend >= 6 {
+            return false
+        }
+        i += 1
+    }
+    i = 0
+    while i < scene.instance_count {
+        let instance = read_instance(scene.instances, i)
+        if instance.primitive >= scene.primitive_count ||
+            !finite_world(instance.world) {
+            return false
+        }
+        i += 1
+    }
+    valid_skin(skin, has_skin, mesh.count)
+}
+
+fn world_bounds(box: SubBounds, world: [f32; 16]) -> SubBounds {
+    let result = SubBounds { min: [0.0; 3], max: [0.0; 3] }
+    let axis: u64 = 0
+    while axis < 3 {
+        result.min[axis] = world[12 + axis]
+        result.max[axis] = world[12 + axis]
+        let i: u64 = 0
+        while i < 3 {
+            let a = world[4 * i + axis] * box.min[i]
+            let b = world[4 * i + axis] * box.max[i]
+            result.min[axis] += if a < b { a } else { b }
+            result.max[axis] += if a > b { a } else { b }
+            i += 1
+        }
+        axis += 1
+    }
+    result
+}
+
+fn bounds_visible(box: SubBounds, clip: [f32; 16]) -> bool {
+    let plane: u64 = 0
+    while plane < 6 {
+        let row = plane / 2
+        let sign: f32 = if plane % 2 != 0 { -1.0 } else { 1.0 }
+        let w: f32 = if plane == 4 { 0.0 } else { 1.0 }
+        let mut_distance = w * clip[15] + sign * clip[12 + row]
+        let i: u64 = 0
+        while i < 3 {
+            let n = w * clip[4 * i + 3] + sign * clip[4 * i + row]
+            mut_distance += n * (if n < 0.0 { box.min[i] } else { box.max[i] })
+            i += 1
+        }
+        if mut_distance < 0.0 { return false }
+        plane += 1
+    }
+    true
+}
+
+fn valid_streams(scene: SubScene) -> bool needs { std.Unsafe } {
+    let k: u64 = 0
+    while k < 10 {
+        let stream = scene.streams[k]
+        if stream.count != 0 && (stream.data == 0 || stream.count > STREAM_LIMIT[k]) {
+            return false
+        }
+        k += 1
+    }
+    let effects = scene.streams[3]
+    let e: u64 = 0
+    while e < effects.count {
+        let base = e * 12
+        let v9 = read_f32(effects.data, base + 9)
+        let v10 = read_f32(effects.data, base + 10)
+        if !(v9 >= 1.0 && v9 <= 2048.0 && v10 >= 0.0 &&
+            v10 + 1.0 < scene.texture_count.to_f32()) {
+            return false
+        }
+        e += 1
+    }
+    let programs = scene.streams[5]
+    let p: u64 = 0
+    while p < programs.count {
+        let base = p * PROGRAM_FLOATS
+        let j: u64 = 0
+        while j < 4 {
+            let value = read_f32(programs.data, base + 4 + 24 * j)
+            if !(value >= 0.0 && value < scene.texture_count.to_f32()) { return false }
+            j += 1
+        }
+        p += 1
+    }
+    true
+}
+
+@export("chupa_blood_render_submission_validate")
+pub fn ffi_submission_validate(scene: SubScene, skin: SubSkin, has_skin: bool,
+                               mut counts: [SubCounts]) -> bool {
+    provide { std.Unsafe } { submission_validate(scene, skin, has_skin, mut counts) }
+}
+
+pub fn submission_validate(scene: SubScene, skin: SubSkin, has_skin: bool,
+                               mut counts: [SubCounts]) -> bool needs { std.Unsafe } {
+    if counts.len() == 0 || !valid_scene(scene, skin, has_skin) ||
+        !valid_streams(scene) {
+        return false
+    }
+    counts[0] = SubCounts {
+        instance_count: scene.instance_count,
+        primitive_count: scene.primitive_count,
+        joints: if has_skin { skin.joint_count } else { 0 },
+    }
+    true
+}
+
+@export("chupa_blood_render_submission_populate")
+pub fn ffi_submission_populate(scene: SubScene, skin: SubSkin, has_skin: bool,
+                               mut submission: [SubSubmission],
+                               mut instances: [SubInstance],
+                               mut primitives: [SubPrimitive]) -> bool {
+    provide { std.Unsafe } { submission_populate(scene, skin, has_skin, mut submission, mut instances, mut primitives) }
+}
+
+pub fn submission_populate(scene: SubScene, skin: SubSkin, has_skin: bool,
+                               mut submission: [SubSubmission],
+                               mut instances: [SubInstance],
+                               mut primitives: [SubPrimitive]) -> bool needs { std.Unsafe } {
+    if submission.len() == 0 || instances.len() < scene.instance_count ||
+        primitives.len() < scene.primitive_count ||
+        !valid_skin(skin, has_skin, scene.mesh.count) {
+        return false
+    }
+    let r = submission[0]
+    let mut_instances_ptr = r.instances
+    let mut_primitives_ptr = r.primitives
+    let mut_streams = r.streams
+    let mut_i: u64 = 0
+    while mut_i < scene.instance_count {
+        instances[mut_i] = read_instance(scene.instances, mut_i)
+        mut_i += 1
+    }
+    mut_i = 0
+    while mut_i < scene.primitive_count {
+        primitives[mut_i] = read_primitive(scene.primitives, mut_i)
+        mut_i += 1
+    }
+    let k: u64 = 0
+    while k < 10 {
+        let source = scene.streams[k]
+        let destination = mut_streams[k].data
+        if source.count != 0 && destination == 0 { return false }
+        let mut_f = source.count * STREAM_WIDTH[k]
+        let f: u64 = 0
+        while f < mut_f {
+            write_f32(destination, f, read_f32(source.data, f))
+            f += 1
+        }
+        submission[0].streams[k].data = destination
+        submission[0].streams[k].count = source.count
+        k += 1
+    }
+    submission[0].instances = mut_instances_ptr
+    submission[0].primitives = mut_primitives_ptr
+    submission[0].instance_count = scene.instance_count
+    submission[0].joints = if has_skin { skin.joint_count } else { 0 }
+    submission[0].last_time = 0.0
+    submission[0].zone_set = false
+    let mut_bounds = SubBounds { min: [0.0; 3], max: [0.0; 3] }
+    let first = true
+    let idx: u64 = 0
+    while idx < scene.instance_count {
+        let instance = read_instance(scene.instances, idx)
+        let p = read_primitive(scene.primitives, instance.primitive)
+        if p.material.surface.sky == 0.0 {
+            let box = world_bounds(p.bounds, instance.world)
+            let j: u64 = 0
+            while j < 3 {
+                if first || box.min[j] < mut_bounds.min[j] { mut_bounds.min[j] = box.min[j] }
+                if first || box.max[j] > mut_bounds.max[j] { mut_bounds.max[j] = box.max[j] }
+                j += 1
+            }
+        }
+        idx += 1
+    }
+    submission[0].bounds = mut_bounds
+    submission[0].clear = [0.08, 0.12, 0.19]
+    let pi: u64 = 0
+    while pi < scene.primitive_count {
+        let p = read_primitive(scene.primitives, pi)
+        if p.material.surface.fog[5] > 0.0 {
+            submission[0].clear = [p.material.surface.fog[0],
+                p.material.surface.fog[1], p.material.surface.fog[2]]
+            break
+        }
+        pi += 1
+    }
+    true
+}
+
+fn mat4_mul(a: [f32; 16], b: [f32; 16]) -> [f32; 16] {
+    let out: [f32; 16] = [0.0; 16]
+    let col: u64 = 0
+    while col < 16 {
+        let row: u64 = 0
+        while row < 4 {
+            out[col + row] = a[row] * b[col] + a[row + 4] * b[col + 1] +
+                a[row + 8] * b[col + 2] + a[row + 12] * b[col + 3]
+            row += 1
+        }
+        col += 4
+    }
+    out
+}
+
+fn camera_matrix(camera: SubCamera, aspect: f32) -> (bool, [f32; 16]) {
+    let failed: [f32; 16] = [0.0; 16]
+    if !(aspect > 0.0 && camera.vertical_fov > 0.0 &&
+        camera.vertical_fov < 3.14159265 && camera.near_z > 0.0 &&
+        camera.far_z > camera.near_z) {
+        return (false, failed)
+    }
+    let x = std.f32.cos(camera.yaw)
+    let y = std.f32.sin(camera.yaw)
+    let p = std.f32.sin(camera.pitch)
+    let h = std.f32.cos(camera.pitch)
+    let scale = 1.0 / std.f32.tan(camera.vertical_fov * 0.5)
+    let depth = camera.far_z / (camera.far_z - camera.near_z)
+    let x_axis = Vec3 { x: -y, y: -p * x, z: h * x }
+    let y_axis = Vec3 { x: x, y: -p * y, z: h * y }
+    let z_axis = Vec3 { x: 0.0, y: h, z: p }
+    let eye = Vec3 {
+        x: camera.eye.x * x_axis.x + camera.eye.y * y_axis.x + camera.eye.z * z_axis.x,
+        y: camera.eye.x * x_axis.y + camera.eye.y * y_axis.y + camera.eye.z * z_axis.y,
+        z: camera.eye.x * x_axis.z + camera.eye.y * y_axis.z + camera.eye.z * z_axis.z,
+    }
+    let columns: [Vec3; 4] = [x_axis, y_axis, z_axis,
+        Vec3 { x: -eye.x, y: -eye.y, z: -eye.z }]
+    let out: [f32; 16] = [0.0; 16]
+    let i: u64 = 0
+    while i < 4 {
+        out[4 * i] = columns[i].x * scale / aspect
+        out[4 * i + 1] = columns[i].y * scale
+        out[4 * i + 2] = depth * (columns[i].z - (if i == 3 { camera.near_z } else { 0.0 }))
+        out[4 * i + 3] = columns[i].z
+        i += 1
+    }
+    (true, out)
+}
+
+fn zone_at(r: SubSubmission, eye: Vec3) -> (bool, u64, u64) needs { std.Unsafe } {
+    let planes = r.streams[0]
+    let zones = r.streams[1]
+    let mut_node: u64 = 0
+    let depth: u64 = 0
+    while depth < 512 && mut_node < planes.count {
+        let base = mut_node * 6
+        let px = read_f32(planes.data, base)
+        let py = read_f32(planes.data, base + 1)
+        let pz = read_f32(planes.data, base + 2)
+        let pd = read_f32(planes.data, base + 3)
+        let child = read_f32(planes.data, base + (if eye.x*px + eye.y*py + eye.z*pz >= pd { 5 } else { 4 }))
+        if child <= -2.0 && (-child - 2.0) < zones.count.to_f32() {
+            let index = (-child - 2.0).to_u64()
+            return (true, zones.data + index * 32, index)
+        }
+        if !(child >= 0.0 && child < planes.count.to_f32()) { return (false, 0, 0) }
+        mut_node = child.to_u64()
+        depth += 1
+    }
+    (false, 0, 0)
+}
+
+fn update_zone(r: SubSubmission, eye: Vec3, elapsed: f32) -> SubSubmission needs { std.Unsafe } {
+    let found = zone_at(r, eye)
+    if !found.0 { return r }
+    let mut_r = r
+    let blend: f32 = if r.zone_set {
+        1.0 - std.f32.exp(-5.0 * (elapsed - r.last_time))
+    } else { 1.0 }
+    let i: u64 = 0
+    while i < 6 {
+        let z = read_f32(found.1, i)
+        mut_r.zone[i] += (z - mut_r.zone[i]) * blend
+        i += 1
+    }
+    if found.2 < mut_r.streams[7].count {
+        let j: u64 = 0
+        while j < 10 {
+            mut_r.volume[j] = read_f32(mut_r.streams[7].data, found.2 * 10 + j)
+            j += 1
+        }
+    }
+    mut_r.zone[6] = read_f32(found.1, 6)
+    mut_r.zone[7] = read_f32(found.1, 7)
+    mut_r.zone_set = true
+    mut_r.last_time = elapsed
+    mut_r
+}
+
+fn rotate_sky(r: SubSubmission, id: f32, elapsed: f32, world: [f32; 16]) -> [f32; 16] needs { std.Unsafe } {
+    let keys = r.streams[4]
+    if keys.count < 2 || read_f32(keys.data, 0) != id { return world }
+    let modulus = (keys.count - 1).to_f32()
+    let frame = elapsed * 30.0 - modulus * std.f32.trunc(elapsed * 30.0 / modulus)
+    let i = frame.to_u64()
+    if i + 1 >= keys.count { return world }
+    let a = keys.data + (5 * i + 1) * 4
+    let q: [f32; 4] = [0.0; 4]
+    let length: f32 = 0.0
+    let j: u64 = 0
+    while j < 4 {
+        q[j] = read_f32(a, j) + (frame - i.to_f32()) *
+            (read_f32(a, 5 + j) - read_f32(a, j))
+        length += q[j] * q[j]
+        j += 1
+    }
+    if !(length > 0.0000000001) { return world }
+    let x = q[0]; let y = q[1]; let z = q[2]; let w = q[3]
+    let s = 2.0 / length
+    let rotation: [f32; 16] = [
+        1.0 - s*(y*y + z*z), s*(x*y + w*z), s*(x*z - w*y), 0.0,
+        s*(x*y - w*z), 1.0 - s*(x*x + z*z), s*(y*z + w*x), 0.0,
+        s*(x*z + w*y), s*(y*z - w*x), 1.0 - s*(x*x + y*y), 0.0,
+        0.0, 0.0, 0.0, 1.0,
+    ]
+    mat4_mul(rotation, world)
+}
+
+fn lighting(r: SubSubmission, eye: Vec3, elapsed: f32) -> SubLighting needs { std.Unsafe } {
+    let mut_result = empty_lighting()
+    mut_result.eye = [eye.x, eye.y, eye.z, 0.0]
+    let distances: [f32; 16] = [0.0; 16]
+    let count: u64 = 0
+    let lights = r.streams[2]
+    let li: u64 = 0
+    while li < lights.count {
+        let base = li * 8
+        let px = read_f32(lights.data, base)
+        let py = read_f32(lights.data, base + 1)
+        let pz = read_f32(lights.data, base + 2)
+        let x = px - eye.x
+        let y = py - eye.y
+        let z = pz - eye.z
+        let d = x*x + y*y + z*z
+        let at: u64 = 0
+        while at < count && distances[at] <= d { at += 1 }
+        if at < 16 {
+            if count < 16 { count += 1 }
+            let j = count - 1
+            while j > at {
+                distances[j] = distances[j - 1]
+                let k: u64 = 0
+                while k < 8 {
+                    mut_result.points[j][k] = mut_result.points[j - 1][k]
+                    k += 1
+                }
+                j -= 1
+            }
+            distances[at] = d
+            let k: u64 = 0
+            while k < 8 {
+                mut_result.points[at][k] = read_f32(lights.data, base + k)
+                k += 1
+            }
+        }
+        li += 1
+    }
+    mut_result.eye[3] = count.to_f32()
+    if r.streams[0].count == 0 { return mut_result }
+    let mut_angle = 0.7 + 0.08 * std.f32.sin(elapsed * 0.05)
+    let mut_pitch = std.f32.asin(0.8)
+    mut_result.sun[3] = 0.35
+    let channel: u64 = 0
+    while channel < 3 {
+        mut_result.sunlight[channel] = 1.0
+        channel += 1
+    }
+    let suns = r.streams[6]
+    let si: u64 = 0
+    while si < suns.count {
+        let base = si * 7
+        if !(r.zone_set && read_f32(suns.data, base) != r.zone[6]) {
+            mut_angle = 1.57079633 - read_f32(suns.data, base + 1)
+            mut_pitch = read_f32(suns.data, base + 2)
+            let k: u64 = 0
+            while k < 3 {
+                mut_result.sunlight[k] = read_f32(suns.data, base + 3 + k)
+                k += 1
+            }
+            let v = 0.2 * read_f32(suns.data, base + 6)
+            mut_result.sun[3] = if v < 0.6 { v } else { 0.6 }
+            break
+        }
+        si += 1
+    }
+    let x = std.f32.cos(mut_angle)
+    let y = std.f32.sin(mut_angle)
+    let z = std.f32.sin(mut_pitch)
+    let h = std.f32.cos(mut_pitch)
+    let axis: [[f32; 3]; 3] = [
+        [-y, x, 0.0], [-z*x, -z*y, h], [-h*x, -h*y, -z],
+    ]
+    let center: [f32; 3] = [0.0; 3]
+    let extent: f32 = 1.0
+    let j: u64 = 0
+    while j < 3 {
+        center[j] = 0.5 * (r.bounds.min[j] + r.bounds.max[j])
+        let span = r.bounds.max[j] - r.bounds.min[j]
+        if span > extent { extent = span }
+        mut_result.sun[j] = -axis[2][j]
+        j += 1
+    }
+    mut_result.shadow[15] = 1.0
+    mut_result.shadow[14] = 0.5
+    let row: u64 = 0
+    while row < 3 {
+        let column: u64 = 0
+        while column < 3 {
+            let v = axis[row][column] * (if row == 2 { 0.5 } else { 1.0 }) / extent
+            mut_result.shadow[4*column + row] = v
+            mut_result.shadow[12 + row] -= center[column] * v
+            column += 1
+        }
+        row += 1
+    }
+    mut_result
+}
+
+@export("chupa_blood_render_frame_begin")
+pub fn ffi_frame_begin(scene_addr: u64, mut frame: [SubFrame], camera: SubCamera,
+                       aspect: f32, elapsed: f32, poses_addr: u64,
+                       pose_count: u64) -> bool {
+    provide { std.Unsafe } { frame_begin(scene_addr, mut frame, camera, aspect, elapsed, poses_addr, pose_count) }
+}
+
+pub fn frame_begin(scene_addr: u64, mut frame: [SubFrame], camera: SubCamera,
+                       aspect: f32, elapsed: f32, poses_addr: u64,
+                       pose_count: u64) -> bool needs { std.Unsafe } {
+    if frame.len() == 0 || scene_addr == 0 || !elapsed.is_finite() || elapsed < 0.0 {
+        return false
+    }
+    let r = read_submission(scene_addr)
+    let expected = if poses_addr != 0 { r.instance_count } else { 0 }
+    if pose_count != expected { return false }
+    let i: u64 = 0
+    while i < pose_count {
+        let draw = read_draw(poses_addr, i)
+        if draw.pose != 0 {
+            let pose_count_at = std.ffi.Ptr.from_raw<u16>(
+                draw.pose + POSE_COUNT_OFFSET).read_at(0)
+            if r.joints == 0 || pose_count_at != r.joints { return false }
+        }
+        if !draw.hidden && !finite_world(draw.world.m) { return false }
+        i += 1
+    }
+    let cam = camera_matrix(camera, aspect)
+    if !cam.0 { return false }
+    let mut_r = r
+    if elapsed < mut_r.last_time { mut_r.zone_set = false }
+    mut_r = update_zone(mut_r, camera.eye, elapsed)
+    write_submission(scene_addr, mut_r)
+    frame[0].scene = scene_addr
+    frame[0].poses = poses_addr
+    frame[0].elapsed = elapsed
+    frame[0].next = 0
+    frame[0].emitter = 0
+    frame[0].stats = SubStats { draws: 0, triangles: 0, skinned_draws: 0 }
+    frame[0].matrix = cam.1
+    let light = lighting(mut_r, camera.eye, elapsed)
+    frame[0].light = light
+    let clear_z = mut_r.zone_set && mut_r.zone[5] > 0.0
+    let c: u64 = 0
+    while c < 3 {
+        frame[0].clear[c] = if clear_z { mut_r.zone[c] } else { mut_r.clear[c] }
+        c += 1
+    }
+    let v: u64 = 0
+    while v < 10 {
+        frame[0].volume[v] = mut_r.volume[v]
+        v += 1
+    }
+    frame[0].pass = if light.sun[3] > 0.0 { 0 } else { 1 }
+    true
+}
+
+@export("chupa_blood_render_frame_shadow")
+pub fn ffi_frame_shadow(mut frame: [SubFrame], mut result: [SubPacketResult]) -> bool {
+    provide { std.Unsafe } { frame_shadow(mut frame, mut result) }
+}
+
+pub fn frame_shadow(mut frame: [SubFrame], mut result: [SubPacketResult]) -> bool needs { std.Unsafe } {
+    if frame.len() == 0 || result.len() == 0 || frame[0].pass != 0 { return false }
+    let r = read_submission(frame[0].scene)
+    while frame[0].next < r.instance_count {
+        let i = frame[0].next
+        frame[0].next += 1
+        let instance = read_instance(r.instances, i)
+        let p = read_primitive(r.primitives, instance.primitive)
+        let has_draw = frame[0].poses != 0
+        let draw = if has_draw { read_draw(frame[0].poses, i) } else {
+            SubDrawPose { world: Mat4 { m: [0.0; 16] }, pose: 0, hidden: false }
+        }
+        if p.material.surface.sky != 0.0 || p.material.blend != 0 ||
+            (has_draw && draw.hidden) {
+            continue
+        }
+        let world = if has_draw { draw.world.m } else { instance.world }
+        let clip = mat4_mul(frame[0].light.shadow, world)
+        result[0] = SubPacketResult {
+            ok: 1, pass: 0, primitive_index: instance.primitive,
+            pose: if has_draw { draw.pose } else { 0 }, program_index: 0,
+            clip: clip, relative: [0.0; 16], surface: empty_surface(),
+        }
+        return true
+    }
+    frame[0].pass = 1
+    frame[0].next = 0
+    false
+}
+
+@export("chupa_blood_render_frame_color")
+pub fn ffi_frame_color(mut frame: [SubFrame], mut result: [SubPacketResult]) -> bool {
+    provide { std.Unsafe } { frame_color(mut frame, mut result) }
+}
+
+pub fn frame_color(mut frame: [SubFrame], mut result: [SubPacketResult]) -> bool needs { std.Unsafe } {
+    if frame.len() == 0 || result.len() == 0 || frame[0].pass == 0 { return false }
+    let r = read_submission(frame[0].scene)
+    loop {
+        if frame[0].next == r.instance_count {
+            if frame[0].pass == 3 { return false }
+            frame[0].pass += 1
+            frame[0].next = 0
+        }
+        let i = frame[0].next
+        frame[0].next += 1
+        let instance = read_instance(r.instances, i)
+        let p = read_primitive(r.primitives, instance.primitive)
+        let mat = p.material
+        let sky = mat.surface.sky != 0.0
+        let pass = if sky { 1 } else if mat.blend == 0 { 2 } else { 3 }
+        if pass != frame[0].pass ||
+            (sky && r.zone_set && r.zone[6] != mat.surface.sky) {
+            continue
+        }
+        let has_draw = frame[0].poses != 0
+        let draw = if has_draw { read_draw(frame[0].poses, i) } else {
+            SubDrawPose { world: Mat4 { m: [0.0; 16] }, pose: 0, hidden: false }
+        }
+        if has_draw && draw.hidden { continue }
+        let mut_world = if has_draw { draw.world.m } else { instance.world }
+        if sky {
+            mut_world = rotate_sky(r, mat.surface.sky, frame[0].elapsed, mut_world)
+            mut_world[12] = frame[0].light.eye[0]
+            mut_world[13] = frame[0].light.eye[1]
+            mut_world[14] = frame[0].light.eye[2]
+        }
+        let clip = mat4_mul(frame[0].matrix, mut_world)
+        let pose_addr = if has_draw { draw.pose } else { 0 }
+        if !sky && pose_addr == 0 && !bounds_visible(p.bounds, clip) { continue }
+        let j: u64 = 0
+        while j < 3 {
+            mut_world[12 + j] -= frame[0].light.eye[j]
+            j += 1
+        }
+        let mut_surface = mat.surface
+        if !sky && r.zone_set {
+            let z: u64 = 0
+            while z < 6 {
+                mut_surface.fog[z] = r.zone[z]
+                z += 1
+            }
+        }
+        let program_index: i64 = if mat.program >= 1.0 {
+            mat.program.to_i64()
+        } else { 0 }
+        result[0] = SubPacketResult {
+            ok: 1, pass: pass, primitive_index: instance.primitive, pose: pose_addr,
+            program_index: program_index, clip: clip, relative: mut_world,
+            surface: mut_surface,
+        }
+        if !sky {
+            frame[0].stats.draws += 1
+            if pose_addr != 0 { frame[0].stats.skinned_draws += 1 }
+            frame[0].stats.triangles += p.count / 3
+        }
+        return true
+    }
+    false
+}
+
+@export("chupa_blood_render_frame_particle")
+pub fn ffi_frame_particle(mut frame: [SubFrame]) -> SubParticleResult {
+    provide { std.Unsafe } { frame_particle(mut frame) }
+}
+
+pub fn frame_particle(mut frame: [SubFrame]) -> SubParticleResult needs { std.Unsafe } {
+    let failed = SubParticleResult { ok: 0, index: 0, v: [0.0; 12] }
+    if frame.len() == 0 { return failed }
+    let r = read_submission(frame[0].scene)
+    let effects = r.streams[3]
+    while frame[0].emitter < effects.count {
+        let index = frame[0].emitter
+        frame[0].emitter += 1
+        let values: [f32; 12] = [0.0; 12]
+        let i: u64 = 0
+        while i < 12 {
+            values[i] = read_f32(effects.data, index * 12 + i)
+            i += 1
+        }
+        if values[11] > 0.0 {
+            if !r.zone_set || values[11] != r.zone[7] { continue }
+            values[0] = frame[0].light.eye[0]
+            values[1] = frame[0].light.eye[1]
+            values[2] = frame[0].light.eye[2]
+        }
+        return SubParticleResult { ok: 1, index: index, v: values }
+    }
+    failed
+}
+
+// Raw-pointer adapters used by the native host bridge. They expose the same
+// policy as the slice-facing functions above without requiring C callers to
+// know Blood slice types.
+pub fn submission_validate_raw(scene_addr: u64, skin_addr: u64, has_skin: u64,
+                               counts_addr: u64, counts_len: u64) -> bool needs { std.Unsafe } {
+    if scene_addr == 0 || counts_addr == 0 || counts_len == 0 { return false }
+    let scene = std.ffi.Ptr.from_raw<SubScene>(scene_addr).read_at(0)
+    let empty_skin = SubSkin { vertices: 0, count: 0, joint_count: 0 }
+    let skin = if skin_addr != 0 {
+        std.ffi.Ptr.from_raw<SubSkin>(skin_addr).read_at(0)
+    } else { empty_skin }
+    let counts: [SubCounts; 1] = [SubCounts { instance_count: 0, primitive_count: 0, joints: 0 }]
+    if !submission_validate(scene, skin, has_skin != 0, mut counts) { return false }
+    std.ffi.MutPtr.from_raw<SubCounts>(counts_addr).write_at(0, counts[0])
+    true
+}
+
+pub fn submission_populate_raw(scene_addr: u64, skin_addr: u64, has_skin: u64,
+                               submission_addr: u64, submission_len: u64,
+                               instances_addr: u64, instances_len: u64,
+                               primitives_addr: u64, primitives_len: u64) -> bool needs { std.Unsafe } {
+    if scene_addr == 0 || submission_addr == 0 || submission_len == 0 { return false }
+    let scene = std.ffi.Ptr.from_raw<SubScene>(scene_addr).read_at(0)
+    let empty_skin = SubSkin { vertices: 0, count: 0, joint_count: 0 }
+    let skin = if skin_addr != 0 {
+        std.ffi.Ptr.from_raw<SubSkin>(skin_addr).read_at(0)
+    } else { empty_skin }
+    if instances_len < scene.instance_count ||
+        primitives_len < scene.primitive_count ||
+        (scene.instance_count != 0 && instances_addr == 0) ||
+        (scene.primitive_count != 0 && primitives_addr == 0) ||
+        !valid_skin(skin, has_skin != 0, scene.mesh.count) {
+        return false
+    }
+    let r = std.ffi.Ptr.from_raw<SubSubmission>(submission_addr).read_at(0)
+    let mut_r = r
+    let dst_instances = std.ffi.MutPtr.from_raw<SubInstance>(instances_addr)
+    let i: u64 = 0
+    while i < scene.instance_count {
+        dst_instances.write_at(i, read_instance(scene.instances, i))
+        i += 1
+    }
+    let dst_primitives = std.ffi.MutPtr.from_raw<SubPrimitive>(primitives_addr)
+    let p: u64 = 0
+    while p < scene.primitive_count {
+        dst_primitives.write_at(p, read_primitive(scene.primitives, p))
+        p += 1
+    }
+    let k: u64 = 0
+    while k < 10 {
+        let source = scene.streams[k]
+        let destination = mut_r.streams[k].data
+        if source.count != 0 && destination == 0 { return false }
+        let floats = source.count * STREAM_WIDTH[k]
+        let f: u64 = 0
+        while f < floats {
+            write_f32(destination, f, read_f32(source.data, f))
+            f += 1
+        }
+        mut_r.streams[k].data = destination
+        mut_r.streams[k].count = source.count
+        k += 1
+    }
+    mut_r.instances = r.instances
+    mut_r.primitives = r.primitives
+    mut_r.instance_count = scene.instance_count
+    mut_r.joints = if has_skin != 0 { skin.joint_count } else { 0 }
+    mut_r.last_time = 0.0
+    mut_r.zone_set = false
+    let bounds = SubBounds { min: [0.0; 3], max: [0.0; 3] }
+    let first = true
+    let idx: u64 = 0
+    while idx < scene.instance_count {
+        let instance = read_instance(scene.instances, idx)
+        let primitive = read_primitive(scene.primitives, instance.primitive)
+        if primitive.material.surface.sky == 0.0 {
+            let box = world_bounds(primitive.bounds, instance.world)
+            let j: u64 = 0
+            while j < 3 {
+                if first || box.min[j] < bounds.min[j] { bounds.min[j] = box.min[j] }
+                if first || box.max[j] > bounds.max[j] { bounds.max[j] = box.max[j] }
+                j += 1
+            }
+        }
+        idx += 1
+    }
+    mut_r.bounds = bounds
+    mut_r.clear = [0.08, 0.12, 0.19]
+    let pi: u64 = 0
+    while pi < scene.primitive_count {
+        let primitive = read_primitive(scene.primitives, pi)
+        if primitive.material.surface.fog[5] > 0.0 {
+            mut_r.clear = [primitive.material.surface.fog[0],
+                primitive.material.surface.fog[1], primitive.material.surface.fog[2]]
+            break
+        }
+        pi += 1
+    }
+    std.ffi.MutPtr.from_raw<SubSubmission>(submission_addr).write_at(0, mut_r)
+    true
+}
+
+pub fn frame_begin_raw(scene_addr: u64, frame_addr: u64, frame_len: u64, camera_addr: u64,
+                       aspect: f32, elapsed: f32, poses_addr: u64,
+                       pose_count: u64) -> bool needs { std.Unsafe } {
+    if frame_addr == 0 || frame_len == 0 || camera_addr == 0 { return false }
+    let camera = std.ffi.Ptr.from_raw<SubCamera>(camera_addr).read_at(0)
+    let old_frame = std.ffi.Ptr.from_raw<SubFrame>(frame_addr).read_at(0)
+    let frames: [SubFrame; 1] = [old_frame]
+    let ok = frame_begin(scene_addr, mut frames, camera, aspect, elapsed, poses_addr, pose_count)
+    std.ffi.MutPtr.from_raw<SubFrame>(frame_addr).write_at(0, frames[0])
+    ok
+}
+
+pub fn frame_shadow_raw(frame_addr: u64, frame_len: u64,
+                        result_addr: u64, result_len: u64) -> bool needs { std.Unsafe } {
+    if frame_addr == 0 || frame_len == 0 || result_addr == 0 || result_len == 0 {
+        return false
+    }
+    let frames: [SubFrame; 1] =
+        [std.ffi.Ptr.from_raw<SubFrame>(frame_addr).read_at(0)]
+    let results: [SubPacketResult; 1] =
+        [std.ffi.Ptr.from_raw<SubPacketResult>(result_addr).read_at(0)]
+    let ok = frame_shadow(mut frames, mut results)
+    std.ffi.MutPtr.from_raw<SubFrame>(frame_addr).write_at(0, frames[0])
+    if ok {
+        std.ffi.MutPtr.from_raw<SubPacketResult>(result_addr).write_at(0, results[0])
+    }
+    ok
+}
+
+pub fn frame_color_raw(frame_addr: u64, frame_len: u64,
+                       result_addr: u64, result_len: u64) -> bool needs { std.Unsafe } {
+    if frame_addr == 0 || frame_len == 0 || result_addr == 0 || result_len == 0 {
+        return false
+    }
+    let frames: [SubFrame; 1] =
+        [std.ffi.Ptr.from_raw<SubFrame>(frame_addr).read_at(0)]
+    let results: [SubPacketResult; 1] =
+        [std.ffi.Ptr.from_raw<SubPacketResult>(result_addr).read_at(0)]
+    let ok = frame_color(mut frames, mut results)
+    std.ffi.MutPtr.from_raw<SubFrame>(frame_addr).write_at(0, frames[0])
+    if ok {
+        std.ffi.MutPtr.from_raw<SubPacketResult>(result_addr).write_at(0, results[0])
+    }
+    ok
+}
+
+pub fn frame_particle_raw(frame_addr: u64, frame_len: u64) -> SubParticleResult needs { std.Unsafe } {
+    if frame_addr == 0 || frame_len == 0 {
+        return SubParticleResult { ok: 0, index: 0, v: [0.0; 12] }
+    }
+    let frames: [SubFrame; 1] =
+        [std.ffi.Ptr.from_raw<SubFrame>(frame_addr).read_at(0)]
+    let result = frame_particle(mut frames)
+    std.ffi.MutPtr.from_raw<SubFrame>(frame_addr).write_at(0, frames[0])
+    result
+}
+
+test "submission layouts match the C contracts" {
+    assert std.mem.size_of<SubStream>() == 16
+    assert std.mem.size_of<SubTexture>() == 24
+    assert std.mem.size_of<SubSurface>() == 200
+    assert std.mem.size_of<SubMaterial>() == 328
+    assert std.mem.size_of<SubPrimitive>() == 368
+    assert std.mem.size_of<SubInstance>() == 72
+    assert std.mem.size_of<SubScene>() == 256
+    assert std.mem.size_of<SubSkin>() == 24
+    assert std.mem.size_of<SubCamera>() == 32
+    assert std.mem.size_of<SubDrawPose>() == 80
+    assert std.mem.size_of<SubLighting>() == 624
+    assert std.mem.size_of<SubSubmission>() == 312
+    assert std.mem.size_of<SubFrame>() == 816
+    assert std.mem.size_of<SubPacketResult>() == 360
+}

@@ -25,10 +25,10 @@ void _rasterizer_hud_begin(
 void _rasterizer_hud_end(
 	void);
 void _rasterizer_dynamic_screen_geometry_draw(
-	long primitive_type,
-	long vertex_type,
-	long dynamic_vertex_buffer_index,
-	long vertex_count);
+	int32_t primitive_type,
+	int32_t vertex_type,
+	int32_t dynamic_vertex_buffer_index,
+	int32_t vertex_count);
 void _rasterizer_dynamic_screen_geometry_add_multitexture_params_to_base(
 	struct rasterizer_dynamic_screen_geometry_parameters *base,
 	struct rasterizer_dynamic_screen_geometry_parameters const *multitex_params);
@@ -36,11 +36,11 @@ void _rasterizer_dynamic_unlit_geometry_draw(
 	struct shader const *shader,
 	struct bitmap_data const *bitmap,
 	struct render_animation const *animation,
-	long dynamic_triangle_buffer_index,
-	long dynamic_vertex_buffer_index,
-	long vertex_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t dynamic_vertex_buffer_index,
+	int32_t vertex_count,
 	real_point3d const *centroid,
-	unsigned long geometry_flags);
+	uint32_t geometry_flags);
 void _rasterizer_dynamic_lit_geometry_draw(
 	void const *vertices,
 	void const *parameters);

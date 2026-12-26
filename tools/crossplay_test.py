@@ -2,7 +2,7 @@
 """Cross-play test: a ChupathingyCE build against an OpenCE build, both ways.
 
 Plays system link games on one Linux machine's loopback addresses, headless,
-driven by the games' own automated test (port/linux/game/network_test.c,
+driven by the games' own automated test (games/halo/multiplayer/native/network_test.c,
 in every build of both): our host with their client, and their host with
 our client. Each direction plays Slayer to a short score on an Xbox map,
 with the client leaving part way and coming back (a new copy, joining the

@@ -128,7 +128,7 @@ static void *hash_thread(void *argument)
 	{
 		struct delta_maps_entry job;
 		unsigned char hash[DELTA_WIRE_MAP_HASH_SIZE];
-		unsigned long started;
+		uint32_t started;
 		int index;
 		int ok;
 
@@ -146,9 +146,9 @@ static void *hash_thread(void *argument)
 
 		started = GetTickCount();
 		ok = hash_file(job.path, job.size_low, job.size_high, hash);
-		platform_log("Delta Peer: map identity: %s %lu MB hashed in %lu ms%s", strrchr(job.path, '\\') ?
-			strrchr(job.path, '\\') + 1 : job.path, (unsigned long)((((unsigned long long)job.size_high << 32) |
-			job.size_low) >> 20), (unsigned long)(GetTickCount() - started), ok ? "" : " (could not be read)");
+		platform_log("Delta Peer: map identity: %s %u MB hashed in %u ms%s", strrchr(job.path, '\\') ?
+			strrchr(job.path, '\\') + 1 : job.path, (uint32_t)((((unsigned long long)job.size_high << 32) |
+			job.size_low) >> 20), (uint32_t)(GetTickCount() - started), ok ? "" : " (could not be read)");
 
 		pthread_mutex_lock(&delta_maps_lock);
 		/* (the entry may have been taken for another file meanwhile) */
@@ -291,7 +291,7 @@ int delta_maps_name(const struct delta_wire_map *map, char *name, int size)
 	{
 		const char *dot = strrchr(map->name, '.');
 
-		if (!dot || dot == map->name || !map_pack_id_valid(dot + 1, (long)strlen(dot + 1)))
+		if (!dot || dot == map->name || !map_pack_id_valid(dot + 1, (int32_t)strlen(dot + 1)))
 			return 0;
 		snprintf(name, (size_t)size, "%.*s@%s", (int)(dot - map->name), map->name, dot + 1);
 		return 1;

@@ -75,10 +75,10 @@ struct console_reports_port
 	(CONSOLE_HTTPS_STACK_SIZE and a few KB), which ends when it returns: 1,
 	or 0 if it could not */
 	int (*start_thread)(void (*function)(void *context), void *context);
-	void (*sleep)(unsigned long milliseconds);
+	void (*sleep)(uint32_t milliseconds);
 	/* whether a report of this many bytes, and the thread, fit in the
 	memory free now; NULL for always */
-	int (*memory_ok)(unsigned long bytes);
+	int (*memory_ok)(uint32_t bytes);
 	/* the identity file's player key: 1 and its 32 bytes (the caller wipes
 	them), or 0 for none; NULL for no identity file on this console */
 	int (*player_key)(unsigned char *key);
@@ -108,7 +108,7 @@ const char *console_reports_build(void);
 the report's members}, into body (size bytes): its length, or 0 if it
 does not fit */
 int console_reports_key_body(const char *report, const char *key_hex, const char *platform, char *body,
-	unsigned long size);
+	uint32_t size);
 
 /* the body of a linked console's report up to its signature (the report's
 members, then "platform", "console_key" and "challenge", without the
@@ -116,11 +116,11 @@ closing brace), after CONSOLE_REPORTS_SIGNATURE_LABEL in buffer (size
 bytes), so that the signed message is the buffer's start: the message's
 length (label and body), or 0 if it does not fit */
 int console_reports_signed_message(const char *report, const char *platform, const char *public_hex,
-	const char *challenge, char *buffer, unsigned long size);
+	const char *challenge, char *buffer, uint32_t size);
 
 /* the signature's member and the closing brace after the message at
 buffer (its length, length): the body's length from the end of the label,
 or 0 if it does not fit */
-int console_reports_finish_signed(char *buffer, unsigned long size, int length, const char *signature_hex);
+int console_reports_finish_signed(char *buffer, uint32_t size, int length, const char *signature_hex);
 
 #endif

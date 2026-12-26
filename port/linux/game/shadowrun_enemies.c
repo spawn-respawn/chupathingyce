@@ -177,7 +177,7 @@ maps untouched; read through shadowrun_srac_real) */
 static struct
 {
 	char const *srac;
-	long offset;
+	int32_t offset;
 	real value;
 } const shadowrun_enemy_values[] =
 {
@@ -217,33 +217,33 @@ static char const *const shadowrun_unused_variants[] =
 /* each casting actor's timers (its actor's 0x7BC on) */
 static struct shadowrun_enemy
 {
-	long actor_index;
-	long first_time;
-	long teleport_time;          /* 0x7BC */
+	int32_t actor_index;
+	int32_t first_time;
+	int32_t teleport_time;          /* 0x7BC */
 	boolean dodge_teleport;      /* 0x7C3 */
 	boolean dodge_dash;          /* 0x7CB */
-	long dash_time;              /* 0x7C4 */
-	long dodge_danger_object;
+	int32_t dash_time;              /* 0x7C4 */
+	int32_t dodge_danger_object;
 	boolean move_teleport;       /* 0x7C0 */
 	short firing_position;
 	short move_action;
-	long resurrect_time;         /* 0x7D0 */
-	long resurrect_check_time;   /* 0x7D4 */
-	long strangle_time;          /* 0x7D8 */
-	long strangle_check_time;    /* 0x7DC */
-	long summon_time;            /* 0x80C */
-	long summon_check_time;      /* 0x810 */
+	int32_t resurrect_time;         /* 0x7D0 */
+	int32_t resurrect_check_time;   /* 0x7D4 */
+	int32_t strangle_time;          /* 0x7D8 */
+	int32_t strangle_check_time;    /* 0x7DC */
+	int32_t summon_time;            /* 0x80C */
+	int32_t summon_check_time;      /* 0x810 */
 } shadowrun_enemies[MAXIMUM_SHADOWRUN_ENEMIES];
 
 /* the Firewall's burning pieces (its list at 0x352390) */
 static struct
 {
-	long object_index;
-	long end_time;
-	long damage_index;
+	int32_t object_index;
+	int32_t end_time;
+	int32_t damage_index;
 	real divisor;
 	real radius;
-	long owner_unit_index;
+	int32_t owner_unit_index;
 	short owner_team_index;
 	boolean skip;
 } shadowrun_fire[MAXIMUM_SHADOWRUN_FIRE];
@@ -253,15 +253,15 @@ static boolean shadowrun_unused_placed;
 /* the bodies seen dead, and when (Resurrection's search) */
 static struct
 {
-	long object_index;
-	long time;
+	int32_t object_index;
+	int32_t time;
 } shadowrun_bodies[MAXIMUM_SHADOWRUN_BODIES];
 
 /* ---------- private code */
 
-boolean actor_move_try_evasion_direction(long actor_index, real_vector2d *alignment_vector, real evade_distance,
+boolean actor_move_try_evasion_direction(int32_t actor_index, real_vector2d *alignment_vector, real evade_distance,
 	short *evade_direction, real ledge_avoidance_distance, boolean *is_ledge, void *collision_result);
-void unit_speak(long unit_index, short play_type, struct unit_speech_item const *speech_item);
+void unit_speak(int32_t unit_index, short play_type, struct unit_speech_item const *speech_item);
 int config_boolean(char const *name);
 
 /* the actor's srac tag and its name, NULL without one */
@@ -270,12 +270,12 @@ static byte const *shadowrun_srac(
 	char const **name)
 {
 	byte const *variant;
-	long srac_index;
+	int32_t srac_index;
 
 	if (actor->meta.variant_definition_index == NONE)
 		return NULL;
 	variant = (byte const *)tag_get(SHADOWRUN_ACTOR_VARIANT_TAG, actor->meta.variant_definition_index);
-	srac_index = variant ? *(long const *)(variant + SHADOWRUN_ACTOR_VARIANT_DATA_INDEX) : NONE;
+	srac_index = variant ? *(int32_t const *)(variant + SHADOWRUN_ACTOR_VARIANT_DATA_INDEX) : NONE;
 	if (srac_index == NONE)
 		return NULL;
 	if (name)
@@ -288,11 +288,11 @@ tag's (a switch, a byte, as 1 or 0) */
 static real shadowrun_srac_real(
 	byte const *srac,
 	char const *name,
-	long offset)
+	int32_t offset)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(shadowrun_enemy_values); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(shadowrun_enemy_values); index++)
 	{
 		if (shadowrun_enemy_values[index].offset == offset && name &&
 			!csstrcmp(shadowrun_enemy_values[index].srac, name))
@@ -307,11 +307,11 @@ static real shadowrun_srac_real(
 
 /* the actor's timers, started when first asked for */
 static struct shadowrun_enemy *shadowrun_enemy_get(
-	long actor_index)
+	int32_t actor_index)
 {
-	long index;
-	long free_index = NONE;
-	long now = game_time_get();
+	int32_t index;
+	int32_t free_index = NONE;
+	int32_t now = game_time_get();
 
 	for (index = 0; index < MAXIMUM_SHADOWRUN_ENEMIES; index++)
 	{
@@ -343,7 +343,7 @@ static struct shadowrun_enemy *shadowrun_enemy_get(
 
 /* whether the seconds have passed since a time */
 static boolean shadowrun_seconds_since(
-	long time,
+	int32_t time,
 	real seconds)
 {
 	return seconds * (real)TICKS_PER_SECOND + (real)time <= (real)game_time_get();
@@ -358,18 +358,18 @@ static boolean shadowrun_chance(
 /* a line of the unit's dialogue past Halo's (FASA's new vocalizations: its
 udlg's sound at 0x10 + 0x10 each), as its ai_communication_event plays them */
 static void shadowrun_enemy_speak(
-	long unit_index,
+	int32_t unit_index,
 	short vocalization)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get(unit_index);
 	byte const *dialogue;
-	long sound_index;
+	int32_t sound_index;
 	struct unit_speech_item speech_item;
 
 	if (!unit || unit->unit.dialogue_index == NONE)
 		return;
 	dialogue = (byte const *)tag_get(SHADOWRUN_DIALOGUE_TAG, unit->unit.dialogue_index);
-	sound_index = dialogue ? *(long const *)(dialogue + 0x10 + vocalization * 0x10 + 0xC) : NONE;
+	sound_index = dialogue ? *(int32_t const *)(dialogue + 0x10 + vocalization * 0x10 + 0xC) : NONE;
 	if (sound_index == NONE)
 		return;
 	csmemset(&speech_item, 0, sizeof(speech_item));
@@ -380,7 +380,7 @@ static void shadowrun_enemy_speak(
 	ai_communication_packet_new(&speech_item.ai);
 	/* (2: immediately, unit_dialogue.c's _unit_play_speech_immediate) */
 	unit_speak(unit_index, 2, &speech_item);
-	shadowrun_mode_log("enemies: unit %08lX says its line %d (%s)", (unsigned long)unit_index, vocalization,
+	shadowrun_mode_log("enemies: unit %08X says its line %d (%s)", (uint32_t)unit_index, vocalization,
 		tag_get_name(sound_index));
 }
 
@@ -403,7 +403,7 @@ static struct prop_datum *shadowrun_enemy_target(
 /* Teleport toward where its path ends, when it picked a new firing
 position and its roll said so (its 0x13D90 and 0x2E040) */
 static void shadowrun_enemy_move_teleport(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_datum *actor,
 	struct shadowrun_enemy *enemy,
 	byte const *srac,
@@ -420,7 +420,7 @@ static void shadowrun_enemy_move_teleport(
 		position = NONE;
 	if (position != enemy->firing_position || action != enemy->move_action)
 	{
-		long chance = action == _actor_action_fight ? SRAC_TELEPORT_MOVE_CHANCE :
+		int32_t chance = action == _actor_action_fight ? SRAC_TELEPORT_MOVE_CHANCE :
 			action == _actor_action_flee ? SRAC_TELEPORT_FLEE_CHANCE :
 			action == _actor_action_uncover ? SRAC_TELEPORT_UNCOVER_CHANCE :
 			action == _actor_action_avoid ? SRAC_TELEPORT_AVOID_CHANCE : NONE;
@@ -447,15 +447,15 @@ static void shadowrun_enemy_move_teleport(
 	{
 		enemy->teleport_time = game_time_get();
 		enemy->move_teleport = FALSE;
-		shadowrun_mode_log("enemies: actor %08lX teleports along its path (action %d), %.1f away, tick %ld",
-			(unsigned long)actor_index, action, distance, game_time_get());
+		shadowrun_mode_log("enemies: actor %08X teleports along its path (action %d), %.1f away, tick %d",
+			(uint32_t)actor_index, action, distance, game_time_get());
 	}
 }
 
 /* Strangle (its 0x199B0, then 0x198C0 and 0x3D260): the Firewall at its
 target, a half ahead of where it moves */
 static boolean shadowrun_enemy_strangle(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_datum *actor,
 	struct shadowrun_enemy *enemy,
 	byte const *srac,
@@ -487,17 +487,17 @@ static boolean shadowrun_enemy_strangle(
 		return FALSE;
 	enemy->strangle_time = game_time_get();
 	shadowrun_enemy_speak(actor->meta.unit_index, SHADOWRUN_VOCALIZATION_STRANGLE);
-	shadowrun_mode_log("enemies: actor %08lX casts Strangle at its target %.1f away", (unsigned long)actor_index,
+	shadowrun_mode_log("enemies: actor %08X casts Strangle at its target %.1f away", (uint32_t)actor_index,
 		target->distance);
 	return TRUE;
 }
 
 /* how long a body has lain, from when it was first asked about */
-static long shadowrun_body_lain(
-	long object_index)
+static int32_t shadowrun_body_lain(
+	int32_t object_index)
 {
-	long index, free_index = 0, oldest = 0x7FFFFFFF;
-	long now = game_time_get();
+	int32_t index, free_index = 0, oldest = 0x7FFFFFFF;
+	int32_t now = game_time_get();
 
 	for (index = 0; index < MAXIMUM_SHADOWRUN_BODIES; index++)
 	{
@@ -517,7 +517,7 @@ static long shadowrun_body_lain(
 /* Resurrection (its 0x18DC0 once a second, the body 0x18C30, the cast
 0x3D140): the nearest friend's body that has lain long enough */
 static boolean shadowrun_enemy_resurrect(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_datum *actor,
 	struct shadowrun_enemy *enemy,
 	byte const *srac,
@@ -529,7 +529,7 @@ static boolean shadowrun_enemy_resurrect(
 	struct object_iterator iterator;
 	struct object_datum *object;
 	struct unit_datum *caster = unit_get(actor->meta.unit_index);
-	long body_unit_index = NONE;
+	int32_t body_unit_index = NONE;
 	real_point3d body;
 
 	if (shadowrun_srac_real(srac, name, SRAC_RESURRECT) == 0.0f || actor->state.combat_status <= 2 ||
@@ -546,7 +546,7 @@ static boolean shadowrun_enemy_resurrect(
 	object_iterator_new(&iterator, FLAG(_object_type_biped), 0);
 	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 	{
-		long lain;
+		int32_t lain;
 		real distance;
 
 
@@ -573,14 +573,14 @@ static boolean shadowrun_enemy_resurrect(
 		return FALSE;
 	enemy->resurrect_time = game_time_get();
 	shadowrun_enemy_speak(actor->meta.unit_index, SHADOWRUN_VOCALIZATION_RESURRECT);
-	shadowrun_mode_log("enemies: actor %08lX casts Resurrection at a body %.1f away", (unsigned long)actor_index,
+	shadowrun_mode_log("enemies: actor %08X casts Resurrection at a body %.1f away", (uint32_t)actor_index,
 		square_root(nearest_distance));
 	return TRUE;
 }
 
 /* Summon (its 0x19CD0, then 0x3D350): an elemental toward its target */
 static boolean shadowrun_enemy_summon(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_datum *actor,
 	struct shadowrun_enemy *enemy,
 	byte const *srac,
@@ -608,15 +608,15 @@ static boolean shadowrun_enemy_summon(
 		return FALSE;
 	enemy->summon_time = game_time_get();
 	shadowrun_enemy_speak(actor->meta.unit_index, SHADOWRUN_VOCALIZATION_SUMMON);
-	shadowrun_mode_log("enemies: actor %08lX casts Summon", (unsigned long)actor_index);
+	shadowrun_mode_log("enemies: actor %08X casts Summon", (uint32_t)actor_index);
 	return TRUE;
 }
 
 /* a Shadowrun actor's checks after its Halo choice (skipped while it
 flees, as its own skip action 4, or while its last cast lasts) */
 static void shadowrun_enemy_checks(
-	long actor_index,
-	unsigned long checks)
+	int32_t actor_index,
+	uint32_t checks)
 {
 	struct actor_datum *actor;
 	struct shadowrun_enemy *enemy;
@@ -645,7 +645,7 @@ static void shadowrun_enemy_checks(
 /* a burning piece's hurt (its 0x166F80): bipeds of other teams, alive,
 within its radius */
 static void shadowrun_fire_burn(
-	long fire)
+	int32_t fire)
 {
 	struct object_datum *piece = object_try_and_get(shadowrun_fire[fire].object_index);
 	struct object_iterator iterator;
@@ -678,11 +678,11 @@ static void shadowrun_fire_burn(
 }
 
 /* the variant of the scenario's actor palette by its tag's name, NONE */
-static long shadowrun_palette_variant(
+static int32_t shadowrun_palette_variant(
 	char const *name)
 {
 	struct scenario *scenario = global_scenario_get();
-	long index;
+	int32_t index;
 
 	for (index = 0; scenario && index < scenario->ai_actor_palette.count; index++)
 	{
@@ -695,8 +695,8 @@ static long shadowrun_palette_variant(
 }
 
 /* the encounter's datum by its scenario index, NONE */
-static long shadowrun_encounter_datum(
-	long scenario_encounter_index)
+static int32_t shadowrun_encounter_datum(
+	int32_t scenario_encounter_index)
 {
 	struct data_iterator iterator;
 
@@ -710,16 +710,16 @@ static long shadowrun_encounter_datum(
 }
 
 /* an actor of the variant placed in an encounter's squad at a point */
-static long shadowrun_unused_place(
-	long variant_index,
-	long scenario_encounter_index,
+static int32_t shadowrun_unused_place(
+	int32_t variant_index,
+	int32_t scenario_encounter_index,
 	short squad_index,
 	real_point3d const *point,
 	real facing)
 {
 	struct actor_starting_location location;
-	long encounter_index = shadowrun_encounter_datum(scenario_encounter_index);
-	long actor_index;
+	int32_t encounter_index = shadowrun_encounter_datum(scenario_encounter_index);
+	int32_t actor_index;
 
 	if (encounter_index == NONE)
 		return NONE;
@@ -733,9 +733,9 @@ static long shadowrun_unused_place(
 	location.actor_variant_index = NONE;
 	location.command_list_index = NONE;
 	actor_index = actor_place(variant_index, encounter_index, squad_index, &location, FALSE, NONE);
-	shadowrun_mode_log("enemies: %s placed at (%.2f %.2f %.2f), encounter %ld squad %d: actor %08lX",
+	shadowrun_mode_log("enemies: %s placed at (%.2f %.2f %.2f), encounter %d squad %d: actor %08X",
 		tag_get_name(variant_index), point->x, point->y, point->z, scenario_encounter_index, squad_index,
-		(unsigned long)actor_index);
+		(uint32_t)actor_index);
 	return actor_index;
 }
 
@@ -744,20 +744,20 @@ static void shadowrun_unused_squad_update(
 	void)
 {
 	struct scenario *scenario = global_scenario_get();
-	long squad;
+	int32_t squad;
 
 	if (shadowrun_unused_placed || game_time_get() < 2 * TICKS_PER_SECOND || !scenario ||
 		!shadowrun_mode_option_boolean("shadowrun.unused_enemies"))
 	{
 		return;
 	}
-	for (squad = 0; squad < (long)NUMBEROF(shadowrun_unused_squads); squad++)
+	for (squad = 0; squad < (int32_t)NUMBEROF(shadowrun_unused_squads); squad++)
 	{
-		long encounter = encounter_get_by_name(shadowrun_unused_squads[squad].encounter);
-		long variant = shadowrun_palette_variant(shadowrun_unused_squads[squad].variant);
+		int32_t encounter = encounter_get_by_name(shadowrun_unused_squads[squad].encounter);
+		int32_t variant = shadowrun_palette_variant(shadowrun_unused_squads[squad].variant);
 		struct encounter_definition *definition;
-		long encounter_index;
-		long spot;
+		int32_t encounter_index;
+		int32_t spot;
 
 		if (encounter == NONE || variant == NONE)
 			continue;
@@ -770,7 +770,7 @@ static void shadowrun_unused_squad_update(
 		if (encounter_index == NONE || encounter_get(encounter_index)->current_count < 1)
 			return;
 		shadowrun_unused_placed = TRUE;
-		shadowrun_mode_log("enemies: %s has %d of its own, tick %ld: its unused squad joins", shadowrun_unused_squads[squad].encounter,
+		shadowrun_mode_log("enemies: %s has %d of its own, tick %d: its unused squad joins", shadowrun_unused_squads[squad].encounter,
 			encounter_get(encounter_index)->current_count, game_time_get());
 		for (spot = 0; spot < 2; spot++)
 		{
@@ -784,40 +784,40 @@ static void shadowrun_unused_squad_update(
 
 /* ---------- public code */
 
-void shadowrun_ninja_decide_action(long actor_index)
+void shadowrun_ninja_decide_action(int32_t actor_index)
 {
-	void elite_decide_action(long actor_index);
+	void elite_decide_action(int32_t actor_index);
 
 	elite_decide_action(actor_index);
 	shadowrun_enemy_checks(actor_index, SHADOWRUN_CHECK_RESURRECT);
 }
 
-void shadowrun_mook_decide_action(long actor_index)
+void shadowrun_mook_decide_action(int32_t actor_index)
 {
-	void grunt_decide_action(long actor_index);
+	void grunt_decide_action(int32_t actor_index);
 
 	grunt_decide_action(actor_index);
 	shadowrun_enemy_checks(actor_index, SHADOWRUN_CHECK_RESURRECT | SHADOWRUN_CHECK_STRANGLE | SHADOWRUN_CHECK_SUMMON);
 }
 
-void shadowrun_caster_decide_action(long actor_index)
+void shadowrun_caster_decide_action(int32_t actor_index)
 {
-	void marine_decide_action(long actor_index);
+	void marine_decide_action(int32_t actor_index);
 
 	marine_decide_action(actor_index);
 	shadowrun_enemy_checks(actor_index, SHADOWRUN_CHECK_RESURRECT | SHADOWRUN_CHECK_STRANGLE | SHADOWRUN_CHECK_SUMMON);
 }
 
-void shadowrun_necro_decide_action(long actor_index)
+void shadowrun_necro_decide_action(int32_t actor_index)
 {
-	void marine_decide_action(long actor_index);
+	void marine_decide_action(int32_t actor_index);
 
 	marine_decide_action(actor_index);
 	shadowrun_enemy_checks(actor_index, SHADOWRUN_CHECK_RESURRECT | SHADOWRUN_CHECK_SUMMON);
 }
 
 void shadowrun_enemies_decide_action(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor;
 	struct shadowrun_enemy *enemy;
@@ -844,7 +844,7 @@ none for a danger on it; both, unrolled, for one that is not an enemy's
 grenade (as Halo dives from those always); else the teleport's (0x20) and
 the tech dash's (0xC20) chances */
 static struct shadowrun_enemy *shadowrun_enemy_dodges(
-	long actor_index,
+	int32_t actor_index,
 	byte const **srac_reference,
 	char const **name_reference)
 {
@@ -887,7 +887,7 @@ static struct shadowrun_enemy *shadowrun_enemy_dodges(
 }
 
 boolean shadowrun_enemies_teleport_dodges(
-	long actor_index)
+	int32_t actor_index)
 {
 	byte const *srac;
 	char const *name;
@@ -897,7 +897,7 @@ boolean shadowrun_enemies_teleport_dodges(
 }
 
 real shadowrun_enemies_escape_distance(
-	long actor_index,
+	int32_t actor_index,
 	boolean *untested)
 {
 	byte const *srac;
@@ -920,7 +920,7 @@ real shadowrun_enemies_escape_distance(
 }
 
 boolean shadowrun_enemies_teleport_dodge(
-	long actor_index,
+	int32_t actor_index,
 	short escape_direction,
 	real escape_distance,
 	real_vector2d *alignment_vector,
@@ -972,29 +972,29 @@ boolean shadowrun_enemies_teleport_dodge(
 		enemy->teleport_time = game_time_get();
 	}
 	ai_communication_event(_ai_communication_dive, actor->meta.unit_index, NONE, NONE, NONE, NONE, NULL);
-	shadowrun_mode_log("enemies: actor %08lX %s out of danger (direction %d, %.1f away), tick %ld",
-		(unsigned long)actor_index, dash ? "dashes" : "teleports", escape_direction, escape_distance, game_time_get());
+	shadowrun_mode_log("enemies: actor %08X %s out of danger (direction %d, %.1f away), tick %d",
+		(uint32_t)actor_index, dash ? "dashes" : "teleports", escape_direction, escape_distance, game_time_get());
 	return TRUE;
 }
 
 boolean shadowrun_firewall_cast(
-	long unit_index,
+	int32_t unit_index,
 	byte const *magic,
 	real_point3d const *target,
-	long *cooldown)
+	int32_t *cooldown)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long scenery_index = ((struct tag_reference const *)(magic + FIREWALL_SCENERY))->index;
+	int32_t scenery_index = ((struct tag_reference const *)(magic + FIREWALL_SCENERY))->index;
 	real spacing = *(real const *)(magic + FIREWALL_SPACING);
 	real jitter = *(real const *)(magic + FIREWALL_JITTER);
 	real drop = *(real const *)(magic + FIREWALL_DROP);
 	real_point3d center;
 	real_vector3d ahead, side;
-	long piece, made = 0;
+	int32_t piece, made = 0;
 
 	if (scenery_index == NONE)
 		return FALSE;
-	*cooldown = *(long const *)(magic + FIREWALL_COOLDOWN);
+	*cooldown = *(int32_t const *)(magic + FIREWALL_COOLDOWN);
 	if (target)
 	{
 		center = *target;
@@ -1013,7 +1013,7 @@ boolean shadowrun_firewall_cast(
 		reach.k = unit->unit.aiming_vector.k * range;
 		if (!collision_test_vector(SHADOWRUN_FIREWALL_COLLISION_FLAGS, &eye, &reach, unit_index, &collision))
 		{
-			shadowrun_mode_log("firewall: unit %08lX aims at nothing in range", (unsigned long)unit_index);
+			shadowrun_mode_log("firewall: unit %08X aims at nothing in range", (uint32_t)unit_index);
 			return TRUE;
 		}
 		center = collision.point;
@@ -1038,7 +1038,7 @@ boolean shadowrun_firewall_cast(
 		real_vector3d down;
 		struct collision_result ground;
 		struct object_placement_data placement;
-		long object_index, fire;
+		int32_t object_index, fire;
 
 		start.x = center.x + (ahead.i * grid[piece][0] + side.i * grid[piece][1]) * spacing +
 			real_random_range(-jitter, jitter);
@@ -1048,7 +1048,7 @@ boolean shadowrun_firewall_cast(
 		down.i = 0.0f;
 		down.j = 0.0f;
 		down.k = -drop;
-		if (*(long const *)(magic + FIREWALL_COUNT) > 0 &&
+		if (*(int32_t const *)(magic + FIREWALL_COUNT) > 0 &&
 			!collision_test_vector(SHADOWRUN_FIREWALL_COLLISION_FLAGS, &start, &down, unit_index, &ground))
 		{
 			continue;
@@ -1072,36 +1072,36 @@ boolean shadowrun_firewall_cast(
 			continue;
 		}
 		shadowrun_fire[fire].object_index = object_index;
-		shadowrun_fire[fire].end_time = game_time_get() + *(long const *)(magic + FIREWALL_LIFETIME);
+		shadowrun_fire[fire].end_time = game_time_get() + *(int32_t const *)(magic + FIREWALL_LIFETIME);
 		shadowrun_fire[fire].damage_index = ((struct tag_reference const *)(magic + FIREWALL_DAMAGE))->index;
-		shadowrun_fire[fire].divisor = (real)*(long const *)(magic + FIREWALL_DAMAGE_DIVISOR);
+		shadowrun_fire[fire].divisor = (real)*(int32_t const *)(magic + FIREWALL_DAMAGE_DIVISOR);
 		shadowrun_fire[fire].radius = *(real const *)(magic + FIREWALL_RADIUS);
 		shadowrun_fire[fire].owner_unit_index = unit_index;
 		shadowrun_fire[fire].owner_team_index = unit->object.owner_team_index;
 		shadowrun_fire[fire].skip = FALSE;
 		made++;
 	}
-	shadowrun_mode_log("firewall: cast by unit %08lX, %ld pieces at (%.2f %.2f %.2f), tick %ld", (unsigned long)unit_index, made,
+	shadowrun_mode_log("firewall: cast by unit %08X, %d pieces at (%.2f %.2f %.2f), tick %d", (uint32_t)unit_index, made,
 		center.x, center.y, center.z, game_time_get());
 	return TRUE;
 }
 
-long shadowrun_enemies_place_near_player(
-	long count)
+int32_t shadowrun_enemies_place_near_player(
+	int32_t count)
 {
 	struct scenario *scenario = global_scenario_get();
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct unit_datum *unit = player && player->unit_index != NONE ?
 		(struct unit_datum *)object_try_and_get(player->unit_index) : NULL;
-	long variant = NONE;
-	long encounter, nearest = NONE, placed = 0, index;
+	int32_t variant = NONE;
+	int32_t encounter, nearest = NONE, placed = 0, index;
 	real nearest_distance = 0.0f;
 	real_vector3d ahead, side;
 
 	if (!shadowrun_mode_active() || !scenario || !unit)
 		return 0;
-	for (index = 0; index < (long)NUMBEROF(shadowrun_unused_variants) && variant == NONE; index++)
+	for (index = 0; index < (int32_t)NUMBEROF(shadowrun_unused_variants) && variant == NONE; index++)
 		variant = shadowrun_palette_variant(shadowrun_unused_variants[index]);
 	if (variant == NONE)
 	{
@@ -1113,7 +1113,7 @@ long shadowrun_enemies_place_near_player(
 	{
 		struct encounter_definition *definition =
 			TAG_BLOCK_GET_ELEMENT(&scenario->ai_encounters, encounter, struct encounter_definition);
-		long position;
+		int32_t position;
 
 		if (definition->squads.count < 1 || definition->team_index == unit->object.owner_team_index)
 			continue;
@@ -1147,7 +1147,7 @@ long shadowrun_enemies_place_near_player(
 		point.x += ahead.i * 5.0f + side.i * across;
 		point.y += ahead.j * 5.0f + side.j * across;
 		point.z += 0.3f;
-		long actor_index = shadowrun_unused_place(variant, nearest, 0, &point, arctangent(-ahead.j, -ahead.i));
+		int32_t actor_index = shadowrun_unused_place(variant, nearest, 0, &point, arctangent(-ahead.j, -ahead.i));
 
 		/* (awake, though its encounter waits for its script: sp2's) */
 		if (actor_index != NONE)
@@ -1165,7 +1165,7 @@ starts, by the encounters they come after: the start's room, the basement,
 the warehouse floor and the roof) */
 static struct
 {
-	unsigned long group_tag;
+	uint32_t group_tag;
 	char const *name;
 	real x, y, z;
 } const shadowrun_sp2_pickups[] =
@@ -1198,7 +1198,7 @@ static void shadowrun_sp2_pickups_place(
 		return;
 	for (index = 0; index < (short)NUMBEROF(shadowrun_sp2_pickups); index++)
 	{
-		long definition_index = tag_loaded(shadowrun_sp2_pickups[index].group_tag, shadowrun_sp2_pickups[index].name);
+		int32_t definition_index = tag_loaded(shadowrun_sp2_pickups[index].group_tag, shadowrun_sp2_pickups[index].name);
 		struct object_placement_data data;
 
 		if (definition_index == NONE)
@@ -1216,9 +1216,9 @@ static void shadowrun_sp2_pickups_place(
 void shadowrun_enemies_update(
 	void)
 {
-	static long last_time = NONE;
-	long fire;
-	long now = game_time_get();
+	static int32_t last_time = NONE;
+	int32_t fire;
+	int32_t now = game_time_get();
 
 	/* (from the game engine's update and from each unit's: once a tick) */
 	if (!shadowrun_mode_active() || now == last_time)
@@ -1253,7 +1253,7 @@ void shadowrun_enemies_update(
 void shadowrun_enemies_reset(
 	void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_SHADOWRUN_ENEMIES; index++)
 		shadowrun_enemies[index].actor_index = NONE;

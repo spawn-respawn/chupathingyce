@@ -140,7 +140,7 @@ static int all_zero(const unsigned char *bytes, int size)
 	return 1;
 }
 
-static int in_date(unsigned long from, unsigned long until, unsigned long now)
+static int in_date(uint32_t from, uint32_t until, uint32_t now)
 {
 	if (now + IDENTITY_GRACE < from)
 		return IDENTITY_NOT_YET;
@@ -166,7 +166,7 @@ int identity_parse_issuer(const unsigned char *data, int size, struct identity_i
 }
 
 int identity_check_issuer(const unsigned char *data, int size, const unsigned char (*roots)[IDENTITY_KEY_SIZE],
-	int root_count, unsigned long now, struct identity_issuer *issuer)
+	int root_count, uint32_t now, struct identity_issuer *issuer)
 {
 	int index, signed_ok = 0;
 
@@ -235,7 +235,7 @@ int identity_parse_device(const unsigned char *data, int size, struct identity_d
 }
 
 int identity_check_device(const unsigned char *data, int size, const struct identity_issuer *issuer,
-	unsigned long now, struct identity_device *device)
+	uint32_t now, struct identity_device *device)
 {
 	if (!identity_parse_device(data, size, device))
 		return IDENTITY_MALFORMED;
@@ -319,7 +319,7 @@ int identity_is_revoked(const struct identity_revoked *revoked, const unsigned c
 
 int identity_accept(const unsigned char *certificate, int certificate_size, const unsigned char *issuer_data,
 	int issuer_size, const unsigned char (*roots)[IDENTITY_KEY_SIZE], int root_count,
-	const unsigned char *own_key, unsigned long now, struct identity_device *device)
+	const unsigned char *own_key, uint32_t now, struct identity_device *device)
 {
 	struct identity_issuer issuer;
 	int index, any_root = 0, result;
@@ -722,23 +722,23 @@ int identity_confirm_body(char *out, int size, const char *poll_token, const uns
 }
 
 /* a member of decimal digits: 1 and its value, or 0 */
-static int json_number(const char *json, const char *name, unsigned long *value)
+static int json_number(const char *json, const char *name, uint32_t *value)
 {
 	char number[16];
 	int length, index;
-	unsigned long seconds = 0;
+	uint32_t seconds = 0;
 
 	length = identity_json_member(json, name, number, sizeof(number));
 	for (index = 0; index < length && number[index] >= '0' && number[index] <= '9'; index++)
-		seconds = seconds * 10 + (unsigned long)(number[index] - '0');
+		seconds = seconds * 10 + (uint32_t)(number[index] - '0');
 	if (length <= 0 || index != length)
 		return 0;
 	*value = seconds;
 	return 1;
 }
 
-int identity_start_answer(const char *json, unsigned char *code_nonce, char *poll_token, unsigned long *interval,
-	unsigned long *lifetime)
+int identity_start_answer(const char *json, unsigned char *code_nonce, char *poll_token, uint32_t *interval,
+	uint32_t *lifetime)
 {
 	char text[2 * IDENTITY_NONCE_SIZE + 1];
 	int index;
@@ -790,11 +790,11 @@ int identity_certificate_answer(const char *json, unsigned char *certificate, in
 	return 1;
 }
 
-int identity_token_answer(const char *json, char *token, int size, unsigned long *lifetime)
+int identity_token_answer(const char *json, char *token, int size, uint32_t *lifetime)
 {
 	char number[16];
 	int length, index;
-	unsigned long seconds = 0;
+	uint32_t seconds = 0;
 
 	length = identity_json_member(json, "token", token, size);
 	if (length <= 0 || length >= IDENTITY_TOKEN_SIZE || length >= size)
@@ -812,7 +812,7 @@ int identity_token_answer(const char *json, char *token, int size, unsigned long
 	}
 	length = identity_json_member(json, "expires_in", number, sizeof(number));
 	for (index = 0; index < length && number[index] >= '0' && number[index] <= '9'; index++)
-		seconds = seconds * 10 + (unsigned long)(number[index] - '0');
+		seconds = seconds * 10 + (uint32_t)(number[index] - '0');
 	if (length <= 0 || index != length || !seconds)
 	{
 		token[0] = 0;
@@ -824,7 +824,7 @@ int identity_token_answer(const char *json, char *token, int size, unsigned long
 
 /* ---------- when to ask */
 
-int identity_due(const struct identity_state *state, int has_player_key, unsigned long now)
+int identity_due(const struct identity_state *state, int has_player_key, uint32_t now)
 {
 	if (state->off || state->signed_out || now < state->wait_until)
 		return IDENTITY_STEP_NONE;
@@ -837,7 +837,7 @@ int identity_due(const struct identity_state *state, int has_player_key, unsigne
 }
 
 void identity_have_certificate(struct identity_state *state, const struct identity_device *device,
-	unsigned long refresh_after, unsigned long now)
+	uint32_t refresh_after, uint32_t now)
 {
 	state->has_certificate = 1;
 	state->must_enroll = 0;
@@ -855,9 +855,9 @@ void identity_have_certificate(struct identity_state *state, const struct identi
 }
 
 /* a wait that doubles from first to IDENTITY_LATER with each count */
-static unsigned long growing(int first, int *count)
+static uint32_t growing(int first, int *count)
 {
-	unsigned long wait = (unsigned long)first << (*count < 8 ? *count : 8);
+	uint32_t wait = (uint32_t)first << (*count < 8 ? *count : 8);
 
 	if (wait > IDENTITY_LATER)
 		wait = IDENTITY_LATER;
@@ -865,7 +865,7 @@ static unsigned long growing(int first, int *count)
 	return wait;
 }
 
-int identity_answered(struct identity_state *state, int status, const char *response, unsigned long now)
+int identity_answered(struct identity_state *state, int status, const char *response, uint32_t now)
 {
 	int answer;
 
@@ -938,7 +938,7 @@ int identity_answered(struct identity_state *state, int status, const char *resp
 	return answer;
 }
 
-int identity_token(const struct identity_state *state, unsigned long now, char *token, int size)
+int identity_token(const struct identity_state *state, uint32_t now, char *token, int size)
 {
 	if (state->off || !state->has_certificate || !state->token[0] || now + 60 >= state->token_until ||
 		now < state->tokens_off_until || (int)strlen(state->token) >= size)
@@ -949,19 +949,19 @@ int identity_token(const struct identity_state *state, unsigned long now, char *
 	return 1;
 }
 
-int identity_token_due(const struct identity_state *state, unsigned long now)
+int identity_token_due(const struct identity_state *state, uint32_t now)
 {
 	return !state->off && state->has_certificate && !state->must_enroll && now >= state->wait_until &&
 		now >= state->tokens_off_until && (!state->token[0] || now + IDENTITY_TOKEN_MARGIN >= state->token_until);
 }
 
-void identity_set_token(struct identity_state *state, const char *token, unsigned long lifetime, unsigned long now)
+void identity_set_token(struct identity_state *state, const char *token, uint32_t lifetime, uint32_t now)
 {
 	snprintf(state->token, sizeof(state->token), "%s", token);
 	state->token_until = now + lifetime;
 }
 
-int identity_token_sent(struct identity_state *state, int status, const char *response, unsigned long now)
+int identity_token_sent(struct identity_state *state, int status, const char *response, uint32_t now)
 {
 	char reason[16];
 
@@ -976,7 +976,7 @@ int identity_token_sent(struct identity_state *state, int status, const char *re
 	return IDENTITY_SENT_DONE;
 }
 
-int identity_key_allowed(const struct identity_state *state, unsigned long now)
+int identity_key_allowed(const struct identity_state *state, uint32_t now)
 {
 	/* (a site that answered 404 for identity: it knows only the key) */
 	if (now < state->tokens_off_until)
@@ -984,7 +984,7 @@ int identity_key_allowed(const struct identity_state *state, unsigned long now)
 	return !state->has_certificate && !state->signed_out;
 }
 
-void identity_confirmed(struct identity_state *state, unsigned long now)
+void identity_confirmed(struct identity_state *state, uint32_t now)
 {
 	if (state->waiting_for_game)
 	{
@@ -1030,7 +1030,7 @@ int identity_tag_is_handle(const char *tag, const char *handle)
 }
 
 int identity_proof_message(const unsigned char *nonce, const char *binding, int binding_length, int machine_index,
-	int local_player, const unsigned char *serial, int flags, unsigned long time, const char *tag, int tag_length,
+	int local_player, const unsigned char *serial, int flags, uint32_t time, const char *tag, int tag_length,
 	unsigned char *out)
 {
 	int length = (int)strlen(proof_label);
@@ -1065,7 +1065,7 @@ int identity_proof_message(const unsigned char *nonce, const char *binding, int 
 
 int identity_check_proof(const unsigned char *issuer, int issuer_size, const unsigned char *certificate,
 	int certificate_size, const unsigned char (*roots)[IDENTITY_KEY_SIZE], int root_count,
-	const struct identity_revoked *revoked, unsigned long now, const unsigned char *message, int message_size,
+	const struct identity_revoked *revoked, uint32_t now, const unsigned char *message, int message_size,
 	const unsigned char *signature, struct identity_device *device)
 {
 	struct identity_issuer checked;
@@ -1089,13 +1089,13 @@ int identity_check_proof(const unsigned char *issuer, int issuer_size, const uns
 }
 
 
-int identity_proof_fresh(unsigned long time, unsigned long now, unsigned long age)
+int identity_proof_fresh(uint32_t time, uint32_t now, uint32_t age)
 {
 	return time <= now + IDENTITY_GRACE && now <= time + age + IDENTITY_GRACE;
 }
 
 /* a code point's look-alike Latin letter (0: none, dropped) */
-static char lookalike_letter(unsigned long c)
+static char lookalike_letter(uint32_t c)
 {
 	/* (0 o, 1 i, 3 e, 4 a, 5 s, 7 t, 8 b; 2, 6 and 9 stay digits) */
 	static const char digits[] = "oi2eas6tb9";
@@ -1105,7 +1105,7 @@ static char lookalike_letter(unsigned long c)
 		"aaaaaaaceeeeiiiidnooooo_ouuuuypsaaaaaaaceeeeiiiidnooooo_ouuuuypy"
 		"aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiiiiijjkkklllllll"
 		"lllnnnnnnnnnoooooooorrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs";
-	static const struct { unsigned long code; char letter; } others[] =
+	static const struct { uint32_t code; char letter; } others[] =
 	{
 		/* Cyrillic */
 		{ 0x430, 'a' }, { 0x435, 'e' }, { 0x43E, 'o' }, { 0x440, 'p' }, { 0x441, 'c' }, { 0x443, 'y' },
@@ -1152,7 +1152,7 @@ int identity_lookalike_key(const char *name, char *out)
 
 	while (at && *at && length < IDENTITY_LOOKALIKE_MOST)
 	{
-		unsigned long c = *at++;
+		uint32_t c = *at++;
 		char letter;
 
 		if (c >= 0xC0 && (*at & 0xC0) == 0x80)
@@ -1161,7 +1161,7 @@ int identity_lookalike_key(const char *name, char *out)
 				c = (c & 0x1F) << 6 | (*at++ & 0x3F);
 			else if (c < 0xF0 && (at[1] & 0xC0) == 0x80)
 			{
-				c = (c & 0x0F) << 12 | (unsigned long)(at[0] & 0x3F) << 6 | (at[1] & 0x3F);
+				c = (c & 0x0F) << 12 | (uint32_t)(at[0] & 0x3F) << 6 | (at[1] & 0x3F);
 				at += 2;
 			}
 			else
@@ -1197,7 +1197,7 @@ int identity_lookalike_key(const char *name, char *out)
 /* an @ or one of its forms (full-width, small), and the signs that read as
 one: the copyright sign, the circled a (small and capital) and the
 combining enclosing circle, which rings the letter before it */
-static int at_sign(unsigned long c)
+static int at_sign(uint32_t c)
 {
 	return c == '@' || c == 0xFF20 || c == 0xFE6B || c == 0xA9 || c == 0x24D0 || c == 0x24B6 || c == 0x20DD;
 }
@@ -1205,14 +1205,14 @@ static int at_sign(unsigned long c)
 /* what an unverified name never keeps, wherever it is: combining marks
 (which can draw a ring or a dot over the letter before them) and the
 Hangul fillers, which draw nothing */
-static int invisible_mark(unsigned long c)
+static int invisible_mark(uint32_t c)
 {
 	return (c >= 0x300 && c <= 0x36F) || (c >= 0x20D0 && c <= 0x20FF) || c == 0x3164 || c == 0xFFA0 ||
 		c == 0x115F || c == 0x1160;
 }
 
 /* what may not lead an unverified name: spaces, invisible marks and dots */
-static int leading_junk(unsigned long c)
+static int leading_junk(uint32_t c)
 {
 	return c == ' ' || c == '\t' || c == '.' || c == ',' || c == '\'' || c == '`' || c == ':' || c == ';' ||
 		c == 0xA0 || c == 0xAD || c == 0xB7 || c == 0x2022 || c == 0x2027 || c == 0x2219 || c == 0x22C5 ||
@@ -1223,7 +1223,7 @@ static int leading_junk(unsigned long c)
 /* the verified mark (a Delta) and the triangles that read as it: the
 letter and the increment sign, the up-pointing triangles (black, white,
 small, the up arrowhead, the one with a dot) and the Canadian syllabic I */
-static int delta_sign(unsigned long c)
+static int delta_sign(uint32_t c)
 {
 	return c == 0x394 || c == 0x2206 || (c >= 0x25B2 && c <= 0x25B5) || c == 0x25EC || c == 0x2BC5 || c == 0x1403;
 }

@@ -27,12 +27,12 @@ commits fresh zeroed pages.
 
 #define MAP_FAILED ((void *)-1)
 
-void *mmap(void *address, size_t length, int protection, int flags, int descriptor, long offset);
+void *mmap(void *address, size_t length, int protection, int flags, int descriptor, int32_t offset);
 int munmap(void *address, size_t length);
 int mprotect(void *address, size_t length, int protection);
 /* why this thread's last mmap, munmap or mprotect failed, in Windows' words
 (errno keeps only a few of its reasons): its error code (0 if Windows gave
 none), and its text in text */
-unsigned long mmap_last_error(char *text, size_t size);
+uint32_t mmap_last_error(char *text, size_t size);
 
 #endif

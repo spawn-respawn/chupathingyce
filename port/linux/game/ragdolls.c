@@ -168,14 +168,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 /* port/linux/src/port_config.c */
 int config_boolean(const char *name);
-long config_integer(char const *name);
-unsigned long config_changes(void);
+int32_t config_integer(char const *name);
+uint32_t config_changes(void);
 void platform_log(const char *format, ...);
 /* models.c */
 void model_get_node_matrices(struct model const *model, real_matrix4x3 *node_matrices, real_point3d const *origin,
 	real_vector3d const *forward, real_vector3d const *up);
 /* damage.c */
-void damage_kill_object_for_player(long object_index, long player_index);
+void damage_kill_object_for_player(int32_t object_index, int32_t player_index);
 /* director.c's: the debug camera put somewhere (the tests' "ragdolls cam") */
 void director_set_flying_camera(short local_player_index, real_point3d const *position, real_vector3d const *forward);
 /* (the double versions throughout: sin, cos, asin and atan2 are
@@ -355,10 +355,10 @@ struct ragdoll_graph_node
 	short first_child_node_index;
 	short parent_node_index;
 	word pad;
-	unsigned long flags;
+	uint32_t flags;
 	real_vector3d base_vector;
 	real range;
-	long pad1;
+	int32_t pad1;
 };
 
 /* a rotation: the images of the three axes */
@@ -415,18 +415,18 @@ struct ragdoll_rig
 
 struct ragdoll
 {
-	long object_index;
+	int32_t object_index;
 	/* (ragdolls_reset's count when it started: one of an older game state
 	is no ragdoll) */
-	unsigned long generation;
+	uint32_t generation;
 	short state;
 	short node_count, particle_count;
 	short still_ticks;
-	long age;
-	long awake_ticks;
+	int32_t age;
+	int32_t awake_ticks;
 	/* the order it started in, and was last woken in */
-	unsigned long started;
-	unsigned long woken;
+	uint32_t started;
+	uint32_t woken;
 	/* (the joints of the body while the rig is made; then the rig's
 	bodies, in its order) */
 	struct ragdoll_particle particles[RAGDOLL_MAXIMUM_PARTICLES];
@@ -447,11 +447,11 @@ struct ragdoll
 	seconds, the last tick: the game's body thrown further than its own) */
 	real_point3d body;
 	/* the tick it started on (ragdoll_ticks) */
-	unsigned long started_tick;
+	uint32_t started_tick;
 	/* the cluster its middle is in (NONE: none): the render finds it there */
 	short drawn_cluster;
 	/* the frame it was last drawn in (ragdoll_frames) */
-	unsigned long drawn_frame;
+	uint32_t drawn_frame;
 	/* its Jolt ragdoll, of the world of this generation (NONE: none) */
 	int jolt;
 	unsigned int jolt_generation;
@@ -500,11 +500,11 @@ after (ragdoll_drive) */
 /* a body that died: its death animation playing until its ragdoll is due */
 struct ragdoll_pending
 {
-	long object_index;
+	int32_t object_index;
 	/* the tick it died on, and the tick its ragdoll became due (its wait for
 	room counts from then) */
-	unsigned long tick;
-	unsigned long due_tick;
+	uint32_t tick;
+	uint32_t due_tick;
 	/* why its ragdoll is due (_ragdoll_handoff_...); NONE: not yet */
 	short handoff;
 	/* the joints of its upper body (NONE: not found yet) */
@@ -520,7 +520,7 @@ struct ragdoll_pending
 	airborne death; blow: why it was thrown (_ragdoll_handoff_...) */
 	boolean flying, flew;
 	short blow;
-	unsigned long flight_tick;
+	uint32_t flight_tick;
 	/* how its root node moved the last tick kept (world units a tick) */
 	real_vector3d motion;
 	/* its head's node (NONE: none), and how far its trunk leaned from
@@ -532,8 +532,8 @@ struct ragdoll_pending
 
 struct ragdoll_damage_note
 {
-	long object_index;
-	unsigned long tick;
+	int32_t object_index;
+	uint32_t tick;
 	boolean explosion;
 	/* a melee blow (a punch, a rifle butt, a sword): the whole body thrown */
 	boolean melee;
@@ -550,7 +550,7 @@ struct ragdoll_mesh
 {
 	float *vertices;
 	int *triangles;
-	long vertex_count, vertex_most, triangle_count, triangle_most;
+	int32_t vertex_count, vertex_most, triangle_count, triangle_most;
 	/* (only counted: the arrays are sized by a count first) */
 	boolean counting;
 };
@@ -560,18 +560,18 @@ units/bipeds.c and physics/physics.c each keep one): what a vehicle's hit
 on a biped does (physics_compute_biped_vehicle_collision) */
 struct ragdoll_falling_damage
 {
-	long unused0[2];
+	int32_t unused0[2];
 	real falling_distance_lower_bound;
 	real falling_distance_upper_bound;
 	struct tag_reference falling_damage;
-	long terminal_velocity_unused[2];
+	int32_t terminal_velocity_unused[2];
 	real maximum_distance;
 	struct tag_reference maximum_distance_damage;
 	struct tag_reference vehicle_hit_environment_damage_effect;
 	struct tag_reference vehicle_killed_unit_damage_effect;
 	struct tag_reference vehicle_collision_damage;
 	struct tag_reference flaming_death_damage;
-	long unused7c[4];
+	int32_t unused7c[4];
 	real runtime_maximum_falling_velocity;
 	real runtime_minimum_damage_velocity;
 	real runtime_maximum_damage_velocity;
@@ -589,38 +589,38 @@ static struct ragdoll_damage_note ragdoll_notes[RAGDOLL_DAMAGE_NOTES];
 static short ragdoll_next_note;
 /* the ragdolls' own count of game ticks, of frames drawn, of ragdolls
 started, and of the game states the bodies were of (ragdolls_reset) */
-static unsigned long ragdoll_ticks;
-static unsigned long ragdoll_frames;
-static unsigned long ragdoll_sequence;
-static unsigned long ragdoll_generation = 1;
+static uint32_t ragdoll_ticks;
+static uint32_t ragdoll_frames;
+static uint32_t ragdoll_sequence;
+static uint32_t ragdoll_generation = 1;
 /* (the rig building's) the model's default pose */
 static real_matrix4x3 ragdoll_bind[RAGDOLL_MAXIMUM_NODES];
 /* (the rig building's) the pose a rig is made from when not the body's own
 now: the tick before's, of a ragdoll that takes over from a death animation */
 static real_matrix4x3 const *ragdoll_start_pose;
 /* (the tests' camera) the last body to die, or the tests' last target */
-static long ragdoll_last_death = NONE;
+static int32_t ragdoll_last_death = NONE;
 
 /* the Jolt world: the level of this map and structure, its panes, vehicles
 and machines' parts */
 static struct
 {
 	boolean built;
-	unsigned long generation;
+	uint32_t generation;
 	short structure;
 	int level_body;
-	long level_triangles, level_scenery;
+	int32_t level_triangles, level_scenery;
 	int panes[RAGDOLL_WORLD_PANES];
 	short pane_count;
 	struct
 	{
-		long object_index;
+		int32_t object_index;
 		int body;
 		boolean seen;
 	} vehicles[RAGDOLL_WORLD_VEHICLES];
 	struct
 	{
-		long object_index;
+		int32_t object_index;
 		short node;
 		int body;
 	} machine_parts[RAGDOLL_WORLD_MACHINE_PARTS];
@@ -630,7 +630,7 @@ static struct
 /* (the world that could not be made: its game state and structure) */
 static struct
 {
-	unsigned long generation;
+	uint32_t generation;
 	short structure;
 } ragdoll_world_failed;
 
@@ -638,26 +638,26 @@ static struct
 static struct
 {
 	short count;
-	long objects[RAGDOLL_SLOTS];
+	int32_t objects[RAGDOLL_SLOTS];
 	real_point3d centers[RAGDOLL_SLOTS];
 	real radii[RAGDOLL_SLOTS];
 } ragdoll_swapped;
 
 static struct
 {
-	unsigned long started, rejected, slept, woken, released[NUMBER_OF_RAGDOLL_RELEASE_REASONS];
-	unsigned long handoffs[NUMBER_OF_RAGDOLL_HANDOFFS];
-	unsigned long steps;
+	uint32_t started, rejected, slept, woken, released[NUMBER_OF_RAGDOLL_RELEASE_REASONS];
+	uint32_t handoffs[NUMBER_OF_RAGDOLL_HANDOFFS];
+	uint32_t steps;
 	short most_awake, most_kept;
 	/* the ticks with one awake, the time on them (the step and the rest),
 	the most a tick; the starts' time */
-	unsigned long busy_ticks;
+	uint32_t busy_ticks;
 	double busy_ms, most_ms, start_ms;
 	/* the death animations watched (a body a tick) and the time on them */
-	unsigned long watched;
+	uint32_t watched;
 	double watch_ms;
 	/* (the log's window) */
-	unsigned long window_ticks;
+	uint32_t window_ticks;
 	double window_ms, window_most_ms;
 } ragdoll_stats;
 
@@ -670,7 +670,7 @@ static boolean ragdolls_stopped;
 static boolean ragdolls_enabled(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean enabled;
 
 	if (read_at != config_changes())
@@ -687,7 +687,7 @@ static boolean ragdolls_enabled(
 static int ragdolls_debug(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static int level;
 
 	if (read_at != config_changes())
@@ -699,7 +699,7 @@ static int ragdolls_debug(
 }
 
 static char const *ragdoll_object_name(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 
@@ -1025,7 +1025,7 @@ each node that is not a finger, a gun, an eye or the like and lies at least
 2.5 cm from the joint above it (or is a joint by its name) */
 static boolean ragdoll_build(
 	struct ragdoll *ragdoll,
-	long object_index,
+	int32_t object_index,
 	struct object_datum *object)
 {
 	struct object_definition *definition = object_definition_get(object->definition_index);
@@ -1340,7 +1340,7 @@ static short ragdoll_node_points(
 	{
 		struct collision_node const *collision_node = TAG_BLOCK_GET_ELEMENT(&collision->nodes, index, struct collision_node);
 		struct collision_bsp const *bsp;
-		long vertex, step;
+		int32_t vertex, step;
 
 		if (!ragdoll_same_name(collision_node->name, name, sizeof(collision_node->name)) || collision_node->bsps.count <= 0)
 			continue;
@@ -1767,8 +1767,8 @@ static boolean ragdoll_rig_build(
 	ragdoll->widened = widened;
 	if (ragdolls_debug())
 	{
-		platform_log("ragdolls: %08lx (%s) rig: %d bodies, %.0f kg (%.2f m tall), %d limits widened to the dying pose",
-			(unsigned long)ragdoll->object_index, rig->source, (int)count, (double)total_mass, (double)height, (int)widened);
+		platform_log("ragdolls: %08x (%s) rig: %d bodies, %.0f kg (%.2f m tall), %d limits widened to the dying pose",
+			(uint32_t)ragdoll->object_index, rig->source, (int)count, (double)total_mass, (double)height, (int)widened);
 	}
 	return TRUE;
 }
@@ -1834,11 +1834,11 @@ static boolean ragdoll_rig_particles(
 
 /* ---------- the world (the level, its panes, vehicles and machines) */
 
-static boolean ragdoll_mesh_room(struct ragdoll_mesh *mesh, long vertices, long triangles)
+static boolean ragdoll_mesh_room(struct ragdoll_mesh *mesh, int32_t vertices, int32_t triangles)
 {
 	if (mesh->vertex_count + vertices > mesh->vertex_most)
 	{
-		long most = MAX(mesh->vertex_most * 2, mesh->vertex_count + vertices + 1024);
+		int32_t most = MAX(mesh->vertex_most * 2, mesh->vertex_count + vertices + 1024);
 		float *grown = realloc(mesh->vertices, sizeof(float) * 3 * most);
 
 		if (!grown)
@@ -1848,7 +1848,7 @@ static boolean ragdoll_mesh_room(struct ragdoll_mesh *mesh, long vertices, long 
 	}
 	if (mesh->triangle_count + triangles > mesh->triangle_most)
 	{
-		long most = MAX(mesh->triangle_most * 2, mesh->triangle_count + triangles + 1024);
+		int32_t most = MAX(mesh->triangle_most * 2, mesh->triangle_count + triangles + 1024);
 		int *grown = realloc(mesh->triangles, sizeof(int) * 3 * most);
 
 		if (!grown)
@@ -1866,15 +1866,15 @@ body of its own - NONE the rest, else only that pane's; -2 all */
 static void ragdoll_mesh_add_bsp(struct ragdoll_mesh *mesh, struct collision_bsp const *bsp,
 	real_matrix4x3 const *matrix, short pane)
 {
-	long surface_index;
+	int32_t surface_index;
 
 	for (surface_index = 0; surface_index < bsp->surfaces.count; surface_index++)
 	{
 		struct collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index,
 			struct collision_surface);
 		real_point3d corners[MAXIMUM_VERTICES_PER_COLLISION_SURFACE + 8];
-		long edge_index = surface->first_edge_index, count = 0, k, first;
-		long plane_index = surface->plane_designator < 0 ? ~surface->plane_designator : surface->plane_designator;
+		int32_t edge_index = surface->first_edge_index, count = 0, k, first;
+		int32_t plane_index = surface->plane_designator < 0 ? ~surface->plane_designator : surface->plane_designator;
 		real_vector3d normal, a, b, c;
 		boolean flip, two_sided = TEST_FLAG(surface->flags, 0);
 
@@ -1902,7 +1902,7 @@ static void ragdoll_mesh_add_bsp(struct ragdoll_mesh *mesh, struct collision_bsp
 			corners[count++] = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[right],
 				struct collision_vertex)->point;
 			edge_index = edge->edge_indices[right];
-		} while (edge_index != surface->first_edge_index && count < (long)NUMBEROF(corners));
+		} while (edge_index != surface->first_edge_index && count < (int32_t)NUMBEROF(corners));
 		if (count < 3)
 			continue;
 		normal = TAG_BLOCK_GET_ELEMENT(&bsp->bsp3d.planes, plane_index, real_plane3d)->n;
@@ -1924,7 +1924,7 @@ static void ragdoll_mesh_add_bsp(struct ragdoll_mesh *mesh, struct collision_bsp
 		}
 		if (!ragdoll_mesh_room(mesh, count, 2 * (count - 2)))
 		{
-			platform_log("ragdolls: no memory for the level's mesh past %ld triangles: the rest of it left out",
+			platform_log("ragdolls: no memory for the level's mesh past %d triangles: the rest of it left out",
 				mesh->triangle_count);
 			return;
 		}
@@ -1958,12 +1958,12 @@ static void ragdoll_mesh_add_bsp(struct ragdoll_mesh *mesh, struct collision_bsp
 
 /* the structure's collision and the fixed scenery's into mesh (counting:
 only counted); the scenery objects in it */
-static long ragdoll_level_gather(struct ragdoll_mesh *mesh)
+static int32_t ragdoll_level_gather(struct ragdoll_mesh *mesh)
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long scenery = 0;
+	int32_t scenery = 0;
 
 	if (structure && structure->collision_bsp.count > 0)
 		ragdoll_mesh_add_bsp(mesh, TAG_BLOCK_GET_ELEMENT(&structure->collision_bsp, 0, struct collision_bsp), NULL, NONE);
@@ -2011,11 +2011,11 @@ static void ragdoll_level_mesh(
 	more) */
 	mesh.vertex_most = count.vertex_count + MAXIMUM_VERTICES_PER_COLLISION_SURFACE + 8;
 	mesh.triangle_most = count.triangle_count + 2 * (MAXIMUM_VERTICES_PER_COLLISION_SURFACE + 8);
-	mesh.vertices = malloc(sizeof(float) * 3 * (unsigned long)mesh.vertex_most);
-	mesh.triangles = malloc(sizeof(int) * 3 * (unsigned long)mesh.triangle_most);
+	mesh.vertices = malloc(sizeof(float) * 3 * (uint32_t)mesh.vertex_most);
+	mesh.triangles = malloc(sizeof(int) * 3 * (uint32_t)mesh.triangle_most);
 	if (!mesh.vertices || !mesh.triangles)
 	{
-		platform_log("ragdolls: no memory for the level's mesh (%ld vertices, %ld triangles)", count.vertex_count,
+		platform_log("ragdolls: no memory for the level's mesh (%d vertices, %d triangles)", count.vertex_count,
 			count.triangle_count);
 		free(mesh.vertices);
 		free(mesh.triangles);
@@ -2063,7 +2063,7 @@ static void ragdoll_world_release(
 
 /* an object's collision model's vertices in its own frame (its nodes'
 matrices taken back into the object's), metres; how many */
-static int ragdoll_object_points(long object_index, float *points, int most)
+static int ragdoll_object_points(int32_t object_index, float *points, int most)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct object_definition const *definition;
@@ -2090,7 +2090,7 @@ static int ragdoll_object_points(long object_index, float *points, int most)
 		for (bsp_index = 0; bsp_index < node->bsps.count; bsp_index++)
 		{
 			struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&node->bsps, bsp_index, struct collision_bsp);
-			long vertex_index, step = MAX(1, bsp->vertices.count / MAX(1, most / 2));
+			int32_t vertex_index, step = MAX(1, bsp->vertices.count / MAX(1, most / 2));
 
 			for (vertex_index = 0; vertex_index < bsp->vertices.count && count < most; vertex_index += step)
 			{
@@ -2281,7 +2281,7 @@ static boolean ragdoll_world_ready(
 		struct physics_jolt_stats stats;
 
 		physics_jolt_get_stats(&stats);
-		platform_log("ragdolls: the level's world: %ld triangles (structure %d and %ld scenery), %d panes, %d bodies, "
+		platform_log("ragdolls: the level's world: %d triangles (structure %d and %d scenery), %d panes, %d bodies, "
 			"made in %.1f ms, %.2f MB", ragdoll_world.level_triangles, (int)ragdoll_world.structure,
 			ragdoll_world.level_scenery, (int)ragdoll_world.pane_count, stats.bodies, ragdoll_ms_since(started),
 			(double)stats.bytes_now / 1048576.0);
@@ -2311,7 +2311,7 @@ static void ragdoll_world_update(
 /* ---------- impulses */
 
 static struct ragdoll_damage_note const *ragdoll_note_find(
-	long object_index)
+	int32_t object_index)
 {
 	struct ragdoll_damage_note const *found = NULL;
 	short index;
@@ -2638,13 +2638,13 @@ static void ragdoll_release(
 	short reason)
 {
 	struct ragdoll *ragdoll = &ragdolls[slot];
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(ragdoll->object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(ragdoll->object_index);
 
 	if (ragdoll->state == _ragdoll_free)
 		return;
 	if (ragdolls_debug())
 	{
-		platform_log("ragdolls: %08lx (%s) let go: %s (%ld ticks, %s)", (unsigned long)ragdoll->object_index,
+		platform_log("ragdolls: %08x (%s) let go: %s (%d ticks, %s)", (uint32_t)ragdoll->object_index,
 			reason == _ragdoll_released_map ? "-" : ragdoll_object_name(ragdoll->object_index),
 			ragdoll_release_names[reason], ragdoll->age, ragdoll->state == _ragdoll_awake ? "awake" : "asleep");
 	}
@@ -2666,16 +2666,16 @@ static void ragdoll_sleep(
 		physics_jolt_rig_set_active(ragdoll->jolt, FALSE);
 	if (ragdolls_debug())
 	{
-		platform_log("ragdolls: %08lx (%s) asleep: %s (%ld ticks) at %.3f %.3f %.3f", (unsigned long)ragdoll->object_index,
+		platform_log("ragdolls: %08x (%s) asleep: %s (%d ticks) at %.3f %.3f %.3f", (uint32_t)ragdoll->object_index,
 			ragdoll_object_name(ragdoll->object_index), why, ragdoll->age, (double)ragdoll->center.x,
 			(double)ragdoll->center.y, (double)ragdoll->center.z);
 	}
 }
 
 static struct ragdoll *ragdoll_of_object(
-	long object_index)
+	int32_t object_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	short slot;
 
 	if (object_index == NONE || !VALID_INDEX(absolute_index, MAXIMUM_OBJECTS_PER_MAP))
@@ -2726,13 +2726,13 @@ static short ragdoll_slot_new(
 /* the body is a local player's own unit (its dead camera follows where the
 game has it) */
 static boolean ragdoll_local_player_body(
-	long object_index)
+	int32_t object_index)
 {
 	short local_player_index;
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 
 		/* (player_died has it as its dead unit) */
@@ -2784,12 +2784,12 @@ from its pose the tick before, each part moving and turning as the
 animation moved it, so that this tick's step lands it on the pose the game
 has now */
 static boolean ragdoll_start(
-	long object_index,
+	int32_t object_index,
 	struct object_datum *object,
 	struct ragdoll_pending const *from)
 {
 	struct ragdoll_damage_note const *note = ragdoll_note_find(object_index);
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	real_matrix4x3 const *live = (real_matrix4x3 const *)object_header_block_get(object_index,
 		&object->object.node_matrices);
 	short node_count = (short)(object->object.node_matrices.size / (short)sizeof(real_matrix4x3));
@@ -2893,7 +2893,7 @@ static boolean ragdoll_start(
 		ragdoll->jolt = NONE;
 		ragdoll_stats.rejected++;
 		if (ragdolls_debug())
-			platform_log("ragdolls: %08lx (%s) no ragdoll: no body to make one of", (unsigned long)object_index,
+			platform_log("ragdolls: %08x (%s) no ragdoll: no body to make one of", (uint32_t)object_index,
 				ragdoll_object_name(object_index));
 		return FALSE;
 	}
@@ -2910,8 +2910,8 @@ static boolean ragdoll_start(
 	ragdoll_stats.start_ms += ragdoll_ms_since(started);
 	if (ragdolls_debug())
 	{
-		platform_log("ragdolls: %08lx (%s) started in slot %d: %d bodies; %s %.3f wu/tick; %s%s",
-			(unsigned long)object_index, ragdoll_object_name(object_index), (int)slot, (int)ragdoll->particle_count,
+		platform_log("ragdolls: %08x (%s) started in slot %d: %d bodies; %s %.3f wu/tick; %s%s",
+			(uint32_t)object_index, ragdoll_object_name(object_index), (int)slot, (int)ragdoll->particle_count,
 			note ? (note->vehicle ? "a vehicle's hit" : note->explosion ? "an explosion" : note->melee ? "a melee blow" :
 			"a blow") : "no blow", note ? (double)note->speed : 0.0, !animated ? "from its pose now" :
 			same_animation ? "from its death animation's last tick, moving as it moved" :
@@ -3291,8 +3291,8 @@ static void ragdoll_watch(
 			pending->impact_count = NONE;
 			if (ragdolls_debug())
 			{
-				platform_log("ragdolls: %08lx (%s) thrown (%s, rising %.1f m/s): flying, its airborne death playing",
-					(unsigned long)pending->object_index, ragdoll_object_name(pending->object_index),
+				platform_log("ragdolls: %08x (%s) thrown (%s, rising %.1f m/s): flying, its airborne death playing",
+					(uint32_t)pending->object_index, ragdoll_object_name(pending->object_index),
 					ragdoll_handoff_names[pending->blow], (double)(object->object.translational_velocity.k *
 					RAGDOLL_JOLT_METRES * TICKS_PER_SECOND));
 			}
@@ -3315,7 +3315,7 @@ static void ragdoll_watch(
 	}
 	else if (pending->have_previous)
 	{
-		short key = animation->private_key_frame_index; HALO2(short h3_due = __extension__ ({ short h3_objphys_ragdoll_due(long, char const *); /* (a Halo 3 Spartan's bullet death: its ragdoll due that many updates after the death by the side hit, as measured - h3_objphys.c; NONE: the rules below) */ h3_objphys_ragdoll_due(pending->object_index, animation->name); }); if (h3_due != NONE) { if (ragdoll_ticks - pending->tick >= (unsigned long)h3_due) handoff = _ragdoll_handoff_time; else if (ragdoll_meets_level(pending, object, live, node_count)) handoff = _ragdoll_handoff_impact; /* (a fall into a wall still hands over at once) */ } else)
+		short key = animation->private_key_frame_index; HALO2(short h3_due = __extension__ ({ short h3_objphys_ragdoll_due(int32_t, char const *); /* (a Halo 3 Spartan's bullet death: its ragdoll due that many updates after the death by the side hit, as measured - h3_objphys.c; NONE: the rules below) */ h3_objphys_ragdoll_due(pending->object_index, animation->name); }); if (h3_due != NONE) { if (ragdoll_ticks - pending->tick >= (uint32_t)h3_due) handoff = _ragdoll_handoff_time; else if (ragdoll_meets_level(pending, object, live, node_count)) handoff = _ragdoll_handoff_impact; /* (a fall into a wall still hands over at once) */ } else)
 
 		if (frame >= animation->frame_count - 1)
 			handoff = _ragdoll_handoff_animation_over;
@@ -3341,8 +3341,8 @@ static void ragdoll_watch(
 	ragdoll_stats.handoffs[handoff]++;
 	if (ragdolls_debug())
 	{
-		platform_log("ragdolls: %08lx (%s) due %lu ticks after its death: %s (%s, frame %d of %d, key frame %d; "
-			"moving %.1f m/s)", (unsigned long)pending->object_index, ragdoll_object_name(pending->object_index),
+		platform_log("ragdolls: %08x (%s) due %u ticks after its death: %s (%s, frame %d of %d, key frame %d; "
+			"moving %.1f m/s)", (uint32_t)pending->object_index, ragdoll_object_name(pending->object_index),
 			ragdoll_ticks - pending->tick, ragdoll_handoff_names[handoff],
 			animation ? animation->name : "no death animation", (int)frame, animation ? (int)animation->frame_count : 0,
 			animation ? (int)animation->private_key_frame_index : 0,
@@ -3423,7 +3423,7 @@ void ragdolls_new_map(
 }
 
 void ragdolls_unit_died(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *object;
 
@@ -3463,7 +3463,7 @@ void ragdolls_unit_died(
 }
 
 void ragdolls_note_damage(
-	long object_index,
+	int32_t object_index,
 	struct damage_data const *damage)
 {
 	struct object_datum *object;
@@ -3541,7 +3541,7 @@ void ragdolls_note_damage(
 			ragdoll->woken = ++ragdoll_sequence;
 			ragdoll_stats.woken++;
 			if (ragdolls_debug())
-				platform_log("ragdolls: %08lx (%s) woken by a blow", (unsigned long)object_index,
+				platform_log("ragdolls: %08x (%s) woken by a blow", (uint32_t)object_index,
 					ragdoll_object_name(object_index));
 		}
 		ragdoll_apply_note(ragdoll, note, FALSE);
@@ -3640,7 +3640,7 @@ void ragdolls_tick(
 			{
 				unsigned int watching = ragdoll_now();
 
-				ragdoll_watch(pending, object); HALO2({ boolean h3_objphys_no_ragdoll(long); /* (Halo 3's multiplayer Elite killed by a round lies as his death leaves him: h3_objphys.c) */ if (h3_objphys_no_ragdoll(pending->object_index)) pending->handoff = NONE; })
+				ragdoll_watch(pending, object); HALO2({ boolean h3_objphys_no_ragdoll(int32_t); /* (Halo 3's multiplayer Elite killed by a round lies as his death leaves him: h3_objphys.c) */ if (h3_objphys_no_ragdoll(pending->object_index)) pending->handoff = NONE; })
 				ragdoll_stats.watched++;
 				ragdoll_stats.watch_ms += ragdoll_ms_since(watching);
 			}
@@ -3757,7 +3757,7 @@ void ragdolls_tick(
 				ragdoll_stats.woken++;
 				woken_awake++;
 				if (ragdolls_debug())
-					platform_log("ragdolls: %08lx woken by something moving", (unsigned long)ragdoll->object_index);
+					platform_log("ragdolls: %08x woken by something moving", (uint32_t)ragdoll->object_index);
 			}
 		}
 		if (ragdoll->state != _ragdoll_awake)
@@ -3792,7 +3792,7 @@ void ragdolls_tick(
 	/* (debug.ragdolls: the cost, every ten seconds while any is kept) */
 	if (ragdolls_debug() && ragdoll_ticks % (10 * TICKS_PER_SECOND) == 0 && (kept || ragdoll_stats.window_ticks))
 	{
-		platform_log("ragdolls: %d kept, %d awake; %lu ticks busy in 10 s, %.3f ms a tick on them, at most %.3f", (int)kept,
+		platform_log("ragdolls: %d kept, %d awake; %u ticks busy in 10 s, %.3f ms a tick on them, at most %.3f", (int)kept,
 			(int)awake, ragdoll_stats.window_ticks, ragdoll_stats.window_ticks ?
 			ragdoll_stats.window_ms / ragdoll_stats.window_ticks : 0.0, ragdoll_stats.window_most_ms);
 		ragdoll_stats.window_ticks = 0;
@@ -3803,7 +3803,7 @@ void ragdolls_tick(
 /* ---------- public code: the render's side */
 
 boolean ragdolls_pose(
-	long object_index,
+	int32_t object_index,
 	real_matrix4x3 *matrices,
 	short node_count)
 {
@@ -3816,7 +3816,7 @@ boolean ragdolls_pose(
 }
 
 real_matrix4x3 *ragdolls_drawn_pose(
-	long object_index)
+	int32_t object_index)
 {
 	struct ragdoll *ragdoll = ragdoll_of_object(object_index);
 
@@ -3873,10 +3873,10 @@ void ragdolls_frame_end(
 }
 
 short ragdolls_find_rendered(
-	long *result,
+	int32_t *result,
 	short maximum,
-	boolean (*unmarked)(long object_index),
-	boolean (*mark)(long object_index))
+	boolean (*unmarked)(int32_t object_index),
+	boolean (*mark)(int32_t object_index))
 {
 	short slot, found = 0;
 
@@ -3914,16 +3914,16 @@ short ragdolls_find_rendered(
 whose tag's name holds filter ("" any; "players": other players' units, else
 none of them): at most count, nearest first */
 static short ragdoll_test_targets(
-	long *targets,
+	int32_t *targets,
 	short count,
 	real range,
 	char const *filter,
-	long *player_index_reference)
+	int32_t *player_index_reference)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 	struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
-	long candidates[64];
+	int32_t candidates[64];
 	real distances[64];
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -3971,12 +3971,12 @@ static short ragdoll_test_targets(
 
 /* a damage effect: one whose name holds the words, else the first that is
 what is wanted (a melee blow, a bullet, an explosion) */
-static long ragdoll_test_effect(
+static int32_t ragdoll_test_effect(
 	char const *kind,
 	char const *words)
 {
 	struct tag_iterator tags;
-	long tag_index, effect = NONE;
+	int32_t tag_index, effect = NONE;
 
 	tag_iterator_new(&tags, DAMAGE_EFFECT_DEFINITION_TAG);
 	while ((tag_index = tag_iterator_next(&tags)) != NONE)
@@ -4003,7 +4003,7 @@ static void ragdoll_test_stats(
 {
 	struct physics_jolt_stats jolt;
 	short slot, kept = 0, awake = 0;
-	unsigned long released = 0;
+	uint32_t released = 0;
 
 	for (slot = 0; slot < RAGDOLL_SLOTS; slot++)
 	{
@@ -4015,9 +4015,9 @@ static void ragdoll_test_stats(
 	for (slot = 0; slot < NUMBER_OF_RAGDOLL_RELEASE_REASONS; slot++)
 		released += ragdoll_stats.released[slot];
 	physics_jolt_get_stats(&jolt);
-	platform_log("ragdolls stats: %d kept, %d awake (most %d kept, %d awake); %lu started, %lu not made, %lu asleep, "
-		"%lu woken, %lu let go (%lu replaced, %lu game state replaced, %lu gone, %lu alive, %lu setting); %lu busy "
-		"ticks, %.3f ms a tick on them, at most %.3f; %lu steps, %.3f ms a start; Jolt: %d bodies, %d awake, %u steps "
+	platform_log("ragdolls stats: %d kept, %d awake (most %d kept, %d awake); %u started, %u not made, %u asleep, "
+		"%u woken, %u let go (%u replaced, %u game state replaced, %u gone, %u alive, %u setting); %u busy "
+		"ticks, %.3f ms a tick on them, at most %.3f; %u steps, %.3f ms a start; Jolt: %d bodies, %d awake, %u steps "
 		"in all, %.3f ms a step, %.2f MB (at most %.2f)", (int)kept, (int)awake, (int)ragdoll_stats.most_kept,
 		(int)ragdoll_stats.most_awake, ragdoll_stats.started, ragdoll_stats.rejected, ragdoll_stats.slept,
 		ragdoll_stats.woken, released, ragdoll_stats.released[_ragdoll_released_replaced],
@@ -4027,9 +4027,9 @@ static void ragdoll_test_stats(
 		ragdoll_stats.most_ms, ragdoll_stats.steps, ragdoll_stats.started ? ragdoll_stats.start_ms / ragdoll_stats.started : 0.0,
 		jolt.bodies, jolt.active_bodies, jolt.steps, jolt.steps ? (double)jolt.step_ms_total / jolt.steps : 0.0,
 		(double)jolt.bytes_now / 1048576.0, (double)jolt.bytes_peak / 1048576.0);
-	platform_log("ragdolls stats: death animations watched %lu ticks, %.4f ms a tick; due: %lu explosion, %lu melee, "
-		"%lu vehicle, %lu big blow, %lu in the air, %lu seat, %lu no animation, %lu no airborne death, "
-		"%lu animation over, %lu key frame, %lu falling, %lu meeting the level, %lu landed, %lu partway",
+	platform_log("ragdolls stats: death animations watched %u ticks, %.4f ms a tick; due: %u explosion, %u melee, "
+		"%u vehicle, %u big blow, %u in the air, %u seat, %u no animation, %u no airborne death, "
+		"%u animation over, %u key frame, %u falling, %u meeting the level, %u landed, %u partway",
 		ragdoll_stats.watched,
 		ragdoll_stats.watched ? ragdoll_stats.watch_ms / ragdoll_stats.watched : 0.0,
 		ragdoll_stats.handoffs[_ragdoll_handoff_explosion], ragdoll_stats.handoffs[_ragdoll_handoff_melee],
@@ -4045,7 +4045,7 @@ static void ragdoll_test_stats(
 /* (the tests) the target's head: the hit geometry's node (NONE: none) and
 its model node's place in origin */
 static short ragdoll_test_head(
-	long object_index,
+	int32_t object_index,
 	struct object_datum *object,
 	real_point3d *origin)
 {
@@ -4079,13 +4079,13 @@ static short ragdoll_test_head(
 into the target from the way it faces, 1.6 world units off, at 23 m/s: the
 game's own hit (physics_compute_biped_vehicle_collision) */
 static void ragdoll_test_ram(
-	long target_index,
+	int32_t target_index,
 	char const *words)
 {
 	struct object_datum *target = object_try_and_get(target_index);
 	struct object_placement_data data;
 	struct tag_iterator tags;
-	long tag_index, vehicle = NONE, made;
+	int32_t tag_index, vehicle = NONE, made;
 	real_vector3d toward;
 
 	tag_iterator_new(&tags, VEHICLE_DEFINITION_TAG);
@@ -4118,8 +4118,8 @@ static void ragdoll_test_ram(
 	data.translational_velocity.j = -toward.j * (23.f / 3.048f / TICKS_PER_SECOND);
 	data.translational_velocity.k = 0.f;
 	made = object_new(&data);
-	platform_log("ragdolls test: %s driven at %08lx (%s): %08lx", tag_get_name(vehicle), (unsigned long)target_index,
-		ragdoll_object_name(target_index), (unsigned long)made);
+	platform_log("ragdolls test: %s driven at %08x (%s): %08x", tag_get_name(vehicle), (uint32_t)target_index,
+		ragdoll_object_name(target_index), (uint32_t)made);
 }
 
 /* (the tests) count characters of the player's own kind stood in a row, 3 m apart,
@@ -4128,7 +4128,7 @@ static void ragdoll_test_spawn(
 	short count,
 	real distance)
 {
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 	struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 	real_vector3d forward, side;
@@ -4146,7 +4146,7 @@ static void ragdoll_test_spawn(
 	for (index = 0; index < PIN(count, 1, 8); index++)
 	{
 		struct object_placement_data data;
-		long made;
+		int32_t made;
 
 		object_placement_data_new(&data, unit->definition_index, NONE);
 		data.position = unit->object.position;
@@ -4158,7 +4158,7 @@ static void ragdoll_test_spawn(
 		data.forward.k = 0.f;
 		data.up = *global_up3d;
 		made = object_new(&data);
-		platform_log("ragdolls test: %s stood up: %08lx", ragdoll_object_name(player->unit_index), (unsigned long)made);
+		platform_log("ragdolls test: %s stood up: %08x", ragdoll_object_name(player->unit_index), (uint32_t)made);
 	}
 }
 
@@ -4170,13 +4170,13 @@ static void ragdoll_test_hit(
 	real range,
 	char const *filter)
 {
-	long targets[RAGDOLL_SLOTS * 2];
-	long player_index;
+	int32_t targets[RAGDOLL_SLOTS * 2];
+	int32_t player_index;
 	short found = ragdoll_test_targets(targets, (short)PIN(count, 0, (int)NUMBEROF(targets)), range, filter,
 		&player_index);
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 	struct object_datum *attacker = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
-	long effect = NONE;
+	int32_t effect = NONE;
 	short index, head;
 
 	if (!strcmp(word, "punch"))
@@ -4200,7 +4200,7 @@ static void ragdoll_test_hit(
 		}
 		if (effect == NONE)
 		{
-			platform_log("ragdolls test: %08lx (%s) killed", (unsigned long)targets[index], ragdoll_object_name(targets[index]));
+			platform_log("ragdolls test: %08x (%s) killed", (uint32_t)targets[index], ragdoll_object_name(targets[index]));
 			damage_kill_object_for_player(targets[index], player_index);
 			continue;
 		}
@@ -4221,7 +4221,7 @@ static void ragdoll_test_hit(
 			damage.origin.z += 0.05f;
 			damage.epicenter = damage.origin;
 			scenario_location_from_point(&damage.location, &damage.origin);
-			platform_log("ragdolls test: %s beside %08lx (%s)", tag_get_name(effect), (unsigned long)targets[index],
+			platform_log("ragdolls test: %s beside %08x (%s)", tag_get_name(effect), (uint32_t)targets[index],
 				ragdoll_object_name(targets[index]));
 			area_of_effect_cause_damage(&damage, NONE);
 			continue;
@@ -4248,8 +4248,8 @@ static void ragdoll_test_hit(
 		ragdoll_normalize(&damage.direction);
 		scenario_location_from_point(&damage.location, &damage.origin);
 		damage.multiplier = 100.f;
-		platform_log("ragdolls test: %s %s %08lx (%s)%s", tag_get_name(effect), !strcmp(word, "punch") ? "punches" : "shoots",
-			(unsigned long)targets[index], ragdoll_object_name(targets[index]), head != NONE ? " in the head" :
+		platform_log("ragdolls test: %s %s %08x (%s)%s", tag_get_name(effect), !strcmp(word, "punch") ? "punches" : "shoots",
+			(uint32_t)targets[index], ragdoll_object_name(targets[index]), head != NONE ? " in the head" :
 			!strcmp(word, "backshot") ? " from behind" : "");
 		object_cause_damage(&damage, targets[index], head, NONE, NONE, NULL);
 	}
@@ -4268,7 +4268,7 @@ static void ragdoll_test_camera(
 	struct object_datum *object = NULL;
 	real facing, up;
 	real_point3d position, center;
-	long shown = NONE;
+	int32_t shown = NONE;
 	real_vector3d forward;
 	short slot;
 
@@ -4304,7 +4304,7 @@ static void ragdoll_test_camera(
 	ragdoll_between(&position, &center, &forward);
 	ragdoll_normalize(&forward);
 	director_set_flying_camera(local_player_get_next(NONE), &position, &forward);
-	platform_log("ragdolls cam: %08lx (%s) from %.2f %.2f %.2f", (unsigned long)shown,
+	platform_log("ragdolls cam: %08x (%s) from %.2f %.2f %.2f", (uint32_t)shown,
 		ragdoll_object_name(shown), (double)position.x, (double)position.y, (double)position.z);
 }
 
@@ -4373,7 +4373,7 @@ boolean ragdolls_command(
 /* (Halo 2 mode: ragdolls_props.c's answers for h2_object_sleep.c and
 h2_render_nodes.c) the object's ragdoll: 0 none, 1 asleep, 2 awake */
 int ragdolls_h2_object_state(
-	long object_index)
+	int32_t object_index)
 {
 	struct ragdoll const *ragdoll = ragdoll_of_object(object_index);
 

@@ -55,9 +55,9 @@ static struct tif_lzw_data data_002dad38 = {
 #include <assert.h>
 #include "prototypes.h"
 
-extern void *debug_malloc(unsigned int, int, const char *, long);
-extern void debug_free(void *, const char *, long);
-extern void *csmemset(void *, long, unsigned long);
+extern void *debug_malloc(unsigned int, int, const char *, int32_t);
+extern void debug_free(void *, const char *, int32_t);
+extern void *csmemset(void *, int32_t, uint32_t);
 
 #define MAXCODE(n)	((1 << (n)) - 1)
 /*
@@ -115,12 +115,12 @@ struct decode {
  * Encoding-specific state.
  */
 struct encode {
-	long	checkpoint;		/* point at which to clear table */
+	int32_t	checkpoint;		/* point at which to clear table */
 #define CHECK_GAP	10000		/* enc_ratio check interval */
-	long	ratio;			/* current compression ratio */
-	long	incount;		/* (input) data bytes encoded */
-	long	outcount;		/* encoded (output) bytes */
-	long	htab[HSIZE];		/* hash table */
+	int32_t	ratio;			/* current compression ratio */
+	int32_t	incount;		/* (input) data bytes encoded */
+	int32_t	outcount;		/* encoded (output) bytes */
+	int32_t	htab[HSIZE];		/* hash table */
 	short	codetab[HSIZE];		/* code table */
 };
 
@@ -144,8 +144,8 @@ typedef	struct {
 	u_short	lzw_rowsize;		/* XXX maybe should be a long? */
 	predictorFunc lzw_hordiff;
 	int	lzw_maxcode;		/* maximum code for lzw_nbits */
-	long	lzw_bitoff;		/* bit offset into data */
-	long	lzw_bitsize;		/* size of strip in bits */
+	int32_t	lzw_bitoff;		/* bit offset into data */
+	int32_t	lzw_bitsize;		/* size of strip in bits */
 	int	lzw_free_ent;		/* next free entry in hash table */
 	union {
 		struct	decode dec;
@@ -526,7 +526,7 @@ GetNextCode(tif)
 {
 	register LZWState *sp = (LZWState *)tif->tif_data;
 	register int code, bits;
-	register long r_off;
+	register int32_t r_off;
 	register u_char *bp;
 
 	/*
@@ -679,7 +679,7 @@ LZWEncode(tif, bp, cc, s)
 	u_int s;
 {
 	register LZWState *sp;
-	register long fcode;
+	register int32_t fcode;
 	register int h, c, ent, disp;
 
 	if ((sp = (LZWState *)tif->tif_data) == NULL)
@@ -691,7 +691,7 @@ LZWEncode(tif, bp, cc, s)
 	}
 	while (cc > 0) {
 		c = *bp++; cc--; sp->enc_incount++;
-		fcode = ((long)c << BITS_MAX) + ent;
+		fcode = ((int32_t)c << BITS_MAX) + ent;
 		h = (c << HSHIFT) ^ ent;	/* xor hashing */
 		if (sp->enc_htab[h] == fcode) {
 			ent = sp->enc_codetab[h];
@@ -800,7 +800,7 @@ PutNextCode(tif, c)
 	int c;
 {
 	register LZWState *sp = (LZWState *)tif->tif_data;
-	register long r_off;
+	register int32_t r_off;
 	register int bits, code = c;
 	register char *bp;
 
@@ -874,7 +874,7 @@ cl_block(tif)
 	TIFF *tif;
 {
 	register LZWState *sp = (LZWState *)tif->tif_data;
-	register long rat;
+	register int32_t rat;
 
 	sp->enc_checkpoint = sp->enc_incount + CHECK_GAP;
 	if (sp->enc_incount > 0x007fffff) {	/* shift will overflow */
@@ -897,8 +897,8 @@ static void
 cl_hash(sp)
 	LZWState *sp;
 {
-	register long *htab_p = sp->enc_htab+HSIZE;
-	register long i, m1 = -1;
+	register int32_t *htab_p = sp->enc_htab+HSIZE;
+	register int32_t i, m1 = -1;
 
 	i = HSIZE - 16;
  	do {

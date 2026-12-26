@@ -75,10 +75,10 @@ struct h2_snd
 	short range_count;
 	/* (block 2's; NONE when the tag has none) */
 	short scale_index;
-	long maximum_play_ms;
+	int32_t maximum_play_ms;
 	/* the rate it was made at, Hz: its codec's, or MCC's platform codec's
 	sample rate (48 kHz for its Opus); 0 not known */
-	long source_rate;
+	int32_t source_rate;
 };
 
 /* a scale parameters record (block 2): what a sound's scale (0 to 1: an
@@ -126,8 +126,8 @@ struct h2_snd_range
 /* a permutation, for the language asked */
 struct h2_snd_permutation
 {
-	unsigned long name;
-	unsigned long decoded_bytes;
+	uint32_t name;
+	uint32_t decoded_bytes;
 	/* (the Xbox's: its gain in dB, added to the sound's; 0 for MCC's) */
 	float gain_db;
 	short first_chunk;
@@ -139,10 +139,10 @@ struct h2_snd_chunk
 	/* (the Xbox's: the file the chunk is in - 0 the map, 1 mainmenu.map, 2
 	shared.map, 3 single_player_shared.map; NONE for MCC's, in a dat) */
 	short file;
-	unsigned long offset;
-	unsigned long bytes;
-	unsigned long flags;
-	unsigned long decoded_bytes;
+	uint32_t offset;
+	uint32_t bytes;
+	uint32_t flags;
+	uint32_t decoded_bytes;
 };
 
 /* ---------- prototypes/H2_GESTALT.C */
@@ -158,7 +158,7 @@ void h2_gestalt_close(
 port knows; whether it is an Opus one */
 int h2_gestalt_codec_channels(
 	int codec);
-long h2_gestalt_codec_rate(
+int32_t h2_gestalt_codec_rate(
 	int codec);
 boolean h2_gestalt_codec_is_opus(
 	int codec);
@@ -166,32 +166,32 @@ boolean h2_gestalt_codec_is_opus(
 /* the sound tag at `address` of the map's tag data */
 boolean h2_gestalt_sound(
 	struct h2_gestalt const *gestalt,
-	unsigned long address,
+	uint32_t address,
 	struct h2_snd *sound);
 boolean h2_gestalt_playback(
 	struct h2_gestalt const *gestalt,
-	long index,
+	int32_t index,
 	struct h2_snd_playback *playback);
 boolean h2_gestalt_scale(
 	struct h2_gestalt const *gestalt,
-	long index,
+	int32_t index,
 	struct h2_snd_scale *scale);
 boolean h2_gestalt_range(
 	struct h2_gestalt const *gestalt,
-	long index,
+	int32_t index,
 	struct h2_snd_range *range);
 boolean h2_gestalt_permutation(
 	struct h2_gestalt const *gestalt,
-	long index,
-	long language,
+	int32_t index,
+	int32_t language,
 	struct h2_snd_permutation *permutation);
 /* whether the gestalt is an Xbox map's (its chunks in the maps) */
 boolean h2_gestalt_is_xbox(
 	struct h2_gestalt const *gestalt);
 boolean h2_gestalt_chunk(
 	struct h2_gestalt const *gestalt,
-	long language,
-	long index,
+	int32_t language,
+	int32_t index,
 	struct h2_snd_chunk *chunk);
 
 #endif

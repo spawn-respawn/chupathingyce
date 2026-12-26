@@ -116,7 +116,7 @@ static void overrides_read(void)
 {
 	char const *setting = getenv("HALO_H2_SUBSYSTEMS");
 	char word[64];
-	long i;
+	int32_t i;
 
 	overrides.read = TRUE;
 	overrides.forced_all = -1;
@@ -183,9 +183,9 @@ struct h2_map_layout const *h2_map_source_layout(
 	return &source_layouts[h2_map_source_kind(cache)];
 }
 
-unsigned long h2_map_source_animation_field(
+uint32_t h2_map_source_animation_field(
 	struct h2_cache const *cache,
-	unsigned long mcc_offset)
+	uint32_t mcc_offset)
 {
 	/* (the Xbox's entry: MCC's to 0x1F; MCC's loop frame 0x20, 0x22 and next
 	variant 0x24 at 0x2E, 0x30 and 0x32 - between them its data's resource
@@ -238,7 +238,7 @@ void h2_map_source_log(
 {
 	enum h2_map_source_kind kind = h2_map_source_kind(cache);
 	char on[512], off[512];
-	long i;
+	int32_t i;
 
 	if (overrides.logged[kind])
 		return;
@@ -272,7 +272,7 @@ static void source_write_float(unsigned char *p, float f)
 }
 
 /* a buffer's format the Xbox's alone: its MCC format and stride (0 none) */
-static unsigned char xbox_format_made(unsigned char type, unsigned long stride, unsigned long *made_stride)
+static unsigned char xbox_format_made(unsigned char type, uint32_t stride, uint32_t *made_stride)
 {
 	if ((type == 0x02 && stride == 6) || (type == 0x04 && stride == 8))
 		return *made_stride = 16, 0x02;
@@ -288,18 +288,18 @@ static unsigned char xbox_format_made(unsigned char type, unsigned long stride, 
 /* a packed unit vector's component (bits wide, its top bit the sign: the
 rest over the mask, less 1 when the sign is set - the Xbox's packed normals,
 as this engine packs its own) */
-static float packed_component(unsigned long raw, int bits)
+static float packed_component(uint32_t raw, int bits)
 {
-	unsigned long sign = 1UL << (bits - 1), mask = sign - 1;
+	uint32_t sign = 1UL << (bits - 1), mask = sign - 1;
 	float f = (float)(raw & mask) / (float)mask;
 
 	return (raw & sign) ? f - 1.0f : f;
 }
 
-static void xbox_buffer_convert(unsigned char type, unsigned long stride, unsigned char const *in, unsigned long n,
+static void xbox_buffer_convert(unsigned char type, uint32_t stride, unsigned char const *in, uint32_t n,
 	unsigned char *out)
 {
-	unsigned long v;
+	uint32_t v;
 
 	if (type == 0x02 || type == 0x04)
 	{
@@ -321,7 +321,7 @@ static void xbox_buffer_convert(unsigned char type, unsigned long stride, unsign
 		/* (a skinned one's: 2 nodes and 2 weights after 2 bytes, 3 and 3
 		right after it, or 4 and 4 after 2) */
 		int nodes = type == 0x06 ? 2 : type == 0x08 ? 3 : 4;
-		unsigned long node_at = type == 0x08 ? 6 : 8;
+		uint32_t node_at = type == 0x08 ? 6 : 8;
 
 		memset(out, 0, n * 20);
 		for (v = 0; v < n; v++)
@@ -344,8 +344,8 @@ static void xbox_buffer_convert(unsigned char type, unsigned long stride, unsign
 		floats each) */
 		for (v = 0; v < 3 * n; v++)
 		{
-			unsigned long raw = (unsigned long)in[4 * v] | ((unsigned long)in[4 * v + 1] << 8) |
-				((unsigned long)in[4 * v + 2] << 16) | ((unsigned long)in[4 * v + 3] << 24);
+			uint32_t raw = (uint32_t)in[4 * v] | ((uint32_t)in[4 * v + 1] << 8) |
+				((uint32_t)in[4 * v + 2] << 16) | ((uint32_t)in[4 * v + 3] << 24);
 
 			source_write_float(out + 12 * v, packed_component(raw & 0x7FF, 11));
 			source_write_float(out + 12 * v + 4, packed_component((raw >> 11) & 0x7FF, 11));
@@ -365,19 +365,19 @@ static void xbox_buffer_convert(unsigned char type, unsigned long stride, unsign
 unsigned char *h2_map_source_section_vertices(
 	struct h2_cache const *cache,
 	unsigned char const *raw,
-	unsigned long size,
+	uint32_t size,
 	unsigned char const *descriptors,
-	long count,
+	int32_t count,
 	unsigned char const **buffers,
-	unsigned long *sizes,
-	void *(*alloc)(unsigned long size))
+	uint32_t *sizes,
+	void *(*alloc)(uint32_t size))
 {
-	unsigned long extra = 0, at, made_stride;
+	uint32_t extra = 0, at, made_stride;
 	unsigned char *made;
-	long k;
+	int32_t k;
 
 	if (h2_map_source_kind(cache) != _h2_map_source_xbox || !raw || !descriptors ||
-		descriptors < raw || (unsigned long)(descriptors - raw) + 32UL * (unsigned long)count > size)
+		descriptors < raw || (uint32_t)(descriptors - raw) + 32UL * (uint32_t)count > size)
 	{
 		return NULL;
 	}
@@ -385,7 +385,7 @@ unsigned char *h2_map_source_section_vertices(
 		count = 8;
 	for (k = 0; k < count; k++)
 	{
-		unsigned long stride = descriptors[32 * k + 1];
+		uint32_t stride = descriptors[32 * k + 1];
 
 		if (buffers[k] && stride && xbox_format_made(descriptors[32 * k], stride, &made_stride))
 			extra += (sizes[k] / stride) * made_stride + 16;
@@ -402,7 +402,7 @@ unsigned char *h2_map_source_section_vertices(
 	for (k = 0; k < count; k++)
 	{
 		unsigned char *d = made + (descriptors - raw) + 32 * k;
-		unsigned long stride = d[1], n;
+		uint32_t stride = d[1], n;
 		unsigned char made_type;
 
 		if (!buffers[k] || !stride || !(made_type = xbox_format_made(d[0], stride, &made_stride)))
@@ -428,7 +428,7 @@ off them - each Xbox P8 bump texel's index against the same texel of MCC's
 32-bit copy of that bitmap (matched over shared.map's
 bump maps, 9 of them, all 256 indices, no index with two colours). Not Halo
 CE's vector palette (bitmaps.c), whose flat normal is another index */
-static unsigned long const source_p8_bump_palette[256] =
+static uint32_t const source_p8_bump_palette[256] =
 {
 	0xFF7E7EFF, 0xFF7E7FFF, 0xFF7E80FF, 0xFF7E81FF, 0xFF7F7EFF, 0xFF7F7FFF, 0xFF7F80FF, 0xFF7F81FF,
 	0xFF807EFF, 0xFF807FFF, 0xFF8080FF, 0xFF8081FF, 0xFF817EFF, 0xFF817FFF, 0xFF8180FF, 0xFF8181FF,
@@ -464,7 +464,7 @@ static unsigned long const source_p8_bump_palette[256] =
 	0xFF6C26D8, 0xFF52D0D8, 0xFFD964D7, 0xFF2B59D7, 0xFFA4D7D6, 0xFFA027D6, 0xFF2CACD6, 0x008080FF,
 };
 
-unsigned long const *h2_map_source_p8_bump_palette(
+uint32_t const *h2_map_source_p8_bump_palette(
 	void)
 {
 	return source_p8_bump_palette;
@@ -472,18 +472,18 @@ unsigned long const *h2_map_source_p8_bump_palette(
 
 boolean h2_map_source_bitmap_image(
 	struct h2_cache *cache,
-	unsigned long bitmap_address,
-	long index,
+	uint32_t bitmap_address,
+	int32_t index,
 	struct h2_map_bitmap_image *image)
 {
 	struct h2_map_layout const *layout = h2_map_source_layout(cache);
-	long count;
-	unsigned long images;
+	int32_t count;
+	uint32_t images;
 	unsigned char const *e;
 
 	memset(image, 0, sizeof(*image));
 	if (!h2_cache_block(cache, bitmap_address + 0x44, layout->bitmap_data_size, &count, &images) || index < 0 || index >= count ||
-		!(e = h2_cache_at(cache, images + layout->bitmap_data_size * (unsigned long)index, layout->bitmap_data_size)))
+		!(e = h2_cache_at(cache, images + layout->bitmap_data_size * (uint32_t)index, layout->bitmap_data_size)))
 	{
 		return FALSE;
 	}
@@ -500,16 +500,16 @@ boolean h2_map_source_bitmap_image(
 }
 
 /* (the Xbox's swizzle: square tiles of the smaller side, Morton order) */
-static unsigned long source_morton(unsigned long x, unsigned long y)
+static uint32_t source_morton(uint32_t x, uint32_t y)
 {
-	unsigned long m = 0, bit;
+	uint32_t m = 0, bit;
 
 	for (bit = 0; bit < 16; bit++)
 		m |= ((x >> bit) & 1) << (2 * bit) | ((y >> bit) & 1) << (2 * bit + 1);
 	return m;
 }
 
-static unsigned long source_texel_bytes(unsigned short format)
+static uint32_t source_texel_bytes(unsigned short format)
 {
 	switch (format)
 	{
@@ -523,9 +523,9 @@ static unsigned long source_texel_bytes(unsigned short format)
 unsigned char *h2_map_source_bitmap_top(
 	struct h2_cache *cache,
 	struct h2_map_bitmap_image const *image,
-	unsigned long *bytes)
+	uint32_t *bytes)
 {
-	unsigned long got = 0, top, texel = source_texel_bytes(image->format), w = image->width, h = image->height, y;
+	uint32_t got = 0, top, texel = source_texel_bytes(image->format), w = image->width, h = image->height, y;
 	unsigned char *pixels = h2_cache_texture_read(cache, image->reference, image->size, &got), *out;
 	boolean dxt = image->format == 14 || image->format == 15 || image->format == 16;
 
@@ -541,7 +541,7 @@ unsigned char *h2_map_source_bitmap_top(
 	/* (the Xbox's uncompressed texels swizzled - flags bit 3 -: made linear) */
 	if (!dxt && h2_map_source_kind(cache) == _h2_map_source_xbox && (image->flags & 8))
 	{
-		unsigned long m = w < h ? w : h, x;
+		uint32_t m = w < h ? w : h, x;
 
 		if (!(out = malloc(top)))
 		{
@@ -552,7 +552,7 @@ unsigned char *h2_map_source_bitmap_top(
 		{
 			for (x = 0; x < w; x++)
 			{
-				unsigned long from = (x / m + (y / m) * (w / m)) * m * m + source_morton(x % m, y % m);
+				uint32_t from = (x / m + (y / m) * (w / m)) * m * m + source_morton(x % m, y % m);
 
 				memcpy(out + texel * (y * w + x), pixels + texel * from, texel);
 			}
@@ -565,7 +565,7 @@ unsigned char *h2_map_source_bitmap_top(
 	made rows of their own width */
 	else if (!dxt && h2_map_source_kind(cache) == _h2_map_source_xbox && !(image->flags & 8))
 	{
-		unsigned long pitch = (w * texel + 63) & ~63UL;
+		uint32_t pitch = (w * texel + 63) & ~63UL;
 
 		if (pitch != w * texel && got >= pitch * h)
 		{
@@ -589,8 +589,8 @@ static void source_dxt_block(unsigned short format, unsigned char const *block, 
 {
 	unsigned char const *colour = format == 14 ? block : block + 8;
 	unsigned int c0 = colour[0] | (colour[1] << 8), c1 = colour[2] | (colour[3] << 8);
-	unsigned long bits = (unsigned long)colour[4] | ((unsigned long)colour[5] << 8) | ((unsigned long)colour[6] << 16) |
-		((unsigned long)colour[7] << 24);
+	uint32_t bits = (uint32_t)colour[4] | ((uint32_t)colour[5] << 8) | ((uint32_t)colour[6] << 16) |
+		((uint32_t)colour[7] << 24);
 	unsigned char palette[4][4];
 	int i, k;
 
@@ -650,7 +650,7 @@ unsigned char *h2_map_source_bitmap_bgra(
 	struct h2_cache *cache,
 	struct h2_map_bitmap_image const *image)
 {
-	unsigned long bytes = 0, w = image->width, h = image->height, x, y;
+	uint32_t bytes = 0, w = image->width, h = image->height, x, y;
 	unsigned short format = image->format;
 	unsigned char *top, *out;
 
@@ -667,7 +667,7 @@ unsigned char *h2_map_source_bitmap_bgra(
 	}
 	if (format == 14 || format == 15 || format == 16)
 	{
-		unsigned long block_size = format == 14 ? 8 : 16, wide = (w + 3) / 4;
+		uint32_t block_size = format == 14 ? 8 : 16, wide = (w + 3) / 4;
 
 		for (y = 0; y < (h + 3) / 4; y++)
 		{
@@ -679,7 +679,7 @@ unsigned char *h2_map_source_bitmap_bgra(
 				source_dxt_block(format, top + block_size * (y * wide + x), texels);
 				for (i = 0; i < 16; i++)
 				{
-					unsigned long px = 4 * x + (i & 3), py = 4 * y + (i >> 2);
+					uint32_t px = 4 * x + (i & 3), py = 4 * y + (i >> 2);
 
 					if (px < w && py < h)
 						memcpy(out + 4 * (py * w + px), texels[i], 4);
@@ -689,7 +689,7 @@ unsigned char *h2_map_source_bitmap_bgra(
 	}
 	else
 	{
-		unsigned long i, n = w * h;
+		uint32_t i, n = w * h;
 
 		for (i = 0; i < n; i++)
 		{
@@ -769,7 +769,7 @@ static boolean source_file_exists(char const *folder, char const *file)
 boolean h2_map_source_fonts_folder(
 	char const *maps_folder,
 	char *out,
-	long out_size)
+	int32_t out_size)
 {
 	char folder[1100];
 
@@ -781,11 +781,11 @@ boolean h2_map_source_fonts_folder(
 }
 
 /* a table's line index (FALSE: none) */
-static boolean source_table_line(char const *folder, char const *table, long index, char *name, long name_size)
+static boolean source_table_line(char const *folder, char const *table, int32_t index, char *name, int32_t name_size)
 {
 	char path[1200], line[128];
 	FILE *file;
-	long k = 0;
+	int32_t k = 0;
 	boolean found = FALSE;
 
 	snprintf(path, sizeof(path), "%s/%s", folder, table);
@@ -810,9 +810,9 @@ static boolean source_table_line(char const *folder, char const *table, long ind
 
 boolean h2_map_source_font_file(
 	char const *folder,
-	long index,
+	int32_t index,
 	char *name,
-	long name_size)
+	int32_t name_size)
 {
 	return source_table_line(folder, "font_table.txt", index, name, name_size);
 }

@@ -17,12 +17,13 @@ source lists too).
 
 #ifndef P2P_HOST_PORT_H
 #define P2P_HOST_PORT_H
+#include <stdint.h>
 
 /* the default port and the ones after it a host tries */
 #define P2P_HOST_PORT_TRIES 5
 
 /* the tunnel's port when the game starts: a chosen port, else 0 (random) */
-static inline unsigned short p2p_start_port(long configured, int chosen)
+static inline unsigned short p2p_start_port(int32_t configured, int chosen)
 {
 	return chosen && configured > 0 && configured <= 65535 ? (unsigned short)configured : 0;
 }
@@ -30,7 +31,7 @@ static inline unsigned short p2p_start_port(long configured, int chosen)
 /* the ports a host's tunnel tries, in order, into ports (room for
 P2P_HOST_PORT_TRIES): a chosen port alone, or the default and the ones
 after it; none for 0 (random). Returns the count */
-static inline int p2p_host_ports(long configured, int chosen, unsigned short *ports)
+static inline int p2p_host_ports(int32_t configured, int chosen, unsigned short *ports)
 {
 	int count = 0;
 

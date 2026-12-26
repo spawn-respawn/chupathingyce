@@ -14,6 +14,7 @@ network.networks_trust and network.networks_block.
 
 #ifndef NETWORKS_GAME_H
 #define NETWORKS_GAME_H
+#include <stdint.h>
 
 #include "networks.h"
 /* (HALO_DELTA_PEER_IDENTITY: the builds that have this) */
@@ -32,10 +33,10 @@ machine's new issuer certificates a minute, or an issuer key found under
 two networks: networks.h's networks_issuer_lookup); its domain
 (NETWORKS_DOMAIN_SIZE) and its root keys in date (NETWORKS_ROOTS_MOST at
 most, count into *root_count) */
-int networks_check_issuer(const unsigned char *issuer, int machine, unsigned long now, char *domain,
+int networks_check_issuer(const unsigned char *issuer, int machine, uint32_t now, char *domain,
 	unsigned char (*roots)[NETWORKS_KEY_SIZE], int *root_count);
 /* a count that changes whenever the trusted networks do (a newer list, an
 issuer key refused) */
-unsigned long networks_generation(void);
+uint32_t networks_generation(void);
 
 #endif

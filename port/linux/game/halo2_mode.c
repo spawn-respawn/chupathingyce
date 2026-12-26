@@ -63,21 +63,21 @@ mode; the builds without it - Android - stay in the mode they started in) */
 	"Pick another mode in the setup screen to play online."
 
 char const *config_string(char const *name);
-int halo2_files_folder(char *path, unsigned long size);
+int halo2_files_folder(char *path, uint32_t size);
 void *posix_directory_open(const char *path);
-int posix_directory_next(void *directory, char *name, unsigned long name_size);
+int posix_directory_next(void *directory, char *name, uint32_t name_size);
 void posix_directory_close(void *directory);
 void platform_log(char const *format, ...);
 void platform_show_message(char const *title, char const *text);
 
-int halo3_files_folder(char *path, unsigned long size);
+int halo3_files_folder(char *path, uint32_t size);
 int halo2_files_pick(const char *id, const char **set);
 const char *halo2_files_pick_id(int game, const char *set);
-int halo2_files_set_folder(int game, const char *set, char *path, unsigned long size);
+int halo2_files_set_folder(int game, const char *set, char *path, uint32_t size);
 const char *halo2_files_set(void);
 const char *halo3_files_set(void);
 const char *halo2_files_none_why(int game, const char *set);
-int halo3odst_files_folder(char *path, unsigned long size);
+int halo3odst_files_folder(char *path, uint32_t size);
 void h2_memory_mode_started(void);
 void h3_memory_mode_started(void);
 int platform_gamepad_describe(int index, char *name, size_t size);
@@ -335,14 +335,14 @@ static void halo2_mode_header_name(
 #include "halo2/h3_pause.h"
 #endif
 
-extern unsigned long halo_map_generation;
-extern unsigned long halo_scenario_generation;
+extern uint32_t halo_map_generation;
+extern uint32_t halo_scenario_generation;
 #endif
 
 boolean halo2_mode_map_path(
 	char const *map_name,
 	char *path,
-	long size)
+	int32_t size)
 {
 #ifdef HALO_HALO2
 	char source[300], why[MAP_LOADER_WHY_SIZE], file[64];
@@ -378,21 +378,21 @@ boolean halo2_mode_map_path(
 
 #ifdef HALO_HALO2
 boolean h2_level_direct_header(char const *name, void *header);
-boolean h2_level_direct_read(unsigned long offset, unsigned long size, void *buffer);
+boolean h2_level_direct_read(uint32_t offset, uint32_t size, void *buffer);
 void h2_level_direct_unload_named(char const *name);
-boolean h2_level_direct_make(char const *name, unsigned char *tags, unsigned long room, void *header, char *why,
-	long why_size);
-void h2_level_direct_room_remember(char const *name, unsigned long room);
-boolean h2_load_tags_make(unsigned char const *file_header, unsigned char *tags, unsigned long *tag_data_size,
-	unsigned long tag_cache_size, char const *map_name);
-void h2_files_memory_usage(unsigned long *bytes, unsigned long *peak);
+boolean h2_level_direct_make(char const *name, unsigned char *tags, uint32_t room, void *header, char *why,
+	int32_t why_size);
+void h2_level_direct_room_remember(char const *name, uint32_t room);
+boolean h2_load_tags_make(unsigned char const *file_header, unsigned char *tags, uint32_t *tag_data_size,
+	uint32_t tag_cache_size, char const *map_name);
+void h2_files_memory_usage(uint32_t *bytes, uint32_t *peak);
 /* (Halo 3 mode's levels the same way: Project Ark's h3_level.c) */
 boolean h3_level_direct_header(char const *name, void *header);
-boolean h3_level_direct_read(unsigned long offset, unsigned long size, void *buffer);
+boolean h3_level_direct_read(uint32_t offset, uint32_t size, void *buffer);
 void h3_level_direct_unload_named(char const *name);
-boolean h3_level_direct_make(char const *name, unsigned char *tags, unsigned long room, void *header, char *why,
-	long why_size);
-void h3_level_direct_room_remember(char const *name, unsigned long room);
+boolean h3_level_direct_make(char const *name, unsigned char *tags, uint32_t room, void *header, char *why,
+	int32_t why_size);
+void h3_level_direct_room_remember(char const *name, uint32_t room);
 #endif
 
 boolean halo2_mode_direct_header(
@@ -432,8 +432,8 @@ boolean halo2_mode_direct_header(
 }
 
 boolean halo2_mode_direct_read(
-	unsigned long offset,
-	unsigned long size,
+	uint32_t offset,
+	uint32_t size,
 	void *buffer)
 {
 #ifdef HALO_HALO2
@@ -471,13 +471,13 @@ void halo2_mode_direct_unload(
 boolean halo2_mode_direct_make(
 	char const *map_name,
 	void *tags,
-	unsigned long room,
+	uint32_t room,
 	void *header,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 #ifdef HALO_HALO2
-	unsigned long held = 0, peak = 0;
+	uint32_t held = 0, peak = 0;
 	char file[64];
 	char const *name = halo2_mode_file_name(map_name, file, sizeof(file));
 	boolean made;
@@ -507,7 +507,7 @@ boolean halo2_mode_direct_make(
 	if (made)
 	{
 		halo2_mode_header_name(header, map_name);
-		unsigned long came_to;
+		uint32_t came_to;
 
 		/* (the room it came to, for its next make this run: header 0x730) */
 		memcpy(&came_to, (unsigned char const *)header + 0x730, sizeof(came_to));
@@ -518,7 +518,7 @@ boolean halo2_mode_direct_make(
 	}
 	h2_files_memory_usage(&held, &peak);
 	platform_log("%s: %s %s in memory from the player's MCC map, nothing written (the mode's files in memory: "
-		"%lu KB, %lu KB at most)%s%s", halo3_mode_active() ? "halo3" : "halo2", map_name, made ? "made" : "not made",
+		"%u KB, %u KB at most)%s%s", halo3_mode_active() ? "halo3" : "halo2", map_name, made ? "made" : "not made",
 		held / 1024, peak / 1024, made || !why[0] ? "" : ": ", made ? "" : why);
 	return made;
 #else
@@ -539,10 +539,10 @@ void h2_texture_sidecar_map_loaded(char const *map_name);
 void h2_texture_sidecar_unloaded(void);
 void h2_texture_source_map_loaded(char const *map_name);
 void h2_texture_source_unloaded(void);
-int h2_texture_source_owns(long tag_index, long offset);
-int h2_texture_source_read(long tag_index, long offset, long size, void *buffer);
-int h2_texture_sidecar_owns(long tag_index);
-int h2_texture_sidecar_read(long tag_index, long offset, long size, void *buffer);
+int h2_texture_source_owns(int32_t tag_index, int32_t offset);
+int h2_texture_source_read(int32_t tag_index, int32_t offset, int32_t size, void *buffer);
+int h2_texture_sidecar_owns(int32_t tag_index);
+int h2_texture_sidecar_read(int32_t tag_index, int32_t offset, int32_t size, void *buffer);
 
 /* (a Halo 2 level's sources open: its sounds, its bitmaps' pixels) */
 static boolean halo2_mode_sources_open;
@@ -550,7 +550,7 @@ static boolean halo2_mode_sources_open;
 
 void halo2_mode_level_loaded(
 	char const *map_name,
-	long scenario_tag_index)
+	int32_t scenario_tag_index)
 {
 #ifdef HALO_HALO2
 	char file[64];
@@ -716,9 +716,9 @@ void halo2_mode_level_unloaded(
 }
 
 boolean halo2_mode_bitmap_read(
-	long tag_index,
-	long offset,
-	long size,
+	int32_t tag_index,
+	int32_t offset,
+	int32_t size,
 	void *buffer,
 	boolean *read)
 {
@@ -747,15 +747,15 @@ boolean halo2_mode_bitmap_read(
 }
 
 boolean halo2_mode_pixels_range_contains(
-	long offset,
-	long size)
+	int32_t offset,
+	int32_t size)
 {
 #ifdef HALO_HALO2
 	extern boolean cache_file_open_is_direct(void);
-	unsigned long base = 0x40000000UL, range = 0x30000000UL; /* (h2_texture_source.h) */
+	uint32_t base = 0x40000000UL, range = 0x30000000UL; /* (h2_texture_source.h) */
 
-	return halo2_mode_active() && cache_file_open_is_direct() && size >= 0 && (unsigned long)offset >= base &&
-		(unsigned long)offset - base < range && (unsigned long)size <= range - ((unsigned long)offset - base);
+	return halo2_mode_active() && cache_file_open_is_direct() && size >= 0 && (uint32_t)offset >= base &&
+		(uint32_t)offset - base < range && (uint32_t)size <= range - ((uint32_t)offset - base);
 #else
 	(void)offset;
 	(void)size;
@@ -766,8 +766,8 @@ boolean halo2_mode_pixels_range_contains(
 boolean halo2_mode_tags_made(
 	void const *header,
 	void *tags,
-	unsigned long *tag_data_size,
-	unsigned long room,
+	uint32_t *tag_data_size,
+	uint32_t room,
 	char const *map_name)
 {
 #ifdef HALO_HALO2
@@ -784,10 +784,10 @@ boolean halo2_mode_tags_made(
 #endif
 }
 
-long halo2_mode_file_length_limit(
+int32_t halo2_mode_file_length_limit(
 	void const *header)
 {
-	unsigned long marker;
+	uint32_t marker;
 
 	memcpy(&marker, (unsigned char const *)header + 0x700, sizeof(marker));
 	return halo3_mode_active() && marker == 0x68336C76UL /* 'h3lv' */ ? 0x7F000000L : 0x11600000L;
@@ -812,11 +812,11 @@ void halo2_mode_tags_check_begin(
 #endif
 }
 
-long halo2_mode_tags_check_size(
-	long tag_data_size)
+int32_t halo2_mode_tags_check_size(
+	int32_t tag_data_size)
 {
 #ifdef HALO_HALO2
-	long h3_level_parts_check_size(long tag_data_size);
+	int32_t h3_level_parts_check_size(int32_t tag_data_size);
 
 	if (halo3_mode_active())
 		return h3_level_parts_check_size(tag_data_size);
@@ -825,10 +825,10 @@ long halo2_mode_tags_check_size(
 }
 
 void halo2_mode_tags_checked(
-	long tag_data_size)
+	int32_t tag_data_size)
 {
 #ifdef HALO_HALO2
-	void tag_validate_tag_data_size_set(long tag_data_size);
+	void tag_validate_tag_data_size_set(int32_t tag_data_size);
 	void tag_validate_allow_graph_animations(boolean allowed);
 
 	if (halo3_mode_active())
@@ -839,8 +839,8 @@ void halo2_mode_tags_checked(
 #endif
 }
 
-unsigned long halo2_mode_tag_cache_size(
-	unsigned long halo_size)
+uint32_t halo2_mode_tag_cache_size(
+	uint32_t halo_size)
 {
 #ifdef HALO_HALO2
 	/* (TAG_CACHE_MAXIMUM_SIZE: physical_memory_map.h. Halo 3 mode's, 96 MB:
@@ -856,8 +856,8 @@ unsigned long halo2_mode_tag_cache_size(
 #endif
 }
 
-unsigned long halo2_mode_game_state_base(
-	unsigned long halo_base)
+uint32_t halo2_mode_game_state_base(
+	uint32_t halo_base)
 {
 #ifdef HALO_HALO2
 	/* (the tag cache 0x803A6000 to 0x843A6000; Project Ark's place. Halo 3
@@ -924,7 +924,7 @@ are on it */
 boolean halo2_mode_refuses_map(
 	char const *map_name,
 	char *reason,
-	long reason_size)
+	int32_t reason_size)
 {
 #ifdef HALO_HALO2
 	char const *name;
@@ -1114,7 +1114,7 @@ struct halo2_mode_list
 	boolean campaign;
 	void (*found)(char const *file, char const *title, void *context);
 	void *context;
-	long count;
+	int32_t count;
 };
 
 static void halo2_mode_list_found(
@@ -1141,7 +1141,7 @@ static void halo2_mode_list_found(
 }
 #endif
 
-long halo2_mode_list_maps(
+int32_t halo2_mode_list_maps(
 	boolean campaign,
 	void (*found)(char const *file, char const *title, void *context),
 	void *context)
@@ -1339,7 +1339,7 @@ static void halo2_mode_shell_caller(void const *caller, char *text, size_t size)
 
 	if (caller && dladdr(caller, &info) && info.dli_sname)
 	{
-		snprintf(text, size, "%s+0x%lx", info.dli_sname, (unsigned long)((char const *)caller - (char const *)info.dli_saddr));
+		snprintf(text, size, "%s+0x%x", info.dli_sname, (uint32_t)((char const *)caller - (char const *)info.dli_saddr));
 		return;
 	}
 #endif
@@ -1406,7 +1406,7 @@ go, if the host is not reached in HALO2_MODE_INVITE_JOIN_WAIT */
 static struct
 {
 	boolean on;
-	unsigned long since;
+	uint32_t since;
 	char invite[HALO2_MODE_INVITE_DIGITS + 1];
 } halo2_mode_invite_join;
 
@@ -1416,10 +1416,10 @@ boolean halo2_mode_join_invite(char const *link, int open)
 	int browser_join(const char *invite, int open);
 	boolean ui_online_games_start_network(void);
 	void h2_menu_join_from_outside(int system_link);
-	unsigned long system_milliseconds(void);
+	uint32_t system_milliseconds(void);
 	int halo2_mode_join_switches(char const *invite);
 	char const *start;
-	long length = 0;
+	int32_t length = 0;
 
 	/* (a listed game on the other set of this title's files, which this copy
 	has too: started again in that set's pick, which joins it - h2_port_stubs.c) */
@@ -1466,9 +1466,9 @@ boolean halo2_mode_join_invite(char const *link, int open)
 static void halo2_mode_invite_join_update(void)
 {
 	void game_connection_set(short connection);
-	long network_game_client_join_invite_host(char const *invite);
-	unsigned long system_milliseconds(void);
-	long joined;
+	int32_t network_game_client_join_invite_host(char const *invite);
+	uint32_t system_milliseconds(void);
+	int32_t joined;
 
 	if (!halo2_mode_invite_join.on)
 		return;
@@ -1476,7 +1476,7 @@ static void halo2_mode_invite_join_update(void)
 	if (joined > 0)
 	{
 		halo2_mode_invite_join.on = FALSE;
-		platform_log("halo2 shell: the invite's game joined (%lu ms)", system_milliseconds() - halo2_mode_invite_join.since);
+		platform_log("halo2 shell: the invite's game joined (%u ms)", system_milliseconds() - halo2_mode_invite_join.since);
 	}
 	else if (joined < 0 || system_milliseconds() - halo2_mode_invite_join.since > HALO2_MODE_INVITE_JOIN_WAIT)
 	{
@@ -1657,7 +1657,7 @@ Warthog set with its teams' sets changed - keeps the Halo 2 vehicles of that kin
 "ghost"; tank: "scorpion" or "wraith"). set: universal_variant's (game_engine_race.c's _game_engine_vehicles_*:
 0 default, 1 none, 2 warthog, 3 ghost, 4 tank); team0/team1: the per-team sets (0 untouched).
 HALO_H2_VEHICLE_SET_ALL=1: every placement whatever the set, as mp1 had it */
-long halo2_mode_rules_vehicle_set_remap(long vehicle_definition_index, int set, int team0, int team1)
+int32_t halo2_mode_rules_vehicle_set_remap(int32_t vehicle_definition_index, int set, int team0, int team1)
 {
 #ifdef HALO_HALO2
 	char const *name;
@@ -1724,17 +1724,17 @@ int halo2_mode_rules_update_items(void)
 #endif
 }
 
-void halo2_mode_rules_starting_grenades(int nine_or_more_players, long *fragmentation, long *plasma)
+void halo2_mode_rules_starting_grenades(int nine_or_more_players, int32_t *fragmentation, int32_t *plasma)
 {
 #ifdef HALO_HALO2
-	boolean h2_rules_starting_grenades(boolean nine_or_more_players, long *fragmentation, long *plasma);
+	boolean h2_rules_starting_grenades(boolean nine_or_more_players, int32_t *fragmentation, int32_t *plasma);
 
 	if (halo2_mode_game() == 2)
 		h2_rules_starting_grenades(nine_or_more_players ? TRUE : FALSE, fragmentation, plasma);
 	/* (a Halo 3 level: its starting profile's, h3_gameplay.c) */
 	else if (halo3_mode_active())
 	{
-		boolean h3_gameplay_starting_grenades(long *fragmentation, long *plasma);
+		boolean h3_gameplay_starting_grenades(int32_t *fragmentation, int32_t *plasma);
 
 		h3_gameplay_starting_grenades(fragmentation, plasma);
 	}
@@ -1748,11 +1748,11 @@ void halo2_mode_rules_starting_grenades(int nine_or_more_players, long *fragment
 /* (the HUD drawn last: a Halo 2 level's own or not) */
 static int halo2_mode_hud_last;
 
-int halo2_mode_hud_draw(short local_player_index, long unit_index)
+int halo2_mode_hud_draw(short local_player_index, int32_t unit_index)
 {
 #ifdef HALO_HALO2
-	int h2_hud_draw(short local_player_index, long unit_index);
-	int h3_hud_draw(short local_player_index, long unit_index);
+	int h2_hud_draw(short local_player_index, int32_t unit_index);
+	int h3_hud_draw(short local_player_index, int32_t unit_index);
 	void h2_font_ensure(void);
 
 	/* (a Halo 3 level's own HUD: Project Ark's h3_hud.c) */
@@ -1842,23 +1842,23 @@ Halo 2 mode only, main menu scene and levels alike) */
 static void halo2_mode_view_hold(void)
 {
 	static int parsed;
-	static long tick;
+	static int32_t tick;
 	static float x, y, z, yaw, pitch, fov = 64.08f;
 	extern boolean game_in_progress(void);
-	extern long game_time_get(void);
+	extern int32_t game_time_get(void);
 	void director_script_camera(boolean scripted);
 	void scripted_camera_set_camera_point_absolute(real_point3d const *position, real_vector3d const *forward,
 		real_vector3d const *up, real field_of_view, word transition_time);
 	real_point3d at;
 	real_vector3d forward, up;
 	float a, p;
-	static long said = -1;
+	static int32_t said = -1;
 
 	if (!parsed)
 	{
 		char const *view = getenv("HALO_H2_VIEW");
 
-		parsed = view && sscanf(view, "%ld:%f:%f:%f:%f:%f:%f", &tick, &x, &y, &z, &yaw, &pitch, &fov) >= 6 ? 1 : -1;
+		parsed = view && sscanf(view, "%d:%f:%f:%f:%f:%f:%f", &tick, &x, &y, &z, &yaw, &pitch, &fov) >= 6 ? 1 : -1;
 	}
 	if (parsed < 0 || halo2_mode_game() != 2 || !game_in_progress() || game_time_get() < tick)
 		return;
@@ -1916,13 +1916,13 @@ static void halo2_mode_view_hold(void)
 	if (said != tick)
 	{
 		said = tick;
-		platform_log("h2 view: camera at %.3f %.3f %.3f yaw %.2f pitch %.2f fov %.1f from tick %ld", x, y, z, yaw, pitch, fov, tick);
+		platform_log("h2 view: camera at %.3f %.3f %.3f yaw %.2f pitch %.2f fov %.1f from tick %d", x, y, z, yaw, pitch, fov, tick);
 	}
 	director_script_camera(TRUE);
 	scripted_camera_set_camera_point_absolute(&at, &forward, &up, fov * 0.01745329f, 0);
 	if (!(getenv("HALO_H2_VIEW_PLAYER") && !strcmp(getenv("HALO_H2_VIEW_PLAYER"), "stay")) && local_player_get_player_index(0) != NONE)
 	{
-		long unit = player_get(local_player_get_player_index(0))->unit_index;
+		int32_t unit = player_get(local_player_get_player_index(0))->unit_index;
 		struct object_datum *object = unit != NONE ? object_try_and_get(unit) : NULL;
 
 		if (object)
@@ -1968,7 +1968,7 @@ void launcher_title_return_name(char *text, size_t size);
 boolean halo2_mode_switch_to_title(
 	int title,
 	char const *link,
-	unsigned long address)
+	uint32_t address)
 {
 #if defined(HALO_HALO2) && defined(HALO_LAUNCHER)
 	char text[24];
@@ -1978,7 +1978,7 @@ boolean halo2_mode_switch_to_title(
 	text[0] = 0;
 	if (address)
 	{
-		snprintf(text, sizeof(text), "%lu.%lu.%lu.%lu", (address >> 24) & 0xFF, (address >> 16) & 0xFF,
+		snprintf(text, sizeof(text), "%u.%u.%u.%u", (address >> 24) & 0xFF, (address >> 16) & 0xFF,
 			(address >> 8) & 0xFF, address & 0xFF);
 	}
 	return launcher_switch_title(title == 3 ? HALO3_MODE_PACK_ID : HALO2_MODE_PACK_ID, link,
@@ -1994,7 +1994,7 @@ boolean halo2_mode_switch_to_title(
 boolean halo2_mode_switch_to_files(
 	char const *pick,
 	char const *link,
-	unsigned long address)
+	uint32_t address)
 {
 #if defined(HALO_HALO2) && defined(HALO_LAUNCHER)
 	char text[24];
@@ -2009,7 +2009,7 @@ boolean halo2_mode_switch_to_files(
 	text[0] = 0;
 	if (address)
 	{
-		snprintf(text, sizeof(text), "%lu.%lu.%lu.%lu", (address >> 24) & 0xFF, (address >> 16) & 0xFF,
+		snprintf(text, sizeof(text), "%u.%u.%u.%u", (address >> 24) & 0xFF, (address >> 16) & 0xFF,
 			(address >> 8) & 0xFF, address & 0xFF);
 	}
 	platform_log("halo%d: the game plays the %s files: starting again in the %s pick to join it", title, set, pick);
@@ -2061,7 +2061,7 @@ static void halo2_mode_switch_update(
 	enum { JOIN_WAIT = 90000, TEST_ANSWER_WAIT = 4000 };
 	extern boolean main_menu_is_active(void);
 	extern boolean game_in_progress(void);
-	unsigned long system_milliseconds(void);
+	uint32_t system_milliseconds(void);
 	void invite_prompt_ask_words(char const *title, char const *question, char const *detail,
 		char const *yes, char const *no, void (*answer_function)(boolean yes));
 	static boolean played;
@@ -2069,7 +2069,7 @@ static void halo2_mode_switch_update(
 	static boolean tried;
 	static boolean joined;
 	static boolean asked;
-	static unsigned long menu_since;
+	static uint32_t menu_since;
 	boolean h2_menu_scene(void);
 
 	if (!launcher_title_switched() || !halo2_mode_active())
@@ -2144,10 +2144,10 @@ host gives the player the armour chosen in Halo 2's menus */
 void halo2_mode_join_profile(short local_player_index, struct player_profile *profile)
 {
 #ifdef HALO_HALO2
-	long player_models_first_profile(void);
-	short h2_emblem_profile_classic_color(long profile_index);
-	boolean title_profile_name_get(long player_profile_index, int title, char *name, size_t size);
-	long first, index;
+	int32_t player_models_first_profile(void);
+	short h2_emblem_profile_classic_color(int32_t profile_index);
+	boolean title_profile_name_get(int32_t player_profile_index, int title, char *name, size_t size);
+	int32_t first, index;
 	char name[64];
 
 	if (halo2_mode_game() != 2)
@@ -2160,14 +2160,14 @@ void halo2_mode_join_profile(short local_player_index, struct player_profile *pr
 		{
 			if (profile->primary_color_index == NONE)
 				profile->primary_color_index = h2_emblem_profile_classic_color(first);
-			platform_log("halo2: a join with profile %ld, colour %d", first, (int)profile->primary_color_index);
+			platform_log("halo2: a join with profile %d, colour %d", first, (int)profile->primary_color_index);
 		}
 	}
 	/* (the name the player gave Halo 2's profile - PROFILE NAME -, which
 	other players see: title_profile.c, Delta title 2) */
 	if (title_profile_name_get(index, 2, name, sizeof(name)))
 	{
-		long c;
+		int32_t c;
 
 		for (c = 0; c < MAXIMUM_PLAYER_PROFILE_NAME_LENGTH - 1 && name[c]; c++)
 			profile->player_name[c] = (wchar_t)(unsigned char)name[c];
@@ -2231,7 +2231,7 @@ enum
 };
 
 /* since when this engine's main menu has been up, 0 while it is not (Halo 3 mode) */
-static unsigned long h3_shell_since;
+static uint32_t h3_shell_since;
 
 /* (Halo 3 mode) whether this engine's main menu is up only as Halo 3's
 front end's stand-in - its level (ui.map) up, the front end's not yet -:
@@ -2244,7 +2244,7 @@ static boolean h3_shell_standing_in(void)
 	boolean h3_menu_wanted(void);
 	boolean h3_menu_scene(void);
 	boolean h3_net_lobby_kept(boolean *forge);
-	unsigned long system_milliseconds(void);
+	uint32_t system_milliseconds(void);
 	char const *mission = getenv("HALO_H3_START_MISSION");
 
 	if (halo2_mode_game() != 3 || !main_menu_is_active() || h3_menu_scene() || h3_menu_basic_active() || !h3_menu_wanted() ||
@@ -2371,7 +2371,7 @@ void halo2_mode_menu_update(void)
 		boolean h3_menu_wanted(void);
 		boolean h3_menu_basic_active(void);
 		void h3_menu_basic_update(void);
-		unsigned long system_milliseconds(void);
+		uint32_t system_milliseconds(void);
 		static boolean started, menu_asked;
 		boolean h3_net_lobby_kept(boolean *forge);
 		char const *asked_mission = getenv("HALO_H3_START_MISSION");
@@ -2420,7 +2420,7 @@ void halo2_mode_menu_update(void)
 		{
 			char const *back = getenv("HALO_H3_LOBBY_BACK_MS");
 			/* (a mission asked for in its place: this engine's main menu is shown, 2.5 s as before) */
-			unsigned long wait = back && back[0] ? (unsigned long)atol(back) :
+			uint32_t wait = back && back[0] ? (uint32_t)atol(back) :
 				h3_shell_standing_in() || h3_net_lobby_kept(NULL) ? H3_FRONT_END_AFTER_MS : 2500UL;
 
 			menu_ready = h3_shell_since && system_milliseconds() - h3_shell_since >= wait;
@@ -2441,7 +2441,7 @@ void halo2_mode_menu_update(void)
 		{
 			menu_asked = TRUE;
 			started = TRUE;
-			platform_log("halo3: Halo 3's front end (mainmenu.map), this engine's main menu up %lu ms",
+			platform_log("halo3: Halo 3's front end (mainmenu.map), this engine's main menu up %u ms",
 				system_milliseconds() - h3_shell_since);
 			{
 				/* (a Custom Games lobby kept through a network game: the level loaded as the local game it plays
@@ -2777,19 +2777,19 @@ static boolean identity_add_file(
 }
 
 /* a file's digest's first bits (mask), 0 if it can't be read */
-static unsigned long identity_file_bits(
+static uint32_t identity_file_bits(
 	char const *path,
-	unsigned long mask)
+	uint32_t mask)
 {
 	struct content_sha256 context;
 	unsigned char digest[CONTENT_SHA256_SIZE];
-	unsigned long bits;
+	uint32_t bits;
 
 	content_sha256_begin(&context);
 	if (!identity_add_file(&context, path))
 		return 0;
 	content_sha256_end(&context, digest);
-	bits = ((unsigned long)digest[0] << 8 | digest[1]) & mask;
+	bits = ((uint32_t)digest[0] << 8 | digest[1]) & mask;
 	/* (never 0, which is no file) */
 	return bits ? bits : 1;
 }
@@ -2815,10 +2815,10 @@ machine's for the map: then the player is told which files differ (the
 Delta content service's check and its line, delta_services/delta_content.h) */
 static boolean identity_refused(
 	char const *map_name,
-	unsigned long version)
+	uint32_t version)
 {
 	int title = halo2_mode_game() == 3 ? TITLE_HALO3 : TITLE_HALO2;
-	unsigned long mine;
+	uint32_t mine;
 	char message[192], file[64];
 	char const *name;
 	int verdict;
@@ -2834,7 +2834,7 @@ static boolean identity_refused(
 	delta_content_refusal(title, verdict, version, mine, name ? halo2_mode_map_title(name) : map_name, message,
 		(int)sizeof(message));
 	snprintf(halo2_mode_join_refusal_text, sizeof(halo2_mode_join_refusal_text), "%s", message);
-	platform_log("halo2: not joining the game on %s: its files are %08lx, ours %08lx", map_name, version, mine);
+	platform_log("halo2: not joining the game on %s: its files are %08x, ours %08x", map_name, version, mine);
 	/* (Halo 2's front end: its own error dialog, which shows in a full
 	screen game too; Halo 3's: the message box) */
 	if (halo2_mode_game() == 2)
@@ -2850,14 +2850,14 @@ static boolean identity_refused(
 }
 #endif
 
-unsigned long halo2_mode_map_identity(
+uint32_t halo2_mode_map_identity(
 	char const *map_name)
 {
 #ifdef HALO_HALO2
 	char const *folder = halo3_mode_active() ? HALO3_MODE_MAPS_PATH : HALO2_MODE_MAPS_PATH;
 	char path[300], file[64];
 	char const *name;
-	unsigned long kind, map_bits, shared_bits;
+	uint32_t kind, map_bits, shared_bits;
 
 	if (!halo2_mode_map_installed(map_name) || !(name = halo2_mode_file_name(map_name, file, sizeof(file))) ||
 		snprintf(path, sizeof(path), "%s%s.map", folder, name) >= (int)sizeof(path))
@@ -2885,7 +2885,7 @@ unsigned long halo2_mode_map_identity(
 
 boolean halo2_mode_join_refused(
 	char const *map_name,
-	unsigned long version,
+	uint32_t version,
 	struct network_game_client *client)
 {
 	struct transport_address host;
@@ -2952,7 +2952,7 @@ boolean halo2_mode_join_refused(
 }
 
 boolean halo2_mode_remote_machine_refused(
-	unsigned long address)
+	uint32_t address)
 {
 	if (!halo2_mode_active())
 		return FALSE;
@@ -3025,7 +3025,7 @@ void halo3_mode_update(
 main.c's "@shots"; this engine's screenshots take no burst, so they stay
 unread) */
 char halo_screenshot_burst_prefix[48];
-volatile long halo_screenshot_burst_left, halo_screenshot_burst_index;
+volatile int32_t halo_screenshot_burst_left, halo_screenshot_burst_index;
 #endif
 
 #ifdef HALO_HALO2
@@ -3075,16 +3075,16 @@ weapon button is down. HALO_CONTROLS_LOG=1: a line each time the keys held
 change, before and after */
 static boolean halo2_controls_dual_key[MAXIMUM_GAMEPADS];
 
-unsigned long halo2_mode_controls_keyboard(
+uint32_t halo2_mode_controls_keyboard(
 	short controller_index,
-	unsigned long held,
+	uint32_t held,
 	boolean pad_switch)
 {
-	static unsigned long logged[MAXIMUM_GAMEPADS][2];
+	static uint32_t logged[MAXIMUM_GAMEPADS][2];
 	static int logging = -1;
-	unsigned long keys = held;
+	uint32_t keys = held;
 	int game = halo2_mode_game();
-	long player_index;
+	int32_t player_index;
 	struct player_datum *player;
 	boolean dual = FALSE;
 
@@ -3108,7 +3108,7 @@ unsigned long halo2_mode_controls_keyboard(
 	}
 	if (halo_keyboard_action_bound(HALO_KEYBOARD_RELOAD_LEFT))
 	{
-		void h2_dual_wield_reload_keys(long unit_index, boolean left, boolean right);
+		void h2_dual_wield_reload_keys(int32_t unit_index, boolean left, boolean right);
 
 		player_index = controller_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS ? local_player_get_player_index(controller_index) : NONE;
 		player = player_index != NONE ? player_try_and_get(player_index) : NULL;
@@ -3126,7 +3126,7 @@ unsigned long halo2_mode_controls_keyboard(
 	{
 		logged[controller_index][0] = keys;
 		logged[controller_index][1] = held;
-		platform_log("controls %ld: player %d keys %06lx%s%s%s%s -> game %06lx%s%s%s%s", (long)game_time_get(), (int)controller_index, keys,
+		platform_log("controls %d: player %d keys %06x%s%s%s%s -> game %06x%s%s%s%s", (int32_t)game_time_get(), (int)controller_index, keys,
 			TEST_FLAG(keys, HALO_KEYBOARD_DUAL_WIELD) ? " dual_wield" : "",
 			TEST_FLAG(keys, HALO_KEYBOARD_FIRE_LEFT) ? " fire_left" : "",
 			TEST_FLAG(keys, HALO_KEYBOARD_RELOAD_LEFT) ? " reload_left" : "",
@@ -3154,11 +3154,11 @@ or key, as before */
 boolean halo2_mode_controls_dual_prompt(
 	short local_player_index,
 	wchar_t *text,
-	long count)
+	int32_t count)
 {
 	boolean input_abstraction_port_prompt_capitals(void);
 	char shown[64] = "";
-	long index;
+	int32_t index;
 
 	if (local_player_index != 0 || count < 4 || !halo_keyboard_prompts_player(local_player_index) ||
 		!halo_keyboard_action_shown(HALO_KEYBOARD_DUAL_WIELD, shown, sizeof(shown)))

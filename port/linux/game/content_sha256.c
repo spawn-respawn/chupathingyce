@@ -10,7 +10,9 @@ update_manifest.c; content_sha256.h's names).
 */
 
 #include "content_sha256.h"
+#ifndef CHUPA_NATIVE_ONLY
 #include "mcc_sha256.h"
+#endif
 #if !defined(HALO_CONSOLE) && !defined(HALO_XBOX_CONSOLE)
 #include <stdlib.h>
 #endif
@@ -195,7 +197,7 @@ vector to ask) */
 /* (the C library's, declared here: the game's units see the system's
 headers through the port's own, which sys/auxv.h does not go with) */
 #if defined(__linux__)
-unsigned long getauxval(unsigned long type);
+uint32_t getauxval(uint32_t type);
 #define CONTENT_SHA256_AT_HWCAP 16
 #elif defined(__FreeBSD__)
 int elf_aux_info(int type, void *buffer, int size);
@@ -256,7 +258,7 @@ static int content_sha256_arm_available(void)
 #elif defined(__linux__)
 	return (getauxval(CONTENT_SHA256_AT_HWCAP) & CONTENT_SHA256_HWCAP_SHA2) != 0;
 #else
-	unsigned long capabilities = 0;
+	uint32_t capabilities = 0;
 
 	return elf_aux_info(CONTENT_SHA256_AT_HWCAP, &capabilities, (int)sizeof(capabilities)) == 0 &&
 		(capabilities & CONTENT_SHA256_HWCAP_SHA2) != 0;
@@ -382,6 +384,7 @@ void content_sha256(const void *data, size_t size, unsigned char digest[CONTENT_
 	content_sha256_end(&context, digest);
 }
 
+#ifndef CHUPA_NATIVE_ONLY
 /* mcc_sha256.h's add, which took an int: zero or less adds nothing */
 void mcc_sha256_add(struct content_sha256 *context, void const *data, int size)
 {
@@ -389,3 +392,4 @@ void mcc_sha256_add(struct content_sha256 *context, void const *data, int size)
 		return;
 	content_sha256_add(context, data, (size_t)size);
 }
+#endif

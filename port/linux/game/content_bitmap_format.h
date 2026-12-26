@@ -78,10 +78,10 @@ void content_bc7_decode_block(const unsigned char *block, uint32_t texels[16]);
 taken in turn, x first, each while its dimension has bits left; the source/
 rasterizer_swizzle.c the retail game swizzles with): the bits of a texel's
 address each coordinate goes to (masks[0] x's, [1] y's, [2] z's) */
-static inline void content_swizzle_masks(unsigned long width, unsigned long height, unsigned long depth,
-	unsigned long masks[3])
+static inline void content_swizzle_masks(uint32_t width, uint32_t height, uint32_t depth,
+	uint32_t masks[3])
 {
-	unsigned long bit = 1, mask_bit = 1;
+	uint32_t bit = 1, mask_bit = 1;
 	int done;
 
 	masks[0] = masks[1] = masks[2] = 0;
@@ -112,9 +112,9 @@ static inline void content_swizzle_masks(unsigned long width, unsigned long heig
 
 /* a coordinate's part of a texel's swizzled address: its bits, lowest
 first, put in the bits of its mask (content_swizzle_masks) */
-static inline unsigned long content_swizzle_spread(unsigned long mask, unsigned long value)
+static inline uint32_t content_swizzle_spread(uint32_t mask, uint32_t value)
 {
-	unsigned long result = 0, bit = 1;
+	uint32_t result = 0, bit = 1;
 
 	while (value && bit)
 	{

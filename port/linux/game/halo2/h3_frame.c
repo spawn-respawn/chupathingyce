@@ -127,7 +127,7 @@ static struct
 	int history_count, history_next;
 	float history_updates;
 	/* the running exposure */
-	unsigned long generation;
+	uint32_t generation;
 	boolean started;
 	float stops;
 	double last_time;
@@ -451,7 +451,7 @@ void h3_frame_sky_ground_set(int on, float height, float scale)
 
 static int frame_brightness = 2;
 
-static unsigned long frame_scene_generation = 0xFFFFFFFFUL;
+static uint32_t frame_scene_generation = 0xFFFFFFFFUL;
 static boolean frame_scene_lit;
 
 boolean h3_frame_scene_lit(void)
@@ -475,7 +475,7 @@ static struct
 	struct
 	{
 		int effect;                 /* (its index + 1; 0 none) */
-		long start, object_index;
+		int32_t start, object_index;
 		real_point3d point;
 		real_vector3d offset;       /* (from its object's place) */
 	} playing[H3_SCREEN_EFFECTS_PLAYING];
@@ -506,9 +506,9 @@ static float screen_effect_age(int slot)
 	return (float)(game_time_get() - screen_effects.playing[slot].start) / (float)TICKS_PER_SECOND;
 }
 
-void h3_screen_effect_start(long first, long count, long object_index, float const *point)
+void h3_screen_effect_start(int32_t first, int32_t count, int32_t object_index, float const *point)
 {
-	long k;
+	int32_t k;
 
 	for (k = first; k < first + count && k >= 0 && k < screen_effects.count; k++)
 	{
@@ -541,7 +541,7 @@ void h3_screen_effect_start(long first, long count, long object_index, float con
 		if (object)
 			vector_from_points3d(&object->object.position, &screen_effects.playing[slot].point, &screen_effects.playing[slot].offset);
 		if (frame_state.log)
-			platform_log("h3 frame: screen effect %ld starts at %.2f %.2f %.2f", k, point[0], point[1], point[2]);
+			platform_log("h3 frame: screen effect %d starts at %.2f %.2f %.2f", k, point[0], point[1], point[2]);
 	}
 }
 
@@ -639,7 +639,7 @@ static struct
 	boolean active;
 	/* the exposure the last frame's pass took the sky's pixels as made at (0: none yet on this map) */
 	float made;
-	unsigned long generation;
+	uint32_t generation;
 } sky_layers;
 
 int h3_sky_layers_enabled(void)
@@ -758,7 +758,7 @@ void h3_sky_layer_shader(void const *shader)
 int h3_draw_log_wanted(void);
 void h3_frame_render(void)
 {
-	static long scenario_index = NONE;
+	static int32_t scenario_index = NONE;
 	static boolean level;
 	struct halo_h3_frame_parameters parameters;
 	struct h3_frame_level const *f = &frame_level;
@@ -1043,7 +1043,7 @@ void h3_frame_render(void)
 			if (frame_state.atmosphere_setting != setting)
 			{
 				if (frame_state.log)
-					platform_log("h3 frame: cluster %ld: atmosphere setting %d %s", (long)render.cluster_index, setting, f->setting_names[setting]);
+					platform_log("h3 frame: cluster %d: atmosphere setting %d %s", (int32_t)render.cluster_index, setting, f->setting_names[setting]);
 				frame_state.atmosphere_setting = setting;
 				if (!frame_state.atmosphere_valid)
 					frame_state.atmosphere_now = f->settings[setting];
@@ -1303,8 +1303,8 @@ void h3_frame_render(void)
 		if (every < 0)
 			every = atoi(getenv("HALO_H3_FRAME_LOG")) >= 2;
 		if ((count < 400 || every) && count++ % 20 == 0)
-			platform_log("h3 frame: pass %d at %.2f s: metered %.2f %.2f, stops %.2f, effect %.0f, camera %.1f %.1f %.1f, cluster %ld", count, frame_seconds(), measured[0], measured[1],
-				frame_state.stops, parameters.screen_effect[0], render.camera.position.x, render.camera.position.y, render.camera.position.z, (long)render.cluster_index);
+			platform_log("h3 frame: pass %d at %.2f s: metered %.2f %.2f, stops %.2f, effect %.0f, camera %.1f %.1f %.1f, cluster %d", count, frame_seconds(), measured[0], measured[1],
+				frame_state.stops, parameters.screen_effect[0], render.camera.position.x, render.camera.position.y, render.camera.position.z, (int32_t)render.cluster_index);
 	}
 
 	/* the exposure for the next frame: the meter's reading (anti-bloom:
@@ -1584,7 +1584,7 @@ void h3_first_person_view(short local_player_index, boolean eligible, float aspe
 	}
 	if (h3_fp_env("HALO_H3_FP_VIEW_LOG", 0.0f) != 0.0f)
 	{
-		static long logged;
+		static int32_t logged;
 
 		if (logged++ < 20)
 			platform_log("h3 fp view: player %d aspect %.3f vertical fov %.2f deg (across the width %.2f), camera %.2f deg over the aim",
@@ -1616,7 +1616,7 @@ float h3_first_person_weapon_scale(short local_player_index)
 {
 	if (h3_fp_env("HALO_H3_FP_VIEW_LOG", 0.0f) != 0.0f)
 	{
-		static long logged;
+		static int32_t logged;
 
 		if (logged++ < 5)
 			platform_log("h3 fp view: weapon scale asked for player %d (tangent %.3f)", (int)local_player_index,
@@ -1640,10 +1640,10 @@ struct h3_draw_material
 	char full_name[256];
 	char template_name[48];
 	char kind[24];
-	long blend;
+	int32_t blend;
 };
 static struct h3_draw_material *h3_draw_materials;
-static long h3_draw_material_count, h3_draw_material_capacity;
+static int32_t h3_draw_material_count, h3_draw_material_capacity;
 
 int h3_draw_log_wanted(void)
 {
@@ -1655,7 +1655,7 @@ int h3_draw_log_wanted(void)
 }
 
 /* (h3_level.c's material audit, while a level is made) */
-void h3_draw_material_note(char const *name, char const *full_name, char const *template_name, char const *kind, long blend)
+void h3_draw_material_note(char const *name, char const *full_name, char const *template_name, char const *kind, int32_t blend)
 {
 	struct h3_draw_material *m;
 
@@ -1663,7 +1663,7 @@ void h3_draw_material_note(char const *name, char const *full_name, char const *
 		return;
 	if (h3_draw_material_count == h3_draw_material_capacity)
 	{
-		long capacity = h3_draw_material_capacity ? 2 * h3_draw_material_capacity : 1024;
+		int32_t capacity = h3_draw_material_capacity ? 2 * h3_draw_material_capacity : 1024;
 		struct h3_draw_material *grown = realloc(h3_draw_materials, (size_t)capacity * sizeof(*grown));
 
 		if (!grown)
@@ -1681,7 +1681,7 @@ void h3_draw_material_note(char const *name, char const *full_name, char const *
 
 static struct h3_draw_material const *h3_draw_material_find(char const *name)
 {
-	long i;
+	int32_t i;
 
 	for (i = h3_draw_material_count - 1; i >= 0; i--)
 	{
@@ -1694,14 +1694,14 @@ static struct h3_draw_material const *h3_draw_material_find(char const *name)
 #include "cache/cache_files.h"
 
 /* the loaded tag whose data is at data (NONE): a scan, remembered for the frame's later draws */
-static long h3_draw_tag_of_data(void const *data)
+static int32_t h3_draw_tag_of_data(void const *data)
 {
-	static struct { void const *data; long tag; } known[512];
-	unsigned long slot = ((unsigned long)(size_t)data >> 4) & 511;
-	long i, count;
+	static struct { void const *data; int32_t tag; } known[512];
+	uint32_t slot = ((uint32_t)(size_t)data >> 4) & 511;
+	int32_t i, count;
 
 	struct tag_iterator iterator;
-	long tag;
+	int32_t tag;
 
 	if (!data || !global_tag_instances)
 		return NONE;
@@ -1711,12 +1711,12 @@ static long h3_draw_tag_of_data(void const *data)
 	tag_iterator_new(&iterator, NONE);
 	while ((tag = tag_iterator_next(&iterator)) != NONE)
 	{
-		i = (long)(short)tag;
+		i = (int32_t)(short)tag;
 		if (global_tag_instances[i].base_address && xbox_pointer(global_tag_instances[i].base_address) == data)
 			break;
 	}
 	known[slot].data = data;
-	known[slot].tag = tag != NONE ? (long)(short)tag : NONE;
+	known[slot].tag = tag != NONE ? (int32_t)(short)tag : NONE;
 	return known[slot].tag;
 }
 
@@ -1733,10 +1733,10 @@ static void h3_draw_json_string(char *out, size_t size, char const *text)
 	out[used] = 0;
 }
 
-static void h3_draw_tag_describe(char const *key, long tag, char *out, size_t size)
+static void h3_draw_tag_describe(char const *key, int32_t tag, char *out, size_t size)
 {
 	char name[256], group[5];
-	unsigned long g;
+	uint32_t g;
 	struct h3_draw_material const *m;
 
 	if (tag == NONE)
@@ -1750,10 +1750,10 @@ static void h3_draw_tag_describe(char const *key, long tag, char *out, size_t si
 		m = h3_draw_material_find(raw);
 		h3_draw_json_string(name, sizeof(name), raw);
 	}
-	g = (unsigned long)global_tag_instances[tag].group_tag;
+	g = (uint32_t)global_tag_instances[tag].group_tag;
 	group[0] = (char)(g >> 24), group[1] = (char)(g >> 16), group[2] = (char)(g >> 8), group[3] = (char)g, group[4] = 0;
 	if (m)
-		snprintf(out, size, "\"%s\":\"%s\",\"%s_group\":\"%s\",\"%s_h3\":\"%s\",\"template\":\"%s\",\"audit\":\"%s\",\"audit_blend\":%ld",
+		snprintf(out, size, "\"%s\":\"%s\",\"%s_group\":\"%s\",\"%s_h3\":\"%s\",\"template\":\"%s\",\"audit\":\"%s\",\"audit_blend\":%d",
 			key, name, key, group, key, m->full_name, m->template_name, m->kind, m->blend);
 	else
 		snprintf(out, size, "\"%s\":\"%s\",\"%s_group\":\"%s\"", key, name, key, group);
@@ -1766,14 +1766,14 @@ void h3_draw_shader_describe(void const *shader, char *out, size_t size)
 }
 
 /* the draw's model (tag index) and its light as JSON members */
-void h3_draw_model_describe(long model_index, struct render_lighting const *lighting, unsigned long flags, int first_person,
+void h3_draw_model_describe(int32_t model_index, struct render_lighting const *lighting, uint32_t flags, int first_person,
 	char *out, size_t size)
 {
 	char tag[400];
 	int used;
 
-	h3_draw_tag_describe("object_model", model_index != NONE ? (long)(short)model_index : NONE, tag, sizeof(tag));
-	used = snprintf(out, size, "%s,\"first_person\":%d,\"model_flags\":%lu", tag, first_person, flags);
+	h3_draw_tag_describe("object_model", model_index != NONE ? (int32_t)(short)model_index : NONE, tag, sizeof(tag));
+	used = snprintf(out, size, "%s,\"first_person\":%d,\"model_flags\":%u", tag, first_person, flags);
 	if (lighting && used > 0 && (size_t)used < size)
 	{
 		used += snprintf(out + used, size - (size_t)used,

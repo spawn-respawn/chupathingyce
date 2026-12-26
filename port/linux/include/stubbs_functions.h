@@ -13,6 +13,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef STUBBS_FUNCTIONS_H
 #define STUBBS_FUNCTIONS_H
+#include <stdint.h>
 
 /* (HALO_CONSOLE_NO_STUBBS: which build has Stubbs mode, read here so
 every unit sees the same side of the switch) */
@@ -21,9 +22,9 @@ every unit sees the same side of the switch) */
 /* how many there are (none outside Stubbs mode), one by its index among
 them, and a name's index (NONE) (hs.c) */
 struct hs_function_definition;
-long stubbs_function_count(void);
-struct hs_function_definition *stubbs_function_get(long index);
-long stubbs_function_find(char const *name);
+int32_t stubbs_function_count(void);
+struct hs_function_definition *stubbs_function_get(int32_t index);
+int32_t stubbs_function_find(char const *name);
 
 /* the player action tests Stubbs's scripts wait on (player_action_test_melee,
 the dance-off's, ...): a local player's input of this tick, noted beside
@@ -41,7 +42,7 @@ enum
 };
 
 #ifndef HALO_CONSOLE_NO_STUBBS
-void stubbs_functions_action_note(short local_player_index, unsigned long unit_control_flags,
+void stubbs_functions_action_note(short local_player_index, uint32_t unit_control_flags,
 	boolean switch_grenades, real throttle_forward, real throttle_left);
 void stubbs_functions_action_reset(void);
 /* a limb tear started (stubbs_horde.c): (player_action_test_limb_tear) is
@@ -53,14 +54,14 @@ void stubbs_functions_action_note_whistle(void);
 void stubbs_functions_action_note_shove(void);
 void stubbs_functions_action_note_shove_offered(void);
 
-boolean stubbs_functions_object_cannot(long object_index, short what);
+boolean stubbs_functions_object_cannot(int32_t object_index, short what);
 /* (a named unit a Stubbs map places only when a script first uses its
 name: hs_runtime.c, which calls it in every build) */
 boolean stubbs_functions_name_placed_on_demand(short object_name_index);
 /* the objects' activation (players.c's players_compute_combined_pvs): the
 clusters the scripts' object_activation_add_camera and _add_object named,
 each one's visible clusters or'd into the PVS given */
-void stubbs_functions_activation_pvs(unsigned long *pvs);
+void stubbs_functions_activation_pvs(uint32_t *pvs);
 /* (game.c: the list's room in the game state, at the game's start in Stubbs
 mode only, and emptied for a new map or a reset) */
 void stubbs_functions_activation_initialize(void);
@@ -68,7 +69,7 @@ void stubbs_functions_activation_initialize_for_new_map(void);
 #else
 /* (a console leaves Stubbs mode out, HALO_CONSOLE_NO_STUBBS in
 halo_console_features.h: empty ones here) */
-static __inline void stubbs_functions_action_note(short local_player_index, unsigned long unit_control_flags,
+static __inline void stubbs_functions_action_note(short local_player_index, uint32_t unit_control_flags,
 	boolean switch_grenades, real throttle_forward, real throttle_left)
 { (void)local_player_index; (void)unit_control_flags; (void)switch_grenades; (void)throttle_forward; (void)throttle_left; }
 static __inline void stubbs_functions_action_reset(void) { }
@@ -76,9 +77,9 @@ static __inline void stubbs_functions_action_note_limb_tear(void) { }
 static __inline void stubbs_functions_action_note_whistle(void) { }
 static __inline void stubbs_functions_action_note_shove(void) { }
 static __inline void stubbs_functions_action_note_shove_offered(void) { }
-static __inline boolean stubbs_functions_object_cannot(long object_index, short what) { (void)object_index; (void)what; return FALSE; }
+static __inline boolean stubbs_functions_object_cannot(int32_t object_index, short what) { (void)object_index; (void)what; return FALSE; }
 static __inline boolean stubbs_functions_name_placed_on_demand(short object_name_index) { (void)object_name_index; return FALSE; }
-static __inline void stubbs_functions_activation_pvs(unsigned long *pvs) { (void)pvs; }
+static __inline void stubbs_functions_activation_pvs(uint32_t *pvs) { (void)pvs; }
 static __inline void stubbs_functions_activation_initialize(void) { }
 static __inline void stubbs_functions_activation_initialize_for_new_map(void) { }
 #endif

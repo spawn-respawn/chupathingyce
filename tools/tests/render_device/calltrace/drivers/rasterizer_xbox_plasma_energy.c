@@ -38,10 +38,10 @@ struct shader *shader_get_and_verify_type(struct shader *shader, short shader_ty
 	return (struct shader *)shader_memory.bytes;
 }
 
-void rasterizer_set_texture(short stage, short bitmap_type, short bitmap_index, long bitmap_definition_index,
+void rasterizer_set_texture(short stage, short bitmap_type, short bitmap_index, int32_t bitmap_definition_index,
 	short bitmap_sequence_index)
 {
-	trace("rasterizer_set_texture %d %d %d %ld %d\n", stage, bitmap_type, bitmap_index, bitmap_definition_index,
+	trace("rasterizer_set_texture %d %d %d %d %d\n", stage, bitmap_type, bitmap_index, bitmap_definition_index,
 		bitmap_sequence_index);
 }
 
@@ -105,8 +105,8 @@ int main(void)
 	*(short *)(plasma + 0x04) = 2;
 	*(short *)(plasma + 0x0C) = 3;
 	*(short *)(plasma + 0x58) = 4;
-	*(long *)(plasma + 0xB8) = 0x00120034;
-	*(long *)(plasma + 0x100) = 0x00560078;
+	*(int32_t *)(plasma + 0xB8) = 0x00120034;
+	*(int32_t *)(plasma + 0x100) = 0x00560078;
 	global_frame_parameters.game_time_sec = 12.375f;
 	runtime[0] = colors;
 	runtime[1] = exponents;

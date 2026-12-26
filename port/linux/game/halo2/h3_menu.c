@@ -93,7 +93,7 @@ this front end alone, never to this engine's menus or its Guide).
 #include "math/real_math.h"
 #include "objects/objects.h"
 #include "bink/bink_playback.h"
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 char *realpath(char const *path, char *resolved);
 extern real bink_playback_crop_aspect;
 #include "render/render_cameras_internal.h"
@@ -101,7 +101,7 @@ extern real bink_playback_crop_aspect;
 #include "../../src/browser.h"
 #include "../../src/delta_services/adapters/delta_adapters.h"
 #include "titles.h"
-long player_models_first_profile(void);
+int32_t player_models_first_profile(void);
 #endif
 char const *network_game_client_refusal(void);
 
@@ -117,7 +117,7 @@ void h3_menu_update(void);
 boolean h3_menu_wanted(void);
 void h3_menu_declined_reset(void);
 #include "h3_loading.h"
-short h3_outside_objects_find(long *result, short maximum, boolean (*unmarked)(long object_index), boolean (*mark)(long object_index));
+short h3_outside_objects_find(int32_t *result, short maximum, boolean (*unmarked)(int32_t object_index), boolean (*mark)(int32_t object_index));
 boolean halo3_mode_active(void);
 /* (h3_menu_scene.c: the scene's life - its explosions, banshees and cruisers) */
 void h3_menu_scene_update(void);
@@ -131,7 +131,7 @@ const char *platform_folder(enum port_folder folder);
 void h3_menu_campaign_saved(char const *mission, short difficulty) { (void)mission; (void)difficulty; }
 void h3_menu_return_to_forge_lobby(boolean wanted) { (void)wanted; }
 
-short h3_outside_objects_find(long *result, short maximum, boolean (*unmarked)(long object_index), boolean (*mark)(long object_index))
+short h3_outside_objects_find(int32_t *result, short maximum, boolean (*unmarked)(int32_t object_index), boolean (*mark)(int32_t object_index))
 {
 	(void)result; (void)maximum; (void)unmarked; (void)mark;
 	return 0;
@@ -164,18 +164,18 @@ void h3_loading_level_gone(char const *name) { (void)name; }
 void platform_log(char const *format, ...);
 void platform_contiguous_side_begin(void);
 void platform_contiguous_side_end(void);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 char const *h3_maps_directory_of(char const *name);
-void h3_bitmaps_read_rgba(struct h3_cache *cache, long const *tags, long count, unsigned char **pixels, unsigned long *widths,
-	unsigned long *heights);
+void h3_bitmaps_read_rgba(struct h3_cache *cache, int32_t const *tags, int32_t count, unsigned char **pixels, uint32_t *widths,
+	uint32_t *heights);
 void h3_bitmap_free(unsigned char *pixels);
-void h3_bitmap_image_read_rgba(struct h3_cache *cache, long tag, long image, unsigned char **pixels, unsigned long *width,
-	unsigned long *height);
+void h3_bitmap_image_read_rgba(struct h3_cache *cache, int32_t tag, int32_t image, unsigned char **pixels, uint32_t *width,
+	uint32_t *height);
 void director_script_camera(boolean scripted);
 void scripted_camera_set_camera_point_absolute(real_point3d const *position, real_vector3d const *forward, real_vector3d const *up,
 	real field_of_view, word transition_time);
 void main_goto_main_menu(void);
-long halo_screen_width(void);
+int32_t halo_screen_width(void);
 
 /* ---------- constants */
 
@@ -597,12 +597,12 @@ static char const *const h3m_difficulty_descriptions[] =
 
 struct h3m_texture
 {
-	long tag;
+	int32_t tag;
 	struct bitmap_data *bitmap;
 	/* (a lit glass's - the lists' selection bar -: its light, drawn added over its darkening: textures_read) */
 	struct bitmap_data *glow;
-	long width, height;          /* the image's */
-	long texture_width, texture_height;
+	int32_t width, height;          /* the image's */
+	int32_t texture_width, texture_height;
 	short sequence_count;
 	float sequences[H3M_MAXIMUM_SEQUENCES][4]; /* (left, right, top, bottom: 0..1 of the image) */
 	/* (the first sequence's sprites: the difficulty sheet's four, the game types' twelve, the spinners' thirty) */
@@ -610,7 +610,7 @@ struct h3m_texture
 	float frames[H3M_MAXIMUM_FRAMES][4];
 	/* (which of the tag's images this is - 0 its first -, and each sprite's image: the stick
 	layout's sheet is five pictures, a sprite each) */
-	long image;
+	int32_t image;
 	short frame_images[H3M_MAXIMUM_FRAMES];
 };
 
@@ -619,9 +619,9 @@ struct h3m_bitmap
 	short bounds[4];             /* (top, left, bottom, right: the frame's) */
 	short depth;
 	short sequence;
-	long tag;
+	int32_t tag;
 	boolean shader;              /* (a custom pixel shader: a blur, not drawn) */
-	unsigned long flags;         /* (0x10: rendered as a screen blur) */
+	uint32_t flags;         /* (0x10: rendered as a screen blur) */
 	short blend;                 /* (Halo 3's blend method, 0x5C) */
 	short animation;             /* (its animation collection: an index of h3m.collections, NONE) */
 	char name[48];
@@ -633,11 +633,11 @@ struct h3m_text
 {
 	short bounds[4];
 	short depth;
-	unsigned long value;         /* (its string id) */
+	uint32_t value;         /* (its string id) */
 	char value_name[48];
 	char name[48];
 	float color[3];
-	unsigned long flags;         /* (3 left, 4 right justified, 6 uppercase, 15 single drop shadow, 16 none, 18 not wrapped) */
+	uint32_t flags;         /* (3 left, 4 right justified, 6 uppercase, 15 single drop shadow, 16 none, 18 not wrapped) */
 	short font;                  /* (Halo 3's font id, 0x48) */
 	short animation;
 	char group[32];
@@ -653,7 +653,7 @@ struct h3m_list
 	short row_left[H3M_MAXIMUM_ROWS];
 	short item_count;
 	char datasource[48];
-	long datasource_tag;
+	int32_t datasource_tag;
 	/* the skin's: its first text and its first bitmap (the focus bar) */
 	boolean skin_text_present, skin_bar_present;
 	struct h3m_text skin_text;
@@ -672,7 +672,7 @@ struct h3m_screen
 	struct h3m_text texts[H3M_MAXIMUM_TEXTS];
 	struct h3m_list lists[H3M_MAXIMUM_LISTS];
 	/* (its strings: the unic's English range) */
-	long string_first, string_count;
+	int32_t string_first, string_count;
 	/* its legend: the button key's text (A Select, B Back...) at its place */
 	boolean legend_present;
 	struct h3m_text legend;
@@ -684,7 +684,7 @@ struct h3m_keys
 {
 	short count;
 	boolean loop;
-	long time[H3M_MAXIMUM_KEYS];
+	int32_t time[H3M_MAXIMUM_KEYS];
 	float value[H3M_MAXIMUM_KEYS][6];
 };
 
@@ -693,14 +693,14 @@ a corner -, the point, the factors; its rotation keys: the origin likewise, degr
 keys: sequence and frame, held till the next key) */
 struct h3m_animation
 {
-	long tag;
+	int32_t tag;
 	struct h3m_keys color, position, scale, rotation, sprite;
 };
 
 /* a widget's animation collection (wacd): ambient focused, unfocused, transition in */
 struct h3m_collection
 {
-	long tag;
+	int32_t tag;
 	short focused, unfocused, transition;
 	/* (its screen left: transition from 0x60; back: from 0x80, to 0x90; a display group shown
 	0xE0; a list's item taking the focus 0x100, losing it 0x110) */
@@ -712,14 +712,14 @@ struct h3m_picture
 {
 	char name[32];
 	struct bitmap_data *bitmap;
-	long width, height, texture_width, texture_height;
+	int32_t width, height, texture_width, texture_height;
 	boolean tried;
 };
 
 struct h3m_string
 {
-	unsigned long id;
-	unsigned long offset;        /* (in the data) */
+	uint32_t id;
+	uint32_t offset;        /* (in the data) */
 };
 
 struct h3m_camera
@@ -732,24 +732,24 @@ struct h3m_camera
 static struct
 {
 	boolean tried, loaded, declined, asked;
-	long scenario_index;
-	unsigned long generation;
+	int32_t scenario_index;
+	uint32_t generation;
 	struct h3m_screen screens[NUMBER_OF_H3M_SCREENS];
 	struct h3m_texture textures[H3M_MAXIMUM_TEXTURES];
-	long texture_count;
+	int32_t texture_count;
 	/* the English strings */
 	struct h3m_string *strings;
-	long string_count;
+	int32_t string_count;
 	char *string_data;
-	unsigned long string_data_size;
+	uint32_t string_data_size;
 	/* the text colours (wigl) */
-	long color_count;
-	unsigned long color_ids[32];
+	int32_t color_count;
+	uint32_t color_ids[32];
 	float colors[32][3];
 	float default_color[3];
 	/* the scene's camera points */
 	struct h3m_camera cameras[H3M_MAXIMUM_CAMERAS];
-	long camera_count;
+	int32_t camera_count;
 	short camera_shown;
 	/* the scenario's global screen effect (scnr 0x6C0: the main menu's levels\ui\mainmenu\sky\ui):
 	desaturation, gamma reduce, gamma enhance, filter, floor (h3_frame_screen_effect_set's) */
@@ -778,40 +778,40 @@ static struct
 	keeps it, B takes back the one before), when it last changed and which way (the arrow's blink) */
 	boolean editing;
 	short edit_before, edit_direction;
-	unsigned long edit_at;
+	uint32_t edit_at;
 	/* (the spinner's arrows: ui\halox\start_menu\panes\common\spinner\left_arrow, right_arrow) */
-	long arrow_tags[2];
-	long matte_tag;              /* (the appearance scene's matte's bitmap - the armour card's backdrop) */
+	int32_t arrow_tags[2];
+	int32_t matte_tag;              /* (the appearance scene's matte's bitmap - the armour card's backdrop) */
 	/* (the profile's colours: matg's 30, 0xRRGGBB) */
-	unsigned long profile_colors[32];
-	long profile_color_count;
+	uint32_t profile_colors[32];
+	int32_t profile_color_count;
 	wchar_t settings_layouts[2][48];
 	boolean held[NUMBER_OF_H3M_INPUTS];
-	unsigned long next_repeat[NUMBER_OF_H3M_INPUTS];
-	unsigned long shown_at;
+	uint32_t next_repeat[NUMBER_OF_H3M_INPUTS];
+	uint32_t shown_at;
 	struct bitmap_data *white;
 	/* the animations */
 	struct h3m_animation animations[H3M_MAXIMUM_ANIMATIONS];
-	long animation_count;
+	int32_t animation_count;
 	struct h3m_collection collections[H3M_MAXIMUM_COLLECTIONS];
-	long collection_count;
-	unsigned long screen_at;     /* (when the screen on top was shown: its transition's start) */
+	int32_t collection_count;
+	uint32_t screen_at;     /* (when the screen on top was shown: its transition's start) */
 	/* when each open screen was shown (its transition in's start) and whether by a screen over
 	it closing (its "back to" animations then); the screen leaving - closed, or covered by
 	one that is no overlay -, drawn with its transition out for H3M_LEAVE_MS: its focus, when
 	it was shown, when it left, whether backwards, whether it was an overlay (the screen under
 	it stood all along), the scene it showed (held till the curtain is drawn) */
-	unsigned long at[6];
+	uint32_t at[6];
 	boolean revealed[6];
 	short leaving, leaving_focus, leaving_scene;
-	unsigned long leaving_at, leaving_shown;
+	uint32_t leaving_at, leaving_shown;
 	boolean leaving_back, leaving_over;
 	/* (the top list's focus: when it moved and from which row) */
-	unsigned long focus_at;
+	uint32_t focus_at;
 	short focus_before;
 	/* the levels' and maps' pictures */
 	struct h3m_picture pictures[H3M_MAXIMUM_PICTURES];
-	long picture_count;
+	int32_t picture_count;
 } h3m;
 
 /* the roster's row (ui\\halox\\common\\roster\\roster.skn3: every bitmap and text of the skin) */
@@ -822,7 +822,7 @@ static struct
 	struct h3m_text texts[8];
 } h3m_roster;
 
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* a settings row's options - its spinner's datasource (dsrc): each one's name and description,
 the map's own strings (kept in h3m.string_data); an armour part's also its permutation's name */
@@ -872,9 +872,9 @@ static void extra_reset(void)
 
 /* ---------- private code: the map file itself (its strings, its camera points) */
 
-static unsigned long be32(unsigned char const *p)
+static uint32_t be32(unsigned char const *p)
 {
-	return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) | ((unsigned long)p[2] << 8) | p[3];
+	return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
 static unsigned short be16(unsigned char const *p)
@@ -884,7 +884,7 @@ static unsigned short be16(unsigned char const *p)
 
 static float bef(unsigned char const *p)
 {
-	unsigned long v = be32(p);
+	uint32_t v = be32(p);
 	float f;
 
 	memcpy(&f, &v, 4);
@@ -894,21 +894,21 @@ static float bef(unsigned char const *p)
 struct h3m_raw
 {
 	FILE *file;
-	unsigned long masks[4], section_address[4], section_size[4];
-	unsigned long virtual_base, tag_file;
-	long tag_count, group_count;
+	uint32_t masks[4], section_address[4], section_size[4];
+	uint32_t virtual_base, tag_file;
+	int32_t tag_count, group_count;
 	unsigned char *tags, *groups, *debug;
-	unsigned long debug_file, debug_size;
-	long name_count;
-	unsigned long names_data, names_index; /* (in debug) */
+	uint32_t debug_file, debug_size;
+	int32_t name_count;
+	uint32_t names_data, names_index; /* (in debug) */
 };
 
-static boolean raw_at(struct h3m_raw *raw, unsigned long offset, unsigned long size, void *out)
+static boolean raw_at(struct h3m_raw *raw, uint32_t offset, uint32_t size, void *out)
 {
-	return fseek(raw->file, (long)offset, SEEK_SET) == 0 && fread(out, 1, size, raw->file) == size;
+	return fseek(raw->file, (int32_t)offset, SEEK_SET) == 0 && fread(out, 1, size, raw->file) == size;
 }
 
-static unsigned long raw_v2f(struct h3m_raw const *raw, unsigned long address)
+static uint32_t raw_v2f(struct h3m_raw const *raw, uint32_t address)
 {
 	return address - raw->virtual_base + raw->tag_file;
 }
@@ -946,7 +946,7 @@ static boolean raw_open(struct h3m_raw *raw, char const *name)
 	raw->tag_file = raw->section_address[2] + raw->masks[2];
 	raw->debug_file = raw->section_address[0] + raw->masks[0];
 	raw->debug_size = raw->section_size[0];
-	raw->name_count = (long)be32(header + 0x2B4);
+	raw->name_count = (int32_t)be32(header + 0x2B4);
 	raw->names_data = be32(header + 0x2B8) + raw->masks[0] - raw->debug_file;
 	raw->names_index = be32(header + 0x2C0) + raw->masks[0] - raw->debug_file;
 	if (!raw_at(raw, raw_v2f(raw, be32(header + 0x10)), 16, index))
@@ -954,13 +954,13 @@ static boolean raw_open(struct h3m_raw *raw, char const *name)
 		raw_close(raw);
 		return FALSE;
 	}
-	raw->group_count = (long)be32(index);
-	raw->tag_count = (long)be32(index + 8);
+	raw->group_count = (int32_t)be32(index);
+	raw->tag_count = (int32_t)be32(index + 8);
 	if (raw->group_count < 1 || raw->group_count > 1024 || raw->tag_count < 1 || raw->tag_count > 65536 || raw->debug_size > (64UL << 20) ||
 		!(raw->groups = malloc((size_t)raw->group_count * 16)) || !(raw->tags = malloc((size_t)raw->tag_count * 8)) ||
 		!(raw->debug = malloc(raw->debug_size)) ||
-		!raw_at(raw, raw_v2f(raw, be32(index + 4)), (unsigned long)raw->group_count * 16, raw->groups) ||
-		!raw_at(raw, raw_v2f(raw, be32(index + 12)), (unsigned long)raw->tag_count * 8, raw->tags) ||
+		!raw_at(raw, raw_v2f(raw, be32(index + 4)), (uint32_t)raw->group_count * 16, raw->groups) ||
+		!raw_at(raw, raw_v2f(raw, be32(index + 12)), (uint32_t)raw->tag_count * 8, raw->tags) ||
 		!raw_at(raw, raw->debug_file, raw->debug_size, raw->debug))
 	{
 		raw_close(raw);
@@ -970,20 +970,20 @@ static boolean raw_open(struct h3m_raw *raw, char const *name)
 }
 
 /* a tag of group (NULL name: the first) its file offset; 0 none */
-static unsigned long raw_find(struct h3m_raw const *raw, unsigned long group, char const *name)
+static uint32_t raw_find(struct h3m_raw const *raw, uint32_t group, char const *name)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < raw->tag_count; i++)
 	{
 		unsigned short g = be16(raw->tags + 8 * i);
-		unsigned long at;
+		uint32_t at;
 
 		if (g == 0xFFFF || g >= raw->group_count || be32(raw->groups + 16 * g) != group)
 			continue;
 		if (name)
 		{
-			if (i >= raw->name_count || raw->names_index + 4 * (unsigned long)i + 4 > raw->debug_size)
+			if (i >= raw->name_count || raw->names_index + 4 * (uint32_t)i + 4 > raw->debug_size)
 				continue;
 			at = raw->names_data + be32(raw->debug + raw->names_index + 4 * i);
 			/* (the name and its end: within the debug section) */
@@ -998,14 +998,14 @@ static unsigned long raw_find(struct h3m_raw const *raw, unsigned long group, ch
 /* the English strings: matg's locale (its index and data in the locale section) */
 static boolean ui_linear(void);
 static void ui_linear_texel(unsigned char *t);
-static void local_profile_name(wchar_t *out, long size);
+static void local_profile_name(wchar_t *out, int32_t size);
 
 static void strings_read(struct h3m_raw *raw)
 {
-	unsigned long matg = raw_find(raw, 'matg', NULL);
+	uint32_t matg = raw_find(raw, 'matg', NULL);
 	unsigned char locale[16], *index = NULL;
-	unsigned long count, size;
-	long i;
+	uint32_t count, size;
+	int32_t i;
 
 	if (!matg || !raw_at(raw, matg + 0x1C4, 16, locale))
 		return;
@@ -1025,20 +1025,20 @@ static void strings_read(struct h3m_raw *raw)
 	}
 	h3m.string_data[size] = 0;
 	h3m.string_data_size = size;
-	for (i = 0; i < (long)count; i++)
+	for (i = 0; i < (int32_t)count; i++)
 	{
 		h3m.strings[i].id = be32(index + 8 * i);
 		h3m.strings[i].offset = be32(index + 8 * i + 4) < size ? be32(index + 8 * i + 4) : size;
 	}
-	h3m.string_count = (long)count;
+	h3m.string_count = (int32_t)count;
 	free(index);
-	platform_log("h3 menu: %ld English strings (%lu bytes)", h3m.string_count, size);
+	platform_log("h3 menu: %d English strings (%u bytes)", h3m.string_count, size);
 }
 
 /* a unic's English range */
-static void unic_range(struct h3m_raw *raw, char const *name, long *first, long *count)
+static void unic_range(struct h3m_raw *raw, char const *name, int32_t *first, int32_t *count)
 {
-	unsigned long at = name ? raw_find(raw, 'unic', name) : 0;
+	uint32_t at = name ? raw_find(raw, 'unic', name) : 0;
 	unsigned char range[4];
 
 	*first = *count = 0;
@@ -1052,18 +1052,18 @@ static void unic_range(struct h3m_raw *raw, char const *name, long *first, long 
 /* the scene's camera points (scnr 0x43C, 0x40 each: name 4, position 0x28, orientation 0x34) */
 static void cameras_read(struct h3m_raw *raw)
 {
-	unsigned long scenario = raw_find(raw, 'scnr', NULL);
+	uint32_t scenario = raw_find(raw, 'scnr', NULL);
 	unsigned char block[8], point[0x40];
-	long count, i;
+	int32_t count, i;
 
 	if (!scenario || !raw_at(raw, scenario + 0x43C, 8, block))
 		return;
-	count = (long)be32(block);
+	count = (int32_t)be32(block);
 	for (i = 0; i < count && h3m.camera_count < H3M_MAXIMUM_CAMERAS; i++)
 	{
 		struct h3m_camera *camera = &h3m.cameras[h3m.camera_count];
 
-		if (!raw_at(raw, raw_v2f(raw, be32(block + 4)) + 0x40 * (unsigned long)i, 0x40, point))
+		if (!raw_at(raw, raw_v2f(raw, be32(block + 4)) + 0x40 * (uint32_t)i, 0x40, point))
 			break;
 		snprintf(camera->name, sizeof(camera->name), "%.31s", (char const *)point + 4);
 		camera->position.x = bef(point + 0x28);
@@ -1083,7 +1083,7 @@ sefc plugin's fields). The main menu's ("ui") desaturates the scene wholly and f
 filter's ratio, 0.21 : 0.35 : 1 decoded) */
 static void screen_effect_read(struct h3m_raw *raw)
 {
-	unsigned long scenario = raw_find(raw, 'scnr', NULL), effect;
+	uint32_t scenario = raw_find(raw, 'scnr', NULL), effect;
 	unsigned char reference[16], block[8], e[0x84];
 	unsigned short index;
 
@@ -1091,7 +1091,7 @@ static void screen_effect_read(struct h3m_raw *raw)
 	if (!scenario || !raw_at(raw, scenario + 0x6C0, 16, reference) || be32(reference) != 'sefc' || be32(reference + 12) == 0xFFFFFFFFUL)
 		return;
 	index = (unsigned short)(be32(reference + 12) & 0xFFFF);
-	if ((long)index >= raw->tag_count || !(effect = raw_v2f(raw, be32(raw->tags + 8 * index + 4))) || !raw_at(raw, effect, 8, block) ||
+	if ((int32_t)index >= raw->tag_count || !(effect = raw_v2f(raw, be32(raw->tags + 8 * index + 4))) || !raw_at(raw, effect, 8, block) ||
 		be32(block) < 1 || !raw_at(raw, raw_v2f(raw, be32(block + 4)), 0x84, e))
 	{
 		return;
@@ -1166,28 +1166,28 @@ static void tracks_free(void)
 static void tracks_read(struct h3_cache *cache, struct h3m_raw *raw)
 {
 	static char const *const names[H3M_TRACKS] = { "camera_path_main1", "camera_path_main2", "camera_path_main3" };
-	unsigned long scenario = raw_find(raw, 'scnr', NULL);
+	uint32_t scenario = raw_find(raw, 'scnr', NULL);
 	unsigned char block[8], flag[0x1C];
-	long jmad = h3_cache_find_tag(cache, 'jmad', "objects\\characters\\cinematic_camera\\ui\\main_menu\\main_menu");
+	int32_t jmad = h3_cache_find_tag(cache, 'jmad', "objects\\characters\\cinematic_camera\\ui\\main_menu\\main_menu");
 	struct h2_graph_source source;
 	struct h3_animation_source *opened;
 	char why[160];
-	unsigned long group_tag, address, nodes = 0, animations = 0;
-	long node_count = 0, animation_count = 0, i, count;
+	uint32_t group_tag, address, nodes = 0, animations = 0;
+	int32_t node_count = 0, animation_count = 0, i, count;
 	short parents[H3M_TRACK_MAXIMUM_NODES];
 
 	tracks_free();
 	if (scenario && raw_at(raw, scenario + 0x430, 8, block))
 	{
-		count = (long)be32(block);
+		count = (int32_t)be32(block);
 		for (i = 0; i < count && i < 64; i++)
 		{
 			char const *name;
 
-			if (!raw_at(raw, raw_v2f(raw, be32(block + 4)) + 0x1C * (unsigned long)i, 0x1C, flag))
+			if (!raw_at(raw, raw_v2f(raw, be32(block + 4)) + 0x1C * (uint32_t)i, 0x1C, flag))
 				break;
 			name = h3_cache_string(cache, be32(flag + 4));
-			platform_log("h3 menu: cutscene flag %ld %s at %.2f %.2f %.2f facing %.3f %.3f", i, name ? name : "?", bef(flag + 8), bef(flag + 12),
+			platform_log("h3 menu: cutscene flag %d %s at %.2f %.2f %.2f facing %.3f %.3f", i, name ? name : "?", bef(flag + 8), bef(flag + 12),
 				bef(flag + 16), bef(flag + 0x14), bef(flag + 0x18));
 			if ((name && strstr(name, "anchor")) || (!h3m_path.anchored && i == count - 1 && count == 1))
 			{
@@ -1203,7 +1203,7 @@ static void tracks_read(struct h3_cache *cache, struct h3m_raw *raw)
 	why[0] = 0;
 	if (jmad == NONE || !h3m_path.anchored || !(opened = h3_animation_source_open(cache, jmad, &source, why, sizeof(why))))
 	{
-		platform_log("h3 menu: the main menu's camera tracks not read (graph %ld, anchor %d): %s", jmad, (int)h3m_path.anchored, why);
+		platform_log("h3 menu: the main menu's camera tracks not read (graph %d, anchor %d): %s", jmad, (int)h3m_path.anchored, why);
 		return;
 	}
 	if (source.tag_get(source.context, jmad, &group_tag, &address) &&
@@ -1213,9 +1213,9 @@ static void tracks_read(struct h3_cache *cache, struct h3m_raw *raw)
 	{
 		for (i = 0; i < node_count; i++)
 		{
-			unsigned char const *c = source.at(source.context, nodes + source.layout->node_size * (unsigned long)i, source.layout->node_size);
+			unsigned char const *c = source.at(source.context, nodes + source.layout->node_size * (uint32_t)i, source.layout->node_size);
 			char text[64] = "";
-			unsigned long id = 0;
+			uint32_t id = 0;
 			short parent = NONE;
 
 			if (c)
@@ -1225,14 +1225,14 @@ static void tracks_read(struct h3_cache *cache, struct h3m_raw *raw)
 			}
 			source.string(source.context, id, text, sizeof(text));
 			parents[i] = parent;
-			platform_log("h3 menu: camera graph node %ld %s parent %d", i, text, (int)parent);
+			platform_log("h3 menu: camera graph node %d %s parent %d", i, text, (int)parent);
 		}
 		for (i = 0; i < animation_count; i++)
 		{
-			unsigned char const *e = source.at(source.context, animations + source.layout->animation_size * (unsigned long)i, source.layout->animation_size);
+			unsigned char const *e = source.at(source.context, animations + source.layout->animation_size * (uint32_t)i, source.layout->animation_size);
 			unsigned char entry[0x100];
 			char text[64] = "";
-			unsigned long id = 0;
+			uint32_t id = 0;
 			short frames = 0, k, f, n;
 			struct h2_animation_data d;
 			struct h2_animation_pose *poses;
@@ -1244,14 +1244,14 @@ static void tracks_read(struct h3_cache *cache, struct h3m_raw *raw)
 			memcpy(&id, entry, 4);
 			memcpy(&frames, entry + source.layout->a_frames, 2);
 			source.string(source.context, id, text, sizeof(text));
-			platform_log("h3 menu: camera graph animation %ld %s: %d frames", i, text, (int)frames);
+			platform_log("h3 menu: camera graph animation %d %s: %d frames", i, text, (int)frames);
 			for (k = 0; k < H3M_TRACKS; k++)
 			{
 				if (!strcmp(text, names[k]))
 					break;
 			}
 			if (k == H3M_TRACKS || h3m_path.tracks[k].places || frames < 1 || frames > 20000 ||
-				!source.animation_data(source.context, animations + source.layout->animation_size * (unsigned long)i, &d) || !d.bytes ||
+				!source.animation_data(source.context, animations + source.layout->animation_size * (uint32_t)i, &d) || !d.bytes ||
 				!(poses = calloc((size_t)frames * (size_t)node_count, sizeof(*poses))))
 			{
 				continue;
@@ -1272,7 +1272,7 @@ static void tracks_read(struct h3_cache *cache, struct h3m_raw *raw)
 
 					for (n = 0; n < node_count; n++)
 					{
-						struct h2_animation_pose const *local = &poses[(long)f * node_count + n];
+						struct h2_animation_pose const *local = &poses[(int32_t)f * node_count + n];
 						short c;
 
 						world[n] = *local;
@@ -1321,7 +1321,7 @@ The scenario's object names (0xB0, 0x24 each) and its bipeds', weapons' and scen
 enum { H3M_MAXIMUM_ACTORS = 24 };
 static struct
 {
-	long count;
+	int32_t count;
 	struct { short scene; real_point3d position; char name[32]; } actors[H3M_MAXIMUM_ACTORS];
 } h3m_actors;
 
@@ -1332,13 +1332,13 @@ whichever of the level's make and the menu's load comes first) */
 enum { H3M_MAXIMUM_HELD = 8 };
 static struct
 {
-	long count;
+	int32_t count;
 	struct { char name[32]; real_point3d position; } held[H3M_MAXIMUM_HELD];
 } h3m_held;
 
 void h3_menu_actor_held(char const *name, float const *position)
 {
-	long i;
+	int32_t i;
 
 	if (!name)
 		return;
@@ -1375,36 +1375,36 @@ its Spartans at -7.4 -1.1 -1.5: behind it and below) */
 enum { H3M_MAXIMUM_LIGHTS = 12 };
 static struct
 {
-	long count;
+	int32_t count;
 	struct { real_point3d position; real_vector3d direction; float range, cone, intensity; boolean spot; } lights[H3M_MAXIMUM_LIGHTS];
 } h3m_lights;
 
 static void lights_read(struct h3m_raw *raw)
 {
-	unsigned long scenario = raw_find(raw, 'scnr', NULL);
+	uint32_t scenario = raw_find(raw, 'scnr', NULL);
 	unsigned char block[8], palette[8], placement[0x30], entry[0x30], light[0x60], function[16];
-	long count, palette_count, i;
+	int32_t count, palette_count, i;
 
 	h3m_lights.count = 0;
 	if (!scenario || !raw_at(raw, scenario + 0x1D0, 8, block) || !raw_at(raw, scenario + 0x1DC, 8, palette))
 		return;
-	count = (long)be32(block);
-	palette_count = (long)be32(palette);
+	count = (int32_t)be32(block);
+	palette_count = (int32_t)be32(palette);
 	for (i = 0; i < count && h3m_lights.count < H3M_MAXIMUM_LIGHTS; i++)
 	{
 		short index;
-		unsigned long datum, address, size;
+		uint32_t datum, address, size;
 		real_euler_angles3d angles;
 		real_vector3d forward, up;
 		float low, high;
 
-		if (!raw_at(raw, raw_v2f(raw, be32(block + 4)) + 0x8C * (unsigned long)i, sizeof(placement), placement))
+		if (!raw_at(raw, raw_v2f(raw, be32(block + 4)) + 0x8C * (uint32_t)i, sizeof(placement), placement))
 			break;
 		index = (short)be16(placement);
-		if (index < 0 || index >= palette_count || !raw_at(raw, raw_v2f(raw, be32(palette + 4)) + 0x10 * (unsigned long)index, sizeof(entry), entry))
+		if (index < 0 || index >= palette_count || !raw_at(raw, raw_v2f(raw, be32(palette + 4)) + 0x10 * (uint32_t)index, sizeof(entry), entry))
 			continue;
 		datum = be32(entry + 0xC);
-		if (datum == 0xFFFFFFFFUL || (long)(datum & 0xFFFF) >= raw->tag_count)
+		if (datum == 0xFFFFFFFFUL || (int32_t)(datum & 0xFFFF) >= raw->tag_count)
 			continue;
 		address = raw_v2f(raw, be32(raw->tags + 8 * (datum & 0xFFFF) + 4));
 		if (!raw_at(raw, address, sizeof(light), light))
@@ -1433,7 +1433,7 @@ static void lights_read(struct h3m_raw *raw)
 		h3m_lights.lights[h3m_lights.count].range = bef(light + 8);
 		h3m_lights.lights[h3m_lights.count].cone = bef(light + 0x14);
 		h3m_lights.lights[h3m_lights.count].intensity = 0.5f * (low + high);
-		platform_log("h3 menu: light %ld at %.2f %.2f %.2f towards %.2f %.2f %.2f: %s, range %.1f, cone %.2f, intensity %.1f", i,
+		platform_log("h3 menu: light %d at %.2f %.2f %.2f towards %.2f %.2f %.2f: %s, range %.1f, cone %.2f, intensity %.1f", i,
 			h3m_lights.lights[h3m_lights.count].position.x, h3m_lights.lights[h3m_lights.count].position.y,
 			h3m_lights.lights[h3m_lights.count].position.z, -forward.i, -forward.j, -forward.k,
 			h3m_lights.lights[h3m_lights.count].spot ? "a spot" : "a point", h3m_lights.lights[h3m_lights.count].range,
@@ -1452,7 +1452,7 @@ HALO_H3_MENU_LIGHTS=0: none, as before; =2: the light itself too */
 boolean h3_menu_object_light(real_point3d const *position, real_vector3d *direction, float *light, float *ambient)
 {
 	static float gain = -1.0f, around;
-	long i, best = NONE;
+	int32_t i, best = NONE;
 	float best_light = 0.0f;
 
 	if (!h3m.loaded || !h3m_lights.count || !h3_menu_scene())
@@ -1510,7 +1510,7 @@ boolean h3_menu_flag_at(real_point3d const *position)
 
 static void actors_read(struct h3m_raw *raw)
 {
-	static struct { unsigned long block, size; } const blocks[] = { { 0xD4, 0x74 }, { 0x11C, 0xA8 }, { 0xBC, 0xB4 } };
+	static struct { uint32_t block, size; } const blocks[] = { { 0xD4, 0x74 }, { 0x11C, 0xA8 }, { 0xBC, 0xB4 } };
 	static struct { char const *prefix; short scene; } const prefixes[] =
 	{
 		{ "campaign_", _h3m_main_campaign }, { "custom_", _h3m_main_custom_games }, { "editor_", _h3m_main_forge },
@@ -1519,10 +1519,10 @@ static void actors_read(struct h3m_raw *raw)
 		h3_level.c (flag 1), so this holds it to the theater should it be; the theater's cruiser in Xenia is not made yet) */
 		{ "cruiser3", _h3m_main_theater },
 	};
-	unsigned long scenario = raw_find(raw, 'scnr', NULL);
+	uint32_t scenario = raw_find(raw, 'scnr', NULL);
 	unsigned char names[8], block[8], e[0x24], name[0x24];
 	unsigned b, k;
-	long i;
+	int32_t i;
 
 	h3m_actors.count = 0;
 	if (!scenario || !raw_at(raw, scenario + 0xB0, 8, names))
@@ -1531,15 +1531,15 @@ static void actors_read(struct h3m_raw *raw)
 	{
 		if (!raw_at(raw, scenario + blocks[b].block, 8, block))
 			continue;
-		for (i = 0; i < (long)be32(block) && i < 256 && h3m_actors.count < H3M_MAXIMUM_ACTORS; i++)
+		for (i = 0; i < (int32_t)be32(block) && i < 256 && h3m_actors.count < H3M_MAXIMUM_ACTORS; i++)
 		{
 			short index;
 
-			if (!raw_at(raw, raw_v2f(raw, be32(block + 4)) + blocks[b].size * (unsigned long)i, sizeof(e), e))
+			if (!raw_at(raw, raw_v2f(raw, be32(block + 4)) + blocks[b].size * (uint32_t)i, sizeof(e), e))
 				break;
 			index = (short)be16(e + 2);
-			if (index < 0 || (unsigned long)index >= be32(names) ||
-				!raw_at(raw, raw_v2f(raw, be32(names + 4)) + 0x24 * (unsigned long)index, sizeof(name), name))
+			if (index < 0 || (uint32_t)index >= be32(names) ||
+				!raw_at(raw, raw_v2f(raw, be32(names + 4)) + 0x24 * (uint32_t)index, sizeof(name), name))
 			{
 				continue;
 			}
@@ -1556,7 +1556,7 @@ static void actors_read(struct h3m_raw *raw)
 					snprintf(h3m_actors.actors[h3m_actors.count].name, sizeof(h3m_actors.actors[h3m_actors.count].name), "%s",
 						(char const *)name);
 					{
-						long h;
+						int32_t h;
 
 						for (h = 0; h < h3m_held.count; h++)
 						{
@@ -1573,7 +1573,7 @@ static void actors_read(struct h3m_raw *raw)
 			}
 		}
 	}
-	platform_log("h3 menu: %ld lobby actors' places", h3m_actors.count);
+	platform_log("h3 menu: %d lobby actors' places", h3m_actors.count);
 }
 
 /* (each update: the lobby's actors shown, the others' hidden. HALO_H3_MENU_ACTORS=0: all shown) */
@@ -1587,7 +1587,7 @@ static void actors_update(short scene)
 	object_iterator_new(&iterator, _object_mask_all, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
-		long k;
+		int32_t k;
 		short of = NONE;
 
 		for (k = 0; k < h3m_actors.count && of == NONE; k++)
@@ -1604,14 +1604,14 @@ static void actors_update(short scene)
 }
 
 /* (UTF-8 to the engine's wide text, Halo 3's markup - <color ...>, <build_number/> - left out) */
-static void wide_from_utf8(wchar_t *out, long size, char const *in)
+static void wide_from_utf8(wchar_t *out, int32_t size, char const *in)
 {
-	long n = 0;
+	int32_t n = 0;
 	unsigned char const *p = (unsigned char const *)in;
 
 	while (*p && n < size - 1)
 	{
-		unsigned long c = *p++;
+		uint32_t c = *p++;
 
 		if (c == '<')
 		{
@@ -1624,7 +1624,7 @@ static void wide_from_utf8(wchar_t *out, long size, char const *in)
 		if (c >= 0xC0 && c < 0xE0 && (p[0] & 0xC0) == 0x80)
 			c = ((c & 0x1F) << 6) | (p[0] & 0x3F), p += 1;
 		else if (c >= 0xE0 && c < 0xF0 && (p[0] & 0xC0) == 0x80 && (p[1] & 0xC0) == 0x80)
-			c = ((c & 0x0F) << 12) | ((unsigned long)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
+			c = ((c & 0x0F) << 12) | ((uint32_t)(p[0] & 0x3F) << 6) | (p[1] & 0x3F), p += 2;
 		else if (c >= 0x80)
 			continue;
 		if (c == '\r' || c == '\n')
@@ -1637,9 +1637,9 @@ static void wide_from_utf8(wchar_t *out, long size, char const *in)
 		memmove(out, out + 1, sizeof(wchar_t) * (size_t)n--);
 }
 
-static void wide_from_ascii(wchar_t *out, long size, char const *in)
+static void wide_from_ascii(wchar_t *out, int32_t size, char const *in)
 {
-	long n = 0;
+	int32_t n = 0;
 
 	while (in[n] && n < size - 1)
 	{
@@ -1668,9 +1668,9 @@ static boolean string_has_token(char const *text)
 }
 
 /* a string id's English text: in the screen's range first, else anywhere */
-static boolean string_text(struct h3m_screen const *screen, unsigned long id, wchar_t *out, long size)
+static boolean string_text(struct h3m_screen const *screen, uint32_t id, wchar_t *out, int32_t size)
 {
-	long i;
+	int32_t i;
 
 	out[0] = 0;
 	if (!id || !h3m.strings)
@@ -1703,9 +1703,9 @@ static boolean string_text(struct h3m_screen const *screen, unsigned long id, wc
 
 /* a string of the map's English strings by its text (the first that begins
 with prefix), its tokens (<lobby-privacy/> ...) left out; FALSE when none */
-static boolean string_by_text(char const *prefix, wchar_t *out, long size)
+static boolean string_by_text(char const *prefix, wchar_t *out, int32_t size)
 {
-	long i;
+	int32_t i;
 	size_t n = strlen(prefix);
 
 	out[0] = 0;
@@ -1741,16 +1741,16 @@ static boolean string_by_text(char const *prefix, wchar_t *out, long size)
 	return FALSE;
 }
 
-static void local_profile_name(wchar_t *out, long size);
+static void local_profile_name(wchar_t *out, int32_t size);
 #include "h3_menu_net.inc"
 
 /* the disc's maps\info\<name>.mapinfo: its English name (0x44) and description (0x344), UTF-16 big-endian */
-static void mapinfo_read(char const *name, wchar_t *title, long title_size, wchar_t *description, long description_size)
+static void mapinfo_read(char const *name, wchar_t *title, int32_t title_size, wchar_t *description, int32_t description_size)
 {
 	char path[512];
 	unsigned char data[0x444];
 	FILE *file;
-	long k;
+	int32_t k;
 
 	wide_from_ascii(title, title_size, name);
 	description[0] = 0;
@@ -1773,7 +1773,7 @@ static void mapinfo_read(char const *name, wchar_t *title, long title_size, wcha
 		static char const *const named[][2] = { { "s3d_edge", "Edge" }, { "s3d_turf", "Icebox" }, { "s3d_waterfall", "Waterfall" } };
 
 		wide_from_ascii(title, title_size, name);
-		for (k = 0; k < (long)NUMBEROF(named); k++)
+		for (k = 0; k < (int32_t)NUMBEROF(named); k++)
 			if (!_stricmp(named[k][0], name))
 				wide_from_ascii(title, title_size, named[k][1]);
 		description[0] = 0;
@@ -1784,11 +1784,11 @@ static void mapinfo_read(char const *name, wchar_t *title, long title_size, wcha
 layouts, as translated) */
 
 /* keyframes (block at, element size; time 0, values 4..) */
-static void keys_read(struct h3_cache *cache, long tag, unsigned long size, short values, struct h3m_keys *keys)
+static void keys_read(struct h3_cache *cache, int32_t tag, uint32_t size, short values, struct h3m_keys *keys)
 {
 	struct h3_cache_tag t;
-	long count, k, v;
-	unsigned long elements;
+	int32_t count, k, v;
+	uint32_t elements;
 
 	memset(keys, 0, sizeof(*keys));
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || !h3_cache_block(cache, t.address + 4, size, &count, &elements))
@@ -1796,19 +1796,19 @@ static void keys_read(struct h3_cache *cache, long tag, unsigned long size, shor
 	keys->loop = (h3_cache_read32(cache, t.address) & 1) != 0;
 	for (k = 0; k < count && k < H3M_MAXIMUM_KEYS; k++)
 	{
-		keys->time[k] = (long)h3_cache_read32(cache, elements + size * (unsigned long)k);
+		keys->time[k] = (int32_t)h3_cache_read32(cache, elements + size * (uint32_t)k);
 		for (v = 0; v < values; v++)
-			keys->value[k][v] = h3_cache_readf(cache, elements + size * (unsigned long)k + 4 + 4 * (unsigned long)v);
+			keys->value[k][v] = h3_cache_readf(cache, elements + size * (uint32_t)k + 4 + 4 * (uint32_t)v);
 		keys->count = (short)(k + 1);
 	}
 }
 
 /* a scale (kind 0), rotation (1) or sprite (2) animation's keys */
-static void keys_read_special(struct h3_cache *cache, long tag, unsigned long size, short kind, struct h3m_keys *keys)
+static void keys_read_special(struct h3_cache *cache, int32_t tag, uint32_t size, short kind, struct h3m_keys *keys)
 {
 	struct h3_cache_tag t;
-	long count, k;
-	unsigned long elements;
+	int32_t count, k;
+	uint32_t elements;
 
 	memset(keys, 0, sizeof(*keys));
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || !h3_cache_block(cache, t.address + 4, size, &count, &elements))
@@ -1816,9 +1816,9 @@ static void keys_read_special(struct h3_cache *cache, long tag, unsigned long si
 	keys->loop = (h3_cache_read32(cache, t.address) & 1) != 0;
 	for (k = 0; k < count && k < H3M_MAXIMUM_KEYS; k++)
 	{
-		unsigned long at = elements + size * (unsigned long)k;
+		uint32_t at = elements + size * (uint32_t)k;
 
-		keys->time[k] = (long)h3_cache_read32(cache, at);
+		keys->time[k] = (int32_t)h3_cache_read32(cache, at);
 		if (kind == 2)
 		{
 			keys->value[k][0] = (float)h3_cache_read16(cache, at + 4);
@@ -1838,11 +1838,11 @@ static void keys_read_special(struct h3_cache *cache, long tag, unsigned long si
 }
 
 /* a wgan's index in h3m.animations (colour 0x8, position 0x18), NONE */
-static short animation_of(struct h3_cache *cache, long tag)
+static short animation_of(struct h3_cache *cache, int32_t tag)
 {
 	struct h3_cache_tag t;
 	struct h3m_animation *a;
-	long k;
+	int32_t k;
 
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || t.group_tag != 'wgan')
 		return NONE;
@@ -1866,11 +1866,11 @@ static short animation_of(struct h3_cache *cache, long tag)
 }
 
 /* a wacd's index in h3m.collections (ambient focused 0x0, unfocused 0x10, transition in 0x70), NONE */
-static short collection_of(struct h3_cache *cache, long tag)
+static short collection_of(struct h3_cache *cache, int32_t tag)
 {
 	struct h3_cache_tag t;
 	struct h3m_collection *c;
-	long k;
+	int32_t k;
 
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || t.group_tag != 'wacd')
 		return NONE;
@@ -1895,15 +1895,15 @@ static short collection_of(struct h3_cache *cache, long tag)
 	return (short)h3m.collection_count++;
 }
 
-static long keys_length(struct h3m_keys const *keys)
+static int32_t keys_length(struct h3m_keys const *keys)
 {
 	return keys->count ? keys->time[keys->count - 1] : 0;
 }
 
-static long animation_length(short animation)
+static int32_t animation_length(short animation)
 {
 	struct h3m_animation const *a = animation != NONE ? &h3m.animations[animation] : NULL;
-	long c, p;
+	int32_t c, p;
 
 	if (!a)
 		return 0;
@@ -1919,9 +1919,9 @@ static long animation_length(short animation)
 }
 
 /* keyframes at time (ms): values interpolated (cyclic ones from the start again) */
-static boolean keys_at(struct h3m_keys const *keys, long time, short values, float *out)
+static boolean keys_at(struct h3m_keys const *keys, int32_t time, short values, float *out)
 {
-	long length = keys_length(keys), k;
+	int32_t length = keys_length(keys), k;
 	short v;
 
 	if (!keys->count)
@@ -1956,24 +1956,24 @@ left -; back: the transition is backwards; wait: another screen is leaving over 
 holds the focus) */
 static struct
 {
-	unsigned long at, shown, now;
+	uint32_t at, shown, now;
 	boolean out, back, wait, top;
 } h3m_phase;
 
 /* the interface's clock: milliseconds (tests: HALO_H3_MENU_TIME_SCALE - the transitions slowed,
 0.1 a tenth of their speed, to capture them frame by frame) */
-static unsigned long ui_now(void)
+static uint32_t ui_now(void)
 {
 	static float scale = -1.0f;
-	static unsigned long base;
-	unsigned long now = system_milliseconds();
+	static uint32_t base;
+	uint32_t now = system_milliseconds();
 
 	if (scale < 0.0f)
 	{
 		scale = getenv("HALO_H3_MENU_TIME_SCALE") ? (float)atof(getenv("HALO_H3_MENU_TIME_SCALE")) : 1.0f;
 		base = now;
 	}
-	return scale == 1.0f || scale <= 0.0f ? now : base + (unsigned long)((float)(now - base) * scale);
+	return scale == 1.0f || scale <= 0.0f ? now : base + (uint32_t)((float)(now - base) * scale);
 }
 
 static boolean animations_on(void)
@@ -1987,7 +1987,7 @@ static boolean animations_on(void)
 
 /* an animation's scale, rotation and sprite at time, for the next bitmap drawn (before: the
 colour and the position alone were played - the black curtain's sprite, the spinners' arrows) */
-static void extra_from(short animation, long time)
+static void extra_from(short animation, int32_t time)
 {
 	struct h3m_animation const *a = &h3m.animations[animation];
 	float v[6];
@@ -2008,7 +2008,7 @@ static void extra_from(short animation, long time)
 	}
 	if (a->sprite.count)
 	{
-		long length = keys_length(&a->sprite), k, at = 0;
+		int32_t length = keys_length(&a->sprite), k, at = 0;
 
 		if (a->sprite.loop && length > 0)
 			time %= length;
@@ -2031,7 +2031,7 @@ HALO_H3_MENU_ANIMATIONS=0: no animations at all */
 static void widget_state(short collection, boolean focused, float *color, float *offset)
 {
 	struct h3m_collection const *c = collection != NONE ? &h3m.collections[collection] : NULL;
-	long time = (long)(h3m_phase.now - h3m_phase.at), length;
+	int32_t time = (int32_t)(h3m_phase.now - h3m_phase.at), length;
 	short animation, in;
 
 	color[0] = color[1] = color[2] = color[3] = 1.0f;
@@ -2048,7 +2048,7 @@ static void widget_state(short collection, boolean focused, float *color, float 
 
 		if (ambient != NONE)
 		{
-			long ambient_time = (long)(h3m_phase.now - h3m_phase.shown);
+			int32_t ambient_time = (int32_t)(h3m_phase.now - h3m_phase.shown);
 
 			keys_at(&h3m.animations[ambient].color, ambient_time, 4, color);
 			keys_at(&h3m.animations[ambient].position, ambient_time, 2, offset);
@@ -2098,7 +2098,7 @@ the widget's state, the top screen's alone */
 static void focus_event(short collection, boolean focused, short row, float *color, float *offset)
 {
 	struct h3m_collection const *c = collection != NONE ? &h3m.collections[collection] : NULL;
-	long since = (long)(h3m_phase.now - h3m.focus_at);
+	int32_t since = (int32_t)(h3m_phase.now - h3m.focus_at);
 	short animation;
 
 	if (!c || !h3m.focus_at || !h3m_phase.top || h3m_phase.out || !animations_on())
@@ -2116,7 +2116,7 @@ focus: its "display group transition in" (a fade of an eighth of a second) */
 static void group_event(short collection, float *color)
 {
 	struct h3m_collection const *c = collection != NONE ? &h3m.collections[collection] : NULL;
-	long since = (long)(h3m_phase.now - h3m.focus_at);
+	int32_t since = (int32_t)(h3m_phase.now - h3m.focus_at);
 	float in[4];
 
 	if (!c || !h3m.focus_at || !h3m_phase.top || h3m_phase.out || !animations_on() || c->group_in == NONE || since < 0 ||
@@ -2128,7 +2128,7 @@ static void group_event(short collection, float *color)
 
 /* ---------- private code: the gui tags (h3_cache.c's, MCC's layout) */
 
-static void rect_read(struct h3_cache *cache, unsigned long at, short *bounds)
+static void rect_read(struct h3_cache *cache, uint32_t at, short *bounds)
 {
 	int k;
 
@@ -2136,16 +2136,16 @@ static void rect_read(struct h3_cache *cache, unsigned long at, short *bounds)
 		bounds[k] = h3_cache_read16(cache, at + 2 * k);
 }
 
-static void name_of(struct h3_cache *cache, unsigned long id, char *out, unsigned long size)
+static void name_of(struct h3_cache *cache, uint32_t id, char *out, uint32_t size)
 {
 	char const *text = id ? h3_cache_string(cache, id) : NULL;
 
 	snprintf(out, size, "%s", text ? text : "");
 }
 
-static void color_of(struct h3_cache *cache, unsigned long id, float *rgb)
+static void color_of(struct h3_cache *cache, uint32_t id, float *rgb)
 {
-	long k;
+	int32_t k;
 
 	memcpy(rgb, h3m.default_color, sizeof(h3m.default_color));
 	for (k = 0; k < h3m.color_count; k++)
@@ -2160,7 +2160,7 @@ static void color_of(struct h3_cache *cache, unsigned long id, float *rgb)
 }
 
 /* a text widget (0x4C: name 0x14, depth 0x1A, bounds 0x1C, value 0x40, colour 0x44) */
-static void text_widget_read(struct h3_cache *cache, unsigned long at, short const *offset, struct h3m_text *text)
+static void text_widget_read(struct h3_cache *cache, uint32_t at, short const *offset, struct h3m_text *text)
 {
 	memset(text, 0, sizeof(*text));
 	name_of(cache, h3_cache_read32(cache, at + 0x14), text->name, sizeof(text->name));
@@ -2177,7 +2177,7 @@ static void text_widget_read(struct h3_cache *cache, unsigned long at, short con
 }
 
 /* a bitmap widget (0x6C: name 0x14, depth 0x1A, bounds 0x1C, bitmap 0x3C, sequence 0x5E) */
-static void bitmap_widget_read(struct h3_cache *cache, unsigned long at, short const *offset, struct h3m_bitmap *bitmap)
+static void bitmap_widget_read(struct h3_cache *cache, uint32_t at, short const *offset, struct h3m_bitmap *bitmap)
 {
 	memset(bitmap, 0, sizeof(*bitmap));
 	name_of(cache, h3_cache_read32(cache, at + 0x14), bitmap->name, sizeof(bitmap->name));
@@ -2193,17 +2193,17 @@ static void bitmap_widget_read(struct h3_cache *cache, unsigned long at, short c
 	bitmap->bounds[0] += offset[0], bitmap->bounds[2] += offset[0];
 	bitmap->bounds[1] += offset[1], bitmap->bounds[3] += offset[1];
 	if (getenv("HALO_H3_MENU_LOG"))
-		platform_log("h3 menu:   bitmap %s flags %lx shader %d blend %d depth %d bounds %d %d %d %d sequence %d frame %d tag %s", bitmap->name, bitmap->flags,
+		platform_log("h3 menu:   bitmap %s flags %x shader %d blend %d depth %d bounds %d %d %d %d sequence %d frame %d tag %s", bitmap->name, bitmap->flags,
 			(int)bitmap->shader, (int)bitmap->blend, (int)bitmap->depth, bitmap->bounds[0], bitmap->bounds[1], bitmap->bounds[2], bitmap->bounds[3],
 			(int)bitmap->sequence, (int)bitmap->frame, bitmap->tag != NONE ? h3_cache_tag_name(cache, bitmap->tag) : "-");
 }
 
 /* a skin (skn3: texts 0x4, bitmaps 0x10) */
-static void skin_read(struct h3_cache *cache, long tag, struct h3m_list *list)
+static void skin_read(struct h3_cache *cache, int32_t tag, struct h3m_list *list)
 {
 	struct h3_cache_tag t;
-	long count;
-	unsigned long elements;
+	int32_t count;
+	uint32_t elements;
 	static short const zero[2] = { 0, 0 };
 
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || t.group_tag != 'skn3')
@@ -2221,12 +2221,12 @@ static void skin_read(struct h3_cache *cache, long tag, struct h3m_list *list)
 }
 
 /* a list widget (0x80: parent lst3 0, bounds 0x1C, datasource 0x3C, skin 0x40, items 0x54 of 0x30 - bounds 0xC) */
-static void list_widget_read(struct h3_cache *cache, unsigned long at, short const *offset, struct h3m_screen *screen)
+static void list_widget_read(struct h3_cache *cache, uint32_t at, short const *offset, struct h3m_screen *screen)
 {
 	struct h3m_list *list;
 	short bounds[4];
-	long count, k, skin;
-	unsigned long items;
+	int32_t count, k, skin;
+	uint32_t items;
 	struct h3_cache_tag t;
 
 	if (screen->list_count >= H3M_MAXIMUM_LISTS)
@@ -2242,7 +2242,7 @@ static void list_widget_read(struct h3_cache *cache, unsigned long at, short con
 	/* (no skin of its own: its parent list's, lst3 0x30) */
 	if (skin == NONE)
 	{
-		long parent = h3_cache_reference(cache, at);
+		int32_t parent = h3_cache_reference(cache, at);
 
 		if (parent != NONE && h3_cache_tag_get(cache, parent, &t) && t.group_tag == 'lst3')
 			skin = h3_cache_reference(cache, t.address + 0x30);
@@ -2253,41 +2253,41 @@ static void list_widget_read(struct h3_cache *cache, unsigned long at, short con
 		list->item_count = (short)count;
 		for (k = 0; k < count && list->rows < H3M_MAXIMUM_ROWS; k++)
 		{
-			list->row_left[list->rows] = h3_cache_read16(cache, items + 0x30 * (unsigned long)k + 0xE);
-			list->row_top[list->rows++] = h3_cache_read16(cache, items + 0x30 * (unsigned long)k + 0xC);
+			list->row_left[list->rows] = h3_cache_read16(cache, items + 0x30 * (uint32_t)k + 0xE);
+			list->row_top[list->rows++] = h3_cache_read16(cache, items + 0x30 * (uint32_t)k + 0xC);
 		}
 	}
 	if (getenv("HALO_H3_MENU_LIST_LOG"))
 	{
-		platform_log("h3 menu: list %s at %d %d, %ld items, skin text %d bar %d (%d %d %d %d)", list->datasource, (int)list->point[0], (int)list->point[1],
+		platform_log("h3 menu: list %s at %d %d, %d items, skin text %d bar %d (%d %d %d %d)", list->datasource, (int)list->point[0], (int)list->point[1],
 			count, (int)list->skin_text_present, (int)list->skin_bar_present, (int)list->skin_bar.bounds[0], (int)list->skin_bar.bounds[1],
 			(int)list->skin_bar.bounds[2], (int)list->skin_bar.bounds[3]);
 		for (k = 0; k < list->rows; k++)
-			platform_log("h3 menu:   item %ld at %d %d", k, (int)list->row_top[k], (int)list->row_left[k]);
+			platform_log("h3 menu:   item %d at %d %d", k, (int)list->row_top[k], (int)list->row_left[k]);
 	}
 }
 
 /* a group's lists, texts and bitmaps (at its blocks: lists, texts, bitmaps) */
-static void group_contents_read(struct h3_cache *cache, unsigned long lists, unsigned long texts, unsigned long bitmaps, short const *offset,
+static void group_contents_read(struct h3_cache *cache, uint32_t lists, uint32_t texts, uint32_t bitmaps, short const *offset,
 	struct h3m_screen *screen)
 {
-	long count, k;
-	unsigned long elements;
+	int32_t count, k;
+	uint32_t elements;
 
 	if (h3_cache_block(cache, lists, 0x80, &count, &elements))
 	{
 		for (k = 0; k < count; k++)
-			list_widget_read(cache, elements + 0x80 * (unsigned long)k, offset, screen);
+			list_widget_read(cache, elements + 0x80 * (uint32_t)k, offset, screen);
 	}
 	if (h3_cache_block(cache, texts, 0x4C, &count, &elements))
 	{
 		for (k = 0; k < count && screen->text_count < H3M_MAXIMUM_TEXTS; k++)
-			text_widget_read(cache, elements + 0x4C * (unsigned long)k, offset, &screen->texts[screen->text_count++]);
+			text_widget_read(cache, elements + 0x4C * (uint32_t)k, offset, &screen->texts[screen->text_count++]);
 	}
 	if (h3_cache_block(cache, bitmaps, 0x6C, &count, &elements))
 	{
 		for (k = 0; k < count && screen->bitmap_count < H3M_MAXIMUM_BITMAPS; k++)
-			bitmap_widget_read(cache, elements + 0x6C * (unsigned long)k, offset, &screen->bitmaps[screen->bitmap_count++]);
+			bitmap_widget_read(cache, elements + 0x6C * (uint32_t)k, offset, &screen->bitmaps[screen->bitmap_count++]);
 	}
 }
 
@@ -2295,10 +2295,10 @@ static void group_contents_read(struct h3_cache *cache, unsigned long lists, uns
 lists 0x3C, texts 0x48, bitmaps 0x54; a grup: bounds 0xC, lists 0x2C, texts 0x38, bitmaps 0x44) */
 /* a screen's legend: its button key (scn3 0x68, 0x10 each) named legend, else the first
 (bkey: bounds 0xC, strings 0x2C, text widgets 0x3C) */
-static void legend_read(struct h3_cache *cache, struct h3m_raw *raw, unsigned long keys, char const *legend, struct h3m_screen *screen)
+static void legend_read(struct h3_cache *cache, struct h3m_raw *raw, uint32_t keys, char const *legend, struct h3m_screen *screen)
 {
-	long count, k, chosen = NONE, first, strings;
-	unsigned long elements, texts;
+	int32_t count, k, chosen = NONE, first, strings;
+	uint32_t elements, texts;
 	struct h3_cache_tag t;
 	short bounds[4];
 
@@ -2306,7 +2306,7 @@ static void legend_read(struct h3_cache *cache, struct h3m_raw *raw, unsigned lo
 		return;
 	for (k = 0; k < count; k++)
 	{
-		long tag = h3_cache_reference(cache, elements + 0x10 * (unsigned long)k);
+		int32_t tag = h3_cache_reference(cache, elements + 0x10 * (uint32_t)k);
 		char const *name = tag != NONE ? h3_cache_tag_name(cache, tag) : NULL;
 		size_t n = name ? strlen(name) : 0, l = legend ? strlen(legend) : 0;
 
@@ -2333,9 +2333,9 @@ static void legend_read(struct h3_cache *cache, struct h3m_raw *raw, unsigned lo
 			{
 				/* (its words, each button picture as its character's number) */
 				char words[H3M_TEXT * 2];
-				long n = 0, c;
+				int32_t n = 0, c;
 
-				for (c = 0; screen->legend_text[c] && n < (long)sizeof(words) - 8; c++)
+				for (c = 0; screen->legend_text[c] && n < (int32_t)sizeof(words) - 8; c++)
 				{
 					if (screen->legend_text[c] >= 0x20 && screen->legend_text[c] < 0x7F)
 						words[n++] = (char)screen->legend_text[c];
@@ -2350,12 +2350,12 @@ static void legend_read(struct h3_cache *cache, struct h3m_raw *raw, unsigned lo
 	}
 }
 
-static void screen_read(struct h3_cache *cache, struct h3m_raw *raw, long tag, struct h3m_screen *screen, int depth, char const *shown_group,
+static void screen_read(struct h3_cache *cache, struct h3m_raw *raw, int32_t tag, struct h3m_screen *screen, int depth, char const *shown_group,
 	char const *legend)
 {
 	struct h3_cache_tag t;
-	long count, k, strings, template_tag;
-	unsigned long groups;
+	int32_t count, k, strings, template_tag;
+	uint32_t groups;
 
 	short own[4], origin[2] = { 0, 0 };
 
@@ -2387,9 +2387,9 @@ static void screen_read(struct h3_cache *cache, struct h3m_raw *raw, long tag, s
 	{
 		for (k = 0; k < count; k++)
 		{
-			unsigned long at = groups + 0x6C * (unsigned long)k;
+			uint32_t at = groups + 0x6C * (uint32_t)k;
 			short bounds[4];
-			long parent = h3_cache_reference(cache, at);
+			int32_t parent = h3_cache_reference(cache, at);
 			struct h3_cache_tag pt;
 			char group_name[48];
 
@@ -2499,7 +2499,7 @@ static boolean profile_path(char *path, size_t size, int place)
 	/* (the profile folder last found: with none in use, the engine forgets the one last used each time a level loads -
 	player_ui_remember_player1_profile -, and the front end's own level, read just after, then fell back to the defaults) */
 	static char known_directory[300];
-	long profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
 	char directory[300];
 	char const *folder;
 	size_t n;
@@ -2649,7 +2649,7 @@ static void profile_save(void)
 	look_to_store();
 }
 
-static unsigned long profile_color(short row);
+static uint32_t profile_color(short row);
 
 /* an armour option's key ("cobra", "default") as the permutation's name the game puts on the model (h3_appearance.c:
 "base" the model's own), or "base" when it is not one */
@@ -2679,7 +2679,7 @@ emblem's icon, background and toggle and its three colours' places among the pro
 static void look_to_store(void)
 {
 	struct h3_appearance a;
-	long profile_index = player_models_first_profile();
+	int32_t profile_index = player_models_first_profile();
 	short species = h3p.options[_h3m_slot_model][0] ? 1 : 0, region, k;
 
 	if (!h3p.appearance_chosen || profile_index == NONE || h3m.profile_color_count <= 0)
@@ -2696,7 +2696,7 @@ static void look_to_store(void)
 	}
 	for (k = 0; k < H3_APPEARANCE_COLORS; k++)
 	{
-		unsigned long rgb = profile_color(k);
+		uint32_t rgb = profile_color(k);
 
 		a.colors[k][0] = (uint8_t)(rgb >> 16);
 		a.colors[k][1] = (uint8_t)(rgb >> 8);
@@ -2707,7 +2707,7 @@ static void look_to_store(void)
 		a.emblem[k] = (uint8_t)option_value(_h3m_slot_emblem, k);
 		a.emblem[3 + k] = (uint8_t)option_value(_h3m_slot_colors, (short)(3 + k));
 	}
-	platform_log("h3 menu: the look kept with profile %ld for the game (%s %s %s %s %s, %02X%02X%02X): %s", profile_index,
+	platform_log("h3 menu: the look kept with profile %d for the game (%s %s %s %s %s, %02X%02X%02X): %s", profile_index,
 		a.model ? "elite" : "spartan", a.armor[0], a.armor[1], a.armor[2], a.armor[3], a.colors[0][0], a.colors[0][1], a.colors[0][2],
 		h3_appearance_profile_set(profile_index, &a) ? "kept" : "not kept");
 }
@@ -2718,7 +2718,7 @@ static void look_from_store(void)
 {
 	char text[TITLE_PROFILE_VALUE_LENGTH];
 	struct h3_appearance a;
-	long profile_index = player_models_first_profile();
+	int32_t profile_index = player_models_first_profile();
 	short species, region, k, i;
 
 	if (profile_index == NONE || h3m.profile_color_count <= 0 || !title_profile_get(profile_index, TITLE_PROFILE_HALO3, "model", text, sizeof(text)))
@@ -2744,13 +2744,13 @@ static void look_from_store(void)
 	}
 	for (k = 0; k < H3_APPEARANCE_COLORS; k++)
 	{
-		long best = -1, best_distance = 0;
+		int32_t best = -1, best_distance = 0;
 
 		for (i = 0; i < h3m.profile_color_count; i++)
 		{
-			unsigned long rgb = h3m.profile_colors[i];
-			long dr = (long)((rgb >> 16) & 0xFF) - a.colors[k][0], dg = (long)((rgb >> 8) & 0xFF) - a.colors[k][1], db = (long)(rgb & 0xFF) - a.colors[k][2];
-			long distance = dr * dr + dg * dg + db * db;
+			uint32_t rgb = h3m.profile_colors[i];
+			int32_t dr = (int32_t)((rgb >> 16) & 0xFF) - a.colors[k][0], dg = (int32_t)((rgb >> 8) & 0xFF) - a.colors[k][1], db = (int32_t)(rgb & 0xFF) - a.colors[k][2];
+			int32_t distance = dr * dr + dg * dg + db * db;
 
 			if (best < 0 || distance < best_distance)
 			{
@@ -2768,7 +2768,7 @@ static void look_from_store(void)
 			h3p.options[_h3m_slot_colors][3 + k] = (short)a.emblem[3 + k];
 	}
 	h3p.appearance_chosen = TRUE;
-	platform_log("h3 menu: the look kept with profile %ld taken (%s)", profile_index, a.model ? "elite" : "spartan");
+	platform_log("h3 menu: the look kept with profile %d taken (%s)", profile_index, a.model ? "elite" : "spartan");
 }
 
 /* BUTTON LAYOUT's option as Halo 3's layout (controller_layout.c's, by the option's name; by
@@ -2800,7 +2800,7 @@ auto look centering and the stick layout (the same four). The button layout is H
 keeps Halo's own */
 static void profile_controls_apply(void)
 {
-	long profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
 	struct player_profile profile;
 	short const *o = h3p.options[_h3m_slot_controls];
 
@@ -2830,7 +2830,7 @@ extern boolean (*player_control_crouch_filter)(short local_player_index, boolean
 static boolean crouch_filter(short local_player_index, boolean held)
 {
 	static boolean was[4], crouched[4];
-	static unsigned long generation[4];
+	static uint32_t generation[4];
 	short n = (short)(local_player_index & 3);
 
 	if (!halo3_mode_active() || h3p.options[_h3m_slot_controls][5] != H3M_CROUCH_TOGGLE)
@@ -2918,9 +2918,9 @@ are never saved over another's */
 int h3_menu_brightness_step(int delta)
 {
 	static boolean read_once;
-	static long read_for;
+	static int32_t read_for;
 	short *brightness = &h3p.options[_h3m_slot_display][1];
-	long profile_index;
+	int32_t profile_index;
 	short wanted;
 
 	if (!halo3_mode_active())
@@ -2944,7 +2944,7 @@ int h3_menu_brightness_step(int delta)
 	return *brightness;
 }
 
-static unsigned long profile_color(short row)
+static uint32_t profile_color(short row)
 {
 	short value = option_value(_h3m_slot_colors, row);
 
@@ -2978,7 +2978,7 @@ static void appearance_apply(void)
 			struct h3m_spinner const *spinner = &h3m_armor[species][region];
 			short chosen = h3p.armor[species][region];
 			char const *key;
-			long count = h3_menu_appearance_permutation_count(species, region), i;
+			int32_t count = h3_menu_appearance_permutation_count(species, region), i;
 
 			chosen = chosen < 0 || chosen >= spinner->count ? 0 : chosen;
 			key = spinner->count > 0 ? spinner->options[chosen].key : "default";
@@ -3024,7 +3024,7 @@ void h3_menu_campaign_saved(char const *mission, short difficulty)
 }
 
 /* the emblem's three colours: the profile's once a look is chosen */
-static void emblem_colors(unsigned long *colours)
+static void emblem_colors(uint32_t *colours)
 {
 	if (h3p.appearance_chosen && h3m.profile_color_count > 0)
 	{
@@ -3034,7 +3034,7 @@ static void emblem_colors(unsigned long *colours)
 	}
 }
 
-static struct bitmap_data *texture_new(long width, long height, unsigned char const *bgra)
+static struct bitmap_data *texture_new(int32_t width, int32_t height, unsigned char const *bgra)
 {
 	struct bitmap_data *bitmap = malloc(sizeof(*bitmap));
 	boolean made;
@@ -3053,7 +3053,7 @@ static struct bitmap_data *texture_new(long width, long height, unsigned char co
 	bitmap->cache_block_index = NONE;
 	/* (the pixels by an address a 32-bit field holds while they upload: a
 	copy in the mode's heap where they lie outside it, h2_heap.h) */
-	bitmap->base_address = (unsigned long)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)width * height * 4, &staged);
+	bitmap->base_address = (uint32_t)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)width * height * 4, &staged);
 	platform_contiguous_side_begin();
 	made = rasterizer_bitmap_new(bitmap) && bitmap->hardware_format;
 	if (made)
@@ -3070,18 +3070,18 @@ static struct bitmap_data *texture_new(long width, long height, unsigned char co
 	return bitmap;
 }
 
-static long power_of_two(long n)
+static int32_t power_of_two(int32_t n)
 {
-	long p = 1;
+	int32_t p = 1;
 
 	while (p < n && p < 4096)
 		p <<= 1;
 	return p;
 }
 
-static struct h3m_texture *texture_of(long tag)
+static struct h3m_texture *texture_of(int32_t tag)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3m.texture_count; k++)
 	{
@@ -3091,9 +3091,9 @@ static struct h3m_texture *texture_of(long tag)
 	return NULL;
 }
 
-static struct h3m_texture *texture_of_image(long tag, long image)
+static struct h3m_texture *texture_of_image(int32_t tag, int32_t image)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3m.texture_count; k++)
 	{
@@ -3103,9 +3103,9 @@ static struct h3m_texture *texture_of_image(long tag, long image)
 	return NULL;
 }
 
-static void texture_want(long tag)
+static void texture_want(int32_t tag)
 {
-	long k;
+	int32_t k;
 
 	if (tag == NONE)
 		return;
@@ -3126,9 +3126,9 @@ sides' powers of two, its sequences' first sprites' rectangles (bitm 0x54 of 0x4
 0x34 of 0x20 - left 8, right 0xC, top 0x10, bottom 0x14) */
 static void textures_read(struct h3_cache *cache)
 {
-	long tags[H3M_MAXIMUM_TEXTURES], k;
+	int32_t tags[H3M_MAXIMUM_TEXTURES], k;
 	unsigned char *pixels[H3M_MAXIMUM_TEXTURES];
-	unsigned long widths[H3M_MAXIMUM_TEXTURES], heights[H3M_MAXIMUM_TEXTURES];
+	uint32_t widths[H3M_MAXIMUM_TEXTURES], heights[H3M_MAXIMUM_TEXTURES];
 
 	memset(pixels, 0, sizeof(pixels));
 	memset(widths, 0, sizeof(widths));
@@ -3140,8 +3140,8 @@ static void textures_read(struct h3_cache *cache)
 	{
 		struct h3m_texture *texture = &h3m.textures[k];
 		struct h3_cache_tag t;
-		long count, s, x, y, tw, th;
-		unsigned long sequences;
+		int32_t count, s, x, y, tw, th;
+		uint32_t sequences;
 		unsigned char *bgra;
 
 		/* (another image of a tag: a sprite's, asked for below as the sprites are read) */
@@ -3154,13 +3154,13 @@ static void textures_read(struct h3_cache *cache)
 		}
 		if (!pixels[k])
 			continue;
-		texture->width = (long)widths[k];
-		texture->height = (long)heights[k];
+		texture->width = (int32_t)widths[k];
+		texture->height = (int32_t)heights[k];
 		if (getenv("HALO_H3_MENU_LOG"))
 		{
 			unsigned char const *p0 = pixels[k], *p1 = pixels[k] + 4 * (texture->width / 2), *p2 = pixels[k] + 4 * (texture->width - 1);
 
-			platform_log("h3 menu: texture %s %ldx%ld: %d %d %d %d | %d %d %d %d | %d %d %d %d", h3_cache_tag_name(cache, texture->tag), texture->width,
+			platform_log("h3 menu: texture %s %dx%d: %d %d %d %d | %d %d %d %d | %d %d %d %d", h3_cache_tag_name(cache, texture->tag), texture->width,
 				texture->height, p0[0], p0[1], p0[2], p0[3], p1[0], p1[1], p1[2], p1[3], p2[0], p2[1], p2[2], p2[3]);
 		}
 		if (getenv("HALO_H3_MENU_LOG") && texture->height == 1 && texture->width >= 32)
@@ -3186,25 +3186,25 @@ static void textures_read(struct h3_cache *cache)
 
 			if (path && strstr(path, "emblems") && strstr(path, "ui\\halox\\"))
 			{
-				static unsigned long colours[3] = { 0xE8E8E8, 0x5A7590, 0x2C3A4C };
+				static uint32_t colours[3] = { 0xE8E8E8, 0x5A7590, 0x2C3A4C };
 				char const *setting = getenv("HALO_H3_EMBLEM_COLORS");
-				unsigned long n = (unsigned long)(texture->width * texture->height), i;
+				uint32_t n = (uint32_t)(texture->width * texture->height), i;
 				int c;
 				unsigned char *shape;
-				unsigned long shape_w, shape_h;
+				uint32_t shape_w, shape_h;
 				short shape_sprite;
 
 				if (setting)
-					sscanf(setting, "%lx,%lx,%lx", &colours[0], &colours[1], &colours[2]);
+					sscanf(setting, "%x,%x,%x", &colours[0], &colours[1], &colours[2]);
 				/* (the profile's emblem and its colours, once chosen: the appearance pane's EMBLEM and COLORS) */
 				emblem_colors(colours);
 				if (h3p.appearance_chosen && h3p.options[_h3m_slot_emblem][0] > 0)
 				{
 					unsigned char *other = NULL;
-					unsigned long w = 0, h = 0;
+					uint32_t w = 0, h = 0;
 
 					h3_bitmap_image_read_rgba(cache, texture->tag, h3p.options[_h3m_slot_emblem][0], &other, &w, &h);
-					if (other && (long)w == texture->width && (long)h == texture->height)
+					if (other && (int32_t)w == texture->width && (int32_t)h == texture->height)
 						memcpy(pixels[k], other, 4 * (size_t)n);
 					if (other)
 						h3_bitmap_free(other);
@@ -3215,7 +3215,7 @@ static void textures_read(struct h3_cache *cache)
 				is the empty sprite. Before: every background was the whole field.
 				HALO_H3_MENU_EMBLEM_SHAPE=0: the whole field) */
 				{
-					long sheet_tag = h3_cache_find_tag(cache, 'bitm', "ui\\halox\\start_menu\\panes\\settings_appearance_emblem\\emblem_backgrounds_ui");
+					int32_t sheet_tag = h3_cache_find_tag(cache, 'bitm', "ui\\halox\\start_menu\\panes\\settings_appearance_emblem\\emblem_backgrounds_ui");
 					short background = h3p.appearance_chosen ? option_value(_h3m_slot_emblem, 1) : 0;
 
 					shape = NULL, shape_w = shape_h = 0;
@@ -3235,10 +3235,10 @@ static void textures_read(struct h3_cache *cache)
 					if (shape)
 					{
 						/* (the sprite's inside, a texel in from its edges, stretched over the emblem) */
-						float fx = ((float)(i % (unsigned long)texture->width) + 0.5f) / (float)texture->width;
-						float fy = ((float)(i / (unsigned long)texture->width) + 0.5f) / (float)texture->height;
-						unsigned long sx = (unsigned long)(66.0f * (float)(shape_sprite % 7) + 1.0f + 64.0f * fx);
-						unsigned long sy = (unsigned long)(66.0f * (float)(shape_sprite / 7) + 1.0f + 64.0f * fy);
+						float fx = ((float)(i % (uint32_t)texture->width) + 0.5f) / (float)texture->width;
+						float fy = ((float)(i / (uint32_t)texture->width) + 0.5f) / (float)texture->height;
+						uint32_t sx = (uint32_t)(66.0f * (float)(shape_sprite % 7) + 1.0f + 64.0f * fx);
+						uint32_t sy = (uint32_t)(66.0f * (float)(shape_sprite / 7) + 1.0f + 64.0f * fy);
 
 						field = sx < shape_w && sy < shape_h ? shape[4 * (sy * shape_w + sx) + 3] / 255.0f : 0.0f;
 					}
@@ -3276,7 +3276,7 @@ static void textures_read(struct h3_cache *cache)
 		encoded target cannot do). HALO_H3_MENU_GLASS=0: one layer, as before */
 		if (ui_linear() && !(getenv("HALO_H3_MENU_GLASS") && !atoi(getenv("HALO_H3_MENU_GLASS"))))
 		{
-			unsigned long n = (unsigned long)(texture->width * texture->height), i, seen = 0, glass = 0;
+			uint32_t n = (uint32_t)(texture->width * texture->height), i, seen = 0, glass = 0;
 			float behind = getenv("HALO_H3_MENU_GLASS_BACKGROUND") ? (float)atof(getenv("HALO_H3_MENU_GLASS_BACKGROUND")) : 0.02f;
 			unsigned char *glow;
 
@@ -3314,13 +3314,13 @@ static void textures_read(struct h3_cache *cache)
 				}
 				texture->glow = texture_new(tw, th, glow);
 				free(glow);
-				platform_log("h3 menu: %s: a lit glass (%lu of %lu texels), drawn as its darkening and its light", h3_cache_tag_name(cache, texture->tag),
+				platform_log("h3 menu: %s: a lit glass (%u of %u texels), drawn as its darkening and its light", h3_cache_tag_name(cache, texture->tag),
 					glass, seen);
 			}
 		}
 		if (ui_linear() && !texture->glow)
 		{
-			unsigned long n = (unsigned long)(texture->width * texture->height), i;
+			uint32_t n = (uint32_t)(texture->width * texture->height), i;
 
 			for (i = 0; i < n; i++)
 				ui_linear_texel(pixels[k] + 4 * i);
@@ -3347,28 +3347,28 @@ static void textures_read(struct h3_cache *cache)
 		{
 			for (s = 0; s < count && s < H3M_MAXIMUM_SEQUENCES; s++)
 			{
-				long sprite_count;
-				unsigned long sprites;
+				int32_t sprite_count;
+				uint32_t sprites;
 
 				texture->sequences[s][0] = 0.0f, texture->sequences[s][1] = 1.0f;
 				texture->sequences[s][2] = 0.0f, texture->sequences[s][3] = 1.0f;
-				if (h3_cache_block(cache, sequences + 0x40 * (unsigned long)s + 0x34, 0x20, &sprite_count, &sprites) && sprite_count > 0)
+				if (h3_cache_block(cache, sequences + 0x40 * (uint32_t)s + 0x34, 0x20, &sprite_count, &sprites) && sprite_count > 0)
 				{
-					long f;
+					int32_t f;
 
 					for (f = 0; s == 0 && f < sprite_count && f < H3M_MAXIMUM_FRAMES; f++)
 					{
-						texture->frames[f][0] = h3_cache_readf(cache, sprites + 0x20 * (unsigned long)f + 8);
-						texture->frames[f][1] = h3_cache_readf(cache, sprites + 0x20 * (unsigned long)f + 0xC);
-						texture->frames[f][2] = h3_cache_readf(cache, sprites + 0x20 * (unsigned long)f + 0x10);
-						texture->frames[f][3] = h3_cache_readf(cache, sprites + 0x20 * (unsigned long)f + 0x14);
+						texture->frames[f][0] = h3_cache_readf(cache, sprites + 0x20 * (uint32_t)f + 8);
+						texture->frames[f][1] = h3_cache_readf(cache, sprites + 0x20 * (uint32_t)f + 0xC);
+						texture->frames[f][2] = h3_cache_readf(cache, sprites + 0x20 * (uint32_t)f + 0x10);
+						texture->frames[f][3] = h3_cache_readf(cache, sprites + 0x20 * (uint32_t)f + 0x14);
 						texture->frame_count = (short)(f + 1);
 						/* (the sprite's image, 0x0: another than the first is read as a texture of its own) */
-						texture->frame_images[f] = h3_cache_read16(cache, sprites + 0x20 * (unsigned long)f);
+						texture->frame_images[f] = h3_cache_read16(cache, sprites + 0x20 * (uint32_t)f);
 						if (!texture->image && texture->frame_images[f] > 0 && texture->frame_images[f] < 16 &&
 							h3m.texture_count < H3M_MAXIMUM_TEXTURES)
 						{
-							long other;
+							int32_t other;
 
 							for (other = 0; other < h3m.texture_count && !(h3m.textures[other].tag == texture->tag &&
 								h3m.textures[other].image == texture->frame_images[f]); other++)
@@ -3398,7 +3398,7 @@ static void textures_reload(void)
 {
 	struct h3_cache *cache;
 	char why[H3_CACHE_WHY_SIZE];
-	long k;
+	int32_t k;
 
 	why[0] = 0;
 	if (!(cache = h3_cache_open(h3_maps_directory_of("mainmenu"), "mainmenu", why, sizeof(why))))
@@ -3424,9 +3424,9 @@ static void textures_reload(void)
 }
 
 /* a string of a screen's own by its id (else of any), as stored (UTF-8, kept while the menu is), NULL */
-static char const *screen_string_raw(struct h3m_screen const *screen, unsigned long id)
+static char const *screen_string_raw(struct h3m_screen const *screen, uint32_t id)
 {
-	long i;
+	int32_t i;
 
 	if (!id || !h3m.strings)
 		return NULL;
@@ -3440,9 +3440,9 @@ static char const *screen_string_raw(struct h3m_screen const *screen, unsigned l
 }
 
 /* a string of a screen's own that begins with prefix (else the prefix itself) */
-static void screen_string_by_text(struct h3m_screen const *screen, char const *prefix, wchar_t *out, long size)
+static void screen_string_by_text(struct h3m_screen const *screen, char const *prefix, wchar_t *out, int32_t size)
 {
-	long i;
+	int32_t i;
 	size_t length = strlen(prefix);
 
 	wide_from_ascii(out, size, prefix);
@@ -3464,8 +3464,8 @@ differs, its description) */
 static void spinner_read(struct h3_cache *cache, struct h3m_screen const *screen, char const *path, struct h3m_spinner *spinner)
 {
 	char full[160];
-	long tag, count, k;
-	unsigned long elements;
+	int32_t tag, count, k;
+	uint32_t elements;
 	struct h3_cache_tag t;
 
 	snprintf(full, sizeof(full), "ui\\halox\\start_menu\\panes\\%s", path);
@@ -3479,15 +3479,15 @@ static void spinner_read(struct h3_cache *cache, struct h3m_screen const *screen
 	for (k = 0; k < count && spinner->count < H3M_MAXIMUM_OPTIONS; k++)
 	{
 		struct h3m_option *option = &spinner->options[spinner->count];
-		long values, j;
-		unsigned long pairs;
+		int32_t values, j;
+		uint32_t pairs;
 
 		memset(option, 0, sizeof(*option));
-		if (!h3_cache_block(cache, elements + 0x28 * (unsigned long)k + 0x18, 8, &values, &pairs))
+		if (!h3_cache_block(cache, elements + 0x28 * (uint32_t)k + 0x18, 8, &values, &pairs))
 			continue;
 		for (j = 0; j < values; j++)
 		{
-			char const *text = screen_string_raw(screen, h3_cache_read32(cache, pairs + 8 * (unsigned long)j + 4));
+			char const *text = screen_string_raw(screen, h3_cache_read32(cache, pairs + 8 * (uint32_t)j + 4));
 
 			if (!text)
 				continue;
@@ -3528,7 +3528,7 @@ static void spinners_read(struct h3_cache *cache)
 		{ "elite_head_", "elite_leftshoulder_", "elite_rightshoulder_", "elite_body_" } };
 	struct h3m_screen const *model = &h3m.screens[_h3m_screen_settings_model];
 	short slot, row, species, region;
-	long i;
+	int32_t i;
 
 	memset(h3m_spinners, 0, sizeof(h3m_spinners));
 	memset(h3m_armor, 0, sizeof(h3m_armor));
@@ -3586,7 +3586,7 @@ static void spinners_read(struct h3_cache *cache)
 				struct h3m_option *option;
 				char const *key = id + prefix;
 				char described[96];
-				long j;
+				int32_t j;
 
 				if (strncmp(id, regions[species][region], prefix) || spinner->count >= H3M_MAXIMUM_OPTIONS)
 					continue;
@@ -3628,7 +3628,7 @@ static void spinners_read(struct h3_cache *cache)
 
 static void h3m_discard(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3m.texture_count; k++)
 	{
@@ -3681,9 +3681,9 @@ static void h3m_discard(void)
 green, blue; the 360's 0x44 and 0x64) */
 static void colors_read(struct h3_cache *cache)
 {
-	long tag = h3_cache_find_tag(cache, 'wigl', NULL), count, k;
+	int32_t tag = h3_cache_find_tag(cache, 'wigl', NULL), count, k;
 	struct h3_cache_tag t;
-	unsigned long presets;
+	uint32_t presets;
 
 	h3m.default_color[0] = h3m.default_color[1] = h3m.default_color[2] = 1.0f;
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t))
@@ -3694,7 +3694,7 @@ static void colors_read(struct h3_cache *cache)
 	{
 		for (k = 0; k < count && h3m.color_count < 32; k++)
 		{
-			unsigned long at = presets + 0x14 * (unsigned long)k;
+			uint32_t at = presets + 0x14 * (uint32_t)k;
 			int c;
 
 			h3m.color_ids[h3m.color_count] = h3_cache_read32(cache, at);
@@ -3709,7 +3709,7 @@ static void colors_read(struct h3_cache *cache)
 /* (a screen's string by its name as stored - UTF-8, its tokens in it -, NULL) */
 static char const *named_string_raw(struct h3_cache *cache, struct h3m_screen const *screen, char const *name)
 {
-	long i;
+	int32_t i;
 
 	for (i = screen->string_first; i < screen->string_first + screen->string_count && i < h3m.string_count; i++)
 	{
@@ -3721,9 +3721,9 @@ static char const *named_string_raw(struct h3_cache *cache, struct h3m_screen co
 	return NULL;
 }
 
-static void named_string(struct h3_cache *cache, struct h3m_screen const *screen, char const *name, wchar_t *out, long size)
+static void named_string(struct h3_cache *cache, struct h3m_screen const *screen, char const *name, wchar_t *out, int32_t size)
 {
-	long i;
+	int32_t i;
 
 	wide_from_ascii(out, size, name);
 	for (i = screen->string_first; i < screen->string_first + screen->string_count && i < h3m.string_count; i++)
@@ -3747,7 +3747,7 @@ static void h3m_load(void)
 	struct h3_cache *cache;
 	struct h3m_raw raw;
 	char why[H3_CACHE_WHY_SIZE];
-	long s, k;
+	int32_t s, k;
 
 	if (h3m.tried && h3m.scenario_index == global_scenario_index && h3m.generation == halo_map_generation)
 		return;
@@ -3776,41 +3776,41 @@ static void h3m_load(void)
 	profile_read();
 	/* (the profile's colours: matg's block at 0x188 of the 360's tag, 30 of 0xC - red, green, blue) */
 	{
-		unsigned long matg = raw_find(&raw, 'matg', NULL);
+		uint32_t matg = raw_find(&raw, 'matg', NULL);
 		unsigned char block[12], c[12];
-		long i;
+		int32_t i;
 
 		h3m.profile_color_count = 0;
 		if (matg && raw_at(&raw, matg + 0x188, 12, block) && be32(block) <= 64)
 		{
-			for (i = 0; i < (long)be32(block) && i < 32 && raw_at(&raw, raw_v2f(&raw, be32(block + 4)) + 12 * (unsigned long)i, 12, c); i++)
+			for (i = 0; i < (int32_t)be32(block) && i < 32 && raw_at(&raw, raw_v2f(&raw, be32(block + 4)) + 12 * (uint32_t)i, 12, c); i++)
 			{
 				int k;
-				unsigned long rgb = 0;
+				uint32_t rgb = 0;
 
 				for (k = 0; k < 3; k++)
 				{
 					float v = bef(c + 4 * k);
 
-					rgb = (rgb << 8) | (unsigned long)(255.0f * (v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v) + 0.5f);
+					rgb = (rgb << 8) | (uint32_t)(255.0f * (v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v) + 0.5f);
 				}
 				h3m.profile_colors[i] = rgb;
 				h3m.profile_color_count = i + 1;
 			}
 		}
-		platform_log("h3 menu: %ld profile colours", h3m.profile_color_count);
+		platform_log("h3 menu: %d profile colours", h3m.profile_color_count);
 	}
 	/* (tests: HALO_H3_EMBLEM_SHEET=bitmap - its images side by side, 16 across, emblem-sheet.ppm) */
 	if (getenv("HALO_H3_EMBLEM_SHEET"))
 	{
-		long tag = h3_cache_find_tag(cache, 'bitm', getenv("HALO_H3_EMBLEM_SHEET")), image;
+		int32_t tag = h3_cache_find_tag(cache, 'bitm', getenv("HALO_H3_EMBLEM_SHEET")), image;
 		unsigned char *sheet = NULL;
-		unsigned long side = 0;
+		uint32_t side = 0;
 
 		for (image = 0; tag != NONE && image < 128; image++)
 		{
 			unsigned char *pixels = NULL;
-			unsigned long w = 0, h = 0, x, y;
+			uint32_t w = 0, h = 0, x, y;
 
 			h3_bitmap_image_read_rgba(cache, tag, image, &pixels, &w, &h);
 			if (!pixels)
@@ -3838,20 +3838,20 @@ static void h3m_load(void)
 
 			if (f)
 			{
-				fprintf(f, "P6 %lu %lu 255\n", 16 * side, 8 * side);
+				fprintf(f, "P6 %u %u 255\n", 16 * side, 8 * side);
 				fwrite(sheet, 3, 16 * side * 8 * side, f);
 				fclose(f);
 			}
-			platform_log("h3 menu: emblem sheet: %ld images of %lu", image, side);
+			platform_log("h3 menu: emblem sheet: %d images of %u", image, side);
 			free(sheet);
 		}
 	}
 	colors_read(cache);
 	{
-		long skin = h3_cache_find_tag(cache, 'skn3', "ui\\halox\\common\\roster\\roster");
+		int32_t skin = h3_cache_find_tag(cache, 'skn3', "ui\\halox\\common\\roster\\roster");
 		struct h3_cache_tag t;
-		long count;
-		unsigned long elements;
+		int32_t count;
+		uint32_t elements;
 		static short const zero[2] = { 0, 0 };
 
 		memset(&h3m_roster, 0, sizeof(h3m_roster));
@@ -3859,11 +3859,11 @@ static void h3m_load(void)
 		{
 			if (h3_cache_block(cache, t.address + 0x4, 0x4C, &count, &elements))
 				for (k = 0; k < count && h3m_roster.text_count < (short)NUMBEROF(h3m_roster.texts); k++)
-					text_widget_read(cache, elements + 0x4C * (unsigned long)k, zero, &h3m_roster.texts[h3m_roster.text_count++]);
+					text_widget_read(cache, elements + 0x4C * (uint32_t)k, zero, &h3m_roster.texts[h3m_roster.text_count++]);
 			if (h3_cache_block(cache, t.address + 0x10, 0x6C, &count, &elements))
 				for (k = 0; k < count && h3m_roster.bitmap_count < (short)NUMBEROF(h3m_roster.bitmaps); k++)
 				{
-					bitmap_widget_read(cache, elements + 0x6C * (unsigned long)k, zero, &h3m_roster.bitmaps[h3m_roster.bitmap_count]);
+					bitmap_widget_read(cache, elements + 0x6C * (uint32_t)k, zero, &h3m_roster.bitmaps[h3m_roster.bitmap_count]);
 					texture_want(h3m_roster.bitmaps[h3m_roster.bitmap_count++].tag);
 				}
 		}
@@ -3880,7 +3880,7 @@ static void h3m_load(void)
 			if (screen->lists[k].skin_bar_present)
 				texture_want(screen->lists[k].skin_bar.tag);
 		}
-		platform_log("h3 menu: %s: %d bitmaps, %d texts, %d lists, strings %ld+%ld", h3m_screen_tags[s], (int)screen->bitmap_count,
+		platform_log("h3 menu: %s: %d bitmaps, %d texts, %d lists, strings %d+%d", h3m_screen_tags[s], (int)screen->bitmap_count,
 			(int)screen->text_count, (int)screen->list_count, screen->string_first, screen->string_count);
 	}
 	h3m.arrow_tags[0] = h3_cache_find_tag(cache, 'bitm', "ui\\halox\\start_menu\\panes\\common\\spinner\\left_arrow");
@@ -3905,7 +3905,7 @@ static void h3m_load(void)
 			wchar_t *value = h3m.settings_values[s - _h3m_screen_settings][k], made[64];
 			char const *value_name = h3m_settings_values[s - _h3m_screen_settings][k];
 			char name[96];
-			long n, j;
+			int32_t n, j;
 
 			named_string(cache, &h3m.screens[s], rows[k][0], row_text_, 48);
 			named_string(cache, &h3m.screens[s], rows[k][1], description, H3M_TEXT);
@@ -3921,7 +3921,7 @@ static void h3m_load(void)
 
 				if (token)
 				{
-					snprintf(cut, sizeof(cut), "%.*s", (int)MIN((long)(token - raw), 90L), raw);
+					snprintf(cut, sizeof(cut), "%.*s", (int)MIN((int32_t)(token - raw), 90L), raw);
 					wide_from_utf8(row_text_, 48, cut);
 					for (n = 0; row_text_[n]; n++)
 						;
@@ -3955,7 +3955,7 @@ static void h3m_load(void)
 
 				if (token)
 				{
-					snprintf(cut, sizeof(cut), "%.*s", (int)MIN((long)(token - raw), 150L), raw);
+					snprintf(cut, sizeof(cut), "%.*s", (int)MIN((int32_t)(token - raw), 150L), raw);
 					wide_from_utf8(description, H3M_TEXT, cut);
 					for (n = 0; description[n]; n++)
 						;
@@ -3981,9 +3981,9 @@ static void h3m_load(void)
 	}
 	{
 		struct h3m_screen const *main_screen = &h3m.screens[_h3m_screen_main];
-		long r, i;
+		int32_t r, i;
 
-		for (r = 0; r < (long)NUMBEROF(h3m_main_items); r++)
+		for (r = 0; r < (int32_t)NUMBEROF(h3m_main_items); r++)
 		{
 			wide_from_ascii(h3m.main_texts[r], 32, h3m_main_items[r]);
 			for (i = main_screen->string_first; i < main_screen->string_first + main_screen->string_count && i < h3m.string_count; i++)
@@ -4012,9 +4012,9 @@ static void h3m_load(void)
 	h3_menu_scene_read(cache);
 	raw_close(&raw);
 	h3_cache_close(cache);
-	for (k = 0; k < (long)NUMBEROF(h3m_missions); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(h3m_missions); k++)
 		mapinfo_read(h3m_missions[k], h3m.mission_names[k], 48, h3m.mission_descriptions[k], 128);
-	for (k = 0; k < (long)NUMBEROF(h3m_maps); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(h3m_maps); k++)
 		mapinfo_read(h3m_maps[k], h3m.map_names[k], 48, h3m.map_descriptions[k], 128);
 	{
 		static unsigned char const white[4 * 4 * 4] =
@@ -4039,9 +4039,9 @@ static void h3m_load(void)
 	temporary profile; Construct before. Once: a map chosen stays) */
 	{
 		static boolean map_set;
-		long k;
+		int32_t k;
 
-		for (k = 0; !map_set && k < (long)NUMBEROF(h3m_maps); k++)
+		for (k = 0; !map_set && k < (int32_t)NUMBEROF(h3m_maps); k++)
 			if (!strcmp(h3m_maps[k], "cyberdyne"))
 				h3m.map = (short)k, map_set = TRUE;
 	}
@@ -4102,8 +4102,8 @@ static void h3m_load(void)
 		platform_log("h3 menu: back to XBOX LIVE GAMES (%s)", h3o.live_note);
 	}
 	appearance_apply();
-	platform_log("h3 menu: %ld animations, %ld collections", h3m.animation_count, h3m.collection_count);
-	platform_log("h3 menu: %s: %ld textures, %ld camera points, %ld text colours", h3m.loaded ? "Halo 3's front end" : "not read: this engine's menus",
+	platform_log("h3 menu: %d animations, %d collections", h3m.animation_count, h3m.collection_count);
+	platform_log("h3 menu: %s: %d textures, %d camera points, %d text colours", h3m.loaded ? "Halo 3's front end" : "not read: this engine's menus",
 		h3m.texture_count, h3m.camera_count, h3m.color_count);
 }
 
@@ -4243,7 +4243,7 @@ static short screen_row_count(short screen)
 }
 
 /* a settings row's value: its spinner's chosen option, else the one read with the pane */
-static boolean value_text(short slot, short row, wchar_t *out, long size)
+static boolean value_text(short slot, short row, wchar_t *out, int32_t size)
 {
 	struct h3m_spinner const *spinner = spinner_of(slot, row);
 
@@ -4263,7 +4263,7 @@ static boolean value_text(short slot, short row, wchar_t *out, long size)
 
 /* a settings row's description: its chosen option's where the datasource gives one (the game
 controls' layouts: "Current Setting: " before it, as the pane's own string), else the row's */
-static void description_text(short slot, short row, wchar_t *out, long size)
+static void description_text(short slot, short row, wchar_t *out, int32_t size)
 {
 	struct h3m_spinner const *spinner = spinner_of(slot, row);
 	char const *description = spinner ? spinner->options[option_value(slot, row)].description : NULL;
@@ -4301,9 +4301,9 @@ static void service_tag_now(char *tag, size_t size)
 	}
 }
 
-static void row_text_fill(short screen, short row, wchar_t *out, long size)
+static void row_text_fill(short screen, short row, wchar_t *out, int32_t size)
 {
-	long n;
+	int32_t n;
 
 	/* (SERVICE TAG: the tag as it is now; while it is changed, the character under the caret blinks) */
 	if (screen == _h3m_screen_settings_appearance && row == 0)
@@ -4330,7 +4330,7 @@ static void row_text_fill(short screen, short row, wchar_t *out, long size)
 }
 
 /* a row's text */
-static void row_text(short screen, short row, wchar_t *out, long size)
+static void row_text(short screen, short row, wchar_t *out, int32_t size)
 {
 	out[0] = 0;
 	switch (screen)
@@ -4354,7 +4354,7 @@ static void row_text(short screen, short row, wchar_t *out, long size)
 	{
 		wchar_t value[64];
 		char line[128];
-		long k, n;
+		int32_t k, n;
 
 		if (row == _h3m_lobby_switch)
 			snprintf(line, sizeof(line), "Switch Lobby");
@@ -4387,7 +4387,7 @@ static void row_text(short screen, short row, wchar_t *out, long size)
 	{
 		/* (the campaign lobby's rows, as the custom games lobby's: SWITCH LOBBY and NETWORK: LOCAL
 		shown, not offered; MISSION, DIFFICULTY, START GAME) */
-		long k, n;
+		int32_t k, n;
 
 		wide_from_ascii(out, size, row == _h3m_lobby_switch ? "Switch Lobby" : row == _h3m_lobby_network ? "Network: Local" :
 			row == _h3m_lobby_game ? "Mission: " : row == _h3m_lobby_map ? "Difficulty: " : "Start Game");
@@ -4411,7 +4411,7 @@ static void row_text(short screen, short row, wchar_t *out, long size)
 	case _h3m_screen_lobby_forge:
 	case _h3m_screen_lobby_theater:
 	{
-		long k, n;
+		int32_t k, n;
 
 		/* (the Forge lobby: MAP, START FORGE - lobby_list_mapeditor's switch_mapeditor_map and
 		start_game; the Theater's: FILM, START - lobby_list_theater's switch_film, start_game) */
@@ -4464,7 +4464,7 @@ static void row_text(short screen, short row, wchar_t *out, long size)
 	{
 		/* (the layout's spinner: the one layout, between its arrows - U+25C4, U+25BA as the
 		fonts have them, else none) */
-		long n;
+		int32_t n;
 
 		struct h3m_spinner const *spinner = spinner_of(_h3m_slot_controls, screen == _h3m_screen_settings_button ? 2 : 3);
 
@@ -4787,9 +4787,9 @@ static void picture_load(struct h3m_picture *picture, char const *name)
 		char path[512];
 		FILE *file;
 		unsigned char header[0x44], *data = NULL, *rgba = NULL, *bgra;
-		unsigned long size = 0;
+		uint32_t size = 0;
 		int w = 0, h = 0;
-		long x, y;
+		int32_t x, y;
 
 		snprintf(path, sizeof(path), "%simages\\%s.blf", H3_MAPS_FOLDER, name);
 		if ((file = fopen(path, "rb")) != NULL)
@@ -4834,7 +4834,7 @@ static void picture_load(struct h3m_picture *picture, char const *name)
 static struct h3m_picture const *picture_of(char const *name)
 {
 	struct h3m_picture *picture;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3m.picture_count; k++)
 	{
@@ -4868,7 +4868,7 @@ static float h3m_row_bar[2];
 static void engine_text_draw(wchar_t const *text, float x0, float y0, float x1, float y1, float const *argb, short justification)
 {
 	extern struct game_globals *global_game_globals;
-	long font, system_font;
+	int32_t font, system_font;
 	real_argb_color color;
 	rectangle2d r;
 	float unit = 480.0f / (float)render.camera.viewport_bounds.y1;
@@ -4887,7 +4887,7 @@ static void engine_text_draw(wchar_t const *text, float x0, float y0, float x1, 
 	shortest if none does, its line in the middle of the bar) */
 	if (h3m_row_bar[1] > 0.0f)
 	{
-		long fonts[3], chosen = NONE;
+		int32_t fonts[3], chosen = NONE;
 		short k, line, chosen_line = 0;
 
 		fonts[0] = system_font;
@@ -4937,7 +4937,7 @@ static void engine_text_draw(wchar_t const *text, float x0, float y0, float x1, 
 static short text_font(short font, wchar_t const *text)
 {
 	short tries[2], t;
-	long k;
+	int32_t k;
 
 	tries[0] = font;
 	tries[1] = 1;
@@ -4965,13 +4965,13 @@ font's U+E100 to U+E103 are A, B, X and Y, the HUD's first four icons); Start
 keys in square brackets, or in round ones or bare where the legend's font has
 no such character (the legend stays in Halo 3's font). The text itself with
 nothing to change, else out */
-static wchar_t const *legend_keys(wchar_t const *text, wchar_t *out, long size, short font)
+static wchar_t const *legend_keys(wchar_t const *text, wchar_t *out, int32_t size, short font)
 {
-	boolean input_abstraction_port_icon_key(short local_player_index, short icon_type, boolean menus, wchar_t *text, long count);
+	boolean input_abstraction_port_icon_key(short local_player_index, short icon_type, boolean menus, wchar_t *text, int32_t count);
 	int halo_keyboard_prompts(void);
 	static wchar_t const brackets[3][2] = { { L'[', L']' }, { L'(', L')' }, { 0, 0 } };
 	wchar_t const *in;
-	long n, k, style;
+	int32_t n, k, style;
 
 	if (!halo_keyboard_prompts())
 		return text;
@@ -5014,14 +5014,14 @@ static wchar_t const *legend_keys(wchar_t const *text, wchar_t *out, long size, 
 
 /* text in the frame's bounds (top, left, bottom, right) moved by offset: Halo 3's font of
 the widget's (flags: justification, uppercase, drop shadow, wrapping), argb its colour */
-static void text_draw(wchar_t const *source, short const *bounds, float const *offset, float const *argb, unsigned long flags, short font_id)
+static void text_draw(wchar_t const *source, short const *bounds, float const *offset, float const *argb, uint32_t flags, short font_id)
 {
 	wchar_t text[256], keyed[256];
 	short font;
 	float right = bounds[3] > bounds[1] ? (float)bounds[3] : (float)bounds[1] + 600.0f;
 	float bottom = bounds[2] > bounds[0] ? (float)bounds[2] : (float)bounds[0] + 40.0f;
 	float left = (float)bounds[1] + offset[0], top = (float)bounds[0] + offset[1], width;
-	long n, start, line = 0;
+	int32_t n, start, line = 0;
 	short justification = (flags & FLAG(3)) ? 0 : (flags & FLAG(4)) ? 2 : 1;
 	boolean transformed;
 	float matrix[6];
@@ -5069,7 +5069,7 @@ static void text_draw(wchar_t const *source, short const *bounds, float const *o
 	}
 	if (transformed)
 		h3_font_transform(matrix);
-	for (n = 0; source[n] && n < (long)NUMBEROF(text) - 1; n++)
+	for (n = 0; source[n] && n < (int32_t)NUMBEROF(text) - 1; n++)
 		text[n] = (flags & FLAG(6)) && source[n] >= 'a' && source[n] <= 'z' ? (wchar_t)(source[n] - 'a' + 'A') : source[n];
 	text[n] = 0;
 	font = text_font(font_id, text);
@@ -5084,7 +5084,7 @@ static void text_draw(wchar_t const *source, short const *bounds, float const *o
 	/* (lines: words to the bounds' width unless not wrapped) */
 	for (start = 0; start < n; line++)
 	{
-		long end = n, k, last_space = NONE;
+		int32_t end = n, k, last_space = NONE;
 		float x, baseline, line_width, height = (float)(h3_font_ascent(font) + h3_font_descent(font));
 		pixel32 color = argb_of(argb);
 		float shadow[4];
@@ -5146,9 +5146,9 @@ static boolean group_shown(short which, short focus, char const *group)
 	{
 		struct h3m_screen const *screen = &h3m.screens[which];
 		char const *seen[16];
-		long seen_count = 0, k, j;
+		int32_t seen_count = 0, k, j;
 
-		for (k = 0; k < screen->text_count && seen_count < (long)NUMBEROF(seen); k++)
+		for (k = 0; k < screen->text_count && seen_count < (int32_t)NUMBEROF(seen); k++)
 		{
 			if (!screen->texts[k].group[0])
 				continue;
@@ -5193,10 +5193,10 @@ static void text_color(struct h3m_text const *t, float const *animation, float *
 
 /* the local player's name: its active profile's (this engine's profiles), else player 1's last
 one's, else the player's in the level */
-static void local_profile_name(wchar_t *out, long size)
+static void local_profile_name(wchar_t *out, int32_t size)
 {
-	long player = local_player_get_player_index(0);
-	long profile_index = player_ui_get_active_player_profile_index(0), k;
+	int32_t player = local_player_get_player_index(0);
+	int32_t profile_index = player_ui_get_active_player_profile_index(0), k;
 	struct player_profile profile;
 
 	wide_from_ascii(out, size, "Player 1");
@@ -5205,7 +5205,7 @@ static void local_profile_name(wchar_t *out, long size)
 	field yet: the row's colour stays the local profile's (the COLORS pane) - a documented stub) */
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 	{
-		extern boolean profile_names_local_game_name(long local_player, wchar_t *name, long size);
+		extern boolean profile_names_local_game_name(int32_t local_player, wchar_t *name, int32_t size);
 
 		if (profile_names_local_game_name(0, out, size))
 			return;
@@ -5233,9 +5233,9 @@ static void local_profile_name(wchar_t *out, long size)
 
 static void screen_texts_draw(short which, struct h3m_screen const *screen, short focus)
 {
-	long k;
+	int32_t k;
 
-	static unsigned long logged_screens;
+	static uint32_t logged_screens;
 
 	if (getenv("HALO_H3_MENU_LOG") && which < 32 && !(logged_screens & (1UL << which)))
 	{
@@ -5244,7 +5244,7 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 		{
 			struct h3m_text const *t = &screen->texts[k];
 
-			platform_log("h3 menu: screen %d text %s value %s flags %lx font %d bounds %d %d %d %d colour %.2f %.2f %.2f", (int)which, t->name,
+			platform_log("h3 menu: screen %d text %s value %s flags %x font %d bounds %d %d %d %d colour %.2f %.2f %.2f", (int)which, t->name,
 				t->value_name, t->flags, (int)t->font, t->bounds[0], t->bounds[1], t->bounds[2], t->bounds[3], t->color[0], t->color[1], t->color[2]);
 		}
 	}
@@ -5279,7 +5279,7 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 				/* (the type's description, the disc's - its line breaks "|n") */
 				if (type_of_row(focus) >= 0 && string_by_text(h3m_types[type_of_row(focus)].description, text, H3M_TEXT))
 				{
-					long a, b2;
+					int32_t a, b2;
 
 					for (a = b2 = 0; text[a]; a++)
 					{
@@ -5339,7 +5339,7 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 		else if (!strcmp(t->value_name, "multiplayer_game_name"))
 		{
 			/* ("Slayer on Construct", as a 360's lobby names the game under the map's picture) */
-			long n, j;
+			int32_t n, j;
 
 			wchar_t map[48];
 
@@ -5358,7 +5358,7 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 			/* ("Edit Objects on Last Resort", as Xenia's Forge lobby names its map under the picture - was the map's
 			name alone) */
 			wchar_t on[48];
-			long n, j;
+			int32_t n, j;
 
 			if (!string_by_text("Edit Objects on ", on, NUMBEROF(on)))
 				wide_from_ascii(on, NUMBEROF(on), "Edit Objects on ");
@@ -5374,7 +5374,7 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 		shows them; they were left empty) */
 		else if (!strcmp(t->value_name, "campaign_difficulty") && which == _h3m_screen_lobby_campaign)
 		{
-			long n, j;
+			int32_t n, j;
 			char const *d = h3m_difficulties[h3m.difficulty];
 
 			for (n = 0; n < 48 && h3m.mission_names[h3m.mission][n] && n < H3M_TEXT - 1; n++)
@@ -5410,11 +5410,11 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 			/* (Halo 3's own: "<lobby-current-players/> Player (<lobby-max-players/>
 			max)" - 1 and the lobby's most: 16 custom games, 8 Forge, 16 Theater) */
 			char made[96];
-			long j, at = 0;
+			int32_t j, at = 0;
 			char const *source = NULL;
 
 			struct h3_net_player players[16];
-			long present = which == _h3m_screen_lobby || which == _h3m_screen_lobby_forge ? h3o_roster(players, 16) : 1;
+			int32_t present = which == _h3m_screen_lobby || which == _h3m_screen_lobby_forge ? h3o_roster(players, 16) : 1;
 
 			/* (the lobby's players: this engine's network game's, else this machine's and the bots to come -
 			"2 Players (16 max)", the disc's plural) */
@@ -5422,10 +5422,10 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 				if (!strncmp(h3m.string_data + h3m.strings[j].offset, present == 1 ? "<lobby-current-players/> Player (" :
 					"<lobby-current-players/> Players (", present == 1 ? 33 : 34))
 					source = h3m.string_data + h3m.strings[j].offset;
-			for (; source && *source && at < (long)sizeof(made) - 4; source++)
+			for (; source && *source && at < (int32_t)sizeof(made) - 4; source++)
 			{
 				if (!strncmp(source, "<lobby-current-players/>", 24))
-					at += snprintf(made + at, sizeof(made) - (size_t)at, "%ld", present), source += 23;
+					at += snprintf(made + at, sizeof(made) - (size_t)at, "%d", present), source += 23;
 				else if (!strncmp(source, "<lobby-max-players/>", 20))
 					at += snprintf(made + at, sizeof(made) - (size_t)at, "%d", 16), source += 19; /* (Xenia's lobbies all say 16 max - campaign and Forge too) */
 				else
@@ -5461,7 +5461,7 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 		else if (!strcmp(t->name, "lobby_status"))
 		{
 			wchar_t local[128];
-			long n;
+			int32_t n;
 
 			if (!string_by_text("Ready<lobby-privacy", text, H3M_TEXT))
 				continue;
@@ -5481,7 +5481,7 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 			}
 			else if (which == _h3m_screen_lobby && h3o_system_link())
 			{
-				long n2, j2;
+				int32_t n2, j2;
 				wchar_t open[96];
 
 				if (!string_by_text("This party is open to system link.", open, NUMBEROF(open)))
@@ -5495,7 +5495,7 @@ static void screen_texts_draw(short which, struct h3m_screen const *screen, shor
 			}
 			else if (string_by_text("\r\nThis party is local to this", local, NUMBEROF(local)))
 			{
-				long j;
+				int32_t j;
 
 				for (n = 0; text[n]; n++)
 					;
@@ -5613,10 +5613,10 @@ static void arrows_draw(wchar_t const *source, short const *bounds, float const 
 	wchar_t text[96];
 	struct h3m_bitmap arrow;
 	float color[4] = { alpha, 1.0f, 1.0f, 1.0f }, width;
-	long n, since = (long)(ui_now() - h3m.edit_at);
+	int32_t n, since = (int32_t)(ui_now() - h3m.edit_at);
 	short font, side;
 
-	for (n = 0; source[n] && n < (long)NUMBEROF(text) - 1; n++)
+	for (n = 0; source[n] && n < (int32_t)NUMBEROF(text) - 1; n++)
 		text[n] = source[n] >= 'a' && source[n] <= 'z' ? (wchar_t)(source[n] - 'a' + 'A') : source[n];
 	text[n] = 0;
 	font = text_font(font_id, text);
@@ -5647,7 +5647,7 @@ static void arrows_draw(wchar_t const *source, short const *bounds, float const 
 
 /* the player's colour on the interface (the roster's bar, the appearance panes' card): the
 profile's primary armour colour once chosen, else HALO_H3_PLAYER_COLOR or Halo 3's steel */
-static unsigned long player_color(void)
+static uint32_t player_color(void)
 {
 	if (h3p.appearance_chosen && h3m.profile_color_count > 0)
 		return profile_color(0);
@@ -5826,14 +5826,14 @@ static void list_draw(short which, struct h3m_list const *list, short rows, shor
 			{
 				char line[96];
 				wchar_t map[48];
-				long n, j;
+				int32_t n, j;
 
 				h3o_map_name(h3o.listed[row].map, map, NUMBEROF(map));
 				snprintf(line, sizeof(line), "%s  ", h3o_engine_name(h3o.listed[row].engine));
 				wide_from_ascii(variant, NUMBEROF(variant), line);
 				for (n = 0; variant[n]; n++)
 					;
-				for (j = 0; map[j] && n < (long)NUMBEROF(variant) - 12; j++)
+				for (j = 0; map[j] && n < (int32_t)NUMBEROF(variant) - 12; j++)
 					variant[n++] = map[j];
 				snprintf(line, sizeof(line), "  %d/%d%s", (int)h3o.listed[row].players, (int)h3o.listed[row].maximum,
 					h3o.listed[row].playing ? "  (in game)" : "");
@@ -5843,7 +5843,7 @@ static void list_draw(short which, struct h3m_list const *list, short rows, shor
 						h3o.online[row].bots == 1 ? "" : "s");
 				if (h3o.live_list && h3o.online[row].locked)
 					snprintf(line + strlen(line), sizeof(line) - strlen(line), "  (password)");
-				for (j = 0; line[j] && n < (long)NUMBEROF(variant) - 1; j++)
+				for (j = 0; line[j] && n < (int32_t)NUMBEROF(variant) - 1; j++)
 					variant[n++] = (wchar_t)line[j];
 				variant[n] = 0;
 			}
@@ -5934,12 +5934,12 @@ static void screen_draw(short which, short focus)
 {
 	struct h3m_screen const *screen = &h3m.screens[which];
 	struct h3m_bitmap const *order[H3M_MAXIMUM_BITMAPS];
-	long count = 0, k;
+	int32_t count = 0, k;
 	short rows = screen_row_count(which);
 
 	for (k = 0; k < screen->bitmap_count; k++)
 	{
-		long j;
+		int32_t j;
 
 		/* (a custom shader's widget flagged "render as screen blur": the blur
 		alone, at its place in the order) */
@@ -5975,7 +5975,7 @@ static void screen_draw(short which, short focus)
 		/* (the appearance panes' card: its field in the player's colour, as the roster's bar) */
 		if (H3M_IS_PANE(which) && !strncmp(b->name, "base_color", 10))
 		{
-			unsigned long rgb = player_color();
+			uint32_t rgb = player_color();
 			int c;
 
 			for (c = 0; c < 3; c++)
@@ -6016,7 +6016,7 @@ static void screen_draw(short which, short focus)
 			{
 				struct h3m_texture const *swatches = texture_of(b->tag);
 				struct h3m_bitmap focus_box;
-				long f;
+				int32_t f;
 				short chosen = option_value(_h3m_slot_colors, focus);
 				float cell_x = (float)swatches->width / 3.0f, cell_y = (float)swatches->height / 10.0f;
 				float lit[4] = { h3m.editing ? 1.0f : 0.55f, 1.0f, 1.0f, 1.0f };
@@ -6267,14 +6267,14 @@ static void screen_draw(short which, short focus)
 		static char const *const lit[] = { "base_color", "base_color_hilite", "player_emblem_hilite", "rank_tray_hilite", "skill_level_hilite",
 			"experience_hilite", "name_hilite", "service_tag", "ring_of_light" };
 		char const *const *names = hilite ? lit : plain;
-		long n = hilite ? (long)NUMBEROF(lit) : (long)NUMBEROF(plain), q, b2;
+		int32_t n = hilite ? (int32_t)NUMBEROF(lit) : (int32_t)NUMBEROF(plain), q, b2;
 		short top = (short)(roster->point[0] + (roster->rows > 0 ? roster->row_top[0] : 0)), left = roster->point[1];
 		struct h3m_bitmap const *drawn[24];
-		long drawn_count = 0;
+		int32_t drawn_count = 0;
 		/* (the custom games lobby's players, a row each - its network game's: other machines', the bots -, as the
 		360's roster lists its party; the other lobbies this machine's player alone) */
 		struct h3_net_player players[16];
-		long player_count = which == _h3m_screen_lobby || which == _h3m_screen_lobby_forge ? h3o_roster(players, 16) : 0, r;
+		int32_t player_count = which == _h3m_screen_lobby || which == _h3m_screen_lobby_forge ? h3o_roster(players, 16) : 0, r;
 
 		if (player_count > roster->rows && roster->rows > 0)
 			player_count = roster->rows;
@@ -6291,7 +6291,7 @@ static void screen_draw(short which, short focus)
 		top = (short)(roster->point[0] + (roster->rows > r ? roster->row_top[r] : 34 * r));
 		for (b2 = 0; b2 < h3m_roster.bitmap_count; b2++)
 			for (q = 0; q < n; q++)
-				if (!strcmp(h3m_roster.bitmaps[b2].name, names[q]) && drawn_count < (long)NUMBEROF(drawn))
+				if (!strcmp(h3m_roster.bitmaps[b2].name, names[q]) && drawn_count < (int32_t)NUMBEROF(drawn))
 					drawn[drawn_count++] = &h3m_roster.bitmaps[b2];
 		qsort(drawn, (size_t)drawn_count, sizeof(drawn[0]), depth_compare);
 		for (q = 0; q < drawn_count; q++)
@@ -6309,7 +6309,7 @@ static void screen_draw(short which, short focus)
 			{
 				/* (in the Forge lobby the bar is the player's team's - red, as Xenia's (its bar 114 40 51 on the
 				screen; the steel's 0x5E6A73 is drawn 129 137 147 here, so 0x531D25) -, HALO_H3_FORGE_TEAM_COLOR RRGGBB) */
-				unsigned long rgb = which == _h3m_screen_lobby_forge ?
+				uint32_t rgb = which == _h3m_screen_lobby_forge ?
 					(getenv("HALO_H3_FORGE_TEAM_COLOR") ? strtoul(getenv("HALO_H3_FORGE_TEAM_COLOR"), NULL, 16) : 0x531D25UL) : player_color();
 
 				/* (a team game's rows in their team's colour - red as the Forge lobby's, blue Halo 3's -, another
@@ -6335,7 +6335,7 @@ static void screen_draw(short which, short focus)
 			wchar_t text[32];
 			short bounds[4];
 			float color[4], offset[2], argb[4];
-			long w;
+			int32_t w;
 
 			for (w = 0; w < n && strcmp(t->name, names[w]); w++)
 				;
@@ -6373,9 +6373,9 @@ static void screen_draw(short which, short focus)
 
 /* ---------- private code: the camera */
 
-static long camera_find(char const *name)
+static int32_t camera_find(char const *name)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3m.camera_count; k++)
 	{
@@ -6409,10 +6409,10 @@ static real scene_field_of_view(boolean track)
 	return values[track ? 1 : 0];
 }
 
-static void camera_to(long k, unsigned long ms)
+static void camera_to(int32_t k, uint32_t ms)
 {
 	real_vector3d forward, up;
-	unsigned long ticks = ms * 30 / 1000;
+	uint32_t ticks = ms * 30 / 1000;
 
 	vectors3d_from_euler_angles3d(&forward, &up, &h3m.cameras[k].orientation);
 	director_script_camera(TRUE);
@@ -6429,10 +6429,10 @@ with each track - the banshees': h3_menu_camera_track) */
 static short h3m_track_shown = NONE;
 static float h3m_track_frame;
 
-static void track_update(unsigned long now, boolean restart)
+static void track_update(uint32_t now, boolean restart)
 {
 	static short track = NONE, order[H3M_TRACKS], order_at = H3M_TRACKS;
-	static unsigned long started;
+	static uint32_t started;
 	boolean drift = !(getenv("HALO_H3_MENU_CAMERA_DRIFT") && !atoi(getenv("HALO_H3_MENU_CAMERA_DRIFT")));
 	/* (the script's own speed: "camera_set_animation_relative_with_speed ... camera_path_mainN none
 	xxxanchorxxx 0.5", then "sleep 1599" - a track's 799 frames last 53 s, and the next one
@@ -6440,7 +6440,7 @@ static void track_update(unsigned long now, boolean restart)
 	float speed = getenv("HALO_H3_MENU_TRACK_SPEED") ? (float)atof(getenv("HALO_H3_MENU_TRACK_SPEED")) : 0.5f;
 	struct h3m_track const *t;
 	float frame_real, blend, place[7], anchor[4], turned[3], q[4], axis[3];
-	long frame, next;
+	int32_t frame, next;
 	short c;
 	real_point3d position;
 	real_vector3d forward, up;
@@ -6458,7 +6458,7 @@ static void track_update(unsigned long now, boolean restart)
 			for (k = 0; k < H3M_TRACKS; k++)
 			{
 				struct h3m_track const *d = &h3m_path.tracks[k];
-				long f;
+				int32_t f;
 
 				for (f = 0; d->places && f < d->frames; f += 5)
 				{
@@ -6468,7 +6468,7 @@ static void track_update(unsigned long now, boolean restart)
 					quaternion_turn(a, d->places[f], at);
 					quaternion_product(a, d->places[f] + 3, qq);
 					quaternion_turn(qq, x_axis, fw);
-					platform_log("h3 menu: track dump %d %ld %.2f %.2f %.2f %.2f %.2f", (int)k + 1, f, h3m_path.anchor.x + at[0],
+					platform_log("h3 menu: track dump %d %d %.2f %.2f %.2f %.2f %.2f", (int)k + 1, f, h3m_path.anchor.x + at[0],
 						h3m_path.anchor.y + at[1], h3m_path.anchor.z + at[2], atan2f(fw[1], fw[0]) * 57.29578f, asinf(fw[2] > 1.0f ? 1.0f : fw[2] < -1.0f ? -1.0f : fw[2]) * 57.29578f);
 				}
 			}
@@ -6520,8 +6520,8 @@ static void track_update(unsigned long now, boolean restart)
 		if (track == NONE)
 			return;
 		started = now;
-		platform_log("h3 menu: camera track %d (%d frames), %ld ms after the menu was shown", (int)track + 1, (int)h3m_path.tracks[track].frames,
-			h3m.shown_at ? (long)(now - h3m.shown_at) : -1L);
+		platform_log("h3 menu: camera track %d (%d frames), %d ms after the menu was shown", (int)track + 1, (int)h3m_path.tracks[track].frames,
+			h3m.shown_at ? (int32_t)(now - h3m.shown_at) : -1L);
 	}
 	t = &h3m_path.tracks[track];
 	frame_real = (float)(now - started) * 0.03f * speed;
@@ -6531,7 +6531,7 @@ static void track_update(unsigned long now, boolean restart)
 		frame_real = (float)(t->frames / 3);
 	h3m_track_shown = track;
 	h3m_track_frame = frame_real;
-	frame = (long)frame_real;
+	frame = (int32_t)frame_real;
 	frame = frame < 0 ? 0 : frame > t->frames - 1 ? t->frames - 1 : frame;
 	next = frame + 1 < t->frames ? frame + 1 : frame;
 	blend = frame_real - (float)frame;
@@ -6595,12 +6595,12 @@ static void track_update(unsigned long now, boolean restart)
 	scripted_camera_set_camera_point_absolute(&position, &forward, &up, scene_field_of_view(TRUE), 0);
 	h3m.camera_shown = NONE;
 	{
-		static unsigned long logged;
+		static uint32_t logged;
 
-		if (getenv("HALO_H3_MENU_LOG") && (long)(now - logged) > 5000)
+		if (getenv("HALO_H3_MENU_LOG") && (int32_t)(now - logged) > 5000)
 		{
 			logged = now;
-			platform_log("h3 menu: track %d frame %ld: camera %.1f %.1f %.1f forward %.2f %.2f %.2f up %.2f %.2f %.2f", (int)track + 1, frame,
+			platform_log("h3 menu: track %d frame %d: camera %.1f %.1f %.1f forward %.2f %.2f %.2f up %.2f %.2f %.2f", (int)track + 1, frame,
 				position.x, position.y, position.z, forward.i, forward.j, forward.k, up.i, up.j, up.k);
 		}
 	}
@@ -6612,15 +6612,15 @@ tracks (track_update). A lobby (set: h3m_main_cameras' row - the script's "campa
 H3M_CAMERA_IN_MS, then drift through its path points (_02, _03, _04, back to its own) one each
 H3M_CAMERA_LEG_MS - the names are the scene's, the timing is not read from the script (a
 STAND-IN). HALO_H3_MENU_CAMERA_DRIFT=0: the point alone, held */
-static void camera_update(short set, unsigned long now)
+static void camera_update(short set, uint32_t now)
 {
 	static short shown_item = NONE;
 	static short leg;
-	static unsigned long leg_end;
+	static uint32_t leg_end;
 	boolean drift = !(getenv("HALO_H3_MENU_CAMERA_DRIFT") && !atoi(getenv("HALO_H3_MENU_CAMERA_DRIFT")));
 	short current = set;
 	char name[40];
-	long k;
+	int32_t k;
 
 	/* (tests: HALO_H3_MENU_CAMERA=name - that camera point, held, whatever is focused) */
 	if (getenv("HALO_H3_MENU_CAMERA") && (k = camera_find(getenv("HALO_H3_MENU_CAMERA"))) != NONE)
@@ -6644,7 +6644,7 @@ static void camera_update(short set, unsigned long now)
 		shown_item = NONE;
 	if (current != shown_item)
 	{
-		long in = drift ? camera_find(h3m_main_cameras[current][1]) : NONE, own = camera_find(h3m_main_cameras[current][0]);
+		int32_t in = drift ? camera_find(h3m_main_cameras[current][1]) : NONE, own = camera_find(h3m_main_cameras[current][0]);
 
 		if (own == NONE)
 			return;
@@ -6662,7 +6662,7 @@ static void camera_update(short set, unsigned long now)
 			h3m.cameras[own].position.y, h3m.cameras[own].position.z);
 		return;
 	}
-	if (!drift || (long)(now - leg_end) < 0)
+	if (!drift || (int32_t)(now - leg_end) < 0)
 		return;
 	/* (the next leg: path 02, 03, 04, then the item's own point again) */
 	leg = (short)(leg % 4 + 1);
@@ -6685,7 +6685,7 @@ static short scene_of_stack(void)
 	short k, scene = NONE;
 
 	/* (a screen is leaving: its scene till the curtain is drawn) */
-	if (h3m.leaving != NONE && !h3m.leaving_over && animations_on() && (long)(ui_now() - h3m.leaving_at) < H3M_SCENE_SWAP_MS)
+	if (h3m.leaving != NONE && !h3m.leaving_over && animations_on() && (int32_t)(ui_now() - h3m.leaving_at) < H3M_SCENE_SWAP_MS)
 		return h3m.leaving_scene;
 	for (k = 0; k < h3m.depth; k++)
 	{
@@ -6706,7 +6706,7 @@ cursor_vertical, a_button and b_button: its h3_menu_sound_rows) */
 
 static void sound_play(char const *name)
 {
-	long tag = tag_loaded(SOUND_DEFINITION_TAG, name);
+	int32_t tag = tag_loaded(SOUND_DEFINITION_TAG, name);
 	static int logged;
 
 	if (tag != NONE)
@@ -6720,14 +6720,14 @@ struct h3m_loop
 {
 	char const *name, *in, *loop;
 	float gain;
-	unsigned long next;
+	uint32_t next;
 	int state;               /* -1 not started, 0 in playing, 1 loop playing, 2 none */
 };
 
-static void loop_update(struct h3m_loop *l, unsigned long now)
+static void loop_update(struct h3m_loop *l, uint32_t now)
 {
 	float seconds;
-	long tag;
+	int32_t tag;
 
 	if (l->state == -1)
 	{
@@ -6744,12 +6744,12 @@ static void loop_update(struct h3m_loop *l, unsigned long now)
 		else
 		{
 			scripted_sound_new(tag, NONE, l->gain);
-			l->next = now + (unsigned long)(seconds * 1000.0f);
+			l->next = now + (uint32_t)(seconds * 1000.0f);
 			platform_log("h3 menu: %s: in, %.1f s", l->name, seconds);
 			return;
 		}
 	}
-	if (l->state == 2 || (long)(now - l->next) < 0)
+	if (l->state == 2 || (int32_t)(now - l->next) < 0)
 		return;
 	seconds = h3_sound_stand_in_seconds(l->loop);
 	tag = tag_loaded(SOUND_DEFINITION_TAG, l->loop);
@@ -6763,10 +6763,10 @@ static void loop_update(struct h3m_loop *l, unsigned long now)
 	if (l->state == 0)
 		platform_log("h3 menu: %s: loop, %.1f s", l->name, seconds);
 	l->state = 1;
-	l->next += (unsigned long)(seconds * 1000.0f);
+	l->next += (uint32_t)(seconds * 1000.0f);
 	/* (fell behind - a long stall: from now) */
-	if ((long)(now - l->next) > 0)
-		l->next = now + (unsigned long)(seconds * 1000.0f);
+	if ((int32_t)(now - l->next) > 0)
+		l->next = now + (uint32_t)(seconds * 1000.0f);
 }
 
 /* The front end's music and the scene's air. The music runs on through every screen - the
@@ -6777,11 +6777,11 @@ The air: the menu level's own ambience (sound\levels\main_menu\voi_exterior: win
 far battle), looped under the music at HALO_H3_MENU_AMBIENCE (0.5; 0 none) - a STAND-IN for
 the level's background sound, whose palette this port does not play.
 HALO_H3_MENU_MUSIC=0: no music */
-static void music_update(unsigned long now)
+static void music_update(uint32_t now)
 {
 	static struct h3m_loop music = { "music", H3_MENU_MUSIC_IN, H3_MENU_MUSIC_LOOP, 1.0f, 0, -1 };
 	static struct h3m_loop air = { "ambience", NULL, H3_MENU_SOUND_AMBIENCE, 0.5f, 0, -1 };
-	static unsigned long generation;
+	static uint32_t generation;
 	static boolean started;
 
 	if (!started || generation != h3m.generation)
@@ -6800,9 +6800,9 @@ static void music_update(unsigned long now)
 disc's attract films (bink\\attract_N_60.bik, the three in turn; a press stops it) and the menu comes back - measured on
 Xenia: the film began between 302 and 315 s. Played by this engine's Bink path (FFmpeg); while it plays the front end
 waits. HALO_H3_MENU_ATTRACT_SECONDS: the wait (0: none) */
-static unsigned long h3m_idle_since;
+static uint32_t h3m_idle_since;
 
-static boolean attract_update(unsigned long now, short screen)
+static boolean attract_update(uint32_t now, short screen)
 {
 	static short next;
 	float seconds = getenv("HALO_H3_MENU_ATTRACT_SECONDS") ? (float)atof(getenv("HALO_H3_MENU_ATTRACT_SECONDS")) : 300.0f;
@@ -6818,7 +6818,7 @@ static boolean attract_update(unsigned long now, short screen)
 		h3m_idle_since = now;
 		return FALSE;
 	}
-	if ((long)(now - h3m_idle_since) > (long)(seconds * 1000.0f))
+	if ((int32_t)(now - h3m_idle_since) > (int32_t)(seconds * 1000.0f))
 	{
 		char path[512], host[512], *real;
 
@@ -6845,12 +6845,12 @@ static boolean attract_update(unsigned long now, short screen)
 static short test_press(void)
 {
 	char const *script = getenv("HALO_TEST_H3_MENU");
-	static long done;
-	static unsigned long shown;
-	static long segment = -1;
-	static unsigned long held_shown;
-	static long held_ms;
-	long due, k, step;
+	static int32_t done;
+	static uint32_t shown;
+	static int32_t segment = -1;
+	static uint32_t held_shown;
+	static int32_t held_ms;
+	int32_t due, k, step;
 	char const *p;
 
 	if (!script || !script[0] || !h3m.shown_at)
@@ -6872,7 +6872,7 @@ static short test_press(void)
 	step = getenv("HALO_TEST_H3_MENU_STEP_MS") && atol(getenv("HALO_TEST_H3_MENU_STEP_MS")) > 100 ? atol(getenv("HALO_TEST_H3_MENU_STEP_MS")) : 1500;
 	if (h3m.shown_at != held_shown)
 		held_shown = h3m.shown_at, held_ms = 0;
-	due = ((long)(system_milliseconds() - h3m.shown_at) - 4000 - held_ms) / step;
+	due = ((int32_t)(system_milliseconds() - h3m.shown_at) - 4000 - held_ms) / step;
 	if (due < done)
 		return NONE;
 	for (p = script, k = 0; *p && *p != ';' && k < done; p++)
@@ -6887,7 +6887,7 @@ static short test_press(void)
 	if (*p == 'h')
 	{
 		struct h3_net_player players[16];
-		long count = h3_net_players(players, 16), j, others = 0;
+		int32_t count = h3_net_players(players, 16), j, others = 0;
 
 		for (j = 0; j < count; j++)
 			others += !players[j].local && !players[j].bot;
@@ -6895,7 +6895,7 @@ static short test_press(void)
 			others = h3o.listed_count;
 		if (!others)
 		{
-			held_ms = (long)(system_milliseconds() - h3m.shown_at) - 4000 - done * step;
+			held_ms = (int32_t)(system_milliseconds() - h3m.shown_at) - 4000 - done * step;
 			return NONE;
 		}
 	}
@@ -6922,7 +6922,7 @@ H3M_STICK_LET_GO */
 static boolean stick_toward(short input, short value, int sign)
 {
 	static boolean pushed[NUMBER_OF_H3M_INPUTS];
-	long along = sign * (long)value;
+	int32_t along = sign * (int32_t)value;
 
 	pushed[input] = along > H3M_STICK_PUSH || (pushed[input] && along > H3M_STICK_LET_GO);
 	return pushed[input];
@@ -6970,7 +6970,7 @@ static boolean input_down(short input)
 	return FALSE;
 }
 
-static boolean pressed(short input, unsigned long now)
+static boolean pressed(short input, uint32_t now)
 {
 	boolean down = input_down(input), result = FALSE;
 
@@ -6988,7 +6988,7 @@ static boolean pressed(short input, unsigned long now)
 		h3m.next_repeat[input] = now + H3M_REPEAT_FIRST_MS;
 	}
 	else if (down && (input == _h3m_up || input == _h3m_down || input == _h3m_left || input == _h3m_right) &&
-		(long)(now - h3m.next_repeat[input]) >= 0)
+		(int32_t)(now - h3m.next_repeat[input]) >= 0)
 	{
 		result = TRUE;
 		h3m.next_repeat[input] = now + H3M_REPEAT_MS;
@@ -7032,7 +7032,7 @@ static void lobby_map_for(short screen)
 
 static void screen_open(short screen, short focus)
 {
-	unsigned long now = ui_now();
+	uint32_t now = ui_now();
 
 	lobby_map_for(screen);
 
@@ -7063,7 +7063,7 @@ static void screen_open(short screen, short focus)
 along under an overlay) */
 static void screen_close(void)
 {
-	unsigned long now = ui_now();
+	uint32_t now = ui_now();
 	short screen;
 
 	if (h3m.depth < 2)
@@ -7204,7 +7204,7 @@ static boolean h3o_forge_hosted(char const *level)
 		h3_net_lobby_forge(TRUE);
 		h3o.start_pending = TRUE;
 		h3o.start_asked = system_milliseconds();
-		platform_log("h3 menu: forge: %s with %ld bots: a split screen game hosted", level, mpbots_wanted_count());
+		platform_log("h3 menu: forge: %s with %d bots: a split screen game hosted", level, mpbots_wanted_count());
 		return TRUE;
 	}
 	return FALSE;
@@ -7261,7 +7261,7 @@ static boolean h3o_network_accept(short focus)
 		h3o.live_note_row = NONE;
 		h3o.live_join_asked = 0;
 		h3o_browser_fill();
-		platform_log("h3 menu: network: Xbox LIVE: the game list's games (%ld)", h3o.listed_count);
+		platform_log("h3 menu: network: Xbox LIVE: the game list's games (%d)", h3o.listed_count);
 		screen_open(_h3m_screen_browser, 0);
 		return TRUE;
 	}
@@ -7360,7 +7360,7 @@ static void h3o_update(short screen)
 	if (h3o.start_pending)
 	{
 		struct h3_net_player players[16];
-		long count = h3_net_players(players, 16), bots = 0, k;
+		int32_t count = h3_net_players(players, 16), bots = 0, k;
 
 		for (k = 0; k < count; k++)
 			bots += players[k].bot;
@@ -7370,7 +7370,7 @@ static void h3o_update(short screen)
 			system_milliseconds() - h3o.start_asked >= 6000)
 		{
 			h3o.start_pending = FALSE;
-			platform_log("h3 menu: custom game: %ld players (%ld bots) in: started", count, bots);
+			platform_log("h3 menu: custom game: %d players (%d bots) in: started", count, bots);
 			h3_net_start();
 		}
 	}
@@ -7868,7 +7868,7 @@ menu's matchmaking Earth hologram (z 250, the BSP ends at about z 10), the
 Covenant cruiser digging, the Ark, the Forerunner ship and the banshees are
 all outside its one small BSP. The main menu's level only by default;
 HALO_H3_OUTSIDE_OBJECTS=1 every Halo 3 level, =0 none */
-short h3_outside_objects_find(long *result, short maximum, boolean (*unmarked)(long object_index), boolean (*mark)(long object_index))
+short h3_outside_objects_find(int32_t *result, short maximum, boolean (*unmarked)(int32_t object_index), boolean (*mark)(int32_t object_index))
 {
 	static int setting = -2;
 	struct object_iterator iterator;
@@ -7880,7 +7880,7 @@ short h3_outside_objects_find(long *result, short maximum, boolean (*unmarked)(l
 	if (!setting || !halo3_mode_active() || (setting < 0 && !h3_menu_scene()))
 		return 0;
 	{
-		static long calls;
+		static int32_t calls;
 
 		if (getenv("HALO_H3_OUTSIDE_LOG") && ++calls == 60)
 		{
@@ -7894,12 +7894,12 @@ short h3_outside_objects_find(long *result, short maximum, boolean (*unmarked)(l
 	object_iterator_new(&iterator, _object_mask_all, 0);
 	while (found < maximum && (object = object_iterator_next(&iterator)) != NULL)
 	{
-		long object_index = iterator.index;
+		int32_t object_index = iterator.index;
 
 		if (getenv("HALO_H3_OUTSIDE_LOG") && render.frame_index % 300 == 0)
-			platform_log("h3 menu: object %s at %.1f %.1f %.1f radius %.1f outside %d parent %lx", tag_get_name(object->definition_index),
+			platform_log("h3 menu: object %s at %.1f %.1f %.1f radius %.1f outside %d parent %x", tag_get_name(object->definition_index),
 				object->object.position.x, object->object.position.y, object->object.position.z, object->object.bounding_sphere_radius,
-				TEST_FLAG(object->object.flags, _object_outside_of_map_bit) != 0, (unsigned long)object->object.parent_object_index);
+				TEST_FLAG(object->object.flags, _object_outside_of_map_bit) != 0, (uint32_t)object->object.parent_object_index);
 		if (getenv("HALO_H3_OUTSIDE_LOG") && render.frame_index % 300 == 0)
 			platform_log("h3 menu:  frustum %d unmarked %d camera %.1f %.1f %.1f far %.0f", (int)render_frustum_sphere_visible(&render.frustum,
 				&object->object.bounding_sphere_center, object->object.bounding_sphere_radius), (int)unmarked(object_index),
@@ -7912,7 +7912,7 @@ short h3_outside_objects_find(long *result, short maximum, boolean (*unmarked)(l
 		}
 		if (render_frustum_sphere_visible(&render.frustum, &object->object.bounding_sphere_center, object->object.bounding_sphere_radius))
 		{
-			static unsigned long logged;
+			static uint32_t logged;
 
 			if (getenv("HALO_H3_MENU_LOG") && logged < 64 && !(render.frame_index & 255))
 			{
@@ -7972,7 +7972,7 @@ void h3_menu_declined_reset(void)
 
 void h3_menu_update(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short screen, rows, scripted;
 	int input;
 
@@ -8323,8 +8323,8 @@ int h3_menu_draw(void)
 	nothing is drawn till the scene is in the frame (h3_frame_scene_lit), a second and a half at the
 	most; without the frame pass, at once. HALO_H3_MENU_WAIT=0: as before) */
 	{
-		extern unsigned long halo_map_generation;
-		static unsigned long generation = 0xFFFFFFFFUL, since;
+		extern uint32_t halo_map_generation;
+		static uint32_t generation = 0xFFFFFFFFUL, since;
 
 		if (generation != halo_map_generation)
 		{
@@ -8364,11 +8364,11 @@ int h3_menu_draw(void)
 	if (halo_screen_hold_pass && !(getenv("HALO_H3_MENU_CROSSFADE") && !atoi(getenv("HALO_H3_MENU_CROSSFADE"))) && animations_on())
 	{
 		static short scene_before = NONE - 2;
-		static unsigned long fade_at;
+		static uint32_t fade_at;
 		static boolean fading;
 		short scene = scene_of_stack();
-		unsigned long now = ui_now();
-		long length = getenv("HALO_H3_MENU_CROSSFADE_MS") ? atol(getenv("HALO_H3_MENU_CROSSFADE_MS")) : H3M_CROSSFADE_MS;
+		uint32_t now = ui_now();
+		int32_t length = getenv("HALO_H3_MENU_CROSSFADE_MS") ? atol(getenv("HALO_H3_MENU_CROSSFADE_MS")) : H3M_CROSSFADE_MS;
 
 		if (scene != scene_before)
 		{
@@ -8376,11 +8376,11 @@ int h3_menu_draw(void)
 			fade_at = now;
 			scene_before = scene;
 		}
-		if (fading && (long)(now - fade_at) >= length)
+		if (fading && (int32_t)(now - fade_at) >= length)
 			fading = FALSE;
 		if (fading)
 		{
-			float t = (float)(long)(now - fade_at) / (float)length;
+			float t = (float)(int32_t)(now - fade_at) / (float)length;
 
 			/* (eased: slow at both ends) */
 			halo_screen_hold_pass(0, 1.0f - t * t * (3.0f - 2.0f * t));
@@ -8389,13 +8389,13 @@ int h3_menu_draw(void)
 			halo_screen_hold_pass(1, 0.0f);
 	}
 	{
-		unsigned long now = ui_now();
+		uint32_t now = ui_now();
 		short top = (short)(h3m.depth - 1), k;
 		boolean frame = h3m.screens[_h3m_screen_start_menu].read &&
 			!(getenv("HALO_H3_START_MENU_FRAME") && !atoi(getenv("HALO_H3_START_MENU_FRAME")));
 		boolean leaving;
 
-		if (h3m.leaving != NONE && (!animations_on() || (long)(now - h3m.leaving_at) >= H3M_LEAVE_MS))
+		if (h3m.leaving != NONE && (!animations_on() || (int32_t)(now - h3m.leaving_at) >= H3M_LEAVE_MS))
 			h3m.leaving = NONE;
 		leaving = h3m.leaving != NONE;
 		memset(&h3m_phase, 0, sizeof(h3m_phase));
@@ -8415,7 +8415,7 @@ int h3_menu_draw(void)
 		HALO_H3_START_MENU_FRAME=0: not) */
 		if (H3M_IS_PANE(screen) && frame)
 		{
-			unsigned long pane_at = h3m_phase.at;
+			uint32_t pane_at = h3m_phase.at;
 			boolean pane_back = h3m_phase.back, pane_wait = h3m_phase.wait;
 
 			for (k = top; k >= 0 && H3M_IS_PANE(h3m.stack[k]); k--)

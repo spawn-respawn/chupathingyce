@@ -14,6 +14,6 @@ index from the vehicles' first tag (h2_level.c's vehicles' first, as
 h2_vehicles_for: the vehicle's v->tag), NONE if none is made. Good after
 the level's vehicles are gathered (h2_vehicles_gather, with
 HALO_H3_VEHICLES=1), while that level is made */
-long h3_vehicles_for(char const *h3_name);
+int32_t h3_vehicles_for(char const *h3_name);
 
 #endif

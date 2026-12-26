@@ -2,7 +2,7 @@
 map, from the start sent to the machines, then the whole wait and which
 machine the others waited for (the server itself when it took longest), and
 a machine left out of the game for still loading
-(source/networking/network_server_manager.c, network_game_server_load_times_*).
+(games/halo/multiplayer/networking/network_server_manager.c, network_game_server_load_times_*).
 Only a dedicated server times them, and nothing is sent between machines.
 
 The functions are taken from the game's source and compiled with stand-ins
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SERVER = (ROOT / "source" / "networking" / "network_server_manager.c").read_text(encoding="utf-8")
+SERVER = (ROOT / "games" / "halo" / "multiplayer" / "networking" / "network_server_manager.c").read_text(encoding="utf-8")
 BEGIN = "/* port: a dedicated server says in its log how long each machine took to"
 END = "boolean network_game_server_start_network_game("
 

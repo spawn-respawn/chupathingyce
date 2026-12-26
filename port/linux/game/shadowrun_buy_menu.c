@@ -160,11 +160,11 @@ enum
 
 struct shadowrun_buy_item
 {
-	long id;
-	long category;
-	long price;
+	int32_t id;
+	int32_t category;
+	int32_t price;
 	char const *name;
-	long second_price;
+	int32_t second_price;
 	/* where the srud has its price (and the tech's second), and a weapon's
 	reference's index (0x86850, 0x8D670) */
 	short price_offset;
@@ -181,7 +181,7 @@ struct shadowrun_buy_menu
 	/* (port: shut by the player in this buy phase, not opened again till
 	the next: shadowrun_buy_menu_open_for_phase) */
 	boolean shut_this_phase;
-	long phase_time; /* (the last tick its buy phase opened it: a new phase after a gap) */
+	int32_t phase_time; /* (the last tick its buy phase opened it: a new phase after a gap) */
 	boolean start_pressed;
 	boolean start_held;
 	boolean start_shut; /* (shut by START, still held: not the pause menu's) */
@@ -194,27 +194,27 @@ struct shadowrun_buy_menu
 	boolean back_key_held;
 	boolean gifts;             /* 0x72C */
 	boolean blink;             /* 0x738 */
-	long page;                 /* 0x728 */
-	long cursor;               /* 0x730 */
+	int32_t page;                 /* 0x728 */
+	int32_t cursor;               /* 0x730 */
 	boolean up_latch, down_latch; /* 0x735, 0x737 */
-	long blink_time;           /* 0x73C */
-	long purchase_time;        /* 0x748 */
-	long wheel_slot;           /* 0x74C */
-	long wheel_place;
-	long wheel_page;           /* (ours: 0 the magic, 1 the tech; X turns it) */
+	int32_t blink_time;           /* 0x73C */
+	int32_t purchase_time;        /* 0x748 */
+	int32_t wheel_slot;           /* 0x74C */
+	int32_t wheel_place;
+	int32_t wheel_page;           /* (ours: 0 the magic, 1 the tech; X turns it) */
 	/* (the 2005 assignment schemes: the wheel button held, the grid's
 	cursor and its stick's latch, the slots' hold ticks and the slot a
 	radio radial opened for) */
 	boolean wheel_held;
-	long grid_column, grid_row;
+	int32_t grid_column, grid_row;
 	boolean grid_latch;
-	long slot_hold_ticks[3];
-	long radio_slot; /* (one more than the slot; 0 none) */
+	int32_t slot_hold_ticks[3];
+	int32_t radio_slot; /* (one more than the slot; 0 none) */
 	boolean reload_held;
-	long grapple_ticks;        /* (a slot's Grapple: the light button held this long) */
+	int32_t grapple_ticks;        /* (a slot's Grapple: the light button held this long) */
 	/* (this port: a frame's input is taken once a tick, and the buttons'
 	presses as edges) */
-	long input_time;
+	int32_t input_time;
 	boolean accept_held, back_held, toggle_held;
 	boolean accept_pressed, back_pressed, toggle_pressed;
 	/* the 2005 build's race page (its 0x413CF5: set for each player with a
@@ -233,8 +233,8 @@ struct shadowrun_buy_menu
 	their item, NONE for none, as the wheel's slot: 0 the grenade, a
 	magic's index + 1), their flash (0x3C, 0x40) and their buttons' last
 	state; the right trigger is the weapon's */
-	long slot_items[3];
-	long slot_flash_time[3];
+	int32_t slot_items[3];
+	int32_t slot_flash_time[3];
 	boolean slot_held[3];
 	boolean slots_set;
 	/* (an item bought with a slot's button, the 2005 build's buy: its
@@ -244,25 +244,25 @@ struct shadowrun_buy_menu
 	on the slot once the player has it: a network client's purchase is its
 	host's. One more than the slot (0 none), its item and when it was
 	bought) */
-	long bought_slot;
-	long bought_slot_item;
-	long bought_slot_time;
-	long slot_cast_ticks;
-	long slot_cast_wait_ticks; /* (a network client's: shadowrun_buy_menu_player_input) */
+	int32_t bought_slot;
+	int32_t bought_slot_item;
+	int32_t bought_slot_time;
+	int32_t slot_cast_ticks;
+	int32_t slot_cast_wait_ticks; /* (a network client's: shadowrun_buy_menu_player_input) */
 	boolean trigger_held;
 	/* (ours: the magic owned last tick, a bit for each magic's slot: one
 	newly had goes on an empty LB or RB, shadowrun_slots_fill) */
-	unsigned long magic_owned;
+	uint32_t magic_owned;
 	/* (ours: the melee button, which opens the wheel when held. Held this
 	many ticks; let go sooner, it melees for melee_ticks:
 	shadowrun_melee_update) */
-	long melee_held_ticks;
-	long melee_ticks;
+	int32_t melee_held_ticks;
+	int32_t melee_ticks;
 	boolean test_wheel; /* (HALO_SHADOWRUN_TEST_PLAN's wheel:, held until unwheel) */
 	boolean test_icons; /* (its icons: every hud_buy sprite drawn, numbered) */
 	/* its hints while dead (0x413CF0 the hint, from a random one with a
 	new map, 0x957F5; 0x413CF4 hidden) */
-	long hint_index;
+	int32_t hint_index;
 	boolean hint_hidden;
 	boolean hint_set;
 };
@@ -330,7 +330,7 @@ static void shadowrun_buy_menu_shut(
 }
 
 static boolean shadowrun_buy_item_present(
-	long item)
+	int32_t item)
 {
 	return VALID_INDEX(item, NUMBER_OF_SHADOWRUN_BUY_ITEMS) &&
 		(!shadowrun_buy_items[item].build_2005_only || shadowrun_content_2005());
@@ -338,20 +338,20 @@ static boolean shadowrun_buy_item_present(
 
 /* the magic wheel's places (0x280F04: the slot of each; none in the
 middle) */
-static long const shadowrun_wheel_slots[9] = { -1, 0, 3, 1, 6, 9, 4, 2, 5 };
+static int32_t const shadowrun_wheel_slots[9] = { -1, 0, 3, 1, 6, 9, 4, 2, 5 };
 /* the wheel's tech page (ours: the 2005 build's slots take tech, its
 0x948F0's kind byte, but its wheel's tech pages are not read): a slot's
 item for a tech is this plus the tech's number */
 enum { SHADOWRUN_SLOT_TECH = 100 };
-static long const shadowrun_wheel_techs[9] = { -1, 1, 2, 4, 5, 6, 11, 12, 13 };
+static int32_t const shadowrun_wheel_techs[9] = { -1, 1, 2, 4, 5, 6, 11, 12, 13 };
 /* (ours: a third page, past the eight of 2004's wheel, for Spirit
 Animal: slot 7, at its top) */
-static long const shadowrun_wheel_more[9] = { -1, 7, -1, -1, -1, -1, -1, -1, -1 };
+static int32_t const shadowrun_wheel_more[9] = { -1, 7, -1, -1, -1, -1, -1, -1, -1 };
 
 /* a wheel place's item on a page */
-static long shadowrun_wheel_item(
-	long page,
-	long place)
+static int32_t shadowrun_wheel_item(
+	int32_t page,
+	int32_t place)
 {
 	return page == 2 ? shadowrun_wheel_more[place] : page ? SHADOWRUN_SLOT_TECH + shadowrun_wheel_techs[place] :
 		shadowrun_wheel_slots[place];
@@ -359,8 +359,8 @@ static long shadowrun_wheel_item(
 
 /* a slot's item owned (the grenade always) */
 static boolean shadowrun_slot_item_owned(
-	long player_index,
-	long item)
+	int32_t player_index,
+	int32_t item)
 {
 	if (item >= SHADOWRUN_SLOT_TECH)
 		return shadowrun_abilities_tech_level(player_index, item - SHADOWRUN_SLOT_TECH) > 0;
@@ -369,9 +369,9 @@ static boolean shadowrun_slot_item_owned(
 
 /* the wheel's next page: the magic, the tech, then the third only with
 Spirit Animal */
-static long shadowrun_wheel_next_page(
-	long player_index,
-	long page)
+static int32_t shadowrun_wheel_next_page(
+	int32_t player_index,
+	int32_t page)
 {
 	if (page == 1 && player_index != NONE && shadowrun_abilities_count(player_index, _shadowrun_magic_spirit_animal) > 0)
 		return 2;
@@ -380,7 +380,7 @@ static long shadowrun_wheel_next_page(
 
 /* a slot's item's name */
 static char const *shadowrun_slot_item_name(
-	long item)
+	int32_t item)
 {
 	return item >= SHADOWRUN_SLOT_TECH ? shadowrun_abilities_tech_name(item - SHADOWRUN_SLOT_TECH) :
 		shadowrun_abilities_slot_name(item);
@@ -407,11 +407,11 @@ static struct shadowrun_buy_menu *shadowrun_buy_menu_get(
 }
 
 /* the local player's player and unit (NONE when none) */
-static long shadowrun_local_player(
+static int32_t shadowrun_local_player(
 	short local_player_index,
-	long *unit_index)
+	int32_t *unit_index)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	*unit_index = player ? player->unit_index : NONE;
@@ -420,11 +420,11 @@ static long shadowrun_local_player(
 
 /* the unit's srud (its biped's reference), NULL when none */
 static byte const *shadowrun_unit_data(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	byte const *biped_definition;
-	long unit_data_index;
+	int32_t unit_data_index;
 
 	if (unit_index == NONE)
 		return NULL;
@@ -432,37 +432,37 @@ static byte const *shadowrun_unit_data(
 	if (unit->object.type != _object_type_biped)
 		return NULL;
 	biped_definition = (byte const *)object_definition_get(unit->definition_index);
-	unit_data_index = *(long const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
+	unit_data_index = *(int32_t const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
 	return unit_data_index != NONE ? (byte const *)tag_get(SHADOWRUN_UNIT_DATA_TAG, unit_data_index) : NULL;
 }
 
 /* one of its buym's sounds, for the local player */
 static void shadowrun_buy_menu_sound(
-	long unit_index,
-	long sound)
+	int32_t unit_index,
+	int32_t sound)
 {
 	byte const *unit_data = shadowrun_unit_data(unit_index);
-	long menu_index = unit_data ? *(long const *)(unit_data + SHADOWRUN_UNIT_DATA_BUY_MENU_INDEX) : NONE;
-	long player_index = unit_index != NONE ? unit_get(unit_index)->unit.player_index : NONE;
+	int32_t menu_index = unit_data ? *(int32_t const *)(unit_data + SHADOWRUN_UNIT_DATA_BUY_MENU_INDEX) : NONE;
+	int32_t player_index = unit_index != NONE ? unit_get(unit_index)->unit.player_index : NONE;
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	byte const *menu;
-	long sound_index;
+	int32_t sound_index;
 
 	/* (a host applying another machine's purchase plays nothing) */
 	if (menu_index == NONE || !player || player->local_player_index == NONE)
 		return;
 	menu = (byte const *)tag_get(SHADOWRUN_BUY_MENU_TAG, menu_index);
-	sound_index = menu ? *(long const *)(menu + sound + 0xC) : NONE;
+	sound_index = menu ? *(int32_t const *)(menu + sound + 0xC) : NONE;
 	if (sound_index != NONE)
 		unspatialized_impulse_sound_new(sound_index, 1.0f);
 }
 
 /* the prices from the unit's srud (0x86850) */
 static void shadowrun_buy_menu_prices(
-	long unit_index)
+	int32_t unit_index)
 {
 	byte const *unit_data = shadowrun_unit_data(unit_index);
-	long item;
+	int32_t item;
 
 	if (!unit_data)
 		return;
@@ -477,14 +477,14 @@ static void shadowrun_buy_menu_prices(
 		if (!shadowrun_buy_item_present(item))
 			continue;
 		if (entry->price_offset >= 0)
-			entry->price = *(long const *)(unit_data + entry->price_offset);
+			entry->price = *(int32_t const *)(unit_data + entry->price_offset);
 		if (entry->second_price_offset >= 0)
-			entry->second_price = *(long const *)(unit_data + entry->second_price_offset);
+			entry->second_price = *(int32_t const *)(unit_data + entry->second_price_offset);
 	}
 	/* (the prices, once a map: the shop's audit) */
 	{
-		static long logged_definition = NONE;
-		long definition_index = unit_get(unit_index)->definition_index;
+		static int32_t logged_definition = NONE;
+		int32_t definition_index = unit_get(unit_index)->definition_index;
 
 		if (logged_definition != definition_index)
 		{
@@ -492,29 +492,29 @@ static void shadowrun_buy_menu_prices(
 			for (item = 0; item < NUMBER_OF_SHADOWRUN_BUY_ITEMS; item++)
 			{
 				if (shadowrun_buy_items[item].category > 0 && shadowrun_buy_item_present(item))
-					shadowrun_mode_log("shop: %s $%ld", shadowrun_buy_items[item].name, shadowrun_buy_items[item].price);
+					shadowrun_mode_log("shop: %s $%d", shadowrun_buy_items[item].name, shadowrun_buy_items[item].price);
 			}
 		}
 	}
 }
 
 /* a weapon's definition the srud names for an item, NONE when none */
-static long shadowrun_buy_weapon_definition(
-	long unit_index,
+static int32_t shadowrun_buy_weapon_definition(
+	int32_t unit_index,
 	struct shadowrun_buy_item const *entry)
 {
 	byte const *unit_data = shadowrun_unit_data(unit_index);
 
 	/* (a weapon reference's: its group, 0xC before its index) */
 	return unit_data && entry->weapon_offset >= 0 &&
-		*(unsigned long const *)(unit_data + entry->weapon_offset - 0xC) == 0x77656170 /* 'weap' */ ?
-		*(long const *)(unit_data + entry->weapon_offset) : NONE;
+		*(uint32_t const *)(unit_data + entry->weapon_offset - 0xC) == 0x77656170 /* 'weap' */ ?
+		*(int32_t const *)(unit_data + entry->weapon_offset) : NONE;
 }
 
 /* whether the unit carries a weapon of the definition (its 0x15D2B0) */
 static boolean shadowrun_unit_has_weapon(
-	long unit_index,
-	long definition_index)
+	int32_t unit_index,
+	int32_t definition_index)
 {
 	short slot;
 
@@ -522,7 +522,7 @@ static boolean shadowrun_unit_has_weapon(
 		return FALSE;
 	for (slot = 0; slot < MAXIMUM_WEAPONS_PER_UNIT; slot++)
 	{
-		long weapon_index = unit_inventory_get_weapon(unit_index, slot);
+		int32_t weapon_index = unit_inventory_get_weapon(unit_index, slot);
 
 		if (weapon_index != NONE && object_get(weapon_index)->definition_index == definition_index)
 			return TRUE;
@@ -532,8 +532,8 @@ static boolean shadowrun_unit_has_weapon(
 
 /* the ability (its unit's 0x490 index) a magic item gives, or the tech
 number a tech item does (0x8D670's two switches) */
-static long shadowrun_buy_item_ability(
-	long id)
+static int32_t shadowrun_buy_item_ability(
+	int32_t id)
 {
 	switch (id)
 	{
@@ -559,9 +559,9 @@ static long shadowrun_buy_item_ability(
 }
 
 /* how many of an item the unit has (0x86F20) */
-static long shadowrun_buy_item_owned(
-	long player_index,
-	long unit_index,
+static int32_t shadowrun_buy_item_owned(
+	int32_t player_index,
+	int32_t unit_index,
 	struct shadowrun_buy_item const *entry)
 {
 	switch (entry->category)
@@ -584,8 +584,8 @@ static long shadowrun_buy_item_owned(
 /* whether the unit may buy an item (0x86CC0): grenades below two, magic
 and tech not had; weapons always (refused at the purchase) */
 static boolean shadowrun_buy_item_available(
-	long player_index,
-	long unit_index,
+	int32_t player_index,
+	int32_t unit_index,
 	struct shadowrun_buy_item const *entry)
 {
 	switch (entry->category)
@@ -603,10 +603,10 @@ static boolean shadowrun_buy_item_available(
 }
 
 /* the first item of a page (the cursor as a page opens) */
-static long shadowrun_buy_page_first(
-	long page)
+static int32_t shadowrun_buy_page_first(
+	int32_t page)
 {
-	long item;
+	int32_t item;
 
 	for (item = 0; item < NUMBER_OF_SHADOWRUN_BUY_ITEMS; item++)
 	{
@@ -618,15 +618,15 @@ static long shadowrun_buy_page_first(
 
 /* the player's teammates in the order its gift page lists them, the
 count; the one at ordinal into *teammate (NONE past them) */
-static long shadowrun_buy_teammates(
-	long player_index,
-	long ordinal,
-	long *teammate)
+static int32_t shadowrun_buy_teammates(
+	int32_t player_index,
+	int32_t ordinal,
+	int32_t *teammate)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
 	struct player_datum *self = player_get(player_index);
-	long count = 0;
+	int32_t count = 0;
 
 	if (teammate)
 		*teammate = NONE;
@@ -645,12 +645,12 @@ static long shadowrun_buy_teammates(
 /* a weapon into the unit's hands (0x167200: the one held dropped when two
 are carried) */
 static boolean shadowrun_buy_give_weapon(
-	long unit_index,
-	long definition_index)
+	int32_t unit_index,
+	int32_t definition_index)
 {
 	struct object_placement_data placement_data;
 	struct unit_datum *unit = unit_get(unit_index);
-	long weapon_index;
+	int32_t weapon_index;
 	short slot;
 
 	/* port: not while the artifact is carried (a replace deletes every
@@ -685,13 +685,13 @@ price on): made (apply), or only checked, as a network client does before
 it asks its host, the sound it would make played either way. TRUE when
 made (or it would be) */
 static boolean shadowrun_buy_item(
-	long player_index,
-	long unit_index,
-	long item,
+	int32_t player_index,
+	int32_t unit_index,
+	int32_t item,
 	boolean apply)
 {
 	struct shadowrun_buy_item *entry;
-	long money, owned, price;
+	int32_t money, owned, price;
 	boolean refund = FALSE;
 
 	if (!shadowrun_buy_item_present(item) || player_index == NONE || unit_index == NONE ||
@@ -712,7 +712,7 @@ static boolean shadowrun_buy_item(
 	if (money < price && price > 0)
 	{
 		shadowrun_buy_menu_sound(unit_index, _shadowrun_sound_cannot_pay);
-		shadowrun_mode_log("buy: player %08lX can't pay for %s ($%ld, has $%ld)", (unsigned long)player_index,
+		shadowrun_mode_log("buy: player %08X can't pay for %s ($%d, has $%d)", (uint32_t)player_index,
 			entry->name, price, money);
 		return FALSE;
 	}
@@ -746,7 +746,7 @@ static boolean shadowrun_buy_item(
 	}
 	else
 	{
-		long definition_index = shadowrun_buy_weapon_definition(unit_index, entry);
+		int32_t definition_index = shadowrun_buy_weapon_definition(unit_index, entry);
 
 		/* (its 0x162960: a weapon its srud names, not carried) */
 		if (definition_index == NONE || shadowrun_unit_has_weapon(unit_index, definition_index) ||
@@ -760,13 +760,13 @@ static boolean shadowrun_buy_item(
 	if (refund)
 	{
 		shadowrun_buy_menu_sound(unit_index, _shadowrun_sound_refused);
-		shadowrun_mode_log("buy menu: player %08lX can't have %s", (unsigned long)player_index, entry->name);
+		shadowrun_mode_log("buy menu: player %08X can't have %s", (uint32_t)player_index, entry->name);
 		return FALSE;
 	}
 	if (!apply)
 		return TRUE;
 	game_engine_shadowrun_set_money(player_index, money);
-	shadowrun_mode_log("buy menu: player %08lX bought %s for %ld, %ld left", (unsigned long)player_index, entry->name,
+	shadowrun_mode_log("buy menu: player %08X bought %s for %d, %d left", (uint32_t)player_index, entry->name,
 		price, money);
 	return TRUE;
 }
@@ -774,10 +774,10 @@ static boolean shadowrun_buy_item(
 /* a slot's item for a bought item (the wheel's: a magic's index + 1,
 SHADOWRUN_SLOT_TECH + a tech's number, 0 the grenade); NONE for one a slot
 doesn't take */
-static long shadowrun_buy_item_slot_item(
+static int32_t shadowrun_buy_item_slot_item(
 	struct shadowrun_buy_item const *entry)
 {
-	long ability = shadowrun_buy_item_ability(entry->id);
+	int32_t ability = shadowrun_buy_item_ability(entry->id);
 
 	switch (entry->category)
 	{
@@ -798,10 +798,10 @@ its second purchase: no slot takes it */
 static void shadowrun_buy_menu_bought_on_slot(
 	struct shadowrun_buy_menu *menu,
 	struct shadowrun_buy_item const *entry,
-	long owned,
-	long slot)
+	int32_t owned,
+	int32_t slot)
 {
-	long item = shadowrun_buy_item_slot_item(entry);
+	int32_t item = shadowrun_buy_item_slot_item(entry);
 
 	if (!VALID_INDEX(slot, 3) || item == NONE || (entry->category == _shadowrun_page_tech && owned))
 		return;
@@ -816,12 +816,12 @@ select button itself */
 static void shadowrun_buy_menu_select(
 	short local_player_index,
 	struct shadowrun_buy_menu *menu,
-	long slot)
+	int32_t slot)
 {
-	long unit_index;
-	long player_index = shadowrun_local_player(local_player_index, &unit_index);
-	long now = game_time_get();
-	long money, owned, price;
+	int32_t unit_index;
+	int32_t player_index = shadowrun_local_player(local_player_index, &unit_index);
+	int32_t now = game_time_get();
+	int32_t money, owned, price;
 	struct shadowrun_buy_item *entry;
 
 	if (player_index == NONE || unit_index == NONE || !shadowrun_unit_data(unit_index))
@@ -841,7 +841,7 @@ static void shadowrun_buy_menu_select(
 	/* (the race page: the race under the cursor, once; then the top page) */
 	if (menu->races)
 	{
-		long race = menu->cursor;
+		int32_t race = menu->cursor;
 
 		if (shadowrun_network_client())
 			shadowrun_network_request(player_index, _shadowrun_request_race, race);
@@ -858,7 +858,7 @@ static void shadowrun_buy_menu_select(
 	/* (a gift: 250 to the teammate under the cursor) */
 	if (menu->gifts)
 	{
-		long teammate;
+		int32_t teammate;
 
 		if (money < SHADOWRUN_GIFT_MONEY)
 		{
@@ -884,7 +884,7 @@ static void shadowrun_buy_menu_select(
 	if (money < price && price > 0)
 	{
 		shadowrun_buy_menu_sound(unit_index, _shadowrun_sound_cannot_pay);
-		shadowrun_mode_log("buy: player %08lX can't pay for %s ($%ld, has $%ld)", (unsigned long)player_index,
+		shadowrun_mode_log("buy: player %08X can't pay for %s ($%d, has $%d)", (uint32_t)player_index,
 			entry->name, price, money);
 		return;
 	}
@@ -936,7 +936,7 @@ static void shadowrun_buy_menu_back(
 	short local_player_index,
 	struct shadowrun_buy_menu *menu)
 {
-	long unit_index;
+	int32_t unit_index;
 
 	shadowrun_local_player(local_player_index, &unit_index);
 	menu->gifts = FALSE;
@@ -972,8 +972,8 @@ static void shadowrun_buy_menu_move(
 	real forward,
 	real left)
 {
-	long unit_index;
-	long direction = 0;
+	int32_t unit_index;
+	int32_t direction = 0;
 
 	shadowrun_local_player(local_player_index, &unit_index);
 	if (fabsf(forward) < 0.25f && fabsf(left) < 0.25f)
@@ -995,26 +995,26 @@ static void shadowrun_buy_menu_move(
 		return;
 	if (menu->loadouts)
 	{
-		long count = shadowrun_abilities_loadout_count();
+		int32_t count = shadowrun_abilities_loadout_count();
 
 		menu->cursor = count > 0 ? (menu->cursor + direction + count) % count : 0;
 	}
 	else if (menu->races)
 	{
-		long count = shadowrun_abilities_race_count(local_player_get_player_index(local_player_index));
+		int32_t count = shadowrun_abilities_race_count(local_player_get_player_index(local_player_index));
 
 		menu->cursor = count > 0 ? (menu->cursor + direction + count) % count : 0;
 	}
 	else if (menu->gifts)
 	{
-		long count = shadowrun_buy_teammates(local_player_get_player_index(local_player_index), 0, NULL);
+		int32_t count = shadowrun_buy_teammates(local_player_get_player_index(local_player_index), 0, NULL);
 
 		menu->cursor = count > 0 ? (menu->cursor + direction + count) % count : 0;
 	}
 	else
 	{
-		long category = shadowrun_buy_items[menu->cursor].category;
-		long item = menu->cursor;
+		int32_t category = shadowrun_buy_items[menu->cursor].category;
+		int32_t item = menu->cursor;
 
 		do
 		{
@@ -1027,7 +1027,7 @@ static void shadowrun_buy_menu_move(
 }
 
 /* the wheel's place the stick points at (0x81B20's radial), -1 for none */
-static long shadowrun_wheel_place(
+static int32_t shadowrun_wheel_place(
 	real forward,
 	real left)
 {
@@ -1056,27 +1056,27 @@ static long shadowrun_wheel_place(
 periodic table (0x297288, 7 columns by 3 rows: the magic; Vision,
 Smartlink, Hologram, Grapple, Glider; the grenades), 2, twin columns
 (0x2973D8: the magic; the tech and the grenade) */
-static long const shadowrun_periodic_table[3][7] =
+static int32_t const shadowrun_periodic_table[3][7] =
 {
 	{ 3, 1, 6, 9, 4, 2, 5 },
 	{ SHADOWRUN_SLOT_TECH + 1, SHADOWRUN_SLOT_TECH + 2, SHADOWRUN_SLOT_TECH + 12, SHADOWRUN_SLOT_TECH + 5,
 		SHADOWRUN_SLOT_TECH + 6, -1, -1 },
 	{ 0, -1, -1, -1, -1, -1, -1 },
 };
-static long const shadowrun_twin_columns[2][7] =
+static int32_t const shadowrun_twin_columns[2][7] =
 {
 	{ 3, 1, 6, 9, 4, 2, 5 },
 	{ SHADOWRUN_SLOT_TECH + 1, SHADOWRUN_SLOT_TECH + 2, SHADOWRUN_SLOT_TECH + 12, SHADOWRUN_SLOT_TECH + 5,
 		SHADOWRUN_SLOT_TECH + 6, 0, -1 },
 };
 
-static long shadowrun_grid_columns(short scheme) { return scheme == 1 ? 7 : 2; }
-static long shadowrun_grid_rows(short scheme) { return scheme == 1 ? 3 : 7; }
+static int32_t shadowrun_grid_columns(short scheme) { return scheme == 1 ? 7 : 2; }
+static int32_t shadowrun_grid_rows(short scheme) { return scheme == 1 ? 3 : 7; }
 
-static long shadowrun_grid_item(
+static int32_t shadowrun_grid_item(
 	short scheme,
-	long column,
-	long row)
+	int32_t column,
+	int32_t row)
 {
 	if (column < 0 || row < 0 || column >= shadowrun_grid_columns(scheme) || row >= shadowrun_grid_rows(scheme))
 		return -1;
@@ -1086,15 +1086,15 @@ static long shadowrun_grid_item(
 /* the grid's cursor moved by the stick, a step a push, onto items only */
 static void shadowrun_grid_move(
 	struct shadowrun_buy_menu *menu,
-	long player_index,
+	int32_t player_index,
 	short scheme,
 	real forward,
 	real left)
 {
-	long dx = left > 0.5f ? -1 : left < -0.5f ? 1 : 0;
-	long dy = forward > 0.5f ? -1 : forward < -0.5f ? 1 : 0;
-	long column = menu->grid_column, row = menu->grid_row;
-	long step;
+	int32_t dx = left > 0.5f ? -1 : left < -0.5f ? 1 : 0;
+	int32_t dy = forward > 0.5f ? -1 : forward < -0.5f ? 1 : 0;
+	int32_t column = menu->grid_column, row = menu->grid_row;
+	int32_t step;
 
 	if (!dx && !dy)
 	{
@@ -1127,13 +1127,13 @@ void shadowrun_buy_menu_open(
 	short local_player_index)
 {
 	struct shadowrun_buy_menu *menu = shadowrun_buy_menu_get(local_player_index);
-	long unit_index;
+	int32_t unit_index;
 
 	/* (its race page, once the unit it reads arrives, if the menu is
 	still as it opened) */
 	if (menu && menu->open && menu->races_waiting)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 
 		if (menu->race_chosen || menu->page != _shadowrun_page_top || menu->cursor != 0)
 			menu->races_waiting = FALSE;
@@ -1193,7 +1193,7 @@ void shadowrun_buy_menu_close(
 	short local_player_index)
 {
 	struct shadowrun_buy_menu *menu = shadowrun_buy_menu_get(local_player_index);
-	long unit_index;
+	int32_t unit_index;
 
 	if (!menu || !menu->open)
 		return;
@@ -1218,7 +1218,7 @@ void shadowrun_buy_menu_open_for_phase(
 {
 	struct shadowrun_buy_menu *menu = shadowrun_buy_menu_get(local_player_index);
 
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!menu)
 		return;
@@ -1274,18 +1274,18 @@ trigger with the menu open, abstract 17): the srud's price for that weapon
 0x558, shotgun 0x55C; none for the rest), a reload's rounds into its first
 magazine (four for a shotgun, weapon type 1) up to its most (its 0xD3C60),
 one each 30 ticks */
-static long shadowrun_buy_rack_price(
-	long unit_index,
+static int32_t shadowrun_buy_rack_price(
+	int32_t unit_index,
 	struct weapon_datum **weapon_out)
 {
-	static long const racks[][2] =
+	static int32_t const racks[][2] =
 	{
 		{ 0x47C, 0x548 }, { 0x43C, 0x54C }, { 0x44C, 0x550 }, { 0x45C, 0x554 }, { 0x46C, 0x558 }, { 0x48C, 0x55C },
 	};
 	byte const *unit_data = unit_index != NONE ? shadowrun_unit_data(unit_index) : NULL;
 	struct unit_datum *unit;
 	struct weapon_datum *weapon;
-	long weapon_index, index;
+	int32_t weapon_index, index;
 
 	if (weapon_out)
 		*weapon_out = NULL;
@@ -1299,23 +1299,23 @@ static long shadowrun_buy_rack_price(
 		return NONE;
 	if (weapon_out)
 		*weapon_out = weapon;
-	for (index = 0; index < (long)NUMBEROF(racks); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(racks); index++)
 	{
-		if (weapon->definition_index == *(long const *)(unit_data + racks[index][0]))
-			return *(long const *)(unit_data + racks[index][1]) >= 0 ? *(long const *)(unit_data + racks[index][1]) : NONE;
+		if (weapon->definition_index == *(int32_t const *)(unit_data + racks[index][0]))
+			return *(int32_t const *)(unit_data + racks[index][1]) >= 0 ? *(int32_t const *)(unit_data + racks[index][1]) : NONE;
 	}
 	return NONE;
 }
 
 static boolean shadowrun_buy_rack(
-	long player_index,
-	long unit_index,
+	int32_t player_index,
+	int32_t unit_index,
 	boolean apply)
 {
 	struct weapon_datum *weapon;
 	struct weapon_definition *definition;
 	struct weapon_magazine_definition *magazine_definition;
-	long price;
+	int32_t price;
 	short rounds;
 
 	if (player_index == NONE)
@@ -1344,7 +1344,7 @@ static boolean shadowrun_buy_rack(
 	weapon->weapon.magazines[0].rounds_total = (short)MIN(weapon->weapon.magazines[0].rounds_total + rounds,
 		magazine_definition->rounds_total_maximum);
 	game_engine_shadowrun_set_money(player_index, game_engine_shadowrun_money(player_index) - price);
-	shadowrun_mode_log("buy menu: player %08lX bought a rack for %ld (%d rounds now)", (unsigned long)player_index, price,
+	shadowrun_mode_log("buy menu: player %08X bought a rack for %d (%d rounds now)", (uint32_t)player_index, price,
 		(int)weapon->weapon.magazines[0].rounds_total);
 	return TRUE;
 }
@@ -1353,9 +1353,9 @@ static void shadowrun_buy_menu_rack(
 	short local_player_index,
 	struct shadowrun_buy_menu *menu)
 {
-	long unit_index;
-	long player_index = shadowrun_local_player(local_player_index, &unit_index);
-	long now = game_time_get();
+	int32_t unit_index;
+	int32_t player_index = shadowrun_local_player(local_player_index, &unit_index);
+	int32_t now = game_time_get();
 
 	if (player_index == NONE || now < menu->purchase_time + SHADOWRUN_BUY_TICKS)
 		return;
@@ -1379,18 +1379,18 @@ gift and rack, checked as their own menus check them */
 keeps them (its 0x3F5748, per local player there: the requests' players
 here, by their absolute index). FALSE, and nothing kept, when too soon */
 static boolean shadowrun_buy_remote_spacing(
-	long player_index)
+	int32_t player_index)
 {
-	static long last_purchase[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	static long last_logged[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	static long held_back[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	static int32_t last_purchase[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	static int32_t last_logged[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	static int32_t held_back[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	static boolean started;
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
-	long now = game_time_get();
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t now = game_time_get();
 
 	if (!started)
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
 			last_purchase[index] = LONG_MIN / 2;
@@ -1410,8 +1410,8 @@ static boolean shadowrun_buy_remote_spacing(
 			last_logged[absolute_index] = 0;
 		if (!last_logged[absolute_index] || now >= last_logged[absolute_index] + 30)
 		{
-			shadowrun_mode_log("buy menu: player %08lX asked again within %d ticks: refused (%ld more not logged)",
-				(unsigned long)player_index, SHADOWRUN_BUY_TICKS, held_back[absolute_index]);
+			shadowrun_mode_log("buy menu: player %08X asked again within %d ticks: refused (%d more not logged)",
+				(uint32_t)player_index, SHADOWRUN_BUY_TICKS, held_back[absolute_index]);
 			last_logged[absolute_index] = now ? now : 1;
 			held_back[absolute_index] = 0;
 		}
@@ -1424,8 +1424,8 @@ static boolean shadowrun_buy_remote_spacing(
 }
 
 boolean shadowrun_buy_menu_apply_item(
-	long player_index,
-	long item)
+	int32_t player_index,
+	int32_t item)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
@@ -1435,12 +1435,12 @@ boolean shadowrun_buy_menu_apply_item(
 }
 
 boolean shadowrun_buy_menu_apply_gift(
-	long player_index,
-	long teammate_player_index)
+	int32_t player_index,
+	int32_t teammate_player_index)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct player_datum *teammate = teammate_player_index != NONE ? player_try_and_get(teammate_player_index) : NULL;
-	long money;
+	int32_t money;
 
 	if (!player || !teammate || teammate_player_index == player_index || teammate->team_index != player->team_index ||
 		!game_engine_shadowrun_shop() || !shadowrun_buy_remote_spacing(player_index))
@@ -1453,13 +1453,13 @@ boolean shadowrun_buy_menu_apply_gift(
 	game_engine_shadowrun_set_money(player_index, money - SHADOWRUN_GIFT_MONEY);
 	game_engine_shadowrun_set_money(teammate_player_index, game_engine_shadowrun_money(teammate_player_index) +
 		SHADOWRUN_GIFT_MONEY);
-	shadowrun_mode_log("buy menu: player %08lX gave %d to %08lX", (unsigned long)player_index, SHADOWRUN_GIFT_MONEY,
-		(unsigned long)teammate_player_index);
+	shadowrun_mode_log("buy menu: player %08X gave %d to %08X", (uint32_t)player_index, SHADOWRUN_GIFT_MONEY,
+		(uint32_t)teammate_player_index);
 	return TRUE;
 }
 
 boolean shadowrun_buy_menu_apply_rack(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
@@ -1478,14 +1478,14 @@ its order (half the bots lean to the shotgun, close up, the other half to
 the rifles, at range), else a grenade while it has fewer than two. Bought
 as a player's purchase is, through the menu's own purchase */
 void shadowrun_buy_menu_bot_update(
-	long player_index)
+	int32_t player_index)
 {
 	static char const *const close_guns[] = { "Shotgun", "Assault Rifle", "Rifle", "Mini Gun", "Flechette Pistol" };
 	static char const *const far_guns[] = { "Assault Rifle", "Rifle", "Sniper Rifle", "Shotgun", "Flechette Pistol" };
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
-	long absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : 0;
+	int32_t absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : 0;
 	char const *const *guns = absolute_index % 2 ? close_guns : far_guns;
-	long unit_index, index, item;
+	int32_t unit_index, index, item;
 
 	if (!player || player->unit_index == NONE || !shadowrun_mode_active() || !game_engine_shadowrun_shop() ||
 		shadowrun_network_client() || (game_time_get() + absolute_index * 7) % (2 * TICKS_PER_SECOND) != 0 ||
@@ -1515,7 +1515,7 @@ void shadowrun_buy_menu_bot_update(
 			}
 			if (shadowrun_buy_item(player_index, unit_index, item, TRUE))
 			{
-				shadowrun_mode_log("bot: player %08lX bought %s", (unsigned long)player_index, shadowrun_buy_items[item].name);
+				shadowrun_mode_log("bot: player %08X bought %s", (uint32_t)player_index, shadowrun_buy_items[item].name);
 				return;
 			}
 		}
@@ -1530,7 +1530,7 @@ void shadowrun_buy_menu_bot_update(
 		shadowrun_buy_item_available(player_index, unit_index, &shadowrun_buy_items[item]) &&
 		shadowrun_buy_item(player_index, unit_index, item, TRUE))
 	{
-		shadowrun_mode_log("bot: player %08lX bought a grenade", (unsigned long)player_index);
+		shadowrun_mode_log("bot: player %08X bought a grenade", (uint32_t)player_index);
 	}
 }
 
@@ -1546,13 +1546,13 @@ client's purchases and casts go to its host as a player's would */
 element's string list (0x9C, "shadowrunstuff\\deadcam", its index at 0xA8),
 one shown while the player waits to spawn, "(A) New Hint (B) Hide Text"
 its own last line; NONE without one */
-static long shadowrun_hint_list(
+static int32_t shadowrun_hint_list(
 	void)
 {
 	struct tag_block const *block = global_game_globals ?
 		(struct tag_block const *)((byte const *)global_game_globals + 0xEC) : NULL;
 	byte const *element = block && block->count > 0 && block->address ? TAG_BLOCK_GET_ELEMENT(block, 0, byte) : NULL;
-	long index = element ? *(long const *)(element + 0xA8) : NONE;
+	int32_t index = element ? *(int32_t const *)(element + 0xA8) : NONE;
 	struct string_list const *list = index != NONE ? string_list_definition_get(index) : NULL;
 
 	return list && list->strings.count > 0 ? index : NONE;
@@ -1577,16 +1577,16 @@ static void shadowrun_hint_input(
 /* the hint (its 0x8E5F0): centered, four lines down, 50 in from each side */
 static void shadowrun_hint_rasterize(
 	struct shadowrun_buy_menu *menu,
-	long font_index,
+	int32_t font_index,
 	rectangle2d const *window,
 	short line_height)
 {
 	static real_argb_color const hint_blue = { 0.75f, 0.45882353f, 0.7294118f, 1.0f };
-	long list = shadowrun_hint_list();
+	int32_t list = shadowrun_hint_list();
 	char const *hint;
 	rectangle2d bounds;
 	wchar_t wide[512];
-	long index;
+	int32_t index;
 
 	if (list == NONE || menu->hint_hidden)
 		return;
@@ -1612,8 +1612,8 @@ static void shadowrun_hint_rasterize(
 	draw_string_set_draw_mode(font_index, NONE, 2, 0, &hint_blue);
 	while (*hint)
 	{
-		long length = 0;
-		long last_space = NONE;
+		int32_t length = 0;
+		int32_t last_space = NONE;
 
 		while (hint[length] && hint[length] != '\r' && hint[length] != '\n')
 		{
@@ -1626,7 +1626,7 @@ static void shadowrun_hint_rasterize(
 			}
 			length++;
 		}
-		for (index = 0; index < length && index < (long)NUMBEROF(wide) - 1; index++)
+		for (index = 0; index < length && index < (int32_t)NUMBEROF(wide) - 1; index++)
 			wide[index] = (wchar_t)(unsigned char)hint[index];
 		wide[index] = 0;
 		bounds.y1 = (short)(bounds.y0 + line_height);
@@ -1639,28 +1639,28 @@ static void shadowrun_hint_rasterize(
 }
 
 struct shadowrun_buy_menu;
-static void shadowrun_slots_update(long player_index, struct shadowrun_buy_menu *menu, boolean const *slot_down);
+static void shadowrun_slots_update(int32_t player_index, struct shadowrun_buy_menu *menu, boolean const *slot_down);
 /* (the test plan's hold:<slot> <ticks>: a slot's button held, the first
 local player's) */
-static long shadowrun_test_slot_hold[3];
+static int32_t shadowrun_test_slot_hold[3];
 /* (the test plan's melee:<ticks>: the melee button held, the first local
 player's, as its controller's would be) */
-static long shadowrun_test_melee_hold;
+static int32_t shadowrun_test_melee_hold;
 
 static void shadowrun_test_plan(
 	short local_player_index,
 	struct shadowrun_buy_menu *menu,
-	unsigned long *unit_control_flags)
+	uint32_t *unit_control_flags)
 {
 	static char const *step = NULL;
-	static long next_time = 0;
-	static long cast_ticks = 0;
-	static long fire_ticks = 0;
-	static long action_ticks = 0;
-	static long heads_ticks = 0;
+	static int32_t next_time = 0;
+	static int32_t cast_ticks = 0;
+	static int32_t fire_ticks = 0;
+	static int32_t action_ticks = 0;
+	static int32_t heads_ticks = 0;
 	char const *plan = getenv("HALO_SHADOWRUN_TEST_PLAN");
-	long now = game_time_get();
-	long player_index, unit_index;
+	int32_t now = game_time_get();
+	int32_t player_index, unit_index;
 	char text[128];
 	size_t length;
 	boolean done = TRUE;
@@ -1704,7 +1704,7 @@ static void shadowrun_test_plan(
 	snprintf(text, sizeof(text), "%.*s", (int)MIN(length, sizeof(text) - 1), step);
 	if (!strncmp(text, "buy:", 4) || !strncmp(text, "row:", 4))
 	{
-		long item;
+		int32_t item;
 
 		done = FALSE;
 		if (menu->open)
@@ -1770,7 +1770,7 @@ static void shadowrun_test_plan(
 	else if (!strcmp(text, "bamf"))
 	{
 		/* (a magic pickup at the player's feet, for the pickup's test) */
-		long definition_index = tag_loaded(0x65716970 /* 'eqip' */, "powerups\\magic bamf");
+		int32_t definition_index = tag_loaded(0x65716970 /* 'eqip' */, "powerups\\magic bamf");
 
 		if (definition_index != NONE)
 		{
@@ -1779,7 +1779,7 @@ static void shadowrun_test_plan(
 			object_placement_data_new(&data, definition_index, NONE);
 			data.position = object_get(unit_index)->object.position;
 			data.position.z += 0.3f;
-			shadowrun_mode_log("test: a magic bamf at the player: %08lX", (unsigned long)object_new(&data));
+			shadowrun_mode_log("test: a magic bamf at the player: %08X", (uint32_t)object_new(&data));
 		}
 	}
 	else if (!strncmp(text, "fire:", 5))
@@ -1792,13 +1792,13 @@ static void shadowrun_test_plan(
 		inventory rows) */
 		struct unit_datum *unit = unit_get(unit_index);
 		char line[512];
-		long weapon, used = 0;
+		int32_t weapon, used = 0;
 
-		used += snprintf(line + used, sizeof(line) - used, "test: inv: $%ld, health %.2f;", game_engine_shadowrun_money(player_index),
+		used += snprintf(line + used, sizeof(line) - used, "test: inv: $%d, health %.2f;", game_engine_shadowrun_money(player_index),
 			unit->object.body_vitality);
-		for (weapon = 0; weapon < MAXIMUM_WEAPONS_PER_UNIT && used < (long)sizeof(line) - 64; weapon++)
+		for (weapon = 0; weapon < MAXIMUM_WEAPONS_PER_UNIT && used < (int32_t)sizeof(line) - 64; weapon++)
 		{
-			long weapon_index = unit->unit.weapon_object_indices[weapon];
+			int32_t weapon_index = unit->unit.weapon_object_indices[weapon];
 			struct weapon_datum *datum = weapon_index != NONE ? weapon_get(weapon_index) : NULL;
 
 			if (datum)
@@ -1806,8 +1806,8 @@ static void shadowrun_test_plan(
 					(int)datum->weapon.magazines[0].rounds_loaded, (int)datum->weapon.magazines[0].rounds_total,
 					weapon == unit->unit.current_weapon_index ? " (held)" : "");
 		}
-		for (weapon = 0; weapon < NUMBER_OF_UNIT_GRENADE_TYPES && used < (long)sizeof(line) - 16; weapon++)
-			used += snprintf(line + used, sizeof(line) - used, " g%ld=%d", weapon, (int)unit->unit.grenade_counts[weapon]);
+		for (weapon = 0; weapon < NUMBER_OF_UNIT_GRENADE_TYPES && used < (int32_t)sizeof(line) - 16; weapon++)
+			used += snprintf(line + used, sizeof(line) - used, " g%d=%d", weapon, (int)unit->unit.grenade_counts[weapon]);
 		shadowrun_mode_log("%s", line);
 	}
 	else if (!strncmp(text, "race:", 5))
@@ -1845,7 +1845,7 @@ static void shadowrun_test_plan(
 		a unit and a half from the nearest body, facing it, for
 		Resurrection) */
 		struct player_datum *player = player_try_and_get(player_index);
-		long unit_index = player ? player->unit_index : NONE;
+		int32_t unit_index = player ? player->unit_index : NONE;
 		struct unit_datum *unit = unit_index != NONE ? (struct unit_datum *)object_try_and_get(unit_index) : NULL;
 		real_point3d position;
 		real yaw = 0.0f;
@@ -1860,7 +1860,7 @@ static void shadowrun_test_plan(
 		{
 			/* (toflag:<team>: onto that team's CTF flag stand, a test of
 			CTF in Shadowrun mode) */
-			long flag_index = find_netgame_flag(NULL, 0.0f, 0.0f, _netgame_flag_ctf_flag, (short)atol(text + 7));
+			int32_t flag_index = find_netgame_flag(NULL, 0.0f, 0.0f, _netgame_flag_ctf_flag, (short)atol(text + 7));
 
 			if (flag_index != NONE)
 			{
@@ -1869,7 +1869,7 @@ static void shadowrun_test_plan(
 				position.z += 0.1f;
 				found = TRUE;
 			}
-			shadowrun_mode_log("test: toflag: team %ld's flag %s", atol(text + 7), found ? "found" : "not found");
+			shadowrun_mode_log("test: toflag: team %d's flag %s", atol(text + 7), found ? "found" : "not found");
 		}
 		else if (unit)
 		{
@@ -1960,7 +1960,7 @@ static void shadowrun_test_plan(
 		struct object_iterator iterator;
 		struct object_datum *object;
 		char line[256];
-		long used = 0, count = 0;
+		int32_t used = 0, count = 0;
 
 		line[0] = 0;
 		object_iterator_new(&iterator, NONE, 0);
@@ -1970,17 +1970,17 @@ static void shadowrun_test_plan(
 				continue;
 			if (smash)
 			{
-				shadowrun_mode_log("test: smash: %s %08lX destroyed", tag_get_name(object->definition_index),
-					(unsigned long)iterator.index);
+				shadowrun_mode_log("test: smash: %s %08X destroyed", tag_get_name(object->definition_index),
+					(uint32_t)iterator.index);
 				object_destroy(iterator.index);
 				break;
 			}
 			count++;
-			if (used < (long)sizeof(line) - 12)
-				used += snprintf(line + used, sizeof(line) - used, " %08lX", (unsigned long)iterator.index);
+			if (used < (int32_t)sizeof(line) - 12)
+				used += snprintf(line + used, sizeof(line) - used, " %08X", (uint32_t)iterator.index);
 		}
 		if (!smash)
-			shadowrun_mode_log("test: objects %s: %ld%s", name, count, line);
+			shadowrun_mode_log("test: objects %s: %d%s", name, count, line);
 	}
 	else if (!strcmp(text, "hud"))
 	{
@@ -1990,9 +1990,9 @@ static void shadowrun_test_plan(
 
 		if (game_engine_shadowrun_hud_state(player_index, &state))
 		{
-			extern long distributed_latest_host_time(void);
+			extern int32_t distributed_latest_host_time(void);
 
-			shadowrun_mode_log("test: hud: phase %ld, %ld:%02ld left, %ld lives%s (game time %ld, the host's %ld)",
+			shadowrun_mode_log("test: hud: phase %d, %d:%02d left, %d lives%s (game time %d, the host's %d)",
 				state.phase, MAX(state.ticks_left, 0) / TICKS_PER_SECOND / 60,
 				MAX(state.ticks_left, 0) / TICKS_PER_SECOND % 60, state.lives, state.overtime ? ", overtime" : "",
 				game_time_get(), network_game_distributed_client() ? distributed_latest_host_time() : game_time_get());
@@ -2022,7 +2022,7 @@ static void shadowrun_test_plan(
 	else if (!strncmp(text, "count:", 6))
 	{
 		/* (count:<encounter or squad>: its living actors logged) */
-		long reference;
+		int32_t reference;
 
 		if (ai_index_from_string(global_scenario_get(), text + 6, &reference))
 			shadowrun_mode_log("test: %s has %d living", text + 6, (int)ai_scripting_living_count(reference));
@@ -2080,7 +2080,7 @@ static void shadowrun_test_plan(
 	{
 		/* (a slot's button pressed: 0 LB, 1 RB, 2 LT) */
 		boolean down[3] = { FALSE, FALSE, FALSE };
-		long slot = PIN(atol(text + 5), 0, 2);
+		int32_t slot = PIN(atol(text + 5), 0, 2);
 
 		down[slot] = TRUE;
 		menu->slot_held[slot] = FALSE;
@@ -2090,12 +2090,12 @@ static void shadowrun_test_plan(
 	else if (!strcmp(text, "slots"))
 	{
 		/* (the slots' items, logged) */
-		long slot;
+		int32_t slot;
 		char line[128] = "";
 
 		for (slot = 0; slot < 3; slot++)
 		{
-			long item = menu->slots_set ? menu->slot_items[slot] : slot == 2 ? 0 : NONE;
+			int32_t item = menu->slots_set ? menu->slot_items[slot] : slot == 2 ? 0 : NONE;
 			size_t used = strlen(line);
 
 			snprintf(line + used, sizeof(line) - used, "%s%s=%s", slot ? " " : "", slot == 0 ? "LB" : slot == 1 ? "RB" : "LT",
@@ -2113,7 +2113,7 @@ static void shadowrun_test_plan(
 	else if (!strcmp(text, "owned"))
 	{
 		/* (the magic and tech the player's unit has, logged) */
-		long index;
+		int32_t index;
 		char line[256] = "";
 
 		for (index = 0; index < NUMBER_OF_SHADOWRUN_ABILITIES; index++)
@@ -2134,15 +2134,15 @@ static void shadowrun_test_plan(
 	}
 	else if (!strncmp(text, "hold:", 5))
 	{
-		long slot = 0, ticks = 20;
+		int32_t slot = 0, ticks = 20;
 
-		sscanf(text + 5, "%ld %ld", &slot, &ticks);
+		sscanf(text + 5, "%d %d", &slot, &ticks);
 		shadowrun_test_slot_hold[PIN(slot, 0, 2)] = ticks;
 	}
 	else if (!strncmp(text, "grid:", 5))
 	{
 		/* (the grid schemes' cursor put on a cell) */
-		sscanf(text + 5, "%ld %ld", &menu->grid_column, &menu->grid_row);
+		sscanf(text + 5, "%d %d", &menu->grid_column, &menu->grid_row);
 		menu->wheel_slot = shadowrun_grid_item(shadowrun_mode_wheel_scheme(), menu->grid_column, menu->grid_row);
 	}
 	else if (!strcmp(text, "frag") || !strcmp(text, "fragged"))
@@ -2153,7 +2153,7 @@ static void shadowrun_test_plan(
 		struct player_datum *self = player_try_and_get(player_index);
 		struct data_iterator iterator;
 		struct player_datum *other;
-		long other_index = NONE;
+		int32_t other_index = NONE;
 		real best = 1.0e9f;
 
 		data_iterator_new(&iterator, player_data);
@@ -2173,26 +2173,26 @@ static void shadowrun_test_plan(
 		}
 		if (other_index != NONE && !shadowrun_network_client())
 		{
-			long killer = text[4] ? other_index : player_index;
-			long victim = text[4] ? player_index : other_index;
+			int32_t killer = text[4] ? other_index : player_index;
+			int32_t victim = text[4] ? player_index : other_index;
 			struct unit_datum *dead = unit_get(player_get(victim)->unit_index);
 
 			/* (its attacker, as a shot records one: Halo's statistics
 			credit the kill to it, game_statistics_record_kill) */
 			csmemset(dead->unit.attackers, 0, sizeof(dead->unit.attackers));
-			dead->unit.attackers[0].game_time_stamp = (unsigned long)game_time_get();
+			dead->unit.attackers[0].game_time_stamp = (uint32_t)game_time_get();
 			dead->unit.attackers[0].damage_inflicted = 1.0f;
 			dead->unit.attackers[0].object_index = player_get(killer)->unit_index;
 			dead->unit.attackers[0].player_index = killer;
 			{
-				long attacker;
+				int32_t attacker;
 
 				for (attacker = 1; attacker < MAXIMUM_ATTACKERS_PER_UNIT; attacker++)
 					dead->unit.attackers[attacker].player_index = dead->unit.attackers[attacker].object_index = NONE;
 			}
 			unit_kill(player_get(victim)->unit_index);
-			shadowrun_mode_log("test: %s: player %08lX's unit killed by player %08lX's", text, (unsigned long)victim,
-				(unsigned long)killer);
+			shadowrun_mode_log("test: %s: player %08X's unit killed by player %08X's", text, (uint32_t)victim,
+				(uint32_t)killer);
 		}
 		else
 			shadowrun_mode_log("test: %s: no one to kill (or a client's)", text);
@@ -2240,12 +2240,12 @@ static void shadowrun_slots_set(
 put there once the player has it, each tick, the menu open or not; a
 purchase its host refused is let go after two seconds */
 static void shadowrun_slots_take_bought(
-	long player_index,
+	int32_t player_index,
 	struct shadowrun_buy_menu *menu)
 {
-	long slot = menu->bought_slot - 1;
-	long item = menu->bought_slot_item;
-	long other;
+	int32_t slot = menu->bought_slot - 1;
+	int32_t item = menu->bought_slot_item;
+	int32_t other;
 
 	if (!VALID_INDEX(slot, 3))
 		return;
@@ -2265,7 +2265,7 @@ static void shadowrun_slots_take_bought(
 	}
 	menu->slot_items[slot] = item;
 	menu->slot_flash_time[slot] = game_time_get();
-	shadowrun_mode_log("slots: player %08lX put %s on %s (bought there)", (unsigned long)player_index,
+	shadowrun_mode_log("slots: player %08X put %s on %s (bought there)", (uint32_t)player_index,
 		shadowrun_slot_item_name(item), slot == 0 ? "LB" : slot == 1 ? "RB" : "LT");
 }
 
@@ -2274,17 +2274,17 @@ LB, else RB, when one is empty and no slot has it yet. FASA's 2005 build
 put a magic on a slot only from its wheel or a slot's button in the buy
 menu, and players who bought with A found no slot to cast it from */
 static void shadowrun_slots_fill(
-	long player_index,
+	int32_t player_index,
 	struct shadowrun_buy_menu *menu)
 {
-	unsigned long owned = 0;
-	long place;
+	uint32_t owned = 0;
+	int32_t place;
 
 	shadowrun_slots_set(menu);
-	for (place = 1; place <= (long)NUMBEROF(shadowrun_wheel_slots); place++)
+	for (place = 1; place <= (int32_t)NUMBEROF(shadowrun_wheel_slots); place++)
 	{
-		long item = place < (long)NUMBEROF(shadowrun_wheel_slots) ? shadowrun_wheel_slots[place] : shadowrun_wheel_more[1];
-		long slot;
+		int32_t item = place < (int32_t)NUMBEROF(shadowrun_wheel_slots) ? shadowrun_wheel_slots[place] : shadowrun_wheel_more[1];
+		int32_t slot;
 
 		if (item <= 0 || !shadowrun_slot_item_owned(player_index, item))
 			continue;
@@ -2299,7 +2299,7 @@ static void shadowrun_slots_fill(
 			{
 				menu->slot_items[slot] = item;
 				menu->slot_flash_time[slot] = game_time_get();
-				shadowrun_mode_log("slots: player %08lX put %s on %s (had anew, the slot empty)", (unsigned long)player_index,
+				shadowrun_mode_log("slots: player %08X put %s on %s (had anew, the slot empty)", (uint32_t)player_index,
 					shadowrun_slot_item_name(item), slot == 0 ? "LB" : "RB");
 				break;
 			}
@@ -2309,17 +2309,17 @@ static void shadowrun_slots_fill(
 }
 
 static void shadowrun_slots_update(
-	long player_index,
+	int32_t player_index,
 	struct shadowrun_buy_menu *menu,
 	boolean const *slot_down)
 {
-	long slot;
+	int32_t slot;
 
 	shadowrun_slots_set(menu);
 	for (slot = 0; slot < 3; slot++)
 	{
 		boolean pressed = slot_down[slot] && !menu->slot_held[slot];
-		long item = menu->slot_items[slot];
+		int32_t item = menu->slot_items[slot];
 
 		menu->slot_held[slot] = slot_down[slot];
 		/* (an item no longer owned leaves its slot) */
@@ -2329,7 +2329,7 @@ static void shadowrun_slots_update(
 			continue;
 		if (menu->wheel_open)
 		{
-			long other;
+			int32_t other;
 
 			/* (one slot an item: taken from another) */
 			for (other = 0; other < 3; other++)
@@ -2339,7 +2339,7 @@ static void shadowrun_slots_update(
 			}
 			menu->slot_items[slot] = menu->wheel_slot;
 			menu->slot_flash_time[slot] = game_time_get();
-			shadowrun_mode_log("slots: player %08lX put %s on %s", (unsigned long)player_index,
+			shadowrun_mode_log("slots: player %08X put %s on %s", (uint32_t)player_index,
 				shadowrun_slot_item_name(menu->wheel_slot), slot == 0 ? "LB" : slot == 1 ? "RB" : "LT");
 			continue;
 		}
@@ -2374,7 +2374,7 @@ static boolean shadowrun_number_key_down(
 #ifdef HALO_SHADOWRUN_XBOX
 	return input_key_is_down((short)(_key_1 + number - 1));
 #else
-	unsigned long halo_keyboard_number_keys(void);
+	uint32_t halo_keyboard_number_keys(void);
 
 	return (halo_keyboard_number_keys() & (1UL << (number - 1))) != 0;
 #endif
@@ -2388,7 +2388,7 @@ static boolean shadowrun_b_key_down(
 #ifdef HALO_SHADOWRUN_XBOX
 	return input_key_is_down(_key_b);
 #else
-	unsigned long halo_keyboard_game_menu_keys(void);
+	uint32_t halo_keyboard_game_menu_keys(void);
 
 	return (halo_keyboard_game_menu_keys() & 0x1UL) != 0; /* (HALO_KEYBOARD_GAME_MENU_B) */
 #endif
@@ -2402,7 +2402,7 @@ static boolean shadowrun_back_key_down(
 #ifdef HALO_SHADOWRUN_XBOX
 	return FALSE;
 #else
-	unsigned long halo_keyboard_game_menu_keys(void);
+	uint32_t halo_keyboard_game_menu_keys(void);
 
 	return (halo_keyboard_game_menu_keys() & 0x2UL) != 0; /* (HALO_KEYBOARD_GAME_MENU_BACK) */
 #endif
@@ -2412,14 +2412,14 @@ void shadowrun_buy_menu_player_input(
 	short local_player_index,
 	real *throttle_forward,
 	real *throttle_left,
-	unsigned long *unit_control_flags,
+	uint32_t *unit_control_flags,
 	boolean accept,
 	boolean back)
 {
 	struct shadowrun_buy_menu *menu = shadowrun_buy_menu_get(local_player_index);
 	struct gamepad_state const *gamepad;
-	long unit_index;
-	long player_index;
+	int32_t unit_index;
+	int32_t player_index;
 	boolean toggle, wheel;
 	boolean keyboard_back;
 	boolean new_tick;
@@ -2486,7 +2486,7 @@ void shadowrun_buy_menu_player_input(
 	slot_down[2] = TEST_FLAG(*unit_control_flags, _unit_control_throw_grenade_bit);
 	if (local_player_index == 0)
 	{
-		long slot;
+		int32_t slot;
 
 		for (slot = 0; slot < 3; slot++)
 		{
@@ -2591,14 +2591,14 @@ void shadowrun_buy_menu_player_input(
 		menu->start_pressed = FALSE;
 		if (menu->open)
 		{
-			long select_slot = NONE;
+			int32_t select_slot = NONE;
 
 			/* (the 2005 build's: LB, RB or LT in the open menu selects, and
 			an item bought with one goes on that slot, its 0xA65F0 and
 			0xA7AB0. Its "Press to Assign") */
 			if (slot_style)
 			{
-				long slot;
+				int32_t slot;
 
 				for (slot = 0; slot < 3; slot++)
 				{
@@ -2668,7 +2668,7 @@ void shadowrun_buy_menu_player_input(
 			}
 			else if (wheel && menu->wheel_open)
 			{
-				long place = shadowrun_wheel_place(*throttle_forward, *throttle_left);
+				int32_t place = shadowrun_wheel_place(*throttle_forward, *throttle_left);
 
 				boolean reload = TEST_FLAG(*unit_control_flags, _unit_control_weapon_reload_bit);
 
@@ -2682,7 +2682,7 @@ void shadowrun_buy_menu_player_input(
 				SET_FLAG(*unit_control_flags, _unit_control_weapon_reload_bit, FALSE);
 				if (place > 0 && place != menu->wheel_place)
 				{
-					long slot = shadowrun_wheel_item(menu->wheel_page, place);
+					int32_t slot = shadowrun_wheel_item(menu->wheel_page, place);
 
 					menu->wheel_place = place;
 					if (shadowrun_slot_item_owned(player_index, slot))
@@ -2727,7 +2727,7 @@ void shadowrun_buy_menu_player_input(
 				stands meanwhile) */
 				if (shadowrun_network_client())
 					shadowrun_network_request(player_index, _shadowrun_request_select, menu->wheel_slot);
-				shadowrun_mode_log("magic: player %08lX selected %s", (unsigned long)player_index,
+				shadowrun_mode_log("magic: player %08X selected %s", (uint32_t)player_index,
 					shadowrun_abilities_slot_name(shadowrun_abilities_selected(player_index)));
 			}
 		}
@@ -2745,7 +2745,7 @@ void shadowrun_buy_menu_player_input(
 			if (shadowrun_mode_wheel_scheme() == 4)
 			{
 				boolean tapped[3];
-				long slot;
+				int32_t slot;
 
 				for (slot = 0; slot < 3; slot++)
 				{
@@ -2765,7 +2765,7 @@ void shadowrun_buy_menu_player_input(
 					}
 					if (menu->radio_slot == slot + 1)
 					{
-						long other;
+						int32_t other;
 
 						for (other = 0; other < 3; other++)
 						{
@@ -2776,7 +2776,7 @@ void shadowrun_buy_menu_player_input(
 						menu->slot_flash_time[slot] = game_time_get();
 						menu->wheel_open = FALSE;
 						menu->radio_slot = 0;
-						shadowrun_mode_log("slots: player %08lX put %s on %s (the radio radial)", (unsigned long)player_index,
+						shadowrun_mode_log("slots: player %08X put %s on %s (the radio radial)", (uint32_t)player_index,
 							shadowrun_slot_item_name(menu->wheel_slot), slot == 0 ? "LB" : slot == 1 ? "RB" : "LT");
 					}
 					else if (menu->slot_hold_ticks[slot] > 0 && menu->slot_hold_ticks[slot] < 15)
@@ -2866,7 +2866,7 @@ void shadowrun_buy_menu_player_input(
 	if (unit_index != NONE && !menu->open && !menu->wheel_open &&
 		TEST_FLAG(*unit_control_flags, _unit_control_weapon_primary_trigger_bit))
 	{
-		long weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_index);
+		int32_t weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_index);
 
 		if (weapon_index != NONE &&
 			TEST_FLAG(weapon_definition_get(weapon_get(weapon_index)->definition_index)->weapon.flags, SHADOWRUN_WEAPON_MELEE_BIT))
@@ -2890,7 +2890,7 @@ void shadowrun_buy_menu_player_input(
 
 /* a line of text at a rectangle (Halo's text, its 0x14C9D0 and 0x11C6F0) */
 static void shadowrun_draw_text(
-	long font_index,
+	int32_t font_index,
 	short justification,
 	real_argb_color const *color,
 	short top,
@@ -2901,13 +2901,13 @@ static void shadowrun_draw_text(
 {
 	rectangle2d bounds;
 	wchar_t wide[128];
-	long index;
+	int32_t index;
 
 	bounds.y0 = top;
 	bounds.x0 = left;
 	bounds.y1 = bottom;
 	bounds.x1 = right;
-	for (index = 0; text[index] && index < (long)NUMBEROF(wide) - 1; index++)
+	for (index = 0; text[index] && index < (int32_t)NUMBEROF(wide) - 1; index++)
 		wide[index] = (wchar_t)(unsigned char)text[index];
 	wide[index] = 0;
 	/* port: a dark copy a pixel down and right first, so the text reads
@@ -2929,27 +2929,27 @@ void draw_quad(rectangle2d *rectangle, pixel32 color);
 /* the player's name for the HUD, ASCII ("Name: $money"): its player's,
 else the local profile's (a solo game's player may have none here) */
 static void shadowrun_player_name(
-	long player_index,
+	int32_t player_index,
 	char *name,
-	long size)
+	int32_t size)
 {
 	struct player_datum *player = player_try_and_get(player_index);
-	long index = 0;
+	int32_t index = 0;
 
 	if (player)
 	{
-		for (; index < (long)NUMBEROF(player->name) && player->name[index] && index < size - 1; index++)
+		for (; index < (int32_t)NUMBEROF(player->name) && player->name[index] && index < size - 1; index++)
 			name[index] = player->name[index] < 0x80 ? (char)player->name[index] : '?';
 	}
 	name[index] = 0;
 	if (!index && player && player->local_player_index != NONE)
 	{
-		long profile_index = player_ui_get_active_player_profile_index(player->local_player_index);
+		int32_t profile_index = player_ui_get_active_player_profile_index(player->local_player_index);
 		struct player_profile profile;
 
 		if (profile_index != NONE && player_profile_get(profile_index, &profile))
 		{
-			for (; profile.player_name[index] && index < (long)NUMBEROF(profile.player_name) && index < size - 1; index++)
+			for (; profile.player_name[index] && index < (int32_t)NUMBEROF(profile.player_name) && index < size - 1; index++)
 				name[index] = profile.player_name[index] < 0x80 ? (char)profile.player_name[index] : '?';
 		}
 		name[index] = 0;
@@ -2962,13 +2962,13 @@ static void shadowrun_player_name(
 magic by its index (that bitmap is in both builds' maps) */
 static short const shadowrun_slot_icons[1 + 9] = { 4, 2, 29, 3, 18, 0, 1, 32, 16, 30 };
 /* a slot's item's essence cost, by its buy row (0 for the grenade) */
-static long const shadowrun_slot_buy_ids[1 + 9] = { 0, 0x09, 0x0E, 0x0A, 0x0F, 0x0C, 0x0B, 0x10, 0x07, 0x0D };
+static int32_t const shadowrun_slot_buy_ids[1 + 9] = { 0, 0x09, 0x0E, 0x0A, 0x0F, 0x0C, 0x0B, 0x10, 0x07, 0x0D };
 
 /* a slot's item's hud_buy icon and buy row (its essence cost): the tech's
 icons by their look in that bitmap (eye, brain, gecko, hook, glider,
 crosshair, runner and shadow, struck horn) */
 static short shadowrun_slot_item_icon(
-	long item)
+	int32_t item)
 {
 	switch (item - SHADOWRUN_SLOT_TECH)
 	{
@@ -2981,11 +2981,11 @@ static short shadowrun_slot_item_icon(
 	case SHADOWRUN_TECH_HOLOGRAM: return 31;
 	case SHADOWRUN_TECH_HEARING: return 15;
 	}
-	return item >= 0 && item < (long)NUMBEROF(shadowrun_slot_icons) ? shadowrun_slot_icons[item] : NONE;
+	return item >= 0 && item < (int32_t)NUMBEROF(shadowrun_slot_icons) ? shadowrun_slot_icons[item] : NONE;
 }
 
-static long shadowrun_slot_item_buy_id(
-	long item)
+static int32_t shadowrun_slot_item_buy_id(
+	int32_t item)
 {
 	switch (item - SHADOWRUN_SLOT_TECH)
 	{
@@ -2998,13 +2998,13 @@ static long shadowrun_slot_item_buy_id(
 	case SHADOWRUN_TECH_HOLOGRAM: return 0x16;
 	case SHADOWRUN_TECH_HEARING: return 0x17;
 	}
-	return item >= 0 && item < (long)NUMBEROF(shadowrun_slot_buy_ids) ? shadowrun_slot_buy_ids[item] : 0;
+	return item >= 0 && item < (int32_t)NUMBEROF(shadowrun_slot_buy_ids) ? shadowrun_slot_buy_ids[item] : 0;
 }
 
 /* one of a bitmap tag's sprites at a point of the view, its top left (its
 0xD2390 then 0xD3360); FALSE when the tag or sprite is missing */
 static boolean shadowrun_draw_sprite(
-	long bitmap_index,
+	int32_t bitmap_index,
 	short sequence,
 	short x,
 	short y,
@@ -3029,7 +3029,7 @@ static boolean shadowrun_draw_sprite(
 /* a sprite centered on a point by its own rectangle's size (its sprite's
 pixels, scale 1) */
 static boolean shadowrun_draw_sprite_centered(
-	long bitmap_index,
+	int32_t bitmap_index,
 	short sequence,
 	real x,
 	real y,
@@ -3079,8 +3079,8 @@ static void shadowrun_draw_line(
 	pixel32 color)
 {
 	real length = (real)sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
-	long steps = (long)(length / 1.5f) + 1;
-	long step;
+	int32_t steps = (int32_t)(length / 1.5f) + 1;
+	int32_t step;
 
 	for (step = 0; step <= steps; step++)
 	{
@@ -3103,36 +3103,36 @@ bar. Placed from Punny88's frame of it (05); drawn as outlines and
 hud_buy's icons, its own art (srud's magic_icons, 0x410) not used yet */
 static void shadowrun_pentagon_wheel_rasterize(
 	struct shadowrun_buy_menu *menu,
-	long player_index,
-	long font_index,
+	int32_t player_index,
+	int32_t font_index,
 	short line_height)
 {
 	static real_argb_color const hud_blue = { 0.9f, 0.45882353f, 0.7294118f, 1.0f };
-	long icons = tag_loaded('bitm', "shadowrunstuff\\hud_buy");
+	int32_t icons = tag_loaded('bitm', "shadowrunstuff\\hud_buy");
 	real const center_x = 320.0f, center_y = 265.0f, ring = 62.0f, cell = 33.0f;
-	long slots[9];
-	long count = 0, place, index;
-	long chosen = NONE;
+	int32_t slots[9];
+	int32_t count = 0, place, index;
+	int32_t chosen = NONE;
 
 	/* (its places: the magic, the grenade not on it, in 2004's order; or
 	the tech page's) */
 	for (place = 1; place < 9; place++)
 	{
-		long slot = shadowrun_wheel_item(menu->wheel_page, place);
+		int32_t slot = shadowrun_wheel_item(menu->wheel_page, place);
 
-		if (slot > 0 && count < (long)NUMBEROF(slots))
+		if (slot > 0 && count < (int32_t)NUMBEROF(slots))
 			slots[count++] = slot;
 	}
 	for (index = 0; index < count; index++)
 	{
-		long slot = slots[index];
+		int32_t slot = slots[index];
 		boolean owned = shadowrun_slot_item_owned(player_index, slot);
 		boolean taken = slot == menu->wheel_slot;
 		real angle = (real)(6.2831855f * (real)index / (real)count - 0.7853982f);
 		real x = center_x + ring * (real)cos(angle);
 		real y = center_y + ring * (real)sin(angle);
 		pixel32 color = taken ? 0xFFE8F040 : owned ? 0xC0A0A0B0 : 0x60808090;
-		long corner;
+		int32_t corner;
 
 		/* (the cell: five sides, a point outward) */
 		for (corner = 0; corner < 5; corner++)
@@ -3151,7 +3151,7 @@ static void shadowrun_pentagon_wheel_rasterize(
 	if (chosen != NONE)
 	{
 		short top = (short)(center_y + ring + cell + 4);
-		long cost = labs(shadowrun_abilities_item_essence(player_index, shadowrun_slot_item_buy_id(chosen)));
+		int32_t cost = labs(shadowrun_abilities_item_essence(player_index, shadowrun_slot_item_buy_id(chosen)));
 		rectangle2d bar;
 
 		shadowrun_draw_text(font_index, 2, &hud_blue, top, 200, (short)(top + line_height), 440,
@@ -3170,25 +3170,25 @@ name below (ours: FASA's 0x96590 and 0x8DD00 lay them out by their
 tables; the spacing here) */
 static void shadowrun_grid_wheel_rasterize(
 	struct shadowrun_buy_menu *menu,
-	long player_index,
+	int32_t player_index,
 	short scheme,
-	long font_index,
+	int32_t font_index,
 	short line_height)
 {
 	static real_argb_color const hud_blue = { 0.9f, 0.45882353f, 0.7294118f, 1.0f };
-	long icons = tag_loaded('bitm', "shadowrunstuff\\hud_buy");
-	long columns = shadowrun_grid_columns(scheme), rows = shadowrun_grid_rows(scheme);
+	int32_t icons = tag_loaded('bitm', "shadowrunstuff\\hud_buy");
+	int32_t columns = shadowrun_grid_columns(scheme), rows = shadowrun_grid_rows(scheme);
 	real const cell = scheme == 1 ? 44.0f : 36.0f;
 	real const left = 320.0f - cell * (real)(columns - 1) * 0.5f;
 	real const top = 250.0f - cell * (real)(rows - 1) * 0.5f;
-	long column, row;
-	long chosen = shadowrun_grid_item(scheme, menu->grid_column, menu->grid_row);
+	int32_t column, row;
+	int32_t chosen = shadowrun_grid_item(scheme, menu->grid_column, menu->grid_row);
 
 	for (row = 0; row < rows; row++)
 	{
 		for (column = 0; column < columns; column++)
 		{
-			long item = shadowrun_grid_item(scheme, column, row);
+			int32_t item = shadowrun_grid_item(scheme, column, row);
 			real x = left + cell * (real)column, y = top + cell * (real)row;
 			boolean cursor = column == menu->grid_column && row == menu->grid_row;
 			boolean owned;
@@ -3215,11 +3215,11 @@ static void shadowrun_grid_wheel_rasterize(
 }
 
 /* the HUD's small font and its line's height (its split screen's) */
-static long shadowrun_small_font(
-	long font_index,
+static int32_t shadowrun_small_font(
+	int32_t font_index,
 	short *height)
 {
-	long small_font = hud_get_small_font_index();
+	int32_t small_font = hud_get_small_font_index();
 	struct font_header *small;
 
 	if (small_font == NONE)
@@ -3232,7 +3232,7 @@ static long shadowrun_small_font(
 /* a sprite with some of its left or right cut off (its texture's rectangle
 narrowed, the point moved by what the left loses), in sprite pixels */
 static boolean shadowrun_draw_sprite_cut(
-	long bitmap_index,
+	int32_t bitmap_index,
 	short sequence,
 	short x,
 	short y,
@@ -3284,9 +3284,9 @@ sr_hud_medium (the 2004 build's) */
 static void shadowrun_slot_hud_rasterize(
 	short local_player_index,
 	struct shadowrun_buy_menu *menu,
-	long player_index,
-	long unit_index,
-	long font_index,
+	int32_t player_index,
+	int32_t unit_index,
+	int32_t font_index,
 	rectangle2d const *window,
 	short line_height)
 {
@@ -3294,8 +3294,8 @@ static void shadowrun_slot_hud_rasterize(
 	static real_argb_color const yellow = { 0.9f, 1.0f, 1.0f, 0.3f };
 	static real_argb_color const orange = { 0.9f, 1.0f, 0.5f, 0.0f };
 	static char const *const labels[4] = { "LB", "RB", "LT", "RT" };
-	long medium = tag_loaded('bitm', "shadowrunstuff\\hud\\sr_hud_medium");
-	long icons = tag_loaded('bitm', "shadowrunstuff\\hud_buy");
+	int32_t medium = tag_loaded('bitm', "shadowrunstuff\\hud\\sr_hud_medium");
+	int32_t icons = tag_loaded('bitm', "shadowrunstuff\\hud_buy");
 	pixel32 const box_color = 0xE075BAFF;
 	/* (the canvas: the view's safe area is as far in on each side) */
 	short const width = (short)(window->x0 + window->x1);
@@ -3310,10 +3310,10 @@ static void shadowrun_slot_hud_rasterize(
 	short xs[4];
 	short const ys[4] = { 36, 36, 82, 82 };
 	short small_height;
-	long small_font = shadowrun_small_font(font_index, &small_height);
+	int32_t small_font = shadowrun_small_font(font_index, &small_height);
 	char text[96];
-	long slot;
-	long wheel_item = menu->wheel_open ? menu->wheel_slot : NONE;
+	int32_t slot;
+	int32_t wheel_item = menu->wheel_open ? menu->wheel_slot : NONE;
 
 	/* (left: pills 40 in; right: mirrored) */
 	xs[0] = (short)(margin - pill_edge[0]);
@@ -3323,7 +3323,7 @@ static void shadowrun_slot_hud_rasterize(
 	for (slot = 0; slot < 4; slot++)
 	{
 		boolean right_side = slot == 1 || slot == 3;
-		long item = slot < 3 && menu->slots_set ? menu->slot_items[slot] : slot < 3 && slot == 2 ? 0 : NONE;
+		int32_t item = slot < 3 && menu->slots_set ? menu->slot_items[slot] : slot < 3 && slot == 2 ? 0 : NONE;
 		boolean flash = slot < 3 && game_time_get() < menu->slot_flash_time[slot] + 16 && menu->slot_flash_time[slot];
 		short box_x0 = (short)(xs[slot] + box_left[slot]);
 		short box_x1 = (short)(xs[slot] + box_right[slot]);
@@ -3365,8 +3365,8 @@ static void shadowrun_slot_hud_rasterize(
 			continue;
 		if (item != NONE && shadowrun_slot_item_icon(item) != NONE)
 		{
-			long cost = item > 0 ? labs(shadowrun_abilities_item_essence(player_index, shadowrun_slot_item_buy_id(item))) : 0;
-			long pip;
+			int32_t cost = item > 0 ? labs(shadowrun_abilities_item_essence(player_index, shadowrun_slot_item_buy_id(item))) : 0;
+			int32_t pip;
 
 			/* (a tech turned off: dim) */
 			shadowrun_draw_sprite(icons, shadowrun_slot_item_icon(item), (short)(box_x0 + 3), (short)(box_y + 3), 1.0f,
@@ -3376,10 +3376,10 @@ static void shadowrun_slot_hud_rasterize(
 			if (item == 0)
 			{
 				struct unit_datum *unit = unit_get(unit_index);
-				long grenade = unit->unit.current_grenade_index >= 0 &&
+				int32_t grenade = unit->unit.current_grenade_index >= 0 &&
 					unit->unit.current_grenade_index < NUMBER_OF_UNIT_GRENADE_TYPES ? unit->unit.current_grenade_index : 0;
 
-				snprintf(text, sizeof(text), "%ld", (long)unit->unit.grenade_counts[grenade]);
+				snprintf(text, sizeof(text), "%d", (int32_t)unit->unit.grenade_counts[grenade]);
 				shadowrun_draw_text(small_font, justification, &hud_blue, center, text_x0,
 					(short)(center + small_height), text_x1, text);
 			}
@@ -3415,11 +3415,11 @@ static void shadowrun_slot_hud_rasterize(
 	{
 		wchar_t message[64] = L"Hold BACK for score";
 		char ascii[64];
-		long index;
+		int32_t index;
 		short top = (short)(window->y1 - 2 * line_height - small_height - 4);
 
 		input_abstraction_port_back_word(message, NUMBEROF(message));
-		for (index = 0; message[index] && index < (long)NUMBEROF(ascii) - 1; index++)
+		for (index = 0; message[index] && index < (int32_t)NUMBEROF(ascii) - 1; index++)
 			ascii[index] = message[index] < 0x80 ? (char)message[index] : '?';
 		ascii[index] = 0;
 		shadowrun_draw_text(small_font, 2, &hud_blue, top, 0, (short)(top + small_height), width, ascii);
@@ -3430,7 +3430,7 @@ static void shadowrun_slot_hud_rasterize(
 	it (its "%s", "%d/%d"), from the line's end */
 	{
 		struct unit_datum *unit = unit_get(unit_index);
-		long weapon_index = unit->unit.current_weapon_index >= 0 ?
+		int32_t weapon_index = unit->unit.current_weapon_index >= 0 ?
 			unit->unit.weapon_object_indices[unit->unit.current_weapon_index] : NONE;
 		short box_x0 = (short)(xs[3] + box_left[3]);
 		short box_x1 = (short)(xs[3] + box_right[3]);
@@ -3448,7 +3448,7 @@ static void shadowrun_slot_hud_rasterize(
 			struct weapon_datum *weapon = weapon_get(weapon_index);
 			char const *name = tag_get_name(weapon->definition_index);
 			char const *last = name ? strrchr(name, '\\') : NULL;
-			long item;
+			int32_t item;
 
 			snprintf(text, sizeof(text), "%s", last ? last + 1 : name ? name : "");
 			for (item = 0; item < NUMBER_OF_SHADOWRUN_BUY_ITEMS; item++)
@@ -3466,7 +3466,7 @@ static void shadowrun_slot_hud_rasterize(
 		{
 			struct weapon_datum *weapon = weapon_get(weapon_index);
 			byte const *weapon_definition = (byte const *)tag_get('weap', weapon->definition_index);
-			long interface_index = weapon_definition ? *(long const *)(weapon_definition + 0x48C) : NONE;
+			int32_t interface_index = weapon_definition ? *(int32_t const *)(weapon_definition + 0x48C) : NONE;
 			byte const *weapon_interface = interface_index != NONE ? (byte const *)tag_get('wphi', interface_index) : NULL;
 
 			/* (its icon about the box's middle: the sprites' own points) */
@@ -3509,8 +3509,8 @@ static void shadowrun_slot_hud_rasterize(
 		short essence_x = (short)(margin + 4);
 		short health_x = (short)(width - margin - 4 - square);
 		real essence;
-		long maximum;
-		long pip;
+		int32_t maximum;
+		int32_t pip;
 
 		if (shadowrun_abilities_essence(player_index, &essence, &maximum) && maximum > 0)
 		{
@@ -3532,9 +3532,9 @@ static void shadowrun_slot_hud_rasterize(
 					draw_quad(&box, 0xE03C96FF);
 				}
 			}
-			if (wheel_item != NONE && wheel_item > 0 && wheel_item < (long)NUMBEROF(shadowrun_slot_buy_ids))
+			if (wheel_item != NONE && wheel_item > 0 && wheel_item < (int32_t)NUMBEROF(shadowrun_slot_buy_ids))
 			{
-				long cost = labs(shadowrun_abilities_item_essence(player_index, shadowrun_slot_buy_ids[wheel_item]));
+				int32_t cost = labs(shadowrun_abilities_item_essence(player_index, shadowrun_slot_buy_ids[wheel_item]));
 
 				/* (above the column, clear of "Start Round") */
 				short cost_bottom = (short)(bottom - column_height - 6);
@@ -3589,14 +3589,14 @@ void shadowrun_buy_menu_rasterize(
 	static real_argb_color const green = { 0.75f, 0.0f, 1.0f, 0.0f };
 	static real_argb_color const grey = { 0.5f, 0.25f, 0.25f, 0.25f };
 	rectangle2d window = render.camera.window_bounds;
-	long font_index = hud_get_font_index();
+	int32_t font_index = hud_get_font_index();
 	struct font_header *font;
-	long unit_index;
-	long player_index;
+	int32_t unit_index;
+	int32_t player_index;
 	short line_height, width, middle;
 	short view;
 	real essence;
-	long essence_maximum;
+	int32_t essence_maximum;
 	char text[128];
 
 	/* (without its game type, in its campaign: the selected magic, the
@@ -3675,15 +3675,15 @@ void shadowrun_buy_menu_rasterize(
 			static real_argb_color const phase_blue = { 0.75f, 0.45882353f, 0.7294118f, 1.0f };
 			static real_argb_color const capture_red = { 0.5f, 1.0f, 0.0f, 0.0f };
 			real_argb_color time_color = { 0.75f, 0.0f, 0.5f, 0.0f };
-			long seconds = state.ticks_left / TICKS_PER_SECOND;
-			long minutes = seconds / 60;
+			int32_t seconds = state.ticks_left / TICKS_PER_SECOND;
+			int32_t minutes = seconds / 60;
 			short top = (short)(window.y1 - 2 * line_height);
 
 			seconds %= 60;
 			if (state.phase != 0)
 			{
 				time_color = phase_blue;
-				snprintf(text, sizeof(text), state.phase == 1 ? "Start Round: %ld:%02ld" : "End Round: %ld:%02ld",
+				snprintf(text, sizeof(text), state.phase == 1 ? "Start Round: %d:%02d" : "End Round: %d:%02d",
 					minutes, seconds);
 			}
 			else
@@ -3696,9 +3696,9 @@ void shadowrun_buy_menu_rasterize(
 				/* (the 2005 build's Assault's HUD, 0xA0D00: its overtime
 				counted down as "Sudden Death") */
 				if (state.overtime)
-					snprintf(text, sizeof(text), "Sudden Death: %ld:%02ld", minutes, seconds);
+					snprintf(text, sizeof(text), "Sudden Death: %d:%02d", minutes, seconds);
 				else if (minutes > 0 || seconds > 0 || !state.artifact_taken)
-					snprintf(text, sizeof(text), "%ld:%02ld", minutes, seconds);
+					snprintf(text, sizeof(text), "%d:%02d", minutes, seconds);
 				else
 					snprintf(text, sizeof(text), "Sudden Death");
 			}
@@ -3715,10 +3715,10 @@ void shadowrun_buy_menu_rasterize(
 				if (state.last_survivor)
 					snprintf(text, sizeof(text), "Last Man Standing");
 				else
-					snprintf(text, sizeof(text), "Time to score:%02ld", state.capture_ticks / TICKS_PER_SECOND);
+					snprintf(text, sizeof(text), "Time to score:%02d", state.capture_ticks / TICKS_PER_SECOND);
 				shadowrun_draw_text(font_index, 2, &capture_red, top, middle, window.y1, window.x1, text);
 			}
-			snprintf(text, sizeof(text), "Lives:%ld", state.lives);
+			snprintf(text, sizeof(text), "Lives:%d", state.lives);
 			shadowrun_draw_text(font_index, 1, &phase_blue, top, middle, window.y1, (short)(window.x1 - 25), text);
 		}
 	}
@@ -3765,7 +3765,7 @@ selected name and pips) */
 	{
 		short x = (short)(window.x1 - 35);
 		short top = view == 4 ? 75 : view == 2 || view == 3 ? 28 : 60;
-		long pip;
+		int32_t pip;
 
 		for (pip = 0; pip < essence_maximum && pip < 32; pip++)
 		{
@@ -3793,7 +3793,7 @@ selected name and pips) */
 slot_hud_done:
 	if (menu->test_icons)
 	{
-		long icons = tag_loaded('bitm', "shadowrunstuff\\hud_buy");
+		int32_t icons = tag_loaded('bitm', "shadowrunstuff\\hud_buy");
 		short sequence;
 
 		for (sequence = 0; sequence < 40; sequence++)
@@ -3811,7 +3811,7 @@ slot_hud_done:
 	(its nav points of type 5, 0xC99E7 -> 0xC9090 with the name; placed
 	approximately: centered a line above the point) */
 	{
-		long summon;
+		int32_t summon;
 
 		for (summon = 0; summon < 5; summon++)
 		{
@@ -3820,7 +3820,7 @@ slot_hud_done:
 			real_point2d screen;
 			wchar_t name[48];
 			char ascii[48];
-			long index;
+			int32_t index;
 
 			if (!shadowrun_abilities_summon_label(local_player_index, summon, &position, name, NUMBEROF(name)))
 				continue;
@@ -3829,7 +3829,7 @@ slot_hud_done:
 				continue;
 			screen.x -= (real)render.camera.viewport_bounds.x0;
 			screen.y -= (real)render.camera.viewport_bounds.y0;
-			for (index = 0; name[index] && index < (long)NUMBEROF(ascii) - 1; index++)
+			for (index = 0; name[index] && index < (int32_t)NUMBEROF(ascii) - 1; index++)
 				ascii[index] = name[index] < 0x80 ? (char)name[index] : '?';
 			ascii[index] = 0;
 			shadowrun_draw_text(font_index, 2, &hud_blue, (short)(screen.y - 2 * line_height),
@@ -3848,16 +3848,16 @@ slot_hud_done:
 		int config_boolean(const char *name);
 		struct shadowrun_hud_state objective_state;
 		struct object_datum *self = object_get(unit_index);
-		long objective;
+		int32_t objective;
 
 		if (shadowrun_mode_option_boolean("shadowrun.objective_marker") && game_engine_shadowrun_hud_state(player_index, &objective_state))
 		{
 			for (objective = 0; objective < objective_state.objective_count; objective++)
 			{
-				static unsigned long const fills[3] = { 0xE0FF3030, 0xE03090FF, 0xE0FFD040 };
+				static uint32_t const fills[3] = { 0xE0FF3030, 0xE03090FF, 0xE0FFD040 };
 				static real_argb_color const colors[3] = {
 					{ 0.9f, 1.0f, 0.35f, 0.35f }, { 0.9f, 0.4f, 0.65f, 1.0f }, { 0.9f, 1.0f, 0.85f, 0.3f } };
-				long kind = objective_state.objectives[objective].kind;
+				int32_t kind = objective_state.objectives[objective].kind;
 				real_point3d position = objective_state.objectives[objective].position;
 				real_point3d view_point;
 				real_point2d screen;
@@ -3919,11 +3919,11 @@ slot_hud_done:
 		static short const place_x[9] = { 0, 0, 1, 1, 1, 0, -1, -1, -1 };
 		static short const place_y[9] = { 0, -1, -1, 0, 1, 1, 1, 0, -1 };
 		short center_y = (short)((window.y0 + window.y1) / 2);
-		long place;
+		int32_t place;
 
 		for (place = 1; place < 9; place++)
 		{
-			long slot = shadowrun_wheel_item(menu->wheel_page, place);
+			int32_t slot = shadowrun_wheel_item(menu->wheel_page, place);
 			boolean owned = shadowrun_slot_item_owned(player_index, slot);
 			/* (port: the places 175 apart and each name's box 170 wide, so
 			no two names meet, "Summon Elemental" the longest; all inside
@@ -3944,18 +3944,18 @@ slot_hud_done:
 
 	/* the menu (its 0x8E230) */
 	{
-		long items[NUMBER_OF_SHADOWRUN_BUY_ITEMS + 16];
-		long count = 0;
-		long cursor_row = 0;
-		long first, last, row;
+		int32_t items[NUMBER_OF_SHADOWRUN_BUY_ITEMS + 16];
+		int32_t count = 0;
+		int32_t cursor_row = 0;
+		int32_t first, last, row;
 		real y;
 		boolean list_right = FALSE;
 		boolean polished = FALSE;
-		long small_font = font_index;
+		int32_t small_font = font_index;
 		short small_height = line_height;
 		short list_x0 = 0;
 		struct player_datum *player = player_get(player_index);
-		long money = game_engine_shadowrun_money(player_index);
+		int32_t money = game_engine_shadowrun_money(player_index);
 
 		if (menu->loadouts)
 		{
@@ -3982,7 +3982,7 @@ slot_hud_done:
 		}
 		else
 		{
-			long item;
+			int32_t item;
 
 			for (item = 0; item < NUMBER_OF_SHADOWRUN_BUY_ITEMS; item++)
 			{
@@ -4014,7 +4014,7 @@ slot_hud_done:
 			if (menu->loadouts)
 				snprintf(text, sizeof(text), "%s", name);
 			else
-				snprintf(text, sizeof(text), "%s: $%ld", name, money);
+				snprintf(text, sizeof(text), "%s: $%d", name, money);
 			shadowrun_draw_text(small_font, 0, &hud_blue, 142, (short)(list_x0 + 8), (short)(142 + small_height),
 				(short)(list_x0 + 200), text);
 			shadowrun_draw_text(small_font, 1, &white, 142, (short)(list_x0 + 150), (short)(142 + small_height),
@@ -4033,14 +4033,14 @@ slot_hud_done:
 		/* the header: the player's name to the middle, the money past it */
 		{
 			char name[64];
-			long index;
+			int32_t index;
 
-			for (index = 0; index < (long)NUMBEROF(player->name) && player->name[index] && index < 63; index++)
+			for (index = 0; index < (int32_t)NUMBEROF(player->name) && player->name[index] && index < 63; index++)
 				name[index] = (char)player->name[index];
 			name[index] = 0;
 			shadowrun_draw_text(font_index, 1, &hud_blue, (short)(2 * line_height), (short)(window.x0 + 20),
 				window.y1, (short)(middle - 10), name);
-			snprintf(text, sizeof(text), "Avail: %ld", money);
+			snprintf(text, sizeof(text), "Avail: %d", money);
 			shadowrun_draw_text(font_index, 0, &hud_blue, (short)(2 * line_height), (short)(middle + 50),
 				window.y1, (short)(window.x1 + 20), text);
 		}
@@ -4092,13 +4092,13 @@ slot_hud_done:
 			}
 			else if (menu->gifts)
 			{
-				long teammate;
+				int32_t teammate;
 				struct player_datum *other;
-				long index;
+				int32_t index;
 
 				shadowrun_buy_teammates(player_index, row, &teammate);
 				other = teammate != NONE ? player_get(teammate) : NULL;
-				for (index = 0; other && index < (long)NUMBEROF(other->name) && other->name[index] && index < 63; index++)
+				for (index = 0; other && index < (int32_t)NUMBEROF(other->name) && other->name[index] && index < 63; index++)
 					name[index] = (char)other->name[index];
 				name[index] = 0;
 				snprintf(price, sizeof(price), "%d", SHADOWRUN_GIFT_MONEY);
@@ -4110,18 +4110,18 @@ slot_hud_done:
 			else
 			{
 				struct shadowrun_buy_item const *entry = &shadowrun_buy_items[items[row]];
-				long owned = entry->category != _shadowrun_page_top ?
+				int32_t owned = entry->category != _shadowrun_page_top ?
 					shadowrun_buy_item_owned(player_index, unit_index, entry) : 0;
-				long stars;
+				int32_t stars;
 
 				/* (a star for each owned) */
 				snprintf(name, sizeof(name), "%s", entry->name);
 				for (stars = 0; stars < owned && strlen(name) + 1 < sizeof(name); stars++)
 					strcat(name, "*");
 				if (owned && entry->category == _shadowrun_page_tech)
-					snprintf(price, sizeof(price), "%ld remove", entry->second_price);
+					snprintf(price, sizeof(price), "%d remove", entry->second_price);
 				else
-					snprintf(price, sizeof(price), "%ld", entry->price);
+					snprintf(price, sizeof(price), "%d", entry->price);
 				if (row == cursor_row)
 					color = menu->blink ? white : black;
 				else if (money < entry->price)
@@ -4178,8 +4178,8 @@ slot_hud_done:
 			0x87190 or 0x870B0; placed approximately) */
 			if (!menu->gifts && !menu->races && !menu->loadouts)
 			{
-				long essence = labs(shadowrun_abilities_item_essence(player_index, shadowrun_buy_items[items[row]].id));
-				long pip;
+				int32_t essence = labs(shadowrun_abilities_item_essence(player_index, shadowrun_buy_items[items[row]].id));
+				int32_t pip;
 
 				/* (short of the health column, x1 - 64) */
 				short pip_x = (short)(polished ? list_x0 + 244 : list_right ? middle + 192 : middle + 130);
@@ -4206,7 +4206,7 @@ slot_hud_done:
 		weapon in hand, dimmed where that weapon takes none */
 		if (!menu->loadouts && !menu->races && !menu->gifts)
 		{
-			long rack_price = shadowrun_buy_rack_price(unit_index, NULL);
+			int32_t rack_price = shadowrun_buy_rack_price(unit_index, NULL);
 			real_argb_color rack_color = rack_price >= 0 && money >= rack_price ? hud_blue : grey;
 			char fire[32] = "RT";
 			wchar_t key[32];
@@ -4215,14 +4215,14 @@ slot_hud_done:
 			icon of fire, 20, input_abstraction.c's) */
 			if (input_abstraction_port_icon_key(0, 20, FALSE, key, NUMBEROF(key)))
 			{
-				long index;
+				int32_t index;
 
-				for (index = 0; key[index + 1] && key[index + 1] != L']' && index < (long)sizeof(fire) - 1; index++)
+				for (index = 0; key[index + 1] && key[index + 1] != L']' && index < (int32_t)sizeof(fire) - 1; index++)
 					fire[index] = key[index + 1] < 0x80 ? (char)key[index + 1] : '?';
 				fire[index] = 0;
 			}
 			if (rack_price >= 0)
-				snprintf(text, sizeof(text), "%s: Ammo $%ld", fire, rack_price);
+				snprintf(text, sizeof(text), "%s: Ammo $%d", fire, rack_price);
 			else
 				snprintf(text, sizeof(text), "%s: Ammo", fire);
 			if (polished)
@@ -4246,11 +4246,11 @@ slot_hud_done:
 		{
 			wchar_t message[64] = L"Hold BACK for score";
 			char ascii[64];
-			long index;
+			int32_t index;
 			short top = (short)(y + 6);
 
 			input_abstraction_port_back_word(message, NUMBEROF(message));
-			for (index = 0; message[index] && index < (long)NUMBEROF(ascii) - 1; index++)
+			for (index = 0; message[index] && index < (int32_t)NUMBEROF(ascii) - 1; index++)
 				ascii[index] = message[index] < 0x80 ? (char)message[index] : '?';
 			ascii[index] = 0;
 			shadowrun_draw_text(small_font, 0, &hud_blue, top, (short)(list_x0 + 8), (short)(top + small_height),

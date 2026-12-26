@@ -1402,7 +1402,7 @@ void ce_transport_set_game(const char *name, const char *map, int maximum_player
 	pthread_mutex_unlock(&transport_mutex);
 }
 
-void ce_transport_set_hold_up(int hold_up, const unsigned long *returning_addresses, int count)
+void ce_transport_set_hold_up(int hold_up, const uint32_t *returning_addresses, int count)
 {
 	int index;
 

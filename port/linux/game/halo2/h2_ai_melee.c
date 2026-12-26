@@ -107,8 +107,8 @@ static short const melee_applications[3] = { 18, 20, 22 };
 
 static struct melee_slot
 {
-	long unit_index;
-	unsigned long generation;   /* (the scenario's generation - a restart is a new slot) */
+	int32_t unit_index;
+	uint32_t generation;   /* (the scenario's generation - a restart is a new slot) */
 	short last_frame;           /* (a new swing only when the frame goes back) */
 	short applied;              /* (bit k: application k done or passed) */
 	real lunged;
@@ -143,9 +143,9 @@ H2_ALIGN boolean h2_ai_melee_weapon_flag(void)
 }
 
 /* the held weapon's definition (else the first one carried), NULL for none */
-static struct weapon_definition *melee_weapon(long unit_index, struct unit_datum *unit)
+static struct weapon_definition *melee_weapon(int32_t unit_index, struct unit_datum *unit)
 {
-	long weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
+	int32_t weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
 	short k;
 
 	/* (no weapon in hand this update - this engine's AI Elite has none current while it readies or swings at times
@@ -156,7 +156,7 @@ static struct weapon_definition *melee_weapon(long unit_index, struct unit_datum
 }
 
 /* the stock Halo CE cyborg's own melee effect (the made Elite's) */
-static boolean melee_stock_effect(long effect)
+static boolean melee_stock_effect(int32_t effect)
 {
 	char const *name = effect != NONE ? tag_get_name(effect) : NULL;
 
@@ -173,7 +173,7 @@ static boolean melee_elite(struct unit_datum const *unit)
 }
 
 /* the effect this unit's strike uses here and the multiplier to it, NONE: not this module's */
-static long melee_effect(long unit_index, struct unit_datum *unit, real *multiplier)
+static int32_t melee_effect(int32_t unit_index, struct unit_datum *unit, real *multiplier)
 {
 	struct weapon_definition *weapon = melee_weapon(unit_index, unit);
 	struct unit_definition *definition = unit_definition_get(unit->definition_index);
@@ -198,7 +198,7 @@ static long melee_effect(long unit_index, struct unit_datum *unit, real *multipl
 	return NONE;
 }
 
-static boolean melee_applies(long unit_index, struct unit_datum **unit_out)
+static boolean melee_applies(int32_t unit_index, struct unit_datum **unit_out)
 {
 	struct object_datum *object;
 	struct unit_datum *unit;
@@ -217,18 +217,18 @@ static boolean melee_applies(long unit_index, struct unit_datum **unit_out)
 	return melee_effect(unit_index, unit, &multiplier) != NONE;
 }
 
-static long melee_find_target(long unit_index, struct unit_datum *unit, struct actor_datum *actor);
-static void melee_apply(long unit_index, struct unit_datum *unit, long target_index, short application, long tick);
+static int32_t melee_find_target(int32_t unit_index, struct unit_datum *unit, struct actor_datum *actor);
+static void melee_apply(int32_t unit_index, struct unit_datum *unit, int32_t target_index, short application, int32_t tick);
 
 /* (units.c, the melee animation's key frame) TRUE: the engine's own strike stands down for this unit. An Elite's strike
 is applied by h2_ai_melee_update on the timing above; any other AI with a Halo 2 weapon strikes once here, at this
 engine's key frame, with the weapon's effect on the one target in its strike (its timing, reach and
 lunge were not measured - inferred: this engine's) */
 H2_ALIGN boolean h2_ai_melee_owns(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
-	long target;
+	int32_t target;
 
 	if (!melee_applies(unit_index, &unit))
 		return FALSE;
@@ -236,15 +236,15 @@ H2_ALIGN boolean h2_ai_melee_owns(
 		return TRUE;
 	target = melee_find_target(unit_index, unit, actor_get(unit->unit.actor_index));
 	if (target != NONE)
-		melee_apply(unit_index, unit, target, -1, (long)game_time_get());
+		melee_apply(unit_index, unit, target, -1, (int32_t)game_time_get());
 	else if (melee_log())
-		platform_log("h2 ai melee: tick %ld unit %lx (%s) key-frame strike meets no one", (long)game_time_get(),
-			(unsigned long)unit_index, tag_get_name(unit->definition_index));
+		platform_log("h2 ai melee: tick %d unit %x (%s) key-frame strike meets no one", (int32_t)game_time_get(),
+			(uint32_t)unit_index, tag_get_name(unit->definition_index));
 	return TRUE;
 }
 
 /* the unit an actor targets, NONE */
-static long melee_target_unit(struct actor_datum *actor)
+static int32_t melee_target_unit(struct actor_datum *actor)
 {
 	if (actor->target.target_prop_index == NONE)
 		return NONE;
@@ -254,14 +254,14 @@ static long melee_target_unit(struct actor_datum *actor)
 /* (action_charge.c, whether to swing now) the reach: within 0.78 wu, origin to origin, of the target; ENGINE: the engine's
 own answer where this is not the module's */
 H2_ALIGN boolean h2_ai_melee_reach(
-	long actor_index,
+	int32_t actor_index,
 	real distance,
 	real engine_range)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct unit_datum *unit;
 	struct object_datum *target;
-	long target_index;
+	int32_t target_index;
 	real dx, dy, dz;
 
 	if (!melee_applies(actor->meta.unit_index, &unit) || !melee_elite(unit))
@@ -293,7 +293,7 @@ static boolean melee_in_box(struct unit_datum *unit, struct object_datum *other,
 
 /* nothing solid between the striker and the target: a line from body centre to body centre that meets no
 structure and no other object (a wall, a door, an intact pane) */
-static boolean melee_clear(long unit_index, struct unit_datum *unit, long target_index)
+static boolean melee_clear(int32_t unit_index, struct unit_datum *unit, int32_t target_index)
 {
 	struct object_datum *target = object_try_and_get(target_index);
 	struct collision_result collision;
@@ -310,9 +310,9 @@ static boolean melee_clear(long unit_index, struct unit_datum *unit, long target
 }
 
 /* the one unit the strike meets, NONE */
-static long melee_find_target(long unit_index, struct unit_datum *unit, struct actor_datum *actor)
+static int32_t melee_find_target(int32_t unit_index, struct unit_datum *unit, struct actor_datum *actor)
 {
-	long preferred = melee_target_unit(actor), best = NONE;
+	int32_t preferred = melee_target_unit(actor), best = NONE;
 	real best_ahead = 0.0f, ahead;
 	struct object_iterator iterator;
 	struct object_datum *other;
@@ -339,12 +339,12 @@ static long melee_find_target(long unit_index, struct unit_datum *unit, struct a
 	return best;
 }
 
-static void melee_apply(long unit_index, struct unit_datum *unit, long target_index, short application, long tick)
+static void melee_apply(int32_t unit_index, struct unit_datum *unit, int32_t target_index, short application, int32_t tick)
 {
 	struct object_datum *target = object_get(target_index);
 	struct damage_data data;
 	real multiplier, fx = unit->object.forward.i, fy = unit->object.forward.j, fl = sqrtf(fx * fx + fy * fy);
-	long effect = melee_effect(unit_index, unit, &multiplier);
+	int32_t effect = melee_effect(unit_index, unit, &multiplier);
 	real shield = target->object.shield_vitality, body = target->object.body_vitality;
 	real most_shield = object_get_maximum_shield_vitality(target_index, FALSE);
 	real most_body = object_get_maximum_body_vitality(target_index, FALSE);
@@ -369,10 +369,10 @@ static void melee_apply(long unit_index, struct unit_datum *unit, long target_in
 	h3_phys_not_blast(FALSE);
 	if (melee_log())
 	{
-		platform_log("h2 ai melee: tick %ld unit %lx application %d (+%d) with %s (weapon slot %d) hits %s %lx at %.2f wu: shield %.3f -> %.3f (%.1f points), "
-			"body %.3f -> %.3f (%.1f points)%s; side effect %d, look.blow %.2f", tick, (unsigned long)unit_index, (int)application + 1,
+		platform_log("h2 ai melee: tick %d unit %x application %d (+%d) with %s (weapon slot %d) hits %s %x at %.2f wu: shield %.3f -> %.3f (%.1f points), "
+			"body %.3f -> %.3f (%.1f points)%s; side effect %d, look.blow %.2f", tick, (uint32_t)unit_index, (int)application + 1,
 			application >= 0 ? (int)melee_applications[application] : -1, tag_get_name(effect), (int)unit->unit.current_weapon_index,
-			tag_get_name(target->definition_index), (unsigned long)target_index,
+			tag_get_name(target->definition_index), (uint32_t)target_index,
 			sqrtf((target->object.position.x - unit->object.position.x) * (target->object.position.x - unit->object.position.x) +
 				(target->object.position.y - unit->object.position.y) * (target->object.position.y - unit->object.position.y)),
 			shield, target->object.shield_vitality, (shield - target->object.shield_vitality) * most_shield,
@@ -391,18 +391,18 @@ HALO_H2_AI_MELEE_TEST_EVERY updates (default 150) the nearest Elite this module 
 standing player (front: where he looks; back: behind him, facing his back) facing him, and its swing begun
 (unit_melee_attack_begin - the strike's rules, not the AI's choice to strike); the player refilled before each
 swing unless HALO_H2_AI_MELEE_TEST_REFILL=0 (what one strike does to one life) */
-long local_player_get_player_index(short local_player_index);
+int32_t local_player_get_player_index(short local_player_index);
 
-static long melee_test_unit = NONE;
+static int32_t melee_test_unit = NONE;
 
 /* (tests) the staged Elite kept where the measured set-up has it while its strike lands (updates 14-22 of the swing): 0.35 wu
 in front of / behind the player's look of that moment (in the original game's measurement the look turned away every tick; the
 harness player looks about) */
-static void melee_test_hold(long unit_index, struct unit_datum *unit, short frame)
+static void melee_test_hold(int32_t unit_index, struct unit_datum *unit, short frame)
 {
 	char const *mode = getenv("HALO_H2_AI_MELEE_TEST");
-	long player_index = local_player_get_player_index(0);
-	long player_unit = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+	int32_t player_index = local_player_get_player_index(0);
+	int32_t player_unit = player_index != NONE ? player_get(player_index)->unit_index : NONE;
 	struct unit_datum *player = player_unit != NONE ? (struct unit_datum *)object_try_and_get(player_unit) : NULL;
 	real lx, ly, ll, sign;
 	real_point3d at;
@@ -420,11 +420,11 @@ static void melee_test_hold(long unit_index, struct unit_datum *unit, short fram
 	unit->object.forward.i = -sign * lx, unit->object.forward.j = -sign * ly, unit->object.forward.k = 0.0f;
 }
 
-static void melee_test(long tick)
+static void melee_test(int32_t tick)
 {
 	static char const *mode = (char const *)-1;
-	static long every = 0, last = -100000;
-	long player_index, player_unit, best = NONE;
+	static int32_t every = 0, last = -100000;
+	int32_t player_index, player_unit, best = NONE;
 	real best_d = 1e30f;
 	struct object_datum *player;
 	struct data_iterator iterator;
@@ -486,14 +486,14 @@ static void melee_test(long tick)
 		player->object.shield_vitality = 1.0f;
 		player->object.body_vitality = 1.0f;
 	}
-	platform_log("h2 ai melee test: tick %ld %s: unit %lx put %.2f wu %s the player (%.2f %.2f %.2f), swing %s; player shield %.3f body %.3f",
-		tick, mode, (unsigned long)best, MELEE_REACH, sign > 0 ? "in front of" : "behind", at.x, at.y, at.z,
+	platform_log("h2 ai melee test: tick %d %s: unit %x put %.2f wu %s the player (%.2f %.2f %.2f), swing %s; player shield %.3f body %.3f",
+		tick, mode, (uint32_t)best, MELEE_REACH, sign > 0 ? "in front of" : "behind", at.x, at.y, at.z,
 		unit_melee_attack_begin(best, FALSE, &face) ? "begun" : "refused", player->object.shield_vitality, player->object.body_vitality);
 }
 
 #else
-static void melee_test(long tick) { (void)tick; }
-static void melee_test_hold(long unit_index, struct unit_datum *unit, short frame) { (void)unit_index; (void)unit; (void)frame; }
+static void melee_test(int32_t tick) { (void)tick; }
+static void melee_test_hold(int32_t unit_index, struct unit_datum *unit, short frame) { (void)unit_index; (void)unit; (void)frame; }
 #endif
 
 /* (h2_ai.c, h2_ai_update: once an update) every Elite in its melee swing: the lunge and the applications */
@@ -502,16 +502,16 @@ H2_ALIGN void h2_ai_melee_update(
 {
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long tick;
+	int32_t tick;
 
 	if (!melee_on() || !h2_rules_level_fast() || game_engine_running())
 		return;
-	tick = (long)game_time_get();
+	tick = (int32_t)game_time_get();
 	melee_test(tick);
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long unit_index = actor->meta.unit_index, absolute, swing, target_index;
+		int32_t unit_index = actor->meta.unit_index, absolute, swing, target_index;
 		struct unit_datum *unit;
 		struct melee_slot *m;
 		short frame, k;
@@ -537,10 +537,10 @@ H2_ALIGN void h2_ai_melee_update(
 			m->lunged = 0.0f;
 			if (melee_log())
 			{
-				long t = melee_target_unit(actor);
+				int32_t t = melee_target_unit(actor);
 				struct object_datum *o = t != NONE ? object_try_and_get(t) : NULL;
 
-				platform_log("h2 ai melee: tick %ld unit %lx (%s) swings (frame %d) at %.2f wu", tick, (unsigned long)unit_index,
+				platform_log("h2 ai melee: tick %d unit %x (%s) swings (frame %d) at %.2f wu", tick, (uint32_t)unit_index,
 					tag_get_name(unit->definition_index), (int)frame, o ? sqrtf(
 					(o->object.position.x - unit->object.position.x) * (o->object.position.x - unit->object.position.x) +
 					(o->object.position.y - unit->object.position.y) * (o->object.position.y - unit->object.position.y)) : -1.0f);
@@ -571,7 +571,7 @@ H2_ALIGN void h2_ai_melee_update(
 		melee_test_hold(unit_index, unit, frame);
 		for (k = 0; k < (short)NUMBEROF(melee_applications); k++)
 		{
-			long hit;
+			int32_t hit;
 
 			if ((m->applied >> k) & 1 || frame < melee_applications[k])
 				continue;
@@ -582,7 +582,7 @@ H2_ALIGN void h2_ai_melee_update(
 			if (hit != NONE)
 				melee_apply(unit_index, unit, hit, k, tick);
 			else if (melee_log())
-				platform_log("h2 ai melee: tick %ld unit %lx application %d (+%d) meets no one", tick, (unsigned long)unit_index,
+				platform_log("h2 ai melee: tick %d unit %x application %d (+%d) meets no one", tick, (uint32_t)unit_index,
 					(int)k + 1, (int)melee_applications[k]);
 		}
 	}

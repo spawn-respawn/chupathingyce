@@ -13,9 +13,7 @@ quaternions x y z w. One world at a time, stepped on the game's thread.
 The game's units are built with the Xbox's ABI (-malign-double,
 -freg-struct-return, a 16-bit wchar_t) and this file's with the host's: so
 nothing here is a double, a 64-bit integer, a structure returned or a wide
-character, and every structure is ints, floats and pointers alone; nor a
-long, which the 64-bit builds' game units read as 32 bits
-(tools/lp64_rewrite.py) and this file's as 64.
+character, and every structure is ints, floats and pointers alone. Avoid host-dependent integer widths.
 
 SPDX-FileCopyrightText: 2026 BirchWoodGod
 SPDX-FileCopyrightText: 2026 The Chupathingy contributors

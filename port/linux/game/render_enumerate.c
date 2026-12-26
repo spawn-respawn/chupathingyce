@@ -23,7 +23,7 @@ Based on work by goatbutt and the OpenH1 team (OpenH1 57834197, startupfoundry):
 their render_enumerate.c, which made a map's Metal pipelines at its first
 frame; here it feeds the key lists too.
 
-render_window (source/render/render.c) calls in at each part:
+render_window (games/halo/render/render.c) calls in at each part:
 render_enumerating says whether the window being drawn is one of these.
 */
 
@@ -96,13 +96,13 @@ static struct
 	drawn through them all again) */
 	boolean new_map;
 	short structure_bsp_index;
-	unsigned long structures_done;
+	uint32_t structures_done;
 	/* this frame's: whether the models and effects are drawn too (a new
 	map), the fog being drawn, the map's own */
 	boolean everything;
 	short fog;
 	struct render_fog own_fog;
-	unsigned long started;
+	uint32_t started;
 } enumerate = { TRUE, NONE };
 
 /* ---------- the fogs */
@@ -183,9 +183,9 @@ boolean render_enumerate_next(void)
 	}
 	render.fog = enumerate.own_fog;
 	render_enumerating = FALSE;
-	platform_log("render: %s structure %d drawn through every shader, in %d fogs, in %lu ms",
+	platform_log("render: %s structure %d drawn through every shader, in %d fogs, in %u ms",
 		enumerate.everything ? "the map and its" : "its", enumerate.structure_bsp_index, NUMBER_OF_FOGS,
-		(unsigned long)(system_milliseconds() - enumerate.started));
+		(uint32_t)(system_milliseconds() - enumerate.started));
 	return FALSE;
 }
 
@@ -210,7 +210,7 @@ void render_enumerate_structure(void)
 		{
 			struct structure_material *material = TAG_BLOCK_GET_ELEMENT(&lightmap->materials, material_index,
 				struct structure_material);
-			long surface = material->first_surface_index;
+			int32_t surface = material->first_surface_index;
 
 			if (material->surface_count <= 0 || surface < 0 || surface >= structure_bsp->surfaces.count ||
 				surface >= MAXIMUM_SURFACES_PER_STRUCTURE * LONG_BITS)
@@ -232,7 +232,7 @@ detail, in each of its regions' permutations */
 void render_enumerate_models(void)
 {
 	struct tag_iterator iterator;
-	long model_index;
+	int32_t model_index;
 	short saved_lod = rasterizer_debug_options.debug_model_lod;
 
 	if (!render_enumerating || !enumerate.everything)
@@ -295,13 +295,13 @@ void render_enumerate_models(void)
 sprite (in the world, in first person), a sprite before the
 camera, which the transparent geometry's pass then draws as it would theirs */
 
-static void effect_sprite(long bitmap_group_index, struct shader_effect_definition const *shader)
+static void effect_sprite(int32_t bitmap_group_index, struct shader_effect_definition const *shader)
 {
 	/* (not on the screen: its sprites' vertices are the dynamic screen
 	type's, which has no buffer in a map: render_sprite.c; and not in first
 	person: the world's transparent pass would sort a first-person group
 	among the map's own, which it halts for, d40's Cortana) */
-	static unsigned long const sprites_flags[] = { 0 };
+	static uint32_t const sprites_flags[] = { 0 };
 	real_argb_color color = { 1.0f, 1.0f, 1.0f, 1.0f };
 	real_point3d origin;
 	short index;
@@ -328,7 +328,7 @@ static void effect_sprite(long bitmap_group_index, struct shader_effect_definiti
 void render_enumerate_effects(void)
 {
 	struct tag_iterator iterator;
-	long tag_index;
+	int32_t tag_index;
 
 	if (!render_enumerating || !enumerate.everything)
 		return;
@@ -343,7 +343,7 @@ void render_enumerate_effects(void)
 	while ((tag_index = tag_iterator_next(&iterator)) != NONE)
 	{
 		struct particle_system_definition *definition = particle_system_definition_get(tag_index);
-		long type_index, state_index;
+		int32_t type_index, state_index;
 
 		for (type_index = 0; type_index < definition->types.count; type_index++)
 		{

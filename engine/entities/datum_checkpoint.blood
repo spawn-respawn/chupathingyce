@@ -1,0 +1,338 @@
+namespace chupa.entities
+
+extern service DatumCodecHost {
+    fn encode(callback: u64, wire: u64, payload: u64) -> bool =
+        "chupa_host_entities_codec_encode";
+    fn decode(callback: u64, payload: u64, wire: u64) -> bool =
+        "chupa_host_entities_codec_decode";
+}
+
+@repr(C) @derive(Copy)
+pub struct CheckpointPool {
+    records: u64,
+    stride: u32,
+    capacity: u16,
+    cursor: u16,
+    end: u16,
+    live: u16,
+    next: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct DatumCodec {
+    schema: u32,
+    bytes: u32,
+    stride: u32,
+    pad: u32,
+    encode: u64,
+    decode: u64,
+}
+
+fn byte_read(addr: u64, at: u64) -> u8 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u8>(addr).read_at(at)
+}
+fn byte_write(addr: u64, at: u64, value: u8) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u8>(addr).write_at(at, value)
+}
+fn read_u16_raw(addr: u64, at: u64) -> u16 needs { std.Unsafe } {
+    byte_read(addr, at).to_u16() | (byte_read(addr, at + 1).to_u16() << 8)
+}
+fn read_u32_raw(addr: u64, at: u64) -> u32 needs { std.Unsafe } {
+    byte_read(addr, at).to_u32() |
+        (byte_read(addr, at + 1).to_u32() << 8) |
+        (byte_read(addr, at + 2).to_u32() << 16) |
+        (byte_read(addr, at + 3).to_u32() << 24)
+}
+fn write_u16_raw(addr: u64, at: u64, value: u16) needs { std.Unsafe } {
+    byte_write(addr, at, (value & 255).to_u8())
+    byte_write(addr, at + 1, (value >> 8).to_u8())
+}
+fn write_u32_raw(addr: u64, at: u64, value: u32) needs { std.Unsafe } {
+    byte_write(addr, at, (value & 255).to_u8())
+    byte_write(addr, at + 1, ((value >> 8) & 255).to_u8())
+    byte_write(addr, at + 2, ((value >> 16) & 255).to_u8())
+    byte_write(addr, at + 3, ((value >> 24) & 255).to_u8())
+}
+
+fn crc32_raw(addr: u64, length: u64) -> u32 needs { std.Unsafe } {
+    let crc: u32 = 0xffffffff
+    let i: u64 = 0
+    while i < length {
+        crc = crc ^ byte_read(addr, i).to_u32()
+        let bit: u32 = 0
+        while bit < 8 {
+            if (crc & 1) != 0 { crc = (crc >> 1) ^ 0xedb88320 }
+            else { crc = crc >> 1 }
+            bit += 1
+        }
+        i += 1
+    }
+    crc ^ 0xffffffff
+}
+
+fn generation_at(records: u64, stride: u32, slot: u32) -> u16 needs { std.Unsafe } {
+    read_u16_raw(records, slot.to_u64() * stride.to_u64())
+}
+
+fn insert_raw(pool: CheckpointPool, slot: u16, id: u16,
+              mut updated: [CheckpointPool; 1]) needs { std.Unsafe } {
+    let stride = pool.stride.to_u64()
+    let offset = slot.to_u64() * stride
+    let i: u64 = 0
+    while i < stride {
+        byte_write(pool.records, offset + i, 0)
+        i += 1
+    }
+    write_u16_raw(pool.records, offset, id)
+    let mut_pool = updated[0]
+    if slot >= mut_pool.end { mut_pool.end = slot + 1 }
+    mut_pool.live += 1
+    let next_value = ((mut_pool.next.to_u32() + 1) & 0xffff).to_u16()
+    mut_pool.next = if next_value == 0 { 0x8000 } else { next_value }
+    updated[0] = mut_pool
+}
+
+fn reset_raw(pool: CheckpointPool, seed: u16,
+             mut updated: [CheckpointPool; 1]) needs { std.Unsafe } {
+    let mut_pool = pool
+    mut_pool.cursor = 0
+    mut_pool.end = 0
+    mut_pool.live = 0
+    mut_pool.next = if seed == 0 { 0x8000 } else { seed }
+    let slot: u32 = 0
+    while slot < mut_pool.capacity.to_u32() {
+        write_u16_raw(mut_pool.records, slot.to_u64() * mut_pool.stride.to_u64(), 0)
+        slot += 1
+    }
+    updated[0] = mut_pool
+}
+
+fn get_offset(pool: CheckpointPool, handle: u32) -> i64 needs { std.Unsafe } {
+    let slot = (handle & 0xffff)
+    let id = (handle >> 16).to_u16()
+    if id == 0 || slot >= pool.end.to_u32() ||
+        generation_at(pool.records, pool.stride, slot) != id {
+        return -1
+    }
+    slot.to_i64() * pool.stride.to_i64()
+}
+
+fn new_at_raw(pool: CheckpointPool, handle: u32,
+              mut updated: [CheckpointPool; 1]) -> u32 needs { std.Unsafe } {
+    let slot = (handle & 0xffff).to_u16()
+    let id = (handle >> 16).to_u16()
+    if id == 0 || slot >= pool.capacity ||
+        generation_at(pool.records, pool.stride, slot.to_u32()) != 0 {
+        return 0xffffffff
+    }
+    insert_raw(pool, slot, id, mut updated)
+    (id.to_u32() << 16) | slot.to_u32()
+}
+
+fn scan_next(pool: CheckpointPool, start: i64) -> u32 needs { std.Unsafe } {
+    let i = start
+    while i >= 0 && i < pool.end.to_i64() {
+        let gen = generation_at(pool.records, pool.stride, i.to_u32())
+        if gen != 0 { return (gen.to_u32() << 16) | i.to_u32() }
+        i += 1
+    }
+    0xffffffff
+}
+
+@export("chupa_blood_entities_datum_save")
+pub fn ffi_datum_save(pool_addr: u64, codec_addr: u64, wire_addr: u64,
+                      capacity: u64) -> u64 {
+    provide { DatumCodecHost, std.Unsafe } { datum_save(pool_addr, codec_addr, wire_addr, capacity) }
+}
+
+pub fn datum_save(pool_addr: u64, codec_addr: u64, wire_addr: u64,
+                      capacity: u64) -> u64 needs { DatumCodecHost, std.Unsafe } {
+    if pool_addr == 0 || codec_addr == 0 || wire_addr == 0 { return 0 }
+            let pool = std.ffi.Ptr.from_raw<CheckpointPool>(pool_addr).read_at(0)
+            let codec = std.ffi.Ptr.from_raw<DatumCodec>(codec_addr).read_at(0)
+            if codec.encode == 0 || codec.stride != pool.stride { return 0 }
+            let length_needed = 24 + pool.live.to_u64() * (4 + codec.bytes.to_u64())
+            if length_needed > capacity { return 0 }
+            byte_write(wire_addr, 0, 68); byte_write(wire_addr, 1, 80)
+            byte_write(wire_addr, 2, 77); byte_write(wire_addr, 3, 49)
+            write_u32_raw(wire_addr, 4, codec.schema)
+            write_u32_raw(wire_addr, 8, codec.bytes)
+            write_u32_raw(wire_addr, 12, pool.capacity.to_u32() | (pool.live.to_u32() << 16))
+            write_u32_raw(wire_addr, 16, pool.cursor.to_u32() | (pool.next.to_u32() << 16))
+            let at: u64 = 20
+            let start: i64 = 0
+            let mut_start = start
+            let i: u32 = 0
+            while i < pool.live.to_u32() {
+                let handle = scan_next(pool, mut_start)
+                if handle == 0xffffffff { return 0 }
+                write_u32_raw(wire_addr, at, handle)
+                let offset = get_offset(pool, handle)
+                if offset < 0 { return 0 }
+                if !DatumCodecHost.encode(codec.encode, wire_addr + at + 4,
+                                          pool.records + offset.to_u64() + 2) {
+                    return 0
+                }
+                at += 4 + codec.bytes.to_u64()
+                mut_start = ((handle & 0xffff) + 1).to_i64()
+                i += 1
+            }
+            let length = length_needed
+            write_u32_raw(wire_addr, at, crc32_raw(wire_addr, length - 4))
+            length
+}
+
+@export("chupa_blood_entities_datum_stage")
+pub fn ffi_datum_stage(pool_addr: u64, codec_addr: u64, wire_addr: u64,
+                       length: u64) -> u32 {
+    provide { DatumCodecHost, std.Unsafe } { datum_stage(pool_addr, codec_addr, wire_addr, length) }
+}
+
+pub fn datum_stage(pool_addr: u64, codec_addr: u64, wire_addr: u64,
+                       length: u64) -> u32 needs { DatumCodecHost, std.Unsafe } {
+    if pool_addr == 0 || codec_addr == 0 || wire_addr == 0 { return 0 }
+            let pool_in = std.ffi.Ptr.from_raw<CheckpointPool>(pool_addr).read_at(0)
+            let codec = std.ffi.Ptr.from_raw<DatumCodec>(codec_addr).read_at(0)
+            if codec.decode == 0 || pool_in.records == 0 || pool_in.capacity == 0 ||
+                pool_in.stride < 2 || codec.stride != pool_in.stride || length < 24 ||
+                byte_read(wire_addr, 0) != 68 || byte_read(wire_addr, 1) != 80 ||
+                byte_read(wire_addr, 2) != 77 || byte_read(wire_addr, 3) != 49 ||
+                read_u32_raw(wire_addr, 4) != codec.schema ||
+                read_u32_raw(wire_addr, 8) != codec.bytes ||
+                read_u16_raw(wire_addr, 12) != pool_in.capacity {
+                return 0
+            }
+            let live = read_u16_raw(wire_addr, 14)
+            let cursor = read_u16_raw(wire_addr, 16)
+            let next = read_u16_raw(wire_addr, 18)
+            if next == 0 || cursor > live || live > pool_in.capacity ||
+                length != 24 + live.to_u64() * (4 + codec.bytes.to_u64()) ||
+                crc32_raw(wire_addr, length - 4) != read_u32_raw(wire_addr, length - 4) {
+                return 0
+            }
+            let updated: [CheckpointPool; 1] = [pool_in]
+            reset_raw(pool_in, next, mut updated)
+            let mut_pool = updated[0]
+            let at: u64 = 20
+            let mut_at = at
+            let previous: i32 = -1
+            let mut_previous = previous
+            let i: u32 = 0
+            while i < live.to_u32() {
+                let handle = read_u32_raw(wire_addr, mut_at)
+                let slot = (handle & 0xffff).to_i32()
+                if slot <= mut_previous || (i < cursor.to_u32() && slot != i.to_i32()) {
+                    return 0
+                }
+                let pool_now = mut_pool
+                let written: [CheckpointPool; 1] = [pool_now]
+                if new_at_raw(pool_now, handle, mut written) == 0xffffffff { return 0 }
+                mut_pool = written[0]
+                let offset = get_offset(mut_pool, handle)
+                if offset < 0 { return 0 }
+                if !DatumCodecHost.decode(codec.decode,
+                    mut_pool.records + offset.to_u64() + 2, wire_addr + mut_at + 4) {
+                    return 0
+                }
+                mut_previous = slot
+                mut_at += 4 + codec.bytes.to_u64()
+                i += 1
+            }
+            mut_pool.cursor = cursor
+            mut_pool.next = next
+            std.ffi.MutPtr.from_raw<CheckpointPool>(pool_addr).write_at(0, mut_pool)
+            1
+}
+
+@export("chupa_blood_entities_datum_restore")
+pub fn ffi_datum_restore(pool_addr: u64, codec_addr: u64, wire_addr: u64,
+                         length: u64, scratch_addr: u64, bytes: u64) -> u32 {
+    provide { DatumCodecHost, std.Unsafe } { datum_restore(pool_addr, codec_addr, wire_addr, length, scratch_addr, bytes) }
+}
+
+pub fn datum_restore(pool_addr: u64, codec_addr: u64, wire_addr: u64,
+                         length: u64, scratch_addr: u64, bytes: u64) -> u32 needs { DatumCodecHost, std.Unsafe } {
+    if pool_addr == 0 || codec_addr == 0 || wire_addr == 0 || scratch_addr == 0 {
+                return 0
+            }
+            let pool = std.ffi.Ptr.from_raw<CheckpointPool>(pool_addr).read_at(0)
+            if pool.stride == 0 || scratch_addr == pool.records ||
+                pool.capacity.to_u64() > bytes / pool.stride.to_u64() {
+                return 0
+            }
+            // Stage into scratch through a temporary pool; reuse ffi by writing a
+            // temporary descriptor in a stack-owned slot is unnecessary here.
+            let codec = std.ffi.Ptr.from_raw<DatumCodec>(codec_addr).read_at(0)
+            if codec.decode == 0 || pool.capacity == 0 || pool.stride < 2 ||
+                codec.stride != pool.stride || length < 24 ||
+                byte_read(wire_addr, 0) != 68 || byte_read(wire_addr, 1) != 80 ||
+                byte_read(wire_addr, 2) != 77 || byte_read(wire_addr, 3) != 49 ||
+                read_u32_raw(wire_addr, 4) != codec.schema ||
+                read_u32_raw(wire_addr, 8) != codec.bytes ||
+                read_u16_raw(wire_addr, 12) != pool.capacity {
+                return 0
+            }
+            let live = read_u16_raw(wire_addr, 14)
+            let cursor = read_u16_raw(wire_addr, 16)
+            let next = read_u16_raw(wire_addr, 18)
+            if next == 0 || cursor > live || live > pool.capacity ||
+                length != 24 + live.to_u64() * (4 + codec.bytes.to_u64()) ||
+                crc32_raw(wire_addr, length - 4) != read_u32_raw(wire_addr, length - 4) {
+                return 0
+            }
+            let temp = CheckpointPool {
+                records: scratch_addr, stride: pool.stride, capacity: pool.capacity,
+                cursor: pool.cursor, end: pool.end, live: pool.live, next: pool.next,
+            }
+            let updated: [CheckpointPool; 1] = [temp]
+            reset_raw(temp, next, mut updated)
+            let mut_temp = updated[0]
+            let at: u64 = 20
+            let mut_at = at
+            let mut_previous: i32 = -1
+            let i: u32 = 0
+            while i < live.to_u32() {
+                let handle = read_u32_raw(wire_addr, mut_at)
+                let slot = (handle & 0xffff).to_i32()
+                if slot <= mut_previous || (i < cursor.to_u32() && slot != i.to_i32()) {
+                    return 0
+                }
+                let temp_now = mut_temp
+                let written: [CheckpointPool; 1] = [temp_now]
+                if new_at_raw(temp_now, handle, mut written) == 0xffffffff { return 0 }
+                mut_temp = written[0]
+                let offset = get_offset(mut_temp, handle)
+                if offset < 0 { return 0 }
+                if !DatumCodecHost.decode(codec.decode,
+                    mut_temp.records + offset.to_u64() + 2, wire_addr + mut_at + 4) {
+                    return 0
+                }
+                mut_previous = slot
+                mut_at += 4 + codec.bytes.to_u64()
+                i += 1
+            }
+            mut_temp.next = next
+            let rewritten: [CheckpointPool; 1] = [pool]
+            reset_raw(pool, next, mut rewritten)
+            let mut_pool = rewritten[0]
+            let stride = pool.stride.to_u64()
+            let slot: u32 = 0
+            while slot < mut_temp.end.to_u32() {
+                let offset = slot.to_u64() * stride
+                if byte_read(scratch_addr, offset) != 0 ||
+                    byte_read(scratch_addr, offset + 1) != 0 {
+                    let j: u64 = 0
+                    while j < stride {
+                        byte_write(mut_pool.records, offset + j,
+                                   byte_read(scratch_addr, offset + j))
+                        j += 1
+                    }
+                }
+                slot += 1
+            }
+            mut_pool.cursor = cursor
+            mut_pool.end = mut_temp.end
+            mut_pool.live = mut_temp.live
+            std.ffi.MutPtr.from_raw<CheckpointPool>(pool_addr).write_at(0, mut_pool)
+            1
+}

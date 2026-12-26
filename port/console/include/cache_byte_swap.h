@@ -18,10 +18,10 @@ void cache_file_header_byte_swap(void *header);
 base (Xbox address base_address, size bytes): the tag header, the tag
 index and the vertex and index buffers' descriptions; nonzero if they were
 the Xbox's and are now the console's */
-int cache_file_tags_byte_swap(void *base, unsigned long base_address, unsigned long size);
+int cache_file_tags_byte_swap(void *base, uint32_t base_address, uint32_t size);
 
 /* a structure BSP's data, just read (its header and its buffers'
 descriptions); nonzero if they were the Xbox's */
-int cache_file_structure_bsp_byte_swap(void *base, unsigned long base_address, unsigned long size);
+int cache_file_structure_bsp_byte_swap(void *base, uint32_t base_address, uint32_t size);
 
 #endif

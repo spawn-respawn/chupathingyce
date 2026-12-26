@@ -75,7 +75,7 @@ playlist the dedicated server tells): once a run */
 void ark_halo2_services_start(void);
 /* the player of a profile (the game's profile index: its name the
 fallback) */
-void ark_halo2_menu_player(long profile_index, struct ark_menu_player *player);
+void ark_halo2_menu_player(int32_t profile_index, struct ark_menu_player *player);
 /* the friends Halo 2's menus list, up to most: the count, or
 DELTA_SERVICE_OFFLINE / _WAITING, with one placeholder row in rows[0]
 saying why ("Sign in to Delta to see your friends.") */
@@ -86,7 +86,7 @@ int ark_halo2_menu_playlist(char *text, int size);
 int ark_halo2_menu_rank(char *text, int size);
 /* everything the Xbox Live menu shows, and its one line ("Signed in as
 Alpaca · 3 of 12 friends online · Team Slayer") */
-void ark_halo2_menu_live(long profile_index, struct ark_menu_live *live);
+void ark_halo2_menu_live(int32_t profile_index, struct ark_menu_live *live);
 int ark_halo2_menu_live_line(const struct ark_menu_live *live, char *text, int size);
 /* A on a friend's row (by their handle): DELTA_SERVICE_WAITING (asked:
 the answer by ark_halo2_menu_join_answer), else not joinable and line the
@@ -99,11 +99,11 @@ int ark_halo2_menu_join_answer(char *link, int size, char *line, int line_size);
 
 /* Halo 3's, the same providers (ark_halo3.c); the game-side hooks that
 show them are Halo 3's front end's */
-void ark_halo3_menu_player(long profile_index, struct ark_menu_player *player);
+void ark_halo3_menu_player(int32_t profile_index, struct ark_menu_player *player);
 int ark_halo3_menu_friends(struct delta_social_friend *rows, int most);
 int ark_halo3_menu_playlist(char *text, int size);
 int ark_halo3_menu_rank(char *text, int size);
-void ark_halo3_menu_live(long profile_index, struct ark_menu_live *live);
+void ark_halo3_menu_live(int32_t profile_index, struct ark_menu_live *live);
 int ark_halo3_menu_join(const char *handle, char *line, int size);
 
 /* ---------- native cores' stub tables (halo2_core_stubs.c, halo3_core_stubs.c) */

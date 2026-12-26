@@ -178,7 +178,7 @@ static int lang_load(const char *directory, const char *code, struct lang_table 
 {
 	char path[512], file_name[16];
 	FILE *file;
-	long length;
+	int32_t length;
 	char *text, *storage, *line, *next;
 	size_t stored = 0;
 	int count, line_number = 0;

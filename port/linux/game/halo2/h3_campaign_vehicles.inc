@@ -81,13 +81,13 @@ struct h3sv_giant_state
 {
 	boolean destroyed;              /* (its core destroyed: object_model_target_destroyed X indirect_engine) */
 	boolean exploded;               /* (15 s on: the death explosion - its crew dead, its squad counts 0) */
-	long core_dead_at;
+	int32_t core_dead_at;
 	float part_damage[H3SV_GIANT_SECTIONS];
-	long part_broken_at[H3SV_GIANT_SECTIONS];
+	int32_t part_broken_at[H3SV_GIANT_SECTIONS];
 	boolean shield_broken;
 	short buckle_phase;             /* (0 standing, 1 lowering, 2 down, 3 rising, 4 dying, 5 finishing its walk cycle before the kneel) */
 	float walk_frame;               /* (the frame of its 60-frame walk cycle) */
-	long buckle_since;
+	int32_t buckle_since;
 	float buckle;                   /* (0 standing .. 1 down) */
 	float buckle_at_death;
 	boolean leg_broken_ever;        /* (a leg has broken: the walker's deck assist after 15 s by it) */
@@ -110,19 +110,19 @@ struct h3sv_vehicle
 {
 	boolean live;
 	boolean dropship;
-	long object;
-	long definition;
+	int32_t object;
+	int32_t definition;
 	short squad, location, palette, named;
 	float position[3], facing;
 	boolean flying;
 	float target[3];
 	float speed;
-	long fly_since;
-	long leaving_since;             /* (a dropship taken away: it climbs away first, NONE not) */
+	int32_t fly_since;
+	int32_t leaving_since;             /* (a dropship taken away: it climbs away first, NONE not) */
 	boolean flown;                  /* (a Banshee, a Hornet its command script flies: held and moved as a dropship, not let fall) */
-	long gun_next;                  /* (a Phantom's chin gun - its next shot's tick, its burst's shots left) */
+	int32_t gun_next;                  /* (a Phantom's chin gun - its next shot's tick, its burst's shots left) */
 	boolean vignette;               /* (flown to a vignette's anchor - custom_animation_relative -, not by a command script's point) */
-	long made_tick;                 /* (its crew - its squad's actors made with it - seated in its first few seconds) */
+	int32_t made_tick;                 /* (its crew - its squad's actors made with it - seated in its first few seconds) */
 	boolean crewed;
 	short gun_burst;
 	/* (a vignette's own path - its animation's root node, relative
@@ -130,15 +130,15 @@ struct h3sv_vehicle
 	anchor, whether it loops) */
 	short path_plus;
 	boolean path_loop;
-	long path_since;
+	int32_t path_since;
 	float anchor[4];
 	/* (a dropship's pilot - its squad's actor made at its starting
 	location -: held in its driver's seat; 0 none) */
 	boolean piloted;
-	long pilot_actor, pilot_unit;
+	int32_t pilot_actor, pilot_unit;
 	/* (a giant's own walk - giant_walk: its next walk's tick, how many) */
-	long walk_next;
-	long walks;
+	int32_t walk_next;
+	int32_t walks;
 	/* (a giant's own engine state - The Covenant has two Scarabs, each killed apart - and
 	its body's Object Names index (its starting location's giant body: 040 scarab_giant, 100 cin_scarab_a / cin_scarab_b),
 	NONE not known) */
@@ -146,7 +146,7 @@ struct h3sv_vehicle
 	short body;
 	/* (a dropship's place last tick and the last tick it moved 0.1 unit (3 wu/s) or more: boarded only slower) */
 	float rest_position[3];
-	long rest_since;
+	int32_t rest_since;
 };
 
 /* a vignette animation's root path - custom_animation_relative's
@@ -167,14 +167,14 @@ struct h3sv_path
 	char graph[160];
 	char animation[64];
 	char root[32];                  /* (the graph's root node's name: the model's node of that name is where the path's places are of) */
-	long frames;
+	int32_t frames;
 	float (*frame)[7];
 };
 
 static struct
 {
 	struct h3sv_path list[H3SV_MAXIMUM_PATHS];
-	long count, read;
+	int32_t count, read;
 } h3sv_paths;
 
 /* a dropship kind's model, read from its vehicle tag: its render
@@ -189,7 +189,7 @@ enum
 struct h3sv_model
 {
 	short palette;
-	long node_count;
+	int32_t node_count;
 	char names[H3SV_MAXIMUM_MODEL_NODES][32];
 	float translation[H3SV_MAXIMUM_MODEL_NODES][3];
 	float rotation[H3SV_MAXIMUM_MODEL_NODES][4];
@@ -198,7 +198,7 @@ struct h3sv_model
 	float pilot[3];                 /* (the driver's seat marker, in the model's frame) */
 	char pilot_seat[32], pilot_marker[32];
 	/* (its other seats' entry markers, in the model's frame, each with its seat's entry radius (0xBC) and label) */
-	long entry_count;
+	int32_t entry_count;
 	float entry[40][3];
 	float entry_radius[40];
 	char entry_label[40][32];
@@ -207,34 +207,34 @@ struct h3sv_model
 static struct
 {
 	struct h3sv_model list[H3SV_MAXIMUM_MODELS];
-	long count;
+	int32_t count;
 } h3sv_models;
 
-static long vehicle_vignette_time(long vehicle);
+static int32_t vehicle_vignette_time(int32_t vehicle);
 struct h3sv_vehicle;
 static void dropship_pilot_release(struct h3sv_vehicle *v);
 
 /* (the actors made braindead here - dropships' pilots and riders -, a level's) */
 static struct
 {
-	long actors[128];
-	long count;
+	int32_t actors[128];
+	int32_t count;
 } h3sv_braindead;
 
 static struct
 {
 	boolean on;
 	char palette[H3SV_MAXIMUM_PALETTE][128];
-	long palette_count;
+	int32_t palette_count;
 	struct h3sv_location *locations;
-	long location_count;
-	struct { char name[32]; long first, count; } *sets;
-	long set_count;
+	int32_t location_count;
+	struct { char name[32]; int32_t first, count; } *sets;
+	int32_t set_count;
 	struct { char name[32]; float position[3]; } *points;
-	long point_count;
+	int32_t point_count;
 	struct h3sv_vehicle vehicles[H3SV_MAXIMUM_VEHICLES];
-	long vehicle_count;
-	long made, flights, loads, unloads, dropped, entered, not_made;
+	int32_t vehicle_count;
+	int32_t made, flights, loads, unloads, dropped, entered, not_made;
 	boolean names_logged;
 	/* (the giants: their character palette indices and names) */
 	/* (each giant kind's core - its model's targets (hlmt 0x94) whose damage section is the engine's: the
@@ -245,33 +245,33 @@ static struct
 		char name[32];
 		/* (its parts - the model's damage sections: name, points of its 1000, kind - and its targets - each marker of a target:
 		its section, its place in the model at rest, its sphere's size -) */
-		long section_count;
+		int32_t section_count;
 		char section_name[H3SV_GIANT_SECTIONS][32];
 		float section_points[H3SV_GIANT_SECTIONS];
 		short section_kind[H3SV_GIANT_SECTIONS];
-		long target_count;
+		int32_t target_count;
 		short target_section[H3SV_GIANT_TARGETS];
 		char target_marker[H3SV_GIANT_TARGETS][32];
 		float target_model[H3SV_GIANT_TARGETS][3];
 		float target_radius[H3SV_GIANT_TARGETS];
 		/* (its render model's nodes in the model's frame at rest - the place and turn (x y z, i j k w) -, by name: the hull is
 		turned 90 degrees about x there, which the stand-in object's node matrices do not carry) */
-		long node_count;
+		int32_t node_count;
 		char node_names[32][32];
 		float node_frame[32][7];
 	} giants[H3SV_MAXIMUM_GIANTS];
-	long giant_count;
-	long boarded_since;             /* (the player near a giant's back since, NONE not) */
+	int32_t giant_count;
+	int32_t boarded_since;             /* (the player near a giant's back since, NONE not) */
 	/* (the player's projectiles seen last tick - each's datum and
 	place and whether it is explosive -, the damage they did by a giant) */
-	struct { long object; float position[3]; boolean explosive; long kind; float blast; } shots[64];
-	long shot_count;
+	struct { int32_t object; float position[3]; boolean explosive; int32_t kind; float blast; } shots[64];
+	int32_t shot_count;
 	/* (the Phantoms' guns' bolt - a projectile tag of the level's, NONE
 	none - looked for once a level) */
-	long crews_seated, vignettes;
+	int32_t crews_seated, vignettes;
 	boolean bolt_looked;
-	long bolt;
-	long bolts_fired;
+	int32_t bolt;
+	int32_t bolts_fired;
 } h3sv;
 
 #else
@@ -279,7 +279,7 @@ static struct
 
 static void vehicles_clear(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3sv_paths.count; i++)
 		free(h3sv_paths.list[i].frame);
@@ -296,7 +296,7 @@ static void vehicles_clear(void)
 static char const *vehicle_short_name(short palette)
 {
 	char const *slash;
-	long k;
+	int32_t k;
 
 	for (k = 0; palette >= H3SV_GIANT_FIRST && k < h3sv.giant_count; k++)
 	{
@@ -319,9 +319,9 @@ static boolean vehicle_is_dropship(short palette)
 	return !strcmp(name, "phantom") || !strcmp(name, "pelican");
 }
 
-static long script_named(char const *name)
+static int32_t script_named(char const *name)
 {
-	long i;
+	int32_t i;
 
 	if (!name || !name[0])
 		return NONE;
@@ -366,11 +366,11 @@ sphere's size 4, the section 0xC) - and its render model's markers of those name
 rest). Assembly's Halo3MCC plugins' offsets. A part's points are its share of the giant's 1000 (measured: legs 200, rear shield
 200, engine 35, head 100, hatches 50; the main section absorbs, no effect). Kinds: a leg (its name has "leg", or its
 targets' markers name a knee, shin, ankle or toe), the rear shield ("shield"), the engine, the main (hull) */
-static void giant_core_read(struct h3_cache *cache, unsigned long unit_address, long g)
+static void giant_core_read(struct h3_cache *cache, uint32_t unit_address, int32_t g)
 {
-	long model = h3_cache_reference(cache, unit_address + 0x34), render, count = 0, sections = 0, i;
-	unsigned long targets = 0, info = 0, section_list = 0, groups = 0, nodes = 0;
-	long info_count = 0, group_count = 0, node_count = 0;
+	int32_t model = h3_cache_reference(cache, unit_address + 0x34), render, count = 0, sections = 0, i;
+	uint32_t targets = 0, info = 0, section_list = 0, groups = 0, nodes = 0;
+	int32_t info_count = 0, group_count = 0, node_count = 0;
 	struct h3_cache_tag h, r;
 	char list[1024];
 
@@ -389,8 +389,8 @@ static void giant_core_read(struct h3_cache *cache, unsigned long unit_address, 
 	h3sv.giants[g].section_count = sections < H3SV_GIANT_SECTIONS ? sections : H3SV_GIANT_SECTIONS;
 	for (i = 0; i < h3sv.giants[g].section_count; i++)
 	{
-		char const *name = h3_cache_string(cache, h3_cache_read32(cache, section_list + 0x2C * (unsigned long)i));
-		float share = h3_cache_readf(cache, section_list + 0x2C * (unsigned long)i + 8);
+		char const *name = h3_cache_string(cache, h3_cache_read32(cache, section_list + 0x2C * (uint32_t)i));
+		float share = h3_cache_readf(cache, section_list + 0x2C * (uint32_t)i + 8);
 
 		snprintf(h3sv.giants[g].section_name[i], sizeof(h3sv.giants[g].section_name[i]), "%s", name ? name : "");
 		h3sv.giants[g].section_points[i] = 1000.0f * share;
@@ -409,7 +409,7 @@ static void giant_core_read(struct h3_cache *cache, unsigned long unit_address, 
 	h3sv.giants[g].node_count = node_count < 32 ? node_count : 32;
 	for (i = 0; i < h3sv.giants[g].node_count; i++)
 	{
-		unsigned long node = nodes + 0x60 * (unsigned long)i;
+		uint32_t node = nodes + 0x60 * (uint32_t)i;
 		char const *name = h3_cache_string(cache, h3_cache_read32(cache, node));
 		short parent = (short)h3_cache_read16(cache, node + 4);
 		float t[3], q[4], *w = h3sv.giants[g].node_frame[i];
@@ -417,9 +417,9 @@ static void giant_core_read(struct h3_cache *cache, unsigned long unit_address, 
 
 		snprintf(h3sv.giants[g].node_names[i], sizeof(h3sv.giants[g].node_names[i]), "%s", name ? name : "");
 		for (c = 0; c < 3; c++)
-			t[c] = h3_cache_readf(cache, node + 0xC + 4 * (unsigned long)c);
+			t[c] = h3_cache_readf(cache, node + 0xC + 4 * (uint32_t)c);
 		for (c = 0; c < 4; c++)
-			q[c] = h3_cache_readf(cache, node + 0x18 + 4 * (unsigned long)c);
+			q[c] = h3_cache_readf(cache, node + 0x18 + 4 * (uint32_t)c);
 		if (parent >= 0 && parent < i)
 		{
 			float const *p = h3sv.giants[g].node_frame[parent];
@@ -437,11 +437,11 @@ static void giant_core_read(struct h3_cache *cache, unsigned long unit_address, 
 	}
 	for (i = 0; i < count; i++)
 	{
-		unsigned long target = targets + 0x20 * (unsigned long)i;
+		uint32_t target = targets + 0x20 * (uint32_t)i;
 		char const *marker = h3_cache_string(cache, h3_cache_read32(cache, target));
 		float size = h3_cache_readf(cache, target + 4);
 		short section = (short)h3_cache_read16(cache, target + 0xC);
-		long k, placed = 0;
+		int32_t k, placed = 0;
 
 		if (!marker || section < 0 || section >= h3sv.giants[g].section_count)
 			continue;
@@ -450,21 +450,21 @@ static void giant_core_read(struct h3_cache *cache, unsigned long unit_address, 
 				h3sv.giants[g].section_kind[section] = H3SV_PART_LEG;
 		for (k = 0; k < group_count; k++)
 		{
-			char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (unsigned long)k));
-			long marker_count = 0, n;
-			unsigned long markers = 0;
+			char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (uint32_t)k));
+			int32_t marker_count = 0, n;
+			uint32_t markers = 0;
 
-			if (!name || strcmp(name, marker) || !h3_cache_block(cache, groups + 0x10 * (unsigned long)k + 4, 0x24, &marker_count, &markers))
+			if (!name || strcmp(name, marker) || !h3_cache_block(cache, groups + 0x10 * (uint32_t)k + 4, 0x24, &marker_count, &markers))
 				continue;
 			for (n = 0; n < marker_count && h3sv.giants[g].target_count < H3SV_GIANT_TARGETS; n++)
 			{
-				unsigned char const *head = h3_cache_at(cache, markers + 0x24 * (unsigned long)n, 4);
-				long node = head ? head[2] : 0, t = h3sv.giants[g].target_count++;
+				unsigned char const *head = h3_cache_at(cache, markers + 0x24 * (uint32_t)n, 4);
+				int32_t node = head ? head[2] : 0, t = h3sv.giants[g].target_count++;
 				float local[3];
 				int d;
 
 				for (d = 0; d < 3; d++)
-					local[d] = h3_cache_readf(cache, markers + 0x24 * (unsigned long)n + 4 + 4 * (unsigned long)d);
+					local[d] = h3_cache_readf(cache, markers + 0x24 * (uint32_t)n + 4 + 4 * (uint32_t)d);
 				if (node < h3sv.giants[g].node_count)
 				{
 					float const *w = h3sv.giants[g].node_frame[node];
@@ -483,7 +483,7 @@ static void giant_core_read(struct h3_cache *cache, unsigned long unit_address, 
 			}
 		}
 		if (at + 90 < sizeof(list))
-			at += (size_t)snprintf(list + at, sizeof(list) - at, "%s%s(%s %.1f x%ld)", at ? ", " : "", marker, h3sv.giants[g].section_name[section],
+			at += (size_t)snprintf(list + at, sizeof(list) - at, "%s%s(%s %.1f x%d)", at ? ", " : "", marker, h3sv.giants[g].section_name[section],
 				(double)size, placed);
 	}
 	{
@@ -497,7 +497,7 @@ static void giant_core_read(struct h3_cache *cache, unsigned long unit_address, 
 				(double)h3sv.giants[g].section_points[i], kinds[h3sv.giants[g].section_kind[i]]);
 		platform_log("h3 campaign: giants: %s: parts: %s", h3sv.giants[g].name, parts);
 	}
-	platform_log("h3 campaign: giants: %s: %ld targets, %ld marker places (marker(part size xplaces)): %s", h3sv.giants[g].name, count,
+	platform_log("h3 campaign: giants: %s: %d targets, %d marker places (marker(part size xplaces)): %s", h3sv.giants[g].name, count,
 		h3sv.giants[g].target_count, list);
 }
 
@@ -509,8 +509,8 @@ marker groups 0x3C - 0x10 each: the name, its markers 4, 0x24 each: the node
 marker 8. Assembly's Halo3MCC plugins' offsets, as h3_vehicles.c reads them) */
 static void dropship_model_read(struct h3_cache *cache, short palette)
 {
-	long vehicle = h3_cache_find_tag(cache, 'vehi', h3sv.palette[palette]), model, render, count = 0, i, seat_count = 0;
-	unsigned long nodes = 0, groups = 0, seats = 0;
+	int32_t vehicle = h3_cache_find_tag(cache, 'vehi', h3sv.palette[palette]), model, render, count = 0, i, seat_count = 0;
+	uint32_t nodes = 0, groups = 0, seats = 0;
 	struct h3_cache_tag t;
 	struct h3sv_model *m;
 	float world[H3SV_MAXIMUM_MODEL_NODES][7];
@@ -529,16 +529,16 @@ static void dropship_model_read(struct h3_cache *cache, short palette)
 	m->node_count = count < H3SV_MAXIMUM_MODEL_NODES ? count : H3SV_MAXIMUM_MODEL_NODES;
 	for (i = 0; i < m->node_count; i++)
 	{
-		unsigned long node = nodes + 0x60 * (unsigned long)i;
+		uint32_t node = nodes + 0x60 * (uint32_t)i;
 		char const *name = h3_cache_string(cache, h3_cache_read32(cache, node));
 		int c;
 
 		snprintf(m->names[i], sizeof(m->names[i]), "%s", name ? name : "");
 		m->parent[i] = h3_cache_read16(cache, node + 4);
 		for (c = 0; c < 3; c++)
-			m->translation[i][c] = h3_cache_readf(cache, node + 0xC + 4 * (unsigned long)c);
+			m->translation[i][c] = h3_cache_readf(cache, node + 0xC + 4 * (uint32_t)c);
 		for (c = 0; c < 4; c++)
-			m->rotation[i][c] = h3_cache_readf(cache, node + 0x18 + 4 * (unsigned long)c);
+			m->rotation[i][c] = h3_cache_readf(cache, node + 0x18 + 4 * (uint32_t)c);
 		/* (each node in the model's frame: its parent's (earlier) and its own) */
 		if (m->parent[i] >= 0 && m->parent[i] < i)
 		{
@@ -561,8 +561,8 @@ static void dropship_model_read(struct h3_cache *cache, short palette)
 	{
 		for (i = 0; i < seat_count && !m->pilot_seat[0]; i++)
 		{
-			char const *label = h3_cache_string(cache, h3_cache_read32(cache, seats + 0xD4 * (unsigned long)i + 4));
-			char const *marker = h3_cache_string(cache, h3_cache_read32(cache, seats + 0xD4 * (unsigned long)i + 8));
+			char const *label = h3_cache_string(cache, h3_cache_read32(cache, seats + 0xD4 * (uint32_t)i + 4));
+			char const *marker = h3_cache_string(cache, h3_cache_read32(cache, seats + 0xD4 * (uint32_t)i + 8));
 			size_t length = label ? strlen(label) : 0;
 
 			if (length > 2 && (!strcmp(label + length - 2, "_d") || strstr(label, "driver")))
@@ -577,23 +577,23 @@ static void dropship_model_read(struct h3_cache *cache, short palette)
 	{
 		for (i = 0; i < count && !m->pilot_known; i++)
 		{
-			char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (unsigned long)i));
-			long marker_count = 0;
-			unsigned long markers = 0;
+			char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (uint32_t)i));
+			int32_t marker_count = 0;
+			uint32_t markers = 0;
 
-			if (!name || strcmp(name, m->pilot_marker) || !h3_cache_block(cache, groups + 0x10 * (unsigned long)i + 4, 0x24, &marker_count, &markers) ||
+			if (!name || strcmp(name, m->pilot_marker) || !h3_cache_block(cache, groups + 0x10 * (uint32_t)i + 4, 0x24, &marker_count, &markers) ||
 				marker_count < 1)
 			{
 				continue;
 			}
 			{
 				unsigned char const *head = h3_cache_at(cache, markers, 4);
-				long node = head ? head[2] : 0;
+				int32_t node = head ? head[2] : 0;
 				float local[3], moved[3];
 				int c;
 
 				for (c = 0; c < 3; c++)
-					local[c] = h3_cache_readf(cache, markers + 4 + 4 * (unsigned long)c);
+					local[c] = h3_cache_readf(cache, markers + 4 + 4 * (uint32_t)c);
 				if (node < 0 || node >= m->node_count)
 					node = 0;
 				h3sv_quaternion_rotate(world[node] + 3, local, moved);
@@ -611,13 +611,13 @@ static void dropship_model_read(struct h3_cache *cache, short palette)
 	h3_cache_tag_get(cache, vehicle, &t);
 	for (i = 0; i < seat_count && m->entry_count < 40; i++)
 	{
-		unsigned long seat = seats + 0xD4 * (unsigned long)i;
+		uint32_t seat = seats + 0xD4 * (uint32_t)i;
 		char const *label = h3_cache_string(cache, h3_cache_read32(cache, seat + 4));
 		char const *entry = h3_cache_string(cache, h3_cache_read32(cache, seat + 0xC));
 		float radius = h3_cache_readf(cache, seat + 0xBC);
 		struct h3_cache_tag rt;
-		long k, group_count = 0;
-		unsigned long group_list = 0;
+		int32_t k, group_count = 0;
+		uint32_t group_list = 0;
 
 		/* (of the Pelican's 14 seats only the rear passenger seats pelican_p_l05 and pelican_p_r05 are
 		open to a player - the others are "invalid for player") */
@@ -625,7 +625,7 @@ static void dropship_model_read(struct h3_cache *cache, short palette)
 		(the word at the seat's 0; bit 15 "controls open and close", 23 "blocks headshots", 30 "prevents weapon stowing" read
 		by their known names). HALO_H3_SEAT_BY_LABEL=1: the two labels, the earlier rule) */
 		{
-			unsigned long flags = h3_cache_read32(cache, seat);
+			uint32_t flags = h3_cache_read32(cache, seat);
 			boolean by_label = getenv("HALO_H3_SEAT_BY_LABEL") && atoi(getenv("HALO_H3_SEAT_BY_LABEL"));
 
 			if (by_label ? !strcmp(vehicle_short_name(palette), "pelican") && (!label || (strcmp(label, "pelican_p_l05") && strcmp(label, "pelican_p_r05"))) :
@@ -637,11 +637,11 @@ static void dropship_model_read(struct h3_cache *cache, short palette)
 			continue;
 		for (k = 0; k < group_count && m->entry_count < 40; k++)
 		{
-			char const *name = h3_cache_string(cache, h3_cache_read32(cache, group_list + 0x10 * (unsigned long)k));
-			long marker_count = 0, n;
-			unsigned long markers = 0;
+			char const *name = h3_cache_string(cache, h3_cache_read32(cache, group_list + 0x10 * (uint32_t)k));
+			int32_t marker_count = 0, n;
+			uint32_t markers = 0;
 
-			if (!name || strcmp(name, entry) || !h3_cache_block(cache, group_list + 0x10 * (unsigned long)k + 4, 0x24, &marker_count, &markers))
+			if (!name || strcmp(name, entry) || !h3_cache_block(cache, group_list + 0x10 * (uint32_t)k + 4, 0x24, &marker_count, &markers))
 				continue;
 			/* (a seat's entry marker is the first of the group its name gives - the Pelican's five
 			passenger_enter markers (0.07 .. 2.78 ahead of its origin) were each given to both bay seats, so the reach ran 4 units
@@ -651,13 +651,13 @@ static void dropship_model_read(struct h3_cache *cache, short palette)
 				marker_count = 1;
 			for (n = 0; n < marker_count && m->entry_count < 40; n++)
 			{
-				unsigned char const *head = h3_cache_at(cache, markers + 0x24 * (unsigned long)n, 4);
-				long node = head ? head[2] : 0, e = m->entry_count++;
+				unsigned char const *head = h3_cache_at(cache, markers + 0x24 * (uint32_t)n, 4);
+				int32_t node = head ? head[2] : 0, e = m->entry_count++;
 				float local[3], moved[3];
 				int c;
 
 				for (c = 0; c < 3; c++)
-					local[c] = h3_cache_readf(cache, markers + 0x24 * (unsigned long)n + 4 + 4 * (unsigned long)c);
+					local[c] = h3_cache_readf(cache, markers + 0x24 * (uint32_t)n + 4 + 4 * (uint32_t)c);
 				if (node < 0 || node >= m->node_count)
 					node = 0;
 				h3sv_quaternion_rotate(world[node] + 3, local, moved);
@@ -679,13 +679,13 @@ static void dropship_model_read(struct h3_cache *cache, short palette)
 		list[0] = 0;
 		for (i = 0; i < count && at + 40 < sizeof(list); i++)
 		{
-			char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (unsigned long)i));
+			char const *name = h3_cache_string(cache, h3_cache_read32(cache, groups + 0x10 * (uint32_t)i));
 
 			at += (size_t)snprintf(list + at, sizeof(list) - at, "%s ", name ? name : "?");
 		}
 		platform_log("h3 campaign: dropships: the %s's markers: %s", vehicle_short_name(palette), list);
 	}
-	platform_log("h3 campaign: dropships: the %s's model: %ld nodes (root %s at %.2f %.2f %.2f), its driver's seat %s%s", vehicle_short_name(palette),
+	platform_log("h3 campaign: dropships: the %s's model: %d nodes (root %s at %.2f %.2f %.2f), its driver's seat %s%s", vehicle_short_name(palette),
 		m->node_count, m->names[0], m->translation[0][0], m->translation[0][1], m->translation[0][2], m->pilot_seat[0] ? m->pilot_seat : "none",
 		m->pilot_known ? "" : " (no marker found)");
 }
@@ -693,7 +693,7 @@ static void dropship_model_read(struct h3_cache *cache, short palette)
 /* a dropship kind's model read, NULL none */
 static struct h3sv_model const *dropship_model(short palette)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3sv_models.count; i++)
 	{
@@ -720,8 +720,8 @@ name decoded (Halo 2's codec blocks, h2_animation_blocks_decode), its root
 node's place each frame. FALSE: not read */
 static boolean vignette_path_read(struct h3_cache *cache, struct h3sv_path *path)
 {
-	long tag = h3_cache_find_tag(cache, 'jmad', path->graph), count = 0, node_count = 0, i;
-	unsigned long animations = 0, nodes = 0;
+	int32_t tag = h3_cache_find_tag(cache, 'jmad', path->graph), count = 0, node_count = 0, i;
+	uint32_t animations = 0, nodes = 0;
 	struct h3_cache_tag t;
 	struct h2_graph_source source;
 	struct h3_animation_source *opened;
@@ -740,14 +740,14 @@ static boolean vignette_path_read(struct h3_cache *cache, struct h3sv_path *path
 	}
 	for (i = 0; i < count; i++)
 	{
-		char const *name = h3_cache_string(cache, h3_cache_read32(cache, animations + 0x88 * (unsigned long)i));
+		char const *name = h3_cache_string(cache, h3_cache_read32(cache, animations + 0x88 * (uint32_t)i));
 
 		if (name && vignette_names_alike(name, path->animation))
 			break;
 	}
 	if (i == count)
 	{
-		platform_log("h3 campaign: vignette %s: no such animation in %s (%ld)", path->animation, path->graph, count);
+		platform_log("h3 campaign: vignette %s: no such animation in %s (%d)", path->animation, path->graph, count);
 		return FALSE;
 	}
 	opened = h3_animation_source_open(cache, tag, &source, why, sizeof(why));
@@ -757,14 +757,14 @@ static boolean vignette_path_read(struct h3_cache *cache, struct h3sv_path *path
 		return FALSE;
 	}
 	{
-		unsigned long entry = animations + 0x88 * (unsigned long)i;
-		long frames = (unsigned short)h3_cache_read16(cache, entry + 0x10), f, n;
+		uint32_t entry = animations + 0x88 * (uint32_t)i;
+		int32_t frames = (unsigned short)h3_cache_read16(cache, entry + 0x10), f, n;
 		unsigned char const *head = h3_cache_at(cache, entry + 0x10, 4);
 		int frame_info = head ? head[3] : -1;
 
 		if (frames < 1 || frames > H3SV_MAXIMUM_PATH_FRAMES || !source.animation_data(source.context, entry, &data))
 		{
-			platform_log("h3 campaign: vignette %s: its data cannot be read (%ld frames)", path->animation, frames);
+			platform_log("h3 campaign: vignette %s: its data cannot be read (%d frames)", path->animation, frames);
 			goto done;
 		}
 		poses = malloc((size_t)frames * (size_t)node_count * sizeof(*poses));
@@ -798,7 +798,7 @@ static boolean vignette_path_read(struct h3_cache *cache, struct h3sv_path *path
 		{
 			float const *a = path->frame[0], *m = path->frame[frames / 2], *z = path->frame[frames - 1];
 
-			platform_log("h3 campaign: vignette %s (%s): %ld frames, %ld nodes (root %s, set %d), frame info %d, movement %lu bytes; root "
+			platform_log("h3 campaign: vignette %s (%s): %d frames, %d nodes (root %s, set %d), frame info %d, movement %u bytes; root "
 				"%.2f %.2f %.2f q %.3f %.3f %.3f %.3f -> %.2f %.2f %.2f -> %.2f %.2f %.2f q %.3f %.3f %.3f %.3f", path->animation, path->graph,
 				frames, node_count, h3_cache_string(cache, h3_cache_read32(cache, nodes)), (int)sets[0], frame_info, data.movement,
 				a[0], a[1], a[2], a[3], a[4], a[5], a[6], m[0], m[1], m[2], z[0], z[1], z[2], z[3], z[4], z[5], z[6]);
@@ -821,7 +821,7 @@ custom_animation_relative(_loop): each graph and animation's root path read
 (HALO_H3_VIGNETTE_PATHS=0: none, flown in a line to the anchor as before) */
 static void vignettes_gather(struct h3_cache *cache)
 {
-	long i;
+	int32_t i;
 
 	if (getenv("HALO_H3_VIGNETTE_PATHS") && !atoi(getenv("HALO_H3_VIGNETTE_PATHS")))
 		return;
@@ -830,7 +830,7 @@ static void vignettes_gather(struct h3_cache *cache)
 		unsigned char const *e = h3s.expressions + H3S_EXPRESSION_SIZE * i;
 		unsigned char const *name, *object, *graph, *animation;
 		struct h3sv_path *path;
-		long k;
+		int32_t k;
 
 		if (get16(e) == 0 || !expression_is_group(e) || !(name = expression_at(get32(e + 0x10))) ||
 			(strcmp(expression_text(name), "custom_animation_relative") && strcmp(expression_text(name), "custom_animation_relative_loop")) ||
@@ -853,13 +853,13 @@ static void vignettes_gather(struct h3_cache *cache)
 		h3sv_paths.read += vignette_path_read(cache, path);
 	}
 	if (h3sv_paths.count)
-		platform_log("h3 campaign: vignettes: %ld paths of %ld read", h3sv_paths.read, h3sv_paths.count);
+		platform_log("h3 campaign: vignettes: %d paths of %d read", h3sv_paths.read, h3sv_paths.count);
 }
 
 /* a vignette's path by its graph and animation: its index, NONE */
-static long vignette_path_find(char const *graph, char const *animation)
+static int32_t vignette_path_find(char const *graph, char const *animation)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3sv_paths.count; k++)
 	{
@@ -871,13 +871,13 @@ static long vignette_path_find(char const *graph, char const *animation)
 
 /* (ai_vehicle_reserve_seat's seats, vehicle_reserve_seat) */
 #define H3SV_MAXIMUM_RESERVED 48
-static struct { long object; char seat[32]; } h3sv_reserved[H3SV_MAXIMUM_RESERVED];
-static long h3sv_reserved_count;
+static struct { int32_t object; char seat[32]; } h3sv_reserved[H3SV_MAXIMUM_RESERVED];
+static int32_t h3sv_reserved_count;
 
-static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
+static void vehicles_gather(struct h3_cache *cache, uint32_t scenario)
 {
-	long count, i;
-	unsigned long elements;
+	int32_t count, i;
+	uint32_t elements;
 
 	h3sv_reserved_count = 0;
 
@@ -890,7 +890,7 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 	{
 		for (i = 0; i < count && i < H3SV_MAXIMUM_PALETTE; i++)
 		{
-			long tag = h3_cache_reference(cache, elements + 0x10 * (unsigned long)i);
+			int32_t tag = h3_cache_reference(cache, elements + 0x10 * (uint32_t)i);
 			char const *name = tag != NONE ? h3_cache_tag_name(cache, tag) : NULL;
 
 			snprintf(h3sv.palette[i], sizeof(h3sv.palette[i]), "%s", name ? name : "");
@@ -902,7 +902,7 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 	{
 		for (i = 0; i < count && i < 256 && h3sv.giant_count < H3SV_MAXIMUM_GIANTS; i++)
 		{
-			long character = h3_cache_reference(cache, elements + 0x10 * (unsigned long)i), unit;
+			int32_t character = h3_cache_reference(cache, elements + 0x10 * (uint32_t)i), unit;
 			struct h3_cache_tag c, t;
 			char const *name, *slash;
 
@@ -927,17 +927,17 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 	{
 		for (i = 0; i < count && i < h3s.squad_count; i++)
 		{
-			long cell_count, k, location_base = 0;
-			unsigned long cells;
+			int32_t cell_count, k, location_base = 0;
+			uint32_t cells;
 
-			if (!h3_cache_block(cache, elements + H3S_SQUAD_SIZE * (unsigned long)i + 0x30, 0x60, &cell_count, &cells))
+			if (!h3_cache_block(cache, elements + H3S_SQUAD_SIZE * (uint32_t)i + 0x30, 0x60, &cell_count, &cells))
 				continue;
 			for (k = 0; k < cell_count; k++)
 			{
-				unsigned long cell = cells + 0x60 * (unsigned long)k, locations;
+				uint32_t cell = cells + 0x60 * (uint32_t)k, locations;
 				short cell_vehicle = h3_cache_read16(cache, cell + 0x12), cell_character = h3_cache_read16(cache, cell + 8);
-				long g;
-				long location_count, n;
+				int32_t g;
+				int32_t location_count, n;
 				boolean own = FALSE;
 				char cell_script[33];
 
@@ -946,7 +946,7 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 				if (!h3_cache_block(cache, cell + 0x54, 0x88, &location_count, &locations))
 					location_count = 0;
 				for (n = 0; n < location_count; n++)
-					own |= h3_cache_read16(cache, locations + 0x88 * (unsigned long)n + 0x30) != NONE;
+					own |= h3_cache_read16(cache, locations + 0x88 * (uint32_t)n + 0x30) != NONE;
 				/* (a giant's fire team: the giant at its first location, its squad all vehicles') */
 				for (g = 0; g < h3sv.giant_count && h3sv.giants[g].character != cell_character; g++)
 					;
@@ -977,7 +977,7 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 				}
 				for (n = 0; n < location_count && h3sv.location_count < H3SV_MAXIMUM_LOCATIONS; n++)
 				{
-					unsigned char const *l = h3_cache_at(cache, locations + 0x88 * (unsigned long)n, 0x88);
+					unsigned char const *l = h3_cache_at(cache, locations + 0x88 * (uint32_t)n, 0x88);
 					short palette;
 					struct h3sv_location *o;
 					char script[33];
@@ -1031,8 +1031,8 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 	}
 	/* the point sets */
 	{
-		long data_count;
-		unsigned long data;
+		int32_t data_count;
+		uint32_t data;
 
 		h3sv.sets = calloc(H3SV_MAXIMUM_SETS, sizeof(*h3sv.sets));
 		h3sv.points = calloc(H3SV_MAXIMUM_POINTS, sizeof(*h3sv.points));
@@ -1041,8 +1041,8 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 		{
 			for (i = 0; i < count && h3sv.set_count < H3SV_MAXIMUM_SETS; i++)
 			{
-				unsigned long set = elements + 0x34 * (unsigned long)i, points;
-				long point_count, n;
+				uint32_t set = elements + 0x34 * (uint32_t)i, points;
+				int32_t point_count, n;
 
 				h3_cache_read(cache, set, 31, h3sv.sets[h3sv.set_count].name);
 				h3sv.sets[h3sv.set_count].first = h3sv.point_count;
@@ -1050,7 +1050,7 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 				{
 					for (n = 0; n < point_count && h3sv.point_count < H3SV_MAXIMUM_POINTS; n++)
 					{
-						unsigned char const *p = h3_cache_at(cache, points + 0x3C * (unsigned long)n, 0x3C);
+						unsigned char const *p = h3_cache_at(cache, points + 0x3C * (uint32_t)n, 0x3C);
 
 						if (!p)
 							continue;
@@ -1067,22 +1067,22 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 		}
 	}
 	{
-		long dropships = 0, scripted = 0;
+		int32_t dropships = 0, scripted = 0;
 
 		for (i = 0; i < h3sv.location_count; i++)
 		{
 			dropships += vehicle_is_dropship(h3sv.locations[i].palette);
 			scripted += h3sv.locations[i].script != NONE;
 		}
-		platform_log("h3 campaign: vehicles: %ld kinds in the palette, %ld squads' starting locations ride one (%ld dropships, %ld with a command script), "
-			"%ld point sets (%ld points)", h3sv.palette_count, h3sv.location_count, dropships, scripted, h3sv.set_count, h3sv.point_count);
+		platform_log("h3 campaign: vehicles: %d kinds in the palette, %d squads' starting locations ride one (%d dropships, %d with a command script), "
+			"%d point sets (%d points)", h3sv.palette_count, h3sv.location_count, dropships, scripted, h3sv.set_count, h3sv.point_count);
 	}
 	/* (each giant location's body - its giant body index and the Object Names entry of that giant placement -,
 	said at load: 100's crater_cov_scarab01 / 02 and cin_scarab_a / b) */
 	for (i = 0; i < h3sv.location_count; i++)
 	{
 		struct h3sv_location const *l = &h3sv.locations[i];
-		long n, body = NONE;
+		int32_t n, body = NONE;
 
 		if (l->palette < H3SV_GIANT_FIRST)
 			continue;
@@ -1101,13 +1101,13 @@ static void vehicles_gather(struct h3_cache *cache, unsigned long scenario)
 }
 
 /* a point of a point set by its text ("garage_ph1/p0"): its index, NONE */
-static long point_named(char const *text)
+static int32_t point_named(char const *text)
 {
 	char set[48];
 	char const *slash;
-	long i, k;
+	int32_t i, k;
 
-	if (!text || !(slash = strchr(text, '/')) || slash - text >= (long)sizeof(set))
+	if (!text || !(slash = strchr(text, '/')) || slash - text >= (int32_t)sizeof(set))
 		return NONE;
 	memcpy(set, text, (size_t)(slash - text));
 	set[slash - text] = 0;
@@ -1126,23 +1126,23 @@ static long point_named(char const *text)
 
 /* this engine's object definition for a palette entry: the dropship's
 scenery kind, else the vehicle made of it (by its name's last part) */
-static long vehicle_definition(short palette)
+static int32_t vehicle_definition(short palette)
 {
 	char name[64];
 	char const *want = vehicle_short_name(palette);
 	struct tag_iterator iterator;
-	long tag, found = NONE;
+	int32_t tag, found = NONE;
 
 	if (!want[0])
 		return NONE;
 	if (vehicle_is_dropship(palette))
 	{
-		static unsigned long const groups[3] = { 'scen', 'mach', 'lifi' };
+		static uint32_t const groups[3] = { 'scen', 'mach', 'lifi' };
 		int g;
 
 		snprintf(name, sizeof(name), "h3\\dropships\\%d", (int)palette);
 		for (g = 0; g < 3 && found == NONE; g++)
-			found = tag_loaded((long)groups[g], name);
+			found = tag_loaded((int32_t)groups[g], name);
 		return found;
 	}
 	/* (Halo 3's own vehicle first - h3_vehicles.c makes it as "h2\\vehicles\\<name>" -, before the kit's Halo CE
@@ -1188,7 +1188,7 @@ static long vehicle_definition(short palette)
 	return found;
 }
 
-static long vehicle_object_make(struct h3sv_vehicle *v)
+static int32_t vehicle_object_make(struct h3sv_vehicle *v)
 {
 	struct object_placement_data placement;
 
@@ -1216,10 +1216,10 @@ static boolean vehicle_there(struct h3sv_vehicle const *v)
 }
 
 /* a vehicle made: its index, NONE */
-static long vehicle_make(short squad, short location, short palette, short named, float const *position, float facing, char const *who)
+static int32_t vehicle_make(short squad, short location, short palette, short named, float const *position, float facing, char const *who)
 {
 	struct h3sv_vehicle *v;
-	long i, definition = vehicle_definition(palette);
+	int32_t i, definition = vehicle_definition(palette);
 
 	if (definition == NONE)
 	{
@@ -1263,7 +1263,7 @@ static long vehicle_make(short squad, short location, short palette, short named
 	return i;
 }
 
-static void vehicle_remove(long i, char const *who)
+static void vehicle_remove(int32_t i, char const *who)
 {
 	struct h3sv_vehicle *v = &h3sv.vehicles[i];
 
@@ -1287,8 +1287,8 @@ static void vehicle_remove(long i, char const *who)
 	if (vehicle_there(v))
 	{
 		/* (the player in it: out first) */
-		long player = local_player_get_player_index(0);
-		long unit = player != NONE ? player_get(player)->unit_index : NONE;
+		int32_t player = local_player_get_player_index(0);
+		int32_t unit = player != NONE ? player_get(player)->unit_index : NONE;
 		struct object_datum *o = unit != NONE ? object_try_and_get(unit) : NULL;
 
 		if (o && o->object.parent_object_index == v->object)
@@ -1312,7 +1312,7 @@ static void vehicle_remove(long i, char const *who)
 		as before) */
 		if (!(getenv("HALO_H3_VEHICLE_RIDERS_FIRST") && !atoi(getenv("HALO_H3_VEHICLE_RIDERS_FIRST"))))
 		{
-			long riders[16], count = 0, child = object_get(v->object)->object.first_child_object_index, k;
+			int32_t riders[16], count = 0, child = object_get(v->object)->object.first_child_object_index, k;
 
 			while (child != NONE && count < 16)
 			{
@@ -1346,12 +1346,12 @@ static void vehicle_remove(long i, char const *who)
 
 /* (ai_place of one starting location - sq/driver02 -: that
 location's vehicle alone, where it has one; NONE: the squad's) */
-static long vehicles_place_only = NONE;
+static int32_t vehicles_place_only = NONE;
 
 /* a squad placed: its vehicles made, their command scripts started */
-static void vehicles_place(long squad, char const *who)
+static void vehicles_place(int32_t squad, char const *who)
 {
-	long i, k;
+	int32_t i, k;
 	boolean only = FALSE;
 
 	if (!h3sv.on)
@@ -1361,7 +1361,7 @@ static void vehicles_place(long squad, char const *who)
 	for (i = 0; i < h3sv.location_count; i++)
 	{
 		struct h3sv_location const *l = &h3sv.locations[i];
-		long made;
+		int32_t made;
 		boolean have = FALSE;
 
 		if (l->squad != squad || (only ? l->location != vehicles_place_only : l->alone))
@@ -1374,7 +1374,7 @@ static void vehicles_place(long squad, char const *who)
 		/* (a giant's body - its Object Names entry, by its location's giant body index: the scripts name it so) */
 		if (made != NONE && l->palette >= H3SV_GIANT_FIRST)
 		{
-			long n;
+			int32_t n;
 
 			h3sv.vehicles[made].body = NONE;
 			for (n = 0; l->body >= 0 && n < h3s.object_count; n++)
@@ -1405,26 +1405,26 @@ static void vehicles_place(long squad, char const *who)
 
 /* ai_place of an AI value: a starting location's (sq/driver02)
 vehicle alone (HALO_H3_DROPSHIP_LOCATIONS=0: the squad's, as before) */
-static void vehicles_place_ai(long squad, unsigned long ai, char const *who)
+static void vehicles_place_ai(int32_t squad, uint32_t ai, char const *who)
 {
 	vehicles_place_only = (ai >> 29) == 4 && !(getenv("HALO_H3_DROPSHIP_LOCATIONS") && !atoi(getenv("HALO_H3_DROPSHIP_LOCATIONS"))) ?
-		(long)(ai & 0xFFFF) : NONE;
+		(int32_t)(ai & 0xFFFF) : NONE;
 	vehicles_place(squad, who);
 	vehicles_place_only = NONE;
 }
 
-static boolean vehicle_of_ai(unsigned long ai, float *value);
+static boolean vehicle_of_ai(uint32_t ai, float *value);
 
 /* cs_run_command_script's vehicle: a starting location's
 (sq/driver02) where it has one made, else the squad's first; NONE */
-static long vehicle_for_command(unsigned long ai, long squad)
+static int32_t vehicle_for_command(uint32_t ai, int32_t squad)
 {
-	long i;
+	int32_t i;
 	float handle;
 
-	if ((ai >> 29) == 4 && ((ai >> 16) & 0x1FFF) == (unsigned long)squad && vehicle_of_ai(ai, &handle) &&
+	if ((ai >> 29) == 4 && ((ai >> 16) & 0x1FFF) == (uint32_t)squad && vehicle_of_ai(ai, &handle) &&
 		!(getenv("HALO_H3_DROPSHIP_LOCATIONS") && !atoi(getenv("HALO_H3_DROPSHIP_LOCATIONS"))))
-		return (long)handle - H3SV_HANDLE;
+		return (int32_t)handle - H3SV_HANDLE;
 	for (i = 0; i < h3sv.vehicle_count; i++)
 	{
 		if (h3sv.vehicles[i].live && h3sv.vehicles[i].squad == squad)
@@ -1433,9 +1433,9 @@ static long vehicle_for_command(unsigned long ai, long squad)
 	return NONE;
 }
 
-static void vehicles_remove_squad(long squad, char const *who)
+static void vehicles_remove_squad(int32_t squad, char const *who)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3sv.vehicle_count; i++)
 	{
@@ -1457,9 +1457,9 @@ static boolean giant_dead(struct h3sv_vehicle const *v)
 	return on && v->gs.exploded && v->palette >= H3SV_GIANT_FIRST;
 }
 
-static long vehicles_living(long squad)
+static int32_t vehicles_living(int32_t squad)
 {
-	long i, n = 0;
+	int32_t i, n = 0;
 
 	for (i = 0; i < h3sv.vehicle_count; i++)
 		n += h3sv.vehicles[i].live && h3sv.vehicles[i].squad == squad && vehicle_there(&h3sv.vehicles[i]) && !giant_dead(&h3sv.vehicles[i]);
@@ -1473,10 +1473,10 @@ standing beside a turret it could not take counted 0, the player in the squad's 
 and a vehicle in its first ticks (crew not seated yet) 0. Now: the squad's actors - its encounter's, which are its own (a
 spare's lent encounter is the spare's; the player and other teams' riders are no actor of it) -, or the dropships and
 flown vehicles of it there when more (a dropship's pilot may not be made) */
-static long vehicles_crewed(long squad)
+static int32_t vehicles_crewed(int32_t squad)
 {
 	struct h3s_squad const *s = &h3s.squads[squad];
-	long i, n = s->placed && s->encounter != NONE && !s->retired ? squad_living(squad) : 0, flown = 0;
+	int32_t i, n = s->placed && s->encounter != NONE && !s->retired ? squad_living(squad) : 0, flown = 0;
 
 	for (i = 0; i < h3sv.vehicle_count; i++)
 	{
@@ -1488,9 +1488,9 @@ static long vehicles_crewed(long squad)
 }
 
 /* whether a squad that is all vehicles has had them made (its count is known) */
-static boolean vehicles_squad_known(long squad)
+static boolean vehicles_squad_known(int32_t squad)
 {
-	long i;
+	int32_t i;
 
 	if (!h3sv.on || !h3s.squads[squad].wanted)
 		return FALSE;
@@ -1504,15 +1504,15 @@ static boolean vehicles_squad_known(long squad)
 
 /* ai_vehicle_get_from_starting_location / ai_vehicle_get of an AI value: the
 handle of the vehicle of that starting location (else the squad's first) */
-static boolean vehicle_of_ai(unsigned long ai, float *value)
+static boolean vehicle_of_ai(uint32_t ai, float *value)
 {
-	long i, squad_vehicle = NONE;
-	long squad = NONE, location = NONE;
+	int32_t i, squad_vehicle = NONE;
+	int32_t squad = NONE, location = NONE;
 
 	switch (ai >> 29)
 	{
-	case 1: squad = (long)(ai & 0xFFFF); break;
-	case 4: squad = (long)((ai >> 16) & 0x1FFF), location = (long)(ai & 0xFFFF); break;
+	case 1: squad = (int32_t)(ai & 0xFFFF); break;
+	case 4: squad = (int32_t)((ai >> 16) & 0x1FFF), location = (int32_t)(ai & 0xFFFF); break;
 	default: return FALSE;
 	}
 	for (i = 0; i < h3sv.vehicle_count; i++)
@@ -1538,14 +1538,14 @@ static boolean vehicle_of_ai(unsigned long ai, float *value)
 }
 
 /* a vehicle expression's index (a handle the value holds), else the thread's own */
-static long vehicle_of_expression(unsigned long datum, struct h3s_script const *thread)
+static int32_t vehicle_of_expression(uint32_t datum, struct h3s_script const *thread)
 {
 	float value;
-	long i;
+	int32_t i;
 
 	if (evaluate(datum, &value, 0) && value >= (float)H3SV_HANDLE && value < (float)(H3SV_HANDLE + H3SV_MAXIMUM_VEHICLES))
 	{
-		i = (long)value - H3SV_HANDLE;
+		i = (int32_t)value - H3SV_HANDLE;
 		if (h3sv.vehicles[i].live)
 			return i;
 	}
@@ -1555,7 +1555,7 @@ static long vehicle_of_expression(unsigned long datum, struct h3s_script const *
 }
 
 /* the squads an AI expression names - a value, (ai_actors ai), (ai_get_object ai) - each */
-static unsigned long ai_value_of(unsigned char const *e)
+static uint32_t ai_value_of(unsigned char const *e)
 {
 	unsigned char const *name;
 
@@ -1568,7 +1568,7 @@ static unsigned long ai_value_of(unsigned char const *e)
 		if ((get16(e + 6) & 0xFF) != H3S_EXPRESSION_GROUP && (!strcmp(expression_text(e), "ai_current_actor") ||
 			!strcmp(expression_text(e), "ai_current_squad")))
 		{
-			return (1UL << 29) | (unsigned long)h3s_current_squad;
+			return (1UL << 29) | (uint32_t)h3s_current_squad;
 		}
 		if (expression_is_group(e) && (name = expression_at(get32(e + 0x10))) != NULL && !strcmp(expression_text(name), "ai_get_squad"))
 			return ai_value_of(expression_at(expression_next(name)));
@@ -1578,9 +1578,9 @@ static unsigned long ai_value_of(unsigned char const *e)
 			get16(e + 4) == H3S_TYPE_BOOLEAN ? 0 : get32(e + 0x10);
 	if ((get16(e + 6) & 0xFF) == H3S_EXPRESSION_GLOBAL)
 	{
-		unsigned long index = get32(e + 0x10);
+		uint32_t index = get32(e + 0x10);
 
-		return index < (unsigned long)h3s.global_count ? h3s.globals[index].ai_value : 0;
+		return index < (uint32_t)h3s.global_count ? h3s.globals[index].ai_value : 0;
 	}
 	/* ((list_get (ai_actors x) n): x's - 100's beach marines into the Pelican) */
 	if (expression_is_group(e) && (name = expression_at(get32(e + 0x10))) != NULL && !strcmp(expression_text(name), "list_get"))
@@ -1588,11 +1588,11 @@ static unsigned long ai_value_of(unsigned char const *e)
 	/* ((object_get_ai x): x's - an AI's, or a vehicle made here's squad) */
 	if (expression_is_group(e) && (name = expression_at(get32(e + 0x10))) != NULL && !strcmp(expression_text(name), "object_get_ai"))
 	{
-		unsigned long inner = expression_next(name), ai = ai_value_of(expression_at(inner));
-		long vehicle;
+		uint32_t inner = expression_next(name), ai = ai_value_of(expression_at(inner));
+		int32_t vehicle;
 
 		if (!ai && (vehicle = vehicle_of_expression(inner, NULL)) != NONE && h3sv.vehicles[vehicle].squad != NONE)
-			ai = (1UL << 29) | (unsigned long)h3sv.vehicles[vehicle].squad;
+			ai = (1UL << 29) | (uint32_t)h3sv.vehicles[vehicle].squad;
 		return ai;
 	}
 	if (expression_is_group(e) && (name = expression_at(get32(e + 0x10))) != NULL &&
@@ -1618,7 +1618,7 @@ collision_model_instance_new answered - none (a garbage instance: 020's
 chained run segfaulted there) or one of no nodes (070: "#0 is not a valid
 index", handled by taking riders out first) stops the game. A vehicle
 with none is not given a crew (020: its machine gun turrets) */
-static boolean vehicle_seatable(long object)
+static boolean vehicle_seatable(int32_t object)
 {
 	struct object_datum *o = object_try_and_get(object);
 	struct object_definition *d = o ? object_definition_get(o->definition_index) : NULL;
@@ -1653,9 +1653,9 @@ static boolean vehicle_seat_is(struct unit_seat const *seat, char const *h3_labe
 	return FALSE;
 }
 
-static boolean vehicle_seat_reserved(long object, char const *label)
+static boolean vehicle_seat_reserved(int32_t object, char const *label)
 {
-	long k;
+	int32_t k;
 	struct unit_definition *definition = unit_definition_get(object_get(object)->definition_index);
 	short s;
 
@@ -1674,9 +1674,9 @@ static boolean vehicle_seat_reserved(long object, char const *label)
 	return FALSE;
 }
 
-static void vehicle_reserve_seat(unsigned long vehicle_datum, unsigned long seat_datum, struct h3s_script const *thread)
+static void vehicle_reserve_seat(uint32_t vehicle_datum, uint32_t seat_datum, struct h3s_script const *thread)
 {
-	long vehicle = vehicle_of_expression(vehicle_datum, thread), k;
+	int32_t vehicle = vehicle_of_expression(vehicle_datum, thread), k;
 	unsigned char const *seat = expression_at(seat_datum);
 	unsigned char const *flag = seat ? expression_at(expression_next(seat)) : NULL;
 	char const *label = seat ? expression_text(seat) : "";
@@ -1709,8 +1709,8 @@ static void vehicle_reserve_seat(unsigned long vehicle_datum, unsigned long seat
 	{
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long player = local_player_get_player_index(0);
-		long player_unit = player != NONE ? player_get(player)->unit_index : NONE;
+		int32_t player = local_player_get_player_index(0);
+		int32_t player_unit = player != NONE ? player_get(player)->unit_index : NONE;
 		struct unit_definition *definition = unit_definition_get(object_get(v->object)->definition_index);
 
 		object_iterator_new(&iterator, _object_mask_biped, 0);
@@ -1729,20 +1729,20 @@ static void vehicle_reserve_seat(unsigned long vehicle_datum, unsigned long seat
 	run_event("vehicle", "%s reserves the %s's %s seat", thread ? thread->name : "a script", vehicle_short_name(v->palette), label);
 }
 
-static long vehicle_seat_squad(long vehicle, struct h3s_squad const *s, char const *seat)
+static int32_t vehicle_seat_squad(int32_t vehicle, struct h3s_squad const *s, char const *seat)
 {
 	struct h3sv_vehicle const *v = &h3sv.vehicles[vehicle];
 	struct data_iterator iterator;
 	struct actor_datum *actor;
 	struct unit_definition *definition;
-	long seated = 0, members = 0;
+	int32_t seated = 0, members = 0;
 	float nearest = 1e9f;
 
 	if (!vehicle_there(v) || !s->placed || s->encounter == NONE)
 		return 0;
 	if (!vehicle_seatable(v->object) && !(getenv("HALO_H3_SEAT_ANY") && atoi(getenv("HALO_H3_SEAT_ANY"))))
 	{
-		static long told;
+		static int32_t told;
 
 		if (told++ < 8)
 			run_event("vehicle", "%s's crew not seated: its %s has no collision model", s->name, vehicle_short_name(v->palette));
@@ -1752,12 +1752,12 @@ static long vehicle_seat_squad(long vehicle, struct h3s_squad const *s, char con
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long unit = actor->meta.unit_index;
+		int32_t unit = actor->meta.unit_index;
 		short k, chosen = NONE;
 
 		if ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) == s->encounter && getenv("HALO_H3_SEAT_LOG") && (unit == NONE || !object_try_and_get(unit) ||
 			object_get(unit)->object.parent_object_index != NONE))
-			platform_log("h3 seats: %s: an actor of unit %lx %s", s->name, unit, unit == NONE || !object_try_and_get(unit) ? "(none)" :
+			platform_log("h3 seats: %s: an actor of unit %x %s", s->name, unit, unit == NONE || !object_try_and_get(unit) ? "(none)" :
 				object_get(unit)->object.parent_object_index == v->object ? "in this vehicle" : "in another object");
 		if ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) != s->encounter || unit == NONE || !object_try_and_get(unit) ||
 			object_get(unit)->object.parent_object_index != NONE)
@@ -1800,20 +1800,20 @@ static long vehicle_seat_squad(long vehicle, struct h3s_squad const *s, char con
 		unit_scripting_enter_vehicle(unit, v->object, TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, chosen, struct unit_seat)->label);
 		seated += object_get(unit)->object.parent_object_index == v->object;
 		if (getenv("HALO_H3_SEAT_LOG"))
-			platform_log("h3 seats: %s actor unit %lx into seat %s of %s: %s", s->name, unit,
+			platform_log("h3 seats: %s actor unit %x into seat %s of %s: %s", s->name, unit,
 				TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, chosen, struct unit_seat)->label, vehicle_short_name(v->palette),
 				object_get(unit)->object.parent_object_index == v->object ? "seated" : "refused");
 	}
 	if (getenv("HALO_H3_SEAT_LOG") && !seated)
-		platform_log("h3 seats: %s into %s: none seated (squad placed %d encounter %d, %ld actors on foot, the nearest %.1f away)", s->name,
+		platform_log("h3 seats: %s into %s: none seated (squad placed %d encounter %d, %d actors on foot, the nearest %.1f away)", s->name,
 			vehicle_short_name(v->palette), (int)s->placed, (int)s->encounter, members, (double)sqrtf(nearest));
 	return seated;
 }
 
 /* squads aboard a vehicle: their actors out of the level until unloaded */
-static void vehicle_load(long vehicle, unsigned long ai, char const *seat, char const *who)
+static void vehicle_load(int32_t vehicle, uint32_t ai, char const *seat, char const *who)
 {
-	long squad, n = 0;
+	int32_t squad, n = 0;
 
 	if (vehicle == NONE || !ai)
 		return;
@@ -1828,9 +1828,9 @@ static void vehicle_load(long vehicle, unsigned long ai, char const *seat, char 
 		cannot stays on foot. Not hidden: no unload would bring them back) */
 		if (!h3sv.vehicles[vehicle].dropship)
 		{
-			long seated = vehicle_seat_squad(vehicle, s, seat);
+			int32_t seated = vehicle_seat_squad(vehicle, s, seat);
 
-			run_event("vehicle", "%s: %s into the %s (%s): %ld seated", who, s->name, vehicle_short_name(h3sv.vehicles[vehicle].palette),
+			run_event("vehicle", "%s: %s into the %s (%s): %d seated", who, s->name, vehicle_short_name(h3sv.vehicles[vehicle].palette),
 				seat ? seat : "", seated);
 			continue;
 		}
@@ -1843,7 +1843,7 @@ static void vehicle_load(long vehicle, unsigned long ai, char const *seat, char 
 		s->riding = (short)(vehicle + 1);
 		if (s->placed && s->encounter != NONE)
 		{
-			ai_scripting_erase((long)s->encounter);
+			ai_scripting_erase((int32_t)s->encounter);
 			s->placed = FALSE;
 		}
 		/* (placed when unloaded) */
@@ -1854,7 +1854,7 @@ static void vehicle_load(long vehicle, unsigned long ai, char const *seat, char 
 	{
 		h3sv.loads++;
 		h3s.progress++;
-		run_event("vehicle", "%s: %ld squads aboard the %s (%s)", who, n, vehicle_short_name(h3sv.vehicles[vehicle].palette), seat ? seat : "");
+		run_event("vehicle", "%s: %d squads aboard the %s (%s)", who, n, vehicle_short_name(h3sv.vehicles[vehicle].palette), seat ? seat : "");
 	}
 }
 
@@ -1873,16 +1873,16 @@ static boolean ground_under(real_point3d const *point, real_point3d *ground)
 	return TRUE;
 }
 
-static void vehicle_unload(long vehicle, char const *seat, char const *who)
+static void vehicle_unload(int32_t vehicle, char const *seat, char const *who)
 {
 	struct h3sv_vehicle *v;
 	real_point3d here, ground;
-	long squad, n = 0;
+	int32_t squad, n = 0;
 
 	if (vehicle == NONE || !(v = &h3sv.vehicles[vehicle])->live)
 	{
 		if (getenv("HALO_H3_SEAT_LOG"))
-			run_event("vehicle", "%s: an unload (%s) of no vehicle made here (%ld)", who, seat ? seat : "", vehicle);
+			run_event("vehicle", "%s: an unload (%s) of no vehicle made here (%d)", who, seat ? seat : "", vehicle);
 		return;
 	}
 	if (vehicle_there(v))
@@ -1912,17 +1912,17 @@ static void vehicle_unload(long vehicle, char const *seat, char const *who)
 		encounter_prepare(s->encounter);
 		if (!s->placed)
 		{
-			ai_scripting_place((long)s->encounter);
+			ai_scripting_place((int32_t)s->encounter);
 			s->placed = TRUE;
 			s->created = TRUE;
 			s->placed_clock = h3s.clock;
-			s->spawned = ai_scripting_living_count((long)s->encounter);
+			s->spawned = ai_scripting_living_count((int32_t)s->encounter);
 		}
 		/* (its actors on the ground under the dropship, in a ring) */
 		{
 			struct data_iterator iterator;
 			struct actor_datum *actor;
-			long k = 0;
+			int32_t k = 0;
 
 			data_iterator_new(&iterator, actor_data);
 			while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
@@ -1948,27 +1948,27 @@ static void vehicle_unload(long vehicle, char const *seat, char const *who)
 	{
 		h3sv.unloads++;
 		h3s.progress++;
-		run_event("vehicle", "%s: the %s unloads %ld squads (%s) at %.1f %.1f %.1f", who, vehicle_short_name(v->palette), n, seat ? seat : "",
+		run_event("vehicle", "%s: the %s unloads %d squads (%s) at %.1f %.1f %.1f", who, vehicle_short_name(v->palette), n, seat ? seat : "",
 			ground.x, ground.y, ground.z);
 	}
 	else if (getenv("HALO_H3_SEAT_LOG"))
 	{
-		long riding = 0;
+		int32_t riding = 0;
 
 		for (squad = 0; squad < h3s.squad_count; squad++)
 			riding += h3s.squads[squad].riding == vehicle + 1;
-		run_event("vehicle", "%s: the %s unloads none (%s): %ld squads aboard", who, vehicle_short_name(v->palette), seat ? seat : "", riding);
+		run_event("vehicle", "%s: the %s unloads none (%s): %d squads aboard", who, vehicle_short_name(v->palette), seat ? seat : "", riding);
 	}
 }
 
 /* one actor of a riding squad set down under its vehicle */
-static void vehicle_exit_one(long vehicle, long squad, char const *who)
+static void vehicle_exit_one(int32_t vehicle, int32_t squad, char const *who)
 {
 	struct h3s_squad *s = &h3s.squads[squad];
 	struct h3sv_vehicle *v = &h3sv.vehicles[vehicle];
 	struct scenario *scenario = global_scenario_get();
 	struct encounter_definition *definition;
-	long before[64], before_count = 0, places = 1, k;
+	int32_t before[64], before_count = 0, places = 1, k;
 	real_point3d here, ground;
 	struct data_iterator iterator;
 	struct actor_datum *actor;
@@ -1983,7 +1983,7 @@ static void vehicle_exit_one(long vehicle, long squad, char const *who)
 		if ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) == s->encounter)
 			before[before_count++] = iterator.datum_index;
 	encounter_prepare(s->encounter);
-	encounter_spawn_actor((long)s->encounter, 0);
+	encounter_spawn_actor((int32_t)s->encounter, 0);
 	s->placed = TRUE;
 	s->created = TRUE;
 	s->wanted = TRUE;
@@ -2016,12 +2016,12 @@ static void vehicle_exit_one(long vehicle, long squad, char const *who)
 		object_set_position(actor->meta.unit_index, &at, NULL, NULL);
 		h3sv.dropped++;
 		{
-			void h3_ai3_mark_unloaded(long actor_index);
+			void h3_ai3_mark_unloaded(int32_t actor_index);
 
 			h3_ai3_mark_unloaded(iterator.datum_index);
 		}
 	}
-	s->spawned = ai_scripting_living_count((long)s->encounter);
+	s->spawned = ai_scripting_living_count((int32_t)s->encounter);
 	if (s->exited >= places)
 	{
 		s->riding = 0;
@@ -2029,21 +2029,21 @@ static void vehicle_exit_one(long vehicle, long squad, char const *who)
 	}
 	if (s->objective != s->first_objective)
 		squad_migrate(squad, s->objective, "unloaded");
-	platform_log("h3 campaign: %s: one of %s out of the %s (%d of %ld) at tick %ld", who, s->name, vehicle_short_name(v->palette), (int)s->exited,
-		places, (long)game_time_get());
+	platform_log("h3 campaign: %s: one of %s out of the %s (%d of %d) at tick %d", who, s->name, vehicle_short_name(v->palette), (int)s->exited,
+		places, (int32_t)game_time_get());
 }
 
 /* (ai_vehicle_exit) the squads an AI value names that ride a vehicle: unloaded from it */
-static void vehicles_exit(unsigned long ai, char const *who)
+static void vehicles_exit(uint32_t ai, char const *who)
 {
-	long squad;
+	int32_t squad;
 
 	if (getenv("HALO_H3_AI2_LOG"))
-		platform_log("h3 campaign: %s: ai_vehicle_exit of ai value %08lx (kind %lu) at tick %ld", who, ai, ai >> 29, (long)game_time_get());
+		platform_log("h3 campaign: %s: ai_vehicle_exit of ai value %08x (kind %u) at tick %d", who, ai, ai >> 29, (int32_t)game_time_get());
 	for (squad = 0; squad < h3s.squad_count; squad++)
 	{
 		struct h3s_squad *s = &h3s.squads[squad];
-		long vehicle = s->riding - 1;
+		int32_t vehicle = s->riding - 1;
 		char seat[24];
 
 		if (!s->riding || !ai_value_names(ai, squad) || vehicle < 0 || vehicle >= h3sv.vehicle_count)
@@ -2060,10 +2060,10 @@ static void vehicles_exit(unsigned long ai, char const *who)
 		snprintf(seat, sizeof(seat), "%s", s->riding_seat[0] ? s->riding_seat : "");
 		{
 			short others[H3S_MAXIMUM_SQUADS / 8];
-			long k, n = 0;
+			int32_t k, n = 0;
 
 			/* (the vehicle's other riders kept aboard: their riding put aside a moment) */
-			for (k = 0; k < h3s.squad_count && n < (long)(sizeof(others) / sizeof(others[0])); k++)
+			for (k = 0; k < h3s.squad_count && n < (int32_t)(sizeof(others) / sizeof(others[0])); k++)
 			{
 				if (k != squad && h3s.squads[k].riding == s->riding)
 				{
@@ -2080,7 +2080,7 @@ static void vehicles_exit(unsigned long ai, char const *who)
 
 /* a thread's fly step: its dropship toward the point; TRUE when there (or
 when the thread has no dropship to fly: the step passes) */
-static boolean vehicle_fly(struct h3s_script *thread, long point, float tolerance, long tick)
+static boolean vehicle_fly(struct h3s_script *thread, int32_t point, float tolerance, int32_t tick)
 {
 	struct h3sv_vehicle *v;
 	float d[3], distance;
@@ -2124,7 +2124,7 @@ static boolean vehicle_fly(struct h3s_script *thread, long point, float toleranc
 /* a vehicle's place on its vignette's path at a frame: the
 path's root node in the anchor's frame, the object's origin under it by the
 model's root node's default place (the dropship's "hull" 1.4 up) */
-static void vehicle_path_place(struct h3sv_vehicle const *v, long frame, float *position, float *forward, float *up)
+static void vehicle_path_place(struct h3sv_vehicle const *v, int32_t frame, float *position, float *forward, float *up)
 {
 	struct h3sv_path const *path = &h3sv_paths.list[v->path_plus - 1];
 	struct h3sv_model const *model = dropship_model(v->palette);
@@ -2132,7 +2132,7 @@ static void vehicle_path_place(struct h3sv_vehicle const *v, long frame, float *
 	float anchor[4] = { 0.0f, 0.0f, (float)sin(v->anchor[3] * 0.5f), (float)cos(v->anchor[3] * 0.5f) };
 	float root[4], moved[3], rest_t[3] = { 0.0f, 0.0f, 0.0f }, rest_q[4] = { 0.0f, 0.0f, 0.0f, 1.0f }, object[4], back[3];
 	static float const x[3] = { 1.0f, 0.0f, 0.0f }, z[3] = { 0.0f, 0.0f, 1.0f };
-	long n;
+	int32_t n;
 
 	for (n = 0; model && n < model->node_count; n++)
 	{
@@ -2158,10 +2158,10 @@ static void vehicle_path_place(struct h3sv_vehicle const *v, long frame, float *
 }
 
 /* a vehicle's vignette's ticks left (unit_get_custom_animation_time): 0 none or a loop */
-static long vehicle_vignette_time(long vehicle)
+static int32_t vehicle_vignette_time(int32_t vehicle)
 {
 	struct h3sv_vehicle const *v;
-	long left;
+	int32_t left;
 
 	if (vehicle == NONE || vehicle < 0 || vehicle >= h3sv.vehicle_count)
 		return 0;
@@ -2184,14 +2184,14 @@ last frame; custom_animation_relative_loop (flag | H3SV_VIGNETTE_LOOP) plays
 its loop over and over (the Pelican's idle at the LZ) until another order
 moves it. HALO_H3_VIGNETTES=0: none (they stay where they are, as before);
 HALO_H3_VIGNETTE_PATHS=0: the line only */
-static void vehicle_vignette(unsigned long datum, long flag, struct h3s_script const *thread)
+static void vehicle_vignette(uint32_t datum, int32_t flag, struct h3s_script const *thread)
 {
-	long vehicle = vehicle_of_expression(datum, thread), path = NONE;
+	int32_t vehicle = vehicle_of_expression(datum, thread), path = NONE;
 	boolean loop = (flag & H3SV_VIGNETTE_LOOP) != 0;
 	struct h3sv_vehicle *v;
 	char const *name = "";
 
-	flag &= ~(long)H3SV_VIGNETTE_LOOP;
+	flag &= ~(int32_t)H3SV_VIGNETTE_LOOP;
 	if (vehicle == NONE || flag < 0 || flag >= h3s.flag_count)
 		return;
 	v = &h3sv.vehicles[vehicle];
@@ -2220,7 +2220,7 @@ static void vehicle_vignette(unsigned long datum, long flag, struct h3s_script c
 		v->fly_since = h3s.clock;
 		h3sv.vignettes++;
 		vehicle_path_place(v, 0, position, forward, up);
-		run_event("vehicle", "%s: the %s plays its vignette %s%s: its own path, %ld frames, from %.1f %.1f %.1f (anchor flag %ld at %.1f %.1f %.1f; it was at "
+		run_event("vehicle", "%s: the %s plays its vignette %s%s: its own path, %d frames, from %.1f %.1f %.1f (anchor flag %d at %.1f %.1f %.1f; it was at "
 			"%.1f %.1f %.1f)", thread->name, vehicle_short_name(v->palette), name, loop ? " (a loop)" : "", h3sv_paths.list[path].frames, position[0],
 			position[1], position[2], flag, v->anchor[0], v->anchor[1], v->anchor[2], v->position[0], v->position[1], v->position[2]);
 		return;
@@ -2251,7 +2251,7 @@ static void vehicle_vignette(unsigned long datum, long flag, struct h3s_script c
 	v->vignette = TRUE;
 	v->fly_since = h3s.clock;
 	h3sv.vignettes++;
-	run_event("vehicle", "%s: the %s plays its vignette: flown to flag %ld (%.1f %.1f %.1f) from %.1f %.1f %.1f", thread->name,
+	run_event("vehicle", "%s: the %s plays its vignette: flown to flag %d (%.1f %.1f %.1f) from %.1f %.1f %.1f", thread->name,
 		vehicle_short_name(v->palette), flag, v->target[0], v->target[1], v->target[2], v->position[0], v->position[1],
 		v->position[2]);
 }
@@ -2261,7 +2261,7 @@ at its last, it stays there (a loop starts over) */
 static void vehicle_path_step(struct h3sv_vehicle *v)
 {
 	struct h3sv_path const *path = &h3sv_paths.list[v->path_plus - 1];
-	long frame = h3s.clock - v->path_since;
+	int32_t frame = h3s.clock - v->path_since;
 	float position[3], forward[3], up[3];
 	real_point3d p;
 	real_vector3d f, u;
@@ -2278,7 +2278,7 @@ static void vehicle_path_step(struct h3sv_vehicle *v)
 	u.i = up[0], u.j = up[1], u.k = up[2];
 	object_set_position(v->object, &p, &f, &u);
 	if (getenv("HALO_H3_VIGNETTE_LOG") && frame % 30 == 0)
-		platform_log("h3 campaign: vignette %s frame %ld: %.2f %.2f %.2f facing %.1f up %.2f %.2f %.2f", path->animation, frame, position[0],
+		platform_log("h3 campaign: vignette %s frame %d: %.2f %.2f %.2f facing %.1f up %.2f %.2f %.2f", path->animation, frame, position[0],
 			position[1], position[2], (double)(v->facing * 57.29578f), up[0], up[1], up[2]);
 	if (!v->path_loop && frame >= path->frames - 1)
 	{
@@ -2301,7 +2301,7 @@ static void dropship_gun(struct h3sv_vehicle *v)
 		"h2\\weapons\\plasma_cannon bullet", "h2\\weapons\\plasma_rifle bullet", "h2\\weapons\\plasma_pistol bullet",
 		"weapons\\plasma rifle\\bolt", "vehicles\\banshee\\banshee bolt", "vehicles\\ghost\\ghost bolt", NULL
 	};
-	long player = local_player_get_player_index(0), unit, k;
+	int32_t player = local_player_get_player_index(0), unit, k;
 	struct object_datum *target;
 	real_point3d here, at, gun;
 	real_vector3d to;
@@ -2388,16 +2388,16 @@ static void dropship_gun(struct h3sv_vehicle *v)
 }
 
 /* an actor made braindead once (dropship_pilots_update) */
-static void dropship_actor_braindead(long actor)
+static void dropship_actor_braindead(int32_t actor)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3sv_braindead.count; k++)
 	{
 		if (h3sv_braindead.actors[k] == actor)
 			return;
 	}
-	if (h3sv_braindead.count < (long)(sizeof(h3sv_braindead.actors) / sizeof(h3sv_braindead.actors[0])))
+	if (h3sv_braindead.count < (int32_t)(sizeof(h3sv_braindead.actors) / sizeof(h3sv_braindead.actors[0])))
 		h3sv_braindead.actors[h3sv_braindead.count++] = actor;
 	actor_braindead(actor, TRUE);
 }
@@ -2440,7 +2440,7 @@ same way. A dropship gone erases its pilot. HALO_H3_DROPSHIP_PILOTS=0: none
 (h3_characters.c makes no dropship's characters either) */
 static void dropship_pilots_update(void)
 {
-	long i, squad;
+	int32_t i, squad;
 
 	if (getenv("HALO_H3_DROPSHIP_PILOTS") && !atoi(getenv("HALO_H3_DROPSHIP_PILOTS")))
 		return;
@@ -2452,7 +2452,7 @@ static void dropship_pilots_update(void)
 		struct data_iterator iterator;
 		struct actor_datum *actor;
 		float best = 1e9f, start[3];
-		long chosen = NONE, k;
+		int32_t chosen = NONE, k;
 
 		if (v->piloted && (!actor_try_and_get(v->pilot_actor) || !object_try_and_get(v->pilot_unit) ||
 			TEST_FLAG(object_get(v->pilot_unit)->object.damage_flags, _object_dead_bit)))
@@ -2481,7 +2481,7 @@ static void dropship_pilots_update(void)
 		{
 			real_point3d p;
 			float dx, dy, dz;
-			long n;
+			int32_t n;
 			boolean taken = FALSE;
 
 			if ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) != s->encounter || actor->meta.unit_index == NONE ||
@@ -2524,7 +2524,7 @@ static void dropship_pilots_update(void)
 		struct h3s_squad const *s = &h3s.squads[squad];
 		struct data_iterator iterator;
 		struct actor_datum *actor;
-		long first = NONE;
+		int32_t first = NONE;
 
 		if (!s->vehicles || !s->placed || s->encounter == NONE)
 			continue;
@@ -2542,7 +2542,7 @@ static void dropship_pilots_update(void)
 			struct object_datum *unit;
 			real_point3d at;
 			float seat[3] = { 3.0f, 0.0f, 1.0f };
-			long n;
+			int32_t n;
 
 			if ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) != s->encounter || actor->meta.unit_index == NONE ||
 				!(unit = object_try_and_get(actor->meta.unit_index)) || TEST_FLAG(unit->object.damage_flags, _object_dead_bit) ||
@@ -2574,7 +2574,7 @@ static void dropship_pilots_update(void)
 
 static void vehicles_update(void)
 {
-	long i;
+	int32_t i;
 
 	if (!h3sv.on)
 		return;
@@ -2624,7 +2624,7 @@ static void vehicles_update(void)
 				if (length > 2 && !_stricmp(label + length - 2, "_d"))
 					driver = label;
 			}
-			long seated;
+			int32_t seated;
 
 			vehicle_seat_within = 5.0f;
 			seated = vehicle_seat_squad(i, &h3s.squads[v->squad], driver);
@@ -2724,11 +2724,11 @@ landing. vehicle_test_seat answers yes for that Pelican only, unit_in_vehicle ye
 stays within the entry radius + 1.5 of that marker and the Pelican stays that slow, and no longer after a revert. He is not
 carried (a stand-in: no seat animation). HALO_H3_PELICAN_BOARD=0: not; HALO_H3_PELICAN_BOARD_ANY=1: the earlier
 reach (7 across, 2 over to 8 under, in flight too) */
-static long dropship_aboard = NONE;
+static int32_t dropship_aboard = NONE;
 static void const *dropship_aboard_scenario;
 static float dropship_aboard_at[3], dropship_aboard_reach;
 
-static boolean dropship_aboard_is(long vehicle)
+static boolean dropship_aboard_is(int32_t vehicle)
 {
 	return dropship_aboard != NONE && dropship_aboard_scenario == global_scenario_get() && (vehicle == NONE || vehicle == dropship_aboard);
 }
@@ -2752,7 +2752,7 @@ static boolean dropship_at_rest(struct h3sv_vehicle const *v)
 static boolean dropship_entry_nearest(struct h3sv_vehicle const *v, real_point3d const *here, real_point3d *at, float *reach, char const **label)
 {
 	struct h3sv_model const *m = dropship_model(v->palette);
-	long e;
+	int32_t e;
 	float best = -1.0f;
 
 	if (!m || !vehicle_there(v))
@@ -2798,14 +2798,14 @@ static boolean dropship_entry_reached(real_point3d const *feet, real_point3d con
 
 static void dropship_board_update(void)
 {
-	static long held, held_since = NONE, last_action;
+	static int32_t held, held_since = NONE, last_action;
 	static int on = -1, any = -1;
-	long player = local_player_get_player_index(0);
-	long unit = player != NONE ? player_get(player)->unit_index : NONE;
+	int32_t player = local_player_get_player_index(0);
+	int32_t unit = player != NONE ? player_get(player)->unit_index : NONE;
 	struct object_datum *object = unit != NONE ? object_try_and_get(unit) : NULL;
 	boolean action;
 	real_point3d here;
-	long i;
+	int32_t i;
 
 	if (on < 0)
 	{
@@ -2902,7 +2902,7 @@ static void dropship_board_update(void)
 
 /* a giant's engine destroyed: its squad's actors (its pilot, character 15 on 040) killed - the giant dies, as
 Halo 3's Scarab does when its core goes; the giant itself stays where it stands (giant_dead: no longer counted) */
-static long giant_kind(struct h3sv_vehicle const *v);
+static int32_t giant_kind(struct h3sv_vehicle const *v);
 
 /* (a test's: HALO_H3_GIANT_SHOTS=1 - a screenshot (main.c's) at a giant's kneel and at its death explosion) */
 static void giant_test_shot(char const *what)
@@ -2910,7 +2910,7 @@ static void giant_test_shot(char const *what)
 	extern char halo_screenshot_name[64];
 
 	if (getenv("HALO_H3_GIANT_SHOTS") && atoi(getenv("HALO_H3_GIANT_SHOTS")) && !halo_screenshot_name[0])
-		snprintf(halo_screenshot_name, sizeof(halo_screenshot_name), "giant-%s-%ld", what, h3s.clock);
+		snprintf(halo_screenshot_name, sizeof(halo_screenshot_name), "giant-%s-%d", what, h3s.clock);
 }
 
 /* (a test's: HALO_H3_GIANT_CAM="DIST:HEIGHT:ANGLE" - the camera (the scripted one: no HUD, no first-person
@@ -2920,11 +2920,11 @@ first sees it standing, "kneel" when down (giant_test_shot), "rear" from behind 
 dies, "explosion". The rear shot and the 4 s before it are taken from behind, 30 across) */
 static void giant_camera_update(void)
 {
-	static long first = -1, rear_at = -1, core_at = -1, walk_shots = 0;
+	static int32_t first = -1, rear_at = -1, core_at = -1, walk_shots = 0;
 	char const *setting = getenv("HALO_H3_GIANT_CAM");
 	float dist = 45.0f, height = 12.0f, angle = 60.0f, a, d, h, yaw, pitch;
 	struct h3sv_vehicle const *v = NULL;
-	long i;
+	int32_t i;
 	real_point3d at;
 	real_vector3d forward, up;
 	void director_script_camera(boolean scripted);
@@ -2959,10 +2959,10 @@ static void giant_camera_update(void)
 	/* (a clear view: of a few angles round it, the first whose line to its middle meets no structure or other object -
 	chosen again every 3 s) */
 	{
-		static long chosen_at = -1000;
+		static int32_t chosen_at = -1000;
 		static float chosen = 0.0f;
 		static float const offsets[] = { 0.0f, 45.0f, -45.0f, 90.0f, -90.0f, 135.0f, -135.0f, 180.0f };
-		long o;
+		int32_t o;
 
 		static float chosen_for = -1000.0f;
 
@@ -2971,7 +2971,7 @@ static void giant_camera_update(void)
 			chosen_at = h3s.clock;
 			chosen_for = a;
 			chosen = 0.0f;
-			for (o = 0; o < (long)(sizeof(offsets) / sizeof(offsets[0])); o++)
+			for (o = 0; o < (int32_t)(sizeof(offsets) / sizeof(offsets[0])); o++)
 			{
 				float b = (float)v->facing + (a + offsets[o]) * 0.01745329f;
 				real_point3d from, mid;
@@ -3036,7 +3036,7 @@ static void giant_crew_killed(struct h3sv_vehicle const *v)
 	q = &h3s.squads[v->squad];
 	if (q->placed && q->encounter != NONE)
 	{
-		ai_scripting_kill((long)q->encounter);
+		ai_scripting_kill((int32_t)q->encounter);
 		run_event("vehicle", "the giant's squad %s killed with its engine", q->name);
 	}
 }
@@ -3062,12 +3062,12 @@ static void giant_destroy(struct h3sv_vehicle *v, char const *how)
 	{
 		struct data_iterator iterator;
 		struct actor_datum *actor;
-		long kept = 0, killed = 0;
+		int32_t kept = 0, killed = 0;
 
 		data_iterator_new(&iterator, actor_data);
 		while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			long unit = actor->meta.unit_index;
+			int32_t unit = actor->meta.unit_index;
 
 			if ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) != h3s.squads[v->squad].encounter || unit == NONE ||
 				!object_try_and_get(unit) || TEST_FLAG(object_get(unit)->object.damage_flags, _object_dead_bit))
@@ -3080,7 +3080,7 @@ static void giant_destroy(struct h3sv_vehicle *v, char const *how)
 			break;
 		}
 		if (killed)
-			run_event("vehicle", "the giant %s's core destroyed: %ld of its crew killed with it, %ld left for the explosion",
+			run_event("vehicle", "the giant %s's core destroyed: %d of its crew killed with it, %d left for the explosion",
 				h3s.squads[v->squad].name, killed, kept - killed);
 	}
 }
@@ -3088,7 +3088,7 @@ static void giant_destroy(struct h3sv_vehicle *v, char const *how)
 /* a live giant whose engine is not destroyed: any */
 static boolean giants_standing(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < h3sv.vehicle_count; i++)
 		if (h3sv.vehicles[i].live && h3sv.vehicles[i].palette >= H3SV_GIANT_FIRST && !h3sv.vehicles[i].gs.destroyed)
@@ -3099,9 +3099,9 @@ static boolean giants_standing(void)
 /* the giant an Object Names index is: the giant made for that body (its squad location's giant body index);
 else, when the level has one giant location only, a name with "scarab" or "giant" in it is that giant (040: scarab_giant).
 -1 - NONE - none: not known */
-static long giant_of_name(long name)
+static int32_t giant_of_name(int32_t name)
 {
-	long i, locations = 0, only = NONE;
+	int32_t i, locations = 0, only = NONE;
 
 	if (name < 0 || name >= h3s.object_count)
 		return NONE;
@@ -3130,7 +3130,7 @@ static boolean giant_player_on(struct h3sv_vehicle const *v, real_point3d const 
 	struct collision_result hit;
 	real_point3d from = *here;
 	real_vector3d down = { 0.0f, 0.0f, -3.0f };
-	long k;
+	int32_t k;
 
 	if (!vehicle_there(v))
 		return FALSE;
@@ -3162,7 +3162,7 @@ static boolean giant_player_on(struct h3sv_vehicle const *v, real_point3d const 
 }
 
 /* a giant's target place t in the world now (FALSE: none) */
-static boolean giant_target_point(struct h3sv_vehicle const *v, long g, long t, real_point3d *point)
+static boolean giant_target_point(struct h3sv_vehicle const *v, int32_t g, int32_t t, real_point3d *point)
 {
 	if (!vehicle_there(v) || g == NONE || t < 0 || t >= h3sv.giants[g].target_count)
 		return FALSE;
@@ -3171,18 +3171,18 @@ static boolean giant_target_point(struct h3sv_vehicle const *v, long g, long t, 
 	return TRUE;
 }
 
-static long giant_target_of(struct h3sv_vehicle const *v, short kind, short only, real_point3d const *from, real_point3d *point);
+static int32_t giant_target_of(struct h3sv_vehicle const *v, short kind, short only, real_point3d const *from, real_point3d *point);
 
 /* the nearest target of a part kind of a giant to a point - its place now -, NONE none (a broken leg's skipped) */
-static long giant_target_of_kind(struct h3sv_vehicle const *v, short kind, real_point3d const *from, real_point3d *point)
+static int32_t giant_target_of_kind(struct h3sv_vehicle const *v, short kind, real_point3d const *from, real_point3d *point)
 {
 	return giant_target_of(v, kind, NONE, from, point);
 }
 
 /* the same, of one section only when section is not NONE */
-static long giant_target_of(struct h3sv_vehicle const *v, short kind, short only, real_point3d const *from, real_point3d *point)
+static int32_t giant_target_of(struct h3sv_vehicle const *v, short kind, short only, real_point3d const *from, real_point3d *point)
 {
-	long g = giant_kind(v), t, best = NONE;
+	int32_t g = giant_kind(v), t, best = NONE;
 	float best_d = 1.0e9f;
 
 	for (t = 0; g != NONE && t < h3sv.giants[g].target_count; t++)
@@ -3204,9 +3204,9 @@ static long giant_target_of(struct h3sv_vehicle const *v, short kind, short only
 /* a giant's node's frame in the world now: the object's place and turn times the node's frame at rest in the
 model (FALSE: no such node). Attached volumes on a giant use it: the stand-in's own node matrices lack the hull's turn, and
 040's vol_scarab_top came out under the ground (on 040: z -11.7, the Scarab's middle at -9.5, its deck 8 over it) */
-static boolean giant_node_frame(long object, char const *node, real_matrix4x3 *frame)
+static boolean giant_node_frame(int32_t object, char const *node, real_matrix4x3 *frame)
 {
-	long i, g, n;
+	int32_t i, g, n;
 	struct h3sv_vehicle const *v = NULL;
 	struct object_datum *o;
 	real_vector3d left, const *f, *u;
@@ -3253,9 +3253,9 @@ static boolean giant_node_frame(long object, char const *node, real_matrix4x3 *f
 }
 
 /* a giant kind's entry in h3sv.giants, NONE */
-static long giant_kind(struct h3sv_vehicle const *v)
+static int32_t giant_kind(struct h3sv_vehicle const *v)
 {
-	long g;
+	int32_t g;
 
 	for (g = 0; g < h3sv.giant_count; g++)
 		if (h3sv.giants[g].character == v->palette - H3SV_GIANT_FIRST)
@@ -3272,9 +3272,9 @@ box (12 across, 8 up or down of its middle raised 4, 1 a round, 8 an explosive, 
 /* a blast's reach: full damage within the target's sphere + 1.5 (the round's reach), then
 falling off linearly to nothing over the blast term (the danger radius, 1 .. 1.5) - inferred: measurements showed that blasts
 4 up / 4 across under the thighs did nothing (no falloff measured). *scale: the share of the damage, 1 a round */
-static long giant_shot_target(struct h3sv_vehicle const *v, float const *end, float blast, float *scale)
+static int32_t giant_shot_target(struct h3sv_vehicle const *v, float const *end, float blast, float *scale)
 {
-	long g = giant_kind(v), t, best = NONE;
+	int32_t g = giant_kind(v), t, best = NONE;
 	float best_d = 1.0e9f;
 
 	if (blast > 1.5f)
@@ -3317,9 +3317,9 @@ nodes' rest places) may stand up to 1.5 in front of a part's surface - the reach
 the hull within the shield's sphere + 1.5 goes on through the opening, the core (engine) counted where the line passes its
 sphere within 6 more units (STAND-IN depth: the opened rear's collision is not made here, its BSP stays shut). The engine
 is not a target while the shield is whole. *scale 1. HALO_H3_GIANT_RAY=0: the end-point rule only, the earlier rule */
-static long giant_ray_target(struct h3sv_vehicle const *v, real_point3d const *from, real_vector3d const *along, float hull)
+static int32_t giant_ray_target(struct h3sv_vehicle const *v, real_point3d const *from, real_vector3d const *along, float hull)
 {
-	long g = giant_kind(v), t, best = NONE, shield = NONE;
+	int32_t g = giant_kind(v), t, best = NONE, shield = NONE;
 	float best_at = 1.0e9f, opened = -1.0f;
 	static int off = -1;
 
@@ -3380,11 +3380,11 @@ static long giant_ray_target(struct h3sv_vehicle const *v, real_point3d const *f
 /* a projectile kind's damage on a giant's part: its impact damage effect's upper bound, or its detonation's for an
 explosive (Halo's damage effect 'jpt!'), else 7.5 a round / 25 an explosive (a STAND-IN: blasts were measured, not points
 per blast) */
-static float giant_shot_damage(long definition_index, boolean explosive)
+static float giant_shot_damage(int32_t definition_index, boolean explosive)
 {
 	struct projectile_definition const *definition = (struct projectile_definition const *)tag_get('proj', definition_index);
 	float damage = 0.0f;
-	long effect = explosive ? definition->projectile.attached_detonation_damage.index : definition->projectile.impact_damage.index;
+	int32_t effect = explosive ? definition->projectile.attached_detonation_damage.index : definition->projectile.impact_damage.index;
 
 	if (effect == NONE && explosive)
 		effect = definition->projectile.impact_damage.index;
@@ -3397,9 +3397,9 @@ static float giant_shot_damage(long definition_index, boolean explosive)
 
 /* a shot's damage on a giant's target t: its part takes it; a leg at its points buckles the giant,
 the rear shield opens the core, the engine kills it; the others look only */
-static void giant_hit(struct h3sv_vehicle *v, long g, long t, float damage, boolean explosive)
+static void giant_hit(struct h3sv_vehicle *v, int32_t g, int32_t t, float damage, boolean explosive)
 {
-	long section;
+	int32_t section;
 
 	section = h3sv.giants[g].target_section[t];
 	if (v->gs.part_broken_at[section] || (h3sv.giants[g].section_kind[section] != H3SV_PART_LEG && v->gs.part_damage[section] >=
@@ -3407,7 +3407,7 @@ static void giant_hit(struct h3sv_vehicle *v, long g, long t, float damage, bool
 		return;
 	v->gs.part_damage[section] += damage;
 	v->gs.damage_total += damage;
-	if (explosive || (long)(v->gs.part_damage[section] / 50.0f) != (long)((v->gs.part_damage[section] - damage) / 50.0f))
+	if (explosive || (int32_t)(v->gs.part_damage[section] / 50.0f) != (int32_t)((v->gs.part_damage[section] - damage) / 50.0f))
 		run_event("giant", "%s's %s hit (%s): %.0f of %.0f", h3s.squads[v->squad].name, h3sv.giants[g].section_name[section],
 			h3sv.giants[g].target_marker[t], (double)v->gs.part_damage[section], (double)h3sv.giants[g].section_points[section]);
 	if (v->gs.part_damage[section] < h3sv.giants[g].section_points[section])
@@ -3420,7 +3420,7 @@ static void giant_hit(struct h3sv_vehicle *v, long g, long t, float damage, bool
 		/* (walking, the current walk cycle plays to its end first (60 frames, a frame an update here), then
 		the kneel. HALO_H3_GIANT_FINISH_CYCLE=0: at once, the earlier rule) */
 		if (v->gs.buckle_phase == 0 && v->flying && !(getenv("HALO_H3_GIANT_FINISH_CYCLE") && !atoi(getenv("HALO_H3_GIANT_FINISH_CYCLE"))))
-			v->gs.buckle_phase = 5, v->gs.buckle_since = h3s.clock + (long)(60.0f - v->gs.walk_frame);
+			v->gs.buckle_phase = 5, v->gs.buckle_since = h3s.clock + (int32_t)(60.0f - v->gs.walk_frame);
 		else
 			v->flying = FALSE;
 		if (v->gs.buckle_phase == 0)
@@ -3430,7 +3430,7 @@ static void giant_hit(struct h3sv_vehicle *v, long g, long t, float damage, bool
 			/* (rising: lowered again from the amount it has - the lowering curve's u for it) */
 			float u = 1.0f - sqrtf(1.0f - (v->gs.buckle < 1.0f ? v->gs.buckle : 1.0f));
 
-			v->gs.buckle_phase = 1, v->gs.buckle_since = h3s.clock - (long)(u * 227.0f);
+			v->gs.buckle_phase = 1, v->gs.buckle_since = h3s.clock - (int32_t)(u * 227.0f);
 		}
 		else if (v->gs.buckle_phase == 2)
 			v->gs.buckle_since = h3s.clock;
@@ -3455,7 +3455,7 @@ static struct
 	struct h3sv_giant_state state[H3SV_MAXIMUM_VEHICLES];
 	/* (whose state each is - its squad and kind -, so a revert gives it back to that giant,
 	not to whatever giant now holds the slot) */
-	long squad[H3SV_MAXIMUM_VEHICLES];
+	int32_t squad[H3SV_MAXIMUM_VEHICLES];
 	short palette[H3SV_MAXIMUM_VEHICLES];
 	boolean used[H3SV_MAXIMUM_VEHICLES];   /* (handed out in this revert) */
 	boolean kept;
@@ -3463,10 +3463,10 @@ static struct
 
 /* the saved state of the giant in slot i: the slot's own if it was saved for the same squad and kind, else
 the saved one of that squad and kind in another slot; NULL none (a giant made after the save: whole) */
-static struct h3sv_giant_state const *giants_saved_for(long i)
+static struct h3sv_giant_state const *giants_saved_for(int32_t i)
 {
 	struct h3sv_vehicle const *v = &h3sv.vehicles[i];
-	long k;
+	int32_t k;
 
 	if (getenv("HALO_H3_GIANT_SAVED_BY_SLOT") && atoi(getenv("HALO_H3_GIANT_SAVED_BY_SLOT")))
 		return &h3sv_giants_saved.state[i];
@@ -3484,7 +3484,7 @@ static void dropship_aboard_end(char const *why);
 
 static void giants_checkpoint(boolean restore)
 {
-	long i;
+	int32_t i;
 
 	if (getenv("HALO_H3_GIANT_CHECKPOINT") && !atoi(getenv("HALO_H3_GIANT_CHECKPOINT")))
 		return;
@@ -3562,7 +3562,7 @@ is placed, as before */
 static void giant_walk(struct h3sv_vehicle *v, real_point3d const *here)
 {
 	struct h3s_squad const *q;
-	long first, count, i, best = NONE, live = 0;
+	int32_t first, count, i, best = NONE, live = 0;
 	float best_score = -1.0f;
 
 	if (v->flying || v->path_plus || v->gs.destroyed || v->gs.buckle_phase || v->squad == NONE || v->squad >= h3s.squad_count ||
@@ -3597,7 +3597,7 @@ static void giant_walk(struct h3sv_vehicle *v, real_point3d const *here)
 		float dx = p[0] - v->position[0], dy = p[1] - v->position[1], d = sqrtf(dx * dx + dy * dy), score;
 		struct location where;
 		real_point3d point;
-		unsigned long hash = (unsigned long)(i * 2654435761UL) ^ (unsigned long)(v->walks * 40503UL);
+		uint32_t hash = (uint32_t)(i * 2654435761UL) ^ (uint32_t)(v->walks * 40503UL);
 
 		if (d < 25.0f || d > 140.0f)
 			continue;
@@ -3621,14 +3621,14 @@ static void giant_walk(struct h3sv_vehicle *v, real_point3d const *here)
 	v->vignette = TRUE;             /* (the flight ends there) */
 	v->fly_since = h3s.clock;
 	v->walks++;
-	run_event("giant", "%s walks to %.1f %.1f %.1f (%ld places of its objective %s here)", q->name, v->target[0], v->target[1], v->target[2],
+	run_event("giant", "%s walks to %.1f %.1f %.1f (%d places of its objective %s here)", q->name, v->target[0], v->target[1], v->target[2],
 		live, h3s.objective_names[q->objective]);
 }
 
 static void giants_update(void)
 {
 	real_point3d here;
-	long i, k, player = local_player_get_player_index(0);
+	int32_t i, k, player = local_player_get_player_index(0);
 	boolean near = FALSE;
 	float wanted = getenv("HALO_H3_GIANT_ENGINE") ? (float)atof(getenv("HALO_H3_GIANT_ENGINE")) : 40.0f;
 
@@ -3654,7 +3654,7 @@ static void giants_update(void)
 	the game reverted once to its last checkpoint (main_revert_map, as a death does), so the log shows the giant's saved
 	state put back) */
 	{
-		static long exploded_at = NONE;
+		static int32_t exploded_at = NONE;
 		static boolean done;
 
 		if (getenv("HALO_H3_TEST_GIANT_REVERT") && atoi(getenv("HALO_H3_TEST_GIANT_REVERT")) && !done)
@@ -3677,10 +3677,10 @@ static void giants_update(void)
 	for (i = 0; i < h3sv.vehicle_count; i++)
 	{
 		struct h3sv_vehicle *v = &h3sv.vehicles[i];
-		long g = giant_kind(v), age = h3s.clock - v->gs.buckle_since, n;
+		int32_t g = giant_kind(v), age = h3s.clock - v->gs.buckle_since, n;
 		float was = v->gs.buckle;
-		static long const pause[4] = { 90 * 30, 60 * 30, 30 * 30, 15 * 30 };
-		long difficulty = game_difficulty_level_get();
+		static int32_t const pause[4] = { 90 * 30, 60 * 30, 30 * 30, 15 * 30 };
+		int32_t difficulty = game_difficulty_level_get();
 
 		if (!v->live || v->palette < H3SV_GIANT_FIRST || g == NONE)
 			continue;
@@ -3711,7 +3711,7 @@ static void giants_update(void)
 			if (age >= 227)
 			{
 				v->gs.buckle_phase = 2, v->gs.buckle_since = h3s.clock;
-				run_event("giant", "%s is down (buckled; %ld s at this difficulty)", h3s.squads[v->squad].name, pause[difficulty] / 30);
+				run_event("giant", "%s is down (buckled; %d s at this difficulty)", h3s.squads[v->squad].name, pause[difficulty] / 30);
 				giant_test_shot("kneel");
 			}
 			break;
@@ -3771,8 +3771,8 @@ static void giants_update(void)
 	{
 		struct object_iterator iterator;
 		struct object_datum *object;
-		long count = 0;
-		long seen[64], kinds[64];
+		int32_t count = 0;
+		int32_t seen[64], kinds[64];
 		float positions[64][3];
 		boolean explosive[64];
 		float blasts[64];
@@ -3805,7 +3805,7 @@ static void giants_update(void)
 		/* (those of last tick gone now: where they ended) */
 		for (k = 0; k < h3sv.shot_count; k++)
 		{
-			long n;
+			int32_t n;
 			boolean alive = FALSE;
 
 			for (n = 0; n < count && !alive; n++)
@@ -3815,7 +3815,7 @@ static void giants_update(void)
 			for (i = 0; i < h3sv.vehicle_count; i++)
 			{
 				struct h3sv_vehicle *v = &h3sv.vehicles[i];
-				long g = giant_kind(v), t;
+				int32_t g = giant_kind(v), t;
 				float scale;
 
 				if (!v->live || v->palette < H3SV_GIANT_FIRST || v->gs.destroyed || g == NONE)
@@ -3859,15 +3859,15 @@ static void giants_update(void)
 	{
 	struct data_iterator player_iterator;
 	struct player_datum *shooter;
-	static long last_weapons[16] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
+	static int32_t last_weapons[16] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
 	static short last_rounds_of[16] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
 	/* (the history begins again on a new map or a revert - a revert to a fuller magazine counted the
 	difference as rounds fired) */
 	{
-		extern unsigned long halo_map_generation;
-		static unsigned long seen_generation = ~0UL, seen_reverts = ~0UL;
-		unsigned long reverts = (unsigned long)game_state_port_revert_count();
+		extern uint32_t halo_map_generation;
+		static uint32_t seen_generation = ~0UL, seen_reverts = ~0UL;
+		uint32_t reverts = (uint32_t)game_state_port_revert_count();
 		int z;
 
 		if (seen_generation != halo_map_generation || seen_reverts != reverts)
@@ -3880,8 +3880,8 @@ static void giants_update(void)
 	data_iterator_new(&player_iterator, player_data);
 	while ((shooter = (struct player_datum *)data_iterator_next(&player_iterator)) != NULL)
 	{
-		long slot_of = player_iterator.absolute_index;
-		long last_weapon, unit;
+		int32_t slot_of = player_iterator.absolute_index;
+		int32_t last_weapon, unit;
 		short last_rounds;
 
 		if (slot_of < 0 || slot_of >= 16 || (getenv("HALO_H3_GIANT_PLAYER0") && atoi(getenv("HALO_H3_GIANT_PLAYER0")) && player_iterator.datum_index != player))
@@ -3891,7 +3891,7 @@ static void giants_update(void)
 		{
 		struct unit_datum *u = unit != NONE ? (struct unit_datum *)object_try_and_get(unit) : NULL;
 		short slot = u ? u->unit.current_weapon_index : NONE;
-		long weapon = u && slot >= 0 && slot < MAXIMUM_WEAPONS_PER_UNIT ? u->unit.weapon_object_indices[slot] : NONE;
+		int32_t weapon = u && slot >= 0 && slot < MAXIMUM_WEAPONS_PER_UNIT ? u->unit.weapon_object_indices[slot] : NONE;
 		struct weapon_datum *w = weapon != NONE ? weapon_try_and_get(weapon) : NULL;
 		short rounds = w ? w->weapon.magazines[0].rounds_loaded : -1;
 
@@ -3900,12 +3900,12 @@ static void giants_update(void)
 			struct weapon_definition const *definition = weapon_definition_get(object_get(weapon)->definition_index);
 			struct weapon_trigger_definition const *trigger = definition->weapon.triggers.count > 0 ?
 				TAG_BLOCK_GET_ELEMENT(&definition->weapon.triggers, 0, struct weapon_trigger_definition) : NULL;
-			long projectile = trigger ? trigger->projectile.index : NONE;
+			int32_t projectile = trigger ? trigger->projectile.index : NONE;
 			struct projectile_definition const *pd = projectile != NONE ? (struct projectile_definition const *)tag_get('proj', projectile) : NULL;
 
 			/* (not when a projectile of that kind of his is in flight this update - a needler's, a spiker's
 			rounds are seen in the list above and counted where they end) */
-			long seen_kind;
+			int32_t seen_kind;
 			boolean in_flight = FALSE;
 
 			for (seen_kind = 0; seen_kind < h3sv.shot_count && !in_flight; seen_kind++)
@@ -3915,7 +3915,7 @@ static void giants_update(void)
 				real_point3d eye;
 				real_vector3d along;
 				struct collision_result hit;
-				long n = (long)(last_rounds - rounds) * (trigger->projectiles_per_shot > 1 ? trigger->projectiles_per_shot : 1);
+				int32_t n = (int32_t)(last_rounds - rounds) * (trigger->projectiles_per_shot > 1 ? trigger->projectiles_per_shot : 1);
 
 				boolean met;
 				real_vector3d unit_along = u->unit.aiming_vector;
@@ -3933,14 +3933,14 @@ static void giants_update(void)
 					for (i = 0; i < h3sv.vehicle_count; i++)
 					{
 						struct h3sv_vehicle *v = &h3sv.vehicles[i];
-						long g = giant_kind(v), t;
+						int32_t g = giant_kind(v), t;
 
 						if (!v->live || v->palette < H3SV_GIANT_FIRST || v->gs.destroyed || g == NONE ||
 							(getenv("HALO_H3_GIANT_PARTS") && !atoi(getenv("HALO_H3_GIANT_PARTS"))) ||
 							(t = giant_ray_target(v, &eye, &unit_along, hull)) == NONE)
 							continue;
 						if (getenv("HALO_H3_GIANT_TRACE_LOG"))
-							run_event("giant", "a traced round's line meets target %ld before or at the hull (%.1f on)", t, hull);
+							run_event("giant", "a traced round's line meets target %d before or at the hull (%.1f on)", t, hull);
 						giant_hit(v, g, t, (float)n * giant_shot_damage(projectile, FALSE), FALSE);
 						met = FALSE;
 						break;
@@ -3954,7 +3954,7 @@ static void giants_update(void)
 					for (i = 0; i < h3sv.vehicle_count; i++)
 					{
 						struct h3sv_vehicle *v = &h3sv.vehicles[i];
-						long g = giant_kind(v), t;
+						int32_t g = giant_kind(v), t;
 
 						if (!v->live || v->palette < H3SV_GIANT_FIRST || v->gs.destroyed || g == NONE ||
 							(getenv("HALO_H3_GIANT_PARTS") && !atoi(getenv("HALO_H3_GIANT_PARTS"))))
@@ -4003,7 +4003,7 @@ face the nearest dropship made, within 400 units: the shots see it fly) */
 static void vehicles_look_test(void)
 {
 	static int on = -1;
-	long i, best = NONE;
+	int32_t i, best = NONE;
 	float best_distance = 400.0f * 400.0f;
 	real_point3d here;
 	char command[96];
@@ -4036,10 +4036,10 @@ static void vehicles_look_test(void)
 }
 
 /* (object_create / object_destroy of a named object that is a vehicle) */
-static void vehicle_named(long name, boolean create, char const *who)
+static void vehicle_named(int32_t name, boolean create, char const *who)
 {
 	struct h3s_object const *o;
-	long i;
+	int32_t i;
 
 	if (!h3sv.on || name < 0 || name >= h3s.object_count || (o = &h3s.objects[name])->type != 1 || !o->has_position ||
 		o->palette < 0 || o->palette >= h3sv.palette_count)
@@ -4060,9 +4060,9 @@ static void vehicle_named(long name, boolean create, char const *who)
 }
 
 /* (the harness) the nearest vehicle made here the player can drive: its object, NONE */
-static long vehicle_nearest_drivable(real_point3d const *here, float within)
+static int32_t vehicle_nearest_drivable(real_point3d const *here, float within)
 {
-	long i, best = NONE;
+	int32_t i, best = NONE;
 	float best_distance = within * within;
 
 	for (i = 0; i < h3sv.vehicle_count; i++)
@@ -4082,7 +4082,7 @@ static long vehicle_nearest_drivable(real_point3d const *here, float within)
 }
 
 /* (the harness) the player into a vehicle's driver's seat (else its first) */
-static boolean player_enter_vehicle(long unit, long vehicle)
+static boolean player_enter_vehicle(int32_t unit, int32_t vehicle)
 {
 	struct unit_datum *u = unit_get(vehicle);
 	struct unit_definition *definition = unit_definition_get(u->definition_index);

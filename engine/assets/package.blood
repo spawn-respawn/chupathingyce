@@ -1,0 +1,26 @@
+Package {
+    name: "chupa_assets_blood"
+    version: "0.1.0"
+    entry: "chupa.assets"
+    ffi: Ffi { symbols: [
+        "chupa_host_assets_media_read",
+        "chupa_blood_assets_ktx2",
+        "chupa_blood_assets_wave",
+        "chupa_host_assets_read_at_raw",
+        "chupa_host_assets_decode_raw",
+        "chupa_blood_assets_read",
+        "chupa_blood_assets_cache_init",
+        "chupa_blood_assets_cache_acquire",
+        "chupa_blood_assets_cache_release",
+        "chupa_host_media_asset_read",
+        "chupa_blood_media_bitmap_find",
+        "chupa_blood_media_bitmap_read",
+        "chupa_blood_media_sample_find",
+        "chupa_blood_media_sample_read",
+        "chupa_blood_media_bitmap_close",
+        "chupa_blood_media_sample_close",
+        "chupa_blood_media_bitmap_catalog_ktx2",
+        "chupa_blood_media_sample_catalog_wave",
+        "chupa_blood_media_texture_ktx2",
+    ] }
+}

@@ -4,7 +4,7 @@ OPENSAUCE_TRANSFORM_TAGS.H
 OpenSauce's actor variant transform tags (actor_variant_transform_collection,
 actor_variant_transform_in and actor_variant_transform_out: avtc, avti,
 avto), as the tag validator checks them (port/linux/game/tag_schema_opensauce.c)
-and the transforms read them (port/linux/game/opensauce_transforms.c). Their
+and the transforms read them (games/halo/compatibility/opensauce_transforms.c). Their
 layouts, sizes and block maxima are OpenSauce's (Kornner Studios,
 GPL-3.0-or-later): its unit_transform_definition.hpp, which asserts their
 sizes, and its actor_variant_transform_*.xml tag definitions, read as facts.
@@ -12,6 +12,7 @@ sizes, and its actor_variant_transform_*.xml tag definitions, read as facts.
 
 #ifndef OPENSAUCE_TRANSFORM_TAGS_H
 #define OPENSAUCE_TRANSFORM_TAGS_H
+#include <stdint.h>
 
 #include "tag_files/tag_groups.h"
 
@@ -46,7 +47,7 @@ struct opensauce_transform_in_target
 	word pad3[2];
 	char transform_in_animation[32];
 	struct tag_block keyframe_actions;
-	unsigned long pad4;
+	uint32_t pad4;
 	short vitality_inheritance;
 	short vitality_override;
 	real shield_override;
@@ -109,9 +110,9 @@ struct opensauce_transform_collection_transform
 	real selection_chance[4];
 	struct tag_reference transform_out;
 	/* (runtime: OpenSauce's pointer to the tag's definition) */
-	unsigned long transform_out_definition;
+	uint32_t transform_out_definition;
 	struct tag_reference transform_in;
-	unsigned long transform_in_definition;
+	uint32_t transform_in_definition;
 	byte pad2[24];
 };
 

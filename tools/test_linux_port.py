@@ -112,14 +112,17 @@ def test_xdk_headers_regroups_anonymous_members():
     ulong, int64 = 0x22, 0x13
     union = writer.render(writer.group(
         [member("LowPart", ulong, 0), member("HighPart", ulong, 4), member("QuadPart", int64, 0)], True), "", "u")
-    assert union == ["struct {", "    unsigned long LowPart;", "    unsigned long HighPart;", "};",
+    assert union == ["struct {", "    uint32_t LowPart;", "    uint32_t HighPart;", "};",
                      "__int64 QuadPart;"]
+    halves = xdk_headers.big_endian_halves("\n".join(union))
+    assert "#ifdef HALO_BIG_ENDIAN\n    uint32_t HighPart;\n    uint32_t LowPart;" in halves
+    assert writer.declaration(0x12, "value") == "int32_t value"
     structure = writer.render(writer.group(
         [member("Tag", ulong, 0), member("Low", ulong, 4), member("High", ulong, 8),
          member("Whole", int64, 4), member("After", ulong, 12)], False), "", "s")
-    assert structure == ["unsigned long Tag;", "union {", "    struct {", "        unsigned long Low;",
-                         "        unsigned long High;", "    };", "    __int64 Whole;", "};",
-                         "unsigned long After;"]
+    assert structure == ["uint32_t Tag;", "union {", "    struct {", "        uint32_t Low;",
+                         "        uint32_t High;", "    };", "    __int64 Whole;", "};",
+                         "uint32_t After;"]
 
 
 # ---------- weak reference link check
@@ -152,18 +155,15 @@ def test_link_check_rejects_undefined_weak_references(tmp_path):
 # ---------- game sources
 
 
-def test_game_sources_are_the_manifests_game_set(tmp_path, monkeypatch):
-    # (the module manifest's game set, tools/modules.txt: what port.json's
-    # exclude leaves out is its unbuilt set, and no header)
-    root = Path(__file__).resolve().parent.parent
-    monkeypatch.chdir(root)
-    config = json.loads((root / "port/linux/port.json").read_text())
-    sources = linux_build.game_sources(config)
-    assert sources and sources == sorted(sources)
-    assert all(source.suffix == ".c" and source.parts[0] == "source" for source in sources)
-    assert not {source.as_posix() for source in sources} & set(config["game"]["exclude"])
+def test_game_sources_leave_out_the_excluded(tmp_path, monkeypatch):
+    write(tmp_path / "source" / "a.c", "")
+    write(tmp_path / "source" / "zlib" / "b.c", "")
+    write(tmp_path / "source" / "zlib" / "example.c", "")
+    write(tmp_path / "source" / "a.h", "")
+    monkeypatch.chdir(tmp_path)
     config = {"game": {"root": "source", "exclude": ["source/zlib/example.c"],
                        "defines": ["DEBUG"], "include_dirs": ["source", "source/saved games"]}}
+    assert linux_build.game_sources(config) == [Path("source/a.c"), Path("source/zlib/b.c")]
     assert linux_build.game_defines_and_includes(config) == '-DDEBUG -Isource -I"source/saved games"'
 
 
@@ -203,17 +203,17 @@ MENU_INTEGER_ATTRIBUTES = {"auto_close", "auto_close_fade", "height", "index", "
 
 
 def test_menus_are_well_formed():
-    """What port/linux/src/menu_files.c and port/linux/game/menu_tags.c check
+    """What port/linux/src/menu_files.c and games/halo/ui/native/menu_tags.c check
     when the game loads them, but the map's own names (paths with backslashes),
     which only the map has."""
     import json
     import xml.etree.ElementTree as ElementTree
 
     root = MENUS.parent.parent.parent
-    tags = root / "port/linux/game/menu_tags.c"
+    tags = root / "games/halo/ui/native/menu_tags.c"
     events = c_strings(tags, "event_names[] =", "};")
     flags = c_strings(tags, "widget_flag_names[] =", "};")
-    functions = set(c_strings(root / "source/interface/ui_widget_event_handler_functions.c", '\t{\n\t\t"NULL",', "}"))
+    functions = set(c_strings(root / "games/halo/ui/ui_widget_event_handler_functions.c", '\t{\n\t\t"NULL",', "}"))
     functions |= set(c_strings(tags, "port_function_names[] =", "};"))
     inputs = set(c_strings(tags, "game_data_input_names[] =", "};"))
     inputs |= set(c_strings(tags, "port_game_data_input_names[] =", "};"))
@@ -298,7 +298,7 @@ def test_two_menu_sets():
     game's own look (guide.c's _toast_menus_retired), never an OS dialog
     (tools/test_port_config.py)."""
     root = MENUS.parent.parent.parent
-    tags = (root / "port/linux/game/menu_tags.c").read_text()
+    tags = (root / "games/halo/ui/native/menu_tags.c").read_text()
     chosen = tags[tags.index("static short menus_chosen(void)\n{"):]
     chosen = chosen[:chosen.index("\n}\n")]
     assert "return _menus_pc" not in chosen
@@ -308,11 +308,11 @@ def test_two_menu_sets():
     spinners = re.findall(r'setting="display\.menus" values="([^"]+)"',
                           "".join(path.read_text() for path in MENUS.rglob("*.xml")))
     assert spinners and all(values == "chupathingy|xbox" for values in spinners), spinners
-    guide = (root / "port/linux/game/guide.c").read_text()
+    guide = (root / "games/halo/ui/native/guide.c").read_text()
     assert '"Gearbox menus were retired.",\n\t\t\t"You\'re on the Xbox menus now. MENU STYLE is in the Guide."' in guide
     # (and the Guide's SETTINGS has MENU STYLE, which the Xbox menus' MORE SETTINGS opens on: #1210)
     assert re.search(r'\{ _in_display \| _in_guide, "MENU STYLE", "display\.menus"', rows)
-    widget = (root / "source/interface/ui_widget.c").read_text()
+    widget = (root / "games/halo/ui/ui_widget.c").read_text()
     assert 'guide_open_setting("display.menus");' in widget and 'L"MORE SETTINGS"' in widget
     # (written as "xbox" once the note is drawn, so it comes once)
     drawn = guide[guide.index("static void render_toast(void)"):]
@@ -328,7 +328,7 @@ def test_menu_settings_exist():
     screen and in the input code."""
     root = MENUS.parent.parent.parent
     config = (root / "port/linux/src/port_config.c").read_text()
-    functions = (root / "port/linux/game/menu_functions.c").read_text()
+    functions = (root / "games/halo/ui/native/menu_functions.c").read_text()
     known = set(re.findall(r'^\t\{ "([a-z_]+\.[a-z_]+)", _config_', config, re.M))
     profile = set(re.findall(r'\{ "(profile\.[a-z_]+)", \d', functions))
     for path in (MENUS / "ce").glob("*.xml"):
@@ -339,7 +339,7 @@ def test_menu_settings_exist():
     # (and the screenshot and clip keys, desktop-only and set in config.toml:
     # port/linux/src/capture.c)
     guide |= {"controls.screenshot", "controls.capture_buttons", "controls.clip"}
-    # (and Forge's monitor's keys, set in config.toml: port/linux/game/forge.c)
+    # (and Forge's monitor's keys, set in config.toml: games/halo/features/forge/forge.c)
     guide |= {"controls.forge_" + name for name in ("up", "down", "fast", "grab", "rotate", "nearer", "farther",
                                                    "copy", "delete", "upright", "speed", "nudge", "menu", "monitor")}
     controls = set(re.findall(r'"(controls\.[a-z_]+)"', (root / "port/linux/src/xinput_sdl.c").read_text())) - guide
@@ -376,7 +376,7 @@ def test_joined_invite_follows_the_joined_host():
     game's report never goes out under a previous game's invite. Hosting
     has no joined invite."""
     root = MENUS.parent.parent.parent
-    manager = (root / "source/networking/network_client_manager.c").read_text()
+    manager = (root / "games/halo/multiplayer/networking/network_client_manager.c").read_text()
     join = re.search(r"^boolean network_game_client_initiate_join_game\(.*?^\}", manager, re.M | re.S).group(0)
     assert "p2p_joining_host(network_game_client_joined_host)" in join
     p2p = (root / "port/linux/src/p2p.c").read_text()
@@ -408,7 +408,7 @@ def test_host_hears_of_failed_joins():
     assert "!peer->is_host && p2p.hosting" in timeout and "p2p.failed_joins++" in timeout
     take = re.search(r"^int p2p_take_failed_joins\(.*?^\}", p2p, re.M | re.S).group(0)
     assert "pthread_mutex_lock(&p2p_lock)" in take and "p2p.failed_joins = 0" in take
-    guide = (root / "port/linux/game/guide.c").read_text()
+    guide = (root / "games/halo/ui/native/guide.c").read_text()
     note = re.search(r"^static void failed_joins_note\(.*?^\}", guide, re.M | re.S).group(0)
     assert "p2p_take_failed_joins()" in note and "JOIN_HINT_NO_CONNECTION" in note
     assert "JOIN_HOST_FAILED_ONE" in note and "JOIN_HOST_FAILED_SOME" in note
@@ -482,14 +482,14 @@ def test_minimal_report_lines():
     # (the host's report alone tags its lines: browser.c's report_json)
     browser = (root / "port/linux/src/browser.c").read_text()
     assert "tag_invite ? report_line_tag : NULL" in browser
-    stats = (root / "port/linux/game/game_stats.c").read_text()
+    stats = (root / "games/halo/multiplayer/native/game_stats.c").read_text()
     departed = re.search(r"if \(!full\)\s*\{\s*return stats_append\(text, size, used, \"(.*?)\",", stats, re.S).group(1)
     assert set(json.loads(c_format_json(departed, ['"Someone"', 1, 2, 3]))) == {"name", "team", "kills", "deaths"}
     # (departed players in full only on the host's report, and only Chupathingy players)
     assert "host && game_stats.departed[index].delta" in stats
     full = re.search(r"^boolean game_stats_line_full\(.*?^\}", stats, re.M | re.S).group(0)
     assert "local_player_index != NONE" in full and "return host && (" in full
-    engine = (root / "source/game/game_engine.c").read_text()
+    engine = (root / "games/halo/multiplayer/game_engine.c").read_text()
     assert "line->minimal = !game_stats_line_full(ranking[index].player_index, server != NULL);" in engine
 
 
@@ -514,7 +514,7 @@ def test_report_events_stops_only_events():
 def test_no_hardware_id_in_events():
     """No hardware ID, nor a hash of one, goes in a Delta Stats batch."""
     root = MENUS.parent.parent.parent
-    for path in ("port/linux/src/event_log.c", "port/linux/src/event_log.h", "port/linux/game/game_events.c"):
+    for path in ("port/linux/src/event_log.c", "port/linux/src/event_log.h", "games/halo/multiplayer/native/game_events.c"):
         text = (root / path).read_text()
         assert "hardware_id" not in text and not re.search(r"\bident\b|blake2b", text), path
 
@@ -593,14 +593,14 @@ def test_system_link_bots_messages_are_the_games():
     from tools import system_link_bots as bots
 
     root = Path(__file__).resolve().parents[1]
-    header = (root / "source/networking/network_messages.h").read_text()
+    header = (root / "games/halo/multiplayer/networking/network_messages.h").read_text()
     enum = header[header.index("enum network_game_message_type"):]
     names = re.findall(r"\t_message_(\w+)", enum[:enum.index("};")])
     for name, value in vars(bots).items():
         if name.lower() in names:
             assert names.index(name.lower()) == value, name
     sizes = {}
-    source = (root / "source/networking/network_messages.c").read_text()
+    source = (root / "games/halo/multiplayer/networking/network_messages.c").read_text()
     for fields, name in re.findall(r"\t\{\n((?:\t\t.*\n)*?)\t\},\n\tNETWORK_GAME_MESSAGE_DEFINITION\((\w+),", source):
         sizes[name] = sum(int(count) * {"pad": 0, "bytes": 1, "shorts": 2, "longs": 4}.get(kind, 0) + (kind == "array")
                           for kind, count in re.findall(r"_data_packet_field_(\w+), (\d+)", fields))
@@ -638,7 +638,7 @@ def test_network_format_is_the_recorded_one():
     assert not problems, "\n".join(problems)
 
 
-# ---------- the tag validator (port/linux/game/tag_validate.c)
+# ---------- the tag validator (games/halo/tags/validation/tag_validate.c)
 
 RETAIL_MAPS = Path("assets/maps")
 MAP_VALIDATE = Path("build/linux/map_validate")
@@ -689,7 +689,7 @@ def test_guide_test_steps_are_for_debug_builds_only():
     """debug.delta_test presses DELTA's buttons (accepting an invite,
     kicking from a clan): a release build (HALO_RELEASE) compiles that out
     and keeps the setting harmless"""
-    guide = (Path(__file__).resolve().parent.parent / "port/linux/game/guide.c").read_text()
+    guide = (Path(__file__).resolve().parent.parent / "games/halo/ui/native/guide.c").read_text()
     gated = re.search(r"#ifdef HALO_RELEASE\nstatic void debug_steps\(void\)\n\{\n\}\n#else\n(.*?)\n#endif\n", guide, re.S)
     assert gated, "debug_steps has no empty release version"
     assert 'config_string("debug.delta_test")' in gated.group(1)

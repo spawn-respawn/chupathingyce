@@ -1,0 +1,107 @@
+namespace chupa.halo_banks
+
+// Host ABI only. The disk representation always uses explicit LE words.
+@repr(C) @derive(Copy)
+pub struct Index {
+    name: [u8; 32], build: [u8; 32], kind: u32, checksum: u32,
+    sizes: [u32; 4], hashes: [u8; 128]
+}
+
+pub fn valid_name(name: [u8]) -> bool {
+    let i: u64 = 0
+    while i < name.len() && i < 32 {
+        let c = name[i]
+        if c == 0 { return i != 0 }
+        if !(c >= 97 && c <= 122) && !(c >= 48 && c <= 57) && c != 95 && c != 45 {
+            return false
+        }
+        i += 1
+    }
+    false
+}
+
+pub fn extent(index: Index) -> u32 {
+    if !valid_name(index.name) || index.kind > 2 || index.sizes[3] < 36 || index.sizes[3] > 0x1600000 {
+        return 0
+    }
+    let end: u32 = 2048
+    let i: u64 = 0
+    while i < 4 {
+        if index.sizes[i] > 0x11600000 - end { return 0 }
+        end += index.sizes[i]
+        i += 1
+    }
+    end
+}
+
+fn put(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, chupa.serialization.ByteOrder.Little)
+}
+
+pub fn encode(records: [Index], mut out: [u8]) -> bool {
+    if records.len() != 1 || out.len() != 220 || extent(records[0]) == 0 { return false }
+    if !put(mut out, 0, 0x31424843) || !put(mut out, 68, records[0].kind) ||
+        !put(mut out, 72, records[0].checksum) { return false }
+    let i: u64 = 0
+    while i < 32 {
+        out[4 + i] = records[0].name[i]
+        out[36 + i] = records[0].build[i]
+        i += 1
+    }
+    i = 0
+    while i < 4 {
+        if !put(mut out, 76 + 4 * i, records[0].sizes[i]) { return false }
+        i += 1
+    }
+    i = 0
+    while i < 128 {
+        out[92 + i] = records[0].hashes[i]
+        i += 1
+    }
+    true
+}
+
+fn parse(data: [u8], expected: [u8], mut records: [Index]) -> u32 fails { chupa.serialization.ReadError } {
+    if data.len() != 220 || records.len() != 1 || !valid_name(data[4..36]) { return 0 }
+    if expected.len() == 0 || expected.len() >= 32 || data[4 + expected.len()] != 0 { return 0 }
+    let i: u64 = 0
+    while i < expected.len() {
+        if expected[i] == 0 || expected[i] != data[4 + i] { return 0 }
+        i += 1
+    }
+    let r = chupa.serialization.Reader.new(data)
+    if r.read_u32(chupa.serialization.ByteOrder.Little)? != 0x31424843 { return 0 }
+    r.skip(64)?
+    let candidate = Index { name: [0; 32], build: [0; 32], kind: r.read_u32(chupa.serialization.ByteOrder.Little)?,
+        checksum: r.read_u32(chupa.serialization.ByteOrder.Little)?, sizes: [0; 4], hashes: [0; 128] }
+    i = 0
+    while i < 32 {
+        candidate.name[i] = data[4 + i]
+        candidate.build[i] = data[36 + i]
+        i += 1
+    }
+    i = 0
+    while i < 4 {
+        candidate.sizes[i] = r.read_u32(chupa.serialization.ByteOrder.Little)?
+        i += 1
+    }
+    let end = extent(candidate)
+    if end == 0 { return 0 }
+    i = 0
+    while i < 128 {
+        candidate.hashes[i] = data[92 + i]
+        i += 1
+    }
+    records[0] = candidate
+    end
+}
+
+pub fn decode_index(data: [u8], expected: [u8], mut records: [Index]) -> u32 {
+    parse(data, expected, mut records) ?? 0
+}
+
+// Zero rejects the entire candidate before the host allocates any banks.
+@export("chupa_blood_bank_decode")
+pub fn decode(data: [u8], expected: [u8], mut records: [Index]) -> u32 {
+    decode_index(data, expected, mut records)
+}

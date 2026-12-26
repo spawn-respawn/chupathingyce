@@ -1,0 +1,545 @@
+namespace chupa.halo_banks
+
+// Blood-native encounter descriptor and model selection for the Blood Gulch
+// practice encounter. Parsing uses the same v5 dependencies and offsets as
+// the Python exporter; objects.json is emitted directly into caller storage.
+
+// '{"version":1,"spawn":22,"equipment":['
+const E_OPEN: [u8; 37] = [123, 34, 118, 101, 114, 115, 105, 111, 110, 34, 58, 49, 44, 34, 115, 112, 97, 119, 110, 34, 58, 50, 50, 44, 34, 101, 113, 117, 105, 112, 109, 101, 110, 116, 34, 58, 91]
+// '{"index":'
+const E_ENTRY: [u8; 9] = [123, 34, 105, 110, 100, 101, 120, 34, 58]
+// ',"collection":'
+const E_COLLECTION: [u8; 14] = [44, 34, 99, 111, 108, 108, 101, 99, 116, 105, 111, 110, 34, 58]
+// ',"position":['
+const E_POSITION: [u8; 13] = [44, 34, 112, 111, 115, 105, 116, 105, 111, 110, 34, 58, 91]
+// '],"yaw":'
+const E_YAW: [u8; 8] = [93, 44, 34, 121, 97, 119, 34, 58]
+// ',"items":['
+const E_ITEMS: [u8; 10] = [44, 34, 105, 116, 101, 109, 115, 34, 58, 91]
+// '{"weight":'
+const E_WEIGHT: [u8; 10] = [123, 34, 119, 101, 105, 103, 104, 116, 34, 58]
+// ',"asset":'
+const E_ASSET: [u8; 9] = [44, 34, 97, 115, 115, 101, 116, 34, 58]
+// '}'
+const E_ITEM_END: [u8; 1] = [125]
+// ']}'
+const E_ITEMS_END: [u8; 2] = [93, 125]
+// '],"pickup":{"definition":'
+const E_AFTER_EQ: [u8; 25] = [93, 44, 34, 112, 105, 99, 107, 117, 112, 34, 58, 123, 34, 100, 101, 102, 105, 110, 105, 116, 105, 111, 110, 34, 58]
+// ',"placement":'
+const E_PLACEMENT: [u8; 13] = [44, 34, 112, 108, 97, 99, 101, 109, 101, 110, 116, 34, 58]
+// '],"rounds":'
+const E_ROUNDS: [u8; 11] = [93, 44, 34, 114, 111, 117, 110, 100, 115, 34, 58]
+// ',"rate":'
+const E_RATE: [u8; 8] = [44, 34, 114, 97, 116, 101, 34, 58]
+// ',"projectile":'
+const E_PROJECTILE: [u8; 14] = [44, 34, 112, 114, 111, 106, 101, 99, 116, 105, 108, 101, 34, 58]
+// '},"projectile":{"id":'
+const E_AFTER_PICKUP: [u8; 21] = [125, 44, 34, 112, 114, 111, 106, 101, 99, 116, 105, 108, 101, 34, 58, 123, 34, 105, 100, 34, 58]
+// ',"speed_per_tick":'
+const E_SPEED: [u8; 18] = [44, 34, 115, 112, 101, 101, 100, 95, 112, 101, 114, 95, 116, 105, 99, 107, 34, 58]
+// ',"range":'
+const E_RANGE: [u8; 9] = [44, 34, 114, 97, 110, 103, 101, 34, 58]
+// ',"impact":'
+const E_IMPACT: [u8; 10] = [44, 34, 105, 109, 112, 97, 99, 116, 34, 58]
+// ',"damage":'
+const E_DAMAGE: [u8; 10] = [44, 34, 100, 97, 109, 97, 103, 101, 34, 58]
+// '},"target":{"definition":'
+const E_AFTER_PROJ: [u8; 25] = [125, 44, 34, 116, 97, 114, 103, 101, 116, 34, 58, 123, 34, 100, 101, 102, 105, 110, 105, 116, 105, 111, 110, 34, 58]
+// '],"radius":'
+const E_RADIUS: [u8; 11] = [93, 44, 34, 114, 97, 100, 105, 117, 115, 34, 58]
+// ',"height":'
+const E_HEIGHT: [u8; 10] = [44, 34, 104, 101, 105, 103, 104, 116, 34, 58]
+// ',"health":'
+const E_HEALTH: [u8; 10] = [44, 34, 104, 101, 97, 108, 116, 104, 34, 58]
+// ',"shield":'
+const E_SHIELD: [u8; 10] = [44, 34, 115, 104, 105, 101, 108, 100, 34, 58]
+// '}}\n'
+const E_END: [u8; 3] = [125, 125, 10]
+
+struct EncounterPlan {
+    found: bool,
+    base: u32,
+    tag_count: u32,
+    scenario: u64,
+    placement: u32,
+    pickup_weapon: u32,
+    projectile: u32,
+    impact: u32,
+    actor: u32,
+    collision: u32,
+    pickup_model: u32,
+    actor_model: u32,
+    first_model: u32,
+    pickup_x: f64,
+    pickup_y: f64,
+    pickup_z: f64,
+    pickup_yaw: f64,
+    rounds: u32,
+    rate: f64,
+    speed: f64,
+    proj_range: f64,
+    damage: f64,
+    radius: f64,
+    height: f64,
+    health: f64,
+    shield: f64,
+}
+
+fn enc_lit(mut out: [u8], pos: u64, token: [u8], write: bool) -> u64 {
+    if write {
+        let i: u64 = 0
+        while i < token.len() {
+            out[pos + i] = token[i]
+            i += 1
+        }
+    }
+    pos + token.len()
+}
+
+fn enc_ch(mut out: [u8], pos: u64, value: u8, write: bool) -> u64 {
+    if write { out[pos] = value }
+    pos + 1
+}
+
+fn enc_dec(mut out: [u8], pos: u64, write: bool, value: u64) -> u64 {
+    let digits: [u8; 20] = [0; 20]
+    let n: u64 = 0
+    let x = value
+    if x == 0 {
+        digits[0] = 48
+        n = 1
+    } else {
+        while x != 0 {
+            digits[n] = 48 + (x % 10).to_u8()
+            x /= 10
+            n += 1
+        }
+    }
+    if write {
+        let i: u64 = 0
+        while i < n {
+            out[pos + i] = digits[n - 1 - i]
+            i += 1
+        }
+    }
+    pos + n
+}
+
+fn enc_num(mut out: [u8], pos: u64, write: bool, value: f64) -> u64 fails { CatalogError } {
+    if !value.is_finite() || value > 1000000000.0 || value < -1000000000.0 {
+        fail CatalogError.Malformed { at: pos }
+    }
+    let negative = value < 0.0
+    let magnitude = if negative { -value } else { value }
+    let scaled = (magnitude * 10000000.0 + 0.5).to_u64()
+    let whole = scaled / 10000000
+    let frac = scaled % 10000000
+    let mut_p = if negative && scaled != 0 { enc_ch(mut out, pos, 45, write) } else { pos }
+    mut_p = enc_dec(mut out, mut_p, write, whole)
+    if frac != 0 {
+        mut_p = enc_ch(mut out, mut_p, 46, write)
+        let digits: [u8; 7] = [48; 7]
+        let mut_x = frac
+        let mut_i: u64 = 7
+        while mut_i > 0 {
+            mut_i -= 1
+            digits[mut_i] = 48 + (mut_x % 10).to_u8()
+            mut_x /= 10
+        }
+        let mut_len: u64 = 7
+        while mut_len > 0 && digits[mut_len - 1] == 48 {
+            mut_len -= 1
+        }
+        if write {
+            let k: u64 = 0
+            while k < mut_len {
+                out[mut_p + k] = digits[k]
+                k += 1
+            }
+        }
+        mut_p += mut_len
+    }
+    mut_p
+}
+
+fn enc_safe(c: u8) -> bool {
+    (c >= 97 && c <= 122) || (c >= 48 && c <= 57) ||
+        c == 95 || c == 46 || c == 45 || c == 126
+}
+
+fn enc_pct(mut out: [u8], pos: u64, write: bool, c: u8) -> u64 {
+    let digits: [u8; 16] = [48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70]
+    let p = enc_ch(mut out, pos, 37, write)
+    let p = enc_ch(mut out, p, digits[(c >> 4).to_u32()], write)
+    enc_ch(mut out, p, digits[(c & 15).to_u32()], write)
+}
+
+fn enc_key(mut out: [u8], pos: u64, write: bool, mut_c: u8) -> u64 {
+    let lc = if mut_c >= 65 && mut_c <= 90 { mut_c + 32 } else { mut_c }
+    if enc_safe(lc) { return enc_ch(mut out, pos, lc, write) }
+    if mut_c >= 128 {
+        let p = enc_pct(mut out, pos, write, 192 | (mut_c >> 6))
+        return enc_pct(mut out, p, write, 128 | (mut_c & 63))
+    }
+    enc_pct(mut out, pos, write, mut_c)
+}
+
+fn enc_name(tags: [u8], base: u32, slot: u32) -> (u64, u64) fails { CatalogError } {
+    let entry = 36 + slot.to_u64() * 32
+    let addr = word(tags, entry + 16)?
+    if addr < base { fail CatalogError.Malformed { at: entry + 16 } }
+    let off = (addr - base).to_u64()
+    if off >= tags.len() { fail CatalogError.Malformed { at: entry + 16 } }
+    let limit = if tags.len() - off < 1024 { tags.len() - off } else { 1024 }
+    let i: u64 = 0
+    while i < limit {
+        if tags[off + i] == 0 { return (off, i) }
+        i += 1
+    }
+    fail CatalogError.Malformed { at: entry + 16 }
+}
+
+fn enc_name_eq(tags: [u8], off: u64, length: u64, literal: [u8]) -> bool {
+    if length != literal.len() { return false }
+    let i: u64 = 0
+    while i < length {
+        let c = tags[off + i]
+        let l = literal[i]
+        let lc = if c >= 65 && c <= 90 { c + 32 } else { c }
+        let ll = if l >= 65 && l <= 90 { l + 32 } else { l }
+        if lc != ll { return false }
+        i += 1
+    }
+    true
+}
+
+fn enc_asset(mut out: [u8], pos: u64, write: bool, tags: [u8], base: u32, slot: u32) -> u64 fails { CatalogError } {
+    if slot >= word(tags, 12)? { fail CatalogError.Malformed { at: slot.to_u64() } }
+    let entry = 36 + slot.to_u64() * 32
+    let p = enc_lit(mut out, pos, [34,116,97,103,47], write)
+    let k: u64 = 0
+    let q = p
+    while k < 4 {
+        let c = tags[entry + 3 - k]
+        q = enc_key(mut out, q, write, c)
+        k += 1
+    }
+    q = enc_ch(mut out, q, 47, write)
+    let (off, length) = enc_name(tags, base, slot)?
+    let i: u64 = 0
+    while i < length {
+        let c = tags[off + i]
+        let c = if c == 92 { 47 } else { c }
+        q = enc_key(mut out, q, write, c)
+        i += 1
+    }
+    enc_ch(mut out, q, 34, write)
+}
+
+fn enc_is_class(tags: [u8], slot: u32, a: u8, b: u8, c: u8, d: u8) -> bool {
+    slot < (word(tags, 12) ?? 0) && class_at(tags, 36 + slot.to_u64() * 32, a, b, c, d)
+}
+
+fn enc_find_scenario(tags: [u8], base: u32) -> u64 fails { CatalogError } {
+    let count = word(tags, 12)?
+    let tag: u32 = 0
+    let found: u64 = 0xffffffffffffffff
+    while tag < count {
+        let entry = 36 + tag.to_u64() * 32
+        if class_at(tags, entry, 114, 110, 99, 115) {
+            if found != 0xffffffffffffffff { fail CatalogError.Malformed { at: entry } }
+            found = env_tag_resolve(tags, base, word(tags, entry + 20)?, 1456)?
+        }
+        tag += 1
+    }
+    if found == 0xffffffffffffffff { fail CatalogError.Malformed { at: 0 } }
+    found
+}
+
+fn enc_find_actor(tags: [u8], base: u32) -> u32 fails { CatalogError } {
+    let actor_name: [u8; 30] = [99,104,97,114,97,99,116,101,114,115,92,99,121,98,111,114,103,95,109,112,92,99,121,98,111,114,103,95,109,112]
+    let count = word(tags, 12)?
+    let tag: u32 = 0
+    while tag < count {
+        let entry = 36 + tag.to_u64() * 32
+        if class_at(tags, entry, 100, 112, 105, 98) {
+            let (off, length) = enc_name(tags, base, tag)?
+            if enc_name_eq(tags, off, length, actor_name) { return tag }
+        }
+        tag += 1
+    }
+    0xffffffff
+}
+
+fn enc_mode_valid(tags: [u8], slot: u32) -> bool {
+    slot != 65535 && enc_is_class(tags, slot, 101, 100, 111, 109)
+}
+
+pub fn encounter_plan(tags: [u8]) -> EncounterPlan fails { CatalogError } {
+    let empty_plan = EncounterPlan { found: false, base: 0, tag_count: 0, scenario: 0,
+        placement: 0, pickup_weapon: 0, projectile: 0, impact: 0, actor: 0, collision: 0,
+        pickup_model: 0, actor_model: 0, first_model: 0,
+        pickup_x: 0.0, pickup_y: 0.0, pickup_z: 0.0, pickup_yaw: 0.0,
+        rounds: 0, rate: 0.0, speed: 0.0, proj_range: 0.0, damage: 0.0,
+        radius: 0.0, height: 0.0, health: 0.0, shield: 0.0 }
+    if tags.len() < 36 || tags.len() > 0x1600000 ||
+        !class_at(tags, 32, 115, 103, 97, 116) { fail CatalogError.Malformed { at: 32 } }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count == 0 || tag_count > 65535 ||
+        tag_count.to_u64() > (tags.len() - 36) / 32 { fail CatalogError.Malformed { at: 12 } }
+    let base = first - 36
+    let scenario = enc_find_scenario(tags, base)?
+    let (item_count, items) = env_block(tags, 0, tags.len(), base,
+        scenario + 900, scenario + 904, 144)?
+    if item_count == 0 { return empty_plan }
+    let actor = enc_find_actor(tags, base)?
+    let found: u32 = 0
+    let pickup_weapon: u32 = 0
+    let pickup_place: u32 = 0
+    let pickup_x: f64 = 0.0
+    let pickup_y: f64 = 0.0
+    let pickup_z: f64 = 0.0
+    let pickup_yaw: f64 = 0.0
+    let rifle: [u8; 35] = [119,101,97,112,111,110,115,92,97,115,115,97,117,108,116,32,114,105,102,108,101,92,97,115,115,97,117,108,116,32,114,105,102,108,101]
+    let i: u32 = 0
+    while i < item_count {
+        let record = items + i.to_u64() * 144
+        let slot = word(tags, record + 92)? & 65535
+        if slot != 65535 {
+            if slot >= tag_count || !class_at(tags, 36 + slot.to_u64() * 32, 99, 109, 116, 105) {
+                fail CatalogError.Malformed { at: record + 92 }
+            }
+            let root = env_tag_resolve(tags, base, word(tags, 36 + slot.to_u64() * 32 + 20)?, 92)?
+            let (option_count, options) = env_block(tags, 0, tags.len(), base,
+                root, root + 4, 84)?
+            let xb = word(tags, record + 64)?
+            let yb = word(tags, record + 68)?
+            let zb = word(tags, record + 72)?
+            let yawb = word(tags, record + 76)?
+            if !env_finite(xb) || !env_finite(yb) || !env_finite(zb) || !env_finite(yawb) {
+                fail CatalogError.Malformed { at: record + 64 }
+            }
+            let oi: u32 = 0
+            while oi < option_count {
+                let option = options + oi.to_u64() * 84
+                if !env_finite(word(tags, option + 32)?) {
+                    fail CatalogError.Malformed { at: option + 32 }
+                }
+                let item_slot = word(tags, option + 48)? & 65535
+                if item_slot == 65535 || item_slot >= tag_count {
+                    fail CatalogError.Malformed { at: option + 48 }
+                }
+                if option_count == 1 && env_f32(xb) > 80.0 &&
+                    enc_is_class(tags, item_slot, 112, 97, 101, 119) {
+                    let (noff, nlen) = enc_name(tags, base, item_slot)?
+                    if enc_name_eq(tags, noff, nlen, rifle) {
+                        found = 1
+                        pickup_weapon = item_slot
+                        pickup_place = i
+                        pickup_x = env_f32(xb)
+                        pickup_y = env_f32(yb)
+                        pickup_z = env_f32(zb)
+                        pickup_yaw = env_f32(yawb)
+                    }
+                }
+                oi += 1
+            }
+        }
+        i += 1
+    }
+    if found == 0 { return empty_plan }
+    if actor == 0xffffffff || !enc_is_class(tags, actor, 100, 112, 105, 98) {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    let actor_entry = 36 + actor.to_u64() * 32
+    let actor_root = env_tag_resolve(tags, base, word(tags, actor_entry + 20)?, 1268)?
+    let actor_model = word(tags, actor_root + 52)? & 65535
+    if !enc_mode_valid(tags, actor_model) { fail CatalogError.Malformed { at: actor_root + 52 } }
+    let collision = word(tags, actor_root + 124)? & 65535
+    if !enc_is_class(tags, collision, 108, 108, 111, 99) {
+        fail CatalogError.Malformed { at: actor_root + 124 }
+    }
+    let coll_root = env_tag_resolve(tags, base,
+        word(tags, 36 + collision.to_u64() * 32 + 20)?, 664)?
+    let health = word(tags, coll_root + 8)?
+    let shield = word(tags, coll_root + 204)?
+    let height = word(tags, actor_root + 1060)?
+    let radius = word(tags, actor_root + 1068)?
+    if !env_finite(health) || !env_finite(shield) || !env_finite(height) || !env_finite(radius) {
+        fail CatalogError.Malformed { at: coll_root }
+    }
+    let weapon_entry = 36 + pickup_weapon.to_u64() * 32
+    if !class_at(tags, weapon_entry, 112, 97, 101, 119) {
+        fail CatalogError.Malformed { at: weapon_entry }
+    }
+    let weapon_root = env_tag_resolve(tags, base, word(tags, weapon_entry + 20)?, 1288)?
+    let pickup_model = word(tags, weapon_root + 52)? & 65535
+    if !enc_mode_valid(tags, pickup_model) { fail CatalogError.Malformed { at: weapon_root + 52 } }
+    let first_model = word(tags, weapon_root + 1128)? & 65535
+    if !enc_mode_valid(tags, first_model) { fail CatalogError.Malformed { at: weapon_root + 1128 } }
+    let (mag_count, mags) = env_block(tags, 0, tags.len(), base,
+        weapon_root + 1264, weapon_root + 1268, 112)?
+    if mag_count == 0 { fail CatalogError.Malformed { at: weapon_root + 1264 } }
+    let rounds_i = env_s16(word16(tags, mags + 10)?)
+    if rounds_i <= 0 || rounds_i > 65535 { fail CatalogError.Malformed { at: mags + 10 } }
+    let (trigger_count, triggers) = env_block(tags, 0, tags.len(), base,
+        weapon_root + 1276, weapon_root + 1280, 276)?
+    if trigger_count == 0 { fail CatalogError.Malformed { at: weapon_root + 1276 } }
+    let trigger = triggers
+    let rate_bits = word(tags, trigger + 4)?
+    if !env_finite(rate_bits) { fail CatalogError.Malformed { at: trigger + 4 } }
+    let projectile = word(tags, trigger + 160)? & 65535
+    if !enc_is_class(tags, projectile, 106, 111, 114, 112) {
+        fail CatalogError.Malformed { at: trigger + 160 }
+    }
+    let proj_entry = 36 + projectile.to_u64() * 32
+    let proj_root = env_tag_resolve(tags, base, word(tags, proj_entry + 20)?, 588)?
+    let speed = word(tags, proj_root + 484)?
+    let proj_range = word(tags, proj_root + 456)?
+    let impact = word(tags, proj_root + 560)? & 65535
+    if !env_finite(speed) || !env_finite(proj_range) || !enc_is_class(tags, impact, 33, 116, 112, 106) {
+        fail CatalogError.Malformed { at: proj_root + 456 }
+    }
+    let impact_entry = 36 + impact.to_u64() * 32
+    let impact_root = env_tag_resolve(tags, base, word(tags, impact_entry + 20)?, 672)?
+    let damage = word(tags, impact_root + 464)?
+    if !env_finite(damage) { fail CatalogError.Malformed { at: impact_root + 464 } }
+    EncounterPlan { found: true, base: base, tag_count: tag_count, scenario: scenario,
+        placement: pickup_place, pickup_weapon: pickup_weapon, projectile: projectile,
+        impact: impact, actor: actor, collision: collision,
+        pickup_model: pickup_model, actor_model: actor_model, first_model: first_model,
+        pickup_x: pickup_x, pickup_y: pickup_y, pickup_z: pickup_z, pickup_yaw: pickup_yaw,
+        rounds: rounds_i.to_u32(), rate: env_f32(rate_bits),
+        speed: env_f32(speed), proj_range: env_f32(proj_range), damage: env_f32(damage),
+        radius: env_f32(radius), height: env_f32(height),
+        health: env_f32(health), shield: env_f32(shield) }
+}
+
+fn enc_equipment(tags: [u8], plan: EncounterPlan, mut out: [u8], pos: u64, write: bool) -> u64 fails { CatalogError } {
+    let p = pos
+    let (item_count, items) = env_block(tags, 0, tags.len(), plan.base,
+        plan.scenario + 900, plan.scenario + 904, 144)?
+    let i: u32 = 0
+    while i < item_count {
+        let record = items + i.to_u64() * 144
+        let slot = word(tags, record + 92)? & 65535
+        if slot != 65535 {
+            if slot >= plan.tag_count || !class_at(tags, 36 + slot.to_u64() * 32, 99, 109, 116, 105) {
+                fail CatalogError.Malformed { at: record + 92 }
+            }
+            let root = env_tag_resolve(tags, plan.base,
+                word(tags, 36 + slot.to_u64() * 32 + 20)?, 92)?
+            let (option_count, options) = env_block(tags, 0, tags.len(), plan.base,
+                root, root + 4, 84)?
+            let xb = word(tags, record + 64)?
+            let yb = word(tags, record + 68)?
+            let zb = word(tags, record + 72)?
+            let yawb = word(tags, record + 76)?
+            if !env_finite(xb) || !env_finite(yb) || !env_finite(zb) || !env_finite(yawb) {
+                fail CatalogError.Malformed { at: record + 64 }
+            }
+            if i != 0 { p = enc_ch(mut out, p, 44, write) }
+            p = enc_lit(mut out, p, E_ENTRY, write)
+            p = enc_dec(mut out, p, write, i.to_u64())
+            p = enc_lit(mut out, p, E_COLLECTION, write)
+            p = enc_asset(mut out, p, write, tags, plan.base, slot)?
+            p = enc_lit(mut out, p, E_POSITION, write)
+            p = enc_num(mut out, p, write, env_f32(xb))?
+            p = enc_ch(mut out, p, 44, write)
+            p = enc_num(mut out, p, write, env_f32(yb))?
+            p = enc_ch(mut out, p, 44, write)
+            p = enc_num(mut out, p, write, env_f32(zb))?
+            p = enc_lit(mut out, p, E_YAW, write)
+            p = enc_num(mut out, p, write, env_f32(yawb))?
+            p = enc_lit(mut out, p, E_ITEMS, write)
+            let oi: u32 = 0
+            while oi < option_count {
+                let option = options + oi.to_u64() * 84
+                let weight = word(tags, option + 32)?
+                let item_slot = word(tags, option + 48)? & 65535
+                if !env_finite(weight) || item_slot == 65535 || item_slot >= plan.tag_count {
+                    fail CatalogError.Malformed { at: option + 32 }
+                }
+                if oi != 0 { p = enc_ch(mut out, p, 44, write) }
+                p = enc_lit(mut out, p, E_WEIGHT, write)
+                p = enc_num(mut out, p, write, env_f32(weight))?
+                p = enc_lit(mut out, p, E_ASSET, write)
+                p = enc_asset(mut out, p, write, tags, plan.base, item_slot)?
+                p = enc_lit(mut out, p, E_ITEM_END, write)
+                oi += 1
+            }
+            p = enc_lit(mut out, p, E_ITEMS_END, write)
+        }
+        i += 1
+    }
+    p
+}
+
+fn enc_json(tags: [u8], mut out: [u8], write: bool) -> u64 fails { CatalogError } {
+    let plan = encounter_plan(tags)?
+    if !plan.found { return 0 }
+    let p0 = enc_lit(mut out, 0, E_OPEN, write)
+    let p1 = enc_equipment(tags, plan, mut out, p0, write)?
+    let p2 = enc_lit(mut out, p1, E_AFTER_EQ, write)
+    let p3 = enc_asset(mut out, p2, write, tags, plan.base, plan.pickup_weapon)?
+    let p4 = enc_lit(mut out, p3, E_PLACEMENT, write)
+    let p5 = enc_dec(mut out, p4, write, plan.placement.to_u64())
+    let p6 = enc_lit(mut out, p5, E_POSITION, write)
+    let p7 = enc_num(mut out, p6, write, plan.pickup_x)?
+    let p8 = enc_ch(mut out, p7, 44, write)
+    let p9 = enc_num(mut out, p8, write, plan.pickup_y)?
+    let p10 = enc_ch(mut out, p9, 44, write)
+    let p11 = enc_num(mut out, p10, write, plan.pickup_z)?
+    let p12 = enc_lit(mut out, p11, E_ROUNDS, write)
+    let p13 = enc_dec(mut out, p12, write, plan.rounds.to_u64())
+    let p14 = enc_lit(mut out, p13, E_RATE, write)
+    let p15 = enc_num(mut out, p14, write, plan.rate)?
+    let p16 = enc_lit(mut out, p15, E_PROJECTILE, write)
+    let p17 = enc_asset(mut out, p16, write, tags, plan.base, plan.projectile)?
+    let p18 = enc_lit(mut out, p17, E_AFTER_PICKUP, write)
+    let p19 = enc_asset(mut out, p18, write, tags, plan.base, plan.projectile)?
+    let p20 = enc_lit(mut out, p19, E_SPEED, write)
+    let p21 = enc_num(mut out, p20, write, plan.speed)?
+    let p22 = enc_lit(mut out, p21, E_RANGE, write)
+    let p23 = enc_num(mut out, p22, write, plan.proj_range)?
+    let p24 = enc_lit(mut out, p23, E_IMPACT, write)
+    let p25 = enc_asset(mut out, p24, write, tags, plan.base, plan.impact)?
+    let p26 = enc_lit(mut out, p25, E_DAMAGE, write)
+    let p27 = enc_num(mut out, p26, write, plan.damage)?
+    let p28 = enc_lit(mut out, p27, E_AFTER_PROJ, write)
+    let p29 = enc_asset(mut out, p28, write, tags, plan.base, plan.actor)?
+    let p30 = enc_lit(mut out, p29, E_POSITION, write)
+    let p31 = enc_num(mut out, p30, write, plan.pickup_x)?
+    let p32 = enc_ch(mut out, p31, 44, write)
+    let p33 = enc_num(mut out, p32, write, plan.pickup_y - 2.6)?
+    let p34 = enc_ch(mut out, p33, 44, write)
+    let p35 = enc_num(mut out, p34, write, plan.pickup_z)?
+    let p36 = enc_lit(mut out, p35, E_RADIUS, write)
+    let p37 = enc_num(mut out, p36, write, plan.radius)?
+    let p38 = enc_lit(mut out, p37, E_HEIGHT, write)
+    let p39 = enc_num(mut out, p38, write, plan.height)?
+    let p40 = enc_lit(mut out, p39, E_HEALTH, write)
+    let p41 = enc_num(mut out, p40, write, plan.health)?
+    let p42 = enc_lit(mut out, p41, E_SHIELD, write)
+    let p43 = enc_num(mut out, p42, write, plan.shield)?
+    enc_lit(mut out, p43, E_END, write)
+}
+
+@export("chupa_blood_halo_world_encounter")
+pub fn ffi_world_encounter(tags: [u8], mut out: [u8]) -> u64 {
+    world_encounter(tags, mut out)
+}
+
+pub fn world_encounter(tags: [u8], mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+        let required = try { enc_json(tags, mut empty, false)? }
+            catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
+        if required == 0 { return 0 }
+        if out.len() < required { return required }
+        let written = try { enc_json(tags, mut out, true)? }
+            catch { CatalogError.Malformed { .. } => return 0xffffffffffffffff }
+        if written != required { return 0xffffffffffffffff }
+        required
+}

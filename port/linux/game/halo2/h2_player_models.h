@@ -56,13 +56,13 @@ every machine), the index an identity names (NONE: not a model of the
 table) */
 char const *h2_player_models_name(
 	short model);
-unsigned long h2_player_models_identity(
+uint32_t h2_player_models_identity(
 	short model);
 short h2_player_models_from_identity(
-	unsigned long identity);
+	uint32_t identity);
 
 /* the loaded map's biped of a model (its tag index; NONE: the map has none) */
-long h2_player_models_biped(
+int32_t h2_player_models_biped(
 	short model);
 
 /* a model's customization, as the loaded map's model tag has it: its
@@ -91,8 +91,8 @@ boolean h2_player_models_set_look(
 remote player asked for, by identity: kept if this machine knows it and
 its map has its biped (TRUE), else none - the map's unit */
 boolean h2_player_models_remote_identity(
-	long player_absolute_index,
-	unsigned long identity);
+	int32_t player_absolute_index,
+	uint32_t identity);
 
 /* (players.c through player_models_unit) the unit a player spawns as, on
 the machine that decides (a local game's, a network game's host - whose
@@ -101,9 +101,9 @@ else its chosen species (h2_player_models_local_species); a
 remote player's as its identity named it (h2_player_models_remote_identity);
 a bot's by its place (HALO_H2_SPECIES: "spartan", "elite", "mixed" - bots
 alternate - the default); else unit_definition_index */
-long h2_player_models_unit(
-	long player_index,
-	long unit_definition_index);
+int32_t h2_player_models_unit(
+	int32_t player_index,
+	int32_t unit_definition_index);
 
 /* a local player's species (H2_PLAYER_MODEL_SPARTAN or _ELITE): the unit
 it plays now, else the one it spawns as next (its look, else the settings

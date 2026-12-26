@@ -26,7 +26,7 @@ Objects' shadows on a converted Halo 2 level (h2_shadows.h).
 #include <string.h>
 
 /* (render_epoch.c: changes with every map and game state replaced) */
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* ---------- constants */
 
@@ -40,15 +40,15 @@ stood there) */
 struct environment_vertex_compressed
 {
 	real_point3d position;
-	unsigned long normal;
-	unsigned long binormal;
-	unsigned long tangent;
+	uint32_t normal;
+	uint32_t binormal;
+	uint32_t tangent;
 	real_point2d texcoord;
 };
 
 struct environment_lightmap_vertex_compressed
 {
-	unsigned long incident_radiosity;
+	uint32_t incident_radiosity;
 	short lightmap_u;
 	short lightmap_v;
 };
@@ -65,7 +65,7 @@ static struct
 	char level_name[64];        /* the level the sun below is of (h2_shadows_level_resolved) */
 	boolean level_sun_found;
 	real_vector3d level_sun;    /* toward its sky's light, unit */
-	long scenario_index;        /* the scenario level is of (NONE: none yet) */
+	int32_t scenario_index;        /* the scenario level is of (NONE: none yet) */
 	boolean level;
 	void const *structure;      /* the structure the sun was found in */
 	boolean sun_found;
@@ -82,7 +82,7 @@ static void h2_shadows_find_sun(
 	struct structure_bsp *structure)
 {
 	double sum[3] = { 0.0, 0.0, 0.0 }, weight = 0.0;
-	long vertices = 0;
+	int32_t vertices = 0;
 	short l, m;
 
 	h2_shadows_globals.structure = structure;
@@ -97,7 +97,7 @@ static void h2_shadows_find_sun(
 		{
 			struct structure_material *material = TAG_BLOCK_GET_ELEMENT(&lightmap->materials, m, struct structure_material);
 			struct environment_lightmap_vertex_compressed const *lightmap_vertices;
-			long v;
+			int32_t v;
 
 			if (!material->compressed_vertex_data.address || material->vertices.count <= 0 ||
 				(material->vertices.type != _rasterizer_vertex_type_environment_uncompressed &&
@@ -136,7 +136,7 @@ static void h2_shadows_find_sun(
 			h2_shadows_globals.sun.k = (real)(sum[2] / length);
 			h2_shadows_globals.sun_found = TRUE;
 		}
-		platform_log("h2 shadows: the sun from %ld lightmap vertices: yaw %.1f pitch %.1f, agreement %.2f%s",
+		platform_log("h2 shadows: the sun from %d lightmap vertices: yaw %.1f pitch %.1f, agreement %.2f%s",
 			vertices, atan2(sum[1], sum[0]) * 180.0 / M_PI, asin(sum[2] / length) * 180.0 / M_PI, length / weight,
 			h2_shadows_globals.sun_found ? "" : " (too little: each object's own direction)");
 	}
@@ -175,8 +175,8 @@ boolean h2_shadows_sun_from_cache(
 	float *pitch)
 {
 	struct h2_cache_tag scenario, sky;
-	unsigned long skies, lights;
-	long count;
+	uint32_t skies, lights;
+	int32_t count;
 	float const *angles;
 
 	/* (the scenario's skies at 0x08, a reference each; a sky's lights at
@@ -240,9 +240,9 @@ void h2_shadows_level_resolved(
 short h2_shadows_tier(
 	void)
 {
-	static unsigned long settings_seen;
+	static uint32_t settings_seen;
 	static short tier = -1;
-	extern volatile unsigned long halo_settings_generation;
+	extern volatile uint32_t halo_settings_generation;
 
 	if (tier < 0 || settings_seen != halo_settings_generation)
 	{
@@ -285,7 +285,7 @@ short h2_shadows_tier(
 boolean h2_shadows_level(
 	void)
 {
-	static unsigned long generation;
+	static uint32_t generation;
 
 	/* (the map's generation too: consecutive maps' scenarios can have the
 	same tag index, and the structure kept would be the map gone's) */
@@ -332,7 +332,7 @@ enum
 
 struct h2_shadows_view_object
 {
-	long object_index;
+	int32_t object_index;
 	float score;
 	float alpha;
 	float velocity;
@@ -341,20 +341,20 @@ struct h2_shadows_view_object
 static struct
 {
 	boolean active;
-	unsigned long generation;
-	unsigned long milliseconds;
-	long first_person_object;   /* (the view's own body, not drawn: NONE for none) */
+	uint32_t generation;
+	uint32_t milliseconds;
+	int32_t first_person_object;   /* (the view's own body, not drawn: NONE for none) */
 	short count;
 	struct h2_shadows_view_object objects[H2_SHADOWS_VIEW_OBJECTS];
 } h2_shadows_views[H2_SHADOWS_VIEWS];
 
 static struct
 {
-	unsigned long generation;
+	uint32_t generation;
 	short count;
 	struct
 	{
-		long definition_index;
+		int32_t definition_index;
 		float start;
 	} fades[H2_SHADOWS_FADES];
 } h2_shadows_fades;
@@ -372,8 +372,8 @@ static boolean h2_shadows_setting(
 	return *setting != 0;
 }
 
-static long h2_shadows_root(
-	long object_index)
+static int32_t h2_shadows_root(
+	int32_t object_index)
 {
 	short depth;
 
@@ -389,7 +389,7 @@ static long h2_shadows_root(
 }
 
 void h2_shadows_fade_set(
-	long definition_index,
+	int32_t definition_index,
 	float start)
 {
 	if (h2_shadows_fades.generation != halo_map_generation)
@@ -407,7 +407,7 @@ void h2_shadows_fade_set(
 
 /* an object's shadow by its distance from the view: 1 whole, 0 none */
 static float h2_shadows_distance_alpha(
-	long object_index)
+	int32_t object_index)
 {
 	static int setting = -1;
 	struct object_datum *object = object_get(object_index);
@@ -433,17 +433,17 @@ static float h2_shadows_distance_alpha(
 }
 
 void h2_shadows_view_begin(
-	long const *object_indices,
+	int32_t const *object_indices,
 	short object_count,
-	float (*object_pixels)(long object_index),
-	unsigned char (*object_is_first_person)(long object_index))
+	float (*object_pixels)(int32_t object_index),
+	unsigned char (*object_is_first_person)(int32_t object_index))
 {
 	static int setting = -1;
 	short window = render.window_index;
 	struct h2_shadows_view_object found[H2_SHADOWS_VIEW_OBJECTS];
 	short found_count = 0, i, k;
-	long player_index, player_unit = NONE;
-	unsigned long now;
+	int32_t player_index, player_unit = NONE;
+	uint32_t now;
 	float frames;
 
 	if (window < 0 || window >= H2_SHADOWS_VIEWS)
@@ -543,10 +543,10 @@ static boolean h2_shadows_split_screen_kept(
 }
 
 float h2_shadows_view_alpha(
-	long object_index)
+	int32_t object_index)
 {
 	short window = render.window_index;
-	long root_index;
+	int32_t root_index;
 	float alpha;
 	short k;
 

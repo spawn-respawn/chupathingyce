@@ -62,25 +62,25 @@ enum
 struct lru_cache_block
 {
 	void *user_data;
-	unsigned long flags;
-	unsigned long age;
-	long unused;
+	uint32_t flags;
+	uint32_t age;
+	int32_t unused;
 };
 
 struct lru_cache
 {
 	char name[32];
-	long maximum_block_count;
-	long block_size;
-	long total_size;
+	int32_t maximum_block_count;
+	int32_t block_size;
+	int32_t total_size;
 	lru_block_new_proc block_new_proc;
 	lru_block_delete_proc block_delete_proc;
 	struct lru_cache_block *blocks;
 	boolean owns_blocks;
 	byte __pad39[3];
-	unsigned long next_age;
-	long block_count;
-	unsigned long signature;
+	uint32_t next_age;
+	int32_t block_count;
+	uint32_t signature;
 };
 #ifndef HALO_64BIT
 
@@ -98,7 +98,7 @@ static void lru_default_purge_block_proc(
 static void verify_lru_cache_block(
 	struct lru_cache *cache,
 	struct lru_cache_block *block);
-static long get_lru_cache_block_offset(
+static int32_t get_lru_cache_block_offset(
 	struct lru_cache *cache,
 	struct lru_cache_block *block);
 static void verify_lru_cache(
@@ -127,14 +127,14 @@ static void lru_default_purge_block_proc(
 
 struct lru_cache *lru_new(
 	char const *name,
-	long total_size,
-	long block_size,
+	int32_t total_size,
+	int32_t block_size,
 	lru_block_new_proc block_new_proc,
 	lru_block_delete_proc block_delete_proc,
 	void *blocks)
 {
 	struct lru_cache *cache;
-	long maximum_block_count;
+	int32_t maximum_block_count;
 	boolean owns_blocks;
 
 	match_assert(
@@ -231,7 +231,7 @@ void lru_dispose(
 void lru_flush(
 	struct lru_cache *cache)
 {
-	long block_index;
+	int32_t block_index;
 	struct lru_cache_block *block;
 
 	verify_lru_cache(cache);
@@ -249,7 +249,7 @@ void lru_flush(
 	return;
 }
 
-long lru_free_blocks(
+int32_t lru_free_blocks(
 	struct lru_cache *cache)
 {
 	verify_lru_cache(cache);
@@ -261,8 +261,8 @@ void *lru_allocate(
 	struct lru_cache *cache,
 	void *user_data)
 {
-	long block_index;
-	unsigned long oldest_age;
+	int32_t block_index;
+	uint32_t oldest_age;
 	struct lru_cache_block *block;
 	struct lru_cache_block *candidate = NULL;
 	void *result = NULL;
@@ -353,7 +353,7 @@ void lru_touch(
 
 /* ---------- private code */
 
-static long get_lru_cache_block_offset(
+static int32_t get_lru_cache_block_offset(
 	struct lru_cache *cache,
 	struct lru_cache_block *block)
 {
@@ -366,7 +366,7 @@ static void verify_lru_cache_block(
 	struct lru_cache *cache,
 	struct lru_cache_block *block)
 {
-	long offset;
+	int32_t offset;
 	boolean valid = FALSE;
 
 	if ((block->flags & ~FLAG(0)) == _lru_block_signature && !block->unused)
@@ -404,7 +404,7 @@ static void verify_lru_cache(
 		cache->block_new_proc &&
 		cache->block_delete_proc &&
 		cache->total_size == cache->maximum_block_count * cache->block_size &&
-		(unsigned long)cache->block_size >= _lru_block_header_size &&
+		(uint32_t)cache->block_size >= _lru_block_header_size &&
 		cache->maximum_block_count >= 0 &&
 		cache->block_count >= 0 &&
 		cache->block_count <= cache->maximum_block_count;

@@ -4,7 +4,7 @@ restore forgets the last body; the director keeps the camera on the body in
 co-op and goes back to it after a respawn and a death between frames.
 
 showing_own_body and coop_spectate_reset are taken from
-port/linux/game/coop_spectate.c and compiled with stand-ins; the director's
+games/halo/campaign/coop/coop_spectate.c and compiled with stand-ins; the director's
 and network_coop.c's parts are read from the source.
 
 Based on work by Guven and chester (OpenCE #908), relicensed GPL-3.0 under
@@ -17,9 +17,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SPECTATE = (ROOT / "port" / "linux" / "game" / "coop_spectate.c").read_text(encoding="utf-8")
-COOP = (ROOT / "port" / "linux" / "game" / "network_coop.c").read_text(encoding="utf-8")
-DIRECTOR = (ROOT / "source" / "camera" / "director.c").read_text(encoding="utf-8")
+SPECTATE = (ROOT / "games" / "halo" / "campaign" / "coop" / "coop_spectate.c").read_text(encoding="utf-8")
+COOP = (ROOT / "games" / "halo" / "multiplayer" / "native" / "network_coop.c").read_text(encoding="utf-8")
+DIRECTOR = (ROOT / "games" / "halo" / "camera" / "director.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

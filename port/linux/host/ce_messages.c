@@ -1122,10 +1122,10 @@ void ce_place_reset(struct ce_place_state *state)
 	memset(state, 0, sizeof(*state));
 }
 
-int ce_place_due(struct ce_place_state *state, long tick, long unit, long parent, int seat, const float position[3],
+int ce_place_due(struct ce_place_state *state, int32_t tick, int32_t unit, int32_t parent, int seat, const float position[3],
 	int driving)
 {
-	long rate = driving ? CE_PLACE_VEHICLE_TICKS : CE_PLACE_TICKS;
+	int32_t rate = driving ? CE_PLACE_VEHICLE_TICKS : CE_PLACE_TICKS;
 
 	if (!state->known || unit != state->unit || parent != state->parent || seat != state->seat)
 		state->forced = 1;
@@ -1146,7 +1146,7 @@ int ce_place_due(struct ce_place_state *state, long tick, long unit, long parent
 	return state->forced || tick - state->told_tick >= rate || tick < state->told_tick;
 }
 
-void ce_place_told(struct ce_place_state *state, long tick)
+void ce_place_told(struct ce_place_state *state, int32_t tick)
 {
 	state->told_tick = tick;
 	state->forced = 0;

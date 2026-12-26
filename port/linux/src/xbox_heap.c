@@ -61,7 +61,7 @@ SPV3 install in the data folder (assets_halo/spv3) at the first allocation, the 
 starts above that and the room for the port's conversions above it, and the
 part of the window past Custom Edition's own is mapped here; an OpenSauce
 map asking for its memory upgrades is read with it
-(port/linux/game/opensauce_maps.c). On the builds that read those maps, an
+(games/halo/compatibility/opensauce_maps.c). On the builds that read those maps, an
 OpenSauce maps folder does the same: assets_halo/os with a map in it, or an
 OpenSauce mod's own (assets_halo/<pack> with its ui.yelo). Without one, nothing moves */
 #include "posix.h"
@@ -73,7 +73,7 @@ OpenSauce mod's own (assets_halo/<pack> with its ui.yelo). Without one, nothing 
 typedef char verify_heap_above_opensauce_window[OPENSAUCE_TAG_CACHE_TOP + PLATFORM_CE_CONVERSION_ROOM_SIZE <=
 	OPENSAUCE_HEAP_BASE ? 1 : -1];
 const char *platform_data_root(void);
-int platform_assets_folder(const char *root, const char *name, char *path, unsigned long size);
+int platform_assets_folder(const char *root, const char *name, char *path, uint32_t size);
 
 /* whether name starts with prefix (count characters of it, all when
 count < 0), in any case */
@@ -384,9 +384,9 @@ BOOL xbox_heap_reserve_window(unsigned int address, unsigned int size)
 OpenSauce's tag window mapped, which the heap decides as it starts, so it is
 started here if nothing has started it yet; decided once, before the cache is
 made, and the same for the rest of the run */
-static unsigned long heap_texture_cache_size, heap_texture_cache_standard_size;
+static uint32_t heap_texture_cache_size, heap_texture_cache_standard_size;
 
-unsigned long xbox_heap_texture_cache_size(unsigned long standard, unsigned long opensauce)
+uint32_t xbox_heap_texture_cache_size(uint32_t standard, uint32_t opensauce)
 {
 	if (!heap_texture_cache_size)
 	{
@@ -456,7 +456,7 @@ void *xbox_heap_allocate(size_t size, BOOL zero)
 	pthread_mutex_unlock(&heap_lock);
 	if (!block)
 	{
-		platform_log("Xbox heap exhausted (%lu bytes requested)", (unsigned long)size);
+		platform_log("Xbox heap exhausted (%u bytes requested)", (uint32_t)size);
 		return NULL;
 	}
 	if (zero)

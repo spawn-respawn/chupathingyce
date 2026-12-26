@@ -130,37 +130,37 @@ difficulty (easy's not given: Normal's); ODSTs their own */
 static float const sa_accuracy[4][3] = { { 0.0f, 0.5f, 9.0f }, { 0.0f, 0.5f, 9.0f }, { 0.25f, 0.75f, 6.0f }, { 0.5f, 1.0f, 3.0f } };
 static float const sa_accuracy_odst[4][3] = { { 0.25f, 0.75f, 6.0f }, { 0.25f, 0.75f, 6.0f }, { 0.5f, 1.0f, 3.0f }, { 0.75f, 1.0f, 3.0f } };
 
-#define SA_RULE_COUNT ((long)NUMBEROF(sa_rules))
+#define SA_RULE_COUNT ((int32_t)NUMBEROF(sa_rules))
 #define SA_GAP_TICKS 11
 
 /* per actor (by its absolute index) */
 static struct
 {
-	long actor_index;
+	int32_t actor_index;
 	short rule;                 /* NONE: none of the rules */
 	short previous_fire_state;
 	short previous_trigger_delay;
 	short rounds_wanted, rounds_fired, interval_step;
-	long burst_tick, last_round_tick;
-	long accuracy_target, accuracy_tick;    /* (the target kept since this tick) */
+	int32_t burst_tick, last_round_tick;
+	int32_t accuracy_target, accuracy_tick;    /* (the target kept since this tick) */
 	/* Halo 3's combat status, reported */
 	short h3_status;
-	long h3_status_tick;
-	long target_unit;
-	long target_lost_tick;
-	long under_fire_until;
-	long target_died_tick;
-	long last_melee_time;
+	int32_t h3_status_tick;
+	int32_t target_unit;
+	int32_t target_lost_tick;
+	int32_t under_fire_until;
+	int32_t target_died_tick;
+	int32_t last_melee_time;
 	real last_shield, last_body;
-	long bursts, rounds;
+	int32_t bursts, rounds;
 } sa_actors[MAXIMUM_ACTORS];
 
 static struct
 {
 	short on;                   /* -1: not asked yet */
 	short log;
-	unsigned long variants_generation;
-	long variants_set;
+	uint32_t variants_generation;
+	int32_t variants_set;
 } sa = { .on = -1, .variants_generation = ~0UL };
 
 boolean h3_spec_ai(void)
@@ -214,9 +214,9 @@ boolean h3_spec_squad_wanted(char const *name)
 /* ---------- a deterministic draw (not the game's random seed: these rules
 draw their own, so the game's sequence is the engine's) */
 
-static real sa_draw(unsigned long a, unsigned long b, unsigned long c)
+static real sa_draw(uint32_t a, uint32_t b, uint32_t c)
 {
-	unsigned long h = a * 0x9E3779B1UL ^ (b + 0x7F4A7C15UL) * 0x85EBCA6BUL ^ c * 0xC2B2AE35UL;
+	uint32_t h = a * 0x9E3779B1UL ^ (b + 0x7F4A7C15UL) * 0x85EBCA6BUL ^ c * 0xC2B2AE35UL;
 
 	h ^= h >> 15;
 	h *= 0x2C1B3C6DUL;
@@ -235,12 +235,12 @@ static real sa_lerp(real a, real b, real t)
 
 /* the actor's accuracy now: from the low bound when it took its target to
 the high bound over the difficulty's time */
-static real sa_accuracy_now(long absolute, struct actor_datum *actor, long tick)
+static real sa_accuracy_now(int32_t absolute, struct actor_datum *actor, int32_t tick)
 {
 	short d = PIN(game_difficulty_level_get(), 0, 3);
 	char const *variant = actor->meta.variant_definition_index != NONE ? tag_get_name(actor->meta.variant_definition_index) : NULL;
 	float const *bounds = variant && strstr(variant, "odst") ? sa_accuracy_odst[d] : sa_accuracy[d];
-	long target = actor->target.target_prop_index;
+	int32_t target = actor->target.target_prop_index;
 	real t;
 
 	if (target != sa_actors[absolute].accuracy_target)
@@ -257,7 +257,7 @@ static real sa_accuracy_now(long absolute, struct actor_datum *actor, long tick)
 	/* (the rise from the low bound over the difficulty's time, again on every
 	new target - h3_ai_round2.c's accuracy) */
 	{
-		boolean h3_ai2_accuracy(long actor_index, real *accuracy);
+		boolean h3_ai2_accuracy(int32_t actor_index, real *accuracy);
 		real accuracy;
 
 		if (sa_actors[absolute].actor_index != NONE && h3_ai2_accuracy(sa_actors[absolute].actor_index, &accuracy))
@@ -266,7 +266,7 @@ static real sa_accuracy_now(long absolute, struct actor_datum *actor, long tick)
 	return sa_lerp(bounds[0], bounds[1], t);
 }
 
-static unsigned long sa_draw_seed;
+static uint32_t sa_draw_seed;
 
 static short sa_interval_now(struct sa_rule const *rule, real accuracy)
 {
@@ -306,7 +306,7 @@ static boolean sa_name_matches(char const *pattern, char const *name, size_t len
 static short sa_rule_of_name(char const *tag_name)
 {
 	char const *name, *space, *weapon_end;
-	long r;
+	int32_t r;
 
 	if (!tag_name || strncmp(tag_name, "h3\\ai\\", 6))
 		return NONE;
@@ -375,9 +375,9 @@ engine's own charge adds the rest - measured) */
 
 static void sa_variants_update(void)
 {
-	extern unsigned long halo_map_generation;
+	extern uint32_t halo_map_generation;
 	struct tag_iterator tags;
-	long tag_index;
+	int32_t tag_index;
 
 	if (sa.variants_generation == halo_map_generation)
 		return;
@@ -480,7 +480,7 @@ static void sa_variants_update(void)
 		}
 	}
 	if (sa.log)
-		platform_log("h3 spec ai: %ld variants on the spec's bursts", sa.variants_set);
+		platform_log("h3 spec ai: %d variants on the spec's bursts", sa.variants_set);
 }
 
 /* ---------- Halo 3's combat status, reported
@@ -505,16 +505,16 @@ enum
 	SA_MODE_ASLEEP = 1,
 };
 
-static short sa_status_of(long absolute, struct actor_datum *actor, struct unit_datum *unit, long tick)
+static short sa_status_of(int32_t absolute, struct actor_datum *actor, struct unit_datum *unit, int32_t tick)
 {
 	short engine = actor->state.combat_status;
-	long lost;
+	int32_t lost;
 
 	if (actor->state.mode == SA_MODE_ASLEEP)
 		return 0;
 	if (sa_actors[absolute].target_died_tick != NONE)
 	{
-		long since = tick - sa_actors[absolute].target_died_tick;
+		int32_t since = tick - sa_actors[absolute].target_died_tick;
 
 		if (since <= 1)
 			return 3;
@@ -526,7 +526,7 @@ static short sa_status_of(long absolute, struct actor_datum *actor, struct unit_
 	lost = sa_actors[absolute].target_lost_tick;
 	if (lost != NONE && engine >= SA_ENGINE_DEFINITE)
 	{
-		long since = tick - lost;
+		int32_t since = tick - lost;
 
 		if (since == 0)
 			return 7;
@@ -557,9 +557,9 @@ static short sa_status_of(long absolute, struct actor_datum *actor, struct unit_
 }
 
 /* (tests) the reported status of an actor, -1 none */
-short h3_spec_ai_status(long actor_index)
+short h3_spec_ai_status(int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	if (absolute < 0 || absolute >= MAXIMUM_ACTORS || sa_actors[absolute].actor_index != actor_index)
 		return -1;
@@ -568,7 +568,7 @@ short h3_spec_ai_status(long actor_index)
 
 /* ---------- each tick, after the actors' updates (hs_update's time) */
 
-static void sa_actor_new(long absolute, long actor_index, struct actor_datum *actor)
+static void sa_actor_new(int32_t absolute, int32_t actor_index, struct actor_datum *actor)
 {
 	memset(&sa_actors[absolute], 0, sizeof(sa_actors[absolute]));
 	sa_actors[absolute].actor_index = actor_index;
@@ -584,12 +584,12 @@ static void sa_actor_new(long absolute, long actor_index, struct actor_datum *ac
 	sa_actors[absolute].last_melee_time = actor->emotions.last_melee_attack_time;
 	sa_actors[absolute].last_shield = sa_actors[absolute].last_body = -1.0f;
 	if (sa.log)
-		platform_log("h3 spec ai: actor %lx variant %lx (%s): rule %d", (unsigned long)actor_index,
-			(unsigned long)actor->meta.variant_definition_index, actor->meta.variant_definition_index != NONE ?
+		platform_log("h3 spec ai: actor %x variant %x (%s): rule %d", (uint32_t)actor_index,
+			(uint32_t)actor->meta.variant_definition_index, actor->meta.variant_definition_index != NONE ?
 			tag_get_name(actor->meta.variant_definition_index) : "-", (int)sa_actors[absolute].rule);
 }
 
-static void sa_bursts(long absolute, long actor_index, struct actor_datum *actor, long tick)
+static void sa_bursts(int32_t absolute, int32_t actor_index, struct actor_datum *actor, int32_t tick)
 {
 	struct sa_rule const *rule;
 	short state = actor->control.fire_state;
@@ -605,7 +605,7 @@ static void sa_bursts(long absolute, long actor_index, struct actor_datum *actor
 	{
 		struct unit_datum *unit = actor->meta.unit_index != NONE ? (struct unit_datum *)object_try_and_get(actor->meta.unit_index) : NULL;
 		short slot = unit ? unit->unit.current_weapon_index : NONE;
-		long weapon = unit && slot >= 0 && slot < MAXIMUM_WEAPONS_PER_UNIT ? unit->unit.weapon_object_indices[slot] : NONE;
+		int32_t weapon = unit && slot >= 0 && slot < MAXIMUM_WEAPONS_PER_UNIT ? unit->unit.weapon_object_indices[slot] : NONE;
 		char const *weapon_name = weapon != NONE && object_try_and_get(weapon) ? tag_get_name(object_get(weapon)->definition_index) : NULL;
 
 		if (!unit || unit->object.parent_object_index != NONE || !weapon_name || !strstr(weapon_name, rule->weapon))
@@ -641,13 +641,13 @@ static void sa_bursts(long absolute, long actor_index, struct actor_datum *actor
 			/* (the burst's length drawn at the accuracy now; the
 			rounds in it at the pull spacing now - at least one) */
 			real accuracy = sa_accuracy_now(absolute, actor, tick);
-			short length = sa_span_draw(rule->burst, accuracy, sa_draw((unsigned long)actor_index, (unsigned long)tick, 1));
+			short length = sa_span_draw(rule->burst, accuracy, sa_draw((uint32_t)actor_index, (uint32_t)tick, 1));
 			short interval = sa_interval_now(rule, accuracy);
 
 			/* (the rounds that fit in the burst's length at the pull spacing - 0.8-1.6 s at 7.5 ticks:
 			3-6, median 4, as measured; one more made the median 6) */
 			sa_actors[absolute].rounds_wanted = (short)MAX(1, interval > 0 ? (length * 2 + interval) / (2 * interval) : 1);
-			sa_draw_seed = (unsigned long)actor_index * 2654435761UL + (unsigned long)tick;
+			sa_draw_seed = (uint32_t)actor_index * 2654435761UL + (uint32_t)tick;
 		}
 		sa_actors[absolute].rounds_fired = 0;
 		sa_actors[absolute].burst_tick = tick;
@@ -667,7 +667,7 @@ static void sa_bursts(long absolute, long actor_index, struct actor_datum *actor
 			/* its last round: the burst ends (the engine pauses next tick) */
 			actor->control.fire_state_timer = 0;
 			if (sa.log)
-				platform_log("h3 spec ai: burst %ld actor %lx rule %d: %d rounds in %ld ticks", tick, (unsigned long)actor_index,
+				platform_log("h3 spec ai: burst %d actor %x rule %d: %d rounds in %d ticks", tick, (uint32_t)actor_index,
 					(int)sa_actors[absolute].rule, (int)sa_actors[absolute].rounds_fired, tick - sa_actors[absolute].burst_tick);
 		}
 		else if (actor->control.fire_state_timer < interval + 2)
@@ -681,29 +681,29 @@ static void sa_bursts(long absolute, long actor_index, struct actor_datum *actor
 	{
 		actor->control.fire_state_timer = 0;
 		if (sa.log)
-			platform_log("h3 spec ai: burst %ld actor %lx rule %d: cut at %d rounds of %d (no pull for %ld ticks)", tick,
-				(unsigned long)actor_index, (int)sa_actors[absolute].rule, (int)sa_actors[absolute].rounds_fired,
+			platform_log("h3 spec ai: burst %d actor %x rule %d: cut at %d rounds of %d (no pull for %d ticks)", tick,
+				(uint32_t)actor_index, (int)sa_actors[absolute].rule, (int)sa_actors[absolute].rounds_fired,
 				(int)sa_actors[absolute].rounds_wanted, tick - sa_actors[absolute].last_round_tick);
 	}
 	if (state == _actor_fire_state_pausing && previous == _actor_fire_state_bursting)
 	{
 		/* the pause, trigger off -> on */
 		short pause = (short)MAX(1, sa_span_draw(rule->pause, sa_accuracy_now(absolute, actor, tick),
-			sa_draw((unsigned long)actor_index, (unsigned long)tick, 3)));
+			sa_draw((uint32_t)actor_index, (uint32_t)tick, 3)));
 
 		actor->control.fire_state_timer = pause;
 		if (sa.log)
-			platform_log("h3 spec ai: pause %ld actor %lx rule %d: %d ticks", tick, (unsigned long)actor_index,
+			platform_log("h3 spec ai: pause %d actor %x rule %d: %d ticks", tick, (uint32_t)actor_index,
 				(int)sa_actors[absolute].rule, (int)pause);
 	}
 	sa_actors[absolute].previous_fire_state = actor->control.fire_state;
 	sa_actors[absolute].previous_trigger_delay = actor->control.trigger_delay_timer;
 }
 
-static void sa_status(long absolute, long actor_index, struct actor_datum *actor, long tick)
+static void sa_status(int32_t absolute, int32_t actor_index, struct actor_datum *actor, int32_t tick)
 {
 	struct unit_datum *unit = actor->meta.unit_index != NONE ? (struct unit_datum *)object_try_and_get(actor->meta.unit_index) : NULL;
-	long target = NONE;
+	int32_t target = NONE;
 	short status;
 
 	if (actor->target.target_prop_index != NONE)
@@ -748,7 +748,7 @@ static void sa_status(long absolute, long actor_index, struct actor_datum *actor
 	if (status != sa_actors[absolute].h3_status)
 	{
 		if (sa.log)
-			platform_log("h3 spec ai: status %ld actor %lx %d -> %d (engine %d, mode %d, action %d) after %ld", tick, (unsigned long)actor_index,
+			platform_log("h3 spec ai: status %d actor %x %d -> %d (engine %d, mode %d, action %d) after %d", tick, (uint32_t)actor_index,
 				(int)sa_actors[absolute].h3_status, (int)status, (int)actor->state.combat_status, (int)actor->state.mode,
 				(int)actor->state.action, sa_actors[absolute].h3_status_tick ? tick - sa_actors[absolute].h3_status_tick : 0L);
 		sa_actors[absolute].h3_status = status;
@@ -759,7 +759,7 @@ static void sa_status(long absolute, long actor_index, struct actor_datum *actor
 		actor->emotions.last_melee_attack_time != sa_actors[absolute].last_melee_time + 1)
 	{
 		if (sa.log)
-			platform_log("h3 spec ai: melee %ld actor %lx (%ld after the last)", tick, (unsigned long)actor_index,
+			platform_log("h3 spec ai: melee %d actor %x (%d after the last)", tick, (uint32_t)actor_index,
 				sa_actors[absolute].last_melee_time != NONE ? actor->emotions.last_melee_attack_time - sa_actors[absolute].last_melee_time : -1L);
 		sa_actors[absolute].last_melee_time = actor->emotions.last_melee_attack_time;
 	}
@@ -769,19 +769,19 @@ H2_ALIGN void h3_spec_ai_update(void)
 {
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long tick;
+	int32_t tick;
 
 	if (!h3_spec_ai() || !actor_data)
 		return;
 	sa_variants_update();
-	tick = (long)game_time_get();
+	tick = (int32_t)game_time_get();
 	/* (a new level or a revert - time going back - starts every
 	actor's state again; its accuracy's clock otherwise lay in the checkpoint's future) */
 	{
-		extern unsigned long halo_map_generation;
-		static unsigned long generation = ~0UL;
-		static long last_tick = -1;
-		long k;
+		extern uint32_t halo_map_generation;
+		static uint32_t generation = ~0UL;
+		static int32_t last_tick = -1;
+		int32_t k;
 
 		if (generation != halo_map_generation || tick < last_tick)
 		{
@@ -794,7 +794,7 @@ H2_ALIGN void h3_spec_ai_update(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 		if (absolute < 0 || absolute >= MAXIMUM_ACTORS)
 			continue;

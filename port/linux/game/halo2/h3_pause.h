@@ -30,7 +30,7 @@ struct h3_pause_ui_view
 	char rows[H3_PAUSE_ROWS][H3_PAUSE_NAME];
 	/* the player's name and colour (0xRRGGBB), on the frame's strip */
 	wchar_t player_name[32];
-	unsigned long player_color;
+	uint32_t player_color;
 	/* the question asked over it: its two answers, "" none asked */
 	char title[H3_PAUSE_NAME], message[160];
 	char answers[2][H3_PAUSE_NAME];

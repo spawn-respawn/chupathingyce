@@ -37,12 +37,12 @@ enum
 struct h3x_section
 {
 	unsigned char *data;        /* MCC's layout, little-endian; an address is an offset in it */
-	unsigned long size;
-	long tag_count;             /* the map's tags, then the lightmap BSPs made from its sLdT */
-	long map_tag_count;
-	unsigned long *tag_groups;
-	unsigned long *tag_addresses; /* 0: no data (a group the tables do not know) */
-	long untranslated;          /* (the log) tags of groups with no table */
+	uint32_t size;
+	int32_t tag_count;             /* the map's tags, then the lightmap BSPs made from its sLdT */
+	int32_t map_tag_count;
+	uint32_t *tag_groups;
+	uint32_t *tag_addresses; /* 0: no data (a group the tables do not know) */
+	int32_t untranslated;          /* (the log) tags of groups with no table */
 };
 
 /* the 360 tag section (big-endian, as in the file; its virtual base and the
@@ -51,18 +51,18 @@ cannot be. A translated pointer is written as MCC writes one: the address
 over four (h3_cache.c's address_of_pointer with a virtual base of 0) */
 boolean h3x_translate(
 	unsigned char const *tags,
-	unsigned long tags_size,
-	unsigned long virtual_base,
-	unsigned long index_address,
+	uint32_t tags_size,
+	uint32_t virtual_base,
+	uint32_t index_address,
 	struct h3x_section *section,
 	char *why,
-	long why_size);
+	int32_t why_size);
 void h3x_section_free(
 	struct h3x_section *section);
 
 /* a 360 string id's place in the string table (NONE: none) */
-long h3x_string_index(
-	unsigned long string_id);
+int32_t h3x_string_index(
+	uint32_t string_id);
 
 /* a resource's control (big-endian, as read) made little-endian, by the
 resource type's name: every word swapped, and the 16-bit pairs of the
@@ -70,50 +70,50 @@ types that have them; before the fixups are applied */
 void h3x_swap_control(
 	char const *type_name,
 	unsigned char *control,
-	unsigned long size,
-	unsigned long root);
+	uint32_t size,
+	uint32_t root);
 
 /* a vertex buffer's bytes (of declaration and stride) made little-endian */
 void h3x_swap_vertices(
 	short declaration,
 	short stride,
 	unsigned char *data,
-	unsigned long size);
+	uint32_t size);
 /* 16-bit indices made little-endian */
 void h3x_swap16(
 	unsigned char *data,
-	unsigned long size);
+	uint32_t size);
 void h3x_swap_collision(
 	int k,
 	unsigned char *data,
-	long count);
+	int32_t count);
 void h3x_swap32(
 	unsigned char *data,
-	unsigned long size);
+	uint32_t size);
 
 /* a tiled texture's level's bytes (its sides in blocks, its blocks' bytes) */
-unsigned long h3x_tiled_size(
-	unsigned long blocks_wide,
-	unsigned long blocks_high,
-	unsigned long block_bytes);
+uint32_t h3x_tiled_size(
+	uint32_t blocks_wide,
+	uint32_t blocks_high,
+	uint32_t block_bytes);
 /* the bytes a tiled level's blocks actually reach: the last block's end
 (a level less than 32 blocks high does not fill its last row of tiles: the
 retail disc stores Snowbound's aurora_base, 64x16 blocks, in 14336 bytes,
 not the padded 16384). Never more than h3x_tiled_size */
-unsigned long h3x_tiled_extent(
-	unsigned long blocks_wide,
-	unsigned long blocks_high,
-	unsigned long block_bytes);
+uint32_t h3x_tiled_extent(
+	uint32_t blocks_wide,
+	uint32_t blocks_high,
+	uint32_t block_bytes);
 /* a 360 texture's level untiled (in: its tiled bytes) into out (linear),
 each word of word bytes (2, 4; 1: none) made little-endian; FALSE if in is
 short of the tiles */
 boolean h3x_untile(
 	unsigned char const *in,
-	unsigned long in_size,
+	uint32_t in_size,
 	unsigned char *out,
-	unsigned long blocks_wide,
-	unsigned long blocks_high,
-	unsigned long block_bytes,
+	uint32_t blocks_wide,
+	uint32_t blocks_high,
+	uint32_t block_bytes,
 	int word);
 
 /* a 360 texture's level stored linear - not tiled: its bitmap resource's
@@ -123,17 +123,17 @@ of 32 blocks apart (the last row only as wide as the level), each word of
 word bytes made little-endian; FALSE if in is short */
 #define H3X_TEXTURE_TILED_WORD 0x30
 #define H3X_TEXTURE_TILED_BIT 0x100UL
-unsigned long h3x_linear_size(
-	unsigned long blocks_wide,
-	unsigned long blocks_high,
-	unsigned long block_bytes);
+uint32_t h3x_linear_size(
+	uint32_t blocks_wide,
+	uint32_t blocks_high,
+	uint32_t block_bytes);
 boolean h3x_unlinear(
 	unsigned char const *in,
-	unsigned long in_size,
+	uint32_t in_size,
 	unsigned char *out,
-	unsigned long blocks_wide,
-	unsigned long blocks_high,
-	unsigned long block_bytes,
+	uint32_t blocks_wide,
+	uint32_t blocks_high,
+	uint32_t block_bytes,
 	int word);
 
 /* a model's vertices (the 360's rigid, 24 bytes, or skinned, 32 bytes:
@@ -143,7 +143,7 @@ frame as 16-bit fractions); NULL if the stride is no 360's. The caller
 frees it */
 unsigned char *h3x_model_vertices(
 	unsigned char const *in,
-	long count,
+	int32_t count,
 	short stride,
 	short *mcc_stride);
 
@@ -151,23 +151,23 @@ unsigned char *h3x_model_vertices(
 flags, its movement data) made little-endian */
 void h3x_swap_animation(
 	unsigned char *data,
-	unsigned long static_size,
-	unsigned long animated_size,
-	unsigned long static_flags,
-	unsigned long animated_flags,
-	unsigned long movement);
+	uint32_t static_size,
+	uint32_t animated_size,
+	uint32_t static_flags,
+	uint32_t animated_flags,
+	uint32_t movement);
 
 /* the same, the level's blocks from (x0, y0) of the tiled surface: the
 second of an interleaved pair of small images */
 boolean h3x_untile_at(
 	unsigned char const *in,
-	unsigned long in_size,
+	uint32_t in_size,
 	unsigned char *out,
-	unsigned long blocks_wide,
-	unsigned long blocks_high,
-	unsigned long block_bytes,
+	uint32_t blocks_wide,
+	uint32_t blocks_high,
+	uint32_t block_bytes,
 	int word,
-	unsigned long x0,
-	unsigned long y0);
+	uint32_t x0,
+	uint32_t y0);
 
 #endif

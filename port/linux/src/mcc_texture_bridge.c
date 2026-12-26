@@ -33,17 +33,17 @@ struct mcc_gpu_texture {
     void const *bitmap;
     DWORD header[5];
     void const *pixels;
-    unsigned long bytes;
+    uint32_t bytes;
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
     const void *bc7;
-    unsigned long bc7_bytes;
+    uint32_t bc7_bytes;
 #endif
     mcc_texture_handle texture;
     D3DCOLOR palette[256];
     BOOL palette_present;
     mcc_texture_target target;
     struct xgpu_texture_description description;
-    long hud_asset;
+    int32_t hud_asset;
     BOOL failed;
 };
 static struct mcc_gpu_texture *mcc_gpu_textures[MCC_TEXTURE_BUCKETS];
@@ -56,15 +56,15 @@ int config_boolean(char const *name);
  * (hud_hires_tags.c), never by name alone, so custom art keeps its look.
  * The setting is checked at draw time, so turning High-Res HUD off
  * immediately restores the original GPU texture. */
-static long mcc_hud_texture_asset(void const *bitmap)
+static int32_t mcc_hud_texture_asset(void const *bitmap)
 {
-    long asset=hud_hires_mcc_asset(bitmap);
-    return asset>=0 && asset<(long)hud_hires_embedded_count && hud_hires_embedded[asset].mcc ? asset : -1;
+    int32_t asset=hud_hires_mcc_asset(bitmap);
+    return asset>=0 && asset<(int32_t)hud_hires_embedded_count && hud_hires_embedded[asset].mcc ? asset : -1;
 }
 
-static unsigned long mcc_texture_bucket(void const *bitmap)
+static uint32_t mcc_texture_bucket(void const *bitmap)
 {
-    return (((unsigned long)(uintptr_t)bitmap >> 4) * 2654435761UL) % MCC_TEXTURE_BUCKETS;
+    return (((uint32_t)(uintptr_t)bitmap >> 4) * 2654435761UL) % MCC_TEXTURE_BUCKETS;
 }
 
 void *mcc_texture_bridge_find(void const *bitmap)
@@ -92,13 +92,13 @@ void mcc_texture_bridge_meter(void const *bitmap)
         }
 }
 
-static void *mcc_texture_register(void const *bitmap,unsigned long format,
-    unsigned long size,void const *pixels,unsigned long bytes,
-    unsigned long width,unsigned long height,unsigned long pitch)
+static void *mcc_texture_register(void const *bitmap,uint32_t format,
+    uint32_t size,void const *pixels,uint32_t bytes,
+    uint32_t width,uint32_t height,uint32_t pitch)
 {
     struct mcc_gpu_texture *entry;
     struct xgpu_texture_description description;
-    unsigned long face_bytes,faces,bucket;
+    uint32_t face_bytes,faces,bucket;
     void *existing=mcc_texture_bridge_find(bitmap);
     if (existing) return existing;
     if (!bitmap || !pixels || !bytes) return NULL;
@@ -136,16 +136,16 @@ static void *mcc_texture_register(void const *bitmap,unsigned long format,
     return entry->header;
 }
 
-void *mcc_texture_bridge_register(void const *bitmap,unsigned long format,
-    unsigned long size,void const *pixels,unsigned long bytes)
+void *mcc_texture_bridge_register(void const *bitmap,uint32_t format,
+    uint32_t size,void const *pixels,uint32_t bytes)
 {
     return mcc_texture_register(bitmap,format,size,pixels,bytes,0,0,0);
 }
 
 /* Linear Xbox headers have only 12-bit dimensions and an 8-bit pitch.
  * Keep wider MCC dimensions in the identity-checked descriptor instead. */
-void *mcc_texture_bridge_register_linear(void const *bitmap,unsigned long format,
-    unsigned long width,unsigned long height,unsigned long pitch,void const *pixels,unsigned long bytes)
+void *mcc_texture_bridge_register_linear(void const *bitmap,uint32_t format,
+    uint32_t width,uint32_t height,uint32_t pitch,void const *pixels,uint32_t bytes)
 {
     return mcc_texture_register(bitmap,format,0,pixels,bytes,width,height,pitch);
 }
@@ -167,7 +167,7 @@ int mcc_texture_bridge_native_bc7(void)
     return xgpu_mcc_native_bc7();
 }
 
-void mcc_texture_bridge_set_bc7(const void *bitmap, const void *pixels, unsigned long bytes)
+void mcc_texture_bridge_set_bc7(const void *bitmap, const void *pixels, uint32_t bytes)
 {
     for (struct mcc_gpu_texture *entry=mcc_gpu_textures[mcc_texture_bucket(bitmap)];entry;entry=entry->next) {
         if (entry->bitmap!=bitmap) continue;
@@ -250,7 +250,7 @@ BOOL xgpu_mcc_texture_get(DWORD const *resource,D3DCOLOR const *palette,
  * identity check as xgpu_mcc_texture_get, then the immutable pixels for its
  * own upload. FALSE for a header that is not an MCC texture's. */
 BOOL xgpu_mcc_texture_source(DWORD const *resource,struct xgpu_texture_description *description,
-    void const **pixels,unsigned long *bytes,long *hud_asset)
+    void const **pixels,uint32_t *bytes,int32_t *hud_asset)
 {
     struct mcc_gpu_texture *entry;
     for (entry=mcc_gpu_hardware[mcc_texture_bucket(resource)];entry;entry=entry->hardware_next) {
@@ -264,19 +264,19 @@ BOOL xgpu_mcc_texture_source(DWORD const *resource,struct xgpu_texture_descripti
 
 /* a texture the renderer could not make: counted, the first few named,
  * and the count logged when the map's textures go */
-static unsigned long mcc_texture_failures;
+static uint32_t mcc_texture_failures;
 
 void xgpu_mcc_texture_failed(struct xgpu_texture_description const *description,char const *reason)
 {
     if (mcc_texture_failures++<8)
-        platform_log("mcc textures: a %lux%lux%lu texture (format %02lx, %lu levels) is not drawn: %s",
-            description->width,description->height,description->depth,(unsigned long)description->format,
-            (unsigned long)description->levels,reason);
+        platform_log("mcc textures: a %ux%ux%u texture (format %02x, %u levels) is not drawn: %s",
+            description->width,description->height,description->depth,(uint32_t)description->format,
+            (uint32_t)description->levels,reason);
 }
 
 void mcc_texture_bridge_hud_refresh(void)
 {
-    unsigned long bucket;
+    uint32_t bucket;
     struct mcc_gpu_texture *entry;
     for (bucket=0;bucket<MCC_TEXTURE_BUCKETS;bucket++)
         for (entry=mcc_gpu_textures[bucket];entry;entry=entry->next)
@@ -285,9 +285,9 @@ void mcc_texture_bridge_hud_refresh(void)
 
 void mcc_texture_bridge_dispose(void)
 {
-    unsigned long bucket;
+    uint32_t bucket;
     if (mcc_texture_failures)
-        platform_log("mcc textures: %lu textures of this map were not drawn (the first are named above)",
+        platform_log("mcc textures: %u textures of this map were not drawn (the first are named above)",
             mcc_texture_failures);
     mcc_texture_failures=0;
     memset(mcc_gpu_hardware,0,sizeof(mcc_gpu_hardware));
@@ -303,14 +303,14 @@ void mcc_texture_bridge_dispose(void)
     }
 }
 
-unsigned long mcc_texture_bridge_prepare(void const *bitmap, unsigned long budget)
+uint32_t mcc_texture_bridge_prepare(void const *bitmap, uint32_t budget)
 {
 #ifndef HALO_GL_ES
     struct mcc_gpu_texture *entry;
     for (entry=mcc_gpu_textures[mcc_texture_bucket(bitmap)];entry;entry=entry->next) {
         struct xgpu_texture_description const *description=&entry->description;
         unsigned long long estimate=0;
-        unsigned long width,height,depth,level;
+        uint32_t width,height,depth,level;
         if (entry->bitmap!=bitmap) continue;
 #ifdef HALO_BGFX
         /* (bgfx uploads its own copies as it draws: d3d8_bgfx.inl) */
@@ -343,7 +343,7 @@ unsigned long mcc_texture_bridge_prepare(void const *bitmap, unsigned long budge
         entry->texture=mcc_texture_upload(entry,NULL);
         if (entry->texture) {
             entry->palette_present=FALSE;
-            return (unsigned long)estimate;
+            return (uint32_t)estimate;
         }
         return 0;
     }

@@ -17,9 +17,9 @@ def run(cc, sanitize=False):
             cc, "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion",
             "-Wsign-conversion", "-Wshadow", "-Wstrict-prototypes", "-Wmissing-prototypes",
             "-Wformat=2", "-Wundef", "-Wwrite-strings", "-Werror",
-            "-I", str(ROOT / "source"),
-            str(ROOT / "source/engine_ai/aim.c"),
-            str(ROOT / "source/engine_ai/claims.c"),
+            "-I", str(ROOT / "engine"),
+            str(ROOT / "engine/ai/aim.c"),
+            str(ROOT / "engine/ai/claims.c"),
             str(ROOT / "tools/test_engine_ai_aim_claims.c"),
             "-o", str(executable),
         ]

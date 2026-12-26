@@ -1,0 +1,55 @@
+namespace chupa.physics
+
+@repr(C) @derive(Copy)
+pub struct RoomPoint2 { x: f32, y: f32 }
+
+@repr(C) @derive(Copy)
+pub struct Box2 { left: f32, top: f32, right: f32, bottom: f32 }
+
+fn sweep_axis(bounds: Box2, solids: [Box2], start: f32, across: f32,
+              delta: f32, half: f32, horizontal: bool) -> f32 {
+    let lower = (if horizontal { bounds.left } else { bounds.top }) + half
+    let upper = (if horizontal { bounds.right } else { bounds.bottom }) - half
+    let mut_end = start + delta
+    if mut_end < lower { mut_end = lower }
+    if mut_end > upper { mut_end = upper }
+    let i: u64 = 0
+    while i < solids.len() {
+        let solid = solids[i]
+        let across_min = (if horizontal { solid.top } else { solid.left }) - half
+        let across_max = (if horizontal { solid.bottom } else { solid.right }) + half
+        let near = (if horizontal { solid.left } else { solid.top }) - half
+        let far = (if horizontal { solid.right } else { solid.bottom }) + half
+        if !(across <= across_min || across >= across_max) {
+            if start <= near && mut_end > near { mut_end = near }
+            else if start >= far && mut_end < far { mut_end = far }
+        }
+        i += 1
+    }
+    mut_end
+}
+
+@export("chupa_blood_physics_room_move")
+pub fn ffi_room_move(bounds: Box2, solids: [Box2], start: RoomPoint2, delta: RoomPoint2,
+                     half_extent: f32) -> RoomPoint2 {
+    room_move(bounds, solids, start, delta, half_extent)
+}
+
+pub fn room_move(bounds: Box2, solids: [Box2], start: RoomPoint2, delta: RoomPoint2,
+                 half_extent: f32) -> RoomPoint2 {
+    let x = sweep_axis(bounds, solids, start.x, start.y, delta.x, half_extent, true)
+    let y = sweep_axis(bounds, solids, start.y, x, delta.y, half_extent, false)
+    RoomPoint2 { x: x, y: y }
+}
+
+test "room sweep clips against bounds and solids" {
+    let bounds = Box2 { left: 0.0, top: 0.0, right: 10.0, bottom: 10.0 }
+    let solid = Box2 { left: 4.0, top: 2.0, right: 6.0, bottom: 5.0 }
+    let solids = [solid]
+    let result = ffi_room_move(bounds, solids, RoomPoint2 { x: 2.0, y: 3.0 },
+                               RoomPoint2 { x: 5.0, y: 0.0 }, 0.5)
+    assert result.x == 3.5 && result.y == 3.0
+    let clamped = ffi_room_move(bounds, solids, RoomPoint2 { x: 9.0, y: 1.0 },
+                                RoomPoint2 { x: 5.0, y: -5.0 }, 0.5)
+    assert clamped.x == 9.5 && clamped.y == 0.5
+}

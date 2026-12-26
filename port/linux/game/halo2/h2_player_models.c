@@ -26,7 +26,7 @@ object's: network_objects.c).
 #include "player_looks.h"
 #include "scene_packs.h"
 
-int bots_player_is_bot(long player_index);
+int bots_player_is_bot(int32_t player_index);
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,9 +69,9 @@ static struct
 
 /* FNV-1a over the model's name and its biped's path: the same on every
 machine and build */
-static unsigned long identity_of(short model)
+static uint32_t identity_of(short model)
 {
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 	char const *texts[2];
 	int t;
 
@@ -93,9 +93,9 @@ static unsigned long identity_of(short model)
 }
 
 /* the model tag of a model's biped (NONE: none) */
-static long model_tag(short model)
+static int32_t model_tag(short model)
 {
-	long biped = h2_player_models_biped(model);
+	int32_t biped = h2_player_models_biped(model);
 	struct object_definition const *definition;
 
 	if (biped == NONE)
@@ -120,7 +120,7 @@ static short chosen_model(short local_player_index)
 the chosen one; HALO_H2_SPECIES ("spartan", "elite": everyone else;
 "mixed", the default: bots alternate by their place, another machine's
 player whose choice has not come is the Spartan) */
-static short default_model(long player_index, short local_player_index)
+static short default_model(int32_t player_index, short local_player_index)
 {
 	char const *setting = getenv("HALO_H2_SPECIES");
 
@@ -141,14 +141,14 @@ char const *h2_player_models_name(
 	return model >= 0 && model < NUMBER_OF_H2_PLAYER_MODELS ? h2_player_model_table[model].name : "";
 }
 
-unsigned long h2_player_models_identity(
+uint32_t h2_player_models_identity(
 	short model)
 {
 	return model >= 0 && model < NUMBER_OF_H2_PLAYER_MODELS ? identity_of(model) : 0;
 }
 
 short h2_player_models_from_identity(
-	unsigned long identity)
+	uint32_t identity)
 {
 	short model;
 
@@ -162,10 +162,10 @@ short h2_player_models_from_identity(
 	return NONE;
 }
 
-long h2_player_models_biped(
+int32_t h2_player_models_biped(
 	short model)
 {
-	long biped;
+	int32_t biped;
 	char const *owner;
 
 	if (model < 0 || model >= NUMBER_OF_H2_PLAYER_MODELS)
@@ -185,10 +185,10 @@ short h2_player_models_regions(
 	char (*names)[H2_PLAYER_MODEL_NAME_SIZE],
 	short maximum)
 {
-	long tag = model_tag(model);
+	int32_t tag = model_tag(model);
 	struct model const *definition;
 	short count = 0;
-	long r;
+	int32_t r;
 
 	if (tag == NONE || !(definition = model_definition_get(tag)))
 		return 0;
@@ -207,10 +207,10 @@ short h2_player_models_permutations(
 	char (*names)[H2_PLAYER_MODEL_NAME_SIZE],
 	short maximum)
 {
-	long tag = model_tag(model);
+	int32_t tag = model_tag(model);
 	struct model const *definition;
 	short count = 0;
-	long r, p;
+	int32_t r, p;
 
 	if (tag == NONE || !(definition = model_definition_get(tag)))
 		return 0;
@@ -257,8 +257,8 @@ boolean h2_player_models_set_look(
 }
 
 boolean h2_player_models_remote_identity(
-	long player_absolute_index,
-	unsigned long identity)
+	int32_t player_absolute_index,
+	uint32_t identity)
 {
 	short model = h2_player_models_from_identity(identity);
 	short i;
@@ -276,13 +276,13 @@ boolean h2_player_models_remote_identity(
 	return model != NONE;
 }
 
-long h2_player_models_unit(
-	long player_index,
-	long unit_definition_index)
+int32_t h2_player_models_unit(
+	int32_t player_index,
+	int32_t unit_definition_index)
 {
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 	short model, i;
-	long biped;
+	int32_t biped;
 
 	if (!h2_player_models.remote_ready)
 	{
@@ -300,8 +300,8 @@ film, the map's unit) */
 	if (game_connection() != _game_connection_local && game_connection() != _game_connection_network_server)
 	{
 		if (getenv("HALO_H2_DEBUG"))
-			platform_log("h2 player models: player %ld: a network game (%d): the map's unit",
-				(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), (int)game_connection());
+			platform_log("h2 player models: player %d: a network game (%d): the map's unit",
+				(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), (int)game_connection());
 		return unit_definition_index;
 	}
 	if (player->local_player_index >= 0 && player->local_player_index < MAXIMUM_LOCAL_LOOKS &&
@@ -329,7 +329,7 @@ film, the map's unit) */
 	}
 	biped = h2_player_models_biped(model);
 	if (getenv("HALO_H2_DEBUG"))
-		platform_log("h2 player models: player %ld (local %d) spawns as the %s", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index),
+		platform_log("h2 player models: player %d (local %d) spawns as the %s", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index),
 			(int)player->local_player_index, h2_player_models_name(model));
 	return biped != NONE ? biped : unit_definition_index;
 }
@@ -343,7 +343,7 @@ int h2_player_models_species_offered(
 short h2_player_models_local_species(
 	short local_player_index)
 {
-	long player_index;
+	int32_t player_index;
 	struct player_datum *player;
 	struct object_datum *object;
 	short model;
@@ -451,7 +451,7 @@ void h2_player_models_update(
 		/* its permutations by name, the region's place in the model */
 		for (r = 0; r < look->region_count; r++)
 		{
-			long region_index, p;
+			int32_t region_index, p;
 
 			if (!look->permutations[r][0])
 				continue;
@@ -504,8 +504,8 @@ boolean h2_player_models_command(
 			char regions[H2_PLAYER_MODEL_MAXIMUM_REGIONS][H2_PLAYER_MODEL_NAME_SIZE];
 			short region_count = h2_player_models_regions(model, regions, H2_PLAYER_MODEL_MAXIMUM_REGIONS), r;
 
-			platform_log("h2 player models: %d %s: identity %08lx, biped %08lx, %d regions", (int)model,
-				h2_player_models_name(model), h2_player_models_identity(model), (unsigned long)h2_player_models_biped(model),
+			platform_log("h2 player models: %d %s: identity %08x, biped %08x, %d regions", (int)model,
+				h2_player_models_name(model), h2_player_models_identity(model), (uint32_t)h2_player_models_biped(model),
 				(int)region_count);
 			for (r = 0; r < region_count; r++)
 			{

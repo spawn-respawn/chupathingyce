@@ -22,7 +22,7 @@ boolean game_in_editor(
 }
 
 boolean editor_preprocess_rendered_object(
-	long object_index,
+	int32_t object_index,
 	struct render_lighting *lighting)
 {
 	return TRUE;

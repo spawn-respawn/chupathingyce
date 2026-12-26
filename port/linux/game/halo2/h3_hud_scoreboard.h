@@ -15,7 +15,7 @@ struct h3_hud_scoreboard_values
 {
 	boolean teams;
 	/* the player's (his team's) score and the best other's, the score to win (0: none) */
-	long friendly, enemy, goal;
+	int32_t friendly, enemy, goal;
 	boolean enemy_present;
 	/* the game's object (a flag, the ball) held by the player's side, by another */
 	boolean friendly_holds, enemy_holds;
@@ -34,7 +34,7 @@ name; "chud_time_left": the time left); FALSE: nothing to show */
 boolean h3_hud_scoreboard_text(
 	char const *name,
 	wchar_t *out,
-	long size);
+	int32_t size);
 /* a line of the HUD in Halo 3's font, its baseline at the canvas's (x, y) - origin -1 from the point, 1 up
 to it, 0 about it -, along the helmet's curve; FALSE without the font */
 boolean h3_hud_scoreboard_text_draw(
@@ -52,7 +52,7 @@ float h3_hud_fade_set(float fade);
 float h3_hud_scoreboard_panel_shown(void);
 /* (game_engine.c) the panel in place of this engine's scoreboard; FALSE: not drawn */
 int h3_hud_scoreboard_draw(
-	long player_index,
+	int32_t player_index,
 	float alpha);
 
 #endif

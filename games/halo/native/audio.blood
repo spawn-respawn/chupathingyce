@@ -1,0 +1,61 @@
+namespace chupa.native
+
+pub struct AudioClip {
+    pcm: Vec<i16>,
+    rate: u32,
+    channels: u32,
+    ready: bool,
+}
+
+fn u32_le(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+pub fn empty_clip() -> AudioClip {
+    AudioClip { pcm: Vec.new<i16>(), rate: 0, channels: 0, ready: false }
+}
+
+pub fn decode_xad(data: [u8]) -> AudioClip {
+    if data.len() < 12 || data.len() > 16 * 1024 * 1024 {
+        return empty_clip()
+    }
+    if data[0] != 88 || data[1] != 65 || data[2] != 68 || data[3] != 49 {
+        return empty_clip()
+    }
+    let rate = u32_le(data, 4)
+    let channels = u32_le(data, 8)
+    if (channels != 1 && channels != 2) || (rate != 22050 && rate != 44100) {
+        return empty_clip()
+    }
+    let stride = channels * 36
+    let samples = channels * 64
+    let payload = data.len() - 12
+    if payload == 0 || payload % stride.to_u64() != 0 { return empty_clip() }
+    let blocks = payload / stride.to_u64()
+    let total = blocks * samples.to_u64()
+    if total > 4294967296 { return empty_clip() }
+    let pcm = Vec.with_capacity<i16>(total)
+    let i: u64 = 0
+    while i < blocks {
+        let offset = 12 + i * stride.to_u64()
+        let source = data[offset..offset + stride.to_u64()]
+        let block: [i16; 128] = [0; 128]
+        if !chupa.audio.xbox_adpcm_decode_block(source, channels, mut block) {
+            return empty_clip()
+        }
+        let j: u64 = 0
+        while j < samples.to_u64() {
+            pcm.push(block[j])
+            j += 1
+        }
+        i += 1
+    }
+    AudioClip { pcm: pcm, rate: rate, channels: channels, ready: true }
+}
+
+pub fn load_xad(path: str) -> AudioClip needs { std.sys.Fs } {
+    let data = try { std.sys.Fs.read_regular_bounded(path, 16777216)? }
+        catch { std.sys.IoError { .. } => return empty_clip() }
+    decode_xad(data.view_of())
+}

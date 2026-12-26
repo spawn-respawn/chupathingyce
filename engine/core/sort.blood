@@ -1,0 +1,117 @@
+namespace chupa.core
+
+extern service SortCompare {
+    fn after(callback: u64, context: u64, left: u64, right: u64) -> bool =
+        "chupa_host_core_sort_after";
+}
+
+@derive(Copy)
+struct SortRange { first: u64, end: u64 }
+
+fn comes_after(callback: u64, context: u64, records: u64, stride: u64,
+               left: u64, right: u64) -> bool needs { SortCompare } {
+    SortCompare.after(callback, context, records + left * stride, records + right * stride)
+}
+
+fn swap_byte(records: u64, stride: u64, left: u64, right: u64) needs { std.Unsafe } {
+    let a = records + left * stride
+    let b = records + right * stride
+    let i: u64 = 0
+    while i < stride {
+        let pa = std.ffi.Ptr.from_raw<u8>(a + i)
+        let pb = std.ffi.MutPtr.from_raw<u8>(b + i)
+        let temp = pa.read_at(0)
+        let value_b = std.ffi.Ptr.from_raw<u8>(b + i).read_at(0)
+        let pma = std.ffi.MutPtr.from_raw<u8>(a + i)
+        pma.write_at(0, value_b)
+        pb.write_at(0, temp)
+        i += 1
+    }
+}
+
+fn short_range(callback: u64, context: u64, records: u64, stride: u64,
+               range: SortRange) needs { SortCompare, std.Unsafe } {
+    let mut_end = range.end
+    while mut_end - range.first > 1 {
+        let last = mut_end - 1
+        let mut_best = range.first
+        let mut_scan = mut_best + 1
+        while mut_scan <= last {
+            if comes_after(callback, context, records, stride, mut_scan, mut_best) {
+                mut_best = mut_scan
+            }
+            mut_scan += 1
+        }
+        swap_byte(records, stride, mut_best, last)
+        mut_end -= 1
+    }
+}
+
+@export("chupa_blood_core_sort")
+pub fn ffi_sort(records: u64, count: u64, stride: u64, callback: u64, context: u64) -> u32 {
+    provide { SortCompare, std.Unsafe } {
+        sort_records(records, count, stride, callback, context)
+    }
+}
+
+pub fn sort_records(records: u64, count: u64, stride: u64, callback: u64, context: u64) -> u32
+    needs { SortCompare, std.Unsafe } {
+    if stride == 0 || callback == 0 ||
+        (count != 0 && records == 0) ||
+        count > 0xffffffffffffffff / stride {
+        return 0
+    }
+    if count < 2 { return 1 }
+    let stack: [SortRange; 64] = [SortRange { first: 0, end: 0 }; 64]
+    let depth: u64 = 0
+    let range = SortRange { first: 0, end: count }
+    loop {
+        let count_in_range = range.end - range.first
+        if count_in_range <= 8 {
+            short_range(callback, context, records, stride, range)
+            if depth == 0 { return 1 }
+            depth -= 1
+            range = stack[depth]
+            continue
+        }
+        swap_byte(records, stride, range.first + (count_in_range >> 1), range.first)
+        let scan_left = range.first
+        let scan_right = range.end
+        let mut_left = scan_left
+        let mut_right = scan_right
+        loop {
+            loop {
+                mut_left += 1
+                if mut_left >= range.end ||
+                    comes_after(callback, context, records, stride, mut_left, range.first) {
+                    break
+                }
+            }
+            loop {
+                mut_right -= 1
+                if mut_right <= range.first ||
+                    !comes_after(callback, context, records, stride, mut_right, range.first) {
+                    break
+                }
+            }
+            if mut_right < mut_left { break }
+            swap_byte(records, stride, mut_left, mut_right)
+        }
+        swap_byte(records, stride, range.first, mut_right)
+        let large = SortRange { first: range.first, end: mut_right }
+        let small = SortRange { first: mut_left, end: range.end }
+        let mut_large = large
+        let mut_small = small
+        if mut_large.end - mut_large.first < mut_small.end - mut_small.first {
+            mut_large = small
+            mut_small = large
+        }
+        if mut_small.end - mut_small.first < 2 {
+            range = mut_large
+        } else {
+            stack[depth] = mut_large
+            depth += 1
+            range = mut_small
+        }
+    }
+}

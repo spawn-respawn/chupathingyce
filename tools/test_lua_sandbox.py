@@ -1,4 +1,4 @@
-"""Check the limits on Chimera Lua scripts (port/linux/game/lua_scripting.c).
+"""Check the limits on Chimera Lua scripts (games/halo/features/mods/lua_scripting.c).
 
 Plays a level twice with scripts of its own in an isolated data folder (no
 network, its own save root and home):

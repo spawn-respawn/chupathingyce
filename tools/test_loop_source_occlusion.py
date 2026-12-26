@@ -3,12 +3,12 @@ owner's whole source into the loop's, and the owner never sets the source's
 obstruction and occlusion (game_sound.c's is on its stack; they are worked
 out only for a sound heard, in range: source_audible). The loop's sounds
 took whatever they held into their gains. The loop now keeps its own, 0 for
-a new loop (source/sound/sound_manager.c: sound_refresh_looping)."""
+a new loop (games/halo/sound/sound_manager.c: sound_refresh_looping)."""
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOUND = (ROOT / "source" / "sound" / "sound_manager.c").read_text(encoding="utf-8")
+SOUND = (ROOT / "games" / "halo" / "sound" / "sound_manager.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

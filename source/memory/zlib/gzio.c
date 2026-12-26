@@ -53,7 +53,7 @@ typedef struct gz_stream {
     char     *path;   /* path name for debugging only */
     int      transparent; /* 1 if input file is not a .gz file */
     char     mode;    /* 'w' or 'r' */
-    long     startpos; /* start of compressed data in file (header skipped) */
+    int32_t     startpos; /* start of compressed data in file (header skipped) */
 } gz_stream;
 
 

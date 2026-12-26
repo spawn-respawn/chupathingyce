@@ -16,8 +16,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 struct hs_function_definition;
 
-long shadowrun_function_count(void);
-struct hs_function_definition *shadowrun_function_get(long index);
-long shadowrun_function_find(char const *name);
+int32_t shadowrun_function_count(void);
+struct hs_function_definition *shadowrun_function_get(int32_t index);
+int32_t shadowrun_function_find(char const *name);
 
 #endif

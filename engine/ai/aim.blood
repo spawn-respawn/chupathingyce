@@ -1,0 +1,48 @@
+namespace chupa.ai
+
+@repr(C) @derive(Copy)
+pub struct AimSkill {
+    base_error_degrees: f32,
+    minimum_error_degrees: f32,
+    accurate_range: f32,
+    settle_seconds: f32,
+    moving_penalty: f32,
+}
+
+fn finite(value: f32) -> bool {
+    value == value && value < 3.0e38 && value > -3.0e38
+}
+
+@export("chupa_blood_ai_aim_error_degrees")
+pub fn ffi_aim_error(skill: AimSkill, distance: f32, seconds_tracked: f32,
+                     moving: bool) -> f32 {
+    aim_error(skill, distance, seconds_tracked, moving)
+}
+
+pub fn aim_error(skill: AimSkill, distance: f32, seconds_tracked: f32,
+                     moving: bool) -> f32 {
+    assert skill.base_error_degrees >= 0.0
+        assert skill.minimum_error_degrees > 0.0
+        assert skill.accurate_range > 0.0
+        assert skill.moving_penalty >= 1.0
+        let mut_settle: f32 = 0.0
+        let mut_range: f32 = 4.0
+        if finite(seconds_tracked) && seconds_tracked >= 0.0 {
+            mut_settle = if skill.settle_seconds > 0.0 {
+                seconds_tracked / skill.settle_seconds
+            } else { 1.0 }
+            if mut_settle > 1.0 { mut_settle = 1.0 }
+        }
+        if finite(distance) && distance >= 0.0 {
+            mut_range = 1.0
+            if distance > skill.accurate_range {
+                mut_range += (distance - skill.accurate_range) / skill.accurate_range
+            }
+            if mut_range > 4.0 { mut_range = 4.0 }
+        }
+        let mut_error = skill.base_error_degrees * (1.0 + 2.0 * (1.0 - mut_settle)) * mut_range
+        if moving { mut_error *= skill.moving_penalty }
+        if mut_error < skill.minimum_error_degrees { mut_error = skill.minimum_error_degrees }
+        assert mut_error > 0.0
+        mut_error
+}

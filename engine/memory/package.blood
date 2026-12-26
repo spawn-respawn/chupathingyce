@@ -1,0 +1,24 @@
+Package {
+    name: "chupa_memory_blood"
+    version: "0.1.0"
+    entry: "chupa.memory"
+    ffi: Ffi { symbols: [
+        "chupa_blood_memory_arena_allocate",
+        "chupa_blood_memory_arena_rewind",
+        "chupa_blood_memory_byte_queue_size",
+        "chupa_blood_memory_byte_queue_free",
+        "chupa_blood_memory_byte_queue_write",
+        "chupa_blood_memory_byte_queue_read",
+        "chupa_blood_memory_fixed_array_resize",
+        "chupa_blood_memory_fixed_array_erase",
+        "chupa_blood_memory_blocks_init",
+        "chupa_blood_memory_block_get",
+        "chupa_blood_memory_block_allocate",
+        "chupa_blood_memory_block_free",
+        "chupa_blood_memory_block_resize",
+        "chupa_blood_memory_blocks_compact",
+        "chupa_host_memory_hash_inspect",
+        "chupa_blood_memory_hash_probe",
+        "chupa_blood_memory_hash_should_backshift",
+    ] }
+}

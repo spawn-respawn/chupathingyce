@@ -1,0 +1,120 @@
+namespace chupa.ai
+
+const CLAIMS_MAX: u32 = 32
+const SCOPES_MAX: u32 = 2
+
+@repr(C) @derive(Copy)
+pub struct Claim { object: u32, owner: u32, expires_tick: u64 }
+
+@repr(C) @derive(Copy)
+pub struct Claims { claims: [[Claim; 32]; 2] }
+
+fn empty_claim() -> Claim { Claim { object: 0, owner: 0, expires_tick: 0 } }
+fn empty_claims() -> Claims {
+    Claims { claims: [[empty_claim(); 32]; 2] }
+}
+fn live(claim: Claim, now: u64) -> bool {
+    claim.expires_tick != 0 && now < claim.expires_tick
+}
+
+@export("chupa_blood_ai_claims_reset")
+pub fn ffi_claims_reset(mut table: [Claims]) {
+    claims_reset(mut table)
+}
+
+pub fn claims_reset(mut table: [Claims]) {
+    if table.len() == 0 { return }
+        table[0] = empty_claims()
+}
+
+@export("chupa_blood_ai_claims_acquire")
+pub fn ffi_claims_acquire(mut table: [Claims], scope: u32, object: u32,
+                          owner: u32, now_tick: u64, duration_ticks: u64) -> bool {
+    claims_acquire(mut table, scope, object, owner, now_tick, duration_ticks)
+}
+
+pub fn claims_acquire(mut table: [Claims], scope: u32, object: u32,
+                          owner: u32, now_tick: u64, duration_ticks: u64) -> bool {
+    if table.len() == 0 || scope >= SCOPES_MAX || object == 0xffffffff ||
+            owner == 0 || duration_ticks == 0 || now_tick > 0xffffffffffffffff - duration_ticks {
+            return false
+        }
+        let free_index = CLAIMS_MAX
+        let mut_free = free_index
+        let index: u32 = 0
+        while index < CLAIMS_MAX {
+            let mut_claim = table[0].claims[scope.to_u64()][index.to_u64()]
+            if !live(mut_claim, now_tick) {
+                if mut_free == CLAIMS_MAX { mut_free = index }
+                index += 1
+                continue
+            }
+            if mut_claim.object != object { index += 1; continue }
+            if mut_claim.owner != owner { return false }
+            mut_claim.expires_tick = now_tick + duration_ticks
+            table[0].claims[scope.to_u64()][index.to_u64()] = mut_claim
+            return true
+        }
+        if mut_free == CLAIMS_MAX { return false }
+        table[0].claims[scope.to_u64()][mut_free.to_u64()] = Claim {
+            object: object, owner: owner, expires_tick: now_tick + duration_ticks,
+        }
+        true
+}
+
+@export("chupa_blood_ai_claims_held_by_other")
+pub fn ffi_claims_held_by_other(table: [Claims], scope: u32, object: u32,
+                                owner: u32, now_tick: u64) -> bool {
+    claims_held_by_other(table, scope, object, owner, now_tick)
+}
+
+pub fn claims_held_by_other(table: [Claims], scope: u32, object: u32,
+                                owner: u32, now_tick: u64) -> bool {
+    if table.len() == 0 || scope >= SCOPES_MAX || object == 0xffffffff || owner == 0 {
+            return false
+        }
+        let index: u32 = 0
+        while index < CLAIMS_MAX {
+            let claim = table[0].claims[scope.to_u64()][index.to_u64()]
+            if live(claim, now_tick) && claim.object == object && claim.owner != owner {
+                return true
+            }
+            index += 1
+        }
+        false
+}
+
+@export("chupa_blood_ai_claims_release")
+pub fn ffi_claims_release(mut table: [Claims], scope: u32, object: u32, owner: u32) {
+    claims_release(mut table, scope, object, owner)
+}
+
+pub fn claims_release(mut table: [Claims], scope: u32, object: u32, owner: u32) {
+    if table.len() == 0 || scope >= SCOPES_MAX { return }
+        let index: u32 = 0
+        while index < CLAIMS_MAX {
+            let mut_claim = table[0].claims[scope.to_u64()][index.to_u64()]
+            if mut_claim.expires_tick != 0 && mut_claim.object == object &&
+                mut_claim.owner == owner {
+                table[0].claims[scope.to_u64()][index.to_u64()] = empty_claim()
+            }
+            index += 1
+        }
+}
+
+@export("chupa_blood_ai_claims_release_owner")
+pub fn ffi_claims_release_owner(mut table: [Claims], scope: u32, owner: u32) {
+    claims_release_owner(mut table, scope, owner)
+}
+
+pub fn claims_release_owner(mut table: [Claims], scope: u32, owner: u32) {
+    if table.len() == 0 || scope >= SCOPES_MAX { return }
+        let index: u32 = 0
+        while index < CLAIMS_MAX {
+            let mut_claim = table[0].claims[scope.to_u64()][index.to_u64()]
+            if mut_claim.expires_tick != 0 && mut_claim.owner == owner {
+                table[0].claims[scope.to_u64()][index.to_u64()] = empty_claim()
+            }
+            index += 1
+        }
+}

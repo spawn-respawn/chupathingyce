@@ -243,7 +243,7 @@ on the UI's quad rather than splitting it into the HUD's pieces
 (xbox_device.c notes whether anything drew under it) */
 void halo_stereo_set_ui_span(int on);
 int halo_stereo_ui_span(void);
-/* The widgets' full-screen dim (source/interface/ui_widget.c), the dark
+/* The widgets' full-screen dim (games/halo/ui/ui_widget.c), the dark
 translucent fill behind a menu or a help panel: 1 while it goes to the
 presenter instead of being drawn (a UI span in a frame whose HUD is split,
 where the UI layer's quad would otherwise carry a dark rectangle); then
@@ -268,7 +268,7 @@ game projects onto the HUD (nav points) points where it projected it */
 void halo_stereo_set_hud_tangents(float across, float up);
 void halo_stereo_hud_tangents(float tangents[2]);
 
-/* HEAD mode's look (source/game/player_control.c): the stick turns yaw only,
+/* HEAD mode's look (games/halo/gameplay/player_control.c): the stick turns yaw only,
 as input.turn says (in input.snap_angle steps, smoothly at
 input.smooth_turn_speed, or not at all), and never pitch; it takes the
 stick's yaw (*yaw, -1 to 1), the game's response curve at the stick's own
@@ -327,7 +327,7 @@ float halo_stereo_vignette(void);
 120 degrees per second (0 to 1, more is full) and the time since, in seconds: it eases
 toward the share, in over 0.1 s and out over 0.2 s */
 float halo_stereo_vignette_ease(float strength, float turn_fraction, float time_delta);
-/* HEAD mode's render (source/render/render.c): gives a camera the head's yaw
+/* HEAD mode's render (games/halo/render/render.c): gives a camera the head's yaw
 at render time (the game camera's yaw less the head yaw it holds,
 halo_stereo_camera_head_yaw, plus the head's yaw now: what the look took
 since the camera was posed and what it hasn't taken yet, which it does next
@@ -359,7 +359,7 @@ or in a vehicle's first-person seat, with display.first_person_body_seats,
 not while climbing in or out). render_objects.c draws it after the
 first-person weapon, under that weapon's stencil, then again for its inside
 faces (halo_first_person_body_fill) */
-int halo_first_person_body(long object_index);
+int halo_first_person_body(int32_t object_index);
 /* the render-only node matrices for that body, set back along the facing
 (facing: the unit's world forward; only its horizontal part counts) by
 display.first_person_body_offset, or seated by
@@ -373,13 +373,13 @@ own static array, valid until the next call of the same kind; node_count
 is the smaller of the model's nodes and the object's node matrices; returns
 matrices unchanged if the model's nodes aren't recognized */
 struct real_matrix4x3;
-const struct real_matrix4x3 *halo_first_person_body_matrices(long model_index,
+const struct real_matrix4x3 *halo_first_person_body_matrices(int32_t model_index,
 	const struct real_matrix4x3 *matrices, short node_count, const float facing[3], const float camera[3],
 	int collapse_arms, int seated, int shadow);
 /* debug.gpu_stats, once a second of game time: the camera, the drawn
 pelvis and feet in the camera's frame, and the kept chest's nearest
 distance to the camera with the bend clamp's angle */
-void halo_first_person_body_log(long object_index, const struct real_matrix4x3 *drawn, short node_count);
+void halo_first_person_body_log(int32_t object_index, const struct real_matrix4x3 *drawn, short node_count);
 /* 1 while render_objects.c draws the body's inside faces: the second pass,
 with the cull reversed, which the model rasterizer
 (rasterizer_xbox_models.c) draws in a flat dark color */
@@ -603,7 +603,7 @@ interpolation fraction; 1.0 gives the game's own whole-tick intensity). Its
 RGB and intensity into rgb_intensity, zero intensity if none; 1 while the
 game has a fade active (it draws one, perhaps at intensity 0) */
 int halo_screen_fade(float tick_fraction, float rgb_intensity[4]);
-/* source/cutscene/cinematics.c, once a frame of the film: 0..1, how far
+/* games/halo/campaign/cutscene/cinematics.c, once a frame of the film: 0..1, how far
 the bars are in: out while the script fade shows, then in at one a second
 while a title is up, out with its fade-out (halo_stereo_title_bars_ease) */
 float halo_cinematic_title_bars(void);

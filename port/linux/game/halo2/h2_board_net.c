@@ -55,16 +55,16 @@ test (see h2_board_net_test_tick).
 #include <string.h>
 
 void platform_log(char const *format, ...);
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* (units.c) */
 boolean h2_boarding_rules(void);
 boolean network_game_distributed_client(void);
-short unit_seat_boarding_target(long vehicle_index, short seat_index);
-boolean unit_seat_boarding_beats(long vehicle_index, short seat_index);
-void unit_boarding_face_vehicle(long unit_index, long vehicle_index);
+short unit_seat_boarding_target(int32_t vehicle_index, short seat_index);
+boolean unit_seat_boarding_beats(int32_t vehicle_index, short seat_index);
+void unit_boarding_face_vehicle(int32_t unit_index, int32_t vehicle_index);
 /* (network_objects.c) */
-void network_objects_h2_board_animation(long unit_index, short animation_index);
+void network_objects_h2_board_animation(int32_t unit_index, short animation_index);
 
 enum
 {
@@ -80,12 +80,12 @@ static boolean h2_board_net_log(void)
 }
 
 /* the unit's own graph (the one both animations are of), NONE for none */
-static long h2_board_net_graph(long unit_index)
+static int32_t h2_board_net_graph(int32_t unit_index)
 {
 	return unit_definition_get(unit_get(unit_index)->definition_index)->object.animation_graph.index;
 }
 
-static char const *h2_board_net_animation_name(long graph_index, short animation_index)
+static char const *h2_board_net_animation_name(int32_t graph_index, short animation_index)
 {
 	struct animation_graph *graph = graph_index != NONE ? animation_graph_definition_get(graph_index) : NULL;
 
@@ -98,7 +98,7 @@ static char const *h2_board_net_animation_name(long graph_index, short animation
 /* (units.c's unit_boarding_eject, h2_vehicle_damage.c's
 h2_vehicle_hull_boarder) the unit's custom animation started, as
 unit_start_user_animation does, and the host's pick queued for its joiners */
-boolean h2_board_net_start_animation(long unit_index, long graph_index, char const *name)
+boolean h2_board_net_start_animation(int32_t unit_index, int32_t graph_index, char const *name)
 {
 	struct unit_datum *unit;
 
@@ -111,8 +111,8 @@ boolean h2_board_net_start_animation(long unit_index, long graph_index, char con
 		network_objects_h2_board_animation(unit_index, unit->object.animation.state.index);
 		if (h2_board_net_log())
 		{
-			platform_log("h2 board net: tick %ld: the host sends unit %08lx's animation %d (%s)", (long)game_time_get(),
-				(unsigned long)unit_index, (int)unit->object.animation.state.index,
+			platform_log("h2 board net: tick %d: the host sends unit %08x's animation %d (%s)", (int32_t)game_time_get(),
+				(uint32_t)unit_index, (int)unit->object.animation.state.index,
 				h2_board_net_animation_name(graph_index, unit->object.animation.state.index));
 		}
 	}
@@ -124,19 +124,19 @@ boolean h2_board_net_start_animation(long unit_index, long graph_index, char con
 /* (the picks played: a pick is sent three times) */
 static struct
 {
-	long unit_index;
-	unsigned long generation;
-	long tick;          /* (when it was played here, NONE if it was not) */
+	int32_t unit_index;
+	uint32_t generation;
+	int32_t tick;          /* (when it was played here, NONE if it was not) */
 	byte number;
 } h2_board_net_played[H2_BOARD_NET_UNITS];
 
 /* (network_objects.c's network_objects_handle_damage_animations) an entry of
 this module's type: the host's unit plays that animation of its graph */
-void h2_board_net_handle_animation(long unit_index, short animation_index, byte number)
+void h2_board_net_handle_animation(int32_t unit_index, short animation_index, byte number)
 {
 	struct unit_datum *unit;
 	struct animation_graph *graph;
-	long graph_index, slot;
+	int32_t graph_index, slot;
 
 	if (!network_game_distributed_client() || network_coop_active() || !h2_boarding_rules())
 		return;
@@ -173,15 +173,15 @@ void h2_board_net_handle_animation(long unit_index, short animation_index, byte 
 	h2_board_net_played[slot].tick = game_time_get();
 	if (h2_board_net_log())
 	{
-		platform_log("h2 board net: tick %ld: unit %08lx plays the host's animation %d (%s)", (long)game_time_get(),
-			(unsigned long)unit_index, (int)animation_index, h2_board_net_animation_name(graph_index, animation_index));
+		platform_log("h2 board net: tick %d: unit %08x plays the host's animation %d (%s)", (int32_t)game_time_get(),
+			(uint32_t)unit_index, (int)animation_index, h2_board_net_animation_name(graph_index, animation_index));
 	}
 }
 
 /* (network_objects.c's network_objects_set_seat, before the unit is moved)
 whether the host's seat for the unit is the one its boarding seat boards:
 the boarder taking the seat */
-boolean h2_board_net_seat_boarded(long unit_index, long vehicle_index, short seat_index)
+boolean h2_board_net_seat_boarded(int32_t unit_index, int32_t vehicle_index, short seat_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
 
@@ -197,10 +197,10 @@ host's is taken) whether the host's seat for the unit is boarding's doing,
 taken at once: the seat its boarding seat boards, or out of the seat the
 host's ejection was just played in - neither is a seat the player could
 have predicted otherwise */
-boolean h2_board_net_seat_now(long unit_index, long vehicle_index, short seat_index)
+boolean h2_board_net_seat_now(int32_t unit_index, int32_t vehicle_index, short seat_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index) % H2_BOARD_NET_UNITS;
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index) % H2_BOARD_NET_UNITS;
 
 	if (!unit || !h2_boarding_rules() || unit->object.parent_object_index == NONE || unit->unit.parent_seat_index == NONE)
 		return FALSE;
@@ -215,7 +215,7 @@ boolean h2_board_net_seat_now(long unit_index, long vehicle_index, short seat_in
 /* (network_objects_set_seat, the unit moved) the boarder in the seat: it
 faces the way the vehicle does, and its own player's view with it, as the
 host turns its own (units_boarding_update) */
-void h2_board_net_seat_taken(long unit_index, long vehicle_index, short seat_index)
+void h2_board_net_seat_taken(int32_t unit_index, int32_t vehicle_index, short seat_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
 
@@ -224,8 +224,8 @@ void h2_board_net_seat_taken(long unit_index, long vehicle_index, short seat_ind
 	unit_boarding_face_vehicle(unit_index, vehicle_index);
 	if (h2_board_net_log())
 	{
-		platform_log("h2 board net: tick %ld: unit %08lx takes seat %d of %08lx, turned to the vehicle's heading",
-			(long)game_time_get(), (unsigned long)unit_index, (int)seat_index, (unsigned long)vehicle_index);
+		platform_log("h2 board net: tick %d: unit %08x takes seat %d of %08x, turned to the vehicle's heading",
+			(int32_t)game_time_get(), (uint32_t)unit_index, (int)seat_index, (uint32_t)vehicle_index);
 	}
 }
 
@@ -248,9 +248,9 @@ static void h2_board_net_log_tick(void)
 
 		if (!unit || unit->object.parent_object_index == NONE || unit->unit.animation.state != _unit_state_user_animation)
 			continue;
-		platform_log("h2 board net: tick %ld: player %ld unit %08lx seat %d of %08lx: animation %d (%s) frame %d",
-			(long)game_time_get(), (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (unsigned long)player->unit_index,
-			(int)unit->unit.parent_seat_index, (unsigned long)unit->object.parent_object_index,
+		platform_log("h2 board net: tick %d: player %d unit %08x seat %d of %08x: animation %d (%s) frame %d",
+			(int32_t)game_time_get(), (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (uint32_t)player->unit_index,
+			(int)unit->unit.parent_seat_index, (uint32_t)unit->object.parent_object_index,
 			(int)unit->object.animation.state.index,
 			h2_board_net_animation_name(unit->object.animation.animation_graph_index, unit->object.animation.state.index),
 			(int)unit->object.animation.state.frame_index);
@@ -267,18 +267,18 @@ void h2_board_net_client_tick(void)
 (h2_vehicle_hull_boarder asks) */
 static struct
 {
-	long start;         /* (the tick the script began, NONE before) */
-	long vehicle_index;
-	long rider_index;
-	long boarder_index;
+	int32_t start;         /* (the tick the script began, NONE before) */
+	int32_t vehicle_index;
+	int32_t rider_index;
+	int32_t boarder_index;
 	short step;
-	long press_unit_index;
-	unsigned long press;
+	int32_t press_unit_index;
+	uint32_t press;
 } h2_board_net_test = { NONE, NONE, NONE, NONE, 0, NONE, 0 };
 
-unsigned long h2_board_net_test_pressed(long unit_index)
+uint32_t h2_board_net_test_pressed(int32_t unit_index)
 {
-	unsigned long press = 0;
+	uint32_t press = 0;
 
 	if (h2_board_net_test.press && h2_board_net_test.press_unit_index == unit_index)
 	{
@@ -303,7 +303,7 @@ void h2_board_net_test_tick(void)
 	char const *who = HALO_ENV_ONCE("HALO_H2_BOARD_TEST_BOARDER");
 	struct data_iterator iterator;
 	struct player_datum *player, *first = NULL, *last = NULL;
-	long now = game_time_get(), elapsed;
+	int32_t now = game_time_get(), elapsed;
 
 	h2_board_net_log_tick();
 	if (!seconds || game_connection() != _game_connection_network_server || !h2_boarding_rules())
@@ -322,9 +322,9 @@ void h2_board_net_test_tick(void)
 	if (h2_board_net_test.start == NONE)
 	{
 		struct object_iterator vehicles;
-		long rider_index = who && !strcmp(who, "first") ? last->unit_index : first->unit_index;
-		long boarder_index = who && !strcmp(who, "first") ? first->unit_index : last->unit_index;
-		long nearest_index = NONE;
+		int32_t rider_index = who && !strcmp(who, "first") ? last->unit_index : first->unit_index;
+		int32_t boarder_index = who && !strcmp(who, "first") ? first->unit_index : last->unit_index;
+		int32_t nearest_index = NONE;
 		real nearest_distance = 0.0f;
 		short seat_index, boarding_seat_index = NONE;
 
@@ -340,7 +340,7 @@ void h2_board_net_test_tick(void)
 
 			for (seat_index = 0; seat_index < definition->unit.seats.count; seat_index++)
 				boards |= unit_seat_boarding_target(vehicles.index, seat_index) != NONE;
-			platform_log("h2 board test: vehicle %08lx %s%s", (unsigned long)vehicles.index, tag_get_name(vehicle->definition_index),
+			platform_log("h2 board test: vehicle %08x %s%s", (uint32_t)vehicles.index, tag_get_name(vehicle->definition_index),
 				boards ? " (boarded)" : "");
 			if (!boards || TEST_FLAG(vehicle->object.damage_flags, _object_dead_bit) ||
 				(name && *name && !strstr(tag_get_name(vehicle->definition_index), name)))
@@ -359,7 +359,7 @@ void h2_board_net_test_tick(void)
 		if (nearest_index == NONE && name && *name)
 		{
 			struct tag_iterator tags;
-			long tag_index;
+			int32_t tag_index;
 
 			tag_iterator_new(&tags, 'vehi');
 			while (nearest_index == NONE && (tag_index = tag_iterator_next(&tags)) != NONE)
@@ -375,7 +375,7 @@ void h2_board_net_test_tick(void)
 				placement.position.y += 4.0f * rider->object.forward.j;
 				placement.position.z += 1.5f;
 				nearest_index = object_new(&placement);
-				platform_log("h2 board test: vehicle %08lx %s made beside the rider", (unsigned long)nearest_index, tag_get_name(tag_index));
+				platform_log("h2 board test: vehicle %08x %s made beside the rider", (uint32_t)nearest_index, tag_get_name(tag_index));
 			}
 		}
 		if (nearest_index == NONE)
@@ -393,12 +393,12 @@ void h2_board_net_test_tick(void)
 		}
 		if (boarding_seat_index == NONE)
 		{
-			platform_log("h2 board test: vehicle %08lx has no boarding seat", (unsigned long)nearest_index);
+			platform_log("h2 board test: vehicle %08x has no boarding seat", (uint32_t)nearest_index);
 			return;
 		}
 		if (!unit_enter_seat(rider_index, nearest_index, unit_seat_boarding_target(nearest_index, boarding_seat_index)))
 		{
-			platform_log("h2 board test: unit %08lx cannot ride %08lx", (unsigned long)rider_index, (unsigned long)nearest_index);
+			platform_log("h2 board test: unit %08x cannot ride %08x", (uint32_t)rider_index, (uint32_t)nearest_index);
 			return;
 		}
 		h2_board_net_test.start = now;
@@ -406,9 +406,9 @@ void h2_board_net_test_tick(void)
 		h2_board_net_test.rider_index = rider_index;
 		h2_board_net_test.boarder_index = boarder_index;
 		h2_board_net_test.step = 1;
-		platform_log("h2 board test: tick %ld: unit %08lx rides seat %d of %08lx (%s); unit %08lx boards by seat %d%s", now,
-			(unsigned long)rider_index, (int)unit_seat_boarding_target(nearest_index, boarding_seat_index), (unsigned long)nearest_index,
-			tag_get_name(object_get(nearest_index)->definition_index), (unsigned long)boarder_index, (int)boarding_seat_index,
+		platform_log("h2 board test: tick %d: unit %08x rides seat %d of %08x (%s); unit %08x boards by seat %d%s", now,
+			(uint32_t)rider_index, (int)unit_seat_boarding_target(nearest_index, boarding_seat_index), (uint32_t)nearest_index,
+			tag_get_name(object_get(nearest_index)->definition_index), (uint32_t)boarder_index, (int)boarding_seat_index,
 			unit_seat_boarding_beats(nearest_index, boarding_seat_index) ? " (a hull's)" : "");
 		return;
 	}
@@ -437,7 +437,7 @@ void h2_board_net_test_tick(void)
 			if (unit_seat_boarding_target(h2_board_net_test.vehicle_index, seat_index) != NONE)
 				seated = unit_enter_seat(h2_board_net_test.boarder_index, h2_board_net_test.vehicle_index, seat_index);
 		}
-		platform_log("h2 board test: tick %ld: unit %08lx %s (enemies: %s)", now, (unsigned long)h2_board_net_test.boarder_index,
+		platform_log("h2 board test: tick %d: unit %08x %s (enemies: %s)", now, (uint32_t)h2_board_net_test.boarder_index,
 			seated ? "boards" : "cannot board",
 			game_team_is_enemy(boarder->object.owner_team_index, object_get(h2_board_net_test.rider_index)->object.owner_team_index) ?
 			"yes" : "no");
@@ -455,8 +455,8 @@ void h2_board_net_test_tick(void)
 		{
 			h2_board_net_test.press_unit_index = h2_board_net_test.boarder_index;
 			h2_board_net_test.press = grenade ? FLAG(_unit_control_throw_grenade_bit) : FLAG(_unit_control_use_equipment_bit);
-			platform_log("h2 board test: tick %ld: unit %08lx on the hull presses %s", now,
-				(unsigned long)h2_board_net_test.boarder_index, grenade ? "grenade" : "melee");
+			platform_log("h2 board test: tick %d: unit %08x on the hull presses %s", now,
+				(uint32_t)h2_board_net_test.boarder_index, grenade ? "grenade" : "melee");
 		}
 	}
 }

@@ -153,7 +153,7 @@ static inline uint64_t vk_hash_init(void)
 	return 14695981039346656037ull;
 }
 
-static inline uint64_t vk_hash_mix(uint64_t hash, const void *data, unsigned long size)
+static inline uint64_t vk_hash_mix(uint64_t hash, const void *data, uint32_t size)
 {
 	const unsigned char *bytes = data;
 

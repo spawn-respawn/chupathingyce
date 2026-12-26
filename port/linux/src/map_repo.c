@@ -232,7 +232,7 @@ static void keep(const struct map_repo_transport *transport, const char *name, c
 	memcpy(data, signature, SIGNATURE_DIGITS);
 	data[SIGNATURE_DIGITS] = '\n';
 	memcpy(data + SIGNATURE_DIGITS + 1, document, size);
-	transport->save(transport->context, name, data, (long)(SIGNATURE_DIGITS + 1 + size));
+	transport->save(transport->context, name, data, (int32_t)(SIGNATURE_DIGITS + 1 + size));
 	free(data);
 }
 
@@ -245,17 +245,17 @@ static void keep_floors(const struct map_repo_transport *transport)
 	pthread_mutex_lock(&map_repo_lock);
 	floor_text(text, (int)sizeof(text));
 	pthread_mutex_unlock(&map_repo_lock);
-	transport->save(transport->context, MAP_REPO_FLOOR_FILE, text, (long)strlen(text));
+	transport->save(transport->context, MAP_REPO_FLOOR_FILE, text, (int32_t)strlen(text));
 }
 
 /* a kept document read back: its bytes (allocated, NUL terminated; the
 caller frees it) with their count in *size and its signature's digits in
 signature, else NULL */
-static char *kept(const struct map_repo_transport *transport, const char *name, long maximum, size_t *size,
+static char *kept(const struct map_repo_transport *transport, const char *name, int32_t maximum, size_t *size,
 	char *signature)
 {
 	char *data;
-	long count;
+	int32_t count;
 
 	if (!transport->load)
 		return NULL;
@@ -279,11 +279,11 @@ static char *kept(const struct map_repo_transport *transport, const char *name, 
 /* a document (at most maximum bytes) and its signature fetched, the
 document streamed through the file kept as name: the document's size, or
 -1 with why */
-static long fetch_pair(const struct map_repo_transport *transport, const char *url, const char *name, char *document,
-	long maximum, char *signature, char *why, int why_size)
+static int32_t fetch_pair(const struct map_repo_transport *transport, const char *url, const char *name, char *document,
+	int32_t maximum, char *signature, char *why, int why_size)
 {
 	char signature_url[URL_SIZE + 8], error[160] = "";
-	long size = -1;
+	int32_t size = -1;
 	int status = 0;
 
 	if (!transport->get_document(transport->context, url, name, document, maximum, &size, &status, error,
@@ -382,7 +382,7 @@ int map_repo_load(const struct map_repo_transport *transport, long long now, cha
 	char signature[SIGNATURE_DIGITS + 1], detail[160] = "", floors[FLOOR_FILE_SIZE];
 	char *document;
 	size_t size = 0;
-	long count;
+	int32_t count;
 	int held = 0, raised = 0;
 
 	if (why && why_size > 0)
@@ -394,7 +394,7 @@ int map_repo_load(const struct map_repo_transport *transport, long long now, cha
 	index_floor = map_repo.index_floor;
 	mirrors_floor = map_repo.mirrors_floor;
 	pthread_mutex_unlock(&map_repo_lock);
-	count = transport->load(transport->context, MAP_REPO_FLOOR_FILE, floors, (long)sizeof(floors) - 1);
+	count = transport->load(transport->context, MAP_REPO_FLOOR_FILE, floors, (int32_t)sizeof(floors) - 1);
 	if (count > 0)
 	{
 		floors[count] = 0;
@@ -472,7 +472,7 @@ int map_repo_refresh(const struct map_repo_transport *transport, const char *bas
 	struct map_index_info info;
 	struct map_mirrors *mirrors = NULL;
 	char *document = NULL, *mirrors_text = NULL;
-	long size = 0, mirrors_size = -1;
+	int32_t size = 0, mirrors_size = -1;
 	int has_mirrors = 0, index_allowed = 0, mirrors_allowed = 0, index_due, mirrors_due, held;
 
 	if (why && why_size > 0)

@@ -1,0 +1,82 @@
+namespace chupa.math
+
+@repr(C) @derive(Copy)
+pub struct ClipPlane { x: f32, y: f32, z: f32, distance: f32 }
+
+@repr(C) @derive(Copy)
+pub struct ClipResult { count: u64, clipped: bool }
+
+fn side(p: chupa.math.Vec3, n: ClipPlane) -> f32 {
+    p.x*n.x + p.y*n.y + p.z*n.z - n.distance
+}
+
+fn close_vertex(a: chupa.math.Vec3, b: chupa.math.Vec3, e: f32) -> bool {
+    let x = a.x - b.x
+    let y = a.y - b.y
+    let z = a.z - b.z
+    x < e && x > -e && y < e && y > -e && z < e && z > -e
+}
+
+// 513 = exhausted, 514 = restore unchanged input. The C boundary owns
+// the in-place snapshot and restores from it only when the input fits.
+fn append_vertex(mut dst: [chupa.math.Vec3], used: u64, p: chupa.math.Vec3, e: f32) -> u64 {
+    if used >= dst.len() { return 513 }
+    if used != 0 && (close_vertex(p, dst[0], e) || close_vertex(p, dst[used-1], e)) {
+        return used
+    }
+    dst[used] = p
+    used + 1
+}
+
+@export("chupa_blood_math_convex_clip3")
+pub fn ffi_clip_polygon(src: [chupa.math.Vec3], mut dst: [chupa.math.Vec3], n: ClipPlane,
+    e: f32, keep: bool) -> ClipResult
+    requires src.len() >= 3 && src.len() <= 512 && dst.len() <= 512 && e >= 0.0 {
+    clip_polygon(src, mut dst, n, e, keep)
+}
+
+pub fn clip_polygon(src: [chupa.math.Vec3], mut dst: [chupa.math.Vec3], n: ClipPlane,
+    e: f32, keep: bool) -> ClipResult
+    requires src.len() >= 3 && src.len() <= 512 && dst.len() <= 512 && e >= 0.0 {
+    let prev = src[src.len()-1]
+    let was_front = side(prev, n) >= 0.0
+    let positive = false
+    let negative = false
+    let clipped = false
+    let used: u64 = 0
+    for i in 0..src.len() {
+        let p = src[i]
+        let d = side(p, n)
+        let front = d >= 0.0
+        positive = positive || d > e
+        negative = negative || d < -e
+        if front != was_front {
+            let x = prev.x - p.x
+            let y = prev.y - p.y
+            let z = prev.z - p.z
+            let t = d / -(x*n.x + y*n.y + z*n.z)
+            if t < 0.0 { t = 0.0 }
+            if t > 1.0 { t = 1.0 }
+            let q = chupa.math.Vec3 { x: x*t+p.x, y: y*t+p.y, z: z*t+p.z }
+            used = append_vertex(mut dst, used, q, e)
+            if used == 513 { return ClipResult { count: used, clipped: clipped } }
+            clipped = true
+        }
+        if front {
+            used = append_vertex(mut dst, used, p, e)
+            if used == 513 { return ClipResult { count: used, clipped: clipped } }
+        }
+        prev = p
+        was_front = front
+    }
+    if !positive && (negative || !keep) { used = 0 }
+    else if !negative { used = 514 }
+    else if used < 3 { used = 0 }
+    ClipResult { count: used, clipped: clipped }
+}
+
+test "capacity is checked before a duplicate is merged" {
+    let p = chupa.math.Vec3 { x: 1.0, y: 0.0, z: 0.0 }
+    let dst = [p]
+    assert append_vertex(mut dst, 1, p, 0.01) == 513
+}

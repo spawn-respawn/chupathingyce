@@ -143,9 +143,9 @@ static int well_formed(char const *line)
 /* ---------- a game */
 
 static long long clock_now = 1797555600; /* 2026-12-18, 01:00 UTC */
-static long tick_now;
+static int32_t tick_now;
 
-static void at(long tick)
+static void at(int32_t tick)
 {
 	tick_now = tick;
 	combat_log_set_time(clock_now + tick / COMBAT_LOG_TICKS_PER_SECOND, tick_now);
@@ -212,10 +212,10 @@ static void new_game(struct combat_log_settings const *settings)
 
 /* a pistol kill as the game deals one: a shot each fifth of a second, a
 hit each (the aim moving a few degrees a tick), the fifth kills */
-static void fair_pistol_kill(int killer, int victim, long start)
+static void fair_pistol_kill(int killer, int victim, int32_t start)
 {
 	int shot;
-	long tick;
+	int32_t tick;
 
 	for (tick = start; tick <= start + 4 * 6; tick++)
 	{
@@ -303,7 +303,7 @@ static void test_fair_game(void)
 	/* an assault rifle held down: 15 a second is its rate */
 	forget_output();
 	{
-		long tick;
+		int32_t tick;
 
 		for (tick = 5000; tick < 5000 + 90; tick += 2)
 		{
@@ -329,7 +329,7 @@ static void test_fair_game(void)
 static void test_rules(void)
 {
 	struct combat_log_settings settings;
-	long tick;
+	int32_t tick;
 	int index;
 
 	combat_log_default_settings(&settings);
@@ -571,7 +571,7 @@ static void test_reports_and_players(void)
 	struct combat_log_player who;
 	struct combat_log_score score = { 7, 2, 1, 0, 1 };
 	char const *names[3] = { "movement", "hit_report", "line_of_sight_taken" };
-	unsigned long counts[3] = { 0, 4, 2 };
+	uint32_t counts[3] = { 0, 4, 2 };
 	char const *line;
 	int index;
 

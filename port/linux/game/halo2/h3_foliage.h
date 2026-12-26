@@ -47,7 +47,7 @@ struct halo_h3_foliage_draw
 {
 	int set;
 	int variant;
-	long first, count;
+	int32_t first, count;
 };
 
 /* a set as the GL side draws it */
@@ -59,15 +59,15 @@ struct halo_h3_foliage_set
 	int shader;
 	float fade_start, fade_end;
 	float shaded_dark, shaded_bright;
-	long variant_first[H3_FOLIAGE_MAXIMUM_VARIANTS], variant_count[H3_FOLIAGE_MAXIMUM_VARIANTS];   /* (vertices: triangles x 3) */
+	int32_t variant_first[H3_FOLIAGE_MAXIMUM_VARIANTS], variant_count[H3_FOLIAGE_MAXIMUM_VARIANTS];   /* (vertices: triangles x 3) */
 };
 
 /* the frame's values for the GL side */
 struct halo_h3_foliage_frame
 {
 	int slot;
-	unsigned long generation;          /* (the slot's data's: a new one is uploaded again) */
-	unsigned long texture_generation;  /* (the texture store's) */
+	uint32_t generation;          /* (the slot's data's: a new one is uploaded again) */
+	uint32_t texture_generation;  /* (the texture store's) */
 	float world_to_clip[16];           /* (row r at r x 4, as modern_lighting_scene.c makes it: D3D clip = M p) */
 	float camera[3];
 	float fade_factor;                 /* (1.274, as Halo 3's) */
@@ -81,12 +81,12 @@ struct halo_h3_foliage_frame
 	struct halo_h3_foliage_set const *sets;
 	/* the slot's data (uploaded when generation is new) */
 	float const *vertices;
-	long vertex_count;
+	int32_t vertex_count;
 	float const *instances;
-	long instance_count;
+	int32_t instance_count;
 	/* each placement's baked light (rgb, linear, as Halo 3's), uploaded when light_serial is new */
 	float const *light;
-	unsigned long light_serial;
+	uint32_t light_serial;
 	int draw_count;
 	struct halo_h3_foliage_draw const *draws;
 };

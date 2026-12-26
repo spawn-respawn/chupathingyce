@@ -44,7 +44,7 @@ level. A Halo 2 campaign level only (skulls_level): none in multiplayer.
 #include "scenario/scenario.h"
 #include "scenario/scenario_definitions.h"
 #include "h2_skulls.h"
-#include "../../src/port_config.h"
+#include "../../../../port/linux/src/port_config.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -52,16 +52,16 @@ level. A Halo 2 campaign level only (skulls_level): none in multiplayer.
 void platform_log(char const *format, ...);
 boolean h2_scripts_level(void);
 boolean network_coop_active(void);
-boolean h2_ai_object_variant_named(long object_index, char const *name);
+boolean h2_ai_object_variant_named(int32_t object_index, char const *name);
 void h2_scripts_skull_sound(void);
-void scripted_sound_new(long tag_index, long object_index, real scale);
+void scripted_sound_new(int32_t tag_index, int32_t object_index, real scale);
 void main_lost_map(void);
 
-static unsigned long skulls_found;
+static uint32_t skulls_found;
 /* a game mode's skulls (FIREFIGHT's sets, forge_modes.inc): on whatever the
 level while it sets them */
-static unsigned long skulls_mode;
-static unsigned long skulls_chosen;
+static uint32_t skulls_mode;
+static uint32_t skulls_chosen;
 static boolean skulls_chosen_read;
 
 static char const *const skull_names[NUMBER_OF_H2_SKULLS] =
@@ -70,13 +70,13 @@ static char const *const skull_names[NUMBER_OF_H2_SKULLS] =
 	"Black Eye", "Catch", "Sputnik", "Iron", "Mythic", "Anger", "Whuppopotamus"
 };
 
-static unsigned long chosen_mask(void)
+static uint32_t chosen_mask(void)
 {
 	if (!skulls_chosen_read)
 	{
 		char const *environment = getenv("HALO_H2_SKULLS");
 
-		skulls_chosen = environment ? strtoul(environment, NULL, 0) : (unsigned long)config_integer("game.h2_skulls");
+		skulls_chosen = environment ? strtoul(environment, NULL, 0) : (uint32_t)config_integer("game.h2_skulls");
 		skulls_chosen_read = TRUE;
 	}
 	return skulls_chosen;
@@ -93,10 +93,10 @@ static boolean skulls_level(void)
 	return h2_scripts_level() && scenario && scenario->type == _scenario_type_solo;
 }
 
-void h2_skulls_mode_set(unsigned long mask)
+void h2_skulls_mode_set(uint32_t mask)
 {
 	if (mask != skulls_mode)
-		platform_log("h2 skulls: a game mode's skulls %#lx", mask);
+		platform_log("h2 skulls: a game mode's skulls %#x", mask);
 	skulls_mode = mask;
 }
 
@@ -139,7 +139,7 @@ void h2_skull_choose(short skull, boolean on)
 		return;
 	chosen_mask();
 	skulls_chosen = on ? skulls_chosen | (1UL << skull) : skulls_chosen & ~(1UL << skull);
-	config_write_integer("game.h2_skulls", (long)skulls_chosen);
+	config_write_integer("game.h2_skulls", (int32_t)skulls_chosen);
 }
 
 short h2_skulls_chosen_count(void)
@@ -152,7 +152,7 @@ short h2_skulls_chosen_count(void)
 }
 
 /* (damage.c) Mythic: a character's body and shield times 2 */
-real h2_skulls_vitality_scale(long object_index)
+real h2_skulls_vitality_scale(int32_t object_index)
 {
 	struct object_datum *object;
 
@@ -167,10 +167,10 @@ real h2_skulls_vitality_scale(long object_index)
 }
 
 /* (weapons.c) Anger: a weapon in the hands of a unit hostile to the players */
-boolean h2_skulls_anger_weapon(long weapon_index)
+boolean h2_skulls_anger_weapon(int32_t weapon_index)
 {
 	struct object_datum *weapon, *owner;
-	long player_index = local_player_get_player_index(0);
+	int32_t player_index = local_player_get_player_index(0);
 
 	if (!h2_skull_on(_h2_skull_anger) || player_index == NONE)
 		return FALSE;
@@ -180,23 +180,23 @@ boolean h2_skulls_anger_weapon(long weapon_index)
 }
 
 /* (units.c) Grunt Birthday Party: a Grunt killed outright: the cheer */
-void h2_skulls_grunt_killed(long unit_index, unsigned long damage_flags)
+void h2_skulls_grunt_killed(int32_t unit_index, uint32_t damage_flags)
 {
 	struct object_datum *object = object_try_and_get(unit_index);
 
 	if (object && h2_skull_on(_h2_skull_grunt_birthday_party) && strstr(tag_get_name(object->definition_index), "grunt") &&
 		(damage_flags & FLAG(_object_being_damaged_killed_instantly_bit)))
 	{
-		long tag_index = tag_loaded('snd!', "sound_remastered\\skulls\\grunt_birthday_party");
+		int32_t tag_index = tag_loaded('snd!', "sound_remastered\\skulls\\grunt_birthday_party");
 
-		platform_log("h2 skulls: Grunt Birthday Party at %08lx", (unsigned long)unit_index);
+		platform_log("h2 skulls: Grunt Birthday Party at %08x", (uint32_t)unit_index);
 		if (tag_index != NONE)
 			scripted_sound_new(tag_index, unit_index, 1.0f);
 	}
 }
 
 /* (units.c) Black Eye: a player's melee hit on an enemy: +1 shield, 3 at most */
-void h2_skulls_melee_hit(long attacker_unit_index)
+void h2_skulls_melee_hit(int32_t attacker_unit_index)
 {
 	struct object_datum *object = attacker_unit_index != NONE ? object_try_and_get(attacker_unit_index) : NULL;
 

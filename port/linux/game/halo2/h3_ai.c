@@ -36,10 +36,10 @@ Halo 3's own AI data at run time (see h3_ai.h).
 
 void platform_log(char const *format, ...);
 boolean h3_level_direct_loaded(void);
-short ai_scripting_living_count(long ai_reference);
-void ai_scripting_place(long ai_reference);
-void ai_scripting_magically_see_unit(long ai_reference, long unit_index);
-void unit_scripting_set_maximum_vitality(long unit_index, real body_vitality, real shield_vitality);
+short ai_scripting_living_count(int32_t ai_reference);
+void ai_scripting_place(int32_t ai_reference);
+void ai_scripting_magically_see_unit(int32_t ai_reference, int32_t unit_index);
+void unit_scripting_set_maximum_vitality(int32_t unit_index, real body_vitality, real shield_vitality);
 boolean h3_campaign_encounter_commanded(short encounter);
 unsigned long long vita_host_time_us(void);
 
@@ -49,21 +49,21 @@ searches included, lie between) and h3_ai_update's own time */
 static struct
 {
 	int on;
-	long tick, ticks, actors;
+	int32_t tick, ticks, actors;
 	unsigned long long first, last, previous, span_us, tick_us, own_us;
 } h3t = { .on = -1 };
 
 H2_ALIGN static void h3t_actor_mark(void)
 {
 	unsigned long long now;
-	long tick;
+	int32_t tick;
 
 	if (h3t.on < 0)
 		h3t.on = getenv("HALO_H3_AI_TIMING") && atoi(getenv("HALO_H3_AI_TIMING"));
 	if (!h3t.on)
 		return;
 	now = vita_host_time_us();
-	tick = (long)game_time_get();
+	tick = (int32_t)game_time_get();
 	if (tick != h3t.tick || !h3t.first)
 	{
 		h3t.tick = tick;
@@ -93,12 +93,12 @@ static struct
 	short source_count;
 	struct
 	{
-		long actor_index;
+		int32_t actor_index;
 		short source;
 		boolean valid;
 		real blend;
 		float pattern[H3_AI_PATTERN_FIELDS];
-		long shots, bursts;
+		int32_t shots, bursts;
 	} actors[MAXIMUM_ACTORS];
 	boolean actors_cleared;
 	short log;       /* -1: not asked yet */
@@ -142,12 +142,12 @@ static struct
 	short count;
 	struct
 	{
-		long actor_index;
+		int32_t actor_index;
 		boolean shield_was_down, leader_seen, leader_rolled, followers_seen, followers_rolled, kamikaze;
-		long no_target_since;
+		int32_t no_target_since;
 	} actors[MAXIMUM_ACTORS];
-	unsigned long seed;
-	long shield_rolls, shield_starts, leader_rolls, leader_starts, kamikaze_rolls, kamikaze_starts, charge_starts, ended, refused_most;
+	uint32_t seed;
+	int32_t shield_rolls, shield_starts, leader_rolls, leader_starts, kamikaze_rolls, kamikaze_starts, charge_starts, ended, refused_most;
 	short wanted;   /* -1 not asked */
 	short log;
 } h3b = { .wanted = -1, .log = -1, .seed = 0x1234567UL };
@@ -168,7 +168,7 @@ static boolean h3b_log(void)
 
 /* ---------- the sources */
 
-H2_ALIGN long h3_ai_berserk_add(char const *name, struct h3_ai_charge const *charge)
+H2_ALIGN int32_t h3_ai_berserk_add(char const *name, struct h3_ai_charge const *charge)
 {
 	struct h3a_berserk *b;
 
@@ -178,7 +178,7 @@ H2_ALIGN long h3_ai_berserk_add(char const *name, struct h3_ai_charge const *cha
 	memset(b, 0, sizeof(*b));
 	snprintf(b->name, sizeof(b->name), "%s", name ? name : "?");
 	b->c = *charge;
-	platform_log("h3 berserk: %d %s: flags %lx, leader abandoned %.2f, shield down %.2f (far) .. %.2f (near) over %.1f..%.1f wu, "
+	platform_log("h3 berserk: %d %s: flags %x, leader abandoned %.2f, shield down %.2f (far) .. %.2f (near) over %.1f..%.1f wu, "
 		"cooldown %.1f s, broken kamikaze %.2f, most berserking %d %d %d %d, kamikazing %d %d %d %d",
 		(int)h3b.count, b->name, b->c.flags, b->c.leader_chance, b->c.shield_chance[0], b->c.shield_chance[1], b->c.shield_range[0],
 		b->c.shield_range[1], b->c.cooldown, b->c.kamikaze_chance, (int)b->c.most_berserk[0], (int)b->c.most_berserk[1],
@@ -191,13 +191,13 @@ H2_ALIGN long h3_ai_berserk_add(char const *name, struct h3_ai_charge const *cha
 H2_ALIGN static struct h3a_berserk const *h3a_berserk_of(struct actor_datum const *actor)
 {
 	struct actor_variant_definition const *variant;
-	unsigned long mark;
+	uint32_t mark;
 
 	if (actor->meta.variant_definition_index == NONE)
 		return NULL;
 	variant = actor_variant_definition_get(actor->meta.variant_definition_index);
 	mark = variant->unused[2];
-	if ((mark & 0xFF000000UL) != H3_AI_BERSERK_MARK || (long)(mark & 0xFFFF) >= h3b.count)
+	if ((mark & 0xFF000000UL) != H3_AI_BERSERK_MARK || (int32_t)(mark & 0xFFFF) >= h3b.count)
 		return NULL;
 	return &h3b.records[mark & 0xFFFF];
 }
@@ -211,13 +211,13 @@ H2_ALIGN static float h3a_random(void)
 /* a roll derived from the game's state - the tick, the actor and the roll's kind - not from a running
 seed: a revert that replays a tick rolls as the first time did, and a run from a checkpoint rolls as a fresh one
 (HALO_H3_BERSERK_SEEDED=1: the running seed, as before) */
-H2_ALIGN static float h3a_roll(long tick, long actor_index, int kind)
+H2_ALIGN static float h3a_roll(int32_t tick, int32_t actor_index, int kind)
 {
-	unsigned long h;
+	uint32_t h;
 
 	if (getenv("HALO_H3_BERSERK_SEEDED") && atoi(getenv("HALO_H3_BERSERK_SEEDED")))
 		return h3a_random();
-	h = (unsigned long)tick * 2654435761UL ^ (unsigned long)actor_index * 2246822519UL ^ (unsigned long)(kind + 1) * 3266489917UL;
+	h = (uint32_t)tick * 2654435761UL ^ (uint32_t)actor_index * 2246822519UL ^ (uint32_t)(kind + 1) * 3266489917UL;
 	h ^= h >> 15;
 	h *= 2246822519UL;
 	h ^= h >> 13;
@@ -246,12 +246,12 @@ H2_ALIGN static void h3a_berserk_update(void)
 {
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long tick = (long)game_time_get();
+	int32_t tick = (int32_t)game_time_get();
 	short difficulty = game_difficulty_level_get();
-	static long last_tick = -1;
+	static int32_t last_tick = -1;
 	static void const *scenario_seen;
-	long player = local_player_get_player_index(0);
-	long player_unit = player != NONE ? player_get(player)->unit_index : NONE;
+	int32_t player = local_player_get_player_index(0);
+	int32_t player_unit = player != NONE ? player_get(player)->unit_index : NONE;
 	struct object_datum *player_object = player_unit != NONE ? object_try_and_get(player_unit) : NULL;
 
 	if (h3b.wanted < 0)
@@ -273,14 +273,14 @@ H2_ALIGN static void h3a_berserk_update(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct h3a_berserk const *b = h3a_berserk_of(actor);
 		struct object_datum *unit;
 		struct data_iterator others;
 		struct actor_datum *other;
 		boolean shield_down, leader_alive = FALSE, follower_alive = FALSE, roll_leader = FALSE, roll_shield = FALSE, roll_kamikaze = FALSE,
 			charge = FALSE, kamikaze = FALSE;
-		long berserking = 0, kamikazing = 0;
+		int32_t berserking = 0, kamikazing = 0;
 		real vitality, distance = -1.0f;
 		float chance = 0.0f;
 		char const *why = NULL;
@@ -310,13 +310,13 @@ H2_ALIGN static void h3a_berserk_update(void)
 				h3b.actors[absolute].no_target_since = NONE;
 			else if (h3b.actors[absolute].no_target_since == NONE)
 				h3b.actors[absolute].no_target_since = tick;
-			else if (b->c.cooldown > 0.0f && tick - h3b.actors[absolute].no_target_since > (long)(b->c.cooldown * TICKS_PER_SECOND))
+			else if (b->c.cooldown > 0.0f && tick - h3b.actors[absolute].no_target_since > (int32_t)(b->c.cooldown * TICKS_PER_SECOND))
 			{
 				actor_berserk(iterator.datum_index, FALSE);
 				h3b.actors[absolute].kamikaze = FALSE;
 				h3b.ended++;
 				if (h3b_log())
-					platform_log("h3 berserk: tick %ld: actor %08lx (%s) stops: no target for %.1f s", tick, (unsigned long)iterator.datum_index,
+					platform_log("h3 berserk: tick %d: actor %08x (%s) stops: no target for %.1f s", tick, (uint32_t)iterator.datum_index,
 						b->name, b->c.cooldown);
 			}
 			continue;
@@ -341,7 +341,7 @@ H2_ALIGN static void h3a_berserk_update(void)
 			while ((other = (struct actor_datum *)data_iterator_next(&others)) != NULL)
 			{
 				struct object_datum *other_unit;
-				long other_absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(others.datum_index);
+				int32_t other_absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(others.datum_index);
 				real other_vitality;
 
 				if (other == actor || other->meta.encounter_index != actor->meta.encounter_index || !(other_unit = h3a_living_unit(other)))
@@ -421,16 +421,16 @@ H2_ALIGN static void h3a_berserk_update(void)
 		if (h3a_roll(tick, iterator.datum_index, charge ? 0 : roll_leader ? 1 : kamikaze ? 2 : 3) >= chance)
 		{
 			if (h3b_log())
-				platform_log("h3 berserk: tick %ld: actor %08lx (%s): %s, target at %.1f wu, not this time (chance %.2f)", tick,
-					(unsigned long)iterator.datum_index, b->name, why, distance, chance);
+				platform_log("h3 berserk: tick %d: actor %08x (%s): %s, target at %.1f wu, not this time (chance %.2f)", tick,
+					(uint32_t)iterator.datum_index, b->name, why, distance, chance);
 			continue;
 		}
 		if (kamikaze ? kamikazing >= b->c.most_kamikaze[difficulty] : berserking >= b->c.most_berserk[difficulty])
 		{
 			h3b.refused_most++;
 			if (h3b_log())
-				platform_log("h3 berserk: tick %ld: actor %08lx (%s): %s: its encounter has its most (%ld)", tick,
-					(unsigned long)iterator.datum_index, b->name, why, kamikaze ? kamikazing : berserking);
+				platform_log("h3 berserk: tick %d: actor %08x (%s): %s: its encounter has its most (%d)", tick,
+					(uint32_t)iterator.datum_index, b->name, why, kamikaze ? kamikazing : berserking);
 			continue;
 		}
 		actor_berserk(iterator.datum_index, TRUE);
@@ -444,8 +444,8 @@ H2_ALIGN static void h3a_berserk_update(void)
 			h3b.kamikaze_starts++;
 		else
 			h3b.shield_starts++;
-		platform_log("h3 berserk: tick %ld: actor %08lx (%s) goes berserk: %s, target at %.1f wu (chance %.2f); started: shield %ld of %ld, "
-			"leader %ld of %ld, kamikaze %ld of %ld, charge %ld; refused (most) %ld, ended %ld", tick, (unsigned long)iterator.datum_index, b->name,
+		platform_log("h3 berserk: tick %d: actor %08x (%s) goes berserk: %s, target at %.1f wu (chance %.2f); started: shield %d of %d, "
+			"leader %d of %d, kamikaze %d of %d, charge %d; refused (most) %d, ended %d", tick, (uint32_t)iterator.datum_index, b->name,
 			why, distance, chance, h3b.shield_starts, h3b.shield_rolls, h3b.leader_starts, h3b.leader_rolls, h3b.kamikaze_starts, h3b.kamikaze_rolls,
 			h3b.charge_starts, h3b.refused_most, h3b.ended);
 	}
@@ -453,7 +453,7 @@ H2_ALIGN static void h3a_berserk_update(void)
 
 /* (for units.c) whether a unit's actor is berserking on a Halo 3 level:
 its unit takes its graph's berserk seat. HALO_H3_BERSERK=0: never */
-H2_ALIGN boolean h3_ai_unit_berserk_seat(long unit_index)
+H2_ALIGN boolean h3_ai_unit_berserk_seat(int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct actor_datum *actor;
@@ -473,7 +473,7 @@ H2_ALIGN boolean h3_ai_unit_berserk_seat(long unit_index)
 
 H2_ALIGN void h3_ai_sources_reset(void)
 {
-	long i;
+	int32_t i;
 
 	h3b.count = 0;
 	for (i = 0; i < MAXIMUM_ACTORS; i++)
@@ -485,7 +485,7 @@ H2_ALIGN void h3_ai_sources_reset(void)
 	h3a.actors_cleared = TRUE;
 }
 
-H2_ALIGN long h3_ai_source_add(char const *name, float const *patterns, short pattern_count, float const *ramps)
+H2_ALIGN int32_t h3_ai_source_add(char const *name, float const *patterns, short pattern_count, float const *ramps)
 {
 	struct h3a_source *s;
 	short i;
@@ -514,11 +514,11 @@ H2_ALIGN long h3_ai_source_add(char const *name, float const *patterns, short pa
 
 /* ---------- firing */
 
-H2_ALIGN void h3_ai_fire_update(long actor_index, short state, boolean changed)
+H2_ALIGN void h3_ai_fire_update(int32_t actor_index, short state, boolean changed)
 {
 	struct actor_datum *actor;
 	struct actor_variant_definition const *variant;
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), i;
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), i;
 	struct h3a_source const *s;
 	short source, difficulty;
 	real start, end, seconds, blend;
@@ -555,7 +555,7 @@ H2_ALIGN void h3_ai_fire_update(long actor_index, short state, boolean changed)
 		blend += seconds > 0.0f ? (end - start) / (TICKS_PER_SECOND * seconds) : end - start;
 	/* (the accuracy by the time on this target, from the low bound again on a new one) */
 	{
-		boolean h3_ai2_accuracy(long actor_index, real *accuracy);
+		boolean h3_ai2_accuracy(int32_t actor_index, real *accuracy);
 		real accuracy;
 
 		if (h3_ai2_accuracy(actor_index, &accuracy))
@@ -582,7 +582,7 @@ H2_ALIGN void h3_ai_fire_update(long actor_index, short state, boolean changed)
 }
 
 /* (for h3_ai_round2.c) an actor's two disc patterns (its variant's source); FALSE none */
-H2_ALIGN boolean h3_ai_fire_patterns_of(long actor_index, float const **pattern0, float const **pattern1)
+H2_ALIGN boolean h3_ai_fire_patterns_of(int32_t actor_index, float const **pattern0, float const **pattern1)
 {
 	struct actor_datum *actor = actor_try_and_get(actor_index);
 	struct actor_variant_definition const *variant;
@@ -600,7 +600,7 @@ H2_ALIGN boolean h3_ai_fire_patterns_of(long actor_index, float const **pattern0
 
 /* (for h3_ai_round2.c) an actor's ramps for its weapon (the character's, as read: normal, heroic, legendary - start,
 end, seconds each); FALSE none */
-H2_ALIGN boolean h3_ai_fire_ramps_of(long actor_index, float const **ramps)
+H2_ALIGN boolean h3_ai_fire_ramps_of(int32_t actor_index, float const **ramps)
 {
 	struct actor_datum *actor = actor_try_and_get(actor_index);
 	struct actor_variant_definition const *variant;
@@ -615,9 +615,9 @@ H2_ALIGN boolean h3_ai_fire_ramps_of(long actor_index, float const **ramps)
 	return TRUE;
 }
 
-H2_ALIGN real const *h3_ai_fire_pattern(long actor_index)
+H2_ALIGN real const *h3_ai_fire_pattern(int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	if (!h3a.source_count || absolute < 0 || absolute >= MAXIMUM_ACTORS || !h3a.actors[absolute].valid ||
 		h3a.actors[absolute].actor_index != actor_index)
@@ -627,41 +627,41 @@ H2_ALIGN real const *h3_ai_fire_pattern(long actor_index)
 	return h3a.actors[absolute].pattern;
 }
 
-H2_ALIGN void h3_ai_fire_log_burst(long actor_index, real distance, real origin_radius, real return_radius, real error, short ticks)
+H2_ALIGN void h3_ai_fire_log_burst(int32_t actor_index, real distance, real origin_radius, real return_radius, real error, short ticks)
 {
 	struct actor_datum *actor;
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	if (!h3a_log() || absolute < 0 || absolute >= MAXIMUM_ACTORS || !h3_level_direct_loaded())
 		return;
 	actor = actor_get(actor_index);
 	if (h3a.actors[absolute].actor_index == actor_index)
 		h3a.actors[absolute].bursts++;
-	platform_log("h3 fire: burst %ld actor %lx unit %lx %s distance %.1f blend %.2f%s radius %.2f return %.2f error %.2f deg ticks %d",
-		(long)game_time_get(), (unsigned long)actor_index, (unsigned long)actor->meta.unit_index,
+	platform_log("h3 fire: burst %d actor %x unit %x %s distance %.1f blend %.2f%s radius %.2f return %.2f error %.2f deg ticks %d",
+		(int32_t)game_time_get(), (uint32_t)actor_index, (uint32_t)actor->meta.unit_index,
 		actor->meta.variant_definition_index != NONE ? tag_get_name(actor->meta.variant_definition_index) : "?", distance,
 		h3a.actors[absolute].actor_index == actor_index ? h3a.actors[absolute].blend : -1.0f,
 		h3_ai_fire_pattern(actor_index) ? "" : " (own)", origin_radius, return_radius, error * 57.29578f, (int)ticks);
 }
 
-H2_ALIGN void h3_ai_fire_log_shot(long actor_index)
+H2_ALIGN void h3_ai_fire_log_shot(int32_t actor_index)
 {
 	struct actor_datum *actor;
-	void h3_ai1_metric_shot(long actor_index);
+	void h3_ai1_metric_shot(int32_t actor_index);
 
 	h3_ai1_metric_shot(actor_index);
 	if (!h3a_log() || !h3_level_direct_loaded())
 		return;
 	actor = actor_get(actor_index);
-	platform_log("h3 fire: shot %ld actor %lx %s", (long)game_time_get(), (unsigned long)actor_index,
+	platform_log("h3 fire: shot %d actor %x %s", (int32_t)game_time_get(), (uint32_t)actor_index,
 		actor->meta.variant_definition_index != NONE ? tag_get_name(actor->meta.variant_definition_index) : "?");
 }
 
-H2_ALIGN void h3_ai_fire_log_hit(long object_index, long owner_object_index, long definition_index, real shield_before, real body_before)
+H2_ALIGN void h3_ai_fire_log_hit(int32_t object_index, int32_t owner_object_index, int32_t definition_index, real shield_before, real body_before)
 {
 	struct object_datum *object, *owner;
 	real_point3d a, b;
-	void h3_ai1_metric_hit(long object_index, long owner_object_index);
+	void h3_ai1_metric_hit(int32_t object_index, int32_t owner_object_index);
 
 	h3_ai1_metric_hit(object_index, owner_object_index);
 	if (!h3a_log() || !h3_level_direct_loaded() || !(object = object_try_and_get(object_index)) ||
@@ -674,9 +674,9 @@ H2_ALIGN void h3_ai_fire_log_hit(long object_index, long owner_object_index, lon
 	b = a;
 	if (owner)
 		object_get_origin(owner_object_index, &b);
-	platform_log("h3 fire: hit %ld victim %lx %s by %lx (actor %lx) %s with %s distance %.1f shield %.2f -> %.2f body %.2f -> %.2f%s",
-		(long)game_time_get(), (unsigned long)object_index, tag_get_name(object->definition_index), (unsigned long)owner_object_index,
-		(unsigned long)(owner && TEST_FLAG(_object_mask_unit, owner->object.type) ? ((struct unit_datum *)owner)->unit.actor_index : NONE),
+	platform_log("h3 fire: hit %d victim %x %s by %x (actor %x) %s with %s distance %.1f shield %.2f -> %.2f body %.2f -> %.2f%s",
+		(int32_t)game_time_get(), (uint32_t)object_index, tag_get_name(object->definition_index), (uint32_t)owner_object_index,
+		(uint32_t)(owner && TEST_FLAG(_object_mask_unit, owner->object.type) ? ((struct unit_datum *)owner)->unit.actor_index : NONE),
 		owner ? tag_get_name(owner->definition_index) : "-", definition_index != NONE ? tag_get_name(definition_index) : "-",
 		(real)sqrt(distance_squared3d(&a, &b)), shield_before * object->object.maximum_shield_vitality,
 		object->object.shield_vitality * object->object.maximum_shield_vitality, body_before * object->object.maximum_body_vitality,
@@ -693,13 +693,13 @@ static struct
 	float distance, see_seconds;
 	boolean at_given;
 	real_point3d at;
-	long last_tick, stood_tick, placed_tick;
+	int32_t last_tick, stood_tick, placed_tick;
 	short encounter;
 	short stood_bsp;   /* (the structure BSP he was stood in) */
 	boolean seen;
 } h3r = { .asked = -1 };
 
-static void h3r_point_resolve(real_point3d const *point, short *cluster_index, long *surface_index)
+static void h3r_point_resolve(real_point3d const *point, short *cluster_index, int32_t *surface_index)
 {
 	struct location location;
 	struct collision_result collision;
@@ -725,7 +725,7 @@ static void h3r_point_resolve(real_point3d const *point, short *cluster_index, l
 	}
 	/* (no surface of the level's under it: the navigation's added floor there, an instanced floor's) */
 	{
-		long h3_nav_actor_ground_surface(real_point3d const *origin, real_point3d *point);
+		int32_t h3_nav_actor_ground_surface(real_point3d const *origin, real_point3d *point);
 		real_point3d ground;
 
 		*surface_index = h3_nav_actor_ground_surface(point, &ground);
@@ -733,7 +733,7 @@ static void h3r_point_resolve(real_point3d const *point, short *cluster_index, l
 }
 
 /* (for h3_ai_round1.c: a firing position written from a task's area) */
-H2_ALIGN void h3_ai1_point_resolve(real_point3d const *point, short *cluster_index, long *surface_index)
+H2_ALIGN void h3_ai1_point_resolve(real_point3d const *point, short *cluster_index, int32_t *surface_index)
 {
 	h3r_point_resolve(point, cluster_index, surface_index);
 }
@@ -741,7 +741,7 @@ H2_ALIGN void h3_ai1_point_resolve(real_point3d const *point, short *cluster_ind
 /* (as h3_campaign.c's encounter_prepare) */
 static void h3r_encounter_prepare(struct encounter_definition *encounter)
 {
-	long k;
+	int32_t k;
 	short q;
 
 	encounter->runtime_structure_bsp_reference_index = global_structure_bsp_index;
@@ -759,7 +759,7 @@ static void h3r_encounter_prepare(struct encounter_definition *encounter)
 		for (k = 0; k < squad->starting_locations.count; k++)
 		{
 			struct actor_starting_location *l = TAG_BLOCK_GET_ELEMENT(&squad->starting_locations, k, struct actor_starting_location);
-			long surface;
+			int32_t surface;
 
 			h3r_point_resolve(&l->position, &l->cluster_index, &surface);
 		}
@@ -772,10 +772,10 @@ most of its starting locations in plain sight (the squad's own facing first) */
 the level is back in the structure BSP the player was stood in: placed while the cinematic's BSP was in (its part
 published first, at a tick that varied with the machine's load) the squad never moved, even after the return.
 HALO_H3_AI_RANGE_NO_WAIT=1: at the fixed tick, as before */
-static boolean h3r_cinematic_wait(long tick)
+static boolean h3r_cinematic_wait(int32_t tick)
 {
 	boolean h3_campaign_cinematic_playing(void);
-	static long logged = -1;
+	static int32_t logged = -1;
 
 	if (getenv("HALO_H3_AI_RANGE_NO_WAIT") && atoi(getenv("HALO_H3_AI_RANGE_NO_WAIT")))
 		return TRUE;
@@ -784,7 +784,7 @@ static boolean h3r_cinematic_wait(long tick)
 	if (logged < 0 || tick - logged >= 300)
 	{
 		logged = tick;
-		platform_log("h3 range: tick %ld: the squad waits (%s, structure BSP %d, the player stood in %d)", tick,
+		platform_log("h3 range: tick %d: the squad waits (%s, structure BSP %d, the player stood in %d)", tick,
 			h3_campaign_cinematic_playing() ? "a cinematic plays" : "another BSP in", (int)global_structure_bsp_index, (int)h3r.stood_bsp);
 	}
 	return FALSE;
@@ -793,7 +793,7 @@ static boolean h3r_cinematic_wait(long tick)
 static boolean h3r_place_find(struct encounter_definition *encounter, real_point3d *place, real_point3d *middle)
 {
 	struct squad_definition *squad = TAG_BLOCK_GET_ELEMENT(&encounter->squads, 0, struct squad_definition);
-	long count = squad->starting_locations.count, k, best_clear = -1;
+	int32_t count = squad->starting_locations.count, k, best_clear = -1;
 	float facing = 0.0f;
 	int step;
 
@@ -817,7 +817,7 @@ static boolean h3r_place_find(struct encounter_definition *encounter, real_point
 		real_point3d top, ground, eye;
 		real_vector3d down = { 0.0f, 0.0f, -8.0f };
 		struct collision_result collision;
-		long clear = 0;
+		int32_t clear = 0;
 
 		top.x = middle->x + h3r.distance * cosf(angle);
 		top.y = middle->y + h3r.distance * sinf(angle);
@@ -853,7 +853,7 @@ static boolean h3r_place_find(struct encounter_definition *encounter, real_point
 	}
 	if (best_clear < 0)
 		return FALSE;
-	platform_log("h3 range: %s: its middle %.2f %.2f %.2f; the player's place %.2f %.2f %.2f sees %ld of its %ld starting locations",
+	platform_log("h3 range: %s: its middle %.2f %.2f %.2f; the player's place %.2f %.2f %.2f sees %d of its %d starting locations",
 		encounter->name, middle->x, middle->y, middle->z, place->x, place->y, place->z, best_clear, count);
 	return TRUE;
 }
@@ -903,22 +903,22 @@ Halo 3's objectives releasing a squad to follow (not run here). HALO_H3_ALLY_JOI
 static struct
 {
 	boolean following[H3A_ALLIES_MAXIMUM];
-	long since[H3A_ALLIES_MAXIMUM];
+	int32_t since[H3A_ALLIES_MAXIMUM];
 	float best[H3A_ALLIES_MAXIMUM];         /* (its nearest to the player since it began to follow) */
-	long best_time[H3A_ALLIES_MAXIMUM];     /* (when it came that near) */
+	int32_t best_time[H3A_ALLIES_MAXIMUM];     /* (when it came that near) */
 	float ground_z[H3A_ALLIES_MAXIMUM];     /* (where it last stood) */
-	long ground_tick[H3A_ALLIES_MAXIMUM];
-	long actor_index[H3A_ALLIES_MAXIMUM];   /* (whose the slot is) */
+	int32_t ground_tick[H3A_ALLIES_MAXIMUM];
+	int32_t actor_index[H3A_ALLIES_MAXIMUM];   /* (whose the slot is) */
 	boolean joined[H3A_ALLIES_MAXIMUM];     /* (it came within H3A_JOIN of the player) */
-	long follows, arrivals, teleports, boardings, stuck_stops;
-	long waiting, commanded;                /* (follow ticks refused - not joined, under a command script) */
+	int32_t follows, arrivals, teleports, boardings, stuck_stops;
+	int32_t waiting, commanded;                /* (follow ticks refused - not joined, under a command script) */
 	unsigned char forced[1024];             /* (encounters this file forced active) */
 	unsigned char joined_encounter[1024];   /* (an actor of it joined the player: the squad goes with him) */
-	long far_walks, far_stuck;              /* (joined allies left more than H3A_FOLLOW_LOST behind walked, not put beside him) */
-	long retry[H3A_ALLIES_MAXIMUM];         /* (a far ally that came no nearer waits until this tick) */
+	int32_t far_walks, far_stuck;              /* (joined allies left more than H3A_FOLLOW_LOST behind walked, not put beside him) */
+	int32_t retry[H3A_ALLIES_MAXIMUM];         /* (a far ally that came no nearer waits until this tick) */
 	unsigned char forced_actor[H3A_ALLIES_MAXIMUM];
-	long woken, let_sleep, awake_now;
-	long last_tick;
+	int32_t woken, let_sleep, awake_now;
+	int32_t last_tick;
 	void const *scenario;
 } h3a_allies;
 
@@ -943,21 +943,21 @@ H2_ALIGN static boolean h3a_ally_log(void)
 }
 
 /* (actors.c, each actor's update beside Halo 2's orders) */
-H2_ALIGN void h3_ai_actor_orders(long actor_index)
+H2_ALIGN void h3_ai_actor_orders(int32_t actor_index)
 {
 	struct actor_datum *actor;
-	long player, player_unit, absolute;
+	int32_t player, player_unit, absolute;
 	real_point3d at, origin, place;
 	float dx, dy, distance, angle, facing;
 	boolean fighting;
 	short cluster;
-	long surface;
+	int32_t surface;
 	struct object_datum *unit, *player_object;
 
 	h3t_actor_mark();
 	/* (a command script's hold on its actor - h3_ai_round2.c) */
 	{
-		void h3_ai2_actor_orders(long actor_index);
+		void h3_ai2_actor_orders(int32_t actor_index);
 
 		h3_ai2_actor_orders(actor_index);
 	}
@@ -966,7 +966,7 @@ H2_ALIGN void h3_ai_actor_orders(long actor_index)
 	/* (an ally held by a task with areas moves by its task - never this
 	ring, never put beside the player) */
 	{
-		boolean h3_ai1_actor_tasked(long actor_index);
+		boolean h3_ai1_actor_tasked(int32_t actor_index);
 
 		if (h3_ai1_actor_tasked(actor_index))
 			return;
@@ -1025,14 +1025,14 @@ H2_ALIGN void h3_ai_actor_orders(long actor_index)
 	if (distance < H3A_JOIN || (getenv("HALO_H3_ALLY_JOIN") && !atoi(getenv("HALO_H3_ALLY_JOIN"))))
 	{
 		if (!h3a_allies.joined[absolute] && h3a_ally_log())
-			platform_log("h3 allies: actor %lx (%s) %.1f from the player: joins him", (unsigned long)actor_index, tag_get_name(unit->definition_index), distance);
+			platform_log("h3 allies: actor %x (%s) %.1f from the player: joins him", (uint32_t)actor_index, tag_get_name(unit->definition_index), distance);
 		h3a_allies.joined[absolute] = TRUE;
 	}
 	/* (a squad goes with the player once one of it has met him - its encounter marked; one of a joined
 	encounter joins too. HALO_H3_ALLY_SQUAD_JOIN=0: each actor by itself, as before) */
 	if (actor->meta.encounter_index != NONE && !(getenv("HALO_H3_ALLY_SQUAD_JOIN") && !atoi(getenv("HALO_H3_ALLY_SQUAD_JOIN"))))
 	{
-		long e = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index);
+		int32_t e = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index);
 
 		if (e >= 0 && e < 1024)
 		{
@@ -1042,7 +1042,7 @@ H2_ALIGN void h3_ai_actor_orders(long actor_index)
 			{
 				h3a_allies.joined[absolute] = TRUE;
 				if (h3a_ally_log())
-					platform_log("h3 allies: actor %lx (%s) %.1f from the player: joins him with its squad", (unsigned long)actor_index,
+					platform_log("h3 allies: actor %x (%s) %.1f from the player: joins him with its squad", (uint32_t)actor_index,
 						tag_get_name(unit->definition_index), distance);
 			}
 		}
@@ -1101,8 +1101,8 @@ H2_ALIGN void h3_ai_actor_orders(long actor_index)
 			h3a_allies.far_stuck++;
 			actor_move_halt(actor_index);
 			if (h3a_ally_log())
-				platform_log("h3 allies: actor %lx (%s) %.1f behind the player came no nearer for 8 s: stops, tries again in 10 s",
-					(unsigned long)actor_index, tag_get_name(unit->definition_index), distance);
+				platform_log("h3 allies: actor %x (%s) %.1f behind the player came no nearer for 8 s: stops, tries again in 10 s",
+					(uint32_t)actor_index, tag_get_name(unit->definition_index), distance);
 			return;
 		}
 		if (h3a_allies.retry[absolute] - game_time_get() > 300)
@@ -1130,13 +1130,13 @@ H2_ALIGN void h3_ai_actor_orders(long actor_index)
 			h3a_allies.following[absolute] = FALSE;
 			actor_move_halt(actor_index);
 			/* (every one logged - the number to bring to 0) */
-			platform_log("h3 allies: actor %lx (%s) %.1f behind the player: put beside him at %.1f %.1f %.1f (%ld so far)", (unsigned long)actor_index,
+			platform_log("h3 allies: actor %x (%s) %.1f behind the player: put beside him at %.1f %.1f %.1f (%d so far)", (uint32_t)actor_index,
 				tag_get_name(unit->definition_index), distance, put.x, put.y, put.z, h3a_allies.teleports);
 			return;
 		}
 	}
 	if (h3a_ally_log() && (game_time_get() % 300) == (absolute % 300))
-		platform_log("h3 allies: actor %lx (%s) %.1f from the player, action %d, %s", (unsigned long)actor_index,
+		platform_log("h3 allies: actor %x (%s) %.1f from the player, action %d, %s", (uint32_t)actor_index,
 			tag_get_name(unit->definition_index), distance, (int)actor->state.action, h3a_allies.following[absolute] ? "following" : "with him");
 	if (!h3a_allies.following[absolute] && distance > (fighting ? H3A_FOLLOW_FAR_COMBAT : H3A_FOLLOW_FAR))
 	{
@@ -1146,7 +1146,7 @@ H2_ALIGN void h3_ai_actor_orders(long actor_index)
 		h3a_allies.best[absolute] = distance;
 		h3a_allies.best_time[absolute] = game_time_get();
 		if (h3a_ally_log())
-			platform_log("h3 allies: actor %lx (%s) %.1f from the player: follows", (unsigned long)actor_index,
+			platform_log("h3 allies: actor %x (%s) %.1f from the player: follows", (uint32_t)actor_index,
 				tag_get_name(unit->definition_index), distance);
 	}
 	if (!h3a_allies.following[absolute])
@@ -1185,18 +1185,18 @@ gravity doing the rest. HALO_H3_LEDGE_DROP=0: none (as before);
 HALO_H3_LEDGE_LOG=1: each drop logged */
 static struct
 {
-	long actor_index[MAXIMUM_ACTORS];
+	int32_t actor_index[MAXIMUM_ACTORS];
 	real_point3d was[MAXIMUM_ACTORS];
-	long was_tick[MAXIMUM_ACTORS];
-	long pushing_until[MAXIMUM_ACTORS];
+	int32_t was_tick[MAXIMUM_ACTORS];
+	int32_t pushing_until[MAXIMUM_ACTORS];
 	real_vector3d push[MAXIMUM_ACTORS];
 	real start_z[MAXIMUM_ACTORS];
-	long provoked[MAXIMUM_ACTORS];          /* (the tick it was shot or lost a squadmate, NONE not yet) */
+	int32_t provoked[MAXIMUM_ACTORS];          /* (the tick it was shot or lost a squadmate, NONE not yet) */
 	float last_shield[MAXIMUM_ACTORS], last_body[MAXIMUM_ACTORS];   /* (as last seen - a new hit re-arms) */
 	short last_living[MAXIMUM_ACTORS];
 	short count_seen[1024];                 /* (its encounter's most living actors seen) */
-	long drops, refused;
-	long last_tick;
+	int32_t drops, refused;
+	int32_t last_tick;
 	void const *scenario;
 	short bsp;
 	short wanted, log;
@@ -1206,11 +1206,11 @@ static struct
 or weapon named so), not under a command script */
 H2_ALIGN static boolean h3l_may_push(struct actor_datum const *actor, struct object_datum const *unit)
 {
-	long player = local_player_get_player_index(0);
-	long player_unit = player != NONE ? player_get(player)->unit_index : NONE;
+	int32_t player = local_player_get_player_index(0);
+	int32_t player_unit = player != NONE ? player_get(player)->unit_index : NONE;
 	struct object_datum *player_object = player_unit != NONE ? object_try_and_get(player_unit) : NULL;
 	struct unit_datum const *u = (struct unit_datum const *)unit;
-	long weapon;
+	int32_t weapon;
 	char const *name;
 
 	if (!player_object || !game_team_is_enemy(unit->object.owner_team_index, player_object->object.owner_team_index))
@@ -1233,7 +1233,7 @@ H2_ALIGN static void h3a_ledge_update(void)
 {
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long tick = (long)game_time_get();
+	int32_t tick = (int32_t)game_time_get();
 
 	if (h3l.wanted < 0)
 	{
@@ -1246,7 +1246,7 @@ H2_ALIGN static void h3a_ledge_update(void)
 	a stale pushing_until kept pushing that actor slot until the old tick came round) */
 	if (tick < h3l.last_tick || h3l.scenario != (void const *)global_scenario_get() || h3l.bsp != global_structure_bsp_index)
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < MAXIMUM_ACTORS; k++)
 		{
@@ -1264,7 +1264,7 @@ H2_ALIGN static void h3a_ledge_update(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct object_datum *unit, *target;
 		struct prop_datum *prop;
 		real_point3d here, there, probe, top;
@@ -1293,7 +1293,7 @@ H2_ALIGN static void h3a_ledge_update(void)
 		its shield went to 0 at 6321, two Grunts died (6217, 6334), it left the rock at 6403 and landed at 6485. Both: 2.5-3 s
 		after the last provocation. HALO_H3_LEDGE_PROVOKED=0: unseen alone, as before) */
 		{
-			long e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
+			int32_t e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
 			short living = 0;
 
 			if (e >= 0 && e < 1024 && encounter_data && (living = encounter_get(e)->current_count) > h3l.count_seen[e])
@@ -1346,7 +1346,7 @@ H2_ALIGN static void h3a_ledge_update(void)
 			h3l.pushing_until[absolute] = NONE;
 			h3l.was_tick[absolute] = NONE;
 			if (h3l.log)
-				platform_log("h3 ledge: tick %ld: actor %08lx at %.2f %.2f %.2f, %.2f under where it began", tick, (unsigned long)iterator.datum_index,
+				platform_log("h3 ledge: tick %d: actor %08x at %.2f %.2f %.2f, %.2f under where it began", tick, (uint32_t)iterator.datum_index,
 					here.x, here.y, here.z, h3l.start_z[absolute] - here.z);
 		}
 		/* (where it stood 2 s ago) */
@@ -1464,8 +1464,8 @@ H2_ALIGN static void h3a_ledge_update(void)
 				{
 					h3l.refused++;
 					if (h3l.log)
-						platform_log("h3 ledge: tick %ld: actor %08lx at %.2f %.2f %.2f: not pushed (the way past the edge is blocked, has no "
-							"ground, leaves the level or is a kill volume); %ld refused", tick, (unsigned long)iterator.datum_index, here.x, here.y,
+						platform_log("h3 ledge: tick %d: actor %08x at %.2f %.2f %.2f: not pushed (the way past the edge is blocked, has no "
+							"ground, leaves the level or is a kill volume); %d refused", tick, (uint32_t)iterator.datum_index, here.x, here.y,
 							here.z, h3l.refused);
 					break;
 				}
@@ -1477,8 +1477,8 @@ H2_ALIGN static void h3a_ledge_update(void)
 			h3l.pushing_until[absolute] = tick + TICKS_PER_SECOND;
 			h3l.drops++;
 			/* (every drop logged) */
-				platform_log("h3 ledge: tick %ld: actor %08lx (%s) at %.2f %.2f %.2f, its target %.1f across and %.1f under, unseen %.1f s: "
-					"pushed off toward it (the ground %.1f ahead, %.2f down; provoked %.1f s ago); %ld drops", tick, (unsigned long)iterator.datum_index,
+				platform_log("h3 ledge: tick %d: actor %08x (%s) at %.2f %.2f %.2f, its target %.1f across and %.1f under, unseen %.1f s: "
+					"pushed off toward it (the ground %.1f ahead, %.2f down; provoked %.1f s ago); %d drops", tick, (uint32_t)iterator.datum_index,
 					tag_get_name(unit->definition_index), here.x, here.y, here.z, distance, -dz,
 					actor->target.target_last_visible_time != NONE ? (real)(tick - actor->target.target_last_visible_time) / TICKS_PER_SECOND : -1.0f,
 					ahead, drop, h3l.provoked[absolute] != NONE ? (real)(tick - h3l.provoked[absolute]) / TICKS_PER_SECOND : -1.0f, h3l.drops);
@@ -1501,7 +1501,7 @@ H2_ALIGN static void h3a_allies_awake_update(void)
 {
 	struct scenario *scenario = global_scenario_get();
 	static short wanted = -1;
-	long player = local_player_get_player_index(0), unit;
+	int32_t player = local_player_get_player_index(0), unit;
 	struct object_datum *player_object;
 	struct data_iterator iterator;
 	struct actor_datum *actor;
@@ -1541,8 +1541,8 @@ H2_ALIGN static void h3a_allies_awake_update(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
-		long a = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t e = actor->meta.encounter_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
+		int32_t a = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		real_point3d origin;
 		float d;
 
@@ -1605,7 +1605,7 @@ H2_ALIGN static void h3a_allies_awake_update(void)
 /* (each tick) the player's vehicle standing: the allies near it take its seats */
 H2_ALIGN static void h3a_boarding_update(void)
 {
-	long player = local_player_get_player_index(0), unit, vehicle, parent;
+	int32_t player = local_player_get_player_index(0), unit, vehicle, parent;
 	struct data_iterator iterator;
 	struct actor_datum *actor;
 	struct object_datum *object;
@@ -1644,7 +1644,7 @@ H2_ALIGN static void h3a_boarding_update(void)
 		{
 			h3a_allies.boardings++;
 			if (h3a_ally_log())
-				platform_log("h3 allies: actor %lx boards the player's %s", (unsigned long)iterator.datum_index, tag_get_name(object->definition_index));
+				platform_log("h3 allies: actor %x boards the player's %s", (uint32_t)iterator.datum_index, tag_get_name(object->definition_index));
 		}
 	}
 }
@@ -1669,7 +1669,7 @@ H2_ALIGN void h3_ai_update(void)
 		h3t.previous = began;
 		if (++h3t.ticks >= 900)
 		{
-			platform_log("h3 ai: timing over %ld ticks: %.3f ms a tick (wall), actors' updates %.3f ms a tick (%.1f actor updates a tick), "
+			platform_log("h3 ai: timing over %d ticks: %.3f ms a tick (wall), actors' updates %.3f ms a tick (%.1f actor updates a tick), "
 				"h3_ai_update %.3f ms", h3t.ticks, h3t.tick_us / 1000.0 / h3t.ticks, h3t.span_us / 1000.0 / h3t.ticks, (double)h3t.actors / h3t.ticks,
 				h3t.own_us / 1000.0 / h3t.ticks);
 			h3t.ticks = h3t.actors = 0;
@@ -1685,7 +1685,7 @@ H2_ALIGN static void h3_ai_update_body(void)
 {
 	struct scenario *scenario;
 	struct encounter_definition *encounter;
-	long player, unit, tick;
+	int32_t player, unit, tick;
 	struct object_datum *object;
 	static real last_shield = -1.0f, last_body = -1.0f;
 
@@ -1728,9 +1728,9 @@ H2_ALIGN static void h3_ai_update_body(void)
 	h3a_boarding_update();
 	/* (the counts once a minute in every campaign run - teleports per mission are the number to bring to 0) */
 	if (h3a_allies_on() && game_time_get() > 0 && (game_time_get() % 1800) == 0)
-		platform_log("h3 allies: %ld follows, %ld arrivals, %ld put beside the player, %ld boardings; %ld encounters kept awake now "
-			"(%ld woken, %ld let sleep); follow ticks refused: %ld not joined, %ld under a command script; ledge drops %ld (%ld refused); "
-			"stopped following when stuck near him %ld; far behind walked %ld, stopped there %ld",
+		platform_log("h3 allies: %d follows, %d arrivals, %d put beside the player, %d boardings; %d encounters kept awake now "
+			"(%d woken, %d let sleep); follow ticks refused: %d not joined, %d under a command script; ledge drops %d (%d refused); "
+			"stopped following when stuck near him %d; far behind walked %d, stopped there %d",
 			h3a_allies.follows, h3a_allies.arrivals, h3a_allies.teleports, h3a_allies.boardings, h3a_allies.awake_now, h3a_allies.woken,
 			h3a_allies.let_sleep, h3a_allies.waiting, h3a_allies.commanded, h3l.drops, h3l.refused, h3a_allies.stuck_stops,
 			h3a_allies.far_walks, h3a_allies.far_stuck);
@@ -1757,7 +1757,7 @@ H2_ALIGN static void h3_ai_update_body(void)
 	}
 	if (!h3r.asked || !h3_level_direct_loaded())
 		return;
-	tick = (long)game_time_get();
+	tick = (int32_t)game_time_get();
 	if (tick < h3r.last_tick || h3r.last_tick == 0)
 	{
 		h3r.stood_tick = h3r.placed_tick = 0;
@@ -1788,7 +1788,7 @@ H2_ALIGN static void h3_ai_update_body(void)
 		}
 		if (i >= scenario->ai_encounters.count)
 		{
-			platform_log("h3 range: no squad %s in this structure BSP (of %ld)", h3r.squad, (long)scenario->ai_encounters.count);
+			platform_log("h3 range: no squad %s in this structure BSP (of %d)", h3r.squad, (int32_t)scenario->ai_encounters.count);
 			/* (the names there, for a probe) */
 			for (i = 0; i < scenario->ai_encounters.count; i++)
 				platform_log("h3 range: squad %d %s", (int)i, TAG_BLOCK_GET_ELEMENT(&scenario->ai_encounters, i, struct encounter_definition)->name);
@@ -1801,7 +1801,7 @@ H2_ALIGN static void h3_ai_update_body(void)
 		if (encounter->squads.count >= 1 && h3r.at_given && !h3r_place_find(encounter, &place, &middle))
 		{
 			struct squad_definition *squad = TAG_BLOCK_GET_ELEMENT(&encounter->squads, 0, struct squad_definition);
-			long k;
+			int32_t k;
 
 			middle.x = middle.y = middle.z = 0.0f;
 			for (k = 0; k < squad->starting_locations.count; k++)
@@ -1819,7 +1819,7 @@ H2_ALIGN static void h3_ai_update_body(void)
 			platform_log("h3 range: no place for the player near %s", h3r.squad);
 			/* (its squads' starting places, for HALO_H3_AI_RANGE_AT and a structure BSP switch) */
 			{
-				long q, k;
+				int32_t q, k;
 
 				for (q = 0; q < encounter->squads.count; q++)
 				{
@@ -1829,7 +1829,7 @@ H2_ALIGN static void h3_ai_update_body(void)
 					{
 						struct actor_starting_location *l = TAG_BLOCK_GET_ELEMENT(&squad->starting_locations, k, struct actor_starting_location);
 
-						platform_log("h3 range: %s squad %ld place %ld at %.2f %.2f %.2f (structure BSP now %d)", h3r.squad, q, k,
+						platform_log("h3 range: %s squad %d place %d at %.2f %.2f %.2f (structure BSP now %d)", h3r.squad, q, k,
 							l->position.x, l->position.y, l->position.z, (int)global_structure_bsp_index);
 					}
 				}
@@ -1854,7 +1854,7 @@ H2_ALIGN static void h3_ai_update_body(void)
 		if (!getenv("HALO_H3_AI_RANGE_VITALITY") || atof(getenv("HALO_H3_AI_RANGE_VITALITY")) > 0.0)
 			unit_scripting_set_maximum_vitality(unit, getenv("HALO_H3_AI_RANGE_VITALITY") ? (real)atof(getenv("HALO_H3_AI_RANGE_VITALITY")) : 10000.0f,
 				getenv("HALO_H3_AI_RANGE_VITALITY") ? (real)atof(getenv("HALO_H3_AI_RANGE_VITALITY")) : 10000.0f);
-		platform_log("h3 range: tick %ld: the player at %.2f %.2f %.2f facing %.1f deg, %.2f from the squad's middle; vitality 10000 / 10000", tick,
+		platform_log("h3 range: tick %d: the player at %.2f %.2f %.2f facing %.1f deg, %.2f from the squad's middle; vitality 10000 / 10000", tick,
 			place.x, place.y, place.z, atan2f(forward.j, forward.i) * 57.29578f, d);
 		return;
 	}
@@ -1864,9 +1864,9 @@ H2_ALIGN static void h3_ai_update_body(void)
 	{
 		encounter = TAG_BLOCK_GET_ELEMENT(&scenario->ai_encounters, h3r.encounter, struct encounter_definition);
 		h3r_encounter_prepare(encounter);
-		ai_scripting_place((long)h3r.encounter);
+		ai_scripting_place((int32_t)h3r.encounter);
 		h3r.placed_tick = tick;
-		platform_log("h3 range: tick %ld: %s placed: %d of them", tick, h3r.squad, (int)ai_scripting_living_count((long)h3r.encounter));
+		platform_log("h3 range: tick %d: %s placed: %d of them", tick, h3r.squad, (int)ai_scripting_living_count((int32_t)h3r.encounter));
 		/* (HALO_H3_AI_RANGE_ALSO=squad,squad..: those placed too, where they start - the allies of a matched fight, whom
 		the follow brings to the player) */
 		if (getenv("HALO_H3_AI_RANGE_ALSO"))
@@ -1884,8 +1884,8 @@ H2_ALIGN static void h3_ai_update_body(void)
 					if (strcmp(also->name, name))
 						continue;
 					h3r_encounter_prepare(also);
-					ai_scripting_place((long)i);
-					platform_log("h3 range: tick %ld: %s placed too: %d of them", tick, name, (int)ai_scripting_living_count((long)i));
+					ai_scripting_place((int32_t)i);
+					platform_log("h3 range: tick %d: %s placed too: %d of them", tick, name, (int)ai_scripting_living_count((int32_t)i));
 					/* (HALO_H3_AI_RANGE_ALSO_AT=squad@x,y,z@x,y,z;squad@..: its actors put at those places in
 					turn - where the original game had them when the fight began -, not left at their mission start for the follow to fetch) */
 					if (getenv("HALO_H3_AI_RANGE_ALSO_AT"))
@@ -1911,7 +1911,7 @@ H2_ALIGN static void h3_ai_update_body(void)
 									break;
 								put.z += 0.1f;
 								object_set_position(actor->meta.unit_index, &put, NULL, NULL);
-								platform_log("h3 range: tick %ld: %s's actor %08lx (%s) put at %.2f %.2f %.2f", tick, name, (unsigned long)actors.datum_index,
+								platform_log("h3 range: tick %d: %s's actor %08x (%s) put at %.2f %.2f %.2f", tick, name, (uint32_t)actors.datum_index,
 									tag_get_name(object_get(actor->meta.unit_index)->definition_index), put.x, put.y, put.z);
 								spec = strpbrk(spec + 1, "@;");
 							}
@@ -1922,16 +1922,16 @@ H2_ALIGN static void h3_ai_update_body(void)
 			}
 		}
 	}
-	if (h3r.placed_tick && !h3r.seen && tick >= h3r.placed_tick + (long)(h3r.see_seconds * TICKS_PER_SECOND))
+	if (h3r.placed_tick && !h3r.seen && tick >= h3r.placed_tick + (int32_t)(h3r.see_seconds * TICKS_PER_SECOND))
 	{
 		h3r.seen = TRUE;
-		ai_scripting_magically_see_unit((long)h3r.encounter, unit);
-		platform_log("h3 range: tick %ld: %s sees the player", tick, h3r.squad);
+		ai_scripting_magically_see_unit((int32_t)h3r.encounter, unit);
+		platform_log("h3 range: tick %d: %s sees the player", tick, h3r.squad);
 	}
 	/* the player's vitality as it drops; the squad every half second */
 	if (last_shield >= 0.0f && (object->object.shield_vitality < last_shield - 1e-7f || object->object.body_vitality < last_body - 1e-7f))
 	{
-		platform_log("h3 range: tick %ld: player hit: shield %.6f -> %.6f (%.2f), body %.6f -> %.6f (%.2f)", tick, last_shield,
+		platform_log("h3 range: tick %d: player hit: shield %.6f -> %.6f (%.2f), body %.6f -> %.6f (%.2f)", tick, last_shield,
 			object->object.shield_vitality, (last_shield - object->object.shield_vitality) * object->object.maximum_shield_vitality, last_body,
 			object->object.body_vitality, (last_body - object->object.body_vitality) * object->object.maximum_body_vitality);
 	}
@@ -1953,15 +1953,15 @@ H2_ALIGN static void h3_ai_update_body(void)
 			if (iterator.index == unit || u->unit.actor_index == NONE)
 				continue;
 			actor = actor_get(u->unit.actor_index);
-			platform_log("h3 range: tick %ld: actor %lx %s at %.2f %.2f %.2f distance %.3f action %d fire %d body %.2f shield %.2f%s"
-				" (combat %d, target prop %lx, weapon %lx)", tick,
-				(unsigned long)u->unit.actor_index,
+			platform_log("h3 range: tick %d: actor %x %s at %.2f %.2f %.2f distance %.3f action %d fire %d body %.2f shield %.2f%s"
+				" (combat %d, target prop %x, weapon %x)", tick,
+				(uint32_t)u->unit.actor_index,
 				actor->meta.variant_definition_index != NONE ? tag_get_name(actor->meta.variant_definition_index) : "?",
 				other->object.position.x, other->object.position.y, other->object.position.z,
 				(real)sqrt(distance_squared3d(&here, &other->object.position)), (int)actor->state.action, (int)actor->control.fire_state,
 				other->object.body_vitality, other->object.shield_vitality,
 				TEST_FLAG(other->object.damage_flags, _object_dead_bit) ? " dead" : "", (int)actor->state.combat_status,
-				(unsigned long)actor->target.target_prop_index, (unsigned long)u->unit.weapon_object_indices[u->unit.current_weapon_index < 0 ? 0 : u->unit.current_weapon_index]);
+				(uint32_t)actor->target.target_prop_index, (uint32_t)u->unit.weapon_object_indices[u->unit.current_weapon_index < 0 ? 0 : u->unit.current_weapon_index]);
 		}
 	}
 }
@@ -1974,7 +1974,7 @@ static boolean h3_ai_nav_learn_on(void)
 	return !(setting && !atoi(setting));
 }
 
-boolean h3_ai_nav_object_tested(long definition_index)
+boolean h3_ai_nav_object_tested(int32_t definition_index)
 {
 	char const *setting = getenv("HALO_H3_NAV_OBJECTS");
 	char const *name;
@@ -1992,7 +1992,7 @@ boolean h3_ai_nav_learn_full_stops(void)
 
 #else
 
-boolean h3_ai_nav_object_tested(long definition_index)
+boolean h3_ai_nav_object_tested(int32_t definition_index)
 {
 	(void)definition_index;
 	return FALSE;
@@ -2007,7 +2007,7 @@ void h3_ai_sources_reset(void)
 {
 }
 
-long h3_ai_source_add(char const *name, float const *patterns, short pattern_count, float const *ramps)
+int32_t h3_ai_source_add(char const *name, float const *patterns, short pattern_count, float const *ramps)
 {
 	(void)name;
 	(void)patterns;
@@ -2016,22 +2016,22 @@ long h3_ai_source_add(char const *name, float const *patterns, short pattern_cou
 	return NONE;
 }
 
-void h3_ai_fire_update(long actor_index, short state, boolean changed)
+void h3_ai_fire_update(int32_t actor_index, short state, boolean changed)
 {
 	(void)actor_index;
 	(void)state;
 	(void)changed;
 }
 
-boolean h3_ai_fire_ramps_of(long actor_index, float const **ramps) { (void)actor_index; (void)ramps; return FALSE; }
-boolean h3_ai_fire_patterns_of(long actor_index, float const **pattern0, float const **pattern1) { (void)actor_index; (void)pattern0; (void)pattern1; return FALSE; }
-real const *h3_ai_fire_pattern(long actor_index)
+boolean h3_ai_fire_ramps_of(int32_t actor_index, float const **ramps) { (void)actor_index; (void)ramps; return FALSE; }
+boolean h3_ai_fire_patterns_of(int32_t actor_index, float const **pattern0, float const **pattern1) { (void)actor_index; (void)pattern0; (void)pattern1; return FALSE; }
+real const *h3_ai_fire_pattern(int32_t actor_index)
 {
 	(void)actor_index;
 	return NULL;
 }
 
-void h3_ai_fire_log_burst(long actor_index, real distance, real origin_radius, real return_radius, real error, short ticks)
+void h3_ai_fire_log_burst(int32_t actor_index, real distance, real origin_radius, real return_radius, real error, short ticks)
 {
 	(void)actor_index;
 	(void)distance;
@@ -2041,12 +2041,12 @@ void h3_ai_fire_log_burst(long actor_index, real distance, real origin_radius, r
 	(void)ticks;
 }
 
-void h3_ai_fire_log_shot(long actor_index)
+void h3_ai_fire_log_shot(int32_t actor_index)
 {
 	(void)actor_index;
 }
 
-void h3_ai_fire_log_hit(long object_index, long owner_object_index, long definition_index, real shield_before, real body_before)
+void h3_ai_fire_log_hit(int32_t object_index, int32_t owner_object_index, int32_t definition_index, real shield_before, real body_before)
 {
 	(void)object_index;
 	(void)owner_object_index;
@@ -2055,7 +2055,7 @@ void h3_ai_fire_log_hit(long object_index, long owner_object_index, long definit
 	(void)body_before;
 }
 
-long h3_ai_berserk_add(char const *name, struct h3_ai_charge const *charge)
+int32_t h3_ai_berserk_add(char const *name, struct h3_ai_charge const *charge)
 {
 	(void)name;
 	(void)charge;
@@ -2066,12 +2066,12 @@ void h3_ai_update(void)
 {
 }
 
-void h3_ai_actor_orders(long actor_index)
+void h3_ai_actor_orders(int32_t actor_index)
 {
 	(void)actor_index;
 }
 
-boolean h3_ai_unit_berserk_seat(long unit_index)
+boolean h3_ai_unit_berserk_seat(int32_t unit_index)
 {
 	(void)unit_index;
 	return FALSE;
@@ -2092,10 +2092,10 @@ tells a level whose actors stand still (no way found on its floors) from one who
 static void h3_nav_actor_moves(void)
 {
 	static signed char wanted = -1;
-	static long last_tick = -1;
+	static int32_t last_tick = -1;
 	static real_point3d last_place[256];
-	static long last_unit[256];
-	long now = (long)game_time_get();
+	static int32_t last_unit[256];
+	int32_t now = (int32_t)game_time_get();
 
 	if (wanted < 0)
 		wanted = getenv("HALO_H3_ACTOR_MOVES") && atoi(getenv("HALO_H3_ACTOR_MOVES")) > 0;
@@ -2104,14 +2104,14 @@ static void h3_nav_actor_moves(void)
 	{
 		struct data_iterator iterator;
 		struct actor_datum *actor;
-		long count[4] = { 0, 0, 0, 0 }, moved[4] = { 0, 0, 0, 0 };
+		int32_t count[4] = { 0, 0, 0, 0 }, moved[4] = { 0, 0, 0, 0 };
 		real total[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
 		data_iterator_new(&iterator, actor_data);
 		while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 		{
 			struct object_datum *object;
-			long slot = iterator.absolute_index % 256, team;
+			int32_t slot = iterator.absolute_index % 256, team;
 
 			if (actor->meta.unit_index == NONE || !(object = object_try_and_get(actor->meta.unit_index)) ||
 				TEST_FLAG(object->object.damage_flags, _object_dead_bit) || object->object.type != _object_type_biped)
@@ -2131,8 +2131,8 @@ static void h3_nav_actor_moves(void)
 			last_unit[slot] = actor->meta.unit_index;
 			last_place[slot] = object->object.position;
 		}
-		platform_log("h3 ai: actors moved by tick %ld: team 0: %ld of %ld, %.1f units; team 1: %ld of %ld, %.1f; team 2: %ld of %ld, %.1f; "
-			"team 3 and over: %ld of %ld, %.1f", now, moved[0], count[0], total[0], moved[1], count[1], total[1], moved[2], count[2], total[2],
+		platform_log("h3 ai: actors moved by tick %d: team 0: %d of %d, %.1f units; team 1: %d of %d, %.1f; team 2: %d of %d, %.1f; "
+			"team 3 and over: %d of %d, %.1f", now, moved[0], count[0], total[0], moved[1], count[1], total[1], moved[2], count[2], total[2],
 			moved[3], count[3], total[3]);
 	}
 	last_tick = now;
@@ -2149,7 +2149,7 @@ void h3_nav_actor_path(struct path_state *state, boolean begin)
 #endif
 }
 
-long h3_nav_actor_path_end(struct path_state const *state, real_point3d const *point, long surface_index)
+int32_t h3_nav_actor_path_end(struct path_state const *state, real_point3d const *point, int32_t surface_index)
 {
 #if HALO_AI_NAV
 	return ai_nav_actor_path_end(state, point, surface_index);
@@ -2160,7 +2160,7 @@ long h3_nav_actor_path_end(struct path_state const *state, real_point3d const *p
 #endif
 }
 
-long h3_nav_actor_ground_surface(real_point3d const *origin, real_point3d *point)
+int32_t h3_nav_actor_ground_surface(real_point3d const *origin, real_point3d *point)
 {
 	h3_nav_actor_moves();
 #if HALO_AI_NAV

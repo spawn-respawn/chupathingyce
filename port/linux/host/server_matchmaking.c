@@ -171,7 +171,7 @@ static struct
 	boolean active;
 	char playlists[PLAYLISTS_SIZE];
 	int state;
-	unsigned long state_time;
+	uint32_t state_time;
 	/* the match taken (state past idle) */
 	struct server_link_match match;
 	char invite[128];
@@ -183,7 +183,7 @@ static struct
 	char result[RESULT_SIZE];
 	boolean changed;
 	boolean started;
-	unsigned long start_time;
+	uint32_t start_time;
 	/* the match started (or ended unplayed) only after waiting the whole
 	START_WAIT: those who never came are no-shows */
 	boolean waited;
@@ -195,7 +195,7 @@ static struct
 	struct
 	{
 		boolean present;
-		unsigned long seen_time;
+		uint32_t seen_time;
 		boolean admitted;
 		unsigned int serial;
 		int slot;
@@ -203,21 +203,21 @@ static struct
 		int players;
 		unsigned char account[16];
 		boolean told;
-		unsigned long drop_time;
+		uint32_t drop_time;
 		boolean refused;
 		/* a profile's good ticket, waiting for the machine to be verified
 		as its account (slot, team, players and account kept above) */
 		boolean pending;
-		unsigned long pending_time;
+		uint32_t pending_time;
 	} machines[MAXIMUM_MACHINES];
 	/* the marks (machine_marks) of machines refused in this match */
 	unsigned long long refused[MAXIMUM_REFUSED];
-	long refused_count;
+	int32_t refused_count;
 	/* each player datum's slot (1 + the slot; 0 none), kept as its machine
 	was admitted: datum is the datum index it was kept for */
 	struct
 	{
-		long datum;
+		int32_t datum;
 		int slot;
 	} player_slots[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	/* each reserved slot: whether its machine came, and whether it left the
@@ -277,11 +277,11 @@ static boolean plays(
 
 static void hex(
 	unsigned char const *bytes,
-	long count,
+	int32_t count,
 	char *text)
 {
 	static char const digits[] = "0123456789abcdef";
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -306,11 +306,11 @@ static void forget_machines(
 static unsigned long long mark_of(
 	char kind,
 	void const *bytes,
-	long size)
+	int32_t size)
 {
 	unsigned char const *at = (unsigned char const *)bytes;
 	unsigned long long hash = 1469598103934665603ULL ^ (unsigned char)kind;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < size; index++)
 		hash = (hash ^ at[index]) * 1099511628211ULL;
@@ -323,11 +323,11 @@ joins, and not another's to claim) and of its address (which a tunneled
 join may change). Never its hardware ID: a client says that of itself, so
 anyone could claim another's, and cloned systems share one */
 static void machine_marks(
-	long machine_index,
+	int32_t machine_index,
 	unsigned long long *marks)
 {
 	unsigned char key[32];
-	unsigned long address = network_game_server_machine_address(machine_index);
+	uint32_t address = network_game_server_machine_address(machine_index);
 
 	marks[0] = server_moderation_machine_key(machine_index, key) ? mark_of('k', key, sizeof(key)) : 0;
 	marks[1] = address ? mark_of('a', &address, sizeof(address)) : 0;
@@ -335,10 +335,10 @@ static void machine_marks(
 
 /* whether a machine was refused before in this match */
 static boolean refused_before(
-	long machine_index)
+	int32_t machine_index)
 {
 	unsigned long long marks[MACHINE_MARKS];
-	long index, mark;
+	int32_t index, mark;
 
 	machine_marks(machine_index, marks);
 	for (index = 0; index < matchmaking.refused_count; index++)
@@ -359,7 +359,7 @@ static void clear_game(
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
-	long index;
+	int32_t index;
 
 	if (game)
 	{
@@ -402,7 +402,7 @@ static void take_match(
 	struct server_link_match const *match)
 {
 	char reason[160];
-	unsigned long now = (unsigned long)time(NULL);
+	uint32_t now = (uint32_t)time(NULL);
 
 	/* (the site sends it with each answer until the status shows it) */
 	if (!strcmp(match->id, matchmaking.match.id) || !strcmp(match->id, matchmaking.refused_id) ||
@@ -439,8 +439,8 @@ static void take_match(
 	matchmaking.invite[0] = 0;
 	matchmaking.started = FALSE;
 	set_state(_state_reserved);
-	error(_error_silent, "matchmaking: took a match: %s on %s, %ld machines, at least %d players", match->game_type,
-		match->map, (long)match->player_count, match->minimum_players);
+	error(_error_silent, "matchmaking: took a match: %s on %s, %d machines, at least %d players", match->game_type,
+		match->map, (int32_t)match->player_count, match->minimum_players);
 }
 
 /* a machine dropped, told why once (FALSE: not yet, it is still joining);
@@ -450,11 +450,11 @@ gets no second full wait in this match, on one list (any other reason, a
 ticket that failed its check, a slot taken, leaves it nothing to answer
 for) */
 static boolean drop_machine(
-	long machine_index,
+	int32_t machine_index,
 	char const *why,
 	boolean remember)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (matchmaking.machines[machine_index].drop_time &&
 		now - matchmaking.machines[machine_index].drop_time < DROP_RETRY_MILLISECONDS)
@@ -465,7 +465,7 @@ static boolean drop_machine(
 	if (remember && !matchmaking.machines[machine_index].refused)
 	{
 		unsigned long long marks[MACHINE_MARKS];
-		long mark;
+		int32_t mark;
 
 		matchmaking.machines[machine_index].refused = TRUE;
 		machine_marks(machine_index, marks);
@@ -479,13 +479,13 @@ static boolean drop_machine(
 	{
 		matchmaking.machines[machine_index].told = TRUE;
 		(void)chat_host_notice((int)machine_index, MATCHMAKING_NOTICE);
-		error(_error_silent, "matchmaking: dropping machine #%ld: %s", machine_index, why);
+		error(_error_silent, "matchmaking: dropping machine #%d: %s", machine_index, why);
 	}
 	return network_game_server_drop_machine(machine_index, _rejection_code_game_is_closed);
 }
 
 static boolean drop(
-	long machine_index,
+	int32_t machine_index,
 	char const *why)
 {
 	return drop_machine(machine_index, why, FALSE);
@@ -496,7 +496,7 @@ static void machine_players(
 	struct network_game *game,
 	short *counts)
 {
-	long index;
+	int32_t index;
 
 	csmemset(counts, 0, sizeof(short) * MAXIMUM_MACHINES);
 	if (!game)
@@ -513,13 +513,13 @@ static void machine_players(
 /* a machine let in to its ticket's slot (FALSE: the slot is another
 machine's) */
 static boolean admit_machine(
-	long machine,
+	int32_t machine,
 	unsigned char const *account,
 	int slot,
 	int team,
 	int players)
 {
-	long other;
+	int32_t other;
 
 	/* (a slot is one machine's at a time: the same account may come back
 	into it once its machine has left) */
@@ -537,7 +537,7 @@ static boolean admit_machine(
 	matchmaking.slots[slot].arrived = TRUE;
 	matchmaking.slots[slot].quit = FALSE;
 	matchmaking.changed = TRUE;
-	error(_error_silent, "matchmaking: machine #%ld took slot %d (%s, %d player%s)", machine, slot,
+	error(_error_silent, "matchmaking: machine #%d took slot %d (%s, %d player%s)", machine, slot,
 		team < 0 ? "no team" : team == 0 ? "red" : "blue", players, players == 1 ? "" : "s");
 	return TRUE;
 }
@@ -545,10 +545,10 @@ static boolean admit_machine(
 /* the players the reserved slots still need that no machine in the game
 has claimed (admitted to it, or holding its good ticket while its proof
 comes) */
-static long reserved_places_open(
+static int32_t reserved_places_open(
 	void)
 {
-	long index, machine, open = 0;
+	int32_t index, machine, open = 0;
 
 	for (index = 0; index < matchmaking.match.player_count; index++)
 	{
@@ -576,7 +576,7 @@ static boolean crowded_by_unticketed(
 	struct network_game *game,
 	short const *counts)
 {
-	long machine, unticketed = 0;
+	int32_t machine, unticketed = 0;
 
 	if (matchmaking.state != _state_waiting || !game)
 		return FALSE;
@@ -603,10 +603,10 @@ open while the game is full and not crowded, for the no-shows */
 static void note_room(
 	boolean full,
 	boolean crowded,
-	unsigned long now)
+	uint32_t now)
 {
 	int open[CONTROL_LINK_MATCH_ROOM_SLOTS];
-	long index, machine;
+	int32_t index, machine;
 	boolean was_full = matchmaking.room.last != 0;
 
 	if (matchmaking.state != _state_waiting)
@@ -636,8 +636,8 @@ static void admit(
 	struct network_game *game)
 {
 	short counts[MAXIMUM_MACHINES];
-	unsigned long now = system_milliseconds();
-	long machine;
+	uint32_t now = system_milliseconds();
+	int32_t machine;
 	boolean open = matchmaking.state == _state_waiting || matchmaking.state == _state_playing;
 	boolean crowded, full;
 
@@ -652,7 +652,7 @@ static void admit(
 		unsigned char ticket[SERVER_LINK_TICKET_SIZE];
 		unsigned char verified[16];
 		unsigned int serial = 0;
-		unsigned long wait;
+		uint32_t wait;
 
 		if (!counts[machine])
 		{
@@ -720,7 +720,7 @@ static void admit(
 		}
 		if (matchmaking.machines[machine].pending)
 		{
-			long other;
+			int32_t other;
 			int verified_now, action;
 
 			/* (its slot taken by another machine meanwhile: nothing to wait
@@ -758,7 +758,7 @@ static void admit(
 			continue;
 		}
 		/* (no ticket yet: a ticket is always looked at first, above) */
-		wait = (unsigned long)control_link_match_ticket_wait(matchmaking.state == _state_playing, full,
+		wait = (uint32_t)control_link_match_ticket_wait(matchmaking.state == _state_playing, full,
 			refused_before(machine));
 		if (crowded)
 			drop(machine, "no ticket, and the game's places are the match's");
@@ -780,8 +780,8 @@ static void keep_player_slots(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long machine = player->network_player_data.machine_index;
-		long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t machine = player->network_player_data.machine_index;
+		int32_t index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 		if (index < 0 || index >= HALO_PORT_MAXIMUM_NETWORK_PLAYERS ||
 			matchmaking.player_slots[index].datum == iterator.datum_index || player->quit_out_of_game ||
@@ -796,10 +796,10 @@ static void keep_player_slots(
 
 /* the reserved slots whose machines came, and their players */
 static void arrivals(
-	long *slots,
-	long *players)
+	int32_t *slots,
+	int32_t *players)
 {
-	long machine;
+	int32_t machine;
 
 	*slots = 0;
 	*players = 0;
@@ -815,8 +815,8 @@ static void arrivals(
 
 static void put(
 	char *text,
-	long size,
-	long *length,
+	int32_t size,
+	int32_t *length,
 	char const *format,
 	...)
 {
@@ -836,10 +836,10 @@ static void put(
 
 /* the reserved player of a slot: its index in the match's players, NONE for
 none */
-static long reserved_of_slot(
+static int32_t reserved_of_slot(
 	int slot)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < matchmaking.match.player_count; index++)
 	{
@@ -855,8 +855,8 @@ static void keep_result(
 	boolean completed,
 	char const *reason)
 {
-	long length = 0;
-	long index;
+	int32_t length = 0;
+	int32_t index;
 	boolean first = TRUE;
 	boolean listed[MAXIMUM_SLOTS];
 	boolean teams = matchmaking.match.teams ? TRUE : FALSE;
@@ -866,11 +866,11 @@ static void keep_result(
 		completed ? "true" : "false");
 	if (reason)
 		put(matchmaking.result, RESULT_SIZE, &length, ", \"reason\": \"%s\"", reason);
-	put(matchmaking.result, RESULT_SIZE, &length, ", \"seconds\": %lu",
+	put(matchmaking.result, RESULT_SIZE, &length, ", \"seconds\": %u",
 		matchmaking.started ? (system_milliseconds() - matchmaking.start_time) / 1000 : 0UL);
 	if (completed && teams && game_engine)
 	{
-		put(matchmaking.result, RESULT_SIZE, &length, ", \"team_scores\": [%ld, %ld]", game_engine_get_team_score(0),
+		put(matchmaking.result, RESULT_SIZE, &length, ", \"team_scores\": [%d, %d]", game_engine_get_team_score(0),
 			game_engine_get_team_score(1));
 	}
 	else
@@ -881,7 +881,7 @@ static void keep_result(
 	back, are never another's; a player still in the game first) */
 	if (completed && player_data)
 	{
-		long pass;
+		int32_t pass;
 
 		keep_player_slots();
 		for (pass = 0; pass < 2; pass++)
@@ -892,12 +892,12 @@ static void keep_result(
 			data_iterator_new(&iterator, player_data);
 			while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 			{
-				long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-				long reserved;
+				int32_t index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+				int32_t reserved;
 				int slot;
 				boolean quit;
 				char account[33];
-				long score = 0;
+				int32_t score = 0;
 
 				if (index < 0 || index >= HALO_PORT_MAXIMUM_NETWORK_PLAYERS ||
 					matchmaking.player_slots[index].datum != iterator.datum_index || !matchmaking.player_slots[index].slot)
@@ -919,7 +919,7 @@ static void keep_result(
 					put(matchmaking.result, RESULT_SIZE, &length, "%d", (int)player->team_index);
 				else
 					put(matchmaking.result, RESULT_SIZE, &length, "null");
-				put(matchmaking.result, RESULT_SIZE, &length, ", \"score\": %ld, \"kills\": %d, \"deaths\": %d, "
+				put(matchmaking.result, RESULT_SIZE, &length, ", \"score\": %d, \"kills\": %d, \"deaths\": %d, "
 					"\"quit\": %s}", score, (int)player->statistics.kills[0], (int)player->statistics.deaths,
 					quit ? "true" : "false");
 				first = FALSE;
@@ -982,7 +982,7 @@ void server_matchmaking_update(
 	struct network_game *game;
 	char cancel[SERVER_LINK_MATCH_ID_SIZE];
 	char done[SERVER_LINK_MATCH_ID_SIZE];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	word state = SERVER_STATE_PREGAME;
 	int news;
 
@@ -1040,15 +1040,15 @@ void server_matchmaking_update(
 		break;
 	case _state_waiting:
 	{
-		long slots, players;
+		int32_t slots, players;
 
 		admit(game);
 		arrivals(&slots, &players);
 		if (!matchmaking.started && (slots >= matchmaking.match.player_count ||
 			(now - matchmaking.state_time >= START_WAIT_MILLISECONDS && players >= matchmaking.match.minimum_players)))
 		{
-			error(_error_silent, "matchmaking: starting with %ld of %ld machines (%ld players)", slots,
-				(long)matchmaking.match.player_count, players);
+			error(_error_silent, "matchmaking: starting with %d of %d machines (%d players)", slots,
+				(int32_t)matchmaking.match.player_count, players);
 			matchmaking.waited = slots < matchmaking.match.player_count;
 			matchmaking.started = TRUE;
 			matchmaking.start_time = now;
@@ -1101,14 +1101,14 @@ boolean server_matchmaking_pregame(
 	struct network_game *game)
 {
 	boolean changed = FALSE;
-	long index;
+	int32_t index;
 
 	if (!server_matchmaking_active() || !game || !game->variant.universal_variant.teams)
 		return FALSE;
 	for (index = 0; index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
 	{
 		struct network_player *player = &game->players[index];
-		long machine;
+		int32_t machine;
 
 		if (!network_player_is_valid(player))
 			continue;
@@ -1124,14 +1124,14 @@ boolean server_matchmaking_pregame(
 	return changed;
 }
 
-long server_matchmaking_status_json(
+int32_t server_matchmaking_status_json(
 	char *text,
-	long size)
+	int32_t size)
 {
-	long length = 0;
+	int32_t length = 0;
 	char const *at;
 	boolean first = TRUE;
-	long machine;
+	int32_t machine;
 
 	if (!server_matchmaking_active())
 		return 0;
@@ -1223,9 +1223,9 @@ boolean server_matchmaking_pregame(
 	return FALSE;
 }
 
-long server_matchmaking_status_json(
+int32_t server_matchmaking_status_json(
 	char *text,
-	long size)
+	int32_t size)
 {
 	(void)text;
 	(void)size;

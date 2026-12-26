@@ -6,7 +6,7 @@ checkpoint, and a revert brings the enemy and its marker back. A full list
 lets a new nav point take a dead one's place.
 
 host_nav_point_object_dead, network_coop_note_nav_point and
-host_send_hud_state are taken from port/linux/game/network_coop.c and
+host_send_hud_state are taken from games/halo/multiplayer/native/network_coop.c and
 compiled with stand-ins for the objects and the events sent.
 
 Based on work by Guven (OpenCE #689), relicensed GPL-3.0 under the 12-05
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-COOP = (ROOT / "port" / "linux" / "game" / "network_coop.c").read_text(encoding="utf-8")
+COOP = (ROOT / "games" / "halo" / "multiplayer" / "native" / "network_coop.c").read_text(encoding="utf-8")
 COOP_H = (ROOT / "port" / "linux" / "game" / "network_coop.h").read_text(encoding="utf-8")
 
 

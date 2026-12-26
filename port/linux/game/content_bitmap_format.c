@@ -82,8 +82,8 @@ void content_dxt_decode_block(int format, const unsigned char *block, int roundi
 {
 	const unsigned char *color_block = format == CONTENT_BITMAP_FORMAT_DXT1 ? block : block + 8;
 	uint32_t colors[4];
-	unsigned long indices = color_block[4] | (unsigned long)color_block[5] << 8 | (unsigned long)color_block[6] << 16 |
-		(unsigned long)color_block[7] << 24;
+	uint32_t indices = color_block[4] | (uint32_t)color_block[5] << 8 | (uint32_t)color_block[6] << 16 |
+		(uint32_t)color_block[7] << 24;
 	int texel;
 
 	dxt_colors(color_block, format != CONTENT_BITMAP_FORMAT_DXT1, rounding, colors);
@@ -160,7 +160,7 @@ static const unsigned short bc7_partitions2[64] =
 };
 
 /* the three-subset partitions, two bits a texel (the first texel lowest) */
-static const unsigned long bc7_partitions3[64] =
+static const uint32_t bc7_partitions3[64] =
 {
 	0xaa685050, 0x6a5a5040, 0x5a5a4200, 0x5450a0a8, 0xa5a50000, 0xa0a05050, 0x5555a0a0, 0x5a5a5050,
 	0xaa550000, 0xaa555500, 0xaaaa5500, 0x90909090, 0x94949494, 0xa4a4a4a4, 0xa9a59450, 0x2a0a4250,
@@ -201,29 +201,29 @@ static const unsigned char bc7_weights3[8] = { 0, 9, 18, 27, 37, 46, 55, 64 };
 static const unsigned char bc7_weights4[16] = { 0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64 };
 
 /* the next `count` bits of a block, its lowest first */
-static unsigned long bc7_bits(const unsigned char *block, unsigned long *position, unsigned long count)
+static uint32_t bc7_bits(const unsigned char *block, uint32_t *position, uint32_t count)
 {
-	unsigned long value = 0, bit;
+	uint32_t value = 0, bit;
 
 	for (bit = 0; bit < count; bit++, (*position)++)
-		value |= (unsigned long)((block[*position >> 3] >> (*position & 7)) & 1) << bit;
+		value |= (uint32_t)((block[*position >> 3] >> (*position & 7)) & 1) << bit;
 	return value;
 }
 
-static unsigned long bc7_interpolate(unsigned long e0, unsigned long e1, unsigned long index, unsigned long bits)
+static uint32_t bc7_interpolate(uint32_t e0, uint32_t e1, uint32_t index, uint32_t bits)
 {
-	unsigned long weight = bits == 2 ? bc7_weights2[index] : bits == 3 ? bc7_weights3[index] : bc7_weights4[index];
+	uint32_t weight = bits == 2 ? bc7_weights2[index] : bits == 3 ? bc7_weights3[index] : bc7_weights4[index];
 
 	return (e0 * (64 - weight) + e1 * weight + 32) >> 6;
 }
 
 void content_bc7_decode_block(const unsigned char *block, uint32_t texels[16])
 {
-	unsigned long position = 0, mode, partition = 0, rotation = 0, selection = 0;
-	unsigned long subsets, channel, endpoint, texel;
-	unsigned long endpoints[6][4];
-	unsigned long subset_of[16];
-	unsigned long indices[16], secondary_indices[16];
+	uint32_t position = 0, mode, partition = 0, rotation = 0, selection = 0;
+	uint32_t subsets, channel, endpoint, texel;
+	uint32_t endpoints[6][4];
+	uint32_t subset_of[16];
+	uint32_t indices[16], secondary_indices[16];
 
 	for (mode = 0; mode < 8 && !(block[0] & (1 << mode)); mode++)
 		;
@@ -241,7 +241,7 @@ void content_bc7_decode_block(const unsigned char *block, uint32_t texels[16])
 	/* (the endpoints' red, then green, blue and alpha) */
 	for (channel = 0; channel < 4; channel++)
 	{
-		unsigned long bits = channel < 3 ? bc7_modes[mode].color_bits : bc7_modes[mode].alpha_bits;
+		uint32_t bits = channel < 3 ? bc7_modes[mode].color_bits : bc7_modes[mode].alpha_bits;
 
 		for (endpoint = 0; endpoint < subsets * 2; endpoint++)
 			endpoints[endpoint][channel] = bits ? bc7_bits(block, &position, bits) : 255;
@@ -250,7 +250,7 @@ void content_bc7_decode_block(const unsigned char *block, uint32_t texels[16])
 	channels' bits; then each channel made 8 bits) */
 	for (endpoint = 0; endpoint < subsets * 2; endpoint++)
 	{
-		unsigned long pbit = 0;
+		uint32_t pbit = 0;
 		int has_pbit = bc7_modes[mode].endpoint_pbits || bc7_modes[mode].shared_pbits;
 
 		if (bc7_modes[mode].endpoint_pbits)
@@ -261,8 +261,8 @@ void content_bc7_decode_block(const unsigned char *block, uint32_t texels[16])
 			pbit = (block[(position - 1) >> 3] >> ((position - 1) & 7)) & 1;
 		for (channel = 0; channel < 4; channel++)
 		{
-			unsigned long bits = channel < 3 ? bc7_modes[mode].color_bits : bc7_modes[mode].alpha_bits;
-			unsigned long value = endpoints[endpoint][channel];
+			uint32_t bits = channel < 3 ? bc7_modes[mode].color_bits : bc7_modes[mode].alpha_bits;
+			uint32_t value = endpoints[endpoint][channel];
 
 			if (!bits)
 				continue;
@@ -300,10 +300,10 @@ void content_bc7_decode_block(const unsigned char *block, uint32_t texels[16])
 	}
 	for (texel = 0; texel < 16; texel++)
 	{
-		unsigned long *e0 = endpoints[subset_of[texel] * 2], *e1 = endpoints[subset_of[texel] * 2 + 1];
-		unsigned long color_index = indices[texel], color_bits = bc7_modes[mode].index_bits;
-		unsigned long alpha_index = indices[texel], alpha_bits = bc7_modes[mode].index_bits;
-		unsigned long value[4], swap;
+		uint32_t *e0 = endpoints[subset_of[texel] * 2], *e1 = endpoints[subset_of[texel] * 2 + 1];
+		uint32_t color_index = indices[texel], color_bits = bc7_modes[mode].index_bits;
+		uint32_t alpha_index = indices[texel], alpha_bits = bc7_modes[mode].index_bits;
+		uint32_t value[4], swap;
 
 		if (bc7_modes[mode].secondary_index_bits)
 		{

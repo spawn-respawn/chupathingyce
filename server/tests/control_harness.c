@@ -143,9 +143,9 @@ static const char *answer(const char *line, int json)
 int main(void)
 {
 	struct timespec pause = { 0, 5 * 1000 * 1000 };
-	unsigned long frame = 0;
+	uint32_t frame = 0;
 	const char *stderr_lines = getenv("HARNESS_STDERR_LINES");
-	unsigned long stderr_every = stderr_lines ? strtoul(stderr_lines, NULL, 10) : 0;
+	uint32_t stderr_every = stderr_lines ? strtoul(stderr_lines, NULL, 10) : 0;
 	int waiting = 0;
 
 	signal(SIGPIPE, SIG_IGN);
@@ -214,7 +214,7 @@ int main(void)
 			{
 				char saved[64];
 
-				snprintf(saved, sizeof(saved), "saved %lu bytes\n", (unsigned long)strlen(server_control_payload(ticket)));
+				snprintf(saved, sizeof(saved), "saved %u bytes\n", (uint32_t)strlen(server_control_payload(ticket)));
 				server_control_finish(ticket, 1, saved);
 				continue;
 			}
@@ -239,7 +239,7 @@ int main(void)
 		if (!(++frame % 200))
 			server_control_log(frame % 400 ? "a log line\n" : "joined from 8.8.8.8:2302\n");
 		if (stderr_every && !(frame % stderr_every))
-			fprintf(stderr, "halo: log line %lu\n", frame / stderr_every);
+			fprintf(stderr, "halo: log line %u\n", frame / stderr_every);
 		nanosleep(&pause, NULL);
 	}
 	return 0;

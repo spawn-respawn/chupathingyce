@@ -106,7 +106,7 @@ void ragdolls_solver_solve_planes(struct ragdoll_particle *particle);
 test's; ignore_object's own surfaces not): one vector from where it stood
 to where it ends, its radius further; the object it met in object_met
 (NONE: the structure, or nothing); TRUE: it met something */
-boolean ragdolls_solver_collide_particle(struct ragdoll_particle *particle, unsigned long flags, long ignore_object,
-	struct ragdolls_solver_friction const *friction, long *object_met);
+boolean ragdolls_solver_collide_particle(struct ragdoll_particle *particle, uint32_t flags, int32_t ignore_object,
+	struct ragdolls_solver_friction const *friction, int32_t *object_met);
 
 #endif // __RAGDOLLS_SOLVER_H

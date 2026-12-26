@@ -1026,8 +1026,8 @@ void control_credential_line(const struct control_credential *credential, char l
 
 	control_hex_text(credential->salt, CONTROL_SALT_BYTES, salt);
 	control_hex_text(credential->hash, CONTROL_HASH_BYTES, hash);
-	snprintf(line, CONTROL_CREDENTIAL_LINE, "v1 argon2id %s %s %lu %lu %s %s", credential->name, credential->id,
-		(unsigned long)credential->kib, (unsigned long)credential->passes, salt, hash);
+	snprintf(line, CONTROL_CREDENTIAL_LINE, "v1 argon2id %s %s %u %u %s %s", credential->name, credential->id,
+		(uint32_t)credential->kib, (uint32_t)credential->passes, salt, hash);
 }
 
 /* the next word of a line (no longer than size - 1), past single spaces:

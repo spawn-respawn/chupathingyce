@@ -42,10 +42,10 @@ player's machine, where their scripts read it: a Custom Edition player's
 rcon response, or a Chupathingy player's SCRIPT_LINE (kept in order and
 paced, up to SCRIPT_RCON_QUEUE waiting). FALSE when their game has neither
 (an OpenCE player's, an older build's): the caller says it in chat */
-boolean script_rcon_tell(long machine_index, long controller_index, char const *text);
+boolean script_rcon_tell(int32_t machine_index, int32_t controller_index, char const *text);
 /* a player's rcon command, from their machine (server_ce.c's Custom
 Edition players, Delta Peer's): to the scripts on the next update */
-void script_rcon_command(long machine_index, char const *password, char const *command);
+void script_rcon_command(int32_t machine_index, char const *password, char const *command);
 #else
 #define script_rcon_tell(machine_index, controller_index, text) \
 	((void)(machine_index), (void)(controller_index), (void)(text), (boolean)0)

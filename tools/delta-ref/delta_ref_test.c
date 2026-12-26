@@ -459,7 +459,7 @@ static uint32_t next(void)
 	return seed;
 }
 
-static void test_random(long iterations)
+static void test_random(int32_t iterations)
 {
 	static const uint8_t *const goldens[] = { golden_hello_port, golden_hello_pc, golden_welcome, golden_roster,
 		golden_bye };
@@ -468,7 +468,7 @@ static void test_random(long iterations)
 	/* (exactly the bytes given: a reader past them is caught by the
 	sanitizers the tests build with) */
 	static uint8_t data[DREF_MAXIMUM_DATAGRAM + 16];
-	long iteration;
+	int32_t iteration;
 
 	for (iteration = 0; iteration < iterations; iteration++)
 	{
@@ -530,7 +530,7 @@ static void test_random(long iterations)
 
 int main(int argc, char **argv)
 {
-	long iterations = argc > 1 ? atol(argv[1]) : 200000;
+	int32_t iterations = argc > 1 ? atol(argv[1]) : 200000;
 
 	test_numbers();
 	test_written();
@@ -548,6 +548,6 @@ int main(int argc, char **argv)
 		printf("delta_ref_test: %d failed\n", failures);
 		return 1;
 	}
-	printf("delta_ref_test: ok (%ld random inputs)\n", iterations);
+	printf("delta_ref_test: ok (%d random inputs)\n", iterations);
 	return 0;
 }

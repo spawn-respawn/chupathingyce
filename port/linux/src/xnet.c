@@ -93,16 +93,16 @@ static struct
 {
 	int read;
 	int has_local_address;
-	unsigned long local_address;
+	uint32_t local_address;
 	int broadcast_count;
-	unsigned long broadcast_targets[MAXIMUM_BROADCAST_TARGETS];
+	uint32_t broadcast_targets[MAXIMUM_BROADCAST_TARGETS];
 } net_settings;
 
 /* a dotted quad of decimal numbers up to 255 filling [text, end), spaces
 around it allowed; the address in network byte order */
-static int parse_ipv4(const char *text, const char *end, unsigned long *address)
+static int parse_ipv4(const char *text, const char *end, uint32_t *address)
 {
-	unsigned long value = 0;
+	uint32_t value = 0;
 	int part;
 
 	while (text < end && (*text == ' ' || *text == '\t'))
@@ -111,12 +111,12 @@ static int parse_ipv4(const char *text, const char *end, unsigned long *address)
 		end--;
 	for (part = 0; part < 4; part++)
 	{
-		unsigned long number = 0;
+		uint32_t number = 0;
 		int digits = 0;
 
 		while (text < end && *text >= '0' && *text <= '9' && digits < 3)
 		{
-			number = number * 10 + (unsigned long)(*text++ - '0');
+			number = number * 10 + (uint32_t)(*text++ - '0');
 			digits++;
 		}
 		if (!digits || number > 255)
@@ -144,7 +144,7 @@ static void net_settings_read(void)
 	text = config_string("network.address");
 	if (text && *text)
 	{
-		unsigned long address;
+		uint32_t address;
 
 		/* neither 0.0.0.0 nor 255.255.255.255 is a machine's address */
 		if (parse_ipv4(text, text + strlen(text), &address) && address != 0 && address != INADDR_BROADCAST)
@@ -161,7 +161,7 @@ static void net_settings_read(void)
 	while (text && *text)
 	{
 		const char *end = text + strcspn(text, ",");
-		unsigned long address;
+		uint32_t address;
 
 		if (parse_ipv4(text, end, &address) && address != 0)
 		{
@@ -188,7 +188,7 @@ static void net_settings_read(void)
 }
 
 /* the address to use in place of INADDR_ANY, if network.address is set */
-static int local_address_setting(unsigned long *address)
+static int local_address_setting(uint32_t *address)
 {
 	net_settings_read();
 	if (!net_settings.has_local_address)
@@ -198,7 +198,7 @@ static int local_address_setting(unsigned long *address)
 }
 
 /* 127.0.0.1 in network byte order */
-static unsigned long loopback_address(void)
+static uint32_t loopback_address(void)
 {
 	return halo_ws_htonl(0x7F000001);
 }
@@ -207,7 +207,7 @@ static unsigned long loopback_address(void)
 static const struct sockaddr *outgoing_address(const struct sockaddr *address, int address_length,
 	struct sockaddr_in *storage)
 {
-	unsigned long local;
+	uint32_t local;
 
 	if (address && address->sa_family == AF_INET && address_length >= (int)sizeof(*storage) &&
 		((const struct sockaddr_in *)address)->sin_addr.s_addr == loopback_address() &&
@@ -223,7 +223,7 @@ static const struct sockaddr *outgoing_address(const struct sockaddr *address, i
 /* traffic from the network.address address comes from 127.0.0.1 */
 static void incoming_address(struct sockaddr *address, const int *address_length)
 {
-	unsigned long local;
+	uint32_t local;
 
 	if (address && address_length && *address_length >= (int)sizeof(struct sockaddr_in) &&
 		address->sa_family == AF_INET && local_address_setting(&local) &&
@@ -240,7 +240,7 @@ if it is not a peer's. connecting: the socket (UDP) is connected to it, else
 static int peer_outgoing_address(int stream, int connecting, const struct sockaddr **address, int address_length,
 	struct sockaddr_in *storage)
 {
-	unsigned long ip;
+	uint32_t ip;
 	unsigned short port;
 	int result;
 
@@ -291,7 +291,7 @@ static void peer_incoming_address(int stream, struct sockaddr *address, const in
 		address->sa_family == AF_INET)
 	{
 		struct sockaddr_in *in = (struct sockaddr_in *)address;
-		unsigned long ip = in->sin_addr.s_addr;
+		uint32_t ip = in->sin_addr.s_addr;
 		unsigned short port = in->sin_port;
 
 		if (p2p_incoming(stream, &ip, &port))
@@ -345,7 +345,7 @@ static unsigned short socket_port(SOCKET socket)
 /* the addresses to send broadcasts to instead, if network.broadcast is
 set (255.255.255.255 among them sends a real broadcast too); returns their
 count */
-static int broadcast_targets(unsigned long *targets, int maximum_count)
+static int broadcast_targets(uint32_t *targets, int maximum_count)
 {
 	int count;
 
@@ -390,7 +390,7 @@ void WSAAPI WSASetLastError(int error)
 
 int WSAAPI WSAStartup(WORD version_requested, LPWSADATA data)
 {
-	unsigned long local;
+	uint32_t local;
 
 	/* here, before the game's network threads start */
 #ifndef HALO_RELEASE
@@ -456,7 +456,7 @@ int WSAAPI halo_ws_closesocket(SOCKET socket)
 int WSAAPI halo_ws_bind(SOCKET socket, const struct sockaddr *address, int address_length)
 {
 	struct sockaddr_in local;
-	unsigned long override = 0;
+	uint32_t override = 0;
 	int result;
 
 	/* a socket asked to listen on every interface: on network.address when
@@ -491,7 +491,7 @@ int WSAAPI halo_ws_bind(SOCKET socket, const struct sockaddr *address, int addre
 int WSAAPI halo_ws_connect(SOCKET socket, const struct sockaddr *address, int address_length)
 {
 	struct sockaddr_in target;
-	unsigned long override;
+	uint32_t override;
 	int type = SOCK_STREAM;
 	int type_length = sizeof(type);
 	int result;
@@ -579,10 +579,10 @@ SOCKET WSAAPI halo_ws_accept(SOCKET socket, struct sockaddr *address, int *addre
 /* the datagrams the game's sockets sent and received, and their bytes, for
 the server monitor (port/linux/game/net_monitor.c), counted once it first
 asks; any thread may count */
-static unsigned long xnet_datagrams[4];
+static uint32_t xnet_datagrams[4];
 /* (and the streams': the game's reliable connection is TCP; reads and
 writes, and their bytes) */
-static unsigned long xnet_streams[4];
+static uint32_t xnet_streams[4];
 static int xnet_counting;
 
 static void xnet_count_datagram(int received, int length);
@@ -602,12 +602,12 @@ static void xnet_count_connected(SOCKET socket, int received, int length)
 	else if (type == SOCK_STREAM && length > 0)
 	{
 		__atomic_fetch_add(&xnet_streams[received ? 2 : 0], 1UL, __ATOMIC_RELAXED);
-		__atomic_fetch_add(&xnet_streams[received ? 3 : 1], (unsigned long)length, __ATOMIC_RELAXED);
+		__atomic_fetch_add(&xnet_streams[received ? 3 : 1], (uint32_t)length, __ATOMIC_RELAXED);
 	}
 }
 
-void xnet_stream_counts(unsigned long *writes, unsigned long *written_bytes, unsigned long *reads,
-	unsigned long *read_bytes)
+void xnet_stream_counts(uint32_t *writes, uint32_t *written_bytes, uint32_t *reads,
+	uint32_t *read_bytes)
 {
 	__atomic_store_n(&xnet_counting, 1, __ATOMIC_RELAXED);
 	*writes = __atomic_load_n(&xnet_streams[0], __ATOMIC_RELAXED);
@@ -625,8 +625,8 @@ int WSAAPI halo_ws_send(SOCKET socket, const char *buffer, int length, int flags
 	return result;
 }
 
-void xnet_datagram_counts(unsigned long *sent, unsigned long *sent_bytes, unsigned long *received,
-	unsigned long *received_bytes)
+void xnet_datagram_counts(uint32_t *sent, uint32_t *sent_bytes, uint32_t *received,
+	uint32_t *received_bytes)
 {
 	__atomic_store_n(&xnet_counting, 1, __ATOMIC_RELAXED);
 	*sent = __atomic_load_n(&xnet_datagrams[0], __ATOMIC_RELAXED);
@@ -640,7 +640,7 @@ static void xnet_count_datagram(int received, int length)
 	if (length < 0 || !__atomic_load_n(&xnet_counting, __ATOMIC_RELAXED))
 		return;
 	__atomic_fetch_add(&xnet_datagrams[received ? 2 : 0], 1UL, __ATOMIC_RELAXED);
-	__atomic_fetch_add(&xnet_datagrams[received ? 3 : 1], (unsigned long)length, __ATOMIC_RELAXED);
+	__atomic_fetch_add(&xnet_datagrams[received ? 3 : 1], (uint32_t)length, __ATOMIC_RELAXED);
 }
 
 static int xnet_sendto(SOCKET socket, const char *buffer, int length, int flags,
@@ -669,7 +669,7 @@ static int xnet_sendto(SOCKET socket, const char *buffer, int length, int flags,
 	if (address && address->sa_family == AF_INET && address_length >= (int)sizeof(struct sockaddr_in) &&
 		((const struct sockaddr_in *)address)->sin_addr.s_addr == INADDR_BROADCAST)
 	{
-		unsigned long targets[MAXIMUM_BROADCAST_TARGETS];
+		uint32_t targets[MAXIMUM_BROADCAST_TARGETS];
 		unsigned short ports[P2P_BROADCAST_PEERS];
 		int target_count = broadcast_targets(targets, MAXIMUM_BROADCAST_TARGETS);
 		int peer_count;
@@ -846,9 +846,9 @@ static int delayed_enabled(void)
 		if (delayed.latency || delayed.loss_percent || delayed.corrupt_percent || delayed.corrupt_stream_percent)
 		{
 			delayed.packets = calloc(MAXIMUM_DELAYED_PACKETS, sizeof(*delayed.packets));
-			platform_log("network: receiving %lu ms late, losing %d%% of datagrams, damaging %d%% of them and %d%% of stream reads after %lu s (testing)",
-				(unsigned long)delayed.latency, delayed.loss_percent, delayed.corrupt_percent,
-				delayed.corrupt_stream_percent, (unsigned long)(delayed.corrupt_after / 1000));
+			platform_log("network: receiving %u ms late, losing %d%% of datagrams, damaging %d%% of them and %d%% of stream reads after %u s (testing)",
+				(uint32_t)delayed.latency, delayed.loss_percent, delayed.corrupt_percent,
+				delayed.corrupt_stream_percent, (uint32_t)(delayed.corrupt_after / 1000));
 		}
 	}
 	return delayed.packets != NULL;
@@ -1158,13 +1158,13 @@ int WSAAPI halo_ws_shutdown(SOCKET socket, int how)
 	return winsock_result(posix_socket_shutdown((int)socket, how));
 }
 
-int WSAAPI halo_ws_ioctlsocket(SOCKET socket, long command, u_long *argument)
+int WSAAPI halo_ws_ioctlsocket(SOCKET socket, int32_t command, u_long *argument)
 {
-	switch ((unsigned long)command)
+	switch ((uint32_t)command)
 	{
-	case (unsigned long)FIONBIO:
+	case (uint32_t)FIONBIO:
 		return winsock_result(posix_socket_set_nonblocking((int)socket, *argument != 0));
-	case (unsigned long)FIONREAD:
+	case (uint32_t)FIONREAD:
 		return winsock_result(posix_socket_bytes_available((int)socket, argument));
 	default:
 		WSASetLastError(WSAEINVAL);
@@ -1323,19 +1323,19 @@ u_short WSAAPI halo_ws_ntohs(u_short value)
 }
 #endif
 
-unsigned long WSAAPI halo_ws_inet_addr(const char *text)
+uint32_t WSAAPI halo_ws_inet_addr(const char *text)
 {
-	unsigned long parts[4];
+	uint32_t parts[4];
 	int count = 0;
 
 	while (count < 4)
 	{
-		unsigned long value = 0;
+		uint32_t value = 0;
 		int digits = 0;
 
 		while (*text >= '0' && *text <= '9')
 		{
-			value = value * 10 + (unsigned long)(*text++ - '0');
+			value = value * 10 + (uint32_t)(*text++ - '0');
 			digits++;
 		}
 		if (!digits || value > 255)
@@ -1397,7 +1397,7 @@ INT WSAAPI XNetUnregisterKey(const XNKID *key_identifier)
 
 INT WSAAPI XNetXnAddrToInAddr(const XNADDR *address, const XNKID *key_identifier, IN_ADDR *result)
 {
-	unsigned long peer;
+	uint32_t peer;
 
 	(void)key_identifier;
 #ifdef HALO_64BIT
@@ -1433,9 +1433,9 @@ INT WSAAPI XNetXnAddrToInAddr(const XNADDR *address, const XNKID *key_identifier
 
 /* this machine's system link address: network.address, else the first
 non-loopback IPv4 address */
-static unsigned long title_address(void)
+static uint32_t title_address(void)
 {
-	unsigned long override;
+	uint32_t override;
 
 	if (local_address_setting(&override))
 		return override;
@@ -1444,7 +1444,7 @@ static unsigned long title_address(void)
 
 DWORD WSAAPI XNetGetTitleXnAddr(XNADDR *address)
 {
-	unsigned long ip = title_address();
+	uint32_t ip = title_address();
 
 	memset(address, 0, sizeof(*address));
 	address->bSizeOfStruct = sizeof(*address);

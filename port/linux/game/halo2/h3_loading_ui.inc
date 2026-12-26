@@ -72,7 +72,7 @@ static struct
 	struct h3m_picture picture;
 	struct bitmap_data *white;
 	wchar_t title[48], description[128];
-	unsigned long began;
+	uint32_t began;
 	float progress;
 	/* (December 25's load: the sticks' line asked for, and shown) */
 	boolean date_egg_day, date_egg_shown;
@@ -80,7 +80,7 @@ static struct
 	float face_scale;
 	boolean face_tried;
 	struct bitmap_data *face_texture;
-	long face_width, face_height, glyph_count;
+	int32_t face_width, face_height, glyph_count;
 	struct h3lu_glyph glyphs[H3LU_FACE_GLYPHS];
 } h3lu;
 
@@ -129,7 +129,7 @@ static short h3lu_face_of(wchar_t character)
 
 static struct h3lu_glyph const *h3lu_glyph_of(short size, wchar_t character)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3lu.glyph_count; k++)
 	{
@@ -142,14 +142,14 @@ static struct h3lu_glyph const *h3lu_glyph_of(short size, wchar_t character)
 /* a text's characters at a size, each once, in the list (the title as drawn: in capitals) */
 static void h3lu_glyphs_add(short size, wchar_t const *text, boolean capitals)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; text[k] && h3lu.glyph_count < H3LU_FACE_GLYPHS; k++)
 	{
 		wchar_t c = capitals && text[k] >= 'a' && text[k] <= 'z' ? (wchar_t)(text[k] - 'a' + 'A') : text[k];
 		struct h3lu_glyph *g;
 
-		if (c <= ' ' || (unsigned long)c > 0xFFFF || h3lu_glyph_of(size, c))
+		if (c <= ' ' || (uint32_t)c > 0xFFFF || h3lu_glyph_of(size, c))
 			continue;
 		g = &h3lu.glyphs[h3lu.glyph_count++];
 		memset(g, 0, sizeof(*g));
@@ -163,7 +163,7 @@ static void h3lu_glyphs_add(short size, wchar_t const *text, boolean capitals)
 static boolean h3lu_face_make(void)
 {
 	static wchar_t const progress[] = L"Loading... 0123456789%";
-	long k, x = 1, y = 1, row = 0, height;
+	int32_t k, x = 1, y = 1, row = 0, height;
 	unsigned char *bgra;
 
 	if (h3lu.face_tried && h3lu.face_scale == h3m_scale)
@@ -229,18 +229,18 @@ static boolean h3lu_face_make(void)
 	h3lu.face_width = H3LU_FACE_WIDTH;
 	h3lu.face_height = height;
 	free(bgra);
-	platform_log("h3 loading: %s: the words in the built-in face (%ld characters, %ld x %ld)%s", h3lu.name, h3lu.glyph_count,
-		(long)H3LU_FACE_WIDTH, height, h3lu.face_texture ? "" : ": no texture");
+	platform_log("h3 loading: %s: the words in the built-in face (%d characters, %d x %d)%s", h3lu.name, h3lu.glyph_count,
+		(int32_t)H3LU_FACE_WIDTH, height, h3lu.face_texture ? "" : ": no texture");
 	return h3lu.face_texture != NULL;
 }
 
 /* a run of a text's characters' width at a size, in the view's pixels */
-static float h3lu_face_measure(short size, wchar_t const *text, long count)
+static float h3lu_face_measure(short size, wchar_t const *text, int32_t count)
 {
 	float width = 0.0f, pixels = h3lu_face_pixels(size);
 	short previous_face = NONE;
 	wchar_t previous = 0;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < count; k++)
 	{
@@ -256,12 +256,12 @@ static float h3lu_face_measure(short size, wchar_t const *text, long count)
 }
 
 /* a run of characters on a baseline from x, in the view's pixels */
-static void h3lu_face_run(short size, wchar_t const *text, long count, float x, float baseline, pixel32 color)
+static void h3lu_face_run(short size, wchar_t const *text, int32_t count, float x, float baseline, pixel32 color)
 {
 	float pixels = h3lu_face_pixels(size);
 	short previous_face = NONE;
 	wchar_t previous = 0;
-	long k;
+	int32_t k;
 
 	for (k = 0; k < count; k++)
 	{
@@ -295,18 +295,18 @@ static void h3lu_face_draw(short size, wchar_t const *source, short const *bound
 	float left = h3m_left + h3m_scale * (float)bounds[1], top = h3m_top + h3m_scale_y * (float)bounds[0];
 	float width = h3m_scale * (float)(bounds[3] - bounds[1]), bottom = h3m_top + h3m_scale_y * (float)bounds[2];
 	float ascent = 0.0f, descent = 0.0f, shadow[4];
-	long n, start, line;
+	int32_t n, start, line;
 
 	if (argb[0] <= 0.0f || !source[0] || !posix_ui_font_metrics(POSIX_UI_FONT_MENU, h3lu_face_pixels(size), &ascent, &descent))
 		return;
-	for (n = 0; source[n] && n < (long)NUMBEROF(text) - 1; n++)
+	for (n = 0; source[n] && n < (int32_t)NUMBEROF(text) - 1; n++)
 		text[n] = capitals && source[n] >= 'a' && source[n] <= 'z' ? (wchar_t)(source[n] - 'a' + 'A') : source[n];
 	text[n] = 0;
 	shadow[0] = argb[0] * 0.75f;
 	shadow[1] = shadow[2] = shadow[3] = 0.0f;
 	for (start = 0, line = 0; start < n; line++)
 	{
-		long end, k, last_space = NONE;
+		int32_t end, k, last_space = NONE;
 		float baseline = top + (float)line * (ascent + descent) + ascent;
 
 		for (k = start; k < n && text[k] != '\n'; k++)
@@ -381,7 +381,7 @@ boolean h3_loading_level_begin(char const *name)
 		memset(pixels, 255, sizeof(pixels));
 		h3lu.white = texture_new(4, 4, pixels);
 	}
-	mapinfo_read(name, h3lu.title, (long)NUMBEROF(h3lu.title), h3lu.description, (long)NUMBEROF(h3lu.description));
+	mapinfo_read(name, h3lu.title, (int32_t)NUMBEROF(h3lu.title), h3lu.description, (int32_t)NUMBEROF(h3lu.description));
 	{
 		int month, day;
 
@@ -406,7 +406,7 @@ void h3_loading_draw(float progress)
 	float fade, white[4] = { 1.0f, 1.0f, 1.0f, 1.0f }, black[4] = { 1.0f, 0.0f, 0.0f, 0.0f };
 	float ink[4] = { 1.0f, 0.80f, 0.86f, 0.94f }, dim[4] = { 0.85f, 0.62f, 0.70f, 0.80f };
 	float const nowhere[2] = { 0.0f, 0.0f };
-	unsigned long since;
+	uint32_t since;
 	short bounds[4];
 	wchar_t line[64];
 	char ascii[32];
@@ -475,9 +475,9 @@ void h3_loading_draw(float progress)
 	}
 	if (h3lu.date_egg_shown)
 	{
-		long k;
+		int32_t k;
 
-		for (k = 0; k < (long)NUMBEROF(line) - 1 && h3lu_date_egg_line[k]; k++)
+		for (k = 0; k < (int32_t)NUMBEROF(line) - 1 && h3lu_date_egg_line[k]; k++)
 			line[k] = h3lu_date_egg_line[k];
 		line[k] = 0;
 		bounds[0] = (short)(H3LU_PICTURE_TOP - 110), bounds[1] = (short)((H3M_FRAME_WIDTH - H3LU_PICTURE_WIDTH) / 2);
@@ -489,7 +489,7 @@ void h3_loading_draw(float progress)
 	}
 	/* the progress, as the lobby's status line has it */
 	snprintf(ascii, sizeof(ascii), "Loading... %d%%", (int)(h3lu.progress * 100.0f + 0.5f) > 100 ? 100 : (int)(h3lu.progress * 100.0f));
-	wide_from_ascii(line, (long)NUMBEROF(line), ascii);
+	wide_from_ascii(line, (int32_t)NUMBEROF(line), ascii);
 	bounds[0] = (short)(H3M_FRAME_HEIGHT - 90), bounds[1] = (short)((H3M_FRAME_WIDTH - H3LU_PICTURE_WIDTH) / 2);
 	bounds[2] = (short)(H3M_FRAME_HEIGHT - 60), bounds[3] = (short)((H3M_FRAME_WIDTH + H3LU_PICTURE_WIDTH) / 2);
 	if (face)
@@ -505,7 +505,7 @@ void h3_loading_end(void)
 		return;
 	h3lu.active = FALSE;
 	h3lu_let_go();
-	platform_log("h3 loading: %s: up %lu ms, let go", h3lu.name, system_milliseconds() - h3lu.began);
+	platform_log("h3 loading: %s: up %u ms, let go", h3lu.name, system_milliseconds() - h3lu.began);
 }
 
 void h3_loading_level_gone(char const *name)

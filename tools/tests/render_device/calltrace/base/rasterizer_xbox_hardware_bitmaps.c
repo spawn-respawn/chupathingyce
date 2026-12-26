@@ -158,7 +158,7 @@ boolean rasterizer_bitmap_new(
 #define HARDWARE_FORMAT_OUT(type) ((type **)&bitmap->hardware_format)
 #endif
 	boolean success = TRUE;
-	long result;
+	int32_t result;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_hardware_bitmaps.c",
@@ -416,7 +416,7 @@ static void rasterizer_bitmap_3d_changed(
 	short depth;
 	short mipmap_index;
 	short slice_index;
-	long slice_size;
+	int32_t slice_size;
 	byte *source;
 	byte *destination;
 	boolean success = TRUE;

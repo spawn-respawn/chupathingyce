@@ -64,54 +64,54 @@ enum
 
 struct cache_file_header
 {
-	unsigned long header_signature;
-	long version;
-	long file_length;
-	unsigned long reserved0C;
-	long tag_data_offset;
-	long tag_data_size;
+	uint32_t header_signature;
+	int32_t version;
+	int32_t file_length;
+	uint32_t reserved0C;
+	int32_t tag_data_offset;
+	int32_t tag_data_size;
 	unsigned char reserved18[8];
 	char name[0x20];
 	char build[0x20];
 	unsigned char reserved60[0x79C];
-	unsigned long footer_signature;
+	uint32_t footer_signature;
 };
 
 struct tag_instance
 {
-	unsigned long group_tag;
-	unsigned long parent_group_tags[2];
-	long tag_index;
+	uint32_t group_tag;
+	uint32_t parent_group_tags[2];
+	int32_t tag_index;
 	char *name;
 	void *base_address;
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 struct tag_header
 {
 	struct tag_instance *instances;
-	long scenario_tag_index;
-	unsigned long checksum;
-	long tag_count;
+	int32_t scenario_tag_index;
+	uint32_t checksum;
+	int32_t tag_count;
 };
 
 struct tag_block
 {
-	long count;
+	int32_t count;
 	void *address;
 	void *definition;
 };
 
 struct scenario_structure_bsp_reference
 {
-	long file_offset;
-	long file_size;
+	int32_t file_offset;
+	int32_t file_size;
 	void *base_address;
 	unsigned char unused[4];
-	unsigned long group_tag;
+	uint32_t group_tag;
 	char *name;
-	long name_length;
-	long tag_index;
+	int32_t name_length;
+	int32_t tag_index;
 };
 
 typedef char verify_cache_file_header_size[sizeof(struct cache_file_header) == CACHE_FILE_HEADER_SIZE ? 1 : -1];
@@ -120,17 +120,17 @@ typedef char verify_scenario_structure_bsp_reference_size[
 
 /* ---------- the validator's (port/linux/game/tag_validate.c) */
 
-unsigned char tag_validate_tags_in(void *tag_header, long tag_data_size, unsigned long tag_cache_size,
-	long file_length, char const *map_name);
-unsigned char tag_validate_structure_bsp(long tag_index, void *base, long size);
-long tag_validate_corrections(void);
+unsigned char tag_validate_tags_in(void *tag_header, int32_t tag_data_size, uint32_t tag_cache_size,
+	int32_t file_length, char const *map_name);
+unsigned char tag_validate_structure_bsp(int32_t tag_index, void *base, int32_t size);
+int32_t tag_validate_corrections(void);
 unsigned char tag_validate_claimed(void const *address);
 
 /* the tag cache a map's build is linked for, as the game has it
 (cache_files.c, cache_files_build_tag_cache_size): the Japanese release's
 01.03.14.0009 is 288 KB larger, the Asia release's 01.12.09.0135 500 KB
 larger, every other build the Xbox's */
-static unsigned long map_tag_cache_size(struct cache_file_header const *header)
+static uint32_t map_tag_cache_size(struct cache_file_header const *header)
 {
 	static char const japanese[] = "01.03.14.0009";
 	static char const asia[] = "01.12.09.0135";
@@ -148,7 +148,7 @@ static int quiet;
 found more to correct) */
 static int recheck;
 static int recheck_failed;
-static unsigned long fuzz_seed;
+static uint32_t fuzz_seed;
 
 void tag_validate_report(char const *message)
 {
@@ -178,22 +178,22 @@ int halo_linux_snprintf(char *buffer, size_t count, char const *format, ...)
 /* (the window's base, which the game's address inlines read under
 configure.py --window-rebase: source/cseries/xbox_address.h. The validator
 maps no window, so the data is where it is linked) */
-unsigned long platform_contiguous_base = 0x80000000UL;
+uint32_t platform_contiguous_base = 0x80000000UL;
 #endif
 
 /* (the game's string functions, which its units call by these names:
 cseries.h) */
-void *csmemset(void *buffer, long c, unsigned long size)
+void *csmemset(void *buffer, int32_t c, uint32_t size)
 {
 	return memset(buffer, (int)c, size);
 }
 
-void *csmemcpy(void *destination, void const *source, unsigned long size)
+void *csmemcpy(void *destination, void const *source, uint32_t size)
 {
 	return memcpy(destination, source, size);
 }
 
-unsigned long csstrlen(char const *s)
+uint32_t csstrlen(char const *s)
 {
 	return strlen(s);
 }
@@ -203,7 +203,7 @@ char *csstrcat(char *s1, char const *s2)
 	return strcat(s1, s2);
 }
 
-long csstrcmp(char const *s1, char const *s2)
+int32_t csstrcmp(char const *s1, char const *s2)
 {
 	return strcmp(s1, s2);
 }
@@ -211,14 +211,14 @@ long csstrcmp(char const *s1, char const *s2)
 /* (the game's allocator, which malloc and free become in its units:
 cseries.h. tag_validate.c's room for Forge's check of another map's tags
 takes it: an optimized build drops that code here, a debug build links it) */
-void *debug_malloc(unsigned int size, unsigned char clear, char const *file, long line)
+void *debug_malloc(unsigned int size, unsigned char clear, char const *file, int32_t line)
 {
 	(void)file;
 	(void)line;
 	return clear ? calloc(1, size) : malloc(size);
 }
 
-void debug_free(void *pointer, char const *file, long line)
+void debug_free(void *pointer, char const *file, int32_t line)
 {
 	(void)file;
 	(void)line;
@@ -228,14 +228,14 @@ void debug_free(void *pointer, char const *file, long line)
 #ifdef HALO_HALO2
 /* (Halo 2 mode's tag cache size, physical_memory_map.h: the validator checks
 maps as the game does with no mode on) */
-unsigned long halo2_mode_tag_cache_size(unsigned long halo_size)
+uint32_t halo2_mode_tag_cache_size(uint32_t halo_size)
 {
 	return halo_size;
 }
 
 /* (nor any of Halo 2 mode's pixels above the file's length,
 port/linux/game/halo2_mode.c: none with no mode on) */
-unsigned char halo2_mode_pixels_range_contains(long offset, long size)
+unsigned char halo2_mode_pixels_range_contains(int32_t offset, int32_t size)
 {
 	(void)offset;
 	(void)size;
@@ -246,13 +246,13 @@ unsigned char halo2_mode_pixels_range_contains(long offset, long size)
 /* (the modes' hooks, port/linux/game/map_kind.c: the validator alone never
 runs a mode, Stubbs mode with its animation data block among them, so none
 is on and none owns data) */
-unsigned char map_kind_owns_data(void const *address, long size)
+unsigned char map_kind_owns_data(void const *address, int32_t size)
 {
 	(void)address;
 	(void)size;
 	return 0;
 }
-unsigned char map_kind_mode_on(unsigned long kinds)
+unsigned char map_kind_mode_on(uint32_t kinds)
 {
 	(void)kinds;
 	return 0;
@@ -267,7 +267,7 @@ static unsigned char *map_read(char const *path, struct cache_file_header *heade
 	FILE *file = fopen(path, "rb");
 	unsigned char *bytes = NULL;
 	unsigned char *compressed = NULL;
-	long size;
+	int32_t size;
 
 	if (!file)
 		return NULL;
@@ -316,15 +316,15 @@ static unsigned char *map_read(char const *path, struct cache_file_header *heade
 reads them, then each of its structure bsps where it loads: 0 if the map
 plays (its corrections counted), 1 if it is refused */
 static int map_check(struct cache_file_header const *header, unsigned char const *bytes, unsigned char *tag_cache,
-	char const *name, long *corrections)
+	char const *name, int32_t *corrections)
 {
 	struct tag_header *tags = (struct tag_header *)tag_cache;
 	struct tag_block *bsps;
-	long bsp_count;
-	long index;
+	int32_t bsp_count;
+	int32_t index;
 	int refused = 0;
 
-	unsigned long tag_cache_size = map_tag_cache_size(header);
+	uint32_t tag_cache_size = map_tag_cache_size(header);
 
 	*corrections = 0;
 	memset(tag_cache, 0xCD, tag_cache_size);
@@ -357,19 +357,19 @@ static int map_check(struct cache_file_header const *header, unsigned char const
 	{
 		struct scenario_structure_bsp_reference *reference =
 			(struct scenario_structure_bsp_reference *)bsps->address + index;
-		unsigned long load = (unsigned long)reference->base_address - TAG_CACHE_BASE_ADDRESS;
+		uint32_t load = (uint32_t)reference->base_address - TAG_CACHE_BASE_ADDRESS;
 		/* (the game reads whole sectors) */
-		unsigned long read_size = ((unsigned long)reference->file_size + CACHE_FILE_SECTOR_SIZE - 1) &
-			~(unsigned long)(CACHE_FILE_SECTOR_SIZE - 1);
+		uint32_t read_size = ((uint32_t)reference->file_size + CACHE_FILE_SECTOR_SIZE - 1) &
+			~(uint32_t)(CACHE_FILE_SECTOR_SIZE - 1);
 
 		/* (what cache_file_structure_bsp_reference_verify checks) */
 		if (reference->file_offset < 0 || reference->file_size <= 0 ||
 			reference->file_offset > header->file_length - reference->file_size ||
-			load < (unsigned long)header->tag_data_size || load > tag_cache_size ||
+			load < (uint32_t)header->tag_data_size || load > tag_cache_size ||
 			read_size > tag_cache_size - load)
 		{
 			if (!quiet)
-				printf("%s: its structure bsp %ld is outside it\n", name, index);
+				printf("%s: its structure bsp %d is outside it\n", name, index);
 			refused = 1;
 			break;
 		}
@@ -382,12 +382,12 @@ static int map_check(struct cache_file_header const *header, unsigned char const
 		/* (fuzzing: the bsp as corrected, checked again, needs no more) */
 		else if (recheck)
 		{
-			long before = tag_validate_corrections();
+			int32_t before = tag_validate_corrections();
 
 			if (!tag_validate_structure_bsp(reference->tag_index, reference->base_address, reference->file_size) ||
 				tag_validate_corrections() != before)
 			{
-				printf("%s: fuzz seed %lu: structure bsp %ld as corrected is not clean when checked again\n", name,
+				printf("%s: fuzz seed %u: structure bsp %d as corrected is not clean when checked again\n", name,
 					fuzz_seed, index);
 				recheck_failed = 1;
 			}
@@ -398,7 +398,7 @@ static int map_check(struct cache_file_header const *header, unsigned char const
 	return refused;
 }
 
-static int map_validate(char const *path, unsigned char *tag_cache, long *corrections)
+static int map_validate(char const *path, unsigned char *tag_cache, int32_t *corrections)
 {
 	struct cache_file_header header;
 	unsigned char *bytes = map_read(path, &header);
@@ -412,7 +412,7 @@ static int map_validate(char const *path, unsigned char *tag_cache, long *correc
 		return 1;
 	}
 	if (header.tag_data_offset < 0 || header.tag_data_size <= 0 ||
-		(unsigned long)header.tag_data_size > map_tag_cache_size(&header) ||
+		(uint32_t)header.tag_data_size > map_tag_cache_size(&header) ||
 		header.tag_data_offset > header.file_length - header.tag_data_size)
 	{
 		printf("%s: its tag data is outside it\n", name);
@@ -430,10 +430,10 @@ static int map_validate(char const *path, unsigned char *tag_cache, long *correc
 /* the run being fuzzed, for the signal handlers' message */
 static char const *fuzz_name = "";
 
-static unsigned long fuzz_state;
+static uint32_t fuzz_state;
 static FILE *fuzz_log;
 
-static unsigned long fuzz_random(void)
+static uint32_t fuzz_random(void)
 {
 	/* (xorshift32) */
 	fuzz_state ^= fuzz_state << 13;
@@ -445,7 +445,7 @@ static unsigned long fuzz_random(void)
 static void fuzz_signal(int signal_number)
 {
 	char message[160];
-	int length = snprintf(message, sizeof(message), "map_validate: %s, fuzz seed %lu: %s\n", fuzz_name, fuzz_seed,
+	int length = snprintf(message, sizeof(message), "map_validate: %s, fuzz seed %u: %s\n", fuzz_name, fuzz_seed,
 		signal_number == SIGALRM ? "hangs" : "crashes");
 
 	if (write(2, message, length) < 0)
@@ -454,7 +454,7 @@ static void fuzz_signal(int signal_number)
 }
 
 /* a value to put in a field: one of those that break a reader of tags most */
-static unsigned long fuzz_value(struct cache_file_header const *header)
+static uint32_t fuzz_value(struct cache_file_header const *header)
 {
 	switch (fuzz_random() % 9)
 	{
@@ -465,7 +465,7 @@ static unsigned long fuzz_value(struct cache_file_header const *header)
 	case 4: return 0x80000000UL;
 	case 5: return 0x7FFFFFFFUL;
 	case 6: return 0xFFFF;
-	case 7: return TAG_CACHE_BASE_ADDRESS + fuzz_random() % (unsigned long)header->tag_data_size;
+	case 7: return TAG_CACHE_BASE_ADDRESS + fuzz_random() % (uint32_t)header->tag_data_size;
 	default: return TAG_CACHE_BASE_ADDRESS + fuzz_random() % map_tag_cache_size(header);
 	}
 }
@@ -473,17 +473,17 @@ static unsigned long fuzz_value(struct cache_file_header const *header)
 /* iterations runs of the map, each with a few of its tags' and bsps' words
 changed: the validator must never crash or hang, and the tags it lets
 through, checked again, must need no more corrections */
-static int map_fuzz(char const *path, unsigned char *tag_cache, unsigned long seed, long iterations)
+static int map_fuzz(char const *path, unsigned char *tag_cache, uint32_t seed, int32_t iterations)
 {
 	struct cache_file_header header;
 	unsigned char *bytes = map_read(path, &header);
 	char const *name = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
-	long iteration;
-	long refusals = 0;
-	long corrected = 0;
+	int32_t iteration;
+	int32_t refusals = 0;
+	int32_t corrected = 0;
 	int failed = 0;
-	unsigned long *claimed = NULL;
-	long claimed_count = 0;
+	uint32_t *claimed = NULL;
+	int32_t claimed_count = 0;
 
 	if (!bytes)
 	{
@@ -491,7 +491,7 @@ static int map_fuzz(char const *path, unsigned char *tag_cache, unsigned long se
 		return 1;
 	}
 	if (header.tag_data_offset < 0 || header.tag_data_size <= 0 ||
-		(unsigned long)header.tag_data_size > map_tag_cache_size(&header) ||
+		(uint32_t)header.tag_data_size > map_tag_cache_size(&header) ||
 		header.tag_data_offset > header.file_length - header.tag_data_size)
 	{
 		printf("%s: its tag data is outside it\n", name);
@@ -503,8 +503,8 @@ static int map_fuzz(char const *path, unsigned char *tag_cache, unsigned long se
 	/* (the words of the tags' roots, blocks and data, where nearly every
 	field the game trusts is: most changes go there) */
 	{
-		long corrections;
-		long offset;
+		int32_t corrections;
+		int32_t offset;
 
 		map_check(&header, bytes, tag_cache, name, &corrections);
 		claimed = malloc(sizeof(*claimed) * (header.tag_data_size / 4 + 1));
@@ -517,11 +517,11 @@ static int map_fuzz(char const *path, unsigned char *tag_cache, unsigned long se
 	for (iteration = 0; iteration < iterations; iteration++)
 	{
 		enum { MAXIMUM_CHANGES = 8 };
-		unsigned long offsets[MAXIMUM_CHANGES];
-		unsigned long values[MAXIMUM_CHANGES];
-		long changes = 1 + fuzz_random() % MAXIMUM_CHANGES;
-		long corrections;
-		long change;
+		uint32_t offsets[MAXIMUM_CHANGES];
+		uint32_t values[MAXIMUM_CHANGES];
+		int32_t changes = 1 + fuzz_random() % MAXIMUM_CHANGES;
+		int32_t corrections;
+		int32_t change;
 
 		fuzz_seed = seed + iteration;
 		fuzz_state = fuzz_seed * 2654435761UL + 1;
@@ -530,18 +530,18 @@ static int map_fuzz(char const *path, unsigned char *tag_cache, unsigned long se
 		{
 			/* (most in the tags' roots, blocks and data, some anywhere in the
 			tags, some anywhere in the file: its bsps) */
-			unsigned long choice = fuzz_random() % 8;
-			unsigned long offset = choice < 5 && claimed_count ? claimed[fuzz_random() % claimed_count] :
-				choice < 7 ? header.tag_data_offset + (fuzz_random() % (unsigned long)header.tag_data_size) :
-				fuzz_random() % (unsigned long)header.file_length;
+			uint32_t choice = fuzz_random() % 8;
+			uint32_t offset = choice < 5 && claimed_count ? claimed[fuzz_random() % claimed_count] :
+				choice < 7 ? header.tag_data_offset + (fuzz_random() % (uint32_t)header.tag_data_size) :
+				fuzz_random() % (uint32_t)header.file_length;
 
 			offset &= ~3UL;
-			if (offset + 4 > (unsigned long)header.file_length)
+			if (offset + 4 > (uint32_t)header.file_length)
 				offset = header.tag_data_offset;
 			offsets[change] = offset;
 			memcpy(&values[change], bytes + offset, 4);
 			{
-				unsigned long value = fuzz_value(&header);
+				uint32_t value = fuzz_value(&header);
 
 				memcpy(bytes + offset, &value, 4);
 			}
@@ -554,7 +554,7 @@ static int map_fuzz(char const *path, unsigned char *tag_cache, unsigned long se
 		}
 		else
 		{
-			long again;
+			int32_t again;
 
 			if (corrections)
 			{
@@ -563,13 +563,13 @@ static int map_fuzz(char const *path, unsigned char *tag_cache, unsigned long se
 				playing it in the game: "offset value" in the file) */
 				if (fuzz_log)
 				{
-					fprintf(fuzz_log, "%s %lu", name, fuzz_seed);
+					fprintf(fuzz_log, "%s %u", name, fuzz_seed);
 					for (change = 0; change < changes; change++)
 					{
-						unsigned long value;
+						uint32_t value;
 
 						memcpy(&value, bytes + offsets[change], 4);
-						fprintf(fuzz_log, " %lx:%lx", offsets[change], value);
+						fprintf(fuzz_log, " %x:%x", offsets[change], value);
 					}
 					fprintf(fuzz_log, "\n");
 				}
@@ -579,7 +579,7 @@ static int map_fuzz(char const *path, unsigned char *tag_cache, unsigned long se
 				name) ||
 				(again = tag_validate_corrections()) != 0)
 			{
-				printf("%s: fuzz seed %lu: the corrected tags are not clean when checked again:\n", name, fuzz_seed);
+				printf("%s: fuzz seed %u: the corrected tags are not clean when checked again:\n", name, fuzz_seed);
 				failed = 1;
 				/* (what was corrected, then what is left) */
 				quiet = 0;
@@ -599,7 +599,7 @@ static int map_fuzz(char const *path, unsigned char *tag_cache, unsigned long se
 	recheck = 0;
 	if (recheck_failed)
 		failed = 1;
-	printf("%s: %ld runs: %ld refused, %ld corrected, %ld unchanged\n", name, iterations, refusals, corrected,
+	printf("%s: %d runs: %d refused, %d corrected, %d unchanged\n", name, iterations, refusals, corrected,
 		iterations - refusals - corrected);
 	free(claimed);
 	free(bytes);
@@ -612,8 +612,8 @@ int main(int argc, char **argv)
 	unsigned char *tag_cache;
 	int strict = 0;
 	int failed = 0;
-	long fuzz_iterations = 0;
-	unsigned long seed = 1;
+	int32_t fuzz_iterations = 0;
+	uint32_t seed = 1;
 	int argument;
 
 	tag_cache = mmap((void *)TAG_CACHE_BASE_ADDRESS, TAG_CACHE_ASIA_SIZE, PROT_READ | PROT_WRITE,
@@ -625,7 +625,7 @@ int main(int argc, char **argv)
 	}
 	for (argument = 1; argument < argc; argument++)
 	{
-		long corrections;
+		int32_t corrections;
 
 		if (!strcmp(argv[argument], "--strict"))
 		{
@@ -671,7 +671,7 @@ int main(int argc, char **argv)
 		}
 		else
 		{
-			printf("%s: %ld corrections\n", argv[argument], corrections);
+			printf("%s: %d corrections\n", argv[argument], corrections);
 			if (strict && corrections)
 				failed = 1;
 		}

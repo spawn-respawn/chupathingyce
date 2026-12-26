@@ -18,9 +18,7 @@ window every MCC map seen uses) are loaded. The game's heap (debug_malloc,
 system_malloc, which must give Xbox addresses) is an arena above it,
 poisoned between allocations.
 
-The game's units are built as the 64-bit build builds them (long 32 bits,
-tools/lp64_rewrite.py), so what they call here takes int where the source
-says long. Bitmaps and sounds are not converted here (mcc_bitmaps.c,
+Bitmaps and sounds are not converted here (mcc_bitmaps.c,
 mcc_audio.c; the reader target covers their ranges): the validator is told
 their bitmaps are valid, so it goes on past them.
 
@@ -302,7 +300,7 @@ void tag_validate_report(char const *message) { (void)message; }
 /* (the modes' hooks, map_kind.c: none registered here, so no mode is on
 and none owns data) */
 int map_kind_owns_data(void const *address, int size) { (void)address; (void)size; return 0; }
-unsigned char map_kind_mode_on(unsigned long kinds) { (void)kinds; return 0; }
+unsigned char map_kind_mode_on(uint32_t kinds) { (void)kinds; return 0; }
 
 /* (only at run time, with objects and scripts running: never here) */
 #define NEVER(name) void name(void) { abort(); }

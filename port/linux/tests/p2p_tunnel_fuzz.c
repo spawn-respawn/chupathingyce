@@ -18,15 +18,15 @@ thread does each pass.
 
 #include <stdint.h>
 
-static unsigned long clock_now = 7000000;
+static uint32_t clock_now = 7000000;
 static int next_socket = 10;
 
-unsigned long GetTickCount(void)
+uint32_t GetTickCount(void)
 {
 	return clock_now;
 }
 
-void Sleep(unsigned long milliseconds)
+void Sleep(uint32_t milliseconds)
 {
 	clock_now += milliseconds;
 }
@@ -65,7 +65,7 @@ int config_chosen(const char *name)
 	return 0;
 }
 
-long config_integer(const char *name)
+int32_t config_integer(const char *name)
 {
 	(void)name;
 	return 0;
@@ -294,7 +294,7 @@ the fuzzer has it) */
 static int queued_errors[512];
 static int queued_error_count, queued_error_next;
 static int last_error = WSAEWOULDBLOCK;
-static unsigned long reads;
+static uint32_t reads;
 
 int posix_socket_last_error(void)
 {
@@ -354,7 +354,7 @@ int posix_socket_send(int socket, const void *buffer, int length, int flags)
 }
 
 /* (p2p_tunnel_check.c's: the datagrams sent) */
-static unsigned long sent_datagrams;
+static uint32_t sent_datagrams;
 
 int posix_socket_sendto(int socket, const void *buffer, int length, int flags, const void *address,
 	int address_length)

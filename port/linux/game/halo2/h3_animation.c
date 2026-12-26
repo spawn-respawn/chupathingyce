@@ -112,8 +112,8 @@ static struct h2_graph_layout const h3_inheriting_layout =
 /* an animation's data read from the pages */
 struct animation_data
 {
-	unsigned long offset;       /* in the data gathered */
-	unsigned long static_size, animated_size, static_flags, animated_flags, movement;
+	uint32_t offset;       /* in the data gathered */
+	uint32_t static_size, animated_size, static_flags, animated_flags, movement;
 	boolean got;
 };
 
@@ -122,14 +122,14 @@ struct h3_graph
 {
 	struct h3_cache *cache;
 	boolean cache_borrowed;     /* (h3_animation_source_open: the caller's, not closed here) */
-	long tag;
-	unsigned long address;
-	long animation_count;
-	unsigned long animations;
+	int32_t tag;
+	uint32_t address;
+	int32_t animation_count;
+	uint32_t animations;
 	struct animation_data *data;
 	unsigned char *bytes;
-	unsigned long bytes_size;
-	long got;
+	uint32_t bytes_size;
+	int32_t got;
 	/* (h3_animation_source_open_inheriting) the graphs it inherits, for their animations' data */
 	struct h3_graph *inherited[MAXIMUM_INHERITED];
 	short inherited_count;
@@ -137,11 +137,11 @@ struct h3_graph
 
 /* ---------- private code */
 
-H3_ALIGN static unsigned long read32(void const *p)
+H3_ALIGN static uint32_t read32(void const *p)
 {
 	unsigned char const *b = p;
 
-	return (unsigned long)b[0] | ((unsigned long)b[1] << 8) | ((unsigned long)b[2] << 16) | ((unsigned long)b[3] << 24);
+	return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
 }
 
 H3_ALIGN static unsigned short read16(void const *p)
@@ -153,7 +153,7 @@ H3_ALIGN static unsigned short read16(void const *p)
 
 /* ---------- private code: the source over an h3_cache */
 
-H3_ALIGN static boolean source_tag_get(void *context, long tag, unsigned long *group_tag, unsigned long *address)
+H3_ALIGN static boolean source_tag_get(void *context, int32_t tag, uint32_t *group_tag, uint32_t *address)
 {
 	struct h3_graph *g = context;
 	struct h3_cache_tag t;
@@ -165,35 +165,35 @@ H3_ALIGN static boolean source_tag_get(void *context, long tag, unsigned long *g
 	return TRUE;
 }
 
-H3_ALIGN static char const *source_tag_name(void *context, long tag)
+H3_ALIGN static char const *source_tag_name(void *context, int32_t tag)
 {
 	struct h3_graph *g = context;
 
 	return h3_cache_tag_name(g->cache, tag);
 }
 
-H3_ALIGN static boolean source_block(void *context, unsigned long address, unsigned long element_size, long *count, unsigned long *elements)
+H3_ALIGN static boolean source_block(void *context, uint32_t address, uint32_t element_size, int32_t *count, uint32_t *elements)
 {
 	struct h3_graph *g = context;
 
 	return h3_cache_block(g->cache, address, element_size, count, elements);
 }
 
-H3_ALIGN static void const *source_at(void *context, unsigned long address, unsigned long size)
+H3_ALIGN static void const *source_at(void *context, uint32_t address, uint32_t size)
 {
 	struct h3_graph *g = context;
 
 	return h3_cache_at(g->cache, address, size);
 }
 
-H3_ALIGN static long source_reference(void *context, unsigned long address)
+H3_ALIGN static int32_t source_reference(void *context, uint32_t address)
 {
 	struct h3_graph *g = context;
 
 	return h3_cache_reference(g->cache, address);
 }
 
-H3_ALIGN static boolean source_string(void *context, unsigned long id, char *out, long size)
+H3_ALIGN static boolean source_string(void *context, uint32_t id, char *out, int32_t size)
 {
 	struct h3_graph *g = context;
 	char const *text = h3_cache_string(g->cache, id);
@@ -205,14 +205,14 @@ H3_ALIGN static boolean source_string(void *context, unsigned long id, char *out
 }
 
 /* an animation entry's data: the member's, gathered already */
-H3_ALIGN static boolean source_animation_data(void *context, unsigned long entry, struct h2_animation_data *out)
+H3_ALIGN static boolean source_animation_data(void *context, uint32_t entry, struct h2_animation_data *out)
 {
 	struct h3_graph *g = context;
-	long index;
+	int32_t index;
 	struct animation_data const *d;
 
 	memset(out, 0, sizeof(*out));
-	if (entry < g->animations || entry >= g->animations + JMAD_ANIMATION_SIZE * (unsigned long)g->animation_count)
+	if (entry < g->animations || entry >= g->animations + JMAD_ANIMATION_SIZE * (uint32_t)g->animation_count)
 	{
 		short i;
 
@@ -225,7 +225,7 @@ H3_ALIGN static boolean source_animation_data(void *context, unsigned long entry
 	}
 	if ((entry - g->animations) % JMAD_ANIMATION_SIZE)
 		return FALSE;
-	index = (long)((entry - g->animations) / JMAD_ANIMATION_SIZE);
+	index = (int32_t)((entry - g->animations) / JMAD_ANIMATION_SIZE);
 	if (index < 0 || index >= g->animation_count || !g->data[index].got)
 		return FALSE;
 	d = &g->data[index];
@@ -240,7 +240,7 @@ H3_ALIGN static boolean source_animation_data(void *context, unsigned long entry
 
 /* ---------- private code: the read */
 
-H3_ALIGN static void why_set(char *why, long why_size, char const *text)
+H3_ALIGN static void why_set(char *why, int32_t why_size, char const *text)
 {
 	if (why && why_size > 0)
 		snprintf(why, (size_t)why_size, "%s", text);
@@ -248,12 +248,12 @@ H3_ALIGN static void why_set(char *why, long why_size, char const *text)
 
 /* the graph's map opened: HALO_H3_ANIMATION_MAP's, else the first of
 H3_SPARTAN_MAPS that holds the graph */
-H3_ALIGN static struct h3_cache *graph_cache_open(char const *graph_name, char *why, long why_size)
+H3_ALIGN static struct h3_cache *graph_cache_open(char const *graph_name, char *why, int32_t why_size)
 {
 	static char const *const maps[] = H3_SPARTAN_MAPS;
 	char directory[256];
 	char const *named = getenv("HALO_H3_ANIMATION_MAP");
-	unsigned long i;
+	uint32_t i;
 
 	if (!h3_spartan_maps_directory(directory, sizeof(directory)))
 	{
@@ -275,11 +275,11 @@ H3_ALIGN static struct h3_cache *graph_cache_open(char const *graph_name, char *
 
 /* every animation's data planned (its member's sizes and place in its
 group's resource) and read from the pages in one pass */
-H3_ALIGN static boolean animations_read(struct h3_graph *g, char *why, long why_size)
+H3_ALIGN static boolean animations_read(struct h3_graph *g, char *why, int32_t why_size)
 {
 	struct h3_cache *cache = g->cache;
-	long group_count = 0, i, request_count = 0, planned = 0;
-	unsigned long groups = 0, total = 0;
+	int32_t group_count = 0, i, request_count = 0, planned = 0;
+	uint32_t groups = 0, total = 0;
 	struct h3_resource *resources;
 	unsigned char *have;
 	struct h3_page_request *requests;
@@ -302,31 +302,31 @@ H3_ALIGN static boolean animations_read(struct h3_graph *g, char *why, long why_
 	}
 	for (i = 0; i < group_count; i++)
 	{
-		if (h3_cache_resource_get(cache, (long)(h3_cache_read32(cache, groups + JMAD_GROUP_SIZE * (unsigned long)i + 4) & 0xFFFF), &resources[i]))
+		if (h3_cache_resource_get(cache, (int32_t)(h3_cache_read32(cache, groups + JMAD_GROUP_SIZE * (uint32_t)i + 4) & 0xFFFF), &resources[i]))
 			have[i] = TRUE;
 	}
 	/* each animation's member */
 	for (i = 0; i < g->animation_count; i++)
 	{
-		unsigned long entry = g->animations + JMAD_ANIMATION_SIZE * (unsigned long)i;
-		long group = h3_cache_read16(cache, entry + JMAD_ANIMATION_GROUP);
-		long member = h3_cache_read16(cache, entry + JMAD_ANIMATION_GROUP + 2);
+		uint32_t entry = g->animations + JMAD_ANIMATION_SIZE * (uint32_t)i;
+		int32_t group = h3_cache_read16(cache, entry + JMAD_ANIMATION_GROUP);
+		int32_t member = h3_cache_read16(cache, entry + JMAD_ANIMATION_GROUP + 2);
 		struct h3_resource const *r;
-		unsigned long members, kind, target, size;
-		long members_count;
+		uint32_t members, kind, target, size;
+		int32_t members_count;
 		unsigned char const *m;
 		struct animation_data *d = &g->data[i];
 
 		if (group < 0 || group >= group_count || !have[group])
 			continue;
 		r = &resources[group];
-		members_count = (long)h3_resource_read32(r, r->root);
+		members_count = (int32_t)h3_resource_read32(r, r->root);
 		if (member < 0 || member >= members_count || !h3_resource_pointer(r, r->root + 4, &kind, &members) || kind != 2 ||
-			members + JMAD_MEMBER_SIZE * ((unsigned long)member + 1) > r->control_size)
+			members + JMAD_MEMBER_SIZE * ((uint32_t)member + 1) > r->control_size)
 		{
 			continue;
 		}
-		m = r->control + members + JMAD_MEMBER_SIZE * (unsigned long)member;
+		m = r->control + members + JMAD_MEMBER_SIZE * (uint32_t)member;
 		d->static_flags = m[0xC];
 		d->animated_flags = m[0xD];
 		d->movement = read16(m + 0xE);
@@ -334,7 +334,7 @@ H3_ALIGN static boolean animations_read(struct h3_graph *g, char *why, long why_
 		d->animated_size = read32(m + 0x18);
 		size = d->static_size + d->animated_size + d->static_flags + d->animated_flags + d->movement;
 		if (!size || size > MAXIMUM_ANIMATION_BYTES || read32(m + 0x1C) < size ||
-			!h3_resource_pointer(r, members + JMAD_MEMBER_SIZE * (unsigned long)member + 0x28, &kind, &target) || kind != 4 ||
+			!h3_resource_pointer(r, members + JMAD_MEMBER_SIZE * (uint32_t)member + 0x28, &kind, &target) || kind != 4 ||
 			r->page[0] == NONE || total + size > MAXIMUM_DATA_BYTES)
 		{
 			continue;
@@ -386,20 +386,20 @@ H3_ALIGN static boolean animations_read(struct h3_graph *g, char *why, long why_
 	{
 		for (i = 0; i < g->animation_count; i++)
 		{
-			unsigned long entry = g->animations + JMAD_ANIMATION_SIZE * (unsigned long)i;
+			uint32_t entry = g->animations + JMAD_ANIMATION_SIZE * (uint32_t)i;
 
 			if (g->data[i].got && !strcmp(h3_cache_string(cache, h3_cache_read32(cache, entry)), "combat:rifle:idle"))
 			{
 				struct animation_data const *d = &g->data[i];
-				unsigned long size = d->static_size + d->animated_size + d->static_flags + d->animated_flags + d->movement, k, hash = 2166136261UL;
-				unsigned long poses_hash = 2166136261UL;
+				uint32_t size = d->static_size + d->animated_size + d->static_flags + d->animated_flags + d->movement, k, hash = 2166136261UL;
+				uint32_t poses_hash = 2166136261UL;
 				short frames = h3_cache_read16(cache, entry + 0x10), nodes = (short)((unsigned char const *)h3_cache_at(cache, entry + 0xC, 4))[3];
 				struct h2_animation_pose *poses = calloc((size_t)frames * (size_t)nodes, sizeof(*poses));
 				unsigned char *sets = calloc((size_t)nodes + 1, 1);
 
 				for (k = 0; k < size; k++)
 					hash = (hash ^ g->bytes[d->offset + k]) * 16777619UL;
-				for (k = 0; poses && k < (unsigned long)frames * (unsigned long)nodes; k++)
+				for (k = 0; poses && k < (uint32_t)frames * (uint32_t)nodes; k++)
 				{
 					poses[k].rotation[3] = 1.0f;
 					poses[k].scale = 1.0f;
@@ -409,12 +409,12 @@ H3_ALIGN static boolean animations_read(struct h3_graph *g, char *why, long why_
 				{
 					unsigned char const *b = (unsigned char const *)poses;
 
-					for (k = 0; k < (unsigned long)frames * (unsigned long)nodes * sizeof(*poses); k++)
+					for (k = 0; k < (uint32_t)frames * (uint32_t)nodes * sizeof(*poses); k++)
 						poses_hash = (poses_hash ^ b[k]) * 16777619UL;
 				}
 				else
 					poses_hash = 0;
-				platform_log("h3 animation: idle check: combat:rifle:idle %d frames %d nodes, %lu bytes (static %lu animated %lu flags %lu+%lu movement %lu) hash %08lx, decoded poses hash %08lx",
+				platform_log("h3 animation: idle check: combat:rifle:idle %d frames %d nodes, %u bytes (static %u animated %u flags %u+%u movement %u) hash %08x, decoded poses hash %08x",
 					(int)frames, (int)nodes, size, d->static_size, d->animated_size, d->static_flags, d->animated_flags, d->movement, hash, poses_hash);
 				free(poses);
 				free(sets);
@@ -481,15 +481,15 @@ H3_ALIGN static boolean names_alike(char const *a, char const *b)
 
 H3_ALIGN static void skeletons_log(struct h3_graph *g, char const (*node_names)[32], short const *node_parents, short node_count)
 {
-	long count = 0, i;
-	unsigned long nodes = 0;
+	int32_t count = 0, i;
+	uint32_t nodes = 0;
 	short to_model[128];
 
 	if (!getenv("HALO_H2_DEBUG") || !h3_cache_block(g->cache, g->address + 0x14, 0x20, &count, &nodes) || count > 128)
 		return;
 	for (i = 0; i < count; i++)
 	{
-		char const *name = h3_cache_string(g->cache, h3_cache_read32(g->cache, nodes + 0x20 * (unsigned long)i));
+		char const *name = h3_cache_string(g->cache, h3_cache_read32(g->cache, nodes + 0x20 * (uint32_t)i));
 		short n;
 
 		to_model[i] = NONE;
@@ -501,23 +501,23 @@ H3_ALIGN static void skeletons_log(struct h3_graph *g, char const (*node_names)[
 	}
 	for (i = 0; i < count; i++)
 	{
-		char const *name = h3_cache_string(g->cache, h3_cache_read32(g->cache, nodes + 0x20 * (unsigned long)i));
-		short parent = h3_cache_read16(g->cache, nodes + 0x20 * (unsigned long)i + 8);
-		char const *parent_name = parent >= 0 && parent < count ? h3_cache_string(g->cache, h3_cache_read32(g->cache, nodes + 0x20 * (unsigned long)parent)) : "-";
+		char const *name = h3_cache_string(g->cache, h3_cache_read32(g->cache, nodes + 0x20 * (uint32_t)i));
+		short parent = h3_cache_read16(g->cache, nodes + 0x20 * (uint32_t)i + 8);
+		char const *parent_name = parent >= 0 && parent < count ? h3_cache_string(g->cache, h3_cache_read32(g->cache, nodes + 0x20 * (uint32_t)parent)) : "-";
 		short m = to_model[i], mp = m != NONE ? node_parents[m] : NONE;
 		boolean agree = m == NONE || (parent < 0 ? mp == NONE : (mp != NONE && to_model[parent] == mp));
 
-		platform_log("h3 animation: node %2ld %-14s parent %-10s -> model %2d %-14s parent %-14s%s", i, name, parent_name, (int)m,
+		platform_log("h3 animation: node %2d %-14s parent %-10s -> model %2d %-14s parent %-14s%s", i, name, parent_name, (int)m,
 			m != NONE ? node_names[m] : "-", mp != NONE ? node_names[mp] : "-", agree ? "" : "  DIFFERS");
 	}
 	for (i = 0; i < node_count; i++)
 	{
-		long k;
+		int32_t k;
 
 		for (k = 0; k < count && to_model[k] != i; k++)
 			;
 		if (k == count)
-			platform_log("h3 animation: model node %2ld %-14s (parent %s): none in the graph", i, node_names[i],
+			platform_log("h3 animation: model node %2d %-14s (parent %s): none in the graph", i, node_names[i],
 				node_parents[i] != NONE ? node_names[node_parents[i]] : "-");
 	}
 }
@@ -547,7 +547,7 @@ H3_ALIGN struct h2_graph *h3_animation_graph_make(
 	short const *node_parents,
 	short node_count,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	return h3_animation_graph_make_from(NULL, biped_name, node_names, node_defaults, node_parents, node_count, why, why_size);
 }
@@ -560,7 +560,7 @@ H3_ALIGN struct h2_graph *h3_animation_graph_make_from(
 	short const *node_parents,
 	short node_count,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	char const *graph_name = biped_name ? graph_of(biped_name) : NULL;
 	struct h3_graph *g;
@@ -639,8 +639,8 @@ H3_ALIGN struct h2_graph *h3_animation_graph_make_from(
 		struct h2_graph_report report;
 
 		h2_graph_report(graph, &report);
-		platform_log("h3 animation: %s: %s's graph from %s: %ld of %ld animations' data (%lu KB) read in %.1f ms; %ld animations made of %ld, "
-			"%d seats, %ld classes, %ld slots missing, %ld KB, made in %.1f ms",
+		platform_log("h3 animation: %s: %s's graph from %s: %d of %d animations' data (%u KB) read in %.1f ms; %d animations made of %d, "
+			"%d seats, %d classes, %d slots missing, %d KB, made in %.1f ms",
 			biped_name, graph_name, h3_cache_name(g->cache), g->got, g->animation_count, g->bytes_size / 1024,
 			(double)(read_done - started) / 1000.0, report.animations, report.h2_animations, (int)report.seats, report.classes, report.missing,
 			report.bytes / 1024, (double)(vita_host_time_us() - read_done) / 1000.0);
@@ -653,10 +653,10 @@ H3_ALIGN struct h2_graph *h3_animation_graph_make_from(
 
 H3_ALIGN struct h3_animation_source *h3_animation_source_open(
 	struct h3_cache *cache,
-	long jmad_tag,
+	int32_t jmad_tag,
 	struct h2_graph_source *source,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h3_graph *g;
 	struct h3_cache_tag t;
@@ -698,15 +698,15 @@ H3_ALIGN struct h3_animation_source *h3_animation_source_open(
 /* as h3_animation_source_open, with the graphs it inherits: an animation the graph names in one of them is read there */
 H3_ALIGN struct h3_animation_source *h3_animation_source_open_inheriting(
 	struct h3_cache *cache,
-	long jmad_tag,
+	int32_t jmad_tag,
 	struct h2_graph_source *source,
 	char *why,
-	long why_size)
+	int32_t why_size)
 {
 	struct h3_graph *g = (struct h3_graph *)h3_animation_source_open(cache, jmad_tag, source, why, why_size);
 	char const *setting = getenv("HALO_H3_GRAPH_INHERIT");
-	long count = 0, i;
-	unsigned long list;
+	int32_t count = 0, i;
+	uint32_t list;
 
 	if (!g || (setting && !atoi(setting)) ||
 		!h3_cache_block(cache, g->address + JMAD_INHERITANCE, JMAD_INHERITANCE_SIZE, &count, &list))
@@ -718,7 +718,7 @@ H3_ALIGN struct h3_animation_source *h3_animation_source_open_inheriting(
 		struct h2_graph_source unused;
 		char ignored[160];
 		struct h3_graph *parent = (struct h3_graph *)h3_animation_source_open(cache,
-			h3_cache_reference(cache, list + JMAD_INHERITANCE_SIZE * (unsigned long)i), &unused, ignored, sizeof(ignored));
+			h3_cache_reference(cache, list + JMAD_INHERITANCE_SIZE * (uint32_t)i), &unused, ignored, sizeof(ignored));
 
 		if (parent)
 			g->inherited[g->inherited_count++] = parent;
@@ -728,11 +728,11 @@ H3_ALIGN struct h3_animation_source *h3_animation_source_open_inheriting(
 	return (struct h3_animation_source *)g;
 }
 
-H3_ALIGN static long graph_animation_count(struct h3_cache *cache, long tag)
+H3_ALIGN static int32_t graph_animation_count(struct h3_cache *cache, int32_t tag)
 {
 	struct h3_cache_tag t;
-	long count;
-	unsigned long animations;
+	int32_t count;
+	uint32_t animations;
 
 	if (tag == NONE || !h3_cache_tag_get(cache, tag, &t) || t.group_tag != 'jmad' || !t.address ||
 		!h3_cache_block(cache, t.address + JMAD_ANIMATIONS, JMAD_ANIMATION_SIZE, &count, &animations))
@@ -742,13 +742,13 @@ H3_ALIGN static long graph_animation_count(struct h3_cache *cache, long tag)
 	return count;
 }
 
-H3_ALIGN long h3_animation_graph_with_animations(
+H3_ALIGN int32_t h3_animation_graph_with_animations(
 	struct h3_cache *cache,
-	long jmad_tag)
+	int32_t jmad_tag)
 {
 	struct h3_cache_tag t;
-	long count = 0, i, best = jmad_tag, best_count = 0;
-	unsigned long inherited;
+	int32_t count = 0, i, best = jmad_tag, best_count = 0;
+	uint32_t inherited;
 
 	if (!cache || jmad_tag == NONE || graph_animation_count(cache, jmad_tag) > 0 ||
 		(getenv("HALO_H3_GRAPH_INHERIT") && !atoi(getenv("HALO_H3_GRAPH_INHERIT"))) ||
@@ -759,8 +759,8 @@ H3_ALIGN long h3_animation_graph_with_animations(
 	}
 	for (i = 0; i < count && i < 16; i++)
 	{
-		long tag = h3_cache_reference(cache, inherited + JMAD_INHERITANCE_SIZE * (unsigned long)i);
-		long n = graph_animation_count(cache, tag);
+		int32_t tag = h3_cache_reference(cache, inherited + JMAD_INHERITANCE_SIZE * (uint32_t)i);
+		int32_t n = graph_animation_count(cache, tag);
 
 		if (n > best_count && n <= MAXIMUM_ANIMATIONS)
 		{
@@ -769,7 +769,7 @@ H3_ALIGN long h3_animation_graph_with_animations(
 		}
 	}
 	if (best != jmad_tag)
-		platform_log("h3 animation: %s has no animations of its own: %s's (%ld) played", h3_cache_tag_name(cache, jmad_tag),
+		platform_log("h3 animation: %s has no animations of its own: %s's (%d) played", h3_cache_tag_name(cache, jmad_tag),
 			h3_cache_tag_name(cache, best), best_count);
 	return best;
 }

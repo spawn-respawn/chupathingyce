@@ -510,7 +510,7 @@ static int resolve_within(const char *host, const char *port, struct addrinfo **
 
 			clock_gettime(CLOCK_REALTIME, &until);
 			until.tv_sec += (time_t)(left / 1000);
-			until.tv_nsec += (long)(left % 1000) * 1000000L;
+			until.tv_nsec += (int32_t)(left % 1000) * 1000000L;
 			if (until.tv_nsec >= 1000000000L)
 			{
 				until.tv_sec++;
@@ -864,10 +864,10 @@ static int request_as(const char *url, const char *body_data, size_t body_length
 				{
 					if (!strncasecmp(line + 2, "Retry-After:", 12))
 					{
-						long seconds = strtol(line + 14, NULL, 10);
+						int32_t seconds = strtol(line + 14, NULL, 10);
 
 						if (seconds > 0 && error && error_size > 0)
-							snprintf(error, (size_t)error_size, "HTTP %d, Retry-After: %ld", status, seconds);
+							snprintf(error, (size_t)error_size, "HTTP %d, Retry-After: %d", status, seconds);
 						break;
 					}
 				}

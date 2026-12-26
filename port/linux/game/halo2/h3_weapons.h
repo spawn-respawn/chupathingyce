@@ -14,6 +14,6 @@ of h2_level.c): what other code asks of them.
 (h2_level.c's h2w_first, as h2_weapons_for: i * H2W_TAGS_PER_WEAPON), NONE
 if none is made. Good after the level's weapons are gathered
 (h3_weapons_gather, with HALO_H3_WEAPONS=1), while that level is made */
-long h3_weapons_for(char const *h3_name);
+int32_t h3_weapons_for(char const *h3_name);
 
 #endif

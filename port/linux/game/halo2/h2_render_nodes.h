@@ -22,17 +22,17 @@ struct object_datum;
 Halo CE level - and h2_render_nodes_begin leaves the compute empty (objects.c
 skips the call then) */
 extern short h2_render_nodes_definition_count;
-unsigned long long h2_render_nodes_begin(long object_index, struct object_datum const *object,
+unsigned long long h2_render_nodes_begin(int32_t object_index, struct object_datum const *object,
 	struct h2_render_nodes_compute *compute);
 /* ... and after them (the cinematics' poses included, before any
 postprocess): what the render needs kept (the deferred subtrees' parents) */
-void h2_render_nodes_end(long object_index, struct h2_render_nodes_compute const *compute,
+void h2_render_nodes_end(int32_t object_index, struct h2_render_nodes_compute const *compute,
 	struct real_matrix4x3 const *matrices);
 
 /* (h2_cinematics.c) about to pose the computed object's matrices (a cutscene,
 a speaking face, an emotion): its deferred ones made now, as the tree would
 have, and this compute not deferred */
-void h2_render_nodes_make_whole(long object_index, struct h2_render_nodes_compute *compute,
+void h2_render_nodes_make_whole(int32_t object_index, struct h2_render_nodes_compute *compute,
 	struct real_matrix4x3 *matrices);
 
 /* (render_interpolation.c) a capture: the object's deferred nodes now (0:
@@ -41,7 +41,7 @@ orientations[] (the deferred count) and parents[] (RENDER_NODES_PARENTS_MAXIMUM)
 the definition's handle in *handle, *check when the tick made them all
 (the check: the render compares) */
 #define RENDER_NODES_PARENTS_MAXIMUM 8
-unsigned long long h2_render_nodes_capture(long object_index, short *handle, unsigned char *check,
+unsigned long long h2_render_nodes_capture(int32_t object_index, short *handle, unsigned char *check,
 	struct real_orientation *orientations, short orientation_room, struct real_matrix4x3 *parents, short *orientation_count);
 /* the render: the deferred nodes' matrices made in matrices[] (the object's
 node count) from its parents' and the copied orientations (check: compared
@@ -51,11 +51,11 @@ void h2_render_nodes_fill(short handle, struct real_matrix4x3 *matrices, short n
 
 /* the render, an object drawn from the live matrices (no snapshot): the
 matrices to draw, the deferred made in a copy (NULL: the live ones are whole) */
-struct real_matrix4x3 *h2_render_nodes_live(long object_index, struct real_matrix4x3 const *live, short node_count);
+struct real_matrix4x3 *h2_render_nodes_live(int32_t object_index, struct real_matrix4x3 const *live, short node_count);
 
 /* (the tick) an object's live matrices made whole now (a reader of all its
 nodes: a body going limp, a ragdoll made) */
-void h2_render_nodes_complete(long object_index);
+void h2_render_nodes_complete(int32_t object_index);
 
 /* the switch: 0 off, 1 on, 2 check (all computed, the render's fill compared), 3 on + poisoned (a test) */
 int h2_render_nodes_mode(void);

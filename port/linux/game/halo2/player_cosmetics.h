@@ -30,21 +30,21 @@ enum
 
 /* a colour (0 - PLAYER_COSMETICS_COLORS-1): its 0xRRGGBB, its name
 (English, for T()), the nearest of the game's eighteen */
-unsigned long player_cosmetics_color_rgb(short color);
+uint32_t player_cosmetics_color_rgb(short color);
 char const *player_cosmetics_color_name(short color);
 short player_cosmetics_nearest_classic(short color);
 
 /* a visor (0 - PLAYER_COSMETICS_VISORS-1): its 0xRRGGBB and name */
-unsigned long player_cosmetics_visor_rgb(short visor);
+uint32_t player_cosmetics_visor_rgb(short visor);
 char const *player_cosmetics_visor_name(short visor);
 
 /* a profile's armour colour (NONE: random; the extension's when it has one,
 else the stock primary_color_index) and visor (0 stock) */
-short player_cosmetics_profile_color(long profile_index, short primary_color_index);
-short player_cosmetics_profile_visor(long profile_index);
+short player_cosmetics_profile_color(int32_t profile_index, short primary_color_index);
+short player_cosmetics_profile_visor(int32_t profile_index);
 /* saved (the profile's file rewritten with them: the colour's nearest
 classic is the profile's primary_color_index, set by the caller) */
-boolean player_cosmetics_profile_save(long profile_index, short color, short visor);
+boolean player_cosmetics_profile_save(int32_t profile_index, short color, short visor);
 
 /* network_player.icon_index for a player: the flame's claim and the
 cosmetics (a colour 18+, a visor 1+), the stock values when there is
@@ -60,16 +60,16 @@ short player_cosmetics_icon_clean(short icon_index);
 /* (game_engine.c) a player's extended armour colour (NONE: the record's
 stock one): this machine's players' from their profiles, the others' from
 what their machines sent */
-short player_cosmetics_player_color(long player_index);
+short player_cosmetics_player_color(int32_t player_index);
 
 /* (render_objects.c) the visor tint the object is drawn with, set around
 its model's draw (rasterizer_xbox_models.c reads it) */
-void player_cosmetics_render_object_begin(long object_index);
+void player_cosmetics_render_object_begin(int32_t object_index);
 void player_cosmetics_render_object_end(void);
 /* (rasterizer_xbox_models.c) the stock cyborg's visor shader drawn now:
 its tint, else FALSE */
-boolean player_cosmetics_visor_tint(void const *shader_model, long reflection_cube_map_index,
-	long base_map_index, long multipurpose_map_index, real_rgb_color *tint);
+boolean player_cosmetics_visor_tint(void const *shader_model, int32_t reflection_cube_map_index,
+	int32_t base_map_index, int32_t multipurpose_map_index, real_rgb_color *tint);
 
 /* (menu_functions.c) the Customization preview's visor, NONE for the
 profile's */

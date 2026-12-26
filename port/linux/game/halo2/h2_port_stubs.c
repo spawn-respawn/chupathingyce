@@ -8,8 +8,8 @@
 #include <stdio.h>
 #include "h2_cache.h"
 
-unsigned long halo_map_generation = 1;
-volatile unsigned long halo_settings_generation = 1;
+uint32_t halo_map_generation = 1;
+volatile uint32_t halo_settings_generation = 1;
 
 /* (render_epoch.h) this engine's one game thread */
 int halo_thread_index(void)
@@ -36,8 +36,8 @@ struct h2_timespec
 	long long seconds;
 	long long nanoseconds;
 #else
-	long seconds;
-	long nanoseconds;
+	int32_t seconds;
+	int32_t nanoseconds;
 #endif
 };
 int clock_gettime(int clock, struct h2_timespec *now);
@@ -65,19 +65,19 @@ unsigned long long vita_host_time_us(void)
 /* ---------- (Ark's engine) held back from this first step: no answer */
 
 /* (Ark's Forge canvas, forge_canvas.inc: no mode layout here) */
-boolean forge_canvas_item_removed(long equipment_index)
+boolean forge_canvas_item_removed(int32_t equipment_index)
 {
 	(void)equipment_index;
 	return FALSE;
 }
 
-boolean forge_canvas_item_due(long equipment_index)
+boolean forge_canvas_item_due(int32_t equipment_index)
 {
 	(void)equipment_index;
 	return FALSE;
 }
 
-void forge_canvas_item_made(long equipment_index, long object_index)
+void forge_canvas_item_made(int32_t equipment_index, int32_t object_index)
 {
 	(void)equipment_index;
 	(void)object_index;
@@ -87,8 +87,8 @@ void forge_canvas_item_made(long equipment_index, long object_index)
 one in use - menus_campaign_profile_ensure takes one -, its blam.sav's
 folder, a separator last), where Halo 2's campaign progress is kept
 (h2_progress.c: campaign_h2.txt); FALSE with no profile in use */
-long player_ui_get_active_player_profile_index(short local_player_index);
-boolean player_profile_get_enclosing_directory_path(long profile, char *full_path);
+int32_t player_ui_get_active_player_profile_index(short local_player_index);
+boolean player_profile_get_enclosing_directory_path(int32_t profile, char *full_path);
 
 boolean game_state_port_profile_directory(char *path)
 {
@@ -97,7 +97,7 @@ boolean game_state_port_profile_directory(char *path)
 	saved game's discard and its checkpoints found none: the profile the
 	run last had stands until another is active) */
 	static char last[256];
-	long profile_index = player_ui_get_active_player_profile_index(0);
+	int32_t profile_index = player_ui_get_active_player_profile_index(0);
 	size_t length;
 
 	path[0] = 0;
@@ -151,8 +151,8 @@ static boolean h2_save_directory(char *path)
 
 static boolean h2_save_campaign_level(void)
 {
-	extern long global_scenario_index;
-	long h2_campaign_level_index(char const *map_name);
+	extern int32_t global_scenario_index;
+	int32_t h2_campaign_level_index(char const *map_name);
 	boolean h2_rules_level(void);
 
 	return halo2_mode_active() && global_scenario_index != NONE && h2_rules_level() &&
@@ -168,14 +168,14 @@ int halo2_checkpoint_to_profile(int begin)
 {
 	extern short player_spawn_count;
 	static int previous;
-	static unsigned long started;
-	unsigned long system_milliseconds(void);
+	static uint32_t started;
+	uint32_t system_milliseconds(void);
 	char directory[256];
 
 	if (!begin)
 	{
 		h2_save_chosen = previous;
-		platform_log("h2 save: checkpoint at tick %ld written to the profile's savegame_h2.bin (%lu ms)", (long)game_time_get(),
+		platform_log("h2 save: checkpoint at tick %d written to the profile's savegame_h2.bin (%u ms)", (int32_t)game_time_get(),
 			system_milliseconds() - started);
 		return FALSE;
 	}
@@ -202,7 +202,7 @@ void game_state_port_discard_h2_save(void)
 		platform_log("h2 save: the profile's savegame_h2.bin let go");
 	else if (getenv("HALO_H2_SAVE_LOG"))
 	{
-		void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+		void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 		char host[1200];
 
 		platform_translate_path(path, host, sizeof(host));
@@ -244,7 +244,7 @@ the armor colors, the emblem - "c0 c1 c2 c3 foreground background flags
 model"), Halo 2's fields in the player's one store of each game's profile
 (title_profile.c) */
 
-boolean player_profile_emblem_get(long player_profile_index, byte *values)
+boolean player_profile_emblem_get(int32_t player_profile_index, byte *values)
 {
 	char text[TITLE_PROFILE_VALUE_LENGTH];
 	unsigned int v[8];
@@ -260,7 +260,7 @@ boolean player_profile_emblem_get(long player_profile_index, byte *values)
 	return TRUE;
 }
 
-boolean player_profile_emblem_set(long player_profile_index, byte const *values)
+boolean player_profile_emblem_set(int32_t player_profile_index, byte const *values)
 {
 	char text[64];
 
@@ -460,26 +460,26 @@ void carnage_report_log(struct carnage_report const *report, char const *why)
 	/* (a line a row, said again only when it changes: the loopback tests
 	compare the host's and the joiners' lines) */
 	static char said[CARNAGE_REPORT_MAXIMUM_ROWS][160];
-	static long said_count = -1;
-	long k;
+	static int32_t said_count = -1;
+	int32_t k;
 
 	if (report->row_count != said_count)
 	{
 		said_count = report->row_count;
-		platform_log("h2 pcr: %s: %ld rows", why, report->row_count);
+		platform_log("h2 pcr: %s: %d rows", why, report->row_count);
 	}
 	for (k = 0; k < report->row_count && k < CARNAGE_REPORT_MAXIMUM_ROWS; k++)
 	{
 		struct carnage_report_row const *row = &report->rows[k];
 		char line[160];
 
-		snprintf(line, sizeof(line), "%s: score %s (%ld) kills %ld deaths %ld assists %ld best spree %u medals %ld%s",
+		snprintf(line, sizeof(line), "%s: score %s (%d) kills %d deaths %d assists %d best spree %u medals %d%s",
 			row->name, row->score, row->score_value, row->kills, row->deaths, row->assists, (unsigned)row->h2.best_spree,
 			row->h2_medal_total, row->h2_known ? "" : " (no medal record)");
 		if (strcmp(line, said[k]))
 		{
 			snprintf(said[k], sizeof(said[k]), "%s", line);
-			platform_log("h2 pcr: row %ld: %s", k, line);
+			platform_log("h2 pcr: row %d: %s", k, line);
 		}
 	}
 }
@@ -523,15 +523,15 @@ void player_ui_end_editing_profile(void);
 #include "saved games/player_profile.h"
 
 void player_profiles_enumerate_available_to_local_player_index(short local_player_index, word *number_of_profiles,
-	long *player_profile_indices, boolean include_default_profiles);
+	int32_t *player_profile_indices, boolean include_default_profiles);
 void saved_game_file_get_useable_untitled_profile_name(wchar_t *display_name);
-long player_profile_new(short local_player_index, wchar_t *name);
-void player_ui_set_active_player_profile(short local_player_index, long profile_index, struct player_profile *profile);
+int32_t player_profile_new(short local_player_index, wchar_t *name);
+void player_ui_set_active_player_profile(short local_player_index, int32_t profile_index, struct player_profile *profile);
 
 /* whether a profile here has that name already */
 static boolean profile_name_taken(wchar_t const *name)
 {
-	long indices[32];
+	int32_t indices[32];
 	word count = NUMBEROF(indices), k;
 
 	player_profiles_enumerate_available_to_local_player_index(0, &count, indices, FALSE);
@@ -583,7 +583,7 @@ void saved_game_file_remember_player1_last_used_profile_directory(char const *di
 one: Halo kept the old, which was gone, and the next start took the first profile instead) */
 void halo2_mode_profile_remember(void)
 {
-	long index = player_ui_get_active_player_profile_index(0);
+	int32_t index = player_ui_get_active_player_profile_index(0);
 	char path[300];
 
 	if (index == NONE || !player_profile_get_enclosing_directory_path(index, path) || !path[0])
@@ -593,10 +593,10 @@ void halo2_mode_profile_remember(void)
 }
 
 /* a new profile made with that name and made player 1's (NONE: none could be made) */
-long halo2_mode_profile_new(void)
+int32_t halo2_mode_profile_new(void)
 {
 	wchar_t name[128];
-	long index;
+	int32_t index;
 	struct player_profile profile;
 
 	halo2_mode_untitled_profile_name(name);
@@ -624,7 +624,7 @@ boolean menus_campaign_profile_ensure(void)
 }
 
 /* (Ark's bots.c: no multiplayer bots on this engine yet) */
-int bots_machine_is_bot(long machine_index)
+int bots_machine_is_bot(int32_t machine_index)
 {
 	(void)machine_index;
 	return 0;
@@ -661,9 +661,9 @@ char const *custom_edition_maps_level_title(char const *level_name)
 
 
 /* (h2_port.h) */
-void *h2_window_calloc(unsigned long count, unsigned long size)
+void *h2_window_calloc(uint32_t count, uint32_t size)
 {
-	unsigned long bytes = count * size;
+	uint32_t bytes = count * size;
 	void *data;
 
 	if (size && bytes / size != count)

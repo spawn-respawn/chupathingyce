@@ -31,21 +31,21 @@ enum
 /* ---------- private code */
 
 /* the file's first bytes (up to HEADER_BYTES), how many */
-LOADER_ALIGN static long header_read(char const *path, unsigned char *header)
+LOADER_ALIGN static int32_t header_read(char const *path, unsigned char *header)
 {
 	FILE *file = fopen(path, "rb");
-	long n;
+	int32_t n;
 
 	if (!file)
 		return 0;
-	n = (long)fread(header, 1, HEADER_BYTES, file);
+	n = (int32_t)fread(header, 1, HEADER_BYTES, file);
 	fclose(file);
 	return n;
 }
 
 /* the file's format: the header's kind, content_map_kind_of's (a Chimera
 compressed Halo 1 map is none of these loaders') */
-LOADER_ALIGN static short format_of_header(unsigned char const *h, long n)
+LOADER_ALIGN static short format_of_header(unsigned char const *h, int32_t n)
 {
 	struct content_map_info info;
 
@@ -69,9 +69,9 @@ LOADER_ALIGN static short format_of_header(unsigned char const *h, long n)
 }
 
 /* a string field of the header, its own copy */
-static void header_string(unsigned char const *h, long n, long offset, long size, char *out, long out_size)
+static void header_string(unsigned char const *h, int32_t n, int32_t offset, int32_t size, char *out, int32_t out_size)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < size && i < out_size - 1 && offset + i < n && h[offset + i]; i++)
 		out[i] = (char)h[offset + i];
@@ -79,10 +79,10 @@ static void header_string(unsigned char const *h, long n, long offset, long size
 }
 
 LOADER_ALIGN static boolean describe_as(char const *path, struct map_loader_entry *entry, short format,
-	long name_offset, long scenario_offset)
+	int32_t name_offset, int32_t scenario_offset)
 {
 	static unsigned char header[HEADER_BYTES];
-	long n = header_read(path, header);
+	int32_t n = header_read(path, header);
 
 	if (format_of_header(header, n) != format)
 		return FALSE;
@@ -100,8 +100,8 @@ LOADER_ALIGN static boolean halo1_describe(char const *path, struct map_loader_e
 	return describe_as(path, entry, _map_format_halo1, 0x20, -1);
 }
 
-LOADER_ALIGN static boolean halo1_resolve(char const *maps_directory, char const *name, char *path, long path_size,
-	char *why, long why_size)
+LOADER_ALIGN static boolean halo1_resolve(char const *maps_directory, char const *name, char *path, int32_t path_size,
+	char *why, int32_t why_size)
 {
 	(void)why;
 	(void)why_size;
@@ -120,8 +120,8 @@ LOADER_ALIGN static boolean halo2_mcc_describe(char const *path, struct map_load
 	return describe_as(path, entry, _map_format_halo2_mcc, 0xB0, 0xD0);
 }
 
-LOADER_ALIGN static boolean halo2_resolve(char const *maps_directory, char const *name, char *path, long path_size,
-	char *why, long why_size)
+LOADER_ALIGN static boolean halo2_resolve(char const *maps_directory, char const *name, char *path, int32_t path_size,
+	char *why, int32_t why_size)
 {
 	struct h2_level_build_result result;
 
@@ -166,8 +166,8 @@ LOADER_ALIGN static boolean halo3_xbox360_describe(char const *path, struct map_
 	return describe_as(path, entry, _map_format_halo3_xbox360, 0x18C, 0x1B0);
 }
 
-LOADER_ALIGN static boolean halo3_resolve(char const *maps_directory, char const *name, char *path, long path_size,
-	char *why, long why_size)
+LOADER_ALIGN static boolean halo3_resolve(char const *maps_directory, char const *name, char *path, int32_t path_size,
+	char *why, int32_t why_size)
 {
 	if (h3_level_direct_enabled())
 		return h3_level_direct_prepare(maps_directory, name, path, path_size, why, why_size);
@@ -199,9 +199,9 @@ LOADER_ALIGN short map_format_of_file(char const *path)
 
 LOADER_ALIGN struct map_loader const *map_loader_get(short format)
 {
-	long i;
+	int32_t i;
 
-	for (i = 0; i < (long)(sizeof(loaders) / sizeof(loaders[0])); i++)
+	for (i = 0; i < (int32_t)(sizeof(loaders) / sizeof(loaders[0])); i++)
 	{
 		if (loaders[i].format == format)
 			return &loaders[i];
@@ -221,13 +221,13 @@ LOADER_ALIGN struct map_loader const *map_loader_for_file(char const *path, stru
 
 #ifdef _WIN32
 /* (the windows build: FindFirstFileA, as there is no dirent.h) */
-LOADER_ALIGN long map_loaders_list(char const *directory,
+LOADER_ALIGN int32_t map_loaders_list(char const *directory,
 	void (*found)(struct map_loader_entry const *entry, char const *path, void *context), void *context)
 {
 	char pattern[1024];
 	WIN32_FIND_DATAA data;
 	HANDLE find;
-	long count = 0;
+	int32_t count = 0;
 
 	if (snprintf(pattern, sizeof(pattern), "%s*.map", directory) >= (int)sizeof(pattern))
 		return 0;
@@ -258,12 +258,12 @@ LOADER_ALIGN long map_loaders_list(char const *directory,
 	return count;
 }
 #else
-LOADER_ALIGN long map_loaders_list(char const *directory,
+LOADER_ALIGN int32_t map_loaders_list(char const *directory,
 	void (*found)(struct map_loader_entry const *entry, char const *path, void *context), void *context)
 {
 	DIR *dir = opendir(directory);
 	struct dirent *e;
-	long count = 0;
+	int32_t count = 0;
 
 	if (!dir)
 		return 0;
@@ -294,8 +294,8 @@ LOADER_ALIGN long map_loaders_list(char const *directory,
 }
 #endif
 
-LOADER_ALIGN boolean map_loaders_resolve(char const *maps_directory, char const *name, char *path, long path_size,
-	char *why, long why_size)
+LOADER_ALIGN boolean map_loaders_resolve(char const *maps_directory, char const *name, char *path, int32_t path_size,
+	char *why, int32_t why_size)
 {
 	char file[1024];
 	struct map_loader const *loader;

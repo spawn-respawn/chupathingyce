@@ -8,6 +8,7 @@ the game is built with -malign-double, which changes the layout of its
 
 #ifndef __HALO_LINUX_SYS_STAT_H
 #define __HALO_LINUX_SYS_STAT_H
+#include <stdint.h>
 
 #include <sys/types.h>
 #include <time.h>
@@ -26,7 +27,7 @@ struct _stat
 	short st_uid;
 	short st_gid;
 	unsigned int st_rdev;
-	long st_size;
+	int32_t st_size;
 	time_t st_atime;
 	time_t st_mtime;
 	time_t st_ctime;

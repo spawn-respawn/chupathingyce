@@ -12,5 +12,5 @@ struct user_fpsimd_struct {
 };
 
 #define ELF_NREG 34
-typedef unsigned long elf_greg_t, elf_gregset_t[ELF_NREG];
+typedef uint32_t elf_greg_t, elf_gregset_t[ELF_NREG];
 typedef struct user_fpsimd_struct elf_fpregset_t;

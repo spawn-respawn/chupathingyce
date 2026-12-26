@@ -29,31 +29,31 @@ enum
 
 /* the settings, read each time they are asked for: mpbots.count (a split
 screen game's), mpbots.skill, mpbots.teams */
-long mpbots_wanted_count(void);
+int32_t mpbots_wanted_count(void);
 short mpbots_skill(void);
 short mpbots_teams(void);
 
 /* the virtual machine bot number `bot_index` (0 up) plays on, NONE when it
 is in no game; set by whoever adds it (mpbots_lobby.c) */
-void mpbots_set_machine(long bot_index, long machine_index);
-long mpbots_machine(long bot_index);
+void mpbots_set_machine(int32_t bot_index, int32_t machine_index);
+int32_t mpbots_machine(int32_t bot_index);
 /* the bot of a machine, NONE for none */
-long mpbots_bot_of_machine(long machine_index);
+int32_t mpbots_bot_of_machine(int32_t machine_index);
 /* a machine (or a player of one) is a bot (this machine's answer alone) */
-int mpbots_machine_is_bot(long machine_index);
-int mpbots_player_is_bot(long player_index);
+int mpbots_machine_is_bot(int32_t machine_index);
+int mpbots_player_is_bot(int32_t player_index);
 /* bots are never players of the statistics: whether bots are in this game
 or were since its map loaded (Delta Stats and the game list report leave
 such a game out: game_events.c, game_engine.c) */
 int mpbots_game_has_bots(void);
 /* the network player for bot number `bot_index`: its name, its machine
 (mpbots_machine), controller 0, no team or colour yet */
-void mpbots_network_player(long bot_index, struct network_player *player);
+void mpbots_network_player(int32_t bot_index, struct network_player *player);
 
 /* damage one player's unit deals another's (damage.c): a bot's to an enemy
 player and a player's to an enemy bot scaled by the bots' skill (Halo CE's
 enemy damage and vitality) */
-void mpbots_damage_dealt(long owner_player_index, long victim_player_index, float *damage);
+void mpbots_damage_dealt(int32_t owner_player_index, int32_t victim_player_index, float *damage);
 
 /* the game tick (players_update_before_game): every bot's controls this
 tick, into the actions of the players by their index */
@@ -74,6 +74,6 @@ char const *mpbots_lobby_refusal(void);
 /* the players of the game this machine hosts who are bots (0: none, or no
 game hosted): a dedicated server's game list and director count people
 without them (browser.c, dedicated.c) */
-long mpbots_lobby_bot_players(void);
+int32_t mpbots_lobby_bot_players(void);
 
 #endif

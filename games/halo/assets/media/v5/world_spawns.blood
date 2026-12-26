@@ -1,0 +1,114 @@
+namespace chupa.halo_banks
+
+// Scenario player starting locations, filtered to one structure BSP section.
+// Records are the portable 28-byte little-endian layout consumed by the world
+// loaders: position xyz, facing yaw, team, bsp index and four mode shorts.
+
+fn spawn_pass(tags: [u8], section_index: u32, mut out: [u8], write: bool) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 || !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count == 0 || tag_count > 65535 ||
+        tag_count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    let base = first - 36
+    let found = false
+    let count: u32 = 0
+    let players: u64 = 0
+    let tag: u32 = 0
+    while tag < tag_count {
+        let entry = 36 + tag.to_u64() * 32
+        if class_at(tags, entry, 114, 110, 99, 115) {
+            if found { fail CatalogError.Malformed { at: entry } }
+            found = true
+            let scenario = bsp_resolve(tags, 0, tags.len(), base, word(tags, entry + 20)?, 1456)?
+            let refs_count = word(tags, scenario + 1444)?
+            if refs_count == 0 || refs_count > 16 || section_index >= refs_count {
+                fail CatalogError.Malformed { at: scenario + 1444 }
+            }
+            let refs = bsp_resolve(tags, 0, tags.len(), base, word(tags, scenario + 1448)?,
+                refs_count.to_u64() * 32)?
+            let ref = refs + section_index.to_u64() * 32
+            let slot = word16(tags, ref + 28)?.to_u32()
+            if slot >= tag_count || !class_at(tags, 36 + slot.to_u64() * 32,
+                112, 115, 98, 115) {
+                fail CatalogError.Malformed { at: ref + 28 }
+            }
+            count = word(tags, scenario + 852)?
+            if count != 0 {
+                if count > 65535 || count.to_u64() > 0x40000000 / 52 {
+                    fail CatalogError.Malformed { at: scenario + 852 }
+                }
+                players = bsp_resolve(tags, 0, tags.len(), base,
+                    word(tags, scenario + 856)?, count.to_u64() * 52)?
+            }
+        }
+        tag += 1
+    }
+    if !found { fail CatalogError.Malformed { at: 0 } }
+    let total = count.to_u64() * 28
+    if write && out.len() < total { fail CatalogError.Malformed { at: 0 } }
+    let written: u32 = 0
+    let i: u32 = 0
+    while i < count {
+        let rec = players + i.to_u64() * 52
+        let bsp = word16(tags, rec + 18)?
+        if (bsp == 65535 || bsp.to_u32() == section_index) && write {
+            let dest = written.to_u64() * 28
+            if !chupa.serialization.write_u64_at(mut out, dest,
+                    (word(tags, rec)?).to_u64() |
+                    (word(tags, rec + 4)?.to_u64() << 32), .Little) ||
+                !chupa.serialization.write_u64_at(mut out, dest + 8,
+                    (word(tags, rec + 8)?.to_u64()) |
+                    (word(tags, rec + 12)?.to_u64() << 32), .Little) ||
+                !chupa.serialization.write_u16_at(mut out, dest + 16,
+                    word16(tags, rec + 16)?, .Little) ||
+                !chupa.serialization.write_u16_at(mut out, dest + 18, bsp, .Little) ||
+                !chupa.serialization.write_u16_at(mut out, dest + 20,
+                    word16(tags, rec + 20)?, .Little) ||
+                !chupa.serialization.write_u16_at(mut out, dest + 22,
+                    word16(tags, rec + 22)?, .Little) ||
+                !chupa.serialization.write_u16_at(mut out, dest + 24,
+                    word16(tags, rec + 24)?, .Little) ||
+                !chupa.serialization.write_u16_at(mut out, dest + 26,
+                    word16(tags, rec + 26)?, .Little) {
+                fail CatalogError.Malformed { at: rec }
+            }
+        }
+        if bsp == 65535 || bsp.to_u32() == section_index {
+            let fx = std.f32.from_bits(word(tags, rec)?)
+            let fy = std.f32.from_bits(word(tags, rec + 4)?)
+            let fz = std.f32.from_bits(word(tags, rec + 8)?)
+            let yaw = std.f32.from_bits(word(tags, rec + 12)?)
+            if !fx.is_finite() || !fy.is_finite() || !fz.is_finite() || !yaw.is_finite() {
+                fail CatalogError.Malformed { at: rec }
+            }
+            written += 1
+        }
+        i += 1
+    }
+    if write && written.to_u64() * 28 != total { fail CatalogError.Malformed { at: 0 } }
+    total
+}
+
+@export("chupa_blood_halo_world_spawns")
+pub fn ffi_world_spawns(tags: [u8], section_index: u32, mut out: [u8]) -> u64 {
+    world_spawns(tags, section_index, mut out)
+}
+
+pub fn world_spawns(tags: [u8], section_index: u32, mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+        let required = try { spawn_pass(tags, section_index, mut empty, false)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
+                return 0xffffffffffffffff }
+        if out.len() < required { return required }
+        if required == 0 { return 0 }
+        let written = try { spawn_pass(tags, section_index, mut out, true)? }
+            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
+                return 0xffffffffffffffff }
+        if written != required { return 0xffffffffffffffff }
+        required
+}

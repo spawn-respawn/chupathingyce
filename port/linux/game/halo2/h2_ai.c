@@ -275,10 +275,10 @@ enum
 	/* (Halo 2's engine globals ai_current_actor and ai_current_squad: their
 	values here, an actor index's type with no actor's index, resolved by
 	the command script whose thread is evaluating - squads_of, actors_of) */
-	RT_AI_CURRENT_ACTOR = (long)0xBFFF0001,
-	RT_AI_CURRENT_SQUAD = (long)0xBFFF0002,
+	RT_AI_CURRENT_ACTOR = (int32_t)0xBFFF0001,
+	RT_AI_CURRENT_SQUAD = (int32_t)0xBFFF0002,
 	/* (object_get_ai: one actor - its absolute index in the low word) */
-	RT_AI_ACTOR = (long)0xBFFD0000,
+	RT_AI_ACTOR = (int32_t)0xBFFD0000,
 
 	/* this engine's teams */
 	CE_TEAM_DEFAULT = 0,
@@ -316,32 +316,32 @@ enum
 
 struct character
 {
-	long tag;
+	int32_t tag;
 	char name[128];
 	short h2_type;
 	short ce_type;
 	short biped;          /* h2_biped.h's (NONE: the stock biped) */
 	boolean flies;        /* (its unit flies: a Drone, a Sentinel - h2_biped.c) */
 	short team;
-	long default_weapon;  /* Halo 2's weapon tag (NONE) */
-	long unit_weapon;     /* (its unit's own weapon list's first: Halo 2's weapon tag, NONE) */
+	int32_t default_weapon;  /* Halo 2's weapon tag (NONE) */
+	int32_t unit_weapon;     /* (its unit's own weapon list's first: Halo 2's weapon tag, NONE) */
 	/* each property block's element (its first: the normal style's)
 	address, after inheritance (0: none) */
-	unsigned long general, vitality, perception, look, movement, engage, charge, evasion, cover, retreat, search, presearch, grenades;
+	uint32_t general, vitality, perception, look, movement, engage, charge, evasion, cover, retreat, search, presearch, grenades;
 	/* the blocks searched by weapon: each character up the chain's */
-	unsigned long weapons[MAXIMUM_INHERITANCE];
-	long weapon_counts[MAXIMUM_INHERITANCE];
-	unsigned long patterns[MAXIMUM_INHERITANCE];
-	long pattern_counts[MAXIMUM_INHERITANCE];
+	uint32_t weapons[MAXIMUM_INHERITANCE];
+	int32_t weapon_counts[MAXIMUM_INHERITANCE];
+	uint32_t patterns[MAXIMUM_INHERITANCE];
+	int32_t pattern_counts[MAXIMUM_INHERITANCE];
 	short chain_length;
-	long chain[MAXIMUM_INHERITANCE];
+	int32_t chain[MAXIMUM_INHERITANCE];
 	float camera_standing, camera_crouching;
 };
 
 struct variant
 {
 	short character;
-	long weapon;          /* Halo 2's weapon tag (NONE) */
+	int32_t weapon;          /* Halo 2's weapon tag (NONE) */
 	short major;          /* the variant of its character's major character (NONE) */
 };
 
@@ -353,13 +353,13 @@ struct squad
 	short team_ce;        /* this engine's team it fights on */
 	short normal_count, insane_count;
 	short character;
-	long weapon;
-	long secondary;       /* (its secondary weapon 0x3E: Halo 2's weapon tag, NONE) */
+	int32_t weapon;
+	int32_t secondary;       /* (its secondary weapon 0x3E: Halo 2's weapon tag, NONE) */
 	short initial_order;
 	short variant;
 	short major_upgrade;  /* Halo 2's (normal, few, many, none, all: as this engine's) */
-	long location_count;
-	unsigned long locations;
+	int32_t location_count;
+	uint32_t locations;
 	/* the orders it may be given (Halo 2's indices), each a letter */
 	short orders[MAXIMUM_ORDERS_PER_SQUAD];
 	short order_count;
@@ -376,7 +376,7 @@ struct group
 struct h2_ai
 {
 	struct h2_cache *cache;
-	unsigned long scenario;
+	uint32_t scenario;
 	struct character characters[MAXIMUM_CHARACTERS];
 	short character_count;
 	short palette_character[MAXIMUM_CHARACTERS];   /* the palette's entries' characters */
@@ -387,10 +387,10 @@ struct h2_ai
 	short squad_count;
 	struct group *groups;
 	short group_count;
-	long order_count;
-	long weapon_palette_count;
-	unsigned long weapon_palette;
-	long variants_dropped;
+	int32_t order_count;
+	int32_t weapon_palette_count;
+	uint32_t weapon_palette;
+	int32_t variants_dropped;
 	/* tags: actors (one a character used), then actor variants */
 	short actor_tag_of[MAXIMUM_CHARACTERS];
 	short actor_tag_count;
@@ -400,9 +400,9 @@ struct h2_ai
 
 /* ---------- bytes */
 
-static unsigned long get32(void const *p)
+static uint32_t get32(void const *p)
 {
-	unsigned long v;
+	uint32_t v;
 
 	memcpy(&v, p, 4);
 	return v;
@@ -424,21 +424,21 @@ static float getf(void const *p)
 	return v;
 }
 
-static unsigned long read32(struct h2_cache *cache, unsigned long address)
+static uint32_t read32(struct h2_cache *cache, uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 4);
 
 	return p ? get32(p) : 0;
 }
 
-static short read16(struct h2_cache *cache, unsigned long address)
+static short read16(struct h2_cache *cache, uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 2);
 
 	return p ? get16(p) : NONE;
 }
 
-static float readf(struct h2_cache *cache, unsigned long address)
+static float readf(struct h2_cache *cache, uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 4);
 
@@ -446,7 +446,7 @@ static float readf(struct h2_cache *cache, unsigned long address)
 }
 
 /* a real read, or a fallback when it is not a sane number */
-static float readf_or(struct h2_cache *cache, unsigned long address, float fallback)
+static float readf_or(struct h2_cache *cache, uint32_t address, float fallback)
 {
 	float value;
 
@@ -460,16 +460,16 @@ static float readf_or(struct h2_cache *cache, unsigned long address, float fallb
 
 /* a character's property block's first element up its parents (0: none);
 chain: the characters (their tags) from the character up */
-H2_ALIGN static unsigned long property_find(struct h2_cache *cache, long const *chain, short chain_length, unsigned long field,
-	unsigned long element_size)
+H2_ALIGN static uint32_t property_find(struct h2_cache *cache, int32_t const *chain, short chain_length, uint32_t field,
+	uint32_t element_size)
 {
 	short i;
 
 	for (i = 0; i < chain_length; i++)
 	{
 		struct h2_cache_tag t;
-		long count;
-		unsigned long elements;
+		int32_t count;
+		uint32_t elements;
 
 		if (h2_cache_tag_get(cache, chain[i], &t) && h2_cache_block(cache, t.address + field, element_size, &count, &elements) &&
 			count > 0)
@@ -481,13 +481,13 @@ H2_ALIGN static unsigned long property_find(struct h2_cache *cache, long const *
 }
 
 /* a style's special movement (0x4C, a block of longs: its first; NONE: empty) */
-H2_ALIGN static long style_special_movement(struct h2_cache *cache, struct h2_cache_tag const *style)
+H2_ALIGN static int32_t style_special_movement(struct h2_cache *cache, struct h2_cache_tag const *style)
 {
-	long count = 0;
-	unsigned long elements = 0;
+	int32_t count = 0;
+	uint32_t elements = 0;
 
 	if (h2_cache_block(cache, style->address + 0x4C, 4, &count, &elements) && count > 0)
-		return (long)h2_cache_read32(cache, elements);
+		return (int32_t)h2_cache_read32(cache, elements);
 	return NONE;
 }
 
@@ -588,13 +588,13 @@ H2_ALIGN short h2_ai_biped_for_unit_name(
 }
 
 /* a character of the palette gathered (its index, NONE) */
-H2_ALIGN static short character_gather(struct h2_ai *ai, long tag)
+H2_ALIGN static short character_gather(struct h2_ai *ai, int32_t tag)
 {
 	struct h2_cache *cache = ai->cache;
 	struct character *c;
-	long chain[MAXIMUM_INHERITANCE];
+	int32_t chain[MAXIMUM_INHERITANCE];
 	short chain_length = 0, i;
-	long unit = NONE;
+	int32_t unit = NONE;
 
 	if (tag == NONE)
 		return NONE;
@@ -611,7 +611,7 @@ H2_ALIGN static short character_gather(struct h2_ai *ai, long tag)
 	snprintf(c->name, sizeof(c->name), "%s", h2_cache_tag_name(cache, tag));
 	/* the chain of parents */
 	{
-		long at = tag;
+		int32_t at = tag;
 
 		while (at != NONE && chain_length < MAXIMUM_INHERITANCE)
 		{
@@ -689,8 +689,8 @@ H2_ALIGN static short character_gather(struct h2_ai *ai, long tag)
 	if (unit != NONE)
 	{
 		struct h2_cache_tag t;
-		long count;
-		unsigned long elements;
+		int32_t count;
+		uint32_t elements;
 
 		if (h2_cache_tag_get(cache, unit, &t) && t.size >= H2_UNIT_WEAPONS + 8 &&
 			h2_cache_block(cache, t.address + H2_UNIT_WEAPONS, 8, &count, &elements) && count > 0)
@@ -730,10 +730,10 @@ H2_ALIGN static short character_gather(struct h2_ai *ai, long tag)
 chain; 0 none: no fallback - not yet confirmed. A sniper's beam rifle has no
 entry anywhere: given a plasma pistol's, it backed away from a player 5 wu off
 and did not fire, the real one stands and hits in 8.4 s) */
-H2_ALIGN static unsigned long character_weapon_properties(struct h2_ai const *ai, struct character const *c, long weapon)
+H2_ALIGN static uint32_t character_weapon_properties(struct h2_ai const *ai, struct character const *c, int32_t weapon)
 {
 	short i;
-	long k;
+	int32_t k;
 
 	for (i = 0; i < c->chain_length; i++)
 	{
@@ -746,14 +746,14 @@ H2_ALIGN static unsigned long character_weapon_properties(struct h2_ai const *ai
 	return 0;
 }
 
-static long ai_pattern_count;   /* (character_firing_pattern's last: how many) */
+static int32_t ai_pattern_count;   /* (character_firing_pattern's last: how many) */
 
 /* a character's firing pattern for a weapon (its first pattern - the
 normal one; 0 none) */
-H2_ALIGN static unsigned long character_firing_pattern(struct h2_ai const *ai, struct character const *c, long weapon)
+H2_ALIGN static uint32_t character_firing_pattern(struct h2_ai const *ai, struct character const *c, int32_t weapon)
 {
 	short i, pass;
-	long k;
+	int32_t k;
 
 	for (pass = 0; pass < 2; pass++)
 	{
@@ -761,9 +761,9 @@ H2_ALIGN static unsigned long character_firing_pattern(struct h2_ai const *ai, s
 		{
 			for (k = 0; k < c->pattern_counts[i]; k++)
 			{
-				unsigned long properties = c->patterns[i] + H2C_FIRING_PATTERN_PROPERTIES_SIZE * k;
-				long count;
-				unsigned long patterns;
+				uint32_t properties = c->patterns[i] + H2C_FIRING_PATTERN_PROPERTIES_SIZE * k;
+				int32_t count;
+				uint32_t patterns;
 
 				if (pass == 0 && h2_cache_reference(ai->cache, properties) != weapon)
 					continue;
@@ -777,7 +777,7 @@ H2_ALIGN static unsigned long character_firing_pattern(struct h2_ai const *ai, s
 
 /* the actor variant of a character and weapon (made the first time;
 NONE: no room) */
-static short variant_for(struct h2_ai *ai, short character, long weapon)
+static short variant_for(struct h2_ai *ai, short character, int32_t weapon)
 {
 	short i;
 
@@ -801,7 +801,7 @@ static short variant_for(struct h2_ai *ai, short character, long weapon)
 	chain's first weapon was generic's battle rifle, refused, it stood unarmed) */
 	if (strstr(ai->characters[character].name, "sentinel_enforcer"))
 	{
-		long needler = h2_cache_tag_find(ai->cache, 'weap', "objects\\characters\\sentinel_enforcer\\weapons\\needler\\sentinel_enforcer_needler");
+		int32_t needler = h2_cache_tag_find(ai->cache, 'weap', "objects\\characters\\sentinel_enforcer\\weapons\\needler\\sentinel_enforcer_needler");
 
 		if (needler != NONE)
 			weapon = needler;
@@ -829,7 +829,7 @@ static short variant_for(struct h2_ai *ai, short character, long weapon)
 }
 
 /* a palette entry's weapon tag (NONE) */
-static long weapon_of_palette(struct h2_ai const *ai, short index)
+static int32_t weapon_of_palette(struct h2_ai const *ai, short index)
 {
 	if (index < 0 || index >= ai->weapon_palette_count)
 		return NONE;
@@ -845,7 +845,7 @@ static void initial_weapon_log(struct h2_ai const *ai, struct squad const *s)
 {
 	char line[1024];
 	size_t at = 0;
-	long k;
+	int32_t k;
 	short i;
 
 	at += (size_t)snprintf(line + at, sizeof(line) - at, "h2 initial weapon: squad %s character %s weapon %s secondary %s;", s->name,
@@ -864,11 +864,11 @@ static void initial_weapon_log(struct h2_ai const *ai, struct squad const *s)
 	}
 	for (k = 0; k < s->location_count && at < sizeof(line) - 64; k++)
 	{
-		unsigned long location = s->locations + H2_STARTING_LOCATION_SIZE * k;
+		uint32_t location = s->locations + H2_STARTING_LOCATION_SIZE * k;
 		short location_palette = read16(ai->cache, location + 0x20);
 		short weapon = read16(ai->cache, location + 0x22), secondary = read16(ai->cache, location + 0x24);
 
-		at += (size_t)snprintf(line + at, sizeof(line) - at, " loc%ld %s/%s/%s", k,
+		at += (size_t)snprintf(line + at, sizeof(line) - at, " loc%d %s/%s/%s", k,
 			location_palette >= 0 && location_palette < ai->palette_count ? last_part(ai->characters[ai->palette_character[location_palette]].name) : "-",
 			weapon != NONE ? last_part(h2_cache_tag_name(ai->cache, weapon_of_palette(ai, weapon))) : "-",
 			secondary != NONE ? last_part(h2_cache_tag_name(ai->cache, weapon_of_palette(ai, secondary))) : "-");
@@ -878,7 +878,7 @@ static void initial_weapon_log(struct h2_ai const *ai, struct squad const *s)
 
 /* ---------- the builder: orders */
 
-static void squad_order_add(struct squad *squad, short order, long order_count)
+static void squad_order_add(struct squad *squad, short order, int32_t order_count)
 {
 	short i;
 
@@ -913,9 +913,9 @@ static boolean squad_in_group(struct h2_ai const *ai, short squad, short group)
 
 /* an order given to an ai index (Halo 2's: squad, squad group, actor's,
 starting location's squad) added to the squads it names */
-static void order_give(struct h2_ai *ai, unsigned long ai_index, short order)
+static void order_give(struct h2_ai *ai, uint32_t ai_index, short order)
 {
-	unsigned long type = ai_index >> 30;
+	uint32_t type = ai_index >> 30;
 	short s;
 
 	if (type == 0)
@@ -944,8 +944,8 @@ static void order_give(struct h2_ai *ai, unsigned long ai_index, short order)
 H2_ALIGN static void script_orders_gather(struct h2_ai *ai)
 {
 	struct h2_cache *cache = ai->cache;
-	long count, i, given = 0;
-	unsigned long nodes, string_size, strings;
+	int32_t count, i, given = 0;
+	uint32_t nodes, string_size, strings;
 
 	if (!h2_cache_block(cache, ai->scenario + H2S_SYNTAX, H2_NODE_SIZE, &count, &nodes) || count <= 0)
 		return;
@@ -955,7 +955,7 @@ H2_ALIGN static void script_orders_gather(struct h2_ai *ai)
 	{
 		unsigned char node[H2_NODE_SIZE], name_node[H2_NODE_SIZE], a1[H2_NODE_SIZE], a2[H2_NODE_SIZE];
 		unsigned char const *p = h2_cache_at(cache, nodes + H2_NODE_SIZE * i, H2_NODE_SIZE);
-		unsigned long name_index, offset;
+		uint32_t name_index, offset;
 		char name[16];
 		unsigned char const *text;
 
@@ -966,7 +966,7 @@ H2_ALIGN static void script_orders_gather(struct h2_ai *ai)
 		if (!get16(node) || (get16(node + 6) & 1))
 			continue;
 		name_index = get32(node + 0x10) & 0xFFFF;
-		if ((long)name_index >= count || !(p = h2_cache_at(cache, nodes + H2_NODE_SIZE * name_index, H2_NODE_SIZE)))
+		if ((int32_t)name_index >= count || !(p = h2_cache_at(cache, nodes + H2_NODE_SIZE * name_index, H2_NODE_SIZE)))
 			continue;
 		memcpy(name_node, p, sizeof(name_node));
 		offset = get32(name_node + 0x0C);
@@ -978,13 +978,13 @@ H2_ALIGN static void script_orders_gather(struct h2_ai *ai)
 			continue;
 		/* its arguments: an ai and an order, constants */
 		{
-			unsigned long next = get32(name_node + 8) & 0xFFFF;
+			uint32_t next = get32(name_node + 8) & 0xFFFF;
 
-			if (next >= (unsigned long)count || !(p = h2_cache_at(cache, nodes + H2_NODE_SIZE * next, H2_NODE_SIZE)))
+			if (next >= (uint32_t)count || !(p = h2_cache_at(cache, nodes + H2_NODE_SIZE * next, H2_NODE_SIZE)))
 				continue;
 			memcpy(a1, p, sizeof(a1));
 			next = get32(a1 + 8) & 0xFFFF;
-			if (next >= (unsigned long)count || !(p = h2_cache_at(cache, nodes + H2_NODE_SIZE * next, H2_NODE_SIZE)))
+			if (next >= (uint32_t)count || !(p = h2_cache_at(cache, nodes + H2_NODE_SIZE * next, H2_NODE_SIZE)))
 				continue;
 			memcpy(a2, p, sizeof(a2));
 			if ((get16(a1 + 6) & 5) != 1 || (get16(a2 + 6) & 5) != 1)
@@ -993,18 +993,18 @@ H2_ALIGN static void script_orders_gather(struct h2_ai *ai)
 			given++;
 		}
 	}
-	platform_log("h2 ai: %ld ai_set_orders calls of constant squads and orders", given);
+	platform_log("h2 ai: %d ai_set_orders calls of constant squads and orders", given);
 }
 
 /* the orders a squad's orders' endings lead to (until there are no more) */
-H2_ALIGN static void order_endings_follow(struct h2_ai *ai, struct squad *squad, unsigned long orders)
+H2_ALIGN static void order_endings_follow(struct h2_ai *ai, struct squad *squad, uint32_t orders)
 {
 	short i;
 
 	for (i = 0; i < squad->order_count; i++)
 	{
-		long ending_count, e;
-		unsigned long endings;
+		int32_t ending_count, e;
+		uint32_t endings;
 
 		if (!h2_cache_block(ai->cache, orders + H2_ORDER_SIZE * squad->orders[i] + 0x74, H2_ORDER_ENDING_SIZE, &ending_count,
 			&endings))
@@ -1023,8 +1023,8 @@ H2_ALIGN struct h2_ai *h2_ai_gather(
 {
 	struct h2_cache_tag scenario;
 	struct h2_ai *ai;
-	long count, i;
-	unsigned long elements, orders = 0;
+	int32_t count, i;
+	uint32_t elements, orders = 0;
 
 	if (HALO_ENV_ONCE("HALO_H2_NO_AI") || !strstr(h2_cache_scenario_path(cache), "\\solo\\") ||
 		!h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
@@ -1050,8 +1050,8 @@ H2_ALIGN struct h2_ai *h2_ai_gather(
 		ai->order_count = MAXIMUM_H2_ORDERS;
 	/* the character palette */
 	{
-		long palette_count;
-		unsigned long palette;
+		int32_t palette_count;
+		uint32_t palette;
 
 		if (h2_cache_block(cache, scenario.address + H2S_CHARACTERS, 8, &palette_count, &palette))
 		{
@@ -1062,8 +1062,8 @@ H2_ALIGN struct h2_ai *h2_ai_gather(
 	}
 	/* the squad groups */
 	{
-		long group_count;
-		unsigned long groups;
+		int32_t group_count;
+		uint32_t groups;
 
 		if (h2_cache_block(cache, scenario.address + H2S_SQUAD_GROUPS, H2_SQUAD_GROUP_SIZE, &group_count, &groups) && group_count > 0)
 		{
@@ -1114,7 +1114,7 @@ H2_ALIGN struct h2_ai *h2_ai_gather(
 		s->weapon = weapon_of_palette(ai, get16(squad + 0x3C));
 		s->secondary = weapon_of_palette(ai, get16(squad + 0x3E));
 		s->initial_order = get16(squad + 0x42);
-		s->location_count = (long)get32(squad + 0x48);
+		s->location_count = (int32_t)get32(squad + 0x48);
 		s->locations = get32(squad + 0x4C);
 		if (s->location_count < 0 || s->location_count > 256)
 			s->location_count = 0;
@@ -1150,11 +1150,11 @@ H2_ALIGN struct h2_ai *h2_ai_gather(
 	for (i = 0; i < ai->squad_count; i++)
 	{
 		struct squad *s = &ai->squads[i];
-		long k;
+		int32_t k;
 
 		for (k = 0; k < s->location_count && k < MAXIMUM_CE_STARTING_LOCATIONS; k++)
 		{
-			unsigned long location = s->locations + H2_STARTING_LOCATION_SIZE * k;
+			uint32_t location = s->locations + H2_STARTING_LOCATION_SIZE * k;
 			short location_palette = read16(cache, location + 0x20);
 			short weapon_palette = read16(cache, location + 0x22);
 			short character = location_palette >= 0 && location_palette < ai->palette_count ? ai->palette_character[location_palette] :
@@ -1174,7 +1174,7 @@ H2_ALIGN struct h2_ai *h2_ai_gather(
 
 		if (h2_cache_tag_get(cache, ai->characters[ai->variants[i].character].tag, &t))
 		{
-			long major = h2_cache_reference(cache, t.address + 0x24);
+			int32_t major = h2_cache_reference(cache, t.address + 0x24);
 
 			if (major != NONE && major != ai->characters[ai->variants[i].character].tag)
 			{
@@ -1197,16 +1197,16 @@ H2_ALIGN struct h2_ai *h2_ai_gather(
 		for (i = 0; i < ai->squad_count; i++)
 		{
 			struct squad *s = &ai->squads[i];
-			long k;
+			int32_t k;
 
 			for (k = 0; k < s->location_count && k < MAXIMUM_CE_STARTING_LOCATIONS; k++)
 			{
-				unsigned long location = s->locations + H2_STARTING_LOCATION_SIZE * k;
+				uint32_t location = s->locations + H2_STARTING_LOCATION_SIZE * k;
 				short location_palette = read16(cache, location + 0x20);
 				short secondary_palette = read16(cache, location + 0x24);
 				short character = location_palette >= 0 && location_palette < ai->palette_count ? ai->palette_character[location_palette] :
 					s->character;
-				long secondary = secondary_palette != NONE ? weapon_of_palette(ai, secondary_palette) : s->secondary;
+				int32_t secondary = secondary_palette != NONE ? weapon_of_palette(ai, secondary_palette) : s->secondary;
 
 				if (secondary != NONE && character != NONE)
 					variant_for(ai, character, secondary);
@@ -1224,7 +1224,7 @@ H2_ALIGN struct h2_ai *h2_ai_gather(
 			ai->actor_tag_of[c] = ai->actor_tag_count++;
 	}
 	{
-		long locations = 0, ordered = 0, full = 0, zero_normal = 0, insane_below = 0;
+		int32_t locations = 0, ordered = 0, full = 0, zero_normal = 0, insane_below = 0;
 
 		for (i = 0; i < ai->squad_count; i++)
 		{
@@ -1234,12 +1234,12 @@ H2_ALIGN struct h2_ai *h2_ai_gather(
 			zero_normal += ai->squads[i].normal_count <= 0 && ai->squads[i].location_count > 0;
 			insane_below += ai->squads[i].insane_count < ai->squads[i].normal_count;
 		}
-		platform_log("h2 ai: %s: %d squads (%ld starting locations, %ld with orders, %ld with more than %d), %d groups, %ld orders, "
-			"%d characters, %d actor variants (%ld more left out)", h2_cache_name(cache), ai->squad_count, locations, ordered, full,
+		platform_log("h2 ai: %s: %d squads (%d starting locations, %d with orders, %d with more than %d), %d groups, %d orders, "
+			"%d characters, %d actor variants (%d more left out)", h2_cache_name(cache), ai->squad_count, locations, ordered, full,
 			MAXIMUM_ORDERS_PER_SQUAD, ai->group_count, ai->order_count, ai->character_count, ai->variant_count, ai->variants_dropped);
 		/* (Halo 2's counts as they are: these place no one on easy and normal
 		unless the script gives a count; these have fewer on legendary) */
-		platform_log("h2 ai: %s: %ld squads with locations and a normal count of 0, %ld with an insane count below the normal one",
+		platform_log("h2 ai: %s: %d squads with locations and a normal count of 0, %d with an insane count below the normal one",
 			h2_cache_name(cache), zero_normal, insane_below);
 	}
 	return ai;
@@ -1255,7 +1255,7 @@ H2_ALIGN void h2_ai_free(
 	free(ai);
 }
 
-H2_ALIGN long h2_ai_tag_count(
+H2_ALIGN int32_t h2_ai_tag_count(
 	struct h2_ai const *ai)
 {
 	return ai ? ai->actor_tag_count + ai->variant_count : 0;
@@ -1270,10 +1270,10 @@ static char const *last_part(char const *path)
 
 H2_ALIGN boolean h2_ai_tag_describe(
 	struct h2_ai const *ai,
-	long index,
-	unsigned long *group,
+	int32_t index,
+	uint32_t *group,
 	char *name,
-	long name_size)
+	int32_t name_size)
 {
 	short i;
 
@@ -1291,9 +1291,9 @@ H2_ALIGN boolean h2_ai_tag_describe(
 	*group = 'actv';
 	{
 		struct variant const *v = &ai->variants[index];
-		long weapon = v->weapon;
+		int32_t weapon = v->weapon;
 
-		snprintf(name, (size_t)name_size, "h2\\ai\\%s %s %ld", last_part(ai->characters[v->character].name),
+		snprintf(name, (size_t)name_size, "h2\\ai\\%s %s %d", last_part(ai->characters[v->character].name),
 			weapon != NONE ? last_part(h2_cache_tag_name(ai->cache, weapon)) : "unarmed", index);
 	}
 	return TRUE;
@@ -1347,7 +1347,7 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 		SET_FLAG(a->flags, _actor_definition_flying_bit, TRUE);
 	/* perception (Halo 2's perception properties) */
 	{
-		unsigned long p = c->perception;
+		uint32_t p = c->perception;
 
 		a->perception.maximum_vision_distance = readf_or(cache, p ? p + 0x04 : 0, 30.0f);
 		a->perception.central_vision_angle = readf_or(cache, p ? p + 0x08 : 0, degrees(10.0f));
@@ -1367,8 +1367,8 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 	/* (every entry of its perception block: Halo 2 picks one by the actor's
 	situation each time it looks - h2_ai_perception) */
 	{
-		long count = 0, k;
-		unsigned long elements = 0;
+		int32_t count = 0, k;
+		uint32_t elements = 0;
 		short i;
 
 		for (i = 0; i < c->chain_length && !elements; i++)
@@ -1388,10 +1388,10 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 			float *f = (float *)&a->unused_ranged[2];
 
 			a->unused_ranged[0] = 0x68327063UL;  /* 'h2pc' */
-			a->unused_ranged[1] = (unsigned long)MIN(count, 4);
+			a->unused_ranged[1] = (uint32_t)MIN(count, 4);
 			for (k = 0; k < MIN(count, 4); k++, f += H2_PERCEPTION_FIELDS)
 			{
-				unsigned long e = elements + H2C_PERCEPTION_SIZE * k;
+				uint32_t e = elements + H2C_PERCEPTION_SIZE * k;
 				real t;
 
 				f[0] = readf_or(cache, e + 0x04, a->perception.maximum_vision_distance);
@@ -1411,7 +1411,7 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 				t = readf_or(cache, e + 0x2C, 0.0f);
 				f[10] = t > 0.0f ? 1.0f / (t * 30.0f) : 1.0f;
 				if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG_WEAPONS"))
-					platform_log("h2 ai: character %s perception %ld: vision %.1f, awareness times combat %.2f guard %.2f noncombat %.2f",
+					platform_log("h2 ai: character %s perception %d: vision %.1f, awareness times combat %.2f guard %.2f noncombat %.2f",
 						c->name, k, f[0], readf_or(cache, e + 0x24, 0.0f), readf_or(cache, e + 0x28, 0.0f), readf_or(cache, e + 0x2C, 0.0f));
 			}
 		}
@@ -1437,7 +1437,7 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 	a->moving.runtime_begin_movement_angle_cosine = 0.0f;
 	/* looking (Halo 2's look properties) */
 	{
-		unsigned long l = c->look;
+		uint32_t l = c->look;
 
 		a->looking.maximum_aiming_deviation.yaw = readf_or(cache, l ? l + 0x00 : 0, degrees(60.0f));
 		a->looking.maximum_aiming_deviation.pitch = readf_or(cache, l ? l + 0x04 : 0, degrees(60.0f));
@@ -1478,7 +1478,7 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 	a->unopposable.retreat_time_upper_bound = 6.0f;
 	/* panic (Halo 2's retreat: the forced cower, the dead leader and peers) */
 	{
-		unsigned long r = c->retreat;
+		uint32_t r = c->retreat;
 
 		a->panic.cower_time_lower_bound = readf_or(cache, r ? r + 0x14 : 0, 2.0f);
 		a->panic.cower_time_upper_bound = readf_or(cache, r ? r + 0x18 : 0, 4.0f);
@@ -1510,7 +1510,7 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 	}
 	/* defensive (Halo 2's cover and evasion) */
 	{
-		unsigned long v = c->cover, e = c->evasion;
+		uint32_t v = c->cover, e = c->evasion;
 
 		a->defensive.hide_time_lower_bound = readf_or(cache, v ? v + 0x04 : 0, 3.0f);
 		a->defensive.hide_time_upper_bound = readf_or(cache, v ? v + 0x08 : 0, 6.0f);
@@ -1552,7 +1552,7 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 		if (c->engage)
 		{
 			real crouch = readf_or(cache, c->engage + 0x04, 10.0f), stand = readf_or(cache, c->engage + 0x08, 10.0f);
-			unsigned long movement_flags = c->movement ? h2_cache_read32(cache, c->movement) : 0;
+			uint32_t movement_flags = c->movement ? h2_cache_read32(cache, c->movement) : 0;
 
 			a->firing_position.unused_firing_position[0] = H2_DANGER_CROUCH_MARK;
 			memcpy(&a->firing_position.unused_firing_position[1], &crouch, sizeof(real));
@@ -1568,7 +1568,7 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 	}
 	/* pursuit (Halo 2's search) */
 	{
-		unsigned long s = c->search;
+		uint32_t s = c->search;
 
 		a->pursuit.uncover_delay_time_lower_bound = 1.0f;
 		a->pursuit.uncover_delay_time_upper_bound = 3.0f;
@@ -1585,7 +1585,7 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 	time bounds +0x1C), kept in the definition's unused words for
 	h2_ai_presearch_hold */
 	{
-		unsigned long r = c->presearch;
+		uint32_t r = c->presearch;
 		real values[5];
 
 		values[0] = readf_or(cache, r ? r + 0x04 : 0, 0.0f);
@@ -1610,7 +1610,7 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 	}
 	/* berserk (Halo 2's charge: melee) */
 	{
-		unsigned long g = c->charge;
+		uint32_t g = c->charge;
 
 		a->berserk.melee_attack_delay_timer = readf_or(cache, g ? g + 0x18 : 0, 1.0f);
 		a->berserk.melee_attack_range = readf_or(cache, g ? g + 0x0C : 0, 1.0f);
@@ -1640,13 +1640,13 @@ H2_ALIGN static void actor_write(struct h2_ai const *ai, struct character const 
 
 /* an actor variant (actv) for a character and weapon (its references made
 by the caller) */
-H2_ALIGN static void variant_write(struct h2_ai const *ai, struct character const *c, long weapon, struct actor_variant_definition *v)
+H2_ALIGN static void variant_write(struct h2_ai const *ai, struct character const *c, int32_t weapon, struct actor_variant_definition *v)
 {
 	struct h2_cache *cache = ai->cache;
-	unsigned long w = character_weapon_properties(ai, c, weapon);
-	unsigned long f = character_firing_pattern(ai, c, weapon);
+	uint32_t w = character_weapon_properties(ai, c, weapon);
+	uint32_t f = character_firing_pattern(ai, c, weapon);
 	struct { boolean pair; } h2_accuracy = { FALSE };
-	unsigned long g = c->grenades;
+	uint32_t g = c->grenades;
 	struct actor_ranged_combat_properties *r = &v->ranged_combat;
 	float rate;
 
@@ -1735,7 +1735,7 @@ same, actor_combat.c; 4 a second only with no firing pattern at all -
 	the difficulty. With only "inaccurate" every enemy's aim was at its worst) */
 	if (h2_accuracy.pair)
 	{
-		unsigned long f2 = f + H2C_FIRING_PATTERN_SIZE;
+		uint32_t f2 = f + H2C_FIRING_PATTERN_SIZE;
 		real lower = readf_or(cache, w + 0x98, 0.0f), upper = readf_or(cache, w + 0x9C, 0.6f), time = readf_or(cache, w + 0xA0, 5.0f);
 #define H2_ACC(offset, at) (readf_or(cache, f + (offset), 0.0f) + (at) * (readf_or(cache, f2 + (offset), 0.0f) - readf_or(cache, f + (offset), 0.0f)))
 		real duration = 0.5f * (H2_ACC(0x20, upper) + H2_ACC(0x24, upper));
@@ -1838,19 +1838,19 @@ same, actor_combat.c; 4 a second only with no firing pattern at all -
 	/* (its Halo 2 character and weapon: the firing patterns at run time,
 	h2_ai_fire_update) */
 	v->unused[0] = 0x68326670UL;  /* 'h2fp' */
-	v->unused[1] = (unsigned long)c->tag;
-	v->unused[2] = (unsigned long)weapon;
+	v->unused[1] = (uint32_t)c->tag;
+	v->unused[2] = (uint32_t)weapon;
 }
 
 /* the firing positions of an order's areas, appended to an encounter's
 (their letter, the order's index kept): how many */
-H2_ALIGN static long order_positions(struct h2_ai const *ai, short order, short letter, struct firing_position_definition *out, long room,
+H2_ALIGN static int32_t order_positions(struct h2_ai const *ai, short order, short letter, struct firing_position_definition *out, int32_t room,
 	short *bsp)
 {
 	struct h2_cache *cache = ai->cache;
-	unsigned long orders, zones;
-	long order_count, zone_count, area_count, a, written = 0;
-	unsigned long areas;
+	uint32_t orders, zones;
+	int32_t order_count, zone_count, area_count, a, written = 0;
+	uint32_t areas;
 
 	if (!h2_cache_block(cache, ai->scenario + H2S_ORDERS, H2_ORDER_SIZE, &order_count, &orders) || order < 0 || order >= order_count ||
 		!h2_cache_block(cache, ai->scenario + H2S_ZONES, H2_ZONE_SIZE, &zone_count, &zones) ||
@@ -1861,8 +1861,8 @@ H2_ALIGN static long order_positions(struct h2_ai const *ai, short order, short 
 	for (a = 0; a < area_count && written < room; a++)
 	{
 		short zone = read16(cache, areas + 8 * a + 4), area = read16(cache, areas + 8 * a + 6);
-		long position_count, area_total, first, n, k;
-		unsigned long positions, zone_areas, zone_address;
+		int32_t position_count, area_total, first, n, k;
+		uint32_t positions, zone_areas, zone_address;
 
 		if (zone < 0 || zone >= zone_count)
 			continue;
@@ -1917,13 +1917,13 @@ H2_ALIGN boolean h2_ai_write(
 	struct h2_ai *ai,
 	struct h2_biped_host const *host,
 	struct h2_ai_lookup const *lookup,
-	long first_tag,
-	unsigned long scenario_root)
+	int32_t first_tag,
+	uint32_t scenario_root)
 {
 	void *c = host->context;
 	struct firing_position_definition *positions;
-	long i, made_positions = 0, squads_positioned = 0, unarmed = 0, stock_bipeds = 0;
-	long kit_biped = host->kit_find(c, 'bipd', "characters\\cyborg_mp\\cyborg_mp");
+	int32_t i, made_positions = 0, squads_positioned = 0, unarmed = 0, stock_bipeds = 0;
+	int32_t kit_biped = host->kit_find(c, 'bipd', "characters\\cyborg_mp\\cyborg_mp");
 	short encounter_count;
 
 	if (!ai)
@@ -1934,7 +1934,7 @@ H2_ALIGN boolean h2_ai_write(
 	/* the actors */
 	for (i = 0; i < ai->character_count; i++)
 	{
-		unsigned long root;
+		uint32_t root;
 
 		if (ai->actor_tag_of[i] == NONE)
 			continue;
@@ -1950,9 +1950,9 @@ H2_ALIGN boolean h2_ai_write(
 	{
 		struct variant const *v = &ai->variants[i];
 		struct character const *character = &ai->characters[v->character];
-		long biped = lookup->biped_tag(lookup->context, character->biped);
-		long weapon = v->weapon != NONE ? lookup->weapon_tag(lookup->context, v->weapon) : NONE;
-		unsigned long root = host->alloc(c, sizeof(struct actor_variant_definition));
+		int32_t biped = lookup->biped_tag(lookup->context, character->biped);
+		int32_t weapon = v->weapon != NONE ? lookup->weapon_tag(lookup->context, v->weapon) : NONE;
+		uint32_t root = host->alloc(c, sizeof(struct actor_variant_definition));
 
 		if (host->failed(c))
 			break;
@@ -1975,12 +1975,12 @@ H2_ALIGN boolean h2_ai_write(
 		if (weapon == NONE)
 			unarmed++;
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-			platform_log("h2 ai: variant %ld: %s, %s -> weapon tag %ld, biped tag %ld", i, character->name,
+			platform_log("h2 ai: variant %d: %s, %s -> weapon tag %d, biped tag %d", i, character->name,
 				v->weapon != NONE ? h2_cache_tag_name(ai->cache, v->weapon) : "(none)", weapon, biped);
 	}
 	/* the scenario's actor palette */
 	{
-		unsigned long palette = host->block(c, scenario_root + offsetof(struct scenario, ai_actor_palette), ai->variant_count,
+		uint32_t palette = host->block(c, scenario_root + offsetof(struct scenario, ai_actor_palette), ai->variant_count,
 			sizeof(struct tag_reference));
 
 		for (i = 0; i < ai->variant_count && !host->failed(c); i++)
@@ -1994,9 +1994,9 @@ H2_ALIGN boolean h2_ai_write(
 	{
 		short *encounter_of = calloc((size_t)ai->squad_count, sizeof(short));
 		short *order_letter = malloc(sizeof(short) * (size_t)(ai->order_count + 1));
-		long *order_size = calloc((size_t)(ai->order_count + 1), sizeof(long));
+		int32_t *order_size = calloc((size_t)(ai->order_count + 1), sizeof(int32_t));
 		short pass, dropped = 0;
-		unsigned long encounters;
+		uint32_t encounters;
 
 		encounter_count = 0;
 		if (!encounter_of || !order_letter || !order_size)
@@ -2016,7 +2016,7 @@ H2_ALIGN boolean h2_ai_write(
 		for (pass = 0; pass < 3; pass++)
 		{
 			short current = NONE, squads_in = 0, letters = 0;
-			long size = 0;
+			int32_t size = 0;
 
 			encounter_count = 0;
 			dropped = 0;
@@ -2026,7 +2026,7 @@ H2_ALIGN boolean h2_ai_write(
 			{
 				struct squad const *s = &ai->squads[i];
 				short new_letters = 0, k;
-				long new_size = 0;
+				int32_t new_size = 0;
 				boolean fits;
 
 				for (k = 0; k < s->order_count; k++)
@@ -2077,10 +2077,10 @@ H2_ALIGN boolean h2_ai_write(
 			sizeof(struct encounter_definition));
 		for (i = 0; i < encounter_count && !host->failed(c); i++)
 		{
-			unsigned long encounter = encounters + sizeof(struct encounter_definition) * i;
-			unsigned long squad_block;
+			uint32_t encounter = encounters + sizeof(struct encounter_definition) * i;
+			uint32_t squad_block;
 			struct encounter_definition *e;
-			long position_count = 0, n, k;
+			int32_t position_count = 0, n, k;
 			short bsp = NONE, squad_total = 0, letters = 0, first = ai->squad_first[i];
 
 			for (k = 0; k < ai->order_count; k++)
@@ -2100,11 +2100,11 @@ H2_ALIGN boolean h2_ai_write(
 						continue;
 					order_letter[s->orders[o]] = letters;
 					{
-						long made = order_positions(ai, s->orders[o], letters, positions + position_count,
+						int32_t made = order_positions(ai, s->orders[o], letters, positions + position_count,
 							MAXIMUM_CE_FIRING_POSITIONS - position_count, &bsp);
 
 						if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-							platform_log("h2 ai: encounter %ld squad %s order %d letter %d: %ld positions (%ld in)", i, s->name,
+							platform_log("h2 ai: encounter %d squad %s order %d letter %d: %d positions (%d in)", i, s->name,
 								(int)s->orders[o], (int)letters, made, position_count);
 						position_count += made;
 					}
@@ -2113,12 +2113,12 @@ H2_ALIGN boolean h2_ai_write(
 			}
 			if (position_count)
 			{
-				unsigned long out = host->block(c, encounter + offsetof(struct encounter_definition, firing_positions), position_count,
+				uint32_t out = host->block(c, encounter + offsetof(struct encounter_definition, firing_positions), position_count,
 					sizeof(struct firing_position_definition));
 
 				if (host->failed(c))
 					break;
-				memcpy(host->at(c, out), positions, sizeof(*positions) * (unsigned long)position_count);
+				memcpy(host->at(c, out), positions, sizeof(*positions) * (uint32_t)position_count);
 				made_positions += position_count;
 			}
 			squad_block = host->block(c, encounter + offsetof(struct encounter_definition, squads), squad_total,
@@ -2129,10 +2129,10 @@ H2_ALIGN boolean h2_ai_write(
 			for (n = first; n < ai->squad_count && !host->failed(c); n++)
 			{
 				struct squad const *s = &ai->squads[n];
-				unsigned long squad = squad_block + sizeof(struct squad_definition) * squad_total, locations;
+				uint32_t squad = squad_block + sizeof(struct squad_definition) * squad_total, locations;
 				struct squad_definition *d;
-				long location_count;
-				unsigned long groups = 0;
+				int32_t location_count;
+				uint32_t groups = 0;
 				short initial_letter;
 
 				if (encounter_of[n] != i)
@@ -2194,7 +2194,7 @@ H2_ALIGN boolean h2_ai_write(
 					d->firing_position_groups[k] = groups;
 				/* (Halo 2's squad index, for the runtime's table) */
 				d->unused1[0] = 'h2sq';
-				d->unused1[1] = (unsigned long)n;
+				d->unused1[1] = (uint32_t)n;
 				if (s->order_count > 0)
 					squads_positioned++;
 			}
@@ -2230,8 +2230,8 @@ H2_ALIGN boolean h2_ai_write(
 		free(order_size);
 	}
 	free(positions);
-	platform_log("h2 ai: written: %d actors, %d actor variants (%ld unarmed, %ld on the stock biped), %d encounters of %d squads, "
-		"%ld firing positions (%ld squads with orders)", ai->actor_tag_count, ai->variant_count, unarmed, stock_bipeds, encounter_count,
+	platform_log("h2 ai: written: %d actors, %d actor variants (%d unarmed, %d on the stock biped), %d encounters of %d squads, "
+		"%d firing positions (%d squads with orders)", ai->actor_tag_count, ai->variant_count, unarmed, stock_bipeds, encounter_count,
 		ai->squad_count, made_positions, squads_positioned);
 	return !host->failed(c);
 }
@@ -2270,9 +2270,9 @@ H2_ALIGN boolean h2_ai_write(
 #include "game/cheats.h"
 
 H2_ALIGN static void ram_reset(void);
-H2_ALIGN static boolean actor_fighting(long actor_index);
-H2_ALIGN static void deck_read(struct h2_cache *cache, unsigned long scenario);
-H2_ALIGN static void zone_positions_read(struct h2_cache *cache, unsigned long scenario);
+H2_ALIGN static boolean actor_fighting(int32_t actor_index);
+H2_ALIGN static void deck_read(struct h2_cache *cache, uint32_t scenario);
+H2_ALIGN static void zone_positions_read(struct h2_cache *cache, uint32_t scenario);
 H2_ALIGN static boolean deck_link(short encounter_index, short index, struct firing_position_definition const *f);
 H2_ALIGN static void deck_unlink(short encounter_index, short index);
 H2_ALIGN static void deck_carry(void);
@@ -2287,40 +2287,40 @@ H2_ALIGN static void deck_carry(void);
 #endif
 
 /* (h2_ai_spec.inc, h2_state_trace.c) */
-static void spec_actor_update(long actor_index);
-static void spec_actor_hit(long actor_index);
+static void spec_actor_update(int32_t actor_index);
+static void spec_actor_hit(int32_t actor_index);
 static void spec_reset(void);
-static void spec_actor_orders(long actor_index);
-static void spec_leader_grenade(long actor_index, long threat);
-void h2_state_trace_event(char const *kind, long id, long other, double a, double b, double c, double d, char const *text);
+static void spec_actor_orders(int32_t actor_index);
+static void spec_leader_grenade(int32_t actor_index, int32_t threat);
+void h2_state_trace_event(char const *kind, int32_t id, int32_t other, double a, double b, double c, double d, char const *text);
 boolean h2_state_trace_events_on(void);
 
 char const *cache_files_map_directory(void);
-long *hs_runtime_arguments_evaluate_all(long thread_index, short maximum, short *count, boolean initialize);
-long hs_runtime_command_script_new(short script_index);
-long hs_runtime_executing_thread_index(void);
-boolean hs_runtime_thread_alive(long thread_index);
-short hs_runtime_thread_run_if_due(long thread_index);
-boolean hs_runtime_thread_due(long thread_index);
-void hs_runtime_thread_end(long thread_index);
-void *hs_runtime_stack_allocate(long thread_index, long size);
-void hs_runtime_thread_sleep(long thread_index, long ticks);
-void hs_runtime_thread_sleep_command_script(long thread_index);
-boolean hs_runtime_thread_waits_on_command_script(long thread_index);
+int32_t *hs_runtime_arguments_evaluate_all(int32_t thread_index, short maximum, short *count, boolean initialize);
+int32_t hs_runtime_command_script_new(short script_index);
+int32_t hs_runtime_executing_thread_index(void);
+boolean hs_runtime_thread_alive(int32_t thread_index);
+short hs_runtime_thread_run_if_due(int32_t thread_index);
+boolean hs_runtime_thread_due(int32_t thread_index);
+void hs_runtime_thread_end(int32_t thread_index);
+void *hs_runtime_stack_allocate(int32_t thread_index, int32_t size);
+void hs_runtime_thread_sleep(int32_t thread_index, int32_t ticks);
+void hs_runtime_thread_sleep_command_script(int32_t thread_index);
+boolean hs_runtime_thread_waits_on_command_script(int32_t thread_index);
 /* (ai_script.c's, not in its header) */
-void ai_scripting_kill(long ai_reference);
-void ai_scripting_kill_silent(long ai_reference);
-short ai_scripting_living_count(long ai_reference);
-short ai_scripting_swarm_count(long ai_reference);
-short ai_scripting_nonswarm_count(long ai_reference);
-real ai_scripting_strength(long ai_reference);
-void ai_scripting_migrate(long source_ai_reference, long target_ai_reference);
-void ai_scripting_magically_see_unit(long ai_reference, long unit_index);
-void ai_scripting_migrate_by_unit(long unit_index, long ai_reference);
-void ai_scripting_attach_unit(long unit_index, long ai_reference);
-void ai_scripting_set_blind(long ai_reference, boolean blind);
-void ai_scripting_set_deaf(long ai_reference, boolean deaf);
-void ai_scripting_exit_vehicle(long ai_reference);
+void ai_scripting_kill(int32_t ai_reference);
+void ai_scripting_kill_silent(int32_t ai_reference);
+short ai_scripting_living_count(int32_t ai_reference);
+short ai_scripting_swarm_count(int32_t ai_reference);
+short ai_scripting_nonswarm_count(int32_t ai_reference);
+real ai_scripting_strength(int32_t ai_reference);
+void ai_scripting_migrate(int32_t source_ai_reference, int32_t target_ai_reference);
+void ai_scripting_magically_see_unit(int32_t ai_reference, int32_t unit_index);
+void ai_scripting_migrate_by_unit(int32_t unit_index, int32_t ai_reference);
+void ai_scripting_attach_unit(int32_t unit_index, int32_t ai_reference);
+void ai_scripting_set_blind(int32_t ai_reference, boolean blind);
+void ai_scripting_set_deaf(int32_t ai_reference, boolean deaf);
+void ai_scripting_exit_vehicle(int32_t ai_reference);
 void ai_scripting_allegiance_remove(short team1_index, short team2_index);
 void main_switch_structure_bsp(short structure_bsp_index);
 boolean main_checkpoint_pending(void);
@@ -2385,27 +2385,27 @@ struct rt_squad
 	short squad;
 	short location_count;
 	real_point3d locations[MAXIMUM_CE_STARTING_LOCATIONS];
-	unsigned long location_names[MAXIMUM_CE_STARTING_LOCATIONS];
+	uint32_t location_names[MAXIMUM_CE_STARTING_LOCATIONS];
 	/* (its vehicles: each location's - this engine's vehicle tag, NONE on
 	foot or one not made -, its seat (Halo 2's: 0 default, 1 passenger, 2
 	gunner, 3 driver, 6 no driver, 7 no vehicle) and facing) */
-	long location_vehicles[MAXIMUM_CE_STARTING_LOCATIONS];
+	int32_t location_vehicles[MAXIMUM_CE_STARTING_LOCATIONS];
 	signed char location_seats[MAXIMUM_CE_STARTING_LOCATIONS];
 	/* (a location with no character, its own or its squad's: no one is placed
 	there, whatever its seat type) */
 	boolean location_nobody[MAXIMUM_CE_STARTING_LOCATIONS];
 	real location_yaws[MAXIMUM_CE_STARTING_LOCATIONS];
-	long last_vehicle;    /* the vehicle its last placement made (gunners and passengers ride it) */
+	int32_t last_vehicle;    /* the vehicle its last placement made (gunners and passengers ride it) */
 	/* (a location of a vehicle and no one - seat type 6, "no driver": 06b's
 	Spectre and Ghosts the Arbiter takes) the vehicle placed there, empty */
-	long location_objects[MAXIMUM_CE_STARTING_LOCATIONS];
+	int32_t location_objects[MAXIMUM_CE_STARTING_LOCATIONS];
 	/* the reference frame each location is in (NONE: the world's) */
 	short location_frames[MAXIMUM_CE_STARTING_LOCATIONS];
 	/* (each location's actor variant 0x30 - a string id, 0 none: 01a's Guns, "guns" on the marine model, where
 	his character marine_massive names none) */
-	unsigned long location_variants[MAXIMUM_CE_STARTING_LOCATIONS];
+	uint32_t location_variants[MAXIMUM_CE_STARTING_LOCATIONS];
 	/* (each location's secondary weapon - its own 0x24, else the squad's 0x3E; Halo 2's weapon tag, NONE) */
-	long location_secondaries[MAXIMUM_CE_STARTING_LOCATIONS];
+	int32_t location_secondaries[MAXIMUM_CE_STARTING_LOCATIONS];
 	/* (each location's placement priority: the "always place" flag 0x1C bit 3,
 	100, else its seat type 0x2A - not yet confirmed) */
 	short location_priorities[MAXIMUM_CE_STARTING_LOCATIONS];
@@ -2420,29 +2420,29 @@ struct rt_squad
 	short placed;         /* actors placed so far (ai_spawn_count) */
 	short living_seen;    /* (the log: deaths) */
 	short order;          /* its order now (NONE) */
-	long order_time;      /* when it was given */
+	int32_t order_time;      /* when it was given */
 	boolean order_scripted; /* (an ai_set_orders call gave it its order, not its placement) */
 	short engaged_order;  /* (the order "engaged" holds for: "suppress combat until engaged") */
 	boolean engaged;
 	/* (a follow order: which of its areas are active, when that was worked
 	out, for which order) */
-	unsigned long active_areas;
-	long follow_time;
+	uint32_t active_areas;
+	int32_t follow_time;
 	short follow_order;
 	boolean secondary;    /* (squad +0x60: its order's secondary area set is its areas) */
 	boolean active_secondary; /* (the set active_areas was made from) */
-	long ending_true_since[RT_MAXIMUM_ENDINGS];
+	int32_t ending_true_since[RT_MAXIMUM_ENDINGS];
 	/* (Halo 2's squad +0x62/+0x64/+0x66: an order an ending chose that waits
 	for its delay - the order, its countdown in ticks (less two seconds each
 	pass), the ending - NONE: none; cleared whenever the squad is given an
 	order. Not yet confirmed) */
 	short pending_order, pending_ending;
-	long pending_ticks;
+	int32_t pending_ticks;
 	/* (ai_disposable: the last time one of the squad's actors saw an enemy
 	within 25 m, NONE never, and a disposal pending - not yet confirmed.
 	This engine has no clumps (the actors that share their perception): the
 	squad stands in) */
-	long enemy_close_time;
+	int32_t enemy_close_time;
 	boolean dispose_pending;
 	/* (the squad's actors - one more as one is put in it, placed or migrated,
 	one less as a living one leaves, the dead and the erased kept:
@@ -2456,7 +2456,7 @@ struct rt_condition
 	short squad, group, a;
 	real x;
 	short volume;
-	unsigned long flags;
+	uint32_t flags;
 };
 
 struct rt_trigger
@@ -2466,7 +2466,7 @@ struct rt_trigger
 	short condition_count;
 	/* (its flags +0x20, bit 0 "latch on when true": once it held it holds
 	for the rest of the level) */
-	unsigned long flags;
+	uint32_t flags;
 	boolean latched;
 	struct rt_condition conditions[RT_MAXIMUM_CONDITIONS];
 };
@@ -2479,7 +2479,7 @@ struct rt_ending
 	real delay;
 	short trigger_count;
 	short triggers[RT_MAXIMUM_ENDING_TRIGGERS];
-	unsigned long trigger_flags[RT_MAXIMUM_ENDING_TRIGGERS];
+	uint32_t trigger_flags[RT_MAXIMUM_ENDING_TRIGGERS];
 };
 
 enum
@@ -2516,8 +2516,8 @@ struct rt_order
 {
 	char name[32];
 	short style;          /* (its style: the scenario's style palette's, NONE) */
-	long special;         /* (its special movement 0x6C: the block's first long, NONE: empty) */
-	unsigned long flags;
+	int32_t special;         /* (its special movement 0x6C: the block's first long, NONE: empty) */
+	uint32_t flags;
 	short force_status;   /* (Force combat status: 0 none, .. 4 combat: its actors' least) */
 	short follow_squad;   /* (NONE) */
 	real follow_radius;
@@ -2531,7 +2531,7 @@ struct rt_order
 	struct rt_area areas2[RT_MAXIMUM_ORDER_AREAS];
 	short secondary_combination, secondary_dialogue, secondary_trigger_count;
 	short secondary_triggers[RT_MAXIMUM_ENDING_TRIGGERS];
-	unsigned long secondary_trigger_flags[RT_MAXIMUM_ENDING_TRIGGERS];
+	uint32_t secondary_trigger_flags[RT_MAXIMUM_ENDING_TRIGGERS];
 	short ending_count;
 	struct rt_ending endings[RT_MAXIMUM_ENDINGS];
 };
@@ -2545,7 +2545,7 @@ struct rt_group
 
 struct rt_point_set
 {
-	long count;
+	int32_t count;
 	real_point3d *points;
 	short *frames;        /* each point's reference frame (NONE: the world's) */
 };
@@ -2589,7 +2589,7 @@ enum { RT_HOP_JUMP = 1, RT_HOP_HOIST = 5, RT_HOP_WALL_JUMP = 6 };
 
 struct rt_nav_hop
 {
-	long from, to, next;
+	int32_t from, to, next;
 	real_point3d a, e;
 	short type;
 	unsigned char hint_type;  /* (the hint's: 1 jump, 5 hoist, 6 wall jump) */
@@ -2602,37 +2602,37 @@ jump heights (a mask; any: its jump height is infinite) and its movement hints
 (0x400 hoist step, 0x800 hoist crouch, 0x1000 hoist stand) */
 struct rt_path_settings
 {
-	unsigned long hint_types;
-	unsigned long jump_heights;
+	uint32_t hint_types;
+	uint32_t jump_heights;
 	boolean jump_any;
-	unsigned long movement_hints;
+	uint32_t movement_hints;
 	real radius;              /* (its pathfinding radius: movement properties 0x04) */
 };
 
 struct rt_nav
 {
-	long sector_count, link_count, vertex_count;
-	long hop_count;
-	long *first_hop;
+	int32_t sector_count, link_count, vertex_count;
+	int32_t hop_count;
+	int32_t *first_hop;
 	struct rt_nav_hop *hops;
 	boolean use_hops;         /* (a route on foot: not a driver's) */
 	boolean filter_hops;      /* (and only the hops its actor's settings allow) */
 	boolean foot_rules_old;   /* (HALO_H2_FOOT_RULES_OLD=1: a route on foot crosses no link narrower than 1 wu, as before) */
 	struct rt_path_settings settings;
-	long search_limit;        /* (sectors a search may take, then the nearest reached; 0: all) */
+	int32_t search_limit;        /* (sectors a search may take, then the nearest reached; 0: all) */
 	unsigned char kinds[64];  /* (the last route's: a hop's type at its take-off) */
 	/* (h2_ai_walk.inc: the last search's links crossed, from the goal back, its start and goal sectors) */
-	long walk_crossed[256];
+	int32_t walk_crossed[256];
 	short walk_crossed_count;
-	long walk_start, walk_goal;
+	int32_t walk_start, walk_goal;
 	/* (the pathfinding hints' type, next in its chain and named link - a type-0 "intersection" hint
 	names a joining link between the structure floor and a second layer; walk_joins: the search crosses open links
 	through them) */
-	long hint_count;
+	int32_t hint_count;
 	short *hint_type, *hint_next;
-	long *hint_link;
+	int32_t *hint_link;
 	boolean walk_joins;
-	long *first_link;
+	int32_t *first_link;
 	unsigned short *sector_flags; /* (bit 0: a sector a route may enter) */
 	short *sector_hint;           /* (each sector's first pathfinding hint, its chain by the hints' next: word 2 of the sector) */
 	struct rt_nav_link *links;
@@ -2640,14 +2640,14 @@ struct rt_nav
 	float *bounds;            /* each sector's x0 y0 x1 y1 z0 z1 */
 	/* (speed) the sectors by a grid over x, y: each cell's sectors
 	whose box meets it, ascending (nav_locate); NULL: none made */
-	long grid_w, grid_h;
+	int32_t grid_w, grid_h;
 	float grid_x0, grid_y0, grid_inverse;
-	long *grid_first;         /* (grid_w * grid_h + 1: each cell's first item) */
+	int32_t *grid_first;         /* (grid_w * grid_h + 1: each cell's first item) */
 	unsigned short *grid_items;
 	/* (the search's, reused) */
 	float *cost;
-	long *parent;             /* the link it was entered by */
-	long *heap;
+	int32_t *parent;             /* the link it was entered by */
+	int32_t *heap;
 	unsigned char *state;
 };
 
@@ -2662,23 +2662,23 @@ struct rt_route
 	real_point3d points[RT_ROUTE_POINTS];
 	unsigned char kinds[64];
 	short count, index;
-	long time;
+	int32_t time;
 	boolean failed;
 };
 
 static void nav_free(struct rt_nav *n);
 H2_ALIGN static void nav_read(struct h2_cache *cache);
 static short nav_path(struct rt_nav *n, real_point3d const *from, real_point3d const *to, real width, real_point3d *out, short room);
-static long nav_locate(struct rt_nav const *n, real_point3d const *point);
-static __inline__ boolean nav_locate_try(struct rt_nav const *n, long k, real_point3d const *point, real *dz);
+static int32_t nav_locate(struct rt_nav const *n, real_point3d const *point);
+static __inline__ boolean nav_locate_try(struct rt_nav const *n, int32_t k, real_point3d const *point, real *dz);
 static void nav_grid_make(struct rt_nav *n);
 H2_ALIGN static void flood_read(struct h2_cache *cache);
 H2_ALIGN static void flood_feign_read(struct h2_cache *cache);
 static void flood_ready(void);
-static void foot_route_search(long actor_index, struct rt_nav *n, struct rt_route *r, real_point3d const *from);
-static void route_jump_launch(long actor_index, real_point3d const *from, real_point3d const *to);
+static void foot_route_search(int32_t actor_index, struct rt_nav *n, struct rt_route *r, real_point3d const *from);
+static void route_jump_launch(int32_t actor_index, real_point3d const *from, real_point3d const *to);
 extern real global_gravity;   /* (physics.c: a tick's fall, per tick; Halo 2's on its levels) */
-static boolean flier_line_blocked(real_point3d const *from, real_vector3d const *line, long ignore);
+static boolean flier_line_blocked(real_point3d const *from, real_vector3d const *line, int32_t ignore);
 
 /* a blocking cs_ function's action (command_script_action_evaluate): the
 function, its arguments, the tick it began (NONE: not begun) and a point it
@@ -2687,8 +2687,8 @@ struct rt_cs_action
 {
 	short function_index;
 	short count;
-	long arguments[4];
-	long started;
+	int32_t arguments[4];
+	int32_t started;
 	real_point3d point;
 };
 
@@ -2700,35 +2700,35 @@ enum { CS_STEP_CONTINUE = 0, CS_STEP_DONE = 2 };
 
 struct rt_command_script
 {
-	long thread_index;    /* NONE: waiting for a thread */
-	long actor_index;
+	int32_t thread_index;    /* NONE: waiting for a thread */
+	int32_t actor_index;
 	short script;
-	unsigned long flags;
-	long atom_time;       /* the tick a blocking cs_ function last waited */
+	uint32_t flags;
+	int32_t atom_time;       /* the tick a blocking cs_ function last waited */
 	boolean grenade_due, grenade_now; /* (cs_grenade) */
 	real_point3d move_point;
-	long move_surface;
+	int32_t move_surface;
 	real_point3d look_point;
-	long look_object;     /* (cs_face_object...: NONE) */
+	int32_t look_object;     /* (cs_face_object...: NONE) */
 	short abort_status;   /* (cs_abort_on_combat_status: NONE) */
 	real body_vitality;
 	real speed;           /* (cs_vehicle_speed: its vehicle's top speed's fraction) */
 	short queued;         /* (cs_queue_command_script: the script run after it, NONE) */
 	short force_status;   /* (cs_force_combat_status: 0 none, 1 asleep, 2 idle, 3 alert, 4 active) */
 	short movement_mode;  /* (cs_movement_mode: NONE, or ai_movement_patrol 0 .. berserk 6) */
-	long approach_object; /* (cs_start_approach: NONE; RT_APPROACH_PLAYER: the nearest player) */
+	int32_t approach_object; /* (cs_start_approach: NONE; RT_APPROACH_PLAYER: the nearest player) */
 	real approach_distance, approach_maximum;
 	short scene;          /* (ai_scene: rt.scene_table's, its joint command script; NONE) */
 	short role_count;
-	long roles[RT_MAXIMUM_SCENE_ROLES]; /* (the actor of each of its roles) */
-	long start_time, run_time; /* (the tick its thread was made, last run by its actor's update) */
+	int32_t roles[RT_MAXIMUM_SCENE_ROLES]; /* (the actor of each of its roles) */
+	int32_t start_time, run_time; /* (the tick its thread was made, last run by its actor's update) */
 	/* (a blocking cs_ function's action: what the function was given, its
 	start; action_step: NULL none, else the step its thread waits on with
 	HALO_H2_CS_IN_ACTOR, sleep -3) */
 	struct rt_cs_action action;
 	rt_cs_action_step action_step;
-	long route_tried;     /* (cs_go_to: the go-to's start + 1 whose sector route was looked for, 0 none) */
-	long empty_path_ticks; /* (cs_go_to: ticks in a row this engine's path held no step and the actor stood: no path) */
+	int32_t route_tried;     /* (cs_go_to: the go-to's start + 1 whose sector route was looked for, 0 none) */
+	int32_t empty_path_ticks; /* (cs_go_to: ticks in a row this engine's path held no step and the actor stood: no path) */
 	boolean move_framed;  /* (the go-to's point is in a machine's reference frame, move_point followed each tick) */
 };
 
@@ -2739,7 +2739,7 @@ names and roles' names are where it says) */
 struct rt_scene
 {
 	char name[48];
-	unsigned long flags;  /* (bit 0: may run again; else once a level) */
+	uint32_t flags;  /* (bit 0: may run again; else once a level) */
 	boolean fired;
 	short combine;        /* (its first trigger's: 0 any, else all) */
 	short condition_count;
@@ -2760,10 +2760,10 @@ static struct
 	struct rt_group *groups;
 	short group_count;
 	struct rt_order *orders;
-	long order_count;
+	int32_t order_count;
 	struct rt_trigger *triggers;
-	long trigger_count;
-	long orders_ended, conditions_unknown;
+	int32_t trigger_count;
+	int32_t orders_ended, conditions_unknown;
 	struct rt_point_set point_sets[RT_MAXIMUM_POINT_SETS];
 	short point_set_count;
 	/* each BSP's Halo 2 navigation mesh (rt_nav: its pathfinding data's
@@ -2774,8 +2774,8 @@ static struct
 	struct rt_route *routes[RT_MAXIMUM_ACTORS];
 	/* (h2_ai_walk.inc) each actor's walk on Halo 2's mesh */
 	struct rt_walk *walks[RT_MAXIMUM_ACTORS];
-	long walk_yields;
-	long nav_paths, nav_failures;
+	int32_t walk_yields;
+	int32_t nav_paths, nav_failures;
 	/* each BSP's reference frames (by frame index) */
 	struct rt_frame *frames[RT_MAXIMUM_FRAME_BSPS];
 	short frame_count[RT_MAXIMUM_FRAME_BSPS];
@@ -2786,16 +2786,16 @@ static struct
 	/* (encounter_order_page_in) the zones' firing positions, each zone's first and count, and whether an
 	encounter's firing positions are now fp_pool's */
 	struct rt_firing_position *zone_positions;
-	long *zone_first, *zone_count;
+	int32_t *zone_first, *zone_count;
 	short zone_total;
 	boolean pool_owned[128];
-	long orders_paged, orders_unpaged;
+	int32_t orders_paged, orders_unpaged;
 	/* (h2_ai_scary_target_retreat) the AI globals' player and berserking actor scariness (0x160, 0x164 in
 	MCC's layout), each weapon's AI scariness by its name, this engine's weapon tag (NONE: not matched yet) */
 	real player_scariness, berserk_scariness;
 	short weapon_scariness_count;
-	struct { char name[96]; real value; long ce_tag; } weapon_scariness[RT_MAXIMUM_WEAPON_SCARINESS];
-	long scary_retreats;
+	struct { char name[96]; real value; int32_t ce_tag; } weapon_scariness[RT_MAXIMUM_WEAPON_SCARINESS];
+	int32_t scary_retreats;
 	/* an actor's (by absolute index) starting location (NONE) */
 	short actor_location[RT_MAXIMUM_ACTORS];
 	/* (h2_ai_vocalization_gesture) the dialogue globals' vocalizations with a gesture: their names and animation impulses */
@@ -2804,35 +2804,35 @@ static struct
 	/* (h2_ai_berserk_update: each actor charging at the last tick) */
 	boolean actor_charging[RT_MAXIMUM_ACTORS];
 	/* (squad_members_update: each actor's datum index and the squad it counts in) */
-	long member_actor[RT_MAXIMUM_ACTORS];
+	int32_t member_actor[RT_MAXIMUM_ACTORS];
 	short member_squad[RT_MAXIMUM_ACTORS];
-	long charge_berserks;
+	int32_t charge_berserks;
 	/* (ai_disposable: the actor's datum index while it is disposable - Halo 2's
 	actor +0x0c - else NONE) */
-	long actor_disposable[RT_MAXIMUM_ACTORS];
-	long disposed_actors, disposed_vehicles, disposal_kept, squad_vehicles_erased, go_to_long_waits;
+	int32_t actor_disposable[RT_MAXIMUM_ACTORS];
+	int32_t disposed_actors, disposed_vehicles, disposal_kept, squad_vehicles_erased, go_to_long_waits;
 	/* (h2_ai_actor_output) a driver's ticks pressing on without moving, and
 	its ticks backing off from what stops it */
 	short foot_stuck[RT_MAXIMUM_ACTORS];
 	real_point3d foot_stuck_at[RT_MAXIMUM_ACTORS];   /* (where its stuck window began) */
-	long foot_jumps;
+	int32_t foot_jumps;
 	short drive_stuck[RT_MAXIMUM_ACTORS], drive_reverse[RT_MAXIMUM_ACTORS];
 	/* (a driver this engine drives: its ticks without a path to its command
 	script's point) */
 	short drive_pathless[RT_MAXIMUM_ACTORS];
 	/* (driver_order_goal) the place last found and when (every half second), whether it was logged */
-	long drive_goal_tick[RT_MAXIMUM_ACTORS];
+	int32_t drive_goal_tick[RT_MAXIMUM_ACTORS];
 	real_point3d drive_goal_at[RT_MAXIMUM_ACTORS];
 	boolean drive_goal_found[RT_MAXIMUM_ACTORS], drive_goal_logged[RT_MAXIMUM_ACTORS];
 	struct rt_command_script command_scripts[RT_MAXIMUM_COMMAND_SCRIPTS];
 	struct rt_scene *scene_table;
 	short scene_table_count;
 	/* (ai_vehicle_reserve: the vehicles AI may not enter) */
-	long reserved_vehicles[64];
+	int32_t reserved_vehicles[64];
 	short reserved_vehicle_count;
 	/* (ai_suppress_combat: by actor) */
-	unsigned long combat_suppressed[RT_MAXIMUM_ACTORS / 32 + 1];
-	long placed, killed_seen, command_scripts_run, command_scripts_waiting_max, orders_set, orders_unknown;
+	uint32_t combat_suppressed[RT_MAXIMUM_ACTORS / 32 + 1];
+	int32_t placed, killed_seen, command_scripts_run, command_scripts_waiting_max, orders_set, orders_unknown;
 	/* (HALO_H2_CS_IN_ACTOR: command scripts run by their actor's update -
 	h2_ai_command_scripts_run -: runs, scripts ended there, and ticks a due
 	thread was left unrun because its actor was not updated) */
@@ -2841,74 +2841,74 @@ static struct
 	actor activation - every actor of the loaded BSP updated, not this
 	engine's encounters out of the players' sight put to sleep) */
 	boolean actor_activation;
-	long cs_actor_runs, cs_actor_ends, cs_unrun_ticks, cs_rest_runs, cs_actor_aborts;
-	long cs_action_steps, cs_actions_done;
-	long encounters_relocated, actors_relocated, actors_out_of_bsp;
+	int32_t cs_actor_runs, cs_actor_ends, cs_unrun_ticks, cs_rest_runs, cs_actor_aborts;
+	int32_t cs_action_steps, cs_actions_done;
+	int32_t encounters_relocated, actors_relocated, actors_out_of_bsp;
 	/* (HALO_H2_ACTOR_ACTIVATION: each actor's BSP - Halo 2's +0x3e - and the
 	actor it is of) */
 	short actor_bsp[RT_MAXIMUM_ACTORS];
-	long actor_bsp_datum[RT_MAXIMUM_ACTORS];
-	long go_to_arrived, go_to_timed_out, go_to_glides;
-	long location_variants_applied;
-	long turrets_deployed, script_grenades, units_attached, follow_updates, follow_positions_cleared, secondary_sets, player_vehicle_boardings;
-	long dual_wielders; /* (actors placed holding a left weapon) */
-	long walk_door_waits; /* (walks that stopped at a door not fully open) */
-	long actor_index_counts, actor_index_actions; /* (calls naming one actor: ai_index_names_actor) */
+	int32_t actor_bsp_datum[RT_MAXIMUM_ACTORS];
+	int32_t go_to_arrived, go_to_timed_out, go_to_glides;
+	int32_t location_variants_applied;
+	int32_t turrets_deployed, script_grenades, units_attached, follow_updates, follow_positions_cleared, secondary_sets, player_vehicle_boardings;
+	int32_t dual_wielders; /* (actors placed holding a left weapon) */
+	int32_t walk_door_waits; /* (walks that stopped at a door not fully open) */
+	int32_t actor_index_counts, actor_index_actions; /* (calls naming one actor: ai_index_names_actor) */
 	/* (HALO_H2_AI_STUCK: actors on foot that mean to move and do not, by place) */
-	struct { real_point3d at; long time; short stuck; } stuck_watch[RT_MAXIMUM_ACTORS];
-	struct { short x, y, z; long seconds; short bsp; short action; char what[24]; char blocked[24]; real_point3d to; } stuck_places[64];
+	struct { real_point3d at; int32_t time; short stuck; } stuck_watch[RT_MAXIMUM_ACTORS];
+	struct { short x, y, z; int32_t seconds; short bsp; short action; char what[24]; char blocked[24]; real_point3d to; } stuck_places[64];
 	short stuck_place_count;
-	long stuck_seconds, moving_seconds;
-	long positions_given_up;
+	int32_t stuck_seconds, moving_seconds;
+	int32_t positions_given_up;
 	short squad_peak[MAXIMUM_SQUADS];
 	short only_squad;
-	long last_men;
-	long foot_route_until[RT_MAXIMUM_ACTORS];
-	long foot_advance_next[RT_MAXIMUM_ACTORS];
+	int32_t last_men;
+	int32_t foot_route_until[RT_MAXIMUM_ACTORS];
+	int32_t foot_advance_next[RT_MAXIMUM_ACTORS];
 	boolean foot_route_free[RT_MAXIMUM_ACTORS];
-	long foot_advances, foot_returns;
-	long foot_search_tick, foot_searches_refused;
+	int32_t foot_advances, foot_returns;
+	int32_t foot_search_tick, foot_searches_refused;
 	short foot_searches_this_tick;
 	boolean route_timing;
-	long route_searches, route_microseconds, route_worst, route_tick, route_tick_sum, route_worst_tick, route_tick_count, route_worst_tick_count;
+	int32_t route_searches, route_microseconds, route_worst, route_tick, route_tick_sum, route_worst_tick, route_tick_count, route_worst_tick_count;
 	boolean order_camo[RT_MAXIMUM_ACTORS];
-	long surprise_actor[RT_MAXIMUM_ACTORS], surprise_start[RT_MAXIMUM_ACTORS], surprises;
+	int32_t surprise_actor[RT_MAXIMUM_ACTORS], surprise_start[RT_MAXIMUM_ACTORS], surprises;
 	char surprise_state[RT_MAXIMUM_ACTORS];
 	boolean surprise_walking[RT_MAXIMUM_ACTORS];
 	real_point3d foot_route_from[RT_MAXIMUM_ACTORS];
-	long foot_route_started[RT_MAXIMUM_ACTORS];
-	long foot_routes, foot_route_failures, foot_hops, foot_hoists;
-	long cs_hop_routes;   /* (cs_go_to_step: go-tos on Halo 2's route for its hop) */
-	long cs_route_until[RT_MAXIMUM_ACTORS];   /* (cs_go_to_step: the tick its go-to's own route runs to; 0 none) */
-	long route_launch[RT_MAXIMUM_ACTORS];   /* (route_jump_launch: the tick + 1 of an actor's launch, 0 none) */
-	long route_launches;
-	long fliers_moved, flier_turns_made;
+	int32_t foot_route_started[RT_MAXIMUM_ACTORS];
+	int32_t foot_routes, foot_route_failures, foot_hops, foot_hoists;
+	int32_t cs_hop_routes;   /* (cs_go_to_step: go-tos on Halo 2's route for its hop) */
+	int32_t cs_route_until[RT_MAXIMUM_ACTORS];   /* (cs_go_to_step: the tick its go-to's own route runs to; 0 none) */
+	int32_t route_launch[RT_MAXIMUM_ACTORS];   /* (route_jump_launch: the tick + 1 of an actor's launch, 0 none) */
+	int32_t route_launches;
+	int32_t fliers_moved, flier_turns_made;
 	real_vector3d flier_turns[RT_MAXIMUM_ACTORS];
-	long flier_turn_times[RT_MAXIMUM_ACTORS];
+	int32_t flier_turn_times[RT_MAXIMUM_ACTORS];
 	real_point3d flier_goals[RT_MAXIMUM_ACTORS];
-	long flier_goal_times[RT_MAXIMUM_ACTORS];
+	int32_t flier_goal_times[RT_MAXIMUM_ACTORS];
 	boolean trigger_test_logged;
 	boolean dialogue_off, dialogue_switched_off;
-	long scene_switches;
-	long deaths, last_report_time;
+	int32_t scene_switches;
+	int32_t deaths, last_report_time;
 	/* (the log: who killed whom) each unit watched, its squad (Halo 2's;
 	NONE: a player's) */
-	struct { long unit_index; short squad; boolean dead; long encounter; short ce_squad; short type; short team; short clump; } watched[RT_MAXIMUM_ACTORS + 16];
+	struct { int32_t unit_index; short squad; boolean dead; int32_t encounter; short ce_squad; short type; short team; short clump; } watched[RT_MAXIMUM_ACTORS + 16];
 	/* (clumps_update) Halo 2's clumps (0x502420): each actor's (its absolute index) clump + 1 (0: none), and the
 	clumps - a team's actors within 6 wu of the centroid of its members */
 	short clump_of[RT_MAXIMUM_ACTORS];
-	long clump_actor[RT_MAXIMUM_ACTORS];
+	int32_t clump_actor[RT_MAXIMUM_ACTORS];
 	struct { boolean used; short team; short count; real_point3d center; } clumps[RT_MAXIMUM_ACTORS];
 	/* (h2_ai_behaviour_enabled) the scenario's style palette and the characters' own styles: each style's five
 	behaviour bitfields (bit n: the behaviour of index n in the order of the behaviour names the maps hold) */
-	struct { unsigned long bits[5]; boolean valid; long special; } styles[16];
-	struct { char name[40]; unsigned long bits[5]; boolean valid; } character_styles[64];
+	struct { uint32_t bits[5]; boolean valid; int32_t special; } styles[16];
+	struct { char name[40]; uint32_t bits[5]; boolean valid; } character_styles[64];
 	/* (the path settings of each character, by name: its own style's special
 	movement (style 0x4C, a block of longs: bit 0 jump, 1 climb, 2 vault, 3
 	mount, 4 hoist, 5 wall jump; NONE: no style), its movement properties' jump
 	height (0x1A: 0 none, 1 down, 2 step, 3 crouch, 4 stand, 5 storey, 6 tower,
 	7 infinite) and movement hints (0x1C)) */
-	struct { char name[40]; long special; short jump_height; unsigned long movement_hints; real radius; } path_characters[96];
+	struct { char name[40]; int32_t special; short jump_height; uint32_t movement_hints; real radius; } path_characters[96];
 	short path_character_count;
 	short character_style_count;
 	/* (h2_ai_danger_values) the AI globals' dangers: broadly facing, shooting near, shooting at, extremely close,
@@ -2916,61 +2916,61 @@ static struct
 	real dangers[8];
 	boolean dangers_read;
 	/* (peer_dead_retreat) when each actor (its absolute index) last heard of a peer's death */
-	long peer_death_time[RT_MAXIMUM_ACTORS];
+	int32_t peer_death_time[RT_MAXIMUM_ACTORS];
 	/* (h2_ai_unit_killed_by_script) the units ai_kill killed lately (no leader-dead retreat for them) */
-	long script_killed[32];
+	int32_t script_killed[32];
 	short script_killed_next;
 	short watched_count;
-	long kills_by_player, kills_by_ai, player_deaths;
-	long last_update_time;
-	long reverts;
-	long sections_broken;
-	long vehicles_made, vehicles_boarded;
-	long placement_scripts;
+	int32_t kills_by_player, kills_by_ai, player_deaths;
+	int32_t last_update_time;
+	int32_t reverts;
+	int32_t sections_broken;
+	int32_t vehicles_made, vehicles_boarded;
+	int32_t placement_scripts;
 	/* (ai_cannot_die, object_cannot_die) the objects hurt but not killed */
-	long cannot_die[64];
+	int32_t cannot_die[64];
 	short cannot_die_count;
 	short pending_bsp;
-	long pending_bsp_time;
+	int32_t pending_bsp_time;
 	/* (the scripted fliers: a Phantom's or Pelican's flight, flyers_update) */
 	struct rt_flyer
 	{
 		boolean used;
-		long vehicle;
+		int32_t vehicle;
 		real_point3d hold;    /* where it hovers when not flying to a point */
 		real_vector3d velocity; /* (a tick's: lags its controls, its bank's slip) */
 		boolean holding;
 		boolean pilotless;    /* (its pilot killed or out: hovering where it is, its cargo let go) */
 		real speed;           /* now, a tick's */
-		long riders[16];      /* (its riders last tick: those gone dropped) */
+		int32_t riders[16];      /* (its riders last tick: those gone dropped) */
 		short rider_count;
 	} flyers[RT_MAXIMUM_FLYERS];
 	/* (a dropship's troops on their way down: no falling damage until they
 	have landed) */
-	struct { long unit; long time; } dropped[32];
+	struct { int32_t unit; int32_t time; } dropped[32];
 	short dropped_count;
 	/* (a dropship's cargo: a vehicle carried at a cargo seat's marker -
 	ai_place_in_vehicle of a vehicle's squad -, let go by vehicle_unload) */
-	struct { long carrier, cargo; char label[32]; char marker[32]; } cargo[16];
+	struct { int32_t carrier, cargo; char label[32]; char marker[32]; } cargo[16];
 	short cargo_count;
-	long cargo_marker_missing;
-	long flights, drives, scenes, drive_unsticks, flier_shots;
-	long initial_orders, initial_orders_logged;
-	long drives_taken_over;
+	int32_t cargo_marker_missing;
+	int32_t flights, drives, scenes, drive_unsticks, flier_shots;
+	int32_t initial_orders, initial_orders_logged;
+	int32_t drives_taken_over;
 	/* (the Flood: flood_ready) */
 	boolean flood_ready;
-	long flood_carrier_biped;
+	int32_t flood_carrier_biped;
 	short carrier_spawn_count;
 	real carrier_spawn_velocity;
-	long carriers_burst, infection_spawned;
-	long flood_infection_biped;
-	struct { long biped, variant; short kind; } flood_combat[4];
+	int32_t carriers_burst, infection_spawned;
+	int32_t flood_infection_biped;
+	struct { int32_t biped, variant; short kind; } flood_combat[4];
 	short flood_combat_count;
-	long reanimated;
+	int32_t reanimated;
 	/* (the bodies an infection form goes to: Halo 2's infect impulse, flood_update) */
-	struct { real_point3d marker; long body, form; } reanimation_bodies[16];
+	struct { real_point3d marker; int32_t body, form; } reanimation_bodies[16];
 	short reanimation_bodies_count;
-	unsigned long unit_spawn_count_offset;
+	uint32_t unit_spawn_count_offset;
 	/* (the combat forms' feign death: Halo 2's elite and human forms') */
 	struct { real threshold, time, chance, repeat; } feign[2];
 	/* (ai_trigger_test: its ai's squads, condition_squads) */
@@ -3001,7 +3001,7 @@ enum
 	RT_VARIANT_STATES = 4,
 };
 
-H2_ALIGN static float h2_ai_read_real(struct h2_cache *cache, unsigned long address)
+H2_ALIGN static float h2_ai_read_real(struct h2_cache *cache, uint32_t address)
 {
 	unsigned char const *p = h2_cache_at(cache, address, 4);
 	float value = 0.0f;
@@ -3033,7 +3033,7 @@ struct rt_variant
 
 static struct
 {
-	long definition;
+	int32_t definition;
 	short count;
 	short defaults[RT_MAXIMUM_VARIANTS];
 	short default_count;
@@ -3041,17 +3041,17 @@ static struct
 	struct rt_variant *variants;
 	/* (this engine's biped made for it, and its Halo 2 model's (hlmt) disappear
 	distance, +0x28 - 0 none: ai_disposable's visibility, not yet confirmed) */
-	long unit_definition;
+	int32_t unit_definition;
 	real disappear_distance;
 } rt_variant_bipeds[RT_VARIANT_BIPEDS];
 
-static long rt_variants_applied;
+static int32_t rt_variants_applied;
 /* (measured in the original game) each placed actor's first move: the update it may pick its first destination
 (placement + 16 + its place in the placement), and the update it set off (the slow start); 0 = no gate */
-static long rt_first_move_at[RT_MAXIMUM_ACTORS];
-static long rt_first_move_actor[RT_MAXIMUM_ACTORS];
-static long rt_first_move_started[RT_MAXIMUM_ACTORS];
-static long rt_first_move_batch_tick, rt_first_move_batch_count;
+static int32_t rt_first_move_at[RT_MAXIMUM_ACTORS];
+static int32_t rt_first_move_actor[RT_MAXIMUM_ACTORS];
+static int32_t rt_first_move_started[RT_MAXIMUM_ACTORS];
+static int32_t rt_first_move_batch_tick, rt_first_move_batch_count;
 
 H2_ALIGN static void variants_dispose(void)
 {
@@ -3095,9 +3095,9 @@ H2_ALIGN static void variants_read(struct h2_cache *cache)
 	for (b = 0; b < RT_VARIANT_BIPEDS; b++)
 	{
 		char ce_name[128];
-		long definition, h2_biped, hlmt, variant_count, i;
+		int32_t definition, h2_biped, hlmt, variant_count, i;
 		struct h2_cache_tag t, h;
-		unsigned long variants;
+		uint32_t variants;
 		struct object_definition *object_definition;
 		struct model *model;
 
@@ -3137,8 +3137,8 @@ H2_ALIGN static void variants_read(struct h2_cache *cache)
 		for (i = 0; i < variant_count; i++)
 		{
 			struct rt_variant *v = &rt_variant_bipeds[b].variants[i];
-			long region_count, r;
-			unsigned long regions;
+			int32_t region_count, r;
+			uint32_t regions;
 
 			h2_cache_string(cache, h2_cache_read32(cache, variants + 0x38 * i), v->name, sizeof(v->name));
 			if (!strcmp(v->name, "default"))
@@ -3163,8 +3163,8 @@ H2_ALIGN static void variants_read(struct h2_cache *cache)
 			{
 				char region_name[64];
 				short region;
-				long permutation_count, k;
-				unsigned long permutations;
+				int32_t permutation_count, k;
+				uint32_t permutations;
 
 				h2_cache_string(cache, h2_cache_read32(cache, regions + 0x14 * r), region_name, sizeof(region_name));
 				region = model_region_find(model, region_name);
@@ -3183,8 +3183,8 @@ H2_ALIGN static void variants_read(struct h2_cache *cache)
 					pilot's helmet and visor, MCC's Outskirts intro) */
 					if (!permutation_name[0])
 					{
-						long state_count;
-						unsigned long states;
+						int32_t state_count;
+						uint32_t states;
 
 						if (h2_cache_block(cache, permutations + 0x20 * k + 0xC, 0x18, &state_count, &states) && state_count > 0)
 							h2_cache_string(cache, h2_cache_read32(cache, states), permutation_name, sizeof(permutation_name));
@@ -3198,8 +3198,8 @@ H2_ALIGN static void variants_read(struct h2_cache *cache)
 					if (permutation != NONE && h2_ai_read_real(cache, permutations + 0x20 * k + 8) > 0.0f)
 					{
 						short choice = v->regions[v->region_count].choice_count;
-						long state_count;
-						unsigned long states;
+						int32_t state_count;
+						uint32_t states;
 
 						v->regions[v->region_count].weights[choice] = h2_ai_read_real(cache, permutations + 0x20 * k + 8);
 						v->regions[v->region_count].choices[choice] = (signed char)permutation;
@@ -3208,7 +3208,7 @@ H2_ALIGN static void variants_read(struct h2_cache *cache)
 						probability at 0x14, not the first alone) */
 						if (permutation_name[0] && h2_cache_block(cache, permutations + 0x20 * k + 0xC, 0x18, &state_count, &states))
 						{
-							long q;
+							int32_t q;
 
 							for (q = 0; q < state_count && v->regions[v->region_count].state_counts[choice] < RT_VARIANT_STATES; q++)
 							{
@@ -3260,8 +3260,8 @@ made: an AI's character's) */
 H2_ALIGN static void variant_change_colours(struct object_datum *object, short biped, char const *variant)
 {
 	struct h2_cache *cache = h2_scripts_cache();
-	long tag, count, i;
-	unsigned long colours;
+	int32_t tag, count, i;
+	uint32_t colours;
 	struct h2_cache_tag t;
 
 	if (!cache || HALO_ENV_ONCE("HALO_H2_NO_VARIANT_COLOURS") || (tag = h2_bipeds_made_from(cache, biped)) == NONE || !h2_cache_tag_get(cache, tag, &t) ||
@@ -3273,11 +3273,11 @@ H2_ALIGN static void variant_change_colours(struct object_datum *object, short b
 	{
 		short slot = i == 0 ? _object_change_color_c : _object_change_color_d;
 
-		long permutation_count, k, pass;
-		unsigned long permutations;
+		int32_t permutation_count, k, pass;
+		uint32_t permutations;
 		float total = 0.0f, pick;
 
-		if (!h2_cache_block(cache, colours + 0x10 * (unsigned long)i, 0x20, &permutation_count, &permutations) || permutation_count < 1)
+		if (!h2_cache_block(cache, colours + 0x10 * (uint32_t)i, 0x20, &permutation_count, &permutations) || permutation_count < 1)
 			continue;
 		/* (those naming the variant; else those naming none; else a minor's:
 		05a's shieldless Jackal has none of its own, no colour at all gave his
@@ -3287,9 +3287,9 @@ H2_ALIGN static void variant_change_colours(struct object_datum *object, short b
 			for (k = 0; k < permutation_count; k++)
 			{
 				char name[64];
-				float weight = readf(cache, permutations + 0x20 * (unsigned long)k);
+				float weight = readf(cache, permutations + 0x20 * (uint32_t)k);
 
-				h2_cache_string(cache, h2_cache_read32(cache, permutations + 0x20 * (unsigned long)k + 0x1C), name, sizeof(name));
+				h2_cache_string(cache, h2_cache_read32(cache, permutations + 0x20 * (uint32_t)k + 0x1C), name, sizeof(name));
 				if (pass == 0 ? !strcmp(name, variant) : pass == 1 ? !name[0] : !strcmp(name, "minor"))
 					total += weight > 0.0f ? weight : 1.0f;
 			}
@@ -3302,7 +3302,7 @@ H2_ALIGN static void variant_change_colours(struct object_datum *object, short b
 		for (k = 0; k < permutation_count; k++)
 		{
 			char name[64];
-			unsigned long at = permutations + 0x20 * (unsigned long)k;
+			uint32_t at = permutations + 0x20 * (uint32_t)k;
 			float weight = readf(cache, at), a;
 
 			h2_cache_string(cache, h2_cache_read32(cache, at + 0x1C), name, sizeof(name));
@@ -3335,7 +3335,7 @@ the scripts' object_set_permutation / object_set_region_state, all at the
 permutations the engine chose at the object's creation. The object's
 own eight regions (MAXIMUM_REGIONS_PER_OBJECT); a region past them - a
 Marine's ninth - is not kept (the renderer draws the eight). */
-void object_region_permutation_set(long object_index, short region_index, byte permutation_index)
+void object_region_permutation_set(int32_t object_index, short region_index, byte permutation_index)
 {
 	struct object_datum *object = object_index != NONE ? object_try_and_get(object_index) : NULL;
 	short region_count;
@@ -3348,7 +3348,7 @@ void object_region_permutation_set(long object_index, short region_index, byte p
 		permutations[region_index] = permutation_index;
 }
 
-byte object_region_permutation_get(long object_index, short region_index)
+byte object_region_permutation_get(int32_t object_index, short region_index)
 {
 	struct object_datum *object = object_index != NONE ? object_try_and_get(object_index) : NULL;
 	short region_count;
@@ -3364,7 +3364,7 @@ byte object_region_permutation_get(long object_index, short region_index)
 character's variant: the one its placement names (variant_number, the
 variant's index + 1), else one of its defaults */
 H2_ALIGN void h2_ai_object_variant(
-	long object_index,
+	int32_t object_index,
 	short variant_number)
 {
 	struct object_datum *object = object_get(object_index);
@@ -3444,7 +3444,7 @@ H2_ALIGN void h2_ai_object_variant(
 }
 
 /* (object_set_variant <object> <string_id>) */
-H2_ALIGN static short variant_find(long object_index, char const *name);
+H2_ALIGN static short variant_find(int32_t object_index, char const *name);
 
 /* a placed actor's unit shows one of its Halo 2 character's variants
 (the character's variants block, 0x2C, 0xC each: the variant's name -
@@ -3456,7 +3456,7 @@ H2_ALIGN static void character_variant_apply(struct actor_datum const *actor)
 	struct h2_cache *cache = h2_scripts_cache();
 	char character[96];
 	char const *name;
-	long tag = NONE, i, guard;
+	int32_t tag = NONE, i, guard;
 
 	if (!cache || actor->meta.unit_index == NONE || actor->meta.variant_definition_index == NONE || HALO_ENV_ONCE("HALO_H2_NO_CHARACTER_VARIANTS"))
 		return;
@@ -3482,8 +3482,8 @@ H2_ALIGN static void character_variant_apply(struct actor_datum const *actor)
 	for (guard = 0; tag != NONE && guard < MAXIMUM_INHERITANCE; guard++)
 	{
 		struct h2_cache_tag t;
-		long count;
-		unsigned long variants;
+		int32_t count;
+		uint32_t variants;
 
 		if (!h2_cache_tag_get(cache, tag, &t) || t.group_tag != 'char')
 			return;
@@ -3493,7 +3493,7 @@ H2_ALIGN static void character_variant_apply(struct actor_datum const *actor)
 			short number;
 
 			i = count == 1 ? 0 : random_range(0, (short)MIN(count, 32000));
-			if (h2_cache_string(cache, h2_cache_read32(cache, variants + 0xC * (unsigned long)i), text, sizeof(text)) &&
+			if (h2_cache_string(cache, h2_cache_read32(cache, variants + 0xC * (uint32_t)i), text, sizeof(text)) &&
 				(number = variant_find(actor->meta.unit_index, text)) != NONE)
 			{
 				h2_ai_object_variant(actor->meta.unit_index, number);
@@ -3506,7 +3506,7 @@ H2_ALIGN static void character_variant_apply(struct actor_datum const *actor)
 	}
 }
 
-H2_ALIGN static short variant_find(long object_index, char const *name)
+H2_ALIGN static short variant_find(int32_t object_index, char const *name)
 {
 	struct object_datum *object = object_get(object_index);
 	short b, i;
@@ -3536,12 +3536,12 @@ enum
 
 static struct
 {
-	long count;
+	int32_t count;
 	/* (radio: its default sound effect's - 1 radio_default, heard unspatialized
 	wherever its speaker is; 2 radio_3d, the speaker's voice near, the radio's
 	far; 0 the speaker's voice) */
 	struct rt_line { char name[12]; char sound[100]; char radio; } *lines;
-	long played, not_played;
+	int32_t played, not_played;
 } rt_dialogue;
 
 H2_ALIGN static void dialogue_dispose(void)
@@ -3552,13 +3552,13 @@ H2_ALIGN static void dialogue_dispose(void)
 
 H2_ALIGN static void dialogue_read(struct h2_cache *cache)
 {
-	long tag, count = h2_cache_tag_count(cache);
+	int32_t tag, count = h2_cache_tag_count(cache);
 
 	for (tag = 0; tag < count; tag++)
 	{
 		struct h2_cache_tag t;
-		long line_count, i;
-		unsigned long lines;
+		int32_t line_count, i;
+		uint32_t lines;
 
 		if (!h2_cache_tag_get(cache, tag, &t) || t.group_tag != 'mdlg' ||
 			!h2_cache_block(cache, t.address, 0x10, &line_count, &lines) || line_count <= 0)
@@ -3570,8 +3570,8 @@ H2_ALIGN static void dialogue_read(struct h2_cache *cache)
 		for (i = 0; i < line_count && rt_dialogue.count < RT_MAXIMUM_LINES; i++)
 		{
 			struct rt_line *l = &rt_dialogue.lines[rt_dialogue.count];
-			long variant_count, sound;
-			unsigned long variants;
+			int32_t variant_count, sound;
+			uint32_t variants;
 			char const *name;
 
 			if (!h2_cache_string(cache, h2_cache_read32(cache, lines + 0x10 * i), l->name, sizeof(l->name)) ||
@@ -3592,16 +3592,16 @@ H2_ALIGN static void dialogue_read(struct h2_cache *cache)
 		}
 	}
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-		platform_log("h2 ai: mission dialogue: %ld lines", rt_dialogue.count);
+		platform_log("h2 ai: mission dialogue: %d lines", rt_dialogue.count);
 }
 
 /* (h2_scripts.c, h2_sound.c's script sounds) the lines' sounds, the first
 `maximum` (h2_sound.c gives each the pool sound that plays it) */
-H2_ALIGN long h2_ai_dialogue_sound_names(
+H2_ALIGN int32_t h2_ai_dialogue_sound_names(
 	char const **names,
-	long maximum)
+	int32_t maximum)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < rt_dialogue.count && i < maximum; i++)
 		names[i] = rt_dialogue.lines[i].sound;
@@ -3610,15 +3610,15 @@ H2_ALIGN long h2_ai_dialogue_sound_names(
 
 /* a line played on an object (NONE: none - the player's then); its length
 in ticks (three seconds when it cannot be heard: the scripts sleep for it) */
-H2_ALIGN static short dialogue_play(char const *line, long object_index)
+H2_ALIGN static short dialogue_play(char const *line, int32_t object_index)
 {
-	long i;
+	int32_t i;
 
 	/* (no speaker - a radio line, or one whose speaker is gone: heard on the
 	player) */
 	if (object_index == NONE || !object_try_and_get(object_index))
 	{
-		long player_index = local_player_get_player_index(0);
+		int32_t player_index = local_player_get_player_index(0);
 
 		object_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
 	}
@@ -3650,14 +3650,14 @@ H2_ALIGN static short dialogue_play(char const *line, long object_index)
 	}
 	rt_dialogue.not_played++;
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-		platform_log("h2 ai: line '%s' not heard (%s, speaker %lx)", line ? line : "(none)",
+		platform_log("h2 ai: line '%s' not heard (%s, speaker %x)", line ? line : "(none)",
 			i < rt_dialogue.count ? rt_dialogue.lines[i].sound : "no such line", object_index);
 	/* (a line not heard still takes its own time, as Halo 2's does: its
 	length from the level's gestalt (h2_sound_length_ticks); three seconds
 	for one not known) */
 	if (i < rt_dialogue.count)
 	{
-		long known = h2_sound_length_ticks(rt_dialogue.lines[i].sound);
+		int32_t known = h2_sound_length_ticks(rt_dialogue.lines[i].sound);
 
 		if (known > 0)
 			return (short)known;
@@ -3677,21 +3677,21 @@ H2_ALIGN void h2_ai_dispose_from_old_map(
 	if (rt.loaded)
 		stuck_report();
 	if (rt.loaded)
-		platform_log("h2 ai: %s left: %ld squads placed, %ld died (%ld by players, %ld by the AI), players killed %ld, %ld command scripts run, %ld orders given (%ld unknown), %ld orders ended, "
-			"cs_go_to %ld arrived %ld failed (no path), %ld waited past 30 s; %ld charge berserks; %ld turrets deployed, %ld script grenades, %ld units attached, %ld follow updates (%ld positions let go), %ld secondary area sets, %ld boarded the player's vehicle; %ld vehicles made, %ld riders seated; %ld variants shown; dialogue lines %ld played, %ld not heard; one-actor ai indices: %ld counts, %ld actions; disposal: %ld actors, %ld vehicles erased, %ld kept a pass; ai_erase: %ld squad vehicles",
+		platform_log("h2 ai: %s left: %d squads placed, %d died (%d by players, %d by the AI), players killed %d, %d command scripts run, %d orders given (%d unknown), %d orders ended, "
+			"cs_go_to %d arrived %d failed (no path), %d waited past 30 s; %d charge berserks; %d turrets deployed, %d script grenades, %d units attached, %d follow updates (%d positions let go), %d secondary area sets, %d boarded the player's vehicle; %d vehicles made, %d riders seated; %d variants shown; dialogue lines %d played, %d not heard; one-actor ai indices: %d counts, %d actions; disposal: %d actors, %d vehicles erased, %d kept a pass; ai_erase: %d squad vehicles",
 			rt.map_name, rt.placed, rt.deaths, rt.kills_by_player, rt.kills_by_ai, rt.player_deaths,
 			rt.command_scripts_run, rt.orders_set, rt.orders_unknown,
 			rt.orders_ended, rt.go_to_arrived, rt.go_to_timed_out, rt.go_to_long_waits, rt.charge_berserks, rt.turrets_deployed, rt.script_grenades, rt.units_attached, rt.follow_updates, rt.follow_positions_cleared, rt.secondary_sets, rt.player_vehicle_boardings, rt.vehicles_made, rt.vehicles_boarded, rt_variants_applied,
 			rt_dialogue.played, rt_dialogue.not_played, rt.actor_index_counts, rt.actor_index_actions, rt.disposed_actors, rt.disposed_vehicles, rt.disposal_kept, rt.squad_vehicles_erased);
 	if (rt.loaded && rt.cs_in_actor)
-		platform_log("h2 ai: %s left: command scripts in their actor's update: %ld thread runs (%ld of actors this engine did not update), %ld scripts returned there, %ld aborted there, %ld due threads left unrun; "
-			"%ld action steps while the thread slept -3, %ld actions done",
+		platform_log("h2 ai: %s left: command scripts in their actor's update: %d thread runs (%d of actors this engine did not update), %d scripts returned there, %d aborted there, %d due threads left unrun; "
+			"%d action steps while the thread slept -3, %d actions done",
 			rt.map_name, rt.cs_actor_runs, rt.cs_rest_runs, rt.cs_actor_ends, rt.cs_actor_aborts, rt.cs_unrun_ticks, rt.cs_action_steps, rt.cs_actions_done);
 	if (rt.loaded && rt.actor_activation)
-		platform_log("h2 ai: %s left: Halo 2's actor activation: %ld encounters moved to the loaded BSP, %ld actors put to sleep out of it, %ld woken in it",
+		platform_log("h2 ai: %s left: Halo 2's actor activation: %d encounters moved to the loaded BSP, %d actors put to sleep out of it, %d woken in it",
 			rt.map_name, rt.encounters_relocated, rt.actors_out_of_bsp, rt.actors_relocated);
 	if (rt.loaded && (rt.orders_paged || rt.orders_unpaged))
-		platform_log("h2 ai: %s left: %ld orders' firing positions paged into their encounter, %ld with none to page in",
+		platform_log("h2 ai: %s left: %d orders' firing positions paged into their encounter, %d with none to page in",
 			rt.map_name, rt.orders_paged, rt.orders_unpaged);
 	if (rt.loaded || rt.map_name[0])
 		h2_scripts_set_bsp_switcher(NULL, NULL);
@@ -3740,16 +3740,16 @@ world's origin, fell into the shaft and out of the world - and no sectors.
 HALO_H2_XBOX_NO_BSP_AI=1: as before (none on the Xbox) */
 #include "h2_map_source.h"
 
-static long ai_structure_bsps_begin(struct h2_cache *cache)
+static int32_t ai_structure_bsps_begin(struct h2_cache *cache)
 {
 	return h2_map_source_has(cache, _h2_map_feature_bsps_as_tags) ? NONE : h2_cache_structure_selected(cache);
 }
 
-static boolean ai_structure_bsp(struct h2_cache *cache, long index, struct h2_cache_tag *bsp)
+static boolean ai_structure_bsp(struct h2_cache *cache, int32_t index, struct h2_cache_tag *bsp)
 {
 	if (!h2_map_source_has(cache, _h2_map_feature_bsps_as_tags))
 	{
-		unsigned long address = 0, lightmap;
+		uint32_t address = 0, lightmap;
 		char why[H2_CACHE_WHY_SIZE];
 
 		if (getenv("HALO_H2_XBOX_NO_BSP_AI") || !h2_cache_structure_load(cache, index, &address, &lightmap, why, sizeof(why)) || !address)
@@ -3761,24 +3761,24 @@ static boolean ai_structure_bsp(struct h2_cache *cache, long index, struct h2_ca
 	return h2_cache_tag_get(cache, h2_cache_structure_tag(cache, index), bsp);
 }
 
-static void ai_structure_bsps_end(struct h2_cache *cache, long selected)
+static void ai_structure_bsps_end(struct h2_cache *cache, int32_t selected)
 {
 	if (selected != NONE && !h2_map_source_has(cache, _h2_map_feature_bsps_as_tags))
 	{
-		unsigned long address, lightmap;
+		uint32_t address, lightmap;
 		char why[H2_CACHE_WHY_SIZE];
 
 		h2_cache_structure_load(cache, selected, &address, &lightmap, why, sizeof(why));
 	}
 }
 
-H2_ALIGN static void frames_read(struct h2_cache *cache, unsigned long scenario)
+H2_ALIGN static void frames_read(struct h2_cache *cache, uint32_t scenario)
 {
 	enum { MAXIMUM_MOBILE = 64 };
-	struct { long tag; real_point3d position; } mobile[MAXIMUM_MOBILE];
+	struct { int32_t tag; real_point3d position; } mobile[MAXIMUM_MOBILE];
 	short mobile_count = 0;
-	long machine_count, palette_count, k, b, bsp_count = h2_cache_structure_count(cache);
-	unsigned long machines, palette;
+	int32_t machine_count, palette_count, k, b, bsp_count = h2_cache_structure_count(cache);
+	uint32_t machines, palette;
 
 	if (!h2_cache_block(cache, scenario + 0xA8, 0x48, &machine_count, &machines) ||
 		!h2_cache_block(cache, scenario + 0xB0, 0x28, &palette_count, &palette))
@@ -3805,8 +3805,8 @@ H2_ALIGN static void frames_read(struct h2_cache *cache, unsigned long scenario)
 	for (b = 0; b < bsp_count && b < RT_MAXIMUM_FRAME_BSPS; b++)
 	{
 		struct h2_cache_tag bsp;
-		long data_count, ref_count, r;
-		unsigned long data, refs;
+		int32_t data_count, ref_count, r;
+		uint32_t data, refs;
 		short m = 0;
 
 		if (!ai_structure_bsp(cache, b, &bsp) ||
@@ -3818,8 +3818,8 @@ H2_ALIGN static void frames_read(struct h2_cache *cache, unsigned long scenario)
 		for (r = 0; r < ref_count; r++)
 		{
 			unsigned char const *ref = h2_cache_at(cache, refs + 0x1C * r, 0x1C);
-			long node_count, n;
-			unsigned long nodes;
+			int32_t node_count, n;
+			uint32_t nodes;
 
 			if (!ref || !(get16(ref) & 1))
 				continue;
@@ -3845,7 +3845,7 @@ H2_ALIGN static void frames_read(struct h2_cache *cache, unsigned long scenario)
 			m++;
 		}
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-			platform_log("h2 ai: bsp %ld: %d reference frames, %d mobile object refs, %d sectors machines", b, rt.frame_count[b], m,
+			platform_log("h2 ai: bsp %d: %d reference frames, %d mobile object refs, %d sectors machines", b, rt.frame_count[b], m,
 				mobile_count);
 	}
 }
@@ -3866,7 +3866,7 @@ struct frame_machine_memo
 {
 	short count;
 	short frames[FRAME_MACHINE_MEMO_ENTRIES];
-	long objects[FRAME_MACHINE_MEMO_ENTRIES]; /* (NONE: no machine) */
+	int32_t objects[FRAME_MACHINE_MEMO_ENTRIES]; /* (NONE: no machine) */
 };
 static struct frame_machine_memo *frame_machine_memo;
 
@@ -3877,7 +3877,7 @@ H2_ALIGN static boolean frame_transform(short frame, real_point3d *point)
 	char const *base;
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long best_object = NONE;
+	int32_t best_object = NONE;
 	real best = 1.0e9f;
 	short memo_index;
 
@@ -3934,7 +3934,7 @@ found:
 		world) */
 		if (!(fabsf(world.x) < 1.0e5f && fabsf(world.y) < 1.0e5f && fabsf(world.z) < 1.0e5f))
 		{
-			static long warnings;
+			static int32_t warnings;
 
 			if (warnings++ < 8)
 				platform_log("h2 ai: reference frame %d: %s's node %d gives %g %g %g - not used", (int)frame, tag_get_name(object_get(best_object)->definition_index),
@@ -3970,7 +3970,7 @@ H2_ALIGN static boolean bsp_switcher(short h2_bsp_index)
 		if (h2_bsp_index != global_structure_bsp_index)
 			main_switch_structure_bsp(h2_bsp_index);
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-			platform_log("h2 ai: switch_bsp %d sent at tick %ld", h2_bsp_index, game_time_get());
+			platform_log("h2 ai: switch_bsp %d sent at tick %d", h2_bsp_index, game_time_get());
 		rt.pending_bsp = NONE;
 		return TRUE;
 	}
@@ -3999,7 +3999,7 @@ static void bsp_pending_update(void)
 		if (rt.pending_bsp != global_structure_bsp_index)
 			main_switch_structure_bsp(rt.pending_bsp);
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-			platform_log("h2 ai: switch_bsp %d asked at tick %ld, sent at tick %ld (checkpoint pending %d)", rt.pending_bsp,
+			platform_log("h2 ai: switch_bsp %d asked at tick %d, sent at tick %d (checkpoint pending %d)", rt.pending_bsp,
 				rt.pending_bsp_time, game_time_get(), main_checkpoint_pending());
 		rt.pending_bsp = NONE;
 	}
@@ -4009,15 +4009,15 @@ static void bsp_pending_update(void)
 - 0x28 each) this engine's vehicle h2_vehicles.c made of it
 ("h2\\vehicles\\<its name>": a Warthog, a Ghost, the Pelican...), NONE if
 none was */
-H2_ALIGN static long vehicle_tag_of(struct h2_cache *cache, struct h2_cache_tag const *scenario, short palette_index)
+H2_ALIGN static int32_t vehicle_tag_of(struct h2_cache *cache, struct h2_cache_tag const *scenario, short palette_index)
 {
-	long count, tag;
-	unsigned long palette;
+	int32_t count, tag;
+	uint32_t palette;
 	char const *name, *last;
 	char ce_name[96];
 
 	if (palette_index < 0 || !h2_cache_block(cache, scenario->address + 0x78, 0x28, &count, &palette) || palette_index >= count ||
-		(tag = h2_cache_reference(cache, palette + 0x28 * (unsigned long)palette_index)) == NONE)
+		(tag = h2_cache_reference(cache, palette + 0x28 * (uint32_t)palette_index)) == NONE)
 	{
 		return NONE;
 	}
@@ -4041,12 +4041,12 @@ script; Halo 2's squad_valid_command_script. This engine's scripts are
 Halo 2's in their order, h2_scripts.c) */
 H2_ALIGN static short command_script_valid(struct h2_cache *cache, struct h2_cache_tag const *scenario, char const *name, short index)
 {
-	long count;
-	unsigned long scripts;
+	int32_t count;
+	uint32_t scripts;
 	unsigned char const *script;
 
 	if (!name[0] || index < 0 || !h2_cache_block(cache, scenario->address + 0x1B8, 0x28, &count, &scripts) || index >= count ||
-		!(script = h2_cache_at(cache, scripts + 0x28 * (unsigned long)index, 0x28)) || get16(script + 0x20) != 5)
+		!(script = h2_cache_at(cache, scripts + 0x28 * (uint32_t)index, 0x28)) || get16(script + 0x20) != 5)
 	{
 		return NONE;
 	}
@@ -4060,8 +4060,8 @@ H2_ALIGN void h2_ai_map_loaded(
 	struct h2_cache *cache;
 	struct h2_cache_tag scenario;
 	char why[160];
-	long count, i, weapon_palette_count = 0;
-	unsigned long elements, weapon_palette = 0;
+	int32_t count, i, weapon_palette_count = 0;
+	uint32_t elements, weapon_palette = 0;
 
 	/* (no left weapon carried from the last map, whatever this one is - h2_dual_wield.c) */
 	dual_wield_reset();
@@ -4089,8 +4089,8 @@ H2_ALIGN void h2_ai_map_loaded(
 			struct rt_squad *s = &rt.squads[i];
 			unsigned char squad[H2_SQUAD_SIZE];
 			unsigned char const *p = h2_cache_at(cache, elements + H2_SQUAD_SIZE * i, H2_SQUAD_SIZE);
-			long location_count, k;
-			unsigned long locations;
+			int32_t location_count, k;
+			uint32_t locations;
 
 			s->encounter = s->squad = NONE;
 			s->order = NONE;
@@ -4100,7 +4100,7 @@ H2_ALIGN void h2_ai_map_loaded(
 			memcpy(s->name, squad, 31);
 			s->parent = get16(squad + 0x26);
 			s->initial_order = get16(squad + 0x42);
-			location_count = (long)get32(squad + 0x48);
+			location_count = (int32_t)get32(squad + 0x48);
 			locations = get32(squad + 0x4C);
 			if (location_count < 0 || location_count > 256)
 				location_count = 0;
@@ -4143,7 +4143,7 @@ H2_ALIGN void h2_ai_map_loaded(
 						if (secondary == NONE)
 							secondary = get16(squad + 0x3E);
 						if (secondary != NONE && weapon_palette_count > 0 && secondary >= 0 && secondary < weapon_palette_count)
-							s->location_secondaries[k] = h2_cache_reference(cache, weapon_palette + H2_PALETTE_SIZE * (unsigned long)secondary);
+							s->location_secondaries[k] = h2_cache_reference(cache, weapon_palette + H2_PALETTE_SIZE * (uint32_t)secondary);
 					}
 				}
 			}
@@ -4179,8 +4179,8 @@ H2_ALIGN void h2_ai_map_loaded(
 		rt.orders = calloc((size_t)rt.order_count, sizeof(*rt.orders));
 		for (i = 0; rt.orders && i < rt.order_count; i++)
 		{
-			long ending_count, e;
-			unsigned long endings;
+			int32_t ending_count, e;
+			uint32_t endings;
 			unsigned char const *name = h2_cache_at(cache, elements + H2_ORDER_SIZE * i, 32);
 
 			if (name)
@@ -4192,8 +4192,8 @@ H2_ALIGN void h2_ai_map_loaded(
 			and its areas: h2_ai_firing_position_allowed) */
 			{
 				unsigned char const *order = h2_cache_at(cache, elements + H2_ORDER_SIZE * i, H2_ORDER_SIZE);
-				long area_count = 0, a, zone_count = 0, trigger_count = 0, t;
-				unsigned long areas = 0, zones = 0, triggers = 0;
+				int32_t area_count = 0, a, zone_count = 0, trigger_count = 0, t;
+				uint32_t areas = 0, zones = 0, triggers = 0;
 				int set;
 
 				if (order)
@@ -4205,12 +4205,12 @@ H2_ALIGN void h2_ai_map_loaded(
 					rt.orders[i].follow_radius = getf(order + 0x50);
 				}
 				{
-					long special_count = 0;
-					unsigned long specials = 0;
+					int32_t special_count = 0;
+					uint32_t specials = 0;
 
 					rt.orders[i].special = NONE;
 					if (h2_cache_block(cache, elements + H2_ORDER_SIZE * i + 0x6C, 4, &special_count, &specials) && special_count > 0)
-						rt.orders[i].special = (long)read32(cache, specials);
+						rt.orders[i].special = (int32_t)read32(cache, specials);
 				}
 				for (set = 0; set < 2; set++)
 				if (h2_cache_block(cache, elements + H2_ORDER_SIZE * i + (set ? 0x5C : 0x54), 8, &area_count, &areas) &&
@@ -4222,8 +4222,8 @@ H2_ALIGN void h2_ai_map_loaded(
 					{
 						unsigned char const *entry = h2_cache_at(cache, areas + 8 * a, 8);
 						short zone = entry ? get16(entry + 4) : (short)NONE, area = entry ? get16(entry + 6) : (short)NONE;
-						long zone_area_count = 0;
-						unsigned long zone_areas = 0;
+						int32_t zone_area_count = 0;
+						uint32_t zone_areas = 0;
 						unsigned char const *block;
 
 						if (zone >= 0 && zone < zone_count &&
@@ -4245,23 +4245,23 @@ H2_ALIGN void h2_ai_map_loaded(
 							rt.orders[i].area_count = (short)(a + 1);
 					}
 					if (area_count > RT_MAXIMUM_ORDER_AREAS)
-						platform_log("h2 ai: order %s has %ld areas (%d kept)", rt.orders[i].name, area_count, (int)RT_MAXIMUM_ORDER_AREAS);
+						platform_log("h2 ai: order %s has %d areas (%d kept)", rt.orders[i].name, area_count, (int)RT_MAXIMUM_ORDER_AREAS);
 				}
 				/* (the secondary set's trigger: its first element - 0xC: combination,
 				dialogue type, triggers (8: flags, trigger) -, read off the maps' orders) */
 				if (h2_cache_block(cache, elements + H2_ORDER_SIZE * i + 0x64, 0x0C, &trigger_count, &triggers) && trigger_count > 0)
 				{
 					unsigned char const *head = h2_cache_at(cache, triggers, 0x0C);
-					long count;
-					unsigned long list;
+					int32_t count;
+					uint32_t list;
 
 					if (head)
 					{
 						rt.orders[i].secondary_combination = get16(head);
 						rt.orders[i].secondary_dialogue = get16(head + 2);
-						count = (long)get32(head + 4);
+						count = (int32_t)get32(head + 4);
 						list = get32(head + 8);
-						rt.orders[i].secondary_trigger_count = (short)MAX(0, MIN(count, (long)RT_MAXIMUM_ENDING_TRIGGERS));
+						rt.orders[i].secondary_trigger_count = (short)MAX(0, MIN(count, (int32_t)RT_MAXIMUM_ENDING_TRIGGERS));
 						for (t = 0; t < rt.orders[i].secondary_trigger_count; t++)
 						{
 							unsigned char const *r = h2_cache_at(cache, list + 8 * t, 8);
@@ -4280,8 +4280,8 @@ H2_ALIGN void h2_ai_map_loaded(
 				struct rt_ending *o = &rt.orders[i].endings[e];
 				unsigned char ending[H2_ORDER_ENDING_SIZE];
 				unsigned char const *p = h2_cache_at(cache, endings + H2_ORDER_ENDING_SIZE * e, H2_ORDER_ENDING_SIZE);
-				long trigger_count, t;
-				unsigned long triggers;
+				int32_t trigger_count, t;
+				uint32_t triggers;
 
 				if (!p)
 					continue;
@@ -4290,7 +4290,7 @@ H2_ALIGN void h2_ai_map_loaded(
 				o->combination = get16(ending + 2);
 				o->delay = getf(ending + 4);
 				o->dialogue_type = get16(ending + 8);
-				trigger_count = (long)get32(ending + 0x0C);
+				trigger_count = (int32_t)get32(ending + 0x0C);
 				triggers = get32(ending + 0x10);
 				if (trigger_count < 0)
 					trigger_count = 0;
@@ -4314,8 +4314,8 @@ H2_ALIGN void h2_ai_map_loaded(
 		for (i = 0; rt.triggers && i < rt.trigger_count; i++)
 		{
 			struct rt_trigger *o = &rt.triggers[i];
-			long condition_count, k;
-			unsigned long conditions;
+			int32_t condition_count, k;
+			uint32_t conditions;
 
 			o->combination = read16(cache, elements + H2_TRIGGER_SIZE * i + 0x24);
 			o->flags = read32(cache, elements + H2_TRIGGER_SIZE * i + 0x20);
@@ -4362,9 +4362,9 @@ H2_ALIGN void h2_ai_map_loaded(
 		for (i = 0; rt.scene_table && i < rt.scene_table_count; i++)
 		{
 			struct rt_scene *o = &rt.scene_table[i];
-			unsigned long element = elements + H2_SCENE_SIZE * i, list;
+			uint32_t element = elements + H2_SCENE_SIZE * i, list;
 			unsigned char const *p = h2_cache_at(cache, element, H2_SCENE_SIZE);
-			long block_count, k;
+			int32_t block_count, k;
 
 			if (!p)
 				continue;
@@ -4372,8 +4372,8 @@ H2_ALIGN void h2_ai_map_loaded(
 			o->flags = get32(p + 4);
 			if (h2_cache_block(cache, element + 8, H2_SCENE_TRIGGER_SIZE, &block_count, &list) && block_count > 0)
 			{
-				unsigned long conditions;
-				long condition_count;
+				uint32_t conditions;
+				int32_t condition_count;
 
 				o->combine = read16(cache, list);
 				if (h2_cache_block(cache, list + 4, H2_SCENE_CONDITION_SIZE, &condition_count, &conditions))
@@ -4406,8 +4406,8 @@ H2_ALIGN void h2_ai_map_loaded(
 	/* the scripts' point sets (scripting data 0x1D8: point sets at 0 - 0x30
 	each: name, points 0x20 - 0x3C each: name, position 0x20) */
 	{
-		long data_count, set_count;
-		unsigned long data, sets;
+		int32_t data_count, set_count;
+		uint32_t data, sets;
 
 		if (h2_cache_block(cache, scenario.address + 0x1D8, 0x84, &data_count, &data) && data_count > 0 &&
 			h2_cache_block(cache, data, 0x30, &set_count, &sets))
@@ -4415,8 +4415,8 @@ H2_ALIGN void h2_ai_map_loaded(
 			rt.point_set_count = (short)MIN(set_count, RT_MAXIMUM_POINT_SETS);
 			for (i = 0; i < rt.point_set_count; i++)
 			{
-				long point_count, k;
-				unsigned long points;
+				int32_t point_count, k;
+				uint32_t points;
 
 				if (!h2_cache_block(cache, sets + 0x30 * i + 0x20, 0x3C, &point_count, &points) || point_count <= 0 || point_count > 1024)
 					continue;
@@ -4443,7 +4443,7 @@ H2_ALIGN void h2_ai_map_loaded(
 	variants_read(cache);
 	dialogue_read(cache);
 	{
-		long selected = ai_structure_bsps_begin(cache);
+		int32_t selected = ai_structure_bsps_begin(cache);
 
 		frames_read(cache, scenario.address);
 		ai_structure_bsps_end(cache, selected);
@@ -4452,7 +4452,7 @@ H2_ALIGN void h2_ai_map_loaded(
 	zone_positions_read(cache, scenario.address);
 	/* (each weapon's AI scariness: h2_ai_scary_target_retreat) */
 	{
-		long n = h2_cache_tag_count(cache), k;
+		int32_t n = h2_cache_tag_count(cache), k;
 
 		for (k = 0; k < n && rt.weapon_scariness_count < RT_MAXIMUM_WEAPON_SCARINESS; k++)
 		{
@@ -4486,7 +4486,7 @@ H2_ALIGN void h2_ai_map_loaded(
 			rt.player_scariness, rt.berserk_scariness, (int)rt.weapon_scariness_count);
 	}
 	{
-		long selected = ai_structure_bsps_begin(cache);
+		int32_t selected = ai_structure_bsps_begin(cache);
 
 		nav_read(cache);
 		ai_structure_bsps_end(cache, selected);
@@ -4497,15 +4497,15 @@ H2_ALIGN void h2_ai_map_loaded(
 	style index (order 0x20), and each character's own (character 0x1C, else its parent's); a style's five behaviour
 	bitfields at 0x38 */
 	{
-		long n, k, count = h2_cache_tag_count(cache);
-		unsigned long refs;
+		int32_t n, k, count = h2_cache_tag_count(cache);
+		uint32_t refs;
 
 		memset(rt.styles, 0, sizeof(rt.styles));
 		if (h2_cache_block(cache, scenario.address + 0x150, 8, &n, &refs))
 		{
-			for (k = 0; k < n && k < (long)NUMBEROF(rt.styles); k++)
+			for (k = 0; k < n && k < (int32_t)NUMBEROF(rt.styles); k++)
 			{
-				long style = h2_cache_tag_from_handle(cache, read32(cache, refs + 8 * k + 4));
+				int32_t style = h2_cache_tag_from_handle(cache, read32(cache, refs + 8 * k + 4));
 				struct h2_cache_tag t;
 				short b;
 
@@ -4523,7 +4523,7 @@ H2_ALIGN void h2_ai_map_loaded(
 		for (k = 0; k < count && rt.character_style_count < (short)NUMBEROF(rt.character_styles); k++)
 		{
 			struct h2_cache_tag t, st;
-			long c = k, style = NONE;
+			int32_t c = k, style = NONE;
 			short depth, b;
 
 			if (!h2_cache_tag_get(cache, k, &t) || t.group_tag != 'char')
@@ -4531,9 +4531,9 @@ H2_ALIGN void h2_ai_map_loaded(
 			/* (its path settings: its own style - not its parent's -, the movement properties up its chain) */
 			if (rt.path_character_count < (short)NUMBEROF(rt.path_characters))
 			{
-				long own = h2_cache_tag_from_handle(cache, read32(cache, t.address + 0x1C + 4)), chain[MAXIMUM_INHERITANCE], at = k;
+				int32_t own = h2_cache_tag_from_handle(cache, read32(cache, t.address + 0x1C + 4)), chain[MAXIMUM_INHERITANCE], at = k;
 				short chain_length = 0;
-				unsigned long movement;
+				uint32_t movement;
 				struct h2_cache_tag ot;
 
 				while (at != NONE && chain_length < MAXIMUM_INHERITANCE)
@@ -4552,13 +4552,13 @@ H2_ALIGN void h2_ai_map_loaded(
 				snprintf(rt.path_characters[rt.path_character_count].name, sizeof(rt.path_characters[0].name), "%s",
 					last_part(h2_cache_tag_name(cache, k)));
 				rt.path_characters[rt.path_character_count].special = own != NONE && h2_cache_tag_get(cache, own, &ot) && ot.group_tag == 'styl' ?
-					(style_special_movement(cache, &ot) == NONE ? 0 : (long)((unsigned long)style_special_movement(cache, &ot) << 1)) : 0xFF;
+					(style_special_movement(cache, &ot) == NONE ? 0 : (int32_t)((uint32_t)style_special_movement(cache, &ot) << 1)) : 0xFF;
 				rt.path_characters[rt.path_character_count].jump_height = movement ? (short)(h2_cache_read32(cache, movement + 0x18) >> 16) : 0;
 				rt.path_characters[rt.path_character_count].movement_hints = movement ? h2_cache_read32(cache, movement + 0x1C) : 0;
 				rt.path_characters[rt.path_character_count].radius = readf_or(cache, movement ? movement + 0x04 : 0, 0.25f);
 				if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-					platform_log("h2 ai: path settings %s: special %lx jump height %d hints %lx", rt.path_characters[rt.path_character_count].name,
-						(unsigned long)rt.path_characters[rt.path_character_count].special, (int)rt.path_characters[rt.path_character_count].jump_height,
+					platform_log("h2 ai: path settings %s: special %x jump height %d hints %x", rt.path_characters[rt.path_character_count].name,
+						(uint32_t)rt.path_characters[rt.path_character_count].special, (int)rt.path_characters[rt.path_character_count].jump_height,
 						rt.path_characters[rt.path_character_count].movement_hints);
 				rt.path_character_count++;
 			}
@@ -4579,17 +4579,17 @@ H2_ALIGN void h2_ai_map_loaded(
 				rt.character_styles[rt.character_style_count].bits[b] = read32(cache, st.address + 0x38 + 4 * b);
 			rt.character_styles[rt.character_style_count++].valid = TRUE;
 		}
-		platform_log("h2 ai: %s: %ld styles in the palette, %d characters with a style", map_name, (long)n, (int)rt.character_style_count);
+		platform_log("h2 ai: %s: %d styles in the palette, %d characters with a style", map_name, (int32_t)n, (int)rt.character_style_count);
 	}
 	/* the AI globals' dangers (globals\\globals: its ai globals block at 0xC8 in MCC's layout; an actor's danger as it
 	sees an enemy face it, shoot near it, at it, come extremely close - at 0, 8, 0x10, 0x18 - and as it takes shield
 	damage, more of it, body damage, more of it - at 0x20, 0x24, 0x28, 0x2C: their order not yet confirmed) */
 	{
 		static real const defaults[8] = { 2.0f, 4.0f, 6.0f, 6.5f, 7.0f, 8.0f, 9.0f, 10.0f };
-		long matg = h2_cache_tag_find(cache, 'matg', "globals\\globals");
+		int32_t matg = h2_cache_tag_find(cache, 'matg', "globals\\globals");
 		struct h2_cache_tag t;
-		long n, d;
-		unsigned long ai_globals;
+		int32_t n, d;
+		uint32_t ai_globals;
 		boolean sane = FALSE;
 
 		static unsigned short const offsets[8] = { 0x00, 0x08, 0x10, 0x18, 0x20, 0x24, 0x28, 0x2C };
@@ -4627,10 +4627,10 @@ H2_ALIGN void h2_ai_map_loaded(
 	each - the name's string id at 0, the animation impulse at 0x18) */
 	rt.gesture_count = 0;
 	{
-		long adlg = h2_cache_tag_find(cache, 'adlg', "ai\\ai_dialogue_globals");
+		int32_t adlg = h2_cache_tag_find(cache, 'adlg', "ai\\ai_dialogue_globals");
 		struct h2_cache_tag t;
-		long n, v;
-		unsigned long vocalizations;
+		int32_t n, v;
+		uint32_t vocalizations;
 
 		if (adlg != NONE && h2_cache_tag_get(cache, adlg, &t) && h2_cache_block(cache, t.address, 0x60, &n, &vocalizations))
 		{
@@ -4639,7 +4639,7 @@ H2_ALIGN void h2_ai_map_loaded(
 				short impulse = read16(cache, vocalizations + 0x60 * v + 0x18);
 
 				if (impulse > 0 && h2_cache_string(cache, read32(cache, vocalizations + 0x60 * v),
-					rt.gestures[rt.gesture_count].name, (long)sizeof(rt.gestures[0].name)))
+					rt.gestures[rt.gesture_count].name, (int32_t)sizeof(rt.gestures[0].name)))
 				{
 					rt.gestures[rt.gesture_count++].impulse = impulse;
 				}
@@ -4684,7 +4684,7 @@ H2_ALIGN void h2_ai_map_loaded(
 	if (rt.loaded && rt.cs_in_actor)
 		platform_log("h2 ai: %s: command scripts run in their actor's update (HALO_H2_CS_IN_ACTOR, 0x258660), not the scheduler", map_name);
 	if (rt.loaded)
-		platform_log("h2 ai: %s: %d squads, %d groups, %ld orders, %ld triggers, %d point sets read", map_name, rt.squad_count,
+		platform_log("h2 ai: %s: %d squads, %d groups, %d orders, %d triggers, %d point sets read", map_name, rt.squad_count,
 			rt.group_count, rt.order_count, rt.trigger_count, rt.point_set_count);
 }
 
@@ -4711,7 +4711,7 @@ H2_ALIGN static boolean table_build(void)
 		for (q = 0; q < encounter->squads.count && q < MAXIMUM_SQUADS_PER_ENCOUNTER_H2; q++)
 		{
 			struct squad_definition *squad = TAG_BLOCK_GET_ELEMENT(&encounter->squads, q, struct squad_definition);
-			long h2 = (long)squad->unused1[1];
+			int32_t h2 = (int32_t)squad->unused1[1];
 
 			if (squad->unused1[0] != 'h2sq' || h2 < 0 || h2 >= rt.squad_count)
 				continue;
@@ -4729,11 +4729,11 @@ H2_ALIGN static boolean table_build(void)
 /* ---------- the runtime: ai indices */
 
 /* this engine's reference to Halo 2's squad (NONE: not made) */
-static long squad_reference(short squad)
+static int32_t squad_reference(short squad)
 {
 	if (squad < 0 || squad >= rt.squad_count || rt.squads[squad].encounter == NONE)
 		return NONE;
-	return ((long)CE_REFERENCE_SQUAD << 30) | ((long)rt.squads[squad].squad << 16) | rt.squads[squad].encounter;
+	return ((int32_t)CE_REFERENCE_SQUAD << 30) | ((int32_t)rt.squads[squad].squad << 16) | rt.squads[squad].encounter;
 }
 
 static boolean group_contains(short group, short squad)
@@ -4750,11 +4750,11 @@ static boolean group_contains(short group, short squad)
 }
 
 /* the squads an ai index names (Halo 2's indices): how many */
-static long current_actor(void);
-static boolean actor_alive(long actor_index);
+static int32_t current_actor(void);
+static boolean actor_alive(int32_t actor_index);
 
 /* the Halo 2 squad an actor is of (NONE) */
-static short actor_h2_squad(long actor_index)
+static short actor_h2_squad(int32_t actor_index)
 {
 	struct actor_datum *actor = actor_alive(actor_index) ? actor_get(actor_index) : NULL;
 	short e = actor && actor->meta.encounter_index != NONE ? (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
@@ -4764,11 +4764,11 @@ static short actor_h2_squad(long actor_index)
 }
 
 /* (an RT_AI_ACTOR value) its actor's datum index (NONE: gone) */
-static long ai_actor_of(long ai_index)
+static int32_t ai_actor_of(int32_t ai_index)
 {
 	struct data_iterator iterator;
 
-	if (((unsigned long)ai_index & 0xFFFF0000UL) != ((unsigned long)RT_AI_ACTOR & 0xFFFF0000UL))
+	if (((uint32_t)ai_index & 0xFFFF0000UL) != ((uint32_t)RT_AI_ACTOR & 0xFFFF0000UL))
 		return NONE;
 	data_iterator_new(&iterator, actor_data);
 	while (data_iterator_next(&iterator))
@@ -4779,9 +4779,9 @@ static long ai_actor_of(long ai_index)
 	return NONE;
 }
 
-static short squads_of(long ai_index, short *out, short room)
+static short squads_of(int32_t ai_index, short *out, short room)
 {
-	unsigned long type = (unsigned long)ai_index >> 30;
+	uint32_t type = (uint32_t)ai_index >> 30;
 	short count = 0, s;
 
 	if (ai_index == NONE || !table_build())
@@ -4808,7 +4808,7 @@ static short squads_of(long ai_index, short *out, short room)
 		}
 		break;
 	case 3:
-		s = (short)(((unsigned long)ai_index >> 16) & 0x3FFF);
+		s = (short)(((uint32_t)ai_index >> 16) & 0x3FFF);
 		if (s < rt.squad_count && room > 0)
 			out[count++] = s;
 		break;
@@ -4820,9 +4820,9 @@ static short squads_of(long ai_index, short *out, short room)
 
 /* the actors an ai index names (their datum indices): how many. A
 starting location names the actor placed there, an actor index itself */
-static short actors_of(long ai_index, long *out, short room)
+static short actors_of(int32_t ai_index, int32_t *out, short room)
 {
-	unsigned long type = (unsigned long)ai_index >> 30;
+	uint32_t type = (uint32_t)ai_index >> 30;
 	short squads[MAXIMUM_SQUADS], squad_count, i, count = 0;
 
 	if (ai_index == NONE || !table_build())
@@ -4831,7 +4831,7 @@ static short actors_of(long ai_index, long *out, short room)
 	actor) */
 	if (ai_index == RT_AI_CURRENT_ACTOR || ai_actor_of(ai_index) != NONE)
 	{
-		long actor_index = ai_index == RT_AI_CURRENT_ACTOR ? current_actor() : ai_actor_of(ai_index);
+		int32_t actor_index = ai_index == RT_AI_CURRENT_ACTOR ? current_actor() : ai_actor_of(ai_index);
 
 		if (actor_index == NONE || !actor_alive(actor_index) || room < 1)
 			return 0;
@@ -4851,7 +4851,7 @@ static short actors_of(long ai_index, long *out, short room)
 	squad_count = squads_of(ai_index, squads, MAXIMUM_SQUADS);
 	for (i = 0; i < squad_count && count < room; i++)
 	{
-		long reference = squad_reference(squads[i]);
+		int32_t reference = squad_reference(squads[i]);
 		struct ai_script_actor_reference_iterator iterator;
 		struct actor_datum *actor;
 
@@ -4863,7 +4863,7 @@ static short actors_of(long ai_index, long *out, short room)
 			if (type == 3)
 			{
 				short location = (short)(ai_index & 0xFFFF);
-				long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.actor_index);
+				int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.actor_index);
 
 				if (absolute >= RT_MAXIMUM_ACTORS || rt.actor_location[absolute] != location || !actor_alive(iterator.actor_index))
 					continue;
@@ -4885,16 +4885,16 @@ ai_current_actor, object_get_ai's) or a starting location (type 3,
 hold them). The counts, ai_erase, ai_kill, ai_vehicle_exit and ai_migrate
 act on that actor alone; ai_spawn_count finds no squad in it - not
 yet confirmed */
-static boolean ai_index_names_actor(long ai_index)
+static boolean ai_index_names_actor(int32_t ai_index)
 {
-	unsigned long type = (unsigned long)ai_index >> 30;
+	uint32_t type = (uint32_t)ai_index >> 30;
 
 	return ai_index != NONE && ai_index != RT_AI_CURRENT_SQUAD && (type == 2 || type == 3);
 }
 
-static short player_units(long *out, short room);
+static short player_units(int32_t *out, short room);
 
-static void describe_object(long object_index, char *text, long size);
+static void describe_object(int32_t object_index, char *text, int32_t size);
 
 /* ---------- the runtime: placing */
 
@@ -4903,7 +4903,7 @@ static boolean squad_order_set(short h2_squad, short order);
 /* a point's cluster and the walkable surface under it (the structure's
 collision surface a little above to a metre below: Halo 2's points stand
 on the ground, as tool's raycast for this engine's own) */
-static void point_resolve(real_point3d const *point, short *cluster_index, long *surface_index)
+static void point_resolve(real_point3d const *point, short *cluster_index, int32_t *surface_index)
 {
 	struct location location;
 	struct collision_result collision;
@@ -4943,7 +4943,7 @@ H2_ALIGN static void encounter_prepare(short encounter_index)
 	struct scenario *scenario = global_scenario_get();
 	struct encounter_definition *encounter;
 	short bsp = global_structure_bsp_index, q;
-	long k, unresolved = 0, linked = 0;
+	int32_t k, unresolved = 0, linked = 0;
 
 	if (encounter_index < 0 || encounter_index >= scenario->ai_encounters.count || encounter_index >= 128)
 		return;
@@ -4977,21 +4977,21 @@ H2_ALIGN static void encounter_prepare(short encounter_index)
 		for (k = 0; k < squad->starting_locations.count; k++)
 		{
 			struct actor_starting_location *l = TAG_BLOCK_GET_ELEMENT(&squad->starting_locations, k, struct actor_starting_location);
-			long surface;
+			int32_t surface;
 
 			point_resolve(&l->position, &l->cluster_index, &surface);
 		}
 	}
 	if (unresolved)
-		platform_log("h2 ai: %s: %ld of %ld firing positions not on this BSP's (%d) ground", encounter->name, unresolved,
-			(long)encounter->firing_positions.count, bsp);
+		platform_log("h2 ai: %s: %d of %d firing positions not on this BSP's (%d) ground", encounter->name, unresolved,
+			(int32_t)encounter->firing_positions.count, bsp);
 	if (linked)
-		platform_log("h2 ai: %s: %ld of %ld firing positions in a machine's frame, carried by it", encounter->name, linked,
-			(long)encounter->firing_positions.count);
+		platform_log("h2 ai: %s: %d of %d firing positions in a machine's frame, carried by it", encounter->name, linked,
+			(int32_t)encounter->firing_positions.count);
 }
 
 /* the actors of an encounter now (absolute indices set in a bit vector) */
-static void encounter_actors_mark(short encounter_index, unsigned long *bits)
+static void encounter_actors_mark(short encounter_index, uint32_t *bits)
 {
 	struct ai_script_actor_reference_iterator iterator;
 	struct actor_datum *actor;
@@ -5000,7 +5000,7 @@ static void encounter_actors_mark(short encounter_index, unsigned long *bits)
 	ai_index_actor_iterator_new(encounter_index, &iterator);
 	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.actor_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.actor_index);
 
 		if (absolute < RT_MAXIMUM_ACTORS)
 			bits[absolute / 32] |= 1UL << (absolute % 32);
@@ -5013,7 +5013,7 @@ starting location's actor alone, NONE: the squad's) */
 its driver's, a default's, or one without a driver -, or the squad's last
 one ridden as its gunner or passenger; the seat's label Halo 2's
 (h2_vehicles.c's seats) or the stand-in's */
-H2_ALIGN static boolean seat_take(long unit_index, long vehicle_index, char const *const *labels)
+H2_ALIGN static boolean seat_take(int32_t unit_index, int32_t vehicle_index, char const *const *labels)
 {
 	short seats[16], count, k;
 
@@ -5037,12 +5037,12 @@ secondary weapon (Halo 2's weapon tag): this engine's weapon for it is the
 one the builder put in an actor variant of that weapon ("h2\\ai\\<character>
 <weapon> <n>"); made at the unit and added to its inventory - a unit with no
 primary takes it in hand (01b's Johnson: his turret item is not made here) */
-H2_ALIGN static void secondary_weapon_give(long unit_index, long h2_weapon, char const *squad_name)
+H2_ALIGN static void secondary_weapon_give(int32_t unit_index, int32_t h2_weapon, char const *squad_name)
 {
 	char const *full = h2_cache_tag_name(h2_scripts_cache(), h2_weapon);
 	char const *name = full ? strrchr(full, '\\') : NULL;
 	struct tag_iterator tags;
-	long tag_index, weapon_tag = NONE;
+	int32_t tag_index, weapon_tag = NONE;
 	size_t length;
 
 	name = name ? name + 1 : full;
@@ -5067,7 +5067,7 @@ H2_ALIGN static void secondary_weapon_give(long unit_index, long h2_weapon, char
 	{
 		struct object_placement_data data;
 		struct unit_datum *unit = unit_get(unit_index);
-		long weapon_index;
+		int32_t weapon_index;
 		short slot, primary_slot = NONE;
 
 		/* (the primary stays the one in hand: this engine's add makes the
@@ -5084,7 +5084,7 @@ H2_ALIGN static void secondary_weapon_give(long unit_index, long h2_weapon, char
 			return;
 		/* (the primary's weapon again, one that pairs -
 		held in the left hand, dual wielded; HALO_H2_DUAL_WIELD=0: in the inventory as before) */
-		if (primary_slot != NONE && __extension__ ({ boolean h2_dual_wield_starting_pair(long, long); struct weapon_datum *h2_primary =
+		if (primary_slot != NONE && __extension__ ({ boolean h2_dual_wield_starting_pair(int32_t, int32_t); struct weapon_datum *h2_primary =
 			weapon_try_and_get(unit->unit.weapon_object_indices[primary_slot]); h2_primary &&
 			h2_dual_wield_starting_pair(h2_primary->definition_index, weapon_tag); }) && dual_wield_give_left(unit_index, weapon_index))
 		{
@@ -5108,16 +5108,16 @@ H2_ALIGN static void secondary_weapon_give(long unit_index, long h2_weapon, char
 	}
 }
 
-H2_ALIGN static void squad_vehicle_board(struct rt_squad *s, short location, long unit_index)
+H2_ALIGN static void squad_vehicle_board(struct rt_squad *s, short location, int32_t unit_index)
 {
 	static char const *const drivers[] = { "_d", "driver", NULL };
 	static char const *const gunners[] = { "_g", "gunner", NULL };
 	static char const *const passengers[] = { "_p", "passenger", "rider", NULL };
 	static char const *const any[] = { "_d", "driver", "_g", "gunner", "_p", "passenger", NULL };
 	static char const *const riders[] = { "_g", "gunner", "_p", "passenger", NULL };
-	long definition = s->location_vehicles[location];
+	int32_t definition = s->location_vehicles[location];
 	signed char seat = s->location_seats[location];
-	long vehicle = NONE;
+	int32_t vehicle = NONE;
 	boolean seated = FALSE;
 
 	if (definition == NONE || seat == 7 || unit_index == NONE || object_get(unit_index)->object.parent_object_index != NONE)
@@ -5162,7 +5162,7 @@ H2_ALIGN static void squad_vehicle_board(struct rt_squad *s, short location, lon
 			seated ? "boarded" : "made, no seat taken", seat);
 }
 
-static boolean command_script_run(long actor_index, short script, long caller_thread);
+static boolean command_script_run(int32_t actor_index, short script, int32_t caller_thread);
 
 /* (squad_place) how many units a starting location places: Halo 2's swarm count (0x2E) for a swarm character's location -
 the infection forms, a swarm of that many there -, else one (its location's variant, else its squad's) */
@@ -5170,7 +5170,7 @@ static short location_place_count(struct rt_squad const *s, struct squad_definit
 {
 	struct actor_starting_location const *l;
 	short palette;
-	long variant;
+	int32_t variant;
 
 	if (location < 0 || location >= squad->starting_locations.count || location >= s->location_count || s->location_swarms[location] <= 1)
 		return 1;
@@ -5190,10 +5190,10 @@ static short location_place_count(struct rt_squad const *s, struct squad_definit
 H2_ALIGN static void squad_place(short h2_squad, short count, short location)
 {
 	struct rt_squad *s = &rt.squads[h2_squad];
-	long reference = squad_reference(h2_squad);
+	int32_t reference = squad_reference(h2_squad);
 	struct encounter_definition *encounter;
 	struct squad_definition *squad;
-	unsigned long before[RT_MAXIMUM_ACTORS / 32];
+	uint32_t before[RT_MAXIMUM_ACTORS / 32];
 	boolean location_taken[MAXIMUM_CE_STARTING_LOCATIONS];
 	short minimum, maximum, placed = 0;
 	struct ai_script_actor_reference_iterator iterator;
@@ -5236,7 +5236,7 @@ H2_ALIGN static void squad_place(short h2_squad, short count, short location)
 		blocked here, and the random tie draws this engine's random
 		numbers) */
 		struct tag_block locations = squad->starting_locations;
-		unsigned long available[(MAXIMUM_CE_STARTING_LOCATIONS + 31) / 32];
+		uint32_t available[(MAXIMUM_CE_STARTING_LOCATIONS + 31) / 32];
 		short n, total;
 
 		switch (game_difficulty_level_get())
@@ -5300,7 +5300,7 @@ H2_ALIGN static void squad_place(short h2_squad, short count, short location)
 	ai_index_actor_iterator_new(reference, &iterator);
 	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.actor_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.actor_index);
 		real_point3d origin;
 		real best = 1.0e9f;
 		short k, location = NONE;
@@ -5311,7 +5311,7 @@ H2_ALIGN static void squad_place(short h2_squad, short count, short location)
 		/* (an idle actor placed now stands 16 updates, then the actors placed in this update pick
 		their first destinations one per update in placement order) */
 		{
-			long tick = (long)game_time_get();
+			int32_t tick = (int32_t)game_time_get();
 
 			if (rt_first_move_batch_tick != tick)
 				rt_first_move_batch_tick = tick, rt_first_move_batch_count = 0;
@@ -5376,7 +5376,7 @@ H2_ALIGN static void squad_place(short h2_squad, short count, short location)
 		if (HALO_ENV_ONCE("HALO_H2_DUAL_WIELD_TEST") && (atoi(HALO_ENV_ONCE("HALO_H2_DUAL_WIELD_TEST")) == 1 || atoi(HALO_ENV_ONCE("HALO_H2_DUAL_WIELD_TEST")) == 3) && dual_wield_left_weapon(actor->meta.unit_index) == NONE)
 		{
 			struct unit_datum *u = unit_get(actor->meta.unit_index);
-			long held = NONE;
+			int32_t held = NONE;
 			struct weapon_datum *w;
 			short q;
 
@@ -5387,7 +5387,7 @@ H2_ALIGN static void squad_place(short h2_squad, short count, short location)
 			if (w && dual_wield_weapon_pairs(held))
 			{
 				struct object_placement_data data;
-				long copy;
+				int32_t copy;
 
 				object_placement_data_new(&data, w->definition_index, NONE);
 				object_get_origin(actor->meta.unit_index, &data.position);
@@ -5407,7 +5407,7 @@ H2_ALIGN static void squad_place(short h2_squad, short count, short location)
 			held[0] = 0;
 			for (w = 0; w < MAXIMUM_WEAPONS_PER_UNIT && at < sizeof(held) - 64; w++)
 			{
-				long weapon_index = u->unit.weapon_object_indices[w];
+				int32_t weapon_index = u->unit.weapon_object_indices[w];
 
 				if (weapon_index != NONE)
 					at += (size_t)snprintf(held + at, sizeof(held) - at, " %s%s", w == u->unit.current_weapon_index ? "*" : w == u->unit.desired_weapon_index ? "+" : "",
@@ -5477,7 +5477,7 @@ H2_ALIGN static void squad_place(short h2_squad, short count, short location)
 		{
 			struct object_placement_data placement;
 			real_point3d at = s->locations[k];
-			long vehicle;
+			int32_t vehicle;
 
 			/* (an actor placed there: its vehicle squad_vehicle_board's) */
 			if ((s->location_seats[k] != 6 && !s->location_nobody[k]) || s->location_vehicles[k] == NONE || location_taken[k] ||
@@ -5559,13 +5559,13 @@ H2_ALIGN static void squad_place(short h2_squad, short count, short location)
 
 union rt_value
 {
-	long l;
+	int32_t l;
 	short s;
 	boolean b;
 	real r;
 };
 
-static long value_short(short s)
+static int32_t value_short(short s)
 {
 	union rt_value v;
 
@@ -5574,7 +5574,7 @@ static long value_short(short s)
 	return v.l;
 }
 
-static long value_real(real r)
+static int32_t value_real(real r)
 {
 	union rt_value v;
 
@@ -5583,7 +5583,7 @@ static long value_real(real r)
 	return v.l;
 }
 
-static long value_boolean(boolean b)
+static int32_t value_boolean(boolean b)
 {
 	union rt_value v;
 
@@ -5592,7 +5592,7 @@ static long value_boolean(boolean b)
 	return v.l;
 }
 
-static short argument_short(long a)
+static short argument_short(int32_t a)
 {
 	union rt_value v;
 
@@ -5600,7 +5600,7 @@ static short argument_short(long a)
 	return v.s;
 }
 
-static real argument_real(long a)
+static real argument_real(int32_t a)
 {
 	union rt_value v;
 
@@ -5608,7 +5608,7 @@ static real argument_real(long a)
 	return v.r;
 }
 
-static boolean argument_boolean(long a)
+static boolean argument_boolean(int32_t a)
 {
 	union rt_value v;
 
@@ -5617,7 +5617,7 @@ static boolean argument_boolean(long a)
 }
 
 /* a call's arguments, all evaluated (NULL until they are) */
-static long *arguments(long thread_index, short maximum, short *count, boolean initialize)
+static int32_t *arguments(int32_t thread_index, short maximum, short *count, boolean initialize)
 {
 	return hs_runtime_arguments_evaluate_all(thread_index, maximum, count, initialize);
 }
@@ -5630,7 +5630,7 @@ static short team_from_h2(short team)
 	return team == 6 ? CE_TEAM_HERETIC : team == 7 ? CE_TEAM_PROPHET : CE_TEAM_COVENANT;
 }
 
-static boolean actor_alive(long actor_index)
+static boolean actor_alive(int32_t actor_index)
 {
 	struct actor_datum *actor = actor_index != NONE ? (struct actor_datum *)datum_try_and_get(actor_data, actor_index) : NULL;
 	struct object_datum *unit;
@@ -5644,10 +5644,10 @@ static boolean actor_alive(long actor_index)
 /* ---------- the runtime: the AI functions */
 
 /* (ai_place <ai> [<short>]) */
-H2_ALIGN static void ai_place_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_place_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, squads[MAXIMUM_SQUADS], squad_count, i;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
@@ -5655,7 +5655,7 @@ H2_ALIGN static void ai_place_evaluate(short function_index, long thread_index, 
 	for (i = 0; i < squad_count; i++)
 	{
 		squad_place(squads[i], count > 1 ? argument_short(a[1]) : NONE,
-			((unsigned long)a[0] >> 30) == 3 ? (short)(a[0] & 0xFFFF) : NONE);
+			((uint32_t)a[0] >> 30) == 3 ? (short)(a[0] & 0xFFFF) : NONE);
 	}
 	hs_return(thread_index, 0);
 	(void)function_index;
@@ -5663,14 +5663,14 @@ H2_ALIGN static void ai_place_evaluate(short function_index, long thread_index, 
 
 /* counts and strength: ai_living_count, ai_nonswarm_count, ai_swarm_count,
 ai_spawn_count, ai_strength, ai_living_fraction */
-H2_ALIGN static void ai_count_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_count_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	char const *name = function ? function->name : "";
 	short count, squads[MAXIMUM_SQUADS], squad_count, i, total = 0, spawned = 0, members = 0;
-	long *a = arguments(thread_index, 1, &count, initialize);
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
 	real strength = 0.0f, old_strength = 0.0f;
-	long result;
+	int32_t result;
 
 	if (!a)
 		return;
@@ -5679,7 +5679,7 @@ H2_ALIGN static void ai_count_evaluate(short function_index, long thread_index, 
 	no squad, no spawn count) */
 	if (ai_index_names_actor(a[0]))
 	{
-		long actor_index;
+		int32_t actor_index;
 		short n = actors_of(a[0], &actor_index, 1);
 		struct actor_datum *actor = n ? actor_get(actor_index) : NULL;
 
@@ -5706,8 +5706,8 @@ H2_ALIGN static void ai_count_evaluate(short function_index, long thread_index, 
 				if (squad_reference(squads[i]) != NONE)
 					whole += ai_scripting_living_count(squad_reference(squads[i]));
 			}
-			platform_log("h2 ai index: %s %s %lx -> %d actor (the squad's living %d)", name,
-				squads_of(a[0], squads, 1) ? rt.squads[squads[0]].name : "?", (unsigned long)a[0], (int)n, (int)whole);
+			platform_log("h2 ai index: %s %s %x -> %d actor (the squad's living %d)", name,
+				squads_of(a[0], squads, 1) ? rt.squads[squads[0]].name : "?", (uint32_t)a[0], (int)n, (int)whole);
 		}
 		hs_return(thread_index, result);
 		return;
@@ -5715,7 +5715,7 @@ H2_ALIGN static void ai_count_evaluate(short function_index, long thread_index, 
 	squad_count = squads_of(a[0], squads, MAXIMUM_SQUADS);
 	for (i = 0; i < squad_count; i++)
 	{
-		long reference = squad_reference(squads[i]);
+		int32_t reference = squad_reference(squads[i]);
 		short living;
 
 		if (reference == NONE)
@@ -5761,7 +5761,7 @@ H2_ALIGN static void ai_count_evaluate(short function_index, long thread_index, 
 	/* (the log: what this returned before - this engine's strengths
 	weighted by the living) */
 	if (!strcmp(name, "ai_strength") && HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
-		platform_log("h2 ai index: ai_strength %lx: %.3f (before: %.3f), %d squads, %d living of %d actors (%d placed)", (unsigned long)a[0],
+		platform_log("h2 ai index: ai_strength %x: %.3f (before: %.3f), %d squads, %d living of %d actors (%d placed)", (uint32_t)a[0],
 			members > 0 ? MAX(strength / members, 0.0f) : 0.0f, total > 0 ? old_strength / total : 0.0f, (int)squad_count, (int)total,
 			(int)members, (int)spawned);
 	if (!strcmp(name, "ai_strength"))
@@ -5776,8 +5776,8 @@ H2_ALIGN static void ai_count_evaluate(short function_index, long thread_index, 
 	what the encounter scripts' waits see; a pacing timeline's evidence) */
 	if (strcmp(name, "ai_strength") && HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
 	{
-		platform_log("h2 ai index: %s %s (%lx, %d squads) -> %d (living %d, placed %d of %d members)", name,
-			squad_count > 0 ? rt.squads[squads[0]].name : "?", (unsigned long)a[0], (int)squad_count,
+		platform_log("h2 ai index: %s %s (%x, %d squads) -> %d (living %d, placed %d of %d members)", name,
+			squad_count > 0 ? rt.squads[squads[0]].name : "?", (uint32_t)a[0], (int)squad_count,
 			(int)(!strcmp(name, "ai_spawn_count") ? spawned : total), (int)total, (int)spawned, (int)members);
 	}
 	hs_return(thread_index, result);
@@ -5790,7 +5790,7 @@ once; its allies, whom scripts wait for too, kept); how many */
 /* (the campaign harness, main.c: 04a's ledge Banshees) the vehicle a squad's starting location placed, by the
 squad's and the location's names - what (ai_vehicle_get_from_starting_location squad/location) gives a script
 for an empty vehicle; NONE: no such vehicle now */
-H2_ALIGN long h2_ai_harness_location_vehicle(char const *squad_name, char const *location_name)
+H2_ALIGN int32_t h2_ai_harness_location_vehicle(char const *squad_name, char const *location_name)
 {
 	struct h2_cache *cache = h2_scripts_cache();
 	short i, q;
@@ -5814,13 +5814,13 @@ H2_ALIGN long h2_ai_harness_location_vehicle(char const *squad_name, char const 
 	return NONE;
 }
 
-H2_ALIGN short h2_ai_harness_kill_enemies(long ai_index, short player_team)
+H2_ALIGN short h2_ai_harness_kill_enemies(int32_t ai_index, short player_team)
 {
 	short squads[MAXIMUM_SQUADS], squad_count = squads_of(ai_index, squads, MAXIMUM_SQUADS), i, killed = 0;
 
 	for (i = 0; i < squad_count; i++)
 	{
-		long reference = squad_reference(squads[i]);
+		int32_t reference = squad_reference(squads[i]);
 		struct ai_script_actor_reference_iterator iterator;
 		struct actor_datum *actor;
 
@@ -5834,7 +5834,7 @@ H2_ALIGN short h2_ai_harness_kill_enemies(long ai_index, short player_team)
 			{
 				/* (one killed before that did not die - a cannot-die actor,
 				06a - is left alone, so the harness moves on) */
-				static long tried[64];
+				static int32_t tried[64];
 				static int tried_next;
 				int t;
 
@@ -5863,7 +5863,7 @@ H2_ALIGN short h2_ai_harness_named(char const *name, boolean kill)
 		return -1;
 	for (i = 0; i < rt.squad_count; i++)
 	{
-		long reference;
+		int32_t reference;
 
 		if (strncmp(rt.squads[i].name, name, length))
 			continue;
@@ -5883,7 +5883,7 @@ H2_ALIGN short h2_ai_harness_named(char const *name, boolean kill)
 /* (the play harness, h2_play.c) an ai value's living actors: how
 many, the nearest to a point (its unit and place) and the first squad's name.
 Nothing is changed */
-H2_ALIGN short h2_ai_play_living(long ai_index, real_point3d const *from, long *nearest_unit, real_point3d *at, char *squad_name,
+H2_ALIGN short h2_ai_play_living(int32_t ai_index, real_point3d const *from, int32_t *nearest_unit, real_point3d *at, char *squad_name,
 	size_t name_size)
 {
 	short squads[MAXIMUM_SQUADS], squad_count = squads_of(ai_index, squads, MAXIMUM_SQUADS), i, living = 0;
@@ -5895,7 +5895,7 @@ H2_ALIGN short h2_ai_play_living(long ai_index, real_point3d const *from, long *
 		snprintf(squad_name, name_size, "%s", squad_count > 0 ? rt.squads[squads[0]].name : "?");
 	for (i = 0; i < squad_count; i++)
 	{
-		long reference = squad_reference(squads[i]);
+		int32_t reference = squad_reference(squads[i]);
 		struct ai_script_actor_reference_iterator iterator;
 		struct actor_datum *actor;
 
@@ -5931,13 +5931,13 @@ Halo 2 pathfinding mesh - the sector search its actors' foot routes take
 hoists a Spartan's jump takes) -: its points, and each point's hop kind (0
 walk, RT_HOP_JUMP 1, RT_HOP_HOIST 5, RT_HOP_WALL_JUMP 6) in kinds; -1: no
 mesh for this BSP */
-long h2_ai_play_route_loose;  /* (routes found only by the old foot rule) */
+int32_t h2_ai_play_route_loose;  /* (routes found only by the old foot rule) */
 /* (harness probe) the mesh sector under a point in this BSP and its floor's
 height (NONE: no sector, or no mesh) */
-long h2_ai_play_sector_at(real_point3d const *point, real *floor_z)
+int32_t h2_ai_play_sector_at(real_point3d const *point, real *floor_z)
 {
 	struct rt_nav *n;
-	long sector;
+	int32_t sector;
 	real dz = 0.0f;
 
 	if (!rt.loaded || global_structure_bsp_index < 0 || global_structure_bsp_index >= RT_MAXIMUM_FRAME_BSPS ||
@@ -6022,7 +6022,7 @@ H2_ALIGN short h2_ai_play_route(real_point3d const *from, real_point3d const *to
 }
 
 /* (the play harness) whether a point is on the loaded BSP's pathfinding mesh (its sector, NONE) */
-H2_ALIGN long h2_ai_play_sector(real_point3d const *point)
+H2_ALIGN int32_t h2_ai_play_sector(real_point3d const *point)
 {
 	if (!rt.loaded || global_structure_bsp_index < 0 || global_structure_bsp_index >= RT_MAXIMUM_FRAME_BSPS ||
 		!rt.nav[global_structure_bsp_index])
@@ -6032,7 +6032,7 @@ H2_ALIGN long h2_ai_play_sector(real_point3d const *point)
 #else
 /* (a release build has no harness: main.c's autoplay and its @clear and
 @waitsquad, compiled in every build, find nothing) */
-H2_ALIGN long h2_ai_harness_location_vehicle(char const *squad_name, char const *location_name)
+H2_ALIGN int32_t h2_ai_harness_location_vehicle(char const *squad_name, char const *location_name)
 {
 	(void)squad_name;
 	(void)location_name;
@@ -6049,13 +6049,13 @@ H2_ALIGN short h2_ai_harness_named(char const *name, boolean kill)
 
 /* (the harness's @autoplay) an ai value's squads killed - an encounter a
 script waits to be cleared, (<= (ai_living_count squad) 0); how many */
-H2_ALIGN short h2_ai_harness_kill(long ai_index)
+H2_ALIGN short h2_ai_harness_kill(int32_t ai_index)
 {
 	short squads[MAXIMUM_SQUADS], squad_count = squads_of(ai_index, squads, MAXIMUM_SQUADS), i, killed = 0;
 
 	for (i = 0; i < squad_count; i++)
 	{
-		long reference = squad_reference(squads[i]);
+		int32_t reference = squad_reference(squads[i]);
 
 		if (reference != NONE)
 		{
@@ -6069,10 +6069,10 @@ H2_ALIGN short h2_ai_harness_kill(long ai_index)
 /* whether a player is in or on an object (this port's test): it is a
 player's unit, or one of its children is, or one of its parents is a
 player's unit */
-static boolean object_held_by_player(long object_index)
+static boolean object_held_by_player(int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
-	long child, parent;
+	int32_t child, parent;
 
 	if (TEST_FLAG(_object_mask_unit, object_header_get(object_index)->type) && unit_get(object_index)->unit.player_index != NONE)
 		return TRUE;
@@ -6098,7 +6098,7 @@ static void squad_vehicles_erase(short h2_squad)
 
 	for (k = 0; k < s->location_count; k++)
 	{
-		long vehicle = s->location_objects[k];
+		int32_t vehicle = s->location_objects[k];
 
 		if (vehicle == NONE || !object_try_and_get(vehicle) || object_get(vehicle)->definition_index != s->location_vehicles[k])
 			continue;
@@ -6114,12 +6114,12 @@ static void squad_vehicles_erase(short h2_squad)
 
 /* each squad's reference given to one of this engine's functions:
 ai_erase, ai_kill, ai_kill_silent, ai_renew, ai_vehicle_exit */
-H2_ALIGN static void ai_each_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_each_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	char const *name = function ? function->name : "";
 	short count, squads[MAXIMUM_SQUADS], squad_count, i;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
@@ -6133,7 +6133,7 @@ H2_ALIGN static void ai_each_evaluate(short function_index, long thread_index, b
 		(!strcmp(name, "ai_erase") || !strcmp(name, "ai_kill") || !strcmp(name, "ai_kill_silent") ||
 		!strcmp(name, "ai_vehicle_exit") || (!strcmp(name, "ai_braindead") && count > 1)))
 	{
-		long actor_index;
+		int32_t actor_index;
 
 		if (actors_of(a[0], &actor_index, 1))
 		{
@@ -6152,7 +6152,7 @@ H2_ALIGN static void ai_each_evaluate(short function_index, long thread_index, b
 				actor_braindead(actor_index, argument_boolean(a[1]));
 			rt.actor_index_actions++;
 			if (HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
-				platform_log("h2 ai index: %s %lx -> one actor", name, (unsigned long)a[0]);
+				platform_log("h2 ai index: %s %x -> one actor", name, (uint32_t)a[0]);
 		}
 		hs_return(thread_index, 0);
 		return;
@@ -6160,7 +6160,7 @@ H2_ALIGN static void ai_each_evaluate(short function_index, long thread_index, b
 	squad_count = squads_of(a[0], squads, MAXIMUM_SQUADS);
 	for (i = 0; i < squad_count; i++)
 	{
-		long reference = squad_reference(squads[i]);
+		int32_t reference = squad_reference(squads[i]);
 
 		if (reference == NONE)
 			continue;
@@ -6192,23 +6192,23 @@ H2_ALIGN static void ai_each_evaluate(short function_index, long thread_index, b
 /* (h2_ai_map_loaded) every zone's firing positions - where (in its frame) and their area - for
 encounter_order_page_in: Halo 2 keeps them by zone, an order naming its zones' areas, so any order a squad is
 given has its positions (05a: 4531 in all) */
-H2_ALIGN static void zone_positions_read(struct h2_cache *cache, unsigned long scenario)
+H2_ALIGN static void zone_positions_read(struct h2_cache *cache, uint32_t scenario)
 {
-	long zone_count, z, total = 0, n = 0;
-	unsigned long zones;
+	int32_t zone_count, z, total = 0, n = 0;
+	uint32_t zones;
 
 	if (!h2_cache_block(cache, scenario + H2S_ZONES, H2_ZONE_SIZE, &zone_count, &zones) || zone_count <= 0 || zone_count > 4096)
 		return;
 	for (z = 0; z < zone_count; z++)
 	{
-		long count;
-		unsigned long positions;
+		int32_t count;
+		uint32_t positions;
 
 		if (h2_cache_block(cache, zones + H2_ZONE_SIZE * z + 0x28, H2_FIRING_POSITION_SIZE, &count, &positions) && count > 0)
 			total += count;
 	}
-	rt.zone_first = calloc((size_t)zone_count, sizeof(long));
-	rt.zone_count = calloc((size_t)zone_count, sizeof(long));
+	rt.zone_first = calloc((size_t)zone_count, sizeof(int32_t));
+	rt.zone_count = calloc((size_t)zone_count, sizeof(int32_t));
 	rt.zone_positions = total ? malloc((size_t)total * sizeof(*rt.zone_positions)) : NULL;
 	if (!rt.zone_first || !rt.zone_count || (total && !rt.zone_positions))
 	{
@@ -6221,8 +6221,8 @@ H2_ALIGN static void zone_positions_read(struct h2_cache *cache, unsigned long s
 	}
 	for (z = 0; z < zone_count; z++)
 	{
-		long count, k;
-		unsigned long positions;
+		int32_t count, k;
+		uint32_t positions;
 
 		rt.zone_first[z] = n;
 		if (!h2_cache_block(cache, zones + H2_ZONE_SIZE * z + 0x28, H2_FIRING_POSITION_SIZE, &count, &positions))
@@ -6263,11 +6263,11 @@ H2_ALIGN static short encounter_order_page_in(short encounter_index, short order
 {
 	struct scenario *scenario = global_scenario_get();
 	struct encounter_definition *encounter;
-	unsigned long held[(MAXIMUM_H2_ORDERS + 31) / 32];
-	unsigned long letters_used = 0;
+	uint32_t held[(MAXIMUM_H2_ORDERS + 31) / 32];
+	uint32_t letters_used = 0;
 	short slots[MAXIMUM_CE_FIRING_POSITIONS];
 	short slot_count = 0, letter, x, a, used = 0;
-	long count, k;
+	int32_t count, k;
 
 	if (!rt.zone_positions || order < 0 || order >= rt.order_count || encounter_index < 0 ||
 		encounter_index >= scenario->ai_encounters.count || encounter_index >= MAXIMUM_CE_ENCOUNTERS)
@@ -6275,7 +6275,7 @@ H2_ALIGN static short encounter_order_page_in(short encounter_index, short order
 		return NONE;
 	}
 	encounter = TAG_BLOCK_GET_ELEMENT(&scenario->ai_encounters, encounter_index, struct encounter_definition);
-	count = MIN(encounter->firing_positions.count, (long)MAXIMUM_CE_FIRING_POSITIONS);
+	count = MIN(encounter->firing_positions.count, (int32_t)MAXIMUM_CE_FIRING_POSITIONS);
 	/* (the orders held: each squad's of the encounter - its initial one while it has none) */
 	memset(held, 0, sizeof(held));
 	for (x = 0; x < rt.squad_count; x++)
@@ -6393,9 +6393,9 @@ H2_ALIGN static short encounter_order_page_in(short encounter_index, short order
 /* a squad given an order: its firing positions those of the order's letter
 (the builder lettered each order a squad may be given); FALSE if the
 squad has none for it */
-static struct rt_command_script *command_script_of_actor(long actor_index);
-static struct rt_command_script *command_script_of_thread(long thread_index);
-static void actor_guard_refresh(long actor_index);
+static struct rt_command_script *command_script_of_actor(int32_t actor_index);
+static struct rt_command_script *command_script_of_thread(int32_t thread_index);
+static void actor_guard_refresh(int32_t actor_index);
 
 static boolean squad_order_set(short h2_squad, short order)
 {
@@ -6403,7 +6403,7 @@ static boolean squad_order_set(short h2_squad, short order)
 	struct encounter_definition *encounter;
 	struct squad_definition *squad;
 	short letter = NONE, k;
-	long f;
+	int32_t f;
 
 	if (s->encounter == NONE || order < 0)
 		return FALSE;
@@ -6445,7 +6445,7 @@ static boolean squad_order_set(short h2_squad, short order)
 	for (k = 0; k < MAXIMUM_NUMBER_OF_FIRING_POSITION_GROUPS; k++)
 		squad->firing_position_groups[k] = 1UL << letter;
 	{
-		long actors[RT_MAXIMUM_ACTORS];
+		int32_t actors[RT_MAXIMUM_ACTORS];
 		short count = actors_of(squad_reference(h2_squad), actors, RT_MAXIMUM_ACTORS), n;
 
 		for (n = 0; n < count; n++)
@@ -6458,10 +6458,10 @@ static boolean squad_order_set(short h2_squad, short order)
 }
 
 /* (ai_set_orders <ai> <orders>) */
-H2_ALIGN static void ai_set_orders_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_set_orders_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, squads[MAXIMUM_SQUADS], squad_count, i, order;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
@@ -6482,21 +6482,21 @@ H2_ALIGN static void ai_set_orders_evaluate(short function_index, long thread_in
 }
 
 /* (ai_migrate <ai> <ai>): to the target's first squad */
-H2_ALIGN static void ai_migrate_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_migrate_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, squads[MAXIMUM_SQUADS], targets[1], squad_count, i;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
 	if (count > 1 && squads_of(a[1], targets, 1) > 0 && squad_reference(targets[0]) != NONE)
 	{
-		long target = squad_reference(targets[0]);
+		int32_t target = squad_reference(targets[0]);
 
 		/* (one actor - a starting location: that actor's unit alone) */
 		if (ai_index_names_actor(a[0]))
 		{
-			long actor_index, list;
+			int32_t actor_index, list;
 
 			if (actors_of(a[0], &actor_index, 1) && actor_get(actor_index)->meta.unit_index != NONE &&
 				(list = object_list_new()) != NONE)
@@ -6511,7 +6511,7 @@ H2_ALIGN static void ai_migrate_evaluate(short function_index, long thread_index
 		squad_count = squads_of(a[0], squads, MAXIMUM_SQUADS);
 		for (i = 0; i < squad_count; i++)
 		{
-			long reference = squad_reference(squads[i]);
+			int32_t reference = squad_reference(squads[i]);
 
 			if (reference != NONE && reference != target)
 				ai_scripting_migrate(reference, target);
@@ -6522,11 +6522,11 @@ H2_ALIGN static void ai_migrate_evaluate(short function_index, long thread_index
 }
 
 /* (ai_allegiance <team> <team>), (ai_allegiance_remove <team> <team>) */
-H2_ALIGN static void ai_allegiance_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_allegiance_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	short count;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
@@ -6543,12 +6543,12 @@ H2_ALIGN static void ai_allegiance_evaluate(short function_index, long thread_in
 }
 
 /* (ai_magically_see <ai> <ai>), (ai_magically_see_object <ai> <object>) */
-H2_ALIGN static void ai_magically_see_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_magically_see_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	short count, squads[MAXIMUM_SQUADS], squad_count, i;
-	long *a = arguments(thread_index, 2, &count, initialize);
-	long targets[64];
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
+	int32_t targets[64];
 	short target_count = 0, k;
 
 	if (!a)
@@ -6562,7 +6562,7 @@ H2_ALIGN static void ai_magically_see_evaluate(short function_index, long thread
 		}
 		else
 		{
-			long actors[64];
+			int32_t actors[64];
 			short actor_count = actors_of(a[1], actors, 64);
 
 			for (k = 0; k < actor_count; k++)
@@ -6576,7 +6576,7 @@ H2_ALIGN static void ai_magically_see_evaluate(short function_index, long thread
 		squad_count = squads_of(a[0], squads, MAXIMUM_SQUADS);
 		for (i = 0; i < squad_count; i++)
 		{
-			long reference = squad_reference(squads[i]);
+			int32_t reference = squad_reference(squads[i]);
 
 			for (k = 0; reference != NONE && k < target_count; k++)
 			{
@@ -6591,11 +6591,11 @@ H2_ALIGN static void ai_magically_see_evaluate(short function_index, long thread
 }
 
 /* (ai_actors <ai>): the units, a list */
-H2_ALIGN static void ai_actors_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_actors_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, actor_count, k;
-	long *a = arguments(thread_index, 1, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS], list;
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS], list;
 
 	if (!a)
 		return;
@@ -6614,12 +6614,12 @@ H2_ALIGN static void ai_actors_evaluate(short function_index, long thread_index,
 
 /* (ai_get_object <ai>), (ai_get_unit <ai>), (ai_vehicle_get <ai>): the
 first living actor's unit, or its vehicle */
-H2_ALIGN static void ai_get_object_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_get_object_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	short count, actor_count, k;
-	long *a = arguments(thread_index, 1, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS], result = NONE;
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS], result = NONE;
 
 	if (!a)
 		return;
@@ -6637,7 +6637,7 @@ H2_ALIGN static void ai_get_object_evaluate(short function_index, long thread_in
 	}
 	/* (no one there: the empty vehicle its location placed - squad_place) */
 	if (result == NONE && function && !strncmp(function->name, "ai_vehicle_get", 14) && a[0] != NONE &&
-		((unsigned long)a[0] >> 30) != 2 && a[0] != RT_AI_CURRENT_ACTOR && a[0] != RT_AI_CURRENT_SQUAD && ai_actor_of(a[0]) == NONE)
+		((uint32_t)a[0] >> 30) != 2 && a[0] != RT_AI_CURRENT_ACTOR && a[0] != RT_AI_CURRENT_SQUAD && ai_actor_of(a[0]) == NONE)
 	{
 		short squads[MAXIMUM_SQUADS], squad_count = squads_of(a[0], squads, MAXIMUM_SQUADS), i, q;
 
@@ -6647,7 +6647,7 @@ H2_ALIGN static void ai_get_object_evaluate(short function_index, long thread_in
 
 			for (q = 0; q < s->location_count && result == NONE; q++)
 			{
-				if ((((unsigned long)a[0] >> 30) != 3 || q == (short)(a[0] & 0xFFFF)) && s->location_objects[q] != NONE &&
+				if ((((uint32_t)a[0] >> 30) != 3 || q == (short)(a[0] & 0xFFFF)) && s->location_objects[q] != NONE &&
 					object_try_and_get(s->location_objects[q]) && object_get(s->location_objects[q])->definition_index == s->location_vehicles[q])
 				{
 					result = s->location_objects[q];
@@ -6659,10 +6659,10 @@ H2_ALIGN static void ai_get_object_evaluate(short function_index, long thread_in
 }
 
 /* (ai_vehicle_enter <ai> <unit> [<seat>]) */
-H2_ALIGN static void ai_vehicle_enter_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_vehicle_enter_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, squads[MAXIMUM_SQUADS], squad_count, i;
-	long *a = arguments(thread_index, 3, &count, initialize);
+	int32_t *a = arguments(thread_index, 3, &count, initialize);
 
 	if (!a)
 		return;
@@ -6675,7 +6675,7 @@ H2_ALIGN static void ai_vehicle_enter_evaluate(short function_index, long thread
 		in them, the scene has them drive off at once) */
 		if (function && !strcmp(function->name, "ai_vehicle_enter_immediate"))
 		{
-			static long actors[RT_MAXIMUM_ACTORS];
+			static int32_t actors[RT_MAXIMUM_ACTORS];
 			static char const *const any[] = { "", NULL };
 			char const *labels[2];
 			short actor_count = actors_of(a[0], actors, RT_MAXIMUM_ACTORS), n;
@@ -6684,7 +6684,7 @@ H2_ALIGN static void ai_vehicle_enter_evaluate(short function_index, long thread
 			labels[1] = NULL;
 			for (n = 0; n < actor_count; n++)
 			{
-				long unit = actor_get(actors[n])->meta.unit_index;
+				int32_t unit = actor_get(actors[n])->meta.unit_index;
 
 				if (unit != NONE && object_try_and_get(unit) && object_get(unit)->object.parent_object_index == NONE &&
 					!seat_take(unit, a[1], labels))
@@ -6698,7 +6698,7 @@ H2_ALIGN static void ai_vehicle_enter_evaluate(short function_index, long thread
 		squad_count = squads_of(a[0], squads, MAXIMUM_SQUADS);
 		for (i = 0; i < squad_count; i++)
 		{
-			long reference = squad_reference(squads[i]);
+			int32_t reference = squad_reference(squads[i]);
 
 			if (reference != NONE)
 				ai_scripting_go_to_vehicle(reference, a[1], "");
@@ -6720,7 +6720,7 @@ static boolean command_script_in_atom(struct rt_command_script const *c)
 }
 
 /* a blocking cs_ function goes on waiting */
-static void command_script_atom_wait(long thread_index)
+static void command_script_atom_wait(int32_t thread_index)
 {
 	struct rt_command_script *c = command_script_of_thread(thread_index);
 
@@ -6739,14 +6739,14 @@ wakes the thread once it is done (h2_ai_command_scripts_run). Otherwise (switch 
 engine's way: the thread evaluates the function again each tick and the
 action is stepped there. The stack keeps what it kept before: whether the
 action was set up, and - no command script - the tick it began */
-static void command_script_action_evaluate(short function_index, long thread_index, boolean initialize, short argument_count,
+static void command_script_action_evaluate(short function_index, int32_t thread_index, boolean initialize, short argument_count,
 	rt_cs_action_step step)
 {
-	long *state = hs_runtime_stack_allocate(thread_index, 2 * sizeof(long));
+	int32_t *state = hs_runtime_stack_allocate(thread_index, 2 * sizeof(int32_t));
 	struct rt_command_script *c;
 	struct rt_cs_action own, *action;
 	short count, k;
-	long *a;
+	int32_t *a;
 
 	if (!state)
 		return;
@@ -6796,9 +6796,9 @@ alert, active, uninspected, definite, certain, visible, clear_los, dangerous
 outright. An actor whose script keeps it from targeting stays at
 what it merely perceives - observed in the H2EK's tag build, 05a, Elites under forever_pause and
 stay_shooting read 4 at most, the same Elites fighting 8 */
-static short spec_status_of(long actor_index, short fallback);
+static short spec_status_of(int32_t actor_index, short fallback);
 
-H2_ALIGN static short actor_combat_status(long actor_index)
+H2_ALIGN static short actor_combat_status(int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct rt_command_script const *c = command_script_of_actor(actor_index);
@@ -6859,18 +6859,18 @@ taken; the count itself is observed, below). This engine's status falls as its t
 this engine's fight action only - 03a e1's rooftop wave read 0-1 fighting
 where the H2EK tag test reads 5, and e1_cov_inf2's next wave (living <= 1,
 fighting 0) could come while the last one was still shooting */
-H2_ALIGN static boolean actor_fighting(long actor_index)
+H2_ALIGN static boolean actor_fighting(int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
 	return actor_alive(actor_index) && !actor->meta.dormant && actor_combat_status(actor_index) > 2;
 }
 
-H2_ALIGN static void ai_combat_status_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_combat_status_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, actor_count, k, status = 0;
-	long *a = arguments(thread_index, 1, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS];
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS];
 
 	if (!a)
 		return;
@@ -6891,7 +6891,7 @@ H2_ALIGN static void ai_combat_status_evaluate(short function_index, long thread
 
 H2_ALIGN boolean h2_ai_external_global_value(
 	char const *name,
-	long *value)
+	int32_t *value)
 {
 	static char const *const statuses[] =
 	{
@@ -6938,7 +6938,7 @@ H2_ALIGN boolean h2_ai_external_global_value(
 extern struct data_array *hs_thread_data;
 
 /* the command script an actor runs (NULL: none) */
-static struct rt_command_script *command_script_of_actor(long actor_index)
+static struct rt_command_script *command_script_of_actor(int32_t actor_index)
 {
 	short i;
 
@@ -6951,7 +6951,7 @@ static struct rt_command_script *command_script_of_actor(long actor_index)
 }
 
 /* the command script a thread runs (NULL: the thread is not one) */
-static struct rt_command_script *command_script_of_thread(long thread_index)
+static struct rt_command_script *command_script_of_thread(int32_t thread_index)
 {
 	short i;
 
@@ -6973,7 +6973,7 @@ squad_order_set): Halo 2's actor goes to its order's area when its command
 script ends or its order changes; this engine's guard keeps the position it
 chose - or, finding none then, the place it stands - until something else
 moves it */
-static void actor_guard_refresh(long actor_index)
+static void actor_guard_refresh(int32_t actor_index)
 {
 	struct actor_datum *actor;
 
@@ -6985,9 +6985,9 @@ static void actor_guard_refresh(long actor_index)
 }
 
 /* the actor of the command script whose thread is evaluating (NONE) */
-static long current_actor(void)
+static int32_t current_actor(void)
 {
-	long thread_index = hs_runtime_executing_thread_index();
+	int32_t thread_index = hs_runtime_executing_thread_index();
 	struct rt_command_script *c = thread_index != NONE ? command_script_of_thread(thread_index) : NULL;
 
 	return c ? c->actor_index : NONE;
@@ -7009,7 +7009,7 @@ static boolean command_script_aborts(struct rt_command_script const *c)
 begun */
 static void command_script_returned(struct rt_command_script *c)
 {
-	long actor_index = c->actor_index;
+	int32_t actor_index = c->actor_index;
 	short queued = c->queued;
 
 	actor_guard_refresh(c->actor_index);
@@ -7045,7 +7045,7 @@ static void command_script_start(struct rt_command_script *c)
 
 /* an actor given a command script (its running one ended - unless that is
 the thread asking, caller_thread -); FALSE: no room for another */
-static boolean command_script_run(long actor_index, short script, long caller_thread)
+static boolean command_script_run(int32_t actor_index, short script, int32_t caller_thread)
 {
 	struct rt_command_script *c;
 	short i, waiting = 0;
@@ -7084,7 +7084,7 @@ static boolean command_script_run(long actor_index, short script, long caller_th
 	c->body_vitality = object_get(actor_get(actor_index)->meta.unit_index)->object.body_vitality;
 	command_script_start(c);
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-		platform_log("h2 ai: command script %d (%s) for actor %lx: thread %lx", c->script,
+		platform_log("h2 ai: command script %d (%s) for actor %x: thread %x", c->script,
 			script >= 0 && script < global_scenario_get()->hs_scripts.count ?
 			TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, script, struct hs_script)->name : "?", c->actor_index, c->thread_index);
 	for (i = 0; i < RT_MAXIMUM_COMMAND_SCRIPTS; i++)
@@ -7119,9 +7119,9 @@ actor_update_bsp_locations finds it in this one, and from then it is of
 this BSP. Found here: its unit's (or its vehicle's) location has a cluster
 of the loaded BSP (an object that none of its leaves holds has none:
 objects_reconnect_to_structure_bsp) */
-static boolean actor_in_loaded_bsp(long actor_index, struct actor_datum const *actor)
+static boolean actor_in_loaded_bsp(int32_t actor_index, struct actor_datum const *actor)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), object;
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), object;
 
 	/* (FLAGGED STAND-IN: a unit on its own feet that no leaf of the loaded BSP
 	holds sleeps whatever its BSP. The levels' scripts place squads at starting
@@ -7157,7 +7157,7 @@ goes on there - Halo 2 is taken to update each actor in the loaded
 BSP, whichever BSP it was placed in: the encounter moved to this BSP (its
 starting locations and firing positions found in it, encounter_prepare).
 TRUE: moved */
-boolean h2_ai_encounter_relocate(long encounter_index)
+boolean h2_ai_encounter_relocate(int32_t encounter_index)
 {
 	struct data_iterator iterator;
 	struct actor_datum *actor;
@@ -7208,7 +7208,7 @@ void h2_ai_actors_activation_by_location(void)
 	}
 }
 
-boolean h2_ai_thread_is_command_script(long thread_index)
+boolean h2_ai_thread_is_command_script(int32_t thread_index)
 {
 	return rt.loaded && command_script_of_thread(thread_index) != NULL;
 }
@@ -7223,7 +7223,7 @@ stepped at once and then each update until done, the thread run on then.
 The finishing conditions (command_script_aborts) are tested before each
 pass. The actions' steps are this engine's tests of each function (the cs_
 evaluators' own). FALSE: the actor is gone (its script erased it) */
-boolean h2_ai_command_scripts_run(long actor_index)
+boolean h2_ai_command_scripts_run(int32_t actor_index)
 {
 	short passes;
 
@@ -7297,7 +7297,7 @@ boolean h2_ai_command_scripts_run(long actor_index)
 
 /* (HALO_H2_THREAD_TRACE=<ticks>: hs_runtime.c's trace of the thread runs of
 the first ticks) a command script thread's script and actor; FALSE: not one */
-boolean h2_ai_thread_command_script_describe(long thread_index, short *script, long *actor_index)
+boolean h2_ai_thread_command_script_describe(int32_t thread_index, short *script, int32_t *actor_index)
 {
 	struct rt_command_script *c = rt.loaded ? command_script_of_thread(thread_index) : NULL;
 
@@ -7328,7 +7328,7 @@ void h2_ai_command_scripts_run_rest(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long actor_index = iterator.datum_index;
+		int32_t actor_index = iterator.datum_index;
 		struct rt_command_script *c = command_script_of_actor(actor_index);
 
 		if (!c || c->thread_index == NONE || c->run_time == game_time_get() || !actor_alive(actor_index))
@@ -7340,11 +7340,11 @@ void h2_ai_command_scripts_run_rest(void)
 
 /* (cs_run_command_script <ai> <script>), cs_queue_command_script and
 cs_stack_command_script (no queue here: the script runs now) */
-H2_ALIGN static void cs_run_command_script_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_run_command_script_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, actor_count, k;
-	long *a = arguments(thread_index, 2, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS];
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS];
 
 	if (!a)
 		return;
@@ -7370,11 +7370,11 @@ H2_ALIGN static void cs_run_command_script_evaluate(short function_index, long t
 }
 
 /* (cs_command_script_running <ai> <script>) */
-H2_ALIGN static void cs_command_script_running_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_command_script_running_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, actor_count, k;
-	long *a = arguments(thread_index, 2, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS];
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS];
 	boolean running = FALSE;
 
 	if (!a)
@@ -7391,9 +7391,9 @@ H2_ALIGN static void cs_command_script_running_evaluate(short function_index, lo
 }
 
 /* a point reference's position (Halo 2's: point set << 16 | point) */
-static boolean point_get(long reference, real_point3d *point)
+static boolean point_get(int32_t reference, real_point3d *point)
 {
-	short set = (short)((unsigned long)reference >> 16), index = (short)(reference & 0xFFFF);
+	short set = (short)((uint32_t)reference >> 16), index = (short)(reference & 0xFFFF);
 
 	if (set < 0 || set >= rt.point_set_count || index < 0 || index >= rt.point_sets[set].count)
 		return FALSE;
@@ -7412,14 +7412,14 @@ static real distance_squared(real_point3d const *a, real_point3d const *b)
 }
 
 /* the running command script's actor's unit's position (FALSE: none) */
-static long actor_flown_vehicle(long actor_index);
-static boolean vehicle_scripted_flier(long vehicle_index);
-static real vehicle_definition_real(long vehicle_index, unsigned long offset, real fallback);
+static int32_t actor_flown_vehicle(int32_t actor_index);
+static boolean vehicle_scripted_flier(int32_t vehicle_index);
+static real vehicle_definition_real(int32_t vehicle_index, uint32_t offset, real fallback);
 
 static boolean command_script_unit_origin(struct rt_command_script const *c, real_point3d *origin)
 {
 	struct actor_datum *actor;
-	long vehicle;
+	int32_t vehicle;
 
 	if (!c || !actor_alive(c->actor_index))
 		return FALSE;
@@ -7437,9 +7437,9 @@ static boolean command_script_unit_origin(struct rt_command_script const *c, rea
 
 /* whether an actor's go-to is on its own Halo 2 route (cs_go_to_step's,
 not another foot route's: a stuck actor's, a charge's) and it still runs */
-static boolean cs_route_running(long actor_index)
+static boolean cs_route_running(int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	return absolute >= 0 && absolute < RT_MAXIMUM_ACTORS && rt.cs_route_until[absolute] > game_time_get() &&
 		rt.foot_route_until[absolute] > game_time_get();
@@ -7451,9 +7451,9 @@ while has passed: a path it does not find, Halo 2's pathfinding failsafe) */
 #define WALK_GO_TO_STOP 0.13f
 static int walk_switch_on(int which);
 static void walk_log_go_to(struct rt_command_script const *c, char const *name, char const *what, real_point3d const *point, real_point3d const *origin);
-static boolean walk_driving(long actor_index);
-static boolean walk_stopped_at_end(long actor_index);
-static boolean walk_blocked_near_end(long actor_index);
+static boolean walk_driving(int32_t actor_index);
+static boolean walk_stopped_at_end(int32_t actor_index);
+static boolean walk_blocked_near_end(int32_t actor_index);
 static boolean walk_on_foot_go_to(struct rt_command_script const *c, char const *name);
 
 H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_action *action)
@@ -7467,24 +7467,24 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 	/* (cs_go_to_nearest <point set>: its point nearest the actor) */
 	if (c && action->count > 0 && !strcmp(name, "cs_go_to_nearest") && command_script_unit_origin(c, &origin))
 	{
-		short set = (short)((unsigned long)action->arguments[0] >> 16), k;
+		short set = (short)((uint32_t)action->arguments[0] >> 16), k;
 		real best = 1.0e12f;
 
 		for (k = 0; set >= 0 && set < rt.point_set_count && k < rt.point_sets[set].count; k++)
 		{
 			real_point3d candidate;
 
-			if (point_get(((long)set << 16) | k, &candidate) && distance_squared(&origin, &candidate) < best)
+			if (point_get(((int32_t)set << 16) | k, &candidate) && distance_squared(&origin, &candidate) < best)
 			{
 				best = distance_squared(&origin, &candidate);
-				action->arguments[0] = ((long)set << 16) | k;
+				action->arguments[0] = ((int32_t)set << 16) | k;
 			}
 		}
 	}
 	if (!c || action->count < 1 || !point_get(action->arguments[0], &point) || !command_script_unit_origin(c, &origin))
 	{
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-			platform_log("h2 ai: %s skipped: command script %d, point %lx (%s), unit %d", name, c != NULL, action->count > 0 ? action->arguments[0] : -1L,
+			platform_log("h2 ai: %s skipped: command script %d, point %x (%s), unit %d", name, c != NULL, action->count > 0 ? action->arguments[0] : -1L,
 				action->count > 0 && point_get(action->arguments[0], &point) ? "found" : "not found", c && command_script_unit_origin(c, &origin));
 		if (c)
 			c->flags &= ~CS_MOVE;
@@ -7497,7 +7497,7 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 		action->started = game_time_get();
 		c->empty_path_ticks = 0;
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-			platform_log("h2 ai: %s %.2f %.2f %.2f from %.2f %.2f %.2f (actor %lx)", name, point.x, point.y, point.z, origin.x, origin.y,
+			platform_log("h2 ai: %s %.2f %.2f %.2f from %.2f %.2f %.2f (actor %x)", name, point.x, point.y, point.z, origin.x, origin.y,
 				origin.z, c->actor_index);
 		c->flags |= CS_MOVE;
 		c->flags &= ~CS_MOVE_BY;
@@ -7521,7 +7521,7 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 	walk too - h2_ai_walk.inc) */
 	if (walk_switch_on(3) && strncmp(name, "cs_fly", 6) && action->count > 0)
 	{
-		short set = (short)((unsigned long)action->arguments[0] >> 16), index = (short)(action->arguments[0] & 0xFFFF);
+		short set = (short)((uint32_t)action->arguments[0] >> 16), index = (short)(action->arguments[0] & 0xFFFF);
 
 		if (set >= 0 && set < rt.point_set_count && index >= 0 && index < rt.point_sets[set].count && rt.point_sets[set].frames &&
 			rt.point_sets[set].frames[index] != NONE)
@@ -7558,7 +7558,7 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 	edge, 29.22 -45.17, outside tv_elevator_tram_bot, every run) */
 	if (strncmp(name, "cs_fly", 6) && action->count > 0 && !HALO_ENV_ONCE("HALO_H2_CS_EMPTY_PATH_OLD") && !walk_arrive)
 	{
-		short set = (short)((unsigned long)action->arguments[0] >> 16), index = (short)(action->arguments[0] & 0xFFFF);
+		short set = (short)((uint32_t)action->arguments[0] >> 16), index = (short)(action->arguments[0] & 0xFFFF);
 
 		if (set >= 0 && set < rt.point_set_count && index >= 0 && index < rt.point_sets[set].count && rt.point_sets[set].frames &&
 			rt.point_sets[set].frames[index] != NONE)
@@ -7585,7 +7585,7 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 		rt.go_to_arrived++;
 		walk_log_go_to(c, name, "arrived", &point, &origin);
 		if (game_time_get() - action->started > RT_GO_TO_TIMEOUT && HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
-			platform_log("h2 ai: %s: go-to %.2f %.2f %.2f arrived after %ld ticks", name, point.x, point.y, point.z, game_time_get() - action->started);
+			platform_log("h2 ai: %s: go-to %.2f %.2f %.2f arrived after %d ticks", name, point.x, point.y, point.z, game_time_get() - action->started);
 		c->flags &= ~CS_MOVE;
 		return CS_STEP_DONE;
 	}
@@ -7607,7 +7607,7 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 		object_get(actor_get(c->actor_index)->meta.unit_index)->object.parent_object_index == NONE &&
 		global_structure_bsp_index >= 0 && global_structure_bsp_index < RT_MAXIMUM_FRAME_BSPS && rt.nav[global_structure_bsp_index])
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(c->actor_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(c->actor_index);
 
 		if (absolute >= 0 && absolute < RT_MAXIMUM_ACTORS)
 		{
@@ -7645,7 +7645,7 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 						rt.foot_stuck[absolute] = 0;
 						rt.cs_hop_routes++;
 						if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") || HALO_ENV_ONCE("HALO_H2_ROUTE_LOG"))
-							platform_log("h2 ai: %s %.2f %.2f %.2f: Halo 2's route over its sectors, %d points with a hop (actor %lx)", name,
+							platform_log("h2 ai: %s %.2f %.2f %.2f: Halo 2's route over its sectors, %d points with a hop (actor %x)", name,
 								point.x, point.y, point.z, (int)r->count, c->actor_index);
 					}
 					else
@@ -7745,7 +7745,7 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 			rt.go_to_timed_out++;
 			c->flags &= ~CS_MOVE;
 			if (HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
-				platform_log("h2 ai: %s: go-to %.2f %.2f %.2f failed (no path) after %ld ticks", name, point.x, point.y, point.z,
+				platform_log("h2 ai: %s: go-to %.2f %.2f %.2f failed (no path) after %d ticks", name, point.x, point.y, point.z,
 					game_time_get() - action->started);
 			return CS_STEP_DONE;
 		}
@@ -7756,10 +7756,10 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 	if (game_time_get() - action->started > RT_GO_TO_TIMEOUT && (game_time_get() - action->started) % 150 == 0 && HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
 	{
 		struct actor_datum *actor = actor_alive(c->actor_index) ? actor_get(c->actor_index) : NULL;
-		long vehicle = actor && actor->meta.unit_index != NONE ? object_get(actor->meta.unit_index)->object.parent_object_index : NONE;
+		int32_t vehicle = actor && actor->meta.unit_index != NONE ? object_get(actor->meta.unit_index)->object.parent_object_index : NONE;
 		real_vector3d const *v = vehicle != NONE ? &object_get(vehicle)->object.translational_velocity : NULL;
 
-		platform_log("h2 ai: %s: go-to %.2f %.2f %.2f waiting %ld ticks: at %.2f %.2f %.2f (%.1f m), action %d, moving %d, path %d, "
+		platform_log("h2 ai: %s: go-to %.2f %.2f %.2f waiting %d ticks: at %.2f %.2f %.2f (%.1f m), action %d, moving %d, path %d, "
 			"driver type %d, throttle %.2f %.2f, vehicle speed %.3f", name, point.x, point.y, point.z, game_time_get() - action->started,
 			origin.x, origin.y, origin.z, (real)sqrt(distance_squared(&origin, &point)), actor ? (int)actor->state.action : -1,
 			actor ? (int)actor->control.moving : -1, actor ? (int)actor->control.path.path.valid : -1,
@@ -7770,8 +7770,8 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 	{
 		rt.go_to_long_waits++;
 		if (HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
-			platform_log("h2 ai: %s: go-to %.2f %.2f %.2f still waiting after 30 s (from %.2f %.2f %.2f; actor %lx, %s%s)", name, point.x, point.y, point.z,
-				origin.x, origin.y, origin.z, (unsigned long)c->actor_index,
+			platform_log("h2 ai: %s: go-to %.2f %.2f %.2f still waiting after 30 s (from %.2f %.2f %.2f; actor %x, %s%s)", name, point.x, point.y, point.z,
+				origin.x, origin.y, origin.z, (uint32_t)c->actor_index,
 				actor_alive(c->actor_index) && actor_get(c->actor_index)->meta.unit_index != NONE &&
 				object_get(actor_get(c->actor_index)->meta.unit_index)->object.parent_object_index != NONE ?
 				tag_get_name(object_get(object_get(actor_get(c->actor_index)->meta.unit_index)->object.parent_object_index)->definition_index) : "on foot",
@@ -7780,7 +7780,7 @@ H2_ALIGN static short cs_go_to_step(struct rt_command_script *c, struct rt_cs_ac
 	return CS_STEP_CONTINUE;
 }
 
-H2_ALIGN static void cs_go_to_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_go_to_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	command_script_action_evaluate(function_index, thread_index, initialize, 2, cs_go_to_step);
 }
@@ -7807,7 +7807,7 @@ objects_can_see_object .25 tests (the target's head marker, from the
 looker's head along its look); on the body point his look sat 1.6-2.2 degrees
 under it and FIRE waited for Tartarus to move through the line.
 HALO_H2_CS_LOOK_BODY=1: the body point for looking too (before) */
-static void cs_object_point(long object_index, real_point3d *point, boolean looking)
+static void cs_object_point(int32_t object_index, real_point3d *point, boolean looking)
 {
 	struct object_datum *object = object_get(object_index);
 
@@ -7819,7 +7819,7 @@ static void cs_object_point(long object_index, real_point3d *point, boolean look
 	else if (looking && (object->object.type == _object_type_biped || object->object.type == _object_type_vehicle) &&
 		!HALO_ENV_ONCE("HALO_H2_CS_LOOK_BODY"))
 	{
-		long player_index = ((struct unit_datum *)object)->unit.player_index;
+		int32_t player_index = ((struct unit_datum *)object)->unit.player_index;
 
 		if (player_index != NONE)
 			unit_get_head_position(object_index, point);
@@ -7842,12 +7842,12 @@ static void cs_object_point(long object_index, real_point3d *point, boolean look
 		*point = object->object.bounding_sphere_center;
 }
 
-H2_ALIGN static void cs_override_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_override_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	char const *name = function ? function->name : "";
 	short count;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 	struct rt_command_script *c;
 	boolean on;
 
@@ -7857,7 +7857,7 @@ H2_ALIGN static void cs_override_evaluate(short function_index, long thread_inde
 	on = count > 0 && argument_boolean(a[0]);
 	if (c)
 	{
-		unsigned long bit = 0;
+		uint32_t bit = 0;
 		boolean has_point = FALSE;
 		boolean shooting = !strcmp(name, "cs_shoot") || !strcmp(name, "cs_shoot_point");
 
@@ -7878,7 +7878,7 @@ H2_ALIGN static void cs_override_evaluate(short function_index, long thread_inde
 		if (strstr(name, "_player"))
 		{
 			/* (the nearest player: the first local one's unit) */
-			long unit = local_player_get_player_index(0) != NONE ?
+			int32_t unit = local_player_get_player_index(0) != NONE ?
 				player_get(local_player_get_player_index(0))->unit_index : NONE;
 
 			if (unit != NONE && object_try_and_get(unit))
@@ -7941,10 +7941,10 @@ H2_ALIGN static void cs_override_evaluate(short function_index, long thread_inde
 
 /* (cs_vehicle_speed <real>): its vehicle's top speed's fraction, for the
 rest of its command script (flyers_update; 1 when the script starts) */
-H2_ALIGN static void cs_vehicle_speed_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_vehicle_speed_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 1, &count, initialize);
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
 	struct rt_command_script *c;
 
 	if (!a)
@@ -7958,11 +7958,11 @@ H2_ALIGN static void cs_vehicle_speed_evaluate(short function_index, long thread
 
 /* (cs_abort_on_combat_status <short>), (cs_abort_on_alert <boolean>): the
 command script ends when its actor's combat status reaches the level */
-H2_ALIGN static void cs_abort_on_status_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_abort_on_status_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	short count;
-	long *a = arguments(thread_index, 1, &count, initialize);
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
 	struct rt_command_script *c;
 
 	if (!a)
@@ -7979,10 +7979,10 @@ H2_ALIGN static void cs_abort_on_status_evaluate(short function_index, long thre
 }
 
 /* (cs_moving): whether the command script's actor is still on its way */
-H2_ALIGN static void cs_moving_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_moving_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 0, &count, initialize);
+	int32_t *a = arguments(thread_index, 0, &count, initialize);
 	struct rt_command_script *c;
 
 	if (!a)
@@ -7996,10 +7996,10 @@ H2_ALIGN static void cs_moving_evaluate(short function_index, long thread_index,
 damaged its whole (1) breaks; this engine's scenery and machines have no
 sections, so one so broken is gone - 01b's blast door, which the boarders
 come through (its explosion is the script's own damage_new) */
-H2_ALIGN static void object_damage_damage_section_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_damage_damage_section_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 3, &count, initialize);
+	int32_t *a = arguments(thread_index, 3, &count, initialize);
 	struct object_datum *object;
 
 	if (!a)
@@ -8009,7 +8009,7 @@ H2_ALIGN static void object_damage_damage_section_evaluate(short function_index,
 	off with its ejection effect, as 03a, 06a and 08a's scripts open them) */
 	if (object && object->object.type == _object_type_vehicle)
 	{
-		extern boolean h2_vehicle_damage_section(long vehicle_index, char const *name);
+		extern boolean h2_vehicle_damage_section(int32_t vehicle_index, char const *name);
 
 		if (argument_real(a[2]) >= 0.999f && !h2_vehicle_damage_section(a[0], (char const *)xbox_pointer(a[1])))
 			platform_log("h2 ai: %s has no damage section %s", tag_get_name(object->definition_index), (char const *)xbox_pointer(a[1]));
@@ -8025,17 +8025,17 @@ H2_ALIGN static void object_damage_damage_section_evaluate(short function_index,
 }
 
 /* (ai_berserk <ai> <boolean>): this engine's berserking, actor by actor */
-H2_ALIGN static void ai_berserk_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_berserk_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
-	void actor_berserk(long actor_index, boolean berserk);
+	void actor_berserk(int32_t actor_index, boolean berserk);
 	short count;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
 	if (count > 1)
 	{
-		long actors[RT_MAXIMUM_ACTORS];
+		int32_t actors[RT_MAXIMUM_ACTORS];
 		short n = actors_of(a[0], actors, RT_MAXIMUM_ACTORS), k;
 
 		for (k = 0; k < n; k++)
@@ -8047,16 +8047,16 @@ H2_ALIGN static void ai_berserk_evaluate(short function_index, long thread_index
 
 /* (ai_teleport_to_starting_location_if_outside_bsp <ai>): hs_doc; an actor out
 of the world - a BSP switch left it behind - at its starting location */
-H2_ALIGN static void ai_teleport_outside_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_teleport_outside_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 1, &count, initialize);
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
 
 	if (!a)
 		return;
 	if (count > 0)
 	{
-		long actors[RT_MAXIMUM_ACTORS];
+		int32_t actors[RT_MAXIMUM_ACTORS];
 		short n = actors_of(a[0], actors, RT_MAXIMUM_ACTORS), k;
 
 		for (k = 0; k < n; k++)
@@ -8074,10 +8074,10 @@ H2_ALIGN static void ai_teleport_outside_evaluate(short function_index, long thr
 }
 
 /* (cs_stop_custom_animation): the running actor's custom animation ended */
-H2_ALIGN static void cs_stop_custom_animation_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_stop_custom_animation_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 0, &count, initialize);
+	int32_t *a = arguments(thread_index, 0, &count, initialize);
 	struct rt_command_script *c = a ? command_script_of_thread(thread_index) : NULL;
 
 	if (!a)
@@ -8091,10 +8091,10 @@ H2_ALIGN static void cs_stop_custom_animation_evaluate(short function_index, lon
 /* (object_set_permutation <object> <string_id region> <string_id
 permutation>): its region shows that permutation (Halo 2's empty one:
 "none", the region hidden) */
-H2_ALIGN static void object_set_permutation_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_set_permutation_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 3, &count, initialize);
+	int32_t *a = arguments(thread_index, 3, &count, initialize);
 	struct object_datum *object;
 
 	if (!a)
@@ -8119,11 +8119,11 @@ H2_ALIGN static void object_set_permutation_evaluate(short function_index, long 
 region shows its permutation of that state, hs_doc; 01b's two ODSTs' helmets.
 Model states: 0 default, 1 minor damage, 2 medium, 3 major, 4 destroyed. This
 engine's regions keep permutations by name */
-H2_ALIGN static void object_set_region_state_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_set_region_state_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	static char const *const states[] = { "default", "minor damage", "medium damage", "major damage", "destroyed" };
 	short count;
-	long *a = arguments(thread_index, 3, &count, initialize);
+	int32_t *a = arguments(thread_index, 3, &count, initialize);
 	struct object_datum *object;
 
 	if (!a)
@@ -8153,15 +8153,15 @@ H2_ALIGN static void object_set_region_state_evaluate(short function_index, long
 
 /* (unit_set_emotional_state <unit> <string_id emotion> <real weight>
 <short ticks>): the emotion on its face, over the ticks (h2_cinematics.c) */
-H2_ALIGN static void unit_set_emotional_state_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void unit_set_emotional_state_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 4, &count, initialize);
+	int32_t *a = arguments(thread_index, 4, &count, initialize);
 
 	if (!a)
 		return;
 	if (count > 3 && a[0] != NONE && a[1])
-		h2_cinematics_emotion(a[0], (char const *)xbox_pointer(a[1]), argument_real(a[2]), (long)(short)a[3]);
+		h2_cinematics_emotion(a[0], (char const *)xbox_pointer(a[1]), argument_real(a[2]), (int32_t)(short)a[3]);
 	hs_return(thread_index, 0);
 	(void)function_index;
 }
@@ -8169,7 +8169,7 @@ H2_ALIGN static void unit_set_emotional_state_evaluate(short function_index, lon
 /* (tests: @bipedvariant) a character shows the variant so named; FALSE if
 its model has none */
 H2_ALIGN boolean h2_ai_object_variant_named(
-	long object_index,
+	int32_t object_index,
 	char const *name)
 {
 	short variant = object_index != NONE && object_try_and_get(object_index) ? variant_find(object_index, name) : NONE;
@@ -8181,10 +8181,10 @@ H2_ALIGN boolean h2_ai_object_variant_named(
 
 /* (object_set_variant <object> <string_id>): a character shows that
 variant of its model's */
-H2_ALIGN static void object_set_variant_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_set_variant_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
@@ -8201,7 +8201,7 @@ H2_ALIGN static void object_set_variant_evaluate(short function_index, long thre
 
 /* (ai_cannot_die <ai> <boolean>), (object_cannot_die <object> <boolean>):
 hurt, never killed (damage.c asks h2_ai_object_cannot_die) */
-H2_ALIGN static void cannot_die_set(long object_index, boolean on)
+H2_ALIGN static void cannot_die_set(int32_t object_index, boolean on)
 {
 	short i;
 
@@ -8214,7 +8214,7 @@ H2_ALIGN static void cannot_die_set(long object_index, boolean on)
 }
 
 H2_ALIGN boolean h2_ai_object_cannot_die(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 
@@ -8226,12 +8226,12 @@ H2_ALIGN boolean h2_ai_object_cannot_die(
 	return FALSE;
 }
 
-H2_ALIGN static void cannot_die_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cannot_die_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	short count, k, actor_count = 0;
-	long *a = arguments(thread_index, 2, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS];
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS];
 
 	if (!a)
 		return;
@@ -8250,8 +8250,8 @@ H2_ALIGN static void cannot_die_evaluate(short function_index, long thread_index
 		}
 	}
 	/* (the fork: which, for the boss fights' traces - 08b's Tartarus) */
-	platform_log("h2 ai: %s %08lx %s: %d actors (count %d), %d held alive now", function ? function->name : "?",
-		(unsigned long)(count > 0 ? a[0] : NONE), count > 1 && argument_boolean(a[1]) ? "on" : "off",
+	platform_log("h2 ai: %s %08x %s: %d actors (count %d), %d held alive now", function ? function->name : "?",
+		(uint32_t)(count > 0 ? a[0] : NONE), count > 1 && argument_boolean(a[1]) ? "on" : "off",
 		count > 1 && !(function && !strncmp(function->name, "object", 6)) ? (int)actor_count : -1, (int)count,
 		(int)rt.cannot_die_count);
 	hs_return(thread_index, 0);
@@ -8260,11 +8260,11 @@ H2_ALIGN static void cannot_die_evaluate(short function_index, long thread_index
 /* (ai_vitality_pinned <ai>): one of its actors held alive - ai_cannot_die,
 object_cannot_die - with its body spent (Halo 2's bosses: 05b's Regret,
 08b's Tartarus, a fight's end when it is) */
-H2_ALIGN static void ai_vitality_pinned_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_vitality_pinned_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, k, actor_count;
-	long *a = arguments(thread_index, 1, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS];
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS];
 	boolean pinned = FALSE;
 
 	if (!a)
@@ -8272,7 +8272,7 @@ H2_ALIGN static void ai_vitality_pinned_evaluate(short function_index, long thre
 	actor_count = count > 0 ? actors_of(a[0], actors, RT_MAXIMUM_ACTORS) : 0;
 	for (k = 0; k < actor_count && !pinned; k++)
 	{
-		long unit_index = actor_get(actors[k])->meta.unit_index;
+		int32_t unit_index = actor_get(actors[k])->meta.unit_index;
 
 		pinned = unit_index != NONE && object_try_and_get(unit_index) && h2_ai_object_cannot_die(unit_index) &&
 			object_get(unit_index)->object.body_vitality <= 0.0f;
@@ -8282,18 +8282,18 @@ H2_ALIGN static void ai_vitality_pinned_evaluate(short function_index, long thre
 }
 
 /* (ai_set_active_camo <ai> <boolean>): its units camouflaged */
-H2_ALIGN static void ai_set_active_camo_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_set_active_camo_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, k, actor_count;
-	long *a = arguments(thread_index, 2, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS];
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS];
 
 	if (!a)
 		return;
 	actor_count = count > 1 ? actors_of(a[0], actors, RT_MAXIMUM_ACTORS) : 0;
 	for (k = 0; k < actor_count; k++)
 	{
-		long unit_index = actor_get(actors[k])->meta.unit_index;
+		int32_t unit_index = actor_get(actors[k])->meta.unit_index;
 
 		if (unit_index != NONE && object_try_and_get(unit_index))
 			SET_FLAG(unit_get(unit_index)->unit.flags, _unit_active_camouflaged_bit, argument_boolean(a[1]));
@@ -8304,24 +8304,24 @@ H2_ALIGN static void ai_set_active_camo_evaluate(short function_index, long thre
 
 /* the riders (an ai index: squads placed) placed riding the carrier's (an
 ai index) vehicle - its free seats, gunners' then passengers' */
-H2_ALIGN static void place_in_vehicle(long riders_index, long carrier_index)
+H2_ALIGN static void place_in_vehicle(int32_t riders_index, int32_t carrier_index)
 {
 	static char const *const riders[] = { "_g", "gunner", "_p", "passenger", "rider", "_d", "driver", NULL };
 	short squads[MAXIMUM_SQUADS], squad_count, i, k, actor_count;
-	long actors[RT_MAXIMUM_ACTORS], vehicle = NONE;
+	int32_t actors[RT_MAXIMUM_ACTORS], vehicle = NONE;
 
 	actor_count = actors_of(carrier_index, actors, RT_MAXIMUM_ACTORS);
 	for (k = 0; k < actor_count && vehicle == NONE; k++)
 	{
-		long unit_index = actor_get(actors[k])->meta.unit_index;
-		long parent = unit_index != NONE && object_try_and_get(unit_index) ? object_get(unit_index)->object.parent_object_index : NONE;
+		int32_t unit_index = actor_get(actors[k])->meta.unit_index;
+		int32_t parent = unit_index != NONE && object_try_and_get(unit_index) ? object_get(unit_index)->object.parent_object_index : NONE;
 
 		if (parent != NONE && object_try_and_get(parent) && object_get(parent)->object.type == _object_type_vehicle)
 			vehicle = parent;
 	}
 	squad_count = squads_of(riders_index, squads, MAXIMUM_SQUADS);
 	for (i = 0; i < squad_count; i++)
-		squad_place(squads[i], NONE, ((unsigned long)riders_index >> 30) == 3 ? (short)(riders_index & 0xFFFF) : NONE);
+		squad_place(squads[i], NONE, ((uint32_t)riders_index >> 30) == 3 ? (short)(riders_index & 0xFFFF) : NONE);
 	if (vehicle != NONE)
 	{
 		short seated = 0;
@@ -8329,7 +8329,7 @@ H2_ALIGN static void place_in_vehicle(long riders_index, long carrier_index)
 		actor_count = actors_of(riders_index, actors, RT_MAXIMUM_ACTORS);
 		for (k = 0; k < actor_count; k++)
 		{
-			long unit_index = actor_get(actors[k])->meta.unit_index;
+			int32_t unit_index = actor_get(actors[k])->meta.unit_index;
 
 			if (unit_index != NONE && object_try_and_get(unit_index) && object_get(unit_index)->object.parent_object_index == NONE &&
 				seat_take(unit_index, vehicle, riders))
@@ -8343,8 +8343,8 @@ H2_ALIGN static void place_in_vehicle(long riders_index, long carrier_index)
 		marker - Halo 2's large or small cargo, "_lc" / "_sc") */
 		for (k = 0; k < actor_count; k++)
 		{
-			long unit_index = actor_get(actors[k])->meta.unit_index;
-			long own = unit_index != NONE && object_try_and_get(unit_index) ? object_get(unit_index)->object.parent_object_index : NONE;
+			int32_t unit_index = actor_get(actors[k])->meta.unit_index;
+			int32_t own = unit_index != NONE && object_try_and_get(unit_index) ? object_get(unit_index)->object.parent_object_index : NONE;
 
 			if (own != NONE && own != vehicle && object_try_and_get(own) && object_get(own)->object.type == _object_type_vehicle &&
 				unit_get(own)->unit.driver_object_index == unit_index)
@@ -8387,10 +8387,10 @@ H2_ALIGN static void place_in_vehicle(long riders_index, long carrier_index)
 
 /* (ai_place_in_vehicle <ai> <ai>): the first placed, riding the second's
 vehicle */
-H2_ALIGN static void ai_place_in_vehicle_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_place_in_vehicle_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
@@ -8406,18 +8406,18 @@ boolean ai_globals_ai_active_get(void);
 
 /* (ai_disposable <ai> <boolean>): each actor the index names is disposable
 (or not), and a disposable one's squad has a disposal pending */
-H2_ALIGN static void ai_disposable_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_disposable_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, actor_count, k;
-	long *a = arguments(thread_index, 2, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS];
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS];
 
 	if (!a)
 		return;
 	actor_count = count > 1 ? actors_of(a[0], actors, RT_MAXIMUM_ACTORS) : 0;
 	for (k = 0; k < actor_count; k++)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actors[k]);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actors[k]);
 		boolean on = argument_boolean(a[1]);
 		short squad = actor_h2_squad(actors[k]);
 
@@ -8428,7 +8428,7 @@ H2_ALIGN static void ai_disposable_evaluate(short function_index, long thread_in
 			rt.squads[squad].dispose_pending = TRUE;
 	}
 	if (HALO_ENV_ONCE("HALO_H2_AI_DISPOSAL_LOG"))
-		platform_log("h2 ai disposal: ai_disposable %lx %d: %d actors", (unsigned long)a[0], count > 1 ? (int)argument_boolean(a[1]) : -1, (int)actor_count);
+		platform_log("h2 ai disposal: ai_disposable %x %d: %d actors", (uint32_t)a[0], count > 1 ? (int)argument_boolean(a[1]) : -1, (int)actor_count);
 	hs_return(thread_index, 0);
 	(void)function_index;
 }
@@ -8438,12 +8438,12 @@ to the map, in a cluster the players' PVS holds, and a player's head within
 its bounding radius, or within 1.2 times its model's disappear distance (40
 m with none) and the object inside 45 degrees (and its angular radius) of
 the player's looking direction - distances over the player's zoom */
-H2_ALIGN static boolean disposal_visible_to_player(long object_index)
+H2_ALIGN static boolean disposal_visible_to_player(int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index), *root_object;
 	struct object_header_datum *header;
-	unsigned long const *pvs = players_get_combined_pvs();
-	long root = object_index;
+	uint32_t const *pvs = players_get_combined_pvs();
+	int32_t root = object_index;
 	real radius_squared = object->object.bounding_sphere_radius * object->object.bounding_sphere_radius, range_squared = 1600.0f;
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -8537,7 +8537,7 @@ H2_ALIGN static void disposal_update(void)
 	for (s = 0; s < rt.squad_count; s++)
 	{
 		struct rt_squad *squad = &rt.squads[s];
-		long actors[RT_MAXIMUM_ACTORS];
+		int32_t actors[RT_MAXIMUM_ACTORS];
 		short actor_count, k;
 
 		if (!squad->dispose_pending ||
@@ -8549,10 +8549,10 @@ H2_ALIGN static void disposal_update(void)
 		actor_count = actors_of(s, actors, RT_MAXIMUM_ACTORS);
 		for (k = 0; k < actor_count; k++)
 		{
-			long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actors[k]);
+			int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actors[k]);
 			struct actor_datum *actor = actor_get(actors[k]);
 			boolean remove = TRUE;
-			long vehicle = NONE, unit = actor->meta.unit_index;
+			int32_t vehicle = NONE, unit = actor->meta.unit_index;
 
 			if (absolute >= RT_MAXIMUM_ACTORS || rt.actor_disposable[absolute] != actors[k])
 				continue;
@@ -8588,14 +8588,14 @@ H2_ALIGN static void disposal_update(void)
 			if (unit != NONE && object_get(unit)->object.parent_object_index != NONE)
 				vehicle = object_get(unit)->object.parent_object_index;
 			if (HALO_ENV_ONCE("HALO_H2_AI_DISPOSAL_LOG"))
-				platform_log("h2 ai disposal: %s: actor %lx erased%s", squad->name, (unsigned long)actors[k], vehicle != NONE ? " (in a vehicle)" : "");
+				platform_log("h2 ai disposal: %s: actor %x erased%s", squad->name, (uint32_t)actors[k], vehicle != NONE ? " (in a vehicle)" : "");
 			rt.actor_disposable[absolute] = NONE;
 			actor_erase(actors[k], FALSE);
 			rt.disposed_actors++;
 			/* (its vehicle, unless a biped is still in it) */
 			if (vehicle != NONE && object_try_and_get(vehicle))
 			{
-				long child = object_get(vehicle)->object.first_child_object_index;
+				int32_t child = object_get(vehicle)->object.first_child_object_index;
 				boolean biped = FALSE;
 
 				for (; child != NONE && !biped; child = object_get(child)->object.next_object_index)
@@ -8612,10 +8612,10 @@ H2_ALIGN static void disposal_update(void)
 
 /* (cs_enable_pathfinding_failsafe <boolean>)...: accepted, nothing to do
 here (this engine's paths) */
-H2_ALIGN static void accepted_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void accepted_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 4, &count, initialize);
+	int32_t *a = arguments(thread_index, 4, &count, initialize);
 
 	if (!a)
 		return;
@@ -8649,15 +8649,15 @@ H2_ALIGN static short cs_deploy_turret_step(struct rt_command_script *c, struct 
 	if ((origin.x - point.x) * (origin.x - point.x) + (origin.y - point.y) * (origin.y - point.y) < 1.0f ||
 		game_time_get() - action->started > 20 * 30)
 	{
-		long unit = actor_get(c->actor_index)->meta.unit_index;
-		long definition = tag_loaded('vehi', "h2\\vehicles\\c_turret_mp");
+		int32_t unit = actor_get(c->actor_index)->meta.unit_index;
+		int32_t definition = tag_loaded('vehi', "h2\\vehicles\\c_turret_mp");
 
 		c->flags &= ~CS_MOVE;
 		if (definition != NONE && object_get(unit)->object.parent_object_index == NONE)
 		{
 			struct object_placement_data placement;
 			static char const *const any[] = { "", NULL };
-			long vehicle;
+			int32_t vehicle;
 
 			object_placement_data_new(&placement, definition, NONE);
 			placement.position = point;
@@ -8684,7 +8684,7 @@ H2_ALIGN static short cs_deploy_turret_step(struct rt_command_script *c, struct 
 	return CS_STEP_CONTINUE;
 }
 
-H2_ALIGN static void cs_deploy_turret_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_deploy_turret_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	command_script_action_evaluate(function_index, thread_index, initialize, 1, cs_deploy_turret_step);
 }
@@ -8719,7 +8719,7 @@ H2_ALIGN static short cs_grenade_step(struct rt_command_script *c, struct rt_cs_
 	return CS_STEP_CONTINUE;
 }
 
-H2_ALIGN static void cs_grenade_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_grenade_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	command_script_action_evaluate(function_index, thread_index, initialize, 2, cs_grenade_step);
 }
@@ -8737,7 +8737,7 @@ H2_ALIGN static short cs_set_behavior_step(struct rt_command_script *c, struct r
 	return CS_STEP_CONTINUE;
 }
 
-H2_ALIGN static void cs_set_behavior_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_set_behavior_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	command_script_action_evaluate(function_index, thread_index, initialize, 1, cs_set_behavior_step);
 }
@@ -8745,16 +8745,16 @@ H2_ALIGN static void cs_set_behavior_evaluate(short function_index, long thread_
 /* (ai_attach_units <object_list> <ai>): the units go to the squad; a unit
 with no actor is given one (the two calls move a Marine to the squad of the
 vehicle he joins) */
-H2_ALIGN static void ai_attach_units_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_attach_units_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, targets[1];
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
 	if (count > 1 && squads_of(a[1], targets, 1) > 0 && squad_reference(targets[0]) != NONE)
 	{
-		long reference, object, target = squad_reference(targets[0]);
+		int32_t reference, object, target = squad_reference(targets[0]);
 
 		if (object_try_and_get_and_verify_type(a[0], _object_mask_unit))
 			object = a[0], reference = NONE;
@@ -8762,7 +8762,7 @@ H2_ALIGN static void ai_attach_units_evaluate(short function_index, long thread_
 			object = object_list_get_first(a[0], &reference);
 		for (; object != NONE; object = reference != NONE ? object_list_get_next(a[0], &reference) : NONE)
 		{
-			long actor = object_try_and_get_and_verify_type(object, _object_mask_unit) ? unit_get(object)->unit.actor_index : NONE;
+			int32_t actor = object_try_and_get_and_verify_type(object, _object_mask_unit) ? unit_get(object)->unit.actor_index : NONE;
 
 			if (actor != NONE)
 				ai_scripting_migrate_by_unit(object, target);
@@ -8789,7 +8789,7 @@ H2_ALIGN static short cs_play_line_step(struct rt_command_script *c, struct rt_c
 {
 	if (action->started == NONE)
 	{
-		long speaker = c && actor_alive(c->actor_index) ? actor_get(c->actor_index)->meta.unit_index : NONE;
+		int32_t speaker = c && actor_alive(c->actor_index) ? actor_get(c->actor_index)->meta.unit_index : NONE;
 		short ticks = dialogue_play(action->count > 0 ? (char const *)xbox_pointer(action->arguments[0]) : NULL, speaker);
 
 		action->started = game_time_get();
@@ -8800,12 +8800,12 @@ H2_ALIGN static short cs_play_line_step(struct rt_command_script *c, struct rt_c
 	return CS_STEP_CONTINUE;
 }
 
-H2_ALIGN static void play_line_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void play_line_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	short count, ticks;
-	long *a;
-	long speaker = NONE, actors[RT_MAXIMUM_ACTORS];
+	int32_t *a;
+	int32_t speaker = NONE, actors[RT_MAXIMUM_ACTORS];
 	char const *line = NULL;
 
 	if (function && !strcmp(function->name, "cs_play_line"))
@@ -8837,10 +8837,10 @@ H2_ALIGN static void play_line_evaluate(short function_index, long thread_index,
 }
 
 /* (cs_teleport <point> <point>) */
-H2_ALIGN static void cs_teleport_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_teleport_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 	struct rt_command_script *c;
 	real_point3d point;
 
@@ -8862,13 +8862,13 @@ H2_ALIGN static short cs_pause_step(struct rt_command_script *c, struct rt_cs_ac
 		action->started = game_time_get();
 	/* (a negative pause never ends: the maps' forever_pause, (cs_pause -1),
 	is written for it - a script that pauses forever, then is replaced) */
-	if (game_time_get() >= action->started + (long)(30.0f * seconds) + 1 && !(seconds < 0.0f))
+	if (game_time_get() >= action->started + (int32_t)(30.0f * seconds) + 1 && !(seconds < 0.0f))
 		return CS_STEP_DONE;
 	return CS_STEP_CONTINUE;
 	(void)c;
 }
 
-H2_ALIGN static void cs_pause_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_pause_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	command_script_action_evaluate(function_index, thread_index, initialize, 1, cs_pause_step);
 }
@@ -8876,7 +8876,7 @@ H2_ALIGN static void cs_pause_evaluate(short function_index, long thread_index, 
 /* (actors.c) a command script's overrides on its actor's orders, after its
 action gave them */
 H2_ALIGN void h2_ai_actor_orders(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct rt_command_script *c;
 	struct actor_datum *actor;
@@ -8908,8 +8908,8 @@ H2_ALIGN void h2_ai_actor_orders(
 		squad is shot at or hit, a Marine order's) */
 		if (s != NONE && rt.squads[s].order >= 0 && rt.squads[s].order < rt.order_count)
 		{
-			unsigned long flags = rt.orders[rt.squads[s].order].flags;
-			long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+			uint32_t flags = rt.orders[rt.squads[s].order].flags;
+			int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 			if ((flags & H2_ORDER_ALWAYS_ACTIVE) && actor->meta.dormant)
 				actor_set_dormant(actor_index, FALSE);
@@ -8963,7 +8963,7 @@ H2_ALIGN void h2_ai_actor_orders(
 		DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index) < RT_MAXIMUM_ACTORS && !HALO_ENV_ONCE("HALO_H2_AI_NO_SURPRISE"))
 	{
 		char const *name = actor->meta.definition_index != NONE ? tag_get_name(actor->meta.definition_index) : "";
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 		struct prop_datum *prop = prop_get(actor->target.target_prop_index);
 
 		if (rt.surprise_actor[absolute] != actor_index)
@@ -9195,7 +9195,7 @@ H2_ALIGN void h2_ai_actor_orders(
 	if (c->flags & CS_CROUCH)
 		actor->orders.move.stationary_crouch = TRUE;
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") && game_time_get() % 150 == 0)
-		platform_log("h2 ai: orders of actor %lx: command script %d flags %x, destination %d, path surface %ld, action %d", actor_index,
+		platform_log("h2 ai: orders of actor %x: command script %d flags %x, destination %d, path surface %d, action %d", actor_index,
 			c->script, c->flags, actor->orders.move.destination.destination_type, actor->input.pathfinding_surface_index,
 			actor->state.action);
 }
@@ -9227,8 +9227,8 @@ enum
 
 struct h2f_source
 {
-	long character;
-	long weapon;
+	int32_t character;
+	int32_t weapon;
 	boolean valid;
 	short pattern_count;
 	float patterns[2][H2F_FIELDS];
@@ -9237,37 +9237,37 @@ struct h2f_source
 
 static struct
 {
-	long scenario;
-	unsigned long generation;
+	int32_t scenario;
+	uint32_t generation;
 	struct h2f_source sources[H2F_MAXIMUM_SOURCES];
 	short source_count;
 	/* (this engine's weapon tag of a Halo 2 weapon, as the variants have them) */
-	long ce_weapons[H2F_MAXIMUM_WEAPONS], h2_weapons[H2F_MAXIMUM_WEAPONS];
+	int32_t ce_weapons[H2F_MAXIMUM_WEAPONS], h2_weapons[H2F_MAXIMUM_WEAPONS];
 	short weapon_count;
 	struct
 	{
-		long actor_index;
+		int32_t actor_index;
 		short source;
 		boolean valid;
 		real blend;
 		float pattern[H2F_FIELDS];
-		long shots, bursts;
+		int32_t shots, bursts;
 	} actors[MAXIMUM_ACTORS];
 	short log;
 } h2f = { NONE };
 
-extern unsigned long halo_map_generation;
+extern uint32_t halo_map_generation;
 
 /* (h3_ai.c) the same hooks for a Halo 3 level's characters: off a Halo 2 level these go there */
-void h3_ai_fire_update(long actor_index, short state, boolean changed);
-real const *h3_ai_fire_pattern(long actor_index);
-void h3_ai_fire_log_burst(long actor_index, real distance, real origin_radius, real return_radius, real error, short ticks);
-void h3_ai_fire_log_shot(long actor_index);
-void h3_ai_fire_log_hit(long object_index, long owner_object_index, long definition_index, real shield_before, real body_before);
+void h3_ai_fire_update(int32_t actor_index, short state, boolean changed);
+real const *h3_ai_fire_pattern(int32_t actor_index);
+void h3_ai_fire_log_burst(int32_t actor_index, real distance, real origin_radius, real return_radius, real error, short ticks);
+void h3_ai_fire_log_shot(int32_t actor_index);
+void h3_ai_fire_log_hit(int32_t object_index, int32_t owner_object_index, int32_t definition_index, real shield_before, real body_before);
 
 H2_ALIGN static void h2f_reset(void)
 {
-	long i;
+	int32_t i;
 
 	if (h2f.scenario == global_scenario_index && h2f.generation == halo_map_generation)
 		return;
@@ -9282,12 +9282,12 @@ H2_ALIGN static void h2f_reset(void)
 
 /* a character's patterns and ramps for a weapon (walked up the parents,
 not yet confirmed), its index (NONE) */
-H2_ALIGN static short h2f_source_get(long character, long weapon)
+H2_ALIGN static short h2f_source_get(int32_t character, int32_t weapon)
 {
 	struct h2_cache *cache = h2_scripts_cache();
 	struct h2f_source *s;
-	unsigned long entry = 0, patterns = 0;
-	long pattern_count = 0, at, depth;
+	uint32_t entry = 0, patterns = 0;
+	int32_t pattern_count = 0, at, depth;
 	short i, k;
 
 	for (i = 0; i < h2f.source_count; i++)
@@ -9304,8 +9304,8 @@ H2_ALIGN static short h2f_source_get(long character, long weapon)
 	for (at = character, depth = 0; at != NONE && depth < MAXIMUM_INHERITANCE && (!entry || !patterns); depth++)
 	{
 		struct h2_cache_tag t;
-		long count, n;
-		unsigned long elements;
+		int32_t count, n;
+		uint32_t elements;
 
 		if (!h2_cache_tag_get(cache, at, &t) || t.group_tag != 'char')
 			break;
@@ -9321,9 +9321,9 @@ H2_ALIGN static short h2f_source_get(long character, long weapon)
 		{
 			for (n = 0; n < count && !patterns; n++)
 			{
-				unsigned long properties = elements + H2C_FIRING_PATTERN_PROPERTIES_SIZE * n;
-				long c;
-				unsigned long p;
+				uint32_t properties = elements + H2C_FIRING_PATTERN_PROPERTIES_SIZE * n;
+				int32_t c;
+				uint32_t p;
 
 				if (h2_cache_reference(cache, properties) == weapon &&
 					h2_cache_block(cache, properties + 8, H2C_FIRING_PATTERN_SIZE, &c, &p) && c > 0)
@@ -9363,13 +9363,13 @@ H2_ALIGN static short h2f_source_get(long character, long weapon)
 changes: its blend and its blended pattern (state: its fire state;
 changed: its fire target changed this tick) */
 H2_ALIGN void h2_ai_fire_update(
-	long actor_index,
+	int32_t actor_index,
 	short state,
 	boolean changed)
 {
 	struct actor_datum *actor;
 	struct actor_variant_definition const *variant;
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), character, weapon, held, i;
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), character, weapon, held, i;
 	struct h2f_source const *s;
 	short source = NONE, difficulty;
 	real start, end, seconds, blend;
@@ -9391,8 +9391,8 @@ H2_ALIGN void h2_ai_fire_update(
 	variant = actor_variant_definition_get(actor->meta.variant_definition_index);
 	if (variant->unused[0] != H2F_MARK)
 		return;
-	character = (long)variant->unused[1];
-	weapon = (long)variant->unused[2];
+	character = (int32_t)variant->unused[1];
+	weapon = (int32_t)variant->unused[2];
 	/* (the weapon it holds: Halo 2 looks its properties up by the held
 	weapon's tag; one another variant of the level has) */
 	for (i = 0; i < h2f.weapon_count && h2f.ce_weapons[i] != variant->ranged_combat.reference.index; i++)
@@ -9405,7 +9405,7 @@ H2_ALIGN void h2_ai_fire_update(
 	held = actor_get_weapon(actor_index);
 	if (held != NONE)
 	{
-		long definition = object_get(held)->definition_index;
+		int32_t definition = object_get(held)->definition_index;
 
 		if (definition != variant->ranged_combat.reference.index)
 		{
@@ -9459,11 +9459,11 @@ that many - generic's: 30 wu and no delay alert, 90 wu with a target, 30
 wu searching, 20 wu idle); NULL: the definition's own. Fields as
 H2_PERCEPTION_FIELDS says */
 H2_ALIGN real const *h2_ai_perception(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor;
 	struct actor_definition const *definition;
-	long count;
+	int32_t count;
 	short status, entry = 0;
 
 	if (!rt.loaded || HALO_ENV_ONCE("HALO_H2_PERCEPTION_OLD"))
@@ -9474,7 +9474,7 @@ H2_ALIGN real const *h2_ai_perception(
 	definition = actor_definition_get(actor->meta.definition_index);
 	if (definition->unused_ranged[0] != 0x68327063UL)
 		return NULL;
-	count = (long)definition->unused_ranged[1];
+	count = (int32_t)definition->unused_ranged[1];
 	status = actor_combat_status(actor_index);
 	if (count > 1 && actor->target.target_prop_index != NONE)
 		entry = 1;
@@ -9491,9 +9491,9 @@ return length bounds and angle, duration and separation bounds, damage
 modifier, projectile error, angular velocity, maximum error angle - the
 tag's order); NULL: this engine's own */
 H2_ALIGN real const *h2_ai_fire_pattern(
-	long actor_index)
+	int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	if (!rt.loaded)
 		return h3_ai_fire_pattern(actor_index);
@@ -9522,21 +9522,21 @@ HALO_H2_SHIELD_GLOW_OLD=1: this engine's */
 enum { H2_GLOW_OBJECTS = 2048 };
 static struct
 {
-	long object_index;
+	int32_t object_index;
 	real value;          /* at the time below */
-	long time;
+	int32_t time;
 	real delay, decay;   /* seconds */
 } h2_glow[H2_GLOW_OBJECTS];
 
 /* the character's current damage decay (delay, time) of an object's actor,
 FALSE when none drives it */
-static boolean h2_glow_character_decay(long object_index, real *delay, real *decay)
+static boolean h2_glow_character_decay(int32_t object_index, real *delay, real *decay)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct h2_cache *cache = h2_scripts_cache();
 	struct actor_datum *actor;
 	struct actor_variant_definition const *variant;
-	long at, depth;
+	int32_t at, depth;
 
 	if (!object || !cache || !TEST_FLAG(_object_mask_unit, object->object.type))
 		return FALSE;
@@ -9548,11 +9548,11 @@ static boolean h2_glow_character_decay(long object_index, real *delay, real *dec
 	variant = actor_variant_definition_get(actor->meta.variant_definition_index);
 	if (variant->unused[0] != H2F_MARK)
 		return FALSE;
-	for (at = (long)variant->unused[1], depth = 0; at != NONE && depth < MAXIMUM_INHERITANCE; depth++)
+	for (at = (int32_t)variant->unused[1], depth = 0; at != NONE && depth < MAXIMUM_INHERITANCE; depth++)
 	{
 		struct h2_cache_tag t;
-		long count;
-		unsigned long elements;
+		int32_t count;
+		uint32_t elements;
 
 		if (!h2_cache_tag_get(cache, at, &t) || t.group_tag != 'char')
 			break;
@@ -9567,7 +9567,7 @@ static boolean h2_glow_character_decay(long object_index, real *delay, real *dec
 	return FALSE;
 }
 
-static real h2_glow_now(long slot)
+static real h2_glow_now(int32_t slot)
 {
 	real value = h2_glow[slot].value;
 	real past = (real)(game_time_get() - h2_glow[slot].time) / (real)TICKS_PER_SECOND - h2_glow[slot].delay;
@@ -9578,10 +9578,10 @@ static real h2_glow_now(long slot)
 }
 
 H2_ALIGN void h2_ai_shield_glow_damage(
-	long object_index,
+	int32_t object_index,
 	real normalized_damage)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	real value;
 
 	if (slot < 0 || slot >= H2_GLOW_OBJECTS || !(normalized_damage > 0.0001f) || !h2_scripts_cache() || HALO_ENV_ONCE("HALO_H2_SHIELD_GLOW_OLD"))
@@ -9601,10 +9601,10 @@ H2_ALIGN void h2_ai_shield_glow_damage(
 }
 
 H2_ALIGN boolean h2_ai_shield_glow(
-	long object_index,
+	int32_t object_index,
 	real *glow)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 
 	if (slot < 0 || slot >= H2_GLOW_OBJECTS || !h2_scripts_cache() || HALO_ENV_ONCE("HALO_H2_SHIELD_GLOW_OLD"))
 		return FALSE;
@@ -9614,7 +9614,7 @@ H2_ALIGN boolean h2_ai_shield_glow(
 
 /* (actor_combat.c, HALO_H2_FIRE_LOG) a burst started */
 H2_ALIGN void h2_ai_fire_log_burst(
-	long actor_index,
+	int32_t actor_index,
 	real distance,
 	real origin_radius,
 	real return_radius,
@@ -9622,7 +9622,7 @@ H2_ALIGN void h2_ai_fire_log_burst(
 	short ticks)
 {
 	struct actor_datum *actor;
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 	short squad;
 
 	if (!rt.loaded)
@@ -9637,8 +9637,8 @@ H2_ALIGN void h2_ai_fire_log_burst(
 	squad = actor_h2_squad(actor_index);
 	if (h2f.actors[absolute].actor_index == actor_index)
 		h2f.actors[absolute].bursts++;
-	platform_log("h2 fire: burst %ld actor %lx unit %lx %s %s distance %.1f blend %.2f%s radius %.2f return %.2f error %.2f deg ticks %d",
-		(long)game_time_get(), (unsigned long)actor_index, (unsigned long)actor->meta.unit_index,
+	platform_log("h2 fire: burst %d actor %x unit %x %s %s distance %.1f blend %.2f%s radius %.2f return %.2f error %.2f deg ticks %d",
+		(int32_t)game_time_get(), (uint32_t)actor_index, (uint32_t)actor->meta.unit_index,
 		squad != NONE ? rt.squads[squad].name : "-",
 		actor->meta.variant_definition_index != NONE ? tag_get_name(actor->meta.variant_definition_index) : "?", distance,
 		h2f.actors[absolute].actor_index == actor_index ? h2f.actors[absolute].blend : -1.0f,
@@ -9647,9 +9647,9 @@ H2_ALIGN void h2_ai_fire_log_burst(
 
 /* (weapons.c, HALO_H2_FIRE_LOG) a projectile an actor fired */
 H2_ALIGN void h2_ai_fire_log_shot(
-	long actor_index)
+	int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	if (!rt.loaded)
 	{
@@ -9660,7 +9660,7 @@ H2_ALIGN void h2_ai_fire_log_shot(
 	/* (HALO_STATE_TRACE_EVENTS: each round an actor fires, by weapon - to measure the cadence) */
 	if (rt.loaded && h2_state_trace_events_on() && actor_try_and_get(actor_index))
 	{
-		long held = actor_get_weapon(actor_index);
+		int32_t held = actor_get_weapon(actor_index);
 		char const *name = held != NONE && object_try_and_get(held) ? tag_get_name(object_get(held)->definition_index) : "-";
 		char const *slash = name ? strrchr(name, '\\') : NULL;
 
@@ -9673,8 +9673,8 @@ H2_ALIGN void h2_ai_fire_log_shot(
 	{
 		struct actor_datum *actor = actor_get(actor_index);
 
-		platform_log("h2 fire: shot %ld actor %lx body %.2f %.2f %.2f head %.2f %.2f %.2f burst target %.2f %.2f %.2f crouch %d", (long)game_time_get(),
-			(unsigned long)actor_index, actor->input.position.body_position.x, actor->input.position.body_position.y,
+		platform_log("h2 fire: shot %d actor %x body %.2f %.2f %.2f head %.2f %.2f %.2f burst target %.2f %.2f %.2f crouch %d", (int32_t)game_time_get(),
+			(uint32_t)actor_index, actor->input.position.body_position.x, actor->input.position.body_position.y,
 			actor->input.position.body_position.z, actor->input.position.head_position.x, actor->input.position.head_position.y,
 			actor->input.position.head_position.z, actor->control.burst_target.x, actor->control.burst_target.y,
 			actor->control.burst_target.z, (int)actor->control.crouching);
@@ -9683,9 +9683,9 @@ H2_ALIGN void h2_ai_fire_log_shot(
 
 /* (damage.c, HALO_H2_FIRE_LOG) a unit damaged: by whom, how much */
 H2_ALIGN void h2_ai_fire_log_hit(
-	long object_index,
-	long owner_object_index,
-	long definition_index,
+	int32_t object_index,
+	int32_t owner_object_index,
+	int32_t definition_index,
 	real shield_before,
 	real body_before)
 {
@@ -9726,11 +9726,11 @@ H2_ALIGN void h2_ai_fire_log_hit(
 	b = a;
 	if (owner)
 		object_get_origin(owner_object_index, &b);
-	platform_log("h2 fire: hit %ld victim %lx (actor %lx) %s by %lx (actor %lx) %s with %s distance %.1f shield %.1f -> %.1f body %.1f -> %.1f%s",
-		(long)game_time_get(), (unsigned long)object_index,
-		(unsigned long)(object->object.type == _object_type_biped ? ((struct unit_datum *)object)->unit.actor_index : NONE),
-		tag_get_name(object->definition_index), (unsigned long)owner_object_index,
-		(unsigned long)(owner && TEST_FLAG(_object_mask_unit, owner->object.type) ? ((struct unit_datum *)owner)->unit.actor_index : NONE),
+	platform_log("h2 fire: hit %d victim %x (actor %x) %s by %x (actor %x) %s with %s distance %.1f shield %.1f -> %.1f body %.1f -> %.1f%s",
+		(int32_t)game_time_get(), (uint32_t)object_index,
+		(uint32_t)(object->object.type == _object_type_biped ? ((struct unit_datum *)object)->unit.actor_index : NONE),
+		tag_get_name(object->definition_index), (uint32_t)owner_object_index,
+		(uint32_t)(owner && TEST_FLAG(_object_mask_unit, owner->object.type) ? ((struct unit_datum *)owner)->unit.actor_index : NONE),
 		owner ? tag_get_name(owner->definition_index) : "-", definition_index != NONE ? tag_get_name(definition_index) : "-",
 		(real)sqrt(distance_squared3d(&a, &b)), shield_before * object->object.maximum_shield_vitality,
 		object->object.shield_vitality * object->object.maximum_shield_vitality, body_before * object->object.maximum_body_vitality,
@@ -9747,7 +9747,7 @@ H2_ALIGN void h2_ai_fire_log_hit(
 		to.k = 0.0f;
 		facing = normalize3d(&to) > 0.0f ? (u->object.forward.i * to.i + u->object.forward.j * to.j) /
 			MAX(0.001f, (real)sqrt(u->object.forward.i * u->object.forward.i + u->object.forward.j * u->object.forward.j)) : 0.0f;
-		platform_log("h2 fire: hit %ld facing %.2f aiming %.2f crouch %.2f", (long)game_time_get(), facing,
+		platform_log("h2 fire: hit %d facing %.2f aiming %.2f crouch %.2f", (int32_t)game_time_get(), facing,
 			(real)((u->unit.aiming_vector.i * to.i + u->unit.aiming_vector.j * to.j) /
 			MAX(0.001f, (real)sqrt(u->unit.aiming_vector.i * u->unit.aiming_vector.i + u->unit.aiming_vector.j * u->unit.aiming_vector.j))),
 			u->unit.actor_index != NONE && actor_try_and_get(u->unit.actor_index) ? (real)actor_get(u->unit.actor_index)->control.crouching : -1.0f);
@@ -9783,7 +9783,7 @@ impulse (it stands, faces where it faces, plays the class's gesture: units.h's _
 unit that is busy (another impulse, a throw, a melee, a ping), in a seat, or without the gesture plays none.
 TRUE: it plays */
 H2_ALIGN boolean h2_ai_vocalization_animation(
-	long unit_index,
+	int32_t unit_index,
 	short animation_impulse)
 {
 	static short const gestures[12] = { NONE, 0, 1, NONE, NONE, 2, NONE, 3, 4, 5, 6, 7 };
@@ -9810,8 +9810,8 @@ H2_ALIGN boolean h2_ai_vocalization_animation(
 			struct animation_graph_weapon_class *wc = seat && unit->unit.animation.weapon_index >= 0 && unit->unit.animation.weapon_index < seat->weapon_classes.count ?
 				TAG_BLOCK_GET_ELEMENT(&seat->weapon_classes, unit->unit.animation.weapon_index, struct animation_graph_weapon_class) : NULL;
 
-			platform_log("h2 ai: gesture %d not played by %s: seat %s class %s (%ld slots) state %d", (int)animation_impulse,
-				tag_get_name(unit->definition_index), seat ? seat->label : "?", wc ? wc->label : "?", wc ? (long)wc->animations.count : -1L,
+			platform_log("h2 ai: gesture %d not played by %s: seat %s class %s (%d slots) state %d", (int)animation_impulse,
+				tag_get_name(unit->definition_index), seat ? seat->label : "?", wc ? wc->label : "?", wc ? (int32_t)wc->animations.count : -1L,
 				(int)unit->unit.animation.state);
 		}
 		return FALSE;
@@ -9825,7 +9825,7 @@ H2_ALIGN boolean h2_ai_vocalization_animation(
 		return FALSE;
 #if !defined(HALO_RELEASE) && !defined(HALO_VITA)
 	{
-		void h2_range_stat(long actor_index, char const *key, long value);
+		void h2_range_stat(int32_t actor_index, char const *key, int32_t value);
 
 		h2_range_stat(unit->unit.actor_index, "gesture", animation_impulse);
 	}
@@ -9839,9 +9839,9 @@ clump at its own position. Squads play no part: a squad spread out is several cl
 two squads standing together one. The leader-dead and peer-dead retreats are the dead one's clump's */
 #define H2_CLUMP_RADIUS 6.0f
 
-H2_ALIGN static short clump_of_actor(long actor_index)
+H2_ALIGN static short clump_of_actor(int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	return absolute >= 0 && absolute < RT_MAXIMUM_ACTORS ? (short)(rt.clump_of[absolute] - 1) : NONE;
 }
@@ -9867,13 +9867,13 @@ prop the actor already has is marked (ai_script.c: none is made for it) */
 #define H2_MAGIC_SIGHT_TICKS 150   /* (ai_seconds_to_ticks_round(5.0f)) */
 static struct
 {
-	long actor_index, unit_index;
-	long start, last;
+	int32_t actor_index, unit_index;
+	int32_t start, last;
 	real awareness;
 	boolean unseen;   /* (made by the mark, the unit never in sight since) */
 } magic_sight[64];
 
-static int magic_sight_find(long actor_index, long unit_index, boolean make)
+static int magic_sight_find(int32_t actor_index, int32_t unit_index, boolean make)
 {
 	int k, oldest = 0;
 
@@ -9909,8 +9909,8 @@ H2_ALIGN boolean h2_ai_magic_sight_on(void)
 /* (actors.c, actor_handle_unit_effect: the magic sight effect) TRUE: a Halo 2
 level's, marked here - the prop gets no sight */
 H2_ALIGN boolean h2_ai_magic_sight_begin(
-	long actor_index,
-	long unit_index)
+	int32_t actor_index,
+	int32_t unit_index)
 {
 	int k;
 
@@ -9920,16 +9920,16 @@ H2_ALIGN boolean h2_ai_magic_sight_begin(
 	magic_sight[k].start = game_time_get() + 1;   /* (+1: never 0, the free mark) */
 	magic_sight[k].last = game_time_get();
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-		platform_log("h2 ai: magic sight: actor %lx unit %lx at %ld (awareness %.2f)", (unsigned long)actor_index,
-			(unsigned long)unit_index, (long)game_time_get(), (double)magic_sight[k].awareness);
+		platform_log("h2 ai: magic sight: actor %x unit %x at %d (awareness %.2f)", (uint32_t)actor_index,
+			(uint32_t)unit_index, (int32_t)game_time_get(), (double)magic_sight[k].awareness);
 	return TRUE;
 }
 
 /* (actors.c, each actor's update after its perception) the marks of an actor */
 H2_ALIGN void h2_ai_magic_sight_update(
-	long actor_index)
+	int32_t actor_index)
 {
-	long now = game_time_get(), prop_index;
+	int32_t now = game_time_get(), prop_index;
 	struct prop_datum *prop;
 	int k;
 
@@ -9990,7 +9990,7 @@ H2_ALIGN void h2_ai_magic_sight_update(
 
 /* (h2_ai_presearch_hold) whether an actor's orphan of a unit is one a magic
 sight made and the unit has not been in its sight since */
-static boolean magic_sight_unseen(long actor_index, long unit_index)
+static boolean magic_sight_unseen(int32_t actor_index, int32_t unit_index)
 {
 	int k = magic_sight_find(actor_index, unit_index, FALSE);
 
@@ -10012,17 +10012,17 @@ suppressing time) and the presearch uncover child. HALO_H2_PRESEARCH=0:
 none, as before */
 static struct
 {
-	long actor_index;
-	long target_unit_index;
-	long start;
+	int32_t actor_index;
+	int32_t target_unit_index;
+	int32_t start;
 	short minimum_ticks, maximum_ticks;
 	boolean over;
 } presearch[RT_MAXIMUM_ACTORS];
 
 H2_ALIGN boolean h2_ai_presearch_hold(
-	long actor_index)
+	int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), now = game_time_get(), k;
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), now = game_time_get(), k;
 	struct actor_datum *actor;
 	struct actor_definition const *definition;
 	struct prop_datum *prop;
@@ -10049,8 +10049,8 @@ H2_ALIGN boolean h2_ai_presearch_hold(
 		prop->state < _prop_state_uninspected_orphan || prop->state > _prop_state_inspected_orphan)
 	{
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") && presearch[absolute].target_unit_index != NONE)
-			platform_log("h2 ai: presearch reset: actor %lx at %ld (prop state %d unit %lx)", (unsigned long)actor_index, now,
-				(int)prop->state, (unsigned long)prop->unit_index);
+			platform_log("h2 ai: presearch reset: actor %x at %d (prop state %d unit %x)", (uint32_t)actor_index, now,
+				(int)prop->state, (uint32_t)prop->unit_index);
 		presearch[absolute].target_unit_index = NONE;
 		return FALSE;
 	}
@@ -10078,8 +10078,8 @@ H2_ALIGN boolean h2_ai_presearch_hold(
 				other->state < _prop_state_uninspected_orphan)
 			{
 				if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") && now % 15 == 0)
-					platform_log("h2 ai: presearch not: actor %lx at %ld sees another enemy (unit %lx)", (unsigned long)actor_index, now,
-						(unsigned long)other->unit_index);
+					platform_log("h2 ai: presearch not: actor %x at %d sees another enemy (unit %x)", (uint32_t)actor_index, now,
+						(uint32_t)other->unit_index);
 				return FALSE;
 			}
 		}
@@ -10112,8 +10112,8 @@ H2_ALIGN boolean h2_ai_presearch_hold(
 			presearch[absolute].maximum_ticks = (short)(real_random_range(bounds[2], MAX(bounds[2], bounds[3])) * 30.0f);
 		}
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-			platform_log("h2 ai: presearch %s: actor %lx unit %lx, %d..%d ticks (min %.1f-%.1f s max %.1f-%.1f s radius %.1f)",
-				k < RT_MAXIMUM_ACTORS ? "joined" : "started", (unsigned long)actor_index, (unsigned long)prop->unit_index,
+			platform_log("h2 ai: presearch %s: actor %x unit %x, %d..%d ticks (min %.1f-%.1f s max %.1f-%.1f s radius %.1f)",
+				k < RT_MAXIMUM_ACTORS ? "joined" : "started", (uint32_t)actor_index, (uint32_t)prop->unit_index,
 				(int)presearch[absolute].minimum_ticks, (int)presearch[absolute].maximum_ticks, bounds[0], bounds[1], bounds[2],
 				bounds[3], bounds[4]);
 	}
@@ -10128,7 +10128,7 @@ H2_ALIGN boolean h2_ai_presearch_hold(
 			presearch[absolute].over = TRUE;
 	}
 	if (presearch[absolute].over && HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-		platform_log("h2 ai: presearch over: actor %lx at %ld (%ld ticks after its start)", (unsigned long)actor_index, now,
+		platform_log("h2 ai: presearch over: actor %x at %d (%d ticks after its start)", (uint32_t)actor_index, now,
 			now - presearch[absolute].start);
 	return !presearch[absolute].over;
 }
@@ -10186,7 +10186,7 @@ H2_ALIGN static void clumps_update(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		short own, found = NONE;
 
 		if (absolute < 0 || absolute >= RT_MAXIMUM_ACTORS || !clump_actor_counts(actor))
@@ -10226,11 +10226,11 @@ H2_ALIGN static void clumps_update(void)
 from its target at the character's peer dead retreat chance (a Grunt's 0.25), at its second peer dead retreat chance (0.5)
 when the last peer died less than 2 s before; it tests no style switch. In place of this engine's friend-killed panic,
 which wanted the killer in view (actor_stimulus.c: h2_ai_peer_deaths_own) */
-H2_ALIGN static void peer_dead_retreat(long dead_unit_index, short dead_type, short dead_team, short dead_clump, short dead_squad)
+H2_ALIGN static void peer_dead_retreat(int32_t dead_unit_index, short dead_type, short dead_team, short dead_clump, short dead_squad)
 {
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (dead_type == NONE || HALO_ENV_ONCE("HALO_H2_PERCEIVED_LEADER_DEATH"))
 		return;
@@ -10239,7 +10239,7 @@ H2_ALIGN static void peer_dead_retreat(long dead_unit_index, short dead_type, sh
 	{
 		struct actor_definition const *definition;
 		struct object_datum *unit;
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		real chance;
 
 		if (actor->meta.type != dead_type || actor->meta.team_index != dead_team || actor->meta.swarm ||
@@ -10269,19 +10269,19 @@ H2_ALIGN static void peer_dead_retreat(long dead_unit_index, short dead_type, sh
 			actor_set_dormant(iterator.datum_index, FALSE);
 #if !defined(HALO_RELEASE) && !defined(HALO_VITA)
 			{
-				void h2_range_stat(long actor_index, char const *key, long value);
+				void h2_range_stat(int32_t actor_index, char const *key, int32_t value);
 
-				h2_range_stat(iterator.datum_index, "peer_dead_retreat", (long)(chance * 100.0f));
+				h2_range_stat(iterator.datum_index, "peer_dead_retreat", (int32_t)(chance * 100.0f));
 			}
 #endif
 		}
 	}
 }
 
-H2_ALIGN boolean h2_ai_behaviour_enabled(long actor_index, short behaviour);
+H2_ALIGN boolean h2_ai_behaviour_enabled(int32_t actor_index, short behaviour);
 
 /* a weapon object's AI scariness (its Halo 2 tag's, by name) */
-H2_ALIGN static real weapon_scariness(long weapon_index)
+H2_ALIGN static real weapon_scariness(int32_t weapon_index)
 {
 	struct object_datum *weapon = weapon_index != NONE ? object_try_and_get(weapon_index) : NULL;
 	char const *name;
@@ -10310,7 +10310,7 @@ H2_ALIGN static real weapon_scariness(long weapon_index)
 /* a unit's scariness: its character's (an actor's) or the AI globals' player scariness (a
 player's), its weapon's AI scariness, the berserking actor scariness while berserk. Not ported: the vehicle seat's
 scariness and a second (dual wielded) weapon's */
-H2_ALIGN static real unit_scariness(long unit_index)
+H2_ALIGN static real unit_scariness(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? (struct unit_datum *)object_try_and_get(unit_index) : NULL;
 	struct actor_datum *actor;
@@ -10341,7 +10341,7 @@ is facing it - seen, and the target's aim within 25 degrees of it or passing wit
 0x38, dialogue retreat_from_scary_target). A threshold of 0 never does. 05a: the ridge Grunts placed without
 their Elites face two ODSTs with battle rifles and run (tag test ridge-n1..n5: 5-15 flee lines in 2.5 s) */
 H2_ALIGN boolean h2_ai_scary_target_retreat(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition const *definition;
@@ -10383,9 +10383,9 @@ H2_ALIGN boolean h2_ai_scary_target_retreat(
 	rt.scary_retreats++;
 #if !defined(HALO_RELEASE) && !defined(HALO_VITA)
 	{
-		void h2_range_stat(long actor_index, char const *key, long value);
+		void h2_range_stat(int32_t actor_index, char const *key, int32_t value);
 
-		h2_range_stat(actor_index, "scary_target_retreat", (long)(difference * 100.0f));
+		h2_range_stat(actor_index, "scary_target_retreat", (int32_t)(difference * 100.0f));
 	}
 #endif
 	return TRUE;
@@ -10402,8 +10402,8 @@ H2_ALIGN boolean h2_ai_peer_deaths_own(
 actor: a Brute is this engine's Elite but leads no Grunt,
 and with another of the leader's type near the actor stays */
 H2_ALIGN boolean h2_ai_leader_killed(
-	long actor_index,
-	long dead_unit_index)
+	int32_t actor_index,
+	int32_t dead_unit_index)
 {
 	struct actor_datum *actor;
 	struct data_iterator iterator;
@@ -10434,12 +10434,12 @@ H2_ALIGN boolean h2_ai_leader_killed(
 	return TRUE;
 }
 
-H2_ALIGN boolean h2_ai_firing_position_allowed(long actor_index, struct firing_position_definition const *position);
+H2_ALIGN boolean h2_ai_firing_position_allowed(int32_t actor_index, struct firing_position_definition const *position);
 
 /* (squad_follow_update) whether an actor's firing position is one of its
 follow order's areas active now: else it is let go and the actor looks
 again */
-H2_ALIGN static void actor_follow_position_check(long actor_index)
+H2_ALIGN static void actor_follow_position_check(int32_t actor_index)
 {
 	struct actor_datum *actor;
 	struct encounter_definition *encounter;
@@ -10482,10 +10482,10 @@ H2_ALIGN static void squad_follow_update(short h2_squad)
 	struct rt_area const *set;
 	short set_count;
 	real_point3d at;
-	unsigned long active = 0;
+	uint32_t active = 0;
 	short a, count = 0, nearest = NONE;
 	real best = 1.0e12f;
-	long unit = NONE;
+	int32_t unit = NONE;
 
 	if (s->order < 0 || s->order >= rt.order_count)
 		return;
@@ -10500,13 +10500,13 @@ H2_ALIGN static void squad_follow_update(short h2_squad)
 		return;
 	if (o->flags & H2_ORDER_FOLLOW_CLOSEST_PLAYER)
 	{
-		long player = local_player_get_player_index(0);
+		int32_t player = local_player_get_player_index(0);
 
 		unit = player != NONE ? player_get(player)->unit_index : NONE;
 	}
 	else if (o->follow_squad >= 0)
 	{
-		long actors[8];
+		int32_t actors[8];
 
 		if (actors_of(o->follow_squad, actors, 8) > 0)
 			unit = actor_get(actors[0])->meta.unit_index;
@@ -10533,8 +10533,8 @@ H2_ALIGN static void squad_follow_update(short h2_squad)
 		active = 1UL << nearest;
 	/* (HALO_H2_FOLLOW_LOG=1: each update - a follow test) */
 	if (HALO_ENV_ONCE("HALO_H2_FOLLOW_LOG"))
-		platform_log("h2 ai: follow: tick %ld squad %d order %d at %.1f %.1f %.1f active %08lx (%d) nearest %d",
-			(long)game_time_get(), (int)h2_squad, (int)s->order, (double)at.x, (double)at.y, (double)at.z, active, (int)count, (int)nearest);
+		platform_log("h2 ai: follow: tick %d squad %d order %d at %.1f %.1f %.1f active %08x (%d) nearest %d",
+			(int32_t)game_time_get(), (int)h2_squad, (int)s->order, (double)at.x, (double)at.y, (double)at.z, active, (int)count, (int)nearest);
 	if (active != s->active_areas || s->follow_order != s->order)
 		rt.follow_updates++;
 	s->active_areas = active;
@@ -10546,7 +10546,7 @@ H2_ALIGN static void squad_follow_update(short h2_squad)
 	looks again (actor +0x227 = 0); one whose position is still in them keeps
 	it) */
 	{
-		long actors[RT_MAXIMUM_ACTORS];
+		int32_t actors[RT_MAXIMUM_ACTORS];
 		short n = actors_of(h2_squad, actors, RT_MAXIMUM_ACTORS), k;
 
 		for (k = 0; k < n; k++)
@@ -10557,7 +10557,7 @@ H2_ALIGN static void squad_follow_update(short h2_squad)
 /* (actor_firing_position.c) whether a firing position is one an actor may
 take: on a follow order, in one of the areas active now */
 H2_ALIGN boolean h2_ai_firing_position_allowed(
-	long actor_index,
+	int32_t actor_index,
 	struct firing_position_definition const *position)
 {
 	short s;
@@ -10624,7 +10624,7 @@ H2_ALIGN boolean h2_ai_firing_position_search_area(
 	return FALSE;
 }
 
-boolean h2_ai_vehicle_reserved(long vehicle_index);
+boolean h2_ai_vehicle_reserved(int32_t vehicle_index);
 
 /* the local player's vehicle: an actor goes to it ("enter_friendly_vehicle",
 not yet confirmed): an actor on foot with no command script, not an enemy
@@ -10634,7 +10634,7 @@ twice that if it is the actor's own squad's - and not running away (speed^2
 0.25 at most a tick). An order that inhibits vehicle use keeps its squad out */
 H2_ALIGN static void player_vehicle_boarding_update(void)
 {
-	long player = local_player_get_player_index(0), unit, vehicle, parent;
+	int32_t player = local_player_get_player_index(0), unit, vehicle, parent;
 	struct data_iterator iterator;
 	struct actor_datum *actor;
 	struct object_datum *object;
@@ -10647,7 +10647,7 @@ H2_ALIGN static void player_vehicle_boarding_update(void)
 	if (vehicle == NONE)
 		return;
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") && game_time_get() % 150 == 0)
-		platform_log("h2 ai: boarding pass: vehicle %lx vitality %.2f speed2 %.3f", (unsigned long)vehicle, object_get(vehicle)->object.body_vitality,
+		platform_log("h2 ai: boarding pass: vehicle %x vitality %.2f speed2 %.3f", (uint32_t)vehicle, object_get(vehicle)->object.body_vitality,
 			object_get(vehicle)->object.translational_velocity.i * object_get(vehicle)->object.translational_velocity.i);
 	while ((parent = object_get(vehicle)->object.parent_object_index) != NONE)
 		vehicle = parent;
@@ -10687,19 +10687,19 @@ H2_ALIGN static void player_vehicle_boarding_update(void)
 		if (distance_squared(&origin, &at) >= radius * radius)
 			continue;
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") && game_time_get() % 150 == 0)
-			platform_log("h2 ai: boarding pass: actor %lx in range, action %d", (unsigned long)iterator.datum_index, (int)actor->state.action);
+			platform_log("h2 ai: boarding pass: actor %x in range, action %d", (uint32_t)iterator.datum_index, (int)actor->state.action);
 		if (actor_action_try_to_enter_vehicle(iterator.datum_index, vehicle, "", NONE, 0, NULL))
 			rt.player_vehicle_boardings++;
 		else if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
 		{
 			short seats[16], n = vehicle_scripting_find_available_seats(vehicle, "", NONE, seats, 16), k;
-			extern boolean unit_has_animation_to_enter_seat(long unit_index, long vehicle_index, short seat_index);
+			extern boolean unit_has_animation_to_enter_seat(int32_t unit_index, int32_t vehicle_index, short seat_index);
 
 			for (k = 0; k < n; k++)
-				platform_log("h2 ai: boarding: actor %lx seat %d of %d: animation %d reserved %d", (unsigned long)iterator.datum_index, seats[k], n,
+				platform_log("h2 ai: boarding: actor %x seat %d of %d: animation %d reserved %d", (uint32_t)iterator.datum_index, seats[k], n,
 					(int)unit_has_animation_to_enter_seat(actor->meta.unit_index, vehicle, seats[k]), (int)h2_ai_vehicle_reserved(vehicle));
 			if (!n)
-				platform_log("h2 ai: boarding: actor %lx no seats", (unsigned long)iterator.datum_index);
+				platform_log("h2 ai: boarding: actor %x no seats", (uint32_t)iterator.datum_index);
 		}
 	}
 }
@@ -10772,7 +10772,7 @@ H2_ALIGN static void stuck_update(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct object_datum *unit = actor->meta.unit_index != NONE ? object_try_and_get(actor->meta.unit_index) : NULL;
 		real_point3d at;
 
@@ -10785,7 +10785,7 @@ H2_ALIGN static void stuck_update(void)
 		/* (only what a player could see: a unit far off is deactivated, its
 		actor planning on with the body frozen, which is not a stuck actor) */
 		{
-			long player = local_player_get_player_index(0);
+			int32_t player = local_player_get_player_index(0);
 			struct object_datum *body = player != NONE && player_get(player)->unit_index != NONE ? object_try_and_get(player_get(player)->unit_index) : NULL;
 			real_point3d seen;
 
@@ -10878,8 +10878,8 @@ H2_ALIGN static void stuck_report(void)
 
 	if (!HALO_ENV_ONCE("HALO_H2_AI_STUCK"))
 		return;
-	platform_log("h2 ai: routes: %ld searches, %ld us, worst %ld us, worst tick %ld us (%ld searches), %ld refused", rt.route_searches, rt.route_microseconds, rt.route_worst, rt.route_worst_tick, rt.route_worst_tick_count, rt.foot_searches_refused);
-	platform_log("h2 ai: stuck: %ld actor seconds of %ld moving, %d places, %ld positions given up, %ld sector routes, %ld without, %ld jumps, %ld hoists, %ld kerb lifts, %ld advances, %ld scripted go-tos on a route with a hop", rt.stuck_seconds, rt.moving_seconds, (int)rt.stuck_place_count, rt.positions_given_up, rt.foot_routes, rt.foot_route_failures, rt.foot_hops, rt.foot_hoists, rt.foot_jumps, rt.foot_advances, rt.cs_hop_routes);
+	platform_log("h2 ai: routes: %d searches, %d us, worst %d us, worst tick %d us (%d searches), %d refused", rt.route_searches, rt.route_microseconds, rt.route_worst, rt.route_worst_tick, rt.route_worst_tick_count, rt.foot_searches_refused);
+	platform_log("h2 ai: stuck: %d actor seconds of %d moving, %d places, %d positions given up, %d sector routes, %d without, %d jumps, %d hoists, %d kerb lifts, %d advances, %d scripted go-tos on a route with a hop", rt.stuck_seconds, rt.moving_seconds, (int)rt.stuck_place_count, rt.positions_given_up, rt.foot_routes, rt.foot_route_failures, rt.foot_hops, rt.foot_hoists, rt.foot_jumps, rt.foot_advances, rt.cs_hop_routes);
 	for (n = 0; n < 16; n++)
 	{
 		short best = NONE;
@@ -10891,7 +10891,7 @@ H2_ALIGN static void stuck_report(void)
 		}
 		if (best == NONE)
 			break;
-		platform_log("h2 ai: stuck place bsp %d at %d %d %d: %ld actor seconds, first %s action %d, going to %.1f %.1f %.1f, before it %s", (int)rt.stuck_places[best].bsp, rt.stuck_places[best].x,
+		platform_log("h2 ai: stuck place bsp %d at %d %d %d: %d actor seconds, first %s action %d, going to %.1f %.1f %.1f, before it %s", (int)rt.stuck_places[best].bsp, rt.stuck_places[best].x,
 			rt.stuck_places[best].y, rt.stuck_places[best].z, rt.stuck_places[best].seconds, rt.stuck_places[best].what, (int)rt.stuck_places[best].action,
 			rt.stuck_places[best].to.x, rt.stuck_places[best].to.y, rt.stuck_places[best].to.z, rt.stuck_places[best].blocked);
 		rt.stuck_places[best].seconds = 0;
@@ -10921,7 +10921,7 @@ H2_ALIGN static void brutes_last_man_update(void)
 		squad = actor_h2_squad(iterator.datum_index);
 		if (squad != NONE && squad < MAXIMUM_SQUADS)
 		{
-			long others[RT_MAXIMUM_ACTORS];
+			int32_t others[RT_MAXIMUM_ACTORS];
 			short count = actors_of(squad, others, RT_MAXIMUM_ACTORS), k, alike = 0, living = 0;
 
 			for (k = 0; k < count; k++)
@@ -10949,7 +10949,7 @@ H2_ALIGN static void brutes_last_man_update(void)
 /* (actor_action_try_to_seek_cover) whether the actor's Halo 2 style lacks the
 cover behaviour - a sniper's: jackal_sniper.style has fight, engage and retreats, no
 cover, cover peek or perch */
-H2_ALIGN boolean h2_ai_actor_style_no_cover(long actor_index)
+H2_ALIGN boolean h2_ai_actor_style_no_cover(int32_t actor_index)
 {
 	struct actor_datum *actor;
 
@@ -10960,7 +10960,7 @@ H2_ALIGN boolean h2_ai_actor_style_no_cover(long actor_index)
 }
 
 /* whether anything solid - the structure, an instance, an object - lies on a line */
-static boolean flier_line_blocked(real_point3d const *from, real_vector3d const *line, long ignore)
+static boolean flier_line_blocked(real_point3d const *from, real_vector3d const *line, int32_t ignore)
 {
 	struct collision_result collision;
 
@@ -10978,7 +10978,7 @@ H2_ALIGN boolean h2_ai_running(
 /* (actors.c) whether an actor may speak its own combat lines: a command
 script's actor only if cs_enable_dialogue says so (not yet confirmed) */
 H2_ALIGN boolean h2_ai_actor_may_speak(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct rt_command_script const *c;
 
@@ -10989,10 +10989,10 @@ H2_ALIGN boolean h2_ai_actor_may_speak(
 }
 
 H2_ALIGN boolean h2_ai_actor_may_speak_unit(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *object = unit_index != NONE ? object_try_and_get(unit_index) : NULL;
-	long actor_index;
+	int32_t actor_index;
 
 	if (!object || object->object.type != _object_type_biped)
 		return TRUE;
@@ -11004,11 +11004,11 @@ H2_ALIGN boolean h2_ai_actor_may_speak_unit(
 (h2_biped.c's table) and the model variant it shows (h2_ai_object_variant
 kept its number) */
 H2_ALIGN boolean h2_ai_object_character(
-	long object_index,
+	int32_t object_index,
 	char *biped_path,
-	long path_size,
+	int32_t path_size,
 	char *variant,
-	long variant_size)
+	int32_t variant_size)
 {
 	struct object_datum *object = object_index != NONE ? object_try_and_get(object_index) : NULL;
 	short b;
@@ -11027,7 +11027,7 @@ H2_ALIGN boolean h2_ai_object_character(
 }
 
 H2_ALIGN boolean h2_ai_actor_follows_player(
-	long actor_index)
+	int32_t actor_index)
 {
 	short h2_squad = rt.loaded ? actor_h2_squad(actor_index) : NONE;
 	struct rt_squad const *s;
@@ -11043,7 +11043,7 @@ H2_ALIGN boolean h2_ai_actor_follows_player(
 /* (h2_ai_wander.c) whether an actor may wander its order's area: a squad with
 an order that is not a follow order, and no command script running */
 H2_ALIGN boolean h2_ai_actor_may_wander(
-	long actor_index)
+	int32_t actor_index)
 {
 	short h2_squad = rt.loaded ? actor_h2_squad(actor_index) : NONE;
 	struct rt_squad const *s;
@@ -11057,7 +11057,7 @@ H2_ALIGN boolean h2_ai_actor_may_wander(
 }
 
 H2_ALIGN short h2_ai_actor_forced_combat_status(
-	long actor_index)
+	int32_t actor_index)
 {
 	short h2_squad = rt.loaded ? actor_h2_squad(actor_index) : NONE;
 	struct rt_squad const *s;
@@ -11071,7 +11071,7 @@ H2_ALIGN short h2_ai_actor_forced_combat_status(
 }
 
 H2_ALIGN boolean h2_ai_actor_is_leader(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_try_and_get(actor_index);
 	struct data_iterator iterator;
@@ -11138,26 +11138,26 @@ static struct
 		real_point3d local;
 	} links[RT_DECK_LINKS];
 	short link_count;
-	unsigned long encounters[128 / 32];   /* the encounters with links */
+	uint32_t encounters[128 / 32];   /* the encounters with links */
 	short goal[RT_MAXIMUM_ACTORS];        /* its link + 1 (0 none) */
-	long until[RT_MAXIMUM_ACTORS];        /* when it moves on */
-	unsigned long arrived[RT_MAXIMUM_ACTORS / 32];
-	long moves, carried, arrivals;
+	int32_t until[RT_MAXIMUM_ACTORS];        /* when it moves on */
+	uint32_t arrived[RT_MAXIMUM_ACTORS / 32];
+	int32_t moves, carried, arrivals;
 } rt_deck;
 
 /* (h2_ai_map_loaded) the level's frame firing positions */
-H2_ALIGN static void deck_read(struct h2_cache *cache, unsigned long scenario)
+H2_ALIGN static void deck_read(struct h2_cache *cache, uint32_t scenario)
 {
-	long zone_count, z;
-	unsigned long zones;
+	int32_t zone_count, z;
+	uint32_t zones;
 
 	memset(&rt_deck, 0, sizeof(rt_deck));
 	if (!h2_cache_block(cache, scenario + H2S_ZONES, H2_ZONE_SIZE, &zone_count, &zones))
 		return;
 	for (z = 0; z < zone_count; z++)
 	{
-		long count, k;
-		unsigned long positions;
+		int32_t count, k;
+		uint32_t positions;
 
 		if (!h2_cache_block(cache, zones + H2_ZONE_SIZE * z + 0x28, H2_FIRING_POSITION_SIZE, &count, &positions))
 			continue;
@@ -11233,7 +11233,7 @@ H2_ALIGN static void deck_carry(void)
 	{
 		/* (frame_machine_memo, above) */
 		static int memo_on = -1;
-		static unsigned long memo_seen;
+		static uint32_t memo_seen;
 		static struct frame_machine_memo memo;
 
 		halo_native_switch("HALO_H2_FRAME_MEMO", &memo_on, &memo_seen); /* (native_switch.h) */
@@ -11272,9 +11272,9 @@ H2_ALIGN static void deck_carry(void)
 /* (h2_ai_actor_output) an actor on foot of an encounter with linked
 positions, off this structure's surfaces: its walk between them; TRUE: its
 throttle set */
-H2_ALIGN static boolean deck_walk(long actor_index, struct actor_datum *actor, struct object_datum *unit)
+H2_ALIGN static boolean deck_walk(int32_t actor_index, struct actor_datum *actor, struct object_datum *unit)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), now = game_time_get();
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), now = game_time_get();
 	short encounter_index, l, goal, choices[64], choice_count = 0;
 	struct encounter_definition *encounter;
 	struct firing_position_definition *f;
@@ -11324,7 +11324,7 @@ H2_ALIGN static boolean deck_walk(long actor_index, struct actor_datum *actor, s
 		if (!choice_count)
 		{
 			if (now % 150 == 0 && HALO_ENV_ONCE("HALO_H2_DECK_LOG"))
-				platform_log("h2 ai: deck: %lx at %.2f %.2f %.2f: none of %s's positions near", (unsigned long)actor_index, origin.x, origin.y,
+				platform_log("h2 ai: deck: %x at %.2f %.2f %.2f: none of %s's positions near", (uint32_t)actor_index, origin.x, origin.y,
 					origin.z, encounter->name);
 			rt_deck.goal[absolute] = 0;
 			return FALSE;
@@ -11336,7 +11336,7 @@ H2_ALIGN static boolean deck_walk(long actor_index, struct actor_datum *actor, s
 		rt_deck.until[absolute] = now + 10 * TICKS_PER_SECOND;
 		rt_deck.moves++;
 		if (HALO_ENV_ONCE("HALO_H2_DECK_LOG"))
-			platform_log("h2 ai: deck: %lx to %s's position %d", (unsigned long)actor_index, encounter->name, (int)rt_deck.links[goal].position);
+			platform_log("h2 ai: deck: %x to %s's position %d", (uint32_t)actor_index, encounter->name, (int)rt_deck.links[goal].position);
 	}
 	f = TAG_BLOCK_GET_ELEMENT(&encounter->firing_positions, rt_deck.links[goal].position, struct firing_position_definition);
 	to.i = f->position.x - origin.x, to.j = f->position.y - origin.y, to.k = 0.0f;
@@ -11350,11 +11350,11 @@ H2_ALIGN static boolean deck_walk(long actor_index, struct actor_datum *actor, s
 			real upper = MAX(definition->firing_position.combat_position_time_upper_bound, lower);
 
 			/* (held there for its combat position time) */
-			rt_deck.until[absolute] = now + (long)(real_random_range(lower, upper) * TICKS_PER_SECOND);
+			rt_deck.until[absolute] = now + (int32_t)(real_random_range(lower, upper) * TICKS_PER_SECOND);
 			rt_deck.arrived[absolute / 32] |= 1UL << (absolute % 32);
 			rt_deck.arrivals++;
 			if (HALO_ENV_ONCE("HALO_H2_DECK_LOG"))
-				platform_log("h2 ai: deck: %lx at %s's position %d", (unsigned long)actor_index, encounter->name, (int)rt_deck.links[goal].position);
+				platform_log("h2 ai: deck: %x at %s's position %d", (uint32_t)actor_index, encounter->name, (int)rt_deck.links[goal].position);
 		}
 		actor->output.throttle.i = actor->output.throttle.j = actor->output.throttle.k = 0.0f;
 		return TRUE;
@@ -11370,7 +11370,7 @@ H2_ALIGN static boolean deck_walk(long actor_index, struct actor_datum *actor, s
 	actor->output.throttle.i = MAX(-1.0f, MIN(1.0f, actor->output.throttle.i));
 	actor->output.throttle.j = MAX(-1.0f, MIN(1.0f, actor->output.throttle.j));
 	if (HALO_ENV_ONCE("HALO_H2_DECK_LOG") && atoi(HALO_ENV_ONCE("HALO_H2_DECK_LOG")) >= 2 && now % 15 == 0)
-		platform_log("h2 ai: deck: %lx %.2f wu from position %d, throttle %.2f %.2f, speed %.2f wu/s, action %d", (unsigned long)actor_index,
+		platform_log("h2 ai: deck: %x %.2f wu from position %d, throttle %.2f %.2f, speed %.2f wu/s, action %d", (uint32_t)actor_index,
 			distance, (int)rt_deck.links[goal].position, actor->output.throttle.i, actor->output.throttle.j,
 			magnitude3d(&unit->object.translational_velocity) * (real)TICKS_PER_SECOND, (int)actor->state.action);
 	return TRUE;
@@ -11418,8 +11418,8 @@ enum
 
 struct rt_ram_profile
 {
-	long variant;               /* the actor variant tag and the vehicle tag it is of */
-	long vehicle;
+	int32_t variant;               /* the actor variant tag and the vehicle tag it is of */
+	int32_t vehicle;
 	boolean rams;
 	real throttle, ideal_turning_radius, repeat_timeout, look_ahead, consider, abort, ram_timeout;
 };
@@ -11429,12 +11429,12 @@ static struct
 	struct rt_ram_profile profiles[RT_RAM_PROFILES];
 	short profile_count;
 	unsigned char phase[RT_MAXIMUM_ACTORS];
-	long phase_time[RT_MAXIMUM_ACTORS];
-	long target[RT_MAXIMUM_ACTORS];
+	int32_t phase_time[RT_MAXIMUM_ACTORS];
+	int32_t target[RT_MAXIMUM_ACTORS];
 	real nearest[RT_MAXIMUM_ACTORS];
 	short stuck[RT_MAXIMUM_ACTORS];   /* ticks pressing on without moving */
 	real_vector3d heading[RT_MAXIMUM_ACTORS];
-	long passes, charges;
+	int32_t passes, charges;
 } rt_ram;
 
 static int ram_log(void)
@@ -11461,13 +11461,13 @@ static char const *ram_last_part(char const *name)
 
 /* the ram profile of an actor variant (its Halo 2 character, named by
 h2_ai_tag_describe) in a vehicle */
-H2_ALIGN static struct rt_ram_profile const *ram_profile(long variant, long vehicle_definition)
+H2_ALIGN static struct rt_ram_profile const *ram_profile(int32_t variant, int32_t vehicle_definition)
 {
 	struct h2_cache *cache = h2_scripts_cache();
 	struct rt_ram_profile *p;
 	char character[96];
 	char const *name, *vehicle_name;
-	long tag = NONE, i, guard;
+	int32_t tag = NONE, i, guard;
 	short k;
 
 	for (k = 0; k < rt_ram.profile_count; k++)
@@ -11505,8 +11505,8 @@ H2_ALIGN static struct rt_ram_profile const *ram_profile(long variant, long vehi
 	for (guard = 0; tag != NONE && guard < MAXIMUM_INHERITANCE; guard++)
 	{
 		struct h2_cache_tag t;
-		long count;
-		unsigned long elements;
+		int32_t count;
+		uint32_t elements;
 
 		if (!h2_cache_tag_get(cache, tag, &t) || t.group_tag != 'char')
 			break;
@@ -11514,8 +11514,8 @@ H2_ALIGN static struct rt_ram_profile const *ram_profile(long variant, long vehi
 		{
 			for (i = 0; i < count; i++)
 			{
-				unsigned long e = elements + 0xB4 * (unsigned long)i;
-				long unit = h2_cache_reference(cache, e);
+				uint32_t e = elements + 0xB4 * (uint32_t)i;
+				int32_t unit = h2_cache_reference(cache, e);
 
 				if (unit == NONE || strcmp(ram_last_part(h2_cache_tag_name(cache, unit)), vehicle_name))
 					continue;
@@ -11543,7 +11543,7 @@ H2_ALIGN static struct rt_ram_profile const *ram_profile(long variant, long vehi
 
 /* whether the target can be hurt: Halo 2's Ghost does not charge a
 deathless player (seen in the tag test) */
-static boolean ram_target_mortal(long unit_index)
+static boolean ram_target_mortal(int32_t unit_index)
 {
 	struct object_datum const *object = object_try_and_get(unit_index);
 
@@ -11573,13 +11573,13 @@ static boolean ram_line_blocked(real_point3d const *from, real_point3d const *to
 
 /* (h2_ai_actor_output) a driver this engine's AI drives: the charge, when
 it rams; TRUE: its output set */
-H2_ALIGN static boolean ram_drive(long actor_index, struct actor_datum *actor, struct object_datum *vehicle, long vehicle_index,
+H2_ALIGN static boolean ram_drive(int32_t actor_index, struct actor_datum *actor, struct object_datum *vehicle, int32_t vehicle_index,
 	struct rt_command_script const *c)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 	struct rt_ram_profile const *p;
 	struct prop_datum *prop;
-	long target_unit, now = game_time_get();
+	int32_t target_unit, now = game_time_get();
 	real_point3d origin, at;
 	real_vector3d to, target_velocity, steer, aim;
 	real distance, speed, ahead, throttle;
@@ -11593,20 +11593,20 @@ H2_ALIGN static boolean ram_drive(long actor_index, struct actor_datum *actor, s
 	{
 		struct prop_datum *t = actor->target.target_prop_index != NONE ? prop_try_and_get(actor->target.target_prop_index) : NULL;
 
-		platform_log("h2 ai: ram: %lx rams %d script %d mode %d target prop %lx (unit %lx, enemy %d, mortal %d)", (unsigned long)actor_index,
-			p ? (int)p->rams : -1, c != NULL, (int)actor->state.mode, (unsigned long)actor->target.target_prop_index,
-			t ? (unsigned long)t->unit_index : 0UL, t ? (int)t->enemy : -1, t ? (int)ram_target_mortal(t->unit_index) : -1);
+		platform_log("h2 ai: ram: %x rams %d script %d mode %d target prop %x (unit %x, enemy %d, mortal %d)", (uint32_t)actor_index,
+			p ? (int)p->rams : -1, c != NULL, (int)actor->state.mode, (uint32_t)actor->target.target_prop_index,
+			t ? (uint32_t)t->unit_index : 0UL, t ? (int)t->enemy : -1, t ? (int)ram_target_mortal(t->unit_index) : -1);
 		if (t && object_try_and_get(t->unit_index))
-			platform_log("h2 ai: ram:   target %s type %d damage flags %lx player %ld deathless %d", tag_get_name(object_get(t->unit_index)->definition_index),
-				(int)object_get(t->unit_index)->object.type, (unsigned long)object_get(t->unit_index)->object.damage_flags,
-				object_get(t->unit_index)->object.type <= _object_type_vehicle ? (long)unit_get(t->unit_index)->unit.player_index : -2L, (int)cheat.deathless_player);
+			platform_log("h2 ai: ram:   target %s type %d damage flags %x player %d deathless %d", tag_get_name(object_get(t->unit_index)->definition_index),
+				(int)object_get(t->unit_index)->object.type, (uint32_t)object_get(t->unit_index)->object.damage_flags,
+				object_get(t->unit_index)->object.type <= _object_type_vehicle ? (int32_t)unit_get(t->unit_index)->unit.player_index : -2L, (int)cheat.deathless_player);
 	}
 	if (!p || !p->rams || c || actor->state.mode < 3 /* combat */ || actor->target.target_prop_index == NONE ||
 		!(prop = prop_try_and_get(actor->target.target_prop_index)) || !prop->enemy || !ram_target_mortal(prop->unit_index))
 	{
 		if (phase != RT_RAM_NONE && phase != RT_RAM_RESTING)
 			rt_ram.phase[absolute] = RT_RAM_NONE;
-		if (phase == RT_RAM_RESTING && now - rt_ram.phase_time[absolute] > (long)(p ? p->repeat_timeout * TICKS_PER_SECOND : 0))
+		if (phase == RT_RAM_RESTING && now - rt_ram.phase_time[absolute] > (int32_t)(p ? p->repeat_timeout * TICKS_PER_SECOND : 0))
 			rt_ram.phase[absolute] = RT_RAM_NONE;
 		return FALSE;
 	}
@@ -11626,7 +11626,7 @@ H2_ALIGN static boolean ram_drive(long actor_index, struct actor_datum *actor, s
 	switch (phase)
 	{
 	case RT_RAM_RESTING:
-		if (now - rt_ram.phase_time[absolute] <= (long)(MAX(p->repeat_timeout, 1.0f) * TICKS_PER_SECOND))
+		if (now - rt_ram.phase_time[absolute] <= (int32_t)(MAX(p->repeat_timeout, 1.0f) * TICKS_PER_SECOND))
 			return FALSE;
 		phase = RT_RAM_NONE;
 		/* (fall through) */
@@ -11634,7 +11634,7 @@ H2_ALIGN static boolean ram_drive(long actor_index, struct actor_datum *actor, s
 		if ((p->consider > 0.0f && distance > p->consider) || ram_line_blocked(&origin, &at))
 		{
 			if (ram_log() >= 3 && now % 30 == 0)
-				platform_log("h2 ai: ram: %lx not charging %lx at %.1f wu: %s", (unsigned long)actor_index, (unsigned long)target_unit,
+				platform_log("h2 ai: ram: %x not charging %x at %.1f wu: %s", (uint32_t)actor_index, (uint32_t)target_unit,
 					(double)distance, p->consider > 0.0f && distance > p->consider ? "beyond its consider distance" : "the level in the way");
 			return FALSE;
 		}
@@ -11645,7 +11645,7 @@ H2_ALIGN static boolean ram_drive(long actor_index, struct actor_datum *actor, s
 		rt_ram.target[absolute] = target_unit;
 		rt_ram.charges++;
 		if (ram_log())
-			platform_log("h2 ai: ram: %lx charges %lx from %.1f wu", (unsigned long)actor_index, (unsigned long)target_unit, (double)distance);
+			platform_log("h2 ai: ram: %x charges %x from %.1f wu", (uint32_t)actor_index, (uint32_t)target_unit, (double)distance);
 		break;
 	case RT_RAM_APPROACH:
 		if (p->abort > 0.0f && distance > p->abort)
@@ -11653,7 +11653,7 @@ H2_ALIGN static boolean ram_drive(long actor_index, struct actor_datum *actor, s
 			rt_ram.phase[absolute] = RT_RAM_RESTING;
 			rt_ram.phase_time[absolute] = now;
 			if (ram_log())
-				platform_log("h2 ai: ram: %lx gives up at %.1f wu", (unsigned long)actor_index, (double)distance);
+				platform_log("h2 ai: ram: %x gives up at %.1f wu", (uint32_t)actor_index, (double)distance);
 			return FALSE;
 		}
 		if (distance < rt_ram.nearest[absolute])
@@ -11665,7 +11665,7 @@ H2_ALIGN static boolean ram_drive(long actor_index, struct actor_datum *actor, s
 			rt_ram.phase[absolute] = RT_RAM_RESTING;
 			rt_ram.phase_time[absolute] = now;
 			if (ram_log())
-				platform_log("h2 ai: ram: %lx gives up, held at %.1f wu", (unsigned long)actor_index, (double)distance);
+				platform_log("h2 ai: ram: %x gives up, held at %.1f wu", (uint32_t)actor_index, (double)distance);
 			return FALSE;
 		}
 		/* (past it: nearest within its ideal turning radius and drawing
@@ -11678,18 +11678,18 @@ H2_ALIGN static boolean ram_drive(long actor_index, struct actor_datum *actor, s
 			rt_ram.heading[absolute].k = 0.0f;
 			rt_ram.passes++;
 			if (ram_log())
-				platform_log("h2 ai: ram: %lx passes %lx at %.2f wu (nearest %.2f), %.1f wu/s", (unsigned long)actor_index,
-					(unsigned long)target_unit, (double)distance, (double)rt_ram.nearest[absolute], (double)speed);
+				platform_log("h2 ai: ram: %x passes %x at %.2f wu (nearest %.2f), %.1f wu/s", (uint32_t)actor_index,
+					(uint32_t)target_unit, (double)distance, (double)rt_ram.nearest[absolute], (double)speed);
 		}
 		break;
 	case RT_RAM_RUNOUT:
-		if (now - rt_ram.phase_time[absolute] >= (long)(p->ram_timeout * TICKS_PER_SECOND + 0.5f))
+		if (now - rt_ram.phase_time[absolute] >= (int32_t)(p->ram_timeout * TICKS_PER_SECOND + 0.5f))
 		{
 			phase = RT_RAM_APPROACH;
 			rt_ram.phase_time[absolute] = now;
 			rt_ram.nearest[absolute] = distance;
 			if (ram_log())
-				platform_log("h2 ai: ram: %lx turns back at %.1f wu", (unsigned long)actor_index, (double)distance);
+				platform_log("h2 ai: ram: %x turns back at %.1f wu", (uint32_t)actor_index, (double)distance);
 		}
 		break;
 	}
@@ -11732,7 +11732,7 @@ H2_ALIGN static boolean ram_drive(long actor_index, struct actor_datum *actor, s
 	actor->output.aiming_vector = aim;
 	actor->output.looking_vector = aim;
 	if (ram_log() >= 2 && now % 3 == 0)
-		platform_log("h2 ai: ram: %lx phase %d distance %.2f speed %.2f", (unsigned long)actor_index, (int)phase, (double)distance, (double)speed);
+		platform_log("h2 ai: ram: %x phase %d distance %.2f speed %.2f", (uint32_t)actor_index, (int)phase, (double)distance, (double)speed);
 	return TRUE;
 }
 
@@ -11774,14 +11774,14 @@ until it saw the player, which retail does not. The search runs at most
 every half second an actor and never while a command script moves it; each
 driver it moves is said once ("driver census"). HALO_H2_AI_ORDERS_DRIVE_R3=1:
 the older rule (fliers too); HALO_H2_AI_ORDERS_DRIVE_OLD=1: none */
-H2_ALIGN static boolean driver_order_goal(long actor_index, struct actor_datum *actor, real_point3d const *origin, real_point3d *goal)
+H2_ALIGN static boolean driver_order_goal(int32_t actor_index, struct actor_datum *actor, real_point3d const *origin, real_point3d *goal)
 {
 	struct encounter_definition *encounter;
 	struct squad_definition const *squad_of;
 	struct rt_squad const *rs = NULL;
 	struct object_datum const *unit;
 	real best = 1e30f;
-	long f, chosen = NONE, absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t f, chosen = NONE, absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 	boolean r3 = HALO_ENV_ONCE("HALO_H2_AI_ORDERS_DRIVE_R3") != NULL;
 	short k, status;
 
@@ -11845,7 +11845,7 @@ H2_ALIGN static boolean driver_order_goal(long actor_index, struct actor_datum *
 
 		/* (the order's allowed places as a whole, and the one nearest the first player - where retail's 03b
 		Ghosts stop, 30 units past this port's, is to be found among them or not) */
-		long allowed = 0, near_player = NONE;
+		int32_t allowed = 0, near_player = NONE;
 		real near_best = 1e30f, x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
 		struct player_datum const *player = data_next_index(player_data, NONE) != NONE ? player_get(data_next_index(player_data, NONE)) : NULL;
 		struct object_datum const *player_unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
@@ -11867,9 +11867,9 @@ H2_ALIGN static boolean driver_order_goal(long actor_index, struct actor_datum *
 			}
 		}
 		rt.drive_goal_logged[absolute] = TRUE;
-		platform_log("h2 ai: driver census: %s (actor %lx) drives %s from %.1f %.1f %.1f to its order's place %.1f %.1f %.1f "
-			"(%.0f units; combat status %d, order %s%s); %ld places allowed, x %.1f..%.1f y %.1f..%.1f; nearest the player (%.1f %.1f %.1f): %.1f %.1f %.1f",
-			rs ? rs->name : "?", (unsigned long)actor_index,
+		platform_log("h2 ai: driver census: %s (actor %x) drives %s from %.1f %.1f %.1f to its order's place %.1f %.1f %.1f "
+			"(%.0f units; combat status %d, order %s%s); %d places allowed, x %.1f..%.1f y %.1f..%.1f; nearest the player (%.1f %.1f %.1f): %.1f %.1f %.1f",
+			rs ? rs->name : "?", (uint32_t)actor_index,
 			vehicle ? tag_get_name(vehicle->definition_index) : "?", origin->x, origin->y, origin->z, goal->x, goal->y, goal->z, sqrtf(best),
 			(int)status, rs && rs->order_scripted ? "given by a script" : "its placement's", r3 ? ", round 3's rule" : "",
 			allowed, x0, x1, y0, y1, player_unit ? player_unit->object.position.x : 0.0f, player_unit ? player_unit->object.position.y : 0.0f,
@@ -11898,7 +11898,7 @@ boolean h2_ai_constant_sound_heard(void)
 	return !rt.loaded || !h2_scripts_level() || HALO_ENV_ONCE("HALO_H2_CONSTANT_SOUND_OLD") != NULL;
 }
 
-static void h2_ai_actor_output_main(long actor_index);
+static void h2_ai_actor_output_main(int32_t actor_index);
 
 /* (measured in the original game) a freshly placed actor that is idle - no target, no command script - stands
 still until its first-move update, then sets off from rest with a slow start: its throttle a quarter for the first 5
@@ -11906,9 +11906,9 @@ updates, then rising to full by the 12th (the measured 0.2-0.3 wu/s, then 1.0-1.
 target seen meanwhile does not shorten it (measured: with the player at the bulkhead or 8 wu back the wave moved the same;
 this engine's perception gave 01b's wave a target through the shut bulkhead after a revert, retail's had none). An
 actor given a command script is let go at once (inferred). HALO_H2_FIRST_MOVE=0: as before */
-static void h2_ai_first_move_gate(long actor_index)
+static void h2_ai_first_move_gate(int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), now = (long)game_time_get();
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index), now = (int32_t)game_time_get();
 	struct actor_datum *actor;
 	real scale;
 
@@ -11929,8 +11929,8 @@ static void h2_ai_first_move_gate(long actor_index)
 		{
 			struct prop_datum *prop = prop_get(actor->target.target_prop_index);
 
-			platform_log("h2 ai: tick %ld actor %lx waiting has a target: unit %08lx (%s) state %d perception %d visibility %d audibility %d line_of_sight %d last visible %ld last perceived %ld",
-				now, (unsigned long)actor_index, (unsigned long)prop->unit_index, prop->unit_index != NONE && object_try_and_get(prop->unit_index) ?
+			platform_log("h2 ai: tick %d actor %x waiting has a target: unit %08x (%s) state %d perception %d visibility %d audibility %d line_of_sight %d last visible %d last perceived %d",
+				now, (uint32_t)actor_index, (uint32_t)prop->unit_index, prop->unit_index != NONE && object_try_and_get(prop->unit_index) ?
 				tag_get_name(object_get(prop->unit_index)->definition_index) : "-", (int)prop->state, (int)prop->perception, (int)prop->visibility,
 				(int)prop->audibility, (int)prop->line_of_sight, prop->last_visible_time, prop->last_perceived_time);
 		}
@@ -11943,8 +11943,8 @@ static void h2_ai_first_move_gate(long actor_index)
 			return;
 		rt_first_move_started[absolute] = now;
 		if (HALO_ENV_ONCE("HALO_H2_FIRST_MOVE_LOG"))
-			platform_log("h2 ai: tick %ld actor %lx sets off (its first destination; placed %ld updates before)", now,
-				(unsigned long)actor_index, now - (rt_first_move_at[absolute] - 16));
+			platform_log("h2 ai: tick %d actor %x sets off (its first destination; placed %d updates before)", now,
+				(uint32_t)actor_index, now - (rt_first_move_at[absolute] - 16));
 	}
 	scale = now - rt_first_move_started[absolute] < 5 ? 0.25f : 0.25f + 0.75f * (real)(now - rt_first_move_started[absolute] - 5) / 7.0f;
 	if (scale >= 1.0f)
@@ -11956,7 +11956,7 @@ static void h2_ai_first_move_gate(long actor_index)
 }
 
 H2_ALIGN void h2_ai_actor_output(
-	long actor_index)
+	int32_t actor_index)
 {
 	h2_ai_actor_output_main(actor_index);
 	if (rt.loaded)
@@ -11964,7 +11964,7 @@ H2_ALIGN void h2_ai_actor_output(
 }
 
 static void h2_ai_actor_output_main(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct rt_command_script *c;
 	struct actor_datum *actor;
@@ -11982,7 +11982,7 @@ static void h2_ai_actor_output_main(
 	if (actor->state.flying && actor->meta.unit_index != NONE && (unit = object_try_and_get(actor->meta.unit_index)) != NULL &&
 		unit->object.parent_object_index == NONE)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index) % RT_MAXIMUM_ACTORS;
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index) % RT_MAXIMUM_ACTORS;
 
 		if (rt.flier_goal_times[absolute] > 0 && game_time_get() - rt.flier_goal_times[absolute] < 90 && !command_script_of_actor(actor_index))
 		{
@@ -12058,11 +12058,11 @@ static void h2_ai_actor_output_main(
 		unit->object.parent_object_index == NONE && unit->object.type == _object_type_biped &&
 		DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index) < RT_MAXIMUM_ACTORS)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 		real_vector3d const *v = &unit->object.translational_velocity;
 		boolean walked;
 		if (HALO_ENV_ONCE("HALO_H2_AI_TRACE") && game_time_get() % 30 == 0)
-			platform_log("h2 ai: foot %x moving %d status %d target %x next %ld until %ld enc %x squad %d action %d", (unsigned)actor_index, (int)actor->control.moving, (int)actor->state.combat_status,
+			platform_log("h2 ai: foot %x moving %d status %d target %x next %d until %d enc %x squad %d action %d", (unsigned)actor_index, (int)actor->control.moving, (int)actor->state.combat_status,
 				(unsigned)actor->target.target_prop_index, rt.foot_advance_next[absolute], rt.foot_route_until[absolute], (unsigned)actor->meta.encounter_index, (int)actor->meta.squad_index, (int)actor->state.action);
 		if (HALO_ENV_ONCE("HALO_H2_AI_TRACE") && game_time_get() % 30 == 0 && rt.routes[absolute])
 			platform_log("h2 ai: foot route %x free %d index %d of %d target %.1f %.1f %.1f at %.1f %.1f %.1f vel %.3f throttle %.2f %.2f", (unsigned)actor_index, (int)rt.foot_route_free[absolute], (int)rt.routes[absolute]->index,
@@ -12111,7 +12111,7 @@ static void h2_ai_actor_output_main(
 				DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index), struct encounter_definition);
 			struct squad_definition const *squad_of = TAG_BLOCK_GET_ELEMENT(&encounter->squads, actor->meta.squad_index, struct squad_definition);
 			real best = 1e30f;
-			long f, chosen = NONE;
+			int32_t f, chosen = NONE;
 
 			rt.foot_advance_next[absolute] = game_time_get() + 90;
 			for (f = 0; f < encounter->firing_positions.count; f++)
@@ -12205,7 +12205,7 @@ static void h2_ai_actor_output_main(
 							rt.foot_route_free[absolute] = TRUE;
 						}
 						else if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-							platform_log("h2 ai: charge without a route: from sector %ld to %ld", nav_locate(n, &unit->object.position), nav_locate(n, &r->target));
+							platform_log("h2 ai: charge without a route: from sector %d to %d", nav_locate(n, &unit->object.position), nav_locate(n, &r->target));
 					}
 				}
 			}
@@ -12218,7 +12218,7 @@ static void h2_ai_actor_output_main(
 				real lower = variant->ranged_combat.combat_range_lower_bound;
 				real now = distance_squared(&unit->object.position, &prop->body_position);
 				real best = now;
-				long f, chosen = NONE;
+				int32_t f, chosen = NONE;
 
 				for (f = 0; f < encounter->firing_positions.count; f++)
 				{
@@ -12351,9 +12351,9 @@ static void h2_ai_actor_output_main(
 			if (stuck_now)
 			{
 				if (HALO_ENV_ONCE("HALO_H2_STUCK_DEBUG"))
-					platform_log("h2 ai: stuck debug %x at %.2f %.2f %.2f: route from %.2f %.2f %.2f %ld ticks ago", (unsigned)actor_index,
+					platform_log("h2 ai: stuck debug %x at %.2f %.2f %.2f: route from %.2f %.2f %.2f %d ticks ago", (unsigned)actor_index,
 						unit->object.position.x, unit->object.position.y, unit->object.position.z, rt.foot_route_from[absolute].x,
-						rt.foot_route_from[absolute].y, rt.foot_route_from[absolute].z, (long)(game_time_get() - rt.foot_route_started[absolute]));
+						rt.foot_route_from[absolute].y, rt.foot_route_from[absolute].z, (int32_t)(game_time_get() - rt.foot_route_started[absolute]));
 				struct rt_nav *n = global_structure_bsp_index >= 0 && global_structure_bsp_index < RT_MAXIMUM_FRAME_BSPS ?
 					rt.nav[global_structure_bsp_index] : NULL;
 
@@ -12386,7 +12386,7 @@ static void h2_ai_actor_output_main(
 					{
 						rt.foot_route_failures++;
 						if (HALO_ENV_ONCE("HALO_H2_AI_STUCK"))
-							platform_log("h2 ai: no foot route from %.1f %.1f %.1f (sector %ld) to %.1f %.1f %.1f (sector %ld), %d points", unit->object.position.x,
+							platform_log("h2 ai: no foot route from %.1f %.1f %.1f (sector %d) to %.1f %.1f %.1f (sector %d), %d points", unit->object.position.x,
 								unit->object.position.y, unit->object.position.z, nav_locate(n, &unit->object.position), r->target.x, r->target.y, r->target.z,
 								nav_locate(n, &r->target), (int)r->count);
 					}
@@ -12529,7 +12529,7 @@ static void h2_ai_actor_output_main(
 	sat at its start, every cs_go_to timing out) */
 	if (actor->input.vehicle_driver_type != _actor_vehicle_driver_unknown)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 		/* (or its orders send it somewhere - a squad's move
 		destination it has not reached - and this engine finds it no path:
 		06b's spec-ops Elite in the Spectre's driver seat sat there for good
@@ -12575,7 +12575,7 @@ static void h2_ai_actor_output_main(
 	else
 	{
 		real_point3d goal;
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 		struct rt_nav *n = global_structure_bsp_index >= 0 && global_structure_bsp_index < RT_MAXIMUM_FRAME_BSPS ?
 			rt.nav[global_structure_bsp_index] : NULL;
 		struct rt_route *r;
@@ -12610,7 +12610,7 @@ static void h2_ai_actor_output_main(
 				as near as it can) */
 				r->failed = r->count == 0;
 				if (r->failed && HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-					platform_log("h2 ai: no route on bsp %d's mesh from %.1f %.1f %.1f (sector %ld) to %.1f %.1f %.1f (sector %ld)",
+					platform_log("h2 ai: no route on bsp %d's mesh from %.1f %.1f %.1f (sector %d) to %.1f %.1f %.1f (sector %d)",
 						global_structure_bsp_index, origin.x, origin.y, origin.z, nav_locate(n, &origin), goal.x, goal.y, goal.z,
 						nav_locate(n, &goal));
 				if (r->failed)
@@ -12652,7 +12652,7 @@ static void h2_ai_actor_output_main(
 	/* (pressing on a second without moving - against a wall, a crate -:
 	backing off a second and a half, steering the other way) */
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 		real_vector3d const *v = &vehicle->object.translational_velocity;
 		real speed = (real)sqrt(v->i * v->i + v->j * v->j);
 
@@ -12700,16 +12700,16 @@ static void h2_ai_actor_output_main(
 	actor->output.looking_vector = to;
 	rt.drives++;
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") && game_time_get() % 150 == 0)
-		platform_log("h2 ai: driver %lx of %s at %.1f %.1f to %.1f %.1f (%s), throttle %.2f; %ld unstuck so far", actor_index,
+		platform_log("h2 ai: driver %x of %s at %.1f %.1f to %.1f %.1f (%s), throttle %.2f; %d unstuck so far", actor_index,
 			tag_get_name(vehicle->definition_index), origin.x, origin.y, target.x, target.y,
 			actor->control.moving && actor->control.path.path.valid ? "its path" :
 			rt.routes[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index) % RT_MAXIMUM_ACTORS] &&
 			rt.routes[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index) % RT_MAXIMUM_ACTORS]->count ? "Halo 2's mesh" : "straight",
 			actor->output.throttle.i, rt.drive_unsticks);
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") && game_time_get() % 150 == 0 && actor->input.vehicle_driver_type != _actor_vehicle_driver_unknown)
-		platform_log("h2 ai:   (a driver this engine drives, pathless: %ld taken over)", rt.drives_taken_over);
+		platform_log("h2 ai:   (a driver this engine drives, pathless: %d taken over)", rt.drives_taken_over);
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") && game_time_get() % 150 == 0)
-		platform_log("h2 ai:   its pathfinding surface %ld, destination %d (surface %ld), path valid %d, moving %d", actor->input.pathfinding_surface_index,
+		platform_log("h2 ai:   its pathfinding surface %d, destination %d (surface %d), path valid %d, moving %d", actor->input.pathfinding_surface_index,
 			actor->orders.move.destination.destination_type, c ? c->move_surface : -2L, actor->control.path.path.valid, actor->control.moving);
 }
 
@@ -12752,8 +12752,8 @@ void h2_ai_test_actors(void)
 		real_point3d origin;
 
 		object_get_origin(player_get(local_player_get_player_index(0))->unit_index, &origin);
-		platform_log("h2 ai: player at %.2f %.2f %.2f shield %.2f body %.2f parent %lx", origin.x, origin.y, origin.z,
-			player->object.shield_vitality, player->object.body_vitality, (unsigned long)player->object.parent_object_index);
+		platform_log("h2 ai: player at %.2f %.2f %.2f shield %.2f body %.2f parent %x", origin.x, origin.y, origin.z,
+			player->object.shield_vitality, player->object.body_vitality, (uint32_t)player->object.parent_object_index);
 	}
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
@@ -12764,12 +12764,12 @@ void h2_ai_test_actors(void)
 
 		if (unit)
 			object_get_origin(actor->meta.unit_index, &origin);
-		platform_log("h2 ai: actor %lx %s swarm %d dead %d squad %s %s at %.2f %.2f %.2f parent %lx action %d status %d target %d path %d moving %d script %d flags %lx point %.2f %.2f %.2f variant %s vitality %.0f %.0f",
-			(unsigned long)iterator.datum_index, actor_alive(iterator.datum_index) ? "alive" : "gone", (int)actor->meta.swarm,
+		platform_log("h2 ai: actor %x %s swarm %d dead %d squad %s %s at %.2f %.2f %.2f parent %x action %d status %d target %d path %d moving %d script %d flags %x point %.2f %.2f %.2f variant %s vitality %.0f %.0f",
+			(uint32_t)iterator.datum_index, actor_alive(iterator.datum_index) ? "alive" : "gone", (int)actor->meta.swarm,
 			unit ? TEST_FLAG(unit->object.damage_flags, _object_dead_bit) != 0 : -1,
 			actor_h2_squad(iterator.datum_index) != NONE ? rt.squads[actor_h2_squad(iterator.datum_index)].name : "-",
 			unit ? tag_get_name(unit->definition_index) : "(no unit)", origin.x, origin.y, origin.z,
-			unit ? (unsigned long)unit->object.parent_object_index : 0xffffffffUL, (int)actor->state.action,
+			unit ? (uint32_t)unit->object.parent_object_index : 0xffffffffUL, (int)actor->state.action,
 			(int)actor_combat_status(iterator.datum_index), (int)actor->target.target_type,
 			(int)actor->control.path.path.valid, (int)actor->control.moving, c ? c->script : -1, c ? c->flags : 0UL,
 			c ? c->move_point.x : 0.0f, c ? c->move_point.y : 0.0f, c ? c->move_point.z : 0.0f,
@@ -12816,7 +12816,7 @@ void h2_ai_test_actors(void)
 				real_point3d to;
 				real_vector3d way;
 				struct collision_result result;
-				long player_unit = player_get(local_player_get_player_index(0))->unit_index;
+				int32_t player_unit = player_get(local_player_get_player_index(0))->unit_index;
 
 				object_get_origin(player_unit, &to);
 				to.z += 0.5f;
@@ -12834,22 +12834,22 @@ void h2_ai_test_actors(void)
 				platform_log("h2 ai:   flee panic %d surprised %d stimuli panic %d shield %.2f hide %.2f", (int)actor->state.action_data.flee.panic_type, (int)actor->stimuli.was_surprised,
 					(int)actor->stimuli.panic_type, actor->input.shield_vitality, actor_definition_get(actor->meta.definition_index)->defensive.shield_fraction_hide);
 			{
-				long held = unit_inventory_get_weapon(actor->meta.unit_index, ((struct unit_datum *)unit)->unit.current_weapon_index);
+				int32_t held = unit_inventory_get_weapon(actor->meta.unit_index, ((struct unit_datum *)unit)->unit.current_weapon_index);
 				struct object_datum *w = held != NONE ? object_try_and_get(held) : NULL;
 
-				platform_log("h2 ai:   weapon %s; fire state %d target type %d visible %d; heat %.2f age %.2f flags %lx trigger %.2f last fired %ld ago", w ? tag_get_name(w->definition_index) : "none",
+				platform_log("h2 ai:   weapon %s; fire state %d target type %d visible %d; heat %.2f age %.2f flags %x trigger %.2f last fired %d ago", w ? tag_get_name(w->definition_index) : "none",
 					(int)actor->control.fire_state, (int)actor->control.current_fire_target_type, actor->target.target_prop_index != NONE ? (int)prop_get(actor->target.target_prop_index)->visibility : -1,
-					w ? ((struct weapon_datum *)w)->weapon.heat : 0.0f, w ? ((struct weapon_datum *)w)->weapon.age : 0.0f, w ? (unsigned long)((struct weapon_datum *)w)->weapon.flags : 0UL,
+					w ? ((struct weapon_datum *)w)->weapon.heat : 0.0f, w ? ((struct weapon_datum *)w)->weapon.age : 0.0f, w ? (uint32_t)((struct weapon_datum *)w)->weapon.flags : 0UL,
 					actor->output.analog_primary_trigger, w ? game_time_get() - ((struct weapon_datum *)w)->weapon.game_time_last_fired : -1L);
 			}
-			platform_log("h2 ai:   towards %.2f %.2f %.2f step %d of %d stuck %d jumps %ld", actor->control.moving_towards_point.x, actor->control.moving_towards_point.y,
+			platform_log("h2 ai:   towards %.2f %.2f %.2f step %d of %d stuck %d jumps %d", actor->control.moving_towards_point.x, actor->control.moving_towards_point.y,
 				actor->control.moving_towards_point.z, (int)actor->control.path.path.step_index, (int)actor->control.path.path.step_count,
 				(int)rt.foot_stuck[DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index) % RT_MAXIMUM_ACTORS], rt.foot_jumps);
-			platform_log("h2 ai:   unit dmg %lx uflags %lx stun %d custom %d seat %d unit flags %lx at rest %d cluster %d v %.3f %.3f %.3f throttle %.2f %.2f %.2f output %.2f %.2f biped flags %lx airborne %d anim %d/%d frame %d",
-				(unsigned long)unit->object.damage_flags, (unsigned long)b->unit.flags, (int)b->unit.body_stun_ticks, (int)b->unit.animation.state, (int)b->unit.parent_seat_index, (unsigned long)unit->object.flags, TEST_FLAG(unit->object.flags, _object_at_rest_bit) != 0, (int)unit->object.location.cluster_index,
+			platform_log("h2 ai:   unit dmg %x uflags %x stun %d custom %d seat %d unit flags %x at rest %d cluster %d v %.3f %.3f %.3f throttle %.2f %.2f %.2f output %.2f %.2f biped flags %x airborne %d anim %d/%d frame %d",
+				(uint32_t)unit->object.damage_flags, (uint32_t)b->unit.flags, (int)b->unit.body_stun_ticks, (int)b->unit.animation.state, (int)b->unit.parent_seat_index, (uint32_t)unit->object.flags, TEST_FLAG(unit->object.flags, _object_at_rest_bit) != 0, (int)unit->object.location.cluster_index,
 				unit->object.translational_velocity.i, unit->object.translational_velocity.j, unit->object.translational_velocity.k,
 				b->unit.throttle.i, b->unit.throttle.j, b->unit.throttle.k, actor->output.throttle.i, actor->output.throttle.j,
-				(unsigned long)b->biped.flags, (int)b->biped.airborne_ticks, (int)unit->object.animation.state.index, (int)b->unit.animation.state,
+				(uint32_t)b->biped.flags, (int)b->biped.airborne_ticks, (int)unit->object.animation.state.index, (int)b->unit.animation.state,
 				(int)unit->object.animation.state.frame_index);
 		}
 	}
@@ -12930,11 +12930,11 @@ void h2_ai_test_command(char const *text)
 	and at the head: the collision material each lands on) */
 	if (!strcmp(verb, "rays"))
 	{
-		long actors[RT_MAXIMUM_ACTORS];
+		int32_t actors[RT_MAXIMUM_ACTORS];
 
 		if (actors_of(squad, actors, RT_MAXIMUM_ACTORS) > 0)
 		{
-			long unit_index = actor_get(actors[0])->meta.unit_index;
+			int32_t unit_index = actor_get(actors[0])->meta.unit_index;
 			struct object_datum *unit = object_get(unit_index);
 			struct collision_model const *collision_model = collision_model_definition_get(object_definition_get(unit->definition_index)->object.collision_model.index);
 			real_point3d at;
@@ -12973,7 +12973,7 @@ void h2_ai_test_command(char const *text)
 	{
 		char weapon_name[64], material_name[64];
 		int hits = 1, h;
-		long actors[RT_MAXIMUM_ACTORS], tag_index, weapon_tag = NONE;
+		int32_t actors[RT_MAXIMUM_ACTORS], tag_index, weapon_tag = NONE;
 		struct tag_iterator tags;
 
 		weapon_name[0] = material_name[0] = 0;
@@ -12986,7 +12986,7 @@ void h2_ai_test_command(char const *text)
 		}
 		/* ("obj:NAME": the first living biped whose tag's name has NAME in it,
 		one "@biped" made, in place of a squad's actor) */
-		long object_unit = NONE;
+		int32_t object_unit = NONE;
 
 		if (!strncmp(squad_name, "obj:", 4))
 		{
@@ -13004,11 +13004,11 @@ void h2_ai_test_command(char const *text)
 		if (weapon_tag != NONE && (object_unit != NONE || (squad != NONE && actors_of(squad, actors, RT_MAXIMUM_ACTORS) > 0)))
 		{
 			struct weapon_definition const *weapon = (struct weapon_definition const *)tag_get('weap', weapon_tag);
-			long unit_index = object_unit != NONE ? object_unit : actor_get(actors[0])->meta.unit_index;
+			int32_t unit_index = object_unit != NONE ? object_unit : actor_get(actors[0])->meta.unit_index;
 			struct object_datum *unit = object_get(unit_index);
 			struct collision_model const *collision = collision_model_definition_get(object_definition_get(unit->definition_index)->object.collision_model.index);
 			short material = NONE, m;
-			long projectile = weapon->weapon.triggers.count ? TAG_BLOCK_GET_ELEMENT(&weapon->weapon.triggers, 0, struct weapon_trigger_definition)->projectile.index : NONE;
+			int32_t projectile = weapon->weapon.triggers.count ? TAG_BLOCK_GET_ELEMENT(&weapon->weapon.triggers, 0, struct weapon_trigger_definition)->projectile.index : NONE;
 			struct projectile_definition const *projectile_definition = projectile != NONE ? (struct projectile_definition const *)tag_get('proj', projectile) : NULL;
 
 			for (m = 0; m < collision->resistance.materials.count; m++)
@@ -13059,12 +13059,12 @@ void h2_ai_test_command(char const *text)
 	vehicle "@vspawn" made last (a lock-on test's enemy driver) */
 	if (!strcmp(verb, "board"))
 	{
-		extern long main_test_vehicle;
-		long actors[RT_MAXIMUM_ACTORS];
+		extern int32_t main_test_vehicle;
+		int32_t actors[RT_MAXIMUM_ACTORS];
 
 		if (main_test_vehicle != NONE && object_try_and_get(main_test_vehicle) && actors_of(squad, actors, RT_MAXIMUM_ACTORS) > 0)
 		{
-			long unit_index = actor_get(actors[0])->meta.unit_index;
+			int32_t unit_index = actor_get(actors[0])->meta.unit_index;
 
 			platform_log("h2 ai: @aitest: board %s: %s", squad_name, unit_enter_seat(unit_index, main_test_vehicle, 0) ? "in" : "not in");
 		}
@@ -13112,7 +13112,7 @@ void h2_ai_test_command(char const *text)
 	}
 	else if (!strcmp(verb, "cs") && script != NONE)
 	{
-		long actors[RT_MAXIMUM_ACTORS];
+		int32_t actors[RT_MAXIMUM_ACTORS];
 		short actor_count = actors_of(squad, actors, RT_MAXIMUM_ACTORS), k;
 
 		for (k = 0; k < actor_count; k++)
@@ -13153,7 +13153,7 @@ static short condition_squads(struct rt_condition const *c, short self, short *o
 }
 
 /* the players' units (living) */
-static short player_units(long *out, short room)
+static short player_units(int32_t *out, short room)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -13218,13 +13218,13 @@ H2_ALIGN static boolean condition_test(struct rt_condition const *c, short self)
 	short squads[MAXIMUM_SQUADS], squad_count = condition_squads(c, self, squads, MAXIMUM_SQUADS), i;
 	short living = 0, fighting = 0, status = 0, arrived = 0, in_vehicle = 0, total = 0, members = 0;
 	real strength = 0.0f, nearest_player = 1.0e9f;
-	long players[16];
+	int32_t players[16];
 	short player_count = player_units(players, 16), k;
 	boolean result = FALSE;
 
 	for (i = 0; i < squad_count; i++)
 	{
-		long reference = squad_reference(squads[i]);
+		int32_t reference = squad_reference(squads[i]);
 		struct ai_script_actor_reference_iterator iterator;
 		struct actor_datum *actor;
 
@@ -13382,10 +13382,10 @@ H2_ALIGN static boolean trigger_test(short trigger, short self)
 /* (ai_trigger_test <trigger> <ai>): the scenario's trigger (by name: a
 script's value is its name's string id) tested for the squad - 05a's
 old_temple_start, tower1_start, 05b's tower3_cortana_comment wait on it */
-H2_ALIGN static void ai_trigger_test_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_trigger_test_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, squads[MAXIMUM_SQUADS], squad_count, k, trigger = NONE;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 	char name[64];
 
 	if (!a)
@@ -13396,7 +13396,7 @@ H2_ALIGN static void ai_trigger_test_evaluate(short function_index, long thread_
 		/* (its trigger a string - Halo 2's (ai_trigger_test "done_fighting"
 		gondola_01_enemies), 05a's and 05b's -: the string's text) */
 		if (count > 0 && function && (function->parameter_count <= 0 || function->parameter_types[0] == _hs_type_string) &&
-			(unsigned long)a[0] >= 0x10000UL && a[0] != NONE)
+			(uint32_t)a[0] >= 0x10000UL && a[0] != NONE)
 		{
 			snprintf(name, sizeof(name), "%s", (char const *)xbox_pointer(a[0]));
 			for (k = 0; k < rt.trigger_count && trigger == NONE; k++)
@@ -13410,7 +13410,7 @@ H2_ALIGN static void ai_trigger_test_evaluate(short function_index, long thread_
 		;
 	else if (count > 0 && a[0] >= 0 && a[0] < rt.trigger_count)
 		trigger = (short)a[0];
-	else if (count > 0 && h2_scripts_cache() && h2_cache_string(h2_scripts_cache(), (unsigned long)a[0], name, sizeof(name)))
+	else if (count > 0 && h2_scripts_cache() && h2_cache_string(h2_scripts_cache(), (uint32_t)a[0], name, sizeof(name)))
 	{
 		for (k = 0; k < rt.trigger_count && trigger == NONE; k++)
 		{
@@ -13424,7 +13424,7 @@ H2_ALIGN static void ai_trigger_test_evaluate(short function_index, long thread_
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") || !rt.trigger_test_logged)
 	{
 		rt.trigger_test_logged = TRUE;
-		platform_log("h2 ai: ai_trigger_test %lx (%s) -> trigger %d, squad %d of %d: %d", count > 0 ? a[0] : 0L,
+		platform_log("h2 ai: ai_trigger_test %x (%s) -> trigger %d, squad %d of %d: %d", count > 0 ? a[0] : 0L,
 			trigger != NONE ? rt.triggers[trigger].name : "?", trigger, squad_count > 0 ? squads[0] : -1, squad_count,
 			trigger != NONE && trigger_test(trigger, squad_count > 0 ? squads[0] : NONE));
 	}
@@ -13491,7 +13491,7 @@ H2_ALIGN static void squad_endings_update(short h2_squad)
 			}
 			if (chosen != NONE)
 			{
-				long ticks = (long)lrintf(30.0f * order->endings[chosen].delay);
+				int32_t ticks = (int32_t)lrintf(30.0f * order->endings[chosen].delay);
 
 				if (ticks > 0)
 				{
@@ -13514,7 +13514,7 @@ H2_ALIGN static void squad_endings_update(short h2_squad)
 				return;
 
 			if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") || HALO_ENV_ONCE("HALO_H2_COUNT_LOG"))
-				platform_log("h2 ai: %ld %s: order %d %s ends (ending %d): order %d %s", (long)game_time_get(), s->name, s->order,
+				platform_log("h2 ai: %d %s: order %d %s ends (ending %d): order %d %s", (int32_t)game_time_get(), s->name, s->order,
 					rt.orders[s->order].name, e, next, next >= 0 && next < rt.order_count ? rt.orders[next].name : "-");
 			rt.orders_ended++;
 			s->order = NONE;
@@ -13544,10 +13544,10 @@ H2_ALIGN static void squad_endings_update(short h2_squad)
 		}
 		if (s->ending_true_since[e] == NONE)
 			s->ending_true_since[e] = game_time_get();
-		if (game_time_get() - s->ending_true_since[e] >= (long)(ending->delay * 30.0f))
+		if (game_time_get() - s->ending_true_since[e] >= (int32_t)(ending->delay * 30.0f))
 		{
 			if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") || HALO_ENV_ONCE("HALO_H2_COUNT_LOG"))
-				platform_log("h2 ai: %ld %s: order %d %s ends (ending %d): order %d %s", (long)game_time_get(), s->name, s->order,
+				platform_log("h2 ai: %d %s: order %d %s ends (ending %d): order %d %s", (int32_t)game_time_get(), s->name, s->order,
 					rt.orders[s->order].name, e, ending->next_order,
 					ending->next_order >= 0 && ending->next_order < rt.order_count ? rt.orders[ending->next_order].name : "-");
 			if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") || HALO_ENV_ONCE("HALO_H2_COUNT_LOG"))
@@ -13577,7 +13577,7 @@ H2_ALIGN static void squad_endings_update(short h2_squad)
 					{
 						struct rt_condition const *d = &rt.triggers[g].conditions[c];
 
-						platform_log("h2 ai:     condition rule %d squad %s group %d a %d x %.2f volume %d flags %lx", d->rule,
+						platform_log("h2 ai:     condition rule %d squad %s group %d a %d x %.2f volume %d flags %x", d->rule,
 							d->squad >= 0 && d->squad < rt.squad_count ? rt.squads[d->squad].name : "-", d->group, d->a, d->x, d->volume, d->flags);
 					}
 				}
@@ -13589,7 +13589,7 @@ H2_ALIGN static void squad_endings_update(short h2_squad)
 			{
 				struct data_iterator iterator;
 				struct actor_datum *actor;
-				long first = NONE;
+				int32_t first = NONE;
 
 				data_iterator_new(&iterator, actor_data);
 				while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
@@ -13645,7 +13645,7 @@ H2_ALIGN static void squad_secondary_update(short h2_squad)
 		struct encounter_definition *encounter = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters, s->encounter,
 			struct encounter_definition);
 		boolean have = FALSE;
-		long f;
+		int32_t f;
 
 		for (f = 0; f < encounter->firing_positions.count && !have; f++)
 		{
@@ -13664,12 +13664,12 @@ H2_ALIGN static void squad_secondary_update(short h2_squad)
 			rt.orders_unpaged++;
 	}
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") || HALO_ENV_ONCE("HALO_H2_COUNT_LOG"))
-		platform_log("h2 ai: %ld %s: order %d %s: its secondary areas (%d)", (long)game_time_get(), s->name, s->order, order->name,
+		platform_log("h2 ai: %d %s: order %d %s: its secondary areas (%d)", (int32_t)game_time_get(), s->name, s->order, order->name,
 			(int)order->area2_count);
 	{
-		long actors[RT_MAXIMUM_ACTORS];
+		int32_t actors[RT_MAXIMUM_ACTORS];
 		short n = actors_of(h2_squad, actors, RT_MAXIMUM_ACTORS), k;
-		long first = NONE;
+		int32_t first = NONE;
 
 		for (k = 0; k < n; k++)
 		{
@@ -13687,7 +13687,7 @@ H2_ALIGN static void squad_secondary_update(short h2_squad)
 
 /* ---------- the runtime: the log's kills */
 
-static void describe_object(long object_index, char *text, long size)
+static void describe_object(int32_t object_index, char *text, int32_t size)
 {
 	struct object_datum *object = object_index != NONE ? object_try_and_get(object_index) : NULL;
 	short i;
@@ -13706,14 +13706,14 @@ static void describe_object(long object_index, char *text, long size)
 		}
 	}
 	/* (and what it is - for 05a's "killed by object" deaths) */
-	snprintf(text, (size_t)size, "object %lx (%s)", object_index, tag_get_name(object->definition_index));
+	snprintf(text, (size_t)size, "object %x (%s)", object_index, tag_get_name(object->definition_index));
 }
 
 /* the unit's attacker that did it the most harm (NONE) */
-static long unit_killer(long unit_index)
+static int32_t unit_killer(int32_t unit_index)
 {
 	struct unit_datum *unit = (struct unit_datum *)object_try_and_get(unit_index);
-	long best = NONE;
+	int32_t best = NONE;
 	real most = 0.0f;
 	short k;
 
@@ -13734,10 +13734,10 @@ static long unit_killer(long unit_index)
 dialogue has no type for ("cower"): the test range counts it; the Halo 2 dialogue system (h2_dialogue.c) chooses
 and plays its line by its own rules */
 #if !defined(HALO_RELEASE) && !defined(HALO_VITA)
-void h2_range_stat(long actor_index, char const *key, long value);
+void h2_range_stat(int32_t actor_index, char const *key, int32_t value);
 #endif
 H2_ALIGN void h2_ai_behaviour_voice(
-	long unit_index,
+	int32_t unit_index,
 	char const *vocalization)
 {
 #if !defined(HALO_RELEASE) && !defined(HALO_VITA)
@@ -13752,7 +13752,7 @@ H2_ALIGN void h2_ai_behaviour_voice(
 /* (actors.c actor_kill: ai_kill and the like) a unit a script kills: Halo 2's actors do not react to it as a death (the
 H2EK tag test's Grunts fight on when their Elites are ai_kill-ed and retreat when they are shot) */
 H2_ALIGN void h2_ai_unit_killed_by_script(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (unit_index == NONE)
 		return;
@@ -13766,12 +13766,12 @@ behaviour names the maps' styles hold: 0x12 surprise, 0x13 grenade_impulse, 0x2e
 05a's ledge squads' "assaulting" has no retreat at all (the real ledge Grunts never retreat in a fight; the ridge's,
 "guarding", do), the Elite's style no grenade impulse, the Marine's no dive. TRUE on any other level */
 H2_ALIGN boolean h2_ai_behaviour_enabled(
-	long actor_index,
+	int32_t actor_index,
 	short behaviour)
 {
 	struct actor_datum *actor;
 	short e, squad, order;
-	unsigned long bit;
+	uint32_t bit;
 	short word;
 
 	if (!rt.loaded || behaviour < 0 || behaviour >= 160 || HALO_ENV_ONCE("HALO_H2_NO_STYLES"))
@@ -13825,7 +13825,7 @@ of god) leaves them be - the H2EK tag test's Grunts do not react to an
 ai_kill of their Elites and retreat 11 of 13 when they are shot. The
 clump (Halo 2's actors that share their perception; how it forms not
 derived) is taken as the actor's squad and the friends within 10 wu of it */
-H2_ALIGN static boolean clump_has(long actor_index, short type, long excluded_unit)
+H2_ALIGN static boolean clump_has(int32_t actor_index, short type, int32_t excluded_unit)
 {
 	struct data_iterator iterator;
 	struct actor_datum *other;
@@ -13843,7 +13843,7 @@ H2_ALIGN static boolean clump_has(long actor_index, short type, long excluded_un
 	return FALSE;
 }
 
-H2_ALIGN static void leader_dead_retreat(long dead_unit_index, short dead_type, short dead_team, short dead_clump, short dead_squad)
+H2_ALIGN static void leader_dead_retreat(int32_t dead_unit_index, short dead_type, short dead_team, short dead_clump, short dead_squad)
 {
 	struct data_iterator iterator;
 	struct actor_datum *actor;
@@ -13858,7 +13858,7 @@ H2_ALIGN static void leader_dead_retreat(long dead_unit_index, short dead_type, 
 	{
 		struct actor_definition const *definition;
 		struct object_datum *unit;
-		long threat;
+		int32_t threat;
 
 		if (actor->meta.unit_index == NONE || actor->meta.team_index != dead_team || actor->meta.swarm ||
 			(unit = object_try_and_get(actor->meta.unit_index)) == NULL || TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
@@ -13926,7 +13926,7 @@ H2_ALIGN static void leader_dead_retreat(long dead_unit_index, short dead_type, 
 			actor_set_dormant(iterator.datum_index, FALSE);
 #if !defined(HALO_RELEASE) && !defined(HALO_VITA)
 			{
-				void h2_range_stat(long actor_index, char const *key, long value);
+				void h2_range_stat(int32_t actor_index, char const *key, int32_t value);
 
 				h2_range_stat(iterator.datum_index, "leader_dead_retreat", 1);
 			}
@@ -13941,7 +13941,7 @@ H2_ALIGN static void kills_update(void)
 {
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long players[16];
+	int32_t players[16];
 	short player_count = player_units(players, 16), i, k;
 
 	/* (new ones watched) */
@@ -13994,7 +13994,7 @@ H2_ALIGN static void kills_update(void)
 	{
 		struct object_datum *unit = object_try_and_get(rt.watched[k].unit_index);
 		char victim[64], killer[64];
-		long killer_index;
+		int32_t killer_index;
 
 		if (unit && !TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
 			continue;
@@ -14014,7 +14014,7 @@ H2_ALIGN static void kills_update(void)
 
 				rt.infection_spawned += spawned;
 				if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-					platform_log("h2 ai: a carrier bursts: %d infection forms (encounter %lx squad %d; its definition's variant %lx %d..%d, spawned already %d)", spawned,
+					platform_log("h2 ai: a carrier bursts: %d infection forms (encounter %x squad %d; its definition's variant %x %d..%d, spawned already %d)", spawned,
 						rt.watched[k].encounter, rt.watched[k].ce_squad,
 						unit_definition_get(unit->definition_index)->unit.spawned_actor_variant.index,
 						unit_definition_get(unit->definition_index)->unit.spawn_actor_lower_bound,
@@ -14066,18 +14066,18 @@ names, none running a command script; one joint command script, led by the
 first role's actor, that cs_switch hands from role to role. TRUE when it
 began. (Role scoring by character variants is not done: the first free actor
 takes a role) */
-H2_ALIGN static void ai_scene_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_scene_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, k, n;
-	long *a = arguments(thread_index, 8, &count, initialize);
-	long chosen[RT_MAXIMUM_SCENE_ROLES];
+	int32_t *a = arguments(thread_index, 8, &count, initialize);
+	int32_t chosen[RT_MAXIMUM_SCENE_ROLES];
 	short roles = 0, scene_index = NONE, wanted = 1;
 	struct rt_scene *scene = NULL;
 	boolean started = FALSE;
 
 	if (!a)
 		return;
-	for (k = 0; count > 0 && (unsigned long)a[0] >= 0x10000UL && a[0] != NONE && k < rt.scene_table_count; k++)
+	for (k = 0; count > 0 && (uint32_t)a[0] >= 0x10000UL && a[0] != NONE && k < rt.scene_table_count; k++)
 	{
 		if (!strcmp(rt.scene_table[k].name, (char const *)xbox_pointer(a[0])))
 		{
@@ -14120,7 +14120,7 @@ H2_ALIGN static void ai_scene_evaluate(short function_index, long thread_index, 
 	for (k = 0; k < wanted && count > 2; k++)
 	{
 		short group = scene ? scene->role_groups[k] : 0;
-		long actors[RT_MAXIMUM_ACTORS];
+		int32_t actors[RT_MAXIMUM_ACTORS];
 		short actor_count;
 
 		chosen[k] = NONE;
@@ -14164,16 +14164,16 @@ H2_ALIGN static void ai_scene_evaluate(short function_index, long thread_index, 
 
 /* (cs_switch <role>): the joint command script's control goes to the role's
 actor; what it overrode was the last actor's */
-H2_ALIGN static void cs_switch_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_switch_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 1, &count, initialize);
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
 	struct rt_command_script *c;
 
 	if (!a)
 		return;
 	c = command_script_of_thread(thread_index);
-	if (c && c->scene != NONE && c->scene < rt.scene_table_count && count > 0 && (unsigned long)a[0] >= 0x10000UL && a[0] != NONE)
+	if (c && c->scene != NONE && c->scene < rt.scene_table_count && count > 0 && (uint32_t)a[0] >= 0x10000UL && a[0] != NONE)
 	{
 		struct rt_scene const *scene = &rt.scene_table[c->scene];
 		short k;
@@ -14199,13 +14199,13 @@ H2_ALIGN static void cs_switch_evaluate(short function_index, long thread_index,
 }
 
 /* (object_get_ai <object>): the actor driving the unit (NONE) */
-H2_ALIGN static void object_get_ai_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void object_get_ai_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 1, &count, initialize);
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (!a)
 		return;
@@ -14220,11 +14220,11 @@ H2_ALIGN static void object_get_ai_evaluate(short function_index, long thread_in
 }
 
 /* where an approach goes: the object's place, or the nearest player's */
-static boolean approach_point(long object_index, real_point3d const *origin, real_point3d *point)
+static boolean approach_point(int32_t object_index, real_point3d const *origin, real_point3d *point)
 {
 	if (object_index == RT_APPROACH_PLAYER)
 	{
-		long players[16];
+		int32_t players[16];
 		short player_count = player_units(players, 16), k;
 		real best = 1.0e12f;
 
@@ -14258,7 +14258,7 @@ H2_ALIGN static short cs_approach_step(struct rt_command_script *c, struct rt_cs
 	boolean to_player = strstr(name, "_player") != NULL;
 	short first = to_player ? 0 : 1;
 	real_point3d origin, point;
-	long object;
+	int32_t object;
 	real distance;
 
 	object = to_player ? RT_APPROACH_PLAYER : action->count > 0 ? action->arguments[0] : NONE;
@@ -14285,14 +14285,14 @@ H2_ALIGN static short cs_approach_step(struct rt_command_script *c, struct rt_cs
 	{
 		c->flags &= ~CS_MOVE;
 		if (HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
-			platform_log("h2 ai: %s: within %.1f after %ld ticks", name, argument_real(action->arguments[first]), game_time_get() - action->started);
+			platform_log("h2 ai: %s: within %.1f after %d ticks", name, argument_real(action->arguments[first]), game_time_get() - action->started);
 		return CS_STEP_DONE;
 	}
 	if (action->count > first + 1 && argument_real(action->arguments[first + 1]) > 0.0f && distance > argument_real(action->arguments[first + 1]))
 	{
 		c->flags &= ~CS_MOVE;
 		if ((game_time_get() - action->started) % 300 == 0 && HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
-			platform_log("h2 ai: %s: target %.1f m away, beyond %.1f: waiting (%ld ticks)", name, distance, argument_real(action->arguments[first + 1]),
+			platform_log("h2 ai: %s: target %.1f m away, beyond %.1f: waiting (%d ticks)", name, distance, argument_real(action->arguments[first + 1]),
 				game_time_get() - action->started);
 		return CS_STEP_CONTINUE;
 	}
@@ -14309,16 +14309,16 @@ H2_ALIGN static short cs_approach_step(struct rt_command_script *c, struct rt_cs
 	return CS_STEP_CONTINUE;
 }
 
-H2_ALIGN static void cs_approach_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_approach_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	command_script_action_evaluate(function_index, thread_index, initialize, 4, cs_approach_step);
 }
 
 /* (cs_approach_stop) */
-H2_ALIGN static void cs_approach_stop_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_approach_stop_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 0, &count, initialize);
+	int32_t *a = arguments(thread_index, 0, &count, initialize);
 	struct rt_command_script *c;
 
 	if (!a)
@@ -14338,12 +14338,12 @@ cs_enable_targeting, cs_enable_looking, cs_enable_dialogue,
 cs_suppress_dialogue_global, cs_ignore_obstacles, cs_vehicle_boost,
 cs_force_combat_status, cs_movement_mode (hs_doc: 0 no override, 1 asleep, 2
 idle, 3 alert, 4 active) */
-H2_ALIGN static void cs_setting_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_setting_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	char const *name = function ? function->name : "";
 	short count;
-	long *a = arguments(thread_index, 1, &count, initialize);
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
 	struct rt_command_script *c;
 
 	if (!a)
@@ -14351,7 +14351,7 @@ H2_ALIGN static void cs_setting_evaluate(short function_index, long thread_index
 	c = command_script_of_thread(thread_index);
 	if (c && count > 0)
 	{
-		unsigned long bit = 0;
+		uint32_t bit = 0;
 		boolean on = FALSE;
 
 		if (!strcmp(name, "cs_force_combat_status"))
@@ -14395,7 +14395,7 @@ where it stands, Halo 2's pathfinding failsafe - a vehicle this engine's paths
 do not reach) */
 H2_ALIGN static short cs_go_to_vehicle_step(struct rt_command_script *c, struct rt_cs_action *action)
 {
-	long unit, vehicle;
+	int32_t unit, vehicle;
 
 	vehicle = action->count > 0 ? action->arguments[0] : NONE;
 	unit = c && actor_alive(c->actor_index) ? actor_get(c->actor_index)->meta.unit_index : NONE;
@@ -14418,7 +14418,7 @@ H2_ALIGN static short cs_go_to_vehicle_step(struct rt_command_script *c, struct 
 	return CS_STEP_CONTINUE;
 }
 
-H2_ALIGN static void cs_go_to_vehicle_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_go_to_vehicle_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	command_script_action_evaluate(function_index, thread_index, initialize, 1, cs_go_to_vehicle_step);
 }
@@ -14435,7 +14435,7 @@ H2_ALIGN static short cs_move_in_direction_step(struct rt_command_script *c, str
 	if (action->started == NONE)
 	{
 		struct actor_datum *actor = actor_get(c->actor_index);
-		long parent = object_get(actor->meta.unit_index)->object.parent_object_index;
+		int32_t parent = object_get(actor->meta.unit_index)->object.parent_object_index;
 		real_vector3d const *forward = &object_get(parent != NONE ? parent : actor->meta.unit_index)->object.forward;
 		real yaw = (real)atan2(forward->j, forward->i) + argument_real(action->arguments[0]) * (real)M_PI / 180.0f;
 		short cluster;
@@ -14458,18 +14458,18 @@ H2_ALIGN static short cs_move_in_direction_step(struct rt_command_script *c, str
 	return CS_STEP_CONTINUE;
 }
 
-H2_ALIGN static void cs_move_in_direction_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_move_in_direction_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	command_script_action_evaluate(function_index, thread_index, initialize, 3, cs_move_in_direction_step);
 }
 
 /* (cs_jump <angle> <velocity>), (cs_jump_to_point <horizontal> <vertical>):
 the actor's unit leaves the ground that way (world units a second) */
-H2_ALIGN static void cs_jump_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_jump_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	struct hs_function_definition const *function = h2_scripts_function_get(function_index);
 	short count;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 	struct rt_command_script *c;
 
 	if (!a)
@@ -14500,7 +14500,7 @@ H2_ALIGN static void cs_jump_evaluate(short function_index, long thread_index, b
 animation on the actor's unit; waits until it has played */
 H2_ALIGN static short cs_custom_animation_step(struct rt_command_script *c, struct rt_cs_action *action)
 {
-	long unit;
+	int32_t unit;
 
 	unit = c && actor_alive(c->actor_index) ? actor_get(c->actor_index)->meta.unit_index : NONE;
 	if (unit == NONE || action->count < 2)
@@ -14512,7 +14512,7 @@ H2_ALIGN static short cs_custom_animation_step(struct rt_command_script *c, stru
 			return CS_STEP_DONE;
 	}
 	{
-		long ticks = h2_cinematics_object_time(unit);
+		int32_t ticks = h2_cinematics_object_time(unit);
 
 		if (ticks == NONE || ticks <= 0 || game_time_get() - action->started > 60 * 30)
 			return CS_STEP_DONE;
@@ -14520,17 +14520,17 @@ H2_ALIGN static short cs_custom_animation_step(struct rt_command_script *c, stru
 	return CS_STEP_CONTINUE;
 }
 
-H2_ALIGN static void cs_custom_animation_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_custom_animation_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	command_script_action_evaluate(function_index, thread_index, initialize, 4, cs_custom_animation_step);
 }
 
 /* (cs_command_script_queued <ai> <script>) */
-H2_ALIGN static void cs_command_script_queued_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void cs_command_script_queued_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, actor_count, k;
-	long *a = arguments(thread_index, 2, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS];
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS];
 	boolean queued = FALSE;
 
 	if (!a)
@@ -14548,10 +14548,10 @@ H2_ALIGN static void cs_command_script_queued_evaluate(short function_index, lon
 
 /* (ai_dialogue_enable <boolean>): this engine's combat dialogue switch; a
 command script may hold it off too (h2_ai_update) */
-H2_ALIGN static void ai_dialogue_enable_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_dialogue_enable_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count;
-	long *a = arguments(thread_index, 1, &count, initialize);
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
 
 	if (!a)
 		return;
@@ -14562,18 +14562,18 @@ H2_ALIGN static void ai_dialogue_enable_evaluate(short function_index, long thre
 }
 
 /* (ai_suppress_combat <ai> <boolean>): its actors do not fire */
-H2_ALIGN static void ai_suppress_combat_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_suppress_combat_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, actor_count, k;
-	long *a = arguments(thread_index, 2, &count, initialize);
-	long actors[RT_MAXIMUM_ACTORS];
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
+	int32_t actors[RT_MAXIMUM_ACTORS];
 
 	if (!a)
 		return;
 	actor_count = count > 1 ? actors_of(a[0], actors, RT_MAXIMUM_ACTORS) : 0;
 	for (k = 0; k < actor_count; k++)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actors[k]);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actors[k]);
 
 		if (absolute >= RT_MAXIMUM_ACTORS)
 			continue;
@@ -14588,7 +14588,7 @@ H2_ALIGN static void ai_suppress_combat_evaluate(short function_index, long thre
 
 /* (actions.c) a vehicle ai_vehicle_reserve keeps AI out of */
 H2_ALIGN boolean h2_ai_vehicle_reserved(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	short k;
 
@@ -14605,10 +14605,10 @@ H2_ALIGN boolean h2_ai_vehicle_reserved(
 /* (ai_vehicle_reserve <vehicle> <boolean>): AI may not enter it.
 (ai_vehicle_reserve_seat <vehicle> <seat> <boolean>) is accepted; this keeps
 no seat of a vehicle apart */
-H2_ALIGN static void ai_vehicle_reserve_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_vehicle_reserve_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, k;
-	long *a = arguments(thread_index, 2, &count, initialize);
+	int32_t *a = arguments(thread_index, 2, &count, initialize);
 
 	if (!a)
 		return;
@@ -14627,10 +14627,10 @@ H2_ALIGN static void ai_vehicle_reserve_evaluate(short function_index, long thre
 
 /* (ai_enter_squad_vehicles <ai>): its squads' actors to their own vehicles
 (those their starting locations placed); how many vehicles */
-H2_ALIGN static void ai_enter_squad_vehicles_evaluate(short function_index, long thread_index, boolean initialize)
+H2_ALIGN static void ai_enter_squad_vehicles_evaluate(short function_index, int32_t thread_index, boolean initialize)
 {
 	short count, squads[MAXIMUM_SQUADS], squad_count, i, q, entered = 0;
-	long *a = arguments(thread_index, 1, &count, initialize);
+	int32_t *a = arguments(thread_index, 1, &count, initialize);
 
 	if (!a)
 		return;
@@ -14638,7 +14638,7 @@ H2_ALIGN static void ai_enter_squad_vehicles_evaluate(short function_index, long
 	for (i = 0; i < squad_count; i++)
 	{
 		struct rt_squad *s = &rt.squads[squads[i]];
-		long reference = squad_reference(squads[i]);
+		int32_t reference = squad_reference(squads[i]);
 
 		for (q = 0; q < s->location_count && reference != NONE; q++)
 		{
@@ -14777,16 +14777,16 @@ static struct h2_scripts_native const ai_natives[] =
 };
 
 H2_ALIGN struct h2_scripts_native const *h2_ai_natives(
-	long *count)
+	int32_t *count)
 {
-	*count = (long)NUMBEROF(ai_natives);
+	*count = (int32_t)NUMBEROF(ai_natives);
 	return ai_natives;
 }
 
 /* (h2_scripts.c's vehicle_unload) the carrier's cargo at seats whose label
 holds the name let go (falling to the ground with its crew): how many */
 H2_ALIGN short h2_ai_vehicle_unload_cargo(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name)
 {
 	short n, count = 0;
@@ -14834,9 +14834,9 @@ static void nav_free(struct rt_nav *n)
 }
 
 /* a sector's polygon's links, in order (how many; 0: a broken ring) */
-static short nav_ring(struct rt_nav const *n, long sector, long *links, short room)
+static short nav_ring(struct rt_nav const *n, int32_t sector, int32_t *links, short room)
 {
-	long link = n->first_link[sector];
+	int32_t link = n->first_link[sector];
 	short count = 0;
 
 	while (link >= 0 && link < n->link_count && count < room)
@@ -14852,10 +14852,10 @@ static short nav_ring(struct rt_nav const *n, long sector, long *links, short ro
 }
 
 /* a link's ends, in the sector's winding */
-static void nav_link_ends(struct rt_nav const *n, long sector, long link, real_point3d *a, real_point3d *b)
+static void nav_link_ends(struct rt_nav const *n, int32_t sector, int32_t link, real_point3d *a, real_point3d *b)
 {
 	struct rt_nav_link const *l = &n->links[link];
-	long v0 = l->left == sector ? l->vertices[0] : l->vertices[1], v1 = l->left == sector ? l->vertices[1] : l->vertices[0];
+	int32_t v0 = l->left == sector ? l->vertices[0] : l->vertices[1], v1 = l->left == sector ? l->vertices[1] : l->vertices[0];
 
 	*a = n->vertices[v0 < n->vertex_count ? v0 : 0];
 	*b = n->vertices[v1 < n->vertex_count ? v1 : 0];
@@ -14865,16 +14865,16 @@ static void nav_link_ends(struct rt_nav const *n, long sector, long link, real_p
 /* (the play harness's probe, HALO_H2_PLAY_PROBE_SECTORS) a sector of the loaded BSP's mesh: its flags and
 bounds, each link of its ring (the sector across, that sector's flags, the link's flags and hint, its ends)
 and the hops that leave it */
-H2_ALIGN void h2_ai_play_sector_log(long sector)
+H2_ALIGN void h2_ai_play_sector_log(int32_t sector)
 {
 	struct rt_nav *n;
-	long ring[64], h;
+	int32_t ring[64], h;
 	short count, q;
 
 	if (!rt.loaded || global_structure_bsp_index < 0 || global_structure_bsp_index >= RT_MAXIMUM_FRAME_BSPS ||
 		!(n = rt.nav[global_structure_bsp_index]) || sector < 0 || sector >= n->sector_count)
 		return;
-	h2_run_log("play", "probe: sector %ld: flags 0x%x, x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f", sector, (unsigned)n->sector_flags[sector],
+	h2_run_log("play", "probe: sector %d: flags 0x%x, x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f", sector, (unsigned)n->sector_flags[sector],
 		n->bounds[6 * sector], n->bounds[6 * sector + 2], n->bounds[6 * sector + 1], n->bounds[6 * sector + 3], n->bounds[6 * sector + 4],
 		n->bounds[6 * sector + 5]);
 	{
@@ -14882,10 +14882,10 @@ H2_ALIGN void h2_ai_play_sector_log(long sector)
 
 		while (hint >= 0 && hint < n->hint_count && guard++ < 32)
 		{
-			long link = n->hint_link[hint];
+			int32_t link = n->hint_link[hint];
 			struct rt_nav_link const *j = link >= 0 && link < n->link_count ? &n->links[link] : NULL;
 
-			h2_run_log("play", "probe: sector %ld hint %d: type %d, link %ld (sectors %d and %d)", sector, (int)hint, (int)n->hint_type[hint], link,
+			h2_run_log("play", "probe: sector %d hint %d: type %d, link %d (sectors %d and %d)", sector, (int)hint, (int)n->hint_type[hint], link,
 				j ? (int)j->left : -1, j ? (int)j->right : -1);
 			hint = n->hint_next[hint];
 		}
@@ -14894,18 +14894,18 @@ H2_ALIGN void h2_ai_play_sector_log(long sector)
 	for (q = 0; q < count; q++)
 	{
 		struct rt_nav_link const *l = &n->links[ring[q]];
-		long other = l->left == sector ? l->right : l->left;
+		int32_t other = l->left == sector ? l->right : l->left;
 		real_point3d a, e;
 
 		nav_link_ends(n, sector, ring[q], &a, &e);
-		h2_run_log("play", "probe: sector %ld link %ld: to %ld (flags 0x%x), link flags 0x%x hint %d, %.2f %.2f %.2f to %.2f %.2f %.2f", sector,
+		h2_run_log("play", "probe: sector %d link %d: to %d (flags 0x%x), link flags 0x%x hint %d, %.2f %.2f %.2f to %.2f %.2f %.2f", sector,
 			ring[q], other, other < n->sector_count ? (unsigned)n->sector_flags[other] : 0u, (unsigned)l->flags, (int)l->hint, a.x, a.y, a.z, e.x, e.y, e.z);
 	}
 	for (h = n->first_hop ? n->first_hop[sector] : NONE; h != NONE; h = n->hops[h].next)
 	{
 		struct rt_nav_hop const *hop = &n->hops[h];
 
-		h2_run_log("play", "probe: sector %ld hop %ld: to %ld, type %d, flags 0x%x heights 0x%x, %.2f %.2f %.2f to %.2f %.2f %.2f", sector, h, hop->to,
+		h2_run_log("play", "probe: sector %d hop %d: to %d, type %d, flags 0x%x heights 0x%x, %.2f %.2f %.2f to %.2f %.2f %.2f", sector, h, hop->to,
 			(int)hop->hint_type, (unsigned)hop->flags, (unsigned)hop->heights, hop->a.x, hop->a.y, hop->a.z, hop->e.x, hop->e.y, hop->e.z);
 	}
 }
@@ -14913,13 +14913,13 @@ H2_ALIGN void h2_ai_play_sector_log(long sector)
 
 H2_ALIGN static void nav_read(struct h2_cache *cache)
 {
-	long b, bsp_count = h2_cache_structure_count(cache);
+	int32_t b, bsp_count = h2_cache_structure_count(cache);
 
 	for (b = 0; b < bsp_count && b < RT_MAXIMUM_FRAME_BSPS; b++)
 	{
 		struct h2_cache_tag bsp;
-		long data_count, sector_count, link_count, vertex_count, k, broken = 0;
-		unsigned long data, sectors, links, vertices;
+		int32_t data_count, sector_count, link_count, vertex_count, k, broken = 0;
+		uint32_t data, sectors, links, vertices;
 		struct rt_nav *n;
 
 		if (!ai_structure_bsp(cache, b, &bsp) ||
@@ -14936,13 +14936,13 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 		if (!n)
 			continue;
 		n->sector_count = sector_count, n->link_count = link_count, n->vertex_count = vertex_count;
-		n->first_link = malloc(sizeof(long) * (size_t)sector_count);
+		n->first_link = malloc(sizeof(int32_t) * (size_t)sector_count);
 		n->links = malloc(sizeof(*n->links) * (size_t)link_count);
 		n->vertices = malloc(sizeof(*n->vertices) * (size_t)vertex_count);
 		n->bounds = malloc(sizeof(float) * 6 * (size_t)sector_count);
 		n->cost = malloc(sizeof(float) * (size_t)sector_count);
-		n->parent = malloc(sizeof(long) * (size_t)sector_count);
-		n->heap = malloc(sizeof(long) * (size_t)sector_count);
+		n->parent = malloc(sizeof(int32_t) * (size_t)sector_count);
+		n->heap = malloc(sizeof(int32_t) * (size_t)sector_count);
 		n->state = malloc((size_t)sector_count);
 		n->sector_flags = malloc(sizeof(unsigned short) * (size_t)sector_count);
 		n->sector_hint = malloc(sizeof(short) * (size_t)sector_count);
@@ -14954,15 +14954,15 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 		}
 		for (k = 0; k < sector_count; k++)
 		{
-			unsigned char const *p = h2_cache_at(cache, sectors + 8 * (unsigned long)k, 8);
+			unsigned char const *p = h2_cache_at(cache, sectors + 8 * (uint32_t)k, 8);
 
-			n->first_link[k] = p ? (long)get32(p + 4) : -1;
+			n->first_link[k] = p ? (int32_t)get32(p + 4) : -1;
 			n->sector_flags[k] = p ? (unsigned short)get16(p) : 0;
 			n->sector_hint[k] = p ? (short)get16(p + 2) : -1;
 		}
 		for (k = 0; k < link_count; k++)
 		{
-			unsigned char const *p = h2_cache_at(cache, links + 0x10 * (unsigned long)k, 0x10);
+			unsigned char const *p = h2_cache_at(cache, links + 0x10 * (uint32_t)k, 0x10);
 			struct rt_nav_link *l = &n->links[k];
 
 			memset(l, 0xFF, sizeof(*l));
@@ -14975,7 +14975,7 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 		}
 		for (k = 0; k < vertex_count; k++)
 		{
-			unsigned char const *p = h2_cache_at(cache, vertices + 12 * (unsigned long)k, 12);
+			unsigned char const *p = h2_cache_at(cache, vertices + 12 * (uint32_t)k, 12);
 
 			if (p)
 				memcpy(&n->vertices[k], p, 12);
@@ -14984,7 +14984,7 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 		}
 		for (k = 0; k < sector_count; k++)
 		{
-			long ring[64];
+			int32_t ring[64];
 			short count = nav_ring(n, k, ring, 64), q;
 			float *box = &n->bounds[6 * k];
 
@@ -15003,18 +15003,18 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 		nav_grid_make(n);
 		rt.nav[b] = n;
 		{
-			long hint_count = 0, hop_room = 0, h;
-			unsigned long hints = 0;
+			int32_t hint_count = 0, hop_room = 0, h;
+			uint32_t hints = 0;
 			boolean hops_old = HALO_ENV_ONCE("HALO_H2_HOPS_OLD") != NULL;
 
-			n->first_hop = malloc(sizeof(long) * (size_t)sector_count);
+			n->first_hop = malloc(sizeof(int32_t) * (size_t)sector_count);
 			if (n->first_hop)
-				memset(n->first_hop, 0xFF, sizeof(long) * (size_t)sector_count);
+				memset(n->first_hop, 0xFF, sizeof(int32_t) * (size_t)sector_count);
 			if (n->first_hop && h2_cache_block(cache, data + 0x38, 0x14, &hint_count, &hints))
 			{
 				for (h = 0; h < hint_count; h++)
 				{
-					unsigned char const *p = h2_cache_at(cache, hints + 0x14 * (unsigned long)h, 0x14);
+					unsigned char const *p = h2_cache_at(cache, hints + 0x14 * (uint32_t)h, 0x14);
 
 					if (p && (get16(p) == RT_HOP_JUMP || get16(p) == RT_HOP_WALL_JUMP || get16(p) == RT_HOP_HOIST))
 						hop_room += 2;
@@ -15022,14 +15022,14 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 				n->hops = hop_room ? malloc(sizeof(*n->hops) * (size_t)hop_room) : NULL;
 				for (h = 0; n->hops && h < hint_count; h++)
 				{
-					unsigned char const *p = h2_cache_at(cache, hints + 0x14 * (unsigned long)h, 0x14);
+					unsigned char const *p = h2_cache_at(cache, hints + 0x14 * (uint32_t)h, 0x14);
 					short type = p ? get16(p) : 0;
 					real_point3d bottom, top;
-					long sectors_of[2];
+					int32_t sectors_of[2];
 
 					if (type == RT_HOP_JUMP || type == RT_HOP_WALL_JUMP)
 					{
-						long v[4];
+						int32_t v[4];
 						short q;
 
 						for (q = 0; q < 4; q++)
@@ -15047,7 +15047,7 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 					}
 					else if (type == RT_HOP_HOIST)
 					{
-						long v0 = (unsigned short)get16(p + 6), v1 = (unsigned short)get16(p + 8);
+						int32_t v0 = (unsigned short)get16(p + 6), v1 = (unsigned short)get16(p + 8);
 
 						if (v0 >= vertex_count || v1 >= vertex_count)
 							continue;
@@ -15077,12 +15077,12 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 						hop->next = n->first_hop[hop->from], n->first_hop[hop->from] = n->hop_count++;
 					}
 					if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-						platform_log("h2 ai: bsp %ld hint %ld type %d flags %02x heights %02x sector %d from %.1f %.1f %.1f to %.1f %.1f %.1f", b, h, (int)type,
+						platform_log("h2 ai: bsp %d hint %d type %d flags %02x heights %02x sector %d from %.1f %.1f %.1f to %.1f %.1f %.1f", b, h, (int)type,
 							(unsigned)p[0x0C], (unsigned)p[0x0D], (int)(type == RT_HOP_HOIST ? get16(p + 4) : get16(p + 0x0E)), top.x, top.y, top.z, bottom.x, bottom.y, bottom.z);
 				}
 			}
 			if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-				platform_log("h2 ai: bsp %ld: %ld pathfinding hints, %ld hops", b, hint_count, n->hop_count);
+				platform_log("h2 ai: bsp %d: %d pathfinding hints, %d hops", b, hint_count, n->hop_count);
 			/* (every hint's type, next and named link (words 0, 1, 2 - read off 01a's chain 827 -> 826 -> 825
 			naming 27081 / 27080 / 26260; the layout inferred from that one chain of three - a wrong read
 			fails the joining link's side test and joins nothing)) */
@@ -15090,24 +15090,24 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 			{
 				n->hint_type = malloc(sizeof(short) * (size_t)hint_count);
 				n->hint_next = malloc(sizeof(short) * (size_t)hint_count);
-				n->hint_link = malloc(sizeof(long) * (size_t)hint_count);
+				n->hint_link = malloc(sizeof(int32_t) * (size_t)hint_count);
 				if (n->hint_type && n->hint_next && n->hint_link)
 				{
 					n->hint_count = hint_count;
 					for (h = 0; h < hint_count; h++)
 					{
-						unsigned char const *p = h2_cache_at(cache, hints + 0x14 * (unsigned long)h, 0x14);
+						unsigned char const *p = h2_cache_at(cache, hints + 0x14 * (uint32_t)h, 0x14);
 
 						n->hint_type[h] = p ? (short)get16(p) : -1;
 						n->hint_next[h] = p ? (short)get16(p + 2) : -1;
-						n->hint_link[h] = p ? (long)(unsigned short)get16(p + 4) : -1;
+						n->hint_link[h] = p ? (int32_t)(unsigned short)get16(p + 4) : -1;
 					}
 				}
 			}
 		}
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
 		{
-			long hinted = 0, by_flag[16] = { 0 };
+			int32_t hinted = 0, by_flag[16] = { 0 };
 
 			for (k = 0; k < link_count; k++)
 			{
@@ -15115,18 +15115,18 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 					hinted++;
 				by_flag[n->links[k].flags & 15]++;
 			}
-			long narrow = 0, closed = 0;
+			int32_t narrow = 0, closed = 0;
 
 			for (k = 0; k < link_count; k++)
 				narrow += (n->links[k].flags & 0x80) != 0;
-			long steps = 0;
+			int32_t steps = 0;
 
 			for (k = 0; k < sector_count; k++)
 				closed += !(n->sector_flags[k] & 1), steps += (n->sector_flags[k] & 0x1000) != 0;
-			platform_log("h2 ai: bsp %ld: %ld links hinted; flags 0-3 %ld %ld %ld %ld; %ld links of flag 0x80, %ld sectors without bit 0, %ld steps", b, hinted,
+			platform_log("h2 ai: bsp %d: %d links hinted; flags 0-3 %d %d %d %d; %d links of flag 0x80, %d sectors without bit 0, %d steps", b, hinted,
 				by_flag[0], by_flag[1], by_flag[2], by_flag[3], narrow, closed, steps);
 		}
-		platform_log("h2 ai: bsp %ld: navigation mesh of %ld sectors (%ld broken rings), %ld links, %ld vertices", b, sector_count, broken,
+		platform_log("h2 ai: bsp %d: navigation mesh of %d sectors (%d broken rings), %d links, %d vertices", b, sector_count, broken,
 			link_count, vertex_count);
 	}
 }
@@ -15134,7 +15134,7 @@ H2_ALIGN static void nav_read(struct h2_cache *cache)
 /* (speed) the grid's column / row of a coordinate: the same
 monotonic arithmetic for the boxes as for the points (a point inside a box
 falls in a cell between the box's ends' cells), clamped to the grid */
-static long nav_grid_cell(float value, float origin, float inverse, long size)
+static int32_t nav_grid_cell(float value, float origin, float inverse, int32_t size)
 {
 	float f = (value - origin) * inverse;
 
@@ -15142,7 +15142,7 @@ static long nav_grid_cell(float value, float origin, float inverse, long size)
 		return 0;
 	if (f >= (float)size)
 		return size - 1;
-	return (long)f;
+	return (int32_t)f;
 }
 
 /* (speed) nav_locate walked every sector's box (the mesh's bounds,
@@ -15154,7 +15154,7 @@ test in the same order: the same answer. A mesh too spread out for it
 compared */
 static void nav_grid_make(struct rt_nav *n)
 {
-	long k, cells, total = 0;
+	int32_t k, cells, total = 0;
 	float x0 = 1e30f, y0 = 1e30f, x1 = -1e30f, y1 = -1e30f, extent;
 
 	n->grid_first = NULL;
@@ -15179,23 +15179,23 @@ static void nav_grid_make(struct rt_nav *n)
 	extent = MAX(x1 - x0, y1 - y0);
 	{
 		/* (about as many cells as sectors, no more than 64 a side, none under a metre) */
-		long side = MIN(64, (long)sqrtf((float)n->sector_count) + 1);
+		int32_t side = MIN(64, (int32_t)sqrtf((float)n->sector_count) + 1);
 
 		n->grid_x0 = x0;
 		n->grid_y0 = y0;
 		n->grid_inverse = extent > (float)side ? (float)side / extent : 1.0f;
-		n->grid_w = MIN(side, (long)((x1 - x0) * n->grid_inverse) + 1);
-		n->grid_h = MIN(side, (long)((y1 - y0) * n->grid_inverse) + 1);
+		n->grid_w = MIN(side, (int32_t)((x1 - x0) * n->grid_inverse) + 1);
+		n->grid_h = MIN(side, (int32_t)((y1 - y0) * n->grid_inverse) + 1);
 	}
 	cells = n->grid_w * n->grid_h;
-	n->grid_first = (long *)calloc((size_t)cells + 1, sizeof(long));
+	n->grid_first = (int32_t *)calloc((size_t)cells + 1, sizeof(int32_t));
 	if (!n->grid_first)
 		return;
 	/* (counts, then each cell's start, then the items in sector order) */
 	for (k = 0; k < n->sector_count; k++)
 	{
 		float const *box = &n->bounds[6 * k];
-		long cx, cy;
+		int32_t cx, cy;
 
 		if (!(box[0] <= box[2] && box[1] <= box[3]))
 			continue;
@@ -15213,7 +15213,7 @@ static void nav_grid_make(struct rt_nav *n)
 	for (k = 1; k <= cells; k++)
 		n->grid_first[k] += n->grid_first[k - 1];
 	{
-		long *at = (long *)malloc(sizeof(long) * (size_t)cells);
+		int32_t *at = (int32_t *)malloc(sizeof(int32_t) * (size_t)cells);
 
 		if (!at)
 		{
@@ -15224,11 +15224,11 @@ static void nav_grid_make(struct rt_nav *n)
 			n->grid_w = n->grid_h = 0;
 			return;
 		}
-		memcpy(at, n->grid_first, sizeof(long) * (size_t)cells);
+		memcpy(at, n->grid_first, sizeof(int32_t) * (size_t)cells);
 		for (k = 0; k < n->sector_count; k++)
 		{
 			float const *box = &n->bounds[6 * k];
-			long cx, cy;
+			int32_t cx, cy;
 
 			if (!(box[0] <= box[2] && box[1] <= box[3]))
 				continue;
@@ -15238,15 +15238,15 @@ static void nav_grid_make(struct rt_nav *n)
 		}
 		free(at);
 	}
-	platform_log("h2 ai: navigation grid %ldx%ld over %ld sectors: %ld items (%ld KB)", n->grid_w, n->grid_h, n->sector_count, total,
-		(long)((sizeof(long) * (size_t)(cells + 1) + sizeof(unsigned short) * (size_t)total) / 1024));
+	platform_log("h2 ai: navigation grid %dx%d over %d sectors: %d items (%d KB)", n->grid_w, n->grid_h, n->sector_count, total,
+		(int32_t)((sizeof(int32_t) * (size_t)(cells + 1) + sizeof(unsigned short) * (size_t)total) / 1024));
 }
 
 /* sector k tried for the point: its dz, as nav_locate's walk tests it (FALSE: not this one) */
-static __inline__ boolean nav_locate_try(struct rt_nav const *n, long k, real_point3d const *point, real *dz)
+static __inline__ boolean nav_locate_try(struct rt_nav const *n, int32_t k, real_point3d const *point, real *dz)
 {
 	float const *box = &n->bounds[6 * k];
-	long ring[64];
+	int32_t ring[64];
 	short count, q;
 	boolean inside = FALSE;
 	real z = 0.0f;
@@ -15277,9 +15277,9 @@ static __inline__ boolean nav_locate_try(struct rt_nav const *n, long k, real_po
 
 /* the sector under a point (NONE): its polygon holds the point's x, y and
 its floor is nearest below (or a little above) it */
-static long nav_locate_walk(struct rt_nav const *n, real_point3d const *point)
+static int32_t nav_locate_walk(struct rt_nav const *n, real_point3d const *point)
 {
-	long k, best = NONE;
+	int32_t k, best = NONE;
 	real best_dz = 3.0f, dz;
 
 	for (k = 0; k < n->sector_count; k++)
@@ -15290,12 +15290,12 @@ static long nav_locate_walk(struct rt_nav const *n, real_point3d const *point)
 	return best;
 }
 
-static long nav_locate(struct rt_nav const *n, real_point3d const *point)
+static int32_t nav_locate(struct rt_nav const *n, real_point3d const *point)
 {
-	extern volatile unsigned long halo_settings_generation;
-	static unsigned long seen = ~0UL;
+	extern volatile uint32_t halo_settings_generation;
+	static uint32_t seen = ~0UL;
 	static int mode = 1;
-	long best = NONE, item, last;
+	int32_t best = NONE, item, last;
 	real best_dz = 3.0f, dz;
 
 	if (seen != halo_settings_generation)
@@ -15308,13 +15308,13 @@ static long nav_locate(struct rt_nav const *n, real_point3d const *point)
 	if (!mode || !n->grid_first || point->x != point->x || point->y != point->y)
 		return nav_locate_walk(n, point);
 	{
-		long cell = nav_grid_cell(point->y, n->grid_y0, n->grid_inverse, n->grid_h) * n->grid_w +
+		int32_t cell = nav_grid_cell(point->y, n->grid_y0, n->grid_inverse, n->grid_h) * n->grid_w +
 			nav_grid_cell(point->x, n->grid_x0, n->grid_inverse, n->grid_w);
 
 		last = n->grid_first[cell + 1];
 		for (item = n->grid_first[cell]; item < last; item++)
 		{
-			long k = n->grid_items[item];
+			int32_t k = n->grid_items[item];
 
 			if (nav_locate_try(n, k, point, &dz) && dz < best_dz)
 				best_dz = dz, best = k;
@@ -15322,20 +15322,20 @@ static long nav_locate(struct rt_nav const *n, real_point3d const *point)
 	}
 	if (mode == 2)
 	{
-		static unsigned long checks, differ;
-		long walked = nav_locate_walk(n, point);
+		static uint32_t checks, differ;
+		int32_t walked = nav_locate_walk(n, point);
 
 		checks++;
 		if (walked != best && differ++ < 8)
-			platform_log("h2 ai: nav grid check: sector %ld, the walk %ld (%lu of %lu differ)", best, walked, differ, checks);
+			platform_log("h2 ai: nav grid check: sector %d, the walk %d (%u of %u differ)", best, walked, differ, checks);
 		if (checks % 200 == 0)
-			platform_log("h2 ai: nav grid check: %lu points, %lu differ", checks, differ);
+			platform_log("h2 ai: nav grid check: %u points, %u differ", checks, differ);
 		return walked;
 	}
 	return best;
 }
 
-static void nav_center(struct rt_nav const *n, long sector, real_point3d *center)
+static void nav_center(struct rt_nav const *n, int32_t sector, real_point3d *center)
 {
 	float const *box = &n->bounds[6 * sector];
 
@@ -15347,11 +15347,11 @@ crossing links at their middles; links narrower than a vehicle's width
 not crossed): its points, the last the goal (how many; 0: none) */
 static short nav_path_search(struct rt_nav *n, real_point3d const *from, real_point3d const *to, real width, real_point3d *out, short room)
 {
-	long start = nav_locate(n, from), goal = nav_locate(n, to), heap_count = 0, k, current = NONE;
-	long crossed[256], closest = NONE;
+	int32_t start = nav_locate(n, from), goal = nav_locate(n, to), heap_count = 0, k, current = NONE;
+	int32_t crossed[256], closest = NONE;
 	real closest_distance = 1e30f;
 	real_point3d end = *to;
-	long taken = 0;
+	int32_t taken = 0;
 	short count = 0, crossed_count = 0, q;
 	boolean cut_short = FALSE;
 
@@ -15364,7 +15364,7 @@ static short nav_path_search(struct rt_nav *n, real_point3d const *from, real_po
 	n->heap[heap_count++] = start;
 	while (heap_count > 0)
 	{
-		long best = 0;
+		int32_t best = 0;
 		real best_f = 1e30f;
 		real_point3d here, goal_center;
 
@@ -15402,13 +15402,13 @@ static short nav_path_search(struct rt_nav *n, real_point3d const *from, real_po
 		}
 		nav_center(n, current, &here);
 		{
-			long ring[64];
+			int32_t ring[64];
 			short ring_count = nav_ring(n, current, ring, 64);
 
 			for (q = 0; q < ring_count; q++)
 			{
 				struct rt_nav_link const *l = &n->links[ring[q]];
-				long other = l->left == current ? l->right : l->left;
+				int32_t other = l->left == current ? l->right : l->left;
 				real_point3d a, e, there;
 				real length, cost;
 
@@ -15420,12 +15420,12 @@ static short nav_path_search(struct rt_nav *n, real_point3d const *from, real_po
 
 					while (h >= 0 && h < n->hint_count && guard++ < 16)
 					{
-						long join = n->hint_link[h];
+						int32_t join = n->hint_link[h];
 
 						if (n->hint_type[h] == 0 && join >= 0 && join < n->link_count)
 						{
 							struct rt_nav_link const *j = &n->links[join];
-							long beyond = j->left == current ? j->right : j->right == current ? j->left : NONE;
+							int32_t beyond = j->left == current ? j->right : j->right == current ? j->left : NONE;
 
 							if (beyond != NONE && beyond < n->sector_count && n->state[beyond] != 2 && (n->sector_flags[beyond] & 1))
 							{
@@ -15499,12 +15499,12 @@ static short nav_path_search(struct rt_nav *n, real_point3d const *from, real_po
 
 			while (h >= 0 && h < n->hint_count && guard++ < 32)
 			{
-				long join = n->hint_link[h];
+				int32_t join = n->hint_link[h];
 
 				if (n->hint_type[h] == 0 && join >= 0 && join < n->link_count)
 				{
 					struct rt_nav_link const *j = &n->links[join];
-					long beyond = current != j->right ? j->right : j->left;
+					int32_t beyond = current != j->right ? j->right : j->left;
 					real_point3d there;
 					real cost;
 
@@ -15531,7 +15531,7 @@ static short nav_path_search(struct rt_nav *n, real_point3d const *from, real_po
 		/* (a jump, a hoist: the parent, -2 - its index) */
 		if (n->use_hops && n->first_hop)
 		{
-			long h;
+			int32_t h;
 
 			for (h = n->first_hop[current]; h != NONE; h = n->hops[h].next)
 			{
@@ -15591,7 +15591,7 @@ static short nav_path_search(struct rt_nav *n, real_point3d const *from, real_po
 	/* (the links crossed, from the goal back) */
 	for (k = goal; k != start && crossed_count < (short)NUMBEROF(crossed);)
 	{
-		long link = n->parent[k];
+		int32_t link = n->parent[k];
 		struct rt_nav_link const *l;
 
 		if (link == NONE)
@@ -15606,7 +15606,7 @@ static short nav_path_search(struct rt_nav *n, real_point3d const *from, real_po
 		k = l->left == k ? l->right : l->left;
 	}
 	/* (the links crossed, for the walk's corridor - h2_ai_walk.inc) */
-	memcpy(n->walk_crossed, crossed, sizeof(long) * (size_t)crossed_count);
+	memcpy(n->walk_crossed, crossed, sizeof(int32_t) * (size_t)crossed_count);
 	n->walk_crossed_count = k == start ? crossed_count : 0;
 	n->walk_start = start, n->walk_goal = goal;
 	memset(n->kinds, 0, sizeof(n->kinds));
@@ -15642,13 +15642,13 @@ static short nav_path(struct rt_nav *n, real_point3d const *from, real_point3d c
 	unsigned long long begin;
 	short count;
 	boolean timing = rt.route_timing;
-	long microseconds;
+	int32_t microseconds;
 
 	if (!timing)
 		return nav_path_search(n, from, to, width, out, room);
 	begin = halo_fine_tick_now();
 	count = nav_path_search(n, from, to, width, out, room);
-	microseconds = (long)(halo_fine_tick_now() - begin);
+	microseconds = (int32_t)(halo_fine_tick_now() - begin);
 	rt.route_searches++;
 	rt.route_microseconds += microseconds;
 	rt.route_worst = MAX(rt.route_worst, microseconds);
@@ -15675,12 +15675,12 @@ movement, else that order's style's; the sectors' own links always; the jump
 heights below its character's jump height; its movement hints. (A command
 script's style is not read: this engine's command
 scripts carry none.) FALSE: no Halo 2 character - every hop allowed */
-static boolean actor_path_settings(long actor_index, struct rt_path_settings *settings)
+static boolean actor_path_settings(int32_t actor_index, struct rt_path_settings *settings)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	char const *name;
 	short c, e, squad, order;
-	long special = NONE;
+	int32_t special = NONE;
 
 	settings->hint_types = 0xFF, settings->jump_heights = 0xFF, settings->jump_any = TRUE, settings->movement_hints = 0xFFFFFFFF;
 	settings->radius = 0.25f;
@@ -15692,7 +15692,7 @@ static boolean actor_path_settings(long actor_index, struct rt_path_settings *se
 		;
 	if (c >= rt.path_character_count)
 		return FALSE;
-	settings->hint_types = (unsigned long)rt.path_characters[c].special;
+	settings->hint_types = (uint32_t)rt.path_characters[c].special;
 	e = actor->meta.encounter_index != NONE ? (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) : NONE;
 	squad = e >= 0 && e < 128 && actor->meta.squad_index >= 0 && actor->meta.squad_index < MAXIMUM_SQUADS_PER_ENCOUNTER_H2 ?
 		rt.squad_of[e][actor->meta.squad_index] : NONE;
@@ -15703,7 +15703,7 @@ static boolean actor_path_settings(long actor_index, struct rt_path_settings *se
 		if (special == NONE && rt.orders[order].style >= 0 && rt.orders[order].style < (short)NUMBEROF(rt.styles) && rt.styles[rt.orders[order].style].valid)
 			special = rt.styles[rt.orders[order].style].special;
 		if (special != NONE)
-			settings->hint_types &= (unsigned long)special << 1;
+			settings->hint_types &= (uint32_t)special << 1;
 	}
 	settings->hint_types |= 1;
 	settings->jump_heights = 0;
@@ -15730,10 +15730,10 @@ dropped Tartarus into 08b's gap, 5.7 wu from the bridge's end to the floor
 1.7 below; the arc there is 3.4 wu/s along and 2.5 up (the tag test's
 Tartarus rose 0.65 over the bridge and landed two seconds later).
 HALO_H2_JUMP_LAUNCH_OLD=1: the plain hop, as before */
-static void route_jump_launch(long actor_index, real_point3d const *from, real_point3d const *to)
+static void route_jump_launch(int32_t actor_index, real_point3d const *from, real_point3d const *to)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 	real dx = to->x - from->x, dy = to->y - from->y, h = to->z - from->z;
 	real d = (real)sqrt(dx * dx + dy * dy), g = global_gravity;
 	real least, speed, angle, horizontal, vertical;
@@ -15773,15 +15773,15 @@ static void route_jump_launch(long actor_index, real_point3d const *from, real_p
 /* (actor_moving.c's actor_aim_jump) whether an actor's targeted jump is a
 route's launch (route_jump_launch: this tick or the last two) - its speed
 not clamped to the biped's jump speed, as Halo 2's launch is not */
-boolean h2_ai_route_launch(long actor_index)
+boolean h2_ai_route_launch(int32_t actor_index)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index);
 
 	return actor_index != NONE && absolute >= 0 && absolute < RT_MAXIMUM_ACTORS && rt.route_launch[absolute] &&
 		game_time_get() + 1 - rt.route_launch[absolute] <= 2;
 }
 
-static void foot_route_search(long actor_index, struct rt_nav *n, struct rt_route *r, real_point3d const *from)
+static void foot_route_search(int32_t actor_index, struct rt_nav *n, struct rt_route *r, real_point3d const *from)
 {
 #if defined(HALO_VITA) || defined(HALO_GXM_NULL)
 	boolean tight = TRUE;
@@ -15825,7 +15825,7 @@ static void foot_route_search(long actor_index, struct rt_nav *n, struct rt_rout
 		for (q = 0; q < r->count && at < (int)sizeof(line) - 48; q++)
 			at += snprintf(line + at, sizeof(line) - (size_t)at, " %.1f,%.1f,%.1f%s", r->points[q].x, r->points[q].y, r->points[q].z,
 				q < 64 && r->kinds[q] ? (r->kinds[q] == RT_HOP_HOIST ? "H" : "J") : "");
-		platform_log("h2 ai: route tick %ld actor %x types %lx jumps %lx hints %lx from %.1f %.1f %.1f to %.1f %.1f %.1f:%s", (long)game_time_get(),
+		platform_log("h2 ai: route tick %d actor %x types %x jumps %x hints %x from %.1f %.1f %.1f to %.1f %.1f %.1f:%s", (int32_t)game_time_get(),
 			(unsigned)actor_index, n->settings.hint_types, n->settings.jump_heights, n->settings.movement_hints, from->x, from->y, from->z,
 			r->target.x, r->target.y, r->target.z, r->count ? line : " none");
 	}
@@ -15835,16 +15835,16 @@ static void foot_route_search(long actor_index, struct rt_nav *n, struct rt_rout
 the carrier at a seat whose label holds the name (Halo 2 loads a Ghost into
 a Shadow's creep_sc01 or a Phantom's phantom_sc): how many */
 H2_ALIGN short h2_ai_vehicle_load_cargo(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name,
-	long object_list)
+	int32_t object_list)
 {
-	long reference, object;
+	int32_t reference, object;
 	short count = 0;
 	struct unit_definition *carrier;
 
 	if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-		platform_log("h2 ai: vehicle_load_magic %lx %s list %lx", vehicle_index, seat_name ? seat_name : "", object_list);
+		platform_log("h2 ai: vehicle_load_magic %x %s list %x", vehicle_index, seat_name ? seat_name : "", object_list);
 	if (!rt.loaded || vehicle_index == NONE || !object_try_and_get(vehicle_index) || object_list == NONE ||
 		object_get(vehicle_index)->object.type != _object_type_vehicle)
 	{
@@ -15930,7 +15930,7 @@ engine's unit_destroy spawns */
 static void flood_ready(void)
 {
 	struct tag_iterator iterator;
-	long tag, carrier_variant = NONE, infection_variant = NONE;
+	int32_t tag, carrier_variant = NONE, infection_variant = NONE;
 	short q;
 
 	rt.flood_ready = TRUE;
@@ -15957,7 +15957,7 @@ static void flood_ready(void)
 	while ((tag = tag_iterator_next(&iterator)) != NONE && rt.flood_combat_count < 4)
 	{
 		char const *name = tag_get_name(tag);
-		long biped;
+		int32_t biped;
 		short q;
 
 		if (!name || (strncmp(name, "h2\\ai\\floodcombat_elite ", 24) && strncmp(name, "h2\\ai\\flood_combat_human ", 25)))
@@ -16024,9 +16024,9 @@ H2_ALIGN static void flood_feign_read(struct h2_cache *cache)
 
 	for (b = 0; b < 2; b++)
 	{
-		long tag = h2_cache_tag_find(cache, 'bipd', bipeds[b]);
+		int32_t tag = h2_cache_tag_find(cache, 'bipd', bipeds[b]);
 		struct h2_cache_tag t;
-		unsigned long reference = rt.unit_spawn_count_offset - 8;
+		uint32_t reference = rt.unit_spawn_count_offset - 8;
 		unsigned char const *p;
 
 		rt.feign[b].chance = 0.0f;
@@ -16051,10 +16051,10 @@ H2_ALIGN static void flood_feign_read(struct h2_cache *cache)
 
 H2_ALIGN static void flood_read(struct h2_cache *cache)
 {
-	long carrier = h2_cache_tag_find(cache, 'bipd', "objects\\characters\\floodcarrier\\floodcarrier");
-	long infection = h2_cache_tag_find(cache, 'char', "objects\\characters\\flood_infection\\ai\\flood_infection");
+	int32_t carrier = h2_cache_tag_find(cache, 'bipd', "objects\\characters\\floodcarrier\\floodcarrier");
+	int32_t infection = h2_cache_tag_find(cache, 'char', "objects\\characters\\flood_infection\\ai\\flood_infection");
 	struct h2_cache_tag t;
-	unsigned long offset;
+	uint32_t offset;
 
 	rt.carrier_spawn_count = 0;
 	rt.carrier_spawn_velocity = 0.0f;
@@ -16097,7 +16097,7 @@ static void flood_update(void)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long infection[16];
+	int32_t infection[16];
 	short infection_count = 0, k;
 
 	if (rt.flood_infection_biped == NONE || !rt.flood_combat_count)
@@ -16148,7 +16148,7 @@ static void flood_update(void)
 	object_iterator_new(&iterator, FLAG(_object_type_biped), 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
-		long body = iterator.index;
+		int32_t body = iterator.index;
 		short q;
 		real_point3d at;
 
@@ -16169,7 +16169,7 @@ static void flood_update(void)
 			boolean up = (object_get_marker_by_name(body, "infection front", &marker, 1) >= 1 && marker.matrix.forward.k > 0.0f) ||
 				(object_get_marker_by_name(body, "infection back", &marker, 1) >= 1 && marker.matrix.forward.k > 0.0f);
 			real best = 1.0e9f;
-			long form = NONE;
+			int32_t form = NONE;
 			short f, b;
 
 			for (f = 0; up && f < infection_count; f++)
@@ -16178,7 +16178,7 @@ static void flood_update(void)
 				real_vector3d line;
 				struct collision_result collision;
 				struct unit_datum *u = infection[f] != NONE ? unit_get(infection[f]) : NULL;
-				long actor_index = u ? (u->unit.swarm_actor_index != NONE ? u->unit.swarm_actor_index : u->unit.actor_index) : NONE;
+				int32_t actor_index = u ? (u->unit.swarm_actor_index != NONE ? u->unit.swarm_actor_index : u->unit.actor_index) : NONE;
 				real vision = actor_index != NONE ? actor_definition_get(actor_get(actor_index)->meta.definition_index)->perception.maximum_vision_distance : 0.0f;
 				real d;
 
@@ -16231,13 +16231,13 @@ static void flood_update(void)
 			object_get_origin(infection[k], &p);
 			if (distance_squared(&p, &at) < 1.5f * 1.5f)
 			{
-				long before = actor_data->actual_count;
+				int32_t before = actor_data->actual_count;
 
 				/* (spawned from the body as of the infection form's encounter
 				and squad - the spawn reads a swarm unit's actor_index, NONE:
 				actors.c) */
 				struct unit_datum *infecting = unit_get(infection[k]);
-				long swarm = infecting->unit.swarm_actor_index != NONE ? infecting->unit.swarm_actor_index : infecting->unit.actor_index;
+				int32_t swarm = infecting->unit.swarm_actor_index != NONE ? infecting->unit.swarm_actor_index : infecting->unit.actor_index;
 				struct unit_datum *dead = unit_get(body);
 
 				if (swarm == NONE || dead->unit.actor_index != NONE || dead->unit.swarm_actor_index != NONE)
@@ -16251,7 +16251,7 @@ static void flood_update(void)
 					infection form gone) */
 					struct object_iterator newest;
 					struct object_datum *n;
-					long made = NONE;
+					int32_t made = NONE;
 
 					object_iterator_new(&newest, FLAG(_object_type_biped), 0);
 					while ((n = object_iterator_next(&newest)) != NULL)
@@ -16269,7 +16269,7 @@ static void flood_update(void)
 					infection[k] = NONE;
 					rt.reanimated++;
 					if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
-						platform_log("h2 ai: an infection form reanimates a dead %s (%ld actors before)", tag_get_name(rt.flood_combat[q].biped),
+						platform_log("h2 ai: an infection form reanimates a dead %s (%d actors before)", tag_get_name(rt.flood_combat[q].biped),
 							before);
 				}
 				break;
@@ -16285,7 +16285,7 @@ static void flood_update(void)
 
 /* (a campaign dropship: Halo 2's Phantom and Pelican, h2_vehicles.c's
 "h2\vehicles\phantom" and "...\pelican") */
-static boolean vehicle_scripted_flier(long vehicle_index)
+static boolean vehicle_scripted_flier(int32_t vehicle_index)
 {
 	struct object_datum *object = object_try_and_get(vehicle_index);
 	char const *name, *last;
@@ -16298,11 +16298,11 @@ static boolean vehicle_scripted_flier(long vehicle_index)
 }
 
 /* the dropship an actor pilots (NONE: none) */
-static long actor_flown_vehicle(long actor_index)
+static int32_t actor_flown_vehicle(int32_t actor_index)
 {
 	struct actor_datum *actor;
 	struct object_datum *unit;
-	long vehicle;
+	int32_t vehicle;
 
 	if (!actor_alive(actor_index))
 		return NONE;
@@ -16318,7 +16318,7 @@ static long actor_flown_vehicle(long actor_index)
 /* a vehicle tag's real at an offset of this engine's vehicle (h2_vehicles.c
 writes Halo 2's driving there: its maximum forward speed 0x2F8, a tick's;
 its acceleration and deceleration 0x300 / 0x304, a tick's a tick) */
-static real vehicle_definition_real(long vehicle_index, unsigned long offset, real fallback)
+static real vehicle_definition_real(int32_t vehicle_index, uint32_t offset, real fallback)
 {
 	unsigned char const *definition = tag_get('vehi', object_get(vehicle_index)->definition_index);
 	real r;
@@ -16346,7 +16346,7 @@ static void flyers_update(void)
 	for (i = 0; i < rt.dropped_count;)
 	{
 		struct biped_datum *biped = (struct biped_datum *)object_try_and_get(rt.dropped[i].unit);
-		long elapsed = game_time_get() - rt.dropped[i].time;
+		int32_t elapsed = game_time_get() - rt.dropped[i].time;
 
 		if (biped && biped->object.type == _object_type_biped && elapsed < 300 &&
 			(elapsed < 30 || biped->biped.airborne_ticks > 0))
@@ -16367,7 +16367,7 @@ static void flyers_update(void)
 	for (i = 0; i < RT_MAXIMUM_COMMAND_SCRIPTS; i++)
 	{
 		struct rt_command_script *c = &rt.command_scripts[i];
-		long vehicle = c->actor_index != NONE ? actor_flown_vehicle(c->actor_index) : NONE;
+		int32_t vehicle = c->actor_index != NONE ? actor_flown_vehicle(c->actor_index) : NONE;
 		short free_slot = NONE;
 
 		if (vehicle == NONE)
@@ -16394,7 +16394,7 @@ static void flyers_update(void)
 		struct rt_flyer *f = &rt.flyers[k];
 		struct object_datum *object;
 		struct rt_command_script *c = NULL;
-		long driver;
+		int32_t driver;
 		real_point3d origin, target, next;
 		real_vector3d forward, up = { 0.0f, 0.0f, 1.0f }, step, desired;
 		real distance, top, acceleration, deceleration, wanted;
@@ -16599,9 +16599,9 @@ static void flyers_update(void)
 		down to the ground unhurt, as Halo 2's out of a Phantom's lift: falling
 		damage off until they land, their fall slowed) */
 		{
-			long now[16];
+			int32_t now[16];
 			short now_count = 0, q;
-			long child = object->object.first_child_object_index;
+			int32_t child = object->object.first_child_object_index;
 
 			while (child != NONE && now_count < 16)
 			{
@@ -16670,7 +16670,7 @@ static void flyers_update(void)
 		}
 		object_set_position(f->vehicle, &next, &forward, &up);
 		if (HALO_ENV_ONCE("HALO_H2_FLIER_LOG"))
-			platform_log("h2 flier: tick %ld %s at %.2f %.2f %.2f speed %.3f forward %.3f %.3f %.3f up %.3f %.3f %.3f", (long)game_time_get(),
+			platform_log("h2 flier: tick %d %s at %.2f %.2f %.2f speed %.3f forward %.3f %.3f %.3f up %.3f %.3f %.3f", (int32_t)game_time_get(),
 				tag_get_name(object->definition_index), next.x, next.y, next.z, f->speed, forward.i, forward.j, forward.k, up.i, up.j, up.k);
 		if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG") && game_time_get() % 60 == 0)
 		{
@@ -16686,7 +16686,7 @@ static void flyers_update(void)
 			{
 				struct object_iterator it;
 				struct object_datum *o;
-				long bolts = 0, other = 0;
+				int32_t bolts = 0, other = 0;
 
 				object_iterator_new(&it, FLAG(_object_type_projectile), 0);
 				while ((o = object_iterator_next(&it)) != NULL)
@@ -16696,7 +16696,7 @@ static void flyers_update(void)
 					else
 						other++;
 				}
-				platform_log("h2 ai:   fliers' trigger ticks so far %ld; projectiles now: %ld of a dropship's, %ld others", rt.flier_shots,
+				platform_log("h2 ai:   fliers' trigger ticks so far %d; projectiles now: %d of a dropship's, %d others", rt.flier_shots,
 					bolts, other);
 			}
 		}
@@ -16756,7 +16756,7 @@ H2_ALIGN void h2_ai_game_state_reverted(
 	rt.cargo_count = 0;
 	rt.watched_count = 0;
 	rt.last_report_time = 0;
-	platform_log("h2 ai: the game reverted to tick %ld: the AI's own state let go", game_time_get());
+	platform_log("h2 ai: the game reverted to tick %d: the AI's own state let go", game_time_get());
 	rt.last_update_time = game_time_get();
 }
 
@@ -16775,7 +16775,7 @@ static void squad_members_update(void)
 	data_iterator_new(&iterator, actor_data);
 	while (data_iterator_next(&iterator))
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		short squad = actor_h2_squad(iterator.datum_index);
 
 		/* (the BSP loaded when the actor was made -
@@ -16809,7 +16809,7 @@ H2_ALIGN static void h2_ai_berserk_update(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		boolean charging = actor->state.action == _actor_action_charge;
 
 		if (absolute >= RT_MAXIMUM_ACTORS)
@@ -16820,8 +16820,8 @@ H2_ALIGN static void h2_ai_berserk_update(void)
 			actor_berserk(iterator.datum_index, TRUE);
 			rt.charge_berserks++;
 			if (HALO_ENV_ONCE("HALO_H2_AI_INDEX_LOG"))
-				platform_log("h2 ai: berserk: actor %lx charges, its character berserks whenever it charges",
-					(unsigned long)iterator.datum_index);
+				platform_log("h2 ai: berserk: actor %x charges, its character berserks whenever it charges",
+					(uint32_t)iterator.datum_index);
 		}
 		rt.actor_charging[absolute] = charging;
 	}
@@ -16833,10 +16833,10 @@ loaded one, its cluster, its last pathfinding surface */
 static void activation_watch(void)
 {
 	static boolean said[RT_MAXIMUM_ACTORS];
-	static long said_level = -1;
+	static int32_t said_level = -1;
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long said_count = 0;
+	int32_t said_count = 0;
 
 	if (!HALO_ENV_ONCE("HALO_H2_ACTIVATION_LOG"))
 		return;
@@ -16846,7 +16846,7 @@ static void activation_watch(void)
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct object_datum *unit;
 		short encounter_bsp = NONE;
 
@@ -16860,8 +16860,8 @@ static void activation_watch(void)
 		if (actor->meta.encounter_index != NONE)
 			encounter_bsp = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters,
 				DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index), struct encounter_definition)->runtime_structure_bsp_reference_index;
-		platform_log("h2 ai activation: actor %lx (%s, encounter %s, its BSP %d, loaded %d) falling %.2f/tick at %.2f %.2f %.2f: cluster %d, "
-			"pathfinding surface %ld, dormant %d, active %d, mode %d", (unsigned long)iterator.datum_index, tag_get_name(unit->definition_index),
+		platform_log("h2 ai activation: actor %x (%s, encounter %s, its BSP %d, loaded %d) falling %.2f/tick at %.2f %.2f %.2f: cluster %d, "
+			"pathfinding surface %d, dormant %d, active %d, mode %d", (uint32_t)iterator.datum_index, tag_get_name(unit->definition_index),
 			actor->meta.encounter_index != NONE ? TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters,
 				DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index), struct encounter_definition)->name : "none",
 			(int)encounter_bsp, (int)global_structure_bsp_index, unit->object.translational_velocity.k, unit->object.position.x,
@@ -16901,7 +16901,7 @@ H2_ALIGN void h2_ai_update(
 
 		while (*at)
 		{
-			long tick = atol(at);
+			int32_t tick = atol(at);
 			char const *colon = strchr(at, ':'), *end = strchr(at, ';');
 
 			if (!end)
@@ -16951,12 +16951,12 @@ H2_ALIGN void h2_ai_update(
 	if (HALO_ENV_ONCE("HALO_H2_AI_TEST_GOTO") && atol(HALO_ENV_ONCE("HALO_H2_AI_TEST_GOTO")) == game_time_get())
 	{
 		char const *name = strchr(HALO_ENV_ONCE("HALO_H2_AI_TEST_GOTO"), ':');
-		long players[4];
+		int32_t players[4];
 		short q;
 
 		for (q = 0; name && q < rt.squad_count; q++)
 		{
-			long actors[RT_MAXIMUM_ACTORS];
+			int32_t actors[RT_MAXIMUM_ACTORS];
 			short n;
 
 			if (strcmp(rt.squads[q].name, name + 1) || player_units(players, 4) < 1)
@@ -17017,13 +17017,13 @@ H2_ALIGN void h2_ai_update(
 		for (name = strtok_r(names, ",", &rest); name; name = strtok_r(NULL, ",", &rest))
 		{
 			short name_index = scenario_object_name_index_from_string(global_scenario_get(), name);
-			long object_index = name_index != NONE ? object_index_from_name_index(name_index) : NONE;
+			int32_t object_index = name_index != NONE ? object_index_from_name_index(name_index) : NONE;
 			struct object_datum *object = object_index != NONE ? object_try_and_get(object_index) : NULL;
 
 			struct scenario_object_name *entry = name_index != NONE ? TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->object_names,
 				name_index, struct scenario_object_name) : NULL;
 
-			platform_log("h2 ai: watch %s: name %d (type %d placement %d) object %lx%s position %.3f", name, name_index,
+			platform_log("h2 ai: watch %s: name %d (type %d placement %d) object %x%s position %.3f", name, name_index,
 				entry ? entry->runtime_object_type : -2, entry ? entry->runtime_scenario_datum_index : -2, object_index,
 				object ? "" : " (none)", object && TEST_FLAG(_object_mask_device, object->object.type) ? device_get_position(object_index) : -1.0f);
 			if (object)
@@ -17031,12 +17031,12 @@ H2_ALIGN void h2_ai_update(
 				real_point3d at;
 
 				object_get_origin(object_index, &at);
-				platform_log("h2 ai:   tick %ld at %.2f %.2f %.2f, %s, cluster %d, parent %lx", game_time_get(), at.x, at.y, at.z,
+				platform_log("h2 ai:   tick %d at %.2f %.2f %.2f, %s, cluster %d, parent %x", game_time_get(), at.x, at.y, at.z,
 					h2_scripts_object_hidden(object_index) ? "hidden" : "shown", object->object.location.cluster_index, object->object.parent_object_index);
 			}
 			if (!object && entry && entry->runtime_object_type == 7)
 			{
-				long element_size;
+				int32_t element_size;
 				struct tag_block *datums = scenario_get_object_type_scenario_datums(global_scenario_get(), 7, &element_size);
 				struct scenario_object_datum const *placement = (struct scenario_object_datum const *)((char const *)
 					H2_XP(datums->address) + element_size * entry->runtime_scenario_datum_index);
@@ -17045,7 +17045,7 @@ H2_ALIGN void h2_ai_update(
 				struct location location;
 
 				scenario_location_from_point(&location, &placement->position);
-				platform_log("h2 ai:   placement palette %d (tag %lx %s) at %.1f %.1f %.1f cluster %d flags %x", placement->palette_entry_index,
+				platform_log("h2 ai:   placement palette %d (tag %x %s) at %.1f %.1f %.1f cluster %d flags %x", placement->palette_entry_index,
 					reference->index, reference->index != NONE ? tag_get_name(reference->index) : "", placement->position.x,
 					placement->position.y, placement->position.z, location.cluster_index, placement->placement_flags);
 			}
@@ -17061,7 +17061,7 @@ H2_ALIGN void h2_ai_update(
 		void director_load_camera(void);
 		struct data_iterator iterator;
 		struct actor_datum *actor, *best = NULL;
-		long best_index = NONE;
+		int32_t best_index = NONE;
 
 		/* (HALO_H2_AI_TEST_CAMERA_SQUAD=name: that squad's first living
 		actor, fighting or not) */
@@ -17071,7 +17071,7 @@ H2_ALIGN void h2_ai_update(
 
 			for (q = 0; q < rt.squad_count && !best; q++)
 			{
-				long actors[RT_MAXIMUM_ACTORS];
+				int32_t actors[RT_MAXIMUM_ACTORS];
 				short n, k;
 
 				if (strcmp(rt.squads[q].name, HALO_ENV_ONCE("HALO_H2_AI_TEST_CAMERA_SQUAD")))
@@ -17101,7 +17101,7 @@ H2_ALIGN void h2_ai_update(
 
 			/* (one in a vehicle: from further off and higher, the vehicle seen
 			whole) */
-			long parent = object_get(best->meta.unit_index)->object.parent_object_index;
+			int32_t parent = object_get(best->meta.unit_index)->object.parent_object_index;
 			real far = parent != NONE ? MAX(2.5f, object_get(parent)->object.bounding_sphere_radius * 0.6f) : 1.0f;
 
 			/* (HALO_H2_AI_TEST_CAMERA_FAR=scale: nearer or further) */
@@ -17194,8 +17194,8 @@ H2_ALIGN void h2_ai_update(
 						sinf(pitch), -cosf(yaw) * sinf(pitch), -sinf(yaw) * sinf(pitch), cosf(pitch), 70.0f * 3.14159265f / 180.0f);
 					fclose(file);
 					director_load_camera();
-					snprintf(halo_screenshot_name, sizeof(halo_screenshot_name), "shot_ai_%ld", game_time_get());
-					platform_log("h2 ai: test camera on actor %lx at %.1f %.1f %.1f", best_index, at.x, at.y, at.z);
+					snprintf(halo_screenshot_name, sizeof(halo_screenshot_name), "shot_ai_%d", game_time_get());
+					platform_log("h2 ai: test camera on actor %x at %.1f %.1f %.1f", best_index, at.x, at.y, at.z);
 				}
 			}
 		}
@@ -17214,7 +17214,7 @@ H2_ALIGN void h2_ai_update(
 
 			for (i = 0; i < rt.squad_count; i++)
 			{
-				long reference = squad_reference(i);
+				int32_t reference = squad_reference(i);
 				struct ai_script_actor_reference_iterator iterator;
 				struct actor_datum *actor;
 
@@ -17253,26 +17253,26 @@ H2_ALIGN void h2_ai_update(
 							if (nearest < 0.0f || distance3d(&here, &there) < nearest)
 								nearest = distance3d(&here, &there);
 						}
-						platform_log("h2 ai vitals: %ld %s actor %lx body %.1f/%.0f shield %.1f/%.0f nearest enemy %.1f at %.2f %.2f %.2f", game_time_get(),
-							rt.squads[i].name, (unsigned long)iterator.actor_index, unit->object.body_vitality * unit->object.maximum_body_vitality,
+						platform_log("h2 ai vitals: %d %s actor %x body %.1f/%.0f shield %.1f/%.0f nearest enemy %.1f at %.2f %.2f %.2f", game_time_get(),
+							rt.squads[i].name, (uint32_t)iterator.actor_index, unit->object.body_vitality * unit->object.maximum_body_vitality,
 							unit->object.maximum_body_vitality, unit->object.shield_vitality * unit->object.maximum_shield_vitality,
 							unit->object.maximum_shield_vitality, nearest, here.x, here.y, here.z);
 					}
 				}
 			}
-			platform_log("h2 ai counts: %ld %s living %d fighting %d status %d", game_time_get(), prefix, (int)living, (int)fighting, (int)status);
+			platform_log("h2 ai counts: %d %s living %d fighting %d status %d", game_time_get(), prefix, (int)living, (int)fighting, (int)status);
 		}
 	}
 	/* (the log: each squad's deaths as they happen, and now and then the
 	actors living and fighting) */
 	if (game_time_get() % 30 == 0)
 	{
-		long living_total = 0, fighting = 0;
+		int32_t living_total = 0, fighting = 0;
 
 		for (i = 0; i < rt.squad_count; i++)
 		{
 			struct rt_squad *s = &rt.squads[i];
-			long reference = squad_reference(i);
+			int32_t reference = squad_reference(i);
 			short living;
 
 			if (!s->placed || reference == NONE)
@@ -17297,10 +17297,10 @@ H2_ALIGN void h2_ai_update(
 		if (game_time_get() - rt.last_report_time >= 30 * 10 && (living_total || rt.deaths))
 		{
 			rt.last_report_time = game_time_get();
-			platform_log("h2 ai: %ld carriers burst", rt.carriers_burst);
-		platform_log("h2 ai: %ld actors living, %ld fighting, %ld died so far (%ld killed by players, %ld by the AI; players killed %ld); "
-				"%ld command scripts run (%ld placement scripts; cs_go_to %ld there, %ld given up), %ld initial orders, %ld orders given (ai_set_orders), %ld ended; vehicles %ld (%ld riders); "
-				"lines %ld spoken, %ld not heard", living_total, fighting, rt.deaths,
+			platform_log("h2 ai: %d carriers burst", rt.carriers_burst);
+		platform_log("h2 ai: %d actors living, %d fighting, %d died so far (%d killed by players, %d by the AI; players killed %d); "
+				"%d command scripts run (%d placement scripts; cs_go_to %d there, %d given up), %d initial orders, %d orders given (ai_set_orders), %d ended; vehicles %d (%d riders); "
+				"lines %d spoken, %d not heard", living_total, fighting, rt.deaths,
 				rt.kills_by_player, rt.kills_by_ai, rt.player_deaths, rt.command_scripts_run, rt.placement_scripts, rt.go_to_arrived, rt.go_to_timed_out,
 				rt.initial_orders, rt.orders_set, rt.orders_ended, rt.vehicles_made, rt.vehicles_boarded, rt_dialogue.played, rt_dialogue.not_played);
 			if (HALO_ENV_ONCE("HALO_H2_AI_DEBUG"))
@@ -17317,7 +17317,7 @@ H2_ALIGN void h2_ai_update(
 
 					if (actor->meta.unit_index != NONE && object_try_and_get(actor->meta.unit_index))
 						object_get_origin(actor->meta.unit_index, &origin);
-					platform_log("h2 ai:   actor cluster %d pathfinding surface %ld destination type %d at destination %d moving %d; "
+					platform_log("h2 ai:   actor cluster %d pathfinding surface %d destination type %d at destination %d moving %d; "
 						"guard location %d (new %d, wait %d), firing position %d",
 						actor->meta.unit_index != NONE && object_try_and_get(actor->meta.unit_index) ?
 						object_get(actor->meta.unit_index)->object.location.cluster_index : -2, actor->input.pathfinding_surface_index,
@@ -17340,21 +17340,21 @@ H2_ALIGN void h2_ai_update(
 						hit_any = collision_test_vector(FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_structure_bit) |
 							FLAG(_collision_test_objects_bit) | _collision_test_objects_sight_blocking_flags,
 							&from, &down, actor->meta.unit_index, &any);
-						platform_log("h2 ai:     ground: structure %s %.2f m (surface %ld), anything %.2f m (type %d %s)",
+						platform_log("h2 ai:     ground: structure %s %.2f m (surface %d), anything %.2f m (type %d %s)",
 							hit_structure ? "at" : "none within", hit_structure ? structure.t * 20.0f : 20.0f,
 							hit_structure ? structure.surface_index : NONE, hit_any ? any.t * 20.0f : 20.0f, hit_any ? any.type : -1,
 							hit_any && any.type == _collision_result_object && object_try_and_get(any.object_index) ?
 								tag_get_name(object_get(any.object_index)->definition_index) : "");
 					}
-					platform_log("h2 ai:   actor %lx type %d team %d action %d active %d dormant %d frozen %d encounter %lx (active %d) "
-						"at %.1f %.1f %.1f target %d props %lx enemies %d vis %d", iterator.datum_index, actor->meta.type, actor->meta.team_index, actor->state.action,
+					platform_log("h2 ai:   actor %x type %d team %d action %d active %d dormant %d frozen %d encounter %x (active %d) "
+						"at %.1f %.1f %.1f target %d props %x enemies %d vis %d", iterator.datum_index, actor->meta.type, actor->meta.team_index, actor->state.action,
 						actor->meta.active, actor->meta.dormant, actor->meta.frozen, actor->meta.encounter_index, encounter ? encounter->active : -1,
 						origin.x, origin.y, origin.z, actor->target.target_type, actor->meta.first_prop_index, (int)actor->situation.known_enemies, (int)actor->situation.visible_reachable_enemies);
 					if (actor->meta.unit_index != NONE && object_try_and_get(actor->meta.unit_index))
 					{
 						struct unit_datum *u = unit_get(actor->meta.unit_index);
 						short w = u->unit.current_weapon_index;
-						long weapon = w >= 0 && w < MAXIMUM_WEAPONS_PER_UNIT ? u->unit.weapon_object_indices[w] : NONE;
+						int32_t weapon = w >= 0 && w < MAXIMUM_WEAPONS_PER_UNIT ? u->unit.weapon_object_indices[w] : NONE;
 
 						{
 							struct prop_datum *prop = actor->control.current_fire_target_type != 0 &&
@@ -17365,7 +17365,7 @@ H2_ALIGN void h2_ai_update(
 							describe_object(prop ? prop->unit_index : NONE, text, sizeof(text));
 							platform_log("h2 ai:     shooting at %s", text);
 						}
-						platform_log("h2 ai:     fire state %d range %.1f target type %d visible %d, controls %lx, trigger %.2f, weapon %s, body %.2f shield %.2f",
+						platform_log("h2 ai:     fire state %d range %.1f target type %d visible %d, controls %x, trigger %.2f, weapon %s, body %.2f shield %.2f",
 							actor->control.fire_state, actor->control.weapon_maximum_range, actor->control.current_fire_target_type,
 							actor->control.current_fire_target_visible, actor->output.control_flags, actor->output.analog_primary_trigger,
 							weapon != NONE && object_try_and_get(weapon) ? tag_get_name(object_get(weapon)->definition_index) : "none",
@@ -17374,7 +17374,7 @@ H2_ALIGN void h2_ai_update(
 						{
 							struct unit_datum *v = unit_get(actor->input.vehicle_index);
 
-							platform_log("h2 ai:     in %s: driver type %d, gunner %d (the vehicle's driver %lx gunner %lx, this %lx), its weapon %s",
+							platform_log("h2 ai:     in %s: driver type %d, gunner %d (the vehicle's driver %x gunner %x, this %x), its weapon %s",
 								tag_get_name(v->definition_index), actor->input.vehicle_driver_type, actor->input.vehicle_gunner,
 								v->unit.driver_object_index, v->unit.gunner_object_index, actor->meta.unit_index,
 								unit_inventory_get_weapon(actor->input.vehicle_index, (word)v->unit.current_weapon_index) != NONE ?
@@ -17383,7 +17383,7 @@ H2_ALIGN void h2_ai_update(
 						}
 					}
 					{
-						long players[4];
+						int32_t players[4];
 						short player_count = player_units(players, 4);
 
 						if (player_count)
@@ -17393,7 +17393,7 @@ H2_ALIGN void h2_ai_update(
 
 							object_get_origin(players[0], &p);
 							scenario_location_from_point(&here, &p);
-							platform_log("h2 ai:     player body %.2f shield %.2f cluster %d (at its origin %d, bsp %d, parent %lx, flags %lx)",
+							platform_log("h2 ai:     player body %.2f shield %.2f cluster %d (at its origin %d, bsp %d, parent %x, flags %x)",
 								object_get(players[0])->object.body_vitality, object_get(players[0])->object.shield_vitality,
 								object_get(players[0])->object.location.cluster_index, here.cluster_index, global_structure_bsp_index,
 								object_get(players[0])->object.parent_object_index, object_get(players[0])->object.flags);
@@ -17414,7 +17414,7 @@ H2_ALIGN void h2_ai_update(
 								FLAG(_collision_test_back_facing_surfaces_bit) | FLAG(_collision_test_structure_bit) |
 								FLAG(_collision_test_objects_bit) | _collision_test_objects_sight_blocking_flags |
 								FLAG(_collision_test_ignore_two_sided_surfaces_bit), &from, &vector, actor->meta.unit_index, &collision);
-							platform_log("h2 ai:     player at %.1f %.1f %.1f: line of sight %s (t %.2f, type %d, object %lx %s, surface %ld, at %.1f %.1f %.1f)",
+							platform_log("h2 ai:     player at %.1f %.1f %.1f: line of sight %s (t %.2f, type %d, object %x %s, surface %d, at %.1f %.1f %.1f)",
 								to.x, to.y, to.z, hit ? "blocked" : "clear", hit ? collision.t : 1.0f, hit ? collision.type : -1,
 								hit ? collision.object_index : NONE,
 								hit && collision.type == _collision_result_object && object_try_and_get(collision.object_index) ?
@@ -17427,7 +17427,7 @@ H2_ALIGN void h2_ai_update(
 							{
 								struct machine_datum *machine = (struct machine_datum *)object_get(collision.object_index);
 
-								platform_log("h2 ai:     in the way: machine %lx flags %lx device flags %lx power %.2f position %.2f",
+								platform_log("h2 ai:     in the way: machine %x flags %x device flags %x power %.2f position %.2f",
 									collision.object_index, machine->machine.flags, machine->device.flags, machine->device.power,
 									machine->device.position);
 							}
@@ -17441,7 +17441,7 @@ H2_ALIGN void h2_ai_update(
 						prop_iterator_new(&props, iterator.datum_index);
 						while ((prop = prop_iterator_next(&props)) != NULL && shown++ < 6)
 						{
-							platform_log("h2 ai:     prop unit %lx team %d state %d enemy %d vis %d los %d awareness %.2f perception %d",
+							platform_log("h2 ai:     prop unit %x team %d state %d enemy %d vis %d los %d awareness %.2f perception %d",
 								prop->unit_index, prop->team_index, prop->state, prop->enemy, prop->visibility, prop->line_of_sight,
 								prop->awareness, prop->perception);
 						}
@@ -17549,7 +17549,7 @@ H2_ALIGN void h2_ai_update(
 			hs_runtime_thread_due(c->thread_index))
 		{
 			if (rt.cs_unrun_ticks++ < 8)
-				platform_log("h2 ai: command script %d of actor %lx due but not run by its actor's update (mode %d)", c->script,
+				platform_log("h2 ai: command script %d of actor %x due but not run by its actor's update (mode %d)", c->script,
 					c->actor_index, (int)actor_get(c->actor_index)->state.mode);
 		}
 		if (command_script_aborts(c))
@@ -17640,9 +17640,9 @@ boolean h2_ai_range_variant_exists(char const *character, char const *weapon)
 }
 
 /* (test range, h2_range.c "watch") the player made known to one actor, as ai_magically_see_object does */
-void h2_ai_range_see(long actor_index, long unit_index)
+void h2_ai_range_see(int32_t actor_index, int32_t unit_index)
 {
-	long prop_index;
+	int32_t prop_index;
 	struct actor_datum *actor = actor_try_and_get(actor_index);
 
 	if (!actor || unit_index == NONE)
@@ -17654,12 +17654,12 @@ void h2_ai_range_see(long actor_index, long unit_index)
 		actor_handle_unit_effect(actor_index, prop_index, 3);   /* (_ai_unit_effect_magic_sight, ai.c) */
 }
 
-long h2_ai_range_spawn(char const *character, char const *weapon, real_point3d const *position, real facing, short team,
-	short rank, boolean braindead, long *out_actor_index, char *why, size_t why_size)
+int32_t h2_ai_range_spawn(char const *character, char const *weapon, real_point3d const *position, real facing, short team,
+	short rank, boolean braindead, int32_t *out_actor_index, char *why, size_t why_size)
 {
 	static short carrier = NONE;
 	short variant, s, k;
-	long before[RT_MAXIMUM_ACTORS], after[RT_MAXIMUM_ACTORS];
+	int32_t before[RT_MAXIMUM_ACTORS], after[RT_MAXIMUM_ACTORS];
 	short before_count, after_count;
 
 	why[0] = 0;
@@ -17763,7 +17763,7 @@ long h2_ai_range_spawn(char const *character, char const *weapon, real_point3d c
 
 /* the tags of the level's actor palette: "i: actor tag | unit tag | weapon tag" logged; the
 count returned */
-long h2_ai_range_variants(char const *filter)
+int32_t h2_ai_range_variants(char const *filter)
 {
 	short n, count = global_scenario_get()->ai_actor_palette.count;
 
@@ -17789,10 +17789,10 @@ long h2_ai_range_variants(char const *filter)
 
 /* (test range, "squads [filter]") the level's squads: each one's team is the squad's, each starting location's place,
 facing (degrees) and actor variant (character and weapon by name) */
-long h2_ai_range_squads(char const *filter)
+int32_t h2_ai_range_squads(char const *filter)
 {
 	short i;
-	long listed = 0;
+	int32_t listed = 0;
 
 	if (!rt.loaded)
 		return 0;
@@ -17827,7 +17827,7 @@ orders matter - the actor is braindead or given orders after) location 0 rewritt
 placed. Returns its unit (NONE and why in `why` if not) */
 /* (test range, "watch @SQUAD") a level squad by name: placed (place 1), killed (2, as ai_kill), erased (3, as ai_erase); its
 living actors */
-short h2_ai_range_squad(char const *name, int place, long *actors, short maximum)
+short h2_ai_range_squad(char const *name, int place, int32_t *actors, short maximum)
 {
 	short i, squad = NONE;
 
@@ -17904,7 +17904,7 @@ boolean h2_ai_range_set_orders(char const *squad_name, char const *order_name)
 
 /* (test range, "watch") one actor now: its animation (name, frame), action, combat status, target, fire state and
 emotions, tab separated */
-void h2_ai_range_describe(long actor_index, char *out, size_t size)
+void h2_ai_range_describe(int32_t actor_index, char *out, size_t size)
 {
 	static char const *const actions[] = { "none", "sleep", "alert", "fight", "flee", "uncover", "guard", "search", "wait", "vehicle",
 		"charge", "obey", "converse", "avoid" };
@@ -17954,7 +17954,7 @@ void h2_ai_range_describe(long actor_index, char *out, size_t size)
 }
 
 /* (the range's animation log) the names of the animations an actor's unit plays in its base and action channels ("-": none) */
-void h2_ai_range_animations(long actor_index, char *base, char *action, size_t size)
+void h2_ai_range_animations(int32_t actor_index, char *base, char *action, size_t size)
 {
 	struct actor_datum *actor = actor_try_and_get(actor_index);
 	struct unit_datum *unit = actor && actor->meta.unit_index != NONE ? (struct unit_datum *)object_try_and_get(actor->meta.unit_index) : NULL;
@@ -17975,8 +17975,8 @@ void h2_ai_range_animations(long actor_index, char *base, char *action, size_t s
 
 /* (debug, HALO_H2_AI_DEBUG_LOS: what a blocked line of sight to an enemy
 met - actor_perception.c) */
-void h2_ai_debug_los(long actor_index, long unit_index, real_point3d const *from, real_point3d const *to,
-	long ignore_object_index, short result, short visibility, real awareness)
+void h2_ai_debug_los(int32_t actor_index, int32_t unit_index, real_point3d const *from, real_point3d const *to,
+	int32_t ignore_object_index, short result, short visibility, real awareness)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	real_vector3d vector;
@@ -17991,8 +17991,8 @@ void h2_ai_debug_los(long actor_index, long unit_index, real_point3d const *from
 		FLAG(_collision_test_objects_bit) | _collision_test_objects_sight_blocking_flags |
 		FLAG(_collision_test_ignore_two_sided_surfaces_bit), from, &vector, ignore_object_index, &collision);
 	describe_object(hit && collision.type == _collision_result_object ? collision.object_index : NONE, text, sizeof(text));
-	platform_log("h2 ai los: t %ld actor %lx unit %lx (base seat %d, seat power %.2f %.2f) eye %.2f %.2f %.2f -> %lx at %.2f %.2f %.2f: los %d vis %d awareness %.2f, "
-		"met %s t %.3f (%.2f wu) type %d object %s surface %ld at %.2f %.2f %.2f normal %.2f %.2f %.2f",
+	platform_log("h2 ai los: t %d actor %x unit %x (base seat %d, seat power %.2f %.2f) eye %.2f %.2f %.2f -> %x at %.2f %.2f %.2f: los %d vis %d awareness %.2f, "
+		"met %s t %.3f (%.2f wu) type %d object %s surface %d at %.2f %.2f %.2f normal %.2f %.2f %.2f",
 		game_time_get(), actor_index, actor->meta.unit_index, u ? u->unit.animation.base_seat_index : -1, u ? u->unit.seat_power[0] : -1.0f, u ? u->unit.seat_power[1] : -1.0f,
 		from->x, from->y, from->z, unit_index, to->x, to->y, to->z, result, visibility, awareness, hit ? "yes" : "no", hit ? collision.t : 1.0f,
 		hit ? collision.t * magnitude3d(&vector) : 0.0f, hit ? collision.type : -1, hit ? text : "",
@@ -18002,7 +18002,7 @@ void h2_ai_debug_los(long actor_index, long unit_index, real_point3d const *from
 }
 
 /* (tests: the h2 squad's current order's name, for the range's pos rows) */
-char const *h2_ai_actor_order_name(long actor_index)
+char const *h2_ai_actor_order_name(int32_t actor_index)
 {
 	short h2_squad = rt.loaded ? actor_h2_squad(actor_index) : NONE;
 
@@ -18024,7 +18024,7 @@ movement" crouching so is also held (not ported: what holds it is
 not traced, and no campaign character but the Monitor - 0 and 0, flying - can
 pass a threshold of its generic 10). TRUE: crouch */
 H2_ALIGN boolean h2_ai_danger_crouch(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition const *definition;
@@ -18054,7 +18054,7 @@ H2_ALIGN boolean h2_ai_danger_crouch(
 /* (actor_moving.c) Halo 2's "disallow crouch" movement flag (0x40): such an
 actor's unit is never crouched (as its orders are put on it) */
 H2_ALIGN boolean h2_ai_crouch_disallowed(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition const *definition;
@@ -18068,7 +18068,7 @@ H2_ALIGN boolean h2_ai_crouch_disallowed(
 /* (action_avoid.c, Halo 2 mode) an actor seated in a vehicle - a Grunt on a balcony's plasma turret, 01b's atrium - takes
 no avoidance: avoiding picks a firing position to move to, which a passenger cannot do (the engine halts on it,
 actor_firing_position.c). The same rule the MCC Halo 1 maps already have (mcc_seats.c). Halo 1's own levels: unchanged */
-boolean h2_seat_blocks_avoidance(long actor_index)
+boolean h2_seat_blocks_avoidance(int32_t actor_index)
 {
 	extern boolean halo2_mode_active(void);
 
@@ -18082,7 +18082,7 @@ internal logic error" and the AI's recovery, again and again. Such an actor now 
 Halo 1 type that rides does: by its combat status once it is in or turned away (as Stubbs mode does for its riders of
 such types, #1928); it stays in its seat and drives on */
 H2_ALIGN void h2_ai_vehicle_action_done(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 

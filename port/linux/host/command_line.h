@@ -19,6 +19,7 @@ COMMAND_LINE_REASON_SIZE - 1 characters.
 
 #ifndef COMMAND_LINE_H
 #define COMMAND_LINE_H
+#include <stdint.h>
 
 enum
 {
@@ -47,16 +48,16 @@ int command_line_parse(const char *text, struct command_line *line, char *error,
 
 /* a whole decimal number from minimum to maximum: 1 and the number in value,
 else 0 */
-int command_line_integer(const char *text, long minimum, long maximum, long *value);
+int command_line_integer(const char *text, int32_t minimum, int32_t maximum, int32_t *value);
 
 /* a duration: a number of minutes ("30"), or numbers each with a unit, s, m,
 h, d or w ("90s", "2h", "1d12h"), at most COMMAND_LINE_MAXIMUM_DURATION
 seconds; "forever" (or "permanent") is 0. 1 and the seconds in seconds,
 else 0 */
-int command_line_duration(const char *text, long *seconds);
+int command_line_duration(const char *text, int32_t *seconds);
 
 /* a duration (seconds) as text: "2d 3h", "45m", "forever" for 0 */
-void command_line_duration_text(long seconds, char *text, int size);
+void command_line_duration_text(int32_t seconds, char *text, int size);
 
 /* how a player's name (as ASCII) matches what was typed, in either case: 2
 the whole name, 1 its beginning, 0 not */

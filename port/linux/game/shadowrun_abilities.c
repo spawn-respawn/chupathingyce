@@ -173,8 +173,8 @@ enum
 struct shadowrun_teleport_definition
 {
 	byte unknown00[0x80];
-	long cooldown_ticks;               /* 0x80 */
-	long blink_tick;                   /* 0x84 */
+	int32_t cooldown_ticks;               /* 0x80 */
+	int32_t blink_tick;                   /* 0x84 */
 	real unseen_seconds;               /* 0x88 */
 	real distance;                     /* 0x8C */
 	struct tag_reference windup_effect;       /* 0x90 */
@@ -192,69 +192,69 @@ typedef char verify_shadowrun_teleport_definition_after_damage[
 /* a player's unit's abilities (its own unit's 0x43C to 0x478, 0x534) */
 struct shadowrun_unit_abilities
 {
-	long unit_index;
-	long charges[NUMBER_OF_SHADOWRUN_ABILITIES]; /* 0x490 */
-	long tech[NUMBER_OF_SHADOWRUN_TECH];          /* 0x4D8 */
-	unsigned long tech_off;            /* (a slot's tech turned off: its 2005 toggles, 0x16ECC0) */
-	long selected_slot;                /* 0x534 */
+	int32_t unit_index;
+	int32_t charges[NUMBER_OF_SHADOWRUN_ABILITIES]; /* 0x490 */
+	int32_t tech[NUMBER_OF_SHADOWRUN_TECH];          /* 0x4D8 */
+	uint32_t tech_off;            /* (a slot's tech turned off: its 2005 toggles, 0x16ECC0) */
+	int32_t selected_slot;                /* 0x534 */
 	boolean cast_requested;
 	real essence;                      /* 0xA74 */
-	long essence_ticks;                /* 0xA78 */
-	long cooldown;                     /* 0x43C */
+	int32_t essence_ticks;                /* 0xA78 */
+	int32_t cooldown;                     /* 0x43C */
 	real_vector3d direction;           /* 0x440 */
 	real distance;                     /* 0x44C, 0: the tag's */
 	boolean teleporting;               /* 0x450 */
 	boolean unseen;                    /* 0x452 */
-	long unseen_ticks;                 /* 0x454 */
+	int32_t unseen_ticks;                 /* 0x454 */
 	real_point3d start;                /* 0x464 */
 	real_vector3d forward;             /* 0x470 */
 	/* Tree of Life's tree (0x594 object, 0x598 its scale, 0x59C the
 	ticks it grows yet) and its heal's effect count (the list's 0xC) */
-	long tree_index;
+	int32_t tree_index;
 	real tree_scale;
-	long tree_grow_ticks;
-	long tree_effect_ticks;
+	int32_t tree_grow_ticks;
+	int32_t tree_effect_ticks;
 	/* (its 2005 throw: the grenade in the air, where it was, the cost and
 	the grenade in hand before) */
-	long tree_grenade_index;
+	int32_t tree_grenade_index;
 	/* (2005's Smartlink: its laser (its unit's 0x788) and a teammate in
 	its sight (0x783)) */
-	long laser_index;
+	int32_t laser_index;
 	boolean smartlink_friend;
 	boolean tree_thrown;
-	long tree_thrown_time;
+	int32_t tree_thrown_time;
 	real_point3d tree_grenade_position;
 	real tree_cost;
 	short tree_previous_grenade;
 	/* Strangle's thorns (0x53C, their scales 0x564) and its growth (0x590,
 	shared with Spirit Animal's) */
-	long thorn_indices[MAXIMUM_SHADOWRUN_THORNS];
+	int32_t thorn_indices[MAXIMUM_SHADOWRUN_THORNS];
 	real thorn_scales[MAXIMUM_SHADOWRUN_THORNS];
-	long thorn_count;                  /* 0x58C */
-	long thorn_ticks;                  /* how long they stand (its 0x1CC) */
-	long grow_ticks;                   /* 0x590 */
+	int32_t thorn_count;                  /* 0x58C */
+	int32_t thorn_ticks;                  /* how long they stand (its 0x1CC) */
+	int32_t grow_ticks;                   /* 0x590 */
 	boolean spirit_animal;             /* 0x5A4 */
 	boolean ghost;                     /* 0x72C */
-	long looping_effect_index;         /* 0x700 */
+	int32_t looping_effect_index;         /* 0x700 */
 	/* Summon Elemental's actors (0x5D0) and Resurrection's raised dead
 	(0x5E4), and the essence the elementals hold (0xA7C: off its most
 	until they die) */
-	long summon_actor_indices[MAXIMUM_SHADOWRUN_SUMMONS];
-	long zombie_actor_indices[MAXIMUM_SHADOWRUN_ZOMBIES];
-	long essence_held;                 /* 0xA7C */
+	int32_t summon_actor_indices[MAXIMUM_SHADOWRUN_SUMMONS];
+	int32_t zombie_actor_indices[MAXIMUM_SHADOWRUN_ZOMBIES];
+	int32_t essence_held;                 /* 0xA7C */
 	/* (a network game) its casts counted, the last one's slot; a client's
 	count of them seen (their effects played) and its spirit animal's and
 	ghost's looks as its host's state has them */
-	long casts;
-	long cast_slot;
-	long casts_seen;
+	int32_t casts;
+	int32_t cast_slot;
+	int32_t casts_seen;
 	boolean client_spirit_animal;
 	boolean client_ghost;
 	/* Glider (its biped's 0xABC cooldown, its object's 0x1A4 gravity scale,
 	its glider scenery 0xAF0) */
-	long glider_cooldown;
+	int32_t glider_cooldown;
 	real gravity_scale;
-	long glider_index;
+	int32_t glider_index;
 	/* its race's (the 2005 build's unit_update_sr 0x17DF10): its head
 	(0xC18, its scenery's definition + 1 here, 0 none made), its heal's
 	tick count (0x79C), the troll's rage (0x7A4), its last 15 ticks'
@@ -263,16 +263,16 @@ struct shadowrun_unit_abilities
 	/* the 2005 build's channelled Resurrection (0x4A8 channelling, 0x440
 	its ticks left, 0x4AC its ball) */
 	boolean resurrecting;
-	long resurrection_ticks;
-	long resurrection_ball_index;
+	int32_t resurrection_ticks;
+	int32_t resurrection_ball_index;
 	boolean loadout_given;             /* its player's 0x91 */
-	long head_index;
-	long head_definition;
-	long heal_ticks;
+	int32_t head_index;
+	int32_t head_definition;
+	int32_t heal_ticks;
 	real rage;
 	real rage_damage[15];
-	long rage_slot;
-	long rage_hold;
+	int32_t rage_slot;
+	int32_t rage_hold;
 	real last_vitality;
 	/* (an actor's cast, shadowrun_abilities_actor_cast: the point it
 	casts at, its aim turned there as the cast is made) */
@@ -283,10 +283,10 @@ struct shadowrun_unit_abilities
 	/* (an actor's Strangle or Summon waits for its unit's animation's next
 	key frame or end: its unit's 0x554, 4 or 5, fired in 0x1793D0) */
 	boolean cast_latched;
-	long cast_latched_time;
+	int32_t cast_latched_time;
 	/* (an actor's tech dash, its unit's 0x494 ticks, 0x498 and 0x49C:
 	shadowrun_abilities_actor_dash) */
-	long dash_ticks;
+	int32_t dash_ticks;
 	boolean dash_pending;
 	real_point3d dash_target;
 };
@@ -319,9 +319,9 @@ again (2004 0x8C970, 2005 0x89850). Kept from the living unit each update,
 given to the next unit it has (shadowrun_unit_abilities_get) */
 static struct shadowrun_kept_items
 {
-	long player_index;
-	long charges[NUMBER_OF_SHADOWRUN_ABILITIES];
-	long tech[NUMBER_OF_SHADOWRUN_TECH];
+	int32_t player_index;
+	int32_t charges[NUMBER_OF_SHADOWRUN_ABILITIES];
+	int32_t tech[NUMBER_OF_SHADOWRUN_TECH];
 } shadowrun_kept_items[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 
 /* the actors that cast (the 2005 build's AI casts through its units' own
@@ -340,9 +340,9 @@ A slot whose biped is gone is free again */
 enum { MAXIMUM_SHADOWRUN_CLIMBERS = 64 };
 static struct shadowrun_climber
 {
-	long object_index;
-	long stun_ticks;
-	long standing_ticks;
+	int32_t object_index;
+	int32_t stun_ticks;
+	int32_t standing_ticks;
 	boolean may_climb;
 	boolean no_material;
 	boolean climbing;           /* (logged as it starts and stops) */
@@ -358,18 +358,18 @@ a slot whose unit is gone is free again */
 enum { MAXIMUM_SHADOWRUN_CREATURES = 64 };
 static struct
 {
-	long object_index;
-	long caster_player_index;
+	int32_t object_index;
+	int32_t caster_player_index;
 	boolean raised;
 	short name_index;           /* its unit's 0x5CC (NONE: none) */
 } shadowrun_creatures[MAXIMUM_SHADOWRUN_CREATURES];
 
 /* a creature's name (its unit's 0x5CC) */
 static void shadowrun_creature_name(
-	long object_index,
+	int32_t object_index,
 	short name_index)
 {
-	long creature;
+	int32_t creature;
 
 	for (creature = 0; creature < MAXIMUM_SHADOWRUN_CREATURES; creature++)
 	{
@@ -380,9 +380,9 @@ static void shadowrun_creature_name(
 
 /* ---------- private code */
 
-static long shadowrun_tech_held(struct unit_datum *unit, struct shadowrun_unit_abilities *abilities);
-static long shadowrun_tech_essence(struct unit_datum *unit, long tech);
-static byte const *shadowrun_tech_tag(struct unit_datum *unit, long which);
+static int32_t shadowrun_tech_held(struct unit_datum *unit, struct shadowrun_unit_abilities *abilities);
+static int32_t shadowrun_tech_essence(struct unit_datum *unit, int32_t tech);
+static byte const *shadowrun_tech_tag(struct unit_datum *unit, int32_t which);
 static real shadowrun_glider_scale(struct unit_datum *unit);
 
 /* the player's unit's abilities, started again for a new unit */
@@ -391,29 +391,29 @@ troll, elf, dwarf, hologram; its executable's enum at 0x2AA308): each
 player's pick (the 2005 build's player 0x214, its unit's 0x794; the 2004
 build's unit 0x730, always 0 there), kept across its lives, forgotten
 with a new map */
-static long shadowrun_player_races[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+static int32_t shadowrun_player_races[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 static char const *const shadowrun_race_names[] = { "human", "troll", "elf", "dwarf", "hologram" };
 
-static long shadowrun_player_race(
-	long player_index)
+static int32_t shadowrun_player_race(
+	int32_t player_index)
 {
-	long absolute_index = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute_index = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	return VALID_INDEX(absolute_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ? shadowrun_player_races[absolute_index] : 0;
 }
 
-static void shadowrun_race_apply(long unit_index);
-long shadowrun_campaign_loadout(void);
-boolean shadowrun_abilities_apply_loadout(long player_index, long loadout);
-static void shadowrun_race_update(long unit_index, struct unit_datum *unit, struct shadowrun_unit_abilities *abilities);
-static void shadowrun_race_head_update(long unit_index, struct unit_datum *unit, struct shadowrun_unit_abilities *abilities);
-static void shadowrun_unit_abilities_clear(struct shadowrun_unit_abilities *abilities, long unit_index);
+static void shadowrun_race_apply(int32_t unit_index);
+int32_t shadowrun_campaign_loadout(void);
+boolean shadowrun_abilities_apply_loadout(int32_t player_index, int32_t loadout);
+static void shadowrun_race_update(int32_t unit_index, struct unit_datum *unit, struct shadowrun_unit_abilities *abilities);
+static void shadowrun_race_head_update(int32_t unit_index, struct unit_datum *unit, struct shadowrun_unit_abilities *abilities);
+static void shadowrun_unit_abilities_clear(struct shadowrun_unit_abilities *abilities, int32_t unit_index);
 
 static struct shadowrun_unit_abilities *shadowrun_unit_abilities_get(
-	long unit_index,
-	long player_index)
+	int32_t unit_index,
+	int32_t player_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	struct shadowrun_unit_abilities *abilities;
 
 	if (!VALID_INDEX(absolute_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS))
@@ -428,8 +428,8 @@ static struct shadowrun_unit_abilities *shadowrun_unit_abilities_get(
 		shadowrun_unit_abilities_clear(abilities, unit_index);
 		if (kept->player_index == player_index)
 		{
-			long index;
-			long given = 0;
+			int32_t index;
+			int32_t given = 0;
 
 			for (index = 0; index < NUMBER_OF_SHADOWRUN_ABILITIES; index++)
 			{
@@ -443,8 +443,8 @@ static struct shadowrun_unit_abilities *shadowrun_unit_abilities_get(
 			}
 			if (given)
 			{
-				shadowrun_mode_log("abilities: player %08lX's new unit %08lX has its %ld kept magic and tech again",
-					(unsigned long)player_index, (unsigned long)unit_index, given);
+				shadowrun_mode_log("abilities: player %08X's new unit %08X has its %d kept magic and tech again",
+					(uint32_t)player_index, (uint32_t)unit_index, given);
 			}
 		}
 		shadowrun_race_apply(unit_index);
@@ -455,11 +455,11 @@ static struct shadowrun_unit_abilities *shadowrun_unit_abilities_get(
 /* a living player unit's magic and tech kept in its player
 (shadowrun_kept_items) */
 static void shadowrun_kept_items_update(
-	long player_index,
+	int32_t player_index,
 	struct unit_datum const *unit,
 	struct shadowrun_unit_abilities const *abilities)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	struct shadowrun_kept_items *kept;
 
 	if (!VALID_INDEX(absolute_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ||
@@ -476,11 +476,11 @@ static void shadowrun_kept_items_update(
 /* an actor's unit's abilities (an AI caster's), added when asked to,
 else NULL when it has none */
 static struct shadowrun_unit_abilities *shadowrun_actor_caster_get(
-	long unit_index,
+	int32_t unit_index,
 	boolean add)
 {
-	long caster;
-	long free_caster = NONE;
+	int32_t caster;
+	int32_t free_caster = NONE;
 
 	for (caster = 0; caster < MAXIMUM_SHADOWRUN_ACTOR_CASTERS; caster++)
 	{
@@ -503,10 +503,10 @@ static struct shadowrun_unit_abilities *shadowrun_actor_caster_get(
 /* a unit's abilities started again (nothing owned) */
 static void shadowrun_unit_abilities_clear(
 	struct shadowrun_unit_abilities *abilities,
-	long unit_index)
+	int32_t unit_index)
 {
 	{
-		long thorn;
+		int32_t thorn;
 
 		csmemset(abilities, 0, sizeof(*abilities));
 		abilities->unit_index = unit_index;
@@ -529,7 +529,7 @@ static void shadowrun_unit_abilities_clear(
 
 /* the player's unit's abilities, NULL without a unit */
 static struct shadowrun_unit_abilities *shadowrun_player_abilities(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -544,10 +544,10 @@ static struct shadowrun_unit_abilities *shadowrun_player_abilities(
 /* a biped's climbing (started as its 0x154540 starts a biped's), NULL
 when every slot is taken */
 static struct shadowrun_climber *shadowrun_climber_get(
-	long biped_index)
+	int32_t biped_index)
 {
-	long climber;
-	long free_climber = NONE;
+	int32_t climber;
+	int32_t free_climber = NONE;
 
 	for (climber = 0; climber < MAXIMUM_SHADOWRUN_CLIMBERS; climber++)
 	{
@@ -573,8 +573,8 @@ static struct shadowrun_climber *shadowrun_climber_get(
 /* a tag block's element, NULL past its count */
 static byte const *shadowrun_block_element(
 	struct tag_block const *block,
-	long index,
-	long size)
+	int32_t index,
+	int32_t size)
 {
 	if (!block || index < 0 || index >= block->count || !block->address)
 		return NULL;
@@ -588,12 +588,12 @@ static byte const *shadowrun_unit_level(
 {
 	byte const *biped_definition;
 	byte const *unit_data;
-	long unit_data_index;
+	int32_t unit_data_index;
 
 	if (unit->object.type != _object_type_biped)
 		return NULL;
 	biped_definition = (byte const *)object_definition_get(unit->definition_index);
-	unit_data_index = *(long const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
+	unit_data_index = *(int32_t const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
 	if (unit_data_index == NONE)
 		return NULL;
 	unit_data = (byte const *)tag_get(SHADOWRUN_UNIT_DATA_TAG, unit_data_index);
@@ -617,7 +617,7 @@ static void shadowrun_essence_update(
 	struct shadowrun_unit_abilities *abilities)
 {
 	byte const *level = shadowrun_unit_level(unit);
-	real maximum = level ? (real)*(long const *)(level + SHADOWRUN_LEVEL_ESSENCE_MAXIMUM) : 0.0f;
+	real maximum = level ? (real)*(int32_t const *)(level + SHADOWRUN_LEVEL_ESSENCE_MAXIMUM) : 0.0f;
 	real per_second = level ? *(real const *)(level + SHADOWRUN_LEVEL_ESSENCE_PER_SECOND) : 0.0f;
 	real delay = level ? *(real const *)(level + SHADOWRUN_LEVEL_ESSENCE_DELAY) : 0.0f;
 
@@ -648,17 +648,17 @@ static struct shadowrun_teleport_definition const *shadowrun_teleport_definition
 {
 	byte const *biped_definition;
 	byte const *unit_data;
-	long unit_data_index;
-	long magic_index;
+	int32_t unit_data_index;
+	int32_t magic_index;
 
 	if (unit->object.type != _object_type_biped)
 		return NULL;
 	biped_definition = (byte const *)object_definition_get(unit->definition_index);
-	unit_data_index = *(long const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
+	unit_data_index = *(int32_t const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
 	if (unit_data_index == NONE)
 		return NULL;
 	unit_data = (byte const *)tag_get(SHADOWRUN_UNIT_DATA_TAG, unit_data_index);
-	magic_index = unit_data ? *(long const *)(unit_data + SHADOWRUN_UNIT_DATA_MAGIC1_INDEX) : NONE;
+	magic_index = unit_data ? *(int32_t const *)(unit_data + SHADOWRUN_UNIT_DATA_MAGIC1_INDEX) : NONE;
 	if (magic_index == NONE)
 		return NULL;
 	return (struct shadowrun_teleport_definition const *)tag_get(SHADOWRUN_MAGIC1_TAG, magic_index);
@@ -666,7 +666,7 @@ static struct shadowrun_teleport_definition const *shadowrun_teleport_definition
 
 /* an effect on the unit, as its 0x79230 makes them */
 static void shadowrun_unit_effect(
-	long unit_index,
+	int32_t unit_index,
 	struct tag_reference const *effect)
 {
 	if (effect->index != NONE)
@@ -681,23 +681,23 @@ static void shadowrun_cast_failed(
 	struct player_datum *player = unit->unit.player_index != NONE ? player_try_and_get(unit->unit.player_index) : NULL;
 	byte const *biped_definition;
 	byte const *unit_data;
-	long unit_data_index, menu_index;
+	int32_t unit_data_index, menu_index;
 	byte const *menu;
 
 	if (!player || player->local_player_index == NONE || unit->object.type != _object_type_biped)
 		return;
 	biped_definition = (byte const *)object_definition_get(unit->definition_index);
-	unit_data_index = *(long const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
+	unit_data_index = *(int32_t const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
 	unit_data = unit_data_index != NONE ? (byte const *)tag_get(SHADOWRUN_UNIT_DATA_TAG, unit_data_index) : NULL;
-	menu_index = unit_data ? *(long const *)(unit_data + SHADOWRUN_UNIT_DATA_BUY_MENU_INDEX) : NONE;
+	menu_index = unit_data ? *(int32_t const *)(unit_data + SHADOWRUN_UNIT_DATA_BUY_MENU_INDEX) : NONE;
 	menu = menu_index != NONE ? (byte const *)tag_get(SHADOWRUN_BUY_MENU_TAG, menu_index) : NULL;
-	if (menu && *(long const *)(menu + SHADOWRUN_BUY_MENU_CAST_FAILED_SOUND_INDEX) != NONE)
-		unspatialized_impulse_sound_new(*(long const *)(menu + SHADOWRUN_BUY_MENU_CAST_FAILED_SOUND_INDEX), 1.0f);
+	if (menu && *(int32_t const *)(menu + SHADOWRUN_BUY_MENU_CAST_FAILED_SOUND_INDEX) != NONE)
+		unspatialized_impulse_sound_new(*(int32_t const *)(menu + SHADOWRUN_BUY_MENU_CAST_FAILED_SOUND_INDEX), 1.0f);
 }
 
 /* the cast (its 0x15FB50): the direction now, the blink in the tag's ticks */
 static void shadowrun_teleport_cast(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	struct shadowrun_teleport_definition const *teleport)
@@ -713,16 +713,16 @@ static void shadowrun_teleport_cast(
 	0x170900, from essence it gains as a player's does) */
 	level = shadowrun_block_element(&teleport->levels, 0, SHADOWRUN_MAGIC_LEVEL_SIZE);
 	cost = level && unit->object.parent_object_index == NONE ?
-		(real)*(long const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
+		(real)*(int32_t const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
 	if (!shadowrun_essence_spend(abilities, cost))
 	{
-		shadowrun_mode_log("teleport: unit %08lX has %.2f essence, needs %.0f", (unsigned long)unit_index,
+		shadowrun_mode_log("teleport: unit %08X has %.2f essence, needs %.0f", (uint32_t)unit_index,
 			abilities->essence, cost);
 		shadowrun_cast_failed(unit);
 		return;
 	}
 	abilities->distance = 0.0f;
-	abilities->unseen_ticks = (long)floorf(teleport->unseen_seconds * (real)TICKS_PER_SECOND + 0.5f);
+	abilities->unseen_ticks = (int32_t)floorf(teleport->unseen_seconds * (real)TICKS_PER_SECOND + 0.5f);
 	abilities->direction = unit->object.translational_velocity;
 	throttle_squared = magnitude_squared3d(&unit->unit.throttle);
 	if (abilities->actor_aims)
@@ -760,14 +760,14 @@ static void shadowrun_teleport_cast(
 	abilities->teleporting = TRUE;
 	shadowrun_cast_made = TRUE;
 	shadowrun_unit_effect(unit_index, &teleport->windup_effect);
-	shadowrun_mode_log("teleport: cast by unit %08lX, direction (%.2f %.2f %.2f)", (unsigned long)unit_index,
+	shadowrun_mode_log("teleport: cast by unit %08X, direction (%.2f %.2f %.2f)", (uint32_t)unit_index,
 		abilities->direction.i, abilities->direction.j, abilities->direction.k);
 }
 
 /* the blink's end: the first of its points around the end with room, else
 where it started */
 static void shadowrun_teleport_arrive(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	struct shadowrun_teleport_definition const *teleport)
@@ -799,21 +799,21 @@ static void shadowrun_teleport_arrive(
 		if (collision_test_pill(SHADOWRUN_TELEPORT_COLLISION_FLAGS, &candidate, &room, 0.1f, NONE, &collision))
 			continue;
 		object_set_position(unit_index, &candidate, &abilities->forward, NULL);
-		shadowrun_mode_log("teleport: unit %08lX arrived at point %d (%.2f %.2f %.2f)", (unsigned long)unit_index,
+		shadowrun_mode_log("teleport: unit %08X arrived at point %d (%.2f %.2f %.2f)", (uint32_t)unit_index,
 			point_index, candidate.x, candidate.y, candidate.z);
 		break;
 	}
 	if (point_index == NUMBER_OF_SHADOWRUN_TELEPORT_POINTS)
 	{
 		object_set_position(unit_index, &abilities->start, &abilities->forward, NULL);
-		shadowrun_mode_log("teleport: unit %08lX found no room, stays", (unsigned long)unit_index);
+		shadowrun_mode_log("teleport: unit %08X found no room, stays", (uint32_t)unit_index);
 	}
 	shadowrun_unit_effect(unit_index, &teleport->after_effect);
 }
 
 /* the blink (its 0x1585C0), each tick of a cast */
 static void shadowrun_teleport_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	struct shadowrun_teleport_definition const *teleport)
@@ -900,22 +900,22 @@ enum
 /* the unit's magic tag (1 to 3), NULL without one */
 static byte const *shadowrun_magic_tag(
 	struct unit_datum *unit,
-	long which)
+	int32_t which)
 {
-	static unsigned long const groups[3] = { SHADOWRUN_MAGIC1_TAG, SHADOWRUN_MAGIC2_TAG, SHADOWRUN_MAGIC3_TAG };
+	static uint32_t const groups[3] = { SHADOWRUN_MAGIC1_TAG, SHADOWRUN_MAGIC2_TAG, SHADOWRUN_MAGIC3_TAG };
 	byte const *biped_definition;
 	byte const *unit_data;
-	long unit_data_index;
-	long magic_index;
+	int32_t unit_data_index;
+	int32_t magic_index;
 
 	if (unit->object.type != _object_type_biped || which < 1 || which > 3)
 		return NULL;
 	biped_definition = (byte const *)object_definition_get(unit->definition_index);
-	unit_data_index = *(long const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
+	unit_data_index = *(int32_t const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
 	if (unit_data_index == NONE)
 		return NULL;
 	unit_data = (byte const *)tag_get(SHADOWRUN_UNIT_DATA_TAG, unit_data_index);
-	magic_index = unit_data ? *(long const *)(unit_data + SHADOWRUN_UNIT_DATA_MAGIC1_INDEX + (which - 1) * 0x10) : NONE;
+	magic_index = unit_data ? *(int32_t const *)(unit_data + SHADOWRUN_UNIT_DATA_MAGIC1_INDEX + (which - 1) * 0x10) : NONE;
 	if (magic_index == NONE)
 		return NULL;
 	return (byte const *)tag_get(groups[which - 1], magic_index);
@@ -924,27 +924,27 @@ static byte const *shadowrun_magic_tag(
 /* a field of a spell's level block's element (the unit's level, 0 here) */
 static byte const *shadowrun_magic_level(
 	byte const *magic,
-	long levels_offset)
+	int32_t levels_offset)
 {
 	return shadowrun_block_element((struct tag_block const *)(magic + levels_offset), 0, SHADOWRUN_MAGIC_LEVEL_SIZE);
 }
 
-static long shadowrun_magic_reference(
+static int32_t shadowrun_magic_reference(
 	byte const *magic,
-	long offset)
+	int32_t offset)
 {
 	return ((struct tag_reference const *)(magic + offset))->index;
 }
 
-static long shadowrun_magic_long(byte const *magic, long offset) { return *(long const *)(magic + offset); }
-static real shadowrun_magic_real(byte const *magic, long offset) { return *(real const *)(magic + offset); }
+static int32_t shadowrun_magic_long(byte const *magic, int32_t offset) { return *(int32_t const *)(magic + offset); }
+static real shadowrun_magic_real(byte const *magic, int32_t offset) { return *(real const *)(magic + offset); }
 
 /* a damage effect on an object by the caster (its 0xFB7F0 and 0xFCBE0; a
 kill it makes is the caster's own, not a magic kill) */
 static void shadowrun_magic_damage(
-	long caster_unit_index,
-	long object_index,
-	long damage_definition_index,
+	int32_t caster_unit_index,
+	int32_t object_index,
+	int32_t damage_definition_index,
 	real_vector3d const *direction)
 {
 	struct unit_datum *caster = unit_get(caster_unit_index);
@@ -968,10 +968,10 @@ static void shadowrun_magic_damage(
 
 /* a cast's damage effect and effect on the caster (its 0x158DE0) */
 static void shadowrun_magic_cast_effects(
-	long unit_index,
+	int32_t unit_index,
 	byte const *magic,
-	long damage_offset,
-	long effect_offset)
+	int32_t damage_offset,
+	int32_t effect_offset)
 {
 	shadowrun_cast_made = TRUE;
 	if (damage_offset != NONE)
@@ -986,10 +986,10 @@ held already, the elementals' and the tech's (0xA7C, 0xA6C) */
 static boolean shadowrun_essence_hold(
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
-	long held)
+	int32_t held)
 {
 	byte const *level = shadowrun_unit_level(unit);
-	long maximum = level ? *(long const *)(level + SHADOWRUN_LEVEL_ESSENCE_MAXIMUM) : 0;
+	int32_t maximum = level ? *(int32_t const *)(level + SHADOWRUN_LEVEL_ESSENCE_MAXIMUM) : 0;
 
 	if ((real)maximum - ((real)abilities->essence_held + (real)shadowrun_tech_held(unit, abilities) + (real)held) < 0.0f)
 		return FALSE;
@@ -1002,16 +1002,16 @@ and Summon Elemental's: what is seen flying from the caster): at the
 caster's "body" marker along its aim, its own speed from its tag, kept
 inside the world from the caster's eye as a player's shots are */
 static void shadowrun_magic_projectile(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	byte const *magic,
-	long projectile_offset)
+	int32_t projectile_offset)
 {
-	long definition_index = shadowrun_magic_reference(magic, projectile_offset);
+	int32_t definition_index = shadowrun_magic_reference(magic, projectile_offset);
 	struct object_marker marker;
 	struct object_placement_data data;
 	boolean player = unit->unit.player_index != NONE;
-	long projectile_index;
+	int32_t projectile_index;
 
 	if (definition_index == NONE)
 		return;
@@ -1059,19 +1059,19 @@ static boolean shadowrun_resurrection_zombies(
 /* a cast's cost spent (none for an actor: its unit's 0x1B4), FALSE and
 nothing spent without enough */
 static boolean shadowrun_magic_pay(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic,
-	long levels_offset,
+	int32_t levels_offset,
 	char const *name)
 {
 	byte const *level = shadowrun_magic_level(magic, levels_offset);
-	real cost = level && unit->unit.actor_index == NONE ? (real)*(long const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
+	real cost = level && unit->unit.actor_index == NONE ? (real)*(int32_t const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
 
 	if (shadowrun_essence_spend(abilities, cost))
 		return TRUE;
-	shadowrun_mode_log("%s: unit %08lX has %.2f essence, needs %.0f", name, (unsigned long)unit_index, abilities->essence,
+	shadowrun_mode_log("%s: unit %08X has %.2f essence, needs %.0f", name, (uint32_t)unit_index, abilities->essence,
 		cost);
 	shadowrun_cast_failed(unit);
 	return FALSE;
@@ -1083,7 +1083,7 @@ static boolean shadowrun_magic_drain(
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic,
-	long levels_offset)
+	int32_t levels_offset)
 {
 	byte const *level = shadowrun_magic_level(magic, levels_offset);
 	real drain = level && unit->unit.actor_index == NONE ? *(real const *)(level + SHADOWRUN_MAGIC_LEVEL_DRAIN) : 0.0f;
@@ -1094,7 +1094,7 @@ static boolean shadowrun_magic_drain(
 /* where the caster's aim meets something within the range, from its eye a
 tenth along its aim (its 0x103DE0 and 0x112610) */
 static boolean shadowrun_magic_aim(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	real range,
 	real_point3d *origin,
@@ -1117,22 +1117,22 @@ and a network client's copies of the host's: the object, and the
 definition it was made from */
 static struct
 {
-	long object_index;
-	long definition_index;
+	int32_t object_index;
+	int32_t definition_index;
 } shadowrun_spell_scenery[MAXIMUM_SHADOWRUN_SPELL_SCENERY];
 
 /* (the host) a spell's scenery given a place, for its clients: a free
 one, else the oldest's (its object stays; its clients' copy goes) */
 static void shadowrun_spell_scenery_add(
-	long object_index,
-	long definition_index)
+	int32_t object_index,
+	int32_t definition_index)
 {
-	static long next_index;
-	long index, free_index = NONE;
+	static int32_t next_index;
+	int32_t index, free_index = NONE;
 
 	for (index = 0; index < MAXIMUM_SHADOWRUN_SPELL_SCENERY && free_index == NONE; index++)
 	{
-		long object = shadowrun_spell_scenery[index].object_index;
+		int32_t object = shadowrun_spell_scenery[index].object_index;
 
 		if (object == NONE || object == 0 || !object_try_and_get(object) ||
 			object_get(object)->definition_index != shadowrun_spell_scenery[index].definition_index)
@@ -1152,15 +1152,15 @@ static void shadowrun_spell_scenery_add(
 /* a scenery object of the spell's at a point, standing up, facing along the
 caster's aim, at a tenth of its scale to grow from (its 0x103BB0 and
 0x105BF0; NONE if not made) */
-static long shadowrun_magic_scenery_new(
-	long unit_index,
+static int32_t shadowrun_magic_scenery_new(
+	int32_t unit_index,
 	struct unit_datum *unit,
-	long definition_index,
+	int32_t definition_index,
 	real_point3d const *point,
 	real scale)
 {
 	struct object_placement_data placement;
-	long object_index;
+	int32_t object_index;
 
 	if (definition_index == NONE)
 		return NONE;
@@ -1185,7 +1185,7 @@ pushed away from the caster and up, full within the inner radius, less to
 the edge; bipeds by their level's resistance, with its damage effect;
 vehicles less */
 static void shadowrun_cast_gust(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
@@ -1198,7 +1198,7 @@ static void shadowrun_cast_gust(
 	real reach = range;
 	real radius = shadowrun_magic_real(magic, GUST_RADIUS);
 	real full_radius = shadowrun_magic_real(magic, GUST_FULL_RADIUS);
-	long pushed = 0;
+	int32_t pushed = 0;
 
 	if (!shadowrun_magic_pay(unit_index, unit, abilities, magic, GUST_LEVELS, "gust"))
 		return;
@@ -1248,7 +1248,7 @@ static void shadowrun_cast_gust(
 			what is left, and no climbing until it is on a wall again) */
 			{
 				struct shadowrun_climber *climber = shadowrun_climber_get(iterator.index);
-				long ticks = shadowrun_magic_long(magic, GUST_STUN_TICKS);
+				int32_t ticks = shadowrun_magic_long(magic, GUST_STUN_TICKS);
 
 				if (climber && ticks > climber->stun_ticks)
 				{
@@ -1266,14 +1266,14 @@ static void shadowrun_cast_gust(
 		object->object.translational_velocity.k += away.k * force;
 		pushed++;
 	}
-	shadowrun_mode_log("gust: cast by unit %08lX, %.1f along its aim, %ld pushed", (unsigned long)unit_index, reach,
+	shadowrun_mode_log("gust: cast by unit %08X, %.1f along its aim, %d pushed", (uint32_t)unit_index, reach,
 		pushed);
 }
 
 /* the tree planted at a point, its cost spent (the cast's and the
 thrown grenade's end) */
 static boolean shadowrun_tree_plant(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic,
@@ -1282,7 +1282,7 @@ static boolean shadowrun_tree_plant(
 {
 	real scale = real_random_range(shadowrun_magic_real(magic, TREE_SCALE_MINIMUM),
 		shadowrun_magic_real(magic, TREE_SCALE_MAXIMUM));
-	long tree_index = shadowrun_magic_scenery_new(unit_index, unit, shadowrun_magic_reference(magic, TREE_SCENERY), point,
+	int32_t tree_index = shadowrun_magic_scenery_new(unit_index, unit, shadowrun_magic_reference(magic, TREE_SCENERY), point,
 		scale);
 
 	if (tree_index == NONE)
@@ -1293,7 +1293,7 @@ static boolean shadowrun_tree_plant(
 	abilities->tree_grow_ticks = shadowrun_magic_long(magic, TREE_GROW_TICKS);
 	abilities->tree_effect_ticks = 0;
 	shadowrun_essence_spend(abilities, cost);
-	shadowrun_mode_log("tree of life: unit %08lX planted a tree (%.2f) at (%.2f %.2f %.2f)", (unsigned long)unit_index,
+	shadowrun_mode_log("tree of life: unit %08X planted a tree (%.2f) at (%.2f %.2f %.2f)", (uint32_t)unit_index,
 		scale, point->x, point->y, point->z);
 	return TRUE;
 }
@@ -1306,7 +1306,7 @@ grenade (the default), 1 planted where the aim meets the ground (2004's) */
 static short shadowrun_tree_grenade_type(
 	void)
 {
-	long config_integer(char const *name);
+	int32_t config_integer(char const *name);
 	struct game_globals *globals = scenario_get_game_globals();
 	struct game_globals_grenade *grenade;
 
@@ -1317,7 +1317,7 @@ static short shadowrun_tree_grenade_type(
 		static boolean logged = FALSE;
 
 		if (!logged)
-			shadowrun_mode_log("tree of life: planted: the globals have %ld grenades, no fourth", (long)globals->grenades.count);
+			shadowrun_mode_log("tree of life: planted: the globals have %d grenades, no fourth", (int32_t)globals->grenades.count);
 		logged = TRUE;
 		return NONE;
 	}
@@ -1328,7 +1328,7 @@ static short shadowrun_tree_grenade_type(
 /* its thrown grenade followed: found in the air, the tree where it went off
 (a second without one found: given back) */
 static void shadowrun_tree_grenade_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
@@ -1350,7 +1350,7 @@ static void shadowrun_tree_grenade_update(
 			if (object->definition_index == definition->projectile.index && object->object.owner_object_index == unit_index)
 			{
 				abilities->tree_grenade_index = iterator.index;
-				shadowrun_mode_log("tree of life: unit %08lX threw its tree", (unsigned long)unit_index);
+				shadowrun_mode_log("tree of life: unit %08X threw its tree", (uint32_t)unit_index);
 				break;
 			}
 		}
@@ -1359,7 +1359,7 @@ static void shadowrun_tree_grenade_update(
 			abilities->tree_thrown = FALSE;
 			mcc_grenades_set(unit_index, 3, 0);
 			unit->unit.current_grenade_index = unit->unit.desired_grenade_index = abilities->tree_previous_grenade;
-			shadowrun_mode_log("tree of life: unit %08lX threw nothing", (unsigned long)unit_index);
+			shadowrun_mode_log("tree of life: unit %08X threw nothing", (uint32_t)unit_index);
 		}
 		return;
 	}
@@ -1378,7 +1378,7 @@ static void shadowrun_tree_grenade_update(
 /* Tree of Life (its 0x164660): a tree where the aim meets the ground near
 by, of a random size it grows to; one at a time */
 static void shadowrun_cast_tree_of_life(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
@@ -1386,7 +1386,7 @@ static void shadowrun_cast_tree_of_life(
 	struct collision_result collision;
 	real_point3d origin;
 	real scale;
-	long tree_index;
+	int32_t tree_index;
 
 	if (abilities->tree_index != NONE && object_try_and_get(abilities->tree_index))
 		return;
@@ -1394,17 +1394,17 @@ static void shadowrun_cast_tree_of_life(
 	if (shadowrun_tree_grenade_type() == NONE &&
 		!shadowrun_magic_aim(unit_index, unit, shadowrun_magic_real(magic, TREE_RANGE), &origin, &collision))
 	{
-		shadowrun_mode_log("tree of life: unit %08lX aims at nothing near", (unsigned long)unit_index);
+		shadowrun_mode_log("tree of life: unit %08X aims at nothing near", (uint32_t)unit_index);
 		return;
 	}
 	/* (its cost is checked first, spent once the tree stands) */
 	{
 		byte const *level = shadowrun_magic_level(magic, TREE_LEVELS);
-		real cost = level && unit->unit.actor_index == NONE ? (real)*(long const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
+		real cost = level && unit->unit.actor_index == NONE ? (real)*(int32_t const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
 
 		if (abilities->essence < cost)
 		{
-			shadowrun_mode_log("tree of life: unit %08lX has %.2f essence, needs %.0f", (unsigned long)unit_index,
+			shadowrun_mode_log("tree of life: unit %08X has %.2f essence, needs %.0f", (uint32_t)unit_index,
 				abilities->essence, cost);
 			shadowrun_cast_failed(unit);
 			return;
@@ -1420,7 +1420,7 @@ static void shadowrun_cast_tree_of_life(
 			{
 				mcc_grenades_set(unit_index, 3, 0);
 				unit->unit.current_grenade_index = unit->unit.desired_grenade_index = previous;
-				shadowrun_mode_log("tree of life: unit %08lX can't throw now", (unsigned long)unit_index);
+				shadowrun_mode_log("tree of life: unit %08X can't throw now", (uint32_t)unit_index);
 				return;
 			}
 			shadowrun_magic_cast_effects(unit_index, magic, TREE_CAST_DAMAGE, TREE_CAST_EFFECT);
@@ -1448,7 +1448,7 @@ static void shadowrun_tree_update(
 	byte const *magic)
 {
 	struct object_datum *tree = abilities->tree_index != NONE ? object_try_and_get(abilities->tree_index) : NULL;
-	long grow = shadowrun_magic_long(magic, TREE_GROW_TICKS);
+	int32_t grow = shadowrun_magic_long(magic, TREE_GROW_TICKS);
 	real radius = shadowrun_magic_real(magic, TREE_HEAL_RADIUS);
 	real rate = shadowrun_magic_real(magic, TREE_HEAL_RATE);
 	boolean effects_now;
@@ -1499,7 +1499,7 @@ static void shadowrun_tree_update(
 something, each at a random size, grown over the tag's ticks; they stand
 the tag's lifetime (its own lists them at 0x333DF0, cleared each round) */
 static void shadowrun_cast_strangle(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
@@ -1507,10 +1507,10 @@ static void shadowrun_cast_strangle(
 	struct collision_result collision;
 	real_point3d origin;
 	real_vector3d side, ahead;
-	long count = MIN(shadowrun_magic_long(magic, STRANGLE_COUNT), MAXIMUM_SHADOWRUN_THORNS);
+	int32_t count = MIN(shadowrun_magic_long(magic, STRANGLE_COUNT), MAXIMUM_SHADOWRUN_THORNS);
 	real spacing = shadowrun_magic_real(magic, STRANGLE_SPACING);
 	real jitter = shadowrun_magic_real(magic, STRANGLE_JITTER);
-	long thorn;
+	int32_t thorn;
 
 	if (!shadowrun_magic_pay(unit_index, unit, abilities, magic, STRANGLE_LEVELS, "strangle"))
 		return;
@@ -1519,7 +1519,7 @@ static void shadowrun_cast_strangle(
 	/* (the 2005 build's, where the tag has its wall of fire: the Shaman's
 	Firewall, shadowrun_enemies.c) */
 	{
-		long firewall_cooldown;
+		int32_t firewall_cooldown;
 
 		if (shadowrun_firewall_cast(unit_index, magic, abilities->actor_aims ? &abilities->actor_target : NULL,
 			&firewall_cooldown))
@@ -1540,7 +1540,7 @@ static void shadowrun_cast_strangle(
 	abilities->thorn_count = 0;
 	if (!shadowrun_magic_aim(unit_index, unit, shadowrun_magic_real(magic, STRANGLE_RANGE), &origin, &collision))
 	{
-		shadowrun_mode_log("strangle: unit %08lX aims at nothing in range", (unsigned long)unit_index);
+		shadowrun_mode_log("strangle: unit %08X aims at nothing in range", (uint32_t)unit_index);
 		return;
 	}
 	ahead = unit->unit.aiming_vector;
@@ -1558,7 +1558,7 @@ static void shadowrun_cast_strangle(
 		real_point3d start;
 		real_vector3d drop;
 		struct collision_result ground;
-		long thorn_index;
+		int32_t thorn_index;
 		real scale;
 
 		start.x = collision.point.x + (ahead.i * (real)cos(angle) + side.i * (real)sin(angle)) * ring;
@@ -1580,7 +1580,7 @@ static void shadowrun_cast_strangle(
 		abilities->thorn_count++;
 	}
 	abilities->thorn_ticks = shadowrun_magic_long(magic, STRANGLE_LIFETIME);
-	shadowrun_mode_log("strangle: cast by unit %08lX, %ld thorns (%s) at (%.2f %.2f %.2f)", (unsigned long)unit_index,
+	shadowrun_mode_log("strangle: cast by unit %08X, %d thorns (%s) at (%.2f %.2f %.2f)", (uint32_t)unit_index,
 		abilities->thorn_count, shadowrun_magic_reference(magic, STRANGLE_SCENERY) != NONE ?
 		tag_get_name(shadowrun_magic_reference(magic, STRANGLE_SCENERY)) : "none",
 		collision.point.x, collision.point.y, collision.point.z);
@@ -1592,8 +1592,8 @@ static void shadowrun_strangle_update(
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
 {
-	long grow = MAX(shadowrun_magic_long(magic, STRANGLE_GROW_TICKS), 1);
-	long thorn;
+	int32_t grow = MAX(shadowrun_magic_long(magic, STRANGLE_GROW_TICKS), 1);
+	int32_t thorn;
 	real fraction;
 
 	if (abilities->thorn_count == 0)
@@ -1630,16 +1630,16 @@ static void shadowrun_strangle_update(
 /* a creature of a caster's (its unit's 0x5A5 summoned or 0x5A6 raised,
 its caster's player at 0x5C8), a free slot taken */
 static void shadowrun_creature_add(
-	long unit_index,
-	long caster_player_index,
+	int32_t unit_index,
+	int32_t caster_player_index,
 	boolean raised)
 {
-	long creature;
-	long free_creature = NONE;
+	int32_t creature;
+	int32_t free_creature = NONE;
 
 	for (creature = 0; creature < MAXIMUM_SHADOWRUN_CREATURES; creature++)
 	{
-		long object_index = shadowrun_creatures[creature].object_index;
+		int32_t object_index = shadowrun_creatures[creature].object_index;
 
 		if (object_index == unit_index || object_index == NONE || !object_try_and_get(object_index))
 		{
@@ -1650,7 +1650,7 @@ static void shadowrun_creature_add(
 	}
 	if (free_creature == NONE)
 	{
-		shadowrun_mode_log("creatures: no room for unit %08lX", (unsigned long)unit_index);
+		shadowrun_mode_log("creatures: no room for unit %08X", (uint32_t)unit_index);
 		return;
 	}
 	shadowrun_creatures[free_creature].object_index = unit_index;
@@ -1661,8 +1661,8 @@ static void shadowrun_creature_add(
 
 /* an actor's unit, NONE when the actor or its unit is gone or dead (its
 0x160030's test) */
-static long shadowrun_actor_living_unit(
-	long actor_index)
+static int32_t shadowrun_actor_living_unit(
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_index != NONE ? actor_try_and_get(actor_index) : NULL;
 	struct object_datum *object = actor && actor->meta.unit_index != NONE ? object_try_and_get(actor->meta.unit_index) : NULL;
@@ -1676,22 +1676,22 @@ static long shadowrun_actor_living_unit(
 its ai_place does (its 0x43030, then 0x4A210: Halo's encounter_create, there
 handing back the actor it placed last); NONE when it has none or placed
 none */
-static long shadowrun_actor_place(
+static int32_t shadowrun_actor_place(
 	char const *ai_name)
 {
-	long ai_reference = NONE;
-	long encounter_index, squad_index, platoon_index;
-	long before[64];
-	long before_count = 0;
+	int32_t ai_reference = NONE;
+	int32_t encounter_index, squad_index, platoon_index;
+	int32_t before[64];
+	int32_t before_count = 0;
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long placed = NONE;
+	int32_t placed = NONE;
 
 	if (!ai_name[0] || !ai_index_from_string(global_scenario_get(), ai_name, &ai_reference) || ai_reference == NONE)
 		return NONE;
 	encounter_index = ai_reference & UNSIGNED_SHORT_MAX;
-	squad_index = ((unsigned long)ai_reference >> 30) == 2 ? (ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
-	platoon_index = ((unsigned long)ai_reference >> 30) == 1 ? (ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
+	squad_index = ((uint32_t)ai_reference >> 30) == 2 ? (ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
+	platoon_index = ((uint32_t)ai_reference >> 30) == 1 ? (ai_reference >> 16) & UNSIGNED_CHAR_MAX : NONE;
 	/* (what the encounter had, to find the one it places) */
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
@@ -1703,7 +1703,7 @@ static long shadowrun_actor_place(
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long index;
+		int32_t index;
 
 		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) != encounter_index)
 			continue;
@@ -1723,17 +1723,17 @@ the "spirit" encounter's squad with that palette's actor in place of its
 bear, the encounter's places and team kept. The setting
 shadowrun.summon_elemental: "elemental" (that actor where the map has it,
 the default) or "spirit" (the bear, the map's own) */
-static long shadowrun_summon_place(
+static int32_t shadowrun_summon_place(
 	char const *name)
 {
-	long config_integer(char const *name);
+	int32_t config_integer(char const *name);
 	struct scenario *scenario = global_scenario_get();
-	long reference = NONE;
-	long palette_index;
+	int32_t reference = NONE;
+	int32_t palette_index;
 	struct encounter_definition *encounter;
 	struct squad_definition *squad;
 	short saved;
-	long actor_index;
+	int32_t actor_index;
 
 	if (strcmp(name, "spirit") || shadowrun_mode_option_integer("shadowrun.summon_elemental") == 1 ||
 		!ai_index_from_string(scenario, name, &reference) || reference == NONE)
@@ -1763,12 +1763,12 @@ static long shadowrun_summon_place(
 caster's team, its colors the caster's (its 0x84770), counted as the
 caster's for its kills */
 static void shadowrun_creature_take(
-	long actor_index,
-	long caster_player_index,
+	int32_t actor_index,
+	int32_t caster_player_index,
 	boolean raised)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long unit_index = actor->meta.unit_index;
+	int32_t unit_index = actor->meta.unit_index;
 	struct player_datum *caster = caster_player_index != NONE ? player_try_and_get(caster_player_index) : NULL;
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
 
@@ -1790,19 +1790,19 @@ static void shadowrun_creature_take(
 /* a caster's creatures no more alive let go (its 0x160030 for the
 elementals, giving back the essence each held; 0x1607F0's own loop for
 the raised): how many are left */
-static long shadowrun_summons_update(
+static int32_t shadowrun_summons_update(
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
 {
 	byte const *level = shadowrun_magic_level(magic, SUMMON_LEVELS);
-	long held = level && unit->unit.actor_index == NONE ? shadowrun_magic_long(level, SHADOWRUN_MAGIC_LEVEL_HELD) : 0;
-	long living = 0;
-	long index;
+	int32_t held = level && unit->unit.actor_index == NONE ? shadowrun_magic_long(level, SHADOWRUN_MAGIC_LEVEL_HELD) : 0;
+	int32_t living = 0;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_SHADOWRUN_SUMMONS; index++)
 	{
-		long actor_index = abilities->summon_actor_indices[index];
+		int32_t actor_index = abilities->summon_actor_indices[index];
 
 		if (actor_index == NONE)
 			continue;
@@ -1814,16 +1814,16 @@ static long shadowrun_summons_update(
 		/* (its HUD's marker for it cleared too, 0xC8FC0: not drawn here) */
 		abilities->essence_held -= held;
 		abilities->summon_actor_indices[index] = NONE;
-		shadowrun_mode_log("summon elemental: actor %08lX gone, %ld essence back", (unsigned long)actor_index, held);
+		shadowrun_mode_log("summon elemental: actor %08X gone, %d essence back", (uint32_t)actor_index, held);
 	}
 	return living;
 }
 
-static long shadowrun_zombies_living(
+static int32_t shadowrun_zombies_living(
 	struct shadowrun_unit_abilities *abilities)
 {
-	long living = 0;
-	long index;
+	int32_t living = 0;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_SHADOWRUN_ZOMBIES; index++)
 	{
@@ -1842,16 +1842,16 @@ its tag's 0x104 on): an actor of the encounter its tag names (0xA8) where
 the body lay, the caster's, with the tag's effect on it (0xD0) and its
 damage effect (0xE0); FALSE when none was placed */
 static boolean shadowrun_zombie_raise(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic,
 	real_point3d const *position)
 {
 	char name[TAG_STRING_LENGTH + 1];
-	long actor_index;
-	long zombie_unit_index;
-	long index;
+	int32_t actor_index;
+	int32_t zombie_unit_index;
+	int32_t index;
 
 	csstrncpy(name, (char const *)(magic + RESURRECTION_ZOMBIE_ENCOUNTER), sizeof(name) - 1);
 	name[TAG_STRING_LENGTH] = 0;
@@ -1878,15 +1878,15 @@ static boolean shadowrun_zombie_raise(
 		shadowrun_magic_damage(unit_index, unit_index, shadowrun_magic_reference(magic, RESURRECTION_ZOMBIE_DAMAGE), NULL);
 		shadowrun_unit_effect(zombie_unit_index, (struct tag_reference const *)(magic + RESURRECTION_ZOMBIE_EFFECT));
 	}
-	shadowrun_mode_log("resurrection: zombie actor %08lX (unit %08lX) raised for player %08lX", (unsigned long)actor_index,
-		(unsigned long)zombie_unit_index, (unsigned long)unit->unit.player_index);
+	shadowrun_mode_log("resurrection: zombie actor %08X (unit %08X) raised for player %08X", (uint32_t)actor_index,
+		(uint32_t)zombie_unit_index, (uint32_t)unit->unit.player_index);
 	return TRUE;
 }
 
 /* the player a dead body was the unit of (its unit's 0x1DC): the player
 whose dead unit it is, else the unit's own */
-static long shadowrun_body_player(
-	long body_index,
+static int32_t shadowrun_body_player(
+	int32_t body_index,
 	struct unit_datum *body)
 {
 	struct data_iterator iterator;
@@ -1901,7 +1901,7 @@ static long shadowrun_body_player(
 	return body->unit.player_index;
 }
 
-static void shadowrun_resurrection_raise(long unit_index, struct unit_datum *unit,
+static void shadowrun_resurrection_raise(int32_t unit_index, struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities, byte const *magic, real size);
 
 /* Resurrection (its 0x1607F0): the dead of the caster's team near it come
@@ -1909,14 +1909,14 @@ back where they lie, their players spawned there at once (its tag's 0x104
 off: with it on, its own raises them as actors, not here), their bodies
 gone */
 static void shadowrun_cast_resurrection(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
 {
 	byte const *level = shadowrun_magic_level(magic, RESURRECTION_LEVELS);
-	real cost = level && unit->unit.actor_index == NONE ? (real)*(long const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
-	long zombies = shadowrun_zombies_living(abilities);
+	real cost = level && unit->unit.actor_index == NONE ? (real)*(int32_t const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
+	int32_t zombies = shadowrun_zombies_living(abilities);
 
 	/* (no more than its tag's raised dead alive, twenty at most: 0x1608A0) */
 	if (zombies >= MAXIMUM_SHADOWRUN_ZOMBIES || zombies >= shadowrun_magic_long(magic, RESURRECTION_ZOMBIE_MAXIMUM))
@@ -1926,7 +1926,7 @@ static void shadowrun_cast_resurrection(
 	abilities->cooldown = shadowrun_magic_long(magic, RESURRECTION_COOLDOWN);
 	if (abilities->essence < cost)
 	{
-		shadowrun_mode_log("resurrection: unit %08lX has %.2f essence, needs %.0f", (unsigned long)unit_index,
+		shadowrun_mode_log("resurrection: unit %08X has %.2f essence, needs %.0f", (uint32_t)unit_index,
 			abilities->essence, cost);
 		shadowrun_cast_failed(unit);
 		return;
@@ -1950,8 +1950,8 @@ static void shadowrun_cast_resurrection(
 		abilities->resurrection_ball_index = object_new(&data);
 		if (abilities->resurrection_ball_index != NONE)
 			object_get(abilities->resurrection_ball_index)->object.scale = 0.0001f;
-		shadowrun_mode_log("resurrection: unit %08lX channels for %ld ticks (ball %08lX)", (unsigned long)unit_index,
-			abilities->resurrection_ticks, (unsigned long)abilities->resurrection_ball_index);
+		shadowrun_mode_log("resurrection: unit %08X channels for %d ticks (ball %08X)", (uint32_t)unit_index,
+			abilities->resurrection_ticks, (uint32_t)abilities->resurrection_ball_index);
 		return;
 	}
 	shadowrun_resurrection_raise(unit_index, unit, abilities, magic, 1.0f);
@@ -1960,7 +1960,7 @@ static void shadowrun_cast_resurrection(
 /* Resurrection's raise: the dead of the caster's team within its radius
 (times the channel's ball's size) */
 static void shadowrun_resurrection_raise(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic,
@@ -1970,9 +1970,9 @@ static void shadowrun_resurrection_raise(
 	struct object_datum *object;
 	real radius = shadowrun_magic_real(magic, RESURRECTION_RADIUS) * size + unit->object.bounding_sphere_radius;
 	byte const *level = shadowrun_magic_level(magic, RESURRECTION_LEVELS);
-	real cost = level && unit->unit.actor_index == NONE ? (real)*(long const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
-	long raised = 0;
-	long zombies = shadowrun_zombies_living(abilities);
+	real cost = level && unit->unit.actor_index == NONE ? (real)*(int32_t const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
+	int32_t raised = 0;
+	int32_t zombies = shadowrun_zombies_living(abilities);
 	boolean campaign = !game_engine_running();
 
 	shadowrun_magic_cast_effects(unit_index, magic, RESURRECTION_CAST_DAMAGE, RESURRECTION_CAST_EFFECT);
@@ -1980,14 +1980,14 @@ static void shadowrun_resurrection_raise(
 	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 	{
 		struct unit_datum *body = (struct unit_datum *)object;
-		long body_index = iterator.index;
-		long player_index;
+		int32_t body_index = iterator.index;
+		int32_t player_index;
 		struct player_datum *player;
 
 		if (TEST_FLAG(object->object.damage_flags, _object_dead_bit))
 		{
-			shadowrun_mode_log("resurrection: body %08lX team %d (caster's %d) %.2f away (within %.2f)",
-				(unsigned long)iterator.index, (int)object->object.owner_team_index, (int)unit->object.owner_team_index,
+			shadowrun_mode_log("resurrection: body %08X team %d (caster's %d) %.2f away (within %.2f)",
+				(uint32_t)iterator.index, (int)object->object.owner_team_index, (int)unit->object.owner_team_index,
 				sqrtf(distance_squared3d(&object->object.bounding_sphere_center, &unit->object.bounding_sphere_center)), radius);
 		}
 		if (!TEST_FLAG(object->object.damage_flags, _object_dead_bit) ||
@@ -2006,8 +2006,8 @@ static void shadowrun_resurrection_raise(
 			vector_from_points3d(&unit->object.bounding_sphere_center, &object->object.bounding_sphere_center, &to_body);
 			if (to_body.i * unit->object.forward.i + to_body.j * unit->object.forward.j < 0.0f)
 			{
-				shadowrun_mode_log("resurrection: body %08lX behind the caster (forward %.2f %.2f, to it %.2f %.2f)",
-					(unsigned long)body_index, unit->object.forward.i, unit->object.forward.j, to_body.i, to_body.j);
+				shadowrun_mode_log("resurrection: body %08X behind the caster (forward %.2f %.2f, to it %.2f %.2f)",
+					(uint32_t)body_index, unit->object.forward.i, unit->object.forward.j, to_body.i, to_body.j);
 				continue;
 			}
 		}
@@ -2034,14 +2034,14 @@ static void shadowrun_resurrection_raise(
 		player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 		if (!player || player->unit_index != NONE)
 		{
-			shadowrun_mode_log("resurrection: body %08lX has no player waiting (%08lX)", (unsigned long)body_index,
-				(unsigned long)player_index);
+			shadowrun_mode_log("resurrection: body %08X has no player waiting (%08X)", (uint32_t)body_index,
+				(uint32_t)player_index);
 			continue;
 		}
 		if (!game_engine_shadowrun_resurrect(player_index, &object->object.bounding_sphere_center))
 		{
-			shadowrun_mode_log("resurrection: body %08lX: its player %08lX cannot spawn now", (unsigned long)body_index,
-				(unsigned long)player_index);
+			shadowrun_mode_log("resurrection: body %08X: its player %08X cannot spawn now", (uint32_t)body_index,
+				(uint32_t)player_index);
 			continue;
 		}
 		object_delete(body_index);
@@ -2049,7 +2049,7 @@ static void shadowrun_resurrection_raise(
 	}
 	if (raised > 0)
 		shadowrun_essence_spend(abilities, cost);
-	shadowrun_mode_log("resurrection: cast by unit %08lX, %ld raised", (unsigned long)unit_index, raised);
+	shadowrun_mode_log("resurrection: cast by unit %08X, %d raised", (uint32_t)unit_index, raised);
 }
 
 /* Summon Elemental (its 0x160150): an actor from the map's encounter its
@@ -2060,7 +2060,7 @@ holds more (0x108) off its most until it dies (0x160030 gives it back).
 Aimed at one of the caster's own living elementals, the cast sends it away
 instead */
 static void shadowrun_cast_summon_elemental(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
@@ -2068,13 +2068,13 @@ static void shadowrun_cast_summon_elemental(
 	byte const *level = shadowrun_magic_level(magic, SUMMON_LEVELS);
 	boolean paying = level && unit->unit.actor_index == NONE;
 	real cost = paying ? (real)shadowrun_magic_long(level, SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0.0f;
-	long held = paying ? shadowrun_magic_long(level, SHADOWRUN_MAGIC_LEVEL_HELD) : 0;
+	int32_t held = paying ? shadowrun_magic_long(level, SHADOWRUN_MAGIC_LEVEL_HELD) : 0;
 	real range = shadowrun_magic_real(magic, SUMMON_RANGE);
-	long living = shadowrun_summons_update(unit, abilities, magic);
+	int32_t living = shadowrun_summons_update(unit, abilities, magic);
 	struct collision_result collision;
 	real_point3d origin, point;
 	char name[TAG_STRING_LENGTH + 1];
-	long actor_index, summon_unit_index, index;
+	int32_t actor_index, summon_unit_index, index;
 
 	if (living >= MAXIMUM_SHADOWRUN_SUMMONS)
 		return;
@@ -2084,7 +2084,7 @@ static void shadowrun_cast_summon_elemental(
 	{
 		for (index = 0; index < MAXIMUM_SHADOWRUN_SUMMONS; index++)
 		{
-			long actor = abilities->summon_actor_indices[index];
+			int32_t actor = abilities->summon_actor_indices[index];
 
 			if (actor != NONE && shadowrun_actor_living_unit(actor) == collision.object_index)
 			{
@@ -2092,8 +2092,8 @@ static void shadowrun_cast_summon_elemental(
 				abilities->essence_held -= held;
 				abilities->summon_actor_indices[index] = NONE;
 				abilities->cooldown = shadowrun_magic_long(magic, SUMMON_COOLDOWN);
-				shadowrun_mode_log("summon elemental: unit %08lX sent its elemental (actor %08lX) away", (unsigned long)unit_index,
-					(unsigned long)actor);
+				shadowrun_mode_log("summon elemental: unit %08X sent its elemental (actor %08X) away", (uint32_t)unit_index,
+					(uint32_t)actor);
 				return;
 			}
 		}
@@ -2116,8 +2116,8 @@ static void shadowrun_cast_summon_elemental(
 	/* (enough essence, and room under its most for what it holds: 0x15CE50) */
 	if (abilities->essence - cost < 0.0f || !shadowrun_essence_hold(unit, abilities, held))
 	{
-		shadowrun_mode_log("summon elemental: unit %08lX has %.2f essence (%ld held), needs %.0f and %ld to hold",
-			(unsigned long)unit_index, abilities->essence, abilities->essence_held, cost, held);
+		shadowrun_mode_log("summon elemental: unit %08X has %.2f essence (%d held), needs %.0f and %d to hold",
+			(uint32_t)unit_index, abilities->essence, abilities->essence_held, cost, held);
 		shadowrun_cast_failed(unit);
 		return;
 	}
@@ -2132,7 +2132,7 @@ static void shadowrun_cast_summon_elemental(
 	the map has no "elemental" */
 	{
 		static boolean logged = FALSE;
-		long reference = NONE;
+		int32_t reference = NONE;
 
 		if (!strcmp(name, "elemental") &&
 			(!ai_index_from_string(global_scenario_get(), name, &reference) || reference == NONE) &&
@@ -2161,7 +2161,7 @@ static void shadowrun_cast_summon_elemental(
 	caster's unit, 0x16370). Here Halo's following for the encounter: its
 	follow target the caster, near; on both builds' maps) */
 	{
-		long reference = NONE;
+		int32_t reference = NONE;
 
 		if (ai_index_from_string(global_scenario_get(), name, &reference) && reference != NONE)
 		{
@@ -2186,22 +2186,22 @@ static void shadowrun_cast_summon_elemental(
 	points 0x2C9F24, taken off as it dies: 0xC8EC0). Picked and logged here,
 	not drawn yet) */
 	{
-		long names_index = shadowrun_magic_reference(magic, SUMMON_NAMES);
+		int32_t names_index = shadowrun_magic_reference(magic, SUMMON_NAMES);
 		struct tag_block const *names = names_index != NONE ?
 			(struct tag_block const *)tag_get(0x75737472 /* 'ustr' */, names_index) : NULL;
 
 		if (names && names->count > 0)
 		{
-			short name_index = (short)PIN((long)real_random_range(0.0f, (real)names->count), 0, names->count - 1);
+			short name_index = (short)PIN((int32_t)real_random_range(0.0f, (real)names->count), 0, names->count - 1);
 			wchar_t const *name = unicode_string_list_get_string(names_index, name_index);
 			char text[64];
-			long length;
+			int32_t length;
 
-			for (length = 0; name && name[length] && length < (long)sizeof(text) - 1; length++)
+			for (length = 0; name && name[length] && length < (int32_t)sizeof(text) - 1; length++)
 				text[length] = name[length] < 0x80 ? (char)name[length] : '?';
 			text[length] = 0;
 			shadowrun_creature_name(summon_unit_index, name_index);
-			shadowrun_mode_log("summon elemental: its name is \"%s\" (%d of %ld)", text, (int)name_index, names->count);
+			shadowrun_mode_log("summon elemental: its name is \"%s\" (%d of %d)", text, (int)name_index, names->count);
 		}
 	}
 	object_set_position(summon_unit_index, &point, NULL, NULL);
@@ -2214,17 +2214,17 @@ static void shadowrun_cast_summon_elemental(
 		shadowrun_magic_damage(unit_index, unit_index, shadowrun_magic_reference(magic, SUMMON_DAMAGE), &away);
 	}
 	shadowrun_unit_effect(summon_unit_index, (struct tag_reference const *)(magic + SUMMON_BIRTH_EFFECT));
-	shadowrun_mode_log("summon elemental: unit %08lX summoned actor %08lX (unit %08lX) at (%.2f %.2f %.2f), %ld alive",
-		(unsigned long)unit_index, (unsigned long)actor_index, (unsigned long)summon_unit_index, point.x, point.y, point.z,
+	shadowrun_mode_log("summon elemental: unit %08X summoned actor %08X (unit %08X) at (%.2f %.2f %.2f), %d alive",
+		(uint32_t)unit_index, (uint32_t)actor_index, (uint32_t)summon_unit_index, point.x, point.y, point.z,
 		living + 1);
 }
 
 /* a lasting spell's looping effect on the caster (its 0x79160, kept at its
 0x700), or none */
 static void shadowrun_magic_looping_effect(
-	long unit_index,
+	int32_t unit_index,
 	struct shadowrun_unit_abilities *abilities,
-	long definition_index)
+	int32_t definition_index)
 {
 	if (abilities->looping_effect_index != NONE)
 		effect_stop(abilities->looping_effect_index, TRUE);
@@ -2235,14 +2235,14 @@ static void shadowrun_magic_looping_effect(
 
 /* Spirit Animal's end (its 0x160E40): its size back */
 static void shadowrun_spirit_animal_end(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
 	unit->object.scale = 1.0f;
 	abilities->spirit_animal = FALSE;
 	shadowrun_magic_looping_effect(unit_index, abilities, NONE);
-	shadowrun_mode_log("spirit animal: unit %08lX is itself again", (unsigned long)unit_index);
+	shadowrun_mode_log("spirit animal: unit %08X is itself again", (uint32_t)unit_index);
 }
 
 /* the 2005 build's Smartlink while on (its unit update 0x163ED0 calls
@@ -2253,13 +2253,13 @@ t1ed's 0x29C projectile ("weapons\laser\laser"), made anew at its eye
 along its aim, without speed (0x112720; FASA's hangs it from the weapon's
 marker, here from below and right of the eye) */
 static void shadowrun_smartlink_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
 	byte const *tech = shadowrun_tech_tag(unit, 1);
-	long laser = tech && *(unsigned long const *)(tech + 0x29C) == 0x70726F6A /* 'proj' */ ?
-		*(long const *)(tech + 0x29C + 0xC) : NONE;
+	int32_t laser = tech && *(uint32_t const *)(tech + 0x29C) == 0x70726F6A /* 'proj' */ ?
+		*(int32_t const *)(tech + 0x29C + 0xC) : NONE;
 	boolean on = unit->unit.player_index != NONE && !TEST_FLAG(unit->object.damage_flags, _object_dead_bit) &&
 		shadowrun_abilities_tech_on(unit->unit.player_index, SHADOWRUN_TECH_SMARTLINK);
 	struct collision_result collision;
@@ -2309,7 +2309,7 @@ static void shadowrun_smartlink_update(
 		static boolean logged = FALSE;
 
 		if (!logged)
-			shadowrun_mode_log("smartlink: unit %08lX's laser (%s) %s", (unsigned long)unit_index, tag_get_name(laser),
+			shadowrun_mode_log("smartlink: unit %08X's laser (%s) %s", (uint32_t)unit_index, tag_get_name(laser),
 				abilities->laser_index != NONE ? "made" : "not made");
 		logged = TRUE;
 	}
@@ -2318,7 +2318,7 @@ static void shadowrun_smartlink_update(
 /* Spirit Animal (its 0x1656C0): cast again, it ends; else, paid, the
 caster becomes its beast: a looping effect, and it grows */
 static void shadowrun_cast_spirit_animal(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
@@ -2335,14 +2335,14 @@ static void shadowrun_cast_spirit_animal(
 	abilities->grow_ticks = 0;
 	abilities->spirit_animal = TRUE;
 	shadowrun_magic_looping_effect(unit_index, abilities, shadowrun_magic_reference(magic, SPIRIT_EFFECT));
-	shadowrun_mode_log("spirit animal: unit %08lX takes its spirit's shape", (unsigned long)unit_index);
+	shadowrun_mode_log("spirit animal: unit %08X takes its spirit's shape", (uint32_t)unit_index);
 }
 
 /* while a spirit animal (its 0x165830): the drain, its end without the
 essence or with another slot taken; it grows to 1.7 over the cast's
 first fifteen ticks */
 static void shadowrun_spirit_animal_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
@@ -2365,12 +2365,12 @@ static void shadowrun_spirit_animal_update(
 /* Ghost's end (its 0x158300): seen again, its shields' most back from its
 collision model, full if it has any */
 static void shadowrun_ghost_end(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
 	struct object_definition const *definition = (struct object_definition const *)object_definition_get(unit->definition_index);
-	long collision_index = definition->object.collision_model.index;
+	int32_t collision_index = definition->object.collision_model.index;
 	byte const *collision_model = collision_index != NONE ? (byte const *)tag_get(0x636F6C6C /* 'coll' */, collision_index) : NULL;
 
 	abilities->ghost = FALSE;
@@ -2381,14 +2381,14 @@ static void shadowrun_ghost_end(
 		unit->object.maximum_shield_vitality = *(real const *)(collision_model + 0xCC);
 		unit->object.shield_vitality = unit->object.maximum_shield_vitality > 0.0f ? 1.0f : 0.0f;
 	}
-	shadowrun_mode_log("ghost: unit %08lX is seen again", (unsigned long)unit_index);
+	shadowrun_mode_log("ghost: unit %08X is seen again", (uint32_t)unit_index);
 }
 
 /* Ghost (its 0x15F8E0): cast again, it ends; else the caster is
 camouflaged (its unit's flag 4: Halo's active camouflage), with a looping
 effect; nothing paid at the cast */
 static void shadowrun_cast_ghost(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
@@ -2403,13 +2403,13 @@ static void shadowrun_cast_ghost(
 	SET_FLAG(unit->unit.flags, _unit_active_camouflaged_bit, TRUE);
 	shadowrun_magic_cast_effects(unit_index, magic, GHOST_CAST_DAMAGE, GHOST_CAST_EFFECT);
 	shadowrun_magic_looping_effect(unit_index, abilities, shadowrun_magic_reference(magic, GHOST_EFFECT));
-	shadowrun_mode_log("ghost: unit %08lX is unseen", (unsigned long)unit_index);
+	shadowrun_mode_log("ghost: unit %08X is unseen", (uint32_t)unit_index);
 }
 
 /* while a ghost (its 0x15F9C0): the drain; it ends without the essence,
 when it melees or fires, or another slot is taken */
 static void shadowrun_ghost_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
@@ -2434,12 +2434,12 @@ one unit before the caster; at its end the ball goes, its effect (0x90)
 plays and the dead within its radius are raised. Its caster's death ends
 it */
 static void shadowrun_resurrection_channel_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *magic)
 {
-	long total;
+	int32_t total;
 	real size;
 	struct object_datum *ball;
 
@@ -2454,7 +2454,7 @@ static void shadowrun_resurrection_channel_update(
 		abilities->resurrection_ball_index = NONE;
 		abilities->resurrecting = FALSE;
 		abilities->resurrection_ticks = 0;
-		shadowrun_mode_log("resurrection: unit %08lX died channelling", (unsigned long)unit_index);
+		shadowrun_mode_log("resurrection: unit %08X died channelling", (uint32_t)unit_index);
 		return;
 	}
 	total = MAX(shadowrun_magic_long(magic,
@@ -2487,7 +2487,7 @@ static void shadowrun_resurrection_channel_update(
 /* a cast of the selected magic other than Teleport (its table at
 0x16A340), and the lasting ones each tick (0x169B5E on) */
 static void shadowrun_other_magic_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	boolean cast)
@@ -2533,15 +2533,15 @@ static void shadowrun_other_magic_update(
 player's unit has that magic, selected, and casts it every three seconds
 once its essence is full, aiming 45 degrees down */
 static void shadowrun_test_spell(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
 	static boolean logged = FALSE;
 	char const *value = getenv("HALO_SHADOWRUN_TEST_SPELL");
-	long slot = value ? atol(value) : 0;
+	int32_t slot = value ? atol(value) : 0;
 	real essence;
-	long maximum;
+	int32_t maximum;
 
 	if (slot < 1 || slot > NUMBER_OF_SHADOWRUN_ABILITIES || DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index) != 0)
 		return;
@@ -2568,10 +2568,10 @@ static void shadowrun_test_spell(
 /* a test's switch (HALO_SHADOWRUN_TEST_ANTIMAGIC=1, logged): the first
 player's unit gets two anti-magic grenades, once, with them in hand */
 static void shadowrun_test_antimagic(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit)
 {
-	static long given_unit_index = NONE;
+	static int32_t given_unit_index = NONE;
 	char const *value = getenv("HALO_SHADOWRUN_TEST_ANTIMAGIC");
 
 	if (!value || atol(value) == 0 || DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index) != 0 ||
@@ -2584,7 +2584,7 @@ static void shadowrun_test_antimagic(
 	shadowrun_abilities_add_antimagic_grenade(unit->unit.player_index);
 	unit->unit.current_grenade_index = SHADOWRUN_ANTIMAGIC_GRENADE_TYPE;
 	unit->unit.desired_grenade_index = SHADOWRUN_ANTIMAGIC_GRENADE_TYPE;
-	shadowrun_mode_log("test: the first player has %ld anti-magic grenades in hand (HALO_SHADOWRUN_TEST_ANTIMAGIC)",
+	shadowrun_mode_log("test: the first player has %d anti-magic grenades in hand (HALO_SHADOWRUN_TEST_ANTIMAGIC)",
 		shadowrun_abilities_antimagic_grenades(unit->unit.player_index));
 }
 
@@ -2592,13 +2592,13 @@ static void shadowrun_test_antimagic(
 effect on the caster, nothing else (what it did comes with the host's
 objects) */
 static void shadowrun_client_cast_effect(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
-	long slot)
+	int32_t slot)
 {
 	struct shadowrun_teleport_definition const *teleport;
 	byte const *magic;
-	long effect_offset = NONE;
+	int32_t effect_offset = NONE;
 
 	switch (slot)
 	{
@@ -2624,7 +2624,7 @@ static void shadowrun_client_cast_effect(
 copy: the cast effects, the looping effects, Ghost's camouflage and the
 spirit's size; what the casts do comes with the host's objects */
 static void shadowrun_client_unit_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
@@ -2635,7 +2635,7 @@ static void shadowrun_client_unit_update(
 	{
 		abilities->casts_seen = abilities->casts;
 		shadowrun_client_cast_effect(unit_index, unit, abilities->cast_slot);
-		shadowrun_mode_log("network: unit %08lX cast %s (the host's)", (unsigned long)unit_index,
+		shadowrun_mode_log("network: unit %08X cast %s (the host's)", (uint32_t)unit_index,
 			shadowrun_abilities_slot_name(abilities->cast_slot));
 	}
 	if (abilities->client_ghost != abilities->ghost)
@@ -2700,7 +2700,7 @@ once its 30 ticks have passed, opens it (gravity to its scale, a glider
 scenery on the unit: 0x15C820, the t2ed's 0x288; a rise stopped) or
 closes it */
 static void shadowrun_glider_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
@@ -2723,7 +2723,7 @@ static void shadowrun_glider_update(
 	if (abilities->gravity_scale == 1.0f)
 	{
 		byte const *tech2 = shadowrun_tech_tag(unit, 2);
-		long scenery = tech2 ? shadowrun_magic_reference(tech2, SHADOWRUN_GLIDER_SCENERY) : NONE;
+		int32_t scenery = tech2 ? shadowrun_magic_reference(tech2, SHADOWRUN_GLIDER_SCENERY) : NONE;
 
 		if (abilities->glider_index == NONE && scenery != NONE)
 		{
@@ -2736,21 +2736,21 @@ static void shadowrun_glider_update(
 				object_attach_to_marker(unit_index, "", abilities->glider_index, "");
 		}
 		abilities->gravity_scale = shadowrun_glider_scale(unit);
-		shadowrun_mode_log("player %08lX activated glider", (unsigned long)unit->unit.player_index);
+		shadowrun_mode_log("player %08X activated glider", (uint32_t)unit->unit.player_index);
 		if (unit->object.translational_velocity.k > 0.0f)
 			unit->object.translational_velocity.k = 0.0f;
 	}
 	else
 	{
 		shadowrun_glider_remove(abilities);
-		shadowrun_mode_log("player %08lX deactivated glider", (unsigned long)unit->unit.player_index);
+		shadowrun_mode_log("player %08X deactivated glider", (uint32_t)unit->unit.player_index);
 		abilities->gravity_scale = 1.0f;
 	}
 	abilities->glider_cooldown = 30;
 }
 
 real shadowrun_abilities_gravity_scale(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct unit_datum *unit;
 	struct shadowrun_unit_abilities *abilities;
@@ -2765,7 +2765,7 @@ real shadowrun_abilities_gravity_scale(
 }
 
 real shadowrun_abilities_camera_height_scale(
-	long biped_index)
+	int32_t biped_index)
 {
 	real scale;
 
@@ -2776,8 +2776,8 @@ real shadowrun_abilities_camera_height_scale(
 	return scale > 0.0f ? scale * 0.8f : 1.0f;
 }
 
-void hud_activate_nav_point_with_object(short nav_index, long player_index, long object_index, float vertical_offset);
-void hud_deactivate_nav_point_with_object(long player_index, long object_index);
+void hud_activate_nav_point_with_object(short nav_index, int32_t player_index, int32_t object_index, float vertical_offset);
+void hud_deactivate_nav_point_with_object(int32_t player_index, int32_t object_index);
 
 /* Enhanced Vision (its 0x151850 at the purchase, 0x9F530 at a spawn,
 0x1683BB at a death; its nav point type 3, a player, 0xC8AB0): a local
@@ -2788,12 +2788,12 @@ again as they change (our nav points name objects) */
 enum { MAXIMUM_SHADOWRUN_VISION_TARGETS = 16 };
 static struct
 {
-	long viewer_player_index;
-	long target_units[MAXIMUM_SHADOWRUN_VISION_TARGETS];
+	int32_t viewer_player_index;
+	int32_t target_units[MAXIMUM_SHADOWRUN_VISION_TARGETS];
 	/* Summon Elemental's (its unit_update 0x169A14: nav point type 5, nav
 	index 6, 0.4 over each of the caster's five while Summon is its
 	selected slot; their names drawn by 0xC99E7) */
-	long summon_units[MAXIMUM_SHADOWRUN_SUMMONS];
+	int32_t summon_units[MAXIMUM_SHADOWRUN_SUMMONS];
 } shadowrun_vision[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 
 static void shadowrun_vision_update(
@@ -2803,13 +2803,13 @@ static void shadowrun_vision_update(
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
 	{
-		long viewer_index = local_player_get_player_index(local_player_index);
+		int32_t viewer_index = local_player_get_player_index(local_player_index);
 		struct player_datum *viewer = viewer_index != NONE ? player_try_and_get(viewer_index) : NULL;
 		boolean sees = viewer && viewer->unit_index != NONE &&
 			!TEST_FLAG(object_get(viewer->unit_index)->object.damage_flags, _object_dead_bit) &&
 			shadowrun_abilities_tech_on(viewer_index, SHADOWRUN_TECH_ENHANCED_VISION);
-		long wanted[MAXIMUM_SHADOWRUN_VISION_TARGETS];
-		long target;
+		int32_t wanted[MAXIMUM_SHADOWRUN_VISION_TARGETS];
+		int32_t target;
 
 		for (target = 0; target < MAXIMUM_SHADOWRUN_VISION_TARGETS; target++)
 			wanted[target] = NONE;
@@ -2821,7 +2821,7 @@ static void shadowrun_vision_update(
 			data_iterator_new(&iterator, player_data);
 			while ((other = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 			{
-				long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+				int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 				if (iterator.datum_index == viewer_index || other->unit_index == NONE ||
 					!VALID_INDEX(slot, MAXIMUM_SHADOWRUN_VISION_TARGETS) ||
@@ -2848,7 +2848,7 @@ static void shadowrun_vision_update(
 		}
 		for (target = 0; target < MAXIMUM_SHADOWRUN_VISION_TARGETS; target++)
 		{
-			long old = shadowrun_vision[local_player_index].target_units[target];
+			int32_t old = shadowrun_vision[local_player_index].target_units[target];
 
 			if (old != NONE && old != wanted[target] && shadowrun_vision[local_player_index].viewer_player_index != NONE &&
 				player_try_and_get(shadowrun_vision[local_player_index].viewer_player_index))
@@ -2863,13 +2863,13 @@ static void shadowrun_vision_update(
 				shadowrun_player_abilities(viewer_index) : NULL;
 			boolean summoning = abilities && abilities->selected_slot == SHADOWRUN_MAGIC_SUMMON_ELEMENTAL &&
 				!TEST_FLAG(object_get(viewer->unit_index)->object.damage_flags, _object_dead_bit);
-			long summon;
+			int32_t summon;
 
 			for (summon = 0; summon < MAXIMUM_SHADOWRUN_SUMMONS; summon++)
 			{
-				long old = shadowrun_vision[local_player_index].summon_units[summon];
-				long actor_index = summoning ? abilities->summon_actor_indices[summon] : NONE;
-				long now = actor_index != NONE && actor_try_and_get(actor_index) ?
+				int32_t old = shadowrun_vision[local_player_index].summon_units[summon];
+				int32_t actor_index = summoning ? abilities->summon_actor_indices[summon] : NONE;
+				int32_t now = actor_index != NONE && actor_try_and_get(actor_index) ?
 					actor_get(actor_index)->meta.unit_index : NONE;
 
 				if (now != NONE && (!object_try_and_get(now) ||
@@ -2893,13 +2893,13 @@ static void shadowrun_vision_update(
 
 boolean shadowrun_abilities_summon_label(
 	short local_player_index,
-	long summon,
+	int32_t summon,
 	real_point3d *position,
 	wchar_t *name,
-	long name_size)
+	int32_t name_size)
 {
-	long unit_index;
-	long creature;
+	int32_t unit_index;
+	int32_t creature;
 
 	if (!shadowrun_mode_active() || local_player_index < 0 || local_player_index >= MAXIMUM_NUMBER_OF_LOCAL_PLAYERS ||
 		summon < 0 || summon >= MAXIMUM_SHADOWRUN_SUMMONS)
@@ -2914,7 +2914,7 @@ boolean shadowrun_abilities_summon_label(
 		struct unit_datum *caster_unit;
 		struct player_datum *caster;
 		byte const *magic;
-		long names_index;
+		int32_t names_index;
 		wchar_t const *text;
 
 		if (shadowrun_creatures[creature].object_index != unit_index || shadowrun_creatures[creature].name_index == NONE)
@@ -2955,9 +2955,9 @@ static struct
 	boolean started;
 	real ratio;
 	short level;
-	long deaths;
-	long encounters;
-	long adjustment;
+	int32_t deaths;
+	int32_t encounters;
+	int32_t adjustment;
 	byte encounter_state[MAXIMUM_SHADOWRUN_DIFFICULTY_ENCOUNTERS]; /* (1 partial, 2 passed) */
 	/* (each encounter's level, its datum's 0x70: one more, 0 not yet seen) */
 	byte encounter_level[MAXIMUM_SHADOWRUN_DIFFICULTY_ENCOUNTERS];
@@ -2990,11 +2990,11 @@ static void shadowrun_difficulty_adjust_encounters(
 	data_iterator_new(&iterator, encounter_data);
 	while ((encounter = (struct encounter_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long encounter_index = iterator.datum_index;
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(encounter_index);
+		int32_t encounter_index = iterator.datum_index;
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(encounter_index);
 		struct encounter_definition *definition;
 		short squad_index;
-		long name;
+		int32_t name;
 
 		if (absolute >= MAXIMUM_SHADOWRUN_DIFFICULTY_ENCOUNTERS || shadowrun_difficulty.encounter_state[absolute] == 2)
 			continue;
@@ -3003,9 +3003,9 @@ static void shadowrun_difficulty_adjust_encounters(
 		if (shadowrun_difficulty.encounter_level[absolute] == target_level + 1)
 			continue;
 		definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters, absolute, struct encounter_definition);
-		for (name = 0; name < (long)NUMBEROF(kept) && strcmp(definition->name, kept[name]); name++)
+		for (name = 0; name < (int32_t)NUMBEROF(kept) && strcmp(definition->name, kept[name]); name++)
 			;
-		if (name < (long)NUMBEROF(kept))
+		if (name < (int32_t)NUMBEROF(kept))
 			continue;
 		shadowrun_mode_log("dynamic difficulty: + adjusting encounter '%s' (%d squads) from level %d to level %d",
 			definition->name, (int)encounter->squad_count, (int)shadowrun_difficulty.encounter_level[absolute] - 1,
@@ -3034,7 +3034,7 @@ static void shadowrun_difficulty_adjust_encounters(
 				data_iterator_new(&actors, actor_data);
 				while (extra > 0 && (actor = (struct actor_datum *)data_iterator_next(&actors)) != NULL)
 				{
-					long unit_index = actor->meta.unit_index;
+					int32_t unit_index = actor->meta.unit_index;
 
 					if (actor->meta.encounter_index != encounter_index || actor->meta.squad_index != squad_index)
 						continue;
@@ -3125,7 +3125,7 @@ static void shadowrun_difficulty_update_ratio(
 	/* (its setter 0xA47E0: 0.2 to 2) */
 	shadowrun_difficulty.ratio = PIN(ratio, 0.2f, 2.0f);
 	shadowrun_difficulty.level = (short)PIN(next, 0, 3);
-	shadowrun_mode_log("dynamic difficulty: %s; deaths %ld, encounters %ld, adjustment %ld: ratio %.2f, encounter level %d",
+	shadowrun_mode_log("dynamic difficulty: %s; deaths %d, encounters %d, adjustment %d: ratio %.2f, encounter level %d",
 		why, shadowrun_difficulty.deaths, shadowrun_difficulty.encounters, shadowrun_difficulty.adjustment,
 		shadowrun_difficulty.ratio, (int)shadowrun_difficulty.level);
 	if (shadowrun_difficulty.level > level)
@@ -3151,7 +3151,7 @@ static void shadowrun_difficulty_update(
 	data_iterator_new(&iterator, encounter_data);
 	while ((encounter = (struct encounter_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		byte *state;
 
 		if (index >= MAXIMUM_SHADOWRUN_DIFFICULTY_ENCOUNTERS || !game_team_is_enemy(_game_team_player, encounter->team_index) ||
@@ -3178,7 +3178,7 @@ static void shadowrun_difficulty_update(
 	}
 	for (local_player_index = 0; local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 		struct object_datum *unit = player && player->unit_index != NONE ? object_try_and_get(player->unit_index) : NULL;
 		boolean dead = player && (!unit || TEST_FLAG(unit->object.damage_flags, _object_dead_bit));
@@ -3232,7 +3232,7 @@ boolean shadowrun_abilities_difficulty_command(
 /* where the console's objects go: up to 2 along the unit's aim, short of
 the first wall, at its feet */
 static void shadowrun_console_place(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	real_point3d *position)
 {
@@ -3257,21 +3257,21 @@ no scenario object uses */
 boolean shadowrun_abilities_spawn_command(
 	char const *arguments)
 {
-	static unsigned long const groups[] =
+	static uint32_t const groups[] =
 	{
 		0x77656170 /* 'weap' */, 0x65716970 /* 'eqip' */, 0x76656869 /* 'vehi' */,
 		0x62697064 /* 'bipd' */, 0x7363656E /* 'scen' */, 0x6D616368 /* 'mach' */,
 		0x7373636E /* 'sscn' */, 0x6374726C /* 'ctrl' */, 0x6F626A65 /* 'obje' */
 	};
 	char path[256];
-	long player_index = local_player_get_player_index(0);
-	long unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
-	long definition_index = NONE;
-	long group;
+	int32_t player_index = local_player_get_player_index(0);
+	int32_t unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+	int32_t definition_index = NONE;
+	int32_t group;
 	struct object_placement_data data;
 	struct unit_datum *unit;
-	long object_index;
-	long length;
+	int32_t object_index;
+	int32_t length;
 
 	if (!shadowrun_mode_active() || !arguments)
 		return FALSE;
@@ -3279,14 +3279,14 @@ boolean shadowrun_abilities_spawn_command(
 		arguments++;
 	csstrncpy(path, arguments, sizeof(path) - 1);
 	path[sizeof(path) - 1] = 0;
-	for (length = (long)strlen(path); length > 0 && (path[length - 1] == ' ' || path[length - 1] == '"' || path[length - 1] == ')'); length--)
+	for (length = (int32_t)strlen(path); length > 0 && (path[length - 1] == ' ' || path[length - 1] == '"' || path[length - 1] == ')'); length--)
 		path[length - 1] = 0;
 	if (!strcmp(path, "list"))
 	{
 		struct scenario *scenario = global_scenario_get();
 		/* (Halo's element sizes: scenery 0x48, equipment 0x28, weapons 0x5C,
 		vehicles and bipeds 0x78; each begins with its palette index) */
-		struct { struct tag_block *palette; struct tag_block *objects; long size; char const *kind; } const sets[] =
+		struct { struct tag_block *palette; struct tag_block *objects; int32_t size; char const *kind; } const sets[] =
 		{
 			{ &scenario->weapon_palette, &scenario->weapons, 0x5C, "weapon" },
 			{ &scenario->equipment_palette, &scenario->equipment, 0x28, "equipment" },
@@ -3294,15 +3294,15 @@ boolean shadowrun_abilities_spawn_command(
 			{ &scenario->vehicle_palette, &scenario->vehicles, 0x78, "vehicle" },
 			{ &scenario->biped_palette, &scenario->bipeds, 0x78, "biped" },
 		};
-		long set, entry, placed;
+		int32_t set, entry, placed;
 
-		for (set = 0; set < (long)NUMBEROF(sets); set++)
+		for (set = 0; set < (int32_t)NUMBEROF(sets); set++)
 		{
 			for (entry = 0; entry < sets[set].palette->count; entry++)
 			{
 				struct scenario_object_palette_entry const *palette_entry = TAG_BLOCK_GET_ELEMENT(
 					sets[set].palette, entry, struct scenario_object_palette_entry);
-				long used = 0;
+				int32_t used = 0;
 
 				for (placed = 0; placed < sets[set].objects->count; placed++)
 				{
@@ -3318,13 +3318,13 @@ boolean shadowrun_abilities_spawn_command(
 	}
 	if (unit_index == NONE || (unit = unit_get(unit_index)) == NULL)
 		return TRUE;
-	for (group = 0; group < (long)NUMBEROF(groups) && definition_index == NONE; group++)
+	for (group = 0; group < (int32_t)NUMBEROF(groups) && definition_index == NONE; group++)
 		definition_index = tag_loaded(groups[group], path);
 	/* (an effect: played on the player's unit) */
 	if (definition_index == NONE && (definition_index = tag_loaded(0x65666665 /* 'effe' */, path)) != NONE)
 	{
-		shadowrun_mode_log("spawn: effect %s on the player: %08lX", path,
-			(unsigned long)effect_new_from_object(definition_index, unit_index, unit_index, NONE, 0.0f, 0.0f, NULL, NULL));
+		shadowrun_mode_log("spawn: effect %s on the player: %08X", path,
+			(uint32_t)effect_new_from_object(definition_index, unit_index, unit_index, NONE, 0.0f, 0.0f, NULL, NULL));
 		return TRUE;
 	}
 	if (definition_index == NONE)
@@ -3345,7 +3345,7 @@ boolean shadowrun_abilities_spawn_command(
 	}
 	data.position.z += 0.3f;
 	object_index = object_new(&data);
-	shadowrun_mode_log("spawn: %s (%s) at the player: %08lX", path, tag_get_name(definition_index), (unsigned long)object_index);
+	shadowrun_mode_log("spawn: %s (%s) at the player: %08X", path, tag_get_name(definition_index), (uint32_t)object_index);
 	return TRUE;
 }
 
@@ -3360,8 +3360,8 @@ boolean shadowrun_abilities_recording_command(
 	struct scenario *scenario = global_scenario_get();
 	char name[64] = "";
 	char object_name[64] = "";
-	long player_index = local_player_get_player_index(0);
-	long unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+	int32_t player_index = local_player_get_player_index(0);
+	int32_t unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
 	short index;
 
 	if (!shadowrun_mode_active() || !arguments)
@@ -3406,9 +3406,9 @@ boolean shadowrun_abilities_recording_command(
 		/* (never the player's own unit, whose controls are the player's:
 		a biped of the map's, the ninja its palette never places if it has
 		one, 2 along the player's aim, facing it) */
-		long player_unit_index = unit_index;
+		int32_t player_unit_index = unit_index;
 		struct unit_datum *player_unit = unit_get(player_unit_index);
-		long biped = tag_loaded(0x62697064 /* 'bipd' */, "characters\\marine\\ninja");
+		int32_t biped = tag_loaded(0x62697064 /* 'bipd' */, "characters\\marine\\ninja");
 		struct object_placement_data data;
 
 		if (biped == NONE && scenario->biped_palette.count > 0)
@@ -3428,7 +3428,7 @@ boolean shadowrun_abilities_recording_command(
 	}
 	if (unit_index == NONE)
 		return TRUE;
-	shadowrun_mode_log("recording: %s on %08lX: %s", name, (unsigned long)unit_index,
+	shadowrun_mode_log("recording: %s on %08X: %s", name, (uint32_t)unit_index,
 		recorded_animation_play(unit_index, index) ? "playing" : "not played");
 	return TRUE;
 }
@@ -3439,8 +3439,8 @@ boolean shadowrun_abilities_recording_command(
 type 7..0x18 (the magic by type less 7) and tech for 0x19..0x2D (by type
 less 0x19); Halo's types stop at 6, so the type is by the tag here: of
 those only "powerups\magic bamf" (type 7, Teleport) was ever built */
-static long shadowrun_pickup_type(
-	long definition_index)
+static int32_t shadowrun_pickup_type(
+	int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
 
@@ -3448,11 +3448,11 @@ static long shadowrun_pickup_type(
 }
 
 boolean shadowrun_abilities_touch_item(
-	long player_index,
-	long item_index)
+	int32_t player_index,
+	int32_t item_index)
 {
 	struct object_datum *item = object_try_and_get(item_index);
-	long type = item && item->object.type == _object_type_equipment ? shadowrun_pickup_type(item->definition_index) : NONE;
+	int32_t type = item && item->object.type == _object_type_equipment ? shadowrun_pickup_type(item->definition_index) : NONE;
 	struct player_datum *player = player_try_and_get(player_index);
 
 	if (type == NONE || !player)
@@ -3462,12 +3462,12 @@ boolean shadowrun_abilities_touch_item(
 		/* (one held already: it stays where it lies) */
 		if (!shadowrun_abilities_give(player_index, type - 7))
 		{
-			static long logged_item = NONE;
+			static int32_t logged_item = NONE;
 
 			if (logged_item != item_index)
 			{
 				logged_item = item_index;
-				shadowrun_mode_log("pickup: player %08lX has %s already; %s stays", (unsigned long)player_index,
+				shadowrun_mode_log("pickup: player %08X has %s already; %s stays", (uint32_t)player_index,
 					shadowrun_abilities_slot_name(type - 7 + 1), tag_get_name(item->definition_index));
 			}
 			return TRUE;
@@ -3481,7 +3481,7 @@ boolean shadowrun_abilities_touch_item(
 		hud_picked_up_powerup(player->local_player_index, item->definition_index);
 		equipment_handle_pickup(item_index);
 	}
-	shadowrun_mode_log("pickup: player %08lX picked up %s (%s)", (unsigned long)player_index,
+	shadowrun_mode_log("pickup: player %08X picked up %s (%s)", (uint32_t)player_index,
 		tag_get_name(item->definition_index), type <= 0x18 ? shadowrun_abilities_slot_name(type - 7 + 1) : "tech");
 	object_delete(item_index);
 	return TRUE;
@@ -3493,31 +3493,31 @@ boolean shadowrun_abilities_touch_item(
 enum { MAXIMUM_SHADOWRUN_DROPS = 128 };
 static struct shadowrun_drop
 {
-	long actor_index;
-	long type;
+	int32_t actor_index;
+	int32_t type;
 	real_point3d position;
 } shadowrun_drops[MAXIMUM_SHADOWRUN_DROPS];
-static long shadowrun_drop_count = 0;
+static int32_t shadowrun_drop_count = 0;
 
 boolean shadowrun_abilities_drop_command(
 	char const *arguments)
 {
 	char name[64];
-	long type = 7;
-	long ai_reference = NONE;
-	long encounter_index;
+	int32_t type = 7;
+	int32_t ai_reference = NONE;
+	int32_t encounter_index;
 	struct data_iterator iterator;
 	struct actor_datum *actor;
-	long marked = 0;
+	int32_t marked = 0;
 
 	if (!shadowrun_mode_active() || !arguments)
 		return FALSE;
 	name[0] = 0;
-	if (sscanf(arguments, "%63s %ld", name, &type) < 1)
+	if (sscanf(arguments, "%63s %d", name, &type) < 1)
 		return FALSE;
 	if (type != 5 && type != 7)
 	{
-		shadowrun_mode_log("ai_drop_equipment_when_dead: type %ld drops nothing (5 a health pack, 7 Teleport)", type);
+		shadowrun_mode_log("ai_drop_equipment_when_dead: type %d drops nothing (5 a health pack, 7 Teleport)", type);
 		return FALSE;
 	}
 	if (!ai_index_from_string(global_scenario_get(), name, &ai_reference) || ai_reference == NONE)
@@ -3529,7 +3529,7 @@ boolean shadowrun_abilities_drop_command(
 	data_iterator_new(&iterator, actor_data);
 	while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long index;
+		int32_t index;
 
 		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) != encounter_index ||
 			shadowrun_actor_living_unit(iterator.datum_index) == NONE)
@@ -3549,7 +3549,7 @@ boolean shadowrun_abilities_drop_command(
 		shadowrun_drops[index].position = object_get(actor->meta.unit_index)->object.bounding_sphere_center;
 		marked++;
 	}
-	shadowrun_mode_log("ai_drop_equipment_when_dead: %ld of \"%s\" drop %s", marked, name,
+	shadowrun_mode_log("ai_drop_equipment_when_dead: %d of \"%s\" drop %s", marked, name,
 		type == 5 ? "a health pack" : "Teleport");
 	return marked > 0;
 }
@@ -3557,8 +3557,8 @@ boolean shadowrun_abilities_drop_command(
 static void shadowrun_drops_update(
 	void)
 {
-	static long last_time = NONE;
-	long index;
+	static int32_t last_time = NONE;
+	int32_t index;
 
 	/* (once a tick, from any unit's update: the campaign has no game
 	engine's) */
@@ -3571,8 +3571,8 @@ static void shadowrun_drops_update(
 	campaign, every enemy marked as the command marks an encounter's, 7 a
 	Teleport, 5 a health pack) */
 	{
-		long config_integer(char const *name);
-		long type = shadowrun_mode_option_integer("shadowrun.ai_drops");
+		int32_t config_integer(char const *name);
+		int32_t type = shadowrun_mode_option_integer("shadowrun.ai_drops");
 
 		if ((type == 5 || type == 7) && !game_engine_running())
 		{
@@ -3585,7 +3585,7 @@ static void shadowrun_drops_update(
 			{
 				struct encounter_datum *encounter = actor->meta.encounter_index != NONE ?
 					encounter_try_and_get(actor->meta.encounter_index) : NULL;
-				long marked;
+				int32_t marked;
 
 				if (!encounter || !game_team_is_enemy(_game_team_player, encounter->team_index) ||
 					shadowrun_actor_living_unit(iterator.datum_index) == NONE)
@@ -3608,8 +3608,8 @@ static void shadowrun_drops_update(
 	for (index = 0; index < shadowrun_drop_count; index++)
 	{
 		struct shadowrun_drop *drop = &shadowrun_drops[index];
-		long unit_index = shadowrun_actor_living_unit(drop->actor_index);
-		long definition_index;
+		int32_t unit_index = shadowrun_actor_living_unit(drop->actor_index);
+		int32_t definition_index;
 
 		if (unit_index != NONE)
 		{
@@ -3621,12 +3621,12 @@ static void shadowrun_drops_update(
 		if (definition_index != NONE)
 		{
 			struct object_placement_data data;
-			long object_index;
+			int32_t object_index;
 
 			object_placement_data_new(&data, definition_index, NONE);
 			data.position = drop->position;
 			object_index = object_new(&data);
-			shadowrun_mode_log("drop: actor %08lX died; %s %s at (%.2f %.2f %.2f)", (unsigned long)drop->actor_index,
+			shadowrun_mode_log("drop: actor %08X died; %s %s at (%.2f %.2f %.2f)", (uint32_t)drop->actor_index,
 				tag_get_name(definition_index), object_index != NONE ? "dropped" : "not made",
 				drop->position.x, drop->position.y, drop->position.z);
 		}
@@ -3650,7 +3650,7 @@ player's unit put at each "<x> <y> <z> <yaw> <pitch>@<seconds>" in turn
 campaign map's places (The Artifact's trigger volumes) for pictures. Works
 in a solo game too, unlike debug.network_test_place */
 static void shadowrun_test_place(
-	long unit_index)
+	int32_t unit_index)
 {
 	static char const *next = NULL;
 	char const *text = getenv("HALO_SHADOWRUN_TEST_PLACE");
@@ -3671,7 +3671,7 @@ static void shadowrun_test_place(
 	at = strchr(next, '@');
 	if (at && (!strchr(next, ';') || at < strchr(next, ';')))
 		seconds = (float)atof(at + 1);
-	if (game_time_get() < (long)(seconds * TICKS_PER_SECOND))
+	if (game_time_get() < (int32_t)(seconds * TICKS_PER_SECOND))
 		return;
 	if (sscanf(next, "%f %f %f %f %f", &x, &y, &z, &yaw, &pitch) == 5)
 	{
@@ -3688,13 +3688,13 @@ static void shadowrun_test_place(
 		{
 			struct data_iterator iterator;
 			struct actor_datum *actor;
-			long actors = 0, nearest = NONE;
+			int32_t actors = 0, nearest = NONE;
 			real nearest_distance = 0.f;
 
 			data_iterator_new(&iterator, actor_data);
 			while ((actor = (struct actor_datum *)data_iterator_next(&iterator)) != NULL)
 			{
-				long actor_unit = actor->meta.unit_index;
+				int32_t actor_unit = actor->meta.unit_index;
 
 				actors++;
 				if (actor_unit != NONE && object_try_and_get(actor_unit))
@@ -3711,8 +3711,8 @@ static void shadowrun_test_place(
 					}
 				}
 			}
-			shadowrun_mode_log("test: place: %ld actors; the nearest's unit %08lX %.1f away", actors,
-				(unsigned long)nearest, nearest_distance);
+			shadowrun_mode_log("test: place: %d actors; the nearest's unit %08X %.1f away", actors,
+				(uint32_t)nearest, nearest_distance);
 		}
 	}
 	next = strchr(next, ';') ? strchr(next, ';') + 1 : next + strlen(next);
@@ -3731,7 +3731,7 @@ enum
 };
 
 static byte const *shadowrun_loadout(
-	long loadout)
+	int32_t loadout)
 {
 	struct tag_block const *block = global_game_globals ?
 		(struct tag_block const *)((byte const *)global_game_globals + SHADOWRUN_GLOBALS_ELEMENT_OFFSET) : NULL;
@@ -3744,10 +3744,10 @@ static byte const *shadowrun_loadout(
 		SHADOWRUN_LOADOUT_SIZE);
 }
 
-long shadowrun_abilities_loadout_count(
+int32_t shadowrun_abilities_loadout_count(
 	void)
 {
-	long count = 0;
+	int32_t count = 0;
 
 	while (count < 32 && shadowrun_loadout(count))
 		count++;
@@ -3755,7 +3755,7 @@ long shadowrun_abilities_loadout_count(
 }
 
 char const *shadowrun_abilities_loadout_name(
-	long loadout)
+	int32_t loadout)
 {
 	byte const *element = shadowrun_loadout(loadout);
 
@@ -3764,10 +3764,10 @@ char const *shadowrun_abilities_loadout_name(
 
 /* the campaign's loadout (config.toml's shadowrun.campaign_loadout; FASA's
 first spawn takes 0, "E3 demo") */
-long shadowrun_campaign_loadout(
+int32_t shadowrun_campaign_loadout(
 	void)
 {
-	long config_integer(char const *name);
+	int32_t config_integer(char const *name);
 
 	/* (online, FASA's own first loadout: the others, "Everything (testing
 	only!)" among them, are cheats there) */
@@ -3781,20 +3781,20 @@ away first, then its flags' magic (bits 0 to 6: Teleport, Gust, Tree of
 Life, Resurrection, Strangle, Summon Elemental, Smoke) and tech (7 to 13:
 Enhanced Vision, Smartlink, Grapple, Glider, Zoom, Hologram, Hearing) */
 boolean shadowrun_abilities_apply_loadout(
-	long player_index,
-	long loadout)
+	int32_t player_index,
+	int32_t loadout)
 {
-	static long const magic[7] = { _shadowrun_magic_teleport, _shadowrun_magic_gust, _shadowrun_magic_tree_of_life,
+	static int32_t const magic[7] = { _shadowrun_magic_teleport, _shadowrun_magic_gust, _shadowrun_magic_tree_of_life,
 		_shadowrun_magic_resurrection, _shadowrun_magic_strangle, _shadowrun_magic_summon_elemental, _shadowrun_magic_ghost };
-	static long const tech[7] = { 1, 2, 5, 6, 11, 12, 13 };
+	static int32_t const tech[7] = { 1, 2, 5, 6, 11, 12, 13 };
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 	byte const *element = shadowrun_loadout(loadout);
-	unsigned long flags;
-	long bit;
+	uint32_t flags;
+	int32_t bit;
 
 	if (!abilities || !element)
 		return FALSE;
-	flags = *(unsigned long const *)(element + SHADOWRUN_LOADOUT_FLAGS);
+	flags = *(uint32_t const *)(element + SHADOWRUN_LOADOUT_FLAGS);
 	for (bit = 0; bit < 7; bit++)
 		abilities->tech[tech[bit]] = 0;
 	for (bit = 0; bit < 7; bit++)
@@ -3804,8 +3804,8 @@ boolean shadowrun_abilities_apply_loadout(
 		if (TEST_FLAG(flags, bit + 7))
 			abilities->tech[tech[bit]] = 1;
 	}
-	shadowrun_mode_log("loadout %ld \"%s\" (flags %04lX) given to player %08lX", loadout,
-		shadowrun_abilities_loadout_name(loadout), flags, (unsigned long)player_index);
+	shadowrun_mode_log("loadout %d \"%s\" (flags %04X) given to player %08X", loadout,
+		shadowrun_abilities_loadout_name(loadout), flags, (uint32_t)player_index);
 	return TRUE;
 }
 
@@ -3814,7 +3814,7 @@ player given loadout n */
 boolean shadowrun_abilities_loadout_command(
 	char const *arguments)
 {
-	long loadout = arguments ? atol(arguments) : 0;
+	int32_t loadout = arguments ? atol(arguments) : 0;
 	struct data_iterator iterator;
 	struct player_datum *player;
 	boolean given = FALSE;
@@ -3828,7 +3828,7 @@ boolean shadowrun_abilities_loadout_command(
 			given = TRUE;
 	}
 	if (!given)
-		shadowrun_mode_log("cheats_loadout %ld: no loadout %ld here (this map has %ld)", loadout, loadout,
+		shadowrun_mode_log("cheats_loadout %d: no loadout %d here (this map has %d)", loadout, loadout,
 			shadowrun_abilities_loadout_count());
 	return given;
 }
@@ -3840,7 +3840,7 @@ picks (its alternate dodge, 0x1DAD0): the windup's effect, its ticks
 blink's points around that point with room (none: it stays), with the
 after effect */
 static void shadowrun_dash_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
@@ -3877,14 +3877,14 @@ static void shadowrun_dash_update(
 			continue;
 		}
 		object_set_position(unit_index, &candidate, &unit->object.forward, NULL);
-		shadowrun_mode_log("dash: unit %08lX arrived at point %d", (unsigned long)unit_index, point_index);
+		shadowrun_mode_log("dash: unit %08X arrived at point %d", (uint32_t)unit_index, point_index);
 		break;
 	}
 	shadowrun_unit_effect(unit_index, &dash->after_effect);
 }
 
 boolean shadowrun_abilities_actor_dash(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *target)
 {
 	struct unit_datum *unit = shadowrun_mode_active() && unit_index != NONE ?
@@ -3902,14 +3902,14 @@ boolean shadowrun_abilities_actor_dash(
 	abilities->dash_ticks = dash->cooldown_ticks;
 	abilities->dash_pending = TRUE;
 	shadowrun_unit_effect(unit_index, &dash->windup_effect);
-	shadowrun_mode_log("dash: unit %08lX dashes in %ld ticks", (unsigned long)unit_index, dash->blink_tick);
+	shadowrun_mode_log("dash: unit %08X dashes in %d ticks", (uint32_t)unit_index, dash->blink_tick);
 	return TRUE;
 }
 
 /* an actor's unit's abilities this tick: its asked-for cast, aimed at its
 point, then what lasts (its Teleport's blink, thorns, fire, channel) */
 static void shadowrun_actor_caster_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
@@ -3944,8 +3944,8 @@ static void shadowrun_actor_caster_update(
 }
 
 boolean shadowrun_abilities_actor_cast(
-	long unit_index,
-	long slot,
+	int32_t unit_index,
+	int32_t slot,
 	real_point3d const *target)
 {
 	struct unit_datum *unit = shadowrun_mode_active() && unit_index != NONE ?
@@ -3983,7 +3983,7 @@ boolean shadowrun_abilities_actor_cast(
 }
 
 void shadowrun_abilities_unit_animation_event(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_actor_caster_get(unit_index, FALSE);
 
@@ -3991,12 +3991,12 @@ void shadowrun_abilities_unit_animation_event(
 		return;
 	abilities->cast_latched = FALSE;
 	abilities->cast_requested = TRUE;
-	shadowrun_mode_log("enemies: unit %08lX casts at its animation's key, %ld ticks after it chose to",
-		(unsigned long)unit_index, game_time_get() - abilities->cast_latched_time);
+	shadowrun_mode_log("enemies: unit %08X casts at its animation's key, %d ticks after it chose to",
+		(uint32_t)unit_index, game_time_get() - abilities->cast_latched_time);
 }
 
 void shadowrun_abilities_actor_prepare(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = shadowrun_mode_active() && unit_index != NONE ?
 		(struct unit_datum *)object_try_and_get(unit_index) : NULL;
@@ -4006,7 +4006,7 @@ void shadowrun_abilities_actor_prepare(
 }
 
 boolean shadowrun_abilities_actor_busy(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_actor_caster_get(unit_index, FALSE);
 
@@ -4015,7 +4015,7 @@ boolean shadowrun_abilities_actor_busy(
 }
 
 void shadowrun_abilities_unit_update(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct shadowrun_unit_abilities *abilities;
@@ -4048,7 +4048,7 @@ void shadowrun_abilities_unit_update(
 		boolean meleeing = ((struct biped_datum *)unit)->biped.player_melee_ticks != 0;
 
 		if (meleeing && !abilities->meleeing)
-			shadowrun_mode_log("melee: player %08lX's unit swings", (unsigned long)unit->unit.player_index);
+			shadowrun_mode_log("melee: player %08X's unit swings", (uint32_t)unit->unit.player_index);
 		abilities->meleeing = meleeing;
 	}
 	shadowrun_essence_update(unit, abilities);
@@ -4101,11 +4101,11 @@ void shadowrun_abilities_unit_update(
 }
 
 boolean shadowrun_abilities_network(
-	long player_index,
+	int32_t player_index,
 	struct shadowrun_network_abilities *network)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
-	long index;
+	int32_t index;
 
 	csmemset(network, 0, sizeof(*network));
 	if (!abilities)
@@ -4130,12 +4130,12 @@ boolean shadowrun_abilities_network(
 }
 
 void shadowrun_abilities_network_set(
-	long player_index,
+	int32_t player_index,
 	struct shadowrun_network_abilities const *network,
 	boolean keep_selection)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
-	long index;
+	int32_t index;
 
 	if (!abilities)
 		return;
@@ -4158,7 +4158,7 @@ void shadowrun_abilities_network_set(
 }
 
 void shadowrun_abilities_player_control(
-	long player_index,
+	int32_t player_index,
 	word *control_flags)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_mode_active() ? shadowrun_player_abilities(player_index) : NULL;
@@ -4166,11 +4166,11 @@ void shadowrun_abilities_player_control(
 	/* (2005's Smartlink: a teammate in its sight holds the fire) */
 	if (abilities && abilities->smartlink_friend && TEST_FLAG(*control_flags, _unit_control_weapon_primary_trigger_bit))
 	{
-		static long logged_time = NONE;
+		static int32_t logged_time = NONE;
 
 		SET_FLAG(*control_flags, _unit_control_weapon_primary_trigger_bit, FALSE);
 		if (logged_time == NONE || game_time_get() - logged_time > 3 * TICKS_PER_SECOND)
-			shadowrun_mode_log("smartlink: player %08lX's fire held: a teammate in its sight", (unsigned long)player_index);
+			shadowrun_mode_log("smartlink: player %08X's fire held: a teammate in its sight", (uint32_t)player_index);
 		logged_time = game_time_get();
 	}
 	if (!shadowrun_mode_active() || !TEST_FLAG(*control_flags, _unit_control_throw_grenade_bit) ||
@@ -4182,14 +4182,14 @@ void shadowrun_abilities_player_control(
 	shadowrun_abilities_request_cast(player_index);
 }
 
-long shadowrun_abilities_item_essence(
-	long player_index,
-	long item_id)
+int32_t shadowrun_abilities_item_essence(
+	int32_t player_index,
+	int32_t item_id)
 {
 	/* (its 0x87190 for the magic, 0x870B0 for the tech: the item's tag
 	and level block, the element's 0x100 at the player's level, 0x19C: 0
 	here) */
-	static struct { long id; unsigned long group; long reference; long levels; } const items[] =
+	static struct { int32_t id; uint32_t group; int32_t reference; int32_t levels; } const items[] =
 	{
 		{ 0x09, SHADOWRUN_MAGIC1_TAG, 0x10C, 0xF0 },       /* Teleport */
 		{ 0x0A, SHADOWRUN_MAGIC1_TAG, 0x10C, 0x30C },      /* Tree of Life */
@@ -4210,8 +4210,8 @@ long shadowrun_abilities_item_essence(
 	struct unit_datum *unit;
 	byte const *biped_definition;
 	byte const *unit_data;
-	long unit_data_index;
-	long entry;
+	int32_t unit_data_index;
+	int32_t entry;
 
 	if (!shadowrun_mode_active() || player_index == NONE)
 		return 0;
@@ -4222,26 +4222,26 @@ long shadowrun_abilities_item_essence(
 	if (unit->object.type != _object_type_biped)
 		return 0;
 	biped_definition = (byte const *)object_definition_get(unit->definition_index);
-	unit_data_index = *(long const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
+	unit_data_index = *(int32_t const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
 	unit_data = unit_data_index != NONE ? (byte const *)tag_get(SHADOWRUN_UNIT_DATA_TAG, unit_data_index) : NULL;
-	for (entry = 0; unit_data && entry < (long)NUMBEROF(items); entry++)
+	for (entry = 0; unit_data && entry < (int32_t)NUMBEROF(items); entry++)
 	{
-		long tag_index;
+		int32_t tag_index;
 		byte const *tag;
 		byte const *level;
 
 		if (items[entry].id != item_id)
 			continue;
-		tag_index = *(long const *)(unit_data + items[entry].reference);
+		tag_index = *(int32_t const *)(unit_data + items[entry].reference);
 		tag = tag_index != NONE ? (byte const *)tag_get(items[entry].group, tag_index) : NULL;
 		level = tag ? shadowrun_magic_level(tag, items[entry].levels) : NULL;
-		return level ? *(long const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0;
+		return level ? *(int32_t const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0;
 	}
 	return 0;
 }
 
-long shadowrun_abilities_spirit_animal_melee(
-	long unit_index)
+int32_t shadowrun_abilities_spirit_animal_melee(
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct shadowrun_unit_abilities *abilities;
@@ -4261,10 +4261,10 @@ long shadowrun_abilities_spirit_animal_melee(
 	return shadowrun_magic_reference(magic3, SPIRIT_DAMAGE);
 }
 
-long shadowrun_abilities_creature_caster(
-	long object_index)
+int32_t shadowrun_abilities_creature_caster(
+	int32_t object_index)
 {
-	long creature;
+	int32_t creature;
 
 	if (!shadowrun_mode_active() || object_index == NONE)
 		return NONE;
@@ -4283,7 +4283,7 @@ actor_kill), its essence they held given back. Logged */
 void shadowrun_abilities_new_round(
 	void)
 {
-	long absolute_index;
+	int32_t absolute_index;
 
 	for (absolute_index = 0; absolute_index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; absolute_index++)
 	{
@@ -4292,12 +4292,12 @@ void shadowrun_abilities_new_round(
 			(struct unit_datum *)object_try_and_get(abilities->unit_index) : NULL;
 		byte const *magic = unit ? shadowrun_magic_tag(unit, 2) : NULL;
 		byte const *level = magic ? shadowrun_magic_level(magic, SUMMON_LEVELS) : NULL;
-		long held = level && unit->unit.actor_index == NONE ? shadowrun_magic_long(level, SHADOWRUN_MAGIC_LEVEL_HELD) : 0;
-		long index;
+		int32_t held = level && unit->unit.actor_index == NONE ? shadowrun_magic_long(level, SHADOWRUN_MAGIC_LEVEL_HELD) : 0;
+		int32_t index;
 
 		for (index = 0; index < MAXIMUM_SHADOWRUN_SUMMONS; index++)
 		{
-			long actor_index = abilities->summon_actor_indices[index];
+			int32_t actor_index = abilities->summon_actor_indices[index];
 
 			/* (0: a slot never set up, its memory zero) */
 			if (actor_index == NONE || actor_index == 0)
@@ -4306,8 +4306,8 @@ void shadowrun_abilities_new_round(
 				actor_kill(actor_index, TRUE, FALSE);
 			abilities->essence_held -= held;
 			abilities->summon_actor_indices[index] = NONE;
-			shadowrun_mode_log("summon elemental: actor %08lX killed for the new round, %ld essence back",
-				(unsigned long)actor_index, held);
+			shadowrun_mode_log("summon elemental: actor %08X killed for the new round, %d essence back",
+				(uint32_t)actor_index, held);
 		}
 	}
 	/* port: and every caster's creature still about, living or dead, gone
@@ -4315,11 +4315,11 @@ void shadowrun_abilities_new_round(
 	caster's list is its current unit's, so a respawned caster's earlier
 	summons, the raised dead and their bodies stayed) */
 	{
-		long creature;
+		int32_t creature;
 
 		for (creature = 0; creature < MAXIMUM_SHADOWRUN_CREATURES; creature++)
 		{
-			long object_index = shadowrun_creatures[creature].object_index;
+			int32_t object_index = shadowrun_creatures[creature].object_index;
 			struct unit_datum *unit = object_index != NONE ? (struct unit_datum *)object_try_and_get(object_index) : NULL;
 
 			shadowrun_creatures[creature].object_index = NONE;
@@ -4328,13 +4328,13 @@ void shadowrun_abilities_new_round(
 			if (unit->unit.actor_index != NONE && actor_try_and_get(unit->unit.actor_index))
 				actor_kill(unit->unit.actor_index, TRUE, FALSE);
 			object_delete(object_index);
-			shadowrun_mode_log("creatures: unit %08lX (%s) removed for the new round", (unsigned long)object_index,
+			shadowrun_mode_log("creatures: unit %08X (%s) removed for the new round", (uint32_t)object_index,
 				shadowrun_creatures[creature].raised ? "raised" : "summoned");
 		}
 	}
 	for (absolute_index = 0; absolute_index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; absolute_index++)
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < MAXIMUM_SHADOWRUN_ZOMBIES; index++)
 			shadowrun_units[absolute_index].zombie_actor_indices[index] = NONE;
@@ -4342,10 +4342,10 @@ void shadowrun_abilities_new_round(
 }
 
 boolean shadowrun_abilities_spell_scenery(
-	long index,
+	int32_t index,
 	struct shadowrun_spell_scenery *scenery)
 {
-	long object_index = VALID_INDEX(index, MAXIMUM_SHADOWRUN_SPELL_SCENERY) ?
+	int32_t object_index = VALID_INDEX(index, MAXIMUM_SHADOWRUN_SPELL_SCENERY) ?
 		shadowrun_spell_scenery[index].object_index : NONE;
 	struct object_datum *object = object_index != NONE && object_index != 0 ? object_try_and_get(object_index) : NULL;
 
@@ -4367,13 +4367,13 @@ boolean shadowrun_abilities_spell_scenery(
 }
 
 /* cache_files.c's */
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 
 void shadowrun_abilities_network_set_spell_scenery(
-	long index,
+	int32_t index,
 	struct shadowrun_spell_scenery const *scenery)
 {
-	long object_index;
+	int32_t object_index;
 	struct object_datum *object;
 
 	if (!VALID_INDEX(index, MAXIMUM_SHADOWRUN_SPELL_SCENERY) || !shadowrun_network_client())
@@ -4426,9 +4426,9 @@ void shadowrun_abilities_test_heads(
 {
 	static real most_marker[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	static real most_body[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	static long samples[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	static long missing[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long index;
+	static int32_t samples[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	static int32_t missing[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t index;
 
 	for (index = 0; index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
 	{
@@ -4444,8 +4444,8 @@ void shadowrun_abilities_test_heads(
 		{
 			if (samples[index] || missing[index])
 			{
-				shadowrun_mode_log("test: heads: player %ld's head: at most %.3f from its marker, %.3f from its body "
-					"(%ld ticks, %ld with none)", index, most_marker[index], most_body[index], samples[index], missing[index]);
+				shadowrun_mode_log("test: heads: player %d's head: at most %.3f from its marker, %.3f from its body "
+					"(%d ticks, %d with none)", index, most_marker[index], most_body[index], samples[index], missing[index]);
 			}
 			most_marker[index] = most_body[index] = 0.0f;
 			samples[index] = missing[index] = 0;
@@ -4453,7 +4453,7 @@ void shadowrun_abilities_test_heads(
 		}
 		if (!unit || unit->object.type != _object_type_biped || TEST_FLAG(unit->object.damage_flags, _object_dead_bit) ||
 			unit->unit.player_index == NONE || !shadowrun_unit_level(unit) ||
-			*(long const *)(shadowrun_unit_level(unit) + 0x110) == NONE)
+			*(int32_t const *)(shadowrun_unit_level(unit) + 0x110) == NONE)
 		{
 			continue;
 		}
@@ -4479,7 +4479,7 @@ void shadowrun_abilities_test_heads(
 void shadowrun_abilities_reset(
 	void)
 {
-	long creature;
+	int32_t creature;
 
 	for (creature = 0; creature < MAXIMUM_SHADOWRUN_CREATURES; creature++)
 		shadowrun_creatures[creature].object_index = NONE;
@@ -4492,7 +4492,7 @@ void shadowrun_abilities_reset(
 		shadowrun_climbers[creature].object_index = NONE;
 	for (creature = 0; creature < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; creature++)
 	{
-		long target;
+		int32_t target;
 
 		shadowrun_vision[creature].viewer_player_index = NONE;
 		for (target = 0; target < MAXIMUM_SHADOWRUN_VISION_TARGETS; target++)
@@ -4510,17 +4510,17 @@ void shadowrun_abilities_reset(
 	shadowrun_enemies_reset();
 }
 
-long shadowrun_abilities_count(
-	long player_index,
-	long ability)
+int32_t shadowrun_abilities_count(
+	int32_t player_index,
+	int32_t ability)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 
 	return abilities && VALID_INDEX(ability, NUMBER_OF_SHADOWRUN_ABILITIES) ? abilities->charges[ability] : 0;
 }
 
-long shadowrun_abilities_selected(
-	long player_index)
+int32_t shadowrun_abilities_selected(
+	int32_t player_index)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 
@@ -4530,12 +4530,12 @@ long shadowrun_abilities_selected(
 /* its 0x15D050: the first ability it has after the selected one; else the
 grenade when it has any grenade; else the first it has up to the selected
 one; else none (0) */
-long shadowrun_abilities_next(
-	long player_index)
+int32_t shadowrun_abilities_next(
+	int32_t player_index)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 	struct player_datum *player;
-	long slot;
+	int32_t slot;
 	short grenade;
 
 	if (!abilities)
@@ -4562,8 +4562,8 @@ long shadowrun_abilities_next(
 }
 
 void shadowrun_abilities_select(
-	long player_index,
-	long slot)
+	int32_t player_index,
+	int32_t slot)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 
@@ -4574,9 +4574,9 @@ void shadowrun_abilities_select(
 	}
 }
 
-long shadowrun_abilities_tech_level(
-	long player_index,
-	long tech)
+int32_t shadowrun_abilities_tech_level(
+	int32_t player_index,
+	int32_t tech)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 
@@ -4585,8 +4585,8 @@ long shadowrun_abilities_tech_level(
 
 /* a tech owned and not turned off from its slot */
 boolean shadowrun_abilities_tech_on(
-	long player_index,
-	long tech)
+	int32_t player_index,
+	int32_t tech)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 
@@ -4603,23 +4603,23 @@ data too; the 2005 build's missionlet has none (its Smartlink is the laser
 sight, t1ed 0x29C, not here). Its other changes (0x104 3 to 4, 0x184 4 to
 5, 0x188 25 to 15) feed fields not ported */
 real shadowrun_abilities_weapon_error_scale(
-	long player_index,
-	long weapon_index)
+	int32_t player_index,
+	int32_t weapon_index)
 {
-	static long logged_weapon = NONE;
+	static int32_t logged_weapon = NONE;
 	byte const *weapon_definition;
 	byte const *data;
 	byte const *smart;
-	long data_index, smart_index;
+	int32_t data_index, smart_index;
 	real scale;
 
 	if (!shadowrun_abilities_tech_on(player_index, SHADOWRUN_TECH_SMARTLINK))
 		return 1.0f;
 	weapon_definition = (byte const *)object_definition_get(object_get(weapon_index)->definition_index);
-	data_index = *(unsigned long const *)(weapon_definition + 0x364) == 0x73727764 /* 'srwd' */ ?
-		*(long const *)(weapon_definition + 0x364 + 0xC) : NONE;
+	data_index = *(uint32_t const *)(weapon_definition + 0x364) == 0x73727764 /* 'srwd' */ ?
+		*(int32_t const *)(weapon_definition + 0x364 + 0xC) : NONE;
 	data = data_index != NONE ? (byte const *)tag_get(0x73727764, data_index) : NULL;
-	smart_index = data && *(unsigned long const *)(data + 0x50C) == 0x73727764 ? *(long const *)(data + 0x50C + 0xC) : NONE;
+	smart_index = data && *(uint32_t const *)(data + 0x50C) == 0x73727764 ? *(int32_t const *)(data + 0x50C + 0xC) : NONE;
 	smart = smart_index != NONE ? (byte const *)tag_get(0x73727764, smart_index) : NULL;
 	if (!smart || *(real const *)(data + 0x120) <= 0.0f)
 		return 1.0f;
@@ -4627,8 +4627,8 @@ real shadowrun_abilities_weapon_error_scale(
 	if (logged_weapon != weapon_index)
 	{
 		logged_weapon = weapon_index;
-		shadowrun_mode_log("smartlink: player %08lX's %s fires with %s's spread (%.2f of its own)",
-			(unsigned long)player_index, tag_get_name(object_get(weapon_index)->definition_index),
+		shadowrun_mode_log("smartlink: player %08X's %s fires with %s's spread (%.2f of its own)",
+			(uint32_t)player_index, tag_get_name(object_get(weapon_index)->definition_index),
 			tag_get_name(smart_index), scale);
 	}
 	return scale;
@@ -4638,8 +4638,8 @@ real shadowrun_abilities_weapon_error_scale(
 0x948F0 with the slot's kind byte): Grapple fires (shadowrun_grapple.c);
 the rest turn on and off, as its Smartlink toggle (0x16ECC0) does */
 void shadowrun_abilities_use_tech(
-	long player_index,
-	long tech)
+	int32_t player_index,
+	int32_t tech)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 
@@ -4647,20 +4647,20 @@ void shadowrun_abilities_use_tech(
 		return;
 	if (tech == SHADOWRUN_TECH_GRAPPLE)
 	{
-		void shadowrun_grapple_request(long unit_index);
+		void shadowrun_grapple_request(int32_t unit_index);
 
 		if (abilities->unit_index != NONE)
 			shadowrun_grapple_request(abilities->unit_index);
 		return;
 	}
 	SET_FLAG(abilities->tech_off, tech, !TEST_FLAG(abilities->tech_off, tech));
-	shadowrun_mode_log("player %08lX turned %s %s", (unsigned long)player_index, shadowrun_abilities_tech_name(tech),
+	shadowrun_mode_log("player %08X turned %s %s", (uint32_t)player_index, shadowrun_abilities_tech_name(tech),
 		TEST_FLAG(abilities->tech_off, tech) ? "off" : "on");
 }
 
 /* a tech's name, as its buy menu has it */
 char const *shadowrun_abilities_tech_name(
-	long tech)
+	int32_t tech)
 {
 	switch (tech)
 	{
@@ -4677,21 +4677,21 @@ char const *shadowrun_abilities_tech_name(
 }
 
 boolean shadowrun_abilities_give(
-	long player_index,
-	long ability)
+	int32_t player_index,
+	int32_t ability)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 
 	if (!abilities || !VALID_INDEX(ability, NUMBER_OF_SHADOWRUN_ABILITIES) || abilities->charges[ability] == 1)
 		return FALSE;
 	abilities->charges[ability] = 1;
-	shadowrun_mode_log("player %08lX has %s", (unsigned long)player_index, shadowrun_abilities_slot_name(ability + 1));
+	shadowrun_mode_log("player %08X has %s", (uint32_t)player_index, shadowrun_abilities_slot_name(ability + 1));
 	return TRUE;
 }
 
 void shadowrun_abilities_give_tech(
-	long player_index,
-	long tech,
+	int32_t player_index,
+	int32_t tech,
 	boolean add)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
@@ -4699,12 +4699,12 @@ void shadowrun_abilities_give_tech(
 	if (!abilities || !VALID_INDEX(tech, NUMBER_OF_SHADOWRUN_TECH))
 		return;
 	abilities->tech[tech] = MAX(abilities->tech[tech] + (add ? 1 : -1), 0);
-	shadowrun_mode_log("player %08lX tech %ld at level %ld (holds %ld essence)", (unsigned long)player_index, tech,
+	shadowrun_mode_log("player %08X tech %d at level %d (holds %d essence)", (uint32_t)player_index, tech,
 		abilities->tech[tech], abilities->unit_index != NONE ? shadowrun_tech_essence(unit_get(abilities->unit_index), tech) : 0);
 }
 
-long shadowrun_abilities_antimagic_grenades(
-	long player_index)
+int32_t shadowrun_abilities_antimagic_grenades(
+	int32_t player_index)
 {
 	struct player_datum *player = shadowrun_mode_active() && player_index != NONE ? player_try_and_get(player_index) : NULL;
 
@@ -4714,7 +4714,7 @@ long shadowrun_abilities_antimagic_grenades(
 /* (its third grenade type, thrown and picked up as Halo's two through the
 port's extra grenade types, mcc_grenades.c) */
 void shadowrun_abilities_add_antimagic_grenade(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = shadowrun_mode_active() && player_index != NONE ? player_try_and_get(player_index) : NULL;
 	short count;
@@ -4727,7 +4727,7 @@ void shadowrun_abilities_add_antimagic_grenade(
 }
 
 void shadowrun_abilities_request_cast(
-	long player_index)
+	int32_t player_index)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 
@@ -4736,9 +4736,9 @@ void shadowrun_abilities_request_cast(
 }
 
 boolean shadowrun_abilities_essence(
-	long player_index,
+	int32_t player_index,
 	real *essence,
-	long *maximum)
+	int32_t *maximum)
 {
 	struct shadowrun_unit_abilities *abilities = shadowrun_player_abilities(player_index);
 	byte const *level;
@@ -4747,12 +4747,12 @@ boolean shadowrun_abilities_essence(
 		return FALSE;
 	level = shadowrun_unit_level(unit_get(abilities->unit_index));
 	*essence = abilities->essence;
-	*maximum = level ? *(long const *)(level + SHADOWRUN_LEVEL_ESSENCE_MAXIMUM) : 0;
+	*maximum = level ? *(int32_t const *)(level + SHADOWRUN_LEVEL_ESSENCE_MAXIMUM) : 0;
 	return TRUE;
 }
 
 char const *shadowrun_abilities_slot_name(
-	long slot)
+	int32_t slot)
 {
 	static char const *const names[NUMBER_OF_SHADOWRUN_ABILITIES + 1] =
 	{
@@ -4771,34 +4771,34 @@ char const *shadowrun_abilities_slot_name(
 0x157120, 0x157180), NULL without one */
 static byte const *shadowrun_tech_tag(
 	struct unit_datum *unit,
-	long which)
+	int32_t which)
 {
-	static unsigned long const groups[2] = { 0x74316564 /* 't1ed' */, 0x74326564 /* 't2ed' */ };
+	static uint32_t const groups[2] = { 0x74316564 /* 't1ed' */, 0x74326564 /* 't2ed' */ };
 	byte const *biped_definition;
 	byte const *unit_data;
-	long unit_data_index;
-	long tech_index;
+	int32_t unit_data_index;
+	int32_t tech_index;
 
 	if (unit->object.type != _object_type_biped || which < 1 || which > 2)
 		return NULL;
 	biped_definition = (byte const *)object_definition_get(unit->definition_index);
-	unit_data_index = *(long const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
+	unit_data_index = *(int32_t const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
 	if (unit_data_index == NONE)
 		return NULL;
 	unit_data = (byte const *)tag_get(SHADOWRUN_UNIT_DATA_TAG, unit_data_index);
-	tech_index = unit_data ? *(long const *)(unit_data + 0x13C + (which - 1) * 0x10) : NONE;
+	tech_index = unit_data ? *(int32_t const *)(unit_data + 0x13C + (which - 1) * 0x10) : NONE;
 	return tech_index != NONE ? (byte const *)tag_get(groups[which - 1], tech_index) : NULL;
 }
 
 /* the essence a tech holds while the unit has it (its 0x157390: the
 tech's level block's element at the unit's level, 0 here, its 0x100;
 below 0 it gives essence back) */
-static long shadowrun_tech_essence(
+static int32_t shadowrun_tech_essence(
 	struct unit_datum *unit,
-	long tech)
+	int32_t tech)
 {
 	/* (its tech numbers to their tag and level block) */
-	static struct { long tech; long which; long levels; } const techs[] =
+	static struct { int32_t tech; int32_t which; int32_t levels; } const techs[] =
 	{
 		{ 1, 1, 0x188 },    /* Enhanced Vision */
 		{ 2, 1, 0x290 },    /* Smartlink */
@@ -4809,9 +4809,9 @@ static long shadowrun_tech_essence(
 		{ 13, 2, 0x484 },   /* Hearing */
 		{ 14, 2, 0x604 },
 	};
-	long entry;
+	int32_t entry;
 
-	for (entry = 0; entry < (long)NUMBEROF(techs); entry++)
+	for (entry = 0; entry < (int32_t)NUMBEROF(techs); entry++)
 	{
 		byte const *tag;
 		byte const *level;
@@ -4820,7 +4820,7 @@ static long shadowrun_tech_essence(
 			continue;
 		tag = shadowrun_tech_tag(unit, techs[entry].which);
 		level = tag ? shadowrun_magic_level(tag, techs[entry].levels) : NULL;
-		return level ? *(long const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0;
+		return level ? *(int32_t const *)(level + SHADOWRUN_MAGIC_LEVEL_ESSENCE) : 0;
 	}
 	return 0;
 }
@@ -4828,13 +4828,13 @@ static long shadowrun_tech_essence(
 /* what the unit's tech holds (its 0xA6C, added at a tech's purchase by its
 0x15CDC0 and taken off at its removal by 0x15CE10, unless the srud
 level's (0x156F10) 0xFC has its bit 1): kept as the sum of what it owns */
-static long shadowrun_tech_held(
+static int32_t shadowrun_tech_held(
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
 	byte const *level = shadowrun_unit_level(unit);
-	long tech;
-	long held = 0;
+	int32_t tech;
+	int32_t held = 0;
 
 	if (level && TEST_FLAG(*(level + 0xFC), 1))
 		return 0;
@@ -4850,11 +4850,11 @@ static long shadowrun_tech_held(
 biped's 0xADF, set by its 0x151740 at the purchase), unless it holds the
 artifact (its 0xD3000) and the t2ed's 0x94 is off */
 static boolean shadowrun_gecko_allowed(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct unit_datum *unit = unit_get(biped_index);
 	struct shadowrun_unit_abilities *abilities;
-	long weapon_index;
+	int32_t weapon_index;
 
 	if (unit->unit.player_index == NONE)
 		return FALSE;
@@ -4874,7 +4874,7 @@ static boolean shadowrun_gecko_allowed(
 }
 
 void shadowrun_abilities_biped_physics(
-	long biped_index,
+	int32_t biped_index,
 	boolean airborne,
 	boolean *climbs)
 {
@@ -4914,7 +4914,7 @@ void shadowrun_abilities_biped_physics(
 	{
 		struct object_datum *object = object_get(biped_index);
 
-		shadowrun_mode_log("gecko: unit %08lX %s climbing at (%.2f %.2f %.2f)%s", (unsigned long)biped_index,
+		shadowrun_mode_log("gecko: unit %08X %s climbing at (%.2f %.2f %.2f)%s", (uint32_t)biped_index,
 			*climbs ? "starts" : "stops", object->object.position.x, object->object.position.y,
 			object->object.position.z, climber->stun_ticks > 0 ? " (stunned)" : "");
 	}
@@ -4922,10 +4922,10 @@ void shadowrun_abilities_biped_physics(
 }
 
 void shadowrun_abilities_biped_physics_done(
-	long biped_index,
+	int32_t biped_index,
 	real last_ground_k,
 	boolean airborne,
-	long no_material)
+	int32_t no_material)
 {
 	struct shadowrun_climber *climber;
 
@@ -4945,7 +4945,7 @@ void shadowrun_abilities_biped_physics_done(
 }
 
 boolean shadowrun_abilities_biped_jump(
-	long biped_index,
+	int32_t biped_index,
 	real_plane3d const *ground_plane,
 	real_vector3d *up)
 {
@@ -4966,7 +4966,7 @@ and its health's most (0x128, a real; a unit without its own, 0x1B8); its
 essence's most and rate follow its race's level (shadowrun_unit_level).
 Its head, heal and the troll's rage each tick: shadowrun_race_update */
 static void shadowrun_race_apply(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? (struct unit_datum *)object_try_and_get(unit_index) : NULL;
 	byte const *race;
@@ -4984,18 +4984,18 @@ static void shadowrun_race_apply(
 
 /* the dwarf's antimagic field (its 0x1724D0): see shadowrun_race_update */
 static void shadowrun_antimagic_field_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities,
 	byte const *race)
 {
 	real radius = *(real const *)(race + 0x320);
 	struct tag_block const *drains = (struct tag_block const *)(race + 0x35C);
-	long effect = *(long const *)(race + 0x31C);
+	int32_t effect = *(int32_t const *)(race + 0x31C);
 	byte const *level = race;
-	real maximum = (real)*(long const *)(level + SHADOWRUN_LEVEL_ESSENCE_MAXIMUM);
+	real maximum = (real)*(int32_t const *)(level + SHADOWRUN_LEVEL_ESSENCE_MAXIMUM);
 	boolean once_a_second = game_time_get() % TICKS_PER_SECOND == 0;
-	long index;
+	int32_t index;
 
 	if (radius <= 0.0f)
 		return;
@@ -5009,20 +5009,20 @@ static void shadowrun_antimagic_field_update(
 		creatures within three quarters of the radius killed, its tree
 		taken; FASA's shrinks the tree by its own rate, here at once) */
 		{
-			long creature;
+			int32_t creature;
 
 			for (creature = 0; creature < MAXIMUM_SHADOWRUN_SUMMONS + MAXIMUM_SHADOWRUN_ZOMBIES; creature++)
 			{
-				long actor_index = creature < MAXIMUM_SHADOWRUN_SUMMONS ? other->summon_actor_indices[creature] :
+				int32_t actor_index = creature < MAXIMUM_SHADOWRUN_SUMMONS ? other->summon_actor_indices[creature] :
 					other->zombie_actor_indices[creature - MAXIMUM_SHADOWRUN_SUMMONS];
-				long creature_unit = actor_index != NONE ? shadowrun_actor_living_unit(actor_index) : NONE;
+				int32_t creature_unit = actor_index != NONE ? shadowrun_actor_living_unit(actor_index) : NONE;
 
 				if (creature_unit != NONE && distance_squared3d(&object_get(creature_unit)->object.bounding_sphere_center,
 					&unit->object.bounding_sphere_center) <= 0.5625f * radius * radius)
 				{
 					unit_kill(creature_unit);
-					shadowrun_mode_log("antimagic: dwarf %08lX ends unit %08lX's creature %08lX", (unsigned long)unit_index,
-						(unsigned long)other->unit_index, (unsigned long)creature_unit);
+					shadowrun_mode_log("antimagic: dwarf %08X ends unit %08X's creature %08X", (uint32_t)unit_index,
+						(uint32_t)other->unit_index, (uint32_t)creature_unit);
 				}
 			}
 			if (other->tree_index != NONE && object_try_and_get(other->tree_index) &&
@@ -5031,8 +5031,8 @@ static void shadowrun_antimagic_field_update(
 			{
 				object_delete(other->tree_index);
 				other->tree_index = NONE;
-				shadowrun_mode_log("antimagic: dwarf %08lX ends unit %08lX's tree", (unsigned long)unit_index,
-					(unsigned long)other->unit_index);
+				shadowrun_mode_log("antimagic: dwarf %08X ends unit %08X's tree", (uint32_t)unit_index,
+					(uint32_t)other->unit_index);
 			}
 		}
 	}
@@ -5067,8 +5067,8 @@ static void shadowrun_antimagic_field_update(
 		{
 			if (effect != NONE)
 				effect_new_from_object(effect, other->unit_index, other->unit_index, NONE, 0.0f, 0.0f, NULL, NULL);
-			shadowrun_mode_log("antimagic: dwarf %08lX drains unit %08lX (%.1f essence left; the dwarf %.1f)",
-				(unsigned long)unit_index, (unsigned long)other->unit_index, other->essence, abilities->essence);
+			shadowrun_mode_log("antimagic: dwarf %08X drains unit %08X (%.1f essence left; the dwarf %.1f)",
+				(uint32_t)unit_index, (uint32_t)other->unit_index, other->essence, abilities->essence);
 		}
 	}
 }
@@ -5078,12 +5078,12 @@ on the unit's head marker, on the host and, from the race in its host's
 state, on a network client (the head is scenery, which the netcode does
 not send) */
 static void shadowrun_race_head_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
 	byte const *race = shadowrun_unit_level(unit);
-	long head_definition = race ? *(long const *)(race + 0x110) : NONE;
+	int32_t head_definition = race ? *(int32_t const *)(race + 0x110) : NONE;
 	boolean dead = TEST_FLAG(unit->object.damage_flags, _object_dead_bit);
 
 	if (!race)
@@ -5111,10 +5111,10 @@ static void shadowrun_race_head_update(
 				short markers = object_get_marker_by_name(unit_index, "head", &marker, 1);
 
 				object_attach_to_marker(unit_index, "head", abilities->head_index, "");
-				shadowrun_mode_log("race: unit %08lX's %s head %08lX (%d head markers, at %.2f %.2f %.2f; the unit at %.2f %.2f %.2f)",
-					(unsigned long)unit_index,
+				shadowrun_mode_log("race: unit %08X's %s head %08X (%d head markers, at %.2f %.2f %.2f; the unit at %.2f %.2f %.2f)",
+					(uint32_t)unit_index,
 					shadowrun_abilities_race_name(shadowrun_player_race(unit->unit.player_index)),
-					(unsigned long)abilities->head_index, (int)markers,
+					(uint32_t)abilities->head_index, (int)markers,
 					marker.matrix.position.x, marker.matrix.position.y, marker.matrix.position.z,
 					unit->object.position.x, unit->object.position.y, unit->object.position.z);
 			}
@@ -5148,12 +5148,12 @@ static void shadowrun_race_head_update(
   quarters of the radius killed, their trees taken (FASA's shrinks them by
   the field's rate first, flags 1 and 2 of an object's 0x1B0) */
 static void shadowrun_race_update(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_datum *unit,
 	struct shadowrun_unit_abilities *abilities)
 {
 	byte const *race = shadowrun_unit_level(unit);
-	unsigned long flags = race ? *(unsigned long const *)(race + 0xFC) : 0;
+	uint32_t flags = race ? *(uint32_t const *)(race + 0xFC) : 0;
 	boolean dead = TEST_FLAG(unit->object.damage_flags, _object_dead_bit);
 	real vitality = unit->object.body_vitality + unit->object.shield_vitality;
 
@@ -5172,7 +5172,7 @@ static void shadowrun_race_update(
 	{
 		if (abilities->heal_ticks == 0 && shadowrun_essence_spend(abilities, *(real const *)(race + 0x14C)))
 		{
-			long effect = *(long const *)(race + 0x148);
+			int32_t effect = *(int32_t const *)(race + 0x148);
 
 			if (unit->object.maximum_body_vitality > 0.0f)
 			{
@@ -5183,9 +5183,9 @@ static void shadowrun_race_update(
 				effect_new_from_object(effect, unit_index, unit_index, NONE, 0.0f, 0.0f, NULL, NULL);
 			/* (logged once it is whole: a heal a second filled the log) */
 			if (unit->object.body_vitality >= 1.0f)
-				shadowrun_mode_log("race: %s %08lX healed to %.2f (essence %.1f)",
+				shadowrun_mode_log("race: %s %08X healed to %.2f (essence %.1f)",
 					shadowrun_abilities_race_name(shadowrun_player_race(unit->unit.player_index)),
-					(unsigned long)unit_index, unit->object.body_vitality, abilities->essence);
+					(uint32_t)unit_index, unit->object.body_vitality, abilities->essence);
 		}
 		abilities->heal_ticks = abilities->heal_ticks == 0 ? TICKS_PER_SECOND : abilities->heal_ticks - 1;
 	}
@@ -5196,13 +5196,13 @@ static void shadowrun_race_update(
 		real sum = 0.0f;
 		real scale;
 		real rise;
-		long slot;
+		int32_t slot;
 
 		abilities->rage_damage[abilities->rage_slot] = PIN(abilities->rage_damage[abilities->rage_slot] + damage, 0.0f, 1.0f);
-		for (slot = 0; slot < (long)NUMBEROF(abilities->rage_damage); slot++)
+		for (slot = 0; slot < (int32_t)NUMBEROF(abilities->rage_damage); slot++)
 			sum += abilities->rage_damage[slot];
 		if (damage > 0.0f && sum > *(real const *)(race + 0x200))
-			abilities->rage_hold = (long)*(real const *)(race + 0x218);
+			abilities->rage_hold = (int32_t)*(real const *)(race + 0x218);
 		if (sum > *(real const *)(race + 0x200))
 		{
 			rise = abilities->rage_damage[abilities->rage_slot];
@@ -5224,13 +5224,13 @@ static void shadowrun_race_update(
 			unit->object.scale = MIN(unit->object.scale + rise, scale);
 		else if (unit->object.scale > scale)
 			unit->object.scale = MAX(unit->object.scale - rise, scale);
-		abilities->rage_slot = (abilities->rage_slot + 1) % (long)NUMBEROF(abilities->rage_damage);
+		abilities->rage_slot = (abilities->rage_slot + 1) % (int32_t)NUMBEROF(abilities->rage_damage);
 		abilities->rage_damage[abilities->rage_slot] = 0.0f;
 		{
-			static long logged_ticks = 0;
+			static int32_t logged_ticks = 0;
 
 			if (abilities->rage > 0.0f && ++logged_ticks % 30 == 1)
-				shadowrun_mode_log("race: troll %08lX's rage %.2f, its size %.2f", (unsigned long)unit_index,
+				shadowrun_mode_log("race: troll %08X's rage %.2f, its size %.2f", (uint32_t)unit_index,
 					abilities->rage, unit->object.scale);
 		}
 	}
@@ -5240,15 +5240,15 @@ static void shadowrun_race_update(
 	abilities->last_vitality = vitality;
 }
 
-long shadowrun_abilities_race_count(
-	long player_index)
+int32_t shadowrun_abilities_race_count(
+	int32_t player_index)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct unit_datum *unit;
 	byte const *biped_definition;
 	byte const *unit_data;
-	long unit_data_index;
-	long count;
+	int32_t unit_data_index;
+	int32_t count;
 
 	if (!shadowrun_mode_active() || !player || player->unit_index == NONE)
 		return 0;
@@ -5256,7 +5256,7 @@ long shadowrun_abilities_race_count(
 	if (!unit || unit->object.type != _object_type_biped)
 		return 0;
 	biped_definition = (byte const *)object_definition_get(unit->definition_index);
-	unit_data_index = *(long const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
+	unit_data_index = *(int32_t const *)(biped_definition + SHADOWRUN_BIPED_UNIT_DATA_INDEX);
 	unit_data = unit_data_index != NONE ? (byte const *)tag_get(SHADOWRUN_UNIT_DATA_TAG, unit_data_index) : NULL;
 	count = unit_data ? ((struct tag_block const *)(unit_data + SHADOWRUN_UNIT_DATA_LEVELS))->count : 0;
 	/* (its menu lists the four playable: the fifth is the hologram's) */
@@ -5264,13 +5264,13 @@ long shadowrun_abilities_race_count(
 }
 
 char const *shadowrun_abilities_race_name(
-	long race)
+	int32_t race)
 {
-	return race >= 0 && race < (long)NUMBEROF(shadowrun_race_names) ? shadowrun_race_names[race] : "";
+	return race >= 0 && race < (int32_t)NUMBEROF(shadowrun_race_names) ? shadowrun_race_names[race] : "";
 }
 
-long shadowrun_abilities_race(
-	long player_index)
+int32_t shadowrun_abilities_race(
+	int32_t player_index)
 {
 	return shadowrun_player_race(player_index);
 }
@@ -5278,10 +5278,10 @@ long shadowrun_abilities_race(
 /* a network client: a player's race from its host's state (its size now,
 its head as its unit updates; the host gives the money) */
 void shadowrun_abilities_network_set_race(
-	long player_index,
-	long race)
+	int32_t player_index,
+	int32_t race)
 {
-	long absolute_index = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute_index = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	if (!player || !VALID_INDEX(absolute_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ||
@@ -5293,17 +5293,17 @@ void shadowrun_abilities_network_set_race(
 	shadowrun_player_races[absolute_index] = race;
 	if (player->unit_index != NONE && object_try_and_get(player->unit_index))
 		shadowrun_race_apply(player->unit_index);
-	shadowrun_mode_log("network: player %08lX is a %s (the host's)", (unsigned long)player_index,
+	shadowrun_mode_log("network: player %08X is a %s (the host's)", (uint32_t)player_index,
 		shadowrun_abilities_race_name(race));
 }
 
 /* its race page's pick (its 0x93A90 with 0x413CF5 set): the race's money
 (0x154: 1500 a human's) given once, its unit made it now */
 boolean shadowrun_abilities_set_race(
-	long player_index,
-	long race)
+	int32_t player_index,
+	int32_t race)
 {
-	long absolute_index = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute_index = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	if (!player || !VALID_INDEX(absolute_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ||
@@ -5316,13 +5316,13 @@ boolean shadowrun_abilities_set_race(
 	{
 		struct unit_datum *unit = (struct unit_datum *)object_try_and_get(player->unit_index);
 		byte const *level = unit ? shadowrun_unit_level(unit) : NULL;
-		long money = level ? *(long const *)(level + 0x154) : 0;
+		int32_t money = level ? *(int32_t const *)(level + 0x154) : 0;
 
 		if (money > 0 && game_engine_shadowrun_running())
 			game_engine_shadowrun_set_money(player_index, game_engine_shadowrun_money(player_index) + money);
-		shadowrun_mode_log("race: player %08lX is a %s (%.2f size, %ld health, %ld money)", (unsigned long)player_index,
+		shadowrun_mode_log("race: player %08X is a %s (%.2f size, %d health, %d money)", (uint32_t)player_index,
 			shadowrun_abilities_race_name(race), unit ? unit->object.scale : 0.0f,
-			unit ? (long)unit->object.maximum_body_vitality : 0L, money);
+			unit ? (int32_t)unit->object.maximum_body_vitality : 0L, money);
 	}
 	return TRUE;
 }
@@ -5339,19 +5339,19 @@ palettes' items no scenario places (shadowrun_spawn). */
 
 static struct
 {
-	long pick[NUMBER_OF_SHADOWRUN_EXTRAS];
+	int32_t pick[NUMBER_OF_SHADOWRUN_EXTRAS];
 	char text[96];
 } shadowrun_extras;
 
 /* the palettes' tags no scenario object uses: their count, and the
 wanted one's (from 0) path */
-static long shadowrun_unplaced_items(
-	long wanted,
+static int32_t shadowrun_unplaced_items(
+	int32_t wanted,
 	char *path,
-	long size)
+	int32_t size)
 {
 	struct scenario *scenario = global_scenario_get();
-	long set, entry, placed, count = 0;
+	int32_t set, entry, placed, count = 0;
 
 	if (size > 0)
 		path[0] = 0;
@@ -5359,7 +5359,7 @@ static long shadowrun_unplaced_items(
 		return 0;
 	{
 		/* (as shadowrun_abilities_spawn_command's list) */
-		struct { struct tag_block *palette; struct tag_block *objects; long size; } const sets[] =
+		struct { struct tag_block *palette; struct tag_block *objects; int32_t size; } const sets[] =
 		{
 			{ &scenario->weapon_palette, &scenario->weapons, 0x5C },
 			{ &scenario->equipment_palette, &scenario->equipment, 0x28 },
@@ -5368,13 +5368,13 @@ static long shadowrun_unplaced_items(
 			{ &scenario->biped_palette, &scenario->bipeds, 0x78 },
 		};
 
-		for (set = 0; set < (long)NUMBEROF(sets); set++)
+		for (set = 0; set < (int32_t)NUMBEROF(sets); set++)
 		{
 			for (entry = 0; entry < sets[set].palette->count; entry++)
 			{
 				struct scenario_object_palette_entry const *palette_entry = TAG_BLOCK_GET_ELEMENT(
 					sets[set].palette, entry, struct scenario_object_palette_entry);
-				long used = 0;
+				int32_t used = 0;
 
 				for (placed = 0; placed < sets[set].objects->count && !used; placed++)
 				{
@@ -5398,7 +5398,7 @@ static long shadowrun_unplaced_items(
 }
 
 /* the open map's recordings */
-static long shadowrun_recordings(
+static int32_t shadowrun_recordings(
 	void)
 {
 	struct scenario *scenario = global_scenario_get();
@@ -5407,7 +5407,7 @@ static long shadowrun_recordings(
 }
 
 static char const *shadowrun_recording_name(
-	long index)
+	int32_t index)
 {
 	struct scenario *scenario = global_scenario_get();
 
@@ -5417,14 +5417,14 @@ static char const *shadowrun_recording_name(
 }
 
 /* the local players in the game (split screen) */
-static long shadowrun_extras_local_players(
+static int32_t shadowrun_extras_local_players(
 	void)
 {
-	long local, count = 0;
+	int32_t local, count = 0;
 
 	for (local = 0; local < MAXIMUM_LOCAL_PLAYERS; local++)
 	{
-		long player_index = local_player_get_player_index((short)local);
+		int32_t player_index = local_player_get_player_index((short)local);
 
 		if (player_index != NONE && player_get(player_index)->unit_index != NONE)
 			count++;
@@ -5436,19 +5436,19 @@ static long shadowrun_extras_local_players(
 
 /* a teleport pick's two local players: who goes, to whom */
 static void shadowrun_extras_teleport_pair(
-	long pick,
+	int32_t pick,
 	short *from,
 	short *to)
 {
-	long players = shadowrun_extras_local_players();
-	long other = players > 1 ? pick % (players - 1) : 0;
+	int32_t players = shadowrun_extras_local_players();
+	int32_t other = players > 1 ? pick % (players - 1) : 0;
 
 	*from = (short)(players > 1 ? pick / (players - 1) : 0);
 	*to = (short)(other >= *from ? other + 1 : other);
 }
 
 /* how many picks a row has now */
-static long shadowrun_extra_choices(
+static int32_t shadowrun_extra_choices(
 	short extra)
 {
 	switch (extra)
@@ -5459,7 +5459,7 @@ static long shadowrun_extra_choices(
 	case _shadowrun_extra_item: return shadowrun_unplaced_items(-1, NULL, 0);
 	case _shadowrun_extra_teleport:
 	{
-		long players = shadowrun_extras_local_players();
+		int32_t players = shadowrun_extras_local_players();
 
 		return players * (players - 1);
 	}
@@ -5471,7 +5471,7 @@ static long shadowrun_extra_choices(
 static boolean shadowrun_extras_in_game(
 	void)
 {
-	long player_index;
+	int32_t player_index;
 
 	/* (cheats: never in an online game; system link and offline are fine) */
 	if (!shadowrun_mode_active() || !game_in_progress() || shadowrun_mode_online_game())
@@ -5539,9 +5539,9 @@ void shadowrun_extras_value(
 	char *text,
 	int size)
 {
-	long choices;
-	long pick;
-	long index;
+	int32_t choices;
+	int32_t pick;
+	int32_t index;
 
 	if (size < 1)
 		return;
@@ -5566,7 +5566,7 @@ void shadowrun_extras_value(
 		snprintf(text, (size_t)size, "%s", shadowrun_abilities_loadout_name(pick));
 		break;
 	case _shadowrun_extra_enemies:
-		snprintf(text, (size_t)size, "%ld", pick + 1);
+		snprintf(text, (size_t)size, "%d", pick + 1);
 		break;
 	case _shadowrun_extra_recording:
 		snprintf(text, (size_t)size, "%s", shadowrun_recording_name(pick));
@@ -5598,7 +5598,7 @@ void shadowrun_extras_step(
 	short extra,
 	short direction)
 {
-	long choices;
+	int32_t choices;
 
 	if (extra < 0 || extra >= NUMBER_OF_SHADOWRUN_EXTRAS || !shadowrun_extras_in_game())
 		return;
@@ -5614,7 +5614,7 @@ char const *shadowrun_extras_do(
 	short extra)
 {
 	char const *note = extra >= 0 && extra < NUMBER_OF_SHADOWRUN_EXTRAS ? shadowrun_extras_note(extra) : "";
-	long pick;
+	int32_t pick;
 	char argument[288];
 
 	if (note)
@@ -5623,15 +5623,15 @@ char const *shadowrun_extras_do(
 	switch (extra)
 	{
 	case _shadowrun_extra_loadout:
-		snprintf(argument, sizeof(argument), "%ld", pick);
+		snprintf(argument, sizeof(argument), "%d", pick);
 		return shadowrun_abilities_loadout_command(argument) ? "Given." : "Not given.";
 	case _shadowrun_extra_enemies:
 	{
-		long placed = shadowrun_enemies_place_near_player(pick + 1);
+		int32_t placed = shadowrun_enemies_place_near_player(pick + 1);
 
 		if (placed < 1)
 			return "No room for them here.";
-		snprintf(shadowrun_extras.text, sizeof(shadowrun_extras.text), "%ld placed.", placed);
+		snprintf(shadowrun_extras.text, sizeof(shadowrun_extras.text), "%d placed.", placed);
 		return shadowrun_extras.text;
 	}
 	case _shadowrun_extra_recording:
@@ -5680,7 +5680,7 @@ shadowrun_mode_cheat_refused), and so is choosing a loadout. */
 
 #include <stdio.h>
 
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 #define SR_SETTINGS_FRAME "ui\\shell\\main_menu\\multiplayer_type_select\\multiplayer_type_select_screen"
 #define SR_SETTINGS_LIST "ui\\shell\\main_menu\\multiplayer_type_select\\multiplayer_type_select_list"
@@ -5745,7 +5745,7 @@ static struct
 	short place_count;
 	float back[4];
 	char message[64];
-	unsigned long message_time;
+	uint32_t message_time;
 	boolean dumped;
 } sr_settings;
 
@@ -6189,7 +6189,7 @@ static struct menu_screen_class const shadowrun_settings_screen =
 /* the pause menu's Y=PROTOTYPE SETTINGS, under its list's box (ui_widget.c
 takes the Y) */
 void shadowrun_settings_pause_prompt(
-	long screen_tag)
+	int32_t screen_tag)
 {
 	char const *name = screen_tag != NONE ? tag_get_name(screen_tag) : NULL;
 
@@ -6228,7 +6228,7 @@ boolean shadowrun_settings_open(
 }
 
 void shadowrun_settings_pause_prompt(
-	long screen_tag)
+	int32_t screen_tag)
 {
 	(void)screen_tag;
 }

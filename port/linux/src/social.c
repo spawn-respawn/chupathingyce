@@ -116,14 +116,14 @@ int social_own_status(const struct discord_activity_game *game, char *text, int 
 
 /* ---------- polling */
 
-static int passed(unsigned long now, unsigned long since, unsigned long interval)
+static int passed(uint32_t now, uint32_t since, uint32_t interval)
 {
 	return now - since >= interval;
 }
 
 /* how many polls went out in the last window before now (only those that
 went out early for a ring, if rings) */
-static int polls_within(const struct social_poll *poll, unsigned long now, unsigned long window, int rings)
+static int polls_within(const struct social_poll *poll, uint32_t now, uint32_t window, int rings)
 {
 	int index, count = 0;
 
@@ -135,9 +135,9 @@ static int polls_within(const struct social_poll *poll, unsigned long now, unsig
 	return count;
 }
 
-int social_poll_due(struct social_poll *poll, unsigned long now, int in_game, int signed_in)
+int social_poll_due(struct social_poll *poll, uint32_t now, int in_game, int signed_in)
 {
-	unsigned long interval = in_game ? SOCIAL_POLL_GAME : poll->party ? SOCIAL_POLL_PARTY : SOCIAL_POLL_MENUS;
+	uint32_t interval = in_game ? SOCIAL_POLL_GAME : poll->party ? SOCIAL_POLL_PARTY : SOCIAL_POLL_MENUS;
 	int ring, early;
 
 	if (!signed_in)
@@ -191,7 +191,7 @@ void social_poll_answer(struct social_poll *poll, int status, int understood)
 	{
 		/* (no answer, or one not understood: 40 s, 80 s, ... up to five
 		minutes) */
-		unsigned long wait = SOCIAL_POLL_MENUS;
+		uint32_t wait = SOCIAL_POLL_MENUS;
 		int doubling;
 
 		if (poll->failures < 16)
@@ -1185,7 +1185,7 @@ int social_toast_pop(struct social_toast_queue *queue, struct social_toast *toas
 
 /* ---------- invites this player sent */
 
-void social_sent_add(struct social_sent_list *list, const char *handle, int kind, unsigned long now)
+void social_sent_add(struct social_sent_list *list, const char *handle, int kind, uint32_t now)
 {
 	int index;
 
@@ -1203,7 +1203,7 @@ void social_sent_add(struct social_sent_list *list, const char *handle, int kind
 	list->sent[index].time = now;
 }
 
-int social_sent_has(const struct social_sent_list *list, const char *handle, int kind, unsigned long now)
+int social_sent_has(const struct social_sent_list *list, const char *handle, int kind, uint32_t now)
 {
 	int index;
 
@@ -1339,7 +1339,7 @@ void social_follow_line(const struct social_party *party, char *text, int size)
 /* ---------- presence */
 
 int social_presence_due(struct social_presence *presence, const struct social_presence_inputs *inputs,
-	unsigned long now)
+	uint32_t now)
 {
 	int allowed = inputs->share && inputs->in_game && inputs->on_delta && inputs->linked && !inputs->hidden &&
 		inputs->has_invite;
@@ -1369,7 +1369,7 @@ int social_presence_due(struct social_presence *presence, const struct social_pr
 	return 1;
 }
 
-int social_presence_answer(struct social_presence *presence, int status, const char *body, unsigned long now)
+int social_presence_answer(struct social_presence *presence, int status, const char *body, uint32_t now)
 {
 	int answer;
 

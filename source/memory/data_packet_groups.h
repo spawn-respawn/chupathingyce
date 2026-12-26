@@ -39,7 +39,7 @@ struct data_packet_field
 struct data_packet_definition
 {
 	char const *name;
-	long flags;
+	int32_t flags;
 	short size;
 	short version;
 	struct data_packet_field *fields;
@@ -58,8 +58,8 @@ struct data_packet_group_definition
 	char const *name;
 	short packet_type_count;
 	short packet_class_count;
-	long maximum_decoded_packet_size;
-	long maximum_encoded_packet_size;
+	int32_t maximum_decoded_packet_size;
+	int32_t maximum_encoded_packet_size;
 	struct data_packet_entry *packets;
 };
 
@@ -77,7 +77,7 @@ boolean data_packet_group_encode_packet(
 	void *encoded_packet,
 	short *encoded_packet_size,
 	short packet_type,
-	long packet_version);
+	int32_t packet_version);
 
 boolean data_packet_group_decode_packet(
 	struct data_packet_group_definition *group_definition,

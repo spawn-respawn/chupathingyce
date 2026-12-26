@@ -41,7 +41,7 @@ extern int TIFFDefaultDirectory(
 extern int TIFFDefaultDirectory();
 #endif
 
-static long typemask[13] = {
+static int32_t typemask[13] = {
 	0,		/* TIFF_NOTYPE */
 	0x000000ff,	/* TIFF_BYTE */
 	0xffffffff,	/* TIFF_ASCII */
@@ -311,7 +311,7 @@ TIFFScanlineSize(
 	TIFF *tif)
 {
 	TIFFDirectory *td = &tif->tif_dir;
-	long scanline;
+	int32_t scanline;
 	
 	scanline = td->td_bitspersample * td->td_imagewidth;
 	if (td->td_planarconfig == PLANARCONFIG_CONTIG)
@@ -367,7 +367,7 @@ TIFFIsTiled(
 /*
  * Return current row being read/written.
  */
-long
+int32_t
 TIFFCurrentRow(
 	TIFF *tif)
 {

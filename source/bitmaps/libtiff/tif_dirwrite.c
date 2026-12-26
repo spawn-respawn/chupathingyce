@@ -49,10 +49,10 @@ static struct tif_dirwrite_data data_002b8688 =
 #include "tiffioP.h"
 #include "prototypes.h"
 
-extern unsigned long csstrlen(const char *string);
-extern void *csmemcpy(void *destination, const void *source, unsigned long size);
-extern void *debug_malloc(unsigned int size, int clear, const char *file, long line);
-extern void debug_free(void *pointer, const char *file, long line);
+extern uint32_t csstrlen(const char *string);
+extern void *csmemcpy(void *destination, const void *source, uint32_t size);
+extern void *debug_malloc(unsigned int size, int clear, const char *file, int32_t line);
+extern void debug_free(void *pointer, const char *file, int32_t line);
 
 #define TIFF_DIRWRITE_FILE "c:\\halo\\SOURCE\\bitmaps\\libtiff\\tif_dirwrite.c"
 
@@ -155,7 +155,7 @@ static int TIFFLinkDirectory(
 	dir++;							\
 }
 
-static long dataoff;
+static int32_t dataoff;
 /*
  * Write the contents of the current directory
  * to the specified file.  This routine doesn't
@@ -232,7 +232,7 @@ int TIFFWriteDirectory(
 	 */
 	if (tif->tif_diroff == 0 && !TIFFLinkDirectory(tif))
 		return (0);
-	dataoff = tif->tif_diroff + sizeof (short) + dirsize + sizeof (long);
+	dataoff = tif->tif_diroff + sizeof (short) + dirsize + sizeof (int32_t);
 	if (dataoff & 1)
 		dataoff++;
 	(void) lseek(tif->tif_fd, dataoff, L_SET);
@@ -382,7 +382,7 @@ int TIFFWriteDirectory(
 		TIFFError(tif->tif_name, "Error writing directory contents");
 		goto bad;
 	}
-	if (!WriteOK(tif->tif_fd, &tif->tif_nextdiroff, sizeof (long))) {
+	if (!WriteOK(tif->tif_fd, &tif->tif_nextdiroff, sizeof (int32_t))) {
 		TIFFError(tif->tif_name, "Error writing directory link");
 		goto bad;
 	}
@@ -655,13 +655,13 @@ static int TIFFWriteShortArray(
 	dir->tdir_count = n;
 	if (n <= 2) {
 		if (tif->tif_header.tiff_magic == TIFF_BIGENDIAN) {
-			dir->tdir_offset = (long)v[0] << 16;
+			dir->tdir_offset = (int32_t)v[0] << 16;
 			if (n == 2)
 				dir->tdir_offset |= v[1] & 0xffff;
 		} else {
 			dir->tdir_offset = v[0] & 0xffff;
 			if (n == 2)
-				dir->tdir_offset |= (long)v[1] << 16;
+				dir->tdir_offset |= (int32_t)v[1] << 16;
 		}
 		return (1);
 	} else
@@ -708,7 +708,7 @@ static int TIFFWriteRationalArray(
 	dir->tdir_tag = tag;
 	dir->tdir_type = (short)type;
 	dir->tdir_count = n;
-	t = (u_long *)debug_malloc(2*n * sizeof (long), 0,
+	t = (u_long *)debug_malloc(2*n * sizeof (int32_t), 0,
 	    TIFF_DIRWRITE_FILE, 634);
 	for (i = 0; i < n; i++) {
 		/* need algorithm to convert ... XXX */
@@ -850,7 +850,7 @@ static int TIFFLinkDirectory(
 	TIFF *tif)
 {
 	u_short dircount;
-	long nextdir;
+	int32_t nextdir;
 
 	tif->tif_diroff = (lseek(tif->tif_fd, 0L, L_XTND)+1) &~ 1L;
 	if (tif->tif_header.tiff_diroff == 0) {

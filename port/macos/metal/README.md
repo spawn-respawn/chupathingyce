@@ -211,8 +211,141 @@ ninja macos-metal-smoke
 build/macos/metal-smoke
 ```
 
-The smoke-test target exists only with `--macos-metal`. It is separate from the
-game and tests shader compilation, triangle rendering, and GPU readback.
+The smoke-test target exists only with `--macos-metal`. It compiles synthetic
+BSP geometry with [Halo's native mesh compiler](../../../games/halo/structures/native_bsp_mesh.h)
+and verifies the handwritten MSL lightmap, fog, and reflection materials by
+reading back pixels. It checks depth equality and fog blending, and verifies
+that the reflection mask writes only alpha and the cubemap reflection reads
+that alpha when adding RGB. It also verifies that shadow receivers darken
+only matching depth and reject stencil bit 0 when set. The probe does not
+link the Xbox graphics adapter or require game files.
+
+### Opt-in native BSP geometry in gameplay
+
+Run the Metal build with `HALO_METAL_NATIVE_BSP=1`. It compiles eligible
+compressed BSP materials into immutable Metal vertex and index buffers and
+releases them on unload or BSP switch. The indexed surface path is shared by
+lightmaps, diffuse texturing, alpha-tested surfaces, specular, reflection
+masks, mirrors, cubemap reflections, fog and fog-screen passes, dynamic
+lights, shadow receivers, and sorted transparent geometry (including water).
+Contiguous selections reuse the index buffer; sparse selections stream
+selected indices in Halo's existing order. Draw order, material state, and
+translated shaders are unchanged. Unsupported layouts, externally stored
+vertex data, and MCC still fall back. Generated geometry that is not a BSP
+surface (e.g. a full-screen fog quad) is outside this path. The map format
+and tag layouts are unchanged.
+
+To compare both paths on the same executable at Blood Gulch tick 180:
+
+```sh
+HALO_ALLOW_LAUNCH=1 python3 tools/metal_regression.py --native-bsp \
+  --metal-app build/macos/ChupathingyCE.app/Contents/MacOS/chupathingy
+```
+
+The fixture runs a private local game with online services disabled. It
+requires native lightmap and diffuse triangles at the capture tick. Add
+`--case gameplay-specular` to run on Damnation and also require native specular,
+reflection mask, reflection, fog, dynamic light, shadow, and transparent
+triangles. Use `--case gameplay-mirror --case gameplay-fog-screen` for
+synthetic effect fixtures on Damnation and Blood Gulch. The mirror fixture
+supplies a plane and uses reflective BSP materials with the real secondary
+render target. The runner enables `HALO_METAL_NATIVE_MIRROR=1` only for the
+native capture and requires native mirror material draws with zero fallback.
+The planar compositor projects the reflected-camera image onto the BSP,
+tests against the primary depth, and adds RGB using destination alpha.
+It does not change the reflected-camera render itself. The fog-screen
+fixture supplies fixed density and texture phases and checks native geometry
+coverage. Neither fixture edits map tags.
+
+### Stock Blood Gulch opaque material preview
+
+Run the same comparison with `--case gameplay-native-opaque`. The runner
+enables `HALO_METAL_NATIVE_OPAQUE=1` only for the native capture and requires
+all 2,084 opaque triangles visible at the stock tick-180 camera to use the
+combined handwritten-MSL material, with zero legacy lightmap or diffuse
+submissions. It also requires 2,084 native fog triangles and 495 triangles
+in each of the reflection mask and cubemap reflection passes, plus 588
+native shadow-receiver triangles and 92 native transparent triangles. All
+must have zero legacy material fallback.
+Image thresholds are unchanged.
+The preview selects materials by tag properties and bitmap formats, not by name. It reads the authored
+base, primary and secondary detail, micro-detail, bump, and lightmap through
+the map cache, with stock mip limits and trilinear sampling. Missing maps
+use the 2D default texture slots in the game globals. The terrain blends
+detail maps by base alpha. The shader normalizes the incident vector directly
+instead of sampling the legacy normalization cube.
+The native atmospheric/planar fog pass reads the authored density textures,
+shares the opaque clip transform for depth equality, and blends only RGB.
+The native reflection mask modulates destination alpha using the lightmap;
+the cubemap pass uses that alpha to add the authored environment reflection
+without changing it. Both test against the same native opaque depth. Legacy
+setup runs when a chunk needs fallback, such as when matching native depth is
+unavailable or MSAA is active. Other cameras, maps, and material variants are
+not covered by this fixture. The native shadow receiver samples the existing
+shadow map and corner-fade texture; shadow casting and blur are unchanged.
+The native transparency pass handles one-map generic shaders that pass
+texture RGB and alpha through, with all eight framebuffer blend modes,
+as well as the stock four-map additive shield. These draws keep their
+positions in the sort order. Other combiner recipes, Chicago and
+multilayer materials, and the separate fog-screen effect still use legacy
+material setup. Ordinary gameplay never enables the previews.
+
+### Baked and point-light specular material previews
+
+Add `--case gameplay-native-specular` to the native BSP comparison to
+compare the handwritten baked specular pass against the translated path on
+Damnation. The candidate sets `HALO_METAL_NATIVE_SPECULAR=1` and requires
+native **material** draws, not merely native geometry, with no legacy
+specular material fallback. The native pass reads the authored bump and
+lightmap textures, honors brightness and the shiny/overbright flags, and
+uses depth equality and destination-alpha RGB blending without writing alpha.
+
+For fixed-tick development captures, `HALO_METAL_NATIVE_POINT_SPECULAR=1`
+also routes eligible point-light specular draws through native Metal. It
+borrows the active attenuation volume, including compatible Light effects
+volumes, and reports its material triangle count separately.
+
+Add `--case gameplay-native-dynamic` to compare the dynamic-light preview
+on Damnation. It requires a native dynamic diffuse **material** draw at the
+capture tick. `HALO_METAL_NATIVE_DYNAMIC=1` uses handwritten shaders for
+eligible diffuse and gel-projected spotlight specular draws and reports
+separate native and fallback counts. Diffuse samples the active attenuation
+volume and rotated gel and accumulates before the legacy albedo pass. This
+preview disables the combined opaque preview to preserve that order. Spot
+specular uses the cube gel and the authored distance fade; unsupported
+textures, samplers, and fog modes fall back. The offscreen Metal smoke test
+checks both draws independently of map content.
+
+The combined opaque preview also handles blended-base-specular, UV
+animation, multiply and double-biased-add detail and micro-detail, single-
+sample cutouts, and animated primary, secondary, and plasma emission masks.
+Cutouts use the baked pass's bump alpha threshold before writing depth.
+
+### Beaver Creek water material preview
+
+Add `--case gameplay-water` to the native BSP comparison. The fixed
+Beaver Creek (`beavercreek.map`) camera faces the river at tick 180.
+The runner enables `HALO_METAL_NATIVE_WATER=1` only for the candidate and
+requires all nine river triangles to use native water materials with zero
+fallback. The native draw uses the existing ripple target and cubemap, and
+preserves the order of the opacity mask, background modulation, and
+reflection. Ripple generation and the separate far-plane fog draw for
+water beyond the world edge are unchanged. The fixture does not validate
+other water variants or cameras.
+
+### Toward a self-contained world renderer
+
+Finish the remaining BSP passes before replacing the pass orchestration.
+Both diffuse lighting paths add to the lighting buffer **before** albedo is
+applied; a fully native schedule must preserve that order, rather than add
+unmodulated light to the combined opaque output. Keep gel projection and
+Light effects attenuation in the parity coverage when moving dynamic lights.
+
+The world renderer should own pass order, pipelines, BSP-lifetime buffers
+and material textures, and frame-lifetime lighting data. Halo should supply
+the view, visible surfaces, and selected lights. As each native pass takes
+ownership, move its target and texture selection off the compatibility
+device; the dynamic light volumes and gels are still borrowed today.
 
 ### Automated image regression
 

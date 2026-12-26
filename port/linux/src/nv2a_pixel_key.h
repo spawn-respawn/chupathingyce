@@ -8,6 +8,7 @@ come from the includer.
 
 #ifndef __HALO_LINUX_NV2A_PIXEL_KEY_H
 #define __HALO_LINUX_NV2A_PIXEL_KEY_H
+#include <stdint.h>
 
 /* everything a translated pixel shader depends on; the GLSL program cache
 is keyed by these bytes. A field added here needs a slot of its own in the
@@ -23,7 +24,7 @@ struct nv2a_pixel_shader_key
 	D3DTSIGN_*) that hold signed data in an unsigned texture format */
 	unsigned char color_sign[4];
 	/* D3DCMP_* function for the alpha test, or 0 when disabled */
-	unsigned long alpha_test_function;
+	uint32_t alpha_test_function;
 	unsigned char fog_enable;
 	unsigned char fog_table_mode;
 	/* inside a visibility test: count the samples that pass (Android) */

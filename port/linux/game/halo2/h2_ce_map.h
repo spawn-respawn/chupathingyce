@@ -62,7 +62,7 @@ struct h2_ce_map_tags
 	uint32_t model_index_data_offset;
 	uint32_t model_data_bytes;
 	/* (MCC's) */
-	long bsp_count;
+	int32_t bsp_count;
 	struct h2_ce_map_bsp bsps[H2_CE_MAP_MAXIMUM_BSPS];
 };
 
@@ -130,7 +130,7 @@ its resource maps the maps folder's), MCC's by its MCC reader (source).
 FALSE, and why, if it is refused */
 boolean h2_ce_map_load(char const *path, char const *map_name, struct cache_file_source *source,
 	struct h2_ce_map_identity const *identity, unsigned char *buffer, uint32_t room, struct h2_ce_map_tags *tags,
-	char *why, long why_size);
+	char *why, int32_t why_size);
 
 /* each bitmap's pixels and sound's samples in a file beside the map given
 an offset in one space: bitmaps.map's past bitmaps_offset, sounds.map's (or
@@ -142,15 +142,15 @@ void h2_ce_map_combine(struct h2_ce_map_tags const *tags, uint32_t bitmaps_offse
 /* what the conversion made (logged) */
 struct h2_ce_conversion
 {
-	long shaders_renumbered;
-	long chicago_extended_shaders;
-	long bitmaps_prepared;
-	long bitmaps_made_linear;
-	long sounds_ogg_vorbis;
-	long permutations_ogg_vorbis;
-	long permutations_silent;
-	long sounds_unplayable;
-	long weapon_functions;
+	int32_t shaders_renumbered;
+	int32_t chicago_extended_shaders;
+	int32_t bitmaps_prepared;
+	int32_t bitmaps_made_linear;
+	int32_t sounds_ogg_vorbis;
+	int32_t permutations_ogg_vorbis;
+	int32_t permutations_silent;
+	int32_t sounds_unplayable;
+	int32_t weapon_functions;
 };
 
 /* the tags' shaders, bitmaps, sounds and weapons made the Xbox's where
@@ -160,9 +160,9 @@ void h2_ce_convert(struct h2_ce_map_tags const *tags, struct h2_ce_conversion *r
 /* what the HUD conversion made (logged) */
 struct h2_ce_hud_report
 {
-	long placements;
-	long globals;
-	long numbers;
+	int32_t placements;
+	int32_t globals;
+	int32_t numbers;
 };
 
 /* the HUD interfaces drawn on the Xbox's canvas as the game draws the same

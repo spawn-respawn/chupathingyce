@@ -33,12 +33,12 @@ static struct bitmap_data bitmaps[4];
 static boolean bitmap_loaded[4];
 static short player_count;
 
-long interface_get_tag_index(short interface_tag_index)
+int32_t interface_get_tag_index(short interface_tag_index)
 {
 	return 100 + interface_tag_index;
 }
 
-struct bitmap_data *bitmap_group_try_and_get_bitmap(long bitmap_group_index, short bitmap_index)
+struct bitmap_data *bitmap_group_try_and_get_bitmap(int32_t bitmap_group_index, short bitmap_index)
 {
 	struct bitmap_data *bitmap = NULL;
 
@@ -50,7 +50,7 @@ struct bitmap_data *bitmap_group_try_and_get_bitmap(long bitmap_group_index, sho
 		bitmap = &bitmaps[2];
 	else if (bitmap_group_index == 100 + _interface_bitmap_motion_sweep_mask)
 		bitmap = &bitmaps[3];
-	trace("bitmap_group_try_and_get_bitmap %ld %d -> %d\n", bitmap_group_index, bitmap_index,
+	trace("bitmap_group_try_and_get_bitmap %d %d -> %d\n", bitmap_group_index, bitmap_index,
 		bitmap ? (int)(bitmap - bitmaps) : -1);
 	return bitmap;
 }
@@ -86,9 +86,9 @@ void rasterizer_set_target(word target, boolean use_depth_buffer, boolean clear_
 		clear_stencil);
 }
 
-void rasterizer_set_target_as_texture(short stage, long target, boolean filtered)
+void rasterizer_set_target_as_texture(short stage, int32_t target, boolean filtered)
 {
-	trace("rasterizer_set_target_as_texture %d %ld %d\n", stage, target, filtered);
+	trace("rasterizer_set_target_as_texture %d %d %d\n", stage, target, filtered);
 }
 
 void rasterizer_set_vertex_shader_permutation(short vertex_type, short permutation, boolean one_node)
@@ -113,9 +113,9 @@ void rasterizer_set_pixel_shader(struct pixel_shader_definition const *definitio
 	trace("\n");
 }
 
-void SetRenderStateSmart(unsigned long state, unsigned long value)
+void SetRenderStateSmart(uint32_t state, uint32_t value)
 {
-	trace("SetRenderStateSmart %lu %lu\n", state, value);
+	trace("SetRenderStateSmart %u %u\n", state, value);
 }
 
 short local_player_count(void)

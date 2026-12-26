@@ -58,6 +58,6 @@ struct network_damage_checks const *network_damage_get_checks(void);
 /* (game_events.c, from weapons.c) a trigger of the owner's (a unit, or a
 vehicle's gunner or driver) made count projectiles: the host notes the shot
 for its player */
-void network_damage_note_shots(long owner_object_index, short count);
+void network_damage_note_shots(int32_t owner_object_index, short count);
 
 #endif

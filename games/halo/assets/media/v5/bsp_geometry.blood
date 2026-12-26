@@ -1,0 +1,412 @@
+namespace chupa.halo_banks
+
+// Renderable scenario BSP geometry. Each primitive keeps its shader and
+// lightmap tag references; vertices are converted to engine axes and
+// triangulated indices reverse Xbox winding. Output is a caller-owned blob.
+
+@repr(C) @derive(Copy)
+struct GeometryPass {
+    sections: u32,
+    primitives: u32,
+    vertices: u32,
+    indices: u32,
+    total: u64,
+}
+
+struct GeometrySection {
+    tag: u32,
+    primitives: u32,
+    vertices: u32,
+    indices: u32,
+}
+
+fn geom_put_u16(mut out: [u8], at: u64, value: u16) -> bool {
+    chupa.serialization.write_u16_at(mut out, at, value, .Little)
+}
+
+fn geom_put_u32(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn geom_put_u64(mut out: [u8], at: u64, value: u64) -> bool {
+    chupa.serialization.write_u64_at(mut out, at, value, .Little)
+}
+
+fn geom_put_f32(mut out: [u8], at: u64, value: f32) -> bool {
+    geom_put_u32(mut out, at, std.f32.to_bits(value))
+}
+
+fn geom_f32(bits: u32) -> f32 {
+    std.f32.from_bits(bits)
+}
+
+fn geom_finite_bits(bits: u32) -> bool {
+    geom_f32(bits).is_finite()
+}
+
+fn geom_class_shader(tags: [u8], at: u64) -> bool {
+    class_at(tags, at, 111, 115, 111, 115) ||
+        class_at(tags, at, 118, 110, 101, 115) ||
+        class_at(tags, at, 105, 104, 99, 115) ||
+        class_at(tags, at, 114, 116, 111, 115) ||
+        class_at(tags, at, 97, 108, 103, 115) ||
+        class_at(tags, at, 116, 101, 109, 115) ||
+        class_at(tags, at, 97, 108, 112, 115) ||
+        class_at(tags, at, 116, 97, 119, 115)
+}
+
+fn geom_packed_component(bits: u32, shift: u32, sign: u32) -> f64 {
+    let x = bits >> shift
+    let low = (x & (sign - 1)).to_f64()
+    let value = low / (sign - 1).to_f64()
+    if (x & sign) != 0 { value - 1.0 } else { value }
+}
+
+fn geom_unpack_vector(bits: u32) -> (f64, f64, f64) {
+    (geom_packed_component(bits, 0, 1024),
+     geom_packed_component(bits, 22, 512),
+     -geom_packed_component(bits, 11, 1024))
+}
+
+fn geom_normal(bits: u32, mut out: [u8], at: u64) -> bool {
+    let v = geom_unpack_vector(bits)
+    let length = std.f64.sqrt(v.0 * v.0 + v.1 * v.1 + v.2 * v.2)
+    if length == 0.0 || !length.is_finite() { return false }
+    geom_put_f32(mut out, at, (v.0 / length).to_f32()) &&
+        geom_put_f32(mut out, at + 4, (v.1 / length).to_f32()) &&
+        geom_put_f32(mut out, at + 8, (v.2 / length).to_f32())
+}
+
+fn geom_incident(light_bits: u32, basis0: u32, basis1: u32, basis2: u32,
+    mut out: [u8], at: u64) -> bool {
+    let ray = geom_unpack_vector(light_bits)
+    let energy = ray.0 * ray.0 + ray.1 * ray.1 + ray.2 * ray.2
+    let floor = if energy > 1e-12 { energy } else { 1e-12 }
+    let scale = std.f64.sqrt(floor)
+    let ux = ray.0 / scale
+    let uy = ray.1 / scale
+    let uz = ray.2 / scale
+    let b2 = geom_unpack_vector(basis2)
+    let b1 = geom_unpack_vector(basis1)
+    let b0 = geom_unpack_vector(basis0)
+    let axes2 = ux * b2.0 + uy * b2.1 + uz * b2.2
+    let axes1 = ux * b1.0 + uy * b1.1 + uz * b1.2
+    let axes0 = ux * b0.0 + uy * b0.1 + uz * b0.2
+    let alpha = if energy < 1.0 { energy } else { 1.0 }
+    geom_put_f32(mut out, at, axes2.to_f32()) &&
+        geom_put_f32(mut out, at + 4, axes1.to_f32()) &&
+        geom_put_f32(mut out, at + 8, axes0.to_f32()) &&
+        geom_put_f32(mut out, at + 12, alpha.to_f32())
+}
+
+fn geom_signed16(value: u16) -> f64 {
+    if value >= 32768 { (value.to_u32() - 65536).to_f64() } else { value.to_u32().to_f64() }
+}
+
+// Validates and optionally writes one section. Pass one uses write=false to
+// size the output; pass two writes arrays at the precomputed global bases.
+fn geom_section(structures: [u8], tags: [u8], tag_count: u32, tags_base: u32,
+    section_start: u64, section_len: u64, base: u32, slot: u32,
+    mut out: [u8], write: bool, prim_base: u64, mut prim_cursor: u32,
+    vert_base: u64, mut vert_cursor: u32, index_base: u64,
+    mut index_cursor: u32) -> GeometrySection fails { CatalogError } {
+    if section_len < 24 || !class_at(structures, section_start + 20, 112, 115, 98, 115) {
+        fail CatalogError.Malformed { at: section_start + 20 }
+    }
+    let root = bsp_resolve(structures, section_start, section_len, base,
+                           word(structures, section_start)?, 648)?
+    let surface_count = word(structures, root + 248)?
+    let surfaces_at: u64 = 0
+    if surface_count != 0 {
+        surfaces_at = bsp_resolve(structures, section_start, section_len, base,
+            word(structures, root + 252)?, surface_count.to_u64() * 6)?
+    }
+    let group_count = word(structures, root + 260)?
+    let groups_at: u64 = 0
+    if group_count != 0 {
+        groups_at = bsp_resolve(structures, section_start, section_len, base,
+            word(structures, root + 264)?, group_count.to_u64() * 32)?
+    }
+    let section = GeometrySection { tag: slot, primitives: 0, vertices: 0, indices: 0 }
+    let group_index: u32 = 0
+    while group_index < group_count {
+        let group = groups_at + group_index.to_u64() * 32
+        let light_index = word16(structures, group)?.to_u32()
+        let has_light = light_index < 32768
+        let lightmap_tag: u32 = 0xffffffff
+        let lightmap_image: u32 = 0xffffffff
+        if has_light {
+            let bitmap_slot = word(structures, root + 12)? & 65535
+            if bitmap_slot >= tag_count { fail CatalogError.Malformed { at: root + 12 } }
+            let bitmap_entry = 36 + bitmap_slot.to_u64() * 32
+            if !class_at(tags, bitmap_entry, 109, 116, 105, 98) {
+                fail CatalogError.Malformed { at: bitmap_entry }
+            }
+            let bitmap_group = bsp_resolve(tags, 0, tags.len(), tags_base,
+                word(tags, bitmap_entry + 20)?, 108)?
+            if light_index >= word(tags, bitmap_group + 96)? {
+                fail CatalogError.Malformed { at: bitmap_group + 96 }
+            }
+            lightmap_tag = bitmap_slot
+            lightmap_image = light_index
+        }
+        let prim_count = word(structures, group + 20)?
+        let prims_at = if prim_count == 0 { 0 } else {
+            bsp_resolve(structures, section_start, section_len, base,
+                word(structures, group + 24)?, prim_count.to_u64() * 256)?
+        }
+        let primitive_index: u32 = 0
+        while primitive_index < prim_count {
+            let m = prims_at + primitive_index.to_u64() * 256
+            let shader = word(structures, m + 12)? & 65535
+            if shader >= tag_count {
+                fail CatalogError.Malformed { at: m + 12 }
+            }
+            if !geom_class_shader(tags, 36 + shader.to_u64() * 32) {
+                fail CatalogError.Malformed { at: 36 + shader.to_u64() * 32 }
+            }
+            let first = word(structures, m + 20)?
+            let triangles = word(structures, m + 24)?
+            let count_vertices = word(structures, m + 180)?
+            if triangles == 0 || count_vertices == 0 || count_vertices > 65535 ||
+                first.to_u64() + triangles.to_u64() > surface_count.to_u64() {
+                fail CatalogError.Malformed { at: m + 20 }
+            }
+            let face_at = surfaces_at + first.to_u64() * 6
+            let f: u32 = 0
+            while f < triangles {
+                let tri = face_at + f.to_u64() * 6
+                if word16(structures, tri)?.to_u32() >= count_vertices ||
+                    word16(structures, tri + 2)?.to_u32() >= count_vertices ||
+                    word16(structures, tri + 4)?.to_u32() >= count_vertices {
+                    fail CatalogError.Malformed { at: tri }
+                }
+                f += 1
+            }
+            let descriptor = bsp_resolve(structures, section_start, section_len, base,
+                word(structures, m + 192)?, 8)?
+            let vertices_at = bsp_resolve(structures, section_start, section_len, base,
+                word(structures, descriptor + 4)?, count_vertices.to_u64() * 32)?
+            let light_at: u64 = 0
+            if has_light {
+                if word(structures, m + 200)? != count_vertices {
+                    fail CatalogError.Malformed { at: m + 200 }
+                }
+                let light_descriptor = bsp_resolve(structures, section_start, section_len,
+                    base, word(structures, m + 212)?, 8)?
+                light_at = bsp_resolve(structures, section_start, section_len, base,
+                    word(structures, light_descriptor + 4)?, count_vertices.to_u64() * 8)?
+            }
+            if write {
+                let primitive_at = prim_base + prim_cursor.to_u64() * 32
+                if !geom_put_u32(mut out, primitive_at, shader) ||
+                    !geom_put_u32(mut out, primitive_at + 4, lightmap_tag) ||
+                    !geom_put_u32(mut out, primitive_at + 8, lightmap_image) ||
+                    !geom_put_u32(mut out, primitive_at + 12, index_cursor) ||
+                    !geom_put_u32(mut out, primitive_at + 16, triangles * 3) ||
+                    !geom_put_u32(mut out, primitive_at + 20, vert_cursor) ||
+                    !geom_put_u32(mut out, primitive_at + 24, count_vertices) ||
+                    !geom_put_u32(mut out, primitive_at + 28, 0) {
+                    fail CatalogError.Malformed { at: primitive_at }
+                }
+                let vi: u32 = 0
+                while vi < count_vertices {
+                    let v = vertices_at + vi.to_u64() * 32
+                    let destination = vert_base + vert_cursor.to_u64() * 56
+                    let px = geom_f32(word(structures, v)?)
+                    let py = geom_f32(word(structures, v + 4)?)
+                    let pz = geom_f32(word(structures, v + 8)?)
+                    if !px.is_finite() || !py.is_finite() || !pz.is_finite() ||
+                        !geom_put_f32(mut out, destination, (px.to_f64() * 3.048).to_f32()) ||
+                        !geom_put_f32(mut out, destination + 4, (pz.to_f64() * 3.048).to_f32()) ||
+                        !geom_put_f32(mut out, destination + 8, (-py.to_f64() * 3.048).to_f32()) ||
+                        !geom_normal(word(structures, v + 12)?, mut out, destination + 12) ||
+                        !geom_put_u32(mut out, destination + 24, word(structures, v + 24)?) ||
+                        !geom_put_u32(mut out, destination + 28, word(structures, v + 28)?) {
+                        fail CatalogError.Malformed { at: v }
+                    }
+                    if !geom_finite_bits(word(structures, v + 24)?) ||
+                        !geom_finite_bits(word(structures, v + 28)?) {
+                        fail CatalogError.Malformed { at: v + 24 }
+                    }
+                    if has_light {
+                        let l = light_at + vi.to_u64() * 8
+                        let lu = ((geom_signed16(word16(structures, l + 4)?) / 32767.0).to_f32())
+                        let lv = ((geom_signed16(word16(structures, l + 6)?) / 32767.0).to_f32())
+                        if !geom_put_f32(mut out, destination + 32, lu) ||
+                            !geom_put_f32(mut out, destination + 36, lv) ||
+                            !geom_incident(word(structures, l)?, word(structures, v + 12)?,
+                                word(structures, v + 16)?, word(structures, v + 20)?,
+                                mut out, destination + 40) {
+                            fail CatalogError.Malformed { at: l }
+                        }
+                    } else {
+                        let z: u32 = 0
+                        while z < 6 {
+                            if !geom_put_u32(mut out, destination + 32 + z.to_u64() * 4, 0) {
+                                fail CatalogError.Malformed { at: destination + 32 }
+                            }
+                            z += 1
+                        }
+                    }
+                    vert_cursor += 1
+                    vi += 1
+                }
+                let ti: u32 = 0
+                while ti < triangles {
+                    let tri = face_at + ti.to_u64() * 6
+                    let destination = index_base + index_cursor.to_u64() * 4
+                    let a = word16(structures, tri)?
+                    let b = word16(structures, tri + 2)?
+                    let c = word16(structures, tri + 4)?
+                    if !geom_put_u32(mut out, destination, a.to_u32()) ||
+                        !geom_put_u32(mut out, destination + 4, c.to_u32()) ||
+                        !geom_put_u32(mut out, destination + 8, b.to_u32()) {
+                        fail CatalogError.Malformed { at: tri }
+                    }
+                    index_cursor += 3
+                    ti += 1
+                }
+                prim_cursor += 1
+            }
+            section.primitives += 1
+            section.vertices += count_vertices
+            section.indices += triangles * 3
+            primitive_index += 1
+        }
+        group_index += 1
+    }
+    section
+}
+
+fn geom_pass(tags: [u8], structures: [u8], bank_start: u32, mut out: [u8],
+    write: bool, layout: GeometryPass) -> GeometryPass fails { CatalogError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 ||
+        !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count > 65535 || tag_count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    if bank_start < 2048 ||
+        !chupa.assets.span_valid(0x11600000, bank_start.to_u64(), structures.len()) {
+        fail CatalogError.Malformed { at: bank_start.to_u64() }
+    }
+    let tags_base = first - 36
+    let section_count: u32 = 0
+    let primitives: u32 = 0
+    let vertices: u32 = 0
+    let indices: u32 = 0
+    let structures_cursor: u64 = 0
+    let descriptors = 16
+    let prim_base = descriptors + layout.sections.to_u64() * 56
+    let vert_base = prim_base + layout.primitives.to_u64() * 32
+    let index_base = vert_base + layout.vertices.to_u64() * 56
+    let prim_cursor: u32 = 0
+    let vert_cursor: u32 = 0
+    let index_cursor: u32 = 0
+    let tag: u32 = 0
+    while tag < tag_count {
+        let entry = 36 + tag.to_u64() * 32
+        if class_at(tags, entry, 114, 110, 99, 115) {
+            let scenario = bsp_resolve(tags, 0, tags.len(), tags_base,
+                                       word(tags, entry + 20)?, 1456)?
+            let refs_count = word(tags, scenario + 1444)?
+            if refs_count != 0 {
+                if refs_count > 16 - section_count {
+                    fail CatalogError.Malformed { at: scenario + 1444 }
+                }
+                let refs = bsp_resolve(tags, 0, tags.len(), tags_base,
+                    word(tags, scenario + 1448)?, refs_count.to_u64() * 32)?
+                let ri: u32 = 0
+                while ri < refs_count {
+                    let ref = refs + ri.to_u64() * 32
+                    let size = word(tags, ref + 4)?
+                    let slot = word16(tags, ref + 28)?.to_u32()
+                    if size == 0 ||
+                        word(tags, ref)? != bank_start + structures_cursor.to_u32() ||
+                        !chupa.assets.span_valid(structures.len(), structures_cursor, size.to_u64()) ||
+                        slot >= tag_count ||
+                        !class_at(tags, 36 + slot.to_u64() * 32, 112, 115, 98, 115) {
+                        fail CatalogError.Malformed { at: ref }
+                    }
+                    let first_prim = prim_cursor
+                    let first_vert = vert_cursor
+                    let first_index = index_cursor
+                    let section = geom_section(structures, tags, tag_count, tags_base,
+                        structures_cursor, size.to_u64(), word(tags, ref + 8)?, slot,
+                        mut out, write, prim_base, mut prim_cursor, vert_base, mut vert_cursor,
+                        index_base, mut index_cursor)?
+                    if write {
+                        let desc = descriptors + section_count.to_u64() * 56
+                        if !geom_put_u32(mut out, desc, slot) ||
+                            !geom_put_u32(mut out, desc + 4, section.primitives) ||
+                            !geom_put_u32(mut out, desc + 8, section.vertices) ||
+                            !geom_put_u32(mut out, desc + 12, section.indices) ||
+                            !geom_put_u32(mut out, desc + 16, section.indices / 3) ||
+                            !geom_put_u32(mut out, desc + 20, 0) ||
+                            !geom_put_u64(mut out, desc + 24, prim_base + first_prim.to_u64() * 32) ||
+                            !geom_put_u64(mut out, desc + 32, vert_base + first_vert.to_u64() * 56) ||
+                            !geom_put_u64(mut out, desc + 40, index_base + first_index.to_u64() * 4) ||
+                            !geom_put_u64(mut out, desc + 48, 0) {
+                            fail CatalogError.Malformed { at: desc }
+                        }
+                    }
+                    section_count += 1
+                    primitives += section.primitives
+                    vertices += section.vertices
+                    indices += section.indices
+                    structures_cursor += size.to_u64()
+                    ri += 1
+                }
+            }
+        }
+        tag += 1
+    }
+    if structures_cursor != structures.len() {
+        fail CatalogError.Malformed { at: structures_cursor }
+    }
+    if primitives > 65535 || vertices > 8000000 || indices > 24000000 {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    let total = 16 + section_count.to_u64() * 56 + primitives.to_u64() * 32 +
+                vertices.to_u64() * 56 + indices.to_u64() * 4
+    if total > 0x40000000 { fail CatalogError.Malformed { at: 0 } }
+    if write && (prim_cursor != layout.primitives || vert_cursor != layout.vertices ||
+                 index_cursor != layout.indices || section_count != layout.sections) {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    GeometryPass { sections: section_count, primitives: primitives,
+        vertices: vertices, indices: indices, total: total }
+}
+
+@export("chupa_blood_halo_bsp_geometry")
+pub fn ffi_bsp_geometry(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8]) -> u64 {
+    bsp_geometry(tags, structures, bank_start, mut out)
+}
+
+pub fn bsp_geometry(tags: [u8], structures: [u8], bank_start: u32,
+    mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+        let probe = try { geom_pass(tags, structures, bank_start, mut empty, false,
+            GeometryPass { sections: 0, primitives: 0, vertices: 0, indices: 0, total: 0 })? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if out.len() < probe.total { return probe.total }
+        let built = try { geom_pass(tags, structures, bank_start, mut out, true, probe)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if built.sections != probe.sections || built.primitives != probe.primitives ||
+            built.vertices != probe.vertices || built.indices != probe.indices ||
+            built.total != probe.total {
+            return 0
+        }
+        out[0] = 67; out[1] = 71; out[2] = 69; out[3] = 79
+        if !geom_put_u32(mut out, 4, 1) ||
+            !geom_put_u32(mut out, 8, probe.sections) ||
+            !geom_put_u32(mut out, 12, 0) {
+            return 0
+        }
+        probe.total
+}

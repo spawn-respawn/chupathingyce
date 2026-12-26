@@ -62,7 +62,7 @@ enum
 static struct
 {
 	boolean up;
-	unsigned long opened, drawn, read, stepped;
+	uint32_t opened, drawn, read, stepped;
 	short page;
 	short first;
 	boolean held[4];
@@ -70,7 +70,7 @@ static struct
 	/* (each row's player's own of the game type, NONE on a team's) */
 	short objective[CARNAGE_REPORT_MAXIMUM_ROWS][3];
 	/* (each row's player's medals, by the map's list: h3_medals.h; none on a team's) */
-	long medal_count;
+	int32_t medal_count;
 	unsigned short medals[CARNAGE_REPORT_MAXIMUM_ROWS][H3_MEDALS_MAXIMUM];
 } h3_report;
 
@@ -78,15 +78,15 @@ static struct
 
 static void sound_play(char const *name)
 {
-	long tag = tag_loaded(SOUND_DEFINITION_TAG, name);
+	int32_t tag = tag_loaded(SOUND_DEFINITION_TAG, name);
 
 	if (tag != NONE)
 		scripted_sound_new(tag, NONE, 1.0f);
 }
 
-static long report_weight(struct carnage_report const *report)
+static int32_t report_weight(struct carnage_report const *report)
 {
-	long k, weight = report->row_count;
+	int32_t k, weight = report->row_count;
 
 	for (k = 0; k < report->row_count; k++)
 		weight += report->rows[k].kills + report->rows[k].deaths + report->rows[k].assists + report->rows[k].suicides +
@@ -97,7 +97,7 @@ static long report_weight(struct carnage_report const *report)
 static void report_read(void)
 {
 	static struct carnage_report fresh;
-	long k;
+	int32_t k;
 
 	if (!carnage_report_read(&fresh) || (h3_report.up && report_weight(&fresh) < report_weight(&h3_report.report)))
 		return;
@@ -105,7 +105,7 @@ static void report_read(void)
 	h3_report.medal_count = MIN(h3_medals_count(), H3_MEDALS_MAXIMUM);
 	for (k = 0; k < fresh.row_count; k++)
 	{
-		long m;
+		int32_t m;
 
 		for (m = 0; m < H3_MEDALS_MAXIMUM; m++)
 			h3_report.medals[k][m] = m < h3_report.medal_count && !fresh.rows[k].team_row && fresh.rows[k].player_index != NONE ?
@@ -136,7 +136,7 @@ static void report_read(void)
 
 static boolean has_objectives(void)
 {
-	long type = h3_report.report.type;
+	int32_t type = h3_report.report.type;
 
 	return type == game_engine_slayer || type == game_engine_ctf || type == game_engine_oddball;
 }
@@ -157,11 +157,11 @@ static short page_next(short page, short step)
 
 /* a row's medals (a team's: its players' together), most first, then by the map's order: at
 most room of them; their total */
-static short medals_of(long k, short *medals, unsigned short *numbers, short room, long *total)
+static short medals_of(int32_t k, short *medals, unsigned short *numbers, short room, int32_t *total)
 {
 	struct carnage_report const *report = &h3_report.report;
-	unsigned long sums[H3_MEDALS_MAXIMUM];
-	long m, j, n;
+	uint32_t sums[H3_MEDALS_MAXIMUM];
+	int32_t m, j, n;
 
 	memset(sums, 0, sizeof(sums));
 	for (j = 0; j < report->row_count; j++)
@@ -173,10 +173,10 @@ static short medals_of(long k, short *medals, unsigned short *numbers, short roo
 	}
 	*total = 0;
 	for (m = 0; m < h3_report.medal_count; m++)
-		*total += (long)sums[m];
+		*total += (int32_t)sums[m];
 	for (n = 0; n < room; n++)
 	{
-		long best = NONE;
+		int32_t best = NONE;
 
 		for (m = 0; m < h3_report.medal_count; m++)
 			if (sums[m] && (best == NONE || sums[m] > sums[best]))
@@ -195,8 +195,8 @@ map's later medal), each with the player who earned most of it (a tie the higher
 static void top_medals(struct h3_report_ui_view *view)
 {
 	struct carnage_report const *report = &h3_report.report;
-	unsigned long sums[H3_MEDALS_MAXIMUM];
-	long m, k;
+	uint32_t sums[H3_MEDALS_MAXIMUM];
+	int32_t m, k;
 
 	memset(sums, 0, sizeof(sums));
 	for (k = 0; k < report->row_count; k++)
@@ -206,7 +206,7 @@ static void top_medals(struct h3_report_ui_view *view)
 	view->top_medal_count = 0;
 	while (view->top_medal_count < H3_REPORT_TOP_MEDALS)
 	{
-		long best = NONE, holder = NONE;
+		int32_t best = NONE, holder = NONE;
 
 		for (m = 0; m < h3_report.medal_count; m++)
 			if (sums[m] && (best == NONE || sums[m] >= sums[best]))
@@ -232,35 +232,35 @@ static void heading(struct h3_report_ui_view *view, short column, char const *id
 	view->heading_words[column] = words;
 }
 
-static void number(char *out, size_t size, long value)
+static void number(char *out, size_t size, int32_t value)
 {
-	snprintf(out, size, "%ld", value);
+	snprintf(out, size, "%d", value);
 }
 
-static void place_words(char *out, size_t size, long place)
+static void place_words(char *out, size_t size, int32_t place)
 {
-	long n = place + 1;
+	int32_t n = place + 1;
 
-	snprintf(out, size, "%ld%s", n, n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th");
+	snprintf(out, size, "%d%s", n, n % 100 >= 11 && n % 100 <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th");
 }
 
-static unsigned long row_color(struct carnage_report_row const *row)
+static uint32_t row_color(struct carnage_report_row const *row)
 {
 	/* (the lobby's bars' colours, h3_menu.c: red, blue; the others in their way) */
-	static unsigned long const teams[CARNAGE_REPORT_MAXIMUM_TEAMS] = { 0x531D25, 0x1F3C78, 0x7A6A1E, 0x2C5A2C, 0x4B2C6E, 0x7A4318, 0x4E3A28, 0x7A3A5C };
+	static uint32_t const teams[CARNAGE_REPORT_MAXIMUM_TEAMS] = { 0x531D25, 0x1F3C78, 0x7A6A1E, 0x2C5A2C, 0x4B2C6E, 0x7A4318, 0x4E3A28, 0x7A3A5C };
 	struct h3_appearance appearance;
 
 	if (row->team >= 0 && row->team < CARNAGE_REPORT_MAXIMUM_TEAMS)
 		return teams[row->team];
 	if (row->player_index != NONE && player_try_and_get(row->player_index) && h3_appearance_player(row->player_index, &appearance))
-		return (unsigned long)appearance.colors[0][0] << 16 | (unsigned long)appearance.colors[0][1] << 8 | appearance.colors[0][2];
+		return (uint32_t)appearance.colors[0][0] << 16 | (uint32_t)appearance.colors[0][1] << 8 | appearance.colors[0][2];
 	return 0x5E6A73;
 }
 
 static void view_make(struct h3_report_ui_view *view)
 {
 	struct carnage_report const *report = &h3_report.report;
-	long k, c;
+	int32_t k, c;
 
 	memset(view, 0, sizeof(*view));
 	view->teams = report->teams;
@@ -326,7 +326,7 @@ static void view_make(struct h3_report_ui_view *view)
 		row->quit = from->quit;
 		row->color = row_color(from);
 		/* (the report's own name: a player's as the game had it when it was read) */
-		for (c = 0; from->name[c] && c < (long)NUMBEROF(row->name) - 1; c++)
+		for (c = 0; from->name[c] && c < (int32_t)NUMBEROF(row->name) - 1; c++)
 			row->name[c] = (wchar_t)(unsigned char)from->name[c];
 		(void)player;
 		switch (h3_report.page)
@@ -342,7 +342,7 @@ static void view_make(struct h3_report_ui_view *view)
 			number(row->values[0], sizeof(row->values[0]), from->kills);
 			number(row->values[1], sizeof(row->values[1]), from->assists);
 			number(row->values[2], sizeof(row->values[2]), from->deaths);
-			snprintf(row->values[3], sizeof(row->values[3]), "%s%ld", from->kills > from->deaths ? "+" : "", from->kills - from->deaths);
+			snprintf(row->values[3], sizeof(row->values[3]), "%s%d", from->kills > from->deaths ? "+" : "", from->kills - from->deaths);
 			break;
 		default:
 			if (report->type == game_engine_slayer)
@@ -355,7 +355,7 @@ static void view_make(struct h3_report_ui_view *view)
 			else
 			{
 				/* (a team's: its players' together) */
-				long own[3] = { 0, 0, 0 }, j;
+				int32_t own[3] = { 0, 0, 0 }, j;
 
 				for (j = 0; j < report->row_count; j++)
 					if (j == k || (from->team_row && !report->rows[j].team_row && report->rows[j].team == from->team))
@@ -432,7 +432,7 @@ boolean h3_report_wanted(void)
 int h3_report_draw(void)
 {
 	static struct h3_report_ui_view view;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	char const *step = getenv("HALO_H3_REPORT_STEP_MS");
 	short k, moved = 0;
 
@@ -457,7 +457,7 @@ int h3_report_draw(void)
 		/* (what is held as it opens is the game's, not a press here) */
 		for (k = 0; k < (short)NUMBEROF(h3_report.held); k++)
 			h3_report.held[k] = TRUE;
-		platform_log("h3 report: opened: type %ld, %s, %ld rows", h3_report.report.type, h3_report.report.teams ? "teams" : "free for all",
+		platform_log("h3 report: opened: type %d, %s, %d rows", h3_report.report.type, h3_report.report.teams ? "teams" : "free for all",
 			h3_report.report.row_count);
 	}
 	else if (now - h3_report.read >= READ_MS && now - h3_report.opened < SETTLE_MS)
@@ -469,7 +469,7 @@ int h3_report_draw(void)
 		moved = -1;
 	if (pressed(1))
 		moved = 1;
-	if (step && atol(step) > 0 && now - h3_report.stepped >= (unsigned long)atol(step))
+	if (step && atol(step) > 0 && now - h3_report.stepped >= (uint32_t)atol(step))
 		h3_report.stepped = now, moved = 1;
 	if (moved)
 	{

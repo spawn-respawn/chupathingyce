@@ -231,7 +231,7 @@ real periodic_function_evaluate(
 	short function_type,
 	real time)
 {
-	long index;
+	int32_t index;
 	byte *table;
 	real fraction;
 	real first_value;
@@ -278,7 +278,7 @@ real periodic_function_evaluate(
 		{
 			double below = floor((double)time);
 
-			index = (long)below;
+			index = (int32_t)below;
 			fraction = (real)((double)time - below);
 			/* (a hair under a sample, a whole step in a float: the sample) */
 			if (fraction >= 1.0f)
@@ -316,7 +316,7 @@ real transition_function_evaluate(
 	short function_type,
 	real value)
 {
-	long index;
+	int32_t index;
 	byte *table;
 	real scaled;
 	real fraction;
@@ -392,9 +392,9 @@ static void transition_function_build_table(
 	short function_type,
 	byte *table)
 {
-	long transition_function = function_type;
-	long index;
-	long count;
+	int32_t transition_function = function_type;
+	int32_t index;
+	int32_t count;
 	real value;
 	real result;
 
@@ -433,7 +433,7 @@ static void transition_function_build_table(
 			break;
 		}
 
-		table[index] = (byte)PIN((long)(result*255.0f), 0, 255);
+		table[index] = (byte)PIN((int32_t)(result*255.0f), 0, 255);
 		index++;
 	}
 
@@ -444,8 +444,8 @@ static void periodic_function_build_table(
 	short function_type,
 	byte *table)
 {
-	long index;
-	long count;
+	int32_t index;
+	int32_t count;
 	real random_values[PERIODIC_FUNCTION_TABLE_SIZE];
 	real values[PERIODIC_FUNCTION_TABLE_SIZE];
 	real minimum = 3.402823466e+38f;
@@ -545,7 +545,7 @@ static void periodic_function_build_table(
 			result = (*value-minimum)/range;
 		else
 			result = *value;
-		*destination = (byte)PIN((long)(result*255.0f), 0, 255);
+		*destination = (byte)PIN((int32_t)(result*255.0f), 0, 255);
 		value++;
 		destination++;
 	}

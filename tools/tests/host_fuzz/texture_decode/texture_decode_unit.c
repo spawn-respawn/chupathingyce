@@ -50,7 +50,7 @@ static void texture_decode_fuzz_level(const struct xgpu_texture_description *des
 			abort();
 #else
 		if (kind == _texel_bc7)
-			bc7_decode_level(source, width, height, depth, destination);
+			xgpu_bc_decode_level(CHUPA_BC7, source, width, height, depth, destination);
 		else if (!decode_level(description, level, source, palette, destination))
 			abort();
 #endif
@@ -66,7 +66,7 @@ int texture_decode_fuzz(unsigned int format_word, unsigned int size_word, unsign
 	struct xgpu_texture_description description;
 	unsigned char kind;
 	unsigned int faces, face, level, face_size, total, offset, index;
-	unsigned long texels_wanted = 0;
+	uint32_t texels_wanted = 0;
 	unsigned char *base;
 	D3DCOLOR *palette;
 
@@ -81,7 +81,7 @@ int texture_decode_fuzz(unsigned int format_word, unsigned int size_word, unsign
 		return 0;
 	for (level = 0; level < description.levels; level++)
 	{
-		texels_wanted += (unsigned long)level_dimension(description.width, level) *
+		texels_wanted += (uint32_t)level_dimension(description.width, level) *
 			level_dimension(description.height, level) * level_dimension(description.depth, level) * faces;
 	}
 	if (texels_wanted > TEXTURE_DECODE_FUZZ_TEXELS)

@@ -61,7 +61,7 @@ void delta_key_shown(const char *list, int apple, char *shown, int size)
 	snprintf(shown, (size_t)size, "%s", count ? names[chosen] : "F3");
 }
 
-int delta_back_hold_step(struct delta_back_hold *hold, int back_down, int armed, unsigned long now)
+int delta_back_hold_step(struct delta_back_hold *hold, int back_down, int armed, uint32_t now)
 {
 	int result = 0;
 
@@ -123,7 +123,7 @@ void delta_back_hold_cancel(struct delta_back_hold *hold)
 		hold->opened = 2;
 }
 
-int delta_back_start_step(struct delta_back_start *hold, int back_down, int start_down, int armed, unsigned long now)
+int delta_back_start_step(struct delta_back_start *hold, int back_down, int start_down, int armed, uint32_t now)
 {
 	int result = 0;
 

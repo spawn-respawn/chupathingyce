@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __LRU_CACHE_H
 #define __LRU_CACHE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -26,8 +27,8 @@ typedef void (*lru_block_delete_proc)(
 
 struct lru_cache *lru_new(
 	char const *name,
-	long total_size,
-	long block_size,
+	int32_t total_size,
+	int32_t block_size,
 	lru_block_new_proc block_new_proc,
 	lru_block_delete_proc block_delete_proc,
 	void *blocks);
@@ -36,7 +37,7 @@ void lru_dispose(
 	struct lru_cache *cache);
 void lru_flush(
 	struct lru_cache *cache);
-long lru_free_blocks(
+int32_t lru_free_blocks(
 	struct lru_cache *cache);
 void *lru_allocate(
 	struct lru_cache *cache,

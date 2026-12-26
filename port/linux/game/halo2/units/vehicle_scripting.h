@@ -2,7 +2,7 @@
 #define __VEHICLE_SCRIPTING_H
 
 short vehicle_scripting_find_available_seats(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_substring_name,
 	short seat_desire_type,
 	short *seat_indices,

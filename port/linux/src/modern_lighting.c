@@ -940,7 +940,7 @@ static struct
 	int rt_generation;
 	GLuint rt_memory[4], rt_textures[4], rt_framebuffer, rt_semaphores[2];
 	/* the settings, read when they change */
-	unsigned long read_at;
+	uint32_t read_at;
 	BOOL read;
 	int ray_tracing;
 	float unit_floor;
@@ -1002,7 +1002,7 @@ static struct
 	tone map (before the HUD); "check": the composite only darkens, a frame
 	it brightened counted (and said by "say") */
 	BOOL trace;
-	unsigned long trace_frame;
+	uint32_t trace_frame;
 	GLint trace_equation;
 	int trace_traced;
 	float trace_before, trace_after;
@@ -1251,7 +1251,7 @@ static GLuint program_build(int which)
 	};
 	struct xgpu_text text = { 0 };
 	GLuint fragment_shader, program;
-	unsigned long index;
+	uint32_t index;
 
 	if (!ml.vertex_shader)
 	{
@@ -2039,7 +2039,7 @@ static void lab_trace_line(float final)
 	file = fopen(path, "a");
 	if (file)
 	{
-		fprintf(file, "frame=%lu equation=0x%04x traced=%d before=%.1f after=%.1f final=%.1f%s\n", lab.trace_frame,
+		fprintf(file, "frame=%u equation=0x%04x traced=%d before=%.1f after=%.1f final=%.1f%s\n", lab.trace_frame,
 			(unsigned int)lab.trace_equation, lab.trace_traced, (double)lab.trace_before, (double)lab.trace_after,
 			(double)final, lab.trace_after > lab.trace_before + 1.5f && lab.trace_before >= 0.0f ? " BRIGHTER" : "");
 		fclose(file);
@@ -2061,7 +2061,7 @@ static void lab_check(float before, float after)
 		char said[200];
 
 		lab.check_failures++;
-		snprintf(said, sizeof(said), "check FAIL frame=%lu equation=0x%04x before=%.1f after=%.1f", lab.trace_frame,
+		snprintf(said, sizeof(said), "check FAIL frame=%u equation=0x%04x before=%.1f after=%.1f", lab.trace_frame,
 			(unsigned int)lab.trace_equation, (double)before, (double)after);
 		if (lab.check_failures <= 20)
 			lab_say(said);
@@ -2323,7 +2323,7 @@ static void rt_stop(void)
 
 int halo_ml_rt_texture(const void *key, const void *hardware_format, const unsigned int *palette)
 {
-	unsigned long width = 0, height = 0;
+	uint32_t width = 0, height = 0;
 	unsigned char *rgba;
 	int texture;
 
@@ -2340,9 +2340,9 @@ int halo_ml_rt_texture(const void *key, const void *hardware_format, const unsig
 		struct xgpu_texture_description description;
 
 		xgpu_texture_describe(resource[3], resource[4], &description);
-		platform_log("ray tracing: a texture's alpha not readable: format 0x%lx %lux%lu depth %lu cube %d common 0x%lx",
-			(unsigned long)description.format, description.width, description.height, description.depth,
-			(int)description.cube_map, (unsigned long)resource[0]);
+		platform_log("ray tracing: a texture's alpha not readable: format 0x%x %ux%u depth %u cube %d common 0x%x",
+			(uint32_t)description.format, description.width, description.height, description.depth,
+			(int)description.cube_map, (uint32_t)resource[0]);
 	}
 	texture = ml_rt_texture_add(key, rgba, (int)width, (int)height);
 	free(rgba);
@@ -3085,7 +3085,7 @@ else of this file is: the setting, read again when config.toml changes, as
 halo_ml_ray_tracing_mode reads it on the desktop */
 static struct
 {
-	unsigned long read_at;
+	uint32_t read_at;
 	int read, on;
 	float intensity, threshold;
 } glow_settings;

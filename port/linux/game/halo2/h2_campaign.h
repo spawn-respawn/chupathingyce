@@ -41,7 +41,7 @@ struct scenario_object_datum;
 structure_bsp_index: TRUE leaves it out of that BSP */
 boolean h2_campaign_instance_off_bsp(
 	struct scenario_object_datum const *placement,
-	long definition_index,
+	int32_t definition_index,
 	short structure_bsp_index);
 /* (object_types.c) TRUE and the BSPs a Halo 2 level's placement is in (bit
 k: BSP k), FALSE when it says none (not a Halo 2 level's, or an object
@@ -55,7 +55,7 @@ level's placement: its placement's BSPs kept with it, for the switch rule
 below */
 void h2_campaign_placement_made(
 	struct scenario_object_datum const *placement,
-	long object_index);
+	int32_t object_index);
 
 /* (object_types.c, a structure BSP switch done) Halo 2's rule for the placed
 objects: one whose placement is not in the new BSP is
@@ -80,11 +80,11 @@ boolean h2_campaign_switch_bsp_by_name(
 High Charity, as the levels' scripts lead on): their count, their names
 ("03a_oldmombasa"), and the place of a level named by its scenario's path,
 its tag's name or its name (NONE: not a campaign level) */
-long h2_campaign_level_count(
+int32_t h2_campaign_level_count(
 	void);
 char const *h2_campaign_level_name(
-	long index);
-long h2_campaign_level_index(
+	int32_t index);
+int32_t h2_campaign_level_index(
 	char const *map_name);
 
 /* (h2_scripts.c) the campaign's functions of Halo 2's scripts played here:
@@ -93,13 +93,13 @@ points (activate_team_nav_point_*, breadcrumbs_*: Halo 2's waypoint
 arrows, h2_hud.c) */
 struct h2_scripts_native;
 struct h2_scripts_native const *h2_campaign_natives(
-	long *count);
+	int32_t *count);
 
 /* (hud_nav_points.c) the point a script's nav point stands at (its
 reference: breadcrumbs_activate_team_nav_point_position's); FALSE if not
 known */
 boolean h2_campaign_nav_point_position(
-	long index,
+	int32_t index,
 	real_point3d *position);
 
 /* (main.c, a level won) the Halo 2 campaign's level after map_name (its

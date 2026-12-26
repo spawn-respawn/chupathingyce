@@ -63,11 +63,11 @@ symbols in this file:
 
 /* ---------- constants */
 
-#define MAKE_D3D_HRESULT(code) ((long)(0x88760000UL | (code)))
+#define MAKE_D3D_HRESULT(code) ((int32_t)(0x88760000UL | (code)))
 
-#define E_OUTOFMEMORY ((long)0x8007000EUL)
-#define E_FAIL ((long)0x80004005UL)
-#define E_INVALIDARG ((long)0x80070057UL)
+#define E_OUTOFMEMORY ((int32_t)0x8007000EUL)
+#define E_FAIL ((int32_t)0x80004005UL)
+#define E_INVALIDARG ((int32_t)0x80070057UL)
 
 #define D3DERR_WRONGTEXTUREFORMAT MAKE_D3D_HRESULT(2072)
 #define D3DERR_UNSUPPORTEDCOLOROPERATION MAKE_D3D_HRESULT(2073)
@@ -94,7 +94,7 @@ symbols in this file:
 
 /* ---------- structures */
 
-typedef long hresult;
+typedef int32_t hresult;
 
 /* ---------- prototypes */
 
@@ -106,7 +106,7 @@ void rasterizer_error(
 hresult __stdcall D3DXGetErrorStringA(
 	hresult error_result,
 	char *buffer,
-	unsigned long buffer_length);
+	uint32_t buffer_length);
 
 /* ---------- globals */
 

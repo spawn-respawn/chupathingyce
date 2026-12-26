@@ -121,19 +121,19 @@ test's carrier drop the bomb once a third armed.
 
 void platform_log(char const *format, ...);
 boolean network_game_distributed_client(void);
-byte distributed_player_to_byte(long player_index);
-long distributed_player_from_byte(byte player_index);
+byte distributed_player_to_byte(int32_t player_index);
+int32_t distributed_player_from_byte(byte player_index);
 boolean h2_rules_level(void);
 void game_engine_play_h2_announcement(char const *h2_name);
 /* h2_hud.c's: Halo 2's multiplayer events (the line for one audience, the
 announcer's line of one), the count read for the level */
-int h2_hud_mp_event_line(int kind, int event, int audience, long cause_player_index, long effect_player_index, long effect_team,
-	wchar_t *out, long out_count);
+int h2_hud_mp_event_line(int kind, int event, int audience, int32_t cause_player_index, int32_t effect_player_index, int32_t effect_team,
+	wchar_t *out, int32_t out_count);
 char const *h2_hud_mp_event_audience_sound(int kind, int event, int audience);
-long h2_hud_mp_event_count(void);
+int32_t h2_hud_mp_event_count(void);
 /* network_damage.c's, damage.c's */
-void network_damage_host_kill_for_player(long object_index, long player_index);
-void damage_kill_object_no_statistics(long object_index);
+void network_damage_host_kill_for_player(int32_t object_index, int32_t player_index);
+void damage_kill_object_no_statistics(int32_t object_index);
 /* game_engine_ctf.c's, game_engine.c's */
 extern struct game_engine ctf_engine;
 struct game_variant *build_game_variant_ctf(struct game_variant *variant);
@@ -228,7 +228,7 @@ enum
 struct assault_variant
 {
 	byte ctf[8];
-	unsigned long magic;
+	uint32_t magic;
 	byte version;
 	byte mode;
 	byte arming_seconds;
@@ -281,14 +281,14 @@ struct assault_network_state
 	byte mode;
 	byte round;
 	byte defender;
-	long bombs[H2A_SLOTS];
+	int32_t bombs[H2A_SLOTS];
 	byte carriers[H2A_SLOTS];
 	/* arming done (0 to 255 of the arming time), the plate armed at, planted */
 	byte arming[H2A_SLOTS];
 	byte plates[H2A_SLOTS];
 	byte planted[H2A_SLOTS];
-	long team_score[H2A_TEAMS];
-	long round_ticks_left;
+	int32_t team_score[H2A_TEAMS];
+	int32_t round_ticks_left;
 	byte armed[H2A_PLAYERS];
 	byte carrier_kills[H2A_PLAYERS];
 	struct h2a_event events[H2A_EVENT_RING];
@@ -304,41 +304,41 @@ static struct
 	char map_name[64];
 	struct h2a_spawn spawns[H2A_SLOTS];
 	struct h2a_plate plates[H2A_MAXIMUM_PLATES];
-	long plate_count;
+	int32_t plate_count;
 	real blast_radius;
 	real reset_stop_radius;
 	/* (Halo 2's bomb weapon's flags: what its holder is refused) */
-	unsigned long bomb_weapon_flags;
+	uint32_t bomb_weapon_flags;
 	/* the game's settings */
-	long mode;
-	long arming_ticks;
-	long fuse_ticks;
-	long reset_ticks;
-	unsigned long flags;
-	long carrier_speed;
-	long rounds;
-	long round_ticks;
+	int32_t mode;
+	int32_t arming_ticks;
+	int32_t fuse_ticks;
+	int32_t reset_ticks;
+	uint32_t flags;
+	int32_t carrier_speed;
+	int32_t rounds;
+	int32_t round_ticks;
 	/* the bombs: their objects, carriers (and the last), arming done and
 	where, planted (its fuse left), how long dropped */
-	long bombs[H2A_SLOTS];
-	long carriers[H2A_SLOTS];
-	long last_carriers[H2A_SLOTS];
-	long arming[H2A_SLOTS];
-	long arming_plates[H2A_SLOTS];
+	int32_t bombs[H2A_SLOTS];
+	int32_t carriers[H2A_SLOTS];
+	int32_t last_carriers[H2A_SLOTS];
+	int32_t arming[H2A_SLOTS];
+	int32_t arming_plates[H2A_SLOTS];
 	boolean planted[H2A_SLOTS];
-	long fuses[H2A_SLOTS];
-	long dropped_ticks[H2A_SLOTS];
+	int32_t fuses[H2A_SLOTS];
+	int32_t dropped_ticks[H2A_SLOTS];
 	/* (how long it has lain with no one by it, whether someone is) */
-	long lying_ticks[H2A_SLOTS];
+	int32_t lying_ticks[H2A_SLOTS];
 	boolean contested[H2A_SLOTS];
 	/* (the host's: dropping the bomb to plant it, no "dropped") */
 	boolean planting;
 	/* the game's */
-	long team_score[H2A_TEAMS];
-	long round_score[H2A_TEAMS];
-	long round;
-	long defender;
-	long round_ticks_left;
+	int32_t team_score[H2A_TEAMS];
+	int32_t round_score[H2A_TEAMS];
+	int32_t round;
+	int32_t defender;
+	int32_t round_ticks_left;
 	byte armed[H2A_PLAYERS];
 	byte carrier_kills[H2A_PLAYERS];
 	/* the events told (the host's ring; a client's last seen) */
@@ -346,11 +346,11 @@ static struct
 	byte sequence;
 	byte seen;
 	boolean seen_any;
-	long blast_effects[H2A_BLAST_EFFECTS];
+	int32_t blast_effects[H2A_BLAST_EFFECTS];
 	/* (a game with no bomb: said once) */
 	boolean none_logged;
-	long test_next;
-	long test_step;
+	int32_t test_next;
+	int32_t test_step;
 } h2a;
 
 /* ---------- the variant */
@@ -390,12 +390,12 @@ void assault_variant_clamp(
 static struct game_variant *build_game_variant_assault_mode(
 	struct game_variant *variant,
 	wchar_t const *name,
-	long mode,
-	long score_to_win,
-	long rounds,
-	long round_seconds,
-	long arming_seconds,
-	long reset_seconds)
+	int32_t mode,
+	int32_t score_to_win,
+	int32_t rounds,
+	int32_t round_seconds,
+	int32_t arming_seconds,
+	int32_t reset_seconds)
 {
 	struct game_variant result;
 	struct assault_variant settings;
@@ -455,8 +455,8 @@ static short h2a_read16(unsigned char const *p)
 
 static real h2a_readf(unsigned char const *p)
 {
-	unsigned long bits = (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) |
-		((unsigned long)p[3] << 24);
+	uint32_t bits = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+		((uint32_t)p[3] << 24);
 	real value;
 
 	memcpy(&value, &bits, sizeof(value));
@@ -479,7 +479,7 @@ damage (a jpt! whose name has "assault_bomb" in it: Halo 2's damage effect
 begins with its radius' bounds); FALSE none read */
 static boolean h2a_read_blast(struct h2_cache *cache)
 {
-	long count = cache ? h2_cache_tag_count(cache) : 0, k;
+	int32_t count = cache ? h2_cache_tag_count(cache) : 0, k;
 
 	for (k = 0; k < count; k++)
 	{
@@ -510,10 +510,10 @@ constants, the distance of a player from a dropped flag or bomb that stops
 its reset) and the bomb weapon's flags, from a cache that has them */
 static boolean h2a_read_globals(struct h2_cache *cache)
 {
-	long tag = cache ? h2_cache_tag_find(cache, 'mulg', "multiplayer\\multiplayer_globals") : NONE;
+	int32_t tag = cache ? h2_cache_tag_find(cache, 'mulg', "multiplayer\\multiplayer_globals") : NONE;
 	struct h2_cache_tag mulg;
-	unsigned long runtime, constants;
-	long count = 0;
+	uint32_t runtime, constants;
+	int32_t count = 0;
 	unsigned char const *p;
 	real radius;
 
@@ -538,7 +538,7 @@ static boolean h2a_read_globals(struct h2_cache *cache)
 
 static boolean h2a_read_bomb_weapon(struct h2_cache *cache)
 {
-	long tag = cache ? h2_cache_tag_find(cache, 'weap', "objects\\weapons\\multiplayer\\assault_bomb\\assault_bomb") : NONE;
+	int32_t tag = cache ? h2_cache_tag_find(cache, 'weap', "objects\\weapons\\multiplayer\\assault_bomb\\assault_bomb") : NONE;
 	struct h2_cache_tag weapon;
 	unsigned char const *p;
 
@@ -547,9 +547,9 @@ static boolean h2a_read_bomb_weapon(struct h2_cache *cache)
 	{
 		return FALSE;
 	}
-	h2a.bomb_weapon_flags = (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) |
-		((unsigned long)p[3] << 24);
-	platform_log("assault: the bomb weapon's flags %08lx (prevents driving %s, gunning %s, grenades %s)", h2a.bomb_weapon_flags,
+	h2a.bomb_weapon_flags = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
+		((uint32_t)p[3] << 24);
+	platform_log("assault: the bomb weapon's flags %08x (prevents driving %s, gunning %s, grenades %s)", h2a.bomb_weapon_flags,
 		h2a.bomb_weapon_flags & H2A_WEAPON_PREVENTS_DRIVING ? "yes" : "no",
 		h2a.bomb_weapon_flags & H2A_WEAPON_PREVENTS_GUNNING ? "yes" : "no",
 		h2a.bomb_weapon_flags & H2A_WEAPON_PREVENTS_GRENADES ? "yes" : "no");
@@ -562,8 +562,8 @@ void h2_assault_map_loaded(
 	char const *map_name)
 {
 	struct h2_cache_tag scenario;
-	long flag_count = 0, k;
-	unsigned long flags = 0;
+	int32_t flag_count = 0, k;
+	uint32_t flags = 0;
 
 	h2_assault_map_cleared();
 	if (!cache || !h2_cache_tag_get(cache, h2_cache_scenario_tag(cache), &scenario) ||
@@ -598,7 +598,7 @@ void h2_assault_map_loaded(
 		{
 			/* (a team's, or - a team past the two, or a flag of the neutral
 			game alone - the neutral one) */
-			long slot = (team == 0 || team == 1) && (games & 7) != 4 ? team : H2A_NEUTRAL;
+			int32_t slot = (team == 0 || team == 1) && (games & 7) != 4 ? team : H2A_NEUTRAL;
 
 			if (h2a.spawns[slot].present)
 				continue;
@@ -622,7 +622,7 @@ void h2_assault_map_loaded(
 		platform_log("assault: %s: no reset stop distance read: %.2f", h2a.map_name, h2a.reset_stop_radius);
 	if (!h2a_read_bomb_weapon(cache) && !h2a_read_bomb_weapon(shared))
 		platform_log("assault: %s: no bomb weapon read: its carrier is refused no seat", h2a.map_name);
-	platform_log("assault: %s has bombs red %s, blue %s, neutral %s and %ld plates", h2a.map_name,
+	platform_log("assault: %s has bombs red %s, blue %s, neutral %s and %d plates", h2a.map_name,
 		h2a.spawns[0].present ? "yes" : "no", h2a.spawns[1].present ? "yes" : "no", h2a.spawns[2].present ? "yes" : "no",
 		h2a.plate_count);
 }
@@ -640,14 +640,14 @@ boolean assault_active(
 	return game_engine != NULL && game_engine == &h2a.engine;
 }
 
-static long h2a_absolute(long player_index)
+static int32_t h2a_absolute(int32_t player_index)
 {
-	long absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
 
 	return absolute_index >= 0 && absolute_index < H2A_PLAYERS ? absolute_index : NONE;
 }
 
-static long h2a_team(long player_index)
+static int32_t h2a_team(int32_t player_index)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
@@ -663,7 +663,7 @@ static boolean h2a_in_game(short games)
 
 /* the bombs in play: each team's (multi bomb), the attackers' (single), the
 neutral one */
-static boolean h2a_slot_in_play(long slot)
+static boolean h2a_slot_in_play(int32_t slot)
 {
 	switch (h2a.mode)
 	{
@@ -676,9 +676,9 @@ static boolean h2a_slot_in_play(long slot)
 	}
 }
 
-static long h2a_slot_of(long weapon_index)
+static int32_t h2a_slot_of(int32_t weapon_index)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; weapon_index != NONE && slot < H2A_SLOTS; slot++)
 	{
@@ -689,9 +689,9 @@ static long h2a_slot_of(long weapon_index)
 }
 
 /* whether the player may carry this bomb */
-static boolean h2a_may_carry(long player_index, long slot)
+static boolean h2a_may_carry(int32_t player_index, int32_t slot)
 {
-	long team = h2a_team(player_index);
+	int32_t team = h2a_team(player_index);
 
 	if (team == NONE || !h2a_slot_in_play(slot) || h2a.planted[slot])
 		return FALSE;
@@ -699,7 +699,7 @@ static boolean h2a_may_carry(long player_index, long slot)
 }
 
 /* whether a carrier of this team may arm a bomb on the plate */
-static boolean h2a_plate_armable(long plate, long team)
+static boolean h2a_plate_armable(int32_t plate, int32_t team)
 {
 	struct h2a_plate const *p = &h2a.plates[plate];
 
@@ -709,7 +709,7 @@ static boolean h2a_plate_armable(long plate, long team)
 }
 
 /* the living unit of a player (NONE: none) and its origin */
-static long h2a_living_unit(long player_index, real_point3d *origin)
+static int32_t h2a_living_unit(int32_t player_index, real_point3d *origin)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct object_datum *object;
@@ -724,10 +724,10 @@ static long h2a_living_unit(long player_index, real_point3d *origin)
 	return player->unit_index;
 }
 
-static void h2a_player_name(long player_index, char *name, long size)
+static void h2a_player_name(int32_t player_index, char *name, int32_t size)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
-	long k;
+	int32_t k;
 
 	for (k = 0; player && k < 12 && k < size - 1 && player->name[k]; k++)
 		name[k] = player->name[k] > 0x20 && player->name[k] < 0x7F ? (char)player->name[k] : '_';
@@ -743,7 +743,7 @@ as Halo 2 tells it - each the line of the most particular audience he is in
 (the cause player, the cause team, the effect team - the bomb's or plate's -,
 everyone) and the announcer's line once; the stand-in words where the level
 has no events */
-static void h2a_tell_local(long event, long cause_player_index, long cause_team, long effect_team)
+static void h2a_tell_local(int32_t event, int32_t cause_player_index, int32_t cause_team, int32_t effect_team)
 {
 	char const *sound = NULL;
 	boolean teams = game_engine_has_teams();
@@ -751,8 +751,8 @@ static void h2a_tell_local(long event, long cause_player_index, long cause_team,
 
 	for (local = 0; local < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local++)
 	{
-		long player_index = local_player_get_player_index(local);
-		long team = h2a_team(player_index);
+		int32_t player_index = local_player_get_player_index(local);
+		int32_t team = h2a_team(player_index);
 		int audiences[4], count = 0, a;
 		wchar_t line[256];
 
@@ -813,7 +813,7 @@ static void h2a_blast_effects(real_point3d const *point)
 
 	for (index = 0; index < (short)NUMBEROF(places); index++)
 	{
-		long effect_index = h2a.blast_effects[places[index][2] > 1.0f && h2a.blast_effects[1] != NONE];
+		int32_t effect_index = h2a.blast_effects[places[index][2] > 1.0f && h2a.blast_effects[1] != NONE];
 		char const *marker_names[2] = { "", "gravity" };
 		real_point3d points[2];
 		real_vector3d forwards[2];
@@ -838,7 +838,7 @@ static void h2a_blast_effects(real_point3d const *point)
 /* an event, on every machine: told, and (a bomb gone off) its blast drawn */
 static void h2a_show(struct h2a_event const *event)
 {
-	long cause = event->cause != H2A_NONE ? distributed_player_from_byte(event->cause) : NONE;
+	int32_t cause = event->cause != H2A_NONE ? distributed_player_from_byte(event->cause) : NONE;
 
 	h2a_tell_local(event->event, cause, event->cause_team != H2A_NONE ? event->cause_team : NONE,
 		event->effect_team != H2A_NONE ? event->effect_team : NONE);
@@ -847,7 +847,7 @@ static void h2a_show(struct h2a_event const *event)
 }
 
 /* the host: an event told here, and kept for the clients */
-static void h2a_event(long event, long cause_player_index, long cause_team, long effect_team, long plate)
+static void h2a_event(int32_t event, int32_t cause_player_index, int32_t cause_team, int32_t effect_team, int32_t plate)
 {
 	struct h2a_event *entry;
 
@@ -872,10 +872,10 @@ static void h2a_event(long event, long cause_player_index, long cause_team, long
 /* the bomb out of whoever holds it (in hands or holstered: a unit's
 inventory is not in the map, where it is to be put), no "dropped" told;
 FALSE no holder found to drop it */
-static boolean h2a_bomb_free(long weapon_index)
+static boolean h2a_bomb_free(int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
-	long owner_index = NONE;
+	int32_t owner_index = NONE;
 	boolean dropped;
 
 	if (!TEST_FLAG(weapon->item.flags, _item_attached_to_unit_bit) && weapon->object.parent_object_index == NONE)
@@ -900,12 +900,12 @@ static boolean h2a_bomb_free(long weapon_index)
 	dropped = owner_index != NONE && unit_drop_weapon(owner_index, weapon_index);
 	h2a.planting = FALSE;
 	if (!dropped)
-		platform_log("assault: no unit holds the bomb it is attached to (object %lx)", (unsigned long)weapon_index);
+		platform_log("assault: no unit holds the bomb it is attached to (object %x)", (uint32_t)weapon_index);
 	return dropped;
 }
 
 /* the bomb put at a point (out of its holder first) */
-static boolean h2a_bomb_place(long weapon_index, real_point3d const *point)
+static boolean h2a_bomb_place(int32_t weapon_index, real_point3d const *point)
 {
 	if (!h2a_bomb_free(weapon_index))
 		return FALSE;
@@ -913,9 +913,9 @@ static boolean h2a_bomb_place(long weapon_index, real_point3d const *point)
 	return TRUE;
 }
 
-static void h2a_bomb_home(long slot)
+static void h2a_bomb_home(int32_t slot)
 {
-	long weapon_index = h2a.bombs[slot];
+	int32_t weapon_index = h2a.bombs[slot];
 
 	h2a.carriers[slot] = NONE;
 	h2a.planted[slot] = FALSE;
@@ -931,18 +931,18 @@ static void h2a_bomb_home(long slot)
 
 /* Halo 2's bomb, where the level has it made (h2_weapons.c's
 "assault_bomb"); NONE none */
-static long h2a_bomb_definition(void)
+static int32_t h2a_bomb_definition(void)
 {
 	if (getenv("HALO_ASSAULT_FLAG_MODEL") && atol(getenv("HALO_ASSAULT_FLAG_MODEL")) == 1)
 		return NONE;
 	return tag_loaded(WEAPON_DEFINITION_TAG, "h2\\weapons\\assault_bomb");
 }
 
-static void h2a_bomb_create(long slot)
+static void h2a_bomb_create(int32_t slot)
 {
 	struct scenario_netgame_flag flag;
-	long definition_index = h2a_bomb_definition();
-	long weapon_index = NONE;
+	int32_t definition_index = h2a_bomb_definition();
+	int32_t weapon_index = NONE;
 
 	if (definition_index != NONE)
 	{
@@ -965,13 +965,13 @@ static void h2a_bomb_create(long slot)
 	h2a.bombs[slot] = weapon_index;
 	if (weapon_index == NONE)
 	{
-		platform_log("assault: the bomb %ld could not be made (the level's globals have no flag)", slot);
+		platform_log("assault: the bomb %d could not be made (the level's globals have no flag)", slot);
 		return;
 	}
 	/* (its team: red's, blue's; the neutral one none) */
 	weapon_get(weapon_index)->object.owner_team_index = slot < H2A_TEAMS ? (short)slot : NONE;
 	h2a_bomb_home(slot);
-	platform_log("assault: bomb %ld made (object %lx, %s) at (%.2f %.2f %.2f)", slot, (unsigned long)weapon_index,
+	platform_log("assault: bomb %d made (object %x, %s) at (%.2f %.2f %.2f)", slot, (uint32_t)weapon_index,
 		definition_index != NONE ? "Halo 2's bomb" : "the stand-in flag", h2a.spawns[slot].point.x, h2a.spawns[slot].point.y,
 		h2a.spawns[slot].point.z);
 }
@@ -981,7 +981,7 @@ attackers') becomes the bomb of a slot in play without one - a flag is never
 deleted - and those still missing are made */
 static void h2a_bombs_for_round(void)
 {
-	long slot, other;
+	int32_t slot, other;
 
 	for (slot = 0; slot < H2A_SLOTS; slot++)
 	{
@@ -999,7 +999,7 @@ static void h2a_bombs_for_round(void)
 				h2a.bombs[slot] = h2a.bombs[other];
 				h2a.bombs[other] = NONE;
 				weapon_get(h2a.bombs[slot])->object.owner_team_index = slot < H2A_TEAMS ? (short)slot : NONE;
-				platform_log("assault: bomb %ld is bomb %ld now", other, slot);
+				platform_log("assault: bomb %d is bomb %d now", other, slot);
 				break;
 			}
 		}
@@ -1028,13 +1028,13 @@ static void h2a_players_home(void)
 	struct data_iterator iterator;
 	struct player_datum *player;
 	short location_count = player_get_starting_location_count();
-	long count = 0;
+	int32_t count = 0;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
 		struct player_starting_location *chosen = NULL;
-		long seen = 0, pick;
+		int32_t seen = 0, pick;
 		short index;
 
 		if (h2a_living_unit(iterator.datum_index, NULL) == NONE)
@@ -1066,7 +1066,7 @@ static void h2a_start_round(boolean first)
 	h2a_bombs_for_round();
 	if (!first)
 		h2a_players_home();
-	platform_log("assault: round %ld of %ld starts%s%s, red %ld blue %ld", h2a.round + 1, h2a.rounds,
+	platform_log("assault: round %d of %d starts%s%s, red %d blue %d", h2a.round + 1, h2a.rounds,
 		h2a.mode == _assault_single_bomb ? ", defending: " : "",
 		h2a.mode == _assault_single_bomb ? (h2a.defender == 0 ? "red" : "blue") : "", h2a.team_score[0], h2a.team_score[1]);
 	if (h2a.mode == _assault_single_bomb)
@@ -1076,10 +1076,10 @@ static void h2a_start_round(boolean first)
 /* the round over: the next, or the game */
 static void h2a_end_round(char const *why)
 {
-	platform_log("assault: round %ld ends (%s): red %ld blue %ld", h2a.round + 1, why, h2a.team_score[0], h2a.team_score[1]);
+	platform_log("assault: round %d ends (%s): red %d blue %d", h2a.round + 1, why, h2a.team_score[0], h2a.team_score[1]);
 	if (h2a.round + 1 >= h2a.rounds)
 	{
-		platform_log("assault: the game is over: red %ld blue %ld", h2a.team_score[0], h2a.team_score[1]);
+		platform_log("assault: the game is over: red %d blue %d", h2a.team_score[0], h2a.team_score[1]);
 		game_engine_end_game();
 		return;
 	}
@@ -1090,7 +1090,7 @@ static void h2a_end_round(char const *why)
 /* the host: the other team's players within the blast die, the carrier's
 kills (his own team's spared, as Halo 2's blast spares them without friendly
 fire; with it on they die, counted nothing) */
-static void h2a_blast(long carrier_index, long carrier_team, real_point3d const *point)
+static void h2a_blast(int32_t carrier_index, int32_t carrier_team, real_point3d const *point)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -1108,7 +1108,7 @@ static void h2a_blast(long carrier_index, long carrier_team, real_point3d const 
 		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
 			real_point3d origin;
-			long unit_index = h2a_living_unit(iterator.datum_index, &origin);
+			int32_t unit_index = h2a_living_unit(iterator.datum_index, &origin);
 			boolean enemy = player->team_index != carrier_team;
 
 			if (unit_index == NONE || (pass == 0) != enemy || distance_squared3d(point, &origin) > radius * radius ||
@@ -1125,19 +1125,19 @@ static void h2a_blast(long carrier_index, long carrier_team, real_point3d const 
 }
 
 /* the host: the bomb on the plate goes off */
-static void h2a_detonate(long slot)
+static void h2a_detonate(int32_t slot)
 {
-	long plate = h2a.arming_plates[slot];
-	long carrier = h2a.last_carriers[slot];
-	long team = carrier != NONE ? h2a_team(carrier) : NONE;
+	int32_t plate = h2a.arming_plates[slot];
+	int32_t carrier = h2a.last_carriers[slot];
+	int32_t team = carrier != NONE ? h2a_team(carrier) : NONE;
 	struct player_datum *player = carrier != NONE ? player_try_and_get(carrier) : NULL;
 	real_point3d point;
 
 	if (team == NONE)
 		team = slot < H2A_TEAMS ? slot : NONE;
 	point = plate != NONE ? h2a.plates[plate].point : h2a.spawns[slot].point;
-	platform_log("assault: bomb %ld goes off on plate %ld (team %ld's), scored for team %ld", slot, plate,
-		plate != NONE ? (long)h2a.plates[plate].team : NONE, team);
+	platform_log("assault: bomb %d goes off on plate %d (team %d's), scored for team %d", slot, plate,
+		plate != NONE ? (int32_t)h2a.plates[plate].team : NONE, team);
 	if (team != NONE)
 	{
 		h2a.team_score[team] = MIN(h2a.team_score[team] + 1, H2A_MAXIMUM_SCORE);
@@ -1149,13 +1149,13 @@ static void h2a_detonate(long slot)
 	h2a_blast(player ? carrier : NONE, team, &point);
 	h2a_bomb_home(slot);
 	{
-		long score_to_win = game_engine_get_variant()->universal_variant.score_to_win;
+		int32_t score_to_win = game_engine_get_variant()->universal_variant.score_to_win;
 
 		if (team != NONE && score_to_win > 0)
 		{
 			if (h2a.rounds <= 1 && h2a.team_score[team] >= score_to_win)
 			{
-				platform_log("assault: team %ld has %ld of %ld: the game is over", team, h2a.team_score[team], score_to_win);
+				platform_log("assault: team %d has %d of %d: the game is over", team, h2a.team_score[team], score_to_win);
 				game_engine_end_game();
 			}
 			else if (h2a.rounds > 1 && h2a.round_score[team] >= score_to_win)
@@ -1165,11 +1165,11 @@ static void h2a_detonate(long slot)
 }
 
 /* the host: the carrier's bomb planted on the plate */
-static void h2a_plant(long slot, long carrier, long plate)
+static void h2a_plant(int32_t slot, int32_t carrier, int32_t plate)
 {
 	struct player_datum *player = player_get(carrier);
-	long weapon_index = h2a.bombs[slot];
-	long absolute_index = h2a_absolute(carrier);
+	int32_t weapon_index = h2a.bombs[slot];
+	int32_t absolute_index = h2a_absolute(carrier);
 
 	(void)player;
 	if (!h2a_bomb_place(weapon_index, &h2a.plates[plate].point))
@@ -1183,19 +1183,19 @@ static void h2a_plant(long slot, long carrier, long plate)
 		h2a.armed[absolute_index]++;
 	h2_medals_bomb_planted(carrier);
 	{
-		extern void h3_medals_bomb_planted(long player_index);
+		extern void h3_medals_bomb_planted(int32_t player_index);
 
 		h3_medals_bomb_planted(carrier);
 	}
-	platform_log("assault: bomb %ld planted on plate %ld by player %ld (team %ld)", slot, plate, absolute_index, h2a_team(carrier));
+	platform_log("assault: bomb %d planted on plate %d by player %d (team %d)", slot, plate, absolute_index, h2a_team(carrier));
 	h2a_event(H2A_EVENT_PLANTED, carrier, NONE, h2a.plates[plate].team, plate);
 }
 
 /* the plate the carrier stands on that he may arm his bomb at (NONE none) */
-static long h2a_plate_under(long carrier)
+static int32_t h2a_plate_under(int32_t carrier)
 {
 	real_point3d origin;
-	long plate;
+	int32_t plate;
 
 	if (h2a_living_unit(carrier, &origin) == NONE)
 		return NONE;
@@ -1212,7 +1212,7 @@ static long h2a_plate_under(long carrier)
 
 /* a living player who could carry the dropped bomb (its team's; anyone,
 the neutral one) within the reset stop distance of it: NONE none */
-static long h2a_bomb_contester(long slot, real_point3d const *position)
+static int32_t h2a_bomb_contester(int32_t slot, real_point3d const *position)
 {
 	struct data_iterator iterator;
 	real radius = h2a.reset_stop_radius;
@@ -1231,11 +1231,11 @@ static long h2a_bomb_contester(long slot, real_point3d const *position)
 	return NONE;
 }
 
-static void h2a_update_bomb(long slot)
+static void h2a_update_bomb(int32_t slot)
 {
-	long weapon_index = h2a.bombs[slot];
+	int32_t weapon_index = h2a.bombs[slot];
 	struct weapon_datum *weapon = weapon_index != NONE ? weapon_try_and_get(weapon_index) : NULL;
-	long carrier;
+	int32_t carrier;
 
 	if (!weapon)
 	{
@@ -1253,7 +1253,7 @@ static void h2a_update_bomb(long slot)
 	h2a.carriers[slot] = carrier;
 	if (carrier != NONE)
 	{
-		long plate = h2a_plate_under(carrier);
+		int32_t plate = h2a_plate_under(carrier);
 
 		h2a.last_carriers[slot] = carrier;
 		h2a.dropped_ticks[slot] = 0;
@@ -1276,7 +1276,7 @@ static void h2a_update_bomb(long slot)
 	/* lying about: home after the reset time */
 	{
 		real_point3d position;
-		long contester;
+		int32_t contester;
 
 		item_get_position_even_if_in_inventory(weapon_index, &position);
 		if (distance_squared3d(&position, &h2a.spawns[slot].point) <= H2A_HOME_RADIUS * H2A_HOME_RADIUS)
@@ -1293,7 +1293,7 @@ static void h2a_update_bomb(long slot)
 		{
 			if (!h2a.contested[slot] && h2a.lying_ticks[slot] > 4 * TICKS_PER_SECOND)
 			{
-				platform_log("assault: bomb %ld's reset waits: a player of its team is by it", slot);
+				platform_log("assault: bomb %d's reset waits: a player of its team is by it", slot);
 				h2a_event(H2A_EVENT_CONTESTED, contester, NONE, slot < H2A_TEAMS ? slot : NONE, NONE);
 			}
 			h2a.contested[slot] = TRUE;
@@ -1304,7 +1304,7 @@ static void h2a_update_bomb(long slot)
 		h2a.lying_ticks[slot]++;
 		if (h2a.reset_ticks > 0 && ++h2a.dropped_ticks[slot] >= h2a.reset_ticks)
 		{
-			platform_log("assault: bomb %ld lay %ld s: home again", slot, h2a.reset_ticks / TICKS_PER_SECOND);
+			platform_log("assault: bomb %d lay %d s: home again", slot, h2a.reset_ticks / TICKS_PER_SECOND);
 			h2a_bomb_home(slot);
 			h2a_event(H2A_EVENT_RESET, NONE, NONE, slot < H2A_TEAMS ? slot : NONE, NONE);
 		}
@@ -1314,9 +1314,9 @@ static void h2a_update_bomb(long slot)
 /* the host's test (HALO_ASSAULT_TEST): the last player plays the objective */
 static void h2a_test_update(void)
 {
-	static long seconds = -1;
+	static int32_t seconds = -1;
 	struct data_iterator iterator;
-	long last = NONE, slot, unit_index, plate;
+	int32_t last = NONE, slot, unit_index, plate;
 	real_point3d target;
 
 	if (seconds < 0)
@@ -1348,7 +1348,7 @@ static void h2a_test_update(void)
 		item_get_position_even_if_in_inventory(h2a.bombs[slot], &target);
 		target.z += 0.05f;
 		object_set_position(unit_index, &target, NULL, NULL);
-		platform_log("assault: test: player stood on bomb %ld", slot);
+		platform_log("assault: test: player stood on bomb %d", slot);
 		h2a.test_next = game_time_get() + 2 * TICKS_PER_SECOND;
 		return;
 	}
@@ -1357,7 +1357,7 @@ static void h2a_test_update(void)
 		/* (by the nearest vehicle of three seats or more: the seats he may
 		take, logged) */
 		struct object_iterator vehicles;
-		long nearest = NONE;
+		int32_t nearest = NONE;
 		real nearest_distance = 0.0f;
 		real_point3d origin, place;
 		short seat;
@@ -1419,7 +1419,7 @@ static void h2a_test_update(void)
 	target.z += 0.05f;
 	object_set_position(unit_index, &target, NULL, NULL);
 	if (h2a.test_step++ % 30 == 0)
-		platform_log("assault: test: the carrier stands on plate %ld", plate);
+		platform_log("assault: test: the carrier stands on plate %d", plate);
 	h2a.test_next = game_time_get() + 1;
 	if (h2a.arming[slot] + 1 >= h2a.arming_ticks)
 		h2a.test_next = game_time_get() + seconds * TICKS_PER_SECOND;
@@ -1429,7 +1429,7 @@ static void h2a_log_state(void)
 {
 	char text[512];
 	int length = 0;
-	long slot;
+	int32_t slot;
 
 	if (!getenv("HALO_ASSAULT_LOG") || game_time_get() % TICKS_PER_SECOND)
 		return;
@@ -1444,13 +1444,13 @@ static void h2a_log_state(void)
 		item_get_position_even_if_in_inventory(h2a.bombs[slot], &position);
 		h2a_player_name(h2a.carriers[slot], name, sizeof(name));
 		length += snprintf(text + length, sizeof(text) - length,
-			" | bomb %ld at (%.1f %.1f %.1f) carrier %s (speed %.3f) arming %ld/%ld%s%s", slot, position.x, position.y,
+			" | bomb %d at (%.1f %.1f %.1f) carrier %s (speed %.3f) arming %d/%d%s%s", slot, position.x, position.y,
 			position.z, name, h2a.carriers[slot] != NONE && player_try_and_get(h2a.carriers[slot]) ?
 			player_get(h2a.carriers[slot])->speed_multiplier : 1.0f, h2a.arming[slot], h2a.arming_ticks,
 			h2a.planted[slot] ? " planted" : "", h2a.contested[slot] ? " reset waiting" : "");
 	}
-	platform_log("assault: %s tick %ld round %ld/%ld (%ld s left) red %ld blue %ld%s", h2a_host() ? "host" : "client",
-		(long)game_time_get(), h2a.round + 1, h2a.rounds, h2a.round_ticks_left != NONE ? h2a.round_ticks_left / TICKS_PER_SECOND : -1L,
+	platform_log("assault: %s tick %d round %d/%d (%d s left) red %d blue %d%s", h2a_host() ? "host" : "client",
+		(int32_t)game_time_get(), h2a.round + 1, h2a.rounds, h2a.round_ticks_left != NONE ? h2a.round_ticks_left / TICKS_PER_SECOND : -1L,
 		h2a.team_score[0], h2a.team_score[1], text);
 }
 
@@ -1464,9 +1464,9 @@ static real h2a_carrier_speed(void)
 }
 
 /* whether the unit has one of the game's bombs in its hands */
-static boolean h2a_unit_holds_bomb(long unit_index)
+static boolean h2a_unit_holds_bomb(int32_t unit_index)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; unit_index != NONE && slot < H2A_SLOTS; slot++)
 	{
@@ -1484,7 +1484,7 @@ static boolean h2a_initialize_for_new_map(void)
 	struct game_variant const *variant = game_engine_get_variant();
 	struct assault_variant settings;
 	struct game_globals *globals = scenario_get_game_globals();
-	long slot, index;
+	int32_t slot, index;
 
 	memcpy(&settings, &variant->game_engine_variant, sizeof(settings));
 	h2a.mode = PIN(settings.mode, 0, NUMBER_OF_ASSAULT_MODES - 1);
@@ -1531,10 +1531,10 @@ static boolean h2a_initialize_for_new_map(void)
 		if (grenade->projectile.index != NONE)
 			h2a.blast_effects[index] = projectile_definition_get(grenade->projectile.index)->projectile.effect.index;
 	}
-	platform_log("assault: %s: %s, %ld s arming, %ld s fuse, %ld s reset, %ld rounds of %ld s, %ld to win, carrier speed %.2f%s%s%s", h2a.map_name,
+	platform_log("assault: %s: %s, %d s arming, %d s fuse, %d s reset, %d rounds of %d s, %d to win, carrier speed %.2f%s%s%s", h2a.map_name,
 		h2a.mode == _assault_single_bomb ? "single bomb" : h2a.mode == _assault_neutral_bomb ? "neutral bomb" : "multi bomb",
 		h2a.arming_ticks / TICKS_PER_SECOND, h2a.fuse_ticks / TICKS_PER_SECOND, h2a.reset_ticks / TICKS_PER_SECOND, h2a.rounds,
-		h2a.round_ticks / TICKS_PER_SECOND, (long)variant->universal_variant.score_to_win, h2a_carrier_speed(),
+		h2a.round_ticks / TICKS_PER_SECOND, (int32_t)variant->universal_variant.score_to_win, h2a_carrier_speed(),
 		TEST_FLAG(h2a.flags, _assault_carrier_drives_bit) ? ", the carrier drives" : "",
 		TEST_FLAG(h2a.flags, _assault_sticky_arming_bit) ? ", sticky arming" : "",
 		TEST_FLAG(h2a.flags, _assault_sudden_death_bit) ? ", sudden death" : "");
@@ -1555,9 +1555,9 @@ static void h2a_game_starting(void)
 		h2a_event(H2A_EVENT_GAME, NONE, NONE, NONE, NONE);
 }
 
-static void h2a_player_added(long player_index)
+static void h2a_player_added(int32_t player_index)
 {
-	long absolute_index = h2a_absolute(player_index);
+	int32_t absolute_index = h2a_absolute(player_index);
 
 	if (absolute_index == NONE)
 		return;
@@ -1569,11 +1569,11 @@ static void h2a_player_added(long player_index)
 speed (his own speed back gradually once the bomb is out of his hands; a
 machine's own players slow by the bomb in their hands too, ahead of the
 host's word) */
-static void h2a_player_update(long player_index)
+static void h2a_player_update(int32_t player_index)
 {
 	struct player_datum *player = player_try_and_get(player_index);
 	boolean carrying = FALSE;
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; slot < H2A_SLOTS; slot++)
 	{
@@ -1590,17 +1590,17 @@ static void h2a_player_update(long player_index)
 	player->speed_multiplier = h2_rules_speed_toward(player->speed_multiplier, carrying ? h2a_carrier_speed() : 1.0f);
 }
 
-static void h2a_weapon_update(long weapon_index, struct weapon_datum *weapon)
+static void h2a_weapon_update(int32_t weapon_index, struct weapon_datum *weapon)
 {
 	(void)weapon_index;
 	(void)weapon;
 }
 
-static boolean h2a_allow_pick_up(long unit_index, long weapon_index)
+static boolean h2a_allow_pick_up(int32_t unit_index, int32_t weapon_index)
 {
-	long player_index = player_index_from_unit_index(unit_index);
-	long slot = h2a_slot_of(weapon_index);
-	long team = h2a_team(player_index);
+	int32_t player_index = player_index_from_unit_index(unit_index);
+	int32_t slot = h2a_slot_of(weapon_index);
+	int32_t team = h2a_team(player_index);
 
 	if (slot == NONE || player_index == NONE)
 		return TRUE;
@@ -1623,9 +1623,9 @@ static boolean h2a_allow_pick_up(long unit_index, long weapon_index)
 	return h2a_may_carry(player_index, slot);
 }
 
-static boolean h2a_picking_up(long weapon_index, long player_index)
+static boolean h2a_picking_up(int32_t weapon_index, int32_t player_index)
 {
-	long slot = h2a_slot_of(weapon_index);
+	int32_t slot = h2a_slot_of(weapon_index);
 
 	if (slot == NONE || player_index == NONE)
 		return TRUE;
@@ -1641,9 +1641,9 @@ static boolean h2a_picking_up(long weapon_index, long player_index)
 	return TRUE;
 }
 
-static void h2a_weapon_dropped(long weapon_index)
+static void h2a_weapon_dropped(int32_t weapon_index)
 {
-	long slot = h2a_slot_of(weapon_index);
+	int32_t slot = h2a_slot_of(weapon_index);
 
 	if (slot == NONE || !h2a_host() || h2a.planting)
 		return;
@@ -1654,10 +1654,10 @@ static void h2a_weapon_dropped(long weapon_index)
 	h2a.carriers[slot] = NONE;
 }
 
-static void h2a_player_killed_player(long killing_player_index, long killing_object_index, long dead_player_index,
+static void h2a_player_killed_player(int32_t killing_player_index, int32_t killing_object_index, int32_t dead_player_index,
 	boolean friendly_fire)
 {
-	long slot, absolute_index = h2a_absolute(killing_player_index);
+	int32_t slot, absolute_index = h2a_absolute(killing_player_index);
 
 	(void)killing_object_index;
 	if (!h2a_host() || friendly_fire || killing_player_index == NONE || killing_player_index == dead_player_index ||
@@ -1678,7 +1678,7 @@ static void h2a_player_killed_player(long killing_player_index, long killing_obj
 /* every machine: the bombs' and plates' nav points */
 static void h2a_update_goals(void)
 {
-	long slot, plate;
+	int32_t slot, plate;
 
 	for (slot = 0; slot < H2A_SLOTS; slot++)
 	{
@@ -1695,7 +1695,7 @@ static void h2a_update_goals(void)
 	}
 	for (plate = 0; plate < h2a.plate_count && H2A_GOAL_PLATE + plate < 32; plate++)
 	{
-		long carrier = NONE;
+		int32_t carrier = NONE;
 
 		/* (the carrier's, of a plate he may arm at) */
 		for (slot = 0; slot < H2A_SLOTS && carrier == NONE; slot++)
@@ -1712,7 +1712,7 @@ static void h2a_update_goals(void)
 
 static void h2a_update(void)
 {
-	long slot;
+	int32_t slot;
 
 	if (h2a_host() && game_engine_can_score())
 	{
@@ -1746,10 +1746,10 @@ static void h2a_update(void)
 	}
 }
 
-static long h2a_get_score(long player_index, enum get_score_type score_type)
+static int32_t h2a_get_score(int32_t player_index, enum get_score_type score_type)
 {
 	struct player_datum *player = player_try_and_get(player_index);
-	long team = h2a_team(player_index);
+	int32_t team = h2a_team(player_index);
 
 	if (!player)
 		return 0;
@@ -1758,19 +1758,19 @@ static long h2a_get_score(long player_index, enum get_score_type score_type)
 	return player->statistics.multiplayer_statistics.ctf_statistics.flag_scores;
 }
 
-static wchar_t *h2a_format_player_score(long player_index, wchar_t *buffer)
+static wchar_t *h2a_format_player_score(int32_t player_index, wchar_t *buffer)
 {
 	usnprintf(buffer, 256, L"%d", (int)h2a_get_score(player_index, _get_score_individual));
 	return buffer;
 }
 
-static wchar_t *h2a_format_team_score(long team_index, wchar_t *buffer)
+static wchar_t *h2a_format_team_score(int32_t team_index, wchar_t *buffer)
 {
 	usnprintf(buffer, 256, L"%d", team_index >= 0 && team_index < H2A_TEAMS ? (int)h2a.team_score[team_index] : 0);
 	return buffer;
 }
 
-static boolean h2a_format_message(long player_index, long message, long message_data, wchar_t *buffer, long buffer_size)
+static boolean h2a_format_message(int32_t player_index, int32_t message, int32_t message_data, wchar_t *buffer, int32_t buffer_size)
 {
 	(void)player_index;
 	(void)message;
@@ -1780,7 +1780,7 @@ static boolean h2a_format_message(long player_index, long message, long message_
 	return FALSE;
 }
 
-static real h2a_starting_location_rating(long player_index, struct player_starting_location const *starting_location)
+static real h2a_starting_location_rating(int32_t player_index, struct player_starting_location const *starting_location)
 {
 	(void)player_index;
 	(void)starting_location;
@@ -1815,10 +1815,10 @@ struct game_engine *assault_engine_get(
 /* ---------- game_engine.c's, h2_hud.c's, h2_menu.c's, the bots' */
 
 boolean h2_assault_hud_charge(
-	long player_index,
+	int32_t player_index,
 	real *fraction)
 {
-	long slot;
+	int32_t slot;
 
 	*fraction = 0.0f;
 	if (!assault_active() || player_index == NONE)
@@ -1835,11 +1835,11 @@ boolean h2_assault_hud_charge(
 }
 
 boolean h2_assault_refuses_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index)
 {
-	unsigned long refused = h2a.bomb_weapon_flags;
+	uint32_t refused = h2a.bomb_weapon_flags;
 
 	if (!assault_active() || TEST_FLAG(h2a.flags, _assault_carrier_drives_bit) ||
 		!(refused & (H2A_WEAPON_PREVENTS_DRIVING | H2A_WEAPON_PREVENTS_GUNNING)) || !h2a_unit_holds_bomb(unit_index))
@@ -1851,21 +1851,21 @@ boolean h2_assault_refuses_seat(
 }
 
 boolean h2_assault_carrier_swap(
-	long unit_index,
+	int32_t unit_index,
 	short inventory_index,
 	boolean asked)
 {
 	/* (the switch asked stands for a few updates: the controls are read
 	more often than a player's action is made from them) */
-	static struct { long unit_index; long tick; } asks[4] = { { NONE, 0 }, { NONE, 0 }, { NONE, 0 }, { NONE, 0 } };
-	long weapon_index, slot, k, found = NONE, tick = (long)game_time_get();
+	static struct { int32_t unit_index; int32_t tick; } asks[4] = { { NONE, 0 }, { NONE, 0 }, { NONE, 0 }, { NONE, 0 } };
+	int32_t weapon_index, slot, k, found = NONE, tick = (int32_t)game_time_get();
 
 	if (!assault_active() || unit_index == NONE)
 		return FALSE;
 	weapon_index = unit_inventory_get_weapon(unit_index, inventory_index);
 	if (weapon_index == NONE || (slot = h2a_slot_of(weapon_index)) == NONE || h2a.planted[slot])
 		return FALSE;
-	for (k = 0; k < (long)NUMBEROF(asks); k++)
+	for (k = 0; k < (int32_t)NUMBEROF(asks); k++)
 	{
 		if (asks[k].unit_index == unit_index)
 			found = k;
@@ -1873,7 +1873,7 @@ boolean h2_assault_carrier_swap(
 	if (asked)
 	{
 		/* (its entry, or the oldest) */
-		for (k = 0; found == NONE && k < (long)NUMBEROF(asks); k++)
+		for (k = 0; found == NONE && k < (int32_t)NUMBEROF(asks); k++)
 		{
 			if (asks[k].unit_index == NONE || tick - asks[k].tick > 4 || tick < asks[k].tick)
 				found = k;
@@ -1887,14 +1887,14 @@ boolean h2_assault_carrier_swap(
 }
 
 boolean h2_assault_carrier_action(
-	long unit_index,
-	long weapon_index,
-	unsigned long *control_flags,
+	int32_t unit_index,
+	int32_t weapon_index,
+	uint32_t *control_flags,
 	real *primary_trigger,
 	short *desired_weapon_index)
 {
 	struct unit_datum *unit;
-	long slot;
+	int32_t slot;
 
 	if (!assault_active() || unit_index == NONE || weapon_index == NONE || (slot = h2a_slot_of(weapon_index)) == NONE ||
 		h2a.planted[slot])
@@ -1907,7 +1907,7 @@ boolean h2_assault_carrier_action(
 	if (*desired_weapon_index != unit->unit.current_weapon_index)
 	{
 		if (getenv("HALO_ASSAULT_LOG"))
-			platform_log("assault: bomb %ld: its carrier switches weapons: dropped", slot);
+			platform_log("assault: bomb %d: its carrier switches weapons: dropped", slot);
 		unit_drop_current_weapon(unit_index, TRUE);
 	}
 	*desired_weapon_index = unit->unit.current_weapon_index;
@@ -1928,9 +1928,9 @@ boolean h2_assault_carrier_action(
 }
 
 boolean h2_assault_hides_pickup(
-	long weapon_definition_index)
+	int32_t weapon_definition_index)
 {
-	long slot;
+	int32_t slot;
 
 	for (slot = 0; assault_active() && slot < H2A_SLOTS; slot++)
 	{
@@ -1945,33 +1945,33 @@ boolean h2_assault_hides_pickup(
 void h2_assault_display_name(
 	struct game_variant const *variant,
 	char *text,
-	long size)
+	int32_t size)
 {
 	static char const *const names[NUMBER_OF_ASSAULT_MODES] = { "Assault", "Single Bomb", "Neutral Bomb" };
 	struct assault_variant settings;
 	char const *full;
-	long length;
+	int32_t length;
 
 	if (!assault_variant(variant) || size <= 0)
 		return;
 	memcpy(&settings, &variant->game_engine_variant, sizeof(settings));
 	full = names[PIN(settings.mode, 0, NUMBER_OF_ASSAULT_MODES - 1)];
-	length = (long)strlen(text);
+	length = (int32_t)strlen(text);
 	/* (a name the variant's 11 characters cut short - "Neutral Bom" -, or
 	none: its mode's whole name) */
-	if (length == 0 || (length == (long)NUMBEROF(variant->human_readable_game_description) - 1 &&
-		!strncmp(full, text, (size_t)length) && (long)strlen(full) > length))
+	if (length == 0 || (length == (int32_t)NUMBEROF(variant->human_readable_game_description) - 1 &&
+		!strncmp(full, text, (size_t)length) && (int32_t)strlen(full) > length))
 	{
 		snprintf(text, (size_t)size, "%s", full);
 	}
 }
 
 boolean h2_assault_player_counts(
-	long player_index,
-	long *armed,
-	long *carrier_kills)
+	int32_t player_index,
+	int32_t *armed,
+	int32_t *carrier_kills)
 {
-	long absolute_index = h2a_absolute(player_index);
+	int32_t absolute_index = h2a_absolute(player_index);
 
 	*armed = *carrier_kills = 0;
 	if (!assault_active() || absolute_index == NONE)
@@ -1981,12 +1981,12 @@ boolean h2_assault_player_counts(
 	return TRUE;
 }
 
-long assault_bot_goals(
-	long player_index,
+int32_t assault_bot_goals(
+	int32_t player_index,
 	real_point3d *positions,
-	long maximum)
+	int32_t maximum)
 {
-	long team = h2a_team(player_index), count = 0, slot, plate;
+	int32_t team = h2a_team(player_index), count = 0, slot, plate;
 
 	if (!assault_active() || team == NONE || maximum <= 0)
 		return 0;
@@ -2017,14 +2017,14 @@ long assault_bot_goals(
 
 /* ---------- the distributed netcode */
 
-long assault_write_network_state(
+int32_t assault_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct assault_network_state state;
-	long slot;
+	int32_t slot;
 
-	if (size < (long)sizeof(state))
+	if (size < (int32_t)sizeof(state))
 		return 0;
 	csmemset(&state, 0, sizeof(state));
 	state.version = H2A_NETWORK_STATE_VERSION;
@@ -2050,9 +2050,9 @@ long assault_write_network_state(
 }
 
 /* a client: a state refused, logged once a game for each reason */
-static boolean h2a_refuse(long reason, char const *why)
+static boolean h2a_refuse(int32_t reason, char const *why)
 {
-	static unsigned long logged;
+	static uint32_t logged;
 
 	if (game_time_get() < 2)
 		logged = 0;
@@ -2064,17 +2064,17 @@ static boolean h2a_refuse(long reason, char const *why)
 
 boolean assault_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first)
 {
 	struct assault_network_state state;
-	long slot, k;
+	int32_t slot, k;
 
-	if (size != (long)sizeof(state))
+	if (size != (int32_t)sizeof(state))
 		return h2a_refuse(0, "its size");
 	csmemcpy(&state, buffer, sizeof(state));
 	if (state.version != H2A_NETWORK_STATE_VERSION || state.mode != h2a.mode || state.defender >= H2A_TEAMS ||
-		(long)state.round >= h2a.rounds)
+		(int32_t)state.round >= h2a.rounds)
 	{
 		return h2a_refuse(1, "its version, mode, round or defenders");
 	}
@@ -2164,15 +2164,15 @@ boolean assault_read_network_state(
 #ifdef HALO_BIG_ENDIAN
 /* the state between this machine's byte order and the wire's (its longs:
 the rest are bytes) */
-void distributed_wire_swap(void *data, long count, long size);
+void distributed_wire_swap(void *data, int32_t count, int32_t size);
 
 void assault_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
-	if (size != (long)sizeof(struct assault_network_state))
+	if (size != (int32_t)sizeof(struct assault_network_state))
 		return;
-	distributed_wire_swap(buffer + offsetof(struct assault_network_state, bombs), H2A_SLOTS, sizeof(long));
-	distributed_wire_swap(buffer + offsetof(struct assault_network_state, team_score), H2A_TEAMS + 1, sizeof(long));
+	distributed_wire_swap(buffer + offsetof(struct assault_network_state, bombs), H2A_SLOTS, sizeof(int32_t));
+	distributed_wire_swap(buffer + offsetof(struct assault_network_state, team_score), H2A_TEAMS + 1, sizeof(int32_t));
 }
 #endif

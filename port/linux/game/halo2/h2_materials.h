@@ -173,13 +173,13 @@ enum h2_materials_tier
 /* in the tag (little endian, as the cache file) */
 struct h2_material_extension
 {
-	unsigned long magic;            /* H2_MATERIAL_MAGIC */
+	uint32_t magic;            /* H2_MATERIAL_MAGIC */
 	unsigned char version;
 	unsigned char lightmap_type;    /* _h2_lightmap_type_* */
 	unsigned short flags;
 	float detail_aspect[2];         /* primary, secondary: v scale / u scale */
-	unsigned long specular_color;   /* X8R8G8B8, perpendicular */
-	unsigned long specular_glancing_color;
+	uint32_t specular_color;   /* X8R8G8B8, perpendicular */
+	uint32_t specular_glancing_color;
 };
 
 typedef char h2_material_extension_size_assert[sizeof(struct h2_material_extension) == H2_MATERIAL_EXTENSION_SIZE ? 1 : -1];
@@ -189,11 +189,11 @@ scales, its specular colours - for the per-pixel pass (the desktop's full
 tier: h2_materials_render.c, rasterizer_xbox_models.c) */
 struct h2_model_material_extension
 {
-	unsigned long magic;            /* H2_MODEL_MATERIAL_MAGIC */
-	unsigned long bump_map;         /* datum index, 0xFFFFFFFF none */
+	uint32_t magic;            /* H2_MODEL_MATERIAL_MAGIC */
+	uint32_t bump_map;         /* datum index, 0xFFFFFFFF none */
 	float bump_scale[2];
-	unsigned long specular_color;   /* X8R8G8B8 */
-	unsigned long specular_glancing_color;
+	uint32_t specular_color;   /* X8R8G8B8 */
+	uint32_t specular_glancing_color;
 	/* the shader's own "specular type" (the H2EK's; what Halo 2's object
 	light pass switches its highlight's curve on): _h2_specular_type_* */
 	unsigned char specular_type;
@@ -208,17 +208,17 @@ typedef char h2_model_material_extension_size_assert[
 struct h2_material
 {
 	boolean known;              /* its template is one this file reads */
-	long bump_tag;              /* Halo 2 bitmap tags, NONE none */
-	long base_tag;
-	long detail_tag;            /* shows where the base's alpha is 0 */
-	long secondary_tag;         /* (blended) where it is 1 */
+	int32_t bump_tag;              /* Halo 2 bitmap tags, NONE none */
+	int32_t base_tag;
+	int32_t detail_tag;            /* shows where the base's alpha is 0 */
+	int32_t secondary_tag;         /* (blended) where it is 1 */
 	float bump_scale[2];
 	float detail_scale[2];
 	float secondary_scale[2];
 	/* (a template with one, its base map's: 1 none) */
 	float base_scale[2];
 	boolean blended;
-	unsigned long specular_color, specular_glancing_color;
+	uint32_t specular_color, specular_glancing_color;
 	unsigned char lightmap_type;
 	/* (the shader's own "lightmap type", 0x40: 0 diffuse - no lightmap
 	specular -, 1 default, 2 dull, 3 shiny specular; -1 not read) */
@@ -233,8 +233,8 @@ struct h2_material
 	unsigned short specular_mask;
 	/* (environment mapped templates) the cube, its tints and brightnesses,
 	looking along the surface (glancing) and into it */
-	long cube_tag;
-	long change_colour_tag;     /* (change colour templates) its mask map: red the primary colour's, green the secondary's; NONE */
+	int32_t cube_tag;
+	int32_t change_colour_tag;     /* (change colour templates) its mask map: red the primary colour's, green the secondary's; NONE */
 	boolean has_env;
 	boolean env_pass;           /* (its template has an environment map pass of its own: tex_bump_dprs_env) */
 	boolean env_masked_out;     /* (its template's PC lightmap pass writes the reflection's mask 0: tex_bump_env_detail_overlay) */
@@ -245,11 +245,11 @@ struct h2_material
 	float env_brightness, env_glancing_brightness;
 	/* (alpha test templates) the map whose alpha the template tests - the
 	palms' fronds' bump map: their base maps DXT1, no alpha; NONE none */
-	long alpha_test_tag;
+	int32_t alpha_test_tag;
 	/* (tex_bump_detail_blend_detail) its overlay detail map, times twice it
 	after the blend (H2EK lightmap_tex_detail_blend_detail: R0 = 2 R0 T6);
 	NONE none */
-	long overlay_tag;
+	int32_t overlay_tag;
 	float overlay_scale[2];
 };
 
@@ -262,7 +262,7 @@ its maps, scales and specular, as its template lays them out; FALSE (and
 known FALSE) when the template is not one of the table's */
 boolean h2_material_read(
 	struct h2_cache *cache,
-	unsigned long shader_address,
+	uint32_t shader_address,
 	char const *template_name,
 	struct h2_material *material);
 
@@ -270,7 +270,7 @@ boolean h2_material_read(
 printed as its tag keeps them; debug output only */
 void h2_material_dump(
 	struct h2_cache *cache,
-	unsigned long shader_address,
+	uint32_t shader_address,
 	char const *shader_name,
 	char const *template_name);
 
@@ -287,18 +287,18 @@ side x side mask, a byte a texel, row by row (the caller frees); NULL for a
 format without alpha */
 unsigned char *h2_material_alpha_mask(
 	unsigned char const *pixels,
-	unsigned long size,
-	unsigned long width,
-	unsigned long height,
+	uint32_t size,
+	uint32_t width,
+	uint32_t height,
 	unsigned short format,
-	unsigned long side);
+	uint32_t side);
 
 /* a model shader's extension written (shader its first byte), bump_map the
 bump bitmap's tag datum (0xFFFFFFFF none) */
 void h2_material_model_shader_write(
 	unsigned char *shader,
 	struct h2_material const *material,
-	unsigned long bump_map);
+	uint32_t bump_map);
 
 /* a model shader's extension given its detail map's mean alpha (0..1):
 Halo 2's specular mask is the base map's alpha times the detail map's */
@@ -337,7 +337,7 @@ struct h2_change_colours
 
 boolean h2_change_colours_read(
 	struct h2_cache *cache,
-	long h2_object_tag,
+	int32_t h2_object_tag,
 	struct h2_change_colours *colours);
 
 /* a glow Halo 2 colours by the object's health: its colour whole (colour,
@@ -349,11 +349,11 @@ boolean h2_material_glow_colour(
 if this file has none for it (they run by object functions) */
 boolean h2_material_plasma_illum_colours(
 	char const *shader_name,
-	unsigned long *colours);
+	uint32_t *colours);
 /* the renderer's side: its pass's program over a model part (colours as the
 smod holds them), NULL to end */
 void h2_material_model_plasma_illum_program(
-	unsigned long const *colours,
+	uint32_t const *colours,
 	float time);
 boolean h2_material_plasma_illum_available(
 	void);
@@ -447,7 +447,7 @@ written (the cheap tier: the lightmap without bump) */
 boolean h2_material_lightmap_program(
 	struct h2_material_extension const *extension,
 	void *pixel_shader,
-	unsigned long material_color,
+	uint32_t material_color,
 	boolean alpha_tested);
 
 /* whether the specular lightmap pass draws Halo 2's specular for it (the

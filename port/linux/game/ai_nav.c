@@ -6,7 +6,7 @@ engine's own path searches: the knowledge of a level the multiplayer bots
 were given (Chupathingy #1000), kept here so any AI can use it (Forge's
 characters first; the bots' own searches can move onto it).
 
-The engine's searches (source/ai/path.c) walk the level's walkable surfaces
+The engine's searches (games/halo/campaign/ai/path.c) walk the level's walkable surfaces
 across the edges they share, and nothing else: a ledge a player jumps onto,
 a balcony he drops off, a railing he hops over are not ways to them, and
 neither are the teleporters. A character whose goal was on ground its
@@ -136,10 +136,10 @@ enum
 
 struct nav_candidate
 {
-	long from_surface;
-	long to_surface;
-	long from_region;
-	long to_region;
+	int32_t from_surface;
+	int32_t to_surface;
+	int32_t from_region;
+	int32_t to_region;
 	real_point3d edge;
 	real_vector3d out;
 	real_point3d over;
@@ -155,40 +155,40 @@ static struct
 {
 	short phase;
 	struct structure_bsp const *structure;
-	long surface_count;
-	long *region;
-	long *parent;
-	long region_count;
-	long walkable_count;
-	long largest_region;
-	long largest_region_size;
-	long cursor;
+	int32_t surface_count;
+	int32_t *region;
+	int32_t *parent;
+	int32_t region_count;
+	int32_t walkable_count;
+	int32_t largest_region;
+	int32_t largest_region_size;
+	int32_t cursor;
 	/* the grid: a bucket's first entry, and the entries (a surface, the next) */
-	long buckets[NAV_BUCKETS];
-	long *entry_surface;
-	long *entry_next;
+	int32_t buckets[NAV_BUCKETS];
+	int32_t *entry_surface;
+	int32_t *entry_next;
 	/* each surface's extent across (low x, low y, high x, high y), for the
 	grid's look-ups to pass over those not under a point at once */
 	real *extents;
-	long entry_count;
-	long entry_capacity;
+	int32_t entry_count;
+	int32_t entry_capacity;
 	/* the jumps found, those between regions first: a slot's candidate */
 	struct nav_candidate *candidates;
-	long candidate_count;
-	long *slots;
-	long tested;
-	long kept_by_kind[NUMBER_OF_AI_NAV_HOPS];
-	long kept_joining;
-	long rejected;
-	long dropped;
+	int32_t candidate_count;
+	int32_t *slots;
+	int32_t tested;
+	int32_t kept_by_kind[NUMBER_OF_AI_NAV_HOPS];
+	int32_t kept_joining;
+	int32_t rejected;
+	int32_t dropped;
 	/* the hops (the teleporters and ladders added first), and by the region
 	they are taken from: the first of each region's, in turn */
 	struct ai_nav_hop hops[AI_NAV_MAXIMUM_HOPS];
-	long hop_count;
-	long hop_from_region[AI_NAV_MAXIMUM_HOPS];
-	long hop_to_region[AI_NAV_MAXIMUM_HOPS];
-	long *region_first_hop;
-	long hop_order[AI_NAV_MAXIMUM_HOPS];
+	int32_t hop_count;
+	int32_t hop_from_region[AI_NAV_MAXIMUM_HOPS];
+	int32_t hop_to_region[AI_NAV_MAXIMUM_HOPS];
+	int32_t *region_first_hop;
+	int32_t hop_order[AI_NAV_MAXIMUM_HOPS];
 	boolean hops_indexed;
 	/* the biped's jump */
 	boolean biped_known;
@@ -201,34 +201,34 @@ static struct
 	AI's walkable surfaces leave out (Prisoner's, Wizard's) */
 	real minimum_normal_k;
 	byte *ramp;
-	long ramp_count;
-	long ramp_cursor;
-	long ramp_joins;
-	long roof_cursor;
-	long roofed_count;
+	int32_t ramp_count;
+	int32_t ramp_cursor;
+	int32_t ramp_joins;
+	int32_t roof_cursor;
+	int32_t roofed_count;
 	/* the regions a start region reaches (a bit each), the latest kept */
 	struct
 	{
-		long start_region;
-		long stamp;
-		long hop_generation;
-		unsigned long *bits;
+		int32_t start_region;
+		int32_t stamp;
+		int32_t hop_generation;
+		uint32_t *bits;
 	} reach[NAV_REACH_CACHE];
-	long reach_stamp;
-	long hop_generation;
-	long started_tick;
-	long made_tick;
+	int32_t reach_stamp;
+	int32_t hop_generation;
+	int32_t started_tick;
+	int32_t made_tick;
 	/* the work of the tick's step so far (NAV_*_WORK_A_TICK), and the
 	surface's edge the edges' step goes on from */
-	long work;
-	long edge_cursor;
+	int32_t work;
+	int32_t edge_cursor;
 
 	/* debug.txt's line */
-	long routes_asked;
-	long routes_found;
-	long routes_none;
-	long hop_successes[NUMBER_OF_AI_NAV_HOPS];
-	long hop_failures[NUMBER_OF_AI_NAV_HOPS];
+	int32_t routes_asked;
+	int32_t routes_found;
+	int32_t routes_none;
+	int32_t hop_successes[NUMBER_OF_AI_NAV_HOPS];
+	int32_t hop_failures[NUMBER_OF_AI_NAV_HOPS];
 } nav;
 
 /* (the added floors, below) */
@@ -254,7 +254,7 @@ static struct collision_bsp const *nav_bsp(void)
 /* (a Halo 3 level with added surfaces: those alone are the navigation's. The level's own walkable ones keep
 their flag for the engine's actors, which stand on them and search across them as before; here their
 copies among the added ones are walked in their place) */
-static boolean nav_walkable(long surface_index)
+static boolean nav_walkable(int32_t surface_index)
 {
 	byte const *flags = (byte const *)xbox_pointer(nav.structure->pathfinding_surfaces.address);
 
@@ -265,10 +265,10 @@ static boolean nav_walkable(long surface_index)
 
 /* a surface's corners (its ring of edges) and the surface across each edge
 (NONE for none); 0 for one not the bsp's */
-static long nav_corners(struct collision_bsp const *bsp, long surface_index, real_point3d *corners, long *neighbours)
+static int32_t nav_corners(struct collision_bsp const *bsp, int32_t surface_index, real_point3d *corners, int32_t *neighbours)
 {
 	struct collision_surface const *surface;
-	long edge_index, count = 0;
+	int32_t edge_index, count = 0;
 
 	if (surface_index < 0 || surface_index >= bsp->surfaces.count)
 		return 0;
@@ -296,10 +296,10 @@ static long nav_corners(struct collision_bsp const *bsp, long surface_index, rea
 
 /* the height of a surface (its corners' plane) at a point across, FALSE when
 the point is not over it (or it stands on edge) */
-static boolean nav_surface_height(real_point3d const *corners, long count, real x, real y, real *z)
+static boolean nav_surface_height(real_point3d const *corners, int32_t count, real x, real y, real *z)
 {
 	real_vector3d normal = { 0.0f, 0.0f, 0.0f };
-	long index, previous;
+	int32_t index, previous;
 	boolean inside = FALSE;
 
 	for (index = 0, previous = count - 1; index < count; previous = index++)
@@ -330,21 +330,21 @@ static void *nav_zeroed(size_t count, size_t size)
 	return memory;
 }
 
-static unsigned long nav_bucket(long ix, long iy)
+static uint32_t nav_bucket(int32_t ix, int32_t iy)
 {
-	return ((unsigned long)ix * 73856093UL ^ (unsigned long)iy * 19349663UL) & (NAV_BUCKETS - 1);
+	return ((uint32_t)ix * 73856093UL ^ (uint32_t)iy * 19349663UL) & (NAV_BUCKETS - 1);
 }
 
-static long nav_cell(real value)
+static int32_t nav_cell(real value)
 {
-	return (long)floor(value / NAV_CELL);
+	return (int32_t)floor(value / NAV_CELL);
 }
 
 /* ---------- the memory */
 
 static void nav_free(void)
 {
-	long index;
+	int32_t index;
 
 	/* (the game's free, debug_memory.c's, takes no NULL) */
 	if (nav.region)
@@ -390,7 +390,7 @@ void ai_nav_reset(void)
 	nav.phase = _nav_phase_idle;
 }
 
-void ai_nav_set_biped(long biped_definition_index)
+void ai_nav_set_biped(int32_t biped_definition_index)
 {
 	struct biped_definition const *definition;
 	struct game_globals *globals = scenario_get_game_globals();
@@ -432,7 +432,7 @@ real ai_nav_jump_height(void)
 
 /* ---------- the regions */
 
-static long nav_find(long surface_index)
+static int32_t nav_find(int32_t surface_index)
 {
 	while (nav.parent[surface_index] != surface_index)
 	{
@@ -446,23 +446,23 @@ static boolean nav_begin(void)
 {
 	struct structure_bsp const *structure = global_structure_bsp_get();
 	struct collision_bsp const *bsp;
-	long index;
+	int32_t index;
 
 	if (!structure || structure->collision_bsp.count <= 0 || structure->pathfinding_surfaces.count <= 0)
 		return FALSE;
 	nav.structure = structure;
 	bsp = nav_bsp();
-	nav.surface_count = MIN((long)bsp->surfaces.count, (long)structure->pathfinding_surfaces.count);
+	nav.surface_count = MIN((int32_t)bsp->surfaces.count, (int32_t)structure->pathfinding_surfaces.count);
 	if (nav.surface_count <= 0)
 		return FALSE;
-	nav.region = (long *)malloc(sizeof(long) * (size_t)nav.surface_count);
-	nav.parent = (long *)malloc(sizeof(long) * (size_t)nav.surface_count);
+	nav.region = (int32_t *)malloc(sizeof(int32_t) * (size_t)nav.surface_count);
+	nav.parent = (int32_t *)malloc(sizeof(int32_t) * (size_t)nav.surface_count);
 	nav.ramp = (byte *)nav_zeroed((size_t)nav.surface_count, 1);
 	/* (the grid's and the jumps' memory taken as their steps begin, each a
 	tick of its own: all at once was the making's longest tick) */
 	if (!nav.region || !nav.parent || !nav.ramp)
 	{
-		platform_log("ai nav: no memory for %ld surfaces", nav.surface_count);
+		platform_log("ai nav: no memory for %d surfaces", nav.surface_count);
 		nav_free();
 		return FALSE;
 	}
@@ -478,11 +478,11 @@ static boolean nav_begin(void)
 /* the grid's memory (its first step), the jumps' (theirs): FALSE for none */
 static boolean nav_grid_begin(void)
 {
-	long index;
+	int32_t index;
 
 	nav.entry_capacity = nav.surface_count * 10 + 64;
-	nav.entry_surface = (long *)malloc(sizeof(long) * (size_t)nav.entry_capacity);
-	nav.entry_next = (long *)malloc(sizeof(long) * (size_t)nav.entry_capacity);
+	nav.entry_surface = (int32_t *)malloc(sizeof(int32_t) * (size_t)nav.entry_capacity);
+	nav.entry_next = (int32_t *)malloc(sizeof(int32_t) * (size_t)nav.entry_capacity);
 	nav.extents = (real *)malloc(sizeof(real) * 4 * (size_t)nav.surface_count);
 	if (!nav.entry_surface || !nav.entry_next || !nav.extents)
 		return FALSE;
@@ -493,10 +493,10 @@ static boolean nav_grid_begin(void)
 
 static boolean nav_edges_begin(void)
 {
-	long index;
+	int32_t index;
 
 	nav.candidates = (struct nav_candidate *)malloc(sizeof(struct nav_candidate) * NAV_CANDIDATES);
-	nav.slots = (long *)malloc(sizeof(long) * NAV_CANDIDATE_SLOTS);
+	nav.slots = (int32_t *)malloc(sizeof(int32_t) * NAV_CANDIDATE_SLOTS);
 	if (!nav.candidates || !nav.slots)
 		return FALSE;
 	for (index = 0; index < NAV_CANDIDATE_SLOTS; index++)
@@ -506,11 +506,11 @@ static boolean nav_edges_begin(void)
 
 /* whether a surface is one the biped walks on though not one of the AI's
 walkable ones: facing up, no steeper than the biped climbs (a ramp) */
-static boolean nav_ramp_surface(struct collision_bsp const *bsp, long surface_index)
+static boolean nav_ramp_surface(struct collision_bsp const *bsp, int32_t surface_index)
 {
 	real_point3d corners[NAV_CORNERS];
 	real_vector3d normal = { 0.0f, 0.0f, 0.0f };
-	long count, index, previous;
+	int32_t count, index, previous;
 	real length;
 
 	if (surface_index < 0 || surface_index >= nav.surface_count || nav_walkable(surface_index))
@@ -539,7 +539,7 @@ static boolean nav_ramp_surface(struct collision_bsp const *bsp, long surface_in
 /* a surface the regions take: walkable or a ramp, with room above it (the
 level half a biped's height over its middle closes it: a floor going on
 under a wall, which joined rooms the wall parts - Chiron TL34's) */
-static boolean nav_standable(long surface_index)
+static boolean nav_standable(int32_t surface_index)
 {
 	return surface_index >= 0 && surface_index < nav.surface_count && nav.ramp[surface_index] != 2 &&
 		(nav.ramp[surface_index] == 1 || nav_walkable(surface_index));
@@ -561,7 +561,7 @@ boolean halo3_mode_active(void);
 
 static boolean nav_roofed(real_point3d const *point)
 {
-	unsigned long both = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
+	uint32_t both = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_front_facing_surfaces_bit) |
 		FLAG(_collision_test_back_facing_surfaces_bit);
 	real_vector3d up = { 0.0f, 0.0f, NAV_ROOF_REACH };
 	real_vector3d down = { 0.0f, 0.0f, 0.0f };
@@ -588,10 +588,10 @@ static boolean nav_roofed(real_point3d const *point)
 }
 
 #define NAV_ROOFS_A_TICK 16
-static void nav_roof_test(struct collision_bsp const *bsp, long surface_index)
+static void nav_roof_test(struct collision_bsp const *bsp, int32_t surface_index)
 {
 	real_point3d corners[NAV_CORNERS], middle = { 0.0f, 0.0f, 0.0f };
-	long count, corner;
+	int32_t count, corner;
 
 	count = nav_corners(bsp, surface_index, corners, NULL);
 	if (count < 3)
@@ -615,13 +615,13 @@ and a ramp with its walkable or ramp neighbours; then the regions numbered
 static boolean nav_regions_step(void)
 {
 	struct collision_bsp const *bsp = nav_bsp();
-	long last = MIN(nav.cursor + NAV_REGIONS_A_TICK, nav.surface_count);
+	int32_t last = MIN(nav.cursor + NAV_REGIONS_A_TICK, nav.surface_count);
 
 	/* (the ramps first, a step a tick: what joins a surface's neighbours
 	needs them all) */
 	if (nav.ramp_cursor < nav.surface_count)
 	{
-		long end = MIN(nav.ramp_cursor + NAV_REGIONS_A_TICK, nav.surface_count);
+		int32_t end = MIN(nav.ramp_cursor + NAV_REGIONS_A_TICK, nav.surface_count);
 
 		for (; nav.ramp_cursor < end; nav.ramp_cursor++)
 		{
@@ -636,7 +636,7 @@ static boolean nav_regions_step(void)
 	/* (then the room above each, a step a tick: a ray each) */
 	if (nav.roof_cursor < nav.surface_count)
 	{
-		long end = nav.roof_cursor, tested = 0;
+		int32_t end = nav.roof_cursor, tested = 0;
 
 		for (; nav.roof_cursor < nav.surface_count && tested < NAV_ROOFS_A_TICK; nav.roof_cursor++)
 		{
@@ -653,8 +653,8 @@ static boolean nav_regions_step(void)
 	for (; nav.cursor < last; nav.cursor++)
 	{
 		real_point3d corners[NAV_CORNERS];
-		long neighbours[NAV_CORNERS];
-		long count, corner;
+		int32_t neighbours[NAV_CORNERS];
+		int32_t count, corner;
 
 		if (!nav_standable(nav.cursor))
 			continue;
@@ -663,7 +663,7 @@ static boolean nav_regions_step(void)
 		{
 			if (nav_standable(neighbours[corner]))
 			{
-				long a = nav_find(nav.cursor), b = nav_find(neighbours[corner]);
+				int32_t a = nav_find(nav.cursor), b = nav_find(neighbours[corner]);
 
 				if (a != b)
 				{
@@ -677,14 +677,14 @@ static boolean nav_regions_step(void)
 	if (nav.cursor < nav.surface_count)
 		return FALSE;
 	{
-		long index;
-		long *sizes;
+		int32_t index;
+		int32_t *sizes;
 
 		nav.region_count = 0;
 		nav.walkable_count = 0;
 		for (index = 0; index < nav.surface_count; index++)
 		{
-			long root;
+			int32_t root;
 
 			if (!nav_walkable(index) || nav.ramp[index] == 2)
 				continue;
@@ -698,14 +698,14 @@ static boolean nav_regions_step(void)
 		on one, a goal lies on one; one alone, in none) */
 		for (index = 0; index < nav.surface_count; index++)
 		{
-			long root;
+			int32_t root;
 
 			if (nav.ramp[index] != 1)
 				continue;
 			root = nav_find(index);
 			nav.region[index] = nav.region[root];
 		}
-		sizes = (long *)nav_zeroed((size_t)MAX(nav.region_count, 1), sizeof(long));
+		sizes = (int32_t *)nav_zeroed((size_t)MAX(nav.region_count, 1), sizeof(int32_t));
 		if (sizes)
 		{
 			for (index = 0; index < nav.surface_count; index++)
@@ -724,7 +724,7 @@ static boolean nav_regions_step(void)
 			/* (debug: HALO_MPBOT_NAV_LOG, each region's size and extent) */
 			if (getenv("HALO_MPBOT_NAV_LOG"))
 			{
-				long region;
+				int32_t region;
 
 				for (region = 0; region < nav.region_count; region++)
 				{
@@ -733,7 +733,7 @@ static boolean nav_regions_step(void)
 					for (index = 0; index < nav.surface_count; index++)
 					{
 						real_point3d corners[NAV_CORNERS];
-						long count, corner;
+						int32_t count, corner;
 
 						if (nav.region[index] != region)
 							continue;
@@ -748,7 +748,7 @@ static boolean nav_regions_step(void)
 							high.z = MAX(high.z, corners[corner].z);
 						}
 					}
-					platform_log("ai nav: region %ld: %ld surfaces, (%.1f %.1f %.1f) to (%.1f %.1f %.1f)", region, sizes[region],
+					platform_log("ai nav: region %d: %d surfaces, (%.1f %.1f %.1f) to (%.1f %.1f %.1f)", region, sizes[region],
 						low.x, low.y, low.z, high.x, high.y, high.z);
 				}
 			}
@@ -766,12 +766,12 @@ static boolean nav_regions_step(void)
 static boolean nav_grid_step(void)
 {
 	struct collision_bsp const *bsp = nav_bsp();
-	long last = MIN(nav.cursor + NAV_GRID_A_TICK, nav.surface_count);
+	int32_t last = MIN(nav.cursor + NAV_GRID_A_TICK, nav.surface_count);
 
 	for (; nav.cursor < last && nav.work < NAV_GRID_WORK_A_TICK; nav.cursor++)
 	{
 		real_point3d corners[NAV_CORNERS];
-		long count, corner, ix, iy;
+		int32_t count, corner, ix, iy;
 		real low_x = REAL_MAX, low_y = REAL_MAX, high_x = -REAL_MAX, high_y = -REAL_MAX;
 
 		if (nav.region[nav.cursor] == NONE)
@@ -796,13 +796,13 @@ static boolean nav_grid_step(void)
 		{
 			for (iy = nav_cell(low_y); iy <= nav_cell(high_y) && iy - nav_cell(low_y) < 32; iy++)
 			{
-				unsigned long bucket = nav_bucket(ix, iy);
+				uint32_t bucket = nav_bucket(ix, iy);
 
 				if (nav.entry_count >= nav.entry_capacity)
 				{
-					long capacity = nav.entry_capacity * 2;
-					long *surfaces = (long *)realloc(nav.entry_surface, sizeof(long) * (size_t)capacity);
-					long *nexts = surfaces ? (long *)realloc(nav.entry_next, sizeof(long) * (size_t)capacity) : NULL;
+					int32_t capacity = nav.entry_capacity * 2;
+					int32_t *surfaces = (int32_t *)realloc(nav.entry_surface, sizeof(int32_t) * (size_t)capacity);
+					int32_t *nexts = surfaces ? (int32_t *)realloc(nav.entry_next, sizeof(int32_t) * (size_t)capacity) : NULL;
 
 					if (surfaces)
 						nav.entry_surface = surfaces;
@@ -826,20 +826,20 @@ static boolean nav_grid_step(void)
 
 /* the walkable surface under a point across nearest its height (within
 `above` over it and `below` under it), NONE for none, its height in *z */
-static long nav_ground_at(real x, real y, real z, real above, real below, long except, real *ground_z)
+static int32_t nav_ground_at(real x, real y, real z, real above, real below, int32_t except, real *ground_z)
 {
 	struct collision_bsp const *bsp = nav_bsp();
-	unsigned long bucket = nav_bucket(nav_cell(x), nav_cell(y));
-	long entry, best = NONE;
+	uint32_t bucket = nav_bucket(nav_cell(x), nav_cell(y));
+	int32_t entry, best = NONE;
 	real best_off = REAL_MAX;
 
 	for (entry = nav.buckets[bucket]; entry != NONE; entry = nav.entry_next[entry])
 	{
-		long surface_index = nav.entry_surface[entry];
+		int32_t surface_index = nav.entry_surface[entry];
 
 		nav.work++;
 		real_point3d corners[NAV_CORNERS];
-		long count;
+		int32_t count;
 		real height;
 
 		if (surface_index == except || x < nav.extents[surface_index * 4 + 0] || y < nav.extents[surface_index * 4 + 1] ||
@@ -868,10 +868,10 @@ static long nav_ground_at(real x, real y, real z, real above, real below, long e
 
 static void nav_candidate_add(struct nav_candidate const *candidate)
 {
-	unsigned long key = (unsigned long)candidate->from_region * 2654435761UL ^ (unsigned long)candidate->to_region * 40503UL ^
-		(unsigned long)(long)floor(candidate->edge.x / NAV_PLACE) * 73856093UL ^
-		(unsigned long)(long)floor(candidate->edge.y / NAV_PLACE) * 19349663UL ^ (unsigned long)candidate->kind * 83492791UL;
-	long slot = (long)(key & (NAV_CANDIDATE_SLOTS - 1)), probes;
+	uint32_t key = (uint32_t)candidate->from_region * 2654435761UL ^ (uint32_t)candidate->to_region * 40503UL ^
+		(uint32_t)(int32_t)floor(candidate->edge.x / NAV_PLACE) * 73856093UL ^
+		(uint32_t)(int32_t)floor(candidate->edge.y / NAV_PLACE) * 19349663UL ^ (uint32_t)candidate->kind * 83492791UL;
+	int32_t slot = (int32_t)(key & (NAV_CANDIDATE_SLOTS - 1)), probes;
 
 	for (probes = 0; probes < 32; probes++, slot = (slot + 1) & (NAV_CANDIDATE_SLOTS - 1))
 	{
@@ -890,8 +890,8 @@ static void nav_candidate_add(struct nav_candidate const *candidate)
 		}
 		other = &nav.candidates[nav.slots[slot]];
 		if (other->from_region == candidate->from_region && other->to_region == candidate->to_region &&
-			other->kind == candidate->kind && (long)floor(other->edge.x / NAV_PLACE) == (long)floor(candidate->edge.x / NAV_PLACE) &&
-			(long)floor(other->edge.y / NAV_PLACE) == (long)floor(candidate->edge.y / NAV_PLACE))
+			other->kind == candidate->kind && (int32_t)floor(other->edge.x / NAV_PLACE) == (int32_t)floor(candidate->edge.x / NAV_PLACE) &&
+			(int32_t)floor(other->edge.y / NAV_PLACE) == (int32_t)floor(candidate->edge.y / NAV_PLACE))
 		{
 			/* (the shorter way across kept) */
 			if (candidate->distance < other->distance)
@@ -907,7 +907,7 @@ static boolean nav_edges_step(void)
 {
 	static real const steps[] = { 0.45f, 0.9f, 1.5f, 2.1f };
 	struct collision_bsp const *bsp = nav_bsp();
-	long last = MIN(nav.cursor + NAV_EDGES_A_TICK, nav.surface_count);
+	int32_t last = MIN(nav.cursor + NAV_EDGES_A_TICK, nav.surface_count);
 
 	if (nav.work >= NAV_EDGES_WORK_A_TICK)
 		return FALSE;
@@ -915,8 +915,8 @@ static boolean nav_edges_step(void)
 	for (; nav.cursor < last && nav.work < NAV_EDGES_WORK_A_TICK; nav.cursor++, nav.edge_cursor = 0)
 	{
 		real_point3d corners[NAV_CORNERS], middle = { 0.0f, 0.0f, 0.0f };
-		long neighbours[NAV_CORNERS];
-		long count, corner, from_region = nav.region[nav.cursor];
+		int32_t neighbours[NAV_CORNERS];
+		int32_t count, corner, from_region = nav.region[nav.cursor];
 
 		if (from_region == NONE)
 			continue;
@@ -936,7 +936,7 @@ static boolean nav_edges_step(void)
 			real_point3d const *a = &corners[corner], *b = &corners[(corner + 1) % count];
 			real dx = b->x - a->x, dy = b->y - a->y, length = (real)sqrt(dx * dx + dy * dy);
 			real_vector3d out;
-			long samples, sample;
+			int32_t samples, sample;
 
 			if (nav.work >= NAV_EDGES_WORK_A_TICK)
 			{
@@ -956,21 +956,21 @@ static boolean nav_edges_step(void)
 				out.i = -out.i;
 				out.j = -out.j;
 			}
-			samples = PIN((long)(length / 1.5f) + 1, 1, 4);
+			samples = PIN((int32_t)(length / 1.5f) + 1, 1, 4);
 			for (sample = 0; sample < samples; sample++)
 			{
 				real along = ((real)sample + 0.5f) / (real)samples;
 				struct nav_candidate candidate;
-				long step;
+				int32_t step;
 
 				candidate.edge.x = a->x + (b->x - a->x) * along;
 				candidate.edge.y = a->y + (b->y - a->y) * along;
 				candidate.edge.z = a->z + (b->z - a->z) * along;
-				for (step = 0; step < (long)NUMBEROF(steps); step++)
+				for (step = 0; step < (int32_t)NUMBEROF(steps); step++)
 				{
 					real x = candidate.edge.x + out.i * steps[step], y = candidate.edge.y + out.j * steps[step], z;
-					long surface_index = nav_ground_at(x, y, candidate.edge.z, nav.up_maximum, nav.safe_drop, nav.cursor, &z);
-					long to_region;
+					int32_t surface_index = nav_ground_at(x, y, candidate.edge.z, nav.up_maximum, nav.safe_drop, nav.cursor, &z);
+					int32_t to_region;
 					real rise;
 
 					if (surface_index == NONE)
@@ -999,7 +999,7 @@ static boolean nav_edges_step(void)
 					/* (the landing a little further on, when that is on it too) */
 					{
 						real further_z;
-						long further = nav_ground_at(x + out.i * 0.35f, y + out.j * 0.35f, z, 0.3f, 0.3f, NONE, &further_z);
+						int32_t further = nav_ground_at(x + out.i * 0.35f, y + out.j * 0.35f, z, 0.3f, 0.3f, NONE, &further_z);
 
 						if (further == surface_index || (further != NONE && nav.region[further] == to_region))
 						{
@@ -1034,7 +1034,7 @@ static boolean nav_ray(real_point3d const *from, real_point3d const *to)
 
 /* the ground under a point (rays: the level alone), its walkable region,
 NONE for none */
-static long nav_region_below(real_point3d const *point, real depth, real *z)
+static int32_t nav_region_below(real_point3d const *point, real depth, real *z)
 {
 	struct collision_result collision;
 	real_point3d start = *point;
@@ -1052,7 +1052,7 @@ static long nav_region_below(real_point3d const *point, real depth, real *z)
 	else
 	{
 		/* (an added surface there, or over it: that one) */
-		long added = ai_nav_added_surface(&start, start.z - collision.point.z + 0.05f, &collision.point);
+		int32_t added = ai_nav_added_surface(&start, start.z - collision.point.z + 0.05f, &collision.point);
 
 		if (added != NONE)
 			collision.surface_index = added;
@@ -1080,7 +1080,7 @@ static boolean nav_candidate_test(struct nav_candidate const *candidate, struct 
 	real_point3d takeoff, a, b;
 	real z, top;
 	boolean needs_jump = FALSE;
-	long region;
+	int32_t region;
 
 	takeoff.x = candidate->edge.x - candidate->out.i * 0.35f;
 	takeoff.y = candidate->edge.y - candidate->out.j * 0.35f;
@@ -1167,12 +1167,12 @@ static boolean nav_candidate_test(struct nav_candidate const *candidate, struct 
 
 static boolean nav_tests_step(void)
 {
-	long tests;
+	int32_t tests;
 
 	for (tests = 0; tests < NAV_TESTS_A_TICK && nav.cursor < nav.candidate_count * 2; nav.cursor++)
 	{
 		/* (those between regions first, those within one after) */
-		long index = nav.cursor % nav.candidate_count;
+		int32_t index = nav.cursor % nav.candidate_count;
 		boolean joining_pass = nav.cursor < nav.candidate_count;
 		struct nav_candidate const *candidate = &nav.candidates[index];
 		struct ai_nav_hop hop;
@@ -1190,7 +1190,7 @@ static boolean nav_tests_step(void)
 		{
 			nav.rejected++;
 			if (getenv("HALO_MPBOT_NAV_LOG"))
-				platform_log("ai nav: no hop (test %d) %s from (%.2f %.2f %.2f) r%ld to (%.2f %.2f %.2f) r%ld, %.2f across, %+.2f",
+				platform_log("ai nav: no hop (test %d) %s from (%.2f %.2f %.2f) r%d to (%.2f %.2f %.2f) r%d, %.2f across, %+.2f",
 					(int)nav_rejected_test, candidate->kind == _ai_nav_hop_jump_up ? "up" : candidate->kind == _ai_nav_hop_drop ? "drop" : "gap",
 					candidate->edge.x, candidate->edge.y, candidate->edge.z, candidate->from_region, candidate->landing.x,
 					candidate->landing.y, candidate->landing.z, candidate->to_region, candidate->distance, candidate->rise);
@@ -1202,7 +1202,7 @@ static boolean nav_tests_step(void)
 			nav.kept_joining++;
 		/* (debug: HALO_MPBOT_NAV_LOG, each jump kept) */
 		if (getenv("HALO_MPBOT_NAV_LOG"))
-			platform_log("ai nav: hop %ld %s%s from (%.2f %.2f %.2f) r%ld to (%.2f %.2f %.2f) r%ld, %.2f across, %+.2f",
+			platform_log("ai nav: hop %d %s%s from (%.2f %.2f %.2f) r%d to (%.2f %.2f %.2f) r%d, %.2f across, %+.2f",
 				nav.hop_count, hop.kind == _ai_nav_hop_jump_up ? "up" : hop.kind == _ai_nav_hop_drop ? "drop" : "gap",
 				hop.needs_jump ? " (jumped)" : "", hop.entrance.x, hop.entrance.y, hop.entrance.z, candidate->from_region,
 				hop.exit.x, hop.exit.y, hop.exit.z, candidate->to_region, candidate->distance, candidate->rise);
@@ -1214,12 +1214,12 @@ static boolean nav_tests_step(void)
 
 static void nav_index_hops(void)
 {
-	long index, region;
-	long *counts;
+	int32_t index, region;
+	int32_t *counts;
 
 	if (nav.region_first_hop)
 		free(nav.region_first_hop);
-	nav.region_first_hop = (long *)nav_zeroed((size_t)nav.region_count + 2, sizeof(long));
+	nav.region_first_hop = (int32_t *)nav_zeroed((size_t)nav.region_count + 2, sizeof(int32_t));
 	if (!nav.region_first_hop)
 		return;
 	counts = nav.region_first_hop;
@@ -1234,7 +1234,7 @@ static void nav_index_hops(void)
 		counts[region + 1] += counts[region];
 	/* (a counting sort: each region's hops after the earlier regions') */
 	{
-		long *next = (long *)nav_zeroed((size_t)nav.region_count + 1, sizeof(long));
+		int32_t *next = (int32_t *)nav_zeroed((size_t)nav.region_count + 1, sizeof(int32_t));
 
 		if (!next)
 			return;
@@ -1242,7 +1242,7 @@ static void nav_index_hops(void)
 			next[region] = counts[region];
 		for (index = 0; index < nav.hop_count; index++)
 		{
-			long from = nav.hop_from_region[index];
+			int32_t from = nav.hop_from_region[index];
 
 			if (from != NONE)
 				nav.hop_order[next[from]++] = index;
@@ -1257,7 +1257,7 @@ static void nav_index_hops(void)
 
 static void nav_update_step(void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	nav.work = 0;
 	switch (nav.phase)
@@ -1324,9 +1324,9 @@ static void nav_update_step(void)
 			nav.slots = NULL;
 			nav.entry_surface = NULL;
 			nav.entry_next = NULL;
-			platform_log("ai nav: %ld walkable surfaces in %ld regions (the largest %ld surfaces; %ld ramps, %ld joins, %ld with no room above); jumps found %ld (%ld more "
-				"dropped), tested %ld, kept %ld (up %ld, drops %ld, gaps %ld; %ld joining regions), %ld rejected; %ld hops with "
-				"the teleporters and ladders; made in %ld ticks", nav.walkable_count, nav.region_count, nav.largest_region_size,
+			platform_log("ai nav: %d walkable surfaces in %d regions (the largest %d surfaces; %d ramps, %d joins, %d with no room above); jumps found %d (%d more "
+				"dropped), tested %d, kept %d (up %d, drops %d, gaps %d; %d joining regions), %d rejected; %d hops with "
+				"the teleporters and ladders; made in %d ticks", nav.walkable_count, nav.region_count, nav.largest_region_size,
 				MAX(nav.ramp_count, 0), nav.ramp_joins, nav.roofed_count, nav.candidate_count, nav.dropped, nav.tested,
 				nav.kept_by_kind[_ai_nav_hop_jump_up] + nav.kept_by_kind[_ai_nav_hop_drop] + nav.kept_by_kind[_ai_nav_hop_gap],
 				nav.kept_by_kind[_ai_nav_hop_jump_up], nav.kept_by_kind[_ai_nav_hop_drop], nav.kept_by_kind[_ai_nav_hop_gap],
@@ -1345,8 +1345,8 @@ into a game, and a bot that began on a roof found no way down from it until then
 
 void ai_nav_update(void)
 {
-	long steps = nav.phase != _nav_phase_done && nav.phase != _nav_phase_none && ai_nav_added_surfaces() ? NAV_STEPS_A_TICK_ADDED : 1;
-	long step;
+	int32_t steps = nav.phase != _nav_phase_done && nav.phase != _nav_phase_none && ai_nav_added_surfaces() ? NAV_STEPS_A_TICK_ADDED : 1;
+	int32_t step;
 
 	for (step = 0; step < steps; step++)
 	{
@@ -1366,8 +1366,8 @@ boolean ai_nav_ready(void)
 	return nav.phase >= _nav_phase_grid && nav.phase != _nav_phase_none && nav.region;
 }
 
-void ai_nav_add_teleporter(long teleporter_index, boolean ladder, real_point3d const *entrance,
-	long entrance_surface_index, real_point3d const *exit, long exit_surface_index)
+void ai_nav_add_teleporter(int32_t teleporter_index, boolean ladder, real_point3d const *entrance,
+	int32_t entrance_surface_index, real_point3d const *exit, int32_t exit_surface_index)
 {
 	struct ai_nav_hop *hop;
 
@@ -1388,13 +1388,13 @@ void ai_nav_add_teleporter(long teleporter_index, boolean ladder, real_point3d c
 		nav_index_hops();
 }
 
-boolean ai_nav_ramp(long surface_index)
+boolean ai_nav_ramp(int32_t surface_index)
 {
 	return nav.ramp && nav.phase >= _nav_phase_grid && nav.phase != _nav_phase_none && surface_index >= 0 &&
 		surface_index < nav.surface_count && nav.ramp[surface_index] == 1;
 }
 
-long ai_nav_region(long surface_index)
+int32_t ai_nav_region(int32_t surface_index)
 {
 	if (!nav.region || nav.phase < _nav_phase_grid || nav.phase == _nav_phase_none || surface_index < 0 ||
 		surface_index >= nav.surface_count)
@@ -1404,24 +1404,24 @@ long ai_nav_region(long surface_index)
 	return nav.region[surface_index];
 }
 
-long ai_nav_hop_count(void)
+int32_t ai_nav_hop_count(void)
 {
 	return nav.hop_count;
 }
 
-struct ai_nav_hop *ai_nav_hop_get(long hop_index)
+struct ai_nav_hop *ai_nav_hop_get(int32_t hop_index)
 {
 	return hop_index >= 0 && hop_index < nav.hop_count ? &nav.hops[hop_index] : NULL;
 }
 
-boolean ai_nav_hop_usable(long hop_index, long now)
+boolean ai_nav_hop_usable(int32_t hop_index, int32_t now)
 {
 	struct ai_nav_hop const *hop = ai_nav_hop_get(hop_index);
 
 	return hop && now >= hop->rest_until_tick && !(hop->failures >= 3 && !hop->successes);
 }
 
-void ai_nav_hop_result(long hop_index, boolean success, long now)
+void ai_nav_hop_result(int32_t hop_index, boolean success, int32_t now)
 {
 	struct ai_nav_hop *hop = ai_nav_hop_get(hop_index);
 
@@ -1441,13 +1441,13 @@ void ai_nav_hop_result(long hop_index, boolean success, long now)
 		nav.hop_generation++;
 }
 
-long ai_nav_next_jump_from(long region, long *cursor)
+int32_t ai_nav_next_jump_from(int32_t region, int32_t *cursor)
 {
 	if (!nav.hops_indexed || !nav.region_first_hop || region < 0 || region >= nav.region_count)
 		return NONE;
 	while (nav.region_first_hop[region] + *cursor < nav.region_first_hop[region + 1])
 	{
-		long hop_index = nav.hop_order[nav.region_first_hop[region] + (*cursor)++];
+		int32_t hop_index = nav.hop_order[nav.region_first_hop[region] + (*cursor)++];
 
 		if (nav.hops[hop_index].kind >= _ai_nav_hop_jump_up)
 			return hop_index;
@@ -1460,16 +1460,16 @@ long ai_nav_next_jump_from(long region, long *cursor)
 struct nav_heap_item
 {
 	real key;
-	long hop;
+	int32_t hop;
 };
 
-static void nav_heap_push(struct nav_heap_item *heap, long *count, real key, long hop)
+static void nav_heap_push(struct nav_heap_item *heap, int32_t *count, real key, int32_t hop)
 {
-	long position = (*count)++;
+	int32_t position = (*count)++;
 
 	while (position > 0)
 	{
-		long parent = (position - 1) / 2;
+		int32_t parent = (position - 1) / 2;
 
 		if (heap[parent].key <= key)
 			break;
@@ -1480,14 +1480,14 @@ static void nav_heap_push(struct nav_heap_item *heap, long *count, real key, lon
 	heap[position].hop = hop;
 }
 
-static struct nav_heap_item nav_heap_pop(struct nav_heap_item *heap, long *count)
+static struct nav_heap_item nav_heap_pop(struct nav_heap_item *heap, int32_t *count)
 {
 	struct nav_heap_item top = heap[0], last = heap[--(*count)];
-	long position = 0;
+	int32_t position = 0;
 
 	for (;;)
 	{
-		long child = position * 2 + 1;
+		int32_t child = position * 2 + 1;
 
 		if (child >= *count)
 			break;
@@ -1503,23 +1503,23 @@ static struct nav_heap_item nav_heap_pop(struct nav_heap_item *heap, long *count
 	return top;
 }
 
-long ai_nav_route(long start_surface_index, real_point3d const *start, long goal_surface_index,
-	real_point3d const *goal, long now, real *cost)
+int32_t ai_nav_route(int32_t start_surface_index, real_point3d const *start, int32_t goal_surface_index,
+	real_point3d const *goal, int32_t now, real *cost)
 {
 	return ai_nav_route_kinds(start_surface_index, start, goal_surface_index, goal, now, cost, AI_NAV_ALL_HOPS);
 }
 
-long ai_nav_route_kinds(long start_surface_index, real_point3d const *start, long goal_surface_index,
-	real_point3d const *goal, long now, real *cost, unsigned long kinds)
+int32_t ai_nav_route_kinds(int32_t start_surface_index, real_point3d const *start, int32_t goal_surface_index,
+	real_point3d const *goal, int32_t now, real *cost, uint32_t kinds)
 {
 	/* (each hop, and the goal, pushed at most a few times) */
 	static struct nav_heap_item heap[AI_NAV_MAXIMUM_HOPS * 4 + 8];
 	real arrive[AI_NAV_MAXIMUM_HOPS];
-	long first[AI_NAV_MAXIMUM_HOPS];
-	long heap_count = 0, index;
-	long start_region = ai_nav_region(start_surface_index), goal_region = ai_nav_region(goal_surface_index);
+	int32_t first[AI_NAV_MAXIMUM_HOPS];
+	int32_t heap_count = 0, index;
+	int32_t start_region = ai_nav_region(start_surface_index), goal_region = ai_nav_region(goal_surface_index);
 	real best = REAL_MAX;
-	long best_first = AI_NAV_NO_WAY;
+	int32_t best_first = AI_NAV_NO_WAY;
 
 	if (start_region == NONE || goal_region == NONE || start_region == goal_region || !nav.hops_indexed ||
 		!nav.region_first_hop)
@@ -1534,7 +1534,7 @@ long ai_nav_route_kinds(long start_surface_index, real_point3d const *start, lon
 	}
 	for (index = nav.region_first_hop[start_region]; index < nav.region_first_hop[start_region + 1]; index++)
 	{
-		long hop_index = nav.hop_order[index];
+		int32_t hop_index = nav.hop_order[index];
 		real key;
 
 		if (!ai_nav_hop_usable(hop_index, now) || nav.hop_to_region[hop_index] == NONE ||
@@ -1551,7 +1551,7 @@ long ai_nav_route_kinds(long start_surface_index, real_point3d const *start, lon
 	while (heap_count > 0)
 	{
 		struct nav_heap_item item = nav_heap_pop(heap, &heap_count);
-		long to_region;
+		int32_t to_region;
 
 		if (item.key >= best)
 			break;
@@ -1569,20 +1569,20 @@ long ai_nav_route_kinds(long start_surface_index, real_point3d const *start, lon
 		{
 			real total = item.key + nav_distance3d(&nav.hops[item.hop].exit, goal);
 
-			if (total < best && heap_count < (long)NUMBEROF(heap))
+			if (total < best && heap_count < (int32_t)NUMBEROF(heap))
 				nav_heap_push(heap, &heap_count, total, -item.hop - 1);
 			continue;
 		}
 		for (index = nav.region_first_hop[to_region]; index < nav.region_first_hop[to_region + 1]; index++)
 		{
-			long hop_index = nav.hop_order[index];
+			int32_t hop_index = nav.hop_order[index];
 			real key;
 
 			if (!ai_nav_hop_usable(hop_index, now) || nav.hop_to_region[hop_index] == NONE ||
 			!(kinds & (1UL << nav.hops[hop_index].kind)))
 				continue;
 			key = item.key + nav_distance3d(&nav.hops[item.hop].exit, &nav.hops[hop_index].entrance) + nav.hops[hop_index].cost;
-			if (key < arrive[hop_index] && heap_count < (long)NUMBEROF(heap))
+			if (key < arrive[hop_index] && heap_count < (int32_t)NUMBEROF(heap))
 			{
 				arrive[hop_index] = key;
 				first[hop_index] = first[item.hop];
@@ -1600,12 +1600,12 @@ long ai_nav_route_kinds(long start_surface_index, real_point3d const *start, lon
 }
 
 /* the regions a start region reaches, a bit each (kept for the latest few) */
-static unsigned long const *nav_reach(long start_region, long now)
+static uint32_t const *nav_reach(int32_t start_region, int32_t now)
 {
-	long slot, oldest = 0, words = (nav.region_count + 31) / 32;
-	long *queue;
-	unsigned long *bits;
-	long head = 0, tail = 0;
+	int32_t slot, oldest = 0, words = (nav.region_count + 31) / 32;
+	int32_t *queue;
+	uint32_t *bits;
+	int32_t head = 0, tail = 0;
 
 	for (slot = 0; slot < NAV_REACH_CACHE; slot++)
 	{
@@ -1619,8 +1619,8 @@ static unsigned long const *nav_reach(long start_region, long now)
 			oldest = slot;
 	}
 	if (!nav.reach[oldest].bits)
-		nav.reach[oldest].bits = (unsigned long *)malloc(sizeof(unsigned long) * (size_t)MAX(words, 1));
-	queue = (long *)malloc(sizeof(long) * (size_t)MAX(nav.region_count, 1));
+		nav.reach[oldest].bits = (uint32_t *)malloc(sizeof(uint32_t) * (size_t)MAX(words, 1));
+	queue = (int32_t *)malloc(sizeof(int32_t) * (size_t)MAX(nav.region_count, 1));
 	if (!nav.reach[oldest].bits || !queue)
 	{
 		if (queue)
@@ -1628,17 +1628,17 @@ static unsigned long const *nav_reach(long start_region, long now)
 		return NULL;
 	}
 	bits = nav.reach[oldest].bits;
-	csmemset(bits, 0, sizeof(unsigned long) * (size_t)MAX(words, 1));
+	csmemset(bits, 0, sizeof(uint32_t) * (size_t)MAX(words, 1));
 	bits[start_region / 32] |= 1UL << (start_region % 32);
 	queue[tail++] = start_region;
 	while (head < tail)
 	{
-		long region = queue[head++], index;
+		int32_t region = queue[head++], index;
 
 		for (index = nav.region_first_hop[region]; index < nav.region_first_hop[region + 1]; index++)
 		{
-			long hop_index = nav.hop_order[index];
-			long to = nav.hop_to_region[hop_index];
+			int32_t hop_index = nav.hop_order[index];
+			int32_t to = nav.hop_to_region[hop_index];
 
 			/* (a hop resting now is one still: the reach is the map's) */
 			if (to == NONE || (nav.hops[hop_index].failures >= 3 && !nav.hops[hop_index].successes))
@@ -1658,10 +1658,10 @@ static unsigned long const *nav_reach(long start_region, long now)
 	return bits;
 }
 
-boolean ai_nav_reachable(long start_surface_index, long goal_surface_index, long now)
+boolean ai_nav_reachable(int32_t start_surface_index, int32_t goal_surface_index, int32_t now)
 {
-	long start_region = ai_nav_region(start_surface_index), goal_region = ai_nav_region(goal_surface_index);
-	unsigned long const *bits;
+	int32_t start_region = ai_nav_region(start_surface_index), goal_region = ai_nav_region(goal_surface_index);
+	uint32_t const *bits;
 
 	if (start_region == NONE || goal_region == NONE || start_region == goal_region || !nav.hops_indexed ||
 		!nav.region_first_hop)
@@ -1672,12 +1672,12 @@ boolean ai_nav_reachable(long start_surface_index, long goal_surface_index, long
 	return !bits || (bits[goal_region / 32] & (1UL << (goal_region % 32))) != 0;
 }
 
-void ai_nav_report(long now)
+void ai_nav_report(int32_t now)
 {
 	if (nav.phase != _nav_phase_done)
 		return;
-	platform_log("ai nav at tick %ld: routes asked %ld, found %ld, none %ld; hops taken/failed: teleporter %ld/%ld, ladder %ld/%ld, "
-		"up %ld/%ld, drop %ld/%ld, gap %ld/%ld", now, nav.routes_asked, nav.routes_found, nav.routes_none,
+	platform_log("ai nav at tick %d: routes asked %d, found %d, none %d; hops taken/failed: teleporter %d/%d, ladder %d/%d, "
+		"up %d/%d, drop %d/%d, gap %d/%d", now, nav.routes_asked, nav.routes_found, nav.routes_none,
 		nav.hop_successes[_ai_nav_hop_teleporter], nav.hop_failures[_ai_nav_hop_teleporter],
 		nav.hop_successes[_ai_nav_hop_ladder], nav.hop_failures[_ai_nav_hop_ladder],
 		nav.hop_successes[_ai_nav_hop_jump_up], nav.hop_failures[_ai_nav_hop_jump_up],
@@ -1704,19 +1704,19 @@ static struct
 	struct structure_bsp vehicle_structure;
 	byte *vehicle_walkable;
 	boolean machines_closed;
-	long closed_count;
-	long scan_index;
+	int32_t closed_count;
+	int32_t scan_index;
 	boolean scan_done;
-	long roofed_count;
+	int32_t roofed_count;
 	boolean ramps_opened;
-	long ramps_open_count;
-	long ramps_cursor;
+	int32_t ramps_open_count;
+	int32_t ramps_cursor;
 	/* the tick the knowledge was last stepped at (once a tick) */
-	long stepped_tick;
+	int32_t stepped_tick;
 	boolean ready_logged;
 	/* the surfaces closed to the vehicles' copy alone (a vehicle stuck before
 	them: ai_nav_close_for_vehicles) */
-	long vehicle_closed_count;
+	int32_t vehicle_closed_count;
 } ai_nav_paths;
 
 /* the user's: its searches that read the copies stopped (ai_nav_set_release) */
@@ -1747,7 +1747,7 @@ static void ai_nav_paths_free(void)
 static boolean ai_nav_paths_copy(void)
 {
 	struct structure_bsp *structure = global_structure_bsp_get();
-	long count;
+	int32_t count;
 
 	if (!structure || structure->pathfinding_surfaces.count <= 0 || structure->collision_bsp.count <= 0 ||
 		(ai_nav_paths.source && ai_nav_paths.source != structure))
@@ -1777,7 +1777,7 @@ static boolean ai_nav_paths_copy(void)
 	closed in them - the structure's own flags, which the engine's actors read, are left as they are) */
 	if (ai_nav_added_surfaces())
 	{
-		long surface_index;
+		int32_t surface_index;
 
 		for (surface_index = 0; surface_index < count; surface_index++)
 		{
@@ -1798,10 +1798,10 @@ static boolean ai_nav_paths_copy(void)
 
 /* a surface's corners (at most AI_NAV_SURFACE_CORNERS), from its ring of
 edges; 0 for one not the bsp's */
-static long ai_nav_paths_corners(struct collision_bsp const *bsp, long surface_index, real_point3d *corners)
+static int32_t ai_nav_paths_corners(struct collision_bsp const *bsp, int32_t surface_index, real_point3d *corners)
 {
 	struct collision_surface const *surface;
-	long edge_index, count = 0;
+	int32_t edge_index, count = 0;
 
 	if (surface_index < 0 || surface_index >= bsp->surfaces.count)
 		return 0;
@@ -1826,10 +1826,10 @@ static long ai_nav_paths_corners(struct collision_bsp const *bsp, long surface_i
 
 /* a walkable surface of the copy: its corners, middle and how far its
 corners are from it; FALSE for one not walkable */
-static boolean ai_nav_paths_walkable_surface(struct collision_bsp const *bsp, long surface_index,
-	real_point3d *corners, long *corner_count, real_point3d *middle, real *reach)
+static boolean ai_nav_paths_walkable_surface(struct collision_bsp const *bsp, int32_t surface_index,
+	real_point3d *corners, int32_t *corner_count, real_point3d *middle, real *reach)
 {
-	long corner;
+	int32_t corner;
 
 	if (surface_index >= ai_nav_paths.structure.pathfinding_surfaces.count ||
 		!TEST_FLAG(ai_nav_paths.walkable[surface_index], AI_NAV_WALKABLE_FLAG_BIT))
@@ -1855,17 +1855,17 @@ static boolean ai_nav_paths_walkable_surface(struct collision_bsp const *bsp, lo
 /* whether the object stands across the surface: a line over it at a biped's
 knees or chest, from its middle to a little past an edge's, meets it, or
 its middle is under it */
-static boolean ai_nav_paths_surface_blocked(long object_index, real_point3d const *corners, long corner_count,
+static boolean ai_nav_paths_surface_blocked(int32_t object_index, real_point3d const *corners, int32_t corner_count,
 	real_point3d const *middle)
 {
 	static real const heights[] = { 0.35f, 1.0f };
-	unsigned long flags = FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_back_facing_surfaces_bit) |
+	uint32_t flags = FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_back_facing_surfaces_bit) |
 		FLAG(_collision_test_objects_bit) | FLAG(_collision_test_objects_scenery_bit) |
 		FLAG(_collision_test_objects_machines_bit);
 	struct collision_result collision;
 	real_point3d start = *middle;
 	real_vector3d up = { 0.0f, 0.0f, 1.6f };
-	long height, corner;
+	int32_t height, corner;
 
 	start.z += 0.05f;
 	if (collision_test_vector(flags, &start, &up, NONE, &collision) && collision.type == _collision_result_object &&
@@ -1873,7 +1873,7 @@ static boolean ai_nav_paths_surface_blocked(long object_index, real_point3d cons
 	{
 		return TRUE;
 	}
-	for (height = 0; height < (long)NUMBEROF(heights); height++)
+	for (height = 0; height < (int32_t)NUMBEROF(heights); height++)
 	{
 		start.z = middle->z + heights[height];
 		for (corner = 0; corner < corner_count; corner++)
@@ -1904,17 +1904,17 @@ static boolean ai_nav_paths_surface_blocked(long object_index, real_point3d cons
 }
 
 /* the walkable surfaces an object stands across closed, in both copies */
-static void ai_nav_paths_close_object(long object_index, char const *why)
+static void ai_nav_paths_close_object(int32_t object_index, char const *why)
 {
 	struct object_datum *object = object_get(object_index);
 	struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&ai_nav_paths.structure.collision_bsp, 0, struct collision_bsp);
-	long surface_index, closed = 0;
+	int32_t surface_index, closed = 0;
 
 	for (surface_index = 0; surface_index < bsp->surfaces.count; surface_index++)
 	{
 		real_point3d corners[AI_NAV_SURFACE_CORNERS], middle;
 		real reach;
-		long corner_count;
+		int32_t corner_count;
 
 		if (ai_nav_paths_walkable_surface(bsp, surface_index, corners, &corner_count, &middle, &reach) &&
 			ai_nav_paths_distance3d(&middle, &object->object.bounding_sphere_center) <
@@ -1927,7 +1927,7 @@ static void ai_nav_paths_close_object(long object_index, char const *why)
 		}
 	}
 	ai_nav_paths.closed_count += closed;
-	platform_log("ai nav: %s: %s at (%.1f %.1f %.1f): %ld walkable surfaces closed", why,
+	platform_log("ai nav: %s: %s at (%.1f %.1f %.1f): %d walkable surfaces closed", why,
 		tag_get_name(object->definition_index), object->object.bounding_sphere_center.x,
 		object->object.bounding_sphere_center.y, object->object.bounding_sphere_center.z, closed);
 }
@@ -1937,7 +1937,7 @@ not open doors that let a path through) */
 static void ai_nav_paths_close_machines(void)
 {
 	struct object_iterator iterator;
-	long closed = 0;
+	int32_t closed = 0;
 
 	ai_nav_paths.machines_closed = TRUE;
 	object_iterator_new(&iterator, _object_mask_machine, 0);
@@ -1962,22 +1962,22 @@ static void ai_nav_paths_close_machines(void)
 static void ai_nav_paths_scan(void)
 {
 	struct collision_bsp const *bsp;
-	long scanned;
+	int32_t scanned;
 
 	if (ai_nav_paths.scan_done)
 		return;
 	bsp = TAG_BLOCK_GET_ELEMENT(&ai_nav_paths.structure.collision_bsp, 0, struct collision_bsp);
 	for (scanned = 0; scanned < AI_NAV_SCAN_A_TICK; scanned++)
 	{
-		long surface_index = ai_nav_paths.scan_index++;
+		int32_t surface_index = ai_nav_paths.scan_index++;
 		real_point3d corners[AI_NAV_SURFACE_CORNERS], middle;
 		real reach;
-		long corner_count, sample, covered = 0;
+		int32_t corner_count, sample, covered = 0;
 
 		if (surface_index >= bsp->surfaces.count || surface_index >= ai_nav_paths.structure.pathfinding_surfaces.count)
 		{
 			ai_nav_paths.scan_done = TRUE;
-			platform_log("ai nav: %ld walkable surfaces with no room above closed", ai_nav_paths.roofed_count);
+			platform_log("ai nav: %d walkable surfaces with no room above closed", ai_nav_paths.roofed_count);
 			return;
 		}
 		if (!ai_nav_paths_walkable_surface(bsp, surface_index, corners, &corner_count, &middle, &reach))
@@ -2018,7 +2018,7 @@ bipeds' copy (not the vehicles'), 500 surfaces a tick; then the surfaces
 with no room above looked at again with them */
 static void ai_nav_paths_open_ramps(void)
 {
-	long surface_index, count;
+	int32_t surface_index, count;
 
 	if (ai_nav_paths.ramps_opened || !ai_nav_ready())
 		return;
@@ -2042,7 +2042,7 @@ static void ai_nav_paths_open_ramps(void)
 		ai_nav_paths.scan_index = 0;
 		ai_nav_paths.scan_done = FALSE;
 	}
-	platform_log("ai nav: %ld ramps opened to the searches", ai_nav_paths.ramps_open_count);
+	platform_log("ai nav: %d ramps opened to the searches", ai_nav_paths.ramps_open_count);
 }
 
 /* ---------- the added floors
@@ -2064,13 +2064,13 @@ when first asked for a structure. */
 static struct
 {
 	struct structure_bsp const *structure;
-	long surface_count;
-	long tick;
-	long count;
-	long buckets[AI_NAV_ADDED_BUCKETS];
-	long *entry_surface;
-	long *entry_next;
-	long entry_count;
+	int32_t surface_count;
+	int32_t tick;
+	int32_t count;
+	int32_t buckets[AI_NAV_ADDED_BUCKETS];
+	int32_t *entry_surface;
+	int32_t *entry_next;
+	int32_t entry_count;
 } ai_nav_added;
 
 static void ai_nav_added_free(void)
@@ -2082,18 +2082,18 @@ static void ai_nav_added_free(void)
 	csmemset(&ai_nav_added, 0, sizeof(ai_nav_added));
 }
 
-static unsigned long ai_nav_added_bucket(long ix, long iy)
+static uint32_t ai_nav_added_bucket(int32_t ix, int32_t iy)
 {
-	return ((unsigned long)ix * 73856093UL ^ (unsigned long)iy * 19349663UL) % AI_NAV_ADDED_BUCKETS;
+	return ((uint32_t)ix * 73856093UL ^ (uint32_t)iy * 19349663UL) % AI_NAV_ADDED_BUCKETS;
 }
 
 /* an added surface's corners and its plane (facing up); 0 for one that is not such */
-static long ai_nav_added_corners(struct structure_bsp const *structure, struct collision_bsp const *bsp, long surface_index,
+static int32_t ai_nav_added_corners(struct structure_bsp const *structure, struct collision_bsp const *bsp, int32_t surface_index,
 	real_point3d *corners, real_plane3d *plane)
 {
 	byte const *flags = (byte const *)xbox_pointer(structure->pathfinding_surfaces.address);
 	struct collision_surface const *surface;
-	long edge_index, count = 0, plane_index;
+	int32_t edge_index, count = 0, plane_index;
 
 	if (surface_index < 0 || surface_index >= bsp->surfaces.count || surface_index >= structure->pathfinding_surfaces.count ||
 		!TEST_FLAG(flags[surface_index], AI_NAV_ADDED_FLAG_BIT))
@@ -2101,7 +2101,7 @@ static long ai_nav_added_corners(struct structure_bsp const *structure, struct c
 		return 0;
 	}
 	surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, struct collision_surface);
-	plane_index = (long)(surface->plane_designator & 0x7FFFFFFF);
+	plane_index = (int32_t)(surface->plane_designator & 0x7FFFFFFF);
 	if (plane_index >= bsp->bsp3d.planes.count)
 		return 0;
 	*plane = *TAG_BLOCK_GET_ELEMENT(&bsp->bsp3d.planes, plane_index, real_plane3d);
@@ -2130,7 +2130,7 @@ static boolean ai_nav_added_ready(void)
 {
 	struct structure_bsp const *structure = global_structure_bsp_get();
 	struct collision_bsp const *bsp;
-	long now = game_time_get(), surface_index, pass, index;
+	int32_t now = game_time_get(), surface_index, pass, index;
 	byte const *flags;
 
 	if (!halo3_mode_active() || !structure || structure->collision_bsp.count <= 0 || structure->pathfinding_surfaces.count <= 0)
@@ -2155,7 +2155,7 @@ static boolean ai_nav_added_ready(void)
 	/* (the entries counted, then made) */
 	for (pass = 0; pass < 2; pass++)
 	{
-		long entries = 0;
+		int32_t entries = 0;
 
 		for (surface_index = 0; surface_index < bsp->surfaces.count && surface_index < structure->pathfinding_surfaces.count;
 			surface_index++)
@@ -2163,7 +2163,7 @@ static boolean ai_nav_added_ready(void)
 			real_point3d corners[AI_NAV_SURFACE_CORNERS];
 			real_plane3d plane;
 			real low_x, high_x, low_y, high_y;
-			long count, corner, x, y;
+			int32_t count, corner, x, y;
 
 			if (!TEST_FLAG(flags[surface_index], AI_NAV_ADDED_FLAG_BIT))
 				continue;
@@ -2179,13 +2179,13 @@ static boolean ai_nav_added_ready(void)
 				low_y = MIN(low_y, corners[corner].y);
 				high_y = MAX(high_y, corners[corner].y);
 			}
-			for (x = (long)floor(low_x / AI_NAV_ADDED_CELL); x <= (long)floor(high_x / AI_NAV_ADDED_CELL); x++)
+			for (x = (int32_t)floor(low_x / AI_NAV_ADDED_CELL); x <= (int32_t)floor(high_x / AI_NAV_ADDED_CELL); x++)
 			{
-				for (y = (long)floor(low_y / AI_NAV_ADDED_CELL); y <= (long)floor(high_y / AI_NAV_ADDED_CELL); y++)
+				for (y = (int32_t)floor(low_y / AI_NAV_ADDED_CELL); y <= (int32_t)floor(high_y / AI_NAV_ADDED_CELL); y++)
 				{
 					if (pass)
 					{
-						unsigned long bucket = ai_nav_added_bucket(x, y);
+						uint32_t bucket = ai_nav_added_bucket(x, y);
 
 						ai_nav_added.entry_surface[entries] = surface_index;
 						ai_nav_added.entry_next[entries] = ai_nav_added.buckets[bucket];
@@ -2201,8 +2201,8 @@ static boolean ai_nav_added_ready(void)
 		{
 			if (!entries)
 				break;
-			ai_nav_added.entry_surface = (long *)malloc(sizeof(long) * (size_t)entries);
-			ai_nav_added.entry_next = (long *)malloc(sizeof(long) * (size_t)entries);
+			ai_nav_added.entry_surface = (int32_t *)malloc(sizeof(int32_t) * (size_t)entries);
+			ai_nav_added.entry_next = (int32_t *)malloc(sizeof(int32_t) * (size_t)entries);
 			if (!ai_nav_added.entry_surface || !ai_nav_added.entry_next)
 			{
 				if (ai_nav_added.entry_surface)
@@ -2217,7 +2217,7 @@ static boolean ai_nav_added_ready(void)
 		}
 	}
 	if (ai_nav_added.count)
-		platform_log("ai nav: %ld surfaces added to the level's for the searches (its objects' floors)", ai_nav_added.count);
+		platform_log("ai nav: %d surfaces added to the level's for the searches (its objects' floors)", ai_nav_added.count);
 	return ai_nav_added.count > 0;
 }
 
@@ -2226,25 +2226,25 @@ boolean ai_nav_added_surfaces(void)
 	return ai_nav_added_ready();
 }
 
-long ai_nav_added_surface(real_point3d const *from, real depth, real_point3d *ground)
+int32_t ai_nav_added_surface(real_point3d const *from, real depth, real_point3d *ground)
 {
 	struct structure_bsp const *structure;
 	struct collision_bsp const *bsp;
-	long entry, best = NONE;
+	int32_t entry, best = NONE;
 	real best_z = 0.0f;
 
 	if (!ai_nav_added_ready())
 		return NONE;
 	structure = ai_nav_added.structure;
 	bsp = TAG_BLOCK_GET_ELEMENT(&structure->collision_bsp, 0, struct collision_bsp);
-	for (entry = ai_nav_added.buckets[ai_nav_added_bucket((long)floor(from->x / AI_NAV_ADDED_CELL), (long)floor(from->y / AI_NAV_ADDED_CELL))];
+	for (entry = ai_nav_added.buckets[ai_nav_added_bucket((int32_t)floor(from->x / AI_NAV_ADDED_CELL), (int32_t)floor(from->y / AI_NAV_ADDED_CELL))];
 		entry != NONE; entry = ai_nav_added.entry_next[entry])
 	{
 		real_point3d corners[AI_NAV_SURFACE_CORNERS];
 		real_plane3d plane;
-		long surface_index = ai_nav_added.entry_surface[entry];
-		long count = ai_nav_added_corners(structure, bsp, surface_index, corners, &plane), corner;
-		long left = 0, right = 0;
+		int32_t surface_index = ai_nav_added.entry_surface[entry];
+		int32_t count = ai_nav_added_corners(structure, bsp, surface_index, corners, &plane), corner;
+		int32_t left = 0, right = 0;
 		real z;
 
 		if (count < 3)
@@ -2291,7 +2291,7 @@ boolean ai_nav_added_edge_margin(real_point3d *point, real margin)
 	byte const *flags;
 	real_point3d moved, ground;
 	real last_x = 0.0f, last_y = 0.0f;
-	long pass;
+	int32_t pass;
 	boolean any = FALSE;
 
 	if (margin <= 0.0f || !ai_nav_added_ready())
@@ -2302,10 +2302,10 @@ boolean ai_nav_added_edge_margin(real_point3d *point, real margin)
 	moved = *point;
 	for (pass = 0; pass < 4; pass++)
 	{
-		long low_x = (long)floor((moved.x - margin) / AI_NAV_ADDED_CELL), high_x = (long)floor((moved.x + margin) / AI_NAV_ADDED_CELL);
-		long low_y = (long)floor((moved.y - margin) / AI_NAV_ADDED_CELL), high_y = (long)floor((moved.y + margin) / AI_NAV_ADDED_CELL);
+		int32_t low_x = (int32_t)floor((moved.x - margin) / AI_NAV_ADDED_CELL), high_x = (int32_t)floor((moved.x + margin) / AI_NAV_ADDED_CELL);
+		int32_t low_y = (int32_t)floor((moved.y - margin) / AI_NAV_ADDED_CELL), high_y = (int32_t)floor((moved.y + margin) / AI_NAV_ADDED_CELL);
 		real push_east = 0.0f, push_west = 0.0f, push_north = 0.0f, push_south = 0.0f, push_x, push_y;
-		long x, y, entry;
+		int32_t x, y, entry;
 
 		for (x = low_x; x <= high_x; x++)
 		{
@@ -2314,9 +2314,9 @@ boolean ai_nav_added_edge_margin(real_point3d *point, real margin)
 				for (entry = ai_nav_added.buckets[ai_nav_added_bucket(x, y)]; entry != NONE; entry = ai_nav_added.entry_next[entry])
 				{
 					real_point3d corners[AI_NAV_SURFACE_CORNERS];
-					long neighbours[AI_NAV_SURFACE_CORNERS];
-					long surface_index = ai_nav_added.entry_surface[entry];
-					long count = nav_corners(bsp, surface_index, corners, neighbours), corner;
+					int32_t neighbours[AI_NAV_SURFACE_CORNERS];
+					int32_t surface_index = ai_nav_added.entry_surface[entry];
+					int32_t count = nav_corners(bsp, surface_index, corners, neighbours), corner;
 					real middle_x = 0.0f, middle_y = 0.0f;
 
 					if (count < 3 || count > AI_NAV_SURFACE_CORNERS)
@@ -2329,7 +2329,7 @@ boolean ai_nav_added_edge_margin(real_point3d *point, real margin)
 					for (corner = 0; corner < count; corner++)
 					{
 						real_point3d const *a = &corners[corner], *b = &corners[(corner + 1) % count];
-						long neighbour = neighbours[corner];
+						int32_t neighbour = neighbours[corner];
 						real edge_x = b->x - a->x, edge_y = b->y - a->y;
 						real length = (real)sqrt(edge_x * edge_x + edge_y * edge_y);
 						real in_x, in_y, inside, along, near_x, near_y, near_z, distance, lack;
@@ -2415,7 +2415,7 @@ boolean ai_nav_added_walk_clear(real_point3d const *from, real_point3d const *to
 {
 	real_point3d probe, ground;
 	real across = (real)sqrt((to->x - from->x) * (to->x - from->x) + (to->y - from->y) * (to->y - from->y));
-	long count = (long)ceil(across / 0.1f), index;
+	int32_t count = (int32_t)ceil(across / 0.1f), index;
 
 	if (!ai_nav_added_ready())
 		return TRUE;
@@ -2457,23 +2457,23 @@ static struct
 {
 	short enabled; /* 0: not read yet; 1 on; -1 off */
 	const struct structure_bsp *structure;
-	long surface_count;
+	int32_t surface_count;
 	struct
 	{
 		real_point3d point;
-		long given;
-		long answer;
+		int32_t given;
+		int32_t answer;
 		boolean valid;
 	} memo[AI_NAV_ACTOR_MEMO];
 	/* debug.txt's line */
-	long searches_added;
-	long searches_own;
-	long start_misses;
-	long end_misses;
-	long estimates_added;
-	long bipeds_found;
-	long reported_tick;
-	long reported_total;
+	int32_t searches_added;
+	int32_t searches_own;
+	int32_t start_misses;
+	int32_t end_misses;
+	int32_t estimates_added;
+	int32_t bipeds_found;
+	int32_t reported_tick;
+	int32_t reported_total;
 } ai_nav_actor;
 
 static __thread boolean ai_nav_helper_thread_flag;
@@ -2483,7 +2483,7 @@ void ai_nav_helper_thread(void)
 	ai_nav_helper_thread_flag = TRUE;
 }
 
-static boolean ai_nav_actor_surface_added(struct structure_bsp const *structure, long surface_index)
+static boolean ai_nav_actor_surface_added(struct structure_bsp const *structure, int32_t surface_index)
 {
 	byte const *flags = (byte const *)xbox_pointer(structure->pathfinding_surfaces.address);
 
@@ -2491,7 +2491,7 @@ static boolean ai_nav_actor_surface_added(struct structure_bsp const *structure,
 		TEST_FLAG(flags[surface_index], AI_NAV_ADDED_FLAG_BIT);
 }
 
-static boolean ai_nav_actor_surface_walkable(struct structure_bsp const *structure, long surface_index)
+static boolean ai_nav_actor_surface_walkable(struct structure_bsp const *structure, int32_t surface_index)
 {
 	byte const *flags = (byte const *)xbox_pointer(structure->pathfinding_surfaces.address);
 
@@ -2523,7 +2523,7 @@ static boolean ai_nav_actor_on(void)
 		return FALSE;
 	if (ai_nav_actor.structure != ai_nav_added.structure || ai_nav_actor.surface_count != ai_nav_added.surface_count)
 	{
-		long index;
+		int32_t index;
 
 		ai_nav_actor.structure = ai_nav_added.structure;
 		ai_nav_actor.surface_count = ai_nav_added.surface_count;
@@ -2535,18 +2535,18 @@ static boolean ai_nav_actor_on(void)
 
 /* the added surface for a point given with a surface of the level's own (or none): the one under the
 point, else under a place a step to a side of it; NONE for none */
-static long ai_nav_actor_surface(real_point3d const *point, long surface_index)
+static int32_t ai_nav_actor_surface(real_point3d const *point, int32_t surface_index)
 {
 	static real const sides[8][2] = { { 1.0f, 0.0f }, { -1.0f, 0.0f }, { 0.0f, 1.0f }, { 0.0f, -1.0f },
 		{ 0.7f, 0.7f }, { -0.7f, 0.7f }, { 0.7f, -0.7f }, { -0.7f, -0.7f } };
-	unsigned long key;
+	uint32_t key;
 	real_point3d from = *point;
-	long answer, ring, side;
+	int32_t answer, ring, side;
 
 	if (ai_nav_actor_surface_added(ai_nav_added.structure, surface_index))
 		return surface_index;
-	key = ((unsigned long)(long)floor(point->x * 16.0f) * 73856093UL ^ (unsigned long)(long)floor(point->y * 16.0f) * 19349663UL ^
-		(unsigned long)(long)floor(point->z * 16.0f) * 83492791UL ^ (unsigned long)surface_index * 2654435761UL) % AI_NAV_ACTOR_MEMO;
+	key = ((uint32_t)(int32_t)floor(point->x * 16.0f) * 73856093UL ^ (uint32_t)(int32_t)floor(point->y * 16.0f) * 19349663UL ^
+		(uint32_t)(int32_t)floor(point->z * 16.0f) * 83492791UL ^ (uint32_t)surface_index * 2654435761UL) % AI_NAV_ACTOR_MEMO;
 	if (ai_nav_actor.memo[key].valid && ai_nav_actor.memo[key].given == surface_index &&
 		ai_nav_actor.memo[key].point.x == point->x && ai_nav_actor.memo[key].point.y == point->y &&
 		ai_nav_actor.memo[key].point.z == point->z)
@@ -2573,8 +2573,8 @@ static long ai_nav_actor_surface(real_point3d const *point, long surface_index)
 
 static void ai_nav_actor_report(void)
 {
-	long now = game_time_get();
-	long total = ai_nav_actor.searches_added + ai_nav_actor.searches_own + ai_nav_actor.estimates_added + ai_nav_actor.bipeds_found;
+	int32_t now = game_time_get();
+	int32_t total = ai_nav_actor.searches_added + ai_nav_actor.searches_own + ai_nav_actor.estimates_added + ai_nav_actor.bipeds_found;
 
 	if (now < ai_nav_actor.reported_tick)
 		ai_nav_actor.reported_tick = now;
@@ -2582,9 +2582,9 @@ static void ai_nav_actor_report(void)
 		return;
 	ai_nav_actor.reported_tick = now;
 	ai_nav_actor.reported_total = total;
-	platform_log("ai nav: actors at tick %ld: searches on the added floors %ld, left on the level's own %ld (no added floor "
-		"under the start %ld, under the goal %ld); distances asked on the added floors %ld; bipeds and firing "
-		"positions given an added surface %ld", now, ai_nav_actor.searches_added, ai_nav_actor.searches_own, ai_nav_actor.start_misses,
+	platform_log("ai nav: actors at tick %d: searches on the added floors %d, left on the level's own %d (no added floor "
+		"under the start %d, under the goal %d); distances asked on the added floors %d; bipeds and firing "
+		"positions given an added surface %d", now, ai_nav_actor.searches_added, ai_nav_actor.searches_own, ai_nav_actor.start_misses,
 		ai_nav_actor.end_misses, ai_nav_actor.estimates_added, ai_nav_actor.bipeds_found);
 }
 
@@ -2592,7 +2592,7 @@ static void ai_nav_actor_report(void)
 one already searched) */
 void ai_nav_actor_path(struct path_state *state, boolean begin)
 {
-	long start, end, start_added, end_added = NONE;
+	int32_t start, end, start_added, end_added = NONE;
 
 	if (!state || state->structure != global_structure_bsp_get() || !state->input.start_valid || !ai_nav_actor_on() ||
 		state->structure != ai_nav_added.structure)
@@ -2641,9 +2641,9 @@ void ai_nav_actor_path(struct path_state *state, boolean begin)
 }
 
 /* (path.c: path_state_estimated_distance) the surface a distance is asked to, where the search went */
-long ai_nav_actor_path_end(struct path_state const *state, real_point3d const *point, long surface_index)
+int32_t ai_nav_actor_path_end(struct path_state const *state, real_point3d const *point, int32_t surface_index)
 {
-	long added;
+	int32_t added;
 
 	if (!state || !point || state->structure != global_structure_bsp_get() || !ai_nav_actor_on() ||
 		state->structure != ai_nav_added.structure || !ai_nav_actor_surface_added(state->structure, state->input.start_surface_index) ||
@@ -2660,10 +2660,10 @@ long ai_nav_actor_path_end(struct path_state const *state, real_point3d const *p
 
 /* (bipeds.c, and a firing position made ready: a biped or a point with no surface of the level's under
 it - on an instanced floor) the added surface under it and the point on it; NONE for none */
-long ai_nav_actor_ground_surface(real_point3d const *origin, real_point3d *point)
+int32_t ai_nav_actor_ground_surface(real_point3d const *origin, real_point3d *point)
 {
 	real_point3d from = *origin, ground;
-	long added;
+	int32_t added;
 
 	if (!ai_nav_actor_on())
 		return NONE;
@@ -2683,7 +2683,7 @@ void ai_nav_set_release(void (*release)(void))
 	ai_nav_paths_release = release;
 }
 
-boolean ai_nav_walkable(long surface_index, boolean vehicle)
+boolean ai_nav_walkable(int32_t surface_index, boolean vehicle)
 {
 	byte const *walkable = vehicle ? ai_nav_paths.vehicle_walkable : ai_nav_paths.walkable;
 
@@ -2692,7 +2692,7 @@ boolean ai_nav_walkable(long surface_index, boolean vehicle)
 	return TEST_FLAG(walkable[surface_index], AI_NAV_WALKABLE_FLAG_BIT) ? TRUE : FALSE;
 }
 
-void ai_nav_close_object(long object_index, char const *why)
+void ai_nav_close_object(int32_t object_index, char const *why)
 {
 	if (!ai_nav_paths.walkable || ai_nav_paths.source != global_structure_bsp_get() || !object_try_and_get(object_index))
 		return;
@@ -2703,7 +2703,7 @@ void ai_nav_close_for_vehicles(real_point3d const *point, real_point3d const *ve
 	real_point3d const *goal_point, real vehicle_radius)
 {
 	struct collision_bsp const *bsp;
-	long surface_index, closed = 0;
+	int32_t surface_index, closed = 0;
 	real about = MAX(1.5f, vehicle_radius);
 
 	if (!ai_nav_paths.walkable || ai_nav_paths.source != global_structure_bsp_get())
@@ -2713,7 +2713,7 @@ void ai_nav_close_for_vehicles(real_point3d const *point, real_point3d const *ve
 	{
 		real_point3d corners[AI_NAV_SURFACE_CORNERS], middle;
 		real reach;
-		long corner_count;
+		int32_t corner_count;
 		struct collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, struct collision_surface);
 		struct collision_edge const *edge;
 		struct collision_vertex const *vertex;
@@ -2744,7 +2744,7 @@ void ai_nav_close_for_vehicles(real_point3d const *point, real_point3d const *ve
 		}
 	}
 	ai_nav_paths.vehicle_closed_count += closed;
-	platform_log("ai nav: a vehicle stuck at (%.1f %.1f %.1f): %ld walkable surfaces before it closed to vehicles (%ld in all)",
+	platform_log("ai nav: a vehicle stuck at (%.1f %.1f %.1f): %d walkable surfaces before it closed to vehicles (%d in all)",
 		vehicle_point->x, vehicle_point->y, vehicle_point->z, closed, ai_nav_paths.vehicle_closed_count);
 }
 
@@ -2755,9 +2755,9 @@ void ai_nav_map_reset(void)
 	ai_nav_reset();
 }
 
-void ai_nav_map_update(long biped_definition_index)
+void ai_nav_map_update(int32_t biped_definition_index)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	/* (once a tick; a new structure or a game started again: made again) */
 	if (ai_nav_paths.source && ai_nav_paths.source != global_structure_bsp_get())
@@ -2776,7 +2776,7 @@ void ai_nav_map_update(long biped_definition_index)
 	if (ai_nav_map_ready() && !ai_nav_paths.ready_logged)
 	{
 		ai_nav_paths.ready_logged = TRUE;
-		platform_log("ai nav: the map's navigation is made: %ld hops", ai_nav_hop_count());
+		platform_log("ai nav: the map's navigation is made: %d hops", ai_nav_hop_count());
 	}
 }
 
@@ -2792,7 +2792,7 @@ struct structure_bsp *ai_nav_structure(boolean vehicle)
 	return vehicle ? &ai_nav_paths.vehicle_structure : &ai_nav_paths.structure;
 }
 
-long ai_nav_ground_surface(real_point3d const *point, real_point3d *ground)
+int32_t ai_nav_ground_surface(real_point3d const *point, real_point3d *ground)
 {
 	struct collision_result collision;
 	real_point3d start = *point;
@@ -2803,7 +2803,7 @@ long ai_nav_ground_surface(real_point3d const *point, real_point3d *ground)
 		&start, &down, NONE, &collision) && collision.type == _collision_result_structure)
 	{
 		/* (an added surface there, or over it: that one) */
-		long added = ai_nav_added_surface(&start, start.z - collision.point.z + 0.05f, &collision.point);
+		int32_t added = ai_nav_added_surface(&start, start.z - collision.point.z + 0.05f, &collision.point);
 
 		if (ground)
 			*ground = collision.point;
@@ -2817,7 +2817,7 @@ long ai_nav_ground_surface(real_point3d const *point, real_point3d *ground)
 static struct
 {
 	boolean done;
-	long biped;
+	int32_t biped;
 } ai_nav_test;
 
 void ai_nav_test_update(void)
@@ -2825,7 +2825,7 @@ void ai_nav_test_update(void)
 	struct scenario *scenario;
 	struct player_starting_location const *from = NULL, *to = NULL;
 	real best = 0.0f;
-	long index, other;
+	int32_t index, other;
 
 	if (ai_nav_test.done || !getenv("HALO_AI_NAV_TEST") || !(scenario = global_scenario_get()))
 		return;
@@ -2883,14 +2883,14 @@ void ai_nav_test_update(void)
 		static struct path_state state;
 		struct path_input input;
 		real_point3d start, goal;
-		long start_surface = ai_nav_ground_surface(&from->position, &start);
-		long goal_surface = ai_nav_ground_surface(&to->position, &goal);
-		long start_region = ai_nav_region(start_surface), goal_region = ai_nav_region(goal_surface);
+		int32_t start_surface = ai_nav_ground_surface(&from->position, &start);
+		int32_t goal_surface = ai_nav_ground_surface(&to->position, &goal);
+		int32_t start_region = ai_nav_region(start_surface), goal_region = ai_nav_region(goal_surface);
 		boolean found = FALSE;
 		real cost = 0.0f;
-		long hop = NONE;
+		int32_t hop = NONE;
 
-		platform_log("ai nav test: %ld hops; from (%.1f %.1f %.1f) region %ld to (%.1f %.1f %.1f) region %ld, %.0f units apart",
+		platform_log("ai nav test: %d hops; from (%.1f %.1f %.1f) region %d to (%.1f %.1f %.1f) region %d, %.0f units apart",
 			ai_nav_hop_count(), start.x, start.y, start.z, start_region, goal.x, goal.y, goal.z, goal_region, (double)best);
 		if (start_surface == NONE || goal_surface == NONE || start_region == NONE || goal_region == NONE)
 		{
@@ -2915,7 +2915,7 @@ void ai_nav_test_update(void)
 		holds: each search goes as near as it reaches, and the next from
 		there, as the bots search; 16 legs at most) */
 		{
-			long leg;
+			int32_t leg;
 			real left = ai_nav_paths_distance3d(&start, &goal);
 
 			for (leg = 0; leg < 16 && !found; leg++)
@@ -2930,7 +2930,7 @@ void ai_nav_test_update(void)
 				if (!state.structure || !path_state_find(&state))
 					break;
 				now_left = ai_nav_paths_distance3d(&state.closest_point, &goal);
-				platform_log("ai nav test: leg %ld from (%.1f %.1f %.1f) reaches (%.1f %.1f %.1f), %.1f units from the goal",
+				platform_log("ai nav test: leg %d from (%.1f %.1f %.1f) reaches (%.1f %.1f %.1f), %.1f units from the goal",
 					leg + 1, start.x, start.y, start.z, state.closest_point.x, state.closest_point.y, state.closest_point.z,
 					(double)now_left);
 				if (now_left < 1.5f)

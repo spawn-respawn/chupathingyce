@@ -120,6 +120,7 @@ symbols in this file:
 
 #include "input/HaloAutoTest.h"
 #include "input.h"
+#include "input/stick_axis.h"
 #include "input/input_abstraction.h"
 #include "interface/player_ui.h"
 #include "main/console.h"
@@ -198,7 +199,7 @@ struct input_globals
 	boolean update_event_pending;
 	boolean frame_active;
 	unsigned char reserved3[2];
-	long keyboard_queue_state;
+	int32_t keyboard_queue_state;
 	HANDLE keyboard_handle;
 	byte key_ticks[NUMBER_OF_KEYS];
 	byte key_latches[NUMBER_OF_KEYS];
@@ -271,8 +272,8 @@ static DWORD WINAPI input_keyboard_thread(
 
 static struct input_globals input_globals = {0};
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
-static long gamepad_button_down_times[MAXIMUM_GAMEPADS][NUMBER_OF_GAMEPAD_BUTTONS];
-static long key_down_times[NUMBER_OF_KEYS];
+static int32_t gamepad_button_down_times[MAXIMUM_GAMEPADS][NUMBER_OF_GAMEPAD_BUTTONS];
+static int32_t key_down_times[NUMBER_OF_KEYS];
 #endif
 
 static const byte gamepad_analog_button_indices[NUMBER_OF_GAMEPAD_ANALOG_BUTTONS] =
@@ -361,24 +362,14 @@ short fix_dead_zone(
 	short value,
 	short dead_range)
 {
-	if (value > dead_range)
-	{
-		return (short)((value - dead_range) * SHORT_MAX / (SHORT_MAX - dead_range));
-	}
-
-	if (value < -dead_range)
-	{
-		return (short)((value + dead_range) * SHORT_MIN / (SHORT_MIN + dead_range));
-	}
-
-	return 0;
+	return chupa_stick_dead_zone(value, dead_range);
 }
 
 void update_ticks(
 	byte *ticks,
 	boolean down)
 {
-	long value;
+	int32_t value;
 
 	if (down)
 	{
@@ -405,7 +396,7 @@ between ticks, display.frame_rate 60: at one frame a tick it counts frames,
 as the Xbox did.) */
 static void update_hold_ticks(
 	byte *ticks,
-	long *down_time,
+	int32_t *down_time,
 	boolean down)
 {
 	/* port: the clock is read only for a button held: this runs for every
@@ -417,13 +408,13 @@ static void update_hold_ticks(
 	else if (*ticks == 0)
 	{
 		*ticks = 1;
-		*down_time = (long)system_milliseconds();
+		*down_time = (int32_t)system_milliseconds();
 	}
 	else
 	{
-		long held = (long)system_milliseconds() - *down_time;
+		int32_t held = (int32_t)system_milliseconds() - *down_time;
 
-		held = held < 0 ? 0 : MIN(held, (long)UNSIGNED_CHAR_MAX * 1000 / TICKS_PER_SECOND);
+		held = held < 0 ? 0 : MIN(held, (int32_t)UNSIGNED_CHAR_MAX * 1000 / TICKS_PER_SECOND);
 		*ticks = (byte)PIN(1 + held * TICKS_PER_SECOND / 1000, 2, UNSIGNED_CHAR_MAX);
 	}
 
@@ -776,14 +767,14 @@ static void input_update_analog_button_state(
 static void input_get_device_states(
 	void)
 {
-	unsigned long memory_unit_insertions;
-	unsigned long memory_unit_removals;
-	unsigned long device_change_flags = 0;
+	uint32_t memory_unit_insertions;
+	uint32_t memory_unit_removals;
+	uint32_t device_change_flags = 0;
 	short gamepad_index;
 
 	{
-		unsigned long insertions;
-		unsigned long removals;
+		uint32_t insertions;
+		uint32_t removals;
 
 		if (XGetDeviceChanges(
 			XDEVICE_TYPE_GAMEPAD,
@@ -936,7 +927,7 @@ static void input_get_device_states(
 		if (input_globals.gamepad_handles[gamepad_index] != NULL)
 		{
 			XINPUT_STATE input_state;
-			long result = (long)XInputGetState(
+			int32_t result = (int32_t)XInputGetState(
 				input_globals.gamepad_handles[gamepad_index],
 				&input_state);
 
@@ -1024,20 +1015,20 @@ static void input_update_keyboard_devices(
 	void)
 {
 	{
-		unsigned long insertions;
-		unsigned long removals;
+		uint32_t insertions;
+		uint32_t removals;
 
 		if (XGetDeviceChanges(
 			XDEVICE_TYPE_DEBUG_KEYBOARD,
 			&insertions,
 			&removals))
 		{
-			long keyboard_index = 0;
-			long keyboard_count = LONG_BITS;
+			int32_t keyboard_index = 0;
+			int32_t keyboard_count = LONG_BITS;
 
 			while (keyboard_count)
 			{
-				unsigned long keyboard_mask = FLAG(keyboard_index);
+				uint32_t keyboard_mask = FLAG(keyboard_index);
 
 				if (removals & keyboard_mask)
 				{
@@ -1160,7 +1151,7 @@ static void input_update_keyboard_devices(
 					{
 						input_globals.key_ticks[key.key_code] = 1;
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
-						key_down_times[key.key_code] = (long)system_milliseconds();
+						key_down_times[key.key_code] = (int32_t)system_milliseconds();
 #endif
 					}
 				}
@@ -1231,7 +1222,7 @@ boolean input_initialize(
 		{ XDEVICE_TYPE_MEMORY_UNIT, 8 }
 	};
 	XINPUT_DEBUG_KEYQUEUE_PARAMETERS keyboard_queue_parameters;
-	long result;
+	int32_t result;
 
 	csmemset(
 		&input_globals.suppressed,
@@ -1259,7 +1250,7 @@ boolean input_initialize(
 	keyboard_queue_parameters.dwQueueSize = MAXIMUM_BUFFERED_KEYSTROKES;
 	keyboard_queue_parameters.dwRepeatDelay = 500;
 	keyboard_queue_parameters.dwRepeatInterval = 100;
-	result = (long)XInputDebugInitKeyboardQueue(&keyboard_queue_parameters);
+	result = (int32_t)XInputDebugInitKeyboardQueue(&keyboard_queue_parameters);
 	if (result < ERROR_SUCCESS)
 	{
 		error(

@@ -152,7 +152,7 @@ int network_wire_rules_built_in(unsigned int rules);
 checks; NULL: none, the built-in list alone), and its version (0: none) */
 struct netversion_table;
 void network_wire_table_set(const struct netversion_table *table);
-unsigned long network_wire_table_version(void);
+uint32_t network_wire_table_version(void);
 /* (automated tests only, never in release builds) the network version a
 host's listing or advertisement says, as this machine reads it:
 HALO_TEST_VERSION_HEARD=39:40 reads 39 as 40 (a PC host of a version no

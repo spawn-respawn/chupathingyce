@@ -294,7 +294,7 @@ int game_files_parse(const char *document, size_t size, struct game_files_manife
 {
 	enum { HAS_VERSION = 1, HAS_TITLE = 2, HAS_LANGUAGE = 4, HAS_SERIAL = 8, HAS_FILES = 16 };
 	struct json json;
-	unsigned long total = 0;
+	uint32_t total = 0;
 	int seen = 0, index, other;
 
 	memset(manifest, 0, sizeof(*manifest));

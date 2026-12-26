@@ -40,24 +40,24 @@ enum
 
 static struct
 {
-	long unit[SP_MAXIMUM_UNITS];
-	long weapon[SP_MAXIMUM_UNITS];
+	int32_t unit[SP_MAXIMUM_UNITS];
+	int32_t weapon[SP_MAXIMUM_UNITS];
 	short rounds[SP_MAXIMUM_UNITS];         /* the held weapon's magazine last tick */
 	short run[SP_MAXIMUM_UNITS];            /* rounds in this burst of fire (the SMG's climb) */
-	long last_round_tick[SP_MAXIMUM_UNITS];
-	long throw_tick[SP_MAXIMUM_UNITS];      /* the first tick of its last throw */
+	int32_t last_round_tick[SP_MAXIMUM_UNITS];
+	int32_t throw_tick[SP_MAXIMUM_UNITS];      /* the first tick of its last throw */
 	char throw_state[SP_MAXIMUM_UNITS];
-	long switch_tick[SP_MAXIMUM_UNITS];     /* the tick its weapon in hand changed */
-	long request_tick[SP_MAXIMUM_UNITS];    /* the tick the unit was first asked for another weapon (the press's action) */
+	int32_t switch_tick[SP_MAXIMUM_UNITS];     /* the tick its weapon in hand changed */
+	int32_t request_tick[SP_MAXIMUM_UNITS];    /* the tick the unit was first asked for another weapon (the press's action) */
 	short desired[SP_MAXIMUM_UNITS];
 	short slot[SP_MAXIMUM_UNITS];
-	long next;
+	int32_t next;
 	short log;                              /* -1 not asked */
 } sp = { .log = -1 };
 
-static long sp_find(long unit_index, boolean create)
+static int32_t sp_find(int32_t unit_index, boolean create)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < SP_MAXIMUM_UNITS; i++)
 	{
@@ -81,7 +81,7 @@ static long sp_find(long unit_index, boolean create)
 	return i;
 }
 
-static boolean sp_weapon_named(long weapon_index, char const *name)
+static boolean sp_weapon_named(int32_t weapon_index, char const *name)
 {
 	struct object_datum *weapon = weapon_index != NONE ? object_try_and_get(weapon_index) : NULL;
 	char const *tag = weapon ? tag_get_name(weapon->definition_index) : NULL;
@@ -110,7 +110,7 @@ static real sp_smg_climb(short round)
 	return SP_SMG_CLIMB_FIRST + (SP_SMG_CLIMB_MOST - SP_SMG_CLIMB_FIRST) * (real)(k - 1) / (real)(SP_SMG_CLIMB_ROUNDS - 1);
 }
 
-static void sp_climb(long unit_index, real pitch)
+static void sp_climb(int32_t unit_index, real pitch)
 {
 	short local;
 
@@ -133,7 +133,7 @@ void h3_spec_player_update(void)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long tick = (long)game_time_get();
+	int32_t tick = (int32_t)game_time_get();
 
 	if (!h3_spec_rules())
 		return;
@@ -142,10 +142,10 @@ void h3_spec_player_update(void)
 	/* (a new level or a revert - time going back - forgets every
 	unit's state: a switch request's tick left in a checkpoint's future cut every battle rifle burst to one round) */
 	{
-		extern unsigned long halo_map_generation;
-		static unsigned long generation = ~0UL;
-		static long last_tick = -1;
-		long i;
+		extern uint32_t halo_map_generation;
+		static uint32_t generation = ~0UL;
+		static int32_t last_tick = -1;
+		int32_t i;
 
 		if (generation != halo_map_generation || tick < last_tick)
 		{
@@ -165,7 +165,7 @@ void h3_spec_player_update(void)
 	{
 		struct unit_datum *unit = player->unit_index != NONE ? (struct unit_datum *)object_try_and_get(player->unit_index) : NULL;
 		short slot;
-		long weapon_index, i;
+		int32_t weapon_index, i;
 		struct weapon_datum *weapon;
 		short rounds = -1;
 
@@ -174,7 +174,7 @@ void h3_spec_player_update(void)
 		i = sp_find(player->unit_index, TRUE);
 		{
 			/* a lethal fall kills in the air (h3_spec_rules.c) */
-			void h3_spec_player_fall_in_air(long biped_index);
+			void h3_spec_player_fall_in_air(int32_t biped_index);
 
 			h3_spec_player_fall_in_air(player->unit_index);
 		}
@@ -188,7 +188,7 @@ void h3_spec_player_update(void)
 		{
 			sp.throw_tick[i] = tick;
 			if (sp.log)
-				platform_log("h3 spec: unit %lx throw starts %ld", (unsigned long)player->unit_index, tick);
+				platform_log("h3 spec: unit %x throw starts %d", (uint32_t)player->unit_index, tick);
 		}
 		sp.throw_state[i] = unit->unit.grenade_throw_state;
 		/* the switch asked (the switch delay): the local player's control state's desired
@@ -213,7 +213,7 @@ void h3_spec_player_update(void)
 				{
 					sp.request_tick[i] = tick;
 					if (sp.log)
-						platform_log("h3 spec: unit %lx switch asked %ld", (unsigned long)player->unit_index, tick);
+						platform_log("h3 spec: unit %x switch asked %d", (uint32_t)player->unit_index, tick);
 				}
 				sp.desired[i] = desired;
 			}
@@ -225,7 +225,7 @@ void h3_spec_player_update(void)
 			{
 				sp.switch_tick[i] = tick;
 				if (sp.log)
-					platform_log("h3 spec: unit %lx weapon changed %ld", (unsigned long)player->unit_index, tick);
+					platform_log("h3 spec: unit %x weapon changed %d", (uint32_t)player->unit_index, tick);
 			}
 			sp.weapon[i] = weapon_index;
 			sp.rounds[i] = rounds;
@@ -253,7 +253,7 @@ void h3_spec_player_update(void)
 			{
 				sp_climb(player->unit_index, climb);
 				if (sp.log)
-					platform_log("h3 spec: unit %lx round %d at %ld: aim climbs %.4f", (unsigned long)player->unit_index, (int)sp.run[i],
+					platform_log("h3 spec: unit %x round %d at %d: aim climbs %.4f", (uint32_t)player->unit_index, (int)sp.run[i],
 						tick, climb);
 			}
 			sp.last_round_tick[i] = tick;
@@ -275,7 +275,7 @@ first round at request + ready - 1 = update ready - 1 */
 #define SP_THROW_BUSY 36
 #define SP_SWITCH_PUT_AWAY 1
 
-static short sp_switch_ready(long weapon_index)
+static short sp_switch_ready(int32_t weapon_index)
 {
 	if (sp_weapon_named(weapon_index, "h3_sniper_rifle"))
 		return 29;
@@ -288,17 +288,17 @@ static short sp_switch_ready(long weapon_index)
 
 /* (h3_spec_rules.c: a BR burst ends when a switch was asked -
 the press - since its last round) */
-boolean h3_spec_player_switch_asked_since(long unit_index, long tick)
+boolean h3_spec_player_switch_asked_since(int32_t unit_index, int32_t tick)
 {
-	long i = sp_find(unit_index, FALSE);
+	int32_t i = sp_find(unit_index, FALSE);
 
 	return i != NONE && sp.request_tick[i] != NONE && sp.request_tick[i] >= tick;
 }
 
-boolean h3_spec_player_may_fire(long weapon_index)
+boolean h3_spec_player_may_fire(int32_t weapon_index)
 {
 	struct object_datum *weapon = object_try_and_get(weapon_index);
-	long tick = (long)game_time_get(), i;
+	int32_t tick = (int32_t)game_time_get(), i;
 
 	if (!weapon || weapon->object.parent_object_index == NONE || !h3_spec_rules())
 		return TRUE;

@@ -52,25 +52,25 @@ script's address in the tag data and its size (Chimera's map.hpp) */
 
 /* ---------- globals */
 
-unsigned long map_kind_flags;
+uint32_t map_kind_flags;
 
 /* the modes' hooks, in the order they registered */
 static struct
 {
 	struct map_kind_mode const *modes[MAXIMUM_MAP_KIND_MODES];
-	long count;
+	int32_t count;
 } map_kind_globals;
 
 /* ---------- private code */
 
-static char const *map_kind_describe(unsigned long kinds, char *text, long size);
+static char const *map_kind_describe(uint32_t kinds, char *text, int32_t size);
 
 /* the kinds of the modes on */
-static unsigned long map_kind_modes_on(
+static uint32_t map_kind_modes_on(
 	void)
 {
-	unsigned long kinds = 0;
-	long index;
+	uint32_t kinds = 0;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -83,10 +83,10 @@ static unsigned long map_kind_modes_on(
 }
 
 /* where it came from and the mode it is played in, by its name */
-static unsigned long map_kind_of_name(
+static uint32_t map_kind_of_name(
 	char const *map_name)
 {
-	unsigned long kinds = 0;
+	uint32_t kinds = 0;
 
 	if (map_name && *map_name)
 	{
@@ -112,11 +112,11 @@ static void map_kind_log(
 
 void map_kind_open(
 	void const *cache_header,
-	long version,
+	int32_t version,
 	char const *map_name,
 	boolean halo_pc_verified)
 {
-	unsigned long kinds;
+	uint32_t kinds;
 
 	switch (content_map_family_of_version((uint32_t)version))
 	{
@@ -134,7 +134,7 @@ void map_kind_open(
 	if ((kinds & MAP_KIND_HALO_PC) && halo_pc_verified && cache_header)
 	{
 		byte const *header = (byte const *)cache_header;
-		long index;
+		int32_t index;
 
 		/* (OpenSauce's header: opensauce_map.c, which a build without the
 		tag validator doesn't register for it) */
@@ -169,25 +169,25 @@ void map_kind_mcc_loaded(
 void map_kind_mcc_unloaded(
 	void)
 {
-	map_kind_flags &= ~(unsigned long)MAP_KIND_MCC;
+	map_kind_flags &= ~(uint32_t)MAP_KIND_MCC;
 }
 
 void map_kind_opensauce_unloaded(
 	void)
 {
-	map_kind_flags &= ~(unsigned long)MAP_KIND_OPENSAUCE;
+	map_kind_flags &= ~(uint32_t)MAP_KIND_OPENSAUCE;
 }
 
 /* kinds as words for the log ("custom edition, opensauce, spv3"), in text
 (size bytes) */
 static char const *map_kind_describe(
-	unsigned long kinds,
+	uint32_t kinds,
 	char *text,
-	long size)
+	int32_t size)
 {
 	static struct
 	{
-		unsigned long kind;
+		uint32_t kind;
 		char const *name;
 	} const names[] =
 	{
@@ -203,7 +203,7 @@ static char const *map_kind_describe(
 		{ MAP_KIND_STUBBS, "stubbs" },
 		{ MAP_KIND_SHADOWRUN, "shadowrun" },
 	};
-	long length = 0;
+	int32_t length = 0;
 	size_t index;
 
 	if (!text || size <= 0)
@@ -228,7 +228,7 @@ static char const *map_kind_describe(
 void map_kind_mode_register(
 	struct map_kind_mode const *mode)
 {
-	long index;
+	int32_t index;
 
 	if (!mode)
 		return;
@@ -246,15 +246,15 @@ void map_kind_mode_register(
 }
 
 struct map_kind_mode const *map_kind_mode_get(
-	long index)
+	int32_t index)
 {
 	return index >= 0 && index < map_kind_globals.count ? map_kind_globals.modes[index] : NULL;
 }
 
 boolean map_kind_mode_on(
-	unsigned long kinds)
+	uint32_t kinds)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -268,9 +268,9 @@ boolean map_kind_mode_on(
 
 boolean map_kind_owns_data(
 	void const *address,
-	long size)
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -282,11 +282,11 @@ boolean map_kind_owns_data(
 	return FALSE;
 }
 
-unsigned long map_kind_tag_cache_size(
-	unsigned long custom_edition_size)
+uint32_t map_kind_tag_cache_size(
+	uint32_t custom_edition_size)
 {
-	unsigned long size = custom_edition_size;
-	long index;
+	uint32_t size = custom_edition_size;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -301,7 +301,7 @@ unsigned long map_kind_tag_cache_size(
 void map_kind_check_started(
 	char const *map_name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -315,10 +315,10 @@ void map_kind_check_started(
 boolean map_kind_header_accepted(
 	char const *map_name,
 	void const *header,
-	unsigned long size,
+	uint32_t size,
 	unsigned short flags)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -335,7 +335,7 @@ short map_kind_online_rule(
 	unsigned short flags,
 	boolean multiplayer)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -351,7 +351,7 @@ short map_kind_online_rule(
 void map_kind_check_done(
 	boolean passed)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -366,7 +366,7 @@ void map_kind_checked(
 	char const *map_name,
 	char const *refusal)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -377,11 +377,11 @@ void map_kind_checked(
 	}
 }
 
-unsigned long map_kind_survey_limit(
+uint32_t map_kind_survey_limit(
 	void)
 {
-	unsigned long limit = 0;
-	long index;
+	uint32_t limit = 0;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -396,7 +396,7 @@ unsigned long map_kind_survey_limit(
 boolean map_kind_survey_wanted(
 	void const *cache_header)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -412,10 +412,10 @@ void map_kind_survey(
 	char const *map_name,
 	void const *cache_header,
 	void const *tags,
-	unsigned long tag_data_size,
-	unsigned long file_size)
+	uint32_t tag_data_size,
+	uint32_t file_size)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -429,7 +429,7 @@ void map_kind_survey(
 char const *map_kind_stock_resource_set(
 	void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{
@@ -446,7 +446,7 @@ void map_kind_resource_miss(
 	char const *kind,
 	char const *tag_name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < map_kind_globals.count; index++)
 	{

@@ -31,7 +31,7 @@ void match_init()
 {
 }
 
-unsigned long cpudetect32();
+uint32_t cpudetect32();
 
 uInt longest_match_c(
     deflate_state *s,

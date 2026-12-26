@@ -83,17 +83,17 @@ char const *h2_emblem_foreground_name(short index);
 char const *h2_emblem_background_name(short index);
 char const *h2_emblem_color_name(short index);
 /* 0xRRGGBB: a colour's, a team's (the multiplayer globals') */
-unsigned long h2_emblem_color_rgb(short index);
-unsigned long h2_emblem_team_rgb(short team);
+uint32_t h2_emblem_color_rgb(short index);
+uint32_t h2_emblem_team_rgb(short team);
 /* the colour of the eighteen nearest 0xRRGGBB: one armour colour for every
 game, Halo CE's list's, worn in Halo 2 as the nearest of Halo 2's */
-short h2_emblem_nearest_color(unsigned long rgb);
-short h2_emblem_profile_classic_color(long profile_index);
+short h2_emblem_nearest_color(uint32_t rgb);
+short h2_emblem_profile_classic_color(int32_t profile_index);
 
 /* a profile's emblem (Halo 2's new profile's, h2_emblem_default, if it has
 none), saved */
-void h2_emblem_profile_get(long profile_index, struct h2_emblem *emblem);
-boolean h2_emblem_profile_save(long profile_index, struct h2_emblem const *emblem);
+void h2_emblem_profile_get(int32_t profile_index, struct h2_emblem *emblem);
+boolean h2_emblem_profile_save(int32_t profile_index, struct h2_emblem const *emblem);
 /* "Use model for all games", the check mark of Customization's ARMORY and the
 settings panel. On, the default: one MODEL list, what is chosen is the
 profile's model in every game. Off: Halo CE and Halo 2 each keep a model of
@@ -101,17 +101,17 @@ their own. A game only ever reads its own: Halo 2 the appearance's model,
 Halo CE player_models.c's choice; this says how the choosers fill them. It is
 the profile's alone (a bit beside the emblem's flags in the profile's
 extension), not a part of struct h2_emblem, so no message can carry it */
-boolean h2_emblem_models_separate(long profile_index);
-boolean h2_emblem_profile_save_separate(long profile_index, struct h2_emblem const *emblem, boolean separate);
+boolean h2_emblem_models_separate(int32_t profile_index);
+boolean h2_emblem_profile_save_separate(int32_t profile_index, struct h2_emblem const *emblem, boolean separate);
 /* (player_models.c) the profile chose a Custom Edition model in the settings
 panel: Halo 2 has none, so with the check mark on it wears the Spartan */
-void h2_emblem_ce_model_chosen(long profile_index);
+void h2_emblem_ce_model_chosen(int32_t profile_index);
 /* a profile's emblem as this machine shows it (the Halo 3 menus' nameplate) */
-void h2_emblem_profile_shown(long profile_index, struct h2_emblem *emblem);
+void h2_emblem_profile_shown(int32_t profile_index, struct h2_emblem *emblem);
 /* the emblem of a local player (its profile's), and of any player of the
 game; FALSE: this game has none for it (the default given) */
 void h2_emblem_local(short local_player_index, struct h2_emblem *emblem);
-boolean h2_emblem_player(long player_index, struct h2_emblem *emblem);
+boolean h2_emblem_player(int32_t player_index, struct h2_emblem *emblem);
 /* the machine's and controller's, as a lobby's rows have them; FALSE: none */
 boolean h2_emblem_network_player(struct network_player const *player, struct h2_emblem *emblem);
 
@@ -121,9 +121,9 @@ NULL while it is not made (at most a few are made a frame) or there is no
 file. Good for this frame */
 struct bitmap_data *h2_emblem_bitmap(struct h2_emblem const *emblem, short kind);
 /* (the renderer) the armour's emblem of the object drawn; NULL none */
-struct bitmap_data *h2_emblem_object_bitmap(long object_index);
+struct bitmap_data *h2_emblem_object_bitmap(int32_t object_index);
 /* (the renderer) a chicago shader's first map is the emblem stand-in */
-boolean h2_emblem_stand_in(long bitmap_tag);
+boolean h2_emblem_stand_in(int32_t bitmap_tag);
 
 /* (menu_functions.c) a menu widget drawn as the emblem, whole, in place of
 its bitmap, until set again (NULL: its bitmap) - the rows of a lobby and a

@@ -1,0 +1,1029 @@
+namespace chupa.halo_banks
+
+// Advanced GLB material/surface emission shared by static and live writers.
+
+const G_PBR_GLASS: [u8; 65] = [44, 34, 112, 98, 114, 77, 101, 116, 97, 108, 108, 105, 99, 82, 111, 117, 103, 104, 110, 101, 115, 115, 34, 58, 123, 34, 109, 101, 116, 97, 108, 108, 105, 99, 70, 97, 99, 116, 111, 114, 34, 58, 48, 44, 34, 114, 111, 117, 103, 104, 110, 101, 115, 115, 70, 97, 99, 116, 111, 114, 34, 58, 48, 46, 49]
+const G_GLASS_FACTOR: [u8; 31] = [44, 34, 98, 97, 115, 101, 67, 111, 108, 111, 114, 70, 97, 99, 116, 111, 114, 34, 58, 91, 49, 44, 49, 44, 49, 44, 48, 46, 51, 53, 93]
+const G_BASE_OPEN: [u8; 29] = [44, 34, 98, 97, 115, 101, 67, 111, 108, 111, 114, 84, 101, 120, 116, 117, 114, 101, 34, 58, 123, 34, 105, 110, 100, 101, 120, 34, 58]
+const G_NORMAL_OPEN: [u8; 26] = [44, 34, 110, 111, 114, 109, 97, 108, 84, 101, 120, 116, 117, 114, 101, 34, 58, 123, 34, 105, 110, 100, 101, 120, 34, 58]
+const G_EMISSIVE_OPEN: [u8; 28] = [44, 34, 101, 109, 105, 115, 115, 105, 118, 101, 84, 101, 120, 116, 117, 114, 101, 34, 58, 123, 34, 105, 110, 100, 101, 120, 34, 58]
+const G_EMISSIVE_FACTOR: [u8; 25] = [44, 34, 101, 109, 105, 115, 115, 105, 118, 101, 70, 97, 99, 116, 111, 114, 34, 58, 91, 49, 44, 49, 44, 49, 93]
+const G_OCCLUSION_OPEN: [u8; 29] = [44, 34, 111, 99, 99, 108, 117, 115, 105, 111, 110, 84, 101, 120, 116, 117, 114, 101, 34, 58, 123, 34, 105, 110, 100, 101, 120, 34, 58]
+const G_OCCLUSION_END: [u8; 14] = [44, 34, 116, 101, 120, 67, 111, 111, 114, 100, 34, 58, 49, 125]
+const G_EXT_OPEN: [u8; 15] = [44, 34, 101, 120, 116, 101, 110, 115, 105, 111, 110, 115, 34, 58, 123]
+const G_SURFACE_OPEN: [u8; 17] = [34, 67, 72, 85, 80, 65, 95, 115, 117, 114, 102, 97, 99, 101, 34, 58, 123]
+const G_PROGRAM_OPEN: [u8; 11] = [34, 112, 114, 111, 103, 114, 97, 109, 34, 58, 91]
+const G_BUMP_OPEN: [u8; 8] = [34, 98, 117, 109, 112, 34, 58, 91]
+const G_MOTION_OPEN: [u8; 10] = [34, 109, 111, 116, 105, 111, 110, 34, 58, 91]
+const G_REFLECTION_OPEN: [u8; 14] = [34, 114, 101, 102, 108, 101, 99, 116, 105, 111, 110, 34, 58, 91]
+const G_CURVE_OPEN: [u8; 19] = [34, 114, 101, 102, 108, 101, 99, 116, 105, 111, 110, 67, 117, 114, 118, 101, 34, 58, 91]
+const G_HIGHLIGHT_OPEN: [u8; 18] = [34, 98, 97, 107, 101, 100, 72, 105, 103, 104, 108, 105, 103, 104, 116, 34, 58, 91]
+const G_GLOW_OPEN: [u8; 12] = [34, 103, 108, 111, 119, 77, 97, 115, 107, 34, 58, 91]
+const G_FOG_OPEN: [u8; 7] = [34, 102, 111, 103, 34, 58, 91]
+const G_SKY_OPEN: [u8; 7] = [34, 115, 107, 121, 34, 58, 91]
+const G_LIGHTMAP_EXT: [u8; 19] = [34, 67, 72, 85, 80, 65, 95, 108, 105, 103, 104, 116, 109, 97, 112, 34, 58, 123, 125]
+const G_ADDITIVE_EXT: [u8; 19] = [34, 67, 72, 85, 80, 65, 95, 97, 100, 100, 105, 116, 105, 118, 101, 34, 58, 123, 125]
+const G_MULTIPLY_EXT: [u8; 19] = [34, 67, 72, 85, 80, 65, 95, 109, 117, 108, 116, 105, 112, 108, 121, 34, 58, 123, 125]
+const G_MAXIMUM_EXT: [u8; 18] = [34, 67, 72, 85, 80, 65, 95, 109, 97, 120, 105, 109, 117, 109, 34, 58, 123, 125]
+const G_ALPHA_ADD_EXT: [u8; 20] = [34, 67, 72, 85, 80, 65, 95, 97, 108, 112, 104, 97, 95, 97, 100, 100, 34, 58, 123, 125]
+
+
+struct GlbScan {
+    images: u32,
+    programs: u32,
+}
+
+fn glb_derived_key(slot: u32, kind: u32) -> u32 {
+    0x80000000 | (slot << 2) | kind
+}
+
+fn glb_add_derived_image(tags: [u8], pixels: [u8], slot: u32, kind: u32,
+    source_tag: u32, mut keys_tag: [u32], mut keys_image: [u32], mut lengths: [u64],
+    count: u32) -> u32 fails { CatalogError } {
+    let key = glb_derived_key(slot, kind)
+    if glb_find_image(key, 0, keys_tag, keys_image, count) != 0xffffffff { return count }
+    if count >= 256 { fail CatalogError.Malformed { at: count.to_u64() } }
+    let rec = glb_bitmap_info(tags, pixels, source_tag)?
+    if rec.width == 0 || rec.height == 0 { fail CatalogError.Malformed { at: 0 } }
+    let plan = try { chupa.render.rgba8_ktx2_plan(rec.width.to_u32(), rec.height.to_u32(), 1, 1)? }
+        catch {
+            chupa.render.Ktx2Error.InvalidDimensions { .. } |
+            chupa.render.Ktx2Error.InvalidLayout { .. } => fail CatalogError.Malformed { at: 0 },
+        }
+    keys_tag[count] = key
+    keys_image[count] = 0
+    lengths[count] = plan.total_bytes
+    count + 1
+}
+
+fn glb_add_program_images(tags: [u8], pixels: [u8], shader: GlbShader,
+    mut keys_tag: [u32], mut keys_image: [u32], mut lengths: [u64], count_in: u32)
+    -> u32 fails { CatalogError } {
+    let count = count_in
+    if shader.program_kind != 2 { return count }
+    let maps_count = word(tags, shader.root + 84)?
+    if maps_count > 4 { fail CatalogError.Malformed { at: shader.root + 84 } }
+    if maps_count == 0 { return count }
+    let stride: u64 = if shader.kind == 3 { 220 } else { 100 }
+    let tags_base = word(tags, 0)? - 36
+    let maps = bsp_resolve(tags, 0, tags.len(), tags_base,
+        word(tags, shader.root + 88)?, maps_count.to_u64() * stride)?
+    let tag_count = word(tags, 12)?
+    let mi: u32 = 0
+    let mut_count = count
+    while mi < maps_count {
+        let map = maps + mi.to_u64() * stride
+        let bref = glb_bitmap_ref(tags, map + if shader.kind == 3 { 108 } else { 28 }, tag_count)?
+        if bref != 0xffffffff {
+            mut_count = glb_add_image(tags, pixels, bref, 0,
+                mut keys_tag, mut keys_image, mut lengths, mut_count)?
+        }
+        mi += 1
+    }
+    mut_count
+}
+
+fn glb_add_shader_images(tags: [u8], pixels: [u8], shader: GlbShader,
+    mut keys_tag: [u32], mut keys_image: [u32], mut lengths: [u64], count_in: u32)
+    -> u32 fails { CatalogError } {
+    let count = count_in
+    let mut_count = count
+    let raw_base_added = false
+    let mut_raw_base = raw_base_added
+    if shader.has_base {
+        if shader.program_kind == 1 {
+            mut_count = glb_add_image(tags, pixels, shader.base_tag, 0,
+                mut keys_tag, mut keys_image, mut lengths, mut_count)?
+            mut_raw_base = true
+            if shader.primary_tag != 0xffffffff {
+                mut_count = glb_add_image(tags, pixels, shader.primary_tag, 0,
+                    mut keys_tag, mut keys_image, mut lengths, mut_count)?
+            }
+            if shader.secondary_tag != 0xffffffff {
+                mut_count = glb_add_image(tags, pixels, shader.secondary_tag, 0,
+                    mut keys_tag, mut keys_image, mut lengths, mut_count)?
+            }
+            if shader.micro_tag != 0xffffffff {
+                mut_count = glb_add_image(tags, pixels, shader.micro_tag, 0,
+                    mut keys_tag, mut keys_image, mut lengths, mut_count)?
+            }
+        }
+        if shader.has_baked_base {
+            mut_count = glb_add_derived_image(tags, pixels, shader.slot, 1,
+                shader.base_tag, mut keys_tag, mut keys_image, mut lengths, mut_count)?
+        } else if !mut_raw_base {
+            mut_count = glb_add_image(tags, pixels, shader.base_tag, 0,
+                mut keys_tag, mut keys_image, mut lengths, mut_count)?
+        }
+    }
+    if shader.has_glow {
+        if shader.has_glow_mask {
+            mut_count = glb_add_image(tags, pixels, shader.glow_tag, 0,
+                mut keys_tag, mut keys_image, mut lengths, mut_count)?
+        }
+        mut_count = glb_add_derived_image(tags, pixels, shader.slot, 2,
+            shader.glow_tag, mut keys_tag, mut keys_image, mut lengths, mut_count)?
+    }
+    if shader.has_bump {
+        mut_count = glb_add_image(tags, pixels, shader.bump_tag, 0,
+            mut keys_tag, mut keys_image, mut lengths, mut_count)?
+    }
+    if shader.has_reflection {
+        mut_count = glb_add_image(tags, pixels, shader.reflection_tag, 0,
+            mut keys_tag, mut keys_image, mut lengths, mut_count)?
+    }
+    mut_count = glb_add_program_images(tags, pixels, shader,
+        mut keys_tag, mut keys_image, mut lengths, mut_count)?
+    mut_count
+}
+
+fn glb_scan_prims(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
+    mut keys_tag: [u32], mut keys_image: [u32], mut lengths: [u64]) -> GlbScan fails { CatalogError } {
+    if tags.len() < 36 || !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count > 65535 || tag_count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    let base = first - 36
+    let count: u32 = 0
+    let programs: u32 = 0
+    let mut_count = count
+    let mut_programs = programs
+    let p: u32 = 0
+    while p < info.prims {
+        let m = info.prim_base + p.to_u64() * 32
+        let is_bsp = p.to_u64() < info.bsp_prims.to_u64()
+        let shader = glb_shader(tags, pixels, word(geometry, m)?, base, is_bsp)?
+        mut_count = glb_add_shader_images(tags, pixels, shader,
+            mut keys_tag, mut keys_image, mut lengths, mut_count)?
+        let lt = word(geometry, m + 4)?
+        let li = word(geometry, m + 8)?
+        if lt != 0xffffffff || li != 0xffffffff {
+            if lt == 0xffffffff || li == 0xffffffff {
+                fail CatalogError.Malformed { at: m + 4 }
+            }
+            mut_count = glb_add_image(tags, pixels, lt, li,
+                mut keys_tag, mut keys_image, mut lengths, mut_count)?
+        }
+        if shader.program_kind != 0 { mut_programs += 1 }
+        p += 1
+    }
+    if mut_programs > 1024 { fail CatalogError.Malformed { at: mut_programs.to_u64() } }
+    GlbScan { images: mut_count, programs: mut_programs }
+}
+
+fn glb_required_image(tag: u32, image: u32, keys_tag: [u32], keys_image: [u32],
+    count: u32) -> u32 fails { CatalogError } {
+    let index = glb_find_image(tag, image, keys_tag, keys_image, count)
+    if index == 0xffffffff { fail CatalogError.Malformed { at: tag.to_u64() } }
+    index
+}
+
+fn glb_material_fog(environment: [u8], env: GlbEnv) -> (bool, [f32; 6]) fails { CatalogError } {
+    let empty: [f32; 6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    if !env.valid || env.zones == 0 { return (false, empty) }
+    let i: u32 = 0
+    while i < env.zones {
+        let at = env.zones_at + i.to_u64() * 32
+        let density = std.f32.from_bits(word(environment, at + 20)?)
+        if density.is_finite() && density > 0.0 {
+            let values: [f32; 6] = [
+                std.f32.from_bits(word(environment, at)?),
+                std.f32.from_bits(word(environment, at + 4)?),
+                std.f32.from_bits(word(environment, at + 8)?),
+                std.f32.from_bits(word(environment, at + 12)?),
+                std.f32.from_bits(word(environment, at + 16)?),
+                density,
+            ]
+            let j: u64 = 0
+            while j < 6 {
+                if !values[j].is_finite() { fail CatalogError.Malformed { at: at + j * 4 } }
+                j += 1
+            }
+            return (true, values)
+        }
+        i += 1
+    }
+    (false, empty)
+}
+
+fn glb_json_f32(mut out: [u8], pos: u64, write: bool, value: f32) -> u64 fails { CatalogError } {
+    obj_float32(mut out, pos, write, std.f32.to_bits(value))?
+}
+
+fn glb_json_arr2(mut out: [u8], pos: u64, write: bool, a: f32, b: f32) -> u64 fails { CatalogError } {
+    let p = glb_json_f32(mut out, pos, write, a)?
+    let q = glb_ch(mut out, p, 44, write)
+    let r = glb_json_f32(mut out, q, write, b)?
+    glb_ch(mut out, r, 93, write)
+}
+
+fn glb_json_arr3(mut out: [u8], pos: u64, write: bool, a: f32, b: f32, c: f32)
+    -> u64 fails { CatalogError } {
+    let p = glb_json_f32(mut out, pos, write, a)?
+    let q = glb_ch(mut out, p, 44, write)
+    let r = glb_json_f32(mut out, q, write, b)?
+    let s = glb_ch(mut out, r, 44, write)
+    let t = glb_json_f32(mut out, s, write, c)?
+    glb_ch(mut out, t, 93, write)
+}
+
+fn glb_json_arr6(mut out: [u8], pos: u64, write: bool, values: [f32; 6])
+    -> u64 fails { CatalogError } {
+    let p = glb_json_f32(mut out, pos, write, values[0])?
+    let q = glb_ch(mut out, p, 44, write)
+    let r = glb_json_f32(mut out, q, write, values[1])?
+    let s = glb_ch(mut out, r, 44, write)
+    let t = glb_json_f32(mut out, s, write, values[2])?
+    let u = glb_ch(mut out, t, 44, write)
+    let v = glb_json_f32(mut out, u, write, values[3])?
+    let w = glb_ch(mut out, v, 44, write)
+    let x = glb_json_f32(mut out, w, write, values[4])?
+    let y = glb_ch(mut out, x, 44, write)
+    let z = glb_json_f32(mut out, y, write, values[5])?
+    glb_ch(mut out, z, 93, write)
+}
+
+
+fn glb_json_arr6_more(mut out: [u8], pos: u64, write: bool, values: [f32; 6])
+    -> u64 fails { CatalogError } {
+    let p = glb_json_f32(mut out, pos, write, values[0])?
+    let q = glb_ch(mut out, p, 44, write)
+    let r = glb_json_f32(mut out, q, write, values[1])?
+    let s = glb_ch(mut out, r, 44, write)
+    let t = glb_json_f32(mut out, s, write, values[2])?
+    let u = glb_ch(mut out, t, 44, write)
+    let v = glb_json_f32(mut out, u, write, values[3])?
+    let w = glb_ch(mut out, v, 44, write)
+    let x = glb_json_f32(mut out, w, write, values[4])?
+    let y = glb_ch(mut out, x, 44, write)
+    glb_json_f32(mut out, y, write, values[5])?
+}
+
+fn glb_material_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
+    info: GlbGeometry, shader: GlbShader, p: u32, program_index: u32,
+    keys_tag: [u32], keys_image: [u32], image_count: u32,
+    mut out: [u8], pos_in: u64, write: bool) -> u64 fails { CatalogError } {
+    let m = info.prim_base + p.to_u64() * 32
+    let light_tag = word(geometry, m + 4)?
+    let light_image = word(geometry, m + 8)?
+    let has_light = light_tag != 0xffffffff && light_image != 0xffffffff
+    let sky_id = word(geometry, m + 28)?
+    let is_bsp = p.to_u64() < info.bsp_prims.to_u64()
+    let env = glb_env_info(environment)?
+    let fog_info = glb_material_fog(environment, env)?
+    let fog_on = is_bsp && fog_info.0
+    let fog_values = fog_info.1
+    let pos = pos_in
+    pos = glb_lit(mut out, pos, T_MAT_PREFIX, write)
+    if shader.alpha_mode == 1 {
+        pos = glb_lit(mut out, pos, T_MAT_MASK, write)
+    } else if shader.alpha_mode == 2 {
+        pos = glb_lit(mut out, pos, T_MAT_BLEND, write)
+    }
+    if shader.pbr_glass {
+        pos = glb_lit(mut out, pos, G_PBR_GLASS, write)
+        pos = glb_lit(mut out, pos, G_GLASS_FACTOR, write)
+    } else {
+        pos = glb_lit(mut out, pos, T_MAT_PBR, write)
+    }
+    let mut_base_image: u32 = 0
+    if shader.has_base {
+        if shader.has_baked_base {
+            mut_base_image = glb_required_image(glb_derived_key(shader.slot, 1), 0,
+                keys_tag, keys_image, image_count)?
+        } else {
+            mut_base_image = glb_required_image(shader.base_tag, 0,
+                keys_tag, keys_image, image_count)?
+        }
+        pos = glb_lit(mut out, pos, G_BASE_OPEN, write)
+        pos = glb_dec(mut out, pos, write, mut_base_image.to_u64())
+        pos = glb_lit(mut out, pos, T_MAT_BASE_CLOSE, write)
+    } else {
+        pos = glb_lit(mut out, pos, T_MAT_CLOSE, write)
+    }
+    if shader.has_bump {
+        let normal = glb_required_image(shader.bump_tag, 0, keys_tag, keys_image, image_count)?
+        pos = glb_lit(mut out, pos, G_NORMAL_OPEN, write)
+        pos = glb_dec(mut out, pos, write, normal.to_u64())
+        pos = glb_ch(mut out, pos, 125, write)
+    }
+    let emissive_on = shader.has_glow || (shader.emissive_base && shader.has_base)
+    if emissive_on {
+        let emissive = if shader.has_glow {
+            glb_required_image(glb_derived_key(shader.slot, 2), 0,
+                keys_tag, keys_image, image_count)?
+        } else { mut_base_image }
+        pos = glb_lit(mut out, pos, G_EMISSIVE_OPEN, write)
+        pos = glb_dec(mut out, pos, write, emissive.to_u64())
+        pos = glb_ch(mut out, pos, 125, write)
+        pos = glb_lit(mut out, pos, G_EMISSIVE_FACTOR, write)
+    }
+    if has_light {
+        let lm = glb_required_image(light_tag, light_image, keys_tag, keys_image, image_count)?
+        pos = glb_lit(mut out, pos, G_OCCLUSION_OPEN, write)
+        pos = glb_dec(mut out, pos, write, lm.to_u64())
+        pos = glb_lit(mut out, pos, G_OCCLUSION_END, write)
+    }
+    let surface_on = program_index != 0 || shader.has_bump || shader.motion_active ||
+        shader.has_reflection || shader.has_curve || shader.has_highlight ||
+        shader.has_glow_mask || fog_on || sky_id != 0
+    let extensions_on = shader.blend_ext != 0 || has_light || surface_on
+    if extensions_on {
+        pos = glb_lit(mut out, pos, G_EXT_OPEN, write)
+        let first_ext = true
+        let mut_first = first_ext
+        if shader.blend_ext != 0 {
+            if !mut_first { pos = glb_ch(mut out, pos, 44, write) }
+            if shader.blend_ext == 1 {
+                pos = glb_lit(mut out, pos, G_ADDITIVE_EXT, write)
+            } else if shader.blend_ext == 2 {
+                pos = glb_lit(mut out, pos, G_MULTIPLY_EXT, write)
+            } else if shader.blend_ext == 3 {
+                pos = glb_lit(mut out, pos, G_MAXIMUM_EXT, write)
+            } else {
+                pos = glb_lit(mut out, pos, G_ALPHA_ADD_EXT, write)
+            }
+            mut_first = false
+        }
+        if has_light {
+            if !mut_first { pos = glb_ch(mut out, pos, 44, write) }
+            pos = glb_lit(mut out, pos, G_LIGHTMAP_EXT, write)
+            mut_first = false
+        }
+        if surface_on {
+            if !mut_first { pos = glb_ch(mut out, pos, 44, write) }
+            pos = glb_lit(mut out, pos, G_SURFACE_OPEN, write)
+            let first_field = true
+            let mut_field = first_field
+            if program_index != 0 {
+                pos = glb_lit(mut out, pos, G_PROGRAM_OPEN, write)
+                pos = glb_dec(mut out, pos, write, program_index.to_u64())
+                pos = glb_ch(mut out, pos, 93, write)
+                mut_field = false
+            }
+            if shader.motion_active {
+                if !mut_field { pos = glb_ch(mut out, pos, 44, write) }
+                pos = glb_lit(mut out, pos, G_MOTION_OPEN, write)
+                pos = glb_json_arr3(mut out, pos, write, shader.motion_u,
+                    shader.motion_v, shader.motion_r)?
+                mut_field = false
+            }
+            if shader.has_bump {
+                if !mut_field { pos = glb_ch(mut out, pos, 44, write) }
+                pos = glb_lit(mut out, pos, G_BUMP_OPEN, write)
+                pos = glb_json_arr2(mut out, pos, write, shader.bump_scale_x,
+                    shader.bump_scale_y)?
+                mut_field = false
+            }
+            if shader.has_reflection {
+                if !mut_field { pos = glb_ch(mut out, pos, 44, write) }
+                pos = glb_lit(mut out, pos, G_REFLECTION_OPEN, write)
+                let cube = glb_required_image(shader.reflection_tag, 0,
+                    keys_tag, keys_image, image_count)?
+                pos = glb_dec(mut out, pos, write, cube.to_u64())
+                pos = glb_ch(mut out, pos, 44, write)
+                pos = glb_json_arr6_more(mut out, pos, write, shader.reflection_colors)?
+                pos = glb_ch(mut out, pos, 44, write)
+                pos = glb_dec(mut out, pos, write, shader.reflection_mask.to_u64())
+                pos = glb_ch(mut out, pos, 93, write)
+                mut_field = false
+            }
+            if shader.has_curve {
+                if !mut_field { pos = glb_ch(mut out, pos, 44, write) }
+                pos = glb_lit(mut out, pos, G_CURVE_OPEN, write)
+                pos = glb_json_arr3(mut out, pos, write, shader.reflection_curve[0],
+                    shader.reflection_curve[1], shader.reflection_curve[2])?
+                mut_field = false
+            }
+            if shader.has_highlight {
+                if !mut_field { pos = glb_ch(mut out, pos, 44, write) }
+                pos = glb_lit(mut out, pos, G_HIGHLIGHT_OPEN, write)
+                pos = glb_json_arr3(mut out, pos, write, shader.baked_highlight[0],
+                    shader.baked_highlight[1], shader.baked_highlight[2])?
+                mut_field = false
+            }
+            if shader.has_glow_mask {
+                if !mut_field { pos = glb_ch(mut out, pos, 44, write) }
+                pos = glb_lit(mut out, pos, G_GLOW_OPEN, write)
+                let mask = glb_required_image(shader.glow_tag, 0,
+                    keys_tag, keys_image, image_count)?
+                pos = glb_dec(mut out, pos, write, mask.to_u64())
+                pos = glb_ch(mut out, pos, 44, write)
+                pos = glb_json_f32(mut out, pos, write, shader.glow_mask_scale)?
+                pos = glb_ch(mut out, pos, 44, write)
+                pos = glb_json_f32(mut out, pos, write, shader.glow_mask_period)?
+                pos = glb_ch(mut out, pos, 44, write)
+                pos = glb_json_f32(mut out, pos, write, shader.glow_mask_phase)?
+                let gi: u64 = 0
+                while gi < 9 {
+                    pos = glb_ch(mut out, pos, 44, write)
+                    pos = glb_json_f32(mut out, pos, write, shader.glow_colors[gi])?
+                    gi += 1
+                }
+                let oi: u64 = 0
+                while oi < 3 {
+                    pos = glb_ch(mut out, pos, 44, write)
+                    pos = glb_json_f32(mut out, pos, write, shader.glow_off[oi])?
+                    oi += 1
+                }
+                pos = glb_ch(mut out, pos, 93, write)
+                mut_field = false
+            }
+            if fog_on {
+                if !mut_field { pos = glb_ch(mut out, pos, 44, write) }
+                pos = glb_lit(mut out, pos, G_FOG_OPEN, write)
+                pos = glb_json_arr6(mut out, pos, write, fog_values)?
+                mut_field = false
+            }
+            if sky_id != 0 {
+                if !mut_field { pos = glb_ch(mut out, pos, 44, write) }
+                pos = glb_lit(mut out, pos, G_SKY_OPEN, write)
+                pos = glb_dec(mut out, pos, write, sky_id.to_u64())
+                pos = glb_ch(mut out, pos, 93, write)
+                mut_field = false
+            }
+            pos = glb_ch(mut out, pos, 125, write)
+            mut_first = false
+        }
+        pos = glb_ch(mut out, pos, 125, write)
+    }
+    glb_ch(mut out, pos, 125, write)
+}
+
+fn glb_zero_program(mut out: [u8], row: u64) -> bool {
+    if !chupa.assets.span_valid(out.len(), row, 1808) { return false }
+    let i: u64 = 0
+    while i < 1808 {
+        out[row + i] = 0
+        i += 1
+    }
+    true
+}
+
+fn glb_prog_set(mut out: [u8], row: u64, index: u64, value: f32) -> bool {
+    glb_u32(mut out, row + index * 4, true, std.f32.to_bits(value))
+}
+
+fn glb_prog_raw(mut out: [u8], row: u64, index: u64, value: u32) -> bool {
+    glb_u32(mut out, row + index * 4, true, value)
+}
+
+fn glb_prog_u16(mut out: [u8], row: u64, index: u64, value: u16) -> bool {
+    glb_prog_set(mut out, row, index, value.to_u32().to_f64().to_f32())
+}
+
+fn glb_prog_radians(mut out: [u8], row: u64, index: u64, value: f32) -> bool {
+    let radians = (value.to_f64() * 0.017453292519943295).to_f32()
+    glb_prog_set(mut out, row, index, radians)
+}
+
+fn glb_detail_function(raw: u16) -> f32 fails { CatalogError } {
+    if raw == 0 { 1.0 } else if raw == 1 { 0.0 } else if raw == 2 { 2.0 } else {
+        fail CatalogError.Malformed { at: raw.to_u64() }
+    }
+}
+
+fn glb_detail_record(tags: [u8], pixels: [u8], row: u64, record: u64,
+    tag: u32, scale: f32, rescale: bool, base_rec: BitmapRecord,
+    detail_function: f32, keys_tag: [u32], keys_image: [u32], image_count: u32,
+    mut out: [u8]) -> bool fails { CatalogError } {
+    if tag == 0xffffffff { return true }
+    let image = glb_required_image(tag, 0, keys_tag, keys_image, image_count)?
+    let mut_u = scale
+    let mut_v = scale
+    if rescale {
+        let rec = glb_bitmap_info(tags, pixels, tag)?
+        if rec.width == 0 || rec.height == 0 { fail CatalogError.Malformed { at: row } }
+        mut_u = (scale.to_f64() * base_rec.width.to_f64() / rec.width.to_f64()).to_f32()
+        mut_v = (scale.to_f64() * base_rec.height.to_f64() / rec.height.to_f64()).to_f32()
+    }
+    let slot = (image + 1).to_f64().to_f32()
+    let base = 4 + record * 24
+    glb_prog_set(mut out, row, base, slot) &&
+        glb_prog_set(mut out, row, base + 1, mut_u) &&
+        glb_prog_set(mut out, row, base + 2, mut_v) &&
+        glb_prog_set(mut out, row, base + 3, detail_function)
+}
+
+fn glb_write_detail_program(tags: [u8], pixels: [u8], shader: GlbShader,
+    keys_tag: [u32], keys_image: [u32], image_count: u32,
+    mut out: [u8], row: u64) -> bool fails { CatalogError } {
+    if !glb_prog_set(mut out, row, 0, 4.0) ||
+        !glb_prog_set(mut out, row, 1, 0.0) ||
+        !glb_prog_set(mut out, row, 2, 2.0) ||
+        !glb_prog_set(mut out, row, 3, if shader.detail_normal { 1.0 } else { 0.0 }) {
+        return false
+    }
+    let base_rec = glb_bitmap_info(tags, pixels, shader.base_tag)?
+    let function = glb_detail_function(shader.detail_function)?
+    let base_image = glb_required_image(shader.base_tag, 0, keys_tag, keys_image, image_count)?
+    if !glb_prog_set(mut out, row, 4, (base_image + 1).to_f64().to_f32()) ||
+        !glb_prog_set(mut out, row, 5, 1.0) ||
+        !glb_prog_set(mut out, row, 6, 1.0) ||
+        !glb_prog_set(mut out, row, 7, function) {
+        return false
+    }
+    if !glb_detail_record(tags, pixels, row, 1, shader.primary_tag,
+        shader.primary_scale, shader.detail_rescale, base_rec, function,
+        keys_tag, keys_image, image_count, mut out)? { return false }
+    if !glb_detail_record(tags, pixels, row, 2, shader.secondary_tag,
+        shader.secondary_scale, shader.detail_rescale, base_rec, function,
+        keys_tag, keys_image, image_count, mut out)? { return false }
+    let micro_function = glb_detail_function(shader.micro_function)?
+    glb_detail_record(tags, pixels, row, 3, shader.micro_tag,
+        shader.micro_scale, shader.detail_rescale, base_rec, micro_function,
+        keys_tag, keys_image, image_count, mut out)?
+}
+
+fn glb_program_maps(tags: [u8], shader: GlbShader) -> (u32, u64, u64) fails { CatalogError } {
+    let count = word(tags, shader.root + 84)?
+    if count > 4 { fail CatalogError.Malformed { at: shader.root + 84 } }
+    if count == 0 { return (0, 0, 0) }
+    let stride: u64 = if shader.kind == 3 { 220 } else { 100 }
+    let base = word(tags, 0)? - 36
+    let at = bsp_resolve(tags, 0, tags.len(), base,
+        word(tags, shader.root + 88)?, count.to_u64() * stride)?
+    (count, at, stride)
+}
+
+fn glb_program_stages(tags: [u8], shader: GlbShader) -> (u32, u64) fails { CatalogError } {
+    if shader.kind != 4 { return (0, 0) }
+    let count = word(tags, shader.root + 96)?
+    if count > 8 { fail CatalogError.Malformed { at: shader.root + 96 } }
+    if count == 0 { return (0, 0) }
+    let base = word(tags, 0)? - 36
+    let at = bsp_resolve(tags, 0, tags.len(), base,
+        word(tags, shader.root + 100)?, count.to_u64() * 112)?
+    (count, at)
+}
+
+fn glb_program_map_sampler(tags: [u8], map: u64, kind: u8) -> u16 fails { CatalogError } {
+    let flags = word16(tags, map)?
+    if kind == 3 {
+        let mut_sampler: u16 = 0
+        if (flags & 1) != 0 { mut_sampler |= 1 }
+        if (flags & 2) != 0 { mut_sampler |= 8 }
+        if (flags & 4) != 0 { mut_sampler |= 2 }
+        if (flags & 8) != 0 { mut_sampler |= 4 }
+        return mut_sampler
+    }
+    let mut_sampler: u16 = 0
+    if (flags & 1) != 0 { mut_sampler |= 1 }
+    if (flags & 2) != 0 { mut_sampler |= 2 }
+    if (flags & 4) != 0 { mut_sampler |= 4 }
+    mut_sampler
+}
+
+fn glb_program_anim(tags: [u8], mut out: [u8], row: u64, base: u64,
+    anim: u64, rotate: bool) -> bool fails { CatalogError } {
+    let function = word16(tags, anim + 2)?
+    let period = glb_read_f32(tags, anim + 4)?
+    let phase = glb_read_f32(tags, anim + 8)?
+    let scale = glb_read_f32(tags, anim + 12)?
+    if !glb_prog_u16(mut out, row, base, function) ||
+        !glb_prog_set(mut out, row, base + 1, period) ||
+        !glb_prog_set(mut out, row, base + 2, phase) {
+        return false
+    }
+    if rotate { glb_prog_radians(mut out, row, base + 3, scale) }
+    else { glb_prog_set(mut out, row, base + 3, scale) }
+}
+
+fn glb_write_combiner(tags: [u8], mut out: [u8], row: u64, base: u64,
+    stage: u64, color: bool) -> bool fails { CatalogError } {
+    let channel = if color { stage + 60 } else { stage + 88 }
+    let input_at = 0
+    let index: u64 = 0
+    while index < 4 {
+        let raw = word16(tags, channel + input_at + index * 4 + 0) ?? 0xffff
+        let mapped = word16(tags, channel + input_at + index * 4 + 2) ?? 0xffff
+        let mut_input = raw.to_u32()
+        if !color && mut_input >= 5 && mut_input < 25 {
+            if mut_input < 15 { mut_input += 10 } else { mut_input -= 10 }
+        }
+        if !glb_prog_set(mut out, row, base + index * 2, mut_input.to_f64().to_f32()) ||
+            !glb_prog_set(mut out, row, base + index * 2 + 1, mapped.to_f64().to_f32()) {
+            return false
+        }
+        index += 1
+    }
+    if color {
+        let ab_out = word16(tags, channel + 16)?
+        let ab_fn = word16(tags, channel + 18)?
+        let cd_out = word16(tags, channel + 20)?
+        let cd_fn = word16(tags, channel + 22)?
+        let mux = word16(tags, channel + 24)?
+        let mapping = word16(tags, channel + 26)?
+        glb_prog_set(mut out, row, base + 8, ab_out.to_f64().to_f32()) &&
+            glb_prog_set(mut out, row, base + 9, ab_fn.to_f64().to_f32()) &&
+            glb_prog_set(mut out, row, base + 10, cd_out.to_f64().to_f32()) &&
+            glb_prog_set(mut out, row, base + 11, cd_fn.to_f64().to_f32()) &&
+            glb_prog_set(mut out, row, base + 12, mux.to_f64().to_f32()) &&
+            glb_prog_set(mut out, row, base + 13, mapping.to_f64().to_f32())
+    } else {
+        let ab_out = word16(tags, channel + 16)?
+        let cd_out = word16(tags, channel + 18)?
+        let mux = word16(tags, channel + 20)?
+        let mapping = word16(tags, channel + 22)?
+        glb_prog_set(mut out, row, base + 8, ab_out.to_f64().to_f32()) &&
+            glb_prog_set(mut out, row, base + 9, 0.0) &&
+            glb_prog_set(mut out, row, base + 10, cd_out.to_f64().to_f32()) &&
+            glb_prog_set(mut out, row, base + 11, 0.0) &&
+            glb_prog_set(mut out, row, base + 12, mux.to_f64().to_f32()) &&
+            glb_prog_set(mut out, row, base + 13, mapping.to_f64().to_f32())
+    }
+}
+
+fn glb_write_stage_program(tags: [u8], pixels: [u8], shader: GlbShader,
+    keys_tag: [u32], keys_image: [u32], image_count: u32,
+    mut out: [u8], row: u64) -> bool fails { CatalogError } {
+    let mi = glb_program_maps(tags, shader)?
+    let maps_count = mi.0
+    let maps = mi.1
+    let stride = mi.2
+    let stages_info = glb_program_stages(tags, shader)?
+    let stages_count = stages_info.0
+    let stages = stages_info.1
+    if !glb_prog_set(mut out, row, 0, maps_count.to_f64().to_f32()) ||
+        !glb_prog_set(mut out, row, 1, stages_count.to_f64().to_f32()) ||
+        !glb_prog_set(mut out, row, 2, if shader.kind == 3 { 1.0 } else { 0.0 }) ||
+        !glb_prog_set(mut out, row, 3, word16(tags, shader.root + 46)?.to_f64().to_f32()) {
+        return false
+    }
+    let tag_count = word(tags, 12)?
+    let first_u = if maps_count != 0 {
+        let at = maps + if shader.kind == 3 { 84 } else { 4 }
+        glb_nonzero_f32(glb_read_f32(tags, at)?, 1.0)
+    } else { 1.0 }
+    let first_v = if maps_count != 0 {
+        let at = maps + if shader.kind == 3 { 88 } else { 8 }
+        glb_nonzero_f32(glb_read_f32(tags, at)?, 1.0)
+    } else { 1.0 }
+    let i: u32 = 0
+    while i < 4 {
+        if i < maps_count {
+            let map = maps + i.to_u64() * stride
+            let scale_u_at = map + if shader.kind == 3 { 84 } else { 4 }
+            let scale_v_at = map + if shader.kind == 3 { 88 } else { 8 }
+            let offset_u_at = map + if shader.kind == 3 { 92 } else { 12 }
+            let offset_v_at = map + if shader.kind == 3 { 96 } else { 16 }
+            let rotation_at = map + if shader.kind == 3 { 100 } else { 20 }
+            let center_x_at = map + if shader.kind == 3 { 212 } else { 92 }
+            let center_y_at = map + if shader.kind == 3 { 216 } else { 96 }
+            let bref_at = map + if shader.kind == 3 { 108 } else { 28 }
+            let bref = glb_bitmap_ref(tags, bref_at, tag_count)?
+            let mut_slot: u32 = 0
+            if bref != 0xffffffff {
+                let image = glb_required_image(bref, 0, keys_tag, keys_image, image_count)?
+                mut_slot = image + 1
+            }
+            let scale_u = glb_nonzero_f32(glb_read_f32(tags, scale_u_at)?, 1.0)
+            let scale_v = glb_nonzero_f32(glb_read_f32(tags, scale_v_at)?, 1.0)
+            let offset_u = glb_read_f32(tags, offset_u_at)?
+            let offset_v = glb_read_f32(tags, offset_v_at)?
+            let rotation = glb_read_f32(tags, rotation_at)?
+            let center_x = glb_read_f32(tags, center_x_at)?
+            let center_y = glb_read_f32(tags, center_y_at)?
+            let sampler = glb_program_map_sampler(tags, map, shader.kind)?
+            let color_fn = if shader.kind == 3 { word16(tags, map + 44)? } else { 0 }
+            let alpha_fn = if shader.kind == 3 { word16(tags, map + 46)? } else { 0 }
+            let base = 4 + i.to_u64() * 24
+            if !glb_prog_set(mut out, row, base, mut_slot.to_f64().to_f32()) ||
+                !glb_prog_set(mut out, row, base + 1, (scale_u.to_f64() / first_u.to_f64()).to_f32()) ||
+                !glb_prog_set(mut out, row, base + 2, (scale_v.to_f64() / first_v.to_f64()).to_f32()) ||
+                !glb_prog_set(mut out, row, base + 3, offset_u) ||
+                !glb_prog_set(mut out, row, base + 4, offset_v) ||
+                !glb_prog_radians(mut out, row, base + 5, rotation) ||
+                !glb_prog_set(mut out, row, base + 6, center_x) ||
+                !glb_prog_set(mut out, row, base + 7, center_y) ||
+                !glb_prog_set(mut out, row, base + 8, sampler.to_u32().to_f64().to_f32()) ||
+                !glb_prog_u16(mut out, row, base + 9, color_fn) ||
+                !glb_prog_u16(mut out, row, base + 10, alpha_fn) ||
+                !glb_prog_set(mut out, row, base + 11, 0.0) {
+                return false
+            }
+            let u_anim = map + if shader.kind == 3 { 164 } else { 44 }
+            let v_anim = map + if shader.kind == 3 { 180 } else { 60 }
+            let r_anim = map + if shader.kind == 3 { 196 } else { 76 }
+            if !glb_program_anim(tags, mut out, row, base + 12, u_anim, false)? ||
+                !glb_program_anim(tags, mut out, row, base + 16, v_anim, false)? ||
+                !glb_program_anim(tags, mut out, row, base + 20, r_anim, true)? {
+                return false
+            }
+        }
+        i += 1
+    }
+    let si: u32 = 0
+    while si < stages_count {
+        let stage = stages + si.to_u64() * 112
+        let base = 100 + si.to_u64() * 44
+        let flags = word16(tags, stage)?
+        let source = word16(tags, stage + 4)?
+        let anim_fn = word16(tags, stage + 6)?
+        let period = glb_read_f32(tags, stage + 8)?
+        if !glb_prog_u16(mut out, row, base, flags) ||
+            !glb_prog_u16(mut out, row, base + 1, anim_fn) ||
+            !glb_prog_set(mut out, row, base + 2, period) ||
+            !glb_prog_u16(mut out, row, base + 3, source) {
+            return false
+        }
+        let quant: u64 = 0
+        while quant < 3 {
+            let at = stage + 12 + quant * 16
+            let a = glb_read_f32(tags, at)?
+            let r = glb_read_f32(tags, at + 4)?
+            let g = glb_read_f32(tags, at + 8)?
+            let b = glb_read_f32(tags, at + 12)?
+            let dst = base + 4 + quant * 4
+            if !glb_prog_set(mut out, row, dst, r) ||
+                !glb_prog_set(mut out, row, dst + 1, g) ||
+                !glb_prog_set(mut out, row, dst + 2, b) ||
+                !glb_prog_set(mut out, row, dst + 3, a) {
+                return false
+            }
+            quant += 1
+        }
+        if !glb_write_combiner(tags, mut out, row, base + 16, stage, true)? ||
+            !glb_write_combiner(tags, mut out, row, base + 30, stage, false)? {
+            return false
+        }
+        si += 1
+    }
+    true
+}
+
+fn glb_write_program(tags: [u8], pixels: [u8], shader: GlbShader,
+    keys_tag: [u32], keys_image: [u32], image_count: u32,
+    mut out: [u8], row: u64) -> bool fails { CatalogError } {
+    if !glb_zero_program(mut out, row) { return false }
+    if shader.program_kind == 1 {
+        glb_write_detail_program(tags, pixels, shader, keys_tag, keys_image,
+            image_count, mut out, row)?
+    } else if shader.program_kind == 2 {
+        glb_write_stage_program(tags, pixels, shader, keys_tag, keys_image,
+            image_count, mut out, row)?
+    } else {
+        true
+    }
+}
+
+fn glb_clip01(value: f64) -> f64 {
+    if value < 0.0 { 0.0 } else if value > 1.0 { 1.0 } else { value }
+}
+
+fn glb_round_byte(value: f64) -> u8 {
+    let clipped = glb_clip01(value)
+    let scaled = clipped * 255.0
+    (scaled + 0.5).to_u64().to_u8()
+}
+
+fn glb_apply_detail(base: f64, layer: f64, function: u16) -> f64 fails { CatalogError } {
+    if function == 0 {
+        glb_clip01(2.0 * base * layer)
+    } else if function == 1 {
+        glb_clip01(base * layer)
+    } else if function == 2 {
+        glb_clip01(base + 2.0 * layer - 1.0)
+    } else {
+        fail CatalogError.Malformed { at: function.to_u64() }
+    }
+}
+
+fn glb_sample_detail(mut out: [u8], image_at: u64, sw: u32, sh: u32,
+    base_w: u32, base_h: u32, x: u32, y: u32, scale: f32, rescale: bool)
+    -> (f64, f64, f64, f64) {
+    let scale64 = scale.to_f64()
+    let u_eff = scale64 * if rescale { base_w.to_f64() / sw.to_f64() } else { 1.0 }
+    let v_eff = scale64 * if rescale { base_h.to_f64() / sh.to_f64() } else { 1.0 }
+    let abs_u = if u_eff < 0.0 { -u_eff } else { u_eff }
+    let abs_v = if v_eff < 0.0 { -v_eff } else { v_eff }
+    let du = base_w.to_f64() / if abs_u > 0.001 { abs_u } else { 0.001 }
+    let dv = base_h.to_f64() / if abs_v > 0.001 { abs_v } else { 0.001 }
+    let pw = if du < 1.0 { 1 } else if du > sw.to_f64() { sw } else { (du + 0.5).to_u32() }
+    let ph = if dv < 1.0 { 1 } else if dv > sh.to_f64() { sh } else { (dv + 0.5).to_u32() }
+    let raw_x = ((x.to_f64() + 0.5) * u_eff) / base_w.to_f64()
+    let raw_y = ((y.to_f64() + 0.5) * v_eff) / base_h.to_f64()
+    let whole_x = raw_x.to_u64()
+    let whole_y = raw_y.to_u64()
+    let frac_x = raw_x - whole_x.to_f64()
+    let frac_y = raw_y - whole_y.to_f64()
+    let px = (frac_x * pw.to_f64()).to_u32()
+    let py = (frac_y * ph.to_f64()).to_u32()
+    let sx0 = (px.to_u64() * sw.to_u64()) / pw.to_u64()
+    let sy0 = (py.to_u64() * sh.to_u64()) / ph.to_u64()
+    let sx1 = if ((px + 1).to_u64() * sw.to_u64()) / pw.to_u64() <= sx0 {
+        sx0 + 1
+    } else {
+        ((px + 1).to_u64() * sw.to_u64()) / pw.to_u64()
+    }
+    let sy1 = if ((py + 1).to_u64() * sh.to_u64()) / ph.to_u64() <= sy0 {
+        sy0 + 1
+    } else {
+        ((py + 1).to_u64() * sh.to_u64()) / ph.to_u64()
+    }
+    let mut_r: f64 = 0.0
+    let mut_g: f64 = 0.0
+    let mut_b: f64 = 0.0
+    let mut_a: f64 = 0.0
+    let mut_count: u64 = 0
+    let mut_sy = sy0
+    while mut_sy < sy1 && mut_sy < sh.to_u64() {
+        let mut_sx = sx0
+        while mut_sx < sx1 && mut_sx < sw.to_u64() {
+            let at = image_at + (mut_sy * sw.to_u64() + mut_sx) * 4
+            mut_r += out[at].to_f64()
+            mut_g += out[at + 1].to_f64()
+            mut_b += out[at + 2].to_f64()
+            mut_a += out[at + 3].to_f64()
+            mut_count += 1
+            mut_sx += 1
+        }
+        mut_sy += 1
+    }
+    if mut_count == 0 {
+        let at = image_at + (sy0 * sw.to_u64() + sx0) * 4
+        return (out[at].to_f64(), out[at + 1].to_f64(), out[at + 2].to_f64(), out[at + 3].to_f64())
+    }
+    let inv = 1.0 / mut_count.to_f64()
+    (mut_r * inv, mut_g * inv, mut_b * inv, mut_a * inv)
+}
+
+fn glb_read_u64_out(data: [u8], at: u64) -> u64 fails { CatalogError } {
+    if !chupa.assets.span_valid(data.len(), at, 8) { fail CatalogError.Malformed { at: at } }
+    try { chupa.serialization.read_u64_at(data, at, .Little)? }
+    catch { chupa.serialization.ReadError.Truncated { .. } => fail CatalogError.Malformed { at: at } }
+}
+
+fn glb_write_baked_image(tags: [u8], pixels: [u8], shader: GlbShader,
+    keys_tag: [u32], keys_image: [u32], keys_image_count: u32,
+    image_offsets: [u64; 256], mut out: [u8], image_at: u64, length: u64)
+    -> bool fails { CatalogError } {
+    let rec = glb_bitmap_info(tags, pixels, shader.base_tag)?
+    let w = rec.width.to_u32()
+    let h = rec.height.to_u32()
+    let plan = try { chupa.render.rgba8_ktx2_plan(w, h, 1, 1)? }
+        catch {
+            chupa.render.Ktx2Error.InvalidDimensions { .. } |
+            chupa.render.Ktx2Error.InvalidLayout { .. } => fail CatalogError.Malformed { at: 0 },
+        }
+    if plan.total_bytes != length || !chupa.render.write_rgba8_ktx2_header(plan,
+        mut out[image_at..image_at + length]) { return false }
+    if chupa.render.write_rgba8_ktx2_index(plan, 0, plan.data_offset,
+        mut out[image_at..image_at + length]) != (w.to_u64() * h.to_u64() * 4) {
+        return false
+    }
+    let data_at = image_at + plan.data_offset
+    let data_len = w.to_u64() * h.to_u64() * 4
+    let source = plan_texture(tags, pixels, shader.base_tag, 0)?
+    if !decode_level(source, w, h, pixels, source.record.offset.to_u64(),
+        mut out[data_at..data_at + data_len]) { return false }
+    if shader.program_kind != 1 { return true }
+    // Resolve layer image positions (all raw layers precede this derived image).
+    let mut_primary_img = 0xffffffff
+    if shader.primary_tag != 0xffffffff {
+        mut_primary_img = glb_required_image(shader.primary_tag, 0,
+            keys_tag, keys_image, keys_image_count)?
+    }
+    let mut_secondary_img = 0xffffffff
+    if shader.secondary_tag != 0xffffffff {
+        mut_secondary_img = glb_required_image(shader.secondary_tag, 0,
+            keys_tag, keys_image, keys_image_count)?
+    }
+    let mut_micro_img = 0xffffffff
+    if shader.micro_tag != 0xffffffff {
+        mut_micro_img = glb_required_image(shader.micro_tag, 0,
+            keys_tag, keys_image, keys_image_count)?
+    }
+    let mut_pw: u32 = 1
+    let mut_ph: u32 = 1
+    let mut_pa: u64 = 0
+    if mut_primary_img != 0xffffffff {
+        let pre = glb_bitmap_info(tags, pixels, shader.primary_tag)?
+        mut_pw = pre.width.to_u32()
+        mut_ph = pre.height.to_u32()
+        mut_pa = image_offsets[mut_primary_img.to_u64()] + 80
+        let rel = glb_read_u64_out(out, mut_pa)?
+        mut_pa = image_offsets[mut_primary_img.to_u64()] + rel
+    }
+    let mut_sw: u32 = 1
+    let mut_sh: u32 = 1
+    let mut_sa: u64 = 0
+    if mut_secondary_img != 0xffffffff {
+        let srec = glb_bitmap_info(tags, pixels, shader.secondary_tag)?
+        mut_sw = srec.width.to_u32()
+        mut_sh = srec.height.to_u32()
+        mut_sa = image_offsets[mut_secondary_img.to_u64()] + 80
+        let rel = glb_read_u64_out(out, mut_sa)?
+        mut_sa = image_offsets[mut_secondary_img.to_u64()] + rel
+    }
+    let mut_mw: u32 = 1
+    let mut_mh: u32 = 1
+    let mut_ma: u64 = 0
+    if mut_micro_img != 0xffffffff {
+        let mrec = glb_bitmap_info(tags, pixels, shader.micro_tag)?
+        mut_mw = mrec.width.to_u32()
+        mut_mh = mrec.height.to_u32()
+        mut_ma = image_offsets[mut_micro_img.to_u64()] + 80
+        let rel = glb_read_u64_out(out, mut_ma)?
+        mut_ma = image_offsets[mut_micro_img.to_u64()] + rel
+    }
+    let y: u32 = 0
+    while y < h {
+        let x: u32 = 0
+        while x < w {
+            let at = data_at + (y.to_u64() * w.to_u64() + x.to_u64()) * 4
+            let br = out[at].to_f64() / 255.0
+            let bg = out[at + 1].to_f64() / 255.0
+            let bb = out[at + 2].to_f64() / 255.0
+            let ba = out[at + 3].to_f64() / 255.0
+            let mut_r = br
+            let mut_g = bg
+            let mut_b = bb
+            if mut_primary_img != 0xffffffff || mut_secondary_img != 0xffffffff {
+                let mut_p: (f64, f64, f64, f64) = if mut_primary_img != 0xffffffff {
+                    glb_sample_detail(mut out, mut_pa, mut_pw, mut_ph, w, h, x, y,
+                        shader.primary_scale, shader.detail_rescale)
+                } else { (0.0, 0.0, 0.0, 0.0) }
+                let mut_s: (f64, f64, f64, f64) = if mut_secondary_img != 0xffffffff {
+                    glb_sample_detail(mut out, mut_sa, mut_sw, mut_sh, w, h, x, y,
+                        shader.secondary_scale, shader.detail_rescale)
+                } else { (0.0, 0.0, 0.0, 0.0) }
+                let mut_dr = mut_p.0 / 255.0
+                let mut_dg = mut_p.1 / 255.0
+                let mut_db = mut_p.2 / 255.0
+                if mut_primary_img != 0xffffffff && mut_secondary_img != 0xffffffff {
+                    let weight = if shader.detail_normal { mut_s.3 / 255.0 } else { ba }
+                    mut_dr = weight * (mut_p.0 / 255.0) + (1.0 - weight) * (mut_s.0 / 255.0)
+                    mut_dg = weight * (mut_p.1 / 255.0) + (1.0 - weight) * (mut_s.1 / 255.0)
+                    mut_db = weight * (mut_p.2 / 255.0) + (1.0 - weight) * (mut_s.2 / 255.0)
+                } else if mut_primary_img == 0xffffffff {
+                    mut_dr = mut_s.0 / 255.0; mut_dg = mut_s.1 / 255.0; mut_db = mut_s.2 / 255.0
+                }
+                mut_r = glb_apply_detail(mut_r, mut_dr, shader.detail_function)?
+                mut_g = glb_apply_detail(mut_g, mut_dg, shader.detail_function)?
+                mut_b = glb_apply_detail(mut_b, mut_db, shader.detail_function)?
+            }
+            if mut_micro_img != 0xffffffff {
+                let m = glb_sample_detail(mut out, mut_ma, mut_mw, mut_mh, w, h, x, y,
+                    shader.micro_scale, shader.detail_rescale)
+                mut_r = glb_apply_detail(mut_r, m.0 / 255.0, shader.micro_function)?
+                mut_g = glb_apply_detail(mut_g, m.1 / 255.0, shader.micro_function)?
+                mut_b = glb_apply_detail(mut_b, m.2 / 255.0, shader.micro_function)?
+            }
+            out[at] = glb_round_byte(mut_r)
+            out[at + 1] = glb_round_byte(mut_g)
+            out[at + 2] = glb_round_byte(mut_b)
+            out[at + 3] = glb_round_byte(ba)
+            x += 1
+        }
+        y += 1
+    }
+    true
+}
+
+fn glb_write_glow_image(tags: [u8], pixels: [u8], shader: GlbShader,
+    mut out: [u8], image_at: u64, length: u64) -> bool fails { CatalogError } {
+    let rec = glb_bitmap_info(tags, pixels, shader.glow_tag)?
+    let w = rec.width.to_u32()
+    let h = rec.height.to_u32()
+    let plan = try { chupa.render.rgba8_ktx2_plan(w, h, 1, 1)? }
+        catch {
+            chupa.render.Ktx2Error.InvalidDimensions { .. } |
+            chupa.render.Ktx2Error.InvalidLayout { .. } => fail CatalogError.Malformed { at: 0 },
+        }
+    if plan.total_bytes != length || !chupa.render.write_rgba8_ktx2_header(plan,
+        mut out[image_at..image_at + length]) { return false }
+    let data_len = w.to_u64() * h.to_u64() * 4
+    if chupa.render.write_rgba8_ktx2_index(plan, 0, plan.data_offset,
+        mut out[image_at..image_at + length]) != data_len { return false }
+    let data_at = image_at + plan.data_offset
+    let source = plan_texture(tags, pixels, shader.glow_tag, 0)?
+    if !decode_level(source, w, h, pixels, source.record.offset.to_u64(),
+        mut out[data_at..data_at + data_len]) { return false }
+    let pr = shader.glow_colors[0].to_f64()
+    let pg = shader.glow_colors[1].to_f64()
+    let pb = shader.glow_colors[2].to_f64()
+    let sr = shader.glow_colors[3].to_f64()
+    let sg = shader.glow_colors[4].to_f64()
+    let sb = shader.glow_colors[5].to_f64()
+    let tr = shader.glow_colors[6].to_f64()
+    let tg = shader.glow_colors[7].to_f64()
+    let tb = shader.glow_colors[8].to_f64()
+    let i: u64 = 0
+    while i < w.to_u64() * h.to_u64() {
+        let at = data_at + i * 4
+        let r = out[at].to_f64()
+        let g = out[at + 1].to_f64()
+        let b = out[at + 2].to_f64()
+        out[at] = glb_round_byte((r * pr + g * sr + b * tr) / 255.0)
+        out[at + 1] = glb_round_byte((r * pg + g * sg + b * tg) / 255.0)
+        out[at + 2] = glb_round_byte((r * pb + g * sb + b * tb) / 255.0)
+        out[at + 3] = 255
+        i += 1
+    }
+    true
+}

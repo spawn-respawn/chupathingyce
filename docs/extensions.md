@@ -3,12 +3,12 @@
 Extensions are statically linked feature modules. There is no plugin loader or
 binary ABI. The game calls permanent hooks declared in
 `source/extensions/extension_api.h`; `source/extensions/extension_dispatch.c`
-keeps feature code behind those hooks, so the engine does not name individual
-features.
+keeps feature code behind those hooks, so most of the legacy runtime does
+not need to name individual features.
 
 ## Selecting a feature
 
-Each module has a directory under `source/features/` and a `feature.json`
+Each module has a directory under `games/halo/features/` and a `feature.json`
 manifest. `configure.py` discovers manifests and offers `--<name>` and
 `--no-<name>` switches. A selected module can provide:
 

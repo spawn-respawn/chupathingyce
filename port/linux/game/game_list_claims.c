@@ -27,7 +27,7 @@ static boolean game_over_seen;
 
 #if !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 /* port/linux/game/profile_names.c's */
-boolean profile_names_local_guest(long local_player);
+boolean profile_names_local_guest(int32_t local_player);
 #endif
 
 static boolean local_guest(

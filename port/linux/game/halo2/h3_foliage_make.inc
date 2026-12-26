@@ -28,8 +28,8 @@ HALO_H3_FOLIAGE_DUMP=1 (the placements' bytes' statistics per set: the layout ch
 struct foliage_group
 {
 	short set;
-	long first[H3_FOLIAGE_MAXIMUM_VARIANTS], count[H3_FOLIAGE_MAXIMUM_VARIANTS];
-	long placements;
+	int32_t first[H3_FOLIAGE_MAXIMUM_VARIANTS], count[H3_FOLIAGE_MAXIMUM_VARIANTS];
+	int32_t placements;
 	float centre[3], radius;
 };
 
@@ -37,21 +37,21 @@ struct foliage_group
 struct foliage_slot
 {
 	boolean ready;
-	unsigned long generation;
+	uint32_t generation;
 	int set_count;
 	struct halo_h3_foliage_set sets[H3_FOLIAGE_MAXIMUM_SETS];
-	long tex4[H3_FOLIAGE_MAXIMUM_SETS];         /* (the store's texture, NONE none) */
+	int32_t tex4[H3_FOLIAGE_MAXIMUM_SETS];         /* (the store's texture, NONE none) */
 	char names[H3_FOLIAGE_MAXIMUM_SETS][32];
 	float cutoff[H3_FOLIAGE_MAXIMUM_SETS];      /* (1.274 x end fade) */
 	float mesh_radius[H3_FOLIAGE_MAXIMUM_SETS];
 	float *vertices;
-	long vertex_count;
+	int32_t vertex_count;
 	float *instances;
-	long instance_count;
+	int32_t instance_count;
 	float *light;
-	unsigned long light_serial;
+	uint32_t light_serial;
 	struct foliage_group *groups;
-	long group_count;
+	int32_t group_count;
 };
 
 static struct
@@ -59,13 +59,13 @@ static struct
 	pthread_mutex_t lock;
 	boolean lock_made;
 	struct foliage_slot slot[H3_FOLIAGE_SLOTS];
-	unsigned long generation;
-	long single_slot;                           /* (a level not in parts: its BSP's slot) */
+	uint32_t generation;
+	int32_t single_slot;                           /* (a level not in parts: its BSP's slot) */
 	/* (the frame's) */
 	struct halo_h3_foliage_draw *draws;
-	long draw_capacity;
+	int32_t draw_capacity;
 	double log_time;
-	long log_frames;
+	int32_t log_frames;
 	double sum_groups, sum_placements, sum_draws, sum_us;
 	unsigned long long worst_us;
 } foliage = { .single_slot = 0 };
@@ -73,7 +73,7 @@ static struct
 /* (the make's: its sets as decorators_find found them - one make at a time: a level's make joins the parts' worker first) */
 struct foliage_set_make
 {
-	long tex4;
+	int32_t tex4;
 	unsigned char fields[0x80];
 	boolean fields_read;
 };
@@ -111,7 +111,7 @@ H3_ALIGN static boolean foliage_wanted(struct build const *build)
 /* a level's make that keeps the older baked decorators: every slot let go (a part's make leaves them) */
 H3_ALIGN static void foliage_forget(void)
 {
-	long i;
+	int32_t i;
 
 	if (make_part.active || !foliage.lock_made)
 		return;
@@ -146,9 +146,9 @@ H3_ALIGN static boolean foliage_logging(void)
 }
 
 /* the slot the make fills: its BSP's (a part's, or the level's first) */
-H3_ALIGN static long foliage_make_slot(void)
+H3_ALIGN static int32_t foliage_make_slot(void)
 {
-	long bsp = make_part.active ? make_part.bsp : parts.on && parts.bsp_of_ce[0] != NONE ? parts.bsp_of_ce[0] : 0;
+	int32_t bsp = make_part.active ? make_part.bsp : parts.on && parts.bsp_of_ce[0] != NONE ? parts.bsp_of_ce[0] : 0;
 
 	return bsp >= 0 && bsp < H3_FOLIAGE_SLOTS ? bsp : 0;
 }
@@ -158,8 +158,8 @@ placements' buffers its groups name), its texture the store's */
 H3_ALIGN static void foliage_find(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long set_count, i;
-	unsigned long sets;
+	int32_t set_count, i;
+	uint32_t sets;
 
 	/* (a level's make, not a part's: the old level's slots let go) */
 	if (!make_part.active)
@@ -188,7 +188,7 @@ H3_ALIGN static void foliage_find(struct build *build)
 	}
 	for (i = 0; i < set_count; i++)
 	{
-		long set = h3_cache_reference(cache, sets + 0x10 * i), model, texture;
+		int32_t set = h3_cache_reference(cache, sets + 0x10 * i), model, texture;
 		struct h3_cache_tag t, mt;
 		struct decorator_set *d = &build->decorators[build->decorator_count];
 		struct foliage_set_make *m = &foliage_make_sets[build->decorator_count];
@@ -293,7 +293,7 @@ read either way (signed bytes / 127, (b - 128) / 127.5) and its up axis's height
 check */
 struct foliage_dump
 {
-	long n;
+	int32_t n;
 	unsigned char lo[16], hi[16];
 	double sum[16];
 	double length_err[2], up[2][2];
@@ -364,7 +364,7 @@ H3_ALIGN static void foliage_dump_add(struct foliage_dump *d, unsigned char cons
 /* a placement as collected: its set, variant and group (the order kept), its instance's floats */
 struct foliage_sorted
 {
-	long set, variant, group;
+	int32_t set, variant, group;
 	float data[H3_FOLIAGE_INSTANCE_FLOATS];
 	float light[3];
 };
@@ -386,17 +386,17 @@ H3_ALIGN static int foliage_sorted_compare(void const *a, void const *b)
 H3_ALIGN static void foliage_collect(struct build *build)
 {
 	struct h3_cache *cache = build->cache;
-	long cluster_count, d, i, j;
-	unsigned long clusters;
+	int32_t cluster_count, d, i, j;
+	uint32_t clusters;
 	struct foliage_slot made;
 	boolean x360 = h3_cache_is_x360(cache), dump = getenv("HALO_H3_FOLIAGE_DUMP") != NULL;
 	double light_sum[3] = { 0.0, 0.0, 0.0 }, size_sum = 0.0;
-	long slot = foliage_make_slot();
-	long vertex_capacity = 0, total = 0;
+	int32_t slot = foliage_make_slot();
+	int32_t vertex_capacity = 0, total = 0;
 	int variants[H3_FOLIAGE_MAXIMUM_SETS];
 	struct foliage_dump *dumps = NULL;
 	struct foliage_sorted *items = NULL;
-	long item_count = 0, item_capacity = 0;
+	int32_t item_count = 0, item_capacity = 0;
 
 	memset(&made, 0, sizeof(made));
 	if (!build->decorator_count || !build->decorator_buffers_open || !foliage_make_sets ||
@@ -416,8 +416,8 @@ H3_ALIGN static void foliage_collect(struct build *build)
 		unsigned char mesh[H3_MESH_SIZE];
 		struct vertex_buffer *vb;
 		float bounds[10], most = 0.0f;
-		long subpart_count;
-		unsigned long subparts;
+		int32_t subpart_count;
+		uint32_t subparts;
 		int variant_count = 0;
 
 		made.set_count = (int)d + 1;
@@ -458,7 +458,7 @@ H3_ALIGN static void foliage_collect(struct build *build)
 			for (k = 0; k < 0x80; k += 4)
 				snprintf(text + strlen(text), sizeof(text) - strlen(text), " %02x:%02x%02x%02x%02x(%.3g)", k, m->fields[k], m->fields[k + 1],
 					m->fields[k + 2], m->fields[k + 3], readf(m->fields + k));
-			platform_log("h3 foliage: set %ld %s fields%s", (long)set->set_index, set->name, text);
+			platform_log("h3 foliage: set %d %s fields%s", (int32_t)set->set_index, set->name, text);
 		}
 		if (!g->mesh_count || !h3_cache_read(cache, g->meshes, H3_MESH_SIZE, mesh) ||
 			read16(mesh + 0x18) < 0 || read16(mesh + 0x18) >= g->vertex_buffer_count || !g->compression_count)
@@ -478,21 +478,21 @@ H3_ALIGN static void foliage_collect(struct build *build)
 
 			for (j = 0; j < vb->stride && j < 32; j++)
 				snprintf(v + 3 * j, 4, "%02x ", vb->data[j]);
-			platform_log("h3 foliage: set %s model: vertex stride %d, %ld vertices, %ld subparts, bounds x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f "
-				"u %.2f..%.2f v %.2f..%.2f; vertex 0: %s", set->name, (int)vb->stride, (long)vb->count, subpart_count, bounds[0], bounds[1],
+			platform_log("h3 foliage: set %s model: vertex stride %d, %d vertices, %d subparts, bounds x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f "
+				"u %.2f..%.2f v %.2f..%.2f; vertex 0: %s", set->name, (int)vb->stride, (int32_t)vb->count, subpart_count, bounds[0], bounds[1],
 				bounds[2], bounds[3], bounds[4], bounds[5], bounds[6], bounds[7], bounds[8], bounds[9], v);
 		}
 		for (i = 0; i < subpart_count && variant_count < H3_FOLIAGE_MAXIMUM_VARIANTS; i++)
 		{
 			unsigned char const *sp = h3_cache_at(cache, subparts + 8 * i, 8);
-			long first = sp ? (unsigned short)read16(sp) : 0, count = sp ? (unsigned short)read16(sp + 2) : 0, k;
-			long start = made.vertex_count;
+			int32_t first = sp ? (unsigned short)read16(sp) : 0, count = sp ? (unsigned short)read16(sp + 2) : 0, k;
+			int32_t start = made.vertex_count;
 
 			if (count < 3 || first + count > vb->count)
 				continue;
 			if (made.vertex_count + 3 * count > vertex_capacity)
 			{
-				long capacity = vertex_capacity ? 2 * vertex_capacity : 4096;
+				int32_t capacity = vertex_capacity ? 2 * vertex_capacity : 4096;
 				float *grown;
 
 				while (capacity < made.vertex_count + 3 * count)
@@ -511,8 +511,8 @@ H3_ALIGN static void foliage_collect(struct build *build)
 
 				for (c = 0; c < 3; c++)
 				{
-					long at = first + k + ((k & 1) && c > 0 ? 3 - c : c);
-					unsigned char const *x = vb->data + (unsigned long)vb->stride * at;
+					int32_t at = first + k + ((k & 1) && c > 0 ? 3 - c : c);
+					unsigned char const *x = vb->data + (uint32_t)vb->stride * at;
 					static unsigned char const mcc_at[5] = { 0, 2, 4, 8, 10 }, x360_at[5] = { 2, 0, 6, 10, 8 };
 					unsigned char const *o = x360 ? x360_at : mcc_at;
 
@@ -537,8 +537,8 @@ H3_ALIGN static void foliage_collect(struct build *build)
 					}
 					else if (x360 && vb->stride >= 16)
 					{
-						unsigned long word = (unsigned long)read32(x + 12);
-						long nx = (long)(word & 0x3FF), ny = (long)((word >> 10) & 0x7FF), nz = (long)((word >> 21) & 0x7FF);
+						uint32_t word = (uint32_t)read32(x + 12);
+						int32_t nx = (int32_t)(word & 0x3FF), ny = (int32_t)((word >> 10) & 0x7FF), nz = (int32_t)((word >> 21) & 0x7FF);
 						float n[3], len;
 
 						nx = nx >= 0x200 ? nx - 0x400 : nx;
@@ -573,8 +573,8 @@ H3_ALIGN static void foliage_collect(struct build *build)
 	/* the groups and their placements */
 	for (i = 0; i < cluster_count; i++)
 	{
-		long group_count;
-		unsigned long groups;
+		int32_t group_count;
+		uint32_t groups;
 
 		if (!h3_cache_block(cache, clusters + H3_CLUSTER_SIZE * i + 0xE8, 0x3C, &group_count, &groups))
 			continue;
@@ -582,7 +582,7 @@ H3_ALIGN static void foliage_collect(struct build *build)
 		{
 			unsigned char e[0x3C];
 			struct vertex_buffer *pb;
-			long n, count, offset, set_of = NONE, k;
+			int32_t n, count, offset, set_of = NONE, k;
 			struct foliage_group *grown, *group;
 			float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f }, most_scale = 0.0f;
 
@@ -595,14 +595,14 @@ H3_ALIGN static void foliage_collect(struct build *build)
 				continue;
 			pb = &build->decorator_buffers.vertex_buffers[e[3]];
 			count = (unsigned short)read16(e);
-			offset = (long)read32(e + 4) / 16;
+			offset = (int32_t)read32(e + 4) / 16;
 			if (foliage_logging() && made.group_count < 4)
 			{
 				char text[400] = "";
 
 				for (k = 0; k < 0x3C; k += 4)
-					snprintf(text + strlen(text), sizeof(text) - strlen(text), " %02lx:%08lx(%.3g)", k, (unsigned long)read32(e + k), readf(e + k));
-				platform_log("h3 foliage: group %ld of cluster %ld: set %s, %ld placements:%s", j, i, made.names[set_of], count, text);
+					snprintf(text + strlen(text), sizeof(text) - strlen(text), " %02x:%08x(%.3g)", k, (uint32_t)read32(e + k), readf(e + k));
+				platform_log("h3 foliage: group %d of cluster %d: set %s, %d placements:%s", j, i, made.names[set_of], count, text);
 			}
 			grown = realloc(made.groups, (size_t)(made.group_count + 1) * sizeof(*grown));
 			if (!grown)
@@ -611,7 +611,7 @@ H3_ALIGN static void foliage_collect(struct build *build)
 			group = &made.groups[made.group_count];
 			memset(group, 0, sizeof(*group));
 			group->set = (short)set_of;
-			for (n = 0; n < count && pb->data && (unsigned long)(offset + n + 1) * 16 <= pb->size; n++)
+			for (n = 0; n < count && pb->data && (uint32_t)(offset + n + 1) * 16 <= pb->size; n++)
 			{
 				unsigned char const *x = pb->data + 16 * (offset + n);
 				struct foliage_placement p;
@@ -632,7 +632,7 @@ H3_ALIGN static void foliage_collect(struct build *build)
 					p.q[0] = p.q[1] = p.q[2] = 0.0f, p.q[3] = 1.0f, length = 1.0f, scale = 0.0f;
 				if (item_count >= item_capacity)
 				{
-					long capacity = item_capacity ? 2 * item_capacity : 8192;
+					int32_t capacity = item_capacity ? 2 * item_capacity : 8192;
 					struct foliage_sorted *more = realloc(items, (size_t)capacity * sizeof(*more));
 
 					if (!more)
@@ -706,12 +706,12 @@ H3_ALIGN static void foliage_collect(struct build *build)
 		made.cutoff[d] = 1.274f * made.sets[d].fade_end;
 		if (foliage_logging() || dumps)
 		{
-			long placed = 0;
+			int32_t placed = 0;
 
 			for (i = 0; i < made.group_count; i++)
 				if (made.groups[i].set == d)
 					placed += made.groups[i].placements;
-			platform_log("h3 foliage: set %ld %s: %d variants, %ld placements, mesh radius %.2f, fade %.1f..%.1f, %s, shader %d",
+			platform_log("h3 foliage: set %d %s: %d variants, %d placements, mesh radius %.2f, fade %.1f..%.1f, %s, shader %d",
 				d, made.names[d], variants[d], placed, made.mesh_radius[d], made.sets[d].fade_start, made.sets[d].fade_end,
 				made.sets[d].two_sided ? "two-sided" : "one-sided", made.sets[d].shader);
 		}
@@ -723,7 +723,7 @@ H3_ALIGN static void foliage_collect(struct build *build)
 
 			for (b = 0; b < 16; b++)
 				snprintf(text + strlen(text), sizeof(text) - strlen(text), " %d:%u..%u/%.1f", b, u->lo[b], u->hi[b], u->sum[b] / u->n);
-			platform_log("h3 foliage: dump %s (%ld):%s", made.names[d], u->n, text);
+			platform_log("h3 foliage: dump %s (%d):%s", made.names[d], u->n, text);
 			platform_log("h3 foliage: dump %s quaternion: |len-1| signed %.3f biased %.3f; up z signed %.2f/%.2f biased %.2f/%.2f (order 8..11 / 11..8)",
 				made.names[d], u->length_err[0] / u->n, u->length_err[1] / u->n, u->up[0][0] / u->n, u->up[0][1] / u->n, u->up[1][0] / u->n,
 				u->up[1][1] / u->n);
@@ -732,7 +732,7 @@ H3_ALIGN static void foliage_collect(struct build *build)
 		}
 	}
 	free(dumps);
-	platform_log("h3 foliage: slot %ld: %d sets, %ld groups, %ld placements, %ld vertices; mean baked light %.3f %.3f %.3f, mean size %.2f",
+	platform_log("h3 foliage: slot %d: %d sets, %d groups, %d placements, %d vertices; mean baked light %.3f %.3f %.3f, mean size %.2f",
 		slot, made.set_count, made.group_count, made.instance_count, made.vertex_count, item_count ? light_sum[0] / item_count : 0.0,
 		item_count ? light_sum[1] / item_count : 0.0, item_count ? light_sum[2] / item_count : 0.0, item_count ? size_sum / item_count : 0.0);
 	made.light_serial = 1;
@@ -762,7 +762,7 @@ void h3_foliage_level_frame(struct h3_foliage_view const *view)
 {
 	struct foliage_slot *s;
 	struct halo_h3_foliage_frame frame;
-	long slot, g, draw_count = 0, placements = 0, groups_seen = 0;
+	int32_t slot, g, draw_count = 0, placements = 0, groups_seen = 0;
 	static float fade_factor = -1.0f;
 	static int front_cw = -1;
 	unsigned long long began = vita_host_time_us();
@@ -809,7 +809,7 @@ void h3_foliage_level_frame(struct h3_foliage_view const *view)
 				continue;
 			if (draw_count >= foliage.draw_capacity)
 			{
-				long capacity = foliage.draw_capacity ? 2 * foliage.draw_capacity : 1024;
+				int32_t capacity = foliage.draw_capacity ? 2 * foliage.draw_capacity : 1024;
 				struct halo_h3_foliage_draw *more = realloc(foliage.draws, (size_t)capacity * sizeof(*more));
 
 				if (!more)
@@ -827,7 +827,7 @@ void h3_foliage_level_frame(struct h3_foliage_view const *view)
 	/* (runs that meet made one) */
 	if (draw_count > 1)
 	{
-		long n = 0, i;
+		int32_t n = 0, i;
 
 		qsort(foliage.draws, (size_t)draw_count, sizeof(*foliage.draws), foliage_draw_compare);
 		for (i = 1; i < draw_count; i++)
@@ -894,7 +894,7 @@ void h3_foliage_level_frame(struct h3_foliage_view const *view)
 		foliage.log_frames++;
 		if (now - foliage.log_time >= 1.0)
 		{
-			platform_log("h3 foliage: slot %ld: a frame %.0f groups, %.0f placements, %.1f draws (%ld frames), CPU %.3f ms (worst %.3f)",
+			platform_log("h3 foliage: slot %d: a frame %.0f groups, %.0f placements, %.1f draws (%d frames), CPU %.3f ms (worst %.3f)",
 				slot, foliage.sum_groups / foliage.log_frames, foliage.sum_placements / foliage.log_frames, foliage.sum_draws / foliage.log_frames,
 				foliage.log_frames, foliage.sum_us / foliage.log_frames / 1e3, foliage.worst_us / 1e3);
 			foliage.log_time = now;
@@ -913,9 +913,9 @@ nearest scale. Its size is that kind's, not its own (logged: the worst ratio): a
 path of their own (the original game's other way: keyed by mesh, the scale per placement) */
 /* the size ratio (>= 1) from a key to the nearest other key of its mesh that has a slot (skip: a key left out of the
 search; 1e9 none) */
-H3_ALIGN static float foliage_key_nearest(struct build const *build, struct object_key const *key, long skip)
+H3_ALIGN static float foliage_key_nearest(struct build const *build, struct object_key const *key, int32_t skip)
 {
-	long k;
+	int32_t k;
 	float best = 1e9f;
 
 	for (k = 0; k < build->key_count; k++)
@@ -944,7 +944,7 @@ H3_ALIGN static boolean foliage_key_plain(struct object_key const *key)
 
 H3_ALIGN static void foliage_keys_alias(struct build *build)
 {
-	long i, moved = 0, still = 0, traded = 0, round;
+	int32_t i, moved = 0, still = 0, traded = 0, round;
 	float worst = 1.0f;
 
 	/* (first the slots shared out again while it helps: the left-out kind farthest from its mesh's nearest kind with
@@ -952,7 +952,7 @@ H3_ALIGN static void foliage_keys_alias(struct build *build)
 	their own mesh's nearest other kind) */
 	for (round = 0; round < 400; round++)
 	{
-		long worst_key = NONE, donor = NONE;
+		int32_t worst_key = NONE, donor = NONE;
 		float worst_ratio = 1.05f, donor_cost = 1e9f;
 
 		for (i = 0; i < build->key_count; i++)
@@ -987,12 +987,12 @@ H3_ALIGN static void foliage_keys_alias(struct build *build)
 		traded++;
 	}
 	if (traded)
-		platform_log("h3 foliage: instances: %ld object kinds' slots given to left-out kinds farther from their mesh's nearest", traded);
+		platform_log("h3 foliage: instances: %d object kinds' slots given to left-out kinds farther from their mesh's nearest", traded);
 	for (i = 0; i < build->instance_count; i++)
 	{
 		struct instance *instance = &build->instances[i];
 		struct object_key const *key;
-		long k, best = NONE;
+		int32_t k, best = NONE;
 		float best_ratio = 0.0f;
 
 		if (instance->key == NONE || !instance->placed)
@@ -1027,6 +1027,6 @@ H3_ALIGN static void foliage_keys_alias(struct build *build)
 			worst = best_ratio;
 	}
 	if (moved || still)
-		platform_log("h3 foliage: instances: %ld whose kind had no slot placed as their mesh's nearest scale's kind (worst size x %.3f); "
-			"%ld still left out (their mesh has no slot)", moved, worst, still);
+		platform_log("h3 foliage: instances: %d whose kind had no slot placed as their mesh's nearest scale's kind (worst size x %.3f); "
+			"%d still left out (their mesh has no slot)", moved, worst, still);
 }

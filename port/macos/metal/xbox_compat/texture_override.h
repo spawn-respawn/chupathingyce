@@ -45,9 +45,9 @@ static inline uint32_t texture_override_word(const unsigned char *bytes)
 /* NULL if the file can stand for a texture of this size, with its levels in
 layout; otherwise why it can't */
 static inline const char *texture_override_check(const unsigned char *file, size_t file_size,
-	unsigned long original_width, unsigned long original_height, struct texture_override_layout *layout)
+	uint32_t original_width, uint32_t original_height, struct texture_override_layout *layout)
 {
-	unsigned long factor;
+	uint32_t factor;
 	uint32_t level, largest;
 	size_t offset = TEXTURE_OVERRIDE_HEADER_SIZE;
 

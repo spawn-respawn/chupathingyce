@@ -15,6 +15,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
 /* (player_control.c, after the buy menu's) the local player's stick and
 buttons, when the switch is set */
 void shadowrun_test_carry_input(short local_player_index, real *throttle_forward, real *throttle_left,
-	unsigned long *unit_control_flags);
+	uint32_t *unit_control_flags);
 
 #endif

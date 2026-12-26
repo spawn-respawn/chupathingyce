@@ -23,14 +23,14 @@ sprites than the draw holds); and the ring disposed.
 void trace(char const *format, ...);
 void d3d8_log_begin(void);
 void d3d8_log_end(void);
-void *d3d8_log_game_memory(unsigned long bytes);
+void *d3d8_log_game_memory(uint32_t bytes);
 extern int d3d8_log_draw_type;
 extern int d3d8_log_fail_lock_at, d3d8_log_lock_count, d3d8_log_fail_create;
 
 struct rasterizer_debug_options rasterizer_debug_options;
 struct pixel_shader_definition pixel_shader;
 int halo_perf_log_on;
-unsigned long halo_perf_counters[64];
+uint32_t halo_perf_counters[64];
 
 boolean rasterizer_detail_objects_initialize(void);
 void rasterizer_detail_objects_dispose(void);
@@ -40,12 +40,12 @@ void _rasterizer_detail_objects_end(void);
 /* (the view's data, as rasterizer_xbox_detail_objects.c has it) */
 struct detail_object_cell_data
 {
-	long first_detail_object_index;
-	long detail_object_count;
+	int32_t first_detail_object_index;
+	int32_t detail_object_count;
 	short cell_x;
 	short cell_y;
 	float cell_z;
-	long first_vertex_index;
+	int32_t first_vertex_index;
 	void const *z_reference_vector;
 };
 
@@ -88,25 +88,25 @@ short main_get_window_count(void)
 	return window_count;
 }
 
-void *tag_get(long group_tag, long tag_index)
+void *tag_get(int32_t group_tag, int32_t tag_index)
 {
 	if (tag_index >= 10 && tag_index < 13)
 		return collections[tag_index - 10];
 	if (tag_index >= 20 && tag_index < 23)
 		return &bitmap_groups[tag_index - 20];
-	trace("tag_get %lx %ld (none)\n", (unsigned long)group_tag, tag_index);
+	trace("tag_get %x %d (none)\n", (uint32_t)group_tag, tag_index);
 	return NULL;
 }
 
-void *tag_block_get_element_with_size(struct tag_block const *block, long index, long element_size)
+void *tag_block_get_element_with_size(struct tag_block const *block, int32_t index, int32_t element_size)
 {
 	return XBOX_POINTER(char, block->address) + index * element_size;
 }
 
 /* a block of count elements of size bytes, zeroed, in the game's memory */
-static void *block(struct tag_block *block, long count, long size)
+static void *block(struct tag_block *block, int32_t count, int32_t size)
 {
-	void *elements = d3d8_log_game_memory((unsigned long)(count * size + 1));
+	void *elements = d3d8_log_game_memory((uint32_t)(count * size + 1));
 
 	csmemset(elements, 0, count * size + 1);
 	block->count = count;
@@ -124,10 +124,10 @@ void rasterizer_profile_end(short profile)
 	trace("rasterizer_profile_end %d\n", profile);
 }
 
-union point2d *rasterizer_set_texture(short stage, short bitmap_type, short bitmap_usage, long bitmap_definition_index,
+union point2d *rasterizer_set_texture(short stage, short bitmap_type, short bitmap_usage, int32_t bitmap_definition_index,
 	short bitmap_sequence_index)
 {
-	trace("rasterizer_set_texture %d %d %d %ld %d\n", stage, bitmap_type, bitmap_usage, bitmap_definition_index,
+	trace("rasterizer_set_texture %d %d %d %d %d\n", stage, bitmap_type, bitmap_usage, bitmap_definition_index,
 		bitmap_sequence_index);
 	return NULL;
 }
@@ -150,15 +150,15 @@ void rasterizer_set_pixel_shader(struct pixel_shader_definition const *definitio
 
 /* a collection: its type, its bitmap group, and its types (each with a
 sequence, sprites and fade distances) */
-static void collection(short index, short type, long map, long type_count)
+static void collection(short index, short type, int32_t map, int32_t type_count)
 {
 	unsigned char *definition = d3d8_log_game_memory(0x80);
 	unsigned char *types;
-	long type_index;
+	int32_t type_index;
 
 	csmemset(definition, 0, 0x80);
 	*(short *)definition = type;
-	*(long *)(definition + 0x40) = map;
+	*(int32_t *)(definition + 0x40) = map;
 	types = block((struct tag_block *)(definition + 0x44), type_count, 0x60);
 	for (type_index = 0; type_index < type_count; type_index++)
 	{
@@ -175,12 +175,12 @@ static void collection(short index, short type, long map, long type_count)
 }
 
 /* a bitmap group: sequences of sprites, and bitmaps */
-static void bitmap_group(short index, long sequence_count, long sprites_per_sequence)
+static void bitmap_group(short index, int32_t sequence_count, int32_t sprites_per_sequence)
 {
 	struct bitmap_group *group = &bitmap_groups[index];
 	unsigned char *sequences = block(&group->sequences, sequence_count, 0x40);
 	struct bitmap_data *bitmaps = block(&group->bitmaps, 2, sizeof(struct bitmap_data));
-	long sequence_index, sprite_index;
+	int32_t sequence_index, sprite_index;
 
 	bitmaps[0].width = 64;
 	bitmaps[0].height = 32;
@@ -213,7 +213,7 @@ int main(void)
 	unsigned char *palette;
 	unsigned char *objects;
 	unsigned char *data;
-	long index;
+	int32_t index;
 
 	d3d8_log_begin();
 	/* (every draw's vertex type, for the layout check) */
@@ -222,7 +222,7 @@ int main(void)
 	/* the scenario's palette: collections 10, 11 and 12 */
 	palette = block(&the_scenario.detail_object_collection_palette, 3, 0x30);
 	for (index = 0; index < 3; index++)
-		*(long *)(palette + index * 0x30 + 0xC) = 10 + index;
+		*(int32_t *)(palette + index * 0x30 + 0xC) = 10 + index;
 	collection(0, NONE, 20, 3);
 	collection(1, 2, 21, 17);
 	collection(2, 1, 22, 0);
@@ -304,7 +304,7 @@ int main(void)
 		short cell;
 
 		for (cell = 0; cell < 3; cell++)
-			trace("cell %ld %d: first vertex %ld, %ld objects\n", index, cell, cells[index][cell].first_vertex_index,
+			trace("cell %d %d: first vertex %d, %d objects\n", index, cell, cells[index][cell].first_vertex_index,
 				cells[index][cell].detail_object_count);
 	}
 	_rasterizer_detail_objects_draw(&view);

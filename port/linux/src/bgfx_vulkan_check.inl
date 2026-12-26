@@ -123,7 +123,7 @@ static const char *bg_vulkan_driver_name(VkDriverId id)
 
 /* the driver's version as it numbers it: NVIDIA's 10.8.8.6 bits (major
 in the top ten), the others Vulkan's 10.10.12; major * 1000 + minor */
-static unsigned long bg_vulkan_driver_version(const struct bg_vulkan_gpu *gpu)
+static uint32_t bg_vulkan_driver_version(const struct bg_vulkan_gpu *gpu)
 {
 	if (gpu->driver_id == VK_DRIVER_ID_NVIDIA_PROPRIETARY || (!gpu->driver_id && gpu->vendor == 0x10de))
 		return (gpu->version >> 22) * 1000ul + ((gpu->version >> 14) & 0xff);
@@ -131,10 +131,10 @@ static unsigned long bg_vulkan_driver_version(const struct bg_vulkan_gpu *gpu)
 }
 
 /* a rule's version: "470" (470000) or "23.1" (23001) */
-static unsigned long bg_vulkan_rule_version(const char *text)
+static uint32_t bg_vulkan_rule_version(const char *text)
 {
 	char *end;
-	unsigned long major = strtoul(text, &end, 10), minor = 0;
+	uint32_t major = strtoul(text, &end, 10), minor = 0;
 
 	if (*end == '.')
 		minor = strtoul(end + 1, NULL, 10);

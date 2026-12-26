@@ -1,0 +1,3 @@
+Workspace {
+    members: ["engine/input", "engine/core", "engine/physics", "engine/simulation", "engine/math", "engine/animation", "engine/render", "engine/serialization", "engine/assets", "engine/platform", "engine/state", "engine/memory", "engine/entities", "engine/audio", "engine/ai", "engine/navigation", "engine/network", "tools/halo_import", "games/halo/assets/media/v5", "games/halo_chupa", "games/halo/native"]
+}

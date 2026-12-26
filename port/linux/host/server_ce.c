@@ -62,20 +62,20 @@ int chat_host_welcome_everyone(void);
 #include "gamespy_listing.h"
 
 /* (game_engine_ctf.c's and the other game types', the server's) */
-void game_engine_ctf_get_state(long scores[2], long *flag_swap_timer);
-void game_engine_oddball_get_state(long const **individual_scores, long const **team_scores, long const **ball_owners);
-long const *game_engine_king_get_state(long *hill_id);
-void game_engine_race_get_state(long const **first_flags, long const **lap_flags, long const **team_laps,
-	unsigned long *lap_completed_value, long *rally_flag);
+void game_engine_ctf_get_state(int32_t scores[2], int32_t *flag_swap_timer);
+void game_engine_oddball_get_state(int32_t const **individual_scores, int32_t const **team_scores, int32_t const **ball_owners);
+int32_t const *game_engine_king_get_state(int32_t *hill_id);
+void game_engine_race_get_state(int32_t const **first_flags, int32_t const **lap_flags, int32_t const **team_laps,
+	uint32_t *lap_completed_value, int32_t *rally_flag);
 /* (network_server_manager_internal.h's) */
 struct network_game *network_game_server_get_game(struct network_game_server *server);
 /* (port/linux/game/network_distributed.c's: bans.txt) */
-boolean network_distributed_banned(unsigned long address, char const *hardware_id);
+boolean network_distributed_banned(uint32_t address, char const *hardware_id);
 /* (the host's rules', port/linux/game/host_rules.h: sv_lock) */
 boolean host_rules_joins_locked(void);
 /* (and its limit on the machines of one address: max_machines_per_address) */
-boolean network_distributed_address_full(unsigned long address, unsigned long const *others, short count);
-long network_distributed_address_limit(void);
+boolean network_distributed_address_full(uint32_t address, uint32_t const *others, short count);
+int32_t network_distributed_address_limit(void);
 
 enum
 {
@@ -142,40 +142,40 @@ struct ce_client
 	int peer;
 	/* its machine in the game (network_game_server_port_add_virtual_machine;
 	NONE: none), whose player at controller 0 is its player */
-	long machine_index;
+	int32_t machine_index;
 	char name[13];
-	unsigned long address;
+	uint32_t address;
 	boolean added;
 	boolean loaded;
 	/* what this client was told of each player (by absolute index):
 	added, and the unit created for it */
-	long announced[TRACKED_PLAYERS];
-	long announced_team[TRACKED_PLAYERS];
+	int32_t announced[TRACKED_PLAYERS];
+	int32_t announced_team[TRACKED_PLAYERS];
 	int announced_list[TRACKED_PLAYERS];
-	long unit_sent[TRACKED_PLAYERS];
+	int32_t unit_sent[TRACKED_PLAYERS];
 	/* each player's last unit it was told died: taken away once our game
 	takes the body away */
-	long body[TRACKED_PLAYERS];
+	int32_t body[TRACKED_PLAYERS];
 	/* each player's biped as it was told last (biped_state), that
 	update's baseline number and tick */
 	int biped_sent[TRACKED_PLAYERS];
 	int biped_baseline[TRACKED_PLAYERS];
-	long biped_tick[TRACKED_PLAYERS];
+	int32_t biped_tick[TRACKED_PLAYERS];
 	/* the items (weapons, equipment) it was told of, by wire number: the
 	object, where it is (ITEM_*), on whom, its baseline number, where it
 	was and its rounds as told last, and when */
-	long item[NETWORK_OBJECTS + 1];
+	int32_t item[NETWORK_OBJECTS + 1];
 	char item_state[NETWORK_OBJECTS + 1];
-	long item_holder[NETWORK_OBJECTS + 1];
+	int32_t item_holder[NETWORK_OBJECTS + 1];
 	unsigned char item_baseline[NETWORK_OBJECTS + 1];
 	float item_position[NETWORK_OBJECTS + 1][3];
 	int item_rounds[NETWORK_OBJECTS + 1];
 	/* (and its team as told: a client takes an object's team only as it is
 	created) */
 	short item_owner[NETWORK_OBJECTS + 1];
-	long item_tick[NETWORK_OBJECTS + 1];
+	int32_t item_tick[NETWORK_OBJECTS + 1];
 	/* each player's vehicle and seat as it was told (NONE: on foot) */
-	long vehicle_sent[TRACKED_PLAYERS];
+	int32_t vehicle_sent[TRACKED_PLAYERS];
 	/* when each other player's place is told, and its sequence number
 	(ce_place_due, ce_messages.h) */
 	struct ce_place_state place[TRACKED_PLAYERS];
@@ -185,7 +185,7 @@ struct ce_client
 	team never moves under its biped; by absolute index, with the player
 	it was given to */
 	signed char ffa_team[TRACKED_PLAYERS];
-	long ffa_player[TRACKED_PLAYERS];
+	int32_t ffa_player[TRACKED_PLAYERS];
 	int update_id;
 	int local_sequence;
 	/* where its biped was as the update being played began (Custom
@@ -195,7 +195,7 @@ struct ce_client
 	int start_update_id;
 	boolean have_start;
 	/* or, in a vehicle's seat, the vehicle and its motion then */
-	long start_vehicle;
+	int32_t start_vehicle;
 	struct ce_vehicle_motion start_motion;
 	/* the scores and numbers it was told last (by absolute index) */
 	int scores_sent[CE_GAME_PLAYERS];
@@ -206,9 +206,9 @@ struct ce_client
 	boolean statistics_known[TRACKED_PLAYERS];
 	boolean scores_known;
 	/* Capture the Flag's scores and flag swap timer as told last */
-	long ctf_scores_sent[2];
-	long ctf_swap_sent;
-	long ctf_team_sent;
+	int32_t ctf_scores_sent[2];
+	int32_t ctf_swap_sent;
+	int32_t ctf_team_sent;
 	boolean ctf_known;
 	/* the other game types' state as told last (game_type_state) */
 	unsigned int game_type_sent[CE_GAME_TYPE_VALUES];
@@ -217,17 +217,17 @@ struct ce_client
 	changes */
 	struct ce_network_player roster[CE_GAME_PLAYERS];
 	/* each of those slots' player (its datum handle; NONE: none) */
-	long roster_players[CE_GAME_PLAYERS];
+	int32_t roster_players[CE_GAME_PLAYERS];
 	int roster_count;
 	boolean roster_known;
 	/* what the roster was built from as it was told last (roster_signature)
 	and the client's own player then */
-	unsigned long roster_signature;
-	long roster_own_player;
+	uint32_t roster_signature;
+	int32_t roster_own_player;
 	boolean welcomed;
 	/* when it first had the map loaded (system_milliseconds; 0: not yet):
 	the welcome line comes a while after */
-	unsigned long joined_time;
+	uint32_t joined_time;
 	/* the update being played (its ticks left), as the client's own game
 	plays it: each update holds for its tick count, in order (but a client
 	that got ahead is caught up: its game keeps only its last few updates
@@ -247,23 +247,23 @@ struct ce_client
 	short weapon_choice;
 	short grenade_choice;
 	short zoom_choice;
-	long choice_unit;
+	int32_t choice_unit;
 	/* a zoom chosen while a weapon was still being readied: given once the
 	weapon is in hand (its levels are the new weapon's); NONE: none */
 	int pending_zoom;
-	long chosen_unit;
+	int32_t chosen_unit;
 	/* when its actions last changed (system_milliseconds; 0: not yet), for
 	the AFK limit (server_conduct.c) */
-	unsigned long input_time;
+	uint32_t input_time;
 	int ticks_left;
 	/* between games (CE_PHASE_*), since when, the game's end as told (its
 	postgame mode), and the scores' keep-alive last sent */
 	int phase;
-	unsigned long phase_time;
+	uint32_t phase_time;
 	int postgame_sent;
-	unsigned long keep_alive_time;
+	uint32_t keep_alive_time;
 	/* when its keep-alives' pings were last made (game ticks) */
-	long pings_tick;
+	int32_t pings_tick;
 };
 
 static struct
@@ -281,14 +281,14 @@ static struct
 	struct ce_client clients[CE_CLIENTS];
 	/* each wire number's object, and (an item's) its definition and where
 	it was last tick */
-	long objects[NETWORK_OBJECTS + 1];
-	long object_definitions[NETWORK_OBJECTS + 1];
+	int32_t objects[NETWORK_OBJECTS + 1];
+	int32_t object_definitions[NETWORK_OBJECTS + 1];
 	float object_positions[NETWORK_OBJECTS + 1][3];
 	/* the game tick each wire number was given */
-	long object_ticks[NETWORK_OBJECTS + 1];
+	int32_t object_ticks[NETWORK_OBJECTS + 1];
 	/* joins waiting for a game to start */
 	struct ce_event waiting[CE_GAME_PLAYERS];
-	unsigned long waiting_time[CE_GAME_PLAYERS];
+	uint32_t waiting_time[CE_GAME_PLAYERS];
 	int waiting_count;
 	/* no game played since the last one: the objects' wire numbers start
 	over with the next */
@@ -298,13 +298,13 @@ static struct
 	/* the server is showing a HUD message (server_ce_showing_message) */
 	boolean showing_message;
 	/* what every client's roster is built from, this tick (roster_signature) */
-	unsigned long roster_signature;
+	uint32_t roster_signature;
 } ce;
 
 /* ---------- objects' wire numbers */
 
 static int network_object(
-	long object_index,
+	int32_t object_index,
 	boolean allocate)
 {
 	int number;
@@ -339,7 +339,7 @@ own servers (which tell a client of an item only when one comes back after
 it was taken). Each wire number's item's definition and place are kept
 from the tick before, to know its replacement by */
 static void held_weapons_update(void);
-static long weapon_holder(long weapon_index);
+static int32_t weapon_holder(int32_t weapon_index);
 
 static void items_kept(
 	void)
@@ -412,7 +412,7 @@ its wire number (items_kept); while the old one stays it is not told (a
 client sees the one item there), and once the old one is taken it is told
 as an item come back */
 static boolean item_waits(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	int number;
@@ -454,7 +454,7 @@ always numbered within its own player table (a game of more players
 than 16 tells each client 16 of them). A player not in its roster: 0 */
 static int network_player_number(
 	struct ce_client const *client,
-	long player_index)
+	int32_t player_index)
 {
 	int slot;
 
@@ -472,7 +472,7 @@ static int network_player_number(
 shown as it is (engine_told), with teams; any other (Bomb, shown as
 Slayer) is a free for all to it. The roster and every player's and
 biped's team follow this one test */
-static boolean engine_told(long engine);
+static boolean engine_told(int32_t engine);
 
 static boolean ce_team_game(
 	void)
@@ -489,7 +489,7 @@ to it takes the lowest team no other there holds. So no two of a client's
 before it leave */
 static void ffa_teams(
 	struct ce_client *client,
-	long const *players,
+	int32_t const *players,
 	int count)
 {
 	unsigned int used = 0;
@@ -500,8 +500,8 @@ static void ffa_teams(
 	{
 		for (slot = 0; slot < count; slot++)
 		{
-			long player_index = players[slot];
-			long absolute;
+			int32_t player_index = players[slot];
+			int32_t absolute;
 			int team;
 
 			if (player_index == NONE || (absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)) >= TRACKED_PLAYERS)
@@ -530,13 +530,13 @@ static void ffa_teams(
 all (each player its own team) the team ffa_teams gave it on that client */
 static int client_team(
 	struct ce_client const *client,
-	long player_index)
+	int32_t player_index)
 {
-	long team = player_index == NONE ? NONE : player_get(player_index)->team_index;
+	int32_t team = player_index == NONE ? NONE : player_get(player_index)->team_index;
 
 	if (!ce_team_game() && player_index != NONE)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 		if (absolute < TRACKED_PLAYERS && client->ffa_player[absolute] == player_index)
 			return client->ffa_team[absolute];
@@ -564,7 +564,7 @@ static void put_text(
 /* whether a game type is shown to Custom Edition clients as it is (its
 state told them as it changes): the others stay Slayer to them */
 static boolean engine_told(
-	long engine)
+	int32_t engine)
 {
 	return engine == game_engine_slayer || engine == game_engine_ctf || engine == game_engine_oddball ||
 		engine == game_engine_king || engine == game_engine_race;
@@ -662,7 +662,7 @@ static void settings_from_variant(
 team game the game's own; in a free-for-all each player's own (its slot),
 which past 16 players wraps (a client holds at most 16 players anyway) */
 static int wire_team(
-	long team)
+	int32_t team)
 {
 	if (team == NONE || team < 0)
 		return 0;
@@ -671,7 +671,7 @@ static int wire_team(
 
 /* a player's team as the game has it (the network game's own record can
 lag behind its auto balance and moves), by machine and controller */
-static long network_player_team(
+static int32_t network_player_team(
 	struct network_player const *player)
 {
 	struct data_iterator iterator;
@@ -694,7 +694,7 @@ static long network_player_team(
 
 /* a network game's player's datum (its handle), by machine and
 controller: NONE while the game has none for it */
-static long network_player_datum(
+static int32_t network_player_datum(
 	struct network_player const *player)
 {
 	struct data_iterator iterator;
@@ -717,7 +717,7 @@ static long network_player_datum(
 
 /* a client's player (its datum handle): its machine's, at controller 0;
 NONE while the game has none for it */
-static long client_player(
+static int32_t client_player(
 	struct ce_client const *client)
 {
 	struct data_iterator iterator;
@@ -746,9 +746,9 @@ static long client_player(
 static void game_settings_for(
 	int peer,
 	char const *name,
-	long own_player,
+	int32_t own_player,
 	struct ce_game_settings *settings,
-	long *slot_players)
+	int32_t *slot_players)
 {
 	struct dedicated_status status;
 	struct network_game_server *server = global_network_game_server_get();
@@ -757,7 +757,7 @@ static void game_settings_for(
 	boolean own_listed = FALSE;
 	int machine = 15;
 	int others = 0;
-	long index;
+	int32_t index;
 
 	dedicated_server_get_status(&status);
 	if (slot_players)
@@ -782,7 +782,7 @@ static void game_settings_for(
 		{
 			struct network_player *player = &game->players[index];
 			struct ce_network_player *slot = &settings->players[settings->player_count];
-			long team;
+			int32_t team;
 			boolean is_own;
 
 			if (!network_player_is_valid(player))
@@ -795,7 +795,7 @@ static void game_settings_for(
 			past the first TRACKED_PLAYERS is never added to it) */
 			if (!is_own)
 			{
-				long datum = network_player_datum(player);
+				int32_t datum = network_player_datum(player);
 
 				if (datum != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(datum) >= TRACKED_PLAYERS)
 					continue;
@@ -847,15 +847,15 @@ static void game_settings_for(
 players (who, where, their names and colors) and each player's team as
 the game has it. Taken once a tick; a client's roster is built again only
 as it changes */
-static unsigned long roster_signature(
+static uint32_t roster_signature(
 	void)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
-	unsigned long hash = 2166136261u;
-	long index;
+	uint32_t hash = 2166136261u;
+	int32_t index;
 
-#define ROSTER_MIX(value) (hash = (hash ^ (unsigned long)(value)) * 16777619u)
+#define ROSTER_MIX(value) (hash = (hash ^ (uint32_t)(value)) * 16777619u)
 	if (game)
 	{
 		ROSTER_MIX(game->player_count);
@@ -895,7 +895,7 @@ static unsigned long roster_signature(
 static void roster_told(
 	struct ce_client *client,
 	struct ce_game_settings const *settings,
-	long const *slot_players)
+	int32_t const *slot_players)
 {
 	csmemcpy(client->roster, settings->players, sizeof(client->roster));
 	/* (a player numbered differently now: its numbers told again under
@@ -914,7 +914,7 @@ static void roster_told(
 static void ffa_teams_told(
 	struct ce_client *client,
 	struct ce_game_settings *settings,
-	long const *slot_players)
+	int32_t const *slot_players)
 {
 	int slot;
 
@@ -923,7 +923,7 @@ static void ffa_teams_told(
 	ffa_teams(client, slot_players, settings->player_count);
 	for (slot = 0; slot < settings->player_count; slot++)
 	{
-		long player_index = slot_players[slot];
+		int32_t player_index = slot_players[slot];
 
 		if (player_index != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) < TRACKED_PLAYERS &&
 			client->ffa_player[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] == player_index)
@@ -942,8 +942,8 @@ static void send_roster(
 	struct ce_game_settings settings;
 	struct ce_payload payload;
 	unsigned char out[PAYLOAD_SIZE];
-	long slot_players[CE_GAME_PLAYERS];
-	long own_player = client_player(client);
+	int32_t slot_players[CE_GAME_PLAYERS];
+	int32_t own_player = client_player(client);
 
 	/* (nothing it is built from changed: the same roster) */
 	if (client->roster_known && client->roster_signature == ce.roster_signature && client->roster_own_player == own_player)
@@ -1006,7 +1006,7 @@ static void client_reset(
 	struct ce_client *client)
 {
 	struct ce_client kept = *client;
-	long index;
+	int32_t index;
 
 	csmemset(client, 0, sizeof(*client));
 	client->active = TRUE;
@@ -1062,11 +1062,11 @@ was gone before it was taken */
 static boolean accept_join(
 	int peer,
 	char const *name,
-	long own_player)
+	int32_t own_player)
 {
 	static const unsigned char begin_game[] = { 1, 0, 0, 0, 0, CE_MESSAGE_BEGIN_GAME };
 	struct ce_game_settings settings;
-	long slot_players[CE_GAME_PLAYERS];
+	int32_t slot_players[CE_GAME_PLAYERS];
 	struct ce_payload payload;
 	unsigned char out[PAYLOAD_SIZE];
 
@@ -1137,9 +1137,9 @@ static boolean rejoin(
 order) goes past max_machines_per_address: the other machines in the game
 and the other Custom Edition clients counted by theirs */
 static boolean address_full(
-	unsigned long address)
+	uint32_t address)
 {
-	unsigned long others[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	uint32_t others[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	boolean counted[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -1152,8 +1152,8 @@ static boolean address_full(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL && count < HALO_PORT_MAXIMUM_NETWORK_MACHINES)
 	{
-		long machine_index = player->network_player_data.machine_index;
-		unsigned long other;
+		int32_t machine_index = player->network_player_data.machine_index;
+		uint32_t other;
 
 		if (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES || counted[machine_index])
 			continue;
@@ -1166,7 +1166,7 @@ static boolean address_full(
 	game yet: one just in, or between games) */
 	for (index = 0; index < CE_CLIENTS && count < HALO_PORT_MAXIMUM_NETWORK_MACHINES; index++)
 	{
-		long machine_index = ce.clients[index].machine_index;
+		int32_t machine_index = ce.clients[index].machine_index;
 
 		if (ce.clients[index].active && (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES ||
 			!counted[machine_index]))
@@ -1271,7 +1271,7 @@ static boolean join(
 	{
 		struct network_game_server *server = global_network_game_server_get();
 		struct network_game *game = server ? network_game_server_get_game(server) : NULL;
-		long coming = 0;
+		int32_t coming = 0;
 
 		for (index = 0; index < CE_CLIENTS; index++)
 		{
@@ -1312,10 +1312,10 @@ static boolean join(
 	team the game gave it: in the lobby, once the game it waits for plays) */
 	ce.clients[index].phase = CE_PHASE_LOBBY;
 	if (status.state == _dedicated_state_lobby)
-		error(_error_silent, "ce: Custom Edition player \"%s\" waits in the lobby as machine #%ld", event->name,
+		error(_error_silent, "ce: Custom Edition player \"%s\" waits in the lobby as machine #%d", event->name,
 			client->machine_index);
 	else
-		error(_error_silent, "ce: Custom Edition player \"%s\" joins as machine #%ld", event->name, client->machine_index);
+		error(_error_silent, "ce: Custom Edition player \"%s\" joins as machine #%d", event->name, client->machine_index);
 	return FALSE;
 }
 
@@ -1343,7 +1343,7 @@ static void leave(
 
 static void put_object_start(
 	struct ce_object_create *create,
-	long object_index,
+	int32_t object_index,
 	int number)
 {
 	struct object_datum *object = object_get(object_index);
@@ -1364,7 +1364,7 @@ static void put_object_start(
 of 1 (what a client's game needs to fire it as its holder's actions say) */
 static void put_weapon_state(
 	struct ce_weapon_create *create,
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	int index;
@@ -1382,7 +1382,7 @@ static void put_weapon_state(
 
 /* a weapon's rounds left, as one number (to see a change) */
 static int weapon_rounds(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 
@@ -1393,9 +1393,9 @@ static int weapon_rounds(
 static void item_told(
 	struct ce_client *client,
 	int number,
-	long object_index,
+	int32_t object_index,
 	int state,
-	long holder,
+	int32_t holder,
 	int baseline)
 {
 	struct object_datum *object = object_get(object_index);
@@ -1414,7 +1414,7 @@ static void item_told(
 
 /* what a biped update carries, as one number (to see a change) */
 static int biped_state(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1424,8 +1424,8 @@ static int biped_state(
 
 static void send_unit(
 	struct ce_client *client,
-	long player_index,
-	long unit_index)
+	int32_t player_index,
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct ce_biped_create biped;
@@ -1445,7 +1445,7 @@ static void send_unit(
 	spawn.team = (unsigned int)client_team(client, player_index);
 	for (index = 0; index < MAXIMUM_WEAPONS_PER_UNIT; index++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[index];
+		int32_t weapon_index = unit->unit.weapon_object_indices[index];
 		struct ce_weapon_create weapon;
 		int number;
 
@@ -1489,7 +1489,7 @@ made: white) */
 	length = ce_payload_end(&payload);
 	ce_transport_send(client->peer, out, length, TRUE);
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 		client->biped_sent[absolute] = biped_state(unit_index);
 		client->biped_baseline[absolute] = 1;
@@ -1502,8 +1502,8 @@ grenades) */
 static void put_biped_update(
 	struct ce_client *client,
 	struct ce_payload *payload,
-	long absolute,
-	long unit_index)
+	int32_t absolute,
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct ce_biped_update update;
@@ -1550,7 +1550,7 @@ static int throttle_bits(
 
 static void send_delete(
 	struct ce_client *client,
-	long object_index)
+	int32_t object_index)
 {
 	struct ce_payload payload;
 	unsigned char out[32];
@@ -1595,7 +1595,7 @@ static void player_statistics(
 	{
 		short const *specific = (short const *)&player->statistics.multiplayer_statistics;
 
-		long engine = game_engine ? game_engine_get_variant()->game_engine_index : NONE;
+		int32_t engine = game_engine ? game_engine_get_variant()->game_engine_index : NONE;
 
 		for (index = 0; index < 3; index++)
 			statistics->game_specific[index] = specific[index] & 0xffff;
@@ -1618,7 +1618,7 @@ static int game_type_state(
 	unsigned int values[CE_GAME_TYPE_VALUES],
 	int *count)
 {
-	long engine = game_engine ? game_engine_get_variant()->game_engine_index : NONE;
+	int32_t engine = game_engine ? game_engine_get_variant()->game_engine_index : NONE;
 	int slot, team;
 
 	csmemset(values, 0, sizeof(unsigned int) * CE_GAME_TYPE_VALUES);
@@ -1627,7 +1627,7 @@ static int game_type_state(
 #define BY_PLAYER(out, array) \
 	for (slot = 0; slot < client->roster_count && slot < CE_GAME_PLAYERS; slot++) \
 	{ \
-		long player_index = client->roster_players[slot]; \
+		int32_t player_index = client->roster_players[slot]; \
 		if (player_index != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) < HALO_PORT_MAXIMUM_NETWORK_PLAYERS) \
 			(out)[slot] = (unsigned int)(array)[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)]; \
 	}
@@ -1645,15 +1645,15 @@ static int game_type_state(
 			(out)[team] = 0; \
 		for (slot = 0; slot < client->roster_count && slot < CE_GAME_PLAYERS; slot++) \
 		{ \
-			long player_index = client->roster_players[slot]; \
-			long own_team = player_index == NONE ? NONE : player_get(player_index)->team_index; \
+			int32_t player_index = client->roster_players[slot]; \
+			int32_t own_team = player_index == NONE ? NONE : player_get(player_index)->team_index; \
 			if (own_team >= 0 && own_team < HALO_PORT_MAXIMUM_NETWORK_PLAYERS) \
 				(out)[client_team(client, player_index)] = (unsigned int)(array)[own_team]; \
 		} \
 	}
 	if (engine == game_engine_oddball)
 	{
-		long const *individual, *teams, *owners;
+		int32_t const *individual, *teams, *owners;
 		int ball;
 
 		game_engine_oddball_get_state(&individual, &teams, &owners);
@@ -1679,8 +1679,8 @@ static int game_type_state(
 	}
 	if (engine == game_engine_king)
 	{
-		long hill;
-		long const *scores = game_engine_king_get_state(&hill);
+		int32_t hill;
+		int32_t const *scores = game_engine_king_get_state(&hill);
 
 		BY_TEAM(values, scores);
 		/* (times in seconds, as Oddball's) */
@@ -1692,9 +1692,9 @@ static int game_type_state(
 	}
 	if (engine == game_engine_race)
 	{
-		long const *first_flags, *lap_flags, *team_laps;
-		unsigned long lap_completed;
-		long rally;
+		int32_t const *first_flags, *lap_flags, *team_laps;
+		uint32_t lap_completed;
+		int32_t rally;
 
 		game_engine_race_get_state(&first_flags, &lap_flags, &team_laps, &lap_completed, &rally);
 		BY_TEAM(values, team_laps);
@@ -1754,9 +1754,9 @@ static void send_scores(
 	it starts again: a client counts it down itself) */
 	if (game_engine && game_engine_get_variant()->game_engine_index == game_engine_ctf)
 	{
-		long scores[2], swap_timer;
+		int32_t scores[2], swap_timer;
 
-		long team_with_flag = 0;
+		int32_t team_with_flag = 0;
 
 		game_engine_ctf_get_state(scores, &swap_timer);
 		/* (one flag: the team whose flag it is, as Custom Edition's own
@@ -1821,7 +1821,7 @@ static void send_scores(
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct ce_player_statistics statistics;
 
 		if (absolute >= TRACKED_PLAYERS || client->announced[absolute] != iterator.datum_index ||
@@ -1848,7 +1848,7 @@ static void send_scores(
 client was not told of) */
 static int unit_player_number(
 	struct ce_client *client,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -1858,7 +1858,7 @@ static int unit_player_number(
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 		if (player->unit_index == unit_index && absolute < TRACKED_PLAYERS && client->unit_sent[absolute] == unit_index)
 			return network_player_number(client, iterator.datum_index);
@@ -1870,7 +1870,7 @@ static void put_item_update(
 	struct ce_client *client,
 	struct ce_payload *payload,
 	int number,
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct ce_weapon_update update;
@@ -1899,8 +1899,8 @@ weapon a unit holds but is not using is detached from it, so its parent
 says nothing of who holds it) */
 static struct
 {
-	long weapon[HELD_WEAPONS];
-	long holder[HELD_WEAPONS];
+	int32_t weapon[HELD_WEAPONS];
+	int32_t holder[HELD_WEAPONS];
 	int count;
 } held;
 
@@ -1929,8 +1929,8 @@ static void held_weapons_update(
 }
 
 /* who holds a weapon (in hand or put away), else its parent */
-static long weapon_holder(
-	long weapon_index)
+static int32_t weapon_holder(
+	int32_t weapon_index)
 {
 	struct object_datum *object = object_get(weapon_index);
 	int index;
@@ -1975,7 +1975,7 @@ static void update_items(
 	object_iterator_new(&iterator, _object_mask_weapon, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
-		long holder = weapon_holder(iterator.index);
+		int32_t holder = weapon_holder(iterator.index);
 		int holder_player = holder == NONE ? 0 : unit_player_number(client, holder);
 		struct ce_action_result result;
 		int dropped = 0, other;
@@ -2025,7 +2025,7 @@ static void update_items(
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
 		boolean weapon = TEST_FLAG(_object_mask_weapon, object->object.type);
-		long holder = weapon ? weapon_holder(iterator.index) : object->object.parent_object_index;
+		int32_t holder = weapon ? weapon_holder(iterator.index) : object->object.parent_object_index;
 		int holder_player = holder == NONE ? 0 : unit_player_number(client, holder);
 
 		/* (a full payload: the rest next tick) */
@@ -2073,7 +2073,7 @@ static void update_items(
 			/* (let go, not for another: by a player still in the game (a flag
 			or ball dropped), the drop its client's game plays, as Custom
 			Edition's own server tells it; then put where it fell) */
-			long former = client->item_holder[number];
+			int32_t former = client->item_holder[number];
 			int former_number = former == NONE ? 0 : network_object(former, FALSE);
 
 			if (former_number && object_try_and_get(former) && unit_player_number(client, former))
@@ -2103,7 +2103,7 @@ static void update_items(
 }
 
 static void vehicle_motion(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct ce_vehicle_motion *motion)
 {
 	struct object_datum *vehicle = object_get(vehicle_index);
@@ -2126,7 +2126,7 @@ static void put_vehicle_update(
 	struct ce_client *client,
 	struct ce_payload *payload,
 	int number,
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct object_datum *vehicle = object_get(vehicle_index);
 	struct ce_vehicle_update update;
@@ -2169,7 +2169,7 @@ static void update_vehicles(
 			/* (its weapons first, their parent it) */
 			for (index = 0; index < 4 && index < MAXIMUM_WEAPONS_PER_UNIT; index++)
 			{
-				long weapon_index = vehicle->unit.weapon_object_indices[index];
+				int32_t weapon_index = vehicle->unit.weapon_object_indices[index];
 				struct ce_weapon_create weapon;
 				int weapon_number;
 
@@ -2223,12 +2223,12 @@ it: the action of getting in, or the unit out) */
 static void update_seat(
 	struct ce_client *client,
 	struct ce_payload *reliable,
-	long player_index,
+	int32_t player_index,
 	struct player_datum *player)
 {
-	long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	struct unit_datum *unit = player->unit_index == NONE ? NULL : unit_get(player->unit_index);
-	long vehicle_index = unit ? unit->object.parent_object_index : NONE;
+	int32_t vehicle_index = unit ? unit->object.parent_object_index : NONE;
 	short seat = unit ? unit->unit.parent_seat_index : NONE;
 	int vehicle_number = vehicle_index == NONE ? 0 : network_object(vehicle_index, FALSE);
 
@@ -2264,11 +2264,11 @@ static void update_client(
 	struct player_datum *player;
 	struct ce_payload payload, reliable;
 	unsigned char out[PAYLOAD_SIZE], reliable_out[PAYLOAD_SIZE];
-	long own_player = client_player(client);
+	int32_t own_player = client_player(client);
 	boolean any = FALSE;
 	int length, list;
 	/* (the players whose places this tick's payload carries) */
-	long told[TRACKED_PLAYERS];
+	int32_t told[TRACKED_PLAYERS];
 	int told_count = 0, index;
 
 	send_roster(client);
@@ -2277,8 +2277,8 @@ static void update_client(
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)) != NULL)
 	{
-		long player_index = iterator.datum_index;
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+		int32_t player_index = iterator.datum_index;
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 		if (absolute >= TRACKED_PLAYERS)
 			continue;
@@ -2321,7 +2321,7 @@ static void update_client(
 		}
 		if (player->unit_index != client->unit_sent[absolute])
 		{
-			long old_unit = client->unit_sent[absolute];
+			int32_t old_unit = client->unit_sent[absolute];
 
 			if (old_unit != NONE)
 			{
@@ -2405,7 +2405,7 @@ static void update_client(
 			}
 			if (unit->object.parent_object_index != NONE)
 			{
-				long vehicle_index = unit->object.parent_object_index;
+				int32_t vehicle_index = unit->object.parent_object_index;
 				int vehicle_number = network_object(vehicle_index, FALSE);
 				boolean driving = vehicle_number && client->item[vehicle_number] == vehicle_index &&
 					TEST_FLAG(_object_mask_vehicle, object_get(vehicle_index)->object.type) &&
@@ -2483,9 +2483,9 @@ static boolean between_games(
 {
 	static const unsigned char game_over[] = { 1, 0, 0, 0, 0, CE_MESSAGE_GAME_OVER };
 	static const unsigned char keep_alive[] = { 1, 0, 0, CE_MESSAGE_POSTGAME_KEEP_ALIVE };
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	boolean in_game = status->state == _dedicated_state_in_game;
-	long mode = in_game || status->state == _dedicated_state_postgame ? game_engine_postgame_mode() : 0;
+	int32_t mode = in_game || status->state == _dedicated_state_postgame ? game_engine_postgame_mode() : 0;
 
 	/* (waiting in the lobby for its game: join answers it) */
 	if (client->phase == CE_PHASE_LOBBY)
@@ -2576,11 +2576,11 @@ static boolean between_games(
 
 /* ---------- public code */
 
-static struct ce_client *client_of_player(long player_index);
-long distributed_player_ping(short player_index);
+static struct ce_client *client_of_player(int32_t player_index);
+int32_t distributed_player_ping(short player_index);
 
-long server_ce_player_ping(
-	long player_index)
+int32_t server_ce_player_ping(
+	int32_t player_index)
 {
 	struct ce_client *client = client_of_player(player_index);
 	int ping;
@@ -2594,8 +2594,8 @@ long server_ce_player_ping(
 /* the ping of the Custom Edition client on a virtual machine, for
 distributed_player_ping (our clients' scoreboards, the server's log):
 NONE for any other machine, or one not timed yet */
-long server_ce_machine_ping(
-	long machine_index)
+int32_t server_ce_machine_ping(
+	int32_t machine_index)
 {
 	short index;
 
@@ -2631,8 +2631,8 @@ static void send_pings(
 		return;
 	for (slot = 0; slot < client->roster_count && count < CE_PING_ENTRIES; slot++)
 	{
-		long player_index = client->roster_players[slot];
-		long ping;
+		int32_t player_index = client->roster_players[slot];
+		int32_t ping;
 
 		if (player_index == NONE || !datum_try_and_get(player_data, player_index))
 			continue;
@@ -2652,12 +2652,12 @@ void server_ce_update(
 {
 	struct ce_event event;
 	struct dedicated_status status;
-	static long last_tick = NONE;
+	static int32_t last_tick = NONE;
 	short index;
 
 	if (!ce.configured)
 	{
-		long number;
+		int32_t number;
 
 		ce.configured = TRUE;
 		for (number = 0; number <= NETWORK_OBJECTS; number++)
@@ -2742,7 +2742,7 @@ void server_ce_update(
 	{
 		/* (but not a client told to reconnect, back from its address: the
 		next game is its, even if the game ends while it reconnects) */
-		unsigned long returning[CE_CLIENTS];
+		uint32_t returning[CE_CLIENTS];
 		int count = 0;
 
 		for (index = 0; index < CE_CLIENTS; index++)
@@ -2758,7 +2758,7 @@ void server_ce_update(
 		ce.between_games = TRUE;
 	else if (ce.between_games && game_engine_postgame_mode() == 0)
 	{
-		long number;
+		int32_t number;
 
 		for (number = 0; number <= NETWORK_OBJECTS; number++)
 		{
@@ -2836,11 +2836,11 @@ and 1 plasma (as the client's HUD shows them), zoom the level; all bits
 set is none */
 static void server_ce_choices(
 	struct ce_client *client,
-	long player_index,
+	int32_t player_index,
 	struct ce_client_update const *update,
 	struct player_action *action)
 {
-	long unit_index = player_index == NONE ? NONE : player_get(player_index)->unit_index;
+	int32_t unit_index = player_index == NONE ? NONE : player_get(player_index)->unit_index;
 	struct unit_datum *unit;
 
 	if (unit_index == NONE)
@@ -2878,7 +2878,7 @@ static void server_ce_choices(
 	if (client->pending_zoom != NONE && unit->unit.current_weapon_index == unit->unit.desired_weapon_index &&
 		action->desired_weapon_index == unit->unit.current_weapon_index)
 	{
-		long weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
+		int32_t weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
 		short levels = weapon_index == NONE ? 0 :
 			weapon_definition_get(weapon_get(weapon_index)->definition_index)->weapon.zoom_level_count;
 
@@ -2902,7 +2902,7 @@ ball) taken at once, and the unit's grenade (or the next) when none is
 left of the one held */
 static void game_choices(
 	struct ce_client *client,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	short must_be_readied_weapon;
@@ -2941,12 +2941,12 @@ for its tick count, in order (one that fell behind caught up); with none
 yet, or none read (its client between connections), still */
 static void client_action(
 	struct ce_client *client,
-	long player_index,
+	int32_t player_index,
 	boolean read_updates,
 	struct player_action *action)
 {
 	struct ce_client_update update;
-	long unit_index = player_get(player_index)->unit_index;
+	int32_t unit_index = player_get(player_index)->unit_index;
 	float forward, left;
 
 	game_choices(client, unit_index);
@@ -3011,7 +3011,7 @@ static void client_action(
 }
 
 void server_ce_take_actions(
-	long update_number)
+	int32_t update_number)
 {
 	short index;
 
@@ -3020,7 +3020,7 @@ void server_ce_take_actions(
 	for (index = 0; index < CE_CLIENTS; index++)
 	{
 		struct ce_client *client = &ce.clients[index];
-		long player_index = client_player(client);
+		int32_t player_index = client_player(client);
 		struct player_action action;
 		unsigned short control_flags;
 
@@ -3040,7 +3040,7 @@ void server_ce_take_actions(
 for a player not this machine's own): a Custom Edition player's held
 choices follow it, as a local player's do */
 static struct ce_client *client_of_player(
-	long player_index)
+	int32_t player_index)
 {
 	short index;
 
@@ -3053,7 +3053,7 @@ static struct ce_client *client_of_player(
 }
 
 void server_ce_set_desired_weapon(
-	long player_index,
+	int32_t player_index,
 	short desired_weapon_index)
 {
 	struct ce_client *client = client_of_player(player_index);
@@ -3063,7 +3063,7 @@ void server_ce_set_desired_weapon(
 }
 
 void server_ce_unzoom(
-	long player_index)
+	int32_t player_index)
 {
 	struct ce_client *client = client_of_player(player_index);
 
@@ -3120,8 +3120,8 @@ int server_ce_say(
 /* the Custom Edition client of this machine's and controller's player, if
 one */
 static struct ce_client *client_for_player(
-	long machine_index,
-	long controller_index)
+	int32_t machine_index,
+	int32_t controller_index)
 {
 	short index;
 
@@ -3141,9 +3141,9 @@ static struct ce_client *client_for_player(
 }
 
 boolean server_ce_kick(
-	long machine_index,
-	long controller_index,
-	unsigned long *address)
+	int32_t machine_index,
+	int32_t controller_index,
+	uint32_t *address)
 {
 	struct ce_client *client = client_for_player(machine_index, controller_index);
 
@@ -3157,9 +3157,9 @@ boolean server_ce_kick(
 }
 
 boolean server_ce_player(
-	long machine_index,
-	long controller_index,
-	unsigned long *address)
+	int32_t machine_index,
+	int32_t controller_index,
+	uint32_t *address)
 {
 	struct ce_client *client = client_for_player(machine_index, controller_index);
 
@@ -3169,8 +3169,8 @@ boolean server_ce_player(
 }
 
 boolean server_ce_tell(
-	long machine_index,
-	long controller_index,
+	int32_t machine_index,
+	int32_t controller_index,
 	char const *text)
 {
 	struct ce_client *client = client_for_player(machine_index, controller_index);
@@ -3182,8 +3182,8 @@ boolean server_ce_tell(
 }
 
 boolean server_ce_rcon(
-	long machine_index,
-	long controller_index,
+	int32_t machine_index,
+	int32_t controller_index,
 	char const *text)
 {
 	struct ce_client *client = client_for_player(machine_index, controller_index);
@@ -3225,7 +3225,7 @@ enum
 };
 
 static unsigned int ce_message_number(
-	long message)
+	int32_t message)
 {
 	if (message >= FIRST_GAME_TYPE_MESSAGE)
 		return (unsigned int)(message - FIRST_GAME_TYPE_MESSAGE + CE_FIRST_GAME_TYPE_MESSAGE);
@@ -3236,9 +3236,9 @@ static unsigned int ce_message_number(
 told to the player's Custom Edition client, as Custom Edition's own server
 tells it */
 void server_ce_multiplayer_message(
-	long player_index,
-	long message,
-	long message_data)
+	int32_t player_index,
+	int32_t message,
+	int32_t message_data)
 {
 	short index;
 
@@ -3255,7 +3255,7 @@ void server_ce_multiplayer_message(
 		struct ce_client *client = &ce.clients[index];
 		struct ce_payload payload;
 		unsigned char out[32];
-		long data = message_data;
+		int32_t data = message_data;
 
 		if (!client->active || !client->loaded || client->phase != CE_PHASE_PLAYING ||
 			client_player(client) != player_index)
@@ -3294,7 +3294,7 @@ it; but not one the server played for its own players' sake (a message's,
 a respawn's countdown, a teleporter's, the game's end), which a client
 plays itself */
 void server_ce_multiplayer_sound(
-	long sound_index)
+	int32_t sound_index)
 {
 	enum
 	{
@@ -3345,7 +3345,7 @@ void server_ce_multiplayer_sound(
 Moderation screen, a kick for cheating: network_server_manager.c): its
 client let go, as sv_kick lets it go */
 void server_ce_machine_dropped(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct ce_client *client = client_for_player(machine_index, 0);
 
@@ -3361,7 +3361,7 @@ void server_ce_status_flags(
 	struct game_variant_options const *options,
 	char *player_flags,
 	int size,
-	unsigned long *game_flags)
+	uint32_t *game_flags)
 {
 	struct ce_game_settings settings;
 	unsigned int flags;
@@ -3372,9 +3372,9 @@ void server_ce_status_flags(
 	*game_flags = flags;
 }
 
-unsigned long server_ce_input_time(
-	long machine_index,
-	long controller_index)
+uint32_t server_ce_input_time(
+	int32_t machine_index,
+	int32_t controller_index)
 {
 	struct ce_client *client = client_for_player(machine_index, controller_index);
 

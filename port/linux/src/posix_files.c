@@ -251,7 +251,7 @@ static pthread_mutex_t directory_handle_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static void *directory_handle_new(DIR *directory)
 {
-	unsigned long index;
+	uint32_t index;
 
 	if (!directory)
 		return NULL;
@@ -272,7 +272,7 @@ static void *directory_handle_new(DIR *directory)
 
 static DIR *directory_from_handle(void *handle, int release)
 {
-	unsigned long index = (unsigned long)handle - 1;
+	uint32_t index = (uint32_t)handle - 1;
 	DIR *directory = NULL;
 
 	if (index >= DIRECTORY_HANDLE_COUNT)
@@ -356,8 +356,8 @@ void posix_describe_address(void *address, char *buffer, posix_ulong size)
 
 	if (dladdr(address, &information) && information.dli_sname)
 	{
-		snprintf(buffer, size, "%p %s+%lu", address, information.dli_sname,
-			(unsigned long)((char *)address - (char *)information.dli_saddr));
+		snprintf(buffer, size, "%p %s+%u", address, information.dli_sname,
+			(uint32_t)((char *)address - (char *)information.dli_saddr));
 	}
 	else
 	{
@@ -368,7 +368,7 @@ void posix_describe_address(void *address, char *buffer, posix_ulong size)
 /* a code address's module (its file name) and the offset in it, which the
 build's symbols name whatever address the module was loaded at; 0 if no
 module has it (source/bitmaps/bitmaps.c) */
-int posix_code_address_offset(void const *address, char *module, unsigned long module_size,
+int posix_code_address_offset(void const *address, char *module, uint32_t module_size,
 	unsigned long long *offset)
 {
 	Dl_info information;

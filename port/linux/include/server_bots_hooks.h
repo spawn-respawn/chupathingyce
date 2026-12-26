@@ -43,9 +43,9 @@ int server_bots_present(void);
 statistics or the game list (mpbots.c's mpbots_game_has_bots) */
 int server_bots_game_has_bots(void);
 /* a machine is one of the bots' (Delta's roster marks it) */
-int server_bots_machine_is_bot(long machine_index);
+int server_bots_machine_is_bot(int32_t machine_index);
 /* the bots in the game now (the game list's count of them) */
-long server_bots_count(void);
+int32_t server_bots_count(void);
 /* the host's console: "bots <n>", "bot_skill <n>" and the rest; TRUE when
 it was one of the bots' commands */
 int server_bots_console_command(char const *text);

@@ -32,6 +32,8 @@ Conventions carried over from the Xbox:
 #include "halo_display.h"
 #include "metal_overlay.h"
 #include "metal_hdr.h"
+#include "metal_bsp.h"
+#include "../../../../games/halo/structures/native_bsp_mesh.h"
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 #include "xgpu_tone_map.h"
 #endif
@@ -56,16 +58,16 @@ Conventions carried over from the Xbox:
 #include <string.h>
 #include <time.h>
 
-void d3d8_surface_initialize(D3DSurface *surface, D3DFORMAT format, unsigned long width, unsigned long height);
-void d3d8_surface_resize(D3DSurface *surface, D3DFORMAT format, unsigned long width, unsigned long height);
+void d3d8_surface_initialize(D3DSurface *surface, D3DFORMAT format, uint32_t width, uint32_t height);
+void d3d8_surface_resize(D3DSurface *surface, D3DFORMAT format, uint32_t width, uint32_t height);
 /* port/linux/game/render_interpolation.c */
-void render_interpolation_next_frame_due(unsigned long microseconds);
+void render_interpolation_next_frame_due(uint32_t microseconds);
 /* input_replay.c */
 int halo_render_regression_enabled(void);
 int halo_render_regression_shot(void);
-/* source/models/models.c: models drawn at each detail level (0 the lowest, 4
+/* games/halo/models/models.c: models drawn at each detail level (0 the lowest, 4
 the highest) and models the size cull dropped since the last call */
-void halo_model_counts_take(unsigned long drawn[5], unsigned long *culled);
+void halo_model_counts_take(uint32_t drawn[5], uint32_t *culled);
 
 struct gpu_capabilities device_capabilities;
 /* Device-owned, rendering-thread-only snapshots. No resource ownership. */
@@ -109,14 +111,14 @@ frames, after one is presented (halo_screen_commit). */
 
 /* the width the game draws, 0 until first asked, and how many pixels a
 render target the size of the screen has per unit of it */
-static long screen_width;
+static int32_t screen_width;
 static float screen_scale[2] = { 1.0f, 1.0f };
 /* head-tracked stereo: the screen's scale for frames and layers without the
 Compositor's eyes (menus, loads, the mono layer), the last one a frame
 without them took: the theater picture's, which the mono presenter puts on
 the screen; 0 until one is known */
 static float screen_scale_mono[2];
-static long ui_offset;
+static int32_t ui_offset;
 static int32_t screen_maximum_texture_size = 8192;
 #define UI_OFFSET ((int32_t)ui_offset)
 
@@ -125,7 +127,7 @@ static int32_t screen_maximum_texture_size = 8192;
 first changed */
 static double render_scale_live = -1.0;
 
-/* source/render/render_debug.c: text the frame's debug pass draws */
+/* games/halo/render/render_debug.c: text the frame's debug pass draws */
 void render_debug_string(unsigned char immediate, const char *string);
 /* xbox_kernel.c */
 double halo_frame_trace_milliseconds(void);
@@ -164,7 +166,7 @@ void halo_render_scale_step(int direction)
 
 static int head_eyes_frame(void);
 
-static void screen_mode_choose(long *width, float scale[2])
+static void screen_mode_choose(int32_t *width, float scale[2])
 {
 #ifdef HALO_ILP32
 	/* display.screen_width, or 0 for the display's shape, which the app
@@ -172,7 +174,7 @@ static void screen_mode_choose(long *width, float scale[2])
 	const char *display = getenv("HALO_DISPLAY_WIDTH");
 	const char *pixels_x = getenv("HALO_DISPLAY_PIXEL_WIDTH");
 	const char *pixels_y = getenv("HALO_DISPLAY_PIXEL_HEIGHT");
-	long requested_width = config_integer("display.screen_width");
+	int32_t requested_width = config_integer("display.screen_width");
 	int drawable_width = 0, drawable_height = 0;
 	struct halo_display_size pixels;
 
@@ -216,7 +218,7 @@ static void screen_mode_choose(long *width, float scale[2])
 		the drawable is theirs then (host_stereo_picture_size) */
 		if (head_eyes_frame())
 		{
-			long render_height = config_integer("display.render_height");
+			int32_t render_height = config_integer("display.render_height");
 
 			pixels.width = drawable_width;
 			pixels.height = drawable_height;
@@ -234,13 +236,13 @@ static void screen_mode_choose(long *width, float scale[2])
 	scale[0] = (float)pixels.width / (float)*width;
 	scale[1] = (float)pixels.height / (float)SCREEN_HEIGHT;
 #else
-	long display_width, display_height;
+	int32_t display_width, display_height;
 
 	*width = 640;
 	scale[0] = scale[1] = 1.0f;
 	if (platform_screen_mode(&display_width, &display_height) && display_width > 0 && display_height > 0)
 	{
-		long wanted = (SCREEN_HEIGHT * display_width + display_height / 2) / display_height;
+		int32_t wanted = (SCREEN_HEIGHT * display_width + display_height / 2) / display_height;
 
 		*width = wanted < 640 ? 640 : wanted > SCREEN_MAXIMUM_WIDTH ? SCREEN_MAXIMUM_WIDTH : wanted & ~1L;
 		scale[0] = (float)display_width / (float)*width;
@@ -273,7 +275,7 @@ static int head_eyes_frame(void)
 		stereo->eye_height > 0;
 }
 
-static int foveated_eye_allocation(unsigned long *width, unsigned long *height);
+static int foveated_eye_allocation(uint32_t *width, uint32_t *height);
 static int rate_map_test(void);
 
 /* the scale just taken, remembered for mono frames if this frame has no eyes */
@@ -286,13 +288,13 @@ static void screen_scale_taken(void)
 	}
 }
 
-long halo_screen_width(void)
+int32_t halo_screen_width(void)
 {
 	if (!screen_width)
 	{
 		screen_mode_choose(&screen_width, screen_scale);
 		screen_scale_taken();
-		platform_log("screen: %ldx%d drawn at %.0fx%.0f", screen_width, SCREEN_HEIGHT,
+		platform_log("screen: %dx%d drawn at %.0fx%.0f", screen_width, SCREEN_HEIGHT,
 			screen_width * screen_scale[0], SCREEN_HEIGHT * screen_scale[1]);
 	}
 	return screen_width;
@@ -332,9 +334,9 @@ float halo_screen_scale(void)
 	return screen_scale[0] > screen_scale[1] ? screen_scale[0] : screen_scale[1];
 }
 
-long halo_shadow_map_scale(void)
+int32_t halo_shadow_map_scale(void)
 {
-	long resolution = config_integer("display.shadow_resolution"), scale = 1;
+	int32_t resolution = config_integer("display.shadow_resolution"), scale = 1;
 	while (scale < 8 && 128 * scale * 2 <= resolution)
 		scale *= 2;
 	return scale;
@@ -363,13 +365,13 @@ struct vertex_element
 
 struct vertex_shader_object
 {
-	unsigned long signature;
-	unsigned long id;
+	uint32_t signature;
+	uint32_t id;
 	DWORD *instructions;
-	unsigned long instruction_count;
+	uint32_t instruction_count;
 	struct vertex_element elements[XGPU_VERTEX_ATTRIBUTE_COUNT];
-	unsigned long element_count;
-	unsigned long packed_mask;
+	uint32_t element_count;
+	uint32_t packed_mask;
 	/* Immutable declaration + current stream presence; never caches geometry. */
 	struct gpu_vertex_attribute attribute_plan[XGPU_VERTEX_ATTRIBUTE_COUNT];
 	uint32_t plan_streams, plan_constants;
@@ -379,7 +381,7 @@ struct vertex_shader_object
 	struct nv2a_vertex_lighting lighting;
 	BOOL lighting_failed;
 	/* the packed-attribute mask each was translated with */
-	unsigned long shader_packed_mask[4];
+	uint32_t shader_packed_mask[4];
 	/* debug.gpu_dump_shaders, for each compiled at map load: its source,
 	dumped at its first draw (shader_dump_pending) */
 	char *dump_source[4];
@@ -392,7 +394,7 @@ struct vertex_shader_object
 static struct vertex_shader_object *vertex_shader_objects;
 
 /* FNV-1a, 64 bits: the shader lists' names for programs and pixel shader keys */
-static uint64_t hash64(const void *data, unsigned long size)
+static uint64_t hash64(const void *data, uint32_t size)
 {
 	const unsigned char *bytes = data;
 	uint64_t hash = 14695981039346656037ULL;
@@ -407,7 +409,7 @@ static uint64_t hash64(const void *data, unsigned long size)
 struct fragment_entry
 {
 	struct fragment_entry *next;
-	unsigned long hash;
+	uint32_t hash;
 	struct nv2a_pixel_shader_key key;
 	gpu_shader shader;
 	/* debug.gpu_dump_shaders, for a shader compiled at map load: its source,
@@ -427,7 +429,7 @@ struct render_target_entry
 	/* the next with the same address bucket (render_target_bucket) */
 	struct render_target_entry *next_in_bucket;
 	struct xgpu_render_target target;
-	unsigned long last_rendered;
+	uint32_t last_rendered;
 	/* the stereo layer a screen-sized target is for (halo_stereo.h), else
 	HALO_STEREO_LAYER_MONO */
 	int layer;
@@ -439,7 +441,7 @@ targets, of which there are dozens */
 
 static struct render_target_entry *render_target_buckets[RENDER_TARGET_BUCKET_COUNT];
 
-static struct render_target_entry **render_target_bucket(unsigned long data)
+static struct render_target_entry **render_target_bucket(uint32_t data)
 {
 	return &render_target_buckets[((data >> 12) ^ (data >> 20)) % RENDER_TARGET_BUCKET_COUNT];
 }
@@ -468,7 +470,7 @@ struct gl_device
 
 	struct vertex_shader_object *vertex_shader;
 	struct vertex_shader_object *program_slots[VERTEX_PROGRAM_SLOTS];
-	unsigned long program_address;
+	uint32_t program_address;
 	float viewport_scale[4];
 	float viewport_offset[4];
 
@@ -487,8 +489,8 @@ struct gl_device
 	BOOL immediate_active;
 	D3DPRIMITIVETYPE immediate_type;
 	float *immediate_vertices;
-	unsigned long immediate_count;
-	unsigned long immediate_capacity;
+	uint32_t immediate_count;
+	uint32_t immediate_capacity;
 
 	BOOL query_pending[GPU_VISIBILITY_SLOTS];
 	/* the pixels each of the game's pixels covered in the test's target
@@ -497,8 +499,8 @@ struct gl_device
 	BOOL visibility_test_active;
 	uint32_t visibility_test_number;
 
-	unsigned long frame;
-	unsigned long next_vertex_shader_id;
+	uint32_t frame;
+	uint32_t next_vertex_shader_id;
 	BOOL gl_ready;
 	BOOL created;
 };
@@ -508,11 +510,11 @@ static struct gl_device device;
 /* debug.gpu_stats prints these once a second */
 static struct
 {
-	unsigned long draws, immediate_draws, clears, presents;
-	unsigned long skipped_no_program, skipped_no_target, skipped_link;
-	unsigned long target_changes;
+	uint32_t draws, immediate_draws, clears, presents;
+	uint32_t skipped_no_program, skipped_no_target, skipped_link;
+	uint32_t target_changes;
 	/* vertex and index bytes drawn from the mirror, and streamed */
-	unsigned long mirrored_bytes, streamed_bytes;
+	uint32_t mirrored_bytes, streamed_bytes;
 } stats;
 static struct draw_profile draw_profile;
 
@@ -556,9 +558,9 @@ static struct
 static pthread_mutex_t vertical_blank_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t vertical_blank_condition = PTHREAD_COND_INITIALIZER;
 static D3DCALLBACK vertical_blank_callback;
-static unsigned long vertical_blank_count;
+static uint32_t vertical_blank_count;
 static volatile unsigned int flip_count;
-static unsigned long pending_flips;
+static uint32_t pending_flips;
 static BOOL vertical_blank_thread_started = FALSE;
 
 static void *vertical_blank_thread(void *unused)
@@ -637,7 +639,7 @@ void WINAPI D3DDevice_SetVerticalBlankCallback(D3DCALLBACK callback)
 
 void WINAPI D3DDevice_BlockUntilVerticalBlank(void)
 {
-	unsigned long count;
+	uint32_t count;
 
 	vertical_blank_start();
 	pthread_mutex_lock(&vertical_blank_lock);
@@ -649,7 +651,7 @@ void WINAPI D3DDevice_BlockUntilVerticalBlank(void)
 
 /* ---------- render targets */
 
-static DWORD surface_dimensions(const D3DSurface *surface, unsigned long *width, unsigned long *height, BOOL *depth)
+static DWORD surface_dimensions(const D3DSurface *surface, uint32_t *width, uint32_t *height, BOOL *depth)
 {
 	struct xgpu_texture_description description;
 	DWORD format;
@@ -672,7 +674,7 @@ rather than growing with the maps' screen size */
 static void screen_scale_dense(float scale[2])
 {
 	const struct halo_stereo_frame *stereo = halo_stereo_frame();
-	unsigned long width, height;
+	uint32_t width, height;
 
 	scale[0] = screen_scale[0];
 	scale[1] = screen_scale[1];
@@ -688,9 +690,9 @@ the 128x128 R5G6B5 shadow maps (and their blur) at display.shadow_resolution's,
 and with display.effect_resolution the 320x240 active-camouflage source (and
 its depth) at the screen's scale. Their users address them in normalized or
 logical coordinates, so only the pixel count changes. */
-static void offscreen_target_scale(unsigned long width, unsigned long height, DWORD format, float scale[2])
+static void offscreen_target_scale(uint32_t width, uint32_t height, DWORD format, float scale[2])
 {
-	static long shadow_size = -1;
+	static int32_t shadow_size = -1;
 	static int effect_resolution = -1;
 	static float effect_factor = 1.0f;
 
@@ -732,7 +734,7 @@ config_string scans every setting under a lock, and this ran twice a draw (the
 color's target and the depth's) */
 static uint8_t screen_target_samples(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static uint8_t samples = 1;
 
 	if (read_at != config_changes())
@@ -764,13 +766,13 @@ static void hdr_display_update(void)
 static struct render_target_entry *render_target_get_layer(const D3DSurface *surface, int stereo_layer)
 {
 	struct render_target_entry *entry;
-	unsigned long width, height;
+	uint32_t width, height;
 	BOOL depth;
 	DWORD format;
 	int layer = HALO_STEREO_LAYER_MONO;
 	/* a foveated eye's target: its eye (1 or 2) and allocated size */
 	unsigned char foveated_eye = 0;
-	unsigned long allocated_width = 0, allocated_height = 0;
+	uint32_t allocated_width = 0, allocated_height = 0;
 	uint8_t samples = 1;
 
 	if (!surface || !surface->Data)
@@ -779,7 +781,7 @@ static struct render_target_entry *render_target_get_layer(const D3DSurface *sur
 
 	format = surface_dimensions(surface, &width, &height, &depth);
 	/* the screen's targets are drawn at the screen's scale */
-	if (width == (unsigned long)halo_screen_width() && height == SCREEN_HEIGHT)
+	if (width == (uint32_t)halo_screen_width() && height == SCREEN_HEIGHT)
 	{
 		scale[0] = screen_scale[0];
 		scale[1] = screen_scale[1];
@@ -824,8 +826,8 @@ static struct render_target_entry *render_target_get_layer(const D3DSurface *sur
 		else if (layer == HALO_STEREO_LAYER_MONO && rate_map_test())
 		{
 			foveated_eye = 1;
-			allocated_width = (unsigned long)(width * scale[0] + 0.5f);
-			allocated_height = (unsigned long)(height * scale[1] + 0.5f);
+			allocated_width = (uint32_t)(width * scale[0] + 0.5f);
+			allocated_height = (uint32_t)(height * scale[1] + 0.5f);
 		}
 		else if (layer == HALO_STEREO_LAYER_HUD || layer == HALO_STEREO_LAYER_RETICLE ||
 			layer == HALO_STEREO_LAYER_UI || layer >= HALO_STEREO_LAYER_HUD_GROUP)
@@ -853,8 +855,8 @@ static struct render_target_entry *render_target_get_layer(const D3DSurface *sur
 		{
 			entry->target.scale[0] = scale[0];
 			entry->target.scale[1] = scale[1];
-			entry->target.gl_width = (unsigned long)(width * scale[0] + 0.5f);
-			entry->target.gl_height = (unsigned long)(height * scale[1] + 0.5f);
+			entry->target.gl_width = (uint32_t)(width * scale[0] + 0.5f);
+			entry->target.gl_height = (uint32_t)(height * scale[1] + 0.5f);
 			return entry;
 		}
 		if (!foveated_eye && entry->target.scale[0] == scale[0] && entry->target.scale[1] == scale[1])
@@ -869,8 +871,8 @@ static struct render_target_entry *render_target_get_layer(const D3DSurface *sur
 	entry->target.sample_count = samples;
 	entry->target.scale[0] = scale[0];
 	entry->target.scale[1] = scale[1];
-	entry->target.gl_width = (unsigned long)(width * scale[0] + 0.5f);
-	entry->target.gl_height = (unsigned long)(height * scale[1] + 0.5f);
+	entry->target.gl_width = (uint32_t)(width * scale[0] + 0.5f);
+	entry->target.gl_height = (uint32_t)(height * scale[1] + 0.5f);
 	entry->target.foveated_eye = foveated_eye;
 	entry->target.allocated_width = foveated_eye ? allocated_width : entry->target.gl_width;
 	entry->target.allocated_height = foveated_eye ? allocated_height : entry->target.gl_height;
@@ -897,7 +899,7 @@ static struct render_target_entry *render_target_get_layer(const D3DSurface *sur
 
 			screen_scale_dense(dense);
 			halo_stereo_zoom_view(view);
-			platform_log("stereo: the zoomed picture's target %lux%lu, %.3f by %.3f times an eye's %.0fx%.0f: the "
+			platform_log("stereo: the zoomed picture's target %ux%u, %.3f by %.3f times an eye's %.0fx%.0f: the "
 				"view's half tangents %.3f by %.3f at the eyes' pixels per tangent", entry->target.gl_width,
 				entry->target.gl_height, scale[0] / dense[0], scale[1] / dense[1], width * dense[0],
 				height * dense[1], view[0], view[1]);
@@ -940,7 +942,7 @@ static int layer_is_hud(int layer)
 	return layer == HALO_STEREO_LAYER_HUD || layer_cleared_on_first_draw(layer);
 }
 
-struct xgpu_render_target *xgpu_render_target_find(unsigned long data)
+struct xgpu_render_target *xgpu_render_target_find(uint32_t data)
 {
 	struct render_target_entry *entry, *best = NULL;
 	int layer = render_target_layer();
@@ -957,7 +959,7 @@ struct xgpu_render_target *xgpu_render_target_find(unsigned long data)
 }
 
 /* counts draws and clears into render targets (xgpu_render_target.written) */
-static unsigned long render_target_write_serial;
+static uint32_t render_target_write_serial;
 
 /* the pixels per unit of the bound targets (render_target_get) */
 static float target_scale[2] = { 1.0f, 1.0f };
@@ -971,7 +973,7 @@ static BOOL target_hud_measured;
 static int target_hud_group;
 /* debug.gpu_stats: HUD-layer draws measured on the CPU (immediate mode)
 and those taken as the whole viewport, since the last line */
-static unsigned long hud_draws_measured, hud_draws_unmeasured;
+static uint32_t hud_draws_measured, hud_draws_unmeasured;
 /* the bound color target is the zoomed picture (draw_targets), whose HUD
 draws (halo_stereo_zoom_overlay_on) are fit to the view's shape */
 static BOOL target_zoom_layer;
@@ -1013,7 +1015,7 @@ whether they're foveated) and for each texture stage that binds a
 screen-sized target (and with which sampler), to match against the stereo
 spec's audit table: a line without a row is a pass foveation missed */
 static int foveation_audit_state; /* 0 waiting, 1 this frame, 2 done */
-static unsigned long foveation_audit_frame, foveation_audit_passes, foveation_audit_reads;
+static uint32_t foveation_audit_frame, foveation_audit_passes, foveation_audit_reads;
 static const struct render_target_entry *foveation_audit_color, *foveation_audit_depth;
 static const struct xgpu_render_target *foveation_audit_stages[4];
 
@@ -1042,9 +1044,9 @@ static void foveation_audit_target(char *text, size_t size, const char *role, co
 		snprintf(text, size, "%s none", role);
 		return;
 	}
-	snprintf(text, size, "%s %08lx %lux%lu (%s, %s, %lux%lu%s)", role, entry->target.data, entry->target.width,
+	snprintf(text, size, "%s %08x %ux%u (%s, %s, %ux%u%s)", role, entry->target.data, entry->target.width,
 		entry->target.height, foveation_audit_layer(entry->layer),
-		entry->target.width == (unsigned long)halo_screen_width() && entry->target.height == SCREEN_HEIGHT ?
+		entry->target.width == (uint32_t)halo_screen_width() && entry->target.height == SCREEN_HEIGHT ?
 		"screen-sized" : "offscreen", entry->target.gl_width, entry->target.gl_height,
 		entry->target.foveated_eye ? ", foveated" : "");
 }
@@ -1052,12 +1054,12 @@ static void foveation_audit_target(char *text, size_t size, const char *role, co
 /* at each draw's targets (draw_targets) */
 static void foveation_audit_pass(const struct render_target_entry *color, const struct render_target_entry *depth)
 {
-	unsigned long width, height;
+	uint32_t width, height;
 	char color_text[160], depth_text[160];
 
 	if (foveation_audit_state == 1 && device.frame != foveation_audit_frame)
 	{
-		platform_log("foveation audit: frame %lu ends: %lu passes, %lu reads of screen-sized targets",
+		platform_log("foveation audit: frame %u ends: %u passes, %u reads of screen-sized targets",
 			foveation_audit_frame, foveation_audit_passes, foveation_audit_reads);
 		foveation_audit_state = 2;
 	}
@@ -1066,8 +1068,8 @@ static void foveation_audit_pass(const struct render_target_entry *color, const 
 	{
 		foveation_audit_state = 1;
 		foveation_audit_frame = device.frame;
-		platform_log("foveation audit: frame %lu, the first gameplay frame whose eyes render through the rate maps "
-			"(allocated %lux%lu)", device.frame, width, height);
+		platform_log("foveation audit: frame %u, the first gameplay frame whose eyes render through the rate maps "
+			"(allocated %ux%u)", device.frame, width, height);
 	}
 	/* (and with the Mac's debug.rate_map_test, frame 1200, 40 seconds in,
 	in a30's gameplay with debug.fixed_timestep, to check the audit itself) */
@@ -1075,7 +1077,7 @@ static void foveation_audit_pass(const struct render_target_entry *color, const 
 	{
 		foveation_audit_state = 1;
 		foveation_audit_frame = device.frame;
-		platform_log("foveation audit: frame %lu, with debug.rate_map_test", device.frame);
+		platform_log("foveation audit: frame %u, with debug.rate_map_test", device.frame);
 	}
 	if (foveation_audit_state != 1 || (color == foveation_audit_color && depth == foveation_audit_depth))
 		return;
@@ -1085,7 +1087,7 @@ static void foveation_audit_pass(const struct render_target_entry *color, const 
 	foveation_audit_passes++;
 	foveation_audit_target(color_text, sizeof(color_text), "color", color);
 	foveation_audit_target(depth_text, sizeof(depth_text), "depth", depth);
-	platform_log("foveation audit: pass %lu: %s; %s", foveation_audit_passes, color_text, depth_text);
+	platform_log("foveation audit: pass %u: %s; %s", foveation_audit_passes, color_text, depth_text);
 }
 
 /* at each stage that binds a render target (stages_fill) */
@@ -1093,13 +1095,13 @@ static void foveation_audit_stage(int stage, const struct xgpu_render_target *ta
 {
 	const struct render_target_entry *entry;
 
-	if (foveation_audit_state != 1 || !target || target->width != (unsigned long)halo_screen_width() ||
+	if (foveation_audit_state != 1 || !target || target->width != (uint32_t)halo_screen_width() ||
 		target->height != SCREEN_HEIGHT || foveation_audit_stages[stage] == target)
 		return;
 	foveation_audit_stages[stage] = target;
 	foveation_audit_reads++;
 	entry = (const struct render_target_entry *)((const char *)target - offsetof(struct render_target_entry, target));
-	platform_log("foveation audit: pass %lu: stage %d reads %08lx (%s, %lux%lu%s) with the %s sampler",
+	platform_log("foveation audit: pass %u: stage %d reads %08x (%s, %ux%u%s) with the %s sampler",
 		foveation_audit_passes, stage, target->data, foveation_audit_layer(entry->layer), target->gl_width,
 		target->gl_height, target->foveated_eye ? ", foveated" : "",
 		sampler == _xgpu_sampler_2d_foveated ? "foveated" : "plain");
@@ -1160,6 +1162,15 @@ static BOOL draw_targets(gpu_texture *color_texture, gpu_texture *depth_texture)
 	return TRUE;
 }
 
+BOOL xgpu_shadow_receiver_targets(gpu_texture *color, gpu_texture *depth,
+	uint32_t width, uint32_t height)
+{
+	if (device.viewport.X || device.viewport.Y || device.viewport.Width != width ||
+		device.viewport.Height != height || device.viewport.MinZ != 0 || device.viewport.MaxZ != 1)
+		return FALSE;
+	return draw_targets(color, depth) && *color && *depth && target_color_samples == 1;
+}
+
 /* what the shader translators emit for this context */
 static struct nv2a_dialect shader_dialect;
 
@@ -1182,15 +1193,15 @@ static int rate_map_test(void)
 host_stereo_foveated_size): the size the eyes' screen-sized targets are
 allocated at, which their rate maps fill from the top left. Only on Metal,
 whose backend binds the maps (gpu_metal.m) */
-static int foveated_eye_allocation(unsigned long *width, unsigned long *height)
+static int foveated_eye_allocation(uint32_t *width, uint32_t *height)
 {
 	const struct halo_stereo_frame *stereo = halo_stereo_frame();
 
 	if (!shader_dialect.msl || !head_eyes_frame() || !stereo->foveated || stereo->foveated_width <= 0 ||
 		stereo->foveated_height <= 0)
 		return 0;
-	*width = (unsigned long)stereo->foveated_width;
-	*height = (unsigned long)stereo->foveated_height;
+	*width = (uint32_t)stereo->foveated_width;
+	*height = (uint32_t)stereo->foveated_height;
 	return 1;
 }
 
@@ -1241,11 +1252,11 @@ Translates every recorded shader input in a folder into its replay folder,
 so the translators' output can be compared byte for byte across changes
 without playing to the scenes that first produced them. */
 
-static char *read_whole_file(const char *path, unsigned long *size)
+static char *read_whole_file(const char *path, uint32_t *size)
 {
 	FILE *file = fopen(path, "rb");
 	char *data;
-	long length;
+	int32_t length;
 
 	if (!file)
 		return NULL;
@@ -1259,7 +1270,7 @@ static char *read_whole_file(const char *path, unsigned long *size)
 		data = NULL;
 	}
 	fclose(file);
-	*size = data ? (unsigned long)length : 0;
+	*size = data ? (uint32_t)length : 0;
 	return data;
 }
 
@@ -1267,7 +1278,7 @@ static void shader_replay(const char *directory)
 {
 	void *listing = posix_directory_open(directory);
 	char name[256], path[512], output[512];
-	unsigned long translated = 0, skipped = 0, compiled = 0;
+	uint32_t translated = 0, skipped = 0, compiled = 0;
 	struct nv2a_dialect dialect;
 	struct gpu_capabilities desktop, metal;
 	const char *replay_dialect = config_string("debug.gpu_shader_replay_dialect");
@@ -1295,7 +1306,7 @@ static void shader_replay(const char *directory)
 		size_t length = strlen(name);
 		BOOL vertex = length > 4 && !strcmp(name + length - 4, ".vsh");
 		BOOL pixel = length > 4 && !strcmp(name + length - 4, ".key");
-		unsigned long size = 0;
+		uint32_t size = 0;
 		char *data, *source = NULL;
 		FILE *file;
 
@@ -1325,7 +1336,7 @@ static void shader_replay(const char *directory)
 		free(data);
 		if (!source)
 		{
-			platform_log("shader replay: skipping %s (%lu bytes, malformed)", name, size);
+			platform_log("shader replay: skipping %s (%u bytes, malformed)", name, size);
 			skipped++;
 			continue;
 		}
@@ -1341,9 +1352,9 @@ static void shader_replay(const char *directory)
 		translated++;
 	}
 	posix_directory_close(listing);
-	platform_log("shader replay: %lu translated, %lu skipped", translated, skipped);
+	platform_log("shader replay: %u translated, %u skipped", translated, skipped);
 	if (compile)
-		platform_log("shader replay: %lu compiled, %lu failed", compiled, translated - compiled);
+		platform_log("shader replay: %u compiled, %u failed", compiled, translated - compiled);
 }
 
 /* ---------- device creation */
@@ -1385,7 +1396,7 @@ static void gl_initialize(void)
 	/* Select the real Retina drawable before allocating any screen targets. */
 	(void)halo_screen_width();
 	screen_mode_choose(&screen_width, screen_scale);
-	platform_log("iOS render target: %.0fx%.0f (logical %ldx%d)",
+	platform_log("iOS render target: %.0fx%.0f (logical %dx%d)",
 		screen_width * screen_scale[0], SCREEN_HEIGHT * screen_scale[1], screen_width, SCREEN_HEIGHT);
 #endif
 	for (index = 0; index < XGPU_VERTEX_ATTRIBUTE_COUNT; index++)
@@ -1423,10 +1434,10 @@ latest serials changed, so a program that is only a little behind finds its
 changed registers without a full scan */
 static struct gpu_constant_store constant_store;
 
-static void constants_store(unsigned long first, const void *data, unsigned long count)
+static void constants_store(uint32_t first, const void *data, uint32_t count)
 {
 	const float (*values)[4] = data;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -1444,7 +1455,7 @@ static void viewport_update_constants(void)
 	/* Direct3D's reserved constants c[-38] and c[-37] map clip space to
 	the screen; zscale is the depth buffer's range */
 	float zscale = 16777215.0f;
-	unsigned long width, height;
+	uint32_t width, height;
 	BOOL depth;
 
 	if (device.depth_stencil)
@@ -1477,7 +1488,7 @@ static void viewport_update_constants(void)
 HRESULT WINAPI Direct3D_CreateDevice(UINT adapter, D3DDEVTYPE device_type, void *unused, DWORD behavior_flags,
 	D3DPRESENT_PARAMETERS *presentation_parameters, D3DDevice **returned_device)
 {
-	unsigned long width, height;
+	uint32_t width, height;
 	int index;
 
 	(void)adapter;
@@ -1580,11 +1591,11 @@ static void metal_ui_point_from_window(float window_x, float window_y, short *x,
 	if (window_width <= 0 || window_height <= 0)
 		return;
 	width = pixel_width;
-	height = (int)((long)pixel_width * back_buffer->target.gl_height / back_buffer->target.gl_width);
+	height = (int)((int32_t)pixel_width * back_buffer->target.gl_height / back_buffer->target.gl_width);
 	if (height > pixel_height)
 	{
 		height = pixel_height;
-		width = (int)((long)pixel_height * back_buffer->target.gl_width / back_buffer->target.gl_height);
+		width = (int)((int32_t)pixel_height * back_buffer->target.gl_width / back_buffer->target.gl_height);
 	}
 	left = (pixel_width - width) / 2;
 	top = (pixel_height - height) / 2;
@@ -1646,9 +1657,9 @@ int halo_scoreboard_pointer_update(int offered, struct halo_ui_pointer *pointer)
 /* takes up the display's shape and resolution, or the window's, if they
 have changed; between frames, since the game's layout and the targets must
 agree for a whole frame. Returns the width the game draws. */
-long halo_screen_commit(void)
+int32_t halo_screen_commit(void)
 {
-	long width;
+	int32_t width;
 	float scale[2];
 
 	if (!screen_width)
@@ -1661,7 +1672,7 @@ long halo_screen_commit(void)
 	}
 	if (width != screen_width || scale[0] != screen_scale[0] || scale[1] != screen_scale[1])
 	{
-		platform_log("screen: %ldx%d drawn at %.0fx%.0f", width, SCREEN_HEIGHT,
+		platform_log("screen: %dx%d drawn at %.0fx%.0f", width, SCREEN_HEIGHT,
 			width * scale[0], SCREEN_HEIGHT * scale[1]);
 		screen_width = width;
 		screen_scale[0] = scale[0];
@@ -1670,8 +1681,8 @@ long halo_screen_commit(void)
 		if (device.created)
 		{
 			device.presentation.BackBufferWidth = (UINT)width;
-			d3d8_surface_resize(&device.back_buffer, D3DFMT_LIN_A8R8G8B8, (unsigned long)width, SCREEN_HEIGHT);
-			d3d8_surface_resize(&device.depth_buffer, D3DFMT_LIN_D24S8, (unsigned long)width, SCREEN_HEIGHT);
+			d3d8_surface_resize(&device.back_buffer, D3DFMT_LIN_A8R8G8B8, (uint32_t)width, SCREEN_HEIGHT);
+			d3d8_surface_resize(&device.depth_buffer, D3DFMT_LIN_D24S8, (uint32_t)width, SCREEN_HEIGHT);
 		}
 #endif
 	}
@@ -1686,7 +1697,7 @@ halo_screen_commit, which the rasterizer follows. */
 void halo_screen_commit_stereo_scale(void)
 {
 	const struct halo_stereo_frame *stereo = halo_stereo_frame();
-	long width;
+	int32_t width;
 	float scale[2];
 	/* what the scale depends on, to skip the work while it doesn't change */
 	static int32_t last_mode = -1, last_eye_count, last_width, last_height, last_foveated;
@@ -1711,7 +1722,7 @@ void halo_screen_commit_stereo_scale(void)
 	}
 	if (width == screen_width && (scale[0] != screen_scale[0] || scale[1] != screen_scale[1]))
 	{
-		platform_log("screen: %ldx%d drawn at %.0fx%.0f for the stereo frame", width, SCREEN_HEIGHT,
+		platform_log("screen: %dx%d drawn at %.0fx%.0f for the stereo frame", width, SCREEN_HEIGHT,
 			width * scale[0], SCREEN_HEIGHT * scale[1]);
 		screen_scale[0] = scale[0];
 		screen_scale[1] = scale[1];
@@ -1771,8 +1782,8 @@ static BOOL trace_frame(void);
 void WINAPI D3DDevice_SetRenderTarget(D3DSurface *render_target, D3DSurface *depth_stencil)
 {
 	if (trace_frame())
-		platform_log("set render target %08lx depth %08lx", render_target ? (unsigned long)render_target->Data : 0,
-			depth_stencil ? (unsigned long)depth_stencil->Data : 0);
+		platform_log("set render target %08x depth %08x", render_target ? (uint32_t)render_target->Data : 0,
+			depth_stencil ? (uint32_t)depth_stencil->Data : 0);
 	stats.target_changes++;
 	if (render_target)
 		device.render_target = render_target;
@@ -1780,7 +1791,7 @@ void WINAPI D3DDevice_SetRenderTarget(D3DSurface *render_target, D3DSurface *dep
 	/* like Direct3D, reset the viewport to the whole new target */
 	if (device.render_target)
 	{
-		unsigned long width, height;
+		uint32_t width, height;
 		BOOL depth;
 
 		surface_dimensions(device.render_target, &width, &height, &depth);
@@ -1802,13 +1813,13 @@ void WINAPI D3DDevice_SetViewport(CONST D3DVIEWPORT8 *viewport)
 
 void WINAPI D3DDevice_SetTransform(D3DTRANSFORMSTATETYPE state, CONST D3DMATRIX *matrix)
 {
-	if ((unsigned long)state < D3DTS_MAX)
+	if ((uint32_t)state < D3DTS_MAX)
 		device.transforms[state] = *matrix;
 }
 
 void WINAPI D3DDevice_GetTransform(D3DTRANSFORMSTATETYPE state, D3DMATRIX *matrix)
 {
-	if ((unsigned long)state < D3DTS_MAX)
+	if ((uint32_t)state < D3DTS_MAX)
 		*matrix = device.transforms[state];
 }
 
@@ -1853,7 +1864,7 @@ void WINAPI D3DDevice_BeginVisibilityTest(void)
 	gpu_visibility_begin();
 }
 
-unsigned long d3d8_visibility_test_number(void)
+uint32_t d3d8_visibility_test_number(void)
 {
 	return device.visibility_test_number;
 }
@@ -1940,7 +1951,7 @@ void D3DFASTCALL D3DDevice_SetRenderState_Simple(DWORD method, DWORD value)
 
 void D3DFASTCALL D3DDevice_SetRenderState_Deferred(D3DRENDERSTATETYPE state, DWORD value)
 {
-	if ((unsigned long)state < D3DRS_MAX)
+	if ((uint32_t)state < D3DRS_MAX)
 		D3D__RenderState[state] = value;
 }
 
@@ -1950,7 +1961,7 @@ void WINAPI D3DDevice_SetRenderStateNotInline(D3DRENDERSTATETYPE state, DWORD va
 {
 	if (state == D3DRS_ZBIAS)
 		D3DDevice_SetRenderState_ZBias(value);
-	else if ((unsigned long)state < D3DRS_MAX)
+	else if ((uint32_t)state < D3DRS_MAX)
 		D3D__RenderState[state] = value;
 }
 
@@ -2005,7 +2016,7 @@ COMPLEX_RENDER_STATE(DoNotCullUncompressed, D3DRS_DONOTCULLUNCOMPRESSED)
 
 void D3DFASTCALL D3DDevice_SetTextureState_Deferred(DWORD stage, D3DTEXTURESTAGESTATETYPE type, DWORD value)
 {
-	if (stage < D3DTSS_MAXSTAGES && (unsigned long)type < D3DTSS_MAX)
+	if (stage < D3DTSS_MAXSTAGES && (uint32_t)type < D3DTSS_MAX)
 		D3D__TextureState[stage][type] = value;
 }
 
@@ -2029,7 +2040,7 @@ void WINAPI D3DDevice_SetTextureState_ColorKeyColor(DWORD stage, DWORD value)
 
 void WINAPI D3DDevice_SetTextureState_BumpEnv(DWORD stage, D3DTEXTURESTAGESTATETYPE type, DWORD value)
 {
-	if (stage < D3DTSS_MAXSTAGES && (unsigned long)type < D3DTSS_MAX)
+	if (stage < D3DTSS_MAXSTAGES && (uint32_t)type < D3DTSS_MAX)
 		D3D__TextureState[stage][type] = value;
 }
 
@@ -2078,7 +2089,7 @@ void WINAPI D3DDevice_SetPixelShaderProgram(D3DPIXELSHADERDEF *definition)
 
 /* ---------- vertex shaders */
 
-static unsigned long vertex_type_bytes(unsigned long type)
+static uint32_t vertex_type_bytes(uint32_t type)
 {
 	switch (type)
 	{
@@ -2107,13 +2118,13 @@ static unsigned long vertex_type_bytes(unsigned long type)
 
 static void parse_declaration(struct vertex_shader_object *object, const DWORD *declaration)
 {
-	unsigned long stream = 0;
-	unsigned long offsets[16] = { 0 };
+	uint32_t stream = 0;
+	uint32_t offsets[16] = { 0 };
 
 	for (; declaration && *declaration != D3DVSD_END(); declaration++)
 	{
 		DWORD token = *declaration;
-		unsigned long token_type = (token & D3DVSD_TOKENTYPEMASK) >> D3DVSD_TOKENTYPESHIFT;
+		uint32_t token_type = (token & D3DVSD_TOKENTYPEMASK) >> D3DVSD_TOKENTYPESHIFT;
 
 		switch (token_type)
 		{
@@ -2124,7 +2135,7 @@ static void parse_declaration(struct vertex_shader_object *object, const DWORD *
 			if (token & D3DVSD_DATALOADTYPEMASK)
 			{
 				/* skip: the count is in dwords, or in bytes with bit 27 */
-				unsigned long count = (token & D3DVSD_SKIPCOUNTMASK) >> D3DVSD_SKIPCOUNTSHIFT;
+				uint32_t count = (token & D3DVSD_SKIPCOUNTMASK) >> D3DVSD_SKIPCOUNTSHIFT;
 
 				offsets[stream] += (token & 0x08000000) ? count : count * 4;
 			}
@@ -2205,16 +2216,16 @@ static struct vertex_shader_object *vertex_shader_from_handle(DWORD handle)
 	return vertex_shader_handles[handle / 2 - 1];
 }
 
-void halo_vertex_shader_lighting(unsigned long handle)
+void halo_vertex_shader_lighting(uint32_t handle)
 {
 	struct vertex_shader_object *object = vertex_shader_from_handle((DWORD)handle);
 
 	if (!object || !object->instructions)
 		return;
 	if (!nv2a_vertex_shader_lighting(object->instructions, object->instruction_count, &object->lighting))
-		platform_log("Metal: vertex shader %lu lighting unrecognized; keeping vertex lighting", object->id);
+		platform_log("Metal: vertex shader %u lighting unrecognized; keeping vertex lighting", object->id);
 	else
-		platform_log("Metal: vertex shader %lu recognized for per-pixel lighting (%d)", object->id, object->lighting.lights);
+		platform_log("Metal: vertex shader %u recognized for per-pixel lighting (%d)", object->id, object->lighting.lights);
 }
 
 void WINAPI D3DDevice_DeleteVertexShader(DWORD handle)
@@ -2260,13 +2271,13 @@ void WINAPI D3DDevice_GetVertexShaderSize(DWORD handle, UINT *size)
 
 void WINAPI D3DDevice_SetVertexShaderConstant(INT reg, CONST void *constant_data, DWORD constant_count)
 {
-	long first = reg + XGPU_VERTEX_CONSTANT_BIAS;
+	int32_t first = reg + XGPU_VERTEX_CONSTANT_BIAS;
 
 	if (first < 0 || first >= XGPU_VERTEX_CONSTANT_COUNT)
 		return;
-	if (first + (long)constant_count > XGPU_VERTEX_CONSTANT_COUNT)
+	if (first + (int32_t)constant_count > XGPU_VERTEX_CONSTANT_COUNT)
 		constant_count = XGPU_VERTEX_CONSTANT_COUNT - first;
-	constants_store((unsigned long)first, constant_data, constant_count);
+	constants_store((uint32_t)first, constant_data, constant_count);
 }
 
 /* the program that runs: the one loaded at the selected address, else the
@@ -2281,10 +2292,10 @@ static struct vertex_shader_object *current_program(void)
 /* ---------- program cache */
 
 /* size is a multiple of 4 */
-static unsigned long hash_words(const void *data, unsigned long size)
+static uint32_t hash_words(const void *data, uint32_t size)
 {
 	const DWORD *words = data;
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 
 	for (size /= 4; size; size--)
 		hash = (hash ^ *words++) * 16777619UL;
@@ -2293,8 +2304,8 @@ static unsigned long hash_words(const void *data, unsigned long size)
 
 /* writes the bytes of data, then those of more, to directory/name
 (debug.gpu_dump_shaders) */
-static void dump_file(const char *directory, const char *name, const void *data, unsigned long size,
-	const void *more, unsigned long more_size)
+static void dump_file(const char *directory, const char *name, const void *data, uint32_t size,
+	const void *more, uint32_t more_size)
 {
 	char path[512];
 	FILE *file;
@@ -2321,7 +2332,7 @@ static void vertex_shader_dump(const struct vertex_shader_object *program, int v
 	FILE *file;
 	DWORD header[2];
 
-	snprintf(path, sizeof(path), "%s/vs%03lu_%d.%s", debug_settings.dump_shaders, program->id, variant,
+	snprintf(path, sizeof(path), "%s/vs%03u_%d.%s", debug_settings.dump_shaders, program->id, variant,
 		shader_extension(&shader_dialect));
 	if ((file = fopen(path, "w")) != NULL)
 	{
@@ -2330,7 +2341,7 @@ static void vertex_shader_dump(const struct vertex_shader_object *program, int v
 	}
 	header[0] = (DWORD)program->instruction_count;
 	header[1] = (DWORD)program->shader_packed_mask[variant] | (variant & 2 ? 0x80000000u : 0);
-	snprintf(path, sizeof(path), "vs%03lu_%d.vsh", program->id, variant);
+	snprintf(path, sizeof(path), "vs%03u_%d.vsh", program->id, variant);
 	dump_file(debug_settings.dump_shaders, path, header, sizeof(header),
 		program->instructions, program->instruction_count * 4 * sizeof(DWORD));
 }
@@ -2341,13 +2352,13 @@ static void fragment_shader_dump(const struct fragment_entry *entry, const char 
 	char path[512];
 	FILE *file;
 
-	snprintf(path, sizeof(path), "%s/ps_%08lx.%s", debug_settings.dump_shaders, entry->hash, shader_extension(&shader_dialect));
+	snprintf(path, sizeof(path), "%s/ps_%08x.%s", debug_settings.dump_shaders, entry->hash, shader_extension(&shader_dialect));
 	if ((file = fopen(path, "w")) != NULL)
 	{
 		fputs(source, file);
 		fclose(file);
 	}
-	snprintf(path, sizeof(path), "ps_%08lx.key", entry->hash);
+	snprintf(path, sizeof(path), "ps_%08x.key", entry->hash);
 	dump_file(debug_settings.dump_shaders, path, &entry->key, sizeof(entry->key), NULL, 0);
 }
 
@@ -2363,7 +2374,7 @@ static char *shader_dump_pending(const char *source)
 
 /* a program's shader for a variant, translated and compiled with
 packed_mask the first time */
-static gpu_shader vertex_shader_compile(struct vertex_shader_object *program, int variant, unsigned long packed_mask)
+static gpu_shader vertex_shader_compile(struct vertex_shader_object *program, int variant, uint32_t packed_mask)
 {
 	if (!program->shader[variant])
 	{
@@ -2416,8 +2427,8 @@ static gpu_shader fragment_shader_get(const struct nv2a_pixel_shader_key *key)
 	parts take turns) */
 #define RECENT_FRAGMENT_COUNT 4
 	static struct fragment_entry *recent[RECENT_FRAGMENT_COUNT];
-	static unsigned long recent_next;
-	unsigned long hash, index;
+	static uint32_t recent_next;
+	uint32_t hash, index;
 	struct fragment_entry **bucket;
 	struct fragment_entry *entry;
 	char *source;
@@ -2491,7 +2502,7 @@ struct shader_list_name
 {
 	unsigned char kind;      /* 0 none, 1 vertex, 2 pixel */
 	unsigned char variant;
-	unsigned long packed_mask;
+	uint32_t packed_mask;
 	uint64_t hash;
 };
 
@@ -2499,13 +2510,13 @@ static struct
 {
 	char map[64];
 	struct shader_list_name *names;
-	unsigned long name_count;
+	uint32_t name_count;
 	const char *record_directory;
 	int record_checked;
 	/* the hashes of the lines in record_map's file, so none goes in twice */
 	char record_map[64];
 	uint64_t *recorded;
-	unsigned long recorded_count, recorded_capacity;
+	uint32_t recorded_count, recorded_capacity;
 } shader_list;
 
 static struct shader_list_name *shader_list_name(gpu_shader shader)
@@ -2514,7 +2525,7 @@ static struct shader_list_name *shader_list_name(gpu_shader shader)
 		return NULL;
 	if (shader >= shader_list.name_count)
 	{
-		unsigned long count = shader_list.name_count ? shader_list.name_count : 1024;
+		uint32_t count = shader_list.name_count ? shader_list.name_count : 1024;
 
 		while (count <= shader)
 			count *= 2;
@@ -2527,7 +2538,7 @@ static struct shader_list_name *shader_list_name(gpu_shader shader)
 
 static BOOL shader_list_recorded(uint64_t hash)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < shader_list.recorded_count; index++)
 	{
@@ -2541,7 +2552,7 @@ static void shader_list_recorded_add(uint64_t hash)
 {
 	if (shader_list.recorded_count == shader_list.recorded_capacity)
 	{
-		unsigned long capacity = shader_list.recorded_capacity ? 2 * shader_list.recorded_capacity : 256;
+		uint32_t capacity = shader_list.recorded_capacity ? 2 * shader_list.recorded_capacity : 256;
 		uint64_t *grown = realloc(shader_list.recorded, capacity * sizeof(*grown));
 
 		if (!grown)
@@ -2597,7 +2608,7 @@ static char *shader_list_file_read(const char *path, uint32_t *size)
 {
 	FILE *file = fopen(path, "rb");
 	char *text = NULL;
-	long length;
+	int32_t length;
 
 	*size = 0;
 	if (!file)
@@ -2664,7 +2675,7 @@ static void shader_list_vertex_made(struct vertex_shader_object *program, int va
 	name->variant = (unsigned char)variant;
 	name->packed_mask = program->shader_packed_mask[variant];
 	name->hash = program->program_hash;
-	snprintf(line, sizeof(line), "vs %016llx %d %lx", (unsigned long long)name->hash, variant, name->packed_mask);
+	snprintf(line, sizeof(line), "vs %016llx %d %x", (unsigned long long)name->hash, variant, name->packed_mask);
 	shader_list_made(line);
 }
 
@@ -2673,15 +2684,15 @@ static void shader_list_pixel_made(const struct nv2a_pixel_shader_key *key, gpu_
 	struct shader_list_name *name = shader_list_name(shader);
 	char line[64 + 2 * sizeof(*key)];
 	const unsigned char *bytes = (const unsigned char *)key;
-	unsigned long index, length;
+	uint32_t index, length;
 
 	if (!name)
 		return;
 	name->kind = 2;
 	name->hash = hash64(key, sizeof(*key));
-	length = (unsigned long)snprintf(line, sizeof(line), "ps %016llx ", (unsigned long long)name->hash);
+	length = (uint32_t)snprintf(line, sizeof(line), "ps %016llx ", (unsigned long long)name->hash);
 	for (index = 0; index < sizeof(*key); index++)
-		length += (unsigned long)snprintf(line + length, sizeof(line) - length, "%02x", bytes[index]);
+		length += (uint32_t)snprintf(line + length, sizeof(line) - length, "%02x", bytes[index]);
 	shader_list_made(line);
 }
 
@@ -2702,7 +2713,7 @@ static void shader_list_take_pipelines(void)
 			continue;
 		for (index = 0; index < GPU_ATTRIBUTE_COUNT; index++)
 			snprintf(kinds + 2 * index, 3, "%02x", built.attribute_kinds[index]);
-		snprintf(line, sizeof(line), "pipeline %016llx.%u.%lx %016llx %u %u %u %u %u %u %u %s %u %u %u",
+		snprintf(line, sizeof(line), "pipeline %016llx.%u.%x %016llx %u %u %u %u %u %u %u %s %u %u %u",
 			(unsigned long long)vertex->hash, vertex->variant, vertex->packed_mask, (unsigned long long)pixel->hash,
 			built.blend, built.source, built.destination, built.operation, built.write_mask, built.exact_borders,
 			built.depth, kinds, built.alpha_source, built.alpha_destination, built.sample_count);
@@ -2717,9 +2728,9 @@ static int hex_digit(char c)
 
 /* count bytes from 2 * count hex digits; FALSE, with bytes undefined, if
 any isn't one (a damaged line, which is skipped) */
-static BOOL hex_bytes(const char *hex, unsigned char *bytes, unsigned long count)
+static BOOL hex_bytes(const char *hex, unsigned char *bytes, uint32_t count)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < count; index++, hex += 2)
 	{
@@ -2735,7 +2746,7 @@ static BOOL hex_bytes(const char *hex, unsigned char *bytes, unsigned long count
 /* the pixel shader a list's KEY names, among those made so far */
 static gpu_shader shader_list_pixel(uint64_t hash)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 1; index < shader_list.name_count; index++)
 	{
@@ -2754,7 +2765,7 @@ program more than once with the same instructions (one object for each
 declaration), and a line stands for all of them; an object whose shader
 would be translated with another mask is never warmed with this one. */
 static struct vertex_shader_object *shader_list_program(struct vertex_shader_object *after, uint64_t hash, int variant,
-	unsigned long mask, BOOL compiled)
+	uint32_t mask, BOOL compiled)
 {
 	struct vertex_shader_object *object;
 
@@ -2774,7 +2785,7 @@ void halo_shader_list_warm(char const *map_name)
 	char *text, *line, *next, *bundled = NULL, *learned = NULL;
 	const char *directory;
 	uint32_t size, bundled_size, learned_size = 0;
-	unsigned long vertex_count = 0, pixel_count = 0, pipeline_count = 0, missing = 0;
+	uint32_t vertex_count = 0, pixel_count = 0, pipeline_count = 0, missing = 0;
 	double started;
 	int pass;
 
@@ -2830,11 +2841,11 @@ void halo_shader_list_warm(char const *map_name)
 			{
 				unsigned long long hash;
 				int variant;
-				unsigned long mask;
+				uint32_t mask;
 				struct vertex_shader_object *program = NULL;
 				BOOL used = FALSE;
 
-				if (sscanf(line, "vs %llx %d %lx", &hash, &variant, &mask) != 3 || variant < 0 || variant > 3)
+				if (sscanf(line, "vs %llx %d %x", &hash, &variant, &mask) != 3 || variant < 0 || variant > 3)
 				{
 					missing++;
 					continue;
@@ -2869,14 +2880,14 @@ void halo_shader_list_warm(char const *map_name)
 				struct gpu_pipeline_description description;
 				unsigned long long vertex_hash, pixel_hash;
 				unsigned int variant;
-				unsigned long mask;
+				uint32_t mask;
 				char kinds[64];
 				struct vertex_shader_object *program = NULL;
 				BOOL used = FALSE;
 				int fields;
 
 				memset(&description, 0, sizeof(description));
-				fields = sscanf(line, "pipeline %llx.%u.%lx %llx %u %u %u %u %u %u %u %63s %u %u %u", &vertex_hash, &variant,
+				fields = sscanf(line, "pipeline %llx.%u.%x %llx %u %u %u %u %u %u %u %63s %u %u %u", &vertex_hash, &variant,
 					&mask, &pixel_hash, &values[0], &values[1], &values[2], &values[3], &values[4], &values[5], &values[6],
 					kinds, &values[7], &values[8], &values[9]);
 				/* (a line from before the alpha factors were listed blends
@@ -2932,14 +2943,14 @@ void halo_shader_list_warm(char const *map_name)
 	gpu_warm_end();
 	shader_list_warming = FALSE;
 	free(text);
-	platform_log("shader list %s: %lu vertex shaders, %lu pixel shaders and %lu pipelines compiled at load in %.0f ms; "
-		"%lu lines not used", shader_list.map, vertex_count, pixel_count, pipeline_count,
+	platform_log("shader list %s: %u vertex shaders, %u pixel shaders and %u pipelines compiled at load in %.0f ms; "
+		"%u lines not used", shader_list.map, vertex_count, pixel_count, pipeline_count,
 		halo_frame_trace_milliseconds() - started, missing);
 }
 
 /* ---------- per-draw state */
 
-static unsigned long stage_texture_mode(int stage)
+static uint32_t stage_texture_mode(int stage)
 {
 	return (D3D__RenderState[D3DRS_PSTEXTUREMODES] >> (5 * stage)) & 0x1f;
 }
@@ -2951,12 +2962,12 @@ goes down to 2, 4, 8 or 16 (all that Metal samplers do). Read again whenever
 the settings change, so the Settings screen's row applies at once. */
 static uint32_t forced_anisotropy(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static uint32_t level = 1;
 
 	if (read_at != config_changes())
 	{
-		long value = config_integer("display.anisotropic_filtering");
+		int32_t value = config_integer("display.anisotropic_filtering");
 
 		read_at = config_changes();
 		level = value >= 16 ? 16 : value >= 8 ? 8 : value >= 4 ? 4 : value >= 2 ? 2 : 1;
@@ -2994,22 +3005,22 @@ last one. */
 struct mip_composite
 {
 	struct mip_composite *next;
-	unsigned long data, width, height, levels;
+	uint32_t data, width, height, levels;
 	gpu_texture texture;
 	/* the levels last copied, and each one's target's texture and written
 	serial then */
-	unsigned long rendered_levels;
+	uint32_t rendered_levels;
 	gpu_texture level_sources[MIP_COMPOSITE_LEVELS];
-	unsigned long level_written[MIP_COMPOSITE_LEVELS];
+	uint32_t level_written[MIP_COMPOSITE_LEVELS];
 };
 
 static struct mip_composite *mip_composites;
 
-static gpu_texture mip_composite_get(const struct xgpu_texture_description *description, unsigned long data)
+static gpu_texture mip_composite_get(const struct xgpu_texture_description *description, uint32_t data)
 {
 	struct mip_composite *composite;
 	struct xgpu_render_target *targets[MIP_COMPOSITE_LEVELS];
-	unsigned long level, rendered_levels = 0;
+	uint32_t level, rendered_levels = 0;
 	BOOL changed;
 
 	for (composite = mip_composites; composite; composite = composite->next)
@@ -3045,8 +3056,8 @@ static gpu_texture mip_composite_get(const struct xgpu_texture_description *desc
 	}
 	for (level = 0; level < description->levels && level < MIP_COMPOSITE_LEVELS; level++)
 	{
-		unsigned long width = description->width >> level ? description->width >> level : 1;
-		unsigned long height = description->height >> level ? description->height >> level : 1;
+		uint32_t width = description->width >> level ? description->width >> level : 1;
+		uint32_t height = description->height >> level ? description->height >> level : 1;
 		struct xgpu_render_target *target =
 			xgpu_render_target_find(data + xgpu_texture_level_offset(description, level));
 
@@ -3077,6 +3088,88 @@ static gpu_texture mip_composite_get(const struct xgpu_texture_description *desc
 	return composite->texture;
 }
 
+gpu_texture xgpu_bsp_light_texture(unsigned stage, uint32_t expected_type,
+	struct gpu_sampler_state *sampler)
+{
+	if (stage >= D3DTSS_MAXSTAGES)
+		return 0;
+	const D3DBaseTexture *texture = device.textures[stage];
+	if (!texture || !texture->Data || xgpu_render_target_find(texture->Data))
+		return 0;
+	struct xgpu_texture_description desc = {0};
+	uint32_t type = 0;
+	const D3DPalette *palette = device.palettes[stage];
+	gpu_texture handle = xgpu_texture_stage_get(stage, (const DWORD *)texture,
+		palette && palette->Data ? (const D3DCOLOR *)PLATFORM_PHYSICAL_TO_VIRTUAL(palette->Data) : NULL,
+		&type, &desc);
+	if (!handle || type != expected_type || desc.linear || desc.hires)
+		return 0;
+	struct gpu_sampler_state live;
+	sampler_state_fill(stage, desc.levels > 1, FALSE, &live);
+	if (expected_type == GPU_TEXTURE_CUBE)
+	{
+		if (live.mag_filter != GPU_FILTER_LINEAR || live.min_filter != GPU_FILTER_LINEAR ||
+			(desc.levels > 1 && (live.mip_filter != GPU_FILTER_LINEAR || live.max_mip_level ||
+				live.lod_bias != 0)))
+			return 0;
+	}
+	else if (desc.levels != 1 || (live.border_color & 0xffffff) ||
+		live.address_u != GPU_ADDRESS_BORDER || live.address_v != GPU_ADDRESS_BORDER ||
+		live.address_w != GPU_ADDRESS_BORDER)
+		return 0;
+	if (sampler)
+		*sampler = live;
+	return handle;
+}
+
+BOOL xgpu_bsp_spot_vertex_fade(void)
+{
+	/* In the combiner the spotlight fade is one minus the fog alpha. */
+	return D3D__RenderState[D3DRS_FOGENABLE] &&
+		D3D__RenderState[D3DRS_FOGTABLEMODE] == D3DFOG_NONE;
+}
+
+gpu_texture xgpu_bsp_point_attenuation(void)
+{
+	/* Stock point specular, or the current Light effects replacement. Borrow
+	 * the resolved texture for this draw; the Xbox cache still owns it. */
+	enum { attenuation_stage = 1 };
+	const D3DBaseTexture *texture = device.textures[attenuation_stage];
+	if (!texture || !texture->Data)
+		return 0;
+	struct xgpu_texture_description description = {0};
+	uint32_t type = 0;
+	gpu_texture handle = xgpu_texture_stage_get(attenuation_stage, (const DWORD *)texture,
+		NULL, &type, &description);
+	if (type != GPU_TEXTURE_3D || description.linear)
+		return 0;
+	/* The handwritten pass uses a zero border and no mip bias, matching the
+	 * single-level stock and Light effects volumes. */
+	struct gpu_sampler_state sampler;
+	sampler_state_fill(attenuation_stage, description.levels > 1, description.hires, &sampler);
+	if (description.levels != 1 || (sampler.border_color & 0xffffff) ||
+		sampler.min_filter != GPU_FILTER_LINEAR || sampler.mag_filter != GPU_FILTER_LINEAR ||
+		sampler.address_u != GPU_ADDRESS_BORDER || sampler.address_v != GPU_ADDRESS_BORDER ||
+		sampler.address_w != GPU_ADDRESS_BORDER)
+		return 0;
+	return handle;
+}
+
+gpu_texture xgpu_bsp_water_ripples(const D3DBaseTexture *resource, unsigned levels)
+{
+	if (!resource || !resource->Data || !levels || levels > 4)
+		return 0;
+	struct xgpu_texture_description description;
+	xgpu_texture_describe(resource->Format, resource->Size, &description);
+	struct xgpu_render_target *target = xgpu_render_target_find(resource->Data);
+	if (!target || !target->written || target->sample_count > 1 || target->foveated_eye ||
+		description.linear || description.cube_map ||
+		target->width != description.width || target->height != description.height)
+		return 0;
+	description.levels = levels;
+	return levels == 1 ? target->texture : mip_composite_get(&description, resource->Data);
+}
+
 /* fills the packet's stages from the texture stages, uploading textures and
 composing mips as it goes, and the key's sampler types */
 static void stages_fill(struct nv2a_pixel_shader_key *key, float texture_scale[4][4], struct gpu_stage stages[4])
@@ -3086,7 +3179,7 @@ static void stages_fill(struct nv2a_pixel_shader_key *key, float texture_scale[4
 	for (stage = 0; stage < D3DTSS_MAXSTAGES; stage++)
 	{
 		D3DBaseTexture *texture = device.textures[stage];
-		unsigned long mode = stage_texture_mode(stage);
+		uint32_t mode = stage_texture_mode(stage);
 		struct gpu_stage *packet_stage = &stages[stage];
 
 		texture_scale[stage][0] = texture_scale[stage][1] = 1.0f;
@@ -3154,7 +3247,7 @@ static void stages_fill(struct nv2a_pixel_shader_key *key, float texture_scale[4
 /* draws into stereo's HUD layer since the last debug.gpu_stats line: those
 whose transmittance is exact, and those whose blend has none (the picture
 under them is left as it was) */
-static unsigned long hud_layer_exact, hud_layer_inexact;
+static uint32_t hud_layer_exact, hud_layer_inexact;
 
 /* Stereo's HUD layer (render.c's HUD pass) is drawn once and put over each
 eye's picture by the presenters, so it holds what the game draws over the
@@ -3228,6 +3321,11 @@ static void draw_depth_fill(BOOL has_depth, struct gpu_depth_stencil_state *dept
 	xbox_state_depth(&prepared_state, &draw_profile, D3D__RenderState, has_depth, depth);
 }
 
+
+void xgpu_bsp_additive_depth(struct gpu_depth_stencil_state *depth)
+{
+	draw_depth_fill(TRUE, depth);
+}
 
 static void draw_blend_fill(struct gpu_blend_state *blend)
 {
@@ -3305,7 +3403,7 @@ skipped */
 /* Read the live setting once per config change, not once per model draw. */
 static BOOL model_lighting_enabled(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static BOOL enabled;
 
 	if (read_at != config_changes())
@@ -3407,7 +3505,7 @@ static BOOL prepare_draw(struct gpu_draw *draw, BOOL immediate)
 
 		while (skip && *skip)
 		{
-			if ((unsigned long)atol(skip) == program->id)
+			if ((uint32_t)atol(skip) == program->id)
 				return FALSE;
 			skip = strchr(skip, ',');
 			if (skip)
@@ -3459,7 +3557,7 @@ static BOOL prepare_draw(struct gpu_draw *draw, BOOL immediate)
 	if (key.per_pixel_lighting && (!draw->vertex_shader || !draw->pixel_shader))
 	{
 		program->lighting_failed = TRUE;
-		platform_log("Metal: per-pixel lighting failed for vertex shader %lu; keeping vertex lighting", program->id);
+		platform_log("Metal: per-pixel lighting failed for vertex shader %u; keeping vertex lighting", program->id);
 		key.per_pixel_lighting = 0;
 		draw->vertex_shader = vertex_shader_get(program, immediate, FALSE);
 		draw->pixel_shader = prepared_fragment_shader(&key);
@@ -3470,7 +3568,7 @@ static BOOL prepare_draw(struct gpu_draw *draw, BOOL immediate)
 	draw before them, and so share its uniforms */
 	{
 		DWORD inputs[DRAW_UNIFORM_INPUT_COUNT];
-		unsigned long count = 0;
+		uint32_t count = 0;
 
 		memcpy(&inputs[count], device.viewport_scale, sizeof(device.viewport_scale));
 		count += 4;
@@ -3504,10 +3602,10 @@ static BOOL prepare_draw(struct gpu_draw *draw, BOOL immediate)
 			inputs[count++] = state[D3DTSS_BUMPENVLOFFSET];
 			inputs[count++] = state[D3DTSS_MIPMAPLODBIAS];
 		}
-		unsigned long model_offset = count;
+		uint32_t model_offset = count;
 		for (stage = 0; stage < XGPU_MODEL_LIGHT_COUNT; stage++)
 		{
-			unsigned long reg = (unsigned long)(XGPU_VERTEX_CONSTANT_BIAS + (stage ? -80 + stage : -82));
+			uint32_t reg = (uint32_t)(XGPU_VERTEX_CONSTANT_BIAS + (stage ? -80 + stage : -82));
 			if (key.per_pixel_lighting)
 				memcpy(&inputs[count], constant_store.c[reg], 4 * sizeof(DWORD));
 			else
@@ -3574,7 +3672,7 @@ static void draw_profile_log(void)
 		return;
 	for (stage = 0; stage <= DRAW_PROFILE_FRONTEND_LAST; stage++)
 		if (draw_profile.calls[stage])
-			platform_log("draw cpu: %-13s %lu calls, %.0f ns average, %.0f us worst, %.2f ms a frame", names[stage],
+			platform_log("draw cpu: %-13s %u calls, %.0f ns average, %.0f us worst, %.2f ms a frame", names[stage],
 				draw_profile.calls[stage], (double)draw_profile.nanoseconds[stage] / draw_profile.calls[stage],
 				(double)draw_profile.worst[stage] / 1e3,
 				(double)draw_profile.nanoseconds[stage] / 1e6 / 60.0);
@@ -3582,7 +3680,7 @@ static void draw_profile_log(void)
 		static const char *const domains[DRAW_CACHE_SHADER_KEY + 1] =
 			{ "depth", "blend", "raster", "sampler", "fragment", "declaration", "shader key" };
 		for (stage = 0; stage <= DRAW_CACHE_SHADER_KEY; stage++)
-			platform_log("draw cache: %s %lu hits, %lu misses", domains[stage],
+			platform_log("draw cache: %s %u hits, %u misses", domains[stage],
 				draw_profile.cache_hits[stage], draw_profile.cache_misses[stage]);
 		memset(draw_profile.cache_hits, 0, sizeof(draw_profile.cache_hits));
 		memset(draw_profile.cache_misses, 0, sizeof(draw_profile.cache_misses));
@@ -3603,9 +3701,9 @@ static BOOL prepare_draw_profiled(struct gpu_draw *draw, BOOL immediate)
 	return prepared;
 }
 
-static BOOL setup_streams(struct gpu_draw *draw, unsigned long first, unsigned long count);
+static BOOL setup_streams(struct gpu_draw *draw, uint32_t first, uint32_t count);
 
-static BOOL setup_streams_profiled(struct gpu_draw *draw, unsigned long first, unsigned long count)
+static BOOL setup_streams_profiled(struct gpu_draw *draw, uint32_t first, uint32_t count)
 {
 	uint64_t started = draw_profile_now(&draw_profile);
 	BOOL prepared = setup_streams(draw, first, count);
@@ -3635,21 +3733,21 @@ static void submit_draw(const struct gpu_draw *draw, BOOL immediate)
 
 static BOOL trace_frame(void)
 {
-	static long frame = -2;
+	static int32_t frame = -2;
 
 	if (frame == -2)
 		frame = config_integer("debug.gpu_trace_frame");
-	return frame >= 0 && device.frame == (unsigned long)frame;
+	return frame >= 0 && device.frame == (uint32_t)frame;
 }
 
-static void trace_draw(const char *kind, D3DPRIMITIVETYPE type, unsigned long count, const float *first_vertex)
+static void trace_draw(const char *kind, D3DPRIMITIVETYPE type, uint32_t count, const float *first_vertex)
 {
 	struct vertex_shader_object *program = current_program();
 	DWORD *rs = D3D__RenderState;
 
 	if (!trace_frame())
 		return;
-	platform_log("%s type %d count %lu vs %lu (decl %lu) vp %lu,%lu %lux%lu z%.2f-%.2f zen %lu zw %lu zf %lx blend %lu %lx/%lx cull %lx cw %08lx tm %05lx cc %lx fin %08lx/%08lx at %lu/%lx",
+	platform_log("%s type %d count %u vs %u (decl %u) vp %u,%u %ux%u z%.2f-%.2f zen %u zw %u zf %x blend %u %x/%x cull %x cw %08x tm %05x cc %x fin %08x/%08x at %u/%x",
 		kind, type, count, program ? program->id : 0, device.vertex_shader ? device.vertex_shader->id : 0,
 		device.viewport.X, device.viewport.Y, device.viewport.Width, device.viewport.Height,
 		device.viewport.MinZ, device.viewport.MaxZ, rs[D3DRS_ZENABLE], rs[D3DRS_ZWRITEENABLE], rs[D3DRS_ZFUNC],
@@ -3668,7 +3766,7 @@ static void trace_draw(const char *kind, D3DPRIMITIVETYPE type, unsigned long co
 			if (!texture || !((D3D__RenderState[D3DRS_PSTEXTUREMODES] >> (5 * stage)) & 0x1f))
 				continue;
 			xgpu_texture_describe(texture->Format, texture->Size, &description);
-			platform_log("    t%d: data %08lx format %08lx size %08lx -> fmt %02lx %lux%lux%lu levels %lu linear %d cube %d rt %d min %lu mip %lu bias %g maxmip %lu",
+			platform_log("    t%d: data %08x format %08x size %08x -> fmt %02x %ux%ux%u levels %u linear %d cube %d rt %d min %u mip %u bias %g maxmip %u",
 				stage, texture->Data, texture->Format, texture->Size, description.format, description.width,
 				description.height, description.depth, description.levels, description.linear, description.cube_map,
 				xgpu_render_target_find(texture->Data) != NULL, D3D__TextureState[stage][D3DTSS_MINFILTER],
@@ -3676,9 +3774,9 @@ static void trace_draw(const char *kind, D3DPRIMITIVETYPE type, unsigned long co
 				D3D__TextureState[stage][D3DTSS_MAXMIPLEVEL]);
 		}
 	}
-	platform_log("    offset enable %lu slope %g offset %g zbias %ld stencil %lu func %lx ref %lx mask %lx write %lx ops %lx/%lx/%lx",
+	platform_log("    offset enable %u slope %g offset %g zbias %d stencil %u func %x ref %x mask %x write %x ops %x/%x/%x",
 		rs[D3DRS_SOLIDOFFSETENABLE], dword_to_float(rs[D3DRS_POLYGONOFFSETZSLOPESCALE]),
-		dword_to_float(rs[D3DRS_POLYGONOFFSETZOFFSET]), (long)rs[D3DRS_ZBIAS], rs[D3DRS_STENCILENABLE],
+		dword_to_float(rs[D3DRS_POLYGONOFFSETZOFFSET]), (int32_t)rs[D3DRS_ZBIAS], rs[D3DRS_STENCILENABLE],
 		rs[D3DRS_STENCILFUNC], rs[D3DRS_STENCILREF], rs[D3DRS_STENCILMASK], rs[D3DRS_STENCILWRITEMASK],
 		rs[D3DRS_STENCILFAIL], rs[D3DRS_STENCILZFAIL], rs[D3DRS_STENCILPASS]);
 	if (config_boolean("debug.gpu_trace_constants"))
@@ -3695,21 +3793,21 @@ static void trace_draw(const char *kind, D3DPRIMITIVETYPE type, unsigned long co
 	}
 	if (device.vertex_shader)
 	{
-		unsigned long index;
+		uint32_t index;
 
 		for (index = 0; index < device.vertex_shader->element_count; index++)
 		{
 			const struct vertex_element *element = &device.vertex_shader->elements[index];
 
-			platform_log("    decl v%lu: stream %lu offset %lu type %02lx", (unsigned long)element->reg,
-				(unsigned long)element->stream, (unsigned long)element->offset, (unsigned long)element->type);
+			platform_log("    decl v%u: stream %u offset %u type %02x", (uint32_t)element->reg,
+				(uint32_t)element->stream, (uint32_t)element->offset, (uint32_t)element->type);
 		}
 		for (index = 0; index < XGPU_VERTEX_ATTRIBUTE_COUNT; index++)
 		{
 			const float *value = device.attributes[index];
 
 			if (value[0] || value[1] || value[2] || value[3] != 1.0f)
-				platform_log("    current v%lu = %g %g %g %g", index, value[0], value[1], value[2], value[3]);
+				platform_log("    current v%u = %g %g %g %g", index, value[0], value[1], value[2], value[3]);
 		}
 	}
 	if (first_vertex)
@@ -3763,18 +3861,18 @@ static struct
 	unsigned char state[MIRROR_PAGE_COUNT];
 	unsigned char rewrites[MIRROR_PAGE_COUNT];
 	/* the page's memory_watch generation when it was uploaded */
-	unsigned long generation[MIRROR_PAGE_COUNT];
-	unsigned long rewritten_frame[MIRROR_PAGE_COUNT];
+	uint32_t generation[MIRROR_PAGE_COUNT];
+	uint32_t rewritten_frame[MIRROR_PAGE_COUNT];
 } mirror;
 
 /* uploads the pages of [first, last) that are absent or stale; FALSE if one
 of them turns out to be volatile */
-static BOOL mirror_refresh(unsigned long first, unsigned long last)
+static BOOL mirror_refresh(uint32_t first, uint32_t last)
 {
-	unsigned long page, run;
+	uint32_t page, run;
 	BOOL volatile_page = FALSE;
 	unsigned char stale[256];
-	unsigned long count = last - first;
+	uint32_t count = last - first;
 
 	if (count > sizeof(stale))
 	{
@@ -3811,8 +3909,8 @@ static BOOL mirror_refresh(unsigned long first, unsigned long last)
 		return FALSE;
 	for (page = first; page < last; page = run)
 	{
-		unsigned long segment = page * MIRROR_PAGE_SIZE / MIRROR_SEGMENT_SIZE;
-		unsigned long address, size;
+		uint32_t segment = page * MIRROR_PAGE_SIZE / MIRROR_SEGMENT_SIZE;
+		uint32_t address, size;
 		/* no queued draw can read pages uploaded for the first time */
 		BOOL unused = TRUE;
 
@@ -3856,11 +3954,11 @@ static BOOL mirror_refresh(unsigned long first, unsigned long last)
 that holds it, the range's offset in that buffer and the newest upload
 generation of its pages (which changes whenever its contents do); FALSE if
 the range is outside the window, spans two segments or is volatile */
-static BOOL mirror_range_unprofiled(unsigned long address, unsigned long size, gpu_buffer *buffer,
-	unsigned long *offset, unsigned long *generation);
+static BOOL mirror_range_unprofiled(uint32_t address, uint32_t size, gpu_buffer *buffer,
+	uint32_t *offset, uint32_t *generation);
 
-static BOOL mirror_range(unsigned long address, unsigned long size, gpu_buffer *buffer, unsigned long *offset,
-	unsigned long *generation)
+static BOOL mirror_range(uint32_t address, uint32_t size, gpu_buffer *buffer, uint32_t *offset,
+	uint32_t *generation)
 {
 	uint64_t started = draw_profile_now(&draw_profile);
 	BOOL mirrored = mirror_range_unprofiled(address, size, buffer, offset, generation);
@@ -3869,11 +3967,11 @@ static BOOL mirror_range(unsigned long address, unsigned long size, gpu_buffer *
 	return mirrored;
 }
 
-static BOOL mirror_range_unprofiled(unsigned long address, unsigned long size, gpu_buffer *buffer,
-	unsigned long *offset, unsigned long *generation)
+static BOOL mirror_range_unprofiled(uint32_t address, uint32_t size, gpu_buffer *buffer,
+	uint32_t *offset, uint32_t *generation)
 {
-	unsigned long start = address - PLATFORM_CONTIGUOUS_BASE;
-	unsigned long segment, first, last, page, oldest = ~0UL, newest = 0;
+	uint32_t start = address - PLATFORM_CONTIGUOUS_BASE;
+	uint32_t segment, first, last, page, oldest = ~0UL, newest = 0;
 	BOOL present = TRUE;
 
 	if (!size || address < PLATFORM_CONTIGUOUS_BASE || start > PLATFORM_CONTIGUOUS_SIZE ||
@@ -3932,20 +4030,20 @@ same ranges are drawn frame after frame */
 
 static struct
 {
-	unsigned long address;
-	unsigned long count;
-	unsigned long generation;
+	uint32_t address;
+	uint32_t count;
+	uint32_t generation;
 	WORD minimum;
 	WORD maximum;
 } index_ranges[INDEX_RANGE_SLOTS];
 
-static void index_extent(const WORD *indices, unsigned long count, unsigned long generation, BOOL cached,
-	unsigned long *minimum, unsigned long *maximum)
+static void index_extent(const WORD *indices, uint32_t count, uint32_t generation, BOOL cached,
+	uint32_t *minimum, uint32_t *maximum)
 {
-	unsigned long slot = (((unsigned long)XBOX_ADDRESS(indices) >> 1) ^ (count * 2654435761UL)) % INDEX_RANGE_SLOTS;
-	unsigned long index, low = 0xffff, high = 0;
+	uint32_t slot = (((uint32_t)XBOX_ADDRESS(indices) >> 1) ^ (count * 2654435761UL)) % INDEX_RANGE_SLOTS;
+	uint32_t index, low = 0xffff, high = 0;
 
-	if (cached && index_ranges[slot].address == (unsigned long)XBOX_ADDRESS(indices) && index_ranges[slot].count == count &&
+	if (cached && index_ranges[slot].address == (uint32_t)XBOX_ADDRESS(indices) && index_ranges[slot].count == count &&
 		index_ranges[slot].generation == generation)
 	{
 		*minimum = index_ranges[slot].minimum;
@@ -3961,7 +4059,7 @@ static void index_extent(const WORD *indices, unsigned long count, unsigned long
 	}
 	if (cached)
 	{
-		index_ranges[slot].address = (unsigned long)XBOX_ADDRESS(indices);
+		index_ranges[slot].address = (uint32_t)XBOX_ADDRESS(indices);
 		index_ranges[slot].count = count;
 		index_ranges[slot].generation = generation;
 		index_ranges[slot].minimum = (WORD)low;
@@ -3973,20 +4071,20 @@ static void index_extent(const WORD *indices, unsigned long count, unsigned long
 
 /* ---------- vertex data */
 
-static unsigned long stream_upload(const void *data, unsigned long size, gpu_buffer *buffer)
+static uint32_t stream_upload(const void *data, uint32_t size, gpu_buffer *buffer)
 {
 	return gpu_stream(GPU_STREAM_KIND_VERTEX, data, (uint32_t)size, buffer);
 }
 
 /* stream_upload, with the D3DCOLOR elements of the stream turned from BGRA
 into the RGBA byte order a backend without vertex_bgra reads */
-static unsigned long stream_upload_swizzled(const struct vertex_shader_object *declaration, unsigned long stream,
-	const unsigned char *data, unsigned long size, unsigned long stride, gpu_buffer *buffer)
+static uint32_t stream_upload_swizzled(const struct vertex_shader_object *declaration, uint32_t stream,
+	const unsigned char *data, uint32_t size, uint32_t stride, gpu_buffer *buffer)
 {
 	static unsigned char *scratch;
-	static unsigned long scratch_size;
-	unsigned long offsets[XGPU_VERTEX_ATTRIBUTE_COUNT];
-	unsigned long count = 0, index, vertex;
+	static uint32_t scratch_size;
+	uint32_t offsets[XGPU_VERTEX_ATTRIBUTE_COUNT];
+	uint32_t count = 0, index, vertex;
 
 	for (index = 0; index < declaration->element_count; index++)
 	{
@@ -4018,7 +4116,7 @@ static unsigned long stream_upload_swizzled(const struct vertex_shader_object *d
 	return stream_upload(scratch, size, buffer);
 }
 
-static uint32_t index_upload(const void *data, unsigned long size, gpu_buffer *buffer)
+static uint32_t index_upload(const void *data, uint32_t size, gpu_buffer *buffer)
 {
 	return gpu_stream(GPU_STREAM_KIND_INDEX, data, (uint32_t)size, buffer);
 }
@@ -4056,7 +4154,7 @@ static uint8_t attribute_format(const struct vertex_element *element)
 
 static void declaration_plan(struct vertex_shader_object *declaration, uint32_t streams)
 {
-	unsigned long index;
+	uint32_t index;
 
 	if (draw_profile_reuse(&draw_profile, DRAW_CACHE_DECLARATION,
 		declaration->plan_valid && declaration->plan_streams == streams &&
@@ -4092,9 +4190,9 @@ static void declaration_plan(struct vertex_shader_object *declaration, uint32_t 
 
 /* without vertex_bgra a stream with colors is swizzled as it is uploaded
 (stream_upload_swizzled) and cannot come from the mirror */
-static BOOL stream_has_colors(const struct vertex_shader_object *declaration, unsigned long stream)
+static BOOL stream_has_colors(const struct vertex_shader_object *declaration, uint32_t stream)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < declaration->element_count; index++)
 	{
@@ -4107,19 +4205,19 @@ static BOOL stream_has_colors(const struct vertex_shader_object *declaration, un
 /* upload vertices [first, first + count) of every stream the declaration
 uses into the packet's streams and point its attributes at them; attribute
 data then starts at vertex 0 of the uploaded range */
-static BOOL setup_streams(struct gpu_draw *draw, unsigned long first, unsigned long count)
+static BOOL setup_streams(struct gpu_draw *draw, uint32_t first, uint32_t count)
 {
 	struct vertex_shader_object *declaration = device.vertex_shader;
 	struct gpu_vertex_stream *streams = draw->streams;
 	BOOL placed[16] = { FALSE };
-	unsigned long index, total = 0;
+	uint32_t index, total = 0;
 	uint32_t active_streams = 0;
 
 	/* the mirror first; then one reservation for everything streamed */
 	for (index = 0; index < declaration->element_count; index++)
 	{
 		const struct vertex_element *element = &declaration->elements[index];
-		unsigned long stream = element->stream, stride;
+		uint32_t stream = element->stream, stride;
 		uint32_t bytes, base;
 		if (stream >= 16 || element->reg >= XGPU_VERTEX_ATTRIBUTE_COUNT)
 			return FALSE;
@@ -4128,7 +4226,7 @@ static BOOL setup_streams(struct gpu_draw *draw, unsigned long first, unsigned l
 			(element->offset > (stride ? stride : 64) ||
 			 element->bytes > (stride ? stride : 64) - element->offset))
 			return FALSE;
-		unsigned long offset;
+		uint32_t offset;
 
 		if (!device.streams[stream].data || element->type == D3DVSDT_NONE || placed[stream])
 			continue;
@@ -4155,15 +4253,15 @@ static BOOL setup_streams(struct gpu_draw *draw, unsigned long first, unsigned l
 	for (index = 0; index < declaration->element_count; index++)
 	{
 		const struct vertex_element *element = &declaration->elements[index];
-		unsigned long stream = element->stream;
-		unsigned long stride = device.streams[stream].stride;
+		uint32_t stream = element->stream;
+		uint32_t stride = device.streams[stream].stride;
 
 		if (!device.streams[stream].data || element->type == D3DVSDT_NONE)
 			continue;
 		if (!streams[stream].buffer)
 		{
 			const unsigned char *base = PLATFORM_PHYSICAL_TO_VIRTUAL(device.streams[stream].data);
-			unsigned long bytes = stride ? stride * count : 64;
+			uint32_t bytes = stride ? stride * count : 64;
 
 			uint64_t upload_started = draw_profile_now(&draw_profile);
 
@@ -4182,6 +4280,87 @@ static BOOL setup_streams(struct gpu_draw *draw, unsigned long first, unsigned l
 			memcpy(draw->constant_values[index], device.attributes[index], sizeof(draw->constant_values[index]));
 	}
 	return TRUE;
+}
+
+/* Match only the canonical compressed environment and lightmap streams.
+ * Keep the shader's registers, formats and constants; replace only storage. */
+static bool bsp_attribute_offset(const struct vertex_element *e, enum metal_bsp_stream1 stream1, uint16_t *offset)
+{
+	static const struct { uint8_t stream, offset, type; uint16_t native_offset; } fields[] = {
+		{0, 0, D3DVSDT_FLOAT3, offsetof(struct halo_bsp_mesh_vertex, position)},
+		{0, 12, D3DVSDT_NORMPACKED3, offsetof(struct halo_bsp_mesh_vertex, normal)},
+		{0, 16, D3DVSDT_NORMPACKED3, offsetof(struct halo_bsp_mesh_vertex, binormal)},
+		{0, 20, D3DVSDT_NORMPACKED3, offsetof(struct halo_bsp_mesh_vertex, tangent)},
+		{0, 24, D3DVSDT_FLOAT2, offsetof(struct halo_bsp_mesh_vertex, uv)},
+		{1, 0, D3DVSDT_NORMPACKED3, offsetof(struct halo_bsp_mesh_vertex, incident_radiosity)},
+		{1, 4, D3DVSDT_NORMSHORT2, offsetof(struct halo_bsp_mesh_vertex, lightmap_uv_packed)},
+	};
+	for (size_t i = 0; i < sizeof(fields) / sizeof(*fields); ++i)
+		if (e->stream == fields[i].stream && e->offset == fields[i].offset && e->type == fields[i].type)
+		{
+			/* Reflections sometimes bind the environment stream twice. Preserve
+			   the second stream's reinterpretation of its first eight bytes. */
+			*offset = e->stream == 1 && stream1 == METAL_BSP_STREAM1_ALIAS ?
+				offsetof(struct halo_bsp_mesh_vertex, position) + e->offset : fields[i].native_offset;
+			return true;
+		}
+	return false;
+}
+
+bool metal_bsp_draw(enum metal_bsp_stream1 stream1, gpu_buffer vertices, gpu_buffer indices,
+	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count)
+{
+	struct vertex_shader_object *declaration = device.vertex_shader;
+	uint16_t offsets[XGPU_VERTEX_ATTRIBUTE_COUNT];
+	struct gpu_draw *draw = &draw_packet;
+	if (!vertices || (!!indices == !!streamed_indices) || (streamed_indices && first_index) ||
+		!index_count || index_count > METAL_DRAW_VERTICES_MAX ||
+		first_index > UINT32_MAX / sizeof(uint16_t) - index_count ||
+		!declaration || target_hud_measured)
+		return false;
+	for (unsigned int i = 0; i < declaration->element_count; ++i)
+	{
+		const struct vertex_element *e = &declaration->elements[i];
+		if (e->reg >= XGPU_VERTEX_ATTRIBUTE_COUNT ||
+			(e->type != D3DVSDT_NONE &&
+			 ((stream1 == METAL_BSP_STREAM1_NONE && e->stream != 0) ||
+			  !bsp_attribute_offset(e, stream1, &offsets[e->reg]))))
+			return false;
+	}
+	if (!prepare_draw_profiled(draw, FALSE))
+		return false;
+	declaration_plan(declaration, stream1 == METAL_BSP_STREAM1_NONE ? 1 : 3);
+	memcpy(draw->attributes, declaration->attribute_plan, sizeof(draw->attributes));
+	for (unsigned int i = 0; i < XGPU_VERTEX_ATTRIBUTE_COUNT; ++i)
+	{
+		if (declaration->plan_constants & (1u << i))
+			memcpy(draw->constant_values[i], device.attributes[i], sizeof(draw->constant_values[i]));
+		else
+		{
+			draw->attributes[i].stream = 0;
+			draw->attributes[i].offset = offsets[i];
+		}
+	}
+	draw->streams[0].buffer = vertices;
+	draw->streams[0].stride = sizeof(struct halo_bsp_mesh_vertex);
+	draw->primitive = GPU_PRIMITIVE_TRIANGLES;
+	draw->count = index_count;
+	draw->index_buffer = indices;
+	draw->index_offset = first_index * sizeof(uint16_t);
+	if (streamed_indices)
+	{
+		uint32_t bytes = index_count * sizeof(uint16_t);
+		draw->index_offset = index_upload(streamed_indices, bytes, &draw->index_buffer);
+		if (!draw->index_buffer)
+			return false;
+		stats.streamed_bytes += bytes;
+	}
+	uint64_t started = draw_profile_now(&draw_profile);
+	bool drawn = metal_bsp_encode(draw, &constant_store, &draw_uniforms);
+	draw_profile_add(&draw_profile, DRAW_PROFILE_SUBMIT, started);
+	if (drawn)
+		stats.draws++;
+	return drawn;
 }
 
 /* the packet's primitive for a D3D one (quad lists become triangle lists
@@ -4221,18 +4400,18 @@ enum
 static struct
 {
 	WORD *indices;
-	unsigned long capacity;
+	uint32_t capacity;
 } index_scratches[NUMBER_OF_INDEX_SCRATCHES];
 
 /* room for count indices in a scratch, whose contents are then undefined */
-static WORD *index_scratch(int scratch, unsigned long count)
+static WORD *index_scratch(int scratch, uint32_t count)
 {
 	if (scratch < 0 || scratch >= NUMBER_OF_INDEX_SCRATCHES ||
 		count > METAL_DRAW_VERTICES_MAX * 3 / 2)
 		return NULL;
 	if (index_scratches[scratch].capacity < count + 1)
 	{
-		unsigned long capacity = count + 1 > 4096 ? count + 1 : 4096;
+		uint32_t capacity = count + 1 > 4096 ? count + 1 : 4096;
 
 		while (capacity < count + 1)
 			capacity *= 2;
@@ -4246,11 +4425,11 @@ static WORD *index_scratch(int scratch, unsigned long count)
 }
 
 /* quads become two triangles each, in the quads scratch (index_scratch) */
-static WORD *quad_indices(const WORD *indices, unsigned long count, unsigned long *out_count)
+static WORD *quad_indices(const WORD *indices, uint32_t count, uint32_t *out_count)
 {
-	unsigned long quads = count / 4;
+	uint32_t quads = count / 4;
 	WORD *result = index_scratch(_index_scratch_quads, quads * 6);
-	unsigned long quad;
+	uint32_t quad;
 	if (!result)
 	{
 		*out_count = 0;
@@ -4298,13 +4477,13 @@ screen position (oPos, as the translated shader reads it before undoing
 the screen-space conversion: D3D's pixel centers, half a pixel in, and the
 UI's offset). Any other draw (vertices NULL) is taken as the whole
 viewport, and counted for debug.gpu_stats. Clipped to the viewport */
-static void hud_draw_extent(const float *vertices, unsigned long count)
+static void hud_draw_extent(const float *vertices, uint32_t count)
 {
 	struct vertex_shader_object *program = current_program();
 	float viewport[4] = { (float)device.viewport.X, (float)device.viewport.Y,
 		(float)(device.viewport.X + device.viewport.Width), (float)(device.viewport.Y + device.viewport.Height) };
 	float extent[4] = { viewport[2], viewport[3], viewport[0], viewport[1] };
-	unsigned long floats = XGPU_VERTEX_ATTRIBUTE_COUNT * 4, index;
+	uint32_t floats = XGPU_VERTEX_ATTRIBUTE_COUNT * 4, index;
 
 	if (!vertices || !program || !program->instructions)
 	{
@@ -4358,7 +4537,7 @@ static void D3DDevice_DrawVertices_unprofiled(D3DPRIMITIVETYPE primitive_type, U
 		return;
 	if (primitive_type == D3DPT_QUADLIST)
 	{
-		unsigned long count;
+		uint32_t count;
 		WORD *indices = quad_indices(NULL, vertex_count, &count);
 		if (!indices || !count)
 			return;
@@ -4388,7 +4567,7 @@ void WINAPI D3DDevice_DrawIndexedVertices(D3DPRIMITIVETYPE primitive_type, UINT 
 static void D3DDevice_DrawIndexedVertices_unprofiled(D3DPRIMITIVETYPE primitive_type, UINT vertex_count, CONST WORD *index_data)
 {
 	struct gpu_draw *draw = &draw_packet;
-	unsigned long minimum, maximum, index, count, generation = 0, index_offset = 0;
+	uint32_t minimum, maximum, index, count, generation = 0, index_offset = 0;
 	WORD *indices = NULL;
 	const WORD *source = index_data;
 	BOOL mirrored, rebase;
@@ -4399,7 +4578,7 @@ static void D3DDevice_DrawIndexedVertices_unprofiled(D3DPRIMITIVETYPE primitive_
 		hud_draw_extent(NULL, 0);
 	/* quads are drawn as triangles, from indices made for the draw */
 	mirrored = primitive_type != D3DPT_QUADLIST && device_capabilities.base_vertex &&
-		mirror_range((unsigned long)XBOX_ADDRESS(index_data), vertex_count * sizeof(WORD), &draw->index_buffer, &index_offset, &generation);
+		mirror_range((uint32_t)XBOX_ADDRESS(index_data), vertex_count * sizeof(WORD), &draw->index_buffer, &index_offset, &generation);
 	index_extent(index_data, vertex_count, generation, mirrored, &minimum, &maximum);
 	/* Metal treats 0xffff as primitive restart in indexed strips, before
 	adding baseVertex. Keep the old rebased path for these ranges so a high
@@ -4464,13 +4643,13 @@ void WINAPI D3DDevice_Begin(D3DPRIMITIVETYPE primitive_type)
 
 static void immediate_emit(void)
 {
-	unsigned long floats = XGPU_VERTEX_ATTRIBUTE_COUNT * 4;
+	uint32_t floats = XGPU_VERTEX_ATTRIBUTE_COUNT * 4;
 
 	if (device.immediate_count >= METAL_DRAW_VERTICES_MAX)
 		return;
 	if (device.immediate_count == device.immediate_capacity)
 	{
-		unsigned long capacity = device.immediate_capacity ? device.immediate_capacity * 2 : 256;
+		uint32_t capacity = device.immediate_capacity ? device.immediate_capacity * 2 : 256;
 		float *vertices = realloc(device.immediate_vertices, capacity * floats * sizeof(float));
 		if (!vertices)
 		{
@@ -4488,8 +4667,8 @@ static void immediate_emit(void)
 void WINAPI D3DDevice_End(void)
 {
 	struct gpu_draw *draw = &draw_packet;
-	unsigned long stride = XGPU_VERTEX_ATTRIBUTE_COUNT * 4 * sizeof(float);
-	unsigned long index, count = device.immediate_count;
+	uint32_t stride = XGPU_VERTEX_ATTRIBUTE_COUNT * 4 * sizeof(float);
+	uint32_t index, count = device.immediate_count;
 	D3DPRIMITIVETYPE type = device.immediate_type;
 
 	device.immediate_active = FALSE;
@@ -4509,7 +4688,7 @@ void WINAPI D3DDevice_End(void)
 	}
 	if (type == D3DPT_QUADLIST)
 	{
-		unsigned long index_count;
+		uint32_t index_count;
 		WORD *indices = quad_indices(NULL, count, &index_count);
 
 		draw->index_offset = index_upload(indices, index_count * sizeof(WORD), &draw->index_buffer);
@@ -4585,10 +4764,10 @@ void WINAPI D3DDevice_Clear(DWORD count, CONST D3DRECT *rectangles, DWORD flags,
 	if (!device.gl_ready || !draw_targets(&clear.color_target, &clear.depth_target))
 		return;
 	if (trace_frame())
-		platform_log("clear flags %lx color %08lx z %g count %lu target %08lx depth %08lx", (unsigned long)flags,
-			(unsigned long)color, z, (unsigned long)count,
-			device.render_target ? (unsigned long)device.render_target->Data : 0,
-			device.depth_stencil ? (unsigned long)device.depth_stencil->Data : 0);
+		platform_log("clear flags %x color %08x z %g count %u target %08x depth %08x", (uint32_t)flags,
+			(uint32_t)color, z, (uint32_t)count,
+			device.render_target ? (uint32_t)device.render_target->Data : 0,
+			device.depth_stencil ? (uint32_t)device.depth_stencil->Data : 0);
 	stats.clears++;
 	if (flags & D3DCLEAR_TARGET)
 	{
@@ -4731,14 +4910,14 @@ void halo_test_screenshot(void)
 
 /* a screenshot's BGRA pixels, rows from the top, as directory/frameNNNNN<suffix>.bmp */
 static void screenshot_file(const char *directory, const char *suffix, const unsigned char *pixels,
-	unsigned long width, unsigned long height)
+	uint32_t width, uint32_t height)
 {
 	unsigned char header[54] = { 'B', 'M' };
-	unsigned long image_size = width * height * 4, row;
+	uint32_t image_size = width * height * 4, row;
 	char path[512];
 	FILE *file;
 
-	snprintf(path, sizeof(path), "%s/frame%05lu%s.bmp", directory, device.frame, suffix);
+	snprintf(path, sizeof(path), "%s/frame%05u%s.bmp", directory, device.frame, suffix);
 	file = fopen(path, "wb");
 	if (file)
 	{
@@ -4763,10 +4942,10 @@ static void write_screenshot_channel(struct render_target_entry *target, const c
 {
 	const char *directory = *config_string("debug.screenshot_directory") ?
 		config_string("debug.screenshot_directory") : NULL;
-	unsigned long width = target->target.gl_width, height = target->target.gl_height;
+	uint32_t width = target->target.gl_width, height = target->target.gl_height;
 	unsigned char *pixels;
-	unsigned long row;
-	unsigned long image_size = width * height * 4;
+	uint32_t row;
+	uint32_t image_size = width * height * 4;
 
 	if (!directory)
 		return;
@@ -4798,8 +4977,8 @@ static void write_window_screenshot(struct render_target_entry *target)
 {
 	const char *directory = *config_string("debug.screenshot_directory") ?
 		config_string("debug.screenshot_directory") : NULL;
-	unsigned long width = target->target.gl_width, height = target->target.gl_height;
-	unsigned long image_size = width * height * 4, x, y;
+	uint32_t width = target->target.gl_width, height = target->target.gl_height;
+	uint32_t image_size = width * height * 4, x, y;
 	struct halo_stereo_window_model model;
 	unsigned char *picture, *pixels;
 
@@ -4830,9 +5009,9 @@ static void write_window_screenshot(struct render_target_entry *target)
 				if (across >= model.screen[0] && across <= model.screen[1] && rise >= model.screen[2] &&
 					rise <= model.screen[3])
 				{
-					unsigned long sx = (unsigned long)((across - model.screen[0]) / (model.screen[1] - model.screen[0]) *
+					uint32_t sx = (uint32_t)((across - model.screen[0]) / (model.screen[1] - model.screen[0]) *
 						(float)(width - 1) + 0.5f);
-					unsigned long sy = (unsigned long)((model.screen[3] - rise) / (model.screen[3] - model.screen[2]) *
+					uint32_t sy = (uint32_t)((model.screen[3] - rise) / (model.screen[3] - model.screen[2]) *
 						(float)(height - 1) + 0.5f);
 
 					in = picture + (sy * width + sx) * 4;
@@ -4871,13 +5050,13 @@ static void write_cutscene_screenshot(struct render_target_entry *target, struct
 {
 	const char *directory = *config_string("debug.screenshot_directory") ?
 		config_string("debug.screenshot_directory") : NULL;
-	unsigned long width = target->target.gl_width, height = target->target.gl_height;
-	unsigned long small_width = width / HALO_STEREO_CUTSCENE_BLUR_SCALE, small_height = height / HALO_STEREO_CUTSCENE_BLUR_SCALE;
-	unsigned long hud_width = hud ? hud->target.gl_width : 0, hud_height = hud ? hud->target.gl_height : 0;
+	uint32_t width = target->target.gl_width, height = target->target.gl_height;
+	uint32_t small_width = width / HALO_STEREO_CUTSCENE_BLUR_SCALE, small_height = height / HALO_STEREO_CUTSCENE_BLUR_SCALE;
+	uint32_t hud_width = hud ? hud->target.gl_width : 0, hud_height = hud ? hud->target.gl_height : 0;
 	float tangents[4], forward[3], up[3], right[3], frame[2], dim, weights[HALO_STEREO_CUTSCENE_TAPS + 1], total = 0.0f;
 	unsigned char *picture, *pixels, *hud_pixels = NULL;
 	float *small, *pass;
-	unsigned long x, y;
+	uint32_t x, y;
 	int tap, pass_index, channel;
 
 	if (!directory || !halo_stereo_side_by_side_cutscene(0, tangents) ||
@@ -4909,7 +5088,7 @@ static void write_cutscene_screenshot(struct render_target_entry *target, struct
 			for (channel = 0; channel < 3; channel++)
 			{
 				float sum = 0.0f;
-				unsigned long dx, dy;
+				uint32_t dx, dy;
 
 				for (dy = 0; dy < HALO_STEREO_CUTSCENE_BLUR_SCALE; dy++)
 					for (dx = 0; dx < HALO_STEREO_CUTSCENE_BLUR_SCALE; dx++)
@@ -4936,11 +5115,11 @@ static void write_cutscene_screenshot(struct render_target_entry *target, struct
 
 					for (tap = -HALO_STEREO_CUTSCENE_TAPS; tap <= HALO_STEREO_CUTSCENE_TAPS; tap++)
 					{
-						long sx = (long)x + (pass_index == 0 ? tap : 0), sy = (long)y + (pass_index == 1 ? tap : 0);
+						int32_t sx = (int32_t)x + (pass_index == 0 ? tap : 0), sy = (int32_t)y + (pass_index == 1 ? tap : 0);
 
-						sx = sx < 0 ? 0 : sx >= (long)small_width ? (long)small_width - 1 : sx;
-						sy = sy < 0 ? 0 : sy >= (long)small_height ? (long)small_height - 1 : sy;
-						sum += weights[tap < 0 ? -tap : tap] * from[((unsigned long)sy * small_width + (unsigned long)sx) * 3 +
+						sx = sx < 0 ? 0 : sx >= (int32_t)small_width ? (int32_t)small_width - 1 : sx;
+						sy = sy < 0 ? 0 : sy >= (int32_t)small_height ? (int32_t)small_height - 1 : sy;
+						sum += weights[tap < 0 ? -tap : tap] * from[((uint32_t)sy * small_width + (uint32_t)sx) * 3 +
 							channel];
 					}
 					to[(y * small_width + x) * 3 + channel] = sum / total;
@@ -4964,7 +5143,7 @@ static void write_cutscene_screenshot(struct render_target_entry *target, struct
 			const unsigned char *in = picture + (y * width + x) * 4;
 			/* the blurred picture, bilinear */
 			float sx = u * (float)small_width - 0.5f, sy = v * (float)small_height - 0.5f;
-			long x0 = (long)floorf(sx), y0 = (long)floorf(sy);
+			int32_t x0 = (int32_t)floorf(sx), y0 = (int32_t)floorf(sy);
 			float ax = sx - (float)x0, ay = sy - (float)y0;
 
 			for (channel = 0; channel < 3; channel++)
@@ -4974,11 +5153,11 @@ static void write_cutscene_screenshot(struct render_target_entry *target, struct
 
 				for (corner = 0; corner < 4; corner++)
 				{
-					long cx = x0 + (corner & 1), cy = y0 + (corner >> 1);
+					int32_t cx = x0 + (corner & 1), cy = y0 + (corner >> 1);
 
-					cx = cx < 0 ? 0 : cx >= (long)small_width ? (long)small_width - 1 : cx;
-					cy = cy < 0 ? 0 : cy >= (long)small_height ? (long)small_height - 1 : cy;
-					corners[corner] = small[((unsigned long)cy * small_width + (unsigned long)cx) * 3 + channel];
+					cx = cx < 0 ? 0 : cx >= (int32_t)small_width ? (int32_t)small_width - 1 : cx;
+					cy = cy < 0 ? 0 : cy >= (int32_t)small_height ? (int32_t)small_height - 1 : cy;
+					corners[corner] = small[((uint32_t)cy * small_width + (uint32_t)cx) * 3 + channel];
 				}
 				blurred[channel] = (corners[0] * (1.0f - ax) + corners[1] * ax) * (1.0f - ay) +
 					(corners[2] * (1.0f - ax) + corners[3] * ax) * ay;
@@ -4994,8 +5173,8 @@ static void write_cutscene_screenshot(struct render_target_entry *target, struct
 			share of the picture that still shows */
 			if (hud_pixels && fz > 0.0f && fabsf(fx / fz) <= frame[0] && fabsf(fy / fz) <= frame[1])
 			{
-				unsigned long hx = (unsigned long)((0.5f + 0.5f * fx / fz / frame[0]) * (float)(hud_width - 1) + 0.5f);
-				unsigned long hy = (unsigned long)((0.5f - 0.5f * fy / fz / frame[1]) * (float)(hud_height - 1) + 0.5f);
+				uint32_t hx = (uint32_t)((0.5f + 0.5f * fx / fz / frame[0]) * (float)(hud_width - 1) + 0.5f);
+				uint32_t hy = (uint32_t)((0.5f - 0.5f * fy / fz / frame[1]) * (float)(hud_height - 1) + 0.5f);
 				const unsigned char *h = hud_pixels + (hy * hud_width + hx) * 4;
 
 				for (channel = 0; channel < 3; channel++)
@@ -5034,7 +5213,7 @@ depth), which the Compositor treats as empty: 0..1, or -1 if the backend
 can't read the depth back */
 static float depth_empty_share(struct render_target_entry *target)
 {
-	unsigned long count = target->target.gl_width * target->target.gl_height, index, empty = 0;
+	uint32_t count = target->target.gl_width * target->target.gl_height, index, empty = 0;
 	float *depth = depth_read(target);
 
 	if (!depth || !count)
@@ -5056,14 +5235,14 @@ static void write_depth_screenshot(struct render_target_entry *target, const cha
 {
 	const char *directory = *config_string("debug.screenshot_directory") ?
 		config_string("debug.screenshot_directory") : NULL;
-	unsigned long width = target->target.gl_width, height = target->target.gl_height;
+	uint32_t width = target->target.gl_width, height = target->target.gl_height;
 	unsigned char *pixels;
 	float *depth;
 	char path[512];
 	FILE *file;
-	unsigned long index, empty = 0;
+	uint32_t index, empty = 0;
 	unsigned char header[54] = { 'B', 'M' };
-	unsigned long image_size = width * height * 4;
+	uint32_t image_size = width * height * 4;
 
 	if (!directory || !(depth = depth_read(target)))
 		return;
@@ -5084,7 +5263,7 @@ static void write_depth_screenshot(struct render_target_entry *target, const cha
 		pixels[index * 4 + 3] = 0xff;
 	}
 	free(depth);
-	snprintf(path, sizeof(path), "%s/frame%05lu%s.bmp", directory, device.frame, suffix);
+	snprintf(path, sizeof(path), "%s/frame%05u%s.bmp", directory, device.frame, suffix);
 	file = fopen(path, "wb");
 	if (file)
 	{
@@ -5101,7 +5280,7 @@ static void write_depth_screenshot(struct render_target_entry *target, const cha
 			fwrite(pixels + index * width * 4, 1, width * 4, file);
 		fclose(file);
 	}
-	platform_log("frame %lu: %s: %.1f%% of the depth is empty", device.frame, suffix,
+	platform_log("frame %u: %s: %.1f%% of the depth is empty", device.frame, suffix,
 		100.0f * (float)empty / (float)(width * height));
 	free(pixels);
 }
@@ -5126,12 +5305,12 @@ static void hud_target_check(struct render_target_entry *target, const char *nam
 {
 	const char *directory = *config_string("debug.screenshot_directory") ?
 		config_string("debug.screenshot_directory") : NULL;
-	unsigned long width = target->target.gl_width, height = target->target.gl_height, x, y;
+	uint32_t width = target->target.gl_width, height = target->target.gl_height, x, y;
 	uint32_t size = (uint32_t)(width * height * 4);
 	unsigned char *pixels = malloc(size);
-	long box[4] = { (long)width, (long)height, -1, -1 }, crop[4];
-	unsigned long outside = 0, drawn = 0;
-	long margin = (long)ceilf(4.0f * target->target.scale[1]);
+	int32_t box[4] = { (int32_t)width, (int32_t)height, -1, -1 }, crop[4];
+	uint32_t outside = 0, drawn = 0;
+	int32_t margin = (int32_t)ceilf(4.0f * target->target.scale[1]);
 	float scale_x = target->target.scale[0], scale_y = target->target.scale[1];
 
 	if (!pixels || !gpu_texture_read(target->target.texture, pixels, size))
@@ -5147,42 +5326,42 @@ static void hud_target_check(struct render_target_entry *target, const char *nam
 			if (!pixel[0] && !pixel[1] && !pixel[2] && pixel[3] == 0xff)
 				continue;
 			drawn++;
-			box[0] = (long)x < box[0] ? (long)x : box[0];
-			box[1] = (long)y < box[1] ? (long)y : box[1];
-			box[2] = (long)x > box[2] ? (long)x : box[2];
-			box[3] = (long)y > box[3] ? (long)y : box[3];
+			box[0] = (int32_t)x < box[0] ? (int32_t)x : box[0];
+			box[1] = (int32_t)y < box[1] ? (int32_t)y : box[1];
+			box[2] = (int32_t)x > box[2] ? (int32_t)x : box[2];
+			box[3] = (int32_t)y > box[3] ? (int32_t)y : box[3];
 			/* a pixel wholly outside the rectangle (its edges are fractional) */
 			if (rectangle && ((float)(x + 1) <= rectangle[0] * scale_x || (float)x >= rectangle[2] * scale_x ||
 				(float)(y + 1) <= rectangle[1] * scale_y || (float)y >= rectangle[3] * scale_y))
 				outside++;
 		}
 	if (rectangle)
-		platform_log("stereo: frame %lu: HUD group %s: rectangle %.1f, %.1f to %.1f, %.1f lines; its pixels' box "
-			"%.1f, %.1f to %.1f, %.1f lines (%lu pixels drawn, %lu outside the rectangle)", device.frame, name,
+		platform_log("stereo: frame %u: HUD group %s: rectangle %.1f, %.1f to %.1f, %.1f lines; its pixels' box "
+			"%.1f, %.1f to %.1f, %.1f lines (%u pixels drawn, %u outside the rectangle)", device.frame, name,
 			rectangle[0], rectangle[1], rectangle[2], rectangle[3], drawn ? (float)box[0] / scale_x : 0.0f,
 			drawn ? (float)box[1] / scale_y : 0.0f, drawn ? (float)(box[2] + 1) / scale_x : 0.0f,
 			drawn ? (float)(box[3] + 1) / scale_y : 0.0f, drawn, outside);
 	else
-		platform_log("stereo: frame %lu: the %s layer's pixels' box %.1f, %.1f to %.1f, %.1f lines (%lu pixels drawn)",
+		platform_log("stereo: frame %u: the %s layer's pixels' box %.1f, %.1f to %.1f, %.1f lines (%u pixels drawn)",
 			device.frame, name, drawn ? (float)box[0] / scale_x : 0.0f, drawn ? (float)box[1] / scale_y : 0.0f,
 			drawn ? (float)(box[2] + 1) / scale_x : 0.0f, drawn ? (float)(box[3] + 1) / scale_y : 0.0f, drawn);
 	if (rectangle)
 	{
-		crop[0] = (long)floorf(rectangle[0] * scale_x);
-		crop[1] = (long)floorf(rectangle[1] * scale_y);
-		crop[2] = (long)ceilf(rectangle[2] * scale_x) - 1;
-		crop[3] = (long)ceilf(rectangle[3] * scale_y) - 1;
+		crop[0] = (int32_t)floorf(rectangle[0] * scale_x);
+		crop[1] = (int32_t)floorf(rectangle[1] * scale_y);
+		crop[2] = (int32_t)ceilf(rectangle[2] * scale_x) - 1;
+		crop[3] = (int32_t)ceilf(rectangle[3] * scale_y) - 1;
 	}
 	else
 		memcpy(crop, box, sizeof(crop));
 	crop[0] = crop[0] - margin < 0 ? 0 : crop[0] - margin;
 	crop[1] = crop[1] - margin < 0 ? 0 : crop[1] - margin;
-	crop[2] = crop[2] + margin >= (long)width ? (long)width - 1 : crop[2] + margin;
-	crop[3] = crop[3] + margin >= (long)height ? (long)height - 1 : crop[3] + margin;
+	crop[2] = crop[2] + margin >= (int32_t)width ? (int32_t)width - 1 : crop[2] + margin;
+	crop[3] = crop[3] + margin >= (int32_t)height ? (int32_t)height - 1 : crop[3] + margin;
 	if (directory && crop[2] >= crop[0] && crop[3] >= crop[1])
 	{
-		unsigned long crop_width = (unsigned long)(crop[2] - crop[0] + 1), crop_height = (unsigned long)(crop[3] - crop[1] + 1);
-		unsigned long image_size = crop_width * crop_height * 4;
+		uint32_t crop_width = (uint32_t)(crop[2] - crop[0] + 1), crop_height = (uint32_t)(crop[3] - crop[1] + 1);
+		uint32_t image_size = crop_width * crop_height * 4;
 		unsigned char header[54] = { 'B', 'M' };
 		char path[512];
 		FILE *file;
@@ -5203,7 +5382,7 @@ static void hud_target_check(struct render_target_entry *target, const char *nam
 				}
 				pixel[3] = 0xff;
 			}
-		snprintf(path, sizeof(path), "%s/frame%05lu%s.bmp", directory, device.frame, suffix);
+		snprintf(path, sizeof(path), "%s/frame%05u%s.bmp", directory, device.frame, suffix);
 		file = fopen(path, "wb");
 		if (file)
 		{
@@ -5216,8 +5395,8 @@ static void hud_target_check(struct render_target_entry *target, const char *nam
 			*(unsigned short *)(header + 28) = 32;
 			*(unsigned int *)(header + 34) = (unsigned int)image_size;
 			fwrite(header, 1, sizeof(header), file);
-			for (y = (unsigned long)crop[1]; y <= (unsigned long)crop[3]; y++)
-				fwrite(pixels + (y * width + (unsigned long)crop[0]) * 4, 1, crop_width * 4, file);
+			for (y = (uint32_t)crop[1]; y <= (uint32_t)crop[3]; y++)
+				fwrite(pixels + (y * width + (uint32_t)crop[0]) * 4, 1, crop_width * 4, file);
 			fclose(file);
 		}
 	}
@@ -5230,7 +5409,7 @@ reopened it for a few seconds. Mono's stay. */
 static void stereo_targets_release(void)
 {
 	struct render_target_entry **link = &render_targets;
-	unsigned long freed = 0, bytes = 0;
+	uint32_t freed = 0, bytes = 0;
 
 	while (*link)
 	{
@@ -5255,7 +5434,7 @@ static void stereo_targets_release(void)
 		freed++;
 	}
 	if (freed)
-		platform_log("stereo: stereo stopped; freed %lu eye and HUD targets (%lu MB)", freed, bytes >> 20);
+		platform_log("stereo: stereo stopped; freed %u eye and HUD targets (%u MB)", freed, bytes >> 20);
 }
 
 /* the back buffer's texture for a stereo layer if something drew it this
@@ -5276,7 +5455,7 @@ static struct render_target_entry *back_buffer_drawn_this_frame(int layer)
 /* the classic loading screen's picture (port/linux/game/loading_screen.c):
 not drawn by the Metal backend yet (the opt-in screen shows nothing here; the
 game loads as before). The symbol is the front end's, so it must exist */
-void halo_draw_picture(const unsigned char *rgba, long width, long height)
+void halo_draw_picture(const unsigned char *rgba, int32_t width, int32_t height)
 {
 	(void)rgba;
 	(void)width;
@@ -5286,7 +5465,7 @@ void halo_draw_picture(const unsigned char *rgba, long width, long height)
 void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destination_rectangle,
 	void *unused, void *unused2)
 {
-	static long screenshot_every = -1;
+	static int32_t screenshot_every = -1;
 
 	(void)source_rectangle;
 	(void)destination_rectangle;
@@ -5306,7 +5485,7 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 		struct render_target_entry *zoom = stereo->eye_count == 2 && halo_stereo_zoom() ?
 			back_buffer_drawn_this_frame(HALO_STEREO_LAYER_ZOOM) : NULL;
 		int stereo_frame = stereo->eye_count == 2 && (back_buffer_drawn_this_frame(0) || zoom);
-		static unsigned long frames_without_eyes;
+		static uint32_t frames_without_eyes;
 
 		/* a few seconds without the Compositor's eyes (the space closed):
 		the stereo layers' targets go */
@@ -5343,11 +5522,11 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 		them once per frame; this also makes screenshots include the UI. */
 		macos_metal_overlay_draw(back_buffer->target.texture);
 		if (trace_frame())
-			platform_log("present back buffer %08lx texture %u", (unsigned long)device.back_buffer.Data,
+			platform_log("present back buffer %08x texture %u", (uint32_t)device.back_buffer.Data,
 				back_buffer->target.texture);
 		if (halo_render_regression_shot())
 			write_screenshot(back_buffer, "");
-		if (screenshot_every > 0 && device.frame % (unsigned long)screenshot_every == 0)
+		if (screenshot_every > 0 && device.frame % (uint32_t)screenshot_every == 0)
 		{
 			write_screenshot(back_buffer, "");
 			/* and each picture of a stereo frame, to free-view or inspect: the
@@ -5400,7 +5579,7 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 		{
 			struct gpu_stereo_present present = { 0 };
 			int eye;
-			static unsigned long depth_checks;
+			static uint32_t depth_checks;
 
 			/* debug.gpu_stats: how much of the eye depth the game drew is empty
 			(before the presenter's floor, host_stereo.m), on the first stereo
@@ -5412,7 +5591,7 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 				float share = depth_empty_share(render_target_get_layer(&device.depth_buffer, 0));
 
 				if (share >= 0.0f)
-					platform_log("stereo: frame %lu: the left eye depth is %.1f%% empty (stereo frame %lu)",
+					platform_log("stereo: frame %u: the left eye depth is %.1f%% empty (stereo frame %u)",
 						device.frame, 100.0f * share, depth_checks);
 				else
 					platform_log("stereo: the eye depth can't be read back");
@@ -5459,8 +5638,8 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 					if (length >= (int)sizeof(line))
 						length = (int)sizeof(line) - 1;
 				}
-				platform_log("stereo: frame %lu: HUD groups (lines): %s; reticle layer %s; %lu HUD draws measured, "
-					"%lu taken as the viewport", device.frame, line, reticle ? "drawn" : "empty", hud_draws_measured,
+				platform_log("stereo: frame %u: HUD groups (lines): %s; reticle layer %s; %u HUD draws measured, "
+					"%u taken as the viewport", device.frame, line, reticle ? "drawn" : "empty", hud_draws_measured,
 					hud_draws_unmeasured);
 				hud_draws_measured = hud_draws_unmeasured = 0;
 			}
@@ -5509,7 +5688,7 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 
 				if (hundredths != ui_dim_logged)
 				{
-					platform_log("stereo: frame %lu: the widgets' dim darkens the eyes by %.2f%s", device.frame,
+					platform_log("stereo: frame %u: the widgets' dim darkens the eyes by %.2f%s", device.frame,
 						ui_dim, ui ? "; the UI layer on the UI's quad" : "");
 					ui_dim_logged = hundredths;
 				}
@@ -5556,10 +5735,10 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 	stats.presents++;
 	if (debug_settings.statistics && device.frame % 60 == 0)
 	{
-		unsigned long calls = gpu_call_count_take();
+		uint32_t calls = gpu_call_count_take();
 
-		platform_log("frame %lu: %lu draws, %lu immediate, %lu clears, %lu target changes; skipped %lu no program, %lu no target, %lu link; "
-			"%lu KB mirrored, %lu KB streamed, %lu GL calls",
+		platform_log("frame %u: %u draws, %u immediate, %u clears, %u target changes; skipped %u no program, %u no target, %u link; "
+			"%u KB mirrored, %u KB streamed, %u GL calls",
 			device.frame, stats.draws / stats.presents, stats.immediate_draws / stats.presents, stats.clears / stats.presents,
 			stats.target_changes / stats.presents, stats.skipped_no_program, stats.skipped_no_target, stats.skipped_link,
 			stats.mirrored_bytes / stats.presents / 1024, stats.streamed_bytes / stats.presents / 1024,
@@ -5568,15 +5747,15 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 		draw_profile_log();
 		/* and how stereo's HUD layer took its draws (hud_layer_blend) */
 		if (hud_layer_exact || hud_layer_inexact)
-			platform_log("stereo: the HUD layer's last 60 frames: %lu draws with exact transmittance, %lu without",
+			platform_log("stereo: the HUD layer's last 60 frames: %u draws with exact transmittance, %u without",
 				hud_layer_exact, hud_layer_inexact);
 		hud_layer_exact = hud_layer_inexact = 0;
 		{
-			unsigned long models_drawn[5], models_culled;
+			uint32_t models_drawn[5], models_culled;
 
 			halo_model_counts_take(models_drawn, &models_culled);
-			platform_log("models: the last 60 frames: %lu drawn (detail level 0, the lowest, to 4: %lu %lu %lu %lu %lu), "
-				"%lu culled by size", models_drawn[0] + models_drawn[1] + models_drawn[2] + models_drawn[3] +
+			platform_log("models: the last 60 frames: %u drawn (detail level 0, the lowest, to 4: %u %u %u %u %u), "
+				"%u culled by size", models_drawn[0] + models_drawn[1] + models_drawn[2] + models_drawn[3] +
 				models_drawn[4], models_drawn[0], models_drawn[1], models_drawn[2], models_drawn[3], models_drawn[4],
 				models_culled);
 		}

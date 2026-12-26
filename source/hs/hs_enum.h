@@ -1,23 +1,4 @@
-/*
-HS_ENUM.H
-
-header included in hcex build.
-*/
-
-#ifndef __HS_ENUM_H
-#define __HS_ENUM_H
 #pragma once
 
-/* ---------- constants */
-
-/* ---------- macros */
-
-/* ---------- structures */
-
-/* ---------- prototypes/EXAMPLE.C */
-
-/* ---------- globals */
-
-/* ---------- public code */
-
-#endif // __HS_ENUM_H
+/* Compatibility include path for Halo ports. */
+#include "../../games/halo/campaign/hs/hs_enum.h"

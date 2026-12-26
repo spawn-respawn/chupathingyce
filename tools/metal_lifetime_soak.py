@@ -75,6 +75,7 @@ def main(argv=None):
     parser.add_argument("--seconds", type=int, default=300)
     parser.add_argument("--maps", nargs="+", choices=("bloodgulch", "hangemhigh", "sidewinder"), default=["hangemhigh"])
     parser.add_argument("--bots", type=int, default=31)
+    parser.add_argument("--native-bsp", action="store_true", help="exercise sealed native resources on map changes")
     parser.add_argument("--score", type=int, help="defaults to 32767 for a soak, 1 for a playlist")
     parser.add_argument("--kill-interval", type=int,
                         help="scripted scoring kill interval; defaults to 0 for soak, 15s for playlist")
@@ -110,13 +111,23 @@ def main(argv=None):
                  "HALO_RESOLUTION_SCALING": "native", "HALO_ANTI_ALIASING": "msaa4x",
                  "HALO_PER_PIXEL_LIGHTING": "false", "HALO_FRAME_PACING": "off",
                  "HALO_NO_VSYNC": "1", "HALO_MAX_FPS": "-1", "MTL_DEBUG_LAYER": "1"}
+    if args.native_bsp:
+        overrides.update(HALO_METAL_NATIVE_BSP="1", HALO_METAL_NATIVE_OPAQUE="1", HALO_ANTI_ALIASING="off")
     report = {"app": str(app), "sha256": hashlib.sha256(app.read_bytes()).hexdigest(),
               "seconds": args.seconds, "maps": args.maps, "overrides": overrides}
     (output / "fixture.json").write_text(json.dumps(report, indent=2) + "\n")
     command = [str(ROOT / "tools/metal_scripted_run.sh"), str(output), str(args.seconds)]
     command.extend(f"{key}={value}" for key, value in overrides.items())
-    samples = run_with_progress(command, output, args.seconds, {**os.environ, "HALO_APP": str(app)})
-    report.update(validate_log((output / "run.log").read_text(errors="replace"), args.maps, args.bots))
+    samples = run_with_progress(command, output, args.seconds, {**os.environ, "HALO_APP": str(app)}, interval=10)
+    log = (output / "run.log").read_text(errors="replace")
+    report.update(validate_log(log, args.maps, args.bots))
+    if args.native_bsp:
+        loaded = [int(n) for n in re.findall(r"Metal native BSP: uploaded (\d+) meshes", log)]
+        retired = [(int(count), int(in_flight)) for count, in_flight in
+                   re.findall(r"Metal native BSP: retired (\d+) textures \((\d+) in flight\)", log)]
+        if len([n for n in loaded if n]) < len(args.maps) or len(retired) < len(args.maps) - 1:
+            raise ValueError("missing native BSP resource lifetimes across the playlist")
+        report["native_bsp"] = {"loaded_mesh_counts": loaded, "retired_texture_counts": retired}
     # The debug log lacks Apple's layer startup banner, but must pass all other checks.
     debug = (output / "debug.txt").read_text(errors="replace")
     validate_log(debug, args.maps, args.bots, require_validation_banner=False)

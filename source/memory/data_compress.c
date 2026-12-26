@@ -32,10 +32,10 @@ symbols in this file:
 
 boolean data_compress(
 	void const *source,
-	unsigned long source_size,
+	uint32_t source_size,
 	void *compressed_data,
-	unsigned long *compressed_size,
-	unsigned long compressed_capacity)
+	uint32_t *compressed_size,
+	uint32_t compressed_capacity)
 {
 	boolean result = FALSE;
 
@@ -61,11 +61,11 @@ boolean data_compress(
 	return result;
 }
 
-unsigned long data_decompressed_size(
+uint32_t data_decompressed_size(
 	void const *compressed_data,
-	unsigned long compressed_size)
+	uint32_t compressed_size)
 {
-	unsigned long result = 0;
+	uint32_t result = 0;
 
 	if (compressed_size >= sizeof(struct compressed_data_header))
 	{
@@ -78,10 +78,10 @@ unsigned long data_decompressed_size(
 
 boolean data_decompress(
 	void const *compressed_data,
-	unsigned long compressed_size,
+	uint32_t compressed_size,
 	void *destination,
-	unsigned long *destination_size,
-	unsigned long destination_capacity)
+	uint32_t *destination_size,
+	uint32_t destination_capacity)
 {
 	boolean result = FALSE;
 	(void)destination_capacity;

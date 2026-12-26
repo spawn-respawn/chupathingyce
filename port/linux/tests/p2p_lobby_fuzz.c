@@ -33,14 +33,14 @@ static int fuzz_ed25519_verify(const unsigned char *public_key, const void *mess
 
 pthread_mutex_t p2p_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static unsigned long clock_now = 1000000;
+static uint32_t clock_now = 1000000;
 
-unsigned long p2p_now(void)
+uint32_t p2p_now(void)
 {
 	return clock_now;
 }
 
-void posix_random_bytes(void *buffer, unsigned long size)
+void posix_random_bytes(void *buffer, uint32_t size)
 {
 	memset(buffer, 0x33, size);
 }
@@ -190,7 +190,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 			payload[9] = (unsigned char)(payload[9] + rounds);
 		if ((flags & 4) && payload_size > 14)
 		{
-			unsigned long now = (unsigned long)time(NULL);
+			uint32_t now = (uint32_t)time(NULL);
 
 			put_long(payload + 10, now);
 		}
@@ -217,7 +217,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		p2p_lobby_update(NULL, 0, 0);
 		pthread_mutex_unlock(&p2p_lock);
 		p2p_lobby_games(games, MAXIMUM_GAMES);
-		clock_now += 1000 * (unsigned long)(rounds + 1) * 40;
+		clock_now += 1000 * (uint32_t)(rounds + 1) * 40;
 		free(payload);
 	}
 	return 0;

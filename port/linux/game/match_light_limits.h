@@ -3,7 +3,7 @@ MATCH_LIGHT_LIMITS.H
 
 The original Xbox's rule for a multiplayer match's lights, decided at the
 match's start from its players and vehicles (the retail game's
-game_engine_build_lighting; source/game/game_engine.c):
+game_engine_build_lighting; games/halo/multiplayer/game_engine.c):
 - no dynamic lights with 13 or more players, or with 9 or more players and
   2 or more vehicles;
 - no flashlights with 5 or more players, or with 4 or more vehicles, or
@@ -19,6 +19,7 @@ goes undrawn.
 
 #ifndef __MATCH_LIGHT_LIMITS_H
 #define __MATCH_LIGHT_LIMITS_H
+#include <stdint.h>
 #pragma once
 
 struct match_light_limits
@@ -27,7 +28,7 @@ struct match_light_limits
 	int no_flashlights;
 };
 
-static struct match_light_limits match_light_limits_for(long player_count, long vehicle_count)
+static struct match_light_limits match_light_limits_for(int32_t player_count, int32_t vehicle_count)
 {
 	struct match_light_limits limits;
 

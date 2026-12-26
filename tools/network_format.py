@@ -51,9 +51,17 @@ def items(root=None):
     """the wire format's items, name to value (of this tree, or the source
     tree at root)"""
     ROOT = Path(root) if root else globals()["ROOT"]
-    paths = sorted((ROOT / "port/linux/game").glob("network_*.[ch]"))
-    paths += sorted((ROOT / "port/linux/game").glob("map_share*.[ch]"))
-    paths += [ROOT / "source/networking/network_messages.c", ROOT / "source/networking/network_messages.h"]
+    native = ROOT / "games/halo/multiplayer/native"
+    port = ROOT / "port/linux/game"
+    moved = list(native.glob("network_*.[ch]"))
+    paths = sorted([*moved, *(path for path in port.glob("network_*.[ch]")
+                              if not (native / path.name).is_file())])
+    sharing = ROOT / "games/halo/maps/sharing"
+    paths += sorted((sharing if sharing.is_dir() else ROOT / "port/linux/game").glob("map_share*.[ch]"))
+    networking = ROOT / "games/halo/multiplayer/networking"
+    if not networking.is_dir():
+        networking = ROOT / "source/networking"
+    paths += [networking / f"network_messages.{suffix}" for suffix in ("c", "h")]
     texts = [re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="latin-1"), flags=re.S) for path in paths]
     everything = "\n".join(texts)
     result, structs = {}, {}
@@ -64,7 +72,7 @@ def items(root=None):
 
     for text in texts:
         for block in _blocks(text, r"^struct distributed_\w+\s*\{"):
-            structs[re.match(r"struct (\w+)", block).group(1)] = block
+            structs[block.split()[1]] = block
         for block in _blocks(text, r"^enum\b[^;{]*\{"):
             if "_distributed_" not in block and "network_game_message_type" not in block:
                 continue
@@ -84,7 +92,14 @@ def items(root=None):
             break
         sent |= held
     for name in sent:
-        add(f"struct {name}", _hash(structs[name]))
+        # The recorded declarations use MSVC's spelling for 32-bit fields.
+        # Preserve their hashes across the source migration, not just the
+        # packet sizes: signedness, field names and order still matter.
+        if root is None and re.search(r"\blong\b", structs[name]):
+            raise ValueError(f"{name}: use a fixed-width wire type, not long")
+        declaration = re.sub(r"\buint32_t\b", "unsigned long", structs[name])
+        declaration = re.sub(r"\bint32_t\b", "long", declaration)
+        add(f"struct {name}", _hash(declaration))
     # the constants the structs' arrays are sized by, and the netcode's
     # DISTRIBUTED_ sizes in enums of no name, as their definitions' text, with
     # the names those use in turn
@@ -106,7 +121,7 @@ def items(root=None):
         if not found:
             if headers is None:
                 headers = "\n".join(re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="latin-1"), flags=re.S)
-                                    for root in ("source", "port/linux/include", "port/linux/game", "port/linux/src")
+                                    for root in ("source", "games/halo", "port/linux/include", "port/linux/game", "port/linux/src")
                                     for path in sorted((ROOT / root).rglob("*.h")))
             found = re.findall(pattern, headers, re.M)
         if not found:
@@ -130,7 +145,10 @@ def items(root=None):
 
 def version(root=None):
     limits = ((Path(root) if root else ROOT) / "port/linux/include/halo_port_limits.h").read_text()
-    return int(re.search(r"#define HALO_PORT_NETWORK_VERSION (\d+)", limits).group(1))
+    match = re.search(r"#define HALO_PORT_NETWORK_VERSION (\d+)", limits)
+    if not match:
+        raise ValueError("missing HALO_PORT_NETWORK_VERSION")
+    return int(match.group(1))
 
 
 def recorded():

@@ -180,7 +180,7 @@ static void list_string(
 	char *text,
 	int size)
 {
-	long tag = tag_loaded('ustr', list);
+	int32_t tag = tag_loaded('ustr', list);
 	wchar_t const *string = tag != NONE ? unicode_string_list_get_string(tag, index) : NULL;
 	int used = 0;
 

@@ -9,6 +9,7 @@ built into the game with dedicated.c.
 
 #ifndef SERVER_ADMIN_H
 #define SERVER_ADMIN_H
+#include <stdint.h>
 
 struct command_line;
 struct command_output;
@@ -23,7 +24,7 @@ else FALSE and why in problem */
 the game type last resolved: a built-in's or its file's) */
 unsigned char const *server_gametype_resolved_modes(void);
 boolean server_gametype_resolve(char const *name, struct game_variant *variant, struct game_variant_options *options,
-	char *problem, long problem_size);
+	char *problem, int32_t problem_size);
 
 /* the settings file (admin/settings.toml): TRUE and its settings (none
 set if there is no file), else FALSE (it is there but cannot be read, or is
@@ -54,14 +55,14 @@ void server_commands_say_what_it_plays(void);
 /* (server_commands.c's: the game's players for the status queries: each
 one's name (name_size bytes a name, in names), score, ping (NONE: not
 known) and team; how many, at most maximum) */
-long server_commands_player_rows(char *names, long name_size, long *scores, long *pings, long *teams, long maximum);
+int32_t server_commands_player_rows(char *names, int32_t name_size, int32_t *scores, int32_t *pings, int32_t *teams, int32_t maximum);
 
 /* (server_gamespy.c's: GameSpy-style status queries and master heartbeats,
 server/docs/settings.md; each frame, and as sv_set changes them) */
 void server_gamespy_update(void);
-void server_gamespy_configure(boolean enabled, long port);
+void server_gamespy_configure(boolean enabled, int32_t port);
 boolean server_gamespy_enabled(void);
-long server_gamespy_port(void);
+int32_t server_gamespy_port(void);
 /* (server_ce.c's: Custom Edition players in the game) */
 void server_ce_update(void);
 /* the line each Custom Edition player gets in their chat as they join
@@ -77,22 +78,22 @@ int server_ce_say(char const *text);
 /* the player of this machine and controller, if a Custom Edition player:
 dropped (their client told they were kicked) and TRUE, and their IPv4
 address (host byte order) */
-boolean server_ce_kick(long machine_index, long controller_index, unsigned long *address);
+boolean server_ce_kick(int32_t machine_index, int32_t controller_index, uint32_t *address);
 /* (server_conduct.c's, for the betrayal and AFK limits) whether the player
 of this machine and controller is a Custom Edition player, and their
 address; a server line in their chat (TRUE: sent); when their actions last
 changed (0: not yet, or not a Custom Edition player) */
-boolean server_ce_player(long machine_index, long controller_index, unsigned long *address);
-boolean server_ce_tell(long machine_index, long controller_index, char const *text);
+boolean server_ce_player(int32_t machine_index, int32_t controller_index, uint32_t *address);
+boolean server_ce_tell(int32_t machine_index, int32_t controller_index, char const *text);
 /* a line in a Custom Edition player's console, as their rcon's response
 (their Chimera scripts' "rcon message"; at most 80 characters of it): TRUE
 when the player is one (sent once their map loaded) */
-boolean server_ce_rcon(long machine_index, long controller_index, char const *text);
-unsigned long server_ce_input_time(long machine_index, long controller_index);
+boolean server_ce_rcon(int32_t machine_index, int32_t controller_index, char const *text);
+uint32_t server_ce_input_time(int32_t machine_index, int32_t controller_index);
 /* a Custom Edition player's ping (milliseconds, their client's round trip):
 NONE when the player isn't one, or none is known yet */
-long server_ce_player_ping(long player_index);
-long server_ce_machine_ping(long machine_index);
+int32_t server_ce_player_ping(int32_t player_index);
+int32_t server_ce_machine_ping(int32_t machine_index);
 /* a game type's settings as Custom Edition 1.0.10's servers report them
 for its server list's Rules panel (the status keys player_flags and
 game_flags), as Custom Edition players are shown the game: a game type they
@@ -100,7 +101,7 @@ aren't shown as it is, as Slayer (server_ce.c) */
 struct game_variant;
 struct game_variant_options;
 void server_ce_status_flags(struct game_variant const *variant, struct game_variant_options const *options,
-	char *player_flags, int size, unsigned long *game_flags);
+	char *player_flags, int size, uint32_t *game_flags);
 /* whether any Custom Edition player has a seat (server_ce.c) */
 boolean server_ce_players_present(void);
 /* Halo Custom Edition 1.0.10's join wire answered on the same port */

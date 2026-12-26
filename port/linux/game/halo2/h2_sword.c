@@ -85,9 +85,9 @@ struct sword_ease
 
 static struct
 {
-	long unit;
-	long target;
-	long until;          /* (the tick the dash gives up by) */
+	int32_t unit;
+	int32_t target;
+	int32_t until;          /* (the tick the dash gives up by) */
 	boolean dashing;
 	boolean lunged;      /* (the strike to come is a lunge's) */
 	short short_ticks;   /* (the dash's ticks the strike overlaps) */
@@ -116,10 +116,10 @@ static boolean sword_logging(void)
 }
 
 /* the unit's weapon in hand if it is a sword, else NONE */
-static long sword_in_hand(long unit_index)
+static int32_t sword_in_hand(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_index != NONE ? unit_try_and_get(unit_index) : NULL;
-	long weapon_index;
+	int32_t weapon_index;
 
 	if (!unit || unit->unit.current_weapon_index == NONE)
 		return NONE;
@@ -132,10 +132,10 @@ static long sword_in_hand(long unit_index)
 	return weapon_index;
 }
 
-static long sword_slot(long unit_index)
+static int32_t sword_slot(int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
-	long slot;
+	int32_t slot;
 
 	if (!unit || unit->unit.player_index == NONE)
 		return NONE;
@@ -146,7 +146,7 @@ static long sword_slot(long unit_index)
 /* (h2_spec_play.c, a player's action as the update applies it - the
 host's, for every player) the fire button of a sword in hand is its swing:
 the melee button's control, the trigger's let go */
-void h2_sword_player_action(long unit_index, void *player_action)
+void h2_sword_player_action(int32_t unit_index, void *player_action)
 {
 	struct player_action *action = (struct player_action *)player_action;
 
@@ -163,12 +163,12 @@ void h2_sword_player_action(long unit_index, void *player_action)
 /* the enemy a lunge goes at - a living biped of another team on foot or
 seated, within the lunge's range and angle of the aim, the nearest - and
 its distance; NONE none */
-static long sword_lunge_target(long biped_index, struct weapon_definition const *definition, real *distance)
+static int32_t sword_lunge_target(int32_t biped_index, struct weapon_definition const *definition, real *distance)
 {
 	struct unit_datum *unit = unit_get(biped_index);
 	struct object_iterator iterator;
 	struct object_datum *other;
-	long best = NONE;
+	int32_t best = NONE;
 	/* (a Halo 3 level: the original's sword lunges at a Spartan 2.6 units away and not at 2.7, its hammer at 1.8 and not
 	at 1.9, between the two bodies' origins - 0.12 past the weapons' own 2.5 and 1.75) */
 	real range = definition->weapon.port_lunge_range + (h3_level_direct_loaded() && definition->weapon.port_lunge_range > 0.0f ? 0.12f : 0.0f);
@@ -255,11 +255,11 @@ static boolean sword_ease_step(struct sword_ease *ease, real gap, real *step)
 }
 
 /* the updates the ease takes over GAP to a body that stands still */
-static long sword_ease_ticks(real gap, real contact)
+static int32_t sword_ease_ticks(real gap, real contact)
 {
 	struct sword_ease ease;
 	real step;
-	long ticks = 0;
+	int32_t ticks = 0;
 
 	sword_ease_start(&ease, gap, contact);
 	while (ticks < SWORD_MAXIMUM_DASH_TICKS && sword_ease_step(&ease, gap, &step))
@@ -278,13 +278,13 @@ countdown *ticks, the blow at *attack_tick) a sword's swing: with an enemy
 in its lunge's reach and beyond a strike's, the dash to him first - the
 countdown made longer by the dash's ticks, so the blow lands when he is
 reached. TRUE: a sword's swing (the other melee rules left out) */
-boolean h2_sword_melee_start(long biped_index, long weapon_index, char *ticks, char *attack_tick)
+boolean h2_sword_melee_start(int32_t biped_index, int32_t weapon_index, char *ticks, char *attack_tick)
 {
 	struct weapon_definition const *definition;
 	struct unit_datum *unit;
-	long slot, target;
+	int32_t slot, target;
 	real distance = 0.0f;
-	long dash_ticks;
+	int32_t dash_ticks;
 
 	if (!sword_switch_on() || weapon_index == NONE || weapon_index != sword_in_hand(biped_index) ||
 		(slot = sword_slot(biped_index)) == NONE)
@@ -305,8 +305,8 @@ boolean h2_sword_melee_start(long biped_index, long weapon_index, char *ticks, c
 	if (target != NONE && distance3d(&object_get(target)->object.position, &unit->object.position) <= SWORD_STRIKE_REACH)
 	{
 		if (sword_logging())
-			platform_log("h2 sword %ld: swing, %08lx within a strike's reach (%.2f wu)", (long)game_time_get(),
-				(unsigned long)target, distance3d(&object_get(target)->object.position, &unit->object.position));
+			platform_log("h2 sword %d: swing, %08x within a strike's reach (%.2f wu)", (int32_t)game_time_get(),
+				(uint32_t)target, distance3d(&object_get(target)->object.position, &unit->object.position));
 		return TRUE;
 	}
 	if (target == NONE)
@@ -319,13 +319,13 @@ boolean h2_sword_melee_start(long biped_index, long weapon_index, char *ticks, c
 			*attack_tick = (char)(*attack_tick + HAMMER_PLAIN_SWING_SOONER);
 		}
 		if (sword_logging())
-			platform_log("h2 sword %ld: swing, no one in reach (%.2f wu, %.2f rad), the blow in %d", (long)game_time_get(),
+			platform_log("h2 sword %d: swing, no one in reach (%.2f wu, %.2f rad), the blow in %d", (int32_t)game_time_get(),
 				definition->weapon.port_lunge_range, definition->weapon.port_lunge_angle, (int)(*ticks - *attack_tick));
 		return TRUE;
 	}
 	sword[slot].target = target;
 	sword[slot].lunged = TRUE;
-	dash_ticks = distance > SWORD_STRIKE_REACH ? (long)ceilf((distance - SWORD_STRIKE_REACH) / SWORD_DASH_STEP) : 0;
+	dash_ticks = distance > SWORD_STRIKE_REACH ? (int32_t)ceilf((distance - SWORD_STRIKE_REACH) / SWORD_DASH_STEP) : 0;
 	/* (Halo 2: the dash is the melee physics' ease over the gap between
 	the two bodies, level, with a sword's lunge's top speed - Kirk's Halo 2
 	decompilation, the biped's melee physics mode. HALO_H2_SWORD_DASH_OLD=1:
@@ -355,7 +355,7 @@ boolean h2_sword_melee_start(long biped_index, long weapon_index, char *ticks, c
 		if (definition->weapon.port_melee_area_damage != NONE && definition->weapon.port_melee_area_damage != 0)
 			dash_ticks = distance > 1.65f ? 3 : 2;
 		else
-			dash_ticks = distance > 1.55f ? (long)ceilf((distance - 1.55f) / 0.5f) : 0;
+			dash_ticks = distance > 1.55f ? (int32_t)ceilf((distance - 1.55f) / 0.5f) : 0;
 	}
 	if (dash_ticks > SWORD_MAXIMUM_DASH_TICKS)
 		dash_ticks = SWORD_MAXIMUM_DASH_TICKS;
@@ -367,7 +367,7 @@ boolean h2_sword_melee_start(long biped_index, long weapon_index, char *ticks, c
 	if (!HALO_ENV_ONCE("HALO_H2_LUNGE_END_OLD"))
 	{
 		struct biped_datum const *biped = (struct biped_datum const *)unit;
-		long shorter = unit->object.type == _object_type_biped && TEST_FLAG(biped->biped.flags, _biped_airborne_bit) &&
+		int32_t shorter = unit->object.type == _object_type_biped && TEST_FLAG(biped->biped.flags, _biped_airborne_bit) &&
 			biped->biped.airborne_ticks >= 5 ? SWORD_LUNGE_SHORT_AIRBORNE_TICKS : SWORD_LUNGE_SHORT_TICKS;
 
 		sword[slot].short_ticks = (short)MIN(shorter, dash_ticks);
@@ -380,10 +380,10 @@ boolean h2_sword_melee_start(long biped_index, long weapon_index, char *ticks, c
 	/* (after him until the blow, so it lands where he is now, not where
 	he stood when the lunge began) */
 	sword[slot].dashing = TRUE;
-	sword[slot].until = (long)game_time_get() + (*ticks - *attack_tick) + 1;
+	sword[slot].until = (int32_t)game_time_get() + (*ticks - *attack_tick) + 1;
 	if (sword_logging())
-		platform_log("h2 sword %ld: lunge at %08lx %.2f wu away: %ld ticks' dash (%d overlapped by the strike), the blow in %d",
-			(long)game_time_get(), (unsigned long)target, distance, dash_ticks, (int)sword[slot].short_ticks, (int)(*ticks - *attack_tick));
+		platform_log("h2 sword %d: lunge at %08x %.2f wu away: %d ticks' dash (%d overlapped by the strike), the blow in %d",
+			(int32_t)game_time_get(), (uint32_t)target, distance, dash_ticks, (int)sword[slot].short_ticks, (int)(*ticks - *attack_tick));
 	return TRUE;
 }
 
@@ -392,7 +392,7 @@ body carried toward its target at the dash's speed and kept at a strike's
 reach until the blow */
 void h2_sword_update(void)
 {
-	long slot, now = (long)game_time_get();
+	int32_t slot, now = (int32_t)game_time_get();
 
 	if (!sword_switch_on())
 		return;
@@ -445,7 +445,7 @@ void h2_sword_update(void)
 			unit->object.translational_velocity.j = dy / level * (step + (airborne ? 0.0f : SWORD_GROUND_BRAKING));
 			SET_FLAG(unit->object.flags, _object_at_rest_bit, FALSE);
 			if (sword_logging())
-				platform_log("h2 sword %ld: dash update %d: %.3f wu (%.1f wu/s), %.2f wu between the bodies%s", (long)now,
+				platform_log("h2 sword %d: dash update %d: %.3f wu (%.1f wu/s), %.2f wu between the bodies%s", (int32_t)now,
 					(int)sword[slot].ease.count, step, step * 30.0f, level - sword[slot].ease.contact, sword[slot].ease.braking ? ", braking" : "");
 			continue;
 		}
@@ -479,7 +479,7 @@ HALO_H3_HAMMER_BLAST=0: the swing's own hit alone, as before */
 #define HAMMER_BLAST_RIGHT 0.15f
 #define HAMMER_BLAST_UP 0.33f
 
-static void hammer_blast(long unit_index, long damage_effect_index)
+static void hammer_blast(int32_t unit_index, int32_t damage_effect_index)
 {
 	static int off = -1;
 	struct unit_datum *unit = unit_get(unit_index);
@@ -516,7 +516,7 @@ static void hammer_blast(long unit_index, long damage_effect_index)
 	unit = unit_get(unit_index);
 	SET_FLAG(unit->object.damage_flags, _object_cannot_take_damage_bit, guarded);
 	if (sword_logging())
-		platform_log("h3 hammer %ld: the swing's blast at %.3f %.3f %.3f", (long)game_time_get(), point.x, point.y, point.z);
+		platform_log("h3 hammer %d: the swing's blast at %.3f %.3f %.3f", (int32_t)game_time_get(), point.x, point.y, point.z);
 }
 
 /* (units.c, a player's strike: its damage effect so far, and whether it
@@ -524,15 +524,15 @@ met anything) a sword's: a lunge's blow its lunge damage where the weapon
 has one, and a strike that met something takes its battery - the weapon's
 age by its age a strike (the weapon's unused word, ten-thousandths:
 h2_weapons.c) */
-long h2_sword_strike_damage(long unit_index, long damage_effect_index, long *hit_object_index, boolean hit_surface)
+int32_t h2_sword_strike_damage(int32_t unit_index, int32_t damage_effect_index, int32_t *hit_object_index, boolean hit_surface)
 {
-	long weapon_index, slot;
+	int32_t weapon_index, slot;
 	struct weapon_datum *weapon;
 	struct weapon_definition const *definition;
 	boolean lunged, hit = *hit_object_index != NONE || hit_surface;
 
 	if (sword_logging())
-		platform_log("h2 melee %ld: a blow%s, %s", (long)game_time_get(), hit ? " that met something" : "",
+		platform_log("h2 melee %d: a blow%s, %s", (int32_t)game_time_get(), hit ? " that met something" : "",
 			damage_effect_index != NONE ? tag_get_name(damage_effect_index) : "no damage");
 	if (!sword_switch_on() || network_game_distributed_client() || (weapon_index = sword_in_hand(unit_index)) == NONE)
 		return damage_effect_index;
@@ -549,7 +549,7 @@ long h2_sword_strike_damage(long unit_index, long damage_effect_index, long *hit
 			sword[slot].lunged = sword[slot].dashing = FALSE;
 		*hit_object_index = NONE;
 		if (sword_logging())
-			platform_log("h2 sword %ld: the blow of a swordsman killed first: none", (long)game_time_get());
+			platform_log("h2 sword %d: the blow of a swordsman killed first: none", (int32_t)game_time_get());
 		return damage_effect_index;
 	}
 	/* (a lunge's blow that the strike's short rays missed - he moved, or
@@ -578,7 +578,7 @@ long h2_sword_strike_damage(long unit_index, long damage_effect_index, long *hit
 		weapon->weapon.age = MIN(weapon->weapon.age + (real)definition->weapon.unused5 / 10000.0f, 1.0f);
 	}
 	if (sword_logging())
-		platform_log("h2 sword %ld: %s blow%s, battery %.0f%%", (long)game_time_get(), lunged ? "a lunge's" : "a swing's", hit ? " that met something" : "",
+		platform_log("h2 sword %d: %s blow%s, battery %.0f%%", (int32_t)game_time_get(), lunged ? "a lunge's" : "a swing's", hit ? " that met something" : "",
 			(1.0f - weapon->weapon.age) * 100.0f);
 	/* (a Halo 3 level's gravity hammer: its blast, then its hit) */
 	hammer_blast(unit_index, definition->weapon.port_melee_area_damage);

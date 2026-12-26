@@ -13,7 +13,7 @@ which cannot be included next to the Xbox SDK headers.
 #include <stddef.h>
 #include <time.h>
 
-typedef unsigned long pthread_t;
+typedef uint32_t pthread_t;
 
 typedef struct
 {

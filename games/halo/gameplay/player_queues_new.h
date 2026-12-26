@@ -1,0 +1,123 @@
+/*
+PLAYER_QUEUES_NEW.H
+*/
+
+#ifndef __PLAYER_QUEUES_NEW_H
+#define __PLAYER_QUEUES_NEW_H
+#include <stdint.h>
+#pragma once
+
+/* ---------- structures */
+
+struct player_action_collection;
+struct player_action;
+struct server_update;
+
+/* ---------- public code */
+
+boolean update_server_new(
+	void);
+void update_server_delete(
+	void);
+void update_server_start(
+	void);
+void update_server_add_player(
+	int32_t player_index);
+void update_server_next_update(
+	void);
+void update_server_build_server_update(
+	int32_t machine_index,
+	struct server_update *update,
+	int32_t *update_number);
+void update_server_handle_client_update(
+	int32_t machine_index,
+	struct player_action *actions);
+
+boolean update_client_new(
+	void);
+void update_client_delete(
+	void);
+void update_client_start(
+	void);
+void update_client_add_player(
+	int32_t player_index);
+void update_client_queue(
+	struct player_action const *action);
+void update_client_queue_push(
+	void);
+boolean update_client_dequeue(
+	struct player_action *actions);
+int32_t update_client_get_maximum_possible_server_time(
+	void);
+void update_client_local_ticks(
+	short ticks);
+void update_client_build_client_update(
+	struct player_action_collection *action_collection);
+void update_client_handle_server_update(
+	struct server_update *update,
+	int32_t update_number);
+
+void update_queues_reset_and_fill_with_lies(
+	void);
+
+/* the distributed netcode's inputs (port/linux/game/network_distributed.c):
+each tick's buttons are sent again with the ticks after it, and taken once,
+from whichever message brings them first. control_flags holds the buttons
+of the tick and of the ones before it, newest first. */
+enum
+{
+	/* the ticks of buttons in each message */
+	DISTRIBUTED_INPUT_HISTORY = 4,
+};
+
+/* (the host) a client machine's player's action at the client's tick */
+void update_server_handle_distributed_input(
+	int32_t player_index,
+	int32_t tick,
+	struct player_action const *action,
+	unsigned short const *control_flags,
+	short count);
+/* (the host) the update its last tick ran (NONE for none), and an update's
+actions (NULL once it is gone) */
+int32_t update_server_ticked_update_number(
+	void);
+struct player_action const *update_server_update_actions(
+	int32_t update_number,
+	short *count);
+/* (the host) a player of its own machine's (the multiplayer bots, port/
+linux/game/mpbots.c) action as its tick ran it, in place of its queue's in
+the update that tick ran, which the host relays to its clients */
+void update_server_set_ticked_action(
+	int32_t player_index,
+	struct player_action const *action);
+/* each player's latest input forgotten, for a new game */
+void update_queues_distributed_reset(
+	void);
+/* (a client) the host's action for the player at that absolute index, of
+the host's update; let_go_when_silent: a host that relays a player's action
+at least every third of a second while it has one (ours), so that a longer
+silence lets go of its trigger and buttons */
+void update_client_handle_relayed_action(
+	short player_index,
+	int32_t update_number,
+	struct player_action const *action,
+	unsigned short const *control_flags,
+	short count,
+	boolean let_go_when_silent);
+/* (a client) a local player's last tick, its action and the buttons of the
+ticks up to it; FALSE before its first */
+boolean update_client_distributed_input(
+	short local_player_index,
+	int32_t *tick,
+	struct player_action *action,
+	unsigned short *control_flags);
+int32_t player_new_queue(
+	int32_t player_index);
+#ifdef HALO_FEATURE_BOTS
+/* Host-local actions for a bot that has a player queue. */
+boolean update_server_set_player_action(
+	int32_t player_index,
+	struct player_action const *action);
+#endif
+
+#endif /* __PLAYER_QUEUES_NEW_H */

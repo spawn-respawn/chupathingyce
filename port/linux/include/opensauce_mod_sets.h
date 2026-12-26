@@ -1,7 +1,7 @@
 /*
 OPENSAUCE_MOD_SETS.H
 
-An OpenSauce map's mod data set (port/linux/game/opensauce_mod_sets.c): the
+An OpenSauce map's mod data set (games/halo/compatibility/opensauce_mod_sets.c): the
 bitmaps, sounds and loc files its OpenSauce header names, which OpenSauce
 reads in place of Custom Edition's own (data_files\<set>-bitmaps.map and so
 on). The game reads no set's files: a map that names one plays with the
@@ -23,6 +23,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef OPENSAUCE_MOD_SETS_H
 #define OPENSAUCE_MOD_SETS_H
+#include <stdint.h>
 
 #include "opensauce_maps.h"
 
@@ -54,7 +55,7 @@ void opensauce_mod_set_check_started(char const *map_name);
 
 /* the header of the map being checked asks for a mod data set (its flag bit
 1): its OpenSauce header's bytes. FALSE, logged, if its name can't be one */
-boolean opensauce_mod_set_header(unsigned char const *yelo, unsigned long size);
+boolean opensauce_mod_set_header(unsigned char const *yelo, uint32_t size);
 
 /* whether the map being checked asks for a set and its name can be one
 (opensauce_maps_accepts_header: its flag bit 1) */
@@ -73,7 +74,7 @@ char const *opensauce_mod_set_stock(void);
 #else
 
 static __inline void opensauce_mod_set_check_started(char const *map_name) { (void)map_name; }
-static __inline boolean opensauce_mod_set_header(unsigned char const *yelo, unsigned long size)
+static __inline boolean opensauce_mod_set_header(unsigned char const *yelo, uint32_t size)
 {
 	(void)yelo;
 	(void)size;

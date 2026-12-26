@@ -55,10 +55,10 @@ static float font_wide(void);
 boolean h3_font_ready(void) { return FALSE; }
 void h3_font_discard(void) {}
 void h3_font_transform(float const *matrix) { (void)matrix; }
-float h3_font_measure(short font_id, wchar_t const *text, long count) { (void)font_id; (void)text; (void)count; return 0.0f; }
+float h3_font_measure(short font_id, wchar_t const *text, int32_t count) { (void)font_id; (void)text; (void)count; return 0.0f; }
 short h3_font_ascent(short font_id) { (void)font_id; return 0; }
 short h3_font_descent(short font_id) { (void)font_id; return 0; }
-boolean h3_font_draw(short font_id, wchar_t const *text, long count, float x, float baseline, float scale, pixel32 color, short blend)
+boolean h3_font_draw(short font_id, wchar_t const *text, int32_t count, float x, float baseline, float scale, pixel32 color, short blend)
 {
 	(void)font_id; (void)text; (void)count; (void)x; (void)baseline; (void)scale; (void)color; (void)blend;
 	return FALSE;
@@ -105,10 +105,10 @@ struct h3f_font
 	unsigned char kerning_first[256];
 	short kerning_count;
 	unsigned char (*kerning)[2];  /* (second character, signed offset) */
-	long glyph_count;
+	int32_t glyph_count;
 	struct h3f_glyph *glyphs;    /* (by character) */
 	struct bitmap_data *atlas;
-	long atlas_width, atlas_height;
+	int32_t atlas_width, atlas_height;
 	/* (font pixels a texel of the atlas: 1, but our own font's, drawn finer) */
 	float unit;
 };
@@ -116,17 +116,17 @@ struct h3f_font
 static struct
 {
 	boolean tried, ready;
-	long font_count;
-	long map[H3F_MAXIMUM_FONTS];
+	int32_t font_count;
+	int32_t map[H3F_MAXIMUM_FONTS];
 	struct h3f_font fonts[H3F_MAXIMUM_FONTS];
 	/* (H3_FONT_OURS: tried, and made) */
 	boolean ours_tried;
 	struct h3f_font ours;
 } h3f;
 
-static unsigned long le32(unsigned char const *p)
+static uint32_t le32(unsigned char const *p)
 {
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 static unsigned short le16(unsigned char const *p)
@@ -135,11 +135,11 @@ static unsigned short le16(unsigned char const *p)
 }
 
 /* packed pixels to count B, G, R, A texels (the colour the base: white, or a literal pixel's) */
-static void unpack(unsigned char const *data, long size, unsigned char *out, long count)
+static void unpack(unsigned char const *data, int32_t size, unsigned char *out, int32_t count)
 {
 	static signed char const runs[8][2] = { { 0, 0 }, { 4, 7 }, { 3, 7 }, { 2, 7 }, { 5, 0 }, { 4, 0 }, { 3, 0 }, { 2, 0 } };
 	unsigned char base[3] = { 255, 255, 255 };
-	long i = 0, n = 0, k;
+	int32_t i = 0, n = 0, k;
 
 #define PUT(alpha) (out[4 * n] = base[0], out[4 * n + 1] = base[1], out[4 * n + 2] = base[2], out[4 * n + 3] = (unsigned char)(alpha), n++)
 #define LEVEL(l) (17 * (2 * (l) + ((l) & 1)))
@@ -195,11 +195,11 @@ static int glyph_compare(void const *a, void const *b)
 
 static struct h3f_glyph const *glyph_of(struct h3f_font const *font, unsigned short character)
 {
-	long low = 0, high = font->glyph_count - 1;
+	int32_t low = 0, high = font->glyph_count - 1;
 
 	while (low <= high)
 	{
-		long middle = (low + high) / 2;
+		int32_t middle = (low + high) / 2;
 
 		if (font->glyphs[middle].character == character)
 			return &font->glyphs[middle];
@@ -211,7 +211,7 @@ static struct h3f_glyph const *glyph_of(struct h3f_font const *font, unsigned sh
 	return NULL;
 }
 
-static struct bitmap_data *atlas_new(long width, long height, unsigned char const *bgra)
+static struct bitmap_data *atlas_new(int32_t width, int32_t height, unsigned char const *bgra)
 {
 	struct bitmap_data *bitmap = malloc(sizeof(*bitmap));
 	boolean made;
@@ -230,7 +230,7 @@ static struct bitmap_data *atlas_new(long width, long height, unsigned char cons
 	bitmap->cache_block_index = NONE;
 	/* (the pixels by an address a 32-bit field holds while they upload: a
 	copy in the mode's heap where they lie outside it, h2_heap.h) */
-	bitmap->base_address = (unsigned long)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)width * height * 4, &staged);
+	bitmap->base_address = (uint32_t)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)width * height * 4, &staged);
 	platform_contiguous_side_begin();
 	made = rasterizer_bitmap_new(bitmap) && bitmap->hardware_format;
 	if (made)
@@ -248,29 +248,29 @@ static struct bitmap_data *atlas_new(long width, long height, unsigned char cons
 }
 
 /* a font's characters (all its blocks') unpacked into its atlas */
-static void font_build(unsigned char const *file, unsigned long size, long font_index, struct h3f_font *font, unsigned long table, long blocks)
+static void font_build(unsigned char const *file, uint32_t size, int32_t font_index, struct h3f_font *font, uint32_t table, int32_t blocks)
 {
-	long b, count = 0, k, x = 1, y = 1, row = 0, height;
+	int32_t b, count = 0, k, x = 1, y = 1, row = 0, height;
 	unsigned char *bgra, *alpha;
 	boolean linear = !getenv("HALO_H3_MENU_LINEAR") || atoi(getenv("HALO_H3_MENU_LINEAR")) != 0;
 
 	/* (the characters: counted, then placed in rows of the atlas's width) */
 	for (b = 0; b < blocks; b++)
 	{
-		unsigned long at = (unsigned long)(b + 1) * H3F_BLOCK;
-		long n;
+		uint32_t at = (uint32_t)(b + 1) * H3F_BLOCK;
+		int32_t n;
 
-		if (at + 8 > size || (le32(file + table + 8 * b) >> 16) > (unsigned long)font_index ||
-			(le32(file + table + 8 * b + 4) >> 16) < (unsigned long)font_index)
+		if (at + 8 > size || (le32(file + table + 8 * b) >> 16) > (uint32_t)font_index ||
+			(le32(file + table + 8 * b + 4) >> 16) < (uint32_t)font_index)
 		{
 			continue;
 		}
 		n = (short)le16(file + at + 2);
 		for (k = 0; k < n; k++)
 		{
-			unsigned long entry = at + le16(file + at) + 8 * (unsigned long)k;
+			uint32_t entry = at + le16(file + at) + 8 * (uint32_t)k;
 
-			if (entry + 8 <= size && (long)(le32(file + entry) >> 16) == font_index)
+			if (entry + 8 <= size && (int32_t)(le32(file + entry) >> 16) == font_index)
 				count++;
 		}
 	}
@@ -278,18 +278,18 @@ static void font_build(unsigned char const *file, unsigned long size, long font_
 		return;
 	for (b = 0; b < blocks; b++)
 	{
-		unsigned long at = (unsigned long)(b + 1) * H3F_BLOCK;
-		long n;
+		uint32_t at = (uint32_t)(b + 1) * H3F_BLOCK;
+		int32_t n;
 
 		if (at + 8 > size)
 			continue;
 		n = (short)le16(file + at + 2);
 		for (k = 0; k < n && font->glyph_count < count; k++)
 		{
-			unsigned long entry = at + le16(file + at) + 8 * (unsigned long)k, character;
+			uint32_t entry = at + le16(file + at) + 8 * (uint32_t)k, character;
 			struct h3f_glyph *g;
 
-			if (entry + 8 > size || (long)(le32(file + entry) >> 16) != font_index)
+			if (entry + 8 > size || (int32_t)(le32(file + entry) >> 16) != font_index)
 				continue;
 			character = at + le32(file + entry + 4);
 			if (character + 12 > size)
@@ -330,19 +330,19 @@ static void font_build(unsigned char const *file, unsigned long size, long font_
 	/* (each character's pixels again, by its key) */
 	for (b = 0; alpha && b < blocks; b++)
 	{
-		unsigned long at = (unsigned long)(b + 1) * H3F_BLOCK;
-		long n;
+		uint32_t at = (uint32_t)(b + 1) * H3F_BLOCK;
+		int32_t n;
 
 		if (at + 8 > size)
 			continue;
 		n = (short)le16(file + at + 2);
 		for (k = 0; k < n; k++)
 		{
-			unsigned long entry = at + le16(file + at) + 8 * (unsigned long)k, character, packed;
+			uint32_t entry = at + le16(file + at) + 8 * (uint32_t)k, character, packed;
 			struct h3f_glyph const *g;
-			long gx, gy;
+			int32_t gx, gy;
 
-			if (entry + 8 > size || (long)(le32(file + entry) >> 16) != font_index ||
+			if (entry + 8 > size || (int32_t)(le32(file + entry) >> 16) != font_index ||
 				!(g = glyph_of(font, (unsigned short)(le32(file + entry) & 0xFFFF))))
 			{
 				continue;
@@ -351,7 +351,7 @@ static void font_build(unsigned char const *file, unsigned long size, long font_
 			packed = le16(file + character + 2);
 			if (character + 12 + packed > size || !g->width || !g->height)
 				continue;
-			unpack(file + character + 12, (long)packed, alpha, (long)g->width * g->height);
+			unpack(file + character + 12, (int32_t)packed, alpha, (int32_t)g->width * g->height);
 			for (gy = 0; gy < g->height; gy++)
 			{
 				for (gx = 0; gx < g->width; gx++)
@@ -384,9 +384,9 @@ static void h3f_load(void)
 	char path[512];
 	FILE *stream;
 	unsigned char *file = NULL;
-	long size = 0, k;
-	unsigned long table;
-	long blocks;
+	int32_t size = 0, k;
+	uint32_t table;
+	int32_t blocks;
 	char const *setting = getenv("HALO_H3_FONT");
 
 	h3f.tried = TRUE;
@@ -405,7 +405,7 @@ static void h3f_load(void)
 		file = NULL;
 	}
 	fclose(stream);
-	if (!file || le32(file) != 0xC0000003UL || (h3f.font_count = (long)le32(file + 4)) < 1 || h3f.font_count > H3F_MAXIMUM_FONTS)
+	if (!file || le32(file) != 0xC0000003UL || (h3f.font_count = (int32_t)le32(file + 4)) < 1 || h3f.font_count > H3F_MAXIMUM_FONTS)
 	{
 		platform_log("h3 font: %s: not a Halo 3 font package", path);
 		free(file);
@@ -413,17 +413,17 @@ static void h3f_load(void)
 		return;
 	}
 	for (k = 0; k < H3F_MAXIMUM_FONTS; k++)
-		h3f.map[k] = (long)le32(file + 8 + 12 * H3F_MAXIMUM_FONTS + 4 * k);
+		h3f.map[k] = (int32_t)le32(file + 8 + 12 * H3F_MAXIMUM_FONTS + 4 * k);
 	table = le32(file + 8 + 16 * H3F_MAXIMUM_FONTS + 8);
-	blocks = (long)le32(file + 8 + 16 * H3F_MAXIMUM_FONTS + 12);
-	if (table + 8UL * (unsigned long)blocks > (unsigned long)size || blocks < 1 || (unsigned long)(blocks + 1) * H3F_BLOCK > (unsigned long)size)
+	blocks = (int32_t)le32(file + 8 + 16 * H3F_MAXIMUM_FONTS + 12);
+	if (table + 8UL * (uint32_t)blocks > (uint32_t)size || blocks < 1 || (uint32_t)(blocks + 1) * H3F_BLOCK > (uint32_t)size)
 		blocks = 0;
 	for (k = 0; k < h3f.font_count; k++)
 	{
 		struct h3f_font *font = &h3f.fonts[k];
-		unsigned long header = le32(file + 8 + 12 * k), pairs;
+		uint32_t header = le32(file + 8 + 12 * k), pairs;
 
-		if (header + 0x15C > (unsigned long)size)
+		if (header + 0x15C > (uint32_t)size)
 			continue;
 		snprintf(font->name, sizeof(font->name), "%.31s", (char const *)file + header + 4);
 		font->ascend = (short)le16(file + header + 0x24);
@@ -433,7 +433,7 @@ static void h3f_load(void)
 		pairs = header + le32(file + header + 0x2C);
 		font->kerning_count = (short)le32(file + header + 0x30);
 		memcpy(font->kerning_first, file + header + 0x34, 256);
-		if (font->kerning_count > 0 && pairs + 2UL * (unsigned long)font->kerning_count <= (unsigned long)size &&
+		if (font->kerning_count > 0 && pairs + 2UL * (uint32_t)font->kerning_count <= (uint32_t)size &&
 			(font->kerning = malloc(2 * (size_t)font->kerning_count)) != NULL)
 		{
 			memcpy(font->kerning, file + pairs, 2 * (size_t)font->kerning_count);
@@ -441,8 +441,8 @@ static void h3f_load(void)
 		else
 			font->kerning_count = 0;
 		font->unit = 1.0f;
-		font_build(file, (unsigned long)size, k, font, table, blocks);
-		platform_log("h3 font: %s: ascend %d descend %d, %ld characters, %d kerning pairs, atlas %ldx%ld", font->name, font->ascend,
+		font_build(file, (uint32_t)size, k, font, table, blocks);
+		platform_log("h3 font: %s: ascend %d descend %d, %d characters, %d kerning pairs, atlas %dx%d", font->name, font->ascend,
 			font->descend, font->glyph_count, font->kerning_count, font->atlas_width, font->atlas_height);
 	}
 	free(file);
@@ -462,7 +462,7 @@ static void ours_make(void)
 	unsigned char *probe;
 	unsigned char *bgra;
 	float pixels, ascent = 0.0f, descent = 0.0f;
-	long x = 1, y = 1, row = 0, height, k, c;
+	int32_t x = 1, y = 1, row = 0, height, k, c;
 	boolean linear = !getenv("HALO_H3_MENU_LINEAR") || atoi(getenv("HALO_H3_MENU_LINEAR")) != 0;
 
 	h3f.ours_tried = TRUE;
@@ -534,7 +534,7 @@ static void ours_make(void)
 	{
 		struct h3f_glyph const *g = &font->glyphs[k];
 		unsigned char *coverage = g->width && g->height ? posix_ui_font_glyph(font_id, pixels, g->character, &w, &h, &xo, &yo) : NULL;
-		long gx, gy;
+		int32_t gx, gy;
 
 		if (!coverage)
 			continue;
@@ -553,7 +553,7 @@ static void ours_make(void)
 	font->atlas_width = H3F_ATLAS_WIDTH;
 	font->atlas_height = height;
 	free(bgra);
-	platform_log("h3 font: our own (Cyborg Interface Gothic) at %.1f pixels: ascend %d descend %d, %ld characters, atlas %ldx%ld%s", pixels,
+	platform_log("h3 font: our own (Cyborg Interface Gothic) at %.1f pixels: ascend %d descend %d, %d characters, atlas %dx%d%s", pixels,
 		(int)font->ascend, (int)font->descend, font->glyph_count, font->atlas_width, font->atlas_height, font->atlas ? "" : " (not made)");
 #else
 	h3f.ours_tried = TRUE;
@@ -562,7 +562,7 @@ static void ours_make(void)
 
 static struct h3f_font const *font_of(short font_id)
 {
-	long index;
+	int32_t index;
 
 	if (font_id == H3_FONT_OURS)
 	{
@@ -583,7 +583,7 @@ static struct h3f_font const *font_of(short font_id)
 /* the kerning between two characters (Latin-1 firsts only, as stored) */
 static short kerning(struct h3f_font const *font, wchar_t first, wchar_t second)
 {
-	long k, end;
+	int32_t k, end;
 
 	if (!font->kerning_count || first < 0 || first > 255 || second > 255)
 		return 0;
@@ -634,11 +634,11 @@ short h3_font_descent(short font_id)
 	return font ? font->descend : 0;
 }
 
-float h3_font_measure(short font_id, wchar_t const *text, long count)
+float h3_font_measure(short font_id, wchar_t const *text, int32_t count)
 {
 	struct h3f_font const *font = font_of(font_id);
 	float width = 0.0f;
-	long k;
+	int32_t k;
 
 	if (!font)
 		return 0.0f;
@@ -687,11 +687,11 @@ void h3_font_transform(float const *matrix)
 
 /* count characters of text from the pen (x, baseline), in pixels of the view, scale
 pixels a font pixel; FALSE without the font */
-boolean h3_font_draw(short font_id, wchar_t const *text, long count, float x, float baseline, float scale, pixel32 color, short blend)
+boolean h3_font_draw(short font_id, wchar_t const *text, int32_t count, float x, float baseline, float scale, pixel32 color, short blend)
 {
 	struct h3f_font const *font = font_of(font_id);
 	float across, unit;
-	long k;
+	int32_t k;
 
 	if (!font)
 		return FALSE;
@@ -760,7 +760,7 @@ boolean h3_font_glyph(short font_id, wchar_t character, struct h3_font_glyph *gl
 
 void h3_font_discard(void)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h3f.font_count; k++)
 	{

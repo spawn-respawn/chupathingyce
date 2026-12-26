@@ -10,6 +10,7 @@ from unittest.mock import patch
 from tools.lp64_build import Lp64Build, Lp64Host, Lp64Unit
 from tools.macos_build import MetalLp64Build, generate_macos_metal_build
 from tools.ninja_syntax import Writer
+from tools.source_layout import HALO_NATIVE_BSP_MESH, halo_sources
 
 
 class MetalBuildTests(TestCase):
@@ -29,6 +30,10 @@ class MetalBuildTests(TestCase):
         graph = self.graph(True)
         self.assertIn("build macos-metal-smoke: phony build/macos/metal-smoke", graph)
         self.assertIn("port/macos/metal/renderer/metal_smoke.m", graph)
+        self.assertIn("port/macos/metal/renderer/metal_bsp_opaque.m", graph)
+        self.assertNotIn("xbox_compat/", graph)
+        self.assertIn(HALO_NATIVE_BSP_MESH.as_posix(), graph)
+        self.assertNotIn(HALO_NATIVE_BSP_MESH, halo_sources())
         self.assertIn("-fobjc-arc", graph)
         self.assertIn("-framework Metal", graph)
         self.assertIn("-DHALO_MACOS_METAL_EXPERIMENTAL=1", graph)
@@ -38,18 +43,18 @@ class MetalBuildTests(TestCase):
 
     def test_game_uses_macos_only_substitutions(self):
         build = object.__new__(MetalLp64Build)
-        build.lp64_dir = Path("build/macos/lp64")
         original = [
-            Lp64Unit(build.lp64_dir / "port/linux/src/d3d8_gl.c", "-DHALO_64BIT"),
-            Lp64Unit(build.lp64_dir / "port/linux/src/nv2a_vsh.c", "-DHALO_64BIT"),
+            Lp64Unit(Path("port/linux/src/d3d8_gl.c"), "-DHALO_64BIT"),
+            Lp64Unit(Path("port/linux/src/nv2a_vsh.c"), "-DHALO_64BIT"),
             Lp64Unit(Path("port/linux/src/posix_files.c"), "-std=gnu11", native=True),
         ]
         with patch.object(Lp64Build, "units", return_value=original):
             units = build.units(Lp64Host("macos", [], [], []), [])
         sources = {str(unit.source) for unit in units}
-        self.assertIn("build/macos/lp64/port/macos/metal/xbox_compat/xbox_device.c", sources)
-        self.assertNotIn("build/macos/lp64/port/linux/src/d3d8_gl.c", sources)
-        self.assertNotIn("build/macos/lp64/port/linux/src/nv2a_vsh.c", sources)
+        self.assertIn("port/macos/metal/xbox_compat/xbox_device.c", sources)
+        self.assertIn(str(HALO_NATIVE_BSP_MESH), sources)
+        self.assertNotIn("port/linux/src/d3d8_gl.c", sources)
+        self.assertNotIn("port/linux/src/nv2a_vsh.c", sources)
         self.assertTrue(all("port/macos/visr/" not in source for source in sources))
         native = next(unit for unit in units if unit.source.name == "posix_files.c")
         self.assertEqual(native.cflags, "-std=gnu11")
@@ -64,8 +69,7 @@ class MetalBuildTests(TestCase):
 class MetalSelectorTests(TestCase):
     def units(self):
         build = object.__new__(MetalLp64Build)
-        build.lp64_dir = Path("build/macos/lp64")
-        original = [Lp64Unit(build.lp64_dir / "port/linux/src/d3d8_gl.c", "-DHALO_64BIT")]
+        original = [Lp64Unit(Path("port/linux/src/d3d8_gl.c"), "-DHALO_64BIT")]
         with patch.object(Lp64Build, "units", return_value=original):
             return build.units(Lp64Host("macos", [], [], []), [])
 

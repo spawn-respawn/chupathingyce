@@ -69,8 +69,8 @@ per trip.
 #define H2_ALIGN __attribute__((force_align_arg_pointer))
 
 void platform_log(char const *format, ...);
-boolean h2_ai_actor_may_wander(long actor_index);
-boolean h2_ai_firing_position_allowed(long actor_index, struct firing_position_definition const *position);
+boolean h2_ai_actor_may_wander(int32_t actor_index);
+boolean h2_ai_firing_position_allowed(int32_t actor_index, struct firing_position_definition const *position);
 boolean h2_ai_firing_position_search_area(struct firing_position_definition const *position);
 
 enum
@@ -94,21 +94,21 @@ enum { WANDER_STAND = 0, WANDER_WALK = 1 };
 
 static struct wander_slot
 {
-	long actor_index;
-	long last_tick;
-	long until;                 /* (stand: the tick it picks; walk: the trip's start) */
-	long stall_tick;
+	int32_t actor_index;
+	int32_t last_tick;
+	int32_t until;                 /* (stand: the tick it picks; walk: the trip's start) */
+	int32_t stall_tick;
 	real stall_distance;
 	real_point3d stall_at;          /* (where it last made 0.1 wu of headway) */
-	unsigned long generation;       /* (the scenario generation it was last updated in) */
+	uint32_t generation;       /* (the scenario generation it was last updated in) */
 	short failed_run;
 	short phase;
 	short position_index;
 	short failed[WANDER_FAILED];
-	long failed_tick[WANDER_FAILED];
+	int32_t failed_tick[WANDER_FAILED];
 	short failed_next;
 	real_point3d goal;
-	long goal_surface;
+	int32_t goal_surface;
 	real_point3d from;
 } wander[WANDER_SLOTS];
 
@@ -135,9 +135,9 @@ static int wander_log(void)
 }
 
 /* a draw 0..n-1 from the actor, the tick and a salt (not the game's random numbers) */
-static unsigned long wander_hash(long actor_index, long tick, unsigned long salt, unsigned long n)
+static uint32_t wander_hash(int32_t actor_index, int32_t tick, uint32_t salt, uint32_t n)
 {
-	unsigned long h = (unsigned long)actor_index * 2654435761UL ^ (unsigned long)tick * 40503UL ^ salt * 2246822519UL;
+	uint32_t h = (uint32_t)actor_index * 2654435761UL ^ (uint32_t)tick * 40503UL ^ salt * 2246822519UL;
 
 	h ^= h >> 15;
 	h *= 2246822519UL;
@@ -154,7 +154,7 @@ static real wander_distance2d(real_point3d const *a, real_point3d const *b)
 	return sqrtf(dx * dx + dy * dy);
 }
 
-static boolean wander_eligible(long actor_index, struct actor_datum *actor, struct guard_state_data const *g)
+static boolean wander_eligible(int32_t actor_index, struct actor_datum *actor, struct guard_state_data const *g)
 {
 	if (actor->meta.swarm || actor->input.vehicle_passenger || actor->input.vehicle_index != NONE || actor->state.flying)
 		return FALSE;
@@ -168,15 +168,15 @@ static boolean wander_eligible(long actor_index, struct actor_datum *actor, stru
 }
 
 /* a point of its order's area for the next trip, NONE for none */
-static short wander_pick_pass(long actor_index, struct actor_datum *actor, struct wander_slot *w, long now, boolean skip_failed)
+static short wander_pick_pass(int32_t actor_index, struct actor_datum *actor, struct wander_slot *w, int32_t now, boolean skip_failed)
 {
 	struct encounter_definition *encounter = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_encounters,
 		DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index), struct encounter_definition);
-	long mask = actor_get_firing_position_group(actor_index, _firing_point_evaluation_mode_guard, _firing_position_group_normal);
+	int32_t mask = actor_get_firing_position_group(actor_index, _firing_point_evaluation_mode_guard, _firing_position_group_normal);
 	real_point3d const *at = &actor->input.position.body_position;
 	short band[WANDER_MAXIMUM_POSITIONS], band_count = 0, nearest = NONE, k;
 	real nearest_distance = WANDER_FALLBACK;
-	long count = encounter->firing_positions.count;
+	int32_t count = encounter->firing_positions.count;
 
 	if (count > WANDER_MAXIMUM_POSITIONS)
 		count = WANDER_MAXIMUM_POSITIONS;
@@ -210,13 +210,13 @@ static short wander_pick_pass(long actor_index, struct actor_datum *actor, struc
 			nearest_distance = d, nearest = k;
 	}
 	if (band_count > 0)
-		return band[wander_hash(actor_index, now, 1, (unsigned long)band_count)];
+		return band[wander_hash(actor_index, now, 1, (uint32_t)band_count)];
 	return nearest;
 }
 
 /* (with the full stand after four failures, measured: an actor whose four skipped points were all its area offered
 stood out their 20 s - 455-799 still updates. Nothing else left: the skipped points again) */
-static short wander_pick(long actor_index, struct actor_datum *actor, struct wander_slot *w, long now)
+static short wander_pick(int32_t actor_index, struct actor_datum *actor, struct wander_slot *w, int32_t now)
 {
 	short k = wander_pick_pass(actor_index, actor, w, now, TRUE);
 
@@ -226,12 +226,12 @@ static short wander_pick(long actor_index, struct actor_datum *actor, struct wan
 /* (action_guard.c, action_guard_perform) TRUE: the actor's guard is driven here this tick (the engine's own
 search for a guard position skipped) */
 H2_ALIGN boolean h2_guard_wander(
-	long actor_index,
+	int32_t actor_index,
 	struct guard_state_data *g)
 {
 	struct actor_datum *actor;
 	struct wander_slot *w;
-	long now, absolute;
+	int32_t now, absolute;
 
 	if (!h2_rules_level_fast() || !wander_on() || game_engine_running())
 		return FALSE;
@@ -240,7 +240,7 @@ H2_ALIGN boolean h2_guard_wander(
 		return FALSE;
 	w = &wander[absolute];
 	actor = actor_get(actor_index);
-	now = (long)game_time_get();
+	now = (int32_t)game_time_get();
 	if (!wander_eligible(actor_index, actor, g))
 	{
 		/* (handed back: the engine picks a guard position of its own again) */
@@ -281,12 +281,12 @@ H2_ALIGN boolean h2_guard_wander(
 		if (d < WANDER_ARRIVED || now - w->until > WANDER_TRIP_LIMIT || now - w->stall_tick > WANDER_STALL_LIMIT)
 		{
 			if (wander_log())
-				platform_log("h2 wander: tick %ld actor %lx stands (%s) at %.2f %.2f %.2f, trip %.2f wu straight in %ld updates",
-					now, (unsigned long)actor_index, d < WANDER_ARRIVED ? "arrived" : "gave up", actor->input.position.body_position.x,
+				platform_log("h2 wander: tick %d actor %x stands (%s) at %.2f %.2f %.2f, trip %.2f wu straight in %d updates",
+					now, (uint32_t)actor_index, d < WANDER_ARRIVED ? "arrived" : "gave up", actor->input.position.body_position.x,
 					actor->input.position.body_position.y, actor->input.position.body_position.z,
 					wander_distance2d(&actor->input.position.body_position, &w->from), now - w->until);
 			w->phase = WANDER_STAND;
-			w->until = now + WANDER_STAND_MIN + (long)wander_hash(actor_index, now, 3, WANDER_STAND_SPREAD);
+			w->until = now + WANDER_STAND_MIN + (int32_t)wander_hash(actor_index, now, 3, WANDER_STAND_SPREAD);
 			/* (a point it did not reach: skipped a while, and another picked at once - a stand only after an arrival) */
 			if (d >= WANDER_ARRIVED)
 			{
@@ -327,8 +327,8 @@ H2_ALIGN boolean h2_guard_wander(
 			w->stall_at = w->from;
 			w->stall_distance = wander_distance2d(&w->from, &w->goal);
 			if (wander_log())
-				platform_log("h2 wander: tick %ld actor %lx (status %d) walks to position %d at %.2f %.2f %.2f, %.2f wu straight",
-					now, (unsigned long)actor_index, (int)actor->state.combat_status, (int)k, p->position.x, p->position.y,
+				platform_log("h2 wander: tick %d actor %x (status %d) walks to position %d at %.2f %.2f %.2f, %.2f wu straight",
+					now, (uint32_t)actor_index, (int)actor->state.combat_status, (int)k, p->position.x, p->position.y,
 					p->position.z, w->stall_distance);
 		}
 	}

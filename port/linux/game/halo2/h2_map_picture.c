@@ -64,8 +64,8 @@ enum
 
 static struct
 {
-	long count;
-	unsigned long clock;
+	int32_t count;
+	uint32_t clock;
 	struct h2_map_picture_slot
 	{
 		char name[H2_MAP_PICTURE_NAME];
@@ -76,13 +76,13 @@ static struct
 		volatile int state;
 		char directory[256];        /* (the maps folder it is in, found when asked) */
 		unsigned char *canvas;      /* (read: the resampled pixels, NULL none) */
-		long width, height;         /* (read: the picture's own size) */
-		unsigned long read_ms, reads, read_kb, inflates;
+		int32_t width, height;         /* (read: the picture's own size) */
+		uint32_t read_ms, reads, read_kb, inflates;
 		char why[192];              /* (read, none: why) */
 		struct bitmap_data *bitmap; /* (NULL: none, or let go) */
 		real u1, v1;
-		long bytes;
-		unsigned long used;         /* (the clock when last asked for) */
+		int32_t bytes;
+		uint32_t used;         /* (the clock when last asked for) */
 	} slots[H2_MAP_PICTURE_SLOTS];
 } h2_map_picture;
 
@@ -104,15 +104,15 @@ static pthread_mutex_t h2_map_picture_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t h2_map_picture_wake = PTHREAD_COND_INITIALIZER;
 static int h2_map_picture_reader = 0;   /* 1 running, -1 none to be had: read on the asking thread */
 
-void h2_cache_io_counts(unsigned long *reads, unsigned long *read_bytes, unsigned long *read_us, unsigned long *inflates,
-	unsigned long *inflate_us);
-unsigned long system_milliseconds(void);
+void h2_cache_io_counts(uint32_t *reads, uint32_t *read_bytes, uint32_t *read_us, uint32_t *inflates,
+	uint32_t *inflate_us);
+uint32_t system_milliseconds(void);
 
 /* ---------- private code */
 
 static struct h2_map_picture_slot *h2_map_picture_slot(char const *name, boolean campaign)
 {
-	long k;
+	int32_t k;
 
 	for (k = 0; k < h2_map_picture.count; k++)
 	{
@@ -151,7 +151,7 @@ static void h2_map_picture_bound(void)
 	for (;;)
 	{
 		struct h2_map_picture_slot *oldest = NULL;
-		long k, kept = 0;
+		int32_t k, kept = 0;
 
 		for (k = 0; k < h2_map_picture.count; k++)
 		{
@@ -163,7 +163,7 @@ static void h2_map_picture_bound(void)
 		}
 		if (kept <= H2_MAP_PICTURE_KEPT || !oldest)
 			return;
-		platform_log("h2 map picture: %s let go (%ld kept)", oldest->name, kept - 1);
+		platform_log("h2 map picture: %s let go (%d kept)", oldest->name, kept - 1);
 		h2_map_picture_let_go(oldest);
 	}
 }
@@ -173,8 +173,8 @@ thread, or the asking one with no reader): into the slot's canvas, or why
 there is none */
 static void h2_map_picture_read(struct h2_map_picture_slot *slot)
 {
-	unsigned long started = system_milliseconds(), reads0, kb0, us0, inflates0, iu0, reads1, kb1, us1, inflates1, iu1;
-	long width = 0, height = 0, cw, ch, y;
+	uint32_t started = system_milliseconds(), reads0, kb0, us0, inflates0, iu0, reads1, kb1, us1, inflates1, iu1;
+	int32_t width = 0, height = 0, cw, ch, y;
 	unsigned char *pixels, *canvas;
 
 	h2_cache_io_counts(&reads0, &kb0, &us0, &inflates0, &iu0);
@@ -186,7 +186,7 @@ static void h2_map_picture_read(struct h2_map_picture_slot *slot)
 	{
 		/* (resampled to the texture, bilinear: the menus stretch it over
 		their picture's box) */
-		long dw, dh, dx = 0, dy = 0, cw_full, ch_full;
+		int32_t dw, dh, dx = 0, dy = 0, cw_full, ch_full;
 
 		cw_full = H2_MAP_PICTURE_WIDTH;
 		ch_full = H2_MAP_PICTURE_HEIGHT;
@@ -202,13 +202,13 @@ static void h2_map_picture_read(struct h2_map_picture_slot *slot)
 		for (y = 0; canvas && y < ch; y++)
 		{
 			real sy = ((real)y + 0.5f) * (real)height / (real)ch - 0.5f;
-			long y0 = sy < 0.0f ? 0 : (long)sy, y1 = y0 + 1 < height ? y0 + 1 : y0, x;
+			int32_t y0 = sy < 0.0f ? 0 : (int32_t)sy, y1 = y0 + 1 < height ? y0 + 1 : y0, x;
 			real fy = sy < 0.0f ? 0.0f : sy - (real)y0;
 
 			for (x = 0; x < cw; x++)
 			{
 				real sx = ((real)x + 0.5f) * (real)width / (real)cw - 0.5f;
-				long x0 = sx < 0.0f ? 0 : (long)sx, x1 = x0 + 1 < width ? x0 + 1 : x0, c;
+				int32_t x0 = sx < 0.0f ? 0 : (int32_t)sx, x1 = x0 + 1 < width ? x0 + 1 : x0, c;
 				real fx = sx < 0.0f ? 0.0f : sx - (real)x0;
 
 				for (c = 0; c < 4; c++)
@@ -236,7 +236,7 @@ static void h2_map_picture_read(struct h2_map_picture_slot *slot)
 game's, which draws it) */
 static void h2_map_picture_made(struct h2_map_picture_slot *slot)
 {
-	long cw = H2_MAP_PICTURE_WIDTH, ch = H2_MAP_PICTURE_HEIGHT;
+	int32_t cw = H2_MAP_PICTURE_WIDTH, ch = H2_MAP_PICTURE_HEIGHT;
 	unsigned char *canvas = slot->canvas;
 	struct bitmap_data *bitmap;
 
@@ -279,7 +279,7 @@ static void h2_map_picture_made(struct h2_map_picture_slot *slot)
 	slot->u1 = 1.0f;
 	slot->v1 = 1.0f;
 	slot->bytes = cw * ch * 4;
-	platform_log("h2 map picture: %s: %ldx%ld made %ldx%ld, %ld KB; read in %lu ms%s (reads %lu, %lu KB, inflates %lu)", slot->name,
+	platform_log("h2 map picture: %s: %dx%d made %dx%d, %d KB; read in %u ms%s (reads %u, %u KB, inflates %u)", slot->name,
 		slot->width, slot->height, cw, ch, slot->bytes / 1024, slot->read_ms, h2_map_picture_reader > 0 ? " off the game's thread" : "",
 		slot->reads, slot->read_kb, slot->inflates);
 	h2_map_picture_bound();
@@ -293,7 +293,7 @@ static void *h2_map_picture_reader_main(void *unused)
 	for (;;)
 	{
 		struct h2_map_picture_slot *next = NULL;
-		long k;
+		int32_t k;
 
 		for (k = 0; k < h2_map_picture.count; k++)
 		{
@@ -400,7 +400,7 @@ short h2_map_picture_frame(char const *name, boolean campaign)
 
 boolean h2_map_picture_for_frame(short frame, struct bitmap_data **picture)
 {
-	long index = frame - H2_MAP_PICTURE_FIRST_FRAME;
+	int32_t index = frame - H2_MAP_PICTURE_FIRST_FRAME;
 
 	*picture = NULL;
 	if (index < 0 || index >= h2_map_picture.count)
@@ -415,7 +415,7 @@ has none: how long the game's thread spent on it a frame, and when */
 static struct
 {
 	char name[H2_MAP_PICTURE_NAME];
-	unsigned long started, frames, longest_us, total_us;
+	uint32_t started, frames, longest_us, total_us;
 } h2_map_picture_test_state;
 
 void h2_map_picture_test(char const *name)
@@ -428,13 +428,13 @@ void h2_map_picture_test(char const *name)
 		char const *h2_level_title(char const *maps_directory, char const *name);
 		unsigned long long vita_host_time_us(void);
 		unsigned long long before = vita_host_time_us();
-		unsigned long r0, k0, u0, i0, iu0, r1, k1, u1, i1, iu1;
+		uint32_t r0, k0, u0, i0, iu0, r1, k1, u1, i1, iu1;
 		char const *title;
 
 		h2_cache_io_counts(&r0, &k0, &u0, &i0, &iu0);
 		title = h2_level_title(h2_maps_directory_of(name), name);
 		h2_cache_io_counts(&r1, &k1, &u1, &i1, &iu1);
-		platform_log("h2 map picture test: %s's title \"%s\" in %.1f ms on the game's thread (reads %lu, %lu KB, inflates %lu)", name,
+		platform_log("h2 map picture test: %s's title \"%s\" in %.1f ms on the game's thread (reads %u, %u KB, inflates %u)", name,
 			title ? title : "", (vita_host_time_us() - before) / 1000.0, r1 - r0, (k1 - k0) / 1024, i1 - i0);
 	}
 }
@@ -445,13 +445,13 @@ void h2_map_picture_test_frame(void)
 	unsigned long long before;
 	struct h2_map_picture_slot *slot;
 	struct bitmap_data *picture;
-	unsigned long us;
+	uint32_t us;
 
 	if (!h2_map_picture_test_state.name[0])
 		return;
 	before = vita_host_time_us();
 	picture = h2_map_picture_get(h2_map_picture_test_state.name, FALSE, NULL, NULL);
-	us = (unsigned long)(vita_host_time_us() - before);
+	us = (uint32_t)(vita_host_time_us() - before);
 	h2_map_picture_test_state.frames++;
 	h2_map_picture_test_state.total_us += us;
 	if (us > h2_map_picture_test_state.longest_us)
@@ -459,7 +459,7 @@ void h2_map_picture_test_frame(void)
 	slot = h2_map_picture_slot(h2_map_picture_test_state.name, FALSE);
 	if (picture || !slot || slot->state == PICTURE_DONE)
 	{
-		platform_log("h2 map picture test: %s %s after %lu ms (%lu frames asking); the game's thread spent at most %.1f ms of a frame "
+		platform_log("h2 map picture test: %s %s after %u ms (%u frames asking); the game's thread spent at most %.1f ms of a frame "
 			"on it, %.1f ms in all", h2_map_picture_test_state.name, picture ? "shown" : "has none",
 			system_milliseconds() - h2_map_picture_test_state.started, h2_map_picture_test_state.frames,
 			h2_map_picture_test_state.longest_us / 1000.0, h2_map_picture_test_state.total_us / 1000.0);
@@ -467,9 +467,9 @@ void h2_map_picture_test_frame(void)
 	}
 }
 
-void h2_map_picture_usage(long *count, long *bytes)
+void h2_map_picture_usage(int32_t *count, int32_t *bytes)
 {
-	long k;
+	int32_t k;
 
 	*count = *bytes = 0;
 	for (k = 0; k < h2_map_picture.count; k++)
@@ -490,7 +490,7 @@ void h2_map_picture_usage(long *count, long *bytes)
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "../../../third_party/stb/stb_image_write.h"
 
-long halo2_mode_list_maps(boolean campaign, void (*found)(char const *file, char const *title, void *context), void *context);
+int32_t halo2_mode_list_maps(boolean campaign, void (*found)(char const *file, char const *title, void *context), void *context);
 void platform_log(char const *format, ...);
 
 enum
@@ -503,7 +503,7 @@ static void h2_map_picture_dump_one(char const *file, char const *title, void *c
 {
 	char const *folder = context;
 	char why[256], path[1024];
-	long width = 0, height = 0, k, x, y;
+	int32_t width = 0, height = 0, k, x, y;
 	unsigned char *pixels = h2_level_map_picture_read(h2_maps_directory_of(file), file, FALSE, &width, &height, why, sizeof(why));
 	unsigned char *rgb, *small;
 
@@ -526,7 +526,7 @@ static void h2_map_picture_dump_one(char const *file, char const *title, void *c
 			rgb[3 * k + 2] = pixels[4 * k];
 		}
 		snprintf(path, sizeof(path), "%s/%s.png", folder, file);
-		platform_log("h2 map picture dump: %s %ldx%ld %s", path, width, height,
+		platform_log("h2 map picture dump: %s %dx%d %s", path, width, height,
 			stbi_write_png(path, (int)width, (int)height, 3, rgb, (int)(width * 3)) ? "written" : "NOT written");
 		/* (the small one: the middle band at the site's shape, bilinear) */
 		{
@@ -543,13 +543,13 @@ static void h2_map_picture_dump_one(char const *file, char const *title, void *c
 			for (y = 0; y < H2_MAP_PICTURE_DUMP_HEIGHT; y++)
 			{
 				real sy = cy + ((real)y + 0.5f) * ch / H2_MAP_PICTURE_DUMP_HEIGHT - 0.5f;
-				long y0 = sy < 0.0f ? 0 : (long)sy, y1 = y0 + 1 < height ? y0 + 1 : y0;
+				int32_t y0 = sy < 0.0f ? 0 : (int32_t)sy, y1 = y0 + 1 < height ? y0 + 1 : y0;
 				real fy = sy < 0.0f ? 0.0f : sy - (real)y0;
 
 				for (x = 0; x < H2_MAP_PICTURE_DUMP_WIDTH; x++)
 				{
 					real sx = cx + ((real)x + 0.5f) * cw / H2_MAP_PICTURE_DUMP_WIDTH - 0.5f;
-					long x0 = sx < 0.0f ? 0 : (long)sx, x1 = x0 + 1 < width ? x0 + 1 : x0, c;
+					int32_t x0 = sx < 0.0f ? 0 : (int32_t)sx, x1 = x0 + 1 < width ? x0 + 1 : x0, c;
 					real fx = sx < 0.0f ? 0.0f : sx - (real)x0;
 
 					for (c = 0; c < 3; c++)
@@ -581,6 +581,6 @@ void h2_map_picture_dump_update(void)
 	done = TRUE;
 	if (!(folder = getenv("HALO_H2_DUMP_MAP_PICTURES")) || !folder[0])
 		return;
-	platform_log("h2 map picture dump: %ld maps", halo2_mode_list_maps(FALSE, h2_map_picture_dump_one, (void *)folder));
+	platform_log("h2 map picture dump: %d maps", halo2_mode_list_maps(FALSE, h2_map_picture_dump_one, (void *)folder));
 	exit(0);
 }

@@ -136,23 +136,23 @@ static struct h3vs_rule const h3vs_rules[] =
 
 struct h3vs_stalled
 {
-	long vehicle_index;              /* (NONE: free) */
-	long begun_tick;                 /* (the first hit's: its speed comes down from then) */
-	long hit_tick;                   /* (the last hit's: its time runs from then) */
-	long ticks;                      /* (its time) */
-	long effect_tick;                /* (when its effect was last begun; NONE: not yet) */
-	long sound;                      /* (its looping sound; NONE) */
-	long sound_tick;
+	int32_t vehicle_index;              /* (NONE: free) */
+	int32_t begun_tick;                 /* (the first hit's: its speed comes down from then) */
+	int32_t hit_tick;                   /* (the last hit's: its time runs from then) */
+	int32_t ticks;                      /* (its time) */
+	int32_t effect_tick;                /* (when its effect was last begun; NONE: not yet) */
+	int32_t sound;                      /* (its looping sound; NONE) */
+	int32_t sound_tick;
 };
 
 static struct
 {
 	boolean gathered;
-	long effects[H3VS_SIZES];                    /* (the cache's) */
+	int32_t effects[H3VS_SIZES];                    /* (the cache's) */
 	char effect_names[H3VS_SIZES][160];
-	long effect_tags[H3VS_SIZES];
+	int32_t effect_tags[H3VS_SIZES];
 	boolean resolved;
-	long resolved_scenario;
+	int32_t resolved_scenario;
 	struct h3vs_stalled stalled[H3VS_MAXIMUM_STALLED];
 } h3vs;
 
@@ -180,9 +180,9 @@ static boolean h3vs_log(void)
 	return log;
 }
 
-static long h3vs_tag_ending(struct h3_cache *cache, unsigned long group, char const *ending)
+static int32_t h3vs_tag_ending(struct h3_cache *cache, uint32_t group, char const *ending)
 {
-	long count = h3_cache_tag_count(cache), i;
+	int32_t count = h3_cache_tag_count(cache), i;
 	size_t length = strlen(ending);
 
 	for (i = 0; i < count; i++)
@@ -198,14 +198,14 @@ static long h3vs_tag_ending(struct h3_cache *cache, unsigned long group, char co
 	return NONE;
 }
 
-static struct h3vs_rule const *h3vs_rule_of(long definition_index)
+static struct h3vs_rule const *h3vs_rule_of(int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
-	long i;
+	int32_t i;
 
 	if (!name)
 		return NULL;
-	for (i = 0; i < (long)NUMBEROF(h3vs_rules); i++)
+	for (i = 0; i < (int32_t)NUMBEROF(h3vs_rules); i++)
 	{
 		if (strstr(name, h3vs_rules[i].name))
 			return &h3vs_rules[i];
@@ -213,9 +213,9 @@ static struct h3vs_rule const *h3vs_rule_of(long definition_index)
 	return NULL;
 }
 
-static struct h3vs_stalled *h3vs_find(long vehicle_index)
+static struct h3vs_stalled *h3vs_find(int32_t vehicle_index)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < H3VS_MAXIMUM_STALLED; i++)
 	{
@@ -228,7 +228,7 @@ static struct h3vs_stalled *h3vs_find(long vehicle_index)
 /* the level's made effects, by name (made as the level is: found once it plays) */
 static void h3vs_resolve(void)
 {
-	long i;
+	int32_t i;
 
 	if (h3vs.resolved && h3vs.resolved_scenario == global_scenario_index)
 		return;
@@ -249,7 +249,7 @@ static void h3vs_sound_stop(struct h3vs_stalled *s)
 
 void h3_vehicle_stall_clear(void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < H3VS_MAXIMUM_STALLED; i++)
 	{
@@ -266,7 +266,7 @@ void h3_vehicle_stall_clear(void)
 void h3_vehicle_stall_gather(struct h3_cache *cache)
 {
 	static char const *const endings[H3VS_SIZES] = { "emp_drain_small", "emp_drain_medium", "emp_drain_large" };
-	long i;
+	int32_t i;
 
 	h3_vehicle_stall_clear();
 	h3vs.gathered = TRUE;
@@ -282,9 +282,9 @@ void h3_vehicle_stall_gather(struct h3_cache *cache)
 		h3vs.effect_names[1][0] ? h3vs.effect_names[1] : "none", h3vs.effect_names[2][0] ? h3vs.effect_names[2] : "none");
 }
 
-long h3_vehicle_stall_effect(long k)
+int32_t h3_vehicle_stall_effect(int32_t k)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < H3VS_SIZES; i++)
 	{
@@ -294,12 +294,12 @@ long h3_vehicle_stall_effect(long k)
 	return NONE;
 }
 
-boolean h3_vehicle_stall_begin(long vehicle_index)
+boolean h3_vehicle_stall_begin(int32_t vehicle_index)
 {
 	struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 	struct h3vs_rule const *rule;
 	struct h3vs_stalled *s;
-	long tick, i;
+	int32_t tick, i;
 
 	if (!h3vs_on() || !vehicle || vehicle->object.type != _object_type_vehicle || TEST_FLAG(vehicle->object.damage_flags, _object_dead_bit))
 		return FALSE;
@@ -308,7 +308,7 @@ boolean h3_vehicle_stall_begin(long vehicle_index)
 		return FALSE;
 	if (!h3vs.gathered)
 		h3_vehicle_stall_clear(), h3vs.gathered = TRUE;
-	tick = (long)game_time_get();
+	tick = (int32_t)game_time_get();
 	s = h3vs_find(vehicle_index);
 	if (!s)
 	{
@@ -325,19 +325,19 @@ boolean h3_vehicle_stall_begin(long vehicle_index)
 		s->sound = NONE;
 		s->sound_tick = NONE;
 		if (h3vs_log())
-			platform_log("h3 vehicle stall %ld: %s %08lx stalled for %.1f s", tick, tag_get_name(vehicle->definition_index),
-				(unsigned long)vehicle_index, rule->seconds);
+			platform_log("h3 vehicle stall %d: %s %08x stalled for %.1f s", tick, tag_get_name(vehicle->definition_index),
+				(uint32_t)vehicle_index, rule->seconds);
 	}
 	/* (its time over and only its sound still playing: it stalls anew) */
 	else if (tick > s->hit_tick + s->ticks)
 		s->begun_tick = tick;
 	s->hit_tick = tick;
-	s->ticks = (long)(rule->seconds * TICKS_PER_SECOND + 0.5f);
+	s->ticks = (int32_t)(rule->seconds * TICKS_PER_SECOND + 0.5f);
 	/* what shows it: begun with the stall, and again once the last has played out */
 	h3vs_resolve();
 	if (s->effect_tick == NONE || tick >= s->effect_tick + H3VS_EFFECT_TICKS)
 	{
-		long effect = h3vs.effect_tags[rule->size];
+		int32_t effect = h3vs.effect_tags[rule->size];
 
 		if (effect != NONE)
 		{
@@ -355,7 +355,7 @@ boolean h3_vehicle_stall_begin(long vehicle_index)
 	return TRUE;
 }
 
-void h3_vehicle_stall_damage(long object_index, struct damage_data const *damage)
+void h3_vehicle_stall_damage(int32_t object_index, struct damage_data const *damage)
 {
 	struct object_datum *object;
 	struct damage_effect_definition const *definition;
@@ -370,7 +370,7 @@ void h3_vehicle_stall_damage(long object_index, struct damage_data const *damage
 	{
 		/* (a vehicle's part - a turret on its hull - is its vehicle; and so is its rider: an overcharged bolt that
 		struck a Warthog's driver stalled the Warthog) */
-		long root = object_get_ultimate_parent(object_index);
+		int32_t root = object_get_ultimate_parent(object_index);
 		struct object_datum *parent = root != NONE ? object_try_and_get(root) : NULL;
 
 		if (parent && parent->object.type == _object_type_vehicle)
@@ -378,17 +378,17 @@ void h3_vehicle_stall_damage(long object_index, struct damage_data const *damage
 	}
 }
 
-boolean h3_vehicle_stalled(long vehicle_index)
+boolean h3_vehicle_stalled(int32_t vehicle_index)
 {
 	struct h3vs_stalled const *s;
 
 	if (!h3vs.gathered || vehicle_index == NONE)
 		return FALSE;
 	s = h3vs_find(vehicle_index);
-	return s && (long)game_time_get() <= s->hit_tick + s->ticks && h3vs_on();
+	return s && (int32_t)game_time_get() <= s->hit_tick + s->ticks && h3vs_on();
 }
 
-boolean h3_vehicle_stall_slowing(long vehicle_index, real *deceleration)
+boolean h3_vehicle_stall_slowing(int32_t vehicle_index, real *deceleration)
 {
 	struct h3vs_stalled const *s;
 	struct object_datum *vehicle;
@@ -401,12 +401,12 @@ boolean h3_vehicle_stall_slowing(long vehicle_index, real *deceleration)
 	s = h3vs_find(vehicle_index);
 	vehicle = object_try_and_get(vehicle_index);
 	rule = vehicle ? h3vs_rule_of(vehicle->definition_index) : NULL;
-	if (deceleration && rule && (long)game_time_get() - s->begun_tick > rule->rolling_ticks)
+	if (deceleration && rule && (int32_t)game_time_get() - s->begun_tick > rule->rolling_ticks)
 		*deceleration = rule->deceleration;
 	return TRUE;
 }
 
-boolean h3_vehicle_stall_slowing_whole(long vehicle_index)
+boolean h3_vehicle_stall_slowing_whole(int32_t vehicle_index)
 {
 	struct object_datum *vehicle = h3_vehicle_stalled(vehicle_index) ? object_try_and_get(vehicle_index) : NULL;
 	struct h3vs_rule const *rule = vehicle ? h3vs_rule_of(vehicle->definition_index) : NULL;
@@ -416,11 +416,11 @@ boolean h3_vehicle_stall_slowing_whole(long vehicle_index)
 
 void h3_vehicle_stall_update(void)
 {
-	long tick, i;
+	int32_t tick, i;
 
 	if (!h3vs.gathered)
 		return;
-	tick = (long)game_time_get();
+	tick = (int32_t)game_time_get();
 	for (i = 0; i < H3VS_MAXIMUM_STALLED; i++)
 	{
 		struct h3vs_stalled *s = &h3vs.stalled[i];
@@ -440,7 +440,7 @@ void h3_vehicle_stall_update(void)
 		if (tick < s->sound_tick + H3VS_SOUND_TICKS)
 			continue;
 		if (h3vs_log())
-			platform_log("h3 vehicle stall %ld: %s %08lx over", tick, tag_get_name(vehicle->definition_index), (unsigned long)s->vehicle_index);
+			platform_log("h3 vehicle stall %d: %s %08x over", tick, tag_get_name(vehicle->definition_index), (uint32_t)s->vehicle_index);
 		h3vs_sound_stop(s);
 		s->vehicle_index = NONE;
 	}
@@ -450,7 +450,7 @@ boolean h3_vehicle_stall_test_command(char const *command)
 {
 	char name[96];
 	float up = 0.3f, aside = 0.0f;
-	long player_index, vehicle_index = NONE, i;
+	int32_t player_index, vehicle_index = NONE, i;
 	struct player_datum *player;
 	struct unit_datum *unit;
 
@@ -480,7 +480,7 @@ boolean h3_vehicle_stall_test_command(char const *command)
 	if (strncmp(command, "@equip stall hitall", 19) && sscanf(command, "@equip stall hit %95[^\n]", name) == 1)
 	{
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 		struct object_datum *vehicle = vehicle_index != NONE ? object_try_and_get(vehicle_index) : NULL;
 
 		tag_iterator_new(&tags, 'jpt!');
@@ -501,9 +501,9 @@ boolean h3_vehicle_stall_test_command(char const *command)
 			data.direction.i = data.direction.j = 0.0f;
 			data.direction.k = -1.0f;
 			object_cause_damage(&data, vehicle_index, NONE, NONE, NONE, NULL);
-			platform_log("test command: stall hit %ld: %s (side effect %d) on %s %08lx: %s", (long)game_time_get(), tag_get_name(found),
+			platform_log("test command: stall hit %d: %s (side effect %d) on %s %08x: %s", (int32_t)game_time_get(), tag_get_name(found),
 				(int)((struct damage_effect_definition const *)tag_get('jpt!', found))->damage.side_effect,
-				tag_get_name(vehicle->definition_index), (unsigned long)vehicle_index, h3_vehicle_stalled(vehicle_index) ? "stalled" : "not stalled");
+				tag_get_name(vehicle->definition_index), (uint32_t)vehicle_index, h3_vehicle_stalled(vehicle_index) ? "stalled" : "not stalled");
 		}
 	}
 	/* "@equip stall blast NAME[:UP[:ASIDE]]": the damage effect so named set off UP over the middle of the vehicle the
@@ -511,7 +511,7 @@ boolean h3_vehicle_stall_test_command(char const *command)
 	else if (sscanf(command, "@equip stall blast %95[^:\n]:%f:%f", name, &up, &aside) >= 1)
 	{
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 		struct object_datum *at_object = vehicle_index != NONE ? object_try_and_get(vehicle_index) : unit ? (struct object_datum *)unit : NULL;
 
 		tag_iterator_new(&tags, 'jpt!');
@@ -538,10 +538,10 @@ boolean h3_vehicle_stall_test_command(char const *command)
 			data.direction.i = data.direction.j = 0.0f;
 			data.direction.k = -1.0f;
 			area_of_effect_cause_damage(&data, NONE);
-			platform_log("test command: stall blast %ld: %s (side effect %d, radius %.2f..%.2f) at %.2f %.2f %.2f: vehicle %08lx %s",
-				(long)game_time_get(), tag_get_name(found), (int)((struct damage_effect_definition const *)tag_get('jpt!', found))->damage.side_effect,
+			platform_log("test command: stall blast %d: %s (side effect %d, radius %.2f..%.2f) at %.2f %.2f %.2f: vehicle %08x %s",
+				(int32_t)game_time_get(), tag_get_name(found), (int)((struct damage_effect_definition const *)tag_get('jpt!', found))->damage.side_effect,
 				((struct damage_effect_definition const *)tag_get('jpt!', found))->falloff_radius,
-				((struct damage_effect_definition const *)tag_get('jpt!', found))->cutoff_radius, at.x, at.y, at.z, (unsigned long)vehicle_index,
+				((struct damage_effect_definition const *)tag_get('jpt!', found))->cutoff_radius, at.x, at.y, at.z, (uint32_t)vehicle_index,
 				h3_vehicle_stalled(vehicle_index) ? "stalled" : "not stalled");
 		}
 	}
@@ -558,7 +558,7 @@ boolean h3_vehicle_stall_test_command(char const *command)
 			struct unit_datum *rider = p->unit_index != NONE ? unit_try_and_get(p->unit_index) : NULL;
 			struct object_iterator vehicles;
 			struct object_datum *object;
-			long best = NONE;
+			int32_t best = NONE;
 			short best_seat = NONE;
 			real best_distance = 0.0f;
 
@@ -586,8 +586,8 @@ boolean h3_vehicle_stall_test_command(char const *command)
 					best = vehicles.index, best_seat = seat, best_distance = distance;
 			}
 			if (best != NONE)
-				platform_log("test command: stall seat %ld: player %ld in %s %08lx seat %d (%.1f away): %s", (long)game_time_get(),
-					(long)(iterator.datum_index & 0xFFFF), tag_get_name(object_get(best)->definition_index), (unsigned long)best, (int)best_seat,
+				platform_log("test command: stall seat %d: player %d in %s %08x seat %d (%.1f away): %s", (int32_t)game_time_get(),
+					(int32_t)(iterator.datum_index & 0xFFFF), tag_get_name(object_get(best)->definition_index), (uint32_t)best, (int)best_seat,
 					best_distance, unit_enter_seat(p->unit_index, best, best_seat) ? "in" : "not in");
 		}
 	}
@@ -595,7 +595,7 @@ boolean h3_vehicle_stall_test_command(char const *command)
 	else if (sscanf(command, "@equip stall hitall %95[^\n]", name) == 1)
 	{
 		struct tag_iterator tags;
-		long tag_index, found = NONE;
+		int32_t tag_index, found = NONE;
 		struct data_iterator iterator;
 		struct player_datum *p;
 
@@ -609,7 +609,7 @@ boolean h3_vehicle_stall_test_command(char const *command)
 		while (found != NONE && (p = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
 			struct unit_datum *rider = p->unit_index != NONE ? unit_try_and_get(p->unit_index) : NULL;
-			long ridden = rider && rider->object.parent_object_index != NONE ? object_get_ultimate_parent(p->unit_index) : NONE;
+			int32_t ridden = rider && rider->object.parent_object_index != NONE ? object_get_ultimate_parent(p->unit_index) : NONE;
 			struct object_datum *vehicle = ridden != NONE ? object_try_and_get(ridden) : NULL;
 
 			if (vehicle && vehicle->object.type == _object_type_vehicle)
@@ -622,8 +622,8 @@ boolean h3_vehicle_stall_test_command(char const *command)
 				data.direction.i = data.direction.j = 0.0f;
 				data.direction.k = -1.0f;
 				object_cause_damage(&data, ridden, NONE, NONE, NONE, NULL);
-				platform_log("test command: stall hitall %ld: %s on player %ld's %s %08lx: %s", (long)game_time_get(), tag_get_name(found),
-					(long)(iterator.datum_index & 0xFFFF), tag_get_name(vehicle->definition_index), (unsigned long)ridden,
+				platform_log("test command: stall hitall %d: %s on player %d's %s %08x: %s", (int32_t)game_time_get(), tag_get_name(found),
+					(int32_t)(iterator.datum_index & 0xFFFF), tag_get_name(vehicle->definition_index), (uint32_t)ridden,
 					h3_vehicle_stalled(ridden) ? "stalled" : "not stalled");
 			}
 		}
@@ -633,7 +633,7 @@ boolean h3_vehicle_stall_test_command(char const *command)
 	/* "@equip stall state": every stalled vehicle, its time left and its speed; every player's vehicle */
 	else
 	{
-		long tick = (long)game_time_get();
+		int32_t tick = (int32_t)game_time_get();
 		struct data_iterator iterator;
 		struct player_datum *p;
 
@@ -641,12 +641,12 @@ boolean h3_vehicle_stall_test_command(char const *command)
 		while ((p = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
 			struct unit_datum *rider = p->unit_index != NONE ? unit_try_and_get(p->unit_index) : NULL;
-			long ridden = rider && rider->object.parent_object_index != NONE ? object_get_ultimate_parent(p->unit_index) : NONE;
+			int32_t ridden = rider && rider->object.parent_object_index != NONE ? object_get_ultimate_parent(p->unit_index) : NONE;
 			struct unit_datum *vehicle = ridden != NONE ? (struct unit_datum *)object_try_and_get(ridden) : NULL;
 
 			if (vehicle)
-				platform_log("stall state %ld: player %ld rides %s %08lx: %s, power %.2f, speed %.2f, stick %.2f, at %.2f %.2f %.2f", tick,
-					(long)(iterator.datum_index & 0xFFFF), tag_get_name(vehicle->definition_index), (unsigned long)ridden,
+				platform_log("stall state %d: player %d rides %s %08x: %s, power %.2f, speed %.2f, stick %.2f, at %.2f %.2f %.2f", tick,
+					(int32_t)(iterator.datum_index & 0xFFFF), tag_get_name(vehicle->definition_index), (uint32_t)ridden,
 					h3_vehicle_stalled(ridden) ? "stalled" : "not stalled", vehicle->unit.seat_power[0],
 					magnitude3d(&vehicle->object.translational_velocity) * TICKS_PER_SECOND, rider->unit.throttle.i, vehicle->object.position.x,
 					vehicle->object.position.y, vehicle->object.position.z);
@@ -658,12 +658,12 @@ boolean h3_vehicle_stall_test_command(char const *command)
 			struct unit_datum *vehicle = s->vehicle_index != NONE ? (struct unit_datum *)object_try_and_get(s->vehicle_index) : NULL;
 
 			if (vehicle)
-				platform_log("stall state %ld: %s %08lx: %ld ticks left, power %.2f, speed %.2f, at %.2f %.2f %.2f", tick,
-					tag_get_name(vehicle->definition_index), (unsigned long)s->vehicle_index, MAX(s->hit_tick + s->ticks - tick, 0L),
+				platform_log("stall state %d: %s %08x: %d ticks left, power %.2f, speed %.2f, at %.2f %.2f %.2f", tick,
+					tag_get_name(vehicle->definition_index), (uint32_t)s->vehicle_index, MAX(s->hit_tick + s->ticks - tick, 0L),
 					vehicle->unit.seat_power[0], magnitude3d(&vehicle->object.translational_velocity) * TICKS_PER_SECOND,
 					vehicle->object.position.x, vehicle->object.position.y, vehicle->object.position.z);
 		}
-		platform_log("stall state %ld: the player's vehicle %08lx %s", tick, (unsigned long)vehicle_index,
+		platform_log("stall state %d: the player's vehicle %08x %s", tick, (uint32_t)vehicle_index,
 			h3_vehicle_stalled(vehicle_index) ? "stalled" : "not stalled");
 	}
 	return TRUE;
@@ -680,31 +680,31 @@ void h3_vehicle_stall_gather(struct h3_cache *cache)
 	(void)cache;
 }
 
-long h3_vehicle_stall_effect(long k)
+int32_t h3_vehicle_stall_effect(int32_t k)
 {
 	(void)k;
 	return NONE;
 }
 
-void h3_vehicle_stall_damage(long object_index, struct damage_data const *damage)
+void h3_vehicle_stall_damage(int32_t object_index, struct damage_data const *damage)
 {
 	(void)object_index;
 	(void)damage;
 }
 
-boolean h3_vehicle_stall_begin(long vehicle_index)
+boolean h3_vehicle_stall_begin(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return FALSE;
 }
 
-boolean h3_vehicle_stalled(long vehicle_index)
+boolean h3_vehicle_stalled(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return FALSE;
 }
 
-boolean h3_vehicle_stall_slowing(long vehicle_index, real *deceleration)
+boolean h3_vehicle_stall_slowing(int32_t vehicle_index, real *deceleration)
 {
 	(void)vehicle_index;
 	if (deceleration)
@@ -712,7 +712,7 @@ boolean h3_vehicle_stall_slowing(long vehicle_index, real *deceleration)
 	return FALSE;
 }
 
-boolean h3_vehicle_stall_slowing_whole(long vehicle_index)
+boolean h3_vehicle_stall_slowing_whole(int32_t vehicle_index)
 {
 	(void)vehicle_index;
 	return FALSE;

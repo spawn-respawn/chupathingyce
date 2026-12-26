@@ -119,12 +119,12 @@ void
 TIFFPrintDirectory(tif, fd, flags)
 	TIFF *tif;
 	FILE *fd;
-	long flags;
+	int32_t flags;
 {
 	register TIFFDirectory *td;
 	char *sep;
 	int i, j;
-	long n;
+	int32_t n;
 
 	fprintf(fd, "TIFF Directory at offset 0x%x\n", tif->tif_diroff);
 	td = &tif->tif_dir;
@@ -145,17 +145,17 @@ TIFFPrintDirectory(tif, fd, flags)
 		    td->td_subfiletype, td->td_subfiletype);
 	}
 	if (TIFFFieldSet(tif,FIELD_IMAGEDIMENSIONS)) {
-		fprintf(fd, "  Image Width: %lu Image Length: %lu",
+		fprintf(fd, "  Image Width: %u Image Length: %u",
 		    td->td_imagewidth, td->td_imagelength);
 		if (TIFFFieldSet(tif,FIELD_IMAGEDEPTH))
-			fprintf(fd, " Image Depth: %lu", td->td_imagedepth);
+			fprintf(fd, " Image Depth: %u", td->td_imagedepth);
 		fprintf(fd, "\n");
 	}
 	if (TIFFFieldSet(tif,FIELD_TILEDIMENSIONS)) {
-		fprintf(fd, "  Tile Width: %lu Tile Length: %lu",
+		fprintf(fd, "  Tile Width: %u Tile Length: %u",
 		    td->td_tilewidth, td->td_tilelength);
 		if (TIFFFieldSet(tif,FIELD_TILEDEPTH))
-			fprintf(fd, " Tile Depth: %lu", td->td_tiledepth);
+			fprintf(fd, " Tile Depth: %u", td->td_tiledepth);
 		fprintf(fd, "\n");
 	}
 	if (TIFFFieldSet(tif,FIELD_RESOLUTION)) {

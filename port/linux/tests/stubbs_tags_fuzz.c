@@ -8,10 +8,6 @@ before the tag validator has looked at them, so it must keep to the tag data
 it is given whatever the tags say. The input is the tag data, its tag
 header first, linked at Stubbs's tag cache (0x8038B000), in an allocation of
 exactly its size.
-
-The game unit is compiled as the 64-bit build compiles it (its long 32 bits:
-tools/lp64_rewrite.py), so what it calls here takes int where the source
-says long.
 */
 
 #include <stdarg.h>
@@ -37,7 +33,7 @@ void stubbs_player_tags_new_map(void) {}
 /* (its hooks in the map code, map_kind.c: never registered here) */
 void map_kind_mode_register(const void *mode) { (void)mode; }
 unsigned char shadowrun_mode_active(void) { return 0; }
-unsigned long shadowrun_mode_tag_cache_offset(void) { return 0; }
+uint32_t shadowrun_mode_tag_cache_offset(void) { return 0; }
 int _stricmp(const char *a, const char *b) { return strcasecmp(a, b); }
 void *csmemcpy(void *d, const void *s, unsigned int n) { return memcpy(d, s, n); }
 void *csmemmove(void *d, const void *s, unsigned int n) { return memmove(d, s, n); }

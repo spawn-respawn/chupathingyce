@@ -1,5 +1,5 @@
 /* client_messages_fuzz.c: what a host sends a client machine, through the
-client's own handlers (source/networking/network_client_message_handler.c),
+client's own handlers (games/halo/multiplayer/networking/network_client_message_handler.c),
 its client (network_client_manager.c) and game (network_game_manager.c), as
 the game builds them (tools/test_host_fuzz.py, "game_sources"), past the
 decode network_messages stops at.
@@ -318,8 +318,8 @@ int delta_legacy_announce(void) { return 39; }
 /* (titles.c: Halo 1, whose host advertises its number as it is) */
 int title_current(void);
 int title_current(void) { return 1; }
-int title_of_listed_game(int engine, unsigned long capabilities, unsigned int version, char const *map_name);
-int title_of_listed_game(int engine, unsigned long capabilities, unsigned int version, char const *map_name)
+int title_of_listed_game(int engine, uint32_t capabilities, unsigned int version, char const *map_name);
+int title_of_listed_game(int engine, uint32_t capabilities, unsigned int version, char const *map_name)
 {
 	(void)capabilities;
 	(void)version;

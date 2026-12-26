@@ -56,8 +56,8 @@ void platform_log(const char *format, ...);
 /* dsound_sdl.c's */
 void *dsound_voice_open(void);
 void dsound_voice_close(void *voice);
-int dsound_voice_submit(void *voice, const short *samples, unsigned long frames);
-unsigned long dsound_voice_queued(void *voice);
+int dsound_voice_submit(void *voice, const short *samples, uint32_t frames);
+uint32_t dsound_voice_queued(void *voice);
 void dsound_voice_place(void *voice, int mode, const float *position, float minimum_distance, float maximum_distance,
 	float gain);
 
@@ -101,7 +101,7 @@ struct speaker
 	OpusDecoder *decoder;
 	struct voice_jitter jitter;
 	void *voice;
-	unsigned long heard_time;
+	uint32_t heard_time;
 	int route;
 	int channel;
 	/* where it is (voice_place) */
@@ -109,15 +109,15 @@ struct speaker
 	float position[3];
 	float range;
 	/* debug.voice_test's log */
-	unsigned long bytes;
+	uint32_t bytes;
 	float level;
-	unsigned long frames_decoded;
+	uint32_t frames_decoded;
 };
 
 static struct
 {
 	int ready;
-	unsigned long settings_read;
+	uint32_t settings_read;
 	/* the settings */
 	int mode;
 	float volume;
@@ -130,11 +130,11 @@ static struct
 	int microphone;
 	SDL_AudioStream *capture;
 	int capturing;
-	unsigned long last_talk_time;
+	uint32_t last_talk_time;
 	float capture_buffer[CAPTURE_SIZE];
 	int capture_count;
 	float input_level;
-	unsigned long gate_until;
+	uint32_t gate_until;
 #ifdef SDL_PLATFORM_ANDROID
 	/* the system's answer (SDL_RequestAndroidPermission's: 0 waiting, 1 yes,
 	-1 no) */
@@ -147,24 +147,24 @@ static struct
 	struct voice_frame outgoing[OUTGOING];
 	int outgoing_head;
 	int outgoing_count;
-	unsigned long sent_time;
+	uint32_t sent_time;
 	int sent_any;
 	/* the voices heard */
 	struct speaker speakers[VOICE_SPEAKERS];
 	/* debug.voice_test */
 	int test;
 	short *test_samples;
-	unsigned long test_count;
-	unsigned long test_position;
+	uint32_t test_count;
+	uint32_t test_position;
 	double tone_phase;
-	unsigned long test_log_time;
+	uint32_t test_log_time;
 	FILE *dump;
-	unsigned long dump_frames;
+	uint32_t dump_frames;
 	/* what the codec costs (microseconds, for the log) */
 	double encode_microseconds;
-	unsigned long encodes;
+	uint32_t encodes;
 	double decode_microseconds;
-	unsigned long decodes;
+	uint32_t decodes;
 } voice;
 
 /* ---------- settings */
@@ -272,7 +272,7 @@ static void test_load(const char *source)
 		unsigned char *data = (unsigned char *)SDL_LoadFile(source, &size);
 		size_t offset = 12;
 		int channels = 0, bits = 0;
-		unsigned long rate = 0;
+		uint32_t rate = 0;
 
 		if (!data || size < 44 || memcmp(data, "RIFF", 4) || memcmp(data + 8, "WAVE", 4))
 		{
@@ -282,7 +282,7 @@ static void test_load(const char *source)
 		}
 		while (offset + 8 <= size)
 		{
-			unsigned long chunk = content_u32le(data + offset + 4);
+			uint32_t chunk = content_u32le(data + offset + 4);
 
 			if (!memcmp(data + offset, "fmt ", 4) && chunk >= 16 && offset + 8 + chunk <= size)
 			{
@@ -292,16 +292,16 @@ static void test_load(const char *source)
 			}
 			else if (!memcmp(data + offset, "data", 4) && channels > 0 && bits == 16 && rate == RATE)
 			{
-				unsigned long frames, index;
+				uint32_t frames, index;
 
 				if (chunk > size - offset - 8)
-					chunk = (unsigned long)(size - offset - 8);
-				frames = chunk / (unsigned long)(2 * channels);
+					chunk = (uint32_t)(size - offset - 8);
+				frames = chunk / (uint32_t)(2 * channels);
 				voice.test_samples = (short *)malloc(frames * sizeof(short) + 1);
 				if (voice.test_samples)
 				{
 					for (index = 0; index < frames; index++)
-						voice.test_samples[index] = (short)content_u16le(data + offset + 8 + index * 2 * (unsigned long)channels);
+						voice.test_samples[index] = (short)content_u16le(data + offset + 8 + index * 2 * (uint32_t)channels);
 					voice.test_count = frames;
 				}
 				break;
@@ -339,10 +339,10 @@ static void test_feed(int frames)
 	}
 }
 
-static void dump_header(unsigned long frames)
+static void dump_header(uint32_t frames)
 {
 	unsigned char header[44];
-	unsigned long bytes = frames * 2;
+	uint32_t bytes = frames * 2;
 
 	memcpy(header, "RIFF", 4);
 	header[4] = (unsigned char)(bytes + 36);
@@ -375,7 +375,7 @@ static void dump_frames(const short *samples, int frames)
 		dump_header(0);
 	}
 	fwrite(samples, sizeof(short), (size_t)frames, voice.dump);
-	voice.dump_frames += (unsigned long)frames;
+	voice.dump_frames += (uint32_t)frames;
 	dump_header(voice.dump_frames);
 	fflush(voice.dump);
 }
@@ -565,7 +565,7 @@ static void encoder_set(int kbps)
 
 /* one frame of the capture buffer encoded and queued (or dropped by the
 gate); the buffer moves on */
-static void say_frame(unsigned long now, int gate_open)
+static void say_frame(uint32_t now, int gate_open)
 {
 	unsigned char packet[VOICE_PACKET_SIZE];
 	float energy = 0.0f;
@@ -578,7 +578,7 @@ static void say_frame(unsigned long now, int gate_open)
 	{
 		if (voice.input_level >= voice.open_mic_level)
 			voice.gate_until = now + OPEN_MIC_HANG;
-		gate_open = gate_open && (long)(voice.gate_until - now) > 0;
+		gate_open = gate_open && (int32_t)(voice.gate_until - now) > 0;
 	}
 	if (gate_open && voice.encoder)
 	{
@@ -621,7 +621,7 @@ int voice_take_frame(struct voice_frame *frame)
 	return 1;
 }
 
-int voice_talking(unsigned long now)
+int voice_talking(uint32_t now)
 {
 	return voice.sent_any && now - voice.sent_time < VOICE_TALKING_TIME;
 }
@@ -641,7 +641,7 @@ static struct speaker *speaker_of(int machine, int make)
 			return speaker;
 		if (!speaker->used && !free_one)
 			free_one = speaker;
-		if (speaker->used && (!oldest || (long)(speaker->heard_time - oldest->heard_time) < 0))
+		if (speaker->used && (!oldest || (int32_t)(speaker->heard_time - oldest->heard_time) < 0))
 			oldest = speaker;
 	}
 	if (!make)
@@ -669,7 +669,7 @@ static void speaker_forget(struct speaker *speaker)
 	memset(speaker, 0, sizeof(*speaker));
 }
 
-void voice_heard(unsigned long now, int speaker_machine, int speaker_player, int route, int channel,
+void voice_heard(uint32_t now, int speaker_machine, int speaker_player, int route, int channel,
 	unsigned short sequence, const unsigned char *packet, int length)
 {
 	struct speaker *speaker;
@@ -696,7 +696,7 @@ void voice_heard(unsigned long now, int speaker_machine, int speaker_player, int
 	speaker->route = route;
 	speaker->channel = channel;
 	speaker->heard_time = now;
-	speaker->bytes += (unsigned long)length;
+	speaker->bytes += (uint32_t)length;
 	voice_jitter_put(&speaker->jitter, now, sequence, packet, length);
 }
 
@@ -712,7 +712,7 @@ void voice_place(int speaker_machine, const float *position, float range)
 	speaker->range = range;
 }
 
-int voice_speaker_talking(unsigned long now, int speaker_machine)
+int voice_speaker_talking(uint32_t now, int speaker_machine)
 {
 	struct speaker *speaker = speaker_of(speaker_machine, 0);
 
@@ -732,9 +732,9 @@ void voice_reset(void)
 }
 
 /* a speaker's voice fed up to PLAY_AHEAD, and placed */
-static void speaker_play(struct speaker *speaker, unsigned long now)
+static void speaker_play(struct speaker *speaker, uint32_t now)
 {
-	unsigned long queued;
+	uint32_t queued;
 	float gain = voice.volume * voice.channel_volume[speaker->channel];
 
 	if (!speaker->voice)
@@ -786,12 +786,12 @@ static void speaker_play(struct speaker *speaker, unsigned long now)
 			dump_frames(pcm, frames);
 		}
 		speaker->frames_decoded++;
-		dsound_voice_submit(speaker->voice, pcm, (unsigned long)frames);
-		queued += (unsigned long)frames;
+		dsound_voice_submit(speaker->voice, pcm, (uint32_t)frames);
+		queued += (uint32_t)frames;
 	}
 }
 
-static void test_log(unsigned long now)
+static void test_log(uint32_t now)
 {
 	int index;
 
@@ -804,14 +804,14 @@ static void test_log(unsigned long now)
 
 		if (!speaker->used || now - speaker->heard_time > TEST_LOG_INTERVAL)
 			continue;
-		platform_log("voice test: speaker %d level %.3f route %d channel %d bytes %lu lost %lu late %lu",
+		platform_log("voice test: speaker %d level %.3f route %d channel %d bytes %u lost %u late %u",
 			speaker->machine, speaker->level, speaker->route, speaker->channel, speaker->bytes,
-			speaker->jitter.lost, speaker->jitter.late);
+			(unsigned)speaker->jitter.lost, (unsigned)speaker->jitter.late);
 		speaker->bytes = 0;
 	}
 	if (voice.encodes || voice.decodes)
 	{
-		platform_log("voice test: encode %.0f us a frame (%lu), decode %.0f us a frame (%lu), %d kbps",
+		platform_log("voice test: encode %.0f us a frame (%u), decode %.0f us a frame (%u), %d kbps",
 			voice.encodes ? voice.encode_microseconds / (double)voice.encodes : 0.0, voice.encodes,
 			voice.decodes ? voice.decode_microseconds / (double)voice.decodes : 0.0, voice.decodes, voice.kbps);
 		voice.encode_microseconds = voice.decode_microseconds = 0.0;
@@ -821,7 +821,7 @@ static void test_log(unsigned long now)
 
 /* ---------- each frame */
 
-void voice_update(unsigned long now, int push_held, int may_talk, int kbps)
+void voice_update(uint32_t now, int push_held, int may_talk, int kbps)
 {
 	int talking, index;
 
@@ -843,8 +843,8 @@ void voice_update(unsigned long now, int push_held, int may_talk, int kbps)
 	if (voice.test)
 	{
 		/* (the test's feed in real time, as the microphone would) */
-		static unsigned long fed_time;
-		unsigned long elapsed = fed_time ? now - fed_time : 0;
+		static uint32_t fed_time;
+		uint32_t elapsed = fed_time ? now - fed_time : 0;
 
 		if (elapsed > 200)
 			elapsed = 200;

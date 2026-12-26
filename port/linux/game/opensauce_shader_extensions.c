@@ -127,7 +127,7 @@ struct shader_extension
 	/* an environment shader's directional lightmaps (draw's normal row) */
 	boolean environment;
 	unsigned char features;
-	long bitmaps[NUMBER_OF_OPENSAUCE_MODEL_TEXTURES];
+	int32_t bitmaps[NUMBER_OF_OPENSAUCE_MODEL_TEXTURES];
 	struct opensauce_model_draw draw;
 };
 
@@ -136,12 +136,12 @@ struct shader_extension
 static struct
 {
 	void *tag_instances;
-	long tag_count;
+	int32_t tag_count;
 	/* the model shaders with an extension, and a table of them by address */
 	struct shader_extension *extensions;
-	long extension_count;
-	long *table;
-	long table_size;
+	int32_t extension_count;
+	int32_t *table;
+	int32_t table_size;
 	boolean drawn;
 	/* the lightmap page the environment's lightmap draws are lit from */
 	short lightmap_page;
@@ -193,15 +193,15 @@ static void extension_tints(
 
 /* a tag handle's root, if it is a tag of group in the map */
 static void *shader_extensions_tag_get(
-	unsigned long tag_index,
-	unsigned long group_tag,
-	unsigned long size)
+	uint32_t tag_index,
+	uint32_t group_tag,
+	uint32_t size)
 {
 	byte const *instance;
-	unsigned long instance_group, instance_index, address;
+	uint32_t instance_group, instance_index, address;
 
 	if (tag_index == 0xFFFFFFFFUL || !shader_extensions.tag_instances ||
-		(long)(tag_index & 0xFFFF) >= shader_extensions.tag_count)
+		(int32_t)(tag_index & 0xFFFF) >= shader_extensions.tag_count)
 	{
 		return NULL;
 	}
@@ -216,23 +216,23 @@ static void *shader_extensions_tag_get(
 
 /* a map's bitmap, by the reference at 'at' (NONE for none, or not a bitmap
 of the map's) */
-static long extension_bitmap(
+static int32_t extension_bitmap(
 	byte const *at)
 {
-	unsigned long tag_index = content_u32(at + 0x0C);
+	uint32_t tag_index = content_u32(at + 0x0C);
 	struct bitmap_group const *group = shader_extensions_tag_get(tag_index, 'bitm', sizeof(struct bitmap_group));
 
-	return group && group->bitmaps.count > 0 ? (long)tag_index : NONE;
+	return group && group->bitmaps.count > 0 ? (int32_t)tag_index : NONE;
 }
 
-static unsigned long table_hash(
+static uint32_t table_hash(
 	void const *shader)
 {
 	unsigned long long value = (unsigned long long)(uintptr_t)shader;
 
 	value ^= value >> 17;
 	value *= 0x9E3779B97F4A7C15ULL;
-	return (unsigned long)(value >> 32);
+	return (uint32_t)(value >> 32);
 }
 
 /* a model shader's extension read into extension; FALSE if it draws none */
@@ -241,7 +241,7 @@ static boolean shader_extension_read(
 	struct shader_extension *extension)
 {
 	unsigned short usage;
-	long count;
+	int32_t count;
 	byte const *block;
 	struct opensauce_model_draw *draw = &extension->draw;
 	int detail;
@@ -249,7 +249,7 @@ static boolean shader_extension_read(
 
 	usage = content_u16(root + SHADER_EXTENSION_USAGE_OFFSET);
 	usage &= MODEL_FEATURES;
-	count = (long)content_u32(root + SHADER_MODEL_EXTENSION_OFFSET);
+	count = (int32_t)content_u32(root + SHADER_MODEL_EXTENSION_OFFSET);
 	/* (OpenSauce reads the block only when it has exactly one) */
 	if (!usage || count != 1)
 		return FALSE;
@@ -351,7 +351,7 @@ static boolean environment_extension_read(
 	struct shader_extension *extension)
 {
 	unsigned short usage;
-	long count;
+	int32_t count;
 	float coefficient = 1.0f;
 
 	usage = content_u16(root + SHADER_EXTENSION_USAGE_OFFSET);
@@ -365,7 +365,7 @@ static boolean environment_extension_read(
 	{
 		/* (the bump amount from the block, as OpenSauce reads it when there
 		is exactly one; else 1) */
-		count = (long)content_u32(root + SHADER_ENVIRONMENT_EXTENSION_OFFSET);
+		count = (int32_t)content_u32(root + SHADER_ENVIRONMENT_EXTENSION_OFFSET);
 		if (count == 1)
 		{
 			byte const *block = ce_loaded_pointer(content_u32(root + SHADER_ENVIRONMENT_EXTENSION_OFFSET + 4),
@@ -384,14 +384,14 @@ static boolean environment_extension_read(
 static struct shader_extension const *shader_extension_find(
 	void const *shader)
 {
-	unsigned long slot;
+	uint32_t slot;
 
 	if (!shader_extensions.table_size)
 		return NULL;
-	for (slot = table_hash(shader) % (unsigned long)shader_extensions.table_size;;
-		slot = (slot + 1) % (unsigned long)shader_extensions.table_size)
+	for (slot = table_hash(shader) % (uint32_t)shader_extensions.table_size;;
+		slot = (slot + 1) % (uint32_t)shader_extensions.table_size)
 	{
-		long index = shader_extensions.table[slot];
+		int32_t index = shader_extensions.table[slot];
 
 		if (index == NONE)
 			return NULL;
@@ -404,9 +404,9 @@ static struct shader_extension const *shader_extension_find(
 
 void opensauce_shader_extensions_tags_loaded(
 	void *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long index, count = 0, environments = 0, features[NUMBER_OF_OPENSAUCE_MODEL_BITS] = { 0 };
+	int32_t index, count = 0, environments = 0, features[NUMBER_OF_OPENSAUCE_MODEL_BITS] = { 0 };
 	int bit;
 
 	opensauce_shader_extensions_map_unloaded();
@@ -427,7 +427,7 @@ void opensauce_shader_extensions_tags_loaded(
 	shader_extensions.tag_count = tag_count;
 	for (index = 0; index < tag_count; index++)
 	{
-		unsigned long group;
+		uint32_t group;
 
 		memcpy(&group, (byte const *)tag_instances + index * TAG_INSTANCE_SIZE, sizeof(group));
 		if (group == 'soso' || group == 'senv')
@@ -451,10 +451,10 @@ void opensauce_shader_extensions_tags_loaded(
 	for (index = 0; index < tag_count; index++)
 	{
 		byte const *instance = (byte const *)tag_instances + index * TAG_INSTANCE_SIZE;
-		unsigned long group, tag_index;
+		uint32_t group, tag_index;
 		byte *root;
 		struct shader_extension *extension = &shader_extensions.extensions[shader_extensions.extension_count];
-		unsigned long slot;
+		uint32_t slot;
 
 		memcpy(&group, instance, sizeof(group));
 		memcpy(&tag_index, instance + 0x0C, sizeof(tag_index));
@@ -467,8 +467,8 @@ void opensauce_shader_extensions_tags_loaded(
 		{
 			continue;
 		}
-		for (slot = table_hash(root) % (unsigned long)shader_extensions.table_size; shader_extensions.table[slot] != NONE;
-			slot = (slot + 1) % (unsigned long)shader_extensions.table_size)
+		for (slot = table_hash(root) % (uint32_t)shader_extensions.table_size; shader_extensions.table[slot] != NONE;
+			slot = (slot + 1) % (uint32_t)shader_extensions.table_size)
 		{
 		}
 		shader_extensions.table[slot] = shader_extensions.extension_count++;
@@ -481,8 +481,8 @@ void opensauce_shader_extensions_tags_loaded(
 			features[bit] += TEST_FLAG(extension->features, bit) ? 1 : 0;
 	}
 	shader_extensions.drawn = shader_extensions.extension_count > 0;
-	shader_extensions_log("%ld model shaders drawn with their extensions: %ld normal maps, %ld detail normal "
-		"maps, %ld specular maps, %ld specular lighting; %ld environment shaders with directional lightmaps",
+	shader_extensions_log("%d model shaders drawn with their extensions: %d normal maps, %d detail normal "
+		"maps, %d specular maps, %d specular lighting; %d environment shaders with directional lightmaps",
 		shader_extensions.extension_count - environments, features[_opensauce_model_normal_map_bit],
 		features[_opensauce_model_detail_normal_bit], features[_opensauce_model_specular_map_bit],
 		features[_opensauce_model_specular_lighting_bit], environments);
@@ -577,7 +577,7 @@ void opensauce_shader_extensions_lightmap_begin(
 {
 	struct shader_extension const *extension;
 	struct opensauce_model_draw draw;
-	long bitmaps[3];
+	int32_t bitmaps[3];
 	int texture;
 
 	if (!shader_extensions.drawn || shader_extensions.lightmap_page == NONE ||

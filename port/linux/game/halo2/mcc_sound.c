@@ -284,7 +284,7 @@ void mcc_sound_close(void)
 	memset(&mcc_sound_globals, 0, sizeof(mcc_sound_globals));
 }
 
-static void reason_set(char *reason, long reason_size, char const *format, char const *detail)
+static void reason_set(char *reason, int32_t reason_size, char const *format, char const *detail)
 {
 	if (reason && reason_size > 0)
 		snprintf(reason, (size_t)reason_size, format, detail);
@@ -295,7 +295,7 @@ boolean mcc_sound_open(
 	uint32_t combined_offset,
 	uint32_t bank_bytes,
 	char *reason,
-	long reason_size)
+	int32_t reason_size)
 {
 	struct mcc_sound_bank *adpcm = &mcc_sound_globals.banks[MCC_SOUND_BANK_ADPCM];
 	char path[256];
@@ -373,8 +373,8 @@ boolean mcc_sound_open(
 
 void mcc_sound_log(struct custom_edition_conversion_report const *report)
 {
-	long total = report->mcc_sounds_mapped + report->mcc_sounds_mismatched + report->mcc_sounds_in_celt_banks + report->mcc_sounds_unlisted;
-	unsigned long memory_bytes = 0;
+	int32_t total = report->mcc_sounds_mapped + report->mcc_sounds_mismatched + report->mcc_sounds_in_celt_banks + report->mcc_sounds_unlisted;
+	uint32_t memory_bytes = 0;
 	char banks[160];
 	int length = 0;
 	int bank;
@@ -384,21 +384,21 @@ void mcc_sound_log(struct custom_edition_conversion_report const *report)
 	{
 		struct mcc_sound_bank const *entry = &mcc_sound_globals.banks[bank];
 
-		memory_bytes += entry->fsb.stream_count * (unsigned long)sizeof(struct fsb5_stream) + entry->fsb.names_bytes +
+		memory_bytes += entry->fsb.stream_count * (uint32_t)sizeof(struct fsb5_stream) + entry->fsb.names_bytes +
 			entry->list.count * 16ul + entry->list.path_bytes;
 		if (bank != MCC_SOUND_BANK_ADPCM && entry->opened && length < (int)sizeof(banks))
 			length += snprintf(banks + length, sizeof(banks) - (size_t)length, "%s%s", length ? ", " : "", bank_files[bank]);
 	}
 	error(_error_silent,
-		"mcc sound: %ld of the map's %ld sounds play: %ld from sounds_adpcm.fsb (%ld permutations, %lu KB of Xbox ADPCM read from the bank as it lies), %ld from the CELT banks (%ld permutations, %lu KB of Xbox ADPCM made as they load; %s); still silent: %ld in CELT banks that are not there, %ld that no list names, %ld that do not match their streams; the banks' and lists' tables took %lu KB for %lu ms (freed now)",
-		(long)report->mcc_sounds_mapped, total, (long)(report->mcc_sounds_mapped - report->mcc_sounds_celt_mapped),
-		(long)(report->mcc_sound_permutations_mapped - report->mcc_sound_celt_permutations_mapped),
-		(unsigned long)(report->mcc_sound_adpcm_bytes / 1024), (long)report->mcc_sounds_celt_mapped,
-		(long)report->mcc_sound_celt_permutations_mapped, (unsigned long)(report->mcc_sound_celt_adpcm_bytes / 1024),
-		banks[0] ? banks : "none opened", (long)report->mcc_sounds_in_celt_banks,
-		(long)report->mcc_sounds_unlisted, (long)report->mcc_sounds_mismatched,
+		"mcc sound: %d of the map's %d sounds play: %d from sounds_adpcm.fsb (%d permutations, %u KB of Xbox ADPCM read from the bank as it lies), %d from the CELT banks (%d permutations, %u KB of Xbox ADPCM made as they load; %s); still silent: %d in CELT banks that are not there, %d that no list names, %d that do not match their streams; the banks' and lists' tables took %u KB for %u ms (freed now)",
+		(int32_t)report->mcc_sounds_mapped, total, (int32_t)(report->mcc_sounds_mapped - report->mcc_sounds_celt_mapped),
+		(int32_t)(report->mcc_sound_permutations_mapped - report->mcc_sound_celt_permutations_mapped),
+		(uint32_t)(report->mcc_sound_adpcm_bytes / 1024), (int32_t)report->mcc_sounds_celt_mapped,
+		(int32_t)report->mcc_sound_celt_permutations_mapped, (uint32_t)(report->mcc_sound_celt_adpcm_bytes / 1024),
+		banks[0] ? banks : "none opened", (int32_t)report->mcc_sounds_in_celt_banks,
+		(int32_t)report->mcc_sounds_unlisted, (int32_t)report->mcc_sounds_mismatched,
 		(memory_bytes + 1023) / 1024,
-		(unsigned long)((vita_host_time_us() - mcc_sound_globals.opened_at) / 1000));
+		(uint32_t)((vita_host_time_us() - mcc_sound_globals.opened_at) / 1000));
 }
 
 int mcc_sound_celt_read(int bank, uint32_t offset, uint32_t size, void *buffer)

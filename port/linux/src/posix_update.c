@@ -963,7 +963,7 @@ static int start_in_place_watch(char **variables)
 	compared below: an unchanged path is never taken for the new version) */
 	if (stat("/proc/self/exe", &old_program) != 0 || pipe2(ends, O_CLOEXEC) != 0)
 		return 0;
-	snprintf(exe, sizeof(exe), "/proc/%ld/exe", (long)game);
+	snprintf(exe, sizeof(exe), "/proc/%d/exe", (int32_t)game);
 	child = fork();
 	if (child == 0)
 	{

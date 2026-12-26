@@ -18,7 +18,7 @@ struct console_https_root
 {
 	const char *name;
 	const unsigned char *der;
-	unsigned long size;
+	uint32_t size;
 };
 
 struct console_https_trust

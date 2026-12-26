@@ -69,9 +69,9 @@ enum
 struct lrar_cache_block
 {
 	void *user_data;
-	unsigned long signature;
-	unsigned long address;
-	long size;
+	uint32_t signature;
+	uint32_t address;
+	int32_t size;
 };
 
 struct lrar_cache
@@ -79,9 +79,9 @@ struct lrar_cache
 	char name[32];
 	short alignment_bit;
 	short boundary_bit;
-	unsigned long minimum_address;
-	unsigned long maximum_address;
-	long total_size;
+	uint32_t minimum_address;
+	uint32_t maximum_address;
+	int32_t total_size;
 	struct lrar_cache_block *blocks;
 	short first_block_index;
 	short last_block_index;
@@ -89,7 +89,7 @@ struct lrar_cache
 	short __pad3A;
 	lrar_lock_proc lock_proc;
 	lrar_unlock_proc unlock_proc;
-	unsigned long signature;
+	uint32_t signature;
 };
 #ifndef HALO_64BIT
 
@@ -152,8 +152,8 @@ static void lrar_unlock_block(
 
 struct lrar_cache *lrar_new(
 	char const *name,
-	unsigned long minimum_address,
-	unsigned long maximum_address,
+	uint32_t minimum_address,
+	uint32_t maximum_address,
 	short block_count,
 	short alignment_bit,
 	short boundary_bit,
@@ -162,8 +162,8 @@ struct lrar_cache *lrar_new(
 {
 	struct lrar_cache *cache;
 	struct lrar_cache_block *blocks;
-	long blocks_size;
-	unsigned long alignment_mask;
+	int32_t blocks_size;
+	uint32_t alignment_mask;
 
 	cache = debug_malloc(
 		sizeof(*cache),
@@ -291,15 +291,15 @@ void lrar_flush(
 
 short lrar_allocate(
 	struct lrar_cache *cache,
-	long size,
+	int32_t size,
 	void *user_data)
 {
-	unsigned long adjusted_new_block_address;
+	uint32_t adjusted_new_block_address;
 	short new_block_index = NONE;
 	short block_index;
 	short test_block_index;
-	unsigned long search_address;
-	unsigned long alignment_mask;
+	uint32_t search_address;
+	uint32_t alignment_mask;
 	boolean found = FALSE;
 	struct lrar_cache_block *block;
 	struct lrar_cache_block *new_block;
@@ -336,9 +336,9 @@ short lrar_allocate(
 			adjusted_new_block_address = search_address;
 			if (cache->boundary_bit != NONE)
 			{
-				unsigned long boundary = FLAG(cache->boundary_bit);
-				unsigned long boundary_mask = ~(boundary-1);
-				unsigned long aligned_base = search_address&boundary_mask;
+				uint32_t boundary = FLAG(cache->boundary_bit);
+				uint32_t boundary_mask = ~(boundary-1);
+				uint32_t aligned_base = search_address&boundary_mask;
 
 				if (aligned_base != ((search_address+size)&boundary_mask))
 				{
@@ -413,7 +413,7 @@ short lrar_allocate(
 	return new_block_index;
 }
 
-unsigned long lrar_block_address(
+uint32_t lrar_block_address(
 	struct lrar_cache *cache,
 	short block_index)
 {

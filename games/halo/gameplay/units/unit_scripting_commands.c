@@ -1,0 +1,299 @@
+/*
+UNIT_SCRIPTING_COMMANDS.C
+
+symbols in this file:
+00197370 0040:
+	_unit_scripting_set_maximum_vitality (0000)
+001973B0 0080:
+	_units_scripting_set_maximum_vitality (0000)
+00197430 0120:
+	_unit_scripting_set_current_vitality (0000)
+00197550 0050:
+	_units_scripting_set_current_vitality (0000)
+001975A0 0040:
+	_unit_scripting_get_health (0000)
+001975E0 0040:
+	_unit_scripting_get_shield (0000)
+00197620 0040:
+	_unit_scripting_get_grenade_count (0000)
+00197660 0070:
+	_unit_scripting_impervious (0000)
+001976D0 0080:
+	_unit_scripting_start_user_animation_list (0000)
+00197750 0030:
+	_unit_scripting_has_weapon (0000)
+00197780 0060:
+	_unit_scripting_has_weapon_readied (0000)
+*/
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "mcc_grenades.h"
+#include "hs/object_lists.h"
+#include "items/weapons.h"
+#include "objects/damage.h"
+#include "units.h"
+#include "network_coop.h" /* port: port/linux/game/network_coop.c */
+
+/* ---------- constants */
+
+/* ---------- macros */
+
+/* ---------- structures */
+
+/* ---------- prototypes */
+
+void unit_scripting_set_current_vitality(
+	int32_t unit_index,
+	real body_vitality,
+	real shield_vitality);
+void unit_scripting_set_current_vitality_of(
+	int32_t unit_index,
+	real body_vitality,
+	real shield_vitality);
+
+/* ---------- globals */
+
+/* ---------- public code */
+
+void unit_scripting_set_maximum_vitality(
+	int32_t unit_index,
+	real body_vitality,
+	real shield_vitality)
+{
+	/* port: in network co-op, a player's is every player's */
+	if (unit_index != NONE && network_coop_set_players_vitality(unit_index, TRUE, body_vitality, shield_vitality))
+		return;
+	/* port: a unit deleted since the script had it is none (#1861) */
+	if (object_try_and_get(unit_index))
+	{
+		struct object_datum const *object;
+		object = object_get(unit_index);
+		if (!TEST_FLAG(object->object.damage_flags, _object_dead_bit))
+			object_initialize_vitality(unit_index, &body_vitality, &shield_vitality);
+	}
+	return;
+}
+
+void units_scripting_set_maximum_vitality(
+	int32_t object_list_index,
+	real body_vitality,
+	real shield_vitality)
+{
+	int32_t reference_index;
+	int32_t unit_index;
+	unit_index = object_list_get_first(object_list_index, &reference_index);
+	while (unit_index != NONE)
+	{
+		unit_scripting_set_maximum_vitality(unit_index, body_vitality, shield_vitality);
+		unit_index = object_list_get_next(object_list_index, &reference_index);
+	}
+	return;
+}
+
+void unit_scripting_set_current_vitality(
+	int32_t unit_index,
+	real body_vitality,
+	real shield_vitality)
+{
+	/* port: in network co-op, a player's is every player's */
+	if (unit_index != NONE && !network_coop_set_players_vitality(unit_index, FALSE, body_vitality, shield_vitality))
+		unit_scripting_set_current_vitality_of(unit_index, body_vitality, shield_vitality);
+}
+
+/* port: the set itself, for one unit (network_coop.c sets every player's) */
+void unit_scripting_set_current_vitality_of(
+	int32_t unit_index,
+	real body_vitality,
+	real shield_vitality)
+{
+	/* port: a unit deleted since the script had it is none (#1861) */
+	if (object_try_and_get(unit_index))
+	{
+		struct object_datum *object = object_get(unit_index);
+
+		if (!TEST_FLAG(object->object.damage_flags, _object_dead_bit))
+		{
+			real new_shield_vitality;
+			real new_body_vitality;
+
+			if (object->object.maximum_shield_vitality <= 0.f)
+			{
+				new_shield_vitality = 0.f;
+			}
+			else
+			{
+				if (shield_vitality >= object->object.maximum_shield_vitality)
+					new_shield_vitality = 1.f;
+				else
+					new_shield_vitality = shield_vitality / object->object.maximum_shield_vitality;
+			}
+
+			if (object->object.maximum_body_vitality <= 0.f)
+			{
+				new_body_vitality = 0.f;
+			}
+			else
+			{
+				if (body_vitality >= object->object.maximum_body_vitality)
+					new_body_vitality = 1.f;
+				else
+					new_body_vitality = body_vitality / object->object.maximum_body_vitality;
+			}
+
+			if (object->object.shield_vitality > 0.f && new_shield_vitality <= 0.f)
+				object_deplete_shield(unit_index);
+			object->object.shield_vitality = new_shield_vitality;
+
+			if (object->object.body_vitality > 0.f && new_body_vitality <= 0.f)
+				object_deplete_body(unit_index);
+			object->object.body_vitality = new_body_vitality;
+		}
+	}
+
+	return;
+}
+
+void units_scripting_set_current_vitality(
+	int32_t object_list_index,
+	real body_vitality,
+	real shield_vitality)
+{
+	int32_t reference_index;
+	int32_t unit_index;
+	unit_index = object_list_get_first(object_list_index, &reference_index);
+	while (unit_index != NONE)
+	{
+		unit_scripting_set_current_vitality(unit_index, body_vitality, shield_vitality);
+		unit_index = object_list_get_next(object_list_index, &reference_index);
+	}
+	return;
+}
+
+real unit_scripting_get_health(
+	int32_t unit_index)
+{
+	struct object_datum const *object;
+	real result;
+
+	object = object_try_and_get(unit_index);
+	result = -1.f;
+	if (object)
+	{
+		if (TEST_FLAG(object->object.damage_flags, _object_dead_bit))
+			result = 0.f;
+		else
+			result = object->object.body_vitality;
+	}
+
+	return result;
+}
+
+real unit_scripting_get_shield(
+	int32_t unit_index)
+{
+	struct object_datum const *object;
+	real result;
+
+	object = object_try_and_get(unit_index);
+	result = -1.f;
+	if (object)
+	{
+		if (TEST_FLAG(object->object.damage_flags, _object_dead_bit))
+			result = 0.f;
+		else
+			result = object->object.shield_vitality;
+	}
+
+	return result;
+}
+
+short unit_scripting_get_grenade_count(
+	int32_t unit_index)
+{
+	struct unit_datum const *unit;
+	short grenade_count;
+	short grenade_index;
+	if (mcc_grenades_active())
+		return mcc_grenades_total(unit_index);
+	unit = unit_try_and_get(unit_index);
+	grenade_count = 0;
+	if (unit)
+	{
+		for (grenade_index = 0; grenade_index < NUMBEROF(unit->unit.grenade_counts); grenade_index++)
+			grenade_count += unit->unit.grenade_counts[grenade_index];
+	}
+	return grenade_count;
+}
+
+void unit_scripting_impervious(
+	int32_t object_list_index,
+	boolean impervious)
+{
+	int32_t reference_index;
+	int32_t unit_index;
+	unit_index = object_list_get_first(object_list_index, &reference_index);
+	while (unit_index != NONE)
+	{
+		struct unit_datum *unit;
+		unit = unit_try_and_get(unit_index);
+		if (unit)
+			SET_FLAG(unit->unit.flags, _unit_impervious_bit, impervious);
+		unit_index = object_list_get_next(object_list_index, &reference_index);
+	}
+	return;
+}
+
+boolean unit_scripting_start_user_animation_list(
+	int32_t object_list_index,
+	int32_t animation_graph_index,
+	char const *animation_name,
+	boolean interpolate)
+{
+	boolean result;
+	int32_t reference_index;
+	int32_t unit_index;
+	result = TRUE;
+	unit_index = object_list_get_first(object_list_index, &reference_index);
+	while (unit_index != NONE)
+	{
+		if (unit_try_and_get(unit_index))
+			result = result && unit_start_user_animation(unit_index, animation_graph_index, animation_name, interpolate);
+		unit_index = object_list_get_next(object_list_index, &reference_index);
+	}
+	return result;
+}
+
+boolean unit_scripting_has_weapon(
+	int32_t unit_index,
+	int32_t weapon_definition_index)
+{
+	boolean result;
+	result = FALSE;
+	/* port: a unit deleted since the script had it is none (#1861) */
+	if (object_try_and_get(unit_index) && weapon_definition_index != NONE)
+		result = unit_has_weapon_definition_index(unit_index, weapon_definition_index);
+	return result;
+}
+
+boolean unit_scripting_has_weapon_readied(
+	int32_t unit_index,
+	int32_t weapon_definition_index)
+{
+	boolean result;
+	result = FALSE;
+	/* port: a unit deleted since the script had it is none (#1861) */
+	if (object_try_and_get(unit_index) && weapon_definition_index != NONE)
+	{
+		struct unit_datum const *unit;
+		int32_t weapon_index;
+		unit = unit_get(unit_index);
+		weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
+		if (weapon_index != NONE)
+			result = weapon_get(weapon_index)->definition_index == weapon_definition_index;
+	}
+	return result;
+}
+
+/* ---------- private code */

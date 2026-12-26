@@ -101,7 +101,7 @@ static int SDLCALL virtual_pad_thread(void *data)
 	{
 		char verb[32] = "", what[160] = "";
 		double x = 0, y = 0;
-		long ms = 0;
+		int32_t ms = 0;
 
 		line[strcspn(line, "\r\n")] = '\0';
 		if (!line[0] || line[0] == '#')
@@ -124,25 +124,25 @@ static int SDLCALL virtual_pad_thread(void *data)
 		}
 		if (at != part)
 			continue;
-		if (!strcmp(verb, "wait") && sscanf(line, "%*s %ld", &ms) == 1)
+		if (!strcmp(verb, "wait") && sscanf(line, "%*s %d", &ms) == 1)
 			SDL_Delay((Uint32)ms);
-		else if (!strcmp(verb, "waittick") && sscanf(line, "%*s %ld", &ms) == 1)
+		else if (!strcmp(verb, "waittick") && sscanf(line, "%*s %d", &ms) == 1)
 		{
 			/* (until the game's tick reaches N - a level's load time varies with the machine's load) */
-			long test_virtual_pad_game_tick(void);
+			int32_t test_virtual_pad_game_tick(void);
 
 			while (test_virtual_pad_game_tick() < ms)
 				SDL_Delay(20);
-			platform_log("virtual pad: tick %ld reached", test_virtual_pad_game_tick());
+			platform_log("virtual pad: tick %d reached", test_virtual_pad_game_tick());
 		}
 		else if (!strcmp(verb, "press") || !strcmp(verb, "hold"))
 		{
 			char copy[160];
 
 			ms = 120;
-			if (sscanf(line, "%*s %159s %ld", what, &ms) < 1)
+			if (sscanf(line, "%*s %159s %d", what, &ms) < 1)
 				continue;
-			platform_log("virtual pad: %s %s %ld ms", verb, what, ms);
+			platform_log("virtual pad: %s %s %d ms", verb, what, ms);
 			snprintf(copy, sizeof(copy), "%s", what);
 			buttons_set(copy, 1);
 			SDL_Delay((Uint32)ms);
@@ -151,12 +151,12 @@ static int SDLCALL virtual_pad_thread(void *data)
 			/* (a gap after it, so that two presses are two) */
 			SDL_Delay(80);
 		}
-		else if (!strcmp(verb, "stick") && sscanf(line, "%*s %159s %lf %lf %ld", what, &x, &y, &ms) == 4)
+		else if (!strcmp(verb, "stick") && sscanf(line, "%*s %159s %lf %lf %d", what, &x, &y, &ms) == 4)
 		{
 			int right = !strcmp(what, "right");
 			Sint16 ax = (Sint16)(x * 32767.0), ay = (Sint16)(-y * 32767.0);
 
-			platform_log("virtual pad: stick %s %.2f %.2f %ld ms", what, x, y, ms);
+			platform_log("virtual pad: stick %s %.2f %.2f %d ms", what, x, y, ms);
 			SDL_SetJoystickVirtualAxis(line_pad, right ? SDL_GAMEPAD_AXIS_RIGHTX : SDL_GAMEPAD_AXIS_LEFTX, ax);
 			SDL_SetJoystickVirtualAxis(line_pad, right ? SDL_GAMEPAD_AXIS_RIGHTY : SDL_GAMEPAD_AXIS_LEFTY, ay);
 			SDL_Delay((Uint32)ms);

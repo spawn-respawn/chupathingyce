@@ -1,0 +1,12 @@
+Package {
+    name: "chupa_audio_blood"
+    version: "0.1.0"
+    entry: "chupa.audio"
+    ffi: Ffi { symbols: [
+        "chupa_blood_audio_ima_expand",
+        "chupa_blood_audio_ima_quantize",
+        "chupa_blood_audio_xbox_adpcm_decode_block",
+        "chupa_blood_audio_lerp",
+        "chupa_blood_audio_sinc_weight",
+    ] }
+}

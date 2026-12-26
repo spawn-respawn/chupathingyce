@@ -1,0 +1,65 @@
+namespace chupa.serialization
+
+// In-place relocation: a failed write leaves the entire record untouched.
+pub fn write_u32_at(mut bytes: [u8], offset: u64, value: u32, order: ByteOrder) -> bool {
+    if !fits(bytes.len(), offset, 1, 4) { return false }
+    let i: u64 = 0
+    while i < 4 {
+        let target = match order {
+            ByteOrder.Little => i,
+            ByteOrder.Big => 3 - i,
+        }
+        bytes[offset + target] = ((value >> (8 * i).to_u32()) & 255).to_u8()
+        i += 1
+    }
+    true
+}
+
+pub fn write_u64_at(mut bytes: [u8], offset: u64, value: u64, order: ByteOrder) -> bool {
+    if !fits(bytes.len(), offset, 1, 8) { return false }
+    let low = (value & 0xffffffff).to_u32()
+    let high = (value >> 32).to_u32()
+    if order == ByteOrder.Little {
+        write_u32_at(mut bytes, offset, low, order) &&
+            write_u32_at(mut bytes, offset + 4, high, order)
+    } else {
+        write_u32_at(mut bytes, offset, high, order) &&
+            write_u32_at(mut bytes, offset + 4, low, order)
+    }
+}
+
+pub fn write_u16_at(mut bytes: [u8], offset: u64, value: u16, order: ByteOrder) -> bool {
+    if !fits(bytes.len(), offset, 1, 2) { return false }
+    let low = (value & 255).to_u8()
+    let high = (value >> 8).to_u8()
+    match order {
+        ByteOrder.Little => {
+            bytes[offset] = low
+            bytes[offset + 1] = high
+        },
+        ByteOrder.Big => {
+            bytes[offset] = high
+            bytes[offset + 1] = low
+        },
+    }
+    true
+}
+
+test "unaligned patches preserve neighbors and reject short destinations" {
+    let bytes = [7u8, 0, 0, 0, 0, 9]
+    assert write_u32_at(mut bytes, 1, 0x89abcdef, ByteOrder.Big)
+    assert read_u32_at(bytes, 1, ByteOrder.Little)? == 0xefcdab89
+    assert write_u32_at(mut bytes, 1, 0x89abcdef, ByteOrder.Little)
+    assert !write_u32_at(mut bytes, 3, 0, ByteOrder.Big)
+    assert read_u32_at(bytes, 1, ByteOrder.Big)? == 0xefcdab89
+    assert bytes[0] == 7 && bytes[5] == 9
+    let half = [0u8, 0, 0]
+    assert write_u16_at(mut half, 1, 0xabcd, ByteOrder.Little)
+    assert half[1] == 0xcd && half[2] == 0xab
+    assert !write_u16_at(mut half, 2, 0, ByteOrder.Big)
+    let wide = [0u8; 8]
+    assert write_u64_at(mut wide, 0, 0x0123456789abcdef, ByteOrder.Little)
+    assert wide[0] == 0xef && wide[7] == 0x01
+    assert write_u64_at(mut wide, 0, 0x0123456789abcdef, ByteOrder.Big)
+    assert wide[0] == 0x01 && wide[7] == 0xef
+}

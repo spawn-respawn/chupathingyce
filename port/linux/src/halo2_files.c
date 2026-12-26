@@ -606,7 +606,7 @@ static struct game_files *run_files(int game)
 	return files_of(game, run_set(game));
 }
 
-static int folder_of(int game, char *path, unsigned long size)
+static int folder_of(int game, char *path, uint32_t size)
 {
 	if (!run_files(game)->found[0] || strlen(run_files(game)->found) >= size)
 		return 0;
@@ -635,7 +635,7 @@ const char *halo3_files_missing(void)
 	return missing_from(halo3odst_files_picked() ? 2 : 1);
 }
 
-int halo2_files_folder(char *path, unsigned long size)
+int halo2_files_folder(char *path, uint32_t size)
 {
 	return folder_of(0, path, size);
 }
@@ -699,7 +699,7 @@ const char *halo2_files_set_missing(int game, const char *set)
 	return files_of(index, which)->found[0] ? files_of(index, which)->missing : "";
 }
 
-int halo2_files_set_folder(int game, const char *set, char *path, unsigned long size)
+int halo2_files_set_folder(int game, const char *set, char *path, uint32_t size)
 {
 	int index = game == 2 ? 0 : game == 3 ? 1 : -1, which;
 	struct game_files *files;
@@ -739,12 +739,12 @@ int halo3odst_files_picked(void)
 }
 
 /* (with ODST's id picked, Halo 3 mode's folder is ODST's) */
-int halo3_files_folder(char *path, unsigned long size)
+int halo3_files_folder(char *path, uint32_t size)
 {
 	return folder_of(halo3odst_files_picked() ? 2 : 1, path, size);
 }
 
-int halo3odst_files_folder(char *path, unsigned long size)
+int halo3odst_files_folder(char *path, uint32_t size)
 {
 	return folder_of(2, path, size);
 }
@@ -754,7 +754,7 @@ const char *halo3odst_files_missing(void)
 	return missing_from(2);
 }
 
-int halo2_files_mcc_install(char *path, unsigned long size)
+int halo2_files_mcc_install(char *path, uint32_t size)
 {
 	static int searched, found;
 	static char install[STEAM_WORKSHOP_PATH_SIZE];
@@ -1022,7 +1022,7 @@ void halo2_files_forget(void)
 {
 }
 
-int halo2_files_set_folder(int game, const char *set, char *path, unsigned long size)
+int halo2_files_set_folder(int game, const char *set, char *path, uint32_t size)
 {
 	(void)game;
 	(void)set;
@@ -1051,7 +1051,7 @@ const char *halo3_files_set(void)
 	return NULL;
 }
 
-int halo2_files_folder(char *path, unsigned long size)
+int halo2_files_folder(char *path, uint32_t size)
 {
 	(void)path;
 	(void)size;
@@ -1063,7 +1063,7 @@ int halo2_files_local(void)
 	return 0;
 }
 
-int halo2_files_mcc_install(char *path, unsigned long size)
+int halo2_files_mcc_install(char *path, uint32_t size)
 {
 	(void)path;
 	(void)size;
@@ -1075,7 +1075,7 @@ int halo2_files_kit_source(void)
 	return 0;
 }
 
-int halo3_files_folder(char *path, unsigned long size)
+int halo3_files_folder(char *path, uint32_t size)
 {
 	(void)path;
 	(void)size;
@@ -1102,7 +1102,7 @@ int halo3odst_files_picked(void)
 	return 0;
 }
 
-int halo3odst_files_folder(char *path, unsigned long size)
+int halo3odst_files_folder(char *path, uint32_t size)
 {
 	(void)path;
 	(void)size;

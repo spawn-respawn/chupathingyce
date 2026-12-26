@@ -1,0 +1,241 @@
+namespace chupa.ai
+
+@repr(C) @derive(Copy)
+pub struct BIState { checkpoint_count: u32, initialized: u32, branch_active: u32 }
+
+@repr(C) @derive(Copy)
+pub struct BIEmitter { batch: u64, status: u32, active: u32 }
+
+@repr(C) @derive(Copy)
+pub struct Rng32State { state: u64, increment: u64 }
+
+fn bi_read_u32(addr: u64, at: u64) -> u32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u32>(addr + at).read_at(0)
+}
+fn bi_write_u32(addr: u64, at: u64, value: u32) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u32>(addr + at).write_at(0, value)
+}
+fn bi_read_u64(addr: u64, at: u64) -> u64 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u64>(addr + at).read_at(0)
+}
+fn bi_write_u64(addr: u64, at: u64, value: u64) needs { std.Unsafe } {
+    std.ffi.MutPtr.from_raw<u64>(addr + at).write_at(0, value)
+}
+
+fn bi_zero(addr: u64, count: u64) needs { std.Unsafe } {
+    let i: u64 = 0
+    while i < count {
+        std.ffi.MutPtr.from_raw<u8>(addr + i).write_at(0, 0)
+        i += 1
+    }
+}
+
+@export("chupa_blood_ai_behavior_intent_state_init")
+pub fn ffi_behavior_intent_state_init(state_addr: u64) {
+    provide { std.Unsafe } { behavior_intent_state_init(state_addr) }
+}
+
+pub fn behavior_intent_state_init(state_addr: u64) needs { std.Unsafe } {
+    if state_addr == 0 { return }
+            bi_zero(state_addr, 12)
+            bi_write_u32(state_addr, 4, 1)
+}
+
+@export("chupa_blood_ai_behavior_intent_emit")
+pub fn ffi_behavior_intent_emit(emitter_addr: u64, action_kind: u32,
+                                schema_version: u32, payload_addr: u64,
+                                payload_size: u32) -> u32 {
+    provide { std.Unsafe } { behavior_intent_emit(emitter_addr, action_kind, schema_version, payload_addr, payload_size) }
+}
+
+pub fn behavior_intent_emit(emitter_addr: u64, action_kind: u32,
+                                schema_version: u32, payload_addr: u64,
+                                payload_size: u32) -> u32 needs { std.Unsafe } {
+    if emitter_addr == 0 { return 1 }
+            if bi_read_u32(emitter_addr, 12) == 0 { return 3 }
+            let status = bi_read_u32(emitter_addr, 8)
+            if status != 0 { return status }
+            let result = intent_append_raw(bi_read_u64(emitter_addr, 0), action_kind,
+                schema_version, payload_addr, payload_size)
+            if result == 0 { return 0 }
+            let mapped = if result == 2 { 2 } else { 1 }
+            bi_write_u32(emitter_addr, 8, mapped)
+            mapped
+}
+
+fn callbacks_valid(callbacks_addr: u64) -> bool needs { std.Unsafe } {
+    if callbacks_addr == 0 || bi_read_u64(callbacks_addr, 8) == 0 ||
+        bi_read_u64(callbacks_addr, 16) == 0 {
+        return false
+    }
+    let trace = bi_read_u64(callbacks_addr, 32)
+    if trace == 0 { return true }
+    let capacity = bi_read_u32(trace, 3072)
+    let count = bi_read_u32(trace, 3076)
+    capacity <= 256 && count <= capacity
+}
+
+fn bi_state_valid(state_addr: u64, batch_addr: u64) -> bool needs { std.Unsafe } {
+    state_addr != 0 && bi_read_u32(state_addr, 4) == 1 &&
+        bi_read_u32(state_addr, 8) <= 1 && intent_batch_valid(batch_addr) &&
+        bi_read_u32(state_addr, 0) <= intent_batch_count(batch_addr)
+}
+
+fn begin_branch(state_addr: u64, batch_addr: u64) needs { std.Unsafe } {
+    if bi_read_u32(state_addr, 8) == 0 {
+        bi_write_u32(state_addr, 0, intent_batch_count(batch_addr))
+        bi_write_u32(state_addr, 8, 1)
+    }
+}
+
+fn rollback_branch(state_addr: u64, batch_addr: u64) -> u32 needs { std.Unsafe } {
+    let result = intent_rollback_raw(batch_addr, bi_read_u32(state_addr, 0))
+    if result != 0 { 1 } else { 0 }
+}
+
+fn adapter_failure(emitter_addr: u64) -> u32 needs { std.Unsafe } {
+    let status = bi_read_u32(emitter_addr, 8)
+    if status == 2 { return 2 }
+    if status == 3 { return 3 }
+    if status == 1 { return 1 }
+    0
+}
+
+@export("chupa_blood_ai_behavior_intent_step")
+pub fn ffi_behavior_intent_step(bridge_state_addr: u64, behavior_state_addr: u64,
+    def_addr: u64, work_budget: u32, callbacks_addr: u64, wrapped_addr: u64,
+    emitter_addr: u64, batch_addr: u64, result_addr: u64) -> u32 {
+    provide { BehaviorHost, std.Unsafe } { behavior_intent_step(bridge_state_addr, behavior_state_addr, def_addr, work_budget, callbacks_addr, wrapped_addr, emitter_addr, batch_addr, result_addr) }
+}
+
+pub fn behavior_intent_step(bridge_state_addr: u64, behavior_state_addr: u64,
+    def_addr: u64, work_budget: u32, callbacks_addr: u64, wrapped_addr: u64,
+    emitter_addr: u64, batch_addr: u64, result_addr: u64) -> u32 needs { BehaviorHost, std.Unsafe } {
+    if result_addr == 0 || !bi_state_valid(bridge_state_addr, batch_addr) ||
+                !callbacks_valid(callbacks_addr) {
+                return 1
+            }
+            begin_branch(bridge_state_addr, batch_addr)
+            let outcome = behavior_step_raw(behavior_state_addr, def_addr, work_budget,
+                wrapped_addr)
+            let failure = adapter_failure(emitter_addr)
+            if failure != 0 || outcome == 4 {
+                let status = rollback_branch(bridge_state_addr, batch_addr)
+                if status != 0 { return status }
+                if failure != 0 { return failure }
+                return 4
+            }
+            if outcome == 0 || outcome == 1 {
+                bi_write_u32(bridge_state_addr, 8, 0)
+                bi_write_u32(bridge_state_addr, 0, intent_batch_count(batch_addr))
+            }
+            bi_write_u32(result_addr, 0, outcome)
+            0
+}
+
+@export("chupa_blood_ai_behavior_intent_reevaluate")
+pub fn ffi_behavior_intent_reevaluate(bridge_state_addr: u64, behavior_state_addr: u64,
+    def_addr: u64, scan_budget: u32, callbacks_addr: u64, wrapped_addr: u64,
+    relevant_addr: u64, emitter_addr: u64, batch_addr: u64,
+    result_addr: u64) -> u32 {
+    provide { BehaviorHost, std.Unsafe } { behavior_intent_reevaluate(bridge_state_addr, behavior_state_addr, def_addr, scan_budget, callbacks_addr, wrapped_addr, relevant_addr, emitter_addr, batch_addr, result_addr) }
+}
+
+pub fn behavior_intent_reevaluate(bridge_state_addr: u64, behavior_state_addr: u64,
+    def_addr: u64, scan_budget: u32, callbacks_addr: u64, wrapped_addr: u64,
+    relevant_addr: u64, emitter_addr: u64, batch_addr: u64,
+    result_addr: u64) -> u32 needs { BehaviorHost, std.Unsafe } {
+    if result_addr == 0 || !bi_state_valid(bridge_state_addr, batch_addr) ||
+                !callbacks_valid(callbacks_addr) ||
+                bi_read_u64(callbacks_addr, 24) == 0 {
+                return 1
+            }
+            begin_branch(bridge_state_addr, batch_addr)
+            let outcome = behavior_reevaluate_raw(behavior_state_addr, def_addr,
+                scan_budget, relevant_addr, wrapped_addr)
+            if outcome == 4 { return 4 }
+            if outcome == 0 {
+                let status = rollback_branch(bridge_state_addr, batch_addr)
+                if status != 0 { return status }
+                bi_write_u32(bridge_state_addr, 8, 1)
+            }
+            bi_write_u32(result_addr, 0, outcome)
+            0
+}
+
+@export("chupa_blood_ai_behavior_intent_cancel")
+pub fn ffi_behavior_intent_cancel(bridge_state_addr: u64, behavior_state_addr: u64,
+    def_addr: u64, callbacks_addr: u64, wrapped_addr: u64, emitter_addr: u64,
+    batch_addr: u64) -> u32 {
+    provide { BehaviorHost, std.Unsafe } { behavior_intent_cancel(bridge_state_addr, behavior_state_addr, def_addr, callbacks_addr, wrapped_addr, emitter_addr, batch_addr) }
+}
+
+pub fn behavior_intent_cancel(bridge_state_addr: u64, behavior_state_addr: u64,
+    def_addr: u64, callbacks_addr: u64, wrapped_addr: u64, emitter_addr: u64,
+    batch_addr: u64) -> u32 needs { BehaviorHost, std.Unsafe } {
+    if !bi_state_valid(bridge_state_addr, batch_addr) ||
+                !callbacks_valid(callbacks_addr) {
+                return 1
+            }
+            begin_branch(bridge_state_addr, batch_addr)
+            let outcome = behavior_cancel_raw(behavior_state_addr, def_addr, wrapped_addr)
+            if outcome != 0 { return 4 }
+            if rollback_branch(bridge_state_addr, batch_addr) != 0 { return 1 }
+            bi_write_u32(bridge_state_addr, 8, 0)
+            bi_write_u32(bridge_state_addr, 0, intent_batch_count(batch_addr))
+            0
+}
+
+@overflow(wrap)
+fn rng32_next(state_addr: u64) -> u32 needs { std.Unsafe } {
+    let previous = bi_read_u64(state_addr, 0)
+    let increment = bi_read_u64(state_addr, 8)
+    bi_write_u64(state_addr, 0, previous * 6364136223846793005 + increment)
+    let value = (((previous >> 18) ^ previous) >> 27).to_u32()
+    let rotation = (previous >> 59).to_u32()
+    (value >> rotation) | (value << ((0 - rotation) & 31))
+}
+
+@export("chupa_blood_ai_rng32_seed")
+pub fn ffi_rng32_seed(state_addr: u64, seed: u64, stream: u64) -> u32 {
+    provide { std.Unsafe } { rng32_seed(state_addr, seed, stream) }
+}
+
+pub fn rng32_seed(state_addr: u64, seed: u64, stream: u64) -> u32 needs { std.Unsafe } {
+    if state_addr == 0 { return 1 }
+            bi_write_u64(state_addr, 0, 0)
+            bi_write_u64(state_addr, 8, (stream << 1) | 1)
+            let ignored = rng32_next(state_addr)
+            bi_write_u64(state_addr, 0, bi_read_u64(state_addr, 0) + seed)
+            let ignored2 = rng32_next(state_addr)
+            0
+}
+
+@export("chupa_blood_ai_rng32_next")
+pub fn ffi_rng32_next(state_addr: u64, value_addr: u64) -> u32 {
+    provide { std.Unsafe } { rng32_next_native(state_addr, value_addr) }
+}
+
+pub fn rng32_next_native(state_addr: u64, value_addr: u64) -> u32 needs { std.Unsafe } {
+    if state_addr == 0 || value_addr == 0 ||
+                (bi_read_u64(state_addr, 8) & 1) == 0 {
+                return 1
+            }
+            let next = rng32_next(state_addr)
+            bi_write_u32(value_addr, 0, next)
+            0
+}
+
+@export("chupa_blood_ai_rng32_bounded")
+pub fn ffi_rng32_bounded(state_addr: u64, bound: u32, value_addr: u64) -> u32 {
+    provide { std.Unsafe } { rng32_bounded(state_addr, bound, value_addr) }
+}
+
+pub fn rng32_bounded(state_addr: u64, bound: u32, value_addr: u64) -> u32 needs { std.Unsafe } {
+    if bound == 0 || value_addr == 0 {
+                return 1
+            }
+            if rng32_next_native(state_addr, value_addr) != 0 { return 1 }
+            bi_write_u32(value_addr, 0, bi_read_u32(value_addr, 0) % bound)
+            0
+}

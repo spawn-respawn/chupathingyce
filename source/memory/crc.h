@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __CRC_H
 #define __CRC_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -17,11 +18,11 @@ header included in hcex build.
 /* ---------- prototypes/CRC.C */
 
 void crc_new(
-	unsigned long *crc_reference);
+	uint32_t *crc_reference);
 void crc_checksum_buffer(
-	unsigned long *crc_reference,
+	uint32_t *crc_reference,
 	void const *buffer,
-	long buffer_size);
+	int32_t buffer_size);
 
 /* ---------- globals */
 

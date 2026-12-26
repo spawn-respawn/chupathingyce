@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __LRA_CACHE_H
 #define __LRA_CACHE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -33,15 +34,15 @@ typedef void (*lra_update_proc)(
 	void **address,
 	void *new_address);
 #else
-	long *address,
-	long new_address);
+	int32_t *address,
+	int32_t new_address);
 #endif
 
 typedef void (*lra_delete_proc)(
 #ifdef HALO_64BIT
 	void **address);
 #else
-	long *address);
+	int32_t *address);
 #endif
 
 /* ---------- structures */
@@ -51,32 +52,32 @@ struct lra_block
 #ifdef HALO_64BIT
 	void **address;
 #else
-	long *address;
+	int32_t *address;
 #endif
-	unsigned long signature;
-	long size;
+	uint32_t signature;
+	int32_t size;
 	struct lra_block *next;
 };
 
 struct lra_cache
 {
 	char name[MAXIMUM_LRA_CACHE_NAME_LENGTH+1];
-	long size;
+	int32_t size;
 	void *base_address;
 	boolean malloced;
 	struct lra_block *last_block;
 	lra_update_proc update_proc;
 	lra_delete_proc delete_proc;
-	unsigned long signature;
+	uint32_t signature;
 };
 
 /* ---------- prototypes/LRA_CACHE.C */
 
-long lra_full(
+int32_t lra_full(
 	struct lra_cache *cache);
 struct lra_cache *lra_new(
 	char const *name,
-	long size,
+	int32_t size,
 	lra_update_proc update_proc,
 	lra_delete_proc delete_proc,
 	void *base_address);
@@ -95,11 +96,11 @@ void lra_unlock(
 	void *pointer);
 void *lra_allocate(
 	struct lra_cache *cache,
-	long size,
+	int32_t size,
 #ifdef HALO_64BIT
 	void **address);
 #else
-	long *address);
+	int32_t *address);
 #endif
 
 /* ---------- globals */

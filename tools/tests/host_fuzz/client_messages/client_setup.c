@@ -12,7 +12,7 @@ struct network_game_client *client_messages_fuzz_reset(
 	int state)
 {
 	struct network_game_client *client = &client_messages_fuzz_client;
-	long index;
+	int32_t index;
 
 	csmemset(client, 0, sizeof(*client));
 #ifdef CLIENT_MESSAGES_FUZZ_JOINED_VERSION

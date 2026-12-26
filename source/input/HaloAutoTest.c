@@ -15,7 +15,7 @@ HALOAUTOTEST.C
 static struct
 {
 	HANDLE __unknown00;
-	unsigned long __unknown04;
+	uint32_t __unknown04;
 } HAT_globals;
 
 /* ---------- public code */

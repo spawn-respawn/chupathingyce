@@ -1,0 +1,351 @@
+namespace chupa.assets
+
+// Immutable source spans are read through a synchronous host bridge; the
+// parser keeps no pointers or source state after the call.
+extern service AssetRead {
+    fn read(token: u64, offset: u64, mut out: [u8]) -> bool = "chupa_host_assets_media_read";
+}
+
+const MIP_LIMIT: u32 = 15
+const TEXTURE_INFO_BYTES: u64 = 188
+const PCM_INFO_BYTES: u64 = 16
+
+fn le16(data: [u8], at: u64) -> u16 {
+    chupa.serialization.read_u16_at(data, at, .Little) ?? 0
+}
+
+fn le32(data: [u8], at: u64) -> u32 {
+    chupa.serialization.read_u32_at(data, at, .Little) ?? 0
+}
+
+fn put16(mut out: [u8], at: u64, value: u16) {
+    let _ = chupa.serialization.write_u16_at(mut out, at, value, .Little)
+}
+
+fn put32(mut out: [u8], at: u64, value: u32) {
+    let _ = chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn read_exact(token: u64, source_bytes: u64, offset: u64,
+              mut out: [u8]) -> bool needs { AssetRead } {
+    if !chupa.assets.span_valid(source_bytes, offset, out.len()) { return false }
+    if out.len() == 0 { return true }
+    AssetRead.read(token, offset, mut out)
+}
+
+fn ktx2_magic(data: [u8]) -> bool {
+    data.len() >= 12 && data[0] == 0xab && data[1] == 75 && data[2] == 84 &&
+        data[3] == 88 && data[4] == 32 && data[5] == 50 && data[6] == 48 &&
+        data[7] == 0xbb && data[8] == 13 && data[9] == 10 && data[10] == 26 &&
+        data[11] == 10
+}
+
+fn zero16(data: [u8], at: u64) -> bool {
+    let i: u64 = 0
+    while i < 16 {
+        if data[at + i] != 0 { return false }
+        i += 1
+    }
+    true
+}
+
+fn parse_ktx2(token: u64, source_bytes: u64, mut out: [u8]) -> bool needs { AssetRead } {
+    if source_bytes > 0xffffffff || out.len() < TEXTURE_INFO_BYTES { return false }
+    let header: [u8; 80] = [0; 80]
+    if !read_exact(token, source_bytes, 0, mut header) || !ktx2_magic(header) {
+        return false
+    }
+    let format = le32(header, 12)
+    let width = le32(header, 20)
+    let height = le32(header, 24)
+    let faces = le32(header, 36)
+    let count = le32(header, 40)
+    if (format != 37 && format != 43) || le32(header, 16) != 1 ||
+        width == 0 || height == 0 || width > 16384 || height > 16384 ||
+        count == 0 || count > MIP_LIMIT || le32(header, 28) != 0 ||
+        le32(header, 32) != 0 || (faces != 1 && (faces != 6 || width != height)) ||
+        le32(header, 44) != 0 || !zero16(header, 64) {
+        return false
+    }
+    let start = 80 + 24 * count.to_u64()
+    if le32(header, 48).to_u64() != start || le32(header, 52) != 92 {
+        return false
+    }
+    let dfd: [u8; 28] = [0; 28]
+    if !read_exact(token, source_bytes, start, mut dfd) || le32(dfd, 0) != 92 ||
+        le32(dfd, 4) != 0 || le16(dfd, 8) != 2 || le16(dfd, 10) != 88 ||
+        dfd[12] != 1 || dfd[14] != (if format == 43 { 2 } else { 1 }) ||
+        dfd[15] != 0 || le32(dfd, 16) != 0 || le32(dfd, 20) != 4 ||
+        le32(dfd, 24) != 0 {
+        return false
+    }
+    let metadata_end = start + 92
+    let kv = le32(header, 56).to_u64()
+    let extra = le32(header, 60).to_u64()
+    if kv != (if extra != 0 { metadata_end } else { 0 }) || extra % 4 != 0 ||
+        extra > 0xffffffff - metadata_end {
+        return false
+    }
+    let info: [u8; 188] = [0; 188]
+    let mut_end = source_bytes
+    let mip_width = width
+    let mip_height = height
+    let limit = metadata_end + extra
+    let i: u32 = 0
+    while i < count {
+        let row: [u8; 24] = [0; 24]
+        if !read_exact(token, source_bytes, 80 + i.to_u64() * 24, mut row) {
+            return false
+        }
+        let offset = le32(row, 0).to_u64()
+        let length = mip_width.to_u64() * mip_height.to_u64() * 4 * faces.to_u64()
+        if length > 0xffffffff { return false }
+        let bytes = length.to_u32()
+        if le32(row, 4) != 0 || le32(row, 12) != 0 || le32(row, 20) != 0 ||
+            le32(row, 8) != bytes || le32(row, 16) != bytes || offset % 4 != 0 ||
+            offset < limit || offset > mut_end ||
+            bytes > (0xffffffff - offset) ||
+            !chupa.assets.span_valid(mut_end, offset, bytes.to_u64()) {
+            return false
+        }
+        put32(mut info, i.to_u64() * 12, offset.to_u32())
+        put32(mut info, i.to_u64() * 12 + 4, bytes)
+        put16(mut info, i.to_u64() * 12 + 8, mip_width.to_u16())
+        put16(mut info, i.to_u64() * 12 + 10, mip_height.to_u16())
+        if mip_width == 1 && mip_height == 1 && i + 1 != count { return false }
+        if mip_width > 1 { mip_width /= 2 }
+        if mip_height > 1 { mip_height /= 2 }
+        mut_end = offset
+        i += 1
+    }
+    put16(mut info, 180, count.to_u16())
+    put16(mut info, 182, faces.to_u16())
+    info[184] = if format == 43 { 1 } else { 0 }
+    // `end` tracks the smallest-mip offset in the C reference; the output
+    // records were already range-checked against the source length.
+    let k: u64 = 0
+    while k < out.len() { out[k] = info[k]; k += 1 }
+    true
+}
+
+fn parse_wave(token: u64, source_bytes: u64, mut out: [u8]) -> bool needs { AssetRead } {
+    if source_bytes > 0xffffffff || out.len() < PCM_INFO_BYTES { return false }
+    let header: [u8; 12] = [0; 12]
+    if !read_exact(token, source_bytes, 0, mut header) ||
+        header[0] != 82 || header[1] != 73 || header[2] != 70 || header[3] != 70 ||
+        header[8] != 87 || header[9] != 65 || header[10] != 86 || header[11] != 69 ||
+        le32(header, 4).to_u64() != source_bytes - 8 {
+        return false
+    }
+    let info: [u8; 16] = [0; 16]
+    let found_channel = false
+    let at: u64 = 12
+    let count: u32 = 0
+    while count < 1024 && at < source_bytes {
+        let chunk: [u8; 8] = [0; 8]
+        if !read_exact(token, source_bytes, at, mut chunk) { return false }
+        at += 8
+        let bytes = le32(chunk, 4).to_u64()
+        if !chupa.assets.span_valid(source_bytes, at, bytes) { return false }
+        if chunk[0] == 102 && chunk[1] == 109 && chunk[2] == 116 && chunk[3] == 32 {
+            let fmt: [u8; 16] = [0; 16]
+            if found_channel || bytes != 16 || !read_exact(token, source_bytes, at, mut fmt) {
+                return false
+            }
+            let channels = le16(fmt, 2)
+            let rate = le32(fmt, 4)
+            if le16(fmt, 0) != 1 || channels == 0 || channels > 2 || rate == 0 ||
+                rate > 384000 || le16(fmt, 14) != 16 ||
+                le16(fmt, 12) != 2 * channels || le32(fmt, 8) != rate * 2 * channels.to_u32() {
+                return false
+            }
+            found_channel = true
+            put16(mut info, 12, channels)
+            put32(mut info, 8, rate)
+        } else if chunk[0] == 100 && chunk[1] == 97 && chunk[2] == 116 && chunk[3] == 97 {
+            if !found_channel || bytes == 0 || le32(info, 4) != 0 ||
+                bytes % (2 * le16(info, 12).to_u64()) != 0 {
+                return false
+            }
+            put32(mut info, 0, at.to_u32())
+            put32(mut info, 4, bytes.to_u32())
+        }
+        at += bytes + (bytes & 1)
+        count += 1
+    }
+    if at != source_bytes || le32(info, 4) == 0 { return false }
+    let k: u64 = 0
+    while k < out.len() { out[k] = info[k]; k += 1 }
+    true
+}
+
+@export("chupa_blood_assets_ktx2")
+pub fn ffi_ktx2(token: u64, source_bytes: u64, mut out: [u8]) -> bool needs { AssetRead } {
+    parse_ktx2(token, source_bytes, mut out)
+}
+
+@export("chupa_blood_assets_wave")
+pub fn ffi_wave(token: u64, source_bytes: u64, mut out: [u8]) -> bool needs { AssetRead } {
+    parse_wave(token, source_bytes, mut out)
+}
+
+extern service MediaAssetReadHost {
+    fn read(source_addr: u64, offset: u64, out_addr: u64, bytes: u64) -> bool =
+        "chupa_host_media_asset_read";
+}
+
+fn media_bm_read_u32(addr: u64, at: u64) -> u32 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u32>(addr + at).read_at(0)
+}
+fn media_bm_read_u64(addr: u64, at: u64) -> u64 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u64>(addr + at).read_at(0)
+}
+
+@export("chupa_blood_media_bitmap_find")
+pub fn ffi_media_bitmap_find(catalog_addr: u64, tag: u32, image: u32) -> u64 {
+    provide { std.Unsafe } { media_bitmap_find(catalog_addr, tag, image) }
+}
+
+pub fn media_bitmap_find(catalog_addr: u64, tag: u32, image: u32) -> u64 needs { std.Unsafe } {
+    if catalog_addr == 0 { return 0 }
+            let entries = media_bm_read_u64(catalog_addr, 24)
+            let mut_lo: u32 = 0
+            let mut_hi = media_bm_read_u32(catalog_addr, 32)
+            while mut_lo < mut_hi {
+                let mid = mut_lo + (mut_hi - mut_lo) / 2
+                let record = entries + mid.to_u64() * 32
+                let record_tag = media_bm_read_u32(record, 0)
+                let record_image = media_bm_read_u32(record, 4)
+                if record_tag == tag && record_image == image { return record }
+                if record_tag < tag || (record_tag == tag && record_image < image) {
+                    mut_lo = mid + 1
+                } else {
+                    mut_hi = mid
+                }
+            }
+            0
+}
+
+@export("chupa_blood_media_bitmap_read")
+pub fn ffi_media_bitmap_read(catalog_addr: u64, offset: u32, size: u32,
+                             out_addr: u64) -> bool {
+    provide { MediaAssetReadHost, std.Unsafe } { media_bitmap_read(catalog_addr, offset, size, out_addr) }
+}
+
+pub fn media_bitmap_read(catalog_addr: u64, offset: u32, size: u32,
+                             out_addr: u64) -> bool needs { MediaAssetReadHost, std.Unsafe } {
+    if catalog_addr == 0 { return false }
+            let entries = media_bm_read_u64(catalog_addr, 24)
+            let count = media_bm_read_u32(catalog_addr, 32)
+            let mut_lo: u32 = 0
+            let mut_hi = count
+            while mut_lo < mut_hi {
+                let mid = mut_lo + (mut_hi - mut_lo) / 2
+                if count == 0 { return false }
+                let first_offset = media_bm_read_u32(entries, 8)
+                let last_offset = media_bm_read_u32(entries + (count - 1).to_u64() * 32, 8)
+                let index = if first_offset > last_offset { count - 1 - mid } else { mid }
+                let record = entries + index.to_u64() * 32
+                let record_offset = media_bm_read_u32(record, 8)
+                let record_bytes = media_bm_read_u32(record, 12)
+                if offset < record_offset {
+                    mut_hi = mid
+                } else if offset - record_offset >= record_bytes {
+                    mut_lo = mid + 1
+                } else {
+                    let available = record_bytes - (offset - record_offset)
+                    if size != 0 && size <= available {
+                        return MediaAssetReadHost.read(catalog_addr, offset.to_u64(),
+                            out_addr, size.to_u64())
+                    }
+                    return false
+                }
+            }
+            false
+}
+
+@export("chupa_blood_media_sample_find")
+pub fn ffi_media_sample_find(catalog_addr: u64, tag: u32, range: u32,
+                             permutation: u32) -> u64 {
+    provide { std.Unsafe } { media_sample_find(catalog_addr, tag, range, permutation) }
+}
+
+pub fn media_sample_find(catalog_addr: u64, tag: u32, range: u32,
+                             permutation: u32) -> u64 needs { std.Unsafe } {
+    if catalog_addr == 0 { return 0 }
+            let entries = media_bm_read_u64(catalog_addr, 24)
+            let mut_lo: u32 = 0
+            let mut_hi = media_bm_read_u32(catalog_addr, 32)
+            while mut_lo < mut_hi {
+                let mid = mut_lo + (mut_hi - mut_lo) / 2
+                let record = entries + mid.to_u64() * 32
+                let record_tag = media_bm_read_u32(record, 0)
+                let record_range = media_bm_read_u32(record, 4)
+                let record_perm = media_bm_read_u32(record, 8)
+                if record_tag == tag && record_range == range && record_perm == permutation {
+                    return record
+                }
+                let before = if record_tag != tag { record_tag < tag }
+                    else if record_range != range { record_range < range }
+                    else { record_perm < permutation }
+                if before { mut_lo = mid + 1 } else { mut_hi = mid }
+            }
+            0
+}
+
+@export("chupa_blood_media_sample_read")
+pub fn ffi_media_sample_read(catalog_addr: u64, offset: u32, size: u32,
+                             out_addr: u64) -> bool {
+    provide { MediaAssetReadHost, std.Unsafe } { media_sample_read(catalog_addr, offset, size, out_addr) }
+}
+
+pub fn media_sample_read(catalog_addr: u64, offset: u32, size: u32,
+                             out_addr: u64) -> bool needs { MediaAssetReadHost, std.Unsafe } {
+    if catalog_addr == 0 { return false }
+            let entries = media_bm_read_u64(catalog_addr, 24)
+            let mut_lo: u32 = 0
+            let mut_hi = media_bm_read_u32(catalog_addr, 32)
+            while mut_lo < mut_hi {
+                let mid = mut_lo + (mut_hi - mut_lo) / 2
+                let record = entries + mid.to_u64() * 32
+                let record_offset = media_bm_read_u32(record, 12)
+                let record_bytes = media_bm_read_u32(record, 16)
+                if offset < record_offset {
+                    mut_hi = mid
+                } else if offset - record_offset >= record_bytes {
+                    mut_lo = mid + 1
+                } else {
+                    let available = record_bytes - (offset - record_offset)
+                    if size != 0 && size <= available {
+                        return MediaAssetReadHost.read(catalog_addr, offset.to_u64(),
+                            out_addr, size.to_u64())
+                    }
+                    return false
+                }
+            }
+            false
+}
+
+// Ownership reset lives here; the C ABI adapter only returns the allocation
+// pointer to the host allocator after this clears the catalog header.
+pub fn clear_catalog(catalog_addr: u64) -> u64 needs { std.Unsafe } {
+    if catalog_addr == 0 { return 0 }
+    let entries = media_bm_read_u64(catalog_addr, 24)
+    std.ffi.MutPtr.from_raw<u64>(catalog_addr).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u64>(catalog_addr + 8).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u64>(catalog_addr + 16).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u64>(catalog_addr + 24).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u32>(catalog_addr + 32).write_at(0, 0)
+    std.ffi.MutPtr.from_raw<u32>(catalog_addr + 36).write_at(0, 0)
+    entries
+}
+
+@export("chupa_blood_media_bitmap_close")
+pub fn ffi_media_bitmap_close(catalog_addr: u64) -> u64 {
+    provide { std.Unsafe } { clear_catalog(catalog_addr) }
+}
+
+@export("chupa_blood_media_sample_close")
+pub fn ffi_media_sample_close(catalog_addr: u64) -> u64 {
+    provide { std.Unsafe } { clear_catalog(catalog_addr) }
+}

@@ -1,0 +1,71 @@
+namespace chupa.core
+
+// Return interval in bits 0..15, next phase in bits 16..31, and changed in
+// bit 32. A zero target or a target at/above refresh leaves phase unchanged.
+@export("chupa_blood_core_vblank_cadence")
+pub fn ffi_vblank_cadence(phase: u16, refresh_hz: u16, target_hz: u16) -> u64 {
+    vblank_cadence(phase, refresh_hz, target_hz)
+}
+
+pub fn vblank_cadence(phase: u16, refresh_hz: u16, target_hz: u16) -> u64 {
+    if target_hz == 0 || target_hz >= refresh_hz {
+        return 1
+    }
+    if refresh_hz % target_hz == 0 {
+        return (refresh_hz / target_hz).to_u64()
+    }
+    let previous = phase.to_u32()
+    let next = previous + 1
+    let high = (next * refresh_hz.to_u32() + target_hz.to_u32() - 1) / target_hz.to_u32()
+    let low = (previous * refresh_hz.to_u32() + target_hz.to_u32() - 1) / target_hz.to_u32()
+    let interval = high - low
+    let new_phase = (next % target_hz.to_u32()).to_u16()
+    interval.to_u64() | (new_phase.to_u64() << 16) | (1u64 << 32)
+}
+
+@export("chupa_blood_core_vblank_until_tick")
+pub fn ffi_vblank_until_tick(refresh_hz: u16, target_hz: u16,
+                             tick_fraction: f32, ticks_per_blank: f32,
+                             threshold: f32) -> u16 {
+    vblank_until_tick(refresh_hz, target_hz, tick_fraction, ticks_per_blank, threshold)
+}
+
+pub fn vblank_until_tick(refresh_hz: u16, target_hz: u16,
+                         tick_fraction: f32, ticks_per_blank: f32,
+                         threshold: f32) -> u16 {
+    if target_hz == 0 || target_hz >= refresh_hz { return 1 }
+    let lower: u32 = 1
+    let upper = (refresh_hz.to_u32() + target_hz.to_u32() - 1) / target_hz.to_u32()
+    while lower < upper {
+        let middle = lower + (upper - lower) / 2
+        if tick_fraction + middle.to_f32() * ticks_per_blank < threshold {
+            lower = middle + 1
+        } else {
+            upper = middle
+        }
+    }
+    lower.to_u16()
+}
+
+@export("chupa_blood_core_counter_seconds")
+pub fn ffi_counter_seconds(previous: i64, current: i64, frequency: i64) -> f32 {
+    counter_seconds(previous, current, frequency)
+}
+
+pub fn counter_seconds(previous: i64, current: i64, frequency: i64) -> f32 {
+    if previous <= 0 || current < 0 || frequency <= 0 { return 0.0 }
+    ((current - previous).to_f64() / frequency.to_f64()).to_f32()
+}
+
+test "vblank cadence advances and bounds catch-up" {
+    let unchanged = ffi_vblank_cadence(7, 60, 60)
+    assert unchanged == 1 && (unchanged >> 32) == 0
+    let divisible = ffi_vblank_cadence(7, 60, 30)
+    assert divisible == 2 && (divisible >> 32) == 0
+    let first = ffi_vblank_cadence(0, 60, 24)
+    assert (first >> 32) == 1 && (first & 0xffff) == 3 && ((first >> 16) & 0xffff) == 1
+    assert ffi_vblank_until_tick(60, 24, 0.5, 0.8, 1.0) == 1
+    assert ffi_vblank_until_tick(60, 24, 0.5, 0.8, 2.0) == 2
+    assert ffi_counter_seconds(0, 10, 60) == 0.0
+    assert ffi_counter_seconds(10, 160, 60) == 2.5
+}

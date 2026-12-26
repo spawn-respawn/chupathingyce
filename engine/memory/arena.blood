@@ -1,0 +1,46 @@
+namespace chupa.memory
+
+@repr(C) @derive(Copy)
+pub struct ArenaResult { ok: bool, offset: u64, used: u64 }
+
+@export("chupa_blood_memory_arena_allocate")
+pub fn ffi_arena_allocate(base_address: u64, used: u64, capacity: u64,
+                          size: u64, alignment: u64) -> ArenaResult {
+    arena_allocate(base_address, used, capacity, size, alignment)
+}
+
+pub fn arena_allocate(base_address: u64, used: u64, capacity: u64,
+                      size: u64, alignment: u64) -> ArenaResult {
+    let failed = ArenaResult { ok: false, offset: 0, used: used }
+    if size == 0 || alignment == 0 || (alignment & (alignment - 1)) != 0 ||
+        used > capacity || size > capacity - used {
+        return failed
+    }
+    let available = capacity - used
+    let next = base_address + used
+    if next < base_address { return failed }
+    let mask = alignment - 1
+    let padding = if next == 0 { 0 } else { ((0xffffffffffffffff - next) + 1) & mask }
+    if padding > available - size { return failed }
+    ArenaResult { ok: true, offset: used + padding, used: used + padding + size }
+}
+
+@export("chupa_blood_memory_arena_rewind")
+pub fn ffi_arena_rewind(used: u64, capacity: u64, mark: u64) -> bool {
+    arena_rewind(used, capacity, mark)
+}
+
+pub fn arena_rewind(used: u64, capacity: u64, mark: u64) -> bool {
+    if used > capacity || mark > used { return false }
+    true
+}
+
+test "arena allocation aligns and rewind bounds" {
+    let first = ffi_arena_allocate(0x1000, 0, 64, 8, 16)
+    assert first.ok && first.offset == 0 && first.used == 8
+    let second = ffi_arena_allocate(0x1000, 8, 64, 8, 16)
+    assert second.ok && second.offset == 16 && second.used == 24
+    let fail = ffi_arena_allocate(0x1000, 60, 64, 8, 4)
+    assert !fail.ok && fail.used == 60
+    assert ffi_arena_rewind(24, 64, 8) && !ffi_arena_rewind(24, 64, 25)
+}

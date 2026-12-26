@@ -3,7 +3,7 @@ SPV3_INSTALLER.C
 
 SPV3 (the SPV3 team's campaign for Custom Edition, on OpenSauce) put in place
 from the player's own copy of its release, for SPV3 mode
-(port/linux/game/spv3_mode.c), as the setup screen takes the Xbox disc image
+(games/halo/compatibility/spv3_mode.c), as the setup screen takes the Xbox disc image
 and the Custom Edition installer (sdl_platform.c's import, launcher.c). The
 game never downloads SPV3 and no SPV3 file is part of it: the player brings
 the release.
@@ -153,7 +153,7 @@ struct spv3_file
 	const char *package;
 	const char *target;
 	unsigned long long size;
-	unsigned long crc;
+	uint32_t crc;
 	/* a Lua file's SHA-256 (64 hex digits; NULL for the rest): what
 	spv3_installer_known_lua goes by. Of each file as the release unpacks
 	it, at the size and CRC-32 the release's manifest gives */
@@ -458,7 +458,7 @@ static int zip_list(struct release *release)
 	char prefix[MAXIMUM_NAME] = "";
 	int found_end = 0, prefix_known = 0;
 	unsigned long long index;
-	long position;
+	int32_t position;
 
 	if (size < ZIP_END_SIZE)
 		return 0;
@@ -466,7 +466,7 @@ static int zip_list(struct release *release)
 	tail_offset = size - tail_size;
 	if (!read_at(release->descriptor, tail_offset, tail, (size_t)tail_size))
 		return 0;
-	for (position = (long)tail_size - ZIP_END_SIZE; position >= 0; position--)
+	for (position = (int32_t)tail_size - ZIP_END_SIZE; position >= 0; position--)
 	{
 		if (content_u32le(tail + position) == ZIP_END_SIGNATURE &&
 			(unsigned long long)position + ZIP_END_SIZE + content_u16le(tail + position + 20) <= tail_size)
@@ -698,7 +698,7 @@ static int release_open(struct release *release, const char *path)
 	if (!strncmp(path, SPV3_DESCRIPTOR_PREFIX, sizeof(SPV3_DESCRIPTOR_PREFIX) - 1))
 	{
 		char *end;
-		long given = strtol(path + sizeof(SPV3_DESCRIPTOR_PREFIX) - 1, &end, 10);
+		int32_t given = strtol(path + sizeof(SPV3_DESCRIPTOR_PREFIX) - 1, &end, 10);
 
 		if (*end || given < 0 || given > 0x7fffffff)
 			return 0;
@@ -738,12 +738,12 @@ static int stream_start(struct stream *stream, int method)
 	return method == ZIP_METHOD_STORED || method == ZIP_METHOD_DEFLATED;
 }
 
-static long stream_read(struct stream *stream, unsigned char *output, size_t size);
+static int32_t stream_read(struct stream *stream, unsigned char *output, size_t size);
 
 /* up to size of the bytes the stream holds as they are (compressed or not) */
-static long stream_raw(struct stream *stream, unsigned char *output, size_t size)
+static int32_t stream_raw(struct stream *stream, unsigned char *output, size_t size)
 {
-	long count;
+	int32_t count;
 
 	if (size > stream->remaining)
 		size = (size_t)stream->remaining;
@@ -752,7 +752,7 @@ static long stream_raw(struct stream *stream, unsigned char *output, size_t size
 	if (stream->parent)
 		count = stream_read(stream->parent, output, size);
 	else
-		count = read_at(stream->descriptor, stream->position, output, size) ? (long)size : -1;
+		count = read_at(stream->descriptor, stream->position, output, size) ? (int32_t)size : -1;
 	if (count > 0)
 	{
 		stream->position += (unsigned long long)count;
@@ -762,7 +762,7 @@ static long stream_raw(struct stream *stream, unsigned char *output, size_t size
 }
 
 /* up to size of the entry's bytes; 0 at its end, -1 if it is damaged */
-static long stream_read(struct stream *stream, unsigned char *output, size_t size)
+static int32_t stream_read(struct stream *stream, unsigned char *output, size_t size)
 {
 	if (stream->method == ZIP_METHOD_STORED)
 		return stream_raw(stream, output, size);
@@ -776,7 +776,7 @@ static long stream_read(struct stream *stream, unsigned char *output, size_t siz
 
 		if (!stream->inflater.avail_in)
 		{
-			long count = stream_raw(stream, stream->input, CHUNK_SIZE);
+			int32_t count = stream_raw(stream, stream->input, CHUNK_SIZE);
 
 			if (count < 0)
 				return -1;
@@ -795,7 +795,7 @@ static long stream_read(struct stream *stream, unsigned char *output, size_t siz
 			return -1;
 		}
 	}
-	return (long)(size - stream->inflater.avail_out);
+	return (int32_t)(size - stream->inflater.avail_out);
 }
 
 /* exactly size bytes */
@@ -803,7 +803,7 @@ static int stream_read_all(struct stream *stream, unsigned char *output, size_t 
 {
 	while (size)
 	{
-		long count = stream_read(stream, output, size);
+		int32_t count = stream_read(stream, output, size);
 
 		if (count <= 0)
 			return 0;
@@ -1118,8 +1118,8 @@ static int install_file(struct release *release, const char *destination, const 
 		ok = refuse(error, error_size, "Couldn't write %s: %s.", file->target, strerror(errno));
 	while (ok)
 	{
-		long count = stream_read(&member, buffer, CHUNK_SIZE);
-		long written_now = 0;
+		int32_t count = stream_read(&member, buffer, CHUNK_SIZE);
+		int32_t written_now = 0;
 
 		if (spv3_installer_cancelled)
 		{
@@ -1182,7 +1182,7 @@ static int manifest_known(struct release *release, unsigned char *buffer)
 
 	while (ok)
 	{
-		long count = stream_read(&stream, buffer, CHUNK_SIZE);
+		int32_t count = stream_read(&stream, buffer, CHUNK_SIZE);
 
 		if (count < 0 || size + (unsigned long long)(count > 0 ? count : 0) > RELEASE_MANIFEST_SIZE)
 			ok = 0;

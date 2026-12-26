@@ -1,0 +1,176 @@
+namespace chupa.halo_banks
+
+// Object model collision hulls (`coll` tags), encoded as portable CBSP v1.
+// Payload bytes match halo_collision.encode; materials are v5 material_type
+// values in source node/BSP order, with duplicates preserved.
+
+struct HullPass {
+    count: u32,
+    payload: u64,
+    total: u64,
+}
+
+fn hull_put_u32(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn hull_put_u64(mut out: [u8], at: u64, value: u64) -> bool {
+    chupa.serialization.write_u64_at(mut out, at, value, .Little)
+}
+
+fn hull_copy(source: [u8], source_at: u64, mut out: [u8], out_at: u64, length: u64) -> bool {
+    if !chupa.assets.span_valid(source.len(), source_at, length) ||
+        !chupa.assets.span_valid(out.len(), out_at, length) { return false }
+    let i: u64 = 0
+    while i < length {
+        out[out_at + i] = source[source_at + i]
+        i += 1
+    }
+    true
+}
+
+fn hull_pass(tags: [u8], mut out: [u8], write: bool, payload_start: u64) -> HullPass fails { CatalogError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 ||
+        !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count > 65535 || tag_count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    let base = first - 36
+    let count: u32 = 0
+    let payload: u64 = 0
+    let tag: u32 = 0
+    while tag < tag_count {
+        let entry = 36 + tag.to_u64() * 32
+        if class_at(tags, entry, 108, 108, 111, 99) {
+            let root = bsp_resolve(tags, 0, tags.len(), base, word(tags, entry + 20)?, 664)?
+            let material_count = word(tags, root + 564)?
+            let material_at = if material_count != 0 {
+                bsp_resolve(tags, 0, tags.len(), base, word(tags, root + 568)?,
+                    material_count.to_u64() * 72)?
+            } else { 0 }
+            let node_count = word(tags, root + 652)?
+            let nodes_at = if node_count != 0 {
+                bsp_resolve(tags, 0, tags.len(), base, word(tags, root + 656)?,
+                    node_count.to_u64() * 64)?
+            } else { 0 }
+            if node_count > 64 || material_count > 32 { fail CatalogError.Malformed { at: root } }
+            let node_i: u32 = 0
+            while node_i < node_count {
+                let node = nodes_at + node_i.to_u64() * 64
+                let bsp_count = word(tags, node + 52)?
+                let bsps_at = if bsp_count != 0 {
+                    bsp_resolve(tags, 0, tags.len(), base, word(tags, node + 56)?,
+                        bsp_count.to_u64() * 96)?
+                } else { 0 }
+                if bsp_count > 32 { fail CatalogError.Malformed { at: node + 52 } }
+                let bsp_i: u32 = 0
+                while bsp_i < bsp_count {
+                    let bsp = bsps_at + bsp_i.to_u64() * 96
+                    let table_at: [u64; 8] = [0; 8]
+                    let table_count: [u32; 8] = [0; 8]
+                    let chunk_bytes: u64 = 0
+                    let table_size_before: u64 = 0
+                    let t: u32 = 0
+                    let bytes: u64 = 44
+                    while t < 8 {
+                        let header = bsp + t.to_u64() * 12
+                        let rows = word(tags, header)?
+                        table_count[t] = rows
+                        if rows != 0 {
+                            let stride = bsp_stride(t).to_u64()
+                            let length = rows.to_u64() * stride
+                            table_at[t] = bsp_resolve(tags, 0, tags.len(), base,
+                                word(tags, header + 4)?, length)?
+                            chunk_bytes += length
+                        }
+                        t += 1
+                    }
+                    bytes += chunk_bytes + material_count.to_u64() * 2
+                    if bytes > 0x10000000 { fail CatalogError.Malformed { at: bsp } }
+                    if write {
+                        let start = payload_start + payload
+                        let entry_at = 16 + count.to_u64() * 32
+                        out[start] = 67; out[start + 1] = 66; out[start + 2] = 83; out[start + 3] = 80
+                        if !hull_put_u32(mut out, start + 4, 1) ||
+                            !hull_put_u32(mut out, entry_at, tag) ||
+                            !hull_put_u32(mut out, entry_at + 4, node_i) ||
+                            !hull_put_u32(mut out, entry_at + 8, bsp_i) ||
+                            !hull_put_u32(mut out, entry_at + 12, bytes.to_u32()) ||
+                            !hull_put_u64(mut out, entry_at + 16, start) ||
+                            !hull_put_u64(mut out, entry_at + 24, 0) {
+                            fail CatalogError.Malformed { at: start }
+                        }
+                        let cursor = start + 44
+                        t = 0
+                        while t < 8 {
+                            let length = table_count[t].to_u64() * bsp_stride(t).to_u64()
+                            if !hull_put_u32(mut out, start + 8 + t.to_u64() * 4, table_count[t]) ||
+                                !hull_copy(tags, table_at[t], mut out, cursor + table_size_before,
+                                    length) {
+                                fail CatalogError.Malformed { at: cursor }
+                            }
+                            table_size_before += length
+                            t += 1
+                        }
+                        let material_out = start + 44 + chunk_bytes
+                        if !hull_put_u32(mut out, start + 40, material_count) {
+                            fail CatalogError.Malformed { at: start + 40 }
+                        }
+                        let m: u32 = 0
+                        while m < material_count {
+                            let source = material_at + m.to_u64() * 72 + 36
+                            if !hull_copy(tags, source, mut out, material_out + m.to_u64() * 2, 2) {
+                                fail CatalogError.Malformed { at: source }
+                            }
+                            m += 1
+                        }
+                        if !bsp_tables_valid(out, start, bytes) {
+                            fail CatalogError.Malformed { at: start }
+                        }
+                        payload += bytes
+                    } else {
+                        payload += bytes
+                    }
+                    count += 1
+                    bsp_i += 1
+                }
+                node_i += 1
+            }
+        }
+        tag += 1
+    }
+    let total = 16 + count.to_u64() * 32 + payload
+    if total > 0x40000000 { fail CatalogError.Malformed { at: 0 } }
+    HullPass { count: count, payload: payload, total: total }
+}
+
+@export("chupa_blood_halo_object_hulls")
+pub fn ffi_object_hulls(tags: [u8], mut out: [u8]) -> u64 {
+    object_hulls(tags, mut out)
+}
+
+pub fn object_hulls(tags: [u8], mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+        let probe = try { hull_pass(tags, mut empty, false, 0)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if out.len() < probe.total { return probe.total }
+        if probe.total == 0 { return 0 }
+        if !chupa.assets.span_valid(out.len(), 0, probe.total) { return 0 }
+        let payload_start = 16 + probe.count.to_u64() * 32
+        let built = try { hull_pass(tags, mut out, true, payload_start)? }
+            catch { CatalogError.Malformed { .. } => return 0 }
+        if built.count != probe.count || built.payload != probe.payload || built.total != probe.total {
+            return 0
+        }
+        out[0] = 72; out[1] = 85; out[2] = 76; out[3] = 76
+        if !hull_put_u32(mut out, 4, 1) ||
+            !hull_put_u32(mut out, 8, probe.count) ||
+            !hull_put_u32(mut out, 12, 0) {
+            return 0
+        }
+        probe.total
+}

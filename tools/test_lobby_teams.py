@@ -58,7 +58,7 @@ def test_lobby_needs_both_teams(tmp_path):
     source.write_text(PROGRAM)
     binary = tmp_path / "lobby_teams"
     subprocess.run([compiler(), "-std=c11", "-Wall", "-I", str(ROOT), "-I", str(ROOT / "port/linux/game"), str(source),
-                    str(ROOT / "port/linux/game/network_rules.c"), str(ROOT / "source/networking/opence_wire.c"),
+                    str(ROOT / "games/halo/multiplayer/native/network_rules.c"), str(ROOT / "source/networking/opence_wire.c"),
                     "-o", str(binary)], check=True)
     result = subprocess.run([str(binary)], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
@@ -68,7 +68,7 @@ def test_the_host_asks_it():
     """server_needs_more_teams counts the teams whenever the rule says so,
     with the game's own players: no longer skipped for a game that may
     start alone"""
-    source = (ROOT / "source/networking/network_server_manager.c").read_text(encoding="utf-8")
+    source = (ROOT / "games/halo/multiplayer/networking/network_server_manager.c").read_text(encoding="utf-8")
     start = source.index("boolean server_needs_more_teams(\n")
     body = source[start:source.index("\n}\n", start)]
     assert re.search(r"network_rules_lobby_needs_both_teams\(server->game\.variant\.universal_variant\.teams != 0,\s*"

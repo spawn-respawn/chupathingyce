@@ -92,7 +92,7 @@ void h3_menu_scene_read(struct h3_cache *cache)
 	(void)cache;
 }
 
-void h3_menu_scene_storm_part(long model, long part, float scale, long vertex_count, float const *rest, unsigned char const *nodes)
+void h3_menu_scene_storm_part(int32_t model, int32_t part, float scale, int32_t vertex_count, float const *rest, unsigned char const *nodes)
 {
 	(void)model; (void)part; (void)scale; (void)vertex_count; (void)rest; (void)nodes;
 }
@@ -121,7 +121,7 @@ struct h3s_mover
 	char const *graph;
 	char const *animations[H3S_MOVER_ANIMATIONS]; /* (a camera track's each; one alone: looped) */
 	boolean with_camera;
-	long object_index;
+	int32_t object_index;
 	short frames[H3S_MOVER_ANIMATIONS];
 	float (*places[H3S_MOVER_ANIMATIONS])[7];   /* (a frame: translation 3, rotation 4 - i j k w) */
 };
@@ -129,11 +129,11 @@ struct h3s_mover
 static struct
 {
 	boolean read;
-	unsigned long started;
-	unsigned long flash_at;
-	long flash_tags[8];
+	uint32_t started;
+	uint32_t flash_at;
+	int32_t flash_tags[8];
 	void *flash_textures[8];
-	unsigned long flash_made_at[8];
+	uint32_t flash_made_at[8];
 	struct h3s_mover movers[H3S_MOVERS];
 } h3s =
 {
@@ -161,7 +161,7 @@ static struct
 
 void h3_menu_scene_held(char const *name, float const *position, float const *basis)
 {
-	long m = !strcmp(name, "cruiser1") ? 2 : !strcmp(name, "cruiser2") ? 3 : NONE;
+	int32_t m = !strcmp(name, "cruiser1") ? 2 : !strcmp(name, "cruiser2") ? 3 : NONE;
 
 	if (!strcmp(name, "storm"))
 		memcpy(h3s_storm_place, position, sizeof(h3s_storm_place));
@@ -198,7 +198,7 @@ static void quaternion_turn(float const *q, float const *v, float *out)
 
 static void movers_free(void)
 {
-	long m, k;
+	int32_t m, k;
 
 	for (m = 0; m < H3S_MOVERS; m++)
 	{
@@ -219,7 +219,7 @@ static struct
 {
 	short frames, nodes;
 	float rotation[H3S_STORM_FRAMES][H3S_STORM_NODES][4];
-	long object_index;
+	int32_t object_index;
 } h3s_storm;
 
 /* the storm's model as h3_level.c made it (h3_menu_scene_storm_part): each part's vertices at rest
@@ -229,28 +229,28 @@ the model's axis, through the vertex buffer's lock (as h3_menu_characters.c play
 model's layout is this engine's - a geometry 0x30 with its parts' block at 0x24, a part 0x68 with its
 vertex buffer at 0x54, a vertex 32 bytes, its place three reals first) */
 struct D3DVertexBuffer;
-void __stdcall D3DVertexBuffer_Lock(struct D3DVertexBuffer *buffer, unsigned int offset, unsigned int size, unsigned char **data, unsigned long flags);
+void __stdcall D3DVertexBuffer_Lock(struct D3DVertexBuffer *buffer, unsigned int offset, unsigned int size, unsigned char **data, uint32_t flags);
 enum { H3S_STORM_PARTS = 16, H3S_GEOMETRY_SIZE = 0x30, H3S_GEOMETRY_PARTS = 0x24, H3S_PART_SIZE = 0x68, H3S_PART_VERTEX_BUFFER = 0x54, H3S_VERTEX_SIZE = 32 };
 static struct
 {
-	long model, count;
+	int32_t model, count;
 	struct h3s_storm_part
 	{
-		long part, vertex_count;
+		int32_t part, vertex_count;
 		float scale;
 		float *rest;
 		unsigned char *nodes;
 		short rank;              /* (its place in the storm's order, far to near from under it: 0 the wall, 1 the eye, 2 the inner ring, 3 the middle, 4 the outer) */
 	} parts[H3S_STORM_PARTS];
-	long tag;                    /* (NONE - 1: not looked for yet; NONE: not there, or not as made) */
+	int32_t tag;                    /* (NONE - 1: not looked for yet; NONE: not there, or not as made) */
 	float shown[H3S_STORM_NODES];
 	boolean shown_once;
 } h3s_rings = { NONE, 0, { { 0 } }, NONE - 1, { 0 }, FALSE };
 
-void h3_menu_scene_storm_part(long model, long part, float scale, long vertex_count, float const *rest, unsigned char const *nodes)
+void h3_menu_scene_storm_part(int32_t model, int32_t part, float scale, int32_t vertex_count, float const *rest, unsigned char const *nodes)
 {
 	struct h3s_storm_part *p;
-	long i;
+	int32_t i;
 
 	if (model == NONE)
 	{
@@ -306,14 +306,14 @@ void h3_menu_scene_storm_part(long model, long part, float scale, long vertex_co
 			if (r > far_axis)
 				far_axis = r, z_far = rest[3 * i + 2];
 		}
-		platform_log("h3 menu scene: storm part %ld (node %d, rank %d, scale %.3f): %ld vertices, x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f; from its axis %.0f (z %.0f) out to %.0f (z %.0f)",
+		platform_log("h3 menu scene: storm part %d (node %d, rank %d, scale %.3f): %d vertices, x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f; from its axis %.0f (z %.0f) out to %.0f (z %.0f)",
 			part, (int)nodes[0], (int)p->rank, scale, vertex_count, low[0], high[0], low[1], high[1], low[2], high[2], near_axis, z_near, far_axis, z_far);
 	}
 	h3s_rings.model = model;
 	h3s_rings.count++;
 }
 
-static byte *storm_model_part(struct model *model, long wanted);
+static byte *storm_model_part(struct model *model, int32_t wanted);
 
 /* the storm's parts' order. This engine draws an object's blended parts in the order of their
 centroids' depths along the view, and the storm is all round the camera: its wall's two halves'
@@ -325,7 +325,7 @@ view's camera. HALO_H3_MENU_STORM_ORDER=0: the made centroids */
 static void storm_parts_order(real_point3d const *place)
 {
 	struct model *model;
-	long i;
+	int32_t i;
 	int k;
 
 	if (h3s_rings.tag == NONE || h3s_rings.tag == NONE - 1 || (getenv("HALO_H3_MENU_STORM_ORDER") && !atoi(getenv("HALO_H3_MENU_STORM_ORDER"))))
@@ -347,9 +347,9 @@ static void storm_parts_order(real_point3d const *place)
 	}
 }
 
-static byte *storm_model_part(struct model *model, long wanted)
+static byte *storm_model_part(struct model *model, int32_t wanted)
 {
-	long g, seen = 0;
+	int32_t g, seen = 0;
 
 	for (g = 0; g < model->geometries.count; g++)
 	{
@@ -368,7 +368,7 @@ model took them */
 static boolean storm_rings_show(float const *angles)
 {
 	struct model *model;
-	long i, v;
+	int32_t i, v;
 	short n;
 	boolean changed = !h3s_rings.shown_once;
 
@@ -379,7 +379,7 @@ static boolean storm_rings_show(float const *angles)
 		char name[64];
 		boolean matches = TRUE;
 
-		snprintf(name, sizeof(name), "h3\\instances\\model %ld", h3s_rings.model);
+		snprintf(name, sizeof(name), "h3\\instances\\model %d", h3s_rings.model);
 		h3s_rings.tag = tag_loaded('mode', name);
 		if (h3s_rings.tag != NONE)
 		{
@@ -394,7 +394,7 @@ static boolean storm_rings_show(float const *angles)
 			if (!matches)
 				h3s_rings.tag = NONE;
 		}
-		platform_log("h3 menu scene: the storm's rings: %s, %ld parts%s", name, h3s_rings.count,
+		platform_log("h3 menu scene: the storm's rings: %s, %d parts%s", name, h3s_rings.count,
 			h3s_rings.tag != NONE ? ": each ring turned at its own rate" : " - not the model made of them: the storm turned as one");
 	}
 	if (h3s_rings.tag == NONE)
@@ -441,23 +441,23 @@ static boolean storm_rings_show(float const *angles)
 
 static void graph_read(struct h3_cache *cache, char const *graph)
 {
-	long jmad = h3_cache_find_tag(cache, 'jmad', graph);
+	int32_t jmad = h3_cache_find_tag(cache, 'jmad', graph);
 	struct h2_graph_source source;
 	struct h3_animation_source *opened;
 	char why[160];
-	unsigned long group_tag, address, nodes = 0, animations = 0;
-	long node_count = 0, animation_count = 0, i;
+	uint32_t group_tag, address, nodes = 0, animations = 0;
+	int32_t node_count = 0, animation_count = 0, i;
 
 	why[0] = 0;
 	if (jmad == NONE || !(opened = h3_animation_source_open(cache, jmad, &source, why, sizeof(why))))
 	{
-		platform_log("h3 menu scene: %s not read (%ld): %s", graph, jmad, why);
+		platform_log("h3 menu scene: %s not read (%d): %s", graph, jmad, why);
 		return;
 	}
 	if (source.tag_get(source.context, jmad, &group_tag, &address) &&
 		source.block(source.context, address + source.layout->nodes, source.layout->node_size, &node_count, &nodes) &&
 		source.block(source.context, address + source.layout->animations, source.layout->animation_size, &animation_count, &animations))
-		platform_log("h3 menu scene: %s: %ld nodes, %ld animations", graph, node_count, animation_count);
+		platform_log("h3 menu scene: %s: %d nodes, %d animations", graph, node_count, animation_count);
 	if (source.tag_get(source.context, jmad, &group_tag, &address) &&
 		source.block(source.context, address + source.layout->nodes, source.layout->node_size, &node_count, &nodes) &&
 		source.block(source.context, address + source.layout->animations, source.layout->animation_size, &animation_count, &animations) &&
@@ -465,12 +465,12 @@ static void graph_read(struct h3_cache *cache, char const *graph)
 	{
 		for (i = 0; i < animation_count; i++)
 		{
-			unsigned char const *e = source.at(source.context, animations + source.layout->animation_size * (unsigned long)i, source.layout->animation_size);
+			unsigned char const *e = source.at(source.context, animations + source.layout->animation_size * (uint32_t)i, source.layout->animation_size);
 			unsigned char entry[0x100];
 			char text[64] = "";
-			unsigned long id = 0;
+			uint32_t id = 0;
 			short frames = 0;
-			long m, k, f;
+			int32_t m, k, f;
 			struct h2_animation_data d;
 			struct h2_animation_pose *poses;
 			unsigned char sets[H3S_MAXIMUM_NODES + 1];
@@ -483,17 +483,17 @@ static void graph_read(struct h3_cache *cache, char const *graph)
 			memcpy(&frames, entry + source.layout->a_frames, 2);
 			source.string(source.context, id, text, sizeof(text));
 			if (scene_log())
-				platform_log("h3 menu scene: %s animation %ld %s: %d frames", graph, i, text, (int)frames);
+				platform_log("h3 menu scene: %s animation %d %s: %d frames", graph, i, text, (int)frames);
 			for (m = 0; m < H3S_MOVERS; m++)
 				for (k = 0; k < H3S_MOVER_ANIMATIONS; k++)
 					wanted |= !strcmp(h3s.movers[m].graph, graph) && h3s.movers[m].animations[k] && !strcmp(h3s.movers[m].animations[k], text) &&
 						!h3s.movers[m].places[k];
 			/* (the storm's device animation: its rings' turns kept - h3s_storm) */
 			if (!strcmp(graph, H3S_STORM_GRAPH) && !strcmp(text, "device:position") && frames >= 2 && frames <= H3S_STORM_FRAMES &&
-				node_count <= H3S_STORM_NODES && source.animation_data(source.context, animations + source.layout->animation_size * (unsigned long)i, &d) &&
+				node_count <= H3S_STORM_NODES && source.animation_data(source.context, animations + source.layout->animation_size * (uint32_t)i, &d) &&
 				d.bytes && (poses = calloc((size_t)frames * (size_t)node_count, sizeof(*poses))))
 			{
-				for (f = 0; f < (long)frames * node_count; f++)
+				for (f = 0; f < (int32_t)frames * node_count; f++)
 					poses[f].rotation[3] = 1.0f, poses[f].scale = 1.0f;
 				memset(sets, 0, sizeof(sets));
 				if (h2_animation_blocks_decode(poses, sets, (short)node_count, frames, d.bytes, d.static_size, d.animated_size, d.static_flags,
@@ -513,11 +513,11 @@ static void graph_read(struct h3_cache *cache, char const *graph)
 
 							for (f = 0; f < frames && at < 560; f++)
 								at += snprintf(line + at, sizeof(line) - (size_t)at, " %.0f", 114.59156f * atan2f(poses[f * node_count + k].rotation[2], poses[f * node_count + k].rotation[3]));
-							platform_log("h3 menu scene: storm node %ld degrees:%s", k, line);
+							platform_log("h3 menu scene: storm node %d degrees:%s", k, line);
 						}
 					}
 					for (k = 0; k < node_count; k++)
-						platform_log("h3 menu scene: storm node %ld (set %d): rotation %.3f %.3f %.3f %.3f, at %d %.3f %.3f %.3f %.3f, at %d %.3f %.3f %.3f %.3f; translation %.1f %.1f %.1f",
+						platform_log("h3 menu scene: storm node %d (set %d): rotation %.3f %.3f %.3f %.3f, at %d %.3f %.3f %.3f %.3f, at %d %.3f %.3f %.3f %.3f; translation %.1f %.1f %.1f",
 							k, (int)sets[k], poses[k].rotation[0], poses[k].rotation[1], poses[k].rotation[2], poses[k].rotation[3], (int)(frames / 4),
 							poses[(frames / 4) * node_count + k].rotation[0], poses[(frames / 4) * node_count + k].rotation[1],
 							poses[(frames / 4) * node_count + k].rotation[2], poses[(frames / 4) * node_count + k].rotation[3], (int)(frames - 1),
@@ -529,12 +529,12 @@ static void graph_read(struct h3_cache *cache, char const *graph)
 				continue;
 			}
 			if (!wanted || frames < 1 || frames > 20000 ||
-				!source.animation_data(source.context, animations + source.layout->animation_size * (unsigned long)i, &d) || !d.bytes ||
+				!source.animation_data(source.context, animations + source.layout->animation_size * (uint32_t)i, &d) || !d.bytes ||
 				!(poses = calloc((size_t)frames * (size_t)node_count, sizeof(*poses))))
 			{
 				continue;
 			}
-			for (f = 0; f < (long)frames * node_count; f++)
+			for (f = 0; f < (int32_t)frames * node_count; f++)
 			{
 				poses[f].rotation[3] = 1.0f;
 				poses[f].scale = 1.0f;
@@ -561,7 +561,7 @@ static void graph_read(struct h3_cache *cache, char const *graph)
 							memcpy(mover->places[k][f], poses[f * node_count].translation, 12);
 							memcpy(mover->places[k][f] + 3, poses[f * node_count].rotation, 16);
 						}
-						platform_log("h3 menu scene: %s: %d frames, %ld nodes (root set %d); its root from %.1f %.1f %.1f through %.1f %.1f %.1f to %.1f %.1f %.1f",
+						platform_log("h3 menu scene: %s: %d frames, %d nodes (root set %d); its root from %.1f %.1f %.1f through %.1f %.1f %.1f to %.1f %.1f %.1f",
 							text, (int)frames, node_count, (int)sets[0], mover->places[k][0][0], mover->places[k][0][1], mover->places[k][0][2],
 							mover->places[k][frames / 2][0], mover->places[k][frames / 2][1], mover->places[k][frames / 2][2],
 							mover->places[k][frames - 1][0], mover->places[k][frames - 1][1], mover->places[k][frames - 1][2]);
@@ -584,12 +584,12 @@ static void graph_read(struct h3_cache *cache, char const *graph)
 	h3_animation_source_close(opened);
 }
 
-void h3_bitmap_image_read_rgba(struct h3_cache *cache, long tag, long image, unsigned char **pixels, unsigned long *width, unsigned long *height);
+void h3_bitmap_image_read_rgba(struct h3_cache *cache, int32_t tag, int32_t image, unsigned char **pixels, uint32_t *width, uint32_t *height);
 void h3_bitmap_free(unsigned char *pixels);
 
 /* (the lightning particle's bitmap, kept as it is read - its texture is made at the first draw) */
 static unsigned char *h3s_bolt_read;
-static unsigned long h3s_bolt_read_width, h3s_bolt_read_height;
+static uint32_t h3s_bolt_read_width, h3s_bolt_read_height;
 
 /* (h3_menu_effects.inc: the lightning's and the digging beam's effect tags) */
 static void fxm_read(struct h3_cache *cache);
@@ -599,20 +599,20 @@ static float fxm_mover_frame[H3S_MOVERS] = { -1.0f, -1.0f, -1.0f, -1.0f };
 
 static void h3_menu_scene_bolt_read(struct h3_cache *cache)
 {
-	long tag = h3_cache_find_tag(cache, 'bitm', "objects\\skies\\storm\\fx\\bitmaps\\lightning");
+	int32_t tag = h3_cache_find_tag(cache, 'bitm', "objects\\skies\\storm\\fx\\bitmaps\\lightning");
 
 	fxm_read(cache);
 	if (h3s_bolt_read || tag == NONE)
 		return;
 	h3_bitmap_image_read_rgba(cache, tag, 0, &h3s_bolt_read, &h3s_bolt_read_width, &h3s_bolt_read_height);
-	platform_log("h3 menu scene: the lightning's bitmap %lux%lu%s", h3s_bolt_read_width, h3s_bolt_read_height, h3s_bolt_read ? "" : " (not read)");
+	platform_log("h3 menu scene: the lightning's bitmap %ux%u%s", h3s_bolt_read_width, h3s_bolt_read_height, h3s_bolt_read ? "" : " (not read)");
 }
 
 /* (h3_menu.c's h3m_load, the map open there: opened again here it was unpacked a second time -
 seconds of a stopped menu) */
 void h3_menu_scene_read(struct h3_cache *cache)
 {
-	long m, n;
+	int32_t m, n;
 
 	movers_free();
 	memset(h3s.flash_tags, 0xFF, sizeof(h3s.flash_tags));
@@ -633,7 +633,7 @@ void h3_menu_scene_read(struct h3_cache *cache)
 	h3s_storm.object_index = NONE;
 	graph_read(cache, H3S_STORM_GRAPH);
 	h3_menu_scene_bolt_read(cache);
-	platform_log("h3 menu scene: %ld flashing maps", h3_level_menu_flash_count());
+	platform_log("h3 menu scene: %d flashing maps", h3_level_menu_flash_count());
 }
 
 /* ---------- private code: the movers */
@@ -642,7 +642,7 @@ static void movers_find(void)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long m;
+	int32_t m;
 
 	object_iterator_new(&iterator, _object_mask_all, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
@@ -652,7 +652,7 @@ static void movers_find(void)
 			struct h3s_mover *mover = &h3s.movers[m];
 			float dx = object->object.position.x - mover->place.x, dy = object->object.position.y - mover->place.y,
 				dz = object->object.position.z - mover->place.z;
-			long other;
+			int32_t other;
 
 			if (mover->object_index != NONE || dx * dx + dy * dy + dz * dz > 0.25f ||
 				object->object.bounding_sphere_radius < mover->least_radius || object->object.bounding_sphere_radius > mover->most_radius ||
@@ -666,20 +666,20 @@ static void movers_find(void)
 			if (other < H3S_MOVERS)
 				continue;
 			mover->object_index = iterator.index;
-			platform_log("h3 menu scene: mover %ld (%s) is object %lx, radius %.1f", m, mover->animations[0], (unsigned long)iterator.index,
+			platform_log("h3 menu scene: mover %d (%s) is object %x, radius %.1f", m, mover->animations[0], (uint32_t)iterator.index,
 				object->object.bounding_sphere_radius);
 			break;
 		}
 	}
 }
 
-static void movers_update(unsigned long now)
+static void movers_update(uint32_t now)
 {
 	float camera_frame = 0.0f;
 	short track = h3_menu_camera_track(&camera_frame);
-	long m;
-	static unsigned long logged;
-	boolean log_now = scene_log() && (long)(now - logged) > 3000;
+	int32_t m;
+	static uint32_t logged;
+	boolean log_now = scene_log() && (int32_t)(now - logged) > 3000;
 	boolean relative = getenv("HALO_H3_MENU_MOVERS_RELATIVE") && atoi(getenv("HALO_H3_MENU_MOVERS_RELATIVE"));
 
 	if (log_now)
@@ -691,7 +691,7 @@ static void movers_update(unsigned long now)
 		short which = mover->with_camera ? track : 0;
 		float frame_real, blend, place[7], turned[3], length = 0.0f, dot = 0.0f;
 		static float const forward_axis[3] = { 1.0f, 0.0f, 0.0f }, up_axis[3] = { 0.0f, 0.0f, 1.0f };
-		long frame, next;
+		int32_t frame, next;
 		short c;
 		real_point3d position;
 		real_vector3d forward, up;
@@ -725,7 +725,7 @@ static void movers_update(unsigned long now)
 			HALO_H3_MENU_CRUISER_TIME=s: how long they have flown (a still's: the level's own clock
 			otherwise); HALO_H3_MENU_CRUISER_SPEED: a scale of the script's speeds, 1) */
 			static float speed = -1.0f, offset, flown;
-			static unsigned long offset_started;
+			static uint32_t offset_started;
 			static boolean offset_set;
 
 			if (speed < 0.0f)
@@ -738,7 +738,7 @@ static void movers_update(unsigned long now)
 				/* (a level's start: the script's random start frame once) */
 				offset_set = TRUE;
 				offset_started = h3s.started;
-				offset = getenv("HALO_H3_MENU_CRUISER_FRAME") ? (float)atof(getenv("HALO_H3_MENU_CRUISER_FRAME")) : (float)(35 + (long)(system_milliseconds() % 5));
+				offset = getenv("HALO_H3_MENU_CRUISER_FRAME") ? (float)atof(getenv("HALO_H3_MENU_CRUISER_FRAME")) : (float)(35 + (int32_t)(system_milliseconds() % 5));
 				platform_log("h3 menu scene: the second cruiser starts at its frame %.0f (the script's random_range 35 40%s)", offset,
 					getenv("HALO_H3_MENU_CRUISER_FRAME") ? ": set by HALO_H3_MENU_CRUISER_FRAME" : "");
 			}
@@ -746,7 +746,7 @@ static void movers_update(unsigned long now)
 				(float)(mover->frames[which] - 1));
 		}
 		fxm_mover_frame[m] = frame_real;
-		frame = (long)frame_real;
+		frame = (int32_t)frame_real;
 		frame = frame < 0 ? 0 : frame > mover->frames[which] - 1 ? mover->frames[which] - 1 : frame;
 		next = frame + 1 < mover->frames[which] ? frame + 1 : frame;
 		blend = frame_real - (float)frame;
@@ -803,27 +803,27 @@ static void movers_update(unsigned long now)
 		}
 		object_set_position(mover->object_index, &position, &forward, &up);
 		if (log_now)
-			platform_log("h3 menu scene: mover %ld (%s) frame %ld of %d at %.1f %.1f %.1f forward %.2f %.2f %.2f", m, mover->animations[which], frame,
+			platform_log("h3 menu scene: mover %d (%s) frame %d of %d at %.1f %.1f %.1f forward %.2f %.2f %.2f", m, mover->animations[which], frame,
 				(int)mover->frames[which], position.x, position.y, position.z, forward.i, forward.j, forward.k);
 	}
 }
 
 /* ---------- private code: the explosions */
 
-static void flashes_update(unsigned long now)
+static void flashes_update(uint32_t now)
 {
-	long count = h3_level_menu_flash_count(), i;
+	int32_t count = h3_level_menu_flash_count(), i;
 	float seconds = getenv("HALO_H3_EXPLOSION_TIME") ? (float)atof(getenv("HALO_H3_EXPLOSION_TIME")) : (float)(now - h3s.started) * 0.001f;
 
-	if ((long)(now - h3s.flash_at) < H3S_FLASH_MS)
+	if ((int32_t)(now - h3s.flash_at) < H3S_FLASH_MS)
 		return;
 	h3s.flash_at = now;
-	for (i = 0; i < count && i < (long)NUMBEROF(h3s.flash_tags); i++)
+	for (i = 0; i < count && i < (int32_t)NUMBEROF(h3s.flash_tags); i++)
 	{
 		struct bitmap_group *group;
 		struct bitmap_data *bitmap;
 		unsigned char *bytes = NULL;
-		unsigned long size = 0, width = 0, height = 0;
+		uint32_t size = 0, width = 0, height = 0;
 		unsigned short format = 0;
 		float brightest = 0.0f;
 		boolean fresh;
@@ -857,9 +857,9 @@ static void flashes_update(unsigned long now)
 		pixels = bitmap->cache_block_index != NONE && bitmap->base_address ? xbox_pointer(bitmap->base_address) : NULL;
 		if (!pixels)
 		{
-			static unsigned long logged;
+			static uint32_t logged;
 
-			if (scene_log() && (long)(now - logged) > 5000)
+			if (scene_log() && (int32_t)(now - logged) > 5000)
 			{
 				logged = now;
 				platform_log("h3 menu scene: %s is not loaded (not drawn)", h3_level_menu_flash_path(i));
@@ -867,17 +867,17 @@ static void flashes_update(unsigned long now)
 			h3s.flash_textures[i] = NULL;
 			continue;
 		}
-		fresh = h3s.flash_textures[i] != pixels || (long)(now - h3s.flash_made_at[i]) > H3S_FLASH_AGAIN_MS;
+		fresh = h3s.flash_textures[i] != pixels || (int32_t)(now - h3s.flash_made_at[i]) > H3S_FLASH_AGAIN_MS;
 		if (!h3_level_menu_flash_bytes(i, seconds, fresh, &bytes, &size, &width, &height, &format, &brightest) || !bytes)
 			continue;
-		if ((unsigned long)bitmap->width != width || (unsigned long)bitmap->height != height || (unsigned short)bitmap->format != format ||
-			size > (unsigned long)bitmap->pixels_size)
+		if ((uint32_t)bitmap->width != width || (uint32_t)bitmap->height != height || (unsigned short)bitmap->format != format ||
+			size > (uint32_t)bitmap->pixels_size)
 		{
 			static boolean logged;
 
 			if (!logged)
-				platform_log("h3 menu scene: %s: the level's map is %dx%d format %d (%ld bytes), the flash's %lux%lu format %d (%lu): not made",
-					h3_level_menu_flash_path(i), (int)bitmap->width, (int)bitmap->height, (int)bitmap->format, (long)bitmap->pixels_size, width,
+				platform_log("h3 menu scene: %s: the level's map is %dx%d format %d (%d bytes), the flash's %ux%u format %d (%u): not made",
+					h3_level_menu_flash_path(i), (int)bitmap->width, (int)bitmap->height, (int)bitmap->format, (int32_t)bitmap->pixels_size, width,
 					height, (int)format, size);
 			logged = TRUE;
 			free(bytes);
@@ -903,11 +903,11 @@ Where the made model is not there to write (HALO_H3_MENU_STORM_RINGS=0: so), the
 port's prop is one rigid object, and the whole storm is turned as one ring - the outer
 (HALO_H3_MENU_STORM_RING: 1 inner, 2 middle, 3 outer). HALO_H3_MENU_STORM_TURN=0: still;
 HALO_H3_MENU_STORM_CYCLE: seconds a cycle; HALO_H3_MENU_STORM_AT=s: the turn held as s seconds in (tests) */
-static void storm_update(unsigned long now)
+static void storm_update(uint32_t now)
 {
 	static real_vector3d forward0, up0;
 	static real_point3d place;
-	static unsigned long started;
+	static uint32_t started;
 	static int logged;
 	struct object_datum *object;
 	float cycle = getenv("HALO_H3_MENU_STORM_CYCLE") ? (float)atof(getenv("HALO_H3_MENU_STORM_CYCLE")) : 800.0f, turns, angle, c, sn;
@@ -932,7 +932,7 @@ static void storm_update(unsigned long now)
 				h3s_storm.object_index = iterator.index;
 				forward0 = object->object.forward, up0 = object->object.up, place = object->object.position;
 				started = now;
-				platform_log("h3 menu scene: the storm is object %lx, radius %.0f, forward %.2f %.2f %.2f up %.2f %.2f %.2f", (unsigned long)iterator.index,
+				platform_log("h3 menu scene: the storm is object %x, radius %.0f, forward %.2f %.2f %.2f up %.2f %.2f %.2f", (uint32_t)iterator.index,
 					object->object.bounding_sphere_radius, forward0.i, forward0.j, forward0.k, up0.i, up0.j, up0.k);
 				break;
 			}
@@ -980,7 +980,7 @@ static void storm_update(unsigned long now)
 		if (storm_rings_show(angles))
 		{
 			storm_parts_order(&place);
-			if (scene_log() && logged < 6 && (now - started) / 4000 >= (unsigned long)logged)
+			if (scene_log() && logged < 6 && (now - started) / 4000 >= (uint32_t)logged)
 			{
 				logged++;
 				platform_log("h3 menu scene: the storm's rings turned %.2f / %.2f / %.2f degrees (inner, middle, outer; a cycle %.0f s)", angles[1] * 57.29578f,
@@ -996,7 +996,7 @@ static void storm_update(unsigned long now)
 	side.k = up0.i * forward0.j - up0.j * forward0.i;
 	forward.i = forward0.i * c + side.i * sn, forward.j = forward0.j * c + side.j * sn, forward.k = forward0.k * c + side.k * sn;
 	object_set_position(h3s_storm.object_index, &place, &forward, &up0);
-	if (scene_log() && logged < 6 && (now - started) / 4000 >= (unsigned long)logged)
+	if (scene_log() && logged < 6 && (now - started) / 4000 >= (uint32_t)logged)
 	{
 		logged++;
 		platform_log("h3 menu scene: the storm turned %.2f degrees (%.2f turns a cycle of %.0f s)", angle * 57.29578f, turns, cycle);
@@ -1005,7 +1005,7 @@ static void storm_update(unsigned long now)
 
 void h3_menu_scene_update(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	static int setting = -1;
 
 	if (setting < 0)
@@ -1022,7 +1022,7 @@ void h3_menu_scene_update(void)
 	second, for a capture script to name its shots by) */
 	if (getenv("HALO_H3_MENU_TRACK_FILE"))
 	{
-		static unsigned long written;
+		static uint32_t written;
 
 		if (now - written >= 100)
 		{
@@ -1069,7 +1069,7 @@ enum { H3S_BOLTS = 3, H3S_BOLT_POINTS = 14, H3S_GLOW = 64 };
 
 struct h3s_bolt
 {
-	unsigned long start, length;
+	uint32_t start, length;
 	real_point3d points[H3S_BOLT_POINTS], fork[5];
 	float width;
 	short stroke;                /* (which of the bitmap's four) */
@@ -1081,9 +1081,9 @@ static struct
 	/* (the storm's own lightning: objects\skies\storm\fx\bitmaps\lightning - four strokes side by side) */
 	struct bitmap_data *bolt_map;
 	unsigned char *bolt_pixels;
-	long bolt_width, bolt_height;
-	unsigned long next;
-	unsigned long seed;
+	int32_t bolt_width, bolt_height;
+	uint32_t next;
+	uint32_t seed;
 	struct h3s_bolt bolts[H3S_BOLTS];
 	real_point3d storm;
 	boolean storm_known;
@@ -1095,7 +1095,7 @@ static float sky_random(void)
 	return (float)((h3s_sky.seed >> 8) & 0xFFFF) / 65535.0f;
 }
 
-static struct bitmap_data *sky_texture(long width, long height, unsigned char const *bgra)
+static struct bitmap_data *sky_texture(int32_t width, int32_t height, unsigned char const *bgra)
 {
 	struct bitmap_data *bitmap = malloc(sizeof(*bitmap));
 	boolean made;
@@ -1114,7 +1114,7 @@ static struct bitmap_data *sky_texture(long width, long height, unsigned char co
 	bitmap->cache_block_index = NONE;
 	/* (the pixels by an address a 32-bit field holds while they upload: a
 	copy in the mode's heap where they lie outside it, h2_heap.h) */
-	bitmap->base_address = (unsigned long)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)width * height * 4, &staged);
+	bitmap->base_address = (uint32_t)(__UINTPTR_TYPE__)h2_heap_address_for(bgra, (size_t)width * height * 4, &staged);
 	platform_contiguous_side_begin();
 	made = rasterizer_bitmap_new(bitmap) && bitmap->hardware_format;
 	if (made)
@@ -1134,7 +1134,7 @@ static struct bitmap_data *sky_texture(long width, long height, unsigned char co
 static void sky_textures_make(void)
 {
 	static unsigned char glow[4 * H3S_GLOW * H3S_GLOW], line[4 * 16 * 4];
-	long x, y;
+	int32_t x, y;
 
 	if (h3s_sky.glow)
 		return;
@@ -1176,7 +1176,7 @@ static void sky_textures_make(void)
 	/* (the lightning's bitmap: its light times its alpha, added) */
 	if (h3s_bolt_read && h3s_bolt_read_width >= 4 && h3s_bolt_read_height >= 4 && h3s_bolt_read_width <= 1024 && h3s_bolt_read_height <= 1024)
 	{
-		unsigned long n = h3s_bolt_read_width * h3s_bolt_read_height, i;
+		uint32_t n = h3s_bolt_read_width * h3s_bolt_read_height, i;
 
 		for (i = 0; i < n; i++)
 		{
@@ -1185,7 +1185,7 @@ static void sky_textures_make(void)
 
 			t[0] = (unsigned char)(t[2] * a / 255), t[1] = (unsigned char)(t[1] * a / 255), t[2] = (unsigned char)(r * a / 255), t[3] = 255;
 		}
-		h3s_sky.bolt_map = sky_texture((long)h3s_bolt_read_width, (long)h3s_bolt_read_height, h3s_bolt_read);
+		h3s_sky.bolt_map = sky_texture((int32_t)h3s_bolt_read_width, (int32_t)h3s_bolt_read_height, h3s_bolt_read);
 	}
 }
 
@@ -1300,19 +1300,19 @@ static void sky_glow(real_point3d const *at, float radius, pixel32 color)
 	sky_quad(h3s_sky.glow, xs, ys, color);
 }
 
-static void bolt_new(struct h3s_bolt *bolt, unsigned long now)
+static void bolt_new(struct h3s_bolt *bolt, uint32_t now)
 {
 	float angle = sky_random() * 6.2831853f, reach = 500.0f + 1900.0f * sky_random();
 	float top = 180.0f + 140.0f * sky_random(), bottom = -250.0f, wander = 0.035f * (top - bottom);
 	float x = h3s_sky.storm.x + reach * cosf(angle), y = h3s_sky.storm.y + reach * sinf(angle), fx, fy;
 	short k, from;
-	long tag;
+	int32_t tag;
 
 	/* (in front of the camera rather than behind it: the storm lies along +x from the cliff) */
 	if (x < 700.0f)
 		x = 700.0f + 1500.0f * sky_random();
 	bolt->start = now;
-	bolt->length = 220 + (unsigned long)(260.0f * sky_random());
+	bolt->length = 220 + (uint32_t)(260.0f * sky_random());
 	bolt->width = 1.2f + 1.3f * sky_random();
 	bolt->stroke = (short)(sky_random() * 3.999f);
 	for (k = 0; k < H3S_BOLT_POINTS; k++)
@@ -1342,7 +1342,7 @@ static void bolt_new(struct h3s_bolt *bolt, unsigned long now)
 		scripted_sound_new(tag, NONE, getenv("HALO_H3_MENU_LIGHTNING_GAIN") ? (float)atof(getenv("HALO_H3_MENU_LIGHTNING_GAIN")) : 0.6f);
 	}
 	if (scene_log())
-		platform_log("h3 menu scene: lightning at %.0f %.0f, %.0f down to %.0f, %lu ms", bolt->points[0].x, bolt->points[0].y, top, bottom, bolt->length);
+		platform_log("h3 menu scene: lightning at %.0f %.0f, %.0f down to %.0f, %u ms", bolt->points[0].x, bolt->points[0].y, top, bottom, bolt->length);
 }
 
 /* the two effects from Halo 3's own tags (HALO_H3_MENU_FX_TAGS=0, or a tag not read: the stand-ins below) */
@@ -1408,7 +1408,7 @@ void h3_menu_scene_draw(void)
 	boolean tags_lightning = FALSE, tags_beam = FALSE;
 	static int lightning = -1, beam = -1, hold;
 	static float least, most;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	float frame;
 	short k, n;
 
@@ -1457,7 +1457,7 @@ void h3_menu_scene_draw(void)
 	{
 		if (!h3s_sky.next)
 			h3s_sky.next = now + 800;
-		if ((long)(now - h3s_sky.next) >= 0 || hold)
+		if ((int32_t)(now - h3s_sky.next) >= 0 || hold)
 		{
 			for (k = 0; k < H3S_BOLTS; k++)
 			{
@@ -1470,7 +1470,7 @@ void h3_menu_scene_draw(void)
 					break;
 				}
 			}
-			h3s_sky.next = now + (unsigned long)(1000.0f * (least + (most - least) * sky_random()));
+			h3s_sky.next = now + (uint32_t)(1000.0f * (least + (most - least) * sky_random()));
 		}
 		for (k = 0; k < H3S_BOLTS; k++)
 		{

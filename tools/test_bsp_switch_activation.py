@@ -6,7 +6,7 @@ its switch_bsp; the Xbox read past the new BSP's data). The cluster is now
 let go after a switch, objects activated as usual until a script sets
 another; a co-op host's is still waited out, an object's activation is
 untouched, and a switch back to the same BSP keeps it
-(source/objects/objects.c).
+(games/halo/gameplay/objects/objects.c).
 
 The functions are taken from the game's source and compiled with stand-ins."""
 import re
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-OBJECTS = (ROOT / "source" / "objects" / "objects.c").read_text(encoding="utf-8")
+OBJECTS = (ROOT / "games" / "halo" / "gameplay" / "objects" / "objects.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

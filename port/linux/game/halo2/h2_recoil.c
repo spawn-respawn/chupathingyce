@@ -48,11 +48,11 @@ struct player_control *player_control_get(short local_player_index);
 
 static struct
 {
-	long weapon_index;
+	int32_t weapon_index;
 	real fraction;
 } h2_recoil[H2_RECOIL_SLOTS];
 
-static struct h2_weapon_fields const *h2_recoil_fields(long weapon_index, short trigger_index)
+static struct h2_weapon_fields const *h2_recoil_fields(int32_t weapon_index, short trigger_index)
 {
 	struct h2_weapon_fields const *fields;
 
@@ -64,9 +64,9 @@ static struct h2_weapon_fields const *h2_recoil_fields(long weapon_index, short 
 	return fields;
 }
 
-static real *h2_recoil_fraction(long weapon_index)
+static real *h2_recoil_fraction(int32_t weapon_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(weapon_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(weapon_index);
 
 	if (slot < 0 || slot >= H2_RECOIL_SLOTS)
 		return NULL;
@@ -79,7 +79,7 @@ static real *h2_recoil_fraction(long weapon_index)
 }
 
 /* (weapons.c, weapon_trigger_fire: a round fired, misfire or not) */
-H2_ALIGN void h2_recoil_fired(long weapon_index, short trigger_index, long owner_unit_index)
+H2_ALIGN void h2_recoil_fired(int32_t weapon_index, short trigger_index, int32_t owner_unit_index)
 {
 	struct h2_weapon_fields const *fields = h2_recoil_fields(weapon_index, trigger_index);
 	real *fraction;
@@ -98,14 +98,14 @@ H2_ALIGN void h2_recoil_fired(long weapon_index, short trigger_index, long owner
 	if (control->pitch_maximum > control->pitch_minimum)
 		control->desired_angles.pitch = PIN(control->desired_angles.pitch, control->pitch_minimum, control->pitch_maximum);
 	if (HALO_ENV_ONCE("HALO_H2_RECOIL_LOG"))
-		fprintf(stderr, "h2 recoil: tick %ld fraction %.4f climb %.4f deg pitch %.4f deg\n", (long)game_time_get(), *fraction,
+		fprintf(stderr, "h2 recoil: tick %d fraction %.4f climb %.4f deg pitch %.4f deg\n", (int32_t)game_time_get(), *fraction,
 			climb * 57.29578f, control->desired_angles.pitch * 57.29578f);
 }
 
 /* (weapons.c, the trigger's update, before its error's: firing - the
 trigger held and able to fire - or not; the error as it is before this
 tick's change) */
-H2_ALIGN void h2_recoil_update(long weapon_index, short trigger_index, boolean firing, real error)
+H2_ALIGN void h2_recoil_update(int32_t weapon_index, short trigger_index, boolean firing, real error)
 {
 	struct h2_weapon_fields const *fields = h2_recoil_fields(weapon_index, trigger_index);
 	real *fraction;

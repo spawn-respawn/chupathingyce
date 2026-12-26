@@ -56,7 +56,7 @@ measure of what is left to compile in play.
 #include <ctype.h>
 
 /* (hud_hires.c) */
-long hud_hires_asset_count(void);
+int32_t hud_hires_asset_count(void);
 
 /* a frame's time for the shaders while the loading screen is up, and during
 play (on a renderer that does not wait for them: bgfx, a parallel GL driver) */
@@ -111,7 +111,7 @@ static struct
 	/* the map being prepared (its name as its file's, lower case), its keys, the next to start */
 	char map[64];
 	struct xgpu_shader_key_list keys;
-	unsigned long next;
+	uint32_t next;
 	/* where the keys are made before play: "at the loading screen", or
 	"during the load" (a map in the cache already, loaded without one) */
 	const char *where;
@@ -124,27 +124,27 @@ static struct
 	double waiting;
 #endif
 	/* keys made, failed or found made already; of the keys */
-	unsigned long done, total;
+	uint32_t done, total;
 	/* made, and how long it took (logged once the map's keys are all done) */
-	unsigned long made, failed;
+	uint32_t made, failed;
 	BOOL reported;
 	/* started and not finished */
 	struct prep_pending *pending;
-	unsigned long pending_count;
+	uint32_t pending_count;
 	/* the vertex programs the game made (D3DDevice_CreateVertexShader), to find a key's */
 	struct vertex_shader_object **objects;
-	unsigned long object_count, object_capacity;
+	uint32_t object_count, object_capacity;
 	/* the map now played, and its own list's writer */
 	char noting_map[64];
 	struct xgpu_shader_key_writer *writer;
-	unsigned long flushed_frame;
+	uint32_t flushed_frame;
 #ifdef HALO_BGFX
 	/* bgfx: the map's listed pipelines, made at the loading screen once their
 	programs are (prep_pipelines_frame): whether each is done, how many are,
 	and how many were drawn */
 	struct xgpu_pipeline_key_list pipelines;
 	unsigned char *pipeline_done;
-	unsigned long pipelines_done, pipelines_made;
+	uint32_t pipelines_done, pipelines_made;
 #endif
 } prep;
 
@@ -156,7 +156,7 @@ static struct
 	char map[64];
 	BOOL counting;
 	double last, map_start;
-	unsigned long count;
+	uint32_t count;
 	double worst, total;
 } hitches = { -1.0 };
 
@@ -168,7 +168,7 @@ static struct
 {
 	FILE *file;
 	BOOL checked;
-	unsigned long unflushed, lines;
+	uint32_t unflushed, lines;
 } frame_times;
 /* the most lines a run writes (about 10 MB; an hour at 60 Hz): past them,
 one line says so and the file is closed */
@@ -216,7 +216,7 @@ static void frame_times_write(const char *what, double interval, const char *map
 	}
 	/* (the wall clock, so that a run's launch time compares with it) */
 	clock_gettime(CLOCK_REALTIME, &now);
-	fprintf(file, "%s\t%ld.%03ld\t%.3f\t%s\n", what, (long)now.tv_sec, (long)(now.tv_nsec / 1000000), interval * 1000.0,
+	fprintf(file, "%s\t%d.%03d\t%.3f\t%s\n", what, (int32_t)now.tv_sec, (int32_t)(now.tv_nsec / 1000000), interval * 1000.0,
 		map);
 	if (++frame_times.unflushed >= 60)
 	{
@@ -279,7 +279,7 @@ static void prep_vertex_program_made(struct vertex_shader_object *object)
 		return;
 	if (prep.object_count == prep.object_capacity)
 	{
-		unsigned long capacity = prep.object_capacity ? prep.object_capacity * 2 : 256;
+		uint32_t capacity = prep.object_capacity ? prep.object_capacity * 2 : 256;
 		struct vertex_shader_object **grown = realloc(prep.objects, capacity * sizeof(*grown));
 
 		if (!grown)
@@ -307,8 +307,8 @@ static BOOL prep_vertex_program_is(const struct vertex_shader_object *object, co
 
 static struct vertex_shader_object *prep_vertex_program(const struct xgpu_program_key *recorded)
 {
-	static unsigned long last;
-	unsigned long index;
+	static uint32_t last;
+	uint32_t index;
 
 	if (last < prep.object_count && prep_vertex_program_is(prep.objects[last], recorded))
 		return prep.objects[last];
@@ -328,8 +328,8 @@ static struct vertex_shader_object *prep_vertex_program(const struct xgpu_progra
 
 /* a draw's key, the first time the map draws with its program: into the
 map's list */
-static void prep_note(unsigned long *noted, struct vertex_shader_object *object, BOOL immediate, BOOL lit,
-	BOOL plasma, BOOL depth_bias, unsigned long packed_mask, const struct nv2a_pixel_shader_key *pixel)
+static void prep_note(uint32_t *noted, struct vertex_shader_object *object, BOOL immediate, BOOL lit,
+	BOOL plasma, BOOL depth_bias, uint32_t packed_mask, const struct nv2a_pixel_shader_key *pixel)
 {
 	struct xgpu_program_key key;
 
@@ -348,8 +348,8 @@ static void prep_note(unsigned long *noted, struct vertex_shader_object *object,
 /* a draw's pipeline (bgfx's: d3d8_bgfx.inl's bg_pipeline_note) into the
 map's list, which keeps each once */
 static void prep_note_pipeline(struct vertex_shader_object *object, BOOL immediate, BOOL lit, BOOL plasma,
-	BOOL depth_bias, unsigned long packed_mask, const struct nv2a_pixel_shader_key *pixel,
-	unsigned long long state, unsigned long long stencil, unsigned long target)
+	BOOL depth_bias, uint32_t packed_mask, const struct nv2a_pixel_shader_key *pixel,
+	unsigned long long state, unsigned long long stencil, uint32_t target)
 {
 	struct xgpu_pipeline_key key;
 
@@ -423,14 +423,14 @@ static void prep_pending_add(const struct prep_pending *pending)
 	prep.pending[prep.pending_count++] = *pending;
 }
 
-static void prep_pending_remove(unsigned long index)
+static void prep_pending_remove(uint32_t index)
 {
 	prep.pending[index] = prep.pending[--prep.pending_count];
 }
 
 static struct program_entry *program_find(GLuint vertex_shader, GLuint fragment_shader)
 {
-	unsigned long hash = (vertex_shader * 2654435761UL) ^ fragment_shader;
+	uint32_t hash = (vertex_shader * 2654435761UL) ^ fragment_shader;
 	struct program_entry *entry;
 
 	for (entry = program_buckets[hash % PROGRAM_BUCKETS]; entry; entry = entry->next)
@@ -565,7 +565,7 @@ static BOOL prep_start(const struct xgpu_program_key *recorded)
 them, waiting for the driver, a new map's start; bgfx's are let go) */
 static void prep_collect(double deadline, BOOL wait)
 {
-	unsigned long index = 0;
+	uint32_t index = 0;
 	double now = prep_seconds();
 
 	while (index < prep.pending_count)
@@ -672,7 +672,7 @@ far as the frame's room goes. One whose shaders failed, or that this
 machine draws with another program or target, is done without a draw */
 static void prep_pipelines_frame(void)
 {
-	unsigned long index, drawn = 0;
+	uint32_t index, drawn = 0;
 
 	if (!prep_pipelines_left() || !bg_active())
 		return;
@@ -739,7 +739,7 @@ static void prep_frame(void)
 			prep_pipelines_frame();
 		if (!prep_pipelines_left() || !prep.loading)
 		{
-			platform_log("pipelines: %s: %lu of %lu listed made at the loading screen, in %.1f s", prep.map,
+			platform_log("pipelines: %s: %u of %u listed made at the loading screen, in %.1f s", prep.map,
 				prep.pipelines_made, prep.pipelines.count, prep_seconds() - prep.started);
 			prep.loading = FALSE;
 			prep_pipelines_free();
@@ -757,7 +757,7 @@ static void prep_frame(void)
 	{
 		/* (in play, a driver that compiles as it is asked would stop the
 		frame: the draws make what is left, as before) */
-		platform_log("shaders: %s: %lu of %lu keys made %s in %.1f s; the rest at their draws",
+		platform_log("shaders: %s: %u of %u keys made %s in %.1f s; the rest at their draws",
 			prep.map, prep.done, prep.total, prep.where, start - prep.started);
 		prep.reported = TRUE;
 		xgpu_shader_key_list_free(&prep.keys);
@@ -776,7 +776,7 @@ static void prep_frame(void)
 	prep.done = prep.next > prep.pending_count ? prep.next - prep.pending_count : 0;
 	if (prep.next >= prep.keys.count && !prep.pending_count)
 	{
-		platform_log("shaders: %s: %lu keys, %lu programs made%s, %lu failed, in %.1f s %s", prep.map, prep.total,
+		platform_log("shaders: %s: %u keys, %u programs made%s, %u failed, in %.1f s %s", prep.map, prep.total,
 			prep.made, prep_in_parallel() ? " in parallel" : "", prep.failed, prep_seconds() - prep.started,
 			prep.loading ? prep.where : "(some in play)");
 		prep.reported = TRUE;
@@ -797,7 +797,7 @@ static void prep_frame(void)
 static void prep_begin(const char *map, BOOL loading)
 {
 	const char *stock;
-	unsigned long stock_size = 0, before;
+	uint32_t stock_size = 0, before;
 	char path[1100];
 	FILE *file;
 
@@ -832,13 +832,13 @@ static void prep_begin(const char *map, BOOL loading)
 	if ((file = fopen(path, "rb")) != NULL)
 	{
 		char *text = NULL;
-		long size;
+		int32_t size;
 
 		if (fseek(file, 0, SEEK_END) == 0 && (size = ftell(file)) > 0 && size < (8L << 20) &&
 			fseek(file, 0, SEEK_SET) == 0 && (text = malloc((size_t)size)) != NULL &&
 			fread(text, 1, (size_t)size, file) == (size_t)size)
 		{
-			unsigned long whole = (unsigned long)size;
+			uint32_t whole = (uint32_t)size;
 
 			/* (not a last line cut short by a crash) */
 			while (whole && text[whole - 1] != '\n')
@@ -856,7 +856,7 @@ static void prep_begin(const char *map, BOOL loading)
 	/* (each once: the stock list's and the map's own may both have one) */
 	if (prep.pipelines.count > 1)
 	{
-		unsigned long index, kept = 0;
+		uint32_t index, kept = 0;
 
 		qsort(prep.pipelines.keys, prep.pipelines.count, sizeof(prep.pipelines.keys[0]), prep_pipeline_order);
 		for (index = 0; index < prep.pipelines.count; index++)
@@ -880,7 +880,7 @@ static void prep_begin(const char *map, BOOL loading)
 	}
 	else
 	{
-		platform_log("shaders: %s: making %lu keys (%lu from the game's list, %lu from this machine's)%s", map,
+		platform_log("shaders: %s: making %u keys (%u from the game's list, %u from this machine's)%s", map,
 			prep.total, before, prep.total - before, loading ? " at the loading screen" : "");
 	}
 }
@@ -1003,7 +1003,7 @@ static void prep_hitches(void)
 	}
 	if (now - hitches.map_start >= HITCH_WINDOW_SECONDS)
 	{
-		platform_log("frame hitches: %s's first minute had %lu over %.0f ms (worst %.1f ms, %.0f ms in all)",
+		platform_log("frame hitches: %s's first minute had %u over %.0f ms (worst %.1f ms, %.0f ms in all)",
 			hitches.map, hitches.count, hitches.seconds * 1000.0, hitches.worst * 1000.0, hitches.total * 1000.0);
 		hitches.counting = FALSE;
 	}
@@ -1016,7 +1016,7 @@ microseconds in it, -1 where not known. The ticks are the recording's on
 every build and renderer, so two runs' frames cover the same game. Based on
 work by goatbutt and the OpenH1 team) */
 /* (port/linux/game/determinism_check.c's) */
-long determinism_check_ticks_done(void);
+int32_t determinism_check_ticks_done(void);
 
 static struct
 {
@@ -1041,7 +1041,7 @@ static void prep_frame_log(void)
 {
 	double now;
 	long long cpu_ns, cpu;
-	long tick;
+	int32_t tick;
 
 	if (!frame_log.checked)
 	{
@@ -1065,7 +1065,7 @@ static void prep_frame_log(void)
 	if (tick >= 0 && frame_log.last > 0.0)
 	{
 		cpu = cpu_ns >= 0 && frame_log.cpu_ns >= 0 ? (cpu_ns - frame_log.cpu_ns) / 1000 : -1;
-		fprintf(frame_log.file, "%ld %lld %lld\n", tick, (long long)((now - frame_log.last) * 1e6), cpu);
+		fprintf(frame_log.file, "%d %lld %lld\n", tick, (long long)((now - frame_log.last) * 1e6), cpu);
 	}
 	frame_log.last = now;
 	frame_log.cpu_ns = cpu_ns;

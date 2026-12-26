@@ -1,6 +1,6 @@
 """Split screen players joining an online game already under way (#1788).
 
-The preview of a game in progress (port/linux/game/lobby_screen.c) lets
+The preview of a game in progress (games/halo/ui/native/lobby_screen.c) lets
 more players of this machine join with player 1 (ADD PLAYERS). Checked here:
 
 - the room check: the players joining from here are compared with the spots
@@ -10,7 +10,7 @@ more players of this machine join with player 1 (ADD PLAYERS). Checked here:
 - the main menu under Online Games (an invite, Discord's Join or a party
   opens it there) leaves the joins and the game being joined alone while
   SELECT PROFILE is up over it, as the Multiplayer menu does
-  (source/interface/ui_widget_event_handler_functions.c's
+  (games/halo/ui/ui_widget_event_handler_functions.c's
   main_menu_initialize), and clears them as before otherwise.
 
 The functions are taken from the game's source and compiled with stand-ins.
@@ -23,8 +23,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-LOBBY = (ROOT / "port" / "linux" / "game" / "lobby_screen.c").read_text(encoding="utf-8")
-HANDLERS = (ROOT / "source" / "interface" / "ui_widget_event_handler_functions.c").read_text(encoding="utf-8")
+LOBBY = (ROOT / "games" / "halo" / "ui" / "native" / "lobby_screen.c").read_text(encoding="utf-8")
+HANDLERS = (ROOT / "games" / "halo" / "ui" / "ui_widget_event_handler_functions.c").read_text(encoding="utf-8")
 
 
 def function(source, name):
@@ -199,7 +199,7 @@ def test_b_in_a_quarter_never_uses_the_deleted_widget(tmp_path):
     back = function(LOBBY, "lobby_screen_add_players_back")
     assert back.index("*widget_gone = widget_within(widget, quarter);") < back.index(
         "ui_widget_port_replace(quarter, empty)")
-    widget_source = (ROOT / "source" / "interface" / "ui_widget.c").read_text(encoding="utf-8")
+    widget_source = (ROOT / "games" / "halo" / "ui" / "ui_widget.c").read_text(encoding="utf-8")
     hook = widget_source[widget_source.index("event->controller_index, widget, &widget_gone))"):]
     hook = hook[:hook.index("#endif")]
     assert "if (widget_gone)\n\t\t\t\t\t\twidget_deleted = TRUE;" in hook

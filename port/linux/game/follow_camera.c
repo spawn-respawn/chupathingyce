@@ -58,18 +58,18 @@ enum
 static struct
 {
 	/* the game time this local player was first seen dead, or NONE alive */
-	long dead_since;
+	int32_t dead_since;
 	/* whether the camera has started following (until the respawn) */
 	boolean following;
 	/* the player followed, or NONE */
-	long watched;
+	int32_t watched;
 } follow_camera_locals[MAXIMUM_LOCAL_PLAYERS] =
 {
 	{ NONE, FALSE, NONE }, { NONE, FALSE, NONE }, { NONE, FALSE, NONE }, { NONE, FALSE, NONE },
 };
 
 /* who last killed each player (by absolute index), or NONE */
-static long follow_camera_killers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+static int32_t follow_camera_killers[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 static boolean follow_camera_killers_cleared = FALSE;
 
 /* the direction each controller's switch was held last frame */
@@ -78,7 +78,7 @@ static short follow_camera_held[MAXIMUM_GAMEPADS];
 /* port_config.c */
 char const *config_string(char const *name);
 double config_real(char const *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 /* input_abstraction.c: Q back, E or the mouse wheel on, held this tick */
 short input_abstraction_port_follow_cycle(short controller_index);
@@ -107,7 +107,7 @@ static short follow_camera_setting(
 	void)
 {
 	static short setting = _follow_camera_off;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	/* (read again when Settings changes it) */
 	if (read_at != config_changes())
@@ -130,16 +130,16 @@ static short follow_camera_setting(
 
 /* display.follow_camera_after: a wait longer than this many seconds, left
 once the death camera is done, is a long one */
-static long follow_camera_after_ticks(
+static int32_t follow_camera_after_ticks(
 	void)
 {
-	static long ticks = 5 * TICKS_PER_SECOND;
-	static unsigned long read_at = (unsigned long)-1;
+	static int32_t ticks = 5 * TICKS_PER_SECOND;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
 		read_at = config_changes();
-		ticks = (long)(PIN(config_real("display.follow_camera_after"), 0.0, 600.0) * TICKS_PER_SECOND);
+		ticks = (int32_t)(PIN(config_real("display.follow_camera_after"), 0.0, 600.0) * TICKS_PER_SECOND);
 	}
 
 	return ticks;
@@ -164,7 +164,7 @@ static boolean follow_camera_engine_holds_spawns(
 
 /* whether this dead player waits long enough to follow someone */
 static boolean follow_camera_long_wait(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -178,8 +178,8 @@ waiting for the next game (late_join.c) in a team game follows its own team
 only, even with none of them alive: it is not in the game yet, and must not
 see where the other team is */
 static boolean follow_camera_can_watch(
-	long self,
-	long player_index)
+	int32_t self,
+	int32_t player_index)
 {
 	struct player_datum *player;
 
@@ -196,20 +196,20 @@ static boolean follow_camera_can_watch(
 /* The next player to follow after `after` (or the first, if it is NONE),
 `direction` 1 on or -1 back, wrapping around; in a team game teammates
 only, unless none of them is alive. NONE if nobody is alive. */
-static long follow_camera_next(
-	long self,
-	long after,
+static int32_t follow_camera_next(
+	int32_t self,
+	int32_t after,
 	short direction)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long candidates[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long count = 0;
-	long position = NONE;
-	long team_index = player_get(self)->team_index;
+	int32_t candidates[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t count = 0;
+	int32_t position = NONE;
+	int32_t team_index = player_get(self)->team_index;
 	/* (a spectating host follows anyone: host_rules.c) */
 	boolean teams = game_engine_has_teams() && !host_rules_host_spectates(self);
-	long pass;
+	int32_t pass;
 
 	/* teammates first, then (with none alive, or no teams) everyone */
 	for (pass = teams ? 0 : 1; pass < 2 && count == 0; pass++)
@@ -224,7 +224,7 @@ static long follow_camera_next(
 			}
 			if (iterator.datum_index == after)
 				position = count;
-			if (count < (long)NUMBEROF(candidates))
+			if (count < (int32_t)NUMBEROF(candidates))
 				candidates[count++] = iterator.datum_index;
 		}
 	}
@@ -237,21 +237,21 @@ static long follow_camera_next(
 
 /* the first player to follow: in a game without teams, who killed this
 one (or `dead` for one who just died), else the leader */
-static long follow_camera_first(
-	long self,
-	long dead)
+static int32_t follow_camera_first(
+	int32_t self,
+	int32_t dead)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long best = NONE;
-	long best_score = 0;
+	int32_t best = NONE;
+	int32_t best_score = 0;
 
 	if (game_engine_has_teams() && !host_rules_host_spectates(self))
 		return follow_camera_next(self, NONE, 1);
 	if (dead != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(dead) < HALO_PORT_MAXIMUM_NETWORK_PLAYERS &&
 		follow_camera_killers_cleared)
 	{
-		long killer = follow_camera_killers[DATUM_INDEX_TO_ABSOLUTE_INDEX(dead)];
+		int32_t killer = follow_camera_killers[DATUM_INDEX_TO_ABSOLUTE_INDEX(dead)];
 
 		if (follow_camera_can_watch(self, killer))
 			return killer;
@@ -259,7 +259,7 @@ static long follow_camera_first(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long score;
+		int32_t score;
 
 		if (!follow_camera_can_watch(self, iterator.datum_index))
 			continue;
@@ -300,13 +300,13 @@ static short follow_camera_pressed(
 
 /* ---------- public code */
 
-long follow_camera_unit(
+int32_t follow_camera_unit(
 	short local_player_index)
 {
-	long self = local_player_get_player_index(local_player_index);
+	int32_t self = local_player_get_player_index(local_player_index);
 	struct player_datum *player;
 	short pressed;
-	long now;
+	int32_t now;
 
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_LOCAL_PLAYERS)
 		return NONE;
@@ -324,7 +324,7 @@ long follow_camera_unit(
 	once, whatever this player's setting */
 	if (late_join_waiting(self) || host_rules_host_spectates(self))
 	{
-		long *watched = &follow_camera_locals[local_player_index].watched;
+		int32_t *watched = &follow_camera_locals[local_player_index].watched;
 
 		if (follow_camera_locals[local_player_index].dead_since == NONE)
 			follow_camera_locals[local_player_index].dead_since = game_time_get();
@@ -359,7 +359,7 @@ long follow_camera_unit(
 		follow_camera_locals[local_player_index].watched = follow_camera_first(self, self);
 	}
 	{
-		long *watched = &follow_camera_locals[local_player_index].watched;
+		int32_t *watched = &follow_camera_locals[local_player_index].watched;
 
 		if (pressed)
 			*watched = follow_camera_next(self, *watched, pressed);
@@ -367,7 +367,7 @@ long follow_camera_unit(
 		{
 			/* the one followed died (or left): their killer in a game
 			without teams, else the next */
-			long dead = *watched;
+			int32_t dead = *watched;
 
 			*watched = game_engine_has_teams() ? follow_camera_next(self, dead, 1) : follow_camera_first(self, dead);
 		}
@@ -377,16 +377,16 @@ long follow_camera_unit(
 }
 
 void follow_camera_player_killed(
-	long killing_player_index,
-	long dead_player_index)
+	int32_t killing_player_index,
+	int32_t dead_player_index)
 {
-	long dead_absolute;
+	int32_t dead_absolute;
 
 	if (!follow_camera_killers_cleared)
 	{
-		long index;
+		int32_t index;
 
-		for (index = 0; index < (long)NUMBEROF(follow_camera_killers); index++)
+		for (index = 0; index < (int32_t)NUMBEROF(follow_camera_killers); index++)
 			follow_camera_killers[index] = NONE;
 		follow_camera_killers_cleared = TRUE;
 	}
@@ -400,8 +400,8 @@ void follow_camera_player_killed(
 void follow_camera_draw(
 	short local_player_index)
 {
-	long watched;
-	long font_index = hud_get_font_index();
+	int32_t watched;
+	int32_t font_index = hud_get_font_index();
 	struct font_header *font;
 	real_argb_color color = *global_real_argb_white;
 	rectangle2d bounds;

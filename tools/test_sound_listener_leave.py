@@ -1,7 +1,7 @@
 """A split screen player who leaves a game under way (#1788's ADD PLAYERS
 makes it common) takes their sound listener with them. A sound they were
 the nearest listener of kept that listener's index, and the sound code's
-next use of it asserted the listener valid (source/sound/sound_manager.c:
+next use of it asserted the listener valid (games/halo/sound/sound_manager.c:
 update_channels, source_distance_squared), a halt in debug builds once
 another sound looked for a channel (another machine joining, say).
 sounds_leave_invalid_listeners moves such sounds to a listener still valid
@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SOUND = (ROOT / "source" / "sound" / "sound_manager.c").read_text(encoding="utf-8")
+SOUND = (ROOT / "games" / "halo" / "sound" / "sound_manager.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

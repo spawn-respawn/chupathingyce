@@ -58,7 +58,7 @@ void ark_halo2_services_start(void)
 
 /* ---------- the providers, for either of Project Ark's titles */
 
-void ark_menu_player_for(int title, long profile_index, struct ark_menu_player *player)
+void ark_menu_player_for(int title, int32_t profile_index, struct ark_menu_player *player)
 {
 	struct delta_identity_user user;
 	char local[ARK_MENU_NAME_SIZE];
@@ -106,7 +106,7 @@ int ark_menu_rank_for(int title, char *text, int size)
 	return DELTA_SERVICE_NOT_YET;
 }
 
-void ark_menu_live_for(int title, long profile_index, struct ark_menu_live *live)
+void ark_menu_live_for(int title, int32_t profile_index, struct ark_menu_live *live)
 {
 	struct delta_social_summary summary;
 
@@ -126,7 +126,7 @@ int ark_menu_join_for(int title, const char *handle, char *line, int size)
 
 /* ---------- Halo 2's */
 
-void ark_halo2_menu_player(long profile_index, struct ark_menu_player *player)
+void ark_halo2_menu_player(int32_t profile_index, struct ark_menu_player *player)
 {
 	ark_menu_player_for(TITLE_HALO2, profile_index, player);
 }
@@ -146,7 +146,7 @@ int ark_halo2_menu_rank(char *text, int size)
 	return ark_menu_rank_for(TITLE_HALO2, text, size);
 }
 
-void ark_halo2_menu_live(long profile_index, struct ark_menu_live *live)
+void ark_halo2_menu_live(int32_t profile_index, struct ark_menu_live *live)
 {
 	ark_menu_live_for(TITLE_HALO2, profile_index, live);
 }

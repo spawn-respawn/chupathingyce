@@ -31,14 +31,14 @@ static struct
 	GLuint program, vertex_array, vertices, instances, light;
 	BOOL failed;
 	int slot;
-	unsigned long generation, light_serial;
-	long vertex_count, instance_count;
+	uint32_t generation, light_serial;
+	int32_t vertex_count, instance_count;
 	GLint to_clip, camera, fade, params, sun, sun_colour, map, bake;
 	GLuint query;
 	BOOL query_pending;
 	double gpu_ms_sum;
-	long gpu_frames;
-	long drawn, skipped, instances_drawn;
+	int32_t gpu_frames;
+	int32_t drawn, skipped, instances_drawn;
 } h3_foliage_gl = { 0, 0, 0, 0, 0, FALSE, -1, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, 0, FALSE, 0.0, 0, 0, 0, 0 };
 
 static const char h3_foliage_vertex_source[] =
@@ -308,7 +308,7 @@ static void h3_foliage_gl_draw(struct halo_h3_foliage_frame const *frame)
 		h3_foliage_gl.light_serial = frame->light_serial;
 		h3_foliage_gl.vertex_count = frame->vertex_count;
 		h3_foliage_gl.instance_count = frame->instance_count;
-		platform_log("h3 foliage: slot %d uploaded: %ld vertices, %ld placements (%.1f MB)", frame->slot, frame->vertex_count,
+		platform_log("h3 foliage: slot %d uploaded: %d vertices, %d placements (%.1f MB)", frame->slot, frame->vertex_count,
 			frame->instance_count, ((double)frame->vertex_count * H3_FOLIAGE_VERTEX_FLOATS * 4 +
 			(double)frame->instance_count * (H3_FOLIAGE_INSTANCE_FLOATS * 4 + 12)) / 1048576.0);
 	}
@@ -335,7 +335,7 @@ static void h3_foliage_gl_draw(struct halo_h3_foliage_frame const *frame)
 			h3_foliage_gl.gpu_ms_sum += (double)ns / 1e6;
 			if (++h3_foliage_gl.gpu_frames >= 120)
 			{
-				platform_log("h3 foliage: GPU %.3f ms a frame (mean of %ld); draws %.1f a frame, %.1f skipped (no texture), %.0f placements",
+				platform_log("h3 foliage: GPU %.3f ms a frame (mean of %d); draws %.1f a frame, %.1f skipped (no texture), %.0f placements",
 					h3_foliage_gl.gpu_ms_sum / h3_foliage_gl.gpu_frames, h3_foliage_gl.gpu_frames, (double)h3_foliage_gl.drawn / h3_foliage_gl.gpu_frames,
 					(double)h3_foliage_gl.skipped / h3_foliage_gl.gpu_frames, (double)h3_foliage_gl.instances_drawn / h3_foliage_gl.gpu_frames);
 				h3_foliage_gl.gpu_ms_sum = 0.0;

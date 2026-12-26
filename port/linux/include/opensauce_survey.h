@@ -1,7 +1,7 @@
 /*
 OPENSAUCE_SURVEY.H
 
-The log of an OpenSauce map (port/linux/game/opensauce_survey.c): the
+The log of an OpenSauce map (games/halo/compatibility/opensauce_survey.c): the
 survey of a map as it is checked, what its scripts name that the game
 lacks, its resource misses and the loader's corrections. It runs for any
 map with OpenSauce's header, and for every Custom Edition map in SPV3 mode
@@ -14,6 +14,7 @@ are empty.
 
 #ifndef OPENSAUCE_SURVEY_H
 #define OPENSAUCE_SURVEY_H
+#include <stdint.h>
 
 #if defined(HALO_CUSTOM_EDITION) && !defined(HALO_CONSOLE) && !defined(HALO_XBOX_CONSOLE)
 
@@ -34,7 +35,7 @@ for a map with OpenSauce's header (any map in SPV3 mode). tags is the tag
 data as read, at the tag cache's base. A map without the header outside
 SPV3 mode is not logged, and ends the last one's survey */
 void opensauce_survey_map(char const *map_name, void const *cache_header, void const *tags,
-	unsigned long tag_data_size, unsigned long file_size);
+	uint32_t tag_data_size, uint32_t file_size);
 
 /* whether a cache's header (its first 0x800 bytes) is one the survey logs:
 OpenSauce's header in it, or SPV3 mode */
@@ -49,7 +50,7 @@ compiled (hs_compile.c), counted for the map's summary */
 void opensauce_survey_note_missing_function(char const *name);
 void opensauce_survey_note_missing_global(char const *name);
 /* the map's scripts compiled: the counts logged and cleared */
-void opensauce_survey_scripts_summary(long dropped_scripts, long scripts, long dropped_globals, long globals);
+void opensauce_survey_scripts_summary(int32_t dropped_scripts, int32_t scripts, int32_t dropped_globals, int32_t globals);
 
 /* a resource (a bitmap's pixels or a sound's samples) a tag asked a resource
 map for that it does not have */
@@ -69,7 +70,7 @@ static __inline boolean opensauce_survey_wanted(void const *cache_header)
 	return FALSE;
 }
 static __inline void opensauce_survey_map(char const *map_name, void const *cache_header, void const *tags,
-	unsigned long tag_data_size, unsigned long file_size)
+	uint32_t tag_data_size, uint32_t file_size)
 {
 	(void)map_name;
 	(void)cache_header;
@@ -84,8 +85,8 @@ static __inline void opensauce_survey_checked(char const *map_name, char const *
 }
 static __inline void opensauce_survey_note_missing_function(char const *name) { (void)name; }
 static __inline void opensauce_survey_note_missing_global(char const *name) { (void)name; }
-static __inline void opensauce_survey_scripts_summary(long dropped_scripts, long scripts, long dropped_globals,
-	long globals)
+static __inline void opensauce_survey_scripts_summary(int32_t dropped_scripts, int32_t scripts, int32_t dropped_globals,
+	int32_t globals)
 {
 	(void)dropped_scripts;
 	(void)scripts;

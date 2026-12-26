@@ -38,8 +38,8 @@ enum
 struct ce_gearbox_map
 {
 	char name[CE_GEARBOX_MAPS_NAME_SIZE];
-	unsigned long tags_checksum;
-	unsigned long looks;
+	uint32_t tags_checksum;
+	uint32_t looks;
 };
 
 /* ---------- globals */
@@ -50,9 +50,9 @@ static struct ce_gearbox_map const ce_gearbox_maps[] =
 };
 
 /* what the map loaded relies on (enum ce_look, flags) */
-static unsigned long ce_gearbox_maps_looks;
+static uint32_t ce_gearbox_maps_looks;
 /* the maps loaded so far (ce_gearbox_maps_loads) */
-static unsigned long ce_gearbox_maps_load_count;
+static uint32_t ce_gearbox_maps_load_count;
 
 /* (the names of enum ce_look, as Chimera's list names them, for the log) */
 static char const *const ce_look_names[NUMBER_OF_CE_LOOKS] =
@@ -105,7 +105,7 @@ void ce_gearbox_maps_clear(
 	ce_gearbox_maps_load_count++;
 }
 
-unsigned long ce_gearbox_maps_loads(
+uint32_t ce_gearbox_maps_loads(
 	void)
 {
 	return ce_gearbox_maps_load_count;
@@ -113,8 +113,8 @@ unsigned long ce_gearbox_maps_loads(
 
 void ce_gearbox_maps_select(
 	char const *map_name,
-	long cache_version,
-	unsigned long tags_checksum)
+	int32_t cache_version,
+	uint32_t tags_checksum)
 {
 	char name[CE_GEARBOX_MAPS_NAME_SIZE];
 	char looks[512];

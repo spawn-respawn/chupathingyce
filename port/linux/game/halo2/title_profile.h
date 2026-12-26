@@ -26,13 +26,13 @@ enum
 };
 
 /* a game's field's value (TRUE), or none kept (FALSE) */
-boolean title_profile_get(long player_profile_index, int title, char const *field, char *value, size_t size);
+boolean title_profile_get(int32_t player_profile_index, int title, char const *field, char *value, size_t size);
 /* a game's field kept (TRUE); FALSE with no profile or nowhere to write */
-boolean title_profile_set(long player_profile_index, int title, char const *field, char const *value);
+boolean title_profile_set(int32_t player_profile_index, int title, char const *field, char const *value);
 /* whether the profile keeps anything for the game yet */
-boolean title_profile_exists(long player_profile_index, int title);
+boolean title_profile_exists(int32_t player_profile_index, int title);
 /* the name the profile plays under in a game: the game's own name when it
 keeps one, else the profile's; FALSE with neither (no profile) */
-boolean title_profile_name_get(long player_profile_index, int title, char *name, size_t size);
+boolean title_profile_name_get(int32_t player_profile_index, int title, char *name, size_t size);
 
 #endif

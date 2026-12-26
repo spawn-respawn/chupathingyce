@@ -25,7 +25,7 @@ int main(int argc, char **argv)
 		bgfx_telemetry_frames_reset(&frames);
 		for (index = 2; index < argc; index++)
 			bgfx_telemetry_frame(&frames, atof(argv[index]));
-		printf("count=%lu\nmin=%.2f\navg=%.2f\np50=%.2f\np99=%.2f\nmax=%.2f\nhitches=%lu\n", frames.count,
+		printf("count=%u\nmin=%.2f\navg=%.2f\np50=%.2f\np99=%.2f\nmax=%.2f\nhitches=%u\n", frames.count,
 			frames.min_ms, bgfx_telemetry_frames_average(&frames), bgfx_telemetry_frames_percentile(&frames, 50.0),
 			bgfx_telemetry_frames_percentile(&frames, 99.0), frames.max_ms, frames.hitches);
 		return 0;
@@ -38,12 +38,12 @@ int main(int argc, char **argv)
 			bgfx_telemetry_compile(&compiles, atof(argv[index]));
 		/* (a frame's worth counted together, as Metal's are) */
 		bgfx_telemetry_compiles_add(&compiles, 0, 0.0, 999.0);
-		printf("count=%lu\ntotal=%.2f\nslowest=%.2f\n", compiles.count, compiles.total_ms, compiles.slowest_ms);
+		printf("count=%u\ntotal=%.2f\nslowest=%.2f\n", compiles.count, compiles.total_ms, compiles.slowest_ms);
 		return 0;
 	}
 	if (!strcmp(argv[1], "failures"))
 	{
-		unsigned long logged = 0;
+		uint32_t logged = 0;
 
 		for (index = 2; index < argc; index++)
 			printf("%d\n", bgfx_telemetry_first_failure(&logged, atoi(argv[index])));

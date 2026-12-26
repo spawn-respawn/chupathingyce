@@ -23,6 +23,7 @@ nothing, so the code compiles as before.
 
 #ifndef __XBOX_ADDRESS_H
 #define __XBOX_ADDRESS_H
+#include <stdint.h>
 
 /* the builds whose Xbox addresses are not their pointers: the 64-bit builds
 (HALO_64BIT) and the 32-bit ones whose window is not at 0x80000000
@@ -159,8 +160,8 @@ first 128 MB of the window where it is. Both are inline: they are on every
 tag read, which the game does thousands of times a frame. With the window
 at its linked address both are the identity, as in the other 32-bit
 builds. */
-extern unsigned long platform_contiguous_base;
-extern unsigned long platform_contiguous_size;
+extern uint32_t platform_contiguous_base;
+extern uint32_t platform_contiguous_size;
 
 #define XBOX_WINDOW_LINKED_BASE 0x80000000UL
 #define XBOX_WINDOW_LINKED_SIZE 0x08000000UL
@@ -168,7 +169,7 @@ extern unsigned long platform_contiguous_size;
 #define XPTR(type) type *
 #define XBOX_NULL NULL
 
-static __inline__ __attribute__((always_inline)) void *xbox_window_pointer(unsigned long address)
+static __inline__ __attribute__((always_inline)) void *xbox_window_pointer(uint32_t address)
 {
 	return address - XBOX_WINDOW_LINKED_BASE < XBOX_WINDOW_LINKED_SIZE ?
 		(void *)(address - XBOX_WINDOW_LINKED_BASE + platform_contiguous_base) : (void *)address;
@@ -176,15 +177,15 @@ static __inline__ __attribute__((always_inline)) void *xbox_window_pointer(unsig
 
 static __inline__ __attribute__((always_inline)) void *xbox_window_address(void const *pointer)
 {
-	unsigned long value = (unsigned long)pointer;
+	uint32_t value = (uint32_t)pointer;
 
 	return value - platform_contiguous_base < XBOX_WINDOW_LINKED_SIZE ?
 		(void *)(value - platform_contiguous_base + XBOX_WINDOW_LINKED_BASE) : (void *)value;
 }
 
-#define xbox_pointer(address) xbox_window_pointer((unsigned long)(address))
+#define xbox_pointer(address) xbox_window_pointer((uint32_t)(address))
 #define xbox_address(pointer) xbox_window_address((void const *)(pointer))
-#define POINTER_BITS(pointer) ((unsigned long)(pointer))
+#define POINTER_BITS(pointer) ((uint32_t)(pointer))
 
 #else
 
@@ -192,7 +193,7 @@ static __inline__ __attribute__((always_inline)) void *xbox_window_address(void 
 #define XBOX_NULL NULL
 #define xbox_pointer(address) ((void *)(address))
 #define xbox_address(pointer) ((void *)(pointer))
-#define POINTER_BITS(pointer) ((unsigned long)(pointer))
+#define POINTER_BITS(pointer) ((uint32_t)(pointer))
 
 #endif
 

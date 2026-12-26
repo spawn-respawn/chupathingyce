@@ -1,0 +1,164 @@
+namespace chupa.serialization
+
+// SHA-256 over one bounded byte view. No allocation; the caller keeps the
+// input and output storage. Used by content-addressed manifests and banks.
+
+const SHA256_K: [u32; 64] = [1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986, 2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344, 430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298]
+const SHA256_H: [u32; 8] = [1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225]
+
+fn sha_rotr(value: u32, count: u32) -> u32 {
+    (value >> count) | (value << (32 - count))
+}
+
+fn sha_add(a: u32, b: u32) -> u32 {
+    std.u32.wrapping_add(a, b)
+}
+
+fn sha_compress(state: [u32; 8], block: [u8], offset: u64) -> [u32; 8] {
+    let w: [u32; 64] = [0; 64]
+    let i: u32 = 0
+    while i < 16 {
+        let p = offset + i.to_u64() * 4
+        w[i] = block[p].to_u32() << 24 | block[p + 1].to_u32() << 16 |
+               block[p + 2].to_u32() << 8 | block[p + 3].to_u32()
+        i += 1
+    }
+    i = 16
+    while i < 64 {
+        let s0 = sha_rotr(w[i - 15], 7) ^ sha_rotr(w[i - 15], 18) ^ (w[i - 15] >> 3)
+        let s1 = sha_rotr(w[i - 2], 17) ^ sha_rotr(w[i - 2], 19) ^ (w[i - 2] >> 10)
+        w[i] = sha_add(sha_add(sha_add(w[i - 16], s0), w[i - 7]), s1)
+        i += 1
+    }
+    let a = state[0]; let b = state[1]; let c = state[2]; let d = state[3]
+    let e = state[4]; let f = state[5]; let g = state[6]; let h = state[7]
+    i = 0
+    while i < 64 {
+        let s1 = sha_rotr(e, 6) ^ sha_rotr(e, 11) ^ sha_rotr(e, 25)
+        let ch = (e & f) ^ (((e ^ 0xffffffff) & g))
+        let temp1 = sha_add(sha_add(sha_add(sha_add(h, s1), ch), SHA256_K[i]), w[i])
+        let s0 = sha_rotr(a, 2) ^ sha_rotr(a, 13) ^ sha_rotr(a, 22)
+        let maj = (a & b) ^ (a & c) ^ (b & c)
+        let temp2 = sha_add(s0, maj)
+        h = g; g = f; f = e; e = sha_add(d, temp1)
+        d = c; c = b; b = a; a = sha_add(temp1, temp2)
+        i += 1
+    }
+    [
+        sha_add(state[0], a), sha_add(state[1], b), sha_add(state[2], c), sha_add(state[3], d),
+        sha_add(state[4], e), sha_add(state[5], f), sha_add(state[6], g), sha_add(state[7], h),
+    ]
+}
+
+@derive(Copy)
+pub struct Sha256State {
+    state: [u32; 8],
+    tail: [u8; 64],
+    used: u64,
+    total: u64,
+}
+
+pub fn sha256_begin() -> Sha256State {
+    Sha256State { state: SHA256_H, tail: [0; 64], used: 0, total: 0 }
+}
+
+pub fn sha256_update(state: Sha256State, data: [u8]) -> Sha256State {
+    let mut_state = state
+    let offset: u64 = 0
+    while offset < data.len() && mut_state.used != 0 {
+        mut_state.tail[mut_state.used] = data[offset]
+        mut_state.used += 1
+        mut_state.total += 1
+        offset += 1
+        if mut_state.used == 64 {
+            mut_state.state = sha_compress(mut_state.state, mut_state.tail, 0)
+            mut_state.used = 0
+        }
+    }
+    while offset + 64 <= data.len() {
+        mut_state.state = sha_compress(mut_state.state, data, offset)
+        offset += 64
+        mut_state.total += 64
+    }
+    while offset < data.len() {
+        mut_state.tail[mut_state.used] = data[offset]
+        mut_state.used += 1
+        mut_state.total += 1
+        offset += 1
+    }
+    mut_state
+}
+
+pub fn sha256_finalize(state: Sha256State) -> [u8; 32] {
+    let mut_state = state
+    let bits = mut_state.total * 8
+    let used = mut_state.used
+    mut_state.tail[used] = 128
+    let mut_state_after: [u32; 8] = mut_state.state
+    if used < 56 {
+        let i = used + 1
+        while i < 56 {
+            mut_state.tail[i] = 0
+            i += 1
+        }
+        let bit: u32 = 0
+        while bit < 8 {
+            mut_state.tail[63 - bit.to_u64()] = (bits >> (bit * 8)).to_u8()
+            bit += 1
+        }
+        mut_state_after = sha_compress(mut_state.state, mut_state.tail, 0)
+    } else {
+        let i = used + 1
+        while i < 64 {
+            mut_state.tail[i] = 0
+            i += 1
+        }
+        mut_state_after = sha_compress(mut_state.state, mut_state.tail, 0)
+        let block: [u8; 64] = [0; 64]
+        let bit: u32 = 0
+        while bit < 8 {
+            block[63 - bit.to_u64()] = (bits >> (bit * 8)).to_u8()
+            bit += 1
+        }
+        mut_state_after = sha_compress(mut_state_after, block, 0)
+    }
+    let digest: [u8; 32] = [0; 32]
+    let word: u32 = 0
+    while word < 8 {
+        let v = mut_state_after[word]
+        digest[word.to_u64() * 4] = (v >> 24).to_u8()
+        digest[word.to_u64() * 4 + 1] = (v >> 16).to_u8()
+        digest[word.to_u64() * 4 + 2] = (v >> 8).to_u8()
+        digest[word.to_u64() * 4 + 3] = v.to_u8()
+        word += 1
+    }
+    digest
+}
+
+pub fn sha256(data: [u8]) -> [u8; 32] {
+    sha256_finalize(sha256_update(sha256_begin(), data))
+}
+
+test "SHA-256 matches canonical vectors" {
+    let abc: [u8; 3] = [97, 98, 99]
+    let got = sha256(abc)
+    let expect: [u8; 32] = [
+        0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
+        0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad,
+    ]
+    let i: u64 = 0
+    while i < 32 { assert got[i] == expect[i]; i += 1 }
+    let empty: [u8; 0] = []
+    let empty_hash = sha256(empty)
+    assert empty_hash[0] == 0xe3 && empty_hash[31] == 0x55
+}
+
+
+test "streaming SHA-256 matches one-shot input" {
+    let data: [u8; 9] = [49, 50, 51, 52, 53, 54, 55, 56, 57]
+    let state = sha256_update(sha256_begin(), data[0..4])
+    let split = sha256_finalize(sha256_update(state, data[4..9]))
+    let one = sha256(data)
+    let i: u64 = 0
+    while i < 32 { assert split[i] == one[i]; i += 1 }
+}

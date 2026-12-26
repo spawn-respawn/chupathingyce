@@ -84,7 +84,7 @@ bytes in OpenCE's version 35, and the 16 further bytes carry the mode (byte
 grenades (0x27 and 0x28: FRAG GRENADES and PLASMA GRENADES, the count plus
 one, 0 the game's own; the host alone reads them; the rest reserved). Every
 machine sanitizes them the same way: an out-of-range byte becomes its default,
-never clamped. `port/linux/game/network_rules.c` holds the rules.
+never clamped. `games/halo/multiplayer/native/network_rules.c` holds the rules.
 
 - **As a client**: our build reads a 35+ host's record and plays SWAT and
   Hardcore. A game of Gun Game or Infection is still left cleanly with a

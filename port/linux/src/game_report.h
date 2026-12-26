@@ -14,6 +14,7 @@ Plain C, no threads and no network: the host tests build it too.
 
 #ifndef __GAME_REPORT_H
 #define __GAME_REPORT_H
+#include <stdint.h>
 
 #include "browser.h"
 
@@ -35,7 +36,7 @@ most: its length */
 int game_report_json_name(char *out, int size, const unsigned short *name, int length);
 
 /* the bytes a report of these lines takes at most, with prefix and extra */
-unsigned long game_report_size(const char *prefix, const struct browser_report_player *players, int count,
+uint32_t game_report_size(const char *prefix, const struct browser_report_player *players, int count,
 	const char *extra);
 
 /* a report as JSON, allocated (the caller frees it), or NULL (no lines, or

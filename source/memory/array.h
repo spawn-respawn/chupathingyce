@@ -18,8 +18,8 @@ header included in hcex build.
 
 struct dynamic_array
 {
-	long element_size;
-	long count;
+	int32_t element_size;
+	int32_t count;
 	void *elements;
 };
 
@@ -27,21 +27,21 @@ struct dynamic_array
 
 void dynamic_array_new(
 	struct dynamic_array *array,
-	long element_size);
+	int32_t element_size);
 boolean dynamic_array_resize(
 	struct dynamic_array *array,
-	long count);
+	int32_t count);
 void dynamic_array_delete(
 	struct dynamic_array *array);
-long dynamic_array_add_element(
+int32_t dynamic_array_add_element(
 	struct dynamic_array *array);
 void *dynamic_array_get_element(
 	struct dynamic_array *array,
-	long index,
-	long element_size);
+	int32_t index,
+	int32_t element_size);
 void dynamic_array_delete_element(
 	struct dynamic_array *array,
-	long index);
+	int32_t index);
 void static_array_new(
 	unsigned char *count,
 	void *elements,

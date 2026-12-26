@@ -21,33 +21,33 @@ void h3_vehicle_stall_gather(
 	struct h3_cache *cache);
 /* (the level's make: h3_effects.inc) the Halo 3 effects this file plays,
 made named: the cache's tag of the k-th, NONE past the last */
-long h3_vehicle_stall_effect(
-	long k);
+int32_t h3_vehicle_stall_effect(
+	int32_t k);
 
 /* (damage.c, where an object takes damage on the machine that deals it and
 where a client plays the host's damage) a vehicle a damage effect with the
 EMP side effect reaches is stalled */
 void h3_vehicle_stall_damage(
-	long object_index,
+	int32_t object_index,
 	struct damage_data const *damage);
 /* a vehicle stalled from now (again: its time begins again); FALSE if it
 is not one that stalls (h3_equipment.c: a vehicle in the power drainer's
 field, each tick) */
 boolean h3_vehicle_stall_begin(
-	long vehicle_index);
+	int32_t vehicle_index);
 /* (units.c: a vehicle's power and its driver's controls; the vehicle
 physics) whether it is stalled now */
 boolean h3_vehicle_stalled(
-	long vehicle_index);
+	int32_t vehicle_index);
 /* (the vehicle physics) TRUE while it is stalled, with what its speed over
 the ground loses this second (world units a second, each second; 0 while it
 still rolls on) */
 boolean h3_vehicle_stall_slowing(
-	long vehicle_index,
+	int32_t vehicle_index,
 	real *deceleration);
 /* TRUE: that is the whole of its slowing, its own coasting given back (the Prowler) */
 boolean h3_vehicle_stall_slowing_whole(
-	long vehicle_index);
+	int32_t vehicle_index);
 
 /* each tick, on every machine (halo2_mode.c) */
 void h3_vehicle_stall_update(void);

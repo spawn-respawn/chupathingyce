@@ -59,28 +59,28 @@ int config_boolean(const char *name)
 	return 1;
 }
 
-long config_integer(const char *name)
+int32_t config_integer(const char *name)
 {
 	(void)name;
 	return 2323;
 }
 
-void *csmemset(void *buffer, long c, unsigned long size)
+void *csmemset(void *buffer, int32_t c, uint32_t size)
 {
 	return memset(buffer, (int)c, size);
 }
 
-unsigned long csstrlen(const char *s1)
+uint32_t csstrlen(const char *s1)
 {
 	return strlen(s1);
 }
 
-long csstrncmp(const char *s1, const char *s2, unsigned long size)
+int32_t csstrncmp(const char *s1, const char *s2, uint32_t size)
 {
 	return strncmp(s1, s2, size);
 }
 
-char *csstrncpy(char *s1, const char *s2, unsigned long size)
+char *csstrncpy(char *s1, const char *s2, uint32_t size)
 {
 	return strncpy(s1, s2, size);
 }
@@ -97,7 +97,7 @@ const char *transport_error_to_string(short code)
 	return "error";
 }
 
-struct transport_endpoint *create_transport_endpoint(long type)
+struct transport_endpoint *create_transport_endpoint(int32_t type)
 {
 	(void)type;
 	return &listener;
@@ -126,7 +126,7 @@ struct transport_endpoint *accept_endpoint(struct transport_endpoint *listening_
 	return &client;
 }
 
-short set_endpoint_blocking(struct transport_endpoint *endpoint, long blocking)
+short set_endpoint_blocking(struct transport_endpoint *endpoint, int32_t blocking)
 {
 	(void)endpoint;
 	(void)blocking;
@@ -141,7 +141,7 @@ boolean endpoint_readable(struct transport_endpoint *endpoint, word timeout)
 	return state.client_open && state.offset < state.size;
 }
 
-long read_endpoint(struct transport_endpoint *endpoint, void *buffer, long size)
+int32_t read_endpoint(struct transport_endpoint *endpoint, void *buffer, int32_t size)
 {
 	size_t count = state.size - state.offset;
 
@@ -153,10 +153,10 @@ long read_endpoint(struct transport_endpoint *endpoint, void *buffer, long size)
 		count = (size_t)size;
 	memcpy(buffer, state.data + state.offset, count);
 	state.offset += count;
-	return (long)count;
+	return (int32_t)count;
 }
 
-long write_endpoint(struct transport_endpoint *endpoint, const void *buffer, long size)
+int32_t write_endpoint(struct transport_endpoint *endpoint, const void *buffer, int32_t size)
 {
 	(void)buffer;
 	if (endpoint == &client && !state.client_open)

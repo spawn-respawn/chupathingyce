@@ -1,0 +1,34 @@
+Package {
+    name: "chupa_navigation_blood"
+    version: "0.1.0"
+    entry: "chupa.navigation"
+    ffi: Ffi { symbols: [
+        "chupa_blood_navigation_begin",
+        "chupa_blood_navigation_step",
+        "chupa_blood_navigation_result",
+        "chupa_host_surface_read_polygon",
+        "chupa_host_surface_segment_clear",
+        "chupa_blood_surface_build_begin",
+        "chupa_blood_surface_build_step",
+        "chupa_blood_surface_project",
+        "chupa_blood_surface_project_below",
+        "chupa_blood_surface_project_near",
+        "chupa_blood_surface_component",
+        "chupa_blood_surface_query_begin",
+        "chupa_blood_surface_query_step",
+        "chupa_blood_surface_query_result",
+        "chupa_blood_surface_route_straighten",
+        "chupa_blood_surface_route_straighten_checked",
+        "chupa_blood_surface_route_current",
+        "chupa_blood_surface_jump_candidate",
+        "chupa_host_surface_jobs_clear",
+        "chupa_blood_surface_jobs_reset",
+        "chupa_blood_surface_jobs_submit",
+        "chupa_blood_surface_jobs_refresh",
+        "chupa_blood_surface_jobs_step",
+        "chupa_blood_surface_jobs_active",
+        "chupa_blood_surface_jobs_status",
+        "chupa_blood_surface_jobs_take",
+        "chupa_blood_surface_jobs_cancel",
+    ] }
+}

@@ -3,16 +3,17 @@
    map's little-endian floats on every machine (rasterizer_vertex_byte_order.h). */
 #ifndef __RASTERIZER_TRANSPARENT_ENCLOSURE_H
 #define __RASTERIZER_TRANSPARENT_ENCLOSURE_H
+#include <stdint.h>
 
 static boolean rasterizer_transparent_encloses(
-	byte const *outer, long outer_count, long outer_stride,
-	word const *indices, long triangle_count, boolean strip,
-	byte const *inner, long inner_count, long inner_stride)
+	byte const *outer, int32_t outer_count, int32_t outer_stride,
+	word const *indices, int32_t triangle_count, boolean strip,
+	byte const *inner, int32_t inner_count, int32_t inner_stride)
 {
 	real outer_points[64][3], inner_point[3];
 	real points[64][3], center[3] = {0}, extent = 0, epsilon;
 	short welded[64], triangles[128][3];
-	long i, j, k, unique_count = 0, face_count = 0;
+	int32_t i, j, k, unique_count = 0, face_count = 0;
 
 	if (!outer || !inner || !indices || outer_count < 4 || outer_count > 64 ||
 		inner_count <= 0 || inner_count > 1024 || triangle_count < 4 || triangle_count > 128 ||
@@ -65,7 +66,7 @@ static boolean rasterizer_transparent_encloses(
 	}
 	for (i = 0; i < triangle_count; ++i)
 	{
-		long start = strip ? i : 3 * i;
+		int32_t start = strip ? i : 3 * i;
 		short ids[3];
 		real ab[3], ac[3], normal[3], length, distance = 0;
 		for (k = 0; k < 3; ++k)
@@ -148,7 +149,7 @@ static boolean rasterizer_transparent_encloses(
 		for (k = 0; k < 3; ++k)
 		{
 			short a = triangles[i][k], b = triangles[i][(k + 1) % 3];
-			long reverse = 0, forward = 0, edge;
+			int32_t reverse = 0, forward = 0, edge;
 			for (j = 0; j < face_count; ++j)
 			{
 				for (edge = 0; edge < 3; ++edge)

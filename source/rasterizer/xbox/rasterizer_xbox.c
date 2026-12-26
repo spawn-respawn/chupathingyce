@@ -423,6 +423,11 @@ symbols in this file:
 #include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
 #include "scenario/scenario.h"
 #include "stubbs_looks.h" /* port: port/linux/game/stubbs_looks.c */
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include <stdbool.h>
+#include "structures/native_bsp_runtime.h"
+#include "xgpu.h"
+#endif
 
 /* ---------- constants */
 
@@ -693,12 +698,12 @@ struct point_light_geometry_parameters
 	real runtime_cosine_cutoff_angle;
 	real specular_radius_multiplier;
 	real runtime_sine_cutoff_angle;
-	long unused[2];
+	int32_t unused[2];
 };
 
 struct point_light_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct point_light_geometry_parameters geometry;
 };
 
@@ -826,8 +831,8 @@ extern struct window_data window_globals;
 
 /* the shadow tables of the SetRenderStateSmart family; that object owns them,
  * this one only primes them from the XDK's own shadows at initialization. */
-extern unsigned long renderstate_table[D3DRS_MAX];
-extern unsigned long texturestagestate_table[D3DTSS_MAXSTAGES][D3DTSS_MAX];
+extern uint32_t renderstate_table[D3DRS_MAX];
+extern uint32_t texturestagestate_table[D3DTSS_MAXSTAGES][D3DTSS_MAX];
 extern D3DBaseTexture *texture_table[D3DTSS_MAXSTAGES];
 
 #ifdef HALO_CONSOLE_ANAMORPHIC_SCREEN
@@ -930,7 +935,7 @@ void rasterizer_spin_end(
 }
 
 void _rasterizer_set_vblank_callback(
-	void (*callback)(unsigned long))
+	void (*callback)(uint32_t))
 {
 	IDirect3DDevice8_SetVerticalBlankCallback(
 		global_d3d_device,
@@ -1165,7 +1170,7 @@ void rasterizer_set_pixel_shader(
 		if (rasterizer_debug_options.statistics_mode == 2)
 			rasterizer_frame_statistics.pixel_shader_pushbuffer_bytes +=
 				(4 + unique_constant_0 + unique_constant_1) * combiner_count *
-					sizeof(unsigned long) + 32;
+					sizeof(uint32_t) + 32;
 	}
 	else
 	{
@@ -1179,7 +1184,7 @@ void rasterizer_set_pixel_shader(
 }
 
 void rasterizer_set_model_lighting_point_light(
-	long light_index,
+	int32_t light_index,
 	short constant_index,
 	struct rasterizer_model_lighting_constants *lighting_constants)
 {
@@ -1374,7 +1379,7 @@ boolean rasterizer_set_texture_non_blocking(
 	short stage,
 	short type,
 	short usage,
-	long bitmap_definition_index,
+	int32_t bitmap_definition_index,
 	short bitmap_sequence_index)
 {
 	struct bitmap_data *bitmap = NULL;
@@ -1395,7 +1400,7 @@ boolean rasterizer_set_texture_non_blocking(
 		usage != _bitmap_usage_bump_map) &&
 		bitmap_definition_index != NONE)
 	{
-		long bitmap_count = bitmap_group_get(bitmap_definition_index)->bitmaps.count;
+		int32_t bitmap_count = bitmap_group_get(bitmap_definition_index)->bitmaps.count;
 
 		if (bitmap_count > 0)
 		{
@@ -1422,7 +1427,7 @@ boolean rasterizer_set_texture_non_blocking(
 	}
 	if (!bitmap)
 	{
-		long default_definition_index =
+		int32_t default_definition_index =
 			global_rasterizer_data->default_textures[type].index;
 
 		if (default_definition_index != NONE)
@@ -1453,6 +1458,42 @@ boolean rasterizer_set_texture_non_blocking(
 	return FALSE;
 }
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+uint32_t rasterizer_native_bsp_mirror_target(void)
+{
+	if (!global_d3d_texture_render_secondary || !global_d3d_texture_render_secondary->Data)
+		return 0;
+	const struct xgpu_render_target *target =
+		xgpu_render_target_find(global_d3d_texture_render_secondary->Data);
+	/* Shader 51 projects to the secondary target's full 320x240 logical extent. */
+	if (!target || !target->written || target->sample_count > 1 || target->foveated_eye ||
+		target->width != RASTERIZER_TARGET_RENDER_SECONDARY_WIDTH ||
+		target->height != RASTERIZER_TARGET_RENDER_SECONDARY_HEIGHT)
+		return 0;
+	return target->texture;
+}
+
+uint32_t rasterizer_native_bsp_shadow_target(bool convolved)
+{
+	const D3DTexture *texture = convolved ? global_d3d_texture_shadow_secondary :
+		global_d3d_texture_shadow_primary;
+	if (!texture || !texture->Data)
+		return 0;
+	const struct xgpu_render_target *target = xgpu_render_target_find(texture->Data);
+	if (!target || !target->written || target->sample_count > 1 || target->foveated_eye)
+		return 0;
+	return target->texture;
+}
+
+uint32_t rasterizer_native_bsp_water_ripples(short levels)
+{
+	if (levels < 0 || levels > RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS)
+		return 0;
+	return xgpu_bsp_water_ripples((const D3DBaseTexture *)global_d3d_texture_water,
+		levels ? levels : RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS);
+}
+#endif
+
 void rasterizer_set_target_as_texture(
 	short stage,
 	short target,
@@ -1473,7 +1514,7 @@ void rasterizer_set_target_as_texture(
 			if (!render_primary->Data)
 			{
 				D3DSurface *d3d_backbuffer;
-				long result;
+				int32_t result;
 
 				IDirect3DDevice8_GetBackBuffer(
 					global_d3d_device,
@@ -1691,7 +1732,7 @@ void rasterizer_set_target(
 	IDirect3DDevice8_SetViewport(global_d3d_device, &viewport);
 	if (clear)
 	{
-		unsigned long clear_flags = D3DCLEAR_TARGET;
+		uint32_t clear_flags = D3DCLEAR_TARGET;
 
 		if (target == _rasterizer_target_render_primary ||
 			target == _rasterizer_target_render_secondary)
@@ -2086,7 +2127,7 @@ boolean rasterizer_set_texture_bitmap_data(
 
 boolean rasterizer_set_texture_direct(
 	short stage,
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short bitmap_index)
 {
 	boolean success = FALSE;
@@ -2097,7 +2138,7 @@ boolean rasterizer_set_texture_direct(
 		stage>=0 && stage<RASTERIZER_MAXIMUM_TEXTURE_STAGES);
 	if (bitmap_group_index != NONE)
 	{
-		long bitmap_count = bitmap_group_get(bitmap_group_index)->bitmaps.count;
+		int32_t bitmap_count = bitmap_group_get(bitmap_group_index)->bitmaps.count;
 
 		if (bitmap_count > 0)
 		{
@@ -2126,7 +2167,7 @@ boolean rasterizer_set_texture_direct(
 
 boolean rasterizer_set_texture_direct_non_blocking(
 	short stage,
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short bitmap_index)
 {
 	boolean texture_pending = FALSE;
@@ -2138,7 +2179,7 @@ boolean rasterizer_set_texture_direct_non_blocking(
 		stage>=0 && stage<RASTERIZER_MAXIMUM_TEXTURE_STAGES);
 	if (bitmap_group_index != NONE)
 	{
-		long bitmap_count = bitmap_group_get(bitmap_group_index)->bitmaps.count;
+		int32_t bitmap_count = bitmap_group_get(bitmap_group_index)->bitmaps.count;
 
 		if (bitmap_count > 0)
 			bitmap = bitmap_group_try_and_get_bitmap(
@@ -2168,7 +2209,7 @@ union point2d *rasterizer_set_texture(
 	short stage,
 	short type,
 	short usage,
-	long bitmap_definition_index,
+	int32_t bitmap_definition_index,
 	short bitmap_sequence_index)
 {
 	boolean success = FALSE;
@@ -2190,7 +2231,7 @@ union point2d *rasterizer_set_texture(
 		usage != _bitmap_usage_bump_map) &&
 		bitmap_definition_index != NONE)
 	{
-		long bitmap_count = bitmap_group_get(bitmap_definition_index)->bitmaps.count;
+		int32_t bitmap_count = bitmap_group_get(bitmap_definition_index)->bitmaps.count;
 
 		if (bitmap_count > 0)
 		{
@@ -2217,7 +2258,7 @@ union point2d *rasterizer_set_texture(
 	}
 	if (!success)
 	{
-		long default_definition_index =
+		int32_t default_definition_index =
 			global_rasterizer_data->default_textures[type].index;
 
 		if (default_definition_index != NONE)
@@ -2255,7 +2296,7 @@ void rasterizer_set_framebuffer_blend_function(
 	/* three separate NONE-terminated tables (January .rdata is 4-byte aligned, so
 	 * no single 108-byte array); names, scope and type follow HCEX.pdb's static
 	 * locals of this function (const unsigned long srcblend_table[9], ...). */
-	static const unsigned long srcblend_table[NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS + 1] =
+	static const uint32_t srcblend_table[NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS + 1] =
 	{
 		D3DBLEND_SRCALPHA,
 		D3DBLEND_DESTCOLOR,
@@ -2268,7 +2309,7 @@ void rasterizer_set_framebuffer_blend_function(
 		NONE
 	};
 
-	static const unsigned long destblend_table[NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS + 1] =
+	static const uint32_t destblend_table[NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS + 1] =
 	{
 		D3DBLEND_INVSRCALPHA,
 		D3DBLEND_ZERO,
@@ -2281,7 +2322,7 @@ void rasterizer_set_framebuffer_blend_function(
 		NONE
 	};
 
-	static const unsigned long blendop_table[NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS + 1] =
+	static const uint32_t blendop_table[NUMBER_OF_SHADER_FRAMEBUFFER_BLEND_FUNCTIONS + 1] =
 	{
 		D3DBLENDOP_ADD,
 		D3DBLENDOP_ADD,
@@ -2322,7 +2363,7 @@ static void rasterizer_stubbs_vector_palette(
 	void)
 {
 	static D3DPalette *installed = NULL;
-	unsigned long const *palette;
+	uint32_t const *palette;
 	D3DCOLOR *palette_data = NULL;
 	short stage;
 
@@ -2564,7 +2605,7 @@ buffer and its copy. */
 static void rasterizer_screen_width_update(
 	void)
 {
-	long width = halo_screen_commit();
+	int32_t width = halo_screen_commit();
 
 	if (width != rasterizer_globals.reserved04.screen_bounds.x1 - rasterizer_globals.reserved04.screen_bounds.x0)
 	{
@@ -2743,7 +2784,7 @@ short rasterizer_get_stencil_mode(
 }
 
 void rasterizer_set_stencil_mode(
-	long stencil_mode)
+	int32_t stencil_mode)
 {
 	short mode;
 
@@ -3218,7 +3259,7 @@ boolean _rasterizer_initialize(
 
 			if (!strcmp(config_string("tuning.present_mode"), "adaptive"))
 			{
-				unsigned long interval = d3d_present_parameters.FullScreen_PresentationInterval;
+				uint32_t interval = d3d_present_parameters.FullScreen_PresentationInterval;
 
 				if (interval == D3DPRESENT_INTERVAL_DEFAULT || interval == D3DPRESENT_INTERVAL_ONE)
 					interval = D3DPRESENT_INTERVAL_ONE_OR_IMMEDIATE;
@@ -3739,8 +3780,8 @@ boolean _rasterizer_initialize(
 void SetupSmartStates(
 	void)
 {
-	long stage_index;
-	long state_index;
+	int32_t stage_index;
+	int32_t state_index;
 
 	for (state_index = 0; state_index < D3DRS_MAX; state_index++)
 		IDirect3DDevice8_GetRenderState(
@@ -3826,10 +3867,10 @@ static void rasterizer_filthy_bitmap_defaults_initialize(
 	word pixels[2];
 	boolean success;
 	HRESULT result;
-	long face_index;
-	long face_count;
-	long pixel_index;
-	long pixel_count;
+	int32_t face_index;
+	int32_t face_count;
+	int32_t pixel_index;
+	int32_t pixel_count;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox.c",

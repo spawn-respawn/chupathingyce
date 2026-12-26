@@ -3,7 +3,7 @@ HALO_DELTA_MARK.H
 
 The mark of a verified Delta player on the scoreboard (display.verified_mark):
 the letter Delta, U+0394, drawn as text in the platform logos' column
-(source/game/game_engine.c). The maps' fonts have no Greek, so the font tags
+(games/halo/multiplayer/game_engine.c). The maps' fonts have no Greek, so the font tags
 draw it as this outline triangle, the size of the font's capitals
 (source/text/font_group.c), and so does the high-res text when its font has
 no Delta of its own (port/linux/src/text_hires.c). Plain types only: the

@@ -1,0 +1,528 @@
+namespace chupa.render
+
+// Values follow the portable C enum in render/texel_decode.h.
+@derive(Copy, Eq)
+pub enum TexelFormat {
+    A8R8G8B8,
+    X8R8G8B8,
+    R5G6B5,
+    A1R5G5B5,
+    X1R5G5B5,
+    A4R4G4B4,
+    L8,
+    AL8,
+    A8,
+    A8L8,
+    P8,
+    G8B8,
+    R8B8,
+    R6G5B5,
+    L16,
+    V16U16,
+    A8B8G8R8,
+    B8G8R8A8,
+    R8G8B8A8,
+    R5G5B5A1,
+    R4G4B4A4,
+    YUY2,
+    UYVY,
+    D24S8,
+    D16,
+}
+
+@derive(Copy, Eq)
+pub enum TexelOrder { Linear, Morton }
+
+pub struct TexelLayout {
+    format: TexelFormat,
+    width: u32,
+    height: u32,
+    depth: u32,
+    order: TexelOrder,
+    pitch_bytes: u64,
+}
+
+fn format_code(format: TexelFormat) -> u32 {
+    match format {
+        .A8R8G8B8 => 1, .X8R8G8B8 => 2, .R5G6B5 => 3, .A1R5G5B5 => 4,
+        .X1R5G5B5 => 5, .A4R4G4B4 => 6, .L8 => 7, .AL8 => 8, .A8 => 9,
+        .A8L8 => 10, .P8 => 11, .G8B8 => 12, .R8B8 => 13, .R6G5B5 => 14,
+        .L16 => 15, .V16U16 => 16, .A8B8G8R8 => 17, .B8G8R8A8 => 18,
+        .R8G8B8A8 => 19, .R5G5B5A1 => 20, .R4G4B4A4 => 21, .YUY2 => 22,
+        .UYVY => 23, .D24S8 => 24, .D16 => 25,
+    }
+}
+
+pub fn texel_format_from_code(code: u32) -> TexelFormat fails { TextureError } {
+    match code {
+        1 => .A8R8G8B8, 2 => .X8R8G8B8, 3 => .R5G6B5, 4 => .A1R5G5B5,
+        5 => .X1R5G5B5, 6 => .A4R4G4B4, 7 => .L8, 8 => .AL8, 9 => .A8,
+        10 => .A8L8, 11 => .P8, 12 => .G8B8, 13 => .R8B8, 14 => .R6G5B5,
+        15 => .L16, 16 => .V16U16, 17 => .A8B8G8R8, 18 => .B8G8R8A8,
+        19 => .R8G8B8A8, 20 => .R5G5B5A1, 21 => .R4G4B4A4, 22 => .YUY2,
+        23 => .UYVY, 24 => .D24S8, 25 => .D16,
+        _ => fail TextureError.InvalidFormat { code: code },
+    }
+}
+
+fn order_from_code(code: u32) -> TexelOrder fails { TextureError } {
+    match code {
+        0 => .Linear,
+        1 => .Morton,
+        _ => fail TextureError.InvalidLayout { code: code },
+    }
+}
+
+fn texel_bytes(format: TexelFormat) -> u64 {
+    match format {
+        .A8R8G8B8 | .X8R8G8B8 | .V16U16 | .A8B8G8R8 | .B8G8R8A8 |
+        .R8G8B8A8 | .D24S8 => 4,
+        .R5G6B5 | .A1R5G5B5 | .X1R5G5B5 | .A4R4G4B4 | .A8L8 | .G8B8 |
+        .R8B8 | .R6G5B5 | .L16 | .R5G5B5A1 | .R4G4B4A4 | .YUY2 |
+        .UYVY | .D16 => 2,
+        .L8 | .AL8 | .A8 | .P8 => 1,
+    }
+}
+
+fn texel_argb(a: u32, r: u32, g: u32, b: u32) -> u32 {
+    (a << 24) | (r << 16) | (g << 8) | b
+}
+
+fn load16(source: [u8], at: u64) -> u32 {
+    source[at].to_u32() | (source[at + 1].to_u32() << 8)
+}
+
+fn load32(source: [u8], at: u64) -> u32 {
+    load16(source, at) | (source[at + 2].to_u32() << 16) | (source[at + 3].to_u32() << 24)
+}
+
+fn load_palette(palette: [u8], index: u32) -> u32 {
+    let at = index.to_u64() * 4
+    palette[at].to_u32() | (palette[at + 1].to_u32() << 8) |
+        (palette[at + 2].to_u32() << 16) | (palette[at + 3].to_u32() << 24)
+}
+
+fn convert_texel(format: TexelFormat, source: [u8], at: u64, palette: [u8], full_range: bool) -> u32 {
+    match format {
+        .A8R8G8B8 => load32(source, at),
+        .X8R8G8B8 => load32(source, at) | 0xff000000,
+        .R5G6B5 => {
+            let v = load16(source, at)
+            texel_argb(255, texel_scale(v >> 11, 5, full_range), texel_scale((v >> 5) & 63, 6, full_range), texel_scale(v & 31, 5, full_range))
+        },
+        .A1R5G5B5 => {
+            let v = load16(source, at)
+            texel_argb(if (v & 0x8000) != 0 { 255 } else { 0 },
+                texel_scale((v >> 10) & 31, 5, full_range),
+                texel_scale((v >> 5) & 31, 5, full_range),
+                texel_scale(v & 31, 5, full_range))
+        },
+        .X1R5G5B5 => {
+            let v = load16(source, at)
+            texel_argb(255, texel_scale((v >> 10) & 31, 5, full_range), texel_scale((v >> 5) & 31, 5, full_range), texel_scale(v & 31, 5, full_range))
+        },
+        .A4R4G4B4 => {
+            let v = load16(source, at)
+            texel_argb(texel_expand4(v >> 12), texel_expand4((v >> 8) & 15), texel_expand4((v >> 4) & 15), texel_expand4(v & 15))
+        },
+        .L8 => texel_argb(255, source[at].to_u32(), source[at].to_u32(), source[at].to_u32()),
+        .AL8 => {
+            let value = source[at].to_u32()
+            texel_argb(value, value, value, value)
+        },
+        .A8 => texel_argb(source[at].to_u32(), 255, 255, 255),
+        .A8L8 => {
+            let value = source[at].to_u32()
+            texel_argb(source[at + 1].to_u32(), value, value, value)
+        },
+        .P8 => {
+            if palette.len() != 0 {
+                load_palette(palette, source[at].to_u32())
+            } else {
+                let value = source[at].to_u32()
+                texel_argb(255, value, value, value)
+            }
+        },
+        .G8B8 => texel_argb(255, source[at].to_u32(), source[at + 1].to_u32(), 0),
+        .R8B8 => texel_argb(255, source[at + 1].to_u32(), 0, source[at].to_u32()),
+        .R6G5B5 => {
+            let v = load16(source, at)
+            texel_argb(255, texel_scale(v >> 10, 6, full_range), texel_scale((v >> 5) & 31, 5, full_range), texel_scale(v & 31, 5, full_range))
+        },
+        .L16 | .D16 => {
+            let value = source[at + 1].to_u32()
+            texel_argb(255, value, value, value)
+        },
+        .V16U16 => texel_argb(255, source[at + 1].to_u32(), source[at + 3].to_u32(), 0),
+        .A8B8G8R8 => texel_argb(source[at + 3].to_u32(), source[at].to_u32(),
+            source[at + 1].to_u32(), source[at + 2].to_u32()),
+        .B8G8R8A8 => texel_argb(source[at].to_u32(), source[at + 1].to_u32(),
+            source[at + 2].to_u32(), source[at + 3].to_u32()),
+        .R8G8B8A8 => texel_argb(source[at].to_u32(), source[at + 3].to_u32(),
+            source[at + 2].to_u32(), source[at + 1].to_u32()),
+        .R5G5B5A1 => {
+            let v = load16(source, at)
+            texel_argb(if (v & 1) != 0 { 255 } else { 0 },
+                texel_scale(v >> 11, 5, full_range),
+                texel_scale((v >> 6) & 31, 5, full_range),
+                texel_scale((v >> 1) & 31, 5, full_range))
+        },
+        .R4G4B4A4 => {
+            let v = load16(source, at)
+            texel_argb(texel_expand4(v & 15), texel_expand4(v >> 12),
+                texel_expand4((v >> 8) & 15), texel_expand4((v >> 4) & 15))
+        },
+        .D24S8 => {
+            let value = source[at + 3].to_u32()
+            texel_argb(255, value, value, value)
+        },
+        .YUY2 | .UYVY => 0,
+    }
+}
+
+fn texel_expand4(v: u32) -> u32 { v * 0x11 }
+fn texel_expand5(v: u32) -> u32 { (v << 3) | (v >> 2) }
+fn texel_expand6(v: u32) -> u32 { (v << 2) | (v >> 4) }
+fn texel_scale(v: u32, bits: u32, full_range: bool) -> u32 {
+    if !full_range {
+        if bits == 4 { return texel_expand4(v) }
+        if bits == 5 { return texel_expand5(v) }
+        if bits == 6 { return texel_expand6(v) }
+        return v
+    }
+    if bits == 4 { return v * 17 }
+    if bits == 5 { return v * 255 / 31 }
+    if bits == 6 { return v * 255 / 63 }
+    v
+}
+
+fn yuv_channel(value: i32) -> u32 {
+    if value <= 0 {
+        0
+    } else if value >= 255 * 256 {
+        255
+    } else {
+        (value >> 8).to_u32()
+    }
+}
+
+fn convert_yuv(format: TexelFormat, source: [u8], pair_at: u64, x: u64) -> u32 {
+    let luma_offset: u64 = if format == .UYVY { 1 } else { 0 }
+    let luma_at = pair_at + luma_offset + (x & 1) * 2
+    let c = source[luma_at].to_i32() - 16
+    let d = source[pair_at + 1 - luma_offset].to_i32() - 128
+    let e = source[pair_at + 3 - luma_offset].to_i32() - 128
+    texel_argb(255, yuv_channel(298 * c + 409 * e + 128),
+        yuv_channel(298 * c - 100 * d - 208 * e + 128),
+        yuv_channel(298 * c + 516 * d + 128))
+}
+
+fn decode_linear(layout: TexelLayout, stride: u64, rows: u64, paired: bool,
+    source: [u8], palette: [u8], mut output: [u8], full_range: bool) {
+    let source_at: u64 = 0
+    let remaining = source.len()
+    let output_at: u64 = 0
+    let row: u64 = 0
+    while row < rows {
+        let row_bytes = if remaining < layout.pitch_bytes { remaining } else { layout.pitch_bytes }
+        let mut_texels = row_bytes / stride
+        if paired {
+            mut_texels = mut_texels - (mut_texels & 1)
+        }
+        let texels = if mut_texels > layout.width.to_u64() { layout.width.to_u64() } else { mut_texels }
+        let x: u64 = 0
+        while x < texels {
+            let texel = if paired {
+                let pair_at = source_at + (x & 0xfffffffffffffffe) * stride
+                convert_yuv(layout.format, source, pair_at, x)
+            } else {
+                convert_texel(layout.format, source, source_at + x * stride, palette, full_range)
+            }
+            write_u32(mut output, output_at + x * 4, texel)
+            x += 1
+        }
+        let row_output_bytes = layout.width.to_u64() * 4
+        let written_bytes = texels * 4
+        let at = output_at + written_bytes
+        while at < output_at + row_output_bytes {
+            output[at] = 0
+            at += 1
+        }
+        output_at += row_output_bytes
+        if row_bytes != 0 {
+            source_at += row_bytes
+            remaining -= row_bytes
+        }
+        row += 1
+    }
+}
+
+@overflow(wrap)
+fn morton_next(offset: u64, mask: u64) -> u64 {
+    (offset - mask) & mask
+}
+
+@overflow(wrap)
+fn decode_morton(layout: TexelLayout, stride: u64, source: [u8], palette: [u8],
+    mut output: [u8], full_range: bool) {
+    let axes: [u32; 3] = [layout.width, layout.height, layout.depth]
+    let masks: [u64; 3] = [0; 3]
+    let bit: u64 = 1
+    while axes[0] > 1 || axes[1] > 1 || axes[2] > 1 {
+        let axis: u64 = 0
+        while axis < 3 {
+            if axes[axis] > 1 {
+                masks[axis] = masks[axis] | bit
+                bit <<= 1
+                axes[axis] >>= 1
+            }
+            axis += 1
+        }
+    }
+    let output_at: u64 = 0
+    let z: u64 = 0
+    let mz: u64 = 0
+    while z < layout.depth.to_u64() {
+        let y: u64 = 0
+        let my: u64 = 0
+        while y < layout.height.to_u64() {
+            let row = my | mz
+            let x: u64 = 0
+            let mx: u64 = 0
+            while x < layout.width.to_u64() {
+                let texel = convert_texel(layout.format, source,
+                    (row | mx) * stride, palette, full_range)
+                write_u32(mut output, output_at, texel)
+                output_at += 4
+                mx = morton_next(mx, masks[0])
+                x += 1
+            }
+            my = morton_next(my, masks[1])
+            y += 1
+        }
+        mz = morton_next(mz, masks[2])
+        z += 1
+    }
+}
+
+fn power_of_two(value: u32) -> bool {
+    value != 0 && (value & (value - 1)) == 0
+}
+
+fn decode_texel_mode(layout: TexelLayout, source: [u8], palette: [u8],
+    mut destination: [u8], full_range: bool) -> bool fails { TextureError } {
+    if layout.width == 0 || layout.height == 0 || layout.depth == 0 {
+        fail TextureError.InvalidDimensions { code: 1 }
+    }
+    if layout.format == .P8 && palette.len() != 0 && palette.len() < 1024 {
+        fail TextureError.InvalidPalette { code: 1 }
+    }
+    let capacity = destination.len() / 4
+    if layout.height.to_u64() > capacity / layout.width.to_u64() / layout.depth.to_u64() {
+        fail TextureError.ShortDestination { code: 1 }
+    }
+    let rows = layout.height.to_u64() * layout.depth.to_u64()
+    let stride = texel_bytes(layout.format)
+    let paired = layout.format == .YUY2 || layout.format == .UYVY
+    if layout.order == .Linear && layout.pitch_bytes != 0 {
+        decode_linear(layout, stride, rows, paired, source, palette, mut destination, full_range)
+        return true
+    }
+    if layout.order == .Morton && !paired && power_of_two(layout.width) &&
+        power_of_two(layout.height) && power_of_two(layout.depth) &&
+        rows * layout.width.to_u64() <= source.len() / stride {
+        decode_morton(layout, stride, source, palette, mut destination, full_range)
+        return true
+    }
+    fail TextureError.InvalidLayout { code: 2 }
+}
+
+pub fn decode_texel(layout: TexelLayout, source: [u8], palette: [u8],
+    mut destination: [u8]) -> bool fails { TextureError } {
+    decode_texel_mode(layout, source, palette, mut destination, false)?
+}
+
+pub fn decode_texel_full_range(layout: TexelLayout, source: [u8], palette: [u8],
+    mut destination: [u8]) -> bool fails { TextureError } {
+    decode_texel_mode(layout, source, palette, mut destination, true)?
+}
+
+pub fn texel_decode(layout: TexelLayout, source: [u8], palette: [u8],
+    mut destination: [u8]) -> bool {
+    try { decode_texel_mode(layout, source, palette, mut destination, false)? }
+    catch {
+        TextureError.InvalidFormat { .. } | TextureError.InvalidDimensions { .. } |
+        TextureError.InvalidLayout { .. } | TextureError.ShortSource { .. } |
+        TextureError.ShortDestination { .. } | TextureError.InvalidPalette { .. } => false,
+    }
+}
+
+pub fn texel_decode_full_range(layout: TexelLayout, source: [u8], palette: [u8],
+    mut destination: [u8]) -> bool {
+    try { decode_texel_mode(layout, source, palette, mut destination, true)? }
+    catch {
+        TextureError.InvalidFormat { .. } | TextureError.InvalidDimensions { .. } |
+        TextureError.InvalidLayout { .. } | TextureError.ShortSource { .. } |
+        TextureError.ShortDestination { .. } | TextureError.InvalidPalette { .. } => false,
+    }
+}
+
+@export("chupa_blood_render_texel_decode")
+pub fn ffi_texel_decode(format: u32, width: u32, height: u32, depth: u32,
+    order: u32, pitch_bytes: u64, source: [u8], palette: [u8],
+    mut destination: [u8]) -> bool {
+    texel_decode_native(format, width, height, depth, order, pitch_bytes, source, palette, mut destination)
+}
+
+pub fn texel_decode_native(format: u32, width: u32, height: u32, depth: u32,
+    order: u32, pitch_bytes: u64, source: [u8], palette: [u8],
+    mut destination: [u8]) -> bool {
+    try {
+            let parsed_format = texel_format_from_code(format)?
+            let parsed_order = order_from_code(order)?
+            let layout = TexelLayout {
+                format: parsed_format, width: width, height: height, depth: depth,
+                order: parsed_order, pitch_bytes: pitch_bytes,
+            }
+            decode_texel_mode(layout, source, palette, mut destination, false)?
+        } catch {
+            TextureError.InvalidFormat { .. } | TextureError.InvalidDimensions { .. } |
+            TextureError.InvalidLayout { .. } | TextureError.ShortSource { .. } |
+            TextureError.ShortDestination { .. } | TextureError.InvalidPalette { .. } => false,
+        }
+}
+
+test "rectangular Morton layout maps both axes" {
+    let layout = TexelLayout {
+        format: .L8, width: 4, height: 2, depth: 1, order: .Morton, pitch_bytes: 0,
+    }
+    let source: [u8; 8] = [0, 1, 2, 3, 4, 5, 6, 7]
+    let expected: [u32; 8] = [
+        0xff000000, 0xff010101, 0xff040404, 0xff050505,
+        0xff020202, 0xff030303, 0xff060606, 0xff070707,
+    ]
+    let output: [u8; 32] = [0; 32]
+    assert texel_decode(layout, source, [], mut output)
+    let i: u64 = 0
+    while i < 8 {
+        let v = output[i*4].to_u32() | (output[i*4+1].to_u32() << 8) |
+            (output[i*4+2].to_u32() << 16) | (output[i*4+3].to_u32() << 24)
+        assert v == expected[i]
+        i += 1
+    }
+}
+
+test "Morton volumes reject incomplete input without writing" {
+    let layout = TexelLayout {
+        format: .L8, width: 4, height: 2, depth: 2, order: .Morton, pitch_bytes: 0,
+    }
+    let source: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    let output: [u8; 64] = [0; 64]
+    assert !texel_decode(layout, source[..15], [], mut output)
+    assert output[0] == 0 && output[63] == 0
+    assert !texel_decode(layout, source, [], mut output[..63])
+    let expected: [u32; 16] = [
+        0xff000000, 0xff010101, 0xff080808, 0xff090909,
+        0xff020202, 0xff030303, 0xff0a0a0a, 0xff0b0b0b,
+        0xff040404, 0xff050505, 0xff0c0c0c, 0xff0d0d0d,
+        0xff060606, 0xff070707, 0xff0e0e0e, 0xff0f0f0f,
+    ]
+    assert texel_decode(layout, source, [], mut output)
+    let i: u64 = 0
+    while i < 16 {
+        let v = output[i*4].to_u32() | (output[i*4+1].to_u32() << 8) |
+            (output[i*4+2].to_u32() << 16) | (output[i*4+3].to_u32() << 24)
+        assert v == expected[i]
+        i += 1
+    }
+    let invalid = TexelLayout {
+        format: .L8, width: 1, height: 3, depth: 2, order: .Morton, pitch_bytes: 0,
+    }
+    assert !texel_decode(invalid, source, [], mut output)
+    let huge = TexelLayout {
+        format: .L8, width: 0xffffffff, height: 0xffffffff, depth: 0xffffffff,
+        order: .Linear, pitch_bytes: 1,
+    }
+    assert !texel_decode(huge, source, [], mut output)
+}
+
+test "linear pitch and truncated slices zero fill" {
+    let layout = TexelLayout {
+        format: .R5G6B5, width: 3, height: 2, depth: 2, order: .Linear, pitch_bytes: 5,
+    }
+    let source: [u8; 13] = [
+        0, 0xf8, 0xe0, 7, 0x5a,
+        0x1f, 0, 0xff, 0xff, 0x5a,
+        0, 0xf8, 0x5a,
+    ]
+    let expected: [u32; 12] = [
+        0xffff0000, 0xff00ff00, 0, 0xff0000ff, 0xffffffff, 0,
+        0xffff0000, 0, 0, 0, 0, 0,
+    ]
+    let output: [u8; 50] = [0x5a; 50]
+    assert texel_decode(layout, source, [], mut output[1..49])
+    let i: u64 = 0
+    while i < 12 {
+        let at = 1 + i * 4
+        let v = output[at].to_u32() | (output[at+1].to_u32() << 8) |
+            (output[at+2].to_u32() << 16) | (output[at+3].to_u32() << 24)
+        assert v == expected[i]
+        i += 1
+    }
+    assert output[0] == 0x5a && output[49] == 0x5a
+    let empty: [u8; 0] = []
+    assert texel_decode(layout, empty, [], mut output[1..49])
+    let i: u64 = 0
+    while i < 48 { assert output[1 + i] == 0; i += 1 }
+}
+
+test "packed YUV pairs preserve boundaries and padding" {
+    let layout = TexelLayout {
+        format: .YUY2, width: 3, height: 1, depth: 1, order: .Linear, pitch_bytes: 6,
+    }
+    let yuy2: [u8; 6] = [16, 128, 235, 128, 82, 90]
+    let uyvy: [u8; 8] = [128, 16, 128, 235, 90, 82, 240, 82]
+    let output: [u8; 12] = [0; 12]
+    assert texel_decode(layout, yuy2, [], mut output)
+    let p0 = output[0].to_u32() | (output[1].to_u32() << 8) | (output[2].to_u32() << 16) | (output[3].to_u32() << 24)
+    let p1 = output[4].to_u32() | (output[5].to_u32() << 8) | (output[6].to_u32() << 16) | (output[7].to_u32() << 24)
+    assert p0 == 0xff000000 && p1 == 0xffffffff
+    let p2 = output[8].to_u32() | (output[9].to_u32() << 8) | (output[10].to_u32() << 16) | (output[11].to_u32() << 24)
+    assert p2 == 0
+    let uyvy_layout = TexelLayout {
+        format: .UYVY, width: 3, height: 1, depth: 1, order: .Linear, pitch_bytes: 6,
+    }
+    assert texel_decode(uyvy_layout, uyvy, [], mut output)
+    let p0 = output[0].to_u32() | (output[1].to_u32() << 8) | (output[2].to_u32() << 16) | (output[3].to_u32() << 24)
+    let p1 = output[4].to_u32() | (output[5].to_u32() << 8) | (output[6].to_u32() << 16) | (output[7].to_u32() << 24)
+    let p2 = output[8].to_u32() | (output[9].to_u32() << 8) | (output[10].to_u32() << 16) | (output[11].to_u32() << 24)
+    assert p0 == 0xff000000 && p1 == 0xffffffff && p2 == 0
+    let padded = TexelLayout {
+        format: .UYVY, width: 3, height: 1, depth: 1, order: .Linear, pitch_bytes: 8,
+    }
+    assert texel_decode(padded, uyvy, [], mut output)
+    let p2 = output[8].to_u32() | (output[9].to_u32() << 8) | (output[10].to_u32() << 16) | (output[11].to_u32() << 24)
+    assert p2 == 0xffff0100
+    let truncated: [u8; 3] = [128, 16, 128]
+    assert texel_decode(padded, truncated, [], mut output)
+    assert output[0] == 0 && output[1] == 0 && output[2] == 0 && output[3] == 0
+    let morton_yuv = TexelLayout {
+        format: .UYVY, width: 2, height: 1, depth: 1, order: .Morton, pitch_bytes: 0,
+    }
+    assert !texel_decode(morton_yuv, uyvy, [], mut output)
+}
+
+test "palette validation falls back to grayscale" {
+    let layout = TexelLayout {
+        format: .P8, width: 1, height: 1, depth: 1, order: .Linear, pitch_bytes: 1,
+    }
+    let source: [u8; 1] = [255]
+    let palette: [u8; 1024] = [0; 1024]
+    let output: [u8; 4] = [0; 4]
+    assert !texel_decode(layout, source, palette[..1023], mut output)
+    assert output[0] == 0
+    assert texel_decode(layout, source, palette, mut output)
+    assert output[0] == 0
+    assert texel_decode(layout, source, [], mut output)
+    assert output[0] == 0xff && output[1] == 0xff && output[2] == 0xff && output[3] == 0xff
+}
