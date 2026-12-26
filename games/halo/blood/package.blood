@@ -1,0 +1,9 @@
+Package {
+    name: "chupa.halo"
+    version: "0.1.0"
+    entry: "chupa.halo"
+    deps: [
+        Dep { name: "chupa.engine", source: .Path { path: "../../../engine/chupa" }, allow_ffi: true }
+    ]
+    ffi: Ffi { symbols: [] }
+}

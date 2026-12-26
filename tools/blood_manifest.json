@@ -1296,6 +1296,20 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
+    "games/halo/blood/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo/blood/state_clock.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "games/halo/multiplayer/game_engine.blood": {
       "kind": "implementation",
       "status": "not-extracted",

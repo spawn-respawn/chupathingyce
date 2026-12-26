@@ -1,0 +1,32 @@
+# chupa.halo — Halo game layer in Blood
+
+This package is the destination for Halo-specific game logic migrated out of
+the C decompilation (`games/halo/` and `source/`). It depends on the reusable
+`chupa.engine` package; platform window/input/renderer/audio bridges remain
+C/Objective-C.
+
+## Migration status
+
+Migrated:
+
+- `state_clock.blood` — 32-byte CLK1 simulation clock checkpoint validation,
+  encode/decode and commit policy (from `games/halo/state/simulation_clock.c`).
+
+Still C (remaining Halo game layer, approximate sizes):
+
+| Area | C files | Lines |
+| --- | ---: | ---: |
+| `games/halo/state` remaining (pools, live objects, map arrays, script frames) | ~4 | ~600 (.c) plus `.inl` layouts |
+| `games/halo/gameplay` (objects, units, items, devices) | 50 | ~64k |
+| `games/halo/campaign` (AI, scripts, cutscenes, saves) | 70 | ~120k |
+| `games/halo/multiplayer` (network, modes, saved films) | 44 | ~81k |
+| `games/halo/ui` (widgets, HUD, menus) | 61 | ~104k |
+| `games/halo/physics`, `render`, `sound`, `models`, `maps`, `structures`, `camera`, `effects`, `main`, `tags`, `features`, `assets` | 200+ | ~150k |
+| `games/halo/compatibility` (CE/PC, MCC, OpenSauce, SPV3, Shadowrun) | 172 | ~212k |
+| `source/` decompilation units not yet relocated | 577 | ~107k |
+
+Migrate in dependency order: state/clock and checkpoint codecs, then tag and
+object model, gameplay/effects/physics rules, multiplayer, UI, campaign/AI/scripts,
+and compatibility adapters. Each Blood module should carry differential tests
+against its C reference and stay routable through a C adapter while unsupported
+hosts remain.

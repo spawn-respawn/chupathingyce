@@ -1,0 +1,130 @@
+namespace chupa.halo
+
+// First Halo game-layer module moved to Blood: the simulation clock checkpoint
+// record (32-byte CLK1 wire image) and its validation rules. The game layer
+// keeps runtime clock fields in caller-owned state; no globals or host pointers.
+
+pub const CLOCK_BYTES: u64 = 32
+
+@repr(C) @derive(Copy)
+pub struct SimClock {
+    local_time: i32,
+    server_time: i32,
+    speed: f32,
+    leftover_dt: f32,
+    last_local_time_elapsed: i16,
+    initialized: u8,
+    active: u8,
+    paused: u8,
+}
+
+pub fn sim_clock() -> SimClock {
+    SimClock {
+        local_time: 0, server_time: 0, speed: 0.0, leftover_dt: 0.0,
+        last_local_time_elapsed: 0, initialized: 0, active: 0, paused: 0,
+    }
+}
+
+fn put_u32(mut out: [u8], at: u64, value: u32) {
+    out[at] = (value & 255).to_u8()
+    out[at + 1] = ((value >> 8) & 255).to_u8()
+    out[at + 2] = ((value >> 16) & 255).to_u8()
+    out[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+fn get_u32(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+pub fn clock_valid(clock: SimClock) -> bool {
+    clock.initialized <= 1 && clock.active <= 1 && clock.paused <= 1 &&
+        (clock.active == 0 || clock.initialized != 0) &&
+        clock.speed.is_finite() && clock.speed >= 0.0 && clock.speed <= 100.0 &&
+        clock.leftover_dt.is_finite() && clock.leftover_dt >= 0.0 &&
+        clock.leftover_dt < 100.0
+}
+
+fn clock_checksum(wire: [u8]) -> u32 {
+    let crc = chupa.serialization.crc32_update(chupa.serialization.crc32_begin(), wire[0..8])
+    chupa.serialization.crc32_update(crc, wire[12..32]) ^ 0xffffffff
+}
+
+pub fn clock_encode(clock: SimClock, mut wire: [u8]) -> bool {
+    if wire.len() != CLOCK_BYTES || !clock_valid(clock) { return false }
+    wire[0] = clock.initialized
+    wire[1] = clock.active
+    wire[2] = clock.paused
+    wire[3] = 0
+    wire[4] = 67
+    wire[5] = 76
+    wire[6] = 75
+    wire[7] = 49
+    put_u32(mut wire, 12, clock.local_time.to_u32())
+    put_u32(mut wire, 16, clock.last_local_time_elapsed.to_u16().to_u32())
+    put_u32(mut wire, 20, clock.server_time.to_u32())
+    put_u32(mut wire, 24, std.f32.to_bits(clock.speed))
+    put_u32(mut wire, 28, std.f32.to_bits(clock.leftover_dt))
+    put_u32(mut wire, 8, clock_checksum(wire))
+    true
+}
+
+pub fn clock_decode(wire: [u8], mut out: [SimClock]) -> bool {
+    if wire.len() != CLOCK_BYTES || out.len() == 0 { return false }
+    let magic = get_u32(wire, 4)
+    let stored = get_u32(wire, 8)
+    if magic != 0 || stored != 0 {
+        if magic != 0x314b4c43 || stored != clock_checksum(wire) { return false }
+    }
+    let staged = SimClock {
+        local_time: get_u32(wire, 12).to_i32(),
+        server_time: get_u32(wire, 20).to_i32(),
+        speed: std.f32.from_bits(get_u32(wire, 24)),
+        leftover_dt: std.f32.from_bits(get_u32(wire, 28)),
+        last_local_time_elapsed: (get_u32(wire, 16) & 0xffff).to_i32().to_i16(),
+        initialized: wire[0],
+        active: wire[1],
+        paused: wire[2],
+    }
+    if !clock_valid(staged) { return false }
+    out[0] = staged
+    true
+}
+
+pub fn clock_commit(mut state: [SimClock], staged: SimClock) -> bool {
+    if state.len() == 0 || !clock_valid(staged) { return false }
+    state[0] = staged
+    true
+}
+
+test "clock encode decode roundtrips and validates checksum" {
+    let clock = SimClock {
+        local_time: -17, server_time: 42, speed: 2.5, leftover_dt: 0.25,
+        last_local_time_elapsed: -3, initialized: 1, active: 1, paused: 0,
+    }
+    let wire: [u8; 32] = [0; 32]
+    assert clock_encode(clock, mut wire)
+    assert wire[4] == 67 && wire[5] == 76 && wire[6] == 75 && wire[7] == 49
+    let out: [SimClock; 1] = [sim_clock()]
+    assert clock_decode(wire, mut out)
+    let decoded = out[0]
+    assert decoded.local_time == -17 && decoded.server_time == 42
+    assert decoded.speed == 2.5 && decoded.leftover_dt == 0.25
+    assert decoded.last_local_time_elapsed == -3
+    assert decoded.initialized == 1 && decoded.active == 1 && decoded.paused == 0
+    wire[12] = wire[12] ^ 1
+    assert !clock_decode(wire, mut out)
+}
+
+test "clock accepts zeroed historical record and rejects invalid states" {
+    let wire: [u8; 32] = [0; 32]
+    let out: [SimClock; 1] = [sim_clock()]
+    assert clock_decode(wire, mut out)
+    assert out[0].initialized == 0 && out[0].speed == 0.0
+    let clock = sim_clock()
+    clock.active = 1
+    assert !clock_valid(clock)
+    clock.initialized = 1
+    clock.speed = 101.0
+    assert !clock_valid(clock)
+}
