@@ -24,6 +24,9 @@ Migrated:
   `bot_goal_policy_ce.c`).
 - `script_frames.blood` — script thread row frame save/stage pointer rebasing
   and validation (`state/script_frames.c`).
+- `bot_ambitions.blood` — typed ambition lookup, publication/pruning,
+  slot ownership, ranked-guard ordering and release semantics
+  (`features/bots/bot_ambitions.c`).
 
 Still C (remaining Halo game layer, approximate sizes):
 

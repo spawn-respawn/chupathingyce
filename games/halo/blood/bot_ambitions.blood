@@ -1,0 +1,471 @@
+namespace chupa.halo
+
+// Typed ambition lookup and explicit slot ownership (port of
+// games/halo/features/bots/bot_ambitions.c). No leases or goal policy.
+
+pub const BOT_AMBITION_CAPACITY: u32 = 16
+pub const BOT_AMBITION_BOTS_MAX: u32 = 31
+pub const BOT_AMBITION_UNLIMITED: u32 = 0xffffffff
+pub const BOT_AMBITION_ANY_PLAYER: u32 = 0xffffffff
+
+pub const BOT_AMBITION_TYPE_PICKUP: u32 = 0
+pub const BOT_AMBITION_TYPE_DELIVER: u32 = 1
+pub const BOT_AMBITION_TYPE_INTERACT: u32 = 2
+pub const BOT_AMBITION_TYPE_GUARD: u32 = 3
+pub const BOT_AMBITION_TYPE_POI: u32 = 4
+pub const BOT_AMBITION_TYPE_HUNT: u32 = 5
+pub const BOT_AMBITION_TYPE_GUARD_RANKED: u32 = 6
+pub const BOT_AMBITION_TYPE_CONTEST: u32 = 7
+pub const BOT_AMBITION_TYPE_WEAPON: u32 = 8
+pub const BOT_AMBITION_TYPE_EQUIPMENT: u32 = 9
+pub const BOT_AMBITION_TYPE_EXPLORE: u32 = 10
+pub const BOT_AMBITION_TYPE_HIDE: u32 = 11
+pub const BOT_AMBITION_TYPE_OBJECTIVE_PATH: u32 = 12
+pub const BOT_AMBITION_TYPE_COUNT: u32 = 13
+
+@repr(C) @derive(Copy)
+pub struct BotAmbitionIdentity {
+    kind: u32,
+    acting_team: u32,
+    object_key: u32,
+    carrier_key: u32,
+    source_id: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotAmbitionRule {
+    type: u32,
+    identity: BotAmbitionIdentity,
+    team_mask: u32,
+    include_bots: u32,
+    exclude_bots: u32,
+    specific_player: u32,
+    slot_limit: u32,
+    all_bots: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotAmbitionActor {
+    bot_number: u32,
+    player_key: u32,
+    team_index: u32,
+    has_teams: bool,
+    ranks_guards: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotAmbitionScore {
+    utility: f32,
+    distance: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotAmbitionClaim {
+    type: u32,
+    identity: BotAmbitionIdentity,
+    actor: BotAmbitionActor,
+    active: bool,
+}
+
+pub struct BotAmbitions {
+    rules: [BotAmbitionRule; 16],
+    claims: [BotAmbitionClaim; 31],
+    count: u32,
+    last_tick: i64,
+    initialized: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotAmbitionFind {
+    found: bool,
+    selected: u32,
+}
+
+fn empty_identity() -> BotAmbitionIdentity {
+    BotAmbitionIdentity {
+        kind: 0, acting_team: 0, object_key: 0, carrier_key: 0, source_id: 0,
+    }
+}
+
+fn empty_rule() -> BotAmbitionRule {
+    BotAmbitionRule {
+        type: 0, identity: empty_identity(), team_mask: 0, include_bots: 0,
+        exclude_bots: 0, specific_player: 0, slot_limit: 0, all_bots: false,
+    }
+}
+
+fn empty_actor() -> BotAmbitionActor {
+    BotAmbitionActor {
+        bot_number: 0, player_key: 0, team_index: 0, has_teams: false,
+        ranks_guards: false,
+    }
+}
+
+fn empty_claim() -> BotAmbitionClaim {
+    BotAmbitionClaim {
+        type: 0, identity: empty_identity(), actor: empty_actor(), active: false,
+    }
+}
+
+pub fn bot_ambition_identity_equal(a: BotAmbitionIdentity, b: BotAmbitionIdentity) -> bool {
+    a.kind == b.kind && a.acting_team == b.acting_team &&
+        a.object_key == b.object_key && a.carrier_key == b.carrier_key &&
+        a.source_id == b.source_id
+}
+
+pub fn bot_ambitions_new() -> BotAmbitions {
+    BotAmbitions {
+        rules: [empty_rule(); 16],
+        claims: [empty_claim(); 31],
+        count: 0,
+        last_tick: 0,
+        initialized: false,
+    }
+}
+
+pub fn bot_ambitions_reset(mut state: BotAmbitions) {
+    let i: u64 = 0
+    while i < 16 {
+        state.rules[i] = empty_rule()
+        i += 1
+    }
+    i = 0
+    while i < 31 {
+        state.claims[i] = empty_claim()
+        i += 1
+    }
+    state.count = 0
+    state.last_tick = 0
+    state.initialized = false
+}
+
+fn actor_valid(actor: BotAmbitionActor) -> bool {
+    actor.bot_number > 0 && actor.bot_number <= BOT_AMBITION_BOTS_MAX &&
+        actor.player_key != 0xffffffff && (!actor.has_teams || actor.team_index < 32)
+}
+
+fn rule_allowed(rule: BotAmbitionRule, actor: BotAmbitionActor) -> bool {
+    if !actor_valid(actor) || rule.slot_limit == 0 { return false }
+    let bit = 1 << (actor.bot_number - 1)
+    if rule.exclude_bots & bit != 0 || (!rule.all_bots && rule.include_bots & bit == 0) {
+        return false
+    }
+    if rule.specific_player != BOT_AMBITION_ANY_PLAYER &&
+        rule.specific_player != actor.player_key {
+        return false
+    }
+    !actor.has_teams || rule.team_mask & (1 << actor.team_index) != 0
+}
+
+fn ambitions_clock(mut state: BotAmbitions, tick: i64) {
+    if state.initialized && tick < state.last_tick {
+        let i: u64 = 0
+        while i < 31 {
+            state.claims[i].active = false
+            i += 1
+        }
+    }
+    state.last_tick = tick
+    state.initialized = true
+}
+
+fn rule_index(state: BotAmbitions, identity: BotAmbitionIdentity) -> u32 {
+    let i: u64 = 0
+    while i < state.count.to_u64() {
+        if bot_ambition_identity_equal(state.rules[i].identity, identity) {
+            return i.to_u32()
+        }
+        i += 1
+    }
+    BOT_AMBITION_CAPACITY
+}
+
+fn prune(mut state: BotAmbitions) {
+    let owner: u64 = 0
+    while owner < BOT_AMBITION_BOTS_MAX.to_u64() {
+        if state.claims[owner].active {
+            let index = rule_index(state, state.claims[owner].identity)
+            let mut_drop = index == BOT_AMBITION_CAPACITY ||
+                state.claims[owner].type != state.rules[index.to_u64()].type ||
+                !rule_allowed(state.rules[index.to_u64()], state.claims[owner].actor)
+            if !mut_drop {
+                let mut_held: u32 = 0
+                let previous: u64 = 0
+                while previous < owner {
+                    if state.claims[previous].active &&
+                        bot_ambition_identity_equal(state.claims[previous].identity,
+                            state.claims[owner].identity) {
+                        mut_held += 1
+                    }
+                    previous += 1
+                }
+                if mut_held >= state.rules[index.to_u64()].slot_limit { mut_drop = true }
+            }
+            if mut_drop { state.claims[owner].active = false }
+        }
+        owner += 1
+    }
+}
+
+pub fn bot_ambitions_publish(mut state: BotAmbitions, rules: [BotAmbitionRule],
+                             count: u32, tick: i64) -> bool {
+    if count > BOT_AMBITION_CAPACITY || (count != 0 && rules.len() < count.to_u64()) ||
+        tick < 0 {
+        return false
+    }
+    let index: u64 = 0
+    while index < count.to_u64() {
+        let rule = rules[index]
+        if rule.identity.kind == 0 || rule.identity.kind >= 32 ||
+            rule.type >= BOT_AMBITION_TYPE_COUNT ||
+            (rule.slot_limit > BOT_AMBITION_BOTS_MAX &&
+             rule.slot_limit != BOT_AMBITION_UNLIMITED) ||
+            ((rule.include_bots | rule.exclude_bots) & 0x80000000) != 0 {
+            return false
+        }
+        let previous: u64 = 0
+        while previous < index {
+            if bot_ambition_identity_equal(rules[previous].identity, rule.identity) {
+                return false
+            }
+            previous += 1
+        }
+        index += 1
+    }
+    ambitions_clock(mut state, tick)
+    index = 0
+    while index < count.to_u64() {
+        state.rules[index] = rules[index]
+        index += 1
+    }
+    state.count = count
+    prune(mut state)
+    true
+}
+
+pub fn bot_ambitions_claimant_count(state: BotAmbitions, index: u32, tick: i64) -> u32 {
+    if !state.initialized || index >= state.count || tick < state.last_tick { return 0 }
+    let count: u32 = 0
+    let owner: u64 = 0
+    while owner < BOT_AMBITION_BOTS_MAX.to_u64() {
+        let claim = state.claims[owner]
+        if claim.active && bot_ambition_identity_equal(claim.identity,
+            state.rules[index.to_u64()].identity) {
+            count += 1
+        }
+        owner += 1
+    }
+    count
+}
+
+pub fn bot_ambitions_can_claim(state: BotAmbitions, actor: BotAmbitionActor,
+                               index: u32, tick: i64) -> bool {
+    if !state.initialized || index >= state.count || tick < state.last_tick ||
+        !rule_allowed(state.rules[index.to_u64()], actor) {
+        return false
+    }
+    let own = state.claims[(actor.bot_number - 1).to_u64()]
+    if own.active && bot_ambition_identity_equal(own.identity,
+        state.rules[index.to_u64()].identity) {
+        return true
+    }
+    bot_ambitions_claimant_count(state, index, tick) <
+        state.rules[index.to_u64()].slot_limit
+}
+
+pub fn bot_ambitions_try_claim(mut state: BotAmbitions, actor: BotAmbitionActor,
+                               index: u32, tick: i64) -> bool {
+    if !state.initialized || !actor_valid(actor) || tick < state.last_tick {
+        return false
+    }
+    ambitions_clock(mut state, tick)
+    if !bot_ambitions_can_claim(state, actor, index, tick) { return false }
+    let rule = state.rules[index.to_u64()]
+    if rule.slot_limit == BOT_AMBITION_UNLIMITED { return true }
+    state.claims[(actor.bot_number - 1).to_u64()] = BotAmbitionClaim {
+        type: rule.type, identity: rule.identity, actor: actor, active: true,
+    }
+    true
+}
+
+pub fn bot_ambitions_release(mut state: BotAmbitions, bot_number: u32,
+                             expected: Option<BotAmbitionIdentity>) {
+    if bot_number == 0 || bot_number > BOT_AMBITION_BOTS_MAX { return }
+    let slot = (bot_number - 1).to_u64()
+    if state.claims[slot].active {
+        if expected is .Some(identity) {
+            if !bot_ambition_identity_equal(state.claims[slot].identity, identity) {
+                return
+            }
+        }
+        state.claims[slot].active = false
+    }
+}
+
+pub fn bot_ambitions_has_claim(state: BotAmbitions, bot_number: u32,
+                               identity: BotAmbitionIdentity, tick: i64) -> bool {
+    if bot_number == 0 || bot_number > BOT_AMBITION_BOTS_MAX ||
+        !state.initialized || tick < state.last_tick {
+        return false
+    }
+    let slot = (bot_number - 1).to_u64()
+    let claim = state.claims[slot]
+    let index = rule_index(state, identity)
+    claim.active && index < state.count &&
+        bot_ambition_identity_equal(claim.identity, identity) &&
+        rule_allowed(state.rules[index.to_u64()], claim.actor)
+}
+
+pub fn bot_ambition_type_for_kind(kind: u32) -> u32 {
+    if kind == BOT_AMBITION_TAKE || kind == BOT_AMBITION_RETURN { BOT_AMBITION_TYPE_PICKUP }
+    else if kind == BOT_AMBITION_DELIVER { BOT_AMBITION_TYPE_DELIVER }
+    else if kind == BOT_AMBITION_GUARD { BOT_AMBITION_TYPE_GUARD }
+    else if kind == BOT_AMBITION_HUNT { BOT_AMBITION_TYPE_HUNT }
+    else if kind == BOT_AMBITION_HIDE { BOT_AMBITION_TYPE_HIDE }
+    else { BOT_AMBITION_TYPE_POI }
+}
+
+pub fn bot_ambitions_find(mut state: BotAmbitions, actor: BotAmbitionActor,
+                          kind_type: u32, scores: [BotAmbitionScore], tick: i64,
+                          claim: bool) -> BotAmbitionFind {
+    let mut_type = kind_type
+    let result = BotAmbitionFind { found: false, selected: BOT_AMBITION_CAPACITY }
+    if !state.initialized || !actor_valid(actor) || tick < state.last_tick ||
+        mut_type >= BOT_AMBITION_TYPE_COUNT || scores.len() < state.count.to_u64() {
+        return result
+    }
+    let index: u64 = 0
+    while index < state.count.to_u64() {
+        let score = scores[index]
+        if !score.utility.is_finite() || !score.distance.is_finite() ||
+            score.distance < 0.0 {
+            return result
+        }
+        index += 1
+    }
+    if mut_type == BOT_AMBITION_TYPE_GUARD && actor.ranks_guards {
+        index = 0
+        while index < state.count.to_u64() {
+            if state.rules[index].type == BOT_AMBITION_TYPE_GUARD_RANKED {
+                mut_type = BOT_AMBITION_TYPE_GUARD_RANKED
+                break
+            }
+            index += 1
+        }
+    }
+    let mut_best = BOT_AMBITION_CAPACITY
+    index = 0
+    while index < state.count.to_u64() {
+        let rule = state.rules[index]
+        let score = scores[index]
+        if rule.type == mut_type && score.utility > 0.0 &&
+            rule_allowed(rule, actor) &&
+            (!claim || bot_ambitions_can_claim(state, actor, index.to_u32(), tick)) {
+            let better = if mut_best == BOT_AMBITION_CAPACITY {
+                true
+            } else if mut_type == BOT_AMBITION_TYPE_GUARD_RANKED {
+                score.utility > scores[mut_best.to_u64()].utility
+            } else {
+                score.distance < scores[mut_best.to_u64()].distance
+            }
+            if better { mut_best = index.to_u32() }
+        }
+        index += 1
+    }
+    if mut_best == BOT_AMBITION_CAPACITY ||
+        (claim && !bot_ambitions_try_claim(mut state, actor, mut_best, tick)) {
+        return result
+    }
+    BotAmbitionFind { found: true, selected: mut_best }
+}
+
+test "bot ambitions nearest lookup and claims" {
+    let state = bot_ambitions_new()
+    let a = BotAmbitionActor { bot_number: 1, player_key: 101, team_index: 0, has_teams: true, ranks_guards: false }
+    let b = BotAmbitionActor { bot_number: 2, player_key: 102, team_index: 0, has_teams: true, ranks_guards: false }
+    let rules: [BotAmbitionRule; 3] = [
+        test_rule(10, BOT_AMBITION_TYPE_PICKUP, 1),
+        test_rule(20, BOT_AMBITION_TYPE_PICKUP, 1),
+        test_rule(30, BOT_AMBITION_TYPE_GUARD, BOT_AMBITION_UNLIMITED),
+    ]
+    let scores: [BotAmbitionScore; 3] = [
+        BotAmbitionScore { utility: 0.9, distance: 100.0 },
+        BotAmbitionScore { utility: 0.1, distance: 4.0 },
+        BotAmbitionScore { utility: 1.0, distance: 0.0 },
+    ]
+    assert bot_ambitions_publish(mut state, rules, 3, 0)
+    let peek = bot_ambitions_find(mut state, a, BOT_AMBITION_TYPE_PICKUP, scores, 0, false)
+    assert peek.found && peek.selected == 1
+    let claim = bot_ambitions_find(mut state, a, BOT_AMBITION_TYPE_PICKUP, scores, 0, true)
+    assert claim.found && claim.selected == 1
+    assert bot_ambitions_claimant_count(state, 1, 0) == 1
+    let b_peek = bot_ambitions_find(mut state, b, BOT_AMBITION_TYPE_PICKUP, scores, 0, false)
+    assert b_peek.found && b_peek.selected == 1
+    let b_claim = bot_ambitions_find(mut state, b, BOT_AMBITION_TYPE_PICKUP, scores, 0, true)
+    assert b_claim.found && b_claim.selected == 0
+    assert bot_ambitions_has_claim(state, 1, rules[1].identity, 100000)
+    assert bot_ambitions_publish(mut state, rules, 3, 100000)
+    assert bot_ambitions_has_claim(state, 1, rules[1].identity, 100000)
+    assert bot_ambitions_try_claim(mut state, a, 1, 100000)
+    assert bot_ambitions_try_claim(mut state, a, 1, 100000)
+    assert bot_ambitions_claimant_count(state, 1, 100000) == 1
+    let guard = bot_ambitions_find(mut state, a, BOT_AMBITION_TYPE_GUARD, scores, 100000, true)
+    assert guard.found && guard.selected == 2
+    assert bot_ambitions_claimant_count(state, 2, 100000) == 0
+    assert bot_ambitions_has_claim(state, 1, rules[1].identity, 100000)
+    bot_ambitions_release(mut state, 2, Option.None)
+    assert bot_ambitions_try_claim(mut state, a, 0, 100000)
+    assert bot_ambitions_claimant_count(state, 1, 100000) == 0
+    bot_ambitions_release(mut state, 1, Option.Some(rules[1].identity))
+    assert bot_ambitions_has_claim(state, 1, rules[0].identity, 100000)
+    let zero_scores: [BotAmbitionScore; 3] = [
+        BotAmbitionScore { utility: 0.0, distance: 0.0 },
+        BotAmbitionScore { utility: 0.0, distance: 0.0 },
+        BotAmbitionScore { utility: 0.0, distance: 0.0 },
+    ]
+    assert !bot_ambitions_find(mut state, a, BOT_AMBITION_TYPE_PICKUP, zero_scores, 100000, true).found
+}
+
+fn test_rule(key: u32, type_value: u32, slots: u32) -> BotAmbitionRule {
+    BotAmbitionRule {
+        type: type_value,
+        identity: BotAmbitionIdentity {
+            kind: 1, acting_team: 0, object_key: key,
+            carrier_key: 0xffffffff, source_id: 0,
+        },
+        team_mask: 1,
+        include_bots: 0,
+        exclude_bots: 0,
+        specific_player: BOT_AMBITION_ANY_PLAYER,
+        slot_limit: slots,
+        all_bots: true,
+    }
+}
+
+test "bot ambitions ranked guards and publication rules" {
+    let state = bot_ambitions_new()
+    let mut_actor = BotAmbitionActor { bot_number: 1, player_key: 101, team_index: 0, has_teams: true, ranks_guards: false }
+    let rules: [BotAmbitionRule; 3] = [
+        test_rule(10, BOT_AMBITION_TYPE_GUARD, 1),
+        test_rule(20, BOT_AMBITION_TYPE_GUARD_RANKED, 1),
+        test_rule(30, BOT_AMBITION_TYPE_GUARD_RANKED, 1),
+    ]
+    let scores: [BotAmbitionScore; 3] = [
+        BotAmbitionScore { utility: 1.0, distance: 1.0 },
+        BotAmbitionScore { utility: 0.8, distance: 4.0 },
+        BotAmbitionScore { utility: 0.9, distance: 100.0 },
+    ]
+    assert bot_ambitions_publish(mut state, rules, 3, 0)
+    let regular = bot_ambitions_find(mut state, mut_actor, BOT_AMBITION_TYPE_GUARD, scores, 0, true)
+    assert regular.found && regular.selected == 0
+    mut_actor.ranks_guards = true
+    let ranked = bot_ambitions_find(mut state, mut_actor, BOT_AMBITION_TYPE_GUARD, scores, 0, true)
+    assert ranked.found && ranked.selected == 2
+    let mut_rules = rules
+    mut_rules[2].exclude_bots = 1
+    assert bot_ambitions_publish(mut state, mut_rules, 3, 1)
+    assert !bot_ambitions_has_claim(state, 1, rules[2].identity, 1)
+    let next = bot_ambitions_find(mut state, mut_actor, BOT_AMBITION_TYPE_GUARD, scores, 1, true)
+    assert next.found && next.selected == 1
+    assert bot_ambition_type_for_kind(BOT_AMBITION_RETURN) == BOT_AMBITION_TYPE_PICKUP
+}

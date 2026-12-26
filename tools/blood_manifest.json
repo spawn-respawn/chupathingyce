@@ -1324,6 +1324,19 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
+    "games/halo/blood/bot_ambitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/features/bots/bot_ambitions.c",
+        "games/halo/features/bots/bot_ambitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/features/bots/bot_ambitions.c": "faf37f3dabbb8d2d8a06bab7d0dbe3961e6cd8af",
+        "games/halo/features/bots/bot_ambitions.h": "cb6084088adcc5d525e796d01eac852ef1f9e736"
+      }
+    },
     "games/halo/blood/bot_ballistics.blood": {
       "kind": "implementation",
       "status": "not-extracted",
