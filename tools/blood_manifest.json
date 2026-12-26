@@ -1406,6 +1406,19 @@
         "games/halo/features/bots/bot_reaction.h": "26a2d689c7b6436b4b4ec895ca828dc0ca806e70"
       }
     },
+    "games/halo/blood/bot_route_solver.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/features/bots/bot_route_solver_ce.c",
+        "games/halo/features/bots/bot_route_solver_ce.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/features/bots/bot_route_solver_ce.c": "a69665aaa87ca34a303129d072e00cdc27627fbe",
+        "games/halo/features/bots/bot_route_solver_ce.h": "753999878f55684b39aa21ac0f567c8fb2131fa3"
+      }
+    },
     "games/halo/blood/bsp2d.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1461,6 +1474,19 @@
       "pins": {
         "games/halo/state/script_frames.c": "1b6b91dd826510b8ce091a9e865ca209f3d35362",
         "games/halo/state/script_frames.h": "d8156a8f21c1afcd246df4b9cf30ec1d9004b2e0"
+      }
+    },
+    "games/halo/blood/simulation_pools.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/state/simulation_pools.c",
+        "games/halo/state/simulation_pools.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/state/simulation_pools.c": "738c24c4806fd74792c764c873c9cc11329364ad",
+        "games/halo/state/simulation_pools.h": "6be70a21c10eb1be0360546f722be7b298f51639"
       }
     },
     "games/halo/blood/state_clock.blood": {

@@ -33,6 +33,11 @@ Migrated:
   storage, allocation/resize/delete/compact/rebind (`state/live_objects.c`).
 - `bsp2d.blood` — Halo BSP2D point traversal over caller-owned node slices
   (`physics/bsp2d.c`).
+- `simulation_pools.blood` — pool codec schema policies, legacy pool image
+  capture/stage, globals staging and widget chain/ownership validation
+  (`state/simulation_pools.c`).
+- `bot_route_solver.blood` — per-client route scheduler token, poll and stale
+  client/unit policy (`features/bots/bot_route_solver_ce.c`).
 
 Still C (remaining Halo game layer, approximate sizes):
 
