@@ -1380,6 +1380,19 @@
         "games/halo/features/bots/bot_movement.h": "aeeb3b5bd4e73d5b5e887fb474fd35ba5baaaa4d"
       }
     },
+    "games/halo/blood/bot_profile.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/features/bots/bot_profile.c",
+        "games/halo/features/bots/bot_profile.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/features/bots/bot_profile.c": "334cff41fd20de73ae7e74ba8b499adee21b3ca2",
+        "games/halo/features/bots/bot_profile.h": "0906267a8e3e6a1fa65cda6047828a15c2aa59e0"
+      }
+    },
     "games/halo/blood/bot_reaction.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1391,6 +1404,32 @@
       "pins": {
         "games/halo/features/bots/bot_reaction.c": "72427ef6f70d2e886e15d789f0fd81977423c0d0",
         "games/halo/features/bots/bot_reaction.h": "26a2d689c7b6436b4b4ec895ca828dc0ca806e70"
+      }
+    },
+    "games/halo/blood/bsp2d.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/bsp2d.c",
+        "games/halo/physics/bsp2d.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/bsp2d.c": "ebe1996011b9abf956b123a3850d667dc5653e50",
+        "games/halo/physics/bsp2d.h": "44baacb9abf7d1d2e2ea2e9873e4b5543470f7a1"
+      }
+    },
+    "games/halo/blood/live_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/state/live_objects.c",
+        "games/halo/state/live_objects.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/state/live_objects.c": "edd42cc64238607b27f9c445034153fef9fc19c1",
+        "games/halo/state/live_objects.h": "abf5eaf2b79e285481c7052832f7262a18a1e7ed"
       }
     },
     "games/halo/blood/map_arrays.blood": {

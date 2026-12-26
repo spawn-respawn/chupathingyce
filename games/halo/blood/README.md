@@ -27,6 +27,12 @@ Migrated:
 - `bot_ambitions.blood` — typed ambition lookup, publication/pruning,
   slot ownership, ranked-guard ordering and release semantics
   (`features/bots/bot_ambitions.c`).
+- `bot_profile.blood` — difficulty profile table, weapon attribute policy
+  and delay conversion (`features/bots/bot_profile.c`).
+- `live_objects.blood` — object header rows over engine datum + block pool
+  storage, allocation/resize/delete/compact/rebind (`state/live_objects.c`).
+- `bsp2d.blood` — Halo BSP2D point traversal over caller-owned node slices
+  (`physics/bsp2d.c`).
 
 Still C (remaining Halo game layer, approximate sizes):
 
