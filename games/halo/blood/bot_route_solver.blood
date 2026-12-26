@@ -1,0 +1,322 @@
+namespace chupa.halo
+
+// Pure per-client route-scheduler policy (port of the static client state and
+// policy in games/halo/features/bots/bot_route_solver_ce.c). The caller owns
+// the token/unit/polled arrays and the monotonic token counter; no Halo unit
+// or navigation callbacks live here.
+//
+// Callback boundary: the host still owns sn_jobs submit/step/status/take. A
+// missing navigation_world_resource() calls bot_route_solver_reset on the
+// arrays and leaves BotRouteSolver.token untouched. bot_nav_search_clear's
+// world clear attaches after bot_route_solver_clear_allowed and the host's
+// unit_try_and_get/dead check; the scheduler step attaches after
+// bot_route_solver_update abandons stale requests.
+
+pub const BOT_ROUTE_SOLVER_CLIENTS_MAX: u32 = 32
+pub const BOT_ROUTE_SOLVER_UNIT_NONE: i32 = -1
+pub const BOT_ROUTE_SOLVER_POLL_NONE: i32 = -1
+pub const BOT_ROUTE_SOLVER_POLL_AGE_TICKS: i32 = 1
+
+// enum sn_status values used by this policy (see surface_navigation.h).
+pub const BOT_ROUTE_SOLVER_STATUS_INVALID: u32 = 0
+pub const BOT_ROUTE_SOLVER_STATUS_RUNNING: u32 = 1
+pub const BOT_ROUTE_SOLVER_STATUS_STALE: u32 = 8
+
+@repr(C) @derive(Copy)
+pub struct BotRouteSolver {
+    token: u64, // last issued token (C navigation_token), never reset
+}
+
+fn solver_slots(tokens: [u64], units: [i32], polled: [i32]) -> u64 {
+    let mut_count = tokens.len()
+    if units.len() < mut_count { mut_count = units.len() }
+    if polled.len() < mut_count { mut_count = polled.len() }
+    if mut_count > BOT_ROUTE_SOLVER_CLIENTS_MAX.to_u64() {
+        mut_count = BOT_ROUTE_SOLVER_CLIENTS_MAX.to_u64()
+    }
+    mut_count
+}
+
+fn solver_slot_count(tokens: [u64], units: [i32]) -> u64 {
+    let mut_count = tokens.len()
+    if units.len() < mut_count { mut_count = units.len() }
+    if mut_count > BOT_ROUTE_SOLVER_CLIENTS_MAX.to_u64() {
+        mut_count = BOT_ROUTE_SOLVER_CLIENTS_MAX.to_u64()
+    }
+    mut_count
+}
+
+pub fn bot_route_solver_new() -> BotRouteSolver {
+    BotRouteSolver { token: 0 }
+}
+
+// Clears every client slot while preserving solver.token, so tokens never
+// repeat even across map resets.
+pub fn bot_route_solver_reset(mut tokens: [u64], mut units: [i32],
+                              mut polled: [i32]) {
+    let count = solver_slots(tokens, units, polled)
+    let i: u64 = 0
+    while i < count {
+        tokens[i] = 0
+        units[i] = BOT_ROUTE_SOLVER_UNIT_NONE
+        polled[i] = BOT_ROUTE_SOLVER_POLL_NONE
+        i += 1
+    }
+}
+
+// token 0 cancels the client's current request (wildcard); any other token
+// must match the current request. Returns whether a live request was cleared.
+pub fn bot_route_solver_cancel(mut tokens: [u64], mut units: [i32],
+                               client: u32, token: u64) -> bool {
+    if client.to_u64() >= solver_slot_count(tokens, units) { return false }
+    let index = client.to_u64()
+    let current = tokens[index]
+    if token != 0 && token != current { return false }
+    tokens[index] = 0
+    units[index] = BOT_ROUTE_SOLVER_UNIT_NONE
+    current != 0
+}
+
+pub fn bot_route_solver_active(tokens: [u64], client: u32, token: u64) -> bool {
+    if client >= BOT_ROUTE_SOLVER_CLIENTS_MAX || client.to_u64() >= tokens.len() {
+        return false
+    }
+    token != 0 && tokens[client.to_u64()] == token
+}
+
+// Refreshing endpoints is allowed only while the token still names the live
+// request; it never refreshes the poll tick. The sn_jobs waiting/endpoint
+// check remains at the scheduler boundary.
+pub fn bot_route_solver_refresh(tokens: [u64], client: u32, token: u64) -> bool {
+    bot_route_solver_active(tokens, client, token)
+}
+
+pub fn bot_route_solver_begin(mut solver: BotRouteSolver, mut tokens: [u64],
+                              mut units: [i32], mut polled: [i32],
+                              client: u32, unit_index: i32, now: i32) -> u64 {
+    if client.to_u64() >= solver_slots(tokens, units, polled) ||
+        solver.token == 0xffffffffffffffff {
+        return 0
+    }
+    let _ = bot_route_solver_cancel(mut tokens, mut units, client, 0)
+    solver.token += 1
+    let index = client.to_u64()
+    tokens[index] = solver.token
+    units[index] = unit_index
+    polled[index] = now
+    solver.token
+}
+
+// Stale clients/tokens are rejected before bookkeeping. A live request records
+// the polled body and tick, then reports RUNNING; result status/take remains
+// at the sn_jobs callback boundary.
+pub fn bot_route_solver_poll(mut tokens: [u64], mut units: [i32],
+                             mut polled: [i32], client: u32, token: u64,
+                             unit_index: i32, now: i32) -> u32 {
+    if token == 0 || client.to_u64() >= solver_slots(tokens, units, polled) {
+        return BOT_ROUTE_SOLVER_STATUS_STALE
+    }
+    let index = client.to_u64()
+    if tokens[index] != token { return BOT_ROUTE_SOLVER_STATUS_STALE }
+    units[index] = unit_index
+    polled[index] = now
+    BOT_ROUTE_SOLVER_STATUS_RUNNING
+}
+
+// Pure part of bot_nav_search_clear: the host resolves the stored unit index
+// through unit_try_and_get and passes unit_alive; navigation_world_search_clear
+// attaches after this check.
+pub fn bot_route_solver_clear_allowed(tokens: [u64], units: [i32],
+                                      client: u32, token: u64,
+                                      unit_alive: bool) -> bool {
+    if token == 0 || client.to_u64() >= solver_slot_count(tokens, units) {
+        return false
+    }
+    let index = client.to_u64()
+    tokens[index] == token && units[index] != BOT_ROUTE_SOLVER_UNIT_NONE &&
+        unit_alive
+}
+
+pub fn bot_route_solver_poll_fresh(polled: i32, now: i32) -> bool {
+    polled != BOT_ROUTE_SOLVER_POLL_NONE && polled <= now &&
+        now.to_i64() - polled.to_i64() <= BOT_ROUTE_SOLVER_POLL_AGE_TICKS.to_i64()
+}
+
+// Abandons active clients whose unit is missing/dead or whose last poll is
+// missing, in the future, or older than one tick. unit_alive[client] is the
+// host's unit_try_and_get + damage-flag result; returns the count abandoned.
+pub fn bot_route_solver_update(mut tokens: [u64], mut units: [i32],
+                               mut polled: [i32], now: i32,
+                               unit_alive: [bool]) -> u32 {
+    let count = solver_slots(tokens, units, polled)
+    let mut_abandoned: u32 = 0
+    let i: u64 = 0
+    while i < count {
+        if tokens[i] != 0 {
+            let alive = i < unit_alive.len() && unit_alive[i]
+            if units[i] == BOT_ROUTE_SOLVER_UNIT_NONE || !alive ||
+                !bot_route_solver_poll_fresh(polled[i], now) {
+                tokens[i] = 0
+                units[i] = BOT_ROUTE_SOLVER_UNIT_NONE
+                mut_abandoned += 1
+            }
+        }
+        i += 1
+    }
+    mut_abandoned
+}
+
+test "bot route solver tokens stay monotonic across reset and clients" {
+    let solver = bot_route_solver_new()
+    let tokens: [u64; 32] = [0; 32]
+    let units: [i32; 32] = [BOT_ROUTE_SOLVER_UNIT_NONE; 32]
+    let polled: [i32; 32] = [BOT_ROUTE_SOLVER_POLL_NONE; 32]
+    let first = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 10, 100)
+    let second = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        1, 11, 100)
+    assert first == 1 && second == 2
+    assert bot_route_solver_active(tokens, 0, first)
+    assert bot_route_solver_active(tokens, 1, second)
+    bot_route_solver_reset(mut tokens, mut units, mut polled)
+    assert !bot_route_solver_active(tokens, 0, first)
+    assert !bot_route_solver_active(tokens, 1, second)
+    assert units[0] == BOT_ROUTE_SOLVER_UNIT_NONE
+    assert polled[0] == BOT_ROUTE_SOLVER_POLL_NONE
+    let third = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 12, 101)
+    assert third == 3 && bot_route_solver_active(tokens, 0, third)
+    assert !bot_route_solver_active(tokens, 0, first)
+    // Counter exhaustion refuses without touching the live request.
+    let full = bot_route_solver_new()
+    full.token = 0xfffffffffffffffe
+    let max_tokens: [u64; 2] = [0; 2]
+    let max_units: [i32; 2] = [BOT_ROUTE_SOLVER_UNIT_NONE; 2]
+    let max_polled: [i32; 2] = [BOT_ROUTE_SOLVER_POLL_NONE; 2]
+    let last = bot_route_solver_begin(mut full, mut max_tokens, mut max_units,
+        mut max_polled, 0, 7, 10)
+    assert last == 0xffffffffffffffff
+    assert bot_route_solver_begin(mut full, mut max_tokens, mut max_units,
+        mut max_polled, 0, 8, 11) == 0
+    assert bot_route_solver_active(max_tokens, 0, last)
+    assert max_units[0] == 7 && max_polled[0] == 10
+}
+
+test "bot route solver cancel accepts wildcard and rejects stale tokens" {
+    let solver = bot_route_solver_new()
+    let tokens: [u64; 32] = [0; 32]
+    let units: [i32; 32] = [BOT_ROUTE_SOLVER_UNIT_NONE; 32]
+    let polled: [i32; 32] = [BOT_ROUTE_SOLVER_POLL_NONE; 32]
+    bot_route_solver_reset(mut tokens, mut units, mut polled)
+    let token = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 10, 50)
+    assert bot_route_solver_refresh(tokens, 0, token)
+    assert !bot_route_solver_refresh(tokens, 0, token + 1)
+    assert !bot_route_solver_refresh(tokens, 32, token)
+    assert !bot_route_solver_cancel(mut tokens, mut units, 1, token)
+    assert !bot_route_solver_cancel(mut tokens, mut units, 0, token + 1)
+    assert bot_route_solver_active(tokens, 0, token)
+    assert bot_route_solver_cancel(mut tokens, mut units, 0, 0)
+    assert !bot_route_solver_active(tokens, 0, token)
+    assert units[0] == BOT_ROUTE_SOLVER_UNIT_NONE
+    assert !bot_route_solver_cancel(mut tokens, mut units, 0, token)
+    assert !bot_route_solver_refresh(tokens, 0, token)
+    let next = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 20, 51)
+    assert next == token + 1
+    let replacement = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 21, 52)
+    assert replacement == next + 1
+    assert !bot_route_solver_active(tokens, 0, next)
+    assert bot_route_solver_active(tokens, 0, replacement)
+    assert !bot_route_solver_cancel(mut tokens, mut units, 0, next)
+    assert bot_route_solver_active(tokens, 0, replacement)
+    assert bot_route_solver_poll(mut tokens, mut units, mut polled,
+        0, next, 99, 53) == BOT_ROUTE_SOLVER_STATUS_STALE
+    assert units[0] == 21 && polled[0] == 52
+    assert bot_route_solver_poll(mut tokens, mut units, mut polled,
+        0, 0, 99, 53) == BOT_ROUTE_SOLVER_STATUS_STALE
+    assert bot_route_solver_poll(mut tokens, mut units, mut polled,
+        0, replacement, 22, 53) == BOT_ROUTE_SOLVER_STATUS_RUNNING
+    assert units[0] == 22 && polled[0] == 53
+}
+
+test "bot route solver expires unpolled requests after one tick" {
+    let solver = bot_route_solver_new()
+    let tokens: [u64; 32] = [0; 32]
+    let units: [i32; 32] = [BOT_ROUTE_SOLVER_UNIT_NONE; 32]
+    let polled: [i32; 32] = [BOT_ROUTE_SOLVER_POLL_NONE; 32]
+    let alive: [bool; 32] = [true; 32]
+    bot_route_solver_reset(mut tokens, mut units, mut polled)
+    let token = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 10, 100)
+    assert bot_route_solver_refresh(tokens, 0, token)
+    assert polled[0] == 100
+    assert bot_route_solver_poll_fresh(polled[0], 100)
+    assert bot_route_solver_poll_fresh(polled[0], 101)
+    assert !bot_route_solver_poll_fresh(polled[0], 102)
+    assert bot_route_solver_update(mut tokens, mut units, mut polled, 101, alive) == 0
+    assert bot_route_solver_active(tokens, 0, token)
+    assert bot_route_solver_update(mut tokens, mut units, mut polled, 102, alive) == 1
+    assert !bot_route_solver_active(tokens, 0, token)
+    assert units[0] == BOT_ROUTE_SOLVER_UNIT_NONE
+    let second = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 11, 200)
+    assert bot_route_solver_poll(mut tokens, mut units, mut polled,
+        0, second, 12, 201) == BOT_ROUTE_SOLVER_STATUS_RUNNING
+    assert bot_route_solver_update(mut tokens, mut units, mut polled, 202, alive) == 0
+    assert bot_route_solver_update(mut tokens, mut units, mut polled, 203, alive) == 1
+    assert !bot_route_solver_active(tokens, 0, second)
+    // Refresh does not count as a poll; a poll in the future is stale.
+    let third = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 13, 300)
+    assert bot_route_solver_refresh(tokens, 0, third)
+    assert bot_route_solver_update(mut tokens, mut units, mut polled, 302, alive) == 1
+    let fourth = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 14, 400)
+    assert bot_route_solver_poll(mut tokens, mut units, mut polled,
+        0, fourth, 14, 405) == BOT_ROUTE_SOLVER_STATUS_RUNNING
+    assert bot_route_solver_update(mut tokens, mut units, mut polled, 404, alive) == 1
+    assert !bot_route_solver_active(tokens, 0, fourth)
+    let fifth = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 15, 500)
+    polled[0] = BOT_ROUTE_SOLVER_POLL_NONE
+    assert bot_route_solver_update(mut tokens, mut units, mut polled, 500, alive) == 1
+    assert !bot_route_solver_active(tokens, 0, fifth)
+}
+
+test "bot route solver validates stale clients and unit bodies" {
+    let solver = bot_route_solver_new()
+    let tokens: [u64; 32] = [0; 32]
+    let units: [i32; 32] = [BOT_ROUTE_SOLVER_UNIT_NONE; 32]
+    let polled: [i32; 32] = [BOT_ROUTE_SOLVER_POLL_NONE; 32]
+    let alive: [bool; 32] = [true; 32]
+    alive[0] = false
+    bot_route_solver_reset(mut tokens, mut units, mut polled)
+    let token = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 10, 50)
+    assert !bot_route_solver_clear_allowed(tokens, units, 32, token, true)
+    assert !bot_route_solver_clear_allowed(tokens, units, 0, 0, true)
+    assert !bot_route_solver_clear_allowed(tokens, units, 0, token + 1, true)
+    assert !bot_route_solver_clear_allowed(tokens, units, 0, token, false)
+    assert bot_route_solver_clear_allowed(tokens, units, 0, token, true)
+    units[0] = BOT_ROUTE_SOLVER_UNIT_NONE
+    assert !bot_route_solver_clear_allowed(tokens, units, 0, token, true)
+    units[0] = 10
+    // A dead body is abandoned even within the poll age.
+    assert bot_route_solver_update(mut tokens, mut units, mut polled, 50, alive) == 1
+    assert !bot_route_solver_active(tokens, 0, token)
+    alive[0] = true
+    let second = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 11, 60)
+    units[0] = BOT_ROUTE_SOLVER_UNIT_NONE
+    assert bot_route_solver_update(mut tokens, mut units, mut polled, 60, alive) == 1
+    assert !bot_route_solver_active(tokens, 0, second)
+    let short_tokens: [u64; 1] = [0]
+    let short_units: [i32; 1] = [BOT_ROUTE_SOLVER_UNIT_NONE]
+    let short_polled: [i32; 1] = [BOT_ROUTE_SOLVER_POLL_NONE]
+    assert bot_route_solver_begin(mut solver, mut short_tokens, mut short_units,
+        mut short_polled, 1, 9, 70) == 0
+    assert bot_route_solver_begin(mut solver, mut short_tokens, mut short_units,
+        mut short_polled, 0, 9, 70) > 0
+}
