@@ -1,0 +1,144 @@
+namespace chupa.halo
+
+// Halo bsp2d point traversal (port of bsp2d_test_point from
+// games/halo/physics/bsp2d.c). Nodes are caller-owned; child indices keep the
+// C encoding: NONE is an empty child, other negative indices are leaves under
+// the LONG_MIN/LONG_MAX masks, and non-negative indices are node indices.
+
+pub const NONE: i32 = -1
+pub const LONG_MIN: i32 = -2147483647 - 1
+pub const LONG_MAX: i32 = 2147483647
+pub const MAXIMUM_BSP2D_TRAVERSAL_DEPTH: u32 = 128
+
+@repr(C) @derive(Copy)
+pub struct Bsp2dPoint {
+    x: f32,
+    y: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct Bsp2dNode {
+    nx: f32,
+    ny: f32,
+    distance: f32,
+    child_indices: [i32; 2],
+}
+
+const REF_EMPTY: u32 = 0
+const REF_NODE: u32 = 1
+const REF_LEAF: u32 = 2
+
+@repr(C) @derive(Copy)
+struct Bsp2dRef {
+    kind: u32,
+    index: u64,
+}
+
+fn bsp2d_ref_from_halo(index: i32) -> Bsp2dRef {
+    if index == NONE {
+        return Bsp2dRef { kind: REF_EMPTY, index: 0 }
+    }
+    if (index & LONG_MIN) != 0 {
+        return Bsp2dRef { kind: REF_LEAF, index: (index & LONG_MAX).to_u64() }
+    }
+    Bsp2dRef { kind: REF_NODE, index: index.to_u64() }
+}
+
+pub fn bsp2d_test_point(nodes: [Bsp2dNode], point: Bsp2dPoint,
+                        node_index: i32) -> i32 {
+    let mut_next = bsp2d_ref_from_halo(node_index)
+    let mut_budget = MAXIMUM_BSP2D_TRAVERSAL_DEPTH
+    while mut_next.kind == REF_NODE {
+        if mut_budget == 0 || mut_next.index >= nodes.len() {
+            return NONE
+        }
+        let node = nodes[mut_next.index]
+        mut_budget -= 1
+        let distance = node.nx * point.x + node.ny * point.y - node.distance
+        let choice: u64 = if distance >= 0.0 { 1 } else { 0 }
+        mut_next = bsp2d_ref_from_halo(node.child_indices[choice])
+    }
+    if mut_next.kind == REF_LEAF { mut_next.index.to_i32() } else { NONE }
+}
+
+fn test_node(nx: f32, ny: f32, distance: f32,
+             child0: i32, child1: i32) -> Bsp2dNode {
+    Bsp2dNode {
+        nx: nx, ny: ny, distance: distance,
+        child_indices: [child0, child1],
+    }
+}
+
+fn test_leaf(index: u32) -> i32 {
+    (0x80000000 | index).to_i32()
+}
+
+fn test_point(x: f32, y: f32) -> Bsp2dPoint {
+    Bsp2dPoint { x: x, y: y }
+}
+
+test "bsp2d traverses nodes to leaves and empty children" {
+    let nodes: [Bsp2dNode; 2] = [
+        test_node(1.0, 0.0, 0.0, test_leaf(3), 1),
+        test_node(0.0, 1.0, 0.0, test_leaf(4), test_leaf(5)),
+    ]
+    assert bsp2d_test_point(nodes, test_point(-1.0, 0.0), 0) == 3
+    assert bsp2d_test_point(nodes, test_point(1.0, -1.0), 0) == 4
+    assert bsp2d_test_point(nodes, test_point(1.0, 1.0), 0) == 5
+    assert bsp2d_test_point(nodes, test_point(0.0, 0.0), 0) == 5
+    assert bsp2d_test_point(nodes, test_point(0.0, 0.0), NONE) == NONE
+    assert bsp2d_test_point(nodes, test_point(0.0, 0.0), test_leaf(9)) == 9
+    assert bsp2d_test_point(nodes, test_point(0.0, 0.0), test_leaf(2147483646)) == 2147483646
+    // LONG_MIN | LONG_MAX is NONE, which the empty check handles first.
+    assert bsp2d_test_point(nodes, test_point(0.0, 0.0), test_leaf(2147483647)) == NONE
+}
+
+test "bsp2d rejects empty children, malformed cycles and out of range nodes" {
+    let empty_child: [Bsp2dNode; 1] = [
+        test_node(1.0, 0.0, 0.0, NONE, test_leaf(2)),
+    ]
+    assert bsp2d_test_point(empty_child, test_point(-1.0, 0.0), 0) == NONE
+    assert bsp2d_test_point(empty_child, test_point(1.0, 0.0), 0) == 2
+
+    let out_of_range: [Bsp2dNode; 1] = [
+        test_node(1.0, 0.0, 0.0, 0, 7),
+    ]
+    assert bsp2d_test_point(out_of_range, test_point(-1.0, 0.0), 0) == NONE
+    assert bsp2d_test_point(out_of_range, test_point(1.0, 0.0), 0) == NONE
+    assert bsp2d_test_point(out_of_range, test_point(1.0, 0.0), 5) == NONE
+
+    let self_cycle: [Bsp2dNode; 1] = [
+        test_node(1.0, 0.0, 0.0, 0, 0),
+    ]
+    assert bsp2d_test_point(self_cycle, test_point(1.0, 0.0), 0) == NONE
+
+    let ping_pong: [Bsp2dNode; 2] = [
+        test_node(1.0, 0.0, 0.0, 1, 1),
+        test_node(1.0, 0.0, 0.0, 0, 0),
+    ]
+    assert bsp2d_test_point(ping_pong, test_point(1.0, 0.0), 0) == NONE
+}
+
+test "bsp2d traversal stops at depth 128" {
+    let chain: [Bsp2dNode; 128] = [
+        test_node(1.0, 0.0, 0.0, test_leaf(11), test_leaf(11)); 128
+    ]
+    let i: u64 = 0
+    while i < 127 {
+        let next = (i + 1).to_i32()
+        chain[i] = test_node(1.0, 0.0, 0.0, next, next)
+        i += 1
+    }
+    assert bsp2d_test_point(chain, test_point(1.0, 0.0), 0) == 11
+
+    let too_deep: [Bsp2dNode; 129] = [
+        test_node(1.0, 0.0, 0.0, test_leaf(12), test_leaf(12)); 129
+    ]
+    i = 0
+    while i < 128 {
+        let next = (i + 1).to_i32()
+        too_deep[i] = test_node(1.0, 0.0, 0.0, next, next)
+        i += 1
+    }
+    assert bsp2d_test_point(too_deep, test_point(1.0, 0.0), 0) == NONE
+}
