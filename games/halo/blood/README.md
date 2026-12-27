@@ -18,7 +18,8 @@ Migrated:
 - `bot_movement.blood` — squared reach predicate, normalized planar direction,
   escape-candidate ordering and map row validation helper
   (`games/halo/features/bots/bot_movement.c`, `games/halo/state/map_arrays.c`).
-- `map_arrays.blood` — generation-table row validation from `map_arrays.c`.
+- `map_arrays.blood` — generation-table row validation and widget child
+  ownership/type validation from `map_arrays.c`.
 - `bot_decision.blood` — behaviour leaf/goal output mapping, native root
   evaluator split, temporary CE goal supplier (`bot_decision.c`,
   `bot_goal_policy_ce.c`).
@@ -30,14 +31,18 @@ Migrated:
 - `bot_profile.blood` — difficulty profile table, weapon attribute policy
   and delay conversion (`features/bots/bot_profile.c`).
 - `live_objects.blood` — object header rows over engine datum + block pool
-  storage, allocation/resize/delete/compact/rebind (`state/live_objects.c`).
+  storage, allocation/resize/delete/compact/rebind and HOB1 shape/offset
+  accounting, forest/widget and actor/swarm link validation
+  (`state/live_objects.c`, `state/object_checkpoint.inl`).
 - `bsp2d.blood` — Halo BSP2D point traversal over caller-owned node slices
   (`physics/bsp2d.c`).
 - `simulation_pools.blood` — pool codec schema policies, legacy pool image
-  capture/stage, globals staging and widget chain/ownership validation
+  capture/stage, CST1 DPM1 pool save/stage, region shape/descriptor policy,
+  globals region setup/staging and widget chain/ownership validation
   (`state/simulation_pools.c`).
-- `bot_route_solver.blood` — per-client route scheduler token, poll and stale
-  client/unit policy (`features/bots/bot_route_solver_ce.c`).
+- `bot_route_solver.blood` — per-client route scheduler token, poll, request,
+  resource/clear callback and stale client/unit policy
+  (`features/bots/bot_route_solver_ce.c`).
 - `tag_schema.blood` — portable schema field/definition/group/layout model and
   table validation (`tags/schema/tag_schema.h` foundation).
 - `tag_groups.blood` — tag field type, block/data bounds, empty-data,

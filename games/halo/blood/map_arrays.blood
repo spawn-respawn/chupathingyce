@@ -1,8 +1,13 @@
 namespace chupa.halo
 
-// Generation-table validation for Halo's map arrays (port of
-// halo_map_rows_valid from games/halo/state/map_arrays.c). The caller owns
-// the raw row storage; this module only validates the table shape.
+// Generation-table and widget-child validation for Halo's map arrays (port of
+// halo_map_rows_valid and halo_widget_children_valid from
+// games/halo/state/map_arrays.c). The caller owns the raw row storage and
+// child pools; this module only validates table shape and ownership.
+
+pub const HALO_MAP_FLAGS: u32 = 15
+pub const HALO_MAP_ANTENNAS: u32 = 16
+pub const HALO_MAP_GLOWS: u32 = 17
 
 pub fn map_rows_valid(rows: [u8], count: u16, stride: u16,
                       cursor: u16, end: u16, live: u16, next: u16) -> bool {
@@ -26,4 +31,178 @@ pub fn map_rows_valid(rows: [u8], count: u16, stride: u16,
         i += 1
     }
     used == live.to_u32() && last == end.to_u32()
+}
+
+fn map_read_u16(rows: [u8], at: u64) -> u16 {
+    rows[at].to_u16() | (rows[at + 1].to_u16() << 8)
+}
+
+fn map_read_u32(rows: [u8], at: u64) -> u32 {
+    rows[at].to_u32() | (rows[at + 1].to_u32() << 8) |
+        (rows[at + 2].to_u32() << 16) | (rows[at + 3].to_u32() << 24)
+}
+
+fn map_child_exists(rows: [u8], state: [chupa.entities.DatumState],
+                    handle: u32) -> bool {
+    if state.len() == 0 { return false }
+    let stride = state[0].stride.to_u64()
+    let end = state[0].end.to_u64()
+    if stride < 2 || rows.len() < stride * end { return false }
+    chupa.entities.datum_get(rows, state, handle) >= 0
+}
+
+// Types 0..2 name flags, antennas and glows; light volumes and lightning are
+// checked by the widget-chain owner in simulation_pools.blood.
+pub fn map_widget_children_valid(
+    nodes: [u8], node_state: [chupa.entities.DatumState],
+    flags: [u8], flags_state: [chupa.entities.DatumState],
+    antennas: [u8], antenna_state: [chupa.entities.DatumState],
+    glows: [u8], glow_state: [chupa.entities.DatumState]
+) -> bool {
+    if node_state.len() == 0 { return false }
+    let nodes_state = node_state[0]
+    if nodes_state.stride != 12 || nodes_state.end.to_u32() > HALO_WIDGET_LIMIT {
+        return false
+    }
+    let stride = nodes_state.stride.to_u64()
+    let end = nodes_state.end.to_u64()
+    if nodes.len() < stride * end { return false }
+    let owned: [u8; 2048] = [0; 2048]
+    let mut_i: u64 = 0
+    while mut_i < end {
+        let at = mut_i * stride
+        if nodes[at] != 0 || nodes[at + 1] != 0 {
+            let widget_type = map_read_u16(nodes, at + 2).to_u32()
+            if widget_type >= HALO_WIDGET_TYPES { return false }
+            if widget_type < HALO_WIDGET_VOLUME {
+                let child = map_read_u32(nodes, at + 4)
+                let slot = child & 0xffff
+                let bit = (1 << widget_type).to_u8()
+                if slot >= HALO_WIDGET_LIMIT ||
+                    (owned[slot.to_u64()] & bit) != 0 {
+                    return false
+                }
+                let exists = if widget_type == 0 {
+                    map_child_exists(flags, flags_state, child)
+                } else if widget_type == 1 {
+                    map_child_exists(antennas, antenna_state, child)
+                } else {
+                    map_child_exists(glows, glow_state, child)
+                }
+                if !exists { return false }
+                owned[slot.to_u64()] |= bit
+            }
+        }
+        mut_i += 1
+    }
+    true
+}
+
+fn map_empty_datum_state() -> chupa.entities.DatumState {
+    chupa.entities.DatumState {
+        stride: 0, capacity: 0, cursor: 0, end: 0, live: 0, next: 0,
+    }
+}
+
+fn map_write_u16(mut rows: [u8], at: u64, value: u16) {
+    rows[at] = (value & 255).to_u8()
+    rows[at + 1] = (value >> 8).to_u8()
+}
+
+fn map_write_u32(mut rows: [u8], at: u64, value: u32) {
+    rows[at] = (value & 255).to_u8()
+    rows[at + 1] = ((value >> 8) & 255).to_u8()
+    rows[at + 2] = ((value >> 16) & 255).to_u8()
+    rows[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+test "map widget children validate ownership types and generations" {
+    let flags: [u8; 16] = [0; 16]
+    let flags_state: [chupa.entities.DatumState; 1] = [map_empty_datum_state()]
+    assert chupa.entities.datum_init(mut flags, mut flags_state, 2, 8, 0x1001) != 0
+    let antennas: [u8; 16] = [0; 16]
+    let antenna_state: [chupa.entities.DatumState; 1] = [map_empty_datum_state()]
+    assert chupa.entities.datum_init(mut antennas, mut antenna_state, 2, 8, 0x2001) != 0
+    let glows: [u8; 16] = [0; 16]
+    let glow_state: [chupa.entities.DatumState; 1] = [map_empty_datum_state()]
+    assert chupa.entities.datum_init(mut glows, mut glow_state, 2, 8, 0x3001) != 0
+    let flag = chupa.entities.datum_new(mut flags, mut flags_state)
+    let antenna = chupa.entities.datum_new(mut antennas, mut antenna_state)
+    let glow = chupa.entities.datum_new(mut glows, mut glow_state)
+    assert flag == 0x10010000 && antenna == 0x20010000 && glow == 0x30010000
+
+    let nodes: [u8; 96] = [0; 96]
+    let node_state: [chupa.entities.DatumState; 1] = [map_empty_datum_state()]
+    assert chupa.entities.datum_init(mut nodes, mut node_state, 8, 12, 0x4001) != 0
+    assert map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+    let a = chupa.entities.datum_new(mut nodes, mut node_state)
+    let b = chupa.entities.datum_new(mut nodes, mut node_state)
+    let c = chupa.entities.datum_new(mut nodes, mut node_state)
+    let d = chupa.entities.datum_new(mut nodes, mut node_state)
+    let at_a = (a & 0xffff).to_u64() * 12
+    let at_b = (b & 0xffff).to_u64() * 12
+    let at_c = (c & 0xffff).to_u64() * 12
+    let at_d = (d & 0xffff).to_u64() * 12
+    map_write_u16(mut nodes, at_a + 2, 0)
+    map_write_u32(mut nodes, at_a + 4, flag)
+    map_write_u16(mut nodes, at_b + 2, 1)
+    map_write_u32(mut nodes, at_b + 4, antenna)
+    map_write_u16(mut nodes, at_c + 2, 2)
+    map_write_u32(mut nodes, at_c + 4, glow)
+    // Volume and lightning rows are owned by the pool-chain validator.
+    map_write_u16(mut nodes, at_d + 2, HALO_WIDGET_VOLUME.to_u16())
+    map_write_u32(mut nodes, at_d + 4, 0xffffffff)
+    assert map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+
+    // An empty row is skipped even when its stale type/child look invalid.
+    let d_generation = (d >> 16).to_u16()
+    map_write_u16(mut nodes, at_d + 2, 9)
+    assert !map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+    nodes[at_d] = 0
+    nodes[at_d + 1] = 0
+    map_write_u16(mut nodes, at_d + 2, 5)
+    assert map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+    map_write_u16(mut nodes, at_d, d_generation)
+    assert !map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+
+    // Duplicate ownership, stale generations and missing children fail.
+    let duplicate = chupa.entities.datum_new(mut nodes, mut node_state)
+    let at_dup = (duplicate & 0xffff).to_u64() * 12
+    map_write_u16(mut nodes, at_dup + 2, 0)
+    map_write_u32(mut nodes, at_dup + 4, flag)
+    assert !map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+    map_write_u32(mut nodes, at_dup + 4, flag ^ 0x10000)
+    assert !map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+    map_write_u32(mut nodes, at_dup + 4, 0x00010800)
+    assert !map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+    map_write_u32(mut nodes, at_dup + 4, 0xffffffff)
+    assert !map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+
+    // Structural limits and short child storage reject before reads.
+    let short_nodes: [u8; 16] = [0; 16]
+    assert !map_widget_children_valid(short_nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+    node_state[0].stride = 10
+    assert !map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+    node_state[0].stride = 12
+    node_state[0].end = (HALO_WIDGET_LIMIT + 1).to_u16()
+    assert !map_widget_children_valid(nodes, node_state, flags, flags_state,
+        antennas, antenna_state, glows, glow_state)
+    node_state[0].end = 1
+    let empty_child: [u8; 4] = [0; 4]
+    let empty_state: [chupa.entities.DatumState; 1] = [map_empty_datum_state()]
+    assert !map_widget_children_valid(nodes, node_state, empty_child, empty_state,
+        antennas, antenna_state, glows, glow_state)
+    assert !map_widget_children_valid(nodes, [map_empty_datum_state()], flags,
+        flags_state, antennas, antenna_state, glows, glow_state)
 }

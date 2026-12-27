@@ -2,8 +2,9 @@ namespace chupa.halo
 
 // Halo simulation pool policy (port of games/halo/state/simulation_pools.c
 // and simulation_pools.h). Callers own all row/reference buffers and datum
-// pool state; this module only validates and projects rows. The CST1/region
-// adapters remain with the state registry because they carry FFI callbacks.
+// pool state; this module validates, projects and frames CST1 candidate rows.
+// Native pool record pointers, FFI callbacks and registry publication remain
+// with the state-registry host boundary.
 
 pub const HALO_GROUPS: u32 = 0
 pub const HALO_VOLUMES: u32 = 1
@@ -458,6 +459,193 @@ pub fn simulation_widget_links_valid(
     mut_visited == nodes.live.to_u32()
 }
 
+pub const SIMULATION_REGION_VERSION: u32 = 1
+
+@repr(C) @derive(Copy)
+pub struct SimulationRegionSpec {
+    id: u32,
+    version: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SimulationPoolRegion {
+    codec: SimulationCodec,
+    live: chupa.entities.DatumState,
+    candidate: chupa.entities.DatumState,
+    live_bytes: u64,
+    candidate_bytes: u64,
+}
+
+fn simulation_codec_equal(a: SimulationCodec, b: SimulationCodec) -> bool {
+    a.schema == b.schema && a.bytes == b.bytes && a.stride == b.stride
+}
+
+pub fn simulation_pool_region_valid(shape: SimulationPoolRegion) -> bool {
+    if !simulation_codec_valid(shape.codec) || shape.live.stride < 2 ||
+        shape.live.stride != shape.codec.stride ||
+        shape.candidate.stride != shape.codec.stride ||
+        shape.live.capacity != shape.candidate.capacity ||
+        shape.codec.bytes > shape.live.stride - 2 {
+        return false
+    }
+    let bytes = shape.live.stride.to_u64() * shape.live.capacity.to_u64()
+    shape.live_bytes >= bytes && shape.candidate_bytes >= bytes
+}
+
+pub fn simulation_pool_region_spec(shape: SimulationPoolRegion) -> SimulationRegionSpec {
+    if !simulation_pool_region_valid(shape) {
+        return SimulationRegionSpec { id: 0, version: 0 }
+    }
+    SimulationRegionSpec { id: shape.codec.schema, version: SIMULATION_REGION_VERSION }
+}
+
+// Pure shape policy of halo_pool_regions: the four pools keep their codec
+// order and matching live/candidate capacity and stride. Caller-owned record
+// storage disjointness and the state-registry callbacks stay host boundaries.
+pub fn simulation_pool_regions_valid(regions: [SimulationPoolRegion]) -> bool {
+    if regions.len() < HALO_POOL_COUNT.to_u64() { return false }
+    let expected: [SimulationCodec; 4] = [
+        SIMULATION_GROUP_CODEC, SIMULATION_VOLUME_CODEC,
+        SIMULATION_LIGHTNING_CODEC, SIMULATION_WIDGET_CODEC,
+    ]
+    let i: u64 = 0
+    while i < HALO_POOL_COUNT.to_u64() {
+        if !simulation_codec_equal(regions[i].codec, expected[i]) ||
+            !simulation_pool_region_valid(regions[i]) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+// DPM1 checkpoint projection used by the CST1 pool save callback. The caller
+// owns the wire buffer; 0 reports capacity or pool-shape failure.
+pub fn simulation_pool_region_save(
+    records: [u8], state: [chupa.entities.DatumState],
+    codec: SimulationCodec, mut wire: [u8]
+) -> u64 {
+    if state.len() == 0 || !simulation_codec_valid(codec) ||
+        state[0].stride != codec.stride || records.len() <
+        state[0].stride.to_u64() * state[0].capacity.to_u64() {
+        return 0
+    }
+    let pool = state[0]
+    let stride = pool.stride.to_u64()
+    let live = pool.live.to_u64()
+    let needed = 24 + live * (4 + codec.bytes.to_u64())
+    if wire.len() < needed { return 0 }
+    pools_write_u32(mut wire, 0, 0x314d5044)
+    pools_write_u32(mut wire, 4, codec.schema)
+    pools_write_u32(mut wire, 8, codec.bytes)
+    pools_write_u32(mut wire, 12, pool.capacity.to_u32() | (pool.live.to_u32() << 16))
+    pools_write_u32(mut wire, 16, pool.cursor.to_u32() | (pool.next.to_u32() << 16))
+    let mut_at: u64 = 20
+    let mut_start: i32 = 0
+    let mut_i: u32 = 0
+    while mut_i < pool.live.to_u32() {
+        let handle = chupa.entities.datum_scan(records, state, mut_start, 1)
+        if handle == 0xffffffff { return 0 }
+        let offset = chupa.entities.datum_get(records, state, handle)
+        if offset < 0 { return 0 }
+        pools_write_u32(mut wire, mut_at, handle)
+        let payload_at = offset.to_u64() + 2
+        let field_bytes = stride - 2
+        if payload_at + field_bytes > records.len() { return 0 }
+        if !simulation_codec_encode(codec,
+            records[payload_at..payload_at + field_bytes],
+            mut wire[mut_at + 4..mut_at + 4 + codec.bytes.to_u64()]) {
+            return 0
+        }
+        mut_at += 4 + codec.bytes.to_u64()
+        mut_start = (handle & 0xffff).to_i32() + 1
+        mut_i += 1
+    }
+    let crc = chupa.serialization.crc32_update(
+        chupa.serialization.crc32_begin(), wire[0..mut_at]) ^ 0xffffffff
+    pools_write_u32(mut wire, mut_at, crc)
+    mut_at + 4
+}
+
+// DPM1 candidate stage used by the CST1 pool stage callback. Decode writes
+// directly into the caller's isolated candidate; the live pool is untouched.
+pub fn simulation_pool_region_stage(
+    mut records: [u8], mut state: [chupa.entities.DatumState],
+    codec: SimulationCodec, wire: [u8]
+) -> bool {
+    if state.len() == 0 || !simulation_codec_valid(codec) ||
+        state[0].capacity == 0 || state[0].stride < 2 ||
+        state[0].stride != codec.stride ||
+        records.len() < state[0].stride.to_u64() * state[0].capacity.to_u64() ||
+        wire.len() < 24 || pools_read_u32(wire, 0) != 0x314d5044 ||
+        pools_read_u32(wire, 4) != codec.schema ||
+        pools_read_u32(wire, 8) != codec.bytes ||
+        pools_read_u16(wire, 12) != state[0].capacity {
+        return false
+    }
+    let live = pools_read_u16(wire, 14)
+    let cursor = pools_read_u16(wire, 16)
+    let next = pools_read_u16(wire, 18)
+    let stride = state[0].stride.to_u64()
+    if next == 0 || cursor > live || live > state[0].capacity ||
+        wire.len() != 24 + live.to_u64() * (4 + codec.bytes.to_u64()) ||
+        chupa.serialization.crc32_update(chupa.serialization.crc32_begin(),
+            wire[0..wire.len() - 4]) ^ 0xffffffff !=
+            pools_read_u32(wire, wire.len() - 4) {
+        return false
+    }
+    chupa.entities.datum_reset(mut records, mut state, next)
+    let mut_at: u64 = 20
+    let mut_previous: i32 = -1
+    let mut_i: u32 = 0
+    while mut_i < live.to_u32() {
+        let handle = pools_read_u32(wire, mut_at)
+        let slot = (handle & 0xffff).to_i32()
+        if handle == 0xffffffff || slot <= mut_previous ||
+            (mut_i < cursor.to_u32() && slot != mut_i.to_i32()) ||
+            chupa.entities.datum_new_at(mut records, mut state, handle) != handle {
+            return false
+        }
+        let offset = chupa.entities.datum_get(records, state, handle)
+        if offset < 0 { return false }
+        let payload_at = offset.to_u64() + 2
+        let field_bytes = stride - 2
+        if payload_at + field_bytes > records.len() { return false }
+        if !simulation_codec_decode(codec,
+            wire[mut_at + 4..mut_at + 4 + codec.bytes.to_u64()],
+            mut records[payload_at..payload_at + field_bytes]) {
+            return false
+        }
+        mut_previous = slot
+        mut_at += 4 + codec.bytes.to_u64()
+        mut_i += 1
+    }
+    state[0].cursor = cursor
+    state[0].next = next
+    true
+}
+
+pub fn simulation_globals_region_spec() -> SimulationRegionSpec {
+    SimulationRegionSpec {
+        id: SIMULATION_GLOBAL_SCHEMA, version: SIMULATION_REGION_VERSION,
+    }
+}
+
+// Globals keep a fixed map slot set. Candidate scratch is initialized at seed
+// 1 and the caller keeps it disjoint from live records (memory boundary).
+pub fn simulation_globals_region_init(
+    live_records: [u8], live_state: [chupa.entities.DatumState],
+    mut scratch: [u8], mut candidate_state: [chupa.entities.DatumState]
+) -> bool {
+    if live_state.len() == 0 || live_state[0].stride != SIMULATION_GLOBAL_STRIDE ||
+        live_records.len() <
+        live_state[0].stride.to_u64() * live_state[0].capacity.to_u64() {
+        return false
+    }
+    chupa.entities.datum_init(mut scratch, mut candidate_state,
+        live_state[0].capacity.to_u32(), live_state[0].stride, 1) != 0
+}
+
 fn pools_empty_datum_state() -> chupa.entities.DatumState {
     chupa.entities.DatumState {
         stride: 0, capacity: 0, cursor: 0, end: 0, live: 0, next: 0,
@@ -742,4 +930,140 @@ test "simulation widget links validate chains ownership and cycles" {
     widget_state[0].capacity = (HALO_WIDGET_LIMIT + 1).to_u16()
     assert !simulation_widget_links_valid(widget_rows, widget_state,
         volume_rows, volume_state, bolt_rows, bolt_state)
+}
+
+test "simulation pool region checkpoint save and stage roundtrip" {
+    let source: [u8; 32] = [0; 32]
+    let source_state: [chupa.entities.DatumState; 1] = [pools_empty_datum_state()]
+    assert chupa.entities.datum_init(mut source, mut source_state, 4, 8, 0xffff) != 0
+    let first = chupa.entities.datum_new(mut source, mut source_state)
+    let hole = chupa.entities.datum_new(mut source, mut source_state)
+    let last = chupa.entities.datum_new(mut source, mut source_state)
+    assert first == 0xffff0000 && hole == 0x80000001 && last == 0x80010002
+    pools_write_u32(mut source, 4, 0x81234567)
+    pools_write_u32(mut source, 20, 0x82345678)
+    assert chupa.entities.datum_delete(mut source, mut source_state, hole) != 0
+
+    let wire: [u8; 64] = [0; 64]
+    let written = simulation_pool_region_save(source, source_state,
+        SIMULATION_VOLUME_CODEC, mut wire)
+    assert written == 40
+    assert pools_read_u32(wire, 0) == 0x314d5044
+    assert pools_read_u32(wire, 4) == SIMULATION_VOLUME_SCHEMA
+    assert pools_read_u32(wire, 8) == SIMULATION_DEFINITION_BYTES
+    assert pools_read_u32(wire, 12) == (4 | (2 << 16))
+    assert pools_read_u32(wire, 16) == (1 | (0x8002 << 16))
+    assert pools_read_u32(wire, 20) == first
+    assert pools_read_u32(wire, 24) == 0x81234567
+    assert pools_read_u32(wire, 28) == last
+    assert pools_read_u32(wire, 32) == 0x82345678
+
+    let target: [u8; 32] = [0; 32]
+    let target_state: [chupa.entities.DatumState; 1] = [pools_empty_datum_state()]
+    assert chupa.entities.datum_init(mut target, mut target_state, 4, 8, 1) != 0
+    assert simulation_pool_region_stage(mut target, mut target_state,
+        SIMULATION_VOLUME_CODEC, wire[0..written])
+    assert target_state[0].cursor == 1 && target_state[0].end == 3 &&
+        target_state[0].live == 2 && target_state[0].next == 0x8002
+    assert chupa.entities.datum_get(target, target_state, first) == 0
+    assert chupa.entities.datum_get(target, target_state, last) == 16
+    assert chupa.entities.datum_get(target, target_state, hole) < 0
+    assert pools_read_u32(target, 4) == 0x81234567 &&
+        pools_read_u32(target, 20) == 0x82345678
+
+    // Shape and wire failures are rejected without accepting a partial view.
+    assert simulation_pool_region_save(source, source_state,
+        SIMULATION_WIDGET_CODEC, mut wire) == 0
+    let too_small: [u8; 32] = [0; 32]
+    assert simulation_pool_region_save(source, source_state,
+        SIMULATION_VOLUME_CODEC, mut too_small) == 0
+    assert !simulation_pool_region_stage(mut target, mut target_state,
+        SIMULATION_VOLUME_CODEC, wire[0..written - 1])
+    assert !simulation_pool_region_stage(mut target, mut target_state,
+        SIMULATION_GROUP_CODEC, wire[0..written])
+    let bad_crc: [u8; 40] = [0; 40]
+    let i: u64 = 0
+    while i < written {
+        bad_crc[i] = wire[i]
+        i += 1
+    }
+    bad_crc[written - 1] ^= 1
+    assert !simulation_pool_region_stage(mut target, mut target_state,
+        SIMULATION_VOLUME_CODEC, bad_crc)
+    let bad_next: [u8; 40] = [0; 40]
+    i = 0
+    while i < written { bad_next[i] = wire[i]; i += 1 }
+    bad_next[18] = 0
+    bad_next[19] = 0
+    let crc = chupa.serialization.crc32_update(chupa.serialization.crc32_begin(),
+        bad_next[0..36]) ^ 0xffffffff
+    pools_write_u32(mut bad_next, 36, crc)
+    assert !simulation_pool_region_stage(mut target, mut target_state,
+        SIMULATION_VOLUME_CODEC, bad_next)
+}
+
+test "simulation pool region shape and globals region setup" {
+    let live_state = pools_empty_datum_state()
+    let candidate_state = pools_empty_datum_state()
+    let shape: [SimulationPoolRegion; 4] = [
+        SimulationPoolRegion { codec: SIMULATION_GROUP_CODEC,
+            live: chupa.entities.DatumState { stride: 8, capacity: 4, cursor: 0, end: 0, live: 0, next: 1 },
+            candidate: chupa.entities.DatumState { stride: 8, capacity: 4, cursor: 0, end: 0, live: 0, next: 1 },
+            live_bytes: 32, candidate_bytes: 32 },
+        SimulationPoolRegion { codec: SIMULATION_VOLUME_CODEC,
+            live: chupa.entities.DatumState { stride: 8, capacity: 4, cursor: 0, end: 0, live: 0, next: 1 },
+            candidate: chupa.entities.DatumState { stride: 8, capacity: 4, cursor: 0, end: 0, live: 0, next: 1 },
+            live_bytes: 32, candidate_bytes: 32 },
+        SimulationPoolRegion { codec: SIMULATION_LIGHTNING_CODEC,
+            live: chupa.entities.DatumState { stride: 8, capacity: 4, cursor: 0, end: 0, live: 0, next: 1 },
+            candidate: chupa.entities.DatumState { stride: 8, capacity: 4, cursor: 0, end: 0, live: 0, next: 1 },
+            live_bytes: 32, candidate_bytes: 32 },
+        SimulationPoolRegion { codec: SIMULATION_WIDGET_CODEC,
+            live: chupa.entities.DatumState { stride: 12, capacity: 4, cursor: 0, end: 0, live: 0, next: 1 },
+            candidate: chupa.entities.DatumState { stride: 12, capacity: 4, cursor: 0, end: 0, live: 0, next: 1 },
+            live_bytes: 48, candidate_bytes: 48 },
+    ]
+    assert simulation_pool_regions_valid(shape)
+    let bad_order: [SimulationPoolRegion; 4] = [shape[1], shape[0], shape[2], shape[3]]
+    assert !simulation_pool_regions_valid(bad_order)
+    let mismatched: [SimulationPoolRegion; 4] = shape
+    mismatched[1].candidate.capacity = 8
+    assert !simulation_pool_regions_valid(mismatched)
+    mismatched = shape
+    mismatched[3].candidate.stride = 8
+    assert !simulation_pool_regions_valid(mismatched)
+    mismatched = shape
+    mismatched[0].candidate_bytes = 16
+    assert !simulation_pool_regions_valid(mismatched)
+    assert !simulation_pool_regions_valid(shape[0..3])
+    let group_spec = simulation_pool_region_spec(shape[0])
+    assert group_spec.id == SIMULATION_GROUP_SCHEMA &&
+        group_spec.version == SIMULATION_REGION_VERSION
+    let empty_region = SimulationPoolRegion {
+        codec: SIMULATION_GROUP_CODEC, live: live_state,
+        candidate: candidate_state, live_bytes: 0, candidate_bytes: 0,
+    }
+    let invalid_spec = simulation_pool_region_spec(empty_region)
+    assert invalid_spec.id == 0 && invalid_spec.version == 0
+    assert !simulation_pool_region_valid(empty_region)
+    let globals_spec = simulation_globals_region_spec()
+    assert globals_spec.id == SIMULATION_GLOBAL_SCHEMA &&
+        globals_spec.version == SIMULATION_REGION_VERSION
+
+    let live_rows: [u8; 32] = [0; 32]
+    let live_flags: [chupa.entities.DatumState; 1] = [pools_empty_datum_state()]
+    assert chupa.entities.datum_init(mut live_rows, mut live_flags, 4, 8, 7) != 0
+    assert chupa.entities.datum_new_at(mut live_rows, mut live_flags, 0xaced0000) == 0xaced0000
+    let scratch: [u8; 32] = [0xee; 32]
+    let candidate_flags: [chupa.entities.DatumState; 1] = [pools_empty_datum_state()]
+    assert simulation_globals_region_init(live_rows, live_flags, mut scratch, mut candidate_flags)
+    assert candidate_flags[0].stride == SIMULATION_GLOBAL_STRIDE &&
+        candidate_flags[0].capacity == 4 && candidate_flags[0].next == 1
+    let short_rows: [u8; 16] = [0; 16]
+    assert !simulation_globals_region_init(short_rows, live_flags, mut scratch, mut candidate_flags)
+    let bad_flags: [chupa.entities.DatumState; 1] = [pools_empty_datum_state()]
+    bad_flags[0].stride = 12
+    assert !simulation_globals_region_init(live_rows, bad_flags, mut scratch, mut candidate_flags)
+    let short_scratch: [u8; 16] = [0; 16]
+    assert !simulation_globals_region_init(live_rows, live_flags, mut short_scratch, mut candidate_flags)
 }

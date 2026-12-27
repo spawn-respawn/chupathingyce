@@ -5,12 +5,12 @@ namespace chupa.halo
 // the token/unit/polled arrays and the monotonic token counter; no Halo unit
 // or navigation callbacks live here.
 //
-// Callback boundary: the host still owns sn_jobs submit/step/status/take. A
-// missing navigation_world_resource() calls bot_route_solver_reset on the
-// arrays and leaves BotRouteSolver.token untouched. bot_nav_search_clear's
-// world clear attaches after bot_route_solver_clear_allowed and the host's
-// unit_try_and_get/dead check; the scheduler step attaches after
-// bot_route_solver_update abandons stale requests.
+// Callback boundary: the host still owns sn_jobs submit/step/status/take and
+// navigation_world_resource/unit_try_and_get/navigation_world_search_clear.
+// Request defaults, submit failure, missing-resource reset, poll status/take
+// mapping and the clear callback decision are policy helpers in this module;
+// the scheduler step attaches after bot_route_solver_update abandons stale
+// requests.
 
 pub const BOT_ROUTE_SOLVER_CLIENTS_MAX: u32 = 32
 pub const BOT_ROUTE_SOLVER_UNIT_NONE: i32 = -1
@@ -21,6 +21,31 @@ pub const BOT_ROUTE_SOLVER_POLL_AGE_TICKS: i32 = 1
 pub const BOT_ROUTE_SOLVER_STATUS_INVALID: u32 = 0
 pub const BOT_ROUTE_SOLVER_STATUS_RUNNING: u32 = 1
 pub const BOT_ROUTE_SOLVER_STATUS_STALE: u32 = 8
+
+// Temporary CE request policy from bot_route_solver_ce_begin. Endpoints and
+// the host resource are supplied at the sn_jobs submit boundary.
+pub const BOT_ROUTE_SOLVER_GROUND_DEPTH: f32 = 3.0
+pub const BOT_ROUTE_SOLVER_GROUND_HORIZONTAL: f32 = 1.0
+pub const BOT_ROUTE_SOLVER_OBSTACLE_REVISION: u64 = 0
+
+@repr(C) @derive(Copy)
+pub struct BotRouteSolverRequest {
+    ground_depth: f32,
+    ground_horizontal: f32,
+    obstacle_revision: u64,
+    check_goal_segment: bool,
+    straighten: bool,
+}
+
+pub fn bot_route_solver_request(check_goal_segment: bool) -> BotRouteSolverRequest {
+    BotRouteSolverRequest {
+        ground_depth: BOT_ROUTE_SOLVER_GROUND_DEPTH,
+        ground_horizontal: BOT_ROUTE_SOLVER_GROUND_HORIZONTAL,
+        obstacle_revision: BOT_ROUTE_SOLVER_OBSTACLE_REVISION,
+        check_goal_segment: check_goal_segment,
+        straighten: true,
+    }
+}
 
 @repr(C) @derive(Copy)
 pub struct BotRouteSolver {
@@ -107,9 +132,16 @@ pub fn bot_route_solver_begin(mut solver: BotRouteSolver, mut tokens: [u64],
     solver.token
 }
 
+// Submit failure still consumes the token and keeps the slot booked, just as
+// bot_route_solver_ce_begin leaves it for the next request to cancel.
+pub fn bot_route_solver_begin_result(token: u64, submitted: bool) -> u64 {
+    if submitted { token } else { 0 }
+}
+
 // Stale clients/tokens are rejected before bookkeeping. A live request records
 // the polled body and tick, then reports RUNNING; result status/take remains
-// at the sn_jobs callback boundary.
+// at the sn_jobs callback boundary. Map the status/take pair with
+// bot_route_solver_poll_result after that host call.
 pub fn bot_route_solver_poll(mut tokens: [u64], mut units: [i32],
                              mut polled: [i32], client: u32, token: u64,
                              unit_index: i32, now: i32) -> u32 {
@@ -121,6 +153,23 @@ pub fn bot_route_solver_poll(mut tokens: [u64], mut units: [i32],
     units[index] = unit_index
     polled[index] = now
     BOT_ROUTE_SOLVER_STATUS_RUNNING
+}
+
+// sn_jobs_status/take branch from bot_route_solver_ce_poll: RUNNING keeps the
+// request, any terminal state is the take result.
+pub fn bot_route_solver_poll_result(job_status: u32, take_status: u32) -> u32 {
+    if job_status == BOT_ROUTE_SOLVER_STATUS_RUNNING {
+        BOT_ROUTE_SOLVER_STATUS_RUNNING
+    } else {
+        take_status
+    }
+}
+
+// Pure unit check from bot_nav_search_clear: unit_try_and_get plus the dead
+// damage flag are host results; NONE can never be usable.
+pub fn bot_route_solver_unit_alive(unit_index: i32, unit_found: bool,
+                                   unit_dead: bool) -> bool {
+    unit_index != BOT_ROUTE_SOLVER_UNIT_NONE && unit_found && !unit_dead
 }
 
 // Pure part of bot_nav_search_clear: the host resolves the stored unit index
@@ -135,6 +184,21 @@ pub fn bot_route_solver_clear_allowed(tokens: [u64], units: [i32],
     let index = client.to_u64()
     tokens[index] == token && units[index] != BOT_ROUTE_SOLVER_UNIT_NONE &&
         unit_alive
+}
+
+// Full bot_nav_search_clear decision with the host's lookup/dead flags and
+// navigation_world_search_clear result supplied separately.
+pub fn bot_route_solver_clear_callback(
+    tokens: [u64], units: [i32], client: u32, token: u64,
+    unit_found: bool, unit_dead: bool, search_clear: bool
+) -> bool {
+    if client.to_u64() >= solver_slot_count(tokens, units) { return false }
+    let index = client.to_u64()
+    if tokens[index] != token { return false }
+    if !bot_route_solver_unit_alive(units[index], unit_found, unit_dead) {
+        return false
+    }
+    search_clear
 }
 
 pub fn bot_route_solver_poll_fresh(polled: i32, now: i32) -> bool {
@@ -164,6 +228,19 @@ pub fn bot_route_solver_update(mut tokens: [u64], mut units: [i32],
         i += 1
     }
     mut_abandoned
+}
+
+// Missing navigation_world_resource() resets client slots but leaves the
+// monotonic token counter untouched.
+pub fn bot_route_solver_update_resource(
+    mut tokens: [u64], mut units: [i32], mut polled: [i32],
+    has_resource: bool, now: i32, unit_alive: [bool]
+) -> u32 {
+    if !has_resource {
+        bot_route_solver_reset(mut tokens, mut units, mut polled)
+        return 0
+    }
+    bot_route_solver_update(mut tokens, mut units, mut polled, now, unit_alive)
 }
 
 test "bot route solver tokens stay monotonic across reset and clients" {
@@ -319,4 +396,83 @@ test "bot route solver validates stale clients and unit bodies" {
         mut short_polled, 1, 9, 70) == 0
     assert bot_route_solver_begin(mut solver, mut short_tokens, mut short_units,
         mut short_polled, 0, 9, 70) > 0
+}
+
+test "bot route solver request submit and poll policy boundaries" {
+    let request = bot_route_solver_request(true)
+    assert request.ground_depth == BOT_ROUTE_SOLVER_GROUND_DEPTH &&
+        request.ground_horizontal == BOT_ROUTE_SOLVER_GROUND_HORIZONTAL &&
+        request.obstacle_revision == BOT_ROUTE_SOLVER_OBSTACLE_REVISION &&
+        request.check_goal_segment && request.straighten
+    let patrol = bot_route_solver_request(false)
+    assert !patrol.check_goal_segment && patrol.straighten
+    assert bot_route_solver_begin_result(9, true) == 9
+    assert bot_route_solver_begin_result(9, false) == 0
+
+    assert bot_route_solver_poll_result(
+        BOT_ROUTE_SOLVER_STATUS_RUNNING, 3) == BOT_ROUTE_SOLVER_STATUS_RUNNING
+    assert bot_route_solver_poll_result(3, 3) == 3
+    assert bot_route_solver_poll_result(
+        BOT_ROUTE_SOLVER_STATUS_STALE, BOT_ROUTE_SOLVER_STATUS_STALE) ==
+        BOT_ROUTE_SOLVER_STATUS_STALE
+
+    let solver = bot_route_solver_new()
+    let tokens: [u64; 32] = [0; 32]
+    let units: [i32; 32] = [BOT_ROUTE_SOLVER_UNIT_NONE; 32]
+    let polled: [i32; 32] = [BOT_ROUTE_SOLVER_POLL_NONE; 32]
+    let alive: [bool; 32] = [true; 32]
+    let first = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 10, 100)
+    // Failed submit returns 0 but the booked token stays visible until replaced.
+    assert bot_route_solver_begin_result(first, false) == 0
+    assert bot_route_solver_active(tokens, 0, first)
+    assert units[0] == 10 && polled[0] == 100
+    let second = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 11, 101)
+    assert second == first + 1 && !bot_route_solver_active(tokens, 0, first)
+    assert bot_route_solver_active(tokens, 0, second)
+
+    // Missing navigation resource clears requests but preserves solver.token.
+    assert bot_route_solver_update_resource(mut tokens, mut units, mut polled,
+        false, 102, alive) == 0
+    assert !bot_route_solver_active(tokens, 0, second)
+    assert units[0] == BOT_ROUTE_SOLVER_UNIT_NONE &&
+        polled[0] == BOT_ROUTE_SOLVER_POLL_NONE
+    let third = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        0, 12, 102)
+    assert third == second + 1
+    assert bot_route_solver_update_resource(mut tokens, mut units, mut polled,
+        true, 103, alive) == 0
+    assert bot_route_solver_active(tokens, 0, third)
+}
+
+test "bot route solver clear callback validates unit lookup and world result" {
+    let solver = bot_route_solver_new()
+    let tokens: [u64; 32] = [0; 32]
+    let units: [i32; 32] = [BOT_ROUTE_SOLVER_UNIT_NONE; 32]
+    let polled: [i32; 32] = [BOT_ROUTE_SOLVER_POLL_NONE; 32]
+    let token = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
+        3, 44, 10)
+    assert bot_route_solver_unit_alive(44, true, false)
+    assert !bot_route_solver_unit_alive(BOT_ROUTE_SOLVER_UNIT_NONE, true, false)
+    assert !bot_route_solver_unit_alive(44, false, false)
+    assert !bot_route_solver_unit_alive(44, true, true)
+    assert bot_route_solver_clear_callback(tokens, units, 3, token,
+        true, false, true)
+    assert !bot_route_solver_clear_callback(tokens, units, 3, token,
+        true, false, false)
+    assert !bot_route_solver_clear_callback(tokens, units, 3, token,
+        false, false, true)
+    assert !bot_route_solver_clear_callback(tokens, units, 3, token,
+        true, true, true)
+    assert !bot_route_solver_clear_callback(tokens, units, 3, token + 1,
+        true, false, true)
+    assert !bot_route_solver_clear_callback(tokens, units, 32, token,
+        true, false, true)
+    units[3] = BOT_ROUTE_SOLVER_UNIT_NONE
+    assert !bot_route_solver_clear_callback(tokens, units, 3, token,
+        true, false, true)
+    units[3] = 44
+    assert bot_route_solver_clear_callback(tokens, units, 3, token,
+        true, false, true)
 }
