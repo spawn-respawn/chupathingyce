@@ -1,0 +1,45 @@
+namespace chupa.halo
+
+// Render frame policy (port of games/halo/render/render.c core frame state and
+// visibility). GPU submission stays the platform renderer bridge.
+
+pub const RENDER_MAXIMUM_LOCAL_PLAYERS: u32 = 4
+pub const RENDER_CAMERA_MAXIMUM_FRUSTUMS: u32 = 4
+
+@repr(C) @derive(Copy)
+pub struct RenderFrameState {
+    initialized: u8,
+    effects_enabled: u8,
+    pad: [u8; 2],
+    frame_index: u32,
+    local_player_count: i32,
+    visible_cluster_count: i32,
+}
+
+pub fn render_frame_state_empty() -> RenderFrameState {
+    RenderFrameState { initialized: 0, effects_enabled: 1, pad: [0, 0], frame_index: 0, local_player_count: 0, visible_cluster_count: 0 }
+}
+
+pub fn render_initialize_for_new_map(mut state: RenderFrameState) {
+    state.initialized = 1
+    state.frame_index = 0
+    state.local_player_count = 0
+    state.visible_cluster_count = 0
+}
+
+pub fn render_location_visible(visible: bool, cluster_index: i32) -> bool {
+    visible && cluster_index >= 0
+}
+
+pub fn render_tuning_count(count: i32, maximum: i32) -> i32 {
+    if count < 0 { 0 } else if count > maximum { maximum } else { count }
+}
+
+test "render frame lifecycle and tuning clamp" {
+    let state = render_frame_state_empty()
+    render_initialize_for_new_map(mut state)
+    assert state.initialized == 1 && state.frame_index == 0
+    assert render_location_visible(true, 0)
+    assert !render_location_visible(true, -1)
+    assert render_tuning_count(50, 10) == 10
+}

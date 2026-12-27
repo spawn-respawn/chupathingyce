@@ -1,0 +1,48 @@
+namespace chupa.halo
+
+// Structure lens flare build policy (port of
+// games/halo/structures/structure_lens_flares.c). Rasterization submission is
+// the platform renderer bridge.
+
+pub const MAXIMUM_LENS_FLARES_PER_STRUCTURE: u32 = 256
+pub const MAXIMUM_LENS_FLARE_MARKERS_PER_STRUCTURE: u32 = 65536
+
+@repr(C) @derive(Copy)
+pub struct StructureLensFlareState {
+    built: u8,
+    pad: [u8; 3],
+    visible_count: i32,
+    cluster_index: i16,
+    pad2: i16,
+}
+
+pub fn structure_lens_flare_state_empty() -> StructureLensFlareState {
+    StructureLensFlareState { built: 0, pad: [0, 0, 0], visible_count: 0, cluster_index: -1, pad2: 0 }
+}
+
+pub fn structure_lens_flares_build_valid(marker_count: i32,
+                                         cluster_index: i16) -> bool {
+    marker_count >= 0 &&
+        marker_count.to_u32() <= MAXIMUM_LENS_FLARE_MARKERS_PER_STRUCTURE &&
+        cluster_index >= 0
+}
+
+pub fn structure_lens_flares_place(mut state: StructureLensFlareState,
+                                   visible_count: i32,
+                                   cluster_index: i16) -> bool {
+    if visible_count < 0 ||
+        visible_count.to_u32() > MAXIMUM_LENS_FLARES_PER_STRUCTURE ||
+        cluster_index < 0 { return false }
+    state.built = 1
+    state.visible_count = visible_count
+    state.cluster_index = cluster_index
+    true
+}
+
+test "lens flare placement respects visibility limits" {
+    let state = structure_lens_flare_state_empty()
+    assert structure_lens_flares_build_valid(4, 2)
+    assert structure_lens_flares_place(mut state, 3, 2)
+    assert state.built == 1 && state.visible_count == 3
+    assert !structure_lens_flares_place(mut state, -1, 2)
+}

@@ -1,0 +1,64 @@
+namespace chupa.halo
+
+// Map share client request state policy (port of
+// games/halo/maps/sharing/map_share_client.c core queue policy). Socket/file
+// transport stays the host bridge.
+
+pub const MAP_SHARE_CLIENT_NONE: i32 = -1
+
+@repr(C) @derive(Copy)
+pub struct MapShareClientState {
+    fetching: u8,
+    downloading: u8,
+    pad: [u8; 2],
+    machine_index: i32,
+    file_id: u32,
+    bytes_received: u64,
+    bytes_total: u64,
+}
+
+pub fn map_share_client_empty() -> MapShareClientState {
+    MapShareClientState {
+        fetching: 0, downloading: 0, pad: [0, 0], machine_index: -1,
+        file_id: 0, bytes_received: 0, bytes_total: 0,
+    }
+}
+
+pub fn map_share_client_begin_download(mut state: MapShareClientState,
+                                       machine_index: i32, file_id: u32,
+                                       bytes_total: u64) -> bool {
+    if machine_index < 0 || bytes_total == 0 || state.downloading != 0 {
+        return false
+    }
+    state.fetching = 1
+    state.machine_index = machine_index
+    state.file_id = file_id
+    state.bytes_total = bytes_total
+    state.bytes_received = 0
+    state.downloading = 1
+    true
+}
+
+pub fn map_share_client_chunk(mut state: MapShareClientState,
+                              bytes: u32) -> bool {
+    if state.downloading == 0 { return false }
+    if state.bytes_received + bytes.to_u64() > state.bytes_total {
+        return false
+    }
+    state.bytes_received += bytes.to_u64()
+    if state.bytes_received == state.bytes_total {
+        state.downloading = 0
+        state.fetching = 0
+    }
+    true
+}
+
+test "map share client bounds download chunks" {
+    let state = map_share_client_empty()
+    assert map_share_client_begin_download(mut state, 1, 7, 100)
+    assert map_share_client_chunk(mut state, 50)
+    assert state.bytes_received == 50 && state.downloading == 1
+    assert !map_share_client_chunk(mut state, 60)
+    assert map_share_client_chunk(mut state, 50)
+    assert state.downloading == 0
+}

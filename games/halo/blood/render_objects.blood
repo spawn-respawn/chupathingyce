@@ -1,0 +1,49 @@
+namespace chupa.halo
+
+// Render object placement/frustum policy (port of
+// games/halo/render/render_objects.c core visibility/instance state).
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectState {
+    initialized: u8,
+    pad: [u8; 3],
+    rendered_count: i32,
+    culled_count: i32,
+}
+
+pub fn render_object_state_empty() -> RenderObjectState {
+    RenderObjectState { initialized: 0, pad: [0, 0, 0], rendered_count: 0, culled_count: 0 }
+}
+
+pub fn render_object_sphere_visible(center: CameraPoint3, radius: f32,
+                                    camera: CameraPoint3, max_distance: f32) -> bool {
+    if radius < 0.0 || max_distance <= 0.0 { return false }
+    let dx = center.x - camera.x
+    let dy = center.y - camera.y
+    let dz = center.z - camera.z
+    let limit = max_distance + radius
+    dx * dx + dy * dy + dz * dz <= limit * limit
+}
+
+pub fn render_object_count_visible(objects: [CameraPoint3],
+                                   radii: [f32], camera: CameraPoint3,
+                                   max_distance: f32) -> i32 {
+    let count: i32 = 0
+    let limit = if objects.len() < radii.len() { objects.len() } else { radii.len() }
+    let i: u64 = 0
+    while i < limit {
+        if render_object_sphere_visible(objects[i], radii[i], camera, max_distance) {
+            count += 1
+        }
+        i += 1
+    }
+    count
+}
+
+test "render object sphere visibility counts in range" {
+    assert render_object_sphere_visible(cam_zero_point(), 1.0, cam_zero_point(), 10.0)
+    assert !render_object_sphere_visible(cam_point3(20.0, 0.0, 0.0), 1.0, cam_zero_point(), 10.0)
+    let objects: [CameraPoint3; 2] = [cam_zero_point(), cam_point3(20.0, 0.0, 0.0)]
+    let radii: [f32; 2] = [1.0, 1.0]
+    assert render_object_count_visible(objects, radii, cam_zero_point(), 10.0) == 1
+}

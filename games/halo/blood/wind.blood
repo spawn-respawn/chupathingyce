@@ -1,0 +1,36 @@
+namespace chupa.halo
+
+// Wind/current blending policy (port of games/halo/maps/scenario/wind.c).
+// Weather/sector volumes are supplied by the scenario adapter.
+
+pub const WIND_DEFAULT_DIRECTION: CameraVector3 = CameraVector3 { i: 1.0, j: 0.0, k: 0.0 }
+
+pub fn wind_scale_vector(direction: CameraVector3, strength: f32) -> CameraVector3 {
+    CameraVector3 {
+        i: direction.i * strength, j: direction.j * strength,
+        k: direction.k * strength,
+    }
+}
+
+pub fn wind_lerp(a: CameraVector3, b: CameraVector3, t: f32) -> CameraVector3 {
+    CameraVector3 {
+        i: a.i + (b.i - a.i) * t,
+        j: a.j + (b.j - a.j) * t,
+        k: a.k + (b.k - a.k) * t,
+    }
+}
+
+pub fn wind_damped(current: CameraVector3, target: CameraVector3,
+                   damp_fraction: f32) -> CameraVector3 {
+    let t = cam_pin(damp_fraction, 0.0, 1.0)
+    wind_lerp(current, target, t)
+}
+
+test "wind blending clamps damping fraction" {
+    let a = cam_vector3(0.0, 0.0, 0.0)
+    let b = cam_vector3(4.0, 0.0, 0.0)
+    let mid = wind_damped(a, b, 0.5)
+    assert mid.i == 2.0
+    assert wind_damped(a, b, 2.0).i == 4.0
+    assert wind_scale_vector(b, 2.0).i == 8.0
+}

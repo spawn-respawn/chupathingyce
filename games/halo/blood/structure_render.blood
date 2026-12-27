@@ -1,0 +1,41 @@
+namespace chupa.halo
+
+// Structure render pass policy constants/state (port of
+// games/halo/structures/structure_render.c). GPU draw submission remains the
+// platform renderer bridge.
+
+pub const STRUCTURE_RENDER_FOG_PLANE_BIT: u32 = 1
+pub const STRUCTURE_RENDER_LIGHTMAP_BIT: u32 = 2
+pub const STRUCTURE_RENDER_TRANSPARENT_BIT: u32 = 4
+
+@repr(C) @derive(Copy)
+pub struct StructureRenderState {
+    fog_offset: i32,
+    flags: u32,
+    visible_cluster_count: i32,
+    visible_surface_count: i32,
+}
+
+pub fn structure_render_state_empty() -> StructureRenderState {
+    StructureRenderState { fog_offset: 0, flags: 0, visible_cluster_count: 0, visible_surface_count: 0 }
+}
+
+pub fn structure_render_set_fog_offset(mut state: StructureRenderState,
+                                       offset: i32) {
+    state.fog_offset = offset
+}
+
+pub fn structure_render_preprocess(mut state: StructureRenderState,
+                                   cluster_count: i32, surface_count: i32) {
+    state.visible_cluster_count = if cluster_count > 512 { 512 } else { cluster_count }
+    state.visible_surface_count = if surface_count > 0 { surface_count } else { 0 }
+    state.flags |= STRUCTURE_RENDER_FOG_PLANE_BIT | STRUCTURE_RENDER_LIGHTMAP_BIT
+}
+
+test "structure render state preprocess clamps cluster count" {
+    let state = structure_render_state_empty()
+    structure_render_set_fog_offset(mut state, 7)
+    structure_render_preprocess(mut state, 600, 10)
+    assert state.fog_offset == 7 && state.visible_cluster_count == 512
+    assert (state.flags & STRUCTURE_RENDER_LIGHTMAP_BIT) != 0
+}

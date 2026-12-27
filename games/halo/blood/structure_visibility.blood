@@ -1,0 +1,37 @@
+namespace chupa.halo
+
+// Structure visibility/mirror selection policy (port of
+// games/halo/structures/structure_visibility.c core visibility predicates).
+
+pub const MAXIMUM_VISIBLE_CLUSTERS: u32 = 512
+
+pub fn structure_visibility_cluster_visible(cluster_pvs: [u32],
+                                            camera_cluster_index: i32,
+                                            cluster_index: i32) -> bool {
+    if camera_cluster_index < 0 || cluster_index < 0 { return false }
+    let camera = camera_cluster_index.to_u32()
+    let word = camera >> 5
+    if word.to_u64() >= cluster_pvs.len() { return false }
+    let bit = 1u32 << (camera & 31)
+    if (cluster_pvs[word.to_u64()] & bit) == 0 { return false }
+    let target_word = cluster_index.to_u32() >> 5
+    let target_bit = 1u32 << (cluster_index.to_u32() & 31)
+    target_word.to_u64() < cluster_pvs.len() &&
+        (cluster_pvs[target_word.to_u64()] & target_bit) != 0
+}
+
+pub fn structure_visibility_mirror_plane_valid(plane_n: CameraVector3,
+                                               plane_d: f32) -> bool {
+    let magnitude = cam_sqrt(plane_n.i * plane_n.i +
+        plane_n.j * plane_n.j + plane_n.k * plane_n.k)
+    std.f32.is_finite(magnitude) && magnitude > 0.0001 &&
+        std.f32.is_finite(plane_d)
+}
+
+test "structure visibility mirror plane and pvs checks" {
+    assert structure_visibility_mirror_plane_valid(cam_vector3(0.0, 0.0, 1.0), 0.0)
+    assert !structure_visibility_mirror_plane_valid(cam_zero_vector(), 0.0)
+    let pvs: [u32; 1] = [3]
+    assert structure_visibility_cluster_visible(pvs, 0, 1)
+    assert !structure_visibility_cluster_visible(pvs, 1, 2)
+}

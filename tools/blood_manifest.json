@@ -1471,6 +1471,19 @@
         "games/halo/physics/bsp2d.h": "44baacb9abf7d1d2e2ea2e9873e4b5543470f7a1"
       }
     },
+    "games/halo/blood/bsp3d.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/bsp3d.c",
+        "games/halo/maps/bsp3d.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/bsp3d.c": "0076f9948f50bdb4851bb843c6bb3ef0ac1b6e3e",
+        "games/halo/maps/bsp3d.h": "5fbfce5da392c938455c058a70cb670960f42306"
+      }
+    },
     "games/halo/blood/camera_scripting.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1495,6 +1508,19 @@
       "pins": {
         "games/halo/camera/camera_track_definitions.c": "484e39b3171e09d1a41450d5a48facd9d96389f2",
         "games/halo/camera/camera_track_definitions.h": "00d97956b712b6c3338d11c0636900ec69a87475"
+      }
+    },
+    "games/halo/blood/cluster_partitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/cluster_partitions.c",
+        "games/halo/structures/cluster_partitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/cluster_partitions.c": "ea42a2004d1655c47f897ed50bc1b8c2d857f4d5",
+        "games/halo/structures/cluster_partitions.h": "efb0306a422094f329bb66b036936df2b588ac45"
       }
     },
     "games/halo/blood/collision_bsp.blood": {
@@ -1614,6 +1640,19 @@
         "games/halo/camera/dead_camera.h": "9e0ce89720cca503e6977aea0e8407936c97a17c"
       }
     },
+    "games/halo/blood/detail_object_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/detail_object_definitions.c",
+        "games/halo/structures/detail_object_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/detail_object_definitions.c": "b6157253011f85ecf05910d7c1866a295e4fc517",
+        "games/halo/structures/detail_object_definitions.h": "89c61bb9a9611bd6a60220ca03799a458ebd1b3d"
+      }
+    },
     "games/halo/blood/director.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1666,6 +1705,19 @@
         "games/halo/camera/flying_camera.h": "a21f5314e482c047d0a94a34663c2050be9dab79"
       }
     },
+    "games/halo/blood/fog_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/scenario/fog_definitions.c",
+        "games/halo/maps/scenario/fog_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/scenario/fog_definitions.c": "cef22bd35cb190cfe550bd3209fe533449dfb7f7",
+        "games/halo/maps/scenario/fog_definitions.h": "0739ede0169e457038df8c3c60a5cfff1b11509f"
+      }
+    },
     "games/halo/blood/following_camera.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1677,6 +1729,30 @@
       "pins": {
         "games/halo/camera/following_camera.c": "68bc8e61fd380ae7b611511af97afa1de1bbbcde",
         "games/halo/camera/following_camera.h": "a954947903a3477ad102b801726da550e65fe4df"
+      }
+    },
+    "games/halo/blood/intermediate_radiosity.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/radiosity/intermediate_radiosity.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/radiosity/intermediate_radiosity.c": "5311e56a9a486c967625db4b42dfc909f5e83351"
+      }
+    },
+    "games/halo/blood/leaf_map.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/leaf_map.c",
+        "games/halo/structures/leaf_map.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/leaf_map.c": "f357cefe1b5909d0f08dd2ccdf744a31746157d7",
+        "games/halo/structures/leaf_map.h": "e26e16f345711a1487e5eaa2414fb30ce9bab641"
       }
     },
     "games/halo/blood/live_objects.blood": {
@@ -1703,6 +1779,39 @@
         "games/halo/state/map_arrays.c": "e40f41fa1761f9ea27b851709293c34e274556eb"
       }
     },
+    "games/halo/blood/map_share_client.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/sharing/map_share_client.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/sharing/map_share_client.c": "bbd224afecd1d9d59f37f92fbbc0059b48c73db8"
+      }
+    },
+    "games/halo/blood/map_share_host.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/sharing/map_share_host.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/sharing/map_share_host.c": "bfce195a035d4e5ada732710409aa0e1815d118c"
+      }
+    },
+    "games/halo/blood/map_share_wire.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/sharing/map_share_wire.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/sharing/map_share_wire.c": "d344bfde0b6a7caba9ce014322f7e2f1d8fe347b"
+      }
+    },
     "games/halo/blood/mcc_tag_schema.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
@@ -1721,6 +1830,82 @@
       "pins": {
         "games/halo/compatibility/mcc_tag_validate.c": "d4cd3daa7566340d6c955b78508686facf8b3aba",
         "games/halo/compatibility/mcc_tag_validate.h": "cd4f40b70fffe6005c606163f1eb20d4977d546a"
+      }
+    },
+    "games/halo/blood/model_animation_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/models/model_animation_definitions.c",
+        "games/halo/models/model_animation_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/models/model_animation_definitions.c": "ff26a58a5abe0da9163ef925b7af0de30389be7d",
+        "games/halo/models/model_animation_definitions.h": "3c44d94832045164e150ac12895b68109539a76f"
+      }
+    },
+    "games/halo/blood/model_animations.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/models/model_animations.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/models/model_animations.c": "fdffe699fd7d9e776580d0094d85fd8ffdb1236b"
+      }
+    },
+    "games/halo/blood/model_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/models/model_definitions.c",
+        "games/halo/models/model_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/models/model_definitions.c": "341afc025332f96b69c4c4955c83547be093cbef",
+        "games/halo/models/model_definitions.h": "c9fe84a65454cbed1ce4acb8d2d2944da64c225e"
+      }
+    },
+    "games/halo/blood/models.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/models/models.c",
+        "games/halo/models/models.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/models/models.c": "a584157d13ca0d1e186c407d66b0aaa77c76a479",
+        "games/halo/models/models.h": "053bcb0f20baafe74d1db38f50f9197b43bcad54"
+      }
+    },
+    "games/halo/blood/multiplayer_scenario_description.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/scenario/multiplayer_scenario_description.c",
+        "games/halo/maps/scenario/multiplayer_scenario_description.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/scenario/multiplayer_scenario_description.c": "187748644ea8900525cc3c8990cb8ac4c36db3c7",
+        "games/halo/maps/scenario/multiplayer_scenario_description.h": "c436c5f077c1b0c3a8a6faabb912e2afec5a1731"
+      }
+    },
+    "games/halo/blood/native_bsp_mesh.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/native_bsp_mesh.c",
+        "games/halo/structures/native_bsp_mesh.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/native_bsp_mesh.c": "74f30f986dfd8734d1c0207b398b12bbcd151d33",
+        "games/halo/structures/native_bsp_mesh.h": "6c3d20fc2df23b228bb59903725526783b919b34"
       }
     },
     "games/halo/blood/observer.blood": {
@@ -1808,6 +1993,178 @@
         "games/halo/physics/point_physics.h": "a1e3fe98e67c21d2a78ad2cb87222e02a2934e64"
       }
     },
+    "games/halo/blood/radiosity.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/radiosity/radiosity.c",
+        "games/halo/structures/radiosity/radiosity.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/radiosity/radiosity.c": "020d4d6d77b714edd5f023fca00585bc236dffc3",
+        "games/halo/structures/radiosity/radiosity.h": "3753593414b062f39b352da0213d516cad99bff7"
+      }
+    },
+    "games/halo/blood/radiosity_io.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/radiosity/radiosity_io.c",
+        "games/halo/structures/radiosity/radiosity_io.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/radiosity/radiosity_io.c": "988c57806d862b3c3e09e0b42e5d253b23bc7f76",
+        "games/halo/structures/radiosity/radiosity_io.h": "bc21a6b527332387f54c22b9affd6fbb3b43e39b"
+      }
+    },
+    "games/halo/blood/render.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render.c",
+        "games/halo/render/render.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render.c": "48055cb2ee2408eaa0be37fbc70bb82073d6fd9b",
+        "games/halo/render/render.h": "6b5d1e87a014dd6cf2e7c26495c32abbce237e7f"
+      }
+    },
+    "games/halo/blood/render_cameras.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render_cameras.c",
+        "games/halo/render/render_cameras.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render_cameras.c": "c28b895627d87ed66eb4eedf942a62cad3c9cfd8",
+        "games/halo/render/render_cameras.h": "cd8413ec4772ab645d9268258a1a80ca7255aad5"
+      }
+    },
+    "games/halo/blood/render_contrails.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render_contrails.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render_contrails.c": "5d665ee97489d1228ffef5f5091be932ac9dcbaa"
+      }
+    },
+    "games/halo/blood/render_debug.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render_debug.c",
+        "games/halo/render/render_debug.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render_debug.c": "67f5b431dd4dc973f49715f71761e8b173e8184f",
+        "games/halo/render/render_debug.h": "213dc3cef742d042d79c8ce6ce531a36140797f1"
+      }
+    },
+    "games/halo/blood/render_detail_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render_detail_objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render_detail_objects.c": "a87a94cd1f0cd83cd98cf12f05eed53c8f60ad20"
+      }
+    },
+    "games/halo/blood/render_media.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render_media.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render_media.c": "3a18867f5df68f95018f89de87ae9d42470030a3"
+      }
+    },
+    "games/halo/blood/render_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render_objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render_objects.c": "a0cc0c0fb7f60396cb0de8ebea9338e4d6769b5b"
+      }
+    },
+    "games/halo/blood/render_particles.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render_particles.c",
+        "games/halo/render/render_particles.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render_particles.c": "f8cb950b7a3af64a9fd6bd9fbfc0b9fab1f3f925",
+        "games/halo/render/render_particles.h": "fe42f29b951e5938c931f7e5d2decfebbef6529a"
+      }
+    },
+    "games/halo/blood/render_sky.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render_sky.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render_sky.c": "da9ea6ae05c03ac540acf8c9933116d666911b10"
+      }
+    },
+    "games/halo/blood/render_sprite.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/render_sprite.c",
+        "games/halo/render/render_sprite.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/render_sprite.c": "c21f55fb69ce4fe8f88cbf64a94c479a0e5bff6b",
+        "games/halo/render/render_sprite.h": "cd5f9a55da380fd8fc6c62d4be32a03149be2964"
+      }
+    },
+    "games/halo/blood/scenario.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/scenario/scenario.c",
+        "games/halo/maps/scenario/scenario.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/scenario/scenario.c": "d8c775bc4be7ec19a44b2dae9bf938a8a31c5019",
+        "games/halo/maps/scenario/scenario.h": "35175367f647126db0a765e4df57e4bb0549d3a3"
+      }
+    },
+    "games/halo/blood/scenario_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/scenario/scenario_definitions.c",
+        "games/halo/maps/scenario/scenario_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/scenario/scenario_definitions.c": "3f86216b0cfc864526010dd6b50e6ae39a6449bd",
+        "games/halo/maps/scenario/scenario_definitions.h": "2ed119493c9dfd9cbdc027093b182016c30f5ce3"
+      }
+    },
     "games/halo/blood/script_frames.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1832,6 +2189,19 @@
       "pins": {
         "games/halo/state/simulation_pools.c": "738c24c4806fd74792c764c873c9cc11329364ad",
         "games/halo/state/simulation_pools.h": "6be70a21c10eb1be0360546f722be7b298f51639"
+      }
+    },
+    "games/halo/blood/sky_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/scenario/sky_definitions.c",
+        "games/halo/maps/scenario/sky_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/scenario/sky_definitions.c": "817abbe6d60fb5e2ea87629cfaed0ac1e7589fd7",
+        "games/halo/maps/scenario/sky_definitions.h": "f049c05e686066a97345affc9f4de5d3dd5d4c4a"
       }
     },
     "games/halo/blood/sound_aiff.blood": {
@@ -1887,6 +2257,93 @@
       "pins": {
         "games/halo/camera/static_camera.c": "6138702e76ab101753c4558fdf595c2bc5ed81ab",
         "games/halo/camera/static_camera.h": "49f45c1037127cc714c4e9c92117b7fefa229e5c"
+      }
+    },
+    "games/halo/blood/structure_bsp_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/structure_bsp_definitions.c",
+        "games/halo/structures/structure_bsp_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/structure_bsp_definitions.c": "921fc4cdfd64dd59a1484ca1c5f3400595c4dbe0",
+        "games/halo/structures/structure_bsp_definitions.h": "f23dd11356cd4ffb6960032efe1620e8c3c7419b"
+      }
+    },
+    "games/halo/blood/structure_detail_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/structure_detail_objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/structure_detail_objects.c": "863f3945593db7db275790e78ebaac383c20e213"
+      }
+    },
+    "games/halo/blood/structure_lens_flares.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/structure_lens_flares.c",
+        "games/halo/structures/structure_lens_flares.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/structure_lens_flares.c": "534deb7241b9bcaaa230032096d11717f487321d",
+        "games/halo/structures/structure_lens_flares.h": "3cad028cb133bc0d6b6772a1927a8aa54182b506"
+      }
+    },
+    "games/halo/blood/structure_render.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/structure_render.c",
+        "games/halo/structures/structure_render.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/structure_render.c": "cbb5412e995f85cfb895ab4b509eee02a910e16c",
+        "games/halo/structures/structure_render.h": "22360233ca9d169f6c2ffaba6fd72152d68f96d3"
+      }
+    },
+    "games/halo/blood/structure_runtime_decals.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/structure_runtime_decals.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/structure_runtime_decals.c": "8153ebf8eecb161eb5bfdc3610817a0a706f5af3"
+      }
+    },
+    "games/halo/blood/structure_visibility.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/structure_visibility.c",
+        "games/halo/structures/structure_visibility.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/structure_visibility.c": "58ee8998752b5b559e886da7373b3263c9e4a201",
+        "games/halo/structures/structure_visibility.h": "848a50ca71c811dda4526ec9b90875ee8f02f007"
+      }
+    },
+    "games/halo/blood/structures.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/structures/structures.c",
+        "games/halo/structures/structures.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/structures/structures.c": "c2480883309d10bb61bb16aa84eca727887db78e",
+        "games/halo/structures/structures.h": "054bfefe4043463084888f251badac1848877dea"
       }
     },
     "games/halo/blood/tag_files.blood": {
@@ -2122,6 +2579,32 @@
       "pins": {
         "games/halo/render/triangle_strips.c": "8dbf050ea3bda44b245c76aa9c696047b55fe4b5",
         "games/halo/render/triangle_strips.h": "ad6ad67a8ab70b9558763e5dd4b73efc3f465bc9"
+      }
+    },
+    "games/halo/blood/wind.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/scenario/wind.c",
+        "games/halo/maps/scenario/wind.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/scenario/wind.c": "0b53056ef67ac25cc2d76581dd8f2fb233f9e0f7",
+        "games/halo/maps/scenario/wind.h": "a3d7e28e6327d1943528367f556b7c20bf0ef0e9"
+      }
+    },
+    "games/halo/blood/wind_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/scenario/wind_definitions.c",
+        "games/halo/maps/scenario/wind_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/scenario/wind_definitions.c": "9bb1020172b11c8995e4921a3c511f16c0fa5597",
+        "games/halo/maps/scenario/wind_definitions.h": "8d5f7c440735e8a8db18f550e48a2b5a590d3d70"
       }
     },
     "games/halo/multiplayer/game_engine.blood": {

@@ -1,0 +1,23 @@
+namespace chupa.halo
+
+// Multiplayer scenario description name policy (port of
+// games/halo/maps/scenario/multiplayer_scenario_description.c).
+
+pub fn map_name_from_multiplayer_scenario_description_item(
+    scenario_name: [u8], map_name: [u8]) -> bool {
+    let mut_i: u64 = 0
+    while mut_i < map_name.len() && mut_i < scenario_name.len() {
+        let a = scenario_name[mut_i]
+        let b = map_name[mut_i]
+        let a_lower = if a >= 65 && a <= 90 { a + 32 } else { a }
+        let b_lower = if b >= 65 && b <= 90 { b + 32 } else { b }
+        if a_lower != b_lower { return false }
+        mut_i += 1
+    }
+    scenario_name.len() == map_name.len()
+}
+
+test "multiplayer scenario description names compare case-insensitively" {
+    assert map_name_from_multiplayer_scenario_description_item(b"bloodgulch", b"BLOODGULCH")
+    assert !map_name_from_multiplayer_scenario_description_item(b"bloodgulch", b"beavercreek")
+}

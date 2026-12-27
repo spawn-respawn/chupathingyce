@@ -1,0 +1,36 @@
+namespace chupa.halo
+
+// Render particle submission policy (port of
+// games/halo/render/render_particles.c core particle bounds/fade state).
+
+pub const RENDER_PARTICLE_MAXIMUM_COUNT: u32 = 65536
+pub const RENDER_PARTICLE_MINIMUM_SIZE: f32 = 0.05
+
+pub fn render_particle_size_valid(size: f32) -> bool {
+    std.f32.is_finite(size) && size >= RENDER_PARTICLE_MINIMUM_SIZE
+}
+
+pub fn render_particle_fade(distance: f32, near_distance: f32,
+                            far_distance: f32) -> f32 {
+    if far_distance <= near_distance || !std.f32.is_finite(distance) {
+        return 1.0
+    }
+    let fraction = cam_pin((distance - near_distance) /
+        (far_distance - near_distance), 0.0, 1.0)
+    1.0 - fraction
+}
+
+pub fn render_particle_submit(particle_count: i32) -> i32 {
+    if particle_count < 0 { 0 }
+    else if particle_count > RENDER_PARTICLE_MAXIMUM_COUNT.to_i32() {
+        RENDER_PARTICLE_MAXIMUM_COUNT.to_i32()
+    } else { particle_count }
+}
+
+test "render particle size/fade/submit policies" {
+    assert render_particle_size_valid(0.5)
+    assert !render_particle_size_valid(0.01)
+    assert render_particle_fade(0.0, 0.0, 10.0) == 1.0
+    assert render_particle_fade(10.0, 0.0, 10.0) == 0.0
+    assert render_particle_submit(100000) == 65536
+}

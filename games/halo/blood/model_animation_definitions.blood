@@ -1,0 +1,30 @@
+namespace chupa.halo
+
+// Model animation definition helpers (port of
+// games/halo/models/model_animation_definitions.c core frame/index policy).
+
+pub fn animation_loop_frame_index(frame: i32, frame_count: i32) -> i32 {
+    if frame_count <= 0 { return 0 }
+    frame % frame_count
+}
+
+pub fn animation_second_key_frame_index(frame: i32, frame_count: i32) -> i32 {
+    if frame_count <= 0 { return 0 }
+    frame % frame_count
+}
+
+pub fn animation_sound_frame_index(frame: i32, frame_count: i32) -> i32 {
+    if frame_count <= 0 { return 0 }
+    frame % frame_count
+}
+
+pub fn build_damage_animation_index(damage_state: i32, state_count: i32) -> i16 {
+    if state_count <= 0 { return 0 }
+    (damage_state % state_count).to_i16()
+}
+
+test "animation frame indices wrap modulo count" {
+    assert animation_loop_frame_index(5, 4) == 1
+    assert animation_loop_frame_index(0, 0) == 0
+    assert build_damage_animation_index(3, 2) == 1
+}

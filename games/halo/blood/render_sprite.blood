@@ -1,0 +1,32 @@
+namespace chupa.halo
+
+// Sprite quad/fade policy (port of
+// games/halo/render/render_sprite.c core fade/size helpers).
+
+pub fn render_sprite_vertex_fade(fade_start: f32, fade_end: f32,
+                                 vertex_distance: f32) -> f32 {
+    if fade_end <= fade_start { return 0.0 }
+    cam_pin((vertex_distance - fade_start) / (fade_end - fade_start), 0.0, 1.0)
+}
+
+pub fn render_sprite_rotational_offsets(rotation: f32, width: f32,
+                                        height: f32) -> [f32; 4] {
+    let cosine = cam_cos(rotation)
+    let sine = cam_sin(rotation)
+    [width * 0.5 * cosine, width * 0.5 * sine,
+     height * 0.5 * -sine, height * 0.5 * cosine]
+}
+
+pub fn render_sprite_screen_size(world_size: f32, distance: f32,
+                                 field_of_view_tangent: f32) -> f32 {
+    if distance <= 0.0 || field_of_view_tangent <= 0.0 { return 0.0 }
+    world_size / (distance * field_of_view_tangent)
+}
+
+test "sprite fade and rotational offsets" {
+    assert render_sprite_vertex_fade(0.0, 10.0, 5.0) == 0.5
+    assert render_sprite_vertex_fade(10.0, 0.0, 5.0) == 0.0
+    assert render_sprite_screen_size(2.0, 2.0, 1.0) == 1.0
+    let offsets = render_sprite_rotational_offsets(0.0, 2.0, 4.0)
+    assert offsets[0] == 1.0 && offsets[2] == 0.0
+}

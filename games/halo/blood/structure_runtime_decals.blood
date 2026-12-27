@@ -1,0 +1,42 @@
+namespace chupa.halo
+
+// Runtime decals cluster visibility policy (port of
+// games/halo/structures/structure_runtime_decals.c). Decal geometry/GPU
+// submission stays host bridge; cluster PVS transition filtering is here.
+
+pub const STRUCTURE_DECALS_MAXIMUM: u32 = 6144
+
+pub fn structure_decals_cluster_visible(
+    old_pvs: [u32], new_pvs: [u32], cluster_index: i32) -> bool {
+    if cluster_index < 0 { return false }
+    let word = cluster_index.to_u32() >> 5
+    let bit = 1u32 << (cluster_index.to_u32() & 31)
+    if word.to_u64() >= new_pvs.len() { return false }
+    let now_visible = (new_pvs[word.to_u64()] & bit) != 0
+    let was_visible = word.to_u64() < old_pvs.len() &&
+        (old_pvs[word.to_u64()] & bit) != 0
+    now_visible && !was_visible
+}
+
+pub fn structure_decals_update_visible_count(
+    old_pvs: [u32], new_pvs: [u32], decal_cluster_indices: [i16]) -> i32 {
+    let count: i32 = 0
+    let index: u64 = 0
+    while index < decal_cluster_indices.len() {
+        let cluster = decal_cluster_indices[index]
+        if structure_decals_cluster_visible(old_pvs, new_pvs, cluster.to_i32()) {
+            count += 1
+        }
+        index += 1
+    }
+    count
+}
+
+test "runtime decals visibility follows new pvs only" {
+    let old: [u32; 1] = [1]
+    let new: [u32; 1] = [3]
+    assert structure_decals_cluster_visible(old, new, 1)
+    assert !structure_decals_cluster_visible(old, new, 0)
+    let clusters: [i16; 2] = [0, 1]
+    assert structure_decals_update_visible_count(old, new, clusters) == 1
+}

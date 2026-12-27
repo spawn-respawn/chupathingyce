@@ -1,0 +1,56 @@
+namespace chupa.halo
+
+// Cluster partition datum lifecycle (port of
+// games/halo/structures/cluster_partitions.c core pool policy).
+
+pub const MAXIMUM_CLUSTER_PARTITIONS: u32 = 64
+
+@repr(C) @derive(Copy)
+pub struct ClusterPartition {
+    cluster_indices: [i16; 4],
+    cluster_count: i16,
+    valid: u8,
+    pad: u8,
+}
+
+pub fn cluster_partition_empty() -> ClusterPartition {
+    ClusterPartition { cluster_indices: [-1, -1, -1, -1], cluster_count: 0, valid: 0, pad: 0 }
+}
+
+pub fn cluster_partition_new(mut partition: ClusterPartition) {
+    partition.cluster_indices = [-1, -1, -1, -1]
+    partition.cluster_count = 0
+    partition.valid = 0
+}
+
+pub fn cluster_partition_make_valid(mut partition: ClusterPartition) {
+    partition.valid = 1
+}
+
+pub fn cluster_partition_make_invalid(mut partition: ClusterPartition) {
+    partition.valid = 0
+}
+
+pub fn cluster_partition_delete(mut partition: ClusterPartition) {
+    cluster_partition_new(mut partition)
+}
+
+pub fn cluster_partition_add_cluster(mut partition: ClusterPartition,
+                                     cluster_index: i16) -> bool {
+    if partition.valid == 0 || partition.cluster_count >= 4 { return false }
+    partition.cluster_indices[partition.cluster_count.to_u64()] = cluster_index
+    partition.cluster_count += 1
+    true
+}
+
+test "cluster partition lifecycle validates cluster capacity" {
+    let partition = cluster_partition_empty()
+    cluster_partition_new(mut partition)
+    cluster_partition_make_valid(mut partition)
+    assert cluster_partition_add_cluster(mut partition, 12)
+    assert partition.cluster_count == 1 && partition.cluster_indices[0] == 12
+    cluster_partition_make_invalid(mut partition)
+    assert !cluster_partition_add_cluster(mut partition, 13)
+    cluster_partition_delete(mut partition)
+    assert partition.cluster_count == 0 && partition.valid == 0
+}

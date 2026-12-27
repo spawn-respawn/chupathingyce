@@ -1,0 +1,36 @@
+namespace chupa.halo
+
+// Model node/marker lookup policy (port of games/halo/models/models.c core
+// marker/node comparisons).
+
+pub fn model_name_equals(a: [u8], b: [u8]) -> bool {
+    let mut_i: u64 = 0
+    while mut_i < a.len() && mut_i < b.len() {
+        if a[mut_i] != b[mut_i] { return false }
+        mut_i += 1
+    }
+    a.len() == b.len()
+}
+
+pub fn model_find_node(names: [u8], stride: u64, count: i32,
+                       target: [u8]) -> i16 {
+    if stride == 0 { return -1 }
+    let index: i32 = 0
+    while index < count {
+        let start = index.to_u64() * stride
+        if start + stride > names.len() { return -1 }
+        let candidate = names[start..start + stride]
+        if model_name_equals(candidate[0..target.len()], target) {
+            return index.to_i16()
+        }
+        index += 1
+    }
+    -1
+}
+
+test "model name comparison finds marker/node" {
+    assert model_name_equals(b"primary", b"primary")
+    assert !model_name_equals(b"primary", b"secondary")
+    let names: [u8; 16] = [97, 98, 0, 0, 99, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert model_find_node(names, 4, 2, b"cd") == 1
+}

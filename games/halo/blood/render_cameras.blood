@@ -1,0 +1,32 @@
+namespace chupa.halo
+
+// Render camera/frustum policy (port of
+// games/halo/render/render_cameras.c core projection helpers).
+
+pub fn render_camera_valid_field_of_view(field_of_view: f32) -> bool {
+    std.f32.is_finite(field_of_view) && field_of_view >= 0.001 &&
+        field_of_view <= CAM_PI / 2.0
+}
+
+pub fn render_camera_adjusted_field_of_view_tangent(field_of_view: f32) -> f32 {
+    if !render_camera_valid_field_of_view(field_of_view) { return 0.0 }
+    let half = field_of_view * 0.5
+    cam_sin(half) / cam_cos(half)
+}
+
+pub fn render_camera_projection_matrix_bounds(aspect: f32,
+                                              field_of_view: f32) -> [f32; 2] {
+    if !render_camera_valid_field_of_view(field_of_view) || aspect <= 0.0 {
+        return [0.0, 0.0]
+    }
+    let tangent = render_camera_adjusted_field_of_view_tangent(field_of_view)
+    [tangent * aspect, tangent]
+}
+
+test "render camera projection bounds use valid fov" {
+    assert render_camera_valid_field_of_view(1.0)
+    assert !render_camera_valid_field_of_view(0.0)
+    let bounds = render_camera_projection_matrix_bounds(2.0, 1.0)
+    assert bounds[0] > 0.0 && bounds[1] > 0.0
+    assert bounds[0] == bounds[1] * 2.0
+}

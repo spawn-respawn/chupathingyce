@@ -1,0 +1,32 @@
+namespace chupa.halo
+
+// Structure BSP definition policy (port of
+// games/halo/structures/structure_bsp_definitions.c).
+
+pub fn structure_bsp_valid_counts(
+    cluster_count: i32, cluster_portal_count: i32,
+    surface_count: i32, lightmap_count: i32,
+    material_count: i32) -> bool {
+    cluster_count >= 0 && cluster_count <= 512 &&
+        cluster_portal_count >= 0 && cluster_portal_count <= 512 &&
+        surface_count >= 0 && surface_count <= 0x40000 &&
+        lightmap_count >= 0 && lightmap_count <= 128 &&
+        material_count >= 0 && material_count <= 0x40000
+}
+
+pub fn structure_bsp_find_material_for_surface(
+    surface_material_indices: [i16], surface_index: i32) -> i16 {
+    if surface_index < 0 ||
+        surface_index.to_u64() >= surface_material_indices.len() {
+        return -1
+    }
+    surface_material_indices[surface_index.to_u64()]
+}
+
+test "structure bsp count and material surface bounds" {
+    assert structure_bsp_valid_counts(1, 1, 1, 1, 1)
+    assert !structure_bsp_valid_counts(513, 1, 1, 1, 1)
+    let materials: [i16; 3] = [2, -1, 7]
+    assert structure_bsp_find_material_for_surface(materials, 2) == 7
+    assert structure_bsp_find_material_for_surface(materials, 3) == -1
+}

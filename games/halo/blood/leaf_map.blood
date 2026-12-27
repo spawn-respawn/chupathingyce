@@ -1,0 +1,51 @@
+namespace chupa.halo
+
+// Leaf map portal connectivity/closure policy (port of
+// games/halo/structures/leaf_map.c core state).
+
+pub const MAXIMUM_LEAF_PORTAL_INDICES: u32 = 2048
+
+@repr(C) @derive(Copy)
+pub struct LeafPortalState {
+    plane_index: i32,
+    leaf_indices: [i32; 2],
+    closed: u8,
+    pad: [u8; 3],
+}
+
+pub fn leaf_portal_state_empty() -> LeafPortalState {
+    LeafPortalState { plane_index: -1, leaf_indices: [-1, -1], closed: 0, pad: [0, 0, 0] }
+}
+
+pub fn leaf_map_close_portal(mut portals: [LeafPortalState], portal_index: i32) {
+    if portal_index >= 0 && portal_index.to_u64() < portals.len() {
+        portals[portal_index.to_u64()].closed = 1
+    }
+}
+
+pub fn leaf_map_leaf_is_closed(portals: [LeafPortalState], leaf_index: i32,
+                               portal_indices: [i32]) -> bool {
+    let i: u64 = 0
+    while i < portal_indices.len() {
+        let p = portal_indices[i]
+        if p >= 0 && p.to_u64() < portals.len() {
+            let portal = portals[p.to_u64()]
+            if portal.closed != 0 &&
+                (portal.leaf_indices[0] == leaf_index || portal.leaf_indices[1] == leaf_index) {
+                return true
+            }
+        }
+        i += 1
+    }
+    false
+}
+
+test "leaf map portal closed state affects both incident leaves" {
+    let portals: [LeafPortalState; 2] = [leaf_portal_state_empty(), leaf_portal_state_empty()]
+    portals[0].leaf_indices = [1, 2]
+    let incident: [i32; 2] = [0, 1]
+    assert !leaf_map_leaf_is_closed(portals, 1, incident[0..1])
+    leaf_map_close_portal(mut portals, 0)
+    assert leaf_map_leaf_is_closed(portals, 1, incident[0..1])
+    assert leaf_map_leaf_is_closed(portals, 2, incident[0..1])
+}

@@ -1,0 +1,59 @@
+namespace chupa.halo
+
+// Render debug primitive queue policy (port of
+// games/halo/render/render_debug.c core queue/count policy). Rasterizer
+// submission stays the platform renderer bridge.
+
+pub const RENDER_DEBUG_MAXIMUM_LINES: u32 = 16384
+pub const RENDER_DEBUG_MAXIMUM_STRINGS: u32 = 512
+
+@repr(C) @derive(Copy)
+pub struct RenderDebugState {
+    enabled: u8,
+    immediate: u8,
+    pad: [u8; 2],
+    line_count: i32,
+    string_count: i32,
+    immediate_lines: i32,
+}
+
+pub fn render_debug_state_empty() -> RenderDebugState {
+    RenderDebugState { enabled: 0, immediate: 0, pad: [0, 0], line_count: 0, string_count: 0, immediate_lines: 0 }
+}
+
+pub fn render_debug_reset(mut state: RenderDebugState) {
+    state.line_count = 0
+    state.string_count = 0
+    state.immediate_lines = 0
+}
+
+pub fn render_debug_queue_line(mut state: RenderDebugState,
+                               immediate: bool) -> bool {
+    if immediate {
+        if state.immediate_lines >= RENDER_DEBUG_MAXIMUM_LINES.to_i32() {
+            return false
+        }
+        state.immediate_lines += 1
+    } else {
+        if state.line_count >= RENDER_DEBUG_MAXIMUM_LINES.to_i32() {
+            return false
+        }
+        state.line_count += 1
+    }
+    true
+}
+
+pub fn render_debug_tick(mut state: RenderDebugState) {
+    render_debug_reset(mut state)
+}
+
+test "render debug queue enforces line bounds" {
+    let state = render_debug_state_empty()
+    state.enabled = 1
+    render_debug_queue_line(mut state, false)
+    assert state.line_count == 1
+    render_debug_queue_line(mut state, true)
+    assert state.immediate_lines == 1
+    render_debug_tick(mut state)
+    assert state.line_count == 0 && state.immediate_lines == 0
+}

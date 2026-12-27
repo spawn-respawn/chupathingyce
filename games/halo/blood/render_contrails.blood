@@ -1,0 +1,30 @@
+namespace chupa.halo
+
+// Contrails render state policy (port of
+// games/halo/render/render_contrails.c core visibility/point bounds).
+
+pub const RENDER_CONTRAIL_MAXIMUM_POINTS: u32 = 1024
+
+pub fn render_contrail_point_visible(age: f32, lifetime: f32) -> bool {
+    std.f32.is_finite(age) && std.f32.is_finite(lifetime) &&
+        age >= 0.0 && lifetime > 0.0 && age < lifetime
+}
+
+pub fn render_contrail_alpha(age: f32, lifetime: f32) -> f32 {
+    if !render_contrail_point_visible(age, lifetime) { return 0.0 }
+    1.0 - age / lifetime
+}
+
+pub fn render_contrail_clamp_point_count(count: i32) -> i32 {
+    if count < 0 { 0 }
+    else if count > RENDER_CONTRAIL_MAXIMUM_POINTS.to_i32() {
+        RENDER_CONTRAIL_MAXIMUM_POINTS.to_i32()
+    } else { count }
+}
+
+test "contrail fade and point clamping" {
+    assert render_contrail_point_visible(1.0, 2.0)
+    assert !render_contrail_point_visible(2.0, 2.0)
+    assert render_contrail_alpha(1.0, 2.0) == 0.5
+    assert render_contrail_clamp_point_count(2000) == 1024
+}

@@ -1,0 +1,60 @@
+namespace chupa.halo
+
+// Structure cluster marker and sphere/cone query policy (port of
+// games/halo/structures/structures.c core cluster predicates).
+
+pub const MAXIMUM_CLUSTERS_PER_STRUCTURE: u32 = 512
+pub const MAXIMUM_TEMPORARY_CLUSTERS_PER_STRUCTURE: u32 = 8192
+pub const MAXIMUM_CLUSTER_DATA_SIZE: u32 = 65536
+
+pub fn structure_cluster_mark(mut marked: [u32], cluster_index: i16) -> bool {
+    if cluster_index < 0 || cluster_index.to_u32() >= 512 ||
+        marked.len() < 16 { return false }
+    let i = cluster_index.to_u32()
+    let word = (i >> 5).to_u64()
+    let bit = 1u32 << (i & 31)
+    if (marked[word] & bit) != 0 { return false }
+    marked[word] = marked[word] | bit
+    true
+}
+
+pub fn structure_cluster_marker_end(mut marked: [u32]) {
+    let i: u64 = 0
+    while i < marked.len() { marked[i] = 0; i += 1 }
+}
+
+pub fn structure_clusters_in_sphere(
+    cluster_centers: [CameraPoint3], cluster_radii: [f32],
+    position: CameraPoint3, radius: f32, cluster_indices: [i16],
+    mut out: [i16], maximum_count: i32) -> i32 {
+    let count: i32 = 0
+    let i: u64 = 0
+    while i < cluster_indices.len() && count < maximum_count &&
+        count.to_u64() < out.len() {
+        let index = cluster_indices[i]
+        if index >= 0 && index.to_u64() < cluster_centers.len() &&
+            index.to_u64() < cluster_radii.len() {
+            let c = cluster_centers[index.to_u64()]
+            let r = cluster_radii[index.to_u64()] + radius
+            let dx = c.x - position.x
+            let dy = c.y - position.y
+            let dz = c.z - position.z
+            if dx * dx + dy * dy + dz * dz <= r * r {
+                out[count.to_u64()] = index
+                count += 1
+            }
+        }
+        i += 1
+    }
+    count
+}
+
+test "structure cluster marking is idempotent per frame" {
+    let marked: [u32; 16] = [0; 16]
+    assert structure_cluster_mark(mut marked, 3)
+    assert !structure_cluster_mark(mut marked, 3)
+    assert structure_cluster_mark(mut marked, 31)
+    assert (marked[0] & (1u32 << 3)) != 0
+    structure_cluster_marker_end(mut marked)
+    assert marked[0] == 0
+}

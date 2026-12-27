@@ -1,0 +1,28 @@
+namespace chupa.halo
+
+// Model animation playback policy (port of
+// games/halo/models/model_animations.c core sampling/frame bounds).
+
+pub fn model_animation_frame_at_time(time: f32, frame_count: i32,
+                                     ticks_per_second: f32) -> i32 {
+    if frame_count <= 0 || ticks_per_second <= 0.0 { return 0 }
+    let frame = (time * ticks_per_second).to_i32()
+    if frame < 0 { 0 } else if frame >= frame_count { frame_count - 1 }
+    else { frame }
+}
+
+pub fn model_animation_lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+pub fn model_animation_wrap_time(time: f32, duration: f32) -> f32 {
+    if duration <= 0.0 { return 0.0 }
+    if time < 0.0 { 0.0 } else if time > duration { duration } else { time }
+}
+
+test "model animation time mapping clamps frames" {
+    assert model_animation_frame_at_time(0.0, 10, 30.0) == 0
+    assert model_animation_frame_at_time(1.0, 10, 30.0) == 9
+    assert model_animation_lerp(0.0, 2.0, 0.25) == 0.5
+    assert model_animation_wrap_time(3.0, 2.0) == 2.0
+}

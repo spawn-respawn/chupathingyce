@@ -1,0 +1,49 @@
+namespace chupa.halo
+
+// Scenario location/state policy (port of games/halo/maps/scenario/scenario.c
+// core scenario location and fog queries). Tag/runtime caches stay adapters.
+
+pub const SCENARIO_NONE: i32 = -1
+pub const MAXIMUM_SCENARIO_STRUCTURE_BSPS: u32 = 64
+
+@repr(C) @derive(Copy)
+pub struct ScenarioLocation {
+    leaf_index: i32,
+    cluster_index: i16,
+    bonus: u16,
+}
+
+pub fn scenario_location_empty() -> ScenarioLocation {
+    ScenarioLocation { leaf_index: -1, cluster_index: -1, bonus: 0xffff }
+}
+
+pub fn scenario_location_valid(location: ScenarioLocation) -> bool {
+    location.leaf_index >= 0 && location.cluster_index >= 0
+}
+
+pub fn scenario_location_underwater(water_depth: f32) -> bool {
+    std.f32.is_finite(water_depth) && water_depth > 0.0
+}
+
+pub fn scenario_fog_fraction(distance: f32, start: f32, end: f32) -> f32 {
+    if end <= start { return 0.0 }
+    cam_pin((distance - start) / (end - start), 0.0, 1.0)
+}
+
+pub fn scenario_structure_bsp_tag_index_valid(index: i32,
+                                              bsp_count: i32) -> bool {
+    index >= 0 && index < bsp_count &&
+        index.to_u32() < MAXIMUM_SCENARIO_STRUCTURE_BSPS
+}
+
+test "scenario location and fog policies" {
+    let location = scenario_location_empty()
+    assert !scenario_location_valid(location)
+    location.leaf_index = 1
+    location.cluster_index = 2
+    assert scenario_location_valid(location)
+    assert scenario_location_underwater(1.0)
+    assert scenario_fog_fraction(5.0, 0.0, 10.0) == 0.5
+    assert scenario_structure_bsp_tag_index_valid(0, 1)
+    assert !scenario_structure_bsp_tag_index_valid(1, 1)
+}

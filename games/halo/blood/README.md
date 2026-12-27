@@ -118,3 +118,4 @@ object model, gameplay/effects/physics rules, multiplayer, UI, campaign/AI/scrip
 and compatibility adapters. Each Blood module should carry differential tests
 against its C reference and stay routable through a C adapter while unsupported
 hosts remain.
+- Ported structure, map, model, and render policy modules (`structures`, `native_bsp_mesh`, `cluster_partitions`, `leaf_map`, `structure_visibility`, `structure_render`, `structure_lens_flares`, `structure_detail_objects`, `structure_runtime_decals`, `structure_bsp_definitions`, `bsp3d`, `scenario`, `wind`, `map_share_wire`, `map_share_client`, `map_share_host`, `multiplayer_scenario_description`, `models`, `model_animations`, `model_animation_definitions`, `render`, `render_media`, `render_debug`, `render_objects`, `render_cameras`, `render_particles`, `render_sprite`, `render_contrails`, `render_sky`) with adapter boundaries for tag/scenario/renderer host state and inline tests.

@@ -1,0 +1,42 @@
+namespace chupa.halo
+
+// Map share host serving state policy (port of
+// games/halo/maps/sharing/map_share_host.c core transfer tracking).
+
+pub const MAP_SHARE_HOST_MAXIMUM_MACHINES: u32 = 16
+
+@repr(C) @derive(Copy)
+pub struct MapShareHostPeer {
+    downloading: u8,
+    pad: [u8; 3],
+    file_id: u32,
+    position: u64,
+    size: u64,
+}
+
+pub fn map_share_host_peer_empty() -> MapShareHostPeer {
+    MapShareHostPeer { downloading: 0, pad: [0, 0, 0], file_id: 0, position: 0, size: 0 }
+}
+
+pub fn map_share_host_peer(file_id: u32, size: u64) -> MapShareHostPeer {
+    MapShareHostPeer { downloading: 1, pad: [0, 0, 0], file_id: file_id, position: 0, size: size }
+}
+
+pub fn map_share_host_begin(peer: MapShareHostPeer, file_id: u32,
+                            size: u64) -> bool {
+    file_id != 0 && size != 0
+}
+
+pub fn map_share_host_read(peer: MapShareHostPeer, offset: u64,
+                           count: u32) -> bool {
+    offset <= peer.size && count.to_u64() <= peer.size - offset
+}
+
+test "map share host transfer bounds" {
+    let peer = map_share_host_peer_empty()
+    assert !map_share_host_begin(peer, 0, 10)
+    assert map_share_host_begin(peer, 1, 10)
+    let active = map_share_host_peer(1, 10)
+    assert map_share_host_read(active, 5, 5)
+    assert !map_share_host_read(active, 5, 6)
+}

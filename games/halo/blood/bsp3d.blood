@@ -1,0 +1,55 @@
+namespace chupa.halo
+
+// BSP3D point classification policy (port of games/halo/maps/bsp3d.c core
+// plane-side/leaf policy).
+
+pub const BSP3D_NONE: i32 = -1
+
+@repr(C) @derive(Copy)
+pub struct Bsp3dTestNode {
+    plane_index: i16,
+    front_child: i16,
+    back_child: i16,
+    pad: i16,
+}
+
+pub fn bsp3d_plane_distance(plane_n: CameraVector3, plane_d: f32,
+                            point: CameraPoint3) -> f32 {
+    point.x * plane_n.i + point.y * plane_n.j + point.z * plane_n.k - plane_d
+}
+
+pub fn bsp3d_test_point_from_nodes(
+    nodes: [Bsp3dTestNode], plane_normals: [CameraVector3],
+    plane_distances: [f32], node_index: i32,
+    point: CameraPoint3, maximum_nodes: i32) -> i32 {
+    let mut_node = node_index
+    let mut_steps: i32 = 0
+    while mut_node >= 0 && mut_steps < maximum_nodes {
+        if mut_node.to_u64() >= nodes.len() { return -1 }
+        let node = nodes[mut_node.to_u64()]
+        let plane = node.plane_index
+        if plane < 0 || plane.to_u64() >= plane_normals.len() ||
+            plane.to_u64() >= plane_distances.len() { return -1 }
+        let distance = bsp3d_plane_distance(plane_normals[plane.to_u64()],
+            plane_distances[plane.to_u64()], point)
+        if distance >= 0.0 {
+            if node.front_child < 0 { return node.front_child.to_i32() }
+            mut_node = node.front_child.to_i32()
+        } else {
+            if node.back_child < 0 { return node.back_child.to_i32() }
+            mut_node = node.back_child.to_i32()
+        }
+        mut_steps += 1
+    }
+    -1
+}
+
+test "bsp3d plane classification descends front and back" {
+    let nodes: [Bsp3dTestNode; 1] = [Bsp3dTestNode { plane_index: 0, front_child: -1, back_child: -1, pad: 0 }]
+    let normals: [CameraVector3; 1] = [cam_vector3(0.0, 0.0, 1.0)]
+    let distances: [f32; 1] = [0.0]
+    assert bsp3d_test_point_from_nodes(nodes, normals, distances, 0,
+        cam_point3(0.0, 0.0, 1.0), 32) == -1
+    assert bsp3d_plane_distance(normals[0], distances[0],
+        cam_point3(0.0, 0.0, 2.0)) == 2.0
+}

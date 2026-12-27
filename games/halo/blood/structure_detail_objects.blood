@@ -1,0 +1,49 @@
+namespace chupa.halo
+
+// Structure detail object offset/visibility policy (port of
+// games/halo/structures/structure_detail_objects.c). Renderer submission stays
+// the platform renderer bridge.
+
+pub const MAXIMUM_DETAIL_OBJECTS_PER_STRUCTURE: u32 = 32768
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectState {
+    offset: f32,
+    visible_count: i32,
+    initialized: u8,
+    pad: [u8; 3],
+}
+
+pub fn detail_object_state_empty() -> DetailObjectState {
+    DetailObjectState { offset: 0.0, visible_count: 0, initialized: 0, pad: [0, 0, 0] }
+}
+
+pub fn detail_object_offset(mut state: DetailObjectState, offset: f32) {
+    if std.f32.is_finite(offset) { state.offset = offset }
+}
+
+pub fn detail_objects_visible_count(
+    object_positions: [CameraPoint3], camera: CameraPoint3,
+    max_distance: f32) -> i32 {
+    let count: i32 = 0
+    let maximum = max_distance * max_distance
+    let i: u64 = 0
+    while i < object_positions.len() {
+        let p = object_positions[i]
+        let dx = p.x - camera.x
+        let dy = p.y - camera.y
+        let dz = p.z - camera.z
+        if dx * dx + dy * dy + dz * dz <= maximum { count += 1 }
+        i += 1
+    }
+    count
+}
+
+test "detail object offset and range filter" {
+    let state = detail_object_state_empty()
+    detail_object_offset(mut state, 1.5)
+    let positions: [CameraPoint3; 2] = [cam_point3(0.0, 0.0, 0.0),
+        cam_point3(10.0, 0.0, 0.0)]
+    assert state.offset == 1.5
+    assert detail_objects_visible_count(positions, cam_zero_point(), 5.0) == 1
+}

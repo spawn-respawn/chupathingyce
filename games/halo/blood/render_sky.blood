@@ -1,0 +1,24 @@
+namespace chupa.halo
+
+// Sky render policy (port of games/halo/render/render_sky.c core sky rotation/
+// visibility helper policy).
+
+pub fn render_sky_rotation_angle(time: f32, rate: f32) -> f32 {
+    if !std.f32.is_finite(time) || !std.f32.is_finite(rate) { return 0.0 }
+    time * rate
+}
+
+pub fn render_sky_model_visible(fog_scale: f32, camera_inside: bool) -> bool {
+    std.f32.is_finite(fog_scale) && (fog_scale >= 0.0 || camera_inside)
+}
+
+pub fn render_sky_layer_alpha(alpha: f32) -> f32 {
+    cam_pin(alpha, 0.0, 1.0)
+}
+
+test "render sky rotation and layer policy" {
+    assert render_sky_rotation_angle(2.0, 0.5) == 1.0
+    assert render_sky_model_visible(0.5, false)
+    assert !render_sky_model_visible(-1.0, false)
+    assert render_sky_layer_alpha(2.0) == 1.0
+}
