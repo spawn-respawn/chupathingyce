@@ -1350,6 +1350,19 @@
         "games/halo/features/bots/bot_ballistics.h": "9f695acb3be5560479c90e5b619a511cccfca562"
       }
     },
+    "games/halo/blood/bot_combat.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/features/bots/bot_combat.c",
+        "games/halo/features/bots/bot_combat.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/features/bots/bot_combat.c": "38df1c934141d589a6505ddd37c903c0321ccd4d",
+        "games/halo/features/bots/bot_combat.h": "4288979df243f7847667103c6397a67ad20a5162"
+      }
+    },
     "games/halo/blood/bot_decision.blood": {
       "kind": "implementation",
       "status": "not-extracted",

@@ -13,6 +13,9 @@ Migrated:
   encode/decode and commit policy (from `games/halo/state/simulation_clock.c`).
 - `bot_reaction.blood` — target acquisition/visibility reaction timers with
   identity-scoped memory (`games/halo/features/bots/bot_reaction.c`).
+- `bot_combat.blood` — combat utility scoring, melee range/lunge multipliers,
+  grenade gating, action exclusions and observed action cooldown/retry gates
+  (`features/bots/bot_combat.c`).
 - `bot_ballistics.blood` — bounded constant-gravity arc planning, interpolation
   and chord sag margin (`games/halo/features/bots/bot_ballistics.c`).
 - `bot_movement.blood` — squared reach predicate, normalized planar direction,
