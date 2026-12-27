@@ -50,4 +50,25 @@ void chupa_blood_halo_observer_tick_velocity_add(
     int32_t tick, float dtime, uint8_t gliding,
     const struct chupa_halo_camera_vector3 *velocity, size_t velocity_len);
 
+struct chupa_halo_observer_kinematics {
+    float parameters[14];
+    float velocities[11];
+    float accelerations[11];
+    float displacements[11];
+    float a[11];
+    float b[11];
+    float c[11];
+    float d[11];
+    float e[11];
+    float f[11];
+    struct chupa_halo_camera_vector3 forward;
+    struct chupa_halo_camera_vector3 up;
+    float dtime;
+};
+
+void chupa_blood_halo_observer_kinematics_pass(
+    struct chupa_halo_observer_kinematics *kinematics, size_t kinematics_len,
+    struct chupa_halo_camera_extended_command *last, size_t last_len,
+    uint8_t pending_freeze);
+
 #endif

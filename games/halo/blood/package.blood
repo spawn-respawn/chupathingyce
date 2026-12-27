@@ -58,6 +58,12 @@ Package {
         "chupa_blood_halo_scripted_camera_set_point_relative",
         "chupa_blood_halo_scripted_camera_time",
         "chupa_blood_halo_scripted_camera_update",
+        "chupa_blood_halo_scripted_camera_set_point_absolute",
+        "chupa_blood_halo_scripted_camera_control_cut_code",
+        "chupa_blood_halo_scripted_camera_set_from_script_cut",
+        "chupa_blood_halo_scripted_camera_set_absolute_from_script_cut",
+        "chupa_blood_halo_scripted_camera_set_animation_from_script_cut",
+        "chupa_blood_halo_scripted_camera_set_first_person_from_script_cut",
         "chupa_blood_halo_editor_camera_new",
         "chupa_blood_halo_editor_camera_get_focus",
         "chupa_blood_halo_editor_camera_set_focus",
@@ -93,5 +99,6 @@ Package {
         "chupa_blood_halo_observer_rotational_displacement",
         "chupa_blood_halo_observer_find_displacement",
         "chupa_blood_halo_observer_tick_velocity_add",
+        "chupa_blood_halo_observer_kinematics_pass",
     ] }
 }

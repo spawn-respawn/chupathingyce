@@ -336,3 +336,378 @@ test "observer command and rotational displacement match expected policy" {
         cam_vector3(1.0, 0.0, 0.0))
     assert avg.velocity.i == 1.0 * (0.5 + 0.5) * 30.0 / 1.0
 }
+
+@repr(C) @derive(Copy)
+pub struct ObserverKinematics {
+    parameters: [f32; 14],
+    velocities: [f32; 11],
+    accelerations: [f32; 11],
+    displacements: [f32; 11],
+    a: [f32; 11],
+    b: [f32; 11],
+    c: [f32; 11],
+    d: [f32; 11],
+    e: [f32; 11],
+    f: [f32; 11],
+    forward: CameraVector3,
+    up: CameraVector3,
+    dtime: f32,
+}
+
+pub fn observer_kinematics_empty() -> ObserverKinematics {
+    ObserverKinematics {
+        parameters: [0.0; 14], velocities: [0.0; 11],
+        accelerations: [0.0; 11], displacements: [0.0; 11],
+        a: [0.0; 11], b: [0.0; 11], c: [0.0; 11], d: [0.0; 11],
+        e: [0.0; 11], f: [0.0; 11], forward: cam_vector3(0.0, 0.0, 1.0),
+        up: cam_vector3(0.0, 1.0, 0.0), dtime: 0.0,
+    }
+}
+
+fn observer_deriv_count(parameter: u32) -> u64 {
+    if parameter == 0 { 3 } else if parameter == 1 { 3 } else if parameter == 2 { 1 } else if parameter == 3 { 1 } else { 3 }
+}
+
+fn observer_real_count(parameter: u32) -> u64 {
+    if parameter == 0 { 3 } else if parameter == 1 { 3 } else if parameter == 2 { 1 } else if parameter == 3 { 1 } else { 6 }
+}
+
+fn observer_deriv_offset(parameter: u32) -> u64 {
+    if parameter == 0 { 0 } else if parameter == 1 { 3 } else if parameter == 2 { 6 } else if parameter == 3 { 7 } else { 8 }
+}
+
+fn observer_real_offset(parameter: u32) -> u64 {
+    observer_deriv_offset(parameter)
+}
+
+fn observer_valid_real(value: f32) -> bool {
+    (std.f32.to_bits(value) & 0x7f800000) != 0x7f800000
+}
+
+fn observer_valid_normal(value: CameraVector3) -> bool {
+    let y = cam_vec_magnitude_squared(value) - 1.0
+    observer_valid_real(y) && std.f32.abs(y) < 0.001
+}
+
+fn observer_valid_axes(forward: CameraVector3, up: CameraVector3) -> bool {
+    let dot = cam_vec_dot(forward, up)
+    observer_valid_normal(forward) && observer_valid_normal(up) &&
+        observer_valid_real(dot) && std.f32.abs(dot) < 0.001
+}
+
+fn observer_command_parameters(command: CameraExtendedCommand) -> [f32; 14] {
+    [command.position.x, command.position.y, command.position.z,
+     command.offset.i, command.offset.j, command.offset.k,
+     command.depth, command.field_of_view,
+     command.forward.i, command.forward.j, command.forward.k,
+     command.up.i, command.up.j, command.up.k]
+}
+
+fn observer_frame_within_tick(dtime: f32) -> bool {
+    dtime > 0.001 && dtime < (0.999 / 30.0)
+}
+
+fn observer_update_accelerations(mut kinematics: ObserverKinematics,
+                                 mut last: CameraExtendedCommand) {
+    let parameter: u32 = 0
+    while parameter < 5 {
+        let derivative_count = observer_deriv_count(parameter)
+        let offset = observer_deriv_offset(parameter)
+        let timer = observer_param_timer(last, parameter)
+        let remaining = timer - kinematics.dtime
+        if remaining > 0.0 {
+            let remaining_squared = remaining * remaining
+            let remaining_cubed = remaining_squared * remaining
+            let maximum: f32 = if parameter == 0 || parameter == 1 { 1500.0 } else { 100000.0 }
+            let value: u64 = 0
+            while value < derivative_count {
+                let index = offset + value
+                let acceleration =
+                    20.0 * kinematics.a[index] * remaining_cubed +
+                    12.0 * kinematics.b[index] * remaining_squared +
+                    6.0 * kinematics.c[index] * remaining +
+                    2.0 * kinematics.d[index]
+                kinematics.accelerations[index] = acceleration
+                if acceleration > maximum || acceleration < -maximum {
+                    let other: u32 = 0
+                    while other < 5 {
+                        if other != parameter &&
+                            observer_param_timer(last, other) == timer {
+                            observer_set_param_timer(mut last, other, 0.0)
+                        }
+                        other += 1
+                    }
+                    observer_set_param_timer(mut last, parameter, 0.0)
+                }
+                value += 1
+            }
+        } else {
+            let value: u64 = 0
+            while value < derivative_count {
+                kinematics.accelerations[offset + value] = 0.0
+                value += 1
+            }
+        }
+        parameter += 1
+    }
+}
+
+fn observer_update_velocities(mut kinematics: ObserverKinematics,
+                              last: CameraExtendedCommand) {
+    let inverse_dtime = (1.0 / kinematics.dtime.to_f64()).to_f32()
+    let parameter: u32 = 0
+    while parameter < 5 {
+        let derivative_count = observer_deriv_count(parameter)
+        let offset = observer_deriv_offset(parameter)
+        let timer = observer_param_timer(last, parameter)
+        let remaining = timer - kinematics.dtime
+        if remaining > 0.0 {
+            let remaining_squared = remaining * remaining
+            let remaining_cubed = remaining_squared * remaining
+            let remaining_fourth = remaining_cubed * remaining
+            let value: u64 = 0
+            while value < derivative_count {
+                let index = offset + value
+                kinematics.velocities[index] =
+                    5.0 * kinematics.a[index] * remaining_fourth +
+                    4.0 * kinematics.b[index] * remaining_cubed +
+                    3.0 * kinematics.c[index] * remaining_squared +
+                    2.0 * kinematics.d[index] * remaining +
+                    kinematics.e[index]
+                value += 1
+            }
+        } else if (last.flags & OBSERVER_COMMAND_VALID_BIT) != 0 &&
+            ((observer_param_flag(last, parameter) & OBSERVER_TIME_FORCE_BIT) != 0 ||
+             (last.flags & OBSERVER_COMMAND_FORCE_TIME_BIT) != 0) {
+            let value: u64 = 0
+            while value < derivative_count {
+                kinematics.velocities[offset + value] = 0.0
+                value += 1
+            }
+        } else if (last.flags & OBSERVER_COMMAND_VALID_BIT) != 0 {
+            let value: u64 = 0
+            while value < derivative_count {
+                let index = offset + value
+                kinematics.velocities[index] =
+                    -kinematics.displacements[index] * inverse_dtime
+                value += 1
+            }
+        }
+        parameter += 1
+    }
+}
+
+fn observer_update_polynomial(mut kinematics: ObserverKinematics,
+                              last: CameraExtendedCommand) {
+    let parameter: u32 = 0
+    while parameter < 5 {
+        let derivative_count = observer_deriv_count(parameter)
+        let offset = observer_deriv_offset(parameter)
+        let timer = observer_param_timer(last, parameter)
+        if (last.flags & OBSERVER_COMMAND_VALID_BIT) != 0 &&
+            timer > kinematics.dtime {
+            let inverse_time = 1.0 / timer
+            let inv2 = inverse_time * inverse_time
+            let inv3 = inv2 * inverse_time
+            let inv4 = inv3 * inverse_time
+            let inv5 = inv4 * inverse_time
+            let value: u64 = 0
+            while value < derivative_count {
+                let index = offset + value
+                let acceleration = kinematics.accelerations[index]
+                let velocity = kinematics.velocities[index]
+                let displacement = kinematics.displacements[index]
+                kinematics.a[index] = acceleration * inv3 * 0.5 -
+                    (velocity * inv4 * 3.0 + displacement * inv5 * 6.0)
+                kinematics.b[index] = velocity * inv3 * 7.0 +
+                    displacement * inv4 * 15.0 - acceleration * inv2
+                kinematics.c[index] = acceleration * inverse_time * 0.5 -
+                    (velocity * inv2 * 4.0 + displacement * inv3 * 10.0)
+                kinematics.d[index] = 0.0
+                kinematics.e[index] = 0.0
+                kinematics.f[index] = displacement
+                if parameter == 0 {
+                    let focus_velocity = if value == 0 { last.velocity.i }
+                        else if value == 1 { last.velocity.j } else { last.velocity.k }
+                    let final_velocity = focus_velocity * 30.0
+                    kinematics.a[index] -= 3.0 * final_velocity * inv4
+                    kinematics.b[index] += 8.0 * final_velocity * inv3
+                    kinematics.c[index] -= 6.0 * final_velocity * inv2
+                    kinematics.e[index] += final_velocity
+                }
+                value += 1
+            }
+        }
+        parameter += 1
+    }
+}
+
+fn observer_update_positions(mut kinematics: ObserverKinematics,
+                             last: CameraExtendedCommand) {
+    let displacement: [f32; 11] = [0.0; 11]
+    let frame_within_tick = observer_frame_within_tick(kinematics.dtime)
+    let target = observer_command_parameters(last)
+    let parameter: u32 = 0
+    while parameter < 5 {
+        let derivative_count = observer_deriv_count(parameter)
+        let real_count = observer_real_count(parameter)
+        let deriv_offset = observer_deriv_offset(parameter)
+        let real_offset = observer_real_offset(parameter)
+        let timer = observer_param_timer(last, parameter)
+        let remaining = timer - kinematics.dtime
+        let snapped = false
+        if remaining > 0.0 {
+            let r2 = remaining * remaining
+            let r3 = r2 * remaining
+            let r4 = r3 * remaining
+            let r5 = r4 * remaining
+            let value: u64 = 0
+            while value < derivative_count {
+                let index = deriv_offset + value
+                displacement[index] =
+                    kinematics.a[index] * r5 + kinematics.b[index] * r4 +
+                    kinematics.c[index] * r3 + kinematics.d[index] * r2 +
+                    kinematics.e[index] * remaining + kinematics.f[index]
+                value += 1
+            }
+        } else if (last.flags & OBSERVER_COMMAND_VALID_BIT) != 0 {
+            let value: u64 = 0
+            while value < real_count {
+                kinematics.parameters[real_offset + value] =
+                    target[real_offset + value]
+                value += 1
+            }
+            snapped = true
+        } else {
+            let value: u64 = 0
+            while value < derivative_count {
+                let index = deriv_offset + value
+                displacement[index] = -kinematics.velocities[index] * kinematics.dtime
+                value += 1
+            }
+        }
+        if !snapped {
+            if parameter == 4 {
+                let rotation = CameraVector3 {
+                    i: displacement[deriv_offset],
+                    j: displacement[deriv_offset + 1],
+                    k: displacement[deriv_offset + 2],
+                }
+                let (forward, up) = observer_apply_rotational_displacement(
+                    rotation, kinematics.forward, kinematics.up, frame_within_tick)
+                kinematics.forward = forward
+                kinematics.up = up
+            } else {
+                let value: u64 = 0
+                while value < derivative_count {
+                    kinematics.parameters[real_offset + value] +=
+                        displacement[deriv_offset + value]
+                    value += 1
+                }
+            }
+        }
+        parameter += 1
+    }
+    if !observer_valid_axes(kinematics.forward, kinematics.up) {
+        let left = cam_vec_cross(kinematics.up, kinematics.forward)
+        kinematics.up = cam_vec_cross(kinematics.forward, left)
+        let (forward, _) = cam_vec_normalize(kinematics.forward)
+        let (up, _) = cam_vec_normalize(kinematics.up)
+        kinematics.forward = forward
+        kinematics.up = up
+    }
+}
+
+fn observer_update_displacements(mut kinematics: ObserverKinematics,
+                                 last: CameraExtendedCommand) {
+    let target = observer_command_parameters(last)
+    let index: u64 = 0
+    while index < 8 {
+        kinematics.displacements[index] =
+            target[index] - kinematics.parameters[index]
+        index += 1
+    }
+    let forward0 = CameraVector3 {
+        i: kinematics.parameters[8], j: kinematics.parameters[9],
+        k: kinematics.parameters[10],
+    }
+    let up0 = CameraVector3 {
+        i: kinematics.parameters[11], j: kinematics.parameters[12],
+        k: kinematics.parameters[13],
+    }
+    let forward1 = CameraVector3 {
+        i: target[8], j: target[9], k: target[10],
+    }
+    let up1 = CameraVector3 {
+        i: target[11], j: target[12], k: target[13],
+    }
+    let rotation = observer_rotational_displacement(forward0, up0,
+        forward1, up1, observer_frame_within_tick(kinematics.dtime))
+    kinematics.displacements[8] = rotation.i
+    kinematics.displacements[9] = rotation.j
+    kinematics.displacements[10] = rotation.k
+}
+
+pub fn observer_kinematics_pass(mut kinematics: ObserverKinematics,
+                               mut last: CameraExtendedCommand,
+                               pending_freeze: u8) {
+    if pending_freeze == 0 {
+        observer_update_displacements(mut kinematics, last)
+        observer_update_polynomial(mut kinematics, last)
+        observer_update_accelerations(mut kinematics, mut last)
+        observer_update_velocities(mut kinematics, last)
+        observer_update_positions(mut kinematics, last)
+        let parameter: u32 = 0
+        while parameter < 5 {
+            let remaining = observer_param_timer(last, parameter) -
+                kinematics.dtime
+            let next = if remaining > 0.0 { remaining } else { 0.0 }
+            observer_set_param_timer(mut last, parameter, next)
+            parameter += 1
+        }
+    }
+}
+
+@export("chupa_blood_halo_observer_kinematics_pass")
+pub fn ffi_observer_kinematics_pass(
+    mut kinematics: [ObserverKinematics],
+    mut last: [CameraExtendedCommand], pending_freeze: u8) {
+    if kinematics.len() == 0 || last.len() == 0 { return }
+    let kinematics_value = kinematics[0]
+    let last_value = last[0]
+    observer_kinematics_pass(mut kinematics_value, mut last_value, pending_freeze)
+    kinematics[0] = kinematics_value
+    last[0] = last_value
+}
+
+test "observer kinematics pass advances timers and parameters" {
+    let kinematics = observer_kinematics_empty()
+    kinematics.dtime = 0.5
+    let last = CameraExtendedCommand {
+        flags: 1, position: cam_point3(1.0, 2.0, 3.0), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.5, forward: cam_vector3(0.0, 0.0, 1.0),
+        up: cam_vector3(0.0, 1.0, 0.0), velocity: cam_zero_vector(), timer: 0.0,
+        position_flags: 0, offset_flags: 0, distance_flags: 0,
+        field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+        position_timer: 0.5, offset_timer: 0.0, distance_timer: 0.0,
+        field_of_view_timer: 0.0, orientation_timer: 0.0,
+    }
+    let parameters = observer_command_parameters(last)
+    let index: u64 = 0
+    while index < 14 {
+        kinematics.parameters[index] = parameters[index]
+        index += 1
+    }
+    kinematics.forward = last.forward
+    kinematics.up = last.up
+    observer_kinematics_pass(mut kinematics, mut last, 0)
+    assert last.position_timer == 0.0
+    assert kinematics.parameters[0] == 1.0
+    assert kinematics.parameters[1] == 2.0
+    assert kinematics.parameters[2] == 3.0
+    let last2 = last
+    kinematics.dtime = 0.25
+    last2.position_timer = 1.0
+    observer_kinematics_pass(mut kinematics, mut last2, 0)
+    assert last2.position_timer == 0.75
+}

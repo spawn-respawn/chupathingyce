@@ -584,3 +584,116 @@ test "scripted camera point mode builds command and counts ticks" {
     assert scripted_camera_object_is_first_person_camera(state, 7)
     assert !scripted_camera_object_is_first_person_camera(state, 8)
 }
+
+pub fn scripted_camera_control_cut_code(scripted: u8, was_scripted: u8,
+                                        enabled: u8, timer: f32) -> u8 {
+    if scripted != 0 && was_scripted == 0 && enabled != 0 && !(timer > 0.0) {
+        1
+    } else if scripted == 0 && was_scripted != 0 && enabled == 0 {
+        2
+    } else {
+        0
+    }
+}
+
+@export("chupa_blood_halo_scripted_camera_set_point_absolute")
+pub fn ffi_scripted_camera_set_point_absolute(
+    mut state: [ScriptedCameraGlobals], mut ticks: [ScriptedCameraTicks],
+    camera_point_index: i16, transition_time: u16,
+    point: [CameraPoint3], orientation: [CameraEuler3],
+    point_field_of_view: f32, opensauce_clamp: u8,
+    game_time_initialized: u8, game_time: i32) {
+    if state.len() == 0 || ticks.len() == 0 || point.len() == 0 ||
+        orientation.len() == 0 { return }
+    let state_value = state[0]
+    let ticks_value = ticks[0]
+    scripted_camera_set_point(mut state_value, mut ticks_value,
+        camera_point_index, transition_time, -1, point[0], orientation[0],
+        point_field_of_view, opensauce_clamp, game_time_initialized != 0,
+        game_time)
+    state[0] = state_value
+    ticks[0] = ticks_value
+}
+
+@export("chupa_blood_halo_scripted_camera_control_cut_code")
+pub fn ffi_scripted_camera_control_cut_code(scripted: u8, was_scripted: u8,
+                                            enabled: u8, timer: f32) -> u8 {
+    scripted_camera_control_cut_code(scripted, was_scripted, enabled, timer)
+}
+
+@export("chupa_blood_halo_scripted_camera_set_from_script_cut")
+pub fn ffi_scripted_camera_set_from_script_cut(
+    mut state: [ScriptedCameraGlobals], mut ticks: [ScriptedCameraTicks],
+    camera_point_index: i16, transition_time: u16,
+    relative_object_index: i32, point: [CameraPoint3],
+    orientation: [CameraEuler3], point_field_of_view: f32,
+    opensauce_clamp: u8, game_time_initialized: u8, game_time: i32) -> u8 {
+    if state.len() == 0 || ticks.len() == 0 || point.len() == 0 ||
+        orientation.len() == 0 { return 0 }
+    let state_value = state[0]
+    let ticks_value = ticks[0]
+    scripted_camera_set_point(mut state_value, mut ticks_value,
+        camera_point_index, transition_time, relative_object_index, point[0],
+        orientation[0], point_field_of_view, opensauce_clamp,
+        game_time_initialized != 0, game_time)
+    state[0] = state_value
+    ticks[0] = ticks_value
+    if state_value.enabled != 0 { 2 } else { 0 }
+}
+
+@export("chupa_blood_halo_scripted_camera_set_absolute_from_script_cut")
+pub fn ffi_scripted_camera_set_absolute_from_script_cut(
+    mut state: [ScriptedCameraGlobals], mut ticks: [ScriptedCameraTicks],
+    camera_point_index: i16, transition_time: u16,
+    point: [CameraPoint3], orientation: [CameraEuler3],
+    point_field_of_view: f32, opensauce_clamp: u8,
+    game_time_initialized: u8, game_time: i32) -> u8 {
+    if state.len() == 0 || ticks.len() == 0 || point.len() == 0 ||
+        orientation.len() == 0 { return 0 }
+    let state_value = state[0]
+    let ticks_value = ticks[0]
+    scripted_camera_set_point(mut state_value, mut ticks_value,
+        camera_point_index, transition_time, -1, point[0], orientation[0],
+        point_field_of_view, opensauce_clamp, game_time_initialized != 0,
+        game_time)
+    state[0] = state_value
+    ticks[0] = ticks_value
+    if state_value.enabled != 0 { 2 } else { 0 }
+}
+
+@export("chupa_blood_halo_scripted_camera_set_animation_from_script_cut")
+pub fn ffi_scripted_camera_set_animation_from_script_cut(
+    mut state: [ScriptedCameraGlobals], mut ticks: [ScriptedCameraTicks],
+    graph_index: i32, graph_single_node: u8, animation_found: u8,
+    animation_index: i16, animation_frame_count: i32,
+    game_time_initialized: u8, game_time: i32) -> u8 {
+    if state.len() == 0 || ticks.len() == 0 { return 0 }
+    let state_value = state[0]
+    let ticks_value = ticks[0]
+    let saved_first_update = state_value.first_update
+    state_value.first_update = 0
+    let ok = scripted_camera_set_animation_match(mut state_value,
+        mut ticks_value, graph_index, graph_single_node, animation_found,
+        animation_index, animation_frame_count, game_time_initialized != 0,
+        game_time)
+    let result = if state_value.first_update != 0 {
+        if state_value.enabled != 0 { 1 } else { 0 }
+    } else {
+        state_value.first_update = saved_first_update
+        0
+    }
+    let _ = ok
+    state[0] = state_value
+    ticks[0] = ticks_value
+    result
+}
+
+@export("chupa_blood_halo_scripted_camera_set_first_person_from_script_cut")
+pub fn ffi_scripted_camera_set_first_person_from_script_cut(
+    mut state: [ScriptedCameraGlobals], unit_index: i32) -> u8 {
+    if state.len() == 0 { return 0 }
+    let state_value = state[0]
+    let ok = scripted_camera_set_first_person(mut state_value, unit_index)
+    state[0] = state_value
+    if ok && unit_index != -1 && state_value.enabled != 0 { 2 } else { 0 }
+}
