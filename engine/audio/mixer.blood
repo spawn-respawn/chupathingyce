@@ -169,14 +169,24 @@ fn saturated(value: f64) -> i16 {
 
 pub fn mixer_mix_voice(mut mixer: Mixer, voice: u32, output_rate: u32, frames: u64,
                        source: [i16], mut out: [i16]) -> u64 {
+    mixer_mix_window(mut mixer, voice, output_rate, frames, source, 0, true, mut out)
+}
+
+// The cursor stays absolute across bounded decoder windows. Non-final windows
+// include one lookahead frame for interpolation; never consume it twice.
+pub fn mixer_mix_window(mut mixer: Mixer, voice: u32, output_rate: u32, frames: u64,
+                        source: [i16], first_frame: u64, final_window: bool,
+                        mut out: [i16]) -> u64 {
     if voice >= MIX_VOICE_MAX || output_rate == 0 || frames == 0 { return 0 }
-    if out.len() < frames * 2 || source.len() < 2 { return 0 }
+    if frames > out.len() / 2 || source.len() < 2 { return 0 }
     let index = voice.to_u64()
     if !mixer.voices[index].active { return 0 }
     let available = source.len() / 2
-    let voice_frames = if mixer.voices[index].source_frames < available {
-        mixer.voices[index].source_frames
-    } else { available }
+    if first_frame >= mixer.voices[index].source_frames ||
+        mixer.voices[index].cursor < first_frame.to_f64() { return 0 }
+    let remaining = mixer.voices[index].source_frames - first_frame
+    let voice_frames = if remaining < available { remaining } else { available }
+    let limit = if final_window { voice_frames } else { voice_frames - 1 }
     if voice_frames == 0 {
         mixer.voices[index].active = false
         return 0
@@ -189,9 +199,10 @@ pub fn mixer_mix_voice(mut mixer: Mixer, voice: u32, output_rate: u32, frames: u
         mixer.bus_gain[bus].to_f64() * mixer.master_gain.to_f64()
     let cursor = mixer.voices[index].cursor
     let produced: u64 = 0
-    while produced < frames && cursor < voice_frames.to_f64() {
-        let base = cursor.to_u64()
-        let fraction = cursor - base.to_f64()
+    while produced < frames && cursor < (first_frame + limit).to_f64() {
+        let absolute = cursor.to_u64()
+        let base = absolute - first_frame
+        let fraction = cursor - absolute.to_f64()
         let next = if base + 1 < voice_frames { base + 1 } else { base }
         let left_value = sample_at(source, voice_frames, base, 0) * (1.0 - fraction) +
             sample_at(source, voice_frames, next, 0) * fraction
@@ -206,7 +217,7 @@ pub fn mixer_mix_voice(mut mixer: Mixer, voice: u32, output_rate: u32, frames: u
         produced += 1
     }
     mixer.voices[index].cursor = cursor
-    if cursor >= voice_frames.to_f64() {
+    if final_window && cursor >= (first_frame + voice_frames).to_f64() {
         mixer.voices[index].active = false
     }
     produced

@@ -7,10 +7,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'build/bg-demo/standalone'
+SOUND_MAP = ROOT / 'build/bg-demo/input/bloodgulch.map'
 
 
 @unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
@@ -33,6 +35,49 @@ class BloodNativeExecutableTest(unittest.TestCase):
                          'native executable must not export compatibility FFI wrappers')
         self.assertEqual(set(names), {'__mh_execute_header', '_main',
                                       '_chupa_host_render_policy'})
+
+    @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
+    def test_real_sound_map_smoke_and_device_drain(self):
+        command = [str(self.binary), str(PACKAGE), '--sound-map', str(SOUND_MAP)]
+        for flags, message in [
+            (['--smoke'], 'audio: overlapping encounter voices mixed and drained'),
+            (['--hidden', '--frames', '8'], 'audio: map playback drained'),
+        ]:
+            result = subprocess.run(command + flags, cwd=ROOT, capture_output=True,
+                                    text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn(message, result.stdout)
+            if '--smoke' in flags:
+                self.assertIn('audio: 899 indexed permutations', result.stdout)
+                self.assertIn('announcer retired, ambience transitioned and faded', result.stdout)
+
+    @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
+    def test_cyclic_sound_chain_is_rejected_without_fallback(self):
+        raw = SOUND_MAP.read_bytes()
+        size, _, index = struct.unpack_from('<III', raw, 8)
+        data = bytearray(raw if len(raw) == size else raw[:2048] + zlib.decompress(raw[2048:]))
+        self.assertEqual(len(data), size)
+
+        def word(at):
+            return struct.unpack_from('<I', data, at)[0]
+
+        first = index + 36
+        base = word(index) - first
+        for tag in range(first, first + word(index + 12) * 32, 32):
+            name = word(tag + 16) - base
+            if data.startswith(rb'sound\sfx\weapons\assault rifle\fire' + b'\0', name):
+                definition = word(tag + 20) - base
+                pitch = word(definition + 156) - base
+                record = word(pitch + 64) - base
+                struct.pack_into('<h', data, record + 42, 0)
+                break
+        else:
+            self.fail('missing rifle sound')
+        broken = Path(self.tmp.name) / 'cycle.map'
+        broken.write_bytes(data)
+        failed = subprocess.run([str(self.binary), str(PACKAGE), '--smoke', '--sound-map',
+                                 str(broken)], cwd=ROOT, capture_output=True, timeout=30)
+        self.assertEqual(failed.returncode, 1)
 
     @unittest.skipUnless(PACKAGE.is_dir(), 'local converted Blood Gulch package missing')
     def test_real_graphical_game_runs_plain_and_captures_frame(self):

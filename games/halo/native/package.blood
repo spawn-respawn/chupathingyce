@@ -4,10 +4,13 @@ Package {
     entry: "chupa.native.main"
     deps: [
         Dep { name: "chupa.engine", source: .Path { path: "../../../engine/chupa" }, allow_ffi: true }
+        Dep { name: "chupa.halo", source: .Path { path: "../../../games/halo_blood" }, allow_ffi: true }
         Dep { name: "chupa.app", source: .Path { path: "../../../engine/app" }, allow_ffi: true }
     ]
     ffi: Ffi {
         symbols: [
+            "compression_decode_buffer",
+            "SDL_GetKeyboardFocus",
             "chupa_host_glb_stb_measure",
             "chupa_host_glb_stb_decode_into",
             "chupa_host_glb_ktx2_decode",
@@ -24,6 +27,8 @@ Package {
             "chupa_app_audio_open",
             "chupa_app_audio_stream",
             "chupa_app_audio_play",
+            "chupa_audio_queued_bytes",
+            "chupa_audio_append",
             "chupa_app_audio_close",
             "chupa_app_audio_device_close",
             "chupa_host_render_policy",
@@ -39,7 +44,7 @@ Package {
             ]
             include_dirs: ["third_party", "."]
             c_flags: ["-D_DARWIN_C_SOURCE=1", "-DCHUPA_METAL=1", "-fobjc-arc"]
-            libs: ["SDL3"]
+            libs: ["SDL3", "compression"]
             frameworks: ["Foundation", "Metal", "QuartzCore"]
             ld_flags: ["-L."]
         }

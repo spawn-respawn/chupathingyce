@@ -36,6 +36,8 @@ extern service AppHost {
     fn audio_open() -> bool = "chupa_app_audio_open"
     fn audio_stream(rate: u32, channels: u32) -> u64 = "chupa_app_audio_stream"
     fn audio_play(stream: u64, pcm: [i16]) -> bool = "chupa_app_audio_play"
+    fn audio_queued_bytes(stream: u64) -> i32 = "chupa_audio_queued_bytes"
+    fn audio_append(stream: u64, pcm: [i16]) -> bool = "chupa_audio_append"
     fn audio_close(handle: u64) -> () = "chupa_app_audio_close"
     fn audio_device_close() -> () = "chupa_app_audio_device_close"
 }

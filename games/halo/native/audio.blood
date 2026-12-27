@@ -125,99 +125,631 @@ test "native mixer keeps stereo clips in phase" {
     assert out[2] == 2000 && out[3] == -2000
 }
 
-fn clip_source_frames(clip: AudioClip) -> u64 {
-    if !clip.ready || clip.pcm.len() == 0 || clip.channels == 0 || clip.rate == 0 { 0 }
-    else { clip.pcm.len() / clip.channels.to_u64() }
+pub const PICKUP: u64 = 0
+pub const SHOT: u64 = 1
+pub const EMPTY: u64 = 2
+pub const HIT: u64 = 3
+pub const STEP: u64 = 4
+pub const ANNOUNCER: u64 = 5
+pub const AMBIENCE: u64 = 6
+
+@derive(Copy)
+pub struct SoundSample {
+    start: u64, frames: u64, rate: u32, gain: f32, channels: u64,
 }
 
-fn clip_output_frames(clip: AudioClip, output_rate: u32) -> u64 {
-    let frames = clip_source_frames(clip)
-    if frames == 0 || output_rate == 0 { return 0 }
-    (frames * output_rate.to_u64() + clip.rate.to_u64() - 1) / clip.rate.to_u64()
+@derive(Copy)
+pub struct SoundRange {
+    lower: f32, upper: f32, first: u64, count: u64,
 }
 
-fn clip_stereo(clip: AudioClip) -> Vec<i16> {
-    let frames = clip_source_frames(clip)
-    let stereo = Vec.with_capacity<i16>(frames * 2)
+@derive(Copy)
+pub struct SoundGroup {
+    first: u64, count: u64, sound_class: u32, gain: f32, fade: u64,
+    minimum_distance: f32, maximum_distance: f32, looping: bool,
+}
+
+pub fn missing_group() -> SoundGroup {
+    SoundGroup { first: 0, count: 0, sound_class: 0, gain: 1.0, fade: 0,
+        minimum_distance: 0.0, maximum_distance: 0.0, looping: false }
+}
+
+// Slots below MAP_TAG_BASE are application bindings. The rest are addressable
+// by map tag slot. No engine pointer or external tag address survives loading.
+pub const MAP_TAG_BASE: u64 = 32
+pub const TRACK_END: u64 = 10
+pub const STEP_BASE: u64 = 10
+
+pub struct SoundBank {
+    pcm: Vec<i16>,
+    data: Vec<u8>,
+    samples: Vec<SoundSample>,
+    ranges: Vec<SoundRange>,
+    groups: Vec<SoundGroup>,
+    fragments: Vec<SoundFragment>,
+    tags: u64,
+    base: u64,
+    wet: f32,
+    delay: u64,
+    feedback: f32,
+}
+
+@derive(Copy)
+pub struct SoundFragment { offset: u64, blocks: u64 }
+
+pub fn empty_bank() -> SoundBank {
+    let groups = Vec.new<SoundGroup>()
+    while groups.len() < MAP_TAG_BASE { groups.push(missing_group()) }
+    SoundBank { pcm: Vec.new<i16>(), data: Vec.new<u8>(), samples: Vec.new<SoundSample>(),
+        ranges: Vec.new<SoundRange>(), groups: groups, fragments: Vec.new<SoundFragment>(),
+        tags: 0, base: 0, wet: 0.0, delay: 0, feedback: 0.0 }
+}
+
+fn cache_clip(mut bank: SoundBank, cue: u64, pcm: [i16]) {
+    if pcm.len() == 0 || pcm.len() % 2 != 0 { return }
+    let start = bank.pcm.len()
     let i: u64 = 0
-    while i < frames {
-        if clip.channels == 1 {
-            let sample = clip.pcm[i]
-            stereo.push(sample)
-            stereo.push(sample)
-        } else {
-            stereo.push(clip.pcm[i * 2])
-            stereo.push(clip.pcm[i * 2 + 1])
+    while i < pcm.len() {
+        bank.pcm.push(pcm[i])
+        i += 1
+    }
+    // The four converted legacy clips retain their Xbox classes and distances.
+    let classes: [u32; 7] = [6, 4, 7, 39, 18, 45, 33]
+    let class = if cue < 7 { classes[cue] } else { 0 }
+    bank.groups[cue] = SoundGroup { first: bank.ranges.len(), count: 1,
+        sound_class: class, gain: 1.0, fade: 0,
+        minimum_distance: 0.0, maximum_distance: 0.0, looping: cue == AMBIENCE }
+    bank.ranges.push(SoundRange { first: bank.samples.len(), count: 1, lower: 0.0, upper: 2.0 })
+    bank.samples.push(SoundSample {
+        start: start, frames: pcm.len() / 2, rate: 44100, gain: 1.0, channels: 0,
+    })
+}
+
+pub fn sound_ready(bank: SoundBank) -> bool {
+    let cue: u64 = 0
+    while cue < 4 {
+        if bank.groups[cue].count == 0 { return false }
+        cue += 1
+    }
+    true
+}
+
+pub fn load_bank(root: str, path: str) -> SoundBank needs { std.sys.Fs, MapCompression } {
+    if path.len() != 0 { return load_map_bank(path) }
+    let folder = std.path.join(root, "frontend")
+    let bank = empty_bank()
+    let names = ["pickup.xad", "shot.xad", "empty.xad", "hit.xad"]
+    let i: u64 = 0
+    while i < 4 {
+        let clip = load_xad(std.path.join(folder, names[i]))
+        if !clip.ready || clip.pcm.len() > 524288 { return empty_bank() }
+        let pcm = render_clip(clip, 44100)
+        cache_clip(mut bank, i, pcm.view_of())
+        i += 1
+    }
+    bank
+}
+
+pub struct SoundScene {
+    mixer: chupa.audio.Mixer,
+    classes: [chupa.halo.SoundClassDefinition; 51],
+    class_gain: [chupa.halo.SoundClassDatum; 51],
+    cues: [u64; 32],
+    emitter: [u64; 32],
+    sample: [u64; 32],
+    next: [u64; 32],
+    repeats: [u64; 32],
+    pitch: [f32; 32],
+    elapsed: [u64; 32],
+    reverb_l: [i16; 4410],
+    reverb_r: [i16; 4410],
+    reverb_pos: u64,
+    reverb_tail: u64,
+    step_distance: f64,
+    paused: bool,
+    fading: bool,
+    fade_left: u64,
+}
+
+pub fn sound_scene() -> SoundScene {
+    let classes: [chupa.halo.SoundClassDefinition; 51] = [chupa.halo.sound_class_definition_default(); 51]
+    let _ = chupa.halo.sound_classes_initialize(mut classes)
+    let class_gain: [chupa.halo.SoundClassDatum; 51] = [chupa.halo.sound_class_datum_default(); 51]
+    SoundScene { mixer: chupa.audio.mixer_new(), classes: classes, class_gain: class_gain,
+        cues: [0; 32], emitter: [0; 32], sample: [0; 32], next: [0; 32],
+        repeats: [0; 32], pitch: [1.0; 32], elapsed: [0; 32],
+        reverb_l: [0; 4410], reverb_r: [0; 4410], reverb_pos: 0, reverb_tail: 0,
+        step_distance: 0.0, paused: false, fading: false, fade_left: 0 }
+}
+
+fn group_loops(bank: SoundBank, cue: u64) -> bool {
+    (cue >= AMBIENCE && cue < TRACK_END) || bank.groups[cue].looping
+}
+
+fn is_step(cue: u64) -> bool { cue == STEP || (cue >= STEP_BASE && cue < MAP_TAG_BASE) }
+
+fn class_index(bank: SoundBank, cue: u64) -> i16 {
+    let raw = bank.groups[cue].sound_class
+    if raw >= chupa.halo.SOUND_CLASSES_NUMBER_OF_CLASSES { 50 } else { raw.to_i16() }
+}
+
+fn choose_sample(mut scene: SoundScene, bank: SoundBank, cue: u64, pitch: f32) -> u64 {
+    let group = bank.groups[cue]
+    let range = bank.ranges[sound_range(bank, group, pitch)]
+    let counter = cue % 32
+    let id = range.first + scene.next[counter] % range.count
+    scene.next[counter] = (scene.next[counter] + 1) % range.count
+    id
+}
+
+pub fn sound_set_class_gain(mut scene: SoundScene, class_index: i16, gain: f32, ticks: i32) {
+    if class_index < 0 || class_index.to_i32() >= 51 || !gain.is_finite() { return }
+    let i = class_index.to_u64()
+    let mut_datum = scene.class_gain[i]
+    chupa.halo.sound_class_set_gain(mut mut_datum, gain, ticks)
+    scene.class_gain[i] = mut_datum
+}
+
+pub fn sound_update_classes(mut scene: SoundScene, ticks: i32) {
+    if ticks <= 0 { return }
+    let i: u64 = 0
+    while i < 51 {
+        let mut_datum = scene.class_gain[i]
+        chupa.halo.sound_class_update_gain(mut mut_datum, ticks)
+        scene.class_gain[i] = mut_datum
+        i += 1
+    }
+}
+
+// Zero denotes listener-local audio. A world owner is a complete identity
+// (including generation), not a pool slot. Stop before removing the owner.
+pub fn sound_detach(mut scene: SoundScene, owner: u64) {
+    if owner == 0 { return }
+    let i: u64 = 0
+    while i < scene.emitter.len() {
+        if scene.emitter[i] == owner && scene.mixer.voices[i].active {
+            let _ = chupa.audio.mixer_stop(mut scene.mixer, i.to_u32())
         }
         i += 1
     }
-    stereo
 }
 
-fn mix_one_cue(mut mixer: chupa.audio.Mixer, mut out: [i16], clip: AudioClip,
-               output_rate: u32) {
-    let frames = clip_source_frames(clip)
-    if frames == 0 || out.len() < 2 { return }
-    let stereo = clip_stereo(clip)
-    let voice = chupa.audio.mixer_start(mut mixer, 1, 0, clip.rate, frames, 1.0, 1.0)
-    if voice == chupa.audio.MIX_NONE { return }
-    let out_frames = out.len() / 2
-    let _ = chupa.audio.mixer_mix_voice(mut mixer, voice, output_rate, out_frames,
-        stereo.view_of(), mut out)
+pub fn sound_emit(mut scene: SoundScene, bank: SoundBank, cue: u64, owner: u64) {
+    sound_emit_pitch(mut scene, bank, cue, owner, 1.0)
 }
 
-// Mix several cues triggered in the same tick through one mixer into a single
-// stereo buffer. mask bits: 0 pickup, 1 shot, 2 empty, 3 hit.
-pub fn render_cues(pickup: AudioClip, shot: AudioClip, empty: AudioClip, hit: AudioClip,
-                   mask: u32, output_rate: u32) -> Vec<i16> {
-    let empty_out = Vec.new<i16>()
-    if mask == 0 || output_rate == 0 { return empty_out }
-    let mut_size: u64 = 0
-    if mask & 1 != 0 {
-        let frames = clip_output_frames(pickup, output_rate)
-        if frames > mut_size { mut_size = frames }
+pub fn sound_emit_pitch(mut scene: SoundScene, bank: SoundBank, cue: u64, owner: u64, pitch: f32) {
+    if scene.fading || cue >= bank.groups.len() || bank.groups[cue].count == 0 ||
+        !pitch.is_finite() || pitch < 0.25 || pitch > 4.0 { return }
+    let class_i = class_index(bank, cue)
+    let policy = scene.classes[class_i.to_u64()]
+    if policy.disabled != 0 { return }
+    let looping = group_loops(bank, cue)
+    let speech = policy.speech != 0
+    let max_definition = policy.maximum_number_per_definition.to_i32()
+    let max_object = policy.maximum_number_per_object.to_i32()
+    if max_definition <= 0 || max_object <= 0 { return }
+    let oldest = chupa.audio.MIX_NONE
+    let same_owner = chupa.audio.MIX_NONE
+    let same_speech = chupa.audio.MIX_NONE
+    let owner_oldest = chupa.audio.MIX_NONE
+    let count: u32 = 0
+    let owner_count: u32 = 0
+    let i: u64 = 0
+    while i < scene.cues.len() {
+        if scene.mixer.voices[i].active {
+            let other_cue = scene.cues[i]
+            let other_class = class_index(bank, other_cue)
+            if other_cue == cue {
+                count += 1
+                if oldest == chupa.audio.MIX_NONE ||
+                    scene.mixer.voices[i].age < scene.mixer.voices[oldest.to_u64()].age {
+                    oldest = i.to_u32()
+                }
+            }
+            if owner != 0 && scene.emitter[i] == owner {
+                if other_cue == cue { same_owner = i.to_u32() }
+                if speech && scene.classes[other_class.to_u64()].speech != 0 {
+                    same_speech = i.to_u32()
+                }
+                if other_cue == cue {
+                    owner_count += 1
+                    if owner_oldest == chupa.audio.MIX_NONE ||
+                        scene.mixer.voices[i].age < scene.mixer.voices[owner_oldest.to_u64()].age {
+                        owner_oldest = i.to_u32()
+                    }
+                }
+            }
+        }
+        i += 1
     }
-    if mask & 2 != 0 {
-        let frames = clip_output_frames(shot, output_rate)
-        if frames > mut_size { mut_size = frames }
+    let victim = if same_speech != chupa.audio.MIX_NONE { same_speech }
+        else if same_owner != chupa.audio.MIX_NONE { same_owner }
+        else if owner_count >= max_object.to_u32() && owner_oldest != chupa.audio.MIX_NONE {
+            owner_oldest
+        } else if count >= max_definition.to_u32() && oldest != chupa.audio.MIX_NONE {
+            oldest
+        } else { chupa.audio.MIX_NONE }
+    if victim != chupa.audio.MIX_NONE {
+        let victim_cue = scene.cues[victim.to_u64()]
+        if group_loops(bank, victim_cue) { return }
+        if victim != same_speech {
+            let minimum_frames = policy.preemption_time.to_u64() * 44100 / 1000
+            if scene.elapsed[victim.to_u64()] < minimum_frames { return }
+        }
+        let _ = chupa.audio.mixer_stop(mut scene.mixer, victim)
     }
-    if mask & 4 != 0 {
-        let frames = clip_output_frames(empty, output_rate)
-        if frames > mut_size { mut_size = frames }
-    }
-    if mask & 8 != 0 {
-        let frames = clip_output_frames(hit, output_rate)
-        if frames > mut_size { mut_size = frames }
-    }
-    if mut_size == 0 { return empty_out }
-    let out = Vec.with_capacity<i16>(mut_size * 2)
-    let j: u64 = 0
-    while j < mut_size * 2 {
-        out.push(0)
-        j += 1
-    }
-    let mixer = chupa.audio.mixer_new()
-    if mask & 1 != 0 { mix_one_cue(mut mixer, mut out, pickup, output_rate) }
-    if mask & 2 != 0 { mix_one_cue(mut mixer, mut out, shot, output_rate) }
-    if mask & 4 != 0 { mix_one_cue(mut mixer, mut out, empty, output_rate) }
-    if mask & 8 != 0 { mix_one_cue(mut mixer, mut out, hit, output_rate) }
-    out
+    let id = choose_sample(mut scene, bank, cue, pitch)
+    let sample = bank.samples[id]
+    let bus: u32 = if speech { 1 } else if looping { 2 } else { 0 }
+    let class_gain = scene.class_gain[class_i.to_u64()].gain
+    let gain = sample.gain * bank.groups[cue].gain * class_gain
+    let rate = (sample.rate.to_f64() * pitch.to_f64()).to_u32()
+    let priority = if policy.priority > 0 { policy.priority.to_u32() } else { 1 }
+    let slot = chupa.audio.mixer_start(mut scene.mixer, priority, bus, rate,
+        sample.frames, gain, gain)
+    if slot == chupa.audio.MIX_NONE { return }
+    let at = slot.to_u64()
+    scene.cues[at] = cue
+    scene.emitter[at] = owner
+    scene.sample[at] = id
+    scene.elapsed[at] = 0
+    scene.repeats[at] = 0
+    scene.pitch[at] = pitch
 }
 
-test "native mixer sums simultaneous cues into one stream" {
-    let first = Vec.with_capacity<i16>(2)
-    first.push(1000)
-    first.push(-1000)
-    let second = Vec.with_capacity<i16>(2)
-    second.push(500)
-    second.push(500)
-    let pickup = AudioClip { pcm: first, rate: 44100, channels: 1, ready: true }
-    let shot = AudioClip { pcm: second, rate: 44100, channels: 1, ready: true }
-    let empty = empty_clip()
-    let hit = empty_clip()
-    let mixed = render_cues(pickup, shot, empty, hit, 3, 44100)
-    assert mixed.len() == 4
-    assert mixed[0] == 1500 && mixed[1] == 1500
-    assert mixed[2] == -500 && mixed[3] == -500
-    assert render_cues(pickup, shot, empty, hit, 0, 44100).len() == 0
+fn start_cue(mut scene: SoundScene, bank: SoundBank, cue: u64) {
+    sound_emit(mut scene, bank, cue, 0)
+}
+
+// The current scenario has one damage target. Other entities can use the
+// same interface without passing pointers or mutating the simulation.
+const TARGET_EMITTER: u64 = 1
+
+pub fn sound_begin(mut scene: SoundScene, bank: SoundBank) {
+    let track = AMBIENCE
+    while track < TRACK_END {
+        start_cue(mut scene, bank, track)
+        track += 1
+    }
+    start_cue(mut scene, bank, ANNOUNCER)
+}
+
+pub fn sound_end(mut scene: SoundScene) {
+    scene.fading = true
+    scene.fade_left = 4410
+}
+
+pub fn sound_pending(scene: SoundScene) -> bool {
+    chupa.audio.mixer_active_count(scene.mixer) != 0 || scene.reverb_tail != 0
+}
+
+pub fn sound_events(mut scene: SoundScene, bank: SoundBank, events: chupa.simulation.SimEffects) {
+    if events.picked_up { start_cue(mut scene, bank, PICKUP) }
+    if events.shot { start_cue(mut scene, bank, SHOT) }
+    if events.empty { start_cue(mut scene, bank, EMPTY) }
+    if events.hit { sound_emit(mut scene, bank, HIT, TARGET_EMITTER) }
+}
+
+// Re-evaluate attached voices from authoritative transforms, not render poses.
+// Local weapon and UI sounds remain head-relative.
+pub fn sound_track(mut scene: SoundScene, bank: SoundBank, state: chupa.simulation.SimState,
+                   previous: chupa.simulation.SimPoint, collision: [u8]) {
+    let p = state.player.walker.center
+    let travel = std.f64.hypot(p.x - previous.x, p.y - previous.y)
+    if state.player.walker.grounded && travel < 1.0 {
+        scene.step_distance += travel
+        if scene.step_distance >= 0.35 {
+            scene.step_distance -= 0.35
+            let down = chupa.physics.BspPoint { x: 0.0, y: 0.0, z: -1.0 }
+            let from = chupa.physics.BspPoint { x: p.x, y: p.y, z: p.z }
+            let floor = chupa.physics.raycast_valid(collision, from, down, 0.75)
+            let cue = if floor.ok && floor.hit.hit { step_cue(floor.hit.material) } else { STEP }
+            start_cue(mut scene, bank, if bank.groups[cue].count > 0 { cue } else { STEP })
+        }
+    }
+    let target = state.encounter.target
+    let position = chupa.physics.BspPoint { x: target.x, y: target.y,
+        z: target.z + state.encounter.height * 0.5 }
+    let eye = chupa.physics.BspPoint { x: p.x, y: p.y, z: p.z + 0.18 }
+    sound_position(mut scene, bank, TARGET_EMITTER, eye, state.player.facing, position, collision)
+    let i: u64 = 0
+    while i < scene.cues.len() {
+        if scene.mixer.voices[i].active && is_step(scene.cues[i]) {
+            let rate = bank.samples[scene.sample[i]].rate
+            scene.mixer.voices[i].source_rate =
+                (rate.to_f64() * (0.9 + std.f64.min(0.3, travel * 2.0))).to_u32()
+        }
+        i += 1
+    }
+}
+
+pub fn sound_position(mut scene: SoundScene, bank: SoundBank, owner: u64,
+                      eye: chupa.physics.BspPoint, yaw: f64, position: chupa.physics.BspPoint,
+                      collision: [u8]) {
+    if owner == 0 { return }
+    let delta = chupa.physics.BspPoint { x: position.x - eye.x, y: position.y - eye.y,
+        z: position.z - eye.z }
+    let distance = std.f64.hypot(std.f64.hypot(delta.x, delta.y), delta.z)
+    let pan = (-delta.x * std.f64.sin(yaw) + delta.y * std.f64.cos(yaw)) /
+        std.f64.max(0.01, distance)
+    let blocked = false
+    let i: u64 = 0
+    while i < scene.cues.len() {
+        if scene.mixer.voices[i].active && scene.emitter[i] == owner {
+            let cue = scene.cues[i]
+            let group = bank.groups[cue]
+            let class_i = class_index(bank, cue)
+            let policy = scene.classes[class_i.to_u64()]
+            let min_distance = if group.minimum_distance > 0.0 { group.minimum_distance }
+                else { policy.minimum_distance }
+            let max_distance = if group.maximum_distance > 0.0 { group.maximum_distance }
+                else { policy.maximum_distance }
+            let attenuation = if distance <= min_distance.to_f64() { 1.0 }
+                else if max_distance.to_f64() > min_distance.to_f64() &&
+                    distance < max_distance.to_f64() {
+                    1.0 - (distance - min_distance.to_f64()) /
+                        (max_distance.to_f64() - min_distance.to_f64())
+                } else if distance >= max_distance.to_f64() && max_distance > 0.0 { 0.0 }
+                else { 1.0 / std.f64.max(1.0, distance / 4.0) }
+            if !blocked && distance > 0.01 && collision.len() != 0 {
+                let ray = chupa.physics.raycast_valid(collision, eye, delta, distance)
+                blocked = ray.ok && ray.hit.hit
+            }
+            let occlusion = if blocked { 0.25 } else { 1.0 }
+            let base = bank.samples[scene.sample[i]].gain.to_f64() * group.gain.to_f64() *
+                scene.class_gain[class_i.to_u64()].gain.to_f64()
+            let gain = base * attenuation * occlusion
+            scene.mixer.voices[i].left_gain = (gain * std.f64.min(1.0, 1.0 - pan)).to_f32()
+            scene.mixer.voices[i].right_gain = (gain * std.f64.min(1.0, 1.0 + pan)).to_f32()
+        }
+        i += 1
+    }
+}
+
+fn sound_sample_clip(value: f64) -> i64 {
+    if value >= 32767.0 { 32767 } else if value <= -32768.0 { -32768 }
+    else if value >= 0.0 { (value + 0.5).to_i64() } else { (value - 0.5).to_i64() }
+}
+
+fn mix_slot(mut scene: SoundScene, bank: SoundBank, i: u64, mut pcm: [i16]) -> u64 {
+    let offset: u64 = 0
+    let end = pcm.len()
+    while offset + 2 <= end {
+        let sample = bank.samples[scene.sample[i]]
+        let frames = if sample.channels != 0 {
+            mix_stream(mut scene.mixer, i, bank, sample, mut pcm[offset..end])
+        } else {
+            chupa.audio.mixer_mix_voice(mut scene.mixer, i.to_u32(),
+                44100, (end - offset) / 2, bank.pcm[sample.start..sample.start + sample.frames * 2],
+                mut pcm[offset..end])
+        }
+        if frames == 0 { break }
+        offset += frames * 2
+        scene.elapsed[i] += frames
+        if scene.mixer.voices[i].active { continue }
+        if !group_loops(bank, scene.cues[i]) { break }
+        // Fill the rest of this same block; never insert silence at a link.
+        let cue = scene.cues[i]
+        let id = choose_sample(mut scene, bank, cue, 1.0)
+        scene.repeats[i] += 1
+        scene.sample[i] = id
+        let next = bank.samples[id]
+        scene.mixer.voices[i].active = true
+        scene.mixer.voices[i].cursor = 0.0
+        scene.mixer.voices[i].source_frames = next.frames
+        scene.mixer.voices[i].source_rate = next.rate
+        let class_i = class_index(bank, cue)
+        let gain = next.gain * bank.groups[cue].gain * scene.class_gain[class_i.to_u64()].gain
+        scene.mixer.voices[i].left_gain = gain
+        scene.mixer.voices[i].right_gain = gain
+    }
+    offset
+}
+
+pub fn sound_mix(mut scene: SoundScene, bank: SoundBank, mut pcm: [i16]) -> u64 {
+    let i: u64 = 0
+    while i < pcm.len() {
+        pcm[i] = 0
+        i += 1
+    }
+    if scene.paused { return 0 }
+    let speech = false
+    i = 0
+    while i < scene.cues.len() {
+        if scene.mixer.voices[i].active {
+            let class_i = class_index(bank, scene.cues[i])
+            if scene.classes[class_i.to_u64()].speech != 0 { speech = true }
+            if group_loops(bank, scene.cues[i]) {
+                let group = bank.groups[scene.cues[i]]
+                if group.fade != 0 {
+                    let fade = std.f64.min(1.0, scene.elapsed[i].to_f64() / group.fade.to_f64())
+                    let gain = bank.samples[scene.sample[i]].gain * group.gain * fade.to_f32()
+                    scene.mixer.voices[i].left_gain = gain
+                    scene.mixer.voices[i].right_gain = gain
+                }
+            }
+        }
+        i += 1
+    }
+    let duck: f32 = if speech { 0.7 } else { 1.0 }
+    let _ = chupa.audio.mixer_set_bus_gain(mut scene.mixer, 0, duck)
+    let _ = chupa.audio.mixer_set_bus_gain(mut scene.mixer, 2, duck)
+    let used: u64 = 0
+    i = 0
+    while i < scene.cues.len() {
+        if scene.mixer.voices[i].active {
+            let samples = mix_slot(mut scene, bank, i, mut pcm)
+            if samples > used { used = samples }
+        }
+        i += 1
+    }
+    let voice_frames = used / 2
+    let has_reverb = bank.wet > 0.0 && bank.feedback > 0.0
+    if has_reverb {
+        if voice_frames > 0 { scene.reverb_tail = bank.delay * 2 + 1 }
+        if scene.reverb_tail > 0 {
+            let delay = if bank.delay == 0 { 1 } else if bank.delay > 4410 { 4410 } else { bank.delay }
+            let frames = if voice_frames > 0 { voice_frames } else { pcm.len() / 2 }
+            let f: u64 = 0
+            while f < frames {
+                let idx = (scene.reverb_pos + f) % delay
+                let left = pcm[f * 2].to_i64().to_f64()
+                let right = pcm[f * 2 + 1].to_i64().to_f64()
+                let echo_l = scene.reverb_l[idx].to_i64().to_f64()
+                let echo_r = scene.reverb_r[idx].to_i64().to_f64()
+                pcm[f * 2] = sound_sample_clip(left + echo_l * bank.wet.to_f64()).to_i16()
+                pcm[f * 2 + 1] = sound_sample_clip(right + echo_r * bank.wet.to_f64()).to_i16()
+                scene.reverb_l[idx] = sound_sample_clip(left + echo_l * bank.feedback.to_f64()).to_i16()
+                scene.reverb_r[idx] = sound_sample_clip(right + echo_r * bank.feedback.to_f64()).to_i16()
+                f += 1
+            }
+            if scene.reverb_tail > frames { scene.reverb_tail -= frames }
+            else { scene.reverb_tail = 0 }
+            if voice_frames == 0 { used = frames * 2 }
+        }
+    }
+    if scene.fading {
+        i = 0
+        while i < used && scene.fade_left > 0 {
+            let gain = scene.fade_left.to_f64() / 4410.0
+            pcm[i] = (pcm[i].to_i64().to_f64() * gain).to_i64().to_i16()
+            pcm[i + 1] = (pcm[i + 1].to_i64().to_f64() * gain).to_i64().to_i16()
+            i += 2
+            scene.fade_left -= 1
+        }
+        if scene.fade_left == 0 {
+            chupa.audio.mixer_reset(mut scene.mixer)
+            scene.reverb_tail = 0
+            scene.reverb_pos = 0
+            let r: u64 = 0
+            while r < 4410 {
+                scene.reverb_l[r] = 0
+                scene.reverb_r[r] = 0
+                r += 1
+            }
+        }
+        return i
+    }
+    used
+}
+
+test "class policies duck speech and independent voices mix" {
+    let bank = empty_bank()
+    let line: [i16; 4] = [10, 10, 20, 20]
+    let effect: [i16; 4] = [100, 100, 100, 100]
+    cache_clip(mut bank, ANNOUNCER, line)
+    cache_clip(mut bank, SHOT, effect)
+    let scene = sound_scene()
+    let pcm: [i16; 2] = [0; 2]
+    sound_emit(mut scene, bank, ANNOUNCER, 0)
+    sound_emit(mut scene, bank, SHOT, 0)
+    // Class 45 is not speech; the two sources overlap without ducking.
+    assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 110
+    assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 120
+    // Class 44 is speech in the shared sound_classes table: the effect is
+    // attenuated by the dialog bus while a class-44 voice is active.
+    let speech_scene = sound_scene()
+    let speech_line: [i16; 4] = [10, 10, 10, 10]
+    cache_clip(mut bank, HIT, speech_line)
+    bank.groups[HIT].sound_class = 44
+    sound_emit(mut speech_scene, bank, HIT, 0)
+    sound_emit(mut speech_scene, bank, SHOT, 0)
+    assert sound_mix(mut speech_scene, bank, mut pcm) == 2 && pcm[0] == 80
+}
+
+test "reverb tail is drained and cleared by shutdown" {
+    let bank = empty_bank()
+    let data: [i16; 4] = [1000, 1000, 1000, 1000]
+    cache_clip(mut bank, SHOT, data)
+    bank.wet = 0.25
+    bank.delay = 3
+    bank.feedback = 0.5
+    let scene = sound_scene()
+    sound_emit(mut scene, bank, SHOT, 0)
+    let pcm: [i16; 8] = [0; 8]
+    assert sound_mix(mut scene, bank, mut pcm) > 0
+    assert sound_pending(scene)
+    assert sound_mix(mut scene, bank, mut pcm) > 0
+    sound_end(mut scene)
+    let guard: u32 = 0
+    while sound_pending(scene) && guard < 100 {
+        let _ = sound_mix(mut scene, bank, mut pcm)
+    }
+    assert !sound_pending(scene)
+}
+
+test "loop fade releases the resident bank before a new scene" {
+    let bank = empty_bank()
+    let data: [i16; 2] = [1000, 1000]
+    cache_clip(mut bank, AMBIENCE, data)
+    let scene = sound_scene()
+    sound_begin(mut scene, bank)
+    scene.elapsed[0] = 132300
+    sound_end(mut scene)
+    let pcm: [i16; 1024] = [0; 1024]
+    let samples: u64 = 0
+    let i: u32 = 0
+    while i < 9 {
+        samples += sound_mix(mut scene, bank, mut pcm)
+        i += 1
+    }
+    assert samples == 8820 && chupa.audio.mixer_active_count(scene.mixer) == 0
+    assert pcm[0] < 100 && pcm[626] == 0
+    scene = sound_scene()
+    sound_begin(mut scene, bank)
+    assert chupa.audio.mixer_active_count(scene.mixer) == 1
+}
+
+test "moving emitters pan, attenuate and detach by generation" {
+    let bank = empty_bank()
+    let data: [i16; 4] = [100, 100, 100, 100]
+    cache_clip(mut bank, HIT, data)
+    let scene = sound_scene()
+    let pcm: [i16; 2] = [0; 2]
+    let eye = chupa.physics.BspPoint { x: 0.0, y: 0.0, z: 0.0 }
+    let point = chupa.physics.BspPoint { x: 0.0, y: 2.0, z: 0.0 }
+    let collision: [u8; 0] = []
+    sound_emit(mut scene, bank, HIT, 65537)
+    sound_position(mut scene, bank, 65537, eye, 0.0, point, collision)
+    assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 0 && pcm[1] == 40
+    point.y = -2.0
+    sound_position(mut scene, bank, 65537, eye, 0.0, point, collision)
+    sound_detach(mut scene, 1)
+    assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 40 && pcm[1] == 0
+    sound_emit(mut scene, bank, HIT, 65537)
+    sound_detach(mut scene, 65537)
+    assert sound_mix(mut scene, bank, mut pcm) == 0
+}
+
+test "a paused loop keeps its cursor and resumes across block boundaries" {
+    let bank = empty_bank()
+    let data: [i16; 4] = [10, 20, 30, 40]
+    cache_clip(mut bank, AMBIENCE, data)
+    let scene = sound_scene()
+    sound_begin(mut scene, bank)
+    scene.elapsed[0] = 132300
+    let pcm: [i16; 6] = [0; 6]
+    assert sound_mix(mut scene, bank, mut pcm) == 6 && pcm[4] == 10
+    scene.paused = true
+    assert sound_mix(mut scene, bank, mut pcm) == 0
+    scene.paused = false
+    assert sound_mix(mut scene, bank, mut pcm) == 6 && pcm[0] == 30
+}
+
+test "repeated shots overlap across blocks and retire independently" {
+    let bank = empty_bank()
+    let shot: [i16; 4] = [100, -100, 200, -200]
+    cache_clip(mut bank, SHOT, shot)
+    let scene = sound_scene()
+    let events = chupa.simulation.SimEffects {
+        picked_up: false, shot: true, empty: false, hit: false,
+    }
+    let pcm: [i16; 2] = [0; 2]
+    sound_events(mut scene, bank, events)
+    assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 100
+    sound_events(mut scene, bank, events)
+    assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 300 && pcm[1] == -300
+    assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 200
+    assert sound_mix(mut scene, bank, mut pcm) == 0 && pcm[0] == 0
 }

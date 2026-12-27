@@ -1344,6 +1344,13 @@
       "reference": [],
       "pins": {}
     },
+    "games/halo/native/sound_map.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "games/halo/native/audio.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -4466,7 +4473,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/native/host_audio.c": "83225a9ca814b8deb0875bbef6326e6fbdec7527"
+        "games/halo/native/host_audio.c": "458a8faded09d4d5d591f508a69cdcebe7e202fb"
       }
     },
     "games/halo_blood/native/host_sdl.blood": {

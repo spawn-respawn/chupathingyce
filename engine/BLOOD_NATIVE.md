@@ -1,5 +1,8 @@
 # Blood-native executable
 
+[Runtime architecture, subsystem audit and acceptance gates](../games/halo_blood/RUNTIME.md)
+supersede the adapter migration plan.
+
 The native Blood application entry point is `games/halo/native`, package
 `chupa_native`, entry `chupa.native.main`. It builds directly from the Blood
 workspace without `configure.py` or Ninja:
@@ -7,18 +10,28 @@ workspace without `configure.py` or Ninja:
 ```sh
 blood build games/halo/native -o build/chupa-native
 ./build/chupa-native build/bg-demo/standalone
+# With a local Xbox v5 map, use the native sound tag reader:
+./build/chupa-native build/bg-demo/standalone --sound-map build/bg-demo/input/bloodgulch.map
 ```
 
 With no arguments it starts the real Blood Gulch game in a Metal window with
 SDL input and audio. Mouse movement looks, left mouse fires, `WASD`/arrows move,
 Space jumps, Shift walks, E picks up/interacts, F9 holds the route guide, and
 Escape/window close exits. The package also accepts automation options used by
-the native test: `--hidden`, `--frames N`, and `--capture FILE.bmp`. The legacy
-`--smoke` mode remains only as a headless parity check.
+the native test: `--hidden`, `--frames N`, and `--capture FILE.bmp`. The headless
+`--smoke` mode checks the encounter and mixes its real pickup, shot and hit
+samples to completion without opening an audio device.
 
-`audio.blood` decodes the converted Xbox IMA ADPCM `frontend/*.xad` cues with
-the Blood `ima_adpcm.blood` decoder and streams PCM through the SDL audio
-bridge. `host.blood` declares the thin native host service boundary.
+`--sound-map PATH` selects Blood Gulch Xbox v5 audio, not the level geometry.
+`sound_map.blood` reads the tag table, resolves the ambient loop reference,
+walks linked permutations and decodes Xbox ADPCM with the Blood engine.
+Compressed maps use macOS libcompression directly for DEFLATE. A supplied
+invalid map fails loading. Without this option the four converted
+`frontend/*.xad` cues remain available without the original map.
+The map owns a stereo cue bank and a persistent engine mixer. Each simulation
+tick delivers typed effects; each presentation frame appends short PCM blocks
+without clearing the device stream. `engine/app/host.blood` declares the host
+boundary.
 `main.blood` owns loading, validation, simulation, camera/poses, gameplay input,
 sound cues and the fixed-step render loop. `encounter.blood` parses the
 encounter JSON and validates the scene binding stream.

@@ -1,0 +1,358 @@
+namespace chupa.native
+
+// Apple Compression takes two pointer/length pairs. Use Blood slices directly.
+// Xbox v5 stores a zlib stream after the uncompressed 2048-byte header.
+extern service MapCompression {
+    fn decode(mut dst: [u8], source: [u8], scratch: u64, algorithm: u32) -> u64 =
+        "compression_decode_buffer"
+}
+
+fn sound_u16(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8)
+}
+
+fn sound_ptr(data: [u8], at: u64, base: u64, size: u64) -> u64 {
+    let address = u32_le(data, at).to_u64()
+    if address < base + 2048 || address - base + size > data.len() { return 0 }
+    address - base
+}
+
+fn sound_name(data: [u8], start: u64, name: str) -> bool {
+    let bytes = std.bytes.of_str(name)
+    if start == 0 || start + bytes.len() >= data.len() { return false }
+    let i: u64 = 0
+    while i < bytes.len() {
+        if data[start + i] != bytes[i] { return false }
+        i += 1
+    }
+    data[start + i] == 0
+}
+
+// Map offsets are validated once. A root owns a span of fragments in chain
+// order, not a decoded PCM allocation. All references die with the bank.
+fn read_range(data: [u8], base: u64, pitch: u64, channels: u64,
+              rate: u32, gain: f32, mut bank: SoundBank) -> bool {
+    let roots = sound_u16(data, pitch + 44).to_u64()
+    let count = u32_le(data, pitch + 60).to_u64()
+    if count == 0 { return true }
+    if roots == 0 || roots > count || count > 1024 ||
+        bank.fragments.len() + count > 131072 { return false }
+    let table = sound_ptr(data, pitch + 64, base, count * 124)
+    if table == 0 { return false }
+    // Multiple roots can share a tail. Only revisiting a record within the
+    // same chain is a cycle (notably a30 and b30 share continuations).
+    let visited: [u64; 1024] = [0; 1024]
+    let stride = channels * 36
+    let root: u64 = 0
+    let playback = read_f32(data, pitch + 48)
+    if !playback.is_finite() || playback <= 0.0 || playback > 16.0 { return false }
+    let adjusted = (rate.to_f64() * playback.to_f64()).to_u32()
+    if adjusted == 0 { return false }
+    bank.ranges.push(SoundRange { lower: read_f32(data, pitch + 36),
+        upper: read_f32(data, pitch + 40), first: bank.samples.len(), count: roots })
+    while root < roots {
+        let index = root
+        let start = bank.fragments.len()
+        let frames: u64 = 0
+        let volume = gain * read_f32(data, table + root * 124 + 36)
+        if !volume.is_finite() || volume < 0.0 { return false }
+        while index != 65535 {
+            if index >= count || visited[index] == root + 1 || bank.fragments.len() >= 131072 {
+                return false
+            }
+            visited[index] = root + 1
+            let record = table + index * 124
+            let size = u32_le(data, record + 64).to_u64()
+            let at = u32_le(data, record + 72).to_u64()
+            if sound_u16(data, record + 40) != 1 || size == 0 || size % stride != 0 ||
+                at < 2048 || at + size > data.len() { return false }
+            bank.fragments.push(SoundFragment { offset: at, blocks: size / stride })
+            frames += size / stride * 64
+            index = sound_u16(data, record + 42).to_u64()
+        }
+        bank.samples.push(SoundSample {
+            start: start, frames: frames, rate: adjusted, gain: volume, channels: channels,
+        })
+        root += 1
+    }
+    true
+}
+
+fn sound_tag(data: [u8], base: u64, tag: u64, mut bank: SoundBank) -> bool {
+    let def = sound_ptr(data, tag + 20, base, 164)
+    if def == 0 || sound_u16(data, def + 110) != 1 { return false }
+    let ranges = u32_le(data, def + 152).to_u64()
+    let rate = sound_u16(data, def + 6)
+    let encoding = sound_u16(data, def + 108)
+    if ranges == 0 || ranges > 64 || rate > 1 || encoding > 1 { return false }
+    let pitch = sound_ptr(data, def + 156, base, ranges * 72)
+    if pitch == 0 { return false }
+    let first = bank.ranges.len()
+    let i: u64 = 0
+    while i < ranges {
+        if !read_range(data, base, pitch + i * 72, encoding.to_u64() + 1, 22050 << rate,
+            read_f32(data, def + 40), mut bank) { return false }
+        i += 1
+    }
+    let min_distance = read_f32(data, def + 8)
+    let max_distance = read_f32(data, def + 12)
+    if !min_distance.is_finite() || !max_distance.is_finite() ||
+        min_distance < 0.0 || max_distance < 0.0 { return false }
+    bank.groups.push(SoundGroup { first: first, count: bank.ranges.len() - first,
+        gain: 1.0, fade: 0, sound_class: sound_u16(data, def + 4),
+        minimum_distance: min_distance, maximum_distance: max_distance, looping: false })
+    true
+}
+
+// Match the reference's first containing interval, otherwise nearest bend
+// ratio. Empty ranges were discarded during validation.
+pub fn sound_range(bank: SoundBank, group: SoundGroup, pitch: f32) -> u64 {
+    let best = group.first
+    let ratio: f32 = 3.4028234e38
+    let i = group.first
+    while i < group.first + group.count {
+        let r = bank.ranges[i]
+        if r.lower <= pitch && pitch <= r.upper { return i }
+        let distance = if r.upper < pitch {
+            if r.upper > 0.0 { pitch / r.upper } else { ratio }
+        } else { r.lower / pitch }
+        if distance < ratio {
+            best = i
+            ratio = distance
+        }
+        i += 1
+    }
+    best
+}
+
+// One bounded stereo window, including an interpolation lookahead. Each
+// 64-frame Xbox block carries its own predictor, so seeking needs no replay.
+pub fn mix_stream(mut mixer: chupa.audio.Mixer, slot: u64, bank: SoundBank,
+                  sample: SoundSample, mut pcm: [i16]) -> u64 {
+    let block = mixer.voices[slot].cursor.to_u64() / 64
+    let first = block * 64
+    let fragment = sample.start
+    while block >= bank.fragments[fragment].blocks {
+        block -= bank.fragments[fragment].blocks
+        fragment += 1
+    }
+    let stride = sample.channels * 36
+    let window: [i16; 1152] = [0; 1152]
+    let frames: u64 = 0
+    while frames < 576 && first + frames < sample.frames {
+        let part = bank.fragments[fragment]
+        let at = part.offset + block * stride
+        let decoded: [i16; 128] = [0; 128]
+        if !chupa.audio.xbox_adpcm_decode_block(bank.data[at..at + stride],
+            sample.channels.to_u32(), mut decoded) {
+            let _ = chupa.audio.mixer_stop(mut mixer, slot.to_u32())
+            return 0
+        }
+        let j: u64 = 0
+        while j < 64 {
+            window[(frames + j) * 2] = decoded[j * sample.channels]
+            window[(frames + j) * 2 + 1] = decoded[(j + 1) * sample.channels - 1]
+            j += 1
+        }
+        frames += 64
+        block += 1
+        if block == part.blocks {
+            block = 0
+            fragment += 1
+        }
+    }
+    let available = pcm.len() / 2
+    chupa.audio.mixer_mix_window(mut mixer, slot.to_u32(), 44100, available,
+        window[0..frames * 2], first, first + frames == sample.frames, mut pcm)
+}
+
+pub fn step_cue(material: i32) -> u64 {
+    if material == 0 { return STEP_BASE }
+    if material == 1 { return STEP_BASE + 1 }
+    if material == 2 { return STEP_BASE + 2 }
+    if material == 3 || material == 31 { return STEP_BASE + 3 }
+    if material == 4 { return STEP_BASE + 4 }
+    if material == 5 || material == 6 { return STEP_BASE + 5 }
+    if material == 7 { return STEP_BASE + 6 }
+    if material == 9 { return STEP_BASE + 7 }
+    if material == 28 { return STEP_BASE + 8 }
+    STEP
+}
+
+fn map_cue(data: [u8], name: u64) -> u64 {
+    if sound_name(data, name, "sound\\sfx\\weapons\\weapon_pickup_ammo\\ar_ammo") { return PICKUP }
+    if sound_name(data, name, "sound\\sfx\\weapons\\assault rifle\\fire") { return SHOT }
+    if sound_name(data, name, "sound\\sfx\\weapons\\assault rifle\\dryfire") { return EMPTY }
+    if sound_name(data, name, "sound\\sfx\\ui\\shield_hit") { return HIT }
+    if sound_name(data, name, "sound\\dialog\\multiplayer1\\slayer") { return ANNOUNCER }
+    if sound_name(data, name, "sound\\sfx\\impulse\\footsteps\\cyborg\\grass\\run") { return STEP }
+    let steps = ["sound\\sfx\\impulse\\footsteps\\cyborg\\dirt\\run",
+        "sound\\sfx\\impulse\\footsteps\\cyborg\\gravel\\run",
+        "sound\\sfx\\impulse\\footsteps\\cyborg\\grtcement\\run",
+        "sound\\sfx\\impulse\\footsteps\\cyborg\\snow\\run",
+        "sound\\sfx\\impulse\\footsteps\\cyborg\\wood\\run",
+        "sound\\sfx\\impulse\\footsteps\\cyborg\\grating\\run",
+        "sound\\sfx\\impulse\\footsteps\\cyborg\\cleancement\\run",
+        "sound\\sfx\\impulse\\footsteps\\cyborg\\marble\\run",
+        "sound\\sfx\\impulse\\footsteps\\cyborg\\water\\run"]
+    let i: u64 = 0
+    while i < steps.len() {
+        if sound_name(data, name, steps[i]) { return STEP_BASE + i }
+        i += 1
+    }
+    MAP_TAG_BASE
+}
+
+pub fn sound_lookup(bank: SoundBank, name: str) -> u64 {
+    let cue = MAP_TAG_BASE
+    while cue < bank.groups.len() {
+        if bank.groups[cue].count != 0 {
+            let tag = bank.tags + (cue - MAP_TAG_BASE) * 32
+            let data = bank.data.view_of()
+            if sound_name(data, sound_ptr(data, tag + 16, bank.base, 1), name) { return cue }
+        }
+        cue += 1
+    }
+    bank.groups.len()
+}
+
+fn resolve_tag(data: [u8], first: u64, count: u64, id: u32, kind: u32) -> u64 {
+    let slot = (id & 65535).to_u64()
+    if slot >= count { return 0 }
+    let tag = first + slot * 32
+    if u32_le(data, tag) != kind || u32_le(data, tag + 12) != id { return 0 }
+    tag
+}
+
+fn bind_tracks(data: [u8], tag: u64, mut bank: SoundBank) -> bool {
+    let def = sound_ptr(data, tag + 20, bank.base, 84)
+    if def == 0 { return false }
+    let tracks = u32_le(data, def + 60).to_u64()
+    if tracks == 0 { return true }
+    if tracks > TRACK_END - AMBIENCE { return false }
+    let start = sound_ptr(data, def + 64, bank.base, tracks * 160)
+    if start == 0 { return false }
+    let i: u64 = 0
+    while i < tracks {
+        let track = start + i * 160
+        let id = u32_le(data, track + 76)
+        let ref = resolve_tag(data, bank.tags, bank.groups.len() - MAP_TAG_BASE, id, 0x736e6421)
+        if ref == 0 { return false }
+        let group = bank.groups[MAP_TAG_BASE + (id & 65535).to_u64()]
+        let gain = read_f32(data, track + 4)
+        let fade = read_f32(data, track + 8)
+        if !gain.is_finite() || gain < 0.0 || !fade.is_finite() || fade < 0.0 || fade > 600.0 {
+            return false
+        }
+        group.gain = gain
+        group.looping = true
+        if (u32_le(data, track) & 1) != 0 { group.fade = (fade.to_f64() * 44100.0).to_u64() }
+        bank.groups[AMBIENCE + i] = group
+        i += 1
+    }
+    true
+}
+
+// The first structure has its own address base. Palette references use the
+// global tag table, including the generation half of each ID.
+fn bind_structure(data: [u8], index: u64, count: u64, mut bank: SoundBank) -> bool {
+    let scnr = resolve_tag(data, bank.tags, count, u32_le(data, index + 4), 0x73636e72)
+    if scnr == 0 { return false }
+    let scenario = sound_ptr(data, scnr + 20, bank.base, 1456)
+    if scenario == 0 || u32_le(data, scenario + 1444) == 0 { return false }
+    let record = sound_ptr(data, scenario + 1448, bank.base, 32)
+    if record == 0 { return false }
+    let start = u32_le(data, record).to_u64()
+    let end = start + u32_le(data, record + 4).to_u64()
+    let address = u32_le(data, record + 8).to_u64()
+    if start < 2048 || start + 4 > end || end > data.len() || address < start { return false }
+    let base = address - start
+    let root = sound_ptr(data, start, base, 648)
+    if root < start || root + 648 > end { return false }
+    if u32_le(data, root + 508) != 0 {
+        let entry = sound_ptr(data, root + 512, base, 116)
+        if entry < start || entry + 116 > end { return false }
+        let id = u32_le(data, entry + 44)
+        if id != 0xffffffff {
+            let tag = resolve_tag(data, bank.tags, count, id, 0x6c736e64)
+            if tag == 0 || !bind_tracks(data, tag, mut bank) { return false }
+        }
+    }
+    if u32_le(data, root + 520) != 0 {
+        let entry = sound_ptr(data, root + 524, base, 80)
+        if entry < start || entry + 80 > end { return false }
+        let id = u32_le(data, entry + 44)
+        if id == 0xffffffff { return true }
+        let tag = resolve_tag(data, bank.tags, count, id, 0x736e6465)
+        if tag == 0 { return false }
+        let env = sound_ptr(data, tag + 20, bank.base, 72)
+        if env == 0 { return false }
+        let wet = read_f32(data, env + 8) * read_f32(data, env + 36)
+        let delay = read_f32(data, env + 40)
+        let decay = read_f32(data, env + 20)
+        if !wet.is_finite() || !delay.is_finite() || !decay.is_finite() { return false }
+        bank.wet = std.f64.max(0.0, std.f64.min(0.5, wet.to_f64())).to_f32()
+        bank.delay = std.f64.min(4410.0, std.f64.max(1.0, delay.to_f64() * 44100.0)).to_u64()
+        bank.feedback = std.f64.min(0.88, std.f64.max(0.0, decay.to_f64() / 5.0)).to_f32()
+    }
+    true
+}
+
+fn parse_sound_map(data: [u8], index: u64, mut bank: SoundBank) -> bool {
+    if index < 2048 || index + 36 > data.len() || u32_le(data, index + 32) != 0x74616773 {
+        return false
+    }
+    let first = index + 36
+    let address = u32_le(data, index).to_u64()
+    let count = u32_le(data, index + 12).to_u64()
+    if address < first || count > 65535 || first + count * 32 > data.len() { return false }
+    let base = address - first
+    bank.tags = first
+    bank.base = base
+    let i: u64 = 0
+    while i < count {
+        let tag = first + i * 32
+        if u32_le(data, tag) == 0x736e6421 {
+            if !sound_tag(data, base, tag, mut bank) { return false }
+            let cue = map_cue(data, sound_ptr(data, tag + 16, base, 1))
+            if cue < MAP_TAG_BASE {
+                let group = bank.groups[MAP_TAG_BASE + i]
+                bank.groups[cue] = group
+            }
+        } else { bank.groups.push(missing_group()) }
+        i += 1
+    }
+    bind_structure(data, index, count, mut bank)
+}
+
+const SOUND_MAP_LIMIT: u64 = 335544320
+
+fn unpack_sound_map(data: [u8], mut bank: SoundBank) -> bool needs { MapCompression } {
+    if data.len() < 2054 || u32_le(data, 0) != 0x68656164 || u32_le(data, 4) != 5 ||
+        u32_le(data, 2044) != 0x666f6f74 { return false }
+    let size = u32_le(data, 8).to_u64()
+    let index = u32_le(data, 16).to_u64()
+    if size <= 2048 || size > SOUND_MAP_LIMIT { return false }
+    let raw = Vec.with_capacity<u8>(size + 1)
+    if size == data.len() {
+        while raw.len() < size { raw.push(data[raw.len()]) }
+    } else {
+        let header = data[2048].to_u32() * 256 + data[2049].to_u32()
+        if data[2048] != 120 || header % 31 != 0 || (header & 32) != 0 { return false }
+        // One spare byte distinguishes exact output from truncation.
+        while raw.len() <= size { raw.push(0) }
+        let written = MapCompression.decode(mut raw[2048..size + 1], data[2050..data.len()], 0, 0x205)
+        if written != size - 2048 { return false }
+    }
+    if !parse_sound_map(raw[0..size], index, mut bank) { return false }
+    bank.data = raw
+    true
+}
+
+pub fn load_map_bank(path: str) -> SoundBank needs { std.sys.Fs, MapCompression } {
+    let data = try { std.sys.Fs.read_regular_bounded(path, SOUND_MAP_LIMIT)? }
+        catch { std.sys.IoError { .. } => return empty_bank() }
+    let bank = empty_bank()
+    if !unpack_sound_map(data.view_of(), mut bank) { return empty_bank() }
+    bank
+}

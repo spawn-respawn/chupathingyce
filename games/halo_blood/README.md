@@ -1,5 +1,9 @@
 # chupa.halo — Halo game layer in Blood
 
+**Current direction: [independent Blood runtime](RUNTIME.md).** Build
+`games/halo/native` directly. The adapter and wiring notes below describe
+historical reference work, not a production migration plan.
+
 This package is the parallel Blood mirror of the Halo game layer. Every
 implementation module lives here at the path mirroring its original C unit
 under `games/halo/`, which stays untouched as the reference implementation
