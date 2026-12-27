@@ -1,0 +1,32 @@
+namespace chupa.halo
+
+// Collision debug spray state (port of games/halo/physics/collision_debug.c
+// policy state; renderer submission remains a host adapter).
+
+pub const COLLISION_DEBUG_SPRAY_COUNT: u32 = 64
+
+pub fn collision_debug_hit_test(hit_flags: [u32], index: u32) -> bool {
+    if index >= COLLISION_DEBUG_SPRAY_COUNT || hit_flags.len() == 0 { return false }
+    let word = index >> 5
+    if word.to_u64() >= hit_flags.len() { return false }
+    (hit_flags[word.to_u64()] & (1u32 << index)) != 0
+}
+
+pub fn collision_debug_clear(mut hit_flags: [u32], index: u32) {
+    if index >= COLLISION_DEBUG_SPRAY_COUNT || hit_flags.len() == 0 { return }
+    let word = index >> 5
+    if word.to_u64() < hit_flags.len() {
+        hit_flags[word.to_u64()] &= ~(1u32 << index)
+    }
+}
+
+@export("chupa_blood_halo_collision_debug_hit_test")
+pub fn ffi_collision_debug_hit_test(hit_flags: [u32], index: u32) -> bool {
+    collision_debug_hit_test(hit_flags, index)
+}
+
+test "collision debug spray flags address bits" {
+    let flags: [u32; 2] = [0, 0]
+    collision_debug_clear(mut flags, 65)
+    assert !collision_debug_hit_test(flags, 65)
+}

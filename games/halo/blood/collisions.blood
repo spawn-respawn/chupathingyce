@@ -1,0 +1,111 @@
+namespace chupa.halo
+
+// Collision result/flag definitions and shared surface policy (port of
+// games/halo/physics/collisions.c/.h). World/object traversal callbacks stay
+// at the adapter boundary.
+
+pub const COLLISION_RESULT_MEDIA: i16 = 0
+pub const COLLISION_RESULT_MESH: i16 = 1
+pub const COLLISION_RESULT_STRUCTURE: i16 = 2
+pub const COLLISION_RESULT_OBJECT: i16 = 3
+
+pub const COLLISION_TEST_FRONT_FACING_SURFACES: u32 = 1 << 0
+pub const COLLISION_TEST_BACK_FACING_SURFACES: u32 = 1 << 1
+pub const COLLISION_TEST_IGNORE_TWO_SIDED: u32 = 1 << 2
+pub const COLLISION_TEST_IGNORE_INVISIBLE: u32 = 1 << 3
+pub const COLLISION_TEST_IGNORE_BREAKABLE: u32 = 1 << 4
+pub const COLLISION_TEST_STRUCTURE: u32 = 1 << 5
+pub const COLLISION_TEST_MEDIA: u32 = 1 << 6
+pub const COLLISION_TEST_OBJECTS: u32 = 1 << 7
+pub const COLLISION_TEST_OBJECTS_FIRST_TYPE: u32 = 1 << 8
+pub const COLLISION_TEST_OBJECTS_LAST_TYPE: u32 = 1 << 18
+pub const COLLISION_TEST_TRY_TO_KEEP_LOCATION_VALID: u32 = 1 << 19
+pub const COLLISION_TEST_SKIP_PASSTHROUGH_BIPEDS: u32 = 1 << 20
+pub const COLLISION_TEST_USE_VEHICLE_PHYSICS: u32 = 1 << 21
+pub const COLLISION_TEST_SKIP_PLAYER_BIPEDS: u32 = 1 << 22
+
+pub const COLLISION_TEST_ENVIRONMENT_FLAGS: u32 =
+    COLLISION_TEST_STRUCTURE | COLLISION_TEST_MEDIA | COLLISION_TEST_OBJECTS
+pub const COLLISION_TEST_OBJECTS_ALL_TYPES_FLAGS: u32 =
+    (1 << (18 + 1)) - COLLISION_TEST_OBJECTS_FIRST_TYPE
+pub const COLLISION_TEST_FOR_PROJECTILES_FLAGS: u32 = 0x1000E9
+pub const COLLISION_TEST_FOR_LINE_OF_SIGHT_FLAGS: u32 = 0xC2AD
+pub const COLLISION_TEST_FOR_BIPEDS_LIVING_FLAGS: u32 = 0x20C3A0
+pub const COLLISION_TEST_FOR_BIPEDS_DEAD_FLAGS: u32 = 0xC0A0
+
+@repr(C) @derive(Copy)
+pub struct CollisionResult {
+    collision_type: i16,
+    pad: i16,
+    start_location: PointPhysicsLocation,
+    location: PointPhysicsLocation,
+    t: f32,
+    point: CameraPoint3,
+    plane_n: CameraVector3,
+    plane_d: f32,
+    material_type: i16,
+    material_type_pad: u16,
+    object_index: i32,
+    region_index: i16,
+    node_index: i16,
+    bsp_index: i16,
+    pad2: i16,
+    surface_index: i32,
+    plane_designator: i32,
+    flags: u8,
+    breakable_surface_index: u8,
+    material_index: i16,
+}
+
+pub fn collision_result_empty() -> CollisionResult {
+    CollisionResult {
+        collision_type: -1, pad: 0,
+        start_location: point_physics_location_empty(),
+        location: point_physics_location_empty(), t: 1.0,
+        point: cam_zero_point(), plane_n: cam_zero_vector(), plane_d: 0.0,
+        material_type: 0, material_type_pad: 0, object_index: -1,
+        region_index: -1, node_index: -1, bsp_index: -1, pad2: 0,
+        surface_index: -1, plane_designator: -1, flags: 0,
+        breakable_surface_index: 0, material_index: 0,
+    }
+}
+
+pub fn collision_model_get_material_type(material_types: [i16],
+                                         material_index: i16) -> i32 {
+    if material_index >= 0 &&
+        material_index.to_u64() < material_types.len() {
+        material_types[material_index.to_u64()].to_i32()
+    } else { -1 }
+}
+
+pub fn collision_test_point_policy(flags: u32, structure_hit: u8,
+                                   object_hit: u8) -> bool {
+    if (flags & COLLISION_TEST_ENVIRONMENT_FLAGS) == 0 { return false }
+    if (flags & COLLISION_TEST_STRUCTURE) != 0 && structure_hit != 0 {
+        return true
+    }
+    (flags & COLLISION_TEST_OBJECTS) != 0 && object_hit != 0
+}
+
+pub fn collision_point_from_line3d(point: CameraPoint3, vector: CameraVector3,
+                                   t: f32) -> CameraPoint3 {
+    CameraPoint3 {
+        x: vector.i * t + point.x, y: vector.j * t + point.y,
+        z: vector.k * t + point.z,
+    }
+}
+
+test "collision result flags and environment test policy" {
+    let result = collision_result_empty()
+    assert result.collision_type == -1 && result.t == 1.0
+    assert collision_test_point_policy(COLLISION_TEST_STRUCTURE, 1, 0)
+    assert !collision_test_point_policy(COLLISION_TEST_STRUCTURE, 0, 1)
+    assert collision_test_point_policy(COLLISION_TEST_OBJECTS, 0, 1)
+    assert !collision_test_point_policy(0, 1, 1)
+    let material_types: [i16; 2] = [4, 7]
+    assert collision_model_get_material_type(material_types, 1) == 7
+    assert collision_model_get_material_type(material_types, 2) == -1
+    let point = collision_point_from_line3d(cam_point3(1.0, 2.0, 3.0),
+        cam_vector3(2.0, 0.0, -1.0), 0.5)
+    assert point.x == 2.0 && point.y == 2.0 && point.z == 2.5
+}

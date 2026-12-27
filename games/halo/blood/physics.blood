@@ -1,0 +1,219 @@
+namespace chupa.halo
+
+// Halo physics instance and mass-point queries (port of
+// games/halo/physics/physics.c/.h core geometry policy). Object/material
+// integration callbacks stay at the adapter boundary.
+
+pub const PHYSICS_GLOBAL_GRAVITY: f32 = 0.0035651792
+pub const PHYSICS_GLOBAL_WATER_DENSITY: f32 = 1.0
+pub const PHYSICS_GLOBAL_AIR_DENSITY: f32 = 0.0011
+pub const PHYSICS_GLOBAL_COLLISION_DEPTH: f32 = 0.2
+pub const PHYSICS_REAL_MAX: f32 = 3.4028235e38
+
+@repr(C) @derive(Copy)
+pub struct MassPointDefinition {
+    name: [u8; 32],
+    powered_mass_point_index: i16,
+    model_node_index: i16,
+    flags: u32,
+    relative_mass: f32,
+    mass: f32,
+    relative_density: f32,
+    density: f32,
+    position: CameraPoint3,
+    forward: CameraVector3,
+    up: CameraVector3,
+    friction_type: i16,
+    pad: i16,
+    friction_parallel_scale: f32,
+    friction_perpendicular_scale: f32,
+    radius: f32,
+    reserved6c: [u8; 20],
+}
+
+@repr(C) @derive(Copy)
+pub struct PhysicsTestVectorResult {
+    t: f32,
+    plane_n: CameraVector3,
+    plane_d: f32,
+}
+
+pub fn physics_test_vector_result_empty() -> PhysicsTestVectorResult {
+    PhysicsTestVectorResult {
+        t: PHYSICS_REAL_MAX, plane_n: cam_zero_vector(), plane_d: 0.0,
+    }
+}
+
+pub fn pin_fraction(value: f32, begin: f32, end: f32) -> f32 {
+    if begin < end {
+        if value <= begin { 0.0 }
+        else if value >= end { 1.0 }
+        else { (value - begin) / (end - begin) }
+    } else {
+        if value <= end { 1.0 }
+        else if value >= begin { 0.0 }
+        else { (begin - value) / (begin - end) }
+    }
+}
+
+fn physics_point_in_sphere(point: CameraPoint3, center: CameraPoint3,
+                           radius: f32) -> bool {
+    let dx = point.x - center.x
+    let dy = point.y - center.y
+    let dz = point.z - center.z
+    dx * dx + dy * dy + dz * dz <= radius * radius
+}
+
+fn physics_sphere_test_vector(center: CameraPoint3, radius: f32,
+                              point: CameraPoint3, vector: CameraVector3)
+    -> (bool, f32, CameraVector3) {
+    let x = CameraVector3 {
+        i: point.x - center.x, j: point.y - center.y, k: point.z - center.z,
+    }
+    let xv = cam_vec_dot(x, vector)
+    if xv < 0.0 {
+        let xx = cam_vec_magnitude_squared(x)
+        let xx_rr = xx - radius * radius
+        if xx_rr <= 0.0 {
+            let reciprocal = 1.0 / cam_sqrt(xx)
+            return (true, 0.0, CameraVector3 {
+                i: x.i * reciprocal, j: x.j * reciprocal, k: x.k * reciprocal,
+            })
+        }
+        let d = vector.i * vector.i + vector.j * vector.j + vector.k * vector.k
+        let vv = xv * xv - d * xx_rr
+        if vv >= 0.0 {
+            let n = -(cam_sqrt(vv) + xv)
+            if n <= d {
+                let t = n / d
+                let normal_point = CameraVector3 {
+                    i: vector.i * t + x.i, j: vector.j * t + x.j,
+                    k: vector.k * t + x.k,
+                }
+                let (normal, _) = cam_vec_normalize(normal_point)
+                return (true, t, normal)
+            }
+        }
+    }
+    (false, 0.0, cam_zero_vector())
+}
+
+pub fn physics_test_point(world_matrix: CameraMatrix4x3,
+                          mass_points: [MassPointDefinition],
+                          point: CameraPoint3) -> bool {
+    let local_point = cam_matrix4x3_inverse_transform_point(world_matrix, point)
+    let count = if mass_points.len() > 32 { 32 } else { mass_points.len() }
+    let index: u64 = 0
+    while index < count {
+        let mass_point = mass_points[index]
+        if physics_point_in_sphere(local_point, mass_point.position,
+            mass_point.radius) {
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+pub fn physics_test_vector(world_matrix: CameraMatrix4x3,
+                           mass_points: [MassPointDefinition],
+                           point: CameraPoint3, vector: CameraVector3)
+    -> (bool, PhysicsTestVectorResult) {
+    let result = physics_test_vector_result_empty()
+    let local_point = cam_matrix4x3_inverse_transform_point(world_matrix, point)
+    let local_vector = cam_matrix4x3_inverse_transform_vector(world_matrix, vector)
+    let count = if mass_points.len() > 32 { 32 } else { mass_points.len() }
+    let hit = false
+    let index: u64 = 0
+    while index < count {
+        let mass_point = mass_points[index]
+        let probe_result = physics_sphere_test_vector(mass_point.position,
+            mass_point.radius, local_point, local_vector)
+        if probe_result.0 && result.t > probe_result.1 {
+            result.t = probe_result.1
+            let intersection = CameraPoint3 {
+                x: local_vector.i * probe_result.1 + local_point.x,
+                y: local_vector.j * probe_result.1 + local_point.y,
+                z: local_vector.k * probe_result.1 + local_point.z,
+            }
+            result.plane_n = probe_result.2
+            result.plane_d = cam_vec_dot(probe_result.2, CameraVector3 {
+                i: intersection.x, j: intersection.y, k: intersection.z,
+            })
+            hit = true
+        }
+        index += 1
+    }
+    if hit {
+        let transformed = cam_matrix4x3_transform_normal(world_matrix, result.plane_n)
+        let (normal, _) = cam_vec_normalize(transformed)
+        result.plane_n = normal
+        result.plane_d = result.plane_d * world_matrix.scale
+    }
+    (hit, result)
+}
+
+pub fn physics_gravity_force(physics_mass: f32, gravity_scale: f32,
+                             global_gravity: f32) -> CameraVector3 {
+    CameraVector3 { i: 0.0, j: 0.0, k: -physics_mass * (gravity_scale * global_gravity) }
+}
+
+@export("chupa_blood_halo_pin_fraction")
+pub fn ffi_pin_fraction(value: f32, begin: f32, end: f32) -> f32 {
+    pin_fraction(value, begin, end)
+}
+
+@export("chupa_blood_halo_physics_test_point")
+pub fn ffi_physics_test_point(matrix: [CameraMatrix4x3],
+                              mass_points: [MassPointDefinition],
+                              point: [CameraPoint3]) -> bool {
+    if matrix.len() == 0 || point.len() == 0 { return false }
+    physics_test_point(matrix[0], mass_points, point[0])
+}
+
+@export("chupa_blood_halo_physics_test_vector")
+pub fn ffi_physics_test_vector(matrix: [CameraMatrix4x3],
+                               mass_points: [MassPointDefinition],
+                               point: [CameraPoint3],
+                               vector: [CameraVector3],
+                               mut result: [PhysicsTestVectorResult]) -> bool {
+    if matrix.len() == 0 || point.len() == 0 || vector.len() == 0 ||
+        result.len() == 0 { return false }
+    let (hit, value) = physics_test_vector(matrix[0], mass_points, point[0],
+        vector[0])
+    result[0] = value
+    hit
+}
+
+@export("chupa_blood_halo_physics_gravity_force")
+pub fn ffi_physics_gravity_force(physics_mass: f32, gravity_scale: f32,
+                                 global_gravity: f32,
+                                 mut out: [CameraVector3]) {
+    if out.len() == 0 { return }
+    out[0] = physics_gravity_force(physics_mass, gravity_scale, global_gravity)
+}
+
+test "physics pin fraction and sphere queries" {
+    assert pin_fraction(5.0, 0.0, 10.0) == 0.5
+    assert pin_fraction(0.0, 10.0, 0.0) == 1.0
+    assert pin_fraction(5.0, 10.0, 0.0) == 0.5
+    let matrix = CameraMatrix4x3 {
+        scale: 1.0, forward: cam_vector3(1.0, 0.0, 0.0),
+        left: cam_vector3(0.0, 1.0, 0.0), up: cam_vector3(0.0, 0.0, 1.0),
+        position: cam_zero_point(),
+    }
+    let mass_point = MassPointDefinition {
+        name: [0; 32], powered_mass_point_index: -1, model_node_index: -1,
+        flags: 0, relative_mass: 1.0, mass: 1.0, relative_density: 1.0,
+        density: 1.0, position: cam_zero_point(), forward: cam_vector3(1.0, 0.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0), friction_type: 0, pad: 0,
+        friction_parallel_scale: 0.0, friction_perpendicular_scale: 0.0,
+        radius: 1.0, reserved6c: [0; 20],
+    }
+    let points: [MassPointDefinition; 1] = [mass_point]
+    assert physics_test_point(matrix, points, cam_point3(0.5, 0.0, 0.0))
+    assert !physics_test_point(matrix, points, cam_point3(2.0, 0.0, 0.0))
+    let (hit, result) = physics_test_vector(matrix, points,
+        cam_point3(-5.0, 0.0, 0.0), cam_vector3(10.0, 0.0, 0.0))
+    assert hit && result.t > 0.0 && result.t < 1.0
+}

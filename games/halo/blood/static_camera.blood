@@ -357,6 +357,34 @@ pub fn cam_matrix4x3_multiply(a: CameraMatrix4x3, b: CameraMatrix4x3) -> CameraM
     cam_from_transform(chupa.math.transform3_compose(cam_to_transform(a), cam_to_transform(b)))
 }
 
+pub fn cam_matrix4x3_transform_point(matrix: CameraMatrix4x3,
+                                      point: CameraPoint3) -> CameraPoint3 {
+    let transformed = chupa.math.transform3_point(cam_to_transform(matrix),
+        chupa.math.Vec3 { x: point.x, y: point.y, z: point.z })
+    CameraPoint3 { x: transformed.x, y: transformed.y, z: transformed.z }
+}
+
+pub fn cam_matrix4x3_inverse_transform_point(matrix: CameraMatrix4x3,
+                                             point: CameraPoint3) -> CameraPoint3 {
+    let transformed = chupa.math.transform3_inverse_point(cam_to_transform(matrix),
+        chupa.math.Vec3 { x: point.x, y: point.y, z: point.z })
+    CameraPoint3 { x: transformed.x, y: transformed.y, z: transformed.z }
+}
+
+pub fn cam_matrix4x3_transform_vector(matrix: CameraMatrix4x3,
+                                      vector: CameraVector3) -> CameraVector3 {
+    let transformed = chupa.math.transform3_vector(cam_to_transform(matrix),
+        chupa.math.Vec3 { x: vector.i, y: vector.j, z: vector.k })
+    CameraVector3 { i: transformed.x, j: transformed.y, k: transformed.z }
+}
+
+pub fn cam_matrix4x3_inverse_transform_vector(matrix: CameraMatrix4x3,
+                                              vector: CameraVector3) -> CameraVector3 {
+    let transformed = chupa.math.transform3_inverse_vector(cam_to_transform(matrix),
+        chupa.math.Vec3 { x: vector.i, y: vector.j, z: vector.k })
+    CameraVector3 { i: transformed.x, j: transformed.y, k: transformed.z }
+}
+
 pub fn cam_matrix4x3_transform_normal(matrix: CameraMatrix4x3,
                                       normal: CameraVector3) -> CameraVector3 {
     let basis = chupa.math.Mat3 {

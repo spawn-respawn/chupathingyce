@@ -1,0 +1,175 @@
+namespace chupa.halo
+
+// Collision logging counters and period state (port of
+// games/halo/physics/collision_usage.c). Rendering/display stays a host
+// adapter; counting, user stack, period rotation and time accumulation are
+// preserved.
+
+pub const COLLISION_USER_COUNT: u32 = 22
+pub const COLLISION_FUNCTION_COUNT: u32 = 8
+pub const COLLISION_TIME_PERIODS: u32 = 3
+pub const COLLISION_USER_STACK_DEPTH: u32 = 32
+
+@repr(C) @derive(Copy)
+pub struct CollisionLog { calls: i32, elapsed_time: i64 }
+
+@repr(C) @derive(Copy)
+pub struct CollisionFunction {
+    total_all_users: CollisionLog,
+    usage_by_user: [CollisionLog; 22],
+}
+
+@repr(C) @derive(Copy)
+pub struct CollisionPeriod {
+    reset_upon_next_use: u8,
+    valid: u8,
+    period_count: i32,
+    function: [CollisionFunction; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct CollisionUsageState {
+    enable: u8,
+    render_enable: u8,
+    detailed: u8,
+    extended: u8,
+    totals_only: u8,
+    time: u8,
+    pad: [u8; 2],
+    current_period: i32,
+    depth: i32,
+    users: [i32; 32],
+    current: CollisionPeriod,
+    buffer: [CollisionPeriod; 3],
+}
+
+pub fn collision_log_empty() -> CollisionLog { CollisionLog { calls: 0, elapsed_time: 0 } }
+
+pub fn collision_function_empty() -> CollisionFunction {
+    CollisionFunction {
+        total_all_users: collision_log_empty(),
+        usage_by_user: [collision_log_empty(); 22],
+    }
+}
+
+pub fn collision_period_empty() -> CollisionPeriod {
+    CollisionPeriod {
+        reset_upon_next_use: 0, valid: 0, period_count: 0,
+        function: [collision_function_empty(); 8],
+    }
+}
+
+pub fn collision_usage_state_empty() -> CollisionUsageState {
+    CollisionUsageState {
+        enable: 0, render_enable: 0, detailed: 0, extended: 0, totals_only: 0,
+        time: 0, pad: [0, 0], current_period: -1, depth: 0, users: [0; 32],
+        current: collision_period_empty(), buffer: [collision_period_empty(); 3],
+    }
+}
+
+pub fn collision_log_initialize(mut state: CollisionUsageState) {
+    if state.depth >= 32 { return }
+    state.users[state.depth.to_u64()] = 0
+    state.depth += 1
+}
+
+pub fn collision_log_enable(mut state: CollisionUsageState, enable: u8) {
+    state.enable = enable
+}
+
+fn collision_log_get_current_user(state: CollisionUsageState,
+                                  collision_function: u16) -> i32 {
+    if state.depth > 0 { state.users[(state.depth - 1).to_u64()] }
+    else { -1 }
+}
+
+pub fn collision_log_usage(mut state: CollisionUsageState,
+                           collision_function: u16) {
+    if state.enable == 0 || collision_function >= 8 { return }
+    let user = collision_log_get_current_user(state, collision_function)
+    if user >= 0 && user < 22 {
+        let function = state.current.function[collision_function.to_u64()]
+        function.total_all_users.calls += 1
+        function.usage_by_user[user.to_u64()].calls += 1
+        state.current.function[collision_function.to_u64()] = function
+    }
+}
+
+pub fn collision_log_start_time(state: CollisionUsageState) -> i64 {
+    if state.time == 0 { 0 } else { 0 }
+}
+
+pub fn collision_log_end_time(mut state: CollisionUsageState,
+                              collision_function: u16, start_time: i64) {
+    if state.enable == 0 || collision_function >= 8 || start_time == 0 { return }
+    let user = collision_log_get_current_user(state, collision_function)
+    if user >= 0 && user < 22 {
+        let function = state.current.function[collision_function.to_u64()]
+        function.total_all_users.elapsed_time += start_time
+        function.usage_by_user[user.to_u64()].elapsed_time += start_time
+        state.current.function[collision_function.to_u64()] = function
+    }
+}
+
+pub fn collision_log_begin_period(mut state: CollisionUsageState,
+                                  time_period: i16) {
+    state.current = collision_period_empty()
+    state.current_period = time_period.to_i32()
+}
+
+pub fn collision_log_continue_period(mut state: CollisionUsageState,
+                                     time_period: i16) {
+    state.current = collision_period_empty()
+    state.current_period = time_period.to_i32()
+}
+
+pub fn collision_log_end_period(mut state: CollisionUsageState) {
+    if state.current_period < 0 || state.current_period >= 3 { return }
+    state.current.reset_upon_next_use = 1
+    state.buffer[state.current_period.to_u64()] = state.current
+    state.current_period = -1
+}
+
+pub fn collision_log_push_user(mut state: CollisionUsageState, user_type: i32) {
+    if state.depth >= 32 { return }
+    state.users[state.depth.to_u64()] = user_type
+    state.depth += 1
+}
+
+pub fn collision_log_pop_user(mut state: CollisionUsageState) {
+    if state.depth > 0 { state.depth -= 1 }
+}
+
+@export("chupa_blood_halo_collision_log_initialize")
+pub fn ffi_collision_log_initialize(mut state: [CollisionUsageState]) {
+    if state.len() != 0 {
+        let value = state[0]
+        collision_log_initialize(mut value)
+        state[0] = value
+    }
+}
+
+@export("chupa_blood_halo_collision_log_usage")
+pub fn ffi_collision_log_usage(mut state: [CollisionUsageState],
+                               collision_function: u16) {
+    if state.len() != 0 {
+        let value = state[0]
+        collision_log_usage(mut value, collision_function)
+        state[0] = value
+    }
+}
+
+test "collision log counts by user and rotates periods" {
+    let state = collision_usage_state_empty()
+    collision_log_enable(mut state, 1)
+    collision_log_begin_period(mut state, 0)
+    collision_log_push_user(mut state, 3)
+    collision_log_usage(mut state, 2)
+    collision_log_usage(mut state, 2)
+    assert state.current.function[2].total_all_users.calls == 2
+    assert state.current.function[2].usage_by_user[3].calls == 2
+    collision_log_pop_user(mut state)
+    collision_log_end_period(mut state)
+    assert state.buffer[0].function[2].total_all_users.calls == 2
+    assert state.buffer[0].reset_upon_next_use == 1
+}

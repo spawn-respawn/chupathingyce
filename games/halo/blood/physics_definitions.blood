@@ -1,0 +1,7 @@
+namespace chupa.halo
+
+// games/halo/physics/physics_definitions.c has no symbols; the portable
+// limits and record fields used by physics modules are defined here.
+
+pub const MAXIMUM_MASS_POINTS_PER_PHYSICS: u32 = 32
+pub const MAXIMUM_POWERED_MASS_POINTS_PER_PHYSICS: u32 = 32

@@ -74,6 +74,13 @@ Migrated:
 - `triangle_strips.blood` — renderer triangle-strip iterator state and
   alternate-winding triangle extraction over caller-owned index buffers
   (`render/triangle_strips.c`).
+- `physics` batch — ported the full `games/halo/physics/` module set:
+  physics variable/mass-point geometry, collision BSP definitions and surface
+  helpers, collision feature primitive tests, collision model node/permutation
+  policy, collision result/flag policy, breakable surface vitality/damage,
+  collision usage counters and debug spray state, point physics integration,
+  plus the empty definition modules. Host object/scenario/render callbacks stay
+  explicit adapter boundaries (`physics/*.c`).
 - `physics_variables.blood` — speed acceleration/deceleration, seek-direction
   and wrapped/clamped position update policy (`physics/physics_variables.c`).
 - `sound_import` batch — RIFF/WAVE and AIFF/AIFC sound parsers and 8-bit

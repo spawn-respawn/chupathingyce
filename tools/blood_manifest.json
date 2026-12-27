@@ -1324,6 +1324,19 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
+    "games/halo/blood/bored_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/bored_camera.c",
+        "games/halo/camera/bored_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/bored_camera.c": "ebedc7ae1ad4e5eae19994717cca6483a0b92371",
+        "games/halo/camera/bored_camera.h": "f1a787981e796f95974f6c677ed7f026570fea94"
+      }
+    },
     "games/halo/blood/bot_ambitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1432,6 +1445,19 @@
         "games/halo/features/bots/bot_route_solver_ce.h": "753999878f55684b39aa21ac0f567c8fb2131fa3"
       }
     },
+    "games/halo/blood/breakable_surfaces.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/breakable_surfaces.c",
+        "games/halo/physics/breakable_surfaces.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/breakable_surfaces.c": "75a78d300a06fd39c8313da32183d4d5fa21c4de",
+        "games/halo/physics/breakable_surfaces.h": "10330e9096ca7bcbcb728075a233858973b0d534"
+      }
+    },
     "games/halo/blood/bsp2d.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1443,19 +1469,6 @@
       "pins": {
         "games/halo/physics/bsp2d.c": "ebe1996011b9abf956b123a3850d667dc5653e50",
         "games/halo/physics/bsp2d.h": "44baacb9abf7d1d2e2ea2e9873e4b5543470f7a1"
-      }
-    },
-    "games/halo/blood/bored_camera.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/camera/bored_camera.c",
-        "games/halo/camera/bored_camera.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/camera/bored_camera.c": "ebedc7ae1ad4e5eae19994717cca6483a0b92371",
-        "games/halo/camera/bored_camera.h": "f1a787981e796f95974f6c677ed7f026570fea94"
       }
     },
     "games/halo/blood/camera_scripting.blood": {
@@ -1482,6 +1495,110 @@
       "pins": {
         "games/halo/camera/camera_track_definitions.c": "484e39b3171e09d1a41450d5a48facd9d96389f2",
         "games/halo/camera/camera_track_definitions.h": "00d97956b712b6c3338d11c0636900ec69a87475"
+      }
+    },
+    "games/halo/blood/collision_bsp.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/collision_bsp.c",
+        "games/halo/physics/collision_bsp.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/collision_bsp.c": "4d5c76b3ad0ee66d72c715aa75ad8e4fd172f9b7",
+        "games/halo/physics/collision_bsp.h": "b7424d8523f6cf5f58aeec31591bfd9d4ee93006"
+      }
+    },
+    "games/halo/blood/collision_bsp_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/collision_bsp_definitions.c",
+        "games/halo/physics/collision_bsp_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/collision_bsp_definitions.c": "e8eec8e7156575836fdc61062b0d9c3c474368e2",
+        "games/halo/physics/collision_bsp_definitions.h": "f8021b33c828af55eba83c48b83d785c54cdf458"
+      }
+    },
+    "games/halo/blood/collision_debug.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/collision_debug.c",
+        "games/halo/physics/collision_debug.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/collision_debug.c": "b835e49c76fce156e9dfa334f73d2596be9cf75e",
+        "games/halo/physics/collision_debug.h": "3bacaaca7246cce613120adf4ed69bf4f95f7d35"
+      }
+    },
+    "games/halo/blood/collision_features.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/collision_features.c",
+        "games/halo/physics/collision_features.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/collision_features.c": "d046547b835b98a5c77c92f394b2715a8ca0c7be",
+        "games/halo/physics/collision_features.h": "5f50f6bf5ad683dc1c952b2de0386973835998e2"
+      }
+    },
+    "games/halo/blood/collision_model_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/collision_model_definitions.c",
+        "games/halo/physics/collision_model_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/collision_model_definitions.c": "ba8a235a1b18d30d83645fef9fb13614cca3aa4a",
+        "games/halo/physics/collision_model_definitions.h": "08de3e3c4aacb438a66c95c5cc9281116c595380"
+      }
+    },
+    "games/halo/blood/collision_models.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/collision_models.c",
+        "games/halo/physics/collision_models.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/collision_models.c": "0da18b13fdece5169e3023ff85586e2bd1d56c28",
+        "games/halo/physics/collision_models.h": "33a66699b02c8cb0973802debf3067960f98b8b3"
+      }
+    },
+    "games/halo/blood/collision_usage.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/collision_usage.c",
+        "games/halo/physics/collision_usage.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/collision_usage.c": "5b0490c7a16fcb83d996f26eef7786e2410096d1",
+        "games/halo/physics/collision_usage.h": "624a5160351d95a22af0cf539d149465f8783241"
+      }
+    },
+    "games/halo/blood/collisions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/collisions.c",
+        "games/halo/physics/collisions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/collisions.c": "283556c72569d620bd1e5f20434ced42c6b0dd01",
+        "games/halo/physics/collisions.h": "be179c8c93ea086ec6272dd2e3abfaaf6426b079"
       }
     },
     "games/halo/blood/dead_camera.blood": {
@@ -1562,45 +1679,6 @@
         "games/halo/camera/following_camera.h": "a954947903a3477ad102b801726da550e65fe4df"
       }
     },
-    "games/halo/blood/observer.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/camera/observer.c",
-        "games/halo/camera/observer.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/camera/observer.c": "acb17f9c6b23e8d69c36f5e161f688a600777b18",
-        "games/halo/camera/observer.h": "32073290961b251fd74db891f4851fc56d3a7d7a"
-      }
-    },
-    "games/halo/blood/orbiting_camera.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/camera/orbiting_camera.c",
-        "games/halo/camera/orbiting_camera.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/camera/orbiting_camera.c": "76a9bb4f66cb920702e5a06faa9b4c64a1d6105d",
-        "games/halo/camera/orbiting_camera.h": "d85ff0cb6065ebb8e5189286ad2b4b09224d3762"
-      }
-    },
-    "games/halo/blood/static_camera.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/camera/static_camera.c",
-        "games/halo/camera/static_camera.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/camera/static_camera.c": "6138702e76ab101753c4558fdf595c2bc5ed81ab",
-        "games/halo/camera/static_camera.h": "49f45c1037127cc714c4e9c92117b7fefa229e5c"
-      }
-    },
     "games/halo/blood/live_objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1645,12 +1723,90 @@
         "games/halo/compatibility/mcc_tag_validate.h": "cd4f40b70fffe6005c606163f1eb20d4977d546a"
       }
     },
+    "games/halo/blood/observer.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/observer.c",
+        "games/halo/camera/observer.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/observer.c": "acb17f9c6b23e8d69c36f5e161f688a600777b18",
+        "games/halo/camera/observer.h": "32073290961b251fd74db891f4851fc56d3a7d7a"
+      }
+    },
+    "games/halo/blood/orbiting_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/orbiting_camera.c",
+        "games/halo/camera/orbiting_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/orbiting_camera.c": "76a9bb4f66cb920702e5a06faa9b4c64a1d6105d",
+        "games/halo/camera/orbiting_camera.h": "d85ff0cb6065ebb8e5189286ad2b4b09224d3762"
+      }
+    },
     "games/halo/blood/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "games/halo/blood/physics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/physics.c",
+        "games/halo/physics/physics.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/physics.c": "9a56c9fe13ab8c7b9f6239eb345a2c2e915cf564",
+        "games/halo/physics/physics.h": "253e2ea3e00a2d8023c60be74f34e4b1f9152a1d"
+      }
+    },
+    "games/halo/blood/physics_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/physics_definitions.c",
+        "games/halo/physics/physics_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/physics_definitions.c": "897a0fcc7d2581d11e2f77e2f561421f1630dbfc",
+        "games/halo/physics/physics_definitions.h": "d2caa992ef826bf6f490383252e14d7efce35d1e"
+      }
+    },
+    "games/halo/blood/physics_variables.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/physics_variables.c",
+        "games/halo/physics/physics_variables.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/physics_variables.c": "13050bc19451de775ab94efd9324982ac17c6746",
+        "games/halo/physics/physics_variables.h": "a5b27444a9e606f22ff92eae71184529ef53e5ac"
+      }
+    },
+    "games/halo/blood/point_physics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/point_physics.c",
+        "games/halo/physics/point_physics.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/point_physics.c": "90dcccb195d914c653580b4002af5e070c29abed",
+        "games/halo/physics/point_physics.h": "a1e3fe98e67c21d2a78ad2cb87222e02a2934e64"
+      }
     },
     "games/halo/blood/script_frames.blood": {
       "kind": "implementation",
@@ -1676,19 +1832,6 @@
       "pins": {
         "games/halo/state/simulation_pools.c": "738c24c4806fd74792c764c873c9cc11329364ad",
         "games/halo/state/simulation_pools.h": "6be70a21c10eb1be0360546f722be7b298f51639"
-      }
-    },
-    "games/halo/blood/physics_variables.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/physics/physics_variables.c",
-        "games/halo/physics/physics_variables.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/physics/physics_variables.c": "13050bc19451de775ab94efd9324982ac17c6746",
-        "games/halo/physics/physics_variables.h": "a5b27444a9e606f22ff92eae71184529ef53e5ac"
       }
     },
     "games/halo/blood/sound_aiff.blood": {
@@ -1732,6 +1875,19 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "games/halo/blood/static_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/static_camera.c",
+        "games/halo/camera/static_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/static_camera.c": "6138702e76ab101753c4558fdf595c2bc5ed81ab",
+        "games/halo/camera/static_camera.h": "49f45c1037127cc714c4e9c92117b7fefa229e5c"
+      }
     },
     "games/halo/blood/tag_files.blood": {
       "kind": "implementation",
@@ -1804,6 +1960,19 @@
       "reference": [],
       "pins": {
         "games/halo/tags/validation/tag_validate.c": "fe0ca8315ee367851804d20955701a936ac37b81"
+      }
+    },
+    "games/halo/blood/terrain_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/terrain_definitions.c",
+        "games/halo/physics/terrain_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/terrain_definitions.c": "dda35b7e52caa12d27f75ea20aae8755665db1df",
+        "games/halo/physics/terrain_definitions.h": "73ba3f17bb0e00bab63401f5d122d0f4d71e77e0"
       }
     },
     "games/halo/blood/triangle_strips.blood": {

@@ -1,0 +1,4 @@
+namespace chupa.halo
+
+// games/halo/physics/collision_model_definitions.c has no symbols
+// (definition include unit only).

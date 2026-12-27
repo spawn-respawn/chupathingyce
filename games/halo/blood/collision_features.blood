@@ -1,0 +1,345 @@
+namespace chupa.halo
+
+// Collision feature list and primitive tests (port of
+// games/halo/physics/collision_features.c/.h core geometry policy).
+
+pub const MAXIMUM_COLLISION_FEATURES_PER_TEST: u32 = 256
+pub const MAXIMUM_POINTS_PER_COLLISION_PRISM: u32 = 8
+pub const COLLISION_FEATURE_SPHERE: u32 = 0
+pub const COLLISION_FEATURE_CYLINDER: u32 = 1
+pub const COLLISION_FEATURE_PRISM: u32 = 2
+pub const NUMBER_OF_COLLISION_FEATURE_TYPES: u32 = 3
+pub const COLLISION_REAL_MIN: f32 = -3.4028235e38
+pub const COLLISION_REAL_MAX: f32 = 3.4028235e38
+
+@repr(C) @derive(Copy)
+pub struct CollisionSphere {
+    object_index: i32,
+    surface_index: i32,
+    flags: u8,
+    breakable_surface_index: u8,
+    material_index: i16,
+    center: CameraPoint3,
+    radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CollisionCylinder {
+    object_index: i32,
+    surface_index: i32,
+    flags: u8,
+    breakable_surface_index: u8,
+    material_index: i16,
+    base: CameraPoint3,
+    height: CameraVector3,
+    width: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CollisionPrism {
+    object_index: i32,
+    surface_index: i32,
+    flags: u8,
+    breakable_surface_index: u8,
+    material_index: i16,
+    plane_n: CameraVector3,
+    plane_d: f32,
+    height: f32,
+    projection_axis: i16,
+    projection_sign: u8,
+    pad: u8,
+    point_count: i32,
+    points: [[f32; 2]; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct CollisionFeatureList {
+    count: [i16; 3],
+    pad: [u8; 2],
+    spheres: [CollisionSphere; 256],
+    cylinders: [CollisionCylinder; 256],
+    prisms: [CollisionPrism; 256],
+}
+
+@repr(C) @derive(Copy)
+pub struct CollisionPlaneResult {
+    t: f32,
+    point: CameraPoint3,
+    plane_n: CameraVector3,
+    plane_d: f32,
+    object_index: i32,
+    surface_index: i32,
+    flags: u8,
+    breakable_surface_index: u8,
+    material_index: i16,
+}
+
+pub fn collision_sphere_empty() -> CollisionSphere {
+    CollisionSphere {
+        object_index: 0, surface_index: 0, flags: 0,
+        breakable_surface_index: 0, material_index: 0,
+        center: cam_zero_point(), radius: 0.0,
+    }
+}
+
+pub fn collision_cylinder_empty() -> CollisionCylinder {
+    CollisionCylinder {
+        object_index: 0, surface_index: 0, flags: 0,
+        breakable_surface_index: 0, material_index: 0,
+        base: cam_zero_point(), height: cam_zero_vector(), width: 0.0,
+    }
+}
+
+pub fn collision_prism_empty() -> CollisionPrism {
+    CollisionPrism {
+        object_index: 0, surface_index: 0, flags: 0,
+        breakable_surface_index: 0, material_index: 0,
+        plane_n: cam_vector3(0.0, 0.0, 1.0), plane_d: 0.0, height: 0.0,
+        projection_axis: 0, projection_sign: 0, pad: 0, point_count: 0,
+        points: [[0.0, 0.0]; 8],
+    }
+}
+
+pub fn collision_plane_result_empty() -> CollisionPlaneResult {
+    CollisionPlaneResult {
+        t: COLLISION_REAL_MAX, point: cam_zero_point(),
+        plane_n: cam_zero_vector(), plane_d: 0.0, object_index: -1,
+        surface_index: -1, flags: 0, breakable_surface_index: 0,
+        material_index: 0,
+    }
+}
+
+pub fn collision_features_new(mut features: CollisionFeatureList) {
+    features.count = [0, 0, 0]
+}
+
+pub fn collision_features_from_point(
+    mut features: CollisionFeatureList, point: CameraPoint3, height: f32,
+    width: f32, object_index: i32, surface_index: i32, flags: u8,
+    breakable_surface_index: u8, material_index: i16) {
+    if features.count[0] < 256 {
+        let sphere = collision_sphere_empty()
+        sphere.object_index = object_index
+        sphere.surface_index = surface_index
+        sphere.flags = flags
+        sphere.breakable_surface_index = breakable_surface_index
+        sphere.material_index = material_index
+        sphere.center = point
+        sphere.radius = width
+        features.spheres[features.count[0].to_u64()] = sphere
+        features.count[0] += 1
+    }
+    if height > 0.0 {
+        let new_height = point.z - height
+        if features.count[0] < 256 {
+            let sphere = collision_sphere_empty()
+            sphere.object_index = object_index
+            sphere.surface_index = surface_index
+            sphere.flags = flags
+            sphere.breakable_surface_index = breakable_surface_index
+            sphere.material_index = material_index
+            sphere.center = cam_point3(point.x, point.y, new_height)
+            sphere.radius = width
+            features.spheres[features.count[0].to_u64()] = sphere
+            features.count[0] += 1
+        }
+        if features.count[1] < 256 {
+            let cylinder = collision_cylinder_empty()
+            cylinder.object_index = object_index
+            cylinder.surface_index = surface_index
+            cylinder.flags = flags
+            cylinder.breakable_surface_index = breakable_surface_index
+            cylinder.material_index = material_index
+            cylinder.base = cam_point3(point.x, point.y, new_height)
+            cylinder.height = cam_vector3(0.0, 0.0, height)
+            cylinder.width = width
+            features.cylinders[features.count[1].to_u64()] = cylinder
+            features.count[1] += 1
+        }
+    }
+}
+
+pub fn collision_sphere_test_point(sphere: CollisionSphere,
+                                   point: CameraPoint3) -> (bool, f32, f32, CameraVector3) {
+    let w = CameraVector3 {
+        i: point.x - sphere.center.x, j: point.y - sphere.center.y,
+        k: point.z - sphere.center.z,
+    }
+    let distance_squared = cam_vec_magnitude_squared(w)
+    if distance_squared < sphere.radius * sphere.radius {
+        let distance = cam_sqrt(distance_squared)
+        let normal = if distance > 0.0 {
+            cam_vec_scale(w, 1.0 / distance)
+        } else { cam_vector3(0.0, 0.0, 1.0) }
+        let d = (sphere.center.x * normal.i + sphere.center.y * normal.j +
+            sphere.center.z * normal.k) + sphere.radius
+        return (true, sphere.radius - distance, d, normal)
+    }
+    (false, 0.0, 0.0, cam_zero_vector())
+}
+
+pub fn collision_cylinder_test_point(cylinder: CollisionCylinder,
+                                      point: CameraPoint3)
+    -> (bool, f32, f32, CameraVector3) {
+    let w = CameraVector3 {
+        i: point.x - cylinder.base.x, j: point.y - cylinder.base.y,
+        k: point.z - cylinder.base.z,
+    }
+    let height_distance = cam_vec_dot(w, cylinder.height)
+    if height_distance >= 0.0 {
+        let height_squared = cam_vec_magnitude_squared(cylinder.height)
+        if height_distance <= height_squared &&
+            cam_vec_magnitude_squared(w) * height_squared -
+                height_distance * height_distance <
+                cylinder.width * cylinder.width * height_squared {
+            let mut_normal = if height_squared > 0.0 {
+                let scaled = cam_vec_scale(cylinder.height, height_distance / height_squared)
+                CameraVector3 { i: w.i - scaled.i, j: w.j - scaled.j, k: w.k - scaled.k }
+            } else { w }
+            let (normalized, radial_distance_raw) = cam_vec_normalize(mut_normal)
+            mut_normal = normalized
+            if radial_distance_raw == 0.0 { mut_normal = cam_vector3(0.0, 0.0, 1.0) }
+            let d = (cylinder.base.x * mut_normal.i + cylinder.base.y * mut_normal.j +
+                cylinder.base.z * mut_normal.k) + cylinder.width
+            return (true, cylinder.width - radial_distance_raw, d, mut_normal)
+        }
+    }
+    (false, 0.0, 0.0, cam_zero_vector())
+}
+
+pub fn collision_prism_test_point(prism: CollisionPrism, point: CameraPoint3)
+    -> (bool, f32, f32, CameraVector3) {
+    let distance = point.x * prism.plane_n.i +
+        (point.y * prism.plane_n.j + point.z * prism.plane_n.k) - prism.plane_d
+    if distance >= 0.0 && distance < prism.height {
+        let point_on_plane = CameraPoint3 {
+            x: point.x + prism.plane_n.i * -distance,
+            y: point.y + prism.plane_n.j * -distance,
+            z: point.z + prism.plane_n.k * -distance,
+        }
+        let point2d = prism_project_point(point_on_plane, prism.projection_axis,
+            prism.projection_sign != 0)
+        let point_index: i32 = 0
+        while point_index < prism.point_count {
+            let next_index = if point_index + 1 < prism.point_count {
+                point_index + 1
+            } else { 0 }
+            let p0 = prism.points[point_index.to_u64()]
+            let p1 = prism.points[next_index.to_u64()]
+            let vector0 = [point2d[0] - p0[0], point2d[1] - p0[1]]
+            let vector1 = [point2d[0] - p1[0], point2d[1] - p1[1]]
+            if vector0[0] * vector1[1] - vector0[1] * vector1[0] < 0.0 {
+                return (false, 0.0, 0.0, cam_zero_vector())
+            }
+            point_index += 1
+        }
+        return (true, prism.height - distance, prism.plane_d + prism.height,
+            prism.plane_n)
+    }
+    (false, 0.0, 0.0, cam_zero_vector())
+}
+
+pub fn prism_project_point(point: CameraPoint3, axis: i16, sign: bool) -> [f32; 2] {
+    let coordinates = [point.x, point.y, point.z]
+    let mapping: [u64; 2] = if axis == 0 {
+        if !sign { [2, 1] } else { [1, 2] }
+    } else if axis == 1 {
+        if !sign { [0, 2] } else { [2, 0] }
+    } else {
+        if !sign { [1, 0] } else { [0, 1] }
+    }
+    [coordinates[mapping[0]], coordinates[mapping[1]]]
+}
+
+pub fn collision_features_test_point(features: CollisionFeatureList,
+                                     point: CameraPoint3)
+    -> (bool, CollisionPlaneResult) {
+    let deepest_type: i32 = -1
+    let deepest_index: u32 = 0
+    let deepest_depth = COLLISION_REAL_MIN
+    let deepest_plane = collision_plane_result_empty()
+    let sphere_index: i32 = 0
+    while sphere_index < features.count[0].to_i32() {
+        let sphere = features.spheres[sphere_index.to_u64()]
+        let test_result = collision_sphere_test_point(sphere, point)
+        if test_result.0 && deepest_depth < test_result.1 {
+            deepest_type = 0
+            deepest_index = sphere_index.to_u32()
+            deepest_depth = test_result.1
+            deepest_plane.plane_n = test_result.3
+            deepest_plane.plane_d = test_result.2
+        }
+        sphere_index += 1
+    }
+    let cylinder_index: i32 = 0
+    while cylinder_index < features.count[1].to_i32() {
+        let cylinder = features.cylinders[cylinder_index.to_u64()]
+        let test_result = collision_cylinder_test_point(cylinder, point)
+        if test_result.0 && deepest_depth < test_result.1 {
+            deepest_type = 1
+            deepest_index = cylinder_index.to_u32()
+            deepest_depth = test_result.1
+            deepest_plane.plane_n = test_result.3
+            deepest_plane.plane_d = test_result.2
+        }
+        cylinder_index += 1
+    }
+    let prism_index: i32 = 0
+    while prism_index < features.count[2].to_i32() {
+        let prism = features.prisms[prism_index.to_u64()]
+        let test_result = collision_prism_test_point(prism, point)
+        if test_result.0 && deepest_depth < test_result.1 {
+            deepest_type = 2
+            deepest_index = prism_index.to_u32()
+            deepest_depth = test_result.1
+            deepest_plane.plane_n = test_result.3
+            deepest_plane.plane_d = test_result.2
+        }
+        prism_index += 1
+    }
+    if deepest_type != -1 {
+        deepest_plane.t = deepest_depth
+        if deepest_type == 0 {
+            let sphere = features.spheres[deepest_index.to_u64()]
+            deepest_plane.object_index = sphere.object_index
+            deepest_plane.surface_index = sphere.surface_index
+            deepest_plane.flags = sphere.flags
+            deepest_plane.breakable_surface_index = sphere.breakable_surface_index
+            deepest_plane.material_index = sphere.material_index
+        } else if deepest_type == 1 {
+            let cylinder = features.cylinders[deepest_index.to_u64()]
+            deepest_plane.object_index = cylinder.object_index
+            deepest_plane.surface_index = cylinder.surface_index
+            deepest_plane.flags = cylinder.flags
+            deepest_plane.breakable_surface_index = cylinder.breakable_surface_index
+            deepest_plane.material_index = cylinder.material_index
+        } else {
+            let prism = features.prisms[deepest_index.to_u64()]
+            deepest_plane.object_index = prism.object_index
+            deepest_plane.surface_index = prism.surface_index
+            deepest_plane.flags = prism.flags
+            deepest_plane.breakable_surface_index = prism.breakable_surface_index
+            deepest_plane.material_index = prism.material_index
+        }
+        return (true, deepest_plane)
+    }
+    (false, deepest_plane)
+}
+
+test "collision sphere feature point test" {
+    let features = CollisionFeatureList {
+        count: [0, 0, 0], pad: [0, 0],
+        spheres: [collision_sphere_empty(); 256],
+        cylinders: [collision_cylinder_empty(); 256],
+        prisms: [collision_prism_empty(); 256],
+    }
+    collision_features_new(mut features)
+    assert features.count[0] == 0
+    collision_features_from_point(mut features, cam_point3(0.0, 0.0, 0.0),
+        2.0, 1.0, 4, 5, 7, 1, 2)
+    assert features.count[0] == 2 && features.count[1] == 1
+    let (hit, plane) = collision_features_test_point(features,
+        cam_point3(0.5, 0.0, 0.0))
+    assert hit && plane.object_index == 4 && plane.surface_index == 5
+    assert plane.material_index == 2
+}

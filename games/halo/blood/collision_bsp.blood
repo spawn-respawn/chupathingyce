@@ -1,0 +1,224 @@
+namespace chupa.halo
+
+// Collision BSP surface/edge/vertex geometry helpers (port of
+// games/halo/physics/collision_bsp.c surface policy). Full 3D BSP primitive
+// queries remain adapter/callback boundaries.
+
+pub const COLLISION_SURFACE_TWO_SIDED: u8 = 1
+pub const COLLISION_SURFACE_INVISIBLE: u8 = 2
+pub const COLLISION_SURFACE_CLIMBABLE: u8 = 4
+pub const COLLISION_SURFACE_BREAKABLE: u8 = 8
+
+pub fn collision_surface_edge_ring_continues(edge_index: i32, edge_count: i32,
+                                             edge_total: i32) -> bool {
+    edge_index >= 0 && edge_index < edge_total && edge_count < 8
+}
+
+pub fn collision_bsp_valid_surface_index(surface_index: i32,
+                                         surface_count: i32) -> bool {
+    surface_index >= 0 && surface_index < surface_count
+}
+
+pub fn collision_surface_edge_count(surfaces: [CollisionSurface],
+                                    edges: [CollisionEdge], surface_index: i32) -> i32 {
+    if !collision_bsp_valid_surface_index(surface_index, surfaces.len().to_i32()) {
+        return 0
+    }
+    let surface = surfaces[surface_index.to_u64()]
+    let first_edge_index = surface.first_edge_index
+    let mut_edge_index = first_edge_index
+    if !collision_surface_edge_ring_continues(mut_edge_index, 0,
+        edges.len().to_i32()) { return 0 }
+    let mut_count: i32 = 0
+    while true {
+        if mut_edge_index < 0 || mut_edge_index >= edges.len().to_i32() {
+            return mut_count
+        }
+        let edge = edges[mut_edge_index.to_u64()]
+        let reverse = edge.surface_indices[1] == surface_index
+        let rev_index: u64 = if reverse { 1 } else { 0 }
+        let fwd_index: u64 = if reverse { 0 } else { 1 }
+        mut_count += 1
+        mut_edge_index = edge.edge_indices[rev_index]
+        if mut_edge_index == first_edge_index ||
+            !collision_surface_edge_ring_continues(mut_edge_index, mut_count,
+                edges.len().to_i32()) { break }
+    }
+    mut_count
+}
+
+pub fn collision_surface_polygon(surfaces: [CollisionSurface],
+                                 edges: [CollisionEdge],
+                                 vertices: [CollisionVertex], surface_index: i32,
+                                 mut points: [CameraPoint3]) -> i32 {
+    if !collision_bsp_valid_surface_index(surface_index, surfaces.len().to_i32()) {
+        return 0
+    }
+    let surface = surfaces[surface_index.to_u64()]
+    let first_edge_index = surface.first_edge_index
+    let mut_edge_index = first_edge_index
+    if !collision_surface_edge_ring_continues(mut_edge_index, 0,
+        edges.len().to_i32()) { return 0 }
+    let mut_point_count: i32 = 0
+    while true {
+        if mut_edge_index < 0 || mut_edge_index >= edges.len().to_i32() {
+            return mut_point_count
+        }
+        let edge = edges[mut_edge_index.to_u64()]
+        let reverse = edge.surface_indices[1] == surface_index
+        let rev_index: u64 = if reverse { 1 } else { 0 }
+        let fwd_index: u64 = if reverse { 0 } else { 1 }
+        let vertex_index = edge.vertex_indices[rev_index]
+        if vertex_index < 0 || vertex_index >= vertices.len().to_i32() ||
+            mut_point_count >= points.len().to_i32() { return mut_point_count }
+        points[mut_point_count.to_u64()] = vertices[vertex_index.to_u64()].point
+        mut_point_count += 1
+        mut_edge_index = edge.edge_indices[rev_index]
+        if mut_edge_index == first_edge_index ||
+            !collision_surface_edge_ring_continues(mut_edge_index, mut_point_count,
+                edges.len().to_i32()) { break }
+    }
+    mut_point_count
+}
+
+pub fn collision_edge_length(edges: [CollisionEdge],
+                             vertices: [CollisionVertex], edge_index: i32) -> f32 {
+    if edge_index < 0 || edge_index >= edges.len().to_i32() { return 0.0 }
+    let edge = edges[edge_index.to_u64()]
+    let v0 = edge.vertex_indices[0]
+    let v1 = edge.vertex_indices[1]
+    if v0 < 0 || v1 < 0 || v0 >= vertices.len().to_i32() ||
+        v1 >= vertices.len().to_i32() { return 0.0 }
+    let a = vertices[v0.to_u64()].point
+    let b = vertices[v1.to_u64()].point
+    cam_sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) +
+        (b.z - a.z) * (b.z - a.z))
+}
+
+pub fn collision_surface_perimeter(surfaces: [CollisionSurface],
+                                   edges: [CollisionEdge],
+                                   vertices: [CollisionVertex],
+                                   surface_index: i32) -> f32 {
+    let mut_perimeter: f32 = 0.0
+    if !collision_bsp_valid_surface_index(surface_index, surfaces.len().to_i32()) {
+        return 0.0
+    }
+    let surface = surfaces[surface_index.to_u64()]
+    let first_edge_index = surface.first_edge_index
+    let mut_edge_index = first_edge_index
+    if !collision_surface_edge_ring_continues(mut_edge_index, 0,
+        edges.len().to_i32()) { return 0.0 }
+    let mut_count: i32 = 0
+    while true {
+        if mut_edge_index < 0 || mut_edge_index >= edges.len().to_i32() {
+            return mut_perimeter
+        }
+        let edge = edges[mut_edge_index.to_u64()]
+        let reverse = edge.surface_indices[1] == surface_index
+        let rev_index: u64 = if reverse { 1 } else { 0 }
+        let fwd_index: u64 = if reverse { 0 } else { 1 }
+        let v0_index = edge.vertex_indices[rev_index]
+        let v1_index = edge.vertex_indices[fwd_index]
+        if v0_index >= 0 && v1_index >= 0 &&
+            v0_index < vertices.len().to_i32() &&
+            v1_index < vertices.len().to_i32() {
+            let v0 = vertices[v0_index.to_u64()].point
+            let v1 = vertices[v1_index.to_u64()].point
+            let dx = v1.x - v0.x
+            let dy = v1.y - v0.y
+            let dz = v1.z - v0.z
+            mut_perimeter += cam_sqrt(dx * dx + dy * dy + dz * dz)
+        }
+        mut_perimeter += 0.0
+        mut_count += 1
+        mut_edge_index = edge.edge_indices[rev_index]
+        if mut_edge_index == first_edge_index ||
+            !collision_surface_edge_ring_continues(mut_edge_index, mut_count,
+                edges.len().to_i32()) { break }
+    }
+    mut_perimeter
+}
+
+pub fn collision_surface_area(vertices: [CameraPoint3], point_count: i32) -> f32 {
+    if point_count < 3 || point_count.to_u64() > vertices.len() { return 0.0 }
+    let anchor = vertices[0]
+    let i: i32 = 1
+    let area: f32 = 0.0
+    while i + 1 < point_count {
+        let p = vertices[i.to_u64()]
+        let q = vertices[(i + 1).to_u64()]
+        let pv = CameraVector3 { i: p.x - anchor.x, j: p.y - anchor.y, k: p.z - anchor.z }
+        let qv = CameraVector3 { i: q.x - anchor.x, j: q.y - anchor.y, k: q.z - anchor.z }
+        let cross = cam_vec_cross(pv, qv)
+        area += cam_vec_magnitude(cross) * 0.5
+        i += 1
+    }
+    area
+}
+
+fn collision_project_2d(point: CameraPoint3, projection: i16, sign: bool) -> [f32; 2] {
+    let coordinates = [point.x, point.y, point.z]
+    let mapping: [u64; 2] = if projection == 0 {
+        if !sign { [2, 1] } else { [1, 2] }
+    } else if projection == 1 {
+        if !sign { [0, 2] } else { [2, 0] }
+    } else {
+        if !sign { [1, 0] } else { [0, 1] }
+    }
+    [coordinates[mapping[0]], coordinates[mapping[1]]]
+}
+
+pub fn collision_surface_test_point2d(
+    surfaces: [CollisionSurface], edges: [CollisionEdge],
+    vertices: [CollisionVertex], surface_index: i32, projection: i16,
+    sign: bool, point: [f32; 2]) -> bool {
+    if !collision_bsp_valid_surface_index(surface_index, surfaces.len().to_i32()) {
+        return false
+    }
+    let surface = surfaces[surface_index.to_u64()]
+    let first_edge_index = surface.first_edge_index
+    let mut_edge_index = first_edge_index
+    if !collision_surface_edge_ring_continues(mut_edge_index, 0,
+        edges.len().to_i32()) { return false }
+    let mut_count: i32 = 0
+    while true {
+        if mut_edge_index < 0 || mut_edge_index >= edges.len().to_i32() {
+            return false
+        }
+        let edge = edges[mut_edge_index.to_u64()]
+        let reverse = edge.surface_indices[1] == surface_index
+        let rev_index: u64 = if reverse { 1 } else { 0 }
+        let fwd_index: u64 = if reverse { 0 } else { 1 }
+        let v0 = edge.vertex_indices[rev_index]
+        let v1 = edge.vertex_indices[fwd_index]
+        if v0 < 0 || v1 < 0 || v0 >= vertices.len().to_i32() ||
+            v1 >= vertices.len().to_i32() { return false }
+        let p0 = collision_project_2d(vertices[v0.to_u64()].point, projection, sign)
+        let p1 = collision_project_2d(vertices[v1.to_u64()].point, projection, sign)
+        let v0x = p0[0] - point[0]
+        let v0y = p0[1] - point[1]
+        let v1x = p1[0] - point[0]
+        let v1y = p1[1] - point[1]
+        if v0x * v1y - v0y * v1x > 0.0 { return false }
+        mut_count += 1
+        mut_edge_index = edge.edge_indices[rev_index]
+        if mut_edge_index == first_edge_index ||
+            !collision_surface_edge_ring_continues(mut_edge_index, mut_count,
+                edges.len().to_i32()) { break }
+    }
+    true
+}
+
+test "collision bsp surface ring helpers" {
+    assert collision_surface_edge_ring_continues(0, 0, 2)
+    assert !collision_surface_edge_ring_continues(0, 8, 2)
+    assert collision_bsp_valid_surface_index(1, 2)
+    assert !collision_bsp_valid_surface_index(2, 2)
+    let vertices: [CollisionVertex; 3] = [
+        CollisionVertex { point: cam_point3(0.0, 0.0, 0.0), first_edge_index: 0 },
+        CollisionVertex { point: cam_point3(1.0, 0.0, 0.0), first_edge_index: 1 },
+        CollisionVertex { point: cam_point3(0.0, 1.0, 0.0), first_edge_index: 2 },
+    ]
+    let points: [CameraPoint3; 3] = [vertices[0].point, vertices[1].point, vertices[2].point]
+    assert collision_surface_area(points, 3) == 0.5
+}
