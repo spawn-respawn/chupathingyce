@@ -1,0 +1,689 @@
+namespace chupa.halo
+
+// Effect instance state, event scheduling, particle distribution, scaling
+// and visibility policy (port of games/halo/effects/effects.c). Object/tag
+// lookups, particle/light/sound/decal/damage spawning and marker transforms
+// remain host adapter boundaries; callers receive explicit outcomes/requests.
+
+pub const EFFECT_MAXIMUM_INSTANCES: i32 = 16
+pub const EFFECT_MAXIMUM_EVENTS_PER_UPDATE: i32 = 8
+pub const EFFECT_CORPSE_SETTLING_TIME: i32 = 30
+pub const EFFECT_MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT: i32 = 6
+pub const EFFECT_NONE: i32 = -1
+
+// effect_datum.header.flags.
+pub const EFFECT_FLAG_IN_DURATION_BIT: i16 = 0
+pub const EFFECT_FLAG_LOOP_BIT: i16 = 1
+pub const EFFECT_FLAG_STOPPING_BIT: i16 = 2
+pub const EFFECT_FLAG_STOPPED_BIT: i16 = 3
+pub const EFFECT_FLAG_INVISIBLE_BIT: i16 = 4
+pub const EFFECT_FLAG_DELETE_ON_STOP_BIT: i16 = 5
+pub const EFFECT_FLAG_NONVIOLENT_BIT: i16 = 6
+pub const EFFECT_FLAG_PORT_HARMLESS_BIT: i16 = 7
+pub const EFFECT_FLAG_IN_DURATION: u16 = 1
+pub const EFFECT_FLAG_LOOP: u16 = 2
+pub const EFFECT_FLAG_STOPPING: u16 = 4
+pub const EFFECT_FLAG_STOPPED: u16 = 8
+pub const EFFECT_FLAG_INVISIBLE: u16 = 16
+pub const EFFECT_FLAG_DELETE_ON_STOP: u16 = 32
+pub const EFFECT_FLAG_NONVIOLENT: u16 = 64
+pub const EFFECT_FLAG_PORT_HARMLESS: u16 = 128
+
+// Node designator packs the first-person weapon bit above the node index.
+pub const EFFECT_LOCATION_FIRST_PERSON_BIT: i16 = 15
+pub const EFFECT_LOCATION_FIRST_PERSON_FLAG: i32 = 32768
+pub const EFFECT_LOCATION_NODE_MASK: i32 = 32767
+
+@repr(C) @derive(Copy)
+pub struct EffectDatum {
+    identifier: i16,
+    flags: u16,
+    definition_index: i32,
+    scale_a_function_index: i16,
+    scale_b_function_index: i16,
+    change_color_index: i16,
+    location: ScenarioLocation,
+    color: EffectRgbColor,
+    velocity: CameraVector3,
+    object_index: i32,
+    owner_object_index: i32,
+    scale_a: f32,
+    scale_b: f32,
+    local_player_index: i16,
+    event_index: i16,
+    event_time: f32,
+    event_duration: f32,
+    last_event_fraction: f32,
+    location_datum_indices: [i32; 32],
+    particle_counts: [u8; 32],
+}
+
+@repr(C) @derive(Copy)
+pub struct EffectLocationDatum {
+    identifier: i16,
+    node_designator: i16,
+    next_instance_location_index: i32,
+    matrix: CameraMatrix4x3,
+}
+
+@repr(C) @derive(Copy)
+pub struct EffectStopResult {
+    delete_effect: bool,
+    event_set: bool,
+    event_index: i16,
+    stopped: bool,
+    stopping: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct EffectUpdateOutcome {
+    delete_effect: bool,
+    parts_generated: bool,
+    particle_generation_due: bool,
+    events_started: i32,
+}
+
+pub fn effect_datum_new() -> EffectDatum {
+    EffectDatum {
+        identifier: 0, flags: 0, definition_index: -1,
+        scale_a_function_index: -1, scale_b_function_index: -1,
+        change_color_index: -1,
+        location: ScenarioLocation {
+            leaf_index: -1, cluster_index: -1, bonus: 0xffff,
+        },
+        color: effect_rgb_color_new(1.0, 1.0, 1.0),
+        velocity: cam_zero_vector(), object_index: -1,
+        owner_object_index: -1, scale_a: 1.0, scale_b: 1.0,
+        local_player_index: -1, event_index: 0, event_time: 0.0,
+        event_duration: 0.0, last_event_fraction: -1.0,
+        location_datum_indices: [-1; 32], particle_counts: [0; 32],
+    }
+}
+
+pub fn effect_location_datum_new() -> EffectLocationDatum {
+    EffectLocationDatum {
+        identifier: 0, node_designator: -1,
+        next_instance_location_index: -1,
+        matrix: CameraMatrix4x3 {
+            scale: 1.0, forward: cam_zero_vector(),
+            left: cam_zero_vector(), up: cam_zero_vector(),
+            position: cam_zero_point(),
+        },
+    }
+}
+
+pub fn effect_flag_set(flags: u16, bit: i16) -> bool {
+    if bit < 0 || bit >= 16 { return false }
+    (flags.to_u32() & (1u32 << bit.to_u32())) != 0
+}
+
+pub fn effect_flag_update(flags: u16, bit: i16, value: bool) -> u16 {
+    let mask = 1u32 << bit.to_u32()
+    let old = flags.to_u32()
+    if value {
+        (old | mask).to_u16()
+    } else {
+        (old & (0xffffu32 ^ mask)).to_u16()
+    }
+}
+
+pub fn effect_location_node_designator(marker_node_index: i16,
+                                       first_person: bool) -> i16 {
+    if marker_node_index == -1 { return -1 }
+    let index = marker_node_index.to_i32()
+    if first_person {
+        (index | EFFECT_LOCATION_FIRST_PERSON_FLAG).to_i16()
+    } else {
+        (index & EFFECT_LOCATION_NODE_MASK).to_i16()
+    }
+}
+
+pub fn effect_location_is_first_person(designator: i16) -> bool {
+    designator != -1 &&
+        (designator.to_i32() & EFFECT_LOCATION_FIRST_PERSON_FLAG) != 0
+}
+
+pub fn effect_location_node_index(designator: i16) -> i16 {
+    if designator == -1 { -1 }
+    else { (designator.to_i32() & EFFECT_LOCATION_NODE_MASK).to_i16() }
+}
+
+fn effect_scale_flag_set(flags: u32, bit: i16) -> bool {
+    if bit < 0 || bit >= 32 { return false }
+    (flags & (1u32 << bit.to_u32())) != 0
+}
+
+pub fn effect_scale(effect: EffectDatum, value: f32,
+                    scale_a_flags: u32, scale_b_flags: u32,
+                    bit_index: i16) -> f32 {
+    let mut_scaled = value
+    if effect_scale_flag_set(scale_a_flags, bit_index) {
+        mut_scaled = mut_scaled * effect.scale_a
+    }
+    if effect_scale_flag_set(scale_b_flags, bit_index) {
+        mut_scaled = mut_scaled * effect.scale_b
+    }
+    mut_scaled
+}
+
+pub fn effect_real_random_range(mut rng: CameraRandom, effect: EffectDatum,
+                                lower_bound: f32, upper_bound: f32,
+                                scale_a_flags: u32, scale_b_flags: u32,
+                                first_bit_index: i16) -> f32 {
+    let base = effect_scale(effect, lower_bound, scale_a_flags,
+        scale_b_flags, first_bit_index)
+    let range = effect_scale(effect, upper_bound - lower_bound,
+        scale_a_flags, scale_b_flags, first_bit_index + 1)
+    cam_real_seed_random_range(mut rng, 0.0, range) + base
+}
+
+fn effect_random_direction3d(mut rng: CameraRandom) -> CameraVector3 {
+    let z = cam_real_seed_random_range(mut rng, -1.0, 1.0)
+    let angle = cam_real_seed_random_range(mut rng, 0.0, 2.0 * CAM_PI)
+    let radius = cam_sqrt(cam_max(0.0, 1.0 - z * z))
+    CameraVector3 {
+        i: radius * cam_cos(angle),
+        j: radius * cam_sin(angle),
+        k: z,
+    }
+}
+
+pub fn effect_random_angular_velocity(mut rng: CameraRandom,
+                                      effect: EffectDatum,
+                                      lower_bound: f32,
+                                      upper_bound: f32,
+                                      scale_a_flags: u32,
+                                      scale_b_flags: u32)
+    -> CameraVector3 {
+    let magnitude = effect_real_random_range(mut rng, effect, lower_bound,
+        upper_bound, scale_a_flags, scale_b_flags,
+        EFFECT_VELOCITY_SCALE_ANGULAR_VELOCITY_BIT)
+    if magnitude == 0.0 { return cam_zero_vector() }
+    cam_vec_scale(effect_random_direction3d(mut rng), magnitude)
+}
+
+pub fn effect_random_translational_velocity(
+    mut rng: CameraRandom, effect: EffectDatum,
+    forward: CameraVector3, lower_bound: f32, upper_bound: f32,
+    cone_angle: f32, scale_a_flags: u32, scale_b_flags: u32)
+    -> (CameraVector3, CameraVector3) {
+    let magnitude = effect_real_random_range(mut rng, effect, lower_bound,
+        upper_bound, scale_a_flags, scale_b_flags,
+        EFFECT_VELOCITY_SCALE_VELOCITY_BIT)
+    let scaled_cone = effect_scale(effect, cone_angle, scale_a_flags,
+        scale_b_flags, EFFECT_VELOCITY_SCALE_CONE_BIT)
+    let angle = cam_real_seed_random(mut rng) * scaled_cone
+    let mut_direction = forward
+    if angle != 0.0 {
+        let axis = effect_random_direction3d(mut rng)
+        mut_direction = cam_rotate_vector_about_axis(mut_direction, axis,
+            cam_sin(angle), cam_cos(angle))
+    }
+    (mut_direction, cam_vec_scale(mut_direction, magnitude))
+}
+
+pub fn effect_allowed_by_environment(environment: i16,
+                                     underwater: bool) -> bool {
+    if environment == EFFECT_ENVIRONMENT_ANYWHERE { true }
+    else if environment == EFFECT_ENVIRONMENT_AIR { !underwater }
+    else if environment == EFFECT_ENVIRONMENT_WATER { underwater }
+    else { false }
+}
+
+pub fn effect_part_allowed_by_disposition(nonviolent: bool,
+                                          disposition: i16) -> bool {
+    if nonviolent {
+        disposition != EFFECT_DISPOSITION_VIOLENT
+    } else {
+        disposition != EFFECT_DISPOSITION_NONVIOLENT
+    }
+}
+
+// effect_evaluate_function_integral: cumulative fraction of particles
+// emitted by each distribution curve at event fraction.
+pub fn effect_evaluate_function_integral(function_index: i16,
+                                         fraction: f32) -> f32 {
+    if fraction == -1.0 { return 0.0 }
+    if function_index == EFFECT_DISTRIBUTION_FUNCTION_START {
+        1.0
+    } else if function_index == EFFECT_DISTRIBUTION_FUNCTION_END {
+        if fraction < 1.0 { 0.0 } else { 1.0 }
+    } else if function_index == EFFECT_DISTRIBUTION_FUNCTION_CONSTANT {
+        fraction
+    } else if function_index == EFFECT_DISTRIBUTION_FUNCTION_BUILDUP {
+        fraction * fraction
+    } else if function_index == EFFECT_DISTRIBUTION_FUNCTION_FALLOFF {
+        (2.0 - fraction) * fraction
+    } else if function_index == EFFECT_DISTRIBUTION_FUNCTION_QUADRATIC {
+        (3.0 - (fraction + fraction)) * fraction * fraction
+    } else {
+        fraction
+    }
+}
+
+pub fn effect_event_fraction(event_time: f32, event_duration: f32) -> f32 {
+    if event_duration > 0.0 { event_time / event_duration } else { 1.0 }
+}
+
+pub fn effect_particle_count_delta(particle_total: u8,
+                                   distribution_function: i16,
+                                   last_event_fraction: f32,
+                                   event_fraction: f32) -> i32 {
+    let total = particle_total.to_i32().to_f32()
+    let last_count = (effect_evaluate_function_integral(
+        distribution_function, last_event_fraction) * total).to_i32()
+    let current_count = (effect_evaluate_function_integral(
+        distribution_function, event_fraction) * total).to_i32()
+    current_count - last_count
+}
+
+// Split-screen particles over six are divided among local players.
+pub fn effect_display_particle_count(count: i32,
+                                     local_player_count: i32) -> u8 {
+    if count <= EFFECT_MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT {
+        return if count < 0 { 0u8 } else if count > 255 {
+            255u8
+        } else {
+            count.to_u8()
+        }
+    }
+    if local_player_count <= 0 { return 0 }
+    let reduced = ((count - EFFECT_MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT).to_f32() /
+        local_player_count.to_f32() +
+        EFFECT_MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT.to_f32()).to_i32()
+    if reduced < 0 { 0u8 } else if reduced > 255 { 255u8 }
+    else { reduced.to_u8() }
+}
+
+pub fn effect_roll_particle_count(mut rng: CameraRandom, effect: EffectDatum,
+                                  particles: EffectParticlesDefinition,
+                                  local_player_count: i32) -> u8 {
+    let rolled = effect_real_random_range(mut rng, effect,
+        particles.count_lower_bound.to_f32(),
+        particles.count_upper_bound.to_f32(),
+        particles.scale_a_flags, particles.scale_b_flags,
+        EFFECT_PARTICLE_SCALE_COUNT_BIT).to_i32()
+    effect_display_particle_count(rolled, local_player_count)
+}
+
+// effect_apply_visibility: invisible looping effects stay alive; invisible
+// non-looping effects are deleted immediately.
+pub fn effect_apply_visibility(mut effect: EffectDatum,
+                               visible: bool) -> bool {
+    if !visible {
+        if !effect_flag_set(effect.flags, EFFECT_FLAG_INVISIBLE_BIT) {
+            if effect_flag_set(effect.flags, EFFECT_FLAG_LOOP_BIT) {
+                effect.flags = effect_flag_update(effect.flags,
+                    EFFECT_FLAG_INVISIBLE_BIT, true)
+            } else {
+                return true
+            }
+        }
+    } else if effect_flag_set(effect.flags, EFFECT_FLAG_INVISIBLE_BIT) {
+        effect.flags = effect_flag_update(effect.flags,
+            EFFECT_FLAG_INVISIBLE_BIT, false)
+    }
+    false
+}
+
+pub fn effect_corpse_is_settled(dead: bool, time_of_death: i32,
+                                game_time: i32) -> bool {
+    dead && time_of_death != -1 &&
+        time_of_death + EFFECT_CORPSE_SETTLING_TIME < game_time
+}
+
+pub fn effect_allocate_allowed(definition_index: i32,
+                               definition_flags: i32,
+                               event_count: i32,
+                               can_be_deterministic: bool,
+                               in_editor: bool) -> bool {
+    if in_editor || definition_index == -1 { return false }
+    if !can_be_deterministic &&
+        effect_definition_flag_set(definition_flags,
+            EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC_BIT) {
+        return false
+    }
+    event_count > 0
+}
+
+pub fn effect_dangerous_near_unit(definition: EffectDefinition,
+                                  unit_center: CameraPoint3,
+                                  unit_radius: f32,
+                                  point: CameraPoint3) -> bool {
+    let delta = cam_vector_from_points3d(unit_center, point)
+    let radius = unit_radius + definition.runtime_danger_radius
+    if radius < 0.0 { return false }
+    cam_vec_magnitude_squared(delta) <= radius * radius
+}
+
+pub fn effect_set_event(mut effect: EffectDatum,
+                        events: [EffectEventDefinition],
+                        event_index: i16,
+                        mut rng: CameraRandom) -> bool {
+    if event_index < 0 || event_index.to_u64() >= events.len() {
+        return false
+    }
+    let event_definition = events[event_index.to_u64()]
+    effect.flags = effect_flag_update(effect.flags,
+        EFFECT_FLAG_IN_DURATION_BIT, false)
+    effect.event_index = event_index
+    effect.event_time = 0.0
+    effect.event_duration = cam_real_seed_random_range(mut rng,
+        event_definition.delay_lower_bound,
+        event_definition.delay_upper_bound)
+    true
+}
+
+pub fn effect_event_begin(mut effect: EffectDatum,
+                          event: EffectEventDefinition,
+                          particles: [EffectParticlesDefinition],
+                          local_player_count: i32,
+                          mut rng: CameraRandom) -> bool {
+    effect.flags = effect_flag_update(effect.flags,
+        EFFECT_FLAG_IN_DURATION_BIT, true)
+    effect.event_time = 0.0
+    effect.last_event_fraction = -1.0
+    effect.event_duration = cam_real_seed_random_range(mut rng,
+        event.duration_lower_bound, event.duration_upper_bound)
+    let mut_limit = event.particles_count
+    if mut_limit > 32 { mut_limit = 32 }
+    if mut_limit > particles.len().to_i32() {
+        mut_limit = particles.len().to_i32()
+    }
+    if mut_limit < 0 { mut_limit = 0 }
+    let index: i32 = 0
+    while index < mut_limit {
+        let particles_definition = particles[index.to_u64()]
+        effect.particle_counts[index.to_u64()] =
+            effect_roll_particle_count(mut rng, effect,
+                particles_definition, local_player_count)
+        index += 1
+    }
+    true
+}
+
+pub fn effect_select_next_event(effect: EffectDatum,
+                                definition: EffectDefinition,
+                                events: [EffectEventDefinition],
+                                mut rng: CameraRandom) -> i32 {
+    let event_count = events.len().to_i32()
+    if event_count <= 0 { return -1 }
+    let mut_next: i32 = 0
+    if effect_flag_set(effect.flags, EFFECT_FLAG_LOOP_BIT) &&
+        effect.event_index == definition.loop_stop_index &&
+        definition.loop_start_index != -1 {
+        mut_next = definition.loop_start_index.to_i32()
+    } else {
+        mut_next = effect.event_index.to_i32() + 1
+    }
+    while mut_next >= 0 && mut_next < event_count &&
+        cam_real_seed_random(mut rng) <
+            events[mut_next.to_u64()].skip_fraction {
+        mut_next += 1
+    }
+    if mut_next < 0 || mut_next >= event_count { -1 } else { mut_next }
+}
+
+pub fn effect_stop(mut effect: EffectDatum, definition: EffectDefinition,
+                   events: [EffectEventDefinition], and_delete: bool,
+                   mut rng: CameraRandom) -> EffectStopResult {
+    let result = EffectStopResult {
+        delete_effect: false, event_set: false, event_index: -1,
+        stopped: false, stopping: false,
+    }
+    if !effect_flag_set(effect.flags, EFFECT_FLAG_LOOP_BIT) {
+        result.delete_effect = true
+        return result
+    }
+    effect.flags = effect_flag_update(effect.flags,
+        EFFECT_FLAG_DELETE_ON_STOP_BIT, and_delete)
+    let stop_event_index = definition.loop_stop_index.to_i32()
+    if stop_event_index < 0 ||
+        stop_event_index + 1 >= events.len().to_i32() {
+        effect.flags = effect_flag_update(effect.flags,
+            EFFECT_FLAG_STOPPED_BIT, true)
+        result.stopped = true
+    } else {
+        let next_event = (stop_event_index + 1).to_i16()
+        effect_set_event(mut effect, events, next_event, mut rng)
+        effect.flags = effect_flag_update(effect.flags,
+            EFFECT_FLAG_STOPPING_BIT, true)
+        result.event_set = true
+        result.event_index = next_event
+        result.stopping = true
+    }
+    result
+}
+
+// One effect update step: walks up to MAXIMUM_EFFECT_EVENTS_PER_UPDATE
+// events, advances event timers, rolls particle counts when an event begins,
+// and reports whether parts/particles are due to the host adapter.
+pub fn effect_update_clock(
+    mut effect: EffectDatum, definition: EffectDefinition,
+    events: [EffectEventDefinition], particles: [EffectParticlesDefinition],
+    dt: f32, local_player_count: i32, mut rng: CameraRandom)
+    -> EffectUpdateOutcome {
+    let outcome = EffectUpdateOutcome {
+        delete_effect: false, parts_generated: false,
+        particle_generation_due: false, events_started: 0,
+    }
+    let mut_dt = dt
+    let mut_iterations: i32 = 0
+    while mut_dt >= 0.0 &&
+        mut_iterations < EFFECT_MAXIMUM_EVENTS_PER_UPDATE {
+        if effect_flag_set(effect.flags, EFFECT_FLAG_STOPPED_BIT) {
+            break
+        }
+        let event_completed = effect.event_duration -
+            effect.event_time <= mut_dt
+        if event_completed {
+            mut_dt -= effect.event_duration - effect.event_time
+            effect.event_time = effect.event_duration
+        } else {
+            effect.event_time += mut_dt
+            mut_dt = -1.0
+        }
+        if effect_flag_set(effect.flags, EFFECT_FLAG_IN_DURATION_BIT) {
+            if !effect_flag_set(effect.flags,
+                EFFECT_FLAG_INVISIBLE_BIT) {
+                outcome.particle_generation_due = true
+            }
+            if event_completed {
+                let next_event = effect_select_next_event(effect,
+                    definition, events, mut rng)
+                if next_event < 0 {
+                    if effect_flag_set(effect.flags,
+                        EFFECT_FLAG_LOOP_BIT) {
+                        effect.flags = effect_flag_update(effect.flags,
+                            EFFECT_FLAG_STOPPED_BIT, true)
+                    } else {
+                        outcome.delete_effect = true
+                        return outcome
+                    }
+                } else {
+                    effect_set_event(mut effect, events,
+                        next_event.to_i16(), mut rng)
+                    outcome.events_started += 1
+                }
+            }
+        } else if event_completed {
+            let event_index = effect.event_index.to_i32()
+            if event_index >= 0 &&
+                event_index < events.len().to_i32() {
+                effect_event_begin(mut effect,
+                    events[event_index.to_u64()], particles,
+                    local_player_count, mut rng)
+                if !effect_flag_set(effect.flags,
+                    EFFECT_FLAG_INVISIBLE_BIT) {
+                    outcome.parts_generated = true
+                }
+            }
+        }
+        mut_iterations += 1
+    }
+    outcome
+}
+
+test "effect function integrals and particle count deltas" {
+    assert effect_evaluate_function_integral(
+        EFFECT_DISTRIBUTION_FUNCTION_START, 0.25) == 1.0
+    assert effect_evaluate_function_integral(
+        EFFECT_DISTRIBUTION_FUNCTION_END, 0.25) == 0.0
+    assert effect_evaluate_function_integral(
+        EFFECT_DISTRIBUTION_FUNCTION_END, 1.0) == 1.0
+    assert effect_evaluate_function_integral(
+        EFFECT_DISTRIBUTION_FUNCTION_CONSTANT, 0.25) == 0.25
+    assert effect_evaluate_function_integral(
+        EFFECT_DISTRIBUTION_FUNCTION_BUILDUP, 0.5) == 0.25
+    assert std.f32.abs(effect_evaluate_function_integral(
+        EFFECT_DISTRIBUTION_FUNCTION_FALLOFF, 0.5) - 0.75) < 0.0001
+    assert std.f32.abs(effect_evaluate_function_integral(
+        EFFECT_DISTRIBUTION_FUNCTION_QUADRATIC, 0.5) - 0.5) < 0.0001
+    assert effect_evaluate_function_integral(
+        EFFECT_DISTRIBUTION_FUNCTION_CONSTANT, -1.0) == 0.0
+    assert effect_particle_count_delta(8,
+        EFFECT_DISTRIBUTION_FUNCTION_CONSTANT, 0.0, 0.5) == 4
+    assert effect_particle_count_delta(8,
+        EFFECT_DISTRIBUTION_FUNCTION_START, -1.0, 0.5) == 8
+    assert effect_event_fraction(1.0, 2.0) == 0.5
+    assert effect_event_fraction(1.0, 0.0) == 1.0
+}
+
+test "effect scaling, randomness and filters" {
+    let effect = effect_datum_new()
+    effect.scale_a = 0.5
+    effect.scale_b = 2.0
+    assert effect_scale(effect, 4.0, 1, 1, 0) == 4.0
+    assert effect_scale(effect, 4.0, 1, 0, 0) == 2.0
+    assert effect_scale(effect, 4.0, 0, 1, 0) == 8.0
+    assert effect_scale(effect, 4.0, 0, 0, 0) == 4.0
+    let rng = cam_random_new(17)
+    let random_value = effect_real_random_range(mut rng, effect, 2.0, 4.0,
+        1, 0, 0)
+    assert random_value >= 1.0 && random_value <= 3.0
+    let fixed = effect_datum_new()
+    let direction = cam_vector3(0.0, 0.0, 1.0)
+    let velocity = effect_random_translational_velocity(mut rng, fixed,
+        direction, 3.0, 3.0, 0.0, 0, 0)
+    assert velocity.0.k == 1.0
+    assert velocity.1.k == 3.0
+    let angular = effect_random_angular_velocity(mut rng, fixed, 2.0, 2.0,
+        0, 0)
+    assert std.f32.abs(cam_vec_magnitude(angular) - 2.0) < 0.001
+    assert effect_allowed_by_environment(EFFECT_ENVIRONMENT_ANYWHERE, true)
+    assert effect_allowed_by_environment(EFFECT_ENVIRONMENT_AIR, false)
+    assert !effect_allowed_by_environment(EFFECT_ENVIRONMENT_AIR, true)
+    assert effect_allowed_by_environment(EFFECT_ENVIRONMENT_WATER, true)
+    assert !effect_allowed_by_environment(EFFECT_ENVIRONMENT_VACUUM, false)
+    assert effect_part_allowed_by_disposition(true,
+        EFFECT_DISPOSITION_NONVIOLENT)
+    assert !effect_part_allowed_by_disposition(true,
+        EFFECT_DISPOSITION_VIOLENT)
+    assert effect_part_allowed_by_disposition(false,
+        EFFECT_DISPOSITION_VIOLENT)
+    assert !effect_part_allowed_by_disposition(false,
+        EFFECT_DISPOSITION_NONVIOLENT)
+}
+
+test "effect split screen counts and config policies" {
+    assert effect_display_particle_count(6, 2) == 6
+    assert effect_display_particle_count(10, 2) == 8
+    assert effect_display_particle_count(10, 0) == 0
+    assert effect_display_particle_count(10, 1) == 10
+    assert effect_display_particle_count(14, 2) == 10
+    assert effect_corpse_is_settled(true, 100, 131)
+    assert !effect_corpse_is_settled(true, 100, 130)
+    assert !effect_corpse_is_settled(false, 100, 200)
+    assert effect_allocate_allowed(4, 0, 2, true, false)
+    assert !effect_allocate_allowed(4, 0, 0, true, false)
+    assert !effect_allocate_allowed(-1, 0, 2, true, false)
+    assert !effect_allocate_allowed(4,
+        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC, 2, false, false)
+    assert effect_allocate_allowed(4,
+        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC, 2, true, false)
+    assert !effect_allocate_allowed(4, 0, 2, true, true)
+    let definition = effect_definition_new()
+    definition.runtime_danger_radius = 2.0
+    assert effect_dangerous_near_unit(definition, cam_point3(0.0, 0.0, 0.0),
+        1.0, cam_point3(3.0, 0.0, 0.0))
+    assert !effect_dangerous_near_unit(definition,
+        cam_point3(0.0, 0.0, 0.0), 1.0, cam_point3(3.1, 0.0, 0.0))
+}
+
+test "effect node designators and visibility" {
+    assert effect_location_node_designator(-1, true) == -1
+    let normal = effect_location_node_designator(5, false)
+    assert normal == 5 && !effect_location_is_first_person(normal)
+    let first_person = effect_location_node_designator(5, true)
+    assert effect_location_is_first_person(first_person)
+    assert effect_location_node_index(first_person) == 5
+    let effect = effect_datum_new()
+    assert !effect_apply_visibility(mut effect, true)
+    effect.flags = EFFECT_FLAG_LOOP
+    assert !effect_apply_visibility(mut effect, false)
+    assert effect_flag_set(effect.flags, EFFECT_FLAG_INVISIBLE_BIT)
+    assert !effect_apply_visibility(mut effect, true)
+    assert !effect_flag_set(effect.flags, EFFECT_FLAG_INVISIBLE_BIT)
+    let transient = effect_datum_new()
+    assert effect_apply_visibility(mut transient, false)
+}
+
+test "effect event clock begin transition loop and stop" {
+    let definition = effect_definition_new()
+    definition.loop_start_index = 0
+    definition.loop_stop_index = 1
+    definition.event_count = 3
+    let event0 = effect_event_definition_new()
+    event0.duration_lower_bound = 1.0
+    event0.duration_upper_bound = 1.0
+    event0.particles_count = 1
+    let event1 = effect_event_definition_new()
+    event1.duration_lower_bound = 2.0
+    event1.duration_upper_bound = 2.0
+    let event2 = effect_event_definition_new()
+    event2.delay_lower_bound = 0.5
+    event2.delay_upper_bound = 0.5
+    let events: [EffectEventDefinition; 3] = [event0, event1, event2]
+    let particles_definition = effect_particles_definition_new()
+    particles_definition.count_lower_bound = 3
+    particles_definition.count_upper_bound = 3
+    particles_definition.distribution_function =
+        EFFECT_DISTRIBUTION_FUNCTION_CONSTANT
+    let particles: [EffectParticlesDefinition; 1] = [particles_definition]
+    let effect = effect_datum_new()
+    effect.definition_index = 1
+    let rng = cam_random_new(31)
+    let started = effect_update_clock(mut effect, definition, events,
+        particles, 0.0, 1, mut rng)
+    assert started.parts_generated && !started.delete_effect
+    assert effect_flag_set(effect.flags, EFFECT_FLAG_IN_DURATION_BIT)
+    assert effect.event_index == 0 && effect.event_duration == 1.0
+    assert effect.particle_counts[0] == 3
+    let advanced = effect_update_clock(mut effect, definition, events,
+        particles, 1.0, 1, mut rng)
+    assert advanced.parts_generated
+    assert advanced.particle_generation_due
+    assert effect.event_index == 1 && effect.event_duration == 2.0
+    assert effect.last_event_fraction == -1.0
+    // Complete event 1 and wrap to loop start 0.
+    effect.flags = effect.flags | EFFECT_FLAG_LOOP
+    let wrapped = effect_update_clock(mut effect, definition, events,
+        particles, 2.0, 1, mut rng)
+    assert wrapped.parts_generated
+    assert effect.event_index == 0
+    assert effect.event_duration == 1.0
+    // Stopping a looping effect selects loop_stop + 1 (event 2).
+    let stop = effect_stop(mut effect, definition, events, true, mut rng)
+    assert stop.event_set && stop.stopping && !stop.delete_effect
+    assert stop.event_index == 2
+    assert effect.event_index == 2
+    assert effect.event_duration == 0.5
+    assert effect_flag_set(effect.flags, EFFECT_FLAG_DELETE_ON_STOP_BIT)
+    assert effect_flag_set(effect.flags, EFFECT_FLAG_STOPPING_BIT)
+    assert !effect_flag_set(effect.flags, EFFECT_FLAG_IN_DURATION_BIT)
+    // A non-looping effect deletes immediately on stop.
+    let transient = effect_datum_new()
+    let stop_transient = effect_stop(mut transient, definition, events,
+        false, mut rng)
+    assert stop_transient.delete_effect && !stop_transient.event_set
+}

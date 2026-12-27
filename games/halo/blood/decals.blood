@@ -1,0 +1,785 @@
+namespace chupa.halo
+
+// Decal lifetime decay, sprite extent, projection/clipping geometry and
+// texture mapping policy (port of games/halo/effects/decals.c). Decal datum
+// storage, BSP surface rings, rasterizer vertex cache and render submission
+// remain host adapter boundaries.
+
+pub const DECAL_MAX_DECALS_PER_MAP: i32 = 2048
+pub const DECAL_MAXIMUM_VERTICES: i32 = 1024
+pub const DECAL_MAXIMUM_SURFACE_QUEUE_SIZE: i32 = 1024
+pub const DECAL_NONE: i32 = -1
+pub const DECAL_NUMBER_OF_VERTICES_PER_TRIANGLE: i32 = 3 // 3 vertices per leading triangle/quad split
+pub const DECAL_TICKS_PER_SECOND: f32 = 30.0
+pub const DECAL_SECONDS_PER_TICK: f32 = 0.033333335
+
+pub const DECAL_FLAG_LOCKED_BIT: i16 = 0
+pub const DECAL_FLAG_PERMANENT_BIT: i16 = 1
+pub const DECAL_FLAG_LOCKED: u16 = 1
+pub const DECAL_FLAG_PERMANENT: u16 = 2
+
+pub const DECAL_BITMAP_GROUP_TYPE_SPRITES: i32 = 3
+
+// Collision surface flags tested when rejecting decal surfaces.
+pub const DECAL_SURFACE_FLAG_TWO_SIDED_BIT: i16 = 0
+pub const DECAL_SURFACE_FLAG_INVISIBLE_BIT: i16 = 1
+pub const DECAL_SURFACE_FLAG_BREAKABLE_BIT: i16 = 3
+pub const DECAL_SURFACE_FLAG_TWO_SIDED: u32 = 1
+pub const DECAL_SURFACE_FLAG_INVISIBLE: u32 = 2
+pub const DECAL_SURFACE_FLAG_CLIMBABLE: u32 = 4
+pub const DECAL_SURFACE_FLAG_BREAKABLE: u32 = 8
+pub const DECAL_SURFACE_UNCLIPPABLE_MASK: u32 =
+    DECAL_SURFACE_FLAG_TWO_SIDED | DECAL_SURFACE_FLAG_INVISIBLE |
+    DECAL_SURFACE_FLAG_BREAKABLE
+
+@repr(C) @derive(Copy)
+pub struct DecalWrapParameters {
+    minimum_wrap_angle_degrees: f32,
+    minimum_skip_angle_degrees: f32,
+    radius_exclusion_multiplier: f32,
+    wrap: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalDatum {
+    identifier: i16,
+    flags: u16,
+    cluster_index: i16,
+    layer: i16,
+    position: CameraPoint3,
+    creation_time: i32,
+    sequence_index: u8,
+    unused_was_frames_remaining: u8,
+    sprite_index: u8,
+    bitmap_index: u8,
+    lifetime: f32,
+    decay_time: f32,
+    color: u32,
+    intensity: u8,
+    unused: u8,
+    quad_count: i16,
+    definition_index: i32,
+    previous_decal_index: i32,
+    next_decal_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalPoint2D {
+    x: f32,
+    y: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalVector2 {
+    i: f32,
+    j: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalPlane2D {
+    x: f32,
+    y: f32,
+    distance: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalPlane3D {
+    normal: CameraVector3,
+    distance: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalBounds2D {
+    x0: f32,
+    x1: f32,
+    y0: f32,
+    y1: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalProjection {
+    basis: CameraMatrix4x3,
+    extent: DecalBounds2D,
+    plane: DecalPlane3D,
+    projection: i32,
+    sign: bool,
+    decal_points2d: [DecalPoint2D; 4],
+    texture_u_axis: DecalVector2,
+    texture_v_axis: DecalVector2,
+    texture_scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalUpdateOutcome {
+    intensity: u8,
+    expired: bool,
+    unlocked: bool,
+    delete_vertices: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalClipResult {
+    count: i32,
+    clip_flags: u32,
+    clipped: bool,
+}
+
+pub fn decal_datum_new() -> DecalDatum {
+    DecalDatum {
+        identifier: 0, flags: 0, cluster_index: -1, layer: 0,
+        position: cam_zero_point(), creation_time: 0,
+        sequence_index: 0, unused_was_frames_remaining: 0,
+        sprite_index: 0, bitmap_index: 0, lifetime: 0.0,
+        decay_time: 0.0, color: 0xffffffff, intensity: 255,
+        unused: 0, quad_count: 0, definition_index: -1,
+        previous_decal_index: -1, next_decal_index: -1,
+    }
+}
+
+pub fn decal_point2d(x: f32, y: f32) -> DecalPoint2D {
+    DecalPoint2D { x: x, y: y }
+}
+
+pub fn decal_bounds2d(x0: f32, x1: f32, y0: f32, y1: f32)
+    -> DecalBounds2D {
+    DecalBounds2D { x0: x0, x1: x1, y0: y0, y1: y1 }
+}
+
+pub fn decal_wrap_parameters(decal_type: i16) -> DecalWrapParameters {
+    if decal_type == DECAL_DEF_TYPE_PAINTED_SIGN {
+        DecalWrapParameters {
+            minimum_wrap_angle_degrees: 10.0,
+            minimum_skip_angle_degrees: 10.0,
+            radius_exclusion_multiplier: 1.5, wrap: false,
+        }
+    } else {
+        DecalWrapParameters {
+            minimum_wrap_angle_degrees: 40.0,
+            minimum_skip_angle_degrees: 110.0,
+            radius_exclusion_multiplier: 1.5, wrap: true,
+        }
+    }
+}
+
+pub fn decal_degrees_to_radians(angle: f32) -> f32 {
+    angle * CAM_PI / 180.0
+}
+
+pub fn decal_flags_set(flags: u16, bit: i16) -> bool {
+    if bit < 0 || bit >= 16 { return false }
+    (flags.to_u32() & (1u32 << bit.to_u32())) != 0
+}
+
+fn decal_flag_update(flags: u16, bit: i16, value: bool) -> u16 {
+    let mask = 1u32 << bit.to_u32()
+    let old = flags.to_u32()
+    if value {
+        (old | mask).to_u16()
+    } else {
+        (old & (0xffffu32 ^ mask)).to_u16()
+    }
+}
+
+fn decal_ftol(value: f32) -> i32 {
+    if value >= 0.0 {
+        std.f32.floor(value + 0.5).to_i32()
+    } else {
+        std.f32.ceil(value - 0.5).to_i32()
+    }
+}
+
+fn decal_color_byte(value: f32) -> u32 {
+    let clamped = cam_pin(value, 0.0, 1.0)
+    decal_ftol(clamped * 255.0).to_u32() & 0xff
+}
+
+// real_a_rgb_color_to_pixel32.
+pub fn decal_real_a_rgb_color_to_pixel32(alpha: f32,
+                                          color: DecalRgbColor) -> u32 {
+    let blue = decal_color_byte(color.blue)
+    let green = decal_color_byte(color.green)
+    let red = decal_color_byte(color.red)
+    let alpha_byte = decal_color_byte(alpha)
+    blue | (green << 8) | (red << 16) | (alpha_byte << 24)
+}
+
+// decal_update: lifetime decay of one decal. The returned outcome tells the
+// caller whether the vertex block should be deleted or whether clearing the
+// locked bit requires decrementing the global locked count.
+pub fn decal_update(mut decal: DecalDatum,
+                    game_time: i32) -> DecalUpdateOutcome {
+    let elapsed = (game_time - decal.creation_time).to_f32() *
+        DECAL_SECONDS_PER_TICK
+    decal.intensity = 255
+    let outcome = DecalUpdateOutcome {
+        intensity: 255, expired: false, unlocked: false,
+        delete_vertices: false,
+    }
+    if (decal.flags & DECAL_FLAG_PERMANENT) != 0 {
+        return outcome
+    }
+    if decal.lifetime == 0.0 || elapsed < decal.lifetime {
+        if decal.lifetime > 0.0 && decal.decay_time > 0.0 {
+            let remaining = decal.lifetime - elapsed
+            if remaining < decal.decay_time {
+                let fraction = remaining / decal.decay_time
+                let intensity = decal_ftol(fraction * 255.0)
+                decal.intensity = if intensity < 0 {
+                    0u8
+                } else if intensity > 255 {
+                    255u8
+                } else {
+                    intensity.to_u8()
+                }
+            }
+        }
+        outcome.intensity = decal.intensity
+    } else {
+        outcome.expired = true
+        outcome.delete_vertices = true
+        if (decal.flags & DECAL_FLAG_LOCKED) != 0 {
+            decal.flags = decal_flag_update(decal.flags,
+                DECAL_FLAG_LOCKED_BIT, false)
+            outcome.unlocked = true
+        }
+    }
+    outcome
+}
+
+// decal_sprite_get_bounds: registration-relative sprite extent in world units.
+// The bitmap width/height and sprite bounds come from the host tag lookup.
+pub fn decal_sprite_get_bounds(definition: DecalDefinition,
+                               sprite_bounds: DecalBounds2D,
+                               registration_point: DecalPoint2D,
+                               bitmap_width: i32,
+                               bitmap_height: i32,
+                               radius: f32)
+    -> (DecalBounds2D, DecalBounds2D) {
+    let zero = DecalBounds2D { x0: 0.0, x1: 0.0, y0: 0.0, y1: 0.0 }
+    if bitmap_width <= 0 || bitmap_height <= 0 ||
+        definition.runtime_maximum_sprite_extent == 0.0 {
+        return (sprite_bounds, zero)
+    }
+    let mut_aspect_scale: f32 = 1.0
+    if decal_definition_preserves_aspect(definition.flags) {
+        let sprite_width = sprite_bounds.x1 - sprite_bounds.x0
+        let sprite_height = sprite_bounds.y1 - sprite_bounds.y0
+        if sprite_width != 0.0 && sprite_height != 0.0 {
+            mut_aspect_scale = (sprite_width / sprite_height) *
+                (bitmap_height.to_f32() / bitmap_width.to_f32())
+        }
+    }
+    let scale = radius / definition.runtime_maximum_sprite_extent
+    let width_scale = bitmap_width.to_f32() * scale
+    let height_scale = bitmap_height.to_f32() * scale * mut_aspect_scale
+    let extent = DecalBounds2D {
+        x0: (0.0 - registration_point.x) * width_scale,
+        x1: (sprite_bounds.x1 - registration_point.x -
+            sprite_bounds.x0) * width_scale,
+        y0: (0.0 - registration_point.y) * height_scale,
+        y1: (sprite_bounds.y1 - registration_point.y -
+            sprite_bounds.y0) * height_scale,
+    }
+    (sprite_bounds, extent)
+}
+
+pub fn decal_projection_from_vector3d(normal: CameraVector3) -> i32 {
+    let i = std.f32.abs(normal.i)
+    let j = std.f32.abs(normal.j)
+    let k = std.f32.abs(normal.k)
+    if k >= j && k >= i {
+        2
+    } else if j >= i {
+        1
+    } else {
+        0
+    }
+}
+
+pub fn decal_projection_sign_from_vector3d(normal: CameraVector3,
+                                           projection: i32) -> bool {
+    if projection == 0 {
+        normal.i > 0.0
+    } else if projection == 1 {
+        normal.j > 0.0
+    } else {
+        normal.k > 0.0
+    }
+}
+
+fn decal_projection_component(normal: CameraVector3, axis: i32) -> f32 {
+    if axis == 0 { normal.i } else if axis == 1 { normal.j } else { normal.k }
+}
+
+fn decal_point_component(point: CameraPoint3, axis: i32) -> f32 {
+    if axis == 0 { point.x } else if axis == 1 { point.y } else { point.z }
+}
+
+fn decal_set_point_component(point: CameraPoint3, axis: i32,
+                             value: f32) -> CameraPoint3 {
+    if axis == 0 {
+        CameraPoint3 { x: value, y: point.y, z: point.z }
+    } else if axis == 1 {
+        CameraPoint3 { x: point.x, y: value, z: point.z }
+    } else {
+        CameraPoint3 { x: point.x, y: point.y, z: value }
+    }
+}
+
+fn decal_projection_mapping(projection: i32, sign: bool,
+                            which: i32) -> i32 {
+    if projection == 0 {
+        if sign {
+            if which == 0 { 2 } else { 1 }
+        } else if which == 0 { 1 } else { 2 }
+    } else if projection == 1 {
+        if sign {
+            if which == 0 { 0 } else { 2 }
+        } else if which == 0 { 2 } else { 0 }
+    } else if sign {
+        if which == 0 { 0 } else { 1 }
+    } else if which == 0 { 1 } else { 0 }
+}
+
+pub fn decal_project_point3d(point: CameraPoint3, projection: i32,
+                             sign: bool) -> DecalPoint2D {
+    let x_axis = decal_projection_mapping(projection, sign, 0)
+    let y_axis = decal_projection_mapping(projection, sign, 1)
+    DecalPoint2D {
+        x: decal_point_component(point, x_axis),
+        y: decal_point_component(point, y_axis),
+    }
+}
+
+pub fn decal_project_point2d(point: DecalPoint2D, plane: DecalPlane3D,
+                             projection: i32, sign: bool) -> CameraPoint3 {
+    let x_axis = decal_projection_mapping(projection, sign, 0)
+    let y_axis = decal_projection_mapping(projection, sign, 1)
+    let n_projection = decal_projection_component(plane.normal, projection)
+    let n_x = decal_projection_component(plane.normal, x_axis)
+    let n_y = decal_projection_component(plane.normal, y_axis)
+    let solved = if std.f32.abs(n_projection) < 0.0001 {
+        0.0
+    } else {
+        (plane.distance - point.x * n_x - point.y * n_y) / n_projection
+    }
+    let with_x = decal_set_point_component(cam_zero_point(), x_axis, point.x)
+    let with_y = decal_set_point_component(with_x, y_axis, point.y)
+    decal_set_point_component(with_y, projection, solved)
+}
+
+pub fn decal_vector_from_points2d(a: DecalPoint2D, b: DecalPoint2D)
+    -> DecalVector2 {
+    DecalVector2 { i: b.x - a.x, j: b.y - a.y }
+}
+
+pub fn decal_cross_product2d(a: DecalVector2, b: DecalVector2) -> f32 {
+    a.i * b.j - a.j * b.i
+}
+
+pub fn decal_plane2d_from_points(point0: DecalPoint2D, point1: DecalPoint2D)
+    -> (bool, DecalPlane2D) {
+    let mut_nx = point1.y - point0.y
+    let mut_ny = point0.x - point1.x
+    let magnitude = cam_sqrt(mut_nx * mut_nx + mut_ny * mut_ny)
+    if magnitude > 0.0 {
+        let inverse = 1.0 / magnitude
+        mut_nx = mut_nx * inverse
+        mut_ny = mut_ny * inverse
+        (true, DecalPlane2D {
+            x: mut_nx, y: mut_ny,
+            distance: point0.x * mut_nx + point0.y * mut_ny,
+        })
+    } else {
+        (false, DecalPlane2D { x: 0.0, y: 0.0, distance: 0.0 })
+    }
+}
+
+fn decal_plane2d_distance(plane: DecalPlane2D, point: DecalPoint2D) -> f32 {
+    plane.x * point.x + plane.y * point.y - plane.distance
+}
+
+pub fn decal_plane3d_from_point_and_normal(point: CameraPoint3,
+                                           normal: CameraVector3)
+    -> DecalPlane3D {
+    DecalPlane3D {
+        normal: normal,
+        distance: normal.i * point.x + normal.j * point.y +
+            normal.k * point.z,
+    }
+}
+
+pub fn decal_plane3d_distance_to_point(plane: DecalPlane3D,
+                                       point: CameraPoint3) -> f32 {
+    plane.normal.i * point.x + plane.normal.j * point.y +
+        plane.normal.k * point.z - plane.distance
+}
+
+// decal_projection_create.
+pub fn decal_projection_create(basis: CameraMatrix4x3,
+                               extent: DecalBounds2D) -> DecalProjection {
+    let plane = decal_plane3d_from_point_and_normal(basis.position,
+        basis.up)
+    let projection = decal_projection_from_vector3d(plane.normal)
+    let sign = decal_projection_sign_from_vector3d(plane.normal, projection)
+    let p0 = CameraPoint3 {
+        x: extent.x0 * basis.forward.i + extent.y0 * basis.left.i +
+            basis.position.x,
+        y: extent.y0 * basis.left.j + extent.x0 * basis.forward.j +
+            basis.position.y,
+        z: extent.y0 * basis.left.k + extent.x0 * basis.forward.k +
+            basis.position.z,
+    }
+    let p1 = CameraPoint3 {
+        x: extent.x1 * basis.forward.i + extent.y0 * basis.left.i +
+            basis.position.x,
+        y: extent.y0 * basis.left.j + extent.x1 * basis.forward.j +
+            basis.position.y,
+        z: extent.y0 * basis.left.k + extent.x1 * basis.forward.k +
+            basis.position.z,
+    }
+    let p2 = CameraPoint3 {
+        x: extent.x1 * basis.forward.i + extent.y1 * basis.left.i +
+            basis.position.x,
+        y: extent.y1 * basis.left.j + extent.x1 * basis.forward.j +
+            basis.position.y,
+        z: extent.x1 * basis.forward.k + extent.y1 * basis.left.k +
+            basis.position.z,
+    }
+    let p3 = CameraPoint3 {
+        x: extent.x0 * basis.forward.i + extent.y1 * basis.left.i +
+            basis.position.x,
+        y: extent.y1 * basis.left.j + extent.x0 * basis.forward.j +
+            basis.position.y,
+        z: extent.y1 * basis.left.k + extent.x0 * basis.forward.k +
+            basis.position.z,
+    }
+    let points: [DecalPoint2D; 4] = [
+        decal_project_point3d(p0, projection, sign),
+        decal_project_point3d(p1, projection, sign),
+        decal_project_point3d(p2, projection, sign),
+        decal_project_point3d(p3, projection, sign),
+    ]
+    let texture_u_axis = decal_vector_from_points2d(points[0], points[1])
+    let texture_v_axis = decal_vector_from_points2d(points[0], points[3])
+    let cross = decal_cross_product2d(texture_u_axis, texture_v_axis)
+    let texture_scale = if cross != 0.0 { 1.0 / cross } else { 0.0 }
+    DecalProjection {
+        basis: basis, extent: extent, plane: plane, projection: projection,
+        sign: sign, decal_points2d: points,
+        texture_u_axis: texture_u_axis, texture_v_axis: texture_v_axis,
+        texture_scale: texture_scale,
+    }
+}
+
+// decal texture coordinates for a clipped 2D point, matching the
+// cross-product projection in decal_clip_to_surface.
+pub fn decal_point_texture_coord(projection: DecalProjection,
+                                 point: DecalPoint2D) -> DecalPoint2D {
+    let vector = decal_vector_from_points2d(projection.decal_points2d[0],
+        point)
+    let texture_x = decal_cross_product2d(vector,
+        projection.texture_v_axis) * projection.texture_scale
+    let texture_y = -decal_cross_product2d(vector,
+        projection.texture_u_axis) * projection.texture_scale
+    DecalPoint2D { x: texture_x, y: texture_y }
+}
+
+// convex_polygon2d_clip_to_plane specialized for the decal projection
+// polygon (keeps the >= 0 side of plane). The clip_flags bits mark vertices
+// that were introduced by clipping.
+pub fn decal_clip_polygon2d(points: [DecalPoint2D], count: i32,
+                            plane: DecalPlane2D,
+                            mut result: [DecalPoint2D],
+                            input_clip_flags: u32,
+                            epsilon: f32) -> DecalClipResult {
+    let empty = DecalClipResult {
+        count: 0, clip_flags: 0, clipped: false,
+    }
+    if count < DECAL_NUMBER_OF_VERTICES_PER_TRIANGLE ||
+        count > 32 || count.to_u64() > points.len() || result.len() == 0 {
+        return empty
+    }
+    let storage: [DecalPoint2D; 32] = [DecalPoint2D { x: 0.0, y: 0.0 }; 32]
+    let copy_index: i32 = 0
+    while copy_index < count {
+        storage[copy_index.to_u64()] = points[copy_index.to_u64()]
+        copy_index += 1
+    }
+    let maximum_count = result.len().to_i32()
+    let mut_previous = storage[(count - 1).to_u64()]
+    let mut_previous_in_front = decal_plane2d_distance(plane,
+        mut_previous) >= 0.0
+    let mut_any_in_front = false
+    let mut_any_behind = false
+    let mut_result_clip_flags: u32 = 0
+    let mut_result_count: i32 = 0
+    let mut_clipped = false
+    let point_index: i32 = 0
+    while point_index < count {
+        let point = storage[point_index.to_u64()]
+        let distance = decal_plane2d_distance(plane, point)
+        let in_front = distance >= 0.0
+        if distance > epsilon {
+            mut_any_in_front = true
+        } else if distance < -epsilon {
+            mut_any_behind = true
+        }
+        if in_front != mut_previous_in_front {
+            if mut_result_count == maximum_count {
+                mut_result_count = -1
+                break
+            }
+            mut_clipped = true
+            let denominator = distance -
+                decal_plane2d_distance(plane, mut_previous)
+            let mut_scale = if denominator != 0.0 {
+                distance / denominator
+            } else {
+                0.0
+            }
+            if mut_scale >= 0.0 {
+                mut_scale = cam_pin(mut_scale, 0.0, 1.0)
+            } else {
+                mut_scale = 0.0
+            }
+            let intersection = DecalPoint2D {
+                x: mut_scale * (mut_previous.x - point.x) + point.x,
+                y: mut_scale * (mut_previous.y - point.y) + point.y,
+            }
+            result[mut_result_count.to_u64()] = intersection
+            mut_result_clip_flags = mut_result_clip_flags |
+                (1u32 << mut_result_count.to_u32())
+            mut_result_count += 1
+            if mut_result_count != 1 &&
+                ((std.f32.abs(result[(mut_result_count - 1).to_u64()].x -
+                    result[0].x) < epsilon &&
+                  std.f32.abs(result[(mut_result_count - 1).to_u64()].y -
+                    result[0].y) < epsilon) ||
+                 (mut_result_count >= 2 &&
+                  std.f32.abs(result[(mut_result_count - 1).to_u64()].x -
+                    result[(mut_result_count - 2).to_u64()].x) < epsilon &&
+                  std.f32.abs(result[(mut_result_count - 1).to_u64()].y -
+                    result[(mut_result_count - 2).to_u64()].y) < epsilon)) {
+                mut_result_count -= 1
+            }
+        }
+        if in_front {
+            if mut_result_count == maximum_count {
+                mut_result_count = -1
+                break
+            }
+            result[mut_result_count.to_u64()] = point
+            if ((input_clip_flags >> point_index.to_u32()) & 1u32) != 0 {
+                mut_result_clip_flags = mut_result_clip_flags |
+                    (1u32 << mut_result_count.to_u32())
+            } else {
+                mut_result_clip_flags = mut_result_clip_flags &
+                    (0xffffffffu32 ^ (1u32 << mut_result_count.to_u32()))
+            }
+            mut_result_count += 1
+            if mut_result_count != 1 &&
+                ((std.f32.abs(result[(mut_result_count - 1).to_u64()].x -
+                    result[0].x) < epsilon &&
+                  std.f32.abs(result[(mut_result_count - 1).to_u64()].y -
+                    result[0].y) < epsilon) ||
+                 (mut_result_count >= 2 &&
+                  std.f32.abs(result[(mut_result_count - 1).to_u64()].x -
+                    result[(mut_result_count - 2).to_u64()].x) < epsilon &&
+                  std.f32.abs(result[(mut_result_count - 1).to_u64()].y -
+                    result[(mut_result_count - 2).to_u64()].y) < epsilon)) {
+                mut_result_count -= 1
+            }
+        }
+        mut_previous = point
+        mut_previous_in_front = in_front
+        point_index += 1
+    }
+    if mut_result_count != -1 {
+        if mut_result_count < 3 { mut_result_count = 0 }
+        if !mut_any_in_front {
+            mut_result_count = 0
+        } else if !mut_any_behind {
+            copy_index = 0
+            while copy_index < count {
+                result[copy_index.to_u64()] =
+                    storage[copy_index.to_u64()]
+                copy_index += 1
+            }
+            mut_result_count = count
+            mut_result_clip_flags = input_clip_flags
+        }
+    } else if count <= maximum_count {
+        copy_index = 0
+        while copy_index < count {
+            result[copy_index.to_u64()] = storage[copy_index.to_u64()]
+            copy_index += 1
+        }
+    }
+    DecalClipResult {
+        count: mut_result_count,
+        clip_flags: mut_result_clip_flags,
+        clipped: mut_clipped,
+    }
+}
+
+pub fn decal_surface_is_clippable(surface_flags: u32) -> bool {
+    (surface_flags & DECAL_SURFACE_UNCLIPPABLE_MASK) == 0
+}
+
+pub fn decal_surface_quad_count(surface_vertex_count: i32) -> i32 {
+    if surface_vertex_count < DECAL_NUMBER_OF_VERTICES_PER_TRIANGLE {
+        0
+    } else {
+        (surface_vertex_count - 1) / 2
+    }
+}
+
+fn decal_quantize_unit(value: f32) -> i32 {
+    let scaled = cam_pin(value * 32768.0, 0.0, 32767.0)
+    std.f32.floor(scaled + 0.5).to_i32()
+}
+
+// Maps normalized decal texcoords into sprite bounds and quantizes to the
+// 15-bit integer coordinates used by render vertices.
+pub fn decal_quantize_sprite_texcoord(sprite_bounds: DecalBounds2D,
+                                      texcoord: DecalPoint2D) -> [i32; 2] {
+    let x = cam_pin((sprite_bounds.x1 - sprite_bounds.x0) * texcoord.x +
+        sprite_bounds.x0, 0.0, 1.0)
+    let y = cam_pin((sprite_bounds.y1 - sprite_bounds.y0) * texcoord.y +
+        sprite_bounds.y0, 0.0, 1.0)
+    [decal_quantize_unit(x), decal_quantize_unit(y)]
+}
+
+test "decal lifetime decay, expiry and permanent decals" {
+    let decal = decal_datum_new()
+    decal.lifetime = 10.0
+    decal.decay_time = 2.0
+    decal.creation_time = 0
+    let bright = decal_update(mut decal, 210)
+    assert !bright.expired && !bright.delete_vertices
+    assert bright.intensity == 255
+    let fading = decal_update(mut decal, 270)
+    assert fading.intensity == 128
+    assert !fading.expired
+    decal.flags = DECAL_FLAG_LOCKED
+    let expired = decal_update(mut decal, 300)
+    assert expired.expired && expired.delete_vertices
+    assert expired.unlocked
+    assert (decal.flags & DECAL_FLAG_LOCKED) == 0
+    let permanent = decal_datum_new()
+    permanent.lifetime = 10.0
+    permanent.flags = DECAL_FLAG_PERMANENT
+    let kept = decal_update(mut permanent, 10000)
+    assert !kept.expired && kept.intensity == 255
+}
+
+test "decal color packing and sprite bounds" {
+    let white = decal_rgb_color_new(1.0, 0.5, 0.25)
+    let pixel = decal_real_a_rgb_color_to_pixel32(0.5, white)
+    assert (pixel & 0xff) == 64
+    assert ((pixel >> 8) & 0xff) == 128
+    assert ((pixel >> 16) & 0xff) == 255
+    assert ((pixel >> 24) & 0xff) == 128
+    let definition = decal_definition_new()
+    definition.runtime_maximum_sprite_extent = 10.0
+    let bounds = decal_bounds2d(0.0, 1.0, 0.0, 1.0)
+    let registration = decal_point2d(0.5, 0.5)
+    let (sprite, extent) = decal_sprite_get_bounds(definition, bounds,
+        registration, 100, 50, 5.0)
+    assert sprite.x1 == 1.0
+    assert std.f32.abs(extent.x0 - -25.0) < 0.001
+    assert std.f32.abs(extent.x1 - 25.0) < 0.001
+    assert std.f32.abs(extent.y0 - -12.5) < 0.001
+    // Preserve aspect on a non-square sprite scales height by aspect.
+    let preserve = decal_definition_new()
+    preserve.flags = DECAL_DEF_FLAG_PRESERVE_ASPECT
+    preserve.runtime_maximum_sprite_extent = 10.0
+    let (_, wide) = decal_sprite_get_bounds(preserve, bounds,
+        registration, 100, 50, 5.0)
+    assert std.f32.abs(wide.x0 - -25.0) < 0.001
+    assert std.f32.abs(wide.y0 - -6.25) < 0.001
+}
+
+test "decal projection geometry and polygon clipping" {
+    let basis = CameraMatrix4x3 {
+        scale: 1.0,
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        left: cam_vector3(0.0, 1.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0),
+        position: cam_point3(0.0, 0.0, 0.0),
+    }
+    let extent = decal_bounds2d(-2.0, 2.0, -1.0, 1.0)
+    let projection = decal_projection_create(basis, extent)
+    assert projection.projection == 2
+    assert projection.sign
+    assert projection.decal_points2d[0].x == -2.0
+    assert projection.decal_points2d[0].y == -1.0
+    assert projection.decal_points2d[2].x == 2.0
+    assert projection.decal_points2d[2].y == 1.0
+    assert std.f32.abs(projection.texture_scale - 0.125) < 0.001
+    let center = decal_point_texture_coord(projection,
+        decal_point2d(0.0, 0.0))
+    assert std.f32.abs(center.x - 0.5) < 0.001
+    assert std.f32.abs(center.y - 0.5) < 0.001
+    let plane = DecalPlane2D { x: -1.0, y: 0.0, distance: -1.0 }
+    let points: [DecalPoint2D; 4] = [
+        decal_point2d(-2.0, -2.0), decal_point2d(2.0, -2.0),
+        decal_point2d(2.0, 2.0), decal_point2d(-2.0, 2.0),
+    ]
+    let result: [DecalPoint2D; 8] = [
+        decal_point2d(0.0, 0.0), decal_point2d(0.0, 0.0),
+        decal_point2d(0.0, 0.0), decal_point2d(0.0, 0.0),
+        decal_point2d(0.0, 0.0), decal_point2d(0.0, 0.0),
+        decal_point2d(0.0, 0.0), decal_point2d(0.0, 0.0),
+    ]
+    let clipped = decal_clip_polygon2d(points, 4, plane, mut result, 0, 0.0001)
+    assert clipped.count == 4
+    assert clipped.clipped
+    assert (clipped.clip_flags & 1) == 0
+    assert (clipped.clip_flags & 2) != 0
+    let mut_index: i32 = 0
+    while mut_index < clipped.count {
+        assert result[mut_index.to_u64()].x <= 1.0001
+        mut_index += 1
+    }
+    // All-in-front polygon is returned unchanged.
+    let front_plane = DecalPlane2D { x: -1.0, y: 0.0, distance: -3.0 }
+    let kept = decal_clip_polygon2d(points, 4, front_plane, mut result,
+        5, 0.0001)
+    assert kept.count == 4 && !kept.clipped
+    assert kept.clip_flags == 5
+    // Completely behind polygon clips away.
+    let behind_plane = DecalPlane2D { x: 1.0, y: 0.0, distance: 3.0 }
+    let gone = decal_clip_polygon2d(points, 4, behind_plane, mut result,
+        0, 0.0001)
+    assert gone.count == 0
+}
+
+test "decal wrap policy surfaces and texcoord quantization" {
+    let scratch = decal_wrap_parameters(DECAL_DEF_TYPE_SCRATCH)
+    assert scratch.wrap
+    assert scratch.minimum_wrap_angle_degrees == 40.0
+    assert scratch.minimum_skip_angle_degrees == 110.0
+    let sign = decal_wrap_parameters(DECAL_DEF_TYPE_PAINTED_SIGN)
+    assert !sign.wrap
+    assert sign.minimum_wrap_angle_degrees == 10.0
+    assert decal_surface_is_clippable(0)
+    assert !decal_surface_is_clippable(DECAL_SURFACE_FLAG_TWO_SIDED)
+    assert !decal_surface_is_clippable(DECAL_SURFACE_FLAG_INVISIBLE)
+    assert !decal_surface_is_clippable(DECAL_SURFACE_FLAG_BREAKABLE)
+    assert decal_surface_is_clippable(DECAL_SURFACE_FLAG_CLIMBABLE)
+    assert decal_surface_quad_count(3) == 1
+    assert decal_surface_quad_count(5) == 2
+    assert decal_surface_quad_count(2) == 0
+    let quantized = decal_quantize_sprite_texcoord(
+        decal_bounds2d(0.0, 1.0, 0.0, 1.0), decal_point2d(0.5, 1.0))
+    assert quantized[0] == 16384
+    assert quantized[1] == 32767
+    let (valid, plane) = decal_plane2d_from_points(
+        decal_point2d(0.0, 0.0), decal_point2d(0.0, 1.0))
+    assert valid && plane.x == 1.0 && std.f32.abs(plane.y) < 0.001
+    let (degenerate, _) = decal_plane2d_from_points(
+        decal_point2d(1.0, 1.0), decal_point2d(1.0, 1.0))
+    assert !degenerate
+}

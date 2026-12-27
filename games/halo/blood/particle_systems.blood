@@ -1,0 +1,1377 @@
+namespace chupa.halo
+
+// Particle system state machine, spawning and render policy (port of
+// games/halo/effects/particle_systems.c and particle_systems.h). Tag blocks,
+// datum pools, point-physics integration, object markers and sprite/shader
+// submission are host adapter inputs; state transitions, interpolation,
+// scaling flags, target counts, creation physics math, death flags and render
+// weights are pure here.
+
+pub const FX_PARTICLE_SYSTEMS_MAXIMUM_TYPES_PER_SYSTEM: i32 = 4
+pub const FX_PARTICLE_SYSTEMS_TICKS_PER_SECOND: f32 = 30.0
+pub const FX_PARTICLE_SYSTEMS_SECONDS_PER_TICK: f32 = 1.0 / 30.0
+pub const FX_PARTICLE_SYSTEMS_GROUND_ERROR: f32 = 0.05
+pub const FX_PARTICLE_SYSTEMS_ACTIVE_FLAG: u32 = 1
+pub const FX_PARTICLE_SYSTEMS_INITIALIZING_FLAG: u32 = 2
+pub const FX_PARTICLE_SYSTEMS_MAX_PARTICLES_CREATED_PER_UPDATE: i32 = 128
+pub const FX_PARTICLE_SYSTEMS_MINIMUM_COUNT_TIME_SCALE: f32 = 0.30000001
+pub const FX_PARTICLE_SYSTEMS_RENDER_WEIGHT_THRESHOLD: f32 = 0.01
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemTypeRuntime {
+    state_index: i16,
+    transition_state_index: i16,
+    time_left_in_state: f32,
+    state_length: f32,
+    variables: FxParticleSystemTypeStateVariables,
+    fractional_particle_count: f32,
+    states_moving_forward: u8,
+    reserved39: u8,
+    particle_count: i16,
+    first_particle_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemParticle {
+    states_moving_forward: u8,
+    valid: u8,
+    next_particle_index: i32,
+    state_index: i16,
+    transition_state_index: i16,
+    time_left_in_state: f32,
+    state_length: f32,
+    position: CameraPoint3,
+    velocity: CameraVector3,
+    axis: CameraVector3,
+    rotation: f32,
+    sprite_index: f32,
+    randomized_variables: FxParticleSystemRandomizedVariables,
+    transition_randomized_variables: FxParticleSystemRandomizedVariables,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemRuntime {
+    flags: u32,
+    definition_index: i32,
+    object_index: i32,
+    attachment_index: i16,
+    function_index: i16,
+    scale: f32,
+    position: CameraPoint3,
+    velocity: CameraVector3,
+    color: FxParticleArgbColor,
+    lighting: FxParticleRgbColor,
+    grounded: bool,
+    types: [FxParticleSystemTypeRuntime; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemTargetCount {
+    target_particle_count: i16,
+    fractional_particle_count: f32,
+}
+
+// Renderer shader fields used by particle render policy; decoded shader
+// tables stay at the host boundary.
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemShaderPolicy {
+    present: bool,
+    framebuffer_blend_function: i16,
+    primary_map_flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemRenderWeights {
+    valid: bool,
+    state_weight: f32,
+    transition_weight: f32,
+    scale: f32,
+    color: FxParticleArgbColor,
+    sequence_index: i32,
+    rotational: bool,
+}
+
+pub fn fx_particle_system_randomized_variables_empty()
+    -> FxParticleSystemRandomizedVariables {
+    FxParticleSystemRandomizedVariables {
+        scale: 0.0, animation_rate: 0.0, rotation_rate: 0.0,
+        color: fx_particle_color_empty(),
+    }
+}
+
+pub fn fx_particle_system_type_state_variables_empty()
+    -> FxParticleSystemTypeStateVariables {
+    FxParticleSystemTypeStateVariables {
+        particle_state_randomized_multipliers:
+            fx_particle_system_randomized_variables_empty(),
+        particle_state_multipliers: FxParticleSystemParticleStateMultipliers {
+            radius: 0.0,
+        },
+        minimum_particle_count: 0.0,
+        particle_creation_rate: 0.0,
+    }
+}
+
+pub fn fx_particle_system_type_runtime_empty()
+    -> FxParticleSystemTypeRuntime {
+    FxParticleSystemTypeRuntime {
+        state_index: -1, transition_state_index: -1, time_left_in_state: 0.0,
+        state_length: 0.0,
+        variables: fx_particle_system_type_state_variables_empty(),
+        fractional_particle_count: 0.0, states_moving_forward: 0,
+        reserved39: 0, particle_count: 0, first_particle_index: -1,
+    }
+}
+
+pub fn fx_particle_system_particle_empty() -> FxParticleSystemParticle {
+    FxParticleSystemParticle {
+        states_moving_forward: 1, valid: 0, next_particle_index: -1,
+        state_index: -1, transition_state_index: -1, time_left_in_state: 0.0,
+        state_length: 0.0, position: cam_zero_point(),
+        velocity: cam_zero_vector(), axis: cam_zero_vector(), rotation: 0.0,
+        sprite_index: -1.0,
+        randomized_variables:
+            fx_particle_system_randomized_variables_empty(),
+        transition_randomized_variables:
+            fx_particle_system_randomized_variables_empty(),
+    }
+}
+
+pub fn fx_particle_system_runtime_empty() -> FxParticleSystemRuntime {
+    FxParticleSystemRuntime {
+        flags: 0, definition_index: -1, object_index: -1,
+        attachment_index: 0, function_index: 0, scale: 1.0,
+        position: cam_zero_point(), velocity: cam_zero_vector(),
+        color: FxParticleArgbColor {
+            alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0,
+        },
+        lighting: FxParticleRgbColor {
+            red: 1.0, green: 1.0, blue: 1.0,
+        },
+        grounded: false,
+        types: [
+            fx_particle_system_type_runtime_empty(),
+            fx_particle_system_type_runtime_empty(),
+            fx_particle_system_type_runtime_empty(),
+            fx_particle_system_type_runtime_empty(),
+        ],
+    }
+}
+
+// The update/initialize loops cut a tag's type block to the four runtime
+// slots; a negative count behaves as zero.
+pub fn fx_particle_system_effective_type_count(declared_count: i32) -> i32 {
+    if declared_count < 0 { 0 }
+    else if declared_count > FX_PARTICLE_SYSTEMS_MAXIMUM_TYPES_PER_SYSTEM {
+        FX_PARTICLE_SYSTEMS_MAXIMUM_TYPES_PER_SYSTEM
+    } else { declared_count }
+}
+
+// particle_system_update/render's disabled type skip.
+pub fn fx_particle_system_type_disabled(type_definition_flags: u32) -> bool {
+    (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DISABLED) != 0
+}
+
+// particle_system_next_type_state_index from particle_systems.c.
+pub fn fx_particle_system_next_type_state_index(
+    object_index: i32, mut type_runtime: FxParticleSystemTypeRuntime,
+    type_definition_flags: u32, type_state_count: i32) {
+    let moving_forward = type_runtime.states_moving_forward != 0
+    let step: i16 = if moving_forward { 1 } else { -1 }
+    let state_index = type_runtime.state_index
+    let next_state_index = state_index + step
+    type_runtime.transition_state_index = next_state_index
+    if next_state_index < 0 || next_state_index >= type_state_count.to_i16() {
+        let loops = (type_definition_flags &
+            FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_STATES_LOOP) != 0
+        if !loops || object_index == -1 || type_state_count <= 0 {
+            type_runtime.state_index = -1
+            type_runtime.transition_state_index = -1
+        } else if (type_definition_flags &
+            FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_STATES_LOOP_FORWARD_BACKWARD) != 0 {
+            let bounced = state_index - step
+            type_runtime.transition_state_index = if bounced < 0 {
+                0
+            } else if bounced >= type_state_count.to_i16() {
+                (type_state_count - 1).to_i16()
+            } else {
+                bounced
+            }
+            type_runtime.states_moving_forward =
+                if moving_forward { 0 } else { 1 }
+        } else {
+            type_runtime.transition_state_index = 0
+        }
+    }
+}
+
+// particle_system_next_particle_state_index from particle_systems.c.
+pub fn fx_particle_system_next_particle_state_index(
+    mut particle: FxParticleSystemParticle, type_definition_flags: u32,
+    particle_state_count: i32) {
+    let moving_forward = particle.states_moving_forward != 0
+    let step: i16 = if moving_forward { 1 } else { -1 }
+    let state_index = particle.state_index
+    let next_state_index = state_index + step
+    particle.transition_state_index = next_state_index
+    if next_state_index < 0 || next_state_index >= particle_state_count.to_i16() {
+        let loops = (type_definition_flags &
+            FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATES_LOOP) != 0
+        if loops && particle_state_count > 0 {
+            if (type_definition_flags &
+                FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATES_LOOP_FORWARD_BACKWARD) != 0 {
+                let bounced = state_index - step
+                particle.transition_state_index = if bounced < 0 {
+                    0
+                } else if bounced >= particle_state_count.to_i16() {
+                    (particle_state_count - 1).to_i16()
+                } else {
+                    bounced
+                }
+                particle.states_moving_forward =
+                    if moving_forward { 0 } else { 1 }
+            } else {
+                particle.transition_state_index = 0
+            }
+        } else {
+            particle.state_index = -1
+            particle.transition_state_index = -1
+        }
+    }
+}
+
+// Interpolates one type-state variable block as the C loop does: current
+// state scales by t and the transition target by (1 - t).
+pub fn fx_particle_system_state_variables_interpolate(
+    current: FxParticleSystemTypeStateVariables,
+    transition: FxParticleSystemTypeStateVariables, t: f32)
+    -> FxParticleSystemTypeStateVariables {
+    let inverse_t = 1.0 - t
+    let current_random = current.particle_state_randomized_multipliers
+    let transition_random = transition.particle_state_randomized_multipliers
+    FxParticleSystemTypeStateVariables {
+        particle_state_randomized_multipliers:
+            FxParticleSystemRandomizedVariables {
+                scale: current_random.scale * t +
+                    transition_random.scale * inverse_t,
+                animation_rate: current_random.animation_rate * t +
+                    transition_random.animation_rate * inverse_t,
+                rotation_rate: current_random.rotation_rate * t +
+                    transition_random.rotation_rate * inverse_t,
+                color: FxParticleArgbColor {
+                    alpha: current_random.color.alpha * t +
+                        transition_random.color.alpha * inverse_t,
+                    red: current_random.color.red * t +
+                        transition_random.color.red * inverse_t,
+                    green: current_random.color.green * t +
+                        transition_random.color.green * inverse_t,
+                    blue: current_random.color.blue * t +
+                        transition_random.color.blue * inverse_t,
+                },
+            },
+        particle_state_multipliers:
+            FxParticleSystemParticleStateMultipliers {
+                radius: current.particle_state_multipliers.radius * t +
+                    transition.particle_state_multipliers.radius * inverse_t,
+            },
+        minimum_particle_count: current.minimum_particle_count * t +
+            transition.minimum_particle_count * inverse_t,
+        particle_creation_rate: current.particle_creation_rate * t +
+            transition.particle_creation_rate * inverse_t,
+    }
+}
+
+// Applies tint_by_effect_color and the five *_scales flags to freshly copied
+// state variables.
+pub fn fx_particle_system_apply_type_scale_flags(
+    mut variables: FxParticleSystemTypeStateVariables,
+    system_color: FxParticleArgbColor, system_scale: f32,
+    type_definition_flags: u32) {
+    if (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_TINT_BY_EFFECT_COLOR) != 0 {
+        variables.particle_state_randomized_multipliers.color.alpha *=
+            system_color.alpha
+        variables.particle_state_randomized_multipliers.color.red *=
+            system_color.red
+        variables.particle_state_randomized_multipliers.color.green *=
+            system_color.green
+        variables.particle_state_randomized_multipliers.color.blue *=
+            system_color.blue
+    }
+    if (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_MINIMUM_COUNT_SCALES) != 0 {
+        variables.minimum_particle_count *= system_scale
+    }
+    if (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_CREATION_RATE_SCALES) != 0 {
+        variables.particle_creation_rate *= system_scale
+    }
+    if (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_SCALE_SCALES) != 0 {
+        variables.particle_state_randomized_multipliers.scale *= system_scale
+    }
+    if (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_ANIMATION_RATE_SCALES) != 0 {
+        variables.particle_state_randomized_multipliers.animation_rate *=
+            system_scale
+    }
+    if (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_ROTATION_RATE_SCALES) != 0 {
+        variables.particle_state_randomized_multipliers.rotation_rate *=
+            system_scale
+    }
+}
+
+// randomize_particle_variables. Draw order matches the C source: color
+// fraction first, then animation rate, rotation rate, scale and alpha.
+pub fn fx_particle_system_randomize_particle_variables(
+    state_definition: FxParticleSystemTypeParticleState,
+    mut rng: FxParticleRandom) -> FxParticleSystemRandomizedVariables {
+    let color_fraction = fx_particle_real_random_range(mut rng, 0.0, 1.0)
+    let animation_rate = fx_particle_real_random_range(mut rng,
+        state_definition.animation_rate_lower_bound,
+        state_definition.animation_rate_upper_bound)
+    let rotation_rate = fx_particle_real_random_range(mut rng,
+        state_definition.rotation_rate_lower_bound,
+        state_definition.rotation_rate_upper_bound)
+    let scale = fx_particle_real_random_range(mut rng,
+        state_definition.scale_lower_bound,
+        state_definition.scale_upper_bound)
+    let alpha = fx_particle_real_random_range(mut rng,
+        state_definition.color_lower_bound.alpha,
+        state_definition.color_upper_bound.alpha)
+    FxParticleSystemRandomizedVariables {
+        scale: scale, animation_rate: animation_rate,
+        rotation_rate: rotation_rate,
+        color: FxParticleArgbColor {
+            alpha: alpha,
+            red: (state_definition.color_upper_bound.red -
+                state_definition.color_lower_bound.red) * color_fraction +
+                state_definition.color_lower_bound.red,
+            green: (state_definition.color_upper_bound.green -
+                state_definition.color_lower_bound.green) * color_fraction +
+                state_definition.color_lower_bound.green,
+            blue: (state_definition.color_upper_bound.blue -
+                state_definition.color_lower_bound.blue) * color_fraction +
+                state_definition.color_lower_bound.blue,
+        },
+    }
+}
+
+// particle_system_initialize's per-type state initialization. Returns false
+// when the type has no type states (the system initialize failure path).
+pub fn fx_particle_system_type_initialize(
+    mut type_runtime: FxParticleSystemTypeRuntime,
+    type_states: [FxParticleSystemTypeState],
+    mut rng: FxParticleRandom) -> bool {
+    if type_states.len() == 0 {
+        return false
+    }
+    let state_definition = type_states[0]
+    let duration = fx_particle_real_random_range(mut rng,
+        state_definition.duration_lower_bound,
+        state_definition.duration_upper_bound)
+    type_runtime.state_index = 0
+    type_runtime.transition_state_index = -1
+    type_runtime.states_moving_forward = 1
+    type_runtime.particle_count = 0
+    type_runtime.first_particle_index = -1
+    type_runtime.time_left_in_state = duration
+    type_runtime.state_length = duration
+    true
+}
+
+// particle_system_new_particles target count and fractional accumulator.
+pub fn fx_particle_system_new_particles_target_count(
+    initializing: bool, type_definition_flags: u32,
+    initial_particle_count: i16, particle_creation_rate: f32,
+    particle_count: i16, fractional_particle_count: f32,
+    system_scale: f32, delta_time: f32) -> FxParticleSystemTargetCount {
+    if initializing {
+        let target = if (type_definition_flags &
+            FX_PARTICLE_SYSTEM_DEFINITIONS_INITIAL_COUNT_SCALES) != 0 {
+            (initial_particle_count.to_f32() * system_scale + 0.5).to_i32().to_i16()
+        } else {
+            initial_particle_count
+        }
+        return FxParticleSystemTargetCount {
+            target_particle_count: target,
+            fractional_particle_count: fractional_particle_count,
+        }
+    }
+    let new_particle_count = delta_time * particle_creation_rate
+    let whole_particle_count = new_particle_count.to_i32().to_i16()
+    let mut_target = (particle_count.to_i32() +
+        whole_particle_count.to_i32()).to_i16()
+    let mut_fractional = fractional_particle_count +
+        (new_particle_count - whole_particle_count.to_f32())
+    if mut_fractional > 1.0 {
+        mut_target += 1
+        mut_fractional -= 1.0
+    }
+    FxParticleSystemTargetCount {
+        target_particle_count: mut_target,
+        fractional_particle_count: mut_fractional,
+    }
+}
+
+// new_particles minimum-count timeout acceleration (0.3x per update).
+pub fn fx_particle_system_minimum_count_time_scale(
+    particle_count: i16, minimum_particle_count: f32,
+    time_left_in_state: f32) -> f32 {
+    if particle_count.to_f32() < minimum_particle_count {
+        time_left_in_state * FX_PARTICLE_SYSTEMS_MINIMUM_COUNT_TIME_SCALE
+    } else {
+        time_left_in_state
+    }
+}
+
+// particle_system_update's per-type state transition / variable update.
+// Returns whether the type has a live (non-NONE) state index.
+pub fn fx_particle_system_type_update_state(
+    mut type_runtime: FxParticleSystemTypeRuntime,
+    type_definition: FxParticleSystemType,
+    type_states: [FxParticleSystemTypeState], system_object_index: i32,
+    system_color: FxParticleArgbColor, system_scale: f32,
+    delta_time: f32, mut rng: FxParticleRandom) -> bool {
+    type_runtime.time_left_in_state -= delta_time
+    let mut_guard: i32 = 0
+    while type_runtime.state_index != -1 && mut_guard < 64 {
+        let state_index = type_runtime.state_index
+        if state_index < 0 || state_index.to_u64() >= type_states.len() {
+            type_runtime.state_index = -1
+            break
+        }
+        let state_definition = type_states[state_index.to_u64()]
+        if type_runtime.time_left_in_state < 0.0 {
+            let mut_duration: f32 = 0.0
+            if type_runtime.transition_state_index == -1 {
+                fx_particle_system_next_type_state_index(system_object_index,
+                    mut type_runtime, type_definition.flags,
+                    type_states.len().to_i32())
+                mut_duration = fx_particle_real_random_range(mut rng,
+                    state_definition.transition_time_lower_bound,
+                    state_definition.transition_time_upper_bound)
+            } else {
+                let transition_index = type_runtime.transition_state_index
+                type_runtime.state_index = transition_index
+                type_runtime.transition_state_index = -1
+                if transition_index < 0 ||
+                    transition_index.to_u64() >= type_states.len() {
+                    type_runtime.state_index = -1
+                    break
+                }
+                let transition_state =
+                    type_states[transition_index.to_u64()]
+                mut_duration = fx_particle_real_random_range(mut rng,
+                    transition_state.duration_lower_bound,
+                    transition_state.duration_upper_bound)
+            }
+            type_runtime.state_length = mut_duration
+            type_runtime.time_left_in_state += mut_duration
+            mut_guard += 1
+        } else {
+            if type_runtime.transition_state_index == -1 {
+                type_runtime.variables = state_definition.variables
+            } else {
+                let transition_index = type_runtime.transition_state_index
+                if transition_index < 0 ||
+                    transition_index.to_u64() >= type_states.len() {
+                    type_runtime.transition_state_index = -1
+                    type_runtime.variables = state_definition.variables
+                } else {
+                    let transition_state =
+                        type_states[transition_index.to_u64()]
+                    let raw_t = if type_runtime.state_length == 0.0 {
+                        0.0
+                    } else {
+                        type_runtime.time_left_in_state /
+                            type_runtime.state_length
+                    }
+                    let t = cam_pin(raw_t, 0.0, 1.0)
+                    type_runtime.variables =
+                        fx_particle_system_state_variables_interpolate(
+                            state_definition.variables,
+                            transition_state.variables, t)
+                }
+            }
+            fx_particle_system_apply_type_scale_flags(mut type_runtime.variables,
+                system_color, system_scale, type_definition.flags)
+            break
+        }
+    }
+    type_runtime.state_index != -1
+}
+
+// ps_particle_datum initialization from particle_system_new_particles.
+pub fn fx_particle_system_particle_initialize(
+    mut particle: FxParticleSystemParticle,
+    mut rng: FxParticleRandom) -> f32 {
+    particle.valid = 1
+    particle.state_index = -1
+    particle.transition_state_index = -1
+    particle.states_moving_forward = 1
+    particle.sprite_index = -1.0
+    let rotation = fx_particle_real_random_range(mut rng, 0.0, 2.0 * CAM_PI)
+    particle.rotation = rotation
+    rotation
+}
+
+// particle_system_update's per-particle state transition loop (one particle).
+// Returns whether the particle state remains live after updates.
+pub fn fx_particle_system_particle_update_state(
+    mut particle: FxParticleSystemParticle, type_definition_flags: u32,
+    particle_states: [FxParticleSystemTypeParticleState], delta_time: f32,
+    mut rng: FxParticleRandom) -> bool {
+    particle.time_left_in_state -= delta_time
+    if particle.state_index == -1 && particle_states.len() > 0 {
+        let state_definition = particle_states[0]
+        let duration = fx_particle_real_random_range(mut rng,
+            state_definition.duration_lower_bound,
+            state_definition.duration_upper_bound)
+        particle.state_index = 0
+        particle.time_left_in_state = duration
+        particle.state_length = duration
+        particle.randomized_variables =
+            fx_particle_system_randomize_particle_variables(
+                state_definition, mut rng)
+    }
+    if particle.valid == 0 {
+        particle.state_index = -1
+    }
+    let mut_guard: i32 = 0
+    while particle.state_index != -1 && mut_guard < 64 {
+        let state_index = particle.state_index
+        if state_index < 0 || state_index.to_u64() >= particle_states.len() {
+            particle.state_index = -1
+            break
+        }
+        let state_definition = particle_states[state_index.to_u64()]
+        if particle.time_left_in_state < 0.0 {
+            let mut_duration: f32 = 0.0
+            if particle.transition_state_index == -1 {
+                fx_particle_system_next_particle_state_index(mut particle,
+                    type_definition_flags, particle_states.len().to_i32())
+                mut_duration = fx_particle_real_random_range(mut rng,
+                    state_definition.transition_time_lower_bound,
+                    state_definition.transition_time_upper_bound)
+            } else {
+                let transition_index = particle.transition_state_index
+                particle.state_index = transition_index
+                particle.transition_state_index = -1
+                if transition_index < 0 ||
+                    transition_index.to_u64() >= particle_states.len() {
+                    particle.state_index = -1
+                    break
+                }
+                let transition_state =
+                    particle_states[transition_index.to_u64()]
+                mut_duration = fx_particle_real_random_range(mut rng,
+                    transition_state.duration_lower_bound,
+                    transition_state.duration_upper_bound)
+            }
+            particle.state_length = mut_duration
+            particle.time_left_in_state += mut_duration
+            if particle.transition_state_index != -1 {
+                let transition_index = particle.transition_state_index
+                if transition_index >= 0 &&
+                    transition_index.to_u64() < particle_states.len() {
+                    particle.transition_randomized_variables =
+                        fx_particle_system_randomize_particle_variables(
+                            particle_states[transition_index.to_u64()],
+                            mut rng)
+                }
+            } else {
+                particle.randomized_variables =
+                    particle.transition_randomized_variables
+            }
+            mut_guard += 1
+        } else {
+            break
+        }
+    }
+    particle.state_index != -1
+}
+
+// Per-particle rotation/sprite advance after its state transition loop.
+pub fn fx_particle_system_particle_update_motion(
+    mut particle: FxParticleSystemParticle,
+    type_runtime: FxParticleSystemTypeRuntime, has_transition: bool,
+    delta_time: f32) {
+    let multipliers =
+        type_runtime.variables.particle_state_randomized_multipliers
+    if !has_transition {
+        particle.rotation += particle.randomized_variables.rotation_rate *
+            multipliers.rotation_rate * delta_time
+        particle.sprite_index += particle.randomized_variables.animation_rate *
+            multipliers.animation_rate * delta_time
+    } else {
+        let raw_t = if particle.state_length == 0.0 {
+            0.0
+        } else {
+            particle.time_left_in_state / particle.state_length
+        }
+        let t = cam_pin(raw_t, 0.0, 1.0)
+        particle.rotation +=
+            (particle.transition_randomized_variables.rotation_rate * (1.0 - t) +
+                particle.randomized_variables.rotation_rate * t) *
+            multipliers.rotation_rate * delta_time
+        particle.sprite_index +=
+            (particle.transition_randomized_variables.animation_rate * (1.0 - t) +
+                particle.randomized_variables.animation_rate * t) *
+            multipliers.animation_rate * delta_time
+    }
+}
+
+// particle_system_update_particle_default radius interpolation.
+pub fn fx_particle_system_particle_radius(
+    type_definition_radius: f32,
+    type_runtime: FxParticleSystemTypeRuntime,
+    particle: FxParticleSystemParticle,
+    state_definition: FxParticleSystemTypeParticleState,
+    transition_state_definition: FxParticleSystemTypeParticleState,
+    has_transition: bool) -> f32 {
+    let state_radius = state_definition.variables.radius
+    let radius = if !has_transition {
+        state_radius
+    } else {
+        let raw_t = if particle.state_length == 0.0 {
+            0.0
+        } else {
+            particle.time_left_in_state / particle.state_length
+        }
+        let t = cam_pin(raw_t, 0.0, 1.0)
+        state_radius * t +
+            transition_state_definition.variables.radius * (1.0 - t)
+    }
+    type_definition_radius *
+        type_runtime.variables.particle_state_multipliers.radius * radius
+}
+
+// particle_system_update_particle_default collision/contact death check.
+pub fn fx_particle_system_particle_apply_collision_death(
+    mut particle: FxParticleSystemParticle, type_definition_flags: u32,
+    collision_flags: u32) {
+    let dies_in_air = (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_IN_AIR) != 0 &&
+        (collision_flags & FX_PARTICLES_POINT_PHYSICS_IN_AIR) != 0
+    let dies_in_water = (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_IN_WATER) != 0 &&
+        (collision_flags & FX_PARTICLES_POINT_PHYSICS_IN_WATER) != 0
+    let dies_on_ground = (type_definition_flags &
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_ON_GROUND) != 0 &&
+        (collision_flags &
+            FX_PARTICLES_POINT_PHYSICS_COLLIDED_STRUCTURE) != 0
+    if dies_in_air || dies_in_water || dies_on_ground {
+        particle.valid = 0
+    }
+}
+
+// particle_system_new_particle_default.
+pub fn fx_particle_system_new_particle_default(
+    mut particle: FxParticleSystemParticle, marker_position: CameraPoint3,
+    system_velocity: CameraVector3) -> FxParticleSystemParticle {
+    particle.position = marker_position
+    particle.velocity = system_velocity
+    particle
+}
+
+// particle_system_new_particle_explosion. `random_direction` is the host
+// local random direction table draw used for the initial velocity.
+pub fn fx_particle_system_new_particle_explosion(
+    mut particle: FxParticleSystemParticle, marker_position: CameraPoint3,
+    system_velocity: CameraVector3, system_grounded: bool,
+    xy_spread: f32, z_spread: f32, intensity: f32,
+    random_direction: CameraVector3) -> FxParticleSystemParticle {
+    let velocity = CameraVector3 {
+        i: random_direction.i * xy_spread,
+        j: random_direction.j * xy_spread,
+        k: random_direction.k * z_spread,
+    }
+    if system_grounded && velocity.k < 0.0 {
+        particle.velocity = CameraVector3 {
+            i: velocity.i, j: velocity.j, k: -velocity.k,
+        }
+    } else {
+        particle.velocity = velocity
+    }
+    particle.position = CameraPoint3 {
+        x: marker_position.x + particle.velocity.i,
+        y: marker_position.y + particle.velocity.j,
+        z: marker_position.z + particle.velocity.k,
+    }
+    particle.axis = CameraVector3 {
+        i: particle.velocity.i, j: particle.velocity.j, k: 0.0,
+    }
+    particle.velocity = CameraVector3 {
+        i: particle.velocity.i * intensity + system_velocity.i,
+        j: particle.velocity.j * intensity + system_velocity.j,
+        k: particle.velocity.k * intensity + system_velocity.k,
+    }
+    particle.axis = cam_rotate_vector_about_axis(particle.axis,
+        cam_vector3(0.0, 0.0, 1.0), 1.0, 0.0)
+    particle
+}
+
+// particle_system_new_particle_jet. `random_direction` is the host local
+// random direction table draw used for spread.
+pub fn fx_particle_system_new_particle_jet(
+    mut particle: FxParticleSystemParticle, marker_position: CameraPoint3,
+    marker_forward: CameraVector3, system_velocity: CameraVector3,
+    velocity: f32, spread_fraction: f32, rotates_up: bool,
+    random_direction: CameraVector3) -> FxParticleSystemParticle {
+    let scaled_velocity = velocity * FX_PARTICLE_SYSTEMS_SECONDS_PER_TICK
+    let spread_scale = scaled_velocity * spread_fraction
+    let directed_scale = (1.0 - spread_fraction) * scaled_velocity
+    particle.velocity = CameraVector3 {
+        i: directed_scale * marker_forward.i +
+            random_direction.i * spread_scale + system_velocity.i,
+        j: directed_scale * marker_forward.j +
+            random_direction.j * spread_scale + system_velocity.j,
+        k: directed_scale * marker_forward.k +
+            random_direction.k * spread_scale + system_velocity.k,
+    }
+    particle.position = marker_position
+    let up = cam_vector3(0.0, 0.0, 1.0)
+    if rotates_up {
+        particle.axis = cam_vec_cross(particle.velocity, up)
+    } else {
+        particle.axis = cam_vec_cross(marker_forward, particle.velocity)
+    }
+    particle
+}
+
+// particle_system_update's system-deletion rule after the type loop.
+pub fn fx_particle_system_should_delete(live_type_count: i32,
+                                        object_index: i32) -> bool {
+    live_type_count == 0 && object_index == -1
+}
+
+// particle_system_render's weight/color/scale/sequence computation for one
+// particle. `sequence_sprites` is the host bitmap per-sequence sprite table.
+pub fn fx_particle_system_render_weights(
+    type_definition: FxParticleSystemType,
+    type_runtime: FxParticleSystemTypeRuntime,
+    particle: FxParticleSystemParticle,
+    state_definition: FxParticleSystemTypeParticleState,
+    transition_state_definition: FxParticleSystemTypeParticleState,
+    state_shader: FxParticleSystemShaderPolicy,
+    transition_shader: FxParticleSystemShaderPolicy,
+    has_transition: bool, sequence_sprites: [i32])
+    -> FxParticleSystemRenderWeights {
+    let multipliers =
+        type_runtime.variables.particle_state_randomized_multipliers
+    let mut_state_weight: f32 = 1.0
+    let mut_transition_weight: f32 = 0.0
+    let mut_scale: f32 = 0.0
+    let mut_color = fx_particle_color_empty()
+    if !has_transition {
+        mut_scale = particle.randomized_variables.scale * multipliers.scale
+        mut_color.alpha = particle.randomized_variables.color.alpha *
+            multipliers.color.alpha
+        mut_color.red = particle.randomized_variables.color.red *
+            multipliers.color.red
+        mut_color.green = particle.randomized_variables.color.green *
+            multipliers.color.green
+        mut_color.blue = particle.randomized_variables.color.blue *
+            multipliers.color.blue
+    } else {
+        let raw_t = if particle.state_length == 0.0 {
+            0.0
+        } else {
+            particle.time_left_in_state / particle.state_length
+        }
+        mut_state_weight = cam_pin(raw_t, 0.0, 1.0)
+        mut_transition_weight = 1.0 - mut_state_weight
+        mut_scale = (particle.transition_randomized_variables.scale *
+            mut_transition_weight + particle.randomized_variables.scale *
+            mut_state_weight) * multipliers.scale
+        mut_color.alpha =
+            (particle.transition_randomized_variables.color.alpha *
+                mut_transition_weight + particle.randomized_variables.color.alpha *
+                mut_state_weight) * multipliers.color.alpha
+        mut_color.red =
+            (particle.transition_randomized_variables.color.red *
+                mut_transition_weight + particle.randomized_variables.color.red *
+                mut_state_weight) * multipliers.color.red
+        mut_color.green =
+            (particle.transition_randomized_variables.color.green *
+                mut_transition_weight + particle.randomized_variables.color.green *
+                mut_state_weight) * multipliers.color.green
+        mut_color.blue =
+            (particle.transition_randomized_variables.color.blue *
+                mut_transition_weight + particle.randomized_variables.color.blue *
+                mut_state_weight) * multipliers.color.blue
+        if state_shader.present && transition_shader.present &&
+            state_shader.framebuffer_blend_function ==
+                transition_shader.framebuffer_blend_function &&
+            state_shader.primary_map_flags ==
+                transition_shader.primary_map_flags &&
+            state_definition.sequence_index ==
+                transition_state_definition.sequence_index {
+            mut_state_weight = 1.0
+            mut_transition_weight = 0.0
+        }
+    }
+    let rotational = type_definition.complex_sprite_render_mode ==
+        FX_PARTICLE_SYSTEM_DEFINITIONS_COMPLEX_SPRITE_ROTATIONAL
+    let mut_sequence_index = if rotational {
+        state_definition.sequence_index.to_i32() + 1
+    } else {
+        state_definition.sequence_index.to_i32()
+    }
+    let sequence_count = sequence_sprites.len().to_i32()
+    if mut_sequence_index >= sequence_count {
+        mut_sequence_index = state_definition.sequence_index.to_i32()
+    }
+    let mut_valid = mut_sequence_index >= 0 &&
+        mut_sequence_index < sequence_count &&
+        sequence_sprites[mut_sequence_index.to_u64()] > 0
+    if !mut_valid {
+        // The C loop skips the particle without building sprites.
+        mut_state_weight = 0.0
+        mut_transition_weight = 0.0
+    }
+    FxParticleSystemRenderWeights {
+        valid: mut_valid,
+        state_weight: mut_state_weight,
+        transition_weight: mut_transition_weight,
+        scale: mut_scale,
+        color: mut_color,
+        sequence_index: mut_sequence_index,
+        rotational: rotational,
+    }
+}
+
+// particle_system_render's sprite index resolution and random first pick.
+pub fn fx_particle_system_resolve_sprite_index(
+    mut particle: FxParticleSystemParticle, sprite_count: i32,
+    mut rng: FxParticleRandom) -> i16 {
+    if sprite_count <= 0 {
+        return 0
+    }
+    if particle.sprite_index == -1.0 {
+        let random = fx_particle_random_range(mut rng, 0,
+            sprite_count.to_i16())
+        particle.sprite_index = random.to_f32()
+        random
+    } else {
+        let mut_sprite = particle.sprite_index.to_i32() % sprite_count
+        if mut_sprite < 0 {
+            mut_sprite += sprite_count
+        }
+        mut_sprite.to_i16()
+    }
+}
+
+// particle_system_render's lighting gate: lighting multiplies RGB only when
+// the state shader's framebuffer blend function is zero.
+pub fn fx_particle_system_shader_lit_by_lighting(
+    state_shader: FxParticleSystemShaderPolicy) -> bool {
+    state_shader.framebuffer_blend_function == 0
+}
+
+pub fn fx_particle_system_render_lit_color(
+    color: FxParticleArgbColor, system_lighting: FxParticleRgbColor,
+    multiply_by_lighting: bool) -> FxParticleArgbColor {
+    if !multiply_by_lighting {
+        return color
+    }
+    FxParticleArgbColor {
+        alpha: color.alpha,
+        red: color.red * system_lighting.red,
+        green: color.green * system_lighting.green,
+        blue: color.blue * system_lighting.blue,
+    }
+}
+
+// particle_system_render's tuning.particle_thinning weight clear.
+pub fn fx_particle_system_render_thinning_skip(thinning: i32,
+                                               kept: bool) -> bool {
+    thinning > 1 && !kept
+}
+
+test "particle system next state indices loop and bounce" {
+    assert fx_particle_system_effective_type_count(2) == 2
+    assert fx_particle_system_effective_type_count(8) == 4
+    assert fx_particle_system_effective_type_count(-1) == 0
+    assert fx_particle_system_type_disabled(
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DISABLED)
+    assert !fx_particle_system_type_disabled(0)
+    let base = fx_particle_system_type_runtime_empty()
+    let type_a = FxParticleSystemTypeRuntime {
+        state_index: 1, states_moving_forward: 1,
+        ..base
+    }
+    let looping_flags = FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_STATES_LOOP
+    fx_particle_system_next_type_state_index(5, mut type_a, looping_flags, 2)
+    assert type_a.state_index == 1 && type_a.transition_state_index == 0
+    let bounce_flags = looping_flags |
+        FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_STATES_LOOP_FORWARD_BACKWARD
+    let type_b = FxParticleSystemTypeRuntime {
+        state_index: 1, states_moving_forward: 1, ..base
+    }
+    fx_particle_system_next_type_state_index(5, mut type_b, bounce_flags, 2)
+    assert type_b.transition_state_index == 0
+    assert type_b.states_moving_forward == 0
+    let type_c = FxParticleSystemTypeRuntime {
+        state_index: 0, states_moving_forward: 0, ..base
+    }
+    fx_particle_system_next_type_state_index(5, mut type_c, bounce_flags, 2)
+    assert type_c.transition_state_index == 1
+    assert type_c.states_moving_forward == 1
+    // An unattached system cannot loop forever: the state becomes NONE.
+    let type_d = FxParticleSystemTypeRuntime {
+        state_index: 1, states_moving_forward: 1, ..base
+    }
+    fx_particle_system_next_type_state_index(-1, mut type_d, looping_flags, 2)
+    assert type_d.state_index == -1 && type_d.transition_state_index == -1
+    let type_e = FxParticleSystemTypeRuntime {
+        state_index: 1, states_moving_forward: 1, ..base
+    }
+    fx_particle_system_next_type_state_index(5, mut type_e, 0, 2)
+    assert type_e.state_index == -1 && type_e.transition_state_index == -1
+
+    let particle = fx_particle_system_particle_empty()
+    let particle_loop = FxParticleSystemParticle {
+        state_index: 1, states_moving_forward: 1,
+        ..particle
+    }
+    fx_particle_system_next_particle_state_index(mut particle_loop,
+        FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATES_LOOP, 2)
+    assert particle_loop.transition_state_index == 0
+    let particle_bounce = FxParticleSystemParticle {
+        state_index: 1, states_moving_forward: 1, ..particle
+    }
+    fx_particle_system_next_particle_state_index(mut particle_bounce,
+        FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATES_LOOP |
+            FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATES_LOOP_FORWARD_BACKWARD,
+        2)
+    assert particle_bounce.transition_state_index == 0 &&
+        particle_bounce.states_moving_forward == 0
+    let particle_dead = FxParticleSystemParticle {
+        state_index: 1, states_moving_forward: 1, ..particle
+    }
+    fx_particle_system_next_particle_state_index(mut particle_dead, 0, 2)
+    assert particle_dead.state_index == -1
+}
+
+test "particle system type update transitions and scales variables" {
+    let state0 = FxParticleSystemTypeState {
+        name: [0; 32],
+        duration_lower_bound: 1.0, duration_upper_bound: 1.0,
+        transition_time_lower_bound: 0.5, transition_time_upper_bound: 0.5,
+        flags: 0,
+        variables: FxParticleSystemTypeStateVariables {
+            particle_state_randomized_multipliers:
+                FxParticleSystemRandomizedVariables {
+                    scale: 1.0, animation_rate: 2.0, rotation_rate: 3.0,
+                    color: FxParticleArgbColor {
+                        alpha: 1.0, red: 1.0, green: 0.5, blue: 0.25,
+                    },
+                },
+            particle_state_multipliers:
+                FxParticleSystemParticleStateMultipliers { radius: 1.0 },
+            minimum_particle_count: 4.0,
+            particle_creation_rate: 10.0,
+        },
+        unused5c: [0; 21],
+        particle_creation_physics: 0,
+        particle_update_physics: 0,
+        physics_constants: FxParticleTagBlock {
+            count: 0, address: 0, definition: 0,
+        },
+    }
+    let state1 = FxParticleSystemTypeState {
+        variables: FxParticleSystemTypeStateVariables {
+            particle_state_randomized_multipliers:
+                FxParticleSystemRandomizedVariables {
+                    scale: 2.0, animation_rate: 4.0, rotation_rate: 6.0,
+                    color: FxParticleArgbColor {
+                        alpha: 0.5, red: 0.5, green: 0.5, blue: 0.5,
+                    },
+                },
+            ..state0.variables
+        },
+        ..state0
+    }
+    let states: [FxParticleSystemTypeState; 2] = [state0, state1]
+    let type_definition = FxParticleSystemType {
+        name: [0; 32],
+        flags: FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_STATES_LOOP |
+            FX_PARTICLE_SYSTEM_DEFINITIONS_TINT_BY_EFFECT_COLOR |
+            FX_PARTICLE_SYSTEM_DEFINITIONS_MINIMUM_COUNT_SCALES |
+            FX_PARTICLE_SYSTEM_DEFINITIONS_CREATION_RATE_SCALES |
+            FX_PARTICLE_SYSTEM_DEFINITIONS_SCALE_SCALES,
+        initial_particle_count: 0, pad26: 0,
+        complex_sprite_render_mode: 0, sprite_render_mode: 0,
+        variables: FxParticleSystemParticleStateMultipliers { radius: 1.0 },
+        reserved30: [0; 0x24],
+        initial_particle_creation_physics: 0, pad56: 0, physics_flags: 0,
+        physics_constants: FxParticleTagBlock {
+            count: 0, address: 0, definition: 0,
+        },
+        type_states: FxParticleTagBlock {
+            count: 2, address: 0, definition: 0,
+        },
+        particle_states: FxParticleTagBlock {
+            count: 0, address: 0, definition: 0,
+        },
+    }
+    let runtime = FxParticleSystemTypeRuntime {
+        state_index: 0, transition_state_index: -1,
+        time_left_in_state: 0.25, state_length: 1.0,
+        states_moving_forward: 1,
+        ..fx_particle_system_type_runtime_empty()
+    }
+    let rng = fx_particle_random_new(5)
+    let color = FxParticleArgbColor {
+        alpha: 0.5, red: 0.5, green: 1.0, blue: 1.0,
+    }
+    // time_left becomes -0.25: transitions from state 0 to 1 over the
+    // configured 0.5s transition time, then variables copy state 1 and apply
+    // tint and scale flags (system scale 2).
+    assert fx_particle_system_type_update_state(mut runtime,
+        type_definition, states, 9, color, 2.0, 0.5, mut rng)
+    assert runtime.state_index == 0 && runtime.transition_state_index == 1
+    assert std.f32.abs(runtime.time_left_in_state - 0.25) < 0.0001
+    assert runtime.state_length == 0.5
+    // t = 0.25 / 0.5 = 0.5: scale = 1.5 * tint alpha 0.5 * ... and flags:
+    // randomized scale interpolates state1 (2) and state0 (1): 2*0.5+1*0.5=1.5
+    // then scale-scales flag *2 => 3.0.
+    assert std.f32.abs(runtime.variables.
+        particle_state_randomized_multipliers.scale - 3.0) < 0.0001
+    // Animation rate interpolation: 2*0.5 + 4*0.5 = 3.0 (no scale flag).
+    assert std.f32.abs(runtime.variables.
+        particle_state_randomized_multipliers.animation_rate - 3.0) < 0.0001
+    // minimum_particle_count 4 * system scale 2 = 8; tint alpha .75 * .5 = .375.
+    assert std.f32.abs(runtime.variables.minimum_particle_count - 8.0) < 0.0001
+    assert std.f32.abs(runtime.variables.particle_creation_rate - 20.0) < 0.0001
+    assert std.f32.abs(runtime.variables.
+        particle_state_randomized_multipliers.color.alpha - 0.375) < 0.0001
+    // Next update completes the transition.
+    assert fx_particle_system_type_update_state(mut runtime,
+        type_definition, states, 9, color, 2.0, 1.0, mut rng)
+    assert runtime.state_index == 1 && runtime.transition_state_index == -1
+    assert std.f32.abs(runtime.variables.
+        particle_state_randomized_multipliers.scale - 4.0) < 0.0001
+}
+
+test "particle system type initialization and target counts" {
+    let state = FxParticleSystemTypeState {
+        duration_lower_bound: 2.0, duration_upper_bound: 2.0,
+        ..FxParticleSystemTypeState {
+            name: [0; 32],
+            duration_lower_bound: 0.0, duration_upper_bound: 0.0,
+            transition_time_lower_bound: 0.0,
+            transition_time_upper_bound: 0.0, flags: 0,
+            variables: fx_particle_system_type_state_variables_empty(),
+            unused5c: [0; 21], particle_creation_physics: 0,
+            particle_update_physics: 0,
+            physics_constants: FxParticleTagBlock {
+                count: 0, address: 0, definition: 0,
+            },
+        }
+    }
+    let states: [FxParticleSystemTypeState; 1] = [state]
+    let type_runtime = fx_particle_system_type_runtime_empty()
+    let rng = fx_particle_random_new(1)
+    assert fx_particle_system_type_initialize(mut type_runtime, states,
+        mut rng)
+    assert type_runtime.state_index == 0 &&
+        type_runtime.transition_state_index == -1
+    assert type_runtime.states_moving_forward == 1 &&
+        type_runtime.time_left_in_state == 2.0
+    let empty_states: [FxParticleSystemTypeState; 0] = []
+    assert !fx_particle_system_type_initialize(
+        mut fx_particle_system_type_runtime_empty(), empty_states, mut rng)
+
+    let init = fx_particle_system_new_particles_target_count(true,
+        FX_PARTICLE_SYSTEM_DEFINITIONS_INITIAL_COUNT_SCALES, 5, 10.0,
+        0, 0.0, 1.5, 0.1)
+    assert init.target_particle_count == 8 // (5*1.5+0.5) -> 8
+    let init_unscaled = fx_particle_system_new_particles_target_count(true,
+        0, 5, 10.0, 0, 0.0, 1.5, 0.1)
+    assert init_unscaled.target_particle_count == 5
+    let accumulate = fx_particle_system_new_particles_target_count(false,
+        0, 0, 10.0, 4, 0.9, 1.0, 0.2)
+    // whole = 2, fractional 0.9 + 0 = 0.9; target 6, fractional 0.9
+    assert accumulate.target_particle_count == 6
+    assert std.f32.abs(accumulate.fractional_particle_count - 0.9) < 0.0001
+    let overflow = fx_particle_system_new_particles_target_count(false,
+        0, 0, 10.0, 4, 0.95, 1.0, 0.02)
+    // whole = 0, fractional 0.95 + 0.2 = 1.15 -> target 5, frac 0.15
+    assert overflow.target_particle_count == 5
+    assert std.f32.abs(overflow.fractional_particle_count - 0.15) < 0.0001
+
+    assert std.f32.abs(fx_particle_system_minimum_count_time_scale(2, 5.0, 1.0) -
+        FX_PARTICLE_SYSTEMS_MINIMUM_COUNT_TIME_SCALE) < 0.0001
+    assert fx_particle_system_minimum_count_time_scale(5, 5.0, 1.0) == 1.0
+}
+
+test "particle system particle state loop and motion" {
+    let state0 = FxParticleSystemTypeParticleState {
+        name: [0; 32],
+        duration_lower_bound: 1.0, duration_upper_bound: 1.0,
+        transition_time_lower_bound: 0.5, transition_time_upper_bound: 0.5,
+        bitmaps: FxParticleTagReference {
+            group_tag: 0, name: 0, name_length: 0, index: 0,
+        },
+        sequence_index: 0, pad42: 0, unused44: 0,
+        scale_lower_bound: 1.0, scale_upper_bound: 1.0,
+        animation_rate_lower_bound: 2.0, animation_rate_upper_bound: 2.0,
+        rotation_rate_lower_bound: 3.0, rotation_rate_upper_bound: 3.0,
+        color_lower_bound: FxParticleArgbColor {
+            alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0,
+        },
+        color_upper_bound: FxParticleArgbColor {
+            alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0,
+        },
+        variables: FxParticleSystemParticleStateMultipliers { radius: 1.0 },
+        point_physics: FxParticleTagReference {
+            group_tag: 0, name: 0, name_length: 0, index: 0,
+        },
+        reserved94: [0; 0x24],
+        shader: FxParticleSystemShaderEffect { reserved: [0; 0xB4] },
+        reserved16c: [0; 0xC],
+    }
+    let state1 = FxParticleSystemTypeParticleState {
+        sequence_index: 1, ..state0
+    }
+    let particle_states: [FxParticleSystemTypeParticleState; 2] =
+        [state0, state1]
+    let particle = fx_particle_system_particle_empty()
+    let rng = fx_particle_random_new(9)
+    assert fx_particle_system_particle_initialize(mut particle, mut rng) >= 0.0
+    assert particle.valid == 1 && particle.sprite_index == -1.0 &&
+        particle.state_index == -1
+    let flags = FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATES_LOOP
+    // First update initializes state 0 with its duration.
+    assert fx_particle_system_particle_update_state(mut particle, flags,
+        particle_states, 0.25, mut rng)
+    assert particle.state_index == 0
+    // State 0 initialization overwrites time_left with its full duration.
+    assert std.f32.abs(particle.time_left_in_state - 1.0) < 0.0001
+    assert particle.randomized_variables.rotation_rate == 3.0
+    // Next update crosses below zero and starts the transition to state 1.
+    assert fx_particle_system_particle_update_state(mut particle, flags,
+        particle_states, 1.25, mut rng)
+    assert particle.state_index == 0 && particle.transition_state_index == 1
+    // The randomized variables remain state 0 while transitioning.
+    let type_runtime = FxParticleSystemTypeRuntime {
+        variables: FxParticleSystemTypeStateVariables {
+            particle_state_randomized_multipliers:
+                FxParticleSystemRandomizedVariables {
+                    scale: 1.0, animation_rate: 1.0, rotation_rate: 1.0,
+                    color: FxParticleArgbColor {
+                        alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0,
+                    },
+                },
+            particle_state_multipliers:
+                FxParticleSystemParticleStateMultipliers { radius: 1.0 },
+            minimum_particle_count: 0.0, particle_creation_rate: 0.0,
+        },
+        ..fx_particle_system_type_runtime_empty()
+    }
+    let before = particle.rotation
+    fx_particle_system_particle_update_motion(mut particle, type_runtime,
+        particle.transition_state_index != -1, 0.5)
+    assert particle.rotation != before
+
+    let invalid = FxParticleSystemParticle { valid: 0, ..particle }
+    assert !fx_particle_system_particle_update_state(mut invalid, flags,
+        particle_states, 0.1, mut rng)
+    assert invalid.state_index == -1
+}
+
+test "particle system creation physics and death flags" {
+    let particle = fx_particle_system_particle_empty()
+    let explosion = fx_particle_system_new_particle_explosion(mut particle,
+        cam_point3(10.0, 0.0, 5.0), cam_vector3(1.0, 0.0, 0.0), true,
+        2.0, 3.0, 4.0, cam_vector3(1.0, 0.0, -1.0))
+    // Spread velocity = (2, 0, -3); grounded flips z to +3, position is
+    // marker + spread, intensity scales velocity and adds system velocity.
+    assert std.f32.abs(explosion.position.x - 12.0) < 0.0001
+    assert std.f32.abs(explosion.position.z - 8.0) < 0.0001
+    assert std.f32.abs(explosion.velocity.i - 9.0) < 0.0001
+    assert std.f32.abs(explosion.velocity.k - 12.0) < 0.0001
+    // Axis starts as (spread.i, spread.j, 0) = (2, 0, 0) and rotates 90
+    // degrees counter-clockwise about up to (0, 2, 0).
+    assert std.f32.abs(explosion.axis.i) < 0.0001 &&
+        std.f32.abs(explosion.axis.j - 2.0) < 0.0001
+    let jet = fx_particle_system_new_particle_jet(
+        mut fx_particle_system_particle_empty(),
+        cam_point3(1.0, 2.0, 3.0), cam_vector3(0.0, 1.0, 0.0),
+        cam_vector3(5.0, 0.0, 0.0), 30.0, 0.5, true,
+        cam_vector3(1.0, 0.0, 0.0))
+    assert jet.position.x == 1.0 && jet.position.y == 2.0
+    // velocity=1 tick/sec; spread .5; directed .5 forward + .5 random + system
+    assert std.f32.abs(jet.velocity.i - 5.5) < 0.0001
+    assert std.f32.abs(jet.velocity.j - 0.5) < 0.0001
+    // axis = cross(velocity, up) = (velocity.j, -velocity.i, 0)
+    assert std.f32.abs(jet.axis.i - 0.5) < 0.0001
+    assert std.f32.abs(jet.axis.j + 5.5) < 0.0001
+
+    let dead_particle = fx_particle_system_particle_empty()
+    fx_particle_system_particle_apply_collision_death(mut dead_particle,
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_ON_GROUND,
+        FX_PARTICLES_POINT_PHYSICS_COLLIDED_STRUCTURE)
+    assert dead_particle.valid == 0
+    let alive_particle = fx_particle_system_particle_empty()
+    alive_particle.valid = 1
+    fx_particle_system_particle_apply_collision_death(mut alive_particle,
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_IN_AIR,
+        FX_PARTICLES_POINT_PHYSICS_IN_WATER)
+    assert alive_particle.valid == 1
+    assert fx_particle_system_should_delete(0, -1)
+    assert !fx_particle_system_should_delete(1, -1)
+    assert !fx_particle_system_should_delete(0, 4)
+}
+
+test "particle system render weights, sequences and lighting" {
+    let state0 = FxParticleSystemTypeParticleState {
+        name: [0; 32],
+        duration_lower_bound: 0.0, duration_upper_bound: 0.0,
+        transition_time_lower_bound: 0.0, transition_time_upper_bound: 0.0,
+        bitmaps: FxParticleTagReference {
+            group_tag: 0, name: 0, name_length: 0, index: 0,
+        },
+        sequence_index: 1, pad42: 0, unused44: 0,
+        scale_lower_bound: 0.0, scale_upper_bound: 0.0,
+        animation_rate_lower_bound: 0.0, animation_rate_upper_bound: 0.0,
+        rotation_rate_lower_bound: 0.0, rotation_rate_upper_bound: 0.0,
+        color_lower_bound: FxParticleArgbColor {
+            alpha: 0.0, red: 0.0, green: 0.0, blue: 0.0,
+        },
+        color_upper_bound: FxParticleArgbColor {
+            alpha: 0.0, red: 0.0, green: 0.0, blue: 0.0,
+        },
+        variables: FxParticleSystemParticleStateMultipliers { radius: 0.0 },
+        point_physics: FxParticleTagReference {
+            group_tag: 0, name: 0, name_length: 0, index: 0,
+        },
+        reserved94: [0; 0x24],
+        shader: FxParticleSystemShaderEffect { reserved: [0; 0xB4] },
+        reserved16c: [0; 0xC],
+    }
+    let type_definition = FxParticleSystemType {
+        name: [0; 32], flags: 0, initial_particle_count: 0, pad26: 0,
+        complex_sprite_render_mode:
+            FX_PARTICLE_SYSTEM_DEFINITIONS_COMPLEX_SPRITE_ROTATIONAL,
+        sprite_render_mode: 0,
+        variables: FxParticleSystemParticleStateMultipliers { radius: 1.0 },
+        reserved30: [0; 0x24], initial_particle_creation_physics: 0,
+        pad56: 0, physics_flags: 0,
+        physics_constants: FxParticleTagBlock {
+            count: 0, address: 0, definition: 0,
+        },
+        type_states: FxParticleTagBlock { count: 0, address: 0, definition: 0 },
+        particle_states: FxParticleTagBlock {
+            count: 0, address: 0, definition: 0,
+        },
+    }
+    let type_runtime = FxParticleSystemTypeRuntime {
+        variables: FxParticleSystemTypeStateVariables {
+            particle_state_randomized_multipliers:
+                FxParticleSystemRandomizedVariables {
+                    scale: 2.0, animation_rate: 1.0, rotation_rate: 1.0,
+                    color: FxParticleArgbColor {
+                        alpha: 0.5, red: 0.5, green: 0.5, blue: 0.5,
+                    },
+                },
+            particle_state_multipliers:
+                FxParticleSystemParticleStateMultipliers { radius: 1.0 },
+            minimum_particle_count: 0.0, particle_creation_rate: 0.0,
+        },
+        ..fx_particle_system_type_runtime_empty()
+    }
+    let particle = FxParticleSystemParticle {
+        randomized_variables: FxParticleSystemRandomizedVariables {
+            scale: 1.5, animation_rate: 2.0, rotation_rate: 3.0,
+            color: FxParticleArgbColor {
+                alpha: 0.4, red: 0.8, green: 0.6, blue: 0.2,
+            },
+        },
+        transition_randomized_variables:
+            FxParticleSystemRandomizedVariables {
+                scale: 0.5, animation_rate: 1.0, rotation_rate: 1.0,
+                color: FxParticleArgbColor {
+                    alpha: 0.2, red: 0.2, green: 0.4, blue: 0.6,
+                },
+            },
+        time_left_in_state: 0.5, state_length: 1.0,
+        ..fx_particle_system_particle_empty()
+    }
+    let transition = FxParticleSystemTypeParticleState {
+        sequence_index: 2, ..state0
+    }
+    let shader = FxParticleSystemShaderPolicy {
+        present: true, framebuffer_blend_function: 0,
+        primary_map_flags: 1,
+    }
+    let transition_shader = FxParticleSystemShaderPolicy {
+        present: true, framebuffer_blend_function: 0,
+        primary_map_flags: 1,
+    }
+    let sequence_sprites: [i32; 4] = [2, 3, 4, 0]
+    let weights = fx_particle_system_render_weights(type_definition,
+        type_runtime, particle, state0, transition, shader,
+        transition_shader, true, sequence_sprites)
+    // Rotational mode takes the state's sequence + 1 = 2 (exists, 4 sprites).
+    assert weights.valid && weights.rotational && weights.sequence_index == 2
+    // Equal shaders and state sequences? state0 seq=1 vs transition seq=2, so
+    // transition weight stays 0.5.
+    assert std.f32.abs(weights.state_weight - 0.5) < 0.0001
+    assert std.f32.abs(weights.transition_weight - 0.5) < 0.0001
+    assert std.f32.abs(weights.scale - 2.0) < 0.0001
+
+    // Same sequence and equal shaders coalesce the transition.
+    let transition_same = FxParticleSystemTypeParticleState {
+        sequence_index: 1, ..state0
+    }
+    let coalesced = fx_particle_system_render_weights(type_definition,
+        type_runtime, particle, state0, transition_same, shader,
+        transition_shader, true, sequence_sprites)
+    assert coalesced.state_weight == 1.0 &&
+        coalesced.transition_weight == 0.0
+
+    // Missing sprites for the selected sequence skip drawing.
+    let bad_sequence_sprites: [i32; 4] = [2, 3, 0, 4]
+    let missing = fx_particle_system_render_weights(type_definition,
+        type_runtime, particle, state0, transition, shader,
+        transition_shader, true, bad_sequence_sprites)
+    assert !missing.valid && missing.state_weight == 0.0 &&
+        missing.transition_weight == 0.0
+
+    let sprite_particle = FxParticleSystemParticle {
+        sprite_index: -1.0, ..fx_particle_system_particle_empty()
+    }
+    let rng = fx_particle_random_new(4)
+    let resolved = fx_particle_system_resolve_sprite_index(
+        mut sprite_particle, 3, mut rng)
+    assert resolved >= 0 && resolved < 3
+    assert sprite_particle.sprite_index == resolved.to_f32()
+    sprite_particle.sprite_index = -2.5
+    let wrapped = fx_particle_system_resolve_sprite_index(
+        mut sprite_particle, 3, mut rng)
+    assert wrapped == 1
+
+    assert fx_particle_system_shader_lit_by_lighting(shader)
+    let unlit_shader = FxParticleSystemShaderPolicy {
+        framebuffer_blend_function: 1, ..shader
+    }
+    assert !fx_particle_system_shader_lit_by_lighting(unlit_shader)
+    let color = FxParticleArgbColor {
+        alpha: 0.5, red: 1.0, green: 1.0, blue: 1.0,
+    }
+    let lit = fx_particle_system_render_lit_color(color,
+        FxParticleRgbColor { red: 0.5, green: 0.25, blue: 1.0 }, true)
+    assert lit.red == 0.5 && lit.green == 0.25 && lit.blue == 1.0
+    let unchanged = fx_particle_system_render_lit_color(color,
+        FxParticleRgbColor { red: 0.5, green: 0.25, blue: 1.0 }, false)
+    assert unchanged.red == 1.0
+    assert fx_particle_system_render_thinning_skip(2, false)
+    assert !fx_particle_system_render_thinning_skip(2, true)
+    assert !fx_particle_system_render_thinning_skip(1, false)
+}

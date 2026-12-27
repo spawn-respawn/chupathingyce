@@ -1,0 +1,164 @@
+namespace chupa.halo
+
+// Decal tag definition constants, flags, types and structure policy (port of
+// games/halo/effects/decal_definitions.h, plus the definition layout decoded
+// by games/halo/effects/decals.c). Tag block storage remains host-owned.
+
+pub const DECAL_DEF_GROUP_TAG: u32 = 0x64656361
+pub const DECAL_DEF_NUMBER_OF_LAYERS: i16 = 5
+
+// decal_definition_flag bit positions and masks.
+pub const DECAL_DEF_FLAG_GEOMETRY_INHERITED_BIT: i16 = 0
+pub const DECAL_DEF_FLAG_COLOR_INTERPOLATE_HSV_BIT: i16 = 1
+pub const DECAL_DEF_FLAG_COLOR_INTERPOLATE_FARTHEST_HUE_BIT: i16 = 2
+pub const DECAL_DEF_FLAG_NO_RANDOM_ROTATION_BIT: i16 = 3
+pub const DECAL_DEF_FLAG_WATER_EFFECT_BIT: i16 = 4
+pub const DECAL_DEF_FLAG_SNAP_TO_AXIS_BIT: i16 = 5
+pub const DECAL_DEF_FLAG_INCREMENTAL_COUNTER_BIT: i16 = 6
+pub const DECAL_DEF_FLAG_ANIMATION_LOOP_BIT: i16 = 7
+pub const DECAL_DEF_FLAG_PRESERVE_ASPECT_BIT: i16 = 8
+pub const DECAL_DEF_FLAG_COUNT: i16 = 9
+
+pub const DECAL_DEF_FLAG_GEOMETRY_INHERITED: u16 = 1
+pub const DECAL_DEF_FLAG_COLOR_INTERPOLATE_HSV: u16 = 2
+pub const DECAL_DEF_FLAG_COLOR_INTERPOLATE_FARTHEST_HUE: u16 = 4
+pub const DECAL_DEF_FLAG_NO_RANDOM_ROTATION: u16 = 8
+pub const DECAL_DEF_FLAG_WATER_EFFECT: u16 = 16
+pub const DECAL_DEF_FLAG_SNAP_TO_AXIS: u16 = 32
+pub const DECAL_DEF_FLAG_INCREMENTAL_COUNTER: u16 = 64
+pub const DECAL_DEF_FLAG_ANIMATION_LOOP: u16 = 128
+pub const DECAL_DEF_FLAG_PRESERVE_ASPECT: u16 = 256
+
+// decal_type.
+pub const DECAL_DEF_TYPE_SCRATCH: i16 = 0
+pub const DECAL_DEF_TYPE_SPLATTER: i16 = 1
+pub const DECAL_DEF_TYPE_BURN: i16 = 2
+pub const DECAL_DEF_TYPE_PAINTED_SIGN: i16 = 3
+pub const DECAL_DEF_TYPE_COUNT: i16 = 4
+
+pub const DECAL_DEF_DEFINITION_SIZE: u32 = 0x10C
+pub const DECAL_DEF_SHADER_MAP_OFFSET: u32 = 0xE4
+
+@repr(C) @derive(Copy)
+pub struct DecalRgbColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DecalDefinition {
+    flags: u16,
+    decal_type: i16,
+    layer: i16,
+    next_decal_chain_index: i32,
+    radius_lower_bound: f32,
+    radius_upper_bound: f32,
+    intensity_lower_bound: f32,
+    intensity_upper_bound: f32,
+    color_lower_bound: DecalRgbColor,
+    color_upper_bound: DecalRgbColor,
+    animation_loop_frame_index: i16,
+    animation_speed: i16,
+    lifetime_lower_bound: f32,
+    lifetime_upper_bound: f32,
+    decay_time_lower_bound: f32,
+    decay_time_upper_bound: f32,
+    shader_map_index: i32,
+    runtime_maximum_sprite_extent: f32,
+    runtime_incremental_counter: u16,
+}
+
+pub fn decal_rgb_color_new(red: f32, green: f32, blue: f32)
+    -> DecalRgbColor {
+    DecalRgbColor { red: red, green: green, blue: blue }
+}
+
+pub fn decal_definition_new() -> DecalDefinition {
+    DecalDefinition {
+        flags: 0, decal_type: DECAL_DEF_TYPE_SCRATCH, layer: 0,
+        next_decal_chain_index: -1,
+        radius_lower_bound: 0.0, radius_upper_bound: 0.0,
+        intensity_lower_bound: 1.0, intensity_upper_bound: 1.0,
+        color_lower_bound: DecalRgbColor {
+            red: 1.0, green: 1.0, blue: 1.0,
+        },
+        color_upper_bound: DecalRgbColor {
+            red: 1.0, green: 1.0, blue: 1.0,
+        },
+        animation_loop_frame_index: 0, animation_speed: 0,
+        lifetime_lower_bound: 0.0, lifetime_upper_bound: 0.0,
+        decay_time_lower_bound: 0.0, decay_time_upper_bound: 0.0,
+        shader_map_index: -1, runtime_maximum_sprite_extent: 1.0,
+        runtime_incremental_counter: 0,
+    }
+}
+
+pub fn decal_definition_flag_set(flags: u16, bit: i16) -> bool {
+    if bit < 0 || bit >= 16 { return false }
+    (flags.to_u32() & (1u32 << bit.to_u32())) != 0
+}
+
+// The two-bit interpolation mode used by rgb_colors_interpolate.
+pub fn decal_definition_color_interpolate_mode(flags: u16) -> u32 {
+    (flags.to_u32() >> DECAL_DEF_FLAG_COLOR_INTERPOLATE_HSV_BIT.to_u32()) & 3
+}
+
+pub fn decal_definition_type_valid(decal_type: i16) -> bool {
+    decal_type >= 0 && decal_type < DECAL_DEF_TYPE_COUNT
+}
+
+pub fn decal_definition_layer_valid(layer: i16) -> bool {
+    layer >= 0 && layer < DECAL_DEF_NUMBER_OF_LAYERS
+}
+
+pub fn decal_definition_preserves_aspect(flags: u16) -> bool {
+    decal_definition_flag_set(flags, DECAL_DEF_FLAG_PRESERVE_ASPECT_BIT)
+}
+
+pub fn decal_definition_no_random_rotation(flags: u16) -> bool {
+    decal_definition_flag_set(flags, DECAL_DEF_FLAG_NO_RANDOM_ROTATION_BIT)
+}
+
+pub fn decal_definition_geometry_inherited(flags: u16) -> bool {
+    decal_definition_flag_set(flags,
+        DECAL_DEF_FLAG_GEOMETRY_INHERITED_BIT)
+}
+
+pub fn decal_definition_water_effect(flags: u16) -> bool {
+    decal_definition_flag_set(flags, DECAL_DEF_FLAG_WATER_EFFECT_BIT)
+}
+
+pub fn decal_definition_snap_to_axis(flags: u16) -> bool {
+    decal_definition_flag_set(flags, DECAL_DEF_FLAG_SNAP_TO_AXIS_BIT)
+}
+
+pub fn decal_definition_incremental_counter(flags: u16) -> bool {
+    decal_definition_flag_set(flags, DECAL_DEF_FLAG_INCREMENTAL_COUNTER_BIT)
+}
+
+pub fn decal_definition_animation_loops(flags: u16) -> bool {
+    decal_definition_flag_set(flags, DECAL_DEF_FLAG_ANIMATION_LOOP_BIT)
+}
+
+test "decal definitions flags types and layers" {
+    assert DECAL_DEF_GROUP_TAG == 0x64656361
+    assert DECAL_DEF_NUMBER_OF_LAYERS == 5
+    let flags: u16 = DECAL_DEF_FLAG_GEOMETRY_INHERITED |
+        DECAL_DEF_FLAG_COLOR_INTERPOLATE_HSV |
+        DECAL_DEF_FLAG_PRESERVE_ASPECT
+    assert decal_definition_geometry_inherited(flags)
+    assert decal_definition_preserves_aspect(flags)
+    assert decal_definition_color_interpolate_mode(flags) == 1
+    assert decal_definition_color_interpolate_mode(
+        flags | DECAL_DEF_FLAG_COLOR_INTERPOLATE_FARTHEST_HUE) == 3
+    assert !decal_definition_no_random_rotation(flags)
+    assert decal_definition_type_valid(DECAL_DEF_TYPE_PAINTED_SIGN)
+    assert !decal_definition_type_valid(4)
+    assert decal_definition_layer_valid(4)
+    assert !decal_definition_layer_valid(5)
+    let definition = decal_definition_new()
+    assert definition.decal_type == DECAL_DEF_TYPE_SCRATCH
+    assert definition.shader_map_index == -1
+    assert definition.runtime_maximum_sprite_extent == 1.0
+}

@@ -1,0 +1,1723 @@
+namespace chupa.halo
+
+// Sound manager policy (port of games/halo/sound/sound_manager.c and
+// sound_manager.h). Datum pools, tag definitions, sound cache requests and
+// the platform sound interface are caller-supplied adapter boundaries; this
+// module owns channel-type compatibility, voice allocation/preemption and
+// instance limiting, fade/timing calculations, source distance/audibility,
+// master gain policy, channel queue/state transitions and the channel property
+// calculations passed to the platform mixer.
+
+pub const SND_MANAGER_NONE: i32 = -1
+pub const SND_MANAGER_MAXIMUM_SOUND_CHANNELS: u32 = 256
+pub const SND_MANAGER_MAXIMUM_SOUND_CALLBACK_DATA: u32 = 0x30
+pub const SND_MANAGER_MAXIMUM_SOUND_INSTANCES_PER_DEFINITION: i32 = 16
+pub const SND_MANAGER_MAXIMUM_SOUND_INSTANCES_PER_OBJECT_PER_DEFINITION: i32 = 16
+pub const SND_MANAGER_MAXIMUM_DETAIL_SOUNDS_PER_LOOPING_SOUND: u32 = 32
+pub const SND_MANAGER_MAXIMUM_TRACKS_PER_LOOPING_SOUND: u32 = 4
+pub const SND_MANAGER_MAXIMUM_NUMBER_OF_LOCAL_PLAYERS: u32 = 4
+pub const SND_MANAGER_MAXIMUM_SOUND_PACKETS: u32 = 4
+pub const SND_MANAGER_SOUND_CACHE_BYTES: u32 = 0x400000
+
+pub const SND_MANAGER_SPEED_OF_SOUND: f32 = 8.9647064
+pub const SND_MANAGER_SPEED_OF_SOUND_THRESHOLD: i32 = 250
+pub const SND_MANAGER_PRIORITY_EPSILON: f32 = 0.1
+pub const SND_MANAGER_FADE_EXPONENT: f32 = 2.5
+pub const SND_MANAGER_SOUND_GAIN_UNDER_DIALOG: f32 = 0.7
+pub const SND_MANAGER_PITCH_RANGE_FADE_TIME: f32 = 0.5
+pub const SND_MANAGER_INAUDIBLE_FADE_OUT_TIME: f32 = 2.0
+pub const SND_MANAGER_INAUDIBLE_FADE_BACK_IN_TIME: f32 = 0.5
+pub const SND_MANAGER_PLAYER_FADE_OUT_TIME: f32 = 0.3
+pub const SND_MANAGER_DIALOG_SLACK_TICKS: i32 = 10
+
+pub const SND_MANAGER_DIALOG_GAIN_RATE: f32 = 0.03
+pub const SND_MANAGER_NONDIALOG_GAIN_RATE: f32 = 0.007
+
+pub const SND_MANAGER_PROMOTION_DONT: i16 = 0
+pub const SND_MANAGER_PROMOTION_DO: i16 = 1
+pub const SND_MANAGER_PROMOTION_DONT_PLAY: i16 = 2
+
+pub const SND_MANAGER_SPATIALIZATION_NONE: i16 = 0
+pub const SND_MANAGER_SPATIALIZATION_ABSOLUTE: i16 = 1
+pub const SND_MANAGER_SPATIALIZATION_RELATIVE: i16 = 2
+
+pub const SND_MANAGER_SOUND_IMPULSE: i16 = 0
+pub const SND_MANAGER_SOUND_START_TRACK: i16 = 1
+pub const SND_MANAGER_SOUND_LOOP_TRACK: i16 = 2
+pub const SND_MANAGER_SOUND_STOPPING_TRACK: i16 = 3
+pub const SND_MANAGER_SOUND_STOP_TRACK: i16 = 4
+
+pub const SND_MANAGER_FADE_MODE_LINEAR: i16 = 0
+pub const SND_MANAGER_FADE_MODE_CROSSFADE: i16 = 1
+
+pub const SND_MANAGER_CACHE_MISS_DISCARD: i16 = 0
+pub const SND_MANAGER_CACHE_MISS_POSTPONE: i16 = 1
+
+pub const SND_MANAGER_ENCODING_MONO: i16 = 0
+pub const SND_MANAGER_ENCODING_STEREO: i16 = 1
+
+pub const SND_MANAGER_COMPRESSION_NONE: i16 = 0
+pub const SND_MANAGER_COMPRESSION_XBOX_ADPCM: i16 = 1
+pub const SND_MANAGER_COMPRESSION_IMA_ADPCM: i16 = 2
+pub const SND_MANAGER_COMPRESSION_OGG: i16 = 3
+
+pub const SND_MANAGER_CHANNEL_FLAG_3D: i16 = 1
+pub const SND_MANAGER_CHANNEL_FLAG_STEREO: i16 = 2
+pub const SND_MANAGER_CHANNEL_FLAG_44K: i16 = 4
+pub const SND_MANAGER_CHANNEL_FLAG_COMPRESSED: i16 = 8
+
+pub const SND_MANAGER_CHANNEL_STATE_IDLE: i16 = 0
+pub const SND_MANAGER_CHANNEL_STATE_PLAYING: i16 = 1
+pub const SND_MANAGER_CHANNEL_STATE_QUEUED: i16 = 2
+
+pub const SND_MANAGER_REFRESH_START: i16 = 0
+pub const SND_MANAGER_REFRESH_LOOP: i16 = 1
+pub const SND_MANAGER_REFRESH_STOP: i16 = 2
+
+pub const SND_MANAGER_TRACK_NONE: i16 = 0
+pub const SND_MANAGER_TRACK_LOOP_TRACK: i16 = 1
+pub const SND_MANAGER_TRACK_LOOP_IMPULSE: i16 = 2
+pub const SND_MANAGER_TRACK_OBJECT_IMPULSE: i16 = 3
+
+pub const SND_MANAGER_DATUM_FLAG_DELAYED: u32 = 1
+pub const SND_MANAGER_DATUM_FLAG_CACHED: u32 = 2
+pub const SND_MANAGER_DATUM_FLAG_INAUDIBLE: u32 = 4
+pub const SND_MANAGER_DATUM_FLAG_WAITING_FOR_CACHE: u32 = 8
+
+pub const SND_MANAGER_LOOPING_TRACK_FLAG_FADE_IN_AT_START: u32 = 1
+pub const SND_MANAGER_LOOPING_TRACK_FLAG_FADE_OUT_AT_STOP: u32 = 2
+pub const SND_MANAGER_LOOPING_TRACK_FLAG_FADE_IN_ALTERNATE: u32 = 4
+
+pub const SND_MANAGER_SOUND_DEFINITION_LINKED_PERMUTATIONS: u32 = 2
+pub const SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER: u32 = 0x80000000
+
+pub const SND_MANAGER_LOOPING_FAKE_IMPULSE_SOUND: u32 = 2
+
+@repr(C) @derive(Copy)
+pub struct SndManagerPoint3 {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerVector3 {
+    i: f32,
+    j: f32,
+    k: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerGameLocation {
+    cluster_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerLocation {
+    position: SndManagerPoint3,
+    forward: SndManagerVector3,
+    translational_velocity: SndManagerVector3,
+    game_location: SndManagerGameLocation,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerSource {
+    spatialization_mode: i16,
+    pad_2: i16,
+    scale: f32,
+    gain: f32,
+    location: SndManagerLocation,
+    obstruction: f32,
+    occlusion: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerListener {
+    valid: bool,
+    underwater: bool,
+    position: SndManagerPoint3,
+    forward: SndManagerVector3,
+    up: SndManagerVector3,
+    velocity: SndManagerVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerCompatibility {
+    mono_44k_enabled: bool,
+    stereo_3d_enabled: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerDefinition {
+    flags: u32,
+    sound_class: i16,
+    sample_rate: i16,
+    encoding: i16,
+    compression: i16,
+    random_pitch_lower: f32,
+    random_pitch_upper: f32,
+    inner_cone_angle: f32,
+    outer_cone_angle: f32,
+    outer_cone_gain: f32,
+    gain_modifier: f32,
+    maximum_bend_per_second: f32,
+    zero_skip_fraction_modifier: f32,
+    zero_gain_modifier: f32,
+    zero_pitch_modifier: f32,
+    one_skip_fraction_modifier: f32,
+    one_gain_modifier: f32,
+    one_pitch_modifier: f32,
+    promotion_sound_index: i32,
+    promotion_count: i16,
+    longest_permutation_length: i32,
+    promotion_counter: i32,
+    promotion_time: i32,
+    scripting_time: i32,
+    scripting_sound_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerSoundClassPolicy {
+    maximum_number_per_definition: i16,
+    maximum_number_per_object: i16,
+    preemption_time: i32,
+    speech: bool,
+    priority: i16,
+    cache_miss_mode: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerPlayableInput {
+    pitch_range_count: i32,
+    first_pitch_range_permutation_count: i32,
+    sound_class_disabled: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerPromotionState {
+    promotion_count: i16,
+    promotion_sound_index: i32,
+    longest_permutation_length: i32,
+    promotion_counter: i32,
+    promotion_time: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerFadeState {
+    interpolation_start: f32,
+    interpolation_end: f32,
+    start_time: i32,
+    stop_time: i32,
+    mode: i16,
+    pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerChannelDatum {
+    sound_index: i32,
+    type_flags: i16,
+    pad_6: i16,
+    estimated_tick_time: f32,
+    pitch: f32,
+    has_playing_permutation: bool,
+    has_queued_permutation: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerSoundSnapshot {
+    sound_type: i16,
+    flags: u32,
+    listener_index: i16,
+    pad_12: i16,
+    definition_index: i32,
+    source_identifier: i32,
+    source: SndManagerSource,
+    start_time: i32,
+    pitch: f32,
+    playing_channel_index: i16,
+    pitch_range_index: i16,
+    permutation_index: i16,
+    loop_track_index: i16,
+    track_kind: i16,
+    pad_82: i16,
+    class_priority: i16,
+    pad_86: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerChannelSummary {
+    like_definition_count: i16,
+    like_definition_channels: [i16; 16],
+    maximum_instance_count: i16,
+    like_source_count: i16,
+    like_source_channels: [i16; 16],
+    maximum_source_instance_count: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerPlatformChannelProperties {
+    minimum_distance: f32,
+    maximum_distance: f32,
+    pitch: f32,
+    gain: f32,
+    cone_inside_angle: f32,
+    cone_outside_angle: f32,
+    cone_outside_gain: f32,
+    reverb_attenuation: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerObstructionContext {
+    source_cluster_index: i16,
+    camera_cluster_index: i16,
+    cluster_count: i32,
+    encoded_sound_distance: u8,
+    pvs_visible: bool,
+    ray_obstructed: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerAudibleResult {
+    listener_index: i16,
+    obstruction: f32,
+    occlusion: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerChannelQueueState {
+    has_playing: bool,
+    has_queued: bool,
+    estimated_tick_time: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerChannelQueueResult {
+    state: SndManagerChannelQueueState,
+    released_queued: bool,
+    queued_behind_playing: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerChannelStopResult {
+    has_playing: bool,
+    has_queued: bool,
+    released_playing: bool,
+    released_queued: bool,
+    stop_platform_channel: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerChannelStateResult {
+    state: i16,
+    has_playing: bool,
+    has_queued: bool,
+    estimated_tick_time: f32,
+    released_playing: bool,
+    released_queued: bool,
+    promoted_queued: bool,
+    cache_request_failed_after_promotion: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerMasterGainInput {
+    sound_class: i16,
+    class_gain: f32,
+    music_volume: f32,
+    effects_volume: f32,
+    mcc_campaign_gain_music: f32,
+    mcc_campaign_gain_effects: f32,
+    opensauce_music_gain: f32,
+    opensauce_effects_gain: f32,
+    nondialog_gain: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerImpulsePropertiesInput {
+    sound_class: i16,
+    zero_gain_modifier: f32,
+    one_gain_modifier: f32,
+    gain_modifier: f32,
+    source_gain: f32,
+    source_scale: f32,
+    fade: f32,
+    master_gain: f32,
+    sound_pitch: f32,
+    permutation_gain: f32,
+    playback_rate: f32,
+    minimum_distance: f32,
+    maximum_distance: f32,
+    inner_cone_angle: f32,
+    outer_cone_angle: f32,
+    outer_cone_gain: f32,
+    reverb_attenuation: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerLoopingPropertiesInput {
+    sound_class: i16,
+    master_gain: f32,
+    track_gain: f32,
+    gain_modifier: f32,
+    zero_gain_modifier: f32,
+    one_gain_modifier: f32,
+    source_gain: f32,
+    source_scale: f32,
+    fade: f32,
+    sound_pitch: f32,
+    zero_pitch_modifier: f32,
+    one_pitch_modifier: f32,
+    channel_pitch: f32,
+    natural_pitch: f32,
+    maximum_bend_per_second: f32,
+    permutation_gain: f32,
+    playback_rate: f32,
+    minimum_distance: f32,
+    maximum_distance: f32,
+    inner_cone_angle: f32,
+    outer_cone_angle: f32,
+    outer_cone_gain: f32,
+    reverb_attenuation: f32,
+    starting: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerLoopingPropertiesResult {
+    properties: SndManagerPlatformChannelProperties,
+    pitch: f32,
+}
+
+pub fn snd_manager_point3(x: f32, y: f32, z: f32) -> SndManagerPoint3 {
+    SndManagerPoint3 { x: x, y: y, z: z }
+}
+
+pub fn snd_manager_vector3(i: f32, j: f32, k: f32) -> SndManagerVector3 {
+    SndManagerVector3 { i: i, j: j, k: k }
+}
+
+pub fn snd_manager_location_empty() -> SndManagerLocation {
+    SndManagerLocation {
+        position: SndManagerPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        forward: SndManagerVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        translational_velocity: SndManagerVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        game_location: SndManagerGameLocation { cluster_index: -1 },
+    }
+}
+
+pub fn snd_manager_source_empty() -> SndManagerSource {
+    SndManagerSource {
+        spatialization_mode: SND_MANAGER_SPATIALIZATION_NONE,
+        pad_2: 0,
+        scale: 1.0,
+        gain: 1.0,
+        location: snd_manager_location_empty(),
+        obstruction: 0.0,
+        occlusion: 0.0,
+    }
+}
+
+pub fn snd_manager_listener_empty() -> SndManagerListener {
+    SndManagerListener {
+        valid: false,
+        underwater: false,
+        position: SndManagerPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        forward: SndManagerVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        up: SndManagerVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        velocity: SndManagerVector3 { i: 0.0, j: 0.0, k: 0.0 },
+    }
+}
+
+pub fn snd_manager_compatibility_halo_ce() -> SndManagerCompatibility {
+    SndManagerCompatibility {
+        mono_44k_enabled: false,
+        stereo_3d_enabled: false,
+    }
+}
+
+pub fn snd_manager_compatibility_halo2() -> SndManagerCompatibility {
+    SndManagerCompatibility {
+        mono_44k_enabled: true,
+        stereo_3d_enabled: true,
+    }
+}
+
+pub fn snd_manager_definition_empty() -> SndManagerDefinition {
+    SndManagerDefinition {
+        flags: 0,
+        sound_class: 0,
+        sample_rate: 0,
+        encoding: SND_MANAGER_ENCODING_MONO,
+        compression: SND_MANAGER_COMPRESSION_XBOX_ADPCM,
+        random_pitch_lower: 1.0,
+        random_pitch_upper: 1.0,
+        inner_cone_angle: 0.0,
+        outer_cone_angle: 0.0,
+        outer_cone_gain: 1.0,
+        gain_modifier: 1.0,
+        maximum_bend_per_second: 0.0,
+        zero_skip_fraction_modifier: 0.0,
+        zero_gain_modifier: 0.0,
+        zero_pitch_modifier: 1.0,
+        one_skip_fraction_modifier: 1.0,
+        one_gain_modifier: 1.0,
+        one_pitch_modifier: 1.0,
+        promotion_sound_index: -1,
+        promotion_count: 0,
+        longest_permutation_length: 0,
+        promotion_counter: 0,
+        promotion_time: 0,
+        scripting_time: -1,
+        scripting_sound_index: -1,
+    }
+}
+
+pub fn snd_manager_sound_class_policy_empty() -> SndManagerSoundClassPolicy {
+    SndManagerSoundClassPolicy {
+        maximum_number_per_definition: 16,
+        maximum_number_per_object: 16,
+        preemption_time: 0,
+        speech: false,
+        priority: 0,
+        cache_miss_mode: SND_MANAGER_CACHE_MISS_POSTPONE,
+    }
+}
+
+pub fn snd_manager_fade_empty() -> SndManagerFadeState {
+    SndManagerFadeState {
+        interpolation_start: 1.0,
+        interpolation_end: 1.0,
+        start_time: 0,
+        stop_time: 0,
+        mode: SND_MANAGER_FADE_MODE_LINEAR,
+        pad: 0,
+    }
+}
+
+pub fn snd_manager_channel_empty() -> SndManagerChannelDatum {
+    SndManagerChannelDatum {
+        sound_index: -1,
+        type_flags: SND_MANAGER_CHANNEL_FLAG_3D |
+            SND_MANAGER_CHANNEL_FLAG_COMPRESSED,
+        pad_6: 0,
+        estimated_tick_time: 0.0,
+        pitch: 1.0,
+        has_playing_permutation: false,
+        has_queued_permutation: false,
+    }
+}
+
+pub fn snd_manager_sound_snapshot_empty() -> SndManagerSoundSnapshot {
+    SndManagerSoundSnapshot {
+        sound_type: SND_MANAGER_SOUND_IMPULSE,
+        flags: 0,
+        listener_index: 0,
+        pad_12: 0,
+        definition_index: -1,
+        source_identifier: -1,
+        source: snd_manager_source_empty(),
+        start_time: 0,
+        pitch: 1.0,
+        playing_channel_index: -1,
+        pitch_range_index: -1,
+        permutation_index: -1,
+        loop_track_index: -1,
+        track_kind: SND_MANAGER_TRACK_NONE,
+        pad_82: 0,
+        class_priority: 0,
+        pad_86: 0,
+    }
+}
+
+pub fn snd_manager_channel_summary_empty() -> SndManagerChannelSummary {
+    SndManagerChannelSummary {
+        like_definition_count: 0,
+        like_definition_channels: [0; 16],
+        maximum_instance_count: 0,
+        like_source_count: 0,
+        like_source_channels: [0; 16],
+        maximum_source_instance_count: 0,
+    }
+}
+
+pub fn snd_manager_platform_channel_properties_empty()
+    -> SndManagerPlatformChannelProperties {
+    SndManagerPlatformChannelProperties {
+        minimum_distance: 0.0,
+        maximum_distance: 0.0,
+        pitch: 0.0,
+        gain: 0.0,
+        cone_inside_angle: 0.0,
+        cone_outside_angle: 0.0,
+        cone_outside_gain: 0.0,
+        reverb_attenuation: 0.0,
+    }
+}
+
+pub fn snd_manager_obstruction_context_empty()
+    -> SndManagerObstructionContext {
+    SndManagerObstructionContext {
+        source_cluster_index: -1,
+        camera_cluster_index: -1,
+        cluster_count: 0,
+        encoded_sound_distance: 0,
+        pvs_visible: false,
+        ray_obstructed: false,
+    }
+}
+
+pub fn snd_manager_channel_queue_state_empty()
+    -> SndManagerChannelQueueState {
+    SndManagerChannelQueueState {
+        has_playing: false,
+        has_queued: false,
+        estimated_tick_time: 0.0,
+    }
+}
+
+pub fn snd_manager_master_gain_input_empty()
+    -> SndManagerMasterGainInput {
+    SndManagerMasterGainInput {
+        sound_class: 0,
+        class_gain: 1.0,
+        music_volume: 1.0,
+        effects_volume: 1.0,
+        mcc_campaign_gain_music: 1.0,
+        mcc_campaign_gain_effects: 1.0,
+        opensauce_music_gain: 1.0,
+        opensauce_effects_gain: 1.0,
+        nondialog_gain: 1.0,
+    }
+}
+
+pub fn sound_manager_sound_valid_for_channel(
+    compression: i16,
+    encoding: i16,
+    sample_rate: i16,
+    spatialization_mode: i16,
+    channel_type_flags: i16,
+    compat: SndManagerCompatibility) -> bool {
+    let compressed =
+        (channel_type_flags & SND_MANAGER_CHANNEL_FLAG_COMPRESSED) != 0
+    let stereo =
+        (channel_type_flags & SND_MANAGER_CHANNEL_FLAG_STEREO) != 0
+    let is_44k =
+        (channel_type_flags & SND_MANAGER_CHANNEL_FLAG_44K) != 0
+    let is_3d =
+        (channel_type_flags & SND_MANAGER_CHANNEL_FLAG_3D) != 0
+    let is_2d_position = spatialization_mode == SND_MANAGER_SPATIALIZATION_NONE
+
+    if (!compressed) != (compression == SND_MANAGER_COMPRESSION_NONE) {
+        return false
+    }
+    if (!stereo) != (encoding == SND_MANAGER_ENCODING_MONO) {
+        return false
+    }
+    if is_44k != (sample_rate != 0) {
+        return false
+    }
+    if !compat.mono_44k_enabled && !stereo && is_44k {
+        return false
+    }
+    if stereo {
+        if compat.stereo_3d_enabled {
+            if (!is_3d) != is_2d_position { return false }
+        } else if is_3d {
+            return false
+        }
+    }
+    if !stereo && ((!is_3d) != is_2d_position) {
+        return false
+    }
+    true
+}
+
+pub fn sound_manager_scale_value(
+    base: f32, lower_bound_modifier: f32, upper_bound_modifier: f32,
+    scale: f32) -> f32 {
+    ((upper_bound_modifier - lower_bound_modifier) * scale +
+        lower_bound_modifier) * base
+}
+
+pub fn sound_manager_limit_pitch(
+    desired_pitch: f32, old_pitch: f32, maximum_bend: f32) -> f32 {
+    if maximum_bend == 0.0 || desired_pitch == old_pitch {
+        desired_pitch
+    } else if desired_pitch > old_pitch {
+        if desired_pitch < old_pitch * maximum_bend {
+            desired_pitch
+        } else { old_pitch * maximum_bend }
+    } else {
+        if desired_pitch > old_pitch / maximum_bend {
+            desired_pitch
+        } else { old_pitch / maximum_bend }
+    }
+}
+
+pub fn sound_manager_travel_milliseconds(distance: f32) -> i32 {
+    (distance * SND_MANAGER_SPEED_OF_SOUND).to_i32()
+}
+
+pub fn sound_manager_definition_is_playable(
+    input: SndManagerPlayableInput) -> bool {
+    input.pitch_range_count > 0 &&
+        input.first_pitch_range_permutation_count > 0 &&
+        !input.sound_class_disabled
+}
+
+pub fn sound_manager_definition_promote(
+    state: SndManagerPromotionState, render_time: i32)
+    -> (i16, SndManagerPromotionState) {
+    let updated = state
+    let mut_result = SND_MANAGER_PROMOTION_DONT
+    if state.promotion_count != 0 {
+        updated.promotion_counter += state.promotion_time - render_time
+        if updated.promotion_counter < 0 {
+            updated.promotion_counter = 0
+        }
+        updated.promotion_time = render_time
+        updated.promotion_counter += state.longest_permutation_length
+        let limit = state.promotion_count.to_i32() *
+            state.longest_permutation_length
+        if updated.promotion_counter > limit {
+            if state.promotion_sound_index != -1 {
+                updated.promotion_counter = 0
+                mut_result = SND_MANAGER_PROMOTION_DO
+            } else {
+                updated.promotion_counter -= state.longest_permutation_length
+                mut_result = SND_MANAGER_PROMOTION_DONT_PLAY
+            }
+        }
+    }
+    (mut_result, updated)
+}
+
+pub fn sound_manager_fade_window(seconds: f32, render_time: i32)
+    -> (i32, i32) {
+    let start = render_time - 1
+    let stop = (seconds * 1000.0 + start.to_f32()).to_i32()
+    if stop > render_time { (start, stop) } else { (start, render_time) }
+}
+
+pub fn sound_manager_fade_calculate(
+    state: SndManagerFadeState, render_time: i32, fade_exponent: f32)
+    -> (f32, SndManagerFadeState) {
+    let updated = state
+    let mut_fade = state.interpolation_end
+    if state.start_time != state.stop_time {
+        let time = (render_time - state.start_time).to_f32()
+        let duration = (state.stop_time - state.start_time).to_f32()
+        let fraction = cam_pin(time / duration, 0.0, 1.0)
+        if state.mode == SND_MANAGER_FADE_MODE_CROSSFADE {
+            if state.interpolation_end > state.interpolation_start {
+                let exponent = 1.0 / fade_exponent
+                mut_fade = std.f64.pow(
+                    fraction.to_f64(), exponent.to_f64()).to_f32()
+            } else {
+                let exponent = 1.0 / fade_exponent
+                mut_fade = 1.0 - std.f64.pow(
+                    (1.0 - fraction).to_f64(), exponent.to_f64()).to_f32()
+            }
+        } else {
+            mut_fade = fraction
+        }
+        if mut_fade == 1.0 {
+            updated.start_time = 0
+            updated.stop_time = 0
+        }
+        mut_fade = (state.interpolation_end - state.interpolation_start) *
+            mut_fade + state.interpolation_start
+    }
+    (mut_fade, updated)
+}
+
+pub fn sound_manager_fade_start_in(
+    state: SndManagerFadeState, mode: i16, start_time: i32,
+    stop_time: i32, render_time: i32, fade_exponent: f32)
+    -> SndManagerFadeState {
+    let updated = state
+    if state.start_time != state.stop_time {
+        let current = sound_manager_fade_calculate(
+            state, render_time, fade_exponent).0
+        updated.interpolation_start = current
+    } else {
+        updated.interpolation_start = 0.0
+    }
+    updated.interpolation_end = 1.0
+    updated.mode = mode
+    updated.start_time = start_time
+    updated.stop_time = stop_time
+    updated
+}
+
+pub fn sound_manager_fade_start_out(
+    state: SndManagerFadeState, mode: i16, start_time: i32,
+    stop_time: i32, render_time: i32, fade_exponent: f32)
+    -> SndManagerFadeState {
+    let updated = state
+    let current = sound_manager_fade_calculate(
+        state, render_time, fade_exponent).0
+    updated.interpolation_start = current
+    updated.interpolation_end = 0.0
+    updated.mode = mode
+    updated.start_time = start_time
+    updated.stop_time = stop_time
+    updated
+}
+
+pub fn sound_manager_sound_class_is_scripted_dialog(
+    sound_class: i16) -> bool {
+    sound_class == SNDCLASS_SCRIPTED_DIALOG_TO_PLAYER ||
+        sound_class == SNDCLASS_SCRIPTED_DIALOG_TO_OTHER ||
+        sound_class == SNDCLASS_SCRIPTED_DIALOG_FORCE_UNSPATIALIZED
+}
+
+pub fn sound_manager_master_gain(input: SndManagerMasterGainInput) -> f32 {
+    let is_music = input.sound_class == SNDCLASS_MUSIC
+    let volume = if is_music {
+        input.music_volume
+    } else { input.effects_volume }
+    let mcc = if is_music {
+        input.mcc_campaign_gain_music
+    } else { input.mcc_campaign_gain_effects }
+    let opensauce = if is_music {
+        input.opensauce_music_gain
+    } else { input.opensauce_effects_gain }
+    let mut_gain = input.class_gain * volume * mcc * opensauce
+    if !sound_manager_sound_class_is_scripted_dialog(input.sound_class) {
+        mut_gain *= input.nondialog_gain
+    }
+    mut_gain
+}
+
+pub fn sound_manager_source_distance_squared(
+    source: SndManagerSource, listener_position: SndManagerPoint3) -> f32 {
+    if source.spatialization_mode == SND_MANAGER_SPATIALIZATION_RELATIVE {
+        let p = source.location.position
+        return p.x * p.x + p.y * p.y + p.z * p.z
+    }
+    if source.spatialization_mode == SND_MANAGER_SPATIALIZATION_ABSOLUTE {
+        let dx = listener_position.x - source.location.position.x
+        let dy = listener_position.y - source.location.position.y
+        let dz = listener_position.z - source.location.position.z
+        return dy * dy + (dx * dx + dz * dz)
+    }
+    0.0
+}
+
+pub fn sound_manager_source_distance(
+    source: SndManagerSource, listener_position: SndManagerPoint3) -> f32 {
+    std.f32.sqrt(sound_manager_source_distance_squared(
+        source, listener_position))
+}
+
+fn snd_manager_source_distance_squared_for_listener(
+    source: SndManagerSource, listener_index: i16,
+    listener_positions: [SndManagerPoint3; 4]) -> f32 {
+    let position = SndManagerPoint3 { x: 0.0, y: 0.0, z: 0.0 }
+    if listener_index >= 0 && listener_index < 4 {
+        position = listener_positions[listener_index.to_u64()]
+    }
+    sound_manager_source_distance_squared(source, position)
+}
+
+pub fn sound_manager_source_audible(
+    source: SndManagerSource,
+    maximum_distance: f32,
+    listeners: [SndManagerListener; 4],
+    obstruction_contexts: [SndManagerObstructionContext; 4])
+    -> SndManagerAudibleResult {
+    let result = SndManagerAudibleResult {
+        listener_index: -1,
+        obstruction: source.obstruction,
+        occlusion: source.occlusion,
+    }
+    if source.spatialization_mode == SND_MANAGER_SPATIALIZATION_NONE {
+        result.listener_index = 0
+        return result
+    }
+    if source.spatialization_mode == SND_MANAGER_SPATIALIZATION_RELATIVE {
+        // Original compares squared distance directly to maximum_distance.
+        let origin = SndManagerPoint3 { x: 0.0, y: 0.0, z: 0.0 }
+        if sound_manager_source_distance_squared(source, origin) <
+            maximum_distance {
+            result.listener_index = 0
+        }
+        return result
+    }
+    let best_distance_squared: f32 = 3.4028235e38
+    let listener_index: i16 = 0
+    while listener_index < 4 {
+        let listener = listeners[listener_index.to_u64()]
+        if listener.valid {
+            let distance_squared = sound_manager_source_distance_squared(
+                source, listener.position)
+            if distance_squared < best_distance_squared {
+                best_distance_squared = distance_squared
+                result.listener_index = listener_index
+            }
+        }
+        listener_index += 1
+    }
+    if result.listener_index != -1 &&
+        best_distance_squared > maximum_distance * maximum_distance {
+        result.listener_index = -1
+    }
+    if result.listener_index == -1 {
+        if !(result.obstruction >= 0.0 && result.obstruction <= 1.0) {
+            result.obstruction = 0.0
+        }
+        if !(result.occlusion >= 0.0 && result.occlusion <= 1.0) {
+            result.occlusion = 0.0
+        }
+        return result
+    }
+    let context = obstruction_contexts[result.listener_index.to_u64()]
+    let computed = game_sound_compute_obstruction(
+        context.source_cluster_index,
+        context.camera_cluster_index,
+        context.cluster_count,
+        context.encoded_sound_distance,
+        context.pvs_visible,
+        context.ray_obstructed,
+        std.f32.sqrt(best_distance_squared))
+    result.obstruction = computed.0
+    result.occlusion = computed.1
+    if result.occlusion == 1.0 {
+        result.listener_index = -1
+    }
+    result
+}
+
+pub fn sound_manager_sound_preempts(
+    challenger_priority: i16, champion_priority: i16,
+    challenger_distance_squared: f32,
+    champion_distance_squared: f32) -> bool {
+    challenger_priority > champion_priority ||
+        (challenger_priority == champion_priority &&
+            challenger_distance_squared < champion_distance_squared)
+}
+
+pub fn sound_manager_find_best_channel(
+    definition: SndManagerDefinition,
+    spatialization_mode: i16,
+    sound_distance_squared: f32,
+    challenger_class_priority: i16,
+    compat: SndManagerCompatibility,
+    channels: [SndManagerChannelDatum],
+    sounds: [SndManagerSoundSnapshot],
+    listener_positions: [SndManagerPoint3; 4]) -> i16 {
+    let best_channel_index: i16 = -1
+    let best_sound_index: i32 = -1
+    let best_sound_distance_squared: f32 = 0.0
+    let channel_index: u64 = 0
+    while channel_index < channels.len() {
+        let channel = channels[channel_index]
+        if sound_manager_sound_valid_for_channel(
+                definition.compression, definition.encoding,
+                definition.sample_rate, spatialization_mode,
+                channel.type_flags, compat) {
+            if channel.sound_index == -1 {
+                return channel_index.to_i16()
+            }
+            if channel.sound_index >= 0 &&
+                channel.sound_index.to_u64() < sounds.len() {
+                let champion = sounds[channel.sound_index.to_u64()]
+                let champion_distance_squared =
+                    snd_manager_source_distance_squared_for_listener(
+                        champion.source, champion.listener_index,
+                        listener_positions)
+                if sound_manager_sound_preempts(
+                        challenger_class_priority,
+                        champion.class_priority,
+                        sound_distance_squared,
+                        champion_distance_squared) {
+                    let accept = best_channel_index == -1 ||
+                        (best_sound_index >= 0 &&
+                            best_sound_index.to_u64() < sounds.len() &&
+                            sound_manager_sound_preempts(
+                                sounds[best_sound_index.to_u64()].class_priority,
+                                champion.class_priority,
+                                best_sound_distance_squared,
+                                champion_distance_squared))
+                    if accept {
+                        best_channel_index = channel_index.to_i16()
+                        best_sound_index = channel.sound_index
+                        best_sound_distance_squared = champion_distance_squared
+                    }
+                }
+            }
+        }
+        channel_index += 1
+    }
+    best_channel_index
+}
+
+pub fn sound_manager_find_like_channel(
+    sound_distance_squared: f32,
+    candidate_channel_indices: [i16],
+    channels: [SndManagerChannelDatum],
+    sounds: [SndManagerSoundSnapshot],
+    render_time: i32,
+    preemption_time: i32,
+    listener_positions: [SndManagerPoint3; 4],
+    oldest_first: bool) -> i16 {
+    if oldest_first {
+        let oldest_age: i32 = 0
+        let oldest_channel_index: i16 = -1
+        let index: u64 = 0
+        while index < candidate_channel_indices.len() {
+            let channel_index = candidate_channel_indices[index]
+            if channel_index >= 0 &&
+                channel_index.to_u64() < channels.len() {
+                let channel = channels[channel_index.to_u64()]
+                if channel.sound_index >= 0 &&
+                    channel.sound_index.to_u64() < sounds.len() {
+                    let other = sounds[channel.sound_index.to_u64()]
+                    let age = render_time - other.start_time
+                    if age >= preemption_time && age > oldest_age {
+                        oldest_age = age
+                        oldest_channel_index = channel_index
+                    }
+                }
+            }
+            index += 1
+        }
+        return oldest_channel_index
+    }
+    let index: u64 = 0
+    while index < candidate_channel_indices.len() {
+        let channel_index = candidate_channel_indices[index]
+        if channel_index >= 0 && channel_index.to_u64() < channels.len() {
+            let channel = channels[channel_index.to_u64()]
+            if channel.sound_index >= 0 &&
+                channel.sound_index.to_u64() < sounds.len() {
+                let other = sounds[channel.sound_index.to_u64()]
+                if render_time - other.start_time >= preemption_time {
+                    let other_distance_squared =
+                        snd_manager_source_distance_squared_for_listener(
+                            other.source, other.listener_index,
+                            listener_positions)
+                    if sound_distance_squared - other_distance_squared < 1.0 {
+                        return channel_index
+                    }
+                }
+            }
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn sound_manager_channel_summary_build(
+    sound_index: i32,
+    definition_index: i32,
+    source_identifier: i32,
+    spatialization_mode: i16,
+    definition: SndManagerDefinition,
+    sound_class: SndManagerSoundClassPolicy,
+    compat: SndManagerCompatibility,
+    channels: [SndManagerChannelDatum],
+    sounds: [SndManagerSoundSnapshot]) -> SndManagerChannelSummary {
+    let summary = snd_manager_channel_summary_empty()
+    summary.maximum_instance_count = sound_class.maximum_number_per_definition
+    summary.maximum_source_instance_count =
+        sound_class.maximum_number_per_object
+    let channel_index: u64 = 0
+    while channel_index < channels.len() {
+        let channel = channels[channel_index]
+        if channel.sound_index != -1 && channel.sound_index != sound_index &&
+            channel.sound_index >= 0 &&
+            channel.sound_index.to_u64() < sounds.len() {
+            let other = sounds[channel.sound_index.to_u64()]
+            if sound_manager_sound_valid_for_channel(
+                    definition.compression, definition.encoding,
+                    definition.sample_rate, spatialization_mode,
+                    channel.type_flags, compat) &&
+                definition_index == other.definition_index {
+                let definition_slot = summary.like_definition_count
+                if definition_slot >= 0 &&
+                    definition_slot.to_u64() < 16 {
+                    summary.like_definition_channels[
+                        definition_slot.to_u64()] = channel_index.to_i16()
+                    summary.like_definition_count += 1
+                }
+                if source_identifier != -1 &&
+                    source_identifier == other.source_identifier {
+                    let source_slot = summary.like_source_count
+                    if source_slot >= 0 && source_slot.to_u64() < 16 {
+                        summary.like_source_channels[
+                            source_slot.to_u64()] = channel_index.to_i16()
+                        summary.like_source_count += 1
+                    }
+                }
+            }
+        }
+        channel_index += 1
+    }
+    summary
+}
+
+pub fn sound_manager_channel_queue_sound(
+    state: SndManagerChannelQueueState) -> SndManagerChannelQueueResult {
+    let result = SndManagerChannelQueueResult {
+        state: SndManagerChannelQueueState {
+            has_playing: state.has_playing,
+            has_queued: state.has_queued,
+            estimated_tick_time: state.estimated_tick_time,
+        },
+        released_queued: state.has_queued,
+        queued_behind_playing: false,
+    }
+    if state.has_playing {
+        result.state.has_queued = true
+        result.queued_behind_playing = true
+    } else {
+        result.state.has_playing = true
+        result.state.has_queued = false
+        result.state.estimated_tick_time = 0.0
+    }
+    result
+}
+
+pub fn sound_manager_channel_stop(
+    state: SndManagerChannelQueueState) -> SndManagerChannelStopResult {
+    SndManagerChannelStopResult {
+        has_playing: false,
+        has_queued: false,
+        released_playing: state.has_playing,
+        released_queued: state.has_queued,
+        stop_platform_channel: true,
+    }
+}
+
+pub fn sound_manager_channel_get_state(
+    platform_state: i16,
+    has_playing: bool,
+    has_queued: bool,
+    estimated_tick_time: f32,
+    pitch: f32,
+    ticks_elapsed: f32,
+    promoted_cache_request_ok: bool) -> SndManagerChannelStateResult {
+    let result = SndManagerChannelStateResult {
+        state: platform_state,
+        has_playing: has_playing,
+        has_queued: has_queued,
+        estimated_tick_time: estimated_tick_time,
+        released_playing: false,
+        released_queued: false,
+        promoted_queued: false,
+        cache_request_failed_after_promotion: false,
+    }
+    if has_queued && result.state < SND_MANAGER_CHANNEL_STATE_QUEUED {
+        if result.has_playing { result.released_playing = true }
+        result.promoted_queued = true
+        result.has_playing = true
+        result.has_queued = false
+        result.estimated_tick_time = 0.0
+        if !promoted_cache_request_ok {
+            result.state = SND_MANAGER_CHANNEL_STATE_IDLE
+            result.cache_request_failed_after_promotion = true
+        }
+    }
+    if result.has_playing && result.state < SND_MANAGER_CHANNEL_STATE_PLAYING {
+        result.has_playing = false
+        result.released_playing = true
+    }
+    result.estimated_tick_time += pitch * ticks_elapsed
+    result
+}
+
+pub fn sound_manager_update_nondialog_gain(
+    current_gain: f32, dialog_playing: bool, ticks_elapsed: f32) -> f32 {
+    if dialog_playing {
+        let rate = ticks_elapsed * SND_MANAGER_DIALOG_GAIN_RATE
+        let delta = SND_MANAGER_SOUND_GAIN_UNDER_DIALOG - current_gain
+        current_gain + cam_pin(delta, -rate, rate)
+    } else {
+        let rate = ticks_elapsed * SND_MANAGER_NONDIALOG_GAIN_RATE
+        let delta = 1.0 - current_gain
+        current_gain + cam_pin(delta, -rate, rate)
+    }
+}
+
+pub fn sound_manager_channels_attenuation_gain(
+    relative_x: f32, relative_y: f32, relative_z: f32,
+    minimum_distance: f32, maximum_distance: f32, fade: f32) -> f32 {
+    let distance = std.f32.sqrt(
+        relative_x * relative_x +
+        (relative_y * relative_y + relative_z * relative_z))
+    let attenuation = 1.0 -
+        (distance - minimum_distance) / (maximum_distance - minimum_distance)
+    fade * cam_pin(attenuation, 0.0, 1.0)
+}
+
+pub fn sound_manager_impulse_channel_properties_start(
+    input: SndManagerImpulsePropertiesInput)
+    -> SndManagerPlatformChannelProperties {
+    let gain = sound_manager_scale_value(
+        input.fade * input.source_gain * input.master_gain,
+        input.zero_gain_modifier,
+        input.one_gain_modifier,
+        input.source_scale)
+    SndManagerPlatformChannelProperties {
+        minimum_distance: input.minimum_distance,
+        maximum_distance: input.maximum_distance,
+        pitch: input.sound_pitch * input.playback_rate,
+        gain: input.permutation_gain * input.gain_modifier * gain,
+        cone_inside_angle: input.inner_cone_angle,
+        cone_outside_angle: input.outer_cone_angle,
+        cone_outside_gain: input.outer_cone_gain,
+        reverb_attenuation: input.reverb_attenuation,
+    }
+}
+
+pub fn sound_manager_impulse_channel_gain_only(
+    input: SndManagerImpulsePropertiesInput) -> f32 {
+    let gain = sound_manager_scale_value(
+        input.fade * input.source_gain * input.master_gain,
+        input.zero_gain_modifier,
+        input.one_gain_modifier,
+        input.source_scale)
+    input.permutation_gain * input.gain_modifier * gain
+}
+
+pub fn sound_manager_looping_channel_properties(
+    input: SndManagerLoopingPropertiesInput)
+    -> SndManagerLoopingPropertiesResult {
+    let gain = input.master_gain * input.track_gain *
+        sound_manager_scale_value(
+            input.gain_modifier, input.zero_gain_modifier,
+            input.one_gain_modifier, input.source_scale) *
+        input.source_gain * input.fade
+    let pitch_desired = sound_manager_scale_value(
+        input.sound_pitch, input.zero_pitch_modifier,
+        input.one_pitch_modifier, input.source_scale)
+    let mut_pitch = pitch_desired
+    if !input.starting {
+        mut_pitch = sound_manager_limit_pitch(
+            pitch_desired,
+            input.channel_pitch * input.natural_pitch,
+            input.maximum_bend_per_second)
+    }
+    SndManagerLoopingPropertiesResult {
+        properties: SndManagerPlatformChannelProperties {
+            minimum_distance: input.minimum_distance,
+            maximum_distance: input.maximum_distance,
+            pitch: mut_pitch * input.playback_rate,
+            gain: gain * input.permutation_gain,
+            cone_inside_angle: input.inner_cone_angle,
+            cone_outside_angle: input.outer_cone_angle,
+            cone_outside_gain: input.outer_cone_gain,
+            reverb_attenuation: input.reverb_attenuation,
+        },
+        pitch: mut_pitch,
+    }
+}
+
+pub fn sound_manager_refresh_sound_policy(
+    sound_type: i16,
+    looping_sound_exists: bool,
+    flags: u32,
+    has_track_proc: bool,
+    start_time: i32,
+    render_time: i32,
+    track_proc_result: bool,
+    sound_class_speech: bool) -> (bool, bool) {
+    if sound_type != SND_MANAGER_SOUND_IMPULSE && !looping_sound_exists {
+        return (false, false)
+    }
+    if (flags & SND_MANAGER_DATUM_FLAG_DELAYED) != 0 ||
+        !has_track_proc || start_time >= render_time || track_proc_result {
+        return (true, false)
+    }
+    if sound_type == SND_MANAGER_SOUND_IMPULSE && !sound_class_speech {
+        return (true, true)
+    }
+    return (false, false)
+}
+
+pub fn sound_manager_dialog_expiry_time(
+    game_time: i32, longest_permutation_length: i32) -> i32 {
+    game_time + 30 * longest_permutation_length / 1000 +
+        SND_MANAGER_DIALOG_SLACK_TICKS
+}
+
+pub fn sound_manager_channel_cache_miss_discard_forced_index(
+    cache_miss_mode: i16, permutation_index: i16,
+    forced_permutation_index: i16, has_playing_channel: bool,
+    track_kind: i16) -> (i16, bool) {
+    // prioritize_sounds' cache-miss discard policy: preserve the permutation
+    // the sound missed on when the class discards, except for the loop
+    // impulse tracker, which waits for its looping owner.
+    if cache_miss_mode == SND_MANAGER_CACHE_MISS_DISCARD &&
+        !has_playing_channel &&
+        track_kind != SND_MANAGER_TRACK_LOOP_IMPULSE &&
+        forced_permutation_index == -1 {
+        (permutation_index, true)
+    } else {
+        (forced_permutation_index, false)
+    }
+}
+
+test "sound manager channel compatibility rules" {
+    let ce = snd_manager_compatibility_halo_ce()
+    let halo2 = snd_manager_compatibility_halo2()
+    // mono 22k compressed, non-spatialized
+    assert sound_manager_sound_valid_for_channel(
+        1, 0, 0, 0, 8, ce)
+    // matching fails: compressed expected but compression none
+    assert !sound_manager_sound_valid_for_channel(
+        0, 0, 0, 0, 8, ce)
+    // stripped encoding mismatch
+    assert !sound_manager_sound_valid_for_channel(
+        1, 1, 0, 0, 8, ce)
+    // 44k mismatch
+    assert !sound_manager_sound_valid_for_channel(
+        1, 0, 0, 0, 10, ce)
+    assert sound_manager_sound_valid_for_channel(
+        1, 1, 1, 0, 14, ce)
+    // mono 3D channel requires 3D spatialization
+    assert sound_manager_sound_valid_for_channel(
+        1, 0, 0, 1, 9, ce)
+    assert !sound_manager_sound_valid_for_channel(
+        1, 0, 0, 0, 9, ce)
+    // mono 44k rejected without the Halo 2 mono-44k voice rule
+    assert !sound_manager_sound_valid_for_channel(
+        1, 0, 1, 1, 12, ce)
+    assert sound_manager_sound_valid_for_channel(
+        1, 0, 1, 0, 12, halo2)
+    assert sound_manager_sound_valid_for_channel(
+        1, 1, 1, 0, 14, halo2)
+    // Halo 2 stereo 3D channel requires spatialization
+    assert sound_manager_sound_valid_for_channel(
+        1, 1, 0, 1, 11, halo2)
+    assert !sound_manager_sound_valid_for_channel(
+        1, 1, 0, 0, 11, halo2)
+}
+
+test "sound manager scaling, pitch limits and promotion" {
+    assert sound_manager_scale_value(10.0, 0.2, 0.8, 0.5) == 5.0
+    assert sound_manager_scale_value(10.0, 0.2, 0.8, 0.0) == 2.0
+    assert sound_manager_scale_value(10.0, 0.2, 0.8, 1.0) == 8.0
+    assert sound_manager_limit_pitch(2.0, 1.0, 3.0) == 2.0
+    assert sound_manager_limit_pitch(5.0, 1.0, 3.0) == 3.0
+    assert sound_manager_limit_pitch(0.1, 1.0, 3.0) > 0.333 &&
+        sound_manager_limit_pitch(0.1, 1.0, 3.0) < 0.334
+    assert sound_manager_limit_pitch(1.5, 1.0, 0.0) == 1.5
+    assert sound_manager_travel_milliseconds(100.0) == 896
+
+    assert sound_manager_definition_is_playable(
+        SndManagerPlayableInput {
+            pitch_range_count: 1,
+            first_pitch_range_permutation_count: 1,
+            sound_class_disabled: false,
+        })
+    assert !sound_manager_definition_is_playable(
+        SndManagerPlayableInput {
+            pitch_range_count: 0,
+            first_pitch_range_permutation_count: 1,
+            sound_class_disabled: false,
+        })
+
+    let state = SndManagerPromotionState {
+        promotion_count: 2,
+        promotion_sound_index: 7,
+        longest_permutation_length: 100,
+        promotion_counter: 0,
+        promotion_time: 1000,
+    }
+    let first = sound_manager_definition_promote(state, 1000)
+    assert first.0 == SND_MANAGER_PROMOTION_DONT
+    assert first.1.promotion_counter == 100
+    let second = sound_manager_definition_promote(first.1, 1000)
+    assert second.0 == SND_MANAGER_PROMOTION_DONT
+    assert second.1.promotion_counter == 200
+    let third = sound_manager_definition_promote(second.1, 1000)
+    assert third.0 == SND_MANAGER_PROMOTION_DO
+    assert third.1.promotion_counter == 0
+    let no_sound = SndManagerPromotionState {
+        promotion_count: 1,
+        promotion_sound_index: -1,
+        longest_permutation_length: 100,
+        promotion_counter: 50,
+        promotion_time: 0,
+    }
+    let blocked = sound_manager_definition_promote(no_sound, 0)
+    assert blocked.0 == SND_MANAGER_PROMOTION_DONT_PLAY
+    assert blocked.1.promotion_counter == 50
+}
+
+test "sound manager fades, timing and master gain" {
+    let window = sound_manager_fade_window(0.3, 1000)
+    assert window.0 == 999
+    assert window.1 == 1299
+    let clamped = sound_manager_fade_window(0.0, 1000)
+    assert clamped.0 == 999 && clamped.1 == 1000
+
+    let state = SndManagerFadeState {
+        interpolation_start: 1.0,
+        interpolation_end: 0.0,
+        start_time: 1000,
+        stop_time: 2000,
+        mode: SND_MANAGER_FADE_MODE_LINEAR,
+        pad: 0,
+    }
+    let mid = sound_manager_fade_calculate(state, 1500, 2.5)
+    assert mid.0 == 0.5
+    let done = sound_manager_fade_calculate(state, 2000, 2.5)
+    assert done.0 == 0.0
+    assert done.1.start_time == 0 && done.1.stop_time == 0
+    let before = sound_manager_fade_calculate(state, 0, 2.5)
+    assert before.0 == 1.0
+
+    let cross = SndManagerFadeState {
+        interpolation_start: 0.0,
+        interpolation_end: 1.0,
+        start_time: 0,
+        stop_time: 1000,
+        mode: SND_MANAGER_FADE_MODE_CROSSFADE,
+        pad: 0,
+    }
+    let shaped = sound_manager_fade_calculate(cross, 500, 2.5)
+    assert shaped.0 > 0.75 && shaped.0 < 0.76
+
+    let fading = sound_manager_fade_start_out(
+        cross, SND_MANAGER_FADE_MODE_LINEAR, 2000, 2500, 500, 2.5)
+    assert fading.interpolation_end == 0.0
+    assert fading.interpolation_start < 0.8
+    let faded_in = sound_manager_fade_start_in(
+        fading, SND_MANAGER_FADE_MODE_LINEAR, 3000, 3500, 2000, 2.5)
+    assert faded_in.interpolation_end == 1.0
+    assert faded_in.interpolation_start == fading.interpolation_start
+
+    let gain = snd_manager_master_gain_input_empty()
+    gain.sound_class = SNDCLASS_MUSIC
+    gain.class_gain = 0.5
+    gain.music_volume = 0.8
+    gain.effects_volume = 0.2
+    gain.mcc_campaign_gain_music = 0.5
+    gain.opensauce_music_gain = 0.5
+    gain.nondialog_gain = 0.25
+    assert sound_manager_master_gain(gain) > 0.024 &&
+        sound_manager_master_gain(gain) < 0.026
+
+    let dialog = snd_manager_master_gain_input_empty()
+    dialog.sound_class = SNDCLASS_SCRIPTED_DIALOG_TO_PLAYER
+    dialog.nondialog_gain = 0.5
+    assert sound_manager_master_gain(dialog) == 1.0
+    dialog.sound_class = SNDCLASS_SCRIPTED_OTHER
+    assert sound_manager_master_gain(dialog) == 0.5
+
+    assert sound_manager_dialog_expiry_time(100, 1000) == 140
+    let current = sound_manager_update_nondialog_gain(1.0, true, 10.0)
+    assert current > 0.699 && current < 0.701
+    let small = sound_manager_update_nondialog_gain(1.0, true, 0.1)
+    assert small > 0.996 && small < 0.998
+    let stepped = sound_manager_update_nondialog_gain(0.0, true, 1.0)
+    assert stepped > 0.029 && stepped < 0.031
+    let returning = sound_manager_update_nondialog_gain(0.5, false, 10.0)
+    assert returning > 0.569 && returning < 0.571
+}
+
+test "sound manager source distance, audibility and preemption" {
+    let source = snd_manager_source_empty()
+    source.spatialization_mode = SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    source.location.position = snd_manager_point3(3.0, 4.0, 0.0)
+    let origin = snd_manager_point3(0.0, 0.0, 0.0)
+    assert sound_manager_source_distance(source, origin) == 5.0
+    assert sound_manager_source_distance_squared(source, origin) == 25.0
+    source.spatialization_mode = SND_MANAGER_SPATIALIZATION_RELATIVE
+    assert sound_manager_source_distance(source, origin) == 5.0
+    source.spatialization_mode = SND_MANAGER_SPATIALIZATION_NONE
+    assert sound_manager_source_distance(source, origin) == 0.0
+
+    let listeners = [snd_manager_listener_empty(); 4]
+    listeners[0].valid = true
+    listeners[0].position = snd_manager_point3(0.0, 0.0, 0.0)
+    listeners[1].valid = true
+    listeners[1].position = snd_manager_point3(10.0, 0.0, 0.0)
+    let contexts = [snd_manager_obstruction_context_empty(); 4]
+    source.spatialization_mode = SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    source.location.position = snd_manager_point3(2.0, 0.0, 0.0)
+    let audible_context = SndManagerObstructionContext {
+        source_cluster_index: 1,
+        camera_cluster_index: 0,
+        cluster_count: 4,
+        encoded_sound_distance: 40,
+        pvs_visible: true,
+        ray_obstructed: false,
+    }
+    let audible_contexts = [audible_context; 4]
+    let audible = sound_manager_source_audible(
+        source, 50.0, listeners, audible_contexts)
+    assert audible.listener_index == 0
+
+    let far_listeners = [snd_manager_listener_empty(); 4]
+    far_listeners[0].valid = true
+    far_listeners[0].position = snd_manager_point3(0.0, 0.0, 0.0)
+    let out = sound_manager_source_audible(
+        source, 1.0, far_listeners, contexts)
+    assert out.listener_index == -1
+    // Out-of-range sources sanitize an invalid obstruction/occlusion to 0.
+    source.obstruction = 2.0
+    source.occlusion = -1.0
+    let clean = sound_manager_source_audible(
+        source, 1.0, far_listeners, contexts)
+    assert clean.obstruction == 0.0 && clean.occlusion == 0.0
+
+    let relative = snd_manager_source_empty()
+    relative.spatialization_mode = SND_MANAGER_SPATIALIZATION_RELATIVE
+    relative.location.position = snd_manager_point3(3.0, 4.0, 0.0)
+    let relative_audible = sound_manager_source_audible(
+        relative, 30.0, listeners, contexts)
+    assert relative_audible.listener_index == 0
+    let relative_far = sound_manager_source_audible(
+        relative, 20.0, listeners, contexts)
+    assert relative_far.listener_index == -1
+
+    // PVS-visible/unobstructed cluster computation yields zero obstruction
+    // and occlusion; a fully occluded result makes the sound inaudible.
+    source.location.position = snd_manager_point3(2.0, 0.0, 0.0)
+    source.location.game_location.cluster_index = 1
+    let context = snd_manager_obstruction_context_empty()
+    context.source_cluster_index = 1
+    context.camera_cluster_index = 0
+    context.cluster_count = 4
+    context.encoded_sound_distance = 40
+    context.pvs_visible = true
+    context.ray_obstructed = false
+    let obstruction_contexts = [context; 4]
+    let clear = sound_manager_source_audible(
+        source, 50.0, listeners, obstruction_contexts)
+    assert clear.listener_index == 0
+    assert clear.obstruction == 0.0 && clear.occlusion == 0.0
+
+    assert sound_manager_sound_preempts(5, 4, 100.0, 1.0)
+    assert !sound_manager_sound_preempts(4, 5, 100.0, 1.0)
+    assert sound_manager_sound_preempts(4, 4, 2.0, 3.0)
+    assert !sound_manager_sound_preempts(4, 4, 3.0, 2.0)
+}
+
+test "sound manager best channel and like-channel allocation" {
+    let compat = snd_manager_compatibility_halo_ce()
+    let definition = snd_manager_definition_empty()
+    let channels = [snd_manager_channel_empty(); 2]
+    let sounds = [snd_manager_sound_snapshot_empty(); 2]
+    let positions = [snd_manager_point3(0.0, 0.0, 0.0); 4]
+    let empty = sound_manager_find_best_channel(
+        definition, 1, 0.0, 1, compat, channels, sounds, positions)
+    assert empty == 0
+
+    // Fill channel 0 with a lower-priority sound; the challenger preempts
+    // it once all matching channels are busy (C returns an idle channel
+    // immediately, so channel 1 must also be occupied).
+    channels[0].sound_index = 0
+    channels[0].type_flags = SND_MANAGER_CHANNEL_FLAG_3D |
+        SND_MANAGER_CHANNEL_FLAG_COMPRESSED
+    sounds[0] = snd_manager_sound_snapshot_empty()
+    sounds[0].definition_index = 50
+    sounds[0].source.spatialization_mode = SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    sounds[0].source.location.position = snd_manager_point3(1.0, 0.0, 0.0)
+    sounds[0].listener_index = 0
+    sounds[0].class_priority = 1
+    channels[1] = channels[0]
+    let preempt = sound_manager_find_best_channel(
+        definition, 1, 0.5, 2, compat, channels, sounds, positions)
+    assert preempt == 0
+    let no_preempt = sound_manager_find_best_channel(
+        definition, 1, 5.0, 1, compat, channels, sounds, positions)
+    assert no_preempt == -1
+
+    // Instance limiting: find a like channel whose sound is older than the
+    // preemption time and within 1.0 squared units.
+    let like_channels = [snd_manager_channel_empty(); 2]
+    let like_sounds = [snd_manager_sound_snapshot_empty(); 2]
+    like_channels[0].sound_index = 0
+    like_sounds[0].definition_index = 50
+    like_sounds[0].source.spatialization_mode =
+        SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    like_sounds[0].source.location.position =
+        snd_manager_point3(1.0, 0.0, 0.0)
+    like_sounds[0].listener_index = 0
+    like_sounds[0].start_time = 100
+    let candidates: [i16; 1] = [0]
+    let found = sound_manager_find_like_channel(
+        1.5, candidates, like_channels, like_sounds, 1000, 500,
+        positions, false)
+    assert found == 0
+    let too_fresh = sound_manager_find_like_channel(
+        1.5, candidates, like_channels, like_sounds, 400, 500,
+        positions, false)
+    assert too_fresh == -1
+    let too_far = sound_manager_find_like_channel(
+        5.0, candidates, like_channels, like_sounds, 1000, 500,
+        positions, false)
+    assert too_far == -1
+    let oldest = sound_manager_find_like_channel(
+        5.0, candidates, like_channels, like_sounds, 1000, 500,
+        positions, true)
+    assert oldest == 0
+}
+
+test "sound manager channel summary instance limits" {
+    let compat = snd_manager_compatibility_halo_ce()
+    let definition = snd_manager_definition_empty()
+    let channels = [snd_manager_channel_empty(); 3]
+    let sounds = [snd_manager_sound_snapshot_empty(); 4]
+    channels[0].type_flags = SND_MANAGER_CHANNEL_FLAG_COMPRESSED
+    channels[1].type_flags = SND_MANAGER_CHANNEL_FLAG_COMPRESSED
+    channels[2].type_flags = SND_MANAGER_CHANNEL_FLAG_COMPRESSED
+    channels[0].sound_index = 1
+    channels[1].sound_index = 2
+    channels[2].sound_index = 3
+    sounds[1] = snd_manager_sound_snapshot_empty()
+    sounds[1].definition_index = 77
+    sounds[1].source_identifier = 9
+    sounds[2] = sounds[1]
+    sounds[3] = sounds[1]
+    sounds[3].definition_index = 78
+    let sound_class = snd_manager_sound_class_policy_empty()
+    assert sound_class.maximum_number_per_definition == 16
+    let summary = sound_manager_channel_summary_build(
+        0, 77, 9, SND_MANAGER_SPATIALIZATION_NONE, definition, sound_class,
+        compat, channels, sounds)
+    assert summary.maximum_instance_count == 16
+    assert summary.maximum_source_instance_count == 16
+    assert summary.like_definition_count == 2
+    assert summary.like_source_count == 2
+    assert summary.like_definition_channels[0] == 0
+    assert summary.like_definition_channels[1] == 1
+    assert summary.like_source_channels[0] == 0
+    assert summary.like_source_channels[1] == 1
+    assert sound_manager_channel_cache_miss_discard_forced_index(
+        SND_MANAGER_CACHE_MISS_DISCARD, 3, -1, false,
+        SND_MANAGER_TRACK_OBJECT_IMPULSE).0 == 3
+    assert sound_manager_channel_cache_miss_discard_forced_index(
+        SND_MANAGER_CACHE_MISS_DISCARD, 3, -1, false,
+        SND_MANAGER_TRACK_LOOP_IMPULSE).1 == false
+}
+
+test "sound manager channel queue and state transitions" {
+    let state = snd_manager_channel_queue_state_empty()
+    let first = sound_manager_channel_queue_sound(state)
+    assert first.state.has_playing && !first.state.has_queued
+    assert !first.queued_behind_playing
+    let second = sound_manager_channel_queue_sound(first.state)
+    assert second.state.has_playing && second.state.has_queued
+    assert second.queued_behind_playing
+    let stopped = sound_manager_channel_stop(second.state)
+    assert !stopped.has_playing && !stopped.has_queued
+    assert stopped.released_playing && stopped.released_queued
+    assert stopped.stop_platform_channel
+
+    // Queued permutation promoted while platform state is idle.
+    let promoted = sound_manager_channel_get_state(
+        0, true, true, 0.2, 1.0, 0.5, true)
+    assert promoted.promoted_queued
+    assert !promoted.has_playing && !promoted.has_queued
+    assert promoted.state == 0
+    assert promoted.released_playing
+    assert promoted.estimated_tick_time == 0.5
+
+    let promoted_playing = sound_manager_channel_get_state(
+        1, true, true, 0.2, 1.0, 0.5, true)
+    assert promoted_playing.promoted_queued
+    assert promoted_playing.has_playing && !promoted_playing.has_queued
+    assert promoted_playing.state == 1
+    assert promoted_playing.released_playing
+    assert promoted_playing.estimated_tick_time == 0.5
+
+    // Queued permutation promoted while platform is playing and cache fails.
+    let failed = sound_manager_channel_get_state(
+        1, true, true, 0.2, 1.0, 0.5, false)
+    assert failed.promoted_queued
+    assert failed.cache_request_failed_after_promotion
+    assert failed.state == 0
+    assert !failed.has_playing && failed.released_playing
+
+    // No promotion in queued platform state; estimate still advances.
+    let queued = sound_manager_channel_get_state(
+        2, true, true, 0.0, 2.0, 0.25, true)
+    assert !queued.promoted_queued
+    assert queued.estimated_tick_time == 0.5
+}
+
+test "sound manager channel properties and attenuation" {
+    let input = SndManagerImpulsePropertiesInput {
+        sound_class: 0,
+        zero_gain_modifier: 0.0,
+        one_gain_modifier: 1.0,
+        gain_modifier: 1.0,
+        source_gain: 1.0,
+        source_scale: 1.0,
+        fade: 1.0,
+        master_gain: 1.0,
+        sound_pitch: 1.0,
+        permutation_gain: 0.5,
+        playback_rate: 1.0,
+        minimum_distance: 2.0,
+        maximum_distance: 40.0,
+        inner_cone_angle: 1.0,
+        outer_cone_angle: 2.0,
+        outer_cone_gain: 0.25,
+        reverb_attenuation: 0.3,
+    }
+    let impulse = sound_manager_impulse_channel_properties_start(input)
+    assert impulse.gain == 0.5
+    assert impulse.pitch == 1.0
+    assert impulse.minimum_distance == 2.0
+    assert impulse.maximum_distance == 40.0
+    assert impulse.cone_inside_angle == 1.0
+    assert impulse.reverb_attenuation == 0.3
+    input.fade = 0.5
+    assert sound_manager_impulse_channel_gain_only(input) == 0.25
+
+    let loop_input = SndManagerLoopingPropertiesInput {
+        sound_class: 0,
+        master_gain: 1.0,
+        track_gain: 0.5,
+        gain_modifier: 1.0,
+        zero_gain_modifier: 0.0,
+        one_gain_modifier: 1.0,
+        source_gain: 1.0,
+        source_scale: 1.0,
+        fade: 1.0,
+        sound_pitch: 1.0,
+        zero_pitch_modifier: 1.0,
+        one_pitch_modifier: 1.0,
+        channel_pitch: 1.0,
+        natural_pitch: 1.0,
+        maximum_bend_per_second: 0.0,
+        permutation_gain: 0.5,
+        playback_rate: 1.0,
+        minimum_distance: 2.0,
+        maximum_distance: 40.0,
+        inner_cone_angle: 1.0,
+        outer_cone_angle: 2.0,
+        outer_cone_gain: 0.25,
+        reverb_attenuation: 0.3,
+        starting: true,
+    }
+    let loop_props = sound_manager_looping_channel_properties(loop_input)
+    assert loop_props.properties.gain == 0.25
+    assert loop_props.properties.pitch == 1.0
+    assert loop_props.pitch == 1.0
+
+    assert sound_manager_channels_attenuation_gain(
+        0.0, 0.0, 0.0, 0.0, 10.0, 1.0) == 1.0
+    assert sound_manager_channels_attenuation_gain(
+        20.0, 0.0, 0.0, 0.0, 10.0, 1.0) == 0.0
+    assert sound_manager_channels_attenuation_gain(
+        5.0, 0.0, 0.0, 0.0, 10.0, 0.8) > 0.399 &&
+        sound_manager_channels_attenuation_gain(
+        5.0, 0.0, 0.0, 0.0, 10.0, 0.8) < 0.401
+
+    let refreshed = sound_manager_refresh_sound_policy(
+        SND_MANAGER_SOUND_IMPULSE, true, 0, true, 10, 20, false, false)
+    assert refreshed.0 && refreshed.1
+    let scheduled = sound_manager_refresh_sound_policy(
+        SND_MANAGER_SOUND_IMPULSE, true, 0, true, 20, 20, false, false)
+    assert scheduled.0 && !scheduled.1
+    let gone_track = sound_manager_refresh_sound_policy(
+        SND_MANAGER_SOUND_LOOP_TRACK, false, 0, true, 0, 20, false, true)
+    assert !gone_track.0 && !gone_track.1
+}

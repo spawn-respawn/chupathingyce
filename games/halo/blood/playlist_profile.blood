@@ -1,0 +1,1209 @@
+namespace chupa.halo
+
+// Halo multiplayer playlist/gametype profile policy (port of games/halo/
+// campaign/saved games/playlist_profile.c/.h and the profile-facing
+// game_variant cleanup/default rules from games/halo/multiplayer/
+// game_engine.c): the 104-byte variant, 512-byte blam.lst block, PC options
+// (GPVO header/version 1 and 2 with mode bytes), default profile names and
+// the profile-facing slayer default variant. Host tag string lookup, async
+// writes, mutexes, XDK signatures over blocks, metadata rename APIs and the
+// gametype editor/game engine runtime stay adapter boundaries. The caller
+// supplies computed 20-byte signatures and receives deterministic blocks.
+
+pub const PLAYLIST_PROFILE_VARIANT_BYTES: u64 = 104
+pub const PLAYLIST_PROFILE_VARIANT_NAME_CHARS: u64 = 12
+pub const PLAYLIST_PROFILE_VARIANT_NAME_WRITE_CHARS: u64 = 11
+pub const PLAYLIST_PROFILE_CHECKSUM_OFFSET: u64 = 104
+pub const PLAYLIST_PROFILE_CHECKSUM_DATA_SIZE: u64 = 104
+pub const PLAYLIST_PROFILE_FILE_BLOCK_BYTES: u64 = 512
+pub const PLAYLIST_PROFILE_SIGNATURE_BYTES: u64 = 20
+pub const PLAYLIST_PROFILE_OPTIONS_OFFSET: u64 = 256
+pub const PLAYLIST_PROFILE_OPTIONS_HEADER_BYTES: u64 = 8
+pub const PLAYLIST_PROFILE_OPTIONS_MAGIC: u32 = 0x4f565047 // 'GPVO'
+pub const PLAYLIST_PROFILE_OPTIONS_VERSION_FIRST: u16 = 1
+pub const PLAYLIST_PROFILE_OPTIONS_VERSION: u16 = 2
+pub const PLAYLIST_PROFILE_OPTIONS_BYTES: u64 = 28
+pub const PLAYLIST_PROFILE_MODE_OPTIONS_SIZE: u64 = 16
+pub const PLAYLIST_PROFILE_SYSTEM_DEFAULT_BIT: u16 = 1
+pub const PLAYLIST_PROFILE_NUMBER_OF_DEFAULT_PLAYLIST_PROFILES: i32 = 26
+pub const PLAYLIST_PROFILE_NUMBER_OF_PORT_DEFAULT_PROFILES: i32 = 10
+pub const PLAYLIST_PROFILE_NUMBER_OF_SHADOWRUN_DEFAULT_PROFILES: i32 = 2
+pub const PLAYLIST_PROFILE_ENGINE_NONE: i32 = 0
+pub const PLAYLIST_PROFILE_ENGINE_CTF: i32 = 1
+pub const PLAYLIST_PROFILE_ENGINE_SLAYER: i32 = 2
+pub const PLAYLIST_PROFILE_ENGINE_ODDBALL: i32 = 3
+pub const PLAYLIST_PROFILE_ENGINE_KING: i32 = 4
+pub const PLAYLIST_PROFILE_ENGINE_RACE: i32 = 5
+pub const PLAYLIST_PROFILE_ENGINE_BOMB: i32 = 6
+pub const PLAYLIST_PROFILE_ENGINE_STUB: i32 = 7
+pub const PLAYLIST_PROFILE_ENGINE_SHADOWRUN: i32 = 8
+pub const PLAYLIST_PROFILE_LAST_STANDARD_ENGINE: i32 = 5
+pub const PLAYLIST_PROFILE_WEAPON_SET_COUNT: i32 = 13
+pub const PLAYLIST_PROFILE_VEHICLE_SET_COUNT: i32 = 5
+pub const PLAYLIST_PROFILE_VEHICLE_SET_WARTHOG: i32 = 2
+pub const PLAYLIST_PROFILE_MAXIMUM_ODDBALLS: i32 = 16
+pub const PLAYLIST_PROFILE_BOMB_ARM_TIME_MAXIMUM: i32 = 60
+pub const PLAYLIST_PROFILE_BOMB_RESET_TIME_MAXIMUM: i32 = 600
+pub const PLAYLIST_PROFILE_BOMB_ROUND_TIME_MAXIMUM: i32 = 3600
+pub const PLAYLIST_PROFILE_BOMB_FLAG_NEW_ROUND_ON_SCORE: u8 = 1
+pub const PLAYLIST_PROFILE_BOMB_FLAG_MELEE_ONLY: u8 = 2
+pub const PLAYLIST_PROFILE_BOMB_TRAITS_NONE: u8 = 0
+pub const PLAYLIST_PROFILE_BOMB_TRAITS_COUNT: u8 = 3
+pub const PLAYLIST_PROFILE_VARIANT_FLAG_DRAW_OBJECT_IN_MOTION_SENSOR: u32 = 1u32 << 0
+pub const PLAYLIST_PROFILE_VARIANT_FLAG_ALLOW_FRIENDLY_NAVPOINTS: u32 = 1u32 << 1
+pub const PLAYLIST_PROFILE_VARIANT_FLAG_INFINITE_GRENADES: u32 = 1u32 << 2
+pub const PLAYLIST_PROFILE_VARIANT_FLAG_NO_SHIELDS: u32 = 1u32 << 3
+pub const PLAYLIST_PROFILE_VARIANT_FLAG_ALWAYS_INVISIBLE: u32 = 1u32 << 4
+pub const PLAYLIST_PROFILE_VARIANT_FLAG_GENERIC_STARTING_EQUIPMENT: u32 = 1u32 << 5
+pub const PLAYLIST_PROFILE_VARIANT_FLAG_VEHICLE_RIDING: u32 = 1u32 << 6
+pub const PLAYLIST_PROFILE_VARIANT_FLAG_ENEMY_VEHICLE_ENTRY: u32 = 1u32 << 7
+pub const PLAYLIST_PROFILE_FRIENDLY_FIRE_ON: i16 = 0
+pub const PLAYLIST_PROFILE_FRIENDLY_FIRE_OFF: i16 = 1
+pub const PLAYLIST_PROFILE_FRIENDLY_FIRE_SHIELDS_ONLY: i16 = 2
+pub const PLAYLIST_PROFILE_FRIENDLY_FIRE_EXPLOSIVES_ONLY: i16 = 3
+pub const PLAYLIST_PROFILE_FRIENDLY_FIRE_COUNT: i16 = 4
+pub const PLAYLIST_PROFILE_RADAR_PLAYERS_ALL: u8 = 0
+pub const PLAYLIST_PROFILE_RADAR_PLAYERS_FRIENDS: u8 = 1
+pub const PLAYLIST_PROFILE_RADAR_PLAYERS_NONE: u8 = 2
+pub const PLAYLIST_PROFILE_RADAR_PLAYERS_COUNT: u8 = 3
+pub const PLAYLIST_PROFILE_LOADOUT_CATEGORY: u8 = 0
+pub const PLAYLIST_PROFILE_LOADOUT_CUSTOM: u8 = 1
+pub const PLAYLIST_PROFILE_LOADOUT_COUNT: u8 = 2
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_NONE: u8 = 0
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_RANDOM: u8 = 1
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_ASSAULT_RIFLE: u8 = 2
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_PISTOL: u8 = 3
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_SHOTGUN: u8 = 4
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_SNIPER_RIFLE: u8 = 5
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_ROCKET_LAUNCHER: u8 = 6
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_PLASMA_PISTOL: u8 = 7
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_PLASMA_RIFLE: u8 = 8
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_NEEDLER: u8 = 9
+pub const PLAYLIST_PROFILE_LOADOUT_WEAPON_COUNT: u8 = 10
+pub const PLAYLIST_PROFILE_OPTION_MODE: u64 = 0
+pub const PLAYLIST_PROFILE_OPTION_HARDCORE: u64 = 1
+pub const PLAYLIST_PROFILE_OPTION_FIRST_ZOMBIES: u64 = 2
+pub const PLAYLIST_PROFILE_OPTION_ZOMBIE_SPEED: u64 = 3
+pub const PLAYLIST_PROFILE_OPTION_SKULL_DAMAGE: u64 = 4
+pub const PLAYLIST_PROFILE_OPTION_ZOMBIE_RESPAWN: u64 = 5
+pub const PLAYLIST_PROFILE_OPTION_COUNTDOWN: u64 = 6
+pub const PLAYLIST_PROFILE_OPTION_ZOMBIE_SHIELDS: u64 = 7
+pub const PLAYLIST_PROFILE_OPTION_WEAPON_ORDER: u64 = 8
+pub const PLAYLIST_PROFILE_OPTION_MELEE_DEMOTES: u64 = 9
+pub const PLAYLIST_PROFILE_OPTION_FRAG_GRENADES: u64 = 11
+pub const PLAYLIST_PROFILE_OPTION_PLASMA_GRENADES: u64 = 12
+
+const PLAYLIST_PROFILE_PORT_DEFAULT_NAMES: [str; 10] = [
+    "Bomb", "Grifball", "Open Pitch", "SWAT", "Hardcore",
+    "HC CTF", "HC Oddball", "HC King", "Headhunter", "Team Hunter",
+]
+const PLAYLIST_PROFILE_SHADOWRUN_DEFAULT_NAMES: [str; 2] = [
+    "Assault", "Shadowrun",
+]
+const PLAYLIST_PROFILE_SHADOWRUN_MAP_DEFAULT_NAME: str = "ShadowRun 2004"
+
+@repr(C) @derive(Copy)
+pub struct PlaylistUniversalVariant {
+    teams: u8,
+    pad0: u8,
+    pad1: u8,
+    pad2: u8,
+    flags: u32,
+    goal_radar: i32,
+    odd_man_out: u8,
+    pad4: u8,
+    pad5: u8,
+    pad6: u8,
+    respawn_time_growth: i32,
+    respawn_time: i32,
+    suicide_penalty: i32,
+    lives: i32,
+    health: f32,
+    score_to_win: i32,
+    weapon_set: i32,
+    vehicle_set: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlaylistGameVariant {
+    human_readable_game_description: [u16; 12],
+    game_engine_index: i32,
+    universal_variant: PlaylistUniversalVariant,
+    // 24-byte engine_variant union payload in Xbox little-endian layout.
+    engine_variant: [u8; 24],
+    flags: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlaylistGameVariantOptions {
+    time_limit: i16,
+    friendly_fire: i16,
+    friendly_fire_penalty: i16,
+    vehicle_respawn_time: i16,
+    auto_team_balance: u8,
+    radar_players: u8,
+    vehicle_set: [u8; 2],
+    vehicle_counts: [[u8; 6]; 2],
+    loadout: u8,
+    primary_weapon: u8,
+    secondary_weapon: u8,
+    no_map_weapons: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlaylistProfileOptionsResult {
+    valid: bool,
+    options: PlaylistGameVariantOptions,
+    modes: [u8; 16],
+}
+
+@repr(C) @derive(Copy)
+pub struct PlaylistProfileOptionsWrite {
+    valid: bool,
+    data_bytes: u64,
+    signature_offset: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlaylistProfileVariantResult {
+    valid: bool,
+    variant: PlaylistGameVariant,
+}
+
+fn playlist_profile_read_u16(data: [u8], at: u64) -> u16 {
+    data[at].to_u16() | (data[at + 1].to_u16() << 8)
+}
+
+fn playlist_profile_read_u32(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn playlist_profile_write_u16(mut data: [u8], at: u64, value: u16) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+}
+
+fn playlist_profile_write_u32(mut data: [u8], at: u64, value: u32) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+    data[at + 2] = ((value >> 16) & 255).to_u8()
+    data[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+fn playlist_profile_write_i32(mut data: [u8], at: u64, value: i32) {
+    playlist_profile_write_u32(mut data, at, value.to_u32())
+}
+
+fn playlist_profile_read_i32(data: [u8], at: u64) -> i32 {
+    playlist_profile_read_u32(data, at).to_i32()
+}
+
+fn playlist_profile_pin_i32(value: i32, least: i32, most: i32) -> i32 {
+    if value < least { least } else if value > most { most } else { value }
+}
+
+fn playlist_profile_pin_i16(value: i16, least: i16, most: i16) -> i16 {
+    if value < least { least } else if value > most { most } else { value }
+}
+
+fn playlist_profile_pin_u8(value: u8, least: u8, most: u8) -> u8 {
+    let numeric = value.to_u32()
+    let low = least.to_u32()
+    let high = most.to_u32()
+    if numeric < low { least } else if numeric > high { most } else { value }
+}
+
+pub fn playlist_profile_universal_empty() -> PlaylistUniversalVariant {
+    PlaylistUniversalVariant {
+        teams: 0, pad0: 0, pad1: 0, pad2: 0,
+        flags: 0, goal_radar: 0,
+        odd_man_out: 0, pad4: 0, pad5: 0, pad6: 0,
+        respawn_time_growth: 0, respawn_time: 0,
+        suicide_penalty: 0, lives: 0, health: 0.0,
+        score_to_win: 0, weapon_set: 0, vehicle_set: 0,
+    }
+}
+
+pub fn playlist_profile_variant_empty() -> PlaylistGameVariant {
+    PlaylistGameVariant {
+        human_readable_game_description: [0; 12],
+        game_engine_index: 0,
+        universal_variant: playlist_profile_universal_empty(),
+        engine_variant: [0; 24],
+        flags: 0,
+    }
+}
+
+pub fn playlist_profile_options_empty() -> PlaylistGameVariantOptions {
+    PlaylistGameVariantOptions {
+        time_limit: 0,
+        friendly_fire: 0,
+        friendly_fire_penalty: 0,
+        vehicle_respawn_time: 0,
+        auto_team_balance: 0,
+        radar_players: 0,
+        vehicle_set: [0; 2],
+        vehicle_counts: [[0; 6]; 2],
+        loadout: 0,
+        primary_weapon: 0,
+        secondary_weapon: 0,
+        no_map_weapons: 0,
+    }
+}
+
+pub fn playlist_profile_loaded(mut variant: PlaylistGameVariant) {
+    variant.human_readable_game_description[
+        PLAYLIST_PROFILE_VARIANT_NAME_WRITE_CHARS] = 0
+}
+
+pub fn playlist_profile_set_variant_name(mut variant: PlaylistGameVariant,
+                                         name: [u16]) {
+    let i: u64 = 0
+    while i < PLAYLIST_PROFILE_VARIANT_NAME_WRITE_CHARS && i < name.len() &&
+        name[i] != 0 {
+        variant.human_readable_game_description[i] = name[i]
+        i += 1
+    }
+    while i < PLAYLIST_PROFILE_VARIANT_NAME_CHARS {
+        variant.human_readable_game_description[i] = 0
+        i += 1
+    }
+}
+
+// build_game_variant_slayer's defaults: Slayer, motion sensor, friendly
+// navpoints, 15 kills (25 in Shadowrun mode), 300-tick suicide penalty,
+// Warthog vehicle set and system-default flag 1.
+pub fn playlist_profile_default_slayer_variant(shadowrun_mode: bool)
+    -> PlaylistGameVariant {
+    let variant = playlist_profile_variant_empty()
+    variant.game_engine_index = PLAYLIST_PROFILE_ENGINE_SLAYER
+    variant.universal_variant.flags =
+        PLAYLIST_PROFILE_VARIANT_FLAG_DRAW_OBJECT_IN_MOTION_SENSOR |
+        PLAYLIST_PROFILE_VARIANT_FLAG_ALLOW_FRIENDLY_NAVPOINTS
+    variant.universal_variant.vehicle_set =
+        PLAYLIST_PROFILE_VEHICLE_SET_WARTHOG
+    variant.universal_variant.goal_radar = 0
+    variant.universal_variant.health = 1.0
+    variant.universal_variant.lives = 0
+    variant.universal_variant.odd_man_out = 0
+    variant.universal_variant.respawn_time = 0
+    variant.universal_variant.respawn_time_growth = 0
+    variant.universal_variant.score_to_win = if shadowrun_mode { 25 } else { 15 }
+    variant.universal_variant.suicide_penalty = 300
+    variant.universal_variant.teams = 0
+    variant.universal_variant.weapon_set = 0
+    variant.flags = 1
+    variant
+}
+
+fn playlist_profile_variant_read_i32(variant: PlaylistGameVariant,
+                                     at: u64) -> i32 {
+    playlist_profile_read_u32(variant.engine_variant, at).to_i32()
+}
+
+fn playlist_profile_variant_write_i32(mut variant: PlaylistGameVariant,
+                                      at: u64, value: i32) {
+    playlist_profile_write_u32(mut variant.engine_variant, at,
+        value.to_u32())
+}
+
+// game_engine_variant_cleanup's profile-facing sanitization: the desktop
+// build (HALO_GAME_BROWSER) takes Bomb (engine 6); game_browser selects that
+// or the console 1..5 clamp, shadowrun_mode mirrors the host mode switch.
+pub fn playlist_profile_variant_cleanup(mut variant: PlaylistGameVariant,
+                                        shadowrun_mode: bool,
+                                        game_browser: bool) {
+    let original_engine = variant.game_engine_index
+    playlist_profile_loaded(mut variant)
+    let max_engine = if game_browser {
+        PLAYLIST_PROFILE_ENGINE_BOMB
+    } else {
+        PLAYLIST_PROFILE_LAST_STANDARD_ENGINE
+    }
+    variant.game_engine_index = playlist_profile_pin_i32(
+        variant.game_engine_index, 1, max_engine)
+    if shadowrun_mode &&
+        (original_engine == PLAYLIST_PROFILE_ENGINE_SHADOWRUN ||
+         variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_BOMB) {
+        variant.game_engine_index = PLAYLIST_PROFILE_ENGINE_SHADOWRUN
+    }
+    if variant.universal_variant.teams != 0 {
+        variant.universal_variant.teams = 1
+    }
+    if variant.universal_variant.odd_man_out != 0 {
+        variant.universal_variant.odd_man_out = 1
+    }
+    if variant.universal_variant.respawn_time_growth < 0 {
+        variant.universal_variant.respawn_time_growth = 0
+    }
+    if variant.universal_variant.respawn_time < 0 {
+        variant.universal_variant.respawn_time = 0
+    }
+    if variant.universal_variant.suicide_penalty < 0 {
+        variant.universal_variant.suicide_penalty = 0
+    }
+    if variant.universal_variant.lives < 0 {
+        variant.universal_variant.lives = 0
+    }
+    if variant.universal_variant.health != variant.universal_variant.health {
+        variant.universal_variant.health = 1.0
+    }
+    if variant.universal_variant.health < 0.25 {
+        variant.universal_variant.health = 0.25
+    } else if variant.universal_variant.health > 4.0 {
+        variant.universal_variant.health = 4.0
+    }
+    variant.universal_variant.weapon_set = playlist_profile_pin_i32(
+        variant.universal_variant.weapon_set, 0,
+        PLAYLIST_PROFILE_WEAPON_SET_COUNT - 1)
+    variant.universal_variant.vehicle_set = playlist_profile_pin_i32(
+        variant.universal_variant.vehicle_set, 0,
+        PLAYLIST_PROFILE_VEHICLE_SET_COUNT - 1)
+
+    if variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_CTF {
+        let i: u64 = 0
+        while i < 4 {
+            variant.engine_variant[i] =
+                if variant.engine_variant[i] != 0 { 1 } else { 0 }
+            i += 1
+        }
+        variant.universal_variant.teams = 1
+        let single_flag_time = playlist_profile_variant_read_i32(variant, 4)
+        if single_flag_time < 0 {
+            playlist_profile_variant_write_i32(mut variant, 4, 0)
+        }
+    } else if variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_SLAYER {
+        let i: u64 = 0
+        while i < 3 {
+            variant.engine_variant[i] =
+                if variant.engine_variant[i] != 0 { 1 } else { 0 }
+            i += 1
+        }
+    } else if variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_ODDBALL {
+        let count = playlist_profile_variant_read_i32(variant, 20)
+        playlist_profile_variant_write_i32(mut variant, 20,
+            playlist_profile_pin_i32(count, 0,
+                PLAYLIST_PROFILE_MAXIMUM_ODDBALLS))
+    } else if variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_SHADOWRUN {
+        variant.universal_variant.teams = 1
+    } else if game_browser &&
+        variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_BOMB {
+        variant.universal_variant.teams = 1
+        let arm = playlist_profile_variant_read_i32(variant, 0)
+        let reset = playlist_profile_variant_read_i32(variant, 4)
+        let round = playlist_profile_variant_read_i32(variant, 8)
+        playlist_profile_variant_write_i32(mut variant, 0,
+            playlist_profile_pin_i32(arm, 0,
+                PLAYLIST_PROFILE_BOMB_ARM_TIME_MAXIMUM))
+        playlist_profile_variant_write_i32(mut variant, 4,
+            playlist_profile_pin_i32(reset, 0,
+                PLAYLIST_PROFILE_BOMB_RESET_TIME_MAXIMUM))
+        playlist_profile_variant_write_i32(mut variant, 8,
+            playlist_profile_pin_i32(round, 0,
+                PLAYLIST_PROFILE_BOMB_ROUND_TIME_MAXIMUM))
+        variant.engine_variant[12] = variant.engine_variant[12] & 3u8
+        if variant.engine_variant[13] >= PLAYLIST_PROFILE_BOMB_TRAITS_COUNT {
+            variant.engine_variant[13] = PLAYLIST_PROFILE_BOMB_TRAITS_NONE
+        }
+        let i: u64 = 14
+        while i < 24 {
+            variant.engine_variant[i] = 0
+            i += 1
+        }
+    }
+}
+
+// playlist_profile_new: the slayer default has its system-default bit
+// cleared, is cleaned up and receives the user's name.
+pub fn playlist_profile_new_variant(name: [u16], shadowrun_mode: bool,
+                                    game_browser: bool)
+    -> PlaylistGameVariant {
+    let variant = playlist_profile_default_slayer_variant(shadowrun_mode)
+    variant.flags = variant.flags & (0xffffu16 ^
+        PLAYLIST_PROFILE_SYSTEM_DEFAULT_BIT)
+    playlist_profile_variant_cleanup(mut variant, shadowrun_mode,
+        game_browser)
+    playlist_profile_set_variant_name(mut variant, name)
+    variant
+}
+
+// playlist_profile_read's checksum-failure fallback: slayer default with
+// flags cleared and the enumerated metadata display name, no cleanup pass.
+pub fn playlist_profile_sanitized_variant(display_name: [u16],
+                                          shadowrun_mode: bool)
+    -> PlaylistGameVariant {
+    let variant = playlist_profile_default_slayer_variant(shadowrun_mode)
+    variant.flags = 0
+    playlist_profile_set_variant_name(mut variant, display_name)
+    variant
+}
+
+// Serializes the 104-byte variant into a cleared 512-byte file block; the
+// signature at byte 104 and options at 256 are written separately.
+pub fn playlist_profile_variant_encode(variant: PlaylistGameVariant,
+                                       mut block: [u8]) -> bool {
+    if block.len() < PLAYLIST_PROFILE_FILE_BLOCK_BYTES { return false }
+    let i: u64 = 0
+    while i < PLAYLIST_PROFILE_FILE_BLOCK_BYTES {
+        block[i] = 0
+        i += 1
+    }
+    i = 0
+    while i < PLAYLIST_PROFILE_VARIANT_NAME_CHARS {
+        playlist_profile_write_u16(mut block, i * 2,
+            variant.human_readable_game_description[i])
+        i += 1
+    }
+    playlist_profile_write_i32(mut block, 24, variant.game_engine_index)
+    block[28] = variant.universal_variant.teams
+    block[29] = variant.universal_variant.pad0
+    block[30] = variant.universal_variant.pad1
+    block[31] = variant.universal_variant.pad2
+    playlist_profile_write_u32(mut block, 32,
+        variant.universal_variant.flags)
+    playlist_profile_write_i32(mut block, 36,
+        variant.universal_variant.goal_radar)
+    block[40] = variant.universal_variant.odd_man_out
+    block[41] = variant.universal_variant.pad4
+    block[42] = variant.universal_variant.pad5
+    block[43] = variant.universal_variant.pad6
+    playlist_profile_write_i32(mut block, 44,
+        variant.universal_variant.respawn_time_growth)
+    playlist_profile_write_i32(mut block, 48,
+        variant.universal_variant.respawn_time)
+    playlist_profile_write_i32(mut block, 52,
+        variant.universal_variant.suicide_penalty)
+    playlist_profile_write_i32(mut block, 56,
+        variant.universal_variant.lives)
+    playlist_profile_write_u32(mut block, 60,
+        std.f32.to_bits(variant.universal_variant.health))
+    playlist_profile_write_i32(mut block, 64,
+        variant.universal_variant.score_to_win)
+    playlist_profile_write_i32(mut block, 68,
+        variant.universal_variant.weapon_set)
+    playlist_profile_write_i32(mut block, 72,
+        variant.universal_variant.vehicle_set)
+    i = 0
+    while i < 24 {
+        block[76 + i] = variant.engine_variant[i]
+        i += 1
+    }
+    playlist_profile_write_u16(mut block, 100, variant.flags)
+    true
+}
+
+fn playlist_profile_variant_signature_valid(block: [u8],
+                                            computed_signature: [u8])
+    -> bool {
+    if block.len() < PLAYLIST_PROFILE_FILE_BLOCK_BYTES ||
+        computed_signature.len() < PLAYLIST_PROFILE_SIGNATURE_BYTES {
+        return false
+    }
+    let i: u64 = 0
+    while i < PLAYLIST_PROFILE_SIGNATURE_BYTES {
+        if block[PLAYLIST_PROFILE_CHECKSUM_OFFSET + i] !=
+            computed_signature[i] {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+pub fn playlist_profile_variant_decode(block: [u8],
+                                       computed_signature: [u8])
+    -> PlaylistProfileVariantResult {
+    let failure = PlaylistProfileVariantResult {
+        valid: false,
+        variant: playlist_profile_variant_empty(),
+    }
+    if !playlist_profile_variant_signature_valid(block, computed_signature) {
+        return failure
+    }
+    let variant = playlist_profile_variant_empty()
+    let i: u64 = 0
+    while i < PLAYLIST_PROFILE_VARIANT_NAME_CHARS {
+        variant.human_readable_game_description[i] =
+            playlist_profile_read_u16(block, i * 2)
+        i += 1
+    }
+    variant.game_engine_index = playlist_profile_read_i32(block, 24)
+    variant.universal_variant.teams = block[28]
+    variant.universal_variant.pad0 = block[29]
+    variant.universal_variant.pad1 = block[30]
+    variant.universal_variant.pad2 = block[31]
+    variant.universal_variant.flags = playlist_profile_read_u32(block, 32)
+    variant.universal_variant.goal_radar =
+        playlist_profile_read_i32(block, 36)
+    variant.universal_variant.odd_man_out = block[40]
+    variant.universal_variant.pad4 = block[41]
+    variant.universal_variant.pad5 = block[42]
+    variant.universal_variant.pad6 = block[43]
+    variant.universal_variant.respawn_time_growth =
+        playlist_profile_read_i32(block, 44)
+    variant.universal_variant.respawn_time =
+        playlist_profile_read_i32(block, 48)
+    variant.universal_variant.suicide_penalty =
+        playlist_profile_read_i32(block, 52)
+    variant.universal_variant.lives = playlist_profile_read_i32(block, 56)
+    variant.universal_variant.health =
+        std.f32.from_bits(playlist_profile_read_u32(block, 60))
+    variant.universal_variant.score_to_win =
+        playlist_profile_read_i32(block, 64)
+    variant.universal_variant.weapon_set =
+        playlist_profile_read_i32(block, 68)
+    variant.universal_variant.vehicle_set =
+        playlist_profile_read_i32(block, 72)
+    i = 0
+    while i < 24 {
+        variant.engine_variant[i] = block[76 + i]
+        i += 1
+    }
+    variant.flags = playlist_profile_read_u16(block, 100)
+    playlist_profile_loaded(mut variant)
+    PlaylistProfileVariantResult { valid: true, variant: variant }
+}
+
+// network_rules_extended_options_default: 16 mode bytes, all zero except
+// zombie/Hardcore defaults.
+pub fn playlist_profile_default_modes() -> [u8; 16] {
+    let modes: [u8; 16] = [0; 16]
+    modes[PLAYLIST_PROFILE_OPTION_FIRST_ZOMBIES] = 1
+    modes[PLAYLIST_PROFILE_OPTION_ZOMBIE_SPEED] = 150
+    modes[PLAYLIST_PROFILE_OPTION_SKULL_DAMAGE] = 200
+    modes[PLAYLIST_PROFILE_OPTION_ZOMBIE_RESPAWN] = 5
+    modes[PLAYLIST_PROFILE_OPTION_COUNTDOWN] = 10
+    modes[PLAYLIST_PROFILE_OPTION_ZOMBIE_SHIELDS] = 1
+    modes[PLAYLIST_PROFILE_OPTION_MELEE_DEMOTES] = 1
+    modes
+}
+
+// game_variant_options_default: the PC options a variant without saved
+// options uses (or a null variant); a melee-only Bomb gametype starts with
+// no weapons and no map weapons in the desktop build.
+pub fn playlist_profile_options_default(variant: PlaylistGameVariant,
+                                        has_variant: bool,
+                                        game_browser: bool)
+    -> PlaylistGameVariantOptions {
+    let options = playlist_profile_options_empty()
+    options.friendly_fire = PLAYLIST_PROFILE_FRIENDLY_FIRE_ON
+    options.loadout = PLAYLIST_PROFILE_LOADOUT_CATEGORY
+    options.primary_weapon =
+        PLAYLIST_PROFILE_LOADOUT_WEAPON_ASSAULT_RIFLE
+    options.secondary_weapon = PLAYLIST_PROFILE_LOADOUT_WEAPON_PISTOL
+    options.radar_players = PLAYLIST_PROFILE_RADAR_PLAYERS_ALL
+    if has_variant &&
+        (variant.universal_variant.flags &
+         PLAYLIST_PROFILE_VARIANT_FLAG_DRAW_OBJECT_IN_MOTION_SENSOR) == 0 {
+        options.radar_players = PLAYLIST_PROFILE_RADAR_PLAYERS_NONE
+    }
+    let vehicle_set: u8 = if has_variant {
+        variant.universal_variant.vehicle_set.to_u8()
+    } else {
+        0
+    }
+    options.vehicle_set[0] = vehicle_set
+    options.vehicle_set[1] = vehicle_set
+    if game_browser && has_variant &&
+        variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_BOMB &&
+        (variant.engine_variant[12].to_u32() &
+         PLAYLIST_PROFILE_BOMB_FLAG_MELEE_ONLY.to_u32()) != 0 {
+        options.loadout = PLAYLIST_PROFILE_LOADOUT_CUSTOM
+        options.primary_weapon = PLAYLIST_PROFILE_LOADOUT_WEAPON_NONE
+        options.secondary_weapon = PLAYLIST_PROFILE_LOADOUT_WEAPON_NONE
+        options.no_map_weapons = 1
+    }
+    options
+}
+
+fn playlist_profile_options_write_wire(
+    options: PlaylistGameVariantOptions, mut data: [u8], at: u64) {
+    playlist_profile_write_u16(mut data, at, options.time_limit.to_u16())
+    playlist_profile_write_u16(mut data, at + 2,
+        options.friendly_fire.to_u16())
+    playlist_profile_write_u16(mut data, at + 4,
+        options.friendly_fire_penalty.to_u16())
+    playlist_profile_write_u16(mut data, at + 6,
+        options.vehicle_respawn_time.to_u16())
+    data[at + 8] = options.auto_team_balance
+    data[at + 9] = options.radar_players
+    data[at + 10] = options.vehicle_set[0]
+    data[at + 11] = options.vehicle_set[1]
+    let group: u64 = 0
+    while group < 2 {
+        let i: u64 = 0
+        while i < 6 {
+            data[at + 12 + group * 6 + i] =
+                options.vehicle_counts[group][i]
+            i += 1
+        }
+        group += 1
+    }
+    data[at + 24] = options.loadout
+    data[at + 25] = options.primary_weapon
+    data[at + 26] = options.secondary_weapon
+    data[at + 27] = options.no_map_weapons
+}
+
+fn playlist_profile_options_read_wire(data: [u8], at: u64)
+    -> PlaylistGameVariantOptions {
+    let options = playlist_profile_options_empty()
+    options.time_limit = playlist_profile_read_u16(data, at).to_i16()
+    options.friendly_fire =
+        playlist_profile_read_u16(data, at + 2).to_i16()
+    options.friendly_fire_penalty =
+        playlist_profile_read_u16(data, at + 4).to_i16()
+    options.vehicle_respawn_time =
+        playlist_profile_read_u16(data, at + 6).to_i16()
+    options.auto_team_balance = data[at + 8]
+    options.radar_players = data[at + 9]
+    options.vehicle_set[0] = data[at + 10]
+    options.vehicle_set[1] = data[at + 11]
+    let group: u64 = 0
+    while group < 2 {
+        let i: u64 = 0
+        while i < 6 {
+            options.vehicle_counts[group][i] = data[at + 12 + group * 6 + i]
+            i += 1
+        }
+        group += 1
+    }
+    options.loadout = data[at + 24]
+    options.primary_weapon = data[at + 25]
+    options.secondary_weapon = data[at + 26]
+    options.no_map_weapons = data[at + 27]
+    options
+}
+
+// playlist_profile_options_from_block: validates the GPVO header/magic,
+// version/size pair, stored signature versus the caller-computed signature
+// over the header/options/modes, then clamps the PC option fields exactly as
+// the C path does (friendly fire, radar, loadout, bools, cut weapons).
+pub fn playlist_profile_options_from_block(block: [u8],
+                                           computed_signature: [u8])
+    -> PlaylistProfileOptionsResult {
+    let failure = PlaylistProfileOptionsResult {
+        valid: false,
+        options: playlist_profile_options_empty(),
+        modes: [0; 16],
+    }
+    if block.len() < PLAYLIST_PROFILE_FILE_BLOCK_BYTES ||
+        computed_signature.len() < PLAYLIST_PROFILE_SIGNATURE_BYTES {
+        return failure
+    }
+    let data_at = PLAYLIST_PROFILE_OPTIONS_OFFSET
+    if playlist_profile_read_u32(block, data_at) !=
+        PLAYLIST_PROFILE_OPTIONS_MAGIC {
+        return failure
+    }
+    let version = playlist_profile_read_u16(block, data_at + 4)
+    let payload_size = playlist_profile_read_u16(block, data_at + 6)
+    let valid_header =
+        (version == PLAYLIST_PROFILE_OPTIONS_VERSION_FIRST &&
+         payload_size == PLAYLIST_PROFILE_OPTIONS_BYTES.to_u16()) ||
+        (version == PLAYLIST_PROFILE_OPTIONS_VERSION &&
+         payload_size == (PLAYLIST_PROFILE_OPTIONS_BYTES +
+            PLAYLIST_PROFILE_MODE_OPTIONS_SIZE).to_u16())
+    if !valid_header { return failure }
+    let total = PLAYLIST_PROFILE_OPTIONS_HEADER_BYTES +
+        payload_size.to_u64()
+    let signature_at = data_at + total
+    if signature_at + PLAYLIST_PROFILE_SIGNATURE_BYTES > block.len() {
+        return failure
+    }
+    let i: u64 = 0
+    while i < PLAYLIST_PROFILE_SIGNATURE_BYTES {
+        if block[signature_at + i] != computed_signature[i] {
+            return failure
+        }
+        i += 1
+    }
+    let options = playlist_profile_options_read_wire(block, data_at + 8)
+    options.friendly_fire = playlist_profile_pin_i16(options.friendly_fire,
+        0, PLAYLIST_PROFILE_FRIENDLY_FIRE_COUNT - 1)
+    options.radar_players = playlist_profile_pin_u8(options.radar_players,
+        0, PLAYLIST_PROFILE_RADAR_PLAYERS_COUNT - 1)
+    options.loadout = playlist_profile_pin_u8(options.loadout, 0,
+        PLAYLIST_PROFILE_LOADOUT_COUNT - 1)
+    options.no_map_weapons = if options.no_map_weapons != 0 { 1 } else { 0 }
+    if options.primary_weapon >= PLAYLIST_PROFILE_LOADOUT_WEAPON_COUNT {
+        options.primary_weapon =
+            PLAYLIST_PROFILE_LOADOUT_WEAPON_ROCKET_LAUNCHER
+    }
+    if options.secondary_weapon >= PLAYLIST_PROFILE_LOADOUT_WEAPON_COUNT {
+        options.secondary_weapon =
+            PLAYLIST_PROFILE_LOADOUT_WEAPON_ROCKET_LAUNCHER
+    }
+    let modes = playlist_profile_default_modes()
+    if version == PLAYLIST_PROFILE_OPTIONS_VERSION {
+        i = 0
+        while i < PLAYLIST_PROFILE_MODE_OPTIONS_SIZE {
+            modes[i] = block[data_at + 8 + PLAYLIST_PROFILE_OPTIONS_BYTES + i]
+            i += 1
+        }
+    }
+    PlaylistProfileOptionsResult {
+        valid: true,
+        options: options,
+        modes: modes,
+    }
+}
+
+// playlist_profile_options_to_block: writes the GPVO header/options (and
+// mode bytes only when they differ from the defaults, choosing version 1
+// otherwise for older builds) and returns where the host must place the
+// signature computed over block[256..256+data_bytes].
+pub fn playlist_profile_options_to_block(
+    options: PlaylistGameVariantOptions, modes: [u8], mut block: [u8])
+    -> PlaylistProfileOptionsWrite {
+    let failure = PlaylistProfileOptionsWrite {
+        valid: false, data_bytes: 0, signature_offset: 0,
+    }
+    if block.len() < PLAYLIST_PROFILE_FILE_BLOCK_BYTES ||
+        modes.len() < PLAYLIST_PROFILE_MODE_OPTIONS_SIZE {
+        return failure
+    }
+    let defaults = playlist_profile_default_modes()
+    let i: u64 = 0
+    while i < PLAYLIST_PROFILE_MODE_OPTIONS_SIZE {
+        if modes[i] != defaults[i] { break }
+        i += 1
+    }
+    let use_version_two = i < PLAYLIST_PROFILE_MODE_OPTIONS_SIZE
+    let version: u16 = if use_version_two {
+        PLAYLIST_PROFILE_OPTIONS_VERSION
+    } else {
+        PLAYLIST_PROFILE_OPTIONS_VERSION_FIRST
+    }
+    let payload_size: u16 = if use_version_two {
+        (PLAYLIST_PROFILE_OPTIONS_BYTES +
+         PLAYLIST_PROFILE_MODE_OPTIONS_SIZE).to_u16()
+    } else {
+        PLAYLIST_PROFILE_OPTIONS_BYTES.to_u16()
+    }
+    let data_at = PLAYLIST_PROFILE_OPTIONS_OFFSET
+    playlist_profile_write_u32(mut block, data_at,
+        PLAYLIST_PROFILE_OPTIONS_MAGIC)
+    playlist_profile_write_u16(mut block, data_at + 4, version)
+    playlist_profile_write_u16(mut block, data_at + 6, payload_size)
+    playlist_profile_options_write_wire(options, mut block, data_at + 8)
+    if use_version_two {
+        i = 0
+        while i < PLAYLIST_PROFILE_MODE_OPTIONS_SIZE {
+            block[data_at + 8 + PLAYLIST_PROFILE_OPTIONS_BYTES + i] =
+                modes[i]
+            i += 1
+        }
+    }
+    let total = PLAYLIST_PROFILE_OPTIONS_HEADER_BYTES +
+        payload_size.to_u64()
+    let signature_at = data_at + total
+    i = 0
+    while i < PLAYLIST_PROFILE_SIGNATURE_BYTES {
+        block[signature_at + i] = 0
+        i += 1
+    }
+    PlaylistProfileOptionsWrite {
+        valid: true,
+        data_bytes: total,
+        signature_offset: signature_at,
+    }
+}
+
+// Full 512-byte blam.lst composition with caller-supplied signatures.
+pub fn playlist_profile_block_encode(variant: PlaylistGameVariant,
+                                     variant_signature: [u8],
+                                     options: PlaylistGameVariantOptions,
+                                     modes: [u8],
+                                     options_signature: [u8],
+                                     mut block: [u8]) -> bool {
+    if variant_signature.len() < PLAYLIST_PROFILE_SIGNATURE_BYTES ||
+        options_signature.len() < PLAYLIST_PROFILE_SIGNATURE_BYTES {
+        return false
+    }
+    if !playlist_profile_variant_encode(variant, mut block) {
+        return false
+    }
+    let i: u64 = 0
+    while i < PLAYLIST_PROFILE_SIGNATURE_BYTES {
+        block[PLAYLIST_PROFILE_CHECKSUM_OFFSET + i] = variant_signature[i]
+        i += 1
+    }
+    let written = playlist_profile_options_to_block(options, modes,
+        mut block)
+    if !written.valid { return false }
+    i = 0
+    while i < PLAYLIST_PROFILE_SIGNATURE_BYTES {
+        block[written.signature_offset + i] = options_signature[i]
+        i += 1
+    }
+    true
+}
+
+pub fn playlist_profile_map_default_count(shadowrun_mode: bool) -> i32 {
+    PLAYLIST_PROFILE_NUMBER_OF_DEFAULT_PLAYLIST_PROFILES +
+        (if shadowrun_mode { 1 } else { 0 })
+}
+
+pub fn playlist_profile_port_default_count(shadowrun_mode: bool,
+                                           game_browser: bool) -> i32 {
+    if !game_browser {
+        0
+    } else if shadowrun_mode {
+        PLAYLIST_PROFILE_NUMBER_OF_SHADOWRUN_DEFAULT_PROFILES
+    } else {
+        PLAYLIST_PROFILE_NUMBER_OF_PORT_DEFAULT_PROFILES
+    }
+}
+
+fn playlist_profile_write_ascii(text: str, mut out: [u16]) -> bool {
+    if out.len() == 0 { return false }
+    let length = text.len()
+    if length + 1 > out.len() { return false }
+    let i: u64 = 0
+    while i < length {
+        out[i] = text.byte(i).to_u16()
+        i += 1
+    }
+    out[length] = 0
+    true
+}
+
+fn playlist_profile_copy_u16_text(source: [u16], mut out: [u16]) -> bool {
+    if out.len() == 0 { return false }
+    let i: u64 = 0
+    while i + 1 < out.len() && i < source.len() && source[i] != 0 {
+        out[i] = source[i]
+        i += 1
+    }
+    out[i] = 0
+    true
+}
+
+// playlist_profile_default_name: built-in port defaults after the map's 26
+// names (or Shadowrun's two), the ShadowRun 2004 override for the map's
+// first entry in Shadowrun mode, otherwise the caller-resolved map string
+// list entry (string_list_index NONE -> none).
+pub fn playlist_profile_default_name(profile_index: i32,
+                                     string_list_index: i32,
+                                     shadowrun_mode: bool,
+                                     game_browser: bool,
+                                     map_name: [u16],
+                                     mut out: [u16]) -> bool {
+    if out.len() > 0 { out[0] = 0 }
+    let map_count = playlist_profile_map_default_count(shadowrun_mode)
+    let port_count = playlist_profile_port_default_count(shadowrun_mode,
+        game_browser)
+    if profile_index >= map_count &&
+        profile_index < map_count + port_count {
+        let port_index = profile_index - map_count
+        if shadowrun_mode {
+            return playlist_profile_write_ascii(
+                PLAYLIST_PROFILE_SHADOWRUN_DEFAULT_NAMES[port_index.to_u64()],
+                mut out)
+        }
+        return playlist_profile_write_ascii(
+            PLAYLIST_PROFILE_PORT_DEFAULT_NAMES[port_index.to_u64()], mut out)
+    }
+    if profile_index < 0 || profile_index >= map_count ||
+        string_list_index == -1 {
+        return false
+    }
+    if shadowrun_mode && profile_index == 0 {
+        return playlist_profile_write_ascii(
+            PLAYLIST_PROFILE_SHADOWRUN_MAP_DEFAULT_NAME, mut out)
+    }
+    playlist_profile_copy_u16_text(map_name, mut out)
+}
+
+test "playlist variant layout slayer default and cleanup" {
+    assert std.mem.size_of<PlaylistUniversalVariant>() == 48
+    assert std.mem.size_of<PlaylistGameVariant>() == 104
+    assert std.mem.size_of<PlaylistGameVariantOptions>() == 28
+    let slayer = playlist_profile_default_slayer_variant(false)
+    assert slayer.game_engine_index == PLAYLIST_PROFILE_ENGINE_SLAYER
+    assert slayer.universal_variant.flags == 3
+    assert slayer.universal_variant.vehicle_set == 2
+    assert slayer.universal_variant.score_to_win == 15
+    assert slayer.universal_variant.suicide_penalty == 300
+    assert slayer.universal_variant.health == 1.0
+    assert slayer.universal_variant.teams == 0
+    assert slayer.flags == 1
+    let shadowrun_slayer =
+        playlist_profile_default_slayer_variant(true)
+    assert shadowrun_slayer.universal_variant.score_to_win == 25
+
+    let named = playlist_profile_new_variant([65, 66, 0], false, true)
+    assert named.flags == 0
+    assert named.human_readable_game_description[0] == 65 &&
+        named.human_readable_game_description[2] == 0
+    let long_name: [u16; 14] = [67, 67, 67, 67, 67, 67, 67, 67, 67, 67, 67,
+        67, 67, 67]
+    let truncated = playlist_profile_new_variant(long_name, false, true)
+    assert truncated.human_readable_game_description[10] == 67 &&
+        truncated.human_readable_game_description[11] == 0
+
+    let dirty = playlist_profile_variant_empty()
+    dirty.game_engine_index = 99
+    dirty.universal_variant.teams = 7
+    dirty.universal_variant.odd_man_out = 9
+    dirty.universal_variant.respawn_time_growth = -5
+    dirty.universal_variant.respawn_time = -1
+    dirty.universal_variant.suicide_penalty = -2
+    dirty.universal_variant.lives = -3
+    dirty.universal_variant.health = std.f32.from_bits(0x7fc00000)
+    dirty.universal_variant.weapon_set = 99
+    dirty.universal_variant.vehicle_set = -1
+    dirty.human_readable_game_description[11] = 88
+    playlist_profile_variant_cleanup(mut dirty, false, true)
+    assert dirty.game_engine_index == PLAYLIST_PROFILE_ENGINE_BOMB
+    assert dirty.universal_variant.teams == 1 &&
+        dirty.universal_variant.odd_man_out == 1
+    assert dirty.universal_variant.respawn_time_growth == 0 &&
+        dirty.universal_variant.respawn_time == 0 &&
+        dirty.universal_variant.suicide_penalty == 0 &&
+        dirty.universal_variant.lives == 0
+    assert dirty.universal_variant.health == 1.0
+    assert dirty.universal_variant.weapon_set ==
+        PLAYLIST_PROFILE_WEAPON_SET_COUNT - 1
+    assert dirty.universal_variant.vehicle_set == 0
+    assert dirty.human_readable_game_description[11] == 0
+    assert dirty.engine_variant[12] == 0 && dirty.engine_variant[13] == 0
+
+    let ctf = playlist_profile_variant_empty()
+    ctf.game_engine_index = PLAYLIST_PROFILE_ENGINE_CTF
+    ctf.universal_variant.health = 10.0
+    ctf.universal_variant.weapon_set = -7
+    ctf.engine_variant[0] = 5
+    ctf.engine_variant[1] = 9
+    playlist_profile_variant_cleanup(mut ctf, false, true)
+    assert ctf.universal_variant.teams == 1
+    assert ctf.engine_variant[0] == 1 && ctf.engine_variant[1] == 1
+    assert ctf.universal_variant.health == 4.0
+    assert ctf.universal_variant.weapon_set == 0
+
+    let bomb = playlist_profile_variant_empty()
+    bomb.game_engine_index = PLAYLIST_PROFILE_ENGINE_BOMB
+    playlist_profile_variant_write_i32(mut bomb, 0, 61)
+    playlist_profile_variant_write_i32(mut bomb, 4, 601)
+    playlist_profile_variant_write_i32(mut bomb, 8, 3601)
+    bomb.engine_variant[12] = 0xff
+    bomb.engine_variant[13] = 9
+    bomb.engine_variant[14] = 7
+    playlist_profile_variant_cleanup(mut bomb, false, true)
+    assert bomb.universal_variant.teams == 1
+    assert playlist_profile_variant_read_i32(bomb, 0) == 60
+    assert playlist_profile_variant_read_i32(bomb, 4) == 600
+    assert playlist_profile_variant_read_i32(bomb, 8) == 3600
+    assert bomb.engine_variant[12] == 3 && bomb.engine_variant[13] == 0 &&
+        bomb.engine_variant[14] == 0
+
+    let shadowrun = playlist_profile_variant_empty()
+    shadowrun.game_engine_index = 8
+    playlist_profile_variant_cleanup(mut shadowrun, true, false)
+    assert shadowrun.game_engine_index ==
+        PLAYLIST_PROFILE_ENGINE_SHADOWRUN &&
+        shadowrun.universal_variant.teams == 1
+}
+
+test "playlist PC options versions sanitization and defaults" {
+    let defaults = playlist_profile_default_modes()
+    assert defaults[0] == 0 && defaults[2] == 1 && defaults[3] == 150 &&
+        defaults[4] == 200 && defaults[5] == 5 && defaults[6] == 10 &&
+        defaults[7] == 1 && defaults[9] == 1 && defaults[12] == 0
+
+    let slayer = playlist_profile_default_slayer_variant(false)
+    let options = playlist_profile_options_default(slayer, true, true)
+    assert options.friendly_fire == 0 && options.loadout == 0 &&
+        options.primary_weapon == 2 && options.secondary_weapon == 3 &&
+        options.radar_players == 0 && options.vehicle_set[0] == 2 &&
+        options.vehicle_set[1] == 2 && options.no_map_weapons == 0
+    let no_sensor = playlist_profile_default_slayer_variant(false)
+    no_sensor.universal_variant.flags = 0
+    let no_sensor_options =
+        playlist_profile_options_default(no_sensor, true, true)
+    assert no_sensor_options.radar_players == 2
+    let null_options = playlist_profile_options_default(
+        playlist_profile_variant_empty(), false, true)
+    assert null_options.radar_players == 0 &&
+        null_options.vehicle_set[0] == 0
+    let bomb = playlist_profile_default_slayer_variant(false)
+    bomb.game_engine_index = PLAYLIST_PROFILE_ENGINE_BOMB
+    bomb.engine_variant[12] = PLAYLIST_PROFILE_BOMB_FLAG_MELEE_ONLY
+    let bomb_options = playlist_profile_options_default(bomb, true, true)
+    assert bomb_options.loadout == 1 && bomb_options.primary_weapon == 0 &&
+        bomb_options.secondary_weapon == 0 && bomb_options.no_map_weapons == 1
+
+    let block: [u8; 512] = [0; 512]
+    let write = playlist_profile_options_to_block(options, defaults,
+        mut block)
+    assert write.valid && write.data_bytes == 36 &&
+        write.signature_offset == 292
+    assert playlist_profile_read_u32(block, 256) ==
+        PLAYLIST_PROFILE_OPTIONS_MAGIC
+    assert playlist_profile_read_u16(block, 260) == 1 &&
+        playlist_profile_read_u16(block, 262) == 28
+    let signature: [u8; 20] = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0,
+        10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+    let i: u64 = 0
+    while i < 20 {
+        block[write.signature_offset + i] = signature[i]
+        i += 1
+    }
+    let parsed = playlist_profile_options_from_block(block, signature)
+    assert parsed.valid && parsed.options.time_limit == 0 &&
+        parsed.options.radar_players == 0 &&
+        parsed.options.vehicle_set[1] == 2 &&
+        parsed.options.primary_weapon == 2
+    assert parsed.modes[2] == 1 && parsed.modes[3] == 150
+    let bad_signature: [u8; 20] = [0; 20]
+    assert !playlist_profile_options_from_block(block, bad_signature).valid
+    let bad_version = block
+    playlist_profile_write_u16(mut bad_version, 260, 3)
+    assert !playlist_profile_options_from_block(bad_version,
+        signature).valid
+    let bad_magic = block
+    playlist_profile_write_u32(mut bad_magic, 256, 0)
+    assert !playlist_profile_options_from_block(bad_magic, signature).valid
+
+    let custom_modes = playlist_profile_default_modes()
+    custom_modes[0] = 1
+    custom_modes[1] = 0
+    custom_modes[12] = 4
+    let version_two: [u8; 512] = [0; 512]
+    let write_two = playlist_profile_options_to_block(options,
+        custom_modes, mut version_two)
+    assert write_two.valid && write_two.data_bytes == 52 &&
+        write_two.signature_offset == 308
+    assert playlist_profile_read_u16(version_two, 260) == 2 &&
+        playlist_profile_read_u16(version_two, 262) == 44
+    let i2: u64 = 0
+    while i2 < 20 {
+        version_two[write_two.signature_offset + i2] = signature[i2]
+        i2 += 1
+    }
+    let parsed_two = playlist_profile_options_from_block(version_two,
+        signature)
+    assert parsed_two.valid && parsed_two.modes[0] == 1 &&
+        parsed_two.modes[12] == 4 && parsed_two.modes[2] == 1
+
+    // Raw out-of-range fields are clamped by options_from_block.
+    let raw = playlist_profile_options_empty()
+    raw.time_limit = -5
+    raw.friendly_fire = 9
+    raw.friendly_fire_penalty = 12
+    raw.radar_players = 8
+    raw.loadout = 7
+    raw.primary_weapon = 200
+    raw.secondary_weapon = 255
+    raw.no_map_weapons = 3
+    let raw_block: [u8; 512] = [0; 512]
+    let raw_write = playlist_profile_options_to_block(raw, defaults,
+        mut raw_block)
+    assert raw_write.valid
+    let raw_i: u64 = 0
+    while raw_i < 20 {
+        raw_block[raw_write.signature_offset + raw_i] = signature[raw_i]
+        raw_i += 1
+    }
+    let sanitized = playlist_profile_options_from_block(raw_block, signature)
+    assert sanitized.valid
+    assert sanitized.options.time_limit == -5 &&
+        sanitized.options.friendly_fire_penalty == 12
+    assert sanitized.options.friendly_fire == 3 &&
+        sanitized.options.radar_players == 2 &&
+        sanitized.options.loadout == 1 &&
+        sanitized.options.primary_weapon == 6 &&
+        sanitized.options.secondary_weapon == 6 &&
+        sanitized.options.no_map_weapons == 1
+}
+
+test "playlist full block codec and default names" {
+    let variant = playlist_profile_new_variant([83, 108, 97, 121, 101, 114, 0],
+        false, true)
+    variant.universal_variant.health = 2.5
+    variant.engine_variant[0] = 1
+    variant.flags = 0x1234
+    let variant_signature: [u8; 20] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+        11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    let options = playlist_profile_options_default(variant, true, true)
+    options.time_limit = 20
+    let modes = playlist_profile_default_modes()
+    let options_signature: [u8; 20] = [20, 19, 18, 17, 16, 15, 14, 13, 12,
+        11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+    let block: [u8; 512] = [0; 512]
+    assert playlist_profile_block_encode(variant, variant_signature, options,
+        modes, options_signature, mut block)
+    assert block[104] == 1 && block[123] == 20
+    let decoded = playlist_profile_variant_decode(block, variant_signature)
+    assert decoded.valid
+    assert decoded.variant.game_engine_index ==
+        PLAYLIST_PROFILE_ENGINE_SLAYER
+    assert decoded.variant.human_readable_game_description[0] == 83 &&
+        decoded.variant.human_readable_game_description[6] == 0
+    assert decoded.variant.universal_variant.health == 2.5
+    assert decoded.variant.engine_variant[0] == 1
+    assert decoded.variant.flags == 0x1234
+    let parsed = playlist_profile_options_from_block(block, options_signature)
+    assert parsed.valid && parsed.options.time_limit == 20
+    let bad_variant_signature: [u8; 20] = [0; 20]
+    assert !playlist_profile_variant_decode(block, bad_variant_signature).valid
+    let unterminated_block = block
+    let i: u64 = 0
+    while i < 12 {
+        playlist_profile_write_u16(mut unterminated_block, i * 2, 90)
+        i += 1
+    }
+    let loaded = playlist_profile_variant_decode(unterminated_block,
+        variant_signature)
+    assert loaded.valid &&
+        loaded.variant.human_readable_game_description[11] == 0
+
+    let out: [u16; 32] = [0; 32]
+    let empty_map_name: [u16; 1] = [0; 1]
+    assert playlist_profile_default_name(26, 5, false, true, empty_map_name,
+        mut out)
+    // "Bomb"
+    assert out[0] == 66 && out[1] == 111 && out[2] == 109 &&
+        out[3] == 98 && out[4] == 0
+    assert playlist_profile_default_name(35, 5, false, true, empty_map_name,
+        mut out)
+    // "Team Hunter"
+    assert out[0] == 84 && out[1] == 101 && out[2] == 97 && out[3] == 109 &&
+        out[4] == 32 && out[5] == 72 && out[10] == 114 && out[11] == 0
+    assert playlist_profile_map_default_count(false) == 26
+    assert playlist_profile_map_default_count(true) == 27
+    assert playlist_profile_port_default_count(false, true) == 10
+    assert playlist_profile_port_default_count(true, true) == 2
+    assert playlist_profile_port_default_count(false, false) == 0
+    assert playlist_profile_default_name(27, 5, true, true, empty_map_name,
+        mut out)
+    // "Assault"
+    assert out[0] == 65 && out[1] == 115 && out[6] == 116 && out[7] == 0
+    assert playlist_profile_default_name(28, 5, true, true, empty_map_name,
+        mut out)
+    // "Shadowrun"
+    assert out[0] == 83 && out[8] == 110 && out[9] == 0
+    let map_name: [u16; 8] = [66, 108, 111, 111, 100, 0, 0, 0]
+    assert playlist_profile_default_name(0, 5, false, true, map_name, mut out)
+    assert out[0] == 66 && out[1] == 108 && out[4] == 100 && out[5] == 0
+    assert playlist_profile_default_name(0, 5, true, true, map_name, mut out)
+    // "ShadowRun 2004"
+    assert out[0] == 83 && out[6] == 82 && out[9] == 32 && out[10] == 50 &&
+        out[13] == 52 && out[14] == 0
+    assert !playlist_profile_default_name(0, -1, false, true, map_name,
+        mut out)
+    assert !playlist_profile_default_name(36, 5, false, true, map_name,
+        mut out)
+    assert !playlist_profile_default_name(26, 5, false, false, map_name,
+        mut out)
+    assert playlist_profile_default_name(0, 5, false, false, map_name,
+        mut out)
+
+    let sanitized = playlist_profile_sanitized_variant([84, 101, 115, 116, 0],
+        false)
+    assert sanitized.flags == 0 && sanitized.game_engine_index == 2 &&
+        sanitized.human_readable_game_description[0] == 84 &&
+        sanitized.human_readable_game_description[4] == 0
+}

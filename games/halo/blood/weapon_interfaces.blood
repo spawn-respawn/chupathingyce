@@ -1,0 +1,177 @@
+namespace chupa.halo
+
+// Weapon interface state builder (port of weapon_build_weapon_interface_state
+// in games/halo/gameplay/items/weapons.c; weapon_interfaces.c and
+// weapon_interface_definitions.h have no symbols). Weapon datum/definition
+// storage remains an adapter boundary; this module owns the HUD state shape,
+// magazine count clamp and per-magazine flagged state derivation.
+
+pub const WEAPON_INTERFACES_MAX_MAGAZINES: i32 = 2
+pub const WEAPON_INTERFACES_MAX_MAGAZINES_PER_WEAPON: i32 = 2
+
+// weapons_interface_magazine_state (weapons.c).
+@repr(C) @derive(Copy)
+pub struct WeaponInterfaceMagazineState {
+    reloading: bool,
+    can_fire: bool,
+    rounds_loaded: i16,
+    rounds_loaded_maximum: i16,
+    rounds_remaining: i16,
+    rounds_remaining_maximum: i16,
+}
+
+// weapons_interface_state (weapons.c); pad09 matches the byte after the
+// boolean before magazine_count.
+@repr(C) @derive(Copy)
+pub struct WeaponInterfaceState {
+    heat: f32,
+    age: f32,
+    overheated: bool,
+    pad09: u8,
+    magazine_count: i16,
+    magazines: [WeaponInterfaceMagazineState; 2],
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponInterfaceMagazineDatum {
+    state: i16,
+    rounds_loaded: i16,
+    rounds_total: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponInterfaceMagazineDefinition {
+    rounds_loaded_maximum: i16,
+    rounds_total_maximum: i16,
+}
+
+pub fn weapon_interface_magazine_state_empty()
+    -> WeaponInterfaceMagazineState {
+    WeaponInterfaceMagazineState {
+        reloading: false, can_fire: false,
+        rounds_loaded: 0, rounds_loaded_maximum: 0,
+        rounds_remaining: 0, rounds_remaining_maximum: 0,
+    }
+}
+
+pub fn weapon_interface_state_empty() -> WeaponInterfaceState {
+    let empty = weapon_interface_magazine_state_empty()
+    WeaponInterfaceState {
+        heat: 0.0, age: 0.0, overheated: false, pad09: 0,
+        magazine_count: 0,
+        magazines: [empty; 2],
+    }
+}
+
+pub fn weapon_interface_magazine_count(definition_magazine_count: i32)
+    -> i16 {
+    if definition_magazine_count < 0 { 0 }
+    else if definition_magazine_count >
+        WEAPON_INTERFACES_MAX_MAGAZINES_PER_WEAPON {
+        WEAPON_INTERFACES_MAX_MAGAZINES_PER_WEAPON.to_i16()
+    } else { definition_magazine_count.to_i16() }
+}
+
+// weapon_build_weapon_interface_state: state is cleared first; magazines past
+// the clamped definition count read as empty. A magazine reloads while
+// reloading/chambering and can fire only while idle.
+pub fn weapon_build_weapon_interface_state(
+    weapon_heat: f32, weapon_age: f32, weapon_flags: u32,
+    definition_magazine_count: i32,
+    magazine_data: [WeaponInterfaceMagazineDatum; 2],
+    magazine_definitions: [WeaponInterfaceMagazineDefinition; 2])
+    -> WeaponInterfaceState {
+    let result = weapon_interface_state_empty()
+    result.heat = weapon_heat
+    result.age = weapon_age
+    result.overheated = (weapon_flags & WEAPONS_FLAG_OVERHEATED) != 0
+    result.magazine_count = weapon_interface_magazine_count(
+        definition_magazine_count)
+
+    let mut_index: i16 = 0
+    while mut_index < result.magazine_count {
+        let at = mut_index.to_u64()
+        let datum = magazine_data[at]
+        let definition = magazine_definitions[at]
+        let reloading = datum.state == WEAPONS_MAGAZINE_RELOADING ||
+            datum.state == WEAPONS_MAGAZINE_CHAMBERING
+        result.magazines[at] = WeaponInterfaceMagazineState {
+            reloading: reloading,
+            can_fire: datum.state == WEAPONS_MAGAZINE_IDLE,
+            rounds_loaded: datum.rounds_loaded,
+            rounds_loaded_maximum: definition.rounds_loaded_maximum,
+            rounds_remaining: datum.rounds_total,
+            rounds_remaining_maximum: definition.rounds_total_maximum,
+        }
+        mut_index += 1
+    }
+    result
+}
+
+test "weapon interface magazine count clamps like the C helper" {
+    assert weapon_interface_magazine_count(-1) == 0
+    assert weapon_interface_magazine_count(0) == 0
+    assert weapon_interface_magazine_count(1) == 1
+    assert weapon_interface_magazine_count(2) == 2
+    assert weapon_interface_magazine_count(3) == 2
+    let empty = weapon_interface_state_empty()
+    assert empty.magazine_count == 0 && !empty.overheated
+    assert empty.magazines[0].rounds_loaded == 0 &&
+        empty.magazines[1].rounds_loaded == 0
+}
+
+test "weapon interface state fills reloading and ammo fields" {
+    let data: [WeaponInterfaceMagazineDatum; 2] = [
+        WeaponInterfaceMagazineDatum {
+            state: WEAPONS_MAGAZINE_RELOADING,
+            rounds_loaded: 12, rounds_total: 24,
+        },
+        WeaponInterfaceMagazineDatum {
+            state: WEAPONS_MAGAZINE_CHAMBERING,
+            rounds_loaded: 8, rounds_total: 16,
+        },
+    ]
+    let definitions: [WeaponInterfaceMagazineDefinition; 2] = [
+        WeaponInterfaceMagazineDefinition {
+            rounds_loaded_maximum: 32, rounds_total_maximum: 96,
+        },
+        WeaponInterfaceMagazineDefinition {
+            rounds_loaded_maximum: 16, rounds_total_maximum: 48,
+        },
+    ]
+    let state = weapon_build_weapon_interface_state(0.5, 0.25,
+        WEAPONS_FLAG_OVERHEATED, 5, data, definitions)
+    assert state.heat == 0.5 && state.age == 0.25 && state.overheated
+    assert state.magazine_count == 2
+    assert state.magazines[0].reloading && !state.magazines[0].can_fire
+    assert state.magazines[0].rounds_loaded == 12
+    assert state.magazines[0].rounds_loaded_maximum == 32
+    assert state.magazines[0].rounds_remaining == 24
+    assert state.magazines[0].rounds_remaining_maximum == 96
+    assert state.magazines[1].reloading && !state.magazines[1].can_fire
+    assert state.magazines[1].rounds_loaded == 8
+    assert state.magazines[1].rounds_loaded_maximum == 16
+    assert state.magazines[1].rounds_remaining == 16
+    assert state.magazines[1].rounds_remaining_maximum == 48
+
+    let idle_data: [WeaponInterfaceMagazineDatum; 2] = [
+        WeaponInterfaceMagazineDatum {
+            state: WEAPONS_MAGAZINE_IDLE,
+            rounds_loaded: 5, rounds_total: 10,
+        },
+        WeaponInterfaceMagazineDatum {
+            state: WEAPONS_MAGAZINE_IDLE,
+            rounds_loaded: 99, rounds_total: 99,
+        },
+    ]
+    let one = weapon_build_weapon_interface_state(0.0, 0.0, 0, 1,
+        idle_data, definitions)
+    assert one.magazine_count == 1
+    assert one.magazines[0].can_fire && !one.magazines[0].reloading
+    assert one.magazines[1].rounds_loaded == 0 &&
+        one.magazines[1].rounds_remaining_maximum == 0
+    let none = weapon_build_weapon_interface_state(0.0, 0.0, 0, -2,
+        idle_data, definitions)
+    assert none.magazine_count == 0
+    assert none.magazines[0].rounds_loaded == 0
+}

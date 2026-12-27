@@ -1,0 +1,5 @@
+namespace chupa.halo
+
+// games/halo/gameplay/objects/widgets/cellular_automata2d.c has no symbols
+// and its header is empty; this module is an intentional no-op
+// correspondence.

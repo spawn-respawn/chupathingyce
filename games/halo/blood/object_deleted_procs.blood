@@ -1,0 +1,44 @@
+namespace chupa.halo
+
+// Object deleted callback order (port of
+// games/halo/gameplay/objects/object_deleted_procs.c). The C table stores
+// function pointers (objects_fix_for_deleted_object,
+// ai_handle_deleted_object, players_handle_deleted_object); closures are
+// second-class here, so this module owns the ordered stage policy and the
+// callbacks remain adapter boundaries.
+
+pub const OBJECT_DELETED_PROC_OBJECTS_FIX_FOR_DELETED_OBJECT: i32 = 0
+pub const OBJECT_DELETED_PROC_AI_HANDLE_DELETED_OBJECT: i32 = 1
+pub const OBJECT_DELETED_PROC_PLAYERS_HANDLE_DELETED_OBJECT: i32 = 2
+pub const OBJECT_DELETED_PROC_COUNT: i32 = 3
+
+pub fn object_deleted_procs_order() -> [i32; 3] {
+    [
+        OBJECT_DELETED_PROC_OBJECTS_FIX_FOR_DELETED_OBJECT,
+        OBJECT_DELETED_PROC_AI_HANDLE_DELETED_OBJECT,
+        OBJECT_DELETED_PROC_PLAYERS_HANDLE_DELETED_OBJECT,
+    ]
+}
+
+pub fn object_deleted_procs_stage_valid(stage: i32) -> bool {
+    stage >= 0 && stage < OBJECT_DELETED_PROC_COUNT
+}
+
+// object_deleted_procs_call invokes every stage in order for a deleted object
+// index; this returns the ordered stages the caller must invoke.
+pub fn object_deleted_procs_call_stages(deleted_object_index: i32)
+    -> [i32; 3] {
+    let _ = deleted_object_index
+    object_deleted_procs_order()
+}
+
+test "object deleted procs call order" {
+    let order = object_deleted_procs_order()
+    assert order[0] == 0 && order[1] == 1 && order[2] == 2
+    assert OBJECT_DELETED_PROC_COUNT == 3
+    assert object_deleted_procs_stage_valid(2)
+    assert !object_deleted_procs_stage_valid(3)
+    let stages = object_deleted_procs_call_stages(42)
+    assert stages[0] == OBJECT_DELETED_PROC_OBJECTS_FIX_FOR_DELETED_OBJECT
+    assert stages[2] == OBJECT_DELETED_PROC_PLAYERS_HANDLE_DELETED_OBJECT
+}

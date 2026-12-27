@@ -1,0 +1,189 @@
+namespace chupa.halo
+
+// Object tag definition constants, flags and layout (port of
+// games/halo/gameplay/objects/object_definitions.c/.h). The C unit has no
+// symbols; tag blocks and references are represented by explicit counts and
+// indices for the pure object policy modules.
+
+pub const OBJECT_DEFINITION_TAG: u32 = 0x6f626a65
+pub const OBJECT_DEFINITION_VERSION: i32 = 1
+pub const OBJECT_DEFINITION_OUTGOING_FUNCTIONS: i32 = 4
+pub const OBJECT_DEFINITION_INCOMING_FUNCTIONS: i32 = 4
+pub const OBJECT_DEFINITION_MAXIMUM_ATTACHMENTS: i32 = 8
+pub const OBJECT_DEFINITION_MAXIMUM_REGIONS: i32 = 8
+pub const OBJECT_DEFINITION_REGIONS_WITH_STATE: i32 = 16
+
+// object_definition.flags.
+pub const OBJECT_DEFINITION_FLAG_DOES_NOT_CAST_SHADOW: u32 = 1
+pub const OBJECT_DEFINITION_FLAG_TRANSPARENCY_SELF_OCCLUDES: u32 = 2
+pub const OBJECT_DEFINITION_FLAG_ARTIFICIALLY_BRIGHT: u32 = 4
+pub const OBJECT_DEFINITION_FLAG_NOT_PATHFINDING_OBSTACLE: u32 = 8
+pub const OBJECT_DEFINITION_FLAG_COUNT: i32 = 4
+// MCC's extra flag after Halo's four (objects.c reads it alone).
+pub const OBJECT_DEFINITION_MCC_FLAG_CAST_SHADOW_BY_DEFAULT: u32 = 32
+
+// object_definition.runtime_flags.
+pub const OBJECT_DEFINITION_RUNTIME_FLAG_SCALED_CHANGE_COLORS: u32 = 1
+pub const OBJECT_DEFINITION_RUNTIME_FLAG_COUNT: i32 = 1
+
+// object_function_definition.flags.
+pub const OBJECT_DEFINITION_FUNCTION_FLAG_INVERT: u32 = 1
+pub const OBJECT_DEFINITION_FUNCTION_FLAG_ADDITIVE: u32 = 2
+pub const OBJECT_DEFINITION_FUNCTION_FLAG_DOES_NOT_DEACTIVATE_BELOW_LOWER_BOUND: u32 = 4
+pub const OBJECT_DEFINITION_FUNCTION_FLAG_COUNT: i32 = 3
+
+// object_function_definition.bounds_mode.
+pub const OBJECT_DEFINITION_FUNCTION_BOUNDS_MODE_CLIP_TO_BOUNDS: i16 = 0
+pub const OBJECT_DEFINITION_FUNCTION_BOUNDS_MODE_CLIP_TO_BOUNDS_AND_NORMALIZE: i16 = 1
+pub const OBJECT_DEFINITION_FUNCTION_BOUNDS_MODE_SCALE_TO_FIT_BOUNDS: i16 = 2
+pub const OBJECT_DEFINITION_FUNCTION_BOUNDS_MODE_COUNT: i32 = 3
+
+@repr(C) @derive(Copy)
+pub struct ObjectDefinitionRgbColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectDefinitionTagReference {
+    group_tag: u32,
+    name: [u8; 32],
+    name_length: i32,
+    index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectAttachmentDefinition {
+    type: ObjectDefinitionTagReference,
+    marker_name: [u8; 33],
+    primary_scale_function_reference: i16,
+    secondary_scale_function_reference: i16,
+    change_color_reference: i16,
+    pad: u16,
+    unused: [i32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectDefinitionWidget {
+    type: ObjectDefinitionTagReference,
+    unused: [i32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectFunctionDefinition {
+    flags: u32,
+    period: f32,
+    scale_period_by_function_index: i16,
+    function_type: i16,
+    scale_function_by_function_index: i16,
+    wobble_function_type: i16,
+    wobble_period: f32,
+    wobble_magnitude: f32,
+    square_wave_threshold: f32,
+    step_count: i16,
+    map_result_to_transition_function: i16,
+    sawtooth_count: i16,
+    add_function_index: i16,
+    scale_result_by_function_index: i16,
+    bounds_mode: i16,
+    lower_bound: f32,
+    upper_bound: f32,
+    pad2: f32,
+    pad3: u16,
+    turn_off_with_function_index: i16,
+    scale_by: f32,
+    unused1: [i32; 63],
+    runtime_reciprocal_bounds_range: f32,
+    runtime_reciprocal_sawtooth_count: f32,
+    runtime_reciprocal_step_count: f32,
+    runtime_one_over_period: f32,
+    usage: [u8; 33],
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectChangeColorPermutation {
+    weight: f32,
+    color_lower_bound: ObjectDefinitionRgbColor,
+    color_upper_bound: ObjectDefinitionRgbColor,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectChangeColorDefinition {
+    darken_by: i16,
+    scaled_by: i16,
+    scale_flags: u32,
+    color_lower_bound: ObjectDefinitionRgbColor,
+    color_upper_bound: ObjectDefinitionRgbColor,
+    permutation_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectDefinition {
+    type: i16,
+    flags: u16,
+    bounding_radius: f32,
+    bounding_offset: CameraPoint3,
+    origin_offset: CameraPoint3,
+    acceleration_scale: f32,
+    runtime_flags: u32,
+    model_index: i32,
+    animation_graph_index: i32,
+    unused3: [i32; 10],
+    collision_model_index: i32,
+    physics_index: i32,
+    modifier_shader_index: i32,
+    creation_effect_index: i32,
+    unused1: [i32; 21],
+    render_bounding_radius: f32,
+    function_modes: [i16; 4],
+    unused2: [i32; 11],
+    icon_text_index: i16,
+    forced_shader_permutation_index: i16,
+    attachments_count: i32,
+    widgets_count: i32,
+    functions_count: i32,
+    change_colors_count: i32,
+    predicted_resources_count: i32,
+}
+
+pub fn object_definition_empty() -> ObjectDefinition {
+    ObjectDefinition {
+        type: 0, flags: 0, bounding_radius: 0.0,
+        bounding_offset: cam_zero_point(), origin_offset: cam_zero_point(),
+        acceleration_scale: 1.0, runtime_flags: 0, model_index: -1,
+        animation_graph_index: -1, unused3: [0; 10],
+        collision_model_index: -1, physics_index: -1,
+        modifier_shader_index: -1, creation_effect_index: -1,
+        unused1: [0; 21], render_bounding_radius: 0.0,
+        function_modes: [0; 4], unused2: [0; 11], icon_text_index: -1,
+        forced_shader_permutation_index: -1, attachments_count: 0,
+        widgets_count: 0, functions_count: 0, change_colors_count: 0,
+        predicted_resources_count: 0,
+    }
+}
+
+pub fn object_function_definition_flags_set(flags: u32,
+                                             bit: i16) -> bool {
+    if bit < 0 || bit >= OBJECT_DEFINITION_FUNCTION_FLAG_COUNT.to_i16() {
+        return false
+    }
+    (flags & (1u32 << bit.to_u32())) != 0
+}
+
+test "object definition constants and empty record" {
+    assert OBJECT_DEFINITION_TAG == 0x6f626a65
+    assert OBJECT_DEFINITION_VERSION == 1
+    assert OBJECT_DEFINITION_FLAG_DOES_NOT_CAST_SHADOW == 1
+    assert OBJECT_DEFINITION_MCC_FLAG_CAST_SHADOW_BY_DEFAULT == 32
+    assert OBJECT_DEFINITION_FUNCTION_BOUNDS_MODE_COUNT == 3
+    assert object_function_definition_flags_set(
+        OBJECT_DEFINITION_FUNCTION_FLAG_INVERT |
+            OBJECT_DEFINITION_FUNCTION_FLAG_ADDITIVE, 1)
+    assert !object_function_definition_flags_set(0, 0)
+    assert !object_function_definition_flags_set(1, 4)
+    let definition = object_definition_empty()
+    assert definition.model_index == -1
+    assert definition.acceleration_scale == 1.0
+    assert definition.bounding_offset.x == 0.0
+}

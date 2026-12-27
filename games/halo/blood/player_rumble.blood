@@ -1,0 +1,318 @@
+namespace chupa.halo
+
+// Player rumble impulse and continuous motor policy (port of
+// games/halo/gameplay/player_rumble.c). Local player/controller mapping and
+// gamepad output remain adapter boundaries; this module owns impulse slot
+// selection, timer aging, motor mixing and the bounded word output.
+
+pub const PLAYER_RUMBLE_MAXIMUM_LOCAL_PLAYERS: u32 = 4
+pub const PLAYER_RUMBLE_MAXIMUM_IMPULSES: u32 = 8
+pub const PLAYER_RUMBLE_MAXIMUM_MOTOR_VALUE: i32 = 65535
+pub const PLAYER_RUMBLE_TICKS_PER_SECOND: f32 = 30.0
+
+// Transition function enum (math/periodic_functions.h).
+pub const PLAYER_RUMBLE_TRANSITION_LINEAR: i16 = 0
+pub const PLAYER_RUMBLE_TRANSITION_EARLY: i16 = 1
+pub const PLAYER_RUMBLE_TRANSITION_VERY_EARLY: i16 = 2
+pub const PLAYER_RUMBLE_TRANSITION_LATE: i16 = 3
+pub const PLAYER_RUMBLE_TRANSITION_VERY_LATE: i16 = 4
+pub const PLAYER_RUMBLE_TRANSITION_COSINE: i16 = 5
+pub const PLAYER_RUMBLE_TRANSITION_COUNT: i16 = 6
+
+@repr(C) @derive(Copy)
+pub struct RumblePlayer {
+    impulses: [RumbleDefinition; 8],
+    impulse_time: [f32; 8],
+    continuous_left: f32,
+    continuous_right: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RumbleGlobals {
+    players: [RumblePlayer; 4],
+    scripted_left_motor: f32,
+    scripted_right_motor: f32,
+    scripted_scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RumbleMotorValues {
+    left: u16,
+    right: u16,
+}
+
+pub fn rumble_player_empty() -> RumblePlayer {
+    RumblePlayer {
+        impulses: [rumble_definition_empty(); 8],
+        impulse_time: [0.0; 8],
+        continuous_left: 0.0,
+        continuous_right: 0.0,
+    }
+}
+
+pub fn rumble_globals_new() -> RumbleGlobals {
+    RumbleGlobals {
+        players: [rumble_player_empty(); 4],
+        scripted_left_motor: 0.0,
+        scripted_right_motor: 0.0,
+        scripted_scale: 0.0,
+    }
+}
+
+pub fn rumble_motor_values_empty() -> RumbleMotorValues {
+    RumbleMotorValues { left: 0, right: 0 }
+}
+
+pub fn rumble_player_set_scripted_values(mut globals: RumbleGlobals,
+                                         left_motor: f32,
+                                         right_motor: f32) {
+    globals.scripted_left_motor = left_motor
+    globals.scripted_right_motor = right_motor
+}
+
+pub fn rumble_player_set_scale(mut globals: RumbleGlobals, scale: f32) {
+    globals.scripted_scale = scale
+}
+
+// rumble_player_set_impulse: stores the impulse in the slot with the longest
+// remaining timer (the first on ties), scales its motors and durations and
+// restarts the slot's timer.
+pub fn rumble_player_impulse(mut globals: RumbleGlobals,
+                             local_player_index: i16,
+                             definition: RumbleDefinition,
+                             scale: f32,
+                             duration_scale: f32) -> bool {
+    if local_player_index < 0 ||
+        local_player_index >= PLAYER_RUMBLE_MAXIMUM_LOCAL_PLAYERS.to_i16() {
+        return false
+    }
+    let player_index = local_player_index.to_u64()
+    let player = globals.players[player_index]
+    let slot: i32 = 0
+    let longest = player.impulse_time[0]
+    let scan: u64 = 1
+    while scan < PLAYER_RUMBLE_MAXIMUM_IMPULSES.to_u64() {
+        if longest < player.impulse_time[scan] {
+            slot = scan.to_i32()
+            longest = player.impulse_time[scan]
+        }
+        scan += 1
+    }
+    let motor_scale = (1.0 - definition.scale_floor) * scale +
+        definition.scale_floor
+    let impulse = definition
+    impulse.motors[0].scale = impulse.motors[0].scale * motor_scale
+    impulse.motors[1].scale = impulse.motors[1].scale * motor_scale
+    impulse.motors[0].duration = impulse.motors[0].duration * duration_scale
+    impulse.motors[1].duration = impulse.motors[1].duration * duration_scale
+    player.impulses[slot.to_u64()] = impulse
+    player.impulse_time[slot.to_u64()] = 0.0
+    globals.players[player_index] = player
+    true
+}
+
+pub fn rumble_player_clear(mut globals: RumbleGlobals,
+                           local_player_index: i16) {
+    if local_player_index < 0 ||
+        local_player_index >= PLAYER_RUMBLE_MAXIMUM_LOCAL_PLAYERS.to_i16() {
+        return
+    }
+    globals.players[local_player_index.to_u64()] = rumble_player_empty()
+}
+
+pub fn rumble_clear_all_now(mut globals: RumbleGlobals) {
+    globals.players = [rumble_player_empty(); 4]
+    globals.scripted_left_motor = 0.0
+    globals.scripted_right_motor = 0.0
+    globals.scripted_scale = 0.0
+}
+
+pub fn rumble_player_continuous(mut globals: RumbleGlobals,
+                                local_player_index: i16,
+                                left_motor: f32,
+                                right_motor: f32) {
+    if local_player_index < 0 ||
+        local_player_index >= PLAYER_RUMBLE_MAXIMUM_LOCAL_PLAYERS.to_i16() {
+        return
+    }
+    globals.players[local_player_index.to_u64()].continuous_left = left_motor
+    globals.players[local_player_index.to_u64()].continuous_right = right_motor
+}
+
+fn player_rumble_transition_table_value(function_type: i16,
+                                        index: i32) -> f32 {
+    let value = index.to_f32() / 1023.0
+    let result = if function_type == PLAYER_RUMBLE_TRANSITION_EARLY {
+        std.f64.pow(value.to_f64(), 0.5).to_f32()
+    } else if function_type == PLAYER_RUMBLE_TRANSITION_VERY_EARLY {
+        std.f64.pow(value.to_f64(), 0.25).to_f32()
+    } else if function_type == PLAYER_RUMBLE_TRANSITION_LATE {
+        value * value
+    } else if function_type == PLAYER_RUMBLE_TRANSITION_VERY_LATE {
+        value * value * value * value
+    } else if function_type == PLAYER_RUMBLE_TRANSITION_COSINE {
+        (cam_sin(value * 3.1415927 - 1.5707964) + 1.0) * 0.5
+    } else {
+        value
+    }
+    let scaled = std.f32.floor(result * 255.0)
+    let clamped = if scaled < 0.0 { 0.0 }
+        else if scaled > 255.0 { 255.0 } else { scaled }
+    clamped / 255.0
+}
+
+// transition_function_evaluate: linear returns the clamped value; the other
+// functions interpolate the 1024-entry byte table built by periodic_functions.
+pub fn player_rumble_transition_evaluate(function_type: i16,
+                                         value_in: f32) -> f32 {
+    let value = if value_in < 0.0 { 0.0 }
+        else if value_in > 1.0 { 1.0 } else { value_in }
+    if function_type == PLAYER_RUMBLE_TRANSITION_LINEAR {
+        return value
+    }
+    if function_type < 0 || function_type >= PLAYER_RUMBLE_TRANSITION_COUNT {
+        return value
+    }
+    let scaled = value * 1023.0
+    let fraction = scaled - std.f32.floor(scaled)
+    let index = std.f32.floor(scaled).to_i32()
+    if index >= 1023 {
+        return player_rumble_transition_table_value(function_type, 1023)
+    }
+    let first = player_rumble_transition_table_value(function_type, index)
+    let second = player_rumble_transition_table_value(function_type, index + 1)
+    first * (1.0 - fraction) + second * fraction
+}
+
+fn player_rumble_u16_from_motor(value: f32) -> u16 {
+    let clamped = cam_pin(value * PLAYER_RUMBLE_MAXIMUM_MOTOR_VALUE.to_f32(),
+        0.0, PLAYER_RUMBLE_MAXIMUM_MOTOR_VALUE.to_f32())
+    std.f32.floor(clamped + 0.5).to_i32().to_u16()
+}
+
+// rumble_calculate: continuous motors plus every active impulse's transition
+// curve and scale, then scripted overlay and bounded 16-bit conversion.
+pub fn rumble_calculate(player: RumblePlayer,
+                        scripted_left_motor: f32,
+                        scripted_right_motor: f32,
+                        scripted_scale: f32) -> RumbleMotorValues {
+    let motors: [f32; 2] = [player.continuous_left, player.continuous_right]
+    let impulse_index: u64 = 0
+    while impulse_index < PLAYER_RUMBLE_MAXIMUM_IMPULSES.to_u64() {
+        let time = player.impulse_time[impulse_index]
+        let impulse = player.impulses[impulse_index]
+        let motor_index: u64 = 0
+        while motor_index < RUMBLE_DEFINITION_MOTOR_COUNT.to_u64() {
+            let motor = impulse.motors[motor_index]
+            if motor.duration > time {
+                let value = cam_pin(1.0 - time / motor.duration, 0.0, 1.0)
+                motors[motor_index] = motors[motor_index] +
+                    player_rumble_transition_evaluate(
+                        motor.transition_function, value) * motor.scale
+            }
+            motor_index += 1
+        }
+        impulse_index += 1
+    }
+    if scripted_scale != 0.0 {
+        motors[0] = motors[0] + scripted_left_motor * scripted_scale
+        motors[1] = motors[1] + scripted_right_motor * scripted_scale
+    }
+    RumbleMotorValues {
+        left: player_rumble_u16_from_motor(motors[0]),
+        right: player_rumble_u16_from_motor(motors[1]),
+    }
+}
+
+// rumble_update: calculates each local player's motors, then advances every
+// impulse timer by one 30 Hz tick. The controller/gamepad mapping stays with
+// the caller.
+pub fn rumble_globals_update(mut globals: RumbleGlobals)
+    -> [RumbleMotorValues; 4] {
+    let result = [rumble_motor_values_empty(); 4]
+    let player_index: u64 = 0
+    while player_index < PLAYER_RUMBLE_MAXIMUM_LOCAL_PLAYERS.to_u64() {
+        let player = globals.players[player_index]
+        result[player_index] = rumble_calculate(player,
+            globals.scripted_left_motor, globals.scripted_right_motor,
+            globals.scripted_scale)
+        let impulse_index: u64 = 0
+        while impulse_index < PLAYER_RUMBLE_MAXIMUM_IMPULSES.to_u64() {
+            player.impulse_time[impulse_index] =
+                player.impulse_time[impulse_index] + 1.0 / 30.0
+            impulse_index += 1
+        }
+        globals.players[player_index] = player
+        player_index += 1
+    }
+    result
+}
+
+test "rumble transition curves and clamping" {
+    assert player_rumble_transition_evaluate(PLAYER_RUMBLE_TRANSITION_LINEAR,
+        0.25) == 0.25
+    assert player_rumble_transition_evaluate(-5, 0.25) == 0.25
+    assert player_rumble_transition_evaluate(99, 2.0) == 1.0
+    let early = player_rumble_transition_evaluate(
+        PLAYER_RUMBLE_TRANSITION_EARLY, 0.25)
+    let linear = player_rumble_transition_evaluate(
+        PLAYER_RUMBLE_TRANSITION_LINEAR, 0.25)
+    assert early > linear
+    let late = player_rumble_transition_evaluate(
+        PLAYER_RUMBLE_TRANSITION_LATE, 0.25)
+    assert late < linear
+    let cosine = player_rumble_transition_evaluate(
+        PLAYER_RUMBLE_TRANSITION_COSINE, 0.5)
+    assert std.f32.abs(cosine - 0.5) < 0.01
+}
+
+test "rumble impulse slot pick and motor mixing" {
+    let globals = rumble_globals_new()
+    let definition = rumble_definition_empty()
+    definition.motors[0].scale = 0.5
+    definition.motors[1].scale = 1.0
+    definition.motors[0].duration = 1.0
+    definition.motors[1].duration = 0.5
+    definition.scale_floor = 0.2
+    globals.players[0].impulse_time[3] = 0.7
+    assert rumble_player_impulse(mut globals, 0, definition, 0.5, 2.0)
+    // Slot 3 had the longest timer and is replaced.
+    assert globals.players[0].impulse_time[3] == 0.0
+    assert globals.players[0].impulses[3].motors[0].scale == 0.3
+    assert globals.players[0].impulses[3].motors[1].scale == 0.6
+    assert globals.players[0].impulses[3].motors[0].duration == 2.0
+    assert globals.players[0].impulses[3].motors[1].duration == 1.0
+    globals.players[0].continuous_left = 0.25
+    rumble_player_continuous(mut globals, 0, 0.25, 0.0)
+    let impulse_values = rumble_calculate(globals.players[0], 0.0, 0.0, 0.0)
+    assert impulse_values.right > 0
+    globals.players[0].impulse_time[3] = 10.0
+    let values = rumble_calculate(globals.players[0], 0.0, 0.0, 0.0)
+    // Continuous left alone is 0.25 of full scale; expired impulses add none.
+    assert values.left == 16384
+    assert values.right == 0
+    rumble_player_set_scripted_values(mut globals, 0.5, 0.25)
+    rumble_player_set_scale(mut globals, 0.5)
+    let scripted = rumble_calculate(rumble_player_empty(), 0.5, 0.25, 0.5)
+    assert scripted.left == 16384
+    assert scripted.right == 8192
+    let result = rumble_globals_update(mut globals)
+    assert globals.players[0].impulse_time[0] > 0.0
+    assert result[0].left == 32768
+}
+
+test "rumble clear and invalid player bounds" {
+    let globals = rumble_globals_new()
+    assert !rumble_player_impulse(mut globals, 5, rumble_definition_empty(),
+        1.0, 1.0)
+    assert !rumble_player_impulse(mut globals, -1, rumble_definition_empty(),
+        1.0, 1.0)
+    rumble_player_continuous(mut globals, 1, 0.75, 0.5)
+    assert globals.players[1].continuous_left == 0.75
+    rumble_player_clear(mut globals, 1)
+    assert globals.players[1].continuous_left == 0.0
+    rumble_player_set_scripted_values(mut globals, 1.0, 1.0)
+    rumble_player_set_scale(mut globals, 1.0)
+    rumble_clear_all_now(mut globals)
+    assert globals.scripted_scale == 0.0 && globals.players[0].continuous_left == 0.0
+}

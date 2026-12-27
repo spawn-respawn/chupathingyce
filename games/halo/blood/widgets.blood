@@ -1,0 +1,228 @@
+namespace chupa.halo
+
+// Widget type registry and chain query policy (port of
+// games/halo/gameplay/objects/widgets/widgets.c/.h and widget_types.h).
+// Datum pools, object definitions, widget callbacks and renderer submission
+// stay adapter boundaries; this module owns group-tag classification, type
+// capabilities and lighting-chain traversal.
+
+pub const WIDGETS_MAXIMUM_PER_MAP: i32 = 2048
+pub const WIDGETS_NUMBER_OF_TYPES: i16 = 5
+pub const WIDGET_TYPE_NONE: i16 = -1
+
+pub const WIDGET_TYPE_FLAG: i16 = 0
+pub const WIDGET_TYPE_ANTENNA: i16 = 1
+pub const WIDGET_TYPE_GLOW: i16 = 2
+pub const WIDGET_TYPE_LIGHT_VOLUME: i16 = 3
+pub const WIDGET_TYPE_LIGHTNING: i16 = 4
+pub const WIDGET_TYPE_INTERNAL_SPRITE: i16 = 5
+
+pub const WIDGET_GROUP_TAG_FLAG: u32 = 0x666c6167
+pub const WIDGET_GROUP_TAG_ANTENNA: u32 = 0x616e7421
+pub const WIDGET_GROUP_TAG_GLOW: u32 = 0x676c7721
+pub const WIDGET_GROUP_TAG_LIGHT_VOLUME: u32 = 0x6d677332
+pub const WIDGET_GROUP_TAG_LIGHTNING: u32 = 0x656c6563
+
+@repr(C) @derive(Copy)
+pub struct WidgetDatum {
+    identifier: i16,
+    widget_type: i16,
+    type_datum_index: i32,
+    next_widget_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WidgetTypeDefinition {
+    group_tag: u32,
+    needs_lighting: bool,
+    has_initialize: bool,
+    has_initialize_for_new_map: bool,
+    has_dispose_from_old_map: bool,
+    has_dispose: bool,
+    has_new: bool,
+    has_delete: bool,
+    has_update: bool,
+    has_render: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WidgetReferenceInput {
+    group_tag: u32,
+    index: i32,
+}
+
+pub fn widget_datum_empty() -> WidgetDatum {
+    WidgetDatum {
+        identifier: 0, widget_type: 0, type_datum_index: -1,
+        next_widget_index: -1,
+    }
+}
+
+pub fn widget_type_definition_empty() -> WidgetTypeDefinition {
+    WidgetTypeDefinition {
+        group_tag: 0, needs_lighting: false, has_initialize: false,
+        has_initialize_for_new_map: false, has_dispose_from_old_map: false,
+        has_dispose: false, has_new: false, has_delete: false,
+        has_update: false, has_render: false,
+    }
+}
+
+pub fn widget_type_valid(widget_type: i16) -> bool {
+    widget_type >= 0 && widget_type < WIDGETS_NUMBER_OF_TYPES
+}
+
+// widget_type_definition_get: the C table rows for flag, antenna, glow, light
+// volume and lightning (only the flag type has an update callback and needs
+// lighting; all five have new/delete/render and lifecycle hooks).
+pub fn widget_type_definition_get(widget_type: i16)
+    -> WidgetTypeDefinition {
+    if widget_type == WIDGET_TYPE_FLAG {
+        WidgetTypeDefinition {
+            group_tag: WIDGET_GROUP_TAG_FLAG, needs_lighting: true,
+            has_initialize: true, has_initialize_for_new_map: true,
+            has_dispose_from_old_map: true, has_dispose: true,
+            has_new: true, has_delete: true, has_update: true,
+            has_render: true,
+        }
+    } else if widget_type == WIDGET_TYPE_ANTENNA {
+        WidgetTypeDefinition {
+            group_tag: WIDGET_GROUP_TAG_ANTENNA, needs_lighting: false,
+            has_initialize: true, has_initialize_for_new_map: true,
+            has_dispose_from_old_map: true, has_dispose: true,
+            has_new: true, has_delete: true, has_update: false,
+            has_render: true,
+        }
+    } else if widget_type == WIDGET_TYPE_GLOW {
+        WidgetTypeDefinition {
+            group_tag: WIDGET_GROUP_TAG_GLOW, needs_lighting: false,
+            has_initialize: true, has_initialize_for_new_map: true,
+            has_dispose_from_old_map: true, has_dispose: true,
+            has_new: true, has_delete: true, has_update: false,
+            has_render: true,
+        }
+    } else if widget_type == WIDGET_TYPE_LIGHT_VOLUME {
+        WidgetTypeDefinition {
+            group_tag: WIDGET_GROUP_TAG_LIGHT_VOLUME, needs_lighting: false,
+            has_initialize: true, has_initialize_for_new_map: true,
+            has_dispose_from_old_map: true, has_dispose: true,
+            has_new: true, has_delete: true, has_update: false,
+            has_render: true,
+        }
+    } else if widget_type == WIDGET_TYPE_LIGHTNING {
+        WidgetTypeDefinition {
+            group_tag: WIDGET_GROUP_TAG_LIGHTNING, needs_lighting: false,
+            has_initialize: true, has_initialize_for_new_map: true,
+            has_dispose_from_old_map: true, has_dispose: true,
+            has_new: true, has_delete: true, has_update: false,
+            has_render: true,
+        }
+    } else {
+        widget_type_definition_empty()
+    }
+}
+
+pub fn tag_group_to_widget_type(group_tag: u32) -> i16 {
+    let widget_type: i16 = 0
+    while widget_type < WIDGETS_NUMBER_OF_TYPES {
+        if widget_type_definition_get(widget_type).group_tag == group_tag {
+            return widget_type
+        }
+        widget_type += 1
+    }
+    WIDGET_TYPE_NONE
+}
+
+// widgets_need_lighting: walks an object's widget chain by index; any type
+// whose table row needs lighting (flag) makes the object need lighting. The
+// traversal is capped at the per-map widget limit so malformed chains stop.
+pub fn widgets_need_lighting(first_widget_index: i32,
+                             widget_types: [i16],
+                             next_widget_index: [i32]) -> bool {
+    let current = first_widget_index
+    let steps: i32 = 0
+    while current >= 0 && steps < WIDGETS_MAXIMUM_PER_MAP {
+        if current.to_u64() >= widget_types.len() ||
+            current.to_u64() >= next_widget_index.len() {
+            break
+        }
+        let widget_type = widget_types[current.to_u64()]
+        if widget_type_valid(widget_type) &&
+            widget_type_definition_get(widget_type).needs_lighting {
+            return true
+        }
+        current = next_widget_index[current.to_u64()]
+        steps += 1
+    }
+    false
+}
+
+pub fn widgets_type_has_update(widget_type: i16) -> bool {
+    widget_type_definition_get(widget_type).has_update
+}
+
+// widgets_new's per-reference filter: a widget is created only when its
+// group tag maps to a known type and its definition reference is not NONE.
+pub fn widgets_new_reference_valid(reference: WidgetReferenceInput) -> bool {
+    tag_group_to_widget_type(reference.group_tag) != WIDGET_TYPE_NONE &&
+        reference.index != -1
+}
+
+pub fn widgets_new_reference_type(reference: WidgetReferenceInput) -> i16 {
+    tag_group_to_widget_type(reference.group_tag)
+}
+
+test "widget type registry maps group tags and capabilities" {
+    assert WIDGETS_NUMBER_OF_TYPES == 5
+    assert tag_group_to_widget_type(WIDGET_GROUP_TAG_FLAG) ==
+        WIDGET_TYPE_FLAG
+    assert tag_group_to_widget_type(WIDGET_GROUP_TAG_ANTENNA) ==
+        WIDGET_TYPE_ANTENNA
+    assert tag_group_to_widget_type(WIDGET_GROUP_TAG_GLOW) == WIDGET_TYPE_GLOW
+    assert tag_group_to_widget_type(WIDGET_GROUP_TAG_LIGHT_VOLUME) ==
+        WIDGET_TYPE_LIGHT_VOLUME
+    assert tag_group_to_widget_type(WIDGET_GROUP_TAG_LIGHTNING) ==
+        WIDGET_TYPE_LIGHTNING
+    assert tag_group_to_widget_type(0x12345678) == WIDGET_TYPE_NONE
+    let flag = widget_type_definition_get(WIDGET_TYPE_FLAG)
+    assert flag.needs_lighting && flag.has_update && flag.has_render
+    assert flag.has_initialize && flag.has_initialize_for_new_map &&
+        flag.has_dispose_from_old_map && flag.has_dispose
+    assert flag.has_new && flag.has_delete
+    let antenna = widget_type_definition_get(WIDGET_TYPE_ANTENNA)
+    assert !antenna.needs_lighting && !antenna.has_update &&
+        antenna.has_render
+    assert widget_type_definition_get(WIDGET_TYPE_GLOW).has_new
+    assert widget_type_definition_get(WIDGET_TYPE_LIGHT_VOLUME).group_tag ==
+        WIDGET_GROUP_TAG_LIGHT_VOLUME
+    assert widget_type_definition_get(WIDGET_TYPE_LIGHTNING).group_tag ==
+        WIDGET_GROUP_TAG_LIGHTNING
+    assert !widget_type_valid(WIDGET_TYPE_INTERNAL_SPRITE)
+    assert !widget_type_valid(WIDGET_TYPE_NONE)
+    assert !widget_type_valid(WIDGETS_NUMBER_OF_TYPES)
+    assert !widgets_type_has_update(WIDGET_TYPE_GLOW)
+    assert widgets_type_has_update(WIDGET_TYPE_FLAG)
+}
+
+test "widget lighting chain and new reference filtering" {
+    let types: [i16; 4] = [WIDGET_TYPE_GLOW, WIDGET_TYPE_ANTENNA,
+        WIDGET_TYPE_FLAG, WIDGET_TYPE_GLOW]
+    let next: [i32; 4] = [1, 2, 3, -1]
+    assert widgets_need_lighting(0, types, next)
+    assert !widgets_need_lighting(1, types, [1, 0, 1, -1])
+    assert !widgets_need_lighting(-1, types, next)
+    assert !widgets_need_lighting(9, types, next)
+    assert !widgets_need_lighting(0, [WIDGET_TYPE_GLOW; 1], [0])
+    let valid = WidgetReferenceInput {
+        group_tag: WIDGET_GROUP_TAG_ANTENNA, index: 4,
+    }
+    assert widgets_new_reference_valid(valid)
+    assert widgets_new_reference_type(valid) == WIDGET_TYPE_ANTENNA
+    assert !widgets_new_reference_valid(WidgetReferenceInput {
+        group_tag: WIDGET_GROUP_TAG_GLOW, index: -1,
+    })
+    assert !widgets_new_reference_valid(WidgetReferenceInput {
+        group_tag: 7, index: 4,
+    })
+    let datum = widget_datum_empty()
+    assert datum.type_datum_index == -1 && datum.next_widget_index == -1
+}

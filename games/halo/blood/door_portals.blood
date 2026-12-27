@@ -1,0 +1,754 @@
+namespace chupa.halo
+
+// Closed-door portal blocking policy (port of
+// games/halo/gameplay/objects/door_portals.c/.h). Collision model extraction,
+// structure BSP storage, cluster sphere tests and dynamic light submission
+// are explicit adapter inputs; this module owns door pairing geometry, portal
+// coverage, rest-tick state, shut bit vectors, flood reachability and light
+// filtering.
+
+pub const DOOR_PORTALS_MACHINE_TYPE_DOOR: i16 = 0
+pub const DOOR_PORTALS_MAXIMUM_DOORS: i32 = 256
+pub const DOOR_PORTALS_PER_DOOR: i32 = 4
+pub const DOOR_PORTALS_MAXIMUM_PORTALS: i32 = 4096
+pub const DOOR_PORTALS_MAXIMUM_POLYGONS: i32 = 512
+pub const DOOR_PORTALS_MAXIMUM_VERTICES_PER_SURFACE: i32 = 8
+pub const DOOR_PORTALS_MAXIMUM_POINTS: i32 = 4096
+pub const DOOR_PORTALS_SUBDIVISIONS: i32 = 6
+pub const DOOR_PORTALS_BLOCKED_LIGHTS: i32 = 64
+pub const DOOR_PORTALS_REST_TICKS: i32 = 3
+pub const DOOR_PORTALS_MAXIMUM_LIGHTS_PER_WINDOW: i32 = 128
+pub const DOOR_PORTALS_MAXIMUM_CLUSTERS: i32 = 512
+pub const DOOR_PORTALS_CLUSTER_WORDS: i32 = 16
+pub const DOOR_PORTALS_SHUT_WORDS: i32 = 128
+pub const DOOR_PORTALS_MAXIMUM_PORTAL_VERTICES: i32 = 128
+pub const DOOR_PORTALS_CLUSTER_MAXIMUM_PORTAL_INDICES: i32 = 32
+
+pub const DOOR_PORTALS_DEPTH: f32 = 0.5
+pub const DOOR_PORTALS_SLACK: f32 = 0.01
+pub const DOOR_PORTALS_COVERED: f32 = 0.75
+pub const DOOR_PORTALS_EDGE_ON: f32 = 0.1
+
+@repr(C) @derive(Copy)
+pub struct DoorPortalsPolygon {
+    count: i32,
+    vertices: [CameraPoint3; 8],
+    normal: CameraVector3,
+    normal_length: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DoorPortalsPortal {
+    cluster_indices: [i16; 2],
+    plane_index: i32,
+    centroid: CameraPoint3,
+    bounding_radius: f32,
+    flags: u32,
+    vertex_count: i32,
+    vertices: [CameraPoint3; 128],
+    plane_normal: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct DoorPortalsCluster {
+    portal_count: i32,
+    portal_indices: [i16; 32],
+}
+
+@repr(C) @derive(Copy)
+pub struct DoorPortalsDoor {
+    object_index: i32,
+    definition_index: i32,
+    position: CameraPoint3,
+    structure_id: i32,
+    frame: u32,
+    paired: [bool; 2],
+    rest_end: i16,
+    rest_since: i32,
+    portal_count: [i16; 2],
+    portals: [[i16; 4]; 2],
+}
+
+@repr(C) @derive(Copy)
+pub struct DoorPortalsState {
+    doors: [DoorPortalsDoor; 256],
+    door_count: i32,
+    frame: u32,
+    shut: [u32; 128],
+    shut_count: i32,
+    light_rows: [u8; 128],
+    blocked_count: i32,
+    blocked: [[u32; 16]; 64],
+}
+
+pub fn door_portals_polygon_empty() -> DoorPortalsPolygon {
+    DoorPortalsPolygon {
+        count: 0, vertices: [cam_zero_point(); 8],
+        normal: cam_zero_vector(), normal_length: 0.0,
+    }
+}
+
+pub fn door_portals_portal_empty() -> DoorPortalsPortal {
+    DoorPortalsPortal {
+        cluster_indices: [-1, -1], plane_index: -1,
+        centroid: cam_zero_point(), bounding_radius: 0.0, flags: 0,
+        vertex_count: 0, vertices: [cam_zero_point(); 128],
+        plane_normal: cam_zero_vector(),
+    }
+}
+
+pub fn door_portals_cluster_empty() -> DoorPortalsCluster {
+    DoorPortalsCluster { portal_count: 0, portal_indices: [0; 32] }
+}
+
+pub fn door_portals_door_empty() -> DoorPortalsDoor {
+    DoorPortalsDoor {
+        object_index: -1, definition_index: -1, position: cam_zero_point(),
+        structure_id: -1, frame: 0, paired: [false, false], rest_end: -1,
+        rest_since: 0, portal_count: [0, 0], portals: [[0; 4]; 2],
+    }
+}
+
+pub fn door_portals_state_new() -> DoorPortalsState {
+    DoorPortalsState {
+        doors: [door_portals_door_empty(); 256],
+        door_count: 0,
+        frame: 0,
+        shut: [0; 128],
+        shut_count: 0,
+        light_rows: [0; 128],
+        blocked_count: 0,
+        blocked: [[0; 16]; 64],
+    }
+}
+
+// door_portals_normal: Newell's polygon normal (not unit length) and length.
+pub fn door_portals_normal(polygon: [CameraPoint3], count: i32)
+    -> (CameraVector3, f32) {
+    if count <= 0 || count.to_u64() > polygon.len() {
+        return (cam_zero_vector(), 0.0)
+    }
+    let normal = cam_zero_vector()
+    let index: i32 = 0
+    while index < count {
+        let a = polygon[index.to_u64()]
+        let next = (index + 1) % count
+        let b = polygon[next.to_u64()]
+        normal.i = normal.i + (a.y - b.y) * (a.z + b.z)
+        normal.j = normal.j + (a.z - b.z) * (a.x + b.x)
+        normal.k = normal.k + (a.x - b.x) * (a.y + b.y)
+        index += 1
+    }
+    (normal, cam_vec_magnitude(normal))
+}
+
+pub fn door_portals_polygon_from_vertices(vertices: [CameraPoint3],
+                                          count: i32)
+    -> DoorPortalsPolygon {
+    let result = door_portals_polygon_empty()
+    let clamped = if count < 0 { 0 }
+        else if count > DOOR_PORTALS_MAXIMUM_VERTICES_PER_SURFACE {
+            DOOR_PORTALS_MAXIMUM_VERTICES_PER_SURFACE
+        } else { count }
+    result.count = clamped
+    let index: i32 = 0
+    while index < clamped {
+        result.vertices[index.to_u64()] = vertices[index.to_u64()]
+        index += 1
+    }
+    let (normal, length) = door_portals_normal(result.vertices, clamped)
+    result.normal = normal
+    result.normal_length = length
+    result
+}
+
+// door_portals_meets: a line from point along direction within
+// DOOR_PORTALS_DEPTH of the polygon plane meets the polygon within
+// DOOR_PORTALS_SLACK of its edges.
+pub fn door_portals_meets(point: CameraPoint3, direction: CameraVector3,
+                          polygon: [CameraPoint3], count: i32,
+                          normal: CameraVector3, length: f32) -> bool {
+    if count < 3 || !(length > 0.0) ||
+        count.to_u64() > polygon.len() {
+        return false
+    }
+    let along = cam_vec_dot(normal, direction)
+    if !(std.f32.abs(along) > DOOR_PORTALS_EDGE_ON * length) {
+        return false
+    }
+    let to_first = cam_vector_from_points3d(point, polygon[0])
+    let distance = cam_vec_dot(normal, to_first) / along
+    if !(std.f32.abs(distance) <= DOOR_PORTALS_DEPTH) {
+        return false
+    }
+    let met = cam_point_from_line3d(point, direction, distance)
+    let index: i32 = 0
+    while index < count {
+        let next = (index + 1) % count
+        let edge = cam_vector_from_points3d(polygon[index.to_u64()],
+            polygon[next.to_u64()])
+        let offset = cam_vector_from_points3d(polygon[index.to_u64()], met)
+        let edge_length = cam_vec_magnitude(edge)
+        index += 1
+        if !(edge_length > 0.0) { continue }
+        let cross = cam_vec_cross(edge, offset)
+        if cam_vec_dot(cross, normal) / (length * edge_length) <
+            -DOOR_PORTALS_SLACK {
+            return false
+        }
+    }
+    true
+}
+
+// door_portals_coverage: share of a portal's triangles covered by the door's
+// polygons, sampled at each of 36 sub-triangle midpoints per triangle and
+// weighted by triangle area.
+pub fn door_portals_coverage(portal_vertices: [CameraPoint3],
+                             count: i32, normal: CameraVector3,
+                             polygons: [DoorPortalsPolygon]) -> f32 {
+    let length = cam_vec_magnitude(normal)
+    if count < 3 || !(length > 0.0) ||
+        count.to_u64() > portal_vertices.len() {
+        return 0.0
+    }
+    let unit = cam_vec_scale(normal, 1.0 / length)
+    let middle = cam_zero_point()
+    let index: i32 = 0
+    while index < count {
+        let point = portal_vertices[index.to_u64()]
+        middle.x = middle.x + point.x / count.to_f32()
+        middle.y = middle.y + point.y / count.to_f32()
+        middle.z = middle.z + point.z / count.to_f32()
+        index += 1
+    }
+    let total: f32 = 0.0
+    let covered: f32 = 0.0
+    let polygon_limit = if polygons.len() > DOOR_PORTALS_MAXIMUM_POLYGONS.to_u64() {
+        DOOR_PORTALS_MAXIMUM_POLYGONS.to_u64()
+    } else { polygons.len() }
+    index = 0
+    while index < count {
+        let next = (index + 1) % count
+        let a = cam_vector_from_points3d(middle,
+            portal_vertices[index.to_u64()])
+        let b = cam_vector_from_points3d(middle,
+            portal_vertices[next.to_u64()])
+        let area = cam_vec_magnitude(cam_vec_cross(a, b))
+        let i: i32 = 0
+        while i < DOOR_PORTALS_SUBDIVISIONS {
+            let j: i32 = 0
+            while i + j < DOOR_PORTALS_SUBDIVISIONS {
+                let half: i32 = 0
+                while half < 2 &&
+                    (half == 0 ||
+                        i + j + 1 < DOOR_PORTALS_SUBDIVISIONS) {
+                    let s_base = if half == 0 { 1.0 } else { 2.0 } / 3.0
+                    let s = (i.to_f32() + s_base) /
+                        DOOR_PORTALS_SUBDIVISIONS.to_f32()
+                    let t = (j.to_f32() + s_base) /
+                        DOOR_PORTALS_SUBDIVISIONS.to_f32()
+                    let sample = CameraPoint3 {
+                        x: middle.x + a.i * s + b.i * t,
+                        y: middle.y + a.j * s + b.j * t,
+                        z: middle.z + a.k * s + b.k * t,
+                    }
+                    let met: i32 = 0
+                    let polygon_index: u64 = 0
+                    while polygon_index < polygon_limit {
+                        let polygon = polygons[polygon_index]
+                        if polygon.count >= 3 &&
+                            door_portals_meets(sample, unit,
+                                polygon.vertices, polygon.count,
+                                polygon.normal, polygon.normal_length) {
+                            met = 1
+                            break
+                        }
+                        polygon_index += 1
+                    }
+                    covered = covered + area * met.to_f32() /
+                        (DOOR_PORTALS_SUBDIVISIONS *
+                            DOOR_PORTALS_SUBDIVISIONS).to_f32()
+                    half += 1
+                }
+                j += 1
+            }
+            i += 1
+        }
+        total = total + area
+        index += 1
+    }
+    if total > 0.0 { covered / total } else { 0.0 }
+}
+
+// door_portals_pair: selects up to four portals whose sphere overlaps the
+// door object and whose coverage is at least DOOR_PORTALS_COVERED.
+pub fn door_portals_door_pair(object_center: CameraPoint3,
+                              object_radius: f32,
+                              polygons: [DoorPortalsPolygon],
+                              portals: [DoorPortalsPortal],
+                              mut out_portals: [i16; 4]) -> i32 {
+    let count: i32 = 0
+    let portal_index: i32 = 0
+    while portal_index < DOOR_PORTALS_MAXIMUM_PORTALS &&
+        portal_index.to_u64() < portals.len() && count < DOOR_PORTALS_PER_DOOR {
+        let portal = portals[portal_index.to_u64()]
+        if portal.plane_index >= 0 && portal.vertex_count >= 3 &&
+            portal.vertex_count <= DOOR_PORTALS_MAXIMUM_PORTAL_VERTICES {
+            let reach = object_radius + portal.bounding_radius
+            let dx = object_center.x - portal.centroid.x
+            let dy = object_center.y - portal.centroid.y
+            let dz = object_center.z - portal.centroid.z
+            if dx * dx + dy * dy + dz * dz <= reach * reach {
+                let coverage = door_portals_coverage(portal.vertices,
+                    portal.vertex_count, portal.plane_normal, polygons)
+                if coverage >= DOOR_PORTALS_COVERED {
+                    out_portals[count.to_u64()] = portal_index.to_i16()
+                    count += 1
+                }
+            }
+        }
+        portal_index += 1
+    }
+    count
+}
+
+// door_portals_new_map: forgets all doors, shut portals and blocked lights.
+pub fn door_portals_new_map() -> DoorPortalsState {
+    door_portals_state_new()
+}
+
+// door_portals_update's first phase: clears per-frame masks, increments frame
+// and returns whether door tracking is active. Turning doors_block_light off
+// forgets every pairing.
+pub fn door_portals_frame_begin(mut state: DoorPortalsState,
+                                structure_present: bool,
+                                doors_block_light: bool) -> bool {
+    let word_index: u64 = 0
+    while word_index < 128 {
+        state.shut[word_index] = 0
+        word_index += 1
+    }
+    let light_index: u64 = 0
+    while light_index < 128 {
+        state.light_rows[light_index] = 0
+        light_index += 1
+    }
+    state.shut_count = 0
+    state.blocked_count = 0
+    state.frame = state.frame + 1
+    if !structure_present || !doors_block_light {
+        state.door_count = 0
+        return false
+    }
+    true
+}
+
+fn door_portals_door_find_or_allocate(mut state: DoorPortalsState,
+                                      object_index: i32) -> i32 {
+    let free_index: i32 = -1
+    let index: i32 = 0
+    while index < state.door_count {
+        let door = state.doors[index.to_u64()]
+        if door.object_index == object_index {
+            return index
+        }
+        if free_index == -1 && door.frame + 1 < state.frame {
+            free_index = index
+        }
+        index += 1
+    }
+    if free_index == -1 && state.door_count < DOOR_PORTALS_MAXIMUM_DOORS {
+        free_index = state.door_count
+        state.door_count = state.door_count + 1
+    }
+    if free_index == -1 { return -1 }
+    state.doors[free_index.to_u64()] = door_portals_door_empty()
+    free_index
+}
+
+// door_portals_update's per-machine phase: tracks the door's rest state,
+// pairs it at the end where it has rested DOOR_PORTALS_REST_TICKS, and marks
+// every portal of a paired resting end shut for this frame. Returns true when
+// this call established a new end pairing.
+pub fn door_portals_update_machine(
+    mut state: DoorPortalsState,
+    object_index: i32,
+    definition_index: i32,
+    object_center: CameraPoint3,
+    object_radius: f32,
+    position: CameraPoint3,
+    structure_id: i32,
+    tick: i32,
+    position_value: f32,
+    polygons: [DoorPortalsPolygon],
+    portals: [DoorPortalsPortal]) -> bool {
+    let door_index = door_portals_door_find_or_allocate(mut state,
+        object_index)
+    if door_index < 0 || door_index >= DOOR_PORTALS_MAXIMUM_DOORS {
+        return false
+    }
+    let door_index_u = door_index.to_u64()
+    let door = state.doors[door_index_u]
+    let moved = door.position.x != position.x ||
+        door.position.y != position.y || door.position.z != position.z
+    if door.object_index != object_index ||
+        door.definition_index != definition_index ||
+        door.structure_id != structure_id || moved {
+        let fresh = door_portals_door_empty()
+        fresh.object_index = object_index
+        fresh.definition_index = definition_index
+        fresh.position = position
+        fresh.structure_id = structure_id
+        fresh.rest_end = -1
+        state.doors[door_index_u] = fresh
+        door = fresh
+    }
+    door.frame = state.frame
+    let end: i16 = if position_value == 0.0 { 0 }
+        else if position_value == 1.0 { 1 } else { -1 }
+    if end != door.rest_end {
+        door.rest_end = end
+        door.rest_since = tick
+    }
+    let paired_now = false
+    if end != -1 {
+        let end_index = end.to_u64()
+        if !door.paired[end_index] {
+            if tick - door.rest_since < DOOR_PORTALS_REST_TICKS {
+                state.doors[door_index_u] = door
+                return false
+            }
+            let selected: [i16; 4] = [0; 4]
+            let count = door_portals_door_pair(object_center, object_radius,
+                polygons, portals, mut selected)
+            door.portals[end_index] = selected
+            door.portal_count[end_index] = count.to_i16()
+            door.paired[end_index] = true
+            paired_now = true
+        }
+        let portal_slot: i32 = 0
+        while portal_slot < door.portal_count[end_index].to_i32() {
+            let portal_index = door.portals[end_index][portal_slot.to_u64()]
+            if portal_index >= 0 &&
+                portal_index.to_i32() < DOOR_PORTALS_MAXIMUM_PORTALS {
+                let pi = portal_index.to_i32()
+                let word_index = (pi >> 5).to_u64()
+                let mask = 1u32 << (pi & 31).to_u32()
+                if (state.shut[word_index] & mask) == 0 {
+                    state.shut[word_index] = state.shut[word_index] | mask
+                    state.shut_count = state.shut_count + 1
+                }
+            }
+            portal_slot += 1
+        }
+    }
+    state.doors[door_index_u] = door
+    paired_now
+}
+
+fn door_portals_shut(portal_index: i32, shut: [u32; 128]) -> bool {
+    if portal_index < 0 || portal_index >= DOOR_PORTALS_MAXIMUM_PORTALS {
+        return false
+    }
+    let word = (portal_index >> 5).to_u64()
+    let mask = 1u32 << (portal_index & 31).to_u32()
+    (shut[word] & mask) != 0
+}
+
+// door_portals_flood: breadth/depth flood through adjacent portals up to a
+// radius; with respect_shut, shut portals are recorded as met_shut and not
+// traversed.
+pub fn door_portals_flood(cluster_index: i16, cluster_count: i32,
+                          clusters: [DoorPortalsCluster],
+                          portals: [DoorPortalsPortal],
+                          portal_hits: [u8], shut: [u32; 128],
+                          respect_shut: bool,
+                          mut reached: [u32; 16]) -> bool {
+    let met_shut = false
+    let limit = if cluster_count < 0 { 0 }
+        else if cluster_count > DOOR_PORTALS_MAXIMUM_CLUSTERS {
+            DOOR_PORTALS_MAXIMUM_CLUSTERS
+        } else { cluster_count }
+    if cluster_index < 0 ||
+        cluster_index >= limit.to_i16() {
+        return false
+    }
+    let stack: [i16; 512] = [0; 512]
+    let next: [i16; 512] = [0; 512]
+    let depth: i32 = 0
+    let ci = cluster_index.to_i32()
+    reached[(ci >> 5).to_u64()] = reached[(ci >> 5).to_u64()] |
+        (1u32 << (ci & 31).to_u32())
+    stack[depth.to_u64()] = cluster_index
+    next[depth.to_u64()] = 0
+    depth += 1
+    while depth > 0 {
+        let current_index = stack[(depth - 1).to_u64()].to_i32()
+        if current_index < 0 ||
+            current_index.to_u64() >= clusters.len() ||
+            current_index >= limit {
+            depth -= 1
+            continue
+        }
+        let cluster = clusters[current_index.to_u64()]
+        let list_index = next[(depth - 1).to_u64()].to_i32()
+        next[(depth - 1).to_u64()] = (list_index + 1).to_i16()
+        if list_index >= cluster.portal_count ||
+            list_index >= DOOR_PORTALS_CLUSTER_MAXIMUM_PORTAL_INDICES {
+            depth -= 1
+            continue
+        }
+        let portal_index = cluster.portal_indices[list_index.to_u64()].to_i32()
+        if portal_index < 0 ||
+            portal_index.to_u64() >= portals.len() ||
+            portal_index >= DOOR_PORTALS_MAXIMUM_PORTALS {
+            continue
+        }
+        let portal = portals[portal_index.to_u64()]
+        let adjacent = if portal.cluster_indices[0] ==
+                stack[(depth - 1).to_u64()] {
+            portal.cluster_indices[1]
+        } else { portal.cluster_indices[0] }
+        if adjacent < 0 || adjacent >= limit.to_i16() {
+            continue
+        }
+        let adjacent_i = adjacent.to_i32()
+        let word = (adjacent_i >> 5).to_u64()
+        let mask = 1u32 << (adjacent_i & 31).to_u32()
+        if (reached[word] & mask) != 0 { continue }
+        if portal_hits.len() <= portal_index.to_u64() ||
+            portal_hits[portal_index.to_u64()] == 0 {
+            continue
+        }
+        if respect_shut && door_portals_shut(portal_index, shut) {
+            met_shut = true
+            continue
+        }
+        reached[word] = reached[word] | mask
+        stack[depth.to_u64()] = adjacent
+        next[depth.to_u64()] = 0
+        depth += 1
+    }
+    met_shut
+}
+
+// door_portals_light: for one rasterizer light, records clusters reachable
+// only through shut portals and installs a blocked light row.
+pub fn door_portals_light(mut state: DoorPortalsState,
+                          rasterizer_light_index: i32,
+                          cluster_index: i16,
+                          center: CameraPoint3, radius: f32,
+                          clusters: [DoorPortalsCluster],
+                          portals: [DoorPortalsPortal],
+                          portal_hits: [u8]) -> bool {
+    let _ = center
+    let _ = radius
+    if state.shut_count == 0 || rasterizer_light_index < 0 ||
+        rasterizer_light_index >= DOOR_PORTALS_MAXIMUM_LIGHTS_PER_WINDOW ||
+        state.blocked_count >= DOOR_PORTALS_BLOCKED_LIGHTS ||
+        cluster_index < 0 {
+        return false
+    }
+    let cluster_count = if clusters.len() > DOOR_PORTALS_MAXIMUM_CLUSTERS.to_u64() {
+        DOOR_PORTALS_MAXIMUM_CLUSTERS
+    } else { clusters.len().to_i32() }
+    let closed: [u32; 16] = [0; 16]
+    let met_shut = door_portals_flood(cluster_index, cluster_count,
+        clusters, portals, portal_hits, state.shut, true, mut closed)
+    if !met_shut { return false }
+    let open: [u32; 16] = [0; 16]
+    door_portals_flood(cluster_index, cluster_count, clusters, portals,
+        portal_hits, state.shut, false, mut open)
+    let any = false
+    let index: u64 = 0
+    while index < 16 {
+        open[index] = open[index] & (0xffffffffu32 ^ closed[index])
+        if open[index] != 0 { any = true }
+        index += 1
+    }
+    if !any { return false }
+    state.blocked[state.blocked_count.to_u64()] = open
+    state.blocked_count = state.blocked_count + 1
+    state.light_rows[rasterizer_light_index.to_u64()] =
+        state.blocked_count.to_u8()
+    true
+}
+
+pub fn door_portals_light_blocked(state: DoorPortalsState,
+                                  rasterizer_light_index: i32,
+                                  cluster_index: i16) -> bool {
+    if rasterizer_light_index < 0 ||
+        rasterizer_light_index >= DOOR_PORTALS_MAXIMUM_LIGHTS_PER_WINDOW ||
+        cluster_index < 0 ||
+        cluster_index >= DOOR_PORTALS_MAXIMUM_CLUSTERS.to_i16() {
+        return false
+    }
+    let row = state.light_rows[rasterizer_light_index.to_u64()]
+    if row == 0 { return false }
+    let ci = cluster_index.to_i32()
+    let word = (ci >> 5).to_u64()
+    let mask = 1u32 << (ci & 31).to_u32()
+    (state.blocked[(row - 1).to_u64()][word] & mask) != 0
+}
+
+pub fn door_portals_light_filter(state: DoorPortalsState,
+                                 rasterizer_light_index: i32,
+                                 mut clusters: [i16],
+                                 count: i32) -> i32 {
+    if rasterizer_light_index < 0 ||
+        rasterizer_light_index >= DOOR_PORTALS_MAXIMUM_LIGHTS_PER_WINDOW ||
+        state.light_rows[rasterizer_light_index.to_u64()] == 0 {
+        return count
+    }
+    let kept: i32 = 0
+    let index: i32 = 0
+    while index < count && index.to_u64() < clusters.len() {
+        if !door_portals_light_blocked(state, rasterizer_light_index,
+            clusters[index.to_u64()]) {
+            clusters[kept.to_u64()] = clusters[index.to_u64()]
+            kept += 1
+        }
+        index += 1
+    }
+    kept
+}
+
+test "door portal polygon normal, point meeting and coverage" {
+    let square: [CameraPoint3; 4] = [
+        cam_point3(0.0, 0.0, 0.0), cam_point3(1.0, 0.0, 0.0),
+        cam_point3(1.0, 1.0, 0.0), cam_point3(0.0, 1.0, 0.0),
+    ]
+    let (normal, length) = door_portals_normal(square, 4)
+    assert length == 2.0 && normal.k == 2.0
+    assert door_portals_meets(cam_point3(0.5, 0.5, 0.2),
+        cam_vector3(0.0, 0.0, 1.0), square, 4, normal, length)
+    assert door_portals_meets(cam_point3(0.0, 0.0, 0.4),
+        cam_vector3(0.0, 0.0, 1.0), square, 4, normal, length)
+    assert !door_portals_meets(cam_point3(0.5, 0.5, 0.6),
+        cam_vector3(0.0, 0.0, 1.0), square, 4, normal, length)
+    assert !door_portals_meets(cam_point3(2.0, 0.5, 0.0),
+        cam_vector3(0.0, 0.0, 1.0), square, 4, normal, length)
+    let polygon = door_portals_polygon_from_vertices(square, 4)
+    assert polygon.count == 4 && polygon.normal_length == 2.0
+    let polygons = [polygon]
+    let coverage = door_portals_coverage(square, 4,
+        cam_vector3(0.0, 0.0, 1.0), polygons)
+    assert std.f32.abs(coverage - 1.0) < 0.0001
+    let small: [CameraPoint3; 4] = [
+        cam_point3(0.0, 0.0, 0.0), cam_point3(0.5, 0.0, 0.0),
+        cam_point3(0.5, 0.5, 0.0), cam_point3(0.0, 0.5, 0.0),
+    ]
+    let small_polygon = door_portals_polygon_from_vertices(small, 4)
+    let partial = door_portals_coverage(square, 4,
+        cam_vector3(0.0, 0.0, 1.0), [small_polygon])
+    assert partial > 0.1 && partial < 0.4
+    assert door_portals_coverage(square, 2,
+        cam_vector3(0.0, 0.0, 1.0), polygons) == 0.0
+}
+
+test "door portal pairing, rest ticks and shut mask" {
+    let square: [CameraPoint3; 4] = [
+        cam_point3(0.0, 0.0, 0.0), cam_point3(1.0, 0.0, 0.0),
+        cam_point3(1.0, 1.0, 0.0), cam_point3(0.0, 1.0, 0.0),
+    ]
+    let polygon = door_portals_polygon_from_vertices(square, 4)
+    let polygons = [polygon]
+    let portal = door_portals_portal_empty()
+    portal.cluster_indices = [0, 1]
+    portal.plane_index = 0
+    portal.vertex_count = 4
+    portal.vertices[0] = square[0]
+    portal.vertices[1] = square[1]
+    portal.vertices[2] = square[2]
+    portal.vertices[3] = square[3]
+    portal.plane_normal = cam_vector3(0.0, 0.0, 2.0)
+    portal.centroid = cam_point3(0.5, 0.5, 0.0)
+    portal.bounding_radius = 1.0
+    let portals = [portal]
+    let selected: [i16; 4] = [0; 4]
+    let count = door_portals_door_pair(cam_point3(0.5, 0.5, 0.0), 1.0,
+        polygons, portals, mut selected)
+    assert count == 1 && selected[0] == 0
+    let state = door_portals_state_new()
+    assert door_portals_frame_begin(mut state, true, true)
+    assert state.frame == 1
+    // Door 0 appears at rest closed; needs three ticks of rest.
+    assert !door_portals_update_machine(mut state, 10, 20,
+        cam_point3(0.5, 0.5, 0.0), 1.0, cam_point3(2.0, 3.0, 4.0), 1,
+        0, 0.0, polygons, portals)
+    assert state.door_count == 1
+    assert !door_portals_update_machine(mut state, 10, 20,
+        cam_point3(0.5, 0.5, 0.0), 1.0, cam_point3(2.0, 3.0, 4.0), 1,
+        2, 0.0, polygons, portals)
+    assert door_portals_update_machine(mut state, 10, 20,
+        cam_point3(0.5, 0.5, 0.0), 1.0, cam_point3(2.0, 3.0, 4.0), 1,
+        3, 0.0, polygons, portals)
+    assert state.doors[0].paired[0]
+    assert state.doors[0].portal_count[0] == 1
+    assert state.doors[0].portals[0][0] == 0
+    assert state.shut_count == 1 && state.shut[0] == 1
+    assert (state.doors[0].rest_end == 0)
+    // A second frame re-marks the shut portal without pairing again.
+    door_portals_frame_begin(mut state, true, true)
+    assert state.shut_count == 0
+    assert !door_portals_update_machine(mut state, 10, 20,
+        cam_point3(0.5, 0.5, 0.0), 1.0, cam_point3(2.0, 3.0, 4.0), 1,
+        4, 0.0, polygons, portals)
+    assert state.shut_count == 1 && state.doors[0].paired[0]
+    // Moving the door (position value between ends) is open.
+    door_portals_frame_begin(mut state, true, true)
+    door_portals_update_machine(mut state, 10, 20,
+        cam_point3(0.5, 0.5, 0.0), 1.0, cam_point3(2.0, 3.0, 4.0), 1,
+        5, 0.5, polygons, portals)
+    assert state.shut_count == 0
+    // Disabling the display setting forgets all tracked doors.
+    assert !door_portals_frame_begin(mut state, true, false)
+    assert state.door_count == 0
+}
+
+test "door portal flood, light blocking and filtering" {
+    let portal = door_portals_portal_empty()
+    portal.cluster_indices = [0, 1]
+    portal.plane_index = 0
+    portal.bounding_radius = 1.0
+    let second = portal
+    second.cluster_indices = [1, 2]
+    let portals = [portal, second]
+    let cluster0 = door_portals_cluster_empty()
+    cluster0.portal_count = 1
+    cluster0.portal_indices[0] = 0
+    let cluster1 = door_portals_cluster_empty()
+    cluster1.portal_count = 2
+    cluster1.portal_indices[0] = 0
+    cluster1.portal_indices[1] = 1
+    let cluster2 = door_portals_cluster_empty()
+    cluster2.portal_count = 1
+    cluster2.portal_indices[0] = 1
+    let clusters = [cluster0, cluster1, cluster2]
+    let hits: [u8; 2] = [1, 1]
+    let state = door_portals_state_new()
+    state.shut[0] = 1
+    state.shut_count = 1
+    let reached: [u32; 16] = [0; 16]
+    assert door_portals_flood(0, 3, clusters, portals, hits, state.shut,
+        true, mut reached)
+    // Only cluster 0 reached when portal 0 is shut.
+    assert reached[0] == 1
+    assert door_portals_light(mut state, 2, 0, cam_zero_point(), 1.0,
+        clusters, portals, hits)
+    assert state.blocked_count == 1
+    assert state.light_rows[2] == 1
+    assert door_portals_light_blocked(state, 2, 1)
+    assert door_portals_light_blocked(state, 2, 2)
+    assert !door_portals_light_blocked(state, 2, 0)
+    assert !door_portals_light_blocked(state, 3, 1)
+    let filter: [i16; 3] = [0, 1, 2]
+    let kept = door_portals_light_filter(state, 2, mut filter, 3)
+    assert kept == 1
+    assert filter[0] == 0
+    // No shut portals means light is untouched.
+    let open_state = door_portals_state_new()
+    assert !door_portals_light(mut open_state, 2, 0, cam_zero_point(), 1.0,
+        clusters, portals, hits)
+    assert door_portals_light_filter(open_state, 2, mut filter, 3) == 3
+}

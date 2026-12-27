@@ -1,0 +1,1021 @@
+namespace chupa.halo
+
+// Particle datum playback, lifetime, spawning and physics policy (port of
+// games/halo/effects/particles.c and particles.h). Tag lookups, bitmap
+// sequences, point physics collision queries, effects and the datum pool are
+// host adapter inputs; sequence/frame advance, lifetime/rest rules, attached
+// friction, collision death/effect selection and render interpolation are
+// pure here.
+
+pub const FX_PARTICLES_TICKS_PER_SECOND: f32 = 30.0
+pub const FX_PARTICLES_MAXIMUM_UNRENDERED_FRAME_COUNT: i32 = 15
+pub const FX_PARTICLES_NUMBER_OF_EFFECT_MARKERS: i32 = 2
+pub const FX_PARTICLES_SHARED_LIFESPAN: f32 = 0.7
+pub const FX_PARTICLES_COLLISION_SCALE_UPPER_BOUND: f32 = 1.5
+pub const FX_PARTICLES_COLLISION_SCALE_LOWER_BOUND: f32 = 0.5
+pub const FX_PARTICLES_AT_REST_SPEED_SQUARED: f32 = 0.0625
+pub const FX_PARTICLES_COLLISION_SETTLE_NORMAL_Z: f32 = 0.8
+pub const FX_PARTICLES_TAG: u32 = 0x70617274
+
+// particle_flags bits.
+pub const FX_PARTICLES_FLAG_ANIMATES_BACKWARDS: u16 = 1
+pub const FX_PARTICLES_FLAG_AT_REST: u16 = 2
+pub const FX_PARTICLES_FLAG_U_MIRROR: u16 = 4
+pub const FX_PARTICLES_FLAG_V_MIRROR: u16 = 8
+pub const FX_PARTICLES_FLAG_DONT_DRAW_FIRST_PERSON: u16 = 16
+pub const FX_PARTICLES_FLAG_DONT_DRAW_THIRD_PERSON: u16 = 32
+pub const FX_PARTICLES_FLAG_ATTACHED_TO_LOCAL_PLAYER: u16 = 64
+
+// particle_definition_flags bits.
+pub const FX_PARTICLES_DEFINITION_CAN_ANIMATE_BACKWARDS: u32 = 1
+pub const FX_PARTICLES_DEFINITION_ANIMATION_STOPS_AT_REST: u32 = 2
+pub const FX_PARTICLES_DEFINITION_ANIMATION_STARTS_ON_RANDOM_FRAME: u32 = 4
+pub const FX_PARTICLES_DEFINITION_ANIMATE_ONCE_PER_FRAME: u32 = 8
+pub const FX_PARTICLES_DEFINITION_DIES_AT_REST: u32 = 16
+pub const FX_PARTICLES_DEFINITION_DIES_ON_CONTACT_WITH_STRUCTURE: u32 = 32
+pub const FX_PARTICLES_DEFINITION_TINT_FROM_DIFFUSE_TEXTURE: u32 = 64
+pub const FX_PARTICLES_DEFINITION_DIES_ON_CONTACT_WITH_WATER: u32 = 128
+pub const FX_PARTICLES_DEFINITION_DIES_ON_CONTACT_WITH_AIR: u32 = 256
+pub const FX_PARTICLES_DEFINITION_SELF_ILLUMINATED: u32 = 512
+pub const FX_PARTICLES_DEFINITION_RANDOM_HORIZONTAL_MIRRORING: u32 = 1024
+pub const FX_PARTICLES_DEFINITION_RANDOM_VERTICAL_MIRRORING: u32 = 2048
+
+// particle_states.
+pub const FX_PARTICLES_STATE_NEXT_SEQUENCE_INITIAL: u8 = 0
+pub const FX_PARTICLES_STATE_NEXT_SEQUENCE_LOOPING: u8 = 1
+pub const FX_PARTICLES_STATE_STILL_LOOPING: u8 = 2
+pub const FX_PARTICLES_STATE_NEXT_SEQUENCE_FINAL: u8 = 3
+pub const FX_PARTICLES_STATE_COUNT: u8 = 4
+
+pub const FX_PARTICLES_EFFECT_MARKER_VELOCITY: u8 = 0
+pub const FX_PARTICLES_EFFECT_MARKER_GRAVITY: u8 = 1
+
+// point physics result bits (physics/point_physics.h).
+pub const FX_PARTICLES_POINT_PHYSICS_IN_AIR: u32 = 1
+pub const FX_PARTICLES_POINT_PHYSICS_IN_WATER: u32 = 2
+pub const FX_PARTICLES_POINT_PHYSICS_COLLIDED_STRUCTURE: u32 = 4
+pub const FX_PARTICLES_POINT_PHYSICS_COLLIDED_WATER: u32 = 8
+
+@repr(C) @derive(Copy)
+pub struct FxParticleArgbColor {
+    alpha: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleRgbColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+// Same family as CameraRandom (chupa.math.lcg32_next_u16_packed), exposed
+// locally so particle policies can be driven deterministically in tests.
+@repr(C) @derive(Copy)
+pub struct FxParticleRandom {
+    seed: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleDefinition {
+    flags: u32,
+    bitmap_index: i32,
+    physics_index: i32,
+    collision_material_effects_index: i32,
+    collision_effect_index: i32,
+    effect_index: i32,
+    life_span_lower_bound: f32,
+    life_span_upper_bound: f32,
+    fade_in_time: f32,
+    fade_out_time: f32,
+    minimum_pixels: f32,
+    radius_lower_bound: f32,
+    radius_upper_bound: f32,
+    frames_per_second_lower_bound: f32,
+    frames_per_second_upper_bound: f32,
+    frames_per_second_contact_deterioration: f32,
+    lod_falloff: f32,
+    lod_cutoff: f32,
+    first_sequence_index: i16,
+    initial_sequence_count: i16,
+    looping_sequence_count: i16,
+    final_sequence_count: i16,
+    runtime_oo_width: f32,
+    sprite_orientation: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleDatum {
+    flags: u16,
+    definition_index: i32,
+    object_index: i32,
+    node_index: i16,
+    state: u8,
+    local_player_index: u8,
+    last_rendered_frame_index: i32,
+    age: f32,
+    lifespan: f32,
+    frame_time: f32,
+    frame_span: f32,
+    sequence_index: i16,
+    frame_index: i16,
+    position: CameraPoint3,
+    direction: CameraVector3,
+    translational_velocity: CameraVector3,
+    rotation: f32,
+    angular_velocity: f32,
+    radius: f32,
+    color: FxParticleArgbColor,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxNewParticleData {
+    definition_index: i32,
+    object_index: i32,
+    node_index: i16,
+    local_player_index: i16,
+    attached_to_local_player: bool,
+    dont_draw_first_person: bool,
+    dont_draw_third_person: bool,
+    position: CameraPoint3,
+    direction: CameraVector3,
+    velocity: CameraVector3,
+    initial_impulse: CameraVector3,
+    rotation: f32,
+    angular_velocity: f32,
+    radius: f32,
+    color: FxParticleArgbColor,
+}
+
+// Outcome of one particle update step. died maps to particle_die (fires the
+// definition effect when present and removes the datum); deleted maps to
+// particle_delete (removes without the definition effect).
+@repr(C) @derive(Copy)
+pub struct FxParticlePhysicsOutcome {
+    alive: bool,
+    died: bool,
+    deleted: bool,
+    collision_effect: bool,
+    collision_effect_scale: f32,
+    material_effect: bool,
+}
+
+pub fn fx_particle_color_empty() -> FxParticleArgbColor {
+    FxParticleArgbColor { alpha: 0.0, red: 0.0, green: 0.0, blue: 0.0 }
+}
+
+pub fn fx_particle_definition_empty() -> FxParticleDefinition {
+    FxParticleDefinition {
+        flags: 0, bitmap_index: -1, physics_index: -1,
+        collision_material_effects_index: -1, collision_effect_index: -1,
+        effect_index: -1, life_span_lower_bound: 0.0,
+        life_span_upper_bound: 0.0, fade_in_time: 0.0, fade_out_time: 0.0,
+        minimum_pixels: 0.0, radius_lower_bound: 0.0,
+        radius_upper_bound: 0.0, frames_per_second_lower_bound: 0.0,
+        frames_per_second_upper_bound: 0.0,
+        frames_per_second_contact_deterioration: 0.0, lod_falloff: 0.0,
+        lod_cutoff: 0.0, first_sequence_index: 0, initial_sequence_count: 0,
+        looping_sequence_count: 0, final_sequence_count: 0,
+        runtime_oo_width: 0.0, sprite_orientation: 0,
+    }
+}
+
+pub fn fx_particle_datum_empty() -> FxParticleDatum {
+    FxParticleDatum {
+        flags: 0, definition_index: -1, object_index: -1, node_index: 0,
+        state: FX_PARTICLES_STATE_NEXT_SEQUENCE_INITIAL,
+        local_player_index: 0, last_rendered_frame_index: 0, age: 0.0,
+        lifespan: 0.0, frame_time: 0.0, frame_span: 0.0, sequence_index: -1,
+        frame_index: -1, position: cam_zero_point(),
+        direction: cam_zero_vector(), translational_velocity: cam_zero_vector(),
+        rotation: 0.0, angular_velocity: 0.0, radius: 0.0,
+        color: fx_particle_color_empty(),
+    }
+}
+
+pub fn fx_particle_physics_outcome_alive() -> FxParticlePhysicsOutcome {
+    FxParticlePhysicsOutcome {
+        alive: true, died: false, deleted: false, collision_effect: false,
+        collision_effect_scale: 0.0, material_effect: false,
+    }
+}
+
+pub fn fx_particle_random_new(seed: u32) -> FxParticleRandom {
+    FxParticleRandom { seed: seed }
+}
+
+fn fx_particle_random_u16(mut rng: FxParticleRandom) -> u16 {
+    let packed = chupa.math.lcg32_next_u16_packed(rng.seed)
+    rng.seed = (packed >> 32).to_u32()
+    (packed & 65535).to_u16()
+}
+
+// seed_random_range: lower + ((upper - lower) * sample >> 16).
+pub fn fx_particle_random_range(mut rng: FxParticleRandom, lower: i16,
+                                upper: i16) -> i16 {
+    let span = (upper.to_i32() - lower.to_i32()).to_u32()
+    let sample = fx_particle_random_u16(mut rng).to_u32()
+    let offset = (span * sample) >> 16
+    (lower.to_i32() + offset.to_i32()).to_i16()
+}
+
+pub fn fx_particle_real_random(mut rng: FxParticleRandom) -> f32 {
+    fx_particle_random_u16(mut rng).to_f32() / 65535.0
+}
+
+pub fn fx_particle_real_random_range(mut rng: FxParticleRandom, lower: f32,
+                                     upper: f32) -> f32 {
+    let random = fx_particle_real_random(mut rng)
+    lower + (upper - lower) * random
+}
+
+// valid_real_argb_color: alpha in [0,1] and finite RGB channels in [0,1].
+pub fn fx_particle_color_valid(color: FxParticleArgbColor) -> bool {
+    std.f32.is_finite(color.alpha) && color.alpha >= 0.0 && color.alpha <= 1.0 &&
+        std.f32.is_finite(color.red) && color.red >= 0.0 && color.red <= 1.0 &&
+        std.f32.is_finite(color.green) && color.green >= 0.0 && color.green <= 1.0 &&
+        std.f32.is_finite(color.blue) && color.blue >= 0.0 && color.blue <= 1.0
+}
+
+// particle_get_radius: linear interpolation of the definition radius bounds
+// by age/lifespan, scaled by the particle radius.
+pub fn fx_particle_get_radius(definition: FxParticleDefinition,
+                              particle: FxParticleDatum) -> f32 {
+    let fraction = particle.age / particle.lifespan
+    ((definition.radius_upper_bound - definition.radius_lower_bound) *
+        fraction + definition.radius_lower_bound) * particle.radius
+}
+
+// particle_new's shared lifespan split (PARTICLE_SHARED_LIFESPAN).
+pub fn fx_particle_shared_lifespan(lifespan: f32,
+                                   local_player_count: i32) -> f32 {
+    if lifespan > FX_PARTICLES_SHARED_LIFESPAN {
+        let players = if local_player_count <= 0 { 1 } else { local_player_count }
+        (lifespan - FX_PARTICLES_SHARED_LIFESPAN) / players.to_f32() +
+            FX_PARTICLES_SHARED_LIFESPAN
+    } else {
+        lifespan
+    }
+}
+
+// particle_new's frame span: 1 / random fps range, or FLT_MAX when upper is 0.
+pub fn fx_particle_frame_span(frames_per_second_lower_bound: f32,
+                              frames_per_second_upper_bound: f32,
+                              random_fraction: f32) -> f32 {
+    if frames_per_second_upper_bound == 0.0 {
+        3.4028235e38
+    } else {
+        let fps = frames_per_second_lower_bound +
+            (frames_per_second_upper_bound - frames_per_second_lower_bound) *
+                random_fraction
+        1.0 / fps
+    }
+}
+
+// particle_new flag randomisation. local_random() returns a 16-bit sample and
+// C masks it with the destination flag value for the three optional bits.
+pub fn fx_particle_initial_flags(definition_flags: u32, random_u16: u16,
+                                 dont_draw_first_person: bool,
+                                 dont_draw_third_person: bool,
+                                 attached_to_local_player: bool) -> u16 {
+    let flags: u16 = 0
+    if (definition_flags & FX_PARTICLES_DEFINITION_CAN_ANIMATE_BACKWARDS) != 0 &&
+        (random_u16 & FX_PARTICLES_FLAG_ANIMATES_BACKWARDS) != 0 {
+        flags |= FX_PARTICLES_FLAG_ANIMATES_BACKWARDS
+    }
+    if (definition_flags & FX_PARTICLES_DEFINITION_RANDOM_HORIZONTAL_MIRRORING) != 0 &&
+        (random_u16 & FX_PARTICLES_FLAG_U_MIRROR) != 0 {
+        flags |= FX_PARTICLES_FLAG_U_MIRROR
+    }
+    if (definition_flags & FX_PARTICLES_DEFINITION_RANDOM_VERTICAL_MIRRORING) != 0 &&
+        (random_u16 & FX_PARTICLES_FLAG_V_MIRROR) != 0 {
+        flags |= FX_PARTICLES_FLAG_V_MIRROR
+    }
+    if dont_draw_first_person { flags |= FX_PARTICLES_FLAG_DONT_DRAW_FIRST_PERSON }
+    if dont_draw_third_person { flags |= FX_PARTICLES_FLAG_DONT_DRAW_THIRD_PERSON }
+    if attached_to_local_player { flags |= FX_PARTICLES_FLAG_ATTACHED_TO_LOCAL_PLAYER }
+    flags
+}
+
+fn fx_particle_sequence_sprite_count(sequence_sprites: [i32],
+                                     sequence_index: i16) -> i32 {
+    if sequence_index < 0 ||
+        sequence_index.to_u64() >= sequence_sprites.len() {
+        return 0
+    }
+    sequence_sprites[sequence_index.to_u64()]
+}
+
+// particle_next_sequence. `sequence_sprites` is the host bitmap's per-sequence
+// sprite count table; `sequence_index` is clamped to it or the particle dies.
+pub fn fx_particle_next_sequence(definition: FxParticleDefinition,
+                                 mut particle: FxParticleDatum,
+                                 sequence_sprites: [i32],
+                                 mut rng: FxParticleRandom) -> bool {
+    particle.sequence_index = -1
+    if particle.state == FX_PARTICLES_STATE_NEXT_SEQUENCE_INITIAL {
+        if definition.initial_sequence_count > 0 {
+            let random = fx_particle_random_range(mut rng, 0,
+                definition.initial_sequence_count)
+            particle.sequence_index =
+                (definition.first_sequence_index.to_i32() + random.to_i32()).to_i16()
+        }
+        particle.state += 1
+    }
+    if (particle.sequence_index == -1 &&
+            particle.state == FX_PARTICLES_STATE_NEXT_SEQUENCE_LOOPING) ||
+        particle.state == FX_PARTICLES_STATE_STILL_LOOPING {
+        if particle.state == FX_PARTICLES_STATE_NEXT_SEQUENCE_LOOPING {
+            particle.state = FX_PARTICLES_STATE_STILL_LOOPING
+        }
+        if particle.age < particle.lifespan &&
+            definition.looping_sequence_count > 0 {
+            let random = fx_particle_random_range(mut rng, 0,
+                definition.looping_sequence_count)
+            particle.sequence_index = (definition.initial_sequence_count.to_i32() +
+                definition.first_sequence_index.to_i32() +
+                random.to_i32()).to_i16()
+        } else {
+            particle.state += 1
+        }
+    }
+    if particle.sequence_index == -1 &&
+        particle.state == FX_PARTICLES_STATE_NEXT_SEQUENCE_FINAL {
+        if definition.final_sequence_count > 0 {
+            let random = fx_particle_random_range(mut rng, 0,
+                definition.final_sequence_count)
+            particle.sequence_index = (definition.looping_sequence_count.to_i32() +
+                definition.initial_sequence_count.to_i32() +
+                definition.first_sequence_index.to_i32() +
+                random.to_i32()).to_i16()
+        }
+        particle.state += 1
+    }
+    if particle.sequence_index == -1 || sequence_sprites.len() == 0 {
+        return false
+    }
+    let sequence_count = sequence_sprites.len().to_i32()
+    let clamped = if particle.sequence_index.to_i32() < 0 {
+        0
+    } else if particle.sequence_index.to_i32() >= sequence_count {
+        sequence_count - 1
+    } else {
+        particle.sequence_index.to_i32()
+    }
+    particle.sequence_index = clamped.to_i16()
+    true
+}
+
+// particle_next_frame. Advances one sprite frame and rolls to a new sequence
+// at the bounds; returns false when the sequence state dies.
+pub fn fx_particle_next_frame(definition: FxParticleDefinition,
+                              mut particle: FxParticleDatum,
+                              sequence_sprites: [i32],
+                              mut rng: FxParticleRandom) -> bool {
+    particle.frame_time = 0.0
+    if (particle.flags & FX_PARTICLES_FLAG_ANIMATES_BACKWARDS) != 0 {
+        if particle.frame_index > 0 {
+            particle.frame_index -= 1
+            return true
+        }
+        let alive = fx_particle_next_sequence(definition, mut particle,
+            sequence_sprites, mut rng)
+        if alive {
+            let sprite_count = fx_particle_sequence_sprite_count(
+                sequence_sprites, particle.sequence_index)
+            particle.frame_index = (sprite_count - 1).to_i16()
+        }
+        return alive
+    }
+    let sprite_count = fx_particle_sequence_sprite_count(
+        sequence_sprites, particle.sequence_index)
+    if particle.frame_index.to_i32() + 1 < sprite_count {
+        particle.frame_index += 1
+        true
+    } else {
+        let alive = fx_particle_next_sequence(definition, mut particle,
+            sequence_sprites, mut rng)
+        particle.frame_index = 0
+        alive
+    }
+}
+
+// particle_update_frame_time. `updates_this_tick` corresponds to the port's
+// weather/particle per-tick gate for animate-once-per-frame definitions.
+pub fn fx_particle_update_frame_time(definition: FxParticleDefinition,
+                                     mut particle: FxParticleDatum,
+                                     sequence_sprites: [i32],
+                                     mut rng: FxParticleRandom,
+                                     delta_time: f32,
+                                     updates_this_tick: bool) -> bool {
+    if (definition.flags & FX_PARTICLES_DEFINITION_ANIMATION_STOPS_AT_REST) != 0 &&
+        (particle.flags & FX_PARTICLES_FLAG_AT_REST) != 0 {
+        return true
+    }
+    if (definition.flags & FX_PARTICLES_DEFINITION_ANIMATE_ONCE_PER_FRAME) != 0 {
+        if delta_time != 0.0 && updates_this_tick {
+            return fx_particle_next_frame(definition, mut particle,
+                sequence_sprites, mut rng)
+        }
+        return true
+    }
+    let mut_result = true
+    if particle.frame_time == -1.0 {
+        mut_result = fx_particle_next_frame(definition, mut particle,
+            sequence_sprites, mut rng)
+        particle.frame_time = 0.0
+    }
+    let mut_dt = delta_time
+    while mut_dt > 0.0 && mut_result {
+        if particle.frame_span <= 0.0 {
+            particle.frame_time = mut_dt + particle.frame_time
+            break
+        }
+        let remaining = particle.frame_span - particle.frame_time
+        if remaining <= mut_dt {
+            mut_result = fx_particle_next_frame(definition, mut particle,
+                sequence_sprites, mut rng)
+            mut_dt = mut_dt - remaining
+        } else {
+            particle.frame_time = mut_dt + particle.frame_time
+            break
+        }
+    }
+    mut_result
+}
+
+// particle_new initial frame index: random-start and backwards rules.
+pub fn fx_particle_new_frame_index(definition: FxParticleDefinition,
+                                   particle_flags: u16,
+                                   sequence_sprite_count: i32,
+                                   mut rng: FxParticleRandom) -> i16 {
+    if (definition.flags &
+        FX_PARTICLES_DEFINITION_ANIMATION_STARTS_ON_RANDOM_FRAME) != 0 {
+        let random = fx_particle_random_range(mut rng, 0,
+            sequence_sprite_count.to_i16())
+        let backwards_offset = if (particle_flags &
+            FX_PARTICLES_FLAG_ANIMATES_BACKWARDS) != 0 { 1 } else { -1 }
+        return (backwards_offset + random.to_i32()).to_i16()
+    }
+    if (particle_flags & FX_PARTICLES_FLAG_ANIMATES_BACKWARDS) != 0 {
+        sequence_sprite_count.to_i16()
+    } else {
+        -1
+    }
+}
+
+// particles_update's unrendered expiry check.
+pub fn fx_particle_unrendered_expired(frame_index: i32,
+                                      last_rendered_frame_index: i32) -> bool {
+    frame_index - last_rendered_frame_index >
+        FX_PARTICLES_MAXIMUM_UNRENDERED_FRAME_COUNT
+}
+
+// particles_update's lifespan check.
+pub fn fx_particle_age_expired(age: f32, lifespan: f32, was_new: bool,
+                               has_final_sequence: bool) -> bool {
+    age >= lifespan && !was_new && !has_final_sequence
+}
+
+// particle_render_position: interpolates between the previous and current
+// tick positions for a non-resting attached-free particle.
+pub fn fx_particle_render_position(position: CameraPoint3,
+                                   previous: CameraPoint3,
+                                   has_previous: bool, at_rest: bool,
+                                   leftover_ticks: f32) -> CameraPoint3 {
+    if !has_previous || at_rest {
+        return position
+    }
+    let t = cam_pin(leftover_ticks, 0.0, 1.0)
+    CameraPoint3 {
+        x: previous.x + (position.x - previous.x) * t,
+        y: previous.y + (position.y - previous.y) * t,
+        z: previous.z + (position.z - previous.z) * t,
+    }
+}
+
+// particle_update_physics collision effect scale from speed bounds.
+pub fn fx_particle_collision_effect_scale(speed: f32) -> f32 {
+    let scale = (speed - FX_PARTICLES_COLLISION_SCALE_LOWER_BOUND) /
+        (FX_PARTICLES_COLLISION_SCALE_UPPER_BOUND -
+            FX_PARTICLES_COLLISION_SCALE_LOWER_BOUND)
+    cam_pin(scale, 0.0, 1.0)
+}
+
+// point_physics_definition_get_mass.
+pub fn fx_particle_mass(mass_over_radius_cubed: f32, radius: f32) -> f32 {
+    mass_over_radius_cubed * radius * radius * radius
+}
+
+// Attached particle velocity damping from particle_update_physics.
+pub fn fx_particle_attached_velocity_scale(air_friction: f32, radius: f32,
+                                           mass: f32, delta_time: f32) -> f32 {
+    let friction = air_friction * radius * radius
+    if mass == 0.0 {
+        if friction == 0.0 { 1.0 } else { 0.0 }
+    } else {
+        cam_pin(1.0 - friction / mass * delta_time, 0.0, 1.0)
+    }
+}
+
+// particle_new: free particles add initial_impulse * mass to velocity.
+pub fn fx_particle_initial_velocity(velocity: CameraVector3,
+                                    initial_impulse: CameraVector3,
+                                    mass_over_radius_cubed: f32,
+                                    radius: f32) -> CameraVector3 {
+    let mass = fx_particle_mass(mass_over_radius_cubed, radius)
+    CameraVector3 {
+        i: initial_impulse.i * mass + velocity.i,
+        j: initial_impulse.j * mass + velocity.j,
+        k: initial_impulse.k * mass + velocity.k,
+    }
+}
+
+// particle_effect_new scales translational velocity from ticks to seconds.
+pub fn fx_particle_effect_velocity(translational_velocity: CameraVector3)
+    -> CameraVector3 {
+    let scale = 1.0 / FX_PARTICLES_TICKS_PER_SECOND
+    cam_vec_scale(translational_velocity, scale)
+}
+
+// particles_stop_on_first_person_weapon's per-particle predicate.
+pub fn fx_particle_stops_on_first_person_weapon(
+    particle: FxParticleDatum, local_player_index: i16) -> bool {
+    particle.local_player_index.to_i16() == local_player_index &&
+        (particle.flags & FX_PARTICLES_FLAG_ATTACHED_TO_LOCAL_PLAYER) != 0 &&
+        particle.object_index != -1
+}
+
+// Common rest/rotation tail of particle_update_physics. Mutates the particle
+// and returns the outcome for the rest/dies-at-rest checks.
+fn fx_particle_finish_physics(mut particle: FxParticleDatum,
+                              definition: FxParticleDefinition,
+                              settled: bool, delta_time: f32,
+                              outcome_in: FxParticlePhysicsOutcome)
+    -> FxParticlePhysicsOutcome {
+    let outcome = outcome_in
+    let speed_squared = cam_vec_magnitude_squared(
+        particle.translational_velocity)
+    if speed_squared < FX_PARTICLES_AT_REST_SPEED_SQUARED {
+        if settled {
+            if (definition.flags & FX_PARTICLES_DEFINITION_DIES_AT_REST) != 0 {
+                outcome.alive = false
+                outcome.died = true
+                return outcome
+            }
+            particle.flags |= FX_PARTICLES_FLAG_AT_REST
+        }
+    } else {
+        particle.direction = particle.translational_velocity
+    }
+    particle.rotation = delta_time * particle.angular_velocity +
+        particle.rotation
+    outcome
+}
+
+// particle_update_physics attached branch. Host supplies object existence and
+// the point physics air friction / mass coefficient; friction damping,
+// velocity/position integration and rest handling are pure here.
+pub fn fx_particle_update_physics_attached(
+    mut particle: FxParticleDatum, definition: FxParticleDefinition,
+    object_exists: bool, air_friction: f32,
+    mass_over_radius_cubed: f32, delta_time: f32)
+    -> FxParticlePhysicsOutcome {
+    let outcome = fx_particle_physics_outcome_alive()
+    if (particle.flags & FX_PARTICLES_FLAG_AT_REST) != 0 {
+        if particle.object_index != -1 && !object_exists {
+            outcome.alive = false
+            outcome.deleted = true
+        }
+        return outcome
+    }
+    if particle.object_index != -1 && !object_exists {
+        outcome.alive = false
+        outcome.deleted = true
+        return outcome
+    }
+    let radius = fx_particle_get_radius(definition, particle)
+    let mass = fx_particle_mass(mass_over_radius_cubed, radius)
+    let scale = fx_particle_attached_velocity_scale(air_friction, radius,
+        mass, delta_time)
+    particle.translational_velocity.i = scale * particle.translational_velocity.i
+    particle.translational_velocity.j = scale * particle.translational_velocity.j
+    particle.translational_velocity.k = scale * particle.translational_velocity.k
+    particle.position = CameraPoint3 {
+        x: particle.translational_velocity.i * delta_time + particle.position.x,
+        y: particle.translational_velocity.j * delta_time + particle.position.y,
+        z: particle.translational_velocity.k * delta_time + particle.position.z,
+    }
+    fx_particle_finish_physics(mut particle, definition, true, delta_time,
+        outcome)
+}
+
+// particle_update_physics free-particle branch after the host's
+// point_physics_update has integrated position/velocity and returned flags.
+pub fn fx_particle_update_physics_free_after_host(
+    mut particle: FxParticleDatum, definition: FxParticleDefinition,
+    collision_flags: u32, collision_normal: CameraVector3,
+    delta_time: f32) -> FxParticlePhysicsOutcome {
+    let outcome = fx_particle_physics_outcome_alive()
+    let mut_settled = false
+    let collided_structure =
+        (collision_flags & FX_PARTICLES_POINT_PHYSICS_COLLIDED_STRUCTURE) != 0
+    let collided_water =
+        (collision_flags & FX_PARTICLES_POINT_PHYSICS_COLLIDED_WATER) != 0
+    if collided_structure {
+        let has_collision_effect = definition.collision_effect_index != -1
+        let has_material_effect =
+            definition.collision_material_effects_index != 0
+        if has_collision_effect || has_material_effect {
+            let speed = cam_vec_magnitude(particle.translational_velocity)
+            outcome.collision_effect_scale =
+                fx_particle_collision_effect_scale(speed)
+            outcome.collision_effect = has_collision_effect
+            outcome.material_effect = has_material_effect
+        }
+        if (definition.flags &
+            FX_PARTICLES_DEFINITION_DIES_ON_CONTACT_WITH_STRUCTURE) != 0 {
+            outcome.alive = false
+            if definition.collision_effect_index == -1 {
+                outcome.died = true
+            } else {
+                outcome.deleted = true
+            }
+            return outcome
+        }
+    }
+    let in_air = (collision_flags & FX_PARTICLES_POINT_PHYSICS_IN_AIR) != 0
+    let in_water = (collision_flags & FX_PARTICLES_POINT_PHYSICS_IN_WATER) != 0
+    if (in_air && (definition.flags &
+            FX_PARTICLES_DEFINITION_DIES_ON_CONTACT_WITH_AIR) != 0) ||
+        (in_water && (definition.flags &
+            FX_PARTICLES_DEFINITION_DIES_ON_CONTACT_WITH_WATER) != 0) {
+        outcome.alive = false
+        outcome.died = true
+        return outcome
+    }
+    if collided_structure || collided_water {
+        if collision_normal.k > FX_PARTICLES_COLLISION_SETTLE_NORMAL_Z {
+            mut_settled = true
+        }
+        particle.frame_span =
+            definition.frames_per_second_contact_deterioration +
+                particle.frame_span
+    }
+    fx_particle_finish_physics(mut particle, definition, mut_settled,
+        delta_time, outcome)
+}
+
+// particle_new color light/diffuse modulation inputs are host lighting
+// samples; the flag gating and channel products are pure here.
+pub fn fx_particle_apply_lighting(color: FxParticleArgbColor,
+                                  definition_flags: u32,
+                                  light: FxParticleRgbColor,
+                                  diffuse: FxParticleRgbColor)
+    -> FxParticleArgbColor {
+    let result = color
+    if (definition_flags & FX_PARTICLES_DEFINITION_SELF_ILLUMINATED) == 0 {
+        result.red *= light.red
+        result.green *= light.green
+        result.blue *= light.blue
+    }
+    if (definition_flags &
+        FX_PARTICLES_DEFINITION_TINT_FROM_DIFFUSE_TEXTURE) != 0 {
+        result.red *= diffuse.red
+        result.green *= diffuse.green
+        result.blue *= diffuse.blue
+    }
+    result
+}
+
+test "particle random helper follows lcg seed range" {
+    let rng = fx_particle_random_new(0)
+    assert fx_particle_random_range(mut rng, 0, 10) == 2
+    let rng2 = fx_particle_random_new(0)
+    assert std.f32.abs(fx_particle_real_random(mut rng2) -
+        15470.0 / 65535.0) < 0.0001
+    let rng3 = fx_particle_random_new(1)
+    let value = fx_particle_real_random_range(mut rng3, 2.0, 4.0)
+    assert value >= 2.0 && value <= 4.0
+}
+
+test "particle radius, shared lifespan and frame span policies" {
+    let definition = FxParticleDefinition {
+        radius_lower_bound: 0.5, radius_upper_bound: 1.5,
+        ..fx_particle_definition_empty()
+    }
+    let particle = FxParticleDatum {
+        age: 1.0, lifespan: 2.0, radius: 2.0,
+        ..fx_particle_datum_empty()
+    }
+    // ((1.5 - 0.5) * 0.5 + 0.5) * 2.0 = 2.0
+    assert std.f32.abs(fx_particle_get_radius(definition, particle) - 2.0) < 0.0001
+    assert fx_particle_shared_lifespan(0.4, 4) == 0.4
+    assert std.f32.abs(fx_particle_shared_lifespan(2.7, 4) - 1.2) < 0.0001
+    assert fx_particle_shared_lifespan(2.7, 0) > 0.7
+    assert fx_particle_frame_span(10.0, 0.0, 0.5) > 1.0e37
+    assert std.f32.abs(fx_particle_frame_span(10.0, 20.0, 0.5) - 0.0666667) < 0.0001
+}
+
+test "particle color validation and initial flags" {
+    let color = FxParticleArgbColor { alpha: 0.5, red: 1.0, green: 0.0, blue: 0.25 }
+    assert fx_particle_color_valid(color)
+    let bad_alpha = FxParticleArgbColor { alpha: 1.5, ..color }
+    assert !fx_particle_color_valid(bad_alpha)
+    let flags = fx_particle_initial_flags(
+        FX_PARTICLES_DEFINITION_CAN_ANIMATE_BACKWARDS |
+            FX_PARTICLES_DEFINITION_RANDOM_HORIZONTAL_MIRRORING,
+        0xffff, true, false, true)
+    assert (flags & FX_PARTICLES_FLAG_ANIMATES_BACKWARDS) != 0
+    assert (flags & FX_PARTICLES_FLAG_U_MIRROR) != 0
+    assert (flags & FX_PARTICLES_FLAG_V_MIRROR) == 0
+    assert (flags & FX_PARTICLES_FLAG_DONT_DRAW_FIRST_PERSON) != 0
+    assert (flags & FX_PARTICLES_FLAG_ATTACHED_TO_LOCAL_PLAYER) != 0
+    let none = fx_particle_initial_flags(0, 0xffff, false, false, false)
+    assert none == 0
+}
+
+test "particle sequence and frame transitions" {
+    let definition = FxParticleDefinition {
+        first_sequence_index: 2, initial_sequence_count: 1,
+        looping_sequence_count: 0, final_sequence_count: 0,
+        ..fx_particle_definition_empty()
+    }
+    let sequence_sprites: [i32; 4] = [1, 3, 2, 1]
+    let particle = FxParticleDatum {
+        age: 0.1, lifespan: 1.0,
+        ..fx_particle_datum_empty()
+    }
+    let rng = fx_particle_random_new(3)
+    assert fx_particle_next_sequence(definition, mut particle,
+        sequence_sprites, mut rng)
+    assert particle.sequence_index == 2
+    assert particle.state == FX_PARTICLES_STATE_NEXT_SEQUENCE_LOOPING
+    // No looping sequence and no final sequence: next transition dies.
+    assert !fx_particle_next_sequence(definition, mut particle,
+        sequence_sprites, mut rng)
+
+    let frame_definition = FxParticleDefinition {
+        first_sequence_index: 0, initial_sequence_count: 1,
+        looping_sequence_count: 1, final_sequence_count: 0,
+        ..fx_particle_definition_empty()
+    }
+    let frame_particle = FxParticleDatum {
+        age: 0.1, lifespan: 1.0, sequence_index: 1, frame_index: 0,
+        ..fx_particle_datum_empty()
+    }
+    assert fx_particle_next_frame(frame_definition, mut frame_particle,
+        sequence_sprites, mut rng)
+    assert frame_particle.frame_index == 1
+    assert fx_particle_next_frame(frame_definition, mut frame_particle,
+        sequence_sprites, mut rng)
+    assert frame_particle.frame_index == 2
+    // At the end of sequence 1 forward advance rolls to sequence 0, frame 0.
+    assert fx_particle_next_frame(frame_definition, mut frame_particle,
+        sequence_sprites, mut rng)
+    assert frame_particle.frame_index == 0
+
+    let back_particle = FxParticleDatum {
+        flags: FX_PARTICLES_FLAG_ANIMATES_BACKWARDS, age: 0.1,
+        lifespan: 1.0, sequence_index: 0, frame_index: 2,
+        ..fx_particle_datum_empty()
+    }
+    assert fx_particle_next_frame(frame_definition, mut back_particle,
+        sequence_sprites, mut rng)
+    assert back_particle.frame_index == 1
+}
+
+test "particle frame time and lifetime policy" {
+    let definition = FxParticleDefinition {
+        flags: FX_PARTICLES_DEFINITION_ANIMATION_STOPS_AT_REST,
+        first_sequence_index: 0, initial_sequence_count: 1,
+        looping_sequence_count: 1,
+        ..fx_particle_definition_empty()
+    }
+    let sequence_sprites: [i32; 2] = [4, 4]
+    let particle = FxParticleDatum {
+        flags: FX_PARTICLES_FLAG_AT_REST, frame_time: -1.0,
+        frame_span: 0.25, sequence_index: 0, frame_index: 0,
+        age: 0.0, lifespan: 1.0,
+        ..fx_particle_datum_empty()
+    }
+    let rng = fx_particle_random_new(7)
+    assert fx_particle_update_frame_time(definition, mut particle,
+        sequence_sprites, mut rng, 0.5, true)
+    // At rest with animation_stops_at_rest: frame time is untouched.
+    assert particle.frame_time == -1.0 && particle.frame_index == 0
+
+    particle.flags = 0
+    particle.state = FX_PARTICLES_STATE_STILL_LOOPING
+    assert fx_particle_update_frame_time(definition, mut particle,
+        sequence_sprites, mut rng, 0.6, true)
+    // frame_time starts at 0 after the initial -1 advance, then 0.6 covers
+    // two 0.25s frames leaving 0.1s into the third frame.
+    assert std.f32.abs(particle.frame_time - 0.1) < 0.0001
+
+    // animate_once_per_frame only advances when the tick gate is active.
+    let once = FxParticleDefinition {
+        flags: FX_PARTICLES_DEFINITION_ANIMATE_ONCE_PER_FRAME,
+        first_sequence_index: 0, initial_sequence_count: 1,
+        looping_sequence_count: 1,
+        ..fx_particle_definition_empty()
+    }
+    let once_particle = FxParticleDatum {
+        state: FX_PARTICLES_STATE_STILL_LOOPING, sequence_index: 0,
+        frame_index: 0, age: 0.0, lifespan: 1.0,
+        ..fx_particle_datum_empty()
+    }
+    assert fx_particle_update_frame_time(once, mut once_particle,
+        sequence_sprites, mut rng, 0.5, false)
+    assert once_particle.frame_index == 0
+    assert fx_particle_update_frame_time(once, mut once_particle,
+        sequence_sprites, mut rng, 0.5, true)
+    assert once_particle.frame_index == 1
+
+    assert fx_particle_unrendered_expired(16, 0)
+    assert !fx_particle_unrendered_expired(15, 0)
+    assert fx_particle_age_expired(1.0, 1.0, false, false)
+    assert !fx_particle_age_expired(1.0, 1.0, true, false)
+    assert !fx_particle_age_expired(1.0, 1.0, false, true)
+}
+
+test "particle render interpolation and new-particle helpers" {
+    let position = cam_point3(10.0, 4.0, -2.0)
+    let previous = cam_point3(2.0, 0.0, 2.0)
+    assert fx_particle_render_position(position, previous, false, false,
+        0.5).x == 10.0
+    assert fx_particle_render_position(position, previous, true, true,
+        0.5).x == 10.0
+    let mid = fx_particle_render_position(position, previous, true, false,
+        0.5)
+    assert std.f32.abs(mid.x - 6.0) < 0.0001 &&
+        std.f32.abs(mid.y - 2.0) < 0.0001 && mid.z == 0.0
+    let clamped = fx_particle_render_position(position, previous, true,
+        false, 2.0)
+    assert clamped.x == 10.0
+
+    let definition = FxParticleDefinition {
+        flags: FX_PARTICLES_DEFINITION_ANIMATION_STARTS_ON_RANDOM_FRAME,
+        ..fx_particle_definition_empty()
+    }
+    let rng = fx_particle_random_new(11)
+    let index = fx_particle_new_frame_index(definition,
+        FX_PARTICLES_FLAG_ANIMATES_BACKWARDS, 3, mut rng)
+    assert index >= 1 && index <= 3
+    let backwards = fx_particle_new_frame_index(
+        fx_particle_definition_empty(), FX_PARTICLES_FLAG_ANIMATES_BACKWARDS,
+        5, mut rng)
+    assert backwards == 5
+    let forward = fx_particle_new_frame_index(fx_particle_definition_empty(),
+        0, 5, mut rng)
+    assert forward == -1
+
+    let impulse = fx_particle_initial_velocity(cam_vector3(1.0, 0.0, 0.0),
+        cam_vector3(2.0, 0.0, 0.0), 0.5, 2.0)
+    // mass = 0.5 * 8 = 4; velocity = 1 + 2*4 = 9
+    assert std.f32.abs(impulse.i - 9.0) < 0.0001
+    let effect_velocity = fx_particle_effect_velocity(
+        cam_vector3(60.0, 0.0, 0.0))
+    assert std.f32.abs(effect_velocity.i - 2.0) < 0.0001
+    let attached_particle = FxParticleDatum {
+        local_player_index: 2, object_index: 5,
+        flags: FX_PARTICLES_FLAG_ATTACHED_TO_LOCAL_PLAYER,
+        ..fx_particle_datum_empty()
+    }
+    assert fx_particle_stops_on_first_person_weapon(attached_particle, 2)
+    assert !fx_particle_stops_on_first_person_weapon(attached_particle, 1)
+    assert !fx_particle_stops_on_first_person_weapon(
+        fx_particle_datum_empty(), 0)
+}
+
+test "particle collision scale, rest and death outcomes" {
+    assert fx_particle_collision_effect_scale(0.0) == 0.0
+    assert fx_particle_collision_effect_scale(0.5) == 0.0
+    assert std.f32.abs(fx_particle_collision_effect_scale(1.0) - 0.5) < 0.0001
+    assert fx_particle_collision_effect_scale(5.0) == 1.0
+    assert fx_particle_attached_velocity_scale(0.0, 1.0, 0.0, 0.1) == 1.0
+    assert fx_particle_attached_velocity_scale(1.0, 1.0, 0.0, 0.1) == 0.0
+    assert fx_particle_attached_velocity_scale(1.0, 1.0, 4.0, 0.1) == 0.975
+
+    let structure_definition = FxParticleDefinition {
+        flags: FX_PARTICLES_DEFINITION_DIES_ON_CONTACT_WITH_STRUCTURE,
+        collision_effect_index: 3,
+        frames_per_second_contact_deterioration: 0.5,
+        ..fx_particle_definition_empty()
+    }
+    let particle = FxParticleDatum {
+        translational_velocity: cam_vector3(2.0, 0.0, 0.0),
+        ..fx_particle_datum_empty()
+    }
+    let hit = fx_particle_update_physics_free_after_host(
+        mut particle, structure_definition,
+        FX_PARTICLES_POINT_PHYSICS_COLLIDED_STRUCTURE,
+        cam_vector3(0.0, 0.0, 1.0), 0.01)
+    assert !hit.alive && !hit.died && hit.deleted
+    assert hit.collision_effect
+    assert std.f32.abs(hit.collision_effect_scale - 1.0) < 0.0001
+
+    // Without a collision effect the particle dies through particle_die.
+    let no_effect_definition = FxParticleDefinition {
+        flags: FX_PARTICLES_DEFINITION_DIES_ON_CONTACT_WITH_STRUCTURE,
+        ..fx_particle_definition_empty()
+    }
+    let particle2 = FxParticleDatum {
+        translational_velocity: cam_vector3(1.0, 0.0, 0.0),
+        ..fx_particle_datum_empty()
+    }
+    let died = fx_particle_update_physics_free_after_host(
+        mut particle2, no_effect_definition,
+        FX_PARTICLES_POINT_PHYSICS_COLLIDED_STRUCTURE,
+        cam_vector3(0.0, 0.0, 1.0), 0.01)
+    assert !died.alive && died.died && !died.deleted
+
+    // In water dies when the definition asks; low speed on ground settles.
+    let water_definition = FxParticleDefinition {
+        flags: FX_PARTICLES_DEFINITION_DIES_ON_CONTACT_WITH_WATER,
+        ..fx_particle_definition_empty()
+    }
+    let particle3 = FxParticleDatum { ..fx_particle_datum_empty() }
+    let drowned = fx_particle_update_physics_free_after_host(
+        mut particle3, water_definition,
+        FX_PARTICLES_POINT_PHYSICS_IN_WATER, cam_zero_vector(), 0.01)
+    assert !drowned.alive && drowned.died
+
+    let ground_definition = FxParticleDefinition {
+        collision_effect_index: -1,
+        collision_material_effects_index: 2,
+        frames_per_second_contact_deterioration: 0.5,
+        ..fx_particle_definition_empty()
+    }
+    let ground_particle = FxParticleDatum {
+        translational_velocity: cam_vector3(0.1, 0.0, 0.0),
+        rotation: 0.0, angular_velocity: 2.0,
+        ..fx_particle_datum_empty()
+    }
+    let grounded = fx_particle_update_physics_free_after_host(
+        mut ground_particle, ground_definition,
+        FX_PARTICLES_POINT_PHYSICS_COLLIDED_STRUCTURE |
+            FX_PARTICLES_POINT_PHYSICS_IN_AIR,
+        cam_vector3(0.0, 0.0, 0.9), 0.5)
+    assert grounded.alive && grounded.material_effect &&
+        !grounded.collision_effect
+    assert (ground_particle.flags & FX_PARTICLES_FLAG_AT_REST) != 0
+    assert std.f32.abs(ground_particle.rotation - 1.0) < 0.0001
+    assert std.f32.abs(ground_particle.frame_span - 0.5) < 0.0001
+
+    // At rest with dies_at_rest dies on the slow ground contact.
+    let rest_definition = FxParticleDefinition {
+        flags: FX_PARTICLES_DEFINITION_DIES_AT_REST,
+        ..fx_particle_definition_empty()
+    }
+    let rest_particle = FxParticleDatum {
+        translational_velocity: cam_vector3(0.1, 0.0, 0.0),
+        ..fx_particle_datum_empty()
+    }
+    let rested = fx_particle_update_physics_free_after_host(
+        mut rest_particle, rest_definition,
+        FX_PARTICLES_POINT_PHYSICS_COLLIDED_STRUCTURE,
+        cam_vector3(0.0, 0.0, 1.0), 0.1)
+    assert !rested.alive && rested.died
+}
+
+test "particle attached friction movement and lighting" {
+    let definition = FxParticleDefinition {
+        radius_lower_bound: 1.0, radius_upper_bound: 1.0,
+        ..fx_particle_definition_empty()
+    }
+    let particle = FxParticleDatum {
+        object_index: 7, lifespan: 1.0, radius: 1.0,
+        position: cam_point3(1.0, 2.0, 3.0),
+        translational_velocity: cam_vector3(4.0, 0.0, 0.0),
+        ..fx_particle_datum_empty()
+    }
+    let moved = fx_particle_update_physics_attached(mut particle, definition,
+        true, 1.0, 4.0, 0.1)
+    assert moved.alive
+    // scale = 1 - (1*1*1)/4 * 0.1 = 0.975
+    assert std.f32.abs(particle.translational_velocity.i - 3.9) < 0.0001
+    assert std.f32.abs(particle.position.x - 1.39) < 0.0001
+    assert (particle.flags & FX_PARTICLES_FLAG_AT_REST) == 0
+
+    let missing = FxParticleDatum {
+        object_index: 7, ..fx_particle_datum_empty()
+    }
+    let gone = fx_particle_update_physics_attached(mut missing, definition,
+        false, 1.0, 4.0, 0.1)
+    assert !gone.alive && gone.deleted && !gone.died
+
+    let color = FxParticleArgbColor { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 }
+    let lit = fx_particle_apply_lighting(color, 0,
+        FxParticleRgbColor { red: 0.5, green: 1.0, blue: 0.25 },
+        FxParticleRgbColor { red: 1.0, green: 0.5, blue: 1.0 })
+    assert lit.red == 0.5 && lit.green == 1.0 && lit.blue == 0.25
+    let self_lit = fx_particle_apply_lighting(color,
+        FX_PARTICLES_DEFINITION_SELF_ILLUMINATED |
+            FX_PARTICLES_DEFINITION_TINT_FROM_DIFFUSE_TEXTURE,
+        FxParticleRgbColor { red: 0.5, green: 1.0, blue: 0.25 },
+        FxParticleRgbColor { red: 1.0, green: 0.5, blue: 1.0 })
+    assert self_lit.red == 1.0 && self_lit.green == 0.5 && self_lit.blue == 1.0
+}

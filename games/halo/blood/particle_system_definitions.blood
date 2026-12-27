@@ -1,0 +1,259 @@
+namespace chupa.halo
+
+// Particle system definition layout and constants (port of
+// games/halo/effects/particle_system_definitions.h). The tag loader owns
+// blocks, references and shader bodies; this module mirrors the January
+// layouts, flag bits, physics tables and the invalid-index fallbacks the C
+// update loops apply.
+
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_TAG: u32 = 0x7063746c
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_VERSION: i32 = 4
+
+// particle_system_type_flags bits.
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_STATES_LOOP: u32 = 1
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_STATES_LOOP_FORWARD_BACKWARD: u32 = 2
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATES_LOOP: u32 = 4
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATES_LOOP_FORWARD_BACKWARD: u32 = 8
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_IN_WATER: u32 = 16
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_IN_AIR: u32 = 32
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_ON_GROUND: u32 = 64
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_ROTATIONAL_SPRITES_ANIMATE_SIDEWAYS: u32 = 128
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_DISABLED: u32 = 256
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_TINT_BY_EFFECT_COLOR: u32 = 512
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_INITIAL_COUNT_SCALES: u32 = 1024
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_MINIMUM_COUNT_SCALES: u32 = 2048
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_CREATION_RATE_SCALES: u32 = 4096
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_SCALE_SCALES: u32 = 8192
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_ANIMATION_RATE_SCALES: u32 = 16384
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_ROTATION_RATE_SCALES: u32 = 32768
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_NODRAW_FIRST_PERSON: u32 = 65536
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_NODRAW_THIRD_PERSON: u32 = 131072
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_FLAG_COUNT: u32 = 18
+
+// explosion_type_definition_physics_constant.
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_EXPLOSION_XY_SPREAD: i32 = 0
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_EXPLOSION_Z_SPREAD: i32 = 1
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_EXPLOSION_INTENSITY: i32 = 2
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_EXPLOSION_CONSTANT_COUNT: i32 = 3
+
+// jet_type_definition_physics_constant.
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_JET_VELOCITY: i32 = 0
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_JET_SPREAD_FRACTION: i32 = 1
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_JET_ROTATES_UP: i32 = 2
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_JET_CONSTANT_COUNT: i32 = 3
+
+// particle_system_update_physics.
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_UPDATE_PHYSICS_DEFAULT: i16 = 0
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_UPDATE_PHYSICS_EXPLOSION: i16 = 1
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_UPDATE_PHYSICS_COUNT: i16 = 2
+
+// particle_system_type_update_physics.
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_UPDATE_PHYSICS_DEFAULT: i16 = 0
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_UPDATE_PHYSICS_COUNT: i16 = 1
+
+// particle_system_type_create.
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_CREATE_DEFAULT: i16 = 0
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_CREATE_EXPLOSION: i16 = 1
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_CREATE_JET: i16 = 2
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_CREATE_COUNT: i16 = 3
+
+// particle_system_type_complex_sprite_render_mode.
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_COMPLEX_SPRITE_SIMPLE: i16 = 0
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_COMPLEX_SPRITE_ROTATIONAL: i16 = 1
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_COMPLEX_SPRITE_MODE_COUNT: i16 = 2
+
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_DEFINITION_SIZE: u64 = 0x68
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_SIZE: u64 = 0x80
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_STATE_SIZE: u64 = 0xC0
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATE_SIZE: u64 = 0x178
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_RANDOMIZED_VARIABLES_SIZE: u64 = 0x1C
+pub const FX_PARTICLE_SYSTEM_DEFINITIONS_STATE_VARIABLES_SIZE: u64 = 0x28
+
+// Tag block/reference sizes from tag_groups.h (Xbox/PC v5 layout).
+@repr(C) @derive(Copy)
+pub struct FxParticleTagBlock {
+    count: i32,
+    address: u32,
+    definition: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleTagReference {
+    group_tag: u32,
+    name: u32,
+    name_length: i32,
+    index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemPhysicsConstant {
+    k: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemRandomizedVariables {
+    scale: f32,
+    animation_rate: f32,
+    rotation_rate: f32,
+    color: FxParticleArgbColor,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemParticleStateMultipliers {
+    radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemTypeStateVariables {
+    particle_state_randomized_multipliers: FxParticleSystemRandomizedVariables,
+    particle_state_multipliers: FxParticleSystemParticleStateMultipliers,
+    minimum_particle_count: f32,
+    particle_creation_rate: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemTypeState {
+    name: [u8; 32],
+    duration_lower_bound: f32,
+    duration_upper_bound: f32,
+    transition_time_lower_bound: f32,
+    transition_time_upper_bound: f32,
+    flags: u32,
+    variables: FxParticleSystemTypeStateVariables,
+    unused5c: [i32; 21],
+    particle_creation_physics: i16,
+    particle_update_physics: i16,
+    physics_constants: FxParticleTagBlock,
+}
+
+// The shader body is opaque to effect policy; host renderer code owns its
+// 0xB4-byte decoded structure.
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemShaderEffect {
+    reserved: [u8; 0xB4],
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemTypeParticleState {
+    name: [u8; 32],
+    duration_lower_bound: f32,
+    duration_upper_bound: f32,
+    transition_time_lower_bound: f32,
+    transition_time_upper_bound: f32,
+    bitmaps: FxParticleTagReference,
+    sequence_index: i16,
+    pad42: u16,
+    unused44: i32,
+    scale_lower_bound: f32,
+    scale_upper_bound: f32,
+    animation_rate_lower_bound: f32,
+    animation_rate_upper_bound: f32,
+    rotation_rate_lower_bound: f32,
+    rotation_rate_upper_bound: f32,
+    color_lower_bound: FxParticleArgbColor,
+    color_upper_bound: FxParticleArgbColor,
+    variables: FxParticleSystemParticleStateMultipliers,
+    point_physics: FxParticleTagReference,
+    reserved94: [u8; 0x24],
+    shader: FxParticleSystemShaderEffect,
+    reserved16c: [u8; 0xC],
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemType {
+    name: [u8; 32],
+    flags: u32,
+    initial_particle_count: i16,
+    pad26: u16,
+    complex_sprite_render_mode: i16,
+    sprite_render_mode: i16,
+    variables: FxParticleSystemParticleStateMultipliers,
+    reserved30: [u8; 0x24],
+    initial_particle_creation_physics: i16,
+    pad56: u16,
+    physics_flags: u32,
+    physics_constants: FxParticleTagBlock,
+    type_states: FxParticleTagBlock,
+    particle_states: FxParticleTagBlock,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemDefinition {
+    reserved00: [u8; 0x38],
+    system_update_point_physics: FxParticleTagReference,
+    system_update_physics: i16,
+    pad4a: u16,
+    physics_flags: u32,
+    physics_constants: FxParticleTagBlock,
+    types: FxParticleTagBlock,
+}
+
+// The C update loops validate table indices and substitute the default entry
+// once, logging the bad tag value. These helpers are the pure substitution.
+pub fn fx_particle_system_definition_update_physics(index: i16) -> i16 {
+    if index >= 0 && index < FX_PARTICLE_SYSTEM_DEFINITIONS_UPDATE_PHYSICS_COUNT {
+        index
+    } else {
+        FX_PARTICLE_SYSTEM_DEFINITIONS_UPDATE_PHYSICS_DEFAULT
+    }
+}
+
+pub fn fx_particle_system_definition_type_update_physics(index: i16) -> i16 {
+    if index >= 0 && index < FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_UPDATE_PHYSICS_COUNT {
+        index
+    } else {
+        FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_UPDATE_PHYSICS_DEFAULT
+    }
+}
+
+pub fn fx_particle_system_definition_type_creation_physics(index: i16) -> i16 {
+    if index >= 0 && index < FX_PARTICLE_SYSTEM_DEFINITIONS_CREATE_COUNT {
+        index
+    } else {
+        FX_PARTICLE_SYSTEM_DEFINITIONS_CREATE_DEFAULT
+    }
+}
+
+pub fn fx_particle_system_definition_type_flag(flags: u32, flag: u32) -> bool {
+    (flags & flag) != 0
+}
+
+test "particle system definition layouts match January sizes" {
+    assert std.mem.size_of<FxParticleTagBlock>() == 12
+    assert std.mem.size_of<FxParticleTagReference>() == 16
+    assert std.mem.size_of<FxParticleSystemPhysicsConstant>() == 4
+    assert std.mem.size_of<FxParticleSystemRandomizedVariables>() ==
+        FX_PARTICLE_SYSTEM_DEFINITIONS_RANDOMIZED_VARIABLES_SIZE
+    assert std.mem.size_of<FxParticleSystemTypeStateVariables>() ==
+        FX_PARTICLE_SYSTEM_DEFINITIONS_STATE_VARIABLES_SIZE
+    assert std.mem.size_of<FxParticleSystemTypeState>() ==
+        FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_STATE_SIZE
+    assert std.mem.size_of<FxParticleSystemTypeParticleState>() ==
+        FX_PARTICLE_SYSTEM_DEFINITIONS_PARTICLE_STATE_SIZE
+    assert std.mem.size_of<FxParticleSystemType>() ==
+        FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_SIZE
+    assert std.mem.size_of<FxParticleSystemDefinition>() ==
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DEFINITION_SIZE
+    assert FX_PARTICLE_SYSTEM_DEFINITIONS_TAG == 0x7063746c
+    assert FX_PARTICLE_SYSTEM_DEFINITIONS_VERSION == 4
+}
+
+test "particle system definition sanitizes physics and reads flags" {
+    assert fx_particle_system_definition_update_physics(1) == 1
+    assert fx_particle_system_definition_update_physics(2) == 0
+    assert fx_particle_system_definition_update_physics(-1) == 0
+    assert fx_particle_system_definition_type_update_physics(0) == 0
+    assert fx_particle_system_definition_type_update_physics(1) == 0
+    assert fx_particle_system_definition_type_creation_physics(2) == 2
+    assert fx_particle_system_definition_type_creation_physics(9) == 0
+    let flags = FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_IN_WATER |
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DISABLED
+    assert fx_particle_system_definition_type_flag(flags,
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DIES_IN_WATER)
+    assert fx_particle_system_definition_type_flag(flags,
+        FX_PARTICLE_SYSTEM_DEFINITIONS_DISABLED)
+    assert !fx_particle_system_definition_type_flag(flags,
+        FX_PARTICLE_SYSTEM_DEFINITIONS_TINT_BY_EFFECT_COLOR)
+    assert (1u32 << (FX_PARTICLE_SYSTEM_DEFINITIONS_TYPE_FLAG_COUNT - 1)) ==
+        FX_PARTICLE_SYSTEM_DEFINITIONS_NODRAW_THIRD_PERSON
+}

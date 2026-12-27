@@ -1,0 +1,243 @@
+namespace chupa.halo
+
+// Weapon definition constants, flag/function-mode tables and damage-potential
+// arithmetic (port of games/halo/gameplay/items/weapon_definitions.c/.h).
+// Tag loading, trigger/projectile/damage definition storage and object
+// lookups remain adapter boundaries; callers supply the resolved values.
+
+pub const WEAPON_DEFS_TAG: u32 = 0x77656170
+pub const WEAPON_DEFS_VERSION: i32 = 2
+
+// struct _weapon_definition flags (weapon_definitions.h).
+pub const WEAPON_DEFS_FLAG_VERTICAL_HEAT_DISPLAY: u32 = 1u32 << 0
+pub const WEAPON_DEFS_FLAG_MUTUALLY_EXCLUSIVE_TRIGGERS: u32 = 1u32 << 1
+pub const WEAPON_DEFS_FLAG_ATTACKS_ON_BUMP: u32 = 1u32 << 2
+pub const WEAPON_DEFS_FLAG_MUST_BE_READIED: u32 = 1u32 << 3
+pub const WEAPON_DEFS_FLAG_DOESNT_COUNT_TOWARD_MAXIMUM: u32 = 1u32 << 4
+pub const WEAPON_DEFS_FLAG_AIM_ASSISTS_ONLY_WHEN_ZOOMED: u32 = 1u32 << 5
+pub const WEAPON_DEFS_FLAG_PREVENTS_GRENADE_THROWING: u32 = 1u32 << 6
+pub const WEAPON_DEFS_FLAG_MUST_BE_PICKED_UP: u32 = 1u32 << 7
+pub const WEAPON_DEFS_FLAG_HOLDS_TRIGGERS_WHEN_DROPPED: u32 = 1u32 << 8
+pub const WEAPON_DEFS_FLAG_PREVENTS_MELEE_ATTACK: u32 = 1u32 << 9
+pub const WEAPON_DEFS_FLAG_DETONATES_WHEN_DROPPED: u32 = 1u32 << 10
+pub const WEAPON_DEFS_FLAG_CANNOT_FIRE_AT_MAXIMUM_AGE: u32 = 1u32 << 11
+pub const WEAPON_DEFS_FLAG_SECONDARY_TRIGGER_OVERRIDES_GRENADES: u32 =
+    1u32 << 12
+pub const WEAPON_DEFS_FLAG_DOES_NOT_DEPOWER_ACTIVE_CAMO: u32 = 1u32 << 13
+pub const WEAPON_DEFS_FLAG_ENABLES_UNIT_INTEGRATED_NIGHT_VISION: u32 =
+    1u32 << 14
+pub const WEAPON_DEFS_FLAG_NON_PLAYERS_USE_MELEE_DAMAGE: u32 = 1u32 << 15
+pub const WEAPON_DEFS_FLAG_COUNT: u32 = 16
+
+// Halo 2 port bits stored in the high flag bits.
+pub const WEAPON_DEFS_FLAG_H2_MELEE: u32 = 1u32 << 27
+pub const WEAPON_DEFS_FLAG_CAN_BE_DUAL_WIELDED: u32 = 1u32 << 28
+pub const WEAPON_DEFS_FLAG_MELEE_LUNGES: u32 = 1u32 << 29
+pub const WEAPON_DEFS_FLAG_FIRST_PERSON_MODEL_HAS_HANDS: u32 = 1u32 << 30
+
+// enum weapon_trigger_definition_flags.
+pub const WEAPON_DEFS_TRIGGER_FLAG_TRACKS_PROJECTILE: u32 = 1u32 << 0
+pub const WEAPON_DEFS_TRIGGER_FLAG_RANDOM_FIRING_EFFECTS: u32 = 1u32 << 1
+pub const WEAPON_DEFS_TRIGGER_FLAG_CAN_FIRE_WITH_PARTIAL_AMMUNITION: u32 =
+    1u32 << 2
+pub const WEAPON_DEFS_TRIGGER_FLAG_LATCHED: u32 = 1u32 << 3
+pub const WEAPON_DEFS_TRIGGER_FLAG_TOGGLES: u32 = 1u32 << 4
+pub const WEAPON_DEFS_TRIGGER_FLAG_USES_WEAPON_ORIGIN: u32 = 1u32 << 5
+pub const WEAPON_DEFS_TRIGGER_FLAG_STICKS_WHEN_DROPPED: u32 = 1u32 << 6
+pub const WEAPON_DEFS_TRIGGER_FLAG_EJECTION_PORT_DURING_CHAMBER_ANIMATION:
+    u32 = 1u32 << 7
+pub const WEAPON_DEFS_TRIGGER_FLAG_DISCHARGING_SPEWS: u32 = 1u32 << 8
+pub const WEAPON_DEFS_TRIGGER_FLAG_ANALOG_RATE_OF_FIRE: u32 = 1u32 << 9
+pub const WEAPON_DEFS_TRIGGER_FLAG_USE_ERROR_WHEN_UNZOOMED: u32 = 1u32 << 10
+pub const WEAPON_DEFS_TRIGGER_FLAG_PROJECTILES_CANNOT_BE_AIMED: u32 =
+    1u32 << 11
+pub const WEAPON_DEFS_TRIGGER_FLAG_PROJECTILES_HAVE_IDENTICAL_ERROR: u32 =
+    1u32 << 12
+pub const WEAPON_DEFS_TRIGGER_FLAG_CLIENT_SIDE_ONLY: u32 = 1u32 << 13
+pub const WEAPON_DEFS_TRIGGER_FLAG_COUNT: u32 = 14
+
+// Trigger burst tag and shot cap (weapon_definitions.h).
+pub const WEAPON_DEFS_BURST_TAG: u32 = 0x62727374
+pub const WEAPON_DEFS_MAXIMUM_BURST_SHOTS: i16 = 15
+
+// enum weapon_export_function_mode (weapon_export_function_mode.h).
+pub const WEAPON_DEFS_FUNCTION_NONE: i16 = 0
+pub const WEAPON_DEFS_FUNCTION_HEAT: i16 = 1
+pub const WEAPON_DEFS_FUNCTION_PRIMARY_AMMUNITION: i16 = 2
+pub const WEAPON_DEFS_FUNCTION_SECONDARY_AMMUNITION: i16 = 3
+pub const WEAPON_DEFS_FUNCTION_PRIMARY_RATE_OF_FIRE: i16 = 4
+pub const WEAPON_DEFS_FUNCTION_SECONDARY_RATE_OF_FIRE: i16 = 5
+pub const WEAPON_DEFS_FUNCTION_READY: i16 = 6
+pub const WEAPON_DEFS_FUNCTION_PRIMARY_EJECTION_PORT: i16 = 7
+pub const WEAPON_DEFS_FUNCTION_SECONDARY_EJECTION_PORT: i16 = 8
+pub const WEAPON_DEFS_FUNCTION_OVERHEATED: i16 = 9
+pub const WEAPON_DEFS_FUNCTION_PRIMARY_CHARGED: i16 = 10
+pub const WEAPON_DEFS_FUNCTION_SECONDARY_CHARGED: i16 = 11
+pub const WEAPON_DEFS_FUNCTION_ILLUMINATION: i16 = 12
+pub const WEAPON_DEFS_FUNCTION_AGE: i16 = 13
+pub const WEAPON_DEFS_FUNCTION_INTEGRATED_LIGHT: i16 = 14
+pub const WEAPON_DEFS_FUNCTION_PRIMARY_FIRING: i16 = 15
+pub const WEAPON_DEFS_FUNCTION_SECONDARY_FIRING: i16 = 16
+pub const WEAPON_DEFS_FUNCTION_PRIMARY_FIRING_ON: i16 = 17
+pub const WEAPON_DEFS_FUNCTION_SECONDARY_FIRING_ON: i16 = 18
+pub const WEAPON_DEFS_FUNCTION_COUNT: i16 = 19
+
+@repr(C) @derive(Copy)
+pub struct WeaponDamageEffectView {
+    present: bool,
+    damage_lower_bound: f32,
+    damage_upper_bound: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponProjectileDamageView {
+    present: bool,
+    impact_damage: WeaponDamageEffectView,
+    attached_detonation_damage: WeaponDamageEffectView,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponDamagePotential {
+    damage_potential: f32,
+    rate_of_fire: f32,
+}
+
+pub fn weapon_damage_effect_view_empty() -> WeaponDamageEffectView {
+    WeaponDamageEffectView {
+        present: false, damage_lower_bound: 0.0,
+        damage_upper_bound: 0.0,
+    }
+}
+
+pub fn weapon_projectile_damage_view_empty() -> WeaponProjectileDamageView {
+    WeaponProjectileDamageView {
+        present: false,
+        impact_damage: weapon_damage_effect_view_empty(),
+        attached_detonation_damage: weapon_damage_effect_view_empty(),
+    }
+}
+
+pub fn weapon_definition_flag_set(flags: u32, flag: u32) -> bool {
+    (flags & flag) != 0
+}
+
+pub fn weapon_definition_must_be_readied(flags: u32) -> bool {
+    weapon_definition_flag_set(flags, WEAPON_DEFS_FLAG_MUST_BE_READIED)
+}
+
+pub fn weapon_definition_can_be_dual_wielded(flags: u32) -> bool {
+    weapon_definition_flag_set(flags, WEAPON_DEFS_FLAG_CAN_BE_DUAL_WIELDED)
+}
+
+pub fn weapon_definition_melee_lunges(flags: u32) -> bool {
+    weapon_definition_flag_set(flags, WEAPON_DEFS_FLAG_MELEE_LUNGES)
+}
+
+pub fn weapon_definition_prevents_grenade_throwing(flags: u32) -> bool {
+    weapon_definition_flag_set(flags,
+        WEAPON_DEFS_FLAG_PREVENTS_GRENADE_THROWING)
+}
+
+pub fn weapon_definition_prevents_melee_attack(flags: u32) -> bool {
+    weapon_definition_flag_set(flags, WEAPON_DEFS_FLAG_PREVENTS_MELEE_ATTACK)
+}
+
+pub fn weapon_definition_function_valid(function_mode: i16) -> bool {
+    function_mode >= WEAPON_DEFS_FUNCTION_NONE &&
+        function_mode < WEAPON_DEFS_FUNCTION_COUNT
+}
+
+// weapon_definition_get_damage_potential: rate of fire is always the first
+// trigger's final rate; damage averages each present projectile damage bound.
+pub fn weapon_definition_get_damage_potential(
+    final_rate_of_fire: f32, projectile: WeaponProjectileDamageView)
+    -> WeaponDamagePotential {
+    let result = WeaponDamagePotential {
+        damage_potential: 0.0,
+        rate_of_fire: final_rate_of_fire,
+    }
+    if !projectile.present {
+        return result
+    }
+    if projectile.impact_damage.present {
+        result.damage_potential =
+            (projectile.impact_damage.damage_lower_bound +
+                projectile.impact_damage.damage_upper_bound) * 0.5
+    }
+    if projectile.attached_detonation_damage.present {
+        result.damage_potential = result.damage_potential +
+            (projectile.attached_detonation_damage.damage_lower_bound +
+                projectile.attached_detonation_damage.damage_upper_bound) * 0.5
+    }
+    result
+}
+
+test "weapon definition flags and function modes match the header" {
+    assert WEAPON_DEFS_TAG == 0x77656170
+    assert WEAPON_DEFS_VERSION == 2
+    assert WEAPON_DEFS_FLAG_VERTICAL_HEAT_DISPLAY == 1
+    assert WEAPON_DEFS_FLAG_NON_PLAYERS_USE_MELEE_DAMAGE == 32768
+    assert WEAPON_DEFS_FLAG_H2_MELEE == (1u32 << 27)
+    assert WEAPON_DEFS_FLAG_FIRST_PERSON_MODEL_HAS_HANDS == (1u32 << 30)
+    assert WEAPON_DEFS_TRIGGER_FLAG_TRACKS_PROJECTILE == 1
+    assert WEAPON_DEFS_TRIGGER_FLAG_CLIENT_SIDE_ONLY == 8192
+    assert WEAPON_DEFS_BURST_TAG == 0x62727374
+    assert WEAPON_DEFS_MAXIMUM_BURST_SHOTS == 15
+    assert WEAPON_DEFS_FUNCTION_NONE == 0
+    assert WEAPON_DEFS_FUNCTION_SECONDARY_FIRING_ON == 18
+    assert WEAPON_DEFS_FUNCTION_COUNT == 19
+    assert weapon_definition_function_valid(
+        WEAPON_DEFS_FUNCTION_PRIMARY_FIRING_ON)
+    assert !weapon_definition_function_valid(WEAPON_DEFS_FUNCTION_COUNT)
+    assert !weapon_definition_function_valid(-1)
+    assert weapon_definition_must_be_readied(
+        WEAPON_DEFS_FLAG_MUST_BE_READIED)
+    assert weapon_definition_can_be_dual_wielded(
+        WEAPON_DEFS_FLAG_CAN_BE_DUAL_WIELDED)
+    assert weapon_definition_melee_lunges(WEAPON_DEFS_FLAG_MELEE_LUNGES)
+    assert weapon_definition_prevents_grenade_throwing(
+        WEAPON_DEFS_FLAG_PREVENTS_GRENADE_THROWING)
+    assert weapon_definition_prevents_melee_attack(
+        WEAPON_DEFS_FLAG_PREVENTS_MELEE_ATTACK)
+    assert !weapon_definition_must_be_readied(0)
+}
+
+test "weapon damage potential averages present damage bounds" {
+    let empty = weapon_projectile_damage_view_empty()
+    let none = weapon_definition_get_damage_potential(4.0, empty)
+    assert none.rate_of_fire == 4.0 && none.damage_potential == 0.0
+
+    let impact = WeaponDamageEffectView {
+        present: true, damage_lower_bound: 10.0, damage_upper_bound: 30.0,
+    }
+    let attached = WeaponDamageEffectView {
+        present: true, damage_lower_bound: 40.0, damage_upper_bound: 50.0,
+    }
+    let both = WeaponProjectileDamageView {
+        present: true, impact_damage: impact,
+        attached_detonation_damage: attached,
+    }
+    let result = weapon_definition_get_damage_potential(2.5, both)
+    assert result.rate_of_fire == 2.5
+    assert result.damage_potential == 65.0
+
+    let impact_only = WeaponProjectileDamageView {
+        present: true, impact_damage: impact,
+        attached_detonation_damage: weapon_damage_effect_view_empty(),
+    }
+    assert weapon_definition_get_damage_potential(1.0, impact_only)
+        .damage_potential == 20.0
+    let attached_only = WeaponProjectileDamageView {
+        present: true,
+        impact_damage: weapon_damage_effect_view_empty(),
+        attached_detonation_damage: attached,
+    }
+    assert weapon_definition_get_damage_potential(1.0, attached_only)
+        .damage_potential == 45.0
+    let absent_projectile = WeaponProjectileDamageView {
+        present: false, impact_damage: impact,
+        attached_detonation_damage: attached,
+    }
+    assert weapon_definition_get_damage_potential(3.0, absent_projectile)
+        .damage_potential == 0.0
+}

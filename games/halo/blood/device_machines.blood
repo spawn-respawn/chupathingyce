@@ -1,0 +1,505 @@
+namespace chupa.halo
+
+// Machine placement, platform motion, automatic door activation, damage
+// opening and elevator rider-carry policy (port of
+// games/halo/gameplay/devices/device_machines.c/.h). Object translation,
+// sphere queries, device group mutation, network state and biped lookups are
+// explicit inputs or adapter boundaries.
+
+pub const DEVICE_MACHINE_TYPE_DOOR: i16 = 0
+pub const DEVICE_MACHINE_TYPE_PLATFORM: i16 = 2
+pub const DEVICE_MACHINES_REAL_EPSILON: f32 = 0.0001
+pub const DEVICE_MACHINES_MAXIMUM_ACTIVATION_CANDIDATES: i32 = 16
+
+// Scenario machine placement flags (devices.h).
+pub const DEVICE_MACHINE_SCENARIO_DOES_NOT_OPERATE_AUTOMATICALLY: u32 = 1 << 0
+pub const DEVICE_MACHINE_SCENARIO_ONE_SIDED: u32 = 1 << 1
+pub const DEVICE_MACHINE_SCENARIO_NEVER_APPEARS_LOCKED: u32 = 1 << 2
+pub const DEVICE_MACHINE_SCENARIO_OPENED_BY_MELEE_ATTACK: u32 = 1 << 3
+pub const DEVICE_MACHINE_SCENARIO_DOES_NOT_CLOSE_AUTOMATICALLY: u32 = 1 << 4
+pub const DEVICE_MACHINE_SCENARIO_ONE_SIDED_FOR_PLAYER: u32 = 1 << 5
+
+// Machine datum flags (devices.h).
+pub const DEVICE_MACHINE_FLAG_DOES_NOT_OPERATE_AUTOMATICALLY: u32 = 1 << 0
+pub const DEVICE_MACHINE_FLAG_ONE_SIDED: u32 = 1 << 1
+pub const DEVICE_MACHINE_FLAG_NEVER_APPEARS_LOCKED: u32 = 1 << 2
+pub const DEVICE_MACHINE_FLAG_OPENED_BY_MELEE_ATTACK: u32 = 1 << 3
+pub const DEVICE_MACHINE_FLAG_DOES_NOT_CLOSE_AUTOMATICALLY: u32 = 1 << 4
+pub const DEVICE_MACHINE_FLAG_ONE_SIDED_FOR_PLAYER: u32 = 1 << 5
+
+// Object flags touched by machine_new (FLAG(13), FLAG(14), FLAG(15) in C).
+pub const DEVICE_MACHINE_OBJECT_FLAG_13: u32 = 1 << 13
+pub const DEVICE_MACHINE_OBJECT_FLAG_14: u32 = 1 << 14
+pub const DEVICE_MACHINE_OBJECT_FLAG_15: u32 = 1 << 15
+
+@repr(C) @derive(Copy)
+pub struct DeviceMachineState {
+    object_flags: u32,
+    device_flags: u32,
+    power_group_index: i16,
+    power: f32,
+    power_velocity: f32,
+    position_group_index: i16,
+    position: f32,
+    position_velocity: f32,
+    delay_ticks: i16,
+    machine_flags: u32,
+    door_open_ticks: i32,
+    elevator_position: CameraPoint3,
+    object_position: CameraPoint3,
+    bounding_sphere_center: CameraPoint3,
+    bounding_sphere_radius: f32,
+    object_forward: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct DeviceMachineActivationCandidate {
+    object_index: i32,
+    center: CameraPoint3,
+    bounding_radius: f32,
+    owner_team_index: i16,
+    is_enemy_to_player: bool,
+    can_open_doors: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DeviceMachineUpdateResult {
+    updated: bool,
+    activated: bool,
+    set_position_group_desired: bool,
+    desired_position_value: f32,
+    sync_position_group_actual: bool,
+    translate_object: bool,
+}
+
+pub fn device_machine_state_empty() -> DeviceMachineState {
+    DeviceMachineState {
+        object_flags: 0, device_flags: 0, power_group_index: -1,
+        power: 0.0, power_velocity: 0.0, position_group_index: -1,
+        position: 0.0, position_velocity: 0.0, delay_ticks: 0,
+        machine_flags: 0, door_open_ticks: 0,
+        elevator_position: cam_zero_point(),
+        object_position: cam_zero_point(),
+        bounding_sphere_center: cam_zero_point(),
+        bounding_sphere_radius: 0.0, object_forward: cam_vector3(1.0, 0.0, 0.0),
+    }
+}
+
+pub fn device_machine_update_result_empty() -> DeviceMachineUpdateResult {
+    DeviceMachineUpdateResult {
+        updated: false, activated: false,
+        set_position_group_desired: false, desired_position_value: 0.0,
+        sync_position_group_actual: false, translate_object: false,
+    }
+}
+
+pub fn machines_initialize() {}
+pub fn machines_dispose() {}
+pub fn machines_initialize_for_new_map() {}
+pub fn machines_dispose_from_old_map() {}
+
+// machine_place: copies the scenario placement flags into the machine datum's
+// flag bits (and device datum flags from the scenario device datum).
+pub fn machine_place(mut state: DeviceMachineState,
+                     scenario_device: ScenarioDeviceDatum,
+                     scenario_machine_flags: u32) {
+    state.device_flags = state.device_flags |
+        device_scenario_datum_flags(scenario_device)
+    if (scenario_machine_flags &
+            DEVICE_MACHINE_SCENARIO_DOES_NOT_OPERATE_AUTOMATICALLY) != 0 {
+        state.machine_flags = state.machine_flags |
+            DEVICE_MACHINE_FLAG_DOES_NOT_OPERATE_AUTOMATICALLY
+    }
+    if (scenario_machine_flags & DEVICE_MACHINE_SCENARIO_ONE_SIDED) != 0 {
+        state.machine_flags = state.machine_flags |
+            DEVICE_MACHINE_FLAG_ONE_SIDED
+    }
+    if (scenario_machine_flags &
+            DEVICE_MACHINE_SCENARIO_NEVER_APPEARS_LOCKED) != 0 {
+        state.machine_flags = state.machine_flags |
+            DEVICE_MACHINE_FLAG_NEVER_APPEARS_LOCKED
+    }
+    if (scenario_machine_flags &
+            DEVICE_MACHINE_SCENARIO_OPENED_BY_MELEE_ATTACK) != 0 {
+        state.machine_flags = state.machine_flags |
+            DEVICE_MACHINE_FLAG_OPENED_BY_MELEE_ATTACK
+    }
+    if (scenario_machine_flags &
+            DEVICE_MACHINE_SCENARIO_DOES_NOT_CLOSE_AUTOMATICALLY) != 0 {
+        state.machine_flags = state.machine_flags |
+            DEVICE_MACHINE_FLAG_DOES_NOT_CLOSE_AUTOMATICALLY
+    }
+    if (scenario_machine_flags &
+            DEVICE_MACHINE_SCENARIO_ONE_SIDED_FOR_PLAYER) != 0 {
+        state.machine_flags = state.machine_flags |
+            DEVICE_MACHINE_FLAG_ONE_SIDED_FOR_PLAYER
+    }
+}
+
+// machine_new: sets the routine object flag and mirrors the elevator flag on
+// both the object's static-lighting and sideways-raycast bits.
+pub fn machine_new(mut state: DeviceMachineState,
+                   definition: DeviceMachineValues) -> bool {
+    state.object_flags = state.object_flags |
+        DEVICE_MACHINE_OBJECT_FLAG_13
+    if (definition.flags & MACHINE_DEFINITION_IS_ELEVATOR) != 0 {
+        state.object_flags = state.object_flags |
+            DEVICE_MACHINE_OBJECT_FLAG_14
+        state.object_flags = state.object_flags |
+            DEVICE_MACHINE_OBJECT_FLAG_15
+    } else {
+        state.object_flags = state.object_flags &
+            (0xffffffffu32 ^ DEVICE_MACHINE_OBJECT_FLAG_14)
+        state.object_flags = state.object_flags &
+            (0xffffffffu32 ^ DEVICE_MACHINE_OBJECT_FLAG_15)
+    }
+    true
+}
+
+pub fn machine_delete(machine_index: i32) {
+    let _ = machine_index
+}
+
+pub fn machine_bumped(machine_index: i32, biped_index: i32) {
+    let _ = machine_index
+    let _ = biped_index
+}
+
+// machine_try_to_open_with_damage: returns whether the machine allows melee
+// opening; the caller performs device_set_actual_position(1.0).
+pub fn machine_try_to_open_with_damage(state: DeviceMachineState) -> bool {
+    (state.machine_flags & DEVICE_MACHINE_FLAG_OPENED_BY_MELEE_ATTACK) != 0
+}
+
+pub fn machine_auto_activation_radius(definition: DeviceMachineValues,
+                                       bounding_sphere_radius: f32) -> f32 {
+    if definition.activation_radius < DEVICE_MACHINES_REAL_EPSILON {
+        bounding_sphere_radius
+    } else { definition.activation_radius }
+}
+
+pub fn machine_biped_can_open_door(unit_dead: bool,
+                                   function2_active: bool,
+                                   cannot_open_doors_automatically: bool)
+    -> bool {
+    !(unit_dead || function2_active ||
+        cannot_open_doors_automatically)
+}
+
+fn machine_door_auto_activation(
+    state: DeviceMachineState, definition: DeviceMachineValues,
+    tick: i32, machine_index: i32,
+    candidates: [DeviceMachineActivationCandidate]) -> bool {
+    if definition.machine_type != DEVICE_MACHINE_TYPE_DOOR {
+        return false
+    }
+    if (state.machine_flags &
+            DEVICE_MACHINE_FLAG_DOES_NOT_OPERATE_AUTOMATICALLY) != 0 {
+        return false
+    }
+    if ((tick + machine_index) & 3) != 0 {
+        return false
+    }
+    let radius = machine_auto_activation_radius(definition,
+        state.bounding_sphere_radius)
+    let activate = false
+    let index: i32 = 0
+    while index < DEVICE_MACHINES_MAXIMUM_ACTIVATION_CANDIDATES &&
+        index.to_u64() < candidates.len() {
+        let candidate = candidates[index.to_u64()]
+        let dx = candidate.center.x - state.bounding_sphere_center.x
+        let dy = candidate.center.y - state.bounding_sphere_center.y
+        let dz = candidate.center.z - state.bounding_sphere_center.z
+        let reach = radius + candidate.bounding_radius
+        let in_sphere = dx * dx + dy * dy + dz * dz <= reach * reach
+        if in_sphere && candidate.can_open_doors {
+            let to_unit = cam_vector3(dx, dy, dz)
+            let one_sided_blocks =
+                (state.machine_flags & DEVICE_MACHINE_FLAG_ONE_SIDED) != 0 &&
+                state.position == 0.0 &&
+                !candidate.is_enemy_to_player &&
+                cam_vec_dot(state.object_forward, to_unit) > 0.0
+            if !one_sided_blocks {
+                activate = true
+            }
+        }
+        index += 1
+    }
+    activate
+}
+
+// machine_update: platform loop motion and group sync, automatic door
+// activation, door hold-open timer and the translation request from the
+// position-changed flag.
+pub fn machine_update(mut state: DeviceMachineState,
+                      definition: DeviceMachineValues,
+                      tick: i32,
+                      machine_index: i32,
+                      candidates: [DeviceMachineActivationCandidate])
+    -> DeviceMachineUpdateResult {
+    let result = device_machine_update_result_empty()
+    result.updated = true
+    if definition.machine_type == DEVICE_MACHINE_TYPE_PLATFORM {
+        state.position = state.position +
+            (1.0 - state.power) * definition.depowered_velocity +
+            state.power * definition.powered_velocity
+        if state.position >= 1.0 {
+            state.position = state.position - 1.0
+        }
+        state.position_velocity = 0.0
+        state.device_flags = state.device_flags | DEVICES_POSITION_CHANGED
+        if state.position_group_index != -1 {
+            result.sync_position_group_actual = true
+        }
+    }
+    if machine_door_auto_activation(state, definition, tick, machine_index,
+            candidates) {
+        result.activated = true
+        if state.position_group_index != -1 {
+            result.set_position_group_desired = true
+            result.desired_position_value = 1.0
+        }
+        state.door_open_ticks = -3
+    }
+    if definition.machine_type == DEVICE_MACHINE_TYPE_DOOR {
+        if state.position == 1.0 {
+            state.door_open_ticks = state.door_open_ticks + 1
+            if state.door_open_ticks > definition.door_open_ticks &&
+                state.position_group_index != -1 &&
+                (state.machine_flags &
+                    DEVICE_MACHINE_FLAG_DOES_NOT_CLOSE_AUTOMATICALLY) == 0 {
+                result.set_position_group_desired = true
+                result.desired_position_value = 0.0
+            }
+        } else {
+            state.door_open_ticks = 0
+        }
+    }
+    if (state.device_flags & DEVICES_POSITION_CHANGED) != 0 {
+        result.translate_object = true
+        state.device_flags = state.device_flags &
+            (0xffffffffu32 ^ DEVICES_POSITION_CHANGED)
+    }
+    result
+}
+
+// Elevator rider helpers: elevators in network games use the object update's
+// node carry, while local games carry riders by the node's tick movement.
+pub fn machine_elevator_networked(connection: i32) -> bool {
+    connection == GAME_CONNECTION_NETWORK_CLIENT ||
+        connection == GAME_CONNECTION_NETWORK_SERVER
+}
+
+pub fn machine_elevator_node_valid(definition: DeviceMachineValues,
+                                   node_matrix_count: i32) -> bool {
+    (definition.flags & MACHINE_DEFINITION_IS_ELEVATOR) != 0 &&
+        definition.elevator_node_index >= 0 &&
+        definition.elevator_node_index.to_i32() < node_matrix_count
+}
+
+pub fn machine_elevator_sample(networked: bool,
+                               definition: DeviceMachineValues,
+                               node_matrix_count: i32,
+                               node_position: CameraPoint3)
+    -> (bool, CameraPoint3) {
+    if !networked ||
+        !machine_elevator_node_valid(definition, node_matrix_count) {
+        return (false, cam_zero_point())
+    }
+    (true, node_position)
+}
+
+pub fn machine_elevator_offset(node_position: CameraPoint3,
+                               sample: CameraPoint3) -> CameraVector3 {
+    CameraVector3 {
+        i: node_position.x - sample.x,
+        j: node_position.y - sample.y,
+        k: node_position.z - sample.z,
+    }
+}
+
+pub fn machine_elevator_carry_riders(
+    mut state: DeviceMachineState,
+    machine_index: i32,
+    definition: DeviceMachineValues,
+    node_matrix_count: i32,
+    node_position: CameraPoint3,
+    sample: CameraPoint3,
+    rider_elevator_object_indices: [i32],
+    rider_positions: [CameraPoint3],
+    mut out_positions: [CameraPoint3]) -> i32 {
+    if !machine_elevator_node_valid(definition, node_matrix_count) {
+        return 0
+    }
+    let offset = machine_elevator_offset(node_position, sample)
+    let moved: i32 = 0
+    let count = if rider_positions.len() < out_positions.len() {
+        rider_positions.len()
+    } else { out_positions.len() }
+    let index: u64 = 0
+    while index < count {
+        let position = rider_positions[index]
+        if offset.i != 0.0 || offset.j != 0.0 || offset.k != 0.0 {
+            if index < rider_elevator_object_indices.len() &&
+                rider_elevator_object_indices[index] == machine_index {
+                out_positions[index] = CameraPoint3 {
+                    x: position.x + offset.i,
+                    y: position.y + offset.j,
+                    z: position.z + offset.k,
+                }
+                moved += 1
+            } else {
+                out_positions[index] = position
+            }
+        } else {
+            out_positions[index] = position
+        }
+        index += 1
+    }
+    state.elevator_position = node_position
+    moved
+}
+
+test "machine placement flags, new object flags and damage opening" {
+    let state = device_machine_state_empty()
+    machine_place(mut state, ScenarioDeviceDatum {
+        power_group_index: 0, position_group_index: 1,
+        flags: DEVICE_SCENARIO_NOT_USABLE,
+    }, DEVICE_MACHINE_SCENARIO_DOES_NOT_OPERATE_AUTOMATICALLY |
+        DEVICE_MACHINE_SCENARIO_ONE_SIDED |
+        DEVICE_MACHINE_SCENARIO_NEVER_APPEARS_LOCKED |
+        DEVICE_MACHINE_SCENARIO_OPENED_BY_MELEE_ATTACK)
+    assert (state.device_flags & DEVICES_NOT_USABLE) != 0
+    assert (state.machine_flags &
+        DEVICE_MACHINE_FLAG_DOES_NOT_OPERATE_AUTOMATICALLY) != 0
+    assert (state.machine_flags & DEVICE_MACHINE_FLAG_ONE_SIDED) != 0
+    assert (state.machine_flags &
+        DEVICE_MACHINE_FLAG_NEVER_APPEARS_LOCKED) != 0
+    assert (state.machine_flags &
+        DEVICE_MACHINE_FLAG_OPENED_BY_MELEE_ATTACK) != 0
+    assert machine_try_to_open_with_damage(state)
+    let definition = device_machine_read(machine_definition_empty())
+    definition.flags = MACHINE_DEFINITION_IS_ELEVATOR
+    assert machine_new(mut state, definition)
+    assert (state.object_flags & DEVICE_MACHINE_OBJECT_FLAG_13) != 0
+    assert (state.object_flags & DEVICE_MACHINE_OBJECT_FLAG_14) != 0
+    assert (state.object_flags & DEVICE_MACHINE_OBJECT_FLAG_15) != 0
+    definition.flags = 0
+    machine_new(mut state, definition)
+    assert (state.object_flags & DEVICE_MACHINE_OBJECT_FLAG_14) == 0
+    assert (state.object_flags & DEVICE_MACHINE_OBJECT_FLAG_15) == 0
+    assert machine_biped_can_open_door(false, false, false)
+    assert !machine_biped_can_open_door(true, false, false)
+    assert !machine_biped_can_open_door(false, true, false)
+    assert !machine_biped_can_open_door(false, false, true)
+}
+
+test "machine platform motion and door timer" {
+    let state = device_machine_state_empty()
+    let definition = device_machine_read(machine_definition_empty())
+    definition.machine_type = DEVICE_MACHINE_TYPE_PLATFORM
+    definition.powered_velocity = 0.6
+    definition.depowered_velocity = -0.4
+    state.power = 1.0
+    state.position = 0.7
+    state.position_group_index = 2
+    let result = machine_update(mut state, definition, 0, 0, [])
+    assert result.updated
+    assert std.f32.abs(state.position - 0.3) < 0.0001
+    assert state.position_velocity == 0.0
+    assert result.sync_position_group_actual
+    assert result.translate_object
+    assert (state.device_flags & DEVICES_POSITION_CHANGED) == 0
+    // Platform wraps past 1.0.
+    state.position = 0.8
+    state.power = 1.0
+    let wrapped = machine_update(mut state, definition, 0, 0, [])
+    assert std.f32.abs(state.position - 0.4) < 0.0001
+    assert wrapped.sync_position_group_actual
+    // Door opens for an eligible candidate, then closes after hold time.
+    let door_state = device_machine_state_empty()
+    door_state.position_group_index = 4
+    door_state.bounding_sphere_radius = 2.0
+    door_state.position = 0.0
+    let door_definition = device_machine_read(machine_definition_empty())
+    door_definition.machine_type = DEVICE_MACHINE_TYPE_DOOR
+    door_definition.door_open_ticks = 3
+    let candidate = DeviceMachineActivationCandidate {
+        object_index: 7, center: cam_point3(1.0, 0.0, 0.0),
+        bounding_radius: 0.5, owner_team_index: 1, is_enemy_to_player: false,
+        can_open_doors: true,
+    }
+    let candidates = [candidate]
+    // Tick must align to 0 modulo 4.
+    let miss = machine_update(mut door_state, door_definition, 1, 0,
+        candidates)
+    assert !miss.activated
+    let hit = machine_update(mut door_state, door_definition, 0, 0,
+        candidates)
+    assert hit.activated && hit.set_position_group_desired
+    assert hit.desired_position_value == 1.0
+    // Closed-position post-step resets the -3 scratch timer, as in C.
+    assert door_state.door_open_ticks == 0
+    door_state.position = 1.0
+    door_state.door_open_ticks = 3
+    let close = machine_update(mut door_state, door_definition, 1, 0, [])
+    assert close.set_position_group_desired
+    assert close.desired_position_value == 0.0
+    door_state.machine_flags = DEVICE_MACHINE_FLAG_DOES_NOT_CLOSE_AUTOMATICALLY
+    let held = machine_update(mut door_state, door_definition, 1, 0, [])
+    assert !held.set_position_group_desired
+}
+
+test "machine one-sided auto activation and elevator riders" {
+    let state = device_machine_state_empty()
+    state.position_group_index = 0
+    state.bounding_sphere_radius = 2.0
+    state.machine_flags = DEVICE_MACHINE_FLAG_ONE_SIDED
+    state.position = 0.0
+    state.object_forward = cam_vector3(1.0, 0.0, 0.0)
+    let definition = device_machine_read(machine_definition_empty())
+    definition.machine_type = DEVICE_MACHINE_TYPE_DOOR
+    let friendly_front = DeviceMachineActivationCandidate {
+        object_index: 1, center: cam_point3(1.0, 0.0, 0.0),
+        bounding_radius: 0.5, owner_team_index: 1, is_enemy_to_player: false,
+        can_open_doors: true,
+    }
+    assert !machine_update(mut state, definition, 0, 0, [friendly_front])
+        .activated
+    let enemy_front = DeviceMachineActivationCandidate {
+        object_index: 2, center: cam_point3(1.0, 0.0, 0.0),
+        bounding_radius: 0.5, owner_team_index: 3, is_enemy_to_player: true,
+        can_open_doors: true,
+    }
+    assert machine_update(mut state, definition, 0, 0, [enemy_front])
+        .activated
+    let elevator_definition = device_machine_read(machine_definition_empty())
+    elevator_definition.flags = MACHINE_DEFINITION_IS_ELEVATOR
+    elevator_definition.elevator_node_index = 2
+    assert machine_elevator_networked(GAME_CONNECTION_NETWORK_CLIENT)
+    assert machine_elevator_networked(GAME_CONNECTION_NETWORK_SERVER)
+    assert !machine_elevator_networked(GAME_CONNECTION_LOCAL)
+    let sample = machine_elevator_sample(true, elevator_definition, 4,
+        cam_point3(0.0, 0.0, 1.0))
+    assert sample.0 && sample.1.z == 1.0
+    assert !machine_elevator_sample(false, elevator_definition, 4,
+        cam_point3(0.0, 0.0, 1.0)).0
+    assert !machine_elevator_sample(true, elevator_definition, 2,
+        cam_point3(0.0, 0.0, 1.0)).0
+    let rider_indices: [i32; 3] = [5, 9, 5]
+    let rider_positions: [CameraPoint3; 3] = [
+        cam_point3(0.0, 0.0, 0.0), cam_point3(1.0, 0.0, 0.0),
+        cam_point3(2.0, 0.0, 0.0),
+    ]
+    let out = [cam_zero_point(); 3]
+    let moved = machine_elevator_carry_riders(mut state, 5,
+        elevator_definition, 4, cam_point3(0.0, 0.0, 3.0),
+        cam_point3(0.0, 0.0, 1.0), rider_indices, rider_positions,
+        mut out)
+    assert moved == 2
+    assert out[0].z == 2.0 && out[1].z == 0.0 && out[2].z == 2.0
+    assert state.elevator_position.z == 3.0
+    let offset = machine_elevator_offset(cam_point3(0.0, 0.0, 3.0),
+        cam_point3(0.0, 0.0, 1.0))
+    assert offset.k == 2.0
+}

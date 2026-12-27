@@ -1,0 +1,5 @@
+namespace chupa.halo
+
+// games/halo/gameplay/objects/scenery_group.c has no symbols (empty
+// definition unit); this module records that there is no recovered policy to
+// port.
