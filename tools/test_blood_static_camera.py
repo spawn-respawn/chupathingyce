@@ -39,7 +39,7 @@ class BloodStaticCameraTest(unittest.TestCase):
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries',
             '-I', 'source/math', '-I', 'games/halo', '-I', 'games/halo/camera',
-            '-I', 'games/halo/blood', '-I', 'games/halo/tags',
+            '-I', 'games/halo_blood', '-I', 'games/halo/tags',
             '-I', 'games/halo/gameplay/objects', '-I', 'games/halo/gameplay',
             '-I', 'games/halo/physics', '-I', 'games/halo/maps/scenario',
             '-I', 'engine',
@@ -53,8 +53,8 @@ class BloodStaticCameraTest(unittest.TestCase):
         ], cwd=ROOT, check=True, timeout=60)
         adapter = self.root / 'static_camera_adapter.o'
         subprocess.run([
-            self.cc, *common, '-DCHUPA_BLOOD_HALO_CAMERA_STATIC=1', '-c',
-            'games/halo/camera/static_camera.c', '-o', str(adapter),
+            self.cc, *common, '-c',
+            'games/halo_blood/adapters/camera/static_camera.c', '-o', str(adapter),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'static-camera-adapter-differential'
         subprocess.run([

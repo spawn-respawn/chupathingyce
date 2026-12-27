@@ -39,7 +39,7 @@ class BloodOrbitingCameraTest(unittest.TestCase):
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source',
             '-I', 'source/cseries', '-I', 'source/math',
-            '-I', 'games/halo', '-I', 'games/halo/blood',
+            '-I', 'games/halo', '-I', 'games/halo_blood',
             '-I', 'games/halo/camera', '-I', 'games/halo/gameplay',
             '-I', 'games/halo/gameplay/objects',
             '-I', 'games/halo/gameplay/units', '-I', 'games/halo/tags',
@@ -66,8 +66,8 @@ class BloodOrbitingCameraTest(unittest.TestCase):
         ], cwd=ROOT, check=True, timeout=60)
         adapter_obj = self.root / 'orbiting_camera_adapter.o'
         subprocess.run([
-            self.cc, *common, '-DCHUPA_BLOOD_HALO_CAMERA_ORBITING=1', '-c',
-            'games/halo/camera/orbiting_camera.c', '-o', str(adapter_obj),
+            self.cc, *common, '-c',
+            'games/halo_blood/adapters/camera/orbiting_camera.c', '-o', str(adapter_obj),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'orbiting-camera-differential'
         subprocess.run([

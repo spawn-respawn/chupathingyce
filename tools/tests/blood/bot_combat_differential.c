@@ -5,7 +5,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "../../../games/halo/blood/bot_combat_abi.h"
+#include "../../../games/halo_blood/features/bots/bot_combat_abi.h"
 #include "../../../games/halo/features/bots/bot_combat.h"
 #include "../../../games/halo/features/bots/bot_profile.h"
 

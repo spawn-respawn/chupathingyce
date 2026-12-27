@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../../../games/halo/blood/bot_reaction_abi.h"
+#include "../../../games/halo_blood/features/bots/bot_reaction_abi.h"
 #include "../../../games/halo/features/bots/bot_reaction.h"
 
 typedef char reaction_size_check[

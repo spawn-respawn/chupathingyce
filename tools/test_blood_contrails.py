@@ -38,7 +38,7 @@ class BloodContrailsTest(unittest.TestCase):
             '-DHALO_CONSOLE_NO_DEBUG_ASSERTS', '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries',
-            '-I', 'source/math', '-I', 'games/halo', '-I', 'games/halo/blood',
+            '-I', 'source/math', '-I', 'games/halo', '-I', 'games/halo_blood',
             '-I', 'games/halo/tags', '-I', 'games/halo/gameplay/objects',
             '-I', 'games/halo/gameplay', '-I', 'games/halo/physics',
             '-I', 'games/halo/maps/scenario', '-I', 'engine',
@@ -66,8 +66,8 @@ class BloodContrailsTest(unittest.TestCase):
         ], cwd=ROOT, check=True, timeout=120)
         adapter_obj = self.root / 'contrails_adapter.o'
         subprocess.run([
-            self.cc, *common, '-DCHUPA_BLOOD_HALO_EFFECTS_CONTRAILS=1', '-c',
-            'games/halo/effects/contrails.c', '-o', str(adapter_obj),
+            self.cc, *common, '-c',
+            'games/halo_blood/adapters/effects/contrails.c', '-o', str(adapter_obj),
         ], cwd=ROOT, check=True, timeout=120)
         binary = self.root / 'contrails-differential'
         subprocess.run([

@@ -7,7 +7,7 @@
 
 /* C views of the Bungie IMA ADPCM structures in
  * games/halo/sound/ima_adpcm.h and the Blood layouts in
- * games/halo/blood/ima_adpcm.blood. */
+ * games/halo_blood/sound/ima_adpcm.blood. */
 struct chupa_halo_ima_adpcm_header {
     int32_t sample_count;
     int16_t initial_sample;

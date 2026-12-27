@@ -13,7 +13,7 @@
 #include "cseries/cseries.h"
 #include "camera/orbiting_camera.h"
 #include "camera/static_camera.h"
-#include "blood/orbiting_camera_abi.h"
+#include "../../../games/halo_blood/camera/orbiting_camera_abi.h"
 
 #undef assert
 #define assert(expr) do { if (!(expr)) abort(); } while (0)

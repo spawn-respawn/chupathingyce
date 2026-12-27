@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "../../../games/halo/blood/script_frames_abi.h"
+#include "../../../games/halo_blood/state/script_frames_abi.h"
 #include "../../../games/halo/state/script_frames.h"
 
 typedef char bases_size_check[

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "blood/dead_camera_abi.h"
+#include "../../../games/halo_blood/camera/dead_camera_abi.h"
 
 #undef memset
 #undef memcpy

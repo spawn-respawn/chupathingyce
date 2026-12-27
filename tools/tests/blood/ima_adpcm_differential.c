@@ -8,7 +8,7 @@
 
 #include "cseries.h"
 #include "../../../games/halo/sound/ima_adpcm.h"
-#include "../../../games/halo/blood/ima_adpcm_abi.h"
+#include "../../../games/halo_blood/sound/ima_adpcm_abi.h"
 
 #undef assert
 #define assert(expr) do { \

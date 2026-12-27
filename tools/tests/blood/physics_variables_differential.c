@@ -5,7 +5,7 @@
 #include <stdlib.h>
 
 #include "cseries.h"
-#include "../../../games/halo/blood/physics_variables_abi.h"
+#include "../../../games/halo_blood/physics/physics_variables_abi.h"
 #include "../../../games/halo/physics/physics_variables.h"
 
 #undef assert

@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* C view of SoundPreferences in games/halo/blood/sound_preferences.blood for
+/* C view of SoundPreferences in games/halo_blood/sound/sound_preferences.blood for
  * the compiled HALO_CUSTOM_EDITION configuration (eight channel types, no
  * HALO_HALO2). Layout matches games/halo/sound/sound_preferences.h. */
 enum {

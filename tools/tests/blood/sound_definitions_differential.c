@@ -12,7 +12,7 @@
 #include "errors.h"
 #include "sound/sound_classes.h"
 #include "sound/sound_definitions.h"
-#include "blood/sound_definitions_abi.h"
+#include "../../../games/halo_blood/sound/sound_definitions_abi.h"
 
 #undef memset
 #undef memcpy

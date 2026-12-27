@@ -17,7 +17,7 @@
 #include "camera/flying_camera.h"
 #include "camera/static_camera.h"
 #include "rasterizer/rasterizer_console_vars.h"
-#include "blood/flying_camera_abi.h"
+#include "../../../games/halo_blood/camera/flying_camera_abi.h"
 
 #undef memset
 #undef memcpy

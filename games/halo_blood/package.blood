@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     entry: "chupa.halo"
     deps: [
-        Dep { name: "chupa.engine", source: .Path { path: "../../../engine/chupa" }, allow_ffi: true }
+        Dep { name: "chupa.engine", source: .Path { path: "../../engine/chupa" }, allow_ffi: true }
     ]
     ffi: Ffi { symbols: [
         "chupa_blood_halo_state_clock_valid",

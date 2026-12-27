@@ -46,7 +46,7 @@ class BloodImaAdpcmTest(unittest.TestCase):
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source',
             '-I', 'source/cseries', '-I', 'source/math',
-            '-I', 'games/halo', '-I', 'games/halo/blood',
+            '-I', 'games/halo', '-I', 'games/halo_blood',
             '-I', 'games/halo/sound', '-I', 'games/halo/tags',
             '-I', 'games/halo/effects', '-I', 'games/halo/gameplay',
             '-I', 'games/halo/gameplay/objects', '-I', 'games/halo/physics',
@@ -69,8 +69,7 @@ class BloodImaAdpcmTest(unittest.TestCase):
             common, 'source/memory/byte_swapping.c', [],
             'byte_swapping_ref.o')
         adapter = self._compile(
-            common, 'games/halo/sound/ima_adpcm.c',
-            ['-DCHUPA_BLOOD_HALO_SOUND_IMA_ADPCM=1'],
+            common, 'games/halo_blood/adapters/sound/ima_adpcm.c', [],
             'ima_adpcm_adapter.o')
         binary = self.root / 'ima-adpcm-differential'
         subprocess.run([

@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "static_camera_abi.h"
+#include "../camera/static_camera_abi.h"
 
 
 struct chupa_halo_material_effect_material {

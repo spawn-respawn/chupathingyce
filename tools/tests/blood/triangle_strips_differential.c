@@ -9,7 +9,7 @@ typedef uint16_t word;
 typedef uint8_t boolean;
 
 #include "../../../games/halo/render/triangle_strips.h"
-#include "../../../games/halo/blood/triangle_strips_abi.h"
+#include "../../../games/halo_blood/render/triangle_strips_abi.h"
 
 typedef char iterator_size_check[
     sizeof(struct chupa_halo_triangle_strip_iterator) ==

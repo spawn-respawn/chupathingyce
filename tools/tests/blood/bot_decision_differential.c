@@ -5,7 +5,7 @@
 #include <string.h>
 
 #include "../../../engine/ai/utility.h"
-#include "../../../games/halo/blood/bot_decision_abi.h"
+#include "../../../games/halo_blood/features/bots/bot_decision_abi.h"
 #include "../../../games/halo/features/bots/bot_ambitions.h"
 
 /* Mirrors the plain-data declarations and entry points from

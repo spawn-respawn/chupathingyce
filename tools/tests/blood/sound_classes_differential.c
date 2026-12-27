@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../../games/halo/blood/sound_classes_abi.h"
+#include "../../../games/halo_blood/sound/sound_classes_abi.h"
 
 #undef fprintf
 #undef printf

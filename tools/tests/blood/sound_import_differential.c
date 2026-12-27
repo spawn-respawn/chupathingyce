@@ -9,7 +9,7 @@
 #define assert(expr) do { if (!(expr)) abort(); } while (0)
 
 #include "cseries.h"
-#include "../../../games/halo/blood/sound_import_abi.h"
+#include "../../../games/halo_blood/sound/sound_import/sound_import_abi.h"
 #include "../../../games/halo/sound/sound_import/sound_import.h"
 #include "tag_files/files.h"
 

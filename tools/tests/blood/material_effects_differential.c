@@ -22,7 +22,7 @@
 #include "render/render_debug.h"
 #include "scenario/scenario.h"
 #include "sound/game_sound.h"
-#include "blood/material_effects_abi.h"
+#include "../../../games/halo_blood/effects/material_effects_abi.h"
 
 #undef memset
 #undef memcpy

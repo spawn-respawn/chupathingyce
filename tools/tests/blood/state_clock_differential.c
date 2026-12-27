@@ -5,7 +5,7 @@
 #include <string.h>
 
 #include "../../../engine/memory/arena.h"
-#include "../../../games/halo/blood/state_clock_abi.h"
+#include "../../../games/halo_blood/state/state_clock_abi.h"
 #include "../../../games/halo/state/simulation_clock.h"
 
 struct clock_align_probe { char byte; struct chupa_halo_state_clock value; };

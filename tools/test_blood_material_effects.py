@@ -38,7 +38,7 @@ class BloodMaterialEffectsTest(unittest.TestCase):
             '-DHALO_CONSOLE_NO_DEBUG_ASSERTS', '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries', '-I', 'source/math',
-            '-I', 'games/halo', '-I', 'games/halo/blood', '-I', 'games/halo/tags', '-I', 'games/halo/gameplay/objects', '-I', 'games/halo/gameplay', '-I', 'games/halo/physics', '-I', 'games/halo/maps/scenario', '-I', 'engine',
+            '-I', 'games/halo', '-I', 'games/halo_blood', '-I', 'games/halo/tags', '-I', 'games/halo/gameplay/objects', '-I', 'games/halo/gameplay', '-I', 'games/halo/physics', '-I', 'games/halo/maps/scenario', '-I', 'engine',
         ]
         ref_obj = self.root / 'material_effects_ref.o'
         ref_defs = [
@@ -53,8 +53,8 @@ class BloodMaterialEffectsTest(unittest.TestCase):
         ], cwd=ROOT, check=True, timeout=60)
         adapter_obj = self.root / 'material_effects_adapter.o'
         subprocess.run([
-            self.cc, *common, '-DCHUPA_BLOOD_HALO_EFFECTS_MATERIAL=1', '-c',
-            'games/halo/effects/material_effects.c', '-o', str(adapter_obj),
+            self.cc, *common, '-c',
+            'games/halo_blood/adapters/effects/material_effects.c', '-o', str(adapter_obj),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'material-effects-differential'
         subprocess.run([

@@ -1,9 +1,15 @@
 # chupa.halo — Halo game layer in Blood
 
-This package is the destination for Halo-specific game logic migrated out of
-the C decompilation (`games/halo/` and `source/`). It depends on the reusable
-`chupa.engine` package; platform window/input/renderer/audio bridges remain
-C/Objective-C.
+This package is the parallel Blood mirror of the Halo game layer. Every
+implementation module lives here at the path mirroring its original C unit
+under `games/halo/`, which stays untouched as the reference implementation
+and legacy C fallback. Blood modules reference each other directly; boundaries
+to areas still implemented in C live in explicit host bridges, and the
+`adapters/` tree contains optional C-to-Blood migration shims for callers not
+yet converted (no original C file is modified by macros).
+
+This package depends on the reusable `chupa.engine` package; platform
+window/input/renderer/audio bridges remain C/Objective-C.
 
 ## Migration status
 
@@ -123,5 +129,4 @@ hosts remain.
 - Parallel policy batch: completed effects (`effects`, `contrails`, `decals`, `particles`, `particle_systems`, `weather_particle_systems`, `player_effects`, `material_effects`), remaining sound (`sound_manager`, `game_sound`, `sound_dsound_xbox`), remaining gameplay (`objects/**`, `devices/**`, `units/**`, `items/**`, allegiance/globals/rumble/door portals/widgets), and campaign saved-games profiles (`game_state`, `game_state_xbox`, `player_profile`, `playlist_profile`, `saved_game_files`) in Blood with inline tests and documented host/tag/filesystem/renderer boundaries.
 - Parallel policy batch: completed campaign cutscene/coop (`cinematics`, recorded animation definitions/init/playback/v1/threads, `coop_enemies`, `coop_progress`, `coop_scripts`, `coop_spectate`), assets/cache (`cache_files`, Windows decompression/file backends, physical memory map, predicted resources, Xbox sound/texture caches), assets/bitmaps (`bitmaps`, `bitmap_group`, `bitmap_extract`, `bitmap_drawing`, `bitmap_utilities`, `tiff_file`), assets/media catalogs/GLB/objects/texture/sample, `simulation_clock`, native host contract modules, and gap-closed `tag_files`/`tag_files_windows`/`bot_decision`/`bot_route_solver` coverage with inline tests and explicit host/filesystem/GPU/platform boundaries.
 - Parallel policy batch: completed campaign HS (`hs`, `hs_compile`, `hs_runtime`, `hs_globals_external`, `hs_library_external`, `hs_scenario_definitions`, `object_lists`), features/forge (`forge`, `forge_ai_tags`, `forge_files`, `forge_menu`), main (`main`, `console`, `debug_keys`, `halt_facts`, `restricted_beta`, preview controls/encounter/main/sound/world), and features/mods (`mods`, `mod_sounds`, `lua_chimera_api`, `lua_opensauce`, `lua_scripting`, `lua_twiddlings`, `lua_twiddlings_objects`) with inline tests and explicit host/tag/filesystem/audio/UI boundaries.
-- First wiring pilot (minimal disruption): `games/halo/effects/material_effects.c` now has a `#ifdef CHUPA_BLOOD_HALO_EFFECTS_MATERIAL` adapter calling `games/halo/blood/material_effects_abi.h` / `material_effects.blood` (visibility, spawn request, point query and material resolution), with the original C implementation retained as the `#else` fallback. `tools/test_blood_material_effects.py` builds both versions and compares their host trace via `tools/tests/blood/material_effects_differential.c`.
-- Parallel wiring wave 1 (minimal-disruption pilot pattern, feature-gated with C fallback retained): wired `effects/contrails.c`; `sound/ima_adpcm.c`, `sound/sound_preferences.c`, `sound/sound_scenery.c`, `sound/sound_definitions.c`, `sound/sound_classes.c`; and camera pilots `camera/static_camera.c`, `flying_camera.c`, `orbiting_camera.c`, `bored_camera.c`, `dead_camera.c`. Each has an ABI header, registered Blood FFI exports, `CHUPA_BLOOD_HALO_*` adapter branch with verbatim `#else` fallback, differential C harness, and pytest wrapper.
+- Wiring pilot architecture: original C files remain untouched under `games/halo/`; Blood modules mirror them under `games/halo_blood/<same-relative-path>/`, with `*_abi.h` headers and C shims under `games/halo_blood/adapters/` where legacy C callers need exact C symbols. Differential tests compile the untouched C reference and the Blood adapter side by side. Completed pilot coverage: `effects/material_effects.c` + `effects/contrails.c`; `sound/ima_adpcm.c`, `sound/sound_preferences.c`, `sound/sound_scenery.c`, `sound/sound_definitions.c`, `sound/sound_classes.c`; camera `static_camera.c`, `flying_camera.c`, `orbiting_camera.c`, `bored_camera.c`, `dead_camera.c`.

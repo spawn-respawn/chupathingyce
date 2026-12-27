@@ -38,7 +38,7 @@ class BloodSoundDefinitionsTest(unittest.TestCase):
             '-DHALO_CONSOLE_NO_DEBUG_ASSERTS', '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries', '-I', 'source/math',
-            '-I', 'games/halo', '-I', 'games/halo/blood', '-I', 'games/halo/sound',
+            '-I', 'games/halo', '-I', 'games/halo_blood', '-I', 'games/halo/sound',
             '-I', 'games/halo/tags', '-I', 'games/halo/gameplay/objects',
             '-I', 'games/halo/gameplay', '-I', 'games/halo/physics',
             '-I', 'games/halo/maps/scenario', '-I', 'engine',
@@ -61,9 +61,8 @@ class BloodSoundDefinitionsTest(unittest.TestCase):
         ], cwd=ROOT, check=True, timeout=60)
         adapter_obj = self.root / 'sound_definitions_adapter.o'
         subprocess.run([
-            self.cc, *common,
-            '-DCHUPA_BLOOD_HALO_SOUND_DEFINITIONS=1', '-c',
-            'games/halo/sound/sound_definitions.c', '-o', str(adapter_obj),
+            self.cc, *common, '-c',
+            'games/halo_blood/adapters/sound/sound_definitions.c', '-o', str(adapter_obj),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'sound-definitions-differential'
         subprocess.run([

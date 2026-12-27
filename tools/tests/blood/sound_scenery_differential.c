@@ -14,7 +14,7 @@
 #endif
 #include "cseries/cseries.h"
 #include "object_types.h"
-#include "blood/sound_scenery_abi.h"
+#include "../../../games/halo_blood/sound/sound_scenery_abi.h"
 
 /* Prefix of struct object_datum from games/halo/gameplay/objects/objects.h, as
  * resolved by the sound_scenery_get host macro. */
