@@ -1,0 +1,167 @@
+namespace chupa.halo
+
+// Runtime simulation clock lifecycle (port of games/halo/state/simulation_clock.c
+// and simulation_clock.h). The 32-byte CLK1 checkpoint validation, encode,
+// decode and commit policy lives in state_clock.blood; this module adds the
+// one-per-shell open/close/capture state and checkpoint slot ownership. The C
+// runtime stores host pointers and allocates the clock from an arena; here the
+// caller owns the shell value and its embedded checkpoint wire image.
+
+pub const SIM_CLOCK_SLOT_BYTES: u64 = 32
+
+@derive(Copy)
+pub struct SimClockSlot {
+    ready: bool,
+    bytes: [u8; 32],
+}
+
+@derive(Copy)
+pub struct SimClockShell {
+    open: bool,
+    clock: SimClock,
+    slot: [u8; 32],
+}
+
+pub fn sim_clock_shell_new() -> SimClockShell {
+    SimClockShell { open: false, clock: sim_clock(), slot: [0; 32] }
+}
+
+pub fn sim_clock_is_open(shell: SimClockShell) -> bool {
+    shell.open
+}
+
+fn sim_clock_clear_slot(mut shell: SimClockShell) {
+    let i: u64 = 0
+    while i < SIM_CLOCK_SLOT_BYTES {
+        shell.slot[i] = 0
+        i += 1
+    }
+}
+
+// Mirrors chupa_clock_open: reject a second open or missing arena/checkpoint
+// storage, then zero the clock and the 32-byte checkpoint wire image.
+pub fn sim_clock_open(mut shell: SimClockShell, arena_ready: bool,
+                      slot_ready: bool) -> bool {
+    if shell.open || !arena_ready || !slot_ready { return false }
+    shell.open = true
+    shell.clock = sim_clock()
+    sim_clock_clear_slot(mut shell)
+    true
+}
+
+// Mirrors chupa_clock_close: detach the runtime state and slot pointer.
+pub fn sim_clock_close(mut shell: SimClockShell) {
+    shell.open = false
+}
+
+// chupa_clock_slot returns NULL after close; the embedded wire is exposed only
+// while the shell is open.
+pub fn sim_clock_slot(shell: SimClockShell) -> SimClockSlot {
+    if shell.open {
+        SimClockSlot { ready: true, bytes: shell.slot }
+    } else {
+        SimClockSlot { ready: false, bytes: [0; 32] }
+    }
+}
+
+// Current clock state is unreachable before open or after close.
+pub fn sim_clock_state(shell: SimClockShell) -> SimClock {
+    if shell.open { shell.clock } else { sim_clock() }
+}
+
+// Mirrors chupa_clock_capture: encode the live clock into the checkpoint slot.
+pub fn sim_clock_capture(mut shell: SimClockShell) -> bool {
+    if !shell.open { return false }
+    let wire = shell.slot
+    if !clock_encode(shell.clock, mut wire) { return false }
+    shell.slot = wire
+    true
+}
+
+// Decode uses the shared state_clock checkpoint policy.
+pub fn sim_clock_decode(wire: [u8], mut out: [SimClock]) -> bool {
+    clock_decode(wire, mut out)
+}
+
+// The C commit copies an already staged clock into the live slot; this model
+// also keeps state_clock's validation gate and requires an open shell.
+pub fn sim_clock_commit(mut shell: SimClockShell, staged: SimClock) -> bool {
+    if !shell.open || !clock_valid(staged) { return false }
+    shell.clock = staged
+    true
+}
+
+test "simulation clock shell opens captures and commits through state clock" {
+    assert SIM_CLOCK_SLOT_BYTES == CLOCK_BYTES
+    let shell = sim_clock_shell_new()
+    assert !sim_clock_is_open(shell)
+    assert !sim_clock_capture(mut shell)
+    assert !sim_clock_open(mut shell, false, true)
+    assert !sim_clock_open(mut shell, true, false)
+    assert sim_clock_open(mut shell, true, true)
+    assert sim_clock_is_open(shell)
+    assert !sim_clock_open(mut shell, true, true)
+
+    // A fresh open zero-initializes the slot; capture writes the CLK1 image.
+    let opened = sim_clock_slot(shell)
+    assert opened.ready && opened.bytes[4] == 0 && opened.bytes[12] == 0
+    assert sim_clock_capture(mut shell)
+    let wire = sim_clock_slot(shell)
+    assert wire.ready && wire.bytes[4] == 67 && wire.bytes[5] == 76 &&
+        wire.bytes[6] == 75 && wire.bytes[7] == 49
+    let decoded: [SimClock; 1] = [sim_clock()]
+    assert sim_clock_decode(wire.bytes, mut decoded)
+    assert clock_valid(decoded[0])
+
+    let staged = SimClock {
+        local_time: 7, server_time: 9, speed: 2.0, leftover_dt: 0.5,
+        last_local_time_elapsed: 3, initialized: 1, active: 1, paused: 0,
+    }
+    assert sim_clock_commit(mut shell, staged)
+    assert sim_clock_state(shell).local_time == 7
+    assert sim_clock_capture(mut shell)
+    let wire = sim_clock_slot(shell)
+    assert sim_clock_decode(wire.bytes, mut decoded)
+    assert decoded[0].local_time == 7 && decoded[0].server_time == 9
+    assert decoded[0].speed == 2.0 && decoded[0].leftover_dt == 0.5
+    assert decoded[0].last_local_time_elapsed == 3
+
+    // Close detaches both the clock and the slot; reopen clears the wire again.
+    sim_clock_close(mut shell)
+    assert !sim_clock_is_open(shell)
+    assert !sim_clock_slot(shell).ready
+    assert !sim_clock_capture(mut shell)
+    assert !sim_clock_commit(mut shell, staged)
+    assert sim_clock_open(mut shell, true, true)
+    let reopened = sim_clock_slot(shell)
+    assert reopened.ready && reopened.bytes[4] == 0 && reopened.bytes[12] == 0
+    assert sim_clock_state(shell).local_time == 0
+}
+
+test "simulation clock commit and decode keep state clock validation" {
+    let shell = sim_clock_shell_new()
+    assert sim_clock_open(mut shell, true, true)
+    let invalid_speed = SimClock {
+        local_time: 0, server_time: 0, speed: 101.0, leftover_dt: 0.0,
+        last_local_time_elapsed: 0, initialized: 0, active: 0, paused: 0,
+    }
+    assert !sim_clock_commit(mut shell, invalid_speed)
+    let invalid_active = SimClock {
+        local_time: 0, server_time: 0, speed: 0.0, leftover_dt: 0.0,
+        last_local_time_elapsed: 0, initialized: 0, active: 1, paused: 0,
+    }
+    assert !sim_clock_commit(mut shell, invalid_active)
+    assert sim_clock_state(shell).speed == 0.0
+
+    // Zeroed records with no CLK1 magic stay decodable; invalid flags fail.
+    let wire: [u8; 32] = [0; 32]
+    wire[12] = 5
+    let out: [SimClock; 1] = [sim_clock()]
+    assert sim_clock_decode(wire, mut out)
+    assert out[0].local_time == 5
+    let bad: [u8; 32] = [0; 32]
+    bad[1] = 1
+    assert !sim_clock_decode(bad, mut out)
+    let empty: [SimClock; 0] = []
+    assert !sim_clock_decode(wire, mut empty)
+}

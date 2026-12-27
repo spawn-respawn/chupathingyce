@@ -1,0 +1,981 @@
+namespace chupa.halo
+
+// Recorded animation thread manager (port of
+// games/halo/campaign/cutscene/recorded_animations.c/.h). The caller owns
+// the fixed thread pool, scenario animation definitions and flat event
+// stream bytes; unit/object queries, unit control side effects, MCC and
+// Shadowrun controller hooks and actor/vehicle side effects are explicit
+// adapter inputs and effects.
+
+pub const REC_ANIM_THREAD_CAPACITY: u64 = 64
+pub const REC_ANIM_ANIMATION_VERSION: u8 = 4
+pub const REC_ANIM_SHORT_MAX: i32 = 32767
+pub const REC_ANIM_NONE: i32 = -1
+pub const REC_ANIM_DEBUG_NEWLINES_DEFAULT: i32 = 10
+pub const REC_ANIM_PLAYBACK_CODEC_COUNT: i32 = 4
+
+// thread flags
+pub const REC_ANIM_THREAD_FINISHED: u16 = 1
+pub const REC_ANIM_THREAD_KILLED: u16 = 2
+pub const REC_ANIM_THREAD_UNIT_WAS_CONTROLLED: u16 = 4
+pub const REC_ANIM_THREAD_DELETE_UNIT_ON_COMPLETE: u16 = 8
+pub const REC_ANIM_THREAD_HOVER_VEHICLE_ON_COMPLETE: u16 = 16
+
+// play outcome error codes
+pub const REC_ANIM_PLAY_OK: u16 = 0
+pub const REC_ANIM_PLAY_ERROR_UNIT_MISSING: u16 = 1
+pub const REC_ANIM_PLAY_ERROR_ANIMATION_MISSING: u16 = 2
+pub const REC_ANIM_PLAY_ERROR_NOT_UNIT: u16 = 3
+pub const REC_ANIM_PLAY_ERROR_NOT_PLAYABLE: u16 = 4
+pub const REC_ANIM_PLAY_ERROR_ALREADY_CONTROLLING: u16 = 5
+pub const REC_ANIM_PLAY_ERROR_NO_THREAD: u16 = 6
+pub const REC_ANIM_PLAY_ERROR_CANNOT_PLAY: u16 = 7
+
+// update effect kinds
+pub const REC_ANIM_EFFECT_NONE: u8 = 0
+pub const REC_ANIM_EFFECT_CONTROL: u8 = 1
+pub const REC_ANIM_EFFECT_RELEASE: u8 = 2
+
+@repr(C) @derive(Copy)
+pub struct RecordedAnimationThread {
+    in_use: bool,
+    identifier: i16,
+    animation_index: i16,
+    unit_index: i32,
+    ticks_left: u16,
+    flags: u16,
+    relative_ticks: i32,
+    event_stream: u64,
+    controller: RecordedUnitControl,
+    animation_state: RecordedAnimationPlaybackController,
+    version: i16,
+    pad62: i16,
+    debug_active: bool,
+    debug_stream_start: u64,
+    debug_stream_length: i32,
+    debug_animation_index: i16,
+    debug_pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct RecordedAnimationUnitInputs {
+    unit_exists: bool,
+    unit_is_unit_type: bool,
+    unit_controllable: bool,
+    shadowrun_mode_active: bool,
+    unit_forward_valid: bool,
+    unit_forward: CameraVector3,
+    mcc_recording_override: bool,
+    mcc_recording_controller: RecordedUnitControl,
+}
+
+@repr(C) @derive(Copy)
+pub struct RecordedAnimationPlayEffects {
+    set_actively_controlled: bool,
+    begin_mcc_recording_control: bool,
+    apply_shadowrun_forward: bool,
+    unit_was_controllable: bool,
+    set_controllable_false: bool,
+    set_possessed_true: bool,
+    set_automatic_deactivation_false: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct RecordedAnimationPlayResult {
+    ok: bool,
+    error: u16,
+    slot: i64,
+    report_not_playable: bool,
+    effects: RecordedAnimationPlayEffects,
+}
+
+@repr(C) @derive(Copy)
+pub struct RecordedAnimationUpdateEffect {
+    kind: u8,
+    unit_index: i32,
+    controller: RecordedUnitControl,
+    restore_controllable: bool,
+    was_controlled: bool,
+    set_possessed_false: bool,
+    set_actively_controlled_false: bool,
+    set_automatic_deactivation_true: bool,
+    delete_unit: bool,
+    hover_vehicle: bool,
+    corrupt: bool,
+    relative_ticks: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RecordedAnimationVerifyResult {
+    playable: bool,
+    finished: bool,
+    valid: bool,
+    ticks_left: i32,
+    relative_ticks: i32,
+    stream_offset: u64,
+    iterations: i32,
+}
+
+pub fn rec_anim_empty_thread() -> RecordedAnimationThread {
+    RecordedAnimationThread {
+        in_use: false,
+        identifier: 0,
+        animation_index: REC_ANIM_NONE.to_i16(),
+        unit_index: REC_ANIM_NONE,
+        ticks_left: 0,
+        flags: 0,
+        relative_ticks: 0,
+        event_stream: 0,
+        controller: rec_init_zero_unit_control(),
+        animation_state: rec_play_empty_controller(),
+        version: 0,
+        pad62: 0,
+        debug_active: false,
+        debug_stream_start: 0,
+        debug_stream_length: 0,
+        debug_animation_index: REC_ANIM_NONE.to_i16(),
+        debug_pad: 0,
+    }
+}
+
+pub fn rec_anim_empty_unit_inputs() -> RecordedAnimationUnitInputs {
+    RecordedAnimationUnitInputs {
+        unit_exists: false,
+        unit_is_unit_type: false,
+        unit_controllable: false,
+        shadowrun_mode_active: false,
+        unit_forward_valid: false,
+        unit_forward: CameraVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        mcc_recording_override: false,
+        mcc_recording_controller: rec_init_zero_unit_control(),
+    }
+}
+
+fn rec_anim_empty_play_effects() -> RecordedAnimationPlayEffects {
+    RecordedAnimationPlayEffects {
+        set_actively_controlled: false,
+        begin_mcc_recording_control: false,
+        apply_shadowrun_forward: false,
+        unit_was_controllable: false,
+        set_controllable_false: false,
+        set_possessed_true: false,
+        set_automatic_deactivation_false: false,
+    }
+}
+
+fn rec_anim_empty_update_effect() -> RecordedAnimationUpdateEffect {
+    RecordedAnimationUpdateEffect {
+        kind: REC_ANIM_EFFECT_NONE,
+        unit_index: REC_ANIM_NONE,
+        controller: rec_init_zero_unit_control(),
+        restore_controllable: false,
+        was_controlled: false,
+        set_possessed_false: false,
+        set_actively_controlled_false: false,
+        set_automatic_deactivation_true: false,
+        delete_unit: false,
+        hover_vehicle: false,
+        corrupt: false,
+        relative_ticks: 0,
+    }
+}
+
+pub fn recorded_animations_initialize_for_new_map(
+    mut threads: [RecordedAnimationThread]) {
+    let index: u64 = 0
+    while index < threads.len() {
+        threads[index] = rec_anim_empty_thread()
+        index += 1
+    }
+}
+
+pub fn recorded_animations_dispose_from_old_map(
+    mut threads: [RecordedAnimationThread]) {
+    let index: u64 = 0
+    while index < threads.len() {
+        threads[index].in_use = false
+        index += 1
+    }
+}
+
+pub fn recorded_animations_clear_debug_storage(
+    mut threads: [RecordedAnimationThread]) {
+    let index: u64 = 0
+    while index < threads.len() {
+        threads[index].debug_active = false
+        threads[index].debug_stream_start = 0
+        threads[index].debug_stream_length = 0
+        threads[index].debug_animation_index = 0
+        threads[index].debug_pad = 0
+        index += 1
+    }
+}
+
+fn rec_anim_get_controlling_slot(threads: [RecordedAnimationThread],
+                                 unit_index: i32) -> i64 {
+    let index: u64 = 0
+    while index < threads.len() {
+        if threads[index].in_use &&
+            threads[index].unit_index == unit_index {
+            return index.to_i64()
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn recorded_animation_controlling_unit(
+    threads: [RecordedAnimationThread], unit_index: i32) -> bool {
+    let index: u64 = 0
+    while index < threads.len() {
+        let thread = threads[index]
+        if thread.in_use && thread.unit_index == unit_index &&
+            (thread.flags & REC_ANIM_THREAD_FINISHED) == 0 {
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+pub fn recorded_animation_kill(mut threads: [RecordedAnimationThread],
+                               unit_index: i32) {
+    let slot = rec_anim_get_controlling_slot(threads, unit_index)
+    if slot >= 0 {
+        let index = slot.to_u64()
+        threads[index].flags |= REC_ANIM_THREAD_FINISHED |
+            REC_ANIM_THREAD_KILLED
+    }
+}
+
+pub fn recorded_animation_get_time_left(
+    threads: [RecordedAnimationThread], unit_index: i32) -> i32 {
+    let slot = rec_anim_get_controlling_slot(threads, unit_index)
+    if slot >= 0 {
+        threads[slot.to_u64()].ticks_left.to_i32()
+    } else {
+        0
+    }
+}
+
+// C's valid_real / valid_real_normal3d (finite components, unit length
+// within 0.001).
+pub fn rec_anim_valid_real(value: f32) -> bool {
+    (std.f32.to_bits(value) & 0x7f800000) != 0x7f800000
+}
+
+pub fn rec_anim_valid_real_normal3d(vector: CameraVector3) -> bool {
+    let magnitude_squared = vector.i * vector.i + vector.j * vector.j +
+        vector.k * vector.k
+    let difference = magnitude_squared - 1.0
+    rec_anim_valid_real(vector.i) && rec_anim_valid_real(vector.j) &&
+        rec_anim_valid_real(vector.k) && rec_anim_valid_real(difference) &&
+        std.f32.abs(difference) < 0.001
+}
+
+fn rec_anim_stream_holds(animation: RecordedAnimationDefinition,
+                         event_stream: u64) -> bool {
+    let size = animation.event_stream.size
+    let address = animation.event_stream.address.to_u64()
+    if size <= 0 { return false }
+    event_stream >= address &&
+        event_stream <= address + size.to_u64()
+}
+
+fn rec_anim_stream_bounds(animation: RecordedAnimationDefinition,
+                          streams: [u8]) -> bool {
+    let size = animation.event_stream.size
+    if size <= 0 { return false }
+    let base = animation.event_stream.address.to_u64()
+    if base > streams.len() { return false }
+    streams.len() - base >= size.to_u64()
+}
+
+// recorded_animation_playable: known codec version, non-empty stream and a
+// unit control the version's initialize accepts.
+pub fn recorded_animation_playable(animation: RecordedAnimationDefinition,
+                                   streams: [u8]) -> bool {
+    let version = animation.version.to_i32()
+    if version == 0 || version > REC_ANIM_ANIMATION_VERSION.to_i32() ||
+        version > REC_ANIM_PLAYBACK_CODEC_COUNT {
+        return false
+    }
+    if !rec_anim_stream_bounds(animation, streams) { return false }
+    let base = animation.event_stream.address.to_u64()
+    let size = animation.event_stream.size.to_u64()
+    let stream = streams[base..base + size]
+    if version == REC_ANIM_ANIMATION_VERSION.to_i32() {
+        recorded_animation_initialize_event_stream(stream, 0,
+            animation.unit_control_data_version).ok
+    } else {
+        recorded_animation_initialize_event_stream_v1(stream, 0,
+            animation.unit_control_data_version).ok
+    }
+}
+
+// recorded_animation_thread_get_animation: definition named by the thread's
+// animation index if its stream owns the pointer, otherwise scans scenario
+// definitions and remembers the one that does.
+pub fn rec_anim_thread_get_animation(
+    animations: [RecordedAnimationDefinition],
+    mut thread: RecordedAnimationThread) -> i32 {
+    let count = animations.len()
+    if thread.animation_index >= 0 &&
+        thread.animation_index.to_u64() < count {
+        let candidate = animations[thread.animation_index.to_u64()]
+        if rec_anim_stream_holds(candidate, thread.event_stream) {
+            return thread.animation_index.to_i32()
+        }
+    }
+    let limit = if count > REC_ANIM_SHORT_MAX.to_u64() {
+        REC_ANIM_SHORT_MAX.to_u64()
+    } else { count }
+    let index: u64 = 0
+    while index < limit {
+        if rec_anim_stream_holds(animations[index], thread.event_stream) {
+            thread.animation_index = index.to_i16()
+            return index.to_i32()
+        }
+        index += 1
+    }
+    REC_ANIM_NONE
+}
+
+// recorded_animation_play_internal. On success the slot is populated and
+// initialized; adapter effects describe unit control changes and hooks.
+pub fn recorded_animation_play_internal(
+    mut threads: [RecordedAnimationThread],
+    animations: [RecordedAnimationDefinition], streams: [u8],
+    animation_index: i16, unit_index: i32, extra_flags: u16,
+    inputs: RecordedAnimationUnitInputs) -> RecordedAnimationPlayResult {
+    let failure = RecordedAnimationPlayResult {
+        ok: false,
+        error: REC_ANIM_PLAY_OK,
+        slot: -1,
+        report_not_playable: false,
+        effects: rec_anim_empty_play_effects(),
+    }
+    if !inputs.unit_exists {
+        return RecordedAnimationPlayResult {
+            error: REC_ANIM_PLAY_ERROR_UNIT_MISSING, ..failure
+        }
+    }
+    if animation_index < 0 ||
+        animation_index.to_u64() >= animations.len() {
+        return RecordedAnimationPlayResult {
+            error: REC_ANIM_PLAY_ERROR_ANIMATION_MISSING, ..failure
+        }
+    }
+    if !inputs.unit_is_unit_type {
+        return RecordedAnimationPlayResult {
+            error: REC_ANIM_PLAY_ERROR_NOT_UNIT, ..failure
+        }
+    }
+    let animation = animations[animation_index.to_u64()]
+    let existing_slot = rec_anim_get_controlling_slot(threads, unit_index)
+    if !recorded_animation_playable(animation, streams) {
+        return RecordedAnimationPlayResult {
+            error: REC_ANIM_PLAY_ERROR_NOT_PLAYABLE,
+            report_not_playable: true,
+            ..failure
+        }
+    }
+    if recorded_animation_controlling_unit(threads, unit_index) {
+        if existing_slot >= 0 {
+            return RecordedAnimationPlayResult {
+                error: REC_ANIM_PLAY_ERROR_ALREADY_CONTROLLING, ..failure
+            }
+        }
+        return RecordedAnimationPlayResult {
+            error: REC_ANIM_PLAY_ERROR_CANNOT_PLAY, ..failure
+        }
+    }
+    let slot = if existing_slot >= 0 {
+        existing_slot
+    } else {
+        let free: i64 = -1
+        let index: u64 = 0
+        while index < threads.len() {
+            if !threads[index].in_use {
+                free = index.to_i64()
+                break
+            }
+            index += 1
+        }
+        free
+    }
+    if slot < 0 {
+        return RecordedAnimationPlayResult {
+            error: REC_ANIM_PLAY_ERROR_NO_THREAD, ..failure
+        }
+    }
+    let base = animation.event_stream.address.to_u64()
+    let size = animation.event_stream.size.to_u64()
+    let stream = streams[base..base + size]
+    let version = animation.version.to_i32()
+    if existing_slot < 0 {
+        // datum_new zeroes a freshly allocated row.
+        threads[slot.to_u64()] = rec_anim_empty_thread()
+    }
+    let thread = threads[slot.to_u64()]
+    let flags = thread.flags
+    thread.in_use = true
+    thread.unit_index = unit_index
+    thread.animation_index = animation_index
+    thread.relative_ticks = 0
+    thread.ticks_left = animation.length_in_ticks.to_u16()
+    thread.event_stream = base
+    thread.debug_active = true
+    thread.debug_stream_start = base
+    thread.debug_stream_length = animation.event_stream.size
+    thread.debug_animation_index = animation_index
+    thread.version = (version - 1).to_i16()
+    thread.flags = flags & ~REC_ANIM_THREAD_FINISHED
+
+    let stream_offset: u64 = 0
+    if version == REC_ANIM_ANIMATION_VERSION.to_i32() {
+        let init = recorded_animation_initialize_event_stream(stream, 0,
+            animation.unit_control_data_version)
+        thread.animation_state = init.controller
+        thread.controller = init.control
+        stream_offset = init.offset
+    } else {
+        let init = recorded_animation_initialize_event_stream_v1(stream, 0,
+            animation.unit_control_data_version)
+        thread.controller = init.control
+        stream_offset = init.offset
+    }
+    thread.event_stream = base + stream_offset
+
+    // Effects happen in the C order: actively controlled, then the MCC
+    // recording hook (the override carries its result), then the
+    // Shadowrun facing fallback, then controllable/possession state.
+    let mut_effects = rec_anim_empty_play_effects()
+    mut_effects.set_actively_controlled = true
+    mut_effects.begin_mcc_recording_control = true
+    if inputs.mcc_recording_override {
+        thread.controller = inputs.mcc_recording_controller
+    }
+    if inputs.shadowrun_mode_active &&
+        !rec_anim_valid_real_normal3d(thread.controller.facing_vector) {
+        if inputs.unit_forward_valid &&
+            rec_anim_valid_real_normal3d(inputs.unit_forward) {
+            thread.controller.facing_vector = inputs.unit_forward
+            if !rec_anim_valid_real_normal3d(
+                thread.controller.aiming_vector) {
+                thread.controller.aiming_vector = inputs.unit_forward
+            }
+            if !rec_anim_valid_real_normal3d(
+                thread.controller.looking_vector) {
+                thread.controller.looking_vector = inputs.unit_forward
+            }
+            mut_effects.apply_shadowrun_forward = true
+        }
+    }
+    mut_effects.unit_was_controllable = inputs.unit_controllable
+    mut_effects.set_controllable_false = true
+    mut_effects.set_possessed_true = true
+    mut_effects.set_automatic_deactivation_false = true
+    if inputs.unit_controllable {
+        thread.flags |= REC_ANIM_THREAD_UNIT_WAS_CONTROLLED
+    }
+    thread.flags |= extra_flags
+    threads[slot.to_u64()] = thread
+    RecordedAnimationPlayResult {
+        ok: true,
+        error: REC_ANIM_PLAY_OK,
+        slot: slot,
+        report_not_playable: false,
+        effects: mut_effects,
+    }
+}
+
+pub fn recorded_animation_play(
+    mut threads: [RecordedAnimationThread],
+    animations: [RecordedAnimationDefinition], streams: [u8],
+    unit_index: i32, animation_index: i16,
+    inputs: RecordedAnimationUnitInputs) -> RecordedAnimationPlayResult {
+    recorded_animation_play_internal(mut threads, animations, streams,
+        animation_index, unit_index, 0, inputs)
+}
+
+pub fn recorded_animation_play_and_delete(
+    mut threads: [RecordedAnimationThread],
+    animations: [RecordedAnimationDefinition], streams: [u8],
+    unit_index: i32, animation_index: i16,
+    inputs: RecordedAnimationUnitInputs) -> RecordedAnimationPlayResult {
+    recorded_animation_play_internal(mut threads, animations, streams,
+        animation_index, unit_index,
+        REC_ANIM_THREAD_DELETE_UNIT_ON_COMPLETE, inputs)
+}
+
+pub fn recorded_animation_play_and_hover(
+    mut threads: [RecordedAnimationThread],
+    animations: [RecordedAnimationDefinition], streams: [u8],
+    unit_index: i32, animation_index: i16,
+    inputs: RecordedAnimationUnitInputs) -> RecordedAnimationPlayResult {
+    recorded_animation_play_internal(mut threads, animations, streams,
+        animation_index, unit_index,
+        REC_ANIM_THREAD_HOVER_VEHICLE_ON_COMPLETE, inputs)
+}
+
+// One tick of one thread (recorded_animations_update's body).
+pub fn recorded_animation_update_thread(
+    mut thread: RecordedAnimationThread, present_unit: bool,
+    animations: [RecordedAnimationDefinition], streams: [u8])
+    -> RecordedAnimationUpdateEffect {
+    let effect = rec_anim_empty_update_effect()
+    if !thread.in_use { return effect }
+    effect.unit_index = thread.unit_index
+    if !present_unit {
+        thread.in_use = false
+        return effect
+    }
+    if (thread.flags & REC_ANIM_THREAD_FINISHED) == 0 {
+        if thread.ticks_left == 0 { thread.ticks_left = 65535 }
+        else { thread.ticks_left -= 1 }
+        let playing = true
+        let animation_index = rec_anim_thread_get_animation(animations,
+            mut thread)
+        if animation_index >= 0 && thread.version >= 0 &&
+            thread.version < REC_ANIM_PLAYBACK_CODEC_COUNT.to_i16() {
+            let animation = animations[animation_index.to_u64()]
+            if rec_anim_stream_bounds(animation, streams) &&
+                rec_anim_stream_holds(animation, thread.event_stream) {
+                let base = animation.event_stream.address.to_u64()
+                let size = animation.event_stream.size.to_u64()
+                let stream = streams[base..base + size]
+                let offset = thread.event_stream - base
+                let cursor = rec_play_cursor(offset, thread.relative_ticks)
+                if thread.version ==
+                    (REC_ANIM_PLAYBACK_CODEC_COUNT - 1).to_i16() {
+                    let controller = thread.animation_state
+                    let control = thread.controller
+                    playing = recorded_animation_apply_event_stream(
+                        mut controller, mut control, mut cursor, stream)
+                    thread.animation_state = controller
+                    thread.controller = control
+                } else {
+                    let control = thread.controller
+                    playing = recorded_animation_apply_event_stream_v1(
+                        mut control, mut cursor, stream)
+                    thread.controller = control
+                }
+                thread.event_stream = base + cursor.offset
+                thread.relative_ticks = cursor.ticks
+            } else {
+                playing = false
+            }
+        } else {
+            playing = false
+        }
+        let finished = !playing
+        let corrupt = thread.relative_ticks < 0 ||
+            (thread.debug_active && !(thread.event_stream >=
+                thread.debug_stream_start &&
+                (thread.event_stream - thread.debug_stream_start <
+                    thread.debug_stream_length.to_u64() ||
+                (thread.event_stream - thread.debug_stream_start ==
+                    thread.debug_stream_length.to_u64() && finished))))
+        thread.relative_ticks += 1
+        if finished {
+            thread.flags |= REC_ANIM_THREAD_FINISHED
+        } else {
+            thread.flags &= ~REC_ANIM_THREAD_FINISHED
+        }
+        effect.kind = REC_ANIM_EFFECT_CONTROL
+        effect.controller = thread.controller
+        effect.relative_ticks = thread.relative_ticks
+        effect.corrupt = corrupt
+        return effect
+    }
+    // Finished: report the release/restore side effects and delete the slot.
+    effect.kind = REC_ANIM_EFFECT_RELEASE
+    effect.corrupt = thread.debug_active &&
+        (thread.flags & REC_ANIM_THREAD_KILLED) == 0 &&
+        thread.ticks_left != 0
+    effect.was_controlled =
+        (thread.flags & REC_ANIM_THREAD_UNIT_WAS_CONTROLLED) != 0
+    effect.restore_controllable = effect.was_controlled
+    effect.set_possessed_false = true
+    effect.set_actively_controlled_false = true
+    effect.set_automatic_deactivation_true = true
+    effect.delete_unit =
+        (thread.flags & REC_ANIM_THREAD_DELETE_UNIT_ON_COMPLETE) != 0
+    effect.hover_vehicle =
+        (thread.flags & REC_ANIM_THREAD_HOVER_VEHICLE_ON_COMPLETE) != 0
+    thread.debug_active = false
+    thread.in_use = false
+    effect
+}
+
+// recorded_animations_update: iterates slots in ascending order, skipping
+// freed ones, and emits one adapter effect per present/released thread.
+pub fn recorded_animations_update(
+    mut threads: [RecordedAnimationThread], present_units: [bool],
+    animations: [RecordedAnimationDefinition], streams: [u8],
+    mut effects: [RecordedAnimationUpdateEffect]) -> i32 {
+    let count: i32 = 0
+    let index: u64 = 0
+    while index < threads.len() {
+        if !threads[index].in_use {
+            index += 1
+            continue
+        }
+        let present = index < present_units.len() &&
+            present_units[index]
+        let effect = recorded_animation_update_thread(
+            mut threads[index], present, animations, streams)
+        if effect.kind != REC_ANIM_EFFECT_NONE &&
+            count.to_u64() < effects.len() {
+            effects[count.to_u64()] = effect
+            count += 1
+        }
+        index += 1
+    }
+    count
+}
+
+// recorded_animation_verify: dry-runs the stream from the start like the
+// game's update loop and reports whether the C bounds/ticks assertions held.
+pub fn recorded_animation_verify(animation: RecordedAnimationDefinition,
+                                 streams: [u8])
+    -> RecordedAnimationVerifyResult {
+    let invalid = RecordedAnimationVerifyResult {
+        playable: false,
+        finished: false,
+        valid: false,
+        ticks_left: 0,
+        relative_ticks: 0,
+        stream_offset: 0,
+        iterations: 0,
+    }
+    if !recorded_animation_playable(animation, streams) { return invalid }
+    let base = animation.event_stream.address.to_u64()
+    let size = animation.event_stream.size.to_u64()
+    let stream = streams[base..base + size]
+    let version = animation.version.to_i32()
+    let ticks_left = animation.length_in_ticks.to_u16().to_i32()
+    let relative_ticks: i32 = 0
+    let offset: u64 = 0
+    let controller = rec_play_empty_controller()
+    let control = rec_init_zero_unit_control()
+    if version == REC_ANIM_ANIMATION_VERSION.to_i32() {
+        let init = recorded_animation_initialize_event_stream(stream, 0,
+            animation.unit_control_data_version)
+        if !init.ok { return invalid }
+        controller = init.controller
+        control = init.control
+        offset = init.offset
+    } else {
+        let init = recorded_animation_initialize_event_stream_v1(stream, 0,
+            animation.unit_control_data_version)
+        if !init.ok { return invalid }
+        control = init.control
+        offset = init.offset
+    }
+    let finished = false
+    let valid = true
+    let iterations: i32 = 0
+    loop {
+        ticks_left -= 1
+        let cursor = rec_play_cursor(offset, relative_ticks)
+        if version == REC_ANIM_ANIMATION_VERSION.to_i32() {
+            finished = !recorded_animation_apply_event_stream(
+                mut controller, mut control, mut cursor, stream)
+        } else {
+            finished = !recorded_animation_apply_event_stream_v1(
+                mut control, mut cursor, stream)
+        }
+        offset = cursor.offset
+        relative_ticks = cursor.ticks
+        if ticks_left < 0 || relative_ticks < 0 { valid = false }
+        if !(offset < size || (offset == size && finished)) {
+            valid = false
+        }
+        relative_ticks += 1
+        iterations += 1
+        if finished { break }
+        if iterations >= 1000000 { valid = false; break }
+    }
+    RecordedAnimationVerifyResult {
+        playable: true,
+        finished: finished,
+        valid: valid,
+        ticks_left: ticks_left,
+        relative_ticks: relative_ticks,
+        stream_offset: offset,
+        iterations: iterations,
+    }
+}
+
+fn rec_anim_test_i16(mut stream: [u8], at: u64, value: i16) {
+    let bits = value.to_u16()
+    stream[at] = (bits & 255).to_u8()
+    stream[at + 1] = ((bits >> 8) & 255).to_u8()
+}
+
+fn rec_anim_test_u16(mut stream: [u8], at: u64, value: u16) {
+    stream[at] = (value & 255).to_u8()
+    stream[at + 1] = ((value >> 8) & 255).to_u8()
+}
+
+fn rec_anim_test_animation(name: [u8], version: u8, ucv: u8,
+                           length_in_ticks: i16, base: u32, size: i32)
+    -> RecordedAnimationDefinition {
+    rec_def_animation_named(name, version, ucv, length_in_ticks, base, size)
+}
+
+fn rec_anim_test_build_v4(mut streams: [u8], base: u64, state_value: u8,
+                          end_delta: u8) -> i32 {
+    // 52-byte version 1 unit control, 12-byte controller, then a state
+    // event and the end event.
+    let at = base
+    let event = at + 64
+    streams[event] = (2u8 << 2) | 0u8
+    streams[event + 1] = state_value
+    streams[event + 2] = (1u8 << 2) | end_delta
+    (event + 3 - base).to_i32()
+}
+
+fn rec_anim_test_build_v1(mut streams: [u8], base: u64, state_value: u8)
+    -> i32 {
+    let event = base + 52
+    rec_anim_test_i16(mut streams, event, 2)
+    rec_anim_test_u16(mut streams, event + 2, 0)
+    streams[event + 4] = state_value
+    streams[event + 5] = 0
+    rec_anim_test_i16(mut streams, event + 6, 1)
+    rec_anim_test_u16(mut streams, event + 8, 0)
+    (event + 10 - base).to_i32()
+}
+
+test "recorded animations play update release and wrappers" {
+    let streams: [u8; 256] = [0; 256]
+    let size = rec_anim_test_build_v4(mut streams, 0, 4, 0)
+    let animation = rec_anim_test_animation(b"wave", 4, 1, 1, 0, size)
+    let animations: [RecordedAnimationDefinition; 1] = [animation]
+    let threads: [RecordedAnimationThread; 4] = [rec_anim_empty_thread(); 4]
+    recorded_animations_initialize_for_new_map(mut threads)
+    let inputs = rec_anim_empty_unit_inputs()
+    inputs.unit_exists = true
+    inputs.unit_is_unit_type = true
+    inputs.unit_controllable = true
+    let play = recorded_animation_play(mut threads, animations, streams,
+        10, 0, inputs)
+    assert play.ok && play.error == REC_ANIM_PLAY_OK && play.slot == 0
+    assert play.effects.set_actively_controlled &&
+        play.effects.begin_mcc_recording_control &&
+        play.effects.unit_was_controllable &&
+        play.effects.set_controllable_false &&
+        play.effects.set_possessed_true &&
+        play.effects.set_automatic_deactivation_false
+    assert !play.effects.apply_shadowrun_forward
+    assert threads[0].in_use && threads[0].unit_index == 10
+    assert threads[0].animation_index == 0 && threads[0].version == 3
+    assert threads[0].ticks_left == 1
+    assert threads[0].debug_active &&
+        threads[0].debug_stream_start == 0 &&
+        threads[0].debug_stream_length == size
+    assert threads[0].event_stream == 64
+    assert (threads[0].flags & REC_ANIM_THREAD_UNIT_WAS_CONTROLLED) != 0
+    assert recorded_animation_controlling_unit(threads, 10)
+    assert recorded_animation_get_time_left(threads, 10) == 1
+    assert recorded_animation_get_time_left(threads, 99) == 0
+
+    // Already controlling: an error and no second thread.
+    let again = recorded_animation_play(mut threads, animations, streams,
+        10, 0, inputs)
+    assert !again.ok &&
+        again.error == REC_ANIM_PLAY_ERROR_ALREADY_CONTROLLING
+    // Missing unit/animation/type errors.
+    let missing_unit = recorded_animation_play(mut threads, animations,
+        streams, 10, 0, rec_anim_empty_unit_inputs())
+    assert !missing_unit.ok &&
+        missing_unit.error == REC_ANIM_PLAY_ERROR_UNIT_MISSING
+    let missing_anim = recorded_animation_play(mut threads, animations,
+        streams, 10, 5, inputs)
+    assert !missing_anim.ok &&
+        missing_anim.error == REC_ANIM_PLAY_ERROR_ANIMATION_MISSING
+    let wrong_type = recorded_animation_play(mut threads, animations,
+        streams, 10, 0, RecordedAnimationUnitInputs {
+            unit_is_unit_type: false, ..inputs
+        })
+    assert !wrong_type.ok &&
+        wrong_type.error == REC_ANIM_PLAY_ERROR_NOT_UNIT
+
+    // Update tick: applies the state event and marks finished.
+    let effects: [RecordedAnimationUpdateEffect; 4] =
+        [rec_anim_empty_update_effect(); 4]
+    let present: [bool; 4] = [true, false, false, false]
+    let updated = recorded_animations_update(mut threads, present,
+        animations, streams, mut effects)
+    assert updated == 1
+    assert effects[0].kind == REC_ANIM_EFFECT_CONTROL
+    assert effects[0].unit_index == 10
+    assert effects[0].controller.animation_state == 4
+    assert effects[0].relative_ticks == 1 && !effects[0].corrupt
+    assert (threads[0].flags & REC_ANIM_THREAD_FINISHED) != 0
+    assert !recorded_animation_controlling_unit(threads, 10)
+    // Next tick reports release effects and frees the slot.
+    let released = recorded_animations_update(mut threads, present,
+        animations, streams, mut effects)
+    assert released == 1
+    assert effects[0].kind == REC_ANIM_EFFECT_RELEASE
+    assert effects[0].was_controlled && effects[0].restore_controllable
+    assert effects[0].set_possessed_false &&
+        effects[0].set_actively_controlled_false &&
+        effects[0].set_automatic_deactivation_true
+    assert !effects[0].delete_unit && !effects[0].hover_vehicle &&
+        !effects[0].corrupt
+    assert !threads[0].in_use && !threads[0].debug_active
+}
+
+test "recorded animations kill, delete/hover flags, allocation and shadowrun" {
+    let streams: [u8; 256] = [0; 256]
+    let size = rec_anim_test_build_v4(mut streams, 0, 7, 0)
+    let animation = rec_anim_test_animation(b"wave", 4, 1, 1, 0, size)
+    let animations: [RecordedAnimationDefinition; 1] = [animation]
+    let threads: [RecordedAnimationThread; 1] = [rec_anim_empty_thread(); 1]
+    let inputs = rec_anim_empty_unit_inputs()
+    inputs.unit_exists = true
+    inputs.unit_is_unit_type = true
+    inputs.unit_controllable = false
+    let play = recorded_animation_play_and_delete(mut threads, animations,
+        streams, 20, 0, inputs)
+    assert play.ok && !play.effects.unit_was_controllable
+    assert (threads[0].flags & REC_ANIM_THREAD_DELETE_UNIT_ON_COMPLETE) != 0
+    // A second unit finds no free slot.
+    let second_inputs = recorded_animation_play_and_hover(mut threads,
+        animations, streams, 21, 0, inputs)
+    assert !second_inputs.ok &&
+        second_inputs.error == REC_ANIM_PLAY_ERROR_NO_THREAD
+    // Kill marks finished|killed; release reports delete but not corrupt.
+    recorded_animation_kill(mut threads, 20)
+    assert (threads[0].flags & REC_ANIM_THREAD_FINISHED) != 0 &&
+        (threads[0].flags & REC_ANIM_THREAD_KILLED) != 0
+    let effects: [RecordedAnimationUpdateEffect; 2] =
+        [rec_anim_empty_update_effect(); 2]
+    assert recorded_animations_update(mut threads, [true], animations,
+        streams, mut effects) == 1
+    assert effects[0].kind == REC_ANIM_EFFECT_RELEASE
+    assert effects[0].delete_unit && !effects[0].hover_vehicle
+    assert !effects[0].restore_controllable
+    assert !effects[0].corrupt
+    assert !threads[0].in_use
+
+    // Hover wrapper sets its flag.
+    let hover_play = recorded_animation_play_and_hover(mut threads,
+        animations, streams, 20, 0, inputs)
+    assert hover_play.ok
+    assert (threads[0].flags &
+        REC_ANIM_THREAD_HOVER_VEHICLE_ON_COMPLETE) != 0
+    recorded_animation_kill(mut threads, 20)
+    assert recorded_animations_update(mut threads, [true], animations,
+        streams, mut effects) == 1
+    assert !effects[0].delete_unit && effects[0].hover_vehicle
+
+    // Finished before the animation length: the next tick reports corrupt.
+    let streams2: [u8; 256] = [0; 256]
+    let size2 = rec_anim_test_build_v4(mut streams2, 0, 9, 0)
+    let long_animation = rec_anim_test_animation(b"long", 4, 1, 5, 0, size2)
+    let animations2: [RecordedAnimationDefinition; 1] = [long_animation]
+    let threads2: [RecordedAnimationThread; 2] =
+        [rec_anim_empty_thread(); 2]
+    let played = recorded_animation_play(mut threads2, animations2,
+        streams2, 30, 0, inputs)
+    assert played.ok
+    assert recorded_animations_update(mut threads2, [true, false],
+        animations2, streams2, mut effects) == 1
+    assert effects[0].kind == REC_ANIM_EFFECT_CONTROL
+    assert recorded_animations_update(mut threads2, [true, false],
+        animations2, streams2, mut effects) == 1
+    assert effects[0].kind == REC_ANIM_EFFECT_RELEASE &&
+        effects[0].corrupt
+    assert threads2[0].ticks_left == 4
+
+    // Shadowrun fallback inherits the unit forward for invalid vectors.
+    let threads3: [RecordedAnimationThread; 2] =
+        [rec_anim_empty_thread(); 2]
+    let shadow_inputs = RecordedAnimationUnitInputs {
+        unit_exists: true,
+        unit_is_unit_type: true,
+        unit_controllable: true,
+        shadowrun_mode_active: true,
+        unit_forward_valid: true,
+        unit_forward: CameraVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        mcc_recording_override: false,
+        mcc_recording_controller: rec_init_zero_unit_control(),
+    }
+    // Version 1 control cannot change vectors; the v4 initialization reads
+    // zero vectors (invalid), so Shadowrun fills all three.
+    let shadow = recorded_animation_play(mut threads3, animations2,
+        streams2, 40, 0, shadow_inputs)
+    assert shadow.ok && shadow.effects.apply_shadowrun_forward
+    assert threads3[0].controller.facing_vector.j == 1.0
+    assert threads3[0].controller.aiming_vector.j == 1.0
+    assert threads3[0].controller.looking_vector.j == 1.0
+}
+
+test "recorded animations v1 playback, lookup verify and debug clear" {
+    let streams: [u8; 256] = [0; 256]
+    let size = rec_anim_test_build_v1(mut streams, 0, 11)
+    let v1 = rec_anim_test_animation(b"old", 1, 1, 1, 0, size)
+    let v4_streams: [u8; 256] = [0; 256]
+    let v4_size = rec_anim_test_build_v4(mut v4_streams, 100, 6, 0)
+    let v4 = rec_anim_test_animation(b"new", 4, 1, 1, 100, v4_size)
+    let animations: [RecordedAnimationDefinition; 2] = [v1, v4]
+    let threads: [RecordedAnimationThread; 4] =
+        [rec_anim_empty_thread(); 4]
+    let inputs = rec_anim_empty_unit_inputs()
+    inputs.unit_exists = true
+    inputs.unit_is_unit_type = true
+    inputs.unit_controllable = true
+    let played = recorded_animation_play(mut threads, animations, streams,
+        50, 0, inputs)
+    assert played.ok && threads[0].version == 0
+    assert threads[0].event_stream == 52
+    // An unknown animation index can be recovered from the stream range.
+    threads[0].animation_index = -1
+    let lookup_thread = threads[0]
+    let resolved = rec_anim_thread_get_animation(animations, mut lookup_thread)
+    threads[0] = lookup_thread
+    assert resolved == 0 && threads[0].animation_index == 0
+    let effects: [RecordedAnimationUpdateEffect; 4] =
+        [rec_anim_empty_update_effect(); 4]
+    assert recorded_animations_update(mut threads, [true], animations,
+        streams, mut effects) == 1
+    assert effects[0].kind == REC_ANIM_EFFECT_CONTROL
+    assert effects[0].controller.animation_state == 11
+    assert (threads[0].flags & REC_ANIM_THREAD_FINISHED) != 0
+
+    // v4 animation in a second stream range.
+    let played4 = recorded_animation_play(mut threads, animations,
+        v4_streams, 60, 1, inputs)
+    assert played4.ok && played4.slot == 1 && threads[1].version == 3
+    // Clear debug storage leaves threads active but drops debug state.
+    recorded_animations_clear_debug_storage(mut threads)
+    assert threads[1].in_use && !threads[1].debug_active
+    // dispose_from_old_map frees slots.
+    recorded_animations_dispose_from_old_map(mut threads)
+    assert !threads[0].in_use && !threads[1].in_use
+
+    let verify = recorded_animation_verify(v4, v4_streams)
+    assert verify.playable && verify.finished && verify.valid
+    assert verify.stream_offset == 66 && verify.ticks_left == 0
+    let bad_version = rec_anim_test_animation(b"bad", 0, 1, 1, 0, size)
+    let unplayable = recorded_animation_verify(bad_version, streams)
+    assert !unplayable.playable && !unplayable.valid
+    let playable_check = recorded_animation_playable(v4, v4_streams)
+    assert playable_check
+    let short_streams: [u8; 32] = [0; 32]
+    assert !recorded_animation_playable(v1, short_streams)
+    // End event delta beyond the length makes the verification assertion
+    // (ticks_left >= 0) fail.
+    let short_streams: [u8; 256] = [0; 256]
+    let short_size = rec_anim_test_build_v4(mut short_streams, 0, 6, 1)
+    let short_anim = rec_anim_test_animation(b"short", 4, 1, 0, 0,
+        short_size)
+    let short_verify = recorded_animation_verify(short_anim, short_streams)
+    assert short_verify.playable && !short_verify.valid
+}

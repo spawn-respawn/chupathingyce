@@ -20,7 +20,14 @@ pub const BOT_ROUTE_SOLVER_POLL_AGE_TICKS: i32 = 1
 // enum sn_status values used by this policy (see surface_navigation.h).
 pub const BOT_ROUTE_SOLVER_STATUS_INVALID: u32 = 0
 pub const BOT_ROUTE_SOLVER_STATUS_RUNNING: u32 = 1
+pub const BOT_ROUTE_SOLVER_STATUS_READY: u32 = 2
+pub const BOT_ROUTE_SOLVER_STATUS_FOUND: u32 = 3
+pub const BOT_ROUTE_SOLVER_STATUS_NO_PATH: u32 = 4
+pub const BOT_ROUTE_SOLVER_STATUS_BAD_START: u32 = 5
+pub const BOT_ROUTE_SOLVER_STATUS_BAD_GOAL: u32 = 6
+pub const BOT_ROUTE_SOLVER_STATUS_CAPACITY: u32 = 7
 pub const BOT_ROUTE_SOLVER_STATUS_STALE: u32 = 8
+pub const BOT_ROUTE_SOLVER_STATUS_DISCONNECTED: u32 = 9
 
 // Temporary CE request policy from bot_route_solver_ce_begin. Endpoints and
 // the host resource are supplied at the sn_jobs submit boundary.
@@ -213,10 +220,29 @@ pub fn bot_route_solver_update(mut tokens: [u64], mut units: [i32],
                                mut polled: [i32], now: i32,
                                unit_alive: [bool]) -> u32 {
     let count = solver_slots(tokens, units, polled)
+    let mut_active: [bool; 32] = [false; 32]
+    let i: u64 = 0
+    while i < count {
+        mut_active[i] = tokens[i] != 0
+        i += 1
+    }
+    bot_route_solver_update_active(mut tokens, mut units, mut polled, now,
+        mut_active, unit_alive)
+}
+
+// Same abandonment policy with the host's sn_jobs_active result supplied per
+// client, matching bot_route_solver_ce_update where a failed submit leaves a
+// booked token without an active job.
+pub fn bot_route_solver_update_active(
+    mut tokens: [u64], mut units: [i32], mut polled: [i32],
+    now: i32, job_active: [bool], unit_alive: [bool]
+) -> u32 {
+    let count = solver_slots(tokens, units, polled)
     let mut_abandoned: u32 = 0
     let i: u64 = 0
     while i < count {
-        if tokens[i] != 0 {
+        let active = i < job_active.len() && job_active[i]
+        if active && tokens[i] != 0 {
             let alive = i < unit_alive.len() && unit_alive[i]
             if units[i] == BOT_ROUTE_SOLVER_UNIT_NONE || !alive ||
                 !bot_route_solver_poll_fresh(polled[i], now) {
@@ -475,4 +501,73 @@ test "bot route solver clear callback validates unit lookup and world result" {
     units[3] = 44
     assert bot_route_solver_clear_callback(tokens, units, 3, token,
         true, false, true)
+}
+
+test "bot route solver update active honors host job status" {
+    let solver = bot_route_solver_new()
+    let tokens: [u64; 32] = [0; 32]
+    let units: [i32; 32] = [BOT_ROUTE_SOLVER_UNIT_NONE; 32]
+    let polled: [i32; 32] = [BOT_ROUTE_SOLVER_POLL_NONE; 32]
+    let active: [bool; 32] = [false; 32]
+    let alive: [bool; 32] = [true; 32]
+    let token = bot_route_solver_begin(mut solver, mut tokens, mut units,
+        mut polled, 0, 7, 20)
+    assert token > 0 && polled[0] == 20
+    polled[0] = 18
+    assert bot_route_solver_update_active(mut tokens, mut units, mut polled,
+        20, active, alive) == 0
+    assert bot_route_solver_active(tokens, 0, token) && units[0] == 7 &&
+        polled[0] == 18
+    active[0] = true
+    assert bot_route_solver_update_active(mut tokens, mut units, mut polled,
+        20, active, alive) == 1
+    assert !bot_route_solver_active(tokens, 0, token) &&
+        units[0] == BOT_ROUTE_SOLVER_UNIT_NONE
+
+    let second = bot_route_solver_begin(mut solver, mut tokens, mut units,
+        mut polled, 0, 8, 30)
+    active[0] = true
+    alive[0] = false
+    assert bot_route_solver_update_active(mut tokens, mut units, mut polled,
+        30, active, alive) == 1
+    assert !bot_route_solver_active(tokens, 0, second)
+
+    let third = bot_route_solver_begin(mut solver, mut tokens, mut units,
+        mut polled, 0, 9, 40)
+    active[0] = false
+    alive[0] = false
+    polled[0] = 0
+    assert bot_route_solver_update_active(mut tokens, mut units, mut polled,
+        50, active, alive) == 0
+    assert bot_route_solver_active(tokens, 0, third) && units[0] == 9 &&
+        polled[0] == 0
+    active[0] = true
+    alive[0] = true
+    units[0] = BOT_ROUTE_SOLVER_UNIT_NONE
+    assert bot_route_solver_update_active(mut tokens, mut units, mut polled,
+        50, active, alive) == 1
+    assert !bot_route_solver_active(tokens, 0, third)
+    assert bot_route_solver_update_active(mut tokens, mut units, mut polled,
+        50, active, alive) == 0
+
+    let full_tokens: [u64; 32] = [0; 32]
+    let full_units: [i32; 32] = [BOT_ROUTE_SOLVER_UNIT_NONE; 32]
+    let full_polled: [i32; 32] = [BOT_ROUTE_SOLVER_POLL_NONE; 32]
+    let fresh_solver = bot_route_solver_new()
+    assert bot_route_solver_begin(mut fresh_solver, mut full_tokens,
+        mut full_units, mut full_polled, 32, 1, 5) == 0
+    assert bot_route_solver_poll(mut full_tokens, mut full_units,
+        mut full_polled, 32, 1, 2, 5) == BOT_ROUTE_SOLVER_STATUS_STALE
+    assert !bot_route_solver_cancel(mut full_tokens, mut full_units, 32, 0)
+    assert BOT_ROUTE_SOLVER_STATUS_READY == 2 &&
+        BOT_ROUTE_SOLVER_STATUS_FOUND == 3 &&
+        BOT_ROUTE_SOLVER_STATUS_NO_PATH == 4 &&
+        BOT_ROUTE_SOLVER_STATUS_BAD_START == 5 &&
+        BOT_ROUTE_SOLVER_STATUS_BAD_GOAL == 6 &&
+        BOT_ROUTE_SOLVER_STATUS_CAPACITY == 7 &&
+        BOT_ROUTE_SOLVER_STATUS_DISCONNECTED == 9
+    assert bot_route_solver_poll_result(BOT_ROUTE_SOLVER_STATUS_READY,
+        BOT_ROUTE_SOLVER_STATUS_FOUND) == BOT_ROUTE_SOLVER_STATUS_FOUND
+    assert bot_route_solver_poll_result(BOT_ROUTE_SOLVER_STATUS_DISCONNECTED,
+        BOT_ROUTE_SOLVER_STATUS_NO_PATH) == BOT_ROUTE_SOLVER_STATUS_NO_PATH
 }

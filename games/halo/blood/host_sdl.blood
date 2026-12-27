@@ -1,0 +1,39 @@
+namespace chupa.halo
+
+// Native SDL window/input host contract (games/halo/native/host_sdl.c). The C
+// unit defines CHUPA_METAL and compiles engine/platform/sdl_host.c with hidden
+// visibility: SDL3 window creation (Metal window flag, resizable, high pixel
+// density, optional hidden window), immediate relative-mouse mode, keyboard
+// state polling, timing and the simple 2D rect presenter. In the native package
+// app_host.m calls this bridge; the AppHost service remains the Blood boundary.
+// The pure poll/rect policy mirrored below is the key-to-axis mapping and the
+// shared quit predicate; SDL windows, events and handles stay host-owned.
+
+pub const HOST_SDL_EVENT_LIMIT: u64 = 256
+pub const HOST_SDL_AXIS_MAX: i32 = 1
+pub const HOST_SDL_AXIS_MIN: i32 = -1
+
+// chupa_host_poll maps (D or Right) minus (A or Left) to x and (S or Down)
+// minus (W or Up) to y; callers OR each source pair before calling this.
+pub fn host_sdl_axis(positive: bool, negative: bool) -> i32 {
+    let up: i32 = if positive { 1 } else { 0 }
+    let down: i32 = if negative { 1 } else { 0 }
+    up - down
+}
+
+// A poll window requests quit on a close/quit event or the Escape key.
+pub fn host_sdl_quit(quit_event: bool, escape_key: bool) -> bool {
+    quit_event || escape_key
+}
+
+test "sdl host axis mapping and quit predicate" {
+    assert HOST_SDL_EVENT_LIMIT == 256
+    assert host_sdl_axis(true, false) == HOST_SDL_AXIS_MAX
+    assert host_sdl_axis(false, true) == HOST_SDL_AXIS_MIN
+    assert host_sdl_axis(false, false) == 0
+    assert host_sdl_axis(true, true) == 0
+    assert host_sdl_quit(true, false)
+    assert host_sdl_quit(false, true)
+    assert host_sdl_quit(false, false) == false
+    assert host_sdl_quit(true, true)
+}

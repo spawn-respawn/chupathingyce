@@ -1,0 +1,325 @@
+namespace chupa.halo
+
+// Halo v5 sound catalog policy (port of games/halo/assets/media/v5/sample_catalog.c
+// fallback scan). Each "!dns" sound definition owns pitch ranges with encoded
+// permutations; the importer appends every nonempty payload in tag/range/
+// permutation order. Callers own the tag bytes, sample extent and output record
+// storage; the host adapter keeps allocation and the reader callback.
+
+pub const SAMPLE_CATALOG_HEADER: u64 = 36
+pub const SAMPLE_CATALOG_ENTRY: u64 = 32
+pub const SAMPLE_CATALOG_TAG_LIMIT: u64 = 0x1600000
+pub const SAMPLE_CATALOG_BANK_BASE: u64 = 2048
+pub const SAMPLE_CATALOG_BANK_LIMIT: u64 = 0x11600000
+pub const SAMPLE_CATALOG_SOUND_BYTES: u64 = 164
+pub const SAMPLE_CATALOG_PITCH_RANGE_BYTES: u64 = 72
+pub const SAMPLE_CATALOG_PERMUTATION_BYTES: u64 = 124
+
+@repr(C) @derive(Copy)
+pub struct SampleCatalogResult {
+    valid: bool,
+    count: u32,
+}
+
+pub enum SampleCatalogError {
+    Malformed { at: u64 },
+}
+
+fn sample_catalog_word(data: [u8], at: u64) -> u32 fails { SampleCatalogError } {
+    if !chupa.assets.span_valid(data.len(), at, 4) {
+        fail SampleCatalogError.Malformed { at: at }
+    }
+    chupa.serialization.read_u32_at(data, at, .Little) ?? 0
+}
+
+fn sample_catalog_word16(data: [u8], at: u64) -> u16 fails { SampleCatalogError } {
+    if !chupa.assets.span_valid(data.len(), at, 2) {
+        fail SampleCatalogError.Malformed { at: at }
+    }
+    chupa.serialization.read_u16_at(data, at, .Little) ?? 0
+}
+
+fn sample_catalog_class(data: [u8], at: u64, a: u8, b: u8, c: u8, d: u8) -> bool {
+    at + 4 <= data.len() && data[at] == a && data[at + 1] == b &&
+        data[at + 2] == c && data[at + 3] == d
+}
+
+fn sample_catalog_put16(mut out: [u8], at: u64, value: u16) -> bool {
+    chupa.serialization.write_u16_at(mut out, at, value, .Little)
+}
+
+fn sample_catalog_put32(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn sample_catalog_resolve(tags: [u8], base: u64, address: u32, length: u64)
+    -> u64 fails { SampleCatalogError } {
+    let offset = address.to_u64()
+    if offset < base || !chupa.assets.span_valid(tags.len(), offset - base, length) {
+        fail SampleCatalogError.Malformed { at: offset }
+    }
+    offset - base
+}
+
+fn sample_catalog_scan(tags: [u8], bank_start: u32, samples_bytes: u64,
+                       mut out: [MediaSampleRecord], write: bool)
+    -> u32 fails { SampleCatalogError } {
+    if tags.len() < SAMPLE_CATALOG_HEADER || tags.len() > SAMPLE_CATALOG_TAG_LIMIT ||
+        !sample_catalog_class(tags, 32, 115, 103, 97, 116) {
+        fail SampleCatalogError.Malformed { at: 32 }
+    }
+    let first = sample_catalog_word(tags, 0)?
+    let tag_count = sample_catalog_word(tags, 12)?
+    if first.to_u64() < SAMPLE_CATALOG_HEADER || tag_count > 65535 ||
+        tag_count.to_u64() > (tags.len() - SAMPLE_CATALOG_HEADER) / SAMPLE_CATALOG_ENTRY {
+        fail SampleCatalogError.Malformed { at: 12 }
+    }
+    let base = first.to_u64() - SAMPLE_CATALOG_HEADER
+    if bank_start.to_u64() < SAMPLE_CATALOG_BANK_BASE ||
+        !chupa.assets.span_valid(SAMPLE_CATALOG_BANK_LIMIT, bank_start.to_u64(),
+            samples_bytes) {
+        fail SampleCatalogError.Malformed { at: 0 }
+    }
+    let ranges_left = tags.len() / SAMPLE_CATALOG_PITCH_RANGE_BYTES
+    let ranges_used: u64 = 0
+    let permutation_budget = tags.len() / SAMPLE_CATALOG_PERMUTATION_BYTES
+    let produced: u64 = 0
+    let cursor: u64 = 0
+    let tag: u64 = 0
+    while tag < tag_count.to_u64() {
+        let entry = SAMPLE_CATALOG_HEADER + tag * SAMPLE_CATALOG_ENTRY
+        if sample_catalog_class(tags, entry, 33, 100, 110, 115) {
+            let sound = sample_catalog_resolve(tags, base,
+                sample_catalog_word(tags, entry + 20)?, SAMPLE_CATALOG_SOUND_BYTES)?
+            let ranges = sample_catalog_word(tags, sound + 152)?
+            if ranges != 0 {
+                if ranges > 65535 || ranges_used > ranges_left ||
+                    ranges.to_u64() > ranges_left - ranges_used {
+                    fail SampleCatalogError.Malformed { at: sound + 152 }
+                }
+                ranges_used += ranges.to_u64()
+                let pitch = sample_catalog_resolve(tags, base,
+                    sample_catalog_word(tags, sound + 156)?,
+                    ranges.to_u64() * SAMPLE_CATALOG_PITCH_RANGE_BYTES)?
+                let rate = sample_catalog_word16(tags, sound + 6)?
+                let encoding = sample_catalog_word16(tags, sound + 108)?
+                if rate > 1 || encoding > 1 {
+                    fail SampleCatalogError.Malformed { at: sound + 6 }
+                }
+                let range: u64 = 0
+                while range < ranges.to_u64() {
+                    let r = pitch + range * SAMPLE_CATALOG_PITCH_RANGE_BYTES
+                    let n = sample_catalog_word(tags, r + 60)?
+                    if n != 0 {
+                        if n > 65535 || produced > permutation_budget ||
+                            n.to_u64() > permutation_budget - produced {
+                            fail SampleCatalogError.Malformed { at: r + 60 }
+                        }
+                        let items = sample_catalog_resolve(tags, base,
+                            sample_catalog_word(tags, r + 64)?,
+                            n.to_u64() * SAMPLE_CATALOG_PERMUTATION_BYTES)?
+                        if write {
+                            let i: u64 = 0
+                            while i < n.to_u64() {
+                                let p = items + i * SAMPLE_CATALOG_PERMUTATION_BYTES
+                                let next = sample_catalog_word16(tags, p + 42)?
+                                let bytes = sample_catalog_word(tags, p + 64)?
+                                if (next != 65535 &&
+                                        (next > 32767 || next.to_u64() >= n.to_u64())) ||
+                                    (bytes != 0 && sample_catalog_word(tags, p + 72)?.to_u64() !=
+                                        bank_start.to_u64() + cursor) ||
+                                    !chupa.assets.span_valid(samples_bytes, cursor,
+                                        bytes.to_u64()) {
+                                    fail SampleCatalogError.Malformed { at: p }
+                                }
+                                let record = MediaSampleRecord {
+                                    tag: tag.to_u32(),
+                                    range: range.to_u32(),
+                                    permutation: i.to_u32(),
+                                    offset: cursor.to_u32(),
+                                    bytes: bytes,
+                                    rate_hz: if rate != 0 { 44100 } else { 22050 },
+                                    channels: encoding + 1,
+                                    compression: sample_catalog_word16(tags, p + 40)?,
+                                    next: if next == 65535 { -1 } else { next.to_i32() },
+                                }
+                                if produced >= out.len() {
+                                    fail SampleCatalogError.Malformed { at: p }
+                                }
+                                out[produced] = record
+                                cursor += bytes.to_u64()
+                                produced += 1
+                                i += 1
+                            }
+                        } else {
+                            produced += n.to_u64()
+                        }
+                    }
+                    range += 1
+                }
+            }
+        }
+        tag += 1
+    }
+    if write && cursor != samples_bytes {
+        fail SampleCatalogError.Malformed { at: 0 }
+    }
+    if produced > 0xffffffff {
+        fail SampleCatalogError.Malformed { at: 0 }
+    }
+    if !write && produced == 0 && samples_bytes != 0 {
+        fail SampleCatalogError.Malformed { at: 0 }
+    }
+    produced.to_u32()
+}
+
+// Two-pass open: empty out sizes the catalog; a sized output slice receives the
+// records and must agree with the count pass and consume all sample bytes.
+pub fn sample_catalog_open(tags: [u8], bank_start: u32, samples_bytes: u64,
+                           mut out: [MediaSampleRecord]) -> SampleCatalogResult {
+    let count = try { sample_catalog_scan(tags, bank_start, samples_bytes, mut out, false)? }
+        catch { SampleCatalogError.Malformed { .. } => return SampleCatalogResult { valid: false, count: 0 } }
+    if count != 0 && out.len() >= count.to_u64() {
+        let written = try { sample_catalog_scan(tags, bank_start, samples_bytes, mut out, true)? }
+            catch { SampleCatalogError.Malformed { .. } => return SampleCatalogResult { valid: false, count: 0 } }
+        if written != count {
+            return SampleCatalogResult { valid: false, count: 0 }
+        }
+    }
+    SampleCatalogResult { valid: true, count: count }
+}
+
+// Mirrors the adapter's samples.read_at presence gate before open.
+pub fn sample_catalog_prepare(tags: [u8], has_reader: bool, bank_start: u32,
+                              samples_bytes: u64, mut out: [MediaSampleRecord])
+    -> SampleCatalogResult {
+    if !has_reader {
+        return SampleCatalogResult { valid: false, count: 0 }
+    }
+    sample_catalog_open(tags, bank_start, samples_bytes, mut out)
+}
+
+test "sample catalog emits permutations and validates links" {
+    assert std.mem.size_of<SampleCatalogResult>() == 8
+    let tags: [u8; 552] = [0; 552]
+    let base: u32 = 0x803a6000
+    let sound_at: u64 = 68
+    let pitch_at: u64 = 232
+    let perm_at: u64 = 304
+    sample_catalog_put32(mut tags, 0, base + 36)
+    sample_catalog_put32(mut tags, 12, 1)
+    tags[32] = 115; tags[33] = 103; tags[34] = 97; tags[35] = 116
+    tags[36] = 33; tags[37] = 100; tags[38] = 110; tags[39] = 115
+    sample_catalog_put32(mut tags, 36 + 20, base + sound_at.to_u32())
+    sample_catalog_put16(mut tags, sound_at + 6, 1)
+    sample_catalog_put16(mut tags, sound_at + 108, 1)
+    sample_catalog_put32(mut tags, sound_at + 152, 1)
+    sample_catalog_put32(mut tags, sound_at + 156, base + pitch_at.to_u32())
+    sample_catalog_put32(mut tags, pitch_at + 60, 2)
+    sample_catalog_put32(mut tags, pitch_at + 64, base + perm_at.to_u32())
+    sample_catalog_put16(mut tags, perm_at + 40, 3)
+    sample_catalog_put16(mut tags, perm_at + 42, 1)
+    sample_catalog_put32(mut tags, perm_at + 64, 4)
+    sample_catalog_put32(mut tags, perm_at + 72, 2048)
+    let second = perm_at + 124
+    sample_catalog_put16(mut tags, second + 40, 0)
+    sample_catalog_put16(mut tags, second + 42, 65535)
+    sample_catalog_put32(mut tags, second + 64, 6)
+    sample_catalog_put32(mut tags, second + 72, 2052)
+
+    let empty: [MediaSampleRecord; 0] = []
+    let sizing = sample_catalog_open(tags, 2048, 10, mut empty)
+    assert sizing.valid && sizing.count == 2
+    let output: [MediaSampleRecord; 2] = [media_sample_record_empty(); 2]
+    let result = sample_catalog_open(tags, 2048, 10, mut output)
+    assert result.valid && result.count == 2
+    let first = output[0]
+    assert first.tag == 0 && first.range == 0 && first.permutation == 0
+    assert first.offset == 0 && first.bytes == 4 && first.rate_hz == 44100
+    assert first.channels == 2 && first.compression == 3 && first.next == 1
+    let last = output[1]
+    assert last.tag == 0 && last.range == 0 && last.permutation == 1
+    assert last.offset == 4 && last.bytes == 6 && last.compression == 0 && last.next == -1
+    assert sample_catalog_prepare(tags, true, 2048, 10, mut output).valid
+    assert !sample_catalog_prepare(tags, false, 2048, 10, mut output).valid
+
+    // A 22050 mono stream maps to rate 0 and encoding 0.
+    let low_rate: [u8; 552] = tags
+    sample_catalog_put16(mut low_rate, sound_at + 6, 0)
+    sample_catalog_put16(mut low_rate, sound_at + 108, 0)
+    let low = sample_catalog_open(low_rate, 2048, 10, mut output)
+    assert low.valid && output[0].rate_hz == 22050 && output[0].channels == 1
+}
+
+test "sample catalog rejects malformed definitions and links" {
+    let tags: [u8; 552] = [0; 552]
+    let base: u32 = 0x803a6000
+    let sound_at: u64 = 68
+    let pitch_at: u64 = 232
+    let perm_at: u64 = 304
+    sample_catalog_put32(mut tags, 0, base + 36)
+    sample_catalog_put32(mut tags, 12, 1)
+    tags[32] = 115; tags[33] = 103; tags[34] = 97; tags[35] = 116
+    tags[36] = 33; tags[37] = 100; tags[38] = 110; tags[39] = 115
+    sample_catalog_put32(mut tags, 36 + 20, base + sound_at.to_u32())
+    sample_catalog_put16(mut tags, sound_at + 6, 1)
+    sample_catalog_put16(mut tags, sound_at + 108, 1)
+    sample_catalog_put32(mut tags, sound_at + 152, 1)
+    sample_catalog_put32(mut tags, sound_at + 156, base + pitch_at.to_u32())
+    sample_catalog_put32(mut tags, pitch_at + 60, 1)
+    sample_catalog_put32(mut tags, pitch_at + 64, base + perm_at.to_u32())
+    sample_catalog_put16(mut tags, perm_at + 40, 3)
+    sample_catalog_put16(mut tags, perm_at + 42, 65535)
+    sample_catalog_put32(mut tags, perm_at + 64, 4)
+    sample_catalog_put32(mut tags, perm_at + 72, 2048)
+    let output: [MediaSampleRecord; 1] = [media_sample_record_empty(); 1]
+    let ok = sample_catalog_open(tags, 2048, 4, mut output)
+    assert ok.valid && ok.count == 1 && output[0].next == -1
+
+    // Total sample cursor must consume the declared extent exactly.
+    assert !sample_catalog_open(tags, 2048, 3, mut output).valid
+    assert !sample_catalog_open(tags, 2048, 5, mut output).valid
+    // Bank start must be inside [BANK_BASE, BANK_LIMIT).
+    assert !sample_catalog_open(tags, 2047, 4, mut output).valid
+    assert !sample_catalog_open(tags, 0x115ffff0, 32, mut output).valid
+    // Stored sample address must match bank_start + cursor.
+    let bad_pointer: [u8; 552] = tags
+    sample_catalog_put32(mut bad_pointer, perm_at + 72, 2049)
+    assert !sample_catalog_open(bad_pointer, 2048, 4, mut output).valid
+    // next must be -1 or a local permutation index.
+    let bad_next: [u8; 552] = tags
+    sample_catalog_put16(mut bad_next, perm_at + 42, 1)
+    assert !sample_catalog_open(bad_next, 2048, 4, mut output).valid
+    let wide_next: [u8; 552] = tags
+    sample_catalog_put16(mut wide_next, perm_at + 42, 40000)
+    assert !sample_catalog_open(wide_next, 2048, 4, mut output).valid
+    // Rate and encoding are narrow binary flags.
+    let bad_rate: [u8; 552] = tags
+    sample_catalog_put16(mut bad_rate, sound_at + 6, 2)
+    assert !sample_catalog_open(bad_rate, 2048, 4, mut output).valid
+    let bad_encoding: [u8; 552] = tags
+    sample_catalog_put16(mut bad_encoding, sound_at + 108, 2)
+    assert !sample_catalog_open(bad_encoding, 2048, 4, mut output).valid
+    // Unresolvable sound/pitch/item addresses and bad chunk magic fail.
+    let bad_sound: [u8; 552] = tags
+    sample_catalog_put32(mut bad_sound, 36 + 20, base + 10000)
+    assert !sample_catalog_open(bad_sound, 2048, 4, mut output).valid
+    let bad_pitch: [u8; 552] = tags
+    sample_catalog_put32(mut bad_pitch, sound_at + 156, base - 1)
+    assert !sample_catalog_open(bad_pitch, 2048, 4, mut output).valid
+    let bad_items: [u8; 552] = tags
+    sample_catalog_put32(mut bad_items, pitch_at + 64, base - 1)
+    assert !sample_catalog_open(bad_items, 2048, 4, mut output).valid
+    let bad_magic: [u8; 552] = tags
+    bad_magic[35] = 117
+    assert !sample_catalog_open(bad_magic, 2048, 4, mut output).valid
+    // Empty catalog accepts only an empty bank; a non-"!dns" tag is skipped.
+    let silent: [u8; 552] = [0; 552]
+    sample_catalog_put32(mut silent, 0, base + 36)
+    sample_catalog_put32(mut silent, 12, 1)
+    silent[32] = 115; silent[33] = 103; silent[34] = 97; silent[35] = 116
+    let empty: [MediaSampleRecord; 0] = []
+    let result = sample_catalog_open(silent, 2048, 0, mut empty)
+    assert result.valid && result.count == 0
+    assert !sample_catalog_open(silent, 2048, 1, mut empty).valid
+}

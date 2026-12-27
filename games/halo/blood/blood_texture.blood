@@ -1,0 +1,78 @@
+namespace chupa.halo
+
+// Blood-owned v5 texture export admission (port of
+// games/halo/assets/media/v5/blood_texture.c). The C adapter exposes the
+// RGBA8 KTX2 and BC1 KTX2 variants through one two-pass allocation helper:
+// validate the borrowed tag/pixel slices, size the output, allocate, then
+// require the converter to write exactly that many bytes. The actual block and
+// texel conversion lives in the Blood v5 texture module; this module keeps the
+// wrapper policy and variant selection. Without CHUPA_BLOOD_BITMAPS the C
+// fallback clears the output and returns false.
+
+pub const BLOOD_TEXTURE_VARIANT_RGBA8: u32 = 0
+pub const BLOOD_TEXTURE_VARIANT_BC1: u32 = 1
+pub const BLOOD_TEXTURE_VARIANT_COUNT: u32 = 2
+
+@derive(Copy)
+pub struct BloodTexturePlan {
+    ok: bool,
+    bytes: u64,
+}
+
+pub fn blood_texture_variant_valid(variant: u32) -> bool {
+    variant < BLOOD_TEXTURE_VARIANT_COUNT
+}
+
+// A missing buffer pointer is only consistent with a zero byte length; the
+// output pointer must be present for either variant.
+pub fn blood_texture_request(out_present: bool, tags_present: bool,
+                             tags_bytes: u64, pixels_present: bool,
+                             pixels_bytes: u64) -> bool {
+    out_present && (tags_present || tags_bytes == 0) &&
+        (pixels_present || pixels_bytes == 0)
+}
+
+// First converter pass: zero or oversized output is refused.
+pub fn blood_texture_plan(variant: u32, required: u64, address_limit: u64)
+    -> BloodTexturePlan {
+    if !blood_texture_variant_valid(variant) || required == 0 ||
+        required > address_limit {
+        BloodTexturePlan { ok: false, bytes: 0 }
+    } else {
+        BloodTexturePlan { ok: true, bytes: required }
+    }
+}
+
+// Second converter pass: the exact sized output must be produced.
+pub fn blood_texture_complete(plan: BloodTexturePlan, written: u64)
+    -> BloodTexturePlan {
+    if !plan.ok || plan.bytes == 0 || written != plan.bytes {
+        BloodTexturePlan { ok: false, bytes: 0 }
+    } else {
+        plan
+    }
+}
+
+test "blood texture export gates slices and exact KTX2 fills" {
+    assert blood_texture_variant_valid(BLOOD_TEXTURE_VARIANT_RGBA8)
+    assert blood_texture_variant_valid(BLOOD_TEXTURE_VARIANT_BC1)
+    assert !blood_texture_variant_valid(BLOOD_TEXTURE_VARIANT_COUNT)
+    assert blood_texture_request(true, true, 16, true, 32)
+    assert blood_texture_request(true, false, 0, false, 0)
+    assert blood_texture_request(true, true, 0, true, 0)
+    assert !blood_texture_request(false, true, 16, true, 32)
+    assert !blood_texture_request(true, false, 16, true, 32)
+    assert !blood_texture_request(true, true, 16, false, 32)
+
+    assert !blood_texture_plan(BLOOD_TEXTURE_VARIANT_COUNT, 64, 1024).ok
+    assert !blood_texture_plan(BLOOD_TEXTURE_VARIANT_RGBA8, 0, 1024).ok
+    assert !blood_texture_plan(BLOOD_TEXTURE_VARIANT_BC1, 1025, 1024).ok
+    let plan = blood_texture_plan(BLOOD_TEXTURE_VARIANT_BC1, 128, 1024)
+    assert plan.ok && plan.bytes == 128
+    let done = blood_texture_complete(plan, 128)
+    assert done.ok && done.bytes == 128
+    let mismatch = blood_texture_complete(plan, 127)
+    assert !mismatch.ok && mismatch.bytes == 0
+    let rejected = blood_texture_plan(BLOOD_TEXTURE_VARIANT_RGBA8, 0, 1024)
+    assert !blood_texture_complete(rejected, 0).ok
+}

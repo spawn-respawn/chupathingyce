@@ -1,0 +1,206 @@
+namespace chupa.halo
+
+// Network co-op campaign progress policy (port of
+// games/halo/campaign/coop/coop_progress.c/.h). Profile storage, platform
+// logging, map-name to solo-level lookup and the network game client pointer
+// stay adapter boundaries; this module owns the host/client state machine
+// deciding which won level is recorded.
+
+pub const COOP_PROGRESS_LEVEL_NONE: i16 = -1
+pub const COOP_PROGRESS_NUMBER_OF_SINGLE_PLAYER_LEVELS: i32 = 10
+pub const COOP_PROGRESS_NUMBER_OF_GAME_DIFFICULTY_LEVELS: i32 = 4
+pub const COOP_PROGRESS_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+
+@repr(C) @derive(Copy)
+pub struct CoopProgressState {
+    level: i16,
+    difficulty: i16,
+    client: i64,
+    round_ended: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct CoopProgressRecord {
+    record: bool,
+    level: i16,
+    difficulty: i16,
+    recorded_players: i16,
+    log: bool,
+}
+
+pub fn coop_progress_state_new() -> CoopProgressState {
+    CoopProgressState {
+        level: COOP_PROGRESS_LEVEL_NONE,
+        difficulty: 0,
+        client: 0,
+        round_ended: false,
+    }
+}
+
+fn coop_progress_empty_record() -> CoopProgressRecord {
+    CoopProgressRecord {
+        record: false,
+        level: 0,
+        difficulty: 0,
+        recorded_players: 0,
+        log: false,
+    }
+}
+
+// coop_progress_record: valid campaign level/difficulty records every local
+// player with an active profile and logs the result.
+pub fn coop_progress_record_plan(level: i16, difficulty: i16,
+                                 active_profiles: [bool])
+    -> CoopProgressRecord {
+    if level < 0 ||
+        level >= COOP_PROGRESS_NUMBER_OF_SINGLE_PLAYER_LEVELS.to_i16() ||
+        difficulty < 0 ||
+        difficulty >=
+            COOP_PROGRESS_NUMBER_OF_GAME_DIFFICULTY_LEVELS.to_i16() {
+        return coop_progress_empty_record()
+    }
+    let recorded: i16 = 0
+    let local_player: i32 = 0
+    while local_player < COOP_PROGRESS_MAXIMUM_LOCAL_PLAYERS {
+        let active = local_player.to_u64() < active_profiles.len() &&
+            active_profiles[local_player.to_u64()]
+        if active { recorded += 1 }
+        local_player += 1
+    }
+    CoopProgressRecord {
+        record: true,
+        level: level,
+        difficulty: difficulty,
+        recorded_players: recorded,
+        log: true,
+    }
+}
+
+// coop_progress_host_won: this machine hosted the won level.
+pub fn coop_progress_host_won(level: i16, difficulty: i16,
+                              active_profiles: [bool])
+    -> CoopProgressRecord {
+    coop_progress_record_plan(level, difficulty, active_profiles)
+}
+
+// coop_progress_client_level_started: adapter resolves the map name to its
+// solo level (or NONE for no/unknown map) before calling.
+pub fn coop_progress_client_level_started(mut state: CoopProgressState,
+                                          resolved_level: i16,
+                                          difficulty: i16, client: i64) {
+    state.level = resolved_level
+    state.difficulty = difficulty
+    state.client = client
+    state.round_ended = false
+}
+
+// coop_progress_client_round_ended: the round ended only matters if this
+// client is the one that played the tracked level.
+pub fn coop_progress_client_round_ended(mut state: CoopProgressState,
+                                        current_client: i64) {
+    state.round_ended = state.level != COOP_PROGRESS_LEVEL_NONE &&
+        state.client == current_client
+}
+
+// coop_progress_client_lobby_map: a following lobby map equal to the next
+// campaign level records the previous level; any other lobby clears it.
+pub fn coop_progress_client_lobby_map(mut state: CoopProgressState,
+                                      current_client: i64,
+                                      has_map_name: bool,
+                                      resolved_map_level: i16,
+                                      active_profiles: [bool])
+    -> CoopProgressRecord {
+    if !state.round_ended {
+        return coop_progress_empty_record()
+    }
+    state.round_ended = false
+    let level = state.level
+    state.level = COOP_PROGRESS_LEVEL_NONE
+    if state.client != current_client || !has_map_name {
+        return coop_progress_empty_record()
+    }
+    let next_level = ((level.to_i32() + 1) %
+        COOP_PROGRESS_NUMBER_OF_SINGLE_PLAYER_LEVELS).to_i16()
+    if resolved_map_level == next_level {
+        return coop_progress_record_plan(level, state.difficulty,
+            active_profiles)
+    }
+    coop_progress_empty_record()
+}
+
+test "coop progress host won record validation" {
+    let all_profiles: [bool; 4] = [true, false, true, true]
+    let recorded = coop_progress_host_won(0, 0, all_profiles)
+    assert recorded.record && recorded.log
+    assert recorded.level == 0 && recorded.difficulty == 0
+    assert recorded.recorded_players == 3
+    let impossible = coop_progress_host_won(9, 3, all_profiles)
+    assert impossible.record && impossible.difficulty == 3
+    let bad_level = coop_progress_host_won(10, 1, all_profiles)
+    assert !bad_level.record && !bad_level.log
+    let negative = coop_progress_host_won(-1, 1, all_profiles)
+    assert !negative.record && !negative.log
+    let bad_difficulty = coop_progress_host_won(3, 4, all_profiles)
+    assert !bad_difficulty.record
+    let none_active: [bool; 4] = [false, false, false, false]
+    let empty_profiles = coop_progress_host_won(2, 2, none_active)
+    assert empty_profiles.record && empty_profiles.log &&
+        empty_profiles.recorded_players == 0
+    let short_profiles: [bool; 1] = [true]
+    assert coop_progress_host_won(2, 2, short_profiles).recorded_players == 1
+}
+
+test "coop progress client next-level state machine" {
+    let state = coop_progress_state_new()
+    assert state.level == COOP_PROGRESS_LEVEL_NONE
+    let profiles: [bool; 4] = [true, false, true, false]
+    // Round ended without a tracked level does nothing.
+    coop_progress_client_round_ended(mut state, 7)
+    assert !state.round_ended
+    let ignored = coop_progress_client_lobby_map(mut state, 7, true, 4,
+        profiles)
+    assert !ignored.record && !ignored.log
+
+    coop_progress_client_level_started(mut state, 3, 2, 7)
+    assert state.level == 3 && state.difficulty == 2 && state.client == 7
+    coop_progress_client_round_ended(mut state, 8)
+    assert !state.round_ended
+    coop_progress_client_round_ended(mut state, 7)
+    assert state.round_ended
+    let recorded = coop_progress_client_lobby_map(mut state, 7, true, 4,
+        profiles)
+    assert recorded.record && recorded.log
+    assert recorded.level == 3 && recorded.difficulty == 2 &&
+        recorded.recorded_players == 2
+    assert state.level == COOP_PROGRESS_LEVEL_NONE && !state.round_ended
+    assert state.difficulty == 2
+
+    // Same level (a restart) records nothing but clears the state.
+    coop_progress_client_level_started(mut state, 3, 1, 7)
+    coop_progress_client_round_ended(mut state, 7)
+    let restarted = coop_progress_client_lobby_map(mut state, 7, true, 3,
+        profiles)
+    assert !restarted.record && !restarted.log
+    assert state.level == COOP_PROGRESS_LEVEL_NONE
+
+    // After The Maw (9), The Pillar of Autumn (0) is the next level.
+    coop_progress_client_level_started(mut state, 9, 3, 7)
+    coop_progress_client_round_ended(mut state, 7)
+    let wrap = coop_progress_client_lobby_map(mut state, 7, true, 0,
+        profiles)
+    assert wrap.record && wrap.level == 9 && wrap.difficulty == 3
+
+    // A different client or a missing map records nothing.
+    coop_progress_client_level_started(mut state, 3, 1, 7)
+    coop_progress_client_round_ended(mut state, 7)
+    let other_client = coop_progress_client_lobby_map(mut state, 8, true, 4,
+        profiles)
+    assert !other_client.record
+    assert state.level == COOP_PROGRESS_LEVEL_NONE
+    coop_progress_client_level_started(mut state, 3, 1, 7)
+    coop_progress_client_round_ended(mut state, 7)
+    let no_map = coop_progress_client_lobby_map(mut state, 7, false, 4,
+        profiles)
+    assert !no_map.record
+    assert state.level == COOP_PROGRESS_LEVEL_NONE
+}

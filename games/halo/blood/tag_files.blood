@@ -23,6 +23,7 @@ pub const FILE_REFERENCE_INFO_BYTES: u32 = 264
 pub const FILE_REFERENCE_SIZE: u32 = 268
 pub const FILE_REFERENCE_SIZE_64: u32 = 272
 pub const FILE_VOLUME_NAME_BYTES: u32 = 256
+pub const TAG_FILES_STRING_LENGTH: u32 = 31 // tag_files.h TAG_STRING_LENGTH
 
 pub const FILE_REFERENCE_NONE_LOCATION: i16 = -1
 pub const FILE_REFERENCE_LOCATION_APPLICATION: i16 = 0
@@ -42,6 +43,10 @@ pub const FILE_FIND_RECURSIVE: u32 = 1
 pub const FILE_FIND_ENUMERATE_DIRECTORIES: u32 = 2
 pub const FILE_FIND_FLAG_MASK: u32 = 3
 pub const FILE_MAXIMUM_SEARCH_DEPTH: u16 = 8
+
+// directory_create_or_delete_contents dispatch policy.
+pub const TAG_FILES_DIRECTORY_CREATE: u32 = 0
+pub const TAG_FILES_DIRECTORY_DELETE_CONTENTS: u32 = 1
 
 pub const FILE_NAME_DIRECTORY: u32 = 1
 pub const FILE_NAME_PARENT_DIRECTORY: u32 = 2
@@ -647,6 +652,12 @@ pub fn find_files_count(maximum_count: i32, available_count: i32) -> i32 {
     if available_count > maximum_count { maximum_count } else { available_count }
 }
 
+// files.c directory_create_or_delete_contents: an existing directory has its
+// entries removed, otherwise the directory is created.
+pub fn directory_ensure_action(exists: bool) -> u32 {
+    if exists { TAG_FILES_DIRECTORY_DELETE_CONTENTS } else { TAG_FILES_DIRECTORY_CREATE }
+}
+
 // ---- stream position / EOF / read / write bounds (files_windows.c) ----
 
 fn file_stream_empty() -> FileStream {
@@ -786,6 +797,24 @@ pub fn file_stream_write(mut stream: FileStream, mut file_bytes: [u8],
     stream.position = end.to_u32()
     if stream.position > stream.eof { stream.eof = stream.position }
     FileTransferResult { code: FILE_OK, count: count }
+}
+
+// file_printf's write-then-position-EOF policy over caller-owned byte storage;
+// formatting itself stays at the host boundary. The write extends as usual,
+// then EOF is set to the resulting position, truncating any trailing old data.
+pub fn file_stream_write_text(mut stream: FileStream, mut file_bytes: [u8],
+                              text: [u8]) -> FileTransferResult {
+    if text.len() > 0xffffffff {
+        return FileTransferResult { code: FILE_ERR_OVERFLOW, count: 0 }
+    }
+    let written = file_stream_write(mut stream, mut file_bytes, text,
+        text.len().to_u32())
+    if written.code != FILE_OK { return written }
+    let eof_code = file_stream_set_eof(mut stream, stream.position)
+    if eof_code != FILE_OK {
+        return FileTransferResult { code: eof_code, count: written.count }
+    }
+    written
 }
 
 pub fn file_stream_read_from_position(mut stream: FileStream, file_bytes: [u8],
@@ -1310,6 +1339,77 @@ test "file datastore reads writes and validates entry table" {
     let first_field: [u8; 2] = [33, 65]
     let stored_record = file_datastore_read(full_store, 102000, first_field, mut out, 1)
     assert stored_record.code == FILE_OK && stored_record.found && out[0] == 7
+}
+
+test "file path boundaries and strip edge cases" {
+    assert TAG_FILES_STRING_LENGTH == 31
+    let max_path: [u8; 256] = [0; 256]
+    let max_name: [u8; 254] = [97; 254]
+    assert file_path_add_name(mut max_path, max_name) == FILE_OK
+    assert max_path[253] == 97 && max_path[254] == 0
+    let overlong_name: [u8; 255] = [97; 255]
+    let fresh_path: [u8; 256] = [0; 256]
+    assert file_path_add_name(mut fresh_path, overlong_name) == FILE_ERR_PATH_LENGTH
+
+    let leading: [u8; 256] = [0; 256]
+    tf_set_path(mut leading, b"\\lead.txt")
+    let leading_split = file_path_split(mut leading, true)
+    assert leading_split.code == FILE_OK && leading_split.directory_length == 0
+    assert tf_equals_at(leading, leading_split.filename.to_u64(), b"lead")
+    assert tf_equals_at(leading, leading_split.extension.to_u64(), b"txt")
+
+    let trailing_dot: [u8; 256] = [0; 256]
+    tf_set_path(mut trailing_dot, b"file.")
+    let trailing_split = file_path_split(mut trailing_dot, true)
+    assert trailing_split.code == FILE_OK && trailing_split.filename_length == 4
+    assert trailing_split.extension_length == 0
+    assert tf_equals_at(trailing_dot, trailing_split.filename.to_u64(), b"file")
+
+    let bare_name: [u8; 256] = [0; 256]
+    tf_set_path(mut bare_name, b"solo")
+    assert file_path_remove_name(mut bare_name) == FILE_OK && bare_name[0] == 0
+    assert directory_ensure_action(true) == TAG_FILES_DIRECTORY_DELETE_CONTENTS
+    assert directory_ensure_action(false) == TAG_FILES_DIRECTORY_CREATE
+
+    let path_bytes: [u8; 5] = [97, 92, 98, 46, 101]
+    assert tag_name_strip_path_offset(path_bytes) == 2
+    let no_slash: [u8; 3] = [97, 98, 99]
+    assert tag_name_strip_path_offset(no_slash) == 0
+    let trailing_separator: [u8; 3] = [97, 92, 0]
+    assert tag_name_strip_path_offset(trailing_separator[0..2]) == 2
+}
+
+test "file printf text writes and truncates at the new end" {
+    let content: [u8; 16] = [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
+    let opened = file_stream_open(FILE_PERMISSION_READ | FILE_PERMISSION_WRITE, 16)
+    assert opened.code == FILE_OK
+    let stream = opened.stream
+    assert file_stream_set_position(mut stream, 4) == FILE_OK
+    let written = file_stream_write_text(mut stream, mut content, b"XYZ")
+    assert written.code == FILE_OK && written.count == 3
+    assert stream.position == 7 && stream.eof == 7
+    assert content[3] == 68 && content[4] == 88 && content[5] == 89 &&
+        content[6] == 90
+    let out: [u8; 8] = [0; 8]
+    assert file_stream_read_from_position(mut stream, content, 0, 7, mut out).code == FILE_OK
+    assert out[4] == 88 && out[6] == 90
+    assert file_stream_read(mut stream, content, mut out, 8).code == FILE_ERR_EOF
+    let read_only = file_stream_open(FILE_PERMISSION_READ, 16).stream
+    assert file_stream_write_text(mut read_only, mut content, b"no").code == FILE_ERR_PERMISSION
+}
+
+test "file datastore rejects malformed entry names" {
+    let malformed: [u8; 102000] = [0; 102000]
+    let i: u64 = 0
+    while i < 255 {
+        malformed[i] = 65
+        i += 1
+    }
+    let out: [u8; 4] = [0; 4]
+    let read = file_datastore_read(malformed, 102000, b"alpha", mut out, 3)
+    assert read.code == FILE_ERR_DATASTORE_NAME && read.entry_index == 0
+    let write = file_datastore_write(mut malformed, 102000, b"alpha", b"xyz", 3)
+    assert write.code == FILE_ERR_DATASTORE_NAME && write.entry_index == 0
 }
 
 pub fn tag_name_strip_path_offset(name: [u8]) -> u64 {

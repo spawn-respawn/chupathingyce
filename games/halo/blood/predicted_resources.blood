@@ -1,0 +1,467 @@
+namespace chupa.halo
+
+// Predicted resource precache policy (port of games/halo/assets/cache/
+// predicted_resources.c and .h): the 8-byte predicted_resource layout,
+// the validity rules for bitmap/sound predictions, the ordered precache
+// classification and the sound definition's pitch-range permutation walk.
+//
+// Boundaries kept outside this module:
+// - tag lookup (`tag_get_group_tag`, the bitmap group's bitmap count and the
+//   sound definition's pitch-range/permutation blocks) is supplied by the
+//   caller as per-tag tables;
+// - `_texture_cache_bitmap_get_hardware_format` and
+//   `_sound_cache_sound_request` are the cache adapters' calls; this module
+//   decides which of them the block predicts, in order, and with which
+//   arguments (pitch range and permutation index);
+// - the C's once-per-run "bad resource" report is a caller-owned flag: use
+//   predicted_resources_first_invalid for the message.
+
+pub const PREDICTED_RESOURCES_TYPE_BITMAP: i16 = 0
+pub const PREDICTED_RESOURCES_TYPE_SOUND: i16 = 1
+
+pub const PREDICTED_RESOURCES_BYTES: u32 = 8
+pub const PREDICTED_RESOURCES_TYPE_OFFSET: u32 = 0
+pub const PREDICTED_RESOURCES_INDEX_OFFSET: u32 = 2
+pub const PREDICTED_RESOURCES_TAG_INDEX_OFFSET: u32 = 4
+
+// What the precache walk does with one predicted resource.
+pub const PREDICTED_RESOURCES_CLASS_BITMAP: u8 = 0
+pub const PREDICTED_RESOURCES_CLASS_SOUND: u8 = 1
+pub const PREDICTED_RESOURCES_CLASS_IGNORED: u8 = 2
+pub const PREDICTED_RESOURCES_CLASS_INVALID: u8 = 3
+
+// predicted_resources_read element decode results.
+pub const PREDICTED_RESOURCES_OK: u32 = 0
+pub const PREDICTED_RESOURCES_ERR_INDEX: u32 = 1
+pub const PREDICTED_RESOURCES_ERR_BUFFER: u32 = 2
+
+// predicted_resources.c's cache request arguments: a predicted bitmap asks
+// _texture_cache_bitmap_get_hardware_format with block FALSE and load TRUE,
+// and a predicted sound asks _sound_cache_sound_request with block FALSE,
+// load TRUE and reference FALSE.
+pub const PREDICTED_RESOURCES_BITMAP_BLOCK: bool = false
+pub const PREDICTED_RESOURCES_BITMAP_LOAD: bool = true
+pub const PREDICTED_RESOURCES_SOUND_BLOCK: bool = false
+pub const PREDICTED_RESOURCES_SOUND_LOAD: bool = true
+pub const PREDICTED_RESOURCES_SOUND_REFERENCE: bool = false
+
+// struct predicted_resource (predicted_resources.h): 8 bytes.
+@repr(C) @derive(Copy)
+pub struct PredictedResource {
+    type: i16,
+    resource_index: i16,
+    tag_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct PredictedResourceEntryResult {
+    code: u32,
+    resource: PredictedResource,
+}
+
+// sound_pitch_range's permutation fields the sound precache walk reads.
+@repr(C) @derive(Copy)
+pub struct PredictedResourcePitchRange {
+    actual_permutation_count: i16,
+    permutation_count: i32,
+}
+
+// One _sound_cache_sound_request the walk issues for a predicted sound.
+@repr(C) @derive(Copy)
+pub struct PredictedResourcePermutationRequest {
+    pitch_range_index: i32,
+    permutation_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct PredictedResourcesSummary {
+    total: i32,
+    bitmap_requests: i32,
+    sound_requests: i32,
+    ignored: i32,
+    invalid: i32,
+}
+
+fn predicted_resources_read_u16(bytes: [u8], at: u64) -> u16 {
+    bytes[at].to_u16() | (bytes[at + 1].to_u16() << 8)
+}
+
+fn predicted_resources_read_u32(bytes: [u8], at: u64) -> u32 {
+    bytes[at].to_u32() | (bytes[at + 1].to_u32() << 8) |
+        (bytes[at + 2].to_u32() << 16) | (bytes[at + 3].to_u32() << 24)
+}
+
+// predicted_resources_precache's TAG_BLOCK_GET_ELEMENT for the predicted
+// resources block: element `index` of the little-endian 8-byte records.
+pub fn predicted_resources_read(block: [u8], index: i32) ->
+    PredictedResourceEntryResult {
+    let empty = PredictedResource {
+        type: 0, resource_index: 0, tag_index: 0,
+    }
+    if index < 0 {
+        return PredictedResourceEntryResult {
+            code: PREDICTED_RESOURCES_ERR_INDEX,
+            resource: empty,
+        }
+    }
+    let start = index.to_u64() * PREDICTED_RESOURCES_BYTES.to_u64()
+    if start + PREDICTED_RESOURCES_BYTES.to_u64() > block.len() {
+        return PredictedResourceEntryResult {
+            code: PREDICTED_RESOURCES_ERR_BUFFER,
+            resource: empty,
+        }
+    }
+    PredictedResourceEntryResult {
+        code: PREDICTED_RESOURCES_OK,
+        resource: PredictedResource {
+            type: predicted_resources_read_u16(block, start).to_i16(),
+            resource_index:
+                predicted_resources_read_u16(block, start + 2).to_i16(),
+            tag_index:
+                predicted_resources_read_u32(block, start + 4).to_i32(),
+        },
+    }
+}
+
+// predicted_resource_valid: a bitmap prediction names a bitmap tag and one of
+// its bitmaps; a sound prediction names a sound definition tag. Any other
+// type is valid (the C switch leaves `valid` TRUE) but has no precache action.
+pub fn predicted_resources_valid(resource: PredictedResource,
+                                 tag_group_tag: u32,
+                                 bitmap_count: i32) -> bool {
+    if resource.type == PREDICTED_RESOURCES_TYPE_BITMAP {
+        return resource.tag_index != TAG_RUNTIME_NONE &&
+            tag_group_tag == BITMAP_GROUP_TAG &&
+            resource.resource_index >= 0 &&
+            resource.resource_index.to_i32() < bitmap_count
+    }
+    if resource.type == PREDICTED_RESOURCES_TYPE_SOUND {
+        return resource.tag_index != TAG_RUNTIME_NONE &&
+            tag_group_tag == SOUND_DEFINITION_TAG
+    }
+    true
+}
+
+pub fn predicted_resources_classify(resource: PredictedResource,
+                                    tag_group_tag: u32,
+                                    bitmap_count: i32) -> u8 {
+    if !predicted_resources_valid(resource, tag_group_tag, bitmap_count) {
+        return PREDICTED_RESOURCES_CLASS_INVALID
+    }
+    if resource.type == PREDICTED_RESOURCES_TYPE_BITMAP {
+        return PREDICTED_RESOURCES_CLASS_BITMAP
+    }
+    if resource.type == PREDICTED_RESOURCES_TYPE_SOUND {
+        return PREDICTED_RESOURCES_CLASS_SOUND
+    }
+    PREDICTED_RESOURCES_CLASS_IGNORED
+}
+
+// Resolves the caller-supplied tag tables for a resource's tag index: the
+// absolute index is the tag index's low 16 bits (a salt'd index still names
+// the same slot). Out-of-range tables mean no tag.
+fn predicted_resources_tag_group(resource: PredictedResource,
+                                 tag_group_tags: [u32]) -> u32 {
+    if resource.tag_index == TAG_RUNTIME_NONE { return 0 }
+    let absolute = (resource.tag_index.to_u32() & 0xffff).to_u64()
+    if absolute < tag_group_tags.len() { tag_group_tags[absolute] } else { 0 }
+}
+
+fn predicted_resources_bitmap_count(resource: PredictedResource,
+                                    bitmap_counts: [i32]) -> i32 {
+    if resource.tag_index == TAG_RUNTIME_NONE { return 0 }
+    let absolute = (resource.tag_index.to_u32() & 0xffff).to_u64()
+    if absolute < bitmap_counts.len() { bitmap_counts[absolute] } else { 0 }
+}
+
+// The precache walk's counts over one predicted_resources block: each valid
+// bitmap predicts one texture cache request, each valid sound one sound
+// definition precache, invalid entries are skipped (the first is reported)
+// and other types do nothing.
+pub fn predicted_resources_summary(resources: [PredictedResource],
+                                   tag_group_tags: [u32],
+                                   bitmap_counts: [i32]) ->
+                                   PredictedResourcesSummary {
+    let summary = PredictedResourcesSummary {
+        total: 0, bitmap_requests: 0, sound_requests: 0, ignored: 0,
+        invalid: 0,
+    }
+    let index: u64 = 0
+    while index < resources.len() {
+        let resource = resources[index]
+        summary.total += 1
+        let class = predicted_resources_classify(resource,
+            predicted_resources_tag_group(resource, tag_group_tags),
+            predicted_resources_bitmap_count(resource, bitmap_counts))
+        if class == PREDICTED_RESOURCES_CLASS_BITMAP {
+            summary.bitmap_requests += 1
+        } else if class == PREDICTED_RESOURCES_CLASS_SOUND {
+            summary.sound_requests += 1
+        } else if class == PREDICTED_RESOURCES_CLASS_IGNORED {
+            summary.ignored += 1
+        } else {
+            summary.invalid += 1
+        }
+        index += 1
+    }
+    summary
+}
+
+// The first invalid predicted resource's index, for the once-per-run report.
+pub fn predicted_resources_first_invalid(resources: [PredictedResource],
+                                         tag_group_tags: [u32],
+                                         bitmap_counts: [i32]) -> i32 {
+    let index: u64 = 0
+    while index < resources.len() {
+        let resource = resources[index]
+        if predicted_resources_classify(resource,
+            predicted_resources_tag_group(resource, tag_group_tags),
+            predicted_resources_bitmap_count(resource, bitmap_counts)) ==
+            PREDICTED_RESOURCES_CLASS_INVALID
+        {
+            return index.to_i32()
+        }
+        index += 1
+    }
+    TAG_RUNTIME_NONE
+}
+
+// predicted_resources_sound_precache's inner loop bound: each pitch range
+// requests permutations while the index is below both its
+// actual_permutation_count and its permutations block's count. A short is
+// compared against both in the C; non-positive bounds request nothing.
+pub fn predicted_resources_pitch_range_permutation_count(
+    actual_permutation_count: i16, permutation_count: i32) -> i32 {
+    if actual_permutation_count <= 0 || permutation_count <= 0 { return 0 }
+    let actual = actual_permutation_count.to_i32()
+    if actual < permutation_count { actual } else { permutation_count }
+}
+
+// Total _sound_cache_sound_request calls predicted_resources_sound_precache
+// issues for a sound definition's pitch ranges, in walk order.
+pub fn predicted_resources_sound_request_count(
+    ranges: [PredictedResourcePitchRange]) -> i64 {
+    let total: i64 = 0
+    let range_index: u64 = 0
+    while range_index < ranges.len() {
+        total += predicted_resources_pitch_range_permutation_count(
+            ranges[range_index].actual_permutation_count,
+            ranges[range_index].permutation_count).to_i64()
+        range_index += 1
+    }
+    total
+}
+
+// Writes the walk's (pitch range, permutation) requests in order, up to the
+// caller's buffer, and returns the total count the walk issues.
+pub fn predicted_resources_sound_requests(
+    ranges: [PredictedResourcePitchRange],
+    mut requests: [PredictedResourcePermutationRequest]) -> i64 {
+    let total: i64 = 0
+    let range_index: u64 = 0
+    while range_index < ranges.len() {
+        let count = predicted_resources_pitch_range_permutation_count(
+            ranges[range_index].actual_permutation_count,
+            ranges[range_index].permutation_count)
+        let permutation: i32 = 0
+        while permutation < count {
+            if total < requests.len().to_i64() {
+                requests[total.to_u64()] = PredictedResourcePermutationRequest {
+                    pitch_range_index: range_index.to_i32(),
+                    permutation_index: permutation.to_i16(),
+                }
+            }
+            total += 1
+            permutation += 1
+        }
+        range_index += 1
+    }
+    total
+}
+
+// ---- tests ----
+
+test "predicted resource layout and element read" {
+    assert std.mem.size_of<PredictedResource>() ==
+        PREDICTED_RESOURCES_BYTES
+    let block: [u8; 24] = [
+        0, 0, 2, 0, 0x10, 0, 0, 0, // bitmap, index 2, tag 0x00000010
+        1, 0, 0, 0, 0x05, 0x01, 0, 0, // sound, index 0, tag 0x00000105
+        7, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, // type 7, index -1, tag -1
+    ]
+    let first = predicted_resources_read(block, 0)
+    assert first.code == PREDICTED_RESOURCES_OK
+    assert first.resource.type == PREDICTED_RESOURCES_TYPE_BITMAP
+    assert first.resource.resource_index == 2
+    assert first.resource.tag_index == 0x10
+    let second = predicted_resources_read(block, 1)
+    assert second.resource.type == PREDICTED_RESOURCES_TYPE_SOUND
+    assert second.resource.tag_index == 0x105
+    let third = predicted_resources_read(block, 2)
+    assert third.resource.type == 7 && third.resource.resource_index == -1
+    assert third.resource.tag_index == -1
+    assert predicted_resources_read(block, -1).code ==
+        PREDICTED_RESOURCES_ERR_INDEX
+    assert predicted_resources_read(block, 3).code ==
+        PREDICTED_RESOURCES_ERR_BUFFER
+    let short: [u8; 7] = [0; 7]
+    assert predicted_resources_read(short, 0).code ==
+        PREDICTED_RESOURCES_ERR_BUFFER
+}
+
+test "predicted resource validity and classification" {
+    let bitmap = PredictedResource {
+        type: PREDICTED_RESOURCES_TYPE_BITMAP,
+        resource_index: 1,
+        tag_index: 0x00020001,
+    }
+    assert predicted_resources_valid(bitmap, BITMAP_GROUP_TAG, 2)
+    assert predicted_resources_classify(bitmap, BITMAP_GROUP_TAG, 2) ==
+        PREDICTED_RESOURCES_CLASS_BITMAP
+    assert !predicted_resources_valid(bitmap, BITMAP_GROUP_TAG, 1)
+    assert !predicted_resources_valid(bitmap, SOUND_DEFINITION_TAG, 2)
+    let no_tag = PredictedResource {
+        type: PREDICTED_RESOURCES_TYPE_BITMAP,
+        resource_index: 0,
+        tag_index: TAG_RUNTIME_NONE,
+    }
+    assert !predicted_resources_valid(no_tag, BITMAP_GROUP_TAG, 2)
+    assert predicted_resources_classify(no_tag, BITMAP_GROUP_TAG, 2) ==
+        PREDICTED_RESOURCES_CLASS_INVALID
+    let negative_index = PredictedResource {
+        type: PREDICTED_RESOURCES_TYPE_BITMAP,
+        resource_index: -1,
+        tag_index: 1,
+    }
+    assert !predicted_resources_valid(negative_index, BITMAP_GROUP_TAG, 2)
+    let sound = PredictedResource {
+        type: PREDICTED_RESOURCES_TYPE_SOUND,
+        resource_index: 0,
+        tag_index: 1,
+    }
+    assert predicted_resources_valid(sound, SOUND_DEFINITION_TAG, 0)
+    assert predicted_resources_classify(sound, SOUND_DEFINITION_TAG, 0) ==
+        PREDICTED_RESOURCES_CLASS_SOUND
+    assert !predicted_resources_valid(sound, BITMAP_GROUP_TAG, 0)
+    // An unknown type passes validity but has no precache action.
+    let other = PredictedResource {
+        type: 9, resource_index: 0, tag_index: 1,
+    }
+    assert predicted_resources_valid(other, BITMAP_GROUP_TAG, 2)
+    assert predicted_resources_classify(other, BITMAP_GROUP_TAG, 2) ==
+        PREDICTED_RESOURCES_CLASS_IGNORED
+}
+
+test "predicted resources summary and first invalid" {
+    let resources: [PredictedResource; 5] = [
+        PredictedResource { type: 0, resource_index: 0, tag_index: 4 },
+        PredictedResource { type: 1, resource_index: 0, tag_index: 5 },
+        PredictedResource { type: 0, resource_index: 3, tag_index: 4 },
+        PredictedResource { type: 0, resource_index: 1, tag_index: 6 },
+        PredictedResource { type: 2, resource_index: 0, tag_index: 4 },
+    ]
+    // Absolute index 4 is a bitmap with two bitmaps; 5 a sound definition;
+    // 6 a sound definition (so its bitmap prediction is invalid).
+    let groups: [u32; 8] = [
+        0, 0, 0, 0, BITMAP_GROUP_TAG, SOUND_DEFINITION_TAG,
+        SOUND_DEFINITION_TAG, 0,
+    ]
+    let bitmap_counts: [i32; 8] = [0, 0, 0, 0, 2, 0, 0, 0]
+    let summary = predicted_resources_summary(resources, groups,
+        bitmap_counts)
+    assert summary.total == 5
+    assert summary.bitmap_requests == 1
+    assert summary.sound_requests == 1
+    assert summary.invalid == 2
+    assert summary.ignored == 1
+    assert predicted_resources_first_invalid(resources, groups,
+        bitmap_counts) == 2
+    // The salted tag index (salt in the high 16 bits) resolves the same slot.
+    let salted: [PredictedResource; 1] = [
+        PredictedResource {
+            type: 0, resource_index: 1, tag_index: 0x00010004,
+        },
+    ]
+    assert predicted_resources_summary(salted, groups,
+        bitmap_counts).bitmap_requests == 1
+    let all_valid: [PredictedResource; 1] = [
+        PredictedResource { type: 1, resource_index: 0, tag_index: 5 },
+    ]
+    assert predicted_resources_first_invalid(all_valid, groups,
+        bitmap_counts) == TAG_RUNTIME_NONE
+}
+
+test "predicted sound pitch range permutation walk" {
+    assert predicted_resources_pitch_range_permutation_count(3, 5) == 3
+    assert predicted_resources_pitch_range_permutation_count(5, 3) == 3
+    assert predicted_resources_pitch_range_permutation_count(0, 5) == 0
+    assert predicted_resources_pitch_range_permutation_count(3, 0) == 0
+    assert predicted_resources_pitch_range_permutation_count(-2, 5) == 0
+    assert predicted_resources_pitch_range_permutation_count(3, -1) == 0
+    let ranges: [PredictedResourcePitchRange; 3] = [
+        PredictedResourcePitchRange {
+            actual_permutation_count: 2, permutation_count: 4,
+        },
+        // No permutations block: nothing requested even though actual is 5.
+        PredictedResourcePitchRange {
+            actual_permutation_count: 5, permutation_count: 0,
+        },
+        PredictedResourcePitchRange {
+            actual_permutation_count: 3, permutation_count: 3,
+        },
+    ]
+    assert predicted_resources_sound_request_count(ranges) == 5
+    let requests: [PredictedResourcePermutationRequest; 8] = [
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 0, permutation_index: 0,
+        },
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 0, permutation_index: 0,
+        },
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 0, permutation_index: 0,
+        },
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 0, permutation_index: 0,
+        },
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 0, permutation_index: 0,
+        },
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 0, permutation_index: 0,
+        },
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 0, permutation_index: 0,
+        },
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 0, permutation_index: 0,
+        },
+    ]
+    assert predicted_resources_sound_requests(ranges, mut requests) == 5
+    assert requests[0].pitch_range_index == 0 &&
+        requests[0].permutation_index == 0
+    assert requests[1].pitch_range_index == 0 &&
+        requests[1].permutation_index == 1
+    assert requests[2].pitch_range_index == 2 &&
+        requests[2].permutation_index == 0
+    assert requests[4].pitch_range_index == 2 &&
+        requests[4].permutation_index == 2
+    // A buffer shorter than the walk still returns the total; the extra
+    // entries do not overwrite past the buffer.
+    let small: [PredictedResourcePermutationRequest; 2] = [
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 9, permutation_index: 9,
+        },
+        PredictedResourcePermutationRequest {
+            pitch_range_index: 9, permutation_index: 9,
+        },
+    ]
+    assert predicted_resources_sound_requests(ranges, mut small) == 5
+    assert small[0].pitch_range_index == 0 && small[1].permutation_index == 1
+    let none: [PredictedResourcePitchRange; 0] = []
+    assert predicted_resources_sound_request_count(none) == 0
+    assert PREDICTED_RESOURCES_BITMAP_BLOCK == false
+    assert PREDICTED_RESOURCES_BITMAP_LOAD
+    assert PREDICTED_RESOURCES_SOUND_BLOCK == false
+    assert PREDICTED_RESOURCES_SOUND_LOAD && !PREDICTED_RESOURCES_SOUND_REFERENCE
+}

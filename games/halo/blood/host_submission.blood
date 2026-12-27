@@ -1,0 +1,85 @@
+namespace chupa.halo
+
+// Native submission adapter contract (games/halo/native/host_submission.c).
+// The C unit compiles engine/render/submission3.c under CHUPA_BLOOD_RENDER with
+// renamed native_* entry points, then marshals each call through the 88-byte
+// render call descriptor declared in render_bridge.blood. `chupa_host_render_policy`
+// owns dispatch into the Blood render submission policy; this module records
+// only the opcode, argument-slot and status shape so it stays complementary to
+// render_bridge.blood rather than duplicating the descriptor or its bridge.
+
+pub const HOST_SUBMISSION_OP_VALIDATE: u32 = 0
+pub const HOST_SUBMISSION_OP_POPULATE: u32 = 1
+pub const HOST_SUBMISSION_OP_FRAME_BEGIN: u32 = 2
+pub const HOST_SUBMISSION_OP_FRAME_SHADOW: u32 = 3
+pub const HOST_SUBMISSION_OP_FRAME_COLOR: u32 = 4
+pub const HOST_SUBMISSION_OP_FRAME_PARTICLE: u32 = 5
+pub const HOST_SUBMISSION_OP_COUNT: u32 = 6
+pub const HOST_SUBMISSION_ARG_SLOTS: u64 = 9
+pub const HOST_SUBMISSION_DESCRIPTOR_BYTES: u64 = 88
+pub const HOST_SUBMISSION_STATUS_ACCEPTED: u32 = 1
+pub const HOST_SUBMISSION_STATUS_REJECTED: u32 = 0
+
+@derive(Copy)
+pub struct HostSubmissionShape {
+    valid: bool,
+    args: u32,
+    floats: u32,
+}
+
+// Per-op used slot counts from host_submission.c:
+//   validate       a0..a4  (scene, skin, has_skin, counts, counts_len)
+//   populate       a0..a8  (scene, skin, has_skin, submission, instances,
+//                           primitives and their lengths)
+//   frame_begin    a0..a5 plus f0/f1 (aspect, elapsed)
+//   frame_shadow   a0..a3
+//   frame_color    a0..a3
+//   frame_particle a0..a3 (last slot carries the result buffer pointer)
+pub fn host_submission_shape(op: u32) -> HostSubmissionShape {
+    if op == HOST_SUBMISSION_OP_VALIDATE {
+        HostSubmissionShape { valid: true, args: 5, floats: 0 }
+    } else if op == HOST_SUBMISSION_OP_POPULATE {
+        HostSubmissionShape { valid: true, args: 9, floats: 0 }
+    } else if op == HOST_SUBMISSION_OP_FRAME_BEGIN {
+        HostSubmissionShape { valid: true, args: 6, floats: 2 }
+    } else if op == HOST_SUBMISSION_OP_FRAME_SHADOW ||
+               op == HOST_SUBMISSION_OP_FRAME_COLOR ||
+               op == HOST_SUBMISSION_OP_FRAME_PARTICLE {
+        HostSubmissionShape { valid: true, args: 4, floats: 0 }
+    } else {
+        HostSubmissionShape { valid: false, args: 0, floats: 0 }
+    }
+}
+
+// call_policy writes the policy status into the descriptor and treats any
+// nonzero status as success; particle calls return a zero result on rejection.
+pub fn host_submission_accepted(status: u32) -> bool {
+    status != HOST_SUBMISSION_STATUS_REJECTED
+}
+
+// The descriptor is op/status (u32+u32), nine u64 argument slots and two f32
+// scalar inputs: 8 + 72 + 8 = 88 bytes.
+pub fn host_submission_descriptor_bytes() -> u64 {
+    8 + HOST_SUBMISSION_ARG_SLOTS * 8 + 8
+}
+
+test "host submission op shapes fit the render call descriptor" {
+    assert HOST_SUBMISSION_DESCRIPTOR_BYTES == 88
+    assert host_submission_descriptor_bytes() == HOST_SUBMISSION_DESCRIPTOR_BYTES
+    let validate = host_submission_shape(HOST_SUBMISSION_OP_VALIDATE)
+    assert validate.valid && validate.args == 5 && validate.floats == 0
+    let populate = host_submission_shape(HOST_SUBMISSION_OP_POPULATE)
+    assert populate.valid && populate.args == 9 && populate.floats == 0
+    let begin = host_submission_shape(HOST_SUBMISSION_OP_FRAME_BEGIN)
+    assert begin.valid && begin.args == 6 && begin.floats == 2
+    let shadow = host_submission_shape(HOST_SUBMISSION_OP_FRAME_SHADOW)
+    assert shadow.valid && shadow.args == 4 && shadow.floats == 0
+    let color = host_submission_shape(HOST_SUBMISSION_OP_FRAME_COLOR)
+    assert color.valid && color.args == 4 && color.floats == 0
+    let particle = host_submission_shape(HOST_SUBMISSION_OP_FRAME_PARTICLE)
+    assert particle.valid && particle.args == 4 && particle.floats == 0
+    let invalid = host_submission_shape(HOST_SUBMISSION_OP_COUNT)
+    assert !invalid.valid && invalid.args == 0 && invalid.floats == 0
+    assert host_submission_accepted(HOST_SUBMISSION_STATUS_ACCEPTED)
+    assert !host_submission_accepted(HOST_SUBMISSION_STATUS_REJECTED)
+}
