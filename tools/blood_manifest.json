@@ -1473,7 +1473,7 @@
     },
     "games/halo/blood/bsp3d.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/bsp3d.c",
         "games/halo/maps/bsp3d.h"
@@ -1512,7 +1512,7 @@
     },
     "games/halo/blood/cluster_partitions.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/cluster_partitions.c",
         "games/halo/structures/cluster_partitions.h"
@@ -1642,7 +1642,7 @@
     },
     "games/halo/blood/detail_object_definitions.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/detail_object_definitions.c",
         "games/halo/structures/detail_object_definitions.h"
@@ -1707,7 +1707,7 @@
     },
     "games/halo/blood/fog_definitions.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/scenario/fog_definitions.c",
         "games/halo/maps/scenario/fog_definitions.h"
@@ -1733,7 +1733,7 @@
     },
     "games/halo/blood/intermediate_radiosity.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/radiosity/intermediate_radiosity.c"
       ],
@@ -1744,7 +1744,7 @@
     },
     "games/halo/blood/leaf_map.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/leaf_map.c",
         "games/halo/structures/leaf_map.h"
@@ -1781,7 +1781,7 @@
     },
     "games/halo/blood/map_share_client.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/sharing/map_share_client.c"
       ],
@@ -1792,7 +1792,7 @@
     },
     "games/halo/blood/map_share_host.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/sharing/map_share_host.c"
       ],
@@ -1803,7 +1803,7 @@
     },
     "games/halo/blood/map_share_wire.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/sharing/map_share_wire.c"
       ],
@@ -1834,7 +1834,7 @@
     },
     "games/halo/blood/model_animation_definitions.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/models/model_animation_definitions.c",
         "games/halo/models/model_animation_definitions.h"
@@ -1847,7 +1847,7 @@
     },
     "games/halo/blood/model_animations.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/models/model_animations.c"
       ],
@@ -1858,7 +1858,7 @@
     },
     "games/halo/blood/model_definitions.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/models/model_definitions.c",
         "games/halo/models/model_definitions.h"
@@ -1871,7 +1871,7 @@
     },
     "games/halo/blood/models.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/models/models.c",
         "games/halo/models/models.h"
@@ -1884,7 +1884,7 @@
     },
     "games/halo/blood/multiplayer_scenario_description.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/scenario/multiplayer_scenario_description.c",
         "games/halo/maps/scenario/multiplayer_scenario_description.h"
@@ -1897,7 +1897,7 @@
     },
     "games/halo/blood/native_bsp_mesh.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/native_bsp_mesh.c",
         "games/halo/structures/native_bsp_mesh.h"
@@ -1995,7 +1995,7 @@
     },
     "games/halo/blood/radiosity.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/radiosity/radiosity.c",
         "games/halo/structures/radiosity/radiosity.h"
@@ -2008,7 +2008,7 @@
     },
     "games/halo/blood/radiosity_io.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/radiosity/radiosity_io.c",
         "games/halo/structures/radiosity/radiosity_io.h"
@@ -2021,7 +2021,7 @@
     },
     "games/halo/blood/render.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render.c",
         "games/halo/render/render.h"
@@ -2034,7 +2034,7 @@
     },
     "games/halo/blood/render_cameras.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render_cameras.c",
         "games/halo/render/render_cameras.h"
@@ -2047,7 +2047,7 @@
     },
     "games/halo/blood/render_contrails.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render_contrails.c"
       ],
@@ -2058,7 +2058,7 @@
     },
     "games/halo/blood/render_debug.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render_debug.c",
         "games/halo/render/render_debug.h"
@@ -2071,7 +2071,7 @@
     },
     "games/halo/blood/render_detail_objects.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render_detail_objects.c"
       ],
@@ -2082,7 +2082,7 @@
     },
     "games/halo/blood/render_media.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render_media.c"
       ],
@@ -2093,7 +2093,7 @@
     },
     "games/halo/blood/render_objects.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render_objects.c"
       ],
@@ -2104,7 +2104,7 @@
     },
     "games/halo/blood/render_particles.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render_particles.c",
         "games/halo/render/render_particles.h"
@@ -2117,7 +2117,7 @@
     },
     "games/halo/blood/render_sky.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render_sky.c"
       ],
@@ -2128,7 +2128,7 @@
     },
     "games/halo/blood/render_sprite.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/render_sprite.c",
         "games/halo/render/render_sprite.h"
@@ -2141,7 +2141,7 @@
     },
     "games/halo/blood/scenario.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/scenario/scenario.c",
         "games/halo/maps/scenario/scenario.h"
@@ -2154,7 +2154,7 @@
     },
     "games/halo/blood/scenario_definitions.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/scenario/scenario_definitions.c",
         "games/halo/maps/scenario/scenario_definitions.h"
@@ -2193,7 +2193,7 @@
     },
     "games/halo/blood/sky_definitions.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/scenario/sky_definitions.c",
         "games/halo/maps/scenario/sky_definitions.h"
@@ -2261,7 +2261,7 @@
     },
     "games/halo/blood/structure_bsp_definitions.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/structure_bsp_definitions.c",
         "games/halo/structures/structure_bsp_definitions.h"
@@ -2274,7 +2274,7 @@
     },
     "games/halo/blood/structure_detail_objects.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/structure_detail_objects.c"
       ],
@@ -2285,7 +2285,7 @@
     },
     "games/halo/blood/structure_lens_flares.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/structure_lens_flares.c",
         "games/halo/structures/structure_lens_flares.h"
@@ -2298,7 +2298,7 @@
     },
     "games/halo/blood/structure_render.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/structure_render.c",
         "games/halo/structures/structure_render.h"
@@ -2311,7 +2311,7 @@
     },
     "games/halo/blood/structure_runtime_decals.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/structure_runtime_decals.c"
       ],
@@ -2322,7 +2322,7 @@
     },
     "games/halo/blood/structure_visibility.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/structure_visibility.c",
         "games/halo/structures/structure_visibility.h"
@@ -2335,7 +2335,7 @@
     },
     "games/halo/blood/structures.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/structures/structures.c",
         "games/halo/structures/structures.h"
@@ -2570,7 +2570,7 @@
     },
     "games/halo/blood/triangle_strips.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/render/triangle_strips.c",
         "games/halo/render/triangle_strips.h"
@@ -2583,7 +2583,7 @@
     },
     "games/halo/blood/wind.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/scenario/wind.c",
         "games/halo/maps/scenario/wind.h"
@@ -2596,7 +2596,7 @@
     },
     "games/halo/blood/wind_definitions.blood": {
       "kind": "implementation",
-      "status": "extracted",
+      "status": "not-extracted",
       "c_reference": [
         "games/halo/maps/scenario/wind_definitions.c",
         "games/halo/maps/scenario/wind_definitions.h"
