@@ -1,0 +1,3379 @@
+namespace chupa.halo
+
+// Portable Halo Xbox / Halo PC tag validation policy (port of
+// games/halo/tags/validation/tag_validate.c, using the generated tables in
+// tag_schema_xbox_tables.blood and tag_schema_pc_tables.blood).
+//
+// The caller owns the tag-cache bytes, the claim bitmap, the alias/shared
+// extent and overlap tables, the tag cache metadata and check verdicts.
+// Addresses live in the same aligned 32-bit window as mcc_validate.blood
+// (TAG_VALIDATION_TAG_BASE) so null stays 0 and tag pointers are offsets into
+// the caller's byte buffer.
+//
+// Service boundaries kept outside this pure module:
+// - tag cache loading, the map file, vertex/index buffer GPU registration and
+//   the room allocator past the tags (the loader provides state.room_next /
+//   room_end; this module only advances that bump room when enabled);
+// - schema check callbacks and their runtime tag/geometry queries
+//   (field->check): callers supply `check_accept` verdicts by generated check
+//   ID; an omitted entry is accepted at this boundary. Host check functions
+//   can use tag_validate_contains, tag_validate_tag_get,
+//   tag_validate_vertex_buffer_data, tag_validate_index_buffer_data and
+//   tag_validate_any_claimed against the same state;
+// - name-keyed and mode-specific repairs (Stubbs/Shadowrun/OpenSauce/Halo 3
+//   layouts, scenario palette limits, animation graph recovery, collision
+//   edge rings, particle constants, map_kind_owns_data, hs_syntax_data) and
+//   report/log message formatting remain host policy. This module records
+//   counts and performs the portable corrections only;
+// - Forge's kept-state/other-tags validator, console claim-allocation skip,
+//   and mode layout selection call tag_validate_tags_layout with caller-owned
+//   state; layout buffer length/claims capacity are enforced in the pure
+//   module (the effective cache size is clamped to the supplied tag buffer).
+
+pub const TAG_VALIDATION_DEPTH: u32 = 32
+pub const TAG_VALIDATION_TAG_BASE: u32 = 0x80000000
+pub const TAG_VALIDATION_NONE: i32 = -1
+pub const TAG_VALIDATION_EMPTY_NAME: u32 = 0xfffffff0
+pub const TAG_VALIDATION_HEADER_BYTES: u32 = 0x24
+pub const TAG_VALIDATION_PC_HEADER_BYTES: u32 = 0x28
+pub const TAG_VALIDATION_PC_SIGNATURE_OFFSET: u32 = 0x24
+pub const TAG_VALIDATION_INSTANCE_BYTES: u32 = 0x20
+pub const TAG_VALIDATION_BSP_HEADER_BYTES: u32 = 0x18
+pub const TAG_VALIDATION_BLOCK_BYTES: u32 = 12
+pub const TAG_VALIDATION_BUFFER_BYTES: u32 = 12
+pub const TAG_VALIDATION_MAXIMUM_TAG_COUNT: u32 = 65535
+pub const TAG_VALIDATION_MAXIMUM_TAG_NAME_LENGTH: u32 = 256
+pub const TAG_VALIDATION_MAXIMUM_LOGGED_CORRECTIONS: i32 = 64
+pub const TAG_VALIDATION_MAXIMUM_LOGGED_STUBBS_CORRECTIONS: i32 = 8
+pub const TAG_VALIDATION_MAXIMUM_LOGGED_COPIES: i32 = 16
+pub const TAG_VALIDATION_MAXIMUM_COPIES: i32 = 4096
+pub const TAG_VALIDATION_MAXIMUM_COPIED_BYTES: u32 = 0x400000
+pub const TAG_VALIDATION_MAXIMUM_OVERLAP_PASSES: u32 = 4
+pub const TAG_VALIDATION_MAXIMUM_SHARED_OVERLAPS: i32 = 8192
+pub const TAG_VALIDATION_MAXIMUM_SHARED_AS_OTHERS: i32 = 64
+pub const TAG_VALIDATION_MAXIMUM_SHARED_EXTENT_PROBES: u32 = 64
+pub const TAG_VALIDATION_MAXIMUM_SHARED_WALK_FACTOR: u32 = 4
+pub const TAG_VALIDATION_SHARED_TAG_ENTRIES: u32 = 1 << 16
+pub const TAG_VALIDATION_SHARED_BSP_ENTRIES: u32 = 1 << 14
+
+pub const TAG_VALIDATION_CLAIM_BITS: u32 = 32
+pub const TAG_VALIDATION_CLAIM_CACHE_SIZE: u32 = 0x06000000
+pub const TAG_VALIDATION_DEFAULT_CACHE_SIZE: u32 = 0x01600000
+pub const TAG_VALIDATION_PC_CACHE_SIZE: u32 = 0x01700000
+
+pub const TAG_VALIDATION_TAGS_SIGNATURE: u32 = 0x74616773
+pub const TAG_VALIDATION_BSP_SIGNATURE: u32 = 0x73627370
+pub const TAG_VALIDATION_BSP_GROUP: u32 = 0x73627370
+pub const TAG_VALIDATION_SCENARIO_GROUP: u32 = 0x73636e72
+pub const TAG_VALIDATION_MODEL_GROUP_ALIAS: u32 = 0x6d6f6465
+pub const TAG_VALIDATION_MODEL_GROUP_PC: u32 = 0x6d6f6432
+
+pub const TAG_VALIDATION_PASS_EXTENTS: u32 = 0
+pub const TAG_VALIDATION_PASS_VALUES: u32 = 1
+pub const TAG_VALIDATION_PASS_CHECKS: u32 = 2
+
+pub const TAG_VALIDATION_LAYOUT_FLAG_PC_HEADER: u32 = 1
+pub const TAG_VALIDATION_LAYOUT_FLAG_TOOL_MAXIMA_KEPT: u32 = 2
+pub const TAG_VALIDATION_LAYOUT_FLAG_FILE_DATA_ELSEWHERE: u32 = 4
+pub const TAG_VALIDATION_LAYOUT_FLAG_UNCOMPRESSED_BSP_VERTICES: u32 = 8
+pub const TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED: u32 = 16
+pub const TAG_VALIDATION_LAYOUT_FLAG_PC_SHADER_TYPES: u32 = 32
+
+pub const TAG_VALIDATION_SCHEMA_XBOX: u32 = 0
+pub const TAG_VALIDATION_SCHEMA_PC: u32 = 1
+pub const TAG_VALIDATION_SCHEMA_NONE: u32 = 2
+
+@repr(C) @derive(Copy)
+pub struct TagValidationLayout {
+    source: u32,
+    flags: u32,
+    cache_size: u32,
+}
+
+pub const TAG_VALIDATION_LAYOUT_XBOX: TagValidationLayout = TagValidationLayout {
+    source: TAG_VALIDATION_SCHEMA_XBOX,
+    flags: 0,
+    cache_size: TAG_VALIDATION_CLAIM_CACHE_SIZE,
+}
+
+pub const TAG_VALIDATION_LAYOUT_PC: TagValidationLayout = TagValidationLayout {
+    source: TAG_VALIDATION_SCHEMA_PC,
+    flags: TAG_VALIDATION_LAYOUT_FLAG_PC_HEADER |
+        TAG_VALIDATION_LAYOUT_FLAG_TOOL_MAXIMA_KEPT |
+        TAG_VALIDATION_LAYOUT_FLAG_FILE_DATA_ELSEWHERE |
+        TAG_VALIDATION_LAYOUT_FLAG_UNCOMPRESSED_BSP_VERTICES |
+        TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED |
+        TAG_VALIDATION_LAYOUT_FLAG_PC_SHADER_TYPES,
+    cache_size: TAG_VALIDATION_PC_CACHE_SIZE,
+}
+
+pub fn tag_validation_layout_xbox(cache_size: u32) -> TagValidationLayout {
+    TagValidationLayout {
+        source: TAG_VALIDATION_SCHEMA_XBOX,
+        flags: 0,
+        cache_size: cache_size,
+    }
+}
+
+pub fn tag_validation_layout_pc(cache_size: u32) -> TagValidationLayout {
+    TagValidationLayout {
+        source: TAG_VALIDATION_SCHEMA_PC,
+        flags: TAG_VALIDATION_LAYOUT_FLAG_PC_HEADER |
+            TAG_VALIDATION_LAYOUT_FLAG_TOOL_MAXIMA_KEPT |
+            TAG_VALIDATION_LAYOUT_FLAG_FILE_DATA_ELSEWHERE |
+            TAG_VALIDATION_LAYOUT_FLAG_UNCOMPRESSED_BSP_VERTICES |
+            TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED |
+            TAG_VALIDATION_LAYOUT_FLAG_PC_SHADER_TYPES,
+        cache_size: cache_size,
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct TagSchemaRef {
+    source: u32,
+    index: u32,
+}
+
+pub const TAG_SCHEMA_REF_NONE: TagSchemaRef = TagSchemaRef {
+    source: TAG_VALIDATION_SCHEMA_NONE,
+    index: 0,
+}
+
+@repr(C) @derive(Copy)
+pub struct TagSchemaField {
+    key: u32,
+    kind: u32,
+    size: i32,
+    count: i32,
+    flags: u32,
+    offset: i32,
+    maximum: i32,
+    target_level: i32,
+    target_offset: i32,
+    definition: u32,
+    groups: u32,
+    check: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct TagSchemaDefinition {
+    size: i32,
+    first_field: u32,
+    field_count: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct TagSchemaGroup {
+    found: bool,
+    tag: u32,
+    parent0: u32,
+    parent1: u32,
+    has_definition: bool,
+    definition: TagSchemaRef,
+}
+
+@repr(C) @derive(Copy)
+pub struct TagExtentKind {
+    source: u32,
+    index: u32,
+    is_data: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct TagSharedExtent {
+    occupied: bool,
+    offset: u32,
+    size: u32,
+    kind: TagExtentKind,
+    longest_size: u32,
+    longest_kind: TagExtentKind,
+}
+
+@repr(C) @derive(Copy)
+pub struct TagSharedOverlap {
+    offset: u32,
+    size: u32,
+    hash: u32,
+    tag_index: i32,
+    walked: bool,
+    as_other: bool,
+}
+
+@repr(C) @derive(Copy)
+struct TagCopyExtent {
+    first: u32,
+    end: u32,
+}
+
+pub fn tag_shared_extent_empty() -> TagSharedExtent {
+    TagSharedExtent {
+        occupied: false,
+        offset: 0,
+        size: 0,
+        kind: TagExtentKind { source: TAG_VALIDATION_SCHEMA_NONE, index: 0, is_data: false },
+        longest_size: 0,
+        longest_kind: TagExtentKind { source: TAG_VALIDATION_SCHEMA_NONE, index: 0, is_data: false },
+    }
+}
+
+pub fn tag_shared_overlap_empty() -> TagSharedOverlap {
+    TagSharedOverlap {
+        offset: 0,
+        size: 0,
+        hash: 0,
+        tag_index: TAG_VALIDATION_NONE,
+        walked: false,
+        as_other: false,
+    }
+}
+
+fn tag_copy_extent_empty() -> TagCopyExtent {
+    TagCopyExtent { first: 0, end: 0 }
+}
+
+@repr(C) @derive(Copy)
+struct TagValidationFrame {
+    address: u32,
+    definition: TagSchemaRef,
+    field_key: u32,
+    element_index: i32,
+}
+
+@repr(C)
+struct TagValidationContext {
+    region_base: u32,
+    region_size: u32,
+    vertex_buffers: u32,
+    vertex_buffer_count: i32,
+    index_buffers: u32,
+    index_buffer_count: i32,
+    tag_index: i32,
+    pass: u32,
+    refused: bool,
+    corrections: i32,
+    shared_size: u32,
+    frames: [TagValidationFrame; 32],
+    depth: u32,
+    structure: u32,
+    field_key: u32,
+    checks: u32,
+}
+
+@repr(C)
+pub struct TagValidationState {
+    layout: TagValidationLayout,
+    header: u32,
+    tag_cache_size: u32,
+    tag_data_size: u32,
+    file_length: i32,
+    corrections: i32,
+    overlaps: i32,
+    overlaps_unremembered: bool,
+    overlap_count: i32,
+    tag_overlap_count: i32,
+    as_other_count: i32,
+    tag_as_other_count: i32,
+    copy_first: u32,
+    copy_end: u32,
+    copy_bytes: u32,
+    copy_count: i32,
+    copy_extents: [TagCopyExtent; 4096],
+    shared_roots: [u8; 8192],
+    room_enabled: bool,
+    room_next: u32,
+    room_end: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct TagValidationOutcome {
+    accepted: bool,
+    refused: bool,
+    corrections: i32,
+    total_corrections: i32,
+    overlaps: i32,
+    copies: i32,
+    copied_bytes: u32,
+    checks: u32,
+}
+
+fn tag_validation_empty_frame() -> TagValidationFrame {
+    TagValidationFrame {
+        address: 0,
+        definition: TAG_SCHEMA_REF_NONE,
+        field_key: 0xffffffff,
+        element_index: TAG_VALIDATION_NONE,
+    }
+}
+
+fn tag_validation_empty_context() -> TagValidationContext {
+    TagValidationContext {
+        region_base: 0,
+        region_size: 0,
+        vertex_buffers: 0,
+        vertex_buffer_count: 0,
+        index_buffers: 0,
+        index_buffer_count: 0,
+        tag_index: TAG_VALIDATION_NONE,
+        pass: TAG_VALIDATION_PASS_EXTENTS,
+        refused: false,
+        corrections: 0,
+        shared_size: 0,
+        frames: [tag_validation_empty_frame(); 32],
+        depth: 0,
+        structure: 0,
+        field_key: 0xffffffff,
+        checks: 0,
+    }
+}
+
+pub fn tag_validation_state_new(layout: TagValidationLayout) -> TagValidationState {
+    TagValidationState {
+        layout: layout,
+        header: 0,
+        tag_cache_size: 0,
+        tag_data_size: 0,
+        file_length: 0,
+        corrections: 0,
+        overlaps: 0,
+        overlaps_unremembered: false,
+        overlap_count: 0,
+        tag_overlap_count: 0,
+        as_other_count: 0,
+        tag_as_other_count: 0,
+        copy_first: 0,
+        copy_end: 0,
+        copy_bytes: 0,
+        copy_count: 0,
+        copy_extents: [tag_copy_extent_empty(); 4096],
+        shared_roots: [0; 8192],
+        room_enabled: false,
+        room_next: 0,
+        room_end: 0,
+    }
+}
+
+// Loader boundary: enable the bump room past the tags (Xbox addresses, 16-byte
+// aligned consumption). Disabled by default, as on Xbox maps and the standalone
+// validator.
+pub fn tag_validation_enable_room(mut state: TagValidationState, next: u32, end: u32) {
+    state.room_enabled = true
+    state.room_next = next
+    state.room_end = end
+}
+
+pub fn tag_validation_disable_room(mut state: TagValidationState) {
+    state.room_enabled = false
+    state.room_next = 0
+    state.room_end = 0
+}
+
+fn tag_validation_empty_outcome() -> TagValidationOutcome {
+    TagValidationOutcome {
+        accepted: false,
+        refused: true,
+        corrections: 0,
+        total_corrections: 0,
+        overlaps: 0,
+        copies: 0,
+        copied_bytes: 0,
+        checks: 0,
+    }
+}
+
+fn tag_validation_outcome(state: TagValidationState, accepted: bool,
+                          corrections: i32, checks: u32) -> TagValidationOutcome {
+    TagValidationOutcome {
+        accepted: accepted,
+        refused: !accepted,
+        corrections: corrections,
+        total_corrections: state.corrections,
+        overlaps: state.overlaps,
+        copies: state.copy_count,
+        copied_bytes: state.copy_bytes,
+        checks: checks,
+    }
+}
+
+fn tv_terminator_field() -> TagSchemaField {
+    TagSchemaField {
+        key: 0xffffffff,
+        kind: SCHEMA_FIELD_TERMINATOR,
+        size: 0,
+        count: 0,
+        flags: 0,
+        offset: 0,
+        maximum: 0,
+        target_level: 0,
+        target_offset: 0,
+        definition: SCHEMA_NONE_INDEX,
+        groups: SCHEMA_NONE_INDEX,
+        check: SCHEMA_NONE_INDEX,
+    }
+}
+
+fn tv_schema_field(source: u32, index: u32) -> TagSchemaField {
+    if source == TAG_VALIDATION_SCHEMA_XBOX {
+        if index.to_u64() >= XBOX_SCHEMA_FIELDS.len() { return tv_terminator_field() }
+        let f = XBOX_SCHEMA_FIELDS[index.to_u64()]
+        TagSchemaField {
+            key: index,
+            kind: f.kind,
+            size: f.size.to_i32(),
+            count: f.count.to_i32(),
+            flags: f.flags,
+            offset: f.offset,
+            maximum: f.maximum,
+            target_level: f.target_level,
+            target_offset: f.target_offset,
+            definition: f.definition,
+            groups: f.groups,
+            check: f.check,
+        }
+    } else if source == TAG_VALIDATION_SCHEMA_PC {
+        if index.to_u64() >= PC_SCHEMA_FIELDS.len() { return tv_terminator_field() }
+        let f = PC_SCHEMA_FIELDS[index.to_u64()]
+        TagSchemaField {
+            key: index,
+            kind: f.kind,
+            size: f.size.to_i32(),
+            count: f.count.to_i32(),
+            flags: f.flags,
+            offset: f.offset,
+            maximum: f.maximum,
+            target_level: f.target_level,
+            target_offset: f.target_offset,
+            definition: f.definition,
+            groups: f.groups,
+            check: f.check,
+        }
+    } else {
+        tv_terminator_field()
+    }
+}
+
+pub fn tag_schema_definition(definition: TagSchemaRef) -> TagSchemaDefinition {
+    if definition.source == TAG_VALIDATION_SCHEMA_XBOX {
+        if definition.index.to_u64() >= XBOX_SCHEMA_DEFINITIONS.len() {
+            return TagSchemaDefinition { size: 0, first_field: 0, field_count: 0 }
+        }
+        let d = XBOX_SCHEMA_DEFINITIONS[definition.index.to_u64()]
+        TagSchemaDefinition {
+            size: d.size.to_i32(),
+            first_field: d.first_field,
+            field_count: d.field_count,
+        }
+    } else if definition.source == TAG_VALIDATION_SCHEMA_PC {
+        if definition.index.to_u64() >= PC_SCHEMA_DEFINITIONS.len() {
+            return TagSchemaDefinition { size: 0, first_field: 0, field_count: 0 }
+        }
+        let d = PC_SCHEMA_DEFINITIONS[definition.index.to_u64()]
+        TagSchemaDefinition {
+            size: d.size.to_i32(),
+            first_field: d.first_field,
+            field_count: d.field_count,
+        }
+    } else {
+        TagSchemaDefinition { size: 0, first_field: 0, field_count: 0 }
+    }
+}
+
+pub fn tag_schema_definition_size(definition: TagSchemaRef) -> i32 {
+    tag_schema_definition(definition).size
+}
+
+pub fn tag_schema_field_at(definition: TagSchemaRef, offset: u32) -> TagSchemaField {
+    let d = tag_schema_definition(definition)
+    if offset >= d.field_count { return tv_terminator_field() }
+    tv_schema_field(definition.source, d.first_field + offset)
+}
+
+fn tv_group_lists(source: u32) -> u32 {
+    if source == TAG_VALIDATION_SCHEMA_XBOX { XBOX_GROUP_LISTS.len().to_u32() }
+    else if source == TAG_VALIDATION_SCHEMA_PC { PC_GROUP_LISTS.len().to_u32() }
+    else { 0 }
+}
+
+fn tv_group_list_range(source: u32, list: u32) -> [u32; 2] {
+    if source == TAG_VALIDATION_SCHEMA_XBOX {
+        if list.to_u64() >= XBOX_GROUP_LISTS.len() { return [0, 0] }
+        let l = XBOX_GROUP_LISTS[list.to_u64()]
+        [l.first_group, l.group_count]
+    } else if source == TAG_VALIDATION_SCHEMA_PC {
+        if list.to_u64() >= PC_GROUP_LISTS.len() { return [0, 0] }
+        let l = PC_GROUP_LISTS[list.to_u64()]
+        [l.first_group, l.group_count]
+    } else {
+        [0, 0]
+    }
+}
+
+fn tv_group_list_index(source: u32, list_position: u32) -> i32 {
+    if source == TAG_VALIDATION_SCHEMA_XBOX {
+        if list_position.to_u64() >= XBOX_GROUP_LIST_INDICES.len() { return -1 }
+        XBOX_GROUP_LIST_INDICES[list_position.to_u64()].to_i32()
+    } else if source == TAG_VALIDATION_SCHEMA_PC {
+        if list_position.to_u64() >= PC_GROUP_LIST_INDICES.len() { return -1 }
+        PC_GROUP_LIST_INDICES[list_position.to_u64()].to_i32()
+    } else {
+        -1
+    }
+}
+
+fn tv_schema_group_at(source: u32, group_index: u32) -> TagSchemaGroup {
+    if source == TAG_VALIDATION_SCHEMA_XBOX {
+        if group_index.to_u64() >= XBOX_SCHEMA_GROUPS.len() {
+            return TagSchemaGroup {
+                found: false, tag: 0, parent0: SCHEMA_NONE_INDEX,
+                parent1: SCHEMA_NONE_INDEX, has_definition: false,
+                definition: TAG_SCHEMA_REF_NONE,
+            }
+        }
+        let g = XBOX_SCHEMA_GROUPS[group_index.to_u64()]
+        let has = g.definition != SCHEMA_NONE_INDEX
+        TagSchemaGroup {
+            found: true, tag: g.tag, parent0: g.parent0, parent1: g.parent1,
+            has_definition: has,
+            definition: if has { TagSchemaRef { source: source, index: g.definition } }
+                else { TAG_SCHEMA_REF_NONE },
+        }
+    } else if source == TAG_VALIDATION_SCHEMA_PC {
+        if group_index.to_u64() >= PC_SCHEMA_GROUPS.len() {
+            return TagSchemaGroup {
+                found: false, tag: 0, parent0: SCHEMA_NONE_INDEX,
+                parent1: SCHEMA_NONE_INDEX, has_definition: false,
+                definition: TAG_SCHEMA_REF_NONE,
+            }
+        }
+        let g = PC_SCHEMA_GROUPS[group_index.to_u64()]
+        let has = g.definition != SCHEMA_NONE_INDEX
+        TagSchemaGroup {
+            found: true, tag: g.tag, parent0: g.parent0, parent1: g.parent1,
+            has_definition: has,
+            definition: if has { TagSchemaRef { source: source, index: g.definition } }
+                else { TAG_SCHEMA_REF_NONE },
+        }
+    } else {
+        TagSchemaGroup {
+            found: false, tag: 0, parent0: SCHEMA_NONE_INDEX,
+            parent1: SCHEMA_NONE_INDEX, has_definition: false,
+            definition: TAG_SCHEMA_REF_NONE,
+        }
+    }
+}
+
+pub fn tag_schema_group(layout: TagValidationLayout, group_tag: u32) -> TagSchemaGroup {
+    let list_count = tv_group_lists(layout.source)
+    let list_index: u32 = 0
+    while list_index < list_count {
+        let range = tv_group_list_range(layout.source, list_index)
+        let group_offset: u32 = 0
+        while group_offset < range[1] {
+            let position = range[0] + group_offset
+            let group_index = tv_group_list_index(layout.source, position)
+            if group_index >= 0 {
+                let group = tv_schema_group_at(layout.source, group_index.to_u32())
+                if group.found && group.tag == group_tag { return group }
+            }
+            group_offset += 1
+        }
+        list_index += 1
+    }
+    TagSchemaGroup {
+        found: false, tag: 0, parent0: SCHEMA_NONE_INDEX,
+        parent1: SCHEMA_NONE_INDEX, has_definition: false,
+        definition: TAG_SCHEMA_REF_NONE,
+    }
+}
+
+pub fn tag_schema_group_alias(layout: TagValidationLayout, group_tag: u32) -> u32 {
+    if layout.source == TAG_VALIDATION_SCHEMA_PC &&
+        group_tag == TAG_VALIDATION_MODEL_GROUP_ALIAS {
+        return TAG_VALIDATION_MODEL_GROUP_PC
+    }
+    0
+}
+
+fn tv_schema_definition_fits(definition: TagSchemaRef, depth: u32) -> bool {
+    if depth > TAG_VALIDATION_DEPTH { return false }
+    if definition.source != TAG_VALIDATION_SCHEMA_XBOX &&
+        definition.source != TAG_VALIDATION_SCHEMA_PC { return false }
+    let d = tag_schema_definition(definition)
+    if definition.index.to_u64() >=
+        (if definition.source == TAG_VALIDATION_SCHEMA_XBOX { XBOX_SCHEMA_DEFINITIONS.len() } else { PC_SCHEMA_DEFINITIONS.len() })
+    {
+        return false
+    }
+    let field_index: u32 = 0
+    while field_index < d.field_count {
+        let f = tv_schema_field(definition.source, d.first_field + field_index)
+        if f.kind == SCHEMA_FIELD_TERMINATOR { break }
+        if f.kind != SCHEMA_FIELD_CHECK {
+            let end: i64 = 0
+            if f.kind == SCHEMA_FIELD_STRUCT && f.count >= 1 {
+                let child = TagSchemaRef { source: definition.source, index: f.definition }
+                if f.definition == SCHEMA_NONE_INDEX { return false }
+                let child_size = tag_schema_definition_size(child).to_i64()
+                end = f.offset.to_i64() + f.size.to_i64() * (f.count - 1).to_i64() + child_size
+            } else {
+                end = f.offset.to_i64() + f.size.to_i64() * f.count.to_i64()
+            }
+            if f.offset < 0 || f.count < 1 || end > d.size.to_i64() { return false }
+        }
+        if f.kind == SCHEMA_FIELD_STRUCT || f.kind == SCHEMA_FIELD_BLOCK {
+            if f.definition == SCHEMA_NONE_INDEX { return false }
+            let child = TagSchemaRef { source: definition.source, index: f.definition }
+            if !tv_schema_definition_fits(child, depth + 1) { return false }
+        }
+        if f.kind == SCHEMA_FIELD_STRUCT {
+            let child = TagSchemaRef { source: definition.source, index: f.definition }
+            if tag_schema_definition_size(child) > f.size { return false }
+        }
+        field_index += 1
+    }
+    true
+}
+
+pub fn tag_validation_layout_fits(layout: TagValidationLayout) -> bool {
+    if layout.source != TAG_VALIDATION_SCHEMA_XBOX &&
+        layout.source != TAG_VALIDATION_SCHEMA_PC
+    {
+        return false
+    }
+    let list_count = tv_group_lists(layout.source)
+    let list_index: u32 = 0
+    while list_index < list_count {
+        let range = tv_group_list_range(layout.source, list_index)
+        let group_offset: u32 = 0
+        while group_offset < range[1] {
+            let position = range[0] + group_offset
+            let group_index = tv_group_list_index(layout.source, position)
+            if group_index >= 0 {
+                let group = tv_schema_group_at(layout.source, group_index.to_u32())
+                if group.found && group.has_definition &&
+                    !tv_schema_definition_fits(group.definition, 0)
+                {
+                    return false
+                }
+            }
+            group_offset += 1
+        }
+        list_index += 1
+    }
+    true
+}
+
+// ---- little-endian tag-cache access (window addresses) ----
+
+fn tv_offset(address: u32) -> u64 {
+    (address - TAG_VALIDATION_TAG_BASE).to_u64()
+}
+
+fn tv_read_u8(tags: [u8], address: u32) -> u8 {
+    if address < TAG_VALIDATION_TAG_BASE { return 0 }
+    let at = tv_offset(address)
+    if at >= tags.len() { return 0 }
+    tags[at]
+}
+
+fn tv_write_u8(mut tags: [u8], address: u32, value: u8) {
+    if address < TAG_VALIDATION_TAG_BASE { return }
+    let at = tv_offset(address)
+    if at >= tags.len() { return }
+    tags[at] = value
+}
+
+fn tv_read_u16(tags: [u8], address: u32) -> u16 {
+    if address > 0xfffffffd { return 0 }
+    tv_read_u8(tags, address).to_u16() |
+        (tv_read_u8(tags, address + 1).to_u16() << 8)
+}
+
+fn tv_write_u16(mut tags: [u8], address: u32, value: u16) {
+    if address > 0xfffffffd { return }
+    tv_write_u8(mut tags, address, (value & 255).to_u8())
+    tv_write_u8(mut tags, address + 1, ((value >> 8) & 255).to_u8())
+}
+
+fn tv_read_u32(tags: [u8], address: u32) -> u32 {
+    if address > 0xfffffffc { return 0 }
+    tv_read_u8(tags, address).to_u32() |
+        (tv_read_u8(tags, address + 1).to_u32() << 8) |
+        (tv_read_u8(tags, address + 2).to_u32() << 16) |
+        (tv_read_u8(tags, address + 3).to_u32() << 24)
+}
+
+fn tv_write_u32(mut tags: [u8], address: u32, value: u32) {
+    if address > 0xfffffffc { return }
+    tv_write_u8(mut tags, address, (value & 255).to_u8())
+    tv_write_u8(mut tags, address + 1, ((value >> 8) & 255).to_u8())
+    tv_write_u8(mut tags, address + 2, ((value >> 16) & 255).to_u8())
+    tv_write_u8(mut tags, address + 3, ((value >> 24) & 255).to_u8())
+}
+
+fn tv_read_i32(tags: [u8], address: u32) -> i32 {
+    tv_read_u32(tags, address).to_i32()
+}
+
+fn tv_integer(tags: [u8], address: u32, size: i32, is_unsigned: bool) -> i32 {
+    if size == 1 {
+        let value = tv_read_u8(tags, address)
+        if is_unsigned { value.to_i32() }
+        else if value >= 128 { value.to_i32() - 256 }
+        else { value.to_i32() }
+    } else if size == 2 {
+        let value = tv_read_u16(tags, address)
+        if is_unsigned { value.to_i32() }
+        else if value >= 32768 { value.to_i32() - 65536 }
+        else { value.to_i32() }
+    } else {
+        tv_read_i32(tags, address)
+    }
+}
+
+fn tv_set_integer(mut tags: [u8], address: u32, size: i32, value: i32) {
+    if size == 1 {
+        tv_write_u8(mut tags, address, (value & 255).to_u8())
+    } else if size == 2 {
+        tv_write_u16(mut tags, address, (value & 65535).to_u16())
+    } else {
+        tv_write_u32(mut tags, address, value.to_u32())
+    }
+}
+
+fn tv_integer_none(size: i32, is_unsigned: bool) -> i32 {
+    if !is_unsigned { return TAG_VALIDATION_NONE }
+    if size == 1 { 0xff } else if size == 2 { 0xffff } else { TAG_VALIDATION_NONE }
+}
+
+fn tv_has_zero(tags: [u8], address: u32, limit: u32) -> bool {
+    if address < TAG_VALIDATION_TAG_BASE { return false }
+    let start = tv_offset(address)
+    if start >= tags.len() { return false }
+    let remaining = tags.len() - start
+    let count = if remaining < limit.to_u64() { remaining } else { limit.to_u64() }
+    let i: u64 = 0
+    while i < count {
+        if tags[start + i] == 0 { return true }
+        i += 1
+    }
+    false
+}
+
+fn tv_write_zero(mut tags: [u8], address: u32, size: i32) {
+    if size <= 0 { return }
+    let i: i32 = 0
+    while i < size {
+        tv_write_u8(mut tags, address.wrapping_add(i.to_u32()), 0)
+        i += 1
+    }
+}
+
+fn tv_range_contains(base: u32, length: u32, address: u32, size: u32) -> bool {
+    if address < base { return false }
+    let relative = (address - base).to_u64()
+    if relative > length.to_u64() { return false }
+    size.to_u64() <= length.to_u64() - relative
+}
+
+pub fn tag_validation_claim_bytes(cache_size: u32) -> u64 {
+    (cache_size.to_u64() + 7) / 8
+}
+
+fn tv_claim_bounds_ok(claims: [u8], cache_size: u32) -> bool {
+    claims.len() >= tag_validation_claim_bytes(cache_size)
+}
+
+fn tv_claim(mut claims: [u8], header: u32, cache_size: u32,
+            address: u32, size: u32) -> bool {
+    if size == 0 { return true }
+    if address < header || !tv_claim_bounds_ok(claims, cache_size) { return false }
+    let first = (address - header).to_u64()
+    let end = first + size.to_u64()
+    if first > cache_size.to_u64() || size.to_u64() > cache_size.to_u64() - first {
+        return false
+    }
+    let bit = first
+    while bit < end {
+        let byte_index = bit >> 3
+        let mask_u32: u32 = 1 << (bit & 7).to_u32()
+        let mask = mask_u32.to_u8()
+        if (claims[byte_index] & mask) != 0 { return false }
+        claims[byte_index] = claims[byte_index] | mask
+        bit += 1
+    }
+    true
+}
+
+fn tv_unclaim(mut claims: [u8], header: u32, cache_size: u32,
+              first: u32, size: u32) {
+    if first > cache_size || size > cache_size - first { return }
+    if !tv_claim_bounds_ok(claims, cache_size) { return }
+    let bit = first.to_u64()
+    let end = first.to_u64() + size.to_u64()
+    while bit < end {
+        let byte_index = bit >> 3
+        let mask_u32: u32 = 1 << (bit & 7).to_u32()
+        claims[byte_index] = claims[byte_index] & (~mask_u32.to_u8())
+        bit += 1
+    }
+}
+
+fn tv_claim_any_bits(claims: [u8], header: u32, cache_size: u32,
+                     address: u32, size: u32) -> bool {
+    if address < header { return true }
+    if !tv_claim_bounds_ok(claims, cache_size) { return true }
+    let offset = (address - header).to_u64()
+    if offset > cache_size.to_u64() ||
+        size.to_u64() > cache_size.to_u64() - offset
+    {
+        return true
+    }
+    let end = offset + size.to_u64()
+    let bit = offset
+    while bit < end {
+        let byte_index = bit >> 3
+        let mask_u32: u32 = 1 << (bit & 7).to_u32()
+        if (claims[byte_index] & mask_u32.to_u8()) != 0 { return true }
+        bit += 1
+    }
+    false
+}
+
+fn tv_claim_byte(claims: [u8], header: u32, cache_size: u32, address: u32) -> bool {
+    if address < header || !tv_claim_bounds_ok(claims, cache_size) { return false }
+    let offset = (address - header).to_u64()
+    if offset >= cache_size.to_u64() { return false }
+    let byte_index = offset >> 3
+    let mask_u32: u32 = 1 << (offset & 7).to_u32()
+    (claims[byte_index] & mask_u32.to_u8()) != 0
+}
+
+pub fn tag_validate_claimed(state: TagValidationState, claims: [u8],
+                            address: u32) -> bool {
+    if state.header == 0 { return false }
+    tv_claim_byte(claims, state.header, state.tag_cache_size, address)
+}
+
+pub fn tag_validate_any_claimed(state: TagValidationState,
+                                claims: [u8], address: u32, size: u32) -> bool {
+    if state.header == 0 { return true }
+    tv_claim_any_bits(claims, state.header, state.tag_cache_size, address, size)
+}
+
+// ---- schema helpers ----
+
+fn tv_field_maximum(state: TagValidationState, field: TagSchemaField) -> i32 {
+    if field.kind == SCHEMA_FIELD_BLOCK && field.target_offset != 0 &&
+        (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_TOOL_MAXIMA_KEPT) != 0
+    {
+        return field.target_offset
+    }
+    if field.kind == SCHEMA_FIELD_ENUM && field.target_offset != 0 &&
+        (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_PC_SHADER_TYPES) != 0
+    {
+        return field.target_offset
+    }
+    field.maximum
+}
+
+fn tv_check_accepted(check_accept: [bool], check_id: u32) -> bool {
+    if check_id == SCHEMA_NONE_INDEX || check_id.to_u64() >= check_accept.len() {
+        return true
+    }
+    check_accept[check_id.to_u64()]
+}
+
+fn tv_kind_equal(a: TagExtentKind, b: TagExtentKind) -> bool {
+    a.source == b.source && a.index == b.index && a.is_data == b.is_data
+}
+
+fn tv_definition_kind(definition: TagSchemaRef) -> TagExtentKind {
+    TagExtentKind { source: definition.source, index: definition.index, is_data: false }
+}
+
+fn tv_data_kind(source: u32, field_key: u32) -> TagExtentKind {
+    TagExtentKind { source: source, index: field_key, is_data: true }
+}
+
+// ---- shared extent table and copies ----
+
+fn tv_shared_extent_clear(mut entries: [TagSharedExtent]) {
+    let i: u64 = 0
+    while i < entries.len() {
+        entries[i] = tag_shared_extent_empty()
+        i += 1
+    }
+}
+
+fn tv_shared_extent_find(entries: [TagSharedExtent], offset: u32) -> i32 {
+    if entries.len() == 0 { return -1 }
+    let cap = entries.len()
+    let start = (offset.to_u64() * 2654435761) % cap
+    let probes = if cap < TAG_VALIDATION_MAXIMUM_SHARED_EXTENT_PROBES.to_u64() {
+        cap
+    } else {
+        TAG_VALIDATION_MAXIMUM_SHARED_EXTENT_PROBES.to_u64()
+    }
+    let probe: u64 = 0
+    while probe < probes {
+        let index = (start + probe) % cap
+        let entry = entries[index]
+        if !entry.occupied || entry.offset == offset { return index.to_i32() }
+        probe += 1
+    }
+    -1
+}
+
+fn tv_shared_extent_lookup(entries: [TagSharedExtent], offset: u32) -> TagSharedExtent {
+    let index = tv_shared_extent_find(entries, offset)
+    if index < 0 { return tag_shared_extent_empty() }
+    entries[index.to_u64()]
+}
+
+fn tv_record_shared_extent(mut entries: [TagSharedExtent], offset: u32,
+                           size: u32, kind: TagExtentKind) {
+    if size == 0 { return }
+    let index = tv_shared_extent_find(entries, offset)
+    if index < 0 { return }
+    let entry = entries[index.to_u64()]
+    if !entry.occupied {
+        entries[index.to_u64()] = TagSharedExtent {
+            occupied: true,
+            offset: offset,
+            size: size,
+            kind: kind,
+            longest_size: size,
+            longest_kind: kind,
+        }
+    }
+}
+
+fn tv_shared_extent_claim(mut claims: [u8],
+                          mut shared_tags: [TagSharedExtent],
+                          mut shared_bsp: [TagSharedExtent],
+                          state: TagValidationState, address: u32, size: u32,
+                          kind: TagExtentKind) -> bool {
+    if !tv_claim(mut claims, state.header, state.tag_cache_size, address, size) {
+        return false
+    }
+    if size == 0 || address < state.header { return true }
+    let offset = address - state.header
+    if offset < state.tag_data_size {
+        tv_record_shared_extent(mut shared_tags, offset, size, kind)
+    } else {
+        tv_record_shared_extent(mut shared_bsp, offset, size, kind)
+    }
+    true
+}
+
+fn tv_shared_extent_get(state: TagValidationState,
+                        shared_tags: [TagSharedExtent],
+                        shared_bsp: [TagSharedExtent], offset: u32) -> TagSharedExtent {
+    if offset < state.tag_data_size {
+        tv_shared_extent_lookup(shared_tags, offset)
+    } else {
+        tv_shared_extent_lookup(shared_bsp, offset)
+    }
+}
+
+fn tv_fields_reset_in(definition: TagSchemaRef,
+                      base: i64, first: i64, end: i64, depth: u32) -> bool {
+    if depth > TAG_VALIDATION_DEPTH { return true }
+    let d = tag_schema_definition(definition)
+    let field_index: u32 = 0
+    while field_index < d.field_count {
+        let f = tv_schema_field(definition.source, d.first_field + field_index)
+        field_index += 1
+        if f.kind == SCHEMA_FIELD_TERMINATOR { break }
+        if f.kind != SCHEMA_FIELD_RESET && f.kind != SCHEMA_FIELD_STRUCT { continue }
+        let count = if f.count > 0 { f.count } else { 0 }
+        let index: i32 = 0
+        while index < count {
+            let at = base + f.offset.to_i64() + index.to_i64() * f.size.to_i64()
+            let at_end = at + f.size.to_i64()
+            index += 1
+            if at >= end || at_end <= first { continue }
+            if f.kind == SCHEMA_FIELD_RESET { return true }
+            let child = TagSchemaRef { source: definition.source, index: f.definition }
+            if tv_fields_reset_in(child, at, first, end, depth + 1) {
+                return true
+            }
+        }
+    }
+    false
+}
+
+fn tv_extent_reset_in(kind: TagExtentKind, size: u32) -> bool {
+    if kind.is_data { return false }
+    let definition = TagSchemaRef { source: kind.source, index: kind.index }
+    let d = tag_schema_definition(definition)
+    if d.size <= 0 { return false }
+    let element: u64 = 0
+    while element < size.to_u64() {
+        if tv_fields_reset_in(definition, element.to_i64(), 0, size.to_i64(), 0) {
+            return true
+        }
+        element += d.size.to_u64()
+    }
+    false
+}
+
+fn tv_definition_writes(definition: TagSchemaRef, depth: u32) -> bool {
+    if depth > TAG_VALIDATION_DEPTH { return true }
+    let d = tag_schema_definition(definition)
+    let field_index: u32 = 0
+    while field_index < d.field_count {
+        let f = tv_schema_field(definition.source, d.first_field + field_index)
+        field_index += 1
+        if f.kind == SCHEMA_FIELD_TERMINATOR { break }
+        if f.kind != SCHEMA_FIELD_STRUCT { return true }
+        let child = TagSchemaRef { source: definition.source, index: f.definition }
+        if tv_definition_writes(child, depth + 1) { return true }
+    }
+    false
+}
+
+fn tv_definition_checks(definition: TagSchemaRef, depth: u32) -> bool {
+    if depth > TAG_VALIDATION_DEPTH { return true }
+    let d = tag_schema_definition(definition)
+    let field_index: u32 = 0
+    while field_index < d.field_count {
+        let f = tv_schema_field(definition.source, d.first_field + field_index)
+        field_index += 1
+        if f.kind == SCHEMA_FIELD_TERMINATOR { break }
+        if f.kind == SCHEMA_FIELD_CHECK { return true }
+        if f.kind == SCHEMA_FIELD_STRUCT {
+            let child = TagSchemaRef { source: definition.source, index: f.definition }
+            if tv_definition_checks(child, depth + 1) { return true }
+        }
+    }
+    false
+}
+
+fn tv_bytes_hash(tags: [u8], address: u32, size: u32) -> u32 {
+    let hash: u32 = 2166136261
+    let i: u32 = 0
+    while i < size {
+        let byte = tv_read_u8(tags, address + i)
+        hash = (((hash.to_u64() ^ byte.to_u64()) * 16777619) & 0xffffffff).to_u32()
+        i += 1
+    }
+    hash
+}
+
+
+// ---- validation context services and error paths ----
+
+@repr(C) @derive(Copy)
+struct TagOverlapKeep {
+    kept: bool,
+    copy_address: u32,
+}
+
+fn tv_refuse(mut validation: TagValidationContext) {
+    validation.refused = true
+}
+
+fn tv_correct(mut validation: TagValidationContext) {
+    validation.corrections += 1
+}
+
+fn tv_copy_end(state: TagValidationState, offset: u32) -> u32 {
+    let low: i32 = 0
+    let high: i32 = state.copy_count
+    while low < high {
+        let middle = low + (high - low) / 2
+        let extent = state.copy_extents[middle.to_u64()]
+        if extent.end <= offset {
+            low = middle + 1
+        } else {
+            high = middle
+        }
+    }
+    if low < state.copy_count {
+        let extent = state.copy_extents[low.to_u64()]
+        if extent.first <= offset { return extent.end }
+    }
+    offset
+}
+
+fn tv_region_contains(validation: TagValidationContext, state: TagValidationState,
+                      address: u32, size: u32) -> bool {
+    if address >= validation.region_base {
+        let offset = (address - validation.region_base).to_u64()
+        if offset <= validation.region_size.to_u64() &&
+            size.to_u64() <= validation.region_size.to_u64() - offset
+        {
+            return true
+        }
+    }
+    if validation.region_base == state.header && address >= state.header {
+        let offset = (address - state.header).to_u64()
+        if offset <= 0xffffffff {
+            let end = tv_copy_end(state, offset.to_u32()).to_u64()
+            if end >= offset && size.to_u64() <= end - offset {
+                return true
+            }
+        }
+    }
+    false
+}
+
+fn tv_string_valid(tags: [u8], state: TagValidationState,
+                   validation: TagValidationContext, string: u32) -> bool {
+    if string == TAG_VALIDATION_EMPTY_NAME { return true }
+    if tv_region_contains(validation, state, string, 1) {
+        let left: u32 = 0
+        if string >= validation.region_base {
+            let offset = (string - validation.region_base).to_u64()
+            if offset < validation.region_size.to_u64() {
+                left = (validation.region_size.to_u64() - offset).to_u32()
+            } else if offset <= 0xffffffff {
+                let end = tv_copy_end(state, offset.to_u32()).to_u64()
+                if end > offset { left = (end - offset).to_u32() }
+            }
+        }
+        let limit = if left < TAG_VALIDATION_MAXIMUM_TAG_NAME_LENGTH {
+            left
+        } else {
+            TAG_VALIDATION_MAXIMUM_TAG_NAME_LENGTH
+        }
+        return tv_has_zero(tags, string, limit)
+    }
+    if state.header != 0 && string >= state.header {
+        let tags_offset = (string - state.header).to_u64()
+        if tags_offset < state.tag_data_size.to_u64() {
+            let remaining = state.tag_data_size.to_u64() - tags_offset
+            let limit = if remaining < TAG_VALIDATION_MAXIMUM_TAG_NAME_LENGTH.to_u64() {
+                remaining.to_u32()
+            } else {
+                TAG_VALIDATION_MAXIMUM_TAG_NAME_LENGTH
+            }
+            return tv_has_zero(tags, string, limit)
+        }
+    }
+    false
+}
+
+fn tv_name_length(tags: [u8], name: u32) -> u32 {
+    if name == TAG_VALIDATION_EMPTY_NAME || name < TAG_VALIDATION_TAG_BASE { return 0 }
+    let start = tv_offset(name)
+    if start >= tags.len() { return 0 }
+    let remaining = tags.len() - start
+    let limit = if remaining < TAG_VALIDATION_MAXIMUM_TAG_NAME_LENGTH.to_u64() {
+        remaining
+    } else {
+        TAG_VALIDATION_MAXIMUM_TAG_NAME_LENGTH.to_u64()
+    }
+    let i: u64 = 0
+    while i < limit {
+        if tags[start + i] == 0 { return i.to_u32() }
+        i += 1
+    }
+    0
+}
+
+fn tv_shared_as_others_unchanged(tags: [u8], state: TagValidationState,
+                                 mut validation: TagValidationContext,
+                                 overlaps: [TagSharedOverlap]) -> bool {
+    let is_tags = validation.region_base == state.header
+    let index: i32 = if is_tags { 0 } else { state.tag_overlap_count }
+    while index < state.overlap_count && !validation.refused {
+        if index >= overlaps.len().to_i32() { break }
+        let overlap = overlaps[index.to_u64()]
+        if overlap.as_other {
+            let address = state.header + overlap.offset
+            let hash = tv_bytes_hash(tags, address, overlap.size)
+            if hash != overlap.hash {
+                tv_refuse(mut validation)
+                return false
+            }
+        }
+        index += 1
+    }
+    true
+}
+
+fn tv_shared_overlaps_unchanged(tags: [u8], mut state: TagValidationState,
+                                mut validation: TagValidationContext,
+                                overlaps: [TagSharedOverlap],
+                                first: i32) -> bool {
+    let index: i32 = first
+    while index < state.overlap_count {
+        if index >= overlaps.len().to_i32() { break }
+        let overlap = overlaps[index.to_u64()]
+        index += 1
+        if overlap.walked { continue }
+        let address = state.header + overlap.offset
+        let hash = tv_bytes_hash(tags, address, overlap.size)
+        if hash != overlap.hash {
+            if (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED) != 0 {
+                state.overlaps += 1
+            } else {
+                validation.tag_index = overlap.tag_index
+                validation.depth = 0
+                validation.field_key = 0xffffffff
+                tv_refuse(mut validation)
+                return false
+            }
+        }
+    }
+    true
+}
+
+fn tv_room_allocate(mut state: TagValidationState, size: u32) -> u32 {
+    if !state.room_enabled || size == 0 { return 0 }
+    let aligned64 = ((size.to_u64() + 15) / 16) * 16
+    if aligned64 > 0xffffffff { return 0 }
+    let aligned = aligned64.to_u32()
+    if state.room_next == 0 || state.room_next > state.room_end { return 0 }
+    if aligned.to_u64() > (state.room_end - state.room_next).to_u64() { return 0 }
+    let address = state.room_next
+    state.room_next = state.room_next + aligned
+    address
+}
+
+fn tv_overlap_walked(mut claims: [u8], mut overlaps: [TagSharedOverlap],
+                     mut state: TagValidationState,
+                     mut validation: TagValidationContext,
+                     address: u32, size: u32,
+                     definition: TagSchemaRef) -> bool {
+    if (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED) == 0 {
+        return false
+    }
+    let depth: u32 = 0
+    while depth < validation.depth {
+        let frame = validation.frames[depth.to_u64()]
+        if tv_definition_checks(frame.definition, 0) { return false }
+        depth += 1
+    }
+    if tv_definition_writes(definition, 0) { return false }
+    if address < state.header { return false }
+    let first = (address - state.header).to_u64()
+    let cache_size = state.tag_cache_size.to_u64()
+    if first > cache_size || size.to_u64() > cache_size - first { return false }
+    let bound = validation.region_size.to_u64() *
+        TAG_VALIDATION_MAXIMUM_SHARED_WALK_FACTOR.to_u64()
+    if validation.shared_size.to_u64() > bound ||
+        size.to_u64() > bound - validation.shared_size.to_u64()
+    {
+        return false
+    }
+    if !tv_claim_bounds_ok(claims, state.tag_cache_size) { return false }
+    validation.shared_size += size
+    let bit: u64 = first
+    let END = first + size.to_u64()
+    while bit < END {
+        let byte_index = bit >> 3
+        let mask_u32: u32 = 1 << (bit & 7).to_u32()
+        claims[byte_index] = claims[byte_index] | mask_u32.to_u8()
+        bit += 1
+    }
+    state.overlaps += 1
+    let max_overlaps = if overlaps.len().to_i32() < TAG_VALIDATION_MAXIMUM_SHARED_OVERLAPS {
+        overlaps.len().to_i32()
+    } else {
+        TAG_VALIDATION_MAXIMUM_SHARED_OVERLAPS
+    }
+    if state.overlap_count < max_overlaps {
+        let slot = state.overlap_count.to_u64()
+        overlaps[slot] = TagSharedOverlap {
+            offset: first.to_u32(),
+            size: size,
+            hash: 0,
+            tag_index: validation.tag_index,
+            walked: true,
+            as_other: false,
+        }
+        state.overlap_count += 1
+    } else {
+        state.overlaps_unremembered = true
+    }
+    true
+}
+
+fn tv_shared_extent_overlap(tags: [u8], mut claims: [u8],
+                            mut shared_tags: [TagSharedExtent],
+                            mut shared_bsp: [TagSharedExtent],
+                            mut overlaps: [TagSharedOverlap],
+                            mut state: TagValidationState,
+                            mut validation: TagValidationContext,
+                            address: u32, size: u32,
+                            kind: TagExtentKind) -> bool {
+    if address < state.header { return false }
+    let offset = address - state.header
+    let in_tags = offset < state.tag_data_size
+    let entry_index: i32 = if size != 0 {
+        if in_tags { tv_shared_extent_find(shared_tags, offset) }
+        else { tv_shared_extent_find(shared_bsp, offset) }
+    } else { -1 }
+    let entry = if entry_index >= 0 {
+        if in_tags { shared_tags[entry_index.to_u64()] }
+        else { shared_bsp[entry_index.to_u64()] }
+    } else {
+        tag_shared_extent_empty()
+    }
+    if entry_index < 0 || !entry.occupied || entry.offset != offset {
+        return false
+    }
+    let same_kind = tv_kind_equal(entry.kind, kind)
+    let same_longest = tv_kind_equal(entry.longest_kind, kind)
+    let as_other = !same_kind || !same_longest
+    let max_overlaps = if overlaps.len().to_i32() < TAG_VALIDATION_MAXIMUM_SHARED_OVERLAPS {
+        overlaps.len().to_i32()
+    } else {
+        TAG_VALIDATION_MAXIMUM_SHARED_OVERLAPS
+    }
+    let bound = validation.region_size.to_u64() *
+        TAG_VALIDATION_MAXIMUM_SHARED_WALK_FACTOR.to_u64()
+    if (as_other && (state.room_enabled ||
+            state.as_other_count >= TAG_VALIDATION_MAXIMUM_SHARED_AS_OTHERS)) ||
+        state.overlap_count >= max_overlaps ||
+        validation.shared_size.to_u64() > bound ||
+        size.to_u64() > bound - validation.shared_size.to_u64()
+    {
+        return false
+    }
+    let shared = if size < entry.size { size } else { entry.size }
+    let longest = if size < entry.longest_size { size } else { entry.longest_size }
+    if !same_kind &&
+        (tv_extent_reset_in(entry.kind, shared) || tv_extent_reset_in(kind, shared))
+    {
+        return false
+    }
+    if !same_longest &&
+        (tv_extent_reset_in(entry.longest_kind, longest) ||
+            tv_extent_reset_in(kind, longest))
+    {
+        return false
+    }
+    if size > longest {
+        let extension_u64 = address.to_u64() + longest.to_u64()
+        if extension_u64 > 0xffffffff { return false }
+        if !tv_claim(mut claims, state.header, state.tag_cache_size,
+            extension_u64.to_u32(), size - longest)
+        {
+            return false
+        }
+        let updated = TagSharedExtent {
+            occupied: entry.occupied,
+            offset: entry.offset,
+            size: entry.size,
+            kind: entry.kind,
+            longest_size: size,
+            longest_kind: kind,
+        }
+        if in_tags { shared_tags[entry_index.to_u64()] = updated }
+        else { shared_bsp[entry_index.to_u64()] = updated }
+    }
+    validation.shared_size += size
+    let overlap_index = state.overlap_count.to_u64()
+    overlaps[overlap_index] = TagSharedOverlap {
+        offset: offset,
+        size: longest,
+        hash: tv_bytes_hash(tags, address, longest),
+        tag_index: validation.tag_index,
+        walked: false,
+        as_other: as_other,
+    }
+    state.overlap_count += 1
+    if as_other { state.as_other_count += 1 }
+    true
+}
+
+fn tv_overlap_copied(mut tags: [u8], mut claims: [u8],
+                     mut shared_tags: [TagSharedExtent],
+                     mut shared_bsp: [TagSharedExtent],
+                     overlaps: [TagSharedOverlap],
+                     mut state: TagValidationState,
+                     mut validation: TagValidationContext,
+                     address: u32, size: u32, kind: TagExtentKind,
+                     pointer: u32, pointer_size: u32) -> u32 {
+    if !state.room_enabled || validation.region_base != state.header || size == 0 ||
+        state.overlaps_unremembered ||
+        state.copy_count >= TAG_VALIDATION_MAXIMUM_COPIES ||
+        state.copy_bytes > TAG_VALIDATION_MAXIMUM_COPIED_BYTES ||
+        size > TAG_VALIDATION_MAXIMUM_COPIED_BYTES - state.copy_bytes
+    {
+        return 0
+    }
+    if pointer < state.header {
+        return 0
+    }
+    let pointer_offset = (pointer - state.header).to_u64()
+    let cache_size = state.tag_cache_size.to_u64()
+    if pointer_offset > cache_size ||
+        pointer_size.to_u64() > cache_size - pointer_offset
+    {
+        return 0
+    }
+    let overlap_check_index: i32 = 0
+    while overlap_check_index < state.overlap_count {
+        if overlap_check_index >= overlaps.len().to_i32() { break }
+        let overlap = overlaps[overlap_check_index.to_u64()]
+        let overlap_end = overlap.offset.to_u64() + overlap.size.to_u64()
+        let pointer_end = pointer_offset + pointer_size.to_u64()
+        if pointer_offset < overlap_end &&
+            overlap.offset.to_u64() < pointer_end
+        {
+            return 0
+        }
+        overlap_check_index += 1
+    }
+    let room = tv_room_allocate(mut state, size)
+    if room == 0 {
+        tv_refuse(mut validation)
+        return 0
+    }
+    if room < state.header {
+        tv_refuse(mut validation)
+        return 0
+    }
+    let offset = (room - state.header).to_u64()
+    if offset < validation.region_size.to_u64() ||
+        offset < state.copy_end.to_u64() ||
+        offset > cache_size || size.to_u64() > cache_size - offset
+    {
+        tv_refuse(mut validation)
+        return 0
+    }
+    if !tv_shared_extent_claim(mut claims, mut shared_tags, mut shared_bsp,
+        state, room, size, kind)
+    {
+        tv_refuse(mut validation)
+        return 0
+    }
+    if address < state.header {
+        tv_refuse(mut validation)
+        return 0
+    }
+    let source_offset = (address - state.header).to_u64()
+    if source_offset > cache_size || size.to_u64() > cache_size - source_offset {
+        tv_refuse(mut validation)
+        return 0
+    }
+    if offset + size.to_u64() > tags.len() || source_offset + size.to_u64() > tags.len() {
+        tv_refuse(mut validation)
+        return 0
+    }
+    let copy_i: u32 = 0
+    while copy_i < size {
+        tags[offset + copy_i.to_u64()] = tags[source_offset + copy_i.to_u64()]
+        copy_i += 1
+    }
+    if state.copy_end == 0 { state.copy_first = offset.to_u32() }
+    state.copy_end = offset.to_u32() + size
+    let copy_slot = state.copy_count.to_u64()
+    state.copy_extents[copy_slot] = TagCopyExtent {
+        first: offset.to_u32(),
+        end: offset.to_u32() + size,
+    }
+    state.copy_bytes += size
+    state.copy_count += 1
+    room
+}
+
+fn tv_overlap_kept(mut tags: [u8], mut claims: [u8],
+                   mut shared_tags: [TagSharedExtent],
+                   mut shared_bsp: [TagSharedExtent],
+                   mut overlaps: [TagSharedOverlap],
+                   mut state: TagValidationState,
+                   mut validation: TagValidationContext,
+                   address: u32, size: u32, kind: TagExtentKind,
+                   pointer: u32, pointer_size: u32) -> TagOverlapKeep {
+    if tv_shared_extent_overlap(tags, mut claims, mut shared_tags,
+        mut shared_bsp, mut overlaps, mut state, mut validation,
+        address, size, kind)
+    {
+        return TagOverlapKeep { kept: true, copy_address: 0 }
+    }
+    let copy = tv_overlap_copied(mut tags, mut claims, mut shared_tags,
+        mut shared_bsp, overlaps, mut state, mut validation,
+        address, size, kind, pointer, pointer_size)
+    TagOverlapKeep { kept: copy != 0, copy_address: copy }
+}
+
+fn tv_overlap_data_none(mut tags: [u8], state: TagValidationState,
+                        mut validation: TagValidationContext,
+                        member: u32) -> bool {
+    if (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED) == 0 {
+        return false
+    }
+    tv_correct(mut validation)
+    tv_write_u32(mut tags, member, 0)
+    tv_write_u32(mut tags, member + 12, 0)
+    true
+}
+
+// ---- instance and buffer queries ----
+
+fn tv_short_index(tag_index: i32) -> i32 {
+    tag_index.to_i16().to_i32()
+}
+
+fn tv_instance_address(tags: [u8], state: TagValidationState, tag_index: i32) -> u32 {
+    if state.header == 0 || tag_index == TAG_VALIDATION_NONE { return 0 }
+    let absolute = tv_short_index(tag_index)
+    if absolute < 0 { return 0 }
+    let count = tv_read_i32(tags, state.header + 12)
+    if absolute >= count { return 0 }
+    let instances = tv_read_u32(tags, state.header)
+    if instances == 0 { return 0 }
+    let address_u64 = instances.to_u64() + absolute.to_u64() * TAG_VALIDATION_INSTANCE_BYTES.to_u64()
+    if address_u64 > 0xffffffff { return 0 }
+    let address = address_u64.to_u32()
+    if address < TAG_VALIDATION_TAG_BASE { return 0 }
+    let offset = (address - TAG_VALIDATION_TAG_BASE).to_u64()
+    if offset + TAG_VALIDATION_INSTANCE_BYTES.to_u64() > tags.len() { return 0 }
+    if tv_read_i32(tags, address + 12) != tag_index { return 0 }
+    address
+}
+
+fn tv_tag_list_range(source: u32, groups_index: u32) -> [u32; 2] {
+    if source == TAG_VALIDATION_SCHEMA_XBOX {
+        if groups_index.to_u64() >= XBOX_TAG_LISTS.len() { return [0, 0] }
+        let list = XBOX_TAG_LISTS[groups_index.to_u64()]
+        [list.first_tag, list.tag_count]
+    } else if source == TAG_VALIDATION_SCHEMA_PC {
+        if groups_index.to_u64() >= PC_TAG_LISTS.len() { return [0, 0] }
+        let list = PC_TAG_LISTS[groups_index.to_u64()]
+        [list.first_tag, list.tag_count]
+    } else {
+        [0, 0]
+    }
+}
+
+fn tv_tag_list_tag(source: u32, position: u32) -> u32 {
+    if source == TAG_VALIDATION_SCHEMA_XBOX {
+        if position.to_u64() >= XBOX_TAG_LIST_TAGS.len() { return 0 }
+        XBOX_TAG_LIST_TAGS[position.to_u64()]
+    } else if source == TAG_VALIDATION_SCHEMA_PC {
+        if position.to_u64() >= PC_TAG_LIST_TAGS.len() { return 0 }
+        PC_TAG_LIST_TAGS[position.to_u64()]
+    } else {
+        0
+    }
+}
+
+fn tv_instance_in_groups(tags: [u8], state: TagValidationState,
+                         instance_address: u32, groups_index: u32,
+                         source: u32) -> bool {
+    if groups_index == SCHEMA_NONE_INDEX { return true }
+    if source != TAG_VALIDATION_SCHEMA_XBOX && source != TAG_VALIDATION_SCHEMA_PC {
+        return false
+    }
+    let range = tv_tag_list_range(source, groups_index)
+    let instance_group = tv_read_u32(tags, instance_address)
+    let parent0 = tv_read_u32(tags, instance_address + 4)
+    let parent1 = tv_read_u32(tags, instance_address + 8)
+    let offset: u32 = 0
+    while offset < range[1] {
+        let group_tag = tv_tag_list_tag(source, range[0] + offset)
+        if group_tag == 0 { break }
+        let alias = tag_schema_group_alias(state.layout, group_tag)
+        if instance_group == group_tag || parent0 == group_tag || parent1 == group_tag ||
+            (alias != 0 && instance_group == alias)
+        {
+            return true
+        }
+        offset += 1
+    }
+    false
+}
+
+fn tv_instance_in_group(tags: [u8], state: TagValidationState,
+                        instance_address: u32, group_tag: u32) -> bool {
+    if group_tag == 0 { return false }
+    let alias = tag_schema_group_alias(state.layout, group_tag)
+    let instance_group = tv_read_u32(tags, instance_address)
+    if instance_group == group_tag || instance_group == alias { return true }
+    if tv_read_u32(tags, instance_address + 4) == group_tag { return true }
+    tv_read_u32(tags, instance_address + 8) == group_tag
+}
+
+pub fn tag_validate_tag_get(tags: [u8], state: TagValidationState,
+                            tag_index: i32, group_tag: u32) -> u32 {
+    let instance = tv_instance_address(tags, state, tag_index)
+    if instance == 0 { return 0 }
+    let root = tv_read_u32(tags, instance + 20)
+    if root == 0 { return 0 }
+    if !tv_instance_in_group(tags, state, instance, group_tag) { return 0 }
+    root
+}
+
+fn tv_buffer_data(tags: [u8], buffers: u32, count: i32, buffer: u32) -> u32 {
+    if count <= 0 || buffer < buffers { return 0 }
+    let offset = (buffer - buffers).to_u64()
+    if offset % TAG_VALIDATION_BUFFER_BYTES.to_u64() != 0 { return 0 }
+    if offset / TAG_VALIDATION_BUFFER_BYTES.to_u64() >= count.to_u64() { return 0 }
+    tv_read_u32(tags, buffer + 4)
+}
+
+pub fn tag_validate_vertex_buffer_data(tags: [u8], buffers: u32,
+                                       count: i32, buffer: u32) -> u32 {
+    tv_buffer_data(tags, buffers, count, buffer)
+}
+
+pub fn tag_validate_index_buffer_data(tags: [u8], buffers: u32,
+                                      count: i32, buffer: u32) -> u32 {
+    tv_buffer_data(tags, buffers, count, buffer)
+}
+
+// ---- value and extent validation ----
+
+fn tv_validate_tag_index(mut tags: [u8], state: TagValidationState,
+                         mut validation: TagValidationContext,
+                         index_address: u32, has_group: bool,
+                         group_address: u32, groups_index: u32,
+                         source: u32) {
+    let tag_index = tv_read_i32(tags, index_address)
+    if tag_index == TAG_VALIDATION_NONE { return }
+    let instance = tv_instance_address(tags, state, tag_index)
+    let valid = instance != 0
+    if valid && groups_index != SCHEMA_NONE_INDEX {
+        valid = tv_instance_in_groups(tags, state, instance, groups_index, source)
+    }
+    if !valid {
+        tv_correct(mut validation)
+        tv_write_u32(mut tags, index_address, TAG_VALIDATION_NONE.to_u32())
+        return
+    }
+    if has_group {
+        let instance_group = tv_read_u32(tags, instance)
+        let stated_group = tv_read_u32(tags, group_address)
+        if stated_group != instance_group {
+            tv_correct(mut validation)
+            tv_write_u32(mut tags, group_address, instance_group)
+        }
+    }
+}
+
+@repr(C) @derive(Copy)
+struct TagBlockTarget {
+    found: bool,
+    address: u32,
+}
+
+fn tv_block_index_target(validation: TagValidationContext,
+                         field: TagSchemaField) -> TagBlockTarget {
+    let base: u32 = 0
+    let found = false
+    if field.target_level == SCHEMA_ROOT_BLOCK {
+        if validation.depth > 0 {
+            base = validation.frames[0].address
+            found = base != 0
+        }
+    } else if field.target_level == SCHEMA_STRUCTURE_BLOCK {
+        if validation.structure != 0 {
+            base = validation.structure
+            found = true
+        }
+    } else if field.target_level >= 0 &&
+        field.target_level < validation.depth.to_i32()
+    {
+        let stack_index = validation.depth.to_i32() - 1 - field.target_level
+        if stack_index >= 0 {
+            base = validation.frames[stack_index.to_u64()].address
+            found = base != 0
+        }
+    }
+    if !found { return TagBlockTarget { found: false, address: 0 } }
+    let target = base.to_i64() + field.target_offset.to_i64()
+    if target < 0 || target > 0xffffffff {
+        return TagBlockTarget { found: false, address: 0 }
+    }
+    TagBlockTarget { found: true, address: target.to_u32() }
+}
+
+fn tv_validate_value(mut tags: [u8], state: TagValidationState,
+                     mut validation: TagValidationContext,
+                     address: u32, field: TagSchemaField, source: u32) {
+    let is_unsigned = (field.flags & SCHEMA_FLAG_UNSIGNED) != 0
+    let none_allowed = (field.flags & SCHEMA_FLAG_NONE) != 0
+    if field.kind == SCHEMA_FIELD_REFERENCE {
+        let name = tv_read_u32(tags, address + 4)
+        if !tv_string_valid(tags, state, validation, name) {
+            if tv_read_i32(tags, address + 12) != TAG_VALIDATION_NONE {
+                tv_correct(mut validation)
+            }
+            tv_write_u32(mut tags, address + 4, TAG_VALIDATION_EMPTY_NAME)
+        }
+        tv_validate_tag_index(mut tags, state, mut validation,
+            address + 12, true, address, field.groups, source)
+    } else if field.kind == SCHEMA_FIELD_TAG_INDEX {
+        tv_validate_tag_index(mut tags, state, mut validation,
+            address, false, 0, field.groups, source)
+    } else if field.kind == SCHEMA_FIELD_BLOCK_INDEX {
+        let target = tv_block_index_target(validation, field)
+        let count = if target.found { tv_read_i32(tags, target.address) } else { 0 }
+        let value = tv_integer(tags, address, field.size, is_unsigned)
+        let none = tv_integer_none(field.size, is_unsigned)
+        if (value >= 0 && value < count && value != none) ||
+            ((none_allowed || count == 0) && value == none)
+        {
+            return
+        }
+        tv_correct(mut validation)
+        let replacement = if none_allowed || count == 0 {
+            TAG_VALIDATION_NONE
+        } else {
+            0
+        }
+        tv_set_integer(mut tags, address, field.size, replacement)
+    } else if field.kind == SCHEMA_FIELD_ENUM {
+        let value = tv_integer(tags, address, field.size, is_unsigned)
+        let none = tv_integer_none(field.size, is_unsigned)
+        let maximum = tv_field_maximum(state, field)
+        if (value >= 0 && value < maximum && value != none) ||
+            (none_allowed && value == none)
+        {
+            return
+        }
+        if field.size == 2 &&
+            (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_PC_HEADER) != 0
+        {
+            let bytes = (value & 0xffff).to_u32()
+            let swapped = ((bytes >> 8) | ((bytes & 255) << 8)).to_i32()
+            if swapped < maximum && swapped != none {
+                tv_correct(mut validation)
+                tv_set_integer(mut tags, address, field.size, swapped)
+                return
+            }
+        }
+        tv_correct(mut validation)
+        tv_set_integer(mut tags, address, field.size,
+            if none_allowed { TAG_VALIDATION_NONE } else { 0 })
+    } else if field.kind == SCHEMA_FIELD_STRING {
+        if field.size > 0 &&
+            !tv_has_zero(tags, address, field.size.to_u32())
+        {
+            tv_correct(mut validation)
+            let last = address.to_u64() + (field.size - 1).to_u64()
+            if last <= 0xffffffff {
+                tv_write_u8(mut tags, last.to_u32(), 0)
+            }
+        }
+    } else if field.kind == SCHEMA_FIELD_RESET {
+        if field.size <= 4 {
+            tv_set_integer(mut tags, address, field.size, field.target_offset)
+        } else {
+            tv_write_zero(mut tags, address, field.size)
+        }
+    }
+}
+
+fn tv_validate_block_extent(mut tags: [u8], mut claims: [u8],
+                            mut shared_tags: [TagSharedExtent],
+                            mut shared_bsp: [TagSharedExtent],
+                            mut overlaps: [TagSharedOverlap],
+                            mut state: TagValidationState,
+                            mut validation: TagValidationContext,
+                            member: u32, field: TagSchemaField,
+                            source: u32) {
+    let definition = TagSchemaRef { source: source, index: field.definition }
+    let maximum = tv_field_maximum(state, field)
+    tv_write_u32(mut tags, member + 8, 0)
+    let count = tv_read_i32(tags, member)
+    if count < 0 {
+        tv_refuse(mut validation)
+        return
+    }
+    if maximum > 0 && count > maximum &&
+        !((field.flags & SCHEMA_FLAG_TOOL_MAXIMUM) != 0 &&
+          (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_TOOL_MAXIMA_KEPT) != 0)
+    {
+        tv_correct(mut validation)
+        count = maximum
+        tv_write_u32(mut tags, member, count.to_u32())
+    }
+    if count == 0 {
+        tv_write_u32(mut tags, member + 4, 0)
+        return
+    }
+    let definition_size = tag_schema_definition_size(definition)
+    if field.definition == SCHEMA_NONE_INDEX || definition_size <= 0 {
+        tv_refuse(mut validation)
+        return
+    }
+    let bytes_u64 = count.to_u64() * definition_size.to_u64()
+    if bytes_u64 > 0xffffffff {
+        tv_refuse(mut validation)
+        return
+    }
+    let bytes = bytes_u64.to_u32()
+    let block_address = tv_read_u32(tags, member + 4)
+    if count.to_u64() > validation.region_size.to_u64() / definition_size.to_u64() ||
+        !tv_region_contains(validation, state, block_address, bytes)
+    {
+        tv_refuse(mut validation)
+        return
+    }
+    let kind = tv_definition_kind(definition)
+    if !tv_shared_extent_claim(mut claims, mut shared_tags, mut shared_bsp,
+        state, block_address, bytes, kind)
+    {
+        let keep = tv_overlap_kept(mut tags, mut claims, mut shared_tags,
+            mut shared_bsp, mut overlaps, mut state, mut validation,
+            block_address, bytes, kind, member + 4, 4)
+        if keep.kept {
+            if keep.copy_address != 0 {
+                tv_write_u32(mut tags, member + 4, keep.copy_address)
+            }
+            return
+        }
+        if validation.refused { return }
+    } else {
+        return
+    }
+    if !tv_overlap_walked(mut claims, mut overlaps, mut state, mut validation,
+        block_address, bytes, definition)
+    {
+        if (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED) != 0 {
+            tv_correct(mut validation)
+            tv_write_u32(mut tags, member, 0)
+            tv_write_u32(mut tags, member + 4, 0)
+            return
+        }
+        tv_refuse(mut validation)
+        return
+    }
+}
+
+fn tv_validate_data_extent(mut tags: [u8], mut claims: [u8],
+                           mut shared_tags: [TagSharedExtent],
+                           mut shared_bsp: [TagSharedExtent],
+                           mut overlaps: [TagSharedOverlap],
+                           mut state: TagValidationState,
+                           mut validation: TagValidationContext,
+                           member: u32, field: TagSchemaField,
+                           source: u32) {
+    let maximum = tv_field_maximum(state, field)
+    tv_write_u32(mut tags, member + 16, 0)
+    let size = tv_read_i32(tags, member)
+    if size < 0 {
+        tv_refuse(mut validation)
+        return
+    }
+    if maximum > 0 && size > maximum {
+        tv_correct(mut validation)
+        size = maximum
+        tv_write_u32(mut tags, member, size.to_u32())
+    }
+    if field.kind == SCHEMA_FIELD_FILE_DATA {
+        if (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_FILE_DATA_ELSEWHERE) != 0 {
+            return
+        }
+        let file_offset = tv_read_i32(tags, member + 8)
+        if !tag_data_range_valid(file_offset, size, state.file_length) {
+            tv_refuse(mut validation)
+        }
+        return
+    }
+    if size > 0 {
+        let data_address = tv_read_u32(tags, member + 12)
+        let inside = tv_region_contains(validation, state, data_address, size.to_u32())
+        if !inside &&
+            (state.layout.flags & TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED) != 0
+        {
+            tv_correct(mut validation)
+            tv_write_u32(mut tags, member, 0)
+            tv_write_u32(mut tags, member + 12, 0)
+            return
+        }
+        if inside {
+            let kind = tv_data_kind(source, field.key)
+            if !tv_shared_extent_claim(mut claims, mut shared_tags, mut shared_bsp,
+                state, data_address, size.to_u32(), kind)
+            {
+                let keep = tv_overlap_kept(mut tags, mut claims, mut shared_tags,
+                    mut shared_bsp, mut overlaps, mut state, mut validation,
+                    data_address, size.to_u32(), kind, member + 12, 4)
+                if keep.kept {
+                    if keep.copy_address != 0 {
+                        tv_write_u32(mut tags, member + 12, keep.copy_address)
+                    }
+                    return
+                }
+                if !validation.refused &&
+                    !tv_overlap_data_none(mut tags, state, mut validation, member)
+                {
+                    tv_refuse(mut validation)
+                }
+                return
+            }
+            return
+        }
+        tv_refuse(mut validation)
+        return
+    }
+    if size == 0 {
+        tv_write_u32(mut tags, member + 12, 0)
+    }
+}
+
+// ---- nested schema walk ----
+
+fn tv_validate_fields(mut tags: [u8], mut claims: [u8],
+                      mut shared_tags: [TagSharedExtent],
+                      mut shared_bsp: [TagSharedExtent],
+                      mut overlaps: [TagSharedOverlap],
+                      mut state: TagValidationState,
+                      mut validation: TagValidationContext,
+                      base: u32, definition: TagSchemaRef,
+                      check_accept: [bool]) {
+    let previous_structure = validation.structure
+    let span = tag_schema_definition(definition)
+    validation.structure = base
+    let field_index: u32 = 0
+    while field_index < span.field_count && !validation.refused {
+        let field = tv_schema_field(definition.source, span.first_field + field_index)
+        field_index += 1
+        if field.kind == SCHEMA_FIELD_TERMINATOR { break }
+        validation.field_key = field.key
+        let count_index: i32 = 0
+        while count_index < field.count && !validation.refused {
+            let member_i = base.to_i64() + field.offset.to_i64() +
+                count_index.to_i64() * field.size.to_i64()
+            if member_i < 0 || member_i > 0xffffffff {
+                tv_refuse(mut validation)
+                break
+            }
+            let member = member_i.to_u32()
+            if field.kind == SCHEMA_FIELD_STRUCT {
+                let child = TagSchemaRef { source: definition.source, index: field.definition }
+                tv_validate_fields(mut tags, mut claims, mut shared_tags,
+                    mut shared_bsp, mut overlaps, mut state, mut validation,
+                    member, child, check_accept)
+                validation.field_key = field.key
+            } else if field.kind == SCHEMA_FIELD_BLOCK {
+                if validation.pass == TAG_VALIDATION_PASS_EXTENTS {
+                    tv_validate_block_extent(mut tags, mut claims, mut shared_tags,
+                        mut shared_bsp, mut overlaps, mut state, mut validation,
+                        member, field, definition.source)
+                } else {
+                    let child = TagSchemaRef { source: definition.source, index: field.definition }
+                    let child_span = tag_schema_definition(child)
+                    let block_count = tv_read_i32(tags, member)
+                    let block_address = tv_read_u32(tags, member + 4)
+                    if child_span.size <= 0 {
+                        tv_refuse(mut validation)
+                    } else {
+                        let element_index: i32 = 0
+                        while element_index < block_count && !validation.refused {
+                            let element_u64 = block_address.to_u64() +
+                                element_index.to_u64() * child_span.size.to_u64()
+                            if element_u64 > 0xffffffff {
+                                tv_refuse(mut validation)
+                                break
+                            }
+                            tv_validate_element(mut tags, mut claims, mut shared_tags,
+                                mut shared_bsp, mut overlaps, mut state, mut validation,
+                                element_u64.to_u32(), child, field.key,
+                                element_index, check_accept)
+                            element_index += 1
+                        }
+                    }
+                    validation.field_key = field.key
+                }
+            } else if field.kind == SCHEMA_FIELD_DATA ||
+                field.kind == SCHEMA_FIELD_FILE_DATA
+            {
+                if validation.pass == TAG_VALIDATION_PASS_EXTENTS {
+                    tv_validate_data_extent(mut tags, mut claims, mut shared_tags,
+                        mut shared_bsp, mut overlaps, mut state, mut validation,
+                        member, field, definition.source)
+                }
+            } else if field.kind == SCHEMA_FIELD_CHECK {
+                if validation.pass == TAG_VALIDATION_PASS_CHECKS {
+                    validation.checks += 1
+                    let accepted = tv_check_accepted(check_accept, field.check)
+                    if !accepted && !validation.refused {
+                        tv_refuse(mut validation)
+                    }
+                    if state.as_other_count != 0 {
+                        tv_shared_as_others_unchanged(tags, state,
+                            mut validation, overlaps)
+                    }
+                }
+            } else {
+                if validation.pass == TAG_VALIDATION_PASS_VALUES {
+                    tv_validate_value(mut tags, state, mut validation,
+                        member, field, definition.source)
+                }
+            }
+            count_index += 1
+        }
+    }
+    validation.structure = previous_structure
+}
+
+fn tv_validate_element(mut tags: [u8], mut claims: [u8],
+                       mut shared_tags: [TagSharedExtent],
+                       mut shared_bsp: [TagSharedExtent],
+                       mut overlaps: [TagSharedOverlap],
+                       mut state: TagValidationState,
+                       mut validation: TagValidationContext,
+                       base: u32, definition: TagSchemaRef,
+                       field_key: u32, element_index: i32,
+                       check_accept: [bool]) {
+    let pass = validation.pass
+    if validation.depth >= TAG_VALIDATION_DEPTH {
+        tv_refuse(mut validation)
+        return
+    }
+    let slot = validation.depth.to_u64()
+    validation.frames[slot] = TagValidationFrame {
+        address: base,
+        definition: definition,
+        field_key: field_key,
+        element_index: element_index,
+    }
+    validation.depth += 1
+    if pass == TAG_VALIDATION_PASS_CHECKS {
+        tv_validate_fields(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+            mut overlaps, mut state, mut validation, base, definition, check_accept)
+    } else {
+        validation.pass = TAG_VALIDATION_PASS_EXTENTS
+        tv_validate_fields(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+            mut overlaps, mut state, mut validation, base, definition, check_accept)
+        if !validation.refused {
+            validation.pass = TAG_VALIDATION_PASS_VALUES
+            tv_validate_fields(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+                mut overlaps, mut state, mut validation, base, definition, check_accept)
+        }
+        validation.pass = pass
+    }
+    validation.depth -= 1
+}
+
+fn tv_validate_tag(mut tags: [u8], mut claims: [u8],
+                   mut shared_tags: [TagSharedExtent],
+                   mut shared_bsp: [TagSharedExtent],
+                   mut overlaps: [TagSharedOverlap],
+                   mut state: TagValidationState,
+                   mut validation: TagValidationContext,
+                   tag_index: i32, root: u32, definition: TagSchemaRef,
+                   pass: u32, check_accept: [bool]) {
+    validation.tag_index = tag_index
+    validation.depth = 0
+    validation.structure = root
+    validation.field_key = 0xffffffff
+    validation.pass = pass
+    tv_validate_element(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+        mut overlaps, mut state, mut validation, root, definition,
+        0xffffffff, TAG_VALIDATION_NONE, check_accept)
+}
+
+fn tv_shared_root_set(mut state: TagValidationState, absolute_index: u32) {
+    if absolute_index >= 65536 { return }
+    let byte_index = (absolute_index >> 3).to_u64()
+    let mask_u32: u32 = 1 << (absolute_index & 7)
+    state.shared_roots[byte_index] = state.shared_roots[byte_index] | mask_u32.to_u8()
+}
+
+fn tv_shared_root_get(state: TagValidationState, absolute_index: i32) -> bool {
+    if absolute_index < 0 || absolute_index >= 65536 { return false }
+    let index = absolute_index.to_u32()
+    let byte_index = (index >> 3).to_u64()
+    let mask_u32: u32 = 1 << (index & 7)
+    (state.shared_roots[byte_index] & mask_u32.to_u8()) != 0
+}
+
+fn tv_validate_instance(mut tags: [u8], mut claims: [u8],
+                        mut shared_tags: [TagSharedExtent],
+                        mut shared_bsp: [TagSharedExtent],
+                        mut overlaps: [TagSharedOverlap],
+                        mut state: TagValidationState,
+                        mut validation: TagValidationContext,
+                        instance_address: u32, pass: u32,
+                        check_accept: [bool]) {
+    let tag_index = tv_read_i32(tags, instance_address + 12)
+    let absolute = tv_short_index(tag_index)
+    if absolute >= 0 && tv_shared_root_get(state, absolute) { return }
+    let group_tag = tv_read_u32(tags, instance_address)
+    let group = tag_schema_group(state.layout, group_tag)
+    let base_address = tv_read_u32(tags, instance_address + 20)
+    if group.found && group.has_definition && base_address != 0 {
+        tv_validate_tag(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+            mut overlaps, mut state, mut validation, tag_index,
+            base_address, group.definition, pass, check_accept)
+    }
+}
+
+fn tv_validate_buffers(mut tags: [u8], mut claims: [u8],
+                       mut state: TagValidationState,
+                       mut validation: TagValidationContext,
+                       vertex_buffers: u32, vertex_buffer_count: i32,
+                       index_buffers: u32, index_buffer_count: i32) -> bool {
+    validation.vertex_buffers = vertex_buffers
+    validation.vertex_buffer_count = vertex_buffer_count
+    validation.index_buffers = index_buffers
+    validation.index_buffer_count = index_buffer_count
+    let ok = true
+    if vertex_buffer_count < 0 || index_buffer_count < 0 {
+        ok = false
+    }
+    if ok && (vertex_buffer_count.to_u64() >
+            (validation.region_size / TAG_VALIDATION_BUFFER_BYTES).to_u64() ||
+        index_buffer_count.to_u64() >
+            (validation.region_size / TAG_VALIDATION_BUFFER_BYTES).to_u64())
+    {
+        ok = false
+    }
+    let vbytes = if ok {
+        (vertex_buffer_count.to_u64() * TAG_VALIDATION_BUFFER_BYTES.to_u64()).to_u32()
+    } else { 0 }
+    let ibytes = if ok {
+        (index_buffer_count.to_u64() * TAG_VALIDATION_BUFFER_BYTES.to_u64()).to_u32()
+    } else { 0 }
+    if ok && vertex_buffer_count > 0 &&
+        !tv_region_contains(validation, state, vertex_buffers, vbytes)
+    {
+        ok = false
+    }
+    if ok && index_buffer_count > 0 &&
+        !tv_region_contains(validation, state, index_buffers, ibytes)
+    {
+        ok = false
+    }
+    if ok && !tv_claim(mut claims, state.header, state.tag_cache_size,
+        vertex_buffers, vbytes)
+    {
+        ok = false
+    }
+    if ok && !tv_claim(mut claims, state.header, state.tag_cache_size,
+        index_buffers, ibytes)
+    {
+        ok = false
+    }
+    if !ok {
+        tv_refuse(mut validation)
+        return false
+    }
+    let total = vertex_buffer_count.to_u64() + index_buffer_count.to_u64()
+    let index: u64 = 0
+    while index < total {
+        let buffer_u64 = if index < vertex_buffer_count.to_u64() {
+            vertex_buffers.to_u64() + index * TAG_VALIDATION_BUFFER_BYTES.to_u64()
+        } else {
+            index_buffers.to_u64() +
+                (index - vertex_buffer_count.to_u64()) * TAG_VALIDATION_BUFFER_BYTES.to_u64()
+        }
+        if buffer_u64 > 0xffffffff {
+            tv_refuse(mut validation)
+            return false
+        }
+        let buffer = buffer_u64.to_u32()
+        let data = tv_read_u32(tags, buffer + 4)
+        if !tv_region_contains(validation, state, data, 1) {
+            tv_refuse(mut validation)
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+// ---- tags and structure BSP validation ----
+
+@repr(C) @derive(Copy)
+struct TagPassResult {
+    accepted: bool,
+    corrections: i32,
+    checks: u32,
+}
+
+fn tv_clear_shared_roots(mut state: TagValidationState) {
+    let i: u64 = 0
+    while i < state.shared_roots.len() {
+        state.shared_roots[i] = 0
+        i += 1
+    }
+}
+
+fn tv_clear_claims(mut claims: [u8], cache_size: u32) {
+    let bytes = tag_validation_claim_bytes(cache_size)
+    let limit = if bytes < claims.len() { bytes } else { claims.len() }
+    let i: u64 = 0
+    while i < limit {
+        claims[i] = 0
+        i += 1
+    }
+}
+
+fn tv_validate_tags_once(mut tags: [u8], layout: TagValidationLayout,
+                         tag_data_size: u32, file_length: i32,
+                         mut state: TagValidationState, mut claims: [u8],
+                         mut shared_tags: [TagSharedExtent],
+                         mut shared_bsp: [TagSharedExtent],
+                         mut overlaps: [TagSharedOverlap],
+                         check_accept: [bool]) -> TagPassResult {
+    state.layout = layout
+    state.header = TAG_VALIDATION_TAG_BASE
+    let cache_size = layout.cache_size
+    if cache_size > TAG_VALIDATION_CLAIM_CACHE_SIZE {
+        cache_size = TAG_VALIDATION_CLAIM_CACHE_SIZE
+    }
+    let buffer_size = if tags.len() > 0xffffffff { 0xffffffff } else { tags.len().to_u32() }
+    if cache_size > buffer_size { cache_size = buffer_size }
+    state.tag_cache_size = cache_size
+    state.tag_data_size = tag_data_size
+    state.file_length = if (layout.flags & TAG_VALIDATION_LAYOUT_FLAG_FILE_DATA_ELSEWHERE) != 0 {
+        0x7fffffff
+    } else {
+        file_length
+    }
+    state.corrections = 0
+    state.overlaps = 0
+    state.overlaps_unremembered = false
+    state.overlap_count = 0
+    state.tag_overlap_count = 0
+    state.as_other_count = 0
+    state.tag_as_other_count = 0
+    if claims.len() < tag_validation_claim_bytes(cache_size) {
+        return TagPassResult { accepted: false, corrections: 0, checks: 0 }
+    }
+    tv_clear_claims(mut claims, cache_size)
+    tv_clear_shared_roots(mut state)
+    tv_shared_extent_clear(mut shared_tags)
+    tv_shared_extent_clear(mut shared_bsp)
+
+    let validation = tag_validation_empty_context()
+    validation.region_base = state.header
+    validation.region_size = tag_data_size
+    validation.tag_index = TAG_VALIDATION_NONE
+    if !tag_validation_layout_fits(layout) {
+        tv_refuse(mut validation)
+        return TagPassResult { accepted: false, corrections: 0, checks: 0 }
+    }
+    let pc_header = (layout.flags & TAG_VALIDATION_LAYOUT_FLAG_PC_HEADER) != 0
+    let header_bytes = if pc_header {
+        TAG_VALIDATION_PC_HEADER_BYTES
+    } else {
+        TAG_VALIDATION_HEADER_BYTES
+    }
+    let signature_offset = if pc_header {
+        TAG_VALIDATION_PC_SIGNATURE_OFFSET
+    } else {
+        32
+    }
+    if tag_data_size < header_bytes || tag_data_size > state.tag_cache_size {
+        tv_refuse(mut validation)
+        return TagPassResult { accepted: false, corrections: 0, checks: 0 }
+    }
+    if tv_read_u32(tags, state.header + signature_offset) != TAG_VALIDATION_TAGS_SIGNATURE {
+        tv_refuse(mut validation)
+        return TagPassResult { accepted: false, corrections: 0, checks: 0 }
+    }
+    let count = tv_read_i32(tags, state.header + 12)
+    if count <= 0 || count.to_u32() > TAG_VALIDATION_MAXIMUM_TAG_COUNT {
+        tv_refuse(mut validation)
+        return TagPassResult { accepted: false, corrections: 0, checks: 0 }
+    }
+    let instances = tv_read_u32(tags, state.header)
+    let instance_bytes = count.to_u32() * TAG_VALIDATION_INSTANCE_BYTES
+    if !tv_region_contains(validation, state, instances, instance_bytes) {
+        tv_refuse(mut validation)
+        return TagPassResult { accepted: false, corrections: 0, checks: 0 }
+    }
+    let header_ok = tv_claim(mut claims, state.header,
+        state.tag_cache_size, state.header, header_bytes)
+    if header_ok {
+        header_ok = tv_claim(mut claims, state.header, state.tag_cache_size,
+            instances, instance_bytes)
+    }
+    if header_ok && !pc_header {
+        let vertex_count = tv_read_i32(tags, state.header + 16)
+        let vertex_buffers = tv_read_u32(tags, state.header + 20)
+        let index_count = tv_read_i32(tags, state.header + 24)
+        let index_buffers = tv_read_u32(tags, state.header + 28)
+        header_ok = tv_validate_buffers(mut tags, mut claims, mut state,
+            mut validation, vertex_buffers, vertex_count,
+            index_buffers, index_count)
+    }
+    if !header_ok {
+        if !validation.refused { tv_refuse(mut validation) }
+        return TagPassResult { accepted: false, corrections: 0, checks: 0 }
+    }
+
+    let absolute_index: i32 = 0
+    while absolute_index < count && !validation.refused {
+        let instance_u64 = instances.to_u64() +
+            absolute_index.to_u64() * TAG_VALIDATION_INSTANCE_BYTES.to_u64()
+        if instance_u64 > 0xffffffff {
+            tv_refuse(mut validation)
+            break
+        }
+        let instance_address = instance_u64.to_u32()
+        let tag_index = tv_read_i32(tags, instance_address + 12)
+        validation.tag_index = tag_index
+        if tv_short_index(tag_index) != absolute_index {
+            tv_refuse(mut validation)
+            break
+        }
+        let name = tv_read_u32(tags, instance_address + 16)
+        if !tv_string_valid(tags, state, validation, name) {
+            tv_write_u32(mut tags, instance_address + 16, TAG_VALIDATION_EMPTY_NAME)
+            tv_correct(mut validation)
+        }
+        let group_tag = tv_read_u32(tags, instance_address)
+        let group = tag_schema_group(layout, group_tag)
+        let parent0: u32 = if group.found { group.parent0 } else { 0xffffffff }
+        let parent1: u32 = if group.found { group.parent1 } else { 0xffffffff }
+        if tv_read_u32(tags, instance_address + 4) != parent0 ||
+            tv_read_u32(tags, instance_address + 8) != parent1
+        {
+            tv_correct(mut validation)
+            tv_write_u32(mut tags, instance_address + 4, parent0)
+            tv_write_u32(mut tags, instance_address + 8, parent1)
+        }
+        if group_tag == TAG_VALIDATION_BSP_GROUP {
+            tv_write_u32(mut tags, instance_address + 20, 0)
+            absolute_index += 1
+            continue
+        }
+        let base_address = tv_read_u32(tags, instance_address + 20)
+        if base_address == 0 {
+            tv_refuse(mut validation)
+            break
+        }
+        if group.found && group.has_definition {
+            let definition_size_i = tag_schema_definition_size(group.definition)
+            if definition_size_i < 0 {
+                tv_refuse(mut validation)
+                break
+            }
+            let definition_size = definition_size_i.to_u32()
+            let root = base_address
+            let kind = tv_definition_kind(group.definition)
+            let inside = tv_region_contains(validation, state, root, definition_size)
+            let claimed = false
+            if inside {
+                claimed = tv_shared_extent_claim(mut claims, mut shared_tags,
+                    mut shared_bsp, state, root, definition_size, kind)
+            }
+            if !inside || !claimed {
+                if inside {
+                    let offset = root - state.header
+                    let entry = tv_shared_extent_get(state, shared_tags, shared_bsp, offset)
+                    if entry.occupied && tv_kind_equal(entry.kind, kind) &&
+                        entry.offset == offset && entry.size == definition_size
+                    {
+                        tv_shared_root_set(mut state, absolute_index.to_u32())
+                        absolute_index += 1
+                        continue
+                    }
+                    let keep = tv_overlap_kept(mut tags, mut claims, mut shared_tags,
+                        mut shared_bsp, mut overlaps, mut state, mut validation,
+                        root, definition_size, kind, instance_address + 20, 4)
+                    if keep.kept {
+                        if keep.copy_address != 0 {
+                            tv_write_u32(mut tags, instance_address + 20, keep.copy_address)
+                        }
+                        absolute_index += 1
+                        continue
+                    }
+                    if validation.refused { break }
+                    if tv_overlap_walked(mut claims, mut overlaps, mut state,
+                        mut validation, root, definition_size, group.definition)
+                    {
+                        absolute_index += 1
+                        continue
+                    }
+                }
+                tv_refuse(mut validation)
+                break
+            }
+        }
+        absolute_index += 1
+    }
+
+    let walk_index: i32 = 0
+    while walk_index < count && !validation.refused {
+        let instance_address = instances + walk_index.to_u32() * TAG_VALIDATION_INSTANCE_BYTES
+        tv_validate_instance(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+            mut overlaps, mut state, mut validation, instance_address,
+            TAG_VALIDATION_PASS_VALUES, check_accept)
+        walk_index += 1
+    }
+    if !validation.refused {
+        tv_shared_as_others_unchanged(tags, state, mut validation, overlaps)
+    }
+    let check_index: i32 = 0
+    while check_index < count && !validation.refused {
+        let instance_address = instances + check_index.to_u32() * TAG_VALIDATION_INSTANCE_BYTES
+        tv_validate_instance(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+            mut overlaps, mut state, mut validation, instance_address,
+            TAG_VALIDATION_PASS_CHECKS, check_accept)
+        check_index += 1
+    }
+    if !validation.refused {
+        tv_shared_overlaps_unchanged(tags, mut state, mut validation, overlaps, 0)
+    }
+    state.tag_overlap_count = state.overlap_count
+    state.tag_as_other_count = state.as_other_count
+
+    let name_index: i32 = 0
+    while name_index < count && !validation.refused {
+        let instance_u64 = instances.to_u64() +
+            name_index.to_u64() * TAG_VALIDATION_INSTANCE_BYTES.to_u64()
+        if instance_u64 > 0xffffffff {
+            tv_refuse(mut validation)
+            break
+        }
+        let instance_address = instance_u64.to_u32()
+        let name = tv_read_u32(tags, instance_address + 16)
+        if name != TAG_VALIDATION_EMPTY_NAME {
+            validation.tag_index = tv_read_i32(tags, instance_address + 12)
+            validation.depth = 0
+            validation.field_key = 0xffffffff
+            let valid_name = tv_string_valid(tags, state, validation, name)
+            let in_data = false
+            if valid_name {
+                let length = tv_name_length(tags, name)
+                in_data = tv_claim_any_bits(claims, state.header,
+                    state.tag_cache_size, name, length + 1)
+            }
+            if !valid_name || in_data {
+                tv_write_u32(mut tags, instance_address + 16, TAG_VALIDATION_EMPTY_NAME)
+                tv_correct(mut validation)
+            }
+        }
+        name_index += 1
+    }
+    state.corrections = validation.corrections
+    TagPassResult {
+        accepted: !validation.refused,
+        corrections: validation.corrections,
+        checks: validation.checks,
+    }
+}
+
+pub fn tag_validate_tags_layout(mut tags: [u8], layout: TagValidationLayout,
+                                tag_data_size: u32, file_length: i32,
+                                mut state: TagValidationState, mut claims: [u8],
+                                mut shared_tags: [TagSharedExtent],
+                                mut shared_bsp: [TagSharedExtent],
+                                mut overlaps: [TagSharedOverlap],
+                                check_accept: [bool]) -> TagValidationOutcome {
+    state.copy_first = 0
+    state.copy_end = 0
+    state.copy_bytes = 0
+    state.copy_count = 0
+    let total_corrections: i32 = 0
+    let total_checks: u32 = 0
+    let valid = true
+    let pass: u32 = 0
+    while pass < TAG_VALIDATION_MAXIMUM_OVERLAP_PASSES && valid {
+        let result = tv_validate_tags_once(mut tags, layout, tag_data_size,
+            file_length, mut state, mut claims, mut shared_tags, mut shared_bsp,
+            mut overlaps, check_accept)
+        total_corrections += result.corrections
+        total_checks += result.checks
+        valid = result.accepted
+        if (layout.flags & TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED) == 0 ||
+            state.overlaps == 0 || result.corrections == 0
+        {
+            break
+        }
+        pass += 1
+    }
+    if valid && pass == TAG_VALIDATION_MAXIMUM_OVERLAP_PASSES {
+        let validation = tag_validation_empty_context()
+        validation.region_base = state.header
+        validation.region_size = tag_data_size
+        tv_refuse(mut validation)
+        valid = false
+    }
+    state.corrections = total_corrections
+    tag_validation_outcome(state, valid, total_corrections, total_checks)
+}
+
+pub fn tag_validate_tags_in(mut tags: [u8], layout: TagValidationLayout,
+                            tag_data_size: u32, tag_cache_size: u32,
+                            file_length: i32,
+                            mut state: TagValidationState, mut claims: [u8],
+                            mut shared_tags: [TagSharedExtent],
+                            mut shared_bsp: [TagSharedExtent],
+                            mut overlaps: [TagSharedOverlap],
+                            check_accept: [bool]) -> TagValidationOutcome {
+    let effective = layout
+    if tag_cache_size != layout.cache_size {
+        effective.cache_size = if tag_cache_size < TAG_VALIDATION_CLAIM_CACHE_SIZE {
+            tag_cache_size
+        } else {
+            TAG_VALIDATION_CLAIM_CACHE_SIZE
+        }
+    }
+    tag_validate_tags_layout(mut tags, effective, tag_data_size, file_length,
+        mut state, mut claims, mut shared_tags, mut shared_bsp,
+        mut overlaps, check_accept)
+}
+
+pub fn tag_validate_tags(mut tags: [u8], tag_data_size: u32, file_length: i32,
+                         mut state: TagValidationState, mut claims: [u8],
+                         mut shared_tags: [TagSharedExtent],
+                         mut shared_bsp: [TagSharedExtent],
+                         mut overlaps: [TagSharedOverlap],
+                         check_accept: [bool]) -> TagValidationOutcome {
+    tag_validate_tags_layout(mut tags, TAG_VALIDATION_LAYOUT_XBOX,
+        tag_data_size, file_length, mut state, mut claims, mut shared_tags,
+        mut shared_bsp, mut overlaps, check_accept)
+}
+
+pub fn tag_validate_structure_bsp(mut tags: [u8], mut state: TagValidationState,
+                                  mut claims: [u8],
+                                  mut shared_tags: [TagSharedExtent],
+                                  mut shared_bsp: [TagSharedExtent],
+                                  mut overlaps: [TagSharedOverlap],
+                                  tag_index: i32, base_address: u32,
+                                  size: i32,
+                                  check_accept: [bool]) -> TagValidationOutcome {
+    let validation = tag_validation_empty_context()
+    validation.region_base = base_address
+    validation.region_size = if size > 0 { size.to_u32() } else { 0 }
+    validation.tag_index = tag_index
+    let instance = tv_instance_address(tags, state, tag_index)
+    let instance_ok = instance != 0 &&
+        tv_read_u32(tags, instance) == TAG_VALIDATION_BSP_GROUP
+    let cache_offset = if state.header != 0 && base_address >= state.header {
+        (base_address - state.header).to_u64()
+    } else {
+        0xffffffffffffffff
+    }
+    let offset_ok = cache_offset <= state.tag_cache_size.to_u64() &&
+        state.tag_data_size.to_u64() <= state.tag_cache_size.to_u64() &&
+        cache_offset >= state.tag_data_size.to_u64() &&
+        cache_offset <= state.tag_cache_size.to_u64() &&
+        size >= TAG_VALIDATION_BSP_HEADER_BYTES.to_i32() &&
+        size.to_u64() <= state.tag_cache_size.to_u64() - cache_offset
+    if state.header == 0 || !instance_ok || !offset_ok {
+        tv_refuse(mut validation)
+        return tag_validation_outcome(state, false, 0, 0)
+    }
+    if state.tag_data_size <= state.tag_cache_size {
+        tv_unclaim(mut claims, state.header, state.tag_cache_size,
+            state.tag_data_size, state.tag_cache_size - state.tag_data_size)
+    }
+    tv_shared_extent_clear(mut shared_bsp)
+    state.overlap_count = state.tag_overlap_count
+    state.as_other_count = state.tag_as_other_count
+
+    let signature = tv_read_u32(tags, base_address + 20)
+    let vertex_count = tv_read_i32(tags, base_address + 4)
+    let vertex_buffers = tv_read_u32(tags, base_address + 8)
+    let index_count = tv_read_i32(tags, base_address + 12)
+    let index_buffers = tv_read_u32(tags, base_address + 16)
+    let bsp_ok = signature == TAG_VALIDATION_BSP_SIGNATURE
+    if bsp_ok {
+        bsp_ok = tv_claim(mut claims, state.header, state.tag_cache_size,
+            base_address, TAG_VALIDATION_BSP_HEADER_BYTES)
+    }
+    if bsp_ok {
+        bsp_ok = tv_validate_buffers(mut tags, mut claims, mut state,
+            mut validation, vertex_buffers, vertex_count,
+            index_buffers, index_count)
+    }
+    if !bsp_ok {
+        if !validation.refused { tv_refuse(mut validation) }
+        return tag_validation_outcome(state, false, 0, 0)
+    }
+    let group = tag_schema_group(state.layout, TAG_VALIDATION_BSP_GROUP)
+    if group.found && group.has_definition {
+        let root = tv_read_u32(tags, base_address)
+        let definition_size_i = tag_schema_definition_size(group.definition)
+        if definition_size_i < 0 {
+            tv_refuse(mut validation)
+            return tag_validation_outcome(state, false, 0, 0)
+        }
+        let definition_size = definition_size_i.to_u32()
+        if !tv_region_contains(validation, state, root, definition_size) ||
+            !tv_claim(mut claims, state.header, state.tag_cache_size, root, definition_size)
+        {
+            tv_refuse(mut validation)
+            return tag_validation_outcome(state, false, 0, 0)
+        }
+        tv_validate_tag(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+            mut overlaps, mut state, mut validation, tag_index, root,
+            group.definition, TAG_VALIDATION_PASS_VALUES, check_accept)
+        if !validation.refused {
+            tv_shared_as_others_unchanged(tags, state, mut validation, overlaps)
+        }
+        if !validation.refused {
+            tv_validate_tag(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+                mut overlaps, mut state, mut validation, tag_index, root,
+                group.definition, TAG_VALIDATION_PASS_CHECKS, check_accept)
+        }
+        if !validation.refused {
+            tv_shared_overlaps_unchanged(tags, mut state, mut validation,
+                overlaps, state.tag_overlap_count)
+        }
+    }
+    state.corrections += validation.corrections
+    tag_validation_outcome(state, !validation.refused,
+        validation.corrections, validation.checks)
+}
+
+// ---- public state queries for schema check service boundaries ----
+
+pub fn tag_validate_corrections(state: TagValidationState) -> i32 {
+    state.corrections
+}
+
+pub fn tag_validate_layout_flags(state: TagValidationState) -> u32 {
+    state.layout.flags
+}
+
+pub fn tag_validate_file_length(state: TagValidationState) -> i32 {
+    state.file_length
+}
+
+pub fn tag_validate_contains(state: TagValidationState,
+                             region_base: u32, region_length: u32,
+                             address: u32, size: u32) -> bool {
+    let validation = tag_validation_empty_context()
+    validation.region_base = region_base
+    validation.region_size = region_length
+    tv_region_contains(validation, state, address, size)
+}
+
+// ---- tests ----
+
+fn tv_test_write_tag_header(mut tags: [u8], pc: bool, instances_offset: u32,
+                         count: i32, scenario: i32) {
+    let base = TAG_VALIDATION_TAG_BASE
+    tv_write_u32(mut tags, base, base + instances_offset)
+    tv_write_u32(mut tags, base + 4, scenario.to_u32())
+    tv_write_u32(mut tags, base + 8, 0)
+    tv_write_u32(mut tags, base + 12, count.to_u32())
+    if pc {
+        tv_write_u32(mut tags, base + 16, 0)
+        tv_write_u32(mut tags, base + 20, 0)
+        tv_write_u32(mut tags, base + 24, 0)
+        tv_write_u32(mut tags, base + 28, 0)
+        tv_write_u32(mut tags, base + 32, 0)
+        tv_write_u32(mut tags, base + 36, TAG_VALIDATION_TAGS_SIGNATURE)
+    } else {
+        tv_write_u32(mut tags, base + 16, 0)
+        tv_write_u32(mut tags, base + 20, 0)
+        tv_write_u32(mut tags, base + 24, 0)
+        tv_write_u32(mut tags, base + 28, 0)
+        tv_write_u32(mut tags, base + 32, TAG_VALIDATION_TAGS_SIGNATURE)
+    }
+}
+
+fn tv_test_write_instance(mut tags: [u8], instances_offset: u32, slot: u32,
+                        group: u32, tag_index: i32, parent0: u32,
+                        parent1: u32, name: u32, root: u32) {
+    let address = TAG_VALIDATION_TAG_BASE + instances_offset +
+        slot * TAG_VALIDATION_INSTANCE_BYTES
+    tv_write_u32(mut tags, address, group)
+    tv_write_u32(mut tags, address + 4, parent0)
+    tv_write_u32(mut tags, address + 8, parent1)
+    tv_write_u32(mut tags, address + 12, tag_index.to_u32())
+    tv_write_u32(mut tags, address + 16, name)
+    tv_write_u32(mut tags, address + 20, root)
+    tv_write_u32(mut tags, address + 24, 0)
+    tv_write_u32(mut tags, address + 28, 0)
+}
+
+fn tv_test_walk_definition(mut tags: [u8], root_address: u32,
+                        definition: TagSchemaRef,
+                        check_accept: [bool]) -> TagValidationOutcome {
+    let layout = if definition.source == TAG_VALIDATION_SCHEMA_PC {
+        TAG_VALIDATION_LAYOUT_PC
+    } else {
+        TAG_VALIDATION_LAYOUT_XBOX
+    }
+    tv_test_walk_definition_in_layout(mut tags, root_address, definition,
+        layout, 0x7fffffff, check_accept)
+}
+
+fn tv_test_walk_definition_in_layout(mut tags: [u8], root_address: u32,
+                        definition: TagSchemaRef, layout: TagValidationLayout,
+                        file_length: i32,
+                        check_accept: [bool]) -> TagValidationOutcome {
+    let state = tag_validation_state_new(layout)
+    state.header = TAG_VALIDATION_TAG_BASE
+    state.tag_cache_size = tags.len().to_u32()
+    state.tag_data_size = tags.len().to_u32()
+    state.file_length = file_length
+    let claims: [u8; 512] = [0; 512]
+    let shared_tags: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let shared_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let validation = tag_validation_empty_context()
+    validation.region_base = TAG_VALIDATION_TAG_BASE
+    validation.region_size = tags.len().to_u32()
+    tv_validate_tag(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+        mut overlaps, mut state, mut validation, 0, root_address, definition,
+        TAG_VALIDATION_PASS_VALUES, check_accept)
+    if !validation.refused {
+        tv_validate_tag(mut tags, mut claims, mut shared_tags, mut shared_bsp,
+            mut overlaps, mut state, mut validation, 0, root_address, definition,
+            TAG_VALIDATION_PASS_CHECKS, check_accept)
+    }
+    state.corrections = validation.corrections
+    tag_validation_outcome(state, !validation.refused,
+        validation.corrections, validation.checks)
+}
+
+test "tag validation schema layouts and group lookups" {
+    assert TAG_VALIDATION_TAGS_SIGNATURE == 0x74616773
+    assert TAG_VALIDATION_BSP_SIGNATURE == 0x73627370
+    assert TAG_VALIDATION_EMPTY_NAME > 0x80000000
+    assert TAG_VALIDATION_LAYOUT_PC.source == TAG_VALIDATION_SCHEMA_PC
+    assert (TAG_VALIDATION_LAYOUT_PC.flags & TAG_VALIDATION_LAYOUT_FLAG_PC_HEADER) != 0
+    assert (TAG_VALIDATION_LAYOUT_PC.flags & TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED) != 0
+    assert TAG_VALIDATION_LAYOUT_XBOX.flags == 0
+    assert tag_validation_layout_fits(TAG_VALIDATION_LAYOUT_XBOX)
+    assert tag_validation_layout_fits(TAG_VALIDATION_LAYOUT_PC)
+
+    let xbox_scenario = tag_schema_group(TAG_VALIDATION_LAYOUT_XBOX, 0x73636e72)
+    assert xbox_scenario.found && xbox_scenario.has_definition
+    assert xbox_scenario.parent0 == 0xffffffff && xbox_scenario.parent1 == 0xffffffff
+    assert xbox_scenario.definition.source == TAG_VALIDATION_SCHEMA_XBOX
+    assert tag_schema_definition_size(xbox_scenario.definition) == 1456
+    let xbox_sbsp = tag_schema_group(TAG_VALIDATION_LAYOUT_XBOX, TAG_VALIDATION_BSP_GROUP)
+    assert xbox_sbsp.found && tag_schema_definition_size(xbox_sbsp.definition) == 648
+    let xbox_model = tag_schema_group(TAG_VALIDATION_LAYOUT_XBOX, 0x6d6f6465)
+    assert xbox_model.found && tag_schema_group_alias(TAG_VALIDATION_LAYOUT_XBOX, 0x6d6f6465) == 0
+
+    let pc_devc = tag_schema_group(TAG_VALIDATION_LAYOUT_PC, 0x64657663)
+    assert pc_devc.found && pc_devc.has_definition
+    assert pc_devc.definition.source == TAG_VALIDATION_SCHEMA_PC
+    assert tag_schema_definition_size(pc_devc.definition) == 44
+    let devc_enum = tag_schema_field_at(pc_devc.definition, 0)
+    assert devc_enum.kind == SCHEMA_FIELD_ENUM && devc_enum.maximum == 3
+    let devc_data = tag_schema_field_at(pc_devc.definition, 1)
+    assert devc_data.kind == SCHEMA_FIELD_DATA && devc_data.size == 20 && devc_data.maximum == 16
+    let pc_model = tag_schema_group(TAG_VALIDATION_LAYOUT_PC, 0x6d6f6465)
+    assert pc_model.found
+    assert tag_schema_group_alias(TAG_VALIDATION_LAYOUT_PC, 0x6d6f6465) == 0x6d6f6432
+    assert !tag_schema_group(TAG_VALIDATION_LAYOUT_XBOX, 0x12345678).found
+    assert tag_validation_layout_fits(tag_validation_layout_pc(4096))
+    assert !tag_validation_layout_fits(TagValidationLayout {
+        source: TAG_VALIDATION_SCHEMA_NONE, flags: 0, cache_size: 0,
+    })
+}
+
+test "tag validation claims, extents and schema fit helpers" {
+    let base = TAG_VALIDATION_TAG_BASE
+    assert tag_validation_claim_bytes(256) == 32
+    assert tv_range_contains(base, 16, base + 16, 0)
+    assert tv_range_contains(base, 16, base, 16)
+    assert !tv_range_contains(base, 16, base + 1, 16)
+    assert !tv_range_contains(base, 16, base - 1, 1)
+
+    let claims: [u8; 32] = [0; 32]
+    let state = tag_validation_state_new(tag_validation_layout_xbox(256))
+    state.header = base
+    state.tag_cache_size = 256
+    state.tag_data_size = 128
+    assert tv_claim(mut claims, base, 256, base + 16, 8)
+    assert tag_validate_claimed(state, claims, base + 16)
+    assert tag_validate_claimed(state, claims, base + 23)
+    assert !tag_validate_claimed(state, claims, base + 24)
+    assert tag_validate_any_claimed(state, claims, base + 16, 8)
+    assert tag_validate_any_claimed(state, claims, base + 23, 2)
+    assert !tag_validate_any_claimed(state, claims, base + 24, 8)
+    assert !tv_claim(mut claims, base, 256, base + 20, 4)
+    assert tv_claim(mut claims, base, 256, base + 300, 0)
+    assert !tv_claim(mut claims, base, 256, base + 300, 1)
+    assert tag_validate_any_claimed(state, claims, base + 300, 1)
+    tv_unclaim(mut claims, base, 256, 16, 8)
+    assert !tag_validate_any_claimed(state, claims, base + 16, 8)
+    assert tv_shared_extent_find([tag_shared_extent_empty(); 4], 0) == 0
+    assert tv_shared_extent_lookup([tag_shared_extent_empty(); 4], 8).occupied == false
+    let room_state = tag_validation_state_new(tag_validation_layout_pc(256))
+    tag_validation_enable_room(mut room_state, base + 100, base + 220)
+    assert tv_room_allocate(mut room_state, 20) == base + 100
+    assert room_state.room_next == base + 132
+    assert tv_room_allocate(mut room_state, 68) == base + 132
+    assert room_state.room_next == base + 212
+    assert tv_room_allocate(mut room_state, 1) == 0
+    tag_validation_disable_room(mut room_state)
+    assert tv_room_allocate(mut room_state, 1) == 0
+
+    let extents: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    tv_record_shared_extent(mut extents, 32, 8,
+        TagExtentKind { source: TAG_VALIDATION_SCHEMA_XBOX, index: 1, is_data: false })
+    let found = tv_shared_extent_lookup(extents, 32)
+    assert found.occupied && found.size == 8 && found.kind.index == 1
+    assert found.longest_size == 8
+
+    let reset_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_XBOX, index: 136 }
+    let reset_kind = TagExtentKind { source: reset_def.source, index: reset_def.index, is_data: false }
+    assert tv_extent_reset_in(reset_kind, 4)
+    assert !tv_extent_reset_in(TagExtentKind { source: reset_def.source, index: reset_def.index, is_data: true }, 4)
+    let string_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_XBOX, index: 19 }
+    assert !tv_extent_reset_in(TagExtentKind { source: string_def.source, index: string_def.index, is_data: false }, 64)
+    assert tv_definition_writes(TagSchemaRef { source: TAG_VALIDATION_SCHEMA_XBOX, index: 126 }, 0)
+    assert !tv_definition_writes(TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 6 }, 0)
+    assert tv_definition_checks(TagSchemaRef { source: TAG_VALIDATION_SCHEMA_XBOX, index: 145 }, 0)
+    assert !tv_definition_checks(TagSchemaRef { source: TAG_VALIDATION_SCHEMA_XBOX, index: 19 }, 0)
+}
+
+test "tag validation walks every schema field kind" {
+    let base = TAG_VALIDATION_TAG_BASE
+    let no_checks: [bool; 0] = []
+
+    let block_tags: [u8; 512] = [0; 512]
+    tv_write_u32(mut block_tags, base, 3)
+    tv_write_u32(mut block_tags, base + 4, base + 64)
+    let block_i: u32 = 0
+    while block_i < 3 {
+        let reference = base + 64 + block_i * 16
+        tv_write_u32(mut block_tags, reference + 4, TAG_VALIDATION_EMPTY_NAME)
+        tv_write_u32(mut block_tags, reference + 12, TAG_VALIDATION_NONE.to_u32())
+        block_i += 1
+    }
+    let block_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 13 }
+    let block_out = tv_test_walk_definition(mut block_tags, base, block_def, no_checks)
+    assert block_out.accepted && block_out.corrections == 0
+    assert tv_read_u32(block_tags, base + 8) == 0
+
+    let data_tags: [u8; 512] = [0; 512]
+    tv_write_u16(mut data_tags, base, 9)
+    tv_write_u16(mut data_tags, base + 2, 0)
+    tv_write_u32(mut data_tags, base + 4, 32)
+    tv_write_u32(mut data_tags, base + 8, 0)
+    tv_write_u32(mut data_tags, base + 16, base + 200)
+    tv_write_u32(mut data_tags, base + 24, 1)
+    tv_write_u32(mut data_tags, base + 36, base + 220)
+    let devc_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 15 }
+    let data_out = tv_test_walk_definition(mut data_tags, base, devc_def, no_checks)
+    assert data_out.accepted
+    assert tv_read_u16(data_tags, base) == 0
+    assert tv_read_u32(data_tags, base + 4) == 16
+    assert tv_read_u32(data_tags, base + 8) == 0
+    assert tv_read_u32(data_tags, base + 24) == 1
+    assert tv_read_u32(data_tags, base + 36) == base + 220
+    assert tv_read_u32(data_tags, base + 40) == 0
+    assert data_out.corrections == 2
+
+    let file_tags: [u8; 512] = [0; 512]
+    tv_write_u32(mut file_tags, base + 42, 0xffff)
+    tv_write_u32(mut file_tags, base + 64, 10)
+    tv_write_u32(mut file_tags, base + 72, 0)
+    let file_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_XBOX, index: 210 }
+    let file_out = tv_test_walk_definition(mut file_tags, base, file_def, no_checks)
+    assert file_out.accepted && file_out.corrections == 0
+    let bad_file_tags: [u8; 512] = [0; 512]
+    tv_write_u32(mut bad_file_tags, base + 42, 0xffff)
+    tv_write_u32(mut bad_file_tags, base + 64, 10)
+    tv_write_u32(mut bad_file_tags, base + 72, 0x7fffffff)
+    let bad_file = tv_test_walk_definition(mut bad_file_tags, base, file_def, no_checks)
+    assert !bad_file.accepted && bad_file.refused
+
+    let elsewhere_tags: [u8; 512] = [0; 512]
+    tv_write_u32(mut elsewhere_tags, base + 42, 0xffff)
+    tv_write_u32(mut elsewhere_tags, base + 64, 10)
+    tv_write_u32(mut elsewhere_tags, base + 72, 0x40000000)
+    let elsewhere = tv_test_walk_definition_in_layout(mut elsewhere_tags, base,
+        file_def, TAG_VALIDATION_LAYOUT_PC, 0, no_checks)
+    assert elsewhere.accepted && elsewhere.corrections == 0
+    tv_write_u32(mut elsewhere_tags, base + 64, 4194305)
+    let clamped = tv_test_walk_definition_in_layout(mut elsewhere_tags, base,
+        file_def, TAG_VALIDATION_LAYOUT_PC, 0, no_checks)
+    assert clamped.accepted && clamped.corrections == 1
+    assert tv_read_u32(elsewhere_tags, base + 64) == 4194304
+
+    let ref_tags: [u8; 512] = [0; 512]
+    let ref_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_XBOX, index: 3 }
+    tv_write_u32(mut ref_tags, base + 4, TAG_VALIDATION_EMPTY_NAME)
+    tv_write_u32(mut ref_tags, base + 12, TAG_VALIDATION_NONE.to_u32())
+    let ref_out = tv_test_walk_definition(mut ref_tags, base, ref_def, no_checks)
+    assert ref_out.accepted && ref_out.corrections == 0
+    let bad_ref_tags: [u8; 512] = [0; 512]
+    tv_write_u32(mut bad_ref_tags, base, 0x6f626a65)
+    tv_write_u32(mut bad_ref_tags, base + 4, 0)
+    tv_write_u32(mut bad_ref_tags, base + 12, 0)
+    let bad_ref = tv_test_walk_definition(mut bad_ref_tags, base, ref_def, no_checks)
+    assert bad_ref.accepted
+    assert tv_read_u32(bad_ref_tags, base + 4) == TAG_VALIDATION_EMPTY_NAME
+    assert tv_read_i32(bad_ref_tags, base + 12) == TAG_VALIDATION_NONE
+    assert bad_ref.corrections == 2
+
+    let index_tags: [u8; 512] = [0; 512]
+    tv_write_u32(mut index_tags, base, base + 64)
+    tv_write_u32(mut index_tags, base + 12, 1)
+    tv_test_write_instance(mut index_tags, 64, 0, 0x6269746d, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, 0)
+    let index_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 24 }
+    tv_write_u16(mut index_tags, base + 128, 0)
+    tv_write_u32(mut index_tags, base + 132, 0)
+    let index_out = tv_test_walk_definition(mut index_tags, base + 128, index_def, no_checks)
+    assert index_out.accepted && index_out.corrections == 0
+    let bad_index_tags: [u8; 512] = [0; 512]
+    tv_write_u32(mut bad_index_tags, base, base + 64)
+    tv_write_u32(mut bad_index_tags, base + 12, 1)
+    tv_test_write_instance(mut bad_index_tags, 64, 0, 0x6269746d, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, 0)
+    tv_write_u16(mut bad_index_tags, base + 128, 0)
+    tv_write_u32(mut bad_index_tags, base + 132, 1)
+    let bad_index = tv_test_walk_definition(mut bad_index_tags, base + 128, index_def, no_checks)
+    assert bad_index.accepted && bad_index.corrections == 1
+    assert tv_read_i32(bad_index_tags, base + 132) == TAG_VALIDATION_NONE
+
+    let block_index_tags: [u8; 512] = [0; 512]
+    tv_write_u32(mut block_index_tags, base + 116, 3)
+    tv_write_u16(mut block_index_tags, base, 1)
+    let block_index_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 74 }
+    let block_index_out = tv_test_walk_definition(mut block_index_tags, base, block_index_def, no_checks)
+    assert block_index_out.accepted && block_index_out.corrections == 0
+    tv_write_u16(mut block_index_tags, base, 4)
+    let bad_block_index = tv_test_walk_definition(mut block_index_tags, base, block_index_def, no_checks)
+    assert bad_block_index.accepted && bad_block_index.corrections == 1
+    assert tv_read_u16(block_index_tags, base) == 0xffff
+
+    let enum_tags: [u8; 512] = [0; 512]
+    tv_write_u16(mut enum_tags, base, 0x0100)
+    let enum_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 15 }
+    let enum_out = tv_test_walk_definition(mut enum_tags, base, enum_def, no_checks)
+    assert enum_out.accepted && enum_out.corrections == 1
+    assert tv_read_u16(enum_tags, base) == 1
+
+    let string_tags: [u8; 512] = [0; 512]
+    let string_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_XBOX, index: 19 }
+    let i: u32 = 0
+    while i < 32 {
+        tv_write_u8(mut string_tags, base + 32 + i, 120)
+        i += 1
+    }
+    let string_out = tv_test_walk_definition(mut string_tags, base, string_def, no_checks)
+    assert string_out.accepted && string_out.corrections == 1
+    assert tv_read_u8(string_tags, base + 63) == 0
+
+    let reset_tags: [u8; 512] = [0; 512]
+    let reset_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 260 }
+    tv_write_u8(mut reset_tags, base + 12, 77)
+    let reset_out = tv_test_walk_definition(mut reset_tags, base, reset_def, no_checks)
+    assert reset_out.accepted && reset_out.corrections == 0
+    assert tv_read_u16(reset_tags, base + 12) == 0xffff
+    assert tv_read_u16(reset_tags, base + 14) == 0
+
+    let struct_tags: [u8; 512] = [0; 512]
+    tv_write_u16(mut struct_tags, base + 4, 7)
+    let struct_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 243 }
+    let struct_out = tv_test_walk_definition(mut struct_tags, base, struct_def, no_checks)
+    assert struct_out.accepted && struct_out.corrections == 1
+    assert tv_read_u16(struct_tags, base + 4) == 0
+
+    let check_tags: [u8; 512] = [0; 512]
+    let check_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 152 }
+    let allow: [bool; 0] = []
+    let allow_out = tv_test_walk_definition(mut check_tags, base, check_def, allow)
+    assert allow_out.accepted && allow_out.checks == 1
+    let deny: [bool; 29] = [true; 29]
+    deny[28] = false
+    let deny_out = tv_test_walk_definition(mut check_tags, base, check_def, deny)
+    assert !deny_out.accepted && deny_out.refused && deny_out.checks == 1
+}
+
+test "tag validation accepts synthetic Xbox and PC tag caches" {
+    let base = TAG_VALIDATION_TAG_BASE
+    let no_checks: [bool; 0] = []
+
+    let tags: [u8; 1024] = [0; 1024]
+    let claims: [u8; 128] = [0; 128]
+    let shared_tags: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let shared_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let state = tag_validation_state_new(tag_validation_layout_xbox(1024))
+    tv_test_write_tag_header(mut tags, false, 36, 1, 0)
+    tv_test_write_instance(mut tags, 36, 0, 0x70706879, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 68)
+    let used: u32 = 132
+    let outcome = tag_validate_tags(mut tags, used, 0, mut state, mut claims,
+        mut shared_tags, mut shared_bsp, mut overlaps, no_checks)
+    assert outcome.accepted && !outcome.refused
+    assert outcome.corrections == 0 && outcome.checks == 0
+    assert outcome.overlaps == 0 && outcome.copies == 0
+    assert tag_validate_any_claimed(state, claims, base, 36)
+    assert tag_validate_any_claimed(state, claims, base + 36, 32)
+    assert tag_validate_any_claimed(state, claims, base + 68, 64)
+    assert state.header == base && state.tag_cache_size == 1024
+    assert state.tag_data_size == used
+
+    let pc_tags: [u8; 1024] = [0; 1024]
+    let pc_claims: [u8; 128] = [0; 128]
+    let pc_shared_tags: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let pc_shared_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let pc_overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let pc_state = tag_validation_state_new(tag_validation_layout_pc(1024))
+    tv_test_write_tag_header(mut pc_tags, true, 40, 1, 0)
+    tv_test_write_instance(mut pc_tags, 40, 0, 0x74616763, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 72)
+    let pc_outcome = tag_validate_tags_in(mut pc_tags,
+        TAG_VALIDATION_LAYOUT_PC, 84, 1024, 0, mut pc_state, mut pc_claims,
+        mut pc_shared_tags, mut pc_shared_bsp, mut pc_overlaps, no_checks)
+    assert pc_outcome.accepted && !pc_outcome.refused
+    assert pc_outcome.corrections == 0 && pc_outcome.checks == 0
+    assert tag_validate_any_claimed(pc_state, pc_claims, base, 40)
+    assert tag_validate_any_claimed(pc_state, pc_claims, base + 40, 32)
+    assert tag_validate_any_claimed(pc_state, pc_claims, base + 72, 12)
+}
+
+test "tag validation header, root bounds, names and duplicate roots" {
+    let base = TAG_VALIDATION_TAG_BASE
+    let no_checks: [bool; 0] = []
+
+    let bad_sig: [u8; 256] = [0; 256]
+    let bad_sig_claims: [u8; 64] = [0; 64]
+    let bad_sig_tags: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let bad_sig_bsp: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let bad_sig_overlaps: [TagSharedOverlap; 16] = [tag_shared_overlap_empty(); 16]
+    let bad_sig_state = tag_validation_state_new(tag_validation_layout_xbox(256))
+    tv_test_write_tag_header(mut bad_sig, false, 36, 1, 0)
+    tv_write_u32(mut bad_sig, base + 32, 0)
+    let bad_sig_out = tag_validate_tags(mut bad_sig, 120, 0,
+        mut bad_sig_state, mut bad_sig_claims, mut bad_sig_tags,
+        mut bad_sig_bsp, mut bad_sig_overlaps, no_checks)
+    assert !bad_sig_out.accepted && bad_sig_out.refused
+
+    let no_tags: [u8; 256] = [0; 256]
+    let no_claims: [u8; 64] = [0; 64]
+    let no_shared: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let no_shared_bsp: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let no_overlaps: [TagSharedOverlap; 16] = [tag_shared_overlap_empty(); 16]
+    let no_state = tag_validation_state_new(tag_validation_layout_xbox(256))
+    tv_test_write_tag_header(mut no_tags, false, 36, 1, 0)
+    tv_test_write_instance(mut no_tags, 36, 0, 0x70706879, 1,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 68)
+    let no_out = tag_validate_tags(mut no_tags, 132, 0, mut no_state,
+        mut no_claims, mut no_shared, mut no_shared_bsp, mut no_overlaps, no_checks)
+    assert !no_out.accepted && no_out.refused
+
+    let many_tags: [u8; 256] = [0; 256]
+    let many_claims: [u8; 32] = [0; 32]
+    let many_shared: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let many_shared_bsp: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let many_overlaps: [TagSharedOverlap; 16] = [tag_shared_overlap_empty(); 16]
+    let many_state = tag_validation_state_new(tag_validation_layout_xbox(256))
+    tv_test_write_tag_header(mut many_tags, false, 36, 65536, 0)
+    let many_out = tag_validate_tags(mut many_tags, 120, 0, mut many_state,
+        mut many_claims, mut many_shared, mut many_shared_bsp, mut many_overlaps, no_checks)
+    assert !many_out.accepted && many_out.refused
+
+    let root_tags: [u8; 256] = [0; 256]
+    let root_claims: [u8; 32] = [0; 32]
+    let root_shared: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let root_shared_bsp: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let root_overlaps: [TagSharedOverlap; 16] = [tag_shared_overlap_empty(); 16]
+    let root_state = tag_validation_state_new(tag_validation_layout_xbox(256))
+    tv_test_write_tag_header(mut root_tags, false, 36, 1, 0)
+    tv_test_write_instance(mut root_tags, 36, 0, 0x70706879, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 200)
+    let root_out = tag_validate_tags(mut root_tags, 132, 0, mut root_state,
+        mut root_claims, mut root_shared, mut root_shared_bsp, mut root_overlaps, no_checks)
+    assert !root_out.accepted && root_out.refused
+
+    let fix_tags: [u8; 256] = [0; 256]
+    let fix_claims: [u8; 32] = [0; 32]
+    let fix_shared: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let fix_shared_bsp: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let fix_overlaps: [TagSharedOverlap; 16] = [tag_shared_overlap_empty(); 16]
+    let fix_state = tag_validation_state_new(tag_validation_layout_xbox(256))
+    tv_test_write_tag_header(mut fix_tags, false, 36, 1, 0)
+    tv_test_write_instance(mut fix_tags, 36, 0, 0x70706879, 0,
+        0, 0, 0, base + 68)
+    let fix_out = tag_validate_tags(mut fix_tags, 132, 0, mut fix_state,
+        mut fix_claims, mut fix_shared, mut fix_shared_bsp, mut fix_overlaps, no_checks)
+    assert fix_out.accepted && fix_out.corrections == 2
+    assert tv_read_u32(fix_tags, base + 36 + 4) == 0xffffffff
+    assert tv_read_u32(fix_tags, base + 36 + 8) == 0xffffffff
+    assert tv_read_u32(fix_tags, base + 36 + 16) == TAG_VALIDATION_EMPTY_NAME
+
+    let name_tags: [u8; 256] = [0; 256]
+    let name_claims: [u8; 32] = [0; 32]
+    let name_shared: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let name_shared_bsp: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let name_overlaps: [TagSharedOverlap; 16] = [tag_shared_overlap_empty(); 16]
+    let name_state = tag_validation_state_new(tag_validation_layout_xbox(256))
+    tv_test_write_tag_header(mut name_tags, false, 36, 1, 0)
+    tv_test_write_instance(mut name_tags, 36, 0, 0x70706879, 0,
+        0xffffffff, 0xffffffff, base + 80, base + 68)
+    tv_write_u8(mut name_tags, base + 80, 120)
+    tv_write_u8(mut name_tags, base + 81, 0)
+    let name_out = tag_validate_tags(mut name_tags, 132, 0, mut name_state,
+        mut name_claims, mut name_shared, mut name_shared_bsp, mut name_overlaps, no_checks)
+    assert name_out.accepted && name_out.corrections == 1
+    assert tv_read_u32(name_tags, base + 36 + 16) == TAG_VALIDATION_EMPTY_NAME
+
+    let dup_tags: [u8; 512] = [0; 512]
+    let dup_claims: [u8; 64] = [0; 64]
+    let dup_shared: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let dup_shared_bsp: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let dup_overlaps: [TagSharedOverlap; 16] = [tag_shared_overlap_empty(); 16]
+    let dup_state = tag_validation_state_new(tag_validation_layout_xbox(512))
+    tv_test_write_tag_header(mut dup_tags, false, 36, 2, 0)
+    tv_test_write_instance(mut dup_tags, 36, 0, 0x70706879, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 100)
+    tv_test_write_instance(mut dup_tags, 36, 1, 0x70706879, 1,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 100)
+    let dup_out = tag_validate_tags(mut dup_tags, 164, 0, mut dup_state,
+        mut dup_claims, mut dup_shared, mut dup_shared_bsp, mut dup_overlaps, no_checks)
+    assert dup_out.accepted && dup_out.corrections == 0
+    assert (dup_state.shared_roots[0] & 1) == 0
+    assert (dup_state.shared_roots[0] & 2) != 0
+}
+
+test "tag validation overlap walking, shared structures and room copies" {
+    let base = TAG_VALIDATION_TAG_BASE
+    let no_checks: [bool; 0] = []
+    let pphy: u32 = 0x70706879
+    let wind: u32 = 0x77696e64
+
+    let walk_tags: [u8; 1024] = [0; 1024]
+    let walk_claims: [u8; 128] = [0; 128]
+    let walk_shared: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let walk_shared_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let walk_overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let walk_state = tag_validation_state_new(tag_validation_layout_pc(1024))
+    tv_test_write_tag_header(mut walk_tags, true, 40, 2, 0)
+    tv_test_write_instance(mut walk_tags, 40, 0, pphy, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 128)
+    tv_test_write_instance(mut walk_tags, 40, 1, pphy, 1,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 160)
+    let walk_out = tag_validate_tags_layout(mut walk_tags,
+        tag_validation_layout_pc(1024), 256, 0, mut walk_state, mut walk_claims,
+        mut walk_shared, mut walk_shared_bsp, mut walk_overlaps, no_checks)
+    assert walk_out.accepted && walk_out.corrections == 0
+    assert walk_out.overlaps == 1 && walk_out.copies == 0
+    assert walk_overlaps[0].walked && walk_overlaps[0].offset == 160
+
+    let shared_tags: [u8; 1024] = [0; 1024]
+    let shared_claims: [u8; 128] = [0; 128]
+    let shared_extents: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let shared_extents_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let shared_overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let shared_state = tag_validation_state_new(tag_validation_layout_pc(1024))
+    tv_test_write_tag_header(mut shared_tags, true, 40, 2, 0)
+    tv_test_write_instance(mut shared_tags, 40, 0, pphy, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 128)
+    tv_test_write_instance(mut shared_tags, 40, 1, wind, 1,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 128)
+    let shared_out = tag_validate_tags_layout(mut shared_tags,
+        tag_validation_layout_pc(1024), 256, 0, mut shared_state,
+        mut shared_claims, mut shared_extents, mut shared_extents_bsp,
+        mut shared_overlaps, no_checks)
+    assert shared_out.accepted && shared_out.corrections == 0
+    assert shared_state.as_other_count == 1
+    assert shared_overlaps[0].as_other && shared_overlaps[0].offset == 128
+
+    let copy_tags: [u8; 1024] = [0; 1024]
+    let copy_claims: [u8; 128] = [0; 128]
+    let copy_shared: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let copy_shared_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let copy_overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let copy_state = tag_validation_state_new(tag_validation_layout_pc(1024))
+    tag_validation_enable_room(mut copy_state, base + 256, base + 1024)
+    tv_test_write_tag_header(mut copy_tags, true, 40, 2, 0)
+    tv_test_write_instance(mut copy_tags, 40, 0, pphy, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 128)
+    tv_test_write_instance(mut copy_tags, 40, 1, pphy, 1,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 160)
+    tv_write_u8(mut copy_tags, base + 180, 0xab)
+    let copy_out = tag_validate_tags_layout(mut copy_tags,
+        tag_validation_layout_pc(1024), 256, 0, mut copy_state,
+        mut copy_claims, mut copy_shared, mut copy_shared_bsp,
+        mut copy_overlaps, no_checks)
+    assert copy_out.accepted && copy_out.corrections == 0
+    assert copy_out.copies == 1 && copy_out.copied_bytes == 64
+    assert tv_read_u8(copy_tags, base + 256 + 20) == 0xab
+    assert tv_read_u32(copy_tags, base + 40 + 32 + 20) == base + 256
+    assert copy_state.room_next == base + 320
+    assert copy_state.overlaps == 0
+    assert tag_validate_contains(copy_state, base, 256, base + 256, 64)
+    assert !tag_validate_contains(copy_state, base, 256, base + 256, 65)
+
+    let tight_tags: [u8; 1024] = [0; 1024]
+    let tight_claims: [u8; 128] = [0; 128]
+    let tight_shared: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let tight_shared_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let tight_overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let tight_state = tag_validation_state_new(tag_validation_layout_pc(1024))
+    tag_validation_enable_room(mut tight_state, base + 256, base + 300)
+    tv_test_write_tag_header(mut tight_tags, true, 40, 2, 0)
+    tv_test_write_instance(mut tight_tags, 40, 0, pphy, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 128)
+    tv_test_write_instance(mut tight_tags, 40, 1, pphy, 1,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 160)
+    let tight_out = tag_validate_tags_layout(mut tight_tags,
+        tag_validation_layout_pc(1024), 256, 0, mut tight_state,
+        mut tight_claims, mut tight_shared, mut tight_shared_bsp,
+        mut tight_overlaps, no_checks)
+    assert !tight_out.accepted && tight_out.refused
+
+    let xbox_tags: [u8; 1024] = [0; 1024]
+    let xbox_claims: [u8; 128] = [0; 128]
+    let xbox_shared: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let xbox_shared_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let xbox_overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let xbox_state = tag_validation_state_new(tag_validation_layout_xbox(1024))
+    tv_test_write_tag_header(mut xbox_tags, false, 36, 2, 0)
+    tv_test_write_instance(mut xbox_tags, 36, 0, pphy, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 100)
+    tv_test_write_instance(mut xbox_tags, 36, 1, pphy, 1,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 132)
+    let xbox_out = tag_validate_tags(mut xbox_tags, 256, 0, mut xbox_state,
+        mut xbox_claims, mut xbox_shared, mut xbox_shared_bsp,
+        mut xbox_overlaps, no_checks)
+    assert !xbox_out.accepted && xbox_out.refused
+}
+
+test "tag validation BSP checks header, buffers, root and claims" {
+    let base = TAG_VALIDATION_TAG_BASE
+    let no_checks: [bool; 0] = []
+    let no_checks_77: [bool; 77] = [true; 77]
+
+    let tags: [u8; 1024] = [0; 1024]
+    let claims: [u8; 128] = [0; 128]
+    let shared_tags: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let shared_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let state = tag_validation_state_new(tag_validation_layout_xbox(1024))
+    tv_test_write_tag_header(mut tags, false, 36, 2, 1)
+    tv_test_write_instance(mut tags, 36, 0, 0x70706879, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 100)
+    tv_test_write_instance(mut tags, 36, 1, TAG_VALIDATION_BSP_GROUP, 1,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, 0)
+    let tag_out = tag_validate_tags(mut tags, 164, 0, mut state, mut claims,
+        mut shared_tags, mut shared_bsp, mut overlaps, no_checks)
+    assert tag_out.accepted && tag_out.corrections == 0
+
+    let bsp_offset: u32 = 256
+    let bsp_address = base + bsp_offset
+    let root_address = base + bsp_offset + 24
+    let bsp_size: i32 = 24 + 648
+    tv_write_u32(mut tags, bsp_address, root_address)
+    tv_write_u32(mut tags, bsp_address + 20, TAG_VALIDATION_BSP_SIGNATURE)
+    let bsp = tag_validate_structure_bsp(mut tags, mut state, mut claims,
+        mut shared_tags, mut shared_bsp, mut overlaps, 1, bsp_address,
+        bsp_size, no_checks_77)
+    assert bsp.accepted && !bsp.refused
+    assert bsp.checks >= 1
+    assert tag_validate_corrections(state) == bsp.corrections
+    assert tag_validate_any_claimed(state, claims, bsp_address, 24)
+    assert tag_validate_any_claimed(state, claims, root_address, 648)
+    assert tag_validate_layout_flags(state) == 0
+
+    tv_write_u32(mut tags, bsp_address + 20, 0x12345678)
+    let bad_signature = tag_validate_structure_bsp(mut tags, mut state,
+        mut claims, mut shared_tags, mut shared_bsp, mut overlaps,
+        1, bsp_address, bsp_size, no_checks_77)
+    assert !bad_signature.accepted && bad_signature.refused
+    tv_write_u32(mut tags, bsp_address + 20, TAG_VALIDATION_BSP_SIGNATURE)
+
+    let short_size = tag_validate_structure_bsp(mut tags, mut state,
+        mut claims, mut shared_tags, mut shared_bsp, mut overlaps,
+        1, bsp_address, 20, no_checks_77)
+    assert !short_size.accepted && short_size.refused
+
+    let before_tags = tag_validate_structure_bsp(mut tags, mut state,
+        mut claims, mut shared_tags, mut shared_bsp, mut overlaps,
+        1, base + 100, bsp_size, no_checks_77)
+    assert !before_tags.accepted && before_tags.refused
+
+    tv_write_u32(mut tags, bsp_address, base + 300)
+    let bad_root = tag_validate_structure_bsp(mut tags, mut state, mut claims,
+        mut shared_tags, mut shared_bsp, mut overlaps,
+        1, bsp_address, bsp_size, no_checks_77)
+    assert !bad_root.accepted && bad_root.refused
+}
+
+test "tag validation Xbox header buffers and query boundaries" {
+    let base = TAG_VALIDATION_TAG_BASE
+    let no_checks: [bool; 0] = []
+
+    let tags: [u8; 512] = [0; 512]
+    let claims: [u8; 64] = [0; 64]
+    let shared_tags: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let shared_bsp: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let overlaps: [TagSharedOverlap; 16] = [tag_shared_overlap_empty(); 16]
+    let state = tag_validation_state_new(tag_validation_layout_xbox(512))
+    tv_test_write_tag_header(mut tags, false, 36, 1, 0)
+    tv_write_u32(mut tags, base + 16, 1)
+    tv_write_u32(mut tags, base + 20, base + 68)
+    tv_test_write_instance(mut tags, 36, 0, 0x70706879, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 100)
+    tv_write_u32(mut tags, base + 68 + 4, base + 200)
+    let out = tag_validate_tags(mut tags, 201, 0, mut state, mut claims,
+        mut shared_tags, mut shared_bsp, mut overlaps, no_checks)
+    assert out.accepted && out.corrections == 0
+    assert tag_validate_any_claimed(state, claims, base + 68, 12)
+    assert !tag_validate_any_claimed(state, claims, base + 200, 1)
+    assert tag_validate_vertex_buffer_data(tags, base + 68, 1, base + 68) == base + 200
+    assert tag_validate_index_buffer_data(tags, base + 68, 1, base + 80) == 0
+
+    let bad_tags: [u8; 512] = [0; 512]
+    let bad_claims: [u8; 64] = [0; 64]
+    let bad_shared: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let bad_shared_bsp: [TagSharedExtent; 8] = [tag_shared_extent_empty(); 8]
+    let bad_overlaps: [TagSharedOverlap; 16] = [tag_shared_overlap_empty(); 16]
+    let bad_state = tag_validation_state_new(tag_validation_layout_xbox(512))
+    tv_test_write_tag_header(mut bad_tags, false, 36, 1, 0)
+    tv_write_u32(mut bad_tags, base + 16, 1)
+    tv_write_u32(mut bad_tags, base + 20, base + 68)
+    tv_test_write_instance(mut bad_tags, 36, 0, 0x70706879, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 100)
+    tv_write_u32(mut bad_tags, base + 68 + 4, base + 400)
+    let bad_out = tag_validate_tags(mut bad_tags, 201, 0, mut bad_state,
+        mut bad_claims, mut bad_shared, mut bad_shared_bsp, mut bad_overlaps, no_checks)
+    assert !bad_out.accepted && bad_out.refused
+}
+
+test "tag validation service queries, depth limit and block maximum" {
+    let base = TAG_VALIDATION_TAG_BASE
+    let no_checks: [bool; 0] = []
+
+    let tags: [u8; 512] = [0; 512]
+    let state = tag_validation_state_new(tag_validation_layout_pc(512))
+    state.header = base
+    state.tag_cache_size = 512
+    state.tag_data_size = 201
+    state.file_length = 1234
+    tv_test_write_tag_header(mut tags, true, 40, 1, 0)
+    tv_test_write_instance(mut tags, 40, 0, 0x6d6f6432, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 100)
+    assert tag_validate_tag_get(tags, state, 0, 0x6d6f6465) == base + 100
+    assert tag_validate_tag_get(tags, state, 0, 0x6d6f6432) == base + 100
+    assert tag_validate_tag_get(tags, state, 0, 0x70706879) == 0
+    assert tag_validate_tag_get(tags, state, 1, 0x6d6f6465) == 0
+    assert tag_validate_file_length(state) == 1234
+    assert (tag_validate_layout_flags(state) & TAG_VALIDATION_LAYOUT_FLAG_PC_HEADER) != 0
+    assert tag_validate_contains(state, base, 201, base + 120, 40)
+    assert !tag_validate_contains(state, base, 201, base + 200, 2)
+    tv_write_u32(mut tags, base + 68 + 4, base + 200)
+    assert tag_validate_vertex_buffer_data(tags, base + 68, 2, base + 68) == base + 200
+    assert tag_validate_vertex_buffer_data(tags, base + 68, 2, base + 69) == 0
+    assert tag_validate_vertex_buffer_data(tags, base + 68, 2, base + 80) == 0
+
+    let depth_tags: [u8; 64] = [0; 64]
+    let depth_claims: [u8; 8] = [0; 8]
+    let depth_shared: [TagSharedExtent; 4] = [tag_shared_extent_empty(); 4]
+    let depth_shared_bsp: [TagSharedExtent; 4] = [tag_shared_extent_empty(); 4]
+    let depth_overlaps: [TagSharedOverlap; 4] = [tag_shared_overlap_empty(); 4]
+    let depth_state = tag_validation_state_new(tag_validation_layout_xbox(64))
+    depth_state.header = base
+    depth_state.tag_cache_size = 64
+    depth_state.tag_data_size = 64
+    let depth_validation = tag_validation_empty_context()
+    depth_validation.region_base = base
+    depth_validation.region_size = 64
+    depth_validation.depth = TAG_VALIDATION_DEPTH
+    let empty_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_XBOX, index: 99 }
+    tv_validate_element(mut depth_tags, mut depth_claims, mut depth_shared,
+        mut depth_shared_bsp, mut depth_overlaps, mut depth_state,
+        mut depth_validation, base, empty_def, 0xffffffff, -1, no_checks)
+    assert depth_validation.refused
+
+    let block_tags: [u8; 1024] = [0; 1024]
+    tv_write_u32(mut block_tags, base, 20)
+    tv_write_u32(mut block_tags, base + 4, base + 64)
+    let foot_def = TagSchemaRef { source: TAG_VALIDATION_SCHEMA_PC, index: 212 }
+    let block_out = tv_test_walk_definition(mut block_tags, base, foot_def, no_checks)
+    assert block_out.accepted && block_out.corrections == 1
+    assert tv_read_i32(block_tags, base) == 13
+}
