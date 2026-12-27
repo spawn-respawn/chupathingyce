@@ -1962,6 +1962,17 @@
         "games/halo/tags/validation/tag_validate.c": "fe0ca8315ee367851804d20955701a936ac37b81"
       }
     },
+    "games/halo/blood/targa_file.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/assets/bitmaps/targa_file.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/assets/bitmaps/targa_file.c": "7e7a5199221e55fcc823367b42e93ae611488b95"
+      }
+    },
     "games/halo/blood/terrain_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",

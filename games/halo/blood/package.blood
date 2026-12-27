@@ -78,6 +78,8 @@ Package {
         "chupa_blood_halo_physics_variable_position_update_seek",
         "chupa_blood_halo_physics_variable_update",
         "chupa_blood_halo_physics_variable_update_seek",
+        "chupa_blood_halo_targa_export_header",
+        "chupa_blood_halo_targa_export",
         "chupa_blood_halo_breakable_surface_extant",
         "chupa_blood_halo_breakable_surfaces_initialize_for_new_map",
         "chupa_blood_halo_collision_debug_hit_test",

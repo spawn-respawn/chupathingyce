@@ -1,0 +1,95 @@
+namespace chupa.halo
+
+// TGA export policy (port of games/halo/assets/bitmaps/targa_file.c):
+// 2D x8r8g8b8 bitmaps are written as 18-byte uncompressed 32-bit TGA headers
+// followed by row-major pixel rows. File open/write host calls are replaced
+// by caller-owned output storage; result codes mirror the C error messages.
+
+pub const TARGA_HEADER_BYTES: u64 = 18
+pub const TARGA_OK: i32 = 0
+pub const TARGA_OPEN_FAILED: i32 = 1
+pub const TARGA_HEADER_WRITE_FAILED: i32 = 2
+pub const TARGA_ROW_WRITE_FAILED: i32 = 3
+
+pub fn targa_export_header(width: u16, height: u16) -> [u8; 18] {
+    let header: [u8; 18] = [0; 18]
+    header[0] = 0 // id_length
+    header[1] = 0 // color_map_type
+    header[2] = 2 // image_type = uncompressed true-color
+    header[3] = 0
+    header[4] = 0 // color_map_first_entry
+    header[5] = 0
+    header[6] = 0 // color_map_length
+    header[7] = 0 // color_map_entry_size
+    header[8] = 0
+    header[9] = 0 // x_origin
+    header[10] = 0
+    header[11] = 0 // y_origin
+    header[12] = (width & 0xff).to_u8()
+    header[13] = (width >> 8).to_u8()
+    header[14] = (height & 0xff).to_u8()
+    header[15] = (height >> 8).to_u8()
+    header[16] = 32 // pixel_depth
+    header[17] = 40 // image_descriptor (top-left origin)
+    header
+}
+
+pub fn targa_export(width: u16, height: u16, pixels: [u8],
+                     mut out: [u8]) -> i32 {
+    let total_pixels = width.to_u64() * height.to_u64() * 4
+    if out.len() < TARGA_HEADER_BYTES { return TARGA_HEADER_WRITE_FAILED }
+    if pixels.len() < total_pixels ||
+        out.len() < TARGA_HEADER_BYTES + total_pixels {
+        return TARGA_ROW_WRITE_FAILED
+    }
+    let header = targa_export_header(width, height)
+    let i: u64 = 0
+    while i < TARGA_HEADER_BYTES {
+        out[i] = header[i]
+        i += 1
+    }
+    let row_size = width.to_u64() * 4
+    let row: u64 = 0
+    while row < height.to_u64() {
+        let offset = row * row_size
+        let j: u64 = 0
+        while j < row_size {
+            out[TARGA_HEADER_BYTES + offset + j] = pixels[offset + j]
+            j += 1
+        }
+        row += 1
+    }
+    TARGA_OK
+}
+
+@export("chupa_blood_halo_targa_export_header")
+pub fn ffi_targa_export_header(width: u16, height: u16,
+                               mut out: [u8]) -> bool {
+    if out.len() < 18 { return false }
+    let header = targa_export_header(width, height)
+    let i: u64 = 0
+    while i < 18 {
+        out[i] = header[i]
+        i += 1
+    }
+    true
+}
+
+@export("chupa_blood_halo_targa_export")
+pub fn ffi_targa_export(width: u16, height: u16, pixels: [u8],
+                        mut out: [u8]) -> i32 {
+    targa_export(width, height, pixels, mut out)
+}
+
+test "targa export writes header and rows" {
+    let header = targa_export_header(2, 1)
+    assert header[2] == 2 && header[12] == 2 && header[14] == 1
+    assert header[16] == 32 && header[17] == 40
+    let pixels: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8]
+    let out: [u8; 26] = [0; 26]
+    assert targa_export(2, 1, pixels, mut out) == 0
+    assert out[0] == 0 && out[2] == 2 && out[12] == 2
+    assert out[18] == 1 && out[25] == 8
+    let short: [u8; 4] = [0; 4]
+    assert targa_export(1, 1, pixels, mut short) == 2
+}

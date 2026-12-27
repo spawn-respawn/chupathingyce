@@ -74,6 +74,8 @@ Migrated:
 - `triangle_strips.blood` — renderer triangle-strip iterator state and
   alternate-winding triangle extraction over caller-owned index buffers
   (`render/triangle_strips.c`).
+- `targa_file.blood` — uncompressed 32-bit TGA header/row export into
+  caller-owned output storage (`assets/bitmaps/targa_file.c`).
 - `physics` batch — ported the full `games/halo/physics/` module set:
   physics variable/mass-point geometry, collision BSP definitions and surface
   helpers, collision feature primitive tests, collision model node/permutation
