@@ -138,6 +138,13 @@ pub fn halo_script_frames(mut dst: [u8], src: [u8],
     false
 }
 
+@export("chupa_blood_halo_script_frames_convert")
+pub fn ffi_script_frames_convert(mut dst: [u8], src: [u8],
+                                 bases: [ScriptFrameBases], save: bool) -> bool {
+    if bases.len() == 0 { return false }
+    halo_script_frames(mut dst, src, bases[0], save)
+}
+
 test "script frames save and stage rebase pointer fields" {
     let live: [u8; 2080] = [0; 2080]
     live[0] = 1

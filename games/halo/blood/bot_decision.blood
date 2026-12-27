@@ -267,6 +267,86 @@ pub fn bot_decision_score(inputs: BotDecisionInputs) -> [f32; 16] {
     bot_decision_evaluate(inputs, outputs)
 }
 
+@export("chupa_blood_halo_bot_decision_objective_leaf")
+pub fn ffi_bot_decision_objective_leaf(kind: u32) -> u32 {
+    bot_decision_objective_leaf(kind)
+}
+
+@export("chupa_blood_halo_bot_decision_pickup_leaf")
+pub fn ffi_bot_decision_pickup_leaf(vehicle: bool, equipment: bool) -> u32 {
+    bot_decision_pickup_leaf(vehicle, equipment)
+}
+
+@export("chupa_blood_halo_bot_decision_is_objective_leaf")
+pub fn ffi_bot_decision_is_objective_leaf(leaf: u32) -> bool {
+    bot_decision_is_objective_leaf(leaf)
+}
+
+@export("chupa_blood_halo_bot_decision_is_pickup_leaf")
+pub fn ffi_bot_decision_is_pickup_leaf(leaf: u32) -> bool {
+    bot_decision_is_pickup_leaf(leaf)
+}
+
+@export("chupa_blood_halo_bot_decision_default_tuning")
+pub fn ffi_bot_decision_default_tuning(mut out: [BotUtilityTuning]) -> bool {
+    if out.len() == 0 { return false }
+    out[0] = bot_decision_default_tuning()
+    true
+}
+
+@export("chupa_blood_halo_bot_decision_goal_policy_objective_value")
+pub fn ffi_bot_decision_goal_policy_objective_value(kind: u32) -> f32 {
+    bot_goal_policy_objective_value(kind)
+}
+
+@export("chupa_blood_halo_bot_decision_evaluate")
+pub fn ffi_bot_decision_evaluate(inputs: [BotDecisionInputs], outputs: [f32],
+                                 mut scores: [f32]) -> bool {
+    if inputs.len() == 0 ||
+        outputs.len() < BOT_GOAL_OUTPUT_COUNT.to_u64() ||
+        scores.len() < BOT_BEHAVIOR_COUNT.to_u64() {
+        return false
+    }
+    let result = bot_decision_evaluate(inputs[0], outputs)
+    let i: u64 = 0
+    while i < BOT_BEHAVIOR_COUNT.to_u64() {
+        scores[i] = result[i]
+        i += 1
+    }
+    true
+}
+
+@export("chupa_blood_halo_bot_decision_goal_policy_outputs")
+pub fn ffi_bot_decision_goal_policy_outputs(tuning: [BotUtilityTuning],
+                                            inputs: [BotDecisionInputs],
+                                            mut outputs: [f32]) -> bool {
+    if tuning.len() == 0 || inputs.len() == 0 ||
+        outputs.len() < BOT_GOAL_OUTPUT_COUNT.to_u64() {
+        return false
+    }
+    let result = bot_goal_policy_outputs(tuning[0], inputs[0])
+    let i: u64 = 0
+    while i < BOT_GOAL_OUTPUT_COUNT.to_u64() {
+        outputs[i] = result[i]
+        i += 1
+    }
+    true
+}
+
+@export("chupa_blood_halo_bot_decision_score")
+pub fn ffi_bot_decision_score(inputs: [BotDecisionInputs], mut scores: [f32]) -> bool {
+    if inputs.len() == 0 || scores.len() < BOT_BEHAVIOR_COUNT.to_u64() {
+        return false
+    }
+    let result = bot_decision_score(inputs[0])
+    let i: u64 = 0
+    while i < BOT_BEHAVIOR_COUNT.to_u64() {
+        scores[i] = result[i]
+        i += 1
+    }
+    true
+}
+
 test "bot decision split evaluates goals and native fight" {
     let outputs: [f32; 14] = [0.0; 14]
     outputs[BOT_GOAL_TRAVERSAL.to_u64()] = 0.15

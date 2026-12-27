@@ -110,6 +110,29 @@ pub fn bot_reaction_can_fire(state: BotReaction, tick: i64) -> bool {
         tick >= state.visible_ready_tick
 }
 
+@export("chupa_blood_halo_bot_reaction_reset")
+pub fn ffi_bot_reaction_reset(mut state: [BotReaction]) {
+    if state.len() == 0 { return }
+    let mut_value = state[0]
+    bot_reaction_reset(mut mut_value)
+    state[0] = mut_value
+}
+
+@export("chupa_blood_halo_bot_reaction_observe")
+pub fn ffi_bot_reaction_observe(mut state: [BotReaction],
+                                observation: [BotReactionObservation]) {
+    if state.len() == 0 || observation.len() == 0 { return }
+    let mut_value = state[0]
+    bot_reaction_observe(mut mut_value, observation[0])
+    state[0] = mut_value
+}
+
+@export("chupa_blood_halo_bot_reaction_can_fire")
+pub fn ffi_bot_reaction_can_fire(state: [BotReaction], tick: i64) -> bool {
+    if state.len() == 0 { return false }
+    bot_reaction_can_fire(state[0], tick)
+}
+
 fn observation(tick: i64, target: i64, known: bool, visible: bool) -> BotReactionObservation {
     BotReactionObservation {
         tick: tick, target_id: target, acquire_delay_ticks: 10,

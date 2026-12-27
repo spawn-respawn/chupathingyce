@@ -10,5 +10,18 @@ Package {
         "chupa_blood_halo_state_clock_encode",
         "chupa_blood_halo_state_clock_decode",
         "chupa_blood_halo_state_clock_commit",
+        "chupa_blood_halo_bot_reaction_reset",
+        "chupa_blood_halo_bot_reaction_observe",
+        "chupa_blood_halo_bot_reaction_can_fire",
+        "chupa_blood_halo_bot_decision_objective_leaf",
+        "chupa_blood_halo_bot_decision_pickup_leaf",
+        "chupa_blood_halo_bot_decision_is_objective_leaf",
+        "chupa_blood_halo_bot_decision_is_pickup_leaf",
+        "chupa_blood_halo_bot_decision_default_tuning",
+        "chupa_blood_halo_bot_decision_goal_policy_objective_value",
+        "chupa_blood_halo_bot_decision_evaluate",
+        "chupa_blood_halo_bot_decision_goal_policy_outputs",
+        "chupa_blood_halo_bot_decision_score",
+        "chupa_blood_halo_script_frames_convert",
     ] }
 }
