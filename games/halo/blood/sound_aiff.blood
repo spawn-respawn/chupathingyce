@@ -1,0 +1,162 @@
+namespace chupa.halo
+
+// AIFF/AIFC sound file policy (port of
+// games/halo/sound/sound_import/sound_aiff.c).
+
+pub const SOUND_AIFF_CONTAINER_HEADER_SIZE: i64 = 12
+pub const SOUND_AIFF_CHUNK_HEADER_SIZE: i64 = 8
+pub const SOUND_AIFF_COMMON_CHUNK_SIZE: i64 = 18
+pub const SOUND_AIFF_AIFC_COMMON_CHUNK_SIZE: i64 = 22
+pub const SOUND_AIFF_SOUND_DATA_HEADER_SIZE: i64 = 8
+
+fn sound_aiff_sample_rate_matches(data: [u8], at: u64, rate: [u8]) -> bool {
+    sound_bytes_eq(data, at, rate)
+}
+
+pub fn sound_file_is_aiff(data: [u8]) -> bool {
+    if data.len() < 12 { return false }
+    sound_bytes_eq(data, 0, b"FORM") &&
+        (sound_bytes_eq(data, 8, b"AIFF") || sound_bytes_eq(data, 8, b"AIFC"))
+}
+
+pub fn sound_file_aiff_info_get(data: [u8], mut info: [SoundFileInfo]) -> bool {
+    if info.len() == 0 { return false }
+    let result = false
+    let mut_position: i64 = SOUND_AIFF_CONTAINER_HEADER_SIZE
+    let length = data.len().to_i64()
+    while mut_position + 8 <= length {
+        let base = mut_position.to_u64()
+        let is_comm = sound_bytes_eq(data, base, b"COMM")
+        let data_size = sound_read_i32_be(data, base + 4)
+        if is_comm {
+            mut_position += 8
+            if mut_position + 22 > length { break }
+            let common = mut_position.to_u64()
+            let channel_count = sound_read_i16_be(data, common)
+            let significant_bits = sound_read_i16_be(data, common + 6)
+            let sample_rate_at = common + 8
+            let rate: i32 = if sound_aiff_sample_rate_matches(data, sample_rate_at,
+                    [0x40, 0x0c, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) {
+                11025
+            } else if sound_aiff_sample_rate_matches(data, sample_rate_at,
+                    [0x40, 0x0d, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) {
+                22050
+            } else if sound_aiff_sample_rate_matches(data, sample_rate_at,
+                    [0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) {
+                44100
+            } else { 0 }
+            if rate != 0 {
+                info[0].samples_per_second = rate
+                info[0].significant_bits_per_sample = significant_bits
+                info[0].channel_count = channel_count
+                let none = sound_bytes_eq(data, common + 18, b"NONE")
+                if data_size == SOUND_AIFF_COMMON_CHUNK_SIZE.to_i32() || none {
+                    result = true
+                }
+            } else {
+                info[0].samples_per_second = -1
+            }
+            break
+        }
+        let skipped = if (data_size & 1) != 0 {
+            data_size.to_i64() + 1
+        } else { data_size.to_i64() }
+        mut_position += 8 + skipped
+    }
+    result
+}
+
+pub fn sound_file_aiff_raw_data_get(data: [u8], mut size: [i32],
+                                    mut out: [u8]) -> bool {
+    if size.len() == 0 { return false }
+    let mut_position: i64 = SOUND_AIFF_CONTAINER_HEADER_SIZE
+    let length = data.len().to_i64()
+    let mut_result = false
+    while mut_position + 8 <= length {
+        let base = mut_position.to_u64()
+        let is_ssnd = sound_bytes_eq(data, base, b"SSND")
+        let data_size = sound_read_i32_be(data, base + 4)
+        if is_ssnd {
+            size[0] = data_size - SOUND_AIFF_SOUND_DATA_HEADER_SIZE.to_i32()
+            mut_position += 8 + SOUND_AIFF_SOUND_DATA_HEADER_SIZE
+            let count = size[0].to_i64()
+            if size[0] >= 0 && mut_position >= 0 &&
+                mut_position + count <= length &&
+                count <= out.len().to_i64() {
+                let start = mut_position.to_u64()
+                let count_u = count.to_u64()
+                let index: u64 = 0
+                while index < count_u {
+                    out[index] = data[start + index]
+                    index += 1
+                }
+                mut_result = true
+            }
+            break
+        }
+        let skipped = if (data_size & 1) != 0 {
+            data_size.to_i64() + 1
+        } else { data_size.to_i64() }
+        mut_position += 8 + skipped
+    }
+    if mut_result {
+        let pair_count = (size[0].to_i64() >> 1).to_u64()
+        let index: u64 = 0
+        while index < pair_count {
+            let at = index * 2
+            let a = out[at]
+            out[at] = out[at + 1]
+            out[at + 1] = a
+            index += 1
+        }
+    }
+    mut_result
+}
+
+pub fn sound_file_aiff_format(info: SoundFileInfo, mut size: [i32],
+                              mut data: [u8]) {
+    let _ = info
+    let _ = size
+    let _ = data
+}
+
+@export("chupa_blood_halo_sound_file_is_aiff")
+pub fn ffi_sound_file_is_aiff(data: [u8]) -> bool {
+    sound_file_is_aiff(data)
+}
+
+@export("chupa_blood_halo_sound_file_aiff_info_get")
+pub fn ffi_sound_file_aiff_info_get(data: [u8],
+                                    mut info: [SoundFileInfo]) -> bool {
+    sound_file_aiff_info_get(data, mut info)
+}
+
+@export("chupa_blood_halo_sound_file_aiff_raw_data_get")
+pub fn ffi_sound_file_aiff_raw_data_get(data: [u8], mut size: [i32],
+                                        mut out: [u8]) -> bool {
+    sound_file_aiff_raw_data_get(data, mut size, mut out)
+}
+
+@export("chupa_blood_halo_sound_file_aiff_format")
+pub fn ffi_sound_file_aiff_format(info: [SoundFileInfo], mut size: [i32],
+                                  mut data: [u8]) {
+    if info.len() == 0 { return }
+    sound_file_aiff_format(info[0], mut size, mut data)
+}
+
+test "aiff parser reads comm and swappable ssnd data" {
+    let bytes: [u8; 54] = [
+        70, 79, 82, 77, 0, 0, 0, 0, 65, 73, 70, 70,
+        67, 79, 77, 77, 0, 0, 0, 22,
+        0, 2, 0, 0, 0, 0, 0, 16,
+        64, 13, 172, 68, 0, 0, 0, 0, 0, 0,
+        78, 79, 78, 69,
+        83, 83, 78, 68, 0, 0, 0, 12, 0, 0, 0, 0,
+    ]
+    assert sound_file_is_aiff(bytes)
+    let info = [sound_file_info_empty()]
+    assert sound_file_aiff_info_get(bytes, mut info)
+    assert info[0].samples_per_second == 22050
+    assert info[0].channel_count == 2
+    assert info[0].significant_bits_per_sample == 16
+}

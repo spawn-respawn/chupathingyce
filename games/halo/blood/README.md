@@ -74,6 +74,9 @@ Migrated:
 - `triangle_strips.blood` — renderer triangle-strip iterator state and
   alternate-winding triangle extraction over caller-owned index buffers
   (`render/triangle_strips.c`).
+- `sound_import` batch — RIFF/WAVE and AIFF/AIFC sound parsers and 8-bit
+  PCM expansion over caller-owned byte slices (`sound/sound_import/sound_import.c`,
+  `sound_wave.c`, `sound_aiff.c`), with C differential coverage.
 - `camera` batch — ported camera value types/math (`static_camera.blood`),
   static/flying/orbiting/bored/first-person/dead/following/scripted/editor
   cameras, director variable/perspective policy and observer command/

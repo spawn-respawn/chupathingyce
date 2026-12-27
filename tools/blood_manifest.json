@@ -1678,6 +1678,41 @@
         "games/halo/state/simulation_pools.h": "6be70a21c10eb1be0360546f722be7b298f51639"
       }
     },
+    "games/halo/blood/sound_aiff.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/sound/sound_import/sound_aiff.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/sound/sound_import/sound_aiff.c": "0ffc6137048713f124be51ab1896099bfdedce84"
+      }
+    },
+    "games/halo/blood/sound_import.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/sound/sound_import/sound_import.c",
+        "games/halo/sound/sound_import/sound_import.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/sound/sound_import/sound_import.c": "1c9fea72f6f0df21c0d00f6c8b113d0538df920f",
+        "games/halo/sound/sound_import/sound_import.h": "2c2fc528d80c3c5fda6eb31ca8b3308145d0928e"
+      }
+    },
+    "games/halo/blood/sound_wave.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/sound/sound_import/sound_wave.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/sound/sound_import/sound_wave.c": "13d2fd38570b5ffaf03bf30229138f19831714d0"
+      }
+    },
     "games/halo/blood/state_clock.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
