@@ -261,12 +261,16 @@ class BloodV5MediaTest(unittest.TestCase):
             with self.subTest(fmt=item['format'], kind=item['type'], flags=item['flags']):
                 self.check_ktx2_item(item)
 
-    def check_bc1_item(self, item, expected=None):
+    def check_bc1_item(self, item, expected=None, reject=False):
         tags, pixels, _ = catalog_fixture([item])
         tags_path, pixels_path = self.write_fixture(tags, pixels)
         out = Path(self.tmp.name) / 'out-bc1.ktx2'
         out.unlink(missing_ok=True)
         result = self.run_probe('bc1', tags_path, pixels_path, TAG, 0, out)
+        if reject:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(out.exists())
+            return
         if expected is None and self.python_ref:
             try:
                 expected = reference_ktx2(item, bc1=True)
@@ -298,7 +302,7 @@ class BloodV5MediaTest(unittest.TestCase):
         ]
         for index, item in enumerate(invalid):
             with self.subTest(case='invalid', index=index):
-                self.check_bc1_item(item)
+                self.check_bc1_item(item, reject=True)
         if self.python_ref:
             bc = reference_ktx2(valid[1], bc1=True)
             self.assertEqual(struct.unpack_from('<I', bc, 12)[0], 133)

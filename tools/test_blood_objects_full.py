@@ -1,6 +1,5 @@
 """Compare the Blood-native full offline object-schema catalog with Python."""
 import json
-import os
 import platform
 import shutil
 import subprocess
@@ -14,7 +13,18 @@ ARCHIVE = ROOT / 'build/engine/libchupa_shell_blood.a'
 PROBE = ROOT / 'tools/tests/blood/objects_pipeline.c'
 ARCHIVE_HOST = ROOT / 'port/linux/game/content_sha256.c'
 sys.path.insert(0, str(ROOT / 'tools'))
-import test_blood_bsp_glb as media_fixture  # noqa: E402
+import test_blood_bsp_glb as media_fixture  # noqa: E402, I001
+
+
+def python_reference_available():
+    try:
+        import numpy  # noqa: F401
+        import PIL  # noqa: F401
+        import reclaimer  # noqa: F401
+        from tools import halo_objects  # noqa: F401
+        return True
+    except ModuleNotFoundError:
+        return False
 
 
 @unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
@@ -39,6 +49,8 @@ class BloodFullObjectsTest(unittest.TestCase):
                         str(stub), str(ARCHIVE), '-lm', '-o', str(cls.probe)],
                        cwd=ROOT, check=True, timeout=120)
 
+    @unittest.skipUnless(python_reference_available(),
+                         'install tools/requirements-halo-glb.txt for Python reference parity')
     @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/bloodgulch.map').is_file(),
                          'missing local bloodgulch.map')
     @unittest.skipUnless((ROOT / 'build/chupa-import').is_file(), 'build chupa-import with --with-blood')
