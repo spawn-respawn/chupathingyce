@@ -1,0 +1,253 @@
+namespace chupa.halo
+
+// Physics variable speed/position update policy (port of
+// games/halo/physics/physics_variables.c and physics_variables.h).
+// All state is caller-owned; no allocation or globals.
+
+@repr(C) @derive(Copy)
+pub struct PhysicsVariableSpeedParameters {
+    positive_scale: f32,
+    negative_scale: f32,
+    acceleration: f32,
+    deceleration: f32,
+}
+
+pub fn physics_variable_speed_parameters_empty() -> PhysicsVariableSpeedParameters {
+    PhysicsVariableSpeedParameters {
+        positive_scale: 0.0, negative_scale: 0.0, acceleration: 0.0,
+        deceleration: 0.0,
+    }
+}
+
+fn phys_min(a: f32, b: f32) -> f32 {
+    if a > b { b } else { a }
+}
+
+fn phys_max(a: f32, b: f32) -> f32 {
+    if a > b { a } else { b }
+}
+
+pub fn physics_variable_speed_update(speed: f32,
+                                     parameters: PhysicsVariableSpeedParameters,
+                                     delta: f32) -> f32 {
+    let magnitude = std.f32.abs(delta)
+    let acceleration = magnitude * parameters.acceleration
+    let deceleration = magnitude * parameters.deceleration
+    if delta > 0.0 {
+        let mut_speed = speed
+        if speed <= -deceleration {
+            mut_speed = speed + deceleration
+        } else if speed >= 0.0 {
+            mut_speed = speed + acceleration
+        } else {
+            mut_speed = (speed / deceleration + 1.0) * acceleration
+        }
+        return phys_min(mut_speed, magnitude * parameters.positive_scale)
+    }
+    if delta < 0.0 {
+        let mut_speed = speed
+        if speed >= deceleration {
+            mut_speed = speed - deceleration
+        } else if speed <= 0.0 {
+            mut_speed = speed - acceleration
+        } else {
+            mut_speed = (speed / deceleration - 1.0) * acceleration
+        }
+        return phys_max(-magnitude * parameters.negative_scale, mut_speed)
+    }
+    speed
+}
+
+pub fn physics_variable_speed_update_seek(
+    speed: f32, parameters: PhysicsVariableSpeedParameters, target: f32,
+    delta: f32) -> (u8, f32) {
+    if speed > target {
+        let mut_speed = physics_variable_speed_update(speed, parameters, -delta)
+        if mut_speed <= target {
+            return (1, target)
+        }
+        (0, mut_speed)
+    } else if speed < target {
+        let mut_speed = physics_variable_speed_update(speed, parameters, delta)
+        if mut_speed >= target {
+            return (1, target)
+        }
+        (0, mut_speed)
+    } else {
+        (1, speed)
+    }
+}
+
+pub fn physics_variable_position_update(position: f32, limit_upper: f32,
+                                        limit_lower: f32, wrap: u8,
+                                        delta: f32) -> f32 {
+    let mut_position = position + delta
+    if mut_position < limit_lower {
+        if wrap != 0 {
+            mut_position += limit_upper - limit_lower
+        } else {
+            mut_position = limit_lower
+        }
+        return mut_position
+    }
+    if mut_position > limit_upper {
+        if wrap != 0 {
+            mut_position -= limit_upper - limit_lower
+        } else {
+            mut_position = limit_upper
+        }
+    }
+    mut_position
+}
+
+fn physics_variable_position_get_seek_direction(
+    limit_upper: f32, limit_lower: f32, position: f32, wrap: u8,
+    target: f32) -> f32 {
+    let mut_direction = target - position
+    if mut_direction != 0.0 {
+        if wrap != 0 &&
+            std.f32.abs(mut_direction) > (limit_upper - limit_lower) * 0.5 {
+            mut_direction = -mut_direction
+        }
+        mut_direction = if mut_direction > 0.0 { 1.0 } else { -1.0 }
+    }
+    mut_direction
+}
+
+pub fn physics_variable_position_update_seek(
+    position: f32, limit_upper: f32, limit_lower: f32, wrap: u8,
+    target: f32, delta: f32) -> (u8, f32) {
+    let direction = physics_variable_position_get_seek_direction(limit_upper,
+        limit_lower, position, wrap, target)
+    if direction != 0.0 {
+        let mut_position = physics_variable_position_update(position,
+            limit_upper, limit_lower, wrap, direction * delta)
+        if physics_variable_position_get_seek_direction(limit_upper,
+                limit_lower, mut_position, wrap, target) == direction {
+            return (0, mut_position)
+        }
+    }
+    (1, target)
+}
+
+pub fn physics_variable_update(position: f32, range: f32,
+                               velocity: [f32], update_velocity: u8,
+                               delta: f32) -> (f32, f32) {
+    if velocity.len() < 6 { return (position, range) }
+    let parameters = PhysicsVariableSpeedParameters {
+        positive_scale: velocity[2], negative_scale: velocity[3],
+        acceleration: velocity[4], deceleration: velocity[5],
+    }
+    let new_range = physics_variable_speed_update(range, parameters, delta)
+    let new_position = physics_variable_position_update(position,
+        velocity[0], velocity[1], update_velocity, new_range)
+    (new_position, new_range)
+}
+
+pub fn physics_variable_update_seek(
+    position: f32, range: f32, velocity: [f32], update_velocity: u8,
+    target: f32, delta: f32) -> (u8, f32, f32) {
+    if velocity.len() < 6 { return (0, position, range) }
+    let seek_parameters = PhysicsVariableSpeedParameters {
+        positive_scale: velocity[2], negative_scale: velocity[3],
+        acceleration: velocity[4], deceleration: velocity[5],
+    }
+    let direction = physics_variable_position_get_seek_direction(velocity[0],
+        velocity[1], position, update_velocity, target)
+    if direction != 0.0 {
+        let new_range = physics_variable_speed_update(range, seek_parameters,
+            direction * delta)
+        let new_position = physics_variable_position_update(position,
+            velocity[0], velocity[1], update_velocity, new_range)
+        if physics_variable_position_get_seek_direction(velocity[0],
+                velocity[1], new_position, update_velocity, target) == direction {
+            return (0, new_position, new_range)
+        }
+    }
+    (1, target, 0.0)
+}
+
+@export("chupa_blood_halo_physics_variable_speed_update")
+pub fn ffi_physics_variable_speed_update(mut speed: [f32],
+                                         parameters: [PhysicsVariableSpeedParameters],
+                                         delta: f32) {
+    if speed.len() == 0 || parameters.len() == 0 { return }
+    speed[0] = physics_variable_speed_update(speed[0], parameters[0], delta)
+}
+
+@export("chupa_blood_halo_physics_variable_speed_update_seek")
+pub fn ffi_physics_variable_speed_update_seek(
+    mut speed: [f32], parameters: [PhysicsVariableSpeedParameters],
+    target: f32, delta: f32) -> u8 {
+    if speed.len() == 0 || parameters.len() == 0 { return 0 }
+    let (result, value) = physics_variable_speed_update_seek(speed[0],
+        parameters[0], target, delta)
+    speed[0] = value
+    result
+}
+
+@export("chupa_blood_halo_physics_variable_position_update")
+pub fn ffi_physics_variable_position_update(mut position: [f32],
+                                            limits: [f32], wrap: u8,
+                                            delta: f32) {
+    if position.len() == 0 || limits.len() < 2 { return }
+    position[0] = physics_variable_position_update(position[0], limits[0],
+        limits[1], wrap, delta)
+}
+
+@export("chupa_blood_halo_physics_variable_position_update_seek")
+pub fn ffi_physics_variable_position_update_seek(
+    mut position: [f32], limits: [f32], wrap: u8, target: f32,
+    delta: f32) -> u8 {
+    if position.len() == 0 || limits.len() < 2 { return 0 }
+    let (result, value) = physics_variable_position_update_seek(position[0],
+        limits[0], limits[1], wrap, target, delta)
+    position[0] = value
+    result
+}
+
+@export("chupa_blood_halo_physics_variable_update")
+pub fn ffi_physics_variable_update(mut position: [f32], mut range: [f32],
+                                   velocity: [f32], update_velocity: u8,
+                                   delta: f32) {
+    if position.len() == 0 || range.len() == 0 || velocity.len() < 6 { return }
+    let (new_position, new_range) = physics_variable_update(position[0],
+        range[0], velocity, update_velocity, delta)
+    position[0] = new_position
+    range[0] = new_range
+}
+
+@export("chupa_blood_halo_physics_variable_update_seek")
+pub fn ffi_physics_variable_update_seek(
+    mut position: [f32], mut range: [f32], velocity: [f32],
+    update_velocity: u8, target: f32, delta: f32) -> u8 {
+    if position.len() == 0 || range.len() == 0 || velocity.len() < 6 {
+        return 0
+    }
+    let (result, new_position, new_range) = physics_variable_update_seek(
+        position[0], range[0], velocity, update_velocity, target, delta)
+    position[0] = new_position
+    range[0] = new_range
+    result
+}
+
+test "physics variable speed and position policies" {
+    let parameters = PhysicsVariableSpeedParameters {
+        positive_scale: 10.0, negative_scale: 10.0, acceleration: 2.0,
+        deceleration: 4.0,
+    }
+    let speed = physics_variable_speed_update(0.0, parameters, 1.0)
+    assert speed == 2.0
+    let (seek_result, seek_speed) = physics_variable_speed_update_seek(speed,
+        parameters, 1.0, 1.0)
+    assert seek_result == 1 && seek_speed == 1.0
+    assert physics_variable_position_update(5.0, 10.0, 0.0, 0, 7.0) == 10.0
+    assert physics_variable_position_update(5.0, 10.0, 0.0, 1, 7.0) == 2.0
+    let (position_result, target) = physics_variable_position_update_seek(5.0,
+        10.0, 0.0, 1, 1.0, 3.0)
+    assert position_result == 0 && target == 2.0
+    let velocity: [f32; 6] = [10.0, 0.0, 20.0, 20.0, 2.0, 4.0]
+    let (position, range) = physics_variable_update(5.0, 1.0, velocity, 0,
+        1.0)
+    assert position == 8.0 && range == 3.0
+}

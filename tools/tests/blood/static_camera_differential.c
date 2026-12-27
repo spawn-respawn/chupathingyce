@@ -3,6 +3,10 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
+
+#undef assert
+#define assert(expr) do { if (!(expr)) abort(); } while (0)
 
 #include "../../../games/halo/blood/static_camera_abi.h"
 #include "../../../games/halo/camera/static_camera.h"

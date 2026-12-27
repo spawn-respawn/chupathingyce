@@ -3,6 +3,10 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
+
+#undef assert
+#define assert(expr) do { if (!(expr)) abort(); } while (0)
 
 #include "cseries.h"
 #include "../../../games/halo/blood/sound_import_abi.h"
@@ -38,6 +42,8 @@ int32_t csmemcmp(const void *p1, const void *p2, uint32_t size)
     return memcmp(p1, p2, (size_t)size);
 }
 
+typedef char file_reference_size_check[
+    sizeof(struct file_reference) > 0 ? 1 : -1];
 typedef char info_size_check[
     sizeof(struct chupa_halo_sound_file_info) ==
     sizeof(struct sound_file_info) ? 1 : -1];

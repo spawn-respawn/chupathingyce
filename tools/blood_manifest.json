@@ -1678,6 +1678,19 @@
         "games/halo/state/simulation_pools.h": "6be70a21c10eb1be0360546f722be7b298f51639"
       }
     },
+    "games/halo/blood/physics_variables.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/physics/physics_variables.c",
+        "games/halo/physics/physics_variables.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/physics/physics_variables.c": "13050bc19451de775ab94efd9324982ac17c6746",
+        "games/halo/physics/physics_variables.h": "a5b27444a9e606f22ff92eae71184529ef53e5ac"
+      }
+    },
     "games/halo/blood/sound_aiff.blood": {
       "kind": "implementation",
       "status": "not-extracted",
