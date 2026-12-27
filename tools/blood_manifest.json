@@ -1516,6 +1516,19 @@
       "reference": [],
       "pins": {}
     },
+    "games/halo/blood/tag_files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/files.c",
+        "games/halo/tags/files_windows.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/files.c": "57a32c1888609e87a4c8ab5f44dc0008b883289c",
+        "games/halo/tags/files_windows.c": "2f1b63e65acb49bccff7fe122905bb4a86458ef4"
+      }
+    },
     "games/halo/blood/tag_groups.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1527,6 +1540,17 @@
       "pins": {
         "games/halo/tags/tag_groups.c": "b56cb51c2d50739eca18c2fe69cfae6cf6c2c8b9",
         "games/halo/tags/tag_groups.h": "ea3ffc63db87114d262ee14ecf256792c5b3434c"
+      }
+    },
+    "games/halo/blood/tag_runtime.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/tag_groups.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/tag_groups.c": "b56cb51c2d50739eca18c2fe69cfae6cf6c2c8b9"
       }
     },
     "games/halo/blood/tag_schema.blood": {
