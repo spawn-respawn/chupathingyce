@@ -1,4 +1,4 @@
-"""Compare Blood playback with the private channel routines in the original manager."""
+"""Compare Blood prioritization and playback with the private routines in the original manager."""
 import platform
 import shutil
 import subprocess
@@ -22,7 +22,7 @@ class BloodSoundManagerTest(unittest.TestCase):
                 'blood', 'build', 'chupa.halo', '--emit', 'staticlib', '--release',
                 '--target=arm64-apple-macos15.0', '--rt-prefix=chupa_halo', '-o', archive,
             ], cwd=ROOT, check=True, timeout=180)
-            # Only the reference channel routines and the playback ABI are live.
+            # Keep the reference prioritization and playback paths, not the full game.
             # Do not require the rest of Halo or the Xbox DirectSound host to link.
             subprocess.run([
                 'clang', '-std=gnu11', '-O2', '-fshort-wchar', '-fms-extensions', '-fcommon',

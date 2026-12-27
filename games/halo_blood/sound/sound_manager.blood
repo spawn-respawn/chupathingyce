@@ -1251,11 +1251,13 @@ pub fn sound_manager_playback_poll(platform: u64,
 // The manager uses pool slots, not tag IDs, for its live tables. A free voice
 // has definition_index == NONE. Its pitch_range_index names a shared range;
 // permutation_index is local to that range. Loop sources name loop slots.
+@repr(C) @derive(Copy)
 pub struct SndManagerVoiceRange {
     policy: SoundPitchRangePolicy,
     first_permutation: u32,
 }
 
+@repr(C) @derive(Copy)
 pub struct SndManagerLoopTracks {
     component_sound_count: i16,
     primary_sound_indices: [i32; 4],
@@ -1368,6 +1370,23 @@ fn sound_manager_stop_voice(platform: u64, index: i32,
         definitions[tag].scripting_sound_index = -1
     }
     sounds[index.to_u64()] = snd_manager_sound_snapshot_empty()
+}
+
+@export("chupa_blood_halo_sound_manager_prioritize")
+pub fn sound_manager_prioritize_live(platform: u64, render_time: i32,
+    mut channels: [SndManagerChannelDatum], mut sounds: [SndManagerSoundSnapshot],
+    mut definitions: [SndManagerDefinition], classes: [SoundClassDefinition],
+    mut loops: [SndManagerLoopTracks], mut ranges: [SndManagerVoiceRange],
+    permutations: [u64], positions: [SndManagerPoint3],
+    halo2: bool, mono44: bool, stereo3d: bool, oldest: bool) needs { SoundPlaybackHost } {
+    let compat = SndManagerCompatibility {
+        halo2_mode: halo2, mono_44k_enabled: mono44, stereo_3d_enabled: stereo3d,
+    }
+    provide { SoundVoiceLive } {
+        sound_manager_prioritize_sounds(platform, render_time, mut channels, mut sounds,
+            mut definitions, classes, mut loops, mut ranges, permutations, positions,
+            compat, oldest)
+    }
 }
 
 // Run once after refresh and before update_channels. Iterate in datum order:

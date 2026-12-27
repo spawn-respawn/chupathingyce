@@ -1,6 +1,8 @@
 #ifndef CHUPA_HALO_SOUND_MANAGER_ABI_H
 #define CHUPA_HALO_SOUND_MANAGER_ABI_H
 
+#include "sound_classes_abi.h"
+#include "sound_definitions_abi.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -483,6 +485,30 @@ void chupa_blood_halo_sound_manager_channel_summary_build(
     const struct chupa_halo_sound_manager_sound_snapshot *sounds,
     size_t sounds_len,
     struct chupa_halo_sound_manager_channel_summary *out, size_t out_len);
+
+struct chupa_halo_sound_manager_voice_range {
+    struct chupa_halo_sound_pitch_range_policy policy;
+    uint32_t first_permutation;
+};
+
+struct chupa_halo_sound_manager_loop_tracks {
+    int16_t component_sound_count;
+    int32_t primary_sound_indices[4];
+};
+
+/* Trusted manager tables, not salted datum IDs. Free voices have definition_index
+ * -1. Active voices reference valid definition/class and flattened range slots.
+ * Submit surviving reservations before the next pass. */
+void chupa_blood_halo_sound_manager_prioritize(uint64_t platform, int32_t render_time,
+    struct chupa_halo_sound_manager_channel_datum *channels, size_t channel_count,
+    struct chupa_halo_sound_manager_sound_snapshot *sounds, size_t sound_count,
+    struct chupa_halo_sound_manager_definition *definitions, size_t definition_count,
+    const struct chupa_halo_sound_class_definition *classes, size_t class_count,
+    struct chupa_halo_sound_manager_loop_tracks *loops, size_t loop_count,
+    struct chupa_halo_sound_manager_voice_range *ranges, size_t range_count,
+    const uint64_t *permutations, size_t permutation_count,
+    const struct chupa_halo_sound_manager_point3 *positions, size_t listener_count,
+    bool halo2, bool mono44, bool stereo3d, bool oldest);
 
 struct sound_permutation;
 

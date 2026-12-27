@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
+
+import pytest
 
 from tools import blood_manifest
 
@@ -42,11 +43,56 @@ def test_not_extracted_and_no_c_reference_classification():
     assert "games/halo/assets/media/v5/world_spawns.blood" in no_c
 
 
+def test_sound_manager_migration_is_partial_and_not_in_production():
+    entry = blood_manifest.load(ROOT)["entries"]["games/halo_blood/sound/sound_manager.blood"]
+    assert entry["status"] == "not-extracted"
+    migration = entry["migration"]
+    assert migration["policy_extraction"] == "partial"
+    assert migration["implementation"] == "partial"
+    assert migration["differential_verification"] == "partial"
+    assert migration["production_integration"] == "none"
+    assert "voice prioritization" in migration["scope"].lower()
+    assert "playback" in migration["scope"].lower()
+    assert migration["differential_tests"] == ["tools/test_blood_sound_manager.py"]
+
+
+@pytest.mark.parametrize(("fields", "problem"), [
+    ({"policy_extraction": "extracted"}, "migration.policy_extraction"),
+    ({"implementation": True}, "migration.implementation"),
+    ({"differential_verification": "passed"}, "migration.differential_verification"),
+    ({"production_integration": None}, "migration.production_integration"),
+    ({"implementation": "partial"}, "migration.scope"),
+    ({"differential_verification": "complete"}, "migration.differential_tests"),
+    ({"differential_tests": ["x.blood"]}, "migration.differential_tests"),
+    ({"differential_verification": "complete", "differential_tests": ["missing.py"]}, "missing.py"),
+    ({"differential_verification": "complete", "differential_tests": ["../x.py"]}, "../x.py"),
+    ({"production": "complete"}, "unknown migration field"),
+])
+def test_check_rejects_invalid_migration(tmp_path, capsys, fields, problem):
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "x.blood").write_text("// x\n")
+    migration = dict.fromkeys(blood_manifest.MIGRATION_AXES, "unknown")
+    migration.update(fields)
+    entry = {"kind": "implementation", "status": "no-c-reference", "migration": migration}
+    blood_manifest.save(tmp_path, {"version": 1, "entries": {"x.blood": entry}})
+    assert blood_manifest.check(tmp_path) == 1
+    assert problem in capsys.readouterr().out
+
+
 def test_accept_updates_stale_pin(tmp_path):
     (tmp_path / "tools").mkdir()
     (tmp_path / "engine").mkdir()
     (tmp_path / "engine/x.c").write_text("one\n")
     (tmp_path / "engine/x.blood").write_text("// x\n")
+    (tmp_path / "tools/test_x.py").write_text("# differential test\n")
+    migration = {
+        "policy_extraction": "unknown",
+        "implementation": "complete",
+        "differential_verification": "partial",
+        "production_integration": "none",
+        "scope": "Only initialization has differential coverage.",
+        "differential_tests": ["tools/test_x.py"],
+    }
     pin = blood_manifest.blob_id(tmp_path, "engine/x.c")
     manifest = {
         "version": 1,
@@ -54,6 +100,7 @@ def test_accept_updates_stale_pin(tmp_path):
             "engine/x.blood": {
                 "kind": "implementation",
                 "status": "extracted",
+                "migration": migration,
                 "c_reference": ["engine/x.c"],
                 "reference": [],
                 "pins": {"engine/x.c": pin},
@@ -68,4 +115,7 @@ def test_accept_updates_stale_pin(tmp_path):
     assert blood_manifest.accept(tmp_path, ["engine/x.blood"]) == 0
     assert blood_manifest.check(tmp_path) == 0
     updated = json.loads((tmp_path / "tools/blood_manifest.json").read_text())
-    assert updated["entries"]["engine/x.blood"]["pins"]["engine/x.c"] != pin
+    entry = updated["entries"]["engine/x.blood"]
+    assert entry["migration"] == migration
+    assert entry["pins"] == {"engine/x.c": blood_manifest.blob_id(tmp_path, "engine/x.c")}
+    assert entry["pins"]["engine/x.c"] != pin

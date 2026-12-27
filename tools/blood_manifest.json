@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "comment": "Reference manifest for Blood implementations. Pins are git blob hashes of the C/header/Python counterpart files at their last review. Run tools/blood_manifest.py check; after reviewing a counterpart diff run tools/blood_manifest.py accept <blood-file>.",
+  "comment": "Status classifies file kind and C reference location, not migration progress. Optional migration assessments are defined in tools/blood_manifest.py; absence means unassessed. Pins are git blob hashes of the C/header/Python counterpart files at their last review. Run tools/blood_manifest.py check; after reviewing a counterpart diff run tools/blood_manifest.py accept <blood-file>.",
   "entries": {
     "engine/ai/aim.blood": {
       "kind": "implementation",
@@ -4940,6 +4940,16 @@
     "games/halo_blood/sound/sound_manager.blood": {
       "kind": "implementation",
       "status": "not-extracted",
+      "migration": {
+        "policy_extraction": "partial",
+        "implementation": "partial",
+        "differential_verification": "partial",
+        "production_integration": "none",
+        "scope": "Voice prioritization and playback only.",
+        "differential_tests": [
+          "tools/test_blood_sound_manager.py"
+        ]
+      },
       "c_reference": [
         "games/halo/sound/sound_manager.c",
         "games/halo/sound/sound_manager.h"

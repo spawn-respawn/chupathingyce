@@ -35,7 +35,10 @@ archive also contains the Xbox DirectSound host imports.
 The game still compiles `games/halo/sound/sound_manager.c`. Do not select the
 bridge in its place: mapping the live pools and tags, tracking callbacks, loop
 scheduling, channel submission and the render/idle passes remain outstanding.
-The native prioritization pass still needs comparison against the game runtime. Policy coverage below does not mean runtime integration.
+The differential exercises the live Blood prioritization entry point against
+C with fixture pools, tags and cache responses. It checks competing reservations,
+preemption, speech replacement and per-sample reference counts across frames.
+The fixture queues surviving reservations directly; it does not run the game.
 
 Migrated:
 

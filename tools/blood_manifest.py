@@ -10,8 +10,22 @@ A pin is the git blob id of each reference file at the last reviewed state.
     python3 tools/blood_manifest.py review [blood-or-reference ...]
     python3 tools/blood_manifest.py accept <blood-or-reference> ...
 
+``status`` classifies the kind and C reference location only. An implementation's
+optional ``migration`` records four independent review judgments:
+
+* ``policy_extraction``: behavior isolated from host/runtime dependencies.
+* ``implementation``: behavior implemented in Blood.
+* ``differential_verification``: behavior compared against the reference by tests.
+* ``production_integration``: behavior routed through Blood in production.
+
+An omitted migration is unassessed. Each axis is unknown (unassessed), none,
+partial or complete relative to the whole module. Describe partial claims in
+``scope`` and cite repository-relative ``differential_tests`` for partial or
+complete verification. These are evidence paths, not pinned references.
+
 ``accept`` records the current blob hashes after the referenced change has been
-reviewed and the Blood implementation/tests updated. It never runs tests.
+reviewed and the Blood implementation/tests updated. It never runs tests or
+changes migration judgments.
 """
 
 from __future__ import annotations
@@ -29,6 +43,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = Path("tools/blood_manifest.json")
 STATUSES = ("extracted", "not-extracted", "no-c-reference", "package", "test")
 KINDS = ("implementation", "package", "test")
+MIGRATION_AXES = ("policy_extraction", "implementation", "differential_verification", "production_integration")
+MIGRATION_STATES = ("unknown", "none", "partial", "complete")
 
 
 def load(root: Path = ROOT) -> dict:
@@ -81,6 +97,41 @@ def computed_status(entry: dict) -> str:
     return "no-c-reference"
 
 
+def migration_problems(root: Path, entry: dict) -> Iterable[str]:
+    if "migration" not in entry:
+        return
+    migration = entry["migration"]
+    if entry.get("kind") != "implementation" or not isinstance(migration, dict):
+        yield "migration must be an object on an implementation entry"
+        return
+    for key in sorted(migration.keys() - {*MIGRATION_AXES, "scope", "differential_tests"}):
+        yield f"unknown migration field {key!r}"
+    for axis in MIGRATION_AXES:
+        if migration.get(axis) not in MIGRATION_STATES:
+            yield f"migration.{axis} must be one of {', '.join(MIGRATION_STATES)}"
+    if "scope" in migration or any(migration.get(axis) == "partial" for axis in MIGRATION_AXES):
+        scope = migration.get("scope")
+        if not isinstance(scope, str) or not scope.strip():
+            yield "migration.scope must describe partial coverage"
+    yield from differential_test_problems(root, migration)
+
+
+def differential_test_problems(root: Path, migration: dict) -> Iterable[str]:
+    tests = migration.get("differential_tests", [])
+    if not isinstance(tests, list):
+        yield "migration.differential_tests must be a list"
+        return
+    verified = migration.get("differential_verification") in ("partial", "complete")
+    if verified and not tests:
+        yield "partial or complete verification requires migration.differential_tests"
+    elif tests and not verified:
+        yield "migration.differential_tests requires partial or complete verification"
+    for path in tests:
+        if (not isinstance(path, str) or Path(path).is_absolute()
+                or ".." in Path(path).parts or not (root / path).is_file()):
+            yield f"migration.differential_tests: expected an existing repository-relative file, got {path!r}"
+
+
 def check(root: Path = ROOT) -> int:
     root = Path(root)
     try:
@@ -103,6 +154,7 @@ def check(root: Path = ROOT) -> int:
         kind = entry.get("kind")
         if kind not in KINDS:
             problems.append(f"{blood}: unknown kind {kind!r}")
+        problems.extend(f"{blood}: {problem}" for problem in migration_problems(root, entry))
         status = entry.get("status")
         if status not in STATUSES:
             problems.append(f"{blood}: unknown status {status!r}")
@@ -241,7 +293,11 @@ def list_entries(root: Path, status: str | None, not_extracted: bool, no_c_refer
             continue
         refs = ", ".join(entry.get("c_reference", [])) or "-"
         extra = ", ".join(entry.get("reference", []))
-        print(f"{st:16} {blood:55} c: {refs}" + (f" | refs: {extra}" if extra else ""))
+        line = f"{st:16} {blood:55} c: {refs}" + (f" | refs: {extra}" if extra else "")
+        migration = entry.get("migration")
+        if isinstance(migration, dict):
+            line += " | " + ", ".join(f"{axis}={migration.get(axis, '?')}" for axis in MIGRATION_AXES)
+        print(line)
     return 0
 
 

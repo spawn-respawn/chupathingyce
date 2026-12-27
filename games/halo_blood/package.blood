@@ -362,6 +362,7 @@ Package {
         "chupa_blood_halo_sound_manager_find_best_channel",
         "chupa_blood_halo_sound_manager_find_like_channel",
         "chupa_blood_halo_sound_manager_channel_summary_build",
+        "chupa_blood_halo_sound_manager_prioritize",
         "chupa_blood_halo_sound_manager_playback_queue",
         "chupa_blood_halo_sound_manager_playback_stop",
         "chupa_blood_halo_sound_manager_playback_poll",
