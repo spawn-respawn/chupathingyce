@@ -1,0 +1,1473 @@
+namespace chupa.halo
+
+// Halo main-loop and application policy (port of games/halo/main/main.c and
+// main.h). Map names and campaign table, save/reset/skip requests, window
+// bounds, first-person/vehicle field-of-view and reticle policy, frame time
+// policy, render gating, startup connection plan, local-player controller
+// ordering and halt facts hooks are pure here. Game/tag/renderer/input/audio
+// calls, files, timers and the platform main loop remain host boundaries.
+
+pub const MAIN_APP_NONE: i16 = -1
+pub const MAIN_APP_CONNECTION_LOCAL: i16 = 0
+pub const MAIN_APP_CONNECTION_NETWORK_CLIENT: i16 = 1
+pub const MAIN_APP_CONNECTION_NETWORK_SERVER: i16 = 2
+pub const MAIN_APP_CONNECTION_FILM_PLAYBACK: i16 = 3
+pub const MAIN_APP_CONNECTION_COUNT: i16 = 4
+
+pub const MAIN_APP_DIFFICULTY_EASY: i16 = 0
+pub const MAIN_APP_DIFFICULTY_NORMAL: i16 = 1
+pub const MAIN_APP_DIFFICULTY_HARD: i16 = 2
+pub const MAIN_APP_DIFFICULTY_IMPOSSIBLE: i16 = 3
+pub const MAIN_APP_DIFFICULTY_COUNT: i16 = 4
+
+pub const MAIN_APP_PERSPECTIVE_FIRST_PERSON: i32 = 0
+pub const MAIN_APP_PERSPECTIVE_THIRD_PERSON: i32 = 1
+pub const MAIN_APP_PERSPECTIVE_SCRIPTED: i32 = 2
+pub const MAIN_APP_PERSPECTIVE_NEUTRAL: i32 = 3
+
+pub const MAIN_APP_MAXIMUM_GAMEPADS: i32 = 4
+pub const MAIN_APP_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const MAIN_APP_MAXIMUM_WINDOWS: i32 = 4
+pub const MAIN_APP_SOLO_LEVEL_COUNT: u32 = 10
+pub const MAIN_APP_MAP_NAME_BYTES: u32 = 256
+pub const MAIN_APP_CORE_NAME_BYTES: u32 = 64
+pub const MAIN_APP_CORE_NAME_MAX_LENGTH: u32 = 63
+pub const MAIN_APP_MAX_SKIP_TICKS: i16 = 15
+pub const MAIN_APP_RESPAWN_MULTIPLAYER_TICKS: i16 = 92
+pub const MAIN_APP_LONG_NETWORK_FRAME_MILLISECONDS: u32 = 2000
+pub const MAIN_APP_MAP_CHANGE_FADE_MILLISECONDS: u32 = 1000
+
+pub const MAIN_APP_XBOX_BUILD_IDENTITY: str =
+    "from halobeta xbox 01.01.14.2342 Jan 14 2002 12:49:20"
+
+pub const MAIN_APP_SCENARIO_PATHS: [str; 10] = [
+    "levels\\a10\\a10",
+    "levels\\a30\\a30",
+    "levels\\a50\\a50",
+    "levels\\b30\\b30",
+    "levels\\b40\\b40",
+    "levels\\c10\\c10",
+    "levels\\c20\\c20",
+    "levels\\c40\\c40",
+    "levels\\d20\\d20",
+    "levels\\d40\\d40",
+]
+
+pub const MAIN_APP_DEFAULT_FOV_DEGREES: f32 = 70.0
+pub const MAIN_APP_MIN_FOV_DEGREES: f32 = 50.0
+pub const MAIN_APP_MAX_FOV_DEGREES: f32 = 120.0
+pub const MAIN_APP_DEGREES_TO_RADIANS: f32 = 0.017453292
+
+pub const MAIN_APP_FAR_CLIP_MINIMUM: f32 = 1024.0
+pub const MAIN_APP_FAR_CLIP_MAXIMUM: f32 = 10000.0
+pub const MAIN_APP_CHIMERA_FAR_CLIP_DISTANCE: f32 =
+    1026.0 * 1.34 * 1.34 * 1.34 * 1.34 * 1.34 / 1.97
+
+pub const MAIN_APP_VEHICLE_VIEW_EASE_MILLISECONDS: f32 = 500.0
+pub const MAIN_APP_RETICLE_MINIMUM_SIZE: f32 = 0.5
+pub const MAIN_APP_RETICLE_MAXIMUM_SIZE: f32 = 2.0
+
+pub const MAIN_APP_LOCAL_TIME_CAP: f32 = 0.06666667
+pub const MAIN_APP_DEBUG_LOCAL_TIME_CAP: f32 = 0.033333335
+pub const MAIN_APP_VBLANK_SECONDS: f32 = 0.016666668
+pub const MAIN_APP_MILLISECOND_SECONDS: f32 = 0.001
+
+pub const MAIN_APP_PLAN_MENU: u32 = 0
+pub const MAIN_APP_PLAN_LOAD_MAP: u32 = 1
+pub const MAIN_APP_PLAN_MENU_FILM_ERROR: u32 = 2
+pub const MAIN_APP_PLAN_MENU_MAP_REFUSED: u32 = 3
+
+pub const MAIN_APP_DISPOSE_CLIENT: u32 = 1
+pub const MAIN_APP_DISPOSE_SERVER: u32 = 2
+
+pub const MAIN_APP_BSP_SWITCH_ACCEPTED: u32 = 0
+pub const MAIN_APP_BSP_SWITCH_INVALID: u32 = 1
+pub const MAIN_APP_BSP_SWITCH_CURRENT: u32 = 2
+
+pub const MAIN_APP_CRASH_FAULT: u32 = 0
+pub const MAIN_APP_CRASH_HALT: u32 = 1
+
+@derive(Copy)
+pub struct MainRect {
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+}
+
+@derive(Copy)
+pub struct MainWindowBounds {
+    valid: bool,
+    pixel: MainRect,
+    safe: MainRect,
+}
+
+@derive(Copy)
+pub struct MainViewScale {
+    scale: f32,
+    vehicle_weight: f32,
+    zoom_weight: f32,
+}
+
+@derive(Copy)
+pub struct MainShadowApply {
+    applied: i32,
+    changed: bool,
+}
+
+@derive(Copy)
+pub struct MainAppState {
+    connection: i16,
+    difficulty: i16,
+    player_spawn_count: i16,
+    global_frame_rate_throttle: bool,
+    global_screenshot_size: i16,
+    switch_to_structure_bsp_index: i16,
+    skip_ticks: i16,
+    loss_timer: i16,
+    respawn_timer: i16,
+    safe_intervals: i16,
+    reset_map: bool,
+    defer_map_change: bool,
+    revert_map: bool,
+    skip_cinematic: bool,
+    saving_map: bool,
+    save_map_safely: bool,
+    save_map_timeout: bool,
+    save_map_completed: bool,
+    won_map: bool,
+    lost_map: bool,
+    respawn: bool,
+    save_core: bool,
+    load_core: bool,
+    load_core_at_startup: bool,
+    main_menu_scenario_loaded: bool,
+    want_to_be_at_main_menu: bool,
+    run_xdemos: bool,
+    playback_last_recording: bool,
+    halt_time_scale: bool,
+    restart_time: bool,
+    load_last_solo_level: bool,
+    skip: bool,
+    queue_map: bool,
+    allow_persistent_storage: bool,
+    map_change_load_timer: u32,
+    ticks_until_next_save_check: i32,
+    ticks_unable_to_save: i32,
+    frame_start_milliseconds: u32,
+    seconds_elapsed: f32,
+    soloplayer_map_name: [u8; 256],
+    multiplayer_map_name: [u8; 256],
+    queued_map_name: [u8; 256],
+    core_name: [u8; 64],
+    previous_map_name: [u8; 256],
+    previous_map_captured: bool,
+}
+
+pub fn main_app_state_new() -> MainAppState {
+    MainAppState {
+        connection: MAIN_APP_CONNECTION_LOCAL,
+        difficulty: MAIN_APP_DIFFICULTY_NORMAL,
+        player_spawn_count: 1,
+        global_frame_rate_throttle: true,
+        global_screenshot_size: 1,
+        switch_to_structure_bsp_index: MAIN_APP_NONE,
+        skip_ticks: 0,
+        loss_timer: 0,
+        respawn_timer: 0,
+        safe_intervals: 0,
+        reset_map: false,
+        defer_map_change: false,
+        revert_map: false,
+        skip_cinematic: false,
+        saving_map: false,
+        save_map_safely: false,
+        save_map_timeout: false,
+        save_map_completed: false,
+        won_map: false,
+        lost_map: false,
+        respawn: false,
+        save_core: false,
+        load_core: false,
+        load_core_at_startup: false,
+        main_menu_scenario_loaded: false,
+        want_to_be_at_main_menu: false,
+        run_xdemos: false,
+        playback_last_recording: false,
+        halt_time_scale: true,
+        restart_time: false,
+        load_last_solo_level: false,
+        skip: false,
+        queue_map: false,
+        allow_persistent_storage: false,
+        map_change_load_timer: 0,
+        ticks_until_next_save_check: 0,
+        ticks_unable_to_save: 0,
+        frame_start_milliseconds: 0,
+        seconds_elapsed: 0.0,
+        soloplayer_map_name: [0; 256],
+        multiplayer_map_name: [0; 256],
+        queued_map_name: [0; 256],
+        core_name: [0; 64],
+        previous_map_name: [0; 256],
+        previous_map_captured: false,
+    }
+}
+
+fn main_text_length(text: [u8]) -> u64 {
+    let index: u64 = 0
+    while index < text.len() {
+        if text[index] == 0 { return index }
+        index += 1
+    }
+    index
+}
+
+fn main_copy_text(mut dst: [u8], src: [u8]) -> u32 {
+    if dst.len() == 0 { return 0 }
+    let limit = main_text_length(src)
+    let capacity = dst.len() - 1
+    let count = if limit < capacity { limit } else { capacity }
+    let index: u64 = 0
+    while index < count {
+        dst[index] = src[index]
+        index += 1
+    }
+    dst[count] = 0
+    count.to_u32()
+}
+
+fn main_ascii_lower(value: u8) -> u8 {
+    if value >= 65 && value <= 90 { value + 32 } else { value }
+}
+
+fn main_contains_ascii(text: [u8], length: u64, word: str) -> bool {
+    if word.len() == 0 { return true }
+    if word.len() > length { return false }
+    let start: u64 = 0
+    while start + word.len() <= length {
+        let offset: u64 = 0
+        while offset < word.len() {
+            if text[start + offset] != word.byte(offset) { break }
+            offset += 1
+        }
+        if offset == word.len() { return true }
+        start += 1
+    }
+    false
+}
+
+pub fn main_app_loop_startup(in_editor: bool) -> MainAppState {
+    let state = main_app_state_new()
+    if !in_editor {
+        let name: [u8; 256] = [0; 256]
+        let source = b"levels\\b30\\b30"
+        main_copy_text(mut name, source)
+        state.soloplayer_map_name = name
+    }
+    state.want_to_be_at_main_menu = !in_editor
+    state.switch_to_structure_bsp_index = MAIN_APP_NONE
+    state.halt_time_scale = true
+    state
+}
+
+pub fn main_app_map_name_copy(state: MainAppState, mut out: [u8]) -> u32 {
+    main_copy_text(mut out, state.soloplayer_map_name)
+}
+
+pub fn main_app_multiplayer_map_name_copy(state: MainAppState,
+                                          mut out: [u8]) -> u32 {
+    main_copy_text(mut out, state.multiplayer_map_name)
+}
+
+pub fn main_app_queued_map_name_copy(state: MainAppState,
+                                     mut out: [u8]) -> u32 {
+    main_copy_text(mut out, state.queued_map_name)
+}
+
+pub fn main_app_core_name_copy(state: MainAppState, mut out: [u8]) -> u32 {
+    main_copy_text(mut out, state.core_name)
+}
+
+pub fn main_app_set_difficulty(mut state: MainAppState,
+                               difficulty: i16) -> bool {
+    if difficulty >= MAIN_APP_DIFFICULTY_EASY &&
+        difficulty < MAIN_APP_DIFFICULTY_COUNT {
+        state.difficulty = difficulty
+        true
+    } else {
+        false
+    }
+}
+
+pub fn main_app_disallow_persistent_storage(mut state: MainAppState) {
+    state.allow_persistent_storage = false
+}
+
+pub fn main_app_defer_map_change_clear(mut state: MainAppState) {
+    state.defer_map_change = false
+}
+
+pub fn main_app_set_multiplayer_map_name(mut state: MainAppState,
+                                         map_name: [u8]) {
+    let name: [u8; 256] = [0; 256]
+    main_copy_text(mut name, map_name)
+    state.multiplayer_map_name = name
+}
+
+pub fn main_app_set_map_name(mut state: MainAppState, map_name: [u8],
+                             in_editor: bool, game_in_progress: bool) {
+    state.want_to_be_at_main_menu = false
+    if !state.defer_map_change {
+        let previous: [u8; 256] = [0; 256]
+        main_copy_text(mut previous, state.soloplayer_map_name)
+        state.previous_map_name = previous
+        state.previous_map_captured = true
+    }
+    let name: [u8; 256] = [0; 256]
+    main_copy_text(mut name, map_name)
+    state.soloplayer_map_name = name
+    state.allow_persistent_storage = true
+    if (in_editor || game_in_progress) &&
+        state.connection == MAIN_APP_CONNECTION_LOCAL {
+        state.defer_map_change = true
+    }
+}
+
+// main_map_change_failed: restore the previous solo map name when set_map_name
+// captured it and clear deferred map-change state. Returns whether the error
+// dialog should wait for the main menu (true) or show immediately.
+pub fn main_app_map_change_failed(mut state: MainAppState) -> bool {
+    if state.previous_map_captured {
+        let previous: [u8; 256] = [0; 256]
+        main_copy_text(mut previous, state.previous_map_name)
+        state.soloplayer_map_name = previous
+        state.previous_map_captured = false
+    }
+    state.defer_map_change = false
+    state.map_change_load_timer = 0
+    !state.main_menu_scenario_loaded
+}
+
+pub fn main_app_map_display_name(map_name: [u8], mut out: [u8]) -> u32 {
+    let length = main_text_length(map_name)
+    let mut_start: u64 = 0
+    let index: u64 = 0
+    while index < length {
+        if map_name[index] == 92 { mut_start = index + 1 }
+        index += 1
+    }
+    main_copy_text(mut out, map_name[mut_start..length])
+}
+
+pub fn main_app_queue_map_name(mut state: MainAppState, map_name: [u8],
+                               present: bool) {
+    if present {
+        let name: [u8; 256] = [0; 256]
+        main_copy_text(mut name, map_name)
+        state.queued_map_name = name
+        state.queue_map = true
+    } else {
+        state.queued_map_name = [0; 256]
+        state.queue_map = false
+    }
+}
+
+// main_get_solo_level_from_name: a Halo PC map (@ce/@pc/@md) is never a
+// campaign level; otherwise lower-case substring matches in the Xbox table.
+pub fn main_get_solo_level_from_name(name: [u8]) -> i16 {
+    let length = main_text_length(name)
+    let index: u64 = 0
+    while index < length {
+        if name[index] == 64 { return MAIN_APP_NONE }
+        index += 1
+    }
+    let limit = if length < 127 { length } else { 127 }
+    let lower: [u8; 128] = [0; 128]
+    let copy: u64 = 0
+    while copy < limit {
+        lower[copy] = main_ascii_lower(name[copy])
+        copy += 1
+    }
+    if main_contains_ascii(lower, limit, "a10") { return 0 }
+    if main_contains_ascii(lower, limit, "a30") { return 1 }
+    if main_contains_ascii(lower, limit, "a50") { return 2 }
+    if main_contains_ascii(lower, limit, "b30") { return 3 }
+    if main_contains_ascii(lower, limit, "b40") { return 4 }
+    if main_contains_ascii(lower, limit, "c10") { return 5 }
+    if main_contains_ascii(lower, limit, "c20") { return 6 }
+    if main_contains_ascii(lower, limit, "c40") { return 7 }
+    if main_contains_ascii(lower, limit, "d20") { return 8 }
+    if main_contains_ascii(lower, limit, "d40") { return 9 }
+    MAIN_APP_NONE
+}
+
+pub fn main_get_solo_level_name(level: i16) -> str {
+    if level >= 0 && level < MAIN_APP_SOLO_LEVEL_COUNT.to_i16() {
+        MAIN_APP_SCENARIO_PATHS[level.to_u64()]
+    } else {
+        ""
+    }
+}
+
+// main_current_map_is_campaign: a campaign level, or an OpenSauce map whose
+// scenario is solo (caller-supplied flag).
+pub fn main_current_map_is_campaign(level: i16,
+                                    opensauce_solo: bool) -> bool {
+    level != MAIN_APP_NONE || opensauce_solo
+}
+
+pub fn main_won_map_next_level(map_name: [u8]) -> i16 {
+    let level = main_get_solo_level_from_name(map_name)
+    if level == MAIN_APP_NONE { return MAIN_APP_NONE }
+    let next = level + 1
+    if next >= MAIN_APP_SOLO_LEVEL_COUNT.to_i16() {
+        MAIN_APP_NONE
+    } else {
+        next
+    }
+}
+
+pub fn main_app_reset_map_request(mut state: MainAppState) {
+    state.switch_to_structure_bsp_index = MAIN_APP_NONE
+    state.saving_map = false
+    state.reset_map = true
+    state.lost_map = false
+}
+
+pub fn main_app_revert_map_request(mut state: MainAppState) {
+    state.switch_to_structure_bsp_index = MAIN_APP_NONE
+    state.saving_map = false
+    state.revert_map = true
+    state.lost_map = false
+}
+
+pub fn main_app_skip_cinematic_request(mut state: MainAppState) {
+    state.switch_to_structure_bsp_index = MAIN_APP_NONE
+    state.saving_map = false
+    state.skip_cinematic = true
+}
+
+pub fn main_app_goto_main_menu(mut state: MainAppState) {
+    state.switch_to_structure_bsp_index = MAIN_APP_NONE
+    state.saving_map = false
+    state.want_to_be_at_main_menu = true
+}
+
+pub fn main_app_won_map_request(mut state: MainAppState) {
+    state.saving_map = false
+    state.won_map = true
+}
+
+pub fn main_app_lost_map_request(mut state: MainAppState) {
+    if !state.lost_map { state.loss_timer = 0 }
+    state.saving_map = false
+    state.lost_map = true
+}
+
+pub fn main_app_respawn_request(mut state: MainAppState,
+                                in_multiplayer: bool) {
+    if !state.respawn { state.respawn_timer = 0 }
+    state.respawn = true
+    if in_multiplayer {
+        state.respawn_timer = MAIN_APP_RESPAWN_MULTIPLAYER_TICKS
+    }
+}
+
+pub fn main_app_save_map_nonsafe(mut state: MainAppState) {
+    state.saving_map = true
+    state.save_map_safely = false
+}
+
+pub fn main_app_save_map_safe_request(mut state: MainAppState) -> bool {
+    if !state.saving_map || state.save_map_timeout {
+        state.saving_map = true
+        state.save_map_safely = true
+        state.save_map_timeout = true
+        state.ticks_until_next_save_check = 0
+        state.ticks_unable_to_save = 0
+        state.safe_intervals = 0
+        return true
+    }
+    false
+}
+
+pub fn main_app_save_map_no_timeout_request(mut state: MainAppState) -> bool {
+    let started = false
+    if !state.saving_map || state.save_map_timeout {
+        state.saving_map = true
+        state.save_map_safely = true
+        state.ticks_until_next_save_check = 0
+        state.ticks_unable_to_save = 0
+        state.safe_intervals = 0
+        started = true
+    }
+    state.save_map_timeout = false
+    started
+}
+
+pub fn main_app_save_cancel(mut state: MainAppState) {
+    state.saving_map = false
+}
+
+pub fn main_app_saving_map(state: MainAppState,
+                           cinematic_skip_holds_saves: bool) -> bool {
+    state.saving_map && !cinematic_skip_holds_saves
+}
+
+pub fn main_app_skip(mut state: MainAppState, ticks: i16) -> bool {
+    if ticks <= MAIN_APP_MAX_SKIP_TICKS {
+        state.skip_ticks = ticks
+        state.skip = true
+        true
+    } else {
+        false
+    }
+}
+
+pub fn main_app_stop_time(mut state: MainAppState) {
+    state.halt_time_scale = false
+    state.restart_time = false
+}
+
+pub fn main_app_start_time(mut state: MainAppState) {
+    state.restart_time = true
+}
+
+fn main_app_store_core_name(mut state: MainAppState,
+                            core_name: [u8]) -> bool {
+    let length = main_text_length(core_name)
+    let limit = if length < MAIN_APP_CORE_NAME_MAX_LENGTH.to_u64() {
+        length
+    } else {
+        MAIN_APP_CORE_NAME_MAX_LENGTH.to_u64()
+    }
+    let name: [u8; 64] = [0; 64]
+    let index: u64 = 0
+    while index < limit {
+        name[index] = core_name[index]
+        index += 1
+    }
+    name[limit] = 0
+    state.core_name = name
+    length >= MAIN_APP_CORE_NAME_BYTES.to_u64()
+}
+
+pub fn main_app_save_core(mut state: MainAppState) {
+    state.save_core = true
+    let name: [u8; 64] = [0; 64]
+    main_copy_text(mut name, b"core.bin")
+    state.core_name = name
+}
+
+pub fn main_app_load_core(mut state: MainAppState) {
+    state.load_core = true
+    let name: [u8; 64] = [0; 64]
+    main_copy_text(mut name, b"core.bin")
+    state.core_name = name
+}
+
+pub fn main_app_load_core_at_startup(mut state: MainAppState) {
+    state.load_core_at_startup = true
+    let name: [u8; 64] = [0; 64]
+    main_copy_text(mut name, b"core.bin")
+    state.core_name = name
+}
+
+pub fn main_app_save_core_name(mut state: MainAppState,
+                               core_name: [u8]) -> bool {
+    let truncated = main_app_store_core_name(mut state, core_name)
+    state.save_core = true
+    truncated
+}
+
+pub fn main_app_load_core_name(mut state: MainAppState,
+                               core_name: [u8]) -> bool {
+    let truncated = main_app_store_core_name(mut state, core_name)
+    state.load_core = true
+    truncated
+}
+
+pub fn main_app_load_core_name_at_startup(mut state: MainAppState,
+                                          core_name: [u8]) -> bool {
+    let truncated = main_app_store_core_name(mut state, core_name)
+    state.load_core_at_startup = true
+    truncated
+}
+
+pub fn main_app_switch_structure_bsp(mut state: MainAppState,
+                                     index: i16, structure_bsp_count: i16,
+                                     current_index: i16) -> u32 {
+    if index < 0 || index >= structure_bsp_count {
+        return MAIN_APP_BSP_SWITCH_INVALID
+    }
+    if index == current_index {
+        return MAIN_APP_BSP_SWITCH_CURRENT
+    }
+    state.switch_to_structure_bsp_index = index
+    MAIN_APP_BSP_SWITCH_ACCEPTED
+}
+
+// create_local_players' controller assignment: each player keeps its
+// desired controller or takes the first unused one; the four-slot array is
+// then sorted by ascending controller with NONE last.
+fn main_compare_controllers(a: i16, b: i16) -> i32 {
+    if a == MAIN_APP_NONE && b != a { 1 }
+    else if a != MAIN_APP_NONE && b == MAIN_APP_NONE { -1 }
+    else if a > b { 1 }
+    else if a >= b { 0 }
+    else { -1 }
+}
+
+pub fn main_app_order_desired_controllers(desired: [i16], count: u32,
+                                          mut out: [i16]) -> bool {
+    if count.to_u64() > MAIN_APP_MAXIMUM_GAMEPADS.to_u64() ||
+        desired.len() < count.to_u64() ||
+        out.len() < MAIN_APP_MAXIMUM_GAMEPADS.to_u64() {
+        return false
+    }
+    let used: [i16; 4] = [
+        MAIN_APP_NONE, MAIN_APP_NONE, MAIN_APP_NONE, MAIN_APP_NONE,
+    ]
+    let ordered: [i16; 4] = [
+        MAIN_APP_NONE, MAIN_APP_NONE, MAIN_APP_NONE, MAIN_APP_NONE,
+    ]
+    let i: u32 = 0
+    while i < count {
+        let mut_choice = desired[i.to_u64()]
+        if mut_choice == MAIN_APP_NONE { mut_choice = i.to_i16() }
+        if mut_choice < 0 ||
+            mut_choice >= MAIN_APP_MAXIMUM_GAMEPADS.to_i16() {
+            return false
+        }
+        if used[mut_choice.to_u64()] != MAIN_APP_NONE {
+            let replacement: i32 = -1
+            let j: i32 = 0
+            while j < MAIN_APP_MAXIMUM_GAMEPADS {
+                if used[j.to_u64()] == MAIN_APP_NONE {
+                    replacement = j
+                    break
+                }
+                j += 1
+            }
+            if replacement < 0 { return false }
+            mut_choice = replacement.to_i16()
+            used[replacement.to_u64()] = replacement.to_i16()
+        } else {
+            used[mut_choice.to_u64()] = mut_choice
+        }
+        ordered[i.to_u64()] = mut_choice
+        i += 1
+    }
+    // Insertion sort over all four slots so NONE entries sort last.
+    let mut_index: u32 = 1
+    while mut_index < MAIN_APP_MAXIMUM_GAMEPADS.to_u32() {
+        let value = ordered[mut_index.to_u64()]
+        let mut_j = mut_index.to_i32() - 1
+        while mut_j >= 0 &&
+            main_compare_controllers(value, ordered[mut_j.to_u64()]) < 0 {
+            ordered[(mut_j + 1).to_u64()] = ordered[mut_j.to_u64()]
+            mut_j -= 1
+        }
+        ordered[(mut_j + 1).to_u64()] = value
+        mut_index += 1
+    }
+    let index: u32 = 0
+    while index < MAIN_APP_MAXIMUM_GAMEPADS.to_u32() {
+        out[index.to_u64()] = ordered[index.to_u64()]
+        index += 1
+    }
+    true
+}
+
+pub fn main_gamepad_button_is_down(buttons: [bool],
+                                   gamepad_present: bool,
+                                   button_index: i32) -> bool {
+    if button_index < 0 || button_index.to_u64() >= buttons.len() {
+        return false
+    }
+    gamepad_present && buttons[button_index.to_u64()]
+}
+
+pub fn main_subframe_counts(num_players: i32) -> (i32, i32) {
+    if num_players <= 0 { return (1, 1) }
+    let horizontal: i32 = 1
+    let vertical: i32 = 1
+    while horizontal * vertical < num_players {
+        let add_column = horizontal < vertical
+        if add_column {
+            horizontal += 1
+        } else {
+            horizontal = 1
+            vertical += 1
+        }
+    }
+    (horizontal, vertical)
+}
+
+// compute_window_bounds: split-screen view/subframe rectangles over the
+// rasterizer frame and screen bounds, with the Xbox 4-pixel safe inset.
+pub fn main_compute_window_bounds(player_index: i32, num_players: i32,
+                                  frame: MainRect, screen: MainRect,
+                                  center_safe_windows: bool)
+                                  -> MainWindowBounds {
+    let invalid = MainWindowBounds {
+        valid: false,
+        pixel: MainRect { x0: 0, y0: 0, x1: 0, y1: 0 },
+        safe: MainRect { x0: 0, y0: 0, x1: 0, y1: 0 },
+    }
+    if player_index < 0 || player_index >= num_players || num_players <= 0 {
+        return invalid
+    }
+    let counts = main_subframe_counts(num_players)
+    let horizontal_count = counts.0
+    let vertical_count = counts.1
+    let inset = if num_players > 1 { 4 } else { 0 }
+    let first_player_spans = false
+    let mut_player = player_index
+    if horizontal_count * vertical_count > num_players {
+        if player_index == 0 {
+            first_player_spans = true
+        } else {
+            mut_player += 1
+        }
+    }
+    let vertical_index = mut_player / horizontal_count
+    let horizontal_index = mut_player - vertical_index * horizontal_count
+    if vertical_index < 0 || vertical_index >= vertical_count ||
+        horizontal_index < 0 || horizontal_index >= horizontal_count {
+        return invalid
+    }
+    let subframe_height = (frame.y1 - frame.y0) / vertical_count
+    let subframe_width = (frame.x1 - frame.x0) / horizontal_count *
+        (if first_player_spans { 2 } else { 1 })
+    let safe = MainRect {
+        x0: subframe_width * horizontal_index + frame.x0,
+        x1: subframe_width * (horizontal_index + 1) + frame.x0,
+        y0: subframe_height * vertical_index + frame.y0,
+        y1: subframe_height * (vertical_index + 1) + frame.y0,
+    }
+    let pixel = safe
+    safe.x0 += horizontal_index * inset
+    safe.x1 -= if horizontal_index == 0 { inset } else { 0 }
+    safe.y0 += vertical_index * inset
+    safe.y1 -= if vertical_index == 0 { inset } else { 0 }
+    if horizontal_index == 0 { pixel.x0 = screen.x0 }
+    let span_columns: i32 = if first_player_spans { 1 } else { 0 }
+    if span_columns + horizontal_index + 1 == horizontal_count {
+        pixel.x1 = screen.x1
+    }
+    if vertical_index == 0 { pixel.y0 = screen.y0 }
+    if vertical_index + 1 == vertical_count { pixel.y1 = screen.y1 }
+    if num_players > 1 && center_safe_windows {
+        let dx = ((pixel.x0 + pixel.x1) - (safe.x0 + safe.x1)) / 2
+        let dy = ((pixel.y0 + pixel.y1) - (safe.y0 + safe.y1)) / 2
+        safe.x0 += dx
+        safe.x1 += dx
+        safe.y0 += dy
+        safe.y1 += dy
+    }
+    MainWindowBounds { valid: true, pixel: pixel, safe: safe }
+}
+
+pub fn main_window_count(local_player_count: i32, force_single_screen: bool,
+                         cinematic: bool) -> i16 {
+    if force_single_screen || cinematic { return 1 }
+    if local_player_count < 1 { 1 }
+    else if local_player_count > MAIN_APP_MAXIMUM_WINDOWS {
+        MAIN_APP_MAXIMUM_WINDOWS.to_i16()
+    } else {
+        local_player_count.to_i16()
+    }
+}
+
+pub fn main_valid_real(value: f32) -> bool {
+    std.f32.is_finite(value)
+}
+
+fn main_pin(value: f32, minimum: f32, maximum: f32) -> f32 {
+    if value < minimum { minimum }
+    else if value > maximum { maximum }
+    else { value }
+}
+
+fn main_tangent(radians: f32) -> f32 {
+    std.f32.sin(radians) / std.f32.cos(radians)
+}
+
+// display.field_of_view: tangent scale relative to the Xbox's 70 degrees,
+// 50..120 allowed, invalid/non-positive/70 gives 1.
+pub fn main_field_of_view_tangent_scale(degrees: f32) -> f32 {
+    if !main_valid_real(degrees) || degrees <= 0.0 ||
+        degrees == MAIN_APP_DEFAULT_FOV_DEGREES {
+        return 1.0
+    }
+    let clamped = main_pin(degrees, MAIN_APP_MIN_FOV_DEGREES,
+        MAIN_APP_MAX_FOV_DEGREES)
+    main_tangent(clamped * MAIN_APP_DEGREES_TO_RADIANS * 0.5) /
+        main_tangent(MAIN_APP_DEFAULT_FOV_DEGREES *
+            MAIN_APP_DEGREES_TO_RADIANS * 0.5)
+}
+
+pub fn main_vehicle_fov_tangent_scale(degrees: f32) -> f32 {
+    if !main_valid_real(degrees) || degrees <= 0.0 { return 0.0 }
+    let clamped = main_pin(degrees, MAIN_APP_MIN_FOV_DEGREES,
+        MAIN_APP_MAX_FOV_DEGREES)
+    main_tangent(clamped * MAIN_APP_DEGREES_TO_RADIANS * 0.5) /
+        main_tangent(MAIN_APP_DEFAULT_FOV_DEGREES *
+            MAIN_APP_DEGREES_TO_RADIANS * 0.5)
+}
+
+pub fn main_vehicle_view_scale(vehicle_degrees: f32, perspective: i32,
+                               first_person_scale: f32) -> f32 {
+    let scale = main_vehicle_fov_tangent_scale(vehicle_degrees)
+    if scale > 0.0 { return scale }
+    if perspective == MAIN_APP_PERSPECTIVE_FIRST_PERSON {
+        first_person_scale
+    } else {
+        1.0
+    }
+}
+
+// local_view_zoom_weight: how much of display.field_of_view's widening a
+// zoomed first-person view keeps: all at the unit's own width, none from
+// zoom level 1's magnification, interpolated between.
+pub fn main_local_view_zoom_weight(field_of_view: f32,
+                                   unit_field_of_view: f32,
+                                   magnification: f32, seated: bool,
+                                   has_weapon: bool) -> f32 {
+    if !has_weapon || seated { return 1.0 }
+    let zoomed = if magnification > 0.0 { 1.0 / magnification } else { 1.0 }
+    if !(zoomed < 1.0) || !(unit_field_of_view > 0.0) ||
+        !main_valid_real(field_of_view) {
+        return 1.0
+    }
+    main_pin((field_of_view / unit_field_of_view - zoomed) / (1.0 - zoomed),
+        0.0, 1.0)
+}
+
+// local_view_field_of_view_update: vehicle-seat transitions ease over 500 ms
+// with smoothstep; first-person zoom narrows back with the zoom weight.
+pub fn main_local_view_scale_update(perspective: i32, seated: bool,
+                                    field_of_view: f32,
+                                    unit_field_of_view: f32,
+                                    magnification: f32, has_weapon: bool,
+                                    first_person_scale: f32,
+                                    vehicle_scale: f32,
+                                    current_vehicle_weight: f32,
+                                    delta_seconds: f32) -> MainViewScale {
+    let mut_weight = current_vehicle_weight
+    if perspective != MAIN_APP_PERSPECTIVE_FIRST_PERSON &&
+        perspective != MAIN_APP_PERSPECTIVE_THIRD_PERSON {
+        return MainViewScale {
+            scale: 1.0, vehicle_weight: 0.0, zoom_weight: 1.0,
+        }
+    }
+    let mut_step = delta_seconds * 1000.0 /
+        MAIN_APP_VEHICLE_VIEW_EASE_MILLISECONDS
+    if !seated {
+        if perspective != MAIN_APP_PERSPECTIVE_FIRST_PERSON {
+            return MainViewScale {
+                scale: 1.0, vehicle_weight: 0.0, zoom_weight: 1.0,
+            }
+        }
+        mut_step = -mut_step
+    }
+    mut_weight = main_pin(mut_weight + main_pin(mut_step, -1.0, 1.0),
+        0.0, 1.0)
+    let smooth = mut_weight * mut_weight * (3.0 - 2.0 * mut_weight)
+    let on_foot = if perspective == MAIN_APP_PERSPECTIVE_FIRST_PERSON {
+        first_person_scale
+    } else {
+        1.0
+    }
+    let mut_scale = on_foot + (vehicle_scale - on_foot) * smooth
+    let mut_zoom_weight = 1.0
+    if mut_scale != 1.0 &&
+        perspective == MAIN_APP_PERSPECTIVE_FIRST_PERSON {
+        mut_zoom_weight = main_local_view_zoom_weight(field_of_view,
+            unit_field_of_view, magnification, seated, has_weapon)
+        mut_scale = 1.0 + (mut_scale - 1.0) * mut_zoom_weight
+    }
+    MainViewScale {
+        scale: mut_scale, vehicle_weight: mut_weight,
+        zoom_weight: mut_zoom_weight,
+    }
+}
+
+pub fn main_reticle_scale(enabled: bool, size: f32, perspective: i32,
+                          first_person_view_scale: f32) -> f32 {
+    if perspective != MAIN_APP_PERSPECTIVE_FIRST_PERSON { return 1.0 }
+    if !enabled { return size }
+    if first_person_view_scale == 0.0 { return size }
+    size / first_person_view_scale
+}
+
+// display.crosshair_position "lowered": aim and crosshair sit a tenth of
+// the view's height below its middle; not while zoomed, in a cutscene or
+// outside first/third person.
+pub fn main_first_person_aim_offset(lowered: bool, viewport: MainRect,
+                                    window: MainRect, perspective: i32,
+                                    cinematic: bool, zoomed: bool) -> f32 {
+    if !lowered || cinematic || zoomed { return 0.0 }
+    if perspective != MAIN_APP_PERSPECTIVE_FIRST_PERSON &&
+        perspective != MAIN_APP_PERSPECTIVE_THIRD_PERSON {
+        return 0.0
+    }
+    let viewport_middle = (viewport.y0 + viewport.y1).to_f32() * 0.5
+    let window_middle = (window.y0 + window.y1).to_f32() * 0.5
+    let mut_view = viewport_middle
+    if lowered {
+        mut_view += (viewport.y1 - viewport.y0).to_f32() * 0.1
+    }
+    let difference = mut_view - window_middle
+    if difference >= 0.0 {
+        std.f32.floor(difference).to_i32().to_f32()
+    } else {
+        (-std.f32.floor(-difference)).to_i32().to_f32()
+    }
+}
+
+pub fn main_weapon_projection_scale(viewmodel_degrees: f32,
+                                    view_scale: f32) -> f32 {
+    let weapon_scale = if !main_valid_real(viewmodel_degrees) ||
+        viewmodel_degrees <= 0.0 {
+        0.0
+    } else {
+        main_field_of_view_tangent_scale(viewmodel_degrees)
+    }
+    if weapon_scale > 0.0 {
+        view_scale / weapon_scale
+    } else {
+        1.0
+    }
+}
+
+pub fn main_first_person_fov_widened(perspective: i32,
+                                     view_scale: f32) -> bool {
+    perspective == MAIN_APP_PERSPECTIVE_FIRST_PERSON && view_scale != 1.0
+}
+
+pub fn main_far_clip_distance(from_setting: f32) -> f32 {
+    if main_valid_real(from_setting) {
+        main_pin(from_setting, MAIN_APP_FAR_CLIP_MINIMUM,
+            MAIN_APP_FAR_CLIP_MAXIMUM)
+    } else {
+        MAIN_APP_FAR_CLIP_MINIMUM
+    }
+}
+
+pub fn main_far_clip_apply(from_setting: f32, tags_are_ce: bool,
+                           custom_edition_far_clip: bool) -> f32 {
+    let distance = main_far_clip_distance(from_setting)
+    if custom_edition_far_clip && tags_are_ce &&
+        distance < MAIN_APP_CHIMERA_FAR_CLIP_DISTANCE {
+        MAIN_APP_CHIMERA_FAR_CLIP_DISTANCE
+    } else {
+        distance
+    }
+}
+
+pub fn main_shadow_filtering_next(previous: i32, setting: bool)
+    -> MainShadowApply {
+    let value = if setting { 1 } else { 0 }
+    if value != previous {
+        MainShadowApply { applied: value, changed: true }
+    } else {
+        MainShadowApply { applied: previous, changed: false }
+    }
+}
+
+// Unthrottled frame time: movie recording dt, clamp 0..1 and the local
+// connection's 33/66 ms ceiling (CEILING is the upper bound).
+pub fn main_frame_seconds_apply(seconds: f32, movie_recording: bool,
+                                recording_dt: f32, connection: i16,
+                                debug_force_frame_rate_update: bool) -> f32 {
+    if movie_recording { return recording_dt }
+    let mut_value = main_pin(seconds, 0.0, 1.0)
+    if connection == MAIN_APP_CONNECTION_LOCAL {
+        let cap = if debug_force_frame_rate_update {
+            MAIN_APP_DEBUG_LOCAL_TIME_CAP
+        } else {
+            MAIN_APP_LOCAL_TIME_CAP
+        }
+        if mut_value > cap { mut_value = cap }
+    }
+    mut_value
+}
+
+pub fn main_throttle_requested_interval(global_frame_rate_throttle: bool,
+                                        throttle_target_fps: i32) -> i32 {
+    if global_frame_rate_throttle && throttle_target_fps >= 0 {
+        let target = if throttle_target_fps != 0 {
+            throttle_target_fps
+        } else {
+            30
+        }
+        60 / target
+    } else {
+        0
+    }
+}
+
+pub fn main_frame_seconds_from_vblanks(vblank_delta: i64) -> f32 {
+    vblank_delta.to_f32() * MAIN_APP_VBLANK_SECONDS
+}
+
+pub fn main_frame_seconds_from_milliseconds(elapsed_ms: i32) -> f32 {
+    elapsed_ms.to_f32() * MAIN_APP_MILLISECOND_SECONDS
+}
+
+// main_loop's render_frame gate before main_game_render.
+pub fn main_render_frame_allowed(main_menu_loaded: bool,
+                                 halt_time_scale: bool, paused: bool,
+                                 elapsed_game_ticks: i32, game_speed: f32,
+                                 game_engine_running: bool,
+                                 game_time: i32,
+                                 structure_bsp_present: bool) -> bool {
+    let mut_render = main_menu_loaded ||
+        (halt_time_scale && (paused || elapsed_game_ticks > 0 ||
+            game_speed < 1.0))
+    if game_engine_running && game_time < 3 { mut_render = false }
+    if !structure_bsp_present { mut_render = false }
+    mut_render
+}
+
+pub fn main_effective_seconds(halt_time_scale: bool,
+                              seconds_elapsed: f32) -> f32 {
+    if halt_time_scale { seconds_elapsed } else { 0.0 }
+}
+
+pub fn main_network_frame_hitch(connection: i16, game_in_progress: bool,
+                                previous_ms: u32, now_ms: u32) -> bool {
+    if connection != MAIN_APP_CONNECTION_NETWORK_CLIENT &&
+        connection != MAIN_APP_CONNECTION_NETWORK_SERVER {
+        return false
+    }
+    game_in_progress && previous_ms != 0 &&
+        now_ms.wrapping_sub(previous_ms) >=
+            MAIN_APP_LONG_NETWORK_FRAME_MILLISECONDS
+}
+
+pub fn main_map_change_fade_value(timer_ms: u32, now_ms: u32) -> f32 {
+    let remaining = timer_ms.to_i64() - now_ms.to_i64()
+    1.0 - remaining.to_f32() * 0.001
+}
+
+pub fn main_map_change_timer_start(frame_start_ms: u32) -> u32 {
+    frame_start_ms + MAIN_APP_MAP_CHANGE_FADE_MILLISECONDS
+}
+
+pub fn main_movie_recording_dt(frames_per_second: f32) -> f32 {
+    if frames_per_second > 0.0001 { 1.0 / frames_per_second }
+    else { 1.0 / 30.0 }
+}
+
+pub fn main_taking_screenshot(screenshot_count: i32,
+                              movie_active: bool) -> bool {
+    screenshot_count > 0 || movie_active
+}
+
+pub fn main_movie_capture_should_record(screenshot_count: i32,
+                                        movie_active: bool) -> bool {
+    screenshot_count <= 0 && movie_active
+}
+
+// main_setup_connection's startup decision from wish-for-menu, film
+// playback and the map-loadable check.
+pub fn main_setup_connection_plan(mut state: MainAppState,
+                                  map_loadable: bool) -> u32 {
+    if state.playback_last_recording {
+        state.want_to_be_at_main_menu = false
+    }
+    if state.want_to_be_at_main_menu {
+        return MAIN_APP_PLAN_MENU
+    }
+    if state.playback_last_recording {
+        state.connection = MAIN_APP_CONNECTION_FILM_PLAYBACK
+        state.want_to_be_at_main_menu = true
+        return MAIN_APP_PLAN_MENU_FILM_ERROR
+    }
+    if !map_loadable {
+        state.want_to_be_at_main_menu = true
+        return MAIN_APP_PLAN_MENU_MAP_REFUSED
+    }
+    state.connection = MAIN_APP_CONNECTION_LOCAL
+    MAIN_APP_PLAN_LOAD_MAP
+}
+
+pub fn main_exit_dispose_plan(connection: i16) -> u32 {
+    if connection == MAIN_APP_CONNECTION_NETWORK_SERVER {
+        MAIN_APP_DISPOSE_CLIENT | MAIN_APP_DISPOSE_SERVER
+    } else if connection == MAIN_APP_CONNECTION_NETWORK_CLIENT {
+        MAIN_APP_DISPOSE_CLIENT
+    } else {
+        0
+    }
+}
+
+pub fn main_crash_kind(command: [u8]) -> u32 {
+    let length = main_text_length(command)
+    if length == 4 && command[0] == 104 && command[1] == 97 &&
+        command[2] == 108 && command[3] == 116 {
+        MAIN_APP_CRASH_HALT
+    } else {
+        MAIN_APP_CRASH_FAULT
+    }
+}
+
+pub fn main_app_initialize_time(mut state: MainAppState, now_ms: u32) {
+    state.frame_start_milliseconds = now_ms
+}
+
+test "main app map name and campaign level policy" {
+    let state = main_app_loop_startup(false)
+    let out: [u8; 256] = [0; 256]
+    assert main_app_map_name_copy(state, mut out) == 14
+    assert out[0] == 108 && out[6] == 92 && out[7] == 98
+    assert state.want_to_be_at_main_menu
+    assert state.connection == MAIN_APP_CONNECTION_LOCAL
+    assert state.difficulty == MAIN_APP_DIFFICULTY_NORMAL
+    assert state.global_frame_rate_throttle && state.global_screenshot_size == 1
+    assert state.halt_time_scale && state.switch_to_structure_bsp_index == MAIN_APP_NONE
+    let editor = main_app_loop_startup(true)
+    assert !editor.want_to_be_at_main_menu
+    assert main_app_map_name_copy(editor, mut out) == 0
+
+    assert main_get_solo_level_from_name(b"levels\\b30\\b30") == 3
+    assert main_get_solo_level_from_name(b"C10") == 5
+    assert main_get_solo_level_from_name(b"foo_a10_b30") == 0
+    assert main_get_solo_level_from_name(b"bloodgulch@ce") == MAIN_APP_NONE
+    assert main_get_solo_level_from_name(b"unknown") == MAIN_APP_NONE
+    assert main_get_solo_level_name(0) == "levels\\a10\\a10"
+    assert main_get_solo_level_name(9) == "levels\\d40\\d40"
+    assert main_get_solo_level_name(-1) == ""
+    assert main_get_solo_level_name(10) == ""
+    assert main_current_map_is_campaign(3, false)
+    assert main_current_map_is_campaign(MAIN_APP_NONE, true)
+    assert !main_current_map_is_campaign(MAIN_APP_NONE, false)
+    assert main_won_map_next_level(b"b30") == 4
+    assert main_won_map_next_level(b"d40") == MAIN_APP_NONE
+    assert main_won_map_next_level(b"custom") == MAIN_APP_NONE
+}
+
+test "main app set map name captures previous and failure restores" {
+    let state = main_app_state_new()
+    main_app_set_map_name(mut state, b"levels\\b30\\b30", false, false)
+    assert state.allow_persistent_storage && !state.defer_map_change
+    assert state.previous_map_captured
+    main_app_set_map_name(mut state, b"levels\\c10\\c10", true, false)
+    assert state.defer_map_change && state.previous_map_captured
+    let out: [u8; 256] = [0; 256]
+    assert main_app_map_name_copy(state, mut out) == 14
+    assert out[7] == 99
+    assert main_app_map_change_failed(mut state)
+    assert !state.defer_map_change && !state.previous_map_captured
+    assert main_app_map_name_copy(state, mut out) == 14
+    assert out[7] == 98
+    main_app_set_multiplayer_map_name(mut state, b"bloodgulch")
+    assert main_app_multiplayer_map_name_copy(state, mut out) == 10
+    let display: [u8; 64] = [0; 64]
+    assert main_app_map_display_name(b"levels\\c10\\c10", mut display) == 3
+    assert display[0] == 99 && display[2] == 48
+    main_app_queue_map_name(mut state, b"a10", true)
+    assert state.queue_map && main_app_queued_map_name_copy(state, mut out) == 3
+    main_app_queue_map_name(mut state, b"a10", false)
+    assert !state.queue_map && main_app_queued_map_name_copy(state, mut out) == 0
+    main_app_disallow_persistent_storage(mut state)
+    assert !state.allow_persistent_storage
+}
+
+test "main app request state transitions" {
+    let state = main_app_state_new()
+    main_app_reset_map_request(mut state)
+    assert state.reset_map && !state.lost_map && !state.saving_map
+    main_app_goto_main_menu(mut state)
+    assert state.want_to_be_at_main_menu
+    main_app_revert_map_request(mut state)
+    assert state.revert_map && !state.lost_map
+    main_app_skip_cinematic_request(mut state)
+    assert state.skip_cinematic && !state.saving_map
+    main_app_lost_map_request(mut state)
+    assert state.lost_map && state.loss_timer == 0 && !state.saving_map
+    assert !main_app_saving_map(state, false)
+    main_app_won_map_request(mut state)
+    assert state.won_map && !state.saving_map
+    main_app_respawn_request(mut state, true)
+    assert state.respawn && state.respawn_timer == 92
+    main_app_respawn_request(mut state, false)
+    assert state.respawn_timer == 92
+    main_app_save_map_nonsafe(mut state)
+    assert state.saving_map && !state.save_map_safely &&
+        main_app_saving_map(state, false)
+    assert !main_app_saving_map(state, true)
+    assert !main_app_save_map_safe_request(mut state)
+    main_app_save_cancel(mut state)
+    assert main_app_save_map_safe_request(mut state)
+    assert state.save_map_safely && state.save_map_timeout
+    assert main_app_save_map_safe_request(mut state)
+    assert main_app_save_map_no_timeout_request(mut state)
+    assert !state.save_map_timeout
+    main_app_save_cancel(mut state)
+    assert !state.saving_map
+    assert main_app_skip(mut state, 15)
+    assert state.skip && state.skip_ticks == 15
+    assert !main_app_skip(mut state, 16)
+    main_app_stop_time(mut state)
+    assert !state.halt_time_scale && !state.restart_time
+    main_app_start_time(mut state)
+    assert state.restart_time
+    assert main_app_set_difficulty(mut state, MAIN_APP_DIFFICULTY_HARD)
+    assert state.difficulty == 2
+    assert !main_app_set_difficulty(mut state, 4)
+    assert !main_app_set_difficulty(mut state, -1)
+    main_app_defer_map_change_clear(mut state)
+    assert !state.defer_map_change
+    assert state.global_frame_rate_throttle
+}
+
+test "main app core names and structure bsp switch" {
+    let state = main_app_state_new()
+    let out: [u8; 64] = [0; 64]
+    main_app_save_core(mut state)
+    assert state.save_core && main_app_core_name_copy(state, mut out) == 8
+    assert out[0] == 99 && out[3] == 101 && out[7] == 110
+    main_app_load_core(mut state)
+    assert state.load_core
+    main_app_load_core_at_startup(mut state)
+    assert state.load_core_at_startup
+    assert !main_app_save_core_name(mut state, b"custom.bin")
+    assert main_app_core_name_copy(state, mut out) == 10
+    assert !main_app_load_core_name(mut state, b"short")
+    assert main_app_core_name_copy(state, mut out) == 5
+    let long_name: [u8; 70] = [65; 70]
+    assert main_app_save_core_name(mut state, long_name)
+    assert main_app_core_name_copy(state, mut out) == 63
+    assert !main_app_load_core_name_at_startup(mut state, b"start")
+    assert main_app_core_name_copy(state, mut out) == 5
+    assert main_app_switch_structure_bsp(mut state, 1, 3, 0) ==
+        MAIN_APP_BSP_SWITCH_ACCEPTED
+    assert state.switch_to_structure_bsp_index == 1
+    assert main_app_switch_structure_bsp(mut state, 1, 3, 1) ==
+        MAIN_APP_BSP_SWITCH_CURRENT
+    assert main_app_switch_structure_bsp(mut state, 3, 3, 0) ==
+        MAIN_APP_BSP_SWITCH_INVALID
+    assert main_app_switch_structure_bsp(mut state, -1, 3, 0) ==
+        MAIN_APP_BSP_SWITCH_INVALID
+}
+
+test "main app controller ordering assigns duplicates and sorts none last" {
+    let desired: [i16; 4] = [MAIN_APP_NONE, MAIN_APP_NONE, 0, 0]
+    let out: [i16; 4] = [0; 4]
+    assert main_app_order_desired_controllers(desired, 4, mut out)
+    // player0 gets default 0; player1 default 1; player2 wants 0 (used) so
+    // takes first unused 2; player3 wants 0 (used) so takes first unused 3.
+    assert out[0] == 0 && out[1] == 1 && out[2] == 2 && out[3] == 3
+    let second: [i16; 4] = [2, MAIN_APP_NONE, MAIN_APP_NONE, MAIN_APP_NONE]
+    assert main_app_order_desired_controllers(second, 4, mut out)
+    // player1 default is 1, player2 default 2 but 2 used -> first unused 3;
+    // player3 default 3 used -> first unused 0; sorted 0,1,2,3.
+    assert out[0] == 0 && out[1] == 1 && out[2] == 2 && out[3] == 3
+    let only_one: [i16; 1] = [2]
+    assert main_app_order_desired_controllers(only_one, 1, mut out)
+    assert out[0] == 2 && out[1] == MAIN_APP_NONE
+    let bad: [i16; 1] = [9]
+    assert !main_app_order_desired_controllers(bad, 1, mut out)
+    let buttons: [bool; 4] = [true, false, true, false]
+    assert main_gamepad_button_is_down(buttons, true, 2)
+    assert !main_gamepad_button_is_down(buttons, false, 2)
+    assert !main_gamepad_button_is_down(buttons, true, 6)
+}
+
+test "main window bounds split screen and safe zone" {
+    let counts = main_subframe_counts(1)
+    assert counts.0 == 1 && counts.1 == 1
+    let two = main_subframe_counts(2)
+    assert two.0 == 1 && two.1 == 2
+    let four = main_subframe_counts(4)
+    assert four.0 == 2 && four.1 == 2
+    let three = main_subframe_counts(3)
+    assert three.0 == 2 && three.1 == 2
+    let frame = MainRect { x0: 10, y0: 20, x1: 650, y1: 500 }
+    let screen = MainRect { x0: 0, y0: 0, x1: 1280, y1: 720 }
+    let single = main_compute_window_bounds(0, 1, frame, screen, false)
+    assert single.valid
+    assert single.pixel.x0 == 0 && single.pixel.y0 == 0 &&
+        single.pixel.x1 == 1280 && single.pixel.y1 == 720
+    assert single.safe.x0 == 10 && single.safe.x1 == 650 &&
+        single.safe.y0 == 20 && single.safe.y1 == 500
+    let top = main_compute_window_bounds(0, 2, frame, screen, false)
+    let bottom = main_compute_window_bounds(1, 2, frame, screen, false)
+    assert top.valid && bottom.valid
+    assert top.safe.x1 == 646 && top.safe.x0 == 10
+    assert top.safe.y0 == 20 && top.safe.y1 == 256
+    assert bottom.safe.y0 == 264 && bottom.safe.y1 == 500
+    assert top.pixel.x1 == 1280 && top.pixel.x0 == 0
+    assert bottom.pixel.y1 == 720 && bottom.pixel.x0 == 0
+    let centered = main_compute_window_bounds(1, 2, frame, screen, true)
+    assert centered.valid
+    let mut_center = ((centered.pixel.y0 + centered.pixel.y1) -
+        (centered.safe.y0 + centered.safe.y1)) / 2
+    assert mut_center == 0
+    assert !main_compute_window_bounds(2, 2, frame, screen, false).valid
+    assert !main_compute_window_bounds(0, 0, frame, screen, false).valid
+    assert main_window_count(4, false, false) == 4
+    assert main_window_count(1, true, false) == 1
+    assert main_window_count(3, false, true) == 1
+    assert main_window_count(9, false, false) == 4
+}
+
+test "main field of view reticle aim and far clip policy" {
+    assert main_field_of_view_tangent_scale(70.0) == 1.0
+    assert main_field_of_view_tangent_scale(0.0) == 1.0
+    assert main_field_of_view_tangent_scale(-5.0) == 1.0
+    assert main_valid_real(1.0) && !main_valid_real(0.0 / 0.0)
+    assert main_field_of_view_tangent_scale(50.0) < 1.0
+    assert main_field_of_view_tangent_scale(90.0) > 1.0
+    let wide = main_field_of_view_tangent_scale(200.0)
+    let max = main_field_of_view_tangent_scale(120.0)
+    assert std.f32.abs(wide - max) < 0.001
+    assert main_vehicle_fov_tangent_scale(0.0) == 0.0
+    assert std.f32.abs(main_vehicle_view_scale(0.0, 0, 1.3) - 1.3) < 0.0001
+    assert main_vehicle_view_scale(0.0, 1, 1.3) == 1.0
+    assert main_vehicle_view_scale(90.0, 1, 1.0) > 1.0
+
+    assert main_local_view_zoom_weight(70.0, 70.0, 1.0, false, true) == 1.0
+    assert main_local_view_zoom_weight(70.0, 70.0, 4.0, true, true) == 1.0
+    assert main_local_view_zoom_weight(70.0, 70.0, 4.0, false, false) == 1.0
+    assert main_local_view_zoom_weight(70.0, 70.0, 4.0, false, true) == 1.0
+    let half = main_local_view_zoom_weight(70.0, 140.0, 2.0, false, true)
+    assert std.f32.abs(half - 0.0) < 0.0001
+    let mid = main_local_view_zoom_weight(105.0, 140.0, 2.0, false, true)
+    assert mid > 0.0 && mid < 1.0
+
+    let start_scale = main_local_view_scale_update(1, true, 70.0, 70.0, 1.0,
+        false, 1.0, 1.5, 0.0, 0.1)
+    assert start_scale.scale > 1.0 && start_scale.vehicle_weight > 0.0
+    let full = main_local_view_scale_update(1, true, 70.0, 70.0, 1.0, false,
+        1.0, 1.5, 1.0, 0.5)
+    assert full.scale == 1.5 && full.vehicle_weight == 1.0
+    let exited = main_local_view_scale_update(0, false, 70.0, 70.0, 1.0,
+        false, 1.0, 1.5, 1.0, 0.25)
+    assert exited.scale > 1.0 && exited.vehicle_weight < 1.0
+    let scripted = main_local_view_scale_update(2, true, 70.0, 70.0, 1.0,
+        false, 1.0, 1.5, 1.0, 0.5)
+    assert scripted.scale == 1.0 && scripted.vehicle_weight == 0.0
+    let third_on_foot = main_local_view_scale_update(1, false, 70.0, 70.0,
+        1.0, false, 1.0, 1.5, 1.0, 0.5)
+    assert third_on_foot.scale == 1.0 && third_on_foot.vehicle_weight == 0.0
+
+    assert main_reticle_scale(false, 1.5, 0, 1.5) == 1.5
+    assert main_reticle_scale(true, 1.5, 0, 1.5) == 1.0
+    assert main_reticle_scale(true, 1.5, 1, 2.0) == 1.0
+    let viewport = MainRect { x0: 0, y0: 0, x1: 1280, y1: 720 }
+    let window = MainRect { x0: 0, y0: 0, x1: 1280, y1: 720 }
+    assert main_first_person_aim_offset(false, viewport, window, 0, false,
+        false) == 0.0
+    assert main_first_person_aim_offset(true, viewport, window, 0, true,
+        false) == 0.0
+    assert main_first_person_aim_offset(true, viewport, window, 0, false,
+        true) == 0.0
+    assert main_first_person_aim_offset(true, viewport, window, 2, false,
+        false) == 0.0
+    assert main_first_person_aim_offset(true, viewport, window, 0, false,
+        false) == 72.0
+    let offset_view = MainRect { x0: 0, y0: 100, x1: 1280, y1: 620 }
+    assert main_first_person_aim_offset(true, offset_view, window, 0, false,
+        false) == 52.0
+    assert main_weapon_projection_scale(0.0, 1.5) == 1.0
+    assert main_weapon_projection_scale(70.0, 1.5) == 1.5
+    let weapon_wide = main_weapon_projection_scale(90.0, 1.0)
+    assert weapon_wide < 1.0 && weapon_wide > 0.0
+    assert main_first_person_fov_widened(0, 1.2)
+    assert !main_first_person_fov_widened(1, 1.2)
+    assert main_far_clip_distance(0.0) == 1024.0
+    assert main_far_clip_distance(5000.0) == 5000.0
+    assert main_far_clip_distance(20000.0) == 10000.0
+    assert main_far_clip_apply(1500.0, true, true) ==
+        MAIN_APP_CHIMERA_FAR_CLIP_DISTANCE
+    assert main_far_clip_apply(1500.0, false, true) == 1500.0
+    assert main_far_clip_apply(1500.0, true, false) == 1500.0
+    let first_shadow = main_shadow_filtering_next(-1, true)
+    assert first_shadow.applied == 1 && first_shadow.changed
+    assert !main_shadow_filtering_next(1, true).changed
+    let toggled = main_shadow_filtering_next(1, false)
+    assert toggled.applied == 0 && toggled.changed
+}
+
+test "main frame time render gate and network hitch" {
+    assert main_frame_seconds_apply(0.2, false, 0.033, 0, false) ==
+        MAIN_APP_LOCAL_TIME_CAP
+    assert main_frame_seconds_apply(0.2, false, 0.033, 0, true) ==
+        MAIN_APP_DEBUG_LOCAL_TIME_CAP
+    assert main_frame_seconds_apply(0.2, false, 0.033, 1, false) == 0.2
+    assert main_frame_seconds_apply(-1.0, false, 0.033, 1, false) == 0.0
+    assert main_frame_seconds_apply(0.5, true, 0.02, 0, false) == 0.02
+    assert main_throttle_requested_interval(true, 60) == 1
+    assert main_throttle_requested_interval(true, 0) == 2
+    assert main_throttle_requested_interval(true, 30) == 2
+    assert main_throttle_requested_interval(false, 60) == 0
+    assert main_throttle_requested_interval(true, -1) == 0
+    assert std.f32.abs(main_frame_seconds_from_vblanks(60) - 1.0) < 0.001
+    assert std.f32.abs(main_frame_seconds_from_milliseconds(500) - 0.5) < 0.001
+    assert !main_render_frame_allowed(false, true, false, 0, 1.0, true, 1,
+        true)
+    assert main_render_frame_allowed(false, true, false, 1, 1.0, true, 3,
+        true)
+    assert main_render_frame_allowed(true, false, false, 0, 1.0, true, 3,
+        true)
+    assert !main_render_frame_allowed(true, true, true, 0, 1.0, false, 0,
+        false)
+    assert main_effective_seconds(true, 0.5) == 0.5
+    assert main_effective_seconds(false, 0.5) == 0.0
+    assert main_network_frame_hitch(1, true, 1000, 3000)
+    assert !main_network_frame_hitch(1, true, 1000, 2999)
+    assert !main_network_frame_hitch(0, true, 1000, 5000)
+    assert !main_network_frame_hitch(2, false, 1000, 5000)
+    assert !main_network_frame_hitch(2, true, 0, 5000)
+    assert main_network_frame_hitch(2, true, 0xfffff000, 1000)
+    assert main_map_change_timer_start(5000) == 6000
+    assert main_map_change_fade_value(6000, 5500) == 0.5
+    assert main_movie_recording_dt(0.0) == 1.0 / 30.0
+    assert main_movie_recording_dt(30.0) == 1.0 / 30.0
+    assert main_movie_recording_dt(20.0) == 0.05
+    assert main_taking_screenshot(1, false) && main_taking_screenshot(0, true)
+    assert !main_taking_screenshot(0, false)
+    assert main_movie_capture_should_record(0, true)
+    assert !main_movie_capture_should_record(1, true)
+}
+
+test "main startup plan dispose plan and crash command" {
+    let state = main_app_loop_startup(false)
+    assert main_setup_connection_plan(mut state, true) == MAIN_APP_PLAN_MENU
+    assert state.want_to_be_at_main_menu
+    let load = main_app_state_new()
+    assert main_setup_connection_plan(mut load, true) == MAIN_APP_PLAN_LOAD_MAP
+    assert load.connection == MAIN_APP_CONNECTION_LOCAL
+    let refused = main_app_state_new()
+    assert main_setup_connection_plan(mut refused, false) ==
+        MAIN_APP_PLAN_MENU_MAP_REFUSED
+    assert refused.want_to_be_at_main_menu
+    let film = main_app_state_new()
+    film.playback_last_recording = true
+    assert main_setup_connection_plan(mut film, true) ==
+        MAIN_APP_PLAN_MENU_FILM_ERROR
+    assert film.connection == MAIN_APP_CONNECTION_FILM_PLAYBACK
+    assert film.want_to_be_at_main_menu
+    let both = main_app_state_new()
+    both.want_to_be_at_main_menu = true
+    both.playback_last_recording = true
+    assert main_setup_connection_plan(mut both, true) ==
+        MAIN_APP_PLAN_MENU_FILM_ERROR
+    assert both.connection == MAIN_APP_CONNECTION_FILM_PLAYBACK
+    assert both.want_to_be_at_main_menu
+    assert main_exit_dispose_plan(MAIN_APP_CONNECTION_NETWORK_SERVER) == 3
+    assert main_exit_dispose_plan(MAIN_APP_CONNECTION_NETWORK_CLIENT) == 1
+    assert main_exit_dispose_plan(MAIN_APP_CONNECTION_LOCAL) == 0
+    assert main_crash_kind(b"halt") == MAIN_APP_CRASH_HALT
+    assert main_crash_kind(b"other") == MAIN_APP_CRASH_FAULT
+    assert main_crash_kind(b"halt ") == MAIN_APP_CRASH_FAULT
+    let time_state = main_app_state_new()
+    main_app_initialize_time(mut time_state, 1234)
+    assert time_state.frame_start_milliseconds == 1234
+}

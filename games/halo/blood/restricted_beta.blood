@@ -1,0 +1,23 @@
+namespace chupa.halo
+
+// Port of games/halo/main/restricted_beta.c. The C translation unit has no
+// declarations, functions, globals or policy ("no symbols in this file"), so
+// the port adds no restricted-beta gate or state of its own. This module
+// records that empty contract for the manifest and keeps any future
+// restricted-beta policy from being guessed here.
+
+pub const MAIN_RESTRICTED_BETA_SYMBOL_COUNT: u32 = 0
+pub const MAIN_RESTRICTED_BETA_HAS_GATE: bool = false
+
+pub fn restricted_beta_symbol_count() -> u32 {
+    MAIN_RESTRICTED_BETA_SYMBOL_COUNT
+}
+
+pub fn restricted_beta_has_gate() -> bool {
+    MAIN_RESTRICTED_BETA_HAS_GATE
+}
+
+test "restricted beta translation unit defines no policy" {
+    assert restricted_beta_symbol_count() == 0
+    assert !restricted_beta_has_gate()
+}

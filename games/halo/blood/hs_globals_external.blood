@@ -1,0 +1,404 @@
+namespace chupa.halo
+
+// Halo external script globals (port of
+// games/halo/campaign/hs/hs_globals_external.c). The ordered external-global
+// definition table (base, Halo PC/Custom Edition extension and MCC skulls)
+// and the map-script denial/settable policy are pure here. Backing engine
+// storage addresses and console/terminal effects stay in the host adapter.
+
+pub const HS_GLOBALS_EXTERNAL_BASE_COUNT: i32 = 443
+pub const HS_GLOBALS_EXTERNAL_CUSTOM_EDITION_COUNT: i32 = 14
+pub const HS_GLOBALS_EXTERNAL_MCC_COUNT: i32 = 29
+pub const HS_GLOBALS_EXTERNAL_XBOX_COUNT: i32 = 472
+pub const HS_GLOBALS_EXTERNAL_COUNT: i32 = 486
+pub const HS_GLOBALS_EXTERNAL_MCC_OFFSET: i32 = 457
+
+// hs_type values used by the external table (hs.h enum ids).
+pub const HS_GLOBALS_EXTERNAL_TYPE_BOOLEAN: i16 = 5
+pub const HS_GLOBALS_EXTERNAL_TYPE_REAL: i16 = 6
+pub const HS_GLOBALS_EXTERNAL_TYPE_SHORT_INTEGER: i16 = 7
+pub const HS_GLOBALS_EXTERNAL_TYPE_LONG_INTEGER: i16 = 8
+
+// Names in hs_external_globals[] order: 443 base globals, 14 Custom Edition
+// globals, then 29 MCC skull globals.
+pub const HS_GLOBALS_EXTERNAL_NAMES: [str; 486] = [
+    "rasterizer_near_clip_distance", "rasterizer_far_clip_distance", "rasterizer_first_person_weapon_near_clip_distance", "rasterizer_first_person_weapon_far_clip_distance",
+    "rasterizer_pushbuffer_size", "rasterizer_pushbuffer_kickoff_size", "rasterizer_floating_point_zbuffer", "rasterizer_framerate_throttle",
+    "rasterizer_framerate_stabilization", "rasterizer_refresh_rate", "rasterizer_frame_bounds_left", "rasterizer_frame_bounds_right",
+    "rasterizer_frame_bounds_top", "rasterizer_frame_bounds_bottom", "rasterizer_stats", "rasterizer_mode",
+    "rasterizer_wireframe", "rasterizer_smart", "rasterizer_debug_model_vertices", "rasterizer_debug_model_lod",
+    "rasterizer_debug_transparents", "rasterizer_debug_meter_shader", "rasterizer_models", "rasterizer_model_transparents",
+    "rasterizer_draw_first_person_weapon_first", "rasterizer_stencil_mask", "rasterizer_environment", "rasterizer_environment_lightmaps",
+    "rasterizer_environment_shadows", "rasterizer_environment_diffuse_lights", "rasterizer_environment_diffuse_textures", "rasterizer_environment_decals",
+    "rasterizer_environment_specular_lights", "rasterizer_environment_specular_lightmaps", "rasterizer_environment_reflection_lightmap_mask", "rasterizer_environment_reflection_mirrors",
+    "rasterizer_environment_reflections", "rasterizer_environment_transparents", "rasterizer_environment_fog", "rasterizer_environment_fog_screen",
+    "rasterizer_water", "rasterizer_lens_flares", "rasterizer_dynamic_unlit_geometry", "rasterizer_dynamic_lit_geometry",
+    "rasterizer_dynamic_screen_geometry", "rasterizer_hud_motion_sensor", "rasterizer_detail_objects", "rasterizer_debug_geometry",
+    "rasterizer_debug_geometry_multipass", "rasterizer_fog_atmosphere", "rasterizer_fog_plane", "rasterizer_bump_mapping",
+    "rasterizer_lightmap_ambient", "rasterizer_lightmap_mode", "rasterizer_lightmaps_incident_radiosity", "rasterizer_lightmaps_filtering",
+    "rasterizer_model_lighting_ambient", "rasterizer_environment_alpha_testing", "rasterizer_environment_specular_mask", "rasterizer_shadows_convolution",
+    "rasterizer_shadows_debug", "rasterizer_water_mipmapping", "rasterizer_active_camouflage", "rasterizer_active_camouflage_multipass",
+    "rasterizer_plasma_energy", "rasterizer_lens_flares_occlusion", "rasterizer_lens_flares_occlusion_debug", "rasterizer_ray_of_buddha",
+    "rasterizer_screen_flashes", "rasterizer_screen_effects", "rasterizer_DXTC_noise", "rasterizer_soft_filter",
+    "rasterizer_secondary_render_target_debug", "rasterizer_profile_log", "rasterizer_detail_objects_offset_multiplier", "rasterizer_zbias",
+    "rasterizer_zoffset", "force_all_player_views_to_default_player", "rasterizer_safe_frame_bounds", "freeze_flying_camera",
+    "rasterizer_zsprites", "rasterizer_filthy_decal_fog_hack", "rasterizer_splitscreen_VB_optimization", "rasterizer_profile_print_locks",
+    "rasterizer_profile_objectlock_time", "pad3", "pad3_scale", "f0",
+    "f1", "f2", "f3", "f4",
+    "f5", "rasterizer_transparent_pixel_counter", "debug_no_frustum_clip", "debug_frustum",
+    "debug_bink", "screenshot_size", "screenshot_count", "terminal_render",
+    "console_dump_to_file", "player_spawn_count", "debug_object_garbage_collection", "debug_render_freeze",
+    "debug_no_drawing", "debug_input_target", "temporary_hud", "debug_leaf_index",
+    "debug_leaf_portal_index", "debug_leaf_portals", "debug_unit_all_animations", "debug_unit_animations",
+    "debug_unit_illumination", "debug_damage_taken", "cheat_deathless_player", "cheat_jetpack",
+    "cheat_infinite_ammo", "cheat_bottomless_clip", "cheat_bump_possession", "cheat_super_jump",
+    "cheat_reflexive_damage_effects", "cheat_medusa", "cheat_omnipotent", "cheat_controller",
+    "effects_corpse_nonviolent", "debug_effects_nonviolent", "debug_sound_cache", "debug_sound",
+    "debug_looping_sound", "debug_sound_channels", "loud_dialog_hack", "sound_gain_under_dialog",
+    "debug_sound_environment", "object_light_ambient_base", "object_light_ambient_scale", "object_light_secondary_scale",
+    "object_light_interpolate", "model_animation_compression", "model_animation_data_compressed_size", "model_animation_data_uncompressed_size",
+    "model_animation_data_compression_savings_in_bytes", "model_animation_data_compression_savings_in_bytes_at_import", "model_animation_data_compression_savings_in_percent", "model_animation_bullshit0",
+    "model_animation_bullshit1", "model_animation_bullshit2", "model_animation_bullshit3", "rider_ejection",
+    "stun_enable", "debug_sprites", "debug_portals", "debug_inactive_objects",
+    "render_contrails", "render_particles", "render_psystems", "render_wsystems",
+    "debug_objects", "debug_objects_position_velocity", "debug_objects_root_node", "debug_objects_bounding_spheres",
+    "debug_objects_collision_models", "debug_objects_physics", "debug_objects_names", "debug_objects_pathfinding_spheres",
+    "debug_objects_unit_vectors", "debug_objects_unit_seats", "debug_objects_unit_mouth_apeture", "debug_objects_biped_physics_pills",
+    "debug_objects_biped_autoaim_pills", "debug_objects_vehicle_powered_mass_points", "debug_objects_devices", "render_model_nodes",
+    "render_model_vertex_counts", "render_model_index_counts", "render_model_markers", "render_model_no_geometry",
+    "render_shadows", "debug_damage", "debug_scripting", "debug_trigger_volumes",
+    "debug_point_physics", "debug_physics_disable_penetration_freeze", "debug_motion_sensor_draw_all_units", "collision_debug",
+    "collision_debug_spray", "collision_debug_features", "collision_debug_repeat", "collision_debug_flag_front_facing_surfaces",
+    "collision_debug_flag_back_facing_surfaces", "collision_debug_flag_ignore_two_sided_surfaces", "collision_debug_flag_ignore_invisible_surfaces", "collision_debug_flag_ignore_breakable_surfaces",
+    "collision_debug_flag_structure", "collision_debug_flag_media", "collision_debug_flag_objects", "collision_debug_flag_objects_bipeds",
+    "collision_debug_flag_objects_vehicles", "collision_debug_flag_objects_weapons", "collision_debug_flag_objects_equipment", "collision_debug_flag_objects_projectiles",
+    "collision_debug_flag_objects_scenery", "collision_debug_flag_objects_machines", "collision_debug_flag_objects_controls", "collision_debug_flag_objects_light_fixtures",
+    "collision_debug_flag_objects_placeholders", "collision_debug_flag_try_to_keep_location_valid", "collision_debug_flag_skip_passthrough_bipeds", "collision_debug_flag_use_vehicle_physics",
+    "collision_debug_point_x", "collision_debug_point_y", "collision_debug_point_z", "collision_debug_vector_i",
+    "collision_debug_vector_j", "collision_debug_vector_k", "collision_debug_length", "collision_debug_width",
+    "collision_debug_height", "collision_debug_phantom_bsp", "collision_log_render", "collision_log_detailed",
+    "collision_log_extended", "collision_log_totals_only", "collision_log_time", "debug_obstacle_path",
+    "debug_obstacle_path_on_failure", "debug_obstacle_path_start_point_x", "debug_obstacle_path_start_point_y", "debug_obstacle_path_start_surface_index",
+    "debug_obstacle_path_goal_point_x", "debug_obstacle_path_goal_point_y", "debug_obstacle_path_goal_surface_index", "debug_camera",
+    "debug_player", "debug_structure", "debug_bsp", "debug_input",
+    "debug_permanent_decals", "debug_fog_planes", "decals", "debug_decals",
+    "debug_object_lights", "debug_lights", "debug_biped_physics", "debug_biped_skip_update",
+    "debug_biped_skip_collision", "debug_biped_limp_body_disable", "debug_collision_skip_objects", "debug_collision_skip_vectors",
+    "debug_material_effects", "weather", "breakable_surfaces", "decals",
+    "profile_graph", "profile_display", "profile_timebase_ticks", "profile_dump_frames",
+    "profile_dump_lost_frames", "recover_saved_games_hack", "radiosity_quality", "radiosity_step_count",
+    "radiosity_lines", "radiosity_normals", "structures_use_pvs_for_vs", "debug_texture_cache",
+    "debug_detail_objects", "ai_render", "ai_render_all_actors", "ai_render_inactive_actors",
+    "ai_render_lineoffire_crouching", "ai_render_lineoffire", "ai_render_lineofsight", "ai_render_ballistic_lineoffire",
+    "ai_render_encounter_activeregion", "ai_render_vision_cones", "ai_render_current_state", "ai_render_detailed_state",
+    "ai_render_props", "ai_render_props_web", "ai_render_props_no_friends", "ai_render_props_target_weight",
+    "ai_render_props_unreachable", "ai_render_props_unopposable", "ai_render_idle_look", "ai_render_support_surfaces",
+    "ai_render_recent_damage", "ai_render_threats", "ai_render_emotions", "ai_render_audibility",
+    "ai_render_aiming_vectors", "ai_render_secondary_looking", "ai_render_targets", "ai_render_targets_last_visible",
+    "ai_render_states", "ai_render_vitality", "ai_render_active_cover_seeking", "ai_render_evaluations",
+    "ai_render_pursuit", "ai_render_shooting", "ai_render_trigger", "ai_render_projectile_aiming",
+    "ai_render_aiming_validity", "ai_render_speech", "ai_render_teams", "ai_render_player_ratings",
+    "ai_render_spatial_effects", "ai_render_firing_positions", "ai_render_gun_positions", "ai_render_burst_geometry",
+    "ai_render_vehicle_avoidance", "ai_render_vehicles_enterable", "ai_render_melee_check", "ai_render_dialogue_variants",
+    "ai_render_grenade_decisions", "ai_render_danger_zones", "ai_render_charge_decisions", "ai_render_control",
+    "ai_render_activation", "ai_render_paths", "ai_render_paths_selected_only", "ai_render_paths_destination",
+    "ai_render_paths_current", "ai_render_paths_failed", "ai_render_paths_raw", "ai_render_paths_smoothed",
+    "ai_render_paths_avoided", "ai_render_paths_avoidance_segment", "ai_render_paths_avoidance_obstacles", "ai_render_paths_avoidance_search",
+    "ai_render_paths_nodes", "ai_render_paths_nodes_all", "ai_render_paths_nodes_polygons", "ai_render_paths_nodes_costs",
+    "ai_render_paths_nodes_closest", "ai_render_player_aiming_blocked", "ai_render_vector_avoidance", "ai_render_vector_avoidance_rays",
+    "ai_render_vector_avoidance_sense_t", "ai_render_vector_avoidance_avoid_t", "ai_render_vector_avoidance_clear_time", "ai_render_vector_avoidance_weights",
+    "ai_render_vector_avoidance_objects", "ai_render_vector_avoidance_intermediate", "ai_render_postcombat", "ai_print_pursuit_checks",
+    "ai_print_rules", "ai_print_rule_values", "ai_print_major_upgrade", "ai_print_respawn",
+    "ai_print_evaluation_statistics", "ai_print_communication", "ai_print_communication_player", "ai_print_vocalizations",
+    "ai_print_placement", "ai_print_speech", "ai_print_speech_timers", "ai_print_allegiance",
+    "ai_print_lost_speech", "ai_print_migration", "ai_print_automatic_migration", "ai_print_scripting",
+    "ai_print_surprise", "ai_print_command_lists", "ai_print_damage_modifiers", "ai_print_secondary_looking",
+    "ai_print_oversteer", "ai_print_conversations", "ai_print_killing_sprees", "ai_print_acknowledgement",
+    "ai_print_unfinished_paths", "ai_print_bsp_transition", "ai_print_uncovering", "ai_profile_disable",
+    "ai_profile_random", "ai_show", "ai_show_stats", "ai_show_actors",
+    "ai_show_swarms", "ai_show_paths", "ai_show_line_of_sight", "ai_show_prop_types",
+    "ai_show_sound_distance", "ai_debug_fast_los", "ai_debug_oversteer_disable", "ai_debug_evaluate_all_positions",
+    "ai_debug_path", "ai_debug_path_start_freeze", "ai_debug_path_end_freeze", "ai_debug_path_flood",
+    "ai_debug_path_maximum_radius", "ai_debug_path_attractor", "ai_debug_path_attractor_radius", "ai_debug_path_attractor_weight",
+    "ai_debug_path_accept_radius", "ai_debug_ballistic_lineoffire_freeze", "ai_debug_communication_random_disabled", "ai_debug_communication_timeout_disabled",
+    "ai_debug_communication_unit_repeat_disabled", "ai_debug_communication_focus_enable", "ai_debug_blind", "ai_debug_deaf",
+    "ai_debug_invisible_player", "ai_debug_ignore_player", "ai_debug_flee_always", "ai_debug_force_all_active",
+    "ai_debug_disable_wounded_sounds", "ai_debug_force_vocalizations", "ai_debug_force_crouch", "ai_debug_path_disable_smoothing",
+    "ai_debug_path_disable_obstacle_avoidance", "ai_fix_defending_guard_firing_positions", "ai_fix_actor_variants", "controls_enable_crouch",
+    "controls_swapped", "controls_enable_doubled_spin", "controls_swap_doubled_spin_state", "player0_look_yaw_rate",
+    "player1_look_yaw_rate", "player2_look_yaw_rate", "player3_look_yaw_rate", "player0_look_pitch_rate",
+    "player1_look_pitch_rate", "player2_look_pitch_rate", "player3_look_pitch_rate", "player_autoaim",
+    "player_magnetism", "debug_player_teleport", "texture_cache_graph", "texture_cache_list",
+    "director_camera_switch_fast", "debug_recording", "debug_recording_newlines", "debug_player_color",
+    "debug_framerate", "display_framerate", "display_vblank_deltas", "framerate_throttle",
+    "framerate_lock", "display_precache_progress", "debug_game_save", "allow_out_of_sync",
+    "global_connection_dont_timeout", "find_all_fucked_up_shit", "run_game_scripts", "multiplayer_draw_teammates_names",
+    "developer_mode", "multiplayer_hit_sound_volume", "hud_filter", "object_prediction",
+    "sv_public", "sv_tk_ban", "sv_mapcycle_timeout", "rasterizer_effects_level",
+    "rasterizer_fps", "mouse_acceleration", "error_suppress_all", "director_camera_switching",
+    "rasterizer_frame_drop_ms", "debug_ice_cream_flavor_status_grunt_birthday_party", "debug_ice_cream_flavor_status_assassins", "debug_ice_cream_flavor_status_famine",
+    "debug_ice_cream_flavor_status_i_would_have_been_your_daddy", "debug_ice_cream_flavor_status_blind", "debug_ice_cream_flavor_status_ghost", "debug_ice_cream_flavor_status_black_eye",
+    "debug_ice_cream_flavor_status_catch", "debug_ice_cream_flavor_status_sputnik", "debug_ice_cream_flavor_status_mythic", "debug_ice_cream_flavor_status_anger",
+    "debug_ice_cream_flavor_status_thunderstorm", "debug_ice_cream_flavor_status_iron", "debug_ice_cream_flavor_status_thats_just_wrong", "debug_ice_cream_flavor_status_bandanna",
+    "debug_ice_cream_flavor_status_boom", "debug_ice_cream_flavor_status_eye_patch", "debug_ice_cream_flavor_status_fog", "debug_ice_cream_flavor_status_foreign",
+    "debug_ice_cream_flavor_status_grunt_funeral", "debug_ice_cream_flavor_status_pinata", "debug_ice_cream_flavor_status_recession", "debug_ice_cream_flavor_status_malfunction",
+    "debug_ice_cream_flavor_status_streaking", "debug_ice_cream_flavor_status_styx", "debug_ice_cream_flavor_status_feather", "debug_ice_cream_flavor_status_bonded_pair",
+    "debug_ice_cream_flavor_status_masterblaster", "debug_ice_cream_flavor_status_force_coop",
+]
+
+// hs_type id per entry, parallel to HS_GLOBALS_EXTERNAL_NAMES.
+pub const HS_GLOBALS_EXTERNAL_TYPE_IDS: [u8; 486] = [
+    6, 6, 6, 6, 7, 7, 5, 5, 5, 7, 7, 7, 7, 7, 7, 7,
+    5, 5, 5, 7, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 6, 7, 5, 5, 6, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 8, 6, 5, 5, 7,
+    5, 5, 5, 5, 6, 7, 6, 6, 6, 6, 6, 6, 6, 5, 5, 5,
+    5, 7, 7, 7, 5, 7, 5, 5, 5, 7, 5, 8, 8, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 6, 5, 6, 6, 6, 5, 5, 8, 8, 8, 8, 6, 8,
+    8, 8, 8, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 5, 5, 5, 5, 5, 5,
+    5, 6, 6, 8, 6, 6, 8, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 7, 7, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 7, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 6, 5, 6, 6, 6, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6,
+    6, 6, 6, 6, 6, 6, 6, 5, 5, 5, 5, 5, 5, 5, 7, 7,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 7, 6, 5, 5,
+    5, 7, 8, 7, 5, 6, 5, 5, 7, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5,
+]
+
+// hs_external_globals_denied_to_maps[]
+pub const HS_GLOBALS_EXTERNAL_DENIED_TO_MAPS: [str; 7] = [
+    "console_dump_to_file",
+    "profile_dump_frames",
+    "profile_dump_lost_frames",
+    "recover_saved_games_hack",
+    "player_spawn_count",
+    "allow_out_of_sync",
+    "global_connection_dont_timeout",
+]
+
+@repr(C)
+pub struct HsExternalGlobalDefinition {
+    name: str,
+    type_id: i16,
+}
+
+fn hs_globals_external_ascii_equal(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    let index: u64 = 0
+    while index < a.len() {
+        let mut_left = a.byte(index)
+        let mut_right = b.byte(index)
+        if mut_left >= 65 && mut_left <= 90 { mut_left += 32 }
+        if mut_right >= 65 && mut_right <= 90 { mut_right += 32 }
+        if mut_left != mut_right { return false }
+        index += 1
+    }
+    true
+}
+
+pub fn hs_external_global_count(custom_edition: bool, mcc: bool) -> i32 {
+    let mut_count = HS_GLOBALS_EXTERNAL_BASE_COUNT
+    if custom_edition {
+        mut_count += HS_GLOBALS_EXTERNAL_CUSTOM_EDITION_COUNT
+    }
+    if mcc { mut_count += HS_GLOBALS_EXTERNAL_MCC_COUNT }
+    mut_count
+}
+
+// Maps a build's hs_external_globals[] index to the canonical 486-entry table.
+pub fn hs_globals_external_table_index(index: i32, custom_edition: bool,
+                                       mcc: bool) -> i32 {
+    if index < 0 {
+        return -1
+    }
+    if index < HS_GLOBALS_EXTERNAL_BASE_COUNT {
+        return index
+    }
+    let mut_offset = index - HS_GLOBALS_EXTERNAL_BASE_COUNT
+    if custom_edition {
+        if mut_offset < HS_GLOBALS_EXTERNAL_CUSTOM_EDITION_COUNT {
+            return HS_GLOBALS_EXTERNAL_BASE_COUNT + mut_offset
+        }
+        mut_offset -= HS_GLOBALS_EXTERNAL_CUSTOM_EDITION_COUNT
+    }
+    if mcc && mut_offset >= 0 && mut_offset < HS_GLOBALS_EXTERNAL_MCC_COUNT {
+        return HS_GLOBALS_EXTERNAL_MCC_OFFSET + mut_offset
+    }
+    -1
+}
+
+pub fn hs_external_global_definition(index: i32, custom_edition: bool,
+                                     mcc: bool) -> HsExternalGlobalDefinition {
+    let canonical = hs_globals_external_table_index(index, custom_edition, mcc)
+    if canonical < 0 || canonical >= HS_GLOBALS_EXTERNAL_COUNT {
+        return HsExternalGlobalDefinition { name: "", type_id: 0 }
+    }
+    HsExternalGlobalDefinition {
+        name: HS_GLOBALS_EXTERNAL_NAMES[canonical.to_u64()],
+        type_id: HS_GLOBALS_EXTERNAL_TYPE_IDS[canonical.to_u64()].to_i16(),
+    }
+}
+
+pub fn hs_external_global_name(index: i32, custom_edition: bool,
+                               mcc: bool) -> str {
+    hs_external_global_definition(index, custom_edition, mcc).name.clone()
+}
+
+pub fn hs_external_global_type(index: i32, custom_edition: bool,
+                               mcc: bool) -> i16 {
+    hs_external_global_definition(index, custom_edition, mcc).type_id
+}
+
+pub fn hs_external_global_find(name: str, custom_edition: bool,
+                               mcc: bool) -> i32 {
+    let count = hs_external_global_count(custom_edition, mcc)
+    let mut_index: i32 = 0
+    while mut_index < count {
+        let canonical = hs_globals_external_table_index(
+            mut_index, custom_edition, mcc)
+        if canonical >= 0 &&
+            hs_globals_external_ascii_equal(
+                HS_GLOBALS_EXTERNAL_NAMES[canonical.to_u64()], name) {
+            return mut_index
+        }
+        mut_index += 1
+    }
+    -1
+}
+
+// hs_external_global_name_denied_to_maps (_stricmp over the denial list).
+pub fn hs_external_global_name_denied_to_maps(name: str) -> bool {
+    let mut_at: u64 = 0
+    while mut_at < HS_GLOBALS_EXTERNAL_DENIED_TO_MAPS.len() {
+        if hs_globals_external_ascii_equal(
+            name, HS_GLOBALS_EXTERNAL_DENIED_TO_MAPS[mut_at]) {
+            return true
+        }
+        mut_at += 1
+    }
+    false
+}
+
+// hs_external_global_settable_by_maps: range-checked index, then a
+// case-sensitive compare of the table name against the denial list.
+pub fn hs_external_global_settable_by_maps(index: i32, custom_edition: bool,
+                                          mcc: bool) -> bool {
+    if index < 0 || index >= hs_external_global_count(custom_edition, mcc) {
+        return false
+    }
+    let canonical = hs_globals_external_table_index(index, custom_edition, mcc)
+    if canonical < 0 || canonical >= HS_GLOBALS_EXTERNAL_COUNT {
+        return false
+    }
+    let name = HS_GLOBALS_EXTERNAL_NAMES[canonical.to_u64()]
+    let mut_at: u64 = 0
+    while mut_at < HS_GLOBALS_EXTERNAL_DENIED_TO_MAPS.len() {
+        if name == HS_GLOBALS_EXTERNAL_DENIED_TO_MAPS[mut_at] {
+            return false
+        }
+        mut_at += 1
+    }
+    true
+}
+
+test "hs external global table counts and order" {
+    assert HS_GLOBALS_EXTERNAL_BASE_COUNT == 443
+    assert HS_GLOBALS_EXTERNAL_NAMES.len() == 486
+    assert HS_GLOBALS_EXTERNAL_TYPE_IDS.len() == 486
+    assert hs_external_global_count(false, false) == 443
+    assert hs_external_global_count(false, true) == 472
+    assert hs_external_global_count(true, true) == 486
+    assert hs_external_global_name(0, true, true) ==
+        "rasterizer_near_clip_distance"
+    assert hs_external_global_type(0, true, true) ==
+        HS_GLOBALS_EXTERNAL_TYPE_REAL
+    assert hs_external_global_name(442, false, true) == "run_game_scripts"
+    assert hs_external_global_type(442, false, true) ==
+        HS_GLOBALS_EXTERNAL_TYPE_BOOLEAN
+    assert hs_external_global_name(443, true, true) ==
+        "multiplayer_draw_teammates_names"
+    assert hs_external_global_name(443, false, true) ==
+        "debug_ice_cream_flavor_status_grunt_birthday_party"
+    assert hs_external_global_name(457, true, true) ==
+        "debug_ice_cream_flavor_status_grunt_birthday_party"
+    assert hs_external_global_type(485, true, true) ==
+        HS_GLOBALS_EXTERNAL_TYPE_BOOLEAN
+    assert hs_external_global_name(485, true, true) ==
+        "debug_ice_cream_flavor_status_force_coop"
+    assert hs_external_global_name(471, false, true) ==
+        "debug_ice_cream_flavor_status_force_coop"
+    assert hs_external_global_name(472, false, true) == ""
+    assert hs_external_global_name(486, true, true) == ""
+    assert hs_external_global_name(-1, true, true) == ""
+    assert hs_external_global_name(443, false, false) == ""
+    assert hs_external_global_name(472, true, false) == ""
+    assert hs_external_global_find("rasterizer_near_clip_distance",
+        false, true) == 0
+    assert hs_external_global_find("RUN_GAME_SCRIPTS", false, true) == 442
+    assert hs_external_global_find(
+        "debug_ice_cream_flavor_status_grunt_birthday_party",
+        false, true) == 443
+    assert hs_external_global_find(
+        "debug_ice_cream_flavor_status_grunt_birthday_party",
+        true, true) == 457
+    assert hs_external_global_find(
+        "multiplayer_draw_teammates_names", true, true) == 443
+    assert hs_external_global_find("multiplayer_draw_teammates_names",
+        false, true) == -1
+}
+
+test "hs external globals denied and settable policy" {
+    assert HS_GLOBALS_EXTERNAL_DENIED_TO_MAPS.len() == 7
+    assert hs_external_global_name_denied_to_maps("console_dump_to_file")
+    assert hs_external_global_name_denied_to_maps("Console_Dump_To_File")
+    assert hs_external_global_name_denied_to_maps("profile_dump_frames")
+    assert hs_external_global_name_denied_to_maps("profile_dump_lost_frames")
+    assert hs_external_global_name_denied_to_maps("recover_saved_games_hack")
+    assert hs_external_global_name_denied_to_maps("player_spawn_count")
+    assert hs_external_global_name_denied_to_maps("allow_out_of_sync")
+    assert hs_external_global_name_denied_to_maps(
+        "global_connection_dont_timeout")
+    assert !hs_external_global_name_denied_to_maps("debug_scripting")
+    assert !hs_external_global_name_denied_to_maps("rasterizer_mode")
+    let console_dump = hs_external_global_find(
+        "console_dump_to_file", false, true)
+    assert console_dump >= 0
+    assert !hs_external_global_settable_by_maps(console_dump, false, true)
+    let allow_out_of_sync = hs_external_global_find(
+        "allow_out_of_sync", false, true)
+    assert allow_out_of_sync >= 0
+    assert !hs_external_global_settable_by_maps(
+        allow_out_of_sync, false, true)
+    let debug_scripting = hs_external_global_find(
+        "debug_scripting", false, true)
+    assert debug_scripting >= 0
+    assert hs_external_global_settable_by_maps(
+        debug_scripting, false, true)
+    assert hs_external_global_settable_by_maps(0, false, true)
+    assert hs_external_global_settable_by_maps(442, false, true)
+    assert !hs_external_global_settable_by_maps(-1, false, true)
+    assert !hs_external_global_settable_by_maps(472, false, true)
+    assert hs_external_global_settable_by_maps(472, true, true)
+    assert !hs_external_global_settable_by_maps(486, true, true)
+    let skull = hs_external_global_find(
+        "debug_ice_cream_flavor_status_grunt_birthday_party",
+        false, true)
+    assert skull == 443
+    assert hs_external_global_settable_by_maps(skull, false, true)
+}

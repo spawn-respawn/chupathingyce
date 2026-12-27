@@ -1,0 +1,2207 @@
+namespace chupa.halo
+
+// Forge layout file (.hmv) format and validation policy (games/halo/
+// features/forge/forge_files.c and forge_files.h). Pure little-endian
+// encode/decode, header/record/canvas/meta validation, path/name/text
+// admission, CRC-32 and the layout version selection. The host's Forge
+// folder, file reads/writes and map checksum stay outside this module; the
+// caller supplies bytes, expected map and map hash.
+
+pub const FORGE_FILES_EXTENSION: [u8; 4] = [46, 104, 109, 118] // ".hmv"
+pub const FORGE_FILES_VERSION: u16 = 16
+pub const FORGE_FILES_FIRST_VERSION: u16 = 1
+pub const FORGE_FILES_FIRST_SKIPPED_VERSION: u16 = 8
+pub const FORGE_FILES_LAST_SKIPPED_VERSION: u16 = 10
+pub const FORGE_FILES_MORE_RECORDS_VERSION: u16 = 13
+pub const FORGE_FILES_EARLIER_MAXIMUM_RECORDS: u16 = 256
+pub const FORGE_FILES_VOLUMES_VERSION: u16 = 14
+pub const FORGE_FILES_ENVIRONMENT_VERSION: u16 = 15
+pub const FORGE_FILES_EFFECTS_VERSION: u16 = 16
+pub const FORGE_FILES_HEADER_SIZE: u16 = 64
+pub const FORGE_FILES_MAXIMUM_SIZE: u64 = 65536
+pub const FORGE_FILES_MAXIMUM_PATHS: u16 = 256
+pub const FORGE_FILES_MAXIMUM_PACKS: u16 = 8
+pub const FORGE_FILES_MAXIMUM_RECORDS: u16 = 512
+pub const FORGE_FILES_MAXIMUM_META: u16 = 2048
+pub const FORGE_FILES_PATH_MAXIMUM_LENGTH: u16 = 127
+pub const FORGE_FILES_PACK_SIZE: u16 = 32
+pub const FORGE_FILES_PACK_NAME_SIZE: u16 = 24
+pub const FORGE_FILES_RECORD_SIZE: u16 = 48
+pub const FORGE_FILES_RECORD_PARAMS_SIZE: u16 = 9
+pub const FORGE_FILES_MAP_NAME_SIZE: u16 = 32
+pub const FORGE_FILES_TITLE_SIZE: u16 = 32
+pub const FORGE_FILES_AUTHOR_SIZE: u16 = 32
+pub const FORGE_FILES_DESCRIPTION_SIZE: u16 = 128
+pub const FORGE_FILES_DATE_SIZE: u16 = 17
+pub const FORGE_FILES_NAME_SIZE: u16 = 40
+pub const FORGE_FILES_STEM_MAXIMUM_LENGTH: u16 = 28
+pub const FORGE_FILES_MAXIMUM_COORDINATE: f32 = 5000.0
+pub const FORGE_FILES_MAXIMUM_RESPAWN_SECONDS: u16 = 600
+pub const FORGE_FILES_MAXIMUM_COUNT: u16 = 16
+pub const FORGE_FILES_MAXIMUM_TEAM: i32 = 7
+pub const FORGE_FILES_MAXIMUM_VARIANT: u16 = 15
+pub const FORGE_FILES_GAME_TYPES_MASK: u32 = 0x1F
+pub const FORGE_FILES_GAME_TYPE_CTF: u32 = 1
+pub const FORGE_FILES_GAME_TYPE_SLAYER: u32 = 2
+pub const FORGE_FILES_GAME_TYPE_ODDBALL: u32 = 4
+pub const FORGE_FILES_GAME_TYPE_KING: u32 = 8
+pub const FORGE_FILES_GAME_TYPE_RACE: u32 = 16
+pub const FORGE_FILES_GAME_TYPE_INFECTION: u32 = 32
+pub const FORGE_FILES_SPAWN_GAME_TYPES_MASK: u32 = 0x3F
+pub const FORGE_FILES_MAXIMUM_SPAWN_TEAM: i32 = 1
+pub const FORGE_FILES_MAXIMUM_TELEPORTER_CHANNELS: i32 = 16
+pub const FORGE_FILES_MAXIMUM_TELEPORTERS: i32 = 32
+pub const FORGE_FILES_FLAG_TYPE_CTF: u8 = 0
+pub const FORGE_FILES_FLAG_TYPE_ODDBALL: u8 = 2
+pub const FORGE_FILES_FLAG_TYPE_RACE: u8 = 3
+pub const FORGE_FILES_FLAG_TYPE_HILL: u8 = 8
+pub const FORGE_FILES_MAXIMUM_CTF_TEAMS: i32 = 2
+pub const FORGE_FILES_MAXIMUM_HILLS: i32 = 16
+pub const FORGE_FILES_MAXIMUM_ODDBALLS: i32 = 16
+pub const FORGE_FILES_MAXIMUM_RACE_CHECKPOINTS: i32 = 32
+pub const FORGE_FILES_MAXIMUM_GAME_OBJECTS: i32 = 64
+pub const FORGE_FILES_MAXIMUM_HILL_POINTS: i32 = 12
+pub const FORGE_FILES_MAXIMUM_ROUTES: i32 = 16
+pub const FORGE_FILES_MAXIMUM_ROUTE_POINTS: i32 = 64
+pub const FORGE_FILES_MAXIMUM_AI_AREAS: i32 = 16
+pub const FORGE_FILES_ROUTE_STOP_NONE: u8 = 0
+pub const FORGE_FILES_ROUTE_STOP_WAIT_5: u8 = 1
+pub const FORGE_FILES_ROUTE_STOP_WAIT_15: u8 = 2
+pub const FORGE_FILES_ROUTE_STOP_LAND: u8 = 3
+pub const FORGE_FILES_ROUTE_STOPS: u8 = 4
+pub const FORGE_FILES_AI_AREA_SIZES: u8 = 5
+pub const FORGE_FILES_AI_HOLD: u8 = 0
+pub const FORGE_FILES_AI_PATROL: u8 = 1
+pub const FORGE_FILES_AI_PURSUE: u8 = 2
+pub const FORGE_FILES_AI_BEHAVIORS: u8 = 3
+pub const FORGE_FILES_AI_OPTION_VEHICLES: u32 = 1
+pub const FORGE_FILES_AI_OPTIONS_KNOWN: u32 = 1
+pub const FORGE_FILES_MAXIMUM_VOLUMES: i32 = 32
+pub const FORGE_FILES_VOLUME_KILL: u8 = 0
+pub const FORGE_FILES_VOLUME_DAMAGE: u8 = 1
+pub const FORGE_FILES_VOLUME_GRAVITY: u8 = 2
+pub const FORGE_FILES_VOLUME_TYPES: u8 = 3
+pub const FORGE_FILES_VOLUME_BOX: u8 = 0
+pub const FORGE_FILES_VOLUME_SPHERE: u8 = 1
+pub const FORGE_FILES_VOLUME_SHAPES: u8 = 2
+pub const FORGE_FILES_VOLUME_EVERY_UNIT: u8 = 0
+pub const FORGE_FILES_VOLUME_PLAYERS: u8 = 1
+pub const FORGE_FILES_VOLUME_TARGETS: u8 = 2
+pub const FORGE_FILES_VOLUME_PARAM_SHAPE: u64 = 0
+pub const FORGE_FILES_VOLUME_PARAM_SIZE: u64 = 1
+pub const FORGE_FILES_VOLUME_PARAM_AMOUNT: u64 = 4
+pub const FORGE_FILES_VOLUME_PARAM_TARGET: u64 = 5
+pub const FORGE_FILES_VOLUME_SIZE_UNIT: f32 = 0.25
+pub const FORGE_FILES_MAXIMUM_VOLUME_DAMAGE: i32 = 100
+pub const FORGE_FILES_MAXIMUM_VOLUME_GRAVITY: i32 = 200
+pub const FORGE_FILES_ENVIRONMENT_SKY: u32 = 1
+pub const FORGE_FILES_ENVIRONMENT_FOG: u32 = 2
+pub const FORGE_FILES_ENVIRONMENT_KNOWN: u32 = 3
+pub const FORGE_FILES_ENVIRONMENT_PARAM_SETS: u64 = 0
+pub const FORGE_FILES_ENVIRONMENT_PARAM_COLOR: u64 = 1
+pub const FORGE_FILES_ENVIRONMENT_PARAM_DENSITY: u64 = 4
+pub const FORGE_FILES_ENVIRONMENT_PARAM_START: u64 = 5
+pub const FORGE_FILES_ENVIRONMENT_PARAM_OPAQUE: u64 = 6
+pub const FORGE_FILES_MAXIMUM_FOG_DENSITY: i32 = 100
+pub const FORGE_FILES_MAXIMUM_FOG_START: i32 = 254
+pub const FORGE_FILES_FOG_OPAQUE_UNIT: f32 = 2.0
+pub const FORGE_FILES_SKY_GROUP: u32 = 0x736B7920
+pub const FORGE_FILES_MAXIMUM_EFFECTS: i32 = 16
+pub const FORGE_FILES_MAXIMUM_DECALS: i32 = 32
+pub const FORGE_FILES_EFFECT_GROUP: u32 = 0x65666665
+pub const FORGE_FILES_DECAL_GROUP: u32 = 0x64656361
+pub const FORGE_FILES_MAXIMUM_EFFECT_REPEAT: i32 = 60
+pub const FORGE_FILES_MAXIMUM_DECAL_SIZE: i32 = 40
+pub const FORGE_FILES_EFFECT_PARAM_REPEAT: u64 = 0
+pub const FORGE_FILES_DECAL_PARAM_SIZE: u64 = 0
+pub const FORGE_FILES_PACK_RECIPE_MAP: u32 = 0x6F6D6170
+pub const FORGE_FILES_NO_PATH: u16 = 0xFFFF
+pub const FORGE_FILES_CANVAS_CATEGORIES: i32 = 10
+pub const FORGE_FILES_CANVAS_VERSION: u8 = 1
+pub const FORGE_FILES_CANVAS_HEADER_SIZE: u64 = 8
+pub const FORGE_FILES_CANVAS_ENTRY_SIZE: u64 = 4
+pub const FORGE_FILES_MAXIMUM_CANVAS_ENTRIES: i32 = 1024
+pub const FORGE_FILES_CANVAS_MAXIMUM_INDEX: i32 = 8191
+pub const FORGE_FILES_CANVAS_CATEGORIES_MASK: u32 = 0x3FF
+pub const FORGE_FILES_FLAG_NETGAME_SPAWNS: u32 = 1
+pub const FORGE_FILES_FLAG_CANVAS: u32 = 4
+pub const FORGE_FILES_FLAGS_KNOWN: u32 = 5
+pub const FORGE_FILES_RECORD_PLACE_AT_START: u32 = 1
+pub const FORGE_FILES_RECORD_AI_OFF: u32 = 2
+pub const FORGE_FILES_RECORD_AI_RESPAWN: u32 = 4
+pub const FORGE_FILES_RECORD_SPAWN_INITIAL: u32 = 8
+pub const FORGE_FILES_RECORD_PHYSICS_FIXED: u32 = 16
+pub const FORGE_FILES_RECORD_PHYSICS_PHASED: u32 = 32
+pub const FORGE_FILES_RECORD_PHYSICS_MASK: u32 = 48
+pub const FORGE_FILES_RECORD_FLAGS_VERSION_1: u32 = 1
+pub const FORGE_FILES_RECORD_FLAGS_VERSION_2: u32 = 3
+pub const FORGE_FILES_RECORD_FLAGS_VERSION_3: u32 = 7
+pub const FORGE_FILES_RECORD_FLAGS_VERSION_4: u32 = 15
+pub const FORGE_FILES_RECORD_FLAGS_KNOWN: u32 = 63
+pub const FORGE_FILES_AI_TEAM_DEFAULT: u8 = 0
+pub const FORGE_FILES_AI_TEAM_PLAYER: u8 = 1
+pub const FORGE_FILES_AI_TEAM_HUMAN: u8 = 2
+pub const FORGE_FILES_AI_TEAM_COVENANT: u8 = 3
+pub const FORGE_FILES_AI_TEAM_FLOOD: u8 = 4
+pub const FORGE_FILES_AI_TEAM_SENTINEL: u8 = 5
+pub const FORGE_FILES_AI_TEAMS: u8 = 6
+pub const FORGE_FILES_RECORD_OBJECT: u8 = 0
+pub const FORGE_FILES_RECORD_SQUAD: u8 = 1
+pub const FORGE_FILES_RECORD_PLAYER_SPAWN: u8 = 2
+pub const FORGE_FILES_RECORD_WEAPON_SPAWN: u8 = 3
+pub const FORGE_FILES_RECORD_VEHICLE_SPAWN: u8 = 4
+pub const FORGE_FILES_RECORD_FLAG: u8 = 5
+pub const FORGE_FILES_RECORD_HILL: u8 = 6
+pub const FORGE_FILES_RECORD_TELEPORTER_IN: u8 = 7
+pub const FORGE_FILES_RECORD_TELEPORTER_OUT: u8 = 8
+pub const FORGE_FILES_RECORD_KILL_ZONE: u8 = 9
+pub const FORGE_FILES_RECORD_KINDS: u8 = 10
+pub const FORGE_FILES_RECORD_AI_ROUTE_POINT: u8 = 19
+pub const FORGE_FILES_RECORD_AI_AREA: u8 = 20
+pub const FORGE_FILES_RECORD_VOLUME: u8 = 21
+pub const FORGE_FILES_RECORD_ENVIRONMENT: u8 = 22
+pub const FORGE_FILES_RECORD_EFFECT: u8 = 23
+pub const FORGE_FILES_RECORD_DECAL: u8 = 24
+
+pub const FORGE_FILES_RESULT_OK: i32 = 0
+pub const FORGE_FILES_RESULT_TOO_SMALL: i32 = 1
+pub const FORGE_FILES_RESULT_TOO_LARGE: i32 = 2
+pub const FORGE_FILES_RESULT_BAD_MAGIC: i32 = 3
+pub const FORGE_FILES_RESULT_BAD_VERSION: i32 = 4
+pub const FORGE_FILES_RESULT_NEWER_VERSION: i32 = 5
+pub const FORGE_FILES_RESULT_BAD_HEADER_SIZE: i32 = 6
+pub const FORGE_FILES_RESULT_BAD_FLAGS: i32 = 7
+pub const FORGE_FILES_RESULT_BAD_MAP_NAME: i32 = 8
+pub const FORGE_FILES_RESULT_WRONG_MAP: i32 = 9
+pub const FORGE_FILES_RESULT_TOO_MANY: i32 = 10
+pub const FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE: i32 = 11
+pub const FORGE_FILES_RESULT_BAD_CHECKSUM: i32 = 12
+pub const FORGE_FILES_RESULT_BAD_PACK: i32 = 13
+pub const FORGE_FILES_RESULT_BAD_PATH: i32 = 14
+pub const FORGE_FILES_RESULT_BAD_GROUP: i32 = 15
+pub const FORGE_FILES_RESULT_DUPLICATE_PATH: i32 = 16
+pub const FORGE_FILES_RESULT_BAD_RECORD: i32 = 17
+pub const FORGE_FILES_RESULT_BAD_META: i32 = 18
+pub const FORGE_FILES_RESULT_NO_ROOM: i32 = 19
+pub const FORGE_FILES_RESULTS: i32 = 20
+
+pub const FORGE_FILES_GROUP_VEHICLE: u32 = 0x76656869
+pub const FORGE_FILES_GROUP_WEAPON: u32 = 0x77656170
+pub const FORGE_FILES_GROUP_EQUIPMENT: u32 = 0x65716970
+pub const FORGE_FILES_GROUP_SCENERY: u32 = 0x7363656E
+pub const FORGE_FILES_GROUP_BIPED: u32 = 0x62697064
+pub const FORGE_FILES_GROUP_MACHINE: u32 = 0x6D616368
+pub const FORGE_FILES_GROUP_CONTROL: u32 = 0x6374726C
+pub const FORGE_FILES_GROUP_LIGHT_FIXTURE: u32 = 0x6C696669
+pub const FORGE_FILES_GROUP_ACTOR_VARIANT: u32 = 0x61637476
+
+const FORGE_FILES_GROUPS: [u32; 9] = [
+    FORGE_FILES_GROUP_VEHICLE, FORGE_FILES_GROUP_WEAPON, FORGE_FILES_GROUP_EQUIPMENT,
+    FORGE_FILES_GROUP_SCENERY, FORGE_FILES_GROUP_BIPED, FORGE_FILES_GROUP_MACHINE,
+    FORGE_FILES_GROUP_CONTROL, FORGE_FILES_GROUP_LIGHT_FIXTURE,
+    FORGE_FILES_GROUP_ACTOR_VARIANT,
+]
+
+const FORGE_FILES_PI: f32 = 3.14159265358979
+const FORGE_FILES_ANGLE_LIMIT: f32 = 3.14159265358979 + 0.0001
+
+@derive(Copy)
+pub struct ForgeFilePack {
+    recipe: [u32; 2],
+    name: [u8; 25],
+}
+
+@derive(Copy)
+pub struct ForgeFilePath {
+    group_tag: u32,
+    path: [u8; 128],
+}
+
+@derive(Copy)
+pub struct ForgeFileRecord {
+    path_index: u16,
+    kind: u8,
+    team: i32,
+    position: [f32; 3],
+    angles: [f32; 3],
+    respawn_seconds: u16,
+    count: u8,
+    game_types: u32,
+    variant: u8,
+    flags: u32,
+    ai_team: u8,
+    ai_behavior: u8,
+    ai_route: u8,
+    ai_options: u8,
+    params: [u8; 9],
+}
+
+@derive(Copy)
+pub struct ForgeFileCanvasEntry {
+    category: u8,
+    kept: u8,
+    index: u16,
+}
+
+@derive(Copy)
+pub struct ForgeFileCanvas {
+    categories: u32,
+    entry_count: i32,
+    entries: [ForgeFileCanvasEntry; 1024],
+}
+
+pub struct ForgeFileLayout {
+    version: u16,
+    flags: u32,
+    map_name: [u8; 32],
+    map_hash: u32,
+    pack_count: i32,
+    path_count: i32,
+    record_count: i32,
+    packs: [ForgeFilePack; 8],
+    paths: [ForgeFilePath; 256],
+    records: [ForgeFileRecord; 512],
+    title: [u8; 32],
+    author: [u8; 32],
+    description: [u8; 128],
+    date: [u8; 17],
+    canvas: ForgeFileCanvas,
+}
+
+@derive(Copy)
+pub struct ForgeFileEncodeResult {
+    result: i32,
+    size: i64,
+}
+
+pub fn forge_file_pack_empty() -> ForgeFilePack {
+    ForgeFilePack { recipe: [0, 0], name: [0; 25] }
+}
+
+pub fn forge_file_path_empty() -> ForgeFilePath {
+    ForgeFilePath { group_tag: 0, path: [0; 128] }
+}
+
+pub fn forge_file_record_empty() -> ForgeFileRecord {
+    ForgeFileRecord {
+        path_index: 0, kind: 0, team: 0,
+        position: [0.0, 0.0, 0.0], angles: [0.0, 0.0, 0.0],
+        respawn_seconds: 0, count: 0, game_types: 0, variant: 0,
+        flags: 0, ai_team: 0, ai_behavior: 0, ai_route: 0,
+        ai_options: 0, params: [0; 9],
+    }
+}
+
+pub fn forge_file_canvas_entry_empty() -> ForgeFileCanvasEntry {
+    ForgeFileCanvasEntry { category: 0, kept: 0, index: 0 }
+}
+
+pub fn forge_file_canvas_empty() -> ForgeFileCanvas {
+    ForgeFileCanvas {
+        categories: 0,
+        entry_count: 0,
+        entries: [forge_file_canvas_entry_empty(); 1024],
+    }
+}
+
+pub fn forge_file_layout_empty() -> ForgeFileLayout {
+    ForgeFileLayout {
+        version: 0,
+        flags: 0,
+        map_name: [0; 32],
+        map_hash: 0,
+        pack_count: 0,
+        path_count: 0,
+        record_count: 0,
+        packs: [forge_file_pack_empty(); 8],
+        paths: [forge_file_path_empty(); 256],
+        records: [forge_file_record_empty(); 512],
+        title: [0; 32],
+        author: [0; 32],
+        description: [0; 128],
+        date: [0; 17],
+        canvas: forge_file_canvas_empty(),
+    }
+}
+
+// ---- bounded C-string and byte helpers ----
+
+fn forge_file_cstr_terminated(bytes: [u8]) -> bool {
+    let i: u64 = 0
+    while i < bytes.len() {
+        if bytes[i] == 0 { return true }
+        i += 1
+    }
+    false
+}
+
+fn forge_file_cstr_length(bytes: [u8]) -> u64 {
+    let i: u64 = 0
+    while i < bytes.len() && bytes[i] != 0 {
+        i += 1
+    }
+    i
+}
+
+fn forge_file_str_eq(a: [u8], b: [u8]) -> bool {
+    let i: u64 = 0
+    loop {
+        let ca: u8 = if i < a.len() { a[i] } else { 0 }
+        let cb: u8 = if i < b.len() { b[i] } else { 0 }
+        if ca != cb { return false }
+        if ca == 0 { return true }
+        i += 1
+    }
+}
+
+fn forge_file_str_eq_ci(a: [u8], b: [u8]) -> bool {
+    let i: u64 = 0
+    loop {
+        let ca: u8 = if i < a.len() { a[i] } else { 0 }
+        let cb: u8 = if i < b.len() { b[i] } else { 0 }
+        let la: u8 = if ca >= 65 && ca <= 90 { ca + 32 } else { ca }
+        let lb: u8 = if cb >= 65 && cb <= 90 { cb + 32 } else { cb }
+        if la != lb { return false }
+        if ca == 0 { return true }
+        i += 1
+    }
+}
+
+fn forge_file_is_lower_digit_underscore(c: u8) -> bool {
+    (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95
+}
+
+fn forge_file_is_pack_char(c: u8) -> bool {
+    forge_file_is_lower_digit_underscore(c) || c == 32 || c == 45
+}
+
+fn forge_file_is_name_char(c: u8) -> bool {
+    forge_file_is_lower_digit_underscore(c) || c == 45
+}
+
+fn forge_file_is_path_char(c: u8) -> bool {
+    forge_file_is_lower_digit_underscore(c) || c == 32 || c == 45 || c == 46 || c == 92
+}
+
+fn forge_file_write_cstr(mut out: [u8], src: [u8]) {
+    if out.len() == 0 { return }
+    let i: u64 = 0
+    while i + 1 < out.len() && i < src.len() && src[i] != 0 {
+        out[i] = src[i]
+        i += 1
+    }
+    out[i] = 0
+}
+
+fn forge_file_append_str(mut out: [u8], extra: str) {
+    if out.len() == 0 { return }
+    let at = forge_file_cstr_length(out)
+    if at >= out.len() { return }
+    let i: u64 = 0
+    while at + i + 1 < out.len() && i < extra.len() && extra.byte(i) != 0 {
+        out[at + i] = extra.byte(i)
+        i += 1
+    }
+    out[at + i] = 0
+}
+
+fn forge_file_append(mut out: [u8], extra: [u8]) {
+    if out.len() == 0 { return }
+    let at = forge_file_cstr_length(out)
+    if at >= out.len() { return }
+    let i: u64 = 0
+    while at + i + 1 < out.len() && i < extra.len() && extra[i] != 0 {
+        out[at + i] = extra[i]
+        i += 1
+    }
+    out[at + i] = 0
+}
+
+fn forge_file_append_u32(mut out: [u8], value: u32) {
+    let digits: [u8; 10] = [0; 10]
+    let count: u64 = 0
+    let v = value
+    if v == 0 {
+        digits[0] = 48
+        forge_file_append(mut out, digits[0..1])
+        return
+    }
+    while v > 0 && count < 10 {
+        digits[count] = (48 + (v % 10)).to_u8()
+        v = v / 10
+        count += 1
+    }
+    let reversed: [u8; 10] = [0; 10]
+    let i: u64 = 0
+    while i < count {
+        reversed[i] = digits[count - 1 - i]
+        i += 1
+    }
+    forge_file_append(mut out, reversed[0..count])
+}
+
+// ---- public checks ----
+
+pub fn forge_file_group_allowed(group_tag: u32) -> bool {
+    let i: u64 = 0
+    while i < FORGE_FILES_GROUPS.len() {
+        if FORGE_FILES_GROUPS[i] == group_tag { return true }
+        i += 1
+    }
+    false
+}
+
+pub fn forge_file_path_group_allowed(group_tag: u32) -> bool {
+    forge_file_group_allowed(group_tag) || group_tag == FORGE_FILES_SKY_GROUP ||
+        group_tag == FORGE_FILES_EFFECT_GROUP || group_tag == FORGE_FILES_DECAL_GROUP
+}
+
+pub fn forge_file_path_valid(path: [u8], length: i32) -> bool {
+    if length < 1 || length > FORGE_FILES_PATH_MAXIMUM_LENGTH.to_i32() { return false }
+    let len = length.to_u64()
+    if len > path.len() { return false }
+    if path[0] == 92 || path[len - 1] == 92 { return false }
+    let i: u64 = 0
+    while i < len {
+        let c = path[i]
+        if !forge_file_is_path_char(c) { return false }
+        if i + 1 < len {
+            if (c == 46 && path[i + 1] == 46) || (c == 92 && path[i + 1] == 92) {
+                return false
+            }
+        }
+        i += 1
+    }
+    true
+}
+
+pub fn forge_file_map_name_valid(name: [u8]) -> bool {
+    let length: u64 = 0
+    let limit = if name.len() < FORGE_FILES_MAP_NAME_SIZE.to_u64() {
+        name.len()
+    } else {
+        FORGE_FILES_MAP_NAME_SIZE.to_u64()
+    }
+    while length < limit && name[length] != 0 {
+        if !forge_file_is_lower_digit_underscore(name[length]) { return false }
+        length += 1
+    }
+    length >= 1 && length < FORGE_FILES_MAP_NAME_SIZE.to_u64() &&
+        !forge_file_name_reserved(name)
+}
+
+pub fn forge_file_text_valid(text: [u8], maximum: i32) -> bool {
+    if maximum <= 0 { return false }
+    let max = maximum.to_u64()
+    let limit = if text.len() < max { text.len() } else { max }
+    let index: u64 = 0
+    while index < limit && text[index] != 0 {
+        let mut_code = text[index].to_u32()
+        if index >= max { return false }
+        if mut_code < 0x20 || mut_code == 0x7F { return false }
+        if mut_code < 0x80 {
+            index += 1
+            continue
+        }
+        let following: u64 = if (mut_code & 0xE0) == 0xC0 {
+            mut_code = mut_code & 0x1F
+            1
+        } else if (mut_code & 0xF0) == 0xE0 {
+            mut_code = mut_code & 0x0F
+            2
+        } else if (mut_code & 0xF8) == 0xF0 {
+            mut_code = mut_code & 0x07
+            3
+        } else {
+            return false
+        }
+        if index + following >= limit { return false }
+        let extra: u64 = 1
+        while extra <= following {
+            let b = text[index + extra].to_u32()
+            if (b & 0xC0) != 0x80 { return false }
+            mut_code = (mut_code << 6) | (b & 0x3F)
+            extra += 1
+        }
+        if (following == 1 && mut_code < 0x80) ||
+            (following == 2 && mut_code < 0x800) ||
+            (following == 3 && mut_code < 0x10000) ||
+            (mut_code >= 0xD800 && mut_code <= 0xDFFF) ||
+            mut_code > 0x10FFFF ||
+            (mut_code >= 0x80 && mut_code < 0xA0) {
+            return false
+        }
+        index += following + 1
+    }
+    index < limit || text.len() < max
+}
+
+pub fn forge_file_name_reserved(name: [u8]) -> bool {
+    let lower: [u8; 5] = [0; 5]
+    let length: u64 = 0
+    while length < name.len() && name[length] != 0 && name[length] != 46 {
+        if length >= 4 { return false }
+        let c = name[length]
+        lower[length] = if c >= 65 && c <= 90 { c + 32 } else { c }
+        length += 1
+    }
+    lower[length] = 0
+    let prefix = lower[0..length]
+    if forge_file_str_eq(prefix, b"con") || forge_file_str_eq(prefix, b"prn") ||
+        forge_file_str_eq(prefix, b"aux") || forge_file_str_eq(prefix, b"nul") {
+        return true
+    }
+    length == 4 && (forge_file_str_eq(lower[0..3], b"com") ||
+        forge_file_str_eq(lower[0..3], b"lpt")) &&
+        lower[3] >= 49 && lower[3] <= 57
+}
+
+pub fn forge_file_name_valid(file_name: [u8]) -> bool {
+    let length: u64 = 0
+    let limit = if file_name.len() < FORGE_FILES_NAME_SIZE.to_u64() {
+        file_name.len()
+    } else {
+        FORGE_FILES_NAME_SIZE.to_u64()
+    }
+    while length < limit && file_name[length] != 0 {
+        length += 1
+    }
+    if length >= FORGE_FILES_NAME_SIZE.to_u64() { return false }
+    if length < 4 { return false }
+    let stem = length - 4
+    if stem < 1 || stem > FORGE_FILES_STEM_MAXIMUM_LENGTH.to_u64() { return false }
+    let ext: u64 = 0
+    while ext < 4 {
+        if file_name[stem + ext] != FORGE_FILES_EXTENSION[ext] { return false }
+        ext += 1
+    }
+    let i: u64 = 0
+    while i < stem {
+        if !forge_file_is_name_char(file_name[i]) { return false }
+        i += 1
+    }
+    !forge_file_name_reserved(file_name)
+}
+
+pub fn forge_file_name_from_title(title: [u8], number: i32, mut file_name: [u8]) {
+    let stem: [u8; 29] = [0; 29]
+    let length: u64 = 0
+    let index: u64 = 0
+    while index < title.len() && title[index] != 0 && length < 22 {
+        let c = title[index]
+        let lower: u8 = if c >= 65 && c <= 90 { c + 32 } else { c }
+        let mapped: u8 = if forge_file_is_lower_digit_underscore(lower) { lower } else { 95 }
+        if mapped != 95 || (length > 0 && stem[length - 1] != 95) {
+            stem[length] = mapped
+            length += 1
+        }
+        index += 1
+    }
+    while length > 0 && stem[length - 1] == 95 {
+        length -= 1
+    }
+    stem[length] = 0
+    if length == 0 {
+        let base = b"variant"
+        length = base.len()
+        let i: u64 = 0
+        while i < base.len() {
+            stem[i] = base[i]
+            i += 1
+        }
+        stem[length] = 0
+    }
+    let count = if number < 2 && forge_file_name_reserved(stem[0..length]) {
+        1
+    } else if number < 2 {
+        0
+    } else {
+        if number > 9999 { 9999 } else { number }
+    }
+    let at: u64 = 0
+    let cap = file_name.len()
+    if cap == 0 { return }
+    if at < cap - 1 {
+        // copy stem
+        let i: u64 = 0
+        while i < length && at + 1 < cap {
+            file_name[at] = stem[i]
+            at += 1
+            i += 1
+        }
+        if count > 0 {
+            if at + 1 < cap {
+                file_name[at] = 95
+                at += 1
+            }
+            let digits: [u8; 10] = [0; 10]
+            let dcount: u64 = 0
+            let v = count.to_u32()
+            if v == 0 {
+                digits[0] = 48
+                dcount = 1
+            } else {
+                let x = v
+                while x > 0 && dcount < 10 {
+                    digits[dcount] = (48 + (x % 10)).to_u8()
+                    x = x / 10
+                    dcount += 1
+                }
+            }
+            let j = dcount
+            while j > 0 && at + 1 < cap {
+                file_name[at] = digits[j - 1]
+                at += 1
+                j -= 1
+            }
+        }
+        let e: u64 = 0
+        while e < 4 && at + 1 < cap {
+            file_name[at] = FORGE_FILES_EXTENSION[e]
+            at += 1
+            e += 1
+        }
+    }
+    file_name[at] = 0
+}
+
+pub fn forge_file_angle_reduce(angle: f32) -> f32 {
+    if !angle.is_finite() || angle > 1000000.0 || angle < -1000000.0 {
+        return 0.0
+    }
+    let value = angle
+    let turns: i32 = 0
+    while value > FORGE_FILES_PI && turns < 1000 {
+        value -= 2.0 * FORGE_FILES_PI
+        turns += 1
+    }
+    while value < -FORGE_FILES_PI && turns < 2000 {
+        value += 2.0 * FORGE_FILES_PI
+        turns += 1
+    }
+    if value > FORGE_FILES_PI { return FORGE_FILES_PI }
+    if value < -FORGE_FILES_PI { return -FORGE_FILES_PI }
+    value
+}
+
+pub fn forge_file_result_name(result: i32) -> str {
+    match result {
+        0 => "ok",
+        1 => "shorter than its header",
+        2 => "larger than 64 KB",
+        3 => "not a Forge layout (magic)",
+        4 => "a bad version",
+        5 => "made by a newer build (this build reads layout versions 1 to 7 and 11 to 16)",
+        6 => "another header size",
+        7 => "unknown flags",
+        8 => "a bad map name",
+        9 => "of another map",
+        10 => "a count past its limit",
+        11 => "its size is not its counts'",
+        12 => "its checksum is wrong",
+        13 => "a bad pack",
+        14 => "a bad tag path",
+        15 => "a group Forge does not place",
+        16 => "a tag path twice",
+        17 => "a bad record",
+        18 => "bad title, author, description or date",
+        19 => "no room to write it",
+        _ => "?",
+    }
+}
+
+pub fn forge_file_crc32(crc: u32, bytes: [u8]) -> u32 {
+    chupa.serialization.crc32_update(crc ^ 0xffffffff, bytes) ^ 0xffffffff
+}
+
+pub fn forge_file_flag_type_indices(flag_type: i32) -> i32 {
+    if flag_type == FORGE_FILES_FLAG_TYPE_CTF.to_i32() { return FORGE_FILES_MAXIMUM_CTF_TEAMS }
+    if flag_type == FORGE_FILES_FLAG_TYPE_ODDBALL.to_i32() { return FORGE_FILES_MAXIMUM_ODDBALLS }
+    if flag_type == FORGE_FILES_FLAG_TYPE_RACE.to_i32() { return FORGE_FILES_MAXIMUM_RACE_CHECKPOINTS }
+    if flag_type == FORGE_FILES_FLAG_TYPE_HILL.to_i32() { return FORGE_FILES_MAXIMUM_HILLS }
+    0
+}
+
+// ---- private record/pack/date checks ----
+
+fn forge_file_pack_name_valid(name: [u8]) -> bool {
+    let length: u64 = 0
+    let limit = if name.len() < 25 { name.len() } else { 25 }
+    while length < limit && name[length] != 0 {
+        if !forge_file_is_pack_char(name[length]) { return false }
+        length += 1
+    }
+    length >= 1 && length <= FORGE_FILES_PACK_NAME_SIZE.to_u64()
+}
+
+fn forge_file_date_valid(date: [u8]) -> bool {
+    if date.len() == 0 || date[0] == 0 { return true }
+    if date.len() < 16 { return false }
+    let pattern = b"dddd-dd-dd dd:dd"
+    let i: u64 = 0
+    while i < 16 {
+        if pattern[i] == 100 {
+            if date[i] < 48 || date[i] > 57 { return false }
+        } else if date[i] != pattern[i] {
+            return false
+        }
+        i += 1
+    }
+    if date.len() == 16 { return true }
+    date[16] == 0
+}
+
+fn forge_file_kind_takes(kind: u8, group_tag: u32) -> bool {
+    if kind == FORGE_FILES_RECORD_OBJECT { return forge_file_group_allowed(group_tag) }
+    if kind == FORGE_FILES_RECORD_SQUAD { return group_tag == FORGE_FILES_GROUP_ACTOR_VARIANT }
+    if kind == FORGE_FILES_RECORD_WEAPON_SPAWN {
+        return group_tag == FORGE_FILES_GROUP_WEAPON || group_tag == FORGE_FILES_GROUP_EQUIPMENT
+    }
+    if kind == FORGE_FILES_RECORD_VEHICLE_SPAWN { return group_tag == FORGE_FILES_GROUP_VEHICLE }
+    false
+}
+
+fn forge_file_kind_has_object(kind: u8) -> bool {
+    kind == FORGE_FILES_RECORD_OBJECT || kind == FORGE_FILES_RECORD_SQUAD ||
+        kind == FORGE_FILES_RECORD_WEAPON_SPAWN || kind == FORGE_FILES_RECORD_VEHICLE_SPAWN
+}
+
+fn forge_file_finite(value: f32) -> bool {
+    let bits = std.f32.to_bits(value)
+    (bits & 0x7F800000) != 0x7F800000
+}
+
+fn forge_file_record_floats_check(record: ForgeFileRecord) -> bool {
+    let axis: u64 = 0
+    while axis < 3 {
+        let p = record.position[axis]
+        let a = record.angles[axis]
+        if !forge_file_finite(p) || !forge_file_finite(a) ||
+            !(p > -FORGE_FILES_MAXIMUM_COORDINATE && p < FORGE_FILES_MAXIMUM_COORDINATE) ||
+            !(a >= -FORGE_FILES_ANGLE_LIMIT && a <= FORGE_FILES_ANGLE_LIMIT) {
+            return false
+        }
+        axis += 1
+    }
+    true
+}
+
+fn forge_file_kind_teleporter(kind: u8) -> bool {
+    kind == FORGE_FILES_RECORD_TELEPORTER_IN || kind == FORGE_FILES_RECORD_TELEPORTER_OUT
+}
+
+fn forge_file_kind_ai_marker(kind: u8) -> bool {
+    kind == FORGE_FILES_RECORD_AI_ROUTE_POINT || kind == FORGE_FILES_RECORD_AI_AREA
+}
+
+fn forge_file_params_zero(record: ForgeFileRecord) -> bool {
+    let i: u64 = 0
+    while i < 9 {
+        if record.params[i] != 0 { return false }
+        i += 1
+    }
+    true
+}
+
+fn forge_file_all_extra_zero(record: ForgeFileRecord) -> bool {
+    record.team == 0 && record.respawn_seconds == 0 && record.count == 0 &&
+        record.game_types == 0 && record.variant == 0 && record.flags == 0 &&
+        record.ai_team == 0 && record.ai_behavior == 0 && record.ai_route == 0 &&
+        record.ai_options == 0
+}
+
+fn forge_file_effect_check(layout: ForgeFileLayout, version: u16,
+                           record: ForgeFileRecord) -> bool {
+    let decal = record.kind == FORGE_FILES_RECORD_DECAL
+    let value = record.params[FORGE_FILES_EFFECT_PARAM_REPEAT].to_i32()
+    if version < FORGE_FILES_EFFECTS_VERSION ||
+        record.path_index.to_i32() >= layout.path_count ||
+        layout.paths[record.path_index.to_u64()].group_tag !=
+            (if decal { FORGE_FILES_DECAL_GROUP } else { FORGE_FILES_EFFECT_GROUP }) ||
+        !forge_file_all_extra_zero(record) {
+        return false
+    }
+    if decal {
+        if value < 1 || value > FORGE_FILES_MAXIMUM_DECAL_SIZE { return false }
+    } else if value > FORGE_FILES_MAXIMUM_EFFECT_REPEAT {
+        return false
+    }
+    let i: u64 = 1
+    while i < FORGE_FILES_RECORD_PARAMS_SIZE.to_u64() {
+        if record.params[i] != 0 { return false }
+        i += 1
+    }
+    forge_file_record_floats_check(record) &&
+        record.angles[1] == 0.0 && record.angles[2] == 0.0
+}
+
+fn forge_file_environment_check(layout: ForgeFileLayout, version: u16,
+                                record: ForgeFileRecord) -> bool {
+    if version < FORGE_FILES_ENVIRONMENT_VERSION || !forge_file_all_extra_zero(record) {
+        return false
+    }
+    let i: u64 = 0
+    while i < 3 {
+        if record.position[i] != 0.0 || record.angles[i] != 0.0 { return false }
+        i += 1
+    }
+    let sets = record.params[FORGE_FILES_ENVIRONMENT_PARAM_SETS].to_u32()
+    if sets == 0 || (sets & (0xffffffffu32 ^ FORGE_FILES_ENVIRONMENT_KNOWN)) != 0 {
+        return false
+    }
+    if (sets & FORGE_FILES_ENVIRONMENT_SKY) != 0 {
+        if record.path_index.to_i32() >= layout.path_count ||
+            layout.paths[record.path_index.to_u64()].group_tag != FORGE_FILES_SKY_GROUP {
+            return false
+        }
+    } else if record.path_index != FORGE_FILES_NO_PATH {
+        return false
+    }
+    if (sets & FORGE_FILES_ENVIRONMENT_FOG) != 0 {
+        let density = record.params[FORGE_FILES_ENVIRONMENT_PARAM_DENSITY].to_i32()
+        let start = record.params[FORGE_FILES_ENVIRONMENT_PARAM_START].to_i32()
+        let opaque = record.params[FORGE_FILES_ENVIRONMENT_PARAM_OPAQUE].to_i32()
+        if density < 1 || density > FORGE_FILES_MAXIMUM_FOG_DENSITY ||
+            start > FORGE_FILES_MAXIMUM_FOG_START || opaque < 1 ||
+            start.to_f32() >= opaque.to_f32() * FORGE_FILES_FOG_OPAQUE_UNIT {
+            return false
+        }
+    } else {
+        let k: u64 = FORGE_FILES_ENVIRONMENT_PARAM_COLOR
+        while k <= FORGE_FILES_ENVIRONMENT_PARAM_OPAQUE {
+            if record.params[k] != 0 { return false }
+            k += 1
+        }
+    }
+    let tail: u64 = FORGE_FILES_ENVIRONMENT_PARAM_OPAQUE + 1
+    while tail < FORGE_FILES_RECORD_PARAMS_SIZE.to_u64() {
+        if record.params[tail] != 0 { return false }
+        tail += 1
+    }
+    true
+}
+
+fn forge_file_volume_check(version: u16, record: ForgeFileRecord) -> bool {
+    if version < FORGE_FILES_VOLUMES_VERSION ||
+        record.path_index != FORGE_FILES_NO_PATH ||
+        record.team < -1 || record.team > 1 ||
+        record.variant >= FORGE_FILES_VOLUME_TYPES ||
+        record.respawn_seconds != 0 || record.count != 0 ||
+        record.game_types != 0 || record.flags != 0 ||
+        record.ai_team != 0 || record.ai_behavior != 0 ||
+        record.ai_route != 0 || record.ai_options != 0 {
+        return false
+    }
+    let shape = record.params[FORGE_FILES_VOLUME_PARAM_SHAPE].to_i32()
+    let amount = record.params[FORGE_FILES_VOLUME_PARAM_AMOUNT].to_i32()
+    let target = record.params[FORGE_FILES_VOLUME_PARAM_TARGET].to_i32()
+    if shape >= FORGE_FILES_VOLUME_SHAPES.to_i32() ||
+        target >= FORGE_FILES_VOLUME_TARGETS.to_i32() {
+        return false
+    }
+    if record.team != -1 && target != FORGE_FILES_VOLUME_PLAYERS.to_i32() {
+        return false
+    }
+    let axis: u64 = 0
+    while axis < 3 {
+        let size = record.params[FORGE_FILES_VOLUME_PARAM_SIZE + axis].to_i32()
+        if shape == FORGE_FILES_VOLUME_SPHERE.to_i32() && axis > 0 {
+            if size != 0 { return false }
+        } else if size == 0 {
+            return false
+        }
+        axis += 1
+    }
+    let tail: u64 = FORGE_FILES_VOLUME_PARAM_TARGET + 1
+    while tail < FORGE_FILES_RECORD_PARAMS_SIZE.to_u64() {
+        if record.params[tail] != 0 { return false }
+        tail += 1
+    }
+    if record.variant == FORGE_FILES_VOLUME_KILL {
+        if amount != 0 { return false }
+    } else if record.variant == FORGE_FILES_VOLUME_DAMAGE {
+        if amount < 1 || amount > FORGE_FILES_MAXIMUM_VOLUME_DAMAGE { return false }
+    } else if amount > FORGE_FILES_MAXIMUM_VOLUME_GRAVITY {
+        return false
+    }
+    forge_file_record_floats_check(record) &&
+        record.angles[1] == 0.0 && record.angles[2] == 0.0
+}
+
+fn forge_file_record_check(layout: ForgeFileLayout, version: u16,
+                           record: ForgeFileRecord) -> bool {
+    if record.kind == FORGE_FILES_RECORD_EFFECT || record.kind == FORGE_FILES_RECORD_DECAL {
+        return forge_file_effect_check(layout, version, record)
+    }
+    if record.kind == FORGE_FILES_RECORD_ENVIRONMENT {
+        return forge_file_environment_check(layout, version, record)
+    }
+    if record.kind == FORGE_FILES_RECORD_VOLUME {
+        return forge_file_volume_check(version, record)
+    }
+    if record.kind >= FORGE_FILES_RECORD_KINDS && !forge_file_kind_ai_marker(record.kind) {
+        return false
+    }
+    if forge_file_kind_ai_marker(record.kind) {
+        if version < 12 || record.path_index != FORGE_FILES_NO_PATH ||
+            record.team < 0 || record.team >= FORGE_FILES_MAXIMUM_ROUTES ||
+            record.respawn_seconds != 0 || record.count != 0 ||
+            record.game_types != 0 || record.flags != 0 ||
+            record.ai_team != 0 || record.ai_behavior != 0 ||
+            record.ai_route != 0 || record.ai_options != 0 {
+            return false
+        }
+        let variant_limit: i32 = if record.kind == FORGE_FILES_RECORD_AI_ROUTE_POINT {
+            FORGE_FILES_ROUTE_STOPS.to_i32()
+        } else {
+            FORGE_FILES_AI_AREA_SIZES.to_i32()
+        }
+        if record.variant.to_i32() >= variant_limit { return false }
+        if !forge_file_record_floats_check(record) ||
+            record.angles[1] != 0.0 || record.angles[2] != 0.0 ||
+            !forge_file_params_zero(record) {
+            return false
+        }
+        return true
+    }
+    if version < 12 && (record.ai_behavior != 0 || record.ai_route != 0 ||
+        record.ai_options != 0) {
+        return false
+    }
+    if !forge_file_params_zero(record) { return false }
+    if record.kind == FORGE_FILES_RECORD_HILL || record.kind == FORGE_FILES_RECORD_KILL_ZONE {
+        return false
+    }
+    if record.kind == FORGE_FILES_RECORD_FLAG {
+        if version < 6 || record.path_index != FORGE_FILES_NO_PATH ||
+            record.team < 0 ||
+            record.team >= forge_file_flag_type_indices(record.variant.to_i32()) ||
+            record.respawn_seconds != 0 || record.count != 0 ||
+            record.game_types != 0 || record.flags != 0 ||
+            record.ai_team != 0 || record.ai_behavior != 0 ||
+            record.ai_route != 0 || record.ai_options != 0 {
+            return false
+        }
+        return forge_file_record_floats_check(record) &&
+            record.angles[1] == 0.0 && record.angles[2] == 0.0
+    }
+    if forge_file_kind_teleporter(record.kind) {
+        if version < 5 || record.path_index != FORGE_FILES_NO_PATH ||
+            record.team < 0 ||
+            record.team >= FORGE_FILES_MAXIMUM_TELEPORTER_CHANNELS ||
+            record.respawn_seconds != 0 || record.count != 0 ||
+            record.game_types != 0 || record.variant != 0 ||
+            record.flags != 0 || record.ai_team != 0 ||
+            record.ai_behavior != 0 || record.ai_route != 0 ||
+            record.ai_options != 0 {
+            return false
+        }
+        return forge_file_record_floats_check(record) &&
+            record.angles[1] == 0.0 && record.angles[2] == 0.0
+    }
+    if forge_file_kind_has_object(record.kind) {
+        if record.path_index.to_i32() >= layout.path_count ||
+            !forge_file_kind_takes(record.kind,
+                layout.paths[record.path_index.to_u64()].group_tag) {
+            return false
+        }
+    } else if record.path_index != FORGE_FILES_NO_PATH {
+        return false
+    }
+    if record.team < -1 || record.team > FORGE_FILES_MAXIMUM_TEAM { return false }
+    if record.respawn_seconds > FORGE_FILES_MAXIMUM_RESPAWN_SECONDS ||
+        record.count.to_i32() > FORGE_FILES_MAXIMUM_COUNT.to_i32() ||
+        (record.kind == FORGE_FILES_RECORD_OBJECT && record.count > 1) {
+        return false
+    }
+    let spawn = version >= 4 && record.kind == FORGE_FILES_RECORD_PLAYER_SPAWN
+    if spawn && (record.team > FORGE_FILES_MAXIMUM_SPAWN_TEAM ||
+        record.respawn_seconds != 0 || record.count != 0 ||
+        record.variant != 0 || record.ai_team != 0 ||
+        (record.flags & (0xffffffffu32 ^ FORGE_FILES_RECORD_SPAWN_INITIAL)) != 0 ||
+        (record.game_types & (0xffffffffu32 ^ FORGE_FILES_SPAWN_GAME_TYPES_MASK)) != 0) {
+        return false
+    }
+    let flag_mask: u32 = if version >= 7 {
+        FORGE_FILES_RECORD_FLAGS_KNOWN
+    } else if version >= 4 {
+        FORGE_FILES_RECORD_FLAGS_VERSION_4
+    } else if version == 3 {
+        FORGE_FILES_RECORD_FLAGS_VERSION_3
+    } else if version == 2 {
+        FORGE_FILES_RECORD_FLAGS_VERSION_2
+    } else {
+        FORGE_FILES_RECORD_FLAGS_VERSION_1
+    }
+    if (!spawn && (record.game_types &
+        (0xffffffffu32 ^ FORGE_FILES_GAME_TYPES_MASK)) != 0) ||
+        record.variant.to_i32() > FORGE_FILES_MAXIMUM_VARIANT.to_i32() ||
+        (record.flags & (0xffffffffu32 ^ flag_mask)) != 0 ||
+        (!spawn && (record.flags & FORGE_FILES_RECORD_SPAWN_INITIAL) != 0) {
+        return false
+    }
+    let character: bool = if forge_file_kind_has_object(record.kind) {
+        layout.paths[record.path_index.to_u64()].group_tag ==
+            FORGE_FILES_GROUP_ACTOR_VARIANT
+    } else {
+        false
+    }
+    if version < 2 {
+        if record.ai_team != 0 { return false }
+    } else if record.ai_team >= FORGE_FILES_AI_TEAMS ||
+        (!character && (record.ai_team != 0 ||
+            (record.flags & FORGE_FILES_RECORD_AI_OFF) != 0)) {
+        return false
+    }
+    if record.ai_behavior != 0 || record.ai_route != 0 || record.ai_options != 0 {
+        let vehicle: bool = forge_file_kind_has_object(record.kind) &&
+            record.kind == FORGE_FILES_RECORD_OBJECT &&
+            layout.paths[record.path_index.to_u64()].group_tag ==
+                FORGE_FILES_GROUP_VEHICLE
+        if record.ai_behavior >= FORGE_FILES_AI_BEHAVIORS ||
+            record.ai_route.to_i32() > FORGE_FILES_MAXIMUM_ROUTES ||
+            (record.ai_options.to_u32() &
+                (0xffffffffu32 ^ FORGE_FILES_AI_OPTIONS_KNOWN)) != 0 ||
+            (!character && !vehicle) ||
+            (vehicle && (record.ai_behavior != 0 || record.ai_options != 0)) {
+            return false
+        }
+    }
+    if (record.flags & FORGE_FILES_RECORD_AI_RESPAWN) != 0 &&
+        (!character || record.respawn_seconds == 0) {
+        return false
+    }
+    if (record.flags & FORGE_FILES_RECORD_PHYSICS_MASK) != 0 &&
+        (record.kind != FORGE_FILES_RECORD_OBJECT || character ||
+         (record.flags & FORGE_FILES_RECORD_PHYSICS_MASK) ==
+            FORGE_FILES_RECORD_PHYSICS_MASK) {
+        return false
+    }
+    forge_file_record_floats_check(record)
+}
+
+fn forge_file_meta_terminated(layout: ForgeFileLayout) -> bool {
+    forge_file_cstr_terminated(layout.title) &&
+        forge_file_cstr_terminated(layout.author) &&
+        forge_file_cstr_terminated(layout.description) &&
+        forge_file_cstr_terminated(layout.date) &&
+        forge_file_cstr_terminated(layout.map_name)
+}
+
+// ---- public layout policy ----
+
+pub fn forge_file_layout_version(layout: ForgeFileLayout) -> i32 {
+    if layout.version != 0 { return layout.version.to_i32() }
+    let version: i32 = FORGE_FILES_FIRST_VERSION.to_i32()
+    if (layout.flags & FORGE_FILES_FLAG_CANVAS) != 0 {
+        version = 11
+    }
+    let count = if layout.record_count <= 0 {
+        0
+    } else if layout.record_count > FORGE_FILES_MAXIMUM_RECORDS.to_i32() {
+        FORGE_FILES_MAXIMUM_RECORDS.to_u64()
+    } else {
+        layout.record_count.to_u64()
+    }
+    let i: u64 = 0
+    while i < count {
+        let record = layout.records[i]
+        let needs: i32 = if record.kind == FORGE_FILES_RECORD_EFFECT ||
+            record.kind == FORGE_FILES_RECORD_DECAL {
+            FORGE_FILES_EFFECTS_VERSION.to_i32()
+        } else if record.kind == FORGE_FILES_RECORD_ENVIRONMENT {
+            FORGE_FILES_ENVIRONMENT_VERSION.to_i32()
+        } else if record.kind == FORGE_FILES_RECORD_VOLUME {
+            FORGE_FILES_VOLUMES_VERSION.to_i32()
+        } else if forge_file_kind_ai_marker(record.kind) ||
+            record.ai_behavior != 0 || record.ai_route != 0 || record.ai_options != 0 {
+            12
+        } else if (record.flags & FORGE_FILES_RECORD_PHYSICS_MASK) != 0 {
+            7
+        } else if record.kind == FORGE_FILES_RECORD_FLAG {
+            6
+        } else if forge_file_kind_teleporter(record.kind) {
+            5
+        } else if record.kind == FORGE_FILES_RECORD_PLAYER_SPAWN {
+            4
+        } else if (record.flags & FORGE_FILES_RECORD_AI_RESPAWN) != 0 {
+            3
+        } else if record.ai_team != 0 ||
+            (record.flags & FORGE_FILES_RECORD_AI_OFF) != 0 {
+            2
+        } else {
+            FORGE_FILES_FIRST_VERSION.to_i32()
+        }
+        if needs > version { version = needs }
+        i += 1
+    }
+    if layout.record_count > FORGE_FILES_EARLIER_MAXIMUM_RECORDS.to_i32() &&
+        version < FORGE_FILES_MORE_RECORDS_VERSION.to_i32() {
+        version = FORGE_FILES_MORE_RECORDS_VERSION.to_i32()
+    }
+    version
+}
+
+pub fn forge_file_layout_check(layout: ForgeFileLayout, expected_map: [u8]) -> i32 {
+    if !forge_file_meta_terminated(layout) { return FORGE_FILES_RESULT_BAD_META }
+    if layout.version != 0 {
+        if layout.version < FORGE_FILES_FIRST_VERSION ||
+            layout.version > FORGE_FILES_VERSION ||
+            (layout.version >= FORGE_FILES_FIRST_SKIPPED_VERSION &&
+                layout.version <= FORGE_FILES_LAST_SKIPPED_VERSION) {
+            return FORGE_FILES_RESULT_BAD_VERSION
+        }
+    }
+    if (layout.flags & (0xffffffffu32 ^ FORGE_FILES_FLAGS_KNOWN)) != 0 {
+        return FORGE_FILES_RESULT_BAD_FLAGS
+    }
+    if !forge_file_map_name_valid(layout.map_name) {
+        return FORGE_FILES_RESULT_BAD_MAP_NAME
+    }
+    if expected_map.len() != 0 && !forge_file_str_eq(layout.map_name, expected_map) {
+        return FORGE_FILES_RESULT_WRONG_MAP
+    }
+    if layout.pack_count < 0 ||
+        layout.pack_count > FORGE_FILES_MAXIMUM_PACKS.to_i32() ||
+        layout.path_count < 0 ||
+        layout.path_count > FORGE_FILES_MAXIMUM_PATHS.to_i32() ||
+        layout.record_count < 0 ||
+        layout.record_count > FORGE_FILES_MAXIMUM_RECORDS.to_i32() ||
+        (layout.version != 0 &&
+            layout.version < FORGE_FILES_MORE_RECORDS_VERSION &&
+            layout.record_count > FORGE_FILES_EARLIER_MAXIMUM_RECORDS.to_i32()) {
+        return FORGE_FILES_RESULT_TOO_MANY
+    }
+    let i: u64 = 0
+    while i < layout.pack_count.to_u64() {
+        if !forge_file_cstr_terminated(layout.packs[i].name) ||
+            !forge_file_pack_name_valid(layout.packs[i].name) {
+            return FORGE_FILES_RESULT_BAD_PACK
+        }
+        i += 1
+    }
+    i = 0
+    while i < layout.path_count.to_u64() {
+        let path = layout.paths[i]
+        let length = forge_file_cstr_length(path.path)
+        if !forge_file_cstr_terminated(path.path) ||
+            length > 127 ||
+            !forge_file_path_valid(path.path, length.to_i32()) {
+            return FORGE_FILES_RESULT_BAD_PATH
+        }
+        if !forge_file_path_group_allowed(path.group_tag) {
+            return FORGE_FILES_RESULT_BAD_GROUP
+        }
+        let other: u64 = 0
+        while other < i {
+            if layout.paths[other].group_tag == path.group_tag &&
+                forge_file_str_eq(layout.paths[other].path, path.path) {
+                return FORGE_FILES_RESULT_DUPLICATE_PATH
+            }
+            other += 1
+        }
+        i += 1
+    }
+    let version = forge_file_layout_version(layout).to_u16()
+    if (layout.flags & FORGE_FILES_FLAG_CANVAS) != 0 {
+        let canvas = layout.canvas
+        if version < 11 { return FORGE_FILES_RESULT_BAD_FLAGS }
+        if (canvas.categories &
+                (0xffffffffu32 ^ FORGE_FILES_CANVAS_CATEGORIES_MASK)) != 0 ||
+            canvas.entry_count < 0 ||
+            canvas.entry_count > FORGE_FILES_MAXIMUM_CANVAS_ENTRIES ||
+            (canvas.categories == 0 && canvas.entry_count == 0) {
+            return FORGE_FILES_RESULT_BAD_RECORD
+        }
+        let e: u64 = 0
+        while e < canvas.entry_count.to_u64() {
+            let entry = canvas.entries[e]
+            if entry.category.to_i32() >= FORGE_FILES_CANVAS_CATEGORIES ||
+                entry.index.to_i32() > FORGE_FILES_CANVAS_MAXIMUM_INDEX ||
+                entry.kept.to_u32() !=
+                    ((canvas.categories >> entry.category.to_u32()) & 1) {
+                return FORGE_FILES_RESULT_BAD_RECORD
+            }
+            if e > 0 {
+                let prev = canvas.entries[e - 1]
+                if prev.category > entry.category ||
+                    (prev.category == entry.category && prev.index >= entry.index) {
+                    return FORGE_FILES_RESULT_BAD_RECORD
+                }
+            }
+            e += 1
+        }
+    } else if layout.canvas.categories != 0 || layout.canvas.entry_count != 0 {
+        return FORGE_FILES_RESULT_BAD_RECORD
+    }
+    i = 0
+    while i < layout.path_count.to_u64() {
+        if layout.paths[i].group_tag == FORGE_FILES_SKY_GROUP &&
+            version < FORGE_FILES_ENVIRONMENT_VERSION {
+            return FORGE_FILES_RESULT_BAD_GROUP
+        }
+        i += 1
+    }
+    i = 0
+    while i < layout.path_count.to_u64() {
+        let group = layout.paths[i].group_tag
+        if (group == FORGE_FILES_EFFECT_GROUP || group == FORGE_FILES_DECAL_GROUP) &&
+            version < FORGE_FILES_EFFECTS_VERSION {
+            return FORGE_FILES_RESULT_BAD_GROUP
+        }
+        i += 1
+    }
+    let netgame = false
+    let respawning = false
+    let player_spawns = false
+    let teleporters: i32 = 0
+    let game_objects: i32 = 0
+    let physics = false
+    let ai_movement = false
+    let route_points: i32 = 0
+    let ai_areas: i32 = 0
+    let volumes: i32 = 0
+    let environments: i32 = 0
+    let effects: i32 = 0
+    let decals: i32 = 0
+    let hill_points: [u8; 16] = [0; 16]
+    let sender_channels: u32 = 0
+    let receiver_channels: u32 = 0
+    i = 0
+    while i < layout.record_count.to_u64() {
+        let record = layout.records[i]
+        if !forge_file_record_check(layout, version, record) {
+            return FORGE_FILES_RESULT_BAD_RECORD
+        }
+        if record.kind != FORGE_FILES_RECORD_OBJECT { netgame = true }
+        if (record.flags & FORGE_FILES_RECORD_AI_RESPAWN) != 0 { respawning = true }
+        if (record.flags & FORGE_FILES_RECORD_PHYSICS_MASK) != 0 { physics = true }
+        if record.kind == FORGE_FILES_RECORD_PLAYER_SPAWN { player_spawns = true }
+        if forge_file_kind_ai_marker(record.kind) || record.ai_behavior != 0 ||
+            record.ai_route != 0 || record.ai_options != 0 {
+            ai_movement = true
+        }
+        if record.kind == FORGE_FILES_RECORD_AI_ROUTE_POINT { route_points += 1 }
+        if record.kind == FORGE_FILES_RECORD_AI_AREA { ai_areas += 1 }
+        if record.kind == FORGE_FILES_RECORD_VOLUME { volumes += 1 }
+        if record.kind == FORGE_FILES_RECORD_ENVIRONMENT { environments += 1 }
+        if record.kind == FORGE_FILES_RECORD_EFFECT { effects += 1 }
+        if record.kind == FORGE_FILES_RECORD_DECAL { decals += 1 }
+        if record.kind == FORGE_FILES_RECORD_FLAG {
+            game_objects += 1
+            if record.variant == FORGE_FILES_FLAG_TYPE_HILL {
+                let team = record.team.to_u64()
+                hill_points[team] += 1
+                if hill_points[team].to_i32() > FORGE_FILES_MAXIMUM_HILL_POINTS {
+                    return FORGE_FILES_RESULT_TOO_MANY
+                }
+            }
+        }
+        if forge_file_kind_teleporter(record.kind) {
+            teleporters += 1
+            let bit = 1u32 << record.team.to_u32()
+            if record.kind == FORGE_FILES_RECORD_TELEPORTER_IN {
+                sender_channels = sender_channels | bit
+            } else {
+                receiver_channels = receiver_channels | bit
+            }
+        }
+        i += 1
+    }
+    if (version == 3 && !respawning) ||
+        (version == 4 && !player_spawns) ||
+        (version == 5 && teleporters == 0) ||
+        (version == 6 && game_objects == 0) ||
+        (version == 7 && !physics) ||
+        (version == 11 && (layout.flags & FORGE_FILES_FLAG_CANVAS) == 0) ||
+        (version == 12 && !ai_movement) ||
+        (version == FORGE_FILES_MORE_RECORDS_VERSION &&
+            layout.record_count <= FORGE_FILES_EARLIER_MAXIMUM_RECORDS.to_i32()) ||
+        (version == FORGE_FILES_VOLUMES_VERSION && volumes == 0) ||
+        (version == FORGE_FILES_ENVIRONMENT_VERSION && environments == 0) ||
+        (version == FORGE_FILES_EFFECTS_VERSION && effects == 0 && decals == 0) {
+        return FORGE_FILES_RESULT_BAD_VERSION
+    }
+    if volumes > FORGE_FILES_MAXIMUM_VOLUMES ||
+        environments > 1 ||
+        effects > FORGE_FILES_MAXIMUM_EFFECTS ||
+        decals > FORGE_FILES_MAXIMUM_DECALS ||
+        route_points > FORGE_FILES_MAXIMUM_ROUTE_POINTS ||
+        ai_areas > FORGE_FILES_MAXIMUM_AI_AREAS ||
+        game_objects > FORGE_FILES_MAXIMUM_GAME_OBJECTS ||
+        teleporters > FORGE_FILES_MAXIMUM_TELEPORTERS {
+        return FORGE_FILES_RESULT_TOO_MANY
+    }
+    if (sender_channels & ~receiver_channels) != 0 {
+        return FORGE_FILES_RESULT_BAD_RECORD
+    }
+    if ((layout.flags & FORGE_FILES_FLAG_NETGAME_SPAWNS) != 0) != netgame {
+        return FORGE_FILES_RESULT_BAD_FLAGS
+    }
+    if !forge_file_text_valid(layout.title, FORGE_FILES_TITLE_SIZE.to_i32()) ||
+        layout.title[0] == 0 ||
+        !forge_file_text_valid(layout.author, FORGE_FILES_AUTHOR_SIZE.to_i32()) ||
+        !forge_file_text_valid(layout.description,
+            FORGE_FILES_DESCRIPTION_SIZE.to_i32()) ||
+        !forge_file_date_valid(layout.date) {
+        return FORGE_FILES_RESULT_BAD_META
+    }
+    FORGE_FILES_RESULT_OK
+}
+
+// ---- wire reading/writing ----
+
+@derive(Copy)
+struct ForgeFileReader {
+    offset: u64,
+    failed: bool,
+}
+
+fn forge_file_read_bytes(bytes: [u8], mut reader: ForgeFileReader,
+                         count: u32) -> u32 {
+    if reader.failed || count == 0 || count > 4 ||
+        reader.offset >= bytes.len() ||
+        bytes.len() - reader.offset < count.to_u64() {
+        reader.failed = true
+        return 0
+    }
+    let value: u32 = 0
+    let i: u32 = 0
+    while i < count {
+        value = value |
+            (bytes[reader.offset + i.to_u64()].to_u32() << (8 * i))
+        i += 1
+    }
+    reader.offset += count.to_u64()
+    value
+}
+
+fn forge_file_read_u8(bytes: [u8], mut reader: ForgeFileReader) -> u8 {
+    forge_file_read_bytes(bytes, mut reader, 1).to_u8()
+}
+
+fn forge_file_read_u16(bytes: [u8], mut reader: ForgeFileReader) -> u16 {
+    forge_file_read_bytes(bytes, mut reader, 2).to_u16()
+}
+
+fn forge_file_read_u32(bytes: [u8], mut reader: ForgeFileReader) -> u32 {
+    forge_file_read_bytes(bytes, mut reader, 4)
+}
+
+fn forge_file_read_f32(bytes: [u8], mut reader: ForgeFileReader,
+                       mut finite: [bool]) -> f32 {
+    let bits = forge_file_read_u32(bytes, mut reader)
+    let ok = (bits & 0x7F800000) != 0x7F800000
+    finite[0] = ok
+    if !ok { 0.0 } else { std.f32.from_bits(bits) }
+}
+
+@derive(Copy)
+struct ForgeFileWriter {
+    capacity: u64,
+    offset: u64,
+    failed: bool,
+}
+
+fn forge_file_write_bytes(mut bytes: [u8], mut writer: ForgeFileWriter,
+                          value: u32, count: u64) {
+    if writer.failed || writer.capacity < writer.offset ||
+        writer.capacity - writer.offset < count ||
+        bytes.len() < writer.offset + count {
+        writer.failed = true
+        return
+    }
+    let i: u64 = 0
+    while i < count {
+        bytes[writer.offset + i] = ((value >> (8 * i.to_u32())) & 255).to_u8()
+        i += 1
+    }
+    writer.offset += count
+}
+
+fn forge_file_write_f32(mut bytes: [u8], mut writer: ForgeFileWriter,
+                        value: f32) {
+    forge_file_write_bytes(mut bytes, mut writer, std.f32.to_bits(value), 4)
+}
+
+fn forge_file_why(mut why: [u8], result: i32, detail: [u8]) {
+    if why.len() == 0 { return }
+    why[0] = 0
+    let name = forge_file_result_name(result)
+    let i: u64 = 0
+    while i + 1 < why.len() && i < name.len() {
+        why[i] = name.byte(i)
+        i += 1
+    }
+    why[i] = 0
+    if detail.len() != 0 {
+        forge_file_append(mut why, b": ")
+        forge_file_append(mut why, detail)
+    }
+}
+
+fn forge_file_why_record(mut why: [u8], result: i32, index: i32) {
+    if why.len() == 0 { return }
+    why[0] = 0
+    forge_file_append_str(mut why, forge_file_result_name(result))
+    forge_file_append(mut why, b": record ")
+    forge_file_append_u32(mut why, index.to_u32())
+}
+
+fn forge_file_refused(mut why: [u8], result: i32, detail: [u8]) -> i32 {
+    forge_file_why(mut why, result, detail)
+    result
+}
+
+fn forge_file_decode_checked(bytes: [u8], expected_map: [u8],
+                             mut layout: ForgeFileLayout,
+                             mut why: [u8]) -> i32 {
+    let size = bytes.len()
+    if size < FORGE_FILES_HEADER_SIZE.to_u64() {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_TOO_SMALL, b"")
+    }
+    if size > FORGE_FILES_MAXIMUM_SIZE {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_TOO_LARGE, b"")
+    }
+    if bytes[0] != 72 || bytes[1] != 70 || bytes[2] != 82 || bytes[3] != 71 {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_MAGIC, b"")
+    }
+    let version32 = bytes[4].to_u32() | (bytes[5].to_u32() << 8)
+    let header_size = bytes[6].to_u32() | (bytes[7].to_u32() << 8)
+    if version32 < FORGE_FILES_FIRST_VERSION.to_u32() {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_VERSION, b"")
+    }
+    if version32 > FORGE_FILES_VERSION.to_u32() ||
+        (version32 >= FORGE_FILES_FIRST_SKIPPED_VERSION.to_u32() &&
+            version32 <= FORGE_FILES_LAST_SKIPPED_VERSION.to_u32()) {
+        if why.len() != 0 {
+            why[0] = 0
+            forge_file_append_str(mut why, forge_file_result_name(5))
+            forge_file_append(mut why, b": version ")
+            forge_file_append_u32(mut why, version32)
+        }
+        return FORGE_FILES_RESULT_NEWER_VERSION
+    }
+    let version = version32.to_u16()
+    layout.version = version
+    if header_size != FORGE_FILES_HEADER_SIZE.to_u32() {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_HEADER_SIZE, b"")
+    }
+    layout.flags = bytes[8].to_u32() | (bytes[9].to_u32() << 8) |
+        (bytes[10].to_u32() << 16) | (bytes[11].to_u32() << 24)
+    if (layout.flags & (0xffffffffu32 ^ FORGE_FILES_FLAGS_KNOWN)) != 0 {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_FLAGS, b"")
+    }
+    let n: u64 = 0
+    while n < FORGE_FILES_MAP_NAME_SIZE.to_u64() {
+        layout.map_name[n] = bytes[12 + n]
+        n += 1
+    }
+    let zero_at: i64 = -1
+    let z: u64 = 0
+    while z < FORGE_FILES_MAP_NAME_SIZE.to_u64() {
+        if layout.map_name[z] == 0 && zero_at < 0 { zero_at = z.to_i64() }
+        z += 1
+    }
+    let check_from: u64 = if zero_at >= 0 { zero_at.to_u64() } else {
+        FORGE_FILES_MAP_NAME_SIZE.to_u64()
+    }
+    let rest = check_from
+    while rest < FORGE_FILES_MAP_NAME_SIZE.to_u64() {
+        if layout.map_name[rest] != 0 {
+            return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_MAP_NAME, b"")
+        }
+        rest += 1
+    }
+    if !forge_file_map_name_valid(layout.map_name) {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_MAP_NAME, b"")
+    }
+    if expected_map.len() != 0 && !forge_file_str_eq(layout.map_name, expected_map) {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_WRONG_MAP, layout.map_name)
+    }
+    layout.map_hash = bytes[44].to_u32() | (bytes[45].to_u32() << 8) |
+        (bytes[46].to_u32() << 16) | (bytes[47].to_u32() << 24)
+    let pack_count = bytes[48].to_u32() | (bytes[49].to_u32() << 8)
+    let path_count = bytes[50].to_u32() | (bytes[51].to_u32() << 8)
+    let record_count = bytes[52].to_u32() | (bytes[53].to_u32() << 8)
+    let meta_size = bytes[54].to_u32() | (bytes[55].to_u32() << 8)
+    let payload_size = bytes[56].to_u32() | (bytes[57].to_u32() << 8) |
+        (bytes[58].to_u32() << 16) | (bytes[59].to_u32() << 24)
+    let checksum = bytes[60].to_u32() | (bytes[61].to_u32() << 8) |
+        (bytes[62].to_u32() << 16) | (bytes[63].to_u32() << 24)
+    if pack_count > FORGE_FILES_MAXIMUM_PACKS.to_u32() ||
+        path_count > FORGE_FILES_MAXIMUM_PATHS.to_u32() ||
+        record_count > FORGE_FILES_MAXIMUM_RECORDS.to_u32() ||
+        meta_size > FORGE_FILES_MAXIMUM_META.to_u32() ||
+        (version < FORGE_FILES_MORE_RECORDS_VERSION &&
+            record_count > FORGE_FILES_EARLIER_MAXIMUM_RECORDS.to_u32()) {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_TOO_MANY, b"")
+    }
+    if payload_size.to_u64() != size - FORGE_FILES_HEADER_SIZE.to_u64() {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE, b"")
+    }
+    if forge_file_crc32(0, bytes[64..size]) != checksum {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_CHECKSUM, b"")
+    }
+    layout.pack_count = pack_count.to_i32()
+    layout.path_count = path_count.to_i32()
+    layout.record_count = record_count.to_i32()
+    let reader = ForgeFileReader { offset: 64, failed: false }
+
+    // packs
+    let p: u64 = 0
+    while p < pack_count.to_u64() {
+        let pack = layout.packs[p]
+        pack.recipe[0] = forge_file_read_u32(bytes, mut reader)
+        pack.recipe[1] = forge_file_read_u32(bytes, mut reader)
+        if reader.failed || size - reader.offset <
+            FORGE_FILES_PACK_NAME_SIZE.to_u64() {
+            return forge_file_refused(mut why,
+                FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE, b"the packs")
+        }
+        let c: u64 = 0
+        while c < FORGE_FILES_PACK_NAME_SIZE.to_u64() {
+            pack.name[c] = bytes[reader.offset + c]
+            c += 1
+        }
+        pack.name[FORGE_FILES_PACK_NAME_SIZE.to_u64()] = 0
+        reader.offset += FORGE_FILES_PACK_NAME_SIZE.to_u64()
+        layout.packs[p] = pack
+        let length = forge_file_cstr_length(pack.name)
+        let rest = length
+        while rest < FORGE_FILES_PACK_NAME_SIZE.to_u64() {
+            if pack.name[rest] != 0 {
+                return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_PACK, b"")
+            }
+            rest += 1
+        }
+        if !forge_file_pack_name_valid(pack.name) {
+            return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_PACK, b"")
+        }
+        p += 1
+    }
+
+    // paths
+    let pth: u64 = 0
+    while pth < path_count.to_u64() {
+        let path = layout.paths[pth]
+        path.group_tag = forge_file_read_u32(bytes, mut reader)
+        let length = forge_file_read_u8(bytes, mut reader).to_u64()
+        if reader.failed || reader.offset > size ||
+            size - reader.offset < length {
+            return forge_file_refused(mut why,
+                FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE, b"the paths")
+        }
+        if length < 1 || length > FORGE_FILES_PATH_MAXIMUM_LENGTH.to_u64() {
+            return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_PATH, b"")
+        }
+        let c: u64 = 0
+        while c < length {
+            path.path[c] = bytes[reader.offset + c]
+            c += 1
+        }
+        path.path[length] = 0
+        reader.offset += length
+        if !forge_file_path_valid(path.path, length.to_i32()) {
+            return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_PATH, b"")
+        }
+        if !forge_file_path_group_allowed(path.group_tag) {
+            return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_GROUP, b"")
+        }
+        layout.paths[pth] = path
+        pth += 1
+    }
+
+    // records
+    if reader.offset > size || size - reader.offset <
+        record_count.to_u64() * FORGE_FILES_RECORD_SIZE.to_u64() {
+        return forge_file_refused(mut why,
+            FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE, b"the records")
+    }
+    let r: u64 = 0
+    while r < record_count.to_u64() {
+        let record = forge_file_record_empty()
+        record.path_index = forge_file_read_u16(bytes, mut reader)
+        record.kind = forge_file_read_u8(bytes, mut reader)
+        record.team = forge_file_read_u8(bytes, mut reader).to_i8().to_i32()
+        let all_finite = true
+        let axis: u64 = 0
+        while axis < 3 {
+            let one: [bool; 1] = [false]
+            record.position[axis] = forge_file_read_f32(bytes, mut reader,
+                mut one)
+            if !one[0] { all_finite = false }
+            axis += 1
+        }
+        axis = 0
+        while axis < 3 {
+            let one: [bool; 1] = [false]
+            record.angles[axis] = forge_file_read_f32(bytes, mut reader,
+                mut one)
+            if !one[0] { all_finite = false }
+            axis += 1
+        }
+        record.respawn_seconds = forge_file_read_u16(bytes, mut reader)
+        record.count = forge_file_read_u8(bytes, mut reader)
+        record.game_types =
+            forge_file_read_u16(bytes, mut reader).to_u32()
+        record.variant = forge_file_read_u8(bytes, mut reader)
+        record.flags = forge_file_read_u8(bytes, mut reader).to_u32()
+        record.ai_team = forge_file_read_u8(bytes, mut reader)
+        record.ai_behavior = forge_file_read_u8(bytes, mut reader)
+        record.ai_route = forge_file_read_u8(bytes, mut reader)
+        record.ai_options = forge_file_read_u8(bytes, mut reader)
+        let param: u64 = 0
+        while param < FORGE_FILES_RECORD_PARAMS_SIZE.to_u64() {
+            record.params[param] = forge_file_read_u8(bytes, mut reader)
+            param += 1
+        }
+        if reader.failed {
+            return forge_file_refused(mut why,
+                FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE, b"the records")
+        }
+        if !all_finite {
+            forge_file_why_record(mut why, FORGE_FILES_RESULT_BAD_RECORD,
+                r.to_i32())
+            return FORGE_FILES_RESULT_BAD_RECORD
+        }
+        layout.records[r] = record
+        r += 1
+    }
+
+    // map's own objects (canvas)
+    if (layout.flags & FORGE_FILES_FLAG_CANVAS) != 0 {
+        if reader.offset > size ||
+            size - reader.offset < FORGE_FILES_CANVAS_HEADER_SIZE {
+            return forge_file_refused(mut why,
+                FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE, b"the map's objects")
+        }
+        let block_version = forge_file_read_u8(bytes, mut reader)
+        let zero = forge_file_read_u8(bytes, mut reader)
+        layout.canvas.categories =
+            forge_file_read_u16(bytes, mut reader).to_u32()
+        let count = forge_file_read_u16(bytes, mut reader).to_u32()
+        let zero2 = forge_file_read_u16(bytes, mut reader)
+        if block_version != FORGE_FILES_CANVAS_VERSION ||
+            zero != 0 || zero2 != 0 ||
+            count > FORGE_FILES_MAXIMUM_CANVAS_ENTRIES.to_u32() {
+            return forge_file_refused(mut why,
+                FORGE_FILES_RESULT_BAD_RECORD, b"the map's objects")
+        }
+        if reader.offset > size || size - reader.offset <
+            count.to_u64() * FORGE_FILES_CANVAS_ENTRY_SIZE {
+            return forge_file_refused(mut why,
+                FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE, b"the map's objects")
+        }
+        layout.canvas.entry_count = count.to_i32()
+        let e: u64 = 0
+        while e < count.to_u64() {
+            let entry = forge_file_canvas_entry_empty()
+            entry.category = forge_file_read_u8(bytes, mut reader)
+            entry.kept = forge_file_read_u8(bytes, mut reader)
+            entry.index = forge_file_read_u16(bytes, mut reader)
+            layout.canvas.entries[e] = entry
+            e += 1
+        }
+        if reader.failed {
+            return forge_file_refused(mut why,
+                FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE, b"the map's objects")
+        }
+    }
+
+    // meta
+    if reader.offset > size ||
+        (size - reader.offset) != meta_size.to_u64() || meta_size < 4 {
+        return forge_file_refused(mut why,
+            FORGE_FILES_RESULT_BAD_PAYLOAD_SIZE, b"the meta")
+    }
+    let at = reader.offset
+    let end = reader.offset + meta_size.to_u64()
+    // title
+    let ti: i32 = 0
+    while ti < 4 {
+        let room: u64 = if ti == 0 { 32 } else if ti == 1 { 32 } else if ti == 2 { 128 } else { 17 }
+        let zero_at2: i64 = -1
+        let cursor = at
+        while cursor < end {
+            if bytes[cursor] == 0 { zero_at2 = cursor.to_i64(); cursor = end }
+            else { cursor += 1 }
+        }
+        if zero_at2 < 0 {
+            return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_META,
+                b"a text not ended")
+        }
+        let text_len = zero_at2.to_u64() - at
+        if text_len >= room {
+            return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_META,
+                b"a text too long")
+        }
+        let c: u64 = 0
+        while c < text_len {
+            if ti == 0 { layout.title[c] = bytes[at + c] }
+            else if ti == 1 { layout.author[c] = bytes[at + c] }
+            else if ti == 2 { layout.description[c] = bytes[at + c] }
+            else { layout.date[c] = bytes[at + c] }
+            c += 1
+        }
+        if ti == 0 { layout.title[text_len] = 0 }
+        else if ti == 1 { layout.author[text_len] = 0 }
+        else if ti == 2 { layout.description[text_len] = 0 }
+        else { layout.date[text_len] = 0 }
+        at += text_len + 1
+        ti += 1
+    }
+    if at != end {
+        return forge_file_refused(mut why, FORGE_FILES_RESULT_BAD_META,
+            b"bytes after the texts")
+    }
+    let result = forge_file_layout_check(layout, expected_map)
+    if result != FORGE_FILES_RESULT_OK {
+        return forge_file_refused(mut why, result, b"")
+    }
+    if why.len() != 0 { why[0] = 0 }
+    FORGE_FILES_RESULT_OK
+}
+
+pub fn forge_file_decode(bytes: [u8], expected_map: [u8],
+                         mut layout: ForgeFileLayout,
+                         mut why: [u8]) -> i32 {
+    layout = forge_file_layout_empty()
+    let result = forge_file_decode_checked(bytes, expected_map, mut layout,
+        mut why)
+    if result != FORGE_FILES_RESULT_OK {
+        layout = forge_file_layout_empty()
+    }
+    result
+}
+
+pub fn forge_file_encode(layout: ForgeFileLayout, mut bytes: [u8])
+    -> ForgeFileEncodeResult {
+    let check = forge_file_layout_check(layout, b"")
+    if check != FORGE_FILES_RESULT_OK {
+        return ForgeFileEncodeResult { result: check, size: -1 }
+    }
+    let meta_size = forge_file_cstr_length(layout.title) +
+        forge_file_cstr_length(layout.author) +
+        forge_file_cstr_length(layout.description) +
+        forge_file_cstr_length(layout.date) + 4
+    let capacity = if bytes.len() < FORGE_FILES_MAXIMUM_SIZE {
+        bytes.len()
+    } else {
+        FORGE_FILES_MAXIMUM_SIZE
+    }
+    let writer = ForgeFileWriter {
+        capacity: capacity, offset: 0, failed: false,
+    }
+    // header magic "HFRG"
+    forge_file_write_bytes(mut bytes, mut writer, 0x47524648, 4)
+    forge_file_write_bytes(mut bytes, mut writer,
+        forge_file_layout_version(layout).to_u32(), 2)
+    forge_file_write_bytes(mut bytes, mut writer,
+        FORGE_FILES_HEADER_SIZE.to_u32(), 2)
+    forge_file_write_bytes(mut bytes, mut writer, layout.flags, 4)
+    let map_len = forge_file_cstr_length(layout.map_name)
+    let m: u64 = 0
+    while m < FORGE_FILES_MAP_NAME_SIZE.to_u64() {
+        forge_file_write_bytes(mut bytes, mut writer,
+            if m < map_len { layout.map_name[m].to_u32() } else { 0 }, 1)
+        m += 1
+    }
+    forge_file_write_bytes(mut bytes, mut writer, layout.map_hash, 4)
+    forge_file_write_bytes(mut bytes, mut writer,
+        layout.pack_count.to_u32(), 2)
+    forge_file_write_bytes(mut bytes, mut writer,
+        layout.path_count.to_u32(), 2)
+    forge_file_write_bytes(mut bytes, mut writer,
+        layout.record_count.to_u32(), 2)
+    forge_file_write_bytes(mut bytes, mut writer, meta_size.to_u32(), 2)
+    forge_file_write_bytes(mut bytes, mut writer, 0, 4)
+    forge_file_write_bytes(mut bytes, mut writer, 0, 4)
+    let payload_start = writer.offset
+    let p: u64 = 0
+    while p < layout.pack_count.to_u64() {
+        let pack = layout.packs[p]
+        forge_file_write_bytes(mut bytes, mut writer, pack.recipe[0], 4)
+        forge_file_write_bytes(mut bytes, mut writer, pack.recipe[1], 4)
+        let len = forge_file_cstr_length(pack.name)
+        let c: u64 = 0
+        while c < FORGE_FILES_PACK_NAME_SIZE.to_u64() {
+            forge_file_write_bytes(mut bytes, mut writer,
+                if c < len { pack.name[c].to_u32() } else { 0 }, 1)
+            c += 1
+        }
+        p += 1
+    }
+    let pth: u64 = 0
+    while pth < layout.path_count.to_u64() {
+        let path = layout.paths[pth]
+        forge_file_write_bytes(mut bytes, mut writer, path.group_tag, 4)
+        let len = forge_file_cstr_length(path.path)
+        forge_file_write_bytes(mut bytes, mut writer, len.to_u32(), 1)
+        let c: u64 = 0
+        while c < len {
+            forge_file_write_bytes(mut bytes, mut writer,
+                path.path[c].to_u32(), 1)
+            c += 1
+        }
+        pth += 1
+    }
+    let r: u64 = 0
+    while r < layout.record_count.to_u64() {
+        let record = layout.records[r]
+        forge_file_write_bytes(mut bytes, mut writer,
+            record.path_index.to_u32(), 2)
+        forge_file_write_bytes(mut bytes, mut writer, record.kind.to_u32(), 1)
+        forge_file_write_bytes(mut bytes, mut writer,
+            (record.team & 255).to_u32(), 1)
+        let axis: u64 = 0
+        while axis < 3 {
+            forge_file_write_f32(mut bytes, mut writer, record.position[axis])
+            axis += 1
+        }
+        axis = 0
+        while axis < 3 {
+            forge_file_write_f32(mut bytes, mut writer, record.angles[axis])
+            axis += 1
+        }
+        forge_file_write_bytes(mut bytes, mut writer,
+            record.respawn_seconds.to_u32(), 2)
+        forge_file_write_bytes(mut bytes, mut writer, record.count.to_u32(), 1)
+        forge_file_write_bytes(mut bytes, mut writer, record.game_types, 2)
+        forge_file_write_bytes(mut bytes, mut writer, record.variant.to_u32(), 1)
+        forge_file_write_bytes(mut bytes, mut writer,
+            (record.flags & 255), 1)
+        forge_file_write_bytes(mut bytes, mut writer, record.ai_team.to_u32(), 1)
+        forge_file_write_bytes(mut bytes, mut writer,
+            record.ai_behavior.to_u32(), 1)
+        forge_file_write_bytes(mut bytes, mut writer, record.ai_route.to_u32(), 1)
+        forge_file_write_bytes(mut bytes, mut writer,
+            record.ai_options.to_u32(), 1)
+        let param: u64 = 0
+        while param < FORGE_FILES_RECORD_PARAMS_SIZE.to_u64() {
+            forge_file_write_bytes(mut bytes, mut writer,
+                record.params[param].to_u32(), 1)
+            param += 1
+        }
+        r += 1
+    }
+    if (layout.flags & FORGE_FILES_FLAG_CANVAS) != 0 {
+        forge_file_write_bytes(mut bytes, mut writer,
+            FORGE_FILES_CANVAS_VERSION.to_u32(), 1)
+        forge_file_write_bytes(mut bytes, mut writer, 0, 1)
+        forge_file_write_bytes(mut bytes, mut writer,
+            layout.canvas.categories, 2)
+        forge_file_write_bytes(mut bytes, mut writer,
+            layout.canvas.entry_count.to_u32(), 2)
+        forge_file_write_bytes(mut bytes, mut writer, 0, 2)
+        let e: u64 = 0
+        while e < layout.canvas.entry_count.to_u64() {
+            let entry = layout.canvas.entries[e]
+            forge_file_write_bytes(mut bytes, mut writer,
+                entry.category.to_u32(), 1)
+            forge_file_write_bytes(mut bytes, mut writer, entry.kept.to_u32(), 1)
+            forge_file_write_bytes(mut bytes, mut writer, entry.index.to_u32(), 2)
+            e += 1
+        }
+    }
+    // meta: four NUL-terminated texts
+    let title_len = forge_file_cstr_length(layout.title)
+    let t: u64 = 0
+    while t <= title_len {
+        forge_file_write_bytes(mut bytes, mut writer,
+            if t < title_len { layout.title[t].to_u32() } else { 0 }, 1)
+        t += 1
+    }
+    let author_len = forge_file_cstr_length(layout.author)
+    t = 0
+    while t <= author_len {
+        forge_file_write_bytes(mut bytes, mut writer,
+            if t < author_len { layout.author[t].to_u32() } else { 0 }, 1)
+        t += 1
+    }
+    let desc_len = forge_file_cstr_length(layout.description)
+    t = 0
+    while t <= desc_len {
+        forge_file_write_bytes(mut bytes, mut writer,
+            if t < desc_len { layout.description[t].to_u32() } else { 0 }, 1)
+        t += 1
+    }
+    let date_len = forge_file_cstr_length(layout.date)
+    t = 0
+    while t <= date_len {
+        forge_file_write_bytes(mut bytes, mut writer,
+            if t < date_len { layout.date[t].to_u32() } else { 0 }, 1)
+        t += 1
+    }
+    if writer.failed {
+        return ForgeFileEncodeResult {
+            result: FORGE_FILES_RESULT_NO_ROOM, size: -1,
+        }
+    }
+    let end = writer.offset
+    let crc = forge_file_crc32(0, bytes[payload_start..end])
+    let patch = ForgeFileWriter {
+        capacity: capacity, offset: 56, failed: false,
+    }
+    forge_file_write_bytes(mut bytes, mut patch,
+        (end - payload_start).to_u32(), 4)
+    forge_file_write_bytes(mut bytes, mut patch, crc, 4)
+    ForgeFileEncodeResult { result: FORGE_FILES_RESULT_OK, size: end.to_i64() }
+}
+
+// ---- tests ----
+
+fn forge_file_test_set_bytes(mut dst: [u8], at: u64, src: [u8]) {
+    let i: u64 = 0
+    while i < src.len() && at + i < dst.len() {
+        dst[at + i] = src[i]
+        i += 1
+    }
+}
+
+fn forge_file_test_empty_layout() -> ForgeFileLayout {
+    let layout = forge_file_layout_empty()
+    forge_file_test_set_bytes(mut layout.map_name, 0, b"bloodgulch")
+    layout.flags = 0
+    forge_file_test_set_bytes(mut layout.title, 0, b"Test Layout")
+    forge_file_test_set_bytes(mut layout.author, 0, b"Tester")
+    forge_file_test_set_bytes(mut layout.description, 0, b"description")
+    forge_file_test_set_bytes(mut layout.date, 0, b"2025-01-02 03:04")
+    layout
+}
+
+test "forge files encode decode roundtrips records and validation" {
+    let layout = forge_file_test_empty_layout()
+    layout.record_count = 1
+    let record = forge_file_record_empty()
+    record.path_index = 0
+    record.kind = FORGE_FILES_RECORD_OBJECT
+    record.team = 1
+    record.position = [1.5, -2.25, 3.0]
+    record.angles = [0.25, -0.5, 1.0]
+    record.respawn_seconds = 30
+    record.count = 1
+    record.flags = FORGE_FILES_RECORD_PLACE_AT_START
+    layout.records[0] = record
+    layout.path_count = 1
+    layout.paths[0].group_tag = FORGE_FILES_GROUP_VEHICLE
+    forge_file_test_set_bytes(mut layout.paths[0].path, 0, b"vehicles\\warthog\\warthog")
+
+    assert forge_file_layout_check(layout, b"bloodgulch") == FORGE_FILES_RESULT_OK
+    assert forge_file_layout_check(layout, b"othermap") == FORGE_FILES_RESULT_WRONG_MAP
+    let bytes: [u8; 512] = [0; 512]
+    let encoded = forge_file_encode(layout, mut bytes)
+    assert encoded.result == FORGE_FILES_RESULT_OK && encoded.size > 64
+    let size = encoded.size.to_u64()
+
+    let decoded = forge_file_layout_empty()
+    let why: [u8; 128] = [0; 128]
+    let result = forge_file_decode(bytes[0..size], b"bloodgulch", mut decoded,
+        mut why)
+    assert result == FORGE_FILES_RESULT_OK
+    assert decoded.version == 1 && decoded.flags == 0
+    assert decoded.record_count == 1 && decoded.path_count == 1
+    let dr = decoded.records[0]
+    assert dr.kind == FORGE_FILES_RECORD_OBJECT && dr.team == 1
+    assert dr.position[0] == 1.5 && dr.position[1] == -2.25 && dr.position[2] == 3.0
+    assert dr.angles[0] == 0.25 && dr.angles[1] == -0.5 && dr.angles[2] == 1.0
+    assert dr.respawn_seconds == 30 && dr.count == 1
+    assert dr.flags == FORGE_FILES_RECORD_PLACE_AT_START
+    assert decoded.paths[0].group_tag == FORGE_FILES_GROUP_VEHICLE
+    assert forge_file_str_eq(decoded.paths[0].path, b"vehicles\\warthog\\warthog")
+    assert forge_file_str_eq(decoded.title, b"Test Layout")
+    assert forge_file_str_eq(decoded.date, b"2025-01-02 03:04")
+
+    // checksum and payload count checks are enforced before decoding.
+    bytes[70] = 99
+    let failed = forge_file_layout_empty()
+    let r2 = forge_file_decode(bytes[0..size], b"bloodgulch", mut failed,
+        mut why)
+    assert r2 == FORGE_FILES_RESULT_BAD_CHECKSUM
+    assert failed.record_count == 0
+}
+
+test "forge files validate paths names titles and versions" {
+    assert forge_file_path_valid(b"vehicles\\warthog\\warthog", 24)
+    assert !forge_file_path_valid(b"vehicles\\..\\warthog", 20)
+    assert !forge_file_path_valid(b"\\absolute", 9)
+    assert !forge_file_path_valid(b"trailing\\", 9)
+    assert forge_file_path_valid(b"object with space-1.2", 20)
+    assert forge_file_path_group_allowed(FORGE_FILES_GROUP_VEHICLE)
+    assert forge_file_path_group_allowed(FORGE_FILES_SKY_GROUP)
+    assert forge_file_path_group_allowed(FORGE_FILES_EFFECT_GROUP)
+    assert !forge_file_path_group_allowed(0x61637472)
+
+    assert forge_file_map_name_valid(b"bloodgulch")
+    assert forge_file_map_name_valid(b"a_1")
+    assert !forge_file_map_name_valid(b"Bloodgulch")
+    assert !forge_file_map_name_valid(b"con")
+    assert forge_file_map_name_valid(b"a")
+    assert !forge_file_map_name_valid(b"")
+
+    assert forge_file_name_reserved(b"con.hmv")
+    assert forge_file_name_reserved(b"COM1.txt")
+    assert forge_file_name_reserved(b"nul")
+    assert !forge_file_name_reserved(b"console.hmv")
+    assert forge_file_name_reserved(b"lpt9")
+    assert !forge_file_name_reserved(b"com0")
+
+    assert forge_file_name_valid(b"gulch.hmv")
+    assert forge_file_name_valid(b"gulch_2.hmv")
+    assert !forge_file_name_valid(b"gulch.HMV")
+    assert !forge_file_name_valid(b"con.hmv")
+    assert !forge_file_name_valid(b".hmv")
+
+    let name: [u8; 40] = [0; 40]
+    forge_file_name_from_title(b"My  Layout!", 0, mut name)
+    assert forge_file_str_eq(name, b"my_layout.hmv")
+    forge_file_name_from_title(b"My  Layout!", 3, mut name)
+    assert forge_file_str_eq(name, b"my_layout_3.hmv")
+    forge_file_name_from_title(b"con", 0, mut name)
+    assert forge_file_str_eq(name, b"con_1.hmv")
+    forge_file_name_from_title(b"!!!", 0, mut name)
+    assert forge_file_str_eq(name, b"variant.hmv")
+
+    assert forge_file_text_valid(b"Hello, \xe4\xb8\x96\xe7\x95\x8c", 32)
+    assert !forge_file_text_valid(b"a\x01b", 32)
+    assert !forge_file_text_valid(b"\xc0\xaf", 32)
+    assert !forge_file_text_valid(b"\xed\xa0\x80", 32)
+    assert !forge_file_text_valid(b"too long", 4)
+    assert forge_file_date_valid(b"")
+    assert forge_file_date_valid(b"2025-01-02 03:04")
+    assert !forge_file_date_valid(b"2025-1-02 03:04")
+
+    let layout = forge_file_test_empty_layout()
+    layout.version = 8
+    assert forge_file_layout_check(layout, b"") == FORGE_FILES_RESULT_BAD_VERSION
+    layout.version = 0
+    layout.flags = 0x100
+    assert forge_file_layout_check(layout, b"") == FORGE_FILES_RESULT_BAD_FLAGS
+    layout.flags = 0
+    layout.record_count = 1
+    let bad = forge_file_record_empty()
+    bad.kind = FORGE_FILES_RECORD_HILL
+    layout.records[0] = bad
+    assert forge_file_layout_check(layout, b"") == FORGE_FILES_RESULT_BAD_RECORD
+    bad.kind = FORGE_FILES_RECORD_OBJECT
+    bad.path_index = 0
+    layout.records[0] = bad
+    assert forge_file_layout_check(layout, b"") == FORGE_FILES_RESULT_BAD_RECORD
+}
+
+test "forge files volumes canvas teleporters and version selection" {
+    let layout = forge_file_test_empty_layout()
+    layout.record_count = 1
+    layout.path_count = 0
+    let volume = forge_file_record_empty()
+    volume.kind = FORGE_FILES_RECORD_VOLUME
+    volume.path_index = FORGE_FILES_NO_PATH
+    volume.variant = FORGE_FILES_VOLUME_DAMAGE
+    volume.team = -1
+    volume.params[FORGE_FILES_VOLUME_PARAM_SHAPE] = FORGE_FILES_VOLUME_BOX
+    volume.params[FORGE_FILES_VOLUME_PARAM_SIZE] = 8
+    volume.params[FORGE_FILES_VOLUME_PARAM_SIZE + 1] = 8
+    volume.params[FORGE_FILES_VOLUME_PARAM_SIZE + 2] = 12
+    volume.params[FORGE_FILES_VOLUME_PARAM_AMOUNT] = 25
+    volume.params[FORGE_FILES_VOLUME_PARAM_TARGET] = FORGE_FILES_VOLUME_EVERY_UNIT
+    layout.records[0] = volume
+    layout.flags = FORGE_FILES_FLAG_NETGAME_SPAWNS
+    assert forge_file_layout_version(layout) == 14
+    layout.version = 14
+    assert forge_file_layout_check(layout, b"") == FORGE_FILES_RESULT_OK
+
+    // sphere rejects length/height nonzero; damage amount must be 1..100.
+    let sphere = volume
+    sphere.params[FORGE_FILES_VOLUME_PARAM_SHAPE] = FORGE_FILES_VOLUME_SPHERE
+    sphere.params[FORGE_FILES_VOLUME_PARAM_SIZE + 1] = 4
+    layout.records[0] = sphere
+    assert forge_file_layout_check(layout, b"") == FORGE_FILES_RESULT_BAD_RECORD
+    sphere.params[FORGE_FILES_VOLUME_PARAM_SIZE + 1] = 0
+    sphere.params[FORGE_FILES_VOLUME_PARAM_SIZE + 2] = 0
+    sphere.params[FORGE_FILES_VOLUME_PARAM_AMOUNT] = 0
+    layout.records[0] = sphere
+    assert forge_file_layout_check(layout, b"") == FORGE_FILES_RESULT_BAD_RECORD
+
+    // teleporter senders need a receiver on their channel.
+    let tp = forge_file_test_empty_layout()
+    tp.record_count = 2
+    let sender = forge_file_record_empty()
+    sender.kind = FORGE_FILES_RECORD_TELEPORTER_IN
+    sender.path_index = FORGE_FILES_NO_PATH
+    sender.team = 2
+    let receiver = sender
+    receiver.kind = FORGE_FILES_RECORD_TELEPORTER_OUT
+    tp.flags = FORGE_FILES_FLAG_NETGAME_SPAWNS
+    tp.records[0] = sender
+    tp.records[1] = receiver
+    assert forge_file_layout_version(tp) == 5
+    tp.version = 5
+    assert forge_file_layout_check(tp, b"") == FORGE_FILES_RESULT_OK
+    tp.records[1] = sender
+    assert forge_file_layout_check(tp, b"") == FORGE_FILES_RESULT_BAD_RECORD
+
+    // version 5 file must hold a teleporter; version 1 file must not claim 5.
+    let empty = forge_file_test_empty_layout()
+    empty.flags = 0
+    empty.version = 5
+    assert forge_file_layout_check(empty, b"") == FORGE_FILES_RESULT_BAD_VERSION
+    empty.version = 1
+    assert forge_file_layout_check(empty, b"") == FORGE_FILES_RESULT_OK
+
+    // canvas block roundtrip, negative team signed-byte encoding and effect.
+    let canvas_layout = forge_file_test_empty_layout()
+    canvas_layout.flags = FORGE_FILES_FLAG_CANVAS | FORGE_FILES_FLAG_NETGAME_SPAWNS
+    canvas_layout.canvas.categories = 1
+    canvas_layout.canvas.entry_count = 2
+    canvas_layout.canvas.entries[0].category = 0
+    canvas_layout.canvas.entries[0].kept = 1
+    canvas_layout.canvas.entries[0].index = 4
+    canvas_layout.canvas.entries[1].category = 2
+    canvas_layout.canvas.entries[1].kept = 0
+    canvas_layout.canvas.entries[1].index = 9
+    canvas_layout.path_count = 1
+    canvas_layout.paths[0].group_tag = FORGE_FILES_EFFECT_GROUP
+    forge_file_test_set_bytes(mut canvas_layout.paths[0].path, 0, b"effects\\smoke")
+    canvas_layout.record_count = 2
+    let obj = forge_file_record_empty()
+    obj.kind = FORGE_FILES_RECORD_OBJECT
+    obj.path_index = FORGE_FILES_NO_PATH
+    obj.team = -1
+    obj.count = 1
+    obj.position = [1.0, 2.0, 3.0]
+    obj.angles = [0.0, 0.0, 0.0]
+    obj.flags = FORGE_FILES_RECORD_PLACE_AT_START
+    // object record needs an allowed path, so use the effect path only for
+    // the effect and give objects a separate vehicle path.
+    canvas_layout.paths[0].group_tag = FORGE_FILES_GROUP_VEHICLE
+    forge_file_test_set_bytes(mut canvas_layout.paths[0].path, 0, b"vehicles\\warthog")
+    obj.path_index = 0
+    let eff = forge_file_record_empty()
+    eff.kind = FORGE_FILES_RECORD_EFFECT
+    eff.path_index = FORGE_FILES_NO_PATH
+    eff.params[0] = 5
+    canvas_layout.records[0] = obj
+    canvas_layout.records[1] = eff
+    // effect needs its own effect-group path
+    canvas_layout.path_count = 2
+    canvas_layout.paths[1].group_tag = FORGE_FILES_EFFECT_GROUP
+    forge_file_test_set_bytes(mut canvas_layout.paths[1].path, 0, b"effects\\smoke")
+    eff.path_index = 1
+    canvas_layout.records[1] = eff
+    canvas_layout.version = 16
+    assert forge_file_layout_check(canvas_layout, b"") == FORGE_FILES_RESULT_OK
+    let canvas_bytes: [u8; 1024] = [0; 1024]
+    let cenc = forge_file_encode(canvas_layout, mut canvas_bytes)
+    assert cenc.result == FORGE_FILES_RESULT_OK && cenc.size > 64
+    let cl = forge_file_layout_empty()
+    let cwhy: [u8; 128] = [0; 128]
+    let csize = cenc.size.to_u64()
+    assert forge_file_decode(canvas_bytes[0..csize], b"", mut cl, mut cwhy) ==
+        FORGE_FILES_RESULT_OK
+    assert cl.version == 16 && cl.canvas.entry_count == 2
+    assert cl.canvas.categories == 1 && cl.canvas.entries[0].kept == 1 &&
+        cl.canvas.entries[1].kept == 0
+    assert cl.records[0].team == -1
+    assert cl.records[1].kind == FORGE_FILES_RECORD_EFFECT &&
+        cl.records[1].params[0] == 5
+}
