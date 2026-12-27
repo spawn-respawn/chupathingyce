@@ -697,3 +697,155 @@ pub fn ffi_scripted_camera_set_first_person_from_script_cut(
     state[0] = state_value
     if ok && unit_index != -1 && state_value.enabled != 0 { 2 } else { 0 }
 }
+
+fn scripted_camera_ascii_lower(value: u8) -> u8 {
+    if value >= 65 && value <= 90 { value + 32 } else { value }
+}
+
+pub fn scripted_camera_name_equal(candidate: [u8], target: [u8]) -> bool {
+    let length = if candidate.len() > target.len() {
+        candidate.len()
+    } else { target.len() }
+    let index: u64 = 0
+    while index < length {
+        let a = if index < candidate.len() { candidate[index] } else { 0 }
+        let b = if index < target.len() { target[index] } else { 0 }
+        if a == 0 && b == 0 { return true }
+        if a == 0 || b == 0 { return false }
+        if scripted_camera_ascii_lower(a) != scripted_camera_ascii_lower(b) {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+pub fn scripted_camera_find_animation(animation_count: i32,
+                                      names_flat: [u8], name_stride: u64,
+                                      target: [u8]) -> i32 {
+    if animation_count <= 0 { return -1 }
+    let index: i32 = 0
+    while index < animation_count {
+        let start = index.to_u64() * name_stride
+        let end = start + name_stride
+        if end > names_flat.len() { return -1 }
+        let candidate = names_flat[start..end]
+        if scripted_camera_name_equal(candidate, target) {
+            return index
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn scripted_camera_set_animation_by_name(
+    mut state: ScriptedCameraGlobals, mut ticks: ScriptedCameraTicks,
+    animation_graph_index: i32, graph_node_count: i32,
+    names_flat: [u8], name_stride: u64, animation_name: [u8],
+    frame_counts: [i32], game_time_initialized: bool, game_time: i32) -> bool {
+    if animation_graph_index == -1 || graph_node_count != 1 {
+        return false
+    }
+    let count = frame_counts.len().to_i32()
+    let index = scripted_camera_find_animation(count, names_flat, name_stride,
+        animation_name)
+    if index < 0 || index.to_u64() >= frame_counts.len() { return false }
+    state.camera_point_index = -1
+    state.relative_object_index = -1
+    state.mode = CAMERA_SCRIPT_MODE_ANIMATION
+    state.first_update = 1
+    state.animation_index = index.to_i16()
+    state.animation_graph_index = animation_graph_index
+    state.field_of_view = 1.22173047
+    let seconds = (frame_counts[index.to_u64()] /
+        CAMERA_SCRIPT_TICKS_PER_SECOND).to_f32()
+    scripted_camera_timer_set(mut state, mut ticks, seconds,
+        game_time_initialized, game_time)
+    true
+}
+
+@export("chupa_blood_halo_scripted_camera_name_equal")
+pub fn ffi_scripted_camera_name_equal(candidate: [u8], target: [u8]) -> bool {
+    scripted_camera_name_equal(candidate, target)
+}
+
+@export("chupa_blood_halo_scripted_camera_find_animation")
+pub fn ffi_scripted_camera_find_animation(animation_count: i32,
+                                          names_flat: [u8], name_stride: u64,
+                                          target: [u8]) -> i32 {
+    scripted_camera_find_animation(animation_count, names_flat, name_stride,
+        target)
+}
+
+@export("chupa_blood_halo_scripted_camera_set_animation_by_name")
+pub fn ffi_scripted_camera_set_animation_by_name(
+    mut state: [ScriptedCameraGlobals], mut ticks: [ScriptedCameraTicks],
+    animation_graph_index: i32, graph_node_count: i32,
+    names_flat: [u8], name_stride: u64, animation_name: [u8],
+    frame_counts: [i32], game_time_initialized: u8, game_time: i32) -> bool {
+    if state.len() == 0 || ticks.len() == 0 { return false }
+    let state_value = state[0]
+    let ticks_value = ticks[0]
+    let result = scripted_camera_set_animation_by_name(mut state_value,
+        mut ticks_value, animation_graph_index, graph_node_count, names_flat,
+        name_stride, animation_name, frame_counts,
+        game_time_initialized != 0, game_time)
+    state[0] = state_value
+    ticks[0] = ticks_value
+    result
+}
+
+test "scripted camera finds animation names case-insensitively" {
+    let state = scripted_camera_globals_default()
+    let ticks = scripted_camera_ticks_default()
+    let names: [u8; 24] = [
+        67, 97, 109, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        84, 114, 97, 99, 107, 0, 0, 0, 0, 0, 0, 0,
+    ]
+    let target: [u8; 5] = [116, 114, 65, 99, 75]
+    assert scripted_camera_find_animation(2, names, 12, target) == 1
+    assert scripted_camera_find_animation(2, names, 12, [67, 97, 109]) == 0
+    let frames: [i32; 2] = [0, 90]
+    assert scripted_camera_set_animation_by_name(mut state, mut ticks, 7, 1,
+        names, 12, target, frames, true, 50)
+    assert state.mode == CAMERA_SCRIPT_MODE_ANIMATION
+    assert state.animation_index == 1 && state.animation_graph_index == 7
+    assert state.relative_object_index == -1
+    assert ticks.timer == 3.0
+}
+
+pub fn scripted_camera_control_from_script(
+    mut director_state: DirectorState,
+    mut state: ScriptedCameraGlobals, mut ticks: ScriptedCameraTicks,
+    scripted: u8, following: u8, perspective: i16,
+    game_time_initialized: bool, game_time: i32) -> u8 {
+    let was_scripted = state.enabled
+    let reset = director_script_camera(mut director_state, scripted, following,
+        perspective)
+    let _ = reset
+    scripted_camera_enable(mut state, mut ticks, scripted,
+        game_time_initialized, game_time)
+    scripted_camera_control_cut_code(scripted, was_scripted, state.enabled,
+        state.timer)
+}
+
+@export("chupa_blood_halo_scripted_camera_control_from_script")
+pub fn ffi_scripted_camera_control_from_script(
+    mut director_state: [DirectorState],
+    mut state: [ScriptedCameraGlobals], mut ticks: [ScriptedCameraTicks],
+    scripted: u8, following: u8, perspective: i16,
+    game_time_initialized: u8, game_time: i32) -> u8 {
+    if director_state.len() == 0 || state.len() == 0 || ticks.len() == 0 {
+        return 0
+    }
+    let director_value = director_state[0]
+    let state_value = state[0]
+    let ticks_value = ticks[0]
+    let result = scripted_camera_control_from_script(mut director_value,
+        mut state_value, mut ticks_value, scripted, following, perspective,
+        game_time_initialized != 0, game_time)
+    director_state[0] = director_value
+    state[0] = state_value
+    ticks[0] = ticks_value
+    result
+}

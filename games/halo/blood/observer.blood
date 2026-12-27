@@ -578,6 +578,14 @@ fn observer_update_positions(mut kinematics: ObserverKinematics,
                 value += 1
             }
             snapped = true
+            if parameter == 4 {
+                kinematics.forward = CameraVector3 {
+                    i: target[8], j: target[9], k: target[10],
+                }
+                kinematics.up = CameraVector3 {
+                    i: target[11], j: target[12], k: target[13],
+                }
+            }
         } else {
             let value: u64 = 0
             while value < derivative_count {
@@ -597,6 +605,12 @@ fn observer_update_positions(mut kinematics: ObserverKinematics,
                     rotation, kinematics.forward, kinematics.up, frame_within_tick)
                 kinematics.forward = forward
                 kinematics.up = up
+                kinematics.parameters[8] = forward.i
+                kinematics.parameters[9] = forward.j
+                kinematics.parameters[10] = forward.k
+                kinematics.parameters[11] = up.i
+                kinematics.parameters[12] = up.j
+                kinematics.parameters[13] = up.k
             } else {
                 let value: u64 = 0
                 while value < derivative_count {
@@ -627,14 +641,8 @@ fn observer_update_displacements(mut kinematics: ObserverKinematics,
             target[index] - kinematics.parameters[index]
         index += 1
     }
-    let forward0 = CameraVector3 {
-        i: kinematics.parameters[8], j: kinematics.parameters[9],
-        k: kinematics.parameters[10],
-    }
-    let up0 = CameraVector3 {
-        i: kinematics.parameters[11], j: kinematics.parameters[12],
-        k: kinematics.parameters[13],
-    }
+    let forward0 = kinematics.forward
+    let up0 = kinematics.up
     let forward1 = CameraVector3 {
         i: target[8], j: target[9], k: target[10],
     }
@@ -882,4 +890,345 @@ test "observer postcheck places and clamps the result" {
     let (prepared, first) = observer_prepare_command(mut pending, 0)
     assert first == 1 && prepared.timer == 0.0 &&
         (prepared.flags & 8) != 0 && prepared.position_timer == 0.0
+}
+
+@repr(C) @derive(Copy)
+pub struct ObserverCameraState {
+    forward: CameraVector3,
+    up: CameraVector3,
+    field_of_view: f32,
+    result: ObserverResult,
+    last_command: CameraExtendedCommand,
+}
+
+pub fn observer_camera_state_empty() -> ObserverCameraState {
+    ObserverCameraState {
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0),
+        field_of_view: cam_degrees_to_radians(50.0),
+        result: observer_result_empty(),
+        last_command: CameraExtendedCommand {
+            flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+            depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+            up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+            position_flags: 0, offset_flags: 0, distance_flags: 0,
+            field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+            position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+            field_of_view_timer: 0.0, orientation_timer: 0.0,
+        },
+    }
+}
+
+pub fn observer_clear_camera(mut camera: ObserverCameraState) {
+    camera.forward = cam_vector3(1.0, 0.0, 0.0)
+    camera.up = cam_vector3(0.0, 0.0, 1.0)
+    camera.field_of_view = cam_degrees_to_radians(50.0)
+    camera.result = observer_result_empty()
+    camera.result.position = cam_zero_point()
+    camera.result.velocity = cam_zero_vector()
+    camera.result.forward = camera.forward
+    camera.result.up = camera.up
+    camera.result.field_of_view = camera.field_of_view
+    camera.last_command = CameraExtendedCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+        position_flags: 0, offset_flags: 0, distance_flags: 0,
+        field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+        position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+        field_of_view_timer: 0.0, orientation_timer: 0.0,
+    }
+    camera.last_command.forward = camera.forward
+    camera.last_command.up = camera.up
+    camera.last_command.field_of_view = camera.field_of_view
+}
+
+pub fn observer_initialize_for_new_map(mut cameras: [ObserverCameraState]) {
+    let index: u64 = 0
+    while index < cameras.len() {
+        let value = cameras[index]
+        observer_clear_camera(mut value)
+        cameras[index] = value
+        index += 1
+    }
+}
+
+pub fn observer_obsolete_position(mut cameras: [ObserverCameraState],
+                                  local_player_index: i16) {
+    if local_player_index < 0 ||
+        local_player_index.to_u64() >= cameras.len() { return }
+    let index = local_player_index.to_u64()
+    let value = cameras[index]
+    observer_clear_camera(mut value)
+    cameras[index] = value
+}
+
+pub fn observer_get_camera(cameras: [ObserverCameraState],
+                           local_player_index: i16) -> (bool, ObserverResult) {
+    if local_player_index < 0 ||
+        local_player_index.to_u64() >= cameras.len() {
+        return (false, observer_result_empty())
+    }
+    (true, cameras[local_player_index.to_u64()].result)
+}
+
+pub fn observer_get_tick_velocity(average: ObserverTickVelocity,
+                                  camera: ObserverCameraState) -> CameraVector3 {
+    if average.valid != 0 { average.velocity } else { camera.result.velocity }
+}
+
+pub fn observer_get_focus(kinematics: ObserverKinematics,
+                          last: CameraExtendedCommand) -> (CameraPoint3, bool) {
+    let focus = CameraPoint3 {
+        x: kinematics.parameters[0], y: kinematics.parameters[1],
+        z: kinematics.parameters[2],
+    }
+    (focus, observer_param_timer(last, 0) > 0.0)
+}
+
+pub fn observer_update_frame(
+    mut kinematics: ObserverKinematics,
+    mut pending: CameraExtendedCommand,
+    mut last: CameraExtendedCommand,
+    mut updated_for_frame: u8,
+    mut average: ObserverTickVelocity,
+    time_delta_sec: f32, game_tick: i32,
+    postcheck: ObserverPostcheckInput)
+    -> (ObserverKinematics, CameraExtendedCommand, CameraExtendedCommand, u8,
+        ObserverTickVelocity, ObserverResult) {
+    updated_for_frame = 1
+    last = observer_update_command(mut pending, mut last)
+    let frozen = (pending.flags & 32) != 0
+    let gliding = observer_param_timer(last, 0) > time_delta_sec
+    let mut_kinematics = kinematics
+    if time_delta_sec != 0.0 {
+        mut_kinematics.dtime = time_delta_sec
+        observer_kinematics_pass(mut mut_kinematics, mut last,
+            if frozen { 1 } else { 0 })
+    }
+    let pc = postcheck
+    pc.focus_position = CameraPoint3 {
+        x: mut_kinematics.parameters[0], y: mut_kinematics.parameters[1],
+        z: mut_kinematics.parameters[2],
+    }
+    pc.focus_offset = CameraVector3 {
+        i: mut_kinematics.parameters[3], j: mut_kinematics.parameters[4],
+        k: mut_kinematics.parameters[5],
+    }
+    pc.focus_distance = mut_kinematics.parameters[6]
+    pc.field_of_view = mut_kinematics.parameters[7]
+    pc.forward = mut_kinematics.forward
+    pc.up = mut_kinematics.up
+    pc.velocities = CameraVector3 {
+        i: mut_kinematics.velocities[0], j: mut_kinematics.velocities[1],
+        k: mut_kinematics.velocities[2],
+    }
+    let result = observer_postcheck_core(pc)
+    mut_kinematics.parameters[7] = result.field_of_view
+    if time_delta_sec != 0.0 {
+        let velocity = if frozen {
+            cam_zero_vector()
+        } else { result.velocity }
+        observer_tick_velocity_add(mut average, game_tick, time_delta_sec,
+            if gliding && !frozen { 1 } else { 0 }, velocity)
+    }
+    (mut_kinematics, pending, last, updated_for_frame, average, result)
+}
+
+@export("chupa_blood_halo_observer_initialize")
+pub fn ffi_observer_initialize() {}
+
+@export("chupa_blood_halo_observer_dispose_from_old_map")
+pub fn ffi_observer_dispose_from_old_map() {}
+
+@export("chupa_blood_halo_observer_initialize_for_new_map")
+pub fn ffi_observer_initialize_for_new_map(
+    mut cameras: [ObserverCameraState]) {
+    observer_initialize_for_new_map(mut cameras)
+}
+
+@export("chupa_blood_halo_observer_obsolete_position")
+pub fn ffi_observer_obsolete_position(mut cameras: [ObserverCameraState],
+                                      local_player_index: i16) {
+    observer_obsolete_position(mut cameras, local_player_index)
+}
+
+@export("chupa_blood_halo_observer_get_camera")
+pub fn ffi_observer_get_camera(cameras: [ObserverCameraState],
+                               local_player_index: i16,
+                               mut result: [ObserverResult]) -> bool {
+    if result.len() == 0 { return false }
+    let (valid, camera_result) = observer_get_camera(cameras,
+        local_player_index)
+    if valid { result[0] = camera_result }
+    valid
+}
+
+@export("chupa_blood_halo_observer_get_tick_velocity")
+pub fn ffi_observer_get_tick_velocity(average: [ObserverTickVelocity],
+                                      cameras: [ObserverCameraState],
+                                      local_player_index: i16,
+                                      mut velocity: [CameraVector3]) {
+    if average.len() == 0 || cameras.len() == 0 || velocity.len() == 0 { return }
+    let index: u64 = if local_player_index < 0 { 0 }
+        else { local_player_index.to_u64() }
+    if index >= average.len() || index >= cameras.len() { return }
+    velocity[0] = observer_get_tick_velocity(average[index], cameras[index])
+}
+
+@export("chupa_blood_halo_observer_get_focus")
+pub fn ffi_observer_get_focus(kinematics: [ObserverKinematics],
+                              last: [CameraExtendedCommand],
+                              mut focus: [CameraPoint3]) -> bool {
+    if kinematics.len() == 0 || last.len() == 0 || focus.len() == 0 { return false }
+    let (point, gliding) = observer_get_focus(kinematics[0], last[0])
+    focus[0] = point
+    gliding
+}
+
+@export("chupa_blood_halo_observer_set_camera")
+pub fn ffi_observer_set_camera(mut pending: [CameraExtendedCommand],
+                               first_command: u8) -> u8 {
+    if pending.len() == 0 { return first_command }
+    let value = pending[0]
+    let (result, first) = observer_prepare_command(mut value, first_command)
+    pending[0] = result
+    first
+}
+
+@export("chupa_blood_halo_observer_update")
+pub fn ffi_observer_update(
+    mut kinematics: [ObserverKinematics],
+    mut pending: [CameraExtendedCommand],
+    mut last: [CameraExtendedCommand],
+    updated_for_frame: u8, mut average: [ObserverTickVelocity],
+    time_delta_sec: f32, game_tick: i32,
+    postcheck: [ObserverPostcheckInput],
+    mut result: [ObserverResult]) -> u8 {
+    if kinematics.len() == 0 || pending.len() == 0 || last.len() == 0 ||
+        average.len() == 0 || postcheck.len() == 0 || result.len() == 0 {
+        return updated_for_frame
+    }
+    let kinematics_value = kinematics[0]
+    let pending_value = pending[0]
+    let last_value = last[0]
+    let average_value = average[0]
+    let updated_value = updated_for_frame
+    let (k, p, l, updated, a, r) = observer_update_frame(
+        mut kinematics_value, mut pending_value, mut last_value,
+        mut updated_value, mut average_value, time_delta_sec, game_tick,
+        postcheck[0])
+    kinematics[0] = k
+    pending[0] = p
+    last[0] = l
+    average[0] = a
+    result[0] = r
+    updated
+}
+
+pub fn observer_check_penetration(
+    focus_position: CameraPoint3, forward: CameraVector3, up: CameraVector3,
+    distance: f32, safe_distance: f32, ignore_media: u8,
+    trace: (CameraPoint3, CameraPoint3, u8) -> (u8, f32)) -> f32 {
+    let backward = CameraVector3 {
+        i: -forward.i * (distance + safe_distance),
+        j: -forward.j * (distance + safe_distance),
+        k: -forward.k * (distance + safe_distance),
+    }
+    let desired = CameraPoint3 {
+        x: backward.i + focus_position.x,
+        y: backward.j + focus_position.y,
+        z: backward.k + focus_position.z,
+    }
+    let first_hit = trace(focus_position, desired, ignore_media)
+    let mut_first_t = if first_hit.0 != 0 { first_hit.1 } else { 1.0 }
+    let mut_best_t = mut_first_t
+    let mut_best_offset = cam_zero_vector()
+    let mut_has_offset = false
+    let mut_best_sign: f32 = 1.0
+    let step = distance * 0.174
+    let perturbation0 = cam_vec_scale(up, step)
+    let perturbation1 = cam_vec_scale(cam_vec_cross(up, forward), step)
+    let probe: u32 = 0
+    while probe < 4 {
+        let sign: f32 = if (probe & 1) != 0 { 1.0 } else { -1.0 }
+        let offset = if (probe & 1) != 0 { perturbation1 } else { perturbation0 }
+        let destination = CameraPoint3 {
+            x: desired.x + offset.i * sign, y: desired.y + offset.j * sign,
+            z: desired.z + offset.k * sign,
+        }
+        let result = trace(focus_position, destination, ignore_media)
+        if result.0 != 0 && result.1 < mut_best_t {
+            mut_best_t = result.1
+            mut_best_offset = offset
+            mut_best_sign = sign
+            mut_has_offset = true
+        }
+        probe += 1
+    }
+    let mut_distance = distance
+    if mut_has_offset {
+        let mut_lower: f32 = 0.0
+        let mut_upper = mut_best_sign
+        let mut_last_miss_t = mut_first_t
+        let mut_last_hit_t = mut_best_t
+        let iteration: u32 = 0
+        while iteration < 10 {
+            let middle = (mut_upper + mut_lower) * 0.5
+            let destination = CameraPoint3 {
+                x: desired.x + mut_best_offset.i * middle,
+                y: desired.y + mut_best_offset.j * middle,
+                z: desired.z + mut_best_offset.k * middle,
+            }
+            let result = trace(focus_position, destination, ignore_media)
+            if result.0 != 0 && std.f32.abs(result.1 - mut_last_hit_t) < 0.1 {
+                mut_upper = middle
+                mut_last_hit_t = result.1
+            } else {
+                mut_lower = middle
+                mut_last_miss_t = if result.0 != 0 { result.1 } else { 1.0 }
+            }
+            iteration += 1
+        }
+        let chosen = if mut_last_miss_t < mut_last_hit_t { mut_lower } else { mut_upper }
+        let distance_scale = std.f32.abs(chosen)
+        mut_distance *= (1.0 - distance_scale) * mut_best_t +
+            distance_scale * mut_first_t
+    } else {
+        mut_distance *= mut_first_t
+    }
+    mut_distance
+}
+
+
+pub fn observer_reconnect_locations(active: [u8], positions: [CameraPoint3],
+                                    mut locations: [ObserverLocation],
+                                    locate: (CameraPoint3) -> ObserverLocation) {
+    let index: u64 = 0
+    let limit = if active.len() < positions.len() {
+        active.len()
+    } else { positions.len() }
+    while index < limit && index < locations.len() {
+        if active[index] != 0 {
+            locations[index] = locate(positions[index])
+        }
+        index += 1
+    }
+}
+
+test "observer penetration scales by the first hit" {
+    let focus = cam_point3(0.0, 0.0, 0.0)
+    let forward = cam_vector3(0.0, 0.0, 1.0)
+    let up = cam_vector3(0.0, 1.0, 0.0)
+    let distance = observer_check_penetration(focus, forward, up, 2.0, 0.02, 0,
+        { (_a: CameraPoint3, _b: CameraPoint3, _ignore: u8) -> (u8, f32) => (1, 0.5) })
+    assert distance == 1.0
+}
+
+
+pub fn observer_reconnect_to_structure_bsp(active: [u8],
+                                           positions: [CameraPoint3],
+                                           mut locations: [ObserverLocation],
+                                           locate: (CameraPoint3) -> ObserverLocation) {
+    observer_reconnect_locations(active, positions, mut locations, locate)
 }

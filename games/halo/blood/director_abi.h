@@ -5,6 +5,9 @@
 #include <stdint.h>
 
 #include "static_camera_abi.h"
+#include "flying_camera_abi.h"
+#include "first_person_camera_abi.h"
+#include "following_camera_abi.h"
 
 struct chupa_halo_director_variable_instance {
     float value;
@@ -31,7 +34,12 @@ struct chupa_halo_director_state {
     struct chupa_halo_director_variable_instance debug_variables[4];
     int16_t game_mode;
     uint8_t initialize_camera;
-    uint8_t pad;
+    uint8_t camera_scripted;
+    uint8_t camera_switch_fast;
+    uint8_t debug_ticks[4];
+    uint8_t debug_last_ticks[4];
+    uint8_t pad[2];
+    float debug_held[4];
 };
 
 struct chupa_halo_director_perspective_input {
@@ -127,5 +135,110 @@ void chupa_blood_halo_director_finalize_command(
 void chupa_blood_halo_director_reset_for_new_map(
     struct chupa_halo_director_state *state, size_t state_len,
     uint8_t game_in_editor);
+
+struct chupa_halo_director_input_frame {
+    int16_t local_player_index;
+    int16_t game_mode;
+    float dtime;
+    uint8_t has_gamepad;
+    uint8_t gamepad_black;
+    uint8_t right_thumb;
+    uint8_t right_trigger;
+    uint8_t left_trigger;
+    uint8_t keys_middle;
+    uint8_t keys_up;
+    uint8_t keys_down;
+    uint8_t keys_switch;
+    uint8_t game_in_editor;
+    uint8_t forge_active;
+    uint8_t pad[6];
+    float keys_wheel;
+    int32_t dpad_up;
+    int32_t dpad_down;
+    float throttle_i;
+    float throttle_j;
+    float debug_facing_yaw;
+    float debug_facing_pitch;
+    float forge_facing_yaw;
+    float forge_facing_pitch;
+    struct chupa_halo_camera_vector3 forge_translation;
+};
+
+struct chupa_halo_director_game_choice_input {
+    uint8_t initialize;
+    uint8_t key;
+    uint8_t distributed_client;
+    uint8_t scripted;
+    uint8_t use_dead_camera;
+    uint8_t coop;
+    uint8_t pad[2];
+    int32_t watched_unit_index;
+    int32_t target_unit_index;
+    int32_t dead_camera_unit_index;
+    uint8_t following;
+    uint8_t pad2[1];
+    int16_t perspective;
+    uint8_t pad3[2];
+};
+
+struct chupa_halo_director_game_choice_result {
+    int32_t reset_camera_proc;
+    uint8_t dead_camera_new;
+    uint8_t dead_camera_force_switch_max;
+    uint8_t coop_spectate;
+    uint8_t pad[1];
+};
+
+void chupa_blood_halo_director_update_controls(
+    struct chupa_halo_director_state *state, size_t state_len,
+    const struct chupa_halo_director_input_frame *input, size_t input_len,
+    uint8_t *switch_camera, size_t switch_camera_len,
+    struct chupa_halo_director_control *control, size_t control_len);
+void chupa_blood_halo_director_choose_camera_game(
+    struct chupa_halo_director_state *state, size_t state_len,
+    const struct chupa_halo_director_game_choice_input *input, size_t input_len,
+    struct chupa_halo_director_game_choice_result *result, size_t result_len);
+void chupa_blood_halo_director_choose_camera(
+    struct chupa_halo_director_state *state, size_t state_len,
+    const struct chupa_halo_director_game_choice_input *input, size_t input_len,
+    struct chupa_halo_director_game_choice_result *result, size_t result_len);
+uint8_t chupa_blood_halo_director_script_camera(
+    struct chupa_halo_director_state *state, size_t state_len,
+    uint8_t scripted, uint8_t following, int16_t perspective);
+void chupa_blood_halo_director_dispose_from_old_map(
+    struct chupa_halo_director_state *state, size_t state_len);
+void chupa_blood_halo_director_apply_loaded_camera(
+    struct chupa_halo_director_state *state, size_t state_len,
+    struct chupa_halo_flying_camera *camera, size_t camera_len,
+    const struct chupa_halo_camera_point3 *position, size_t position_len,
+    const struct chupa_halo_camera_vector3 *forward, size_t forward_len,
+    const struct chupa_halo_camera_vector3 *stored_up, size_t stored_up_len,
+    float field_of_view);
+void chupa_blood_halo_director_set_flying_camera(
+    struct chupa_halo_director_state *state, size_t state_len,
+    struct chupa_halo_flying_camera *camera, size_t camera_len,
+    const struct chupa_halo_camera_point3 *position, size_t position_len,
+    const struct chupa_halo_camera_vector3 *forward, size_t forward_len);
+void chupa_blood_halo_director_camera_deterministic(
+    uint8_t following, int32_t unit_index,
+    const struct chupa_halo_first_person_unit_data *first_person,
+    size_t first_person_len,
+    const struct chupa_halo_following_camera_unit_input *following_input,
+    size_t following_input_len,
+    const struct chupa_halo_following_camera_track_point *track_points,
+    size_t track_points_len,
+    struct chupa_halo_camera_point3 *position, size_t position_len,
+    struct chupa_halo_camera_vector3 *forward, size_t forward_len);
+
+void chupa_blood_halo_director_initialize(void);
+void chupa_blood_halo_director_dispose(void);
+void chupa_blood_halo_director_initialize_for_new_map(
+    struct chupa_halo_director_state *state, size_t state_len,
+    uint8_t game_in_editor, uint8_t following, int16_t perspective,
+    struct chupa_halo_director_game_choice_result *result, size_t result_len);
+uint8_t chupa_blood_halo_director_initialize_for_saved_game(
+    struct chupa_halo_director_state *state, size_t state_len,
+    uint8_t game_in_editor, uint8_t following, int16_t perspective,
+    struct chupa_halo_director_game_choice_result *result, size_t result_len);
 
 #endif

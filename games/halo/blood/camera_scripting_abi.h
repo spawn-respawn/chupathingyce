@@ -8,6 +8,7 @@
 #include "static_camera_abi.h"
 #include "first_person_camera_abi.h"
 #include "dead_camera_abi.h"
+#include "director_abi.h"
 
 struct chupa_halo_scripted_camera_globals {
     uint8_t enabled;
@@ -140,5 +141,28 @@ void chupa_blood_halo_scripted_camera_update(
     const struct chupa_halo_dead_camera_player *dead_players, size_t players_len,
     struct chupa_halo_camera_random *dead_rng, size_t dead_rng_len,
     struct chupa_halo_camera_extended_command *result, size_t result_len);
+
+struct chupa_halo_scripted_camera_globals;
+bool chupa_blood_halo_scripted_camera_name_equal(
+    const uint8_t *candidate, size_t candidate_len,
+    const uint8_t *target, size_t target_len);
+int32_t chupa_blood_halo_scripted_camera_find_animation(
+    int32_t animation_count, const uint8_t *names_flat, size_t names_flat_len,
+    uint64_t name_stride, const uint8_t *target, size_t target_len);
+bool chupa_blood_halo_scripted_camera_set_animation_by_name(
+    struct chupa_halo_scripted_camera_globals *state, size_t state_len,
+    struct chupa_halo_scripted_camera_ticks *ticks, size_t ticks_len,
+    int32_t animation_graph_index, int32_t graph_node_count,
+    const uint8_t *names_flat, size_t names_flat_len, uint64_t name_stride,
+    const uint8_t *animation_name, size_t animation_name_len,
+    const int32_t *frame_counts, size_t frame_counts_len,
+    uint8_t game_time_initialized, int32_t game_time);
+
+uint8_t chupa_blood_halo_scripted_camera_control_from_script(
+    struct chupa_halo_director_state *director_state, size_t director_state_len,
+    struct chupa_halo_scripted_camera_globals *state, size_t state_len,
+    struct chupa_halo_scripted_camera_ticks *ticks, size_t ticks_len,
+    uint8_t scripted, uint8_t following, int16_t perspective,
+    uint8_t game_time_initialized, int32_t game_time);
 
 #endif

@@ -108,4 +108,46 @@ void chupa_blood_halo_observer_postcheck_core(
     const struct chupa_halo_observer_postcheck_input *input, size_t input_len,
     struct chupa_halo_observer_result *result, size_t result_len);
 
+struct chupa_halo_observer_camera_state {
+    struct chupa_halo_camera_vector3 forward;
+    struct chupa_halo_camera_vector3 up;
+    float field_of_view;
+    struct chupa_halo_observer_result result;
+    struct chupa_halo_camera_extended_command last_command;
+};
+
+void chupa_blood_halo_observer_initialize(void);
+void chupa_blood_halo_observer_dispose_from_old_map(void);
+void chupa_blood_halo_observer_initialize_for_new_map(
+    struct chupa_halo_observer_camera_state *cameras, size_t cameras_len);
+void chupa_blood_halo_observer_obsolete_position(
+    struct chupa_halo_observer_camera_state *cameras, size_t cameras_len,
+    int16_t local_player_index);
+bool chupa_blood_halo_observer_get_camera(
+    const struct chupa_halo_observer_camera_state *cameras, size_t cameras_len,
+    int16_t local_player_index,
+    struct chupa_halo_observer_result *result, size_t result_len);
+void chupa_blood_halo_observer_get_tick_velocity(
+    const struct chupa_halo_observer_tick_velocity *average, size_t average_len,
+    const struct chupa_halo_observer_camera_state *cameras, size_t cameras_len,
+    int16_t local_player_index,
+    struct chupa_halo_camera_vector3 *velocity, size_t velocity_len);
+bool chupa_blood_halo_observer_get_focus(
+    const struct chupa_halo_observer_kinematics *kinematics, size_t kinematics_len,
+    const struct chupa_halo_camera_extended_command *last, size_t last_len,
+    struct chupa_halo_camera_point3 *focus, size_t focus_len);
+uint8_t chupa_blood_halo_observer_set_camera(
+    struct chupa_halo_camera_extended_command *pending, size_t pending_len,
+    uint8_t first_command);
+uint8_t chupa_blood_halo_observer_update(
+    struct chupa_halo_observer_kinematics *kinematics, size_t kinematics_len,
+    struct chupa_halo_camera_extended_command *pending, size_t pending_len,
+    struct chupa_halo_camera_extended_command *last, size_t last_len,
+    uint8_t updated_for_frame,
+    struct chupa_halo_observer_tick_velocity *average, size_t average_len,
+    float time_delta_sec, int32_t game_tick,
+    const struct chupa_halo_observer_postcheck_input *postcheck,
+    size_t postcheck_len,
+    struct chupa_halo_observer_result *result, size_t result_len);
+
 #endif
