@@ -97,6 +97,48 @@ pub fn clock_commit(mut state: [SimClock], staged: SimClock) -> bool {
     true
 }
 
+fn clock_from_fields(local_time: i32, server_time: i32, speed: f32,
+                     leftover_dt: f32, last_local_time_elapsed: i16,
+                     initialized: u8, active: u8, paused: u8) -> SimClock {
+    SimClock {
+        local_time: local_time, server_time: server_time, speed: speed,
+        leftover_dt: leftover_dt, last_local_time_elapsed: last_local_time_elapsed,
+        initialized: initialized, active: active, paused: paused,
+    }
+}
+
+@export("chupa_blood_halo_state_clock_valid")
+pub fn ffi_clock_valid(local_time: i32, server_time: i32, speed: f32,
+                       leftover_dt: f32, last_local_time_elapsed: i16,
+                       initialized: u8, active: u8, paused: u8) -> bool {
+    clock_valid(clock_from_fields(local_time, server_time, speed, leftover_dt,
+                                  last_local_time_elapsed, initialized, active, paused))
+}
+
+@export("chupa_blood_halo_state_clock_encode")
+pub fn ffi_clock_encode(local_time: i32, server_time: i32, speed: f32,
+                        leftover_dt: f32, last_local_time_elapsed: i16,
+                        initialized: u8, active: u8, paused: u8,
+                        mut wire: [u8]) -> bool {
+    clock_encode(clock_from_fields(local_time, server_time, speed, leftover_dt,
+                                   last_local_time_elapsed, initialized, active, paused),
+                 mut wire)
+}
+
+@export("chupa_blood_halo_state_clock_decode")
+pub fn ffi_clock_decode(wire: [u8], mut out: [SimClock]) -> bool {
+    clock_decode(wire, mut out)
+}
+
+@export("chupa_blood_halo_state_clock_commit")
+pub fn ffi_clock_commit(mut state: [SimClock], local_time: i32, server_time: i32,
+                        speed: f32, leftover_dt: f32, last_local_time_elapsed: i16,
+                        initialized: u8, active: u8, paused: u8) -> bool {
+    clock_commit(mut state,
+                 clock_from_fields(local_time, server_time, speed, leftover_dt,
+                                   last_local_time_elapsed, initialized, active, paused))
+}
+
 test "clock encode decode roundtrips and validates checksum" {
     let clock = SimClock {
         local_time: -17, server_time: 42, speed: 2.5, leftover_dt: 0.25,
