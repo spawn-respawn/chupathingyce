@@ -1,0 +1,1776 @@
+namespace chupa.halo
+
+// Portable MCC tag validation policy (port of the static validator in
+// games/halo/compatibility/mcc_tag_validate.c). The caller owns the tag cache
+// bytes, the claim bitmap, the alias and instance order scratch buffers and
+// the schema-check verdicts. Xbox addresses are modelled as offsets in the
+// caller's byte buffer inside an aligned 32-bit address window (MCC_TAG_BASE),
+// so null pointers stay 0 and all range/ownership checks match the C policy.
+//
+// Documented C/service boundaries that stay outside this pure module:
+// - tag cache/source loading and source/audio/bitmap containment callbacks
+//   (mcc_validation_file_contains, geometry contains/buffer data);
+// - runtime allocation/copy-out of shared interned names, pointer-bearing
+//   zero blocks, animation/string-list data and jet constants
+//   (mcc_runtime_allocate, mcc_claim_allocation callers);
+// - schema check callbacks and their runtime tag/geometry queries
+//   (field->check, mcc_validation_tag_get/root/buffer_data);
+// - progress and failure reporting (mcc_loading_update, tag_validate_report,
+//   runtime failure text). `check_accept` supplies the host check outcomes for
+//   the generated check IDs; an omitted entry is accepted at the boundary.
+//
+// The generated Xbox tables do not carry field/definition names, so the C
+// map-specific repairs keyed by schema/field names (scenario name/palette
+// limits, grenade shape, animation graph/model recovery, collision edge rings,
+// particle constants, cutscene flag naming) remain runtime boundary work.
+
+pub const MCC_VALIDATION_DEPTH: u32 = 32
+pub const MCC_VALIDATION_CAPACITY: u32 = 0x04000000
+pub const MCC_VALIDATION_VISIT_BUDGET: u32 = 4000000
+pub const MCC_VALIDATION_HEADER_BYTES: u32 = 36
+pub const MCC_VALIDATION_INSTANCE_BYTES: u32 = 32
+pub const MCC_VALIDATION_BSP_HEADER_BYTES: u32 = 24
+pub const MCC_VALIDATION_BLOCK_BYTES: u32 = 12
+pub const MCC_VALIDATION_ALLOCATION_SLOTS: u32 = 256
+pub const MCC_VALIDATION_TAG_BASE: u32 = 0x80000000
+pub const MCC_VALIDATION_NONE: i32 = -1
+pub const MCC_VALIDATION_NULL: u32 = 0
+// Equivalent of the C validator's static empty name: valid as a string but
+// outside the tag address window, so it never reads tag bytes.
+pub const MCC_VALIDATION_EMPTY_NAME: u32 = 0xfffffff0
+pub const MCC_VALIDATION_TAGS_SIGNATURE: u32 = 0x74616773
+pub const MCC_VALIDATION_BSP_SIGNATURE: u32 = 0x73627370
+pub const MCC_VALIDATION_SCENARIO_GROUP: u32 = 0x73636e72
+pub const MCC_VALIDATION_BSP_GROUP: u32 = 0x73627370
+
+pub const MCC_SCHEMA_SOURCE_XBOX: u32 = 0
+pub const MCC_SCHEMA_SOURCE_MCC: u32 = 1
+pub const MCC_SCHEMA_SOURCE_NONE: u32 = 2
+
+@repr(C) @derive(Copy)
+pub struct MccDefinitionRef {
+    source: u32,
+    index: u32,
+}
+
+pub const MCC_DEFINITION_NONE: MccDefinitionRef = MccDefinitionRef {
+    source: MCC_SCHEMA_SOURCE_NONE,
+    index: 0,
+}
+
+@repr(C) @derive(Copy)
+pub struct MccSchemaGroup {
+    found: bool,
+    tag: u32,
+    parent0: u32,
+    parent1: u32,
+    has_definition: bool,
+    definition: MccDefinitionRef,
+}
+
+@repr(C) @derive(Copy)
+pub struct MccSchemaField {
+    kind: u32,
+    size: i32,
+    count: i32,
+    flags: u32,
+    offset: i32,
+    maximum: i32,
+    target_level: i32,
+    target_offset: i32,
+    definition: u32,
+    groups: u32,
+    check: u32,
+}
+
+@repr(C) @derive(Copy)
+struct MccDefinitionSpan {
+    first_field: u32,
+    field_count: u32,
+}
+
+@repr(C) @derive(Copy)
+struct MccValidationFrame {
+    address: u32,
+    definition: MccDefinitionRef,
+}
+
+@repr(C) @derive(Copy)
+struct MccAllocation {
+    address: u32,
+    size: u32,
+    schema: MccDefinitionRef,
+}
+
+@repr(C)
+struct MccValidationContext {
+    region_base: u32,
+    region_length: u32,
+    capacity: u32,
+    used: u32,
+    source_bytes: u32,
+    instances_address: u32,
+    instance_count: i32,
+    stack: [MccValidationFrame; 32],
+    depth: u32,
+    structure: u32,
+    handle: i32,
+    rejected: bool,
+    geometry_access: bool,
+    visits: u32,
+    corrections: u32,
+    checks_seen: u32,
+    allocations: [MccAllocation; 256],
+    allocation_count: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MccValidationOutcome {
+    accepted: bool,
+    rejected: bool,
+    corrections: u32,
+    visits: u32,
+    checks: u32,
+}
+
+fn mcc_empty_frame() -> MccValidationFrame {
+    MccValidationFrame { address: 0, definition: MCC_DEFINITION_NONE }
+}
+
+fn mcc_empty_allocation() -> MccAllocation {
+    MccAllocation { address: 0, size: 0, schema: MCC_DEFINITION_NONE }
+}
+
+fn mcc_empty_context() -> MccValidationContext {
+    MccValidationContext {
+        region_base: MCC_VALIDATION_TAG_BASE,
+        region_length: 0,
+        capacity: 0,
+        used: 0,
+        source_bytes: 0,
+        instances_address: 0,
+        instance_count: 0,
+        stack: [mcc_empty_frame(); 32],
+        depth: 0,
+        structure: 0,
+        handle: MCC_VALIDATION_NONE,
+        rejected: false,
+        geometry_access: false,
+        visits: 0,
+        corrections: 0,
+        checks_seen: 0,
+        allocations: [mcc_empty_allocation(); 256],
+        allocation_count: 0,
+    }
+}
+
+fn mcc_refused() -> MccValidationOutcome {
+    MccValidationOutcome {
+        accepted: false,
+        rejected: true,
+        corrections: 0,
+        visits: 0,
+        checks: 0,
+    }
+}
+
+fn mcc_outcome(context: MccValidationContext) -> MccValidationOutcome {
+    MccValidationOutcome {
+        accepted: !context.rejected,
+        rejected: context.rejected,
+        corrections: context.corrections,
+        visits: context.visits,
+        checks: context.checks_seen,
+    }
+}
+
+// Convert an address inside the validator window to its tag buffer offset.
+fn mcc_offset(address: u32) -> u64 {
+    (address - MCC_VALIDATION_TAG_BASE).to_u64()
+}
+
+fn mcc_tag_address(offset: u32) -> u32 {
+    MCC_VALIDATION_TAG_BASE + offset
+}
+
+fn mcc_read_u8(tags: [u8], address: u32) -> u8 {
+    tags[mcc_offset(address)]
+}
+
+fn mcc_write_u8(mut tags: [u8], address: u32, value: u8) {
+    let at = mcc_offset(address)
+    tags[at] = value
+}
+
+fn mcc_read_u16(tags: [u8], address: u32) -> u16 {
+    let at = mcc_offset(address)
+    tags[at].to_u16() | (tags[at + 1].to_u16() << 8)
+}
+
+fn mcc_write_u16(mut tags: [u8], address: u32, value: u16) {
+    let at = mcc_offset(address)
+    tags[at] = (value & 255).to_u8()
+    tags[at + 1] = ((value >> 8) & 255).to_u8()
+}
+
+fn mcc_read_u32(tags: [u8], address: u32) -> u32 {
+    let at = mcc_offset(address)
+    tags[at].to_u32() | (tags[at + 1].to_u32() << 8) |
+        (tags[at + 2].to_u32() << 16) | (tags[at + 3].to_u32() << 24)
+}
+
+fn mcc_write_u32(mut tags: [u8], address: u32, value: u32) {
+    let at = mcc_offset(address)
+    tags[at] = (value & 255).to_u8()
+    tags[at + 1] = ((value >> 8) & 255).to_u8()
+    tags[at + 2] = ((value >> 16) & 255).to_u8()
+    tags[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+fn mcc_read_i32(tags: [u8], address: u32) -> i32 {
+    mcc_read_u32(tags, address).to_i32()
+}
+
+fn mcc_integer(tags: [u8], address: u32, size: i32, unsign: bool) -> i32 {
+    if size == 1 {
+        let value = mcc_read_u8(tags, address)
+        if unsign { value.to_i32() }
+        else if value >= 128 { value.to_i32() - 256 }
+        else { value.to_i32() }
+    } else if size == 2 {
+        let value = mcc_read_u16(tags, address)
+        if unsign { value.to_i32() }
+        else if value >= 32768 { value.to_i32() - 65536 }
+        else { value.to_i32() }
+    } else {
+        mcc_read_i32(tags, address)
+    }
+}
+
+fn mcc_set_integer(mut tags: [u8], address: u32, size: i32, value: i32) {
+    if size == 1 {
+        mcc_write_u8(mut tags, address, (value & 255).to_u8())
+    } else if size == 2 {
+        mcc_write_u16(mut tags, address, (value & 65535).to_u16())
+    } else {
+        mcc_write_u32(mut tags, address, value.to_u32())
+    }
+}
+
+// C mcc_range: address must be inside [base, base + length] and its bytes
+// must not pass the end. Zero-byte ranges may sit at the one-past-end point.
+pub fn mcc_range(base: u32, length: u32, address: u32, bytes: u32) -> bool {
+    if address < base { return false }
+    let relative = address - base
+    if relative > length { return false }
+    bytes <= length - relative
+}
+
+fn mcc_claim_bytes(capacity: u32) -> u64 {
+    (capacity.to_u64() + 7) / 8
+}
+
+// C mcc_claim: mark every byte in the bitmap, refusing any already claimed.
+pub fn mcc_claim(mut claims: [u8], capacity: u32, address: u32, size: u32) -> bool {
+    if size == 0 { return true }
+    if !mcc_range(MCC_VALIDATION_TAG_BASE, capacity, address, size) { return false }
+    if claims.len() < mcc_claim_bytes(capacity) { return false }
+    let first = (address - MCC_VALIDATION_TAG_BASE).to_u64()
+    let end = first + size.to_u64()
+    let mut_bit = first
+    while mut_bit < end {
+        let byte_index = mut_bit >> 3
+        let mask_u32: u32 = 1 << (mut_bit & 7).to_u32()
+        let bit_mask = mask_u32.to_u8()
+        if (claims[byte_index] & bit_mask) != 0 { return false }
+        claims[byte_index] = claims[byte_index] | bit_mask
+        mut_bit += 1
+    }
+    true
+}
+
+pub fn mcc_any_claimed(claims: [u8], capacity: u32, address: u32, size: u32) -> bool {
+    if !mcc_range(MCC_VALIDATION_TAG_BASE, capacity, address, size) { return true }
+    if size == 0 { return false }
+    if claims.len() < mcc_claim_bytes(capacity) { return true }
+    let first = (address - MCC_VALIDATION_TAG_BASE).to_u64()
+    let end = first + size.to_u64()
+    let mut_bit = first
+    while mut_bit < end {
+        let byte_index = mut_bit >> 3
+        let mask_u32: u32 = 1 << (mut_bit & 7).to_u32()
+        if (claims[byte_index] & mask_u32.to_u8()) != 0 { return true }
+        mut_bit += 1
+    }
+    false
+}
+
+fn mcc_claims_clear_from(mut claims: [u8], used: u32, capacity: u32) -> bool {
+    if claims.len() < mcc_claim_bytes(capacity) { return false }
+    let mut_bit = used.to_u64()
+    let end = capacity.to_u64()
+    while mut_bit < end {
+        let byte_index = mut_bit >> 3
+        let mask_u32: u32 = 1 << (mut_bit & 7).to_u32()
+        claims[byte_index] = claims[byte_index] & (~mask_u32.to_u8())
+        mut_bit += 1
+    }
+    true
+}
+
+fn mcc_definition_equal(a: MccDefinitionRef, b: MccDefinitionRef) -> bool {
+    a.source == b.source && a.index == b.index
+}
+
+fn mcc_claim_allocation(mut context: MccValidationContext, mut claims: [u8],
+                        address: u32, size: u32, schema: MccDefinitionRef) -> bool {
+    let mut_index: u64 = 0
+    while mut_index < context.allocation_count.to_u64() {
+        let entry = context.allocations[mut_index]
+        if entry.address == address {
+            if !mcc_definition_equal(entry.schema, schema) { return false }
+            if entry.size == size { return true }
+            if schema.source == MCC_SCHEMA_SOURCE_NONE { return false }
+            if size > entry.size {
+                if !mcc_claim(mut claims, context.capacity,
+                    address + entry.size, size - entry.size) { return false }
+                context.allocations[mut_index].size = size
+            }
+            return true
+        }
+        mut_index += 1
+    }
+    if !mcc_claim(mut claims, context.capacity, address, size) { return false }
+    if context.allocation_count >= MCC_VALIDATION_ALLOCATION_SLOTS { return false }
+    let slot = context.allocation_count.to_u64()
+    context.allocations[slot] = MccAllocation {
+        address: address,
+        size: size,
+        schema: schema,
+    }
+    context.allocation_count += 1
+    true
+}
+
+fn mcc_zero_block(tags: [u8], address: u32, bytes: u32) -> bool {
+    if address < MCC_VALIDATION_TAG_BASE { return false }
+    let offset = (address - MCC_VALIDATION_TAG_BASE).to_u64()
+    if offset + bytes.to_u64() > tags.len() { return false }
+    let mut_i: u32 = 0
+    while mut_i < bytes {
+        if tags[offset + mut_i.to_u64()] != 0 { return false }
+        mut_i += 1
+    }
+    true
+}
+
+fn mcc_memchr_zero(tags: [u8], address: u32, bytes: i32) -> bool {
+    if bytes <= 0 || address < MCC_VALIDATION_TAG_BASE { return false }
+    let offset = (address - MCC_VALIDATION_TAG_BASE).to_u64()
+    if offset + bytes.to_u64() > tags.len() { return false }
+    let mut_i: i32 = 0
+    while mut_i < bytes {
+        if tags[offset + mut_i.to_u64()] == 0 { return true }
+        mut_i += 1
+    }
+    false
+}
+
+fn mcc_zero_memory(mut tags: [u8], address: u32, bytes: i32) {
+    let mut_i: i32 = 0
+    while mut_i < bytes {
+        mcc_write_u8(mut tags, address + mut_i.to_u32(), 0)
+        mut_i += 1
+    }
+}
+
+fn mcc_definition_span(definition: MccDefinitionRef) -> MccDefinitionSpan {
+    if definition.source == MCC_SCHEMA_SOURCE_XBOX {
+        if definition.index.to_u64() >= XBOX_SCHEMA_DEFINITIONS.len() {
+            return MccDefinitionSpan { first_field: 0, field_count: 0 }
+        }
+        let entry = XBOX_SCHEMA_DEFINITIONS[definition.index.to_u64()]
+        MccDefinitionSpan {
+            first_field: entry.first_field,
+            field_count: entry.field_count,
+        }
+    } else if definition.source == MCC_SCHEMA_SOURCE_MCC {
+        let definitions = mcc_schema_definitions()
+        if definition.index.to_u64() >= definitions.len() {
+            return MccDefinitionSpan { first_field: 0, field_count: 0 }
+        }
+        let entry = definitions[definition.index.to_u64()]
+        MccDefinitionSpan {
+            first_field: entry.first_field,
+            field_count: entry.field_count,
+        }
+    } else {
+        MccDefinitionSpan { first_field: 0, field_count: 0 }
+    }
+}
+
+fn mcc_definition_size(definition: MccDefinitionRef) -> i32 {
+    if definition.source == MCC_SCHEMA_SOURCE_XBOX {
+        if definition.index.to_u64() >= XBOX_SCHEMA_DEFINITIONS.len() { return 0 }
+        XBOX_SCHEMA_DEFINITIONS[definition.index.to_u64()].size.to_i32()
+    } else if definition.source == MCC_SCHEMA_SOURCE_MCC {
+        let definitions = mcc_schema_definitions()
+        if definition.index.to_u64() >= definitions.len() { return 0 }
+        definitions[definition.index.to_u64()].size.to_i32()
+    } else {
+        0
+    }
+}
+
+fn mcc_terminator_field() -> MccSchemaField {
+    MccSchemaField {
+        kind: SCHEMA_FIELD_TERMINATOR,
+        size: 0,
+        count: 0,
+        flags: 0,
+        offset: 0,
+        maximum: 0,
+        target_level: 0,
+        target_offset: 0,
+        definition: SCHEMA_NONE_INDEX,
+        groups: SCHEMA_NONE_INDEX,
+        check: SCHEMA_NONE_INDEX,
+    }
+}
+
+fn mcc_schema_field(definition: MccDefinitionRef, offset: u32) -> MccSchemaField {
+    let span = mcc_definition_span(definition)
+    if offset >= span.field_count { return mcc_terminator_field() }
+    let field_index = span.first_field + offset
+    if definition.source == MCC_SCHEMA_SOURCE_XBOX {
+        if field_index.to_u64() >= XBOX_SCHEMA_FIELDS.len() {
+            return mcc_terminator_field()
+        }
+        let field = XBOX_SCHEMA_FIELDS[field_index.to_u64()]
+        MccSchemaField {
+            kind: field.kind,
+            size: field.size.to_i32(),
+            count: field.count.to_i32(),
+            flags: field.flags,
+            offset: field.offset,
+            maximum: field.maximum,
+            target_level: field.target_level,
+            target_offset: field.target_offset,
+            definition: field.definition,
+            groups: field.groups,
+            check: field.check,
+        }
+    } else {
+        let fields = mcc_schema_fields()
+        if field_index.to_u64() >= fields.len() {
+            return mcc_terminator_field()
+        }
+        let field = fields[field_index.to_u64()]
+        MccSchemaField {
+            kind: field.kind,
+            size: field.size.to_i32(),
+            count: 1,
+            flags: field.flags,
+            offset: field.offset.to_i32(),
+            maximum: field.maximum,
+            target_level: 0,
+            target_offset: 0,
+            definition: field.definition,
+            groups: field.groups,
+            check: SCHEMA_NONE_INDEX,
+        }
+    }
+}
+
+fn mcc_interned_name(definition: MccDefinitionRef) -> bool {
+    if mcc_definition_size(definition) != 32 { return false }
+    let span = mcc_definition_span(definition)
+    let mut_index: u32 = 0
+    while mut_index < span.field_count {
+        let field = mcc_schema_field(definition, mut_index)
+        if field.kind == SCHEMA_FIELD_TERMINATOR { break }
+        if field.kind != SCHEMA_FIELD_STRING || field.offset != 0 || field.size != 32 {
+            return false
+        }
+        mut_index += 1
+    }
+    true
+}
+
+fn mcc_value_block(definition: MccDefinitionRef) -> bool {
+    let span = mcc_definition_span(definition)
+    let mut_index: u32 = 0
+    while mut_index < span.field_count {
+        let field = mcc_schema_field(definition, mut_index)
+        if field.kind == SCHEMA_FIELD_TERMINATOR { break }
+        if field.kind == SCHEMA_FIELD_BLOCK || field.kind == SCHEMA_FIELD_DATA ||
+            field.kind == SCHEMA_FIELD_FILE_DATA ||
+            field.kind == SCHEMA_FIELD_REFERENCE ||
+            field.kind == SCHEMA_FIELD_STRUCT || field.kind == SCHEMA_FIELD_CHECK {
+            return false
+        }
+        mut_index += 1
+    }
+    true
+}
+
+pub fn mcc_group(group_tag: u32) -> MccSchemaGroup {
+    let extra = mcc_schema_groups()
+    let mut_extra: u64 = 0
+    while mut_extra < extra.len() {
+        let row = extra[mut_extra]
+        if row[0] == group_tag {
+            let has_definition = row[3] != 0xffffffff
+            return MccSchemaGroup {
+                found: true,
+                tag: group_tag,
+                parent0: row[1],
+                parent1: row[2],
+                has_definition: has_definition,
+                definition: if has_definition {
+                    MccDefinitionRef { source: MCC_SCHEMA_SOURCE_MCC, index: row[3] }
+                } else { MCC_DEFINITION_NONE },
+            }
+        }
+        mut_extra += 1
+    }
+    let mut_index: u64 = 0
+    while mut_index < XBOX_SCHEMA_GROUPS.len() {
+        let group = XBOX_SCHEMA_GROUPS[mut_index]
+        if group.tag == group_tag {
+            let has_definition = group.definition != 0xffffffff
+            return MccSchemaGroup {
+                found: true,
+                tag: group.tag,
+                parent0: group.parent0,
+                parent1: group.parent1,
+                has_definition: has_definition,
+                definition: if has_definition {
+                    MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: group.definition }
+                } else { MCC_DEFINITION_NONE },
+            }
+        }
+        mut_index += 1
+    }
+    MccSchemaGroup {
+        found: false,
+        tag: group_tag,
+        parent0: 0xffffffff,
+        parent1: 0xffffffff,
+        has_definition: false,
+        definition: MCC_DEFINITION_NONE,
+    }
+}
+
+fn mcc_problem(mut context: MccValidationContext, rejected: bool) {
+    if rejected { context.rejected = true }
+    else { context.corrections += 1 }
+}
+
+fn mcc_file_contains(file_offset: i32, size: i32, source_bytes: u32) -> bool {
+    if file_offset < 0 || size < 0 { return false }
+    let offset = file_offset.to_u32()
+    let bytes = size.to_u32()
+    offset <= source_bytes && bytes <= source_bytes - offset
+}
+
+fn mcc_instance_address(tags: [u8], context: MccValidationContext, handle: i32) -> u32 {
+    if handle == MCC_VALIDATION_NONE || context.instances_address == 0 ||
+        context.instance_count <= 0 { return 0 }
+    let slot = handle.to_u32() & 0xffff
+    if slot >= context.instance_count.to_u32() { return 0 }
+    let address = context.instances_address + slot * MCC_VALIDATION_INSTANCE_BYTES
+    if !mcc_range(MCC_VALIDATION_TAG_BASE, context.capacity,
+        address, MCC_VALIDATION_INSTANCE_BYTES) { return 0 }
+    if mcc_read_i32(tags, address + 12) != handle { return 0 }
+    address
+}
+
+fn mcc_name_valid(tags: [u8], context: MccValidationContext, name: u32) -> bool {
+    if name == MCC_VALIDATION_EMPTY_NAME { return true }
+    let mut_available: u32 = 0
+    let mut_in_region = false
+    if mcc_range(context.region_base, context.region_length, name, 1) {
+        mut_available = context.region_length - (name - context.region_base)
+        mut_in_region = true
+    } else if mcc_range(MCC_VALIDATION_TAG_BASE, context.used, name, 1) {
+        mut_available = context.used - (name - MCC_VALIDATION_TAG_BASE)
+        mut_in_region = true
+    }
+    if !mut_in_region { return false }
+    let limit = if mut_available < 256 { mut_available } else { 256 }
+    let start = (name - MCC_VALIDATION_TAG_BASE).to_u64()
+    let mut_i: u32 = 0
+    while mut_i < limit {
+        if tags[start + mut_i.to_u64()] == 0 { return true }
+        mut_i += 1
+    }
+    false
+}
+
+fn mcc_name_length(tags: [u8], name: u32) -> i32 {
+    if name == MCC_VALIDATION_EMPTY_NAME { return 0 }
+    if name < MCC_VALIDATION_TAG_BASE { return 0 }
+    let start = (name - MCC_VALIDATION_TAG_BASE).to_u64()
+    if start >= tags.len() { return 0 }
+    let remaining = tags.len() - start
+    let limit = if remaining < 256 { remaining } else { 256 }
+    let mut_i: u64 = 0
+    while mut_i < limit {
+        if tags[start + mut_i] == 0 { return mut_i.to_i32() }
+        mut_i += 1
+    }
+    0
+}
+
+fn mcc_instance_matches_group(tags: [u8], instance_address: u32, group: u32) -> bool {
+    if group == 0 { return false }
+    if mcc_read_u32(tags, instance_address) == group { return true }
+    if mcc_read_u32(tags, instance_address + 4) == group { return true }
+    mcc_read_u32(tags, instance_address + 8) == group
+}
+
+fn mcc_field_groups_accept(tags: [u8], instance_address: u32,
+                           schema_def: MccDefinitionRef, field: MccSchemaField) -> bool {
+    if field.groups == SCHEMA_NONE_INDEX { return true }
+    if schema_def.source != MCC_SCHEMA_SOURCE_XBOX { return false }
+    if field.groups.to_u64() >= XBOX_TAG_LISTS.len() { return false }
+    let list = xbox_tag_list(field.groups)
+    let mut_index: u32 = 0
+    while mut_index < list.tag_count {
+        let group = xbox_tag_list_tag(list, mut_index)
+        if group != 0 && mcc_instance_matches_group(tags, instance_address, group) {
+            return true
+        }
+        mut_index += 1
+    }
+    false
+}
+
+fn mcc_check_accepted(check_accept: [bool], check_id: u32) -> bool {
+    if check_id == SCHEMA_NONE_INDEX || check_id.to_u64() >= check_accept.len() {
+        return true
+    }
+    check_accept[check_id.to_u64()]
+}
+
+fn mcc_fields(mut tags: [u8], mut claims: [u8],
+              mut context: MccValidationContext, address: u32,
+              schema_def: MccDefinitionRef, stage: u32, nesting: u32,
+              check_accept: [bool]) {
+    let previous_structure = context.structure
+    let schema_size = mcc_definition_size(schema_def)
+    if schema_size <= 0 || nesting >= MCC_VALIDATION_DEPTH ||
+        !mcc_range(context.region_base, context.region_length,
+            address, schema_size.to_u32()) {
+        mcc_problem(mut context, true)
+        return
+    }
+    context.structure = address
+    let span = mcc_definition_span(schema_def)
+    let mut_field_index: u32 = 0
+    while mut_field_index < span.field_count && !context.rejected {
+        let field = mcc_schema_field(schema_def, mut_field_index)
+        mut_field_index += 1
+        if field.kind == SCHEMA_FIELD_TERMINATOR { break }
+        let mut_extent: u64 = 0
+        if field.count > 0 && field.size >= 0 {
+            mut_extent = field.size.to_u64() * field.count.to_u64()
+        }
+        if field.kind == SCHEMA_FIELD_STRUCT && field.definition != SCHEMA_NONE_INDEX &&
+            field.count > 0 {
+            let inner_def = MccDefinitionRef {
+                source: schema_def.source,
+                index: field.definition,
+            }
+            let inner_size = mcc_definition_size(inner_def)
+            if inner_size <= 0 || inner_size > field.size {
+                mut_extent = 0xffffffffffffffff
+            } else {
+                mut_extent = field.size.to_u64() * (field.count - 1).to_u64() +
+                    inner_size.to_u64()
+            }
+        }
+        let mut_field_ok = field.count > 0 && field.size >= 0 && field.offset >= 0 &&
+            field.offset <= schema_size
+        if mut_field_ok {
+            if mut_extent > (schema_size - field.offset).to_u64() {
+                mut_field_ok = false
+            }
+        }
+        if !mut_field_ok {
+            mcc_problem(mut context, true)
+            break
+        }
+        let mut_index: i32 = 0
+        while mut_index < field.count && !context.rejected {
+            let member = address + field.offset.to_u32() +
+                mut_index.to_u32() * field.size.to_u32()
+            if field.kind == SCHEMA_FIELD_STRUCT {
+                let inner_def = MccDefinitionRef {
+                    source: schema_def.source,
+                    index: field.definition,
+                }
+                mcc_fields(mut tags, mut claims, mut context, member,
+                    inner_def, stage, nesting + 1, check_accept)
+            } else if field.kind == SCHEMA_FIELD_BLOCK {
+                let element = MccDefinitionRef {
+                    source: schema_def.source,
+                    index: field.definition,
+                }
+                if stage == 0 {
+                    let maximum = field.maximum
+                    mcc_write_u32(mut tags, member + 8, 0)
+                    let element_size = mcc_definition_size(element)
+                    let block_count = mcc_read_i32(tags, member)
+                    let mut_invalid = element_size <= 0 || block_count < 0 ||
+                        (element_size > 0 &&
+                         block_count.to_u32() > context.region_length / element_size.to_u32())
+                    if mut_invalid {
+                        mcc_problem(mut context, true)
+                        break
+                    }
+                    let bytes = block_count.to_u32() * element_size.to_u32()
+                    // BioHalo interned/zero-block copy-out and shared-data
+                    // isolation are tag-runtime allocation boundaries.
+                    if bytes != 0 {
+                        let block_address = mcc_read_u32(tags, member + 4)
+                        let mut_ok = mcc_range(context.region_base,
+                            context.region_length, block_address, bytes)
+                        if mut_ok {
+                            mut_ok = mcc_claim_allocation(mut context, mut claims,
+                                block_address, bytes, element)
+                        }
+                        if !mut_ok {
+                            mcc_problem(mut context, true)
+                            break
+                        }
+                    }
+                    if maximum > 0 && block_count > maximum &&
+                        (field.flags & SCHEMA_FLAG_TOOL_MAXIMUM) == 0 {
+                        mcc_write_u32(mut tags, member, maximum.to_u32())
+                        mcc_problem(mut context, false)
+                    }
+                    if mcc_read_i32(tags, member) == 0 {
+                        mcc_write_u32(mut tags, member + 4, 0)
+                    }
+                } else {
+                    let element_size = mcc_definition_size(element)
+                    if element_size <= 0 {
+                        mcc_problem(mut context, true)
+                    } else {
+                        let mut_item: i32 = 0
+                        while mut_item < mcc_read_i32(tags, member) && !context.rejected {
+                            let item_address = mcc_read_u32(tags, member + 4) +
+                                mut_item.to_u32() * element_size.to_u32()
+                            mcc_walk(mut tags, mut claims, mut context,
+                                item_address, element, stage == 2, check_accept)
+                            mut_item += 1
+                        }
+                    }
+                }
+            } else if field.kind == SCHEMA_FIELD_DATA ||
+                field.kind == SCHEMA_FIELD_FILE_DATA {
+                if stage == 0 {
+                    let maximum = field.maximum
+                    mcc_write_u32(mut tags, member + 16, 0)
+                    let data_size = mcc_read_i32(tags, member)
+                    if data_size < 0 {
+                        mcc_problem(mut context, true)
+                        break
+                    }
+                    let file_offset = mcc_read_i32(tags, member + 8)
+                    let data_address = mcc_read_u32(tags, member + 12)
+                    if field.kind == SCHEMA_FIELD_FILE_DATA {
+                        if !mcc_file_contains(file_offset, data_size, context.source_bytes) {
+                            mcc_problem(mut context, true)
+                        }
+                    } else if data_size != 0 {
+                        let data_bytes = data_size.to_u32()
+                        if mcc_range(context.region_base, context.region_length,
+                            data_address, data_bytes) {
+                            // Shared-data copy-out is a tag-runtime allocation
+                            // boundary; claims still enforce ownership.
+                            if !mcc_claim_allocation(mut context, mut claims,
+                                data_address, data_bytes, MCC_DEFINITION_NONE) {
+                                mcc_problem(mut context, true)
+                            }
+                        } else {
+                            // Geometry-backed data containment is a host
+                            // service boundary; pure policy only sees tags.
+                            mcc_problem(mut context, true)
+                        }
+                    }
+                    if maximum > 0 && data_size > maximum {
+                        mcc_write_u32(mut tags, member, maximum.to_u32())
+                        mcc_problem(mut context, false)
+                    }
+                    if mcc_read_i32(tags, member) == 0 &&
+                        field.kind == SCHEMA_FIELD_DATA {
+                        mcc_write_u32(mut tags, member + 12, 0)
+                    }
+                }
+            } else if field.kind == SCHEMA_FIELD_CHECK {
+                if stage == 2 {
+                    context.geometry_access = false
+                    context.checks_seen += 1
+                    let accepted = mcc_check_accepted(check_accept, field.check)
+                    if !accepted && !context.rejected {
+                        mcc_problem(mut context, true)
+                    }
+                }
+            } else if stage == 1 {
+                let unsign = (field.flags & SCHEMA_FLAG_UNSIGNED) != 0
+                let mut_optional = (field.flags & SCHEMA_FLAG_NONE) != 0
+                if field.kind == SCHEMA_FIELD_REFERENCE ||
+                    field.kind == SCHEMA_FIELD_TAG_INDEX {
+                    let handle_address = if field.kind == SCHEMA_FIELD_REFERENCE {
+                        member + 12
+                    } else { member }
+                    let mut_handle = mcc_read_i32(tags, handle_address)
+                    let instance_address = mcc_instance_address(tags, context, mut_handle)
+                    if mut_handle != MCC_VALIDATION_NONE &&
+                        (instance_address == 0 ||
+                         !mcc_field_groups_accept(tags, instance_address, schema_def, field)) {
+                        mut_handle = MCC_VALIDATION_NONE
+                        mcc_set_integer(mut tags, handle_address, 4, MCC_VALIDATION_NONE)
+                        mcc_problem(mut context, false)
+                    }
+                    if field.kind == SCHEMA_FIELD_REFERENCE {
+                        if mut_handle != MCC_VALIDATION_NONE && instance_address != 0 {
+                            mcc_write_u32(mut tags, member,
+                                mcc_read_u32(tags, instance_address))
+                            let name_address = mcc_read_u32(tags, instance_address + 16)
+                            mcc_write_u32(mut tags, member + 4, name_address)
+                            let name_length = mcc_name_length(tags, name_address)
+                            mcc_write_u32(mut tags, member + 8, name_length.to_u32())
+                        } else {
+                            mcc_write_u32(mut tags, member + 4,
+                                MCC_VALIDATION_EMPTY_NAME)
+                            mcc_write_u32(mut tags, member + 8, 0)
+                        }
+                    }
+                } else if field.kind == SCHEMA_FIELD_ENUM ||
+                    field.kind == SCHEMA_FIELD_BLOCK_INDEX {
+                    let value = mcc_integer(tags, member, field.size, unsign)
+                    let absent = if unsign && field.size == 1 { 255 }
+                        else if unsign && field.size == 2 { 65535 }
+                        else { MCC_VALIDATION_NONE }
+                    let mut_maximum = field.maximum
+                    if field.kind == SCHEMA_FIELD_BLOCK_INDEX {
+                        let mut_target: u32 = 0
+                        let mut_target_ok = false
+                        if field.target_level == SCHEMA_ROOT_BLOCK {
+                            if context.depth > 0 {
+                                mut_target = context.stack[0].address
+                                mut_target_ok = mut_target != 0
+                            }
+                        } else if field.target_level == SCHEMA_STRUCTURE_BLOCK {
+                            if context.structure != 0 {
+                                mut_target = context.structure
+                                mut_target_ok = true
+                            }
+                        } else if field.target_level >= 0 &&
+                            field.target_level < context.depth.to_i32() {
+                            let level = field.target_level.to_u32()
+                            let stack_index = context.depth - 1 - level
+                            mut_target = context.stack[stack_index.to_u64()].address
+                            mut_target_ok = mut_target != 0
+                        }
+                        if !mut_target_ok || field.target_offset < 0 {
+                            mcc_problem(mut context, true)
+                            break
+                        }
+                        let target_address_u64 = mut_target.to_u64() +
+                            field.target_offset.to_u64()
+                        if target_address_u64 > 0xffffffff ||
+                            !mcc_range(context.region_base, context.region_length,
+                                target_address_u64.to_u32(),
+                                MCC_VALIDATION_BLOCK_BYTES) {
+                            mcc_problem(mut context, true)
+                            break
+                        }
+                        let target_address = target_address_u64.to_u32()
+                        mut_maximum = mcc_read_i32(tags, target_address)
+                        if mut_maximum == 0 { mut_optional = true }
+                    }
+                    let valid = (value >= 0 && value < mut_maximum &&
+                        value != absent) || (mut_optional && value == absent)
+                    if !valid {
+                        let replacement = if mut_optional {
+                            MCC_VALIDATION_NONE
+                        } else { 0 }
+                        mcc_set_integer(mut tags, member, field.size, replacement)
+                        mcc_problem(mut context, false)
+                    }
+                } else if field.kind == SCHEMA_FIELD_STRING && field.size != 0 {
+                    let width = field.size
+                    if !mcc_memchr_zero(tags, member, width) {
+                        mcc_write_u8(mut tags, member + (width - 1).to_u32(), 0)
+                        mcc_problem(mut context, false)
+                    }
+                } else if field.kind == SCHEMA_FIELD_RESET {
+                    if field.size <= 4 {
+                        mcc_set_integer(mut tags, member, field.size, field.target_offset)
+                    } else {
+                        mcc_zero_memory(mut tags, member, field.size)
+                    }
+                }
+            }
+            mut_index += 1
+        }
+    }
+    context.structure = previous_structure
+}
+
+fn mcc_walk(mut tags: [u8], mut claims: [u8],
+            mut context: MccValidationContext, address: u32,
+            schema_def: MccDefinitionRef, checks: bool, check_accept: [bool]) {
+    let schema_size = mcc_definition_size(schema_def)
+    if schema_size <= 0 {
+        mcc_problem(mut context, true)
+        return
+    }
+    context.visits += 1
+    if context.visits > MCC_VALIDATION_VISIT_BUDGET {
+        mcc_problem(mut context, true)
+        return
+    }
+    let mut_ancestor: u32 = 0
+    while mut_ancestor < context.depth {
+        if context.stack[mut_ancestor.to_u64()].address == address {
+            mcc_problem(mut context, true)
+            return
+        }
+        mut_ancestor += 1
+    }
+    let alignment: u32 = if schema_size % 4 == 0 { 4 }
+        else if schema_size % 2 == 0 { 2 } else { 1 }
+    if (address & (alignment - 1)) != 0 {
+        mcc_problem(mut context, true)
+        return
+    }
+    if context.depth >= MCC_VALIDATION_DEPTH {
+        mcc_problem(mut context, true)
+        return
+    }
+    context.stack[context.depth.to_u64()] = MccValidationFrame {
+        address: address,
+        definition: schema_def,
+    }
+    context.depth += 1
+    if checks {
+        mcc_fields(mut tags, mut claims, mut context, address,
+            schema_def, 2, 0, check_accept)
+    } else {
+        mcc_fields(mut tags, mut claims, mut context, address,
+            schema_def, 0, 0, check_accept)
+        if !context.rejected {
+            mcc_fields(mut tags, mut claims, mut context, address,
+                schema_def, 1, 0, check_accept)
+        }
+    }
+    context.depth -= 1
+}
+
+fn mcc_instance_root(tags: [u8], context: MccValidationContext, slot: u32) -> u32 {
+    let address = context.instances_address + slot * MCC_VALIDATION_INSTANCE_BYTES
+    mcc_read_u32(tags, address + 20)
+}
+
+pub fn mcc_tags_validate(mut tags: [u8], used: u32, capacity: u32,
+                         mut claims: [u8], mut aliases: [u8], mut order: [u32],
+                         source_bytes: u32, check_accept: [bool]) -> MccValidationOutcome {
+    if capacity > MCC_VALIDATION_CAPACITY || used > capacity ||
+        used < MCC_VALIDATION_HEADER_BYTES ||
+        capacity.to_u64() > tags.len() ||
+        claims.len() < mcc_claim_bytes(capacity) {
+        return mcc_refused()
+    }
+    let context = mcc_empty_context()
+    context.region_base = MCC_VALIDATION_TAG_BASE
+    context.region_length = used
+    context.capacity = capacity
+    context.used = used
+    context.source_bytes = source_bytes
+    context.handle = MCC_VALIDATION_NONE
+    let claim_bytes = mcc_claim_bytes(capacity)
+    let mut_clear_claims: u64 = 0
+    while mut_clear_claims < claim_bytes {
+        claims[mut_clear_claims] = 0
+        mut_clear_claims += 1
+    }
+
+    let header = MCC_VALIDATION_TAG_BASE
+    let instances = mcc_read_u32(tags, header)
+    let scenario_handle = mcc_read_i32(tags, header + 4)
+    let count = mcc_read_i32(tags, header + 12)
+    let signature = mcc_read_u32(tags, header + 32)
+    let mut_header_ok = signature == MCC_VALIDATION_TAGS_SIGNATURE &&
+        count > 0 && count <= 65535
+    let mut_instance_bytes: u32 = 0
+    if mut_header_ok {
+        mut_instance_bytes = count.to_u32() * MCC_VALIDATION_INSTANCE_BYTES
+        if (instances & 3) != 0 ||
+            !mcc_range(MCC_VALIDATION_TAG_BASE, used, instances, mut_instance_bytes) {
+            mut_header_ok = false
+        }
+    }
+    if mut_header_ok {
+        if !mcc_claim(mut claims, capacity, header, MCC_VALIDATION_HEADER_BYTES) {
+            mut_header_ok = false
+        }
+    }
+    if mut_header_ok {
+        if !mcc_claim(mut claims, capacity, instances, mut_instance_bytes) {
+            mut_header_ok = false
+        }
+    }
+    if !mut_header_ok {
+        mcc_problem(mut context, true)
+        return mcc_outcome(context)
+    }
+    let count_u64 = count.to_u64()
+    if aliases.len() < count_u64 || order.len() < count_u64 {
+        return mcc_refused()
+    }
+    let mut_clear: u64 = 0
+    while mut_clear < count_u64 {
+        aliases[mut_clear] = 0
+        order[mut_clear] = mut_clear.to_u32()
+        mut_clear += 1
+    }
+    context.instances_address = instances
+    context.instance_count = count
+
+    let mut_gap = count_u64 / 2
+    while mut_gap > 0 {
+        let mut_index = mut_gap
+        while mut_index < count_u64 {
+            let key_slot = order[mut_index]
+            let key_root = mcc_instance_root(tags, context, key_slot)
+            let mut_scan = mut_index
+            while mut_scan >= mut_gap {
+                let previous_slot = order[mut_scan - mut_gap]
+                let previous_root = mcc_instance_root(tags, context, previous_slot)
+                if previous_root <= key_root { break }
+                order[mut_scan] = previous_slot
+                mut_scan -= mut_gap
+            }
+            order[mut_scan] = key_slot
+            mut_index += 1
+        }
+        mut_gap /= 2
+    }
+
+    let mut_i: u64 = 0
+    while mut_i < count_u64 && !context.rejected {
+        let slot = order[mut_i]
+        let instance_address = context.instances_address + slot * MCC_VALIDATION_INSTANCE_BYTES
+        let group_tag = mcc_read_u32(tags, instance_address)
+        let root = mcc_read_u32(tags, instance_address + 20)
+        context.handle = mcc_read_i32(tags, instance_address + 12)
+        let group = mcc_group(group_tag)
+        if root == 0 || !group.found || !group.has_definition {
+            mut_i += 1
+            continue
+        }
+        let mut_duplicate = false
+        if mut_i > 0 {
+            let previous_slot = order[mut_i - 1]
+            let previous_address = context.instances_address +
+                previous_slot * MCC_VALIDATION_INSTANCE_BYTES
+            if mcc_read_u32(tags, previous_address + 20) == root &&
+                mcc_read_u32(tags, previous_address) == group_tag {
+                aliases[slot.to_u64()] = 1
+                mut_duplicate = true
+            }
+        }
+        if !mut_duplicate {
+            let definition_size = mcc_definition_size(group.definition)
+            if !mcc_claim(mut claims, capacity, root, definition_size.to_u32()) {
+                mcc_problem(mut context, true)
+            }
+        }
+        mut_i += 1
+    }
+
+    let mut_pass: u32 = 0
+    while mut_pass < 2 && !context.rejected {
+        let mut_index: u64 = 0
+        while mut_index < count_u64 && !context.rejected {
+            let instance_address = context.instances_address +
+                (mut_index * MCC_VALIDATION_INSTANCE_BYTES.to_u64()).to_u32()
+            let group_tag = mcc_read_u32(tags, instance_address)
+            let group = mcc_group(group_tag)
+            context.handle = mcc_read_i32(tags, instance_address + 12)
+            let root = mcc_read_u32(tags, instance_address + 20)
+            if root != 0 && group.found && group.has_definition &&
+                aliases[mut_index] == 0 {
+                mcc_walk(mut tags, mut claims, mut context, root,
+                    group.definition, mut_pass == 1, check_accept)
+            }
+            mut_index += 1
+        }
+        mut_pass += 1
+    }
+
+    let scenario_instance = mcc_instance_address(tags, context, scenario_handle)
+    if scenario_instance == 0 ||
+        mcc_read_u32(tags, scenario_instance) != MCC_VALIDATION_SCENARIO_GROUP {
+        mcc_problem(mut context, true)
+    }
+    mcc_outcome(context)
+}
+
+pub fn mcc_bsp_validate(mut tags: [u8], used: u32, capacity: u32,
+                        mut claims: [u8], source_bytes: u32,
+                        handle: i32, bsp_address: u32, size: i32,
+                        check_accept: [bool]) -> MccValidationOutcome {
+    if capacity > MCC_VALIDATION_CAPACITY || used > capacity ||
+        used < MCC_VALIDATION_HEADER_BYTES ||
+        capacity.to_u64() > tags.len() ||
+        claims.len() < mcc_claim_bytes(capacity) {
+        return mcc_refused()
+    }
+    let header = MCC_VALIDATION_TAG_BASE
+    let signature = mcc_read_u32(tags, header + 32)
+    let instances = mcc_read_u32(tags, header)
+    let count = mcc_read_i32(tags, header + 12)
+    if signature != MCC_VALIDATION_TAGS_SIGNATURE || count <= 0 ||
+        count > 65535 ||
+        !mcc_range(MCC_VALIDATION_TAG_BASE, used, instances,
+            count.to_u32() * MCC_VALIDATION_INSTANCE_BYTES) {
+        return mcc_refused()
+    }
+    if (bsp_address & 3) != 0 || size < MCC_VALIDATION_BSP_HEADER_BYTES.to_i32() ||
+        !mcc_range(MCC_VALIDATION_TAG_BASE, capacity, bsp_address, size.to_u32()) {
+        return mcc_refused()
+    }
+    let first = bsp_address - MCC_VALIDATION_TAG_BASE
+    if first < used { return mcc_refused() }
+    let context = mcc_empty_context()
+    context.region_base = bsp_address
+    context.region_length = size.to_u32()
+    context.capacity = capacity
+    context.used = used
+    context.source_bytes = source_bytes
+    context.instances_address = instances
+    context.instance_count = count
+    context.handle = handle
+    let schema_group = mcc_group(MCC_VALIDATION_BSP_GROUP)
+    let definition_size = if schema_group.found && schema_group.has_definition {
+        mcc_definition_size(schema_group.definition)
+    } else { 0 }
+    if !schema_group.found || !schema_group.has_definition || definition_size <= 0 {
+        return mcc_refused()
+    }
+    let instance_address = mcc_instance_address(tags, context, handle)
+    if instance_address == 0 ||
+        mcc_read_u32(tags, instance_address) != MCC_VALIDATION_BSP_GROUP {
+        return mcc_refused()
+    }
+    if !mcc_claims_clear_from(mut claims, used, capacity) {
+        return mcc_refused()
+    }
+    let root = mcc_read_u32(tags, bsp_address)
+    let bsp_signature = mcc_read_u32(tags, bsp_address + 20)
+    let mut_ok = bsp_signature == MCC_VALIDATION_BSP_SIGNATURE
+    if mut_ok {
+        mut_ok = mcc_claim(mut claims, capacity, bsp_address,
+            MCC_VALIDATION_BSP_HEADER_BYTES)
+    }
+    if mut_ok {
+        mut_ok = mcc_range(bsp_address, size.to_u32(), root, definition_size.to_u32())
+    }
+    if mut_ok {
+        mut_ok = mcc_claim(mut claims, capacity, root, definition_size.to_u32())
+    }
+    if !mut_ok {
+        mcc_problem(mut context, true)
+        return mcc_outcome(context)
+    }
+    mcc_walk(mut tags, mut claims, mut context, root,
+        schema_group.definition, false, check_accept)
+    if !context.rejected {
+        mcc_walk(mut tags, mut claims, mut context, root,
+            schema_group.definition, true, check_accept)
+    }
+    mcc_outcome(context)
+}
+
+fn test_write_header(mut tags: [u8], instances_offset: u32, count: i32,
+                     scenario_handle: i32) {
+    let header = MCC_VALIDATION_TAG_BASE
+    mcc_write_u32(mut tags, header,
+        MCC_VALIDATION_TAG_BASE + instances_offset)
+    mcc_write_u32(mut tags, header + 4, scenario_handle.to_u32())
+    mcc_write_u32(mut tags, header + 12, count.to_u32())
+    mcc_write_u32(mut tags, header + 32, MCC_VALIDATION_TAGS_SIGNATURE)
+}
+
+fn test_write_instance(mut tags: [u8], instances_offset: u32, slot: u32,
+                       group: u32, handle: i32, name: u32, root: u32) {
+    let address = MCC_VALIDATION_TAG_BASE + instances_offset +
+        slot * MCC_VALIDATION_INSTANCE_BYTES
+    mcc_write_u32(mut tags, address, group)
+    mcc_write_u32(mut tags, address + 4, 0xffffffff)
+    mcc_write_u32(mut tags, address + 8, 0xffffffff)
+    mcc_write_u32(mut tags, address + 12, handle.to_u32())
+    mcc_write_u32(mut tags, address + 16, name)
+    mcc_write_u32(mut tags, address + 20, root)
+}
+
+fn test_write_reference_none(mut tags: [u8], reference_address: u32) {
+    mcc_write_u32(mut tags, reference_address + 12, 0xffffffff)
+}
+
+fn test_write_scenario_root(mut tags: [u8], root_offset: u32) {
+    let root = MCC_VALIDATION_TAG_BASE + root_offset
+    test_write_reference_none(mut tags, root + 1396)
+    test_write_reference_none(mut tags, root + 1412)
+    test_write_reference_none(mut tags, root + 1428)
+}
+
+fn test_direct_context(length: u32) -> MccValidationContext {
+    let context = mcc_empty_context()
+    context.region_base = MCC_VALIDATION_TAG_BASE
+    context.region_length = length
+    context.capacity = length
+    context.used = length
+    context.source_bytes = 0
+    context
+}
+
+test "MCC validator constants, limits and MCC-only groups resolve" {
+    assert MCC_VALIDATION_DEPTH == 32
+    assert MCC_VALIDATION_CAPACITY == 0x04000000
+    assert MCC_VALIDATION_VISIT_BUDGET == 4000000
+    assert MCC_VALIDATION_HEADER_BYTES == 36
+    assert MCC_VALIDATION_INSTANCE_BYTES == 32
+    assert MCC_VALIDATION_BSP_HEADER_BYTES == 24
+    assert MCC_VALIDATION_TAGS_SIGNATURE == 0x74616773
+    assert MCC_VALIDATION_BSP_SIGNATURE == 0x73627370
+
+    let tagc = mcc_group(0x74616763)
+    let devc = mcc_group(0x64657663)
+    assert tagc.found && tagc.has_definition
+    assert tagc.definition.source == MCC_SCHEMA_SOURCE_MCC
+    assert tagc.definition.index == MCC_COLLECTION_DEFINITION
+    assert tagc.parent0 == 0xffffffff && tagc.parent1 == 0xffffffff
+    assert devc.found && devc.has_definition
+    assert devc.definition.source == MCC_SCHEMA_SOURCE_MCC
+    assert devc.definition.index == MCC_DEVICE_DEFAULTS_DEFINITION
+    assert mcc_definition_size(tagc.definition) == 12
+    assert mcc_definition_size(devc.definition) == 44
+
+    let collection = mcc_schema_field(tagc.definition, 0)
+    assert collection.kind == SCHEMA_FIELD_BLOCK && collection.size == 12
+    assert collection.maximum == 200 && collection.flags & SCHEMA_FLAG_TOOL_MAXIMUM != 0
+    let device_enum = mcc_schema_field(devc.definition, 0)
+    let identifier = mcc_schema_field(devc.definition, 1)
+    let profile = mcc_schema_field(devc.definition, 2)
+    assert device_enum.kind == SCHEMA_FIELD_ENUM && device_enum.maximum == 3
+    assert identifier.kind == SCHEMA_FIELD_DATA && identifier.maximum == 16
+    assert profile.kind == SCHEMA_FIELD_DATA && profile.maximum == 41984
+
+    let scenario = mcc_group(MCC_VALIDATION_SCENARIO_GROUP)
+    assert scenario.found && scenario.has_definition
+    assert scenario.definition.source == MCC_SCHEMA_SOURCE_XBOX
+    assert mcc_definition_size(scenario.definition) == 1456
+    let sbsp = mcc_group(MCC_VALIDATION_BSP_GROUP)
+    assert sbsp.found && sbsp.has_definition
+    assert mcc_definition_size(sbsp.definition) == 648
+    let unsupported = mcc_group(0x12345678)
+    assert !unsupported.found && !unsupported.has_definition
+
+    assert mcc_range(0x80000000, 16, 0x80000000, 16)
+    assert mcc_range(0x80000000, 16, 0x80000010, 0)
+    assert !mcc_range(0x80000000, 16, 0x80000000, 17)
+    assert !mcc_range(0x80000000, 16, 0x80000011, 0)
+    assert !mcc_range(0x80000000, 16, 0x7fffffff, 1)
+}
+
+test "MCC claimed-byte and allocation ownership checks" {
+    let capacity: u32 = 256
+    let claims: [u8; 32] = [0; 32]
+    let base = MCC_VALIDATION_TAG_BASE
+    assert mcc_claim(mut claims, capacity, base + 16, 8)
+    assert (claims[2] & 1) != 0
+    assert mcc_any_claimed(claims, capacity, base + 16, 8)
+    assert mcc_any_claimed(claims, capacity, base + 20, 1)
+    assert !mcc_any_claimed(claims, capacity, base + 24, 8)
+    assert !mcc_claim(mut claims, capacity, base + 20, 8)
+    assert mcc_claim(mut claims, capacity, base + 300, 0)
+    assert !mcc_claim(mut claims, capacity, base + 300, 1)
+    assert mcc_any_claimed(claims, capacity, base + 300, 1)
+
+    let interned = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 197 }
+    let string_record = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 19 }
+    let value_record = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 101 }
+    let reference_record = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 149 }
+    assert mcc_interned_name(interned)
+    assert !mcc_interned_name(string_record)
+    assert mcc_value_block(value_record)
+    assert !mcc_value_block(reference_record)
+    let zero_bytes: [u8; 8] = [0; 8]
+    let non_zero: [u8; 8] = [0, 0, 1, 0, 0, 0, 0, 0]
+    assert mcc_zero_block(zero_bytes, MCC_VALIDATION_TAG_BASE, 8)
+    assert !mcc_zero_block(non_zero, MCC_VALIDATION_TAG_BASE, 8)
+
+    let fresh: [u8; 32] = [0; 32]
+    let context = test_direct_context(capacity)
+    context.capacity = capacity
+    let schema_a = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 0 }
+    let schema_b = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 1 }
+    assert mcc_claim_allocation(mut context, mut fresh, base + 32, 4, schema_a)
+    assert mcc_claim_allocation(mut context, mut fresh, base + 32, 4, schema_a)
+    assert !mcc_claim_allocation(mut context, mut fresh, base + 32, 4, schema_b)
+    assert mcc_claim_allocation(mut context, mut fresh, base + 32, 8, schema_a)
+    assert mcc_any_claimed(fresh, capacity, base + 32, 8)
+    assert mcc_claim_allocation(mut context, mut fresh, base + 32, 2, schema_a)
+    assert !mcc_claim_allocation(mut context, mut fresh, base + 32, 8,
+        MCC_DEFINITION_NONE)
+    assert mcc_claim_allocation(mut context, mut fresh, base + 48, 4,
+        MCC_DEFINITION_NONE)
+    assert mcc_claim_allocation(mut context, mut fresh, base + 48, 4,
+        MCC_DEFINITION_NONE)
+    assert !mcc_claim_allocation(mut context, mut fresh, base + 48, 8,
+        MCC_DEFINITION_NONE)
+    assert context.allocation_count == 2
+}
+
+test "MCC block traversal clamps counts and rejects cycles" {
+    let def_block_owner = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 126 }
+    let tags: [u8; 512] = [0; 512]
+    let claims: [u8; 64] = [0; 64]
+    let context = test_direct_context(512)
+    let root = MCC_VALIDATION_TAG_BASE
+    mcc_write_u32(mut tags, root + 20, 20)
+    mcc_write_u32(mut tags, root + 24, root + 64)
+    let no_checks: [bool; 0] = []
+    mcc_walk(mut tags, mut claims, mut context, root, def_block_owner,
+        false, no_checks)
+    let outcome = mcc_outcome(context)
+    assert outcome.accepted && !outcome.rejected
+    assert outcome.corrections == 1
+    assert outcome.checks == 0
+    assert outcome.visits == 17
+    assert mcc_read_i32(tags, root + 20) == 16
+    assert mcc_read_u32(tags, root + 24) == root + 64
+
+    let cycle_tags: [u8; 64] = [0; 64]
+    let cycle_claims: [u8; 8] = [0; 8]
+    let cycle_context = test_direct_context(64)
+    mcc_write_u32(mut cycle_tags, root + 20, 1)
+    mcc_write_u32(mut cycle_tags, root + 24, root)
+    mcc_walk(mut cycle_tags, mut cycle_claims, mut cycle_context, root,
+        def_block_owner, false, no_checks)
+    let cycle = mcc_outcome(cycle_context)
+    assert !cycle.accepted && cycle.rejected
+}
+
+test "MCC data walking clamps shared bytes and rejects out-of-range data" {
+    let def_data_owner = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 78 }
+    let tags: [u8; 2048] = [0; 2048]
+    let claims: [u8; 256] = [0; 256]
+    let context = test_direct_context(2048)
+    let root = MCC_VALIDATION_TAG_BASE
+    mcc_write_u16(mut tags, root + 56, 0xffff)
+    mcc_write_u16(mut tags, root + 60, 0xffff)
+    mcc_write_u16(mut tags, root + 66, 0xffff)
+    mcc_write_u32(mut tags, root + 140, 1537)
+    mcc_write_u32(mut tags, root + 152, root + 400)
+    let no_checks: [bool; 0] = []
+    mcc_walk(mut tags, mut claims, mut context, root, def_data_owner,
+        false, no_checks)
+    let outcome = mcc_outcome(context)
+    assert outcome.accepted && outcome.corrections == 1
+    assert mcc_read_i32(tags, root + 140) == 1536
+    assert mcc_any_claimed(claims, 2048, root + 400, 1536)
+
+    let bad_tags: [u8; 256] = [0; 256]
+    let bad_claims: [u8; 32] = [0; 32]
+    let bad_context = test_direct_context(64)
+    let def_data_only = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 255 }
+    mcc_write_u32(mut bad_tags, MCC_VALIDATION_TAG_BASE, 10)
+    mcc_write_u32(mut bad_tags, MCC_VALIDATION_TAG_BASE + 12,
+        MCC_VALIDATION_TAG_BASE + 100)
+    mcc_walk(mut bad_tags, mut bad_claims, mut bad_context,
+        MCC_VALIDATION_TAG_BASE, def_data_only, false, no_checks)
+    let bad = mcc_outcome(bad_context)
+    assert !bad.accepted && bad.rejected
+}
+
+test "MCC reference, tag index, enum, string, reset and struct kinds" {
+    let no_checks: [bool; 0] = []
+    let base = MCC_VALIDATION_TAG_BASE
+    let def_reference = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 3 }
+    let tags: [u8; 512] = [0; 512]
+    let claims: [u8; 64] = [0; 64]
+    let context = test_direct_context(256)
+    context.instances_address = base + 64
+    context.instance_count = 1
+    let list = xbox_tag_list(7)
+    assert list.tag_count > 0
+    let group = xbox_tag_list_tag(list, 0)
+    test_write_instance(mut tags, 64, 0, group, 0, base + 128, 0)
+    mcc_write_u8(mut tags, base + 128, 97)
+    mcc_write_u8(mut tags, base + 129, 98)
+    mcc_write_u8(mut tags, base + 130, 99)
+    mcc_write_u8(mut tags, base + 131, 0)
+    mcc_write_u32(mut tags, base + 12, 0)
+    mcc_walk(mut tags, mut claims, mut context, base,
+        def_reference, false, no_checks)
+    let valid_ref = mcc_outcome(context)
+    assert valid_ref.accepted && valid_ref.corrections == 0
+    assert mcc_read_u32(tags, base + 0) == group
+    assert mcc_read_u32(tags, base + 4) == base + 128
+    assert mcc_read_i32(tags, base + 8) == 3
+    assert mcc_read_i32(tags, base + 12) == 0
+
+    let bad_tags: [u8; 512] = [0; 512]
+    let bad_claims: [u8; 64] = [0; 64]
+    let bad_context = test_direct_context(256)
+    bad_context.instances_address = base + 64
+    bad_context.instance_count = 1
+    test_write_instance(mut bad_tags, 64, 0, group, 0, base + 128, 0)
+    mcc_write_u32(mut bad_tags, base + 0, 0x11223344)
+    mcc_write_u32(mut bad_tags, base + 12, 5)
+    mcc_walk(mut bad_tags, mut bad_claims, mut bad_context, base,
+        def_reference, false, no_checks)
+    let invalid_ref = mcc_outcome(bad_context)
+    assert invalid_ref.accepted && invalid_ref.corrections == 1
+    assert mcc_read_u32(bad_tags, base + 0) == 0x11223344
+    assert mcc_read_u32(bad_tags, base + 4) == MCC_VALIDATION_EMPTY_NAME
+    assert mcc_read_i32(bad_tags, base + 8) == 0
+    assert mcc_read_i32(bad_tags, base + 12) == MCC_VALIDATION_NONE
+
+    let def_enum_index = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 7 }
+    let enum_tags: [u8; 64] = [0; 64]
+    let enum_claims: [u8; 8] = [0; 8]
+    let enum_context = test_direct_context(64)
+    mcc_write_u16(mut enum_tags, base, 5)
+    mcc_write_u32(mut enum_tags, base + 4, 0xffffffff)
+    mcc_walk(mut enum_tags, mut enum_claims, mut enum_context, base,
+        def_enum_index, false, no_checks)
+    let enum_outcome = mcc_outcome(enum_context)
+    assert enum_outcome.accepted && enum_outcome.corrections == 1
+    assert mcc_read_u16(enum_tags, base) == 0
+
+    let index_tags: [u8; 512] = [0; 512]
+    let index_claims: [u8; 64] = [0; 64]
+    let index_context = test_direct_context(256)
+    index_context.instances_address = base + 64
+    index_context.instance_count = 1
+    let index_list = xbox_tag_list(8)
+    assert index_list.tag_count > 0
+    test_write_instance(mut index_tags, 64, 0,
+        xbox_tag_list_tag(index_list, 0), 0, base + 128, 0)
+    mcc_write_u32(mut index_tags, base + 4, 0)
+    mcc_walk(mut index_tags, mut index_claims, mut index_context, base,
+        def_enum_index, false, no_checks)
+    let index_outcome = mcc_outcome(index_context)
+    assert index_outcome.accepted && index_outcome.corrections == 0
+    assert mcc_read_i32(index_tags, base + 4) == 0
+
+    let def_string = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 19 }
+    let string_tags: [u8; 128] = [0; 128]
+    let string_claims: [u8; 16] = [0; 16]
+    let string_context = test_direct_context(128)
+    let mut_fill: u32 = 0
+    while mut_fill < 32 {
+        mcc_write_u8(mut string_tags, base + 32 + mut_fill, 120)
+        mut_fill += 1
+    }
+    mcc_walk(mut string_tags, mut string_claims, mut string_context, base,
+        def_string, false, no_checks)
+    let string_outcome = mcc_outcome(string_context)
+    assert string_outcome.accepted && string_outcome.corrections == 1
+    assert mcc_read_u8(string_tags, base + 63) == 0
+
+    let def_reset = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 136 }
+    let reset_tags: [u8; 64] = [0; 64]
+    let reset_claims: [u8; 8] = [0; 8]
+    let reset_context = test_direct_context(64)
+    mcc_write_u32(mut reset_tags, base, 0x12345678)
+    mcc_walk(mut reset_tags, mut reset_claims, mut reset_context, base,
+        def_reset, false, no_checks)
+    let reset_outcome = mcc_outcome(reset_context)
+    assert reset_outcome.accepted && reset_outcome.corrections == 0
+    assert mcc_read_u32(reset_tags, base) == 0
+
+    let def_struct = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 100 }
+    let struct_tags: [u8; 700] = [0; 700]
+    let struct_claims: [u8; 88] = [0; 88]
+    let struct_context = test_direct_context(700)
+    test_write_reference_none(mut struct_tags, base)
+    mcc_write_u16(mut struct_tags, base + 44 + 12, 7)
+    mcc_walk(mut struct_tags, mut struct_claims, mut struct_context, base,
+        def_struct, false, no_checks)
+    let struct_outcome = mcc_outcome(struct_context)
+    assert struct_outcome.accepted && struct_outcome.corrections == 1
+    assert mcc_read_u16(struct_tags, base + 44 + 12) == 0
+}
+
+test "MCC check kind dispatches through the supplied check verdicts" {
+    let def_check = MccDefinitionRef { source: MCC_SCHEMA_SOURCE_XBOX, index: 145 }
+    let tags: [u8; 64] = [0; 64]
+    let claims: [u8; 8] = [0; 8]
+    let context = test_direct_context(64)
+    let accept: [bool; 28] = [true; 28]
+    let base = MCC_VALIDATION_TAG_BASE
+    let no_checks: [bool; 0] = []
+    mcc_walk(mut tags, mut claims, mut context, base, def_check, false, no_checks)
+    let unchecked = mcc_outcome(context)
+    assert unchecked.accepted && unchecked.checks == 0
+
+    let deny_context = test_direct_context(64)
+    let deny: [bool; 28] = [true; 28]
+    deny[27] = false
+    let deny_tags: [u8; 64] = [0; 64]
+    let deny_claims: [u8; 8] = [0; 8]
+    mcc_walk(mut deny_tags, mut deny_claims, mut deny_context, base,
+        def_check, true, deny)
+    let denied = mcc_outcome(deny_context)
+    assert !denied.accepted && denied.rejected && denied.checks == 1
+
+    let allow_context = test_direct_context(64)
+    let allow_tags: [u8; 64] = [0; 64]
+    let allow_claims: [u8; 8] = [0; 8]
+    mcc_walk(mut allow_tags, mut allow_claims, mut allow_context, base,
+        def_check, true, accept)
+    let allowed = mcc_outcome(allow_context)
+    assert allowed.accepted && allowed.checks == 1
+
+    let deep_context = test_direct_context(64)
+    deep_context.depth = MCC_VALIDATION_DEPTH
+    let deep_tags: [u8; 64] = [0; 64]
+    let deep_claims: [u8; 8] = [0; 8]
+    mcc_walk(mut deep_tags, mut deep_claims, mut deep_context, base,
+        def_check, false, no_checks)
+    assert !mcc_outcome(deep_context).accepted
+}
+
+test "MCC tags validate accepts a synthetic scenario cache" {
+    let tags: [u8; 2048] = [0; 2048]
+    let claims: [u8; 256] = [0; 256]
+    let aliases: [u8; 1] = [0; 1]
+    let order: [u32; 1] = [0; 1]
+    let base = MCC_VALIDATION_TAG_BASE
+    test_write_header(mut tags, 36, 1, 0)
+    test_write_instance(mut tags, 36, 0, MCC_VALIDATION_SCENARIO_GROUP,
+        0, MCC_VALIDATION_EMPTY_NAME, base + 256)
+    test_write_scenario_root(mut tags, 256)
+    let no_checks: [bool; 0] = []
+    let outcome = mcc_tags_validate(mut tags, 1712, 2048,
+        mut claims, mut aliases, mut order, 0, no_checks)
+    assert outcome.accepted && !outcome.rejected
+    assert outcome.corrections == 0
+    assert outcome.visits == 2
+    assert outcome.checks == 2
+    assert aliases[0] == 0
+    assert mcc_any_claimed(claims, 2048, base, 36)
+    assert mcc_any_claimed(claims, 2048, base + 36, 32)
+    assert mcc_any_claimed(claims, 2048, base + 256, 1456)
+}
+
+test "MCC tags validate handles tagc and devc extra schemas" {
+    let tags: [u8; 2048] = [0; 2048]
+    let claims: [u8; 256] = [0; 256]
+    let aliases: [u8; 3] = [0; 3]
+    let order: [u32; 3] = [0; 3]
+    let base = MCC_VALIDATION_TAG_BASE
+    test_write_header(mut tags, 36, 3, 0)
+    test_write_instance(mut tags, 36, 0, MCC_VALIDATION_SCENARIO_GROUP,
+        0, MCC_VALIDATION_EMPTY_NAME, base + 144)
+    test_write_instance(mut tags, 36, 1, 0x64657663, 1, base + 1724,
+        base + 1616)
+    test_write_instance(mut tags, 36, 2, 0x74616763, 2,
+        MCC_VALIDATION_EMPTY_NAME, base + 1664)
+    test_write_scenario_root(mut tags, 144)
+
+    mcc_write_u16(mut tags, base + 1616, 5)
+    mcc_write_u32(mut tags, base + 1616 + 4, 20)
+    mcc_write_u32(mut tags, base + 1616 + 16, base + 1700)
+
+    mcc_write_u32(mut tags, base + 1664, 1)
+    mcc_write_u32(mut tags, base + 1668, base + 1680)
+    mcc_write_u32(mut tags, base + 1692, 1)
+
+    mcc_write_u8(mut tags, base + 1724, 100)
+    mcc_write_u8(mut tags, base + 1725, 101)
+    mcc_write_u8(mut tags, base + 1726, 118)
+    mcc_write_u8(mut tags, base + 1727, 0)
+
+    let no_checks: [bool; 0] = []
+    let outcome = mcc_tags_validate(mut tags, 1728, 2048,
+        mut claims, mut aliases, mut order, 0, no_checks)
+    assert outcome.accepted && !outcome.rejected
+    assert outcome.corrections == 2
+    assert outcome.checks == 2
+    assert aliases[0] == 0 && aliases[1] == 0 && aliases[2] == 0
+    assert mcc_read_u16(tags, base + 1616) == 0
+    assert mcc_read_i32(tags, base + 1620) == 16
+    assert mcc_read_u32(tags, base + 1680) == 0x64657663
+    assert mcc_read_u32(tags, base + 1684) == base + 1724
+    assert mcc_read_i32(tags, base + 1688) == 3
+    assert mcc_read_i32(tags, base + 1692) == 1
+    assert mcc_any_claimed(claims, 2048, base + 1700, 20)
+}
+
+test "MCC aliases deduplicate same roots and overlapping roots fail" {
+    let tags: [u8; 2048] = [0; 2048]
+    let claims: [u8; 256] = [0; 256]
+    let aliases: [u8; 3] = [0; 3]
+    let order: [u32; 3] = [0; 3]
+    let base = MCC_VALIDATION_TAG_BASE
+    test_write_header(mut tags, 36, 3, 0)
+    test_write_instance(mut tags, 36, 0, MCC_VALIDATION_SCENARIO_GROUP,
+        0, MCC_VALIDATION_EMPTY_NAME, base + 144)
+    test_write_instance(mut tags, 36, 1, 0x64657663, 1,
+        MCC_VALIDATION_EMPTY_NAME, base + 1616)
+    test_write_instance(mut tags, 36, 2, 0x64657663, 2,
+        MCC_VALIDATION_EMPTY_NAME, base + 1616)
+    test_write_scenario_root(mut tags, 144)
+    let no_checks: [bool; 0] = []
+    let outcome = mcc_tags_validate(mut tags, 1660, 2048,
+        mut claims, mut aliases, mut order, 0, no_checks)
+    assert outcome.accepted && outcome.corrections == 0
+    assert aliases[0] == 0 && aliases[1] == 0 && aliases[2] == 1
+
+    let overlap_tags: [u8; 2048] = [0; 2048]
+    let overlap_claims: [u8; 256] = [0; 256]
+    let overlap_aliases: [u8; 3] = [0; 3]
+    let overlap_order: [u32; 3] = [0; 3]
+    test_write_header(mut overlap_tags, 36, 3, 0)
+    test_write_instance(mut overlap_tags, 36, 0, MCC_VALIDATION_SCENARIO_GROUP,
+        0, MCC_VALIDATION_EMPTY_NAME, base + 144)
+    test_write_instance(mut overlap_tags, 36, 1, 0x64657663, 1,
+        MCC_VALIDATION_EMPTY_NAME, base + 1616)
+    test_write_instance(mut overlap_tags, 36, 2, 0x64657663, 2,
+        MCC_VALIDATION_EMPTY_NAME, base + 1620)
+    test_write_scenario_root(mut overlap_tags, 144)
+    let overlap = mcc_tags_validate(mut overlap_tags, 1664, 2048,
+        mut overlap_claims, mut overlap_aliases, mut overlap_order, 0, no_checks)
+    assert !overlap.accepted && overlap.rejected
+}
+
+test "MCC tags validate rejects malformed headers, roots and scenario" {
+    let no_checks: [bool; 0] = []
+    let empty: [u8; 256] = [0; 256]
+    let empty_claims: [u8; 32] = [0; 32]
+    let empty_aliases: [u8; 1] = [0; 1]
+    let empty_order: [u32; 1] = [0; 1]
+    assert !mcc_tags_validate(mut empty, 128, 256,
+        mut empty_claims, mut empty_aliases, mut empty_order, 0, no_checks).accepted
+
+    let bad_tags: [u8; 2048] = [0; 2048]
+    let bad_claims: [u8; 256] = [0; 256]
+    let bad_aliases: [u8; 2] = [0; 2]
+    let bad_order: [u32; 2] = [0; 2]
+    let base = MCC_VALIDATION_TAG_BASE
+    test_write_header(mut bad_tags, 37, 1, 0)
+    test_write_instance(mut bad_tags, 37, 0, MCC_VALIDATION_SCENARIO_GROUP,
+        0, MCC_VALIDATION_EMPTY_NAME, base + 256)
+    test_write_scenario_root(mut bad_tags, 256)
+    assert !mcc_tags_validate(mut bad_tags, 1712, 2048,
+        mut bad_claims, mut bad_aliases, mut bad_order, 0, no_checks).accepted
+
+    let group_tags: [u8; 512] = [0; 512]
+    let group_claims: [u8; 64] = [0; 64]
+    let group_aliases: [u8; 1] = [0; 1]
+    let group_order: [u32; 1] = [0; 1]
+    test_write_header(mut group_tags, 36, 1, 0)
+    test_write_instance(mut group_tags, 36, 0, 0x12345678, 0,
+        MCC_VALIDATION_EMPTY_NAME, base + 256)
+    assert !mcc_tags_validate(mut group_tags, 512, 512,
+        mut group_claims, mut group_aliases, mut group_order, 0, no_checks).accepted
+
+    let root_tags: [u8; 2048] = [0; 2048]
+    let root_claims: [u8; 256] = [0; 256]
+    let root_aliases: [u8; 1] = [0; 1]
+    let root_order: [u32; 1] = [0; 1]
+    test_write_header(mut root_tags, 36, 1, 0)
+    test_write_instance(mut root_tags, 36, 0, MCC_VALIDATION_SCENARIO_GROUP,
+        0, MCC_VALIDATION_EMPTY_NAME, base + 1500)
+    assert !mcc_tags_validate(mut root_tags, 1512, 2048,
+        mut root_claims, mut root_aliases, mut root_order, 0, no_checks).accepted
+
+    let scenario_tags: [u8; 512] = [0; 512]
+    let scenario_claims: [u8; 64] = [0; 64]
+    let scenario_aliases: [u8; 1] = [0; 1]
+    let scenario_order: [u32; 1] = [0; 1]
+    test_write_header(mut scenario_tags, 36, 1, 0)
+    test_write_instance(mut scenario_tags, 36, 0, 0x64657663, 0,
+        MCC_VALIDATION_EMPTY_NAME, base + 256)
+    let mismatch = mcc_tags_validate(mut scenario_tags, 300, 512,
+        mut scenario_claims, mut scenario_aliases, mut scenario_order, 0, no_checks)
+    assert !mismatch.accepted && mismatch.rejected
+
+    let check_tags: [u8; 2048] = [0; 2048]
+    let check_claims: [u8; 256] = [0; 256]
+    let check_aliases: [u8; 1] = [0; 1]
+    let check_order: [u32; 1] = [0; 1]
+    test_write_header(mut check_tags, 36, 1, 0)
+    test_write_instance(mut check_tags, 36, 0, MCC_VALIDATION_SCENARIO_GROUP,
+        0, MCC_VALIDATION_EMPTY_NAME, base + 256)
+    test_write_scenario_root(mut check_tags, 256)
+    let accept: [bool; 74] = [true; 74]
+    accept[73] = false
+    let denied = mcc_tags_validate(mut check_tags, 1712, 2048,
+        mut check_claims, mut check_aliases, mut check_order, 0, accept)
+    assert !denied.accepted && denied.rejected
+}
+
+test "MCC BSP validation checks header, bounds and sbsp instance" {
+    let tags: [u8; 4096] = [0; 4096]
+    let claims: [u8; 512] = [0; 512]
+    let aliases: [u8; 2] = [0; 2]
+    let order: [u32; 2] = [0; 2]
+    let base = MCC_VALIDATION_TAG_BASE
+    let no_checks: [bool; 0] = []
+    test_write_header(mut tags, 36, 2, 0)
+    test_write_instance(mut tags, 36, 0, MCC_VALIDATION_SCENARIO_GROUP,
+        0, MCC_VALIDATION_EMPTY_NAME, base + 144)
+    test_write_instance(mut tags, 36, 1, MCC_VALIDATION_BSP_GROUP,
+        1, MCC_VALIDATION_EMPTY_NAME, 0)
+    test_write_scenario_root(mut tags, 144)
+    let tags_outcome = mcc_tags_validate(mut tags, 1600, 4096,
+        mut claims, mut aliases, mut order, 0, no_checks)
+    assert tags_outcome.accepted && tags_outcome.corrections == 0
+
+    let bsp_offset: u32 = 1600
+    let bsp_address = base + bsp_offset
+    let root_address = base + bsp_offset + 24
+    let bsp_size: i32 = 24 + 648
+    mcc_write_u32(mut tags, bsp_address, root_address)
+    mcc_write_u32(mut tags, bsp_address + 20, MCC_VALIDATION_BSP_SIGNATURE)
+    test_write_reference_none(mut tags, root_address)
+    let bsp = mcc_bsp_validate(mut tags, 1600, 4096, mut claims, 0,
+        1, bsp_address, bsp_size, no_checks)
+    assert bsp.accepted && !bsp.rejected
+    assert bsp.corrections == 0
+    assert bsp.checks == 1
+    assert bsp.visits == 2
+    assert mcc_any_claimed(claims, 4096, bsp_address, 24)
+    assert mcc_any_claimed(claims, 4096, root_address, 648)
+    assert mcc_any_claimed(claims, 4096, base, 36)
+
+    mcc_write_u32(mut tags, bsp_address + 20, 0x12345678)
+    let bad_signature = mcc_bsp_validate(mut tags, 1600, 4096, mut claims, 0,
+        1, bsp_address, bsp_size, no_checks)
+    assert !bad_signature.accepted && bad_signature.rejected
+    mcc_write_u32(mut tags, bsp_address + 20, MCC_VALIDATION_BSP_SIGNATURE)
+
+    let misaligned = mcc_bsp_validate(mut tags, 1600, 4096, mut claims, 0,
+        1, bsp_address + 1, bsp_size, no_checks)
+    assert !misaligned.accepted
+    let before_used = mcc_bsp_validate(mut tags, 1600, 4096, mut claims, 0,
+        1, base + 1596, bsp_size, no_checks)
+    assert !before_used.accepted
+    mcc_write_u32(mut tags, bsp_address, base + 1700)
+    let bad_root = mcc_bsp_validate(mut tags, 1600, 4096, mut claims, 0,
+        1, bsp_address, bsp_size, no_checks)
+    assert !bad_root.accepted && bad_root.rejected
+}
