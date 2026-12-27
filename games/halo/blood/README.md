@@ -49,6 +49,9 @@ Migrated:
   1,186 fields / 359 definitions / 84 groups / 316 tag reference lists.
 - `mcc_tag_schema.blood` — MCC-only `tagc` collection and `devc` device
   default schema definitions.
+- `mcc_validate.blood` — portable MCC tag-validation policy: limits/depth,
+  claim/alias ownership, field walking/corrections, stack traversal, tagc/devc
+  handling and BSP validation (`compatibility/mcc_tag_validate.c`).
 
 Still C (remaining Halo game layer, approximate sizes):
 

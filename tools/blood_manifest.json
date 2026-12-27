@@ -1463,6 +1463,19 @@
       "reference": [],
       "pins": {}
     },
+    "games/halo/blood/mcc_validate.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/compatibility/mcc_tag_validate.c",
+        "games/halo/compatibility/mcc_tag_validate.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/compatibility/mcc_tag_validate.c": "d4cd3daa7566340d6c955b78508686facf8b3aba",
+        "games/halo/compatibility/mcc_tag_validate.h": "cd4f40b70fffe6005c606163f1eb20d4977d546a"
+      }
+    },
     "games/halo/blood/package.blood": {
       "kind": "package",
       "status": "package",
