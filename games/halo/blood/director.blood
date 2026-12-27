@@ -18,6 +18,14 @@ pub const DIRECTOR_CAMERA_FLYING: i16 = 2
 pub const DIRECTOR_CAMERA_EDITOR: i16 = 3
 pub const DIRECTOR_CAMERA_FIRST_PERSON: i16 = 4
 pub const DIRECTOR_CAMERA_MODES: i16 = 5
+pub const DIRECTOR_PROC_NONE: i32 = -1
+pub const DIRECTOR_PROC_FOLLOWING: i32 = 0
+pub const DIRECTOR_PROC_ORBITING: i32 = 1
+pub const DIRECTOR_PROC_FLYING: i32 = 2
+pub const DIRECTOR_PROC_EDITOR: i32 = 3
+pub const DIRECTOR_PROC_FIRST_PERSON: i32 = 4
+pub const DIRECTOR_PROC_SCRIPTED: i32 = 5
+pub const DIRECTOR_PROC_DEAD: i32 = 6
 
 pub const DIRECTOR_PERSPECTIVE_FIRST_PERSON: i16 = 0
 pub const DIRECTOR_PERSPECTIVE_THIRD_PERSON: i16 = 1
@@ -56,6 +64,7 @@ pub struct DirectorState {
     pad53: u8,
     seat_state: i16,
     perspective: i16,
+    command: CameraExtendedCommand,
     debug_controls: u8,
     pad_c1: [u8; 3],
     debug_input_scale: f32,
@@ -90,11 +99,43 @@ pub struct DirectorPerspectiveResult {
     perspective: i16,
 }
 
+@repr(C) @derive(Copy)
+pub struct DirectorControl {
+    local_player_index: i16,
+    active: u8,
+    pad3: u8,
+    seconds_elapsed: f32,
+    facing_delta: CameraEuler3,
+    position_delta: CameraVector3,
+    wheel_delta: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DirectorDebugInput {
+    local_player_index: i16,
+    pad: [u8; 2],
+    throttle_i: f32,
+    throttle_j: f32,
+    facing_yaw: f32,
+    facing_pitch: f32,
+    control_flags: u32,
+    wheel_delta: f32,
+}
+
 pub fn director_state_empty() -> DirectorState {
     DirectorState {
         camera_mode_index: 0, pad2: [0, 0], camera_change_pause: 0.0,
-        camera_proc: 0, bored_time: 0, bored: 0, inhibited_facing: 0,
+        camera_proc: -1, bored_time: 0, bored: 0, inhibited_facing: 0,
         inhibited_input: 0, pad53: 0, seat_state: 0, perspective: 0,
+        command: CameraExtendedCommand {
+            flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+            depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+            up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+            position_flags: 0, offset_flags: 0, distance_flags: 0,
+            field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+            position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+            field_of_view_timer: 0.0, orientation_timer: 0.0,
+        },
         debug_controls: 0, pad_c1: [0, 0, 0], debug_input_scale: 1.0,
         debug_variables: [
             DirectorVariableInstance { value: 0.0, velocity: 0.0, delta: 0.0 },
@@ -364,6 +405,205 @@ pub fn ffi_director_debug_switch_key_ticks(mut ticks_state: [u8],
     }
     director_debug_switch_key_ticks(mut ticks_state, mut held_state, slot,
         dtime, down)
+}
+
+pub fn director_control_empty() -> DirectorControl {
+    DirectorControl {
+        local_player_index: 0, active: 0, pad3: 0, seconds_elapsed: 0.0,
+        facing_delta: CameraEuler3 { yaw: 0.0, pitch: 0.0, roll: 0.0 },
+        position_delta: cam_zero_vector(), wheel_delta: 0.0,
+    }
+}
+
+pub fn director_debug_input_empty() -> DirectorDebugInput {
+    DirectorDebugInput {
+        local_player_index: 0, pad: [0, 0], throttle_i: 0.0, throttle_j: 0.0,
+        facing_yaw: 0.0, facing_pitch: 0.0, control_flags: 0, wheel_delta: 0.0,
+    }
+}
+
+pub fn director_set_camera(mut state: DirectorState, camera_proc: i32,
+                           interpolate: u8) {
+    state.camera_proc = camera_proc
+    state.debug_input_scale = 1.0
+    state.debug_controls = 0
+    if interpolate != 0 {
+        state.camera_change_pause = 1.0
+    }
+}
+
+pub fn director_choose_game_perspective(mut state: DirectorState, force: u8,
+                                        following: u8, perspective: i16) -> u8 {
+    let reset_camera: u8 = 0
+    if force != 0 || state.seat_state != perspective {
+        if following != 0 {
+            if force != 0 || state.camera_proc == DIRECTOR_PROC_FIRST_PERSON {
+                director_set_camera(mut state, DIRECTOR_PROC_FOLLOWING,
+                    if force == 0 { 1 } else { 0 })
+                reset_camera = 1
+            }
+        } else if force != 0 || state.camera_proc == DIRECTOR_PROC_FOLLOWING {
+            director_set_camera(mut state, DIRECTOR_PROC_FIRST_PERSON,
+                if force == 0 { 1 } else { 0 })
+            reset_camera = 1
+        }
+        state.seat_state = perspective
+    }
+    reset_camera
+}
+
+pub fn director_rotate_cameras(mut state: DirectorState,
+                               script_record: u8) -> i16 {
+    let count: i16 = if script_record != 0 { 4 } else { 3 }
+    state.camera_mode_index = director_mode_rotate(state.camera_mode_index, count)
+    let mode = if script_record != 0 {
+        if state.camera_mode_index == 0 { DIRECTOR_CAMERA_FIRST_PERSON }
+        else if state.camera_mode_index == 1 { DIRECTOR_CAMERA_FLYING }
+        else if state.camera_mode_index == 2 { DIRECTOR_CAMERA_FOLLOWING }
+        else { DIRECTOR_CAMERA_ORBITING }
+    } else {
+        if state.camera_mode_index == 0 { DIRECTOR_CAMERA_FIRST_PERSON }
+        else if state.camera_mode_index == 1 { DIRECTOR_CAMERA_FLYING }
+        else { DIRECTOR_CAMERA_FOLLOWING }
+    }
+    state.camera_proc = mode.to_i32()
+    mode
+}
+
+pub fn director_apply_debug_input(mut state: DirectorState,
+                                  input: DirectorDebugInput,
+                                  dtime: f32, game_in_editor: u8) -> DirectorControl {
+    director_process_variables(mut state, input.control_flags, input.wheel_delta,
+        dtime, game_in_editor)
+    let control = director_control_empty()
+    control.local_player_index = input.local_player_index
+    control.seconds_elapsed = dtime
+    control.facing_delta = CameraEuler3 {
+        yaw: input.facing_yaw, pitch: input.facing_pitch, roll: 0.0,
+    }
+    control.position_delta.i = input.throttle_i * state.debug_input_scale *
+        dtime * DIRECTOR_DEBUG_FULL_THROTTLE_SPEED
+    control.position_delta.j = input.throttle_j * state.debug_input_scale *
+        dtime * DIRECTOR_DEBUG_FULL_THROTTLE_SPEED
+    control.position_delta.k +=
+        state.debug_variables[DIRECTOR_VARIABLE_HEIGHT.to_u64()].delta
+    control.wheel_delta = input.wheel_delta
+    control.active = 1
+    state.inhibited_input = 1
+    state.inhibited_facing = 1
+    control
+}
+
+pub fn director_finalize_command(mut state: DirectorState,
+                                 mut command: CameraExtendedCommand,
+                                 time_delta_sec: f32) -> CameraExtendedCommand {
+    if (command.flags & 1) != 0 {
+        if state.camera_change_pause != 0.0 {
+            if state.camera_change_pause < 0.2 &&
+                state.camera_proc == DIRECTOR_PROC_FIRST_PERSON {
+                state.camera_change_pause = 0.0
+                command.position_timer = 0.0
+                command.position_flags = 3
+                command.distance_timer = 0.0
+                command.distance_flags = 3
+            } else {
+                command.timer = cam_max(command.timer, state.camera_change_pause)
+            }
+            state.camera_change_pause = cam_max(0.0,
+                state.camera_change_pause - time_delta_sec)
+        }
+        state.command = command
+    } else {
+        state.command.flags &= ~1
+    }
+    state.command
+}
+
+pub fn director_reset_for_new_map(mut state: DirectorState,
+                                  game_in_editor: u8) {
+    state.game_mode = if game_in_editor != 0 {
+        DIRECTOR_MODE_EDITOR
+    } else { DIRECTOR_MODE_GAME }
+    state.initialize_camera = 0
+    state.bored = 0
+    state.bored_time = 0
+    state.camera_change_pause = 0.0
+    state.camera_proc = DIRECTOR_PROC_NONE
+    state.seat_state = 0
+    let index: u32 = 0
+    while index < DIRECTOR_VARIABLES {
+        state.debug_variables[index.to_u64()] = DirectorVariableInstance {
+            value: 0.0, velocity: 0.0, delta: 0.0,
+        }
+        index += 1
+    }
+}
+
+@export("chupa_blood_halo_director_set_camera")
+pub fn ffi_director_set_camera(mut state: [DirectorState], camera_proc: i32,
+                               interpolate: u8) {
+    if state.len() == 0 { return }
+    let value = state[0]
+    director_set_camera(mut value, camera_proc, interpolate)
+    state[0] = value
+}
+
+@export("chupa_blood_halo_director_choose_game_perspective")
+pub fn ffi_director_choose_game_perspective(mut state: [DirectorState],
+                                            force: u8, following: u8,
+                                            perspective: i16) -> u8 {
+    if state.len() == 0 { return 0 }
+    let value = state[0]
+    let result = director_choose_game_perspective(mut value, force, following,
+        perspective)
+    state[0] = value
+    result
+}
+
+@export("chupa_blood_halo_director_rotate_cameras")
+pub fn ffi_director_rotate_cameras(mut state: [DirectorState],
+                                   script_record: u8) -> i16 {
+    if state.len() == 0 { return 0 }
+    let value = state[0]
+    let result = director_rotate_cameras(mut value, script_record)
+    state[0] = value
+    result
+}
+
+@export("chupa_blood_halo_director_apply_debug_input")
+pub fn ffi_director_apply_debug_input(mut state: [DirectorState],
+                                      input: [DirectorDebugInput], dtime: f32,
+                                      game_in_editor: u8,
+                                      mut control: [DirectorControl]) {
+    if state.len() == 0 || input.len() == 0 || control.len() == 0 { return }
+    let value = state[0]
+    let result = director_apply_debug_input(mut value, input[0], dtime,
+        game_in_editor)
+    state[0] = value
+    control[0] = result
+}
+
+@export("chupa_blood_halo_director_finalize_command")
+pub fn ffi_director_finalize_command(mut state: [DirectorState],
+                                     command: [CameraExtendedCommand],
+                                     time_delta_sec: f32,
+                                     mut out: [CameraExtendedCommand]) {
+    if state.len() == 0 || command.len() == 0 || out.len() == 0 { return }
+    let value = state[0]
+    let command_value = command[0]
+    let result = director_finalize_command(mut value, mut command_value,
+        time_delta_sec)
+    state[0] = value
+    out[0] = result
+}
+
+@export("chupa_blood_halo_director_reset_for_new_map")
+pub fn ffi_director_reset_for_new_map(mut state: [DirectorState],
+                                      game_in_editor: u8) {
+    if state.len() == 0 { return }
+    let value = state[0]
+    director_reset_for_new_map(mut value, game_in_editor)
+    state[0] = value
 }
 
 test "director variables integrate controls and perspective selection" {
