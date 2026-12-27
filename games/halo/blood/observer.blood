@@ -711,3 +711,175 @@ test "observer kinematics pass advances timers and parameters" {
     observer_kinematics_pass(mut kinematics, mut last2, 0)
     assert last2.position_timer == 0.75
 }
+
+@repr(C) @derive(Copy)
+pub struct ObserverLocation {
+    leaf_index: i32,
+    cluster_index: i16,
+    bonus: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObserverResult {
+    position: CameraPoint3,
+    location: ObserverLocation,
+    velocity: CameraVector3,
+    forward: CameraVector3,
+    up: CameraVector3,
+    field_of_view: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObserverPostcheckInput {
+    focus_position: CameraPoint3,
+    focus_offset: CameraVector3,
+    focus_distance: f32,
+    field_of_view: f32,
+    forward: CameraVector3,
+    up: CameraVector3,
+    velocities: CameraVector3,
+    ignore_obstructions: u8,
+    pad: [u8; 3],
+    distance_after_penetration: f32,
+    location: ObserverLocation,
+    water_depth: f32,
+}
+
+pub fn observer_location_empty() -> ObserverLocation {
+    ObserverLocation { leaf_index: -1, cluster_index: -1, bonus: 65535 }
+}
+
+pub fn observer_result_empty() -> ObserverResult {
+    ObserverResult {
+        position: cam_zero_point(), location: observer_location_empty(),
+        velocity: cam_zero_vector(), forward: cam_zero_vector(),
+        up: cam_zero_vector(), field_of_view: 0.0,
+    }
+}
+
+pub fn observer_postcheck_input_empty() -> ObserverPostcheckInput {
+    ObserverPostcheckInput {
+        focus_position: cam_zero_point(), focus_offset: cam_zero_vector(),
+        focus_distance: 0.0, field_of_view: 0.5,
+        forward: cam_vector3(0.0, 0.0, 1.0),
+        up: cam_vector3(0.0, 1.0, 0.0), velocities: cam_zero_vector(),
+        ignore_obstructions: 0, pad: [0, 0, 0],
+        distance_after_penetration: 0.0,
+        location: observer_location_empty(), water_depth: 0.0,
+    }
+}
+
+// Returns the updated pending command and first-command state.
+pub fn observer_prepare_command(mut pending: CameraExtendedCommand,
+                                first_command: u8) -> (CameraExtendedCommand, u8) {
+    let mut_first = first_command
+    if mut_first == 0 {
+        mut_first = 1
+        pending.timer = 0.0
+        pending.flags |= OBSERVER_COMMAND_FORCE_TIME_BIT
+        pending.position_timer = 0.0
+        pending.offset_timer = 0.0
+        pending.distance_timer = 0.0
+        pending.field_of_view_timer = 0.0
+        pending.orientation_timer = 0.0
+    }
+    (pending, mut_first)
+}
+
+fn observer_normalize2d(i: f32, j: f32) -> (f32, f32, f32) {
+    let magnitude = cam_sqrt(i * i + j * j)
+    if !(CAM_EPSILON > std.f32.abs(magnitude - 0.0)) {
+        let scale = 1.0 / magnitude
+        (scale * i, scale * j, magnitude)
+    } else {
+        (i, j, 0.0)
+    }
+}
+
+pub fn observer_postcheck_core(input: ObserverPostcheckInput) -> ObserverResult {
+    let mut_field_of_view = cam_pin(input.field_of_view, 0.001, CAM_PI / 2.0)
+    let focus_position = input.focus_position
+    let mut_focus_distance = cam_pin(input.focus_distance, 0.0, 340282350000000000000000000000000000000.0)
+    let mut_x = cam_pin(focus_position.x, -5000.0, 5000.0)
+    let mut_y = cam_pin(focus_position.y, -5000.0, 5000.0)
+    let mut_z = cam_pin(focus_position.z, -5000.0, 5000.0)
+    mut_focus_distance = cam_pin(mut_focus_distance, 0.0, 5000.0)
+    let (heading_i, heading_j, _) = observer_normalize2d(input.forward.i, input.forward.j)
+    mut_x += input.focus_offset.i * heading_i + input.focus_offset.j * heading_j
+    mut_y += input.focus_offset.i * heading_j - input.focus_offset.j * heading_i
+    mut_z += input.focus_offset.k
+    if input.ignore_obstructions == 0 && mut_focus_distance != 0.0 {
+        mut_focus_distance = input.distance_after_penetration
+    }
+    let result = observer_result_empty()
+    result.position.x = mut_x - input.forward.i * mut_focus_distance
+    result.position.y = mut_y - input.forward.j * mut_focus_distance
+    result.position.z = mut_z - input.forward.k * mut_focus_distance
+    result.location = input.location
+    let water_depth = input.water_depth
+    if std.f32.abs(water_depth) < 0.05 {
+        if water_depth > 0.0 {
+            result.position.z -= 0.05 - water_depth
+        } else {
+            result.position.z += water_depth + 0.05
+        }
+    }
+    result.position.x = cam_pin(result.position.x, -5000.0, 5000.0)
+    result.position.y = cam_pin(result.position.y, -5000.0, 5000.0)
+    result.position.z = cam_pin(result.position.z, -5000.0, 5000.0)
+    result.velocity = cam_vec_neg(input.velocities)
+    result.forward = input.forward
+    result.up = input.up
+    result.field_of_view = mut_field_of_view
+    result
+}
+
+@export("chupa_blood_halo_observer_prepare_command")
+pub fn ffi_observer_prepare_command(mut pending: [CameraExtendedCommand],
+                                    first_command: u8) -> u8 {
+    if pending.len() == 0 { return first_command }
+    let value = pending[0]
+    let (result, first) = observer_prepare_command(mut value, first_command)
+    pending[0] = result
+    first
+}
+
+@export("chupa_blood_halo_observer_postcheck_core")
+pub fn ffi_observer_postcheck_core(input: [ObserverPostcheckInput],
+                                   mut result: [ObserverResult]) {
+    if input.len() == 0 || result.len() == 0 { return }
+    result[0] = observer_postcheck_core(input[0])
+}
+
+test "observer postcheck places and clamps the result" {
+    let input = observer_postcheck_input_empty()
+    input.focus_position = cam_point3(10.0, 20.0, 30.0)
+    input.focus_offset = cam_vector3(1.0, 2.0, 3.0)
+    input.focus_distance = 2.0
+    input.field_of_view = 0.5
+    input.forward = cam_vector3(0.0, 0.0, 1.0)
+    input.up = cam_vector3(0.0, 1.0, 0.0)
+    input.velocities = cam_vector3(1.0, 2.0, 3.0)
+    input.ignore_obstructions = 1
+    input.location = ObserverLocation { leaf_index: 4, cluster_index: 2, bonus: 1 }
+    input.water_depth = 0.03
+    let result = observer_postcheck_core(input)
+    assert result.position.x == 10.0
+    assert result.position.y == 20.0
+    assert result.position.z == 30.98
+    assert result.velocity.k == -3.0
+    assert result.field_of_view == 0.5
+    assert result.location.cluster_index == 2
+    let pending = CameraExtendedCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 5.0,
+        position_flags: 0, offset_flags: 0, distance_flags: 0,
+        field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+        position_timer: 2.0, offset_timer: 2.0, distance_timer: 2.0,
+        field_of_view_timer: 2.0, orientation_timer: 2.0,
+    }
+    let (prepared, first) = observer_prepare_command(mut pending, 0)
+    assert first == 1 && prepared.timer == 0.0 &&
+        (prepared.flags & 8) != 0 && prepared.position_timer == 0.0
+}

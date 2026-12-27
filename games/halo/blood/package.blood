@@ -106,5 +106,7 @@ Package {
         "chupa_blood_halo_observer_find_displacement",
         "chupa_blood_halo_observer_tick_velocity_add",
         "chupa_blood_halo_observer_kinematics_pass",
+        "chupa_blood_halo_observer_prepare_command",
+        "chupa_blood_halo_observer_postcheck_core",
     ] }
 }

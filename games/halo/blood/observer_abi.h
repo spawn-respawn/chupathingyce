@@ -71,4 +71,41 @@ void chupa_blood_halo_observer_kinematics_pass(
     struct chupa_halo_camera_extended_command *last, size_t last_len,
     uint8_t pending_freeze);
 
+struct chupa_halo_observer_location {
+    int32_t leaf_index;
+    int16_t cluster_index;
+    uint16_t bonus;
+};
+
+struct chupa_halo_observer_result {
+    struct chupa_halo_camera_point3 position;
+    struct chupa_halo_observer_location location;
+    struct chupa_halo_camera_vector3 velocity;
+    struct chupa_halo_camera_vector3 forward;
+    struct chupa_halo_camera_vector3 up;
+    float field_of_view;
+};
+
+struct chupa_halo_observer_postcheck_input {
+    struct chupa_halo_camera_point3 focus_position;
+    struct chupa_halo_camera_vector3 focus_offset;
+    float focus_distance;
+    float field_of_view;
+    struct chupa_halo_camera_vector3 forward;
+    struct chupa_halo_camera_vector3 up;
+    struct chupa_halo_camera_vector3 velocities;
+    uint8_t ignore_obstructions;
+    uint8_t pad[3];
+    float distance_after_penetration;
+    struct chupa_halo_observer_location location;
+    float water_depth;
+};
+
+uint8_t chupa_blood_halo_observer_prepare_command(
+    struct chupa_halo_camera_extended_command *pending, size_t pending_len,
+    uint8_t first_command);
+void chupa_blood_halo_observer_postcheck_core(
+    const struct chupa_halo_observer_postcheck_input *input, size_t input_len,
+    struct chupa_halo_observer_result *result, size_t result_len);
+
 #endif
