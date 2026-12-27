@@ -13,6 +13,20 @@ pub struct SoundFileInfo {
     significant_bits_per_sample: i16,
 }
 
+pub const SOUND_FILE_KIND_UNKNOWN: u32 = 0
+pub const SOUND_FILE_KIND_AIFF: u32 = 1
+pub const SOUND_FILE_KIND_WAVE: u32 = 2
+
+pub fn sound_file_kind(data: [u8]) -> u32 {
+    if sound_file_is_aiff(data) { SOUND_FILE_KIND_AIFF }
+    else if sound_file_is_wave(data) { SOUND_FILE_KIND_WAVE }
+    else { SOUND_FILE_KIND_UNKNOWN }
+}
+
+pub fn sound_file_kind_supported(kind: u32) -> bool {
+    kind == SOUND_FILE_KIND_AIFF || kind == SOUND_FILE_KIND_WAVE
+}
+
 pub fn sound_file_info_empty() -> SoundFileInfo {
     SoundFileInfo {
         samples_per_second: 0, channel_count: 0, block_alignment: 0,
@@ -47,11 +61,12 @@ fn sound_read_i32_be(data: [u8], at: u64) -> i32 {
 
 pub fn sound_file_info_get(data: [u8], mut info: [SoundFileInfo]) -> bool {
     if info.len() == 0 { return false }
-    if sound_file_is_aiff(data) &&
+    let kind = sound_file_kind(data)
+    if kind == SOUND_FILE_KIND_AIFF &&
         sound_file_aiff_info_get(data, mut info) {
         return true
     }
-    if sound_file_is_wave(data) &&
+    if kind == SOUND_FILE_KIND_WAVE &&
         sound_file_wave_info_get(data, mut info) {
         return true
     }
@@ -61,11 +76,12 @@ pub fn sound_file_info_get(data: [u8], mut info: [SoundFileInfo]) -> bool {
 pub fn sound_raw_sample_data_get(data: [u8], info: SoundFileInfo,
                                  mut size: [i32], mut out: [u8]) -> bool {
     if size.len() == 0 { return false }
-    if sound_file_is_aiff(data) &&
+    let kind = sound_file_kind(data)
+    if kind == SOUND_FILE_KIND_AIFF &&
         sound_file_aiff_raw_data_get(data, mut size, mut out) {
         sound_file_aiff_format(info, mut size, mut out)
         true
-    } else if sound_file_is_wave(data) &&
+    } else if kind == SOUND_FILE_KIND_WAVE &&
         sound_file_wave_raw_data_get(data, mut size, mut out) {
         sound_file_wave_format(info, mut size, mut out)
         true
@@ -93,4 +109,26 @@ test "sound import rejects unknown containers" {
     let out: [u8; 16] = [0; 16]
     assert !sound_raw_sample_data_get(b"RIFX....WAVE", sound_file_info_empty(),
         mut size, mut out)
+    assert sound_file_kind(b"not a sound file") == SOUND_FILE_KIND_UNKNOWN
+    assert !sound_file_kind_supported(SOUND_FILE_KIND_UNKNOWN)
+}
+
+test "sound import dispatches wave info and samples" {
+    let wave: [u8; 46] = [
+        82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69,
+        102, 109, 116, 32, 0, 0, 0, 16,
+        0, 1, 0, 2, 0, 0, 172, 68, 0, 0, 0, 0,
+        4, 0, 0, 16,
+        100, 97, 116, 97, 0, 0, 0, 2, 18, 52,
+    ]
+    assert sound_file_kind(wave) == SOUND_FILE_KIND_WAVE
+    assert sound_file_kind_supported(SOUND_FILE_KIND_WAVE)
+    let info = [sound_file_info_empty()]
+    assert sound_file_info_get(wave, mut info)
+    assert info[0].samples_per_second == 44100
+    assert info[0].channel_count == 2
+    let size: [i32; 1] = [0]
+    let out: [u8; 8] = [0; 8]
+    assert sound_raw_sample_data_get(wave, info[0], mut size, mut out)
+    assert size[0] == 2 && out[0] == 18 && out[1] == 52
 }

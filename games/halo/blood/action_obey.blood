@@ -1,0 +1,144 @@
+namespace chupa.halo
+
+// Halo campaign obey action (port of games/halo/campaign/ai/action_obey.c).
+// Metadata flags, setup eligibility, animation impulses and control priority
+// selection are pure here.
+
+pub const AI_ACTION_OBEY_METADATA_TARGETING_BIT: u32 = 1 << 0
+pub const AI_ACTION_OBEY_METADATA_COMMANDS_FINISHED_BIT: u32 = 1 << 1
+pub const AI_ACTION_OBEY_METADATA_ACTION_CHANGED_BIT: u32 = 1 << 2
+pub const AI_ACTION_OBEY_METADATA_TOLD_TO_ADVANCE_BIT: u32 = 1 << 3
+pub const AI_ACTION_OBEY_METADATA_WAITING_ADVANCE_BIT: u32 = 1 << 4
+
+pub const AI_ACTION_OBEY_SIMPLE_DIRECT_MOVEMENT_BIT: u32 = 1 << 0
+pub const AI_ACTION_OBEY_SIMPLE_DIRECT_MOVEMENT_UPDATE_CONTINUOUSLY_BIT: u32 = 1 << 1
+pub const AI_ACTION_OBEY_SIMPLE_JUMP_BIT: u32 = 1 << 2
+pub const AI_ACTION_OBEY_SIMPLE_JUMP_JUMPED_BIT: u32 = 1 << 3
+pub const AI_ACTION_OBEY_SIMPLE_JUMP_TARGETED_BIT: u32 = 1 << 4
+
+pub const AI_ACTION_OBEY_MAX_LOOP_COUNT: i32 = 10
+pub const AI_ACTION_OBEY_IDLE_LOOK_NONE: i32 = 0
+pub const AI_ACTION_OBEY_IDLE_LOOK_NONCOMBAT: i32 = 1
+pub const AI_ACTION_OBEY_IDLE_LOOK_COMBAT: i32 = 4
+pub const AI_ACTION_OBEY_LOOK_PRIORITY_EXACT_FACING: i32 = 4
+pub const AI_ACTION_OBEY_LOOK_PRIORITY_LOCKED_AIMING: i32 = 7
+pub const AI_ACTION_OBEY_COMBAT_STATUS_CLEAR_LOS: i32 = 5
+
+pub const AI_ACTION_OBEY_IMPULSE_BERSERK: i32 = 0
+pub const AI_ACTION_OBEY_IMPULSE_SIGNAL_MOVE: i32 = 1
+pub const AI_ACTION_OBEY_IMPULSE_SIGNAL_ATTACK: i32 = 2
+pub const AI_ACTION_OBEY_IMPULSE_SIGNAL_WARN: i32 = 3
+pub const AI_ACTION_OBEY_IMPULSE_SURPRISE_FRONT: i32 = 4
+pub const AI_ACTION_OBEY_IMPULSE_SURPRISE_BACK: i32 = 5
+pub const AI_ACTION_OBEY_IMPULSE_EVADE_LEFT: i32 = 6
+pub const AI_ACTION_OBEY_IMPULSE_EVADE_RIGHT: i32 = 7
+pub const AI_ACTION_OBEY_IMPULSE_DIVE_FRONT: i32 = 8
+pub const AI_ACTION_OBEY_IMPULSE_DIVE_BACK: i32 = 9
+pub const AI_ACTION_OBEY_IMPULSE_DIVE_LEFT: i32 = 10
+pub const AI_ACTION_OBEY_IMPULSE_DIVE_RIGHT: i32 = 11
+pub const AI_ACTION_OBEY_IMPULSE_VEHICLE_CELEBRATE: i32 = 12
+pub const AI_ACTION_OBEY_IMPULSE_VEHICLE_PANIC: i32 = 13
+pub const AI_ACTION_OBEY_IMPULSE_COUNT: i32 = 14
+
+pub const AI_ACTION_OBEY_COMMAND_LIST_ALLOW_INITIATIVE_BIT: u32 = 0
+pub const AI_ACTION_OBEY_COMMAND_LIST_ALLOW_TARGETING_BIT: u32 = 1
+pub const AI_ACTION_OBEY_COMMAND_LIST_DISABLE_LOOKING_BIT: u32 = 2
+pub const AI_ACTION_OBEY_COMMAND_LIST_DISABLE_COMMUNICATION_BIT: u32 = 3
+
+@repr(C) @derive(Copy)
+pub struct AiActionObeySetup {
+    ok: bool,
+    initiative: bool,
+    targeting: bool,
+    allow_looking: bool,
+    allow_communication: bool,
+}
+
+// action_obey_command_list_setup eligibility and flag decoding.
+pub fn ai_action_obey_command_list_setup(valid_index: bool,
+                                         swarm: bool,
+                                         swarm_cache_missing: bool,
+                                         actor_active: bool,
+                                         wrong_structure_bsp: bool,
+                                         command_list_flags: u32)
+    -> AiActionObeySetup {
+    if !valid_index || wrong_structure_bsp ||
+        (swarm && swarm_cache_missing && actor_active) {
+        return AiActionObeySetup {
+            ok: false, initiative: false, targeting: false,
+            allow_looking: false, allow_communication: false,
+        }
+    }
+    AiActionObeySetup {
+        ok: true,
+        initiative: (command_list_flags & (1u32 << 0)) != 0,
+        targeting: (command_list_flags & (1u32 << 1)) != 0,
+        allow_looking: (command_list_flags & (1u32 << 2)) == 0,
+        allow_communication: (command_list_flags & (1u32 << 3)) == 0,
+    }
+}
+
+// action_obey_control: chosen look priority and direction type.
+pub fn ai_action_obey_control(complex_shoot_target: bool,
+                              complex_destination_facing: bool,
+                              at_destination: bool,
+                              override_movement_type: i32,
+                              combat_status: i32,
+                              metadata_targeting: bool,
+                              allow_looking: bool,
+                              mode: i32)
+    -> (i32, i32, i32, bool) {
+    // returns (look_priority, direction_type, idle_look_type, shoot_at_target)
+    if complex_shoot_target {
+        return (7, 2, 4, true)
+    }
+    if complex_destination_facing && at_destination {
+        let idle: i32 = if mode >= 3 { 4 } else { 1 }
+        return (4, 3, idle, false)
+    }
+    if override_movement_type == 3 || override_movement_type == 1 {
+        return (7, 0, 0, false)
+    }
+    if combat_status >= AI_ACTION_OBEY_COMBAT_STATUS_CLEAR_LOS &&
+        metadata_targeting {
+        return (7, 2, 4, true)
+    }
+    let mut_priority: i32 = 0
+    let mut_idle: i32 = 0
+    if allow_looking {
+        mut_idle = if mode >= 3 { 4 } else { 1 }
+    }
+    (mut_priority, 0, mut_idle, false)
+}
+
+test "action obey setup and control policy" {
+    let setup = ai_action_obey_command_list_setup(
+        true, false, false, true, false, 0b0101)
+    assert setup.ok
+    assert setup.initiative
+    assert !setup.targeting
+    assert !setup.allow_looking
+    assert setup.allow_communication
+    assert !ai_action_obey_command_list_setup(
+        false, false, false, true, false, 0).ok
+    assert !ai_action_obey_command_list_setup(
+        true, false, false, true, true, 0).ok
+    assert !ai_action_obey_command_list_setup(
+        true, true, true, true, false, 0).ok
+    assert ai_action_obey_command_list_setup(
+        true, true, true, false, false, 0).ok
+    let shoot = ai_action_obey_control(true, false, false, 0, 0, false, true, 2)
+    assert shoot.0 == 7 && shoot.1 == 2 && shoot.2 == 4 && shoot.3
+    let face = ai_action_obey_control(false, true, true, 0, 0, false, true, 3)
+    assert face.0 == 4 && face.1 == 3 && face.2 == 4 && !face.3
+    let face_alert = ai_action_obey_control(false, true, true, 0, 0, false, true, 2)
+    assert face_alert.2 == 1
+    let panic = ai_action_obey_control(false, false, false, 3, 6, true, true, 3)
+    assert panic.0 == 7 && panic.1 == 0 && panic.2 == 0 && !panic.3
+    let targeting = ai_action_obey_control(false, false, true, 0, 5, true, true, 3)
+    assert targeting.0 == 7 && targeting.1 == 2 && targeting.3
+    let idle = ai_action_obey_control(false, false, true, 0, 1, false, true, 3)
+    assert idle.0 == 0 && idle.2 == 4 && !idle.3
+    let no_look = ai_action_obey_control(false, false, true, 0, 1, false, false, 3)
+    assert no_look.2 == 0
+}

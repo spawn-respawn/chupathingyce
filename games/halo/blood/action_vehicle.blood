@@ -1,0 +1,112 @@
+namespace chupa.halo
+
+// Halo campaign vehicle-entry action (port of
+// games/halo/campaign/ai/action_vehicle.c). Entry desirability, seat limits
+// and impromptu setup gating are pure here.
+
+pub const AI_ACTION_VEHICLE_IDLE_LOOK_TYPE: i32 = 4
+pub const AI_ACTION_VEHICLE_DISALLOW_COMBAT_BIT: u32 = 1 << 3
+pub const AI_ACTION_VEHICLE_MAX_SEATS: u32 = 16
+pub const AI_ACTION_VEHICLE_MAX_CANDIDATES: u32 = 64
+pub const AI_ACTION_VEHICLE_STILL_VELOCITY: f32 = 1.0 / (60.0 * 60.0)
+pub const AI_ACTION_VEHICLE_UP_THRESHOLD: f32 = 0.5
+
+@repr(C) @derive(Copy)
+pub struct AiActionVehicleState {
+    vehicle_index: i32,
+    seat_index: i32,
+    impromptu: bool,
+    attempt_distance: f32,
+    continue_distance: f32,
+}
+
+// action_vehicle_desirable.
+pub fn ai_action_vehicle_desirable(vehicle_dead: bool, scripted_request: bool,
+                                   attempt_start_distance: f32,
+                                   attempt_continue_distance: f32,
+                                   already_inside: bool,
+                                   already_attempting_entry: bool,
+                                   vehicle_distance_squared: f32,
+                                   velocity_squared: f32,
+                                   vehicle_up: f32) -> bool {
+    let mut_desirable = false
+    if vehicle_dead {
+        mut_desirable = false
+    } else if scripted_request {
+        mut_desirable = true
+    } else {
+        let maximum = if already_attempting_entry {
+            attempt_start_distance
+        } else {
+            attempt_continue_distance
+        }
+        if already_inside ||
+            vehicle_distance_squared < maximum * maximum {
+            mut_desirable = true
+            if !already_inside && !already_attempting_entry &&
+                velocity_squared > AI_ACTION_VEHICLE_STILL_VELOCITY {
+                mut_desirable = false
+            }
+        }
+    }
+    if !already_inside && vehicle_up < AI_ACTION_VEHICLE_UP_THRESHOLD {
+        mut_desirable = false
+    }
+    mut_desirable
+}
+
+// action_vehicle_setup_impromptu gating.
+pub fn ai_action_vehicle_setup_impromptu(
+    already_in_vehicle: bool, swarm: bool, already_in_vehicle_action: bool,
+    vehicle_index: i32, seat_index: i32, has_enter_animation: bool,
+    found_destination: bool, moved_to_point: bool, attempt_distance: f32,
+    continue_distance: f32) -> (bool, AiActionVehicleState) {
+    let state = AiActionVehicleState {
+        vehicle_index: -1,
+        seat_index: -1,
+        impromptu: false,
+        attempt_distance: attempt_distance,
+        continue_distance: continue_distance,
+    }
+    if already_in_vehicle || swarm || already_in_vehicle_action ||
+        seat_index == -1 || !has_enter_animation || !found_destination ||
+        !moved_to_point {
+        return (false, state)
+    }
+    let mut_state = state
+    mut_state.vehicle_index = vehicle_index
+    mut_state.seat_index = seat_index
+    mut_state.impromptu = true
+    (true, mut_state)
+}
+
+test "action vehicle desirability and impromptu gating" {
+    assert ai_action_vehicle_desirable(false, true, 5.0, 8.0, false, false,
+        1000.0, 0.0, 1.0)
+    assert !ai_action_vehicle_desirable(true, true, 5.0, 8.0, false, false,
+        1.0, 0.0, 1.0)
+    assert ai_action_vehicle_desirable(false, false, 5.0, 8.0, false, false,
+        9.0, 0.0, 1.0)
+    assert !ai_action_vehicle_desirable(false, false, 5.0, 8.0, false, false,
+        100.0, 0.0, 1.0)
+    assert ai_action_vehicle_desirable(false, false, 5.0, 8.0, false, false,
+        1.0, 0.0, 0.3) == false
+    assert ai_action_vehicle_desirable(false, false, 5.0, 8.0, true, false,
+        100.0, 1.0, 0.9)
+    assert !ai_action_vehicle_desirable(false, false, 5.0, 8.0, false, false,
+        1.0, 1.0, 1.0)
+    assert ai_action_vehicle_desirable(false, false, 5.0, 8.0, false, true,
+        1.0, 1.0, 1.0)
+    let ready = ai_action_vehicle_setup_impromptu(false, false, false, 4, 2,
+        true, true, true, 6.0, 9.0)
+    assert ready.0
+    assert ready.1.impromptu
+    assert ready.1.vehicle_index == 4
+    assert ready.1.seat_index == 2
+    assert !ai_action_vehicle_setup_impromptu(true, false, false, 4, 2,
+        true, true, true, 6.0, 9.0).0
+    assert !ai_action_vehicle_setup_impromptu(false, false, false, 4, 2,
+        false, true, true, 6.0, 9.0).0
+    assert !ai_action_vehicle_setup_impromptu(false, false, false, 4, 2,
+        true, true, false, 6.0, 9.0).0
+}

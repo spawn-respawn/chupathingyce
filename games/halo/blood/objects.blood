@@ -1,0 +1,497 @@
+namespace chupa.halo
+
+// Object runtime policy (port of games/halo/gameplay/objects/objects.c).
+// Object storage, cluster partitions and tag/model lookups remain host
+// boundaries; this module owns iteration, function references, parent chains,
+// node presence, region permutation selection and garbage collection policy.
+
+pub const OBJECTS_MAX_MARKERS: u32 = 64
+pub const OBJECTS_MAX_CLUSTERS: u32 = 32
+pub const OBJECTS_MAX_ATTACHMENTS: u32 = 8
+pub const OBJECTS_MAX_REGIONS: u32 = 8
+pub const OBJECTS_MAX_PERMUTATIONS_PER_REGION: u32 = 32
+pub const OBJECTS_MAX_OBJECT_NAMES: u32 = 512
+pub const OBJECTS_INCOMING_FUNCTIONS: u32 = 4
+pub const OBJECTS_OUTGOING_FUNCTIONS: u32 = 4
+pub const OBJECTS_MAXIMUM_OBJECTS_PER_MAP: u32 = 8192
+pub const OBJECTS_MEMORY_POOL_SIZE: u32 = 8388608
+pub const OBJECTS_GARBAGE_FREE_MEMORY_CRITICAL: u32 = 419430
+pub const OBJECTS_GARBAGE_FREE_MEMORY_TRIGGER: u32 = 838860
+pub const OBJECTS_GARBAGE_FREE_MEMORY_TARGET: u32 = 1677721
+pub const OBJECTS_GARBAGE_FREE_OBJECTS_CRITICAL: u32 = 204
+pub const OBJECTS_GARBAGE_FREE_OBJECTS_TRIGGER: u32 = 409
+pub const OBJECTS_GARBAGE_FREE_OBJECTS_TARGET: u32 = 819
+pub const OBJECTS_GARBAGE_ACTIVE_CRITICAL: u32 = 75
+pub const OBJECTS_GARBAGE_ACTIVE_TRIGGER: u32 = 50
+pub const OBJECTS_GARBAGE_ACTIVE_TARGET: u32 = 30
+pub const OBJECTS_GARBAGE_VISIBLE_DISTANCE: f32 = 30.0
+pub const OBJECTS_GARBAGE_ACTIVE_RETRY_TICKS: i32 = 30
+
+// Garbage collection modes (objects.h).
+pub const OBJECTS_GARBAGE_MODE_NONE: u16 = 0
+pub const OBJECTS_GARBAGE_MODE_EVERYTHING: u16 = 1
+pub const OBJECTS_GARBAGE_MODE_ACTIVE: u16 = 2
+pub const OBJECTS_GARBAGE_MODE_FOR_SPACE: u16 = 3
+
+// Model region permutation flags.
+pub const OBJECTS_PERMUTATION_FLAG_CANNOT_CHOOSE_RANDOMLY: u16 = 1
+
+@repr(C) @derive(Copy)
+pub struct ObjectIterator {
+    type_flags: u32,
+    flags: u8,
+    absolute_index: i32,
+    index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectIteratorStep {
+    found: bool,
+    absolute_index: i32,
+    index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectFunctionValue {
+    active: bool,
+    value: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectMarkerState { magic_number: i32 }
+
+@repr(C) @derive(Copy)
+pub struct ObjectRegionPermutation {
+    flags: u16,
+    variant_number: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectRegionPermutationChoice {
+    available_count: i16,
+    permutation_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectGarbageStatus {
+    mode: u16,
+    retry_time: i32,
+    should_compact: bool,
+}
+
+pub fn object_iterator_new(type_flags: u32, flags: u8) -> ObjectIterator {
+    ObjectIterator {
+        type_flags: type_flags, flags: flags, absolute_index: 0, index: -1,
+    }
+}
+
+// Walks caller-owned header snapshots (identifier, flags and type). An
+// identifier of zero marks an unused slot.
+pub fn object_iterator_next(mut iterator: ObjectIterator, identifiers: [u16],
+                            header_flags: [u8], types: [i16])
+    -> ObjectIteratorStep {
+    let result = ObjectIteratorStep {
+        found: false, absolute_index: iterator.absolute_index, index: -1,
+    }
+    if iterator.type_flags == 0 { return result }
+    let count = identifiers.len()
+    if header_flags.len() < count || types.len() < count { return result }
+    let mut_abs = iterator.absolute_index
+    while mut_abs >= 0 && mut_abs.to_u64() < count {
+        let at = mut_abs.to_u64()
+        let identifier = identifiers[at]
+        let index = mut_abs | (identifier.to_i32() << 16)
+        mut_abs += 1
+        if identifier != 0 && (header_flags[at] & iterator.flags) ==
+            iterator.flags {
+            let object_type = types[at]
+            if object_type >= 0 && object_type < 32 &&
+                (iterator.type_flags & (1u32 << object_type.to_u32())) != 0 {
+                iterator.absolute_index = mut_abs
+                iterator.index = index
+                result.found = true
+                result.absolute_index = mut_abs - 1
+                result.index = index
+                return result
+            }
+        }
+    }
+    iterator.absolute_index = mut_abs
+    iterator.index = -1
+    result
+}
+
+// OBJECT_INCOMING_FUNCTION_GET_VALUE: reference 1..4 indexes incoming[0..3],
+// reference 5..8 indexes outgoing[0..3], any other reference is zero.
+pub fn object_function_reference_value(incoming: [f32; 4],
+                                       outgoing: [f32; 4],
+                                       reference_index: i32) -> f32 {
+    if reference_index <= 0 ||
+        reference_index >= 9 { return 0.0 }
+    if reference_index >= 5 {
+        return outgoing[(reference_index - 5).to_u64()]
+    }
+    incoming[(reference_index - 1).to_u64()]
+}
+
+pub fn object_get_function_value(function_index: i16,
+                                 outgoing: [f32; 4],
+                                 functions_active_flags: u8)
+    -> ObjectFunctionValue {
+    if function_index == -1 {
+        return ObjectFunctionValue { active: true, value: 1.0 }
+    }
+    if function_index < 0 || function_index >= 4 {
+        return ObjectFunctionValue { active: false, value: 0.0 }
+    }
+    let slot = function_index.to_u32()
+    ObjectFunctionValue {
+        active: (functions_active_flags.to_u32() &
+            (1u32 << slot)) != 0,
+        value: outgoing[slot.to_u64()],
+    }
+}
+
+// Follows parent indices to the ultimate parent. Cyclic or out-of-range
+// parent links stop at the last valid object rather than looping.
+pub fn object_get_ultimate_parent(parents: [i32], object_index: i32) -> i32 {
+    if object_index < 0 || object_index.to_u64() >= parents.len() {
+        return -1
+    }
+    let result = object_index
+    let current = object_index
+    let steps: u64 = 0
+    while current >= 0 && current.to_u64() < parents.len() && steps < 64 {
+        result = current
+        current = parents[current.to_u64()]
+        steps += 1
+    }
+    result
+}
+
+pub fn object_has_node(model_index: i32, model_node_count: i16,
+                       node_index: i16) -> bool {
+    if model_index == -1 { return node_index == 0 }
+    node_index >= 0 && node_index < model_node_count
+}
+
+pub fn object_marker_state_new(magic_number: i32) -> ObjectMarkerState {
+    ObjectMarkerState { magic_number: magic_number }
+}
+
+pub fn object_mark_function(magic_number: i32,
+                            mut marker: ObjectMarkerState) -> bool {
+    if magic_number != marker.magic_number {
+        marker.magic_number = magic_number
+        return true
+    }
+    false
+}
+
+pub fn object_unmarked_function(magic_number: i32,
+                                marker: ObjectMarkerState) -> bool {
+    magic_number != marker.magic_number
+}
+
+pub fn object_region_permutation_available(permutation: ObjectRegionPermutation,
+                                           variant_number: i16) -> bool {
+    if (permutation.flags.to_u32() & 1u32) != 0 { return false }
+    permutation.variant_number == variant_number ||
+        (variant_number == -1 && permutation.variant_number < 100)
+}
+
+// object_find_region_permutations_available_with_variant: fills
+// available_indices with permutation indices accepted for the variant and
+// returns the count.
+pub fn object_find_region_permutations_available_with_variant(
+    permutations: [ObjectRegionPermutation], variant_number: i16,
+    mut available_indices: [i16]) -> i16 {
+    let count: i16 = 0
+    let limit = if permutations.len() < 32 { permutations.len() } else { 32 }
+    let i: u64 = 0
+    while i < limit {
+        if object_region_permutation_available(permutations[i], variant_number) {
+            if count.to_u64() >= available_indices.len() { break }
+            available_indices[count.to_u64()] = i.to_i16()
+            count += 1
+        }
+        i += 1
+    }
+    count
+}
+
+// Chooses a region permutation for one region. Falls back to explicit
+// variant 0 when the requested variant has no available permutation. The
+// result is 0 for none, matching the byte region_permutations slot.
+pub fn object_choose_region_permutation(
+    permutations: [ObjectRegionPermutation], variant_number: i16,
+    mut rng: CameraRandom) -> ObjectRegionPermutationChoice {
+    let available: [i16; 32] = [0; 32]
+    let mut_count = object_find_region_permutations_available_with_variant(
+        permutations, variant_number, mut available)
+    if mut_count == 0 && variant_number != -1 {
+        mut_count = object_find_region_permutations_available_with_variant(
+            permutations, 0, mut available)
+    }
+    if mut_count == 0 {
+        return ObjectRegionPermutationChoice {
+            available_count: 0, permutation_index: 0,
+        }
+    }
+    let chosen_slot = if mut_count == 1 {
+        0
+    } else {
+        let sample = cam_seed_random(mut rng).to_u32()
+        (sample * mut_count.to_u32() >> 16).to_i16()
+    }
+    ObjectRegionPermutationChoice {
+        available_count: mut_count,
+        permutation_index: available[chosen_slot.to_u64()],
+    }
+}
+
+// object_determine_variant_number: first region whose selected permutation is
+// in range decides the variant (0 when none).
+pub fn object_determine_variant_number(selected_permutations: [u8],
+                                       selected_permutation_variants: [i16],
+                                       permutation_counts: [i16],
+                                       region_count: u32) -> i16 {
+    let region_slot: u64 = 0
+    while region_slot < region_count.to_u64() &&
+        region_slot < selected_permutations.len() &&
+        region_slot < permutation_counts.len() &&
+        region_slot < selected_permutation_variants.len() {
+        let selected = selected_permutations[region_slot].to_u32()
+        let count = permutation_counts[region_slot]
+        if count > 0 && selected < count.to_u32() {
+            return selected_permutation_variants[region_slot]
+        }
+        region_slot += 1
+    }
+    0
+}
+
+pub fn object_active_garbage_limit(limit_per_16_players: i32,
+                                   player_count: i32) -> i32 {
+    let count = if player_count > 16 { player_count } else { 16 }
+    limit_per_16_players * count / 16
+}
+
+pub fn object_garbage_active_due(network_coop: bool, now: i32,
+                                 retry_time: i32)
+    -> (bool, i32) {
+    if !network_coop { return (true, retry_time) }
+    let mut_retry = retry_time
+    if mut_retry != -1 &&
+        mut_retry - now > OBJECTS_GARBAGE_ACTIVE_RETRY_TICKS {
+        mut_retry = -1
+    }
+    let due = mut_retry == -1 || now >= mut_retry
+    (due, mut_retry)
+}
+
+// objects_garbage_collection mode decision through the active-garbage due
+// predicate. Compaction is requested when the pool tail crosses the critical
+// memory threshold, matching the C branch.
+pub fn object_garbage_collection_mode(
+    force_collection: bool, pool_tail: i32, object_count: i32,
+    active_garbage_count: i32, player_count: i32, network_coop: bool,
+    now: i32, retry_time: i32) -> ObjectGarbageStatus {
+    let result = ObjectGarbageStatus {
+        mode: OBJECTS_GARBAGE_MODE_NONE, retry_time: retry_time,
+        should_compact: false,
+    }
+    if force_collection {
+        result.mode = OBJECTS_GARBAGE_MODE_EVERYTHING
+        return result
+    }
+    if pool_tail <= OBJECTS_GARBAGE_FREE_MEMORY_CRITICAL.to_i32() {
+        result.should_compact = true
+        if pool_tail <= OBJECTS_GARBAGE_FREE_MEMORY_TRIGGER.to_i32() {
+            result.mode = OBJECTS_GARBAGE_MODE_FOR_SPACE
+        }
+        return result
+    }
+    let free_objects = OBJECTS_MAXIMUM_OBJECTS_PER_MAP.to_i32() - object_count
+    if free_objects <= OBJECTS_GARBAGE_FREE_OBJECTS_TRIGGER.to_i32() {
+        result.mode = OBJECTS_GARBAGE_MODE_FOR_SPACE
+        return result
+    }
+    let trigger = object_active_garbage_limit(
+        OBJECTS_GARBAGE_ACTIVE_TRIGGER.to_i32(), player_count)
+    if active_garbage_count >= trigger {
+        let due = object_garbage_active_due(network_coop, now, retry_time)
+        result.retry_time = due.1
+        if due.0 { result.mode = OBJECTS_GARBAGE_MODE_ACTIVE }
+    }
+    result
+}
+
+pub fn object_point_in_sphere(point: CameraPoint3, center: CameraPoint3,
+                              radius: f32) -> bool {
+    let dx = point.x - center.x
+    let dy = point.y - center.y
+    let dz = point.z - center.z
+    dx * dx + dy * dy + dz * dz <= radius * radius
+}
+
+// objects_in_sphere filtering over candidate snapshots: type mask and
+// bounding-sphere overlap against the expanded query sphere.
+pub fn objects_in_sphere_filter(
+    candidates: [i32], object_types: [i16], object_centers: [CameraPoint3],
+    object_bounding_radii: [f32], type_flags: u32, center: CameraPoint3,
+    radius: f32, mut object_indices: [i32], maximum_count: i32) -> i32 {
+    let count: i32 = 0
+    let i: u64 = 0
+    while i < candidates.len() && count < maximum_count &&
+        count.to_u64() < object_indices.len() {
+        if i < object_types.len() && i < object_centers.len() &&
+            i < object_bounding_radii.len() {
+            let object_type = object_types[i]
+            let expanded = object_bounding_radii[i] + radius
+            if object_type >= 0 && object_type < 32 &&
+                (type_flags & (1u32 << object_type.to_u32())) != 0 &&
+                object_point_in_sphere(center, object_centers[i], expanded) {
+                object_indices[count.to_u64()] = candidates[i]
+                count += 1
+            }
+        }
+        i += 1
+    }
+    count
+}
+
+test "object iterator walks alive headers matching type and flags" {
+    let identifiers: [u16; 4] = [0, 1, 2, 3]
+    let header_flags: [u8; 4] = [1, 3, 1, 3]
+    let types: [i16; 4] = [0, 1, 1, 2]
+    let iterator = object_iterator_new(1u32 << 1, 1)
+    let first = object_iterator_next(mut iterator, identifiers, header_flags, types)
+    assert first.found && first.absolute_index == 1
+    assert first.index == (1 | (1 << 16))
+    assert iterator.index == first.index
+    let second = object_iterator_next(mut iterator, identifiers, header_flags, types)
+    assert second.found && second.absolute_index == 2
+    let third = object_iterator_next(mut iterator, identifiers, header_flags, types)
+    assert !third.found && third.index == -1
+    // Unused slots are skipped and flags must include the requested bits.
+    let any = object_iterator_new(0xffffffff, 1)
+    let slot0 = object_iterator_next(mut any, identifiers, header_flags, types)
+    assert slot0.found && slot0.absolute_index == 1
+    assert any.type_flags == 0xffffffff
+}
+
+test "object function references and values follow macro indexing" {
+    let incoming: [f32; 4] = [1.0, 2.0, 3.0, 4.0]
+    let outgoing: [f32; 4] = [5.0, 6.0, 7.0, 8.0]
+    assert object_function_reference_value(incoming, outgoing, 1) == 1.0
+    assert object_function_reference_value(incoming, outgoing, 4) == 4.0
+    assert object_function_reference_value(incoming, outgoing, 5) == 5.0
+    assert object_function_reference_value(incoming, outgoing, 8) == 8.0
+    assert object_function_reference_value(incoming, outgoing, 0) == 0.0
+    assert object_function_reference_value(incoming, outgoing, 9) == 0.0
+    let active = object_get_function_value(2, outgoing, 5)
+    assert active.active && active.value == 7.0
+    let inactive = object_get_function_value(1, outgoing, 5)
+    assert !inactive.active && inactive.value == 6.0
+    let none = object_get_function_value(-1, outgoing, 0)
+    assert none.active && none.value == 1.0
+    let out_of_range = object_get_function_value(5, outgoing, 255)
+    assert !out_of_range.active && out_of_range.value == 0.0
+}
+
+test "object ultimate parent follows links and bounds cycles" {
+    let parents: [i32; 5] = [-1, 0, 1, -1, 3]
+    assert object_get_ultimate_parent(parents, 0) == 0
+    assert object_get_ultimate_parent(parents, 2) == 0
+    assert object_get_ultimate_parent(parents, 4) == 3
+    assert object_get_ultimate_parent(parents, -1) == -1
+    assert object_get_ultimate_parent(parents, 9) == -1
+    let cyclic: [i32; 2] = [1, 0]
+    let stopped = object_get_ultimate_parent(cyclic, 0)
+    assert stopped == 0 || stopped == 1
+}
+
+test "object nodes, trigger marks and sphere filtering" {
+    assert object_has_node(-1, 0, 0)
+    assert !object_has_node(-1, 0, 1)
+    assert object_has_node(4, 10, 9)
+    assert !object_has_node(4, 10, 10)
+    let marker = object_marker_state_new(7)
+    assert !object_mark_function(7, mut marker)
+    assert object_mark_function(8, mut marker)
+    assert marker.magic_number == 8
+    assert !object_unmarked_function(8, marker)
+    assert object_unmarked_function(7, marker)
+    let candidates: [i32; 3] = [10, 11, 12]
+    let types: [i16; 3] = [1, 2, 1]
+    let centers: [CameraPoint3; 3] = [
+        cam_point3(0.0, 0.0, 0.0), cam_point3(5.0, 0.0, 0.0),
+        cam_point3(20.0, 0.0, 0.0),
+    ]
+    let radii: [f32; 3] = [1.0, 1.0, 1.0]
+    let out: [i32; 3] = [0, 0, 0]
+    let count = objects_in_sphere_filter(candidates, types, centers, radii,
+        1u32 << 1, cam_point3(0.0, 0.0, 0.0), 2.0, mut out, 3)
+    assert count == 1 && out[0] == 10
+}
+
+test "object region permutations select by variant and skip random flags" {
+    let perms: [ObjectRegionPermutation; 4] = [
+        ObjectRegionPermutation { flags: 0, variant_number: 0 },
+        ObjectRegionPermutation { flags: 1, variant_number: 1 },
+        ObjectRegionPermutation { flags: 0, variant_number: 1 },
+        ObjectRegionPermutation { flags: 0, variant_number: 101 },
+    ]
+    let available: [i16; 32] = [0; 32]
+    let count = object_find_region_permutations_available_with_variant(
+        perms, 1, mut available)
+    assert count == 1 && available[0] == 2
+    // No-variant accepts any variant below 100, skipping the random flag.
+    let any_count = object_find_region_permutations_available_with_variant(
+        perms, -1, mut available)
+    assert any_count == 2 && available[1] == 2
+    // A requested variant with no match falls back to variant 0.
+    let rng = cam_random_new(12345)
+    let fallback = object_choose_region_permutation(perms, 7, mut rng)
+    assert fallback.permutation_index == 0
+    let none = object_choose_region_permutation(perms, 1, mut rng)
+    assert none.permutation_index == 2
+    let excluded: [ObjectRegionPermutation; 1] = [
+        ObjectRegionPermutation { flags: 1, variant_number: 0 },
+    ]
+    let missing = object_choose_region_permutation(excluded, -1, mut rng)
+    assert missing.available_count == 0 && missing.permutation_index == 0
+}
+
+test "object garbage limits and collection mode" {
+    assert object_active_garbage_limit(75, 0) == 75
+    assert object_active_garbage_limit(75, 16) == 75
+    assert object_active_garbage_limit(75, 32) == 150
+    assert object_garbage_active_due(false, 100, -1).0
+    assert object_garbage_active_due(true, 100, -1).0
+    assert !object_garbage_active_due(true, 100, 130).0
+    // Retry timestamp more than a second old resets to due now.
+    assert object_garbage_active_due(true, 100, 40).0
+    let forced = object_garbage_collection_mode(true, 100, 1, 0, 16, false,
+        100, -1)
+    assert forced.mode == OBJECTS_GARBAGE_MODE_EVERYTHING
+    let critical = object_garbage_collection_mode(false,
+        OBJECTS_GARBAGE_FREE_MEMORY_CRITICAL.to_i32() - 1, 1, 0, 16, false,
+        100, -1)
+    assert critical.should_compact &&
+        critical.mode == OBJECTS_GARBAGE_MODE_FOR_SPACE
+    let low_memory = object_garbage_collection_mode(false,
+        OBJECTS_GARBAGE_FREE_MEMORY_TRIGGER.to_i32() + 1, 1, 0, 16, false,
+        100, -1)
+    assert !low_memory.should_compact &&
+        low_memory.mode == OBJECTS_GARBAGE_MODE_NONE
+    let many = object_garbage_collection_mode(false,
+        2000000, 8192 - 100, 0, 16, false, 100, -1)
+    assert many.mode == OBJECTS_GARBAGE_MODE_FOR_SPACE
+    let active = object_garbage_collection_mode(false, 2000000, 100, 60, 16,
+        false, 100, -1)
+    assert active.mode == OBJECTS_GARBAGE_MODE_ACTIVE
+    assert object_garbage_collection_mode(false, 2000000, 100, 40, 16,
+        false, 100, -1).mode == OBJECTS_GARBAGE_MODE_NONE
+}

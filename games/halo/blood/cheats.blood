@@ -1,0 +1,202 @@
+namespace chupa.halo
+
+// Cheat state and host console object quota policy (port of
+// games/halo/gameplay/cheats.c). Console execution, file loading and
+// object placement remain adapter boundaries; this module owns quota,
+// map-rule enforcement and refusal decisions.
+
+pub const CHEATS_CONSOLE_OBJECTS_DEFAULT: i32 = 32
+pub const CHEATS_CONSOLE_OBJECTS_WITH_XBOX: i32 = 8
+pub const CHEATS_CONSOLE_OBJECTS_XBOX_INDEX_LIMIT: i32 = 1024
+pub const CHEATS_MAXIMUM: u32 = 16
+pub const CHEATS_MAXIMUM_LENGTH: u32 = 200
+
+@repr(C) @derive(Copy)
+pub struct CheatsConsoleState {
+    objects_made: i32,
+    refusal_logged: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct CheatsMapRules {
+    rider_ejection: bool,
+    player_autoaim: bool,
+    player_magnetism: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct CheatsConsoleAllowedResult {
+    allowed: bool,
+    refused_by_quota: bool,
+}
+
+pub fn cheats_console_state_new() -> CheatsConsoleState {
+    CheatsConsoleState { objects_made: 0, refusal_logged: false }
+}
+
+pub fn cheats_map_rules_new() -> CheatsMapRules {
+    CheatsMapRules {
+        rider_ejection: true, player_autoaim: true, player_magnetism: true,
+    }
+}
+
+pub fn cheats_reset_for_new_map(mut console: CheatsConsoleState,
+                                mut rules: CheatsMapRules) {
+    console.objects_made = 0
+    console.refusal_logged = false
+    rules.rider_ejection = true
+    rules.player_autoaim = true
+    rules.player_magnetism = true
+}
+
+// cheats_console_object_allowed: host console objects count only for a host
+// server terminal command (not a distributed client). Limit <= 0 is
+// unlimited; an original Xbox host caps at 8.
+pub fn cheats_console_object_allowed(console: CheatsConsoleState,
+                                     counted: bool,
+                                     configured_limit: i32,
+                                     xbox_host: bool)
+    -> CheatsConsoleAllowedResult {
+    let result = CheatsConsoleAllowedResult {
+        allowed: true, refused_by_quota: false,
+    }
+    if !counted { return result }
+    let mut_limit = configured_limit
+    if mut_limit < 0 { mut_limit = CHEATS_CONSOLE_OBJECTS_DEFAULT }
+    if mut_limit > 0 && xbox_host &&
+        mut_limit > CHEATS_CONSOLE_OBJECTS_WITH_XBOX {
+        mut_limit = CHEATS_CONSOLE_OBJECTS_WITH_XBOX
+    }
+    if mut_limit > 0 && console.objects_made >= mut_limit {
+        result.allowed = false
+        result.refused_by_quota = true
+    }
+    result
+}
+
+// cheats_console_object_made: returns false when the object was refused
+// (an Xbox host's index limit past 1024); otherwise increments the count.
+pub fn cheats_console_object_made(mut console: CheatsConsoleState,
+                                  object_present: bool, counted: bool,
+                                  xbox_host: bool,
+                                  absolute_index: i32) -> bool {
+    if !object_present || !counted { return true }
+    if xbox_host &&
+        absolute_index >= CHEATS_CONSOLE_OBJECTS_XBOX_INDEX_LIMIT {
+        return false
+    }
+    console.objects_made += 1
+    true
+}
+
+pub fn cheats_refused_on_map(spv3_mode: bool, map_kind_spv3: bool,
+                             map_kind_opensauce: bool,
+                             scenario_solo: bool) -> bool {
+    if spv3_mode || map_kind_spv3 { return true }
+    if !map_kind_opensauce { return false }
+    scenario_solo
+}
+
+// cheats_network_client_enforce gate: enforced for a distributed client, or
+// for a host whose public game refuses host cheats.
+pub fn cheats_network_client_must_enforce(distributed_client: bool,
+                                          host_cheats_refused: bool)
+    -> bool {
+    distributed_client || host_cheats_refused
+}
+
+pub fn cheats_map_set_rider_ejection(mut rules: CheatsMapRules,
+                                     value: bool) {
+    rules.rider_ejection = value
+}
+
+pub fn cheats_map_set_player_autoaim(mut rules: CheatsMapRules,
+                                     value: bool) {
+    rules.player_autoaim = value
+}
+
+pub fn cheats_map_set_player_magnetism(mut rules: CheatsMapRules,
+                                       value: bool) {
+    rules.player_magnetism = value
+}
+
+// Returns whether enforcing host rules changed any cheat/map setting.
+pub fn cheats_enforce_host_rules(mut rules: CheatsMapRules,
+                                 cheat_active: bool) -> bool {
+    let changed = cheat_active || !rules.rider_ejection ||
+        !rules.player_autoaim || !rules.player_magnetism
+    rules.rider_ejection = true
+    rules.player_autoaim = true
+    rules.player_magnetism = true
+    changed
+}
+
+// cheat_objects places up to reference_count entries around the player;
+// the host refusal applies only when a reference is present.
+pub fn cheats_spawn_reference_allowed(console: CheatsConsoleState,
+                                      counted: bool, configured_limit: i32,
+                                      xbox_host: bool) -> bool {
+    cheats_console_object_allowed(console, counted, configured_limit,
+        xbox_host).allowed
+}
+
+test "cheat console object quota counts and caps Xbox hosts" {
+    let console = cheats_console_state_new()
+    assert cheats_console_object_allowed(console, false, 32, false).allowed
+    assert cheats_console_object_allowed(console, true, 32, false).allowed
+    // Negative limit uses the default 32; zero is unlimited.
+    assert cheats_console_object_allowed(console, true, -1, false).allowed
+    let full = cheats_console_state_new()
+    full.objects_made = 32
+    let refused = cheats_console_object_allowed(full, true, 32, false)
+    assert !refused.allowed && refused.refused_by_quota
+    assert cheats_console_object_allowed(full, true, 0, false).allowed
+    // Xbox host caps a larger configured limit at 8.
+    let xbox = cheats_console_state_new()
+    xbox.objects_made = 8
+    assert !cheats_console_object_allowed(xbox, true, 64, true).allowed
+    assert cheats_console_object_allowed(xbox, true, 64, false).allowed
+}
+
+test "cheat console object made enforces Xbox index limit" {
+    let console = cheats_console_state_new()
+    assert cheats_console_object_made(mut console, false, true, true, 2000)
+    assert console.objects_made == 0
+    assert !cheats_console_object_made(mut console, true, true, true, 1024)
+    assert console.objects_made == 0
+    assert cheats_console_object_made(mut console, true, true, true, 1023)
+    assert console.objects_made == 1
+    assert cheats_console_object_made(mut console, true, true, false, 5000)
+    assert console.objects_made == 2
+    assert cheats_console_object_made(mut console, true, false, false, 5000)
+    assert console.objects_made == 2
+}
+
+test "cheat map rules, refusal and network enforcement" {
+    let rules = cheats_map_rules_new()
+    assert rules.rider_ejection && rules.player_autoaim &&
+        rules.player_magnetism
+    assert cheats_refused_on_map(true, false, false, false)
+    assert cheats_refused_on_map(false, true, false, false)
+    assert cheats_refused_on_map(false, false, true, true)
+    assert !cheats_refused_on_map(false, false, true, false)
+    assert !cheats_refused_on_map(false, false, false, true)
+    assert cheats_network_client_must_enforce(true, false)
+    assert cheats_network_client_must_enforce(false, true)
+    assert !cheats_network_client_must_enforce(false, false)
+    let custom = cheats_map_rules_new()
+    cheats_map_set_rider_ejection(mut custom, false)
+    cheats_map_set_player_autoaim(mut custom, false)
+    cheats_map_set_player_magnetism(mut custom, false)
+    assert !custom.rider_ejection && !custom.player_autoaim &&
+        !custom.player_magnetism
+    assert cheats_enforce_host_rules(mut custom, false)
+    assert custom.rider_ejection && custom.player_autoaim &&
+        custom.player_magnetism
+    assert !cheats_enforce_host_rules(mut custom, false)
+    assert cheats_enforce_host_rules(mut custom, true)
+    let console = cheats_console_state_new()
+    cheats_reset_for_new_map(mut console, mut custom)
+    assert console.objects_made == 0 && custom.rider_ejection
+    assert cheats_spawn_reference_allowed(console, true, 1, false)
+}

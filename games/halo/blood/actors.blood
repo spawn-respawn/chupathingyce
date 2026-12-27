@@ -1,0 +1,369 @@
+namespace chupa.halo
+
+// Halo campaign actor runtime policy (port of
+// games/halo/campaign/ai/actors.c and actors.h). Behaviour predicates,
+// timeslice scheduling, destination tolerance, weapon availability and
+// activation/effect state decisions are pure. Datum storage, unit/vehicle
+// objects, paths and scenario queries stay host adapter inputs.
+
+pub const AI_ACTOR_MODE_BRAINDEAD: i32 = 0
+pub const AI_ACTOR_MODE_ALERT: i32 = 2
+pub const AI_ACTOR_MODE_COMBAT: i32 = 3
+
+pub const AI_ACTOR_FIRE_TARGET_NONE: i32 = 0
+pub const AI_ACTOR_FIRE_TARGET_PROP: i32 = 1
+
+pub const AI_ACTOR_DEFAULT_STATE_NONE: i32 = 0
+pub const AI_ACTOR_DEFAULT_STATE_ASLEEP: i32 = 1
+pub const AI_ACTOR_DEFAULT_STATE_ALERT: i32 = 2
+pub const AI_ACTOR_DEFAULT_STATE_MOVING_REPEAT: i32 = 3
+pub const AI_ACTOR_DEFAULT_STATE_MOVING_LOOP: i32 = 4
+pub const AI_ACTOR_DEFAULT_STATE_MOVING_LOOP_BACK_AND_FORTH: i32 = 5
+pub const AI_ACTOR_DEFAULT_STATE_MOVING_LOOP_RANDOM: i32 = 6
+pub const AI_ACTOR_DEFAULT_STATE_MOVING_RANDOM: i32 = 7
+pub const AI_ACTOR_DEFAULT_STATE_GUARDING: i32 = 8
+pub const AI_ACTOR_DEFAULT_STATE_GUARDING_AT_POINT: i32 = 9
+pub const AI_ACTOR_DEFAULT_STATE_SEARCHING: i32 = 10
+pub const AI_ACTOR_DEFAULT_STATE_FLEEING: i32 = 11
+pub const AI_ACTOR_DEFAULT_STATE_COUNT: i32 = 12
+
+pub const AI_ACTOR_COMBAT_STATUS_NONE: i32 = 0
+pub const AI_ACTOR_COMBAT_STATUS_WARY: i32 = 1
+pub const AI_ACTOR_COMBAT_STATUS_INVESTIGATE: i32 = 2
+pub const AI_ACTOR_COMBAT_STATUS_DEFINITE: i32 = 3
+pub const AI_ACTOR_COMBAT_STATUS_CERTAIN: i32 = 4
+pub const AI_ACTOR_COMBAT_STATUS_CLEAR_LOS: i32 = 5
+pub const AI_ACTOR_COMBAT_STATUS_DANGEROUS: i32 = 6
+pub const AI_ACTOR_COMBAT_STATUS_VISIBLE: i32 = 7
+
+pub const AI_ACTOR_SOUND_SILENT: i32 = 0
+pub const AI_ACTOR_SOUND_MEDIUM: i32 = 1
+pub const AI_ACTOR_SOUND_LOUD: i32 = 2
+pub const AI_ACTOR_SOUND_SHOUT: i32 = 3
+pub const AI_ACTOR_SOUND_QUIET: i32 = 4
+
+pub const AI_ACTOR_SPATIAL_ENVIRONMENTAL_NOISE: i32 = 0
+pub const AI_ACTOR_SPATIAL_WEAPON_IMPACT: i32 = 1
+pub const AI_ACTOR_SPATIAL_WEAPON_DETONATION: i32 = 2
+
+pub const AI_ACTOR_UNIT_EFFECT_BUMP: i32 = 0
+pub const AI_ACTOR_UNIT_EFFECT_SHOOTING: i32 = 1
+pub const AI_ACTOR_UNIT_EFFECT_DEATH_SCREAM: i32 = 2
+pub const AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT: i32 = 3
+
+pub const AI_ACTOR_INFORMATION_NONE: i32 = 0
+pub const AI_ACTOR_INFORMATION_ALLEGIANCE: i32 = 1
+pub const AI_ACTOR_INFORMATION_COMBAT_STIMULUS: i32 = 2
+pub const AI_ACTOR_INFORMATION_TARGET_KNOWLEDGE: i32 = 3
+
+pub const AI_ACTOR_FOLLOW_TARGET_NONE: i32 = 0
+pub const AI_ACTOR_FOLLOW_TARGET_PLAYERS: i32 = 1
+pub const AI_ACTOR_FOLLOW_TARGET_UNIT: i32 = 2
+pub const AI_ACTOR_FOLLOW_TARGET_AI: i32 = 3
+
+pub const AI_ACTOR_TARGET_NONE: i32 = 0
+pub const AI_ACTOR_TARGET_ACKNOWLEDGED_ENEMY: i32 = 7
+pub const AI_ACTOR_TARGET_CLEAR_LOS_ENEMY: i32 = 8
+pub const AI_ACTOR_TARGET_VISIBLE_ENEMY: i32 = 10
+pub const AI_ACTOR_TARGET_DAMAGING_ENEMY: i32 = 11
+
+pub const AI_ACTOR_ACTION_FLEE: i32 = 4
+pub const AI_ACTOR_ACTION_CHARGE: i32 = 10
+pub const AI_ACTOR_ACTION_OBEY: i32 = 11
+
+pub const AI_ACTOR_CHARGE_GOAL_MELEE: i32 = 2
+pub const AI_ACTOR_CHARGE_GOAL_MELEE_LEAPING: i32 = 3
+pub const AI_ACTOR_CHARGE_GOAL_VEHICLE_STRAFING: i32 = 4
+pub const AI_ACTOR_CHARGE_GOAL_VEHICLE_RAMMING: i32 = 5
+
+pub const AI_ACTOR_VEHICLE_AI_WEAPON_CANNOT_ROTATE_BIT: u32 = 8
+pub const AI_ACTOR_VEHICLE_AI_DRIVER_ENABLE_BIT: u32 = 11
+pub const AI_ACTOR_VEHICLE_AI_DRIVER_FLYING_BIT: u32 = 12
+pub const AI_ACTOR_VEHICLE_AI_DRIVER_NONDIRECTIONAL_BIT: u32 = 13
+pub const AI_ACTOR_VEHICLE_AI_DRIVER_HOVERING_BIT: u32 = 14
+
+pub const AI_ACTOR_PROJECTILE_WILL_SUPER_EXPLODE_BIT: u32 = 7
+pub const AI_ACTOR_MAX_DECISION_LOOP_ITERATIONS: u32 = 10
+pub const AI_ACTOR_DECISION_LOOP_HISTORY: u32 = 5
+
+pub const AI_ACTOR_TIMESLICE_MAX_SERVICE: i32 = 15
+pub const AI_ACTOR_TIMESLICE_JUMP_BUMP: i32 = 3
+
+pub const AI_ACTOR_MOVEMENT_TYPE_ALERT: i32 = 0
+pub const AI_ACTOR_MOVEMENT_TYPE_ASLEEP: i32 = 1
+pub const AI_ACTOR_MOVEMENT_TYPE_COMBAT: i32 = 2
+pub const AI_ACTOR_MOVEMENT_TYPE_PANIC: i32 = 3
+pub const AI_ACTOR_MOVEMENT_TYPE_FLAMING: i32 = 4
+pub const AI_ACTOR_MOVEMENT_TYPE_COUNT: i32 = 5
+
+pub const AI_ACTOR_DESTINATION_TOLERANCE_MIN: f32 = 0.2
+pub const AI_ACTOR_VEHICLE_ACTION_TOLERANCE: f32 = 0.7
+
+@repr(C) @derive(Copy)
+pub struct AiActorTimesliceState {
+    service_timer: i32,
+    last_highest_service_timer: i32,
+    current_highest_service_timer: i32,
+    time_given_this_frame: bool,
+    timeslice: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiActorTimesliceResult {
+    state: AiActorTimesliceState,
+    timeslice: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiActorUnitEffectResult {
+    prop_unit_effect: i32,
+    prop_unit_effect_decay_ticks: i32,
+    accepted: bool,
+    sets_shooting: bool,
+    marks_dead: bool,
+    marks_acknowledged: bool,
+    refresh_stimuli: bool,
+}
+
+pub fn ai_actor_has_unlimited_grenades() -> bool {
+    true
+}
+
+pub fn ai_actor_is_noncombat(mode: i32) -> bool {
+    mode < AI_ACTOR_MODE_COMBAT
+}
+
+pub fn ai_actor_in_combat(mode: i32, combat_status: i32,
+                          artificial_combat_status: i32) -> bool {
+    mode == AI_ACTOR_MODE_COMBAT &&
+        combat_status > artificial_combat_status
+}
+
+pub fn ai_actor_is_fighting(combat_status: i32, action: i32,
+                            panic_type: i32) -> bool {
+    let mut_result = combat_status >= AI_ACTOR_COMBAT_STATUS_VISIBLE
+    if mut_result && action == AI_ACTOR_ACTION_FLEE && panic_type > 0 {
+        mut_result = false
+    }
+    mut_result
+}
+
+pub fn ai_actor_has_ranged_weapon(weapon_present: bool,
+                                  ranged_attack_inhibited: bool) -> bool {
+    weapon_present && !ranged_attack_inhibited
+}
+
+pub fn ai_actor_attacking_target(target_type: i32, action_class: i32,
+                                 grenade_trying_to_throw: bool,
+                                 fire_target_type: i32)
+    -> (bool, bool) {
+    // returns (attacking, uses_grenade_aiming_vector)
+    if target_type > AI_ACTOR_TARGET_CLEAR_LOS_ENEMY &&
+        action_class == 4 {
+        if grenade_trying_to_throw { return (true, true) }
+        if fire_target_type > AI_ACTOR_FIRE_TARGET_NONE { return (true, false) }
+    }
+    (false, false)
+}
+
+// actor_destination_tolerance.
+pub fn ai_actor_destination_tolerance(in_vehicle: bool,
+                                      vehicle_destination_radius: f32,
+                                      obey_radius_valid: bool,
+                                      obey_radius: f32,
+                                      action: i32) -> f32 {
+    let mut_tolerance: f32 = 0.5
+    if in_vehicle {
+        mut_tolerance = vehicle_destination_radius
+    }
+    if action == AI_ACTOR_ACTION_OBEY && obey_radius_valid {
+        mut_tolerance = obey_radius
+    }
+    if action == AI_ACTOR_ACTION_VEHICLE_ACTION {
+        return AI_ACTOR_VEHICLE_ACTION_TOLERANCE
+    }
+    if mut_tolerance < AI_ACTOR_DESTINATION_TOLERANCE_MIN {
+        AI_ACTOR_DESTINATION_TOLERANCE_MIN
+    } else {
+        mut_tolerance
+    }
+}
+
+// actor_get_timeslice. `charge_goal` is the active charge goal or -1.
+pub fn ai_actor_get_timeslice(state_in: AiActorTimesliceState, action: i32,
+                              charge_goal: i32) -> AiActorTimesliceResult {
+    let state = state_in
+    let mut_jumping = false
+    if action == AI_ACTOR_ACTION_CHARGE &&
+        (charge_goal == AI_ACTOR_CHARGE_GOAL_MELEE ||
+            charge_goal == AI_ACTOR_CHARGE_GOAL_MELEE_LEAPING ||
+            charge_goal == AI_ACTOR_CHARGE_GOAL_VEHICLE_STRAFING ||
+            charge_goal == AI_ACTOR_CHARGE_GOAL_VEHICLE_RAMMING) {
+        mut_jumping = true
+    }
+    let mut_timer = state.service_timer +
+        (if mut_jumping { 3 } else { 1 })
+    let mut_state = state
+    mut_state.service_timer = mut_timer
+    let mut_timeslice = false
+    if !mut_state.time_given_this_frame &&
+        mut_state.service_timer > mut_state.last_highest_service_timer &&
+        mut_state.service_timer > AI_ACTOR_TIMESLICE_MAX_SERVICE {
+        mut_state.service_timer = 0
+        mut_state.time_given_this_frame = true
+        mut_timeslice = true
+    } else if mut_state.service_timer > mut_state.current_highest_service_timer {
+        mut_state.current_highest_service_timer = mut_state.service_timer
+    }
+    mut_state.timeslice = mut_timeslice
+    AiActorTimesliceResult { state: mut_state, timeslice: mut_timeslice }
+}
+
+// actor_handle_unit_effect state update. The caller applies stimulus side
+// effects (heard shooting, just killed, bumped, acknowledged) from the flags.
+pub fn ai_actor_unit_effect(current_effect: i32, effect_type: i32,
+                            deaf: bool, ignore: bool) -> AiActorUnitEffectResult {
+    let mut_unit_effect = current_effect
+    let mut_decay: i32 = 0
+    if current_effect == -1 || current_effect <= effect_type {
+        mut_unit_effect = effect_type
+        mut_decay = if effect_type == AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT { 150 } else { 30 }
+    }
+    let mut_result = AiActorUnitEffectResult {
+        prop_unit_effect: mut_unit_effect,
+        prop_unit_effect_decay_ticks: mut_decay,
+        accepted: mut_unit_effect == effect_type,
+        sets_shooting: false,
+        marks_dead: false,
+        marks_acknowledged: false,
+        refresh_stimuli: false,
+    }
+    if effect_type == AI_ACTOR_UNIT_EFFECT_SHOOTING {
+        if !deaf && !ignore {
+            mut_result.sets_shooting = true
+            mut_result.refresh_stimuli = true
+        }
+    } else if effect_type == AI_ACTOR_UNIT_EFFECT_DEATH_SCREAM {
+        if !deaf && !ignore {
+            mut_result.marks_dead = true
+            mut_result.refresh_stimuli = true
+        }
+    } else if effect_type == AI_ACTOR_UNIT_EFFECT_BUMP {
+        if !ignore {
+            mut_result.refresh_stimuli = true
+        }
+    } else if effect_type == AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT {
+        if !ignore {
+            mut_result.refresh_stimuli = true
+            mut_result.marks_acknowledged = true
+        }
+    }
+    mut_result
+}
+
+// actor_set_active result: active toggles dormant/mode state; a swarm that
+// cannot allocate its cache asks to be erased next tick.
+pub fn ai_actor_set_active(active: bool, already_active: bool, dormant: bool,
+                           mode: i32, swarm: bool, swarm_cache_available: bool)
+    -> (bool, bool, bool, bool) {
+    // returns (meta_active, dormant, erase_next_tick, success)
+    if already_active == active {
+        return (already_active, dormant, false, true)
+    }
+    let mut_erase = false
+    let mut_success = true
+    if active {
+        if swarm && !swarm_cache_available {
+            mut_erase = true
+            mut_success = false
+        }
+    }
+    if !mut_success {
+        return (already_active, dormant, mut_erase, false)
+    }
+    if active {
+        (true, if mode == AI_ACTOR_MODE_BRAINDEAD { false } else { dormant },
+            mut_erase, true)
+    } else {
+        (false, true, mut_erase, true)
+    }
+}
+
+const AI_ACTOR_ACTION_VEHICLE_ACTION: i32 = 9
+
+test "actor predicates and timeslice" {
+    assert ai_actor_has_unlimited_grenades()
+    assert ai_actor_is_noncombat(2)
+    assert !ai_actor_is_noncombat(3)
+    assert ai_actor_in_combat(3, 4, 1)
+    assert !ai_actor_in_combat(3, 1, 1)
+    assert !ai_actor_in_combat(2, 4, 1)
+    assert ai_actor_is_fighting(7, AI_ACTOR_ACTION_FLEE, 0)
+    assert !ai_actor_is_fighting(7, AI_ACTOR_ACTION_FLEE, 1)
+    assert !ai_actor_is_fighting(6, 3, 0)
+    assert ai_actor_has_ranged_weapon(true, false)
+    assert !ai_actor_has_ranged_weapon(true, true)
+    assert !ai_actor_has_ranged_weapon(false, false)
+    let attack = ai_actor_attacking_target(11, 4, false, 1)
+    assert attack.0 && !attack.1
+    let grenade = ai_actor_attacking_target(11, 4, true, 0)
+    assert grenade.0 && grenade.1
+    assert !ai_actor_attacking_target(8, 4, true, 1).0
+    assert !ai_actor_attacking_target(11, 3, true, 1).0
+    assert ai_actor_destination_tolerance(false, 0.0, false, 0.0, 3) == 0.5
+    assert ai_actor_destination_tolerance(true, 2.0, false, 0.0, 3) == 2.0
+    assert ai_actor_destination_tolerance(false, 0.0, true, 0.1, AI_ACTOR_ACTION_OBEY) == 0.2
+    assert ai_actor_destination_tolerance(false, 0.0, true, 1.5, AI_ACTOR_ACTION_OBEY) == 1.5
+    assert ai_actor_destination_tolerance(true, 2.0, false, 0.0, 9) == 0.7
+    let base = AiActorTimesliceState {
+        service_timer: 0, last_highest_service_timer: 0,
+        current_highest_service_timer: 0, time_given_this_frame: false,
+        timeslice: false,
+    }
+    let first = ai_actor_get_timeslice(base, 3, -1)
+    assert first.state.service_timer == 1
+    assert first.state.current_highest_service_timer == 1
+    assert !first.timeslice
+    let jumped = ai_actor_get_timeslice(first.state, AI_ACTOR_ACTION_CHARGE,
+        AI_ACTOR_CHARGE_GOAL_MELEE)
+    assert jumped.state.service_timer == 4
+    let ready = AiActorTimesliceState {
+        service_timer: 15, ..base
+    }
+    let granted = ai_actor_get_timeslice(ready, 3, -1)
+    assert granted.timeslice
+    assert granted.state.service_timer == 0
+    assert granted.state.time_given_this_frame
+}
+
+test "actor unit effect and activation policy" {
+    let shooting = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_SHOOTING, false, false)
+    assert shooting.accepted
+    assert shooting.sets_shooting
+    assert shooting.refresh_stimuli
+    assert shooting.prop_unit_effect_decay_ticks == 30
+    let deaf = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_SHOOTING, true, false)
+    assert !deaf.sets_shooting
+    assert !deaf.refresh_stimuli
+    let magic = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT, false, false)
+    assert magic.marks_acknowledged
+    assert magic.prop_unit_effect_decay_ticks == 150
+    let lower = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_BUMP, false, false)
+    assert lower.refresh_stimuli
+    assert !lower.marks_dead
+    let stale = ai_actor_unit_effect(AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT,
+        AI_ACTOR_UNIT_EFFECT_BUMP, false, false)
+    assert stale.prop_unit_effect == AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT
+    assert !stale.accepted
+    let same = ai_actor_set_active(true, true, false, 2, false, true)
+    assert same.0 && !same.2
+    let activate = ai_actor_set_active(true, false, true, 0, false, true)
+    assert activate.0
+    assert !activate.1
+    let deactivate = ai_actor_set_active(false, true, false, 3, false, true)
+    assert !deactivate.0
+    assert deactivate.1
+    let blocked = ai_actor_set_active(true, false, true, 3, true, false)
+    assert !blocked.0
+    assert blocked.2
+}

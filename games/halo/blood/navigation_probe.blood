@@ -1,0 +1,388 @@
+namespace chupa.halo
+
+// Opt-in walking acceptance probe policy (port of
+// games/halo/features/bots/navigation_probe.c and navigation_probe.h). Query
+// workspaces, collision sweeps, navigation-world projections and normal
+// player controls stay adapter boundaries; this module owns candidate goal
+// selection, status/failure bookkeeping, waypoint following, bounded replans
+// and the probe's generated facing/throttle request.
+
+pub const NAVIGATION_PROBE_GOAL_MIN_DISTANCE: f32 = 4.0
+pub const NAVIGATION_PROBE_GOAL_MAX_DISTANCE: f32 = 12.0
+pub const NAVIGATION_PROBE_GOAL_MAX_HEIGHT: f32 = 1.5
+pub const NAVIGATION_PROBE_WAYPOINT_DISTANCE: f32 = 0.18
+pub const NAVIGATION_PROBE_WAYPOINT_HEIGHT: f32 = 0.3
+pub const NAVIGATION_PROBE_PROGRESS_DISTANCE: f32 = 0.15
+pub const NAVIGATION_PROBE_PROGRESS_TICKS: i32 = 60
+pub const NAVIGATION_PROBE_REPLANS_MAX: u32 = 3
+pub const NAVIGATION_PROBE_ATTEMPTS_MAX: u32 = 8
+pub const NAVIGATION_PROBE_THROTTLE_SCALE: f32 = 2.0
+pub const NAVIGATION_PROBE_THROTTLE_MAX: f32 = 0.7
+pub const NAVIGATION_PROBE_QUERY_BUDGET: u32 = 2
+pub const NAVIGATION_PROBE_NONE: i32 = -1
+pub const NAVIGATION_PROBE_NO_POLYGON: u32 = 0xffffffff
+
+pub const NAVIGATION_PROBE_STATUS_INVALID: u32 = 0
+pub const NAVIGATION_PROBE_STATUS_RUNNING: u32 = 1
+pub const NAVIGATION_PROBE_STATUS_READY: u32 = 2
+pub const NAVIGATION_PROBE_STATUS_FOUND: u32 = 3
+pub const NAVIGATION_PROBE_STATUS_NO_PATH: u32 = 4
+pub const NAVIGATION_PROBE_STATUS_BAD_START: u32 = 5
+pub const NAVIGATION_PROBE_STATUS_BAD_GOAL: u32 = 6
+pub const NAVIGATION_PROBE_STATUS_CAPACITY: u32 = 7
+pub const NAVIGATION_PROBE_STATUS_STALE: u32 = 8
+pub const NAVIGATION_PROBE_STATUS_DISCONNECTED: u32 = 9
+
+pub const NAVIGATION_PROBE_PROGRESS_OK: u32 = 0
+pub const NAVIGATION_PROBE_PROGRESS_REPLAN: u32 = 1
+pub const NAVIGATION_PROBE_PROGRESS_FAILED: u32 = 2
+
+@repr(C) @derive(Copy)
+pub struct NavigationProbeState {
+    status: u32,
+    goal: BotNavigationPoint,
+    progress_origin: BotNavigationPoint,
+    revision: u64,
+    unit: i32,
+    progress_tick: i32,
+    candidate_cursor: u32,
+    waypoint: u32,
+    route_count: u32,
+    attempts: u32,
+    replans: u32,
+    finished: bool,
+    explicit_goal: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct NavigationProbeAction {
+    valid: bool,
+    yaw: f32,
+    throttle_i: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct NavigationProbeStepResult {
+    result: u32,
+    needs_route_query: bool,
+    blocked_polygon: u32,
+    finished: bool,
+}
+
+fn navigation_probe_empty_point() -> BotNavigationPoint {
+    BotNavigationPoint { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn navigation_probe_new() -> NavigationProbeState {
+    NavigationProbeState {
+        status: NAVIGATION_PROBE_STATUS_INVALID,
+        goal: navigation_probe_empty_point(),
+        progress_origin: navigation_probe_empty_point(),
+        revision: 0, unit: NAVIGATION_PROBE_NONE, progress_tick: 0,
+        candidate_cursor: 0, waypoint: 0, route_count: 0,
+        attempts: 0, replans: 0, finished: false, explicit_goal: false,
+    }
+}
+
+pub fn navigation_probe_horizontal(a: BotNavigationPoint,
+                                   b: BotNavigationPoint) -> f32 {
+    let x = a.x - b.x
+    let y = a.y - b.y
+    std.f32.sqrt(x * x + y * y)
+}
+
+// A new unit or navigation resource resets the probe's whole state.
+pub fn navigation_probe_reset_for_resource(mut state: NavigationProbeState,
+                                           unit: i32, revision: u64) {
+    state.status = NAVIGATION_PROBE_STATUS_INVALID
+    state.goal = navigation_probe_empty_point()
+    state.progress_origin = navigation_probe_empty_point()
+    state.revision = revision
+    state.unit = unit
+    state.progress_tick = 0
+    state.candidate_cursor = 0
+    state.waypoint = 0
+    state.route_count = 0
+    state.attempts = 0
+    state.replans = 0
+    state.finished = false
+    state.explicit_goal = false
+}
+
+pub fn navigation_probe_set_explicit_goal(mut state: NavigationProbeState,
+                                          goal: BotNavigationPoint) -> bool {
+    state.explicit_goal = true
+    if !goal.x.is_finite() || !goal.y.is_finite() || !goal.z.is_finite() {
+        return false
+    }
+    state.goal = goal
+    true
+}
+
+// navigation_probe_select_goal's polygon scan: first center 4..12m away and
+// within 1.5m vertically; only the candidate cursor advances when accepted.
+pub fn navigation_probe_select_goal(mut state: NavigationProbeState,
+                                    start: BotNavigationPoint,
+                                    centers: [BotNavigationPoint]) -> bool {
+    let index = state.candidate_cursor
+    while index.to_u64() < centers.len() {
+        let point = centers[index.to_u64()]
+        let distance = navigation_probe_horizontal(start, point)
+        if distance >= NAVIGATION_PROBE_GOAL_MIN_DISTANCE &&
+            distance <= NAVIGATION_PROBE_GOAL_MAX_DISTANCE &&
+            std.f32.abs(point.z - start.z) <
+                NAVIGATION_PROBE_GOAL_MAX_HEIGHT {
+            state.candidate_cursor = index + 1
+            state.goal = point
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+// navigation_probe_failed: explicit goals and eight attempts end the probe;
+// otherwise it returns to INVALID for another candidate.
+pub fn navigation_probe_failed(mut state: NavigationProbeState) {
+    if state.explicit_goal ||
+        state.attempts >= NAVIGATION_PROBE_ATTEMPTS_MAX {
+        state.finished = true
+    } else {
+        state.status = NAVIGATION_PROBE_STATUS_INVALID
+    }
+}
+
+// After a found query result is copied into the route workspace.
+pub fn navigation_probe_route_found(mut state: NavigationProbeState,
+                                    start: BotNavigationPoint, now: i32,
+                                    route_count: u32) {
+    state.waypoint = 0
+    state.progress_tick = now
+    state.progress_origin = start
+    state.route_count = route_count
+    state.status = NAVIGATION_PROBE_STATUS_FOUND
+}
+
+// Beginning a query increments the attempt counter and initializes the
+// scheduler status returned by the adapter.
+pub fn navigation_probe_query_begin(mut state: NavigationProbeState,
+                                    start: BotNavigationPoint,
+                                    query_status: u32) {
+    let _ = start
+    state.attempts += 1
+    state.status = query_status
+}
+
+// follow's waypoint advancement: points within 0.18m horizontally and 0.3m
+// vertically count as reached. Returns the updated waypoint, setting finished
+// when the whole route is passed.
+pub fn navigation_probe_advance_waypoint(mut state: NavigationProbeState,
+                                         origin: BotNavigationPoint,
+                                         points: [BotNavigationPoint]) -> u32 {
+    if state.route_count == 0 ||
+        state.route_count.to_u64() > points.len() {
+        return state.waypoint
+    }
+    while state.waypoint < state.route_count {
+        let target = points[state.waypoint.to_u64()]
+        if navigation_probe_horizontal(origin, target) <
+            NAVIGATION_PROBE_WAYPOINT_DISTANCE &&
+            std.f32.abs(origin.z - target.z) <
+                NAVIGATION_PROBE_WAYPOINT_HEIGHT {
+            state.waypoint += 1
+        } else {
+            break
+        }
+    }
+    if state.waypoint >= state.route_count { state.finished = true }
+    state.waypoint
+}
+
+// Stuck detection from follow: progress within 0.15m refreshes the timer;
+// two seconds without progress requests a temporary polygon block and
+// replan, and a fourth request fails the probe.
+pub fn navigation_probe_progress_check(mut state: NavigationProbeState,
+                                       origin: BotNavigationPoint,
+                                       now: i32) -> u32 {
+    if navigation_probe_horizontal(origin, state.progress_origin) >
+        NAVIGATION_PROBE_PROGRESS_DISTANCE {
+        state.progress_tick = now
+        state.progress_origin = origin
+    }
+    if now - state.progress_tick <= NAVIGATION_PROBE_PROGRESS_TICKS {
+        return NAVIGATION_PROBE_PROGRESS_OK
+    }
+    state.replans += 1
+    if state.replans > NAVIGATION_PROBE_REPLANS_MAX {
+        state.status = NAVIGATION_PROBE_STATUS_NO_PATH
+        navigation_probe_failed(mut state)
+        return NAVIGATION_PROBE_PROGRESS_FAILED
+    }
+    NAVIGATION_PROBE_PROGRESS_REPLAN
+}
+
+// Desired facing/throttle for the current waypoint when the live capsule
+// sweep is clear; otherwise no action is emitted.
+pub fn navigation_probe_action(origin: BotNavigationPoint,
+                               target: BotNavigationPoint,
+                               clear: bool) -> NavigationProbeAction {
+    let invalid = NavigationProbeAction {
+        valid: false, yaw: 0.0, throttle_i: 0.0,
+    }
+    if !clear { return invalid }
+    let distance = navigation_probe_horizontal(origin, target)
+    if !distance.is_finite() { return invalid }
+    let yaw = std.f64.atan2((target.y - origin.y).to_f64(),
+        (target.x - origin.x).to_f64()).to_f32()
+    let throttle = if distance * NAVIGATION_PROBE_THROTTLE_SCALE >
+        NAVIGATION_PROBE_THROTTLE_MAX {
+        NAVIGATION_PROBE_THROTTLE_MAX
+    } else {
+        distance * NAVIGATION_PROBE_THROTTLE_SCALE
+    }
+    NavigationProbeAction { valid: true, yaw: yaw, throttle_i: throttle }
+}
+
+// One follow evaluation combining waypoint advance, progress/replan and the
+// current action when a route and clear target exist. The adapter owns the
+// actual collision probe, polygon block and query restart indicated here.
+pub fn navigation_probe_follow_step(mut state: NavigationProbeState,
+                                    origin: BotNavigationPoint,
+                                    points: [BotNavigationPoint],
+                                    route_current: bool, clear: bool,
+                                    now: i32, mut action: NavigationProbeAction)
+    -> NavigationProbeStepResult {
+    action = NavigationProbeAction {
+        valid: false, yaw: 0.0, throttle_i: 0.0,
+    }
+    if !route_current {
+        return NavigationProbeStepResult {
+            result: NAVIGATION_PROBE_PROGRESS_OK,
+            needs_route_query: true, blocked_polygon: NAVIGATION_PROBE_NO_POLYGON,
+            finished: state.finished,
+        }
+    }
+    let waypoint = navigation_probe_advance_waypoint(mut state, origin, points)
+    if state.finished {
+        return NavigationProbeStepResult {
+            result: NAVIGATION_PROBE_PROGRESS_OK,
+            needs_route_query: false, blocked_polygon: NAVIGATION_PROBE_NO_POLYGON,
+            finished: true,
+        }
+    }
+    let progress = navigation_probe_progress_check(mut state, origin, now)
+    if progress == NAVIGATION_PROBE_PROGRESS_REPLAN {
+        return NavigationProbeStepResult {
+            result: progress, needs_route_query: true,
+            blocked_polygon: waypoint, finished: false,
+        }
+    }
+    if progress == NAVIGATION_PROBE_PROGRESS_FAILED {
+        return NavigationProbeStepResult {
+            result: progress, needs_route_query: false,
+            blocked_polygon: NAVIGATION_PROBE_NO_POLYGON,
+            finished: state.finished,
+        }
+    }
+    if waypoint.to_u64() >= points.len() {
+        return NavigationProbeStepResult {
+            result: NAVIGATION_PROBE_PROGRESS_OK,
+            needs_route_query: false, blocked_polygon: NAVIGATION_PROBE_NO_POLYGON,
+            finished: state.finished,
+        }
+    }
+    action = navigation_probe_action(origin, points[waypoint.to_u64()], clear)
+    NavigationProbeStepResult {
+        result: NAVIGATION_PROBE_PROGRESS_OK, needs_route_query: false,
+        blocked_polygon: NAVIGATION_PROBE_NO_POLYGON, finished: false,
+    }
+}
+
+test "navigation probe selects candidates and follows waypoints" {
+    let state = navigation_probe_new()
+    let start = BotNavigationPoint { x: 0.0, y: 0.0, z: 0.0 }
+    let centers: [BotNavigationPoint; 5] = [
+        BotNavigationPoint { x: 2.0, y: 0.0, z: 0.0 },
+        BotNavigationPoint { x: 5.0, y: 0.0, z: 0.0 },
+        BotNavigationPoint { x: 20.0, y: 0.0, z: 0.0 },
+        BotNavigationPoint { x: 8.0, y: 0.0, z: 2.0 },
+        BotNavigationPoint { x: 9.0, y: 0.0, z: 0.0 },
+    ]
+    assert navigation_probe_select_goal(mut state, start, centers)
+    assert state.goal.x == 5.0 && state.candidate_cursor == 2
+    assert navigation_probe_select_goal(mut state, start, centers)
+    assert state.goal.x == 9.0 && state.candidate_cursor == 5
+    assert !navigation_probe_select_goal(mut state, start, centers)
+    let explicit = navigation_probe_new()
+    assert navigation_probe_set_explicit_goal(mut explicit,
+        BotNavigationPoint { x: 3.0, y: 4.0, z: 0.0 })
+    assert explicit.explicit_goal && explicit.goal.y == 4.0
+    assert !navigation_probe_set_explicit_goal(mut explicit,
+        BotNavigationPoint { x: std.f32.from_bits(0x7fc00000), y: 0.0, z: 0.0 })
+    navigation_probe_failed(mut explicit)
+    assert explicit.finished
+    let runner = navigation_probe_new()
+    navigation_probe_route_found(mut runner, start, 100, 2)
+    assert runner.status == NAVIGATION_PROBE_STATUS_FOUND
+    let route: [BotNavigationPoint; 2] = [
+        BotNavigationPoint { x: 0.1, y: 0.0, z: 0.1 },
+        BotNavigationPoint { x: 5.0, y: 0.0, z: 0.0 },
+    ]
+    assert navigation_probe_advance_waypoint(mut runner, start, route) == 1
+    assert !runner.finished
+    let action = navigation_probe_action(runner.progress_origin, route[1], true)
+    assert action.valid && std.f32.abs(action.yaw) < 0.001 &&
+        action.throttle_i == 0.7
+    let blocked = navigation_probe_action(start, route[1], false)
+    assert !blocked.valid
+    let step_action = NavigationProbeAction {
+        valid: false, yaw: 0.0, throttle_i: 0.0,
+    }
+    let step = navigation_probe_follow_step(mut runner, start, route, true,
+        true, 150, mut step_action)
+    assert step.result == NAVIGATION_PROBE_PROGRESS_OK
+    assert step_action.valid
+}
+
+test "navigation probe replans and stops on route completion" {
+    let state = navigation_probe_new()
+    let origin = BotNavigationPoint { x: 0.0, y: 0.0, z: 0.0 }
+    navigation_probe_route_found(mut state, origin, 100, 1)
+    let route: [BotNavigationPoint; 1] = [
+        BotNavigationPoint { x: 5.0, y: 0.0, z: 0.0 },
+    ]
+    let action = NavigationProbeAction { valid: false, yaw: 0.0, throttle_i: 0.0 }
+    // Two seconds without progress requests a replan and block.
+    let replan = navigation_probe_progress_check(mut state, origin, 161)
+    assert replan == NAVIGATION_PROBE_PROGRESS_REPLAN
+    assert state.replans == 1
+    let still = navigation_probe_follow_step(mut state, origin, route, true,
+        true, 162, mut action)
+    assert still.needs_route_query && still.blocked_polygon == 0
+    assert state.replans == 2
+    // Progress refreshes the stopwatch.
+    let moved = BotNavigationPoint { x: 1.0, y: 0.0, z: 0.0 }
+    assert navigation_probe_progress_check(mut state, moved, 170) ==
+        NAVIGATION_PROBE_PROGRESS_OK
+    assert state.progress_tick == 170
+    // Replan four times fails, with explicit_goal false -> INVALID.
+    state.replans = 3
+    assert navigation_probe_progress_check(mut state, moved, 300) ==
+        NAVIGATION_PROBE_PROGRESS_FAILED
+    assert state.status == NAVIGATION_PROBE_STATUS_INVALID
+    let fail_attempts = navigation_probe_new()
+    fail_attempts.attempts = 8
+    fail_attempts.status = NAVIGATION_PROBE_STATUS_NO_PATH
+    navigation_probe_failed(mut fail_attempts)
+    assert fail_attempts.finished
+    let done = navigation_probe_new()
+    navigation_probe_route_found(mut done, origin, 0, 1)
+    let at_end: [BotNavigationPoint; 1] = [
+        BotNavigationPoint { x: 0.05, y: 0.0, z: 0.05 },
+    ]
+    assert navigation_probe_advance_waypoint(mut done, origin, at_end) == 1
+    assert done.finished
+    let done_step = navigation_probe_follow_step(mut done, origin, at_end,
+        true, true, 10, mut action)
+    assert done_step.finished && !done_step.needs_route_query
+}

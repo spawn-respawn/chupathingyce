@@ -97,6 +97,12 @@ pub struct FileReferenceResult {
 }
 
 @repr(C) @derive(Copy)
+pub struct FileLocationResult {
+    code: u32,
+    location: i16,
+}
+
+@repr(C) @derive(Copy)
 pub struct FileLastModificationDate {
     data: [u8; 8],
 }
@@ -460,6 +466,14 @@ pub fn file_reference_get_info(reference: FileReferenceInfo) -> FileReferenceRes
 
 pub fn file_reference_copy(reference: FileReferenceInfo) -> FileReferenceResult {
     file_reference_get_info(reference)
+}
+
+pub fn file_reference_get_location(reference: FileReferenceInfo) -> FileLocationResult {
+    let code = file_reference_info_check(reference)
+    if code != FILE_OK {
+        return FileLocationResult { code: code, location: FILE_REFERENCE_NONE_LOCATION }
+    }
+    FileLocationResult { code: FILE_OK, location: reference.location }
 }
 
 pub fn file_location_is_valid(location: i16) -> bool {
@@ -1141,6 +1155,11 @@ test "file references locations names and volumes" {
     assert file_reference_get_info(bad_location).code == FILE_ERR_LOCATION
     assert file_reference_create(9).code == FILE_ERR_LOCATION
     assert file_reference_create(FILE_REFERENCE_NONE_LOCATION).code == FILE_OK
+    let located = file
+    located.location = FILE_REFERENCE_LOCATION_CD
+    assert file_reference_get_location(located).code == FILE_OK
+    assert file_reference_get_location(located).location == FILE_REFERENCE_LOCATION_CD
+    assert file_reference_get_location(bad_location).code == FILE_ERR_LOCATION
 
     let find_dir = tf_test_reference(b"maps", true)
     assert find_files_prepare(FILE_FIND_RECURSIVE, find_dir, 4) == FILE_OK

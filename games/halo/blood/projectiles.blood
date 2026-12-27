@@ -1,0 +1,379 @@
+namespace chupa.halo
+
+// Projectile flight and aiming math (port of
+// games/halo/gameplay/items/projectiles.c). Object storage, collision traces,
+// material responses, effects and network updates stay adapter boundaries;
+// this module owns deceleration, ballistic acceleration and aim solutions.
+
+pub const PROJECTILE_DEF_FLAG_AIM_BALLISTIC: u32 = 2
+pub const PROJECTILE_DEF_DETONATION_MAX_TIME_IF_ATTACHED: u32 = 4
+pub const PROJECTILE_DEF_SUPER_COMBINING_EXPLOSION: u32 = 8
+pub const PROJECTILE_DEF_COMBINE_INITIAL_VELOCITY_WITH_PARENT: u32 = 16
+pub const PROJECTILE_DEF_RANDOM_DETONATION_TIME_WHEN_ATTACHED: u32 = 32
+pub const PROJECTILE_DEF_MINIMUM_UNATTACHED_DETONATION_TIME: u32 = 64
+
+pub const PROJECTILE_RESPONSE_DISAPPEAR: i16 = 0
+pub const PROJECTILE_RESPONSE_DETONATE: i16 = 1
+pub const PROJECTILE_RESPONSE_REFLECT: i16 = 2
+pub const PROJECTILE_RESPONSE_OVERPENETRATE: i16 = 3
+pub const PROJECTILE_RESPONSE_ATTACH: i16 = 4
+
+pub const PROJECTILE_TIMER_STARTS_IMMEDIATELY: i16 = 0
+pub const PROJECTILE_TIMER_STARTS_AFTER_FIRST_BOUNCE: i16 = 1
+pub const PROJECTILE_TIMER_STARTS_WHEN_AT_REST: i16 = 2
+
+@repr(C) @derive(Copy)
+pub struct ProjectileDefinitionInput {
+    flags: u32,
+    initial_velocity: f32,
+    final_velocity: f32,
+    air_gravity_scale: f32,
+    water_gravity_scale: f32,
+    air_damage_range_lower_bound: f32,
+    air_damage_range_upper_bound: f32,
+    water_damage_range_lower_bound: f32,
+    water_damage_range_upper_bound: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileDeceleration {
+    deceleration: f32,
+    maximum_damage_distance: f32,
+    deceleration_timer: f32,
+    deceleration_timer_delta: f32,
+    timer_restarted: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileLinearAim {
+    ok: bool,
+    aim_vector: CameraVector3,
+    velocity: f32,
+    ticks: f32,
+    distance: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileBallisticAim {
+    ok: bool,
+    aim_vector: CameraVector3,
+    velocity: f32,
+    ticks: f32,
+    distance: f32,
+    vertical_velocity: f32,
+    horizontal_velocity: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileAimResult {
+    ok: bool,
+    linear: bool,
+    aim_vector: CameraVector3,
+    velocity: f32,
+    ticks: f32,
+    distance: f32,
+}
+
+pub fn projectile_linear_aim_empty() -> ProjectileLinearAim {
+    ProjectileLinearAim {
+        ok: false, aim_vector: cam_zero_vector(), velocity: 0.0,
+        ticks: 0.0, distance: 0.0,
+    }
+}
+
+pub fn projectile_ballistic_aim_empty() -> ProjectileBallisticAim {
+    ProjectileBallisticAim {
+        ok: false, aim_vector: cam_zero_vector(), velocity: 0.0,
+        ticks: 0.0, distance: 0.0, vertical_velocity: 0.0,
+        horizontal_velocity: 0.0,
+    }
+}
+
+pub fn projectile_calculate_deceleration_from_distances(
+    initial_velocity: f32, final_velocity: f32, minimum_distance: f32,
+    maximum_distance: f32) -> f32 {
+    let distance_delta = maximum_distance - minimum_distance
+    if initial_velocity != final_velocity && distance_delta != 0.0 {
+        (initial_velocity * initial_velocity -
+            final_velocity * final_velocity) / (2.0 * distance_delta)
+    } else { 0.0 }
+}
+
+// projectile_calculate_deceleration preserves the C branch quirk: the air
+// branch stores max_damage_distance from the water upper bound.
+pub fn projectile_calculate_deceleration(
+    under_media: bool, definition: ProjectileDefinitionInput)
+    -> ProjectileDeceleration {
+    let result = ProjectileDeceleration {
+        deceleration: 0.0, maximum_damage_distance: 0.0,
+        deceleration_timer: 1.0, deceleration_timer_delta: 0.0,
+        timer_restarted: false,
+    }
+    if under_media {
+        result.deceleration = projectile_calculate_deceleration_from_distances(
+            definition.initial_velocity, definition.final_velocity,
+            definition.water_damage_range_lower_bound,
+            definition.water_damage_range_upper_bound)
+        result.maximum_damage_distance =
+            definition.water_damage_range_upper_bound
+        if definition.water_damage_range_lower_bound > 0.0 {
+            result.deceleration_timer_delta =
+                definition.water_damage_range_lower_bound /
+                definition.initial_velocity
+            return result
+        }
+    } else {
+        result.deceleration = projectile_calculate_deceleration_from_distances(
+            definition.initial_velocity, definition.final_velocity,
+            definition.air_damage_range_lower_bound,
+            definition.air_damage_range_upper_bound)
+        // Preserved C bug: air branch loads the water upper bound.
+        result.maximum_damage_distance =
+            definition.water_damage_range_upper_bound
+        if definition.air_damage_range_lower_bound > 0.0 {
+            result.deceleration_timer_delta =
+                definition.air_damage_range_lower_bound /
+                definition.initial_velocity
+            return result
+        }
+    }
+    result.deceleration_timer = 1.0
+    result.deceleration_timer_delta = 0.0
+    result.timer_restarted = true
+    result
+}
+
+pub fn projectile_get_ballistic_acceleration(air_gravity_scale: f32,
+                                             global_gravity: f32) -> f32 {
+    -(air_gravity_scale * global_gravity)
+}
+
+pub fn projectile_estimate_time_to_target(initial_velocity: f32,
+                                          target_distance: f32) -> f32 {
+    if initial_velocity > 0.0 {
+        target_distance / initial_velocity
+    } else { 0.0 }
+}
+
+pub fn projectile_aim_linear(base_velocity: f32, origin: CameraPoint3,
+                             target_point: CameraPoint3)
+    -> ProjectileLinearAim {
+    let result = projectile_linear_aim_empty()
+    let raw = cam_vector_from_points3d(origin, target_point)
+    let (aim, distance) = cam_vec_normalize(raw)
+    result.aim_vector = aim
+    result.distance = distance
+    result.velocity = base_velocity
+    result.ticks = if base_velocity > 0.0 { distance / base_velocity }
+    else { 0.0 }
+    result.ok = true
+    result
+}
+
+pub fn projectile_aim_ballistic(
+    base_velocity: f32, gravity_scale: f32, origin: CameraPoint3,
+    target_point: CameraPoint3, lob: bool, global_gravity: f32,
+    forced_velocity: f32, has_forced_velocity: bool,
+    target_ballistic_fraction_min: f32, global_up: CameraVector3)
+    -> ProjectileBallisticAim {
+    let result = projectile_ballistic_aim_empty()
+    let delta = cam_vector_from_points3d(origin, target_point)
+    let horizontal_squared = delta.i * delta.i + delta.j * delta.j
+    let acceleration = cam_max(0.0, global_gravity * gravity_scale)
+    let a = acceleration * acceleration * 0.25
+    let c = horizontal_squared + delta.k * delta.k
+    if !(4.0 * a * c > 0.0) { return result }
+    let b = -cam_sqrt(4.0 * a * c)
+    let t_squared_max = -(b / (2.0 * a))
+    if !(t_squared_max >= 0.0) { return result }
+    let t_max = cam_sqrt(t_squared_max)
+    let acceleration_height = acceleration * delta.k
+    let v_min = if acceleration_height - b < 0.0 { 0.0 }
+    else { cam_sqrt(acceleration_height - b) }
+    let v_max = base_velocity
+    let mut_v_desired = v_max
+    if has_forced_velocity {
+        mut_v_desired = forced_velocity
+    } else if target_ballistic_fraction_min > 0.0 {
+        let t_desired = t_max * target_ballistic_fraction_min
+        let t_desired_squared = t_desired * t_desired
+        if t_desired_squared > 0.0 {
+            let b_desired = -(c / t_desired_squared + a * t_desired_squared)
+            let v_desired_sq = acceleration_height - b_desired
+            if v_desired_sq > 0.0 {
+                let desired_root = cam_sqrt(v_desired_sq)
+                if v_max > desired_root { mut_v_desired = desired_root }
+            }
+        }
+    }
+    let mut_solution = false
+    let mut_t = t_max
+    if mut_v_desired >= v_min {
+        let b_desired = acceleration_height -
+            mut_v_desired * mut_v_desired
+        let discriminant = b_desired * b_desired - 4.0 * a * c
+        if b_desired < 0.0 && discriminant >= 0.0 {
+            let sign = if lob { 1.0 } else { -1.0 }
+            let t_squared = (cam_sqrt(discriminant) * sign - b_desired) /
+                (2.0 * a)
+            if t_squared > 0.0 {
+                mut_t = cam_sqrt(t_squared)
+                mut_solution = true
+            }
+        }
+    }
+    let mut_result = mut_solution
+    if !mut_solution {
+        mut_result = false
+        mut_t = t_max
+        mut_v_desired = v_min
+    }
+    let mut_aim = CameraVector3 {
+        i: delta.i / mut_t,
+        j: delta.j / mut_t,
+        k: delta.k / mut_t + mut_t * acceleration * 0.5,
+    }
+    let horizontal_velocity = cam_sqrt(mut_aim.i * mut_aim.i +
+        mut_aim.j * mut_aim.j)
+    let vertical_velocity = mut_aim.k
+    let distance = mut_t * mut_v_desired
+    let (normalized, magnitude) = cam_vec_normalize(mut_aim)
+    if magnitude == 0.0 {
+        mut_result = false
+        mut_aim = delta
+        let (normalized_delta, delta_magnitude) = cam_vec_normalize(mut_aim)
+        if delta_magnitude == 0.0 {
+            mut_aim = global_up
+        } else { mut_aim = normalized_delta }
+    } else { mut_aim = normalized }
+    result.ok = mut_result
+    result.aim_vector = mut_aim
+    result.velocity = mut_v_desired
+    result.ticks = mut_t
+    result.distance = distance
+    result.vertical_velocity = vertical_velocity
+    result.horizontal_velocity = horizontal_velocity
+    result
+}
+
+pub fn projectile_aim(definition: ProjectileDefinitionInput,
+                      origin: CameraPoint3, target_point: CameraPoint3,
+                      lob: bool, global_gravity: f32,
+                      override_velocity_max: f32,
+                      has_override_velocity_max: bool,
+                      global_up: CameraVector3) -> ProjectileAimResult {
+    let base_velocity = if has_override_velocity_max {
+        override_velocity_max
+    } else { definition.initial_velocity }
+    let result = ProjectileAimResult {
+        ok: false, linear: true, aim_vector: cam_zero_vector(),
+        velocity: 0.0, ticks: 0.0, distance: 0.0,
+    }
+    if (definition.flags & PROJECTILE_DEF_FLAG_AIM_BALLISTIC) != 0 &&
+        definition.air_gravity_scale > 0.0 {
+        let ballistic = projectile_aim_ballistic(base_velocity,
+            definition.air_gravity_scale, origin, target_point, lob,
+            global_gravity, 0.0, false, 0.0, global_up)
+        result.ok = ballistic.ok
+        result.linear = false
+        result.aim_vector = ballistic.aim_vector
+        result.velocity = ballistic.velocity
+        result.ticks = ballistic.ticks
+        result.distance = ballistic.distance
+        return result
+    }
+    let linear = projectile_aim_linear(base_velocity, origin, target_point)
+    result.ok = linear.ok
+    result.linear = true
+    result.aim_vector = linear.aim_vector
+    result.velocity = linear.velocity
+    result.ticks = linear.ticks
+    result.distance = linear.distance
+    result
+}
+
+pub fn projectile_definition_combines_parent_velocity(flags: u32) -> bool {
+    (flags & PROJECTILE_DEF_COMBINE_INITIAL_VELOCITY_WITH_PARENT) != 0
+}
+
+test "projectile deceleration uses ranges and preserves air bound quirk" {
+    let definition = ProjectileDefinitionInput {
+        flags: 0, initial_velocity: 10.0, final_velocity: 4.0,
+        air_gravity_scale: 1.0, water_gravity_scale: 0.5,
+        air_damage_range_lower_bound: 2.0,
+        air_damage_range_upper_bound: 10.0,
+        water_damage_range_lower_bound: 1.0,
+        water_damage_range_upper_bound: 5.0,
+    }
+    let air = projectile_calculate_deceleration(false, definition)
+    // (100-16)/(2*8)=5.25
+    assert std.f32.abs(air.deceleration - 5.25) < 0.001
+    // Air branch stores the water upper bound (4? actually 5) by C bug.
+    assert air.maximum_damage_distance == 5.0
+    assert std.f32.abs(air.deceleration_timer_delta - 2.0 / 10.0) < 0.0001
+    let water = projectile_calculate_deceleration(true, definition)
+    assert std.f32.abs(water.deceleration - 84.0 / 8.0) < 0.001
+    assert water.maximum_damage_distance == 5.0
+    assert std.f32.abs(water.deceleration_timer_delta - 0.1) < 0.0001
+    let restarted = projectile_calculate_deceleration(true,
+        ProjectileDefinitionInput {
+            flags: 0, initial_velocity: 10.0, final_velocity: 4.0,
+            air_gravity_scale: 1.0, water_gravity_scale: 0.5,
+            air_damage_range_lower_bound: 0.0,
+            air_damage_range_upper_bound: 10.0,
+            water_damage_range_lower_bound: 0.0,
+            water_damage_range_upper_bound: 5.0,
+        })
+    assert restarted.timer_restarted &&
+        restarted.deceleration_timer == 1.0 &&
+        restarted.deceleration_timer_delta == 0.0
+}
+
+test "projectile ballistic acceleration and time estimate" {
+    assert projectile_get_ballistic_acceleration(1.0, 0.003565) == -0.003565
+    assert projectile_get_ballistic_acceleration(0.0, 0.003565) == 0.0
+    assert projectile_estimate_time_to_target(10.0, 50.0) == 5.0
+    assert projectile_estimate_time_to_target(0.0, 50.0) == 0.0
+}
+
+test "projectile linear and ballistic aim solutions" {
+    let origin = cam_point3(0.0, 0.0, 0.0)
+    let target = cam_point3(3.0, 4.0, 0.0)
+    let linear = projectile_aim_linear(10.0, origin, target)
+    assert linear.ok && std.f32.abs(linear.distance - 5.0) < 0.001
+    assert std.f32.abs(linear.ticks - 0.5) < 0.001
+    assert std.f32.abs(linear.aim_vector.i - 0.6) < 0.001
+    let definition = ProjectileDefinitionInput {
+        flags: PROJECTILE_DEF_FLAG_AIM_BALLISTIC,
+        initial_velocity: 10.0, final_velocity: 10.0,
+        air_gravity_scale: 1.0, water_gravity_scale: 1.0,
+        air_damage_range_lower_bound: 0.0,
+        air_damage_range_upper_bound: 100.0,
+        water_damage_range_lower_bound: 0.0,
+        water_damage_range_upper_bound: 100.0,
+    }
+    let up = cam_vector3(0.0, 0.0, 1.0)
+    let ballistic = projectile_aim(definition, origin,
+        cam_point3(10.0, 0.0, 0.0), false, 0.003565, 0.0, false, up)
+    assert !ballistic.linear
+    assert ballistic.ok
+    assert ballistic.aim_vector.i > 0.9
+    assert ballistic.ticks > 0.0
+    // Linear fallback when the ballistic flag is absent.
+    let plain = definition
+    plain.flags = 0
+    let fallback = projectile_aim(plain, origin, target, false, 0.003565,
+        0.0, false, up)
+    assert fallback.linear && fallback.ok
+    // Override max velocity is used for linear aim.
+    let override = projectile_aim(plain, origin, target, false, 0.003565,
+        20.0, true, up)
+    assert override.velocity == 20.0 && override.ticks == 0.25
+    // Zero distance is rejected by the ballistic domain guard.
+    let zero = projectile_aim_ballistic(10.0, 1.0, origin, origin, false,
+        0.003565, 0.0, false, 0.0, up)
+    assert !zero.ok && zero.aim_vector.k == 0.0
+    assert projectile_definition_combines_parent_velocity(
+        PROJECTILE_DEF_COMBINE_INITIAL_VELOCITY_WITH_PARENT)
+    assert !projectile_definition_combines_parent_velocity(0)
+}

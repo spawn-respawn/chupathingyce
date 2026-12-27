@@ -1,0 +1,220 @@
+namespace chupa.halo
+
+// Vehicle type and flight/ground policy (port of
+// games/halo/gameplay/units/vehicles.c). Object/datum storage, physics
+// updates, markers and effects remain adapter boundaries.
+
+pub const VEHICLE_TYPE_HUMAN_TANK: i16 = 0
+pub const VEHICLE_TYPE_HUMAN_JEEP: i16 = 1
+pub const VEHICLE_TYPE_HUMAN_BOAT: i16 = 2
+pub const VEHICLE_TYPE_HUMAN_PLANE: i16 = 3
+pub const VEHICLE_TYPE_ALIEN_SCOUT: i16 = 4
+pub const VEHICLE_TYPE_ALIEN_FIGHTER: i16 = 5
+pub const VEHICLE_TYPE_TURRET: i16 = 6
+pub const VEHICLE_TYPE_COUNT: i16 = 7
+
+pub const VEHICLE_FLAG_BLURRED: u32 = 1
+pub const VEHICLE_FLAG_HOVERING: u32 = 2
+pub const VEHICLE_FLAG_CONTROL_CROUCH: u32 = 4
+pub const VEHICLE_FLAG_CONTROL_JUMP: u32 = 8
+pub const VEHICLE_FLAG_UPENDING: u32 = 16
+pub const VEHICLE_DEFINITION_CAUSES_COLLISION_DAMAGE: u32 = 128
+
+pub const VEHICLE_ANGULAR_ACCELERATION: f32 = 0.0139626344
+pub const VEHICLE_STOP_DAMPING: f32 = 0.835
+pub const VEHICLE_TICKS_PER_SECOND: f32 = 30.0
+
+@repr(C) @derive(Copy)
+pub struct VehicleAirborneState {
+    airborne_ticks: i16,
+    on_ground_ticks: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct VehicleStopStep {
+    velocity: CameraVector3,
+    angular_velocity: CameraVector3,
+    stop_time: i16,
+    stopped: bool,
+}
+
+pub fn vehicle_supports_bot_driver(vehicle_type: i16) -> bool {
+    vehicle_type == VEHICLE_TYPE_HUMAN_TANK ||
+        vehicle_type == VEHICLE_TYPE_HUMAN_JEEP ||
+        vehicle_type == VEHICLE_TYPE_ALIEN_SCOUT
+}
+
+pub fn vehicle_is_fixed_turret(vehicle_type: i16) -> bool {
+    vehicle_type == VEHICLE_TYPE_TURRET
+}
+
+pub fn vehicle_causes_collision_damage(definition_flags: u32) -> bool {
+    (definition_flags & VEHICLE_DEFINITION_CAUSES_COLLISION_DAMAGE) != 0
+}
+
+pub fn vehicle_is_flipped(up_k: f32) -> bool {
+    up_k < 0.2
+}
+
+pub fn vehicle_is_hovering(flags: u32) -> bool {
+    (flags & VEHICLE_FLAG_HOVERING) != 0
+}
+
+pub fn vehicle_hover_set(flags: u32, hover: bool) -> u32 {
+    if hover { flags | VEHICLE_FLAG_HOVERING }
+    else { flags & (0xffffffffu32 ^ VEHICLE_FLAG_HOVERING) }
+}
+
+// compute_acceleration: gravity-aligned vector toward b, limited to a
+// speed depending on how aligned a is with the desired direction.
+pub fn vehicle_compute_acceleration(a: CameraVector3, b: CameraVector3,
+                                    maximum: f32, minimum: f32,
+                                    gravity: f32) -> CameraVector3 {
+    let result = CameraVector3 {
+        i: a.i - b.i, j: a.j - b.j, k: a.k - b.k + gravity,
+    }
+    let a_squared = cam_vec_magnitude_squared(a)
+    let result_squared = cam_vec_magnitude_squared(result)
+    let dot = cam_vec_dot(a, result)
+    let mut_max = maximum
+    if dot > 0.0001 && a_squared > 0.0 && result_squared > 0.0 {
+        mut_max = (maximum - minimum) *
+            ((dot * dot / result_squared) / a_squared) + minimum
+    } else {
+        mut_max = minimum
+    }
+    let magnitude = cam_vec_magnitude(result)
+    if magnitude > mut_max && mut_max > 0.0 {
+        cam_vec_scale(result, mut_max / magnitude)
+    } else { result }
+}
+
+// compute_airborne_ticks: flag bit 0x1 grounds and counts on-ground ticks;
+// flag bit 0x4 resets airborne without counting as ground. Otherwise the
+// vehicle is airborne and on_ground_ticks resets.
+pub fn vehicle_airborne_ticks_update(state: VehicleAirborneState,
+                                     mass_point_flags: [u8])
+    -> VehicleAirborneState {
+    let result = VehicleAirborneState {
+        airborne_ticks: state.airborne_ticks,
+        on_ground_ticks: state.on_ground_ticks,
+    }
+    if result.airborne_ticks < 255 { result.airborne_ticks += 1 }
+    let index: u64 = 0
+    while index < mass_point_flags.len() {
+        let flags = mass_point_flags[index].to_u32()
+        if (flags & 1) != 0 {
+            result.airborne_ticks = 0
+            if result.on_ground_ticks < 255 { result.on_ground_ticks += 1 }
+            return result
+        }
+        if (flags & 4) != 0 {
+            result.airborne_ticks = 0
+        }
+        index += 1
+    }
+    result.on_ground_ticks = 0
+    result
+}
+
+// slowly_stop_vehicle velocity damping: stop_time counts down; when it
+// reaches zero both velocities are zeroed.
+pub fn vehicle_stop_step(velocity: CameraVector3,
+                         angular_velocity: CameraVector3,
+                         stop_time: i16) -> VehicleStopStep {
+    let result = VehicleStopStep {
+        velocity: cam_vec_scale(velocity, VEHICLE_STOP_DAMPING),
+        angular_velocity: cam_vec_scale(angular_velocity, VEHICLE_STOP_DAMPING),
+        stop_time: stop_time - 1,
+        stopped: false,
+    }
+    if result.stop_time == 0 {
+        result.velocity = cam_zero_vector()
+        result.angular_velocity = cam_zero_vector()
+        result.stopped = true
+    }
+    result
+}
+
+// vehicle_mass_points_fit validates only counts; the caller reports the tag
+// error when false.
+pub fn vehicle_mass_points_fit(mass_point_count: i32,
+                               powered_mass_point_count: i32,
+                               maximum_mass_point_count: i32,
+                               maximum_powered_mass_point_count: i32) -> bool {
+    mass_point_count >= 0 &&
+        mass_point_count <= maximum_mass_point_count &&
+        powered_mass_point_count >= 0 &&
+        powered_mass_point_count <= maximum_powered_mass_point_count
+}
+
+test "vehicle type predicates and hovering flags" {
+    assert vehicle_supports_bot_driver(VEHICLE_TYPE_HUMAN_TANK)
+    assert vehicle_supports_bot_driver(VEHICLE_TYPE_HUMAN_JEEP)
+    assert vehicle_supports_bot_driver(VEHICLE_TYPE_ALIEN_SCOUT)
+    assert !vehicle_supports_bot_driver(VEHICLE_TYPE_TURRET)
+    assert !vehicle_supports_bot_driver(VEHICLE_TYPE_ALIEN_FIGHTER)
+    assert vehicle_is_fixed_turret(VEHICLE_TYPE_TURRET)
+    assert !vehicle_is_fixed_turret(VEHICLE_TYPE_HUMAN_JEEP)
+    assert vehicle_causes_collision_damage(128)
+    assert !vehicle_causes_collision_damage(127)
+    assert vehicle_is_flipped(0.19)
+    assert !vehicle_is_flipped(0.2)
+    assert vehicle_is_hovering(VEHICLE_FLAG_HOVERING)
+    assert vehicle_hover_set(0, true) == VEHICLE_FLAG_HOVERING
+    assert vehicle_hover_set(VEHICLE_FLAG_HOVERING, false) == 0
+}
+
+test "vehicle airborne ticks follow mass point flags" {
+    let start = VehicleAirborneState {
+        airborne_ticks: 5, on_ground_ticks: 4,
+    }
+    let airborne = vehicle_airborne_ticks_update(start, [0, 0])
+    assert airborne.airborne_ticks == 6 && airborne.on_ground_ticks == 0
+    let grounded = vehicle_airborne_ticks_update(start, [0, 1, 0])
+    assert grounded.airborne_ticks == 0 && grounded.on_ground_ticks == 5
+    let hovering = vehicle_airborne_ticks_update(start, [4, 4])
+    assert hovering.airborne_ticks == 0 && hovering.on_ground_ticks == 0
+    let capped = VehicleAirborneState {
+        airborne_ticks: 255, on_ground_ticks: 255,
+    }
+    assert vehicle_airborne_ticks_update(capped, [1]).airborne_ticks == 0
+    assert vehicle_airborne_ticks_update(capped, [1]).on_ground_ticks == 255
+    assert vehicle_airborne_ticks_update(capped, [0]).airborne_ticks == 255
+}
+
+test "vehicle acceleration direction, gravity and speed limit" {
+    let a = cam_vector3(1.0, 0.0, 0.0)
+    let b = cam_vector3(0.0, 0.0, 0.0)
+    // Moving toward target with gravity pulling k negative.
+    let accel = vehicle_compute_acceleration(a, b, 10.0, 2.0, -1.0)
+    assert accel.i == 1.0 && accel.k == -1.0
+    // Limit caps the magnitude at minimum when not aligned.
+    let backward = vehicle_compute_acceleration(cam_vector3(-1.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 0.0), 0.5, 0.5, -0.2)
+    assert cam_vec_magnitude(backward) <= 0.5 + 0.0001
+    // Zero input vector keeps desired direction limited to maximum.
+    let zero = vehicle_compute_acceleration(cam_vector3(0.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 0.0), 3.0, 1.0, -1.0)
+    assert std.f32.abs(zero.k + 1.0) < 0.0001
+    // Speed cap applied when result exceeds maximum.
+    let fast = vehicle_compute_acceleration(cam_vector3(10.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 0.0), 2.0, 1.0, 0.0)
+    assert cam_vec_magnitude(fast) <= 2.0 + 0.0001
+}
+
+test "vehicle stop damping and mass point fit" {
+    let step = vehicle_stop_step(cam_vector3(10.0, 0.0, 0.0),
+        cam_vector3(0.0, 5.0, 0.0), 2)
+    assert std.f32.abs(step.velocity.i - 8.35) < 0.001
+    assert std.f32.abs(step.angular_velocity.j - 4.175) < 0.001
+    assert step.stop_time == 1 && !step.stopped
+    let last = vehicle_stop_step(step.velocity, step.angular_velocity,
+        step.stop_time)
+    assert last.stop_time == 0 && last.stopped
+    assert last.velocity.i == 0.0 && last.angular_velocity.j == 0.0
+    assert vehicle_mass_points_fit(4, 2, 32, 32)
+    assert !vehicle_mass_points_fit(33, 2, 32, 32)
+    assert !vehicle_mass_points_fit(-1, 0, 32, 32)
+    assert !vehicle_mass_points_fit(0, 33, 32, 32)
+}

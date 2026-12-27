@@ -1,0 +1,124 @@
+namespace chupa.halo
+
+// Halo campaign AI profiling policy (port of
+// games/halo/campaign/ai/ai_profile.c and ai_profile.h). Meter ids, history
+// smoothing and render-spray selection are pure here; actor sampling and
+// rendering stay host adapter boundaries.
+
+pub const AI_PROFILE_STRING_LENGTH: u32 = 2048
+pub const AI_PROFILE_HISTORY_TICKS: u32 = 60
+pub const AI_PROFILE_METER_COUNT: i32 = 28
+
+pub const AI_METER_ENCOUNTERS: i32 = 0
+pub const AI_METER_ENCOUNTERS_UPDATED: i32 = 1
+pub const AI_METER_ACTORS: i32 = 2
+pub const AI_METER_ACTORS_UPDATED: i32 = 3
+pub const AI_METER_ACTORS_ACTIVE: i32 = 4
+pub const AI_METER_UNITS: i32 = 5
+pub const AI_METER_UNITS_UPDATED: i32 = 6
+pub const AI_METER_UNITS_ACTIVE: i32 = 7
+pub const AI_METER_PROPS: i32 = 8
+pub const AI_METER_DEAD_PROPS_ACKNOWLEDGED: i32 = 9
+pub const AI_METER_DEAD_PROPS_ORPHANED: i32 = 10
+pub const AI_METER_DEAD_PROPS_UNACKNOWLEDGED: i32 = 11
+pub const AI_METER_ENEMY_PROPS_ACKNOWLEDGED: i32 = 12
+pub const AI_METER_ENEMY_PROPS_ORPHANED: i32 = 13
+pub const AI_METER_ENEMY_PROPS_UNACKNOWLEDGED: i32 = 14
+pub const AI_METER_FRIENDLY_PROPS_ACKNOWLEDGED: i32 = 15
+pub const AI_METER_FRIENDLY_PROPS_ORPHANED: i32 = 16
+pub const AI_METER_FRIENDLY_PROPS_UNACKNOWLEDGED: i32 = 17
+pub const AI_METER_SWARM_ACTORS: i32 = 18
+pub const AI_METER_SWARMS: i32 = 19
+pub const AI_METER_SWARM_COMPONENTS: i32 = 20
+pub const AI_METER_COLLISIONS: i32 = 21
+pub const AI_METER_LINE_OF_SIGHT: i32 = 22
+pub const AI_METER_LINE_OF_FIRE: i32 = 23
+pub const AI_METER_PATH_FLOOD: i32 = 24
+pub const AI_METER_PATH_FIND: i32 = 25
+pub const AI_METER_ACTION_CHANGE: i32 = 26
+pub const AI_METER_FIRING_POINT: i32 = 27
+
+pub const AI_RENDER_SPRAY_NONE: i32 = 0
+pub const AI_RENDER_SPRAY_ACTIONS: i32 = 1
+pub const AI_RENDER_SPRAY_ACTIVATION_STATUS: i32 = 2
+pub const AI_RENDER_SPRAY_COUNT: i32 = 3
+
+pub const AI_RENDER_SPRAY_NAMES: [str; 3] = [
+    "none", "actions", "activation status",
+]
+
+@repr(C) @derive(Copy)
+pub struct AiProfileMeter {
+    accumulator: i32,
+    current_value: i32,
+    average: f32,
+    history_sum: i32,
+    history_next_index: i32,
+    history_count: i32,
+    history: [i32; 60],
+}
+
+pub fn ai_profile_meter_empty() -> AiProfileMeter {
+    AiProfileMeter {
+        accumulator: 0, current_value: 0, average: 0.0, history_sum: 0,
+        history_next_index: 0, history_count: 0, history: [0; 60],
+    }
+}
+
+// ai_profile_update meter accounting: aggregate the accumulator into the
+// current value and rolling history average.
+pub fn ai_profile_meter_update(meter_in: AiProfileMeter,
+                               updated_flag: bool) -> AiProfileMeter {
+    let meter = meter_in
+    if updated_flag {
+        meter.current_value = meter.accumulator
+    }
+    meter.accumulator = 0
+    let index = meter.history_next_index % 60
+    let old = meter.history[index.to_u64()]
+    meter.history[index.to_u64()] = meter.current_value
+    meter.history_sum += meter.current_value - old
+    meter.history_next_index = (index + 1) % 60
+    if meter.history_count < 60 { meter.history_count += 1 }
+    if meter.history_count > 0 {
+        meter.average = meter.history_sum.to_f32() /
+            meter.history_count.to_f32()
+    } else {
+        meter.average = 0.0
+    }
+    meter
+}
+
+// ai_profile_change_render_spray.
+pub fn ai_profile_change_render_spray(current: i32, delta: i32) -> i32 {
+    let mut_next = current + delta
+    if mut_next < 0 { mut_next = AI_RENDER_SPRAY_COUNT - 1 }
+    if mut_next >= AI_RENDER_SPRAY_COUNT { mut_next = 0 }
+    mut_next
+}
+
+test "ai profile meters and spray cycling" {
+    assert AI_PROFILE_METER_COUNT == 28
+    assert AI_METER_ENCOUNTERS == 0
+    assert AI_METER_FIRING_POINT == 27
+    assert AI_RENDER_SPRAY_NAMES[2] == "activation status"
+    assert ai_profile_change_render_spray(0, 1) == 1
+    assert ai_profile_change_render_spray(2, 1) == 0
+    assert ai_profile_change_render_spray(0, -1) == 2
+    let mut_meter = ai_profile_meter_empty()
+    mut_meter.accumulator = 5
+    let updated = ai_profile_meter_update(mut_meter, true)
+    assert updated.current_value == 5
+    assert updated.accumulator == 0
+    assert updated.history_count == 1
+    assert updated.history_sum == 5
+    assert std.f32.abs(updated.average - 5.0) < 0.0001
+    updated.accumulator = 9
+    let second = ai_profile_meter_update(updated, true)
+    assert second.current_value == 9
+    assert second.history_count == 2
+    assert second.history_sum == 14
+    assert std.f32.abs(second.average - 7.0) < 0.0001
+    let skipped = ai_profile_meter_update(second, false)
+    assert skipped.current_value == 9
+}

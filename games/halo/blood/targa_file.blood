@@ -11,11 +11,60 @@ pub const TARGA_OPEN_FAILED: i32 = 1
 pub const TARGA_HEADER_WRITE_FAILED: i32 = 2
 pub const TARGA_ROW_WRITE_FAILED: i32 = 3
 
+// targa_file.c's bitmap assumptions: 2D type 0 and x8r8g8b8 format 10.
+pub const TARGA_BITMAP_TYPE_2D: u16 = 0
+pub const TARGA_BITMAP_FORMAT_X8R8G8B8: u16 = 10
+pub const TARGA_IMAGE_TYPE_UNCOMPRESSED_TRUE_COLOR: u8 = 2
+pub const TARGA_PIXEL_DEPTH_32: u8 = 32
+pub const TARGA_IMAGE_DESCRIPTOR_TOP_LEFT: u8 = 40
+
+@repr(C) @derive(Copy)
+pub struct TargaHeaderInfo {
+    valid: bool,
+    width: u16,
+    height: u16,
+    pixel_depth: u8,
+    image_type: u8,
+    image_descriptor: u8,
+}
+
+pub fn targa_bitmap_supported(bitmap_type: u16, bitmap_format: u16) -> bool {
+    bitmap_type == TARGA_BITMAP_TYPE_2D &&
+        bitmap_format == TARGA_BITMAP_FORMAT_X8R8G8B8
+}
+
+pub fn targa_row_bytes(width: u16) -> u64 {
+    width.to_u64() * 4
+}
+
+// Reads the header fields this exporter writes; checks the uncompressed
+// 32-bit true-color shape so callers can reject mismatched TGA images.
+pub fn targa_header_decode(header: [u8]) -> TargaHeaderInfo {
+    let invalid = TargaHeaderInfo {
+        valid: false, width: 0, height: 0, pixel_depth: 0,
+        image_type: 0, image_descriptor: 0,
+    }
+    if header.len() < TARGA_HEADER_BYTES { return invalid }
+    let width = header[12].to_u16() | (header[13].to_u16() << 8)
+    let height = header[14].to_u16() | (header[15].to_u16() << 8)
+    let info = TargaHeaderInfo {
+        valid: header[0] == 0 && header[1] == 0 &&
+            header[2] == TARGA_IMAGE_TYPE_UNCOMPRESSED_TRUE_COLOR &&
+            header[16] == TARGA_PIXEL_DEPTH_32 && width != 0 && height != 0,
+        width: width,
+        height: height,
+        pixel_depth: header[16],
+        image_type: header[2],
+        image_descriptor: header[17],
+    }
+    info
+}
+
 pub fn targa_export_header(width: u16, height: u16) -> [u8; 18] {
     let header: [u8; 18] = [0; 18]
     header[0] = 0 // id_length
     header[1] = 0 // color_map_type
-    header[2] = 2 // image_type = uncompressed true-color
+    header[2] = TARGA_IMAGE_TYPE_UNCOMPRESSED_TRUE_COLOR
     header[3] = 0
     header[4] = 0 // color_map_first_entry
     header[5] = 0
@@ -29,8 +78,8 @@ pub fn targa_export_header(width: u16, height: u16) -> [u8; 18] {
     header[13] = (width >> 8).to_u8()
     header[14] = (height & 0xff).to_u8()
     header[15] = (height >> 8).to_u8()
-    header[16] = 32 // pixel_depth
-    header[17] = 40 // image_descriptor (top-left origin)
+    header[16] = TARGA_PIXEL_DEPTH_32
+    header[17] = TARGA_IMAGE_DESCRIPTOR_TOP_LEFT
     header
 }
 
@@ -48,7 +97,7 @@ pub fn targa_export(width: u16, height: u16, pixels: [u8],
         out[i] = header[i]
         i += 1
     }
-    let row_size = width.to_u64() * 4
+    let row_size = targa_row_bytes(width)
     let row: u64 = 0
     while row < height.to_u64() {
         let offset = row * row_size
@@ -60,6 +109,17 @@ pub fn targa_export(width: u16, height: u16, pixels: [u8],
         row += 1
     }
     TARGA_OK
+}
+
+// C's targa_export asserts bitmap type 2D and format x8r8g8b8 before opening
+// the file; this adapter carries those checks explicitly.
+pub fn targa_export_bitmap(bitmap_type: u16, bitmap_format: u16,
+                           width: u16, height: u16, pixels: [u8],
+                           mut out: [u8]) -> i32 {
+    if !targa_bitmap_supported(bitmap_type, bitmap_format) {
+        return TARGA_OPEN_FAILED
+    }
+    targa_export(width, height, pixels, mut out)
 }
 
 @export("chupa_blood_halo_targa_export_header")
@@ -92,4 +152,29 @@ test "targa export writes header and rows" {
     assert out[18] == 1 && out[25] == 8
     let short: [u8; 4] = [0; 4]
     assert targa_export(1, 1, pixels, mut short) == 2
+    let out2: [u8; 26] = [0; 26]
+    assert targa_export_bitmap(TARGA_BITMAP_TYPE_2D,
+        TARGA_BITMAP_FORMAT_X8R8G8B8, 2, 1, pixels, mut out2) == TARGA_OK
+    assert targa_export_bitmap(1, TARGA_BITMAP_FORMAT_X8R8G8B8, 2, 1,
+        pixels, mut out2) == TARGA_OPEN_FAILED
+}
+
+test "targa header decode and bitmap shape checks" {
+    assert targa_bitmap_supported(TARGA_BITMAP_TYPE_2D,
+        TARGA_BITMAP_FORMAT_X8R8G8B8)
+    assert !targa_bitmap_supported(1, TARGA_BITMAP_FORMAT_X8R8G8B8)
+    assert !targa_bitmap_supported(TARGA_BITMAP_TYPE_2D, 11)
+    assert targa_row_bytes(300) == 1200
+    let header = targa_export_header(300, 200)
+    let info = targa_header_decode(header)
+    assert info.valid && info.width == 300 && info.height == 200
+    assert info.pixel_depth == 32 && info.image_type == 2
+    assert info.image_descriptor == 40
+    let bad = header
+    bad[2] = 10
+    assert !targa_header_decode(bad).valid
+    let zero = targa_export_header(0, 1)
+    assert !targa_header_decode(zero).valid
+    let short: [u8; 5] = [0; 5]
+    assert !targa_header_decode(short).valid
 }

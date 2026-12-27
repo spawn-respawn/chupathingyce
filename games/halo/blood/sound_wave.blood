@@ -7,6 +7,25 @@ pub const SOUND_WAVE_RIFF_CONTAINER_HEADER_SIZE: i64 = 12
 pub const SOUND_WAVE_RIFF_CHUNK_HEADER_SIZE: i64 = 8
 pub const SOUND_WAVE_RIFF_FORMAT_CHUNK_SIZE: i64 = 18
 pub const SOUND_WAVE_FORMAT_PCM: i16 = 1
+pub const SOUND_WAVE_RATE_11025: i32 = 11025
+pub const SOUND_WAVE_RATE_22050: i32 = 22050
+pub const SOUND_WAVE_RATE_44100: i32 = 44100
+pub const SOUND_WAVE_PCM_BITS_8: i16 = 8
+pub const SOUND_WAVE_PCM_BITS_16: i16 = 16
+
+pub fn sound_file_wave_rate_supported(rate: i32) -> bool {
+    rate == SOUND_WAVE_RATE_11025 || rate == SOUND_WAVE_RATE_22050 ||
+        rate == SOUND_WAVE_RATE_44100
+}
+
+pub fn sound_file_wave_pcm_bits_supported(bits: i16) -> bool {
+    bits == SOUND_WAVE_PCM_BITS_8 || bits == SOUND_WAVE_PCM_BITS_16
+}
+
+// Riff chunks are word-aligned: an odd data size skips one pad byte.
+pub fn sound_file_wave_chunk_payload_size(data_size: i32) -> i64 {
+    if (data_size & 1) != 0 { data_size.to_i64() + 1 } else { data_size.to_i64() }
+}
 
 pub fn sound_file_is_wave(data: [u8]) -> bool {
     if data.len() < 12 { return false }
@@ -33,9 +52,7 @@ pub fn sound_file_wave_info_get(data: [u8], mut info: [SoundFileInfo]) -> bool {
                     let channel_count = sound_read_i16_be(data, base + 2)
                     let samples_per_second = sound_read_i32_be(data, base + 4)
                     let significant_bits = sound_read_i16_be(data, base + 14)
-                    if samples_per_second == 11025 ||
-                        samples_per_second == 22050 ||
-                        samples_per_second == 44100 {
+                    if sound_file_wave_rate_supported(samples_per_second) {
                         info[0].samples_per_second = samples_per_second
                         info[0].channel_count = channel_count
                         info[0].significant_bits_per_sample = significant_bits
@@ -48,9 +65,7 @@ pub fn sound_file_wave_info_get(data: [u8], mut info: [SoundFileInfo]) -> bool {
                 }
                 break
             }
-            let skipped = if (data_size & 1) != 0 {
-                data_size.to_i64() + 1
-            } else { data_size.to_i64() }
+            let skipped = sound_file_wave_chunk_payload_size(data_size)
             mut_position += 4 + skipped
         }
     }
@@ -87,9 +102,7 @@ pub fn sound_file_wave_raw_data_get(data: [u8], mut size: [i32],
                 }
                 break
             }
-            let skipped = if (data_size & 1) != 0 {
-                data_size.to_i64() + 1
-            } else { data_size.to_i64() }
+            let skipped = sound_file_wave_chunk_payload_size(data_size)
             mut_position += 4 + skipped
         }
     }
@@ -99,7 +112,7 @@ pub fn sound_file_wave_raw_data_get(data: [u8], mut size: [i32],
 pub fn sound_file_wave_format(info: SoundFileInfo, mut size: [i32],
                               mut data: [u8]) {
     if size.len() == 0 { return }
-    if info.significant_bits_per_sample == 8 {
+    if info.significant_bits_per_sample == SOUND_WAVE_PCM_BITS_8 {
         let original_size = size[0]
         if original_size <= 0 { return }
         let mut_index = original_size.to_i64() - 1
@@ -118,6 +131,8 @@ pub fn sound_file_wave_format(info: SoundFileInfo, mut size: [i32],
         }
         size[0] = (original_size.to_i64() * 2).to_i32()
     }
+    // 16-bit PCM is already in the import format; the C path asserts only
+    // 8 or 16 bits and leaves 16-bit data untouched.
 }
 
 @export("chupa_blood_halo_sound_file_is_wave")
@@ -170,4 +185,39 @@ test "wave parser reads riff chunks and formats 8-bit pcm" {
     assert pcm_size[0] == 4
     assert pcm[0] == 0x80 && pcm[1] == 0x7f
     assert pcm[2] == 0x7f && pcm[3] == 0x7f
+}
+
+test "wave parser skips odd chunks and extracts data bytes" {
+    let bytes: [u8; 58] = [
+        82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69,
+        74, 85, 78, 75, 0, 0, 0, 3, 1, 2, 3, 0,
+        102, 109, 116, 32, 0, 0, 0, 16,
+        0, 1, 0, 1, 0, 0, 172, 68, 0, 0, 0, 0,
+        2, 0, 0, 16,
+        100, 97, 116, 97, 0, 0, 0, 2, 171, 205,
+    ]
+    assert sound_file_is_wave(bytes)
+    assert sound_file_wave_chunk_payload_size(3) == 4
+    assert sound_file_wave_chunk_payload_size(2) == 2
+    assert sound_file_wave_rate_supported(44100)
+    assert !sound_file_wave_rate_supported(48000)
+    assert sound_file_wave_pcm_bits_supported(8)
+    assert !sound_file_wave_pcm_bits_supported(24)
+    let info = [sound_file_info_empty()]
+    assert sound_file_wave_info_get(bytes, mut info)
+    assert info[0].samples_per_second == 44100
+    assert info[0].channel_count == 1
+    assert info[0].significant_bits_per_sample == 16
+    let size: [i32; 1] = [0]
+    let out: [u8; 4] = [0; 4]
+    assert sound_file_wave_raw_data_get(bytes, mut size, mut out)
+    assert size[0] == 2 && out[0] == 171 && out[1] == 205
+    let info16 = SoundFileInfo {
+        samples_per_second: 44100, channel_count: 1, block_alignment: 0,
+        significant_bits_per_sample: 16,
+    }
+    let size16: [i32; 1] = [2]
+    let data16: [u8; 4] = [1, 2, 0, 0]
+    sound_file_wave_format(info16, mut size16, mut data16)
+    assert size16[0] == 2 && data16[0] == 1 && data16[1] == 2
 }

@@ -1,0 +1,228 @@
+namespace chupa.halo
+
+// Halo campaign actor-type definitions (port of
+// games/halo/campaign/ai/actor_types.c, actor_types.h and the
+// actor_type_*.c definition tables). Type lookup and decision-plan types are
+// pure; per-type decide_action handlers live in their own modules.
+
+pub const AI_ACTOR_TYPE_ELITE: i32 = 0
+pub const AI_ACTOR_TYPE_JACKAL: i32 = 1
+pub const AI_ACTOR_TYPE_GRUNT: i32 = 2
+pub const AI_ACTOR_TYPE_HUNTER: i32 = 3
+pub const AI_ACTOR_TYPE_ENGINEER: i32 = 4
+pub const AI_ACTOR_TYPE_ASSASSIN: i32 = 5
+pub const AI_ACTOR_TYPE_PLAYER: i32 = 6
+pub const AI_ACTOR_TYPE_MARINE: i32 = 7
+pub const AI_ACTOR_TYPE_CREW: i32 = 8
+pub const AI_ACTOR_TYPE_COMBAT_FORM: i32 = 9
+pub const AI_ACTOR_TYPE_INFECTION_FORM: i32 = 10
+pub const AI_ACTOR_TYPE_CARRIER_FORM: i32 = 11
+pub const AI_ACTOR_TYPE_MONITOR: i32 = 12
+pub const AI_ACTOR_TYPE_SENTINEL: i32 = 13
+pub const AI_ACTOR_TYPE_NONE: i32 = 14
+pub const AI_ACTOR_TYPE_MOUNTED_WEAPON: i32 = 15
+pub const AI_ACTOR_TYPE_COUNT: i32 = 16
+
+pub const AI_ACTOR_TYPE_RACE_FLAG_COUNT: i32 = 7
+pub const AI_ACTOR_RACE_NONE: u32 = 0x0
+pub const AI_ACTOR_RACE_PLAYER: u32 = 0x1
+pub const AI_ACTOR_RACE_HUMAN: u32 = 0x2
+pub const AI_ACTOR_RACE_COVENANT: u32 = 0x4
+pub const AI_ACTOR_RACE_FLOODCOMBAT: u32 = 0x8
+pub const AI_ACTOR_RACE_FLOODCARRIER: u32 = 0x10
+pub const AI_ACTOR_RACE_FLOODINFECTION: u32 = 0x20
+pub const AI_ACTOR_RACE_FLOOD: u32 = 0x38
+pub const AI_ACTOR_RACE_SENTINEL: u32 = 0x40
+pub const AI_ACTOR_RACE_ALL: u32 = 0x7f
+
+// Press/run behavior settings from actor_type_definition.
+pub const AI_ACTOR_TYPE_SEARCH_ALWAYS: i32 = 0
+pub const AI_ACTOR_TYPE_SEARCH_NOT_WHEN_GROUP: i32 = 1
+pub const AI_ACTOR_TYPE_SEARCH_NEVER: i32 = 2
+pub const AI_ACTOR_TYPE_PURSUIT_CONTROLLER_COUNT: i32 = 4
+
+@repr(C) @derive(Copy)
+pub struct AiActorTypeDefinitionRecord {
+    name_index: i32,
+    race: i32,
+    when_to_search_at_target: i32,
+    when_to_pursue: i32,
+    when_to_search_pursuit: i32,
+    pursuit_controller: u32,
+    swarm: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiTypeDecisionPlan {
+    surprise_level: i32,
+    surprise_enabled: bool,
+    panic: bool,
+    berserk: bool,
+    combat: bool,
+    vehicle_entry: bool,
+    vehicle_exit: bool,
+    grenade: bool,
+    danger_avoidance: bool,
+    active_cover_seeking: bool,
+    evasion: bool,
+}
+
+pub const AI_ACTOR_TYPE_ELITE_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 0, race: 4, when_to_search_at_target: 0, when_to_pursue: 1,
+    when_to_search_pursuit: 1, pursuit_controller: 1, swarm: false,
+}
+pub const AI_ACTOR_TYPE_JACKAL_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 1, race: 4, when_to_search_at_target: 2, when_to_pursue: 0,
+    when_to_search_pursuit: 2, pursuit_controller: 0, swarm: false,
+}
+pub const AI_ACTOR_TYPE_GRUNT_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 2, race: 4, when_to_search_at_target: 0, when_to_pursue: 0,
+    when_to_search_pursuit: 0, pursuit_controller: 0, swarm: false,
+}
+pub const AI_ACTOR_TYPE_HUNTER_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 3, race: 4, when_to_search_at_target: 0, when_to_pursue: 1,
+    when_to_search_pursuit: 1, pursuit_controller: 1, swarm: false,
+}
+pub const AI_ACTOR_TYPE_ENGINEER_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 4, race: 4, when_to_search_at_target: 0, when_to_pursue: 0,
+    when_to_search_pursuit: 0, pursuit_controller: 0, swarm: false,
+}
+pub const AI_ACTOR_TYPE_MARINE_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 5, race: 2, when_to_search_at_target: 0, when_to_pursue: 0,
+    when_to_search_pursuit: 0, pursuit_controller: 0, swarm: false,
+}
+pub const AI_ACTOR_TYPE_CREW_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 6, race: 2, when_to_search_at_target: 0, when_to_pursue: 0,
+    when_to_search_pursuit: 0, pursuit_controller: 0, swarm: false,
+}
+pub const AI_ACTOR_TYPE_FLOOD_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 7, race: 8, when_to_search_at_target: 0, when_to_pursue: 0,
+    when_to_search_pursuit: 0, pursuit_controller: 1, swarm: false,
+}
+pub const AI_ACTOR_TYPE_INFECTION_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 9, race: 32, when_to_search_at_target: 2, when_to_pursue: 2,
+    when_to_search_pursuit: 2, pursuit_controller: 0, swarm: true,
+}
+pub const AI_ACTOR_TYPE_CARRIER_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 8, race: 16, when_to_search_at_target: 0,
+    when_to_pursue: 2, when_to_search_pursuit: 2, pursuit_controller: 1,
+    swarm: false,
+}
+pub const AI_ACTOR_TYPE_SENTINEL_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 10, race: 64, when_to_search_at_target: 0, when_to_pursue: 0,
+    when_to_search_pursuit: 0, pursuit_controller: 0, swarm: false,
+}
+pub const AI_ACTOR_TYPE_MOUNTED_WEAPON_DEFINITION: AiActorTypeDefinitionRecord = AiActorTypeDefinitionRecord {
+    name_index: 11, race: 0, when_to_search_at_target: 2,
+    when_to_pursue: 2, when_to_search_pursuit: 2, pursuit_controller: 0,
+    swarm: false,
+}
+
+pub const AI_ACTOR_TYPE_NAMES: [str; 16] = [
+    "elite", "jackal", "grunt", "hunter", "engineer", "assassin", "player",
+    "marine", "crew", "combat_form", "infection_form", "carrier_form",
+    "monitor", "sentinel", "none", "mounted_weapon",
+]
+
+// actor_type_definitions table order: each entry points at one of the twelve
+// actor_type_*.c definitions.
+pub const AI_ACTOR_TYPE_TABLE: [AiActorTypeDefinitionRecord; 16] = [
+    AI_ACTOR_TYPE_ELITE_DEFINITION,
+    AI_ACTOR_TYPE_JACKAL_DEFINITION,
+    AI_ACTOR_TYPE_GRUNT_DEFINITION,
+    AI_ACTOR_TYPE_HUNTER_DEFINITION,
+    AI_ACTOR_TYPE_ENGINEER_DEFINITION,
+    AI_ACTOR_TYPE_ELITE_DEFINITION,
+    AI_ACTOR_TYPE_MARINE_DEFINITION,
+    AI_ACTOR_TYPE_MARINE_DEFINITION,
+    AI_ACTOR_TYPE_CREW_DEFINITION,
+    AI_ACTOR_TYPE_FLOOD_DEFINITION,
+    AI_ACTOR_TYPE_INFECTION_DEFINITION,
+    AI_ACTOR_TYPE_CARRIER_DEFINITION,
+    AI_ACTOR_TYPE_SENTINEL_DEFINITION,
+    AI_ACTOR_TYPE_SENTINEL_DEFINITION,
+    AI_ACTOR_TYPE_GRUNT_DEFINITION,
+    AI_ACTOR_TYPE_MOUNTED_WEAPON_DEFINITION,
+]
+
+pub fn ai_actor_type_count() -> i32 { 16 }
+
+pub fn ai_actor_type_name(actor_type: i32) -> str {
+    if actor_type >= 0 && actor_type < AI_ACTOR_TYPE_COUNT {
+        AI_ACTOR_TYPE_NAMES[actor_type.to_u64()]
+    } else {
+        "unknown"
+    }
+}
+
+pub fn ai_actor_type_definition(actor_type: i32) -> AiActorTypeDefinitionRecord {
+    if actor_type >= 0 && actor_type < AI_ACTOR_TYPE_COUNT {
+        AI_ACTOR_TYPE_TABLE[actor_type.to_u64()]
+    } else {
+        AI_ACTOR_TYPE_GRUNT_DEFINITION
+    }
+}
+
+// Display names of the twelve actor_type_*.c definitions.
+pub const AI_ACTOR_TYPE_DEFINITION_NAMES: [str; 12] = [
+    "elite", "jackal", "grunt", "hunter", "engineer", "marine", "crew",
+    "flood", "flood carrier", "infection", "sentinel", "mounted_weapon",
+]
+
+pub fn ai_actor_type_definition_name(definition: AiActorTypeDefinitionRecord) -> str {
+    let index = definition.name_index
+    if index >= 0 && index < 12 {
+        AI_ACTOR_TYPE_DEFINITION_NAMES[index.to_u64()]
+    } else {
+        "unknown"
+    }
+}
+
+pub fn ai_actor_type_halo_type(actor_type: i32) -> i32 {
+    ai_actor_type_definition(actor_type).race
+}
+
+pub fn ai_actor_type_race(actor_type: i32) -> i32 {
+    ai_actor_type_definition(actor_type).race
+}
+
+pub fn ai_actor_type_is_swarm(actor_type: i32) -> bool {
+    ai_actor_type_definition(actor_type).swarm
+}
+
+pub fn ai_actor_type_search_at_target(actor_type: i32) -> i32 {
+    ai_actor_type_definition(actor_type).when_to_search_at_target
+}
+
+pub fn ai_actor_type_pursuit_controller(actor_type: i32) -> u32 {
+    ai_actor_type_definition(actor_type).pursuit_controller
+}
+
+// actor_type_decide_action dispatch classification: which authored handler
+// owns this type index (returned as the type name of the copied definition).
+pub fn ai_actor_type_handler_name(actor_type: i32) -> str {
+    let definition = ai_actor_type_definition(actor_type)
+    ai_actor_type_definition_name(definition)
+}
+
+test "actor type table lookup" {
+    assert ai_actor_type_count() == 16
+    assert ai_actor_type_name(AI_ACTOR_TYPE_ELITE) == "elite"
+    assert ai_actor_type_name(AI_ACTOR_TYPE_INFECTION_FORM) == "infection_form"
+    assert ai_actor_type_name(99) == "unknown"
+    assert ai_actor_type_race(AI_ACTOR_TYPE_ELITE) == 4
+    assert ai_actor_type_race(AI_ACTOR_TYPE_MARINE) == 2
+    assert ai_actor_type_race(AI_ACTOR_TYPE_INFECTION_FORM) == 32
+    assert ai_actor_type_race(AI_ACTOR_TYPE_SENTINEL) == 64
+    assert ai_actor_type_race(AI_ACTOR_TYPE_MOUNTED_WEAPON) == 0
+    assert ai_actor_type_is_swarm(AI_ACTOR_TYPE_INFECTION_FORM)
+    assert !ai_actor_type_is_swarm(AI_ACTOR_TYPE_ELITE)
+    assert ai_actor_type_search_at_target(AI_ACTOR_TYPE_JACKAL) == 2
+    assert ai_actor_type_pursuit_controller(AI_ACTOR_TYPE_HUNTER) == 1
+    assert ai_actor_type_handler_name(AI_ACTOR_TYPE_ASSASSIN) == "elite"
+    assert ai_actor_type_handler_name(AI_ACTOR_TYPE_PLAYER) == "marine"
+    assert ai_actor_type_handler_name(AI_ACTOR_TYPE_COMBAT_FORM) == "flood"
+    assert ai_actor_type_handler_name(AI_ACTOR_TYPE_MONITOR) == "sentinel"
+    assert ai_actor_type_handler_name(AI_ACTOR_TYPE_COMBAT_FORM + 5) == "grunt"
+    assert ai_actor_type_handler_name(99) == "grunt"
+}

@@ -1,0 +1,98 @@
+namespace chupa.halo
+
+// Halo campaign BSP path query policy (port of
+// games/halo/campaign/ai/path_structure_bsp.c). Surface walkability bits,
+// quantized surface dimensions and interval clipping are pure here; BSP
+// traversal and collision stay host adapter inputs.
+
+pub const AI_BSP_PATH_SURFACE_WALKABLE_BIT: u32 = 6
+pub const AI_BSP_PATH_SURFACE_BREAKABLE_BIT: u32 = 7
+pub const AI_BSP_COLLISION_SURFACE_BREAKABLE_BIT: u32 = 3
+pub const AI_BSP_TEST_PILL_NEAR_WALL_OK_BIT: u32 = 0
+
+pub const AI_BSP_QUANTIZED_WIDTHS: [f32; 8] = [
+    0.2, 0.4, 0.6, 0.8, 1.0, 1.5, 2.0, 4.0,
+]
+pub const AI_BSP_QUANTIZED_HEIGHTS: [f32; 8] = [
+    0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0, 8.0,
+]
+
+@repr(C) @derive(Copy)
+pub struct AiBspInterval {
+    start: f32,
+    end: f32,
+    valid: bool,
+}
+
+// clip_empty_interval_by_solid_interval: subtract [solid_start, solid_end]
+// from the empty interval. Returns the remaining interval(s) as up to two
+// pieces: (first, second). The C function's exact return convention is
+// reduced to the clip policy below.
+pub fn ai_bsp_clip_empty_interval(empty_start: f32, empty_end: f32,
+                                  solid_start: f32, solid_end: f32)
+    -> (AiBspInterval, AiBspInterval) {
+    let none = AiBspInterval { start: 0.0, end: 0.0, valid: false }
+    if solid_end <= empty_start || solid_start >= empty_end {
+        return (AiBspInterval {
+            start: empty_start, end: empty_end, valid: empty_end > empty_start,
+        }, none)
+    }
+    if solid_start <= empty_start && solid_end >= empty_end {
+        return (none, none)
+    }
+    if solid_start <= empty_start {
+        let clipped = AiBspInterval {
+            start: solid_end, end: empty_end, valid: empty_end > solid_end,
+        }
+        return (clipped, none)
+    }
+    if solid_end >= empty_end {
+        let clipped = AiBspInterval {
+            start: empty_start, end: solid_start, valid: solid_start > empty_start,
+        }
+        return (clipped, none)
+    }
+    (AiBspInterval {
+        start: empty_start, end: solid_start, valid: solid_start > empty_start,
+    }, AiBspInterval {
+        start: solid_end, end: empty_end, valid: empty_end > solid_end,
+    })
+}
+
+pub fn ai_bsp_path_surface_is_walkable(surface_byte: u8) -> bool {
+    (surface_byte.to_u32() & (1u32 << AI_BSP_PATH_SURFACE_WALKABLE_BIT)) != 0
+}
+
+pub fn ai_bsp_path_surface_is_breakable(surface_byte: u8) -> bool {
+    (surface_byte.to_u32() & (1u32 << AI_BSP_PATH_SURFACE_BREAKABLE_BIT)) != 0
+}
+
+pub fn ai_bsp_surface_equivalent(width_index: i32, height_index: i32,
+                                 width_index2: i32, height_index2: i32) -> bool {
+    width_index == width_index2 && height_index == height_index2
+}
+
+test "path structure bsp tables and clipping" {
+    assert AI_BSP_QUANTIZED_WIDTHS[0] == 0.2
+    assert AI_BSP_QUANTIZED_WIDTHS[7] == 4.0
+    assert AI_BSP_QUANTIZED_HEIGHTS[0] == 0.25
+    assert AI_BSP_QUANTIZED_HEIGHTS[7] == 8.0
+    assert ai_bsp_path_surface_is_walkable(64)
+    assert !ai_bsp_path_surface_is_walkable(0)
+    assert ai_bsp_path_surface_is_breakable(128)
+    assert !ai_bsp_path_surface_is_breakable(0)
+    assert ai_bsp_surface_equivalent(2, 3, 2, 3)
+    assert !ai_bsp_surface_equivalent(2, 3, 3, 2)
+    let untouched = ai_bsp_clip_empty_interval(0.0, 10.0, 20.0, 30.0)
+    assert untouched.0.valid && untouched.0.start == 0.0 && untouched.0.end == 10.0
+    assert !untouched.1.valid
+    let covered = ai_bsp_clip_empty_interval(2.0, 8.0, 0.0, 10.0)
+    assert !covered.0.valid && !covered.1.valid
+    let left = ai_bsp_clip_empty_interval(0.0, 10.0, 4.0, 12.0)
+    assert left.0.valid && left.0.start == 0.0 && left.0.end == 4.0
+    let right = ai_bsp_clip_empty_interval(0.0, 10.0, -4.0, 4.0)
+    assert right.0.valid && right.0.start == 4.0 && right.0.end == 10.0
+    let split = ai_bsp_clip_empty_interval(0.0, 10.0, 3.0, 7.0)
+    assert split.0.valid && split.0.end == 3.0
+    assert split.1.valid && split.1.start == 7.0
+}

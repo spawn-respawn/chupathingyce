@@ -1,0 +1,112 @@
+namespace chupa.halo
+
+// Halo campaign charge action (port of
+// games/halo/campaign/ai/action_charge.c). Goal constants, melee range
+// selection and leaping window are pure here.
+
+pub const AI_CHARGE_GOAL_CLOSE_RANGE: i32 = 0
+pub const AI_CHARGE_GOAL_STALKING: i32 = 1
+pub const AI_CHARGE_GOAL_MELEE: i32 = 2
+pub const AI_CHARGE_GOAL_MELEE_LEAPING: i32 = 3
+pub const AI_CHARGE_GOAL_VEHICLE_STRAFING: i32 = 4
+pub const AI_CHARGE_GOAL_VEHICLE_RAMMING: i32 = 5
+
+pub const AI_ACTION_CHARGE_IDLE_LOOK_TYPE: i32 = 4
+pub const AI_ACTION_CHARGE_LOOK_PRIORITY_EXACT_FACING: i32 = 4
+pub const AI_ACTION_CHARGE_LOOK_PRIORITY_AIMING: i32 = 5
+pub const AI_ACTION_CHARGE_LOOK_PRIORITY_LOCKED_AIMING: i32 = 7
+pub const AI_ACTION_CHARGE_COMBAT_STATUS_CLEAR_LOS: i32 = 5
+pub const AI_ACTION_CHARGE_PROP_FACING_CENTRAL: i32 = 2
+pub const AI_ACTION_CHARGE_PROP_CLOSING_SPEED_SLOW: i32 = 1
+pub const AI_ACTION_CHARGE_LEAP_WINDOW_TICKS: i32 = 30
+
+@repr(C) @derive(Copy)
+pub struct AiActionChargeState {
+    goal: i32,
+    melee_target_range: f32,
+    melee_suicide: bool,
+    launched_leap: bool,
+    leap_start_time: i32,
+    melee_danger_range: f32,
+}
+
+// action_charge_find_target_range.
+pub fn ai_action_charge_find_target_range(
+    state: AiActionChargeState, has_ranged_weapon: bool,
+    target_type: i32, weapon_maximum_range: f32, melee_attack_range: f32,
+    melee_leap_range_upper_bound: f32) -> f32 {
+    let mut_range: f32 = 0.0
+    if state.goal == AI_CHARGE_GOAL_MELEE ||
+        state.goal == AI_CHARGE_GOAL_MELEE_LEAPING {
+        if state.goal == AI_CHARGE_GOAL_MELEE_LEAPING &&
+            !(0.0 > melee_leap_range_upper_bound) {
+            mut_range = melee_leap_range_upper_bound
+        }
+        if state.melee_suicide {
+            if !(mut_range > melee_attack_range) {
+                mut_range = melee_attack_range
+            }
+        } else {
+            let mut_melee = melee_attack_range + state.melee_danger_range
+            if !(mut_range > mut_melee) {
+                mut_range = mut_melee
+            }
+        }
+    } else if state.goal == AI_CHARGE_GOAL_VEHICLE_STRAFING ||
+        state.goal == AI_CHARGE_GOAL_CLOSE_RANGE {
+        if has_ranged_weapon && target_type >= 7 {
+            if !(0.0 > weapon_maximum_range) {
+                mut_range = weapon_maximum_range
+            }
+        }
+    }
+    mut_range
+}
+
+// action_charge_is_leaping.
+pub fn ai_action_charge_is_leaping(state: AiActionChargeState,
+                                   game_time: i32) -> bool {
+    state.goal == AI_CHARGE_GOAL_MELEE_LEAPING &&
+        state.launched_leap &&
+        state.leap_start_time + AI_ACTION_CHARGE_LEAP_WINDOW_TICKS >= game_time
+}
+
+// action_charge_begin: strafing charge consumes one special-fire deny
+// attempt when the firing variant wants strafing special fire.
+pub fn ai_action_charge_begin(goal: i32, variant_wants_strafing: bool,
+                              deny_attempts: i32) -> i32 {
+    if goal == AI_CHARGE_GOAL_VEHICLE_STRAFING &&
+        variant_wants_strafing && deny_attempts > 0 {
+        deny_attempts - 1
+    } else {
+        deny_attempts
+    }
+}
+
+test "action charge goal ranges and leap window" {
+    let melee = AiActionChargeState {
+        goal: 2, melee_target_range: 0.0, melee_suicide: false,
+        launched_leap: false, leap_start_time: 0, melee_danger_range: 0.5,
+    }
+    assert ai_action_charge_find_target_range(melee, true, 10, 20.0, 1.5, 3.0) == 2.0
+    let suicide = AiActionChargeState { melee_suicide: true, ..melee }
+    assert ai_action_charge_find_target_range(suicide, true, 10, 20.0, 1.5, 3.0) == 1.5
+    let leaping = AiActionChargeState { goal: 3, ..melee }
+    assert ai_action_charge_find_target_range(leaping, true, 10, 20.0, 1.5, 3.0) == 3.0
+    let ranged = AiActionChargeState { goal: 4, ..melee }
+    assert ai_action_charge_find_target_range(ranged, true, 7, 20.0, 1.5, 3.0) == 20.0
+    assert ai_action_charge_find_target_range(ranged, true, 6, 20.0, 1.5, 3.0) == 0.0
+    assert ai_action_charge_find_target_range(ranged, false, 10, 20.0, 1.5, 3.0) == 0.0
+    let close = AiActionChargeState { goal: 0, ..melee }
+    assert ai_action_charge_find_target_range(close, true, 8, 20.0, 1.5, 3.0) == 20.0
+    let active = AiActionChargeState {
+        goal: 3, launched_leap: true, leap_start_time: 100, ..melee
+    }
+    assert ai_action_charge_is_leaping(active, 130)
+    assert !ai_action_charge_is_leaping(active, 131)
+    assert !ai_action_charge_is_leaping(melee, 100)
+    assert ai_action_charge_begin(4, true, 2) == 1
+    assert ai_action_charge_begin(4, true, 0) == 0
+    assert ai_action_charge_begin(2, true, 2) == 2
+    assert ai_action_charge_begin(4, false, 2) == 2
+}

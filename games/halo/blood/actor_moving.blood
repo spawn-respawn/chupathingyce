@@ -1,0 +1,157 @@
+namespace chupa.halo
+
+// Halo campaign actor movement policy (port of
+// games/halo/campaign/ai/actor_moving.c). Destination tolerance, stopping
+// distances, 3D flight availability, avoidance ray tables and movement
+// constants are pure here. Pathfinding, physics and vehicle/object reads stay
+// host adapter inputs.
+
+pub const AI_MOVING_AVOIDANCE_DIRECTIONS: u32 = 8
+pub const AI_MOVING_FACING_FORWARD: i32 = 0
+pub const AI_MOVING_FACING_BACKWARD: i32 = 1
+pub const AI_MOVING_FACING_LEFT: i32 = 2
+pub const AI_MOVING_FACING_RIGHT: i32 = 3
+pub const AI_MOVING_FACING_FREE: i32 = 4
+
+pub const AI_MOVING_EVADE_LEFT: i32 = 0
+pub const AI_MOVING_EVADE_RIGHT: i32 = 1
+pub const AI_MOVING_EVADE_FORWARD: i32 = 2
+pub const AI_MOVING_EVADE_BACK: i32 = 3
+pub const AI_MOVING_EVADE_RANDOM_SIDE: i32 = 4
+
+pub const AI_MOVING_DESTINATION_NONE: i32 = 0
+pub const AI_MOVING_DESTINATION_HALT: i32 = 1
+
+pub const AI_MOVING_FLAGS2_PATHFINDING_IGNORES_DANGER_BIT: u32 = 4
+
+pub const AI_MOVING_MODE_ASLEEP: i32 = 1
+pub const AI_MOVING_MODE_ALERT: i32 = 2
+pub const AI_MOVING_MODE_COMBAT: i32 = 3
+
+pub const AI_MOVING_SENSE_RAY_COUNT: u32 = 9
+pub const AI_MOVING_SENSE_RAY_LENGTH: f32 = 1.0
+pub const AI_MOVING_SENSE_RAY_OFFSET: f32 = 0.7
+pub const AI_MOVING_SENSE_RAY_DIVERGENCE: f32 = 0.052359879
+pub const AI_MOVING_AVOIDANCE_RAY_LENGTH: f32 = 0.7
+pub const AI_MOVING_AVOID_RAY_CLEAR_BIAS_TIME: i32 = 75
+pub const AI_MOVING_AVOID_RAY_FULLY_OBSTRUCTED_T: f32 = 0.5
+pub const AI_MOVING_FLIGHT_EMERGENCY_DOT: f32 = 0.984
+
+pub const AI_MOVING_SENSE_RAY_OFFSETS: [f32; 9] = [
+    0.0, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 1.0,
+]
+pub const AI_MOVING_SENSE_RAY_DIVERGENCES: [f32; 9] = [
+    0.0, 0.3, 0.3, 0.3, 0.3, 1.0, 1.0, 1.0, 1.0,
+]
+pub const AI_MOVING_SENSE_RAY_ANGLES: [f32; 9] = [
+    0.0, 0.0, 1.5707964, 3.1415927, 4.712389, 0.0, 1.5707964, 3.1415927,
+    4.712389,
+]
+pub const AI_MOVING_AVOIDANCE_RAY_ANGLES: [f32; 8] = [
+    0.0, 0.78539819, 1.5707964, 2.3561945, 3.1415927, 3.9269909, 4.712389,
+    5.4977875,
+]
+pub const AI_MOVING_AVOIDANCE_RAY_OFFSETS: [f32; 2] = [0.7, 1.0]
+pub const AI_MOVING_AVOIDANCE_RAY_DIVERGENCE: [f32; 2] = [0.5235988, 0.95993108]
+pub const AI_MOVING_AVOID_RAY_WEIGHTS: [f32; 2] = [0.8, 1.2]
+pub const AI_MOVING_AVOID_RAY_ADJACENT_FRACTIONS: [f32; 2] = [0.8, 0.5]
+
+// Starting sensor ray weights [sense ray][avoidance direction].
+pub const AI_MOVING_SENSE_RAY_AVOIDANCE_WEIGHTS: [[f32; 8]; 9] = [
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    [-0.5, -0.5, 0.0, 0.7, 1.0, 0.7, 0.0, -0.5],
+    [0.0, -0.5, -0.5, -0.5, 0.0, 0.7, 1.0, 0.7],
+    [1.0, 0.7, 0.0, -0.5, -0.5, -0.5, 0.0, 0.7],
+    [0.0, 0.7, 1.0, 0.7, 0.0, -0.5, -0.5, -0.5],
+]
+
+@repr(C) @derive(Copy)
+pub struct AiMovingStoppingDistances {
+    current: f32,
+    maximum: f32,
+}
+
+// actor_test_destination.
+pub fn ai_moving_at_destination(destination_type: i32, distance_squared: f32,
+                                tolerance: f32) -> bool {
+    if destination_type == AI_MOVING_DESTINATION_NONE ||
+        destination_type == AI_MOVING_DESTINATION_HALT {
+        return true
+    }
+    distance_squared < tolerance * tolerance
+}
+
+// actor_path_3d_available for directional flying vehicles.
+pub fn ai_moving_path_3d_available(avoidance_distance: f32,
+                                   emergency_rotation: f32,
+                                   normalized_distance: f32,
+                                   facing_dot: f32) -> bool {
+    if avoidance_distance > 0.0 && emergency_rotation > 0.9 &&
+        normalized_distance > 0.0 && facing_dot > AI_MOVING_FLIGHT_EMERGENCY_DOT {
+        return false
+    }
+    true
+}
+
+// actor_get_stopping_distances.
+pub fn ai_moving_stopping_distances(current_speed: f32, reference_speed: f32,
+                                    deceleration: f32,
+                                    stopping_deceleration: f32)
+    -> AiMovingStoppingDistances {
+    let current = current_speed * current_speed / (stopping_deceleration * 2.0)
+    let mut_reference = reference_speed
+    if current_speed > mut_reference { mut_reference = current_speed }
+    let maximum = (mut_reference * mut_reference - current_speed * current_speed) /
+        (deceleration * 2.0) +
+        mut_reference * mut_reference / (stopping_deceleration * 2.0)
+    AiMovingStoppingDistances { current: current, maximum: maximum }
+}
+
+pub fn ai_moving_sense_ray_angle(index: u32) -> f32 {
+    AI_MOVING_SENSE_RAY_ANGLES[index % 9]
+}
+
+pub fn ai_moving_avoidance_ray_angle(index: u32) -> f32 {
+    AI_MOVING_AVOIDANCE_RAY_ANGLES[index % 8]
+}
+
+pub fn ai_moving_avoidance_weight(sense_ray: u32, avoidance_direction: u32) -> f32 {
+    AI_MOVING_SENSE_RAY_AVOIDANCE_WEIGHTS[sense_ray % 9][avoidance_direction % 8]
+}
+
+test "actor movement tables and destination" {
+    assert AI_MOVING_AVOIDANCE_DIRECTIONS == 8
+    assert AI_MOVING_SENSE_RAY_OFFSETS[5] == 1.0
+    assert AI_MOVING_SENSE_RAY_DIVERGENCES[1] == 0.3
+    assert AI_MOVING_SENSE_RAY_ANGLES[4] == 4.712389
+    assert ai_moving_sense_ray_angle(9) == 0.0
+    assert ai_moving_avoidance_ray_angle(2) == 1.5707964
+    assert ai_moving_avoidance_weight(5, 4) == 1.0
+    assert ai_moving_avoidance_weight(7, 0) == 1.0
+    assert ai_moving_avoidance_weight(8, 3) == 0.7
+    assert AI_MOVING_AVOIDANCE_RAY_OFFSETS[0] == 0.7
+    assert AI_MOVING_AVOIDANCE_RAY_DIVERGENCE[1] == 0.95993108
+    assert AI_MOVING_AVOID_RAY_CLEAR_BIAS_TIME == 75
+    assert AI_MOVING_AVOID_RAY_WEIGHTS[1] == 1.2
+    assert AI_MOVING_AVOID_RAY_ADJACENT_FRACTIONS[0] == 0.8
+    assert ai_moving_at_destination(AI_MOVING_DESTINATION_NONE, 100.0, 0.5)
+    assert ai_moving_at_destination(AI_MOVING_DESTINATION_HALT, 100.0, 0.5)
+    assert ai_moving_at_destination(3, 0.2, 0.5)
+    assert !ai_moving_at_destination(3, 0.25, 0.5)
+    assert !ai_moving_path_3d_available(1.0, 0.95, 1.0, 0.99)
+    assert ai_moving_path_3d_available(1.0, 0.95, 1.0, 0.98)
+    assert ai_moving_path_3d_available(1.0, 0.5, 1.0, 0.99)
+    assert ai_moving_path_3d_available(0.0, 0.95, 1.0, 0.99)
+    assert ai_moving_path_3d_available(1.0, 0.95, 0.0, 0.99)
+    let stop = ai_moving_stopping_distances(1.0, 2.0, 1.0, 2.0)
+    assert std.f32.abs(stop.current - 0.25) < 0.001
+    // (4-1)/2 + 4/4 = 1.5 + 1.0
+    assert std.f32.abs(stop.maximum - 2.5) < 0.001
+    let slow = ai_moving_stopping_distances(1.0, 0.5, 1.0, 2.0)
+    // reference raised to current 1.0
+    assert std.f32.abs(slow.maximum - 0.25) < 0.001
+}

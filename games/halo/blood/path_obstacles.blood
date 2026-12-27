@@ -1,0 +1,92 @@
+namespace chupa.halo
+
+// Halo campaign obstacle-disc policy (port of
+// games/halo/campaign/ai/path_obstacles.c). Circle/ray intersection, tangent
+// angles and disc-optional test bounds are pure here.
+
+pub const AI_OBSTACLES_MAX_DISC_COUNT: u32 = 128
+pub const AI_OBSTACLES_DISC_OPTIONAL_BIT: u32 = 1 << 0
+
+@repr(C) @derive(Copy)
+pub struct AiObstacleDisc {
+    flags: i32,
+    obstacle_index: i32,
+    object_index: i32,
+    center_x: f32,
+    center_y: f32,
+    radius: f32,
+    height: f32,
+}
+
+// circle_intersect_ray. Returns (hit, distance).
+pub fn ai_obstacles_circle_intersect_ray(center_x: f32, center_y: f32,
+                                         radius: f32, point_x: f32,
+                                         point_y: f32, direction_x: f32,
+                                         direction_y: f32) -> (bool, f32) {
+    let offset_x = center_x - point_x
+    let offset_y = center_y - point_y
+    let projection = direction_x * offset_x + direction_y * offset_y
+    if projection > 0.0 {
+        let distance_squared_minus_radius_squared =
+            offset_x * offset_x + offset_y * offset_y - radius * radius
+        if distance_squared_minus_radius_squared <= 0.0 {
+            return (true, 0.0)
+        }
+        let discriminant = projection * projection -
+            distance_squared_minus_radius_squared
+        if discriminant >= 0.0 {
+            return (true, projection - std.f32.sqrt(discriminant))
+        }
+    }
+    (false, 0.0)
+}
+
+// circle_tangents: returns (right_x, right_y), (left_x, left_y), tangent length.
+pub fn ai_obstacles_circle_tangents(direction_x: f32, direction_y: f32,
+                                    distance: f32, radius: f32)
+    -> (f32, f32, f32, f32, f32) {
+    if distance <= 0.0 { return (0.0, 0.0, 0.0, 0.0, 0.0) }
+    let mut_sine = radius / distance
+    if mut_sine > 1.0 { mut_sine = 1.0 }
+    let cosine = std.f32.sqrt(1.0 - mut_sine * mut_sine)
+    // rotate_vector2d(direction, -sine, cosine) and (+sine, cosine)
+    let right_x = cosine * direction_x + mut_sine * direction_y
+    let right_y = cosine * direction_y - mut_sine * direction_x
+    let left_x = cosine * direction_x - mut_sine * direction_y
+    let left_y = cosine * direction_y + mut_sine * direction_x
+    (right_x, right_y, left_x, left_y, cosine * distance)
+}
+
+pub fn ai_obstacles_disc_is_optional(disc: AiObstacleDisc) -> bool {
+    (disc.flags & 1) != 0
+}
+
+test "obstacle circle tests" {
+    assert ai_obstacles_circle_intersect_ray(
+        5.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0).0
+    let hit = ai_obstacles_circle_intersect_ray(
+        5.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0)
+    assert std.f32.abs(hit.1 - 4.0) < 0.001
+    assert !ai_obstacles_circle_intersect_ray(
+        -5.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0).0
+    assert !ai_obstacles_circle_intersect_ray(
+        5.0, 3.0, 1.0, 0.0, 0.0, 1.0, 0.0).0
+    let inside = ai_obstacles_circle_intersect_ray(
+        0.5, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0)
+    assert inside.0 && inside.1 == 0.0
+    let tangents = ai_obstacles_circle_tangents(1.0, 0.0, 2.0, 1.0)
+    assert std.f32.abs(tangents.0 - 0.8660254) < 0.001
+    assert std.f32.abs(tangents.1 - -0.5) < 0.001
+    assert std.f32.abs(tangents.2 - 0.8660254) < 0.001
+    assert std.f32.abs(tangents.3 - 0.5) < 0.001
+    assert std.f32.abs(tangents.4 - 1.7320508) < 0.001
+    let clamped = ai_obstacles_circle_tangents(1.0, 0.0, 1.0, 5.0)
+    assert std.f32.abs(clamped.0 - 0.0) < 0.001
+    assert std.f32.abs(clamped.1 - -1.0) < 0.001
+    let disc = AiObstacleDisc {
+        flags: 1, obstacle_index: 0, object_index: -1,
+        center_x: 0.0, center_y: 0.0, radius: 1.0, height: 2.0,
+    }
+    assert ai_obstacles_disc_is_optional(disc)
+    assert !ai_obstacles_disc_is_optional(AiObstacleDisc { flags: 0, ..disc })
+}

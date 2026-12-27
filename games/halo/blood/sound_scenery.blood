@@ -1,0 +1,37 @@
+namespace chupa.halo
+
+// Sound scenery object lifecycle policy (port of
+// games/halo/sound/sound_scenery.c). Object datum mutation stays the host
+// adapter boundary.
+
+pub const SOUND_SCENERY_SHADOWLESS_FLAG: u32 = 1
+
+@repr(C) @derive(Copy)
+pub struct SoundSceneryDatum {
+    flags: u32,
+    exists: u8,
+    pad: [u8; 3],
+}
+
+pub fn sound_scenery_datum_empty() -> SoundSceneryDatum {
+    SoundSceneryDatum { flags: 0, exists: 0, pad: [0, 0, 0] }
+}
+
+pub fn sound_scenery_new(mut datum: SoundSceneryDatum) -> bool {
+    datum.exists = 1
+    datum.flags |= SOUND_SCENERY_SHADOWLESS_FLAG
+    true
+}
+
+pub fn sound_scenery_delete(mut datum: SoundSceneryDatum) {
+    datum.exists = 0
+}
+
+test "sound scenery new marks datum shadowless" {
+    let datum = sound_scenery_datum_empty()
+    assert sound_scenery_new(mut datum)
+    assert datum.exists == 1
+    assert (datum.flags & SOUND_SCENERY_SHADOWLESS_FLAG) != 0
+    sound_scenery_delete(mut datum)
+    assert datum.exists == 0
+}

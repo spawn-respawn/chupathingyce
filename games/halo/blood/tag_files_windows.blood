@@ -1,0 +1,96 @@
+namespace chupa.halo
+
+// Windows find-files and rename path policy (remaining behaviors from
+// games/halo/tags/files_windows.c). Host directory enumeration and OS
+// MoveFileA stay at the adapter boundary; tag_files.blood owns the shared
+// path/reference helpers reused here.
+
+pub const FILE_WINDOWS_FIND_SKIP: u32 = 0
+pub const FILE_WINDOWS_FIND_DESCEND: u32 = 1
+pub const FILE_WINDOWS_FIND_EMIT_FILE: u32 = 2
+pub const FILE_WINDOWS_FIND_EMIT_DIRECTORY: u32 = 3
+
+fn file_windows_name_is_dot(name: [u8]) -> bool {
+    if name.len() == 1 && name[0] == 46 { return true } // "."
+    name.len() == 2 && name[0] == 46 && name[1] == 46
+}
+
+// Classifies one FindFirstFile/FindNextFile entry as find_files_next does.
+pub fn file_windows_find_entry_action(flags: u32, is_directory: bool,
+                                      name: [u8]) -> u32 {
+    if is_directory {
+        if file_windows_name_is_dot(name) { return FILE_WINDOWS_FIND_SKIP }
+        if (flags & FILE_FIND_ENUMERATE_DIRECTORIES) != 0 {
+            return FILE_WINDOWS_FIND_EMIT_DIRECTORY
+        }
+        if (flags & FILE_FIND_RECURSIVE) != 0 {
+            return FILE_WINDOWS_FIND_DESCEND
+        }
+        return FILE_WINDOWS_FIND_SKIP
+    }
+    if (flags & FILE_FIND_ENUMERATE_DIRECTORIES) == 0 {
+        return FILE_WINDOWS_FIND_EMIT_FILE
+    }
+    FILE_WINDOWS_FIND_SKIP
+}
+
+// True when find_files_next appends the directory name to the current search
+// path before the next FindFirstFile. With enumerate-directories the C path
+// increments depth without changing the search path, matching the source.
+pub fn file_windows_find_appends_path(flags: u32, is_directory: bool,
+                                      name: [u8]) -> bool {
+    is_directory && !file_windows_name_is_dot(name) &&
+        (flags & FILE_FIND_RECURSIVE) != 0 &&
+        (flags & FILE_FIND_ENUMERATE_DIRECTORIES) == 0
+}
+
+// file_rename's path update after the host MoveFileA succeeds: keep the old
+// directory, replace the final name, and return a NUL-terminated path in out.
+pub fn file_windows_rename_path(path: [u8], new_name: [u8],
+                                mut out: [u8]) -> u32 {
+    let length = file_u8_length(path)
+    if length + 1 > out.len() { return FILE_ERR_BUFFER }
+    let index: u64 = 0
+    while index < length {
+        out[index] = path[index]
+        index += 1
+    }
+    out[length] = 0
+    let removed = file_path_remove_name(mut out)
+    if removed != FILE_OK { return removed }
+    file_path_add_name(mut out, new_name)
+}
+
+test "windows find entry classification matches files_windows" {
+    assert file_windows_find_entry_action(FILE_FIND_RECURSIVE, true, b"sub") ==
+        FILE_WINDOWS_FIND_DESCEND
+    assert file_windows_find_entry_action(FILE_FIND_RECURSIVE, true, b".") ==
+        FILE_WINDOWS_FIND_SKIP
+    assert file_windows_find_entry_action(FILE_FIND_RECURSIVE, true, b"..") ==
+        FILE_WINDOWS_FIND_SKIP
+    assert file_windows_find_entry_action(
+        FILE_FIND_RECURSIVE | FILE_FIND_ENUMERATE_DIRECTORIES, true, b"sub") ==
+        FILE_WINDOWS_FIND_EMIT_DIRECTORY
+    assert file_windows_find_entry_action(0, true, b"sub") ==
+        FILE_WINDOWS_FIND_SKIP
+    assert file_windows_find_entry_action(0, false, b"file.txt") ==
+        FILE_WINDOWS_FIND_EMIT_FILE
+    assert file_windows_find_entry_action(FILE_FIND_ENUMERATE_DIRECTORIES,
+        false, b"file.txt") == FILE_WINDOWS_FIND_SKIP
+    assert file_windows_find_appends_path(FILE_FIND_RECURSIVE, true, b"sub")
+    assert !file_windows_find_appends_path(
+        FILE_FIND_RECURSIVE | FILE_FIND_ENUMERATE_DIRECTORIES, true, b"sub")
+    assert !file_windows_find_appends_path(FILE_FIND_RECURSIVE, false, b"a")
+}
+
+test "windows rename path replaces only the final component" {
+    let path = b"maps\\level.map"
+    let out: [u8; 256] = [0; 256]
+    assert file_windows_rename_path(path, b"other.map", mut out) == FILE_OK
+    assert tf_equals_at(out, 0, b"maps\\other.map")
+    assert file_windows_rename_path(path, b"big.cache", mut out) == FILE_OK
+    assert tf_equals_at(out, 0, b"maps\\big.cache")
+    assert file_windows_rename_path(path, b"x.txt", mut out) == FILE_OK
+    let small: [u8; 4] = [0; 4]
+    assert file_windows_rename_path(path, b"y", mut small) == FILE_ERR_BUFFER
+}

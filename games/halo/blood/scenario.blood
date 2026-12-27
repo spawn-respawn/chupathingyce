@@ -1,16 +1,105 @@
 namespace chupa.halo
 
-// Scenario location/state policy (port of games/halo/maps/scenario/scenario.c
-// core scenario location and fog queries). Tag/runtime caches stay adapters.
+// Scenario location, fog/water, trigger volume, PVS/PAS and atmospheric fog
+// policy (port of games/halo/maps/scenario/scenario.c and scenario.h). Tag
+// loading, global scenario/BSP pointers and renderer/sound callbacks stay in
+// the host adapter; the queries and smoothing use caller-supplied tables.
 
 pub const SCENARIO_NONE: i32 = -1
 pub const MAXIMUM_SCENARIO_STRUCTURE_BSPS: u32 = 64
+pub const SCENARIO_MAXIMUM_STRUCTURE_BSPS: u32 = 16
+pub const SCENARIO_MAXIMUM_TRIGGER_VOLUMES: u32 = 256
+pub const SCENARIO_MAXIMUM_OBJECT_NAMES: u32 = 512
+pub const SCENARIO_MAXIMUM_FUNCTIONS: u32 = 32
+pub const SCENARIO_MAXIMUM_SKIES: u32 = 8
+pub const SCENARIO_MAXIMUM_DECALS: u32 = 65536
+
+pub const SCENARIO_TRIGGER_VOLUME_AXIS_ALIGNED: i16 = 0
+pub const SCENARIO_TRIGGER_VOLUME_ORIENTED: i16 = 1
+
+pub const SCENARIO_FOG_REFERENCE_PLANE_BIT: i32 = 32768
+pub const SCENARIO_FOG_REFERENCE_INDEX_MASK: i32 = 32767
+pub const SCENARIO_FOG_FLAG_PLANE_DISTANCE: u32 = 1
+pub const SCENARIO_REAL_MIN: f32 = -3.4028235e38
+pub const SCENARIO_REAL_MAX: f32 = 3.4028235e38
+pub const SCENARIO_ATMOSPHERIC_FOG_SMOOTH_DISTANCE: f32 = 15.0
+pub const SCENARIO_ATMOSPHERIC_FOG_SMOOTH_SCALE: f32 = 0.05
 
 @repr(C) @derive(Copy)
 pub struct ScenarioLocation {
     leaf_index: i32,
     cluster_index: i16,
     bonus: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioStructureLeaf {
+    cluster_index: i16,
+    pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioCluster {
+    sky_index: i16,
+    fog_reference: i16,
+    background_sound_palette_index: i16,
+    sound_environment_palette_index: i16,
+    weather_palette_index: i16,
+    transition_structure_bsp_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioFogPlane {
+    plane: LeafMapPlane,
+    region_index: i16,
+    pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioFogRegion {
+    fog_palette_index: i16,
+    weather_palette_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioBounds {
+    x0: f32,
+    y0: f32,
+    z0: f32,
+    x1: f32,
+    y1: f32,
+    z1: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioTriggerVolume {
+    trigger_type: i16,
+    pad: i16,
+    bounds: ScenarioBounds,
+    position: CameraPoint3,
+    forward: CameraVector3,
+    up: CameraVector3,
+    extents: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioAtmosphericFogState {
+    valid: u8,
+    pad: [u8; 3],
+    camera_point: CameraPoint3,
+    start_distance: f32,
+    opaque_distance: f32,
+    maximum_density: f32,
+    color: RenderRgbColor,
+    indoor_fog_scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioSkyFog {
+    start_distance: f32,
+    opaque_distance: f32,
+    maximum_density: f32,
+    color: RenderRgbColor,
 }
 
 pub fn scenario_location_empty() -> ScenarioLocation {
@@ -36,6 +125,387 @@ pub fn scenario_structure_bsp_tag_index_valid(index: i32,
         index.to_u32() < MAXIMUM_SCENARIO_STRUCTURE_BSPS
 }
 
+pub fn scenario_trigger_volume_empty() -> ScenarioTriggerVolume {
+    ScenarioTriggerVolume {
+        trigger_type: SCENARIO_TRIGGER_VOLUME_AXIS_ALIGNED, pad: 0,
+        bounds: ScenarioBounds {
+            x0: 0.0, y0: 0.0, z0: 0.0, x1: 0.0, y1: 0.0, z1: 0.0,
+        },
+        position: cam_zero_point(), forward: cam_vector3(1.0, 0.0, 0.0),
+        up: cam_vector3(0.0, 1.0, 0.0),
+        extents: cam_vector3(0.0, 0.0, 0.0),
+    }
+}
+
+pub fn scenario_atmospheric_fog_state_empty() -> ScenarioAtmosphericFogState {
+    ScenarioAtmosphericFogState {
+        valid: 0, pad: [0, 0, 0], camera_point: cam_zero_point(),
+        start_distance: 0.0, opaque_distance: 0.0, maximum_density: 0.0,
+        color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+        indoor_fog_scale: 0.0,
+    }
+}
+
+pub fn scenario_sky_fog_empty() -> ScenarioSkyFog {
+    ScenarioSkyFog {
+        start_distance: 0.0, opaque_distance: 0.0, maximum_density: 0.0,
+        color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+    }
+}
+
+pub fn scenario_location_from_leaf(
+    leaf_index: i32, leaves: [ScenarioStructureLeaf],
+    cluster_count: i32) -> ScenarioLocation {
+    let location = scenario_location_empty()
+    if leaf_index < 0 || leaf_index.to_u64() >= leaves.len() {
+        return location
+    }
+    let cluster_index = leaves[leaf_index.to_u64()].cluster_index.to_i32()
+    if cluster_index < 0 || cluster_index >= cluster_count {
+        return location
+    }
+    location.leaf_index = leaf_index
+    location.cluster_index = cluster_index.to_i16()
+    location.bonus = 0xffff
+    location
+}
+
+// scenario_location_from_point, with the BSP leaf supplied by the host's
+// bsp3d_test_point boundary.
+pub fn scenario_location_from_point(
+    leaf_index: i32, leaves: [ScenarioStructureLeaf],
+    cluster_count: i32) -> ScenarioLocation {
+    scenario_location_from_leaf(leaf_index, leaves, cluster_count)
+}
+
+fn scenario_byte_equals(a: [u8], b: [u8]) -> bool {
+    let index: u64 = 0
+    while index < a.len() || index < b.len() {
+        let av = if index < a.len() { a[index] } else { 0 }
+        let bv = if index < b.len() { b[index] } else { 0 }
+        if av != bv { return false }
+        if av == 0 { return true }
+        index += 1
+    }
+    true
+}
+
+pub fn scenario_object_name_index_from_string(
+    object_names: [u8], stride: u64, count: i32,
+    target: [u8]) -> i32 {
+    if stride == 0 || count <= 0 { return -1 }
+    let limit = if count.to_u64() > SCENARIO_MAXIMUM_OBJECT_NAMES.to_u64() {
+        SCENARIO_MAXIMUM_OBJECT_NAMES.to_u64()
+    } else { count.to_u64() }
+    let index: u64 = 0
+    while index < limit {
+        let start = index * stride
+        if start + stride > object_names.len() { break }
+        if scenario_byte_equals(object_names[start..start + stride], target) {
+            return index.to_i32()
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn scenario_sky_definition_index(sky_references: [i32],
+                                     sky_index: i32) -> i32 {
+    if sky_index < 0 ||
+        sky_index.to_u64() >= sky_references.len() ||
+        sky_index.to_u32() >= SCENARIO_MAXIMUM_SKIES {
+        return SCENARIO_NONE
+    }
+    sky_references[sky_index.to_u64()]
+}
+
+pub fn scenario_fog_region_get_fog_index(
+    fog_region_index: i32, fog_regions: [ScenarioFogRegion],
+    fog_palette: [i32]) -> i32 {
+    if fog_region_index < 0 ||
+        fog_region_index.to_u64() >= fog_regions.len() {
+        return SCENARIO_NONE
+    }
+    let palette_index =
+        fog_regions[fog_region_index.to_u64()].fog_palette_index.to_i32()
+    if palette_index < 0 || palette_index.to_u64() >= fog_palette.len() {
+        return SCENARIO_NONE
+    }
+    let fog_index = fog_palette[palette_index.to_u64()]
+    if fog_index == SCENARIO_NONE { SCENARIO_NONE } else { fog_index }
+}
+
+// scenario_get_fog_region_index. position_present models the C NULL position
+// path (always takes a fog plane).
+pub fn scenario_get_fog_region_index(
+    location: ScenarioLocation, position: CameraPoint3,
+    position_present: bool, clusters: [ScenarioCluster],
+    fog_planes: [ScenarioFogPlane], fog_regions: [ScenarioFogRegion],
+    fog_palette: [i32], fog_flags: [u32],
+    fog_plane_distances: [f32]) -> i16 {
+    if location.cluster_index < 0 ||
+        location.cluster_index.to_u64() >= clusters.len() {
+        return -1
+    }
+    let cluster = clusters[location.cluster_index.to_u64()]
+    if cluster.fog_reference == -1 { return -1 }
+    let fog_reference = cluster.fog_reference.to_i32() & 65535
+    let mut_result: i32 = SCENARIO_NONE
+    if (fog_reference & SCENARIO_FOG_REFERENCE_PLANE_BIT) != 0 {
+        let plane_index = fog_reference & SCENARIO_FOG_REFERENCE_INDEX_MASK
+        if plane_index.to_u64() >= fog_planes.len() { return -1 }
+        let fog_plane = fog_planes[plane_index.to_u64()]
+        let fog_index = scenario_fog_region_get_fog_index(
+            fog_plane.region_index.to_i32(), fog_regions, fog_palette)
+        let plane_distance: f32 = 0.0
+        if fog_index != SCENARIO_NONE && fog_index >= 0 {
+            let mut_plane_distance = plane_distance
+            if fog_index.to_u64() < fog_flags.len() &&
+                (fog_flags[fog_index.to_u64()] &
+                    SCENARIO_FOG_FLAG_PLANE_DISTANCE) != 0 &&
+                fog_index.to_u64() < fog_plane_distances.len() {
+                mut_plane_distance = fog_plane_distances[fog_index.to_u64()]
+            }
+            if !position_present ||
+                leaf_map_plane3d_distance(fog_plane.plane, position) +
+                    mut_plane_distance < 0.0 {
+                mut_result = fog_plane.region_index.to_i32()
+            }
+        } else if !position_present {
+            mut_result = fog_plane.region_index.to_i32()
+        }
+    } else {
+        mut_result = fog_reference & SCENARIO_FOG_REFERENCE_INDEX_MASK
+    }
+    if mut_result < 0 || mut_result.to_u64() >= fog_regions.len() {
+        return -1
+    }
+    mut_result.to_i16()
+}
+
+pub fn scenario_location_underwater_policy(
+    location: ScenarioLocation, position: CameraPoint3,
+    clusters: [ScenarioCluster], fog_planes: [ScenarioFogPlane],
+    fog_regions: [ScenarioFogRegion], fog_palette: [i32],
+    fog_flags: [u32], fog_plane_distances: [f32],
+    weather_palette_count: i32) -> (bool, i16) {
+    let fog_region_index = scenario_get_fog_region_index(location, position,
+        true, clusters, fog_planes, fog_regions, fog_palette, fog_flags,
+        fog_plane_distances)
+    let result = false
+    let weather_palette_index: i16 = -1
+    if fog_region_index >= 0 {
+        let fog_region =
+            fog_regions[fog_region_index.to_u64()]
+        let fog_index = scenario_fog_region_get_fog_index(
+            fog_region_index.to_i32(), fog_regions, fog_palette)
+        if fog_index != SCENARIO_NONE && fog_index >= 0 &&
+            fog_index.to_u64() < fog_flags.len() {
+            if (fog_flags[fog_index.to_u64()] &
+                SCENARIO_FOG_FLAG_PLANE_DISTANCE) != 0 {
+                result = true
+            }
+        }
+        weather_palette_index = fog_region.weather_palette_index
+    }
+    if weather_palette_index < 0 && location.cluster_index >= 0 &&
+        location.cluster_index.to_u64() < clusters.len() {
+        weather_palette_index =
+            clusters[location.cluster_index.to_u64()].weather_palette_index
+    }
+    if weather_palette_index < 0 ||
+        weather_palette_index.to_i32() >= weather_palette_count {
+        weather_palette_index = -1
+    }
+    (result, weather_palette_index)
+}
+
+pub fn scenario_location_water_depth_policy(
+    location: ScenarioLocation, position: CameraPoint3,
+    clusters: [ScenarioCluster], fog_planes: [ScenarioFogPlane],
+    fog_regions: [ScenarioFogRegion], fog_palette: [i32],
+    fog_flags: [u32], fog_plane_distances: [f32]) -> f32 {
+    let result: f32 = SCENARIO_REAL_MIN
+    if location.cluster_index < 0 ||
+        location.cluster_index.to_u64() >= clusters.len() {
+        return result
+    }
+    let cluster = clusters[location.cluster_index.to_u64()]
+    if cluster.fog_reference == -1 { return result }
+    let fog_reference = cluster.fog_reference.to_i32() & 65535
+    let plane_reference =
+        (fog_reference & SCENARIO_FOG_REFERENCE_PLANE_BIT) != 0
+    if plane_reference &&
+        (fog_reference & SCENARIO_FOG_REFERENCE_INDEX_MASK).to_u64() >=
+            fog_planes.len() {
+        return result
+    }
+    let fog_palette_index: i32 = if plane_reference {
+        fog_planes[(fog_reference & SCENARIO_FOG_REFERENCE_INDEX_MASK).to_u64()].region_index.to_i32()
+    } else {
+        fog_reference & SCENARIO_FOG_REFERENCE_INDEX_MASK
+    }
+    let fog_index = scenario_fog_region_get_fog_index(fog_palette_index,
+        fog_regions, fog_palette)
+    if fog_index != SCENARIO_NONE && fog_index >= 0 &&
+        fog_index.to_u64() < fog_flags.len() &&
+        (fog_flags[fog_index.to_u64()] &
+            SCENARIO_FOG_FLAG_PLANE_DISTANCE) != 0 {
+        if plane_reference {
+            let fog_plane =
+                fog_planes[(fog_reference & SCENARIO_FOG_REFERENCE_INDEX_MASK).to_u64()]
+            let plane_distance = if fog_index.to_u64() <
+                fog_plane_distances.len() {
+                fog_plane_distances[fog_index.to_u64()]
+            } else { 0.0 }
+            return -(leaf_map_plane3d_distance(fog_plane.plane, position) +
+                plane_distance)
+        }
+        return SCENARIO_REAL_MAX
+    }
+    result
+}
+
+pub fn scenario_trigger_volume_test_point(
+    volume: ScenarioTriggerVolume, position: CameraPoint3) -> bool {
+    if volume.trigger_type == SCENARIO_TRIGGER_VOLUME_AXIS_ALIGNED {
+        position.x > volume.bounds.x0 && position.y > volume.bounds.y0 &&
+            position.z > volume.bounds.z0 && position.x < volume.bounds.x1 &&
+            position.y < volume.bounds.y1 && position.z < volume.bounds.z1
+    } else if volume.trigger_type == SCENARIO_TRIGGER_VOLUME_ORIENTED {
+        let matrix = cam_matrix4x3_from_point_and_vectors(volume.position,
+            volume.forward, volume.up)
+        let transformed = cam_matrix4x3_inverse_transform_point(matrix,
+            position)
+        transformed.x > 0.0 && transformed.y > 0.0 &&
+            transformed.z > 0.0 && transformed.x < volume.extents.i &&
+            transformed.y < volume.extents.j &&
+            transformed.z < volume.extents.k
+    } else {
+        false
+    }
+}
+
+pub fn scenario_trigger_volume_test_point_checked(
+    volumes: [ScenarioTriggerVolume], trigger_volume_index: i32,
+    position: CameraPoint3) -> bool {
+    if trigger_volume_index < 0 ||
+        trigger_volume_index.to_u64() >= volumes.len() ||
+        trigger_volume_index.to_u32() >= SCENARIO_MAXIMUM_TRIGGER_VOLUMES {
+        return false
+    }
+    scenario_trigger_volume_test_point(
+        volumes[trigger_volume_index.to_u64()], position)
+}
+
+pub fn scenario_test_pvs(pvs: [u32], cluster_index: i32) -> bool {
+    if cluster_index < 0 { return false }
+    let word = cluster_index.to_u32() >> 5
+    if word.to_u64() >= pvs.len() { return false }
+    (pvs[word.to_u64()] & (1u32 << (cluster_index.to_u32() & 31))) != 0
+}
+
+// bit_vector_and returns TRUE if any word of the two PVS rows overlaps.
+pub fn scenario_test_pas(pvs0: [u32], pvs1: [u32],
+                         cluster_count: i32) -> bool {
+    if cluster_count <= 0 { return false }
+    let word_count = (cluster_count + 31) / 32
+    let limit = if word_count.to_u64() > pvs0.len() {
+        pvs0.len()
+    } else { word_count.to_u64() }
+    let limit = if limit > pvs1.len() { pvs1.len() } else { limit }
+    let word: u64 = 0
+    while word < limit {
+        if (pvs0[word] & pvs1[word]) != 0 { return true }
+        word += 1
+    }
+    false
+}
+
+pub fn scenario_location_potentially_visible(
+    combined_pvs: [u32], location: ScenarioLocation) -> bool {
+    if location.cluster_index < 0 { return false }
+    scenario_test_pvs(combined_pvs, location.cluster_index.to_i32())
+}
+
+pub fn scenario_interpolate_scalar(current: f32, desired: f32,
+                                   maximum_speed: f32) -> f32 {
+    let difference = desired - current
+    let step = if difference < -maximum_speed {
+        -maximum_speed
+    } else if difference > maximum_speed {
+        maximum_speed
+    } else { difference }
+    current + step
+}
+
+pub fn scenario_interpolate_real_rgb_color(
+    current: RenderRgbColor, desired: RenderRgbColor,
+    maximum_step: f32) -> RenderRgbColor {
+    RenderRgbColor {
+        red: scenario_interpolate_scalar(current.red, desired.red,
+            maximum_step),
+        green: scenario_interpolate_scalar(current.green, desired.green,
+            maximum_step),
+        blue: scenario_interpolate_scalar(current.blue, desired.blue,
+            maximum_step),
+    }
+}
+
+// scenario_get_atmospheric_fog: updates the per-player fog state (with the
+// short-distance smoothing) and produces the render fog fields.
+pub fn scenario_get_atmospheric_fog(
+    local_player_index: i32, sky_present: bool, camera_point: CameraPoint3,
+    sky_fog: ScenarioSkyFog, indoor_fog_screen_present: bool,
+    mut state: ScenarioAtmosphericFogState) -> RenderFog {
+    let indoor_fog_scale: f32 = if sky_present &&
+        !indoor_fog_screen_present { 1.0 } else { 0.0 }
+    if sky_present {
+        let delta = cam_vector_from_points3d(state.camera_point, camera_point)
+        let distance = cam_sqrt(delta.i * delta.i + delta.j * delta.j +
+            delta.k * delta.k)
+        if local_player_index >= 0 &&
+            distance < SCENARIO_ATMOSPHERIC_FOG_SMOOTH_DISTANCE &&
+            state.valid != 0 && sky_fog.opaque_distance != 0.0 &&
+            state.opaque_distance != 0.0 {
+            state.start_distance = scenario_interpolate_scalar(
+                state.start_distance, sky_fog.start_distance, distance)
+            state.opaque_distance = scenario_interpolate_scalar(
+                state.opaque_distance, sky_fog.opaque_distance, distance)
+            let step = distance * SCENARIO_ATMOSPHERIC_FOG_SMOOTH_SCALE
+            state.maximum_density = scenario_interpolate_scalar(
+                state.maximum_density, sky_fog.maximum_density, step)
+            state.color = scenario_interpolate_real_rgb_color(state.color,
+                sky_fog.color, step)
+            state.indoor_fog_scale = scenario_interpolate_scalar(
+                state.indoor_fog_scale, indoor_fog_scale, step)
+        } else {
+            state.start_distance = sky_fog.start_distance
+            state.opaque_distance = sky_fog.opaque_distance
+            state.maximum_density = sky_fog.maximum_density
+            state.color = sky_fog.color
+            state.indoor_fog_scale = indoor_fog_scale
+            state.valid = 1
+        }
+        state.camera_point = camera_point
+    }
+    let blended_distance = render_fog_atmospheric_blended_distance(
+        state.start_distance, state.opaque_distance)
+    let external_intensity =
+        if state.indoor_fog_scale < 0.0 { 0.0 }
+        else if state.indoor_fog_scale > 1.0 { 1.0 }
+        else { state.indoor_fog_scale }
+    RenderFog {
+        atmospheric_color: state.color,
+        atmospheric_minimum_distance: state.start_distance,
+        atmospheric_maximum_distance: blended_distance,
+        atmospheric_maximum_density: state.maximum_density,
+        planar_mode: 0, planar_maximum_distance: 0.0,
+        screen_external_intensity: external_intensity,
+        runtime_flags: 0,
+    }
+}
+
 test "scenario location and fog policies" {
     let location = scenario_location_empty()
     assert !scenario_location_valid(location)
@@ -46,4 +516,136 @@ test "scenario location and fog policies" {
     assert scenario_fog_fraction(5.0, 0.0, 10.0) == 0.5
     assert scenario_structure_bsp_tag_index_valid(0, 1)
     assert !scenario_structure_bsp_tag_index_valid(1, 1)
+}
+
+test "scenario location lookup and names" {
+    let leaves: [ScenarioStructureLeaf; 3] = [
+        ScenarioStructureLeaf { cluster_index: 2, pad: 0 },
+        ScenarioStructureLeaf { cluster_index: -1, pad: 0 },
+        ScenarioStructureLeaf { cluster_index: 9, pad: 0 },
+    ]
+    let location = scenario_location_from_point(0, leaves, 4)
+    assert scenario_location_valid(location) && location.leaf_index == 0
+    assert location.cluster_index == 2 && location.bonus == 0xffff
+    let invalid = scenario_location_from_point(1, leaves, 4)
+    assert !scenario_location_valid(invalid) && invalid.leaf_index == -1
+    let out_of_range = scenario_location_from_leaf(2, leaves, 4)
+    assert !scenario_location_valid(out_of_range)
+    let names: [u8; 16] = [
+        97, 0, 0, 0, 0, 0, 0, 0, 98, 0, 0, 0, 0, 0, 0, 0,
+    ]
+    assert scenario_object_name_index_from_string(names, 8, 2, b"b") == 1
+    assert scenario_object_name_index_from_string(names, 8, 2, b"c") == -1
+    let skies: [i32; 3] = [10, 11, -1]
+    assert scenario_sky_definition_index(skies, 1) == 11
+    assert scenario_sky_definition_index(skies, 3) == SCENARIO_NONE
+}
+
+test "scenario fog region, underwater and water depth" {
+    let clusters: [ScenarioCluster; 1] = [
+        ScenarioCluster {
+            sky_index: 0, fog_reference: -32768,
+            background_sound_palette_index: 0,
+            sound_environment_palette_index: 0, weather_palette_index: 3,
+            transition_structure_bsp_index: -1,
+        },
+    ]
+    let planes: [ScenarioFogPlane; 1] = [
+        ScenarioFogPlane {
+            plane: leaf_map_plane(cam_vector3(0.0, 0.0, 1.0), 0.0),
+            region_index: 0, pad: 0,
+        },
+    ]
+    let regions: [ScenarioFogRegion; 1] = [
+        ScenarioFogRegion { fog_palette_index: 0, weather_palette_index: 1 },
+    ]
+    let palette: [i32; 1] = [0]
+    let flags: [u32; 8] = [1, 0, 0, 0, 0, 0, 0, 0]
+    let plane_distances: [f32; 8] = [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    let location = ScenarioLocation {
+        leaf_index: 0, cluster_index: 0, bonus: 0xffff,
+    }
+    // Fog plane z = 0, plane distance 0.5: z = -1 is underwater.
+    let fog_region = scenario_get_fog_region_index(location,
+        cam_point3(0.0, 0.0, -1.0), true, clusters, planes, regions, palette,
+        flags, plane_distances)
+    assert fog_region == 0
+    let above = scenario_get_fog_region_index(location,
+        cam_point3(0.0, 0.0, 1.0), true, clusters, planes, regions, palette,
+        flags, plane_distances)
+    assert above == -1
+    let (underwater, weather) = scenario_location_underwater_policy(location,
+        cam_point3(0.0, 0.0, -1.0), clusters, planes, regions, palette, flags,
+        plane_distances, 4)
+    assert underwater && weather == 1
+    let depth = scenario_location_water_depth_policy(location,
+        cam_point3(0.0, 0.0, -2.0), clusters, planes, regions, palette, flags,
+        plane_distances)
+    assert depth == 1.5
+    let dry = scenario_location_water_depth_policy(location,
+        cam_point3(0.0, 0.0, 2.0), clusters, planes, regions, palette, flags,
+        plane_distances)
+    assert dry == -2.5
+}
+
+test "scenario trigger volumes, pvs and pas" {
+    let volume = scenario_trigger_volume_empty()
+    volume.bounds = ScenarioBounds {
+        x0: -1.0, y0: -2.0, z0: -3.0, x1: 4.0, y1: 5.0, z1: 6.0,
+    }
+    assert scenario_trigger_volume_test_point(volume,
+        cam_point3(0.0, 0.0, 0.0))
+    assert !scenario_trigger_volume_test_point(volume,
+        cam_point3(4.0, 0.0, 0.0))
+    volume.trigger_type = SCENARIO_TRIGGER_VOLUME_ORIENTED
+    volume.position = cam_zero_point()
+    volume.forward = cam_vector3(0.0, 0.0, 1.0)
+    volume.up = cam_vector3(0.0, 1.0, 0.0)
+    volume.extents = cam_vector3(2.0, 3.0, 4.0)
+    assert scenario_trigger_volume_test_point(volume,
+        cam_point3(1.0, 2.0, 0.5))
+    assert !scenario_trigger_volume_test_point(volume,
+        cam_point3(-1.0, 2.0, 0.5))
+    let volumes: [ScenarioTriggerVolume; 1] = [volume]
+    assert scenario_trigger_volume_test_point_checked(volumes, 0,
+        cam_point3(1.0, 2.0, 0.5))
+    assert !scenario_trigger_volume_test_point_checked(volumes, 1,
+        cam_point3(1.0, 2.0, 0.5))
+    let pvs0: [u32; 1] = [1]
+    let pvs1: [u32; 1] = [3]
+    assert scenario_test_pvs(pvs1, 1)
+    assert !scenario_test_pvs(pvs0, 1)
+    assert scenario_test_pas(pvs0, pvs1, 32)
+    let pvs2: [u32; 1] = [2]
+    assert !scenario_test_pas(pvs0, pvs2, 32)
+    let location = ScenarioLocation { leaf_index: 0, cluster_index: 1, bonus: 0xffff }
+    assert scenario_location_potentially_visible(pvs1, location)
+}
+
+test "scenario atmospheric fog smoothing and output fields" {
+    let state = scenario_atmospheric_fog_state_empty()
+    let sky = ScenarioSkyFog {
+        start_distance: 10.0, opaque_distance: 100.0,
+        maximum_density: 1.0, color: RenderRgbColor { red: 1.0, green: 0.5, blue: 0.25 },
+    }
+    let fog = scenario_get_atmospheric_fog(0, true, cam_point3(0.0, 0.0, 0.0),
+        sky, true, mut state)
+    assert state.valid == 1 && state.start_distance == 10.0
+    assert fog.atmospheric_maximum_distance == 100.0
+    assert fog.screen_external_intensity == 0.0
+    assert fog.atmospheric_color.red == 1.0
+    let moved = scenario_get_atmospheric_fog(0, true,
+        cam_point3(5.0, 0.0, 0.0), ScenarioSkyFog {
+            start_distance: 20.0, opaque_distance: 200.0,
+            maximum_density: 0.0, color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+        }, true, mut state)
+    assert state.start_distance == 15.0
+    assert state.opaque_distance == 105.0
+    assert moved.atmospheric_maximum_distance == 105.0
+    assert scenario_interpolate_scalar(0.0, 10.0, 3.0) == 3.0
+    let smoothed = scenario_interpolate_real_rgb_color(
+        RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+        RenderRgbColor { red: 10.0, green: 0.0, blue: -10.0 }, 2.0)
+    assert smoothed.red == 2.0 && smoothed.green == 0.0 &&
+        smoothed.blue == -2.0
 }

@@ -1,0 +1,74 @@
+namespace chupa.halo
+
+// Sound class gain/interpolation policy (port of
+// games/halo/sound/sound_classes.c and .h). Class-name tables and object
+// mutation remain host adapters.
+
+pub const SNDCLASS_NUMBER_OF_CLASSES: u32 = 51
+pub const SNDCLASS_MAXIMUM_INSTANCES_PER_DEFINITION: i32 = 16
+pub const SNDCLASS_MAXIMUM_INSTANCES_PER_OBJECT_PER_DEFINITION: i32 = 16
+pub const SNDCLASS_UNIT_DIALOG: i16 = 19
+pub const SNDCLASS_MUSIC: i16 = 32
+pub const SNDCLASS_SCRIPTED_DIALOG_TO_PLAYER: i16 = 44
+pub const SNDCLASS_SCRIPTED_OTHER: i16 = 45
+pub const SNDCLASS_SCRIPTED_DIALOG_TO_OTHER: i16 = 46
+pub const SNDCLASS_SCRIPTED_DIALOG_FORCE_UNSPATIALIZED: i16 = 47
+
+@repr(C) @derive(Copy)
+pub struct SoundClassDatum {
+    gain: f32,
+    desired_gain: f32,
+    ticks: i32,
+    wet_gain: f32,
+    minimum_distance: f32,
+    maximum_distance: f32,
+    disabled: u8,
+    pad: [u8; 3],
+}
+
+pub fn sound_class_datum_default() -> SoundClassDatum {
+    SoundClassDatum {
+        gain: 1.0, desired_gain: 1.0, ticks: 0, wet_gain: 0.0,
+        minimum_distance: 0.0, maximum_distance: 0.0, disabled: 0, pad: [0, 0, 0],
+    }
+}
+
+pub fn sound_class_index_valid(index: i16) -> i16 {
+    if index < 0 || index.to_u32() >= SNDCLASS_NUMBER_OF_CLASSES { -1 }
+    else { index }
+}
+
+pub fn sound_class_set_gain(mut datum: SoundClassDatum, gain: f32,
+                            interpolation_ticks: i32) {
+    datum.desired_gain = cam_pin(gain, 0.0, 1.0)
+    datum.ticks = if interpolation_ticks < 0 { 0 } else { interpolation_ticks }
+}
+
+pub fn sound_class_set_wet(mut datum: SoundClassDatum, wet: f32) {
+    datum.wet_gain = cam_pin(1.0 - wet, 0.0, 1.0)
+}
+
+pub fn sound_class_update_gain(mut datum: SoundClassDatum, ticks: i32) {
+    if ticks <= 0 { return }
+    if datum.ticks > ticks {
+        let fraction = ticks.to_f32() / datum.ticks.to_f32()
+        datum.gain = fraction * (datum.desired_gain - datum.gain) + datum.gain
+        datum.ticks -= ticks
+    } else {
+        datum.gain = datum.desired_gain
+        datum.ticks = 0
+    }
+}
+
+test "sound class gain interpolation and wet clamp" {
+    let datum = sound_class_datum_default()
+    sound_class_set_gain(mut datum, 0.0, 10)
+    sound_class_update_gain(mut datum, 5)
+    assert datum.gain == 0.5 && datum.ticks == 5
+    sound_class_update_gain(mut datum, 5)
+    assert datum.gain == 0.0 && datum.ticks == 0
+    sound_class_set_wet(mut datum, 2.0)
+    assert datum.wet_gain == 0.0
+    assert sound_class_index_valid(50) == 50
+    assert sound_class_index_valid(51) == -1
+}

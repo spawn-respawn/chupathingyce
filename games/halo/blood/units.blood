@@ -1,0 +1,804 @@
+namespace chupa.halo
+
+// Unit animation/state, impulse, weapon selection and Euler aiming policy
+// (port of games/halo/gameplay/units/units.c). World object lookups, tag
+// animation graphs, network notes and unit datum mutation remain adapter
+// boundaries; this module owns the pure policy and acceleration math.
+
+pub const UNITS_MAX_WEAPONS: u32 = 4
+pub const UNITS_ANIMATION_IMPULSES: u32 = 14
+
+// unit states (units.h)
+pub const UNITS_STATE_IDLE: i32 = 0
+pub const UNITS_STATE_GESTURE: i32 = 1
+pub const UNITS_STATE_TURN_LEFT: i32 = 2
+pub const UNITS_STATE_TURN_RIGHT: i32 = 3
+pub const UNITS_STATE_MOVE_FRONT: i32 = 4
+pub const UNITS_STATE_MOVE_BACK: i32 = 5
+pub const UNITS_STATE_MOVE_LEFT: i32 = 6
+pub const UNITS_STATE_MOVE_RIGHT: i32 = 7
+pub const UNITS_STATE_STUNNED_MOVE_FRONT: i32 = 8
+pub const UNITS_STATE_STUNNED_MOVE_BACK: i32 = 9
+pub const UNITS_STATE_STUNNED_MOVE_LEFT: i32 = 10
+pub const UNITS_STATE_STUNNED_MOVE_RIGHT: i32 = 11
+pub const UNITS_STATE_SLIDE_FRONT: i32 = 12
+pub const UNITS_STATE_SLIDE_BACK: i32 = 13
+pub const UNITS_STATE_SLIDE_LEFT: i32 = 14
+pub const UNITS_STATE_SLIDE_RIGHT: i32 = 15
+pub const UNITS_STATE_FLYING_FRONT: i32 = 16
+pub const UNITS_STATE_FLYING_BACK: i32 = 17
+pub const UNITS_STATE_FLYING_LEFT: i32 = 18
+pub const UNITS_STATE_FLYING_RIGHT: i32 = 19
+pub const UNITS_STATE_AIRBORNE: i32 = 20
+pub const UNITS_STATE_LAND_SOFT: i32 = 21
+pub const UNITS_STATE_LAND_HARD: i32 = 22
+pub const UNITS_STATE_HARD_PING: i32 = 23
+pub const UNITS_STATE_DYING_AIRBORNE: i32 = 24
+pub const UNITS_STATE_DYING: i32 = 25
+pub const UNITS_STATE_ENTERING_SEAT: i32 = 26
+pub const UNITS_STATE_EXITING_SEAT: i32 = 27
+pub const UNITS_STATE_USER_ANIMATION: i32 = 28
+pub const UNITS_STATE_AI_IMPULSE: i32 = 29
+pub const UNITS_STATE_MELEE_ATTACK: i32 = 30
+pub const UNITS_STATE_MELEE_AIRBORNE: i32 = 31
+pub const UNITS_STATE_MELEE_CONTINUOUS: i32 = 32
+pub const UNITS_STATE_THROW_GRENADE: i32 = 33
+pub const UNITS_STATE_RESURRECT_FRONT: i32 = 34
+pub const UNITS_STATE_RESURRECT_BACK: i32 = 35
+pub const UNITS_STATE_FEEDING: i32 = 36
+pub const UNITS_STATE_OPENING: i32 = 37
+pub const UNITS_STATE_CLOSING: i32 = 38
+pub const UNITS_STATE_LEAP_START: i32 = 39
+pub const UNITS_STATE_LEAP_AIRBORNE: i32 = 40
+pub const UNITS_STATE_LEAP_MELEE: i32 = 41
+pub const UNITS_STATE_SHIELD_SAPPING: i32 = 42
+pub const UNITS_STATE_HOVERING: i32 = 43
+pub const UNITS_STATE_COUNT: i32 = 44
+
+// weapon class animation slots used by impulse/aiming mapping (units.h)
+pub const UNITS_WCA_IDLE: i16 = 0
+pub const UNITS_WCA_DIVING_FRONT: i16 = 4
+pub const UNITS_WCA_DIVING_BACK: i16 = 5
+pub const UNITS_WCA_DIVING_LEFT: i16 = 6
+pub const UNITS_WCA_DIVING_RIGHT: i16 = 7
+pub const UNITS_WCA_AIMING_STILL: i16 = 25
+pub const UNITS_WCA_AIMING_MOVING: i16 = 26
+pub const UNITS_WCA_SURPRISE_FRONT: i16 = 27
+pub const UNITS_WCA_SURPRISE_BACK: i16 = 28
+pub const UNITS_WCA_BERSERK: i16 = 29
+pub const UNITS_WCA_EVADE_LEFT: i16 = 30
+pub const UNITS_WCA_EVADE_RIGHT: i16 = 31
+pub const UNITS_WCA_SIGNAL_MOVE: i16 = 32
+pub const UNITS_WCA_SIGNAL_ATTACK: i16 = 33
+pub const UNITS_WCA_SIGNAL_WARN: i16 = 34
+pub const UNITS_WCA_CELEBRATE: i16 = 40
+pub const UNITS_WCA_PANIC: i16 = 41
+pub const UNITS_WCA_LEAP_MELEE: i16 = 50
+
+pub const UNITS_REAL_MAX: f32 = 3.4028235e38
+pub const UNITS_REAL_EPSILON: f32 = 0.0001
+pub const UNITS_PLAN_REST_EPSILON: f32 = 0.001
+
+// base seats (units.h)
+pub const UNITS_BASE_SEAT_ASLEEP: i16 = 0
+pub const UNITS_BASE_SEAT_ALERT: i16 = 1
+pub const UNITS_BASE_SEAT_STAND: i16 = 2
+pub const UNITS_BASE_SEAT_CROUCH: i16 = 3
+pub const UNITS_BASE_SEAT_FLEE: i16 = 4
+pub const UNITS_BASE_SEAT_FLAMING: i16 = 5
+pub const UNITS_BASE_SEAT_COUNT: i16 = 6
+
+@repr(C) @derive(Copy)
+pub struct UnitAccelerationPlan {
+    at_rest: bool,
+    initial_position: f32,
+    initial_velocity: f32,
+    acceleration: f32,
+    acceleration_time: f32,
+    coast_time: f32,
+    deceleration: f32,
+    deceleration_time: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitAxisPlanResult {
+    ok: bool,
+    new_position: f32,
+    new_velocity: f32,
+}
+
+pub fn unit_acceleration_plan_new() -> UnitAccelerationPlan {
+    UnitAccelerationPlan {
+        at_rest: false, initial_position: 0.0, initial_velocity: 0.0,
+        acceleration: UNITS_REAL_MAX, acceleration_time: UNITS_REAL_MAX,
+        coast_time: UNITS_REAL_MAX, deceleration: UNITS_REAL_MAX,
+        deceleration_time: UNITS_REAL_MAX,
+    }
+}
+
+pub fn unit_animation_state_interruptable(state: i32,
+                                          desired_state: i32) -> bool {
+    if state >= UNITS_STATE_COUNT {
+        return true
+    }
+    if state == UNITS_STATE_AI_IMPULSE ||
+        state == UNITS_STATE_MELEE_ATTACK ||
+        state == UNITS_STATE_MELEE_AIRBORNE ||
+        state == UNITS_STATE_THROW_GRENADE ||
+        state == UNITS_STATE_RESURRECT_FRONT ||
+        state == UNITS_STATE_RESURRECT_BACK ||
+        state == UNITS_STATE_LEAP_START ||
+        state == UNITS_STATE_LEAP_MELEE {
+        return desired_state == UNITS_STATE_HARD_PING
+    }
+    if state == UNITS_STATE_DYING_AIRBORNE || state == UNITS_STATE_DYING {
+        return desired_state == UNITS_STATE_DYING_AIRBORNE ||
+            desired_state == UNITS_STATE_DYING
+    }
+    if state == UNITS_STATE_TURN_LEFT || state == UNITS_STATE_TURN_RIGHT ||
+        state == UNITS_STATE_OPENING || state == UNITS_STATE_CLOSING {
+        return desired_state != UNITS_STATE_IDLE
+    }
+    if state == UNITS_STATE_HARD_PING ||
+        state == UNITS_STATE_ENTERING_SEAT ||
+        state == UNITS_STATE_EXITING_SEAT ||
+        state == UNITS_STATE_USER_ANIMATION {
+        return false
+    }
+    true
+}
+
+pub fn unit_animation_state_loops(state: i32) -> bool {
+    if state == UNITS_STATE_GESTURE || state == UNITS_STATE_TURN_LEFT ||
+        state == UNITS_STATE_TURN_RIGHT || state == UNITS_STATE_HARD_PING ||
+        state == UNITS_STATE_ENTERING_SEAT ||
+        state == UNITS_STATE_EXITING_SEAT ||
+        state == UNITS_STATE_USER_ANIMATION ||
+        state == UNITS_STATE_AI_IMPULSE ||
+        state == UNITS_STATE_MELEE_ATTACK ||
+        state == UNITS_STATE_MELEE_AIRBORNE ||
+        state == UNITS_STATE_THROW_GRENADE ||
+        state == UNITS_STATE_RESURRECT_FRONT ||
+        state == UNITS_STATE_RESURRECT_BACK ||
+        state == UNITS_STATE_LEAP_START ||
+        state == UNITS_STATE_LEAP_MELEE {
+        return false
+    }
+    true
+}
+
+pub fn unit_animation_overlay_action_loops(state: i32) -> bool {
+    state >= UNITS_STATE_TURN_LEFT && state <= UNITS_STATE_MOVE_FRONT
+}
+
+pub fn unit_animation_weapon_ik(state: i32, soft_ping_present: bool,
+                                action: bool) -> bool {
+    let result = !soft_ping_present
+    if action { return false }
+    if state == UNITS_STATE_FLYING_FRONT ||
+        state == UNITS_STATE_FLYING_BACK ||
+        state == UNITS_STATE_FLYING_LEFT ||
+        state == UNITS_STATE_FLYING_RIGHT ||
+        state == UNITS_STATE_HARD_PING ||
+        state == UNITS_STATE_DYING_AIRBORNE || state == UNITS_STATE_DYING ||
+        state == UNITS_STATE_ENTERING_SEAT || state == UNITS_STATE_EXITING_SEAT ||
+        state == UNITS_STATE_USER_ANIMATION || state == UNITS_STATE_AI_IMPULSE ||
+        state == UNITS_STATE_MELEE_ATTACK ||
+        state == UNITS_STATE_MELEE_AIRBORNE ||
+        state == UNITS_STATE_MELEE_CONTINUOUS ||
+        state == UNITS_STATE_THROW_GRENADE ||
+        state == UNITS_STATE_RESURRECT_FRONT ||
+        state == UNITS_STATE_RESURRECT_BACK ||
+        state == UNITS_STATE_LEAP_START ||
+        state == UNITS_STATE_LEAP_AIRBORNE ||
+        state == UNITS_STATE_LEAP_MELEE {
+        return false
+    }
+    result
+}
+
+pub fn unit_animation_vehicle_ik(state: i32) -> bool {
+    if state == UNITS_STATE_HARD_PING ||
+        state == UNITS_STATE_DYING_AIRBORNE || state == UNITS_STATE_DYING ||
+        state == UNITS_STATE_ENTERING_SEAT || state == UNITS_STATE_EXITING_SEAT ||
+        state == UNITS_STATE_AI_IMPULSE ||
+        state == UNITS_STATE_RESURRECT_FRONT ||
+        state == UNITS_STATE_RESURRECT_BACK {
+        return false
+    }
+    true
+}
+
+pub fn unit_animation_busy(state: i32) -> bool {
+    state == UNITS_STATE_HARD_PING ||
+        state == UNITS_STATE_DYING_AIRBORNE || state == UNITS_STATE_DYING ||
+        state == UNITS_STATE_ENTERING_SEAT || state == UNITS_STATE_EXITING_SEAT ||
+        state == UNITS_STATE_AI_IMPULSE ||
+        state == UNITS_STATE_MELEE_ATTACK ||
+        state == UNITS_STATE_MELEE_AIRBORNE ||
+        state == UNITS_STATE_MELEE_CONTINUOUS ||
+        state == UNITS_STATE_THROW_GRENADE ||
+        state == UNITS_STATE_RESURRECT_FRONT ||
+        state == UNITS_STATE_RESURRECT_BACK ||
+        state == UNITS_STATE_LEAP_START ||
+        state == UNITS_STATE_LEAP_MELEE
+}
+
+pub fn unit_animation_aiming_screen(state: i32, action: bool) -> bool {
+    let result = !action
+    if state >= UNITS_STATE_HARD_PING && state <= UNITS_STATE_RESURRECT_BACK {
+        return false
+    }
+    if state == UNITS_STATE_LEAP_MELEE { return false }
+    result
+}
+
+pub fn unit_animation_state_can_be_entered_without_animation(
+    state: i32) -> bool {
+    !(state == UNITS_STATE_MELEE_ATTACK ||
+        state == UNITS_STATE_MELEE_AIRBORNE ||
+        state == UNITS_STATE_MELEE_CONTINUOUS ||
+        state == UNITS_STATE_THROW_GRENADE ||
+        state == UNITS_STATE_LEAP_START ||
+        state == UNITS_STATE_LEAP_MELEE)
+}
+
+pub fn unit_animation_compute_interpolation_frame_count(new_state: i32,
+                                                         old_state: i32)
+    -> i16 {
+    let result: i16 = 6
+    if (new_state == UNITS_STATE_IDLE || new_state == UNITS_STATE_TURN_LEFT ||
+        new_state == UNITS_STATE_TURN_RIGHT) &&
+        (old_state == UNITS_STATE_IDLE || old_state == UNITS_STATE_TURN_LEFT ||
+            old_state == UNITS_STATE_TURN_RIGHT) {
+        return 1
+    }
+    if new_state == UNITS_STATE_LAND_HARD ||
+        new_state == UNITS_STATE_LAND_SOFT {
+        return 2
+    }
+    result
+}
+
+// Returns NONE (-1) for no aiming screen, otherwise the weapon class slot.
+pub fn unit_animation_state_aiming_screen_index(state: i32) -> i16 {
+    if state == UNITS_STATE_IDLE || state == UNITS_STATE_TURN_LEFT ||
+        state == UNITS_STATE_TURN_RIGHT ||
+        state == UNITS_STATE_FLYING_FRONT ||
+        state == UNITS_STATE_FLYING_BACK ||
+        state == UNITS_STATE_FLYING_LEFT ||
+        state == UNITS_STATE_FLYING_RIGHT ||
+        state == UNITS_STATE_AIRBORNE ||
+        state == UNITS_STATE_LAND_SOFT || state == UNITS_STATE_LAND_HARD ||
+        state == UNITS_STATE_OPENING || state == UNITS_STATE_CLOSING {
+        return UNITS_WCA_AIMING_STILL
+    }
+    if state == UNITS_STATE_MOVE_FRONT || state == UNITS_STATE_MOVE_BACK ||
+        state == UNITS_STATE_MOVE_LEFT || state == UNITS_STATE_MOVE_RIGHT ||
+        state == UNITS_STATE_STUNNED_MOVE_FRONT ||
+        state == UNITS_STATE_STUNNED_MOVE_BACK ||
+        state == UNITS_STATE_STUNNED_MOVE_LEFT ||
+        state == UNITS_STATE_STUNNED_MOVE_RIGHT ||
+        state == UNITS_STATE_SLIDE_FRONT ||
+        state == UNITS_STATE_SLIDE_BACK ||
+        state == UNITS_STATE_SLIDE_LEFT ||
+        state == UNITS_STATE_SLIDE_RIGHT {
+        return UNITS_WCA_AIMING_MOVING
+    }
+    -1
+}
+
+pub fn unit_animation_impulse_index(animation_impulse: i16)
+    -> (i16, i16) {
+    // Returns (weapon class animation slot, interpolation frame count).
+    if animation_impulse == 0 { return (UNITS_WCA_BERSERK, 6) }
+    if animation_impulse == 1 { return (UNITS_WCA_SIGNAL_MOVE, 6) }
+    if animation_impulse == 2 { return (UNITS_WCA_SIGNAL_ATTACK, 6) }
+    if animation_impulse == 3 { return (UNITS_WCA_SIGNAL_WARN, 6) }
+    if animation_impulse == 4 { return (UNITS_WCA_SURPRISE_FRONT, 3) }
+    if animation_impulse == 5 { return (UNITS_WCA_SURPRISE_BACK, 3) }
+    if animation_impulse == 6 { return (UNITS_WCA_EVADE_LEFT, 6) }
+    if animation_impulse == 7 { return (UNITS_WCA_EVADE_RIGHT, 6) }
+    if animation_impulse == 8 { return (UNITS_WCA_DIVING_FRONT, 3) }
+    if animation_impulse == 9 { return (UNITS_WCA_DIVING_BACK, 3) }
+    if animation_impulse == 10 { return (UNITS_WCA_DIVING_LEFT, 3) }
+    if animation_impulse == 11 { return (UNITS_WCA_DIVING_RIGHT, 3) }
+    if animation_impulse == 12 { return (UNITS_WCA_CELEBRATE, 6) }
+    if animation_impulse == 13 { return (UNITS_WCA_PANIC, 6) }
+    (-1, 0)
+}
+
+pub fn unit_can_play_animation_impulse(state: i32, parent_present: bool,
+                                       parent_seat_valid: bool,
+                                       seat_unknown8_flag: bool,
+                                       animation_impulse: i16) -> bool {
+    if state == UNITS_STATE_HARD_PING ||
+        state == UNITS_STATE_DYING_AIRBORNE || state == UNITS_STATE_DYING ||
+        state == UNITS_STATE_ENTERING_SEAT || state == UNITS_STATE_EXITING_SEAT ||
+        state == UNITS_STATE_AI_IMPULSE ||
+        state == UNITS_STATE_MELEE_ATTACK ||
+        state == UNITS_STATE_MELEE_AIRBORNE ||
+        state == UNITS_STATE_MELEE_CONTINUOUS ||
+        state == UNITS_STATE_THROW_GRENADE ||
+        state == UNITS_STATE_RESURRECT_FRONT ||
+        state == UNITS_STATE_RESURRECT_BACK ||
+        state == UNITS_STATE_LEAP_START ||
+        state == UNITS_STATE_LEAP_MELEE {
+        return false
+    }
+    if parent_present {
+        if parent_seat_valid && animation_impulse >= 12 &&
+            animation_impulse <= 13 {
+            return seat_unknown8_flag
+        }
+        return false
+    }
+    if animation_impulse >= 12 && animation_impulse <= 13 {
+        return false
+    }
+    true
+}
+
+// Direct port of unit_weapon_next_index: walks the four inventory slots in
+// delta order, skipping unusable slots, favouring least-recently-used unless
+// rotating or a weapon must be readied.
+pub fn unit_weapon_next_index(current_index: i16, delta: i16,
+                              weapon_indices: [i16; 4],
+                              usable: [bool; 4],
+                              last_used: [i32; 4],
+                              must_be_readied: [bool; 4]) -> i16 {
+    if current_index < -1 || current_index >= 4 { return -1 }
+    let start = if current_index == -1 { 0 } else { current_index }
+    let mut_index = start
+    let selected: i16 = -1
+    let iterations: u32 = 0
+    let done = false
+    while !done && iterations < 5 {
+        let inventory_index = mut_index
+        let weapon_index = weapon_indices[inventory_index.to_u64()]
+        if weapon_index != -1 && usable[inventory_index.to_u64()] {
+            let selected_slot = if selected == -1 { 0 } else { selected }
+            if delta != 0 || selected == -1 ||
+                last_used[selected_slot.to_u64()] < last_used[inventory_index.to_u64()] {
+                selected = inventory_index
+            }
+            if must_be_readied[inventory_index.to_u64()] ||
+                inventory_index != start {
+                done = true
+            }
+        }
+        if !done {
+            if delta < 0 {
+                mut_index = if inventory_index == 0 { 3 }
+                else { inventory_index - 1 }
+            } else {
+                mut_index = if inventory_index == 3 { 0 }
+                else { inventory_index + 1 }
+            }
+            if mut_index == start { done = true }
+        }
+        iterations += 1
+    }
+    selected
+}
+
+pub fn unit_valid_normal3d(v: CameraVector3) -> bool {
+    let magnitude_squared = cam_vec_magnitude_squared(v)
+    std.f32.is_finite(v.i) && std.f32.is_finite(v.j) &&
+        std.f32.is_finite(v.k) &&
+        magnitude_squared.is_finite() &&
+        std.f32.abs(magnitude_squared - 1.0) < UNITS_REAL_EPSILON
+}
+
+pub fn unit_vectors_are_valid(desired_facing: CameraVector3,
+                              desired_aiming: CameraVector3,
+                              desired_looking: CameraVector3,
+                              forward: CameraVector3, up: CameraVector3,
+                              aiming_vector: CameraVector3,
+                              looking_vector: CameraVector3) -> bool {
+    unit_valid_normal3d(desired_facing) &&
+        unit_valid_normal3d(desired_aiming) &&
+        unit_valid_normal3d(desired_looking) &&
+        unit_valid_normal3d(forward) && unit_valid_normal3d(up) &&
+        std.f32.abs(cam_vec_dot(forward, up)) < UNITS_REAL_EPSILON &&
+        unit_valid_normal3d(aiming_vector) &&
+        unit_valid_normal3d(looking_vector)
+}
+
+// Builds the trapezoidal acceleration/coast/deceleration plan for one Euler
+// axis moving from `position` at `velocity` toward rest at the origin.
+pub fn unit_euler_axis_buildplan(position: f32, velocity: f32,
+                                 maximum_velocity: f32,
+                                 maximum_acceleration: f32)
+    -> UnitAccelerationPlan {
+    let plan = unit_acceleration_plan_new()
+    plan.initial_position = position
+    plan.initial_velocity = velocity
+    plan.at_rest = std.f32.abs(position) < UNITS_PLAN_REST_EPSILON &&
+        std.f32.abs(velocity) < UNITS_PLAN_REST_EPSILON
+    if plan.at_rest {
+        plan.acceleration = 0.0
+        plan.acceleration_time = 0.0
+        plan.coast_time = 0.0
+        plan.deceleration = 0.0
+        plan.deceleration_time = 0.0
+        return plan
+    }
+    if !(maximum_acceleration > 0.0) { return plan }
+    let time = std.f32.abs(velocity) / maximum_acceleration
+    let moving_positive = velocity > 0.0
+    let half_time = time * 0.5
+    if half_time * velocity * 0.5 + position < 0.0 {
+        let flipped = unit_euler_axis_buildplan(-position, -velocity,
+            maximum_velocity, maximum_acceleration)
+        return UnitAccelerationPlan {
+            at_rest: flipped.at_rest,
+            initial_position: -flipped.initial_position,
+            initial_velocity: -flipped.initial_velocity,
+            acceleration: -flipped.acceleration,
+            acceleration_time: flipped.acceleration_time,
+            coast_time: flipped.coast_time,
+            deceleration: -flipped.deceleration,
+            deceleration_time: flipped.deceleration_time,
+        }
+    }
+    let half_velocity = velocity * 0.5
+    let stopping_position = half_velocity * time + position
+    if stopping_position < 0.0 {
+        plan.acceleration = 0.0
+        plan.acceleration_time = 0.0
+        plan.deceleration = plan.initial_velocity * plan.initial_velocity /
+            (plan.initial_position + plan.initial_position)
+        plan.deceleration_time = if plan.deceleration != 0.0 {
+            -(plan.initial_velocity / plan.deceleration)
+        } else { 0.0 }
+        plan.coast_time = 0.0
+        return plan
+    }
+    let acceleration_time = if moving_positive {
+        std.f32.sqrt(stopping_position / maximum_acceleration)
+    } else {
+        let negative_acceleration = -maximum_acceleration
+        let doubled_velocity = velocity + velocity
+        let discriminant = doubled_velocity * doubled_velocity -
+            negative_acceleration * stopping_position * 4.0
+        if discriminant < 0.0 { return plan }
+        let second_root = std.f32.sqrt(discriminant)
+        let first_root = (-doubled_velocity - second_root) /
+            (negative_acceleration + negative_acceleration)
+        let second_time = (second_root - doubled_velocity) /
+            (negative_acceleration + negative_acceleration)
+        if first_root >= 0.0 && (second_time < 0.0 || first_root < second_time) {
+            first_root
+        } else if 0.0 > second_time {
+            0.0
+        } else {
+            second_time
+        }
+    }
+    let first_root = if maximum_velocity > 0.0 {
+        let raw_max_time = (if moving_positive { maximum_velocity }
+            else { maximum_velocity + plan.initial_velocity }) /
+            maximum_acceleration
+        let maximum_velocity_time = if raw_max_time > 0.0 { raw_max_time } else { 0.0 }
+        if acceleration_time < maximum_velocity_time {
+            acceleration_time
+        } else { maximum_velocity_time }
+    } else { acceleration_time }
+    plan.acceleration = -maximum_acceleration
+    plan.deceleration = maximum_acceleration
+    if moving_positive {
+        plan.acceleration_time = first_root + time
+        plan.deceleration_time = first_root
+    } else {
+        plan.acceleration_time = first_root
+        plan.deceleration_time = first_root + time
+    }
+    if first_root < acceleration_time {
+        let coasting_velocity =
+            plan.acceleration * plan.acceleration_time + plan.initial_velocity
+        let extension = acceleration_time - first_root
+        let discriminant = (extension * coasting_velocity) * 2.0 -
+            extension * extension * maximum_acceleration
+        plan.coast_time = if coasting_velocity != 0.0 {
+            discriminant / coasting_velocity
+        } else { 0.0 }
+    } else {
+        plan.coast_time = 0.0
+    }
+    plan
+}
+
+pub fn unit_euler_axis_doplan(plan: UnitAccelerationPlan, delta_time: f32,
+                              position: f32, velocity: f32)
+    -> UnitAxisPlanResult {
+    let mut_position = position
+    let mut_velocity = velocity
+    if plan.at_rest {
+        return UnitAxisPlanResult {
+            ok: true, new_position: mut_position, new_velocity: mut_velocity,
+        }
+    }
+    let mut_complete = false
+    let mut_remaining = delta_time
+    if mut_remaining > 0.0 {
+        if plan.acceleration_time > 0.0 {
+            let time = if mut_remaining < plan.acceleration_time {
+                mut_remaining
+            } else { plan.acceleration_time }
+            mut_position += (time * plan.acceleration * 0.5 + mut_velocity) * time
+            mut_velocity += time * plan.acceleration
+            mut_remaining -= time
+        }
+        if mut_remaining > 0.0 {
+            if plan.coast_time > 0.0 {
+                let time = if mut_remaining < plan.coast_time {
+                    mut_remaining
+                } else { plan.coast_time }
+                mut_position += mut_velocity * time
+                mut_remaining -= time
+            }
+            if mut_remaining > 0.0 {
+                if plan.deceleration_time > 0.0 {
+                    let time = if mut_remaining < plan.deceleration_time {
+                        mut_remaining
+                    } else { plan.deceleration_time }
+                    mut_position +=
+                        (0.5 * time * plan.deceleration + mut_velocity) * time
+                    mut_velocity += time * plan.deceleration
+                    mut_remaining -= time
+                }
+                if mut_remaining > 0.0 { mut_complete = true }
+            }
+        }
+    }
+    UnitAxisPlanResult {
+        ok: mut_complete, new_position: mut_position,
+        new_velocity: mut_velocity,
+    }
+}
+
+// Couples yaw and pitch plans so shorter deceleration phases can extend into
+// the longer plan's remaining time, preserving the acceleration budget.
+pub fn unit_euler_axis_couple(first: UnitAccelerationPlan,
+                             second: UnitAccelerationPlan,
+                             maximum_velocity: f32,
+                             maximum_acceleration: f32)
+    -> (UnitAccelerationPlan, UnitAccelerationPlan) {
+    let mut_first = first
+    let mut_second = second
+    let _ = maximum_velocity
+    if first.at_rest || second.at_rest {
+        return (mut_first, mut_second)
+    }
+    let first_total = first.deceleration_time + first.coast_time +
+        first.acceleration_time
+    let second_total = second.deceleration_time + second.coast_time +
+        second.acceleration_time
+    let first_longer = first.acceleration_time > 0.0 &&
+        first_total < second_total
+    let second_longer = second.acceleration_time > 0.0 &&
+        second_total < first_total
+    if !first_longer && !second_longer { return (mut_first, mut_second) }
+    let time_extension = if first_longer { second_total - first_total }
+    else { first_total - second_total }
+    if !(time_extension > 0.0) { return (mut_first, mut_second) }
+    let adjust_plan = if first_longer { mut_first } else { mut_second }
+    let time_factor = (time_extension + adjust_plan.coast_time) *
+        maximum_acceleration
+    let peak_velocity = adjust_plan.acceleration_time *
+        adjust_plan.acceleration + adjust_plan.initial_velocity
+    let discriminant = time_factor * time_factor -
+        (-time_extension) * std.f32.abs(peak_velocity) *
+            maximum_acceleration * 4.0
+    if discriminant < 0.0 { return (mut_first, mut_second) }
+    let mut_adjustment = (std.f32.sqrt(discriminant) - time_factor) /
+        (maximum_acceleration + maximum_acceleration)
+    let limit = if adjust_plan.acceleration_time < adjust_plan.deceleration_time {
+        adjust_plan.acceleration_time
+    } else { adjust_plan.deceleration_time }
+    if mut_adjustment > limit { mut_adjustment = limit }
+    if !(mut_adjustment > 0.0) { return (mut_first, mut_second) }
+    let new_acceleration_time = adjust_plan.acceleration_time - mut_adjustment
+    let new_peak_velocity = new_acceleration_time * adjust_plan.acceleration +
+        adjust_plan.initial_velocity
+    adjust_plan.acceleration_time = new_acceleration_time
+    adjust_plan.deceleration_time -= mut_adjustment
+    adjust_plan.coast_time = if new_peak_velocity != 0.0 {
+        ((new_peak_velocity + new_peak_velocity +
+            mut_adjustment * adjust_plan.acceleration) * mut_adjustment) /
+            new_peak_velocity
+    } else { 0.0 }
+    if first_longer { mut_first = adjust_plan } else { mut_second = adjust_plan }
+    (mut_first, mut_second)
+}
+
+fn units_ascii_lower(byte: u8) -> u8 {
+    if byte >= 65 && byte <= 90 { byte + 32 } else { byte }
+}
+
+pub fn unit_name_equals_ignore_case(candidate: [u8], target: [u8]) -> bool {
+    if candidate.len() != target.len() { return false }
+    let index: u64 = 0
+    while index < candidate.len() {
+        if units_ascii_lower(candidate[index]) !=
+            units_ascii_lower(target[index]) {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+pub fn unit_seat_base_label(base_seat_index: i16) -> [u8] {
+    if base_seat_index == UNITS_BASE_SEAT_ASLEEP { b"asleep" }
+    else if base_seat_index == UNITS_BASE_SEAT_ALERT { b"alert" }
+    else if base_seat_index == UNITS_BASE_SEAT_STAND { b"stand" }
+    else if base_seat_index == UNITS_BASE_SEAT_CROUCH { b"crouch" }
+    else if base_seat_index == UNITS_BASE_SEAT_FLEE { b"flee" }
+    else if base_seat_index == UNITS_BASE_SEAT_FLAMING { b"flaming" }
+    else { b"" }
+}
+
+pub fn unit_seat_label_to_base_seat_index(seat_label: [u8]) -> i16 {
+    let index: i16 = 0
+    while index < UNITS_BASE_SEAT_COUNT {
+        if unit_name_equals_ignore_case(seat_label,
+            unit_seat_base_label(index)) {
+            return index
+        }
+        index += 1
+    }
+    -1
+}
+
+test "unit animation state gates match interrupt and loop rules" {
+    assert unit_animation_state_interruptable(UNITS_STATE_MOVE_FRONT,
+        UNITS_STATE_MELEE_ATTACK)
+    assert !unit_animation_state_interruptable(UNITS_STATE_MELEE_ATTACK,
+        UNITS_STATE_IDLE)
+    assert unit_animation_state_interruptable(UNITS_STATE_MELEE_ATTACK,
+        UNITS_STATE_HARD_PING)
+    assert unit_animation_state_interruptable(UNITS_STATE_DYING,
+        UNITS_STATE_DYING_AIRBORNE)
+    assert !unit_animation_state_interruptable(UNITS_STATE_DYING,
+        UNITS_STATE_IDLE)
+    assert !unit_animation_state_interruptable(UNITS_STATE_TURN_LEFT,
+        UNITS_STATE_IDLE)
+    assert unit_animation_state_interruptable(UNITS_STATE_TURN_LEFT,
+        UNITS_STATE_MOVE_FRONT)
+    assert !unit_animation_state_interruptable(UNITS_STATE_USER_ANIMATION,
+        UNITS_STATE_IDLE)
+    assert !unit_animation_state_loops(UNITS_STATE_GESTURE)
+    assert unit_animation_state_loops(UNITS_STATE_IDLE)
+    assert unit_animation_overlay_action_loops(UNITS_STATE_MOVE_FRONT)
+    assert !unit_animation_overlay_action_loops(UNITS_STATE_MOVE_BACK)
+    assert !unit_animation_weapon_ik(UNITS_STATE_FLYING_FRONT, false, false)
+    assert unit_animation_weapon_ik(UNITS_STATE_IDLE, false, false)
+    assert !unit_animation_weapon_ik(UNITS_STATE_IDLE, true, false)
+    assert !unit_animation_weapon_ik(UNITS_STATE_IDLE, false, true)
+    assert !unit_animation_vehicle_ik(UNITS_STATE_DYING)
+    assert unit_animation_vehicle_ik(UNITS_STATE_MOVE_FRONT)
+    assert unit_animation_busy(UNITS_STATE_MELEE_ATTACK)
+    assert !unit_animation_busy(UNITS_STATE_MOVE_FRONT)
+    assert unit_animation_aiming_screen(UNITS_STATE_IDLE, false)
+    assert !unit_animation_aiming_screen(UNITS_STATE_IDLE, true)
+    assert !unit_animation_aiming_screen(UNITS_STATE_DYING, false)
+    assert unit_animation_aiming_screen(UNITS_STATE_MOVE_FRONT, false)
+    assert !unit_animation_state_can_be_entered_without_animation(
+        UNITS_STATE_MELEE_ATTACK)
+    assert unit_animation_state_can_be_entered_without_animation(
+        UNITS_STATE_MOVE_FRONT)
+    assert unit_animation_compute_interpolation_frame_count(
+        UNITS_STATE_IDLE, UNITS_STATE_TURN_LEFT) == 1
+    assert unit_animation_compute_interpolation_frame_count(
+        UNITS_STATE_MOVE_FRONT, UNITS_STATE_IDLE) == 6
+    assert unit_animation_compute_interpolation_frame_count(
+        UNITS_STATE_LAND_HARD, UNITS_STATE_AIRBORNE) == 2
+    assert unit_animation_state_aiming_screen_index(UNITS_STATE_IDLE) ==
+        UNITS_WCA_AIMING_STILL
+    assert unit_animation_state_aiming_screen_index(UNITS_STATE_MOVE_FRONT) ==
+        UNITS_WCA_AIMING_MOVING
+    assert unit_animation_state_aiming_screen_index(UNITS_STATE_DYING) == -1
+}
+
+test "unit animation impulses map slots and frame counts" {
+    let berserk = unit_animation_impulse_index(0)
+    assert berserk.0 == UNITS_WCA_BERSERK && berserk.1 == 6
+    let surprise = unit_animation_impulse_index(4)
+    assert surprise.0 == UNITS_WCA_SURPRISE_FRONT && surprise.1 == 3
+    let dive = unit_animation_impulse_index(11)
+    assert dive.0 == UNITS_WCA_DIVING_RIGHT && dive.1 == 3
+    let panic = unit_animation_impulse_index(13)
+    assert panic.0 == UNITS_WCA_PANIC && panic.1 == 6
+    assert unit_animation_impulse_index(14).0 == -1
+    assert unit_can_play_animation_impulse(UNITS_STATE_IDLE, false, false,
+        false, 0)
+    assert !unit_can_play_animation_impulse(UNITS_STATE_IDLE, false, false,
+        false, 12)
+    // Seated units can play only celebrate/panic and only when the flag is set.
+    assert !unit_can_play_animation_impulse(UNITS_STATE_IDLE, true, true,
+        true, 0)
+    assert unit_can_play_animation_impulse(UNITS_STATE_IDLE, true, true,
+        true, 12)
+    assert !unit_can_play_animation_impulse(UNITS_STATE_IDLE, true, true,
+        false, 12)
+    assert !unit_can_play_animation_impulse(UNITS_STATE_MELEE_ATTACK, false,
+        false, false, 0)
+}
+
+test "unit weapon next index rotates and prefers least recently used" {
+    let weapons: [i16; 4] = [10, 11, -1, 13]
+    let usable: [bool; 4] = [true, true, false, true]
+    let last_used: [i32; 4] = [30, 10, 0, 20]
+    let readied: [bool; 4] = [false, false, false, false]
+    // With no delta the walk starts at the current slot and keeps the slot
+    // with the later last-used timestamp; slot 0 (30) wins.
+    assert unit_weapon_next_index(0, 0, weapons, usable, last_used, readied) == 0
+    // Negative delta rotates backwards and stops on the first usable slot
+    // away from current: from slot 0 backwards slot 3 is usable.
+    assert unit_weapon_next_index(0, -1, weapons, usable, last_used, readied) == 3
+    // Starting from an empty current slot rotates past the decoded slot 0
+    // and stops on the next usable slot: slot 1.
+    assert unit_weapon_next_index(-1, 1, weapons, usable, last_used, readied) == 1
+    // With no delta the walk compares the current slot with the next usable
+    // slot, picking the more recently used one (slot 1 at 10 > slot 0 at 1).
+    let last_used2: [i32; 4] = [1, 10, 0, 20]
+    assert unit_weapon_next_index(0, 0, weapons, usable, last_used2, readied) == 1
+    // A readied current weapon stops the no-delta walk immediately, so the
+    // current slot 0 stays selected even though slot 1 was used later.
+    let readied_current: [bool; 4] = [true, false, false, false]
+    assert unit_weapon_next_index(0, 0, weapons, usable, last_used2, readied_current) == 0
+    // With all weapons unusable no selection is made.
+    let none_usable: [bool; 4] = [false, false, false, false]
+    assert unit_weapon_next_index(-1, 0, weapons, none_usable, last_used, readied) == -1
+    // Empty inventory is none.
+    let empty: [i16; 4] = [-1, -1, -1, -1]
+    assert unit_weapon_next_index(-1, 1, empty, usable, last_used, readied) == -1
+}
+
+test "unit acceleration plan builds trapezoid and advances position" {
+    // At rest stays put.
+    let rest = unit_euler_axis_buildplan(0.0, 0.0, 1.0, 10.0)
+    assert rest.at_rest
+    assert unit_euler_axis_doplan(rest, 1.0, 0.0, 0.0).ok
+    // Move from position 1 at rest to origin: accelerate negative, then
+    // decelerate positive, ending at rest near zero.
+    let plan = unit_euler_axis_buildplan(1.0, 0.0, 2.0, 10.0)
+    assert !plan.at_rest
+    assert plan.acceleration < 0.0 && plan.deceleration > 0.0
+    assert plan.acceleration_time > 0.0 && plan.deceleration_time > 0.0
+    // A delta shorter than the whole plan is not complete yet and moves.
+    let partial = unit_euler_axis_doplan(plan, 0.02, 1.0, 0.0)
+    assert !partial.ok && partial.new_position < 1.0
+    // A delta covering acceleration, coast and deceleration completes at 0.
+    let complete = unit_euler_axis_doplan(plan, 1.0, 1.0, 0.0)
+    assert complete.ok
+    assert std.f32.abs(complete.new_position) < 0.05
+    // Coupling two non-rest plans keeps their time totals aligned at most.
+    let yaw = unit_euler_axis_buildplan(0.5, 0.1, 2.0, 10.0)
+    let pitch = unit_euler_axis_buildplan(0.1, 0.0, 2.0, 10.0)
+    let coupled = unit_euler_axis_couple(yaw, pitch, 2.0, 10.0)
+    assert coupled.0.acceleration_time >= 0.0 &&
+        coupled.1.acceleration_time >= 0.0
+}
+
+test "unit vector validity and seat label matching" {
+    let forward = cam_vector3(1.0, 0.0, 0.0)
+    let up = cam_vector3(0.0, 0.0, 1.0)
+    let aiming = cam_vector3(0.6, 0.8, 0.0)
+    let looking = forward
+    assert unit_vectors_are_valid(forward, aiming, looking, forward, up,
+        aiming, looking)
+    assert !unit_vectors_are_valid(cam_vector3(2.0, 0.0, 0.0), aiming, looking,
+        forward, up, aiming, looking)
+    assert !unit_vectors_are_valid(forward, aiming, looking, forward,
+        forward, aiming, looking)
+    assert unit_name_equals_ignore_case(b"STAND", b"stand")
+    assert !unit_name_equals_ignore_case(b"stand", b"stands")
+    assert unit_seat_label_to_base_seat_index(b"Crouch") ==
+        UNITS_BASE_SEAT_CROUCH
+    assert unit_seat_label_to_base_seat_index(b"driver") == -1
+    assert unit_name_equals_ignore_case(unit_seat_base_label(
+        UNITS_BASE_SEAT_ALERT), b"alert")
+}

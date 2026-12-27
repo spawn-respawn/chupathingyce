@@ -1,0 +1,221 @@
+namespace chupa.halo
+
+// Game options and safe-to-save policy (port of
+// games/halo/gameplay/game.c). Map loading, game state allocation and
+// host queries remain adapter boundaries.
+
+pub const GAME_CONNECTION_LOCAL: i32 = 0
+pub const GAME_CONNECTION_NETWORK_CLIENT: i32 = 1
+pub const GAME_CONNECTION_NETWORK_SERVER: i32 = 2
+pub const GAME_CONNECTION_FILM_PLAYBACK: i32 = 3
+
+pub const GAME_DIFFICULTY_EASY: i16 = 0
+pub const GAME_DIFFICULTY_NORMAL: i16 = 1
+pub const GAME_DIFFICULTY_HARD: i16 = 2
+pub const GAME_DIFFICULTY_IMPOSSIBLE: i16 = 3
+pub const GAME_DIFFICULTY_COUNT: i16 = 4
+
+pub const GAME_DEFAULT_RANDOM_SEED: u32 = 0xdeadbeef
+pub const GAME_TICKS_PER_SECOND: f32 = 30.0
+
+pub const GAME_TEAM_DEFAULT: i16 = 0
+pub const GAME_TEAM_PLAYER: i16 = 1
+pub const GAME_TEAM_HUMAN: i16 = 2
+pub const GAME_TEAM_COVENANT: i16 = 3
+pub const GAME_TEAM_FLOOD: i16 = 4
+pub const GAME_TEAM_SENTINEL: i16 = 5
+
+// Order of game_safe_to_save checks.
+pub const GAME_UNSAFE_NONE: i32 = -1
+pub const GAME_UNSAFE_AI_ENEMIES_SEE_PLAYER: i32 = 0
+pub const GAME_UNSAFE_DANGEROUS_PROJECTILES: i32 = 1
+pub const GAME_UNSAFE_DANGEROUS_ITEMS: i32 = 2
+pub const GAME_UNSAFE_DANGEROUS_EFFECTS: i32 = 3
+pub const GAME_UNSAFE_UNIT_DANGEROUS: i32 = 4
+pub const GAME_UNSAFE_PLAYER_IN_AIR: i32 = 5
+pub const GAME_UNSAFE_PLAYER_DEAD: i32 = 6
+pub const GAME_UNSAFE_VEHICLE_MOVING: i32 = 7
+
+@repr(C) @derive(Copy)
+pub struct GameOptions {
+    flags: u32,
+    code_version: i16,
+    difficulty: i16,
+    random_seed: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameSaveChecks {
+    ai_enemies_can_see_player: bool,
+    dangerous_projectiles_near_player: bool,
+    dangerous_items_near_player: bool,
+    dangerous_effects_near_player: bool,
+    any_unit_is_dangerous: bool,
+    any_player_is_in_the_air: bool,
+    any_player_is_dead: bool,
+    vehicle_moving_near_any_player: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameSaveResult {
+    safe: bool,
+    unsafe_check: i32,
+}
+
+pub fn game_options_new() -> GameOptions {
+    GameOptions {
+        flags: 0, code_version: 0,
+        difficulty: GAME_DIFFICULTY_NORMAL,
+        random_seed: GAME_DEFAULT_RANDOM_SEED,
+    }
+}
+
+pub fn game_options_verify(options: GameOptions) -> bool {
+    options.difficulty >= 0 &&
+        options.difficulty < GAME_DIFFICULTY_COUNT
+}
+
+pub fn game_tick_seconds(players_are_double_speed: bool) -> f32 {
+    if players_are_double_speed {
+        1.0 / (2.0 * GAME_TICKS_PER_SECOND)
+    } else {
+        1.0 / GAME_TICKS_PER_SECOND
+    }
+}
+
+pub fn game_difficulty_get_ignore_easy(difficulty: i16) -> i16 {
+    if difficulty > GAME_DIFFICULTY_NORMAL {
+        difficulty
+    } else { GAME_DIFFICULTY_NORMAL }
+}
+
+pub fn game_is_cooperative(player_spawn_count: i32) -> bool {
+    player_spawn_count > 1
+}
+
+pub fn game_save_checks_clear() -> GameSaveChecks {
+    GameSaveChecks {
+        ai_enemies_can_see_player: false,
+        dangerous_projectiles_near_player: false,
+        dangerous_items_near_player: false,
+        dangerous_effects_near_player: false,
+        any_unit_is_dangerous: false,
+        any_player_is_in_the_air: false,
+        any_player_is_dead: false,
+        vehicle_moving_near_any_player: false,
+    }
+}
+
+fn game_save_checks_any(checks: GameSaveChecks) -> bool {
+    checks.ai_enemies_can_see_player ||
+        checks.dangerous_projectiles_near_player ||
+        checks.dangerous_items_near_player ||
+        checks.dangerous_effects_near_player ||
+        checks.any_unit_is_dangerous ||
+        checks.any_player_is_in_the_air ||
+        checks.any_player_is_dead ||
+        checks.vehicle_moving_near_any_player
+}
+
+pub fn game_all_quiet(checks: GameSaveChecks) -> bool {
+    !(checks.dangerous_projectiles_near_player ||
+        checks.dangerous_items_near_player ||
+        checks.dangerous_effects_near_player ||
+        checks.any_unit_is_dangerous ||
+        checks.ai_enemies_can_see_player)
+}
+
+pub fn game_safe_to_save(checks: GameSaveChecks) -> GameSaveResult {
+    if !game_save_checks_any(checks) {
+        return GameSaveResult { safe: true, unsafe_check: GAME_UNSAFE_NONE }
+    }
+    let result = GameSaveResult {
+        safe: false, unsafe_check: GAME_UNSAFE_NONE,
+    }
+    if checks.ai_enemies_can_see_player {
+        result.unsafe_check = GAME_UNSAFE_AI_ENEMIES_SEE_PLAYER
+    } else if checks.dangerous_projectiles_near_player {
+        result.unsafe_check = GAME_UNSAFE_DANGEROUS_PROJECTILES
+    } else if checks.dangerous_items_near_player {
+        result.unsafe_check = GAME_UNSAFE_DANGEROUS_ITEMS
+    } else if checks.dangerous_effects_near_player {
+        result.unsafe_check = GAME_UNSAFE_DANGEROUS_EFFECTS
+    } else if checks.any_unit_is_dangerous {
+        result.unsafe_check = GAME_UNSAFE_UNIT_DANGEROUS
+    } else if checks.any_player_is_in_the_air {
+        result.unsafe_check = GAME_UNSAFE_PLAYER_IN_AIR
+    } else if checks.any_player_is_dead {
+        result.unsafe_check = GAME_UNSAFE_PLAYER_DEAD
+    } else if checks.vehicle_moving_near_any_player {
+        result.unsafe_check = GAME_UNSAFE_VEHICLE_MOVING
+    }
+    result
+}
+
+pub fn game_safe_to_speak(dangerous_projectiles_near_player: bool,
+                          any_player_is_dead: bool) -> bool {
+    !dangerous_projectiles_near_player && !any_player_is_dead
+}
+
+test "game options and tick duration" {
+    let options = game_options_new()
+    assert options.difficulty == GAME_DIFFICULTY_NORMAL
+    assert options.random_seed == GAME_DEFAULT_RANDOM_SEED
+    assert game_options_verify(options)
+    let bad = options
+    bad.difficulty = -1
+    assert !game_options_verify(bad)
+    let huge = options
+    huge.difficulty = GAME_DIFFICULTY_COUNT
+    assert !game_options_verify(huge)
+    assert std.f32.abs(game_tick_seconds(false) - 1.0 / 30.0) < 0.000001
+    assert std.f32.abs(game_tick_seconds(true) - 1.0 / 60.0) < 0.000001
+    assert game_difficulty_get_ignore_easy(GAME_DIFFICULTY_EASY) ==
+        GAME_DIFFICULTY_NORMAL
+    assert game_difficulty_get_ignore_easy(GAME_DIFFICULTY_HARD) ==
+        GAME_DIFFICULTY_HARD
+    assert game_is_cooperative(2) && !game_is_cooperative(1)
+}
+
+test "game safe-to-save checks report the first unsafe gate" {
+    let clear = game_save_checks_clear()
+    let safe = game_safe_to_save(clear)
+    assert safe.safe && safe.unsafe_check == GAME_UNSAFE_NONE
+    assert game_all_quiet(clear)
+    let check1 = clear
+    check1.ai_enemies_can_see_player = true
+    check1.any_player_is_in_the_air = true
+    let caught = game_safe_to_save(check1)
+    assert !caught.safe &&
+        caught.unsafe_check == GAME_UNSAFE_AI_ENEMIES_SEE_PLAYER
+    let check2 = clear
+    check2.dangerous_projectiles_near_player = true
+    assert !game_all_quiet(check2)
+    assert game_safe_to_save(check2).unsafe_check ==
+        GAME_UNSAFE_DANGEROUS_PROJECTILES
+    let check3 = clear
+    check3.dangerous_items_near_player = true
+    assert game_safe_to_save(check3).unsafe_check ==
+        GAME_UNSAFE_DANGEROUS_ITEMS
+    let check4 = clear
+    check4.dangerous_effects_near_player = true
+    assert game_safe_to_save(check4).unsafe_check ==
+        GAME_UNSAFE_DANGEROUS_EFFECTS
+    let check5 = clear
+    check5.any_unit_is_dangerous = true
+    assert game_safe_to_save(check5).unsafe_check == GAME_UNSAFE_UNIT_DANGEROUS
+    let check6 = clear
+    check6.any_player_is_in_the_air = true
+    assert game_safe_to_save(check6).unsafe_check == GAME_UNSAFE_PLAYER_IN_AIR
+    let check7 = clear
+    check7.any_player_is_dead = true
+    assert game_safe_to_save(check7).unsafe_check == GAME_UNSAFE_PLAYER_DEAD
+    let check8 = clear
+    check8.vehicle_moving_near_any_player = true
+    assert game_safe_to_save(check8).unsafe_check ==
+        GAME_UNSAFE_VEHICLE_MOVING
+    assert game_all_quiet(check8)
+    assert game_safe_to_speak(false, false)
+    assert !game_safe_to_speak(true, false)
+    assert !game_safe_to_speak(false, true)
+}

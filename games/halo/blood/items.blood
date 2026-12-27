@@ -1,0 +1,173 @@
+namespace chupa.halo
+
+// Item rest, rotation and detachment policy (port of
+// games/halo/gameplay/items/items.c). Object/unit storage, collision traces
+// and material effects remain adapter boundaries.
+
+pub const ITEMS_ATTACHED_TO_UNIT: u32 = 1
+pub const ITEMS_BELONGS_TO_PLAYER: u32 = 2
+pub const ITEMS_HAS_NONZERO_ANGULAR_VELOCITY: u32 = 4
+pub const ITEMS_ON_STRUCTURE: u32 = 8
+pub const ITEMS_ON_OBJECT: u32 = 16
+pub const ITEMS_DOES_NOT_ACCELERATE: u32 = 32
+pub const ITEMS_ANTIGRAVITY: u32 = 64
+pub const ITEMS_MAXIMUM_IMPACT_VELOCITY: f32 = 0.1
+pub const ITEMS_TICKS_PER_SECOND: f32 = 30.0
+pub const ITEMS_MAX_RESTED_SURFACE: i32 = 65535
+
+@repr(C) @derive(Copy)
+pub struct ItemRotationState {
+    angular_velocity: CameraVector3,
+    rotation_axis: CameraVector3,
+    rotation_sine: f32,
+    rotation_cosine: f32,
+    has_nonzero_angular_velocity: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ItemDetonation {
+    start_effect: bool,
+    detonation_ticks: i16,
+}
+
+pub fn item_rested_surface_index(rested_surface_index: i16) -> i32 {
+    if rested_surface_index == -1 { -1 }
+    else { rested_surface_index.to_u16().to_i32() }
+}
+
+pub fn item_rested_surface_valid(rested_surface_index: i16,
+                                 surface_count: i32) -> i32 {
+    let index = item_rested_surface_index(rested_surface_index)
+    if index < 0 || index >= surface_count { -1 } else { index }
+}
+
+pub fn item_set_rested_surface_index(surface_index: i32) -> i16 {
+    if surface_index < 0 || surface_index >= ITEMS_MAX_RESTED_SURFACE { -1 }
+    else { surface_index.to_i16() }
+}
+
+// item_get_position_even_if_in_inventory: attached items report their owning
+// player's unit bounding-sphere center; all missing lookups yield the origin.
+pub fn item_position_even_if_in_inventory(attached: bool,
+                                          owner_player_present: bool,
+                                          player_unit_present: bool,
+                                          item_center: CameraPoint3,
+                                          unit_center: CameraPoint3)
+    -> CameraPoint3 {
+    if attached {
+        if !owner_player_present || !player_unit_present {
+            return cam_zero_point()
+        }
+        return unit_center
+    }
+    item_center
+}
+
+// item_adjust_for_angular_velocity_change: rejects denormal/huge spin by
+// zeroing it, normalizes the axis and caches sine/cosine.
+pub fn item_adjust_rotation(angular_velocity: CameraVector3,
+                            at_rest: bool,
+                            existing_rotation_axis: CameraVector3,
+                            global_up: CameraVector3) -> ItemRotationState {
+    let result = ItemRotationState {
+        angular_velocity: angular_velocity,
+        rotation_axis: existing_rotation_axis,
+        rotation_sine: 0.0, rotation_cosine: 1.0,
+        has_nonzero_angular_velocity: false,
+    }
+    let mut_magnitude = cam_vec_magnitude(angular_velocity)
+    if !(mut_magnitude > 0.000001 && mut_magnitude < 1000000.0) {
+        if mut_magnitude != 0.0 {
+            result.angular_velocity = cam_zero_vector()
+        }
+        mut_magnitude = 0.0
+    }
+    if mut_magnitude != 0.0 {
+        result.has_nonzero_angular_velocity = true
+        if !at_rest {
+            let (normalized, _) = cam_vec_normalize(result.angular_velocity)
+            result.angular_velocity = normalized
+            result.rotation_axis = normalized
+        } else if cam_vec_magnitude_squared(result.rotation_axis) == 0.0 {
+            result.rotation_axis = global_up
+        }
+        result.rotation_sine = cam_sin(mut_magnitude)
+        result.rotation_cosine = cam_cos(mut_magnitude)
+    }
+    result
+}
+
+pub fn item_can_accelerate(item_flags: u32) -> bool {
+    (item_flags & ITEMS_DOES_NOT_ACCELERATE) == 0
+}
+
+pub fn item_impact_scale(velocity_magnitude: f32) -> f32 {
+    cam_pin(velocity_magnitude / ITEMS_MAXIMUM_IMPACT_VELOCITY, 0.0, 1.0)
+}
+
+pub fn item_detonate(detonation_ticks: i16, random_delay: f32) -> ItemDetonation {
+    if detonation_ticks != 0 {
+        return ItemDetonation {
+            start_effect: false, detonation_ticks: detonation_ticks,
+        }
+    }
+    ItemDetonation {
+        start_effect: true,
+        detonation_ticks: (random_delay * ITEMS_TICKS_PER_SECOND).to_i16(),
+    }
+}
+
+test "item rested surface index sign and bounds conversion" {
+    assert item_rested_surface_index(-1) == -1
+    assert item_rested_surface_index(0) == 0
+    assert item_rested_surface_index(255) == 255
+    assert item_rested_surface_valid(4, 10) == 4
+    assert item_rested_surface_valid(10, 10) == -1
+    assert item_rested_surface_valid(-1, 10) == -1
+    assert item_set_rested_surface_index(4) == 4
+    assert item_set_rested_surface_index(-2) == -1
+    assert item_set_rested_surface_index(65535) == -1
+    assert item_set_rested_surface_index(65534).to_u16() == 65534
+}
+
+test "item position and rotation adjustment" {
+    let item_center = cam_point3(1.0, 2.0, 3.0)
+    let unit_center = cam_point3(10.0, 20.0, 30.0)
+    let free = item_position_even_if_in_inventory(false, false, false,
+        item_center, unit_center)
+    assert free.x == 1.0
+    let held = item_position_even_if_in_inventory(true, true, true,
+        item_center, unit_center)
+    assert held.x == 10.0
+    let lost = item_position_even_if_in_inventory(true, false, true,
+        item_center, unit_center)
+    assert lost.x == 0.0
+    let up = cam_vector3(0.0, 0.0, 1.0)
+    let spin = item_adjust_rotation(cam_vector3(0.0, 0.0, 2.0), false,
+        cam_zero_vector(), up)
+    assert spin.has_nonzero_angular_velocity
+    assert std.f32.abs(spin.angular_velocity.k - 1.0) < 0.001
+    assert std.f32.abs(spin.rotation_axis.k - 1.0) < 0.001
+    assert std.f32.abs(spin.rotation_sine - cam_sin(2.0)) < 0.001
+    let at_rest = item_adjust_rotation(cam_vector3(0.0, 0.0, 1.0), true,
+        cam_zero_vector(), up)
+    assert at_rest.rotation_axis.k == 1.0
+    let kept = item_adjust_rotation(cam_vector3(0.0, 0.0, 1.0), true,
+        cam_vector3(1.0, 0.0, 0.0), up)
+    assert kept.rotation_axis.i == 1.0
+    let huge = item_adjust_rotation(cam_vector3(0.0, 0.0, 2000000.0), false,
+        cam_zero_vector(), up)
+    assert !huge.has_nonzero_angular_velocity &&
+        huge.angular_velocity.k == 0.0
+    let slow = item_adjust_rotation(cam_vector3(0.0, 0.0, 0.0000001), false,
+        cam_zero_vector(), up)
+    assert !slow.has_nonzero_angular_velocity
+    assert item_can_accelerate(0) && !item_can_accelerate(ITEMS_DOES_NOT_ACCELERATE)
+    assert item_impact_scale(0.05) == 0.5
+    assert item_impact_scale(0.2) == 1.0
+    assert item_impact_scale(-1.0) == 0.0
+    let started = item_detonate(0, 2.0)
+    assert started.start_effect && started.detonation_ticks == 60
+    let already = item_detonate(5, 2.0)
+    assert !already.start_effect && already.detonation_ticks == 5
+}

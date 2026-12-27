@@ -1,0 +1,277 @@
+namespace chupa.halo
+
+// Object type registry and scenario layout policy (port of
+// games/halo/gameplay/objects/object_types.c). Lifecycle callbacks and
+// scenario/tag storage remain adapter boundaries; this module owns the
+// definition table, group-tag classification, datum sizes and part masks.
+
+pub const OBJECT_TYPES_COUNT: u32 = 12
+pub const OBJECT_TYPES_BIPED: i16 = 0
+pub const OBJECT_TYPES_VEHICLE: i16 = 1
+pub const OBJECT_TYPES_WEAPON: i16 = 2
+pub const OBJECT_TYPES_EQUIPMENT: i16 = 3
+pub const OBJECT_TYPES_GARBAGE: i16 = 4
+pub const OBJECT_TYPES_PROJECTILE: i16 = 5
+pub const OBJECT_TYPES_SCENERY: i16 = 6
+pub const OBJECT_TYPES_MACHINE: i16 = 7
+pub const OBJECT_TYPES_CONTROL: i16 = 8
+pub const OBJECT_TYPES_LIGHT_FIXTURE: i16 = 9
+pub const OBJECT_TYPES_PLACEHOLDER: i16 = 10
+pub const OBJECT_TYPES_SOUND_SCENERY: i16 = 11
+
+pub const OBJECT_TYPES_MASK_UNIT: u32 = (1 << 0) | (1 << 1)
+pub const OBJECT_TYPES_MASK_BIPED: u32 = 1 << 0
+pub const OBJECT_TYPES_MASK_VEHICLE: u32 = 1 << 1
+pub const OBJECT_TYPES_MASK_ITEM: u32 = (1 << 2) | (1 << 3) | (1 << 4)
+pub const OBJECT_TYPES_MASK_WEAPON: u32 = 1 << 2
+pub const OBJECT_TYPES_MASK_EQUIPMENT: u32 = 1 << 3
+pub const OBJECT_TYPES_MASK_GARBAGE: u32 = 1 << 4
+pub const OBJECT_TYPES_MASK_PROJECTILE: u32 = 1 << 5
+pub const OBJECT_TYPES_MASK_SCENERY: u32 = 1 << 6
+pub const OBJECT_TYPES_MASK_SOUND_SCENERY: u32 = 1 << 11
+pub const OBJECT_TYPES_MASK_DEVICE: u32 = (1 << 7) | (1 << 8) | (1 << 9)
+pub const OBJECT_TYPES_MASK_MACHINE: u32 = 1 << 7
+pub const OBJECT_TYPES_MASK_CONTROL: u32 = 1 << 8
+pub const OBJECT_TYPES_MASK_LIGHT_FIXTURE: u32 = 1 << 9
+pub const OBJECT_TYPES_MASK_PLACEHOLDER: u32 = 1 << 10
+pub const OBJECT_TYPES_MASK_SIGHTBLOCKING: u32 =
+    (1 << 1) | (1 << 6) | (1 << 7)
+pub const OBJECT_TYPES_MASK_CANNOT_INTERPOLATE: u32 =
+    (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11)
+pub const OBJECT_TYPES_MASK_REMOVE_ON_BSP_SWITCH: u32 = (1 << 6) | (1 << 9)
+
+// Part lifecycle bit masks, matching each definition's part_definitions.
+pub const OBJECT_TYPES_PART_ADJUST_PLACEMENT: u32 = 1
+pub const OBJECT_TYPES_PART_NEW: u32 = 2
+pub const OBJECT_TYPES_PART_PLACE: u32 = 4
+pub const OBJECT_TYPES_PART_DELETE: u32 = 8
+pub const OBJECT_TYPES_PART_UPDATE: u32 = 16
+pub const OBJECT_TYPES_PART_DELETED_HANDLER: u32 = 32
+pub const OBJECT_TYPES_PART_REGION_DESTROYED: u32 = 64
+pub const OBJECT_TYPES_PART_PARENT_DESTROYED: u32 = 128
+pub const OBJECT_TYPES_PART_PREPROCESS_NODES: u32 = 256
+pub const OBJECT_TYPES_PART_POSTPROCESS_MATRICES: u32 = 512
+pub const OBJECT_TYPES_PART_RESET: u32 = 1024
+pub const OBJECT_TYPES_PART_DISCONNECT_BSP: u32 = 2048
+pub const OBJECT_TYPES_PART_NOTIFY_IMPULSE: u32 = 4096
+pub const OBJECT_TYPES_PART_RENDER_DEBUG: u32 = 8192
+
+@repr(C) @derive(Copy)
+pub struct ObjectTypeInfo {
+    object_type: i16,
+    group_tag: u32,
+    game_datum_size: i16,
+    placement_tag_block_offset: i16,
+    palette_tag_block_offset: i16,
+    placement_element_size: i16,
+    parts: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectTypeScenarioDatums {
+    valid: bool,
+    offset: i16,
+    element_size: i16,
+}
+
+pub fn object_types_info(object_type: i16) -> ObjectTypeInfo {
+    if object_type == OBJECT_TYPES_BIPED {
+        ObjectTypeInfo { object_type: 0, group_tag: 0x62697064,
+            game_datum_size: 1152, placement_tag_block_offset: 552,
+            palette_tag_block_offset: 564, placement_element_size: 120,
+            parts: OBJECT_TYPES_PART_ADJUST_PLACEMENT | OBJECT_TYPES_PART_NEW |
+                OBJECT_TYPES_PART_PLACE | OBJECT_TYPES_PART_DELETE |
+                OBJECT_TYPES_PART_UPDATE | OBJECT_TYPES_PART_PREPROCESS_NODES |
+                OBJECT_TYPES_PART_RESET | OBJECT_TYPES_PART_DISCONNECT_BSP |
+                OBJECT_TYPES_PART_RENDER_DEBUG }
+    } else if object_type == OBJECT_TYPES_VEHICLE {
+        ObjectTypeInfo { object_type: 1, group_tag: 0x76656869,
+            game_datum_size: 1148, placement_tag_block_offset: 576,
+            palette_tag_block_offset: 588, placement_element_size: 120,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_PLACE |
+                OBJECT_TYPES_PART_DELETE | OBJECT_TYPES_PART_UPDATE |
+                OBJECT_TYPES_PART_PREPROCESS_NODES |
+                OBJECT_TYPES_PART_RESET | OBJECT_TYPES_PART_RENDER_DEBUG }
+    } else if object_type == OBJECT_TYPES_WEAPON {
+        ObjectTypeInfo { object_type: 2, group_tag: 0x77656170,
+            game_datum_size: 636, placement_tag_block_offset: 624,
+            palette_tag_block_offset: 636, placement_element_size: 92,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_PLACE |
+                OBJECT_TYPES_PART_DELETE | OBJECT_TYPES_PART_UPDATE |
+                OBJECT_TYPES_PART_PREPROCESS_NODES }
+    } else if object_type == OBJECT_TYPES_EQUIPMENT {
+        ObjectTypeInfo { object_type: 3, group_tag: 0x65716970,
+            game_datum_size: 500, placement_tag_block_offset: 600,
+            palette_tag_block_offset: 612, placement_element_size: 40,
+            parts: OBJECT_TYPES_PART_PLACE }
+    } else if object_type == OBJECT_TYPES_GARBAGE {
+        ObjectTypeInfo { object_type: 4, group_tag: 0x67617262,
+            game_datum_size: 500, placement_tag_block_offset: -1,
+            palette_tag_block_offset: -1, placement_element_size: 0,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_UPDATE }
+    } else if object_type == OBJECT_TYPES_PROJECTILE {
+        ObjectTypeInfo { object_type: 5, group_tag: 0x70726f6a,
+            game_datum_size: 552, placement_tag_block_offset: -1,
+            palette_tag_block_offset: -1, placement_element_size: 0,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_DELETE |
+                OBJECT_TYPES_PART_UPDATE | OBJECT_TYPES_PART_DELETED_HANDLER |
+                OBJECT_TYPES_PART_PARENT_DESTROYED }
+    } else if object_type == OBJECT_TYPES_SCENERY {
+        ObjectTypeInfo { object_type: 6, group_tag: 0x7363656e,
+            game_datum_size: 424, placement_tag_block_offset: 528,
+            palette_tag_block_offset: 540, placement_element_size: 72,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_PLACE |
+                OBJECT_TYPES_PART_DELETE | OBJECT_TYPES_PART_UPDATE }
+    } else if object_type == OBJECT_TYPES_SOUND_SCENERY {
+        ObjectTypeInfo { object_type: 11, group_tag: 0x73736365,
+            game_datum_size: 424, placement_tag_block_offset: 732,
+            palette_tag_block_offset: 744, placement_element_size: 40,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_DELETE }
+    } else if object_type == OBJECT_TYPES_MACHINE {
+        ObjectTypeInfo { object_type: 7, group_tag: 0x6d616368,
+            game_datum_size: 472, placement_tag_block_offset: 660,
+            palette_tag_block_offset: 672, placement_element_size: 64,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_PLACE |
+                OBJECT_TYPES_PART_DELETE | OBJECT_TYPES_PART_UPDATE }
+    } else if object_type == OBJECT_TYPES_CONTROL {
+        ObjectTypeInfo { object_type: 8, group_tag: 0x6374726c,
+            game_datum_size: 460, placement_tag_block_offset: 684,
+            palette_tag_block_offset: 696, placement_element_size: 64,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_PLACE |
+                OBJECT_TYPES_PART_DELETE | OBJECT_TYPES_PART_UPDATE }
+    } else if object_type == OBJECT_TYPES_LIGHT_FIXTURE {
+        ObjectTypeInfo { object_type: 9, group_tag: 0x6c696669,
+            game_datum_size: 476, placement_tag_block_offset: 708,
+            palette_tag_block_offset: 720, placement_element_size: 88,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_PLACE |
+                OBJECT_TYPES_PART_DELETE | OBJECT_TYPES_PART_UPDATE }
+    } else if object_type == OBJECT_TYPES_PLACEHOLDER {
+        ObjectTypeInfo { object_type: 10, group_tag: 0x706c6163,
+            game_datum_size: 508, placement_tag_block_offset: -1,
+            palette_tag_block_offset: -1, placement_element_size: 0,
+            parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_PLACE |
+                OBJECT_TYPES_PART_DELETE }
+    } else {
+        // Any non-type falls back to the base object datum (scenery policy
+        // in C's invalid-index fallback is represented by the base size).
+        ObjectTypeInfo { object_type: 0, group_tag: 0x6f626a65,
+            game_datum_size: 420, placement_tag_block_offset: -1,
+            palette_tag_block_offset: -1, placement_element_size: 0,
+            parts: OBJECT_TYPES_PART_DELETE }
+    }
+}
+
+pub fn object_type_valid(object_type: i16) -> bool {
+    object_type >= 0 && object_type < OBJECT_TYPES_COUNT.to_i16()
+}
+
+pub fn object_type_get_datum_size(object_type: i16) -> i16 {
+    object_types_info(object_type).game_datum_size
+}
+
+pub fn object_type_group_tag(object_type: i16) -> u32 {
+    object_types_info(object_type).group_tag
+}
+
+pub fn object_type_mask(object_type: i16) -> u32 {
+    if !object_type_valid(object_type) { return 0 }
+    1u32 << object_type.to_u32()
+}
+
+pub fn object_definition_index_to_object_type(group_tag: u32) -> i16 {
+    let index: i16 = 0
+    while index < OBJECT_TYPES_COUNT.to_i16() {
+        if object_types_info(index).group_tag == group_tag {
+            return index
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn object_type_adjusts_placement(object_type: i16) -> bool {
+    (object_types_info(object_type).parts &
+        OBJECT_TYPES_PART_ADJUST_PLACEMENT) != 0
+}
+
+pub fn object_type_has_part(object_type: i16, part_mask: u32) -> bool {
+    (object_types_info(object_type).parts & part_mask) != 0
+}
+
+// Scenario placement block query for a type; placement offset NONE (-1)
+// yields invalid with offset -1 and element size from the definition.
+pub fn object_type_scenario_placement(object_type: i16)
+    -> ObjectTypeScenarioDatums {
+    let info = object_types_info(object_type)
+    ObjectTypeScenarioDatums {
+        valid: info.placement_tag_block_offset >= 0,
+        offset: info.placement_tag_block_offset,
+        element_size: info.placement_element_size,
+    }
+}
+
+pub fn object_type_name_equals(object_type: i16, name: [u8]) -> bool {
+    let candidate: [u8] = if object_type == OBJECT_TYPES_BIPED { b"biped" }
+    else if object_type == OBJECT_TYPES_VEHICLE { b"vehicle" }
+    else if object_type == OBJECT_TYPES_WEAPON { b"weapon" }
+    else if object_type == OBJECT_TYPES_EQUIPMENT { b"equipment" }
+    else if object_type == OBJECT_TYPES_GARBAGE { b"garbage" }
+    else if object_type == OBJECT_TYPES_PROJECTILE { b"projectile" }
+    else if object_type == OBJECT_TYPES_SCENERY { b"scenery" }
+    else if object_type == OBJECT_TYPES_MACHINE { b"machine" }
+    else if object_type == OBJECT_TYPES_CONTROL { b"control" }
+    else if object_type == OBJECT_TYPES_LIGHT_FIXTURE { b"light_fixture" }
+    else if object_type == OBJECT_TYPES_PLACEHOLDER { b"placeholder" }
+    else if object_type == OBJECT_TYPES_SOUND_SCENERY { b"sound_scenery" }
+    else { b"" }
+    if candidate.len() != name.len() { return false }
+    let i: u64 = 0
+    while i < candidate.len() {
+        if candidate[i] != name[i] { return false }
+        i += 1
+    }
+    true
+}
+
+test "object type registry maps tags and datum sizes" {
+    assert object_type_valid(OBJECT_TYPES_BIPED)
+    assert !object_type_valid(-1)
+    assert !object_type_valid(OBJECT_TYPES_COUNT.to_i16())
+    assert object_definition_index_to_object_type(0x62697064) ==
+        OBJECT_TYPES_BIPED
+    assert object_definition_index_to_object_type(0x76656869) ==
+        OBJECT_TYPES_VEHICLE
+    assert object_definition_index_to_object_type(0x00000000) == -1
+    assert object_type_get_datum_size(OBJECT_TYPES_BIPED) == 1152
+    assert object_type_get_datum_size(OBJECT_TYPES_VEHICLE) == 1148
+    assert object_type_get_datum_size(OBJECT_TYPES_SCENERY) == 424
+    assert object_type_mask(OBJECT_TYPES_BIPED) == 1
+    assert object_type_group_tag(OBJECT_TYPES_WEAPON) == 0x77656170
+}
+
+test "object type masks and parts follow the definition table" {
+    assert (OBJECT_TYPES_MASK_UNIT & OBJECT_TYPES_MASK_BIPED) != 0
+    assert (OBJECT_TYPES_MASK_UNIT & OBJECT_TYPES_MASK_VEHICLE) != 0
+    assert (OBJECT_TYPES_MASK_ITEM & OBJECT_TYPES_MASK_WEAPON) != 0
+    assert (OBJECT_TYPES_MASK_DEVICE & OBJECT_TYPES_MASK_CONTROL) != 0
+    assert !object_type_adjusts_placement(OBJECT_TYPES_BIPED) == false
+    assert !object_type_adjusts_placement(OBJECT_TYPES_VEHICLE)
+    assert object_type_has_part(OBJECT_TYPES_BIPED,
+        OBJECT_TYPES_PART_ADJUST_PLACEMENT)
+    assert object_type_has_part(OBJECT_TYPES_BIPED,
+        OBJECT_TYPES_PART_RESET)
+    assert !object_type_has_part(OBJECT_TYPES_SCENERY,
+        OBJECT_TYPES_PART_RESET)
+    let biped = object_type_scenario_placement(OBJECT_TYPES_BIPED)
+    assert biped.valid && biped.offset == 552 && biped.element_size == 120
+    let projectile = object_type_scenario_placement(OBJECT_TYPES_PROJECTILE)
+    assert !projectile.valid && projectile.offset == -1
+}
+
+test "object type names compare byte strings" {
+    assert object_type_name_equals(OBJECT_TYPES_BIPED, b"biped")
+    assert object_type_name_equals(OBJECT_TYPES_SOUND_SCENERY,
+        b"sound_scenery")
+    assert !object_type_name_equals(OBJECT_TYPES_BIPED, b"bipeds")
+    assert !object_type_name_equals(-1, b"biped")
+}

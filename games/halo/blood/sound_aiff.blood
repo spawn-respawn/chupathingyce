@@ -8,9 +8,37 @@ pub const SOUND_AIFF_CHUNK_HEADER_SIZE: i64 = 8
 pub const SOUND_AIFF_COMMON_CHUNK_SIZE: i64 = 18
 pub const SOUND_AIFF_AIFC_COMMON_CHUNK_SIZE: i64 = 22
 pub const SOUND_AIFF_SOUND_DATA_HEADER_SIZE: i64 = 8
+pub const SOUND_AIFF_RATE_11025: i32 = 11025
+pub const SOUND_AIFF_RATE_22050: i32 = 22050
+pub const SOUND_AIFF_RATE_44100: i32 = 44100
+pub const SOUND_AIFF_SAMPLE_RATE_BYTES: i64 = 10
 
 fn sound_aiff_sample_rate_matches(data: [u8], at: u64, rate: [u8]) -> bool {
     sound_bytes_eq(data, at, rate)
+}
+
+pub fn sound_file_aiff_is_aifc(data: [u8]) -> bool {
+    data.len() >= 12 && sound_bytes_eq(data, 0, b"FORM") &&
+        sound_bytes_eq(data, 8, b"AIFC")
+}
+
+// IEEE 80-bit extended sample-rate encodings for the three rates Halo CE's
+// sound importer accepts.
+pub fn sound_file_aiff_rate_at(data: [u8], at: u64) -> i32 {
+    if sound_aiff_sample_rate_matches(data, at,
+        [0x40, 0x0c, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) {
+        SOUND_AIFF_RATE_11025
+    } else if sound_aiff_sample_rate_matches(data, at,
+        [0x40, 0x0d, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) {
+        SOUND_AIFF_RATE_22050
+    } else if sound_aiff_sample_rate_matches(data, at,
+        [0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) {
+        SOUND_AIFF_RATE_44100
+    } else { 0 }
+}
+
+pub fn sound_file_aiff_chunk_payload_size(data_size: i32) -> i64 {
+    if (data_size & 1) != 0 { data_size.to_i64() + 1 } else { data_size.to_i64() }
 }
 
 pub fn sound_file_is_aiff(data: [u8]) -> bool {
@@ -34,17 +62,7 @@ pub fn sound_file_aiff_info_get(data: [u8], mut info: [SoundFileInfo]) -> bool {
             let common = mut_position.to_u64()
             let channel_count = sound_read_i16_be(data, common)
             let significant_bits = sound_read_i16_be(data, common + 6)
-            let sample_rate_at = common + 8
-            let rate: i32 = if sound_aiff_sample_rate_matches(data, sample_rate_at,
-                    [0x40, 0x0c, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) {
-                11025
-            } else if sound_aiff_sample_rate_matches(data, sample_rate_at,
-                    [0x40, 0x0d, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) {
-                22050
-            } else if sound_aiff_sample_rate_matches(data, sample_rate_at,
-                    [0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0]) {
-                44100
-            } else { 0 }
+            let rate = sound_file_aiff_rate_at(data, common + 8)
             if rate != 0 {
                 info[0].samples_per_second = rate
                 info[0].significant_bits_per_sample = significant_bits
@@ -58,9 +76,7 @@ pub fn sound_file_aiff_info_get(data: [u8], mut info: [SoundFileInfo]) -> bool {
             }
             break
         }
-        let skipped = if (data_size & 1) != 0 {
-            data_size.to_i64() + 1
-        } else { data_size.to_i64() }
+        let skipped = sound_file_aiff_chunk_payload_size(data_size)
         mut_position += 8 + skipped
     }
     result
@@ -94,9 +110,7 @@ pub fn sound_file_aiff_raw_data_get(data: [u8], mut size: [i32],
             }
             break
         }
-        let skipped = if (data_size & 1) != 0 {
-            data_size.to_i64() + 1
-        } else { data_size.to_i64() }
+        let skipped = sound_file_aiff_chunk_payload_size(data_size)
         mut_position += 8 + skipped
     }
     if mut_result {
@@ -159,4 +173,33 @@ test "aiff parser reads comm and swappable ssnd data" {
     assert info[0].samples_per_second == 22050
     assert info[0].channel_count == 2
     assert info[0].significant_bits_per_sample == 16
+}
+
+test "aiff parser swaps ssnd pairs and reports aifc" {
+    let bytes: [u8; 58] = [
+        70, 79, 82, 77, 0, 0, 0, 0, 65, 73, 70, 70,
+        67, 79, 77, 77, 0, 0, 0, 18,
+        0, 2, 0, 0, 0, 0, 0, 16,
+        64, 13, 172, 68, 0, 0, 0, 0, 0, 0,
+        83, 83, 78, 68, 0, 0, 0, 12,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        1, 2, 3, 4,
+    ]
+    assert sound_file_is_aiff(bytes)
+    assert !sound_file_aiff_is_aifc(bytes)
+    assert sound_file_aiff_rate_at(bytes, 28) == SOUND_AIFF_RATE_22050
+    assert sound_file_aiff_chunk_payload_size(3) == 4
+    assert sound_file_aiff_chunk_payload_size(14) == 14
+    let info = [sound_file_info_empty()]
+    assert sound_file_aiff_info_get(bytes, mut info)
+    assert info[0].samples_per_second == 22050
+    let size: [i32; 1] = [0]
+    let out: [u8; 4] = [0; 4]
+    assert sound_file_aiff_raw_data_get(bytes, mut size, mut out)
+    assert size[0] == 4
+    assert out[0] == 2 && out[1] == 1 && out[2] == 4 && out[3] == 3
+    let aifc = bytes
+    aifc[11] = 67
+    assert sound_file_aiff_is_aifc(aifc)
+    assert sound_file_is_aiff(aifc)
 }

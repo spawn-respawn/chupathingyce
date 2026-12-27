@@ -1,0 +1,699 @@
+namespace chupa.halo
+
+// Damage application policy (port of games/halo/gameplay/objects/damage.c).
+// Effect creation, network state, region permutation and object destruction
+// callbacks remain adapter boundaries; this module owns vitality arithmetic,
+// shield/body damage resolution and the shield stun computation.
+
+// Object damage flags (objects.h).
+pub const DAMAGE_OBJECT_FLAG_PASSED_BODY_THRESHOLD: u32 = 1
+pub const DAMAGE_OBJECT_FLAG_PASSED_SHIELD_THRESHOLD: u32 = 2
+pub const DAMAGE_OBJECT_FLAG_DEAD: u32 = 4
+pub const DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED: u32 = 8
+pub const DAMAGE_OBJECT_FLAG_SHIELD_OVER_CHARGING: u32 = 16
+pub const DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE: u32 = 2048
+
+// Being-damaged flags (damage.h).
+pub const DAMAGE_BEING_BODY_DEPLETED: u32 = 1
+pub const DAMAGE_BEING_REGION_DESTROYED: u32 = 2
+pub const DAMAGE_BEING_BODY_DESTROYED: u32 = 4
+pub const DAMAGE_BEING_SHIELD_DEPLETED: u32 = 8
+pub const DAMAGE_BEING_BY_FRIENDLY: u32 = 16
+pub const DAMAGE_BEING_MULTIPLIED_BY_DIFFICULTY: u32 = 32
+pub const DAMAGE_BEING_KILLED_INSTANTLY: u32 = 64
+pub const DAMAGE_BEING_FORCE_HARD_PING: u32 = 128
+
+// Damage  definition flags (damage.c).
+pub const DAMAGE_DEF_CAN_CAUSE_HEADSHOTS: u32 = 2
+pub const DAMAGE_DEF_CAN_CAUSE_MULTIPLAYER_HEADSHOTS: u32 = 1024
+pub const DAMAGE_MATERIAL_FLAG_HEAD: u32 = 1
+
+// Resistance flags (damage.c).
+pub const DAMAGE_RESIST_TAKES_SHIELD_FOR_CHILDREN: u32 = 1
+pub const DAMAGE_RESIST_TAKES_BODY_FOR_CHILDREN: u32 = 2
+pub const DAMAGE_RESIST_ALWAYS_SHIELDS_FRIENDLY: u32 = 4
+pub const DAMAGE_RESIST_ONLY_HURT_BY_EXPLOSIVES: u32 = 32
+pub const DAMAGE_RESIST_ONLY_HURT_WHILE_OCCUPIED: u32 = 64
+
+// Damage categories and side effects (damage.c).
+pub const DAMAGE_CATEGORY_NONE: i16 = 0
+pub const DAMAGE_CATEGORY_FALLING: i16 = 1
+pub const DAMAGE_CATEGORY_BULLET: i16 = 2
+pub const DAMAGE_CATEGORY_GRENADE: i16 = 3
+pub const DAMAGE_CATEGORY_HIGHEXPLOSIVE: i16 = 4
+pub const DAMAGE_CATEGORY_SNIPER: i16 = 5
+pub const DAMAGE_CATEGORY_MELEE: i16 = 6
+pub const DAMAGE_CATEGORY_FLAME: i16 = 7
+pub const DAMAGE_CATEGORY_MOUNTEDWEAPON: i16 = 8
+pub const DAMAGE_CATEGORY_VEHICLE: i16 = 9
+pub const DAMAGE_CATEGORY_PLASMA: i16 = 10
+pub const DAMAGE_CATEGORY_NEEDLE: i16 = 11
+pub const DAMAGE_CATEGORY_SHOTGUN: i16 = 12
+
+pub const DAMAGE_SIDE_EFFECT_NONE: i16 = 0
+pub const DAMAGE_SIDE_EFFECT_HARMLESS: i16 = 1
+pub const DAMAGE_SIDE_EFFECT_LETHAL_UNSUSPECTING: i16 = 2
+pub const DAMAGE_SIDE_EFFECT_EMP: i16 = 3
+
+pub const DAMAGE_REGION_FLAG_DESTROYED: u32 = 1
+pub const DAMAGE_REGION_FLAG_MISSING_WHEN_SHIELD_ZERO: u32 = 2
+pub const DAMAGE_REGION_FLAG_INHIBITS_MELEE: u32 = 4
+pub const DAMAGE_REGION_FLAG_INHIBITS_RANGED: u32 = 8
+pub const DAMAGE_REGION_FLAG_INHIBITS_WALKING: u32 = 16
+pub const DAMAGE_REGION_FLAG_FORCES_DROP_WEAPON: u32 = 32
+pub const DAMAGE_REGION_FLAG_HEAD_DESTROYED_SCREAM: u32 = 64
+
+@repr(C) @derive(Copy)
+pub struct DamageState {
+    maximum_body_vitality: f32,
+    maximum_shield_vitality: f32,
+    body_vitality: f32,
+    shield_vitality: f32,
+    current_body_damage: f32,
+    current_shield_damage: f32,
+    recent_body_damage: f32,
+    recent_shield_damage: f32,
+    shield_stun_ticks: i16,
+    damage_flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DamageResistance {
+    flags: u32,
+    maximum_body_vitality: f32,
+    maximum_shield_vitality: f32,
+    friendly_damage_resistance: f32,
+    body_destroyed_threshold: f32,
+    body_damaged_effect_threshold: f32,
+    shield_failure_threshold: f32,
+    maximum_shield_failure: f32,
+    minimum_shield_stun_damage: f32,
+    shield_stun_time: f32,
+    shield_damaged_effect_threshold: f32,
+    shield_material_type: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct DamageMaterial {
+    flags: u32,
+    material_type: i16,
+    shield_leak_fraction: f32,
+    shield_damage_multiplier: f32,
+    body_damage_multiplier: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DamageDefinition {
+    side_effect: i16,
+    category: i16,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectiveDamageInputs {
+    total_damage: f32,
+    using_shield: bool,
+    game_engine_running: bool,
+    owner_team_player: bool,
+    max_difficulty_enemy_damage: f32,
+    shield_material_modifier: f32,
+    body_material_modifier: f32,
+    object_is_vehicle: bool,
+    object_is_biped: bool,
+    object_player_index: i32,
+    driver_present: bool,
+    shield_failure_evaluation: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ShieldDamageResult {
+    state: DamageState,
+    being_damaged_flags: u32,
+    shield_damage: f32,
+    total_damage: f32,
+    shield_depleted_effect: bool,
+    shield_damaged_effect: bool,
+    negligible_damage: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BodyDamageResult {
+    state: DamageState,
+    being_damaged_flags: u32,
+    body_damage_amount: f32,
+    body_damage_multiplier: f32,
+    body_destroyed: bool,
+    body_depleted_effect: bool,
+    body_damaged_effect: bool,
+    localized_effect_requested: bool,
+    area_effect_requested: bool,
+}
+
+pub fn damage_state_new() -> DamageState {
+    DamageState {
+        maximum_body_vitality: 0.0, maximum_shield_vitality: 0.0,
+        body_vitality: 0.0, shield_vitality: 0.0,
+        current_body_damage: 0.0, current_shield_damage: 0.0,
+        recent_body_damage: 0.0, recent_shield_damage: 0.0,
+        shield_stun_ticks: 0, damage_flags: 0,
+    }
+}
+
+pub fn damage_resistance_new() -> DamageResistance {
+    DamageResistance {
+        flags: 0, maximum_body_vitality: 0.0,
+        maximum_shield_vitality: 0.0, friendly_damage_resistance: 0.0,
+        body_destroyed_threshold: 0.0, body_damaged_effect_threshold: 0.0,
+        shield_failure_threshold: 0.0, maximum_shield_failure: 0.0,
+        minimum_shield_stun_damage: 0.0, shield_stun_time: 0.0,
+        shield_damaged_effect_threshold: 0.0, shield_material_type: 0,
+    }
+}
+
+pub fn damage_material_new() -> DamageMaterial {
+    DamageMaterial {
+        flags: 0, material_type: 0, shield_leak_fraction: 0.0,
+        shield_damage_multiplier: 1.0, body_damage_multiplier: 1.0,
+    }
+}
+
+pub fn damage_definition_new() -> DamageDefinition {
+    DamageDefinition { side_effect: 0, category: 0, flags: 0 }
+}
+
+// object_initialize_vitality
+pub fn damage_initialize_vitality(maximum_body_vitality: f32,
+                                  maximum_shield_vitality: f32)
+    -> DamageState {
+    let state = damage_state_new()
+    state.maximum_body_vitality = maximum_body_vitality
+    state.maximum_shield_vitality = maximum_shield_vitality
+    state.body_vitality = if maximum_body_vitality > 0.0 { 1.0 } else { 0.0 }
+    state.shield_vitality =
+        if maximum_shield_vitality > 0.0 { 1.0 } else { 0.0 }
+    state
+}
+
+pub fn damage_actual_body_vitality(state: DamageState,
+                                   effective_maximum: f32) -> f32 {
+    effective_maximum * state.body_vitality
+}
+
+pub fn damage_actual_shield_vitality(state: DamageState,
+                                     effective_maximum: f32) -> f32 {
+    effective_maximum * state.shield_vitality
+}
+
+pub fn damage_restore_body(mut state: DamageState) -> bool {
+    if (state.damage_flags & DAMAGE_OBJECT_FLAG_DEAD) == 0 &&
+        state.body_vitality < 1.0 {
+        state.body_vitality = 1.0
+        return true
+    }
+    false
+}
+
+pub fn damage_double_charge_shield(mut state: DamageState) -> bool {
+    let charged = state.shield_vitality <= 1.0
+    if charged {
+        state.damage_flags = state.damage_flags |
+            DAMAGE_OBJECT_FLAG_SHIELD_OVER_CHARGING
+        if state.shield_vitality == 0.0 {
+            state.shield_vitality = 0.01
+        }
+        state.shield_stun_ticks = 0
+    }
+    charged
+}
+
+pub fn damage_deplete_shield(mut state: DamageState) -> bool {
+    if (state.damage_flags & DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0 {
+        return false
+    }
+    state.current_shield_damage = 0.0
+    state.damage_flags = state.damage_flags |
+        DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED
+    true
+}
+
+pub fn damage_deplete_body(mut state: DamageState) -> bool {
+    if (state.damage_flags & DAMAGE_OBJECT_FLAG_DEAD) != 0 {
+        return false
+    }
+    state.damage_flags = state.damage_flags | DAMAGE_OBJECT_FLAG_DEAD
+    let _ = damage_deplete_shield(mut state)
+    true
+}
+
+// damage_shield_stun_ticks: double product cut to a 64-bit integer then the
+// low 16 bits, matching the Xbox's _ftol/short truncation.
+pub fn damage_shield_stun_ticks(seconds: f32) -> i16 {
+    let ticks = seconds.to_f64() * 30.0
+    if !(ticks > -9200000000000000000.0 &&
+        ticks < 9200000000000000000.0) {
+        return 0
+    }
+    let truncated = ticks.to_i64()
+    (truncated & 65535).to_i16()
+}
+
+// object_damage_shield with caller-resolved maximum, difficulty and
+// transition-function evaluation values.
+pub fn damage_apply_shield(mut state: DamageState,
+                           being_damaged_flags: u32,
+                           resistance: DamageResistance,
+                           material: DamageMaterial,
+                           definition: DamageDefinition,
+                           inputs: ObjectiveDamageInputs)
+    -> ShieldDamageResult {
+    let result = ShieldDamageResult {
+        state: state, being_damaged_flags: being_damaged_flags,
+        shield_damage: 0.0, total_damage: inputs.total_damage,
+        shield_depleted_effect: false, shield_damaged_effect: false,
+        negligible_damage: false,
+    }
+    let initial_total = inputs.total_damage
+    let mut_total = inputs.total_damage
+    let mut_shield_damage = inputs.total_damage
+    let mut_being = being_damaged_flags
+    let mut_negligible = false
+    let mut_depleted_effect = false
+    let mut_damaged_effect = false
+    let ignore_difficulty = !inputs.game_engine_running &&
+        definition.category == DAMAGE_CATEGORY_FALLING &&
+        inputs.owner_team_player
+    let maximum_shield_vitality = if ignore_difficulty {
+        resistance.maximum_shield_vitality
+    } else {
+        resistance.maximum_shield_vitality *
+            inputs.max_difficulty_enemy_damage
+    }
+    let inverse_maximum = if maximum_shield_vitality > 0.0 {
+        1.0 / maximum_shield_vitality
+    } else { 0.0 }
+    if state.shield_vitality > 0.0 {
+        if ((mut_being & DAMAGE_BEING_BY_FRIENDLY) == 0 ||
+            (resistance.flags & DAMAGE_RESIST_ALWAYS_SHIELDS_FRIENDLY) == 0) {
+            mut_shield_damage =
+                (1.0 - material.shield_leak_fraction) * mut_total
+            if state.shield_vitality <= resistance.shield_failure_threshold &&
+                resistance.shield_failure_threshold > 0.0 {
+                mut_shield_damage *=
+                    (1.0 - resistance.maximum_shield_failure) *
+                        inputs.shield_failure_evaluation +
+                    resistance.maximum_shield_failure
+            }
+        }
+        if (state.damage_flags &
+            DAMAGE_OBJECT_FLAG_SHIELD_OVER_CHARGING) != 0 {
+            mut_shield_damage = mut_total
+            mut_total = 0.0
+        } else {
+            if mut_shield_damage < 0.0 { mut_shield_damage = 0.0 }
+            mut_total -= mut_shield_damage
+            if (mut_being & DAMAGE_BEING_BY_FRIENDLY) != 0 &&
+                (mut_being & DAMAGE_BEING_MULTIPLIED_BY_DIFFICULTY) != 0 {
+                let difficulty = inputs.max_difficulty_enemy_damage
+                if difficulty > 0.0 {
+                    mut_shield_damage /= difficulty
+                }
+            }
+            let mut_actual =
+                material.shield_damage_multiplier * mut_shield_damage
+            if resistance.shield_material_type >= 0 &&
+                resistance.shield_material_type < 31 {
+                mut_actual *= inputs.shield_material_modifier
+            }
+            if mut_actual < 0.0001 { mut_negligible = true }
+            let normalized = mut_actual * inverse_maximum
+            if normalized > state.shield_vitality ||
+                definition.side_effect == DAMAGE_SIDE_EFFECT_EMP {
+                let mut_excess = mut_actual -
+                    maximum_shield_vitality * state.shield_vitality
+                if mut_excess > 0.0 { mut_total += mut_excess }
+                state.shield_vitality = 0.0
+                if (state.damage_flags &
+                    DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) == 0 {
+                    let _ = damage_deplete_shield(mut state)
+                    mut_being = mut_being | DAMAGE_BEING_SHIELD_DEPLETED
+                    mut_depleted_effect = true
+                }
+            } else {
+                if (state.damage_flags &
+                    DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE) == 0 {
+                    state.shield_vitality -= normalized
+                }
+                if (state.damage_flags &
+                    DAMAGE_OBJECT_FLAG_PASSED_SHIELD_THRESHOLD) == 0 &&
+                    state.shield_vitality <
+                        resistance.shield_damaged_effect_threshold {
+                    mut_damaged_effect = true
+                    state.damage_flags = state.damage_flags |
+                        DAMAGE_OBJECT_FLAG_PASSED_SHIELD_THRESHOLD
+                }
+            }
+        }
+        if !mut_negligible {
+            let normalized_damage =
+                (initial_total - mut_total) * inverse_maximum
+            if (state.damage_flags &
+                DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) == 0 {
+                state.current_shield_damage = 1.0
+            }
+            state.recent_shield_damage += normalized_damage
+            if state.current_shield_damage > 1.0 {
+                state.current_shield_damage = 1.0
+            }
+            if state.recent_shield_damage > 1.0 {
+                state.recent_shield_damage = 1.0
+            }
+        }
+    } else {
+        mut_shield_damage = 0.0
+        state.shield_vitality = 0.0
+    }
+    if mut_shield_damage >= resistance.minimum_shield_stun_damage ||
+        state.shield_vitality == 0.0 {
+        state.shield_stun_ticks =
+            damage_shield_stun_ticks(resistance.shield_stun_time)
+    }
+    result.state = state
+    result.being_damaged_flags = mut_being
+    result.shield_damage = mut_shield_damage
+    result.total_damage = mut_total
+    result.shield_depleted_effect = mut_depleted_effect
+    result.shield_damaged_effect = mut_damaged_effect
+    result.negligible_damage = mut_negligible
+    result
+}
+
+// object_damage_body: applies friendly resistance, material/headshot rules,
+// vitality depletion and region/body threshold flags.
+pub fn damage_apply_body(mut state: DamageState,
+                         being_damaged_flags: u32,
+                         total_damage: f32,
+                         resistance: DamageResistance,
+                         material: DamageMaterial,
+                         definition: DamageDefinition,
+                         inputs: ObjectiveDamageInputs,
+                         effective_maximum_body_vitality: f32)
+    -> BodyDamageResult {
+    let result = BodyDamageResult {
+        state: state, being_damaged_flags: being_damaged_flags,
+        body_damage_amount: 0.0,
+        body_damage_multiplier: material.body_damage_multiplier,
+        body_destroyed: false, body_depleted_effect: false,
+        body_damaged_effect: false, localized_effect_requested: false,
+        area_effect_requested: false,
+    }
+    let mut_being = being_damaged_flags
+    let mut_damage_amount = material.body_damage_multiplier * total_damage
+    if (resistance.flags & DAMAGE_RESIST_ONLY_HURT_WHILE_OCCUPIED) != 0 &&
+        inputs.object_is_vehicle && !inputs.driver_present {
+        mut_damage_amount = 0.0
+    }
+    let ignore_difficulty = !inputs.game_engine_running &&
+        definition.category == DAMAGE_CATEGORY_FALLING &&
+        inputs.owner_team_player
+    let maximum_body_vitality = if ignore_difficulty {
+        resistance.maximum_body_vitality
+    } else { effective_maximum_body_vitality }
+    let inverse_maximum = if maximum_body_vitality > 0.0 {
+        1.0 / maximum_body_vitality
+    } else { 0.0 }
+    let mut_actual = mut_damage_amount
+    if (mut_being & DAMAGE_BEING_BY_FRIENDLY) != 0 {
+        mut_actual = (1.0 - resistance.friendly_damage_resistance) *
+            mut_damage_amount
+        if (mut_being & DAMAGE_BEING_MULTIPLIED_BY_DIFFICULTY) != 0 {
+            let difficulty = inputs.max_difficulty_enemy_damage
+            if difficulty > 0.0 { mut_actual /= difficulty }
+        }
+    }
+    mut_actual *= inverse_maximum
+    if material.material_type >= 0 && material.material_type < 31 {
+        mut_actual *= inputs.body_material_modifier
+    }
+    let mut_depleted_effect = false
+    if (state.damage_flags & DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE) == 0 {
+        let mut_headshots =
+            (definition.flags & DAMAGE_DEF_CAN_CAUSE_HEADSHOTS) != 0
+        if mut_damage_amount > 0.0 &&
+            (material.flags & DAMAGE_MATERIAL_FLAG_HEAD) != 0 {
+            if mut_headshots {
+                let can_instant = inputs.game_engine_running ||
+                    !inputs.object_is_biped || inputs.object_player_index == -1
+                if can_instant {
+                    state.body_vitality = 0.0
+                    mut_being = mut_being | DAMAGE_BEING_KILLED_INSTANTLY
+                    if inputs.game_engine_running {
+                        mut_being = mut_being | DAMAGE_BEING_FORCE_HARD_PING
+                    }
+                }
+            } else if (definition.flags &
+                DAMAGE_DEF_CAN_CAUSE_MULTIPLAYER_HEADSHOTS) != 0 &&
+                inputs.game_engine_running {
+                mut_actual *= 2.0
+                if mut_actual > state.body_vitality {
+                    mut_being = mut_being | DAMAGE_BEING_FORCE_HARD_PING
+                }
+            }
+        }
+        state.body_vitality -= mut_actual
+    }
+    state.current_body_damage += mut_actual
+    state.recent_body_damage += mut_actual
+    if state.current_body_damage > 1.0 { state.current_body_damage = 1.0 }
+    if state.recent_body_damage > 1.0 { state.recent_body_damage = 1.0 }
+    let body_vitality = damage_actual_body_vitality(state,
+        effective_maximum_body_vitality)
+    if resistance.body_destroyed_threshold < 0.0 &&
+        body_vitality < resistance.body_destroyed_threshold {
+        result.body_destroyed = true
+        mut_being = mut_being |
+            (DAMAGE_BEING_BODY_DEPLETED | DAMAGE_BEING_BODY_DESTROYED)
+        let _ = damage_deplete_body(mut state)
+        mut_depleted_effect = true
+    } else if body_vitality < 0.0 {
+        if (state.damage_flags & DAMAGE_OBJECT_FLAG_DEAD) == 0 {
+            let _ = damage_deplete_body(mut state)
+            mut_being = mut_being | DAMAGE_BEING_BODY_DEPLETED
+            mut_depleted_effect = true
+        }
+    } else if body_vitality < resistance.body_damaged_effect_threshold &&
+        (state.damage_flags & DAMAGE_OBJECT_FLAG_PASSED_BODY_THRESHOLD) == 0 {
+        result.body_damaged_effect = true
+        state.damage_flags = state.damage_flags |
+            DAMAGE_OBJECT_FLAG_PASSED_BODY_THRESHOLD
+    }
+    result.state = state
+    result.being_damaged_flags = mut_being
+    result.body_damage_amount = mut_damage_amount
+    result.body_depleted_effect = mut_depleted_effect
+    result.localized_effect_requested = false
+    result
+}
+
+// damage_data_new defaults for the top-level damage request.
+pub fn damage_request_defaults(definition_index: i32) -> DamageDefinition {
+    let _ = definition_index
+    DamageDefinition { side_effect: 0, category: 0, flags: 0 }
+}
+
+test "damage vitality init, restore, overcharge and depletion" {
+    let state = damage_initialize_vitality(100.0, 50.0)
+    assert state.body_vitality == 1.0 && state.shield_vitality == 1.0
+    let dead_init = damage_initialize_vitality(0.0, 0.0)
+    assert dead_init.body_vitality == 0.0 &&
+        dead_init.shield_vitality == 0.0
+    let hurt = state
+    hurt.body_vitality = 0.5
+    assert damage_restore_body(mut hurt) && hurt.body_vitality == 1.0
+    assert !damage_restore_body(mut hurt)
+    hurt.damage_flags = DAMAGE_OBJECT_FLAG_DEAD
+    hurt.body_vitality = 0.5
+    assert !damage_restore_body(mut hurt)
+    let shield = state
+    assert damage_double_charge_shield(mut shield)
+    assert (shield.damage_flags &
+        DAMAGE_OBJECT_FLAG_SHIELD_OVER_CHARGING) != 0
+    let empty = state
+    empty.shield_vitality = 0.0
+    assert damage_double_charge_shield(mut empty)
+    assert empty.shield_vitality == 0.01
+    let dep = state
+    assert damage_deplete_shield(mut dep)
+    assert (dep.damage_flags & DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0
+    assert dep.current_shield_damage == 0.0
+    assert !damage_deplete_shield(mut dep)
+    let body = state
+    body.shield_vitality = 0.5
+    assert damage_deplete_body(mut body)
+    assert (body.damage_flags & DAMAGE_OBJECT_FLAG_DEAD) != 0
+    assert (body.damage_flags & DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0
+    assert !damage_deplete_body(mut body)
+    assert damage_actual_body_vitality(state, 40.0) == 40.0
+    assert damage_actual_shield_vitality(state, 20.0) == 20.0
+}
+
+test "damage shield stun ticks truncate to short" {
+    assert damage_shield_stun_ticks(1.0) == 30
+    assert damage_shield_stun_ticks(0.7) == 20
+    assert damage_shield_stun_ticks(0.0) == 0
+    // In-range large values wrap the low 16 bits of the tick count.
+    assert damage_shield_stun_ticks(1.0e10) == -18432
+    assert damage_shield_stun_ticks(2184.6) == 2
+    // Out-of-range doubles return zero.
+    assert damage_shield_stun_ticks(1.0e30) == 0
+}
+
+test "damage shield absorbs, leaks and depletes" {
+    let state = damage_initialize_vitality(100.0, 100.0)
+    let resistance = DamageResistance {
+        flags: 0, maximum_body_vitality: 100.0,
+        maximum_shield_vitality: 100.0, friendly_damage_resistance: 0.0,
+        body_destroyed_threshold: -1.0, body_damaged_effect_threshold: 0.5,
+        shield_failure_threshold: 0.0, maximum_shield_failure: 0.0,
+        minimum_shield_stun_damage: 0.0, shield_stun_time: 0.7,
+        shield_damaged_effect_threshold: 0.3, shield_material_type: 0,
+    }
+    let material = DamageMaterial {
+        flags: 0, material_type: 0, shield_leak_fraction: 0.25,
+        shield_damage_multiplier: 1.0, body_damage_multiplier: 1.0,
+    }
+    let definition = DamageDefinition {
+        side_effect: DAMAGE_SIDE_EFFECT_NONE, category: DAMAGE_CATEGORY_BULLET,
+        flags: 0,
+    }
+    let inputs = ObjectiveDamageInputs {
+        total_damage: 40.0, using_shield: true, game_engine_running: true,
+        owner_team_player: true, max_difficulty_enemy_damage: 1.0,
+        shield_material_modifier: 1.0, body_material_modifier: 1.0,
+        object_is_vehicle: false, object_is_biped: true,
+        object_player_index: 0, driver_present: true,
+        shield_failure_evaluation: 0.0,
+    }
+    let s1 = state
+    let result = damage_apply_shield(mut s1, 0, resistance, material,
+        definition, inputs)
+    // 25% leak: 30 to shield (normalized 0.3), 10 to body.
+    assert std.f32.abs(result.shield_damage - 30.0) < 0.001
+    assert std.f32.abs(result.total_damage - 10.0) < 0.001
+    assert std.f32.abs(result.state.shield_vitality - 0.7) < 0.001
+    assert result.state.shield_stun_ticks == 20
+    assert result.state.current_shield_damage == 1.0
+    assert std.f32.abs(result.state.recent_shield_damage - 0.3) < 0.001
+    // Damage under half of maximum shield -> level 0.3 crosses damaged
+    // effect threshold 0.3? Strictly below: 0.7 > 0.3, so not triggered.
+    assert !result.shield_damaged_effect
+    // Overwhelming hit depletes shield and spills excess to body.
+    let mut_weak = state
+    mut_weak.shield_vitality = 0.1
+    let big = damage_apply_shield(mut mut_weak, 0, resistance, material,
+        definition, ObjectiveDamageInputs {
+            total_damage: 100.0, using_shield: true,
+            game_engine_running: true, owner_team_player: true,
+            max_difficulty_enemy_damage: 1.0,
+            shield_material_modifier: 1.0, body_material_modifier: 1.0,
+            object_is_vehicle: false, object_is_biped: true,
+            object_player_index: 0, driver_present: true,
+            shield_failure_evaluation: 0.0,
+        })
+    assert big.shield_depleted_effect
+    assert big.state.shield_vitality == 0.0
+    assert (big.state.damage_flags &
+        DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0
+    assert (big.being_damaged_flags & DAMAGE_BEING_SHIELD_DEPLETED) != 0
+    // Leak is 25 -> actual shield 75; shield had 10, excess 65 spills back.
+    assert big.total_damage > 25.0
+    // EMP side effect also depletes shield.
+    let emp_def = DamageDefinition {
+        side_effect: DAMAGE_SIDE_EFFECT_EMP, category: DAMAGE_CATEGORY_BULLET,
+        flags: 0,
+    }
+    let s2 = state
+    let emp = damage_apply_shield(mut s2, 0, resistance, material, emp_def,
+        inputs)
+    assert emp.shield_depleted_effect
+}
+
+test "damage body applies friendly resistance, headshots and depletion" {
+    let state = damage_initialize_vitality(100.0, 100.0)
+    state.shield_vitality = 0.0
+    let resistance = DamageResistance {
+        flags: 0, maximum_body_vitality: 100.0,
+        maximum_shield_vitality: 100.0, friendly_damage_resistance: 0.5,
+        body_destroyed_threshold: -1.0, body_damaged_effect_threshold: 0.5,
+        shield_failure_threshold: 0.0, maximum_shield_failure: 0.0,
+        minimum_shield_stun_damage: 0.0, shield_stun_time: 0.0,
+        shield_damaged_effect_threshold: 0.0, shield_material_type: 0,
+    }
+    let material = DamageMaterial {
+        flags: 0, material_type: 0, shield_leak_fraction: 0.0,
+        shield_damage_multiplier: 1.0, body_damage_multiplier: 1.0,
+    }
+    let definition = DamageDefinition {
+        side_effect: 0, category: DAMAGE_CATEGORY_BULLET, flags: 0,
+    }
+    let inputs = ObjectiveDamageInputs {
+        total_damage: 40.0, using_shield: false,
+        game_engine_running: true, owner_team_player: true,
+        max_difficulty_enemy_damage: 1.0, shield_material_modifier: 1.0,
+        body_material_modifier: 1.0, object_is_vehicle: false,
+        object_is_biped: true, object_player_index: 0, driver_present: true,
+        shield_failure_evaluation: 0.0,
+    }
+    let b1 = state
+    let normal = damage_apply_body(mut b1, 0, 40.0, resistance, material,
+        definition, inputs, 100.0)
+    // Friendly damage at 50% resistance deals 20/100 = 0.2 normalized.
+    let b2 = state
+    let friendly = damage_apply_body(mut b2, DAMAGE_BEING_BY_FRIENDLY,
+        40.0, resistance, material, definition, inputs, 100.0)
+    assert std.f32.abs(friendly.state.body_vitality - 0.8) < 0.001
+    assert friendly.body_damage_amount == 40.0
+    assert std.f32.abs(normal.state.body_vitality - 0.6) < 0.001
+    // Only-hurt-while-occupied zeroes damage when vehicle empty.
+    let occupied_res = resistance
+    occupied_res.flags = DAMAGE_RESIST_ONLY_HURT_WHILE_OCCUPIED
+    let vehicle_inputs = inputs
+    vehicle_inputs.object_is_vehicle = true
+    vehicle_inputs.driver_present = false
+    let b3 = state
+    let empty = damage_apply_body(mut b3, 0, 40.0, occupied_res, material,
+        definition, vehicle_inputs, 100.0)
+    assert empty.body_damage_amount == 0.0
+    assert empty.state.body_vitality == 1.0
+    // Headshot-capable material kills a biped in campaign instantly.
+    let head_material = material
+    head_material.flags = DAMAGE_MATERIAL_FLAG_HEAD
+    let head_def = definition
+    head_def.flags = DAMAGE_DEF_CAN_CAUSE_HEADSHOTS
+    let b4 = state
+    let head = damage_apply_body(mut b4, 0, 40.0, resistance, head_material,
+        head_def, inputs, 100.0)
+    assert head.state.body_vitality <= 0.0
+    assert (head.being_damaged_flags & DAMAGE_BEING_KILLED_INSTANTLY) != 0
+    assert (head.being_damaged_flags & DAMAGE_BEING_FORCE_HARD_PING) != 0
+    // Multiplayer headshot without headshot flag doubles damage instead.
+    let mp_def = definition
+    mp_def.flags = DAMAGE_DEF_CAN_CAUSE_MULTIPLAYER_HEADSHOTS
+    let b5 = state
+    let mp = damage_apply_body(mut b5, 0, 40.0, resistance, head_material,
+        mp_def, inputs, 100.0)
+    assert std.f32.abs(mp.state.body_vitality - 0.2) < 0.001
+    // Lethal hit depletes body and spill threshold triggers.
+    let b6 = state
+    let lethal = damage_apply_body(mut b6, 0, 150.0, resistance, material,
+        definition, inputs, 100.0)
+    assert lethal.body_depleted_effect
+    assert (lethal.being_damaged_flags & DAMAGE_BEING_BODY_DEPLETED) != 0
+    assert (lethal.state.damage_flags & DAMAGE_OBJECT_FLAG_DEAD) != 0
+    // Body below damaged threshold sets the effect flag.
+    let b7 = state
+    let damaged = damage_apply_body(mut b7, 0, 99.8, resistance, material,
+        definition, inputs, 100.0)
+    assert damaged.body_damaged_effect
+    assert (damaged.state.damage_flags &
+        DAMAGE_OBJECT_FLAG_PASSED_BODY_THRESHOLD) != 0
+}

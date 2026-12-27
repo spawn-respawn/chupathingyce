@@ -1,0 +1,58 @@
+namespace chupa.halo
+
+// Sound channel preference policy (port of
+// games/halo/sound/sound_preferences.c and .h). Reads/writes persistent
+// settings through the host adapter; defaults are pure data.
+
+pub const SOUND_PREFERENCES_MAXIMUM_CHANNEL_TYPES: u32 = 12
+
+@repr(C) @derive(Copy)
+pub struct SoundPreferences {
+    platform: i16,
+    actual_channel_counts: [i16; 12],
+    virtual_channel_counts: [i16; 12],
+    unused: i16,
+}
+
+pub const SOUND_PREFERENCES_DEFAULT: SoundPreferences = SoundPreferences {
+    platform: 0,
+    actual_channel_counts: [10, 51, 10, 10, 2, 4, 4, 1, 0, 0, 0, 0],
+    virtual_channel_counts: [9, 46, 9, 9, 2, 4, 4, 1, 0, 0, 0, 0],
+    unused: 0,
+}
+
+pub const SOUND_PREFERENCES_CHANNEL_TYPE_FLAGS: [i16; 12] =
+    [8, 9, 10, 14, 0, 1, 2, 6, 12, 13, 11, 15]
+
+pub fn sound_preferences_default() -> SoundPreferences {
+    SOUND_PREFERENCES_DEFAULT
+}
+
+pub fn sound_preferences_channel_type_flag(channel_type: i32) -> i16 {
+    if channel_type < 0 ||
+        channel_type.to_u32() >= SOUND_PREFERENCES_MAXIMUM_CHANNEL_TYPES {
+        return -1
+    }
+    SOUND_PREFERENCES_CHANNEL_TYPE_FLAGS[channel_type.to_u64()]
+}
+
+pub fn sound_preferences_voice_capacity(prefs: SoundPreferences,
+                                        channel_type: i32,
+                                        virtual_channels: bool) -> i16 {
+    if channel_type < 0 ||
+        channel_type.to_u32() >= SOUND_PREFERENCES_MAXIMUM_CHANNEL_TYPES {
+        return 0
+    }
+    let index = channel_type.to_u64()
+    if virtual_channels { prefs.virtual_channel_counts[index] }
+    else { prefs.actual_channel_counts[index] }
+}
+
+test "sound preferences default channel counts and flags" {
+    let p = sound_preferences_default()
+    assert p.platform == 0
+    assert sound_preferences_voice_capacity(p, 1, false) == 51
+    assert sound_preferences_voice_capacity(p, 1, true) == 46
+    assert sound_preferences_channel_type_flag(3) == 14
+    assert sound_preferences_channel_type_flag(12) == -1
+}

@@ -1,0 +1,437 @@
+namespace chupa.halo
+
+// Portable Halo modern-media adapter policy (port of
+// games/halo/assets/media/modern_media.c and records.h). KTX2 file reading,
+// WAV scanning and allocation are host-backed; this module owns the catalog
+// row defaults, cube-atlas face layout, texture allocation validation and
+// sample-record projection so the C adapter stays a thin malloc/call bridge.
+
+pub const MODERN_MEDIA_RGBA8_LINEAR: u16 = 0x8000
+pub const MODERN_MEDIA_RGBA8_SRGB: u16 = 0x8001
+
+pub const MODERN_MEDIA_KTX2_FORMAT_RGBA8_UNORM: u32 = 37
+pub const MODERN_MEDIA_KTX2_FORMAT_RGBA8_SRGB: u32 = 43
+pub const MODERN_MEDIA_MAX_MIP_LEVELS: u32 = 15
+pub const MODERN_MEDIA_MAX_DIMENSION: u32 = 16384
+pub const MODERN_MEDIA_TEXEL_BYTES: u64 = 4
+
+pub const MODERN_MEDIA_BITMAP_TYPE_2D: u16 = 0
+pub const MODERN_MEDIA_BITMAP_TYPE_CUBE: u16 = 2
+pub const MODERN_MEDIA_CUBE_FACES: u32 = 6
+pub const MODERN_MEDIA_FACES_SINGLE: u32 = 1
+pub const MODERN_MEDIA_CUBE_ATLAS_COLUMNS: u32 = 3
+pub const MODERN_MEDIA_CUBE_ATLAS_ROWS: u32 = 2
+pub const MODERN_MEDIA_CUBE_ORDER: [u32; 6] = [1, 3, 0, 2, 4, 5]
+
+pub const MODERN_MEDIA_SAMPLE_NEXT_LAST: i32 = -1
+pub const MODERN_MEDIA_SAMPLE_COMPRESSION_NONE: u16 = 0
+pub const MODERN_MEDIA_SAMPLE_MAX_RATE_HZ: u32 = 384000
+pub const MODERN_MEDIA_SAMPLE_MAX_CHANNELS: u16 = 2
+
+@repr(C) @derive(Copy)
+pub struct ModernMediaMip {
+    offset: u32,
+    bytes: u32,
+    width: u16,
+    height: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModernMediaBitmapRecord {
+    tag: u32,
+    image: u32,
+    offset: u32,
+    bytes: u32,
+    width: u16,
+    height: u16,
+    depth: u16,
+    type: u16,
+    format: u16,
+    flags: u16,
+    mipmaps: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModernMediaSampleRecord {
+    tag: u32,
+    range: u32,
+    permutation: u32,
+    offset: u32,
+    bytes: u32,
+    rate_hz: u32,
+    channels: u16,
+    compression: u16,
+    next: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModernMediaTexturePlan {
+    valid: bool,
+    cube: bool,
+    width: u32,
+    height: u32,
+    count: u32,
+    used_pixels: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModernMediaSampleResult {
+    valid: bool,
+    record: ModernMediaSampleRecord,
+}
+
+fn modern_media_empty_bitmap() -> ModernMediaBitmapRecord {
+    ModernMediaBitmapRecord {
+        tag: 0, image: 0, offset: 0, bytes: 0,
+        width: 0, height: 0, depth: 0, type: 0, format: 0,
+        flags: 0, mipmaps: 0,
+    }
+}
+
+fn modern_media_empty_sample() -> ModernMediaSampleRecord {
+    ModernMediaSampleRecord {
+        tag: 0, range: 0, permutation: 0, offset: 0, bytes: 0,
+        rate_hz: 0, channels: 0,
+        compression: MODERN_MEDIA_SAMPLE_COMPRESSION_NONE,
+        next: MODERN_MEDIA_SAMPLE_NEXT_LAST,
+    }
+}
+
+// The KTX2 parser's srgb bit selects the native RGBA8 catalog format id.
+pub fn modern_media_ktx2_srgb(format: u32) -> i32 {
+    if format == MODERN_MEDIA_KTX2_FORMAT_RGBA8_UNORM { 0 }
+    else if format == MODERN_MEDIA_KTX2_FORMAT_RGBA8_SRGB { 1 }
+    else { -1 }
+}
+
+// bitmap_catalog_ktx2's default row expansion from parsed KTX2 mips.
+pub fn modern_media_rows_from_mips(tag: u32, format: u32, faces: u32,
+                                   srgb: bool, mips: [ModernMediaMip],
+                                   count: u32,
+                                   mut out: [ModernMediaBitmapRecord]) -> bool {
+    let parsed_srgb = modern_media_ktx2_srgb(format)
+    if parsed_srgb < 0 || parsed_srgb != (if srgb { 1 } else { 0 }) ||
+        count == 0 || count > MODERN_MEDIA_MAX_MIP_LEVELS ||
+        (faces != MODERN_MEDIA_FACES_SINGLE && faces != MODERN_MEDIA_CUBE_FACES) ||
+        mips.len() < count.to_u64() || out.len() < count.to_u64() {
+        return false
+    }
+    let bitmap_type: u16 = if faces == MODERN_MEDIA_CUBE_FACES {
+        MODERN_MEDIA_BITMAP_TYPE_CUBE
+    } else {
+        MODERN_MEDIA_BITMAP_TYPE_2D
+    }
+    let bitmap_format: u16 = if srgb {
+        MODERN_MEDIA_RGBA8_SRGB
+    } else {
+        MODERN_MEDIA_RGBA8_LINEAR
+    }
+    let index: u32 = 0
+    while index < count {
+        let mip = mips[index.to_u64()]
+        out[index.to_u64()] = ModernMediaBitmapRecord {
+            tag: tag,
+            image: index,
+            offset: mip.offset,
+            bytes: mip.bytes,
+            width: mip.width,
+            height: mip.height,
+            depth: 1,
+            type: bitmap_type,
+            format: bitmap_format,
+            flags: 0,
+            mipmaps: 0,
+        }
+        index += 1
+    }
+    true
+}
+
+// Return the source face index for a 3x2 cube atlas cell.
+pub fn modern_media_cube_face_order(cell: u32) -> u32 {
+    if cell >= MODERN_MEDIA_CUBE_FACES { return 0 }
+    MODERN_MEDIA_CUBE_ORDER[cell.to_u64()]
+}
+
+// Port of modern_media.c's cube_atlas: Xbox +X,+Y,-X,-Y,+Z,-Z -> engine
+// +X,-X,+Y,-Y,+Z,-Z, one 3x2 atlas, transposed and reversed per face except
+// face 5, preserving every channel.
+pub fn modern_media_cube_atlas(mut dst: [u8], src: [u8], n: u32) -> bool {
+    if n == 0 { return false }
+    let n64 = n.to_u64()
+    let face_bytes = n64 * n64 * MODERN_MEDIA_TEXEL_BYTES
+    if face_bytes > 0xffffffffffffffff / MODERN_MEDIA_CUBE_FACES.to_u64() {
+        return false
+    }
+    let total = face_bytes * MODERN_MEDIA_CUBE_FACES.to_u64()
+    if src.len() < total || dst.len() < total { return false }
+    let i: u64 = 0
+    while i < MODERN_MEDIA_CUBE_FACES.to_u64() {
+        let face = MODERN_MEDIA_CUBE_ORDER[i]
+        let face_at = face.to_u64() * face_bytes
+        let atlas_row = (i / 3) * n64
+        let atlas_col = (i % 3) * n64
+        let y: u64 = 0
+        while y < n64 {
+            let row_at = (atlas_row + y) * 3 * n64 + atlas_col
+            let x: u64 = 0
+            while x < n64 {
+                let p = x * n64 + y
+                let source_pixel = if i != 5 { n64 * n64 - 1 - p } else { p }
+                let src_at = face_at + source_pixel * MODERN_MEDIA_TEXEL_BYTES
+                let dst_at = (row_at + x) * MODERN_MEDIA_TEXEL_BYTES
+                let channel: u64 = 0
+                while channel < MODERN_MEDIA_TEXEL_BYTES {
+                    dst[dst_at + channel] = src[src_at + channel]
+                    channel += 1
+                }
+                x += 1
+            }
+            y += 1
+        }
+        i += 1
+    }
+    true
+}
+
+// halo_texture_ktx2's allocation/validation gate. `total_bytes` is the sum of
+// catalog row byte sizes; `remaining_pixels` is the caller's pixel budget.
+pub fn modern_media_texture_plan(base_width: u32, base_height: u32,
+                                 base_type: u16, count: u32,
+                                 total_bytes: u64,
+                                 remaining_pixels: u64) -> ModernMediaTexturePlan {
+    let invalid = ModernMediaTexturePlan {
+        valid: false, cube: false, width: 0, height: 0, count: 0,
+        used_pixels: 0,
+    }
+    if base_width == 0 || base_height == 0 || count == 0 ||
+        count > MODERN_MEDIA_MAX_MIP_LEVELS ||
+        (base_type != MODERN_MEDIA_BITMAP_TYPE_2D &&
+         base_type != MODERN_MEDIA_BITMAP_TYPE_CUBE) {
+        return invalid
+    }
+    let cube = base_type == MODERN_MEDIA_BITMAP_TYPE_CUBE
+    let width = base_width.to_u64() *
+        (if cube { MODERN_MEDIA_CUBE_ATLAS_COLUMNS.to_u64() } else { 1 })
+    let height = base_height.to_u64() *
+        (if cube { MODERN_MEDIA_CUBE_ATLAS_ROWS.to_u64() } else { 1 })
+    if width > MODERN_MEDIA_MAX_DIMENSION.to_u64() ||
+        height > MODERN_MEDIA_MAX_DIMENSION.to_u64() ||
+        total_bytes / MODERN_MEDIA_TEXEL_BYTES > remaining_pixels ||
+        (cube && (base_width & (base_width - 1)) != 0) {
+        return invalid
+    }
+    ModernMediaTexturePlan {
+        valid: true,
+        cube: cube,
+        width: width.to_u32(),
+        height: height.to_u32(),
+        count: count,
+        used_pixels: total_bytes / MODERN_MEDIA_TEXEL_BYTES,
+    }
+}
+
+// Builds the atlas/2D output after modern_media_texture_plan. For cubes each
+// row's source is six contiguous faces; the copied size is `row.bytes`.
+pub fn modern_media_texture_build(source: [u8],
+                                  rows: [ModernMediaBitmapRecord],
+                                  row_count: u32,
+                                  plan: ModernMediaTexturePlan,
+                                  mut out: [u8]) -> bool {
+    if !plan.valid || row_count != plan.count ||
+        rows.len() < row_count.to_u64() { return false }
+    let mut_total: u64 = 0
+    let index: u32 = 0
+    while index < row_count {
+        let row = rows[index.to_u64()]
+        let source_end = row.offset.to_u64() + row.bytes.to_u64()
+        if source_end < row.offset.to_u64() || source_end > source.len() {
+            return false
+        }
+        if plan.cube {
+            let n = row.width.to_u64()
+            let expected = n * n * MODERN_MEDIA_TEXEL_BYTES *
+                MODERN_MEDIA_CUBE_FACES.to_u64()
+            if row.height != row.width || n == 0 ||
+                row.bytes.to_u64() != expected {
+                return false
+            }
+        }
+        mut_total += row.bytes.to_u64()
+        if mut_total < row.bytes.to_u64() || mut_total > out.len() {
+            return false
+        }
+        index += 1
+    }
+    let cursor: u64 = 0
+    index = 0
+    while index < row_count {
+        let row = rows[index.to_u64()]
+        let bytes = row.bytes.to_u64()
+        let src_at = row.offset.to_u64()
+        let dst_at = cursor
+        if plan.cube {
+            if !modern_media_cube_atlas(mut out[dst_at..dst_at + bytes],
+                source[src_at..src_at + bytes], row.width.to_u32()) {
+                return false
+            }
+        } else {
+            let copy: u64 = 0
+            while copy < bytes {
+                out[dst_at + copy] = source[src_at + copy]
+                copy += 1
+            }
+        }
+        cursor += bytes
+        index += 1
+    }
+    true
+}
+
+// sample_catalog_wave's default row for a validated WAV parse.
+pub fn modern_media_wave_sample_record(key: u32, source_len: u64,
+                                        pcm_offset: u32, pcm_bytes: u32,
+                                        rate_hz: u32,
+                                        channels: u16) -> ModernMediaSampleResult {
+    let invalid = ModernMediaSampleResult {
+        valid: false, record: modern_media_empty_sample(),
+    }
+    if key == 0xffffffff || channels == 0 ||
+        channels > MODERN_MEDIA_SAMPLE_MAX_CHANNELS ||
+        rate_hz == 0 || rate_hz > MODERN_MEDIA_SAMPLE_MAX_RATE_HZ ||
+        pcm_bytes == 0 ||
+        pcm_bytes % (2 * channels.to_u32()) != 0 {
+        return invalid
+    }
+    let end = pcm_offset.to_u64() + pcm_bytes.to_u64()
+    if end < pcm_offset.to_u64() || end > source_len { return invalid }
+    ModernMediaSampleResult {
+        valid: true,
+        record: ModernMediaSampleRecord {
+            tag: key,
+            range: 0,
+            permutation: 0,
+            offset: pcm_offset,
+            bytes: pcm_bytes,
+            rate_hz: rate_hz,
+            channels: channels,
+            compression: MODERN_MEDIA_SAMPLE_COMPRESSION_NONE,
+            next: MODERN_MEDIA_SAMPLE_NEXT_LAST,
+        },
+    }
+}
+
+test "modern media rows from parsed ktx2 mips" {
+    let mips: [ModernMediaMip; 2] = [
+        ModernMediaMip { offset: 200, bytes: 64, width: 4, height: 4 },
+        ModernMediaMip { offset: 100, bytes: 16, width: 2, height: 2 },
+    ]
+    let out: [ModernMediaBitmapRecord; 2] = [modern_media_empty_bitmap(); 2]
+    assert modern_media_rows_from_mips(7, MODERN_MEDIA_KTX2_FORMAT_RGBA8_SRGB,
+        1, true, mips, 2, mut out)
+    assert out[0].tag == 7 && out[0].image == 0 && out[0].offset == 200
+    assert out[0].width == 4 && out[0].height == 4 && out[0].depth == 1
+    assert out[0].type == MODERN_MEDIA_BITMAP_TYPE_2D
+    assert out[0].format == MODERN_MEDIA_RGBA8_SRGB
+    assert out[1].image == 1 && out[1].bytes == 16
+    assert !modern_media_rows_from_mips(7, MODERN_MEDIA_KTX2_FORMAT_RGBA8_UNORM,
+        1, true, mips, 2, mut out)
+    assert modern_media_ktx2_srgb(9) < 0
+}
+
+test "modern media cube atlas orders and transposes faces" {
+    // n = 1: each atlas cell is one face pixel in the documented order.
+    let one_src: [u8; 24] = [
+        0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22, 23,
+        30, 31, 32, 33, 40, 41, 42, 43, 50, 51, 52, 53,
+    ]
+    let one_dst: [u8; 24] = [0; 24]
+    assert modern_media_cube_atlas(mut one_dst, one_src, 1)
+    let cell: u64 = 0
+    while cell < 6 {
+        let order = modern_media_cube_face_order(cell.to_u32())
+        assert one_dst[cell * 4] == (order * 10).to_u8()
+        assert one_dst[cell * 4 + 1] == (order * 10 + 1).to_u8()
+        cell += 1
+    }
+    // n = 2: face 0 flips and transposes; face 5 does not flip.
+    let two_src: [u8; 96] = [0; 96]
+    let two_dst: [u8; 96] = [0; 96]
+    let face: u64 = 0
+    while face < 6 {
+        let pixel: u64 = 0
+        while pixel < 4 {
+            let channel: u64 = 0
+            while channel < 4 {
+                two_src[face * 16 + pixel * 4 + channel] =
+                    (face * 16 + pixel * 4 + channel).to_u8()
+                channel += 1
+            }
+            pixel += 1
+        }
+        face += 1
+    }
+    assert modern_media_cube_atlas(mut two_dst, two_src, 2)
+    // Atlas cell 0 maps to source face 1 (order[0]); its (x=0,y=0) uses p=3.
+    let src_face1 = 16u64
+    assert two_dst[0] == (src_face1 + 3 * 4).to_u8()
+    assert two_dst[4] == (src_face1 + 1 * 4).to_u8()
+    // Cell 5 maps to source face 5 (order[5]); face 5 is not flipped.
+    let cell5_dst = (1u64 * 2 * 3 * 2 + 2 * 2) * 4
+    let src_face5 = 80u64
+    assert two_dst[cell5_dst] == src_face5.to_u8()
+}
+
+test "modern media texture plan validates atlas allocation" {
+    let flat = modern_media_texture_plan(4, 4, MODERN_MEDIA_BITMAP_TYPE_2D,
+        1, 64, 16)
+    assert flat.valid && !flat.cube && flat.width == 4 && flat.height == 4
+    assert flat.used_pixels == 16
+    let cube = modern_media_texture_plan(4, 4, MODERN_MEDIA_BITMAP_TYPE_CUBE,
+        2, 384 + 96, 120)
+    assert cube.valid && cube.cube && cube.width == 12 && cube.height == 8
+    assert cube.used_pixels == 120
+    assert !modern_media_texture_plan(3, 4,
+        MODERN_MEDIA_BITMAP_TYPE_CUBE, 1, 864, 1000).valid
+    assert !modern_media_texture_plan(4, 4,
+        MODERN_MEDIA_BITMAP_TYPE_2D, 1, 64, 15).valid
+    assert !modern_media_texture_plan(20000, 4,
+        MODERN_MEDIA_BITMAP_TYPE_2D, 1, 64, 1000).valid
+    assert !modern_media_texture_plan(0, 4,
+        MODERN_MEDIA_BITMAP_TYPE_2D, 1, 64, 1000).valid
+}
+
+test "modern media texture build copies and atlas-transforms rows" {
+    let src: [u8; 24] = [
+        0, 1, 2, 3, 10, 11, 12, 13, 20, 21, 22, 23,
+        30, 31, 32, 33, 40, 41, 42, 43, 50, 51, 52, 53,
+    ]
+    let rows: [ModernMediaBitmapRecord; 1] = [
+        ModernMediaBitmapRecord {
+            tag: 1, image: 0, offset: 0, bytes: 24, width: 1, height: 1,
+            depth: 1, type: MODERN_MEDIA_BITMAP_TYPE_CUBE,
+            format: MODERN_MEDIA_RGBA8_LINEAR, flags: 0, mipmaps: 0,
+        },
+    ]
+    let plan = modern_media_texture_plan(1, 1, MODERN_MEDIA_BITMAP_TYPE_CUBE,
+        1, 24, 6)
+    assert plan.valid
+    let out: [u8; 24] = [0; 24]
+    assert modern_media_texture_build(src, rows, 1, plan, mut out)
+    assert out[0] == 10 && out[4] == 30 && out[8] == 0
+}
+
+test "modern media wave sample record projects pcm metadata" {
+    let valid = modern_media_wave_sample_record(12, 4096, 256, 2048, 44100, 2)
+    assert valid.valid
+    assert valid.record.tag == 12 && valid.record.offset == 256
+    assert valid.record.bytes == 2048 && valid.record.rate_hz == 44100
+    assert valid.record.channels == 2 &&
+        valid.record.compression == MODERN_MEDIA_SAMPLE_COMPRESSION_NONE
+    assert valid.record.next == MODERN_MEDIA_SAMPLE_NEXT_LAST
+    assert !modern_media_wave_sample_record(0xffffffff, 1024, 0, 2048,
+        44100, 2).valid
+    assert !modern_media_wave_sample_record(12, 512, 256, 2048, 44100, 2).valid
+    assert !modern_media_wave_sample_record(12, 4096, 0, 3, 44100, 1).valid
+    assert !modern_media_wave_sample_record(12, 4096, 0, 2, 0, 1).valid
+}

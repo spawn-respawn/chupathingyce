@@ -1,10 +1,97 @@
 namespace chupa.halo
 
-// Map share client request state policy (port of
-// games/halo/maps/sharing/map_share_client.c core queue policy). Socket/file
-// transport stays the host bridge.
+// Map share client request/transfer state policy (port of
+// games/halo/maps/sharing/map_share_client.c). Sockets, files, hashing and UI
+// progress callbacks stay in the host bridge; target parsing, held versions,
+// JSON escaping, offer/hash/block validation and piece scheduling are pure.
 
 pub const MAP_SHARE_CLIENT_NONE: i32 = -1
+pub const MAP_SHARE_CLIENT_FETCH_SET_UP: i32 = 0
+pub const MAP_SHARE_CLIENT_FETCH_JOINING: i32 = 1
+pub const MAP_SHARE_CLIENT_FETCH_WAITING_FOR_RECORD: i32 = 2
+pub const MAP_SHARE_CLIENT_FETCH_ASKED: i32 = 3
+pub const MAP_SHARE_CLIENT_FETCH_STREAMING: i32 = 4
+pub const MAP_SHARE_CLIENT_FETCH_LEAVING: i32 = 5
+
+pub const MAP_SHARE_CLIENT_JOIN_TIMEOUT: i32 = 20000
+pub const MAP_SHARE_CLIENT_DIRECT_JOIN_AFTER: i32 = 5000
+pub const MAP_SHARE_CLIENT_RECORD_TIMEOUT: i32 = 15000
+pub const MAP_SHARE_CLIENT_OFFER_TIMEOUT: i32 = 30000
+pub const MAP_SHARE_CLIENT_SHORT_FORM_DELAY: i32 = 8000
+pub const MAP_SHARE_CLIENT_SILENCE_TIMEOUT: i32 = 30000
+pub const MAP_SHARE_CLIENT_PIECE_TIMEOUT: i32 = 60000
+pub const MAP_SHARE_CLIENT_PROGRESS_INTERVAL: i32 = 2000
+pub const MAP_SHARE_CLIENT_KEEP_ALIVE_INTERVAL: i32 = 10000
+pub const MAP_SHARE_CLIENT_LEAVE_DELAY: i32 = 1000
+pub const MAP_SHARE_CLIENT_OUTSTANDING: i32 = 8
+pub const MAP_SHARE_CLIENT_MAXIMUM_HELD: i32 = 64
+pub const MAP_SHARE_CLIENT_MAP_LIMIT: u32 = 0x30000000
+pub const MAP_SHARE_CLIENT_EXIT_FETCHED: i32 = 0
+pub const MAP_SHARE_CLIENT_EXIT_FAILED: i32 = 1
+pub const MAP_SHARE_CLIENT_EXIT_HELD: i32 = 10
+
+pub const MAP_SHARE_CLIENT_PIECE_SIZE: u32 = 0x40000
+pub const MAP_SHARE_CLIENT_HASH_SIZE: u32 = 32
+pub const MAP_SHARE_CLIENT_BLOCK_SIZE: i32 = 16384
+pub const MAP_SHARE_CLIENT_HASHES_PER_FRAME: i32 = 256
+pub const MAP_SHARE_CLIENT_LEVEL_SIZE: i32 = 64
+pub const MAP_SHARE_CLIENT_WANT_MAP: u8 = 1
+
+pub const MAP_SHARE_CLIENT_OFFER_OK: u8 = 0
+pub const MAP_SHARE_CLIENT_OFFER_SHARING_OFF: u8 = 1
+pub const MAP_SHARE_CLIENT_OFFER_UNAVAILABLE: u8 = 2
+pub const MAP_SHARE_CLIENT_PROGRESS_DOWNLOADING: u8 = 0
+pub const MAP_SHARE_CLIENT_PROGRESS_DONE: u8 = 1
+pub const MAP_SHARE_CLIENT_PROGRESS_FAILED: u8 = 2
+pub const MAP_SHARE_CLIENT_STATE_ALL: u8 = 1
+pub const MAP_SHARE_CLIENT_HELLO_VERSION: u8 = 1
+
+pub const MAP_SHARE_CLIENT_FRAME_HELLO: u8 = 1
+pub const MAP_SHARE_CLIENT_FRAME_STATE: u8 = 2
+pub const MAP_SHARE_CLIENT_FRAME_HAVE: u8 = 3
+pub const MAP_SHARE_CLIENT_FRAME_REQUEST: u8 = 4
+pub const MAP_SHARE_CLIENT_FRAME_BLOCK: u8 = 5
+pub const MAP_SHARE_CLIENT_FRAME_REFUSE: u8 = 6
+pub const MAP_SHARE_CLIENT_FRAME_HASHES_REQUEST: u8 = 7
+pub const MAP_SHARE_CLIENT_FRAME_HASHES: u8 = 8
+pub const MAP_SHARE_CLIENT_FRAME_KEEP_ALIVE: u8 = 9
+
+pub const MAP_SHARE_CLIENT_OFFER_NOT_OURS: i32 = 0
+pub const MAP_SHARE_CLIENT_OFFER_ACCEPTED: i32 = 1
+pub const MAP_SHARE_CLIENT_OFFER_SHARING_OFF_RESULT: i32 = 2
+pub const MAP_SHARE_CLIENT_OFFER_UNAVAILABLE_RESULT: i32 = 3
+pub const MAP_SHARE_CLIENT_OFFER_MALFORMED: i32 = 4
+pub const MAP_SHARE_CLIENT_OFFER_TOO_LARGE: i32 = 5
+pub const MAP_SHARE_CLIENT_OFFER_WRONG_MAP: i32 = 6
+
+pub const MAP_SHARE_CLIENT_BLOCK_OK: i32 = 0
+pub const MAP_SHARE_CLIENT_BLOCK_COMPLETE: i32 = 1
+pub const MAP_SHARE_CLIENT_BLOCK_BAD_DATA: i32 = -1
+pub const MAP_SHARE_CLIENT_BLOCK_NOT_ASKED: i32 = -2
+pub const MAP_SHARE_CLIENT_BLOCK_OUT_OF_ORDER: i32 = -3
+
+pub const MAP_SHARE_CLIENT_HASHES_IGNORED: i32 = 0
+pub const MAP_SHARE_CLIENT_HASHES_PARTIAL: i32 = 1
+pub const MAP_SHARE_CLIENT_HASHES_COMPLETE: i32 = 2
+pub const MAP_SHARE_CLIENT_HASHES_BAD_DATA: i32 = -1
+
+pub const MAP_SHARE_CLIENT_STATE_FRAME_IGNORED: i32 = 0
+pub const MAP_SHARE_CLIENT_STATE_FRAME_NEED_HASHES: i32 = 1
+pub const MAP_SHARE_CLIENT_STATE_FRAME_UNAVAILABLE: i32 = 2
+
+pub const MAP_SHARE_CLIENT_TIMEOUT_NONE: i32 = 0
+pub const MAP_SHARE_CLIENT_TIMEOUT_SILENCE: i32 = 1
+pub const MAP_SHARE_CLIENT_TIMEOUT_PIECE: i32 = 2
+pub const MAP_SHARE_CLIENT_TIMEOUT_KEEP_ALIVE: i32 = 3
+
+pub const MAP_SHARE_CLIENT_JOIN_CONTINUE: i32 = 0
+pub const MAP_SHARE_CLIENT_JOIN_WAIT_STATE: i32 = 1
+pub const MAP_SHARE_CLIENT_JOIN_JOIN_ADDRESS: i32 = 2
+pub const MAP_SHARE_CLIENT_JOIN_JOIN_DIRECT: i32 = 3
+pub const MAP_SHARE_CLIENT_JOIN_JOINED: i32 = 4
+pub const MAP_SHARE_CLIENT_JOIN_FAIL_FULL: i32 = 5
+pub const MAP_SHARE_CLIENT_JOIN_FAIL_REFUSED: i32 = 6
+pub const MAP_SHARE_CLIENT_JOIN_FAIL_TIMEOUT: i32 = 7
 
 @repr(C) @derive(Copy)
 pub struct MapShareClientState {
@@ -15,6 +102,62 @@ pub struct MapShareClientState {
     file_id: u32,
     bytes_received: u64,
     bytes_total: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct MapShareClientTarget {
+    valid: u8,
+    invite: u8,
+    pad: [u8; 2],
+    address: u32,
+    port: u16,
+    pad2: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct MapSharePieceSlot {
+    used: u8,
+    pad: [u8; 3],
+    piece: u32,
+    received: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MapShareClientFetch {
+    state: i32,
+    state_time: u32,
+    started: u32,
+    maximum: u32,
+    version: u32,
+    players: i16,
+    pad: i16,
+    held_count: i32,
+    held: [u32; 64],
+    offered: u8,
+    record: u8,
+    record_changed: u8,
+    short_form: u8,
+    have_all: u8,
+    hello_answered: u8,
+    hashes_checked: u8,
+    pad2: u8,
+    size: u32,
+    hash: [u8; 32],
+    piece_count: u32,
+    hash_count: u32,
+    next_piece: u32,
+    had: u32,
+    slots: [MapSharePieceSlot; 8],
+    level: [u8; 64],
+    file: [u8; 64],
+    wanted: [u8; 64],
+}
+
+@repr(C) @derive(Copy)
+pub struct MapShareClientBlockResult {
+    status: i32,
+    slot_index: i32,
+    piece_size: u32,
 }
 
 pub fn map_share_client_empty() -> MapShareClientState {
@@ -53,6 +196,455 @@ pub fn map_share_client_chunk(mut state: MapShareClientState,
     true
 }
 
+pub fn map_share_client_target_invite() -> MapShareClientTarget {
+    MapShareClientTarget {
+        valid: 0, invite: 1, pad: [0, 0], address: 0, port: 0, pad2: 0,
+    }
+}
+
+pub fn map_share_client_fetch_empty() -> MapShareClientFetch {
+    MapShareClientFetch {
+        state: MAP_SHARE_CLIENT_FETCH_SET_UP, state_time: 0, started: 0,
+        maximum: 0, version: 0, players: 0, pad: 0, held_count: 0,
+        held: [0; 64], offered: 0, record: 0, record_changed: 0,
+        short_form: 0, have_all: 0, hello_answered: 0, hashes_checked: 0,
+        pad2: 0, size: 0, hash: [0; 32], piece_count: 0, hash_count: 0,
+        next_piece: 0, had: 0,
+        slots: [MapSharePieceSlot {
+            used: 0, pad: [0, 0, 0], piece: 0, received: 0,
+        }; 8],
+        level: [0; 64], file: [0; 64], wanted: [0; 64],
+    }
+}
+
+fn map_share_client_parse_decimal(text: [u8],
+                                  start: u64) -> (bool, i32, u64) {
+    let index = start
+    let value: i32 = 0
+    let digits: i32 = 0
+    while index < text.len() && text[index] >= 48 && text[index] <= 57 {
+        value = value * 10 + (text[index].to_i32() - 48)
+        index += 1
+        digits += 1
+        if digits > 9 { return (false, 0, start) }
+    }
+    (digits > 0, value, index)
+}
+
+// fetch_read_settings's a.b.c.d[:port], else an invite.
+pub fn map_share_client_parse_target(text: [u8]) -> MapShareClientTarget {
+    let index: u64 = 0
+    let parts: [i32; 4] = [0; 4]
+    let part_index: i32 = 0
+    let ok = true
+    while part_index < 4 && ok {
+        let (digit_ok, value, next) = map_share_client_parse_decimal(text,
+            index)
+        if !digit_ok || value < 0 || value > 255 {
+            ok = false
+        } else {
+            parts[part_index.to_u64()] = value
+            index = next
+            if part_index < 3 {
+                if index >= text.len() || text[index] != 46 {
+                    ok = false
+                } else {
+                    index += 1
+                }
+            }
+        }
+        part_index += 1
+    }
+    if !ok { return map_share_client_target_invite() }
+    let port: i32 = 0
+    if index < text.len() {
+        if text[index] != 58 { return map_share_client_target_invite() }
+        index += 1
+        let (port_ok, value, next) = map_share_client_parse_decimal(text,
+            index)
+        if !port_ok || value <= 0 || value > 65535 || next != text.len() {
+            return map_share_client_target_invite()
+        }
+        port = value
+        index = next
+    }
+    let _ = index
+    MapShareClientTarget {
+        valid: 1, invite: 0, pad: [0, 0],
+        address: (parts[0].to_u32() << 24) | (parts[1].to_u32() << 16) |
+            (parts[2].to_u32() << 8) | parts[3].to_u32(),
+        port: port.to_u16(), pad2: 0,
+    }
+}
+
+fn map_share_client_hex_digit(value: u8) -> i32 {
+    let character = value.to_u32()
+    if character >= 48 && character <= 57 { return (character - 48).to_i32() }
+    if character >= 97 && character <= 102 {
+        return (character - 97 + 10).to_i32()
+    }
+    if character >= 65 && character <= 70 {
+        return (character - 65 + 10).to_i32()
+    }
+    -1
+}
+
+// debug.map_fetch_held: 8-hex-digit versions separated by anything.
+pub fn map_share_client_parse_held_versions(
+    text: [u8], mut out: [u32]) -> i32 {
+    let count: i32 = 0
+    let index: u64 = 0
+    while index < text.len() && count < MAP_SHARE_CLIENT_MAXIMUM_HELD &&
+        count.to_u64() < out.len() {
+        if map_share_client_hex_digit(text[index]) < 0 {
+            index += 1
+            continue
+        }
+        let value: u32 = 0
+        while index < text.len() && map_share_client_hex_digit(text[index]) >= 0 {
+            value = value * 16 + map_share_client_hex_digit(text[index]).to_u32()
+            index += 1
+        }
+        out[count.to_u64()] = value
+        count += 1
+    }
+    count
+}
+
+pub fn map_share_client_held_version(version: u32, held: [u32]) -> bool {
+    let index: u64 = 0
+    while index < held.len() {
+        if held[index] == version { return true }
+        index += 1
+    }
+    false
+}
+
+// map_share_hash_version: first four bytes big-endian; zero reads as 1.
+pub fn map_share_client_hash_version(hash: [u8]) -> u32 {
+    if hash.len() < 4 { return 1 }
+    let version = (hash[0].to_u32() << 24) | (hash[1].to_u32() << 16) |
+        (hash[2].to_u32() << 8) | hash[3].to_u32()
+    if version == 0 { 1 } else { version }
+}
+
+fn map_share_client_hex_char_lower(value: u32) -> u8 {
+    let digit = value & 15
+    if digit < 10 { (48 + digit).to_u8() } else { (87 + digit).to_u8() }
+}
+
+// fetch_json_text: escape quote/backslash and non-printable/non-ASCII as
+// \u00XX; leaves room for the terminator and six-byte escape as C does.
+pub fn map_share_client_json_escape(text: [u8], mut out: [u8]) -> i32 {
+    if out.len() < 8 { return 0 }
+    let limit = out.len().to_i32() - 7
+    let used: i32 = 0
+    let index: u64 = 0
+    while index < text.len() && text[index] != 0 && used < limit {
+        let character = text[index].to_u32()
+        if character == 34 || character == 92 {
+            out[used.to_u64()] = 92
+            out[(used + 1).to_u64()] = text[index]
+            used += 2
+        } else if character < 0x20 || character > 0x7e {
+            out[used.to_u64()] = 92
+            out[(used + 1).to_u64()] = 117
+            out[(used + 2).to_u64()] = 48
+            out[(used + 3).to_u64()] = 48
+            out[(used + 4).to_u64()] = map_share_client_hex_char_lower(character >> 4)
+            out[(used + 5).to_u64()] = map_share_client_hex_char_lower(character)
+            used += 6
+        } else {
+            out[used.to_u64()] = text[index]
+            used += 1
+        }
+        index += 1
+    }
+    out[used.to_u64()] = 0
+    used
+}
+
+pub fn map_share_client_build_progress(
+    progress_state: u8, had: u32, size: u32, mut body: [u8]) -> i32 {
+    if body.len() < 12 { return 0 }
+    let index: u64 = 0
+    while index < 12 {
+        body[index] = 0
+        index += 1
+    }
+    body[0] = progress_state
+    map_share_put32(mut body[4..8], had)
+    map_share_put32(mut body[8..12], size)
+    12
+}
+
+pub fn map_share_client_build_request(
+    level: [u8], version: u32, wanted: u8, mut body: [u8]) -> bool {
+    if body.len() < 72 || level.len() == 0 { return false }
+    let index: u64 = 0
+    while index < 72 {
+        body[index] = 0
+        index += 1
+    }
+    let level_length = if level.len() > 63 { 63 } else { level.len() }
+    index = 0
+    while index < level_length && level[index] != 0 {
+        body[index] = level[index]
+        index += 1
+    }
+    map_share_put32(mut body[64..68], version)
+    body[0x44] = wanted
+    true
+}
+
+// fetch_ask_pieces: fill free outstanding slots up to piece_count.
+pub fn map_share_client_schedule_pieces(
+    mut fetch: MapShareClientFetch, mut out_pieces: [u32],
+    maximum: i32) -> i32 {
+    let scheduled: i32 = 0
+    let slot_index: i32 = 0
+    while slot_index < MAP_SHARE_CLIENT_OUTSTANDING &&
+        fetch.next_piece < fetch.piece_count &&
+        scheduled < maximum && scheduled.to_u64() < out_pieces.len() {
+        let slot = fetch.slots[slot_index.to_u64()]
+        if slot.used != 0 {
+            slot_index += 1
+            continue
+        }
+        out_pieces[scheduled.to_u64()] = fetch.next_piece
+        fetch.slots[slot_index.to_u64()] = MapSharePieceSlot {
+            used: 1, pad: [0, 0, 0], piece: fetch.next_piece, received: 0,
+        }
+        fetch.next_piece += 1
+        scheduled += 1
+        slot_index += 1
+    }
+    scheduled
+}
+
+pub fn map_share_client_offer_decision(
+    level_matches: bool, offer_result: u8, file_count: u8,
+    file_index: u8, size: u32, hash_version: u32,
+    expected_version: u32, maximum: u32) -> i32 {
+    if !level_matches { return MAP_SHARE_CLIENT_OFFER_NOT_OURS }
+    if offer_result == MAP_SHARE_CLIENT_OFFER_SHARING_OFF {
+        return MAP_SHARE_CLIENT_OFFER_SHARING_OFF_RESULT
+    }
+    if offer_result != MAP_SHARE_CLIENT_OFFER_OK {
+        return MAP_SHARE_CLIENT_OFFER_UNAVAILABLE_RESULT
+    }
+    if file_count != 1 || file_index != 0 {
+        return MAP_SHARE_CLIENT_OFFER_MALFORMED
+    }
+    if size > maximum || size > MAP_SHARE_CLIENT_MAP_LIMIT {
+        return MAP_SHARE_CLIENT_OFFER_TOO_LARGE
+    }
+    if size == 0 || hash_version != expected_version {
+        return MAP_SHARE_CLIENT_OFFER_WRONG_MAP
+    }
+    MAP_SHARE_CLIENT_OFFER_ACCEPTED
+}
+
+fn map_share_client_bytes_equal(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() { return false }
+    let index: u64 = 0
+    while index < a.len() {
+        if a[index] != b[index] { return false }
+        index += 1
+    }
+    true
+}
+
+pub fn map_share_client_validate_hello(
+    body: [u8], size: i32, hash: [u8]) -> bool {
+    if size != 38 || body.len() < 38 || hash.len() < 32 { return false }
+    if !map_share_client_bytes_equal(body[0..4], b"MHS1") { return false }
+    if body[4] != MAP_SHARE_CLIENT_HELLO_VERSION || body[5] != 1 {
+        return false
+    }
+    map_share_client_bytes_equal(body[6..38], hash[0..32])
+}
+
+pub fn map_share_client_state_frame_action(
+    body: [u8], size: i32) -> i32 {
+    if size < 2 || body.len() < 2 { return MAP_SHARE_CLIENT_STATE_FRAME_IGNORED }
+    if body[0] != 0 { return MAP_SHARE_CLIENT_STATE_FRAME_IGNORED }
+    if body[1] != MAP_SHARE_CLIENT_STATE_ALL {
+        MAP_SHARE_CLIENT_STATE_FRAME_UNAVAILABLE
+    } else {
+        MAP_SHARE_CLIENT_STATE_FRAME_NEED_HASHES
+    }
+}
+
+// hash frame validation and piece-hash accumulation. Complete means the host
+// must verify the whole hash (map_share_file_hash boundary) before setting
+// hashes_checked.
+pub fn map_share_client_hashes_frame(
+    mut fetch: MapShareClientFetch, body: [u8], size: i32,
+    mut hashes: [u8]) -> i32 {
+    if size < 7 || body.len() < 7 || fetch.hashes_checked != 0 {
+        return MAP_SHARE_CLIENT_HASHES_IGNORED
+    }
+    if body[0] != 0 {
+        return MAP_SHARE_CLIENT_HASHES_IGNORED
+    }
+    let first = map_share_get32(body[1..5])
+    let count = map_share_get16(body[5..7])
+    if first != fetch.hash_count ||
+        count == 0 || count > MAP_SHARE_CLIENT_HASHES_PER_FRAME.to_u32() ||
+        size != 7 + (count * MAP_SHARE_CLIENT_HASH_SIZE).to_i32() ||
+        first + count > fetch.piece_count {
+        return MAP_SHARE_CLIENT_HASHES_BAD_DATA
+    }
+    let source_start = 7
+    let count_bytes = (count * MAP_SHARE_CLIENT_HASH_SIZE).to_u64()
+    if source_start + count_bytes.to_i32() > size ||
+        body.len().to_i32() < size ||
+        ((first + count) * MAP_SHARE_CLIENT_HASH_SIZE).to_u64() > hashes.len() {
+        return MAP_SHARE_CLIENT_HASHES_BAD_DATA
+    }
+    let target_start = (first * MAP_SHARE_CLIENT_HASH_SIZE).to_u64()
+    let index: u64 = 0
+    while index < count_bytes {
+        hashes[target_start + index] =
+            body[(source_start + index.to_i32()).to_u64()]
+        index += 1
+    }
+    fetch.hash_count += count
+    if fetch.hash_count == fetch.piece_count {
+        MAP_SHARE_CLIENT_HASHES_COMPLETE
+    } else {
+        MAP_SHARE_CLIENT_HASHES_PARTIAL
+    }
+}
+
+// fetch_block: assemble a block into its requested piece slot. The host
+// verifies the completed piece hash and calls map_share_client_finish_piece.
+pub fn map_share_client_block_accept(
+    mut fetch: MapShareClientFetch, body: [u8], size: i32,
+    mut data: [u8]) -> MapShareClientBlockResult {
+    let result = MapShareClientBlockResult {
+        status: MAP_SHARE_CLIENT_BLOCK_OK, slot_index: -1, piece_size: 0,
+    }
+    if size < 10 || body.len() < size.to_u64() || body[0] != 0 { return result }
+    let piece = map_share_get32(body[1..5])
+    let offset = map_share_get32(body[5..9])
+    let length = size - 9
+    let slot_index: i32 = -1
+    let index: i32 = 0
+    while index < MAP_SHARE_CLIENT_OUTSTANDING {
+        let slot = fetch.slots[index.to_u64()]
+        if slot.used != 0 && slot.piece == piece {
+            slot_index = index
+            break
+        }
+        index += 1
+    }
+    if slot_index < 0 || length > MAP_SHARE_CLIENT_BLOCK_SIZE ||
+        piece >= fetch.piece_count {
+        result.status = MAP_SHARE_CLIENT_BLOCK_NOT_ASKED
+        return result
+    }
+    let piece_offset = piece * MAP_SHARE_CLIENT_PIECE_SIZE
+    let piece_size = if piece_offset >= fetch.size {
+        0
+    } else {
+        let remaining = fetch.size - piece_offset
+        if remaining > MAP_SHARE_CLIENT_PIECE_SIZE {
+            MAP_SHARE_CLIENT_PIECE_SIZE
+        } else { remaining }
+    }
+    let received = fetch.slots[slot_index.to_u64()].received
+    if offset != received ||
+        offset + length.to_u32() > piece_size ||
+        offset + length.to_u32() < offset {
+        result.status = MAP_SHARE_CLIENT_BLOCK_OUT_OF_ORDER
+        return result
+    }
+    if (offset + length.to_u32()).to_u64() > data.len() {
+        result.status = MAP_SHARE_CLIENT_BLOCK_BAD_DATA
+        return result
+    }
+    let index: i32 = 0
+    while index < length {
+        data[(offset + index.to_u32()).to_u64()] =
+            body[(9 + index).to_u64()]
+        index += 1
+    }
+    fetch.slots[slot_index.to_u64()].received =
+        received + length.to_u32()
+    result.slot_index = slot_index
+    result.piece_size = piece_size
+    if received + length.to_u32() < piece_size {
+        result.status = MAP_SHARE_CLIENT_BLOCK_OK
+    } else {
+        result.status = MAP_SHARE_CLIENT_BLOCK_COMPLETE
+    }
+    result
+}
+
+pub fn map_share_client_finish_piece(
+    mut fetch: MapShareClientFetch, slot_index: i32, piece_size: u32,
+    hash_matches: bool) -> bool {
+    if slot_index < 0 || slot_index >= MAP_SHARE_CLIENT_OUTSTANDING ||
+        hash_matches == false {
+        return false
+    }
+    fetch.slots[slot_index.to_u64()].used = 0
+    fetch.had += piece_size
+    true
+}
+
+pub fn map_share_client_join_action(state: i32, rejection: i32,
+                                    elapsed: i32,
+                                    direct_tried: bool) -> i32 {
+    if rejection != 0 {
+        if rejection == 1 {
+            MAP_SHARE_CLIENT_JOIN_FAIL_FULL
+        } else {
+            MAP_SHARE_CLIENT_JOIN_FAIL_REFUSED
+        }
+    } else if state >= 2 {
+        MAP_SHARE_CLIENT_JOIN_JOINED
+    } else if elapsed > MAP_SHARE_CLIENT_JOIN_TIMEOUT {
+        MAP_SHARE_CLIENT_JOIN_FAIL_TIMEOUT
+    } else if state != 0 {
+        MAP_SHARE_CLIENT_JOIN_CONTINUE
+    } else if !direct_tried && elapsed > MAP_SHARE_CLIENT_DIRECT_JOIN_AFTER {
+        MAP_SHARE_CLIENT_JOIN_JOIN_DIRECT
+    } else {
+        MAP_SHARE_CLIENT_JOIN_JOIN_ADDRESS
+    }
+}
+
+pub fn map_share_client_short_form_retry_due(
+    elapsed: i32, short_form: bool, share_extra: bool) -> bool {
+    !short_form && share_extra && elapsed > MAP_SHARE_CLIENT_SHORT_FORM_DELAY
+}
+
+pub fn map_share_client_stream_timeout(
+    silence_ms: i32, piece_ms: i32, keep_alive_ms: i32) -> i32 {
+    if silence_ms > MAP_SHARE_CLIENT_SILENCE_TIMEOUT {
+        MAP_SHARE_CLIENT_TIMEOUT_SILENCE
+    } else if piece_ms > MAP_SHARE_CLIENT_PIECE_TIMEOUT {
+        MAP_SHARE_CLIENT_TIMEOUT_PIECE
+    } else if keep_alive_ms >= MAP_SHARE_CLIENT_KEEP_ALIVE_INTERVAL {
+        MAP_SHARE_CLIENT_TIMEOUT_KEEP_ALIVE
+    } else {
+        MAP_SHARE_CLIENT_TIMEOUT_NONE
+    }
+}
+
+pub fn map_share_client_exit_code(result: [u8]) -> i32 {
+    if map_share_client_bytes_equal(result, b"fetched") {
+        MAP_SHARE_CLIENT_EXIT_FETCHED
+    } else if map_share_client_bytes_equal(result, b"held") {
+        MAP_SHARE_CLIENT_EXIT_HELD
+    } else {
+        MAP_SHARE_CLIENT_EXIT_FAILED
+    }
+}
+
 test "map share client bounds download chunks" {
     let state = map_share_client_empty()
     assert map_share_client_begin_download(mut state, 1, 7, 100)
@@ -61,4 +653,149 @@ test "map share client bounds download chunks" {
     assert !map_share_client_chunk(mut state, 60)
     assert map_share_client_chunk(mut state, 50)
     assert state.downloading == 0
+}
+
+test "map share client parses targets and held versions" {
+    let host = map_share_client_parse_target(b"192.168.1.5")
+    assert host.valid == 1 && host.invite == 0
+    assert host.address == 0xC0A80105 && host.port == 0
+    let ported = map_share_client_parse_target(b"10.0.0.2:5153")
+    assert ported.valid == 1 && ported.address == 0x0A000002
+    assert ported.port == 5153
+    let invite = map_share_client_parse_target(b"host.example")
+    assert invite.valid == 0 && invite.invite == 1
+    let bad_port = map_share_client_parse_target(b"10.0.0.2:70000")
+    assert bad_port.invite == 1
+    let held: [u32; 8] = [0; 8]
+    let count = map_share_client_parse_held_versions(b"1a, 2B ff", mut held)
+    assert count == 3 && held[0] == 26 && held[1] == 43 && held[2] == 255
+    assert map_share_client_held_version(43, held[0..3])
+    assert !map_share_client_held_version(99, held[0..3])
+    assert map_share_client_hash_version([0, 0, 0, 0]) == 1
+    assert map_share_client_hash_version([0x12, 0x34, 0x56, 0x78]) == 0x12345678
+}
+
+test "map share client json escape and progress/request frames" {
+    let escaped: [u8; 32] = [0; 32]
+    let source: [u8; 6] = [34, 92, 10, 65, 126, 0]
+    let used = map_share_client_json_escape(source, mut escaped)
+    assert used == 12
+    assert escaped[0] == 92 && escaped[1] == 34
+    assert escaped[2] == 92 && escaped[3] == 92
+    assert escaped[4] == 92 && escaped[5] == 117
+    assert escaped[8] == 48 && escaped[9] == 97
+    assert escaped[10] == 65 && escaped[11] == 126
+    let body: [u8; 12] = [0; 12]
+    assert map_share_client_build_progress(1, 0x12345678, 100,
+        mut body) == 12
+    assert body[0] == 1 && map_share_get32(body[4..8]) == 0x12345678
+    assert map_share_get32(body[8..12]) == 100
+    let request: [u8; 72] = [0; 72]
+    assert map_share_client_build_request(b"custom_maps\\test", 77,
+        MAP_SHARE_CLIENT_WANT_MAP, mut request)
+    assert request[0] == 99 && map_share_get32(request[64..68]) == 77
+    assert request[0x44] == 1
+}
+
+test "map share client offer, hashes and block transfer" {
+    let offer = map_share_client_offer_decision(true, 0, 1, 0, 1000,
+        0x12345678, 0x12345678, 4096)
+    assert offer == MAP_SHARE_CLIENT_OFFER_ACCEPTED
+    assert map_share_client_offer_decision(false, 0, 1, 0, 1000, 1, 1,
+        4096) == MAP_SHARE_CLIENT_OFFER_NOT_OURS
+    assert map_share_client_offer_decision(true, 1, 1, 0, 1000, 1, 1,
+        4096) == MAP_SHARE_CLIENT_OFFER_SHARING_OFF_RESULT
+    assert map_share_client_offer_decision(true, 0, 2, 0, 1000, 1, 1,
+        4096) == MAP_SHARE_CLIENT_OFFER_MALFORMED
+    assert map_share_client_offer_decision(true, 0, 1, 0, 5000, 1, 1,
+        4096) == MAP_SHARE_CLIENT_OFFER_TOO_LARGE
+    assert map_share_client_offer_decision(true, 0, 1, 0, 1000, 2, 1,
+        4096) == MAP_SHARE_CLIENT_OFFER_WRONG_MAP
+    assert map_share_client_state_frame_action([0, 1], 2) ==
+        MAP_SHARE_CLIENT_STATE_FRAME_NEED_HASHES
+    assert map_share_client_state_frame_action([0, 0], 2) ==
+        MAP_SHARE_CLIENT_STATE_FRAME_UNAVAILABLE
+    let hello: [u8; 38] = [0; 38]
+    hello[0] = 77
+    hello[1] = 72
+    hello[2] = 83
+    hello[3] = 49
+    hello[4] = 1
+    hello[5] = 1
+    hello[6] = 1
+    hello[7] = 2
+    hello[8] = 3
+    let hello_hash: [u8; 32] = [0; 32]
+    hello_hash[0] = 1
+    hello_hash[1] = 2
+    hello_hash[2] = 3
+    assert map_share_client_validate_hello(hello, 38, hello_hash)
+    let fetch = map_share_client_fetch_empty()
+    fetch.piece_count = 2
+    fetch.hashes_checked = 0
+    let hashes: [u8; 64] = [0; 64]
+    let frame: [u8; 39] = [0; 39]
+    frame[0] = 0
+    map_share_put32(mut frame[1..5], 0)
+    map_share_put16(mut frame[5..7], 1)
+    frame[7] = 9
+    let status = map_share_client_hashes_frame(mut fetch, frame, 39,
+        mut hashes)
+    assert status == MAP_SHARE_CLIENT_HASHES_PARTIAL
+    assert fetch.hash_count == 1 && hashes[0] == 9
+    fetch.slots[0] = MapSharePieceSlot {
+        used: 1, pad: [0, 0, 0], piece: 0, received: 0,
+    }
+    fetch.size = 12
+    fetch.piece_count = 1
+    fetch.next_piece = 1
+    let data: [u8; 16] = [0; 16]
+    let out_of_order: [u8; 10] = [0, 0, 0, 0, 0, 5, 0, 0, 0, 7]
+    let accepted = map_share_client_block_accept(mut fetch, out_of_order, 10,
+        mut data)
+    assert accepted.status == MAP_SHARE_CLIENT_BLOCK_OUT_OF_ORDER
+    let full = map_share_client_fetch_empty()
+    full.piece_count = 1
+    full.size = 4
+    full.slots[0] = MapSharePieceSlot {
+        used: 1, pad: [0, 0, 0], piece: 0, received: 0,
+    }
+    let complete_block: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4]
+    let data2: [u8; 4] = [0; 4]
+    let complete = map_share_client_block_accept(mut full, complete_block, 13,
+        mut data2)
+    assert complete.status == MAP_SHARE_CLIENT_BLOCK_COMPLETE
+    assert data2[3] == 4 && complete.piece_size == 4
+    assert map_share_client_finish_piece(mut full, 0, complete.piece_size,
+        true)
+    assert full.had == 4 && full.slots[0].used == 0
+    assert !map_share_client_finish_piece(mut full, 0, 4, false)
+}
+
+test "map share client piece scheduling and timeouts" {
+    let fetch = map_share_client_fetch_empty()
+    fetch.piece_count = 10
+    fetch.next_piece = 0
+    let schedule: [u32; 8] = [0; 8]
+    let count = map_share_client_schedule_pieces(mut fetch, mut schedule, 8)
+    assert count == 8
+    assert schedule[0] == 0 && schedule[7] == 7
+    assert fetch.next_piece == 8 && fetch.slots[7].used == 1
+    assert map_share_client_join_action(0, 0, 6000, false) ==
+        MAP_SHARE_CLIENT_JOIN_JOIN_DIRECT
+    assert map_share_client_join_action(2, 0, 10, false) ==
+        MAP_SHARE_CLIENT_JOIN_JOINED
+    assert map_share_client_join_action(0, 1, 10, false) ==
+        MAP_SHARE_CLIENT_JOIN_FAIL_FULL
+    assert map_share_client_short_form_retry_due(9000, false, true)
+    assert !map_share_client_short_form_retry_due(7000, false, true)
+    assert map_share_client_stream_timeout(30001, 0, 0) ==
+        MAP_SHARE_CLIENT_TIMEOUT_SILENCE
+    assert map_share_client_stream_timeout(0, 60001, 0) ==
+        MAP_SHARE_CLIENT_TIMEOUT_PIECE
+    assert map_share_client_exit_code(b"fetched") ==
+        MAP_SHARE_CLIENT_EXIT_FETCHED
+    assert map_share_client_exit_code(b"held") == MAP_SHARE_CLIENT_EXIT_HELD
+    assert map_share_client_exit_code(b"failed") ==
+        MAP_SHARE_CLIENT_EXIT_FAILED
 }

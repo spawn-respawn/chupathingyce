@@ -1,0 +1,119 @@
+namespace chupa.halo
+
+// Halo campaign alert action (port of games/halo/campaign/ai/action_alert.c).
+// Move-position order selection, alert setup and reach/wait gating are pure.
+
+pub const AI_ACTION_ALERT_MOVE_ORDER_NONE: i32 = 0
+pub const AI_ACTION_ALERT_MOVE_ORDER_REPEAT: i32 = 1
+pub const AI_ACTION_ALERT_MOVE_ORDER_LOOP: i32 = 2
+pub const AI_ACTION_ALERT_MOVE_ORDER_LOOP_BACK_AND_FORTH: i32 = 3
+pub const AI_ACTION_ALERT_MOVE_ORDER_LOOP_RANDOMLY: i32 = 4
+pub const AI_ACTION_ALERT_MOVE_ORDER_RANDOM: i32 = 5
+
+pub const AI_ACTION_ALERT_MAX_MOVE_POSITIONS: u32 = 32
+pub const AI_ACTION_ALERT_POSITION_EPSILON: f32 = 0.25
+pub const AI_ACTION_ALERT_REACH_TOLERANCE_FLOOR: f32 = 0.5
+
+@repr(C) @derive(Copy)
+pub struct AiActionAlertState {
+    move_position_order: i32,
+    target_move_position_index: i32,
+    pending_move_position_index: i32,
+    move_position_increasing: bool,
+    wait_ticks: i32,
+    must_play_animation: bool,
+}
+
+pub fn ai_action_alert_setup(swarm: bool, move_position_order: i32,
+                             initial_move_position_index: i32)
+    -> AiActionAlertState {
+    let mut_order = move_position_order
+    if swarm { mut_order = AI_ACTION_ALERT_MOVE_ORDER_NONE }
+    AiActionAlertState {
+        move_position_order: mut_order,
+        target_move_position_index: -1,
+        pending_move_position_index: initial_move_position_index,
+        move_position_increasing: true,
+        wait_ticks: 0,
+        must_play_animation: false,
+    }
+}
+
+// action_alert_next_position. `unavailable` bitmask marks move positions that
+// are the current position, occupied by a prop, or sequence-mismatched.
+pub fn ai_action_alert_next_position(vehicle_passenger: bool, order: i32,
+                                     current_position_index: i32,
+                                     unavailable_mask: u32, position_count: i32,
+                                     direction_increasing: bool,
+                                     game_time_lsb: bool) -> (i32, bool) {
+    if vehicle_passenger || order == AI_ACTION_ALERT_MOVE_ORDER_NONE {
+        return (-1, direction_increasing)
+    }
+    if order == AI_ACTION_ALERT_MOVE_ORDER_REPEAT &&
+        current_position_index != -1 {
+        return (current_position_index, direction_increasing)
+    }
+    if position_count <= 0 { return (-1, direction_increasing) }
+    let mut_increasing = direction_increasing
+    let mut_next: i32 = current_position_index
+    if mut_next < 0 || mut_next >= position_count { mut_next = 0 }
+    let mut_steps = 0
+    while mut_steps < position_count + 1 {
+        if order == AI_ACTION_ALERT_MOVE_ORDER_LOOP {
+            mut_increasing = true
+        } else if order == AI_ACTION_ALERT_MOVE_ORDER_LOOP_BACK_AND_FORTH {
+            if mut_next == 0 { mut_increasing = true }
+            else if mut_next == position_count - 1 { mut_increasing = false }
+        } else if order == AI_ACTION_ALERT_MOVE_ORDER_LOOP_RANDOMLY {
+            mut_increasing = game_time_lsb
+        }
+        if mut_increasing {
+            mut_next += 1
+            if mut_next >= position_count { mut_next = 0 }
+        } else {
+            mut_next -= 1
+            if mut_next < 0 { mut_next = position_count - 1 }
+        }
+        let bit = (1u32 << (mut_next & 31).to_u32())
+        if (unavailable_mask & bit) == 0 {
+            return (mut_next, mut_increasing)
+        }
+        mut_steps += 1
+    }
+    (-1, mut_increasing)
+}
+
+// action_alert_perform reach decision.
+pub fn ai_action_alert_reached(distance_squared: f32, destination_tolerance: f32)
+    -> bool {
+    let tolerance = if destination_tolerance > 0.5 { destination_tolerance } else { 0.5 }
+    distance_squared <= tolerance * tolerance
+}
+
+test "action alert setup and move position selection" {
+    let setup = ai_action_alert_setup(false, AI_ACTION_ALERT_MOVE_ORDER_LOOP, 3)
+    assert setup.move_position_order == 2
+    assert setup.pending_move_position_index == 3
+    assert setup.move_position_increasing
+    assert setup.target_move_position_index == -1
+    assert ai_action_alert_setup(true, 2, 1).move_position_order == 0
+    // Loop of 4 from 0 -> 1; 1 unavailable -> 2.
+    let next = ai_action_alert_next_position(false, 2, 0, 0b0010, 4, true, false)
+    assert next.0 == 2
+    // Back and forth: at the end turns around.
+    let bounce = ai_action_alert_next_position(false, 3, 3, 0, 4, true, false)
+    assert bounce.0 == 2
+    assert !bounce.1
+    let again = ai_action_alert_next_position(false, 3, 0, 0, 4, false, false)
+    assert again.0 == 1
+    assert again.1
+    let repeat = ai_action_alert_next_position(false, 1, 2, 0, 4, true, false)
+    assert repeat.0 == 2
+    assert ai_action_alert_next_position(true, 2, 0, 0, 4, true, false).0 == -1
+    assert ai_action_alert_next_position(false, 0, 0, 0, 4, true, false).0 == -1
+    let full = ai_action_alert_next_position(false, 2, 0, 0b1111, 4, true, false)
+    assert full.0 == -1
+    assert ai_action_alert_reached(0.24, 0.5)
+    assert !ai_action_alert_reached(0.26, 0.5)
+    assert ai_action_alert_reached(0.24, 0.1)
+}

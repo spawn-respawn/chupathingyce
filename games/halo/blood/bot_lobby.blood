@@ -1,0 +1,599 @@
+namespace chupa.halo
+
+// Local bot-match setup state (port of games/halo/features/bots/bot_lobby.c
+// and bot_lobby.h). Rendering, input events, profile/cache queries and the
+// deferred map transition stay at the host boundary; this module owns the
+// row/value state machine, selector tables, preflight checks and map path.
+
+pub const BOT_LOBBY_ROWS: i32 = 8
+pub const BOT_LOBBY_ROW_Y: i32 = 92
+pub const BOT_LOBBY_ROW_HEIGHT: i32 = 25
+pub const BOT_LOBBY_SETTLE_MS: u32 = 400
+pub const BOT_LOBBY_REPEAT_MS: u32 = 250
+pub const BOT_LOBBY_MAX_BOTS: i16 = 31
+pub const BOT_LOBBY_MAP_COUNT: u32 = 13
+pub const BOT_LOBBY_MODE_COUNT: u32 = 3
+pub const BOT_LOBBY_SKILL_COUNT: u32 = 4
+pub const BOT_LOBBY_WEAPON_COUNT: u32 = 10
+pub const BOT_LOBBY_ASSAULT_RIFLE: i16 = 2
+pub const BOT_LOBBY_PISTOL: i16 = 3
+pub const BOT_LOBBY_MODE_FFA: i16 = 0
+pub const BOT_LOBBY_MODE_TEAM_SLAYER: i16 = 1
+pub const BOT_LOBBY_MODE_CTF: i16 = 2
+
+pub const BOT_LOBBY_STATUS_OK: u32 = 0
+pub const BOT_LOBBY_STATUS_CTF_DISABLED: u32 = 1
+pub const BOT_LOBBY_STATUS_NO_BOTS: u32 = 2
+pub const BOT_LOBBY_STATUS_MAP_UNAVAILABLE: u32 = 3
+pub const BOT_LOBBY_STATUS_INVALID_SETTINGS: u32 = 4
+pub const BOT_LOBBY_STATUS_DISABLED: u32 = 5
+
+pub const BOT_LOBBY_ACTION_NONE: u32 = 0
+pub const BOT_LOBBY_ACTION_CLOSE: u32 = 1
+pub const BOT_LOBBY_ACTION_START: u32 = 2
+
+pub const BOT_LOBBY_BUTTON_BACK: u32 = 0
+pub const BOT_LOBBY_BUTTON_UP: u32 = 1
+pub const BOT_LOBBY_BUTTON_DOWN: u32 = 2
+pub const BOT_LOBBY_BUTTON_LEFT: u32 = 3
+pub const BOT_LOBBY_BUTTON_RIGHT: u32 = 4
+pub const BOT_LOBBY_BUTTON_ACCEPT: u32 = 5
+pub const BOT_LOBBY_BUTTON_START: u32 = 6
+
+pub const BOT_LOBBY_TARGET_NONE: i32 = -1
+pub const BOT_LOBBY_TARGET_BACK: i32 = 0
+pub const BOT_LOBBY_TARGET_LEFT: i32 = 1
+pub const BOT_LOBBY_TARGET_RIGHT: i32 = 2
+pub const BOT_LOBBY_TARGET_ACCEPT: i32 = 3
+pub const BOT_LOBBY_TARGET_START: i32 = 4
+
+pub const BOT_LOBBY_ROW_LABEL_MAX: u32 = 24
+
+@repr(C) @derive(Copy)
+pub struct BotLobbyState {
+    active: bool,
+    row: i16,
+    values: [i16; 8],
+    opened_ms: u32,
+    status_code: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotLobbyMatchSettings {
+    valid: bool,
+    friendly_count: i32,
+    enemy_count: i32,
+    skill: i32,
+    mode: i16,
+    map_index: i16,
+    custom_loadout: bool,
+    primary_weapon: i16,
+    secondary_weapon: i16,
+}
+
+fn bot_lobby_empty_values() -> [i16; 8] {
+    [0, 0, 0, 0, 0, 0, 0, 0]
+}
+
+pub fn bot_lobby_state_new() -> BotLobbyState {
+    BotLobbyState {
+        active: false, row: 0, values: bot_lobby_empty_values(),
+        opened_ms: 0, status_code: BOT_LOBBY_STATUS_DISABLED,
+    }
+}
+
+pub fn bot_lobby_map_id(index: u32) -> [u8] {
+    match index {
+        0 => b"bloodgulch",
+        1 => b"beavercreek",
+        2 => b"boardingaction",
+        3 => b"carousel",
+        4 => b"chillout",
+        5 => b"damnation",
+        6 => b"hangemhigh",
+        7 => b"longest",
+        8 => b"prisoner",
+        9 => b"putput",
+        10 => b"ratrace",
+        11 => b"sidewinder",
+        12 => b"wizard",
+        _ => b"",
+    }
+}
+
+pub fn bot_lobby_map_name(index: u32) -> [u8] {
+    match index {
+        0 => b"Blood Gulch",
+        1 => b"Battle Creek",
+        2 => b"Boarding Action",
+        3 => b"Derelict",
+        4 => b"Chill Out",
+        5 => b"Damnation",
+        6 => b"Hang 'Em High",
+        7 => b"Longest",
+        8 => b"Prisoner",
+        9 => b"Chiron TL-34",
+        10 => b"Rat Race",
+        11 => b"Sidewinder",
+        12 => b"Wizard",
+        _ => b"",
+    }
+}
+
+// mp_map_grafix frames in the same order as the map table.
+pub fn bot_lobby_map_frame(index: u32) -> i16 {
+    let frames: [i16; 13] = [9, 0, 8, 7, 6, 2, 5, 12, 4, 11, 3, 1, 10]
+    if index < BOT_LOBBY_MAP_COUNT { frames[index.to_u64()] } else { -1 }
+}
+
+pub fn bot_lobby_mode_name(index: u32) -> [u8] {
+    match index {
+        0 => b"FFA Slayer",
+        1 => b"Team Slayer",
+        2 => b"CTF (experimental)",
+        _ => b"",
+    }
+}
+
+pub fn bot_lobby_variant(index: u32) -> [u8] {
+    match index {
+        0 => b"slayer",
+        1 => b"team_slayer",
+        2 => b"ctf",
+        _ => b"",
+    }
+}
+
+pub fn bot_lobby_skill_name(index: u32) -> [u8] {
+    match index {
+        0 => b"Recruit",
+        1 => b"Marine",
+        2 => b"ODST",
+        3 => b"Spartan",
+        _ => b"",
+    }
+}
+
+pub fn bot_lobby_weapon_name(index: u32) -> [u8] {
+    match index {
+        0 => b"None",
+        1 => b"Random",
+        2 => b"Assault Rifle",
+        3 => b"Magnum",
+        4 => b"Shotgun",
+        5 => b"Sniper Rifle",
+        6 => b"Rocket Launcher",
+        7 => b"Plasma Pistol",
+        8 => b"Plasma Rifle",
+        9 => b"Needler",
+        _ => b"",
+    }
+}
+
+pub fn bot_lobby_row_label(row: u32) -> [u8] {
+    match row {
+        0 => b"MAP",
+        1 => b"GAME MODE",
+        2 => b"FRIENDLY BOTS",
+        3 => b"ENEMY BOTS",
+        4 => b"BOT DIFFICULTY",
+        5 => b"STARTING LOADOUT",
+        6 => b"PRIMARY WEAPON",
+        7 => b"SECONDARY WEAPON",
+        _ => b"",
+    }
+}
+
+pub fn bot_lobby_status_text(code: u32) -> [u8] {
+    match code {
+        0 => b"",
+        1 => b"Experimental CTF is disabled.",
+        2 => b"Add at least one bot.",
+        3 => b"Map unavailable: check your Xbox maps.",
+        4 => b"Invalid bot match settings.",
+        _ => b"",
+    }
+}
+
+fn bot_lobby_ascii_equal(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() { return false }
+    let index: u64 = 0
+    while index < a.len() {
+        let ca = if a[index] >= 65 && a[index] <= 90 {
+            a[index] + 32
+        } else { a[index] }
+        let cb = if b[index] >= 65 && b[index] <= 90 {
+            b[index] + 32
+        } else { b[index] }
+        if ca != cb { return false }
+        index += 1
+    }
+    true
+}
+
+pub fn bot_lobby_skill_index(name: [u8]) -> i32 {
+    let index: u32 = 0
+    while index < BOT_LOBBY_SKILL_COUNT {
+        if bot_lobby_ascii_equal(name, bot_lobby_skill_name(index)) {
+            return index.to_i32()
+        }
+        index += 1
+    }
+    -1
+}
+
+fn bot_lobby_pin(value: i32, minimum: i32, maximum: i32) -> i32 {
+    if value < minimum { minimum } else if value > maximum { maximum } else { value }
+}
+
+// bot_lobby_open: default match (Team Slayer, one enemy bot, Marine skill,
+// Assault Rifle + Magnum), applying a configured bots.count/skill pair.
+pub fn bot_lobby_open(skill_name: [u8], configured_bots: i32,
+                      opened_ms: u32) -> BotLobbyState {
+    let state = bot_lobby_state_new()
+    state.active = true
+    state.opened_ms = opened_ms
+    state.status_code = BOT_LOBBY_STATUS_OK
+    state.values[1] = BOT_LOBBY_MODE_TEAM_SLAYER
+    state.values[3] = bot_lobby_pin(configured_bots, 1, 31).to_i16()
+    state.values[4] = 1
+    state.values[6] = BOT_LOBBY_ASSAULT_RIFLE
+    state.values[7] = BOT_LOBBY_PISTOL
+    let skill = bot_lobby_skill_index(skill_name)
+    if skill >= 0 { state.values[4] = skill.to_i16() }
+    state
+}
+
+pub fn bot_lobby_row_mutable(state: BotLobbyState, row: i16) -> bool {
+    if row < 0 || row >= BOT_LOBBY_ROWS.to_i16() { return false }
+    let index = row.to_u64()
+    if row == 2 && state.values[1] == 0 { return false }
+    if (row == 6 || row == 7) && state.values[5] == 0 { return false }
+    let _ = index
+    true
+}
+
+// bot_lobby_change: bounded count steppers for the two bot rows and wrapping
+// selectors elsewhere; switching to FFA folds friendly bots into enemies.
+pub fn bot_lobby_change(mut state: BotLobbyState, direction: i16,
+                        ctf_enabled: bool) -> bool {
+    let row = state.row
+    if !bot_lobby_row_mutable(state, row) { return false }
+    let maximum: [i16; 8] = [
+        (BOT_LOBBY_MAP_COUNT - 1).to_i16(),
+        if ctf_enabled { 2 } else { 1 },
+        BOT_LOBBY_MAX_BOTS, BOT_LOBBY_MAX_BOTS,
+        (BOT_LOBBY_SKILL_COUNT - 1).to_i16(), 1,
+        (BOT_LOBBY_WEAPON_COUNT - 1).to_i16(),
+        (BOT_LOBBY_WEAPON_COUNT - 1).to_i16(),
+    ]
+    let index = row.to_u64()
+    let limit = if row == 2 || row == 3 {
+        if row == 2 && state.values[1] == 0 { return false }
+        if row == 2 {
+            BOT_LOBBY_MAX_BOTS - state.values[3]
+        } else {
+            BOT_LOBBY_MAX_BOTS - state.values[2]
+        }
+    } else {
+        maximum[index]
+    }
+    let changed: i16 = if row == 2 || row == 3 {
+        bot_lobby_pin(state.values[index].to_i32() + direction.to_i32(),
+            0, limit.to_i32()).to_i16()
+    } else {
+        let width = limit.to_i32() + 1
+        let wrapped = (state.values[index].to_i32() + direction.to_i32() +
+            width) % width
+        wrapped.to_i16()
+    }
+    state.values[index] = changed
+    if row == 1 && state.values[1] == 0 {
+        state.values[3] += state.values[2]
+        state.values[2] = 0
+    }
+    state.status_code = BOT_LOBBY_STATUS_OK
+    true
+}
+
+pub fn bot_lobby_move_row(mut state: BotLobbyState, delta: i16) {
+    let next = state.row.to_i32() + delta.to_i32()
+    state.row = bot_lobby_pin(next, 0, BOT_LOBBY_ROWS).to_i16()
+}
+
+// bot_lobby_press after the settle delay. Returns BOT_LOBBY_ACTION_*.
+pub fn bot_lobby_press(mut state: BotLobbyState, button: u32,
+                       now_ms: u32, ctf_enabled: bool) -> u32 {
+    if !state.active { return BOT_LOBBY_ACTION_NONE }
+    if now_ms < state.opened_ms ||
+        now_ms - state.opened_ms < BOT_LOBBY_SETTLE_MS {
+        return BOT_LOBBY_ACTION_NONE
+    }
+    if button == BOT_LOBBY_BUTTON_BACK {
+        state.active = false
+        return BOT_LOBBY_ACTION_CLOSE
+    } else if button == BOT_LOBBY_BUTTON_UP {
+        bot_lobby_move_row(mut state, -1)
+    } else if button == BOT_LOBBY_BUTTON_DOWN {
+        bot_lobby_move_row(mut state, 1)
+    } else if button == BOT_LOBBY_BUTTON_LEFT {
+        let _ = bot_lobby_change(mut state, -1, ctf_enabled)
+    } else if button == BOT_LOBBY_BUTTON_RIGHT {
+        let _ = bot_lobby_change(mut state, 1, ctf_enabled)
+    } else if button == BOT_LOBBY_BUTTON_ACCEPT {
+        if state.row == BOT_LOBBY_ROWS.to_i16() {
+            return BOT_LOBBY_ACTION_START
+        }
+        let _ = bot_lobby_change(mut state, 1, ctf_enabled)
+    } else if button == BOT_LOBBY_BUTTON_START {
+        return BOT_LOBBY_ACTION_START
+    }
+    BOT_LOBBY_ACTION_NONE
+}
+
+// XML screen shares the overlay's state but does not open the overlay itself.
+pub fn bot_lobby_xml_open(skill_name: [u8], configured_bots: i32,
+                          opened_ms: u32) -> BotLobbyState {
+    let state = bot_lobby_open(skill_name, configured_bots, opened_ms)
+    state.active = false
+    state
+}
+
+pub fn bot_lobby_xml_change(mut state: BotLobbyState, row: i16,
+                            direction: i16, ctf_enabled: bool) -> bool {
+    if row < 0 || row >= BOT_LOBBY_ROWS.to_i16() ||
+        (direction != -1 && direction != 1) {
+        return false
+    }
+    state.row = row
+    bot_lobby_change(mut state, direction, ctf_enabled)
+}
+
+// Footer pointer hit regions from bot_lobby_pointer.
+pub fn bot_lobby_pointer_footer_target(click_x: i32, click_y: i32) -> i32 {
+    if click_y < 444 { return BOT_LOBBY_TARGET_NONE }
+    if click_x >= 37 && click_x <= 113 { return BOT_LOBBY_TARGET_BACK }
+    if click_x >= 171 && click_x < 192 { return BOT_LOBBY_TARGET_LEFT }
+    if click_x >= 192 && click_x <= 288 { return BOT_LOBBY_TARGET_RIGHT }
+    if click_x >= 335 && click_x <= 430 { return BOT_LOBBY_TARGET_ACCEPT }
+    if click_x >= 460 && click_x <= 603 { return BOT_LOBBY_TARGET_START }
+    BOT_LOBBY_TARGET_NONE
+}
+
+// List pointer hit row; ROWS (8) is the start button row.
+pub fn bot_lobby_pointer_row(click_x: i32, click_y: i32) -> i32 {
+    if click_x < 37 || click_x > 37 + 566 { return -1 }
+    if click_y < BOT_LOBBY_ROW_Y { return -1 }
+    let row = (click_y - BOT_LOBBY_ROW_Y) / BOT_LOBBY_ROW_HEIGHT
+    if row > BOT_LOBBY_ROWS { -1 } else { row }
+}
+
+pub fn bot_lobby_pointer_value_change(click_x: i32) -> i16 {
+    if click_x < 345 { 0 }
+    else if click_x < 468 { -1 } else { 1 }
+}
+
+fn bot_lobby_bytes_at(bytes: [u8], at: u64, text: [u8]) -> bool {
+    if at + text.len() > bytes.len() { return false }
+    let i: u64 = 0
+    while i < text.len() {
+        if bytes[at + i] != text[i] { return false }
+        i += 1
+    }
+    true
+}
+
+// "levels\\test\\<map>\\<map>" exactly as start_match composes it.
+pub fn bot_lobby_map_path(map_index: u32, mut out: [u8]) -> i32 {
+    let id = bot_lobby_map_id(map_index)
+    if id.len() == 0 || out.len() == 0 { return -1 }
+    let prefix = b"levels\\test\\"
+    let total = prefix.len() + id.len() + 1 + id.len()
+    if total + 1 > out.len() { return -1 }
+    let mut_at = 0u64
+    let i: u64 = 0
+    while i < prefix.len() { out[i] = prefix[i]; i += 1 }
+    mut_at = prefix.len()
+    let j: u64 = 0
+    while j < id.len() { out[mut_at + j] = id[j]; j += 1 }
+    out[mut_at + id.len()] = 92
+    mut_at += id.len() + 1
+    let k: u64 = 0
+    while k < id.len() { out[mut_at + k] = id[k]; k += 1 }
+    out[mut_at + id.len()] = 0
+    total.to_i32()
+}
+
+pub fn bot_lobby_match_settings(state: BotLobbyState) -> BotLobbyMatchSettings {
+    let invalid = BotLobbyMatchSettings {
+        valid: false, friendly_count: 0, enemy_count: 0, skill: 0, mode: 0,
+        map_index: 0, custom_loadout: false, primary_weapon: 0,
+        secondary_weapon: 0,
+    }
+    let map = state.values[0]
+    let mode = state.values[1]
+    let friendly = state.values[2]
+    let enemy = state.values[3]
+    let skill = state.values[4]
+    let loadout = state.values[5]
+    let primary = state.values[6]
+    let secondary = state.values[7]
+    if map < 0 || map.to_u32() >= BOT_LOBBY_MAP_COUNT ||
+        mode < 0 || mode.to_u32() >= BOT_LOBBY_MODE_COUNT ||
+        friendly < 0 || enemy < 0 || friendly > BOT_LOBBY_MAX_BOTS ||
+        enemy > BOT_LOBBY_MAX_BOTS ||
+        friendly.to_i32() + enemy.to_i32() > BOT_LOBBY_MAX_BOTS.to_i32() ||
+        skill < 0 || skill.to_u32() >= BOT_LOBBY_SKILL_COUNT ||
+        loadout < 0 || loadout > 1 ||
+        primary < 0 || primary.to_u32() >= BOT_LOBBY_WEAPON_COUNT ||
+        secondary < 0 || secondary.to_u32() >= BOT_LOBBY_WEAPON_COUNT {
+        return invalid
+    }
+    BotLobbyMatchSettings {
+        valid: true,
+        friendly_count: friendly.to_i32(),
+        enemy_count: enemy.to_i32(),
+        skill: skill.to_i32(),
+        mode: mode,
+        map_index: map,
+        custom_loadout: loadout != 0,
+        primary_weapon: primary,
+        secondary_weapon: secondary,
+    }
+}
+
+// start_match's ordered preflight checks; map_present/plays_multiplayer come
+// from the cache adapter. Returns BOT_LOBBY_STATUS_*.
+pub fn bot_lobby_preflight(state: BotLobbyState, ctf_enabled: bool,
+                           map_present: bool, map_plays_multiplayer: bool,
+                           mut status: [u32]) -> u32 {
+    let code = if state.values[1] == BOT_LOBBY_MODE_CTF && !ctf_enabled {
+        BOT_LOBBY_STATUS_CTF_DISABLED
+    } else if state.values[2] == 0 && state.values[3] == 0 {
+        BOT_LOBBY_STATUS_NO_BOTS
+    } else if !map_present || !map_plays_multiplayer {
+        BOT_LOBBY_STATUS_MAP_UNAVAILABLE
+    } else if !bot_lobby_match_settings(state).valid {
+        BOT_LOBBY_STATUS_INVALID_SETTINGS
+    } else {
+        BOT_LOBBY_STATUS_OK
+    }
+    if status.len() > 0 { status[0] = code }
+    code
+}
+
+test "bot lobby opens defaults and changes selectors" {
+    let state = bot_lobby_open(b"Marine", 4, 1000)
+    assert state.active
+    assert state.values[0] == 0 && state.values[1] == 1
+    assert state.values[2] == 0 && state.values[3] == 4
+    assert state.values[4] == 1 && state.values[5] == 0
+    assert state.values[6] == BOT_LOBBY_ASSAULT_RIFLE
+    assert state.values[7] == BOT_LOBBY_PISTOL
+    assert bot_lobby_skill_index(b"spartan") == 3
+    assert bot_lobby_skill_index(b"nope") < 0
+    assert bot_lobby_map_frame(0) == 9 && bot_lobby_map_frame(11) == 1
+    assert bot_lobby_row_mutable(state, 0)
+    assert bot_lobby_row_mutable(state, 2)
+    assert !bot_lobby_row_mutable(state, 6)
+    state.values[5] = 1
+    assert bot_lobby_row_mutable(state, 6)
+    state.values[1] = 0
+    assert !bot_lobby_row_mutable(state, 2)
+    assert bot_lobby_bytes_at(bot_lobby_map_name(0), 0, b"Blood Gulch")
+    assert bot_lobby_bytes_at(bot_lobby_variant(1), 0, b"team_slayer")
+}
+
+test "bot lobby selectors wrap, count-cap and migrate FFA" {
+    let state = bot_lobby_open(b"odst", 4, 1000)
+    state.row = 0
+    assert bot_lobby_change(mut state, -1, true)
+    assert state.values[0] == 12
+    assert bot_lobby_change(mut state, 1, true)
+    assert state.values[0] == 0
+    state.row = 2
+    assert bot_lobby_change(mut state, 1, true)
+    assert state.values[2] == 1
+    assert bot_lobby_change(mut state, 1, true)
+    assert state.values[2] == 2
+    // Enemy count cannot exceed the remaining 31-slot budget.
+    state.values[3] = 29
+    assert bot_lobby_change(mut state, 1, true)
+    assert state.values[2] == 2
+    assert bot_lobby_change(mut state, -1, true)
+    assert state.values[2] == 1
+    // Switching Team Slayer to FFA folds friendly bots into the enemy side.
+    state.values[3] = 4
+    state.values[2] = 2
+    state.row = 1
+    assert bot_lobby_change(mut state, 1, false)
+    assert state.values[1] == 0
+    assert state.values[2] == 0 && state.values[3] == 6
+    // CTF selector falls back to Team Slayer when CTF admission is disabled.
+    let ctf_state = bot_lobby_open(b"recruit", 1, 0)
+    ctf_state.row = 1
+    assert bot_lobby_change(mut ctf_state, 1, true)
+    assert ctf_state.values[1] == 2
+    assert bot_lobby_change(mut ctf_state, 1, true)
+    assert ctf_state.values[1] == 0
+    ctf_state.values[1] = 1
+    assert bot_lobby_change(mut ctf_state, 1, false)
+    assert ctf_state.values[1] == 0
+}
+
+test "bot lobby press, xml, pointer and map paths" {
+    let state = bot_lobby_open(b"spartan", 3, 1000)
+    assert bot_lobby_press(mut state, BOT_LOBBY_BUTTON_START, 1200, false) ==
+        BOT_LOBBY_ACTION_NONE
+    bot_lobby_move_row(mut state, 1) // row 0 -> 1
+    assert state.row == 1
+    assert bot_lobby_press(mut state, BOT_LOBBY_BUTTON_START, 1400, false) ==
+        BOT_LOBBY_ACTION_START
+    state.row = BOT_LOBBY_ROWS.to_i16()
+    assert bot_lobby_press(mut state, BOT_LOBBY_BUTTON_ACCEPT, 1500, false) ==
+        BOT_LOBBY_ACTION_START
+    assert bot_lobby_press(mut state, BOT_LOBBY_BUTTON_BACK, 1500, false) ==
+        BOT_LOBBY_ACTION_CLOSE
+    assert !state.active
+    let xml = bot_lobby_xml_open(b"marine", 2, 10)
+    assert !xml.active
+    assert bot_lobby_xml_change(mut xml, 2, 1, false)
+    assert xml.values[2] == 1
+    assert !bot_lobby_xml_change(mut xml, 8, 1, false)
+    assert !bot_lobby_xml_change(mut xml, 2, 2, false)
+    assert bot_lobby_pointer_footer_target(50, 460) == BOT_LOBBY_TARGET_BACK
+    assert bot_lobby_pointer_footer_target(175, 460) == BOT_LOBBY_TARGET_LEFT
+    assert bot_lobby_pointer_footer_target(240, 460) == BOT_LOBBY_TARGET_RIGHT
+    assert bot_lobby_pointer_footer_target(350, 460) == BOT_LOBBY_TARGET_ACCEPT
+    assert bot_lobby_pointer_footer_target(500, 460) == BOT_LOBBY_TARGET_START
+    assert bot_lobby_pointer_footer_target(10, 460) == BOT_LOBBY_TARGET_NONE
+    assert bot_lobby_pointer_row(100, 100) == 0
+    assert bot_lobby_pointer_row(100, 100 + 25 * 8) == 8
+    assert bot_lobby_pointer_row(100, 100 + 25 * 9) == -1
+    assert bot_lobby_pointer_value_change(350) == -1
+    assert bot_lobby_pointer_value_change(500) == 1
+    let path: [u8; 64] = [0; 64]
+    let length = bot_lobby_map_path(0, mut path)
+    assert length > 0
+    assert bot_lobby_bytes_at(path, 0, b"levels\\test\\bloodgulch\\bloodgulch")
+    assert path[length.to_u64()] == 0
+    let small: [u8; 4] = [0; 4]
+    assert bot_lobby_map_path(0, mut small) < 0
+    assert bot_lobby_map_path(99, mut path) < 0
+}
+
+test "bot lobby preflight and match settings" {
+    let state = bot_lobby_open(b"odst", 3, 0)
+    let status: [u32; 1] = [0]
+    assert bot_lobby_preflight(state, true, true, true, mut status) ==
+        BOT_LOBBY_STATUS_OK
+    assert status[0] == BOT_LOBBY_STATUS_OK
+    let settings = bot_lobby_match_settings(state)
+    assert settings.valid && settings.friendly_count == 0 &&
+        settings.enemy_count == 3 && settings.skill == 2
+    assert !settings.custom_loadout && settings.primary_weapon == 2 &&
+        settings.secondary_weapon == 3
+    state.values[1] = 2
+    assert bot_lobby_preflight(state, false, true, true, mut status) ==
+        BOT_LOBBY_STATUS_CTF_DISABLED
+    assert bot_lobby_status_text(status[0]) == b"Experimental CTF is disabled."
+    state.values[1] = 1
+    state.values[3] = 0
+    assert bot_lobby_preflight(state, true, true, true, mut status) ==
+        BOT_LOBBY_STATUS_NO_BOTS
+    assert bot_lobby_status_text(status[0]) == b"Add at least one bot."
+    state.values[3] = 2
+    assert bot_lobby_preflight(state, true, false, true, mut status) ==
+        BOT_LOBBY_STATUS_MAP_UNAVAILABLE
+    assert bot_lobby_preflight(state, true, true, false, mut status) ==
+        BOT_LOBBY_STATUS_MAP_UNAVAILABLE
+    state.values[2] = 30
+    state.values[3] = 2
+    assert !bot_lobby_match_settings(state).valid
+    assert bot_lobby_preflight(state, true, true, true, mut status) ==
+        BOT_LOBBY_STATUS_INVALID_SETTINGS
+    state.values[2] = 0
+    state.values[3] = 2
+    state.values[4] = 4
+    assert !bot_lobby_match_settings(state).valid
+}

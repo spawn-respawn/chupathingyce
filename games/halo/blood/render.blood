@@ -1,10 +1,65 @@
 namespace chupa.halo
 
-// Render frame policy (port of games/halo/render/render.c core frame state and
-// visibility). GPU submission stays the platform renderer bridge.
+// Render frame, tuning and fog policy (port of games/halo/render/render.c and
+// render.h). GPU submission, window/rasterizer lifecycle and platform logging
+// stay in the renderer bridge; the knobs, culling policy, frame sequencing and
+// fog camera limits are pure.
 
 pub const RENDER_MAXIMUM_LOCAL_PLAYERS: u32 = 4
 pub const RENDER_CAMERA_MAXIMUM_FRUSTUMS: u32 = 4
+pub const RENDER_MAXIMUM_RENDERED_CLUSTERS: u32 = 128
+pub const RENDER_MAXIMUM_RENDERED_ENVIRONMENT_SURFACES: u32 = 32767
+pub const RENDER_MAXIMUM_SURFACES_PER_STRUCTURE: u32 = 131072
+pub const RENDER_MAXIMUM_RENDERED_LIGHTS: u32 = 512
+pub const RENDER_MAXIMUM_LIGHTS_PER_MAP: u32 = 896
+pub const RENDER_MAXIMUM_RENDERED_DISTANT_LIGHTS: u32 = 2
+pub const RENDER_MAXIMUM_RENDERED_POINT_LIGHTS: u32 = 2
+pub const RENDER_MAXIMUM_LENS_FLARES_PER_LIGHT: u32 = 8
+pub const RENDER_MAXIMUM_QUEUED_LENS_FLARES: u32 = 8
+
+pub const RENDER_TUNING_SPECULAR_BIT: u32 = 1
+pub const RENDER_TUNING_REFLECTIONS_BIT: u32 = 2
+pub const RENDER_TUNING_DETAIL_OBJECTS_BIT: u32 = 4
+pub const RENDER_TUNING_DECALS_BIT: u32 = 8
+pub const RENDER_TUNING_WEATHER_BIT: u32 = 16
+pub const RENDER_TUNING_PASS_COUNT: i32 = 5
+
+pub const RENDER_TUNING_LIGHTS_COUNT: i32 = 0
+pub const RENDER_TUNING_SHINE_COUNT: i32 = 1
+pub const RENDER_TUNING_PARTICLES_COUNT: i32 = 2
+pub const RENDER_TUNING_SPRITES_COUNT: i32 = 3
+pub const RENDER_TUNING_SHADOWS_COUNT: i32 = 4
+pub const RENDER_TUNING_OBJECTS_COUNT: i32 = 5
+pub const RENDER_TUNING_COUNT_COUNT: i32 = 6
+
+pub const RENDER_TUNING_NETWORK_PARTICLES: i32 = 1024
+pub const RENDER_TUNING_SAID_FRAMES: i32 = 300
+
+pub const RENDER_OBJECT_TYPE_BIPED: i16 = 0
+pub const RENDER_OBJECT_TYPE_VEHICLE: i16 = 1
+pub const RENDER_OBJECT_TYPE_WEAPON: i16 = 2
+pub const RENDER_OBJECT_TYPE_EQUIPMENT: i16 = 3
+pub const RENDER_OBJECT_TYPE_GARBAGE: i16 = 4
+pub const RENDER_OBJECT_TYPE_PROJECTILE: i16 = 5
+pub const RENDER_OBJECT_TYPE_SCENERY: i16 = 6
+pub const RENDER_OBJECT_TYPE_MACHINE: i16 = 7
+pub const RENDER_OBJECT_TYPE_CONTROL: i16 = 8
+pub const RENDER_OBJECT_TYPE_LIGHT_FIXTURE: i16 = 9
+pub const RENDER_OBJECT_TYPE_PLACEHOLDER: i16 = 10
+pub const RENDER_OBJECT_TYPE_SOUND_SCENERY: i16 = 11
+pub const RENDER_OBJECT_TYPE_COUNT: i16 = 12
+
+pub const RENDER_OBJECT_MASK_GARBAGE: u32 = 16
+pub const RENDER_OBJECT_MASK_UNIT: u32 = 3
+pub const RENDER_OBJECT_MASK_PROJECTILE: u32 = 32
+
+pub const RENDER_PLANAR_FOG_MODE_FULLY_FOGGED: i32 = 2
+pub const RENDER_DEFAULT_Z_NEAR: f32 = 0.0625
+pub const RENDER_DEFAULT_Z_FAR: f32 = 1024.0
+
+pub const RENDER_WINDOW_TYPE_CONSOLE: i32 = 0
+pub const RENDER_WINDOW_TYPE_NONPLAYER: i32 = 1
+pub const RENDER_WINDOW_TYPE_PLAYER: i32 = 2
 
 @repr(C) @derive(Copy)
 pub struct RenderFrameState {
@@ -14,10 +69,78 @@ pub struct RenderFrameState {
     frame_index: u32,
     local_player_count: i32,
     visible_cluster_count: i32,
+    contrails_enabled: u8,
+    particles_enabled: u8,
+    particle_systems_enabled: u8,
+    weather_particle_systems_enabled: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderRgbColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderFog {
+    atmospheric_color: RenderRgbColor,
+    atmospheric_minimum_distance: f32,
+    atmospheric_maximum_distance: f32,
+    atmospheric_maximum_density: f32,
+    planar_mode: i32,
+    planar_maximum_distance: f32,
+    screen_external_intensity: f32,
+    runtime_flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderFogView {
+    z_near: f32,
+    z_far: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderRect2D {
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderTuningKnobs {
+    particle_thinning: i16,
+    effects: i16,
+    shadow_pixels: f32,
+    cull_pixels: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderTuningState {
+    particle_thinning: i16,
+    effects: i16,
+    shadow_pixels: f32,
+    cull_pixels: f32,
+    network_game: u8,
+    replay: u8,
+    pad: [u8; 2],
+    passes_left_out: u32,
+    said_held: i32,
+    counts: [i32; 6],
+    counted_frames: i32,
+    passes_left_out_frames: [i32; 5],
+    counted_network_game: u8,
+    pad2: [u8; 3],
 }
 
 pub fn render_frame_state_empty() -> RenderFrameState {
-    RenderFrameState { initialized: 0, effects_enabled: 1, pad: [0, 0], frame_index: 0, local_player_count: 0, visible_cluster_count: 0 }
+    RenderFrameState {
+        initialized: 0, effects_enabled: 1, pad: [0, 0], frame_index: 0,
+        local_player_count: 0, visible_cluster_count: 0,
+        contrails_enabled: 1, particles_enabled: 1,
+        particle_systems_enabled: 1, weather_particle_systems_enabled: 1,
+    }
 }
 
 pub fn render_initialize_for_new_map(mut state: RenderFrameState) {
@@ -27,12 +150,306 @@ pub fn render_initialize_for_new_map(mut state: RenderFrameState) {
     state.visible_cluster_count = 0
 }
 
+pub fn render_effects_enable(mut state: RenderFrameState, enable: bool) {
+    let value: u8 = if enable { 1 } else { 0 }
+    state.effects_enabled = value
+    state.contrails_enabled = value
+    state.particles_enabled = value
+    state.particle_systems_enabled = value
+    state.weather_particle_systems_enabled = value
+}
+
+pub fn render_frame_begin(mut state: RenderFrameState,
+                          time_delta_since_tick_sec: f32) {
+    state.frame_index += 1
+    let _ = time_delta_since_tick_sec
+}
+
+// render_location_visible over render.visible_cluster_flags.
+pub fn render_location_visible_flags(visible_cluster_flags: [u32],
+                                     cluster_index: i32) -> bool {
+    if cluster_index < 0 { return false }
+    let word = cluster_index.to_u32() >> 5
+    if word.to_u64() >= visible_cluster_flags.len() { return false }
+    (visible_cluster_flags[word.to_u64()] &
+        (1u32 << (cluster_index.to_u32() & 31))) != 0
+}
+
 pub fn render_location_visible(visible: bool, cluster_index: i32) -> bool {
     visible && cluster_index >= 0
 }
 
 pub fn render_tuning_count(count: i32, maximum: i32) -> i32 {
-    if count < 0 { 0 } else if count > maximum { maximum } else { count }
+    if count < 0 { 0 }
+    else if count > maximum { maximum }
+    else { count }
+}
+
+pub fn render_window_kind(console_window: bool,
+                          local_player_index: i32) -> i32 {
+    if console_window {
+        RENDER_WINDOW_TYPE_CONSOLE
+    } else if local_player_index >= 0 {
+        RENDER_WINDOW_TYPE_PLAYER
+    } else {
+        RENDER_WINDOW_TYPE_NONPLAYER
+    }
+}
+
+pub fn render_tuning_knobs_clamp(particle_thinning: i32, effects: i32,
+                                 shadow_pixels: i32,
+                                 cull_pixels: i32) -> RenderTuningKnobs {
+    let thickness = if particle_thinning < 1 { 1 } else if particle_thinning > 4 {
+        4
+    } else { particle_thinning }
+    let effects_clamped = if effects < 0 { 0 } else if effects > 2 { 2 } else { effects }
+    let shadow = if shadow_pixels < 30 { 30.0 } else if shadow_pixels > 400 {
+        400.0
+    } else { shadow_pixels.to_f32() }
+    let cull = if cull_pixels < 0 { 0.0 } else if cull_pixels > 16 {
+        16.0
+    } else { cull_pixels.to_f32() }
+    RenderTuningKnobs {
+        particle_thinning: thickness.to_i16(),
+        effects: effects_clamped.to_i16(),
+        shadow_pixels: shadow,
+        cull_pixels: cull,
+    }
+}
+
+// tuning.effects is one of "full", "reduced", "minimal" (first letter).
+pub fn render_tuning_effects_from_name(first: u8) -> i16 {
+    let value = first.to_u32()
+    let lower = if value >= 65 && value <= 90 { value + 32 } else { value }
+    if lower == 109 {
+        2
+    } else if lower == 114 {
+        1
+    } else {
+        0
+    }
+}
+
+pub fn render_tuning_state_empty() -> RenderTuningState {
+    RenderTuningState {
+        particle_thinning: 1, effects: 0, shadow_pixels: 30.0,
+        cull_pixels: 0.0, network_game: 0, replay: 0, pad: [0, 0],
+        passes_left_out: 0, said_held: 0,
+        counts: [0; 6], counted_frames: 0,
+        passes_left_out_frames: [0; 5], counted_network_game: 0,
+        pad2: [0, 0, 0],
+    }
+}
+
+// render_tuning_update: read knobs, enforce network-game holds, switch pass
+// bitmasks, and count the frame's held passes. Returns whether the pass mask
+// changed (the host logs when the held-value signature changes).
+pub fn render_tuning_update(
+    mut state: RenderTuningState, knobs: RenderTuningKnobs,
+    network_game: bool, replay: bool) -> bool {
+    state.particle_thinning = knobs.particle_thinning
+    state.effects = knobs.effects
+    state.shadow_pixels = knobs.shadow_pixels
+    state.cull_pixels = knobs.cull_pixels
+    state.replay = if replay { 1 } else { 0 }
+    let network = network_game && !replay
+    let mut_left_out: u32 = 0
+    if knobs.effects >= 1 {
+        mut_left_out |= RENDER_TUNING_SPECULAR_BIT |
+            RENDER_TUNING_REFLECTIONS_BIT |
+            RENDER_TUNING_DETAIL_OBJECTS_BIT
+    }
+    if knobs.effects >= 2 {
+        mut_left_out |= RENDER_TUNING_DECALS_BIT | RENDER_TUNING_WEATHER_BIT
+    }
+    if network {
+        let kept = mut_left_out & (RENDER_TUNING_DETAIL_OBJECTS_BIT |
+            RENDER_TUNING_WEATHER_BIT)
+        let mut_held: i32 =
+            (if kept != 0 { knobs.effects.to_i32() } else { 0 }) |
+            (if knobs.particle_thinning > 1 {
+                knobs.particle_thinning.to_i32() << 4
+            } else { 0 }) |
+            (knobs.cull_pixels.to_i32() << 8)
+        state.said_held = mut_held
+        mut_left_out &= (4294967295 - kept)
+    } else {
+        state.said_held = 0
+    }
+    let previous = state.passes_left_out
+    state.network_game = if network { 1 } else { 0 }
+    state.passes_left_out = mut_left_out
+    previous != mut_left_out
+}
+
+pub fn render_tuning_draws(state: RenderTuningState, pass: i32) -> bool {
+    if pass < 0 || pass >= RENDER_TUNING_PASS_COUNT { return false }
+    (state.passes_left_out & (1u32 << pass.to_u32())) == 0
+}
+
+pub fn render_tuning_particle_thinning(state: RenderTuningState,
+                                       loose_particle_count: i32) -> i16 {
+    if state.network_game != 0 {
+        let most = loose_particle_count / RENDER_TUNING_NETWORK_PARTICLES
+        if most < 1 {
+            1
+        } else if most > state.particle_thinning.to_i32() {
+            state.particle_thinning
+        } else {
+            most.to_i16()
+        }
+    } else {
+        state.particle_thinning
+    }
+}
+
+pub fn render_tuning_particle_system_thinning(
+    state: RenderTuningState) -> i16 {
+    if state.network_game != 0 { 1 } else { state.particle_thinning }
+}
+
+pub fn render_tuning_particle_kept(particle_index: i32,
+                                   thinning: i16) -> bool {
+    if thinning <= 1 { return true }
+    let low = (particle_index & 65535).to_u64()
+    let mixed = (low * 2654435761) & 4294967295
+    let high = (mixed >> 16) & 65535
+    high % thinning.to_u64() == 0
+}
+
+pub fn render_tuning_object_type_culled(state: RenderTuningState,
+                                        object_type: i16) -> bool {
+    if object_type < 0 || object_type >= RENDER_OBJECT_TYPE_COUNT {
+        return false
+    }
+    let mask = 1u32 << object_type.to_u32()
+    if state.network_game != 0 {
+        (mask & RENDER_OBJECT_MASK_GARBAGE) != 0
+    } else {
+        (mask & (RENDER_OBJECT_MASK_UNIT | RENDER_OBJECT_MASK_PROJECTILE)) == 0
+    }
+}
+
+pub fn render_tuning_record_count(mut state: RenderTuningState, what: i32,
+                                  count: i32) {
+    if what >= 0 && what < RENDER_TUNING_COUNT_COUNT {
+        state.counts[what.to_u64()] += count
+    }
+}
+
+pub fn render_tuning_reset_counts(mut state: RenderTuningState) {
+    let index: u64 = 0
+    while index < 6 {
+        state.counts[index] = 0
+        index += 1
+    }
+    index = 0
+    while index < 5 {
+        state.passes_left_out_frames[index] = 0
+        index += 1
+    }
+    state.counted_frames = 0
+}
+
+// render_tuning_update's per-frame counting; TRUE when the 300-frame "did"
+// log line is due and the counters have been reset.
+pub fn render_tuning_begin_frame(mut state: RenderTuningState) -> bool {
+    let pass: i32 = 0
+    while pass < RENDER_TUNING_PASS_COUNT {
+        if (state.passes_left_out & (1u32 << pass.to_u32())) != 0 {
+            state.passes_left_out_frames[pass.to_u64()] += 1
+        }
+        pass += 1
+    }
+    state.counted_frames += 1
+    if state.counted_frames >= RENDER_TUNING_SAID_FRAMES {
+        render_tuning_reset_counts(mut state)
+        true
+    } else {
+        false
+    }
+}
+
+pub fn render_fog_empty() -> RenderFog {
+    RenderFog {
+        atmospheric_color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+        atmospheric_minimum_distance: 0.0,
+        atmospheric_maximum_distance: 0.0,
+        atmospheric_maximum_density: 0.0,
+        planar_mode: 0, planar_maximum_distance: 0.0,
+        screen_external_intensity: 0.0, runtime_flags: 0,
+    }
+}
+
+pub fn render_fog_atmospheric_blended_distance(start_distance: f32,
+                                                opaque_distance: f32) -> f32 {
+    if opaque_distance != 0.0 {
+        let blended = start_distance + 0.0001
+        if blended < opaque_distance { opaque_distance } else { blended }
+    } else {
+        0.0
+    }
+}
+
+pub fn render_fog_screen_external_intensity(scale: f32) -> f32 {
+    if scale < 0.0 { 0.0 } else if scale > 1.0 { 1.0 } else { scale }
+}
+
+// render_player_frame's fog near/far clamp and invalid-plane fallback.
+pub fn render_fog_limit_camera(view: RenderFogView, fog: RenderFog,
+                               game_near: f32,
+                               game_far: f32) -> RenderFogView {
+    let mut_view = view
+    if fog.atmospheric_maximum_density == 1.0 &&
+        fog.atmospheric_maximum_distance != 0.0 &&
+        mut_view.z_far > fog.atmospheric_maximum_distance {
+        mut_view.z_far = fog.atmospheric_maximum_distance
+    }
+    if fog.planar_mode == RENDER_PLANAR_FOG_MODE_FULLY_FOGGED &&
+        fog.planar_maximum_distance != 0.0 &&
+        mut_view.z_far > fog.planar_maximum_distance {
+        mut_view.z_far = fog.planar_maximum_distance
+    }
+    if mut_view.z_far <= mut_view.z_near {
+        mut_view.z_far = mut_view.z_near + 0.01
+    }
+    if !(mut_view.z_near >= 0.0) || !(mut_view.z_far > mut_view.z_near) {
+        mut_view.z_near = game_near
+        mut_view.z_far = game_far
+        if !(mut_view.z_near >= 0.0) || !(mut_view.z_far > mut_view.z_near) {
+            mut_view.z_near = RENDER_DEFAULT_Z_NEAR
+            mut_view.z_far = RENDER_DEFAULT_Z_FAR
+        }
+    }
+    mut_view
+}
+
+pub fn render_fog_copy_rasterizer_camera(
+    rasterizer_view: RenderFogView, render_view: RenderFogView) -> RenderFogView {
+    let mut_rasterizer = rasterizer_view
+    if !(mut_rasterizer.z_near >= 0.0) ||
+        !(mut_rasterizer.z_far > mut_rasterizer.z_near) {
+        mut_rasterizer.z_near = render_view.z_near
+        mut_rasterizer.z_far = render_view.z_far
+    }
+    mut_rasterizer
+}
+
+// render_player_frame's screenshot tile bounds within the frustum bounds.
+pub fn render_screenshot_bounds(frustum_bounds: RenderRect2D,
+                                tile_count: i32, tile_x: i32,
+                                tile_y: i32) -> RenderRect2D {
+    if tile_count <= 0 { return frustum_bounds }
+    let tile_width = (frustum_bounds.x1 - frustum_bounds.x0) /
+        tile_count.to_f32()
+    let tile_height = (frustum_bounds.y1 - frustum_bounds.y0) /
+        tile_count.to_f32()
+    let x0 = tile_x.to_f32() * tile_width + frustum_bounds.x0
+    let y0 = (tile_count - tile_y - 1).to_f32() * tile_height +
+        frustum_bounds.y0
+    RenderRect2D {
+        x0: x0, y0: y0, x1: x0 + tile_width, y1: y0 + tile_height,
+    }
 }
 
 test "render frame lifecycle and tuning clamp" {
@@ -42,4 +459,99 @@ test "render frame lifecycle and tuning clamp" {
     assert render_location_visible(true, 0)
     assert !render_location_visible(true, -1)
     assert render_tuning_count(50, 10) == 10
+}
+
+test "render tuning network holds and pass masks" {
+    let knobs = render_tuning_knobs_clamp(8, 2, 500, 99)
+    assert knobs.particle_thinning == 4 && knobs.shadow_pixels == 400.0
+    assert knobs.cull_pixels == 16.0
+    assert render_tuning_effects_from_name(109) == 2
+    assert render_tuning_effects_from_name(82) == 1
+    assert render_tuning_effects_from_name(120) == 0
+    let state = render_tuning_state_empty()
+    assert render_tuning_update(mut state, knobs, false, false)
+    assert state.passes_left_out ==
+        (RENDER_TUNING_SPECULAR_BIT | RENDER_TUNING_REFLECTIONS_BIT |
+         RENDER_TUNING_DETAIL_OBJECTS_BIT | RENDER_TUNING_DECALS_BIT |
+         RENDER_TUNING_WEATHER_BIT)
+    assert !render_tuning_draws(state, 0) && !render_tuning_draws(state, 4)
+    assert render_tuning_particle_thinning(state, 1000) == 4
+    let held = render_tuning_state_empty()
+    let _ = render_tuning_update(mut held, knobs, true, false)
+    assert held.network_game == 1
+    // Grass/weather held; decals/specular/reflections remain left out.
+    assert render_tuning_draws(held, 2)
+    assert render_tuning_draws(held, 4)
+    assert !render_tuning_draws(held, 3)
+    assert render_tuning_particle_thinning(held, 3000) == 2
+    assert render_tuning_particle_thinning(held, 500) == 1
+    assert render_tuning_particle_system_thinning(held) == 1
+    assert render_tuning_particle_kept(1234, 1)
+    assert render_tuning_object_type_culled(held, RENDER_OBJECT_TYPE_GARBAGE)
+    assert !render_tuning_object_type_culled(held, RENDER_OBJECT_TYPE_WEAPON)
+    assert !render_tuning_object_type_culled(held, RENDER_OBJECT_TYPE_BIPED)
+    let local = render_tuning_state_empty()
+    let _ = render_tuning_update(mut local, knobs, false, false)
+    assert render_tuning_object_type_culled(local, RENDER_OBJECT_TYPE_WEAPON)
+    assert !render_tuning_object_type_culled(local, RENDER_OBJECT_TYPE_PROJECTILE)
+}
+
+test "render tuning frame counters and log cadence" {
+    let state = render_tuning_state_empty()
+    state.passes_left_out = RENDER_TUNING_SPECULAR_BIT |
+        RENDER_TUNING_WEATHER_BIT
+    render_tuning_record_count(mut state, RENDER_TUNING_LIGHTS_COUNT, 4)
+    assert state.counts[0] == 4
+    let due = render_tuning_begin_frame(mut state)
+    assert !due && state.counted_frames == 1
+    assert state.passes_left_out_frames[0] == 1
+    assert state.passes_left_out_frames[4] == 1
+    state.counted_frames = RENDER_TUNING_SAID_FRAMES - 1
+    assert render_tuning_begin_frame(mut state)
+    assert state.counted_frames == 0 && state.counts[0] == 0
+    assert state.passes_left_out_frames[0] == 0
+}
+
+test "render fog limits and screenshot tile bounds" {
+    let fog = RenderFog {
+        atmospheric_color: RenderRgbColor { red: 1.0, green: 0.5, blue: 0.0 },
+        atmospheric_minimum_distance: 5.0,
+        atmospheric_maximum_distance: 50.0,
+        atmospheric_maximum_density: 1.0,
+        planar_mode: RENDER_PLANAR_FOG_MODE_FULLY_FOGGED,
+        planar_maximum_distance: 40.0,
+        screen_external_intensity: 0.5,
+        runtime_flags: 0,
+    }
+    let limited = render_fog_limit_camera(
+        RenderFogView { z_near: 0.1, z_far: 100.0 }, fog, 0.0625, 1024.0)
+    assert limited.z_near == 0.1 && limited.z_far == 40.0
+    let fixed = render_fog_limit_camera(
+        RenderFogView { z_near: 2.0, z_far: 1.0 }, render_fog_empty(),
+        0.0625, 1024.0)
+    assert fixed.z_near == 2.0 && fixed.z_far == 2.01
+    let broken = render_fog_limit_camera(
+        RenderFogView { z_near: -1.0, z_far: 1.0 }, render_fog_empty(),
+        0.5, 100.0)
+    assert broken.z_near == 0.5 && broken.z_far == 100.0
+    assert render_fog_atmospheric_blended_distance(10.0, 5.0) == 10.0001
+    assert render_fog_atmospheric_blended_distance(10.0, 20.0) == 20.0
+    assert render_fog_atmospheric_blended_distance(10.0, 0.0) == 0.0
+    assert render_fog_screen_external_intensity(-1.0) == 0.0
+    assert render_fog_screen_external_intensity(2.0) == 1.0
+    let bounds = RenderRect2D { x0: 0.0, y0: 0.0, x1: 200.0, y1: 100.0 }
+    let tile = render_screenshot_bounds(bounds, 2, 1, 0)
+    assert tile.x0 == 100.0 && tile.y0 == 50.0
+    assert tile.x1 == 200.0 && tile.y1 == 100.0
+    assert render_window_kind(true, 0) == RENDER_WINDOW_TYPE_CONSOLE
+    assert render_window_kind(false, 0) == RENDER_WINDOW_TYPE_PLAYER
+    assert render_window_kind(false, -1) == RENDER_WINDOW_TYPE_NONPLAYER
+    let state = render_frame_state_empty()
+    render_effects_enable(mut state, false)
+    assert state.effects_enabled == 0 && state.particles_enabled == 0
+    render_frame_begin(mut state, 0.016)
+    assert state.frame_index == 1
+    let flags: [u32; 1] = [2]
+    assert render_location_visible_flags(flags, 1)
+    assert !render_location_visible_flags(flags, 2)
 }

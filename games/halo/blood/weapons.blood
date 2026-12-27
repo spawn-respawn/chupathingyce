@@ -1,0 +1,547 @@
+namespace chupa.halo
+
+// Weapon state, trigger, magazine, zoom and heat policy (port of
+// games/halo/gameplay/items/weapons.c). Object/definition storage, effect and
+// sound calls, projectile spawning and network updates remain adapter
+// boundaries; this module owns the pure transitions and arithmetic.
+
+pub const WEAPONS_TICKS_PER_SECOND: f32 = 30.0
+pub const WEAPONS_PI: f32 = 3.14159265
+pub const WEAPONS_MAX_MAGAZINES: u32 = 2
+pub const WEAPONS_MAX_TRIGGERS: u32 = 2
+
+// Weapon states (weapons.h).
+pub const WEAPONS_STATE_IDLE: i16 = 0
+pub const WEAPONS_STATE_PRIMARY_RECOIL: i16 = 1
+pub const WEAPONS_STATE_SECONDARY_RECOIL: i16 = 2
+pub const WEAPONS_STATE_PRIMARY_CHAMBER: i16 = 3
+pub const WEAPONS_STATE_SECONDARY_CHAMBER: i16 = 4
+pub const WEAPONS_STATE_PRIMARY_RELOAD: i16 = 5
+pub const WEAPONS_STATE_SECONDARY_RELOAD: i16 = 6
+pub const WEAPONS_STATE_PRIMARY_CHARGED: i16 = 7
+pub const WEAPONS_STATE_SECONDARY_CHARGED: i16 = 8
+pub const WEAPONS_STATE_READY: i16 = 9
+pub const WEAPONS_STATE_PUT_AWAY: i16 = 10
+
+// Trigger states.
+pub const WEAPONS_TRIGGER_IDLE: i16 = 0
+pub const WEAPONS_TRIGGER_OVERLOADING: i16 = 1
+pub const WEAPONS_TRIGGER_CHARGING: i16 = 2
+pub const WEAPONS_TRIGGER_CHARGED: i16 = 3
+pub const WEAPONS_TRIGGER_RECOVERING: i16 = 4
+pub const WEAPONS_TRIGGER_TRACKING: i16 = 5
+pub const WEAPONS_TRIGGER_SPEWING: i16 = 6
+pub const WEAPONS_TRIGGER_LOCKED: i16 = 7
+pub const WEAPONS_TRIGGER_UNINITIALIZED: i16 = 8
+
+// Magazine states.
+pub const WEAPONS_MAGAZINE_IDLE: i16 = 0
+pub const WEAPONS_MAGAZINE_RELOADING: i16 = 1
+pub const WEAPONS_MAGAZINE_UNCHAMBERED: i16 = 2
+pub const WEAPONS_MAGAZINE_CHAMBERING: i16 = 3
+
+// Weapon datum flags (weapon_datum_flags.h).
+pub const WEAPONS_FLAG_OVERHEATED: u32 = 1
+pub const WEAPONS_FLAG_OVERHEATED_EXIT: u32 = 2
+pub const WEAPONS_FLAG_OVERHEAT_RECOIL: u32 = 4
+pub const WEAPONS_FLAG_NEEDS_TO_RELOAD: u32 = 8
+pub const WEAPONS_FLAG_INTEGRATED_LIGHT_ON: u32 = 16
+
+// Trigger definition flags (weapon_definitions.h).
+pub const WEAPONS_TRIGGER_FLAG_TRACKS_PROJECTILE: u32 = 1
+pub const WEAPONS_TRIGGER_FLAG_LATCHED: u32 = 8
+pub const WEAPONS_TRIGGER_FLAG_EJECTION_PORT_DURING_CHAMBER: u32 = 128
+pub const WEAPONS_TRIGGER_FLAG_ANALOG_RATE_OF_FIRE: u32 = 512
+
+// Weapon definition flags used by pure predicates.
+pub const WEAPONS_DEF_FLAG_CANNOT_FIRE_AT_MAXIMUM_AGE: u32 = 2048
+pub const WEAPONS_DEF_FLAG_OVERHEAT_RECOIL_UNUSED: u32 = 0
+
+// Trigger overcharged actions.
+pub const WEAPONS_OVERCHARGED_NONE: i16 = 0
+pub const WEAPONS_OVERCHARGED_EXPLODES: i16 = 1
+pub const WEAPONS_OVERCHARGED_FIRE: i16 = 2
+
+// First-person weapon messages emitted by heat/ammo updates.
+pub const WEAPONS_MESSAGE_OVERHEATING: i32 = 14
+pub const WEAPONS_MESSAGE_OVERHEATING_SUPER_RECOIL: i32 = 15
+
+@repr(C) @derive(Copy)
+pub struct WeaponHeatResult {
+    heat: f32,
+    flags: u32,
+    message: i32,
+    effect_count_changed: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponMagazineRecharge {
+    rounds_loaded: i16,
+    rounds_fractional_recharged: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponZoomResult {
+    zoom_level: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponCurrentAmount {
+    age: f32,
+    magazine_rounds_total: i16,
+    magazine_rounds_loaded: i16,
+}
+
+pub fn weapons_state_interruptable(old_state: i16, new_state: i16) -> bool {
+    if old_state != WEAPONS_STATE_IDLE {
+        if old_state > WEAPONS_STATE_IDLE &&
+            old_state <= WEAPONS_STATE_SECONDARY_RECOIL {
+            return new_state >= old_state
+        }
+        return false
+    }
+    true
+}
+
+pub fn weapons_magazine_state_interruptable(old_state: i16,
+                                            new_state: i16) -> bool {
+    let _ = new_state
+    old_state == WEAPONS_MAGAZINE_IDLE ||
+        old_state == WEAPONS_MAGAZINE_UNCHAMBERED
+}
+
+// weapon_state_next: recoil/chamber/reload states return to idle; charged,
+// ready and put-away states stay.
+pub fn weapons_state_next(current_state: i16) -> i16 {
+    if current_state < WEAPONS_STATE_PRIMARY_CHARGED ||
+        (current_state > WEAPONS_STATE_SECONDARY_CHARGED &&
+            current_state != WEAPONS_STATE_PUT_AWAY) {
+        return WEAPONS_STATE_IDLE
+    }
+    current_state
+}
+
+pub fn weapons_magazine_valid(magazine_index: i16,
+                              magazine_count: i16) -> bool {
+    magazine_index == -1 ||
+        (magazine_index >= 0 && magazine_index < magazine_count)
+}
+
+pub fn weapons_trigger_is_busy(trigger0_state: i16, trigger1_state: i16,
+                               magazine0_state: i16, magazine1_state: i16,
+                               weapon_state: i16) -> bool {
+    trigger0_state != WEAPONS_TRIGGER_IDLE ||
+        trigger1_state != WEAPONS_TRIGGER_IDLE ||
+        magazine0_state != WEAPONS_MAGAZINE_IDLE ||
+        magazine1_state != WEAPONS_MAGAZINE_IDLE ||
+        weapon_state != WEAPONS_STATE_IDLE
+}
+
+pub fn weapons_magazine_state_change_ok(trigger0_state: i16,
+                                        trigger1_state: i16,
+                                        weapon_state: i16) -> bool {
+    trigger0_state == WEAPONS_TRIGGER_IDLE &&
+        trigger1_state == WEAPONS_TRIGGER_IDLE &&
+        weapon_state == WEAPONS_STATE_IDLE
+}
+
+// weapon_trigger_get_charged_fraction
+pub fn weapons_trigger_charged_fraction(state: i16, timer: i16,
+                                        charging_time: f32) -> f32 {
+    if state == WEAPONS_TRIGGER_CHARGING {
+        if !(charging_time > 0.0) { return 1.0 }
+        return 1.0 - (timer.to_f32() / WEAPONS_TICKS_PER_SECOND) / charging_time
+    }
+    if state == WEAPONS_TRIGGER_CHARGED { return 1.0 }
+    0.0
+}
+
+// weapon_trigger_can_fire_again: rate of fire, age penalty, latched triggers
+// and idle tick gating.
+pub fn weapons_trigger_can_fire_again(
+    analog_rate_of_fire: bool, primary_trigger: f32, trigger_rate_of_fire: f32,
+    initial_rate_of_fire: f32, final_rate_of_fire: f32, age: f32,
+    age_rate_of_fire_penalty: f32, idle_ticks: i16, latched: bool,
+    belongs_to_player: bool, released_since_last_shot: bool) -> bool {
+    let fraction = if analog_rate_of_fire {
+        primary_trigger
+    } else { trigger_rate_of_fire }
+    let rate_of_fire = (final_rate_of_fire - initial_rate_of_fire) * fraction +
+        initial_rate_of_fire
+    let mut_required_ticks = if rate_of_fire > 0.0001 {
+        WEAPONS_TICKS_PER_SECOND / rate_of_fire
+    } else { 0.0 }
+    if age_rate_of_fire_penalty > 0.0 {
+        mut_required_ticks =
+            (age * age_rate_of_fire_penalty + 1.0) * mut_required_ticks
+    }
+    let result = idle_ticks.to_f32() + 1.0 >= mut_required_ticks
+    if latched && belongs_to_player && !released_since_last_shot {
+        return false
+    }
+    result
+}
+
+pub fn weapons_can_be_fired(age: f32, game_engine_running: bool,
+                            has_magazine: bool,
+                            first_magazine_max_rounds: i16,
+                            first_rounds_loaded: i16,
+                            first_rounds_total: i16) -> bool {
+    if age >= 1.0 { return false }
+    if game_engine_running && has_magazine &&
+        first_magazine_max_rounds > 0 && first_rounds_loaded == 0 &&
+        first_rounds_total == 0 {
+        return false
+    }
+    true
+}
+
+pub fn weapons_compute_movement_penalty(
+    forward: bool, airborne: bool, forward_penalty: f32,
+    sideways_penalty: f32, movement_penalty_mode: i16,
+    any_magazine_reloading: bool) -> f32 {
+    let mut_penalty = if forward { forward_penalty } else { sideways_penalty }
+    if movement_penalty_mode == 1 {
+        if !airborne { mut_penalty = 0.0 }
+    } else if movement_penalty_mode == 2 {
+        if any_magazine_reloading && !airborne { mut_penalty = 0.0 }
+    }
+    mut_penalty
+}
+
+pub fn weapons_reloading(magazine_count: i16,
+                         first_magazine_state: i16) -> bool {
+    magazine_count > 0 && first_magazine_state == WEAPONS_MAGAZINE_RELOADING
+}
+
+pub fn weapons_rotate_zoom_level(zoom_level: i16, zoom_level_count: i16,
+                                 reloading: bool) -> i16 {
+    if reloading { return zoom_level }
+    if zoom_level >= 0 && zoom_level < zoom_level_count - 1 {
+        return zoom_level + 1
+    }
+    if zoom_level == zoom_level_count - 1 { return -1 }
+    0
+}
+
+pub fn weapons_zoom_magnification(zoom_level: i16, zoom_level_count: i16,
+                                  minimum_magnification: f32,
+                                  maximum_magnification: f32) -> f32 {
+    if zoom_level < 0 || zoom_level >= zoom_level_count { return 1.0 }
+    let fraction = if zoom_level_count > 1 {
+        zoom_level.to_f32() / (zoom_level_count - 1).to_f32()
+    } else { 0.0 }
+    let minimum = if minimum_magnification > 0.0 {
+        minimum_magnification
+    } else { 1.0 }
+    let maximum = if maximum_magnification > 0.0 {
+        maximum_magnification
+    } else { 1.0 }
+    std.f64.pow((maximum / minimum).to_f64(), fraction.to_f64()).to_f32() *
+        minimum
+}
+
+pub fn weapons_field_of_view(field_of_view: f32, zoom_level: i16,
+                             zoom_level_count: i16, minimum_magnification: f32,
+                             maximum_magnification: f32) -> f32 {
+    let magnification = weapons_zoom_magnification(zoom_level,
+        zoom_level_count, minimum_magnification, maximum_magnification)
+    if magnification != 1.0 {
+        let zoom_field_of_view = field_of_view / magnification
+        if zoom_field_of_view > WEAPONS_PI / 100.0 &&
+            zoom_field_of_view < WEAPONS_PI - WEAPONS_PI / 100.0 {
+            return zoom_field_of_view
+        }
+    }
+    field_of_view
+}
+
+// weapon_magazine_idle recharge arithmetic: rounds_recharged_per_second is
+// split into whole rounds per tick and a fractional remainder.
+pub fn weapons_magazine_recharge(rounds_loaded: i16,
+                                 rounds_fractional_recharged: i16,
+                                 rounds_loaded_maximum: i16,
+                                 rounds_recharged_per_second: i16)
+    -> WeaponMagazineRecharge {
+    let result = WeaponMagazineRecharge {
+        rounds_loaded: rounds_loaded,
+        rounds_fractional_recharged: rounds_fractional_recharged,
+    }
+    if rounds_recharged_per_second > 0 &&
+        rounds_loaded < rounds_loaded_maximum {
+        let rounds = rounds_recharged_per_second / 30
+        let fractional = rounds_recharged_per_second % 30
+        result.rounds_loaded += rounds
+        result.rounds_fractional_recharged += fractional
+        if result.rounds_fractional_recharged >= 30 {
+            result.rounds_loaded += 1
+            result.rounds_fractional_recharged -= 30
+        }
+        if result.rounds_loaded > rounds_loaded_maximum {
+            result.rounds_loaded = rounds_loaded_maximum
+        }
+    }
+    result
+}
+
+// weapon_update heat policy: overheat entry/exit, heat loss with age
+// penalty and the overheated effect transition signal.
+pub fn weapons_heat_update(heat: f32, age: f32, overcharged: f32,
+                           flags: u32, heat_loss_per_second: f32,
+                           age_heat_recovery_penalty: f32,
+                           heat_overheated_threshold: f32,
+                           heat_recovery_threshold: f32,
+                           weapon_type_plasma_pistol: bool)
+    -> WeaponHeatResult {
+    let result = WeaponHeatResult {
+        heat: heat, flags: flags, message: -1, effect_count_changed: false,
+    }
+    if !(result.heat > 0.0) { return result }
+    if result.heat >= heat_overheated_threshold &&
+        (result.flags & WEAPONS_FLAG_OVERHEATED) == 0 {
+        result.flags = result.flags | WEAPONS_FLAG_OVERHEATED
+        if weapon_type_plasma_pistol &&
+            (result.flags & WEAPONS_FLAG_OVERHEAT_RECOIL) != 0 {
+            result.flags = result.flags & (0xffffffffu32 ^
+                WEAPONS_FLAG_OVERHEAT_RECOIL)
+            result.message = WEAPONS_MESSAGE_OVERHEATING_SUPER_RECOIL
+        } else {
+            result.message = WEAPONS_MESSAGE_OVERHEATING
+        }
+        result.effect_count_changed = true
+    }
+    if overcharged == 0.0 {
+        let mut_heat_loss = heat_loss_per_second / WEAPONS_TICKS_PER_SECOND
+        if age_heat_recovery_penalty > 0.0 {
+            mut_heat_loss *= 1.0 - age * age_heat_recovery_penalty
+        }
+        result.heat -= mut_heat_loss
+        if result.heat < 0.0 { result.heat = 0.0 }
+        if (result.flags & WEAPONS_FLAG_OVERHEATED) != 0 &&
+            (result.flags & WEAPONS_FLAG_OVERHEATED_EXIT) == 0 &&
+            mut_heat_loss != 0.0 &&
+            (result.heat - heat_recovery_threshold) / mut_heat_loss <= 1.0 {
+            result.flags = result.flags | WEAPONS_FLAG_OVERHEATED_EXIT
+        }
+    }
+    if (result.flags & WEAPONS_FLAG_OVERHEATED) != 0 &&
+        result.heat < heat_recovery_threshold {
+        result.flags = result.flags & (0xffffffffu32 ^
+            (WEAPONS_FLAG_OVERHEATED | WEAPONS_FLAG_OVERHEATED_EXIT))
+        result.effect_count_changed = true
+    }
+    result
+}
+
+// weapon_trigger_start_ejection_port: sets the port position to 1 when
+// recovery time is positive and the chamber phase matches the trigger flag.
+pub fn weapons_ejection_port_started(trigger_flags: u32,
+                                     ejection_port_recovery_time: f32,
+                                     chamber: bool,
+                                     current_position: f32) -> f32 {
+    if !(ejection_port_recovery_time > 0.0) { return current_position }
+    let during_chamber =
+        (trigger_flags & WEAPONS_TRIGGER_FLAG_EJECTION_PORT_DURING_CHAMBER) != 0
+    if (during_chamber && chamber) || (!during_chamber && !chamber) {
+        1.0
+    } else { current_position }
+}
+
+pub fn weapons_trigger_overcharged_action(action: i16,
+                                          detonates: bool,
+                                          releases_charge: bool)
+    -> (bool, bool) {
+    let mut_detonates = detonates
+    let mut_releases = releases_charge
+    if action == WEAPONS_OVERCHARGED_EXPLODES { mut_detonates = true }
+    else if action == WEAPONS_OVERCHARGED_FIRE { mut_releases = true }
+    (mut_detonates, mut_releases)
+}
+
+// weapon_set_current_amount: clamps amount to 0..1 and updates age or the
+// first magazine's rounds.
+pub fn weapons_set_current_amount(amount: f32, uses_age: bool,
+                                  rounds_loaded_maximum: i16,
+                                  current_age: f32,
+                                  current_rounds_total: i16,
+                                  current_rounds_loaded: i16)
+    -> WeaponCurrentAmount {
+    let mut_amount = cam_pin(amount, 0.0, 1.0)
+    let result = WeaponCurrentAmount {
+        age: current_age,
+        magazine_rounds_total: current_rounds_total,
+        magazine_rounds_loaded: current_rounds_loaded,
+    }
+    if uses_age {
+        result.age = 1.0 - mut_amount
+    } else if rounds_loaded_maximum > 0 {
+        let scaled = rounds_loaded_maximum.to_f32() * mut_amount
+        let rounds_loaded = scaled.to_i32().to_i16()
+        result.magazine_rounds_total += rounds_loaded - current_rounds_loaded
+        result.magazine_rounds_loaded = rounds_loaded
+    }
+    result
+}
+
+pub fn weapons_trigger_toggle(toggled: bool, was_down: bool,
+                              down: bool) -> (bool, bool) {
+    let mut_toggled = toggled
+    if !was_down && down { mut_toggled = toggled != true }
+    (mut_toggled, down)
+}
+
+test "weapon state interrupt, next state and trigger busy rules" {
+    assert weapons_state_interruptable(WEAPONS_STATE_IDLE,
+        WEAPONS_STATE_PRIMARY_RELOAD)
+    assert weapons_state_interruptable(WEAPONS_STATE_PRIMARY_RECOIL,
+        WEAPONS_STATE_PRIMARY_RECOIL)
+    assert weapons_state_interruptable(WEAPONS_STATE_PRIMARY_RECOIL,
+        WEAPONS_STATE_SECONDARY_RECOIL)
+    assert !weapons_state_interruptable(WEAPONS_STATE_SECONDARY_RECOIL,
+        WEAPONS_STATE_PRIMARY_RECOIL)
+    assert !weapons_state_interruptable(WEAPONS_STATE_PRIMARY_RELOAD,
+        WEAPONS_STATE_IDLE)
+    assert weapons_state_next(WEAPONS_STATE_PRIMARY_RECOIL) ==
+        WEAPONS_STATE_IDLE
+    assert weapons_state_next(WEAPONS_STATE_SECONDARY_CHAMBER) ==
+        WEAPONS_STATE_IDLE
+    assert weapons_state_next(WEAPONS_STATE_PRIMARY_CHARGED) ==
+        WEAPONS_STATE_PRIMARY_CHARGED
+    assert weapons_state_next(WEAPONS_STATE_SECONDARY_CHARGED) ==
+        WEAPONS_STATE_SECONDARY_CHARGED
+    assert weapons_state_next(WEAPONS_STATE_READY) == WEAPONS_STATE_IDLE
+    assert weapons_state_next(WEAPONS_STATE_PUT_AWAY) == WEAPONS_STATE_PUT_AWAY
+    assert weapons_magazine_state_interruptable(WEAPONS_MAGAZINE_IDLE, 0)
+    assert weapons_magazine_state_interruptable(WEAPONS_MAGAZINE_UNCHAMBERED, 1)
+    assert !weapons_magazine_state_interruptable(WEAPONS_MAGAZINE_RELOADING, 0)
+    assert !weapons_magazine_state_interruptable(WEAPONS_MAGAZINE_CHAMBERING, 0)
+    assert !weapons_trigger_is_busy(0, 0, 0, 0, 0)
+    assert weapons_trigger_is_busy(WEAPONS_TRIGGER_IDLE,
+        WEAPONS_TRIGGER_IDLE, WEAPONS_MAGAZINE_IDLE,
+        WEAPONS_MAGAZINE_IDLE, WEAPONS_STATE_READY)
+    assert weapons_magazine_state_change_ok(0, 0, 0)
+    assert !weapons_magazine_state_change_ok(1, 0, 0)
+    assert weapons_magazine_valid(-1, 2)
+    assert weapons_magazine_valid(1, 2)
+    assert !weapons_magazine_valid(2, 2)
+}
+
+test "weapon trigger charge fraction and fire-again timing" {
+    assert weapons_trigger_charged_fraction(WEAPONS_TRIGGER_CHARGED, 99,
+        1.0) == 1.0
+    assert weapons_trigger_charged_fraction(WEAPONS_TRIGGER_IDLE, 10,
+        1.0) == 0.0
+    // Half a second left of a one-second charge at 30 ticks/s.
+    assert std.f32.abs(weapons_trigger_charged_fraction(
+        WEAPONS_TRIGGER_CHARGING, 15, 1.0) - 0.5) < 0.001
+    // 10 rounds/sec requires 3 ticks between shots; idle_ticks+1 >= 3.
+    assert weapons_trigger_can_fire_again(false, 0.0, 0.0, 10.0, 10.0, 0.0,
+        0.0, 2, false, false, false)
+    assert !weapons_trigger_can_fire_again(false, 0.0, 0.0, 10.0, 10.0, 0.0,
+        0.0, 1, false, false, false)
+    // Age penalty extends the required idle ticks.
+    assert !weapons_trigger_can_fire_again(false, 0.0, 0.0, 10.0, 10.0, 1.0,
+        1.0, 2, false, false, false)
+    // Analog rate of fire reads primary trigger instead of trigger rate.
+    assert weapons_trigger_can_fire_again(true, 1.0, 0.0, 10.0, 20.0, 0.0,
+        0.0, 1, false, false, false)
+    // Latched trigger belonging to a player stays blocked until released.
+    assert !weapons_trigger_can_fire_again(false, 0.0, 1.0, 10.0, 10.0, 0.0,
+        0.0, 30, true, true, false)
+    assert weapons_trigger_can_fire_again(false, 0.0, 1.0, 10.0, 10.0, 0.0,
+        0.0, 30, true, true, true)
+}
+
+test "weapon can fire, movement penalty, zoom and field of view" {
+    assert weapons_can_be_fired(0.0, true, true, 32, 3, 10)
+    assert !weapons_can_be_fired(1.0, true, false, 0, 0, 0)
+    assert !weapons_can_be_fired(0.0, true, true, 32, 0, 0)
+    // Outside a game engine an empty magazine still fires.
+    assert weapons_can_be_fired(0.0, false, true, 32, 0, 0)
+    assert !weapons_can_be_fired(0.0, true, true, 32, 0, 0)
+    assert weapons_can_be_fired(0.0, true, true, 0, 0, 0)
+    assert weapons_compute_movement_penalty(true, false, 0.5, 0.25, 0, false) == 0.5
+    assert weapons_compute_movement_penalty(false, false, 0.5, 0.25, 0, false) == 0.25
+    assert weapons_compute_movement_penalty(true, false, 0.5, 0.25, 1, false) == 0.0
+    assert weapons_compute_movement_penalty(true, true, 0.5, 0.25, 1, false) == 0.5
+    assert weapons_compute_movement_penalty(true, false, 0.5, 0.25, 2, true) == 0.0
+    assert weapons_compute_movement_penalty(true, true, 0.5, 0.25, 2, true) == 0.5
+    // Zoom cycles 0 -> 1 -> none -> 0; reloading keeps the level.
+    assert weapons_rotate_zoom_level(0, 2, false) == 1
+    assert weapons_rotate_zoom_level(1, 2, false) == -1
+    assert weapons_rotate_zoom_level(-1, 2, false) == 0
+    assert weapons_rotate_zoom_level(0, 2, true) == 0
+    // Two-level zoom halfway is sqrt(min*max) = sqrt(4*16)=8.
+    let magnification = weapons_zoom_magnification(1, 3, 4.0, 16.0)
+    assert std.f32.abs(magnification - 8.0) < 0.001
+    assert weapons_zoom_magnification(-1, 3, 4.0, 16.0) == 1.0
+    let fov = weapons_field_of_view(1.0, 1, 3, 4.0, 16.0)
+    assert std.f32.abs(fov - 0.125) < 0.001
+    // Extreme narrow FOV is left untouched.
+    assert weapons_field_of_view(0.01, 1, 3, 4.0, 16.0) == 0.01
+}
+
+test "weapon magazine recharge and heat update" {
+    let partial = weapons_magazine_recharge(10, 0, 32, 45)
+    // 45/sec = 1 whole round and 15 fractional per tick.
+    assert partial.rounds_loaded == 11 &&
+        partial.rounds_fractional_recharged == 15
+    let carry = weapons_magazine_recharge(10, 20, 32, 45)
+    assert carry.rounds_loaded == 12 &&
+        carry.rounds_fractional_recharged == 5
+    let capped = weapons_magazine_recharge(32, 0, 32, 45)
+    assert capped.rounds_loaded == 32 &&
+        capped.rounds_fractional_recharged == 0
+    // Heating past threshold sets overheated and emits a message.
+    let overheated = weapons_heat_update(1.2, 0.0, 0.0, 0, 3.0, 0.0, 1.0,
+        0.5, false)
+    assert (overheated.flags & WEAPONS_FLAG_OVERHEATED) != 0
+    assert overheated.message == WEAPONS_MESSAGE_OVERHEATING
+    assert overheated.effect_count_changed
+    // Plasma pistol recoil chooses the super-recoil message and clears the bit.
+    let plasma = weapons_heat_update(1.2, 0.0, 0.0,
+        WEAPONS_FLAG_OVERHEAT_RECOIL, 3.0, 0.0, 1.0, 0.5, true)
+    assert plasma.message == WEAPONS_MESSAGE_OVERHEATING_SUPER_RECOIL
+    assert (plasma.flags & WEAPONS_FLAG_OVERHEAT_RECOIL) == 0
+    // Cooling loses 0.1 per tick (3/sec) and sets the exit bit near 0.5.
+    let cooling = weapons_heat_update(0.7, 0.0, 0.0,
+        WEAPONS_FLAG_OVERHEATED, 3.0, 0.0, 1.0, 0.5, false)
+    assert std.f32.abs(cooling.heat - 0.6) < 0.001
+    // At 1.0 with threshold 0.5, (1.0-0.5)/2 = 0.25 <=1 -> exit bit set.
+    assert (cooling.flags & WEAPONS_FLAG_OVERHEATED_EXIT) != 0
+    // Cooling below recovery threshold clears overheat.
+    let cleared = weapons_heat_update(0.6, 0.0, 0.0,
+        WEAPONS_FLAG_OVERHEATED, 60.0, 0.0, 1.0, 0.5, false)
+    assert (cleared.flags & WEAPONS_FLAG_OVERHEATED) == 0
+    assert cleared.effect_count_changed
+    // Overcharged weapons do not cool.
+    let held = weapons_heat_update(1.2, 0.0, 1.0,
+        WEAPONS_FLAG_OVERHEATED, 60.0, 0.0, 1.0, 0.5, false)
+    assert held.heat == 1.2
+}
+
+test "weapon ejection port, overcharge action and current amount" {
+    assert weapons_ejection_port_started(
+        WEAPONS_TRIGGER_FLAG_EJECTION_PORT_DURING_CHAMBER, 0.5, true, 0.2) == 1.0
+    assert weapons_ejection_port_started(
+        WEAPONS_TRIGGER_FLAG_EJECTION_PORT_DURING_CHAMBER, 0.5, false, 0.2) == 0.2
+    assert weapons_ejection_port_started(0, 0.5, false, 0.2) == 1.0
+    assert weapons_ejection_port_started(0, 0.0, false, 0.2) == 0.2
+    let explodes = weapons_trigger_overcharged_action(
+        WEAPONS_OVERCHARGED_EXPLODES, false, false)
+    assert explodes.0 && !explodes.1
+    let fires = weapons_trigger_overcharged_action(WEAPONS_OVERCHARGED_FIRE,
+        false, false)
+    assert !fires.0 && fires.1
+    let amount = weapons_set_current_amount(0.5, false, 32, 0.0, 4, 4)
+    assert amount.magazine_rounds_loaded == 16
+    assert amount.magazine_rounds_total == 16
+    let aged = weapons_set_current_amount(0.25, true, 0, 0.0, 0, 0)
+    assert aged.age == 0.75
+    assert weapons_set_current_amount(-2.0, true, 0, 0.0, 0, 0).age == 1.0
+    assert weapons_set_current_amount(2.0, true, 0, 0.0, 0, 0).age == 0.0
+    let toggle = weapons_trigger_toggle(false, false, true)
+    assert toggle.0 && toggle.1
+    let held = weapons_trigger_toggle(true, true, true)
+    assert held.0 && held.1
+}

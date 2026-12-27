@@ -1,0 +1,177 @@
+namespace chupa.halo
+
+// Halo campaign actor looking policy (port of
+// games/halo/campaign/ai/actor_looking.c). Secondary-look priorities/times,
+// idle-look types and prop-interest scoring are pure here.
+
+pub const AI_LOOK_IDLE_NONE: i32 = 0
+pub const AI_LOOK_IDLE_NONCOMBAT: i32 = 1
+pub const AI_LOOK_IDLE_GUARDING: i32 = 2
+pub const AI_LOOK_IDLE_SEARCHING: i32 = 3
+pub const AI_LOOK_IDLE_COMBAT: i32 = 4
+pub const AI_LOOK_IDLE_COUNT: i32 = 5
+
+pub const AI_LOOK_MODE_BRAINDEAD: i32 = 0
+pub const AI_LOOK_MODE_ASLEEP: i32 = 1
+pub const AI_LOOK_MODE_ALERT: i32 = 2
+pub const AI_LOOK_MODE_COMBAT: i32 = 3
+
+pub const AI_LOOK_PRIMARY_NONE: i32 = 0
+pub const AI_LOOK_PRIMARY_FACE_360: i32 = 1
+pub const AI_LOOK_PRIMARY_OPPORTUNITY_AIMING: i32 = 2
+pub const AI_LOOK_PRIMARY_FACING: i32 = 3
+pub const AI_LOOK_PRIMARY_EXACT_FACING: i32 = 4
+pub const AI_LOOK_PRIMARY_AIMING: i32 = 5
+pub const AI_LOOK_PRIMARY_LOCKED_FACING: i32 = 6
+pub const AI_LOOK_PRIMARY_LOCKED_AIMING: i32 = 7
+
+pub const AI_LOOK_SECONDARY_NONE: i32 = 0
+pub const AI_LOOK_SECONDARY_ENVIRONMENTAL_NOISE: i32 = 1
+pub const AI_LOOK_SECONDARY_STARTED_MOVING_PROP: i32 = 2
+pub const AI_LOOK_SECONDARY_WEAPON_IMPACT: i32 = 3
+pub const AI_LOOK_SECONDARY_NEWLY_ACKNOWLEDGED_PROP: i32 = 4
+pub const AI_LOOK_SECONDARY_BUMPED_PROP: i32 = 5
+pub const AI_LOOK_SECONDARY_DETONATION: i32 = 6
+pub const AI_LOOK_SECONDARY_SHOOTING_PROP: i32 = 7
+pub const AI_LOOK_SECONDARY_COMMUNICATING_PROP: i32 = 8
+pub const AI_LOOK_SECONDARY_COMMUNICATED_DIRECTION: i32 = 9
+pub const AI_LOOK_SECONDARY_COMBAT_STIMULUS_PROP: i32 = 10
+pub const AI_LOOK_SECONDARY_DAMAGE: i32 = 11
+pub const AI_LOOK_SECONDARY_DANGEROUS_OBJECT: i32 = 12
+pub const AI_LOOK_SECONDARY_SCRIPTED: i32 = 13
+pub const AI_LOOK_SECONDARY_COUNT: i32 = 14
+
+pub const AI_LOOK_PRIORITY_NONE: i32 = 0
+pub const AI_LOOK_PRIORITY_DEFAULT: i32 = 1
+pub const AI_LOOK_PRIORITY_IDLE_LOOK: i32 = 2
+pub const AI_LOOK_PRIORITY_IDLE_AIM: i32 = 3
+pub const AI_LOOK_PRIORITY_AIM: i32 = 4
+pub const AI_LOOK_PRIORITY_TURN_AND_AIM: i32 = 5
+pub const AI_LOOK_PRIORITY_STOP_AND_AIM: i32 = 6
+pub const AI_LOOK_PRIORITY_OVERRIDE: i32 = 7
+pub const AI_LOOK_PRIORITY_OVERRIDE_EXACT_FACING: i32 = 8
+
+pub const AI_LOOK_TIMER_FACING: i32 = 0
+pub const AI_LOOK_TIMER_AIMING: i32 = 1
+pub const AI_LOOK_TIMER_LOOKING: i32 = 2
+
+// global_secondary_look_priorities [type][major/minor].
+pub const AI_LOOK_SECONDARY_PRIORITIES: [[i32; 2]; 14] = [
+    [1, 1], [2, 2], [2, 2], [3, 3], [5, 3], [4, 4], [5, 4], [5, 4], [4, 3],
+    [5, 5], [6, 3], [6, 3], [7, 5], [7, 2],
+]
+
+// global_secondary_look_times per type in seconds.
+pub const AI_LOOK_SECONDARY_TIMES: [f32; 14] = [
+    0.0, 1.3, 0.9, 0.9, 0.9, 0.7, 0.9, 0.9, 1.2, 2.0, 2.0, 2.5, 1.5, 1000.0,
+]
+
+@repr(C) @derive(Copy)
+pub struct AiLookPropFacts {
+    state: i32,
+    dead: bool,
+    dead_ticks: i32,
+    enemy: bool,
+    unit_index: i32,
+    vehicle_index: i32,
+    actor_vehicle_index: i32,
+    quantized_speed: i32,
+    quantized_distance: i32,
+    shooting: bool,
+}
+
+pub fn ai_look_secondary_priority(type: i32, major: bool) -> i32 {
+    if type >= 0 && type < AI_LOOK_SECONDARY_COUNT {
+        let index = if major { 0 } else { 1 }
+        AI_LOOK_SECONDARY_PRIORITIES[type.to_u64()][index]
+    } else {
+        AI_LOOK_PRIORITY_DEFAULT
+    }
+}
+
+pub fn ai_look_secondary_time(type: i32) -> f32 {
+    if type >= 0 && type < AI_LOOK_SECONDARY_COUNT {
+        AI_LOOK_SECONDARY_TIMES[type.to_u64()]
+    } else {
+        0.0
+    }
+}
+
+// actor_look_compute_prop_interest.
+pub fn ai_look_prop_interest(facts: AiLookPropFacts) -> f32 {
+    let mut_interest: f32 = 0.0
+    let state = facts.state
+    if state >= 2 && state <= 3 {
+        if facts.dead {
+            mut_interest = if facts.dead_ticks < 210 { 1.8 } else { 0.4 }
+        } else if facts.enemy {
+            mut_interest = 2.0
+        } else {
+            mut_interest = 1.0
+        }
+    } else if facts.enemy && state >= 4 && state <= 5 {
+        mut_interest = 1.5
+    }
+    if facts.unit_index == facts.actor_vehicle_index ||
+        facts.vehicle_index == facts.actor_vehicle_index {
+        mut_interest = 0.0
+    }
+    let weight: f32 = if facts.vehicle_index != -1 { 1.5 } else { 1.0 }
+    if facts.quantized_speed == 1 {
+        mut_interest += weight * 0.5
+    } else if facts.quantized_speed == 2 {
+        mut_interest += weight
+    } else if facts.quantized_speed == 3 {
+        mut_interest += weight * 2.0
+    }
+    if facts.shooting {
+        mut_interest += weight * 2.0
+    }
+    if facts.quantized_distance == 1 {
+        mut_interest *= 0.6
+    } else if facts.quantized_distance == 3 {
+        mut_interest *= 0.4
+    } else if facts.quantized_distance == 4 {
+        mut_interest *= 0.2
+    }
+    mut_interest
+}
+
+test "actor looking tables and prop interest" {
+    assert AI_LOOK_SECONDARY_COUNT == 14
+    assert ai_look_secondary_priority(AI_LOOK_SECONDARY_NONE, true) == 1
+    assert ai_look_secondary_priority(AI_LOOK_SECONDARY_COMMUNICATING_PROP, true) == 4
+    assert ai_look_secondary_priority(AI_LOOK_SECONDARY_DAMAGE, false) == 3
+    assert ai_look_secondary_priority(AI_LOOK_SECONDARY_SCRIPTED, false) == 2
+    assert ai_look_secondary_priority(99, true) == 1
+    assert ai_look_secondary_time(AI_LOOK_SECONDARY_NONE) == 0.0
+    assert ai_look_secondary_time(AI_LOOK_SECONDARY_ENVIRONMENTAL_NOISE) == 1.3
+    assert ai_look_secondary_time(AI_LOOK_SECONDARY_DAMAGE) == 2.5
+    assert ai_look_secondary_time(AI_LOOK_SECONDARY_SCRIPTED) == 1000.0
+    let base = AiLookPropFacts {
+        state: 3, dead: false, dead_ticks: 0, enemy: true,
+        unit_index: 7, vehicle_index: -1, actor_vehicle_index: 2,
+        quantized_speed: 0, quantized_distance: 0, shooting: false,
+    }
+    assert ai_look_prop_interest(base) == 2.0
+    assert ai_look_prop_interest(AiLookPropFacts { dead: true, ..base }) == 1.8
+    assert ai_look_prop_interest(AiLookPropFacts {
+        dead: true, dead_ticks: 300, ..base
+    }) == 0.4
+    assert ai_look_prop_interest(AiLookPropFacts { enemy: false, ..base }) == 1.0
+    assert ai_look_prop_interest(AiLookPropFacts { state: 4, ..base }) == 1.5
+    assert ai_look_prop_interest(AiLookPropFacts { state: 0, ..base }) == 0.0
+    assert ai_look_prop_interest(AiLookPropFacts { unit_index: 2, ..base }) == 0.0
+    assert ai_look_prop_interest(AiLookPropFacts {
+        quantized_speed: 3, ..base
+    }) == 4.0
+    assert ai_look_prop_interest(AiLookPropFacts {
+        shooting: true, ..base
+    }) == 4.0
+    assert ai_look_prop_interest(AiLookPropFacts {
+        quantized_distance: 4, ..base
+    }) == 0.4
+    assert ai_look_prop_interest(AiLookPropFacts {
+        vehicle_index: 3, quantized_speed: 3, ..base
+    }) == 5.0
+}

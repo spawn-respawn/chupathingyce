@@ -1,0 +1,246 @@
+namespace chupa.halo
+
+// Error-diffusing texture quantizer (port of
+// games/halo/assets/bitmaps/bitmaps_quantitize.c and
+// bitmaps_quantitize_internal.h). Bitmap storage and allocation stay at the
+// host boundary; callers pass caller-owned row scratch and output slices.
+// Channel order follows the C tables: the input bits-per-channel array is
+// reversed internally before quantization.
+
+pub const BITMAP_QUANTIZE_CHANNEL_COUNT: u32 = 4
+pub const BITMAP_QUANTIZE_CHANNEL_BITS: i32 = 8
+
+// The C globals are channel tables, not package-wide mutable state.
+pub const BITMAP_QUANTIZE_BITS_R5G6B5: [i16; 4] = [0, 5, 6, 5]
+pub const BITMAP_QUANTIZE_BITS_A1R5G5B5: [i16; 4] = [8, 5, 5, 5]
+pub const BITMAP_QUANTIZE_BITS_A4R4G4B4: [i16; 4] = [4, 4, 4, 4]
+
+pub fn bitmap_quantitize_bits_valid(bits_per_channel: [i16]) -> bool {
+    if bits_per_channel.len() < BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64() { return false }
+    let index: u64 = 0
+    while index < BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64() {
+        let bits = bits_per_channel[index]
+        if bits < 0 || bits > BITMAP_QUANTIZE_CHANNEL_BITS.to_i16() { return false }
+        index += 1
+    }
+    true
+}
+
+pub fn bitmap_quantitize_bits_reversed(bits_per_channel: [i16]) -> [i16; 4] {
+    let reversed: [i16; 4] = [0, 0, 0, 0]
+    let index: u64 = 0
+    while index < BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64() {
+        reversed[BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64() - 1 - index] =
+            bits_per_channel[index]
+        index += 1
+    }
+    reversed
+}
+
+pub fn bitmap_quantitize_minimum_errors(bits_reversed: [i16]) -> [i16; 4] {
+    let errors: [i16; 4] = [0, 0, 0, 0]
+    let index: u64 = 0
+    while index < BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64() {
+        let bits = bits_reversed[index].to_i32()
+        let scaled = (1 << (BITMAP_QUANTIZE_CHANNEL_BITS - bits)).to_f32() * 0.25
+        errors[index] = scaled.to_i16()
+        index += 1
+    }
+    errors
+}
+
+// Reads one RGBA8 row into signed channel values (bitmap_quantitize_read_row).
+pub fn bitmap_quantitize_read_row(mut destination: [i16], source: [u8],
+                                  pixel_count: i32) -> bool {
+    if pixel_count < 0 { return false }
+    let count = pixel_count.to_u64() * BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64()
+    if source.len() < count || destination.len() < count { return false }
+    let index: u64 = 0
+    while index < count {
+        destination[index] = source[index].to_i16()
+        index += 1
+    }
+    true
+}
+
+fn bitmap_quantitize_clamp_channel(value: i16) -> u8 {
+    if value < 0 { 0 } else if value > 255 { 255 } else { value.to_u8() }
+}
+
+fn bitmap_quantitize_quantize(original: u8, bits: i16) -> u8 {
+    if bits == 0 { return 0 }
+    let value = original.to_i32()
+    let scale = (1 << bits.to_i32()) - 1
+    (((value >> (BITMAP_QUANTIZE_CHANNEL_BITS - bits.to_i32())) * 255) / scale).to_u8()
+}
+
+// row_dither: quantizes one row and diffuses the error into the next pixel of
+// the same row and the previous/current/next pixels of next_source. A row of
+// pixel_count pixels occupies 4 * pixel_count entries in each short buffer.
+pub fn bitmap_quantitize_row_dither(bits_per_channel: [i16],
+                                    minimum_error: [i16], pixel_count: i32,
+                                    mut source: [i16], mut next_source: [i16],
+                                    has_next: bool, mut destination: [u8]) -> bool {
+    if pixel_count < 0 || !bitmap_quantitize_bits_valid(bits_per_channel) ||
+        minimum_error.len() < BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64() {
+        return false
+    }
+    let count = pixel_count.to_u64() * BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64()
+    if source.len() < count || destination.len() < count { return false }
+    if has_next && next_source.len() < count { return false }
+    let pixel: u64 = 0
+    while pixel < pixel_count.to_u64() {
+        let original: [u8; 4] = [0, 0, 0, 0]
+        let quantized: [u8; 4] = [0, 0, 0, 0]
+        let base = pixel * BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64()
+        let channel: u64 = 0
+        while channel < BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64() {
+            original[channel] = bitmap_quantitize_clamp_channel(source[base + channel])
+            channel += 1
+        }
+        channel = 0
+        while channel < BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64() {
+            let q = bitmap_quantitize_quantize(original[channel],
+                bits_per_channel[channel])
+            quantized[channel] = q
+            destination[base + channel] = q
+            channel += 1
+        }
+        channel = 0
+        while channel < BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64() {
+            let error = original[channel].to_i32() - quantized[channel].to_i32()
+            let threshold = minimum_error[channel]
+            if pixel + 1 < pixel_count.to_u64() &&
+                source[base + 4 + channel] > threshold {
+                let updated = source[base + 4 + channel].to_i32() + (error * 7) / 16
+                source[base + 4 + channel] = updated.to_i16()
+            }
+            if has_next {
+                let next_base = pixel * BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64()
+                if pixel > 0 && next_source[next_base - 4 + channel] > threshold {
+                    let updated = next_source[next_base - 4 + channel].to_i32() +
+                        (error * 3) / 16
+                    next_source[next_base - 4 + channel] = updated.to_i16()
+                }
+                if next_source[next_base + channel] > threshold {
+                    let updated = next_source[next_base + channel].to_i32() +
+                        (error * 5) / 16
+                    next_source[next_base + channel] = updated.to_i16()
+                }
+                if pixel + 1 < pixel_count.to_u64() &&
+                    next_source[next_base + 4 + channel] > threshold {
+                    let updated = next_source[next_base + 4 + channel].to_i32() +
+                        error / 16
+                    next_source[next_base + 4 + channel] = updated.to_i16()
+                }
+            }
+            channel += 1
+        }
+        pixel += 1
+    }
+    true
+}
+
+// bitmap_quantitize over caller-owned RGBA8 source/output buffers. The C
+// routine overwrites one bitmap in place; the host passes the original pixels
+// as source and the destination image as out, with two width*4 short scratch
+// rows. It returns false for malformed dimensions or channel tables.
+pub fn bitmap_quantitize(pixels: [u8], width: i32, height: i32,
+                         bits_per_channel: [i16],
+                         mut row_a: [i16], mut row_b: [i16],
+                         mut out: [u8]) -> bool {
+    if width <= 0 || height <= 0 || !bitmap_quantitize_bits_valid(bits_per_channel) {
+        return false
+    }
+    let row_bytes = width.to_u64() * BITMAP_QUANTIZE_CHANNEL_COUNT.to_u64()
+    let total = row_bytes * height.to_u64()
+    if total / row_bytes != height.to_u64() || pixels.len() < total ||
+        out.len() < total || row_a.len() < row_bytes || row_b.len() < row_bytes {
+        return false
+    }
+    let bits_reversed = bitmap_quantitize_bits_reversed(bits_per_channel)
+    let minimum_error = bitmap_quantitize_minimum_errors(bits_reversed)
+    if !bitmap_quantitize_read_row(mut row_a, pixels[0..row_bytes], width) {
+        return false
+    }
+    let use_a = true
+    let y: i32 = 0
+    while y < height - 1 {
+        let source_at = y.to_u64() * row_bytes
+        let next_at = (y + 1).to_u64() * row_bytes
+        if use_a {
+            if !bitmap_quantitize_read_row(mut row_b,
+                pixels[next_at..next_at + row_bytes], width) {
+                return false
+            }
+            if !bitmap_quantitize_row_dither(bits_reversed, minimum_error,
+                width, mut row_a, mut row_b, true,
+                mut out[source_at..source_at + row_bytes]) {
+                return false
+            }
+        } else {
+            if !bitmap_quantitize_read_row(mut row_a,
+                pixels[next_at..next_at + row_bytes], width) {
+                return false
+            }
+            if !bitmap_quantitize_row_dither(bits_reversed, minimum_error,
+                width, mut row_b, mut row_a, true,
+                mut out[source_at..source_at + row_bytes]) {
+                return false
+            }
+        }
+        use_a = !use_a
+        y += 1
+    }
+    let last_at = (height - 1).to_u64() * row_bytes
+    let empty: [i16; 0] = []
+    if use_a {
+        bitmap_quantitize_row_dither(bits_reversed, minimum_error, width,
+            mut row_a, mut empty, false, mut out[last_at..last_at + row_bytes])
+    } else {
+        bitmap_quantitize_row_dither(bits_reversed, minimum_error, width,
+            mut row_b, mut empty, false, mut out[last_at..last_at + row_bytes])
+    }
+}
+
+test "bitmap quantitize keeps 8-bit pixels exact" {
+    let pixels: [u8; 8] = [0, 64, 128, 255, 10, 20, 30, 40]
+    let bits: [i16; 4] = [8, 8, 8, 8]
+    let row_a: [i16; 8] = [0; 8]
+    let row_b: [i16; 8] = [0; 8]
+    let out: [u8; 8] = [0; 8]
+    assert bitmap_quantitize_bits_valid(bits)
+    assert bitmap_quantitize(pixels, 2, 1, bits, mut row_a, mut row_b, mut out)
+    assert out[0] == 0 && out[1] == 64 && out[2] == 128 && out[3] == 255
+    assert out[4] == 10 && out[5] == 20 && out[6] == 30 && out[7] == 40
+}
+
+test "bitmap quantitize quantizes channels and diffuses error" {
+    // 4-bit channels: 0..255 maps to 0..17 quantized levels.
+    let pixels: [u8; 8] = [0, 255, 0, 0, 0, 0, 0, 0]
+    let bits: [i16; 4] = [4, 4, 4, 4]
+    let reversed = bitmap_quantitize_bits_reversed(bits)
+    assert reversed[0] == 4 && reversed[3] == 4
+    let minimum = bitmap_quantitize_minimum_errors(reversed)
+    assert minimum[0] == 4 && minimum[1] == 4
+    let row: [i16; 8] = [0; 8]
+    let next: [i16; 8] = [0; 8]
+    let out: [u8; 8] = [0; 8]
+    assert bitmap_quantitize_read_row(mut row, pixels, 2)
+    assert bitmap_quantitize_row_dither(reversed, minimum, 2, mut row, mut next,
+        false, mut out)
+    // 255 -> ((255 >> 4) * 255) / 15 = 15 * 255 / 15 = 255.
+    assert out[0] == 0 && out[1] == 255 && out[2] == 0 && out[3] == 0
+    // The blue channel error diffused into the next pixel (channel 1 of pixel
+    // 0 is 255 so no error; channels with error 0 leave the next pixel alone).
+    // With 4-bit thresholds, the next source channel must exceed 4.
+    let diffuse_pixels: [u8; 8] = [0, 135, 0, 0, 0, 5, 0, 0]
+    let diffuse_row: [i16; 8] = [0; 8]
+    let diffuse_next: [i16; 8] = [0; 8]
+    let diffuse_out: [u8; 8] = [0; 8]
+    assert bitmap_quantitize_read_row(mut diffuse_row, diffuse_pixels, 2)
+    assert bitmap_quantitize_row_dither(reversed, minimum, 2,
+        mut diffuse_row, mut diffuse_next, false, mut diffuse_out)
+    // 135 >> 4 = 8, 8 * 255 / 15 = 136; error = -1, (error*7)/16 = 0 in C.
+    assert diffuse_out[1] == 136
+}

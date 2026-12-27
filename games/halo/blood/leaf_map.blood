@@ -1,9 +1,20 @@
 namespace chupa.halo
 
-// Leaf map portal connectivity/closure policy (port of
-// games/halo/structures/leaf_map.c core state).
+// Leaf map portal connectivity/closure and face-planing policy (port of
+// games/halo/structures/leaf_map.c and leaf_map.h). Tag block storage and
+// dynamic allocation stay in the host adapter; all leaf/portal state is
+// caller-owned here.
 
 pub const MAXIMUM_LEAF_PORTAL_INDICES: u32 = 2048
+pub const LEAF_MAP_MAXIMUM_NODE_STACK_COUNT: u32 = 256
+pub const LEAF_MAP_MAXIMUM_LEAF_FACE_VERTICES: u32 = 64
+pub const LEAF_MAP_MAXIMUM_PORTAL_VERTICES: u32 = 64
+
+pub const LEAF_MAP_PROJECTED_PLANE_EMPTY: i32 = 0
+pub const LEAF_MAP_PROJECTED_PLANE_VALID: i32 = 1
+pub const LEAF_MAP_PROJECTED_PLANE_FULL: i32 = 2
+
+pub const LEAF_MAP_NONE: i32 = -1
 
 @repr(C) @derive(Copy)
 pub struct LeafPortalState {
@@ -13,8 +24,620 @@ pub struct LeafPortalState {
     pad: [u8; 3],
 }
 
+@repr(C) @derive(Copy)
+pub struct LeafMapPoint2D {
+    x: f32,
+    y: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LeafMapPlane {
+    normal: CameraVector3,
+    distance: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LeafMapPlane2D {
+    x: f32,
+    y: f32,
+    distance: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LeafMapFace {
+    node_index: i32,
+    vertex_count: i32,
+    vertices: [LeafMapPoint2D; 64],
+}
+
+@repr(C) @derive(Copy)
+pub struct LeafMapNode {
+    plane_designator: i32,
+    children: [i32; 2],
+}
+
+@repr(C) @derive(Copy)
+pub struct LeafMapNodeStack {
+    nodes: [i32; 256],
+    count: i32,
+    error: u8,
+    pad: [u8; 3],
+}
+
 pub fn leaf_portal_state_empty() -> LeafPortalState {
     LeafPortalState { plane_index: -1, leaf_indices: [-1, -1], closed: 0, pad: [0, 0, 0] }
+}
+
+pub fn leaf_map_point2d(x: f32, y: f32) -> LeafMapPoint2D {
+    LeafMapPoint2D { x: x, y: y }
+}
+
+pub fn leaf_map_plane(normal: CameraVector3, distance: f32) -> LeafMapPlane {
+    LeafMapPlane { normal: normal, distance: distance }
+}
+
+pub fn leaf_map_face_empty() -> LeafMapFace {
+    LeafMapFace {
+        node_index: -1, vertex_count: 0,
+        vertices: [LeafMapPoint2D { x: 0.0, y: 0.0 }; 64],
+    }
+}
+
+pub fn leaf_map_face_set_vertex(mut face: LeafMapFace, vertex_index: i32,
+                                point: LeafMapPoint2D) -> bool {
+    if vertex_index < 0 || vertex_index >= 64 { return false }
+    face.vertices[vertex_index.to_u64()] = point
+    if vertex_index + 1 > face.vertex_count { face.vertex_count = vertex_index + 1 }
+    true
+}
+
+pub fn leaf_map_node_stack_empty() -> LeafMapNodeStack {
+    LeafMapNodeStack {
+        nodes: [0; 256], count: 0, error: 0, pad: [0, 0, 0],
+    }
+}
+
+fn leaf_map_component(v: CameraVector3, axis: i32) -> f32 {
+    if axis == 0 { v.i } else if axis == 1 { v.j } else { v.k }
+}
+
+fn leaf_map_point_component(p: CameraPoint3, axis: i32) -> f32 {
+    if axis == 0 { p.x } else if axis == 1 { p.y } else { p.z }
+}
+
+fn leaf_map_set_point_component(p: CameraPoint3, axis: i32,
+                                value: f32) -> CameraPoint3 {
+    if axis == 0 {
+        CameraPoint3 { x: value, y: p.y, z: p.z }
+    } else if axis == 1 {
+        CameraPoint3 { x: p.x, y: value, z: p.z }
+    } else {
+        CameraPoint3 { x: p.x, y: p.y, z: value }
+    }
+}
+
+// Index in a node designator (the high bit is a traversal side marker).
+pub fn leaf_map_index_from_node(node: i32) -> i32 {
+    node & 2147483647
+}
+
+pub fn leaf_map_node_is_leaf_designator(node: i32) -> bool {
+    node < 0 && node != LEAF_MAP_NONE
+}
+
+pub fn leaf_map_node_stack_push(mut stack: LeafMapNodeStack,
+                                node_index: i32) -> bool {
+    if stack.count >= 256 {
+        stack.error = 1
+        return false
+    }
+    stack.nodes[stack.count.to_u64()] = node_index
+    stack.count += 1
+    true
+}
+
+pub fn leaf_map_node_stack_pop(mut stack: LeafMapNodeStack) -> i32 {
+    if stack.count <= 0 { return LEAF_MAP_NONE }
+    stack.count -= 1
+    stack.nodes[stack.count.to_u64()]
+}
+
+pub fn leaf_map_node_stack_read(stack: LeafMapNodeStack,
+                                levels_up: i16) -> i32 {
+    if levels_up < 0 || levels_up.to_i32() >= stack.count { return LEAF_MAP_NONE }
+    let index = stack.count - levels_up.to_i32() - 1
+    stack.nodes[index.to_u64()]
+}
+
+pub fn leaf_map_find_like_crossing(
+    nodes: [LeafMapNode], stack: LeafMapNodeStack,
+    plane_designator: i32) -> (bool, bool) {
+    let levels_up: i32 = 0
+    while levels_up < stack.count {
+        let traversal_node = leaf_map_node_stack_read(stack,
+            levels_up.to_i16())
+        let index = leaf_map_index_from_node(traversal_node)
+        if index >= 0 && index.to_u64() < nodes.len() {
+            if nodes[index.to_u64()].plane_designator == plane_designator {
+                return (true, traversal_node < 0)
+            }
+        }
+        levels_up += 1
+    }
+    (false, false)
+}
+
+pub fn leaf_map_find_face_on_node(node_indices: [i32],
+                                  node_index: i32) -> i32 {
+    let index: u64 = 0
+    while index < node_indices.len() {
+        if node_indices[index] == node_index { return index.to_i32() }
+        index += 1
+    }
+    LEAF_MAP_NONE
+}
+
+pub fn leaf_map_projection_from_vector3d(normal: CameraVector3) -> i32 {
+    let i = std.f32.abs(normal.i)
+    let j = std.f32.abs(normal.j)
+    let k = std.f32.abs(normal.k)
+    if k >= j && k >= i {
+        2
+    } else if j >= i {
+        1
+    } else {
+        0
+    }
+}
+
+pub fn leaf_map_projection_sign_from_vector3d(
+    normal: CameraVector3, projection: i32) -> bool {
+    leaf_map_component(normal, projection) > 0.0
+}
+
+fn leaf_map_projection_mapping(projection: i32, sign: bool,
+                               which: i32) -> i32 {
+    if projection == 0 {
+        if sign {
+            if which == 0 { 1 } else { 2 }
+        } else if which == 0 { 2 } else { 1 }
+    } else if projection == 1 {
+        if sign {
+            if which == 0 { 2 } else { 0 }
+        } else if which == 0 { 0 } else { 2 }
+    } else if sign {
+        if which == 0 { 0 } else { 1 }
+    } else if which == 0 { 1 } else { 0 }
+}
+
+pub fn leaf_map_project_point3d(point: CameraPoint3, projection: i32,
+                                sign: bool) -> LeafMapPoint2D {
+    let x_axis = leaf_map_projection_mapping(projection, sign, 0)
+    let y_axis = leaf_map_projection_mapping(projection, sign, 1)
+    LeafMapPoint2D {
+        x: leaf_map_point_component(point, x_axis),
+        y: leaf_map_point_component(point, y_axis),
+    }
+}
+
+pub fn leaf_map_project_point2d(point: LeafMapPoint2D, plane: LeafMapPlane,
+                                projection: i32, sign: bool) -> CameraPoint3 {
+    let x_axis = leaf_map_projection_mapping(projection, sign, 0)
+    let y_axis = leaf_map_projection_mapping(projection, sign, 1)
+    let n_projection = leaf_map_component(plane.normal, projection)
+    let n_x = leaf_map_component(plane.normal, x_axis)
+    let n_y = leaf_map_component(plane.normal, y_axis)
+    let solved = if std.f32.abs(n_projection) < 0.0001 {
+        0.0
+    } else {
+        (plane.distance - (point.x * n_x) - (point.y * n_y)) / n_projection
+    }
+    let with_x = leaf_map_set_point_component(cam_zero_point(), x_axis, point.x)
+    let with_y = leaf_map_set_point_component(with_x, y_axis, point.y)
+    leaf_map_set_point_component(with_y, projection, solved)
+}
+
+pub fn leaf_map_plane3d_distance(plane: LeafMapPlane,
+                                 point: CameraPoint3) -> f32 {
+    plane.normal.i * point.x + plane.normal.j * point.y +
+        plane.normal.k * point.z - plane.distance
+}
+
+pub fn leaf_map_plane2d_distance(plane: LeafMapPlane2D,
+                                 point: LeafMapPoint2D) -> f32 {
+    plane.x * point.x + plane.y * point.y - plane.distance
+}
+
+pub fn leaf_map_plane2d_from_points(p0: LeafMapPoint2D,
+                                    p1: LeafMapPoint2D) -> (bool, LeafMapPlane2D) {
+    let nx = p1.y - p0.y
+    let ny = p0.x - p1.x
+    let magnitude = cam_sqrt(nx * nx + ny * ny)
+    if magnitude > 0.0001 {
+        let inverse = 1.0 / magnitude
+        let normalized_x = nx * inverse
+        let normalized_y = ny * inverse
+        (true, LeafMapPlane2D {
+            x: normalized_x, y: normalized_y,
+            distance: p0.x * normalized_x + p0.y * normalized_y,
+        })
+    } else {
+        (false, LeafMapPlane2D { x: 0.0, y: 0.0, distance: 0.0 })
+    }
+}
+
+pub fn leaf_map_normalize_three_dee(vector: CameraVector3) -> (CameraVector3, f32) {
+    let length = cam_vec_magnitude(vector)
+    let inverse_length = 1.0 / length
+    if std.f32.is_finite(inverse_length) &&
+        std.f32.abs(inverse_length) < 1000000000000000000000000000000.0 {
+        let scaled = cam_vec_scale(vector, inverse_length)
+        let magnitude = cam_vec_magnitude(scaled)
+        if std.f32.is_finite(magnitude) &&
+            std.f32.abs(magnitude - 1.0) < 0.01 {
+            return (scaled, length)
+        }
+    }
+    (vector, 0.0)
+}
+
+pub fn leaf_map_intersect_planes3d(
+    reference: LeafMapPlane, plane: LeafMapPlane) -> (i32, LeafMapPlane2D) {
+    let empty = LeafMapPlane2D { x: 0.0, y: 0.0, distance: 0.0 }
+    let projection = leaf_map_projection_from_vector3d(reference.normal)
+    let reference_component = leaf_map_component(reference.normal, projection)
+    if reference_component == 0.0 {
+        return (LEAF_MAP_PROJECTED_PLANE_EMPTY, empty)
+    }
+    let plane_component = leaf_map_component(plane.normal, projection)
+    let projected = if plane_component == 0.0 {
+        plane
+    } else {
+        let scale = plane_component / reference_component
+        LeafMapPlane {
+            normal: cam_vec_sub(plane.normal,
+                cam_vec_scale(reference.normal, scale)),
+            distance: plane.distance - scale * reference.distance,
+        }
+    }
+    let (normalized, length) = leaf_map_normalize_three_dee(projected.normal)
+    if length != 0.0 {
+        let sign = leaf_map_projection_sign_from_vector3d(reference.normal,
+            projection)
+        let as_point = CameraPoint3 {
+            x: normalized.i, y: normalized.j, z: normalized.k,
+        }
+        let projected_normal = leaf_map_project_point3d(as_point, projection,
+            sign)
+        (LEAF_MAP_PROJECTED_PLANE_VALID, LeafMapPlane2D {
+            x: projected_normal.x, y: projected_normal.y,
+            distance: projected.distance / length,
+        })
+    } else if projected.distance > 0.0 {
+        (LEAF_MAP_PROJECTED_PLANE_EMPTY, empty)
+    } else {
+        (LEAF_MAP_PROJECTED_PLANE_FULL, empty)
+    }
+}
+
+// Count of vertices in a convex polygon (counter-clockwise) that a point
+// covers, matching convex_hull2d_test_point.
+pub fn leaf_map_convex_hull2d_test_point(
+    vertices: [LeafMapPoint2D], vertex_count: i32,
+    point: LeafMapPoint2D, epsilon: f32) -> bool {
+    if vertex_count <= 0 || vertex_count.to_u64() > vertices.len() {
+        return false
+    }
+    let index: i32 = 0
+    while index < vertex_count {
+        let current = vertices[index.to_u64()]
+        let next_index = if index + 1 < vertex_count { index + 1 } else { 0 }
+        let next = vertices[next_index.to_u64()]
+        let edge_x = next.x - current.x
+        let edge_y = next.y - current.y
+        let offset_x = point.x - current.x
+        let offset_y = point.y - current.y
+        if edge_x * offset_y - edge_y * offset_x < -epsilon {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+pub fn leaf_map_convex_hull2d_area(vertices: [LeafMapPoint2D],
+                                   vertex_count: i32) -> f32 {
+    if vertex_count <= 2 || vertex_count.to_u64() > vertices.len() {
+        return 0.0
+    }
+    let origin = vertices[0]
+    let area: f32 = 0.0
+    let index: i32 = 1
+    while index < vertex_count - 1 {
+        let first = vertices[index.to_u64()]
+        let second = vertices[(index + 1).to_u64()]
+        let first_i = first.x - origin.x
+        let first_j = first.y - origin.y
+        let second_i = second.x - origin.x
+        let second_j = second.y - origin.y
+        area += (first_i * second_j - first_j * second_i) * 0.5
+        index += 1
+    }
+    std.f32.abs(area)
+}
+
+pub fn leaf_map_convex_hull2d_perimeter(vertices: [LeafMapPoint2D],
+                                        vertex_count: i32) -> f32 {
+    if vertex_count <= 1 || vertex_count.to_u64() > vertices.len() {
+        return 0.0
+    }
+    let last = vertices[(vertex_count - 1).to_u64()]
+    let first = vertices[0]
+    let dx0 = last.x - first.x
+    let dy0 = last.y - first.y
+    let perimeter: f32 = cam_sqrt(dx0 * dx0 + dy0 * dy0)
+    let index: i32 = 1
+    while index < vertex_count {
+        let previous = vertices[(index - 1).to_u64()]
+        let current = vertices[index.to_u64()]
+        let dx = current.x - previous.x
+        let dy = current.y - previous.y
+        perimeter += cam_sqrt(dx * dx + dy * dy)
+        index += 1
+    }
+    perimeter
+}
+
+// convex_polygon2d_clip_to_plane: keeps the >= 0 side of the plane. Returns
+// the output count, 0 when clipped away, or -1 when the result does not fit.
+pub fn leaf_map_clip_polygon2d(points: [LeafMapPoint2D], count: i32,
+                               plane: LeafMapPlane2D,
+                               mut result: [LeafMapPoint2D],
+                               epsilon: f32) -> i32 {
+    if count <= 0 { return 0 }
+    if count > 256 || count.to_u64() > points.len() || result.len() == 0 ||
+        result.len() > 256 {
+        return -1
+    }
+    if count < 3 { return 0 }
+    let storage: [LeafMapPoint2D; 256] = [LeafMapPoint2D { x: 0.0, y: 0.0 }; 256]
+    let copy_index: i32 = 0
+    while copy_index < count {
+        storage[copy_index.to_u64()] = points[copy_index.to_u64()]
+        copy_index += 1
+    }
+
+    let previous = storage[(count - 1).to_u64()]
+    let previous_in_front = leaf_map_plane2d_distance(plane, previous) >= 0.0
+    let any_in_front = false
+    let any_behind = false
+    let result_count: i32 = 0
+    let maximum_count = result.len().to_i32()
+    let point_index: i32 = 0
+    while point_index < count {
+        let point = storage[point_index.to_u64()]
+        let distance = leaf_map_plane2d_distance(plane, point)
+        let in_front = distance >= 0.0
+        if distance > epsilon {
+            any_in_front = true
+        } else if distance < -epsilon {
+            any_behind = true
+        }
+        if in_front != previous_in_front {
+            if result_count >= maximum_count { return -1 }
+            let vector_x = previous.x - point.x
+            let vector_y = previous.y - point.y
+            let denominator = -(plane.x * vector_x + plane.y * vector_y)
+            let raw_scale = if denominator == 0.0 {
+                0.0
+            } else {
+                distance / denominator
+            }
+            let scale = if raw_scale >= 0.0 {
+                if raw_scale > 1.0 { 1.0 } else { raw_scale }
+            } else {
+                0.0
+            }
+            let intersection = LeafMapPoint2D {
+                x: point.x + vector_x * scale,
+                y: point.y + vector_y * scale,
+            }
+            let duplicate = result_count > 0 &&
+                ((std.f32.abs(intersection.x - result[0].x) < epsilon &&
+                  std.f32.abs(intersection.y - result[0].y) < epsilon) ||
+                 (std.f32.abs(intersection.x -
+                      result[(result_count - 1).to_u64()].x) < epsilon &&
+                  std.f32.abs(intersection.y -
+                      result[(result_count - 1).to_u64()].y) < epsilon))
+            if !duplicate {
+                result[result_count.to_u64()] = intersection
+                result_count += 1
+            }
+        }
+        if in_front {
+            if result_count >= maximum_count { return -1 }
+            let duplicate = result_count > 0 &&
+                ((std.f32.abs(point.x - result[0].x) < epsilon &&
+                  std.f32.abs(point.y - result[0].y) < epsilon) ||
+                 (std.f32.abs(point.x -
+                      result[(result_count - 1).to_u64()].x) < epsilon &&
+                  std.f32.abs(point.y -
+                      result[(result_count - 1).to_u64()].y) < epsilon))
+            if !duplicate {
+                result[result_count.to_u64()] = point
+                result_count += 1
+            }
+        }
+        previous = point
+        previous_in_front = in_front
+        point_index += 1
+    }
+    // previous/previous_in_front are assigned in the loop; declared here
+    // for the loop above.
+    if result_count < 3 { result_count = 0 }
+    if !any_in_front {
+        result_count = 0
+    } else if !any_behind {
+        copy_index = 0
+        while copy_index < count {
+            result[copy_index.to_u64()] = storage[copy_index.to_u64()]
+            copy_index += 1
+        }
+        result_count = count
+    }
+    result_count
+}
+
+// convex_hull2d_intersect: clips q by the edges of p about p's middle.
+pub fn leaf_map_convex_hull2d_intersect(
+    p: [LeafMapPoint2D], p_count: i32, q: [LeafMapPoint2D], q_count: i32,
+    mut result: [LeafMapPoint2D], epsilon: f32) -> i32 {
+    if p_count <= 0 || q_count <= 0 || p_count.to_u64() > p.len() ||
+        q_count.to_u64() > q.len() || result.len() == 0 || result.len() > 256 {
+        return 0
+    }
+    if q_count > 256 { return -1 }
+    let current: [LeafMapPoint2D; 256] = [LeafMapPoint2D { x: 0.0, y: 0.0 }; 256]
+    let next: [LeafMapPoint2D; 256] = [LeafMapPoint2D { x: 0.0, y: 0.0 }; 256]
+    let copy_index: i32 = 0
+    while copy_index < q_count {
+        current[copy_index.to_u64()] = q[copy_index.to_u64()]
+        copy_index += 1
+    }
+    let result_count = q_count
+    let middle_x: f32 = 0.0
+    let middle_y: f32 = 0.0
+    let index: i32 = 0
+    while index < p_count {
+        let point = p[index.to_u64()]
+        middle_x += point.x
+        middle_y += point.y
+        index += 1
+    }
+    middle_x /= p_count.to_f32()
+    middle_y /= p_count.to_f32()
+    let middle = LeafMapPoint2D { x: middle_x, y: middle_y }
+
+    index = 0
+    while index < p_count && result_count > 0 {
+        let previous_index = if index != 0 { index - 1 } else { p_count - 1 }
+        let (plane_valid, plane) = leaf_map_plane2d_from_points(
+            p[index.to_u64()], p[previous_index.to_u64()])
+        if plane_valid && leaf_map_plane2d_distance(plane, middle) >= 0.0 {
+            // The helper copies its input before clipping, so current may
+            // serve as both source and, through next, output.
+            let next_count = leaf_map_clip_polygon2d(current, result_count,
+                plane, mut next, epsilon)
+            if next_count < 0 { return -1 }
+            let copy_back: i32 = 0
+            while copy_back < next_count {
+                current[copy_back.to_u64()] = next[copy_back.to_u64()]
+                copy_back += 1
+            }
+            result_count = next_count
+        }
+        index += 1
+    }
+    let output_index: i32 = 0
+    while output_index < result_count {
+        result[output_index.to_u64()] = current[output_index.to_u64()]
+        output_index += 1
+    }
+    result_count
+}
+
+pub fn leaf_map_face_spans_polygon(
+    face: LeafMapFace, face_plane: LeafMapPlane, plane: LeafMapPlane,
+    projection: i32, sign: bool, vertices: [LeafMapPoint2D],
+    vertex_count: i32) -> bool {
+    let face_projection = leaf_map_projection_from_vector3d(face_plane.normal)
+    let face_sign = leaf_map_projection_sign_from_vector3d(face_plane.normal,
+        face_projection)
+    let count = if face.vertex_count > 64 { 64 } else { face.vertex_count }
+    let vertex_index: i32 = 0
+    while vertex_index < count {
+        let v0 = face.vertices[vertex_index.to_u64()]
+        let next_index = if vertex_index + 1 == count { 0 } else { vertex_index + 1 }
+        let v1 = face.vertices[next_index.to_u64()]
+        let point0 = leaf_map_project_point2d(v0, face_plane, face_projection,
+            face_sign)
+        let point1 = leaf_map_project_point2d(v1, face_plane, face_projection,
+            face_sign)
+        let distance0 = leaf_map_plane3d_distance(plane, point0)
+        let distance1 = leaf_map_plane3d_distance(plane, point1)
+        if (distance0 < -0.03 && distance1 > 0.03) ||
+            (distance0 > 0.03 && distance1 < -0.03) {
+            let delta = cam_vector_from_points3d(point0, point1)
+            let denominator = -cam_vec_dot(delta, plane.normal)
+            if denominator != 0.0 {
+                let p0_vector = CameraVector3 {
+                    i: point0.x, j: point0.y, k: point0.z,
+                }
+                let t = (cam_vec_dot(p0_vector, plane.normal) -
+                    plane.distance) / denominator
+                let intersection = cam_point_from_line3d(point0, delta, t)
+                let projected = leaf_map_project_point3d(intersection,
+                    projection, sign)
+                if leaf_map_convex_hull2d_test_point(vertices, vertex_count,
+                        projected, 0.05) {
+                    return true
+                }
+            }
+        }
+        vertex_index += 1
+    }
+    false
+}
+
+pub fn leaf_map_leaf_spans_polygon(
+    faces: [LeafMapFace], face_planes: [LeafMapPlane], face_count: i32,
+    plane: LeafMapPlane, projection: i32, sign: bool,
+    vertices: [LeafMapPoint2D], vertex_count: i32) -> bool {
+    let face_index: i32 = 0
+    while face_index < face_count &&
+        face_index.to_u64() < faces.len() &&
+        face_index.to_u64() < face_planes.len() {
+        if leaf_map_face_spans_polygon(faces[face_index.to_u64()],
+                face_planes[face_index.to_u64()], plane, projection, sign,
+                vertices, vertex_count) {
+            return true
+        }
+        face_index += 1
+    }
+    false
+}
+
+pub fn leaf_map_get_leaf_bounds(points: [CameraPoint3]) -> (CameraPoint3, f32) {
+    if points.len() == 0 {
+        return (cam_zero_point(), 0.0)
+    }
+    let first = points[0]
+    let min_x = first.x
+    let min_y = first.y
+    let min_z = first.z
+    let max_x = first.x
+    let max_y = first.y
+    let max_z = first.z
+    let index: u64 = 1
+    while index < points.len() {
+        let point = points[index]
+        if point.x < min_x { min_x = point.x }
+        if point.x > max_x { max_x = point.x }
+        if point.y < min_y { min_y = point.y }
+        if point.y > max_y { max_y = point.y }
+        if point.z < min_z { min_z = point.z }
+        if point.z > max_z { max_z = point.z }
+        index += 1
+    }
+    let center = CameraPoint3 {
+        x: (max_x + min_x) * 0.5, y: (max_y + min_y) * 0.5,
+        z: (max_z + min_z) * 0.5,
+    }
+    let corner = CameraPoint3 { x: max_x, y: max_y, z: max_z }
+    let dx = corner.x - center.x
+    let dy = corner.y - center.y
+    let dz = corner.z - center.z
+    (center, cam_sqrt(dx * dx + dy * dy + dz * dz))
 }
 
 pub fn leaf_map_close_portal(mut portals: [LeafPortalState], portal_index: i32) {
@@ -23,21 +646,81 @@ pub fn leaf_map_close_portal(mut portals: [LeafPortalState], portal_index: i32) 
     }
 }
 
+// A leaf is closed when it has at least one portal and every incident portal
+// carries the closed designator, matching leaf_map_leaf_is_closed.
 pub fn leaf_map_leaf_is_closed(portals: [LeafPortalState], leaf_index: i32,
                                portal_indices: [i32]) -> bool {
+    let count: i32 = 0
     let i: u64 = 0
     while i < portal_indices.len() {
         let p = portal_indices[i]
         if p >= 0 && p.to_u64() < portals.len() {
             let portal = portals[p.to_u64()]
-            if portal.closed != 0 &&
-                (portal.leaf_indices[0] == leaf_index || portal.leaf_indices[1] == leaf_index) {
-                return true
+            if portal.leaf_indices[0] == leaf_index ||
+                portal.leaf_indices[1] == leaf_index {
+                count += 1
+                if portal.closed == 0 { return false }
             }
         }
         i += 1
     }
-    false
+    count > 0
+}
+
+// family mark / closure across portals; leaf_portals is a flat list of portal
+// indices per leaf with leaf_portal_offsets holding leaf_count + 1 starts.
+pub fn leaf_map_closure(mut marked: [u8], portals: [LeafPortalState],
+                        leaf_portals: [i32],
+                        leaf_portal_offsets: [i32],
+                        leaf_count: i32) -> i32 {
+    if leaf_count <= 0 || leaf_count.to_u64() > marked.len() ||
+        leaf_portal_offsets.len() < leaf_count.to_u64() + 1 {
+        return 0
+    }
+    let closure_count: i32 = 0
+    let leaf_index: i32 = 0
+    while leaf_index < leaf_count {
+        if marked[leaf_index.to_u64()] != 0 {
+            let stack: [i32; 256] = [0; 256]
+            let stack_count: i32 = 0
+            stack[0] = leaf_index
+            stack_count = 1
+            while stack_count > 0 {
+                stack_count -= 1
+                let current = stack[stack_count.to_u64()]
+                let start = leaf_portal_offsets[current.to_u64()]
+                let end = leaf_portal_offsets[(current + 1).to_u64()]
+                let cursor = if start >= 0 { start } else { 0 }
+                let stop = if end <= leaf_portals.len().to_i32() {
+                    end
+                } else { leaf_portals.len().to_i32() }
+                while cursor < stop {
+                    let portal_index = leaf_portals[cursor.to_u64()]
+                    if portal_index >= 0 &&
+                        portal_index.to_u64() < portals.len() {
+                        let portal = portals[portal_index.to_u64()]
+                        let neighbor = if portal.leaf_indices[0] != current {
+                            portal.leaf_indices[0]
+                        } else {
+                            portal.leaf_indices[1]
+                        }
+                        if neighbor >= 0 && neighbor < leaf_count &&
+                            marked[neighbor.to_u64()] == 0 {
+                            marked[neighbor.to_u64()] = 1
+                            closure_count += 1
+                            if stack_count < 256 {
+                                stack[stack_count.to_u64()] = neighbor
+                                stack_count += 1
+                            }
+                        }
+                    }
+                    cursor += 1
+                }
+            }
+        }
+        leaf_index += 1
+    }
+    closure_count
 }
 
 test "leaf map portal closed state affects both incident leaves" {
@@ -48,4 +731,95 @@ test "leaf map portal closed state affects both incident leaves" {
     leaf_map_close_portal(mut portals, 0)
     assert leaf_map_leaf_is_closed(portals, 1, incident[0..1])
     assert leaf_map_leaf_is_closed(portals, 2, incident[0..1])
+}
+
+test "leaf map node stack and crossing lookup" {
+    let stack = leaf_map_node_stack_empty()
+    assert leaf_map_node_stack_push(mut stack, 0)
+    assert leaf_map_node_stack_push(mut stack, 1)
+    assert leaf_map_node_stack_read(stack, 0) == 1
+    assert leaf_map_node_stack_read(stack, 1) == 0
+    let nodes: [LeafMapNode; 2] = [
+        LeafMapNode { plane_designator: 7, children: [-1, -1] },
+        LeafMapNode { plane_designator: 9, children: [-1, -1] },
+    ]
+    assert leaf_map_find_like_crossing(nodes, stack, 7) == (true, false)
+    assert !leaf_map_find_like_crossing(nodes, stack, 8).0
+    assert leaf_map_node_stack_pop(mut stack) == 1
+}
+
+test "leaf map projection and plane intersection" {
+    assert leaf_map_projection_from_vector3d(cam_vector3(0.0, 0.0, 1.0)) == 2
+    assert leaf_map_projection_sign_from_vector3d(cam_vector3(0.0, 0.0, 1.0), 2)
+    let plane = leaf_map_plane(cam_vector3(0.0, 0.0, 1.0), 0.0)
+    let point = leaf_map_project_point2d(LeafMapPoint2D { x: 1.0, y: 2.0 },
+        plane, 2, true)
+    assert point.x == 1.0 && point.y == 2.0 && point.z == 0.0
+    let x_plane = leaf_map_plane(cam_vector3(1.0, 0.0, 0.0), 1.0)
+    let (result, projected) = leaf_map_intersect_planes3d(x_plane, plane)
+    assert result == LEAF_MAP_PROJECTED_PLANE_VALID
+    assert projected.distance == 0.0
+}
+
+test "leaf map polygon clip and hull intersection" {
+    let square: [LeafMapPoint2D; 4] = [
+        leaf_map_point2d(0.0, 0.0), leaf_map_point2d(4.0, 0.0),
+        leaf_map_point2d(4.0, 4.0), leaf_map_point2d(0.0, 4.0),
+    ]
+    let clipped: [LeafMapPoint2D; 8] = [leaf_map_point2d(0.0, 0.0); 8]
+    let plane = LeafMapPlane2D { x: -1.0, y: 0.0, distance: -2.0 }
+    let count = leaf_map_clip_polygon2d(square, 4, plane, mut clipped, 0.0001)
+    assert count == 4
+    assert leaf_map_convex_hull2d_area(clipped, count) == 8.0
+    assert leaf_map_convex_hull2d_perimeter(clipped, count) == 12.0
+    assert leaf_map_convex_hull2d_test_point(clipped, count,
+        leaf_map_point2d(1.0, 1.0), 0.01)
+    assert !leaf_map_convex_hull2d_test_point(clipped, count,
+        leaf_map_point2d(3.0, 1.0), 0.01)
+    let left: [LeafMapPoint2D; 4] = [
+        leaf_map_point2d(0.0, 0.0), leaf_map_point2d(2.0, 0.0),
+        leaf_map_point2d(2.0, 4.0), leaf_map_point2d(0.0, 4.0),
+    ]
+    let intersection: [LeafMapPoint2D; 8] = [leaf_map_point2d(0.0, 0.0); 8]
+    let intersection_count = leaf_map_convex_hull2d_intersect(
+        left, 4, clipped, count, mut intersection, 0.0001)
+    assert intersection_count == 4
+    assert leaf_map_convex_hull2d_area(intersection, intersection_count) == 8.0
+}
+
+test "leaf map face spans polygon and leaf bounds" {
+    let plane = leaf_map_plane(cam_vector3(0.0, 0.0, 1.0), 0.0)
+    let face = leaf_map_face_empty()
+    face.node_index = 0
+    let added0 = leaf_map_face_set_vertex(mut face, 0, leaf_map_point2d(0.0, 0.0))
+    let added1 = leaf_map_face_set_vertex(mut face, 1, leaf_map_point2d(4.0, 0.0))
+    let added2 = leaf_map_face_set_vertex(mut face, 2, leaf_map_point2d(4.0, 4.0))
+    let added3 = leaf_map_face_set_vertex(mut face, 3, leaf_map_point2d(0.0, 4.0))
+    assert added0 && added1 && added2 && added3
+    let hull: [LeafMapPoint2D; 4] = [
+        leaf_map_point2d(-1.0, -1.0), leaf_map_point2d(5.0, -1.0),
+        leaf_map_point2d(5.0, 5.0), leaf_map_point2d(-1.0, 5.0),
+    ]
+    let test_plane = leaf_map_plane(cam_vector3(0.0, 1.0, 0.0), 2.0)
+    // Face lies on z = 0; the test plane crosses it at y = 2.
+    // project_point2d maps the face's 2D vertices onto z = 0.
+    assert leaf_map_face_spans_polygon(face, plane, test_plane, 2, true,
+        hull, 4)
+    let points: [CameraPoint3; 2] = [
+        cam_point3(-1.0, -2.0, 0.0), cam_point3(3.0, 2.0, 4.0),
+    ]
+    let (center, radius) = leaf_map_get_leaf_bounds(points)
+    assert center.x == 1.0 && center.y == 0.0 && center.z == 2.0
+    assert radius > 0.0
+}
+
+test "leaf map closure walks connected leaves" {
+    let portals: [LeafPortalState; 2] = [leaf_portal_state_empty(), leaf_portal_state_empty()]
+    portals[0].leaf_indices = [0, 1]
+    portals[1].leaf_indices = [1, 2]
+    let leaf_portals: [i32; 4] = [0, 0, 1, 1]
+    let offsets: [i32; 4] = [0, 1, 3, 4]
+    let marked: [u8; 3] = [1, 0, 0]
+    assert leaf_map_closure(mut marked, portals, leaf_portals, offsets, 3) == 2
+    assert marked[1] == 1 && marked[2] == 1
 }

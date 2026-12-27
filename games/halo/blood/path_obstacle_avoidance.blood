@@ -1,0 +1,152 @@
+namespace chupa.halo
+
+// Halo campaign obstacle avoidance path policy (port of
+// games/halo/campaign/ai/path_obstacle_avoidance.c). Heap indexing, step
+// capacity and path step bookkeeping are pure here; circle and pill
+// collision tests stay in path_obstacles.blood.
+
+pub const AI_AVOIDANCE_MAX_STEPS: u32 = 128
+
+@repr(C) @derive(Copy)
+pub struct AiObstaclePathStep {
+    surface_index: i32,
+    direction_x: f32,
+    direction_y: f32,
+    distance: f32,
+    total_distance: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiObstaclePathHeap {
+    steps: [AiObstaclePathStep; 128],
+    heap: [i32; 128],
+    step_count: i32,
+    heap_count: i32,
+}
+
+// heap_parent_index / heap_left_index / heap_right_index.
+pub fn ai_avoidance_heap_parent(index: i32) -> i32 { (index - 1) >> 1 }
+pub fn ai_avoidance_heap_left(index: i32) -> i32 { 2 * index + 1 }
+pub fn ai_avoidance_heap_right(index: i32) -> i32 { 2 * (index + 1) }
+
+pub fn ai_avoidance_heap_cost(path: AiObstaclePathHeap, heap_index: i32) -> f32 {
+    if heap_index < 0 || heap_index >= path.heap_count { return 0.0 }
+    let step_index = path.heap[heap_index.to_u64()]
+    if step_index < 0 || step_index >= path.step_count { return 0.0 }
+    path.steps[step_index.to_u64()].total_distance
+}
+
+pub fn ai_avoidance_heap_bubbles_up(path: AiObstaclePathHeap, heap_index: i32)
+    -> AiObstaclePathHeap {
+    let mut_path = path
+    let mut_index = heap_index
+    while mut_index > 0 {
+        let parent = ai_avoidance_heap_parent(mut_index)
+        if ai_avoidance_heap_cost(mut_path, parent) <=
+            ai_avoidance_heap_cost(mut_path, mut_index) {
+            mut_index = 0
+        } else {
+            let child = mut_path.heap[mut_index.to_u64()]
+            mut_path.heap[mut_index.to_u64()] = mut_path.heap[parent.to_u64()]
+            mut_path.heap[parent.to_u64()] = child
+            mut_index = parent
+        }
+    }
+    mut_path
+}
+
+pub fn ai_avoidance_heap_insert(path: AiObstaclePathHeap, step_index: i32)
+    -> (AiObstaclePathHeap, bool) {
+    let mut_path = path
+    if mut_path.heap_count >= AI_AVOIDANCE_MAX_STEPS.to_i32() ||
+        step_index < 0 || step_index >= mut_path.step_count {
+        return (mut_path, false)
+    }
+    let heap_index = mut_path.heap_count
+    mut_path.heap_count += 1
+    mut_path.heap[heap_index.to_u64()] = step_index
+    let bubbled = ai_avoidance_heap_bubbles_up(mut_path, heap_index)
+    (bubbled, true)
+}
+
+pub fn ai_avoidance_heap_remove(path: AiObstaclePathHeap) -> (AiObstaclePathHeap, i32) {
+    let mut_path = path
+    if mut_path.heap_count <= 0 { return (mut_path, -1) }
+    mut_path.heap_count -= 1
+    let step = mut_path.heap[0]
+    mut_path.heap[0] = mut_path.heap[mut_path.heap_count.to_u64()]
+    let mut_index: i32 = 0
+    while mut_index < mut_path.heap_count {
+        let left = ai_avoidance_heap_left(mut_index)
+        if left >= mut_path.heap_count { mut_index = mut_path.heap_count }
+        else {
+            let mut_smallest = left
+            let right = ai_avoidance_heap_right(mut_index)
+            if right < mut_path.heap_count &&
+                ai_avoidance_heap_cost(mut_path, right) <
+                    ai_avoidance_heap_cost(mut_path, left) {
+                mut_smallest = right
+            }
+            if ai_avoidance_heap_cost(mut_path, mut_index) <=
+                ai_avoidance_heap_cost(mut_path, mut_smallest) {
+                mut_index = mut_path.heap_count
+            } else {
+                let swap = mut_path.heap[mut_index.to_u64()]
+                mut_path.heap[mut_index.to_u64()] = mut_path.heap[mut_smallest.to_u64()]
+                mut_path.heap[mut_smallest.to_u64()] = swap
+                mut_index = mut_smallest
+            }
+        }
+    }
+    (mut_path, step)
+}
+
+pub fn ai_avoidance_path_empty() -> AiObstaclePathHeap {
+    AiObstaclePathHeap {
+        steps: [AiObstaclePathStep {
+            surface_index: -1, direction_x: 0.0, direction_y: 0.0,
+            distance: 0.0, total_distance: 0.0,
+        }; 128],
+        heap: [0; 128],
+        step_count: 0,
+        heap_count: 0,
+    }
+}
+
+test "obstacle avoidance heap ordering" {
+    let path = ai_avoidance_path_empty()
+    assert ai_avoidance_heap_parent(5) == 2
+    assert ai_avoidance_heap_left(3) == 7
+    assert ai_avoidance_heap_right(3) == 8
+    let mut_steps = path
+    mut_steps.step_count = 3
+    mut_steps.steps[0] = AiObstaclePathStep {
+        surface_index: 1, direction_x: 1.0, direction_y: 0.0, distance: 1.0,
+        total_distance: 5.0,
+    }
+    mut_steps.steps[1] = AiObstaclePathStep {
+        surface_index: 2, direction_x: 1.0, direction_y: 0.0, distance: 1.0,
+        total_distance: 2.0,
+    }
+    mut_steps.steps[2] = AiObstaclePathStep {
+        surface_index: 3, direction_x: 1.0, direction_y: 0.0, distance: 1.0,
+        total_distance: 8.0,
+    }
+    let inserted = ai_avoidance_heap_insert(mut_steps, 0)
+    assert inserted.1
+    let second = ai_avoidance_heap_insert(inserted.0, 1)
+    assert second.1
+    let third = ai_avoidance_heap_insert(second.0, 2)
+    assert third.1
+    assert third.0.heap_count == 3
+    assert ai_avoidance_heap_cost(third.0, 0) == 2.0
+    let removed = ai_avoidance_heap_remove(third.0)
+    assert removed.1 == 1
+    assert ai_avoidance_heap_cost(removed.0, 0) == 5.0
+    let removed2 = ai_avoidance_heap_remove(removed.0)
+    assert removed2.1 == 0
+    let removed3 = ai_avoidance_heap_remove(removed2.0)
+    assert removed3.1 == 2
+    assert ai_avoidance_heap_remove(removed3.0).1 == -1
+    assert !ai_avoidance_heap_insert(removed3.0, 9).1
+}

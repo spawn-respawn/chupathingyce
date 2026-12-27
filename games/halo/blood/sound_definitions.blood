@@ -1,0 +1,145 @@
+namespace chupa.halo
+
+// Sound definition policy (port of games/halo/sound/sound_definitions.c and
+// .h): distance fallback, pitch-range selection, mouth aperture, permutation
+// reset. Tag lookup/random state are host adapter inputs.
+
+pub const SOUND_DEFINITION_TAG: u32 = 0x736e6421
+pub const LOOPING_SOUND_DEFINITION_TAG: u32 = 0x6c736e64
+pub const SOUND_DEFINITION_VERSION: i32 = 4
+pub const MAXIMUM_PROMOTION_RULES_PER_SOUND: i32 = 4
+pub const MAXIMUM_PITCH_RANGES_PER_SOUND: i32 = 8
+pub const MAXIMUM_PERMUTATIONS_PER_PITCH_RANGE: i32 = 256
+pub const MAXIMUM_SOUND_DATA_SIZE: u32 = 0x400000
+pub const SOUND_SAMPLE_RATE_SAMPLES_PER_SECOND: [u32; 2] = [22050, 44100]
+pub const SOUND_DEFINITION_SPLIT_BY_LOADER_FLAG: u32 = 0x80000000
+
+@repr(C) @derive(Copy)
+pub struct SoundPitchRangePolicy {
+    bend_lower: f32,
+    bend_upper: f32,
+    permutation_count: i16,
+    actual_permutation_count: i16,
+    previous_permutation_index: i16,
+    forced_permutation_index: i16,
+    played_permutation_mask: u32,
+}
+
+pub fn sound_definition_maximum_distance(definition_max: f32,
+                                         class_max: f32) -> f32 {
+    if definition_max == 0.0 { class_max } else { definition_max }
+}
+
+pub fn sound_definition_minimum_distance(definition_min: f32,
+                                         class_min: f32) -> f32 {
+    if definition_min == 0.0 { class_min } else { definition_min }
+}
+
+pub fn sound_definition_find_pitch_range_by_pitch(
+    ranges: [SoundPitchRangePolicy], pitch: f32,
+    old_range_index: i16) -> i16 {
+    if old_range_index != -1 &&
+        old_range_index.to_u64() < ranges.len() {
+        let old = ranges[old_range_index.to_u64()]
+        if old.bend_lower <= pitch && pitch <= old.bend_upper &&
+            old.permutation_count > 0 {
+            return old_range_index
+        }
+    }
+    let mut_result: i16 = -1
+    let mut_closest: f32 = 3.4028235e38
+    let mut_index: u64 = 0
+    while mut_index < ranges.len() {
+        let range = ranges[mut_index]
+        if range.permutation_count > 0 {
+            if mut_result == -1 { mut_result = mut_index.to_i16() }
+            if range.bend_lower <= pitch && pitch <= range.bend_upper {
+                return mut_index.to_i16()
+            }
+            let ratio = if range.bend_upper < pitch {
+                pitch / range.bend_upper
+            } else {
+                range.bend_lower / pitch
+            }
+            if ratio < mut_closest {
+                mut_result = mut_index.to_i16()
+                mut_closest = ratio
+            }
+        }
+        mut_index += 1
+    }
+    mut_result
+}
+
+pub fn sound_permutation_mouth_aperture(mouth_data: [u8],
+                                        tick_index: i32) -> f32 {
+    if mouth_data.len() == 0 { return 0.0 }
+    let count = mouth_data.len().to_i32()
+    let tick = if tick_index < 0 { 0 }
+        else if tick_index >= count { count - 1 }
+        else { tick_index }
+    mouth_data[tick.to_u64()].to_f32() / 255.0
+}
+
+pub fn sound_permutation_resulting_mask(permutation_count: i16,
+                                        previous_index: i16,
+                                        mask: u32) -> u32 {
+    let count = if permutation_count < 0 { 0 } else { permutation_count }
+    let all_mask = if count >= 32 { 0xffffffffu32 }
+        else if count > 0 { (1u32 << count.to_u32()) - 1 } else { 0 }
+    if (mask & all_mask) == all_mask {
+        if count > 1 && previous_index >= 0 && previous_index < 32 {
+            1u32 << previous_index.to_u32()
+        } else { 0 }
+    } else { mask }
+}
+
+pub fn sound_definition_next_forced_permutation(
+    range: SoundPitchRangePolicy, permutation_count: i32,
+    next_indices: [i16], permutation_index: i16) -> i16 {
+    if range.forced_permutation_index != -1 &&
+        range.forced_permutation_index.to_i32() < permutation_count {
+        return range.forced_permutation_index
+    }
+    if permutation_index >= 0 && permutation_index.to_i32() < permutation_count &&
+        permutation_index.to_u64() < next_indices.len() {
+        return next_indices[permutation_index.to_u64()]
+    }
+    -1
+}
+
+test "sound definitions pitch and mouth aperture policies" {
+    let a = SoundPitchRangePolicy {
+        bend_lower: 0.5, bend_upper: 1.0, permutation_count: 1,
+        actual_permutation_count: 1, previous_permutation_index: -1,
+        forced_permutation_index: -1, played_permutation_mask: 0,
+    }
+    let b = SoundPitchRangePolicy {
+        bend_lower: 1.5, bend_upper: 2.0, permutation_count: 1,
+        actual_permutation_count: 1, previous_permutation_index: -1,
+        forced_permutation_index: -1, played_permutation_mask: 0,
+    }
+    let ranges: [SoundPitchRangePolicy; 2] = [a, b]
+    assert sound_definition_find_pitch_range_by_pitch(ranges, 1.7, -1) == 1
+    assert sound_definition_find_pitch_range_by_pitch(ranges, 0.2, -1) == 0
+    let mouth: [u8; 3] = [0, 128, 255]
+    assert sound_permutation_mouth_aperture(mouth, 1) > 0.49
+    assert sound_permutation_resulting_mask(2, 1, 3) == 2
+    assert sound_definition_maximum_distance(0.0, 42.0) == 42.0
+}
+
+test "sound definitions next permutation chain and forced index" {
+    let range = SoundPitchRangePolicy {
+        bend_lower: 0.5, bend_upper: 1.0, permutation_count: 3,
+        actual_permutation_count: 3, previous_permutation_index: -1,
+        forced_permutation_index: 2, played_permutation_mask: 0,
+    }
+    let nexts: [i16; 3] = [1, 2, -1]
+    assert sound_definition_next_forced_permutation(range, 3, nexts, 0) == 2
+    let linked = SoundPitchRangePolicy {
+        bend_lower: 0.5, bend_upper: 1.0, permutation_count: 3,
+        actual_permutation_count: 3, previous_permutation_index: -1,
+        forced_permutation_index: -1, played_permutation_mask: 0,
+    }
+    assert sound_definition_next_forced_permutation(linked, 3, nexts, 0) == 1
+}

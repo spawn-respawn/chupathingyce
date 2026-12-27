@@ -1,0 +1,448 @@
+namespace chupa.halo
+
+// Halo campaign action selection policy (port of
+// games/halo/campaign/ai/actions.c and actions.h). Action metadata tables,
+// default-state mapping, transition gating, pursuit-option determination and
+// guard/conversation stop checks are pure here. Actor datums, props and
+// scenario command lists stay host adapter inputs.
+
+pub const AI_ACTION_NONE: u32 = 0
+pub const AI_ACTION_SLEEP: u32 = 1
+pub const AI_ACTION_ALERT: u32 = 2
+pub const AI_ACTION_FIGHT: u32 = 3
+pub const AI_ACTION_FLEE: u32 = 4
+pub const AI_ACTION_UNCOVER: u32 = 5
+pub const AI_ACTION_GUARD: u32 = 6
+pub const AI_ACTION_SEARCH: u32 = 7
+pub const AI_ACTION_WAIT: u32 = 8
+pub const AI_ACTION_VEHICLE: u32 = 9
+pub const AI_ACTION_CHARGE: u32 = 10
+pub const AI_ACTION_OBEY: u32 = 11
+pub const AI_ACTION_CONVERSE: u32 = 12
+pub const AI_ACTION_AVOID: u32 = 13
+pub const AI_ACTION_COUNT: u32 = 14
+
+pub const AI_ACTION_CLASS_NONCOMBAT: i32 = 0
+pub const AI_ACTION_CLASS_PASSIVE: i32 = 1
+pub const AI_ACTION_CLASS_TRANSITORY: i32 = 2
+pub const AI_ACTION_CLASS_PURSUIT: i32 = 3
+pub const AI_ACTION_CLASS_ACTIVE: i32 = 4
+pub const AI_ACTION_CLASS_COUNT: i32 = 5
+
+pub const AI_ACTION_MODE_COUNT: u32 = 4
+pub const AI_ACTION_MODE_ASLEEP: u32 = 0
+pub const AI_ACTION_MODE_ALERT: u32 = 1
+pub const AI_ACTION_MODE_COMBAT: u32 = 2
+
+pub const AI_ACTION_DEFAULT_STATE_COUNT: u32 = 12
+pub const AI_ACTION_POSTCOMBAT_COUNT: u32 = 11
+
+pub const AI_ACTION_PURSUIT_LOCATION_TARGET: i32 = 0
+pub const AI_ACTION_PURSUIT_LOCATION_POSITION: i32 = 1
+pub const AI_ACTION_PURSUIT_LOCATION_UNDIRECTED: i32 = 2
+
+pub const AI_ACTION_CHARGE_GOAL_CLOSE_RANGE: i32 = 0
+pub const AI_ACTION_CHARGE_GOAL_STALKING: i32 = 1
+pub const AI_ACTION_CHARGE_GOAL_MELEE: i32 = 2
+pub const AI_ACTION_CHARGE_GOAL_MELEE_LEAPING: i32 = 3
+pub const AI_ACTION_CHARGE_GOAL_VEHICLE_STRAFING: i32 = 4
+pub const AI_ACTION_CHARGE_GOAL_VEHICLE_RAMMING: i32 = 5
+pub const AI_ACTION_CHARGE_GOAL_COUNT: i32 = 6
+
+pub const AI_ACTION_EVADE_LEFT: i32 = 0
+pub const AI_ACTION_EVADE_RIGHT: i32 = 1
+pub const AI_ACTION_EVADE_FORWARD: i32 = 2
+pub const AI_ACTION_EVADE_BACK: i32 = 3
+pub const AI_ACTION_EVADE_RANDOM: i32 = 4
+
+pub const AI_ACTION_PANIC_NONE: i32 = 0
+pub const AI_ACTION_PANIC_DAMAGE: i32 = 1
+pub const AI_ACTION_PANIC_UNOPPOSABLE_ENEMY: i32 = 5
+pub const AI_ACTION_PANIC_SURPRISE: i32 = 7
+pub const AI_ACTION_PANIC_DELAYED_PROJECTILE: i32 = 10
+pub const AI_ACTION_PANIC_MELEE_ATTACHED: i32 = 11
+pub const AI_ACTION_PANIC_BURNING: i32 = 12
+
+pub const AI_ACTION_BERSERK_ATTACKING_MODE: i32 = 1
+pub const AI_ACTION_BERSERK_PROXIMITY: i32 = 2
+pub const AI_ACTION_BERSERK_DAMAGE: i32 = 3
+pub const AI_ACTION_BERSERK_ATTACHED_PROJECTILE: i32 = 4
+
+pub const AI_ACTION_GRENADE_STIMULUS_VISIBLE_TARGET: i32 = 1
+pub const AI_ACTION_GRENADE_STIMULUS_SEEK_COVER: i32 = 2
+
+pub const AI_ACTION_ANIMATION_SURPRISE_FRONT: i32 = 4
+pub const AI_ACTION_ANIMATION_SURPRISE_BACK: i32 = 5
+pub const AI_ACTION_ANIMATION_EVADE_LEFT: i32 = 6
+pub const AI_ACTION_ANIMATION_EVADE_RIGHT: i32 = 7
+
+pub const AI_ACTION_GRENADE_THROW_MINIMUM_COSINE: f32 = 0.86602539
+pub const AI_ACTION_GRENADE_TICKS_PER_SECOND: f32 = 30.0
+pub const AI_ACTION_MAX_AVOIDANCE_RAYS: u32 = 9
+
+pub const AI_ACTION_NAMES: [str; 14] = [
+    "none", "sleep", "alert", "fight", "flee", "uncover", "guard", "search",
+    "wait", "vehicle", "charge", "obey", "converse", "avoid",
+]
+
+pub const AI_ACTION_MODE_NAMES: [str; 3] = ["asleep", "alert", "combat"]
+
+// action class and data_size per global_action_functions.
+pub const AI_ACTION_CLASSES: [i32; 14] = [
+    0, 0, 0, 4, 2, 3, 1, 3, 3, 2, 4, 2, 2, 2,
+]
+pub const AI_ACTION_DATA_SIZES: [u32; 14] = [
+    0, 0, 92, 4, 48, 52, 68, 44, 24, 76, 56, 132, 20, 4,
+]
+
+// Indexed by actor default state; value is the default action chosen.
+pub const AI_ACTION_DEFAULT_STATES: [i32; 12] = [
+    0, 2, 2, 3, 4, 5, 6, 7, 8, 9, 9, 8,
+]
+// Indexed by actor default state; movement position order.
+pub const AI_ACTION_STATE_MOVE_POSITION_ORDERS: [i32; 12] = [
+    0, 0, 0, 1, 2, 3, 4, 5, 0, 0, 0, 0,
+]
+
+@repr(C) @derive(Copy)
+pub struct AiActionDiveAnimation {
+    begin_animation: i32,
+    loop_animation: i32,
+    duration: f32,
+}
+
+pub const AI_ACTION_DIVE_ANIMATION_TABLE: [AiActionDiveAnimation; 7] = [
+    AiActionDiveAnimation { begin_animation: 10, loop_animation: 0, duration: 1.5 },
+    AiActionDiveAnimation { begin_animation: 6, loop_animation: 0, duration: 0.0 },
+    AiActionDiveAnimation { begin_animation: 11, loop_animation: 1, duration: 1.5 },
+    AiActionDiveAnimation { begin_animation: 7, loop_animation: 1, duration: 0.0 },
+    AiActionDiveAnimation { begin_animation: 8, loop_animation: 2, duration: 1.5 },
+    AiActionDiveAnimation { begin_animation: 9, loop_animation: 3, duration: 1.5 },
+    AiActionDiveAnimation { begin_animation: -1, loop_animation: -1, duration: 0.0 },
+]
+
+@repr(C) @derive(Copy)
+pub struct AiActionDenyInputs {
+    command_list_index: i32,
+    command_list_delay_timer: i32,
+    encounter_present: bool,
+    squad_delay_timer: i32,
+    combat_status: i32,
+    action: i32,
+    obey_initiative: bool,
+    obey_finished: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiActionDenyResult {
+    deny: bool,
+    expire_squad_timer: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiActionPursuitInputs {
+    desire_target_search: i32,
+    desire_pursuit: i32,
+    desire_pursuit_search: i32,
+    controlling_group: bool,
+    should_return_to_idle: bool,
+    force_charge: bool,
+    target_present: bool,
+    prop_tried_to_uncover: bool,
+    prop_tried_to_search: bool,
+    prop_state: i32,
+    allow_indefinite_target_uncover: bool,
+    combat_status: i32,
+    vehicle_driver_type: i32,
+    nearby_firing_positions: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiActionPursuitOptions {
+    allow_target_uncover: bool,
+    allow_indefinite_target_uncover: bool,
+    allow_target_search: bool,
+    allow_pursuit: bool,
+    allow_pursuit_search: bool,
+    wait_after_pursuit: bool,
+}
+
+pub fn ai_action_name(index: i32) -> str {
+    if index >= 0 && index < AI_ACTION_COUNT.to_i32() {
+        AI_ACTION_NAMES[index.to_u64()]
+    } else {
+        "unknown"
+    }
+}
+
+pub fn ai_action_mode_name(index: i32) -> str {
+    if index >= 0 && index < 3 {
+        AI_ACTION_MODE_NAMES[index.to_u64()]
+    } else {
+        "unknown"
+    }
+}
+
+pub fn ai_action_class(index: i32) -> i32 {
+    if index >= 0 && index < AI_ACTION_COUNT.to_i32() {
+        AI_ACTION_CLASSES[index.to_u64()]
+    } else {
+        0
+    }
+}
+
+pub fn ai_action_data_size(index: i32) -> u32 {
+    if index >= 0 && index < AI_ACTION_COUNT.to_i32() {
+        AI_ACTION_DATA_SIZES[index.to_u64()]
+    } else {
+        0
+    }
+}
+
+pub fn ai_action_default_state(initial_state: i32) -> i32 {
+    if initial_state >= 0 && initial_state < AI_ACTION_DEFAULT_STATE_COUNT.to_i32() {
+        AI_ACTION_DEFAULT_STATES[initial_state.to_u64()]
+    } else {
+        0
+    }
+}
+
+pub fn ai_action_move_position_order(default_state: i32) -> i32 {
+    if default_state >= 0 && default_state < AI_ACTION_DEFAULT_STATE_COUNT.to_i32() {
+        AI_ACTION_STATE_MOVE_POSITION_ORDERS[default_state.to_u64()]
+    } else {
+        0
+    }
+}
+
+pub fn ai_action_dive_animation(direction: i32) -> AiActionDiveAnimation {
+    let index = if direction < 0 { 0 } else if direction > 6 { 6 } else { direction }
+    AI_ACTION_DIVE_ANIMATION_TABLE[index.to_u64()]
+}
+
+// actor_action_deny_transition.
+pub fn ai_action_deny_transition(inputs: AiActionDenyInputs) -> AiActionDenyResult {
+    let mut_deny = inputs.command_list_index != -1 &&
+        inputs.command_list_delay_timer > 0
+    let mut_expire = false
+    if inputs.encounter_present && inputs.squad_delay_timer > 0 {
+        if inputs.combat_status >= 5 {
+            mut_expire = true
+        } else {
+            mut_deny = true
+        }
+    }
+    if inputs.action == AI_ACTION_OBEY.to_i32() &&
+        !inputs.obey_initiative && !inputs.obey_finished {
+        mut_deny = true
+    }
+    AiActionDenyResult { deny: mut_deny, expire_squad_timer: mut_expire }
+}
+
+// actor_action_can_stop_guarding.
+pub fn ai_action_can_stop_guarding(cower: bool, wait_ticks: i32,
+                                   combat_status: i32,
+                                   guard_threshold: i32,
+                                   cower_threshold: i32,
+                                   postcombat_type: i32,
+                                   post_combat: bool) -> bool {
+    if cower {
+        return combat_status >= cower_threshold
+    }
+    if wait_ticks <= 0 {
+        return true
+    }
+    combat_status >= guard_threshold ||
+        (postcombat_type > 0 && !post_combat)
+}
+
+// actor_action_can_stop_conversing. Conversation flags carry the stop bits.
+pub fn ai_action_can_stop_conversing(conversation_present: bool,
+                                     conversation_flags: u32,
+                                     damage_threat: bool,
+                                     target_type: i32) -> bool {
+    if !conversation_present { return true }
+    if (conversation_flags & (1 << 1)) != 0 && damage_threat {
+        return true
+    }
+    if (conversation_flags & (1 << 2)) != 0 && target_type >= 9 {
+        return true
+    }
+    if (conversation_flags & (1 << 3)) != 0 && target_type >= 6 {
+        return true
+    }
+    false
+}
+
+// actor_action_determine_pursuit_options.
+pub fn ai_action_determine_pursuit_options(inputs: AiActionPursuitInputs)
+    -> AiActionPursuitOptions {
+    let mut_allow_uncover = true
+    let mut_allow_indefinite = inputs.allow_indefinite_target_uncover
+    let mut_allow_search = true
+    let mut_allow_pursuit = true
+    let mut_allow_pursuit_search = true
+    let mut_wait_after = true
+    if inputs.desire_target_search == 2 ||
+        (inputs.desire_target_search == 1 && inputs.controlling_group) {
+        mut_allow_search = false
+    }
+    if inputs.desire_pursuit == 2 ||
+        (inputs.desire_pursuit == 1 && inputs.controlling_group) {
+        mut_allow_pursuit = false
+        mut_allow_pursuit_search = false
+    } else if inputs.desire_pursuit_search == 2 ||
+        (inputs.desire_pursuit_search == 1 && inputs.controlling_group) {
+        mut_allow_pursuit_search = false
+    }
+    if inputs.should_return_to_idle {
+        mut_allow_pursuit = false
+        mut_allow_pursuit_search = false
+        mut_wait_after = false
+    }
+    if !inputs.target_present {
+        return AiActionPursuitOptions {
+            allow_target_uncover: false,
+            allow_indefinite_target_uncover: mut_allow_indefinite,
+            allow_target_search: false,
+            allow_pursuit: mut_allow_pursuit,
+            allow_pursuit_search: mut_allow_pursuit_search,
+            wait_after_pursuit: mut_wait_after,
+        }
+    }
+    mut_allow_uncover = !inputs.prop_tried_to_uncover
+    mut_allow_search = !inputs.prop_tried_to_search
+    if inputs.force_charge {
+        mut_allow_uncover = false
+    } else if mut_allow_search {
+        if inputs.prop_state >= 2 && inputs.prop_state <= 3 {
+            // pathfinding location refresh is a host action; the resulting
+            // firing-position query is represented by the caller fact.
+        }
+        mut_allow_search = inputs.nearby_firing_positions
+    }
+    if !inputs.allow_indefinite_target_uncover && inputs.combat_status < 3 {
+        mut_allow_uncover = false
+    }
+    if inputs.vehicle_driver_type > 0 {
+        mut_wait_after = false
+    }
+    if inputs.vehicle_driver_type == 4 {
+        mut_allow_search = false
+        mut_allow_pursuit_search = false
+    }
+    AiActionPursuitOptions {
+        allow_target_uncover: mut_allow_uncover,
+        allow_indefinite_target_uncover: mut_allow_indefinite,
+        allow_target_search: mut_allow_search,
+        allow_pursuit: mut_allow_pursuit,
+        allow_pursuit_search: mut_allow_pursuit_search,
+        wait_after_pursuit: mut_wait_after,
+    }
+}
+
+test "action tables and metadata" {
+    assert AI_ACTION_COUNT == 14
+    assert ai_action_name(AI_ACTION_FIGHT.to_i32()) == "fight"
+    assert ai_action_name(14) == "unknown"
+    assert ai_action_mode_name(0) == "asleep"
+    assert ai_action_mode_name(3) == "unknown"
+    assert ai_action_class(AI_ACTION_FIGHT.to_i32()) == AI_ACTION_CLASS_ACTIVE
+    assert ai_action_class(AI_ACTION_GUARD.to_i32()) == AI_ACTION_CLASS_PASSIVE
+    assert ai_action_class(AI_ACTION_UNCOVER.to_i32()) == AI_ACTION_CLASS_PURSUIT
+    assert ai_action_data_size(AI_ACTION_OBEY.to_i32()) == 132
+    assert ai_action_data_size(99) == 0
+    assert ai_action_default_state(0) == 0
+    assert ai_action_default_state(1) == 2
+    assert ai_action_default_state(11) == 8
+    assert ai_action_move_position_order(5) == 3
+    assert ai_action_dive_animation(0).begin_animation == 10
+    assert ai_action_dive_animation(2).loop_animation == 1
+    assert ai_action_dive_animation(9).begin_animation == -1
+    assert AI_ACTION_NAMES[13] == "avoid"
+}
+
+test "action transition gating and pursuit options" {
+    let base = AiActionDenyInputs {
+        command_list_index: -1, command_list_delay_timer: 0,
+        encounter_present: false, squad_delay_timer: 0, combat_status: 0,
+        action: AI_ACTION_FIGHT.to_i32(), obey_initiative: false,
+        obey_finished: false,
+    }
+    assert !ai_action_deny_transition(base).deny
+    let command_delay = AiActionDenyInputs {
+        command_list_index: 2, command_list_delay_timer: 3,
+        action: AI_ACTION_OBEY.to_i32(), obey_initiative: true, ..base
+    }
+    assert ai_action_deny_transition(command_delay).deny
+    let squad_wait = AiActionDenyInputs {
+        encounter_present: true, squad_delay_timer: 2, combat_status: 2, ..base
+    }
+    assert ai_action_deny_transition(squad_wait).deny
+    let squad_expire = AiActionDenyInputs {
+        encounter_present: true, squad_delay_timer: 2, combat_status: 5, ..base
+    }
+    let expired = ai_action_deny_transition(squad_expire)
+    assert !expired.deny
+    assert expired.expire_squad_timer
+    let obey = AiActionDenyInputs {
+        action: AI_ACTION_OBEY.to_i32(), obey_initiative: false,
+        obey_finished: false, ..base
+    }
+    assert ai_action_deny_transition(obey).deny
+    assert ai_action_can_stop_guarding(true, 0, 3, 4, 2, 0, false)
+    assert !ai_action_can_stop_guarding(true, 0, 1, 4, 2, 0, false)
+    assert ai_action_can_stop_guarding(false, 0, 0, 4, 2, 0, false)
+    assert !ai_action_can_stop_guarding(false, 5, 4, 5, 2, 0, false)
+    assert ai_action_can_stop_guarding(false, 5, 4, 5, 2, 2, false)
+    assert ai_action_can_stop_conversing(false, 0, true, 10)
+    assert ai_action_can_stop_conversing(true, 0b0010, true, 0)
+    assert !ai_action_can_stop_conversing(true, 0b0010, false, 10)
+    assert ai_action_can_stop_conversing(true, 0b0100, false, 9)
+    assert ai_action_can_stop_conversing(true, 0b1000, false, 6)
+    assert !ai_action_can_stop_conversing(true, 0b1000, false, 5)
+    let pursuit = AiActionPursuitInputs {
+        desire_target_search: 0, desire_pursuit: 0, desire_pursuit_search: 0,
+        controlling_group: false, should_return_to_idle: false,
+        force_charge: false, target_present: true, prop_tried_to_uncover: false,
+        prop_tried_to_search: false, prop_state: 3,
+        allow_indefinite_target_uncover: false, combat_status: 3,
+        vehicle_driver_type: 0, nearby_firing_positions: true,
+    }
+    let options = ai_action_determine_pursuit_options(pursuit)
+    assert options.allow_target_uncover
+    assert options.allow_target_search
+    assert options.allow_pursuit
+    assert options.allow_pursuit_search
+    assert options.wait_after_pursuit
+    let delayed = ai_action_determine_pursuit_options(AiActionPursuitInputs {
+        controlling_group: true, desire_target_search: 1, desire_pursuit: 1,
+        ..pursuit
+    })
+    // C re-derives search permission from the target prop after the desire
+    // gates, so a present target prop restores search here.
+    assert delayed.allow_target_search
+    assert !delayed.allow_pursuit
+    assert !delayed.allow_pursuit_search
+    let idle = ai_action_determine_pursuit_options(AiActionPursuitInputs {
+        should_return_to_idle: true, ..pursuit
+    })
+    assert !idle.allow_pursuit
+    assert !idle.wait_after_pursuit
+    let no_target = ai_action_determine_pursuit_options(AiActionPursuitInputs {
+        target_present: false, ..pursuit
+    })
+    assert !no_target.allow_target_uncover
+    assert !no_target.allow_target_search
+    assert no_target.allow_pursuit
+    let driver = ai_action_determine_pursuit_options(AiActionPursuitInputs {
+        vehicle_driver_type: 4, ..pursuit
+    })
+    assert !driver.allow_target_search
+    assert !driver.allow_pursuit_search
+    assert !driver.wait_after_pursuit
+    let charge = ai_action_determine_pursuit_options(AiActionPursuitInputs {
+        force_charge: true, ..pursuit
+    })
+    assert !charge.allow_target_uncover
+}

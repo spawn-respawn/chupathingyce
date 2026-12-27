@@ -1,0 +1,387 @@
+namespace chupa.halo
+
+// Glow particle interpolation and update policy (port of
+// games/halo/gameplay/objects/widgets/glow.c). Datum pools, model marker
+// sampling and sprite submission stay adapter boundaries.
+
+pub const GLOWS_MAX_MARKERS: u32 = 5
+pub const GLOWS_MAX_GLOWS: u32 = 8
+pub const GLOWS_MAX_PARTICLES: u32 = 512
+pub const GLOWS_BITMAP_GROUP_TYPE_SPRITES: i16 = 3
+
+pub const GLOW_DEF_MODIFY_PARTICLE_COLOR: u32 = 1
+pub const GLOW_DEF_PARTICLES_MOVE_BACKWARDS: u32 = 2
+pub const GLOW_DEF_PARTICLES_MOVE_BOTH_DIRECTIONS: u32 = 4
+pub const GLOW_DEF_TRAILING_FADE_OVER_TIME: u32 = 8
+pub const GLOW_DEF_TRAILING_SHRINK_OVER_TIME: u32 = 16
+pub const GLOW_DEF_TRAILING_SLOW_OVER_TIME: u32 = 32
+
+pub const GLOW_PARTICLE_MOVING_BACKWARDS: u32 = 1
+pub const GLOW_PARTICLE_TRAILING: u32 = 2
+
+pub const GLOW_BOUNDARY_BOUNCE: i16 = 0
+pub const GLOW_BOUNDARY_WRAP: i16 = 1
+
+pub const GLOW_DISTRIBUTION_RANDOM: i16 = 0
+pub const GLOW_DISTRIBUTION_UNIFORM: i16 = 1
+
+pub const GLOW_TRAILING_DISTRIBUTION_VERTICAL: i16 = 0
+pub const GLOW_TRAILING_DISTRIBUTION_NORMAL: i16 = 1
+pub const GLOW_TRAILING_DISTRIBUTION_RANDOM: i16 = 2
+
+@repr(C) @derive(Copy)
+pub struct GlowColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+    alpha: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GlowParticleState {
+    parent_marker_index: i16,
+    initial_angle: f32,
+    color: GlowColor,
+    distance_to_object: f32,
+    initial_size: f32,
+    present_size: f32,
+    t: f32,
+    position: CameraPoint3,
+    initial_velocity: CameraVector3,
+    present_velocity: CameraVector3,
+    ticks_in_existence: i16,
+    lifetime: i16,
+    flags: u32,
+    fade: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GlowDefinitionInput {
+    flags: u32,
+    boundary_effect: i16,
+    color_attachment_present: bool,
+    color_lower_bound: GlowColor,
+    color_upper_bound: GlowColor,
+    color_rate_of_change: f32,
+    percentage_edge_fade: f32,
+    color_function_value: f32,
+    color_function_active: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct GlowBoundaryResult {
+    t: f32,
+    moving_backwards: bool,
+}
+
+pub fn glow_particle_state_empty() -> GlowParticleState {
+    GlowParticleState {
+        parent_marker_index: 0, initial_angle: 0.0,
+        color: GlowColor { red: 0.0, green: 0.0, blue: 0.0, alpha: 1.0 },
+        distance_to_object: 0.0, initial_size: 0.0, present_size: 0.0,
+        t: 0.0, position: cam_zero_point(),
+        initial_velocity: cam_zero_vector(), present_velocity: cam_zero_vector(),
+        ticks_in_existence: 0, lifetime: 0, flags: 0, fade: 0.0,
+    }
+}
+
+pub fn glow_definition_input_empty() -> GlowDefinitionInput {
+    GlowDefinitionInput {
+        flags: 0, boundary_effect: GLOW_BOUNDARY_BOUNCE,
+        color_attachment_present: false,
+        color_lower_bound: GlowColor {
+            red: 0.0, green: 0.0, blue: 0.0, alpha: 1.0,
+        },
+        color_upper_bound: GlowColor {
+            red: 0.0, green: 0.0, blue: 0.0, alpha: 1.0,
+        },
+        color_rate_of_change: 0.0, percentage_edge_fade: 0.0,
+        color_function_value: 0.0, color_function_active: false,
+    }
+}
+
+// point_from_parametric_line preserves the C source's z term using point.y.
+pub fn glow_point_from_parametric_line(point: CameraPoint3,
+                                       forward: CameraVector3, t: f32)
+    -> CameraPoint3 {
+    CameraPoint3 {
+        x: forward.i * t + point.x,
+        y: forward.j * t + point.y,
+        z: forward.k * t + point.y,
+    }
+}
+
+pub fn glow_nonuniform_cubic_spline(f0: f32, f1: f32, f2: f32, f3: f32,
+                                    t0: f32, t1: f32, t2: f32, t3: f32,
+                                    t: f32) -> f32 {
+    let mut_f3 = (f3 - f2) / (t3 - t2)
+    let mut_f2 = (f2 - f1) / (t2 - t1)
+    let mut_f1 = (f1 - f0) / (t1 - t0)
+    mut_f3 = (mut_f3 - mut_f2) / (t3 - t1)
+    mut_f2 = (mut_f2 - mut_f1) / (t2 - t0)
+    mut_f3 = (mut_f3 - mut_f2) / (t3 - t0)
+    f0 + (t - t0) * (mut_f1 + (t - t1) * (mut_f2 + (t - t2) * mut_f3))
+}
+
+pub fn glow_nonuniform_spline_vector(f0: CameraVector3, f1: CameraVector3,
+                                     f2: CameraVector3, f3: CameraVector3,
+                                     t0: f32, t1: f32, t2: f32, t3: f32,
+                                     t: f32) -> CameraVector3 {
+    CameraVector3 {
+        i: glow_nonuniform_cubic_spline(f0.i, f1.i, f2.i, f3.i,
+            t0, t1, t2, t3, t),
+        j: glow_nonuniform_cubic_spline(f0.j, f1.j, f2.j, f3.j,
+            t0, t1, t2, t3, t),
+        k: glow_nonuniform_cubic_spline(f0.k, f1.k, f2.k, f3.k,
+            t0, t1, t2, t3, t),
+    }
+}
+
+pub fn glow_time_wrap_up(t: f32, total: f32) -> f32 {
+    if total == 0.0 { return 0.0 }
+    if !(t > -total) {
+        let wrapped = t % total
+        let mut_value = if wrapped < 0.0 { wrapped + total } else { wrapped }
+        return if std.f32.is_finite(mut_value) { mut_value } else { 0.0 }
+    }
+    let mut_value = t
+    while mut_value < 0.0 { mut_value += total }
+    mut_value
+}
+
+pub fn glow_time_wrap_down(t: f32, total: f32) -> f32 {
+    if total == 0.0 { return 0.0 }
+    let mut_value = t
+    if !(t < 2.0 * total) {
+        let wrapped = total + (t - total) % total
+        if !std.f32.is_finite(wrapped) { return 0.0 }
+        mut_value = wrapped
+    }
+    while mut_value > total { mut_value -= total }
+    mut_value
+}
+
+pub fn glow_time_wrap(t: f32, total: f32, moving_backwards: bool,
+                      boundary_effect: i16, elapsed: f32)
+    -> GlowBoundaryResult {
+    let result = GlowBoundaryResult { t: t, moving_backwards: moving_backwards }
+    if !(total > 0.0) {
+        result.t = 0.0
+        return result
+    }
+    if moving_backwards {
+        result.t -= elapsed
+        if boundary_effect == GLOW_BOUNDARY_BOUNCE && result.t < 0.0 {
+            result.t = glow_time_wrap_up(result.t, total)
+            result.t = total - result.t
+            result.moving_backwards = false
+        } else if boundary_effect == GLOW_BOUNDARY_WRAP {
+            result.t = glow_time_wrap_up(result.t, total)
+        }
+    } else {
+        result.t += elapsed
+        if boundary_effect == GLOW_BOUNDARY_BOUNCE && result.t > total {
+            result.t = glow_time_wrap_down(result.t, total)
+            result.t = total - result.t
+            result.moving_backwards = true
+        } else if boundary_effect == GLOW_BOUNDARY_WRAP {
+            result.t = glow_time_wrap_down(result.t, total)
+        }
+    }
+    result
+}
+
+fn glow_existence_scale(particle: GlowParticleState) -> f32 {
+    if particle.lifetime <= 0 { return 0.0 }
+    let ratio = particle.ticks_in_existence.to_f32() /
+        particle.lifetime.to_f32()
+    let mut_scale = 1.0 - ratio
+    if mut_scale < 0.0 { 0.0 } else { mut_scale }
+}
+
+pub fn glow_trailing_particle_update_color(
+    definition_flags: u32, mut particle: GlowParticleState) {
+    if (definition_flags & GLOW_DEF_TRAILING_FADE_OVER_TIME) != 0 {
+        particle.fade = cam_pin(glow_existence_scale(particle), 0.0, 1.0)
+    } else {
+        particle.fade = 1.0
+    }
+}
+
+pub fn glow_trailing_particle_update_size(
+    definition_flags: u32, mut particle: GlowParticleState) {
+    if (definition_flags & GLOW_DEF_TRAILING_SHRINK_OVER_TIME) != 0 {
+        let scale = glow_existence_scale(particle)
+        particle.present_size = scale * particle.initial_size
+    }
+}
+
+pub fn glow_trailing_particle_update_velocity(
+    definition_flags: u32, mut particle: GlowParticleState) {
+    if (definition_flags & GLOW_DEF_TRAILING_SLOW_OVER_TIME) != 0 {
+        let scale = glow_existence_scale(particle)
+        particle.present_velocity = cam_vec_scale(particle.initial_velocity,
+            scale)
+    } else {
+        particle.present_velocity = particle.initial_velocity
+    }
+}
+
+pub fn glow_trailing_particle_update_position(elapsed_time: f32,
+                                              mut particle: GlowParticleState) {
+    particle.position = CameraPoint3 {
+        x: elapsed_time * particle.present_velocity.i + particle.position.x,
+        y: elapsed_time * particle.present_velocity.j + particle.position.y,
+        z: elapsed_time * particle.present_velocity.k + particle.position.z,
+    }
+}
+
+pub fn glow_particle_expired(particle: GlowParticleState) -> bool {
+    particle.ticks_in_existence > particle.lifetime
+}
+
+pub fn glow_normal_particle_update_color(
+    definition: GlowDefinitionInput, total_time: f32,
+    mut particle: GlowParticleState) {
+    let lower = definition.color_lower_bound
+    let upper = definition.color_upper_bound
+    if definition.color_attachment_present {
+        let scale = if definition.color_function_active {
+            definition.color_function_value
+        } else { 0.0 }
+        particle.color = GlowColor {
+            red: (upper.red - lower.red) * scale + lower.red,
+            green: (upper.green - lower.green) * scale + lower.green,
+            blue: (upper.blue - lower.blue) * scale + lower.blue,
+            alpha: 1.0,
+        }
+    }
+    if (definition.flags & GLOW_DEF_MODIFY_PARTICLE_COLOR) != 0 {
+        let rate = definition.color_rate_of_change * particle.t
+        particle.color = GlowColor {
+            red: (upper.red - lower.red) * rate + lower.red,
+            green: (upper.green - lower.green) * rate + lower.green,
+            blue: (upper.blue - lower.blue) * rate + lower.blue,
+            alpha: 1.0,
+        }
+    }
+    let t = if total_time != 0.0 { particle.t / total_time } else { 0.0 }
+    let edge_fade = definition.percentage_edge_fade * 0.5
+    if edge_fade > 0.0 {
+        if t < edge_fade {
+            particle.fade = t / edge_fade
+        } else if t > 1.0 - edge_fade {
+            particle.fade = (1.0 - t) / edge_fade
+        } else { particle.fade = 1.0 }
+    } else { particle.fade = 1.0 }
+    particle.fade = cam_pin(particle.fade, 0.0, 1.0)
+}
+
+pub fn glow_normal_particle_update_size(mut particle: GlowParticleState) {
+    particle.present_size = particle.initial_size
+}
+
+pub fn glow_particle_left_out(particle: GlowParticleState) -> bool {
+    !std.f32.is_finite(particle.position.x) ||
+        !std.f32.is_finite(particle.position.y) ||
+        !std.f32.is_finite(particle.position.z) ||
+        !std.f32.is_finite(particle.present_size)
+}
+
+test "glow parametric line preserves C z quirk and spline math" {
+    let point = cam_point3(1.0, 2.0, 3.0)
+    let forward = cam_vector3(0.0, 0.0, 1.0)
+    let result = glow_point_from_parametric_line(point, forward, 5.0)
+    assert result.x == 1.0 && result.y == 2.0
+    // z uses point.y in the C source, not point.z.
+    assert result.z == 7.0
+    // Linear samples reproduce a linear function exactly.
+    assert glow_nonuniform_cubic_spline(0.0, 1.0, 2.0, 3.0,
+        0.0, 1.0, 2.0, 3.0, 1.5) == 1.5
+    let vec = glow_nonuniform_spline_vector(
+        cam_vector3(0.0, 0.0, 0.0), cam_vector3(1.0, 1.0, 1.0),
+        cam_vector3(2.0, 2.0, 2.0), cam_vector3(3.0, 3.0, 3.0),
+        0.0, 1.0, 2.0, 3.0, 2.0)
+    assert std.f32.abs(vec.i - 2.0) < 0.0001 &&
+        std.f32.abs(vec.k - 2.0) < 0.0001
+}
+
+test "glow time wrapping and bouncing" {
+    assert glow_time_wrap_up(-0.5, 4.0) == 3.5
+    assert glow_time_wrap_up(-3.0, 4.0) == 1.0
+    assert glow_time_wrap_down(5.0, 4.0) == 1.0
+    assert glow_time_wrap_down(9.0, 4.0) == 1.0
+    let wrapped = glow_time_wrap(0.5, 4.0, false, GLOW_BOUNDARY_BOUNCE, 1.0)
+    assert wrapped.t == 1.5 && !wrapped.moving_backwards
+    let bounced = glow_time_wrap(3.5, 4.0, false, GLOW_BOUNDARY_BOUNCE, 1.0)
+    assert bounced.t == 3.5 && bounced.moving_backwards
+    let wrapped_effect = glow_time_wrap(3.5, 4.0, false, GLOW_BOUNDARY_WRAP, 1.0)
+    assert std.f32.abs(wrapped_effect.t - 0.5) < 0.0001 &&
+        !wrapped_effect.moving_backwards
+    let zero = glow_time_wrap(1.0, 0.0, false, GLOW_BOUNDARY_WRAP, 1.0)
+    assert zero.t == 0.0
+    let wrapped_back = glow_time_wrap(0.5, 4.0, true, GLOW_BOUNDARY_BOUNCE, 1.0)
+    assert std.f32.abs(wrapped_back.t - 0.5) < 0.0001 &&
+        !wrapped_back.moving_backwards
+}
+
+test "glow trailing particle updates shrink, slow and move" {
+    let particle = glow_particle_state_empty()
+    particle.initial_size = 10.0
+    particle.initial_velocity = cam_vector3(2.0, 0.0, 0.0)
+    particle.ticks_in_existence = 5
+    particle.lifetime = 10
+    particle.position = cam_point3(1.0, 0.0, 0.0)
+    glow_trailing_particle_update_color(GLOW_DEF_TRAILING_FADE_OVER_TIME,
+        mut particle)
+    assert std.f32.abs(particle.fade - 0.5) < 0.001
+    glow_trailing_particle_update_size(GLOW_DEF_TRAILING_SHRINK_OVER_TIME,
+        mut particle)
+    assert std.f32.abs(particle.present_size - 5.0) < 0.001
+    glow_trailing_particle_update_velocity(GLOW_DEF_TRAILING_SLOW_OVER_TIME,
+        mut particle)
+    assert std.f32.abs(particle.present_velocity.i - 1.0) < 0.001
+    glow_trailing_particle_update_position(0.5, mut particle)
+    assert std.f32.abs(particle.position.x - 1.5) < 0.001
+    assert !glow_particle_expired(particle)
+    // Taking fade off clamps it back to 1.
+    glow_trailing_particle_update_color(0, mut particle)
+    assert particle.fade == 1.0
+    // Expiration is strictly after lifetime.
+    particle.ticks_in_existence = 10
+    assert !glow_particle_expired(particle)
+    particle.ticks_in_existence = 11
+    assert glow_particle_expired(particle)
+}
+
+test "glow normal color edge fade and validity checks" {
+    let definition = glow_definition_input_empty()
+    definition.color_lower_bound = GlowColor {
+        red: 0.0, green: 0.0, blue: 0.0, alpha: 1.0,
+    }
+    definition.color_upper_bound = GlowColor {
+        red: 1.0, green: 0.5, blue: 0.0, alpha: 1.0,
+    }
+    definition.percentage_edge_fade = 0.4
+    definition.flags = GLOW_DEF_MODIFY_PARTICLE_COLOR
+    definition.color_rate_of_change = 0.5
+    let particle = glow_particle_state_empty()
+    particle.t = 2.0
+    let total = 10.0
+    glow_normal_particle_update_color(definition, total, mut particle)
+    assert std.f32.abs(particle.color.red - 1.0) < 0.001
+    assert std.f32.abs(particle.color.green - 0.5) < 0.001
+    // Edge fade 0.4 -> edge 0.2; t=0.2 fraction normalized: at t=2/10=0.2
+    // it's exactly at 1.0 - edge (0.8? no mid 0.2 <= t <= 0.8).
+    assert particle.fade == 1.0
+    let edge = glow_particle_state_empty()
+    edge.t = 1.0
+    glow_normal_particle_update_color(definition, total, mut edge)
+    assert std.f32.abs(edge.fade - 0.5) < 0.001
+    glow_normal_particle_update_size(mut particle)
+    assert particle.present_size == 0.0
+    assert !glow_particle_left_out(particle)
+    let nan = glow_particle_state_empty()
+    nan.position.x = std.f32.from_bits(0x7fc00000)
+    assert glow_particle_left_out(nan)
+}

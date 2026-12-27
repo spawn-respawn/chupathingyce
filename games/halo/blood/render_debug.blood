@@ -1,11 +1,27 @@
 namespace chupa.halo
 
-// Render debug primitive queue policy (port of
-// games/halo/render/render_debug.c core queue/count policy). Rasterizer
-// submission stays the platform renderer bridge.
+// Render debug primitive queue, string cache and shape builder policy (port of
+// games/halo/render/render_debug.c and render_debug.h). Rasterizer submission
+// and interface text drawing stay in the platform renderer bridge.
 
 pub const RENDER_DEBUG_MAXIMUM_LINES: u32 = 16384
 pub const RENDER_DEBUG_MAXIMUM_STRINGS: u32 = 512
+pub const RENDER_DEBUG_MAXIMUM_CACHE_ENTRIES: u32 = 512
+pub const RENDER_DEBUG_CACHE_CHARACTERS: u32 = 1024
+pub const RENDER_DEBUG_NUMBER_OF_CIRCLE_POINTS: u32 = 16
+pub const RENDER_DEBUG_MAXIMUM_BSP3D_DEPTH: u32 = 128
+
+pub const RENDER_DEBUG_CACHE_CIRCLE: i32 = 0
+pub const RENDER_DEBUG_CACHE_POINT: i32 = 1
+pub const RENDER_DEBUG_CACHE_LINE: i32 = 2
+pub const RENDER_DEBUG_CACHE_SPHERE: i32 = 3
+pub const RENDER_DEBUG_CACHE_CYLINDER: i32 = 4
+pub const RENDER_DEBUG_CACHE_PILL: i32 = 5
+pub const RENDER_DEBUG_CACHE_BOX: i32 = 6
+pub const RENDER_DEBUG_CACHE_BOX_OUTLINE: i32 = 7
+pub const RENDER_DEBUG_CACHE_STRING: i32 = 8
+pub const RENDER_DEBUG_CACHE_STRING_AT_POINT: i32 = 9
+pub const RENDER_DEBUG_CACHE_TYPES: i32 = 10
 
 @repr(C) @derive(Copy)
 pub struct RenderDebugState {
@@ -15,6 +31,56 @@ pub struct RenderDebugState {
     line_count: i32,
     string_count: i32,
     immediate_lines: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderDebugPoint2D {
+    x: f32,
+    y: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderDebugStringCache {
+    data: [u8; 1024],
+    offset: i32,
+    overflow_reported: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderDebugCacheState {
+    strings: RenderDebugStringCache,
+    game_time: i32,
+    entry_count: i32,
+    entry_overflow_reported: u8,
+    pad: [u8; 3],
+    type_counts: [i32; 10],
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderDebugBounds {
+    x0: f32,
+    y0: f32,
+    z0: f32,
+    x1: f32,
+    y1: f32,
+    z1: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderDebugHeightMatrix {
+    height_magnitude: f32,
+    matrix: CameraMatrix4x3,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderDebugPillPoints {
+    top: [CameraPoint3; 17],
+    bottom: [CameraPoint3; 17],
+    top_yz: [CameraPoint3; 9],
+    bottom_yz: [CameraPoint3; 9],
+    top_xz: [CameraPoint3; 9],
+    bottom_xz: [CameraPoint3; 9],
 }
 
 pub fn render_debug_state_empty() -> RenderDebugState {
@@ -47,6 +113,243 @@ pub fn render_debug_tick(mut state: RenderDebugState) {
     render_debug_reset(mut state)
 }
 
+pub fn render_debug_string_cache_empty() -> RenderDebugStringCache {
+    RenderDebugStringCache {
+        data: [0; 1024], offset: 0, overflow_reported: 0, pad: [0, 0, 0],
+    }
+}
+
+pub fn render_debug_cache_state_empty() -> RenderDebugCacheState {
+    RenderDebugCacheState {
+        strings: render_debug_string_cache_empty(),
+        game_time: -1, entry_count: 0, entry_overflow_reported: 0,
+        pad: [0, 0, 0], type_counts: [0; 10],
+    }
+}
+
+fn render_debug_cstring_equals_at(data: [u8], offset: i32,
+                                   string: [u8]) -> bool {
+    if offset < 0 { return false }
+    let index: u64 = 0
+    while true {
+        let cached = if offset.to_u64() + index < data.len() {
+            data[offset.to_u64() + index]
+        } else { 0 }
+        let wanted = if index < string.len() { string[index] } else { 0 }
+        if cached != wanted { return false }
+        if cached == 0 { return true }
+        index += 1
+    }
+    false
+}
+
+fn render_debug_string_length(string: [u8]) -> i32 {
+    let index: u64 = 0
+    while index < string.len() && string[index] != 0 { index += 1 }
+    index.to_i32()
+}
+
+// render_debug_add_cache_string: returns the cached offset or -1 when the
+// fixed string cache is full, deduplicating equal null-terminated strings.
+pub fn render_debug_cache_string(mut cache: RenderDebugStringCache,
+                                 string: [u8]) -> i32 {
+    if string.len() == 0 { return -1 }
+    let offset: i32 = 0
+    while offset < cache.offset {
+        if render_debug_cstring_equals_at(cache.data, offset, string) {
+            return offset
+        }
+        offset += 1
+    }
+    if cache.offset >= RENDER_DEBUG_CACHE_CHARACTERS.to_i32() - 1 {
+        cache.overflow_reported = 1
+        return -1
+    }
+    let string_length = render_debug_string_length(string)
+    let room = RENDER_DEBUG_CACHE_CHARACTERS.to_i32() - 1 - cache.offset
+    let copy_count = if string_length < room { string_length } else { room }
+    let index: i32 = 0
+    while index < copy_count {
+        cache.data[(cache.offset + index).to_u64()] = string[index.to_u64()]
+        index += 1
+    }
+    cache.data[(cache.offset + copy_count).to_u64()] = 0
+    cache.data[1023] = 0
+    let result = cache.offset
+    let next_offset = cache.offset + string_length + 1
+    cache.offset = if next_offset > 1023 { 1023 } else { next_offset }
+    result
+}
+
+pub fn render_debug_cache_reset_for_time(mut cache: RenderDebugCacheState,
+                                          game_time: i32) {
+    cache.game_time = game_time
+    cache.entry_count = 0
+    cache.strings.offset = 0
+    cache.strings.data[0] = 0
+    cache.entry_overflow_reported = 0
+    let index: u64 = 0
+    while index < 10 {
+        cache.type_counts[index] = 0
+        index += 1
+    }
+}
+
+pub fn render_debug_cache_push(mut cache: RenderDebugCacheState,
+                               kind: i32, game_time: i32) -> bool {
+    if cache.game_time != game_time {
+        render_debug_cache_reset_for_time(mut cache, game_time)
+    }
+    if cache.entry_count >= RENDER_DEBUG_MAXIMUM_CACHE_ENTRIES.to_i32() {
+        cache.entry_overflow_reported = 1
+        return false
+    }
+    cache.entry_count += 1
+    if kind >= 0 && kind < RENDER_DEBUG_CACHE_TYPES {
+        cache.type_counts[kind.to_u64()] += 1
+    }
+    true
+}
+
+// build_circle_points: 16 chords plus the closing point at index 16.
+pub fn render_debug_build_circle_points(
+    radius: f32, mut points: [RenderDebugPoint2D]) -> i32 {
+    if points.len() < 17 { return 0 }
+    let count = RENDER_DEBUG_NUMBER_OF_CIRCLE_POINTS.to_i32()
+    let angle = 2.0 * CAM_PI / count.to_f32()
+    let sine_of_angle = cam_sin(angle)
+    let cosine_of_angle = cam_cos(angle)
+    points[0] = RenderDebugPoint2D { x: radius, y: 0.0 }
+    let index: i32 = 0
+    while index + 1 < count {
+        let point = points[index.to_u64()]
+        points[(index + 1).to_u64()] = RenderDebugPoint2D {
+            x: cosine_of_angle * point.x - sine_of_angle * point.y,
+            y: sine_of_angle * point.x + cosine_of_angle * point.y,
+        }
+        index += 1
+    }
+    points[count.to_u64()] = points[0]
+    count + 1
+}
+
+fn render_debug_perpendicular3d(vector: CameraVector3) -> CameraVector3 {
+    let i = std.f32.abs(vector.i)
+    let j = std.f32.abs(vector.j)
+    let k = std.f32.abs(vector.k)
+    if i <= j && i <= k {
+        CameraVector3 { i: 0.0, j: vector.k, k: -vector.j }
+    } else if j <= k {
+        CameraVector3 { i: -vector.k, j: 0.0, k: vector.i }
+    } else {
+        CameraVector3 { i: vector.j, j: -vector.i, k: 0.0 }
+    }
+}
+
+// build_height_matrix: the pill/cylinder frame whose up is height.
+pub fn render_debug_build_height_matrix(
+    base: CameraPoint3, height: CameraVector3) -> RenderDebugHeightMatrix {
+    let perpendicular = render_debug_perpendicular3d(height)
+    let (up, height_magnitude) = cam_vec_normalize(height)
+    let (left, _left_magnitude) = cam_vec_normalize(perpendicular)
+    let forward = cam_vec_cross(left, up)
+    RenderDebugHeightMatrix {
+        height_magnitude: height_magnitude,
+        matrix: CameraMatrix4x3 {
+            scale: 1.0, forward: forward, left: left, up: up,
+            position: base,
+        },
+    }
+}
+
+pub fn render_debug_build_pill_points(
+    base: CameraPoint3, height: CameraVector3,
+    width: f32) -> RenderDebugPillPoints {
+    let circle: [RenderDebugPoint2D; 17] =
+        [RenderDebugPoint2D { x: 0.0, y: 0.0 }; 17]
+    let circle_count = render_debug_build_circle_points(width, mut circle)
+    let frame = render_debug_build_height_matrix(base, height)
+    let result = RenderDebugPillPoints {
+        top: [cam_zero_point(); 17],
+        bottom: [cam_zero_point(); 17],
+        top_yz: [cam_zero_point(); 9],
+        bottom_yz: [cam_zero_point(); 9],
+        top_xz: [cam_zero_point(); 9],
+        bottom_xz: [cam_zero_point(); 9],
+    }
+    let index: i32 = 0
+    while index < circle_count {
+        let circle_point = circle[index.to_u64()]
+        let top = cam_matrix4x3_transform_point(frame.matrix,
+            cam_point3(circle_point.x, circle_point.y,
+                frame.height_magnitude))
+        let bottom = cam_matrix4x3_transform_point(frame.matrix,
+            cam_point3(circle_point.x, circle_point.y, 0.0))
+        result.top[index.to_u64()] = top
+        result.bottom[index.to_u64()] = bottom
+        index += 1
+    }
+    let half_index: i32 = 0
+    while half_index < 9 {
+        let top_circle = circle[half_index.to_u64()]
+        let bottom_circle = circle[(half_index + 8).to_u64()]
+        result.top_yz[half_index.to_u64()] = cam_matrix4x3_transform_point(
+            frame.matrix, cam_point3(0.0, top_circle.x,
+                frame.height_magnitude + top_circle.y))
+        result.bottom_yz[half_index.to_u64()] = cam_matrix4x3_transform_point(
+            frame.matrix, cam_point3(0.0, bottom_circle.x, bottom_circle.y))
+        result.top_xz[half_index.to_u64()] = cam_matrix4x3_transform_point(
+            frame.matrix, cam_point3(top_circle.x, 0.0,
+                frame.height_magnitude + top_circle.y))
+        result.bottom_xz[half_index.to_u64()] = cam_matrix4x3_transform_point(
+            frame.matrix, cam_point3(bottom_circle.x, 0.0,
+                bottom_circle.y))
+        half_index += 1
+    }
+    result
+}
+
+pub fn render_debug_box_outline_corners(
+    bounds: RenderDebugBounds) -> [CameraPoint3; 8] {
+    [
+        cam_point3(bounds.x0, bounds.y0, bounds.z0),
+        cam_point3(bounds.x1, bounds.y0, bounds.z0),
+        cam_point3(bounds.x1, bounds.y1, bounds.z0),
+        cam_point3(bounds.x0, bounds.y1, bounds.z0),
+        cam_point3(bounds.x0, bounds.y0, bounds.z1),
+        cam_point3(bounds.x1, bounds.y0, bounds.z1),
+        cam_point3(bounds.x1, bounds.y1, bounds.z1),
+        cam_point3(bounds.x0, bounds.y1, bounds.z1),
+    ]
+}
+
+pub fn render_debug_box_corners(
+    bounds: RenderDebugBounds) -> [CameraPoint3; 8] {
+    [
+        cam_point3(bounds.x0, bounds.y0, bounds.z0),
+        cam_point3(bounds.x1, bounds.y0, bounds.z0),
+        cam_point3(bounds.x0, bounds.y0, bounds.z1),
+        cam_point3(bounds.x1, bounds.y0, bounds.z1),
+        cam_point3(bounds.x0, bounds.y1, bounds.z1),
+        cam_point3(bounds.x1, bounds.y1, bounds.z1),
+        cam_point3(bounds.x0, bounds.y1, bounds.z0),
+        cam_point3(bounds.x1, bounds.y1, bounds.z0),
+    ]
+}
+
+pub fn render_debug_vector_endpoint(point: CameraPoint3,
+                                    vector: CameraVector3,
+                                    size: f32) -> CameraPoint3 {
+    cam_point_from_line3d(point, vector, size)
+}
+
+pub fn render_debug_tick_endpoints(
+    point: CameraPoint3, tick_vector: CameraVector3,
+    tick_size: f32) -> (CameraPoint3, CameraPoint3) {
+    (cam_point_from_line3d(point, tick_vector, tick_size),
+     cam_point_from_line3d(point, tick_vector, -tick_size))
+}
+
 test "render debug queue enforces line bounds" {
     let state = render_debug_state_empty()
     state.enabled = 1
@@ -56,4 +359,57 @@ test "render debug queue enforces line bounds" {
     assert state.immediate_lines == 1
     render_debug_tick(mut state)
     assert state.line_count == 0 && state.immediate_lines == 0
+}
+
+test "render debug cache deduplicates strings and resets per game time" {
+    let cache = render_debug_string_cache_empty()
+    let first = render_debug_cache_string(mut cache, b"hello")
+    let second = render_debug_cache_string(mut cache, b"hello")
+    let third = render_debug_cache_string(mut cache, b"world")
+    assert first == 0 && second == 0 && third == 6
+    assert cache.offset == 12
+    let state = render_debug_cache_state_empty()
+    assert render_debug_cache_push(mut state, RENDER_DEBUG_CACHE_LINE, 10)
+    assert render_debug_cache_push(mut state, RENDER_DEBUG_CACHE_LINE, 10)
+    assert state.entry_count == 2 && state.type_counts[2] == 2
+    assert render_debug_cache_push(mut state, RENDER_DEBUG_CACHE_STRING, 11)
+    assert state.entry_count == 1 && state.type_counts[2] == 0
+    assert state.type_counts[8] == 1
+}
+
+test "render debug circle, height matrix and pill points" {
+    let circle: [RenderDebugPoint2D; 17] =
+        [RenderDebugPoint2D { x: 0.0, y: 0.0 }; 17]
+    let count = render_debug_build_circle_points(2.0, mut circle)
+    assert count == 17
+    assert circle[0].x == 2.0 && circle[0].y == 0.0
+    assert circle[4].x < 0.001 && circle[4].x > -0.001
+    assert circle[4].y > 1.99
+    assert circle[16].x == circle[0].x && circle[16].y == circle[0].y
+    let frame = render_debug_build_height_matrix(cam_point3(1.0, 2.0, 3.0),
+        cam_vector3(0.0, 0.0, 4.0))
+    assert frame.height_magnitude == 4.0
+    assert frame.matrix.position.x == 1.0 && frame.matrix.up.k == 1.0
+    let pill = render_debug_build_pill_points(cam_zero_point(),
+        cam_vector3(0.0, 0.0, 2.0), 1.0)
+    assert pill.top[0].z == 2.0 && pill.bottom[0].z == 0.0
+    assert pill.top[0].x == 1.0 || pill.top[0].x == 0.0
+    assert pill.top[16].x == pill.top[0].x
+}
+
+test "render debug box corners and vector endpoints" {
+    let bounds = RenderDebugBounds {
+        x0: -1.0, y0: -2.0, z0: -3.0, x1: 1.0, y1: 2.0, z1: 3.0,
+    }
+    let outline = render_debug_box_outline_corners(bounds)
+    assert outline[0].x == -1.0 && outline[2].y == 2.0 &&
+        outline[6].z == 3.0
+    let corners = render_debug_box_corners(bounds)
+    assert corners[2].z == 3.0 && corners[5].x == 1.0
+    let endpoint = render_debug_vector_endpoint(cam_point3(1.0, 2.0, 3.0),
+        cam_vector3(1.0, 0.0, 0.0), 5.0)
+    assert endpoint.x == 6.0 && endpoint.y == 2.0
+    let (a, b) = render_debug_tick_endpoints(cam_point3(1.0, 2.0, 3.0),
+        cam_vector3(0.0, 1.0, 0.0), 2.0)
+    assert a.y == 4.0 && b.y == 0.0
 }

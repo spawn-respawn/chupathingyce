@@ -1,10 +1,105 @@
 namespace chupa.halo
 
-// Model animation playback policy (port of
-// games/halo/models/model_animations.c core sampling/frame bounds).
+// Model animation playback/sampling policy (port of
+// games/halo/models/model_animations.c and model_animation_definitions.h).
+// Animation graph/tag bytes and allocation stay host boundaries; compressed
+// quaternion decoding, keyframe search, damage index, frame updates and
+// orientation interpolation are pure.
+
+pub const MODEL_ANIMATIONS_COMPRESSED_QUATERNION_COMPONENT_MAXIMUM: i32 = 32767
+pub const MODEL_ANIMATIONS_NUMBER_OF_DAMAGE_TYPES: i32 = 4
+pub const MODEL_ANIMATIONS_NUMBER_OF_DAMAGE_DIRECTIONS: i32 = 4
+pub const MODEL_ANIMATIONS_NUMBER_OF_DAMAGE_PARTS: i32 = 11
+pub const MODEL_ANIMATIONS_MAXIMUM_FRAMES_PER_ANIMATION: i32 = 2048
+pub const MODEL_ANIMATIONS_MAXIMUM_NODES_PER_ANIMATION: i32 = 64
+pub const MODEL_ANIMATIONS_MAXIMUM_NODES_PER_MODEL: i32 = 64
+pub const MODEL_ANIMATIONS_MAXIMUM_ANIMATIONS_PER_GRAPH: i32 = 256
+pub const MODEL_ANIMATIONS_COMPRESSED_NODE_HEADER_KEYFRAME_COUNT_BITS: u32 = 12
+
+pub const MODEL_ANIMATIONS_UPDATE_KIND_RENDER_ONLY: i32 = 0
+pub const MODEL_ANIMATIONS_UPDATE_KIND_AFFECTS_GAME_STATE: i32 = 1
+
+pub const MODEL_ANIMATIONS_RESULT_RUNNING: i32 = 0
+pub const MODEL_ANIMATIONS_RESULT_KEY_FRAME: i32 = 1
+pub const MODEL_ANIMATIONS_RESULT_WILL_RESTART: i32 = 2
+pub const MODEL_ANIMATIONS_RESULT_RESTARTED: i32 = 3
+pub const MODEL_ANIMATIONS_RESULT_LOOPED: i32 = 4
+
+pub const MODEL_ANIMATIONS_TYPE_BASE: i16 = 0
+pub const MODEL_ANIMATIONS_TYPE_OVERLAY: i16 = 1
+pub const MODEL_ANIMATIONS_TYPE_REPLACEMENT: i16 = 2
+
+pub const MODEL_ANIMATIONS_FLAG_COMPRESSED: u32 = 1
+
+@repr(C) @derive(Copy)
+pub struct ModelAnimationsCompressedQuaternion8 {
+    i: i16,
+    j: i16,
+    k: i16,
+    w: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelAnimationsCompressedQuaternion6 {
+    words: [u16; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelAnimationsAnimation {
+    animation_type: i16,
+    frame_count: i16,
+    frame_size: i16,
+    frame_info_type: i16,
+    node_count: i16,
+    loop_frame_index: i16,
+    key_frame_index: i16,
+    second_key_frame_index: i16,
+    next_animation_index: i16,
+    sound_index: i16,
+    sound_frame_index: i16,
+    runtime_parent_animation_index: i16,
+    flags: u32,
+    weight: f32,
+    runtime_normalized_weight: f32,
+    node_list_checksum: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelAnimationsState {
+    index: i16,
+    frame_index: i16,
+}
+
+pub fn model_animations_state_empty() -> ModelAnimationsState {
+    ModelAnimationsState { index: 0, frame_index: 0 }
+}
+
+pub fn model_animations_animation_empty() -> ModelAnimationsAnimation {
+    ModelAnimationsAnimation {
+        animation_type: MODEL_ANIMATIONS_TYPE_BASE,
+        frame_count: 0, frame_size: 0, frame_info_type: 0, node_count: 0,
+        loop_frame_index: 0, key_frame_index: -1,
+        second_key_frame_index: -1, next_animation_index: -1,
+        sound_index: -1, sound_frame_index: -1,
+        runtime_parent_animation_index: -1, flags: 0, weight: 1.0,
+        runtime_normalized_weight: 1.0, node_list_checksum: 0,
+    }
+}
+
+pub fn model_animations_loop_frame_index(animation: ModelAnimationsAnimation) -> i16 {
+    animation.loop_frame_index
+}
+
+pub fn model_animations_second_key_frame_index(animation: ModelAnimationsAnimation) -> i16 {
+    animation.second_key_frame_index
+}
+
+pub fn model_animations_sound_frame_index(animation: ModelAnimationsAnimation) -> i16 {
+    animation.sound_frame_index
+}
 
 pub fn model_animation_frame_at_time(time: f32, frame_count: i32,
-                                     ticks_per_second: f32) -> i32 {
+                                      ticks_per_second: f32) -> i32 {
     if frame_count <= 0 || ticks_per_second <= 0.0 { return 0 }
     let frame = (time * ticks_per_second).to_i32()
     if frame < 0 { 0 } else if frame >= frame_count { frame_count - 1 }
@@ -20,9 +115,495 @@ pub fn model_animation_wrap_time(time: f32, duration: f32) -> f32 {
     if time < 0.0 { 0.0 } else if time > duration { duration } else { time }
 }
 
+pub fn model_animations_frame_floor(value: f32) -> i32 {
+    if value >= 0.0 { value.to_i32() }
+    else if std.f32.is_finite(value) { std.f32.floor(value).to_i32() }
+    else { 0 }
+}
+
+fn model_animations_signed_16(bits: u32) -> i32 {
+    let low = bits & 65535
+    if low >= 32768 { low.to_i32() - 65536 } else { low.to_i32() }
+}
+
+pub fn model_animations_decompress_8byte(
+    compressed: ModelAnimationsCompressedQuaternion8) -> CameraQuaternion {
+    let scale = 1.0 / 32767.0
+    CameraQuaternion {
+        v: CameraVector3 {
+            i: compressed.i.to_f32() * scale,
+            j: compressed.j.to_f32() * scale,
+            k: compressed.k.to_f32() * scale,
+        },
+        w: compressed.w.to_f32() * scale,
+    }
+}
+
+pub fn model_animations_compress_8byte(
+    quaternion: CameraQuaternion) -> ModelAnimationsCompressedQuaternion8 {
+    let scale = 32767.0
+    ModelAnimationsCompressedQuaternion8 {
+        i: (quaternion.v.i * scale).to_i32().to_i16(),
+        j: (quaternion.v.j * scale).to_i32().to_i16(),
+        k: (quaternion.v.k * scale).to_i32().to_i16(),
+        w: (quaternion.w * scale).to_i32().to_i16(),
+    }
+}
+
+pub fn model_animations_decompress_6byte(
+    compressed: ModelAnimationsCompressedQuaternion6) -> CameraQuaternion {
+    let word0 = compressed.words[0].to_u32()
+    let word1 = compressed.words[1].to_u32()
+    let word2 = compressed.words[2].to_u32()
+    let i_bits = ((word0 >> 12) | (word0 & 65520)) & 65535
+    let j_bits = (((word1 >> 4) & 4080) | (word0 & 15) |
+        ((word0 << 12) & 65535)) & 65535
+    let k_bits = (((((word2 >> 4) & 3840) | (word1 & 240)) >> 4) |
+        ((word1 << 8) & 65535)) & 65535
+    let w_bits = (((word2 >> 8) & 15) | ((word2 << 4) & 65535)) & 65535
+    let scale = 1.0 / 32767.0
+    CameraQuaternion {
+        v: CameraVector3 {
+            i: model_animations_signed_16(i_bits).to_f32() * scale,
+            j: model_animations_signed_16(j_bits).to_f32() * scale,
+            k: model_animations_signed_16(k_bits).to_f32() * scale,
+        },
+        w: model_animations_signed_16(w_bits).to_f32() * scale,
+    }
+}
+
+pub fn model_animations_compress_6byte(
+    quaternion: CameraQuaternion) -> ModelAnimationsCompressedQuaternion6 {
+    let scale = 32767.0
+    let i = (quaternion.v.i * scale).to_i32().to_u32() & 65535
+    let j = (quaternion.v.j * scale).to_i32().to_u32() & 65535
+    let k = (quaternion.v.k * scale).to_i32().to_u32() & 65535
+    let w = (quaternion.w * scale).to_i32().to_u32() & 65535
+    let words0 = (i & 65520) | ((j >> 12) & 15)
+    let words1 = ((j & 65520) << 4) | ((k >> 8) & 255)
+    let words2 = ((k & 240) << 8) | ((w >> 4) & 4095)
+    ModelAnimationsCompressedQuaternion6 {
+        words: [words0.to_u16(), words1.to_u16(), words2.to_u16()],
+    }
+}
+
+pub fn model_animations_decompress_6byte_renormalized(
+    compressed: ModelAnimationsCompressedQuaternion6) -> CameraQuaternion {
+    models_quaternion_normalize(
+        model_animations_decompress_6byte(compressed))
+}
+
+pub fn model_animations_damage_animation_index(
+    damage_type: i32, damage_direction: i32, damage_part: i32) -> i32 {
+    if damage_type < 0 ||
+        damage_type >= MODEL_ANIMATIONS_NUMBER_OF_DAMAGE_TYPES ||
+        damage_direction < 0 ||
+        damage_direction >= MODEL_ANIMATIONS_NUMBER_OF_DAMAGE_DIRECTIONS ||
+        damage_part < 0 ||
+        damage_part >= MODEL_ANIMATIONS_NUMBER_OF_DAMAGE_PARTS {
+        return -1
+    }
+    (damage_type * MODEL_ANIMATIONS_NUMBER_OF_DAMAGE_DIRECTIONS +
+        damage_direction) * MODEL_ANIMATIONS_NUMBER_OF_DAMAGE_PARTS +
+        damage_part
+}
+
+// binary search for the keyframe containing target_frame_index
+pub fn model_animations_keyframe_search(
+    keyframe_frame_indices: [i16], keyframe_count: i32,
+    target_frame_index: i32) -> i32 {
+    if keyframe_count <= 1 ||
+        keyframe_count.to_u64() > keyframe_frame_indices.len() {
+        return 0
+    }
+    let low: i32 = 0
+    let high: i32 = keyframe_count - 1
+    let keyframe_index: i32 = 0
+    let infinite_loop_killer: i32 = 0
+    while infinite_loop_killer < 200 {
+        let middle = (low + high) / 2
+        keyframe_index = middle
+        if middle + 1 < keyframe_count &&
+            keyframe_frame_indices[(middle + 1).to_u64()].to_i32() <=
+                target_frame_index {
+            low = middle
+        } else if keyframe_frame_indices[middle.to_u64()].to_i32() >
+            target_frame_index {
+            high = middle
+        } else {
+            break
+        }
+        infinite_loop_killer += 1
+    }
+    if keyframe_index > keyframe_count - 2 {
+        keyframe_index = keyframe_count - 2
+    }
+    if keyframe_index < 0 { keyframe_index = 0 }
+    keyframe_index
+}
+
+// Returns the keyframe pair covering frame_index. Keyframe -1 means the
+// default value before/after the stored keyframes.
+fn model_animations_keyframe_pair(
+    indices: [i16], count: i32, frame_index: i32) -> (i32, i32, i32, i32) {
+    let last_frame = indices[(count - 1).to_u64()].to_i32()
+    if frame_index > last_frame {
+        return (count - 1, count - 1, last_frame, last_frame)
+    }
+    if frame_index < indices[0].to_i32() {
+        return (-1, 0, 0, indices[0].to_i32())
+    }
+    if frame_index == last_frame {
+        return (count - 1, -1, last_frame, last_frame + 1)
+    }
+    let keyframe_index = model_animations_keyframe_search(indices, count,
+        frame_index)
+    let this_frame = indices[keyframe_index.to_u64()].to_i32()
+    let next_frame = indices[(keyframe_index + 1).to_u64()].to_i32()
+    (keyframe_index, keyframe_index + 1, this_frame, next_frame)
+}
+
+pub fn model_animations_sample_rotation(
+    default_rotation: ModelAnimationsCompressedQuaternion6,
+    keyframe_frame_indices: [i16],
+    keyframe_rotations: [ModelAnimationsCompressedQuaternion6],
+    frame_count: i32, real_frame_index: f32) -> (bool, CameraQuaternion) {
+    if frame_count <= 0 || real_frame_index < 0.0 ||
+        real_frame_index >= frame_count.to_f32() {
+        return (false, models_identity_quaternion())
+    }
+    let count = keyframe_frame_indices.len()
+    let rotation_count = if keyframe_rotations.len() < count {
+        keyframe_rotations.len()
+    } else { count }
+    if rotation_count == 0 {
+        return (true, model_animations_decompress_6byte_renormalized(
+            default_rotation))
+    }
+    let count = rotation_count.to_i32()
+    let frame_index = model_animations_frame_floor(real_frame_index)
+    if frame_index > keyframe_frame_indices[(count - 1).to_u64()].to_i32() {
+        return (true, model_animations_decompress_6byte_renormalized(
+            keyframe_rotations[(count - 1).to_u64()]))
+    }
+    let (this_key, next_key, this_frame, next_frame) =
+        model_animations_keyframe_pair(keyframe_frame_indices, count,
+            frame_index)
+    let this_rotation = if this_key < 0 {
+        default_rotation
+    } else {
+        keyframe_rotations[this_key.to_u64()]
+    }
+    let next_rotation = if next_key < 0 {
+        default_rotation
+    } else {
+        keyframe_rotations[next_key.to_u64()]
+    }
+    if real_frame_index == this_frame.to_f32() || next_frame == this_frame {
+        return (true, model_animations_decompress_6byte_renormalized(
+            this_rotation))
+    }
+    let fraction = (real_frame_index - this_frame.to_f32()) /
+        (next_frame - this_frame).to_f32()
+    let this_quaternion = model_animations_decompress_6byte(this_rotation)
+    let next_quaternion = model_animations_decompress_6byte(next_rotation)
+    (true, models_quaternion_interpolate(this_quaternion, next_quaternion,
+        fraction))
+}
+
+pub fn model_animations_sample_translation(
+    default_translation: CameraPoint3, keyframe_frame_indices: [i16],
+    keyframe_translations: [CameraPoint3], frame_count: i32,
+    real_frame_index: f32) -> (bool, CameraPoint3) {
+    if frame_count <= 0 || real_frame_index < 0.0 ||
+        real_frame_index >= frame_count.to_f32() {
+        return (false, cam_zero_point())
+    }
+    let count = keyframe_frame_indices.len()
+    let translation_count = if keyframe_translations.len() < count {
+        keyframe_translations.len()
+    } else { count }
+    if translation_count == 0 {
+        return (true, default_translation)
+    }
+    let count = translation_count.to_i32()
+    let frame_index = model_animations_frame_floor(real_frame_index)
+    if frame_index > keyframe_frame_indices[(count - 1).to_u64()].to_i32() {
+        return (true, keyframe_translations[(count - 1).to_u64()])
+    }
+    let (this_key, next_key, this_frame, next_frame) =
+        model_animations_keyframe_pair(keyframe_frame_indices, count,
+            frame_index)
+    let this_translation = if this_key < 0 {
+        default_translation
+    } else {
+        keyframe_translations[this_key.to_u64()]
+    }
+    let next_translation = if next_key < 0 {
+        default_translation
+    } else {
+        keyframe_translations[next_key.to_u64()]
+    }
+    if real_frame_index == this_frame.to_f32() || next_frame == this_frame {
+        return (true, this_translation)
+    }
+    let fraction = (real_frame_index - this_frame.to_f32()) /
+        (next_frame - this_frame).to_f32()
+    (true, CameraPoint3 {
+        x: this_translation.x + (next_translation.x - this_translation.x) * fraction,
+        y: this_translation.y + (next_translation.y - this_translation.y) * fraction,
+        z: this_translation.z + (next_translation.z - this_translation.z) * fraction,
+    })
+}
+
+pub fn model_animations_set_frame_size(
+    rotation_flags: [u32], translation_flags: [u32], scale_flags: [u32],
+    node_count: i32) -> i16 {
+    let frame_size: i32 = 0
+    let node_index: i32 = 0
+    while node_index < node_count {
+        let word = (node_index >> 5).to_u64()
+        let bit = 1u32 << (node_index & 31).to_u32()
+        if word < rotation_flags.len() && (rotation_flags[word] & bit) != 0 {
+            frame_size += 8
+        }
+        if word < translation_flags.len() &&
+            (translation_flags[word] & bit) != 0 {
+            frame_size += 12
+        }
+        if word < scale_flags.len() && (scale_flags[word] & bit) != 0 {
+            frame_size += 4
+        }
+        node_index += 1
+    }
+    frame_size.to_i16()
+}
+
+pub fn model_animations_x_offsets(
+    frame_info_type: i16, frame_dx: [f32], frame_count: i32,
+    key_frame_index: i16) -> (f32, f32) {
+    if frame_info_type < 1 || frame_info_type > 3 || frame_count < 0 ||
+        frame_count.to_u64() > frame_dx.len() {
+        return (0.0, 0.0)
+    }
+    let x_offset: f32 = 0.0
+    let key_x_offset: f32 = 0.0
+    let frame_index: i32 = 0
+    while frame_index < frame_count {
+        x_offset += frame_dx[frame_index.to_u64()]
+        if frame_index == key_frame_index.to_i32() {
+            key_x_offset = x_offset
+        }
+        frame_index += 1
+    }
+    (key_x_offset, x_offset)
+}
+
+// animation_choose_random_permutation_internal
+pub fn model_animations_choose_permutation(
+    animations: [ModelAnimationsAnimation], animation_index: i16,
+    random: f32) -> i16 {
+    let first_animation_index = animation_index
+    let current = animation_index
+    let permutation_count: i32 = 0
+    while current != -1 {
+        if current < 0 || current.to_u64() >= animations.len() ||
+            permutation_count >= animations.len().to_i32() {
+            if first_animation_index >= 0 &&
+                first_animation_index.to_u64() < animations.len() {
+                return first_animation_index
+            }
+            return -1
+        }
+        let animation = animations[current.to_u64()]
+        if random <= animation.runtime_normalized_weight {
+            return current
+        }
+        current = animation.next_animation_index
+        permutation_count += 1
+    }
+    current
+}
+
+// animation_update_internal: the caller supplies random (per update kind)
+// and the chosen graph's animations. Returns (result, sound reference index).
+pub fn model_animations_update_internal(
+    animations: [ModelAnimationsAnimation], render_or_affects_state: i32,
+    random: f32, mut state: ModelAnimationsState) -> (i32, i32) {
+    if state.index < 0 || state.index.to_u64() >= animations.len() ||
+        state.frame_index < 0 {
+        return (MODEL_ANIMATIONS_RESULT_RUNNING, -1)
+    }
+    let animation = animations[state.index.to_u64()]
+    if animation.frame_count <= 0 {
+        return (MODEL_ANIMATIONS_RESULT_RUNNING, -1)
+    }
+    let sound_index = if animation.sound_index != -1 &&
+        animation.sound_frame_index == state.frame_index {
+        animation.sound_index.to_i32()
+    } else {
+        -1
+    }
+    let mut_result = MODEL_ANIMATIONS_RESULT_RUNNING
+    state.frame_index += 1
+    if state.frame_index >= animation.frame_count {
+        if animation.loop_frame_index > 0 {
+            let loop_limit = if animation.loop_frame_index > animation.frame_count - 1 {
+                animation.frame_count - 1
+            } else { animation.loop_frame_index }
+            state.frame_index = if loop_limit < 0 { 0 } else { loop_limit }
+            mut_result = MODEL_ANIMATIONS_RESULT_LOOPED
+        } else {
+            let parent = if animation.runtime_parent_animation_index >= 0 {
+                animation.runtime_parent_animation_index
+            } else { state.index }
+            state.index = model_animations_choose_permutation(animations,
+                parent, random)
+            state.frame_index = 0
+            mut_result = MODEL_ANIMATIONS_RESULT_RESTARTED
+        }
+    } else if state.frame_index + 1 == animation.frame_count &&
+        animation.loop_frame_index == 0 {
+        mut_result = MODEL_ANIMATIONS_RESULT_WILL_RESTART
+    } else if state.frame_index == animation.key_frame_index ||
+        state.frame_index == animation.second_key_frame_index {
+        mut_result = MODEL_ANIMATIONS_RESULT_KEY_FRAME
+    }
+    // render_or_affects_state is part of the host's random-source policy;
+    // the caller supplies the already-selected random value.
+    let _ = render_or_affects_state
+    (mut_result, sound_index)
+}
+
+pub fn model_animations_root_velocity(previous_root: CameraPoint3,
+                                      current_root: CameraPoint3) -> CameraVector3 {
+    cam_vector_from_points3d(previous_root, current_root)
+}
+
+pub fn model_animations_interpolate_node_orientations(
+    original: [ModelsOrientation], mut target: [ModelsOrientation],
+    node_count: i32, frame_index: i16, frame_count: i16) {
+    models_interpolate_orientations(original, mut target, node_count,
+        frame_index, frame_count)
+}
+
+pub fn model_animations_relative_data_offset(
+    frame_index: i32, frame_size: i32, data_size: i32) -> i32 {
+    if frame_index < 0 || frame_size <= 0 || data_size <= 0 { return -1 }
+    let offset = frame_index * frame_size
+    if offset < 0 || offset + frame_size > data_size { return -1 }
+    offset
+}
+
 test "model animation time mapping clamps frames" {
     assert model_animation_frame_at_time(0.0, 10, 30.0) == 0
     assert model_animation_frame_at_time(1.0, 10, 30.0) == 9
     assert model_animation_lerp(0.0, 2.0, 0.25) == 0.5
     assert model_animation_wrap_time(3.0, 2.0) == 2.0
+}
+
+test "model animation quaternion compression and decompression" {
+    let identity8 = model_animations_compress_8byte(
+        models_identity_quaternion())
+    assert identity8.w == 32767 && identity8.i == 0
+    let decoded8 = model_animations_decompress_8byte(identity8)
+    assert decoded8.w > 0.9999 && decoded8.v.i == 0.0
+    let identity6 = model_animations_compress_6byte(
+        models_identity_quaternion())
+    let decoded6 = model_animations_decompress_6byte_renormalized(identity6)
+    assert decoded6.w > 0.9
+    let rotation = CameraQuaternion {
+        v: cam_vector3(0.0, 0.0, 0.7071068), w: 0.7071068,
+    }
+    let compressed = model_animations_compress_6byte(rotation)
+    let decoded = model_animations_decompress_6byte_renormalized(compressed)
+    assert decoded.w > 0.65 && decoded.v.k > 0.65
+}
+
+test "model animation damage index and keyframe search" {
+    assert model_animations_damage_animation_index(0, 0, 0) == 0
+    assert model_animations_damage_animation_index(1, 2, 3) == 69
+    assert model_animations_damage_animation_index(4, 0, 0) == -1
+    let indices: [i16; 4] = [0, 5, 10, 20]
+    assert model_animations_keyframe_search(indices, 4, 0) == 0
+    assert model_animations_keyframe_search(indices, 4, 7) == 1
+    assert model_animations_keyframe_search(indices, 4, 15) == 2
+    assert model_animations_keyframe_search(indices, 4, 19) == 2
+}
+
+test "model animation rotation and translation sampling" {
+    let indices: [i16; 2] = [5, 15]
+    let rotations: [ModelAnimationsCompressedQuaternion6; 2] = [
+        model_animations_compress_6byte(models_identity_quaternion()),
+        model_animations_compress_6byte(CameraQuaternion {
+            v: cam_vector3(0.0, 0.0, 0.7071068), w: 0.7071068,
+        }),
+    ]
+    let default_rotation = model_animations_compress_6byte(
+        models_identity_quaternion())
+    let (ok, sampled) = model_animations_sample_rotation(default_rotation,
+        indices, rotations, 20, 10.0)
+    assert ok && sampled.w > 0.85 && sampled.v.k > 0.3
+    let (ok, half) = model_animations_sample_rotation(default_rotation,
+        indices, rotations, 20, 5.0)
+    assert ok && half.w > 0.99
+    let translations: [CameraPoint3; 2] = [
+        cam_point3(0.0, 0.0, 0.0), cam_point3(10.0, 20.0, 30.0),
+    ]
+    let (ok, location) = model_animations_sample_translation(
+        cam_zero_point(), indices, translations, 20, 10.0)
+    assert ok && location.x == 5.0 && location.y == 10.0 &&
+        location.z == 15.0
+    let (key_offset, total_offset) = model_animations_x_offsets(1,
+        [1.0, 2.0, 3.0], 3, 1)
+    assert key_offset == 3.0 && total_offset == 6.0
+}
+
+test "model animation frame size and update state machine" {
+    let rotation_flags: [u32; 1] = [3]
+    let translation_flags: [u32; 1] = [1]
+    let scale_flags: [u32; 1] = [1]
+    assert model_animations_set_frame_size(rotation_flags,
+        translation_flags, scale_flags, 2) == 32
+    let animations: [ModelAnimationsAnimation; 2] = [
+        ModelAnimationsAnimation {
+            animation_type: MODEL_ANIMATIONS_TYPE_BASE,
+            frame_count: 4, frame_size: 8, frame_info_type: 0,
+            node_count: 1, loop_frame_index: 0, key_frame_index: 2,
+            second_key_frame_index: -1, next_animation_index: 0,
+            sound_index: 5, sound_frame_index: 1,
+            runtime_parent_animation_index: 0, flags: 0, weight: 1.0,
+            runtime_normalized_weight: 1.0, node_list_checksum: 0,
+        },
+        ModelAnimationsAnimation {
+            animation_type: MODEL_ANIMATIONS_TYPE_BASE,
+            frame_count: 4, frame_size: 8, frame_info_type: 0,
+            node_count: 1, loop_frame_index: 2, key_frame_index: -1,
+            second_key_frame_index: -1, next_animation_index: -1,
+            sound_index: -1, sound_frame_index: -1,
+            runtime_parent_animation_index: -1, flags: 0, weight: 1.0,
+            runtime_normalized_weight: 1.0, node_list_checksum: 0,
+        },
+    ]
+    let state = ModelAnimationsState { index: 0, frame_index: 1 }
+    let (result, sound) = model_animations_update_internal(animations, 0,
+        0.5, mut state)
+    assert result == MODEL_ANIMATIONS_RESULT_KEY_FRAME
+    assert sound == 5 && state.frame_index == 2
+    let (result, sound) = model_animations_update_internal(animations, 0,
+        0.5, mut state)
+    assert result == MODEL_ANIMATIONS_RESULT_WILL_RESTART
+    assert sound == -1
+    let (result, sound) = model_animations_update_internal(animations, 0,
+        0.5, mut state)
+    assert result == MODEL_ANIMATIONS_RESULT_RESTARTED && sound == -1
+    assert state.index == 0 && state.frame_index == 0
+    let loop_state = ModelAnimationsState { index: 1, frame_index: 3 }
+    let (result, _sound) = model_animations_update_internal(animations, 0,
+        0.5, mut loop_state)
+    assert result == MODEL_ANIMATIONS_RESULT_LOOPED
+    assert loop_state.frame_index == 2
+    assert model_animations_choose_permutation(animations, 0, 0.5) == 0
+    assert model_animations_relative_data_offset(2, 8, 40) == 16
+    assert model_animations_relative_data_offset(5, 8, 40) == -1
 }

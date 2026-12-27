@@ -1,0 +1,994 @@
+namespace chupa.halo
+
+// Controlled bot behavior scenario policy (port of
+// games/halo/features/bots/bot_scenario.c and bot_scenario.h). World geometry
+// construction, collision sweeps, unit/player mutation, telemetry files and
+// the overlay camera stay host adapters; this module owns the scenario/box
+// tables, arena box placement, box slab rays, target selection, run cursor,
+// parsing, RNG, end conditions and trial control decisions.
+
+pub const BOT_SCENARIO_OPEN_FIELD: u32 = 0
+pub const BOT_SCENARIO_LINE_OF_SIGHT: u32 = 1
+pub const BOT_SCENARIO_ROUTE: u32 = 2
+pub const BOT_SCENARIO_LOW_SHIELDS: u32 = 3
+pub const BOT_SCENARIO_PICKUP: u32 = 4
+pub const BOT_SCENARIO_TEAM: u32 = 5
+pub const BOT_SCENARIO_STRAFE: u32 = 6
+pub const BOT_SCENARIO_OBJECTIVE: u32 = 7
+pub const BOT_SCENARIO_HIDDEN_ATTACKER: u32 = 8
+pub const BOT_SCENARIO_CROWD: u32 = 9
+pub const BOT_SCENARIO_COUNT: u32 = 10
+
+pub const BOT_SCENARIO_ROLES_MAX: u32 = 24
+pub const BOT_SCENARIO_BOXES_MAX: u32 = 32
+pub const BOT_SCENARIO_STEPS_MAX: u32 = 6
+pub const BOT_SCENARIO_SKILLS_MAX: u32 = 4
+pub const BOT_SCENARIO_TRIALS_MAX: u32 = 100
+pub const BOT_SCENARIO_CELLS_X: u32 = 16
+pub const BOT_SCENARIO_CELLS_Y: u32 = 12
+pub const BOT_SCENARIO_CELLS: u32 = 192
+pub const BOT_SCENARIO_SAMPLES_X: u32 = 9
+pub const BOT_SCENARIO_SAMPLES_Y: u32 = 7
+pub const BOT_SCENARIO_SETTLE_TICKS: i32 = 15
+pub const BOT_SCENARIO_RESULT_TICKS: i32 = 60
+pub const BOT_SCENARIO_GATHER_TICKS: i32 = 600
+pub const BOT_SCENARIO_NAVIGATION_TICKS: i32 = 2700
+pub const BOT_SCENARIO_SEEN_WAIT_TICKS: i32 = 240
+pub const BOT_SCENARIO_LINE_MAX: u32 = 160
+pub const BOT_SCENARIO_TICKS_PER_SECOND: f32 = 30.0
+
+pub const BOT_SCENARIO_HALF_WIDTH: f32 = 16.0
+pub const BOT_SCENARIO_HALF_DEPTH: f32 = 12.0
+pub const BOT_SCENARIO_CELL: f32 = 2.0
+pub const BOT_SCENARIO_FLOOR_THICKNESS: f32 = 0.5
+pub const BOT_SCENARIO_FLOOR_SINK: f32 = 0.05
+pub const BOT_SCENARIO_FLOOR_CLEARANCE: f32 = 2.0
+pub const BOT_SCENARIO_PROBE_DEPTH: f32 = 80.0
+pub const BOT_SCENARIO_STEP_REACHED: f32 = 0.3
+pub const BOT_SCENARIO_ON_TARGET_DEGREES: f32 = 5.0
+
+pub const BOT_SCENARIO_BOX_FLOOR: i16 = 0
+pub const BOT_SCENARIO_BOX_WALL: i16 = 1
+pub const BOT_SCENARIO_BOX_COVER: i16 = 2
+pub const BOT_SCENARIO_BOX_PILLAR: i16 = 3
+
+pub const BOT_SCENARIO_STEP_FIRE: u16 = 1
+pub const BOT_SCENARIO_STEP_UNTIL_SEEN: u16 = 2
+pub const BOT_SCENARIO_STEP_CROUCH: u16 = 4
+
+pub const BOT_SCENARIO_CONTROL_AI: i16 = 0
+pub const BOT_SCENARIO_CONTROL_ACTION: i16 = 1
+pub const BOT_SCENARIO_CONTROL_GOAL: i16 = 2
+
+pub const BOT_SCENARIO_PHASE_OFF: i16 = 0
+pub const BOT_SCENARIO_PHASE_ARENA: i16 = 1
+pub const BOT_SCENARIO_PHASE_GATHER: i16 = 2
+pub const BOT_SCENARIO_PHASE_SETTLE: i16 = 3
+pub const BOT_SCENARIO_PHASE_RUN: i16 = 4
+pub const BOT_SCENARIO_PHASE_RESULT: i16 = 5
+pub const BOT_SCENARIO_PHASE_DONE: i16 = 6
+
+pub const BOT_SCENARIO_END_NONE: u32 = 0
+pub const BOT_SCENARIO_END_TIMEOUT: u32 = 1
+pub const BOT_SCENARIO_END_SUBJECT_DIED: u32 = 2
+pub const BOT_SCENARIO_END_TARGETS_KILLED: u32 = 3
+pub const BOT_SCENARIO_END_ARRIVED: u32 = 4
+pub const BOT_SCENARIO_END_REACQUIRED: u32 = 5
+pub const BOT_SCENARIO_END_PICKED_UP: u32 = 6
+
+pub const BOT_SCENARIO_TARGET_NONE: i32 = -1
+pub const BOT_SCENARIO_RNG_DEFAULT: u32 = 0x9e3779b9
+
+// corner c uses maximum on axis bit 0=x, bit1=y, bit2=z; faces wind
+// counterclockwise seen from outside about their normals.
+pub const BOT_SCENARIO_BOX_FACES: [[u8; 4]; 6] = [
+    [4, 5, 7, 6], [0, 2, 3, 1], [1, 3, 7, 5],
+    [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4],
+]
+pub const BOT_SCENARIO_BOX_NORMALS: [[f32; 3]; 6] = [
+    [0.0, 0.0, 1.0], [0.0, 0.0, -1.0], [1.0, 0.0, 0.0],
+    [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0],
+]
+pub const BOT_SCENARIO_BOX_EDGES: [[u8; 2]; 12] = [
+    [0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3],
+    [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7],
+]
+
+@repr(C) @derive(Copy)
+pub struct BotScenarioBoxDefinition {
+    kind: i16,
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+    height: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotScenarioBox {
+    kind: i16,
+    minimum: [f32; 3],
+    maximum: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct BotScenarioRayHit {
+    hit: bool,
+    t: f32,
+    face: i16,
+    leaving: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotScenarioRayResult {
+    hit: bool,
+    box_index: i16,
+    t: f32,
+    face: i16,
+    leaving: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotScenarioTargetCandidate {
+    slot: i16,
+    used: bool,
+    puppet: bool,
+    other_team: bool,
+    has_unit: bool,
+    chest: [f32; 3],
+    clear: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotScenarioTargetSelection {
+    found: bool,
+    slot: i16,
+    chest: [f32; 3],
+    visible: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotScenarioCursor {
+    scenario_cursor: i32,
+    skill_cursor: i32,
+    trial_cursor: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotScenarioRng {
+    state: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotScenarioEndState {
+    scenario: i16,
+    role_count: i32,
+    roles_used: [bool; 24],
+    roles_puppet: [bool; 24],
+    agents_dead: [bool; 24],
+    elapsed_ticks: i32,
+    duration_ticks: i32,
+    subject_arrived: i32,
+    subject_reacquired: i32,
+    pickup_weapon_index: i32,
+    subject_has_pickup_weapon: bool,
+}
+
+fn bot_scenario_empty_box() -> BotScenarioBox {
+    BotScenarioBox {
+        kind: 0, minimum: [0.0, 0.0, 0.0], maximum: [0.0, 0.0, 0.0],
+    }
+}
+
+pub fn bot_scenario_definition_id(index: u32) -> [u8] {
+    match index {
+        0 => b"S01",
+        1 => b"S02",
+        2 => b"S03",
+        3 => b"S04",
+        4 => b"S05",
+        5 => b"S06",
+        6 => b"S07",
+        7 => b"S08",
+        8 => b"S09",
+        9 => b"S10",
+        _ => b"",
+    }
+}
+
+pub fn bot_scenario_definition_name(index: u32) -> [u8] {
+    match index {
+        0 => b"Open-field first contact",
+        1 => b"Line of sight broken",
+        2 => b"Route around a wall",
+        3 => b"Low-shield disengage",
+        4 => b"Pickup during combat",
+        5 => b"Team awareness, 2v2",
+        6 => b"Strafe by difficulty",
+        7 => b"CTF priority",
+        8 => b"Unseen attacker relocates",
+        9 => b"Crowd and routes",
+        _ => b"",
+    }
+}
+
+pub fn bot_scenario_definition_measures(index: u32) -> [u8] {
+    match index {
+        0 => b"first sight, aim, fire, hits, time to kill",
+        1 => b"last sighting, pursuit, reacquisition",
+        2 => b"route, arrival, path length, stalls",
+        3 => b"retreat score, retreat, survival",
+        4 => b"scavenge score, pickup obtained",
+        5 => b"shared sighting, both engaged",
+        6 => b"strafe changes, crouches, jumps, hits",
+        7 => b"needs a CTF variant and flags: not run",
+        8 => b"updates of the target's position while unseen",
+        9 => b"AI time per tick, route failures, stalls",
+        _ => b"",
+    }
+}
+
+pub fn bot_scenario_definition_variants(index: u32) -> i32 {
+    match index {
+        0 => 3, 1 => 1, 2 => 2, 3 => 3, 4 => 2, 5 => 1,
+        6 => 2, 7 => 1, 8 => 1, 9 => 1, _ => 0,
+    }
+}
+
+pub fn bot_scenario_definition_supported(index: u32) -> bool {
+    index < BOT_SCENARIO_COUNT && index != BOT_SCENARIO_OBJECTIVE
+}
+
+pub fn bot_scenario_skill_name(index: u32) -> [u8] {
+    match index {
+        0 => b"recruit",
+        1 => b"marine",
+        2 => b"odst",
+        3 => b"spartan",
+        _ => b"",
+    }
+}
+
+pub fn bot_scenario_box_definition_count() -> u32 {
+    15
+}
+
+// bot_scenario_box_definitions in source order (half-scale prototype layout).
+pub fn bot_scenario_box_definitions() -> [BotScenarioBoxDefinition; 15] {
+    [
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_WALL, x0: -16.0, y0: 11.75, x1: 16.0, y1: 12.0, height: 2.0 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_WALL, x0: -16.0, y0: -12.0, x1: 16.0, y1: -11.75, height: 2.0 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_WALL, x0: -16.0, y0: -11.75, x1: -15.75, y1: 11.75, height: 2.0 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_WALL, x0: 15.75, y0: -11.75, x1: 16.0, y1: 11.75, height: 2.0 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_WALL, x0: -0.5, y0: -3.5, x1: 0.5, y1: 3.5, height: 1.5 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_WALL, x0: -0.5, y0: 3.25, x1: 4.0, y1: 3.75, height: 1.5 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_WALL, x0: -4.0, y0: -3.75, x1: 0.5, y1: -3.25, height: 1.5 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_PILLAR, x0: 6.25, y0: -2.25, x1: 7.75, y1: -0.75, height: 1.0 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_PILLAR, x0: 9.75, y0: 2.25, x1: 11.25, y1: 3.75, height: 1.0 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_WALL, x0: 7.75, y0: -6.8, x1: 11.25, y1: -6.2, height: 1.5 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_COVER, x0: -8.25, y0: -4.5, x1: -6.75, y1: -3.5, height: 0.75 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_COVER, x0: -11.5, y0: -7.25, x1: -10.5, y1: -5.75, height: 0.75 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_PILLAR, x0: -4.5, y0: 7.5, x1: -3.5, y1: 8.5, height: 1.6 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_COVER, x0: -7.5, y0: -9.875, x1: -5.5, y1: -9.125, height: 0.65 },
+        BotScenarioBoxDefinition { kind: BOT_SCENARIO_BOX_COVER, x0: 5.5, y0: -9.875, x1: 7.5, y1: -9.125, height: 0.65 },
+    ]
+}
+
+pub fn bot_scenario_box_name(index: u32) -> [u8] {
+    match index {
+        0 => b"floor",
+        1 => b"perimeter north",
+        2 => b"perimeter south",
+        3 => b"perimeter west",
+        4 => b"perimeter east",
+        5 => b"central wall",
+        6 => b"north return",
+        7 => b"south return",
+        8 => b"east pillar a",
+        9 => b"east pillar b",
+        10 => b"east route block",
+        11 => b"west cover a",
+        12 => b"west cover b",
+        13 => b"west pillar",
+        14 => b"south cover left",
+        15 => b"south cover right",
+        _ => b"",
+    }
+}
+
+// build_arena's box placement: a thick floor plus the scaled box definitions
+// sunk 0.05 into the floor. Returns the number of boxes written (16).
+pub fn bot_scenario_arena_boxes(center: [f32; 3],
+                                mut out: [BotScenarioBox]) -> u32 {
+    if out.len() < 16 { return 0 }
+    out[0] = BotScenarioBox {
+        kind: BOT_SCENARIO_BOX_FLOOR,
+        minimum: [center[0] - BOT_SCENARIO_HALF_WIDTH,
+            center[1] - BOT_SCENARIO_HALF_DEPTH,
+            center[2] - BOT_SCENARIO_FLOOR_THICKNESS],
+        maximum: [center[0] + BOT_SCENARIO_HALF_WIDTH,
+            center[1] + BOT_SCENARIO_HALF_DEPTH, center[2]],
+    }
+    let definitions = bot_scenario_box_definitions()
+    let index: u64 = 0
+    while index < definitions.len() {
+        let definition = definitions[index]
+        out[index + 1] = BotScenarioBox {
+            kind: definition.kind,
+            minimum: [center[0] + definition.x0, center[1] + definition.y0,
+                center[2] - BOT_SCENARIO_FLOOR_SINK],
+            maximum: [center[0] + definition.x1, center[1] + definition.y1,
+                center[2] + definition.height],
+        }
+        index += 1
+    }
+    16
+}
+
+// The arena floor is accepted only when at least half the ground probes hit
+// and the clearance keeps the floor above them by more than 3 units.
+pub fn bot_scenario_arena_ground_valid(hits: i32, highest: f32,
+                                       origin_z: f32) -> bool {
+    let total = BOT_SCENARIO_SAMPLES_X * BOT_SCENARIO_SAMPLES_Y
+    if hits < (total / 2).to_i32() || !highest.is_finite() ||
+        !origin_z.is_finite() {
+        return false
+    }
+    highest + BOT_SCENARIO_FLOOR_CLEARANCE + 3.0 < origin_z
+}
+
+pub fn bot_scenario_world_point(center: [f32; 3], x: f32,
+                                y: f32) -> [f32; 3] {
+    [center[0] + x, center[1] + y, center[2]]
+}
+
+pub fn bot_scenario_box_corner(box: BotScenarioBox, corner: u8) -> [f32; 3] {
+    let use_x = (corner & 1) != 0
+    let use_y = (corner & 2) != 0
+    let use_z = (corner & 4) != 0
+    [
+        if use_x { box.maximum[0] } else { box.minimum[0] },
+        if use_y { box.maximum[1] } else { box.minimum[1] },
+        if use_z { box.maximum[2] } else { box.minimum[2] },
+    ]
+}
+
+pub fn bot_scenario_box_contains(box: BotScenarioBox, point: [f32; 3]) -> bool {
+    point[0] >= box.minimum[0] && point[0] <= box.maximum[0] &&
+        point[1] >= box.minimum[1] && point[1] <= box.maximum[1] &&
+        point[2] >= box.minimum[2] && point[2] <= box.maximum[2]
+}
+
+pub fn bot_scenario_box_near(box: BotScenarioBox, center: [f32; 3],
+                             radius: f32) -> bool {
+    center[0] >= box.minimum[0] - radius && center[0] <= box.maximum[0] + radius &&
+        center[1] >= box.minimum[1] - radius && center[1] <= box.maximum[1] + radius &&
+        center[2] >= box.minimum[2] - radius && center[2] <= box.maximum[2] + radius
+}
+
+pub fn bot_scenario_test_point(boxes: [BotScenarioBox],
+                               point: [f32; 3]) -> bool {
+    let index: u64 = 0
+    while index < boxes.len() {
+        if bot_scenario_box_contains(boxes[index], point) { return true }
+        index += 1
+    }
+    false
+}
+
+// bot_scenario_box_ray: slab intersection returning the entry/exit fraction
+// and face (+z 0, -z 1, +x 2, -x 3, +y 4, -y 5).
+pub fn bot_scenario_box_ray(box: BotScenarioBox, point: [f32; 3],
+                            vector: [f32; 3], front: bool, back: bool,
+                            initial_t: f32) -> BotScenarioRayHit {
+    let miss = BotScenarioRayHit {
+        hit: false, t: initial_t, face: -1, leaving: false,
+    }
+    let enter: f32 = -1.0e30
+    let leave: f32 = 1.0e30
+    let enter_face: i16 = -1
+    let leave_face: i16 = -1
+    let axis: u64 = 0
+    while axis < 3 {
+        let origin = point[axis]
+        let direction = vector[axis]
+        let minimum = box.minimum[axis]
+        let maximum = box.maximum[axis]
+        if direction == 0.0 {
+            if origin < minimum || origin > maximum { return miss }
+        } else {
+            let t0 = (minimum - origin) / direction
+            let t1 = (maximum - origin) / direction
+            let minimum_face: i16 = if axis == 0 { 3 }
+                else if axis == 1 { 5 } else { 1 }
+            let maximum_face: i16 = if axis == 0 { 2 }
+                else if axis == 1 { 4 } else { 0 }
+            let face0 = if t0 > t1 { maximum_face } else { minimum_face }
+            let face1 = if t0 > t1 { minimum_face } else { maximum_face }
+            let low = if t0 > t1 { t1 } else { t0 }
+            let high = if t0 > t1 { t0 } else { t1 }
+            if low > enter {
+                enter = low
+                enter_face = face0
+            }
+            if high < leave {
+                leave = high
+                leave_face = face1
+            }
+            if enter > leave { return miss }
+        }
+        axis += 1
+    }
+    if front && enter >= 0.0 && enter <= 1.0 && enter_face != -1 &&
+        enter < initial_t {
+        return BotScenarioRayHit {
+            hit: true, t: enter, face: enter_face, leaving: false,
+        }
+    }
+    if back && enter < 0.0 && leave >= 0.0 && leave <= 1.0 &&
+        leave_face != -1 && leave < initial_t {
+        return BotScenarioRayHit {
+            hit: true, t: leave, face: leave_face, leaving: true,
+        }
+    }
+    miss
+}
+
+// bot_scenario_test_vector (zero radius): nearest front/back face across the
+// arena boxes. With neither flag set both directions are tested.
+pub fn bot_scenario_test_vector(boxes: [BotScenarioBox], point: [f32; 3],
+                                vector: [f32; 3], front_flag: bool,
+                                back_flag: bool, initial_t: f32)
+    -> BotScenarioRayResult {
+    let mut_t = initial_t
+    let hit_box: i16 = -1
+    let hit_face: i16 = -1
+    let hit_leaving = false
+    let front = front_flag || !back_flag
+    let back = back_flag || !front_flag
+    let index: u64 = 0
+    while index < boxes.len() {
+        let hit = bot_scenario_box_ray(boxes[index], point, vector, front,
+            back, mut_t)
+        if hit.hit {
+            mut_t = hit.t
+            hit_box = index.to_i16()
+            hit_face = hit.face
+            hit_leaving = hit.leaving
+        }
+        index += 1
+    }
+    if hit_box == -1 {
+        return BotScenarioRayResult {
+            hit: false, box_index: -1, t: initial_t, face: -1,
+            leaving: false,
+        }
+    }
+    BotScenarioRayResult {
+        hit: true, box_index: hit_box, t: mut_t, face: hit_face,
+        leaving: hit_leaving,
+    }
+}
+
+pub fn bot_scenario_horizontal_distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let x = a[0] - b[0]
+    let y = a[1] - b[1]
+    std.f32.sqrt(x * x + y * y)
+}
+
+pub fn bot_scenario_step_reached(origin: [f32; 3], step_x: f32,
+                                 step_y: f32) -> bool {
+    let target: [f32; 3] = [step_x, step_y, origin[2]]
+    bot_scenario_horizontal_distance(origin, target) <=
+        BOT_SCENARIO_STEP_REACHED
+}
+
+// bot_scenario_target_subject: nearest visible subject of the other team;
+// visibility outranks distance, then ties retain first slot order.
+pub fn bot_scenario_target_subject(eye: [f32; 3],
+                                   candidates: [BotScenarioTargetCandidate])
+    -> BotScenarioTargetSelection {
+    let none = BotScenarioTargetSelection {
+        found: false, slot: -1, chest: [0.0, 0.0, 0.0], visible: false,
+    }
+    let best_found = false
+    let best_slot: i16 = -1
+    let best_distance: f32 = 0.0
+    let best_visible = false
+    let best_chest: [f32; 3] = [0.0, 0.0, 0.0]
+    let index: u64 = 0
+    while index < candidates.len() {
+        let candidate = candidates[index]
+        let eligible = candidate.used && !candidate.puppet &&
+            candidate.other_team && candidate.has_unit
+        if eligible {
+            let dx = candidate.chest[0] - eye[0]
+            let dy = candidate.chest[1] - eye[1]
+            let dz = candidate.chest[2] - eye[2]
+            let distance = std.f32.sqrt(dx * dx + dy * dy + dz * dz)
+            let better = !best_found ||
+                (candidate.clear && !best_visible) ||
+                (candidate.clear == best_visible && distance < best_distance)
+            if better {
+                best_found = true
+                best_slot = candidate.slot
+                best_distance = distance
+                best_visible = candidate.clear
+                best_chest = candidate.chest
+            }
+        }
+        index += 1
+    }
+    if !best_found { return none }
+    BotScenarioTargetSelection {
+        found: true, slot: best_slot, chest: best_chest, visible: best_visible,
+    }
+}
+
+pub fn bot_scenario_role_count(scenario: i16, crowd: i32) -> i32 {
+    if scenario == BOT_SCENARIO_ROUTE.to_i16() { 1 }
+    else if scenario == BOT_SCENARIO_TEAM.to_i16() { 4 }
+    else if scenario == BOT_SCENARIO_CROWD.to_i16() { crowd }
+    else if scenario == BOT_SCENARIO_OBJECTIVE.to_i16() { 0 }
+    else { 2 }
+}
+
+pub fn bot_scenario_team(slot: i16) -> i16 {
+    slot & 1
+}
+
+pub fn bot_scenario_ignores_player(enabled: bool, slot: i16,
+                                   role_count: i32, role_used: bool) -> bool {
+    if !enabled { return false }
+    slot < 0 || slot.to_i32() >= role_count || !role_used
+}
+
+pub fn bot_scenario_ticks(seconds: f32) -> i32 {
+    (seconds * BOT_SCENARIO_TICKS_PER_SECOND + 0.5).to_i32()
+}
+
+pub fn bot_scenario_rng_new() -> BotScenarioRng {
+    BotScenarioRng { state: 0 }
+}
+
+pub fn bot_scenario_rng_next(mut rng: BotScenarioRng) -> u32 {
+    let x = if rng.state != 0 { rng.state } else { BOT_SCENARIO_RNG_DEFAULT }
+    let mixed = x ^ (x << 13)
+    let mixed2 = mixed ^ (mixed >> 17)
+    let next = mixed2 ^ (mixed2 << 5)
+    rng.state = next
+    next
+}
+
+pub fn bot_scenario_random_range(mut rng: BotScenarioRng, minimum: f32,
+                                 maximum: f32) -> f32 {
+    let sample = bot_scenario_rng_next(mut rng)
+    minimum + (maximum - minimum) *
+        (sample.to_f64() / 4294967296.0).to_f32()
+}
+
+pub fn bot_scenario_angle_normalize(angle: f32) -> f32 {
+    if !angle.is_finite() { return 0.0 }
+    let two_pi = 6.283185307179586
+    let value = angle.to_f64()
+    let reduced = value - two_pi * std.f64.floor(value / two_pi)
+    let pi = 3.141592653589793
+    let wrapped = if reduced > pi { reduced - two_pi }
+        else if reduced < -pi { reduced + two_pi } else { reduced }
+    wrapped.to_f32()
+}
+
+pub fn bot_scenario_cursor_new() -> BotScenarioCursor {
+    BotScenarioCursor { scenario_cursor: 0, skill_cursor: 0, trial_cursor: 0 }
+}
+
+// bot_scenario_advance: trials inside a skill, then skills, then scenarios.
+pub fn bot_scenario_advance(mut cursor: BotScenarioCursor, trials: i32,
+                            skill_count: i32, scenario_count: i32) -> bool {
+    cursor.trial_cursor += 1
+    if cursor.trial_cursor < trials { return true }
+    cursor.trial_cursor = 0
+    cursor.skill_cursor += 1
+    if cursor.skill_cursor < skill_count { return true }
+    cursor.skill_cursor = 0
+    cursor.scenario_cursor += 1
+    cursor.scenario_cursor < scenario_count
+}
+
+pub fn bot_scenario_end_condition(state: BotScenarioEndState) -> u32 {
+    if state.elapsed_ticks >= state.duration_ticks {
+        return BOT_SCENARIO_END_TIMEOUT
+    }
+    if state.scenario == BOT_SCENARIO_CROWD.to_i16() {
+        return BOT_SCENARIO_END_NONE
+    }
+    let puppets: i32 = 0
+    let dead_puppets: i32 = 0
+    let limit = if state.role_count < BOT_SCENARIO_ROLES_MAX.to_i32() {
+        state.role_count
+    } else {
+        BOT_SCENARIO_ROLES_MAX.to_i32()
+    }
+    let slot: i32 = 0
+    while slot < limit {
+        let index = slot.to_u64()
+        if state.roles_used[index] {
+            if state.roles_puppet[index] {
+                puppets += 1
+                if state.agents_dead[index] { dead_puppets += 1 }
+            } else if state.agents_dead[index] {
+                return BOT_SCENARIO_END_SUBJECT_DIED
+            }
+        }
+        slot += 1
+    }
+    if puppets > 0 && dead_puppets == puppets {
+        return BOT_SCENARIO_END_TARGETS_KILLED
+    }
+    if state.scenario == BOT_SCENARIO_ROUTE.to_i16() {
+        if state.subject_arrived != -1 { return BOT_SCENARIO_END_ARRIVED }
+    } else if state.scenario == BOT_SCENARIO_LINE_OF_SIGHT.to_i16() ||
+        state.scenario == BOT_SCENARIO_HIDDEN_ATTACKER.to_i16() {
+        if state.subject_reacquired != -1 &&
+            state.elapsed_ticks - state.subject_reacquired >=
+                2 * BOT_SCENARIO_TICKS_PER_SECOND.to_i32() {
+            return BOT_SCENARIO_END_REACQUIRED
+        }
+    } else if state.scenario == BOT_SCENARIO_PICKUP.to_i16() {
+        if state.pickup_weapon_index != -1 &&
+            state.subject_has_pickup_weapon {
+            return BOT_SCENARIO_END_PICKED_UP
+        }
+    }
+    BOT_SCENARIO_END_NONE
+}
+
+pub fn bot_scenario_end_reason(end: u32) -> [u8] {
+    match end {
+        1 => b"timeout",
+        2 => b"subject died",
+        3 => b"targets killed",
+        4 => b"arrived",
+        5 => b"reacquired",
+        6 => b"picked up",
+        _ => b"",
+    }
+}
+
+// The parsed settings control action policy for a slot in the current phase.
+pub fn bot_scenario_control_decision(enabled: bool, phase: i16, slot: i16,
+                                     role_count: i32, role_used: bool,
+                                     hold_until_hurt: bool, hurt: bool,
+                                     puppet: bool, goal_valid: bool) -> i16 {
+    if !enabled { return BOT_SCENARIO_CONTROL_AI }
+    if phase != BOT_SCENARIO_PHASE_RUN || slot < 0 ||
+        slot.to_i32() >= role_count || !role_used {
+        return BOT_SCENARIO_CONTROL_ACTION
+    }
+    if hold_until_hurt && !hurt { return BOT_SCENARIO_CONTROL_ACTION }
+    if puppet { return BOT_SCENARIO_CONTROL_ACTION }
+    if goal_valid { return BOT_SCENARIO_CONTROL_GOAL }
+    BOT_SCENARIO_CONTROL_AI
+}
+
+fn bot_scenario_token_equal(text: [u8], at: u64, length: u64,
+                            name: [u8]) -> bool {
+    if length != name.len() { return false }
+    let index: u64 = 0
+    while index < length {
+        let a = text[at + index]
+        let b = name[index]
+        let lower_a = if a >= 65 && a <= 90 { a + 32 } else { a }
+        let lower_b = if b >= 65 && b <= 90 { b + 32 } else { b }
+        if lower_a != lower_b { return false }
+        index += 1
+    }
+    true
+}
+
+fn bot_scenario_name_index(text: [u8], at: u64, length: u64,
+                           skill: bool) -> i32 {
+    let count = if skill { BOT_SCENARIO_SKILLS_MAX } else { BOT_SCENARIO_COUNT }
+    let index: u32 = 0
+    while index < count {
+        let name = if skill {
+            bot_scenario_skill_name(index)
+        } else {
+            bot_scenario_definition_id(index)
+        }
+        if bot_scenario_token_equal(text, at, length, name) {
+            return index.to_i32()
+        }
+        index += 1
+    }
+    -1
+}
+
+fn bot_scenario_list_contains(list: [i16], count: i32, value: i16) -> bool {
+    let index: i32 = 0
+    while index < count {
+        if list[index.to_u64()] == value { return true }
+        index += 1
+    }
+    false
+}
+
+// bot_scenario_parse_list for skill names (no allowed mask).
+pub fn bot_scenario_parse_skills(text: [u8], mut list: [i16]) -> i32 {
+    let count: i32 = 0
+    let position: u64 = 0
+    let maximum = if list.len() < BOT_SCENARIO_SKILLS_MAX.to_u64() {
+        list.len().to_i32()
+    } else {
+        BOT_SCENARIO_SKILLS_MAX.to_i32()
+    }
+    while position < text.len() && position < 256 && count < maximum {
+        let byte = text[position]
+        if byte == 0 { break }
+        if byte == 44 || byte == 32 { position += 1; continue }
+        let start = position
+        while position < text.len() && position < 256 &&
+            text[position] != 0 && text[position] != 44 &&
+            text[position] != 32 {
+            position += 1
+        }
+        let length = position - start
+        if bot_scenario_token_equal(text, start, length, b"all") {
+            count = 0
+            let index: u32 = 0
+            while index < maximum.to_u32() && index < BOT_SCENARIO_SKILLS_MAX {
+                list[count.to_u64()] = index.to_i16()
+                count += 1
+                index += 1
+            }
+            return count
+        }
+        let found = bot_scenario_name_index(text, start, length, true)
+        if found >= 0 {
+            let value = found.to_i16()
+            if !bot_scenario_list_contains(list, count, value) {
+                list[count.to_u64()] = value
+                count += 1
+            }
+        }
+    }
+    count
+}
+
+// bot_scenario_parse_list for scenario ids, honoring S08's unsupported mask.
+pub fn bot_scenario_parse_scenarios(text: [u8], mut list: [i16]) -> i32 {
+    let count: i32 = 0
+    let position: u64 = 0
+    let maximum = if list.len() < BOT_SCENARIO_COUNT.to_u64() {
+        list.len().to_i32()
+    } else {
+        BOT_SCENARIO_COUNT.to_i32()
+    }
+    while position < text.len() && position < 256 && count < maximum {
+        let byte = text[position]
+        if byte == 0 { break }
+        if byte == 44 || byte == 32 { position += 1; continue }
+        let start = position
+        while position < text.len() && position < 256 &&
+            text[position] != 0 && text[position] != 44 &&
+            text[position] != 32 {
+            position += 1
+        }
+        let length = position - start
+        if bot_scenario_token_equal(text, start, length, b"all") {
+            count = 0
+            let index: u32 = 0
+            while count < maximum &&
+                index < BOT_SCENARIO_COUNT && count < maximum {
+                if bot_scenario_definition_supported(index) {
+                    list[count.to_u64()] = index.to_i16()
+                    count += 1
+                }
+                index += 1
+            }
+            return count
+        }
+        let found = bot_scenario_name_index(text, start, length, false)
+        if found >= 0 && bot_scenario_definition_supported(found.to_u32()) {
+            let value = found.to_i16()
+            if !bot_scenario_list_contains(list, count, value) {
+                list[count.to_u64()] = value
+                count += 1
+            }
+        }
+    }
+    count
+}
+
+test "scenario tables, arena boxes and ray slabs" {
+    assert bot_scenario_definition_supported(0)
+    assert !bot_scenario_definition_supported(7)
+    assert bot_scenario_definition_supported(9)
+    assert bot_scenario_box_definition_count() == 15
+    assert bot_scenario_box_name(0) == b"floor"
+    assert bot_scenario_box_name(15) == b"south cover right"
+    let definitions = bot_scenario_box_definitions()
+    assert definitions.len() == 15
+    assert definitions[4].kind == BOT_SCENARIO_BOX_WALL
+    assert definitions[13].kind == BOT_SCENARIO_BOX_COVER
+    let center: [f32; 3] = [10.0, 20.0, 5.0]
+    let boxes: [BotScenarioBox; 16] = [bot_scenario_empty_box(); 16]
+    assert bot_scenario_arena_boxes(center, mut boxes) == 16
+    assert boxes[0].kind == BOT_SCENARIO_BOX_FLOOR
+    assert boxes[0].minimum[0] == -6.0 && boxes[0].maximum[0] == 26.0
+    assert boxes[0].minimum[2] == 4.5 && boxes[0].maximum[2] == 5.0
+    assert boxes[1].kind == BOT_SCENARIO_BOX_WALL
+    assert boxes[1].minimum[2] == 4.95 && boxes[1].maximum[2] == 7.0
+    assert bot_scenario_arena_ground_valid(40, -2.0, 20.0)
+    assert !bot_scenario_arena_ground_valid(10, -2.0, 20.0)
+    assert !bot_scenario_arena_ground_valid(63, 17.0, 20.0)
+    // Central wall at center: 2x2x1.6 block from x -1..1, y -0.5..0.5.
+    let wall = BotScenarioBox {
+        kind: BOT_SCENARIO_BOX_WALL,
+        minimum: [-1.0, -0.5, 0.0], maximum: [1.0, 0.5, 1.0],
+    }
+    assert bot_scenario_box_contains(wall, [0.0, 0.0, 0.5])
+    assert !bot_scenario_box_contains(wall, [2.0, 0.0, 0.5])
+    assert bot_scenario_box_near(wall, [2.0, 0.0, 0.5], 1.0)
+    let corner = bot_scenario_box_corner(wall, 7)
+    assert corner[0] == 1.0 && corner[1] == 0.5 && corner[2] == 1.0
+    // A ray from x=-3 along +x enters the -x face (3) at t=2/6 = 1/3.
+    let hit = bot_scenario_box_ray(wall, [-3.0, 0.0, 0.5],
+        [6.0, 0.0, 0.0], true, false, 2.0)
+    assert hit.hit && hit.face == 3 && !hit.leaving
+    assert std.f32.abs(hit.t - 0.3333333) < 0.001
+    // A zero component inside the slab leaves the other axes to intersect.
+    let miss = bot_scenario_box_ray(wall, [-3.0, 1.0, 0.5],
+        [6.0, 0.0, 0.0], true, false, 2.0)
+    assert !miss.hit
+    // From inside the box, back-facing leaves through +x (face 2) at t=4/6.
+    let leaving = bot_scenario_box_ray(wall, [0.0, 0.0, 0.5],
+        [6.0, 0.0, 0.0], false, true, 2.0)
+    assert leaving.hit && leaving.leaving && leaving.face == 2
+    assert std.f32.abs(leaving.t - 0.1666667) < 0.001
+    let boxes2: [BotScenarioBox; 2] = [wall, BotScenarioBox {
+        kind: 1, minimum: [2.0, -1.0, 0.0], maximum: [4.0, 1.0, 1.0],
+    }]
+    let nearest = bot_scenario_test_vector(boxes2, [-3.0, 0.0, 0.5],
+        [10.0, 0.0, 0.0], true, false, 2.0)
+    assert nearest.hit && nearest.box_index == 0 && nearest.face == 3
+    assert !bot_scenario_test_vector(boxes2, [-3.0, 3.0, 0.5],
+        [10.0, 0.0, 0.0], true, false, 2.0).hit
+}
+
+test "scenario target selection and role counts" {
+    let eye: [f32; 3] = [0.0, 0.0, 0.0]
+    let candidates: [BotScenarioTargetCandidate; 4] = [
+        BotScenarioTargetCandidate {
+            slot: 0, used: true, puppet: false, other_team: true,
+            has_unit: true, chest: [5.0, 0.0, 0.0], clear: false,
+        },
+        BotScenarioTargetCandidate {
+            slot: 1, used: true, puppet: false, other_team: true,
+            has_unit: true, chest: [10.0, 0.0, 0.0], clear: true,
+        },
+        BotScenarioTargetCandidate {
+            slot: 2, used: true, puppet: true, other_team: true,
+            has_unit: true, chest: [1.0, 0.0, 0.0], clear: true,
+        },
+        BotScenarioTargetCandidate {
+            slot: 3, used: true, puppet: false, other_team: true,
+            has_unit: true, chest: [8.0, 0.0, 0.0], clear: true,
+        },
+    ]
+    let chosen = bot_scenario_target_subject(eye, candidates)
+    assert chosen.found && chosen.slot == 3 && chosen.visible
+    let blocked_only: [BotScenarioTargetCandidate; 1] = [
+        BotScenarioTargetCandidate {
+            slot: 4, used: true, puppet: false, other_team: true,
+            has_unit: true, chest: [5.0, 0.0, 0.0], clear: false,
+        },
+    ]
+    let unseen = bot_scenario_target_subject(eye, blocked_only)
+    assert unseen.found && !unseen.visible
+    let none: [BotScenarioTargetCandidate; 0] = []
+    assert !bot_scenario_target_subject(eye, none).found
+    assert bot_scenario_role_count(2, 4) == 1
+    assert bot_scenario_role_count(5, 4) == 4
+    assert bot_scenario_role_count(9, 6) == 6
+    assert bot_scenario_role_count(7, 6) == 0
+    assert bot_scenario_role_count(0, 6) == 2
+    assert bot_scenario_team(3) == 1 && bot_scenario_team(4) == 0
+    assert !bot_scenario_ignores_player(true, 0, 2, true)
+    assert !bot_scenario_ignores_player(false, 0, 2, true)
+    assert bot_scenario_ignores_player(true, 2, 2, true)
+    assert bot_scenario_ignores_player(true, 0, 2, false)
+}
+
+test "scenario rng, cursor, parsing and end conditions" {
+    let rng = bot_scenario_rng_new()
+    let first = bot_scenario_rng_next(mut rng)
+    assert first != 0 && rng.state == first
+    let next = bot_scenario_rng_next(mut rng)
+    assert next != first
+    let ranged = bot_scenario_random_range(mut rng, -1.0, 1.0)
+    assert ranged >= -1.0 && ranged <= 1.0
+    assert bot_scenario_ticks(0.5) == 15
+    assert std.f32.abs(bot_scenario_angle_normalize(7.0) - 0.7168147) < 0.001
+    assert bot_scenario_angle_normalize(std.f32.from_bits(0x7fc00000)) == 0.0
+    let cursor = bot_scenario_cursor_new()
+    assert bot_scenario_advance(mut cursor, 2, 2, 2)
+    assert cursor.trial_cursor == 1 && cursor.skill_cursor == 0
+    assert bot_scenario_advance(mut cursor, 2, 2, 2)
+    assert cursor.trial_cursor == 0 && cursor.skill_cursor == 1
+    assert bot_scenario_advance(mut cursor, 2, 2, 2)
+    assert cursor.trial_cursor == 1 && cursor.skill_cursor == 1 &&
+        cursor.scenario_cursor == 0
+    assert bot_scenario_advance(mut cursor, 2, 2, 2)
+    assert cursor.trial_cursor == 0 && cursor.skill_cursor == 0 &&
+        cursor.scenario_cursor == 1
+    let skills: [i16; 4] = [0; 4]
+    assert bot_scenario_parse_skills(b"Spartan, marine,s03", mut skills) == 2
+    assert skills[0] == 3 && skills[1] == 1
+    let all_skills: [i16; 4] = [0; 4]
+    assert bot_scenario_parse_skills(b"all", mut all_skills) == 4
+    assert all_skills[0] == 0 && all_skills[3] == 3
+    let scenarios: [i16; 10] = [0; 10]
+    assert bot_scenario_parse_scenarios(b"S01, s08, S03, S01", mut scenarios) == 2
+    assert scenarios[0] == 0 && scenarios[1] == 2
+    let all_scenarios: [i16; 10] = [0; 10]
+    assert bot_scenario_parse_scenarios(b"all", mut all_scenarios) == 9
+    assert all_scenarios[0] == 0 && all_scenarios[7] == 8
+    let end_state = BotScenarioEndState {
+        scenario: 0, role_count: 2,
+        roles_used: [true, true, false, false, false, false, false, false,
+            false, false, false, false, false, false, false, false,
+            false, false, false, false, false, false, false, false],
+        roles_puppet: [false, true, false, false, false, false, false, false,
+            false, false, false, false, false, false, false, false,
+            false, false, false, false, false, false, false, false],
+        agents_dead: [false, false, false, false, false, false, false, false,
+            false, false, false, false, false, false, false, false,
+            false, false, false, false, false, false, false, false],
+        elapsed_ticks: 10, duration_ticks: 360,
+        subject_arrived: -1, subject_reacquired: -1,
+        pickup_weapon_index: -1, subject_has_pickup_weapon: false,
+    }
+    assert bot_scenario_end_condition(end_state) == BOT_SCENARIO_END_NONE
+    end_state.agents_dead[1] = true
+    assert bot_scenario_end_condition(end_state) ==
+        BOT_SCENARIO_END_TARGETS_KILLED
+    assert bot_scenario_end_reason(BOT_SCENARIO_END_TARGETS_KILLED) ==
+        b"targets killed"
+    end_state.elapsed_ticks = 360
+    assert bot_scenario_end_condition(end_state) == BOT_SCENARIO_END_TIMEOUT
+    let route_state = end_state
+    route_state.agents_dead[1] = false
+    route_state.elapsed_ticks = 50
+    route_state.scenario = BOT_SCENARIO_ROUTE.to_i16()
+    route_state.subject_arrived = 40
+    assert bot_scenario_end_condition(route_state) == BOT_SCENARIO_END_ARRIVED
+    let reacquired = end_state
+    reacquired.agents_dead[1] = false
+    reacquired.elapsed_ticks = 110
+    reacquired.scenario = BOT_SCENARIO_HIDDEN_ATTACKER.to_i16()
+    reacquired.subject_reacquired = 50
+    assert bot_scenario_end_condition(reacquired) ==
+        BOT_SCENARIO_END_REACQUIRED
+    let pickup = end_state
+    pickup.agents_dead[1] = false
+    pickup.elapsed_ticks = 100
+    pickup.scenario = BOT_SCENARIO_PICKUP.to_i16()
+    pickup.pickup_weapon_index = 7
+    pickup.subject_has_pickup_weapon = true
+    assert bot_scenario_end_condition(pickup) == BOT_SCENARIO_END_PICKED_UP
+    assert bot_scenario_control_decision(true, 4, 0, 2, true, true, false,
+        true, false) == BOT_SCENARIO_CONTROL_ACTION
+    assert bot_scenario_control_decision(true, 4, 0, 2, true, false, true,
+        false, true) == BOT_SCENARIO_CONTROL_GOAL
+    assert bot_scenario_control_decision(false, 4, 0, 2, true, false, false,
+        false, true) == BOT_SCENARIO_CONTROL_AI
+}
+
+test "scenario step reach and world point" {
+    let center: [f32; 3] = [10.0, 20.0, 5.0]
+    let point = bot_scenario_world_point(center, -3.0, 4.0)
+    assert point[0] == 7.0 && point[1] == 24.0 && point[2] == 5.0
+    assert bot_scenario_step_reached(point, 6.8, 24.0)
+    assert !bot_scenario_step_reached(point, 6.0, 24.0)
+}

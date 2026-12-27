@@ -1,0 +1,466 @@
+namespace chupa.halo
+
+// Local-human callout policy (port of games/halo/features/bots/human_callouts.c
+// and human_callouts.h). Camera, collision, player/unit existence and bot
+// manager publications stay adapter boundaries; this module owns the bounded
+// contact/alert tables, camera-cone test, sustained-sight callouts, damage
+// bearings and nearest-alert selection.
+
+pub const HUMAN_CALLOUT_MAX_LOCAL_PLAYERS: u32 = 4
+pub const HUMAN_CALLOUT_MAX_PLAYERS: u32 = 128
+pub const HUMAN_CALLOUT_SIGHT_TICKS: i32 = 30
+pub const HUMAN_CALLOUT_ALERT_TICKS: i32 = 60
+pub const HUMAN_CALLOUT_SIGHT_RANGE: f32 = 60.0
+pub const HUMAN_CALLOUT_ALERT_RANGE: f32 = 32.0
+pub const HUMAN_CALLOUT_ALERT_DISTANCE: f32 = 8.0
+pub const HUMAN_CALLOUT_NONE: i32 = -1
+
+@repr(C) @derive(Copy)
+pub struct HumanCalloutContact {
+    player_index: i32,
+    unit_index: i32,
+    since: i32,
+    last_tick: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HumanCalloutReporter {
+    player_index: i32,
+    unit_index: i32,
+    team_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HumanCalloutAlert {
+    valid: bool,
+    player_index: i32,
+    unit_index: i32,
+    team_index: i32,
+    time: i32,
+    origin: [f32; 3],
+    point: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct HumanCalloutTarget {
+    exists: bool,
+    dead: bool,
+    active_camouflaged: bool,
+    super_camouflaged: bool,
+    active_camouflage: f32,
+    active_camouflage_super: f32,
+    camera_position: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct HumanCalloutEnemy {
+    player_index: i32,
+    unit_index: i32,
+    team_index: i32,
+    target: HumanCalloutTarget,
+    los_clear: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HumanCalloutSighting {
+    reporter_team: i32,
+    enemy_player_index: i32,
+    position: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct HumanCalloutUpdateResult {
+    callouts: u32,
+    valid_reporter: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HumanCalloutAlertResult {
+    found: bool,
+    point: [f32; 3],
+}
+
+pub struct HumanCalloutsState {
+    contacts: [[HumanCalloutContact; 128]; 4],
+    reporters: [HumanCalloutReporter; 4],
+    alerts: [HumanCalloutAlert; 4],
+}
+
+fn human_callout_empty_contact() -> HumanCalloutContact {
+    HumanCalloutContact {
+        player_index: HUMAN_CALLOUT_NONE, unit_index: HUMAN_CALLOUT_NONE,
+        since: 0, last_tick: HUMAN_CALLOUT_NONE,
+    }
+}
+
+fn human_callout_empty_reporter() -> HumanCalloutReporter {
+    HumanCalloutReporter {
+        player_index: HUMAN_CALLOUT_NONE, unit_index: HUMAN_CALLOUT_NONE,
+        team_index: HUMAN_CALLOUT_NONE,
+    }
+}
+
+fn human_callout_empty_alert() -> HumanCalloutAlert {
+    HumanCalloutAlert {
+        valid: false, player_index: HUMAN_CALLOUT_NONE,
+        unit_index: HUMAN_CALLOUT_NONE, team_index: HUMAN_CALLOUT_NONE,
+        time: 0, origin: [0.0, 0.0, 0.0], point: [0.0, 0.0, 0.0],
+    }
+}
+
+pub fn human_callouts_new() -> HumanCalloutsState {
+    HumanCalloutsState {
+        contacts: [[human_callout_empty_contact(); 128]; 4],
+        reporters: [human_callout_empty_reporter(); 4],
+        alerts: [human_callout_empty_alert(); 4],
+    }
+}
+
+pub fn human_callouts_reset(mut state: HumanCalloutsState) {
+    let local: u64 = 0
+    while local < HUMAN_CALLOUT_MAX_LOCAL_PLAYERS.to_u64() {
+        state.reporters[local] = human_callout_empty_reporter()
+        state.alerts[local] = human_callout_empty_alert()
+        let player: u64 = 0
+        while player < HUMAN_CALLOUT_MAX_PLAYERS.to_u64() {
+            state.contacts[local][player] = human_callout_empty_contact()
+            player += 1
+        }
+        local += 1
+    }
+}
+
+pub fn human_callouts_enabled(configured: bool, bots_had_bots: bool,
+                              has_teams: bool, game_running: bool,
+                              showing_postgame: bool) -> bool {
+    configured && bots_had_bots && has_teams && game_running &&
+        !showing_postgame
+}
+
+// human_target_visible: living, uncamouflaged target inside the camera cone
+// and range with a clear line of sight.
+pub fn human_callout_target_visible(camera_position: [f32; 3],
+                                    camera_forward: [f32; 3],
+                                    field_of_view: f32,
+                                    target: HumanCalloutTarget,
+                                    los_clear: bool,
+                                    mut point: [f32; 3]) -> bool {
+    if !target.exists || target.dead || target.active_camouflaged ||
+        target.super_camouflaged || target.active_camouflage > 0.0 ||
+        target.active_camouflage_super > 0.0 {
+        return false
+    }
+    if !field_of_view.is_finite() || field_of_view <= 0.0 ||
+        field_of_view >= 3.141592653589793 {
+        return false
+    }
+    point = target.camera_position
+    let dx = point[0] - camera_position[0]
+    let dy = point[1] - camera_position[1]
+    let dz = point[2] - camera_position[2]
+    let distance = std.f32.sqrt(dx * dx + dy * dy + dz * dz)
+    if !distance.is_finite() || distance <= 0.01 ||
+        distance > HUMAN_CALLOUT_SIGHT_RANGE {
+        return false
+    }
+    let dot = dx * camera_forward[0] + dy * camera_forward[1] +
+        dz * camera_forward[2]
+    let cone = distance * std.f32.cos(field_of_view * 0.5)
+    if dot < cone { return false }
+    los_clear
+}
+
+// One local viewer's update. Contacts need consecutive one-tick-or-less
+// observations before a sighting is published; hidden/stale enemies clear.
+pub fn human_callouts_update_local(mut state: HumanCalloutsState,
+                                   enabled: bool, local_index: i32,
+                                   reporter_valid: bool,
+                                   reporter_ignored_perspective: bool,
+                                   reporter: HumanCalloutReporter,
+                                   reporter_dead: bool,
+                                   camera_available: bool,
+                                   camera_position: [f32; 3],
+                                   camera_forward: [f32; 3],
+                                   field_of_view: f32,
+                                   enemies: [HumanCalloutEnemy], now: i32,
+                                   mut sightings: [HumanCalloutSighting])
+    -> HumanCalloutUpdateResult {
+    if local_index < 0 ||
+        local_index.to_u32() >= HUMAN_CALLOUT_MAX_LOCAL_PLAYERS ||
+        sightings.len() == 0 {
+        return HumanCalloutUpdateResult { callouts: 0, valid_reporter: false }
+    }
+    let local = local_index.to_u64()
+    let clear_contacts = !enabled || !reporter_valid || reporter_dead ||
+        reporter_ignored_perspective || reporter.team_index < 0 ||
+        reporter.team_index >= 2
+    if clear_contacts {
+        let player: u64 = 0
+        while player < HUMAN_CALLOUT_MAX_PLAYERS.to_u64() {
+            state.contacts[local][player] = human_callout_empty_contact()
+            player += 1
+        }
+        state.alerts[local].valid = false
+        state.reporters[local].player_index = HUMAN_CALLOUT_NONE
+        return HumanCalloutUpdateResult { callouts: 0, valid_reporter: false }
+    }
+    let previous = state.reporters[local]
+    if previous.player_index != reporter.player_index ||
+        previous.unit_index != reporter.unit_index ||
+        previous.team_index != reporter.team_index {
+        let player: u64 = 0
+        while player < HUMAN_CALLOUT_MAX_PLAYERS.to_u64() {
+            state.contacts[local][player] = human_callout_empty_contact()
+            player += 1
+        }
+        state.alerts[local].valid = false
+        state.reporters[local] = reporter
+    }
+    if !camera_available {
+        return HumanCalloutUpdateResult { callouts: 0, valid_reporter: true }
+    }
+    let count: u32 = 0
+    let index: u64 = 0
+    while index < enemies.len() &&
+        index < HUMAN_CALLOUT_MAX_PLAYERS.to_u64() {
+        let enemy = enemies[index]
+        let absolute = enemy.player_index & 0xffff
+        if absolute < 0 ||
+            absolute.to_u32() >= HUMAN_CALLOUT_MAX_PLAYERS {
+            index += 1
+            continue
+        }
+        let slot = absolute.to_u64()
+        let contact = state.contacts[local][slot]
+        let point: [f32; 3] = [0.0, 0.0, 0.0]
+        let visible = enemy.team_index != reporter.team_index &&
+            enemy.unit_index != HUMAN_CALLOUT_NONE &&
+            human_callout_target_visible(camera_position, camera_forward,
+                field_of_view, enemy.target, enemy.los_clear, mut point)
+        if !visible {
+            contact.last_tick = HUMAN_CALLOUT_NONE
+            state.contacts[local][slot] = contact
+            index += 1
+            continue
+        }
+        if contact.player_index != enemy.player_index ||
+            contact.unit_index != enemy.unit_index ||
+            contact.last_tick == HUMAN_CALLOUT_NONE || now < contact.last_tick ||
+            now - contact.last_tick > 1 {
+            contact.since = now
+            contact.player_index = enemy.player_index
+            contact.unit_index = enemy.unit_index
+        }
+        contact.last_tick = now
+        state.contacts[local][slot] = contact
+        if now - contact.since >= HUMAN_CALLOUT_SIGHT_TICKS &&
+            count.to_u64() < sightings.len() {
+            sightings[count.to_u64()] = HumanCalloutSighting {
+                reporter_team: reporter.team_index,
+                enemy_player_index: enemy.player_index,
+                position: point,
+            }
+            count += 1
+        }
+        index += 1
+    }
+    HumanCalloutUpdateResult { callouts: count, valid_reporter: true }
+}
+
+// human_callouts_damage: reverse the incoming vector, flatten it and mark a
+// point eight metres away from the victim; never an attacker position.
+pub fn human_callouts_damage(mut state: HumanCalloutsState, enabled: bool,
+                             local_index: i32, local_player_matches: bool,
+                             reporter: HumanCalloutReporter,
+                             reporter_unit_index: i32,
+                             reporter_dead: bool, enemy_valid: bool,
+                             enemy_team: i32, enemy_player_index: i32,
+                             unit_index: i32, unit_origin: [f32; 3],
+                             incoming: [f32; 3], now: i32) -> bool {
+    if !enabled || local_index < 0 ||
+        local_index.to_u32() >= HUMAN_CALLOUT_MAX_LOCAL_PLAYERS ||
+        !reporter_valid_for_alert(reporter) || !enemy_valid ||
+        reporter.unit_index != unit_index || reporter_dead ||
+        reporter.unit_index != reporter_unit_index ||
+        reporter.team_index == enemy_team || reporter.team_index < 0 ||
+        reporter.team_index >= 2 || !local_player_matches ||
+        enemy_player_index == HUMAN_CALLOUT_NONE {
+        return false
+    }
+    if !incoming[0].is_finite() || !incoming[1].is_finite() {
+        return false
+    }
+    let bearing_x = -incoming[0]
+    let bearing_y = -incoming[1]
+    let length = std.f32.sqrt(bearing_x * bearing_x +
+        bearing_y * bearing_y)
+    if !length.is_finite() || length <= 0.01 { return false }
+    let normal_x = bearing_x / length
+    let normal_y = bearing_y / length
+    let alert = HumanCalloutAlert {
+        valid: true,
+        player_index: reporter.player_index,
+        unit_index: unit_index,
+        team_index: reporter.team_index,
+        time: now,
+        origin: unit_origin,
+        point: [
+            unit_origin[0] + normal_x * HUMAN_CALLOUT_ALERT_DISTANCE,
+            unit_origin[1] + normal_y * HUMAN_CALLOUT_ALERT_DISTANCE,
+            unit_origin[2],
+        ],
+    }
+    state.alerts[local_index.to_u64()] = alert
+    true
+}
+
+fn reporter_valid_for_alert(reporter: HumanCalloutReporter) -> bool {
+    reporter.player_index != HUMAN_CALLOUT_NONE &&
+        reporter.unit_index != HUMAN_CALLOUT_NONE
+}
+
+// human_callouts_nearest_alert: nearest live teammate alert within 32m.
+// alerts_alive supplies the adapter's reporter/unit liveness per local view.
+pub fn human_callouts_nearest_alert(mut state: HumanCalloutsState,
+                                    enabled: bool, team_index: i32,
+                                    from: [f32; 3], now: i32,
+                                    alerts_alive: [bool]) -> HumanCalloutAlertResult {
+    let invalid = HumanCalloutAlertResult {
+        found: false, point: [0.0, 0.0, 0.0],
+    }
+    if !enabled { return invalid }
+    let best_distance = HUMAN_CALLOUT_ALERT_RANGE
+    let found = false
+    let best_point: [f32; 3] = [0.0, 0.0, 0.0]
+    let local: u64 = 0
+    while local < HUMAN_CALLOUT_MAX_LOCAL_PLAYERS.to_u64() {
+        let alert = state.alerts[local]
+        if alert.valid && alert.team_index == team_index {
+            let alive = local < alerts_alive.len() && alerts_alive[local]
+            let stale = !alive || now < alert.time ||
+                now - alert.time > HUMAN_CALLOUT_ALERT_TICKS
+            if stale {
+                state.alerts[local].valid = false
+            } else {
+                let x = from[0] - alert.origin[0]
+                let y = from[1] - alert.origin[1]
+                let z = from[2] - alert.origin[2]
+                let distance = std.f32.sqrt(x * x + y * y + z * z)
+                if distance <= best_distance {
+                    best_distance = distance
+                    best_point = alert.point
+                    found = true
+                }
+            }
+        }
+        local += 1
+    }
+    if !found { return invalid }
+    HumanCalloutAlertResult { found: true, point: best_point }
+}
+
+test "human callouts camera cone and camouflage visibility" {
+    let target = HumanCalloutTarget {
+        exists: true, dead: false, active_camouflaged: false,
+        super_camouflaged: false, active_camouflage: 0.0,
+        active_camouflage_super: 0.0, camera_position: [10.0, 0.0, 0.0],
+    }
+    let point: [f32; 3] = [0.0, 0.0, 0.0]
+    assert human_callout_target_visible([0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+        1.0, target, true, mut point)
+    assert point[0] == 10.0
+    assert !human_callout_target_visible([0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+        1.0, target, false, mut point)
+    assert !human_callout_target_visible([0.0, 0.0, 0.0], [-1.0, 0.0, 0.0],
+        1.0, target, true, mut point)
+    assert !human_callout_target_visible([0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+        1.0, HumanCalloutTarget {
+            exists: true, dead: false, active_camouflaged: true,
+            super_camouflaged: false, active_camouflage: 0.0,
+            active_camouflage_super: 0.0, camera_position: [10.0, 0.0, 0.0],
+        }, true, mut point)
+    assert !human_callout_target_visible([0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+        1.0, HumanCalloutTarget {
+            exists: true, dead: false, active_camouflaged: false,
+            super_camouflaged: false, active_camouflage: 0.5,
+            active_camouflage_super: 0.0, camera_position: [10.0, 0.0, 0.0],
+        }, true, mut point)
+    assert !human_callout_target_visible([0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+        4.0, target, true, mut point)
+}
+
+test "human callouts sustain contacts and emit sightings" {
+    let state = human_callouts_new()
+    let reporter = HumanCalloutReporter {
+        player_index: 1, unit_index: 2, team_index: 0,
+    }
+    let enemies: [HumanCalloutEnemy; 1] = [HumanCalloutEnemy {
+        player_index: 7, unit_index: 8, team_index: 1,
+        target: HumanCalloutTarget {
+            exists: true, dead: false, active_camouflaged: false,
+            super_camouflaged: false, active_camouflage: 0.0,
+            active_camouflage_super: 0.0, camera_position: [10.0, 0.0, 0.0],
+        },
+        los_clear: true,
+    }]
+    let sightings: [HumanCalloutSighting; 4] = [HumanCalloutSighting {
+        reporter_team: 0, enemy_player_index: -1, position: [0.0, 0.0, 0.0],
+    }; 4]
+    let first = human_callouts_update_local(mut state, true, 0, true, false,
+        reporter, false, true, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0,
+        enemies, 100, mut sightings)
+    assert first.valid_reporter && first.callouts == 0
+    assert state.contacts[0][7].since == 100 && state.contacts[0][7].last_tick == 100
+    let tick: i32 = 101
+    while tick <= 130 {
+        let step = human_callouts_update_local(mut state, true, 0, true,
+            false, reporter, false, true, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+            1.0, enemies, tick, mut sightings)
+        if tick < 130 { assert step.callouts == 0 }
+        else { assert step.callouts == 1 }
+        tick += 1
+    }
+    assert sightings[0].reporter_team == 0
+    assert sightings[0].enemy_player_index == 7
+    assert sightings[0].position[0] == 10.0
+    // A missed tick restarts the contact's since time.
+    let restart = human_callouts_update_local(mut state, true, 0, true,
+        false, reporter, false, true, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0,
+        enemies, 140, mut sightings)
+    assert restart.callouts == 0 && state.contacts[0][7].since == 140
+    // Ignored perspectives clear contacts and alerts.
+    let cleared = human_callouts_update_local(mut state, true, 0, true, true,
+        reporter, false, true, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0,
+        enemies, 150, mut sightings)
+    assert !cleared.valid_reporter && state.contacts[0][7].last_tick == -1
+    assert human_callouts_enabled(true, true, true, true, false)
+    assert !human_callouts_enabled(true, true, true, true, true)
+}
+
+test "human callouts damage bearings and nearest alert" {
+    let state = human_callouts_new()
+    let reporter = HumanCalloutReporter {
+        player_index: 3, unit_index: 4, team_index: 0,
+    }
+    assert human_callouts_damage(mut state, true, 1, true, reporter, 4, false,
+        true, 1, 9, 4, [10.0, 5.0, 0.0], [1.0, 0.0, 0.0], 200)
+    let alert = state.alerts[1]
+    assert alert.valid && alert.team_index == 0
+    assert alert.point[0] == 2.0 && alert.point[1] == 5.0 && alert.point[2] == 0.0
+    assert !human_callouts_damage(mut state, true, 1, true, reporter, 4, false,
+        true, 0, 9, 4, [10.0, 5.0, 0.0], [1.0, 0.0, 0.0], 200)
+    assert !human_callouts_damage(mut state, true, 1, true, reporter, 4, false,
+        true, 1, 9, 4, [10.0, 5.0, 0.0], [0.0, 0.0, 0.0], 200)
+    let alive: [bool; 4] = [true, true, false, false]
+    let nearest = human_callouts_nearest_alert(mut state, true, 0,
+        [0.0, 0.0, 0.0], 210, alive)
+    assert nearest.found
+    assert nearest.point[0] == 2.0 && nearest.point[1] == 5.0
+    assert !human_callouts_nearest_alert(mut state, true, 1, [0.0, 0.0, 0.0],
+        210, alive).found
+    assert !human_callouts_nearest_alert(mut state, true, 0, [0.0, 0.0, 0.0],
+        261, alive).found
+    assert !state.alerts[1].valid
+    human_callouts_reset(mut state)
+    assert state.reporters[0].player_index == -1
+}

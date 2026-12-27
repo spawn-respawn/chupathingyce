@@ -1,0 +1,108 @@
+namespace chupa.halo
+
+// Bungie IMA ADPCM block and nibble codec policy (port of
+// games/halo/sound/ima_adpcm.c; shared engine implementation in
+// engine/audio/ima_adpcm.c). Storage I/O is the host adapter boundary.
+
+pub const IMA_HALO_HEADER_BYTES: u32 = 8
+pub const IMA_HALO_STATE_BYTES: u32 = 12
+pub const IMA_HALO_STEP_MAX: i32 = 88
+
+pub const IMA_HALO_STEP_TABLE: [i32; 89] = [
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
+    50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230,
+    253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963,
+    1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327,
+    3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442,
+    11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794,
+    32767,
+]
+
+pub const IMA_HALO_INDEX_CHANGE_TABLE: [i32; 16] = [
+    -1, -1, -1, -1, 2, 4, 6, 8,
+    -1, -1, -1, -1, 2, 4, 6, 8,
+]
+
+@repr(C) @derive(Copy)
+pub struct BungieImaAdpcmHeader {
+    sample_count: i32,
+    initial_sample: i16,
+    unused: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct BungieImaAdpcmState {
+    sample_count: i32,
+    sample_index: i32,
+    sample: i16,
+    step_size_index: i16,
+}
+
+pub fn bungie_ima_adpcm_header_empty() -> BungieImaAdpcmHeader {
+    BungieImaAdpcmHeader { sample_count: 0, initial_sample: 0, unused: 0 }
+}
+
+pub fn bungie_ima_adpcm_state_empty() -> BungieImaAdpcmState {
+    BungieImaAdpcmState { sample_count: 0, sample_index: 0, sample: 0, step_size_index: 0 }
+}
+
+pub fn ima_adpcm_expand(code_in: u32, predictor: i32,
+                        index_in: i32) -> [i32; 3] {
+    let index = if index_in < 0 { 0 }
+        else if index_in > IMA_HALO_STEP_MAX { IMA_HALO_STEP_MAX }
+        else { index_in }
+    let code = code_in & 15
+    let step = IMA_HALO_STEP_TABLE[index.to_u64()]
+    let mut_difference = step >> 3
+    if (code & 1) != 0 { mut_difference += step >> 2 }
+    if (code & 2) != 0 { mut_difference += step >> 1 }
+    if (code & 4) != 0 { mut_difference += step }
+    if (code & 8) != 0 { mut_difference = -mut_difference }
+    let predicted = predictor + mut_difference
+    let clamped = if predicted > 32767 { 32767 }
+        else if predicted < -32768 { -32768 } else { predicted }
+    let next_index = index + IMA_HALO_INDEX_CHANGE_TABLE[code.to_u64()]
+    let clamped_index = if next_index < 0 { 0 }
+        else if next_index > IMA_HALO_STEP_MAX { IMA_HALO_STEP_MAX }
+        else { next_index }
+    [clamped, clamped_index, clamped]
+}
+
+pub fn ima_adpcm_quantize(sample: i32, predictor: i32,
+                          index_in: i32) -> [i32; 3] {
+    let index = if index_in < 0 { 0 }
+        else if index_in > IMA_HALO_STEP_MAX { IMA_HALO_STEP_MAX }
+        else { index_in }
+    let mut_error = sample - predictor
+    let mut_divisor = IMA_HALO_STEP_TABLE[index.to_u64()]
+    let mut_code: u32 = 0
+    if mut_error < 0 {
+        mut_code = 8
+        mut_error = -mut_error
+    }
+    let mut_bit: u32 = 4
+    while mut_bit != 0 {
+        if mut_error >= mut_divisor {
+            mut_code |= mut_bit
+            mut_error -= mut_divisor
+        }
+        mut_bit >>= 1
+        mut_divisor >>= 1
+    }
+    let expanded = ima_adpcm_expand(mut_code, predictor, index)
+    [mut_code.to_i32(), expanded[0], expanded[1]]
+}
+
+pub fn bungie_ima_adpcm_header_byte_swap_count() -> i32 {
+    6
+}
+
+test "ima adpcm nibble round trip and table bounds" {
+    assert IMA_HALO_STEP_TABLE[0] == 7
+    assert IMA_HALO_STEP_TABLE[88] == 32767
+    let expanded = ima_adpcm_expand(0, 100, 0)
+    assert expanded[0] == 100 && expanded[1] == 0
+    let quantized = ima_adpcm_quantize(100, 100, 0)
+    assert quantized[0] == 0 && quantized[1] == 100
+    assert bungie_ima_adpcm_header_byte_swap_count() == 6
+}

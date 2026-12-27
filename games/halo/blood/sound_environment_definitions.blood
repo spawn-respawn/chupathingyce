@@ -1,0 +1,54 @@
+namespace chupa.halo
+
+// Sound environment definition default policy (port of
+// games/halo/sound/sound_environment_definitions.c and .h).
+
+pub const SOUND_ENVIRONMENT_TAG: u32 = 0x736e6465
+pub const SOUND_ENVIRONMENT_DEFINITION_SIZE: u32 = 0x48
+
+@repr(C) @derive(Copy)
+pub struct SoundEnvironmentDefinition {
+    unknown: i32,
+    priority: i16,
+    unused0: i16,
+    room_intensity: f32,
+    room_intensity_hf: f32,
+    room_rolloff: f32,
+    decay_time: f32,
+    decay_hf_ratio: f32,
+    reflections_intensity: f32,
+    reflections_delay: f32,
+    reverb_intensity: f32,
+    reverb_delay: f32,
+    diffusion: f32,
+    density: f32,
+    hf_reference: f32,
+    unused1: [u8; 16],
+}
+
+pub const SOUND_ENVIRONMENT_DEFAULT: SoundEnvironmentDefinition =
+    SoundEnvironmentDefinition {
+        unknown: 0, priority: 0, unused0: 0,
+        room_intensity: 0.0, room_intensity_hf: 0.0, room_rolloff: 0.0,
+        decay_time: 1.0, decay_hf_ratio: 0.5, reflections_intensity: 0.0,
+        reflections_delay: 0.02, reverb_intensity: 0.0, reverb_delay: 0.04,
+        diffusion: 1.0, density: 1.0, hf_reference: 5000.0,
+        unused1: [0; 16],
+    }
+
+pub fn sound_environment_default() -> SoundEnvironmentDefinition {
+    SOUND_ENVIRONMENT_DEFAULT
+}
+
+pub fn sound_environment_definition_valid(definition: SoundEnvironmentDefinition) -> bool {
+    std.f32.is_finite(definition.room_intensity) &&
+        std.f32.is_finite(definition.decay_time) &&
+        definition.decay_time >= 0.0 && definition.hf_reference > 0.0
+}
+
+test "sound environment defaults are valid" {
+    let env = sound_environment_default()
+    assert sound_environment_definition_valid(env)
+    assert env.decay_time == 1.0 && env.hf_reference == 5000.0
+    assert SOUND_ENVIRONMENT_DEFINITION_SIZE == 0x48
+}

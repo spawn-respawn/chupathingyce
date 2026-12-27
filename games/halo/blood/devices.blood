@@ -1,0 +1,186 @@
+namespace chupa.halo
+
+// Device group and interaction policy (port of
+// games/halo/gameplay/devices/devices.c). Datum storage, object iteration,
+// effects and network sync remain adapter boundaries.
+
+pub const DEVICES_POSITION_REVERSED: u32 = 1
+pub const DEVICES_NOT_USABLE: u32 = 2
+pub const DEVICES_POSITION_CHANGED: u32 = 4
+
+pub const DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE: u32 = 1
+pub const DEVICE_GROUP_CHANGED_ONCE: u32 = 2
+pub const DEVICE_GROUP_RUNTIME: u32 = 4
+pub const DEVICE_GROUP_NETWORK_FLAGS: u32 = 3
+
+pub const DEVICE_FUNCTION_NONE: i16 = 0
+pub const DEVICE_FUNCTION_POWER: i16 = 1
+pub const DEVICE_FUNCTION_CHANGE_IN_POWER: i16 = 2
+pub const DEVICE_FUNCTION_POSITION: i16 = 3
+pub const DEVICE_FUNCTION_CHANGE_IN_POSITION: i16 = 4
+pub const DEVICE_FUNCTION_LOCKED: i16 = 5
+pub const DEVICE_FUNCTION_DELAY: i16 = 6
+
+@repr(C) @derive(Copy)
+pub struct DeviceGroupState {
+    actual_value: f32,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DevicePortState {
+    power: f32,
+    position: f32,
+    flags: u32,
+}
+
+pub fn device_group_state_new(initial_value: f32,
+                              flags: u32) -> DeviceGroupState {
+    DeviceGroupState { actual_value: cam_pin(initial_value, 0.0, 1.0), flags: flags }
+}
+
+// device_group_change: clamps desired, applies the one-shot restriction and
+// records changed_once when the group moves.
+pub fn device_group_change(mut group: DeviceGroupState,
+                           desired_value: f32) -> bool {
+    let value = cam_pin(desired_value, 0.0, 1.0)
+    if group.actual_value != value &&
+        ((group.flags & DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE) == 0 ||
+            (group.flags & DEVICE_GROUP_CHANGED_ONCE) == 0) {
+        group.actual_value = value
+        group.flags = group.flags | DEVICE_GROUP_CHANGED_ONCE
+        return true
+    }
+    false
+}
+
+pub fn device_group_set_actual_value(mut group: DeviceGroupState,
+                                     value: f32) -> DeviceGroupState {
+    group.actual_value = cam_pin(value, 0.0, 1.0)
+    group
+}
+
+// device_group_network_set: snap jumps actual; otherwise runs the normal
+// change path; network flags are then copied from the host/relay.
+pub fn device_group_network_set(mut group: DeviceGroupState, value: f32,
+                                incoming_flags: u32, snap: bool)
+    -> (bool, DeviceGroupState) {
+    let mut_changed = false
+    if snap {
+        let old = group.actual_value
+        group = device_group_set_actual_value(mut group, value)
+        mut_changed = group.actual_value != old
+    } else {
+        group.flags = group.flags & (0xffffffffu32 ^ DEVICE_GROUP_CHANGED_ONCE)
+        mut_changed = device_group_change(mut group, value)
+    }
+    group.flags = (group.flags & (0xffffffffu32 ^ DEVICE_GROUP_NETWORK_FLAGS)) |
+        (incoming_flags & DEVICE_GROUP_NETWORK_FLAGS)
+    (mut_changed, group)
+}
+
+pub fn device_group_change_only_once_more_set(mut group: DeviceGroupState,
+                                              only_once_more: bool)
+    -> DeviceGroupState {
+    if only_once_more {
+        group.flags = group.flags | DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE
+    } else {
+        group.flags = group.flags &
+            (0xffffffffu32 ^ DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE)
+    }
+    group.flags = group.flags & (0xffffffffu32 ^ DEVICE_GROUP_CHANGED_ONCE)
+    group
+}
+
+pub fn device_group_network_flags(group: DeviceGroupState) -> u32 {
+    group.flags & DEVICE_GROUP_NETWORK_FLAGS
+}
+
+pub fn device_group_runtime(group: DeviceGroupState) -> bool {
+    (group.flags & DEVICE_GROUP_RUNTIME) != 0
+}
+
+// device_can_change_position: requires a position group, no one-shot
+// exhaustion, usable device and power group at 1.
+pub fn device_can_change_position(power_group_actual: f32,
+                                  position_group_flags: u32,
+                                  device_flags: u32,
+                                  has_position_group: bool) -> bool {
+    if !has_position_group { return false }
+    if (position_group_flags & DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE) != 0 &&
+        (position_group_flags & DEVICE_GROUP_CHANGED_ONCE) != 0 {
+        return false
+    }
+    if (device_flags & DEVICES_NOT_USABLE) != 0 { return false }
+    power_group_actual == 1.0
+}
+
+// device_port_set_state clamps power/position and marks position changed
+// when asked to move.
+pub fn device_port_set_state(power: f32, position: f32,
+                             move_to_position: bool) -> DevicePortState {
+    let result = DevicePortState {
+        power: cam_pin(power, 0.0, 1.0), position: position, flags: 0,
+    }
+    if move_to_position {
+        result.position = cam_pin(position, 0.0, 1.0)
+        result.flags = result.flags | DEVICES_POSITION_CHANGED
+    }
+    result
+}
+
+// device_frontfacing: a control usable from both sides or without a front
+// marker allows any facing; otherwise it must face away from the viewer.
+pub fn device_frontfacing(usable_from_both_sides: bool,
+                          front_marker_found: bool,
+                          facing_dot_front: f32) -> bool {
+    if usable_from_both_sides || !front_marker_found { return true }
+    !(facing_dot_front > 0.0)
+}
+
+test "device group change, once cap and network sync" {
+    let group = device_group_state_new(0.0, 0)
+    assert !device_group_change(mut group, 0.0)
+    assert device_group_change(mut group, 2.0)
+    assert group.actual_value == 1.0
+    assert (group.flags & DEVICE_GROUP_CHANGED_ONCE) != 0
+    let capped = device_group_state_new(0.0,
+        DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE)
+    assert device_group_change(mut capped, 1.0)
+    assert !device_group_change(mut capped, 0.0)
+    assert capped.actual_value == 1.0
+    device_group_change_only_once_more_set(mut capped, true)
+    assert (capped.flags & DEVICE_GROUP_CHANGED_ONCE) == 0
+    assert device_group_change(mut capped, 0.0)
+    let moving = device_group_state_new(0.0, 0)
+    let snap = device_group_network_set(mut moving, 0.75, 2, true)
+    assert snap.0 && snap.1.actual_value == 0.75
+    assert (snap.1.flags & DEVICE_GROUP_NETWORK_FLAGS) == 2
+    let moved = device_group_network_set(mut moving, 0.25, 0, false)
+    assert moved.0 && moved.1.actual_value == 0.25
+    assert device_group_network_flags(moved.1) == 0
+    assert !device_group_runtime(moved.1)
+    assert device_group_runtime(device_group_state_new(0.0,
+        DEVICE_GROUP_RUNTIME))
+}
+
+test "device position gate, port clamping and frontfacing" {
+    assert device_can_change_position(1.0, 0, 0, true)
+    assert !device_can_change_position(1.0, 0, 0, false)
+    assert !device_can_change_position(0.5, 0, 0, true)
+    assert !device_can_change_position(1.0, 0, DEVICES_NOT_USABLE, true)
+    assert !device_can_change_position(1.0,
+        DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE | DEVICE_GROUP_CHANGED_ONCE, 0, true)
+    assert device_can_change_position(1.0,
+        DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE, 0, true)
+    let port = device_port_set_state(2.0, -1.0, true)
+    assert port.power == 1.0 && port.position == 0.0
+    assert (port.flags & DEVICES_POSITION_CHANGED) != 0
+    let still = device_port_set_state(0.5, 0.5, false)
+    assert still.power == 0.5 && still.position == 0.5 && still.flags == 0
+    assert device_frontfacing(true, true, 1.0)
+    assert device_frontfacing(false, false, 1.0)
+    assert !device_frontfacing(false, true, 1.0)
+    assert device_frontfacing(false, true, 0.0)
+    assert device_frontfacing(false, true, -1.0)
+}

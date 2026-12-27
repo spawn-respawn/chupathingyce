@@ -1,0 +1,54 @@
+namespace chupa.halo
+
+// Halo campaign path smoothing policy (port of
+// games/halo/campaign/ai/path_smoothing.c). Walkable-surface bits, edge
+// validity and the smoothing step cap are pure here.
+
+pub const AI_SMOOTHING_COLLISION_SURFACE_BREAKABLE_BIT: u32 = 3
+pub const AI_SMOOTHING_PATH_SURFACE_WALKABLE_BIT: u32 = 6
+pub const AI_SMOOTHING_PATH_SURFACE_BREAKABLE_BIT: u32 = 7
+pub const AI_SMOOTHING_MAX_STEPS: u32 = 4
+pub const AI_SMOOTHING_EDGE_VALID_VERTICES: u32 = 2
+
+// path_smoothing_edge_valid: both vertex indices must be inside the vertex
+// count; the edge index must be inside the edge count.
+pub fn ai_smoothing_edge_valid(edge_index: i32, edge_count: i32,
+                               vertex0: i32, vertex1: i32,
+                               vertex_count: i32) -> bool {
+    edge_index >= 0 && edge_index < edge_count &&
+        vertex0 >= 0 && vertex0 < vertex_count &&
+        vertex1 >= 0 && vertex1 < vertex_count
+}
+
+// surface_is_walkable over a pathfinding-surface byte and optional broken
+// surface lookup: surface index in range, walkable bit set, and not broken
+// unless the broken bit is ignored.
+pub fn ai_smoothing_surface_is_walkable(surface_index: i32,
+                                        pathfinding_surface_count: i32,
+                                        surface_byte: u8,
+                                        is_broken: bool,
+                                        ignore_broken: bool) -> bool {
+    if surface_index < 0 || surface_index >= pathfinding_surface_count {
+        return false
+    }
+    if (surface_byte.to_u32() & (1u32 << AI_SMOOTHING_PATH_SURFACE_WALKABLE_BIT)) == 0 {
+        return false
+    }
+    if is_broken && !ignore_broken { return false }
+    true
+}
+
+test "path smoothing edge and surface validity" {
+    assert ai_smoothing_edge_valid(0, 4, 0, 1, 5)
+    assert ai_smoothing_edge_valid(3, 4, 4, 0, 5)
+    assert !ai_smoothing_edge_valid(4, 4, 0, 1, 5)
+    assert !ai_smoothing_edge_valid(0, 4, 5, 1, 5)
+    assert !ai_smoothing_edge_valid(0, 4, 0, 5, 5)
+    assert !ai_smoothing_edge_valid(-1, 4, 0, 1, 5)
+    let walkable: u8 = 64
+    assert ai_smoothing_surface_is_walkable(0, 10, walkable, false, false)
+    assert !ai_smoothing_surface_is_walkable(0, 10, 0, false, false)
+    assert !ai_smoothing_surface_is_walkable(10, 10, walkable, false, false)
+    assert !ai_smoothing_surface_is_walkable(0, 10, walkable, true, false)
+    assert ai_smoothing_surface_is_walkable(0, 10, walkable, true, true)
+}

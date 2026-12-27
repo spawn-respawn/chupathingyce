@@ -1,0 +1,290 @@
+namespace chupa.halo
+
+// Player input queue and distributed update window policy (port of
+// games/halo/gameplay/player_queues_new.c). Datum/update storage, network
+// transport and local player lookups stay adapter boundaries.
+
+pub const PLAYER_QUEUES_MAX_LOCAL_PLAYERS: u32 = 4
+pub const PLAYER_QUEUES_MAX_WEAPONS: i16 = 4
+pub const PLAYER_QUEUES_GRENADE_TYPES: i16 = 2
+pub const PLAYER_QUEUES_MAX_SERVER_UPDATES: i32 = 32
+pub const PLAYER_QUEUES_MAX_CLIENT_UPDATES: i32 = 128
+pub const PLAYER_QUEUES_SILENCE_TICKS: i32 = 10
+pub const PLAYER_QUEUES_DISTRIBUTED_HISTORY: u32 = 4
+pub const PLAYER_QUEUES_LATCHED_CONTROL_FLAGS: u32 = 34000
+pub const PLAYER_QUEUES_PRIMARY_TRIGGER_BIT: u32 = 1 << 11
+
+@repr(C) @derive(Copy)
+pub struct PlayerQueueAction {
+    control_flags: u32,
+    desired_facing_yaw: f32,
+    desired_facing_pitch: f32,
+    throttle_i: f32,
+    throttle_j: f32,
+    primary_trigger: f32,
+    desired_weapon_index: i16,
+    desired_grenade_index: i16,
+    desired_zoom_level: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerQueueAccumulator {
+    tick_flags: u32,
+    pending_down_flags: u32,
+    pending_up_flags: u32,
+    pending_primary_trigger: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerQueueDistributedTicks {
+    accepted: bool,
+    valid: bool,
+    last_tick: i32,
+    pending_control_flags: u32,
+}
+
+pub fn player_queue_action_empty() -> PlayerQueueAction {
+    PlayerQueueAction {
+        control_flags: 0, desired_facing_yaw: 0.0,
+        desired_facing_pitch: 0.0, throttle_i: 0.0, throttle_j: 0.0,
+        primary_trigger: 0.0, desired_weapon_index: -1,
+        desired_grenade_index: -1, desired_zoom_level: -1,
+    }
+}
+
+pub fn player_queue_accumulator_new() -> PlayerQueueAccumulator {
+    PlayerQueueAccumulator {
+        tick_flags: 0, pending_down_flags: 0, pending_up_flags: 0,
+        pending_primary_trigger: 0.0,
+    }
+}
+
+pub fn player_queue_action_valid(action: PlayerQueueAction) -> bool {
+    std.f32.is_finite(action.desired_facing_yaw) &&
+        std.f32.is_finite(action.desired_facing_pitch) &&
+        std.f32.is_finite(action.throttle_i) &&
+        std.f32.is_finite(action.throttle_j) &&
+        std.f32.is_finite(action.primary_trigger) &&
+        (action.desired_weapon_index == -1 ||
+            (action.desired_weapon_index >= 0 &&
+                action.desired_weapon_index < 4)) &&
+        (action.desired_grenade_index == -1 ||
+            (action.desired_grenade_index >= 0 &&
+                action.desired_grenade_index < 2)) &&
+        (action.desired_zoom_level == -1 ||
+            action.desired_zoom_level >= 0)
+}
+
+// update_client_queue_push captures the previous tick's flags for the next
+// accumulated queue tick.
+pub fn player_queue_begin_tick(previous_control_flags: u32)
+    -> PlayerQueueAccumulator {
+    PlayerQueueAccumulator {
+        tick_flags: previous_control_flags, pending_down_flags: 0,
+        pending_up_flags: 0, pending_primary_trigger: 0.0,
+    }
+}
+
+// update_client_queue accumulates one local player's action across frames
+// between ticks: a button held on any frame becomes down, released on any
+// frame becomes up, and the trigger keeps the maximum held value.
+pub fn player_queue_accumulate(mut accumulator: PlayerQueueAccumulator,
+                               action: PlayerQueueAction)
+    -> PlayerQueueAction {
+    let saved = action
+    accumulator.pending_down_flags =
+        accumulator.pending_down_flags | action.control_flags
+    accumulator.pending_up_flags =
+        accumulator.pending_up_flags | (0xffffffffu32 ^ action.control_flags)
+    let tick_flags = accumulator.tick_flags
+    let down = accumulator.pending_down_flags
+    let up = accumulator.pending_up_flags
+    saved.control_flags =
+        (tick_flags & (0xffffffffu32 ^ up)) |
+        ((0xffffffffu32 ^ tick_flags) & down)
+    if action.primary_trigger > accumulator.pending_primary_trigger {
+        accumulator.pending_primary_trigger = action.primary_trigger
+    }
+    saved.primary_trigger =
+        if (saved.control_flags & PLAYER_QUEUES_PRIMARY_TRIGGER_BIT) != 0 {
+            accumulator.pending_primary_trigger
+        } else { 0.0 }
+    saved
+}
+
+// distributed_add_new_ticks: adds control flags of ticks newer than last;
+// returns accepted false for a tick already seen or invalid input.
+pub fn player_queue_add_new_ticks(
+    valid: bool, last_tick: i32, tick: i32, control_flags: [u16],
+    count: i16, pending_control_flags: u32)
+    -> PlayerQueueDistributedTicks {
+    let result = PlayerQueueDistributedTicks {
+        accepted: false, valid: valid, last_tick: last_tick,
+        pending_control_flags: pending_control_flags,
+    }
+    if valid && tick <= last_tick { return result }
+    if count <= 0 || count.to_u64() > control_flags.len() {
+        result.accepted = false
+        return result
+    }
+    let history_limit = if valid {
+        if tick - last_tick < count.to_i32() {
+            tick - last_tick
+        } else { count.to_i32() }
+    } else { 1 }
+    let limit = if history_limit < 0 { 0 }
+    else { history_limit.to_u64() }
+    let index: u64 = 0
+    while index < limit && index < control_flags.len() {
+        result.pending_control_flags =
+            result.pending_control_flags | control_flags[index].to_u32()
+        index += 1
+    }
+    result.valid = true
+    result.last_tick = tick
+    result.accepted = true
+    result
+}
+
+pub fn player_queue_distributed_input_silent(
+    initialized: bool, received_time: i32, now: i32) -> bool {
+    initialized && now - received_time >
+        PLAYER_QUEUES_SILENCE_TICKS
+}
+
+// update_server_next_update / client relayed action release: zero movement
+// and trigger, keep only latched buttons.
+pub fn player_queue_release_silent(action: PlayerQueueAction)
+    -> PlayerQueueAction {
+    let result = action
+    result.throttle_i = 0.0
+    result.throttle_j = 0.0
+    result.primary_trigger = 0.0
+    result.control_flags =
+        action.control_flags & PLAYER_QUEUES_LATCHED_CONTROL_FLAGS
+    result
+}
+
+// Dequeue one queued action: one-shot latched flags are masked out of the
+// output and latched from the next input.
+pub fn player_queue_dequeue_latched(action: PlayerQueueAction,
+                                    latched_control_flags: u32)
+    -> (u32, u32) {
+    let output = action.control_flags &
+        (0xffffffffu32 ^ latched_control_flags)
+    let next_latched = action.control_flags &
+        PLAYER_QUEUES_LATCHED_CONTROL_FLAGS
+    (output, next_latched)
+}
+
+// Ring update windows: server holds 32 updates behind next_to_build, client
+// reads 128 ahead of next_to_dequeue. Returns the slot or -1.
+pub fn player_queue_server_update_slot(update_number: i32,
+                                       next_update_number_to_build: i32)
+    -> i32 {
+    if update_number < next_update_number_to_build &&
+        update_number >= next_update_number_to_build -
+            PLAYER_QUEUES_MAX_SERVER_UPDATES {
+        update_number & (PLAYER_QUEUES_MAX_SERVER_UPDATES - 1)
+    } else { -1 }
+}
+
+pub fn player_queue_client_update_slot(update_number: i32,
+                                       next_update_number_to_dequeue: i32)
+    -> i32 {
+    if update_number >= next_update_number_to_dequeue &&
+        update_number < next_update_number_to_dequeue +
+            PLAYER_QUEUES_MAX_CLIENT_UPDATES {
+        update_number & (PLAYER_QUEUES_MAX_CLIENT_UPDATES - 1)
+    } else { -1 }
+}
+
+test "player queue action validation and availability" {
+    let valid = player_queue_action_empty()
+    assert player_queue_action_valid(valid)
+    let bad_weapon = valid
+    bad_weapon.desired_weapon_index = 4
+    assert !player_queue_action_valid(bad_weapon)
+    let bad_grenade = valid
+    bad_grenade.desired_grenade_index = 2
+    assert !player_queue_action_valid(bad_grenade)
+    let bad_trigger = valid
+    bad_trigger.primary_trigger = std.f32.from_bits(0x7fc00000)
+    assert !player_queue_action_valid(bad_trigger)
+    let bad_zoom = valid
+    bad_zoom.desired_zoom_level = -2
+    assert !player_queue_action_valid(bad_zoom)
+    let bad_yaw = valid
+    bad_yaw.desired_facing_yaw = std.f32.from_bits(0x7f800000)
+    assert !player_queue_action_valid(bad_yaw)
+}
+
+test "player queue frame accumulation keeps presses and maximum trigger" {
+    let accumulator = player_queue_begin_tick(0)
+    let frame1 = player_queue_action_empty()
+    frame1.control_flags = 1
+    frame1.primary_trigger = 0.6
+    let saved1 = player_queue_accumulate(mut accumulator, frame1)
+    // New bit on this frame is seen as down against the previous tick.
+    assert (saved1.control_flags & 1) != 0
+    // Primary trigger isn't held (bit not set) so saved trigger is 0.
+    assert saved1.primary_trigger == 0.0
+    let frame2 = player_queue_action_empty()
+    frame2.control_flags = 1 | PLAYER_QUEUES_PRIMARY_TRIGGER_BIT
+    frame2.primary_trigger = 0.4
+    let saved2 = player_queue_accumulate(mut accumulator, frame2)
+    assert saved2.primary_trigger == 0.6
+    // A press during a frame stays down for the current tick even if a
+    // later frame releases it; release applies against the previous tick.
+    let frame3 = player_queue_action_empty()
+    let saved3 = player_queue_accumulate(mut accumulator, frame3)
+    assert (saved3.control_flags & 1) != 0
+    assert saved3.primary_trigger == 0.6
+    // Next tick sees the release against tick flags carrying the button.
+    let next_tick = player_queue_begin_tick(saved3.control_flags)
+    let frame4 = player_queue_action_empty()
+    let saved4 = player_queue_accumulate(mut next_tick, frame4)
+    assert (saved4.control_flags & 1) == 0
+    assert saved4.primary_trigger == 0.0
+    // Bit 1 was never pressed, stays off.
+    assert (saved4.control_flags & 2) == 0
+}
+
+test "distributed ticks, silence release and latch masking" {
+    let flags: [u16; 4] = [1, 4, 8, 16]
+    let first = player_queue_add_new_ticks(false, 0, 10, flags, 3, 0)
+    assert first.accepted && first.valid && first.last_tick == 10
+    // First message takes only its own tick (flags[0]).
+    assert first.pending_control_flags == 1
+    let stale = player_queue_add_new_ticks(true, 10, 10, flags, 1, 0)
+    assert !stale.accepted
+    let next = player_queue_add_new_ticks(true, 10, 12, flags, 4, first.pending_control_flags)
+    assert next.accepted && next.last_tick == 12
+    // Takes newer ticks 11 and 12 -> flags 1 and 4? control_flags newest
+    // first are flags[0] for tick 12 and flags[1] for 11.
+    assert next.pending_control_flags == 5
+    let too_many = player_queue_add_new_ticks(true, 12, 13, flags, 5, 0)
+    assert !too_many.accepted
+    assert player_queue_distributed_input_silent(true, 100, 110) == false
+    assert player_queue_distributed_input_silent(true, 100, 111)
+    assert !player_queue_distributed_input_silent(false, 100, 200)
+    let action = player_queue_action_empty()
+    action.throttle_i = 1.0
+    action.throttle_j = -1.0
+    action.primary_trigger = 1.0
+    action.control_flags = 0xffffffff
+    let released = player_queue_release_silent(action)
+    assert released.throttle_i == 0.0 && released.throttle_j == 0.0 &&
+        released.primary_trigger == 0.0
+    assert released.control_flags == PLAYER_QUEUES_LATCHED_CONTROL_FLAGS
+    let result = player_queue_dequeue_latched(action, 0)
+    assert result.0 == 0xffffffff
+    assert result.1 == PLAYER_QUEUES_LATCHED_CONTROL_FLAGS
+    assert player_queue_server_update_slot(4, 5) == 4
+    assert player_queue_server_update_slot(5, 5) == -1
+    assert player_queue_server_update_slot(-27, 5) == (-27 & 31)
+    assert player_queue_server_update_slot(-28, 5) == -1
+    assert player_queue_client_update_slot(0, 0) == 0
+    assert player_queue_client_update_slot(128, 0) == -1
+    assert player_queue_client_update_slot(127, 0) == 127
+}

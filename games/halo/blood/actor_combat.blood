@@ -1,0 +1,170 @@
+namespace chupa.halo
+
+// Halo campaign actor combat policy (port of
+// games/halo/campaign/ai/actor_combat.c). Burst timing, first-burst delay,
+// collateral-damage threat scoring, special-fire situations and grenade cone
+// constants are pure here. Weapon/prop/actor storage, trajectory collision
+// and random sampling stay host adapter inputs.
+
+pub const AI_COMBAT_FIRE_TARGET_NONE: i32 = 0
+pub const AI_COMBAT_FIRE_TARGET_PROP: i32 = 1
+pub const AI_COMBAT_FIRE_TARGET_MANUAL_POINT: i32 = 2
+
+pub const AI_COMBAT_MAX_COLLATERAL_DAMAGE_ACTORS: u32 = 32
+pub const AI_COMBAT_VEHICLE_AI_WEAPON_CANNOT_ROTATE_BIT: u32 = 8
+
+pub const AI_COMBAT_FLAGS2_AVOID_ALL_ENEMY_ATTACK_VECTORS: u32 = 1 << 0
+pub const AI_COMBAT_FLAGS2_MUST_STAND_TO_FIRE: u32 = 1 << 1
+pub const AI_COMBAT_FLAGS2_MUST_STOP_TO_FIRE: u32 = 1 << 2
+pub const AI_COMBAT_FLAGS2_DISALLOW_VEHICLE_COMBAT: u32 = 1 << 3
+pub const AI_COMBAT_FLAGS2_PATHFINDING_IGNORES_DANGER: u32 = 1 << 4
+pub const AI_COMBAT_FLAGS2_PANIC_IN_GROUPS: u32 = 1 << 5
+pub const AI_COMBAT_FLAGS2_NO_CORPSE_SHOOTING: u32 = 1 << 6
+
+pub const AI_COMBAT_SPECIAL_FIRE_MODE_NONE: i32 = 0
+pub const AI_COMBAT_SPECIAL_FIRE_MODE_OVERCHARGE: i32 = 1
+pub const AI_COMBAT_SPECIAL_FIRE_MODE_SECONDARY: i32 = 2
+
+pub const AI_COMBAT_SPECIAL_FIRE_NEVER: i32 = 0
+pub const AI_COMBAT_SPECIAL_FIRE_ENEMY_VISIBLE: i32 = 1
+pub const AI_COMBAT_SPECIAL_FIRE_ENEMY_OUT_OF_SIGHT: i32 = 2
+pub const AI_COMBAT_SPECIAL_FIRE_STRAFING: i32 = 3
+
+pub const AI_COMBAT_STATUS_NONE: i32 = 0
+pub const AI_COMBAT_STATUS_WARY: i32 = 1
+pub const AI_COMBAT_STATUS_INVESTIGATE: i32 = 2
+pub const AI_COMBAT_STATUS_DEFINITE: i32 = 3
+pub const AI_COMBAT_STATUS_CERTAIN: i32 = 4
+pub const AI_COMBAT_STATUS_CLEAR_LOS: i32 = 5
+pub const AI_COMBAT_STATUS_DANGEROUS: i32 = 6
+pub const AI_COMBAT_STATUS_VISIBLE: i32 = 7
+
+pub const AI_COMBAT_GRENADE_AIMING_ANGLE_COSINE: f32 = 0.8660254
+pub const AI_COMBAT_GRENADE_AIMING_ANGLE_SINE: f32 = 0.5
+pub const AI_COMBAT_TICKS_PER_SECOND: f32 = 30.0
+
+@repr(C) @derive(Copy)
+pub struct AiCombatFirstBurstResult {
+    fire_state_timer: i32,
+    mark_orphan_pursuit_fired: bool,
+    delayed: bool,
+}
+
+// actor_start_pause: separation seconds converted to ticks, scaled by 1.7
+// while playfighting.
+pub fn ai_combat_burst_pause_ticks(burst_separation: f32,
+                                   playfighting: bool) -> i32 {
+    let mut_separation = burst_separation
+    if playfighting { mut_separation *= 1.7 }
+    (mut_separation * AI_COMBAT_TICKS_PER_SECOND).to_i32()
+}
+
+// actor_start_first_burst_delay. `first_burst_delay` is the caller-sampled
+// random value in the variant's lower/upper bound.
+pub fn ai_combat_first_burst_delay(override_restrictions: bool,
+                                   fire_target_is_prop: bool,
+                                   prop_is_orphan: bool,
+                                   first_burst_delay: f32)
+    -> AiCombatFirstBurstResult {
+    let mut_immediate = override_restrictions
+    let mut_orphan_fired = false
+    if fire_target_is_prop && prop_is_orphan {
+        mut_orphan_fired = true
+        mut_immediate = true
+    }
+    if mut_immediate {
+        AiCombatFirstBurstResult {
+            fire_state_timer: 0,
+            mark_orphan_pursuit_fired: mut_orphan_fired,
+            delayed: false,
+        }
+    } else {
+        AiCombatFirstBurstResult {
+            fire_state_timer: (first_burst_delay * AI_COMBAT_TICKS_PER_SECOND).to_i32(),
+            mark_orphan_pursuit_fired: mut_orphan_fired,
+            delayed: true,
+        }
+    }
+}
+
+// Collateral threat weight for one enemy prop inside the enemy radius.
+pub fn ai_combat_enemy_threat_weight(player: bool, in_vehicle: bool,
+                                     has_actor: bool, is_swarm: bool,
+                                     swarm_unit_count: i32) -> i32 {
+    if player { 10 }
+    else if in_vehicle { 5 }
+    else if has_actor {
+        if is_swarm { swarm_unit_count } else { 1 }
+    } else { 0 }
+}
+
+// actor_combat_check_collateral_damage threat accumulation for a list of
+// enemy entries plus friendly collateral check.
+pub fn ai_combat_collateral_result(
+    threat: i32, enemy_near_mask_count: i32, friendly_near: bool,
+    friendly_in_radius: bool, non_enemy_in_radius: bool) -> (bool, i32) {
+    let safe = !(non_enemy_in_radius || (friendly_in_radius && friendly_near))
+    let mut_threats = threat + enemy_near_mask_count
+    (safe, mut_threats)
+}
+
+// actor_combat_allow_special_fire_situation. Returns whether a special fire
+// mode may be entered for the given situation and visibility.
+pub fn ai_combat_allow_special_fire_situation(mode: i32, situation: i32,
+                                              enemy_visible: bool,
+                                              strafing: bool) -> bool {
+    if mode == AI_COMBAT_SPECIAL_FIRE_MODE_NONE { return false }
+    if situation == AI_COMBAT_SPECIAL_FIRE_NEVER { false }
+    else if situation == AI_COMBAT_SPECIAL_FIRE_ENEMY_VISIBLE { enemy_visible }
+    else if situation == AI_COMBAT_SPECIAL_FIRE_ENEMY_OUT_OF_SIGHT { !enemy_visible }
+    else if situation == AI_COMBAT_SPECIAL_FIRE_STRAFING { strafing }
+    else { false }
+}
+
+// Grenade aiming cone check: cosine within the 30-degree half-angle cone.
+pub fn ai_combat_within_grenade_cone(direction_dot: f32) -> bool {
+    direction_dot >= AI_COMBAT_GRENADE_AIMING_ANGLE_COSINE
+}
+
+test "actor combat burst timing and fire targets" {
+    assert ai_combat_burst_pause_ticks(0.5, false) == 15
+    assert ai_combat_burst_pause_ticks(0.5, true) == 25
+    let immediate = ai_combat_first_burst_delay(true, false, false, 1.0)
+    assert immediate.fire_state_timer == 0
+    assert !immediate.delayed
+    assert !immediate.mark_orphan_pursuit_fired
+    let delayed = ai_combat_first_burst_delay(false, true, false, 1.5)
+    assert delayed.fire_state_timer == 45
+    assert delayed.delayed
+    let orphan = ai_combat_first_burst_delay(false, true, true, 1.5)
+    assert orphan.fire_state_timer == 0
+    assert orphan.mark_orphan_pursuit_fired
+    assert !orphan.delayed
+    assert !ai_combat_first_burst_delay(false, false, true, 1.5)
+        .mark_orphan_pursuit_fired
+}
+
+test "actor combat collateral scoring and special fire" {
+    assert ai_combat_enemy_threat_weight(true, false, true, false, 1) == 10
+    assert ai_combat_enemy_threat_weight(false, true, true, false, 1) == 5
+    assert ai_combat_enemy_threat_weight(false, false, true, false, 1) == 1
+    assert ai_combat_enemy_threat_weight(false, false, true, true, 4) == 4
+    assert ai_combat_enemy_threat_weight(false, false, false, false, 0) == 0
+    let safe = ai_combat_collateral_result(3, 2, true, false, false)
+    assert safe.0
+    assert safe.1 == 5
+    let friend = ai_combat_collateral_result(3, 2, true, true, false)
+    assert !friend.0
+    let civilian = ai_combat_collateral_result(3, 2, false, false, true)
+    assert !civilian.0
+    assert !ai_combat_allow_special_fire_situation(0, 1, true, true)
+    assert ai_combat_allow_special_fire_situation(1, 1, true, false)
+    assert !ai_combat_allow_special_fire_situation(1, 1, false, false)
+    assert ai_combat_allow_special_fire_situation(1, 2, false, false)
+    assert ai_combat_allow_special_fire_situation(1, 3, false, true)
+    assert !ai_combat_allow_special_fire_situation(1, 3, false, false)
+    assert !ai_combat_allow_special_fire_situation(1, 9, true, true)
+    assert ai_combat_within_grenade_cone(0.9)
+    assert ai_combat_within_grenade_cone(0.8660254)
+    assert !ai_combat_within_grenade_cone(0.8)
+}

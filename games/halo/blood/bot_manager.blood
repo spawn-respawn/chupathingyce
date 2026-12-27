@@ -1,0 +1,908 @@
+namespace chupa.halo
+
+// The bots' typed blackboard (port of games/halo/features/bots/bot_manager.c
+// and bot_manager.h): mode ambitions, team sightings, item and seat claims.
+// Engine time, player/unit state, object existence and game-mode snapshots
+// are explicit inputs; no engine pointers or heap state are retained.
+
+pub const BOT_MANAGER_TEAMS: u32 = 2
+pub const BOT_MANAGER_SEATS: u32 = 16
+pub const BOT_MANAGER_PLAYERS: u32 = 128
+pub const BOT_MANAGER_AMBITIONS_MAX: u32 = 16
+pub const BOT_MANAGER_CALLOUT_TICKS: i32 = 120
+pub const BOT_MANAGER_CALLOUT_DISTANCE: f32 = 8.0
+pub const BOT_MANAGER_CLAIM_SCOPES: u32 = 2
+pub const BOT_MANAGER_CLAIM_SLOTS: u32 = 32
+pub const BOT_MANAGER_NONE: i32 = -1
+pub const BOT_MANAGER_AMBITION_NONE: i16 = 0
+pub const BOT_MANAGER_AMBITION_KINDS: i16 = 9
+
+pub const BOT_MANAGER_FLAG_MISSING: i16 = 0
+pub const BOT_MANAGER_FLAG_HOME: i16 = 1
+pub const BOT_MANAGER_FLAG_DROPPED: i16 = 2
+pub const BOT_MANAGER_FLAG_CARRIED: i16 = 3
+
+pub const BOT_MANAGER_CTF_DELIVER_RADIUS: f32 = 0.55
+pub const BOT_MANAGER_CTF_HUNT_RADIUS: f32 = 1.5
+pub const BOT_MANAGER_CTF_RETURN_RADIUS: f32 = 0.45
+pub const BOT_MANAGER_CTF_TAKE_RADIUS: f32 = 0.45
+pub const BOT_MANAGER_CTF_GUARD_RADIUS: f32 = 3.0
+
+@repr(C) @derive(Copy)
+pub struct BotManagerAmbition {
+    identity: BotAmbitionIdentity,
+    include_bots: u32,
+    exclude_bots: u32,
+    specific_player: u32,
+    slot_limit: u32,
+    all_bots: bool,
+    kind: i16,
+    owner_team_index: i16,
+    acting_team_index: i16,
+    team_mask: u32,
+    object_index: i32,
+    carrier_player_index: i32,
+    position: [f32; 3],
+    radius: f32,
+    value: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerSighting {
+    player_index: i32,
+    time: i32,
+    last_callout_time: i32,
+    position: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerClaim {
+    object: u32,
+    owner: u32,
+    expires_tick: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerClaims {
+    claims: [[BotManagerClaim; 32]; 2],
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerTarget {
+    exists: bool,
+    has_unit: bool,
+    dead: bool,
+    team_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerSightingResult {
+    found: bool,
+    enemy_player_index: i32,
+    position: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerGoalResult {
+    found: bool,
+    ambition: BotManagerAmbition,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerAmbitionResult {
+    found: bool,
+    ambition: BotManagerAmbition,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerClaimsResult {
+    ok: bool,
+    scope: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerCtfFlag {
+    state: i16,
+    object_index: i32,
+    carrier_player_index: i32,
+    stand: [f32; 3],
+    position: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct BotManagerCtfSnapshot {
+    can_score: bool,
+    flag_at_home_to_score: bool,
+    scores: [i32; 2],
+    return_events: [u8; 2],
+    returners: [u8; 2],
+    flags: [BotManagerCtfFlag; 2],
+}
+
+pub struct BotManagerState {
+    ambitions: [BotManagerAmbition; 16],
+    ambition_count: i32,
+    objective_claims: BotAmbitions,
+    sightings: [[BotManagerSighting; 128]; 2],
+    item_claims: BotManagerClaims,
+    seat_claims: BotManagerClaims,
+}
+
+fn bot_manager_empty_identity() -> BotAmbitionIdentity {
+    BotAmbitionIdentity {
+        kind: 0, acting_team: 0, object_key: 0, carrier_key: 0, source_id: 0,
+    }
+}
+
+fn bot_manager_empty_ambition() -> BotManagerAmbition {
+    BotManagerAmbition {
+        identity: bot_manager_empty_identity(),
+        include_bots: 0, exclude_bots: 0, specific_player: 0, slot_limit: 0,
+        all_bots: false, kind: 0, owner_team_index: -1, acting_team_index: -1,
+        team_mask: 0, object_index: BOT_MANAGER_NONE,
+        carrier_player_index: BOT_MANAGER_NONE,
+        position: [0.0, 0.0, 0.0], radius: 0.0, value: 0.0,
+    }
+}
+
+fn bot_manager_empty_sighting() -> BotManagerSighting {
+    BotManagerSighting {
+        player_index: BOT_MANAGER_NONE, time: 0,
+        last_callout_time: BOT_MANAGER_NONE, position: [0.0, 0.0, 0.0],
+    }
+}
+
+fn bot_manager_empty_claim() -> BotManagerClaim {
+    BotManagerClaim { object: 0, owner: 0, expires_tick: 0 }
+}
+
+fn bot_manager_empty_claims() -> BotManagerClaims {
+    BotManagerClaims { claims: [[bot_manager_empty_claim(); 32]; 2] }
+}
+
+fn bot_manager_empty_flag() -> BotManagerCtfFlag {
+    BotManagerCtfFlag {
+        state: BOT_MANAGER_FLAG_MISSING, object_index: BOT_MANAGER_NONE,
+        carrier_player_index: BOT_MANAGER_NONE,
+        stand: [0.0, 0.0, 0.0], position: [0.0, 0.0, 0.0],
+    }
+}
+
+pub fn bot_manager_empty_snapshot() -> BotManagerCtfSnapshot {
+    BotManagerCtfSnapshot {
+        can_score: false, flag_at_home_to_score: false,
+        scores: [0, 0], return_events: [0, 0], returners: [0, 0],
+        flags: [bot_manager_empty_flag(); 2],
+    }
+}
+
+pub fn bot_manager_new() -> BotManagerState {
+    BotManagerState {
+        ambitions: [bot_manager_empty_ambition(); 16],
+        ambition_count: 0,
+        objective_claims: bot_ambitions_new(),
+        sightings: [[bot_manager_empty_sighting(); 128]; 2],
+        item_claims: bot_manager_empty_claims(),
+        seat_claims: bot_manager_empty_claims(),
+    }
+}
+
+pub fn bot_manager_reset(mut state: BotManagerState) {
+    let i: u64 = 0
+    while i < 16 {
+        state.ambitions[i] = bot_manager_empty_ambition()
+        i += 1
+    }
+    state.ambition_count = 0
+    bot_ambitions_reset(mut state.objective_claims)
+    bot_manager_claims_reset(mut state.item_claims)
+    bot_manager_claims_reset(mut state.seat_claims)
+    let team: u64 = 0
+    while team < BOT_MANAGER_TEAMS.to_u64() {
+        let player: u64 = 0
+        while player < BOT_MANAGER_PLAYERS.to_u64() {
+            state.sightings[team][player] = bot_manager_empty_sighting()
+            player += 1
+        }
+        team += 1
+    }
+}
+
+// ---- claim table (engine_ai_claims rules, host-local copy) ----
+
+fn bot_manager_claim_live(claim: BotManagerClaim, now: u64) -> bool {
+    claim.expires_tick != 0 && now < claim.expires_tick
+}
+
+pub fn bot_manager_claims_reset(mut table: BotManagerClaims) {
+    table.claims = [[bot_manager_empty_claim(); 32]; 2]
+}
+
+fn bot_manager_claims_acquire(mut table: BotManagerClaims, scope: u32,
+                              object: u32, owner: u32, now: u64,
+                              duration: u64) -> bool {
+    if scope >= BOT_MANAGER_CLAIM_SCOPES || object == 0xffffffff ||
+        owner == 0 || duration == 0 ||
+        now > 0xffffffffffffffff - duration {
+        return false
+    }
+    let free_index: u32 = BOT_MANAGER_CLAIM_SLOTS
+    let index: u32 = 0
+    while index < BOT_MANAGER_CLAIM_SLOTS {
+        let claim = table.claims[scope.to_u64()][index.to_u64()]
+        if !bot_manager_claim_live(claim, now) {
+            if free_index == BOT_MANAGER_CLAIM_SLOTS { free_index = index }
+            index += 1
+            continue
+        }
+        if claim.object != object { index += 1; continue }
+        if claim.owner != owner { return false }
+        claim.expires_tick = now + duration
+        table.claims[scope.to_u64()][index.to_u64()] = claim
+        return true
+    }
+    if free_index == BOT_MANAGER_CLAIM_SLOTS { return false }
+    table.claims[scope.to_u64()][free_index.to_u64()] = BotManagerClaim {
+        object: object, owner: owner, expires_tick: now + duration,
+    }
+    true
+}
+
+fn bot_manager_claims_held_by_other(table: BotManagerClaims, scope: u32,
+                                    object: u32, owner: u32, now: u64) -> bool {
+    if scope >= BOT_MANAGER_CLAIM_SCOPES || object == 0xffffffff || owner == 0 {
+        return false
+    }
+    let index: u32 = 0
+    while index < BOT_MANAGER_CLAIM_SLOTS {
+        let claim = table.claims[scope.to_u64()][index.to_u64()]
+        if bot_manager_claim_live(claim, now) && claim.object == object &&
+            claim.owner != owner {
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+fn bot_manager_claims_release(mut table: BotManagerClaims, scope: u32,
+                              object: u32, owner: u32) {
+    if scope >= BOT_MANAGER_CLAIM_SCOPES { return }
+    let index: u32 = 0
+    while index < BOT_MANAGER_CLAIM_SLOTS {
+        let claim = table.claims[scope.to_u64()][index.to_u64()]
+        if claim.expires_tick != 0 && claim.object == object &&
+            claim.owner == owner {
+            table.claims[scope.to_u64()][index.to_u64()] =
+                bot_manager_empty_claim()
+        }
+        index += 1
+    }
+}
+
+fn bot_manager_claims_release_owner(mut table: BotManagerClaims, scope: u32,
+                                    owner: u32) {
+    if scope >= BOT_MANAGER_CLAIM_SCOPES { return }
+    let index: u32 = 0
+    while index < BOT_MANAGER_CLAIM_SLOTS {
+        let claim = table.claims[scope.to_u64()][index.to_u64()]
+        if claim.expires_tick != 0 && claim.owner == owner {
+            table.claims[scope.to_u64()][index.to_u64()] =
+                bot_manager_empty_claim()
+        }
+        index += 1
+    }
+}
+
+fn bot_manager_claim_scope(has_teams: bool, team_index: i32)
+    -> BotManagerClaimsResult {
+    if !has_teams {
+        return BotManagerClaimsResult { ok: true, scope: 0 }
+    }
+    if team_index < 0 || team_index >= BOT_MANAGER_TEAMS.to_i32() {
+        return BotManagerClaimsResult { ok: false, scope: 0 }
+    }
+    BotManagerClaimsResult { ok: true, scope: team_index.to_u32() }
+}
+
+// ---- item and seat claims ----
+
+pub fn bot_manager_claim_item(mut state: BotManagerState, has_teams: bool,
+                              team_index: i32, object_index: i32,
+                              bot_number: i32, duration_ticks: i32,
+                              now: i64) -> bool {
+    let scope = bot_manager_claim_scope(has_teams, team_index)
+    if object_index == BOT_MANAGER_NONE || bot_number <= 0 ||
+        duration_ticks <= 0 || now < 0 || !scope.ok {
+        return false
+    }
+    bot_manager_claims_acquire(mut state.item_claims, scope.scope,
+        object_index.to_u32(), bot_number.to_u32(), now.to_u64(),
+        duration_ticks.to_u64())
+}
+
+pub fn bot_manager_item_claimed_by_other(state: BotManagerState,
+                                         has_teams: bool, team_index: i32,
+                                         object_index: i32, bot_number: i32,
+                                         now: i64) -> bool {
+    let scope = bot_manager_claim_scope(has_teams, team_index)
+    if object_index == BOT_MANAGER_NONE || bot_number <= 0 || now < 0 ||
+        !scope.ok {
+        return false
+    }
+    bot_manager_claims_held_by_other(state.item_claims, scope.scope,
+        object_index.to_u32(), bot_number.to_u32(), now.to_u64())
+}
+
+pub fn bot_manager_release_item(mut state: BotManagerState, has_teams: bool,
+                                team_index: i32, object_index: i32,
+                                bot_number: i32) {
+    let scope = bot_manager_claim_scope(has_teams, team_index)
+    if object_index == BOT_MANAGER_NONE || bot_number <= 0 || !scope.ok {
+        return
+    }
+    bot_manager_claims_release(mut state.item_claims, scope.scope,
+        object_index.to_u32(), bot_number.to_u32())
+}
+
+fn bot_manager_seat_key(vehicle_index: i32, seat_index: i32)
+    -> BotManagerClaimsResult {
+    if vehicle_index == BOT_MANAGER_NONE || seat_index < 0 ||
+        seat_index.to_u32() >= BOT_MANAGER_SEATS {
+        return BotManagerClaimsResult { ok: false, scope: 0 }
+    }
+    let absolute = (vehicle_index & 0xffff).to_u32()
+    let key = absolute * BOT_MANAGER_SEATS + seat_index.to_u32()
+    BotManagerClaimsResult { ok: true, scope: key }
+}
+
+pub fn bot_manager_claim_seat(mut state: BotManagerState, has_teams: bool,
+                              team_index: i32, vehicle_index: i32,
+                              seat_index: i32, bot_number: i32,
+                              duration_ticks: i32, now: i64) -> bool {
+    let scope = bot_manager_claim_scope(has_teams, team_index)
+    let key = bot_manager_seat_key(vehicle_index, seat_index)
+    if bot_number <= 0 || duration_ticks <= 0 || now < 0 ||
+        !scope.ok || !key.ok {
+        return false
+    }
+    bot_manager_claims_acquire(mut state.seat_claims, scope.scope, key.scope,
+        bot_number.to_u32(), now.to_u64(), duration_ticks.to_u64())
+}
+
+pub fn bot_manager_seat_claimed_by_other(state: BotManagerState,
+                                         has_teams: bool, team_index: i32,
+                                         vehicle_index: i32, seat_index: i32,
+                                         bot_number: i32, now: i64) -> bool {
+    let scope = bot_manager_claim_scope(has_teams, team_index)
+    let key = bot_manager_seat_key(vehicle_index, seat_index)
+    if bot_number <= 0 || now < 0 || !scope.ok || !key.ok { return false }
+    bot_manager_claims_held_by_other(state.seat_claims, scope.scope, key.scope,
+        bot_number.to_u32(), now.to_u64())
+}
+
+pub fn bot_manager_vehicle_claimed_by_other(state: BotManagerState,
+                                            has_teams: bool, team_index: i32,
+                                            vehicle_index: i32,
+                                            bot_number: i32,
+                                            now: i64) -> bool {
+    let seat: i32 = 0
+    while seat < BOT_MANAGER_SEATS.to_i32() {
+        if bot_manager_seat_claimed_by_other(state, has_teams, team_index,
+            vehicle_index, seat, bot_number, now) {
+            return true
+        }
+        seat += 1
+    }
+    false
+}
+
+pub fn bot_manager_release_seat(mut state: BotManagerState, has_teams: bool,
+                                team_index: i32, vehicle_index: i32,
+                                seat_index: i32, bot_number: i32) {
+    let scope = bot_manager_claim_scope(has_teams, team_index)
+    let key = bot_manager_seat_key(vehicle_index, seat_index)
+    if bot_number <= 0 || !scope.ok || !key.ok { return }
+    bot_manager_claims_release(mut state.seat_claims, scope.scope, key.scope,
+        bot_number.to_u32())
+}
+
+pub fn bot_manager_release_bot(mut state: BotManagerState, team_index: i32,
+                               bot_number: i32) {
+    let _ = team_index
+    if bot_number <= 0 { return }
+    bot_ambitions_release(mut state.objective_claims, bot_number.to_u32(),
+        Option.None)
+    let scope: u32 = 0
+    while scope < BOT_MANAGER_TEAMS {
+        bot_manager_claims_release_owner(mut state.item_claims, scope,
+            bot_number.to_u32())
+        bot_manager_claims_release_owner(mut state.seat_claims, scope,
+            bot_number.to_u32())
+        scope += 1
+    }
+}
+
+// ---- sightings ----
+
+fn bot_manager_distance3d(a: [f32; 3], b: [f32; 3]) -> f32 {
+    let x = a[0] - b[0]
+    let y = a[1] - b[1]
+    let z = a[2] - b[2]
+    std.f32.sqrt(x * x + y * y + z * z)
+}
+
+// bot_manager_report_sighting; the returned bool is the callout log trigger
+// (reporter_bot_number 0 is the implicit local-human callout).
+pub fn bot_manager_report_sighting(mut state: BotManagerState, has_teams: bool,
+                                   team_index: i32, enemy_player_index: i32,
+                                   reporter_bot_number: i32,
+                                   position: [f32; 3], now: i32) -> bool {
+    if !has_teams || team_index < 0 ||
+        team_index.to_u32() >= BOT_MANAGER_TEAMS ||
+        enemy_player_index == BOT_MANAGER_NONE {
+        return false
+    }
+    let _ = reporter_bot_number
+    let absolute = enemy_player_index & 0xffff
+    if absolute < 0 || absolute.to_u32() >= BOT_MANAGER_PLAYERS {
+        return false
+    }
+    let sighting = state.sightings[team_index.to_u64()][absolute.to_u64()]
+    let callout = sighting.player_index != enemy_player_index ||
+        sighting.last_callout_time == BOT_MANAGER_NONE || now < sighting.last_callout_time ||
+        now - sighting.last_callout_time >= BOT_MANAGER_CALLOUT_TICKS ||
+        bot_manager_distance3d(position, sighting.position) >=
+            BOT_MANAGER_CALLOUT_DISTANCE
+    if callout { sighting.last_callout_time = now }
+    sighting.player_index = enemy_player_index
+    sighting.time = now
+    sighting.position = position
+    state.sightings[team_index.to_u64()][absolute.to_u64()] = sighting
+    callout
+}
+
+pub fn bot_manager_nearest_sighting(mut state: BotManagerState, has_teams: bool,
+                                    team_index: i32, from: [f32; 3],
+                                    maximum_age_ticks: i32,
+                                    targets: [BotManagerTarget],
+                                    now: i32) -> BotManagerSightingResult {
+    let invalid = BotManagerSightingResult {
+        found: false, enemy_player_index: BOT_MANAGER_NONE,
+        position: [0.0, 0.0, 0.0],
+    }
+    if !has_teams || team_index < 0 ||
+        team_index.to_u32() >= BOT_MANAGER_TEAMS || maximum_age_ticks < 0 {
+        return invalid
+    }
+    let best_index: i32 = BOT_MANAGER_NONE
+    let best_distance: f32 = 0.0
+    let absolute: u32 = 0
+    while absolute < BOT_MANAGER_PLAYERS {
+        let sighting = state.sightings[team_index.to_u64()][absolute.to_u64()]
+        if sighting.player_index == BOT_MANAGER_NONE {
+            absolute += 1
+            continue
+        }
+        let target = if absolute.to_u64() < targets.len() {
+            targets[absolute.to_u64()]
+        } else {
+            BotManagerTarget {
+                exists: false, has_unit: false, dead: true, team_index: -1,
+            }
+        }
+        let stale = now - sighting.time > maximum_age_ticks ||
+            now < sighting.time || !target.exists || !target.has_unit ||
+            target.dead || target.team_index == team_index
+        if stale {
+            sighting.player_index = BOT_MANAGER_NONE
+            state.sightings[team_index.to_u64()][absolute.to_u64()] = sighting
+            absolute += 1
+            continue
+        }
+        let distance = bot_manager_distance3d(from, sighting.position)
+        if best_index == BOT_MANAGER_NONE || distance < best_distance {
+            best_index = absolute.to_i32()
+            best_distance = distance
+        }
+        absolute += 1
+    }
+    if best_index == BOT_MANAGER_NONE { return invalid }
+    let chosen = state.sightings[team_index.to_u64()][best_index.to_u64()]
+    BotManagerSightingResult {
+        found: true,
+        enemy_player_index: chosen.player_index,
+        position: chosen.position,
+    }
+}
+
+// ---- ambitions ----
+
+pub fn bot_manager_ambition_count(state: BotManagerState) -> i32 {
+    state.ambition_count
+}
+
+pub fn bot_manager_ambition_get(state: BotManagerState, index: i32)
+    -> BotManagerAmbitionResult {
+    if index < 0 || index >= state.ambition_count {
+        return BotManagerAmbitionResult {
+            found: false, ambition: bot_manager_empty_ambition(),
+        }
+    }
+    BotManagerAmbitionResult {
+        found: true, ambition: state.ambitions[index.to_u64()],
+    }
+}
+
+pub fn bot_manager_ambition_allowed(ambition: BotManagerAmbition,
+                                    has_teams: bool, team_index: i32) -> bool {
+    if ambition.kind == BOT_MANAGER_AMBITION_NONE { return false }
+    if !has_teams { return true }
+    if team_index < 0 || team_index >= 32 { return false }
+    (ambition.team_mask & (1 << team_index.to_u32())) != 0
+}
+
+pub fn bot_manager_find_ambition(mut state: BotManagerState, has_teams: bool,
+                                 team_index: i32, player_index: i32,
+                                 bot_number: i32, kind: i16,
+                                 unavailable_object_index: i32,
+                                 from: [f32; 3], claim: bool, now: i64)
+    -> BotManagerGoalResult {
+    let invalid = BotManagerGoalResult {
+        found: false, ambition: bot_manager_empty_ambition(),
+    }
+    if bot_number <= 0 || bot_number.to_u32() > BOT_AMBITION_BOTS_MAX ||
+        player_index == BOT_MANAGER_NONE || team_index < 0 ||
+        team_index >= BOT_MANAGER_TEAMS.to_i32() ||
+        kind <= BOT_MANAGER_AMBITION_NONE ||
+        kind >= BOT_MANAGER_AMBITION_KINDS || now < 0 {
+        return invalid
+    }
+    let actor = BotAmbitionActor {
+        bot_number: bot_number.to_u32(),
+        player_key: player_index.to_u32(),
+        team_index: team_index.to_u32(),
+        has_teams: has_teams,
+        ranks_guards: false,
+    }
+    let scores: [BotAmbitionScore; 16] = [BotAmbitionScore {
+        utility: 0.0, distance: 0.0,
+    }; 16]
+    let index: u32 = 0
+    while index < state.ambition_count.to_u32() {
+        let candidate = state.ambitions[index.to_u64()]
+        if candidate.kind == kind &&
+            bot_manager_ambition_allowed(candidate, has_teams, team_index) {
+            let object_blocked = (kind == BOT_AMBITION_TAKE.to_i16() ||
+                kind == BOT_AMBITION_RETURN.to_i16()) &&
+                candidate.object_index == unavailable_object_index
+            if !object_blocked {
+                let distance = bot_manager_distance3d(from, candidate.position)
+                scores[index.to_u64()] = BotAmbitionScore {
+                    utility: 1.0, distance: distance * distance,
+                }
+            }
+        }
+        index += 1
+    }
+    let found = bot_ambitions_find(mut state.objective_claims, actor,
+        bot_ambition_type_for_kind(kind.to_u32()), scores, now, claim)
+    if !found.found || found.selected >= state.ambition_count.to_u32() {
+        return invalid
+    }
+    BotManagerGoalResult {
+        found: true,
+        ambition: state.ambitions[found.selected.to_u64()],
+    }
+}
+
+pub fn bot_manager_release_goal(mut state: BotManagerState, bot_number: i32,
+                                expected: Option<BotAmbitionIdentity>) {
+    if bot_number > 0 {
+        bot_ambitions_release(mut state.objective_claims,
+            bot_number.to_u32(), expected)
+    }
+}
+
+pub fn bot_manager_goal_claimed(state: BotManagerState, bot_number: i32,
+                                goal: BotManagerAmbition, now: i64) -> bool {
+    if bot_number <= 0 || bot_number.to_u32() > BOT_AMBITION_BOTS_MAX {
+        return false
+    }
+    let index: u32 = 0
+    while index < state.ambition_count.to_u32() {
+        let current = state.ambitions[index.to_u64()]
+        if bot_ambition_identity_equal(current.identity, goal.identity) {
+            let bit = 1 << (bot_number - 1).to_u32()
+            if current.slot_limit == BOT_AMBITION_UNLIMITED {
+                return (current.exclude_bots & bit) == 0 &&
+                    (current.all_bots || (current.include_bots & bit) != 0)
+            }
+            return bot_ambitions_has_claim(state.objective_claims,
+                bot_number.to_u32(), goal.identity, now)
+        }
+        index += 1
+    }
+    false
+}
+
+fn bot_manager_rule() -> BotAmbitionRule {
+    BotAmbitionRule {
+        type: 0, identity: bot_manager_empty_identity(),
+        team_mask: 0, include_bots: 0, exclude_bots: 0, specific_player: 0,
+        slot_limit: 0, all_bots: false,
+    }
+}
+
+// bot_manager_sync_ambitions: converts published manager ambitions to
+// BotAmbitionRules and replaces the objective claim table atomically.
+pub fn bot_manager_sync_ambitions(mut state: BotManagerState, now: i64) -> bool {
+    if state.ambition_count < 0 ||
+        state.ambition_count.to_u32() > BOT_MANAGER_AMBITIONS_MAX {
+        state.ambition_count = 0
+        bot_ambitions_reset(mut state.objective_claims)
+        return false
+    }
+    let rules: [BotAmbitionRule; 16] = [bot_manager_rule(); 16]
+    let index: u32 = 0
+    while index < state.ambition_count.to_u32() {
+        let goal = state.ambitions[index.to_u64()]
+        rules[index.to_u64()] = BotAmbitionRule {
+            type: bot_ambition_type_for_kind(goal.kind.to_u32()),
+            identity: goal.identity,
+            team_mask: goal.team_mask,
+            include_bots: goal.include_bots,
+            exclude_bots: goal.exclude_bots,
+            specific_player: goal.specific_player,
+            slot_limit: goal.slot_limit,
+            all_bots: goal.all_bots,
+        }
+        index += 1
+    }
+    if !bot_ambitions_publish(mut state.objective_claims, rules,
+        state.ambition_count.to_u32(), now) {
+        bot_ambitions_reset(mut state.objective_claims)
+        state.ambition_count = 0
+        return false
+    }
+    true
+}
+
+fn bot_manager_ctf_add(mut state: BotManagerState, kind: i16, team: i16,
+                       has_flag: bool, flag: BotManagerCtfFlag,
+                       position: [f32; 3], radius: f32, carrier: i32) -> bool {
+    if state.ambition_count < 0 ||
+        state.ambition_count.to_u32() >= BOT_MANAGER_AMBITIONS_MAX ||
+        team < 0 || team >= BOT_MANAGER_TEAMS.to_i16() {
+        return false
+    }
+    let goal = bot_manager_empty_ambition()
+    goal.kind = kind
+    goal.owner_team_index = if kind == BOT_AMBITION_TAKE.to_i16() ||
+        kind == BOT_AMBITION_DELIVER.to_i16() { 1 - team } else { team }
+    goal.acting_team_index = team
+    goal.team_mask = 1 << team.to_u32()
+    goal.object_index = if has_flag { flag.object_index } else { BOT_MANAGER_NONE }
+    goal.carrier_player_index = carrier
+    goal.position = position
+    goal.radius = radius
+    goal.value = bot_goal_policy_objective_value(kind.to_u32())
+    goal.identity.kind = kind.to_u32()
+    goal.identity.acting_team = team.to_u32()
+    goal.identity.object_key = goal.object_index.to_u32()
+    goal.identity.carrier_key = carrier.to_u32()
+    goal.identity.source_id = (kind.to_u32() * BOT_MANAGER_TEAMS) + team.to_u32()
+    goal.all_bots = true
+    goal.specific_player = if kind == BOT_AMBITION_DELIVER.to_i16() {
+        carrier.to_u32()
+    } else {
+        BOT_AMBITION_ANY_PLAYER
+    }
+    goal.slot_limit = if kind == BOT_AMBITION_TAKE.to_i16() ||
+        kind == BOT_AMBITION_RETURN.to_i16() {
+        1
+    } else {
+        BOT_AMBITION_UNLIMITED
+    }
+    state.ambitions[state.ambition_count.to_u64()] = goal
+    state.ambition_count += 1
+    true
+}
+
+// bot_manager_publish_ctf: standard CTF snapshot -> up to ten ambitions.
+pub fn bot_manager_publish_ctf(mut state: BotManagerState,
+                               snapshot: BotManagerCtfSnapshot) -> bool {
+    if !snapshot.can_score { return true }
+    let team: i16 = 0
+    while team < BOT_MANAGER_TEAMS.to_i16() {
+        let own = snapshot.flags[team.to_u64()]
+        let enemy = snapshot.flags[(1 - team).to_u64()]
+        if enemy.state == BOT_MANAGER_FLAG_CARRIED &&
+            !bot_manager_ctf_add(mut state, BOT_AMBITION_DELIVER.to_i16(),
+                team, true, enemy, own.stand,
+                BOT_MANAGER_CTF_DELIVER_RADIUS,
+                enemy.carrier_player_index) {
+            return false
+        }
+        if own.state == BOT_MANAGER_FLAG_CARRIED &&
+            !bot_manager_ctf_add(mut state, BOT_AMBITION_HUNT.to_i16(),
+                team, true, own, enemy.stand,
+                BOT_MANAGER_CTF_HUNT_RADIUS, own.carrier_player_index) {
+            return false
+        }
+        if own.state == BOT_MANAGER_FLAG_DROPPED &&
+            !bot_manager_ctf_add(mut state, BOT_AMBITION_RETURN.to_i16(),
+                team, true, own, own.position,
+                BOT_MANAGER_CTF_RETURN_RADIUS, BOT_MANAGER_NONE) {
+            return false
+        }
+        if (enemy.state == BOT_MANAGER_FLAG_HOME ||
+            enemy.state == BOT_MANAGER_FLAG_DROPPED) &&
+            !bot_manager_ctf_add(mut state, BOT_AMBITION_TAKE.to_i16(),
+                team, true, enemy, enemy.position,
+                BOT_MANAGER_CTF_TAKE_RADIUS, BOT_MANAGER_NONE) {
+            return false
+        }
+        if !bot_manager_ctf_add(mut state, BOT_AMBITION_GUARD.to_i16(), team,
+            false, bot_manager_empty_flag(), own.stand,
+            BOT_MANAGER_CTF_GUARD_RADIUS, BOT_MANAGER_NONE) {
+            return false
+        }
+        team += 1
+    }
+    true
+}
+
+// bot_manager_publish_ambitions: empty publication forces old mode/deleted
+// claims out; only CTF with bots.ctf enabled publishes goals here.
+pub fn bot_manager_publish(mut state: BotManagerState, has_teams: bool,
+                           is_ctf_variant: bool, ctf_enabled: bool,
+                           snapshot_valid: bool,
+                           snapshot: BotManagerCtfSnapshot,
+                           now: i64) -> bool {
+    let _ = has_teams
+    state.ambition_count = 0
+    if is_ctf_variant && ctf_enabled && snapshot_valid {
+        if !bot_manager_publish_ctf(mut state, snapshot) {
+            state.ambition_count = 0
+            bot_ambitions_reset(mut state.objective_claims)
+            return false
+        }
+    }
+    bot_manager_sync_ambitions(mut state, now)
+}
+
+pub fn bot_manager_ctf_snapshot_changed(previous: BotManagerCtfSnapshot,
+                                        current: BotManagerCtfSnapshot) -> bool {
+    let team: u64 = 0
+    while team < 2 {
+        let a = previous.flags[team]
+        let b = current.flags[team]
+        if a.state != b.state || a.object_index != b.object_index ||
+            a.carrier_player_index != b.carrier_player_index ||
+            current.scores[team] > previous.scores[team] ||
+            (current.returners[team] != 255 &&
+             current.return_events[team] != previous.return_events[team]) {
+            return true
+        }
+        team += 1
+    }
+    false
+}
+
+test "bot manager sightings report, refresh and expire" {
+    let state = bot_manager_new()
+    let targets: [BotManagerTarget; 128] = [BotManagerTarget {
+        exists: true, has_unit: true, dead: false, team_index: 1,
+    }; 128]
+    let pos: [f32; 3] = [10.0, 0.0, 0.0]
+    assert bot_manager_report_sighting(mut state, true, 0, 5, 2, pos, 100)
+    assert !bot_manager_report_sighting(mut state, true, 0, 5, 2, pos, 110)
+    assert bot_manager_report_sighting(mut state, true, 0, 5, 2,
+        [30.0, 0.0, 0.0], 111)
+    // Out-of-range team or FFA is ignored.
+    assert !bot_manager_report_sighting(mut state, false, 0, 5, 2, pos, 120)
+    assert !bot_manager_report_sighting(mut state, true, 2, 5, 2, pos, 120)
+    let from: [f32; 3] = [0.0, 0.0, 0.0]
+    let near = bot_manager_nearest_sighting(mut state, true, 0, from, 30,
+        targets, 120)
+    assert near.found && near.enemy_player_index == 5
+    assert near.position[0] == 30.0
+    // Expiry clears the stored sighting.
+    let expired = bot_manager_nearest_sighting(mut state, true, 0, from, 5,
+        targets, 200)
+    assert !expired.found
+    assert state.sightings[0][5].player_index == BOT_MANAGER_NONE
+    assert !bot_manager_report_sighting(mut state, true, 0, -1, 2, pos, 200)
+}
+
+test "bot manager item and seat claims are scoped and expire" {
+    let state = bot_manager_new()
+    assert bot_manager_claim_item(mut state, true, 0, 42, 1, 10, 100)
+    assert bot_manager_item_claimed_by_other(state, true, 0, 42, 2, 105)
+    assert !bot_manager_item_claimed_by_other(state, true, 0, 42, 1, 105)
+    assert !bot_manager_item_claimed_by_other(state, true, 1, 42, 2, 105)
+    assert !bot_manager_claim_item(mut state, true, 0, 42, 2, 10, 105)
+    assert bot_manager_claim_item(mut state, true, 0, 42, 1, 20, 105)
+    bot_manager_release_item(mut state, true, 0, 42, 1)
+    assert !bot_manager_item_claimed_by_other(state, true, 0, 42, 2, 106)
+    assert bot_manager_claim_item(mut state, true, 0, 43, 1, 5, 100)
+    assert !bot_manager_item_claimed_by_other(state, true, 0, 43, 2, 106)
+    // Seat key uses absolute vehicle index * 16 + seat.
+    assert bot_manager_claim_seat(mut state, true, 0, 65536 + 7, 2, 3, 25, 50)
+    assert bot_manager_seat_claimed_by_other(state, true, 0, 65536 + 7, 2, 4, 60)
+    assert bot_manager_vehicle_claimed_by_other(state, true, 0, 65536 + 7, 4, 60)
+    assert !bot_manager_vehicle_claimed_by_other(state, true, 0, 65536 + 7, 4, 80)
+    assert !bot_manager_claim_seat(mut state, true, 0, 7, 16, 2, 10, 60)
+    assert !bot_manager_claim_seat(mut state, true, 0, -1, 2, 2, 10, 60)
+    bot_manager_release_seat(mut state, true, 0, 7, 2, 3)
+    assert !bot_manager_seat_claimed_by_other(state, true, 0, 7, 2, 4, 60)
+    // release_bot frees all scopes/owners.
+    assert bot_manager_claim_item(mut state, true, 1, 99, 5, 100, 10)
+    bot_manager_release_bot(mut state, 1, 5)
+    assert !bot_manager_item_claimed_by_other(state, true, 1, 99, 6, 10)
+}
+
+test "bot manager publishes and selects ambitions" {
+    let state = bot_manager_new()
+    let snapshot = bot_manager_empty_snapshot()
+    snapshot.can_score = true
+    snapshot.flags[0].state = BOT_MANAGER_FLAG_HOME
+    snapshot.flags[0].object_index = 10
+    snapshot.flags[0].stand = [-5.0, 0.0, 0.0]
+    snapshot.flags[1].state = BOT_MANAGER_FLAG_DROPPED
+    snapshot.flags[1].object_index = 11
+    snapshot.flags[1].position = [5.0, 0.0, 0.0]
+    snapshot.flags[1].stand = [6.0, 0.0, 0.0]
+    assert bot_manager_publish(mut state, true, true, true, true, snapshot, 0)
+    // Team 0 sees the enemy's dropped flag: take + guard (2). Team 1 owns the
+    // dropped flag and sees the enemy at home: return + take + guard (3).
+    assert bot_manager_ambition_count(state) == 5
+    let from: [f32; 3] = [0.0, 0.0, 0.0]
+    let take = bot_manager_find_ambition(mut state, true, 0, 101, 1,
+        BOT_AMBITION_TAKE.to_i16(), -1, from, true, 0)
+    assert take.found
+    assert take.ambition.kind == BOT_AMBITION_TAKE.to_i16()
+    assert take.ambition.object_index == 11
+    assert bot_manager_goal_claimed(state, 1, take.ambition, 0)
+    // Second bot cannot claim the one-slot take while bot 1 owns it.
+    let blocked = bot_manager_find_ambition(mut state, true, 0, 102, 2,
+        BOT_AMBITION_TAKE.to_i16(), -1, from, true, 0)
+    assert !blocked.found
+    bot_manager_release_goal(mut state, 1, Option.Some(take.ambition.identity))
+    let second = bot_manager_find_ambition(mut state, true, 0, 102, 2,
+        BOT_AMBITION_TAKE.to_i16(), -1, from, true, 0)
+    assert second.found
+    // Guard is unlimited and allowed for both teams only in their mask.
+    let guard = bot_manager_find_ambition(mut state, true, 0, 101, 1,
+        BOT_AMBITION_GUARD.to_i16(), -1, from, true, 0)
+    assert guard.found && bot_manager_goal_claimed(state, 1, guard.ambition, 0)
+    let wrong_team = bot_manager_find_ambition(mut state, true, 1, 201, 1,
+        BOT_AMBITION_GUARD.to_i16(), -1, from, false, 0)
+    assert wrong_team.found
+    assert !bot_manager_ambition_allowed(guard.ambition, true, 1)
+    // Empty publication clears the claim table.
+    assert bot_manager_publish(mut state, true, false, false, false, snapshot, 1)
+    assert bot_manager_ambition_count(state) == 0
+    let gone = bot_manager_find_ambition(mut state, true, 0, 101, 1,
+        BOT_AMBITION_TAKE.to_i16(), -1, from, false, 1)
+    assert !gone.found
+    let _ = second
+}
+
+test "bot manager ctf snapshot detects state and score transitions" {
+    let previous = bot_manager_empty_snapshot()
+    let current = bot_manager_empty_snapshot()
+    assert !bot_manager_ctf_snapshot_changed(previous, current)
+    current.flags[0].state = BOT_MANAGER_FLAG_DROPPED
+    assert bot_manager_ctf_snapshot_changed(previous, current)
+    let scored = bot_manager_empty_snapshot()
+    scored.scores[1] = 1
+    assert bot_manager_ctf_snapshot_changed(previous, scored)
+    let returned = bot_manager_empty_snapshot()
+    returned.return_events[0] = 1
+    returned.returners[0] = 3
+    assert bot_manager_ctf_snapshot_changed(previous, returned)
+    returned.returners[0] = 255
+    assert !bot_manager_ctf_snapshot_changed(previous, returned)
+}

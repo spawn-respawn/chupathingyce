@@ -1,0 +1,38 @@
+namespace chupa.halo
+
+// Halo campaign jackal actor-type decision policy (port of
+// games/halo/campaign/ai/actor_type_jackal.c). The type's tag definition row
+// and its decide_action pre-transition plan are pure here; action handlers
+// live in actions.blood and actors.blood.
+
+pub const AI_TYPE_JACKAL_DEFINITION: AiActorTypeDefinitionRecord = AI_ACTOR_TYPE_JACKAL_DEFINITION
+
+pub fn ai_type_jackal_decision_plan() -> AiTypeDecisionPlan {
+    AiTypeDecisionPlan {
+        surprise_level: 1,
+        surprise_enabled: true,
+        panic: false,
+        berserk: true,
+        combat: true,
+        vehicle_entry: false,
+        vehicle_exit: false,
+        grenade: false,
+        danger_avoidance: true,
+        active_cover_seeking: true,
+        evasion: true,
+    }
+}
+
+test "actor type jackal decision plan" {
+    assert ai_actor_type_definition_name(AI_TYPE_JACKAL_DEFINITION) == "jackal"
+    let plan = ai_type_jackal_decision_plan()
+    assert plan.combat
+    assert plan.surprise_enabled == true
+    if plan.surprise_enabled { assert plan.surprise_level > 0 }
+    assert plan.panic == false
+    assert plan.berserk == true
+    assert plan.vehicle_entry == false
+    assert plan.grenade == false
+    assert plan.danger_avoidance == true
+    assert plan.active_cover_seeking == true
+}
