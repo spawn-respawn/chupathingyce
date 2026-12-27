@@ -52,6 +52,10 @@ Migrated:
 - `mcc_validate.blood` — portable MCC tag-validation policy: limits/depth,
   claim/alias ownership, field walking/corrections, stack traversal, tagc/devc
   handling and BSP validation (`compatibility/mcc_tag_validate.c`).
+- `tag_validate.blood` — shared Xbox/PC tag-validation engine over generated
+  schema tables: header/root/BSP checks, claim/ownership extents and overlap
+  passes, field walking/corrections/clamping, loader-boundary copy-out and
+  check-verdict dispatch (`tags/validation/tag_validate.c`).
 
 Still C (remaining Halo game layer, approximate sizes):
 

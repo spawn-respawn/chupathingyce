@@ -1554,6 +1554,17 @@
       "reference": [],
       "pins": {}
     },
+    "games/halo/blood/tag_validate.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/validation/tag_validate.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/validation/tag_validate.c": "fe0ca8315ee367851804d20955701a936ac37b81"
+      }
+    },
     "games/halo/multiplayer/game_engine.blood": {
       "kind": "implementation",
       "status": "not-extracted",
