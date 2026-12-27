@@ -71,6 +71,9 @@ Migrated:
   schema tables: header/root/BSP checks, claim/ownership extents and overlap
   passes, field walking/corrections/clamping, loader-boundary copy-out and
   check-verdict dispatch (`tags/validation/tag_validate.c`).
+- `triangle_strips.blood` — renderer triangle-strip iterator state and
+  alternate-winding triangle extraction over caller-owned index buffers
+  (`render/triangle_strips.c`).
 
 Still C (remaining Halo game layer, approximate sizes):
 

@@ -27,5 +27,7 @@ Package {
         "chupa_blood_halo_bot_decision_goal_policy_outputs",
         "chupa_blood_halo_bot_decision_score",
         "chupa_blood_halo_script_frames_convert",
+        "chupa_blood_halo_triangle_strip_iterator_new",
+        "chupa_blood_halo_triangle_strip_iterator_get_triangle",
     ] }
 }

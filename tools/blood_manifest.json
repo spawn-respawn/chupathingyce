@@ -1602,6 +1602,19 @@
         "games/halo/tags/validation/tag_validate.c": "fe0ca8315ee367851804d20955701a936ac37b81"
       }
     },
+    "games/halo/blood/triangle_strips.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/render/triangle_strips.c",
+        "games/halo/render/triangle_strips.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/render/triangle_strips.c": "8dbf050ea3bda44b245c76aa9c696047b55fe4b5",
+        "games/halo/render/triangle_strips.h": "ad6ad67a8ab70b9558763e5dd4b73efc3f465bc9"
+      }
+    },
     "games/halo/multiplayer/game_engine.blood": {
       "kind": "implementation",
       "status": "not-extracted",
