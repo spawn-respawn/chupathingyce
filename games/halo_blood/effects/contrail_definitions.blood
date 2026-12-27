@@ -35,6 +35,20 @@ pub const CONTRAIL_DEF_POINT_STATE_SIZE: u32 = 0x68
 pub const CONTRAIL_DEF_DEFINITION_SIZE: u32 = 0x144
 pub const CONTRAIL_DEF_STATES_OFFSET: u32 = 0x138
 
+// tag_reference_definition default for contrail_definitions.c's
+// global_contrail_reference: { 0, 'cont', NULL }.
+pub const CONTRAIL_DEFINITIONS_REFERENCE_FLAGS: u32 = 0
+pub const CONTRAIL_DEFINITIONS_REFERENCE_GROUP_TAG: u32 =
+    CONTRAIL_DEFINITION_TAG
+pub const CONTRAIL_DEFINITIONS_REFERENCE_GROUP_TAGS: u64 = 0
+
+@repr(C) @derive(Copy)
+pub struct ContrailTagReferenceDefinition {
+    flags: u32,
+    group_tag: u32,
+    group_tags: u64,
+}
+
 @repr(C) @derive(Copy)
 pub struct ContrailDefArgbColor {
     alpha: f32,
@@ -75,6 +89,26 @@ pub struct ContrailDefinition {
     first_sequence_index: i16,
     sequence_count: i16,
     shader_map_index: i32,
+}
+
+pub fn contrail_tag_reference_default() -> ContrailTagReferenceDefinition {
+    ContrailTagReferenceDefinition {
+        flags: CONTRAIL_DEFINITIONS_REFERENCE_FLAGS,
+        group_tag: CONTRAIL_DEFINITIONS_REFERENCE_GROUP_TAG,
+        group_tags: CONTRAIL_DEFINITIONS_REFERENCE_GROUP_TAGS,
+    }
+}
+
+pub fn contrail_tag_reference_flags() -> u32 {
+    CONTRAIL_DEFINITIONS_REFERENCE_FLAGS
+}
+
+pub fn contrail_tag_reference_group_tag() -> u32 {
+    CONTRAIL_DEFINITIONS_REFERENCE_GROUP_TAG
+}
+
+pub fn contrail_tag_reference_group_tags() -> u64 {
+    CONTRAIL_DEFINITIONS_REFERENCE_GROUP_TAGS
 }
 
 pub fn contrail_def_argb_color_new(alpha: f32, red: f32, green: f32,
@@ -193,4 +227,48 @@ test "contrail definition sequence window validation" {
     assert contrail_definition_sequence_valid(2, 3, 6, 4)
     assert !contrail_definition_sequence_valid(4, 3, 6, 4)
     assert !contrail_definition_sequence_valid(2, 3, 6, 5)
+}
+
+// ---------------------------------------------------------------------------
+// C ABI bridge for wiring effects/contrail_definitions.c to Blood. The C shim
+// keeps the legacy global symbol and static-initialises it from the exported
+// ABI-defined reference values.
+
+@export("chupa_blood_halo_contrail_definitions_reference")
+pub fn ffi_contrail_definitions_reference(
+    mut out: [ContrailTagReferenceDefinition]) {
+    if out.len() == 0 { return }
+    out[0] = contrail_tag_reference_default()
+}
+
+@export("chupa_blood_halo_contrail_definitions_reference_flags")
+pub fn ffi_contrail_definitions_reference_flags() -> u32 {
+    contrail_tag_reference_flags()
+}
+
+@export("chupa_blood_halo_contrail_definitions_reference_group_tag")
+pub fn ffi_contrail_definitions_reference_group_tag() -> u32 {
+    contrail_tag_reference_group_tag()
+}
+
+@export("chupa_blood_halo_contrail_definitions_reference_group_tags")
+pub fn ffi_contrail_definitions_reference_group_tags() -> u64 {
+    contrail_tag_reference_group_tags()
+}
+
+test "contrail definitions tag reference ABI values" {
+    let reference = contrail_tag_reference_default()
+    assert reference.flags == 0
+    assert reference.group_tag == CONTRAIL_DEFINITION_TAG
+    assert reference.group_tags == 0
+    let out: [ContrailTagReferenceDefinition; 1] =
+        [ContrailTagReferenceDefinition {
+            flags: 9, group_tag: 8, group_tags: 7,
+        }]
+    ffi_contrail_definitions_reference(mut out)
+    assert out[0].flags == 0 && out[0].group_tag == 0x636f6e74 &&
+        out[0].group_tags == 0
+    assert ffi_contrail_definitions_reference_flags() == 0
+    assert ffi_contrail_definitions_reference_group_tag() == 0x636f6e74
+    assert ffi_contrail_definitions_reference_group_tags() == 0
 }

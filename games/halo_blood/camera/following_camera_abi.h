@@ -27,8 +27,12 @@ struct chupa_halo_following_camera_control {
     struct chupa_halo_camera_euler2 facing_delta;
 };
 
+/* Matches camera/following_camera.c's private camera_track_control_point so a
+ * C control-point block can be passed directly as a Blood slice. */
 struct chupa_halo_following_camera_track_point {
     struct chupa_halo_camera_vector3 position;
+    struct chupa_halo_camera_quaternion orientation;
+    int32_t unused[8];
 };
 
 struct chupa_halo_following_camera_unit_input {

@@ -52,7 +52,7 @@ pub fn sound_file_aiff_info_get(data: [u8], mut info: [SoundFileInfo]) -> bool {
     let result = false
     let mut_position: i64 = SOUND_AIFF_CONTAINER_HEADER_SIZE
     let length = data.len().to_i64()
-    while mut_position + 8 <= length {
+    while mut_position >= 0 && mut_position + 8 <= length {
         let base = mut_position.to_u64()
         let is_comm = sound_bytes_eq(data, base, b"COMM")
         let data_size = sound_read_i32_be(data, base + 4)
@@ -88,7 +88,7 @@ pub fn sound_file_aiff_raw_data_get(data: [u8], mut size: [i32],
     let mut_position: i64 = SOUND_AIFF_CONTAINER_HEADER_SIZE
     let length = data.len().to_i64()
     let mut_result = false
-    while mut_position + 8 <= length {
+    while mut_position >= 0 && mut_position + 8 <= length {
         let base = mut_position.to_u64()
         let is_ssnd = sound_bytes_eq(data, base, b"SSND")
         let data_size = sound_read_i32_be(data, base + 4)

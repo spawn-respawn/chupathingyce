@@ -82,6 +82,35 @@ pub fn scripted_camera_update_input_empty() -> ScriptedCameraUpdateInput {
     }
 }
 
+@repr(C) @derive(Copy)
+pub struct ScriptedCameraAnimationPlan {
+    frame_index: i32,
+    next_frame_index: i32,
+    next_needed: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScriptedCameraHostUpdate {
+    speed: f32,
+    paused: u8,
+    point_object_valid: u8,
+    interpolation_enabled: u8,
+    pad_a: u8,
+    point_object_position: CameraPoint3,
+    animation_frame_count: i32,
+    animation_next_valid: u8,
+    pad_b: [u8; 3],
+    animation_current: CameraMatrix4x3,
+    animation_next: CameraMatrix4x3,
+    first_person_valid: u8,
+    pad_c: [u8; 3],
+    first_person_command: CameraCommand,
+    dead_unit_valid: u8,
+    pad_d: [u8; 3],
+    dead_command: CameraExtendedCommand,
+}
+
 fn scripted_camera_ticks_now(game_time_initialized: bool, game_time: i32) -> i32 {
     if game_time_initialized { game_time } else { -1 }
 }
@@ -173,6 +202,28 @@ pub fn scripted_camera_object_is_first_person_camera(
 fn scripted_transition_seconds(transition_time: u16) -> f32 {
     let signed = transition_time.to_i16().to_i32()
     (signed / CAMERA_SCRIPT_TICKS_PER_SECOND).to_f32()
+}
+
+pub fn scripted_camera_animation_plan(timer: f32, frame_count: i32)
+    -> ScriptedCameraAnimationPlan {
+    let position = frame_count.to_f32() - timer * 30.0
+    let frame = position.to_i16()
+    let frame_index: i32 = if frame < 0 {
+        0
+    } else if frame.to_i32() > frame_count - 1 {
+        frame_count - 1
+    } else {
+        frame.to_i32()
+    }
+    let next_needed = position >= 0.0 &&
+        position < (frame_count - 1).to_f32() &&
+        position - frame.to_f32() > 0.0
+    ScriptedCameraAnimationPlan {
+        frame_index: frame_index,
+        next_frame_index: frame.to_i32() + 1,
+        next_needed: if next_needed { 1 } else { 0 },
+        pad: [0, 0, 0],
+    }
 }
 
 pub fn scripted_camera_set_point(mut state: ScriptedCameraGlobals,
@@ -280,17 +331,13 @@ fn scripted_command_into_extended(command: CameraCommand,
     result.timer = command.timer
 }
 
-fn scripted_camera_animation_between_frames(frames: [CameraMatrix4x3],
-                                            position: f32,
-                                            mut root: CameraMatrix4x3) {
-    let frame_count = frames.len().to_i64()
+fn scripted_camera_animation_blend_next(next: CameraMatrix4x3, position: f32,
+                                         frame_count: i32,
+                                         mut root: CameraMatrix4x3) {
     if !(position >= 0.0) || position >= (frame_count - 1).to_f32() { return }
     let frame = position.to_i16()
     let along = position - frame.to_f32()
     if along <= 0.0 { return }
-    let next_index = frame.to_i64() + 1
-    if next_index >= frames.len().to_i64() { return }
-    let next = frames[next_index.to_u64()]
     let moved = CameraVector3 {
         i: next.position.x - root.position.x,
         j: next.position.y - root.position.y,
@@ -316,6 +363,20 @@ fn scripted_camera_animation_between_frames(frames: [CameraMatrix4x3],
     let (normalized_up, _) = cam_vec_normalize(root.up)
     root.up = normalized_up
     root.left = cam_vec_cross(root.up, root.forward)
+}
+
+fn scripted_camera_animation_between_frames(frames: [CameraMatrix4x3],
+                                            position: f32,
+                                            mut root: CameraMatrix4x3) {
+    let frame_count = frames.len().to_i64()
+    if !(position >= 0.0) || position >= (frame_count - 1).to_f32() { return }
+    let frame = position.to_i16()
+    if position - frame.to_f32() <= 0.0 { return }
+    let next_index = frame.to_i64() + 1
+    if next_index >= frames.len().to_i64() { return }
+    let next = frames[next_index.to_u64()]
+    scripted_camera_animation_blend_next(next, position,
+        frame_count.to_i32(), mut root)
 }
 
 pub fn scripted_camera_update(mut state: ScriptedCameraGlobals,
@@ -416,6 +477,80 @@ pub fn scripted_camera_update(mut state: ScriptedCameraGlobals,
             }
             dead_camera_update(mut camera, dead_controls, dead_update_input,
                 dead_players, mut result)
+        }
+    }
+    state.timer = cam_max(0.0,
+        state.timer - input.speed * controls.seconds_elapsed)
+    state.first_update = 0
+}
+
+pub fn scripted_camera_update_resolved(mut state: ScriptedCameraGlobals,
+                                       controls: ScriptedCameraControl,
+                                       input: ScriptedCameraHostUpdate,
+                                       mut result: CameraExtendedCommand) {
+    result.flags = 8
+    if input.paused != 0 {
+        result.flags |= 32
+    } else {
+        result.flags &= ~32
+    }
+    if state.mode == CAMERA_SCRIPT_MODE_POINT {
+        if state.relative_object_index == -1 || input.point_object_valid != 0 {
+            result.timer = if input.speed != 0.0 {
+                state.timer / input.speed
+            } else { 0.0 }
+            result.field_of_view = state.field_of_view
+            result.forward = state.forward
+            result.up = state.up
+            if state.relative_object_index != -1 {
+                let angle = cam_atan2(result.forward.j, result.forward.i)
+                let point_vector = CameraVector3 {
+                    i: state.point.x, j: state.point.y, k: state.point.z,
+                }
+                let mut_dot = cam_vec_dot(point_vector, result.forward)
+                if mut_dot > 0.0 { mut_dot = 0.0 }
+                result.depth = -mut_dot
+                result.position = input.point_object_position
+                let offset = CameraVector3 {
+                    i: state.point.x - mut_dot * result.forward.i,
+                    j: state.point.y - mut_dot * result.forward.j,
+                    k: state.point.z - mut_dot * result.forward.k,
+                }
+                result.position_timer = 0.0
+                result.position_flags = 1
+                let sine_value = cam_sin(angle)
+                let cosine_value = cam_cos(angle)
+                result.offset.i = offset.i * cosine_value + sine_value * offset.j
+                result.offset.j = sine_value * offset.i - cosine_value * offset.j
+                result.offset.k = offset.k
+                result.flags |= 1
+            } else {
+                result.position = state.point
+                result.flags |= 1
+            }
+        }
+    } else if state.mode == CAMERA_SCRIPT_MODE_ANIMATION {
+        let root = input.animation_current
+        let position = input.animation_frame_count.to_f32() - state.timer * 30.0
+        if input.interpolation_enabled != 0 && input.animation_next_valid != 0 {
+            scripted_camera_animation_blend_next(input.animation_next,
+                position, input.animation_frame_count, mut root)
+        }
+        result.forward = root.forward
+        result.up = root.up
+        result.field_of_view = cam_degrees_to_radians(70.0)
+        result.position = root.position
+        result.depth = 0.0
+        result.timer = 0.0
+        result.flags |= 1
+    } else if state.mode == CAMERA_SCRIPT_MODE_FIRST_PERSON {
+        if input.first_person_valid != 0 {
+            scripted_command_into_extended(input.first_person_command,
+                mut result)
+        }
+    } else if state.mode == CAMERA_SCRIPT_MODE_DEAD {
+        if input.dead_unit_valid != 0 {
+            result = input.dead_command
         }
     }
     state.timer = cam_max(0.0,
@@ -764,6 +899,26 @@ pub fn scripted_camera_set_animation_by_name(
     true
 }
 
+pub fn scripted_camera_set_animation_by_name_from_script_cut(
+    mut state: ScriptedCameraGlobals, mut ticks: ScriptedCameraTicks,
+    animation_graph_index: i32, graph_node_count: i32,
+    names_flat: [u8], name_stride: u64, animation_name: [u8],
+    frame_counts: [i32], game_time_initialized: bool, game_time: i32) -> u8 {
+    let saved_first_update = state.first_update
+    state.first_update = 0
+    let ok = scripted_camera_set_animation_by_name(mut state, mut ticks,
+        animation_graph_index, graph_node_count, names_flat, name_stride,
+        animation_name, frame_counts, game_time_initialized, game_time)
+    let cut = if state.first_update != 0 {
+        if state.enabled != 0 { 1 } else { 0 }
+    } else {
+        state.first_update = saved_first_update
+        0
+    }
+    let _ = ok
+    cut
+}
+
 @export("chupa_blood_halo_scripted_camera_name_equal")
 pub fn ffi_scripted_camera_name_equal(candidate: [u8], target: [u8]) -> bool {
     scripted_camera_name_equal(candidate, target)
@@ -848,4 +1003,57 @@ pub fn ffi_scripted_camera_control_from_script(
     state[0] = state_value
     ticks[0] = ticks_value
     result
+}
+
+@export("chupa_blood_halo_scripted_camera_animation_plan")
+pub fn ffi_scripted_camera_animation_plan(timer: f32, frame_count: i32,
+                                          mut out: [ScriptedCameraAnimationPlan]) {
+    if out.len() == 0 { return }
+    out[0] = scripted_camera_animation_plan(timer, frame_count)
+}
+
+@export("chupa_blood_halo_scripted_camera_update_resolved")
+pub fn ffi_scripted_camera_update_resolved(
+    mut state: [ScriptedCameraGlobals], controls: [ScriptedCameraControl],
+    input: [ScriptedCameraHostUpdate], mut result: [CameraExtendedCommand]) {
+    if state.len() == 0 || controls.len() == 0 || input.len() == 0 ||
+        result.len() == 0 { return }
+    let state_value = state[0]
+    let result_value = result[0]
+    scripted_camera_update_resolved(mut state_value, controls[0], input[0],
+        mut result_value)
+    state[0] = state_value
+    result[0] = result_value
+}
+
+@export("chupa_blood_halo_scripted_camera_set_animation_by_name_from_script_cut")
+pub fn ffi_scripted_camera_set_animation_by_name_from_script_cut(
+    mut state: [ScriptedCameraGlobals], mut ticks: [ScriptedCameraTicks],
+    animation_graph_index: i32, graph_node_count: i32,
+    names_flat: [u8], name_stride: u64, animation_name: [u8],
+    frame_counts: [i32], game_time_initialized: u8, game_time: i32) -> u8 {
+    if state.len() == 0 || ticks.len() == 0 { return 0 }
+    let state_value = state[0]
+    let ticks_value = ticks[0]
+    let result = scripted_camera_set_animation_by_name_from_script_cut(
+        mut state_value, mut ticks_value, animation_graph_index,
+        graph_node_count, names_flat, name_stride, animation_name,
+        frame_counts, game_time_initialized != 0, game_time)
+    state[0] = state_value
+    ticks[0] = ticks_value
+    result
+}
+
+@export("chupa_blood_halo_scripted_camera_next_camera_point")
+pub fn ffi_scripted_camera_next_camera_point(
+    state: [ScriptedCameraGlobals]) -> i16 {
+    if state.len() == 0 { return -1 }
+    scripted_camera_next_camera_point(state[0])
+}
+
+@export("chupa_blood_halo_scripted_camera_object_relative_to")
+pub fn ffi_scripted_camera_object_relative_to(
+    state: [ScriptedCameraGlobals]) -> i32 {
+    if state.len() == 0 { return -1 }
+    scripted_camera_object_relative_to(state[0])
 }

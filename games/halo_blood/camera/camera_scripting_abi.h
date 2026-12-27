@@ -165,4 +165,56 @@ uint8_t chupa_blood_halo_scripted_camera_control_from_script(
     uint8_t scripted, uint8_t following, int16_t perspective,
     uint8_t game_time_initialized, int32_t game_time);
 
+struct chupa_halo_scripted_camera_animation_plan {
+    int32_t frame_index;
+    int32_t next_frame_index;
+    uint8_t next_needed;
+    uint8_t pad[3];
+};
+
+struct chupa_halo_scripted_camera_host_update {
+    float speed;
+    uint8_t paused;
+    uint8_t point_object_valid;
+    uint8_t interpolation_enabled;
+    uint8_t pad_a;
+    struct chupa_halo_camera_point3 point_object_position;
+    int32_t animation_frame_count;
+    uint8_t animation_next_valid;
+    uint8_t pad_b[3];
+    struct chupa_halo_camera_matrix4x3 animation_current;
+    struct chupa_halo_camera_matrix4x3 animation_next;
+    uint8_t first_person_valid;
+    uint8_t pad_c[3];
+    struct chupa_halo_camera_command first_person_command;
+    uint8_t dead_unit_valid;
+    uint8_t pad_d[3];
+    struct chupa_halo_camera_extended_command dead_command;
+};
+
+void chupa_blood_halo_scripted_camera_animation_plan(
+    float timer, int32_t frame_count,
+    struct chupa_halo_scripted_camera_animation_plan *out, size_t out_len);
+
+void chupa_blood_halo_scripted_camera_update_resolved(
+    struct chupa_halo_scripted_camera_globals *state, size_t state_len,
+    const struct chupa_halo_scripted_camera_control *controls, size_t controls_len,
+    const struct chupa_halo_scripted_camera_host_update *input, size_t input_len,
+    struct chupa_halo_camera_extended_command *result, size_t result_len);
+
+uint8_t chupa_blood_halo_scripted_camera_set_animation_by_name_from_script_cut(
+    struct chupa_halo_scripted_camera_globals *state, size_t state_len,
+    struct chupa_halo_scripted_camera_ticks *ticks, size_t ticks_len,
+    int32_t animation_graph_index, int32_t graph_node_count,
+    const uint8_t *names_flat, size_t names_flat_len, uint64_t name_stride,
+    const uint8_t *animation_name, size_t animation_name_len,
+    const int32_t *frame_counts, size_t frame_counts_len,
+    uint8_t game_time_initialized, int32_t game_time);
+
+int16_t chupa_blood_halo_scripted_camera_next_camera_point(
+    const struct chupa_halo_scripted_camera_globals *state, size_t state_len);
+
+int32_t chupa_blood_halo_scripted_camera_object_relative_to(
+    const struct chupa_halo_scripted_camera_globals *state, size_t state_len);
+
 #endif

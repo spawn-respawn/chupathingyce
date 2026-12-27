@@ -103,6 +103,20 @@ pub const EFFECT_DEF_PARTICLES_SIZE: u32 = 0xE8
 pub const EFFECT_DEF_PARTICLES_COUNT_OFFSET: u32 = 0x6C
 pub const EFFECT_DEF_PARTICLES_SCALES_OFFSET: u32 = 0xE0
 
+// tag_reference_definition default for effect_definitions.c's
+// global_effect_reference: { 0, 'effe', NULL }.
+pub const EFFECT_DEFINITIONS_REFERENCE_FLAGS: u32 = 0
+pub const EFFECT_DEFINITIONS_REFERENCE_GROUP_TAG: u32 =
+    EFFECT_DEFINITION_TAG
+pub const EFFECT_DEFINITIONS_REFERENCE_GROUP_TAGS: u64 = 0
+
+@repr(C) @derive(Copy)
+pub struct EffectTagReferenceDefinition {
+    flags: u32,
+    group_tag: u32,
+    group_tags: u64,
+}
+
 @repr(C) @derive(Copy)
 pub struct EffectRgbColor {
     red: f32,
@@ -186,6 +200,26 @@ pub struct EffectParticlesDefinition {
     tint_upper_bound: EffectArgbColor,
     scale_a_flags: u32,
     scale_b_flags: u32,
+}
+
+pub fn effect_tag_reference_default() -> EffectTagReferenceDefinition {
+    EffectTagReferenceDefinition {
+        flags: EFFECT_DEFINITIONS_REFERENCE_FLAGS,
+        group_tag: EFFECT_DEFINITIONS_REFERENCE_GROUP_TAG,
+        group_tags: EFFECT_DEFINITIONS_REFERENCE_GROUP_TAGS,
+    }
+}
+
+pub fn effect_tag_reference_flags() -> u32 {
+    EFFECT_DEFINITIONS_REFERENCE_FLAGS
+}
+
+pub fn effect_tag_reference_group_tag() -> u32 {
+    EFFECT_DEFINITIONS_REFERENCE_GROUP_TAG
+}
+
+pub fn effect_tag_reference_group_tags() -> u64 {
+    EFFECT_DEFINITIONS_REFERENCE_GROUP_TAGS
 }
 
 pub fn effect_rgb_color_new(red: f32, green: f32, blue: f32)
@@ -328,4 +362,48 @@ test "effect definition event, particle flags and scaling bits" {
     assert EFFECT_PARTICLE_SCALE_TINT_BIT == 11
     assert EFFECT_PART_SCALE_TYPE_BIT == 5
     assert particles.count_lower_bound == 0
+}
+
+// ---------------------------------------------------------------------------
+// C ABI bridge for wiring effects/effect_definitions.c to Blood. The C shim
+// keeps the legacy global symbol and static-initialises it from the exported
+// ABI-defined reference values.
+
+@export("chupa_blood_halo_effect_definitions_reference")
+pub fn ffi_effect_definitions_reference(
+    mut out: [EffectTagReferenceDefinition]) {
+    if out.len() == 0 { return }
+    out[0] = effect_tag_reference_default()
+}
+
+@export("chupa_blood_halo_effect_definitions_reference_flags")
+pub fn ffi_effect_definitions_reference_flags() -> u32 {
+    effect_tag_reference_flags()
+}
+
+@export("chupa_blood_halo_effect_definitions_reference_group_tag")
+pub fn ffi_effect_definitions_reference_group_tag() -> u32 {
+    effect_tag_reference_group_tag()
+}
+
+@export("chupa_blood_halo_effect_definitions_reference_group_tags")
+pub fn ffi_effect_definitions_reference_group_tags() -> u64 {
+    effect_tag_reference_group_tags()
+}
+
+test "effect definitions tag reference ABI values" {
+    let reference = effect_tag_reference_default()
+    assert reference.flags == 0
+    assert reference.group_tag == EFFECT_DEFINITION_TAG
+    assert reference.group_tags == 0
+    let out: [EffectTagReferenceDefinition; 1] =
+        [EffectTagReferenceDefinition {
+            flags: 9, group_tag: 8, group_tags: 7,
+        }]
+    ffi_effect_definitions_reference(mut out)
+    assert out[0].flags == 0 && out[0].group_tag == 0x65666665 &&
+        out[0].group_tags == 0
+    assert ffi_effect_definitions_reference_flags() == 0
+    assert ffi_effect_definitions_reference_group_tag() == 0x65666665
+    assert ffi_effect_definitions_reference_group_tags() == 0
 }

@@ -10,10 +10,30 @@ namespace chupa.halo
 
 pub const GAME_SOUND_NONE: i32 = -1
 pub const GAME_SOUND_MAXIMUM_CLUSTER_SOUND_DISTANCE: f32 = 256.0
-pub const GAME_SOUND_MAXIMUM_GAME_LOOPING_SOUNDS: u32 = 1024
+pub const GAME_SOUND_MAXIMUM_GAME_LOOPING_SOUNDS: u32 = 4096
+pub const GAME_SOUND_LOOPING_DATUM_BYTES: u32 = 0x34
+pub const GAME_SOUND_GLOBALS_BYTES: u32 = 8
 pub const GAME_SOUND_CLUSTER_SOUND_DISTANCE_UNREACHABLE_BIT: u32 = 7
 pub const GAME_SOUND_CLUSTER_SOUND_DISTANCE_VALUE_MASK: i32 = 0x7f
 pub const GAME_SOUND_OBSTRUCTION_CACHE_SLOTS: u32 = 128
+pub const GAME_SOUND_OBJECT_CONNECTED_TO_MAP_BIT: u32 = 11
+pub const GAME_SOUND_UNIT_OBJECT_MASK: u32 = 3
+pub const GAME_SOUND_OBSTRUCTION_COLLISION_FLAGS: u32 = 0xc0e1
+pub const GAME_SOUND_CLEAR_ACTION_CLEAR_DEFINITION: u32 = 1
+pub const GAME_SOUND_CLEAR_ACTION_VALIDATE_RUNTIME: u32 = 2
+pub const GAME_SOUND_CLEAR_ACTION_SCRIPTED_MISSING: u32 = 4
+pub const GAME_SOUND_DELETE_POLICY_RUNTIME_CONFLICT: u32 = 1
+pub const GAME_SOUND_DELETE_POLICY_VALIDATE_RUNTIME: u32 = 2
+pub const GAME_SOUND_RESTORE_ACTION_SET_RUNTIME: i32 = 1
+pub const GAME_SOUND_RESTORE_ACTION_DELETE_DATUM: i32 = 2
+pub const GAME_SOUND_UPDATE_BRANCH_UNATTACHED: i32 = 0
+pub const GAME_SOUND_UPDATE_BRANCH_TRY_OBJECT: i32 = 1
+pub const GAME_SOUND_UPDATE_BRANCH_OBJECT: i32 = 2
+pub const GAME_SOUND_LOOPING_NEW_SKIP: i32 = 0
+pub const GAME_SOUND_LOOPING_NEW_UNATTACHED: i32 = 1
+pub const GAME_SOUND_LOOPING_NEW_MARKER: i32 = 2
+pub const GAME_SOUND_SCALE_MINIMUM: f32 = 0.0
+pub const GAME_SOUND_SCALE_MAXIMUM: f32 = 1.0
 
 pub const GAME_SOUND_LOOPING_FLAG_UNATTACHED: u32 = 1
 pub const GAME_SOUND_LOOPING_FLAG_UNATTACHED_STOP: u32 = 2
@@ -34,6 +54,7 @@ pub const GAME_SOUND_REFRESH_LOOP: i16 = 1
 pub const GAME_SOUND_REFRESH_STOP: i16 = 2
 pub const GAME_SOUND_REFRESH_NONE: i16 = -1
 
+pub const GAME_SOUND_LOOPING_FAKE_IMPULSE_BIT: u32 = 2
 pub const GAME_SOUND_LOOPING_STOPS_MUSIC_BIT: u32 = 4
 pub const GAME_SOUND_LOOPING_RUNTIME_MAXIMUM_DISTANCE_FADE: f32 = 4.0
 
@@ -65,7 +86,9 @@ pub struct GameSoundVector3 {
 
 @repr(C) @derive(Copy)
 pub struct GameSoundGameLocation {
+    leaf_index: i32,
     cluster_index: i16,
+    bonus: u16,
 }
 
 @repr(C) @derive(Copy)
@@ -97,8 +120,8 @@ pub struct GameSoundAttachmentData {
 
 @repr(C) @derive(Copy)
 pub struct GameSoundLoopingDatum {
+    header: i16,
     state: i16,
-    pad_2: i16,
     flags: u32,
     scale: f32,
     definition_index: i32,
@@ -166,6 +189,28 @@ pub struct GameSoundImpulseSource {
     source: GameSoundSource,
 }
 
+@repr(C) @derive(Copy)
+pub struct GameSoundMatrix4x3 {
+    scale: f32,
+    forward: GameSoundVector3,
+    left: GameSoundVector3,
+    up: GameSoundVector3,
+    position: GameSoundPoint3,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameSoundInitPlan {
+    looping_sound_capacity: i32,
+    looping_datum_size: i32,
+    globals_size: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameSoundObstruction {
+    obstruction: f32,
+    occlusion: f32,
+}
+
 pub fn game_sound_point3(x: f32, y: f32, z: f32) -> GameSoundPoint3 {
     GameSoundPoint3 { x: x, y: y, z: z }
 }
@@ -174,12 +219,20 @@ pub fn game_sound_vector3(i: f32, j: f32, k: f32) -> GameSoundVector3 {
     GameSoundVector3 { i: i, j: j, k: k }
 }
 
+pub fn game_sound_game_location(cluster_index: i16) -> GameSoundGameLocation {
+    GameSoundGameLocation {
+        leaf_index: 0,
+        cluster_index: cluster_index,
+        bonus: 0,
+    }
+}
+
 pub fn game_sound_location_empty() -> GameSoundLocation {
     GameSoundLocation {
         position: GameSoundPoint3 { x: 0.0, y: 0.0, z: 0.0 },
-        forward: GameSoundVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        forward: GameSoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
         translational_velocity: GameSoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
-        game_location: GameSoundGameLocation { cluster_index: -1 },
+        game_location: game_sound_game_location(-1),
     }
 }
 
@@ -197,8 +250,8 @@ pub fn game_sound_source_empty() -> GameSoundSource {
 
 pub fn game_sound_looping_datum_empty() -> GameSoundLoopingDatum {
     GameSoundLoopingDatum {
+        header: 0,
         state: GAME_SOUND_LOOPING_STATE_INACTIVE,
-        pad_2: 0,
         flags: 0,
         scale: 0.0,
         definition_index: GAME_SOUND_NONE,
@@ -207,7 +260,7 @@ pub fn game_sound_looping_datum_empty() -> GameSoundLoopingDatum {
         function_index: 0,
         node_index: 0,
         position: GameSoundPoint3 { x: 0.0, y: 0.0, z: 0.0 },
-        forward: GameSoundVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        forward: GameSoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
     }
 }
 
@@ -389,20 +442,26 @@ pub fn game_sound_obstruction_cache_lookup(
     (hit, entry)
 }
 
-// game_looping_sound_new: returns (created, new datum). marker_name_present
-// models the non-null marker-name precondition; marker_found is the host's
-// object_get_marker_by_name result for attached sounds.
+// game_looping_sound_new: tells the adapter whether a marker lookup is
+// needed and builds the new datum once the host lookup result is known.
+pub fn game_sound_looping_new_query(
+    definition_index: i32,
+    object_index: i32) -> i32 {
+    if definition_index == -1 { return GAME_SOUND_LOOPING_NEW_SKIP }
+    if object_index == -1 { return GAME_SOUND_LOOPING_NEW_UNATTACHED }
+    GAME_SOUND_LOOPING_NEW_MARKER
+}
+
 pub fn game_sound_looping_sound_new(
     definition_index: i32,
     object_index: i32,
-    marker_name_present: bool,
     marker_found: bool,
     function_index: i16,
     marker_node_index: i16,
     marker_position: GameSoundPoint3,
     marker_forward: GameSoundVector3) -> (bool, GameSoundLoopingDatum) {
     let datum = game_sound_looping_datum_empty()
-    if !marker_name_present || definition_index == -1 {
+    if definition_index == -1 {
         return (false, datum)
     }
     if object_index != -1 && !marker_found {
@@ -444,6 +503,12 @@ pub fn game_sound_unattached_looping_sound_stop(
     mut datum: [GameSoundLoopingDatum]) {
     if datum.len() == 0 { return }
     datum[0].flags |= GAME_SOUND_LOOPING_FLAG_UNATTACHED_STOP
+}
+
+pub fn game_sound_scripted_looping_mark_scripted(
+    mut datum: [GameSoundLoopingDatum]) {
+    if datum.len() == 0 { return }
+    datum[0].flags |= GAME_SOUND_LOOPING_FLAG_SCRIPTED
 }
 
 // scripted_looping_sound_stop_internal: clears the scripted flag, marks the
@@ -692,6 +757,785 @@ pub fn game_sound_attachment_data(
     }
 }
 
+pub fn game_sound_initialize_plan(maximum_looping_sounds: i32) -> GameSoundInitPlan {
+    GameSoundInitPlan {
+        looping_sound_capacity: maximum_looping_sounds,
+        looping_datum_size: GAME_SOUND_LOOPING_DATUM_BYTES.to_i32(),
+        globals_size: GAME_SOUND_GLOBALS_BYTES.to_i32(),
+    }
+}
+
+pub fn game_sound_dispose_policy(has_data: bool) -> bool {
+    has_data
+}
+
+pub fn game_sound_initialize_for_new_map_policy(has_data: bool) -> GameSoundGlobals {
+    if has_data {
+        GameSoundGlobals { update_index: 0, music_looping_sound_index: -1 }
+    } else {
+        GameSoundGlobals { update_index: 0, music_looping_sound_index: -1 }
+    }
+}
+
+pub fn game_sound_dispose_from_old_map_policy(
+    has_data: bool, data_valid: bool) -> bool {
+    has_data && data_valid
+}
+
+pub fn game_sound_clear_action(
+    looping_sound_index: i32, runtime_scripting_sound_index: i32,
+    sound_flags: u32) -> u32 {
+    if runtime_scripting_sound_index == looping_sound_index {
+        let action = GAME_SOUND_CLEAR_ACTION_CLEAR_DEFINITION
+        if (sound_flags & GAME_SOUND_LOOPING_FLAG_SCRIPTED) == 0 {
+            return action | GAME_SOUND_CLEAR_ACTION_SCRIPTED_MISSING
+        }
+        return action
+    }
+    if runtime_scripting_sound_index != -1 {
+        return GAME_SOUND_CLEAR_ACTION_VALIDATE_RUNTIME
+    }
+    0u32
+}
+
+pub fn game_sound_restore_needs_definition(sound_flags: u32) -> bool {
+    (sound_flags & GAME_SOUND_LOOPING_FLAG_SCRIPTED) != 0
+}
+
+pub fn game_sound_restore_action(looping_definition_flags: u32) -> i32 {
+    if (looping_definition_flags & GAME_SOUND_LOOPING_FAKE_IMPULSE_BIT) != 0 {
+        GAME_SOUND_RESTORE_ACTION_DELETE_DATUM
+    } else {
+        GAME_SOUND_RESTORE_ACTION_SET_RUNTIME
+    }
+}
+
+pub fn game_sound_looping_sound_delete_policy(
+    runtime_scripting_sound_index: i32, looping_sound_index: i32) -> u32 {
+    let mut_policy: u32 = 0
+    if runtime_scripting_sound_index == looping_sound_index {
+        mut_policy |= GAME_SOUND_DELETE_POLICY_RUNTIME_CONFLICT
+    }
+    if runtime_scripting_sound_index != -1 {
+        mut_policy |= GAME_SOUND_DELETE_POLICY_VALIDATE_RUNTIME
+    }
+    mut_policy
+}
+
+pub fn game_sound_pin_scale(scale: f32) -> f32 {
+    cam_pin(scale, GAME_SOUND_SCALE_MINIMUM, GAME_SOUND_SCALE_MAXIMUM)
+}
+
+pub fn game_sound_scripted_looping_should_apply(
+    runtime_scripting_sound_index: i32) -> bool {
+    runtime_scripting_sound_index != -1
+}
+
+pub fn game_sound_scripted_looping_alternate_flags(
+    flags: u32, alternate: bool) -> u32 {
+    if alternate {
+        flags | GAME_SOUND_LOOPING_FLAG_ALTERNATE
+    } else {
+        flags & ~GAME_SOUND_LOOPING_FLAG_ALTERNATE
+    }
+}
+
+pub fn game_sound_scripted_sound_stop_should_stop(
+    scripting_sound_index: i32) -> bool {
+    scripting_sound_index != -1
+}
+
+pub fn game_sound_scripted_sound_time_active(scripting_time: u32) -> bool {
+    scripting_time != 0xffffffffu32
+}
+
+pub fn game_sound_object_is_connected(object_flags: u32) -> bool {
+    (object_flags &
+        (1u32 << GAME_SOUND_OBJECT_CONNECTED_TO_MAP_BIT)) != 0
+}
+
+pub fn game_sound_update_entry_branch(
+    object_index: i32, flags: u32) -> i32 {
+    if object_index == -1 { return GAME_SOUND_UPDATE_BRANCH_UNATTACHED }
+    if (flags & GAME_SOUND_LOOPING_FLAG_UNATTACHED) != 0 {
+        return GAME_SOUND_UPDATE_BRANCH_TRY_OBJECT
+    }
+    GAME_SOUND_UPDATE_BRANCH_OBJECT
+}
+
+pub fn game_sound_looping_update_detached(
+    runtime_scripting_sound_index: i32, looping_sound_index: i32) -> bool {
+    runtime_scripting_sound_index == looping_sound_index
+}
+
+@overflow(wrap)
+pub fn game_sound_advance_update_index(mut globals: [GameSoundGlobals]) {
+    if globals.len() == 0 { return }
+    globals[0].update_index += 1
+}
+
+pub fn game_sound_foley_predict_track_has_sound(
+    loop_sound_index: i32) -> bool {
+    loop_sound_index != -1
+}
+
+pub fn game_sound_foley_predict_select_pitch_range(
+    pitch_range_count: i32) -> bool {
+    pitch_range_count == 1
+}
+
+pub fn game_sound_foley_predict_select_permutation(
+    permutation_count: i32) -> bool {
+    permutation_count != 0
+}
+
+pub fn game_sound_scripted_head_attachment(
+    marker_found: bool, marker_node_index: i16,
+    marker_position: GameSoundPoint3, marker_forward: GameSoundVector3,
+    origin: GameSoundPoint3,
+    global_forward: GameSoundVector3) -> GameSoundAttachmentData {
+    if marker_found {
+        GameSoundAttachmentData {
+            function_index: 0,
+            node_index: marker_node_index,
+            position: marker_position,
+            forward: marker_forward,
+        }
+    } else {
+        GameSoundAttachmentData {
+            function_index: 0,
+            node_index: 0,
+            position: origin,
+            forward: global_forward,
+        }
+    }
+}
+
+fn game_sound_transform_from_matrix(
+    matrix: GameSoundMatrix4x3) -> chupa.math.Transform3 {
+    chupa.math.Transform3 {
+        basis: chupa.math.Mat3 {
+            x_axis: chupa.math.Vec3 {
+                x: matrix.forward.i, y: matrix.forward.j,
+                z: matrix.forward.k,
+            },
+            y_axis: chupa.math.Vec3 {
+                x: matrix.left.i, y: matrix.left.j, z: matrix.left.k,
+            },
+            z_axis: chupa.math.Vec3 {
+                x: matrix.up.i, y: matrix.up.j, z: matrix.up.k,
+            },
+        },
+        translation: chupa.math.Vec3 {
+            x: matrix.position.x, y: matrix.position.y,
+            z: matrix.position.z,
+        },
+        scale: matrix.scale,
+    }
+}
+
+fn game_sound_transform_point(
+    matrix: GameSoundMatrix4x3, point: GameSoundPoint3) -> GameSoundPoint3 {
+    let transform = game_sound_transform_from_matrix(matrix)
+    let transformed = chupa.math.transform3_point(transform,
+        chupa.math.Vec3 { x: point.x, y: point.y, z: point.z })
+    GameSoundPoint3 {
+        x: transformed.x, y: transformed.y, z: transformed.z,
+    }
+}
+
+fn game_sound_transform_normal(
+    matrix: GameSoundMatrix4x3,
+    normal: GameSoundVector3) -> GameSoundVector3 {
+    let transform = game_sound_transform_from_matrix(matrix)
+    let transformed = chupa.math.mat3_apply(transform.basis,
+        chupa.math.Vec3 { x: normal.i, y: normal.j, z: normal.k })
+    GameSoundVector3 {
+        i: transformed.x, j: transformed.y, k: transformed.z,
+    }
+}
+
+pub fn game_sound_track_cluster_valid(cluster_index: i16) -> bool {
+    cluster_index != -1
+}
+
+pub fn game_sound_attachment_node_index(node_index: i16) -> i16 {
+    if node_index == -1 { 0 } else { node_index }
+}
+
+pub fn game_sound_track_apply(
+    attachment: GameSoundAttachmentData,
+    location: GameSoundGameLocation,
+    node_matrix: GameSoundMatrix4x3,
+    velocity: GameSoundVector3,
+    mut source: [GameSoundSource]) {
+    if source.len() == 0 { return }
+    let current = source[0]
+    current.location.position =
+        game_sound_transform_point(node_matrix, attachment.position)
+    current.location.forward =
+        game_sound_transform_normal(node_matrix, attachment.forward)
+    current.location.translational_velocity = velocity
+    current.location.game_location = location
+    source[0] = current
+}
+
+pub fn game_sound_looping_absolute_source(
+    location: GameSoundGameLocation,
+    node_matrix: GameSoundMatrix4x3,
+    position: GameSoundPoint3,
+    forward: GameSoundVector3,
+    velocity: GameSoundVector3,
+    scale: f32,
+    mut source: [GameSoundSource]) {
+    if source.len() == 0 { return }
+    let current = source[0]
+    current.location.game_location = location
+    current.location.position =
+        game_sound_transform_point(node_matrix, position)
+    current.location.forward =
+        game_sound_transform_normal(node_matrix, forward)
+    current.location.translational_velocity = velocity
+    current.spatialization_mode = GAME_SOUND_SPATIALIZATION_ABSOLUTE
+    current.scale = scale
+    current.gain = 1.0
+    source[0] = current
+}
+
+pub fn game_sound_looping_unattached_source(
+    scale: f32,
+    mut source: [GameSoundSource]) {
+    if source.len() == 0 { return }
+    source[0].spatialization_mode = GAME_SOUND_SPATIALIZATION_NONE
+    source[0].scale = scale
+    source[0].gain = 1.0
+}
+
+pub fn game_sound_obstruction_cache_store(
+    mut cache: [GameSoundObstructionCacheEntry],
+    local_player_index: i16,
+    position: GameSoundPoint3,
+    game_time: i32,
+    obstruction: f32,
+    occlusion: f32) {
+    let slot = game_sound_obstruction_cache_slot(
+        local_player_index, position)
+    if slot < 0 || slot.to_u64() >= cache.len() { return }
+    let entry = cache[slot.to_u64()]
+    entry.valid = true
+    entry.game_time = game_time
+    entry.local_player_index = local_player_index
+    entry.position = position
+    entry.obstruction = obstruction
+    entry.occlusion = occlusion
+    cache[slot.to_u64()] = entry
+}
+
+pub fn game_sound_obstruction_clusters_valid(
+    source_cluster_index: i16, camera_cluster_index: i16,
+    cluster_count: i32) -> bool {
+    source_cluster_index != -1 && camera_cluster_index != -1 &&
+        source_cluster_index >= 0 && camera_cluster_index >= 0 &&
+        source_cluster_index.to_i32() < cluster_count &&
+        camera_cluster_index.to_i32() < cluster_count
+}
+
+pub fn game_sound_obstruction_request_clusters(
+    source_cluster_index: i16, camera_cluster_index: i16,
+    cluster_count: i32, encoded_cluster_distance: u8) -> bool {
+    if !game_sound_obstruction_clusters_valid(source_cluster_index,
+        camera_cluster_index, cluster_count) {
+        return false
+    }
+    game_sound_cluster_distance_decode(encoded_cluster_distance) <
+        GAME_SOUND_MAXIMUM_CLUSTER_SOUND_DISTANCE
+}
+
+pub fn game_sound_vector_from_points3d(
+    a: GameSoundPoint3, b: GameSoundPoint3) -> GameSoundVector3 {
+    GameSoundVector3 {
+        i: b.x - a.x,
+        j: b.y - a.y,
+        k: b.z - a.z,
+    }
+}
+
+@export("chupa_blood_halo_game_sound_initialize_plan")
+pub fn ffi_game_sound_initialize_plan(
+    maximum_looping_sounds: i32,
+    mut out: [GameSoundInitPlan]) {
+    if out.len() == 0 { return }
+    out[0] = game_sound_initialize_plan(maximum_looping_sounds)
+}
+
+@export("chupa_blood_halo_game_sound_dispose_policy")
+pub fn ffi_game_sound_dispose_policy(has_data: bool) -> bool {
+    game_sound_dispose_policy(has_data)
+}
+
+@export("chupa_blood_halo_game_sound_initialize_for_new_map_policy")
+pub fn ffi_game_sound_initialize_for_new_map_policy(
+    has_data: bool, mut out: [GameSoundGlobals]) -> bool {
+    if out.len() == 0 { return false }
+    out[0] = game_sound_initialize_for_new_map_policy(has_data)
+    has_data
+}
+
+@export("chupa_blood_halo_game_sound_dispose_from_old_map_policy")
+pub fn ffi_game_sound_dispose_from_old_map_policy(
+    has_data: bool, data_valid: bool) -> bool {
+    game_sound_dispose_from_old_map_policy(has_data, data_valid)
+}
+
+@export("chupa_blood_halo_game_sound_clear_action")
+pub fn ffi_game_sound_clear_action(
+    looping_sound_index: i32,
+    runtime_scripting_sound_index: i32,
+    sound_flags: u32) -> u32 {
+    game_sound_clear_action(looping_sound_index,
+        runtime_scripting_sound_index, sound_flags)
+}
+
+@export("chupa_blood_halo_game_sound_restore_needs_definition")
+pub fn ffi_game_sound_restore_needs_definition(
+    sound_flags: u32) -> bool {
+    game_sound_restore_needs_definition(sound_flags)
+}
+
+@export("chupa_blood_halo_game_sound_restore_action")
+pub fn ffi_game_sound_restore_action(
+    looping_definition_flags: u32) -> i32 {
+    game_sound_restore_action(looping_definition_flags)
+}
+
+@export("chupa_blood_halo_game_sound_looping_new_query")
+pub fn ffi_game_sound_looping_new_query(
+    definition_index: i32, object_index: i32) -> i32 {
+    game_sound_looping_new_query(definition_index, object_index)
+}
+
+@export("chupa_blood_halo_game_sound_looping_sound_new")
+pub fn ffi_game_sound_looping_sound_new(
+    definition_index: i32, object_index: i32, marker_found: bool,
+    function_index: i16, marker_node_index: i16,
+    marker_position: [GameSoundPoint3],
+    marker_forward: [GameSoundVector3],
+    mut out: [GameSoundLoopingDatum]) -> bool {
+    if out.len() == 0 { return false }
+    let position = if marker_position.len() > 0 {
+        marker_position[0]
+    } else { game_sound_point3(0.0, 0.0, 0.0) }
+    let forward = if marker_forward.len() > 0 {
+        marker_forward[0]
+    } else { game_sound_vector3(0.0, 0.0, 0.0) }
+    let result = game_sound_looping_sound_new(definition_index,
+        object_index, marker_found, function_index, marker_node_index,
+        position, forward)
+    out[0] = result.1
+    result.0
+}
+
+@export("chupa_blood_halo_game_sound_looping_sound_delete_policy")
+pub fn ffi_game_sound_looping_sound_delete_policy(
+    runtime_scripting_sound_index: i32,
+    looping_sound_index: i32) -> u32 {
+    game_sound_looping_sound_delete_policy(runtime_scripting_sound_index,
+        looping_sound_index)
+}
+
+@export("chupa_blood_halo_game_sound_unattached_looping_sound_mark_started")
+pub fn ffi_game_sound_unattached_looping_sound_mark_started(
+    mut datum: [GameSoundLoopingDatum], scale: f32) {
+    game_sound_unattached_looping_sound_mark_started(mut datum, scale)
+}
+
+@export("chupa_blood_halo_game_sound_unattached_looping_sound_stop")
+pub fn ffi_game_sound_unattached_looping_sound_stop(
+    mut datum: [GameSoundLoopingDatum]) {
+    game_sound_unattached_looping_sound_stop(mut datum)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_looping_mark_scripted")
+pub fn ffi_game_sound_scripted_looping_mark_scripted(
+    mut datum: [GameSoundLoopingDatum]) {
+    game_sound_scripted_looping_mark_scripted(mut datum)
+}
+
+@export("chupa_blood_halo_game_sound_obstruction_clusters_valid")
+pub fn ffi_game_sound_obstruction_clusters_valid(
+    source_cluster_index: i16, camera_cluster_index: i16,
+    cluster_count: i32) -> bool {
+    game_sound_obstruction_clusters_valid(source_cluster_index,
+        camera_cluster_index, cluster_count)
+}
+
+@export("chupa_blood_halo_game_sound_pin_scale")
+pub fn ffi_game_sound_pin_scale(scale: f32) -> f32 {
+    game_sound_pin_scale(scale)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_looping_alternate_flags")
+pub fn ffi_game_sound_scripted_looping_alternate_flags(
+    flags: u32, alternate: bool) -> u32 {
+    game_sound_scripted_looping_alternate_flags(flags, alternate)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_looping_should_apply")
+pub fn ffi_game_sound_scripted_looping_should_apply(
+    runtime_scripting_sound_index: i32) -> bool {
+    game_sound_scripted_looping_should_apply(
+        runtime_scripting_sound_index)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_looping_start_requires_music_stop")
+pub fn ffi_game_sound_scripted_looping_start_requires_music_stop(
+    looping_definition_flags: u32) -> bool {
+    game_sound_scripted_looping_sound_start_requires_music_stop(
+        looping_definition_flags)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_looping_sound_stop_internal")
+pub fn ffi_game_sound_scripted_looping_sound_stop_internal(
+    runtime_scripting_sound_index: i32, fixed_fadeout: bool,
+    mut looping_sound: [GameSoundLoopingDatum]) -> i32 {
+    if looping_sound.len() == 0 {
+        return runtime_scripting_sound_index
+    }
+    game_sound_scripted_looping_sound_stop_internal(
+        runtime_scripting_sound_index, fixed_fadeout, mut looping_sound)
+}
+
+@export("chupa_blood_halo_game_sound_looping_definition_is_music")
+pub fn ffi_game_sound_looping_definition_is_music(
+    track_loop_sound_classes: [i16]) -> bool {
+    game_sound_looping_definition_is_music(track_loop_sound_classes)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_sound_stop_should_stop")
+pub fn ffi_game_sound_scripted_sound_stop_should_stop(
+    scripting_sound_index: i32) -> bool {
+    game_sound_scripted_sound_stop_should_stop(scripting_sound_index)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_sound_time_active")
+pub fn ffi_game_sound_scripted_sound_time_active(
+    scripting_time: u32) -> bool {
+    game_sound_scripted_sound_time_active(scripting_time)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_sound_time_new")
+pub fn ffi_game_sound_scripted_sound_time_new(
+    game_time: i32, longest_permutation_length: i32) -> i32 {
+    game_sound_scripted_sound_time_new(game_time,
+        longest_permutation_length)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_sound_time_remaining")
+pub fn ffi_game_sound_scripted_sound_time_remaining(
+    sound_definition_exists: bool, scripting_time: i32,
+    game_time: i32) -> i32 {
+    game_sound_scripted_sound_time_remaining(sound_definition_exists,
+        scripting_time, game_time)
+}
+
+@export("chupa_blood_halo_game_sound_impulse_scale_valid")
+pub fn ffi_game_sound_impulse_scale_valid(scale: f32) -> bool {
+    game_sound_impulse_scale_valid(scale)
+}
+
+@export("chupa_blood_halo_game_sound_object_impulse_source")
+pub fn ffi_game_sound_object_impulse_source(
+    definition_index: i32, object_index: i32, node_index: i16,
+    position: [GameSoundPoint3], forward: [GameSoundVector3],
+    scale: f32, mut out: [GameSoundSource]) {
+    if out.len() == 0 { return }
+    let point = if position.len() > 0 {
+        position[0]
+    } else { game_sound_point3(0.0, 0.0, 0.0) }
+    let direction = if forward.len() > 0 {
+        forward[0]
+    } else { game_sound_vector3(0.0, 0.0, 0.0) }
+    let begun = game_sound_object_impulse_begin(definition_index,
+        object_index, node_index, point, direction, scale)
+    out[0] = begun.1.source
+}
+
+@export("chupa_blood_halo_game_sound_unattached_impulse_source")
+pub fn ffi_game_sound_unattached_impulse_source(
+    location: [GameSoundLocation], scale: f32,
+    mut out: [GameSoundSource]) {
+    if out.len() == 0 { return }
+    let source_location = if location.len() > 0 {
+        location[0]
+    } else { game_sound_location_empty() }
+    let built = game_sound_unattached_impulse_source(source_location,
+        scale)
+    out[0] = built.1
+}
+
+@export("chupa_blood_halo_game_sound_unspatialized_impulse_source")
+pub fn ffi_game_sound_unspatialized_impulse_source(
+    scale: f32, mut out: [GameSoundSource]) {
+    if out.len() == 0 { return }
+    let built = game_sound_unspatialized_impulse_source(scale)
+    out[0] = built.1
+}
+
+@export("chupa_blood_halo_game_sound_track_cluster_valid")
+pub fn ffi_game_sound_track_cluster_valid(
+    cluster_index: i16) -> bool {
+    game_sound_track_cluster_valid(cluster_index)
+}
+
+@export("chupa_blood_halo_game_sound_attachment_node_index")
+pub fn ffi_game_sound_attachment_node_index(node_index: i16) -> i16 {
+    game_sound_attachment_node_index(node_index)
+}
+
+@export("chupa_blood_halo_game_sound_track_apply")
+pub fn ffi_game_sound_track_apply(
+    attachment: [GameSoundAttachmentData],
+    location: [GameSoundGameLocation],
+    node_matrix: [GameSoundMatrix4x3],
+    velocity: [GameSoundVector3],
+    mut source: [GameSoundSource]) {
+    if attachment.len() == 0 || location.len() == 0 ||
+        node_matrix.len() == 0 || velocity.len() == 0 ||
+        source.len() == 0 {
+        return
+    }
+    game_sound_track_apply(attachment[0], location[0], node_matrix[0],
+        velocity[0], mut source)
+}
+
+@export("chupa_blood_halo_game_sound_looping_absolute_source")
+pub fn ffi_game_sound_looping_absolute_source(
+    location: [GameSoundGameLocation],
+    node_matrix: [GameSoundMatrix4x3],
+    position: [GameSoundPoint3],
+    forward: [GameSoundVector3],
+    velocity: [GameSoundVector3],
+    scale: f32, mut source: [GameSoundSource]) {
+    if location.len() == 0 || node_matrix.len() == 0 ||
+        position.len() == 0 || forward.len() == 0 ||
+        velocity.len() == 0 || source.len() == 0 {
+        return
+    }
+    game_sound_looping_absolute_source(location[0], node_matrix[0],
+        position[0], forward[0], velocity[0], scale, mut source)
+}
+
+@export("chupa_blood_halo_game_sound_looping_unattached_source")
+pub fn ffi_game_sound_looping_unattached_source(
+    scale: f32, mut source: [GameSoundSource]) {
+    if source.len() == 0 { return }
+    game_sound_looping_unattached_source(scale, mut source)
+}
+
+@export("chupa_blood_halo_game_sound_combined_pas_test")
+pub fn ffi_game_sound_combined_pas_test(
+    combined_pas: [u8], cluster_index: i32) -> bool {
+    game_sound_combined_pas_test(combined_pas, cluster_index)
+}
+
+@export("chupa_blood_halo_game_sound_combined_pas_set")
+pub fn ffi_game_sound_combined_pas_set(
+    mut combined_pas: [u8], cluster_index: i32) {
+    game_sound_combined_pas_set(mut combined_pas, cluster_index)
+}
+
+@export("chupa_blood_halo_game_sound_combined_pas_add_listener")
+pub fn ffi_game_sound_combined_pas_add_listener(
+    mut combined_pas: [u8], listener_cluster_index: i16,
+    cluster_count: i32, cluster_encoded_distances: [u8]) {
+    game_sound_combined_pas_add_listener(mut combined_pas,
+        listener_cluster_index, cluster_count, cluster_encoded_distances)
+}
+
+@export("chupa_blood_halo_game_sound_location_potentially_audible")
+pub fn ffi_game_sound_location_potentially_audible(
+    cluster_index: i16, combined_pas: [u8]) -> bool {
+    game_sound_location_potentially_audible(cluster_index, combined_pas)
+}
+
+@export("chupa_blood_halo_game_sound_object_is_connected")
+pub fn ffi_game_sound_object_is_connected(object_flags: u32) -> bool {
+    game_sound_object_is_connected(object_flags)
+}
+
+@export("chupa_blood_halo_game_sound_update_entry_branch")
+pub fn ffi_game_sound_update_entry_branch(
+    object_index: i32, flags: u32) -> i32 {
+    game_sound_update_entry_branch(object_index, flags)
+}
+
+@export("chupa_blood_halo_game_sound_looping_update_detached")
+pub fn ffi_game_sound_looping_update_detached(
+    runtime_scripting_sound_index: i32,
+    looping_sound_index: i32) -> bool {
+    game_sound_looping_update_detached(runtime_scripting_sound_index,
+        looping_sound_index)
+}
+
+@export("chupa_blood_halo_game_sound_update_music_policy")
+pub fn ffi_game_sound_update_music_policy(
+    background_definition_index: i32, music_looping_sound_index: i32,
+    current_music_definition_index: i32,
+    mut out: [GameSoundMusicUpdate]) {
+    if out.len() == 0 { return }
+    out[0] = game_sound_update_music_policy(background_definition_index,
+        music_looping_sound_index, current_music_definition_index)
+}
+
+@export("chupa_blood_halo_game_sound_looping_refresh_policy")
+pub fn ffi_game_sound_looping_refresh_policy(
+    input: [GameSoundLoopingRefreshInput],
+    mut out: [GameSoundLoopingRefreshOutput]) {
+    if input.len() == 0 || out.len() == 0 { return }
+    out[0] = game_sound_looping_refresh_policy(input[0])
+}
+
+@export("chupa_blood_halo_game_sound_advance_update_index")
+pub fn ffi_game_sound_advance_update_index(
+    mut globals: [GameSoundGlobals]) {
+    game_sound_advance_update_index(mut globals)
+}
+
+@export("chupa_blood_halo_game_sound_foley_predict_track_has_sound")
+pub fn ffi_game_sound_foley_predict_track_has_sound(
+    loop_sound_index: i32) -> bool {
+    game_sound_foley_predict_track_has_sound(loop_sound_index)
+}
+
+@export("chupa_blood_halo_game_sound_foley_predict_select_pitch_range")
+pub fn ffi_game_sound_foley_predict_select_pitch_range(
+    pitch_range_count: i32) -> bool {
+    game_sound_foley_predict_select_pitch_range(pitch_range_count)
+}
+
+@export("chupa_blood_halo_game_sound_foley_predict_select_permutation")
+pub fn ffi_game_sound_foley_predict_select_permutation(
+    permutation_count: i32) -> bool {
+    game_sound_foley_predict_select_permutation(permutation_count)
+}
+
+@export("chupa_blood_halo_game_sound_scripted_head_attachment")
+pub fn ffi_game_sound_scripted_head_attachment(
+    marker_found: bool, marker_node_index: i16,
+    marker_position: [GameSoundPoint3],
+    marker_forward: [GameSoundVector3],
+    origin: [GameSoundPoint3], global_forward: [GameSoundVector3],
+    mut out: [GameSoundAttachmentData]) {
+    if out.len() == 0 { return }
+    let point = if marker_position.len() > 0 {
+        marker_position[0]
+    } else { game_sound_point3(0.0, 0.0, 0.0) }
+    let marker_direction = if marker_forward.len() > 0 {
+        marker_forward[0]
+    } else { game_sound_vector3(0.0, 0.0, 0.0) }
+    let origin_point = if origin.len() > 0 {
+        origin[0]
+    } else { game_sound_point3(0.0, 0.0, 0.0) }
+    let fallback_direction = if global_forward.len() > 0 {
+        global_forward[0]
+    } else { game_sound_vector3(0.0, 0.0, 0.0) }
+    out[0] = game_sound_scripted_head_attachment(marker_found,
+        marker_node_index, point, marker_direction,
+        origin_point, fallback_direction)
+}
+
+@export("chupa_blood_halo_game_sound_obstruction_cache_slot")
+pub fn ffi_game_sound_obstruction_cache_slot(
+    local_player_index: i16, position: [GameSoundPoint3]) -> i32 {
+    let point = if position.len() > 0 {
+        position[0]
+    } else { game_sound_point3(0.0, 0.0, 0.0) }
+    game_sound_obstruction_cache_slot(local_player_index, point)
+}
+
+@export("chupa_blood_halo_game_sound_obstruction_cache_lookup")
+pub fn ffi_game_sound_obstruction_cache_lookup(
+    cache: [GameSoundObstructionCacheEntry],
+    local_player_index: i16, position: [GameSoundPoint3],
+    game_time: i32, mut out: [GameSoundObstructionCacheEntry]) -> bool {
+    if out.len() == 0 { return false }
+    let point = if position.len() > 0 {
+        position[0]
+    } else { game_sound_point3(0.0, 0.0, 0.0) }
+    let result = game_sound_obstruction_cache_lookup(cache,
+        local_player_index, point, game_time)
+    out[0] = result.1
+    result.0
+}
+
+@export("chupa_blood_halo_game_sound_obstruction_cache_store")
+pub fn ffi_game_sound_obstruction_cache_store(
+    mut cache: [GameSoundObstructionCacheEntry],
+    local_player_index: i16, position: [GameSoundPoint3],
+    game_time: i32, obstruction: f32, occlusion: f32) {
+    let point = if position.len() > 0 {
+        position[0]
+    } else { game_sound_point3(0.0, 0.0, 0.0) }
+    game_sound_obstruction_cache_store(mut cache, local_player_index,
+        point, game_time, obstruction, occlusion)
+}
+
+@export("chupa_blood_halo_game_sound_obstruction_request_clusters")
+pub fn ffi_game_sound_obstruction_request_clusters(
+    source_cluster_index: i16, camera_cluster_index: i16,
+    cluster_count: i32, encoded_distance: u8) -> bool {
+    game_sound_obstruction_request_clusters(source_cluster_index,
+        camera_cluster_index, cluster_count, encoded_distance)
+}
+
+@export("chupa_blood_halo_game_sound_obstruction_policy")
+pub fn ffi_game_sound_obstruction_policy(
+    source_cluster_index: i16, camera_cluster_index: i16,
+    cluster_count: i32, encoded_distance: u8, pvs_visible: bool,
+    ray_obstructed: bool, distance: f32,
+    mut out: [GameSoundObstruction]) {
+    if out.len() == 0 { return }
+    let result = game_sound_compute_obstruction(source_cluster_index,
+        camera_cluster_index, cluster_count, encoded_distance,
+        pvs_visible, ray_obstructed, distance)
+    out[0] = GameSoundObstruction {
+        obstruction: result.0,
+        occlusion: result.1,
+    }
+}
+
+@export("chupa_blood_halo_game_sound_vector_from_points3d")
+pub fn ffi_game_sound_vector_from_points3d(
+    a: [GameSoundPoint3], b: [GameSoundPoint3],
+    mut out: [GameSoundVector3]) {
+    if out.len() == 0 { return }
+    let first = if a.len() > 0 {
+        a[0]
+    } else { game_sound_point3(0.0, 0.0, 0.0) }
+    let second = if b.len() > 0 {
+        b[0]
+    } else { game_sound_point3(0.0, 0.0, 0.0) }
+    out[0] = game_sound_vector_from_points3d(first, second)
+}
+
+pub fn game_sound_obstruction_collision_flags() -> u32 {
+    GAME_SOUND_OBSTRUCTION_COLLISION_FLAGS
+}
+
+@export("chupa_blood_halo_game_sound_obstruction_collision_flags")
+pub fn ffi_game_sound_obstruction_collision_flags() -> u32 {
+    game_sound_obstruction_collision_flags()
+}
+
+pub fn game_sound_unit_object_mask() -> u32 {
+    GAME_SOUND_UNIT_OBJECT_MASK
+}
+
+@export("chupa_blood_halo_game_sound_unit_object_mask")
+pub fn ffi_game_sound_unit_object_mask() -> u32 {
+    game_sound_unit_object_mask()
+}
+
 test "game sound cluster distance and combined pas" {
     assert game_sound_cluster_distance_decode(0) == 0.0
     assert game_sound_cluster_distance_decode(127) == 256.0
@@ -761,7 +1605,7 @@ test "game sound looping lifecycle and music policy" {
     let pos = game_sound_point3(1.0, 2.0, 3.0)
     let fwd = game_sound_vector3(0.0, 1.0, 0.0)
     let created = game_sound_looping_sound_new(
-        100, 7, true, true, 2, 3, pos, fwd)
+        100, 7, true, 2, 3, pos, fwd)
     assert created.0
     assert created.1.object_index == 7
     assert created.1.definition_index == 100
@@ -769,11 +1613,17 @@ test "game sound looping lifecycle and music policy" {
     assert created.1.node_index == 3
     assert created.1.position.x == 1.0
     assert !game_sound_looping_sound_new(
-        100, 7, true, false, 2, 0, pos, fwd).0
+        100, 7, false, 2, 0, pos, fwd).0
     assert game_sound_looping_sound_new(
-        100, -1, true, false, 2, 0, pos, fwd).0
+        100, -1, false, 2, 0, pos, fwd).0
     assert !game_sound_looping_sound_new(
-        -1, -1, true, false, 2, 0, pos, fwd).0
+        -1, -1, false, 2, 0, pos, fwd).0
+    assert game_sound_looping_new_query(100, -1) ==
+        GAME_SOUND_LOOPING_NEW_UNATTACHED
+    assert game_sound_looping_new_query(100, 7) ==
+        GAME_SOUND_LOOPING_NEW_MARKER
+    assert game_sound_looping_new_query(-1, 7) ==
+        GAME_SOUND_LOOPING_NEW_SKIP
 
     let loops = [game_sound_looping_datum_empty()]
     game_sound_unattached_looping_sound_mark_started(mut loops, 0.75)
@@ -891,7 +1741,7 @@ test "game sound impulse source construction and scripted timing" {
         position: game_sound_point3(11.0, 21.0, 31.0),
         forward: fwd,
         translational_velocity: game_sound_vector3(1.0, 0.0, 0.0),
-        game_location: GameSoundGameLocation { cluster_index: 4 },
+        game_location: game_sound_game_location(4),
     }
     let tracked = game_sound_impulse_tracked_source(
         begin.1, true, tracked_location, fwd,
@@ -925,4 +1775,163 @@ test "game sound impulse source construction and scripted timing" {
     assert game_sound_scripted_sound_time_remaining(true, 40, 50) == 0
     assert game_sound_scripted_sound_time_remaining(false, 200, 50) == 0
     assert game_sound_dialog_stop_time(1000, 30) == 70
+}
+
+test "game sound lifecycle, restore and clear policy" {
+    let plan = game_sound_initialize_plan(4096)
+    assert plan.looping_sound_capacity == 4096
+    assert plan.looping_datum_size == 0x34
+    assert plan.globals_size == 8
+    assert game_sound_dispose_policy(true)
+    assert !game_sound_dispose_policy(false)
+    let new_map = game_sound_initialize_for_new_map_policy(true)
+    assert new_map.update_index == 0 &&
+        new_map.music_looping_sound_index == -1
+    assert game_sound_dispose_from_old_map_policy(true, true)
+    assert !game_sound_dispose_from_old_map_policy(true, false)
+    assert !game_sound_dispose_from_old_map_policy(false, true)
+
+    let clear_definition = game_sound_clear_action(
+        7, 7, GAME_SOUND_LOOPING_FLAG_SCRIPTED)
+    assert clear_definition == GAME_SOUND_CLEAR_ACTION_CLEAR_DEFINITION
+    let missing = game_sound_clear_action(7, 7, 0)
+    assert missing == (GAME_SOUND_CLEAR_ACTION_CLEAR_DEFINITION |
+        GAME_SOUND_CLEAR_ACTION_SCRIPTED_MISSING)
+    assert game_sound_clear_action(7, 9, 0) ==
+        GAME_SOUND_CLEAR_ACTION_VALIDATE_RUNTIME
+    assert game_sound_clear_action(7, -1, 0) == 0
+
+    assert game_sound_restore_needs_definition(
+        GAME_SOUND_LOOPING_FLAG_SCRIPTED)
+    assert !game_sound_restore_needs_definition(
+        GAME_SOUND_LOOPING_FLAG_UNATTACHED)
+    assert game_sound_restore_action(0) ==
+        GAME_SOUND_RESTORE_ACTION_SET_RUNTIME
+    assert game_sound_restore_action(
+        GAME_SOUND_LOOPING_FAKE_IMPULSE_BIT) ==
+        GAME_SOUND_RESTORE_ACTION_DELETE_DATUM
+
+    let conflict = game_sound_looping_sound_delete_policy(7, 7)
+    assert (conflict & GAME_SOUND_DELETE_POLICY_RUNTIME_CONFLICT) != 0
+    assert (conflict & GAME_SOUND_DELETE_POLICY_VALIDATE_RUNTIME) != 0
+    let clean = game_sound_looping_sound_delete_policy(-1, 7)
+    assert clean == 0
+    let validate = game_sound_looping_sound_delete_policy(8, 7)
+    assert (validate & GAME_SOUND_DELETE_POLICY_VALIDATE_RUNTIME) != 0
+}
+
+test "game sound update branch, track and obstruction policy" {
+    assert game_sound_update_entry_branch(-1, 0) ==
+        GAME_SOUND_UPDATE_BRANCH_UNATTACHED
+    assert game_sound_update_entry_branch(3,
+        GAME_SOUND_LOOPING_FLAG_UNATTACHED) ==
+        GAME_SOUND_UPDATE_BRANCH_TRY_OBJECT
+    assert game_sound_update_entry_branch(3, 0) ==
+        GAME_SOUND_UPDATE_BRANCH_OBJECT
+    assert game_sound_looping_update_detached(5, 5)
+    assert !game_sound_looping_update_detached(6, 5)
+    assert game_sound_object_is_connected(
+        1u32 << GAME_SOUND_OBJECT_CONNECTED_TO_MAP_BIT)
+    assert !game_sound_object_is_connected(0)
+
+    assert game_sound_pin_scale(-1.0) == 0.0
+    assert game_sound_pin_scale(0.25) == 0.25
+    assert game_sound_pin_scale(2.0) == 1.0
+    assert game_sound_scripted_looping_should_apply(4)
+    assert !game_sound_scripted_looping_should_apply(-1)
+    let alternate = game_sound_scripted_looping_alternate_flags(
+        GAME_SOUND_LOOPING_FLAG_UNATTACHED |
+            GAME_SOUND_LOOPING_FLAG_SCRIPTED, true)
+    assert (alternate & GAME_SOUND_LOOPING_FLAG_ALTERNATE) != 0
+    assert (alternate & GAME_SOUND_LOOPING_FLAG_UNATTACHED) != 0
+    let cleared = game_sound_scripted_looping_alternate_flags(
+        alternate, false)
+    assert (cleared & GAME_SOUND_LOOPING_FLAG_ALTERNATE) == 0
+
+    let attachment = game_sound_attachment_data(
+        2, game_sound_point3(1.0, 0.0, 0.0),
+        game_sound_vector3(0.0, 0.0, 1.0))
+    let matrix = GameSoundMatrix4x3 {
+        scale: 1.0,
+        forward: game_sound_vector3(0.0, 1.0, 0.0),
+        left: game_sound_vector3(-1.0, 0.0, 0.0),
+        up: game_sound_vector3(0.0, 0.0, 1.0),
+        position: game_sound_point3(10.0, 20.0, 30.0),
+    }
+    let source = [game_sound_source_empty()]
+    game_sound_track_apply(attachment, game_sound_game_location(4),
+        matrix, game_sound_vector3(2.0, 3.0, 4.0), mut source)
+    assert source[0].location.position.x == 10.0
+    assert source[0].location.position.y == 21.0
+    assert source[0].location.position.z == 31.0
+    assert source[0].location.forward.i == 0.0
+    assert source[0].location.forward.j == 0.0
+    assert source[0].location.forward.k == 1.0
+    assert source[0].location.translational_velocity.j == 3.0
+    assert source[0].location.game_location.cluster_index == 4
+    assert game_sound_track_cluster_valid(0)
+    assert !game_sound_track_cluster_valid(-1)
+    assert game_sound_attachment_node_index(-1) == 0
+    assert game_sound_attachment_node_index(3) == 3
+
+    let looping = [game_sound_source_empty()]
+    game_sound_looping_absolute_source(game_sound_game_location(5),
+        matrix, game_sound_point3(2.0, 0.0, 0.0),
+        game_sound_vector3(1.0, 0.0, 0.0),
+        game_sound_vector3(0.0, 1.0, 0.0), 0.5, mut looping)
+    assert looping[0].spatialization_mode ==
+        GAME_SOUND_SPATIALIZATION_ABSOLUTE
+    assert looping[0].scale == 0.5 && looping[0].gain == 1.0
+    assert looping[0].location.position.x == 10.0
+    assert looping[0].location.position.y == 20.0
+    game_sound_looping_unattached_source(0.75, mut looping)
+    assert looping[0].spatialization_mode ==
+        GAME_SOUND_SPATIALIZATION_NONE
+    assert looping[0].scale == 0.75
+
+    let listener = game_sound_point3(0.0, 0.0, 0.0)
+    let sound_pos = game_sound_point3(3.0, 4.0, 5.0)
+    let vector = game_sound_vector_from_points3d(listener, sound_pos)
+    assert vector.i == 3.0 && vector.j == 4.0 && vector.k == 5.0
+
+    let cache = [game_sound_obstruction_cache_entry_empty(); 128]
+    game_sound_obstruction_cache_store(mut cache, 1, sound_pos, 30,
+        0.45, 0.7)
+    let hit = game_sound_obstruction_cache_lookup(cache, 1, sound_pos,
+        30)
+    assert hit.0 && hit.1.obstruction == 0.45 &&
+        hit.1.occlusion == 0.7
+    assert !game_sound_obstruction_cache_lookup(
+        cache, 1, sound_pos, 31).0
+    assert game_sound_obstruction_request_clusters(2, 1, 4, 40)
+    assert !game_sound_obstruction_request_clusters(2, 1, 4, 127)
+    assert !game_sound_obstruction_request_clusters(-1, 1, 4, 40)
+    assert !game_sound_obstruction_request_clusters(4, 1, 4, 40)
+
+    assert game_sound_foley_predict_track_has_sound(3)
+    assert !game_sound_foley_predict_track_has_sound(-1)
+    assert game_sound_foley_predict_select_pitch_range(1)
+    assert !game_sound_foley_predict_select_pitch_range(2)
+    assert game_sound_foley_predict_select_permutation(3)
+    assert !game_sound_foley_predict_select_permutation(0)
+    let marker_pos = game_sound_point3(10.0, 20.0, 30.0)
+    let marker_forward = game_sound_vector3(0.0, 1.0, 0.0)
+    let marker = game_sound_scripted_head_attachment(true, 2, marker_pos,
+        marker_forward, game_sound_point3(0.0, 0.0, 0.0),
+        game_sound_vector3(1.0, 0.0, 0.0))
+    assert marker.node_index == 2 && marker.position.x == 10.0
+    let fallback = game_sound_scripted_head_attachment(false, 2,
+        marker_pos, marker_forward, game_sound_point3(7.0, 8.0, 9.0),
+        game_sound_vector3(1.0, 0.0, 0.0))
+    assert fallback.node_index == 0 && fallback.position.x == 7.0 &&
+        fallback.forward.i == 1.0
+    assert game_sound_scripted_sound_stop_should_stop(1)
+    assert !game_sound_scripted_sound_stop_should_stop(-1)
+    assert game_sound_scripted_sound_time_active(100)
+    assert !game_sound_scripted_sound_time_active(0xffffffffu32)
+    assert game_sound_obstruction_collision_flags() == 0xc0e1
+    assert game_sound_unit_object_mask() == 3
+    let globals = [game_sound_globals_empty()]
+    game_sound_advance_update_index(mut globals)
+    assert globals[0].update_index == 1
 }

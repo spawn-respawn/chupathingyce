@@ -16,6 +16,13 @@ pub const FX_PARTICLE_SYSTEMS_INITIALIZING_FLAG: u32 = 2
 pub const FX_PARTICLE_SYSTEMS_MAX_PARTICLES_CREATED_PER_UPDATE: i32 = 128
 pub const FX_PARTICLE_SYSTEMS_MINIMUM_COUNT_TIME_SCALE: f32 = 0.30000001
 pub const FX_PARTICLE_SYSTEMS_RENDER_WEIGHT_THRESHOLD: f32 = 0.01
+pub const FX_PARTICLE_SYSTEMS_OBJECT_CHANGE_COLOR_COUNT: i32 = 4
+
+// Pool lifecycle action bits (contrails-style adapter handshake).
+pub const PARTICLE_SYSTEMS_LIFECYCLE_MAKE_SYSTEMS_VALID: u32 = 1
+pub const PARTICLE_SYSTEMS_LIFECYCLE_MAKE_PARTICLES_VALID: u32 = 2
+pub const PARTICLE_SYSTEMS_LIFECYCLE_INVALIDATE_SYSTEMS: u32 = 4
+pub const PARTICLE_SYSTEMS_LIFECYCLE_INVALIDATE_PARTICLES: u32 = 8
 
 @repr(C) @derive(Copy)
 pub struct FxParticleSystemTypeRuntime {
@@ -69,6 +76,12 @@ pub struct FxParticleSystemRuntime {
 pub struct FxParticleSystemTargetCount {
     target_particle_count: i16,
     fractional_particle_count: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemSpawnBegin {
+    marker_index: i16,
+    creation_function_index: i16,
 }
 
 // Renderer shader fields used by particle render policy; decoded shader
@@ -359,27 +372,43 @@ pub fn fx_particle_system_randomize_particle_variables(
     }
 }
 
-// particle_system_initialize's per-type state initialization. Returns false
-// when the type has no type states (the system initialize failure path).
-pub fn fx_particle_system_type_initialize(
+// particle_system_initialize's per-type state initialization. A declared
+// count of zero fails the system initialize; a positive count draws the first
+// state's duration; a negative count behaves like C's non-zero block check
+// (fields reset, no duration draw). Returns false only for a zero count.
+pub fn fx_particle_system_type_initialize_declared(
     mut type_runtime: FxParticleSystemTypeRuntime,
     type_states: [FxParticleSystemTypeState],
+    declared_count: i32,
     mut rng: FxParticleRandom) -> bool {
-    if type_states.len() == 0 {
+    if declared_count == 0 {
         return false
     }
-    let state_definition = type_states[0]
-    let duration = fx_particle_real_random_range(mut rng,
-        state_definition.duration_lower_bound,
-        state_definition.duration_upper_bound)
     type_runtime.state_index = 0
     type_runtime.transition_state_index = -1
     type_runtime.states_moving_forward = 1
     type_runtime.particle_count = 0
     type_runtime.first_particle_index = -1
-    type_runtime.time_left_in_state = duration
-    type_runtime.state_length = duration
+    if declared_count > 0 {
+        if type_states.len() == 0 {
+            return true
+        }
+        let state_definition = type_states[0]
+        let duration = fx_particle_real_random_range(mut rng,
+            state_definition.duration_lower_bound,
+            state_definition.duration_upper_bound)
+        type_runtime.time_left_in_state = duration
+        type_runtime.state_length = duration
+    }
     true
+}
+
+pub fn fx_particle_system_type_initialize(
+    mut type_runtime: FxParticleSystemTypeRuntime,
+    type_states: [FxParticleSystemTypeState],
+    mut rng: FxParticleRandom) -> bool {
+    fx_particle_system_type_initialize_declared(mut type_runtime,
+        type_states, type_states.len().to_i32(), mut rng)
 }
 
 // particle_system_new_particles target count and fractional accumulator.
@@ -416,15 +445,40 @@ pub fn fx_particle_system_new_particles_target_count(
     }
 }
 
-// new_particles minimum-count timeout acceleration (0.3x per update).
-pub fn fx_particle_system_minimum_count_time_scale(
+// new_particles minimum-count timeout acceleration. The frame-between-ticks
+// build scales at 0.3^(delta_time*30) instead of a flat 0.3 per update.
+pub fn fx_particle_system_minimum_count_time_scale_frames(
     particle_count: i16, minimum_particle_count: f32,
-    time_left_in_state: f32) -> f32 {
+    time_left_in_state: f32, delta_time: f32,
+    frames_between_ticks: bool) -> f32 {
     if particle_count.to_f32() < minimum_particle_count {
-        time_left_in_state * FX_PARTICLE_SYSTEMS_MINIMUM_COUNT_TIME_SCALE
+        if frames_between_ticks {
+            let scale = std.f64.pow(
+                FX_PARTICLE_SYSTEMS_MINIMUM_COUNT_TIME_SCALE.to_f64(),
+                (delta_time * FX_PARTICLE_SYSTEMS_TICKS_PER_SECOND).to_f64()
+                ).to_f32()
+            time_left_in_state * scale
+        } else {
+            time_left_in_state * FX_PARTICLE_SYSTEMS_MINIMUM_COUNT_TIME_SCALE
+        }
     } else {
         time_left_in_state
     }
+}
+
+pub fn fx_particle_system_minimum_count_time_scale(
+    particle_count: i16, minimum_particle_count: f32,
+    time_left_in_state: f32) -> f32 {
+    fx_particle_system_minimum_count_time_scale_frames(particle_count,
+        minimum_particle_count, time_left_in_state, 0.0, false)
+}
+
+// C's fraction clamp shared by type/particle interpolation and render weights.
+// Division by zero follows IEEE behavior (infinity clamps; 0/0 stays NaN), as
+// the original arithmetic does.
+pub fn fx_particle_system_state_fraction(time_left_in_state: f32,
+                                         state_length: f32) -> f32 {
+    cam_pin(time_left_in_state / state_length, 0.0, 1.0)
 }
 
 // particle_system_update's per-type state transition / variable update.
@@ -437,7 +491,7 @@ pub fn fx_particle_system_type_update_state(
     delta_time: f32, mut rng: FxParticleRandom) -> bool {
     type_runtime.time_left_in_state -= delta_time
     let mut_guard: i32 = 0
-    while type_runtime.state_index != -1 && mut_guard < 64 {
+    while type_runtime.state_index != -1 && mut_guard < 1000000 {
         let state_index = type_runtime.state_index
         if state_index < 0 || state_index.to_u64() >= type_states.len() {
             type_runtime.state_index = -1
@@ -483,13 +537,9 @@ pub fn fx_particle_system_type_update_state(
                 } else {
                     let transition_state =
                         type_states[transition_index.to_u64()]
-                    let raw_t = if type_runtime.state_length == 0.0 {
-                        0.0
-                    } else {
-                        type_runtime.time_left_in_state /
-                            type_runtime.state_length
-                    }
-                    let t = cam_pin(raw_t, 0.0, 1.0)
+                    let t = fx_particle_system_state_fraction(
+                        type_runtime.time_left_in_state,
+                        type_runtime.state_length)
                     type_runtime.variables =
                         fx_particle_system_state_variables_interpolate(
                             state_definition.variables,
@@ -541,7 +591,7 @@ pub fn fx_particle_system_particle_update_state(
         particle.state_index = -1
     }
     let mut_guard: i32 = 0
-    while particle.state_index != -1 && mut_guard < 64 {
+    while particle.state_index != -1 && mut_guard < 1000000 {
         let state_index = particle.state_index
         if state_index < 0 || state_index.to_u64() >= particle_states.len() {
             particle.state_index = -1
@@ -607,12 +657,8 @@ pub fn fx_particle_system_particle_update_motion(
         particle.sprite_index += particle.randomized_variables.animation_rate *
             multipliers.animation_rate * delta_time
     } else {
-        let raw_t = if particle.state_length == 0.0 {
-            0.0
-        } else {
-            particle.time_left_in_state / particle.state_length
-        }
-        let t = cam_pin(raw_t, 0.0, 1.0)
+        let t = fx_particle_system_state_fraction(
+            particle.time_left_in_state, particle.state_length)
         particle.rotation +=
             (particle.transition_randomized_variables.rotation_rate * (1.0 - t) +
                 particle.randomized_variables.rotation_rate * t) *
@@ -625,6 +671,21 @@ pub fn fx_particle_system_particle_update_motion(
 }
 
 // particle_system_update_particle_default radius interpolation.
+pub fn fx_particle_system_particle_radius_values(
+    type_definition_radius: f32, multiplier_radius: f32,
+    state_radius: f32, transition_state_radius: f32,
+    time_left_in_state: f32, state_length: f32,
+    has_transition: bool) -> f32 {
+    let radius = if !has_transition {
+        state_radius
+    } else {
+        let t = fx_particle_system_state_fraction(time_left_in_state,
+            state_length)
+        state_radius * t + transition_state_radius * (1.0 - t)
+    }
+    type_definition_radius * multiplier_radius * radius
+}
+
 pub fn fx_particle_system_particle_radius(
     type_definition_radius: f32,
     type_runtime: FxParticleSystemTypeRuntime,
@@ -632,21 +693,11 @@ pub fn fx_particle_system_particle_radius(
     state_definition: FxParticleSystemTypeParticleState,
     transition_state_definition: FxParticleSystemTypeParticleState,
     has_transition: bool) -> f32 {
-    let state_radius = state_definition.variables.radius
-    let radius = if !has_transition {
-        state_radius
-    } else {
-        let raw_t = if particle.state_length == 0.0 {
-            0.0
-        } else {
-            particle.time_left_in_state / particle.state_length
-        }
-        let t = cam_pin(raw_t, 0.0, 1.0)
-        state_radius * t +
-            transition_state_definition.variables.radius * (1.0 - t)
-    }
-    type_definition_radius *
-        type_runtime.variables.particle_state_multipliers.radius * radius
+    fx_particle_system_particle_radius_values(type_definition_radius,
+        type_runtime.variables.particle_state_multipliers.radius,
+        state_definition.variables.radius,
+        transition_state_definition.variables.radius,
+        particle.time_left_in_state, particle.state_length, has_transition)
 }
 
 // particle_system_update_particle_default collision/contact death check.
@@ -749,19 +800,19 @@ pub fn fx_particle_system_should_delete(live_type_count: i32,
 }
 
 // particle_system_render's weight/color/scale/sequence computation for one
-// particle. `sequence_sprites` is the host bitmap per-sequence sprite table.
-pub fn fx_particle_system_render_weights(
-    type_definition: FxParticleSystemType,
-    type_runtime: FxParticleSystemTypeRuntime,
+// particle. The bitmap sequence table is reduced to the state and rotational
+// neighbor sprite counts by the caller.
+pub fn fx_particle_system_render_weights_values(
+    complex_sprite_render_mode: i16,
+    multipliers: FxParticleSystemRandomizedVariables,
     particle: FxParticleSystemParticle,
-    state_definition: FxParticleSystemTypeParticleState,
-    transition_state_definition: FxParticleSystemTypeParticleState,
+    state_sequence_index: i16, transition_sequence_index: i16,
     state_shader: FxParticleSystemShaderPolicy,
     transition_shader: FxParticleSystemShaderPolicy,
-    has_transition: bool, sequence_sprites: [i32])
+    has_transition: bool, bitmap_sequence_count: i32,
+    state_sequence_sprite_count: i32,
+    rotational_sequence_sprite_count: i32)
     -> FxParticleSystemRenderWeights {
-    let multipliers =
-        type_runtime.variables.particle_state_randomized_multipliers
     let mut_state_weight: f32 = 1.0
     let mut_transition_weight: f32 = 0.0
     let mut_scale: f32 = 0.0
@@ -777,12 +828,8 @@ pub fn fx_particle_system_render_weights(
         mut_color.blue = particle.randomized_variables.color.blue *
             multipliers.color.blue
     } else {
-        let raw_t = if particle.state_length == 0.0 {
-            0.0
-        } else {
-            particle.time_left_in_state / particle.state_length
-        }
-        mut_state_weight = cam_pin(raw_t, 0.0, 1.0)
+        mut_state_weight = fx_particle_system_state_fraction(
+            particle.time_left_in_state, particle.state_length)
         mut_transition_weight = 1.0 - mut_state_weight
         mut_scale = (particle.transition_randomized_variables.scale *
             mut_transition_weight + particle.randomized_variables.scale *
@@ -808,26 +855,30 @@ pub fn fx_particle_system_render_weights(
                 transition_shader.framebuffer_blend_function &&
             state_shader.primary_map_flags ==
                 transition_shader.primary_map_flags &&
-            state_definition.sequence_index ==
-                transition_state_definition.sequence_index {
+            state_sequence_index == transition_sequence_index {
             mut_state_weight = 1.0
             mut_transition_weight = 0.0
         }
     }
-    let rotational = type_definition.complex_sprite_render_mode ==
+    let rotational = complex_sprite_render_mode ==
         FX_PARTICLE_SYSTEM_DEFINITIONS_COMPLEX_SPRITE_ROTATIONAL
     let mut_sequence_index = if rotational {
-        state_definition.sequence_index.to_i32() + 1
+        state_sequence_index.to_i32() + 1
     } else {
-        state_definition.sequence_index.to_i32()
+        state_sequence_index.to_i32()
     }
-    let sequence_count = sequence_sprites.len().to_i32()
-    if mut_sequence_index >= sequence_count {
-        mut_sequence_index = state_definition.sequence_index.to_i32()
+    let mut_sprite_count = if rotational {
+        rotational_sequence_sprite_count
+    } else {
+        state_sequence_sprite_count
+    }
+    if mut_sequence_index >= bitmap_sequence_count {
+        mut_sequence_index = state_sequence_index.to_i32()
+        mut_sprite_count = state_sequence_sprite_count
     }
     let mut_valid = mut_sequence_index >= 0 &&
-        mut_sequence_index < sequence_count &&
-        sequence_sprites[mut_sequence_index.to_u64()] > 0
+        mut_sequence_index < bitmap_sequence_count &&
+        mut_sprite_count > 0
     if !mut_valid {
         // The C loop skips the particle without building sprites.
         mut_state_weight = 0.0
@@ -842,6 +893,36 @@ pub fn fx_particle_system_render_weights(
         sequence_index: mut_sequence_index,
         rotational: rotational,
     }
+}
+
+pub fn fx_particle_system_render_weights(
+    type_definition: FxParticleSystemType,
+    type_runtime: FxParticleSystemTypeRuntime,
+    particle: FxParticleSystemParticle,
+    state_definition: FxParticleSystemTypeParticleState,
+    transition_state_definition: FxParticleSystemTypeParticleState,
+    state_shader: FxParticleSystemShaderPolicy,
+    transition_shader: FxParticleSystemShaderPolicy,
+    has_transition: bool, sequence_sprites: [i32])
+    -> FxParticleSystemRenderWeights {
+    let sequence_count = sequence_sprites.len().to_i32()
+    let state_sequence = state_definition.sequence_index.to_i32()
+    let rotational_sequence = state_sequence + 1
+    let state_sprites = if state_sequence >= 0 &&
+        state_sequence < sequence_count {
+        sequence_sprites[state_sequence.to_u64()]
+    } else { 0 }
+    let rotational_sprites = if rotational_sequence >= 0 &&
+        rotational_sequence < sequence_count {
+        sequence_sprites[rotational_sequence.to_u64()]
+    } else { 0 }
+    fx_particle_system_render_weights_values(
+        type_definition.complex_sprite_render_mode,
+        type_runtime.variables.particle_state_randomized_multipliers,
+        particle, state_definition.sequence_index,
+        transition_state_definition.sequence_index, state_shader,
+        transition_shader, has_transition, sequence_count, state_sprites,
+        rotational_sprites)
 }
 
 // particle_system_render's sprite index resolution and random first pick.
@@ -891,6 +972,176 @@ pub fn fx_particle_system_render_thinning_skip(thinning: i32,
                                                kept: bool) -> bool {
     thinning > 1 && !kept
 }
+
+// particle_system_validation: tag type block and state-index predicates.
+pub fn fx_particle_system_validation_definition_types_valid(
+    declared_count: i32) -> bool {
+    declared_count >= 0 &&
+        declared_count <= FX_PARTICLE_SYSTEMS_MAXIMUM_TYPES_PER_SYSTEM
+}
+
+pub fn fx_particle_system_state_indices_valid(
+    current: i16, next: i16, count: i32) -> bool {
+    let current_i32 = current.to_i32()
+    let next_i32 = next.to_i32()
+    let current_valid = current == -1 ||
+        (current_i32 >= 0 && current_i32 < count)
+    let next_valid = next == -1 ||
+        (current != -1 && next_i32 >= 0 && next_i32 < count)
+    current_valid && next_valid
+}
+
+pub fn fx_particle_system_reconnect_should_delete_location(
+    cluster_index: i16) -> bool {
+    cluster_index == -1
+}
+
+// particle_system_new_attached's attachment-derived fields.
+pub fn fx_particle_system_attach_function_index(
+    primary_scale_reference: i16) -> i16 {
+    (primary_scale_reference.to_i32() - 1).to_i16()
+}
+
+pub fn fx_particle_system_attach_change_color_valid(
+    reference: i16) -> bool {
+    reference != 0 && reference >= 0 &&
+        reference.to_i32() < FX_PARTICLE_SYSTEMS_OBJECT_CHANGE_COLOR_COUNT
+}
+
+pub fn fx_particle_system_attach_change_color_error(
+    reference: i16) -> bool {
+    reference != 0 && !fx_particle_system_attach_change_color_valid(reference)
+}
+
+pub fn fx_particle_system_attach_color(
+    reference: i16, outgoing: FxParticleArgbColor,
+    white: FxParticleArgbColor) -> FxParticleArgbColor {
+    if fx_particle_system_attach_change_color_valid(reference) {
+        FxParticleArgbColor {
+            alpha: 1.0, red: outgoing.red, green: outgoing.green,
+            blue: outgoing.blue,
+        }
+    } else {
+        white
+    }
+}
+
+pub fn fx_particle_system_attach_initial_flags(active: bool) -> u32 {
+    if active { FX_PARTICLE_SYSTEMS_ACTIVE_FLAG } else { 0 }
+}
+
+// particle_system_datum flag updates.
+pub fn fx_particle_system_apply_active_flag(flags: u32, active: bool) -> u32 {
+    if active {
+        flags | FX_PARTICLE_SYSTEMS_ACTIVE_FLAG
+    } else {
+        flags & (0xffffffff ^ FX_PARTICLE_SYSTEMS_ACTIVE_FLAG)
+    }
+}
+
+pub fn fx_particle_system_clear_initializing_flag(flags: u32) -> u32 {
+    flags & (0xffffffff ^ FX_PARTICLE_SYSTEMS_INITIALIZING_FLAG)
+}
+
+pub fn fx_particle_system_orphan_flags(flags: u32) -> u32 {
+    flags & (0xffffffff ^ FX_PARTICLE_SYSTEMS_ACTIVE_FLAG)
+}
+
+// object velocities are stored per tick; the system update scales them to
+// per-second for particle inheritance.
+pub fn fx_particle_system_scale_velocity_ticks(
+    velocity: CameraVector3) -> CameraVector3 {
+    CameraVector3 {
+        i: velocity.i * FX_PARTICLE_SYSTEMS_TICKS_PER_SECOND,
+        j: velocity.j * FX_PARTICLE_SYSTEMS_TICKS_PER_SECOND,
+        k: velocity.k * FX_PARTICLE_SYSTEMS_TICKS_PER_SECOND,
+    }
+}
+
+// Physics table index substitutions from particle_system_update and
+// particle_system_new_particles.
+pub fn fx_particle_system_update_physics_index(raw: i16) -> i16 {
+    if raw >= 0 && raw < FX_PARTICLE_SYSTEM_DEFINITIONS_UPDATE_PHYSICS_COUNT {
+        raw
+    } else {
+        FX_PARTICLE_SYSTEM_DEFINITIONS_UPDATE_PHYSICS_DEFAULT
+    }
+}
+
+pub fn fx_particle_system_type_creation_physics_index(raw: i16) -> i16 {
+    fx_particle_system_definition_type_creation_physics(raw)
+}
+
+pub fn fx_particle_system_type_particle_update_physics_index(
+    raw: i16) -> i16 {
+    fx_particle_system_definition_type_update_physics(raw)
+}
+
+pub fn fx_particle_system_should_update_point_physics(
+    object_index: i32, physics_index: i32) -> bool {
+    object_index == -1 && physics_index != -1
+}
+
+// particle_system_new_particles per-particle initialization and random marker
+// choice. Rotation draws before the creation index is validated and the
+// marker index draws after, matching the C call order.
+pub fn fx_particle_system_particle_spawn_begin(
+    mut particle: FxParticleSystemParticle,
+    mut rng: FxParticleRandom,
+    marker_count: i16,
+    creation_function_index: i16) -> FxParticleSystemSpawnBegin {
+    particle.valid = 1
+    particle.state_index = -1
+    particle.transition_state_index = -1
+    particle.states_moving_forward = 1
+    particle.sprite_index = -1.0
+    particle.rotation = fx_particle_real_random_range(mut rng, 0.0,
+        2.0 * CAM_PI)
+    let corrected = fx_particle_system_type_creation_physics_index(
+        creation_function_index)
+    let marker_index = if marker_count > 0 {
+        fx_particle_random_range(mut rng, 0, marker_count)
+    } else {
+        0
+    }
+    FxParticleSystemSpawnBegin {
+        marker_index: marker_index,
+        creation_function_index: corrected,
+    }
+}
+
+pub fn fx_particle_system_render_weight_builds(weight: f32) -> bool {
+    weight > FX_PARTICLE_SYSTEMS_RENDER_WEIGHT_THRESHOLD
+}
+
+pub fn fx_particle_systems_render_enabled(enabled: bool) -> bool {
+    enabled
+}
+
+// Pool lifecycle actions corresponding to the C initialize/dispose pair.
+pub fn fx_particle_systems_initialize_for_new_map_actions() -> u32 {
+    PARTICLE_SYSTEMS_LIFECYCLE_MAKE_SYSTEMS_VALID |
+        PARTICLE_SYSTEMS_LIFECYCLE_MAKE_PARTICLES_VALID
+}
+
+pub fn fx_particle_systems_dispose_from_old_map_actions(
+    systems_present: bool, systems_valid: bool) -> u32 {
+    if systems_present && systems_valid {
+        PARTICLE_SYSTEMS_LIFECYCLE_INVALIDATE_SYSTEMS |
+            PARTICLE_SYSTEMS_LIFECYCLE_INVALIDATE_PARTICLES
+    } else {
+        0
+    }
+}
+
+pub fn fx_particle_systems_dispose_clear_mask(
+    systems_present: bool, particles_present: bool) -> u32 {
+    let _ = systems_present
+    let _ = particles_present
+    0
+}
+
+pub fn fx_particle_systems_disconnect_from_structure_bsp() {}
 
 test "particle system next state indices loop and bounce" {
     assert fx_particle_system_effective_type_count(2) == 2
@@ -1374,4 +1625,439 @@ test "particle system render weights, sequences and lighting" {
     assert fx_particle_system_render_thinning_skip(2, false)
     assert !fx_particle_system_render_thinning_skip(2, true)
     assert !fx_particle_system_render_thinning_skip(1, false)
+}
+
+// ---------------------------------------------------------------------------
+// C ABI bridge for wiring effects/particle_systems.c to Blood. The C shim
+// owns tag/object lookups, datum pools, point-physics calls, random seed
+// addresses, scenario locations and sprite submission; all state-machine,
+// spawn, validation and render-weight policy lives above.
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemTargetCountABI {
+    target_particle_count: i16,
+    pad0: i16,
+    fractional_particle_count: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemShaderPolicyABI {
+    present: u8,
+    pad0: u8,
+    framebuffer_blend_function: i16,
+    primary_map_flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemRenderWeightsABI {
+    valid: u8,
+    pad0: [u8; 3],
+    state_weight: f32,
+    transition_weight: f32,
+    scale: f32,
+    color: FxParticleArgbColor,
+    sequence_index: i32,
+    rotational: u8,
+    pad1: [u8; 3],
+}
+
+fn fx_particle_system_shader_policy_from_abi(
+    value: FxParticleSystemShaderPolicyABI)
+    -> FxParticleSystemShaderPolicy {
+    FxParticleSystemShaderPolicy {
+        present: value.present != 0,
+        framebuffer_blend_function: value.framebuffer_blend_function,
+        primary_map_flags: value.primary_map_flags,
+    }
+}
+
+@export("chupa_blood_halo_particle_systems_initialize_for_new_map")
+pub fn ffi_particle_systems_initialize_for_new_map() -> u32 {
+    fx_particle_systems_initialize_for_new_map_actions()
+}
+
+@export("chupa_blood_halo_particle_systems_dispose_from_old_map")
+pub fn ffi_particle_systems_dispose_from_old_map(
+    systems_present: bool, systems_valid: bool) -> u32 {
+    fx_particle_systems_dispose_from_old_map_actions(systems_present,
+        systems_valid)
+}
+
+@export("chupa_blood_halo_particle_systems_dispose")
+pub fn ffi_particle_systems_dispose(
+    systems_present: bool, particles_present: bool) -> u32 {
+    fx_particle_systems_dispose_clear_mask(systems_present,
+        particles_present)
+}
+
+@export("chupa_blood_halo_particle_systems_disconnect_from_structure_bsp")
+pub fn ffi_particle_systems_disconnect_from_structure_bsp() {
+    fx_particle_systems_disconnect_from_structure_bsp()
+}
+
+@export("chupa_blood_halo_particle_systems_render_enabled")
+pub fn ffi_particle_systems_render_enabled(enabled: bool) -> bool {
+    fx_particle_systems_render_enabled(enabled)
+}
+
+@export("chupa_blood_halo_particle_system_effective_type_count")
+pub fn ffi_particle_system_effective_type_count(declared_count: i32) -> i32 {
+    fx_particle_system_effective_type_count(declared_count)
+}
+
+@export("chupa_blood_halo_particle_system_validation_definition_types_valid")
+pub fn ffi_particle_system_validation_definition_types_valid(
+    declared_count: i32) -> bool {
+    fx_particle_system_validation_definition_types_valid(declared_count)
+}
+
+@export("chupa_blood_halo_particle_system_state_indices_valid")
+pub fn ffi_particle_system_state_indices_valid(
+    current: i16, next: i16, count: i32) -> bool {
+    fx_particle_system_state_indices_valid(current, next, count)
+}
+
+@export("chupa_blood_halo_particle_system_reconnect_should_delete_location")
+pub fn ffi_particle_system_reconnect_should_delete_location(
+    cluster_index: i16) -> bool {
+    fx_particle_system_reconnect_should_delete_location(cluster_index)
+}
+
+@export("chupa_blood_halo_particle_system_orphan_flags")
+pub fn ffi_particle_system_orphan_flags(flags: u32) -> u32 {
+    fx_particle_system_orphan_flags(flags)
+}
+
+@export("chupa_blood_halo_particle_system_attach_function_index")
+pub fn ffi_particle_system_attach_function_index(
+    primary_scale_reference: i16) -> i16 {
+    fx_particle_system_attach_function_index(primary_scale_reference)
+}
+
+@export("chupa_blood_halo_particle_system_attach_change_color_valid")
+pub fn ffi_particle_system_attach_change_color_valid(
+    reference: i16) -> bool {
+    fx_particle_system_attach_change_color_valid(reference)
+}
+
+@export("chupa_blood_halo_particle_system_attach_change_color_error")
+pub fn ffi_particle_system_attach_change_color_error(
+    reference: i16) -> bool {
+    fx_particle_system_attach_change_color_error(reference)
+}
+
+@export("chupa_blood_halo_particle_system_attach_color")
+pub fn ffi_particle_system_attach_color(
+    reference: i16, outgoing: [FxParticleArgbColor],
+    white: [FxParticleArgbColor], mut out: [FxParticleArgbColor]) {
+    if outgoing.len() == 0 || white.len() == 0 || out.len() == 0 { return }
+    out[0] = fx_particle_system_attach_color(reference, outgoing[0],
+        white[0])
+}
+
+@export("chupa_blood_halo_particle_system_attach_initial_flags")
+pub fn ffi_particle_system_attach_initial_flags(active: bool) -> u32 {
+    fx_particle_system_attach_initial_flags(active)
+}
+
+@export("chupa_blood_halo_particle_system_apply_active_flag")
+pub fn ffi_particle_system_apply_active_flag(flags: u32,
+                                             active: bool) -> u32 {
+    fx_particle_system_apply_active_flag(flags, active)
+}
+
+@export("chupa_blood_halo_particle_system_clear_initializing_flag")
+pub fn ffi_particle_system_clear_initializing_flag(flags: u32) -> u32 {
+    fx_particle_system_clear_initializing_flag(flags)
+}
+
+@export("chupa_blood_halo_particle_system_scale_velocity_ticks")
+pub fn ffi_particle_system_scale_velocity_ticks(
+    velocity: [CameraVector3], mut out: [CameraVector3]) {
+    if velocity.len() == 0 || out.len() == 0 { return }
+    out[0] = fx_particle_system_scale_velocity_ticks(velocity[0])
+}
+
+@export("chupa_blood_halo_particle_system_update_physics_index")
+pub fn ffi_particle_system_update_physics_index(raw: i16) -> i16 {
+    fx_particle_system_update_physics_index(raw)
+}
+
+@export("chupa_blood_halo_particle_system_type_creation_physics_index")
+pub fn ffi_particle_system_type_creation_physics_index(raw: i16) -> i16 {
+    fx_particle_system_type_creation_physics_index(raw)
+}
+
+@export("chupa_blood_halo_particle_system_type_particle_update_physics_index")
+pub fn ffi_particle_system_type_particle_update_physics_index(
+    raw: i16) -> i16 {
+    fx_particle_system_type_particle_update_physics_index(raw)
+}
+
+@export("chupa_blood_halo_particle_system_should_update_point_physics")
+pub fn ffi_particle_system_should_update_point_physics(
+    object_index: i32, physics_index: i32) -> bool {
+    fx_particle_system_should_update_point_physics(object_index,
+        physics_index)
+}
+
+@export("chupa_blood_halo_particle_system_type_initialize")
+pub fn ffi_particle_system_type_initialize(
+    mut type_runtime: [FxParticleSystemTypeRuntime],
+    type_states: [FxParticleSystemTypeState], declared_count: i32,
+    mut rng: [u32]) -> bool {
+    if type_runtime.len() == 0 || rng.len() == 0 { return false }
+    let value = type_runtime[0]
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    let ok = fx_particle_system_type_initialize_declared(mut value,
+        type_states, declared_count, mut rng_value)
+    type_runtime[0] = value
+    rng[0] = rng_value.seed
+    ok
+}
+
+@export("chupa_blood_halo_particle_system_new_particles_target_count")
+pub fn ffi_particle_system_new_particles_target_count(
+    initializing: bool, type_definition_flags: u32,
+    initial_particle_count: i16, particle_creation_rate: f32,
+    particle_count: i16, fractional_particle_count: f32,
+    system_scale: f32, delta_time: f32,
+    mut out: [FxParticleSystemTargetCountABI]) {
+    if out.len() == 0 { return }
+    let value = fx_particle_system_new_particles_target_count(initializing,
+        type_definition_flags, initial_particle_count,
+        particle_creation_rate, particle_count, fractional_particle_count,
+        system_scale, delta_time)
+    out[0] = FxParticleSystemTargetCountABI {
+        target_particle_count: value.target_particle_count,
+        pad0: 0,
+        fractional_particle_count: value.fractional_particle_count,
+    }
+}
+
+@export("chupa_blood_halo_particle_system_new_particles_minimum_count_time_scale")
+pub fn ffi_particle_system_new_particles_minimum_count_time_scale(
+    particle_count: i16, minimum_particle_count: f32,
+    time_left_in_state: f32, delta_time: f32,
+    frames_between_ticks: bool) -> f32 {
+    fx_particle_system_minimum_count_time_scale_frames(particle_count,
+        minimum_particle_count, time_left_in_state, delta_time,
+        frames_between_ticks)
+}
+
+@export("chupa_blood_halo_particle_system_particle_spawn_begin")
+pub fn ffi_particle_system_particle_spawn_begin(
+    mut particle: [FxParticleSystemParticle], mut rng: [u32],
+    marker_count: i16, creation_function_index: i16,
+    mut out: [FxParticleSystemSpawnBegin]) {
+    if particle.len() == 0 || rng.len() == 0 || out.len() == 0 { return }
+    let value = particle[0]
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    let spawn = fx_particle_system_particle_spawn_begin(mut value,
+        mut rng_value, marker_count, creation_function_index)
+    particle[0] = value
+    rng[0] = rng_value.seed
+    out[0] = spawn
+}
+
+@export("chupa_blood_halo_particle_system_new_particle_default")
+pub fn ffi_particle_system_new_particle_default(
+    mut particle: [FxParticleSystemParticle],
+    marker_position: [CameraPoint3],
+    system_velocity: [CameraVector3]) {
+    if particle.len() == 0 || marker_position.len() == 0 ||
+        system_velocity.len() == 0 { return }
+    let value = particle[0]
+    particle[0] = fx_particle_system_new_particle_default(mut value,
+        marker_position[0], system_velocity[0])
+}
+
+@export("chupa_blood_halo_particle_system_new_particle_explosion")
+pub fn ffi_particle_system_new_particle_explosion(
+    mut particle: [FxParticleSystemParticle],
+    marker_position: [CameraPoint3],
+    system_velocity: [CameraVector3], system_grounded: bool,
+    xy_spread: f32, z_spread: f32, intensity: f32,
+    random_direction: [CameraVector3]) {
+    if particle.len() == 0 || marker_position.len() == 0 ||
+        system_velocity.len() == 0 || random_direction.len() == 0 { return }
+    let value = particle[0]
+    particle[0] = fx_particle_system_new_particle_explosion(mut value,
+        marker_position[0], system_velocity[0], system_grounded, xy_spread,
+        z_spread, intensity, random_direction[0])
+}
+
+@export("chupa_blood_halo_particle_system_new_particle_jet")
+pub fn ffi_particle_system_new_particle_jet(
+    mut particle: [FxParticleSystemParticle],
+    marker_position: [CameraPoint3], marker_forward: [CameraVector3],
+    system_velocity: [CameraVector3], velocity: f32,
+    spread_fraction: f32, rotates_up: bool,
+    random_direction: [CameraVector3]) {
+    if particle.len() == 0 || marker_position.len() == 0 ||
+        marker_forward.len() == 0 || system_velocity.len() == 0 ||
+        random_direction.len() == 0 { return }
+    let value = particle[0]
+    particle[0] = fx_particle_system_new_particle_jet(mut value,
+        marker_position[0], marker_forward[0], system_velocity[0], velocity,
+        spread_fraction, rotates_up, random_direction[0])
+}
+
+@export("chupa_blood_halo_particle_system_type_update_state")
+pub fn ffi_particle_system_type_update_state(
+    mut type_runtime: [FxParticleSystemTypeRuntime],
+    type_definition: [FxParticleSystemType],
+    type_states: [FxParticleSystemTypeState],
+    system_object_index: i32,
+    system_color: [FxParticleArgbColor], system_scale: f32,
+    delta_time: f32, mut rng: [u32]) -> bool {
+    if type_runtime.len() == 0 || type_definition.len() == 0 ||
+        system_color.len() == 0 || rng.len() == 0 { return false }
+    let value = type_runtime[0]
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    let live = fx_particle_system_type_update_state(mut value,
+        type_definition[0], type_states, system_object_index,
+        system_color[0], system_scale, delta_time, mut rng_value)
+    type_runtime[0] = value
+    rng[0] = rng_value.seed
+    live
+}
+
+@export("chupa_blood_halo_particle_system_particle_update_state")
+pub fn ffi_particle_system_particle_update_state(
+    mut particle: [FxParticleSystemParticle], type_definition_flags: u32,
+    particle_states: [FxParticleSystemTypeParticleState], delta_time: f32,
+    mut rng: [u32]) -> bool {
+    if particle.len() == 0 || rng.len() == 0 { return false }
+    let value = particle[0]
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    let live = fx_particle_system_particle_update_state(mut value,
+        type_definition_flags, particle_states, delta_time, mut rng_value)
+    particle[0] = value
+    rng[0] = rng_value.seed
+    live
+}
+
+@export("chupa_blood_halo_particle_system_particle_update_motion")
+pub fn ffi_particle_system_particle_update_motion(
+    mut particle: [FxParticleSystemParticle],
+    type_runtime: [FxParticleSystemTypeRuntime], has_transition: bool,
+    delta_time: f32) {
+    if particle.len() == 0 || type_runtime.len() == 0 { return }
+    let value = particle[0]
+    fx_particle_system_particle_update_motion(mut value, type_runtime[0],
+        has_transition, delta_time)
+    particle[0] = value
+}
+
+@export("chupa_blood_halo_particle_system_state_fraction")
+pub fn ffi_particle_system_state_fraction(time_left_in_state: f32,
+                                          state_length: f32) -> f32 {
+    fx_particle_system_state_fraction(time_left_in_state, state_length)
+}
+
+@export("chupa_blood_halo_particle_system_particle_radius")
+pub fn ffi_particle_system_particle_radius(
+    type_definition_radius: f32, multiplier_radius: f32,
+    state_radius: f32, transition_state_radius: f32,
+    time_left_in_state: f32, state_length: f32,
+    has_transition: bool) -> f32 {
+    fx_particle_system_particle_radius_values(type_definition_radius,
+        multiplier_radius, state_radius, transition_state_radius,
+        time_left_in_state, state_length, has_transition)
+}
+
+@export("chupa_blood_halo_particle_system_particle_apply_collision_death")
+pub fn ffi_particle_system_particle_apply_collision_death(
+    mut particle: [FxParticleSystemParticle], type_definition_flags: u32,
+    collision_flags: u32) {
+    if particle.len() == 0 { return }
+    let value = particle[0]
+    fx_particle_system_particle_apply_collision_death(mut value,
+        type_definition_flags, collision_flags)
+    particle[0] = value
+}
+
+@export("chupa_blood_halo_particle_system_should_delete")
+pub fn ffi_particle_system_should_delete(live_type_count: i32,
+                                         object_index: i32) -> bool {
+    fx_particle_system_should_delete(live_type_count, object_index)
+}
+
+@export("chupa_blood_halo_particle_system_render_weights")
+pub fn ffi_particle_system_render_weights(
+    complex_sprite_render_mode: i16,
+    type_runtime: [FxParticleSystemTypeRuntime],
+    particle: [FxParticleSystemParticle],
+    state_sequence_index: i16, transition_sequence_index: i16,
+    state_shader: [FxParticleSystemShaderPolicyABI],
+    transition_shader: [FxParticleSystemShaderPolicyABI],
+    has_transition: bool, bitmap_sequence_count: i32,
+    state_sequence_sprite_count: i32,
+    rotational_sequence_sprite_count: i32,
+    mut out: [FxParticleSystemRenderWeightsABI]) {
+    if type_runtime.len() == 0 || particle.len() == 0 ||
+        state_shader.len() == 0 || transition_shader.len() == 0 ||
+        out.len() == 0 { return }
+    let result = fx_particle_system_render_weights_values(
+        complex_sprite_render_mode,
+        type_runtime[0].variables.particle_state_randomized_multipliers,
+        particle[0], state_sequence_index, transition_sequence_index,
+        fx_particle_system_shader_policy_from_abi(state_shader[0]),
+        fx_particle_system_shader_policy_from_abi(transition_shader[0]),
+        has_transition, bitmap_sequence_count,
+        state_sequence_sprite_count, rotational_sequence_sprite_count)
+    out[0] = FxParticleSystemRenderWeightsABI {
+        valid: if result.valid { 1 } else { 0 },
+        pad0: [0, 0, 0],
+        state_weight: result.state_weight,
+        transition_weight: result.transition_weight,
+        scale: result.scale,
+        color: result.color,
+        sequence_index: result.sequence_index,
+        rotational: if result.rotational { 1 } else { 0 },
+        pad1: [0, 0, 0],
+    }
+}
+
+@export("chupa_blood_halo_particle_system_resolve_sprite_index")
+pub fn ffi_particle_system_resolve_sprite_index(
+    mut particle: [FxParticleSystemParticle], sprite_count: i32,
+    mut rng: [u32]) -> i16 {
+    if particle.len() == 0 || rng.len() == 0 { return 0 }
+    let value = particle[0]
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    let result = fx_particle_system_resolve_sprite_index(mut value,
+        sprite_count, mut rng_value)
+    particle[0] = value
+    rng[0] = rng_value.seed
+    result
+}
+
+@export("chupa_blood_halo_particle_system_shader_lit_by_lighting")
+pub fn ffi_particle_system_shader_lit_by_lighting(
+    state_shader: [FxParticleSystemShaderPolicyABI]) -> bool {
+    if state_shader.len() == 0 { return false }
+    fx_particle_system_shader_lit_by_lighting(
+        fx_particle_system_shader_policy_from_abi(state_shader[0]))
+}
+
+@export("chupa_blood_halo_particle_system_render_lit_color")
+pub fn ffi_particle_system_render_lit_color(
+    color: [FxParticleArgbColor], lighting: [FxParticleRgbColor],
+    multiply_by_lighting: bool, mut out: [FxParticleArgbColor]) {
+    if color.len() == 0 || lighting.len() == 0 || out.len() == 0 { return }
+    out[0] = fx_particle_system_render_lit_color(color[0], lighting[0],
+        multiply_by_lighting)
+}
+
+@export("chupa_blood_halo_particle_system_render_weight_builds")
+pub fn ffi_particle_system_render_weight_builds(weight: f32) -> bool {
+    fx_particle_system_render_weight_builds(weight)
+}
+
+@export("chupa_blood_halo_particle_system_render_thinning_skip")
+pub fn ffi_particle_system_render_thinning_skip(
+    thinning: i32, kept: bool) -> bool {
+    fx_particle_system_render_thinning_skip(thinning, kept)
 }

@@ -6,6 +6,11 @@
 
 #include "static_camera_abi.h"
 
+enum {
+    CHUPA_HALO_FIRST_PERSON_CAMERA_AXES_VALID = 1u << 0,
+    CHUPA_HALO_FIRST_PERSON_CAMERA_COMMAND_VALID = 1u << 1,
+};
+
 struct chupa_halo_first_person_camera {
     float field_of_view;
 };
@@ -55,7 +60,17 @@ void chupa_blood_halo_first_person_camera_fake(
     int32_t unit_index,
     const struct chupa_halo_first_person_unit_data *data, size_t data_len,
     struct chupa_halo_camera_command *result, size_t result_len);
+uint32_t chupa_blood_halo_first_person_camera_fake_checked(
+    int32_t unit_index,
+    const struct chupa_halo_first_person_unit_data *data, size_t data_len,
+    struct chupa_halo_camera_command *result, size_t result_len);
 void chupa_blood_halo_first_person_camera_update(
+    struct chupa_halo_first_person_camera *camera, size_t camera_len,
+    const struct chupa_halo_first_person_camera_update_input *input,
+    size_t input_len,
+    const struct chupa_halo_first_person_unit_data *data, size_t data_len,
+    struct chupa_halo_first_person_camera_result *result, size_t result_len);
+uint32_t chupa_blood_halo_first_person_camera_update_checked(
     struct chupa_halo_first_person_camera *camera, size_t camera_len,
     const struct chupa_halo_first_person_camera_update_input *input,
     size_t input_len,

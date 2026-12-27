@@ -14,9 +14,28 @@ pub const FX_WEATHER_MAXIMUM_PARTICLE_TYPES: i32 = 8
 pub const FX_WEATHER_MAXIMUM_VISIBLE_POLYHEDRA: i32 = 8
 pub const FX_WEATHER_MAXIMUM_VISIBLE_PARTICLE_BOXES: i32 = 26
 pub const FX_WEATHER_NUMBER_OF_CLIPPING_PLANES: i32 = 5
+pub const FX_WEATHER_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const FX_WEATHER_NONE: i32 = -1
 pub const FX_WEATHER_TICKS_PER_SECOND: f32 = 30.0
 pub const FX_WEATHER_ONE_OVER_CHAR_MAX: f32 = 1.0 / 255.0
 pub const FX_WEATHER_POSITION_JITTER_SCALE: f32 = 0.001
+
+// weather_particle_systems lifecycle results and actions.
+pub const FX_WEATHER_INIT_SUCCESS: i32 = 0
+pub const FX_WEATHER_INIT_ERROR: i32 = 1
+pub const FX_WEATHER_LIFECYCLE_MAKE_DATA_VALID: u32 = 1
+pub const FX_WEATHER_LIFECYCLE_INVALIDATE_DATA: u32 = 2
+pub const FX_WEATHER_LIFECYCLE_DISPOSE_DATA: u32 = 4
+
+// weather_particle_systems_render transition plan bits.
+pub const FX_WEATHER_RENDER_ACTION_DELETE: u32 = 1
+pub const FX_WEATHER_RENDER_ACTION_NEW: u32 = 2
+pub const FX_WEATHER_RENDER_ACTION_RENDER: u32 = 4
+
+// weather_particle_update_physics acceleration branches.
+pub const FX_WEATHER_ACCELERATION_BRANCH_NONE: u8 = 0
+pub const FX_WEATHER_ACCELERATION_BRANCH_INTEGRATE: u8 = 1
+pub const FX_WEATHER_ACCELERATION_BRANCH_TURN: u8 = 2
 
 // weather_particle_type flags.
 pub const FX_WEATHER_TYPE_FLAG_INTERPOLATE_COLORS_IN_HSV: u32 = 1
@@ -72,6 +91,7 @@ pub struct FxWeatherParticleType {
     density: f32,
     box_width: f32,
     particle_count: i16,
+    pad0a: u16,
     first_particle_index: i32,
 }
 
@@ -81,17 +101,29 @@ pub struct FxWeatherParticleSystem {
     time: f32,
     time_delta_sec: f32,
     scale: f32,
+    location: ScenarioLocation,
     weather_palette_index: i16,
-    under_water: bool,
+    under_water: u8,
+    pad1b: u8,
     types: [FxWeatherParticleType; 8],
 }
 
 @repr(C) @derive(Copy)
+pub struct FxWeatherParticleSystemsState {
+    active_system_count: i16,
+    pad02: u16,
+    systems: [FxWeatherParticleSystem; 4],
+}
+
+@repr(C) @derive(Copy)
 pub struct FxWeatherParticle {
+    identifier: i16,
+    pad02: u16,
     position: CameraPoint3,
     velocity: CameraVector3,
     acceleration: CameraVector3,
     sequence_index: i16,
+    pad2a: u16,
     sprite_index: f32,
     rotation: f32,
     color: FxParticleArgbColor,
@@ -128,8 +160,20 @@ pub struct FxWeatherBoxes {
 @repr(C) @derive(Copy)
 pub struct FxWeatherVisiblePolyhedra {
     count: i32,
-    overflow: bool,
+    overflow: u8,
+    pad: [u8; 3],
+    overflow_count: i32,
     indices: [i32; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct FxWeatherAccelerationPlan {
+    branch: u8,
+    pad0: u8,
+    pad1: u16,
+    normalized_acceleration: CameraVector3,
+    magnitude: f32,
+    time_delta_sec: f32,
 }
 
 @repr(C) @derive(Copy)
@@ -161,7 +205,7 @@ pub struct FxWeatherHsvColor {
 
 pub fn fx_weather_particle_type_empty() -> FxWeatherParticleType {
     FxWeatherParticleType {
-        density: 0.0, box_width: 0.0, particle_count: 0,
+        density: 0.0, box_width: 0.0, particle_count: 0, pad0a: 0,
         first_particle_index: -1,
     }
 }
@@ -191,7 +235,8 @@ pub fn fx_weather_particle_type_definition_empty()
 pub fn fx_weather_particle_system_empty() -> FxWeatherParticleSystem {
     FxWeatherParticleSystem {
         definition_index: -1, time: 0.0, time_delta_sec: 0.0, scale: 1.0,
-        weather_palette_index: -1, under_water: false,
+        location: ScenarioLocation { leaf_index: 0, cluster_index: 0, bonus: 0 },
+        weather_palette_index: 0, under_water: 0, pad1b: 0,
         types: [
             fx_weather_particle_type_empty(),
             fx_weather_particle_type_empty(),
@@ -205,10 +250,24 @@ pub fn fx_weather_particle_system_empty() -> FxWeatherParticleSystem {
     }
 }
 
+pub fn fx_weather_particle_systems_state_empty()
+    -> FxWeatherParticleSystemsState {
+    FxWeatherParticleSystemsState {
+        active_system_count: 0, pad02: 0,
+        systems: [
+            fx_weather_particle_system_empty(),
+            fx_weather_particle_system_empty(),
+            fx_weather_particle_system_empty(),
+            fx_weather_particle_system_empty(),
+        ],
+    }
+}
+
 pub fn fx_weather_particle_empty() -> FxWeatherParticle {
     FxWeatherParticle {
+        identifier: 0, pad02: 0,
         position: cam_zero_point(), velocity: cam_zero_vector(),
-        acceleration: cam_zero_vector(), sequence_index: 0,
+        acceleration: cam_zero_vector(), sequence_index: 0, pad2a: 0,
         sprite_index: 0.0, rotation: 0.0, color: fx_particle_color_empty(),
         radius: 0.0, rotation_rate: 0.0, animation_rate: 0.0,
         next_particle_index: -1,
@@ -232,8 +291,16 @@ pub fn fx_weather_boxes_empty() -> FxWeatherBoxes {
 
 pub fn fx_weather_visible_polyhedra_empty() -> FxWeatherVisiblePolyhedra {
     FxWeatherVisiblePolyhedra {
-        count: 0, overflow: false,
+        count: 0, overflow: 0, pad: [0, 0, 0], overflow_count: 0,
         indices: [-1, -1, -1, -1, -1, -1, -1, -1],
+    }
+}
+
+pub fn fx_weather_acceleration_plan_empty() -> FxWeatherAccelerationPlan {
+    FxWeatherAccelerationPlan {
+        branch: FX_WEATHER_ACCELERATION_BRANCH_NONE, pad0: 0, pad1: 0,
+        normalized_acceleration: cam_zero_vector(), magnitude: 0.0,
+        time_delta_sec: 0.0,
     }
 }
 
@@ -259,10 +326,190 @@ pub fn fx_weather_particle_system_render_enabled(
 // weather_particle_system_type_count: a tag with more than eight types is cut
 // to the runtime array size (the C path reports the overflow once).
 pub fn fx_weather_particle_system_type_count(declared_count: i32) -> i16 {
-    if declared_count < 0 { 0 }
-    else if declared_count > FX_WEATHER_MAXIMUM_PARTICLE_TYPES {
+    if declared_count > FX_WEATHER_MAXIMUM_PARTICLE_TYPES {
         FX_WEATHER_MAXIMUM_PARTICLE_TYPES.to_i16()
     } else { declared_count.to_i16() }
+}
+
+// weather_particle_system_type_count with the one-time overflow report flag.
+pub fn fx_weather_particle_system_type_count_checked(
+    declared_count: i32, mut reported: [u8]) -> i16 {
+    if declared_count > FX_WEATHER_MAXIMUM_PARTICLE_TYPES {
+        if reported.len() > 0 && reported[0] == 0 { reported[0] = 1 }
+        FX_WEATHER_MAXIMUM_PARTICLE_TYPES.to_i16()
+    } else { declared_count.to_i16() }
+}
+
+// weather_particle_systems lifecycle policy.
+pub fn fx_weather_particle_systems_initialize_result(
+    pool_allocated: bool) -> i32 {
+    if pool_allocated { FX_WEATHER_INIT_SUCCESS } else { FX_WEATHER_INIT_ERROR }
+}
+
+pub fn fx_weather_particle_systems_initialize_for_new_map(
+    mut state: FxWeatherParticleSystemsState) -> u32 {
+    let mut_index: i32 = 0
+    while mut_index < FX_WEATHER_MAXIMUM_LOCAL_PLAYERS {
+        state.systems[mut_index.to_u64()].definition_index = FX_WEATHER_NONE
+        mut_index += 1
+    }
+    state.active_system_count = 0
+    FX_WEATHER_LIFECYCLE_MAKE_DATA_VALID
+}
+
+pub fn fx_weather_particle_systems_dispose_from_old_map_actions(
+    data_valid: bool) -> u32 {
+    if data_valid { FX_WEATHER_LIFECYCLE_INVALIDATE_DATA } else { 0 }
+}
+
+pub fn fx_weather_particle_systems_dispose_actions(
+    data_present: bool) -> u32 {
+    if data_present { FX_WEATHER_LIFECYCLE_DISPOSE_DATA } else { 0 }
+}
+
+// weather_particle_system_new: system setup before the per-type loop.
+pub fn fx_weather_particle_system_new_begin(
+    mut state: FxWeatherParticleSystemsState, local_player_index: i16,
+    definition_index: i32, scale: f32) {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS {
+        return
+    }
+    let player = local_player_index.to_u64()
+    state.systems[player].definition_index = definition_index
+    state.systems[player].scale = scale
+    state.systems[player].time = 0.0
+    state.systems[player].time_delta_sec = 0.0
+    state.active_system_count += 1
+}
+
+// weather_particle_system_new: one type's runtime density/box setup.
+pub fn fx_weather_particle_system_new_type(
+    mut state: FxWeatherParticleSystemsState, local_player_index: i16,
+    type_index: i16, definition: FxWeatherParticleTypeDefinition,
+    mut rng: FxParticleRandom) {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS ||
+        type_index < 0 ||
+        type_index.to_i32() >= FX_WEATHER_MAXIMUM_PARTICLE_TYPES {
+        return
+    }
+    let type_value = fx_weather_particle_type_initialize(definition, mut rng)
+    state.systems[local_player_index.to_u64()].types[type_index.to_u64()] =
+        type_value
+}
+
+// weather_particle_system_type_delete_particle: unlink the head after the host
+// has read the next handle.
+pub fn fx_weather_particle_system_delete_head_step(
+    mut state: FxWeatherParticleSystemsState, local_player_index: i16,
+    type_index: i16, next_particle_index: i32) -> i32 {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS ||
+        type_index < 0 ||
+        type_index.to_i32() >= FX_WEATHER_MAXIMUM_PARTICLE_TYPES {
+        return FX_WEATHER_NONE
+    }
+    let player = local_player_index.to_u64()
+    let type_slot = type_index.to_u64()
+    let removed = state.systems[player].types[type_slot].first_particle_index
+    if removed == FX_WEATHER_NONE { return FX_WEATHER_NONE }
+    state.systems[player].types[type_slot].particle_count -= 1
+    state.systems[player].types[type_slot].first_particle_index =
+        next_particle_index
+    removed
+}
+
+// weather_particle_system_delete tail after deleting every particle.
+pub fn fx_weather_particle_system_delete_finish(
+    mut state: FxWeatherParticleSystemsState, local_player_index: i16) {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS {
+        return
+    }
+    let player = local_player_index.to_u64()
+    state.active_system_count -= 1
+    state.systems[player].definition_index = FX_WEATHER_NONE
+}
+
+// weather_particle_systems_render: location/water/pattern state updates.
+pub fn fx_weather_particle_system_render_begin(
+    mut state: FxWeatherParticleSystemsState, local_player_index: i16,
+    cluster_index: i32, leaf_index: i32) {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS {
+        return
+    }
+    let player = local_player_index.to_u64()
+    state.systems[player].location.cluster_index = cluster_index.to_i16()
+    state.systems[player].location.leaf_index = leaf_index
+}
+
+pub fn fx_weather_particle_system_render_set_underwater(
+    mut state: FxWeatherParticleSystemsState, local_player_index: i16,
+    underwater: bool) {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS {
+        return
+    }
+    state.systems[local_player_index.to_u64()].under_water =
+        if underwater { 1 } else { 0 }
+}
+
+pub fn fx_weather_particle_systems_render_transition_actions(
+    state: FxWeatherParticleSystemsState, local_player_index: i16,
+    target_definition_index: i32) -> u32 {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS {
+        return 0
+    }
+    let old_definition_index =
+        state.systems[local_player_index.to_u64()].definition_index
+    if old_definition_index == target_definition_index {
+        return if old_definition_index != FX_WEATHER_NONE {
+            FX_WEATHER_RENDER_ACTION_RENDER
+        } else { 0 }
+    }
+    let mut_actions: u32 = 0
+    if old_definition_index != FX_WEATHER_NONE {
+        mut_actions |= FX_WEATHER_RENDER_ACTION_DELETE
+    }
+    if target_definition_index != FX_WEATHER_NONE {
+        mut_actions |= FX_WEATHER_RENDER_ACTION_NEW |
+            FX_WEATHER_RENDER_ACTION_RENDER
+    }
+    mut_actions
+}
+
+// weather_particle_system_update's time advance in systems state.
+pub fn fx_weather_particle_system_update_time_state(
+    mut state: FxWeatherParticleSystemsState, local_player_index: i16,
+    time_delta_sec: f32) {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS {
+        return
+    }
+    let player = local_player_index.to_u64()
+    let system_value = state.systems[player]
+    fx_weather_particle_system_update_time(mut system_value, time_delta_sec)
+    state.systems[player] = system_value
+}
+
+// weather_particle_system_update's per-player leftover tick conversion
+// (HALO_PORT_FRAMES_BETWEEN_TICKS).
+pub fn fx_weather_particle_system_update_ticks(
+    local_player_index: i16, time_delta_sec: f32,
+    mut leftover: [f32]) -> i32 {
+    let player = local_player_index.to_i32()
+    if player < 0 || player >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS ||
+        player.to_u64() >= leftover.len() {
+        return 1
+    }
+    let slot = player.to_u64()
+    leftover[slot] += time_delta_sec * FX_WEATHER_TICKS_PER_SECOND
+    let ticks = leftover[slot].to_i32()
+    leftover[slot] -= ticks.to_f32()
+    ticks
 }
 
 // weather_particle_system_wrap_point: fmod each axis and shift negative
@@ -270,9 +517,6 @@ pub fn fx_weather_particle_system_type_count(declared_count: i32) -> i16 {
 pub fn fx_weather_particle_system_wrap_point(box_width: f32,
                                              point: CameraPoint3)
     -> CameraPoint3 {
-    if box_width == 0.0 {
-        return point
-    }
     let x_offset = if point.x < 0.0 { box_width } else { 0.0 }
     let y_offset = if point.y < 0.0 { box_width } else { 0.0 }
     let z_offset = if point.z < 0.0 { box_width } else { 0.0 }
@@ -302,7 +546,7 @@ pub fn fx_weather_particle_type_initialize(
         definition.particle_count_upper_bound)
     FxWeatherParticleType {
         density: density, box_width: definition.distance_fadeout_end,
-        particle_count: 0, first_particle_index: -1,
+        particle_count: 0, pad0a: 0, first_particle_index: -1,
     }
 }
 
@@ -355,43 +599,57 @@ pub fn fx_weather_particle_system_height_scale(
     mut_scale
 }
 
-// weather_particle_system_new_particle: fields for a newly allocated particle
-// (the host owns datum allocation and linking). Draw order matches the C
-// source; `random_direction` is the host local random direction table draw.
-pub fn fx_weather_particle_system_new_particle(
+// weather_particle_system_new_particle: the initial position draws before the
+// host local_random_direction3d call.
+pub fn fx_weather_particle_system_new_particle_begin(
     type_runtime: FxWeatherParticleType,
-    definition: FxWeatherParticleTypeDefinition,
-    sequence_sprites: [i32], random_direction: CameraVector3,
     mut rng: FxParticleRandom) -> FxWeatherParticle {
     let position = CameraPoint3 {
         x: fx_particle_real_random_range(mut rng, 0.0, type_runtime.box_width),
         y: fx_particle_real_random_range(mut rng, 0.0, type_runtime.box_width),
         z: fx_particle_real_random_range(mut rng, 0.0, type_runtime.box_width),
     }
+    let particle = fx_weather_particle_empty()
+    particle.position = position
+    particle.velocity = cam_zero_vector()
+    particle
+}
+
+// weather_particle_system_new_particle: draws after the host local random
+// direction draw up to the selected sequence index.
+pub fn fx_weather_particle_system_new_particle_mid(
+    definition: FxWeatherParticleTypeDefinition,
+    mut particle: FxWeatherParticle, random_direction: CameraVector3,
+    sequence_count: i32, mut rng: FxParticleRandom) -> FxWeatherParticle {
     let acceleration_magnitude = fx_particle_real_random_range(mut rng,
         definition.acceleration_lower_bound,
         definition.acceleration_upper_bound)
-    let acceleration = cam_vec_scale(random_direction, acceleration_magnitude)
-    let radius = fx_particle_real_random_range(mut rng,
+    particle.acceleration = cam_vec_scale(random_direction,
+        acceleration_magnitude)
+    particle.radius = fx_particle_real_random_range(mut rng,
         definition.radius_lower_bound, definition.radius_upper_bound)
-    let animation_rate = fx_particle_real_random_range(mut rng,
+    particle.animation_rate = fx_particle_real_random_range(mut rng,
         definition.animation_rate_lower_bound,
         definition.animation_rate_upper_bound)
-    let rotation_rate = fx_particle_real_random_range(mut rng,
+    particle.rotation_rate = fx_particle_real_random_range(mut rng,
         definition.rotation_rate_lower_bound,
         definition.rotation_rate_upper_bound)
-    let rotation = if (definition.flags &
+    particle.rotation = if (definition.flags &
         FX_WEATHER_TYPE_FLAG_RANDOM_ROTATION) != 0 {
         fx_particle_real_random_range(mut rng, 0.0, 2.0 * CAM_PI)
     } else { 0.0 }
-    let sequence_count = sequence_sprites.len().to_i32()
-    let sequence_index = fx_particle_random_range(mut rng, 0,
+    particle.sequence_index = fx_particle_random_range(mut rng, 0,
         sequence_count.to_i16())
-    let sprite_count = if sequence_index >= 0 &&
-        sequence_index.to_u64() < sequence_sprites.len() {
-        sequence_sprites[sequence_index.to_u64()]
-    } else { 0 }
-    let sprite_index = fx_particle_real_random_range(mut rng, 0.0,
+    particle
+}
+
+// weather_particle_system_new_particle: the draws after the selected bitmap
+// sequence's sprite count is known.
+pub fn fx_weather_particle_system_new_particle_finish(
+    definition: FxWeatherParticleTypeDefinition,
+    mut particle: FxWeatherParticle, sprite_count: i32,
+    mut rng: FxParticleRandom) -> FxWeatherParticle {
+    particle.sprite_index = fx_particle_real_random_range(mut rng, 0.0,
         sprite_count.to_f32())
     let color_fraction = fx_particle_real_random(mut rng)
     let rgb = fx_weather_rgb_interpolate(definition.flags,
@@ -408,17 +666,52 @@ pub fn fx_weather_particle_system_new_particle(
     let alpha = fx_particle_real_random_range(mut rng,
         definition.color_lower_bound.alpha,
         definition.color_upper_bound.alpha)
-    FxWeatherParticle {
-        position: position, velocity: cam_zero_vector(),
-        acceleration: acceleration, sequence_index: sequence_index,
-        sprite_index: sprite_index, rotation: rotation,
-        color: FxParticleArgbColor {
-            alpha: alpha, red: rgb.red, green: rgb.green, blue: rgb.blue,
-        },
-        radius: radius, rotation_rate: rotation_rate,
-        animation_rate: animation_rate,
-        next_particle_index: type_runtime.first_particle_index,
+    particle.color = FxParticleArgbColor {
+        alpha: alpha, red: rgb.red, green: rgb.green, blue: rgb.blue,
     }
+    particle
+}
+
+pub fn fx_weather_particle_system_new_particle(
+    type_runtime: FxWeatherParticleType,
+    definition: FxWeatherParticleTypeDefinition,
+    sequence_sprites: [i32], random_direction: CameraVector3,
+    mut rng: FxParticleRandom) -> FxWeatherParticle {
+    let particle = fx_weather_particle_system_new_particle_begin(
+        type_runtime, mut rng)
+    let particle = fx_weather_particle_system_new_particle_mid(definition,
+        mut particle, random_direction, sequence_sprites.len().to_i32(),
+        mut rng)
+    let sequence_index = particle.sequence_index
+    let sprite_count = if sequence_index >= 0 &&
+        sequence_index.to_u64() < sequence_sprites.len() {
+        sequence_sprites[sequence_index.to_u64()]
+    } else { 0 }
+    let particle = fx_weather_particle_system_new_particle_finish(definition,
+        mut particle, sprite_count, mut rng)
+    particle.next_particle_index = type_runtime.first_particle_index
+    particle
+}
+
+// weather_particle_system_new_particle's list insertion in systems state.
+pub fn fx_weather_particle_system_link_spawned_particle(
+    mut state: FxWeatherParticleSystemsState, local_player_index: i16,
+    type_index: i16, mut particle: FxWeatherParticle,
+    particle_index: i32) -> FxWeatherParticle {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS ||
+        type_index < 0 ||
+        type_index.to_i32() >= FX_WEATHER_MAXIMUM_PARTICLE_TYPES {
+        return particle
+    }
+    let player = local_player_index.to_u64()
+    let type_slot = type_index.to_u64()
+    let previous_first =
+        state.systems[player].types[type_slot].first_particle_index
+    particle.next_particle_index = previous_first
+    state.systems[player].types[type_slot].particle_count += 1
+    state.systems[player].types[type_slot].first_particle_index = particle_index
+    particle
 }
 
 // weather_particle_system_new_particle's list insertion after datum_new.
@@ -459,49 +752,82 @@ pub fn fx_weather_particle_system_animate_particle(
     time_delta_sec: f32, sequence_sprite_count: i32) {
     let advanced = particle.sprite_index +
         particle.animation_rate * time_delta_sec
-    if sequence_sprite_count > 0 {
-        particle.sprite_index = advanced % sequence_sprite_count.to_f32()
-    } else {
-        particle.sprite_index = advanced
-    }
+    particle.sprite_index = advanced % sequence_sprite_count.to_f32()
     let sign = if (particle_index & 1) != 0 { -1.0 } else { 1.0 }
     particle.rotation += sign * particle.rotation_rate * time_delta_sec
 }
 
-// weather_particle_update_physics's acceleration turning/integration before
-// the host point-physics step. `random_direction` is the host local random
-// direction table draw.
-pub fn fx_weather_particle_update_acceleration(
-    definition: FxWeatherParticleTypeDefinition, time_delta_sec: f32,
-    mut particle: FxWeatherParticle, random_direction: CameraVector3,
-    mut rng: FxParticleRandom) -> FxWeatherParticle {
+// weather_particle_update_physics's acceleration turning/integration. The
+// plan draws the magnitude; the host then supplies local_random_direction3d
+// before apply mixes and integrates. update_ticks <= 0 is the native-port
+// integrate-only branch (HALO_PORT_FRAMES_BETWEEN_TICKS).
+pub fn fx_weather_particle_update_acceleration_plan(
+    definition: FxWeatherParticleTypeDefinition, particle: FxWeatherParticle,
+    time_delta_sec: f32, update_ticks: i32,
+    mut rng: FxParticleRandom) -> FxWeatherAccelerationPlan {
     if definition.acceleration_lower_bound == 0.0 &&
         definition.acceleration_upper_bound == 0.0 {
-        return particle
+        return fx_weather_acceleration_plan_empty()
+    }
+    if update_ticks <= 0 {
+        let plan = fx_weather_acceleration_plan_empty()
+        plan.branch = FX_WEATHER_ACCELERATION_BRANCH_INTEGRATE
+        plan.time_delta_sec = time_delta_sec
+        return plan
     }
     let (normalized, old_magnitude) = cam_vec_normalize(
         particle.acceleration)
-    let inverse_turning_rate = 1.0 -
-        definition.acceleration_turning_rate
     let mut_magnitude = old_magnitude + fx_particle_real_random_range(
         mut rng, -definition.acceleration_change_rate,
         definition.acceleration_change_rate)
     let magnitude = cam_pin(mut_magnitude,
         definition.acceleration_lower_bound,
         definition.acceleration_upper_bound)
+    let plan = fx_weather_acceleration_plan_empty()
+    plan.branch = FX_WEATHER_ACCELERATION_BRANCH_TURN
+    plan.normalized_acceleration = normalized
+    plan.magnitude = magnitude
+    plan.time_delta_sec = time_delta_sec
+    plan
+}
+
+pub fn fx_weather_particle_update_acceleration_apply(
+    definition: FxWeatherParticleTypeDefinition,
+    mut particle: FxWeatherParticle, plan: FxWeatherAccelerationPlan,
+    random_direction: CameraVector3) -> FxWeatherParticle {
+    if plan.branch == FX_WEATHER_ACCELERATION_BRANCH_NONE {
+        return particle
+    }
+    if plan.branch == FX_WEATHER_ACCELERATION_BRANCH_INTEGRATE {
+        particle.velocity = cam_vec_add(particle.velocity,
+            cam_vec_scale(particle.acceleration, plan.time_delta_sec))
+        return particle
+    }
+    let inverse_turning_rate = 1.0 -
+        definition.acceleration_turning_rate
     let mut_acceleration = CameraVector3 {
         i: random_direction.i * definition.acceleration_turning_rate +
-            inverse_turning_rate * normalized.i,
+            inverse_turning_rate * plan.normalized_acceleration.i,
         j: random_direction.j * definition.acceleration_turning_rate +
-            inverse_turning_rate * normalized.j,
+            inverse_turning_rate * plan.normalized_acceleration.j,
         k: random_direction.k * definition.acceleration_turning_rate +
-            inverse_turning_rate * normalized.k,
+            inverse_turning_rate * plan.normalized_acceleration.k,
     }
-    mut_acceleration = cam_vec_scale(mut_acceleration, magnitude)
-    particle.acceleration = mut_acceleration
+    let acceleration = cam_vec_scale(mut_acceleration, plan.magnitude)
+    particle.acceleration = acceleration
     particle.velocity = cam_vec_add(particle.velocity,
-        cam_vec_scale(mut_acceleration, time_delta_sec))
+        cam_vec_scale(acceleration, plan.time_delta_sec))
     particle
+}
+
+pub fn fx_weather_particle_update_acceleration(
+    definition: FxWeatherParticleTypeDefinition, time_delta_sec: f32,
+    mut particle: FxWeatherParticle, random_direction: CameraVector3,
+    mut rng: FxParticleRandom) -> FxWeatherParticle {
+    let plan = fx_weather_particle_update_acceleration_plan(definition,
+        particle, time_delta_sec, 1, mut rng)
+    fx_weather_particle_update_acceleration_apply(definition,
+        mut particle, plan, random_direction)
 }
 
 // weather_particle_update_physics's point_physics_update flags.
@@ -518,14 +844,30 @@ pub fn fx_weather_particle_point_physics_flags(under_water: bool) -> u32 {
 
 // weather_particle_update_physics's post-point-physics jitter and wrap.
 // `jitter_direction` is the host seed_random_direction3d(particle_index) draw.
-pub fn fx_weather_particle_finish_physics(
+pub fn fx_weather_particle_finish_physics_distance(
     mut particle: FxWeatherParticle, jitter_direction: CameraVector3,
-    box_width: f32) -> FxWeatherParticle {
+    box_width: f32, jitter_distance: f32) -> FxWeatherParticle {
     let offset_position = cam_point_from_line3d(particle.position,
-        jitter_direction, FX_WEATHER_POSITION_JITTER_SCALE)
+        jitter_direction, jitter_distance)
     particle.position = fx_weather_particle_system_wrap_point(box_width,
         offset_position)
     particle
+}
+
+pub fn fx_weather_particle_finish_physics(
+    mut particle: FxWeatherParticle, jitter_direction: CameraVector3,
+    box_width: f32) -> FxWeatherParticle {
+    fx_weather_particle_finish_physics_distance(mut particle,
+        jitter_direction, box_width, FX_WEATHER_POSITION_JITTER_SCALE)
+}
+
+pub fn fx_weather_particle_finish_physics_frames(
+    mut particle: FxWeatherParticle, jitter_direction: CameraVector3,
+    box_width: f32, time_delta_sec: f32) -> FxWeatherParticle {
+    let jitter_distance = FX_WEATHER_POSITION_JITTER_SCALE * time_delta_sec *
+        FX_WEATHER_TICKS_PER_SECOND
+    fx_weather_particle_finish_physics_distance(mut particle,
+        jitter_direction, box_width, jitter_distance)
 }
 
 // weather_particle_system_build_clipping_planes: frustum planes 0..3 plus a
@@ -573,6 +915,31 @@ pub fn fx_weather_particle_system_transform_clip_planes_to_box(
     mut_distances
 }
 
+// weather_polyhedra_find's bounding-sphere distance test.
+pub fn fx_weather_polyhedra_visible(
+    camera_position: CameraPoint3, maximum_distance: f32,
+    center: CameraPoint3, radius: f32) -> bool {
+    let dx = camera_position.x - center.x
+    let dy = camera_position.y - center.y
+    let dz = camera_position.z - center.z
+    let reach = maximum_distance + radius
+    dx * dx + dy * dy + dz * dz < reach * reach
+}
+
+// weather_polyhedra_find's bounded visible-index collection.
+pub fn fx_weather_visible_polyhedra_append(
+    mut result: FxWeatherVisiblePolyhedra, index: i32)
+    -> FxWeatherVisiblePolyhedra {
+    if result.count < FX_WEATHER_MAXIMUM_VISIBLE_POLYHEDRA {
+        result.indices[result.count.to_u64()] = index
+        result.count += 1
+    } else {
+        result.overflow = 1
+        result.overflow_count += 1
+    }
+    result
+}
+
 // weather_polyhedra_find: bounding-sphere distance test and bounded index
 // collection.
 pub fn fx_weather_polyhedra_find(
@@ -584,32 +951,20 @@ pub fn fx_weather_polyhedra_find(
     let mut_count = if count < radius_count { count } else { radius_count }
     let mut_index: i32 = 0
     while mut_index < mut_count {
-        let center = centers[mut_index.to_u64()]
-        let radius = radii[mut_index.to_u64()]
-        let dx = camera_position.x - center.x
-        let dy = camera_position.y - center.y
-        let dz = camera_position.z - center.z
-        let reach = maximum_distance + radius
-        if dx * dx + dy * dy + dz * dz < reach * reach {
-            if result.count < FX_WEATHER_MAXIMUM_VISIBLE_POLYHEDRA {
-                result.indices[result.count.to_u64()] = mut_index
-                result.count += 1
-            } else {
-                result.overflow = true
-            }
+        if fx_weather_polyhedra_visible(camera_position, maximum_distance,
+            centers[mut_index.to_u64()], radii[mut_index.to_u64()]) {
+            result = fx_weather_visible_polyhedra_append(mut result, mut_index)
         }
         mut_index += 1
     }
     result
 }
 
-// weather_particle_system_render's box neighborhood around the camera. The
-// host supplies `cube_visible: render_frustum_cube_visible` for each candidate
-// bounds; at most 26 boxes are stored.
-pub fn fx_weather_particle_system_build_boxes(
+// weather_particle_system_render's box neighborhood around the camera: the
+// base box, candidate bounds enumeration and append step with host visibility.
+pub fn fx_weather_particle_system_boxes_begin(
     box_width: f32, camera_position: CameraPoint3,
-    clip_planes: [FxWeatherPlane; 5],
-    cube_visible: (FxWeatherBoxBounds) -> u8) -> FxWeatherBoxes {
+    clip_planes: [FxWeatherPlane; 5]) -> FxWeatherBoxes {
     let result = fx_weather_boxes_empty()
     let base = fx_weather_particle_system_box_offset_from_point3d(
         box_width, camera_position)
@@ -622,8 +977,15 @@ pub fn fx_weather_particle_system_build_boxes(
         y0: base.y, y1: base.y + box_width,
         z0: base.z, z1: base.z + box_width,
     }
-    let box_offsets: [f32; 3] = [-box_width, 0.0, box_width]
     result.box_count = 1
+    result
+}
+
+pub fn fx_weather_particle_system_boxes_candidate(
+    candidate_index: i32, box_width: f32, bounds: FxWeatherBoxBounds)
+    -> FxWeatherBoxBounds {
+    let box_offsets: [f32; 3] = [-box_width, 0.0, box_width]
+    let mut_index: i32 = 0
     let mut_i: i32 = 0
     while mut_i < 3 {
         let mut_j: i32 = 0
@@ -631,33 +993,63 @@ pub fn fx_weather_particle_system_build_boxes(
             let mut_k: i32 = 0
             while mut_k < 3 {
                 if mut_i != 1 || mut_j != 1 || mut_k != 1 {
-                    let candidate = FxWeatherBoxBounds {
-                        x0: result.bounds.x0 + box_offsets[mut_i.to_u64()],
-                        x1: result.bounds.x1 + box_offsets[mut_i.to_u64()],
-                        y0: result.bounds.y0 + box_offsets[mut_j.to_u64()],
-                        y1: result.bounds.y1 + box_offsets[mut_j.to_u64()],
-                        z0: result.bounds.z0 + box_offsets[mut_k.to_u64()],
-                        z1: result.bounds.z1 + box_offsets[mut_k.to_u64()],
-                    }
-                    if result.box_count <
-                            FX_WEATHER_MAXIMUM_VISIBLE_PARTICLE_BOXES &&
-                        cube_visible(candidate) != 0 {
-                        let box_position = CameraPoint3 {
-                            x: candidate.x0, y: candidate.y0, z: candidate.z0,
+                    if mut_index == candidate_index {
+                        return FxWeatherBoxBounds {
+                            x0: bounds.x0 + box_offsets[mut_i.to_u64()],
+                            x1: bounds.x1 + box_offsets[mut_i.to_u64()],
+                            y0: bounds.y0 + box_offsets[mut_j.to_u64()],
+                            y1: bounds.y1 + box_offsets[mut_j.to_u64()],
+                            z0: bounds.z0 + box_offsets[mut_k.to_u64()],
+                            z1: bounds.z1 + box_offsets[mut_k.to_u64()],
                         }
-                        let index = result.box_count.to_u64()
-                        result.box_positions[index] = box_position
-                        result.clip_plane_transforms[index] =
-                            fx_weather_particle_system_transform_clip_planes_to_box(
-                                clip_planes, box_position)
-                        result.box_count += 1
                     }
+                    mut_index += 1
                 }
                 mut_k += 1
             }
             mut_j += 1
         }
         mut_i += 1
+    }
+    bounds
+}
+
+pub fn fx_weather_particle_system_box_append(
+    mut boxes: FxWeatherBoxes, box_width: f32,
+    clip_planes: [FxWeatherPlane; 5],
+    candidate: FxWeatherBoxBounds) -> FxWeatherBoxes {
+    if boxes.box_count < FX_WEATHER_MAXIMUM_VISIBLE_PARTICLE_BOXES {
+        let box_position = CameraPoint3 {
+            x: candidate.x0, y: candidate.y0, z: candidate.z0,
+        }
+        let index = boxes.box_count.to_u64()
+        boxes.box_positions[index] = box_position
+        boxes.clip_plane_transforms[index] =
+            fx_weather_particle_system_transform_clip_planes_to_box(
+                clip_planes, box_position)
+        boxes.box_count += 1
+    }
+    boxes
+}
+
+pub fn fx_weather_particle_system_build_boxes(
+    box_width: f32, camera_position: CameraPoint3,
+    clip_planes: [FxWeatherPlane; 5],
+    cube_visible: (FxWeatherBoxBounds) -> u8) -> FxWeatherBoxes {
+    let result = fx_weather_particle_system_boxes_begin(box_width,
+        camera_position, clip_planes)
+    let mut_candidate_index: i32 = 0
+    while mut_candidate_index <
+        FX_WEATHER_MAXIMUM_VISIBLE_PARTICLE_BOXES {
+        let candidate = fx_weather_particle_system_boxes_candidate(
+            mut_candidate_index, box_width, result.bounds)
+        if result.box_count <
+                FX_WEATHER_MAXIMUM_VISIBLE_PARTICLE_BOXES &&
+            cube_visible(candidate) != 0 {
+            result = fx_weather_particle_system_box_append(mut result,
+                box_width, clip_planes, candidate)
+        }
+        mut_candidate_index += 1
     }
     result
 }
@@ -744,18 +1136,18 @@ pub fn fx_weather_particle_system_depth_fade(
 // weather_particle_system_render's sprite direction selection.
 pub fn fx_weather_particle_render_direction(
     definition: FxWeatherParticleTypeDefinition,
-    particle: FxWeatherParticle) -> CameraVector3 {
-    let direction = if definition.render_direction_source ==
+    particle: FxWeatherParticle, world_up: CameraVector3) -> CameraVector3 {
+    let mut_direction = if definition.render_direction_source ==
         FX_WEATHER_DIRECTION_FROM_ACCELERATION {
         particle.acceleration
     } else {
         particle.velocity
     }
     if definition.render_mode != 0 &&
-        cam_vec_magnitude_squared(direction) == 0.0 {
-        direction = cam_vector3(0.0, 0.0, 1.0)
+        cam_vec_magnitude_squared(mut_direction) == 0.0 {
+        mut_direction = world_up
     }
-    direction
+    mut_direction
 }
 
 // weather_particle_system_render's per-particle draw parameters for a visible
@@ -765,7 +1157,8 @@ pub fn fx_weather_particle_system_draw_params(
     particle: FxWeatherParticle,
     definition: FxWeatherParticleTypeDefinition, box_width: f32,
     box_position: CameraPoint3, camera_position: CameraPoint3,
-    camera_forward: CameraVector3) -> FxWeatherRenderParticle {
+    camera_forward: CameraVector3, world_up: CameraVector3)
+    -> FxWeatherRenderParticle {
     let world_position = CameraPoint3 {
         x: box_position.x + particle.position.x,
         y: box_position.y + particle.position.y,
@@ -779,7 +1172,8 @@ pub fn fx_weather_particle_system_draw_params(
     if !fade.visible {
         return fx_weather_render_particle_empty()
     }
-    let direction = fx_weather_particle_render_direction(definition, particle)
+    let direction = fx_weather_particle_render_direction(definition, particle,
+        world_up)
     let scale = 2.0 * particle.radius *
         definition.runtime_one_over_sprite_width
     FxWeatherRenderParticle {
@@ -789,6 +1183,13 @@ pub fn fx_weather_particle_system_draw_params(
         rotation: particle.rotation, scale: scale,
         fade: fade.fade_in * fade.fade_out, color: particle.color,
     }
+}
+
+// weather_particle_system_render's per-type skip check: empty types and
+// Custom Edition stood-in bitmaps are not drawn.
+pub fn fx_weather_particle_system_render_type_enabled(
+    particle_count: i16, port_stood_in: bool) -> bool {
+    particle_count != 0 && !port_stood_in
 }
 
 // real_rgb_color_to_real_hsv_color.
@@ -902,6 +1303,488 @@ pub fn fx_weather_rgb_interpolate(flags: u32, lower: FxParticleRgbColor,
     }
 }
 
+// ---------------------------------------------------------------------------
+// C ABI wrappers for the weather_particle_systems.c adapter.
+
+fn fx_weather_planes5(planes: [FxWeatherPlane]) -> [FxWeatherPlane; 5] {
+    let result: [FxWeatherPlane; 5] = [
+        fx_weather_plane_empty(), fx_weather_plane_empty(),
+        fx_weather_plane_empty(), fx_weather_plane_empty(),
+        fx_weather_plane_empty(),
+    ]
+    let mut_index: u64 = 0
+    while mut_index < 5 && mut_index < planes.len() {
+        result[mut_index] = planes[mut_index]
+        mut_index += 1
+    }
+    result
+}
+
+@export("chupa_blood_halo_weather_particle_systems_initialize_result")
+pub fn ffi_weather_particle_systems_initialize_result(
+    pool_allocated: bool) -> i32 {
+    fx_weather_particle_systems_initialize_result(pool_allocated)
+}
+
+@export("chupa_blood_halo_weather_particle_systems_initialize_for_new_map")
+pub fn ffi_weather_particle_systems_initialize_for_new_map(
+    mut state: [FxWeatherParticleSystemsState]) -> u32 {
+    if state.len() == 0 { return 0 }
+    let value = state[0]
+    let actions = fx_weather_particle_systems_initialize_for_new_map(
+        mut value)
+    state[0] = value
+    actions
+}
+
+@export("chupa_blood_halo_weather_particle_systems_dispose_from_old_map_actions")
+pub fn ffi_weather_particle_systems_dispose_from_old_map_actions(
+    data_valid: bool) -> u32 {
+    fx_weather_particle_systems_dispose_from_old_map_actions(data_valid)
+}
+
+@export("chupa_blood_halo_weather_particle_systems_dispose_actions")
+pub fn ffi_weather_particle_systems_dispose_actions(
+    data_present: bool) -> u32 {
+    fx_weather_particle_systems_dispose_actions(data_present)
+}
+
+@export("chupa_blood_halo_weather_particle_system_type_count")
+pub fn ffi_weather_particle_system_type_count(declared_count: i32) -> i16 {
+    fx_weather_particle_system_type_count(declared_count)
+}
+
+@export("chupa_blood_halo_weather_particle_system_type_count_checked")
+pub fn ffi_weather_particle_system_type_count_checked(
+    declared_count: i32, mut reported: [u8]) -> i16 {
+    fx_weather_particle_system_type_count_checked(declared_count,
+        mut reported)
+}
+
+@export("chupa_blood_halo_weather_particle_system_new_begin")
+pub fn ffi_weather_particle_system_new_begin(
+    mut state: [FxWeatherParticleSystemsState], local_player_index: i16,
+    definition_index: i32, scale: f32) {
+    if state.len() == 0 { return }
+    let value = state[0]
+    fx_weather_particle_system_new_begin(mut value, local_player_index,
+        definition_index, scale)
+    state[0] = value
+}
+
+@export("chupa_blood_halo_weather_particle_system_new_type")
+pub fn ffi_weather_particle_system_new_type(
+    mut state: [FxWeatherParticleSystemsState], local_player_index: i16,
+    type_index: i16, definition: [FxWeatherParticleTypeDefinition],
+    mut rng: [u32]) {
+    if state.len() == 0 || definition.len() == 0 || rng.len() == 0 {
+        return
+    }
+    let value = state[0]
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    fx_weather_particle_system_new_type(mut value, local_player_index,
+        type_index, definition[0], mut rng_value)
+    rng[0] = rng_value.seed
+    state[0] = value
+}
+
+@export("chupa_blood_halo_weather_particle_system_delete_head_step")
+pub fn ffi_weather_particle_system_delete_head_step(
+    mut state: [FxWeatherParticleSystemsState], local_player_index: i16,
+    type_index: i16, next_particle_index: i32) -> i32 {
+    if state.len() == 0 { return FX_WEATHER_NONE }
+    let value = state[0]
+    let removed = fx_weather_particle_system_delete_head_step(mut value,
+        local_player_index, type_index, next_particle_index)
+    state[0] = value
+    removed
+}
+
+@export("chupa_blood_halo_weather_particle_system_delete_finish")
+pub fn ffi_weather_particle_system_delete_finish(
+    mut state: [FxWeatherParticleSystemsState], local_player_index: i16) {
+    if state.len() == 0 { return }
+    let value = state[0]
+    fx_weather_particle_system_delete_finish(mut value, local_player_index)
+    state[0] = value
+}
+
+@export("chupa_blood_halo_weather_particle_systems_render_enabled")
+pub fn ffi_weather_particle_systems_render_enabled(
+    render_particle_systems_enabled: bool, weather: bool,
+    local_player_index: i16) -> bool {
+    fx_weather_particle_system_render_enabled(
+        render_particle_systems_enabled, weather, local_player_index)
+}
+
+@export("chupa_blood_halo_weather_particle_system_render_begin")
+pub fn ffi_weather_particle_system_render_begin(
+    mut state: [FxWeatherParticleSystemsState], local_player_index: i16,
+    cluster_index: i32, leaf_index: i32) {
+    if state.len() == 0 { return }
+    let value = state[0]
+    fx_weather_particle_system_render_begin(mut value, local_player_index,
+        cluster_index, leaf_index)
+    state[0] = value
+}
+
+@export("chupa_blood_halo_weather_particle_system_render_set_underwater")
+pub fn ffi_weather_particle_system_render_set_underwater(
+    mut state: [FxWeatherParticleSystemsState], local_player_index: i16,
+    underwater: bool) {
+    if state.len() == 0 { return }
+    let value = state[0]
+    fx_weather_particle_system_render_set_underwater(mut value,
+        local_player_index, underwater)
+    state[0] = value
+}
+
+@export("chupa_blood_halo_weather_particle_systems_render_transition_actions")
+pub fn ffi_weather_particle_systems_render_transition_actions(
+    state: [FxWeatherParticleSystemsState], local_player_index: i16,
+    target_definition_index: i32) -> u32 {
+    if state.len() == 0 { return 0 }
+    fx_weather_particle_systems_render_transition_actions(state[0],
+        local_player_index, target_definition_index)
+}
+
+@export("chupa_blood_halo_weather_particle_system_update_time")
+pub fn ffi_weather_particle_system_update_time(
+    mut state: [FxWeatherParticleSystemsState], local_player_index: i16,
+    time_delta_sec: f32) {
+    if state.len() == 0 { return }
+    let value = state[0]
+    fx_weather_particle_system_update_time_state(mut value,
+        local_player_index, time_delta_sec)
+    state[0] = value
+}
+
+@export("chupa_blood_halo_weather_particle_system_update_ticks")
+pub fn ffi_weather_particle_system_update_ticks(
+    local_player_index: i16, time_delta_sec: f32,
+    mut leftover: [f32]) -> i32 {
+    fx_weather_particle_system_update_ticks(local_player_index,
+        time_delta_sec, mut leftover)
+}
+
+@export("chupa_blood_halo_weather_particle_system_height_scale")
+pub fn ffi_weather_particle_system_height_scale(
+    system_scale: f32, camera_height: f32,
+    definition: [FxWeatherParticleTypeDefinition]) -> f32 {
+    if definition.len() == 0 { return 0.0 }
+    fx_weather_particle_system_height_scale(system_scale, camera_height,
+        definition[0])
+}
+
+@export("chupa_blood_halo_weather_particle_system_target_particle_count")
+pub fn ffi_weather_particle_system_target_particle_count(
+    density: f32, box_width: f32, scale: f32,
+    active_system_count: i32) -> i32 {
+    fx_weather_particle_system_target_particle_count(density, box_width,
+        scale, active_system_count)
+}
+
+@export("chupa_blood_halo_weather_particle_system_spawn_begin")
+pub fn ffi_weather_particle_system_spawn_begin(
+    state: [FxWeatherParticleSystemsState], local_player_index: i16,
+    type_index: i16, mut rng: [u32], mut out: [FxWeatherParticle]) {
+    if state.len() == 0 || rng.len() == 0 || out.len() == 0 { return }
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= FX_WEATHER_MAXIMUM_LOCAL_PLAYERS ||
+        type_index < 0 ||
+        type_index.to_i32() >= FX_WEATHER_MAXIMUM_PARTICLE_TYPES {
+        return
+    }
+    let identifier = out[0].identifier
+    let pad02 = out[0].pad02
+    let pad2a = out[0].pad2a
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    let type_runtime = state[0].systems[
+        local_player_index.to_u64()].types[type_index.to_u64()]
+    let value = fx_weather_particle_system_new_particle_begin(type_runtime,
+        mut rng_value)
+    rng[0] = rng_value.seed
+    out[0] = value
+    out[0].identifier = identifier
+    out[0].pad02 = pad02
+    out[0].pad2a = pad2a
+}
+
+@export("chupa_blood_halo_weather_particle_system_spawn_mid")
+pub fn ffi_weather_particle_system_spawn_mid(
+    definition: [FxWeatherParticleTypeDefinition],
+    mut particle: [FxWeatherParticle],
+    random_direction: [CameraVector3], sequence_count: i32,
+    mut rng: [u32]) {
+    if definition.len() == 0 || particle.len() == 0 ||
+        random_direction.len() == 0 || rng.len() == 0 {
+        return
+    }
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    let particle_value = particle[0]
+    let value = fx_weather_particle_system_new_particle_mid(
+        definition[0], mut particle_value, random_direction[0],
+        sequence_count, mut rng_value)
+    rng[0] = rng_value.seed
+    particle[0] = value
+}
+
+@export("chupa_blood_halo_weather_particle_system_spawn_finish")
+pub fn ffi_weather_particle_system_spawn_finish(
+    definition: [FxWeatherParticleTypeDefinition],
+    mut particle: [FxWeatherParticle], sprite_count: i32,
+    mut rng: [u32]) {
+    if definition.len() == 0 || particle.len() == 0 || rng.len() == 0 {
+        return
+    }
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    let particle_value = particle[0]
+    let value = fx_weather_particle_system_new_particle_finish(
+        definition[0], mut particle_value, sprite_count, mut rng_value)
+    rng[0] = rng_value.seed
+    particle[0] = value
+}
+
+@export("chupa_blood_halo_weather_particle_system_spawn_link")
+pub fn ffi_weather_particle_system_spawn_link(
+    mut state: [FxWeatherParticleSystemsState], local_player_index: i16,
+    type_index: i16, particle_index: i32,
+    mut particle: [FxWeatherParticle]) {
+    if state.len() == 0 || particle.len() == 0 { return }
+    let state_value = state[0]
+    let particle_value = particle[0]
+    let result = fx_weather_particle_system_link_spawned_particle(
+        mut state_value, local_player_index, type_index,
+        mut particle_value, particle_index)
+    state[0] = state_value
+    particle[0] = result
+}
+
+@export("chupa_blood_halo_weather_particle_system_animate_particle")
+pub fn ffi_weather_particle_system_animate_particle(
+    particle_index: i32, mut particle: [FxWeatherParticle],
+    time_delta_sec: f32, sequence_sprite_count: i32) {
+    if particle.len() == 0 { return }
+    let value = particle[0]
+    fx_weather_particle_system_animate_particle(particle_index, mut value,
+        time_delta_sec, sequence_sprite_count)
+    particle[0] = value
+}
+
+@export("chupa_blood_halo_weather_particle_update_acceleration_plan")
+pub fn ffi_weather_particle_update_acceleration_plan(
+    definition: [FxWeatherParticleTypeDefinition],
+    particle: [FxWeatherParticle], time_delta_sec: f32,
+    update_ticks: i32, mut rng: [u32],
+    mut out: [FxWeatherAccelerationPlan]) {
+    if definition.len() == 0 || particle.len() == 0 || rng.len() == 0 ||
+        out.len() == 0 {
+        return
+    }
+    let rng_value = FxParticleRandom { seed: rng[0] }
+    let plan = fx_weather_particle_update_acceleration_plan(
+        definition[0], particle[0], time_delta_sec, update_ticks,
+        mut rng_value)
+    rng[0] = rng_value.seed
+    out[0] = plan
+}
+
+@export("chupa_blood_halo_weather_particle_update_acceleration_apply")
+pub fn ffi_weather_particle_update_acceleration_apply(
+    definition: [FxWeatherParticleTypeDefinition],
+    mut particle: [FxWeatherParticle], plan: [FxWeatherAccelerationPlan],
+    random_direction: [CameraVector3]) {
+    if definition.len() == 0 || particle.len() == 0 || plan.len() == 0 ||
+        random_direction.len() == 0 {
+        return
+    }
+    let value = particle[0]
+    let result = fx_weather_particle_update_acceleration_apply(
+        definition[0], mut value, plan[0], random_direction[0])
+    particle[0] = result
+}
+
+@export("chupa_blood_halo_weather_particle_point_physics_flags")
+pub fn ffi_weather_particle_point_physics_flags(under_water: bool) -> u32 {
+    fx_weather_particle_point_physics_flags(under_water)
+}
+
+@export("chupa_blood_halo_weather_particle_finish_physics_base")
+pub fn ffi_weather_particle_finish_physics_base(
+    mut particle: [FxWeatherParticle], jitter_direction: [CameraVector3],
+    box_width: f32) {
+    if particle.len() == 0 || jitter_direction.len() == 0 { return }
+    let value = particle[0]
+    let result = fx_weather_particle_finish_physics(mut value,
+        jitter_direction[0], box_width)
+    particle[0] = result
+}
+
+@export("chupa_blood_halo_weather_particle_finish_physics_frames")
+pub fn ffi_weather_particle_finish_physics_frames(
+    mut particle: [FxWeatherParticle], jitter_direction: [CameraVector3],
+    box_width: f32, time_delta_sec: f32) {
+    if particle.len() == 0 || jitter_direction.len() == 0 { return }
+    let value = particle[0]
+    let result = fx_weather_particle_finish_physics_frames(mut value,
+        jitter_direction[0], box_width, time_delta_sec)
+    particle[0] = result
+}
+
+@export("chupa_blood_halo_weather_particle_system_build_clipping_planes")
+pub fn ffi_weather_particle_system_build_clipping_planes(
+    camera_position: [CameraPoint3], camera_forward: [CameraVector3],
+    frustum_planes: [FxWeatherPlane], far_clip_distance: f32,
+    mut out: [FxWeatherPlane]) {
+    if camera_position.len() == 0 || camera_forward.len() == 0 ||
+        frustum_planes.len() < 4 || out.len() < 5 {
+        return
+    }
+    let world_planes: [FxWeatherPlane; 4] = [
+        frustum_planes[0], frustum_planes[1],
+        frustum_planes[2], frustum_planes[3],
+    ]
+    let planes = fx_weather_particle_system_build_clipping_planes(
+        camera_position[0], camera_forward[0], world_planes,
+        far_clip_distance)
+    let mut_index: u64 = 0
+    while mut_index < 5 && mut_index < out.len() {
+        out[mut_index] = planes[mut_index]
+        mut_index += 1
+    }
+}
+
+@export("chupa_blood_halo_weather_particle_system_transform_clip_planes_to_box")
+pub fn ffi_weather_particle_system_transform_clip_planes_to_box(
+    planes: [FxWeatherPlane], box_position: [CameraPoint3],
+    mut out: [f32]) {
+    if planes.len() < 5 || box_position.len() == 0 || out.len() < 5 {
+        return
+    }
+    let fixed_planes: [FxWeatherPlane; 5] = [
+        planes[0], planes[1], planes[2], planes[3], planes[4],
+    ]
+    let distances =
+        fx_weather_particle_system_transform_clip_planes_to_box(
+            fixed_planes, box_position[0])
+    let mut_index: u64 = 0
+    while mut_index < 5 && mut_index < out.len() {
+        out[mut_index] = distances[mut_index]
+        mut_index += 1
+    }
+}
+
+@export("chupa_blood_halo_weather_polyhedra_find")
+pub fn ffi_weather_polyhedra_find(
+    camera_position: [CameraPoint3], maximum_distance: f32,
+    centers: [CameraPoint3], radii: [f32],
+    mut out: [FxWeatherVisiblePolyhedra]) {
+    if camera_position.len() == 0 || out.len() == 0 { return }
+    out[0] = fx_weather_polyhedra_find(camera_position[0],
+        maximum_distance, centers, radii)
+}
+
+@export("chupa_blood_halo_weather_particle_system_boxes_begin")
+pub fn ffi_weather_particle_system_boxes_begin(
+    box_width: f32, camera_position: [CameraPoint3],
+    clip_planes: [FxWeatherPlane], mut out: [FxWeatherBoxes]) {
+    if camera_position.len() == 0 || clip_planes.len() < 5 ||
+        out.len() == 0 {
+        return
+    }
+    out[0] = fx_weather_particle_system_boxes_begin(box_width,
+        camera_position[0], fx_weather_planes5(clip_planes))
+}
+
+@export("chupa_blood_halo_weather_particle_system_boxes_candidate")
+pub fn ffi_weather_particle_system_boxes_candidate(
+    index: i32, box_width: f32, bounds: [FxWeatherBoxBounds],
+    mut out: [FxWeatherBoxBounds]) {
+    if bounds.len() == 0 || out.len() == 0 { return }
+    out[0] = fx_weather_particle_system_boxes_candidate(index, box_width,
+        bounds[0])
+}
+
+@export("chupa_blood_halo_weather_particle_system_box_append")
+pub fn ffi_weather_particle_system_box_append(
+    mut boxes: [FxWeatherBoxes], box_width: f32,
+    clip_planes: [FxWeatherPlane], candidate: [FxWeatherBoxBounds]) {
+    if boxes.len() == 0 || clip_planes.len() < 5 || candidate.len() == 0 {
+        return
+    }
+    let boxes_value = boxes[0]
+    boxes[0] = fx_weather_particle_system_box_append(mut boxes_value,
+        box_width, fx_weather_planes5(clip_planes), candidate[0])
+}
+
+@export("chupa_blood_halo_weather_particle_system_particle_visible_in_boxes")
+pub fn ffi_weather_particle_system_particle_visible_in_boxes(
+    position: [CameraPoint3], clip_planes: [FxWeatherPlane],
+    boxes: [FxWeatherBoxes]) -> i32 {
+    if position.len() == 0 || clip_planes.len() < 5 || boxes.len() == 0 {
+        return -1
+    }
+    fx_weather_particle_system_particle_visible_in_boxes(position[0],
+        fx_weather_planes5(clip_planes), boxes[0])
+}
+
+@export("chupa_blood_halo_weather_particle_position_inside_polyhedron")
+pub fn ffi_weather_particle_position_inside_polyhedron(
+    position: [CameraPoint3], planes: [FxWeatherPlane]) -> bool {
+    if position.len() == 0 { return false }
+    fx_weather_particle_position_inside_polyhedron(position[0], planes)
+}
+
+@export("chupa_blood_halo_weather_particle_system_draw_params")
+pub fn ffi_weather_particle_system_draw_params(
+    particle: [FxWeatherParticle],
+    definition: [FxWeatherParticleTypeDefinition], box_width: f32,
+    box_position: [CameraPoint3], camera_position: [CameraPoint3],
+    camera_forward: [CameraVector3], world_up: [CameraVector3],
+    mut out: [FxWeatherRenderParticle]) {
+    if particle.len() == 0 || definition.len() == 0 ||
+        box_position.len() == 0 || camera_position.len() == 0 ||
+        camera_forward.len() == 0 || world_up.len() == 0 ||
+        out.len() == 0 {
+        return
+    }
+    out[0] = fx_weather_particle_system_draw_params(particle[0],
+        definition[0], box_width, box_position[0], camera_position[0],
+        camera_forward[0], world_up[0])
+}
+
+@export("chupa_blood_halo_weather_polyhedra_visible")
+pub fn ffi_weather_polyhedra_visible(
+    camera_position: [CameraPoint3], maximum_distance: f32,
+    center: [CameraPoint3], radius: f32) -> bool {
+    if camera_position.len() == 0 || center.len() == 0 { return false }
+    fx_weather_polyhedra_visible(camera_position[0], maximum_distance,
+        center[0], radius)
+}
+
+@export("chupa_blood_halo_weather_visible_polyhedra_append")
+pub fn ffi_weather_visible_polyhedra_append(
+    result: [FxWeatherVisiblePolyhedra], index: i32,
+    mut out: [FxWeatherVisiblePolyhedra]) {
+    if result.len() == 0 || out.len() == 0 { return }
+    let value = result[0]
+    out[0] = fx_weather_visible_polyhedra_append(mut value, index)
+}
+
+@export("chupa_blood_halo_weather_plane_distance_to_point")
+pub fn ffi_weather_plane_distance_to_point(
+    plane: [FxWeatherPlane], point: [CameraPoint3]) -> f32 {
+    if plane.len() == 0 || point.len() == 0 { return 0.0 }
+    fx_weather_plane_distance_to_point(plane[0], point[0])
+}
+
+@export("chupa_blood_halo_weather_particle_system_render_type_enabled")
+pub fn ffi_weather_particle_system_render_type_enabled(
+    particle_count: i16, port_stood_in: bool) -> bool {
+    fx_weather_particle_system_render_type_enabled(particle_count,
+        port_stood_in)
+}
+
 test "weather particle wrap, box offset and type counts" {
     let point = cam_point3(12.5, -3.0, 7.0)
     let wrapped = fx_weather_particle_system_wrap_point(10.0, point)
@@ -916,7 +1799,7 @@ test "weather particle wrap, box offset and type counts" {
     let negative = fx_weather_particle_system_wrap_point(10.0,
         cam_point3(-12.5, 0.0, 0.0))
     assert std.f32.abs(negative.x - 7.5) < 0.0001
-    assert fx_weather_particle_system_type_count(-1) == 0
+    assert fx_weather_particle_system_type_count(-1) == -1
     assert fx_weather_particle_system_type_count(3) == 3
     assert fx_weather_particle_system_type_count(12) == 8
     assert fx_weather_particle_system_render_enabled(true, true, 0)
@@ -1005,7 +1888,7 @@ test "weather particle spawn fields, linking and head deletion" {
         ..fx_weather_particle_type_definition_empty()
     }
     let type_runtime = FxWeatherParticleType {
-        density: 1.0, box_width: 10.0, particle_count: 0,
+        density: 1.0, box_width: 10.0, particle_count: 0, pad0a: 0,
         first_particle_index: 42,
     }
     let sequence_sprites: [i32; 2] = [2, 3]
@@ -1043,7 +1926,7 @@ test "weather particle spawn fields, linking and head deletion" {
     }
     let particles: [FxWeatherParticle; 2] = [particle_a, particle_b]
     let list_type = FxWeatherParticleType {
-        density: 1.0, box_width: 10.0, particle_count: 2,
+        density: 1.0, box_width: 10.0, particle_count: 2, pad0a: 0,
         first_particle_index: 0,
     }
     assert fx_weather_particle_system_delete_head_particle(mut list_type,
@@ -1148,14 +2031,15 @@ test "weather particle clip planes, boxes and polyhedra" {
         centers, radii)
     // reach = maximum_distance + radius = 3; strict distance^2 < 9 keeps
     // centers 0, 1 and 2 (center 3 is exactly on the boundary).
-    assert near.count == 3 && !near.overflow
+    assert near.count == 3 && near.overflow == 0 && near.overflow_count == 0
     assert near.indices[0] == 0 && near.indices[2] == 2
     let crowded = fx_weather_polyhedra_find(cam_point3(0.0, 0.0, 0.0), 20.0,
         centers, radii)
-    assert crowded.count == 8 && crowded.overflow
+    assert crowded.count == 8 && crowded.overflow == 1 &&
+        crowded.overflow_count == 1
     let far = fx_weather_polyhedra_find(cam_point3(100.0, 0.0, 0.0), 2.0,
         centers, radii)
-    assert far.count == 0 && !far.overflow
+    assert far.count == 0 && far.overflow == 0 && far.overflow_count == 0
 
     let boxes = fx_weather_particle_system_build_boxes(10.0,
         cam_point3(5.0, 5.0, 5.0), clip,
@@ -1232,15 +2116,100 @@ test "weather particle depth fade, direction and draw params" {
         },
         ..fx_weather_particle_empty()
     }
-    let direction = fx_weather_particle_render_direction(definition, particle)
+    let world_up = cam_vector3(0.0, 0.0, 1.0)
+    let direction = fx_weather_particle_render_direction(definition, particle,
+        world_up)
     assert direction.i == 0.0 && direction.k == 1.0
     let params = fx_weather_particle_system_draw_params(particle, definition,
         100.0, cam_zero_point(), cam_zero_point(),
-        cam_vector3(0.0, 0.0, 1.0))
+        cam_vector3(0.0, 0.0, 1.0), world_up)
     assert params.draw
     assert std.f32.abs(params.position.z - 15.0) < 0.0001
     assert params.sequence_index == 1 && params.sprite_index == 2
     assert std.f32.abs(params.scale - 1.0) < 0.0001
     assert std.f32.abs(params.fade - 0.5) < 0.0001
     assert params.color.red == 0.25
+}
+
+test "weather particle state layouts and lifecycle policy" {
+    assert std.mem.size_of<FxWeatherParticleType>() == 0x10
+    assert std.mem.size_of<FxWeatherParticleSystem>() == 0x9C
+    assert std.mem.size_of<FxWeatherParticleSystemsState>() == 0x274
+    assert std.mem.size_of<FxWeatherParticle>() == 0x54
+    assert std.mem.size_of<FxWeatherParticleTypeDefinition>() <= 0x25C
+    let state = fx_weather_particle_systems_state_empty()
+    state.active_system_count = 3
+    state.systems[1].definition_index = 4
+    let actions = fx_weather_particle_systems_initialize_for_new_map(
+        mut state)
+    assert actions == FX_WEATHER_LIFECYCLE_MAKE_DATA_VALID
+    assert state.active_system_count == 0
+    let mut_index: u64 = 0
+    while mut_index < 4 {
+        assert state.systems[mut_index].definition_index == FX_WEATHER_NONE
+        mut_index += 1
+    }
+    assert fx_weather_particle_systems_initialize_result(true) ==
+        FX_WEATHER_INIT_SUCCESS
+    assert fx_weather_particle_systems_initialize_result(false) ==
+        FX_WEATHER_INIT_ERROR
+    assert fx_weather_particle_systems_dispose_from_old_map_actions(true) ==
+        FX_WEATHER_LIFECYCLE_INVALIDATE_DATA
+    assert fx_weather_particle_systems_dispose_actions(false) == 0
+}
+
+test "weather particle state new, spawn, tick and render policy" {
+    let state = fx_weather_particle_systems_state_empty()
+    let definition = FxWeatherParticleTypeDefinition {
+        particle_count_lower_bound: 1.0,
+        particle_count_upper_bound: 1.0,
+        distance_fadeout_end: 10.0,
+        ..fx_weather_particle_type_definition_empty()
+    }
+    let rng = FxParticleRandom { seed: 5 }
+    fx_weather_particle_system_new_begin(mut state, 0, 2, 1.0)
+    fx_weather_particle_system_new_type(mut state, 0, 0, definition,
+        mut rng)
+    assert state.active_system_count == 1
+    assert state.systems[0].definition_index == 2
+    assert state.systems[0].types[0].density == 1.0
+    assert state.systems[0].types[0].box_width == 10.0
+    assert fx_weather_particle_systems_render_transition_actions(state, 0,
+        2) == FX_WEATHER_RENDER_ACTION_RENDER
+    assert fx_weather_particle_systems_render_transition_actions(state, 0,
+        3) == (FX_WEATHER_RENDER_ACTION_DELETE |
+            FX_WEATHER_RENDER_ACTION_NEW |
+            FX_WEATHER_RENDER_ACTION_RENDER)
+    assert fx_weather_particle_systems_render_transition_actions(state, 0,
+        FX_WEATHER_NONE) == FX_WEATHER_RENDER_ACTION_DELETE
+
+    let mut_particle = fx_weather_particle_empty()
+    mut_particle.identifier = 0x1234
+    let spawn_rng = FxParticleRandom { seed: 9 }
+    let spawned = fx_weather_particle_system_new_particle_begin(
+        state.systems[0].types[0], mut spawn_rng)
+    assert spawned.position.x >= 0.0 && spawned.position.x < 10.0
+    assert fx_weather_particle_system_delete_head_step(mut state, 0, 0,
+        77) == FX_WEATHER_NONE
+
+    let leftover: [f32; 4] = [0.0, 0.0, 0.0, 0.0]
+    assert fx_weather_particle_system_update_ticks(0, 0.02,
+        mut leftover) == 0
+    assert fx_weather_particle_system_update_ticks(0, 0.02,
+        mut leftover) == 1
+    assert std.f32.abs(leftover[0] - 0.2) < 0.0001
+    assert fx_weather_particle_system_update_ticks(3, 0.1,
+        mut leftover) == 3
+    assert std.f32.abs(leftover[3]) < 0.0001
+
+    fx_weather_particle_system_delete_finish(mut state, 0)
+    assert state.active_system_count == 0
+    assert state.systems[0].definition_index == FX_WEATHER_NONE
+
+    let reported: [u8; 1] = [0]
+    assert fx_weather_particle_system_type_count_checked(9,
+        mut reported) == 8
+    assert reported[0] == 1
+    assert fx_weather_particle_system_type_count_checked(9,
+        mut reported) == 8
 }

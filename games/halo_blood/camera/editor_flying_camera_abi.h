@@ -131,7 +131,9 @@ uint8_t chupa_blood_halo_editor_camera_update(
     struct chupa_halo_flying_camera *camera, size_t camera_len,
     const struct chupa_halo_flying_camera_action *controls, size_t controls_len,
     const struct chupa_halo_editor_camera_update_input *input, size_t input_len,
-    struct chupa_halo_camera_command *result, size_t result_len);
+    struct chupa_halo_camera_command *result, size_t result_len,
+    struct chupa_halo_flying_camera *attached_camera,
+    size_t attached_camera_len);
 void chupa_blood_halo_editor_camera_set_scripted(
     struct chupa_halo_editor_camera_state *state, size_t state_len,
     struct chupa_halo_flying_camera *camera, size_t camera_len, uint8_t scripted,

@@ -5,12 +5,34 @@ namespace chupa.halo
 // global table stay at the C bridge; the portable command, displacement,
 // rotational and tick-velocity math live here.
 
-pub const OBSERVER_COMMAND_VALID_BIT: i32 = 1
-pub const OBSERVER_COMMAND_FORCE_TIME_BIT: i32 = 8
-pub const OBSERVER_TIME_VALID_BIT: u8 = 1
-pub const OBSERVER_TIME_FORCE_BIT: u8 = 2
-pub const OBSERVER_TICKS_PER_SECOND: f32 = 30.0
-pub const OBSERVER_DEFAULT_FIELD_OF_VIEW: f32 = 0.8726646
+pub const CAM_OBSERVER_COMMAND_VALID_BIT: i32 = 1
+pub const CAM_OBSERVER_COMMAND_FORCE_TIME_BIT: i32 = 8
+pub const CAM_OBSERVER_COMMAND_IGNORE_OBSTRUCTIONS_BIT: i32 = 16
+pub const CAM_OBSERVER_COMMAND_FREEZE_CAMERA_BIT: i32 = 32
+pub const CAM_OBSERVER_TIME_VALID_BIT: u8 = 1
+pub const CAM_OBSERVER_TIME_FORCE_BIT: u8 = 2
+pub const CAM_OBSERVER_TICKS_PER_SECOND: f32 = 30.0
+pub const CAM_OBSERVER_DEFAULT_FIELD_OF_VIEW_DEGREES: f32 = 50.0
+pub const CAM_OBSERVER_PI: f32 = 3.14159265358979323846
+pub const CAM_OBSERVER_EPSILON: f32 = 0.0001
+pub const CAM_OBSERVER_REAL_MAX: f32 = 3.4028235e38
+pub const CAM_OBSERVER_SINE_REGION_ANGLE: f32 = 0.174
+pub const CAM_OBSERVER_WATER_DEPTH_EPSILON: f32 = 0.05
+pub const CAM_OBSERVER_MAXIMUM_ACCELERATION: f32 = 1500.0
+pub const CAM_OBSERVER_MAXIMUM_ACCELERATION_ORIENTATION: f32 = 100000.0
+pub const CAM_OBSERVER_SIGNATURE: i32 = 0x72616421
+pub const CAM_OBSERVER_COLLISION_FLAG_FRONT_FACING: u32 = 1
+pub const CAM_OBSERVER_COLLISION_FLAG_STRUCTURE: u32 = 32
+pub const CAM_OBSERVER_COLLISION_FLAG_MEDIA: u32 = 64
+pub const CAM_OBSERVER_COLLISION_FLAG_OBJECTS: u32 = 128
+pub const CAM_OBSERVER_COLLISION_FLAG_SCENERY: u32 = 16384
+pub const CAM_OBSERVER_COLLISION_FLAG_MACHINES: u32 = 32768
+pub const CAM_OBSERVER_PENETRATION_STAGE_DONE: u8 = 0
+pub const CAM_OBSERVER_PENETRATION_STAGE_FIRST: u8 = 1
+pub const CAM_OBSERVER_PENETRATION_STAGE_PROBE: u8 = 2
+pub const CAM_OBSERVER_PENETRATION_STAGE_BISECTION: u8 = 3
+pub const CAM_OBSERVER_PENETRATION_PROBE_COUNT: u8 = 4
+pub const CAM_OBSERVER_PENETRATION_BISECTION_COUNT: u8 = 10
 
 @repr(C) @derive(Copy)
 pub struct ObserverDerivative {
@@ -81,20 +103,20 @@ fn observer_set_param_timer(mut command: CameraExtendedCommand, index: u32,
 
 pub fn observer_update_command(mut pending: CameraExtendedCommand,
                                mut last: CameraExtendedCommand) -> CameraExtendedCommand {
-    if (pending.flags & OBSERVER_COMMAND_VALID_BIT) != 0 {
+    if (pending.flags & CAM_OBSERVER_COMMAND_VALID_BIT) != 0 {
         let parameter: u32 = 0
         while parameter < 5 {
             let flags = observer_param_flag(pending, parameter)
             let timer = observer_param_timer(pending, parameter)
             let last_timer = observer_param_timer(last, parameter)
-            let next_timer = if (flags & OBSERVER_TIME_VALID_BIT) != 0 {
-                if (flags & OBSERVER_TIME_FORCE_BIT) == 0 && timer < last_timer {
+            let next_timer = if (flags & CAM_OBSERVER_TIME_VALID_BIT) != 0 {
+                if (flags & CAM_OBSERVER_TIME_FORCE_BIT) == 0 && timer < last_timer {
                     cam_min(last_timer, 2.0)
                 } else {
                     timer
                 }
             } else if pending.timer < last_timer &&
-                (pending.flags & OBSERVER_COMMAND_FORCE_TIME_BIT) == 0 {
+                (pending.flags & CAM_OBSERVER_COMMAND_FORCE_TIME_BIT) == 0 {
                 cam_min(last_timer, 2.0)
             } else {
                 pending.timer
@@ -167,8 +189,8 @@ pub fn observer_rotational_displacement(forward0: CameraVector3,
     if length > 0.0 {
         let normalized = cam_vec_scale(rotation, 1.0 / length)
         let mut_angle = 2.0 * cam_atan2(length, quaternion.w)
-        let direction = if mut_angle > CAM_PI {
-            mut_angle = CAM_PI * 2.0 - mut_angle
+        let direction = if mut_angle > CAM_OBSERVER_PI {
+            mut_angle = CAM_OBSERVER_PI * 2.0 - mut_angle
             cam_vec_neg(normalized)
         } else { normalized }
         cam_vec_scale(direction, mut_angle)
@@ -224,7 +246,7 @@ pub fn observer_tick_velocity_add(mut average: ObserverTickVelocity,
         average.moved.j += velocity.j * dtime
         average.moved.k += velocity.k * dtime
         if tick != average.tick {
-            let scale = OBSERVER_TICKS_PER_SECOND /
+            let scale = CAM_OBSERVER_TICKS_PER_SECOND /
                 (tick - average.tick).to_f32()
             average.velocity.i = average.moved.i * scale
             average.velocity.j = average.moved.j * scale
@@ -418,7 +440,11 @@ fn observer_update_accelerations(mut kinematics: ObserverKinematics,
         if remaining > 0.0 {
             let remaining_squared = remaining * remaining
             let remaining_cubed = remaining_squared * remaining
-            let maximum: f32 = if parameter == 0 || parameter == 1 { 1500.0 } else { 100000.0 }
+            let maximum: f32 = if parameter == 0 || parameter == 1 {
+                CAM_OBSERVER_MAXIMUM_ACCELERATION
+            } else {
+                CAM_OBSERVER_MAXIMUM_ACCELERATION_ORIENTATION
+            }
             let value: u64 = 0
             while value < derivative_count {
                 let index = offset + value
@@ -476,15 +502,15 @@ fn observer_update_velocities(mut kinematics: ObserverKinematics,
                     kinematics.e[index]
                 value += 1
             }
-        } else if (last.flags & OBSERVER_COMMAND_VALID_BIT) != 0 &&
-            ((observer_param_flag(last, parameter) & OBSERVER_TIME_FORCE_BIT) != 0 ||
-             (last.flags & OBSERVER_COMMAND_FORCE_TIME_BIT) != 0) {
+        } else if (last.flags & CAM_OBSERVER_COMMAND_VALID_BIT) != 0 &&
+            ((observer_param_flag(last, parameter) & CAM_OBSERVER_TIME_FORCE_BIT) != 0 ||
+             (last.flags & CAM_OBSERVER_COMMAND_FORCE_TIME_BIT) != 0) {
             let value: u64 = 0
             while value < derivative_count {
                 kinematics.velocities[offset + value] = 0.0
                 value += 1
             }
-        } else if (last.flags & OBSERVER_COMMAND_VALID_BIT) != 0 {
+        } else if (last.flags & CAM_OBSERVER_COMMAND_VALID_BIT) != 0 {
             let value: u64 = 0
             while value < derivative_count {
                 let index = offset + value
@@ -504,7 +530,7 @@ fn observer_update_polynomial(mut kinematics: ObserverKinematics,
         let derivative_count = observer_deriv_count(parameter)
         let offset = observer_deriv_offset(parameter)
         let timer = observer_param_timer(last, parameter)
-        if (last.flags & OBSERVER_COMMAND_VALID_BIT) != 0 &&
+        if (last.flags & CAM_OBSERVER_COMMAND_VALID_BIT) != 0 &&
             timer > kinematics.dtime {
             let inverse_time = 1.0 / timer
             let inv2 = inverse_time * inverse_time
@@ -529,7 +555,7 @@ fn observer_update_polynomial(mut kinematics: ObserverKinematics,
                 if parameter == 0 {
                     let focus_velocity = if value == 0 { last.velocity.i }
                         else if value == 1 { last.velocity.j } else { last.velocity.k }
-                    let final_velocity = focus_velocity * 30.0
+                    let final_velocity = focus_velocity * CAM_OBSERVER_TICKS_PER_SECOND
                     kinematics.a[index] -= 3.0 * final_velocity * inv4
                     kinematics.b[index] += 8.0 * final_velocity * inv3
                     kinematics.c[index] -= 6.0 * final_velocity * inv2
@@ -570,7 +596,7 @@ fn observer_update_positions(mut kinematics: ObserverKinematics,
                     kinematics.e[index] * remaining + kinematics.f[index]
                 value += 1
             }
-        } else if (last.flags & OBSERVER_COMMAND_VALID_BIT) != 0 {
+        } else if (last.flags & CAM_OBSERVER_COMMAND_VALID_BIT) != 0 {
             let value: u64 = 0
             while value < real_count {
                 kinematics.parameters[real_offset + value] =
@@ -784,7 +810,7 @@ pub fn observer_prepare_command(mut pending: CameraExtendedCommand,
     if mut_first == 0 {
         mut_first = 1
         pending.timer = 0.0
-        pending.flags |= OBSERVER_COMMAND_FORCE_TIME_BIT
+        pending.flags |= CAM_OBSERVER_COMMAND_FORCE_TIME_BIT
         pending.position_timer = 0.0
         pending.offset_timer = 0.0
         pending.distance_timer = 0.0
@@ -796,7 +822,7 @@ pub fn observer_prepare_command(mut pending: CameraExtendedCommand,
 
 fn observer_normalize2d(i: f32, j: f32) -> (f32, f32, f32) {
     let magnitude = cam_sqrt(i * i + j * j)
-    if !(CAM_EPSILON > std.f32.abs(magnitude - 0.0)) {
+    if !(CAM_OBSERVER_EPSILON > std.f32.abs(magnitude - 0.0)) {
         let scale = 1.0 / magnitude
         (scale * i, scale * j, magnitude)
     } else {
@@ -805,9 +831,9 @@ fn observer_normalize2d(i: f32, j: f32) -> (f32, f32, f32) {
 }
 
 pub fn observer_postcheck_core(input: ObserverPostcheckInput) -> ObserverResult {
-    let mut_field_of_view = cam_pin(input.field_of_view, 0.001, CAM_PI / 2.0)
+    let mut_field_of_view = cam_pin(input.field_of_view, 0.001, CAM_OBSERVER_PI / 2.0)
     let focus_position = input.focus_position
-    let mut_focus_distance = cam_pin(input.focus_distance, 0.0, 340282350000000000000000000000000000000.0)
+    let mut_focus_distance = cam_pin(input.focus_distance, 0.0, CAM_OBSERVER_REAL_MAX)
     let mut_x = cam_pin(focus_position.x, -5000.0, 5000.0)
     let mut_y = cam_pin(focus_position.y, -5000.0, 5000.0)
     let mut_z = cam_pin(focus_position.z, -5000.0, 5000.0)
@@ -905,7 +931,7 @@ pub fn observer_camera_state_empty() -> ObserverCameraState {
     ObserverCameraState {
         forward: cam_vector3(1.0, 0.0, 0.0),
         up: cam_vector3(0.0, 0.0, 1.0),
-        field_of_view: cam_degrees_to_radians(50.0),
+        field_of_view: cam_degrees_to_radians(CAM_OBSERVER_DEFAULT_FIELD_OF_VIEW_DEGREES),
         result: observer_result_empty(),
         last_command: CameraExtendedCommand {
             flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
@@ -922,7 +948,7 @@ pub fn observer_camera_state_empty() -> ObserverCameraState {
 pub fn observer_clear_camera(mut camera: ObserverCameraState) {
     camera.forward = cam_vector3(1.0, 0.0, 0.0)
     camera.up = cam_vector3(0.0, 0.0, 1.0)
-    camera.field_of_view = cam_degrees_to_radians(50.0)
+    camera.field_of_view = cam_degrees_to_radians(CAM_OBSERVER_DEFAULT_FIELD_OF_VIEW_DEGREES)
     camera.result = observer_result_empty()
     camera.result.position = cam_zero_point()
     camera.result.velocity = cam_zero_vector()
@@ -998,7 +1024,7 @@ pub fn observer_update_frame(
         ObserverTickVelocity, ObserverResult) {
     updated_for_frame = 1
     last = observer_update_command(mut pending, mut last)
-    let frozen = (pending.flags & 32) != 0
+    let frozen = (pending.flags & CAM_OBSERVER_COMMAND_FREEZE_CAMERA_BIT) != 0
     let gliding = observer_param_timer(last, 0) > time_delta_sec
     let mut_kinematics = kinematics
     if time_delta_sec != 0.0 {
@@ -1151,7 +1177,7 @@ pub fn observer_check_penetration(
     let perturbation1 = cam_vec_scale(cam_vec_cross(up, forward), step)
     let probe: u32 = 0
     while probe < 4 {
-        let sign: f32 = if (probe & 1) != 0 { 1.0 } else { -1.0 }
+        let sign: f32 = if (probe & 2) != 0 { 1.0 } else { -1.0 }
         let offset = if (probe & 1) != 0 { perturbation1 } else { perturbation0 }
         let destination = CameraPoint3 {
             x: desired.x + offset.i * sign, y: desired.y + offset.j * sign,
@@ -1231,4 +1257,635 @@ pub fn observer_reconnect_to_structure_bsp(active: [u8],
                                            mut locations: [ObserverLocation],
                                            locate: (CameraPoint3) -> ObserverLocation) {
     observer_reconnect_locations(active, positions, mut locations, locate)
+}
+
+
+@repr(C) @derive(Copy)
+pub struct ObserverState {
+    last_command: CameraExtendedCommand,
+    updated_for_frame: u8,
+    first_command: u8,
+    pad_state: [u8; 2],
+    result: ObserverResult,
+    kinematics: ObserverKinematics,
+    header_signature: i32,
+    trailer_signature: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObserverFrame {
+    updated_for_frame: u8,
+    gliding: u8,
+    frozen: u8,
+    pad: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObserverPostcheckPrepared {
+    focus_position: CameraPoint3,
+    focus_distance: f32,
+    field_of_view: f32,
+    forward: CameraVector3,
+    up: CameraVector3,
+    obstruction_check: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct ObserverPenetrationState {
+    focus_position: CameraPoint3,
+    forward: CameraVector3,
+    up: CameraVector3,
+    desired_position: CameraPoint3,
+    perturbation0: CameraVector3,
+    perturbation1: CameraVector3,
+    best_offset: CameraVector3,
+    query_origin: CameraPoint3,
+    query_destination: CameraPoint3,
+    distance: f32,
+    safe_distance: f32,
+    first_t: f32,
+    best_t: f32,
+    best_sign: f32,
+    lower: f32,
+    upper: f32,
+    last_miss_t: f32,
+    last_hit_t: f32,
+    has_offset: u8,
+    ignore_media: u8,
+    stage: u8,
+    probe_index: u8,
+    iteration: u8,
+    pad: [u8; 3],
+}
+
+pub fn observer_state_initial() -> ObserverState {
+    ObserverState {
+        last_command: CameraExtendedCommand {
+            flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+            depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+            up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+            position_flags: 0, offset_flags: 0, distance_flags: 0,
+            field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+            position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+            field_of_view_timer: 0.0, orientation_timer: 0.0,
+        },
+        updated_for_frame: 0,
+        first_command: 0,
+        pad_state: [0, 0],
+        result: observer_result_empty(),
+        kinematics: observer_kinematics_empty(),
+        header_signature: 0,
+        trailer_signature: 0,
+    }
+}
+
+pub fn observer_state_clear(mut state: ObserverState, forward: CameraVector3,
+                            up: CameraVector3, origin: CameraPoint3,
+                            zero: CameraVector3) {
+    let default_field_of_view = cam_degrees_to_radians(
+        CAM_OBSERVER_DEFAULT_FIELD_OF_VIEW_DEGREES)
+    state.kinematics.forward = forward
+    state.kinematics.up = up
+    state.kinematics.parameters[7] = default_field_of_view
+    state.kinematics.parameters[8] = forward.i
+    state.kinematics.parameters[9] = forward.j
+    state.kinematics.parameters[10] = forward.k
+    state.kinematics.parameters[11] = up.i
+    state.kinematics.parameters[12] = up.j
+    state.kinematics.parameters[13] = up.k
+
+    state.result.position = origin
+    state.result.location = observer_location_empty()
+    state.result.velocity = zero
+    state.result.forward = forward
+    state.result.up = up
+    state.result.field_of_view = default_field_of_view
+
+    state.last_command = CameraExtendedCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+        position_flags: 0, offset_flags: 0, distance_flags: 0,
+        field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+        position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+        field_of_view_timer: 0.0, orientation_timer: 0.0,
+    }
+    state.last_command.forward = forward
+    state.last_command.up = up
+    state.last_command.field_of_view = default_field_of_view
+
+    state.updated_for_frame = 1
+    state.first_command = 0
+    state.header_signature = CAM_OBSERVER_SIGNATURE
+    state.trailer_signature = CAM_OBSERVER_SIGNATURE
+}
+
+pub fn observer_state_set_camera(mut state: ObserverState,
+                                 mut pending: CameraExtendedCommand) -> bool {
+    let valid = observer_command_valid(pending)
+    let (updated_pending, new_first) = observer_prepare_command(mut pending,
+        state.first_command)
+    pending = updated_pending
+    state.first_command = new_first
+    state.updated_for_frame = 0
+    valid
+}
+
+pub fn observer_state_begin_frame(mut state: ObserverState,
+                                  mut pending: CameraExtendedCommand,
+                                  time_delta_sec: f32) -> ObserverFrame {
+    state.updated_for_frame = 1
+    let previous_last = state.last_command
+    let updated_last = observer_update_command(mut pending, mut previous_last)
+    state.last_command = updated_last
+    let gliding = observer_param_timer(state.last_command, 0) > time_delta_sec
+    let frozen = (pending.flags & CAM_OBSERVER_COMMAND_FREEZE_CAMERA_BIT) != 0
+    if time_delta_sec != 0.0 {
+        state.kinematics.dtime = time_delta_sec
+        let mut_kinematics = state.kinematics
+        let mut_last = state.last_command
+        observer_kinematics_pass(mut mut_kinematics, mut mut_last,
+            if frozen { 1 } else { 0 })
+        state.kinematics = mut_kinematics
+        state.last_command = mut_last
+    }
+    ObserverFrame {
+        updated_for_frame: 1,
+        gliding: if gliding { 1 } else { 0 },
+        frozen: if frozen { 1 } else { 0 },
+        pad: 0,
+    }
+}
+
+pub fn observer_state_postcheck_prepare(state: ObserverState)
+    -> ObserverPostcheckPrepared {
+    let parameters = state.kinematics.parameters
+    let focus_position = CameraPoint3 {
+        x: cam_pin(parameters[0], -5000.0, 5000.0),
+        y: cam_pin(parameters[1], -5000.0, 5000.0),
+        z: cam_pin(parameters[2], -5000.0, 5000.0),
+    }
+    let focus_distance = cam_pin(cam_pin(parameters[6], 0.0,
+        CAM_OBSERVER_REAL_MAX), 0.0, 5000.0)
+    let field_of_view = cam_pin(parameters[7], 0.001,
+        CAM_OBSERVER_PI / 2.0)
+    let (heading_i, heading_j, _) = observer_normalize2d(
+        state.kinematics.forward.i, state.kinematics.forward.j)
+    let adjusted = CameraPoint3 {
+        x: focus_position.x + parameters[3] * heading_i +
+            parameters[4] * heading_j,
+        y: focus_position.y + parameters[3] * heading_j -
+            parameters[4] * heading_i,
+        z: focus_position.z + parameters[5],
+    }
+    let ignore_obstructions =
+        (state.last_command.flags & CAM_OBSERVER_COMMAND_IGNORE_OBSTRUCTIONS_BIT) != 0
+    let obstruction_check: u8 = if ignore_obstructions == false &&
+        focus_distance != 0.0 { 1 } else { 0 }
+    ObserverPostcheckPrepared {
+        focus_position: adjusted,
+        focus_distance: focus_distance,
+        field_of_view: field_of_view,
+        forward: state.kinematics.forward,
+        up: state.kinematics.up,
+        obstruction_check: obstruction_check,
+        pad: [0, 0, 0],
+    }
+}
+
+pub fn observer_postcheck_position(prepared: ObserverPostcheckPrepared,
+                                   distance: f32) -> CameraPoint3 {
+    CameraPoint3 {
+        x: prepared.focus_position.x - prepared.forward.i * distance,
+        y: prepared.focus_position.y - prepared.forward.j * distance,
+        z: prepared.focus_position.z - prepared.forward.k * distance,
+    }
+}
+
+pub fn observer_state_postcheck_finish(mut state: ObserverState,
+                                        prepared: ObserverPostcheckPrepared,
+                                        distance: f32,
+                                        location: ObserverLocation,
+                                        water_depth: f32) -> ObserverResult {
+    let mut_position = observer_postcheck_position(prepared, distance)
+    if std.f32.abs(water_depth) < CAM_OBSERVER_WATER_DEPTH_EPSILON {
+        if water_depth > 0.0 {
+            mut_position.z -= CAM_OBSERVER_WATER_DEPTH_EPSILON - water_depth
+        } else {
+            mut_position.z += water_depth + CAM_OBSERVER_WATER_DEPTH_EPSILON
+        }
+    }
+    let result = ObserverResult {
+        position: CameraPoint3 {
+            x: cam_pin(mut_position.x, -5000.0, 5000.0),
+            y: cam_pin(mut_position.y, -5000.0, 5000.0),
+            z: cam_pin(mut_position.z, -5000.0, 5000.0),
+        },
+        location: location,
+        velocity: CameraVector3 {
+            i: -state.kinematics.velocities[0],
+            j: -state.kinematics.velocities[1],
+            k: -state.kinematics.velocities[2],
+        },
+        forward: prepared.forward,
+        up: prepared.up,
+        field_of_view: prepared.field_of_view,
+    }
+    state.result = result
+    state.kinematics.parameters[7] = prepared.field_of_view
+    result
+}
+
+pub fn observer_state_get_tick_velocity(average: ObserverTickVelocity,
+                                        state: ObserverState) -> CameraVector3 {
+    if average.valid != 0 { average.velocity } else { state.result.velocity }
+}
+
+fn observer_valid_world_real(value: f32) -> bool {
+    observer_valid_real(value) && value >= -5000.0 && value <= 5000.0
+}
+
+fn observer_valid_vector3d(value: CameraVector3) -> bool {
+    observer_valid_real(value.i) && observer_valid_real(value.j) &&
+        observer_valid_real(value.k)
+}
+
+pub fn observer_command_valid(command: CameraExtendedCommand) -> bool {
+    if (command.flags & CAM_OBSERVER_COMMAND_VALID_BIT) == 0 {
+        return true
+    }
+    if !observer_valid_axes(command.forward, command.up) {
+        return false
+    }
+    if !observer_valid_world_real(command.position.x) ||
+        !observer_valid_world_real(command.position.y) ||
+        !observer_valid_world_real(command.position.z) {
+        return false
+    }
+    if !observer_valid_world_real(command.offset.i) ||
+        !observer_valid_world_real(command.offset.j) ||
+        !observer_valid_world_real(command.offset.k) {
+        return false
+    }
+    if !observer_valid_vector3d(command.velocity) {
+        return false
+    }
+    if !observer_valid_real(command.depth) || command.depth < 0.0 ||
+        command.depth > 5000.0 {
+        return false
+    }
+    if !observer_valid_real(command.field_of_view) ||
+        command.field_of_view < 0.001 ||
+        command.field_of_view > CAM_OBSERVER_PI / 2.0 {
+        return false
+    }
+    if !observer_valid_real(command.timer) || command.timer < 0.0 ||
+        command.timer > 3600.0 {
+        return false
+    }
+    true
+}
+
+pub fn observer_collision_flags(ignore_media: u8, stubbs_active: u8) -> u32 {
+    let mut_flags = CAM_OBSERVER_COLLISION_FLAG_FRONT_FACING |
+        CAM_OBSERVER_COLLISION_FLAG_STRUCTURE |
+        CAM_OBSERVER_COLLISION_FLAG_MEDIA |
+        CAM_OBSERVER_COLLISION_FLAG_OBJECTS |
+        CAM_OBSERVER_COLLISION_FLAG_SCENERY
+    if ignore_media != 0 {
+        mut_flags &= ~CAM_OBSERVER_COLLISION_FLAG_MEDIA
+    }
+    if stubbs_active != 0 {
+        mut_flags |= CAM_OBSERVER_COLLISION_FLAG_MACHINES
+    }
+    mut_flags
+}
+
+fn observer_probe_destination(state: ObserverPenetrationState,
+                              probe_index: u8) -> CameraPoint3 {
+    let sign: f32 = if (probe_index & 2) != 0 { 1.0 } else { -1.0 }
+    let offset = if (probe_index & 1) != 0 {
+        state.perturbation1
+    } else {
+        state.perturbation0
+    }
+    CameraPoint3 {
+        x: sign * offset.i + state.desired_position.x,
+        y: sign * offset.j + state.desired_position.y,
+        z: sign * offset.k + state.desired_position.z,
+    }
+}
+
+fn observer_bisection_destination(state: ObserverPenetrationState,
+                                  middle: f32) -> CameraPoint3 {
+    CameraPoint3 {
+        x: middle * state.best_offset.i + state.desired_position.x,
+        y: middle * state.best_offset.j + state.desired_position.y,
+        z: middle * state.best_offset.k + state.desired_position.z,
+    }
+}
+
+pub fn observer_penetration_begin(focus_position: CameraPoint3,
+                                  forward: CameraVector3,
+                                  up: CameraVector3,
+                                  distance: f32, safe_distance: f32,
+                                  ignore_media: u8)
+    -> ObserverPenetrationState {
+    let backward = CameraVector3 {
+        i: -forward.i * (distance + safe_distance),
+        j: -forward.j * (distance + safe_distance),
+        k: -forward.k * (distance + safe_distance),
+    }
+    let desired = CameraPoint3 {
+        x: backward.i + focus_position.x,
+        y: backward.j + focus_position.y,
+        z: backward.k + focus_position.z,
+    }
+    let step = distance * CAM_OBSERVER_SINE_REGION_ANGLE
+    let perturbation0 = cam_vec_scale(up, step)
+    let perturbation1 = cam_vec_scale(cam_vec_cross(up, forward), step)
+    ObserverPenetrationState {
+        focus_position: focus_position,
+        forward: forward,
+        up: up,
+        desired_position: desired,
+        perturbation0: perturbation0,
+        perturbation1: perturbation1,
+        best_offset: cam_zero_vector(),
+        query_origin: focus_position,
+        query_destination: desired,
+        distance: distance,
+        safe_distance: safe_distance,
+        first_t: 1.0,
+        best_t: 1.0,
+        best_sign: 1.0,
+        lower: 0.0,
+        upper: 0.0,
+        last_miss_t: 0.0,
+        last_hit_t: 0.0,
+        has_offset: 0,
+        ignore_media: ignore_media,
+        stage: CAM_OBSERVER_PENETRATION_STAGE_FIRST,
+        probe_index: 0,
+        iteration: 0,
+        pad: [0, 0, 0],
+    }
+}
+
+pub fn observer_penetration_accept(mut state: ObserverPenetrationState,
+                                   hit: u8, collision_t: f32) {
+    if state.stage == CAM_OBSERVER_PENETRATION_STAGE_FIRST {
+        state.first_t = if hit != 0 { collision_t } else { 1.0 }
+        state.best_t = state.first_t
+        state.probe_index = 0
+        state.stage = CAM_OBSERVER_PENETRATION_STAGE_PROBE
+        state.query_origin = state.focus_position
+        state.query_destination = observer_probe_destination(state, 0)
+    } else if state.stage == CAM_OBSERVER_PENETRATION_STAGE_PROBE {
+        if hit != 0 && collision_t < state.best_t {
+            state.best_t = collision_t
+            state.best_offset = if (state.probe_index & 1) != 0 {
+                state.perturbation1
+            } else {
+                state.perturbation0
+            }
+            state.best_sign = if (state.probe_index & 2) != 0 { 1.0 } else { -1.0 }
+            state.has_offset = 1
+        }
+        if state.probe_index + 1 < CAM_OBSERVER_PENETRATION_PROBE_COUNT {
+            state.probe_index += 1
+            state.query_origin = state.focus_position
+            state.query_destination = observer_probe_destination(state,
+                state.probe_index)
+        } else if state.has_offset != 0 {
+            state.lower = 0.0
+            state.upper = state.best_sign
+            state.last_miss_t = state.first_t
+            state.last_hit_t = state.best_t
+            state.iteration = 0
+            state.stage = CAM_OBSERVER_PENETRATION_STAGE_BISECTION
+            let middle = (state.upper + state.lower) * 0.5
+            state.query_origin = state.focus_position
+            state.query_destination = observer_bisection_destination(state,
+                middle)
+        } else {
+            state.distance = state.distance * state.first_t
+            state.stage = CAM_OBSERVER_PENETRATION_STAGE_DONE
+        }
+    } else if state.stage == CAM_OBSERVER_PENETRATION_STAGE_BISECTION {
+        let middle = (state.upper + state.lower) * 0.5
+        if hit != 0 && std.f32.abs(collision_t - state.last_hit_t) < 0.1 {
+            state.upper = middle
+            state.last_hit_t = collision_t
+        } else {
+            state.lower = middle
+            state.last_miss_t = if hit != 0 { collision_t } else { 1.0 }
+        }
+        if state.iteration + 1 < CAM_OBSERVER_PENETRATION_BISECTION_COUNT {
+            state.iteration += 1
+            let next_middle = (state.upper + state.lower) * 0.5
+            state.query_origin = state.focus_position
+            state.query_destination = observer_bisection_destination(state,
+                next_middle)
+        } else {
+            let chosen = if state.last_miss_t < state.last_hit_t {
+                state.lower
+            } else {
+                state.upper
+            }
+            let distance_scale = std.f32.abs(chosen)
+            state.distance = state.distance *
+                ((1.0 - distance_scale) * state.best_t +
+                 distance_scale * state.first_t)
+            state.stage = CAM_OBSERVER_PENETRATION_STAGE_DONE
+        }
+    }
+}
+
+@export("chupa_blood_halo_observer_command_valid")
+pub fn ffi_observer_command_valid(command: [CameraExtendedCommand]) -> bool {
+    if command.len() == 0 { return false }
+    observer_command_valid(command[0])
+}
+
+@export("chupa_blood_halo_observer_state_clear")
+pub fn ffi_observer_state_clear(mut states: [ObserverState],
+                                forward: [CameraVector3], up: [CameraVector3],
+                                origin: [CameraPoint3],
+                                zero: [CameraVector3]) {
+    if states.len() == 0 || forward.len() == 0 || up.len() == 0 ||
+        origin.len() == 0 || zero.len() == 0 { return }
+    let value = states[0]
+    observer_state_clear(mut value, forward[0], up[0], origin[0], zero[0])
+    states[0] = value
+}
+
+@export("chupa_blood_halo_observer_state_set_camera")
+pub fn ffi_observer_state_set_camera(mut states: [ObserverState],
+                                     mut pending: [CameraExtendedCommand]) -> bool {
+    if states.len() == 0 || pending.len() == 0 { return false }
+    let state_value = states[0]
+    let pending_value = pending[0]
+    let valid = observer_state_set_camera(mut state_value, mut pending_value)
+    states[0] = state_value
+    pending[0] = pending_value
+    valid
+}
+
+@export("chupa_blood_halo_observer_state_begin_frame")
+pub fn ffi_observer_state_begin_frame(
+    mut states: [ObserverState], mut pending: [CameraExtendedCommand],
+    time_delta_sec: f32, mut frame: [ObserverFrame]) {
+    if states.len() == 0 || pending.len() == 0 || frame.len() == 0 { return }
+    let state_value = states[0]
+    let pending_value = pending[0]
+    let frame_value = observer_state_begin_frame(mut state_value,
+        mut pending_value, time_delta_sec)
+    states[0] = state_value
+    pending[0] = pending_value
+    frame[0] = frame_value
+}
+
+@export("chupa_blood_halo_observer_state_postcheck_prepare")
+pub fn ffi_observer_state_postcheck_prepare(states: [ObserverState],
+                                            mut prepared: [ObserverPostcheckPrepared]) {
+    if states.len() == 0 || prepared.len() == 0 { return }
+    prepared[0] = observer_state_postcheck_prepare(states[0])
+}
+
+@export("chupa_blood_halo_observer_postcheck_position")
+pub fn ffi_observer_postcheck_position(prepared: [ObserverPostcheckPrepared],
+                                       distance: f32,
+                                       mut position: [CameraPoint3]) {
+    if prepared.len() == 0 || position.len() == 0 { return }
+    position[0] = observer_postcheck_position(prepared[0], distance)
+}
+
+@export("chupa_blood_halo_observer_state_postcheck_finish")
+pub fn ffi_observer_state_postcheck_finish(
+    mut states: [ObserverState], prepared: [ObserverPostcheckPrepared],
+    distance: f32, location: [ObserverLocation], water_depth: f32) {
+    if states.len() == 0 || prepared.len() == 0 || location.len() == 0 { return }
+    let value = states[0]
+    let _ = observer_state_postcheck_finish(mut value, prepared[0], distance,
+        location[0], water_depth)
+    states[0] = value
+}
+
+@export("chupa_blood_halo_observer_state_get_tick_velocity")
+pub fn ffi_observer_state_get_tick_velocity(average: [ObserverTickVelocity],
+                                            states: [ObserverState],
+                                            mut velocity: [CameraVector3]) {
+    if average.len() == 0 || states.len() == 0 || velocity.len() == 0 { return }
+    velocity[0] = observer_state_get_tick_velocity(average[0], states[0])
+}
+
+@export("chupa_blood_halo_observer_collision_flags")
+pub fn ffi_observer_collision_flags(ignore_media: u8, stubbs_active: u8) -> u32 {
+    observer_collision_flags(ignore_media, stubbs_active)
+}
+
+@export("chupa_blood_halo_observer_penetration_begin")
+pub fn ffi_observer_penetration_begin(
+    focus: [CameraPoint3], forward: [CameraVector3], up: [CameraVector3],
+    distance: f32, safe_distance: f32, ignore_media: u8,
+    mut state: [ObserverPenetrationState]) {
+    if focus.len() == 0 || forward.len() == 0 || up.len() == 0 ||
+        state.len() == 0 { return }
+    state[0] = observer_penetration_begin(focus[0], forward[0], up[0],
+        distance, safe_distance, ignore_media)
+}
+
+@export("chupa_blood_halo_observer_penetration_accept")
+pub fn ffi_observer_penetration_accept(mut state: [ObserverPenetrationState],
+                                       hit: u8, collision_t: f32) {
+    if state.len() == 0 { return }
+    let value = state[0]
+    observer_penetration_accept(mut value, hit, collision_t)
+    state[0] = value
+}
+
+test "observer state policy clears and advances the full camera state" {
+    let state = observer_state_initial()
+    let forward = cam_vector3(1.0, 0.0, 0.0)
+    let up = cam_vector3(0.0, 0.0, 1.0)
+    observer_state_clear(mut state, forward, up, cam_point3(1.0, 2.0, 3.0),
+        cam_zero_vector())
+    assert state.first_command == 0 && state.updated_for_frame == 1
+    assert state.header_signature == CAM_OBSERVER_SIGNATURE
+    assert state.result.position.x == 1.0 && state.result.position.z == 3.0
+    assert state.result.location.cluster_index == -1
+    assert state.kinematics.parameters[7] ==
+        cam_degrees_to_radians(CAM_OBSERVER_DEFAULT_FIELD_OF_VIEW_DEGREES)
+    assert state.kinematics.parameters[8] == 1.0
+    assert state.kinematics.parameters[13] == 1.0
+
+    let pending = CameraExtendedCommand {
+        flags: CAM_OBSERVER_COMMAND_VALID_BIT,
+        position: cam_point3(10.0, 20.0, 30.0),
+        offset: cam_vector3(0.0, 0.0, 0.0),
+        depth: 2.0, field_of_view: 0.5,
+        forward: cam_vector3(0.0, 0.0, 1.0),
+        up: cam_vector3(0.0, 1.0, 0.0),
+        velocity: cam_vector3(1.0, 0.0, 0.0), timer: 0.0,
+        position_flags: 0, offset_flags: 0, distance_flags: 0,
+        field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+        position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+        field_of_view_timer: 0.0, orientation_timer: 0.0,
+    }
+    assert observer_state_set_camera(mut state, mut pending)
+    assert state.first_command == 1 && state.updated_for_frame == 0
+    assert pending.timer == 0.0 &&
+        (pending.flags & CAM_OBSERVER_COMMAND_FORCE_TIME_BIT) != 0
+    let frame = observer_state_begin_frame(mut state, mut pending, 0.0)
+    assert frame.updated_for_frame == 1 && frame.frozen == 0
+    assert state.last_command.position.x == 10.0
+    assert state.last_command.forward.k == 1.0
+    let prepared = observer_state_postcheck_prepare(state)
+    assert prepared.obstruction_check == 0
+    assert prepared.focus_distance == 2.0
+    let result = observer_state_postcheck_finish(mut state, prepared, 2.0,
+        observer_location_empty(), 0.0)
+    assert result.position.x == 10.0 && result.position.z == 28.0
+    assert result.field_of_view == 0.5
+    assert observer_state_get_tick_velocity(observer_tick_velocity_empty(),
+        state).i == 0.0
+    assert observer_command_valid(pending)
+    assert !observer_command_valid(CameraExtendedCommand {
+        flags: CAM_OBSERVER_COMMAND_VALID_BIT, position: cam_zero_point(),
+        offset: cam_zero_vector(), depth: -1.0, field_of_view: 0.5,
+        forward: cam_zero_vector(), up: cam_vector3(0.0, 1.0, 0.0),
+        velocity: cam_zero_vector(), timer: 0.0,
+        position_flags: 0, offset_flags: 0, distance_flags: 0,
+        field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+        position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+        field_of_view_timer: 0.0, orientation_timer: 0.0,
+    })
+}
+
+test "observer penetration state keeps probe sign and offset pairing" {
+    let state = observer_penetration_begin(cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0), cam_vector3(0.0, 1.0, 0.0), 2.0, 0.02, 0)
+    assert state.stage == CAM_OBSERVER_PENETRATION_STAGE_FIRST
+    assert state.query_destination.z == -2.02
+    observer_penetration_accept(mut state, 0, 0.0)
+    assert state.stage == CAM_OBSERVER_PENETRATION_STAGE_PROBE
+    assert state.query_destination.y < -0.34 &&
+        state.query_destination.x == 0.0
+    observer_penetration_accept(mut state, 0, 0.0)
+    assert state.query_destination.x < -0.34 &&
+        state.query_destination.y == 0.0
+    observer_penetration_accept(mut state, 0, 0.0)
+    assert state.query_destination.y > 0.34 &&
+        state.query_destination.x == 0.0
+    observer_penetration_accept(mut state, 0, 0.0)
+    assert state.query_destination.x > 0.34 &&
+        state.query_destination.y == 0.0
+    observer_penetration_accept(mut state, 0, 0.0)
+    assert state.stage == CAM_OBSERVER_PENETRATION_STAGE_DONE
+    assert state.distance == 2.0
+    assert observer_collision_flags(0, 0) == 0x40e1
+    assert observer_collision_flags(1, 0) == 0x40a1
+    assert observer_collision_flags(0, 1) == 0x80e1
 }

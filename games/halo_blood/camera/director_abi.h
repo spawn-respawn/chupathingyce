@@ -9,6 +9,18 @@
 #include "first_person_camera_abi.h"
 #include "following_camera_abi.h"
 
+/* Camera update proc identifiers shared by the Blood state and the C shim. */
+enum {
+    CHUPA_HALO_DIRECTOR_PROC_NONE = -1,
+    CHUPA_HALO_DIRECTOR_PROC_FOLLOWING = 0,
+    CHUPA_HALO_DIRECTOR_PROC_ORBITING = 1,
+    CHUPA_HALO_DIRECTOR_PROC_FLYING = 2,
+    CHUPA_HALO_DIRECTOR_PROC_EDITOR = 3,
+    CHUPA_HALO_DIRECTOR_PROC_FIRST_PERSON = 4,
+    CHUPA_HALO_DIRECTOR_PROC_SCRIPTED = 5,
+    CHUPA_HALO_DIRECTOR_PROC_DEAD = 6
+};
+
 struct chupa_halo_director_variable_instance {
     float value;
     float velocity;
@@ -240,5 +252,20 @@ uint8_t chupa_blood_halo_director_initialize_for_saved_game(
     struct chupa_halo_director_state *state, size_t state_len,
     uint8_t game_in_editor, uint8_t following, int16_t perspective,
     struct chupa_halo_director_game_choice_result *result, size_t result_len);
+
+uint8_t chupa_blood_halo_director_controls_free_camera(
+    const struct chupa_halo_director_state *state, size_t state_len);
+uint8_t chupa_blood_halo_director_debug_input_wanted(
+    const struct chupa_halo_director_state *state, size_t state_len,
+    uint8_t right_thumb, uint8_t keys_middle);
+void chupa_blood_halo_director_clear_inhibits(
+    struct chupa_halo_director_state *state, size_t state_len);
+void chupa_blood_halo_director_apply_globals(
+    struct chupa_halo_director_state *state, size_t state_len, int16_t game_mode,
+    uint8_t initialize_camera, uint8_t camera_scripted,
+    uint8_t camera_switch_fast);
+uint8_t chupa_blood_halo_director_dead_camera_needs_new(
+    int32_t camera_proc, uint8_t coop, int32_t watched_unit_index,
+    int32_t target_unit_index, int32_t dead_camera_unit_index);
 
 #endif
