@@ -7,6 +7,8 @@ namespace chupa.halo
 pub const IMA_HALO_HEADER_BYTES: u32 = 8
 pub const IMA_HALO_STATE_BYTES: u32 = 12
 pub const IMA_HALO_STEP_MAX: i32 = 88
+// decompress_ima_adpcm_audio_data query limit: LONG_MAX / sizeof(short).
+pub const IMA_HALO_MAX_QUERY_SAMPLES: i32 = 1073741823
 
 pub const IMA_HALO_STEP_TABLE: [i32; 89] = [
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
@@ -97,6 +99,188 @@ pub fn bungie_ima_adpcm_header_byte_swap_count() -> i32 {
     6
 }
 
+fn ima_adpcm_read_i16_le(data: [u8], at: u64) -> i16 {
+    (data[at].to_u16() | (data[at + 1].to_u16() << 8)).to_i16()
+}
+
+fn ima_adpcm_read_i32_le(data: [u8], at: u64) -> i32 {
+    (data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) |
+        (data[at + 3].to_u32() << 24)).to_i32()
+}
+
+fn ima_adpcm_write_i16_le(mut out: [u8], at: u64, value: i16) {
+    let raw = value.to_u16()
+    out[at] = (raw & 0xff).to_u8()
+    out[at + 1] = (raw >> 8).to_u8()
+}
+
+fn ima_adpcm_write_i32_le(mut out: [u8], at: u64, value: i32) {
+    let raw = value.to_u32()
+    out[at] = (raw & 0xff).to_u8()
+    out[at + 1] = ((raw >> 8) & 0xff).to_u8()
+    out[at + 2] = ((raw >> 16) & 0xff).to_u8()
+    out[at + 3] = ((raw >> 24) & 0xff).to_u8()
+}
+
+// compress_ima_adpcm_audio_data: output_present false is the NULL-output
+// query, returning the encoded byte count. Otherwise the header and high-
+// nibble-first codes are written and the number of unwritten samples is
+// returned. The header's unused field is left untouched like the C cast.
+pub fn ima_adpcm_compress(
+    input_samples: [i16], input_sample_count: i32,
+    output_present: bool, mut output_data: [u8]) -> i32 {
+    if input_sample_count < 0 { return 0 }
+    if !output_present {
+        return (input_sample_count >> 1) + (input_sample_count & 1) +
+            IMA_HALO_HEADER_BYTES.to_i32()
+    }
+    if output_data.len() < IMA_HALO_HEADER_BYTES.to_u64() ||
+        (input_sample_count != 0 && input_samples.len() == 0) {
+        return input_sample_count
+    }
+    let initial_sample = if input_sample_count != 0 {
+        input_samples[0].to_i32()
+    } else { 0 }
+    let mut_sample = initial_sample
+    let mut_step_index: i32 = 0
+    let mut_written: i32 = 0
+    let payload_size = output_data.len() - IMA_HALO_HEADER_BYTES.to_u64()
+    while mut_written < input_sample_count &&
+        (mut_written >> 1).to_u64() < payload_size {
+        let quantized = ima_adpcm_quantize(
+            input_samples[mut_written.to_u64()].to_i32(),
+            mut_sample, mut_step_index)
+        let code = quantized[0].to_u32()
+        mut_sample = quantized[1]
+        mut_step_index = quantized[2]
+        let at = IMA_HALO_HEADER_BYTES.to_u64() +
+            (mut_written >> 1).to_u64()
+        if (mut_written & 1) != 0 {
+            output_data[at] = (output_data[at].to_u32() | code).to_u8()
+        } else {
+            output_data[at] = (code << 4).to_u8()
+        }
+        mut_written += 1
+    }
+    ima_adpcm_write_i32_le(mut output_data, 0, mut_written)
+    ima_adpcm_write_i16_le(mut output_data, 4, initial_sample.to_i16())
+    input_sample_count - mut_written
+}
+
+// decompress_ima_adpcm_audio_data: input_data is the header followed by the
+// packed nibbles, matching the C input_header/input_data_size pair.
+// output_present false is the NULL-output query. A zero-initialized state
+// starts a decode; a nonzero sample_count resumes with the saved cursor and
+// is validated against the header before any output is written.
+pub fn ima_adpcm_decompress(
+    input_data: [u8], output_present: bool,
+    mut output_samples: [i16],
+    mut state: [BungieImaAdpcmState]) -> i32 {
+    if input_data.len() < IMA_HALO_HEADER_BYTES.to_u64() { return 0 }
+    let header_sample_count = ima_adpcm_read_i32_le(input_data, 0)
+    if header_sample_count < 0 { return 0 }
+    if !output_present {
+        if header_sample_count <= IMA_HALO_MAX_QUERY_SAMPLES {
+            return header_sample_count * 2
+        }
+        return 0
+    }
+    let mut_sample_count = header_sample_count
+    let mut_sample_index: i32 = 0
+    let mut_sample = ima_adpcm_read_i16_le(input_data, 4).to_i32()
+    let mut_step_index: i32 = 0
+    if state.len() != 0 && state[0].sample_count != 0 {
+        let saved = state[0]
+        mut_sample_count = saved.sample_count
+        mut_sample_index = saved.sample_index
+        mut_sample = saved.sample.to_i32()
+        mut_step_index = saved.step_size_index.to_i32()
+        if mut_sample_count != header_sample_count ||
+            mut_sample_index < 0 || mut_sample_index > mut_sample_count ||
+            mut_step_index < 0 || mut_step_index > IMA_HALO_STEP_MAX {
+            return header_sample_count
+        }
+    }
+    let payload_size = input_data.len() - IMA_HALO_HEADER_BYTES.to_u64()
+    let mut_output_index: u64 = 0
+    while mut_sample_index < mut_sample_count &&
+        mut_output_index < output_samples.len() &&
+        (mut_sample_index >> 1).to_u64() < payload_size {
+        let header_bytes = IMA_HALO_HEADER_BYTES.to_u64()
+        let packed = input_data[header_bytes +
+            (mut_sample_index >> 1).to_u64()]
+        let code = if (mut_sample_index & 1) == 0 {
+            packed.to_u32() >> 4
+        } else {
+            packed.to_u32() & 15
+        }
+        let expanded = ima_adpcm_expand(code, mut_sample, mut_step_index)
+        mut_sample = expanded[0]
+        mut_step_index = expanded[1]
+        output_samples[mut_output_index] = mut_sample.to_i16()
+        mut_output_index += 1
+        mut_sample_index += 1
+    }
+    if state.len() != 0 {
+        state[0] = BungieImaAdpcmState {
+            sample_count: mut_sample_count,
+            sample_index: mut_sample_index,
+            sample: mut_sample.to_i16(),
+            step_size_index: mut_step_index.to_i16(),
+        }
+    }
+    mut_sample_count - mut_sample_index
+}
+
+fn ima_adpcm_swap_u16(value: u16) -> u16 {
+    (value >> 8) | ((value & 0x00ff) << 8)
+}
+
+fn ima_adpcm_swap_u32(value: u32) -> u32 {
+    let b0 = value & 0xff
+    let b1 = (value >> 8) & 0xff
+    let b2 = (value >> 16) & 0xff
+    let b3 = (value >> 24) & 0xff
+    (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
+}
+
+// byte_swap_bungie_ima_adpcm_header: the C definition swaps the 4-byte
+// sample_count followed by the two 2-byte fields.
+pub fn bungie_ima_adpcm_header_byte_swap(mut header: [BungieImaAdpcmHeader]) {
+    if header.len() == 0 { return }
+    let current = header[0]
+    header[0] = BungieImaAdpcmHeader {
+        sample_count: ima_adpcm_swap_u32(
+            current.sample_count.to_u32()).to_i32(),
+        initial_sample: ima_adpcm_swap_u16(
+            current.initial_sample.to_u16()).to_i16(),
+        unused: ima_adpcm_swap_u16(current.unused.to_u16()).to_i16(),
+    }
+}
+
+@export("chupa_blood_halo_ima_adpcm_compress")
+pub fn ffi_ima_adpcm_compress(
+    input_samples: [i16], input_sample_count: i32,
+    output_present: bool, mut output_data: [u8]) -> i32 {
+    ima_adpcm_compress(input_samples, input_sample_count,
+        output_present, mut output_data)
+}
+
+@export("chupa_blood_halo_ima_adpcm_decompress")
+pub fn ffi_ima_adpcm_decompress(
+    input_data: [u8], output_present: bool,
+    mut output_samples: [i16],
+    mut state: [BungieImaAdpcmState]) -> i32 {
+    ima_adpcm_decompress(input_data, output_present,
+        mut output_samples, mut state)
+}
+
+@export("chupa_blood_halo_ima_adpcm_byte_swap_header")
+pub fn ffi_ima_adpcm_byte_swap_header(mut header: [BungieImaAdpcmHeader]) {
+    bungie_ima_adpcm_header_byte_swap(mut header)
+}
+
 test "ima adpcm nibble round trip and table bounds" {
     assert IMA_HALO_STEP_TABLE[0] == 7
     assert IMA_HALO_STEP_TABLE[88] == 32767
@@ -105,4 +289,110 @@ test "ima adpcm nibble round trip and table bounds" {
     let quantized = ima_adpcm_quantize(100, 100, 0)
     assert quantized[0] == 0 && quantized[1] == 100
     assert bungie_ima_adpcm_header_byte_swap_count() == 6
+}
+
+test "bungie ima adpcm compress query and packed bytes" {
+    let samples: [i16; 5] = [1000, -1000, 2000, -2000, 3000]
+    let scratch: [u8; 1] = [0]
+    assert ima_adpcm_compress(samples, -1, false, mut scratch) == 0
+    assert ima_adpcm_compress(samples, 5, false, mut scratch) == 11
+    let output: [u8; 11] = [0xa5; 11]
+    assert ima_adpcm_compress(samples, 5, true, mut output) == 0
+    assert output[0] == 5 && output[1] == 0 && output[2] == 0 &&
+        output[3] == 0
+    assert output[4] == 0xe8 && output[5] == 0x03
+    assert output[6] == 0xa5 && output[7] == 0xa5
+    assert output[8] == 0x0f && output[9] == 0x7f && output[10] == 0x70
+    let truncated: [u8; 9] = [0xa5; 9]
+    assert ima_adpcm_compress(samples, 5, true, mut truncated) == 3
+    assert truncated[0] == 2 && truncated[1] == 0
+    assert truncated[4] == 0xe8 && truncated[5] == 0x03
+    assert truncated[6] == 0xa5 && truncated[8] == 0x0f
+    let no_samples: [i16; 0] = []
+    let empty: [u8; 8] = [0xa5; 8]
+    assert ima_adpcm_compress(no_samples, 0, true, mut empty) == 0
+    assert empty[0] == 0 && empty[1] == 0 && empty[4] == 0 &&
+        empty[5] == 0 && empty[6] == 0xa5
+}
+
+test "bungie ima adpcm decompress query partial resume" {
+    let samples: [i16; 5] = [1000, -1000, 2000, -2000, 3000]
+    let encoded: [u8; 11] = [0xa5; 11]
+    assert ima_adpcm_compress(samples, 5, true, mut encoded) == 0
+    let scratch: [i16; 1] = [0]
+    let queried: [BungieImaAdpcmState; 1] =
+        [bungie_ima_adpcm_state_empty()]
+    assert ima_adpcm_decompress(encoded, false,
+        mut scratch, mut queried) == 10
+    assert queried[0].sample_count == 0 && queried[0].sample_index == 0
+    let state: [BungieImaAdpcmState; 1] =
+        [bungie_ima_adpcm_state_empty()]
+    let pcm: [i16; 5] = [0; 5]
+    assert ima_adpcm_decompress(encoded, true,
+        mut pcm[0..1], mut state) == 4
+    assert state[0].sample_index == 1
+    assert ima_adpcm_decompress(encoded[0..10], true,
+        mut pcm[1..5], mut state) == 1
+    assert state[0].sample_index == 4
+    assert ima_adpcm_decompress(encoded, true,
+        mut pcm[4..5], mut state) == 0
+    assert state[0].sample_index == 5 && state[0].sample_count == 5
+    assert pcm[0] == 1000 && pcm[1] == 989 && pcm[2] == 1019 &&
+        pcm[3] == 956 && pcm[4] == 1092
+}
+
+test "bungie ima adpcm decompress bounds and state validation" {
+    let header_bytes: [u8; 8] = [5, 0, 0, 0, 0xe8, 0x03, 0, 0]
+    let output: [i16; 5] = [0; 5]
+    let mismatch: [BungieImaAdpcmState; 1] = [BungieImaAdpcmState {
+        sample_count: 6, sample_index: 0, sample: 0, step_size_index: 0,
+    }]
+    assert ima_adpcm_decompress(header_bytes, true,
+        mut output, mut mismatch) == 5
+    assert mismatch[0].sample_count == 6 && mismatch[0].sample_index == 0
+    assert ima_adpcm_decompress(header_bytes[0..7], true,
+        mut output, mut mismatch) == 0
+    let bad_index: [BungieImaAdpcmState; 1] = [BungieImaAdpcmState {
+        sample_count: 5, sample_index: 6, sample: 0, step_size_index: 0,
+    }]
+    assert ima_adpcm_decompress(header_bytes, true,
+        mut output, mut bad_index) == 5
+    assert bad_index[0].sample_index == 6
+    let bad_step: [BungieImaAdpcmState; 1] = [BungieImaAdpcmState {
+        sample_count: 5, sample_index: 0, sample: 0, step_size_index: 89,
+    }]
+    assert ima_adpcm_decompress(header_bytes, true,
+        mut output, mut bad_step) == 5
+    assert bad_step[0].step_size_index == 89
+    let negative_header: [u8; 8] = [255, 255, 255, 255, 0, 0, 0, 0]
+    assert ima_adpcm_decompress(negative_header, false,
+        mut output, mut mismatch) == 0
+    let huge_header: [u8; 8] = [0, 0, 0, 64, 0, 0, 0, 0]
+    assert ima_adpcm_decompress(huge_header, false,
+        mut output, mut mismatch) == 0
+}
+
+test "bungie ima header byte swap round trip and layout" {
+    assert std.mem.size_of<BungieImaAdpcmHeader>() == 8
+    assert std.mem.size_of<BungieImaAdpcmState>() == 12
+    let header: [BungieImaAdpcmHeader; 1] = [BungieImaAdpcmHeader {
+        sample_count: 0x01020304,
+        initial_sample: 0x0506,
+        unused: 0x0708,
+    }]
+    bungie_ima_adpcm_header_byte_swap(mut header)
+    assert header[0].sample_count == 0x04030201
+    assert header[0].initial_sample == 0x0605
+    assert header[0].unused == 0x0807
+    bungie_ima_adpcm_header_byte_swap(mut header)
+    assert header[0].sample_count == 0x01020304
+    assert header[0].initial_sample == 0x0506
+    assert header[0].unused == 0x0708
+    let negative: [BungieImaAdpcmHeader; 1] = [BungieImaAdpcmHeader {
+        sample_count: -2, initial_sample: -3, unused: -4,
+    }]
+    bungie_ima_adpcm_header_byte_swap(mut negative)
+    assert negative[0].sample_count == -16777217
+    assert negative[0].initial_sample == -513
+    assert negative[0].unused == -769
 }

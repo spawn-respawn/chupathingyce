@@ -2030,7 +2030,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/camera/bored_camera.c": "ebedc7ae1ad4e5eae19994717cca6483a0b92371",
+        "games/halo/camera/bored_camera.c": "14d002666623e8d67545f565f54003d03bbaa050",
         "games/halo/camera/bored_camera.h": "f1a787981e796f95974f6c677ed7f026570fea94"
       }
     },
@@ -2539,7 +2539,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/effects/contrails.c": "0b5b361a1aa20b824c8a4ae8073ead717c725c39",
+        "games/halo/effects/contrails.c": "6b19b05646637fed3abc19bf9e583cd3d1ff0faf",
         "games/halo/effects/contrails.h": "264183846af8f707d77f908ae04be4a07b543b1e"
       }
     },
@@ -2643,7 +2643,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/camera/dead_camera.c": "ce6646d126f004dd579cc23bce7b9df1c6c62d97",
+        "games/halo/camera/dead_camera.c": "a4163c32eca5a9927426467e72b66746c70e8279",
         "games/halo/camera/dead_camera.h": "9e0ce89720cca503e6977aea0e8407936c97a17c"
       }
     },
@@ -2942,7 +2942,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/camera/flying_camera.c": "d223809b882948e7f876c74791ee8ec10dba92cd",
+        "games/halo/camera/flying_camera.c": "156ed0ee3f666b657b748c64d5a7cf6f61f57ce3",
         "games/halo/camera/flying_camera.h": "a21f5314e482c047d0a94a34663c2050be9dab79"
       }
     },
@@ -3325,7 +3325,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/sound/ima_adpcm.c": "4b8e99a1923d70343761e99e62139ea788977699",
+        "games/halo/sound/ima_adpcm.c": "c3cae38d6f46a6e080fc9f4351daac52d5a4f2b5",
         "games/halo/sound/ima_adpcm.h": "ba8c97b166a0264722d5d09dd50971bd9f1c2833"
       }
     },
@@ -3889,7 +3889,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/camera/orbiting_camera.c": "76a9bb4f66cb920702e5a06faa9b4c64a1d6105d",
+        "games/halo/camera/orbiting_camera.c": "e62f2166032188d6cf66176b4c2e7265ebb9735a",
         "games/halo/camera/orbiting_camera.h": "d85ff0cb6065ebb8e5189286ad2b4b09224d3762"
       }
     },
@@ -4644,7 +4644,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/sound/sound_classes.c": "4c34168965f5e603c454e17644342854b21c3df9",
+        "games/halo/sound/sound_classes.c": "d50cf8f53e87015c72cdae22f42dbf48dc60f8b0",
         "games/halo/sound/sound_classes.h": "9419a79fb5c8c0ef745343aa5243b670dda36105"
       }
     },
@@ -4657,7 +4657,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/sound/sound_definitions.c": "d24781e86ea7a3ce287ba4a789e5fb65dc40862a",
+        "games/halo/sound/sound_definitions.c": "04e0b1fc6d1b587ad6cbd55a6f7c5dc265cccfdd",
         "games/halo/sound/sound_definitions.h": "e0cca7822cd7c2fa67d3110c05dd4c5136c89e79"
       }
     },
@@ -4720,7 +4720,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/sound/sound_preferences.c": "0c2f026943b72c66808fef12f1c6b83df44fc741",
+        "games/halo/sound/sound_preferences.c": "ec20d9fd4385ba5c064855084e28567a99a1e06f",
         "games/halo/sound/sound_preferences.h": "0d1520e10e79a447786cd973802772e720eaac61"
       }
     },
@@ -4733,7 +4733,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/sound/sound_scenery.c": "99981c1be02aafd1583ca287beb264ee73079edf",
+        "games/halo/sound/sound_scenery.c": "bdab1ea7b670bcab92971fe35abc83b296f763a0",
         "games/halo/sound/sound_scenery.h": "a1428a15140d9a145ca7289ff7320c609541ad23"
       }
     },
@@ -4797,7 +4797,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/camera/static_camera.c": "6138702e76ab101753c4558fdf595c2bc5ed81ab",
+        "games/halo/camera/static_camera.c": "eed95ffa0df9dbc45dd0f2e01b2b1fb286d47fa7",
         "games/halo/camera/static_camera.h": "49f45c1037127cc714c4e9c92117b7fefa229e5c"
       }
     },

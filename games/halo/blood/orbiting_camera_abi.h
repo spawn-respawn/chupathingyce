@@ -22,10 +22,10 @@ struct chupa_halo_orbiting_camera_action {
     float zoom_delta;
 };
 
-struct chupa_halo_orbiting_camera_context {
+struct chupa_halo_orbiting_camera_unit_camera_info {
     int32_t unit_index;
+    uint8_t pad4[8];
     struct chupa_halo_camera_point3 position;
-    struct chupa_halo_camera_vector3 velocity;
 };
 
 void chupa_blood_halo_orbiting_camera_new(
@@ -36,7 +36,9 @@ void chupa_blood_halo_orbiting_camera_new(
 bool chupa_blood_halo_orbiting_camera_update(
     struct chupa_halo_orbiting_camera *camera, size_t camera_len,
     const struct chupa_halo_orbiting_camera_action *action, size_t action_len,
-    const struct chupa_halo_orbiting_camera_context *context, size_t context_len,
+    const struct chupa_halo_orbiting_camera_unit_camera_info *unit_camera_info,
+    size_t unit_camera_info_len,
+    const struct chupa_halo_camera_vector3 *velocity, size_t velocity_len,
     struct chupa_halo_camera_command *result, size_t result_len);
 
 #endif

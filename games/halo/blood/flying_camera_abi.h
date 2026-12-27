@@ -6,6 +6,13 @@
 
 #include "static_camera_abi.h"
 
+/* Camera value layouts mirror games/halo/camera/flying_camera.h and
+ * static_camera.h; struct chupa_halo_camera_command is the shared
+ * camera_command layout from static_camera_abi.h. The env struct carries the
+ * explicit rasterizer debug and Forge host state: freeze_flying_camera is
+ * consumed (decremented) and forge_monitor_flying selects Forge monitor
+ * translation. */
+
 struct chupa_halo_flying_camera {
     struct chupa_halo_camera_point3 position;
     struct chupa_halo_camera_euler2 facing;

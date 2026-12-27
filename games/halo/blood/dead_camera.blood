@@ -123,6 +123,7 @@ fn dead_player_has_allies(players: [DeadCameraPlayer], player_index: i32) -> boo
         if players[i].index == player_index {
             team_index = players[i].team_index
             found_player = true
+            break
         }
         i += 1
     }
@@ -307,5 +308,364 @@ test "dead camera initializes with random orientation and switches targets" {
     assert result.timer == 3.0 && result.position_flags == 3
     assert camera.current_player_index == 2
     assert camera.unit_index == 200 && camera.timer == 3.0
+    assert camera.switch_timer == 3.0
+}
+
+fn dead_camera_test_result() -> CameraExtendedCommand {
+    CameraExtendedCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+        position_flags: 0, offset_flags: 0, distance_flags: 0,
+        field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+        position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+        field_of_view_timer: 0.0, orientation_timer: 0.0,
+    }
+}
+
+test "dead camera new timer selection and deterministic random state" {
+    let input = dead_camera_new_input_empty()
+    input.observer_position = cam_point3(-1.0, 2.0, 3.0)
+    input.player_index = 7
+    input.dead_unit_index = 70
+    input.game_engine_running = 1
+    input.multiplayer_switch_timer = 22.0
+    let camera = dead_camera_empty()
+    let rng = cam_random_new(7)
+    dead_camera_new(mut camera, 0, 55, input, mut rng)
+    assert camera.position.x == -1.0 && camera.position.y == 2.0 &&
+        camera.position.z == 3.0
+    assert camera.unit_index == 55 && camera.player_index == 7
+    assert camera.current_player_index == 7
+    assert camera.switch_timer == DEAD_CAMERA_FLT_MAX
+    assert camera.timer == DEAD_CAMERA_DEAD_TIMER
+    assert camera.field_of_view == cam_degrees_to_radians(70.0)
+    assert camera.distance >= 2.0 && camera.distance <= 6.0
+    assert camera.facing.yaw >= 0.0 && camera.facing.yaw <= 2.0 * CAM_PI
+    assert camera.facing.pitch <= -0.4712389 &&
+        camera.facing.pitch >= -1.0995575
+
+    let single = dead_camera_empty()
+    let single_rng = cam_random_new(7)
+    let single_input = dead_camera_new_input_empty()
+    single_input.player_index = 7
+    single_input.dead_unit_index = 70
+    single_input.game_engine_running = 0
+    single_input.multiplayer_switch_timer = 22.0
+    dead_camera_new(mut single, 0, -1, single_input, mut single_rng)
+    assert single.unit_index == 70
+    assert single.switch_timer == DEAD_CAMERA_SINGLEPLAYER_SWITCH_TIMER
+    assert single.distance == camera.distance
+    assert single.facing.yaw == camera.facing.yaw
+    assert single.facing.pitch == camera.facing.pitch
+    assert single_rng.seed == rng.seed
+
+    let multi = dead_camera_empty()
+    let multi_rng = cam_random_new(7)
+    let multi_input = dead_camera_new_input_empty()
+    multi_input.player_index = 7
+    multi_input.dead_unit_index = 70
+    multi_input.game_engine_running = 1
+    multi_input.multiplayer_switch_timer = 22.0
+    dead_camera_new(mut multi, 0, -1, multi_input, mut multi_rng)
+    assert multi.unit_index == 70 && multi.switch_timer == 22.0
+    assert multi.distance == camera.distance
+    assert multi.facing.yaw == camera.facing.yaw
+    assert multi.facing.pitch == camera.facing.pitch
+    assert multi_rng.seed == rng.seed
+}
+
+test "dead camera update command fields and preserved slots" {
+    let players: [DeadCameraPlayer; 1] = [
+        dead_camera_player(1, 0, 10, 100),
+    ]
+    let camera = dead_camera_empty()
+    camera.position = cam_point3(1.0, 2.0, 3.0)
+    camera.facing.yaw = 0.25
+    camera.facing.pitch = -0.5
+    camera.distance = 4.5
+    camera.field_of_view = 0.9
+    camera.timer = DEAD_CAMERA_DEAD_TIMER
+    camera.player_index = 1
+    camera.current_player_index = 1
+    camera.unit_index = 10
+    camera.switch_timer = 5.0
+    let controls = dead_camera_control_empty()
+    controls.seconds_elapsed = 0.25
+    let input = dead_camera_update_input_empty()
+    input.unit_found = 1
+    input.unit_bounding_sphere_center = cam_point3(11.0, 12.0, 13.0)
+    let result = dead_camera_test_result()
+    result.offset_flags = 8
+    result.field_of_view_flags = 6
+    result.orientation_flags = 5
+    result.pad51[0] = 1
+    result.pad51[1] = 2
+    result.pad51[2] = 3
+    result.offset_timer = 12.0
+    result.distance_timer = 13.0
+    result.field_of_view_timer = 14.0
+    result.orientation_timer = 15.0
+    dead_camera_update(mut camera, controls, input, players, mut result)
+    let expected_forward = cam_vector3d_from_euler2(camera.facing)
+    let expected_up = cam_observer_up_from_forward(expected_forward)
+    assert result.position.x == 11.0 && result.position.y == 12.0 &&
+        result.position.z == 13.0
+    assert result.depth == 0.5 && result.distance_flags == 3
+    assert result.distance_timer == 0.0
+    assert result.forward.i == expected_forward.i &&
+        result.forward.j == expected_forward.j &&
+        result.forward.k == expected_forward.k
+    assert result.up.i == expected_up.i && result.up.j == expected_up.j &&
+        result.up.k == expected_up.k
+    assert result.field_of_view == 0.9 && result.flags == 1
+    assert result.timer == 3.0 && result.position_timer == 0.0
+    assert result.position_flags == 3
+    assert result.offset.i == 0.0 && result.offset.j == 0.0 &&
+        result.offset.k == 0.0
+    assert result.velocity.i == 0.0 && result.velocity.j == 0.0 &&
+        result.velocity.k == 0.0
+    assert result.offset_flags == 8 && result.field_of_view_flags == 6
+    assert result.orientation_flags == 5 && result.pad51[0] == 1 &&
+        result.pad51[1] == 2 && result.pad51[2] == 3
+    assert result.offset_timer == 12.0 && result.field_of_view_timer == 14.0
+    assert result.orientation_timer == 15.0
+    assert camera.timer == 2.75 && camera.switch_timer == 4.75
+
+    let near = dead_camera_empty()
+    near.distance = 7.25
+    near.timer = 2.9999998
+    near.unit_index = -1
+    near.switch_timer = 4.0
+    let near_result = dead_camera_test_result()
+    near_result.distance_timer = 7.0
+    near_result.distance_flags = 9
+    dead_camera_update(mut near, controls, input, players, mut near_result)
+    assert near_result.depth == 7.25 && near_result.timer == 2.9999998
+    assert near_result.distance_timer == 7.0 &&
+        near_result.distance_flags == 9
+    assert near.timer > 2.749 && near.timer < 2.75
+
+    let negative = dead_camera_empty()
+    negative.distance = 3.0
+    negative.timer = -1.0
+    negative.unit_index = -1
+    negative.switch_timer = 4.0
+    let negative_result = dead_camera_test_result()
+    negative_result.timer = 99.0
+    dead_camera_update(mut negative, controls, input, players,
+        mut negative_result)
+    assert negative_result.timer == 0.0
+    assert negative_result.depth == 3.0
+    assert negative.timer == -1.25
+}
+
+test "dead camera update spv3 position validation" {
+    let players: [DeadCameraPlayer; 1] = [
+        dead_camera_player(1, 0, 10, 100),
+    ]
+    let camera = dead_camera_empty()
+    camera.position = cam_point3(1.0, 2.0, 3.0)
+    camera.distance = 5.0
+    camera.timer = 2.0
+    camera.player_index = 1
+    camera.current_player_index = 1
+    camera.unit_index = 10
+    camera.switch_timer = 10.0
+    let controls = dead_camera_control_empty()
+    controls.seconds_elapsed = 0.5
+    let input = dead_camera_update_input_empty()
+    input.unit_found = 1
+    input.spv3_mode_active = 1
+    input.unit_bounding_sphere_center = cam_point3(4.0, 5.0, 6.0)
+    let result = dead_camera_test_result()
+    dead_camera_update(mut camera, controls, input, players, mut result)
+    assert camera.position.x == 4.0 && camera.position.y == 5.0 &&
+        camera.position.z == 6.0
+    assert result.position.x == 4.0 && result.position.y == 5.0 &&
+        result.position.z == 6.0
+
+    camera.position = cam_point3(7.0, 8.0, 9.0)
+    camera.timer = 2.0
+    camera.switch_timer = 10.0
+    input.unit_bounding_sphere_center = cam_point3(5000.5, 0.0, 0.0)
+    let invalid_result = dead_camera_test_result()
+    dead_camera_update(mut camera, controls, input, players,
+        mut invalid_result)
+    assert camera.position.x == 7.0 && camera.position.y == 8.0 &&
+        camera.position.z == 9.0
+    assert invalid_result.position.x == 7.0 &&
+        invalid_result.position.y == 8.0 &&
+        invalid_result.position.z == 9.0
+
+    camera.position = cam_point3(7.0, 8.0, 9.0)
+    camera.timer = 2.0
+    camera.switch_timer = 10.0
+    input.unit_bounding_sphere_center = cam_point3(-5000.0, 5000.0, -5000.0)
+    let boundary_result = dead_camera_test_result()
+    dead_camera_update(mut camera, controls, input, players,
+        mut boundary_result)
+    assert camera.position.x == -5000.0 && camera.position.y == 5000.0 &&
+        camera.position.z == -5000.0
+    assert boundary_result.position.x == -5000.0 &&
+        boundary_result.position.y == 5000.0 &&
+        boundary_result.position.z == -5000.0
+
+    camera.position = cam_point3(6000.0, 0.0, 0.0)
+    camera.timer = 2.0
+    camera.switch_timer = 10.0
+    input.unit_found = 0
+    input.unit_bounding_sphere_center = cam_point3(1.0, 1.0, 1.0)
+    let no_unit_result = dead_camera_test_result()
+    dead_camera_update(mut camera, controls, input, players,
+        mut no_unit_result)
+    assert camera.position.x == 6000.0
+    assert no_unit_result.position.x == 6000.0 &&
+        no_unit_result.position.y == 0.0 && no_unit_result.position.z == 0.0
+}
+
+test "dead camera switch ally selection and timer reset" {
+    let players: [DeadCameraPlayer; 3] = [
+        dead_camera_player(1, 0, 10, 100),
+        dead_camera_player(2, 0, 20, 200),
+        dead_camera_player(3, 1, 30, 300),
+    ]
+    let camera = dead_camera_empty()
+    camera.position = cam_point3(1.0, 2.0, 3.0)
+    camera.distance = 4.0
+    camera.field_of_view = 0.8
+    camera.timer = 2.0
+    camera.player_index = 1
+    camera.current_player_index = 1
+    camera.unit_index = 10
+    camera.switch_timer = 0.5
+    let controls = dead_camera_control_empty()
+    controls.seconds_elapsed = 0.5
+    let input = dead_camera_update_input_empty()
+    input.game_engine_running = 1
+    input.multiplayer_switch_timer = 15.0
+    let result = dead_camera_test_result()
+    dead_camera_update(mut camera, controls, input, players, mut result)
+    assert camera.current_player_index == 2
+    assert camera.unit_index == 20 && camera.timer == 3.0
+    assert camera.switch_timer == 15.0
+    assert result.timer == 2.0 && result.position.x == 1.0
+}
+
+test "dead camera switch ordering pause and no living player" {
+    let players: [DeadCameraPlayer; 3] = [
+        dead_camera_player(1, 0, 10, 100),
+        dead_camera_player(0x20005, 0, 20, 200),
+        dead_camera_player(0x30003, 0, 30, 300),
+    ]
+    let camera = dead_camera_empty()
+    camera.distance = 4.0
+    camera.timer = 2.0
+    camera.player_index = 1
+    camera.current_player_index = 0x20005
+    camera.unit_index = 10
+    camera.switch_timer = 0.5
+    let controls = dead_camera_control_empty()
+    controls.seconds_elapsed = 0.5
+    let input = dead_camera_update_input_empty()
+    let result = dead_camera_test_result()
+    dead_camera_update(mut camera, controls, input, players, mut result)
+    assert camera.current_player_index == 0x20005
+    assert camera.unit_index == 20 && camera.timer == 3.0
+    assert camera.switch_timer == 3.0
+
+    let above = dead_camera_empty()
+    above.distance = 4.0
+    above.timer = 2.0
+    above.player_index = 1
+    above.current_player_index = 2
+    above.unit_index = 10
+    above.switch_timer = 0.5
+    let above_result = dead_camera_test_result()
+    dead_camera_update(mut above, controls, input, players, mut above_result)
+    assert above.current_player_index == 0x30003
+    assert above.unit_index == 30 && above.timer == 3.0
+    assert above.switch_timer == 3.0
+
+    let same: [DeadCameraPlayer; 2] = [
+        dead_camera_player(1, 0, 10, 100),
+        dead_camera_player(2, 0, 20, 200),
+    ]
+    let same_unit = dead_camera_empty()
+    same_unit.distance = 4.0
+    same_unit.timer = 2.0
+    same_unit.player_index = 1
+    same_unit.current_player_index = 1
+    same_unit.unit_index = 20
+    same_unit.switch_timer = 0.5
+    let same_result = dead_camera_test_result()
+    dead_camera_update(mut same_unit, controls, input, same, mut same_result)
+    assert same_unit.current_player_index == 2
+    assert same_unit.unit_index == 20
+    assert same_unit.timer == 1.5 && same_unit.switch_timer == 3.0
+
+    let paused = dead_camera_empty()
+    paused.distance = 4.0
+    paused.timer = 2.0
+    paused.player_index = 1
+    paused.current_player_index = 1
+    paused.unit_index = 10
+    paused.switch_timer = 0.25
+    let paused_input = dead_camera_update_input_empty()
+    paused_input.game_time_paused = 1
+    let paused_result = dead_camera_test_result()
+    dead_camera_update(mut paused, controls, paused_input, same,
+        mut paused_result)
+    assert paused.current_player_index == 1 && paused.unit_index == 10
+    assert paused.timer == 1.5 && paused.switch_timer == 0.0
+    let paused_resume_input = dead_camera_update_input_empty()
+    let resume_controls = dead_camera_control_empty()
+    let resume_result = dead_camera_test_result()
+    dead_camera_update(mut paused, resume_controls, paused_resume_input, same,
+        mut resume_result)
+    assert paused.current_player_index == 2 && paused.unit_index == 20
+    assert paused.timer == 3.0 && paused.switch_timer == 3.0
+
+    let dead_players: [DeadCameraPlayer; 2] = [
+        dead_camera_player(1, 0, 10, 100),
+        dead_camera_player(3, 1, -1, 300),
+    ]
+    let no_living = dead_camera_empty()
+    no_living.distance = 4.0
+    no_living.timer = 2.0
+    no_living.player_index = 1
+    no_living.current_player_index = 1
+    no_living.unit_index = 10
+    no_living.switch_timer = 0.5
+    let no_living_result = dead_camera_test_result()
+    dead_camera_update(mut no_living, controls, input, dead_players,
+        mut no_living_result)
+    assert no_living.current_player_index == 1
+    assert no_living.unit_index == 10 && no_living.timer == 1.5
+    assert no_living.switch_timer == 3.0
+}
+
+test "dead camera duplicate player rows use the first team row" {
+    let players: [DeadCameraPlayer; 5] = [
+        dead_camera_player(1, 2, 40, 110),
+        dead_camera_player(0x50005, 2, 40, 100),
+        dead_camera_player(1, 1, 30, 120),
+        dead_camera_player(0x30009, 0, 40, 100),
+        dead_camera_player(0x1000b, 2, -1, 130),
+    ]
+    let camera = dead_camera_empty()
+    camera.distance = 4.0
+    camera.timer = 2.0
+    camera.player_index = 1
+    camera.current_player_index = 1
+    camera.unit_index = 10
+    camera.switch_timer = 0.5
+    let controls = dead_camera_control_empty()
+    controls.seconds_elapsed = 0.5
+    let input = dead_camera_update_input_empty()
+    let result = dead_camera_test_result()
+    dead_camera_update(mut camera, controls, input, players, mut result)
+    assert camera.current_player_index == 0x50005
+    assert camera.unit_index == 40 && camera.timer == 3.0
     assert camera.switch_timer == 3.0
 }

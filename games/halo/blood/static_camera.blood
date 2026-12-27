@@ -563,3 +563,65 @@ test "static camera initializes once and fills its command" {
     assert result.flags == 5
     assert result.depth == 5.0
 }
+
+test "static camera second update leaves result unchanged" {
+    let camera = static_camera_empty()
+    static_camera_new(mut camera, cam_point3(-4.0, 5.0, 6.0), 3,
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), 0.5, 9, 6)
+    let result = CameraCommand {
+        flags: 123, position: cam_point3(4.0, 4.0, 4.0),
+        offset: cam_vector3(1.0, 2.0, 3.0), depth: 2.0,
+        field_of_view: 1.0, forward: cam_vector3(0.0, 1.0, 0.0),
+        up: cam_vector3(1.0, 0.0, 0.0), velocity: cam_vector3(7.0, 8.0, 9.0),
+        timer: 42.0,
+    }
+    static_camera_update(mut camera, mut result)
+    assert camera.initialized == 1
+    assert result.flags == 7 && result.timer == 9.0
+    assert result.field_of_view == 0.5
+    assert result.position.x == -4.0 && result.position.y == 5.0 &&
+        result.position.z == 6.0
+    assert result.forward.i == 1.0 && result.forward.j == 0.0 &&
+        result.forward.k == 0.0
+    assert result.up.i == 0.0 && result.up.j == 0.0 && result.up.k == 1.0
+    assert result.offset.i == 0.0 && result.offset.j == 0.0 &&
+        result.offset.k == 0.0
+    assert result.velocity.i == 0.0 && result.velocity.j == 0.0 &&
+        result.velocity.k == 0.0
+    assert result.depth == 2.0
+    let before = result
+    static_camera_update(mut camera, mut result)
+    assert camera.initialized == 1
+    assert result.flags == before.flags && result.timer == before.timer
+    assert result.position.x == before.position.x &&
+        result.position.y == before.position.y &&
+        result.position.z == before.position.z
+    assert result.field_of_view == before.field_of_view
+    assert result.depth == before.depth && result.offset.k == before.offset.k
+    assert result.velocity.i == before.velocity.i &&
+        result.velocity.k == before.velocity.k
+}
+
+test "static camera already initialized skips update" {
+    let camera = static_camera_empty()
+    camera.position = cam_point3(7.0, 8.0, 9.0)
+    camera.initialized = 1
+    camera.flags = 8
+    let result = CameraCommand {
+        flags: 123, position: cam_point3(1.0, 2.0, 3.0),
+        offset: cam_vector3(4.0, 5.0, 6.0), depth: 2.0,
+        field_of_view: 1.0, forward: cam_vector3(0.0, 0.0, 1.0),
+        up: cam_vector3(0.0, 1.0, 0.0), velocity: cam_vector3(7.0, 8.0, 9.0),
+        timer: 42.0,
+    }
+    static_camera_update(mut camera, mut result)
+    assert camera.initialized == 1
+    assert camera.position.x == 7.0 && camera.flags == 8
+    assert result.flags == 123 && result.timer == 42.0
+    assert result.position.x == 1.0 && result.position.z == 3.0
+    assert result.offset.i == 4.0 && result.velocity.k == 9.0
+    let reset = camera
+    static_camera_new(mut reset, cam_zero_point(), 0,
+        cam_vector3(0.0, 0.0, 1.0), cam_vector3(0.0, 1.0, 0.0), 0.5, 0, 0)
+    assert reset.initialized == 0 && reset.flags == 0
+}
