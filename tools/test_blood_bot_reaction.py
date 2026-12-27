@@ -36,7 +36,7 @@ class BloodBotReactionTest(unittest.TestCase):
             self.cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
             'tools/tests/blood/bot_reaction_differential.c',
             'games/halo/features/bots/bot_reaction.c',
-            str(self.archive), '-lm', '-o', str(binary),
+            str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

@@ -69,7 +69,7 @@ class BloodFirstPersonCameraTest(unittest.TestCase):
             self.cc, *common,
             'tools/tests/blood/first_person_camera_differential.c',
             str(reference), str(adapter), str(self.archive),
-            '-lm', '-o', str(binary),
+            '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=60)
         result = subprocess.run([str(binary)], cwd=ROOT, check=True,
                                 capture_output=True, text=True, timeout=120)

@@ -50,7 +50,7 @@ class BloodPhysicsVariablesTest(unittest.TestCase):
         subprocess.run([
             self.cc, *self.flags,
             'tools/tests/blood/physics_variables_differential.c',
-            str(reference), str(self.archive), '-lm', '-o', str(binary),
+            str(reference), str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=60)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

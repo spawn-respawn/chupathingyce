@@ -76,7 +76,7 @@ class BloodImaAdpcmTest(unittest.TestCase):
             self.cc, *common,
             'tools/tests/blood/ima_adpcm_differential.c',
             ref_ima, ref_engine, ref_swap, adapter, str(self.archive),
-            '-lm', '-o', str(binary),
+            '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=120)
 

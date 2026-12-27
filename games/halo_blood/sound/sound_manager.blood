@@ -1,12 +1,8 @@
 namespace chupa.halo
 
-// Sound manager policy (port of games/halo/sound/sound_manager.c and
-// sound_manager.h). Datum pools, tag definitions, sound cache requests and
-// the platform sound interface are caller-supplied adapter boundaries; this
-// module owns channel-type compatibility, voice allocation/preemption and
-// instance limiting, fade/timing calculations, source distance/audibility,
-// master gain policy, channel queue/state transitions and the channel property
-// calculations passed to the platform mixer.
+// Partial port of games/halo/sound/sound_manager.c. Prioritization reserves
+// channels in pool order. Playback owns the live slots and cache references.
+// The render loop, sound pools and tag runtime are not yet integrated.
 
 pub const SND_MANAGER_NONE: i32 = -1
 pub const SND_MANAGER_MAXIMUM_SOUND_CHANNELS: u32 = 256
@@ -228,8 +224,9 @@ pub struct SndManagerChannelDatum {
     pad_6: i16,
     estimated_tick_time: f32,
     pitch: f32,
-    has_playing_permutation: bool,
-    has_queued_permutation: bool,
+    // Opaque sound_permutation handles, zero when the slot is empty.
+    playing_permutation: u64,
+    queued_permutation: u64,
 }
 
 @repr(C) @derive(Copy)
@@ -333,41 +330,6 @@ pub struct SndManagerForcedPermutation {
     permutation_index: i16,
     forced: u8,
     pad: u8,
-}
-
-@repr(C) @derive(Copy)
-pub struct SndManagerChannelQueueState {
-    has_playing: bool,
-    has_queued: bool,
-    estimated_tick_time: f32,
-}
-
-@repr(C) @derive(Copy)
-pub struct SndManagerChannelQueueResult {
-    state: SndManagerChannelQueueState,
-    released_queued: bool,
-    queued_behind_playing: bool,
-}
-
-@repr(C) @derive(Copy)
-pub struct SndManagerChannelStopResult {
-    has_playing: bool,
-    has_queued: bool,
-    released_playing: bool,
-    released_queued: bool,
-    stop_platform_channel: bool,
-}
-
-@repr(C) @derive(Copy)
-pub struct SndManagerChannelStateResult {
-    state: i16,
-    has_playing: bool,
-    has_queued: bool,
-    estimated_tick_time: f32,
-    released_playing: bool,
-    released_queued: bool,
-    promoted_queued: bool,
-    cache_request_failed_after_promotion: bool,
 }
 
 @repr(C) @derive(Copy)
@@ -559,8 +521,8 @@ pub fn snd_manager_channel_empty() -> SndManagerChannelDatum {
         pad_6: 0,
         estimated_tick_time: 0.0,
         pitch: 1.0,
-        has_playing_permutation: false,
-        has_queued_permutation: false,
+        playing_permutation: 0,
+        queued_permutation: 0,
     }
 }
 
@@ -623,15 +585,6 @@ pub fn snd_manager_obstruction_context_empty()
     }
 }
 
-pub fn snd_manager_channel_queue_state_empty()
-    -> SndManagerChannelQueueState {
-    SndManagerChannelQueueState {
-        has_playing: false,
-        has_queued: false,
-        estimated_tick_time: 0.0,
-    }
-}
-
 pub fn snd_manager_master_gain_input_empty()
     -> SndManagerMasterGainInput {
     SndManagerMasterGainInput {
@@ -670,7 +623,7 @@ pub fn sound_manager_sound_valid_for_channel(
     if (!stereo) != (encoding == SND_MANAGER_ENCODING_MONO) {
         return false
     }
-    if is_44k != (sample_rate != 0) {
+    if sample_rate != (if is_44k { 1 } else { 0 }) {
         return false
     }
     if compat.halo2_mode {
@@ -1161,14 +1114,13 @@ pub fn sound_manager_channel_summary_build(
     source_identifier: i32,
     spatialization_mode: i16,
     definition: SndManagerDefinition,
-    sound_class: SndManagerSoundClassPolicy,
+    maximum_per_definition: i16, maximum_per_object: i16,
     compat: SndManagerCompatibility,
     channels: [SndManagerChannelDatum],
     sounds: [SndManagerSoundSnapshot]) -> SndManagerChannelSummary {
     let summary = snd_manager_channel_summary_empty()
-    summary.maximum_instance_count = sound_class.maximum_number_per_definition
-    summary.maximum_source_instance_count =
-        sound_class.maximum_number_per_object
+    summary.maximum_instance_count = maximum_per_definition
+    summary.maximum_source_instance_count = maximum_per_object
     let channel_index: u64 = 0
     while channel_index < channels.len() {
         let channel = channels[channel_index]
@@ -1204,74 +1156,276 @@ pub fn sound_manager_channel_summary_build(
     summary
 }
 
-pub fn sound_manager_channel_queue_sound(
-    state: SndManagerChannelQueueState) -> SndManagerChannelQueueResult {
-    let result = SndManagerChannelQueueResult {
-        state: SndManagerChannelQueueState {
-            has_playing: state.has_playing,
-            has_queued: state.has_queued,
-            estimated_tick_time: state.estimated_tick_time,
-        },
-        released_queued: state.has_queued,
-        queued_behind_playing: false,
+// The platform handle is a borrowed table of three synchronous audio calls.
+// Cache ownership follows the two slots, not permutation identity: both slots
+// can hold a reference to the same sample. No host call retains the table.
+extern service SoundPlaybackHost {
+    fn queue(platform: u64, channel: i16, permutation: u64) =
+        "chupa_host_halo_sound_queue";
+    fn stop(platform: u64, channel: i16) =
+        "chupa_host_halo_sound_stop";
+    fn state(platform: u64, channel: i16) -> i16 =
+        "chupa_host_halo_sound_state";
+    fn request(permutation: u64, load: bool, reference: bool) -> bool =
+        "chupa_host_halo_sound_request";
+    fn finished(permutation: u64) =
+        "chupa_host_halo_sound_finished";
+}
+
+fn sound_manager_playback_valid(platform: u64, count: u64, index: i16) -> bool {
+    platform != 0 && index >= 0 && index.to_u64() < count &&
+        index.to_u32() < SND_MANAGER_MAXIMUM_SOUND_CHANNELS
+}
+
+@export("chupa_blood_halo_sound_manager_playback_queue")
+pub fn sound_manager_playback_queue(platform: u64,
+    mut channels: [SndManagerChannelDatum], index: i16, permutation: u64) -> bool
+    needs { SoundPlaybackHost } {
+    if permutation == 0 || !sound_manager_playback_valid(platform, channels.len(), index) {
+        return false
     }
-    if state.has_playing {
-        result.state.has_queued = true
-        result.queued_behind_playing = true
+    let i = index.to_u64()
+    if channels[i].queued_permutation != 0 {
+        SoundPlaybackHost.finished(channels[i].queued_permutation)
+    }
+    SoundPlaybackHost.queue(platform, index, permutation)
+    if channels[i].playing_permutation != 0 {
+        channels[i].queued_permutation = permutation
     } else {
-        result.state.has_playing = true
-        result.state.has_queued = false
-        result.state.estimated_tick_time = 0.0
+        channels[i].playing_permutation = permutation
+        channels[i].estimated_tick_time = 0.0
     }
-    result
+    true
 }
 
-pub fn sound_manager_channel_stop(
-    state: SndManagerChannelQueueState) -> SndManagerChannelStopResult {
-    SndManagerChannelStopResult {
-        has_playing: false,
-        has_queued: false,
-        released_playing: state.has_playing,
-        released_queued: state.has_queued,
-        stop_platform_channel: true,
+@export("chupa_blood_halo_sound_manager_playback_stop")
+pub fn sound_manager_playback_stop(platform: u64,
+    mut channels: [SndManagerChannelDatum], index: i16) -> bool
+    needs { SoundPlaybackHost } {
+    if !sound_manager_playback_valid(platform, channels.len(), index) { return false }
+    provide { SoundVoiceLive } {
+        snd_manager_stop_playback(platform, mut channels, index)
     }
+    true
 }
 
-pub fn sound_manager_channel_get_state(
-    platform_state: i16,
-    has_playing: bool,
-    has_queued: bool,
-    estimated_tick_time: f32,
-    pitch: f32,
-    ticks_elapsed: f32,
-    promoted_cache_request_ok: bool) -> SndManagerChannelStateResult {
-    let result = SndManagerChannelStateResult {
-        state: platform_state,
-        has_playing: has_playing,
-        has_queued: has_queued,
-        estimated_tick_time: estimated_tick_time,
-        released_playing: false,
-        released_queued: false,
-        promoted_queued: false,
-        cache_request_failed_after_promotion: false,
+fn snd_manager_stop_playback(platform: u64, mut channels: [SndManagerChannelDatum],
+    index: i16) needs { SoundVoiceHost } {
+    let i = index.to_u64()
+    if channels[i].queued_permutation != 0 {
+        SoundVoiceHost.finished(channels[i].queued_permutation)
+        channels[i].queued_permutation = 0
     }
-    if has_queued && result.state < SND_MANAGER_CHANNEL_STATE_QUEUED {
-        if result.has_playing { result.released_playing = true }
-        result.promoted_queued = true
-        result.has_playing = true
-        result.has_queued = false
-        result.estimated_tick_time = 0.0
-        if !promoted_cache_request_ok {
-            result.state = SND_MANAGER_CHANNEL_STATE_IDLE
-            result.cache_request_failed_after_promotion = true
+    if channels[i].playing_permutation != 0 {
+        SoundVoiceHost.finished(channels[i].playing_permutation)
+        channels[i].playing_permutation = 0
+    }
+    SoundVoiceHost.stop(platform, index)
+}
+
+@export("chupa_blood_halo_sound_manager_playback_poll")
+pub fn sound_manager_playback_poll(platform: u64,
+    mut channels: [SndManagerChannelDatum], index: i16, ticks_elapsed: f32) -> i16
+    needs { SoundPlaybackHost } {
+    if !sound_manager_playback_valid(platform, channels.len(), index) { return -1 }
+    let i = index.to_u64()
+    let state = SoundPlaybackHost.state(platform, index)
+    if channels[i].queued_permutation != 0 && state < SND_MANAGER_CHANNEL_STATE_QUEUED {
+        SoundPlaybackHost.finished(channels[i].playing_permutation)
+        channels[i].playing_permutation = channels[i].queued_permutation
+        channels[i].queued_permutation = 0
+        channels[i].estimated_tick_time = 0.0
+        if !SoundPlaybackHost.request(channels[i].playing_permutation, false, false) {
+            state = SND_MANAGER_CHANNEL_STATE_IDLE
         }
     }
-    if result.has_playing && result.state < SND_MANAGER_CHANNEL_STATE_PLAYING {
-        result.has_playing = false
-        result.released_playing = true
+    // A failed promotion or an already-idle device releases the new slot too.
+    if channels[i].playing_permutation != 0 && state < SND_MANAGER_CHANNEL_STATE_PLAYING {
+        SoundPlaybackHost.finished(channels[i].playing_permutation)
+        channels[i].playing_permutation = 0
     }
-    result.estimated_tick_time += pitch * ticks_elapsed
-    result
+    channels[i].estimated_tick_time += channels[i].pitch * ticks_elapsed
+    state
+}
+
+// The manager uses pool slots, not tag IDs, for its live tables. A free voice
+// has definition_index == NONE. Its pitch_range_index names a shared range;
+// permutation_index is local to that range. Loop sources name loop slots.
+pub struct SndManagerVoiceRange {
+    policy: SoundPitchRangePolicy,
+    first_permutation: u32,
+}
+
+pub struct SndManagerLoopTracks {
+    component_sound_count: i16,
+    primary_sound_indices: [i32; 4],
+}
+
+// Keep cache acquisition distinct from polling an already referenced sample.
+// The same stop path runs for an explicit stop and a preempted playing voice.
+service SoundVoiceHost {
+    fn acquire(permutation: u64) -> bool;
+    fn finished(permutation: u64);
+    fn stop(platform: u64, index: i16);
+}
+
+layer SoundVoiceLive: SoundVoiceHost needs { SoundPlaybackHost } {
+    fn acquire(permutation: u64) -> bool {
+        SoundPlaybackHost.request(permutation, true, true)
+    }
+    fn finished(permutation: u64) { SoundPlaybackHost.finished(permutation) }
+    fn stop(platform: u64, index: i16) { SoundPlaybackHost.stop(platform, index) }
+}
+
+// A full source limit takes precedence over a full definition limit. A failed
+// replacement at either limit must not fall back to an otherwise free slot.
+fn sound_manager_find_channel(
+    index: i32, mut sounds: [SndManagerSoundSnapshot],
+    channels: [SndManagerChannelDatum], definitions: [SndManagerDefinition],
+    classes: [SoundClassDefinition], positions: [SndManagerPoint3],
+    render_time: i32, compat: SndManagerCompatibility, oldest_first: bool) -> i16 {
+    let sound = sounds[index.to_u64()]
+    if sound.playing_channel_index != -1 {
+        assert channels[sound.playing_channel_index.to_u64()].sound_index == index
+        return sound.playing_channel_index
+    }
+    let definition = definitions[sound.definition_index.to_u64()]
+    let policy = classes[definition.sound_class.to_u64()]
+    let distance = snd_manager_source_distance_squared_for_listener(
+        sound.source, sound.listener_index, positions)
+    if policy.speech != 0 && sound.source_identifier != -1 {
+        // A speaker keeps one voice even across different speech definitions.
+        let i: u64 = 0
+        while i < channels.len() {
+            let owner = channels[i].sound_index
+            if owner != -1 {
+                let other = sounds[owner.to_u64()]
+                let other_definition = definitions[other.definition_index.to_u64()]
+                if other.source_identifier == sound.source_identifier &&
+                    classes[other_definition.sound_class.to_u64()].speech != 0 {
+                    sounds[index.to_u64()].source.spatialization_mode =
+                        other.source.spatialization_mode
+                    return i.to_i16()
+                }
+            }
+            i += 1
+        }
+    } else {
+        let summary = sound_manager_channel_summary_build(index,
+            sound.definition_index, sound.source_identifier,
+            sound.source.spatialization_mode, definition,
+            policy.maximum_number_per_definition, policy.maximum_number_per_object,
+            compat, channels, sounds)
+        if summary.like_source_count >= summary.maximum_source_instance_count {
+            return sound_manager_find_like_channel(distance,
+                summary.like_source_channels[0..summary.like_source_count.to_u64()],
+                channels, sounds, render_time, policy.preemption_time, positions, oldest_first)
+        }
+        if summary.like_definition_count >= summary.maximum_instance_count {
+            return sound_manager_find_like_channel(distance,
+                summary.like_definition_channels[0..summary.like_definition_count.to_u64()],
+                channels, sounds, render_time, policy.preemption_time, positions, oldest_first)
+        }
+    }
+    sound_manager_find_best_channel(definition, sound.source.spatialization_mode,
+        distance, policy.priority, compat, channels, sounds, positions)
+}
+
+fn snd_manager_sample(sound: SndManagerSoundSnapshot,
+    ranges: [SndManagerVoiceRange], permutations: [u64]) -> u64 {
+    let range = ranges[sound.pitch_range_index.to_u64()]
+    assert sound.permutation_index >= 0 &&
+        sound.permutation_index.to_i32() < range.policy.permutation_count
+    let handle = permutations[range.first_permutation.to_u64() + sound.permutation_index.to_u64()]
+    assert handle != 0
+    handle
+}
+
+fn sound_manager_stop_voice(platform: u64, index: i32,
+    mut channels: [SndManagerChannelDatum], mut sounds: [SndManagerSoundSnapshot],
+    mut definitions: [SndManagerDefinition], mut loops: [SndManagerLoopTracks],
+    ranges: [SndManagerVoiceRange], permutations: [u64]) needs { SoundVoiceHost } {
+    let sound = sounds[index.to_u64()]
+    if sound.playing_channel_index != -1 {
+        let channel = sound.playing_channel_index.to_u64()
+        assert channels[channel].sound_index == index
+        channels[channel].sound_index = -1
+        snd_manager_stop_playback(platform, mut channels, sound.playing_channel_index)
+    } else if (sound.flags & SND_MANAGER_DATUM_FLAG_CACHED) != 0 {
+        SoundVoiceHost.finished(snd_manager_sample(sound, ranges, permutations))
+    }
+    if sound.sound_type != SND_MANAGER_SOUND_IMPULSE && sound.source_identifier >= 0 &&
+        sound.source_identifier.to_u64() < loops.len() {
+        let owner = sound.source_identifier.to_u64()
+        let track = sound.loop_track_index.to_u64()
+        loops[owner].component_sound_count -= 1
+        if loops[owner].primary_sound_indices[track] == index {
+            loops[owner].primary_sound_indices[track] = -1
+        }
+    }
+    let tag = sound.definition_index.to_u64()
+    if definitions[tag].scripting_sound_index == index {
+        definitions[tag].scripting_sound_index = -1
+    }
+    sounds[index.to_u64()] = snd_manager_sound_snapshot_empty()
+}
+
+// Run once after refresh and before update_channels. Iterate in datum order:
+// a later challenger can evict an earlier reservation before either is queued.
+// Only update_channels sets playing_channel_index when playback really starts.
+pub fn sound_manager_prioritize_sounds(platform: u64, render_time: i32,
+    mut channels: [SndManagerChannelDatum], mut sounds: [SndManagerSoundSnapshot],
+    mut definitions: [SndManagerDefinition], classes: [SoundClassDefinition],
+    mut loops: [SndManagerLoopTracks], mut ranges: [SndManagerVoiceRange],
+    permutations: [u64], positions: [SndManagerPoint3],
+    compat: SndManagerCompatibility, oldest_first: bool) needs { SoundVoiceHost } {
+    assert platform != 0 && channels.len() <= SND_MANAGER_MAXIMUM_SOUND_CHANNELS.to_u64()
+    // Refresh priorities before comparing against incumbents later in the pool.
+    let i: u64 = 0
+    while i < sounds.len() {
+        if sounds[i].definition_index != -1 {
+            let tag = definitions[sounds[i].definition_index.to_u64()]
+            sounds[i].class_priority = classes[tag.sound_class.to_u64()].priority
+        }
+        i += 1
+    }
+    i = 0
+    while i < sounds.len() {
+        let index = i.to_i32()
+        let sound = sounds[i]
+        i += 1
+        if sound.definition_index == -1 || sound.start_time > render_time { continue }
+        if sound.playing_channel_index == -1 &&
+            !SoundVoiceHost.acquire(snd_manager_sample(sound, ranges, permutations)) {
+            let tag = definitions[sound.definition_index.to_u64()]
+            let mode = classes[tag.sound_class.to_u64()].cache_miss_mode
+            if !snd_manager_discards_miss(mode, sound.track_kind) { continue }
+            let range = sound.pitch_range_index.to_u64()
+            let miss = sound_manager_channel_cache_miss_policy(mode, sound.permutation_index,
+                ranges[range].policy.forced_permutation_index, false, sound.track_kind)
+            ranges[range].policy.forced_permutation_index = miss.permutation_index
+            sound_manager_stop_voice(platform, index, mut channels, mut sounds,
+                mut definitions, mut loops, ranges, permutations)
+            continue
+        }
+        sounds[index.to_u64()].flags |= SND_MANAGER_DATUM_FLAG_CACHED
+        let selected = sound_manager_find_channel(index, mut sounds, channels,
+            definitions, classes, positions, render_time, compat, oldest_first)
+        if selected == -1 {
+            sound_manager_stop_voice(platform, index, mut channels, mut sounds,
+                mut definitions, mut loops, ranges, permutations)
+            continue
+        }
+        let slot = selected.to_u64()
+        let victim = channels[slot].sound_index
+        if victim == index { continue }
+        if victim != -1 {
+            sound_manager_stop_voice(platform, victim, mut channels, mut sounds,
+                mut definitions, mut loops, ranges, permutations)
+        }
+        channels[slot].sound_index = index
+        sounds[index.to_u64()].start_time = render_time
+    }
 }
 
 pub fn sound_manager_update_nondialog_gain(
@@ -1389,21 +1543,9 @@ pub fn sound_manager_dialog_expiry_time(
         SND_MANAGER_DIALOG_SLACK_TICKS
 }
 
-pub fn sound_manager_channel_cache_miss_discard_forced_index(
-    cache_miss_mode: i16, permutation_index: i16,
-    forced_permutation_index: i16, has_playing_channel: bool,
-    track_kind: i16) -> (i16, bool) {
-    // prioritize_sounds' cache-miss discard policy: preserve the permutation
-    // the sound missed on when the class discards, except for the loop
-    // impulse tracker, which waits for its looping owner.
-    if cache_miss_mode == SND_MANAGER_CACHE_MISS_DISCARD &&
-        !has_playing_channel &&
-        track_kind != SND_MANAGER_TRACK_LOOP_IMPULSE &&
-        forced_permutation_index == -1 {
-        (permutation_index, true)
-    } else {
-        (forced_permutation_index, false)
-    }
+fn snd_manager_discards_miss(cache_miss_mode: i16, track_kind: i16) -> bool {
+    cache_miss_mode == SND_MANAGER_CACHE_MISS_DISCARD &&
+        track_kind != SND_MANAGER_TRACK_LOOP_IMPULSE
 }
 
 test "sound manager channel compatibility rules" {
@@ -1420,7 +1562,7 @@ test "sound manager channel compatibility rules" {
         1, 1, 0, 0, 8, ce)
     // 44k mismatch
     assert !sound_manager_sound_valid_for_channel(
-        1, 0, 0, 0, 10, ce)
+        1, 0, 0, 0, 12, ce)
     assert sound_manager_sound_valid_for_channel(
         1, 1, 1, 0, 14, ce)
     // mono 3D channel requires 3D spatialization
@@ -1428,9 +1570,11 @@ test "sound manager channel compatibility rules" {
         1, 0, 0, 1, 9, ce)
     assert !sound_manager_sound_valid_for_channel(
         1, 0, 0, 0, 9, ce)
-    // Halo 1 accepts mono 44 kHz; Halo 2 rejects it without the mono-44k rule
-    assert sound_manager_sound_valid_for_channel(
+    // Mono 44 kHz on a 2D channel still requires a non-spatialized source.
+    assert !sound_manager_sound_valid_for_channel(
         1, 0, 1, 1, 12, ce)
+    assert sound_manager_sound_valid_for_channel(
+        1, 0, 1, 0, 12, ce)
     assert sound_manager_sound_valid_for_channel(
         1, 0, 1, 0, 12, halo2)
     assert sound_manager_sound_valid_for_channel(
@@ -1726,7 +1870,8 @@ test "sound manager channel summary instance limits" {
     let sound_class = snd_manager_sound_class_policy_empty()
     assert sound_class.maximum_number_per_definition == 16
     let summary = sound_manager_channel_summary_build(
-        0, 77, 9, SND_MANAGER_SPATIALIZATION_NONE, definition, sound_class,
+        0, 77, 9, SND_MANAGER_SPATIALIZATION_NONE, definition,
+        sound_class.maximum_number_per_definition, sound_class.maximum_number_per_object,
         compat, channels, sounds)
     assert summary.maximum_instance_count == 16
     assert summary.maximum_source_instance_count == 16
@@ -1736,57 +1881,158 @@ test "sound manager channel summary instance limits" {
     assert summary.like_definition_channels[1] == 1
     assert summary.like_source_channels[0] == 0
     assert summary.like_source_channels[1] == 1
-    assert sound_manager_channel_cache_miss_discard_forced_index(
+    assert sound_manager_channel_cache_miss_policy(
         SND_MANAGER_CACHE_MISS_DISCARD, 3, -1, false,
-        SND_MANAGER_TRACK_OBJECT_IMPULSE).0 == 3
-    assert sound_manager_channel_cache_miss_discard_forced_index(
+        SND_MANAGER_TRACK_OBJECT_IMPULSE).permutation_index == 3
+    assert sound_manager_channel_cache_miss_policy(
         SND_MANAGER_CACHE_MISS_DISCARD, 3, -1, false,
-        SND_MANAGER_TRACK_LOOP_IMPULSE).1 == false
+        SND_MANAGER_TRACK_LOOP_IMPULSE).forced == 0
 }
 
-test "sound manager channel queue and state transitions" {
-    let state = snd_manager_channel_queue_state_empty()
-    let first = sound_manager_channel_queue_sound(state)
-    assert first.state.has_playing && !first.state.has_queued
-    assert !first.queued_behind_playing
-    let second = sound_manager_channel_queue_sound(first.state)
-    assert second.state.has_playing && second.state.has_queued
-    assert second.queued_behind_playing
-    let stopped = sound_manager_channel_stop(second.state)
-    assert !stopped.has_playing && !stopped.has_queued
-    assert stopped.released_playing && stopped.released_queued
-    assert stopped.stop_platform_channel
+// Two resident samples and one miss. Reject unexpected host traffic, including
+// trying to acquire the delayed voice or stopping a reserved but idle channel.
+layer SoundVoiceFixture: SoundVoiceHost {
+    fn acquire(permutation: u64) -> bool {
+        assert permutation == 11 || permutation == 12 || permutation == 13
+        permutation != 13
+    }
+    fn finished(permutation: u64) {
+        assert permutation == 11 || permutation == 12 || permutation == 21 || permutation == 22
+    }
+    fn stop(platform: u64, index: i16) { assert platform == 1 && index == 0 }
+}
 
-    // Queued permutation promoted while platform state is idle.
-    let promoted = sound_manager_channel_get_state(
-        0, true, true, 0.2, 1.0, 0.5, true)
-    assert promoted.promoted_queued
-    assert !promoted.has_playing && !promoted.has_queued
-    assert promoted.state == 0
-    assert promoted.released_playing
-    assert promoted.estimated_tick_time == 0.5
+fn snd_manager_test_range() -> SndManagerVoiceRange {
+    SndManagerVoiceRange {
+        first_permutation: 0,
+        policy: SoundPitchRangePolicy {
+            bend_lower: 0.0, bend_upper: 0.0, permutation_count: 4,
+            actual_permutation_count: 4, previous_permutation_index: -1,
+            forced_permutation_index: -1, pad0: 0, played_permutation_mask: 0,
+        },
+    }
+}
 
-    let promoted_playing = sound_manager_channel_get_state(
-        1, true, true, 0.2, 1.0, 0.5, true)
-    assert promoted_playing.promoted_queued
-    assert promoted_playing.has_playing && !promoted_playing.has_queued
-    assert promoted_playing.state == 1
-    assert promoted_playing.released_playing
-    assert promoted_playing.estimated_tick_time == 0.5
+fn snd_manager_test_voice(tag: i32, sample: i16) -> SndManagerSoundSnapshot {
+    let voice = snd_manager_sound_snapshot_empty()
+    voice.definition_index = tag
+    voice.pitch_range_index = 0
+    voice.permutation_index = sample
+    voice.source.spatialization_mode = SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    voice
+}
 
-    // Queued permutation promoted while platform is playing and cache fails.
-    let failed = sound_manager_channel_get_state(
-        1, true, true, 0.2, 1.0, 0.5, false)
-    assert failed.promoted_queued
-    assert failed.cache_request_failed_after_promotion
-    assert failed.state == 0
-    assert !failed.has_playing && failed.released_playing
+fn snd_manager_test_class(priority: i16) -> SoundClassDefinition {
+    let policy = sound_class_definition_default()
+    policy.priority = priority
+    policy.maximum_number_per_definition = 2
+    policy.maximum_number_per_object = 1
+    policy
+}
 
-    // No promotion in queued platform state; estimate still advances.
-    let queued = sound_manager_channel_get_state(
-        2, true, true, 0.0, 2.0, 0.25, true)
-    assert !queued.promoted_queued
-    assert queued.estimated_tick_time == 0.5
+test "sound manager prioritization retires a playing loop then replaces a reservation" {
+    let channels = [snd_manager_channel_empty(); 1]
+    channels[0].sound_index = 2
+    channels[0].playing_permutation = 21
+    channels[0].queued_permutation = 22
+    let sounds = [snd_manager_test_voice(0, 0), snd_manager_test_voice(1, 1),
+        snd_manager_test_voice(2, 3), snd_manager_test_voice(0, 3)]
+    sounds[2].playing_channel_index = 0
+    sounds[2].sound_type = SND_MANAGER_SOUND_LOOP_TRACK
+    sounds[2].source_identifier = 0
+    sounds[2].loop_track_index = 1
+    sounds[3].start_time = 101
+    let loops = [SndManagerLoopTracks {
+        component_sound_count: 2, primary_sound_indices: [8, 2, -1, -1],
+    }]
+    let tags = [snd_manager_definition_empty(); 3]
+    tags[1].sound_class = 1
+    tags[2].sound_class = 2
+    tags[2].scripting_sound_index = 2
+    tags[0].scripting_sound_index = 3
+    let classes = [snd_manager_test_class(2), snd_manager_test_class(3),
+        snd_manager_test_class(1)]
+    let ranges = [snd_manager_test_range()]
+    let handles: [u64; 4] = [11, 12, 13, 99]
+    provide { SoundVoiceFixture } {
+        sound_manager_prioritize_sounds(1, 100, mut channels, mut sounds, mut tags,
+            classes, mut loops, mut ranges, handles, [snd_manager_point3(0.0, 0.0, 0.0)],
+            snd_manager_compatibility_halo_ce(), false)
+    }
+    assert channels[0].sound_index == 1 && sounds[1].start_time == 100
+    assert sounds[1].playing_channel_index == -1
+    assert sounds[1].flags == SND_MANAGER_DATUM_FLAG_CACHED
+    assert channels[0].playing_permutation == 0 && channels[0].queued_permutation == 0
+    assert sounds[0].definition_index == -1 && sounds[2].definition_index == -1
+    assert tags[2].scripting_sound_index == -1 && tags[0].scripting_sound_index == 3
+    assert loops[0].component_sound_count == 1 && loops[0].primary_sound_indices[1] == -1
+    assert sounds[3].flags == 0 && sounds[3].start_time == 101
+}
+
+test "sound manager cache misses preserve forced samples and waiting voices" {
+    let sounds = [snd_manager_test_voice(0, 2); 4]
+    sounds[1].permutation_index = 1
+    sounds[2].track_kind = SND_MANAGER_TRACK_LOOP_IMPULSE
+    sounds[3].definition_index = 1
+    let tags = [snd_manager_definition_empty(); 2]
+    tags[1].sound_class = 1
+    let classes = [snd_manager_test_class(1); 2]
+    classes[0].cache_miss_mode = SND_MANAGER_CACHE_MISS_DISCARD
+    classes[1].cache_miss_mode = SND_MANAGER_CACHE_MISS_POSTPONE
+    let channels = [snd_manager_channel_empty(); 1]
+    let loops: [SndManagerLoopTracks; 0] = []
+    let ranges = [snd_manager_test_range()]
+    let handles: [u64; 4] = [11, 13, 13, 99]
+    provide { SoundVoiceFixture } {
+        sound_manager_prioritize_sounds(1, 100, mut channels, mut sounds, mut tags,
+            classes, mut loops, mut ranges, handles, [snd_manager_point3(0.0, 0.0, 0.0)],
+            snd_manager_compatibility_halo_ce(), false)
+    }
+    assert ranges[0].policy.forced_permutation_index == 2
+    assert sounds[0].definition_index == -1 && sounds[1].definition_index == -1
+    assert sounds[2].definition_index == 0 && sounds[3].definition_index == 1
+    assert channels[0].sound_index == -1
+}
+
+test "sound manager speech follows its speaker and limits cannot spill to a free channel" {
+    let sounds = [snd_manager_test_voice(0, 0); 3]
+    sounds[0].source_identifier = 42
+    sounds[1].source_identifier = 42
+    sounds[1].start_time = 95
+    sounds[1].playing_channel_index = 1
+    sounds[2].source_identifier = 43
+    sounds[2].playing_channel_index = 0
+    let channels = [snd_manager_channel_empty(); 3]
+    channels[0].sound_index = 2
+    channels[1].sound_index = 1
+    let tags = [snd_manager_definition_empty(); 2]
+    let classes = [snd_manager_test_class(1)]
+    classes[0].preemption_time = 10
+    let positions = [snd_manager_point3(0.0, 0.0, 0.0)]
+    let ce = snd_manager_compatibility_halo_ce()
+    // The source limit blocks both the older definition match and the idle slot.
+    assert sound_manager_find_channel(0, mut sounds, channels, tags, classes,
+        positions, 100, ce, false) == -1
+    assert sound_manager_find_channel(0, mut sounds, channels, tags, classes,
+        positions, 105, ce, false) == 1
+    sounds[0].source_identifier = -1
+    assert sound_manager_find_channel(0, mut sounds, channels, tags, classes,
+        positions, 105, ce, false) == 0
+    sounds[0].source_identifier = 42
+    sounds[0].definition_index = 1
+    sounds[0].source.spatialization_mode = SND_MANAGER_SPATIALIZATION_NONE
+    classes[0].speech = 1
+    assert sound_manager_find_channel(0, mut sounds, channels, tags, classes,
+        positions, 100, ce, false) == 1
+    assert sounds[0].source.spatialization_mode == SND_MANAGER_SPATIALIZATION_ABSOLUTE
+}
+
+test "sound manager playback channel bounds" {
+    assert !sound_manager_playback_valid(0, 1, 0)
+    assert !sound_manager_playback_valid(1, 1, -1)
+    assert !sound_manager_playback_valid(1, 1, 1)
+    assert sound_manager_playback_valid(1, 256, 255)
+    assert !sound_manager_playback_valid(1, 257, 256)
 }
 
 test "sound manager channel properties and attenuation" {
@@ -2019,8 +2265,8 @@ pub fn sound_manager_channel_table_initialize(
                 let channel = channels[channel_index]
                 channel.sound_index = -1
                 channel.type_flags = channel_type_flags[type_index]
-                channel.has_playing_permutation = false
-                channel.has_queued_permutation = false
+                channel.playing_permutation = 0
+                channel.queued_permutation = 0
                 channels[channel_index] = channel
                 channel_index += 1
             }
@@ -2175,11 +2421,6 @@ pub fn sound_manager_refresh_stop_for_channel(
         sound_type != SND_MANAGER_SOUND_STOPPING_TRACK
 }
 
-pub fn sound_manager_channel_would_promote(
-    has_queued: bool, platform_state: i16) -> bool {
-    has_queued && platform_state < SND_MANAGER_CHANNEL_STATE_QUEUED
-}
-
 pub fn sound_manager_refresh_sound_actions(
     sound_class: i16, all_players_dead: bool,
     playing_channel_is_none: bool, listener_found: bool,
@@ -2231,10 +2472,8 @@ pub fn sound_manager_channel_cache_miss_policy(
         forced: 0,
         pad: 0,
     }
-    if cache_miss_mode == SND_MANAGER_CACHE_MISS_DISCARD &&
-        !has_playing_channel &&
-        track_kind != SND_MANAGER_TRACK_LOOP_IMPULSE &&
-        forced_permutation_index == -1 {
+    if !has_playing_channel && forced_permutation_index == -1 &&
+        snd_manager_discards_miss(cache_miss_mode, track_kind) {
         result.permutation_index = permutation_index
         result.forced = 1
     }
@@ -2599,36 +2838,8 @@ pub fn ffi_sound_manager_channel_summary_build(
     }
     out[0] = sound_manager_channel_summary_build(sound_index,
         definition_index, source_identifier, spatialization_mode,
-        definition[0], sound_class[0], compat, channels, sounds)
-}
-
-@export("chupa_blood_halo_sound_manager_channel_queue_sound")
-pub fn ffi_sound_manager_channel_queue_sound(
-    state: [SndManagerChannelQueueState],
-    mut out: [SndManagerChannelQueueResult]) {
-    if state.len() == 0 || out.len() == 0 { return }
-    out[0] = sound_manager_channel_queue_sound(state[0])
-}
-
-@export("chupa_blood_halo_sound_manager_channel_stop")
-pub fn ffi_sound_manager_channel_stop(
-    state: [SndManagerChannelQueueState],
-    mut out: [SndManagerChannelStopResult]) {
-    if state.len() == 0 || out.len() == 0 { return }
-    out[0] = sound_manager_channel_stop(state[0])
-}
-
-@export("chupa_blood_halo_sound_manager_channel_get_state")
-pub fn ffi_sound_manager_channel_get_state(
-    platform_state: i16, has_playing: bool, has_queued: bool,
-    estimated_tick_time: f32, pitch: f32, ticks_elapsed: f32,
-    promoted_cache_request_ok: bool,
-    mut out: [SndManagerChannelStateResult]) -> i16 {
-    let result = sound_manager_channel_get_state(platform_state,
-        has_playing, has_queued, estimated_tick_time, pitch,
-        ticks_elapsed, promoted_cache_request_ok)
-    if out.len() > 0 { out[0] = result }
-    result.state
+        definition[0], sound_class[0].maximum_number_per_definition,
+        sound_class[0].maximum_number_per_object, compat, channels, sounds)
 }
 
 @export("chupa_blood_halo_sound_manager_channels_attenuation_gain")
@@ -2764,12 +2975,6 @@ pub fn ffi_sound_manager_refresh_stop_for_channel(
     has_channel: bool, channel_state: i16, sound_type: i16) -> bool {
     sound_manager_refresh_stop_for_channel(has_channel, channel_state,
         sound_type)
-}
-
-@export("chupa_blood_halo_sound_manager_channel_would_promote")
-pub fn ffi_sound_manager_channel_would_promote(
-    has_queued: bool, platform_state: i16) -> bool {
-    sound_manager_channel_would_promote(has_queued, platform_state)
 }
 
 @export("chupa_blood_halo_sound_manager_refresh_sound_actions")

@@ -37,7 +37,7 @@ class BloodScriptFramesTest(unittest.TestCase):
             'tools/tests/blood/script_frames_differential.c',
             'games/halo/state/script_frames.c',
             'engine/entities/datum.c',
-            str(self.archive), '-lm', '-o', str(binary),
+            str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

@@ -38,7 +38,7 @@ class BloodStateClockTest(unittest.TestCase):
             'games/halo/state/simulation_clock.c',
             'engine/memory/arena.c',
             'engine/serialization/crc32.c',
-            str(self.archive), '-lm', '-o', str(binary),
+            str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

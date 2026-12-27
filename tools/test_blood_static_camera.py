@@ -62,7 +62,7 @@ class BloodStaticCameraTest(unittest.TestCase):
             '-DSTATIC_CAMERA_ADAPTER_DIFFERENTIAL=1',
             'tools/tests/blood/static_camera_differential.c',
             str(reference), str(adapter), str(self.archive),
-            '-lm', '-o', str(binary),
+            '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=60)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

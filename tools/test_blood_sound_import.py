@@ -56,7 +56,7 @@ class BloodSoundImportTest(unittest.TestCase):
         subprocess.run([
             self.cc, *common,
             'tools/tests/blood/sound_import_differential.c',
-            *objects, str(self.archive), '-lm', '-o', str(binary),
+            *objects, str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=60)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

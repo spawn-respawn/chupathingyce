@@ -39,7 +39,7 @@ class BloodBotDecisionTest(unittest.TestCase):
             'games/halo/features/bots/bot_decision.c',
             'games/halo/features/bots/bot_goal_policy_ce.c',
             'engine/ai/utility.c',
-            str(self.archive), '-lm', '-o', str(binary),
+            str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

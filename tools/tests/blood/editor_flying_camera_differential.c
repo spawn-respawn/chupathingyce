@@ -27,6 +27,8 @@
 #include "render/render.h"
 #include "objects/objects.h"
 #include "../../../games/halo_blood/camera/editor_flying_camera_abi.h"
+#undef vsnprintf /* Use libc, not the port's formatting shim. */
+#undef fprintf
 
 /* cseries.h replaces assert and the C memory/string calls with the game's
  * release-checked versions; the harness compares the reference and adapter

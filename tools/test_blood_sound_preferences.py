@@ -65,7 +65,7 @@ class BloodSoundPreferencesTest(unittest.TestCase):
             self.cc, *common,
             'tools/tests/blood/sound_preferences_differential.c',
             str(ref_obj), str(adapter_obj), str(self.archive),
-            '-lm', '-o', str(binary),
+            '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=60)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

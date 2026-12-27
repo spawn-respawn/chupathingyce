@@ -241,6 +241,8 @@ void chupa_blood_halo_particle_system_scale_velocity_ticks(
 
 int16_t chupa_blood_halo_particle_system_update_physics_index(int16_t raw);
 
+bool chupa_blood_halo_particle_system_type_disabled(uint32_t type_definition_flags);
+
 int16_t chupa_blood_halo_particle_system_type_creation_physics_index(
     int16_t raw);
 

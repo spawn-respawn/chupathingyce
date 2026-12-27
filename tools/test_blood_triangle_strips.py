@@ -45,7 +45,7 @@ class BloodTriangleStripsTest(unittest.TestCase):
         subprocess.run([
             self.cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
             'tools/tests/blood/triangle_strips_differential.c',
-            str(reference), str(self.archive), '-lm', '-o', str(binary),
+            str(reference), str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=60)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

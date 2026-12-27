@@ -1658,7 +1658,7 @@ test "particle tick scheduling, render position and made ring" {
     }
     let mut_dt_out: [f32; 1] = [0.0]
     let scheduled = fx_particle_physics_schedule(particle, schedule_state,
-        7, mut owner, mut previous, mut owed, 0.05, mut_dt_out)
+        7, mut owner, mut previous, mut owed, 0.05, mut mut_dt_out)
     assert scheduled
     assert std.f32.abs(mut_dt_out[0] - (1.0 / 30.0)) < 0.0001
     assert owner[7] == 7 && previous[7].x == 10.0 && owed[7] == 0
@@ -1940,12 +1940,9 @@ pub fn ffi_particle_physics_schedule(
     if particle.len() == 0 || state.len() == 0 || out_delta_time.len() == 0 {
         return false
     }
-    let mut_dt = out_delta_time[0]
-    let scheduled = fx_particle_physics_schedule(particle[0], state[0],
+    fx_particle_physics_schedule(particle[0], state[0],
         particle_index, mut tick_owner, mut tick_previous, mut tick_owed,
-        delta_time, mut mut_dt)
-    out_delta_time[0] = mut_dt
-    scheduled
+        delta_time, mut out_delta_time)
 }
 
 @export("chupa_blood_halo_particle_update_physics_free")

@@ -13,6 +13,30 @@ window/input/renderer/audio bridges remain C/Objective-C.
 
 ## Migration status
 
+### Sound manager: voice prioritization and playback
+
+`sound/sound_manager.blood` runs `sound_manager_prioritize_sounds` on native
+pool slots, not legacy datum IDs. It acquires cache references, chooses and
+reserves channels, and retires rejected or preempted voices. A reservation
+is not playback: the later channel update starts the surviving voices.
+
+Queue, poll and stop operate on that same channel table. Each occupied playback
+slot owns one cache reference, even when both handles identify the same sample.
+`SoundVoiceLive` uses the five services in `adapters/sound/sound_manager.c`:
+platform queue, state and stop, and cache request and finish. The bridge does
+not implement the legacy manager API.
+
+Run `python3 tools/test_blood_sound_manager.py` on macOS arm64 to compare
+channel state and ordered host calls against the untouched C routines, and
+`blood test games/halo_blood/sound/sound_manager.blood --engine vm` for inline
+prioritization and policy tests. The macOS differential fixtures dead-strip unused exports because the
+archive also contains the Xbox DirectSound host imports.
+
+The game still compiles `games/halo/sound/sound_manager.c`. Do not select the
+bridge in its place: mapping the live pools and tags, tracking callbacks, loop
+scheduling, channel submission and the render/idle passes remain outstanding.
+The native prioritization pass still needs comparison against the game runtime. Policy coverage below does not mean runtime integration.
+
 Migrated:
 
 - `state_clock.blood` — 32-byte CLK1 simulation clock checkpoint validation,

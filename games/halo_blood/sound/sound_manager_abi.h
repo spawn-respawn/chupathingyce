@@ -147,9 +147,8 @@ struct chupa_halo_sound_manager_channel_datum {
     int16_t pad_6;
     float estimated_tick_time;
     float pitch;
-    uint8_t has_playing_permutation;
-    uint8_t has_queued_permutation;
-    uint8_t pad[2];
+    uint64_t playing_permutation;
+    uint64_t queued_permutation;
 };
 
 struct chupa_halo_sound_manager_sound_snapshot {
@@ -233,39 +232,6 @@ struct chupa_halo_sound_manager_forced_permutation {
     int16_t permutation_index;
     uint8_t forced;
     uint8_t pad;
-};
-
-struct chupa_halo_sound_manager_channel_queue_state {
-    uint8_t has_playing;
-    uint8_t has_queued;
-    uint8_t pad[2];
-    float estimated_tick_time;
-};
-
-struct chupa_halo_sound_manager_channel_queue_result {
-    struct chupa_halo_sound_manager_channel_queue_state state;
-    uint8_t released_queued;
-    uint8_t queued_behind_playing;
-    uint8_t pad[2];
-};
-
-struct chupa_halo_sound_manager_channel_stop_result {
-    uint8_t has_playing;
-    uint8_t has_queued;
-    uint8_t released_playing;
-    uint8_t released_queued;
-    uint8_t stop_platform_channel;
-};
-
-struct chupa_halo_sound_manager_channel_state_result {
-    int16_t state;
-    uint8_t has_playing;
-    uint8_t has_queued;
-    float estimated_tick_time;
-    uint8_t released_playing;
-    uint8_t released_queued;
-    uint8_t promoted_queued;
-    uint8_t cache_request_failed_after_promotion;
 };
 
 struct chupa_halo_sound_manager_master_gain_input {
@@ -518,24 +484,33 @@ void chupa_blood_halo_sound_manager_channel_summary_build(
     size_t sounds_len,
     struct chupa_halo_sound_manager_channel_summary *out, size_t out_len);
 
-void chupa_blood_halo_sound_manager_channel_queue_sound(
-    const struct chupa_halo_sound_manager_channel_queue_state *state,
-    size_t state_len,
-    struct chupa_halo_sound_manager_channel_queue_result *out,
-    size_t out_len);
+struct sound_permutation;
 
-void chupa_blood_halo_sound_manager_channel_stop(
-    const struct chupa_halo_sound_manager_channel_queue_state *state,
-    size_t state_len,
-    struct chupa_halo_sound_manager_channel_stop_result *out,
-    size_t out_len);
+/* Borrowed from the selected audio backend for one call. Permutations are
+ * opaque pointer handles; the manager owns one cache reference per full slot. */
+struct chupa_halo_sound_playback_platform {
+    void (*queue_sound_to_channel)(int16_t index, struct sound_permutation *permutation);
+    void (*stop_channel)(int16_t index);
+    int16_t (*get_channel_state)(int16_t index);
+};
 
-int16_t chupa_blood_halo_sound_manager_channel_get_state(
-    int16_t platform_state, bool has_playing, bool has_queued,
-    float estimated_tick_time, float pitch, float ticks_elapsed,
-    bool promoted_cache_request_ok,
-    struct chupa_halo_sound_manager_channel_state_result *out,
-    size_t out_len);
+void chupa_host_halo_sound_queue(uint64_t platform, int16_t index, uint64_t permutation);
+void chupa_host_halo_sound_stop(uint64_t platform, int16_t index);
+int16_t chupa_host_halo_sound_state(uint64_t platform, int16_t index);
+bool chupa_host_halo_sound_request(uint64_t permutation, bool load, bool reference);
+void chupa_host_halo_sound_finished(uint64_t permutation);
+
+/* Pass the initialized prefix of the live channel table. An invalid channel
+ * returns false (poll: -1) without touching the cache or platform. */
+bool chupa_blood_halo_sound_manager_playback_queue(
+    uint64_t platform, struct chupa_halo_sound_manager_channel_datum *channels,
+    size_t count, int16_t index, uint64_t permutation);
+bool chupa_blood_halo_sound_manager_playback_stop(
+    uint64_t platform, struct chupa_halo_sound_manager_channel_datum *channels,
+    size_t count, int16_t index);
+int16_t chupa_blood_halo_sound_manager_playback_poll(
+    uint64_t platform, struct chupa_halo_sound_manager_channel_datum *channels,
+    size_t count, int16_t index, float ticks_elapsed);
 
 float chupa_blood_halo_sound_manager_channels_attenuation_gain(
     float relative_x, float relative_y, float relative_z,
@@ -610,9 +585,6 @@ bool chupa_blood_halo_sound_manager_looping_component_matches(
 
 bool chupa_blood_halo_sound_manager_refresh_stop_for_channel(
     bool has_channel, int16_t channel_state, int16_t sound_type);
-
-bool chupa_blood_halo_sound_manager_channel_would_promote(
-    bool has_queued, int16_t platform_state);
 
 void chupa_blood_halo_sound_manager_refresh_sound_actions(
     int16_t sound_class, bool all_players_dead,

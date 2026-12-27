@@ -49,7 +49,7 @@ class BloodCameraTest(unittest.TestCase):
         subprocess.run([
             self.cc, *self.flags,
             'tools/tests/blood/static_camera_differential.c',
-            str(reference), str(self.archive), '-lm', '-o', str(binary),
+            str(reference), str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=60)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 

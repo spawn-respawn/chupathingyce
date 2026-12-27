@@ -9,6 +9,8 @@
 #include <string.h>
 
 #include "../../../games/halo_blood/camera/first_person_camera_abi.h"
+#undef vsnprintf /* Use libc, not the port's formatting shim. */
+#undef fprintf
 
 /* Self-contained mirrors of the Halo layouts the untouched C reference and
  * the adapter exchange with host stubs. Offsets are pinned against the real
@@ -240,6 +242,16 @@ void ref_first_person_camera_deterministic(
 void ref_first_person_camera_fake(
     int32_t unit_index, struct camera_command *result);
 void ref_first_person_camera_update(
+    struct first_person_camera *camera,
+    struct camera_action const *action,
+    struct first_person_camera_result *result);
+
+void first_person_camera_new(struct first_person_camera *camera);
+void first_person_camera_deterministic(
+    int32_t unit_index, real_point3d *position, real_vector3d *forward);
+void first_person_camera_fake(
+    int32_t unit_index, struct camera_command *result);
+void first_person_camera_update(
     struct first_person_camera *camera,
     struct camera_action const *action,
     struct first_person_camera_result *result);

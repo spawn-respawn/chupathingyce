@@ -1783,6 +1783,11 @@ pub fn ffi_particle_system_update_physics_index(raw: i16) -> i16 {
     fx_particle_system_update_physics_index(raw)
 }
 
+@export("chupa_blood_halo_particle_system_type_disabled")
+pub fn ffi_particle_system_type_disabled(type_definition_flags: u32) -> bool {
+    fx_particle_system_type_disabled(type_definition_flags)
+}
+
 @export("chupa_blood_halo_particle_system_type_creation_physics_index")
 pub fn ffi_particle_system_type_creation_physics_index(raw: i16) -> i16 {
     fx_particle_system_type_creation_physics_index(raw)
