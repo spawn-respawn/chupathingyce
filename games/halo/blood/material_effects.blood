@@ -242,3 +242,145 @@ test "material effect requests material resolution and query" {
         cam_point3(0.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), location,
         0, 0, false).valid == false
 }
+
+// ---------------------------------------------------------------------------
+// C ABI bridge for wiring effects/material_effects.c to Blood. Structs stay
+// ABI-stable and self-contained; host collision/player/tag/effect/sound calls
+// remain in the C adapter, while all pure policy decisions live above.
+
+@repr(C) @derive(Copy)
+pub struct MaterialEffectRequestABI {
+    valid: u8,
+    has_effect: u8,
+    has_sound: u8,
+    pad0: u8,
+    effect_index: i32,
+    sound_index: i32,
+    position: CameraPoint3,
+    forward: CameraVector3,
+    leaf_index: i32,
+    cluster_index: i16,
+    bonus: u16,
+    scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MaterialEffectCollisionQueryABI {
+    collision_flags: u32,
+    point: CameraPoint3,
+    vector: CameraVector3,
+}
+
+pub fn material_effect_visible_present_bytes(
+    position: CameraPoint3, local_player_count: i32,
+    camera_positions: [CameraPoint3], camera_present: [u8]) -> bool {
+    if local_player_count > 2 { return true }
+    let mut_index: i32 = 0
+    while mut_index < MATERIAL_EFFECT_MAX_LOCAL_PLAYERS {
+        let i = mut_index.to_u64()
+        if i >= camera_positions.len() || i >= camera_present.len() {
+            break
+        }
+        if camera_present[i] != 0 {
+            let delta = cam_vector_from_points3d(camera_positions[i],
+                position)
+            if cam_vec_magnitude_squared(delta) <
+                MATERIAL_EFFECT_VISIBILITY_DISTANCE_SQUARED {
+                return true
+            }
+        }
+        mut_index += 1
+    }
+    false
+}
+
+pub fn material_effect_request_to_abi(
+    request: MaterialEffectSpawnRequest) -> MaterialEffectRequestABI {
+    MaterialEffectRequestABI {
+        valid: if request.valid { 1 } else { 0 },
+        has_effect: if request.has_effect { 1 } else { 0 },
+        has_sound: if request.has_sound { 1 } else { 0 },
+        pad0: 0,
+        effect_index: request.effect_index,
+        sound_index: request.sound_index,
+        position: request.position,
+        forward: request.forward,
+        leaf_index: request.location.leaf_index,
+        cluster_index: request.location.cluster_index,
+        bonus: request.location.bonus,
+        scale: request.scale,
+    }
+}
+
+@export("chupa_blood_halo_material_effect_visible")
+pub fn ffi_material_effect_visible(
+    position: [CameraPoint3], local_player_count: i32,
+    cameras: [CameraPoint3], present: [u8]) -> bool {
+    if position.len() == 0 { return false }
+    material_effect_visible_present_bytes(position[0], local_player_count,
+        cameras, present)
+}
+
+@export("chupa_blood_halo_material_effect_new_request")
+pub fn ffi_material_effect_new_request(
+    effect_index: i32, effect_count: i32,
+    material_index: i32, material_count: i32,
+    material_effect_index: i32, material_sound_index: i32,
+    position: [CameraPoint3], normal: [CameraVector3],
+    leaf_index: i32, cluster_index: i16, bonus: u16, scale: f32,
+    mut out: [MaterialEffectRequestABI]) {
+    if position.len() == 0 || normal.len() == 0 || out.len() == 0 {
+        return
+    }
+    let material = MaterialEffectMaterial {
+        effect_index: material_effect_index,
+        sound_index: material_sound_index,
+    }
+    let location = ScenarioLocation {
+        leaf_index: leaf_index, cluster_index: cluster_index, bonus: bonus,
+    }
+    let request = material_effect_new_request(effect_index, effect_count,
+        material_index, material_count, material, position[0], normal[0],
+        location, scale)
+    out[0] = material_effect_request_to_abi(request)
+}
+
+@export("chupa_blood_halo_material_effect_point_query")
+pub fn ffi_material_effect_point_query(
+    position: [CameraPoint3], down: [CameraVector3],
+    mut out: [MaterialEffectCollisionQueryABI]) {
+    if position.len() == 0 || down.len() == 0 || out.len() == 0 { return }
+    let query = material_effect_point_query(position[0], down[0])
+    out[0] = MaterialEffectCollisionQueryABI {
+        collision_flags: query.collision_flags,
+        point: query.point,
+        vector: query.vector,
+    }
+}
+
+@export("chupa_blood_halo_material_effect_resolve_material_type")
+pub fn ffi_material_effect_resolve_material_type(
+    material_type_low: u16, material_type_pad: u16,
+    underwater: bool) -> i32 {
+    material_effect_resolve_material_type(material_type_low,
+        material_type_pad, underwater)
+}
+
+test "material effect ABI request and query conversions preserve fields" {
+    let material = MaterialEffectMaterial { effect_index: 9, sound_index: 4 }
+    let location = ScenarioLocation { leaf_index: 3, cluster_index: 2, bonus: 1 }
+    let request = material_effect_new_request(0, 1, 0, 1, material,
+        cam_point3(1.0, 2.0, 3.0), cam_vector3(0.0, 1.0, 0.0), location, 0.5)
+    let abi = material_effect_request_to_abi(request)
+    assert abi.valid == 1 && abi.has_effect == 1 && abi.has_sound == 1
+    assert abi.effect_index == 9 && abi.sound_index == 4
+    assert abi.leaf_index == 3 && abi.cluster_index == 2 && abi.bonus == 1
+    assert std.f32.abs(abi.position.y - 2.01) < 0.0001
+    let cameras: [CameraPoint3; 1] = [cam_point3(1.0, 0.0, 0.0)]
+    let present: [u8; 1] = [1]
+    assert material_effect_visible_present_bytes(cam_zero_point(), 1,
+        cameras, present)
+    let absent: [u8; 1] = [0]
+    assert !material_effect_visible_present_bytes(cam_zero_point(), 1,
+        cameras, absent)
+}

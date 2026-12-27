@@ -3608,7 +3608,7 @@
       ],
       "reference": [],
       "pins": {
-        "games/halo/effects/material_effects.c": "35fe232c30a39170dea17524e61224bed072e213",
+        "games/halo/effects/material_effects.c": "b7768c0609f672cf782f4c1094acac2311f94c55",
         "games/halo/effects/material_effects.h": "108e7c7d1c35a36a1487535b318e3dc5ee728427"
       }
     },

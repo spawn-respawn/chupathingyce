@@ -167,6 +167,10 @@ Package {
         "chupa_blood_halo_observer_get_tick_velocity",
         "chupa_blood_halo_observer_get_focus",
         "chupa_blood_halo_observer_set_camera",
+        "chupa_blood_halo_material_effect_visible",
+        "chupa_blood_halo_material_effect_new_request",
+        "chupa_blood_halo_material_effect_point_query",
+        "chupa_blood_halo_material_effect_resolve_material_type",
         "chupa_blood_halo_observer_update",
     ] }
 }
