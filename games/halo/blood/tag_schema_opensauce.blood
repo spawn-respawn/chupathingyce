@@ -1,0 +1,73 @@
+namespace chupa.halo
+
+// OpenSauce schema layout policy (port of
+// games/halo/tags/schema/tag_schema_opensauce.c). OpenSauce's extra groups and
+// definitions are carried by its runtime layout; the field-maximum policy and
+// placement limits are portable here.
+
+pub const OPENSAUCE_SCHEMA_TAG_CACHE_SIZE: u32 = 0x08000000
+pub const OPENSAUCE_HS_SYNTAX_DATA_SIZE: i32 = 28501
+pub const OPENSAUCE_NUMBER_OF_GRENADE_TYPES: i32 = 4
+pub const OPENSAUCE_NUMBER_OF_SEAT_ANIMATIONS: i32 = 33
+pub const OPENSAUCE_LAYOUT_FLAGS: u32 = 63 | 64
+
+fn opensauce_text_equals(name: [u8], text: [u8]) -> bool {
+    let mut_i: u64 = 0
+    while mut_i < text.len() {
+        if text[mut_i] == 0 {
+            return mut_i == name.len() || (mut_i < name.len() && name[mut_i] == 0)
+        }
+        if mut_i >= name.len() || name[mut_i] != text[mut_i] { return false }
+        mut_i += 1
+    }
+    name.len() == text.len()
+}
+
+pub fn tag_schema_opensauce_field_maximum(
+    field_kind: u32, field_name: [u8], element_name: [u8],
+    maximum: i32) -> i32 {
+    if field_kind == SCHEMA_FIELD_DATA &&
+        opensauce_text_equals(field_name, b"hs_syntax_data") {
+        return OPENSAUCE_HS_SYNTAX_DATA_SIZE
+    }
+    if maximum == 2 &&
+        ((field_kind == SCHEMA_FIELD_ENUM &&
+          opensauce_text_equals(field_name, b"grenade_type")) ||
+         (field_kind == SCHEMA_FIELD_BLOCK &&
+          opensauce_text_equals(field_name, b"grenades"))) {
+        return OPENSAUCE_NUMBER_OF_GRENADE_TYPES
+    }
+    if maximum == 30 && field_kind == SCHEMA_FIELD_BLOCK &&
+        opensauce_text_equals(field_name, b"animations") {
+        return OPENSAUCE_NUMBER_OF_SEAT_ANIMATIONS
+    }
+    if field_kind == SCHEMA_FIELD_BLOCK &&
+        (opensauce_text_equals(field_name, b"scenery") ||
+         opensauce_text_equals(field_name, b"bipeds") ||
+         opensauce_text_equals(field_name, b"equipment") ||
+         opensauce_text_equals(field_name, b"weapons") ||
+         opensauce_text_equals(field_name, b"machines") ||
+         opensauce_text_equals(field_name, b"controls") ||
+         opensauce_text_equals(field_name, b"light_fixtures") ||
+         opensauce_text_equals(field_name, b"sound_scenery")) {
+        return 32767
+    }
+    let _ = element_name
+    maximum
+}
+
+@export("chupa_blood_halo_tag_schema_opensauce_field_maximum")
+pub fn ffi_tag_schema_opensauce_field_maximum(
+    kind: u32, name: [u8], element: [u8], maximum: i32) -> i32 {
+    tag_schema_opensauce_field_maximum(kind, name, element, maximum)
+}
+
+test "opensauce schema layout maxima" {
+    assert OPENSAUCE_LAYOUT_FLAGS == 127
+    assert tag_schema_opensauce_field_maximum(SCHEMA_FIELD_DATA,
+        b"hs_syntax_data", b"", 100) == 28501
+    assert tag_schema_opensauce_field_maximum(SCHEMA_FIELD_BLOCK,
+        b"grenades", b"", 2) == 4
+    assert tag_schema_opensauce_field_maximum(SCHEMA_FIELD_BLOCK,
+        b"animations", b"", 30) == 33
+}

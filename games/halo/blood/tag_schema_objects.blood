@@ -1,0 +1,43 @@
+namespace chupa.halo
+
+// Object schema groups/checks (port of
+// games/halo/tags/schema/tag_schema_objects.c). The generated Xbox/PC tables
+// carry the fields/definitions/groups; this module exposes the schema group
+// list selection and object type-check bounds policy.
+
+pub const TAG_SCHEMA_OBJECT_GROUP_LIST: u32 = 0
+pub const OBJECT_GROUP_TAG: u32 = 0x6f626a65
+pub const UNIT_GROUP_TAG: u32 = 0x756e6974
+pub const BIPED_GROUP_TAG: u32 = 0x62697064
+pub const VEHICLE_GROUP_TAG: u32 = 0x76656869
+pub const ITEM_GROUP_TAG: u32 = 0x6974656d
+pub const WEAPON_GROUP_TAG: u32 = 0x77656170
+pub const EQUIPMENT_GROUP_TAG: u32 = 0x65716970
+pub const GARBAGE_GROUP_TAG: u32 = 0x67617262
+pub const PROJECTILE_GROUP_TAG: u32 = 0x70726f6a
+pub const SCENERY_GROUP_TAG: u32 = 0x7363656e
+
+pub fn tag_schema_object_group_tag(layout_pc: bool, offset: u32) -> u32 {
+    if layout_pc {
+        pc_group_tag(PC_GROUP_LISTS[1], offset)
+    } else { xbox_group_tag(XBOX_GROUP_LISTS[0], offset) }
+}
+
+pub fn tag_schema_object_type_check(object_type: i16, allowed_mask: u32) -> bool {
+    object_type >= 0 && object_type < 32 &&
+        (allowed_mask & (1u32 << object_type.to_u32())) != 0
+}
+
+@export("chupa_blood_halo_tag_schema_object_group_tag")
+pub fn ffi_tag_schema_object_group_tag(layout_pc: bool, offset: u32) -> u32 {
+    tag_schema_object_group_tag(layout_pc, offset)
+}
+
+test "object schema group list and type mask policy" {
+    assert tag_schema_object_group_tag(false, 0) == OBJECT_GROUP_TAG
+    assert tag_schema_object_group_tag(false, 1) == UNIT_GROUP_TAG
+    assert tag_schema_object_group_tag(true, 0) == OBJECT_GROUP_TAG
+    assert tag_schema_object_type_check(0, 1)
+    assert !tag_schema_object_type_check(1, 1)
+    assert !tag_schema_object_type_check(-1, 1)
+}

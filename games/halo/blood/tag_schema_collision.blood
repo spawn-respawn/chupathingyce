@@ -1,0 +1,23 @@
+namespace chupa.halo
+
+// Collision schema group selection (port of
+// games/halo/tags/schema/tag_schema_collision.c). Generated tables carry the
+// fields/definitions/groups; the collision BSP graph and structure checks use
+// the shared tag schema validation state.
+
+pub const TAG_SCHEMA_COLLISION_GROUP_LIST: u32 = 2
+pub const COLLISION_MODEL_GROUP_TAG: u32 = 0x636f6c6c
+pub const STRUCTURE_BSP_GROUP_TAG: u32 = 0x73627370
+
+pub fn tag_schema_collision_group_tag(layout_pc: bool, offset: u32) -> u32 {
+    if layout_pc {
+        pc_group_tag(PC_GROUP_LISTS[3], offset)
+    } else { xbox_group_tag(XBOX_GROUP_LISTS[2], offset) }
+}
+
+test "collision schema group tag selection" {
+    assert tag_schema_collision_group_tag(false, 0) == COLLISION_MODEL_GROUP_TAG
+    assert tag_schema_collision_group_tag(false, 1) == 0x70687973
+    assert tag_schema_collision_group_tag(false, 3) == STRUCTURE_BSP_GROUP_TAG
+    assert tag_schema_collision_group_tag(true, 0) == COLLISION_MODEL_GROUP_TAG
+}

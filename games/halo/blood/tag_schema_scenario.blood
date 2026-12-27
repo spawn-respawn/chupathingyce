@@ -1,0 +1,29 @@
+namespace chupa.halo
+
+// Scenario schema group selection (port of
+// games/halo/tags/schema/tag_schema_scenario.c). Generated tables carry the
+// fields/definitions/groups; scenario script/name/predicted-resource checks
+// use the shared tag validation predicates.
+
+pub const TAG_SCHEMA_SCENARIO_GROUP_LIST: u32 = 5
+pub const SCENARIO_GROUP_TAG: u32 = 0x73636e72
+pub const SCENARIO_STRUCTURE_BSP_GROUP_TAG: u32 = 0x73627370
+pub const MAXIMUM_STRUCTURE_BSPS_PER_SCENARIO: u32 = 64
+
+pub fn tag_schema_scenario_group_tag(layout_pc: bool, offset: u32) -> u32 {
+    if layout_pc {
+        pc_group_tag(PC_GROUP_LISTS[6], offset)
+    } else { xbox_group_tag(XBOX_GROUP_LISTS[5], offset) }
+}
+
+pub fn scenario_script_index_valid(index: i32, maximum: i32) -> bool {
+    index >= 0 && index < maximum
+}
+
+test "scenario schema group and script index policy" {
+    assert tag_schema_scenario_group_tag(false, 0) == SCENARIO_GROUP_TAG
+    assert tag_schema_scenario_group_tag(true, 0) == SCENARIO_GROUP_TAG
+    assert scenario_script_index_valid(0, 1)
+    assert !scenario_script_index_valid(1, 1)
+    assert !scenario_script_index_valid(-1, 1)
+}

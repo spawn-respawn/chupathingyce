@@ -1,0 +1,24 @@
+namespace chupa.halo
+
+// Model schema group selection (port of
+// games/halo/tags/schema/tag_schema_models.c). Generated tables hold the
+// fields/definitions/groups; this exposes the model group list and model
+// shader count policy for Stubbs limits.
+
+pub const TAG_SCHEMA_MODEL_GROUP_LIST: u32 = 1
+pub const MODEL_GROUP_TAG: u32 = 0x6d6f6465
+pub const GBXMODEL_GROUP_TAG: u32 = 0x6d6f6465
+pub const ANIMATION_GRAPH_GROUP_TAG: u32 = 0x616e7472
+pub const MAXIMUM_SHADERS_PER_MODEL: i32 = 32
+pub const MAXIMUM_ANIMATIONS_PER_GRAPH: i32 = 1024
+
+pub fn tag_schema_model_group_tag(layout_pc: bool, offset: u32) -> u32 {
+    if layout_pc {
+        pc_group_tag(PC_GROUP_LISTS[2], offset)
+    } else { xbox_group_tag(XBOX_GROUP_LISTS[1], offset) }
+}
+
+test "model schema group tag selection" {
+    assert tag_schema_model_group_tag(false, 0) == MODEL_GROUP_TAG
+    assert tag_schema_model_group_tag(true, 0) == GBXMODEL_GROUP_TAG
+}

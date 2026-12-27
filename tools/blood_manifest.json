@@ -1894,12 +1894,27 @@
       "status": "not-extracted",
       "c_reference": [
         "games/halo/tags/files.c",
-        "games/halo/tags/files_windows.c"
+        "games/halo/tags/files_windows.c",
+        "games/halo/tags/tag_files.c",
+        "games/halo/tags/tag_files.h"
       ],
       "reference": [],
       "pins": {
         "games/halo/tags/files.c": "57a32c1888609e87a4c8ab5f44dc0008b883289c",
-        "games/halo/tags/files_windows.c": "2f1b63e65acb49bccff7fe122905bb4a86458ef4"
+        "games/halo/tags/files_windows.c": "2f1b63e65acb49bccff7fe122905bb4a86458ef4",
+        "games/halo/tags/tag_files.c": "a545ec02a48a3c84431980892d7fa4db9f7e0510",
+        "games/halo/tags/tag_files.h": "ab1581861a79434da0ca2640d8c0d41287984acf"
+      }
+    },
+    "games/halo/blood/tag_files_xbox.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/tag_files_xbox.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/tag_files_xbox.c": "1935c7db40e96e4dfa14ba687ff61c614ed93518"
       }
     },
     "games/halo/blood/tag_groups.blood": {
@@ -1937,12 +1952,111 @@
         "games/halo/tags/schema/tag_schema.h": "3dbcd606babdac87dfe8c76173c818c0fb4b5aca"
       }
     },
+    "games/halo/blood/tag_schema_collision.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_collision.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_collision.c": "354fe1686f86ee1d6afa9372fe57dd0b23a4d770"
+      }
+    },
+    "games/halo/blood/tag_schema_effects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_effects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_effects.c": "1a478f92cd9a709bcbc1f457c9a13ead4cfca81e"
+      }
+    },
+    "games/halo/blood/tag_schema_groups.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_groups.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_groups.c": "369eda3ededf072ed60ff460f51ad973b1dcc3b7"
+      }
+    },
+    "games/halo/blood/tag_schema_models.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_models.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_models.c": "a74868e2651ca06362934127063d97cd6761dd4a"
+      }
+    },
+    "games/halo/blood/tag_schema_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_objects.c": "569731c374befaf1bcb7d0dae0bdf5aa7870cd6e"
+      }
+    },
+    "games/halo/blood/tag_schema_opensauce.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_opensauce.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_opensauce.c": "40393d386d79c94d761424159744658df34a8bd2"
+      }
+    },
+    "games/halo/blood/tag_schema_pc.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_pc.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_pc.c": "cb2fc3354907bbe0ebc4c40ff11964dd5e4024fe"
+      }
+    },
     "games/halo/blood/tag_schema_pc_tables.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "games/halo/blood/tag_schema_render.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_render.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_render.c": "a8dae03c6fbae0e4d07016f36fcf01ae67de20f4"
+      }
+    },
+    "games/halo/blood/tag_schema_scenario.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_scenario.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_scenario.c": "7fa48b67e6e2b0929946952cc09bfe7d4a370154"
+      }
     },
     "games/halo/blood/tag_schema_xbox_tables.blood": {
       "kind": "implementation",
@@ -1960,6 +2074,17 @@
       "reference": [],
       "pins": {
         "games/halo/tags/validation/tag_validate.c": "fe0ca8315ee367851804d20955701a936ac37b81"
+      }
+    },
+    "games/halo/blood/tag_validate_report.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/validation/tag_validate_report.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/validation/tag_validate_report.c": "e3745f1aa03cf98333f645f696aec3a093989fd0"
       }
     },
     "games/halo/blood/targa_file.blood": {

@@ -1,0 +1,36 @@
+namespace chupa.halo
+
+// Effects schema group selection (port of
+// games/halo/tags/schema/tag_schema_effects.c). Generated tables carry the
+// fields/definitions/groups; this exposes the effects group list and shared
+// global check predicates for interface/globals completeness.
+
+pub const TAG_SCHEMA_EFFECTS_GROUP_LIST: u32 = 4
+pub const EFFECT_GROUP_TAG: u32 = 0x65666665
+pub const PARTICLE_GROUP_TAG: u32 = 0x70617274
+pub const PARTICLE_SYSTEM_GROUP_TAG: u32 = 0x7063746c
+pub const UI_WIDGET_GROUP_TAG: u32 = 0x75697867
+
+pub fn tag_schema_effects_group_tag(layout_pc: bool, offset: u32) -> u32 {
+    if layout_pc {
+        pc_group_tag(PC_GROUP_LISTS[5], offset)
+    } else { xbox_group_tag(XBOX_GROUP_LISTS[4], offset) }
+}
+
+pub fn game_globals_required_tables_present(
+    player_control_count: i32, look_function_count: i32,
+    rasterizer_data_count: i32, interface_refs_count: i32,
+    camera_count: i32, player_information_count: i32,
+    first_person_interface_count: i32) -> bool {
+    player_control_count != 0 && look_function_count != 0 &&
+        rasterizer_data_count != 0 && interface_refs_count != 0 &&
+        camera_count != 0 && player_information_count != 0 &&
+        first_person_interface_count != 0
+}
+
+test "effects schema groups and globals checks" {
+    assert tag_schema_effects_group_tag(false, 0) == EFFECT_GROUP_TAG
+    assert tag_schema_effects_group_tag(true, 0) == EFFECT_GROUP_TAG
+    assert game_globals_required_tables_present(1, 1, 1, 1, 1, 1, 1)
+    assert !game_globals_required_tables_present(0, 1, 1, 1, 1, 1, 1)
+}

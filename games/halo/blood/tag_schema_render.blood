@@ -1,0 +1,32 @@
+namespace chupa.halo
+
+// Render schema group selection (port of
+// games/halo/tags/schema/tag_schema_render.c). Generated tables carry the
+// fields/definitions/groups; this exposes the render group list and shader
+// type bounds used by shader checks.
+
+pub const TAG_SCHEMA_RENDER_GROUP_LIST: u32 = 3
+pub const BITMAP_GROUP_TAG: u32 = 0x6269746d
+pub const SHADER_GROUP_TAG: u32 = 0x73686472
+pub const SKY_GROUP_TAG: u32 = 0x736b7920
+pub const FOG_GROUP_TAG: u32 = 0x666f6720
+pub const LIGHT_GROUP_TAG: u32 = 0x6c696768
+pub const NUMBER_OF_SHADER_CLASSES: u32 = 12
+
+pub fn tag_schema_render_group_tag(layout_pc: bool, offset: u32) -> u32 {
+    if layout_pc {
+        pc_group_tag(PC_GROUP_LISTS[4], offset)
+    } else { xbox_group_tag(XBOX_GROUP_LISTS[3], offset) }
+}
+
+pub fn tag_schema_shader_class_valid(shader_class: u32) -> bool {
+    shader_class < NUMBER_OF_SHADER_CLASSES
+}
+
+test "render schema group list and shader class bounds" {
+    assert tag_schema_render_group_tag(false, 0) == BITMAP_GROUP_TAG
+    assert tag_schema_render_group_tag(false, 1) == SHADER_GROUP_TAG
+    assert tag_schema_render_group_tag(true, 0) == BITMAP_GROUP_TAG
+    assert tag_schema_shader_class_valid(0)
+    assert !tag_schema_shader_class_valid(12)
+}

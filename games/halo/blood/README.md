@@ -74,6 +74,10 @@ Migrated:
 - `triangle_strips.blood` — renderer triangle-strip iterator state and
   alternate-winding triangle extraction over caller-owned index buffers
   (`render/triangle_strips.c`).
+- `tag` batch — closed out remaining tag modules: `tag_name_strip_path` in
+  `tag_files.blood`, validation report sink, generated-schema-backed PC/OpenSauce/
+  object/model/collision/render/effects/scenario group selectors, layout
+  metadata, Stubbs/Shadowrun/OpenSauce field maxima and empty Xbox file unit.
 - `targa_file.blood` — uncompressed 32-bit TGA header/row export into
   caller-owned output storage (`assets/bitmaps/targa_file.c`).
 - `physics` batch — ported the full `games/halo/physics/` module set:
