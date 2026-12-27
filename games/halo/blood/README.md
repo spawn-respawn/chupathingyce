@@ -74,6 +74,13 @@ Migrated:
 - `triangle_strips.blood` — renderer triangle-strip iterator state and
   alternate-winding triangle extraction over caller-owned index buffers
   (`render/triangle_strips.c`).
+- `camera` batch — ported camera value types/math (`static_camera.blood`),
+  static/flying/orbiting/bored/first-person/dead/following/scripted/editor
+  cameras, director variable/perspective policy and observer command/
+  displacement/rotational/tick-velocity math. Host object/player/tag/input
+  queries are explicit inputs or returned adapter requests; all 12 camera C
+  files are scaffolded in the manifest, with `camera_track_definitions` empty
+  by source construction (`camera/*.c`).
 
 Still C (remaining Halo game layer, approximate sizes):
 

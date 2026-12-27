@@ -1445,6 +1445,162 @@
         "games/halo/physics/bsp2d.h": "44baacb9abf7d1d2e2ea2e9873e4b5543470f7a1"
       }
     },
+    "games/halo/blood/bored_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/bored_camera.c",
+        "games/halo/camera/bored_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/bored_camera.c": "ebedc7ae1ad4e5eae19994717cca6483a0b92371",
+        "games/halo/camera/bored_camera.h": "f1a787981e796f95974f6c677ed7f026570fea94"
+      }
+    },
+    "games/halo/blood/camera_scripting.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/camera_scripting.c",
+        "games/halo/camera/camera_scripting.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/camera_scripting.c": "62ed3106fdfe32c4e4c022bbef6e8afd0d535547",
+        "games/halo/camera/camera_scripting.h": "f57da8547c18063f56314aa9b8b25c9842a1838e"
+      }
+    },
+    "games/halo/blood/camera_track_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/camera_track_definitions.c",
+        "games/halo/camera/camera_track_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/camera_track_definitions.c": "484e39b3171e09d1a41450d5a48facd9d96389f2",
+        "games/halo/camera/camera_track_definitions.h": "00d97956b712b6c3338d11c0636900ec69a87475"
+      }
+    },
+    "games/halo/blood/dead_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/dead_camera.c",
+        "games/halo/camera/dead_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/dead_camera.c": "ce6646d126f004dd579cc23bce7b9df1c6c62d97",
+        "games/halo/camera/dead_camera.h": "9e0ce89720cca503e6977aea0e8407936c97a17c"
+      }
+    },
+    "games/halo/blood/director.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/director.c",
+        "games/halo/camera/director.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/director.c": "278275441cd0ebb4690e411b193625315af1626e",
+        "games/halo/camera/director.h": "370590e12e4a289b0f2347ff8e04a0ef1fd8445e"
+      }
+    },
+    "games/halo/blood/editor_flying_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/editor_flying_camera.c",
+        "games/halo/camera/editor_flying_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/editor_flying_camera.c": "b7b8c8c22529d022e753a8082e3004e5d276423c",
+        "games/halo/camera/editor_flying_camera.h": "4382ea7f8f9d4be35d71b9640676180d7882bb19"
+      }
+    },
+    "games/halo/blood/first_person_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/first_person_camera.c",
+        "games/halo/camera/first_person_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/first_person_camera.c": "fb193c1b7014cfaa30f8191ee6f249e90e0e5083",
+        "games/halo/camera/first_person_camera.h": "c71576dca075eb0f8eaf9f08a5672ed0950a03a5"
+      }
+    },
+    "games/halo/blood/flying_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/flying_camera.c",
+        "games/halo/camera/flying_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/flying_camera.c": "d223809b882948e7f876c74791ee8ec10dba92cd",
+        "games/halo/camera/flying_camera.h": "a21f5314e482c047d0a94a34663c2050be9dab79"
+      }
+    },
+    "games/halo/blood/following_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/following_camera.c",
+        "games/halo/camera/following_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/following_camera.c": "68bc8e61fd380ae7b611511af97afa1de1bbbcde",
+        "games/halo/camera/following_camera.h": "a954947903a3477ad102b801726da550e65fe4df"
+      }
+    },
+    "games/halo/blood/observer.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/observer.c",
+        "games/halo/camera/observer.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/observer.c": "acb17f9c6b23e8d69c36f5e161f688a600777b18",
+        "games/halo/camera/observer.h": "32073290961b251fd74db891f4851fc56d3a7d7a"
+      }
+    },
+    "games/halo/blood/orbiting_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/orbiting_camera.c",
+        "games/halo/camera/orbiting_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/orbiting_camera.c": "76a9bb4f66cb920702e5a06faa9b4c64a1d6105d",
+        "games/halo/camera/orbiting_camera.h": "d85ff0cb6065ebb8e5189286ad2b4b09224d3762"
+      }
+    },
+    "games/halo/blood/static_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/static_camera.c",
+        "games/halo/camera/static_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/static_camera.c": "6138702e76ab101753c4558fdf595c2bc5ed81ab",
+        "games/halo/camera/static_camera.h": "49f45c1037127cc714c4e9c92117b7fefa229e5c"
+      }
+    },
     "games/halo/blood/live_objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",

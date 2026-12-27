@@ -1,0 +1,338 @@
+namespace chupa.halo
+
+// Observer camera math and command policy (port of games/halo/camera/observer.c
+// and observer.h). The collision/postcheck adapter hooks and per-local-player
+// global table stay at the C bridge; the portable command, displacement,
+// rotational and tick-velocity math live here.
+
+pub const OBSERVER_COMMAND_VALID_BIT: i32 = 1
+pub const OBSERVER_COMMAND_FORCE_TIME_BIT: i32 = 8
+pub const OBSERVER_TIME_VALID_BIT: u8 = 1
+pub const OBSERVER_TIME_FORCE_BIT: u8 = 2
+pub const OBSERVER_TICKS_PER_SECOND: f32 = 30.0
+pub const OBSERVER_DEFAULT_FIELD_OF_VIEW: f32 = 0.8726646
+
+@repr(C) @derive(Copy)
+pub struct ObserverDerivative {
+    n: [f32; 11],
+    rotation_offset: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObserverTickVelocity {
+    valid: u8,
+    pad: [u8; 3],
+    tick: i32,
+    moved: CameraVector3,
+    velocity: CameraVector3,
+}
+
+pub fn observer_derivative_empty() -> ObserverDerivative {
+    ObserverDerivative {
+        n: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        rotation_offset: cam_zero_vector(),
+    }
+}
+
+pub fn observer_tick_velocity_empty() -> ObserverTickVelocity {
+    ObserverTickVelocity {
+        valid: 0, pad: [0, 0, 0], tick: 0, moved: cam_zero_vector(),
+        velocity: cam_zero_vector(),
+    }
+}
+
+pub fn observer_up_from_forward(forward: CameraVector3) -> CameraVector3 {
+    cam_observer_up_from_forward(forward)
+}
+
+fn observer_param_flag(command: CameraExtendedCommand, index: u32) -> u8 {
+    if index == 0 { command.position_flags
+    } else if index == 1 { command.offset_flags
+    } else if index == 2 { command.distance_flags
+    } else if index == 3 { command.field_of_view_flags
+    } else { command.orientation_flags }
+}
+
+fn observer_set_param_flag(mut command: CameraExtendedCommand, index: u32,
+                           value: u8) {
+    if index == 0 { command.position_flags = value
+    } else if index == 1 { command.offset_flags = value
+    } else if index == 2 { command.distance_flags = value
+    } else if index == 3 { command.field_of_view_flags = value
+    } else { command.orientation_flags = value }
+}
+
+fn observer_param_timer(command: CameraExtendedCommand, index: u32) -> f32 {
+    if index == 0 { command.position_timer
+    } else if index == 1 { command.offset_timer
+    } else if index == 2 { command.distance_timer
+    } else if index == 3 { command.field_of_view_timer
+    } else { command.orientation_timer }
+}
+
+fn observer_set_param_timer(mut command: CameraExtendedCommand, index: u32,
+                            value: f32) {
+    if index == 0 { command.position_timer = value
+    } else if index == 1 { command.offset_timer = value
+    } else if index == 2 { command.distance_timer = value
+    } else if index == 3 { command.field_of_view_timer = value
+    } else { command.orientation_timer = value }
+}
+
+pub fn observer_update_command(mut pending: CameraExtendedCommand,
+                               mut last: CameraExtendedCommand) -> CameraExtendedCommand {
+    if (pending.flags & OBSERVER_COMMAND_VALID_BIT) != 0 {
+        let parameter: u32 = 0
+        while parameter < 5 {
+            let flags = observer_param_flag(pending, parameter)
+            let timer = observer_param_timer(pending, parameter)
+            let last_timer = observer_param_timer(last, parameter)
+            let next_timer = if (flags & OBSERVER_TIME_VALID_BIT) != 0 {
+                if (flags & OBSERVER_TIME_FORCE_BIT) == 0 && timer < last_timer {
+                    cam_min(last_timer, 2.0)
+                } else {
+                    timer
+                }
+            } else if pending.timer < last_timer &&
+                (pending.flags & OBSERVER_COMMAND_FORCE_TIME_BIT) == 0 {
+                cam_min(last_timer, 2.0)
+            } else {
+                pending.timer
+            }
+            observer_set_param_timer(mut pending, parameter, next_timer)
+            parameter += 1
+        }
+        last = pending
+    }
+    last
+}
+
+pub fn observer_command_has_finished(command: CameraExtendedCommand) -> bool {
+    if command.timer != 0.0 { return false }
+    let parameter: u32 = 0
+    while parameter < 5 {
+        if observer_param_timer(command, parameter) != 0.0 {
+            return false
+        }
+        parameter += 1
+    }
+    true
+}
+
+pub fn observer_apply_rotational_displacement(rotational: CameraVector3,
+                                              forward: CameraVector3,
+                                              up: CameraVector3,
+                                              frame_within_tick: bool)
+    -> (CameraVector3, CameraVector3) {
+    let axis = rotational
+    let angle = if frame_within_tick {
+        cam_vec_magnitude(axis)
+    } else {
+        let (normalized, magnitude) = cam_vec_normalize(axis)
+        axis = normalized
+        magnitude
+    }
+    let mut_forward = forward
+    let mut_up = up
+    if angle > 0.0 {
+        let mut_axis = axis
+        if frame_within_tick {
+            mut_axis = cam_vec_scale(axis, 1.0 / angle)
+        }
+        let sine_value = cam_sin(angle)
+        let cosine_value = cam_cos(angle)
+        mut_forward = cam_rotate_vector_about_axis(mut_forward, mut_axis,
+            sine_value, cosine_value)
+        mut_up = cam_rotate_vector_about_axis(mut_up, mut_axis, sine_value,
+            cosine_value)
+    }
+    (mut_forward, mut_up)
+}
+
+pub fn observer_rotational_displacement(forward0: CameraVector3,
+                                        up0: CameraVector3,
+                                        forward1: CameraVector3,
+                                        up1: CameraVector3,
+                                        frame_within_tick: bool) -> CameraVector3 {
+    let matrix0 = cam_matrix4x3_rotation_from_vectors(forward0, up0)
+    let matrix1 = cam_matrix4x3_rotation_from_vectors(forward1, up1)
+    if !frame_within_tick {
+        return cam_vector_from_matrices4x3(matrix0, matrix1)
+    }
+    let inverse1 = cam_matrix4x3_inverse(matrix1)
+    let relative = cam_matrix4x3_multiply(matrix0, inverse1)
+    let quaternion = cam_matrix4x3_rotation_to_quaternion(relative)
+    let rotation = quaternion.v
+    let length = cam_vec_magnitude(rotation)
+    if length > 0.0 {
+        let normalized = cam_vec_scale(rotation, 1.0 / length)
+        let mut_angle = 2.0 * cam_atan2(length, quaternion.w)
+        let direction = if mut_angle > CAM_PI {
+            mut_angle = CAM_PI * 2.0 - mut_angle
+            cam_vec_neg(normalized)
+        } else { normalized }
+        cam_vec_scale(direction, mut_angle)
+    } else {
+        rotation
+    }
+}
+
+pub fn observer_find_displacement(position0: [f32], position1: [f32],
+                                  frame_within_tick: bool) -> ObserverDerivative {
+    let displacement = observer_derivative_empty()
+    if position0.len() < 14 || position1.len() < 14 { return displacement }
+    let index: u32 = 0
+    while index < 8 {
+        displacement.n[index.to_u64()] =
+            position1[index.to_u64()] - position0[index.to_u64()]
+        index += 1
+    }
+    let forward0 = CameraVector3 {
+        i: position0[8], j: position0[9], k: position0[10],
+    }
+    let up0 = CameraVector3 {
+        i: position0[11], j: position0[12], k: position0[13],
+    }
+    let forward1 = CameraVector3 {
+        i: position1[8], j: position1[9], k: position1[10],
+    }
+    let up1 = CameraVector3 {
+        i: position1[11], j: position1[12], k: position1[13],
+    }
+    let rotation = observer_rotational_displacement(forward0, up0, forward1,
+        up1, frame_within_tick)
+    displacement.n[8] = rotation.i
+    displacement.n[9] = rotation.j
+    displacement.n[10] = rotation.k
+    displacement
+}
+
+pub fn observer_tick_velocity_add(mut average: ObserverTickVelocity,
+                                  tick: i32, dtime: f32, gliding: u8,
+                                  velocity: CameraVector3) {
+    if average.valid == 0 || tick < average.tick {
+        average.valid = 1
+        average.tick = tick
+        average.moved = cam_zero_vector()
+        average.velocity = cam_zero_vector()
+    }
+    if gliding != 0 {
+        average.moved = cam_zero_vector()
+        average.velocity = velocity
+    } else {
+        average.moved.i += velocity.i * dtime
+        average.moved.j += velocity.j * dtime
+        average.moved.k += velocity.k * dtime
+        if tick != average.tick {
+            let scale = OBSERVER_TICKS_PER_SECOND /
+                (tick - average.tick).to_f32()
+            average.velocity.i = average.moved.i * scale
+            average.velocity.j = average.moved.j * scale
+            average.velocity.k = average.moved.k * scale
+            average.moved = cam_zero_vector()
+        }
+    }
+    average.tick = tick
+}
+
+@export("chupa_blood_halo_observer_up_from_forward")
+pub fn ffi_observer_up_from_forward(forward: [CameraVector3],
+                                    mut up: [CameraVector3]) {
+    if forward.len() == 0 || up.len() == 0 { return }
+    up[0] = observer_up_from_forward(forward[0])
+}
+
+@export("chupa_blood_halo_observer_update_command")
+pub fn ffi_observer_update_command(mut pending: [CameraExtendedCommand],
+                                   mut last: [CameraExtendedCommand]) {
+    if pending.len() == 0 || last.len() == 0 { return }
+    let pending_value = pending[0]
+    let last_value = last[0]
+    let result = observer_update_command(mut pending_value, mut last_value)
+    pending[0] = pending_value
+    last[0] = result
+}
+
+@export("chupa_blood_halo_observer_command_has_finished")
+pub fn ffi_observer_command_has_finished(command: [CameraExtendedCommand]) -> bool {
+    if command.len() == 0 { return true }
+    observer_command_has_finished(command[0])
+}
+
+@export("chupa_blood_halo_observer_apply_rotational_displacement")
+pub fn ffi_observer_apply_rotational_displacement(
+    rotational: [CameraVector3], mut forward: [CameraVector3],
+    mut up: [CameraVector3], frame_within_tick: u8) {
+    if rotational.len() == 0 || forward.len() == 0 || up.len() == 0 { return }
+    let (f, u) = observer_apply_rotational_displacement(rotational[0],
+        forward[0], up[0], frame_within_tick != 0)
+    forward[0] = f
+    up[0] = u
+}
+
+@export("chupa_blood_halo_observer_rotational_displacement")
+pub fn ffi_observer_rotational_displacement(
+    forward0: [CameraVector3], up0: [CameraVector3],
+    forward1: [CameraVector3], up1: [CameraVector3],
+    frame_within_tick: u8, mut rotation: [CameraVector3]) {
+    if forward0.len() == 0 || up0.len() == 0 || forward1.len() == 0 ||
+        up1.len() == 0 || rotation.len() == 0 { return }
+    rotation[0] = observer_rotational_displacement(forward0[0], up0[0],
+        forward1[0], up1[0], frame_within_tick != 0)
+}
+
+@export("chupa_blood_halo_observer_find_displacement")
+pub fn ffi_observer_find_displacement(position0: [f32], position1: [f32],
+                                      frame_within_tick: u8,
+                                      mut displacement: [ObserverDerivative]) {
+    if displacement.len() == 0 { return }
+    displacement[0] = observer_find_displacement(position0, position1,
+        frame_within_tick != 0)
+}
+
+@export("chupa_blood_halo_observer_tick_velocity_add")
+pub fn ffi_observer_tick_velocity_add(mut average: [ObserverTickVelocity],
+                                      tick: i32, dtime: f32, gliding: u8,
+                                      velocity: [CameraVector3]) {
+    if average.len() == 0 || velocity.len() == 0 { return }
+    let value = average[0]
+    observer_tick_velocity_add(mut value, tick, dtime, gliding, velocity[0])
+    average[0] = value
+}
+
+test "observer command and rotational displacement match expected policy" {
+    let forward = cam_vector3(0.0, 0.0, 1.0)
+    let up = observer_up_from_forward(forward)
+    assert up.j < -0.9 && up.j > -1.0001
+    let pending = CameraExtendedCommand {
+        flags: 1, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: forward,
+        up: up, velocity: cam_zero_vector(), timer: 0.5,
+        position_flags: 0, offset_flags: 0, distance_flags: 0,
+        field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+        position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+        field_of_view_timer: 0.0, orientation_timer: 0.0,
+    }
+    let last = pending
+    last.position_timer = 2.0
+    let updated = observer_update_command(mut pending, mut last)
+    assert updated.position_timer == 2.0
+    assert !observer_command_has_finished(updated)
+    updated.position_timer = 0.0
+    updated.offset_timer = 0.0
+    updated.distance_timer = 0.0
+    updated.field_of_view_timer = 0.0
+    updated.orientation_timer = 0.0
+    updated.timer = 0.0
+    assert observer_command_has_finished(updated)
+    let (f, u) = observer_apply_rotational_displacement(
+        cam_vector3(0.0, 0.0, 0.0), forward, up, true)
+    assert f.k == 1.0 && u.j == -1.0
+    let avg = observer_tick_velocity_empty()
+    observer_tick_velocity_add(mut avg, 12, 0.5, 0,
+        cam_vector3(1.0, 0.0, 0.0))
+    assert avg.valid == 1 && avg.moved.i == 0.5 && avg.tick == 12
+    observer_tick_velocity_add(mut avg, 13, 0.5, 0,
+        cam_vector3(1.0, 0.0, 0.0))
+    assert avg.velocity.i == 1.0 * (0.5 + 0.5) * 30.0 / 1.0
+}

@@ -1,0 +1,318 @@
+namespace chupa.halo
+
+// Following/chase camera policy (port of games/halo/camera/following_camera.c
+// and following_camera.h). Unit/vehicle queries and the resolved camera track
+// control points are supplied by the caller; the spline and frame math match
+// the C reference.
+
+pub const FOLLOWING_CAMERA_ZOOM_LEVELS: [f32; 4] = [31.29, 12.78, 5.13, 2.05]
+
+@repr(C) @derive(Copy)
+pub struct FollowingCamera {
+    initialized: u8,
+    confined: u8,
+    crouched: u8,
+    zoomed: u8,
+    zoom_level: i16,
+    pad6: i16,
+    unit_index: i32,
+    seat_index: i16,
+    padE: i16,
+    facing_offset: CameraEuler2,
+    distance_scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FollowingCameraControl {
+    local_player_index: i16,
+    active: u8,
+    pad3: [u8; 5],
+    facing_delta: CameraEuler2,
+}
+
+@repr(C) @derive(Copy)
+pub struct FollowingCameraTrackPoint {
+    position: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct FollowingCameraUnitInput {
+    unit_index: i32,
+    seat_index: i16,
+    pad: [u8; 2],
+    position: CameraPoint3,
+    aiming_vector: CameraVector3,
+    velocity: CameraVector3,
+    facing_angles: CameraEuler2,
+    crouched: u8,
+    has_camera: u8,
+    pad2: [u8; 2],
+    distance_scale: f32,
+}
+
+pub fn following_camera_empty() -> FollowingCamera {
+    FollowingCamera {
+        initialized: 0, confined: 0, crouched: 0, zoomed: 0, zoom_level: 0,
+        pad6: 0, unit_index: -1, seat_index: -1, padE: 0,
+        facing_offset: CameraEuler2 { yaw: 0.0, pitch: 0.0 },
+        distance_scale: 1.0,
+    }
+}
+
+pub fn following_camera_control_empty() -> FollowingCameraControl {
+    FollowingCameraControl {
+        local_player_index: 0, active: 0, pad3: [0, 0, 0, 0, 0],
+        facing_delta: CameraEuler2 { yaw: 0.0, pitch: 0.0 },
+    }
+}
+
+pub fn following_camera_unit_input_empty() -> FollowingCameraUnitInput {
+    FollowingCameraUnitInput {
+        unit_index: -1, seat_index: -1, pad: [0, 0],
+        position: cam_zero_point(), aiming_vector: cam_zero_vector(),
+        velocity: cam_zero_vector(),
+        facing_angles: CameraEuler2 { yaw: 0.0, pitch: 0.0 },
+        crouched: 0, has_camera: 1, pad2: [0, 0], distance_scale: 1.0,
+    }
+}
+
+pub fn following_camera_new(mut camera: FollowingCamera) {
+    camera.initialized = 0
+    camera.confined = 0
+    camera.crouched = 0
+    camera.zoomed = 0
+    camera.zoom_level = 0
+    camera.facing_offset.pitch = 0.0
+    camera.facing_offset.yaw = 0.0
+    camera.unit_index = -1
+    camera.seat_index = -1
+    camera.distance_scale = 1.0
+}
+
+fn following_spline(f0: f32, f1: f32, f2: f32, f3: f32,
+                    t0: f32, h: f32, t: f32) -> f32 {
+    let v3 = f3 - f2
+    let v2 = f2 - f1
+    let v1 = f1 - f0
+    let w3 = v3 - v2
+    let w2 = v2 - v1
+    let a = (t - (t0 + 2.0 * h)) * (w3 - w2) / (3.0 * h)
+    let b = (w2 + a) / (2.0 * h)
+    let c = v1 + (t - (t0 + h)) * b
+    f0 + (t - t0) / h * c
+}
+
+fn following_spline_vector3d(p0: CameraVector3, p1: CameraVector3,
+                             p2: CameraVector3, p3: CameraVector3,
+                             t0: f32, h: f32, t: f32) -> CameraVector3 {
+    CameraVector3 {
+        i: following_spline(p0.i, p1.i, p2.i, p3.i, t0, h, t),
+        j: following_spline(p0.j, p1.j, p2.j, p3.j, t0, h, t),
+        k: following_spline(p0.k, p1.k, p2.k, p3.k, t0, h, t),
+    }
+}
+
+fn following_camera_track_splut(pitch: f32,
+                                track_points: [FollowingCameraTrackPoint]) -> CameraVector3 {
+    let t = (pitch + CAM_PI / 2.0) * (1.0 / CAM_PI)
+    let control_point_count = track_points.len().to_i64()
+    if control_point_count < 4 {
+        if control_point_count < 1 {
+            return cam_zero_vector()
+        }
+        let mut_t = t
+        if mut_t < 0.0 {
+            mut_t = 0.0
+        } else if mut_t > 1.0 {
+            mut_t = 1.0
+        }
+        let span = (control_point_count - 1).to_f32() * mut_t
+        let mut_sample_index = span.to_i32()
+        let mut_fraction: f32 = 0.0
+        if mut_sample_index >= (control_point_count - 1).to_i32() {
+            mut_sample_index = (control_point_count - 1).to_i32()
+            mut_fraction = 0.0
+        } else if mut_sample_index < 0 {
+            mut_sample_index = 0
+            mut_fraction = 0.0
+        } else {
+            mut_fraction = span - mut_sample_index.to_f32()
+        }
+        let start = track_points[mut_sample_index.to_u64()].position
+        let end_index = if mut_sample_index + 1 < control_point_count.to_i32() {
+            mut_sample_index + 1
+        } else { mut_sample_index }
+        let end = track_points[end_index.to_u64()].position
+        return CameraVector3 {
+            i: start.i + (end.i - start.i) * mut_fraction,
+            j: start.j + (end.j - start.j) * mut_fraction,
+            k: start.k + (end.k - start.k) * mut_fraction,
+        }
+    }
+    let frame_index = ((control_point_count - 1).to_f32() * t).to_i32()
+    let frame_short = frame_index.to_i16()
+    let cpi = frame_short.to_i32()
+    let h = 1.0 / (control_point_count - 1).to_f32()
+    while cpi > 0 && (cpi + 4 > control_point_count.to_i32() ||
+                      cpi > frame_short.to_i32() - 1) {
+        cpi -= 1
+    }
+    let index = cpi.to_u64()
+    following_spline_vector3d(
+        track_points[index].position,
+        track_points[index + 1].position,
+        track_points[index + 2].position,
+        track_points[index + 3].position,
+        cpi.to_f32() * h, h, t)
+}
+
+pub fn following_camera_deterministic(input: FollowingCameraUnitInput,
+                                      track_points: [FollowingCameraTrackPoint]) -> (CameraPoint3, CameraVector3) {
+    let position = input.position
+    let forward = input.aiming_vector
+    let pitch = cam_asin(forward.k)
+    let offset = following_camera_track_splut(pitch, track_points)
+    let forward_x = forward.i
+    let forward_y = forward.j
+    let horizontal_magnitude = cam_sqrt(forward_y * forward_y + forward_x * forward_x)
+    let mut_fx = forward_x
+    let mut_fy = forward_y
+    let mut_h = horizontal_magnitude
+    if !(0.0001 > std.f32.abs(mut_h)) {
+        mut_h = 1.0 / mut_h
+        mut_fx *= mut_h
+        mut_fy *= mut_h
+    }
+    position.x = offset.j * mut_fy + offset.i * mut_fx + position.x
+    position.y = offset.i * mut_fy - offset.j * mut_fx + position.y
+    position.z += offset.k
+    (position, forward)
+}
+
+pub fn following_camera_update(mut camera: FollowingCamera,
+                               controls: FollowingCameraControl,
+                               input: FollowingCameraUnitInput,
+                               track_points: [FollowingCameraTrackPoint],
+                               mut result: CameraExtendedCommand) {
+    result.position = input.position
+    result.timer = 0.0
+    result.flags = 0
+    result.field_of_view = cam_degrees_to_radians(70.0)
+    if camera.initialized != 0 &&
+        (input.unit_index != camera.unit_index ||
+         input.seat_index != camera.seat_index) {
+        result.timer = 1.0
+    }
+    camera.unit_index = input.unit_index
+    camera.seat_index = input.seat_index
+    camera.distance_scale = input.distance_scale
+    if input.has_camera != 0 {
+        let crouched = input.crouched
+        if crouched != camera.crouched {
+            result.offset_flags = 1
+            result.offset_timer = cam_max(0.5, result.offset_timer)
+            camera.crouched = crouched
+        }
+        if controls.active != 0 {
+            camera.facing_offset.yaw += controls.facing_delta.yaw
+            camera.facing_offset.pitch += controls.facing_delta.pitch
+            result.orientation_flags = 1
+            result.orientation_timer = cam_max(0.4, result.orientation_timer)
+        } else if camera.facing_offset.yaw != 0.0 || camera.facing_offset.pitch != 0.0 {
+            camera.facing_offset.pitch = 0.0
+            camera.facing_offset.yaw = 0.0
+        }
+        let facing = input.facing_angles
+        facing.yaw += camera.facing_offset.yaw
+        facing.pitch = cam_pin(facing.pitch + camera.facing_offset.pitch,
+            -CAM_PI / 2.0, CAM_PI / 2.0)
+        result.forward = cam_vector3d_from_euler2(facing)
+        let track_offset = following_camera_track_splut(facing.pitch, track_points)
+        result.depth = cam_vec_magnitude(track_offset)
+        result.offset.i = (result.depth * cam_cos(facing.pitch) + track_offset.i) * camera.distance_scale
+        result.offset.j = -track_offset.j * camera.distance_scale
+        result.offset.k = (result.depth * cam_sin(facing.pitch) + track_offset.k) * camera.distance_scale
+        result.depth = cam_max(
+            (result.depth - 0.6) * camera.distance_scale + 0.6, 0.6)
+        result.velocity = input.velocity
+        result.flags |= 1
+    }
+    result.up = cam_observer_up_from_forward(result.forward)
+    camera.initialized = 1
+}
+
+@export("chupa_blood_halo_following_camera_new")
+pub fn ffi_following_camera_new(mut camera: [FollowingCamera]) {
+    if camera.len() == 0 { return }
+    let value = camera[0]
+    following_camera_new(mut value)
+    camera[0] = value
+}
+
+@export("chupa_blood_halo_following_camera_deterministic")
+pub fn ffi_following_camera_deterministic(input: [FollowingCameraUnitInput],
+                                          track_points: [FollowingCameraTrackPoint],
+                                          mut position: [CameraPoint3],
+                                          mut forward: [CameraVector3]) {
+    if input.len() == 0 || position.len() == 0 || forward.len() == 0 { return }
+    let (p, f) = following_camera_deterministic(input[0], track_points)
+    position[0] = p
+    forward[0] = f
+}
+
+@export("chupa_blood_halo_following_camera_update")
+pub fn ffi_following_camera_update(mut camera: [FollowingCamera],
+                                   controls: [FollowingCameraControl],
+                                   input: [FollowingCameraUnitInput],
+                                   track_points: [FollowingCameraTrackPoint],
+                                   mut result: [CameraExtendedCommand]) {
+    if camera.len() == 0 || controls.len() == 0 || input.len() == 0 ||
+        result.len() == 0 {
+        return
+    }
+    let camera_value = camera[0]
+    let result_value = result[0]
+    following_camera_update(mut camera_value, controls[0], input[0],
+        track_points, mut result_value)
+    camera[0] = camera_value
+    result[0] = result_value
+}
+
+test "following camera splines a track and updates command" {
+    let points: [FollowingCameraTrackPoint; 4] = [
+        FollowingCameraTrackPoint { position: cam_vector3(0.0, 0.0, 1.0) },
+        FollowingCameraTrackPoint { position: cam_vector3(1.0, 0.0, 1.0) },
+        FollowingCameraTrackPoint { position: cam_vector3(2.0, 0.0, 2.0) },
+        FollowingCameraTrackPoint { position: cam_vector3(3.0, 0.0, 2.0) },
+    ]
+    let camera = following_camera_empty()
+    following_camera_new(mut camera)
+    assert camera.initialized == 0 && camera.distance_scale == 1.0
+    let input = following_camera_unit_input_empty()
+    input.unit_index = 3
+    input.seat_index = 1
+    input.position = cam_point3(0.0, 0.0, 0.0)
+    input.aiming_vector = cam_vector3(0.0, 0.0, 1.0)
+    input.velocity = cam_vector3(1.0, 2.0, 3.0)
+    let controls = following_camera_control_empty()
+    controls.active = 1
+    controls.facing_delta.yaw = 0.1
+    let result = CameraExtendedCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+        position_flags: 0, offset_flags: 0, distance_flags: 0,
+        field_of_view_flags: 0, orientation_flags: 0, pad51: [0, 0, 0],
+        position_timer: 0.0, offset_timer: 0.0, distance_timer: 0.0,
+        field_of_view_timer: 0.0, orientation_timer: 0.0,
+    }
+    following_camera_update(mut camera, controls, input, points, mut result)
+    assert camera.initialized == 1
+    assert camera.unit_index == 3 && camera.seat_index == 1
+    assert input.has_camera == 1
+    assert result.orientation_flags == 1 && result.orientation_timer == 0.4
+    assert result.flags == 1 && result.velocity.j == 2.0
+    assert result.depth >= 0.6
+    assert result.field_of_view == cam_degrees_to_radians(70.0)
+    assert result.position.x == 0.0 && result.position.y == 0.0
+}

@@ -1,0 +1,4 @@
+namespace chupa.halo
+
+// games/halo/camera/camera_track_definitions.c has no symbols (definition
+// tables only); this module is intentionally empty.

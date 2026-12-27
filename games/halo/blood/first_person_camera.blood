@@ -1,0 +1,227 @@
+namespace chupa.halo
+
+// First-person camera policy (port of games/halo/camera/first_person_camera.c
+// and first_person_camera.h). Unit/vehicle/seat/marker data normally fetched
+// through game accessors is supplied by FirstPersonUnitData.
+
+@repr(C) @derive(Copy)
+pub struct FirstPersonCamera {
+    field_of_view: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FirstPersonCameraAction {
+    local_player_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct FirstPersonUnitData {
+    camera_position: CameraPoint3,
+    velocity: CameraVector3,
+    aiming_vector: CameraVector3,
+    has_parent: u8,
+    seat_first_person_camera: u8,
+    marker_found: u8,
+    pad7: [u8; 1],
+    marker_position: CameraPoint3,
+    marker_forward: CameraVector3,
+    marker_up: CameraVector3,
+    vehicle_position: CameraPoint3,
+    vehicle_forward: CameraVector3,
+    vehicle_up: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct FirstPersonCameraUpdateInput {
+    unit_index: i32,
+    facing_direction: CameraVector3,
+    field_of_view: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FirstPersonCameraResult {
+    command: CameraCommand,
+    reserved_4c: [u8; 3],
+    field_4f: u8,
+    reserved_50: [u8; 16],
+    transition_time: f32,
+}
+
+pub fn first_person_camera_empty() -> FirstPersonCamera {
+    FirstPersonCamera { field_of_view: 0.0 }
+}
+
+pub fn first_person_camera_action_empty() -> FirstPersonCameraAction {
+    FirstPersonCameraAction { local_player_index: 0 }
+}
+
+pub fn first_person_unit_data_empty() -> FirstPersonUnitData {
+    FirstPersonUnitData {
+        camera_position: cam_zero_point(), velocity: cam_zero_vector(),
+        aiming_vector: cam_zero_vector(), has_parent: 0,
+        seat_first_person_camera: 0, marker_found: 0, pad7: [0],
+        marker_position: cam_zero_point(), marker_forward: cam_zero_vector(),
+        marker_up: cam_zero_vector(), vehicle_position: cam_zero_point(),
+        vehicle_forward: cam_zero_vector(), vehicle_up: cam_zero_vector(),
+    }
+}
+
+pub fn first_person_camera_result_empty() -> FirstPersonCameraResult {
+    FirstPersonCameraResult {
+        command: CameraCommand {
+            flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+            depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+            up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+        },
+        reserved_4c: [0, 0, 0], field_4f: 0, reserved_50: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        transition_time: 0.0,
+    }
+}
+
+pub fn first_person_camera_new(mut camera: FirstPersonCamera) {
+    camera.field_of_view = 0.0
+}
+
+fn first_person_camera_for_unit_and_vector(unit_index: i32,
+                                           forward: CameraVector3,
+                                           data: FirstPersonUnitData,
+                                           mut result: CameraCommand) {
+    result.timer = 0.0
+    result.flags = 0
+    result.offset = cam_zero_vector()
+    result.depth = 0.0
+    result.forward = forward
+    result.field_of_view = cam_degrees_to_radians(70.0)
+    result.up = cam_observer_up_from_forward(result.forward)
+    if unit_index != -1 {
+        result.position = data.camera_position
+        result.velocity = data.velocity
+        if data.has_parent != 0 {
+            if data.seat_first_person_camera != 0 {
+                if data.marker_found != 0 {
+                    result.position = data.marker_position
+                    result.forward = data.marker_forward
+                    result.up = data.marker_up
+                }
+            } else {
+                let matrix = cam_matrix4x3_from_point_and_vectors(
+                    data.vehicle_position, data.vehicle_forward, data.vehicle_up)
+                result.forward = cam_matrix4x3_inverse_transform_normal(
+                    matrix, result.forward)
+                result.up = cam_observer_up_from_forward(result.forward)
+                result.forward = cam_matrix4x3_transform_normal(matrix, result.forward)
+                result.up = cam_matrix4x3_transform_normal(matrix, result.up)
+            }
+        }
+        result.flags = 1
+    }
+}
+
+pub fn first_person_camera_deterministic(unit_index: i32,
+                                         data: FirstPersonUnitData) -> (CameraPoint3, CameraVector3) {
+    let position = data.camera_position
+    let forward = data.aiming_vector
+    if unit_index != -1 && data.has_parent != 0 &&
+        data.seat_first_person_camera != 0 && data.marker_found != 0 {
+        position = data.marker_position
+        forward = data.marker_forward
+    }
+    (position, forward)
+}
+
+pub fn first_person_camera_fake(unit_index: i32, data: FirstPersonUnitData,
+                                mut result: CameraCommand) {
+    first_person_camera_for_unit_and_vector(unit_index, data.aiming_vector,
+        data, mut result)
+}
+
+pub fn first_person_camera_update(mut camera: FirstPersonCamera,
+                                  input: FirstPersonCameraUpdateInput,
+                                  data: FirstPersonUnitData,
+                                  mut result: FirstPersonCameraResult) {
+    let unit_index = input.unit_index
+    first_person_camera_for_unit_and_vector(unit_index,
+        input.facing_direction, data, mut result.command)
+    result.command.field_of_view = input.field_of_view
+    if camera.field_of_view != result.command.field_of_view {
+        result.transition_time = 0.18
+        result.field_4f = 1
+        camera.field_of_view = result.command.field_of_view
+    }
+}
+
+@export("chupa_blood_halo_first_person_camera_new")
+pub fn ffi_first_person_camera_new(mut camera: [FirstPersonCamera]) {
+    if camera.len() == 0 { return }
+    let value = camera[0]
+    first_person_camera_new(mut value)
+    camera[0] = value
+}
+
+@export("chupa_blood_halo_first_person_camera_deterministic")
+pub fn ffi_first_person_camera_deterministic(unit_index: i32,
+                                             data: [FirstPersonUnitData],
+                                             mut position: [CameraPoint3],
+                                             mut forward: [CameraVector3]) {
+    if data.len() == 0 || position.len() == 0 || forward.len() == 0 { return }
+    let (p, f) = first_person_camera_deterministic(unit_index, data[0])
+    position[0] = p
+    forward[0] = f
+}
+
+@export("chupa_blood_halo_first_person_camera_fake")
+pub fn ffi_first_person_camera_fake(unit_index: i32,
+                                    data: [FirstPersonUnitData],
+                                    mut result: [CameraCommand]) {
+    if data.len() == 0 || result.len() == 0 { return }
+    let value = result[0]
+    first_person_camera_fake(unit_index, data[0], mut value)
+    result[0] = value
+}
+
+@export("chupa_blood_halo_first_person_camera_update")
+pub fn ffi_first_person_camera_update(mut camera: [FirstPersonCamera],
+                                      input: [FirstPersonCameraUpdateInput],
+                                      data: [FirstPersonUnitData],
+                                      mut result: [FirstPersonCameraResult]) {
+    if camera.len() == 0 || input.len() == 0 || data.len() == 0 ||
+        result.len() == 0 {
+        return
+    }
+    let camera_value = camera[0]
+    let result_value = result[0]
+    first_person_camera_update(mut camera_value, input[0], data[0],
+        mut result_value)
+    camera[0] = camera_value
+    result[0] = result_value
+}
+
+test "first person camera transforms unit and vehicle views" {
+    let camera = first_person_camera_empty()
+    first_person_camera_new(mut camera)
+    assert camera.field_of_view == 0.0
+    let data = first_person_unit_data_empty()
+    data.camera_position = cam_point3(1.0, 2.0, 3.0)
+    data.velocity = cam_vector3(0.5, 0.0, 0.0)
+    data.aiming_vector = cam_vector3(1.0, 0.0, 0.0)
+    let input = FirstPersonCameraUpdateInput {
+        unit_index: 4, facing_direction: cam_vector3(1.0, 0.0, 0.0),
+        field_of_view: 1.2,
+    }
+    let result = first_person_camera_result_empty()
+    first_person_camera_update(mut camera, input, data, mut result)
+    assert camera.field_of_view == 1.2
+    assert result.field_4f == 1 && result.transition_time == 0.18
+    assert result.command.position.x == 1.0 && result.command.velocity.i == 0.5
+    assert result.command.flags == 1
+    assert result.command.field_of_view == 1.2
+    let (p, f) = first_person_camera_deterministic(4, data)
+    assert p.x == 1.0 && f.i == 1.0
+    data.has_parent = 1
+    data.seat_first_person_camera = 1
+    data.marker_found = 1
+    data.marker_position = cam_point3(7.0, 8.0, 9.0)
+    data.marker_forward = cam_vector3(0.0, 1.0, 0.0)
+    let (p2, f2) = first_person_camera_deterministic(4, data)
+    assert p2.x == 7.0 && f2.j == 1.0
+}
