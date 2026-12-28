@@ -332,3 +332,60 @@ test "windows rename paths build full old and new names" {
         b"maps\\level.map", b"other.map", mut short_old, mut short_new) ==
         FILE_ERR_BUFFER
 }
+
+// files_windows.c names over the caller-owned stream model in files.blood.
+// Actual host kCreateFileA/CreateDirectoryA/MoveFileA/DeleteFileA/FindFile calls
+// remain outside the package.
+pub fn file_open(flags: u32, file_size: u32) -> FileStreamResult {
+    file_stream_open(flags, file_size)
+}
+
+pub fn file_close(mut stream: FileStream) -> u32 {
+    file_stream_close(mut stream)
+}
+
+pub fn file_get_position(stream: FileStream) -> FileSizeResult {
+    file_stream_get_position(stream)
+}
+
+pub fn file_set_position(mut stream: FileStream, position: u32) -> u32 {
+    file_stream_set_position(mut stream, position)
+}
+
+pub fn file_get_eof(stream: FileStream) -> FileSizeResult {
+    file_stream_get_eof(stream)
+}
+
+pub fn file_set_eof(mut stream: FileStream, position: u32) -> u32 {
+    file_stream_set_eof(mut stream, position)
+}
+
+pub fn file_read(mut stream: FileStream, file_bytes: [u8], mut buffer: [u8],
+                 count: u32) -> FileReadResult {
+    let result = file_stream_read(mut stream, file_bytes, mut buffer, count)
+    FileReadResult { code: result.code, size: result.count }
+}
+
+pub fn file_write(mut stream: FileStream, mut file_bytes: [u8],
+                  buffer: [u8], count: u32) -> FileTransferResult {
+    file_stream_write(mut stream, mut file_bytes, buffer, count)
+}
+
+pub fn file_read_from_position(mut stream: FileStream, file_bytes: [u8],
+                               position: u32, count: u32,
+                               mut buffer: [u8]) -> FileReadResult {
+    let result = file_stream_read_from_position(mut stream, file_bytes,
+        position, count, mut buffer)
+    FileReadResult { code: result.code, size: result.count }
+}
+
+pub fn file_write_to_position(mut stream: FileStream, mut file_bytes: [u8],
+                              position: u32, count: u32,
+                              buffer: [u8]) -> FileTransferResult {
+    file_stream_write_to_position(mut stream, mut file_bytes, position,
+        count, buffer)
+}
+
+pub fn file_get_size(stream: FileStream) -> FileSizeResult {
+    file_stream_get_eof(stream)
+}

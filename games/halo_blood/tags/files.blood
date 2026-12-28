@@ -1,0 +1,1436 @@
+namespace chupa.halo
+
+// Portable tag-file policy (remaining tags/files.c, tags/files_windows.c and
+// their headers): file references, path composition/splitting, file location
+// and volume names, stream position/EOF/read/write bounds, find-files flag
+// checks and the datastore entry table.
+//
+// Service boundaries kept outside this module:
+// - actual OS file I/O (CreateFileA/ReadFile/WriteFile/GetFileAttributes/
+//   FindFirstFile/MoveFile/DeleteFile/CreateDirectory/CloseHandle) is host
+//   code; stream helpers model an already-opened file over a synthetic byte
+//   buffer and never call the OS;
+// - memory allocation and host last-modification dates stay host services;
+// - `file_location_get_full_path` uses the Windows backend's default `d:\`
+//   prefix rule; other platforms/volumes can adapt at this boundary;
+// - path/name comparisons are ASCII; locale/code-page DBCS string scanning in
+//   source/text/international_strings.c remains a host boundary.
+
+pub const FILE_REFERENCE_SIGNATURE: u32 = 0x66696c6f // multi-char 'filo'
+pub const FILE_MAXIMUM_FILENAME_LENGTH: u32 = 255
+pub const FILE_PATH_BYTES: u32 = 256
+pub const FILE_REFERENCE_INFO_BYTES: u32 = 264
+pub const FILE_REFERENCE_SIZE: u32 = 268
+pub const FILE_REFERENCE_SIZE_64: u32 = 272
+pub const FILE_VOLUME_NAME_BYTES: u32 = 256
+
+pub const FILE_REFERENCE_NONE_LOCATION: i16 = -1
+pub const FILE_REFERENCE_LOCATION_APPLICATION: i16 = 0
+pub const FILE_REFERENCE_LOCATION_CD: i16 = 1
+pub const FILE_REFERENCE_LOCATION_ABSOLUTE: i16 = 2
+pub const FILE_NUMBER_OF_LOCATIONS: i32 = 3
+
+pub const FILE_PERMISSION_READ: u32 = 1
+pub const FILE_PERMISSION_WRITE: u32 = 2
+pub const FILE_PERMISSION_APPEND: u32 = 4
+pub const FILE_PERMISSION_MASK: u32 = 7
+
+pub const FILE_REFERENCE_HAS_FILENAME: u16 = 1
+pub const FILE_REFERENCE_FLAG_MASK: u16 = 1
+
+pub const FILE_FIND_RECURSIVE: u32 = 1
+pub const FILE_FIND_ENUMERATE_DIRECTORIES: u32 = 2
+pub const FILE_FIND_FLAG_MASK: u32 = 3
+pub const FILE_MAXIMUM_SEARCH_DEPTH: u16 = 8
+
+// directory_create_or_delete_contents dispatch policy.
+pub const TAG_FILES_DIRECTORY_CREATE: u32 = 0
+pub const TAG_FILES_DIRECTORY_DELETE_CONTENTS: u32 = 1
+
+pub const FILE_NAME_DIRECTORY: u32 = 1
+pub const FILE_NAME_PARENT_DIRECTORY: u32 = 2
+pub const FILE_NAME_FILENAME: u32 = 4
+pub const FILE_NAME_EXTENSION: u32 = 8
+pub const FILE_NAME_FLAG_MASK: u32 = 15
+
+pub const FILE_DATASTORE_ENTRIES: u32 = 200
+pub const FILE_DATASTORE_MAX_DATA_SIZE: u32 = 255
+pub const FILE_DATASTORE_MAX_FIELD_NAME_SIZE: u32 = 255
+pub const FILE_DATASTORE_ENTRY_BYTES: u32 = 510
+pub const FILE_DATASTORE_BYTES: u32 = 102000
+
+// Deterministic errno-style failure codes (zero is success).
+pub const FILE_OK: u32 = 0
+pub const FILE_ERR_ARGUMENT: u32 = 1
+pub const FILE_ERR_SIGNATURE: u32 = 2
+pub const FILE_ERR_FLAGS: u32 = 3
+pub const FILE_ERR_LOCATION: u32 = 4
+pub const FILE_ERR_PATH_LENGTH: u32 = 5
+pub const FILE_ERR_PATH_TERMINATOR: u32 = 6
+pub const FILE_ERR_HAS_FILENAME: u32 = 7
+pub const FILE_ERR_NAME_FLAGS: u32 = 8
+pub const FILE_ERR_BUFFER: u32 = 9
+pub const FILE_ERR_OVERFLOW: u32 = 10
+pub const FILE_ERR_NOT_OPEN: u32 = 11
+pub const FILE_ERR_PERMISSION: u32 = 12
+pub const FILE_ERR_POSITION: u32 = 13
+pub const FILE_ERR_EOF: u32 = 14
+pub const FILE_ERR_FILE_SIZE: u32 = 15
+pub const FILE_ERR_VOLUME_OCCUPIED: u32 = 16
+pub const FILE_ERR_FIELD_NAME: u32 = 17
+pub const FILE_ERR_FIELD_TOO_LONG: u32 = 18
+pub const FILE_ERR_DATA_SIZE: u32 = 19
+pub const FILE_ERR_DATASTORE_NAME: u32 = 20
+pub const FILE_ERR_DATASTORE_NOT_FOUND: u32 = 21
+pub const FILE_ERR_DATASTORE_FULL: u32 = 22
+
+// file_reference_info without the host-owned file handle. The 268/272-byte
+// opaque file_reference is this 264-byte header plus the host handle.
+@repr(C) @derive(Copy)
+pub struct FileReferenceInfo {
+    signature: u32,
+    flags: u16,
+    location: i16,
+    path: [u8; 256],
+}
+
+@repr(C) @derive(Copy)
+pub struct FileReferenceResult {
+    code: u32,
+    reference: FileReferenceInfo,
+}
+
+@repr(C) @derive(Copy)
+pub struct FileLocationResult {
+    code: u32,
+    location: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct FileLastModificationDate {
+    data: [u8; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct FilePathSplit {
+    code: u32,
+    directory: u32,
+    directory_length: u32,
+    parent_directory: u32,
+    parent_directory_length: u32,
+    filename: u32,
+    filename_length: u32,
+    extension: u32,
+    extension_length: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FileStream {
+    open: bool,
+    can_read: bool,
+    can_write: bool,
+    append: bool,
+    position: u32,
+    eof: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FileStreamResult {
+    code: u32,
+    stream: FileStream,
+}
+
+@repr(C) @derive(Copy)
+pub struct FileSizeResult {
+    code: u32,
+    size: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FileTransferResult {
+    code: u32,
+    count: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FileReadResult {
+    code: u32,
+    size: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DatastoreResult {
+    code: u32,
+    found: bool,
+    entry_index: i32,
+    recreated: bool,
+}
+
+// ---- small bounded byte helpers ----
+
+fn file_u8_length(bytes: [u8]) -> u64 {
+    let i: u64 = 0
+    while i < bytes.len() {
+        if bytes[i] == 0 { return i }
+        i += 1
+    }
+    bytes.len()
+}
+
+fn file_path_capacity(path: [u8]) -> u64 {
+    if path.len() > FILE_PATH_BYTES.to_u64() {
+        FILE_PATH_BYTES.to_u64()
+    } else {
+        path.len()
+    }
+}
+
+fn file_fixed_c_length(bytes: [u8], start: u64, limit: u64) -> i64 {
+    let i: u64 = 0
+    while i < limit && start + i < bytes.len() {
+        if bytes[start + i] == 0 { return i.to_i64() }
+        i += 1
+    }
+    -1
+}
+
+// Length of the NUL-terminated path content within the first 256 bytes, or
+// -1 when the buffer has no terminator in that window.
+fn file_path_c_length(path: [u8]) -> i64 {
+    let cap = file_path_capacity(path)
+    if cap == 0 { return -1 }
+    file_fixed_c_length(path, 0, cap)
+}
+
+fn file_is_alpha(value: u8) -> bool {
+    (value >= 65 && value <= 90) || (value >= 97 && value <= 122)
+}
+
+fn file_zero_range(mut bytes: [u8], start: u64, count: u64) {
+    let i = start
+    let end = start + count
+    while i < end && i < bytes.len() {
+        bytes[i] = 0
+        i += 1
+    }
+}
+
+// ---- path policy (files_windows.c) ----
+
+pub fn file_path_add_name(mut path: [u8], name: [u8]) -> u32 {
+    let name_len = file_u8_length(name)
+    if name_len == 0 { return FILE_OK }
+    let cap = file_path_capacity(path)
+    if cap == 0 { return FILE_ERR_BUFFER }
+    let old_i = file_path_c_length(path)
+    if old_i < 0 { return FILE_ERR_PATH_TERMINATOR }
+    let old = old_i.to_u64()
+    if old + 1 + name_len > FILE_MAXIMUM_FILENAME_LENGTH.to_u64() {
+        return FILE_ERR_PATH_LENGTH
+    }
+    let separator = if old > 0 { 1 } else { 0 }
+    let needed = old + separator + name_len
+    if needed + 1 > cap { return FILE_ERR_BUFFER }
+    let copy_at = if separator != 0 {
+        path[old] = 92 // '\\'
+        old + 1
+    } else {
+        old
+    }
+    let i: u64 = 0
+    while i < name_len {
+        path[copy_at + i] = name[i]
+        i += 1
+    }
+    path[copy_at + name_len] = 0
+    if cap == FILE_PATH_BYTES.to_u64() {
+        path[FILE_MAXIMUM_FILENAME_LENGTH.to_u64()] = 0
+    }
+    FILE_OK
+}
+
+pub fn file_path_add_extension(mut path: [u8], extension: [u8]) -> u32 {
+    let extension_len = file_u8_length(extension)
+    if extension_len == 0 { return FILE_OK }
+    let cap = file_path_capacity(path)
+    if cap == 0 { return FILE_ERR_BUFFER }
+    let old_i = file_path_c_length(path)
+    if old_i < 0 { return FILE_ERR_PATH_TERMINATOR }
+    let old = old_i.to_u64()
+    if old + 1 + extension_len > FILE_MAXIMUM_FILENAME_LENGTH.to_u64() {
+        return FILE_ERR_PATH_LENGTH
+    }
+    let separator = if old > 0 { 1 } else { 0 }
+    let needed = old + separator + extension_len
+    if needed + 1 > cap { return FILE_ERR_BUFFER }
+    let copy_at = if separator != 0 {
+        path[old] = 46 // '.'
+        old + 1
+    } else {
+        old
+    }
+    let i: u64 = 0
+    while i < extension_len {
+        path[copy_at + i] = extension[i]
+        i += 1
+    }
+    path[copy_at + extension_len] = 0
+    if cap == FILE_PATH_BYTES.to_u64() {
+        path[FILE_MAXIMUM_FILENAME_LENGTH.to_u64()] = 0
+    }
+    FILE_OK
+}
+
+// Removes the final path component (and its separator). A path with no
+// separator becomes empty.
+pub fn file_path_remove_name(mut path: [u8]) -> u32 {
+    let cap = file_path_capacity(path)
+    if cap == 0 { return FILE_ERR_BUFFER }
+    let len_i = file_path_c_length(path)
+    if len_i < 0 { return FILE_ERR_PATH_TERMINATOR }
+    let len = len_i.to_u64()
+    let found = false
+    let slash: u64 = 0
+    let index = len
+    while index > 0 {
+        index -= 1
+        if path[index] == 92 {
+            found = true
+            slash = index
+            index = 0
+        }
+    }
+    if found {
+        path[slash] = 0
+    } else {
+        path[0] = 0
+    }
+    FILE_OK
+}
+
+fn file_part_length(path: [u8], offset: u32, cap: u64) -> u32 {
+    let start = offset.to_u64()
+    if start >= cap { return 0 }
+    let limit = cap - start
+    let length = file_fixed_c_length(path, start, limit)
+    if length < 0 { 0 } else { length.to_u32() }
+}
+
+// Splits a mutable path in place, writing NUL terminators exactly where the
+// C file_path_split does and returning segment offsets/lengths.
+pub fn file_path_split(mut path: [u8], has_filename: bool) -> FilePathSplit {
+    let none = FilePathSplit {
+        code: FILE_ERR_PATH_TERMINATOR, directory: 0, directory_length: 0,
+        parent_directory: 0, parent_directory_length: 0,
+        filename: 0, filename_length: 0, extension: 0, extension_length: 0,
+    }
+    let cap = file_path_capacity(path)
+    if cap == 0 {
+        none.code = FILE_ERR_BUFFER
+        return none
+    }
+    let len_i = file_path_c_length(path)
+    if len_i < 0 { return none }
+    let len = len_i.to_u64()
+    let directory = len
+    let parent_directory = len
+    let filename = len
+    let extension = len
+    let index = len
+    while index > 0 {
+        index -= 1
+        let character = path[index]
+        if character == 46 { // '.'
+            if has_filename && path[filename] == 0 && path[extension] == 0 {
+                path[index] = 0
+                extension = index + 1
+            }
+        } else if character == 92 { // '\\'
+            if has_filename && path[filename] == 0 {
+                path[index] = 0
+                filename = index + 1
+            } else if path[parent_directory] == 0 {
+                parent_directory = index + 1
+            }
+        }
+    }
+    if has_filename && path[filename] == 0 {
+        filename = 0
+    } else if filename != 0 {
+        directory = 0
+    }
+    FilePathSplit {
+        code: FILE_OK,
+        directory: directory.to_u32(),
+        directory_length: file_part_length(path, directory.to_u32(), cap),
+        parent_directory: parent_directory.to_u32(),
+        parent_directory_length: file_part_length(path, parent_directory.to_u32(), cap),
+        filename: filename.to_u32(),
+        filename_length: file_part_length(path, filename.to_u32(), cap),
+        extension: extension.to_u32(),
+        extension_length: file_part_length(path, extension.to_u32(), cap),
+    }
+}
+
+// Windows backend full-path rule: a path beginning with an ASCII drive
+// letter, ':' and '\\' is used as-is; anything else is prefixed with "d:\".
+pub fn file_location_get_full_path(location: i16, path: [u8],
+                                   mut full_path: [u8]) -> u32 {
+    let _ = location
+    let cap = file_path_capacity(full_path)
+    if cap == 0 { return FILE_ERR_BUFFER }
+    let length = file_u8_length(path)
+    let absolute = length >= 3 && file_is_alpha(path[0]) &&
+        path[1] == 58 && path[2] == 92
+    let prefix: u64 = if absolute { 0 } else { 3 }
+    let total = prefix + length
+    if total > FILE_MAXIMUM_FILENAME_LENGTH.to_u64() {
+        return FILE_ERR_PATH_LENGTH
+    }
+    if total + 1 > cap { return FILE_ERR_BUFFER }
+    if !absolute {
+        full_path[0] = 100 // 'd'
+        full_path[1] = 58 // ':'
+        full_path[2] = 92 // '\\'
+    }
+    let i: u64 = 0
+    while i < length {
+        full_path[prefix + i] = path[i]
+        i += 1
+    }
+    full_path[total] = 0
+    FILE_OK
+}
+
+// file_location_set_volume: writes a volume name into the caller-owned
+// 3 * 256-byte location volume table. The occupied slot check matches the C
+// contract (the table starts zeroed and a slot is set once).
+pub fn file_location_set_volume(location: i16, volume_name: [u8],
+                                mut volume_names: [u8]) -> u32 {
+    if volume_names.len() <
+        (FILE_NUMBER_OF_LOCATIONS.to_u32() * FILE_VOLUME_NAME_BYTES).to_u64()
+    {
+        return FILE_ERR_BUFFER
+    }
+    if location <= 0 || location.to_i32() >= FILE_NUMBER_OF_LOCATIONS {
+        return FILE_ERR_LOCATION
+    }
+    let slot = location.to_u32().to_u64() * FILE_VOLUME_NAME_BYTES.to_u64()
+    let existing = file_fixed_c_length(volume_names, slot, FILE_VOLUME_NAME_BYTES.to_u64())
+    if existing < 0 { return FILE_ERR_PATH_TERMINATOR }
+    if existing > 0 { return FILE_ERR_VOLUME_OCCUPIED }
+    let name_length = file_u8_length(volume_name)
+    if name_length > FILE_MAXIMUM_FILENAME_LENGTH.to_u64() {
+        return FILE_ERR_PATH_LENGTH
+    }
+    file_zero_range(mut volume_names, slot, FILE_VOLUME_NAME_BYTES.to_u64())
+    let i: u64 = 0
+    while i < name_length {
+        volume_names[slot + i] = volume_name[i]
+        i += 1
+    }
+    volume_names[slot + name_length] = 0
+    FILE_OK
+}
+
+// ---- file reference policy (files.c / files_windows.c) ----
+
+fn file_reference_empty() -> FileReferenceInfo {
+    FileReferenceInfo {
+        signature: 0,
+        flags: 0,
+        location: FILE_REFERENCE_NONE_LOCATION,
+        path: [0; 256],
+    }
+}
+
+// file_reference_get_info's header checks: signature, flag mask and location
+// range. Path termination is checked by the operations that read the path.
+pub fn file_reference_info_check(reference: FileReferenceInfo) -> u32 {
+    if reference.signature != FILE_REFERENCE_SIGNATURE {
+        return FILE_ERR_SIGNATURE
+    }
+    if reference.flags > FILE_REFERENCE_FLAG_MASK {
+        return FILE_ERR_FLAGS
+    }
+    if reference.location < FILE_REFERENCE_NONE_LOCATION ||
+        reference.location.to_i32() >= FILE_NUMBER_OF_LOCATIONS
+    {
+        return FILE_ERR_LOCATION
+    }
+    FILE_OK
+}
+
+pub fn file_reference_get_info(reference: FileReferenceInfo) -> FileReferenceResult {
+    FileReferenceResult {
+        code: file_reference_info_check(reference),
+        reference: reference,
+    }
+}
+
+pub fn file_reference_copy(reference: FileReferenceInfo) -> FileReferenceResult {
+    file_reference_get_info(reference)
+}
+
+pub fn file_reference_get_location(reference: FileReferenceInfo) -> FileLocationResult {
+    let code = file_reference_info_check(reference)
+    if code != FILE_OK {
+        return FileLocationResult { code: code, location: FILE_REFERENCE_NONE_LOCATION }
+    }
+    FileLocationResult { code: FILE_OK, location: reference.location }
+}
+
+pub fn file_location_is_valid(location: i16) -> bool {
+    // files_windows.c's Windows backend accepts any location value.
+    let _ = location
+    true
+}
+
+pub fn file_location_range_valid(location: i16) -> bool {
+    location >= FILE_REFERENCE_NONE_LOCATION &&
+        location.to_i32() < FILE_NUMBER_OF_LOCATIONS
+}
+
+pub fn file_reference_create(location: i16) -> FileReferenceResult {
+    let reference = file_reference_empty()
+    if !file_location_range_valid(location) {
+        return FileReferenceResult { code: FILE_ERR_LOCATION, reference: reference }
+    }
+    reference.signature = FILE_REFERENCE_SIGNATURE
+    reference.flags = 0
+    reference.location = location
+    reference.path = [0; 256]
+    FileReferenceResult { code: FILE_OK, reference: reference }
+}
+
+pub fn file_reference_add_directory(mut reference: FileReferenceInfo,
+                                    directory: [u8]) -> u32 {
+    let code = file_reference_info_check(reference)
+    if code != FILE_OK { return code }
+    if (reference.flags & FILE_REFERENCE_HAS_FILENAME) != 0 {
+        return FILE_ERR_HAS_FILENAME
+    }
+    let path = reference.path
+    let path_code = file_path_add_name(mut path, directory)
+    if path_code != FILE_OK { return path_code }
+    reference.path = path
+    FILE_OK
+}
+
+pub fn file_reference_set_name(mut reference: FileReferenceInfo,
+                               name: [u8]) -> u32 {
+    let code = file_reference_info_check(reference)
+    if code != FILE_OK { return code }
+    let path = reference.path
+    if (reference.flags & FILE_REFERENCE_HAS_FILENAME) != 0 {
+        let remove_code = file_path_remove_name(mut path)
+        if remove_code != FILE_OK { return remove_code }
+    }
+    let add_code = file_path_add_name(mut path, name)
+    if add_code != FILE_OK { return add_code }
+    reference.path = path
+    reference.flags = reference.flags | FILE_REFERENCE_HAS_FILENAME
+    FILE_OK
+}
+
+pub fn file_reference_create_from_path(path: [u8],
+                                       is_directory: bool) -> FileReferenceResult {
+    let created = file_reference_create(FILE_REFERENCE_NONE_LOCATION)
+    let reference = created.reference
+    let code = if is_directory {
+        file_reference_add_directory(mut reference, path)
+    } else {
+        file_reference_set_name(mut reference, path)
+    }
+    FileReferenceResult { code: code, reference: reference }
+}
+
+pub fn file_reference_get_name(reference: FileReferenceInfo, flags: u32,
+                               mut name: [u8]) -> u32 {
+    let info_code = file_reference_info_check(reference)
+    if info_code != FILE_OK { return info_code }
+    if flags == 0 || flags > FILE_NAME_FLAG_MASK {
+        return FILE_ERR_NAME_FLAGS
+    }
+    if flags == (FILE_NAME_DIRECTORY | FILE_NAME_EXTENSION) {
+        return FILE_ERR_NAME_FLAGS
+    }
+    if (flags & FILE_NAME_DIRECTORY) != 0 &&
+        (flags & FILE_NAME_PARENT_DIRECTORY) != 0
+    {
+        return FILE_ERR_NAME_FLAGS
+    }
+    let cap = file_path_capacity(name)
+    if cap == 0 { return FILE_ERR_BUFFER }
+    let ref_path = reference.path
+    let full_path: [u8; 256] = [0; 256]
+    let path_code = file_location_get_full_path(reference.location, ref_path,
+        mut full_path)
+    if path_code != FILE_OK { return path_code }
+    let has_filename = (reference.flags & FILE_REFERENCE_HAS_FILENAME) != 0
+    let split = file_path_split(mut full_path, has_filename)
+    if split.code != FILE_OK { return split.code }
+    name[0] = 0
+    if (flags & FILE_NAME_DIRECTORY) != 0 {
+        let start = split.directory.to_u64()
+        let code = file_path_add_name(mut name,
+            full_path[start..start + split.directory_length.to_u64()])
+        if code != FILE_OK { return code }
+    }
+    if (flags & FILE_NAME_PARENT_DIRECTORY) != 0 {
+        let start = split.parent_directory.to_u64()
+        let code = file_path_add_name(mut name,
+            full_path[start..start + split.parent_directory_length.to_u64()])
+        if code != FILE_OK { return code }
+    }
+    if (flags & FILE_NAME_FILENAME) != 0 {
+        let start = split.filename.to_u64()
+        let code = file_path_add_name(mut name,
+            full_path[start..start + split.filename_length.to_u64()])
+        if code != FILE_OK { return code }
+    }
+    if (flags & FILE_NAME_EXTENSION) != 0 {
+        let start = split.extension.to_u64()
+        let code = file_path_add_extension(mut name,
+            full_path[start..start + split.extension_length.to_u64()])
+        if code != FILE_OK { return code }
+    }
+    FILE_OK
+}
+
+pub fn file_references_equal(reference0: FileReferenceInfo,
+                             reference1: FileReferenceInfo) -> bool {
+    if file_reference_info_check(reference0) != FILE_OK ||
+        file_reference_info_check(reference1) != FILE_OK
+    {
+        return false
+    }
+    if reference0.location != reference1.location { return false }
+    let length0 = file_path_c_length(reference0.path)
+    let length1 = file_path_c_length(reference1.path)
+    if length0 < 0 || length1 < 0 || length0 != length1 { return false }
+    let i: u64 = 0
+    while i < length0.to_u64() {
+        if reference0.path[i] != reference1.path[i] { return false }
+        i += 1
+    }
+    true
+}
+
+pub fn file_compare_last_modification_dates(date0: FileLastModificationDate,
+                                            date1: FileLastModificationDate) -> i32 {
+    let i: u64 = 0
+    while i < 8 {
+        if date0.data[i] < date1.data[i] { return -1 }
+        if date0.data[i] > date1.data[i] { return 1 }
+        i += 1
+    }
+    0
+}
+
+// ---- find-files policy ----
+
+pub fn find_files_flags_valid(flags: u32) -> bool {
+    flags <= FILE_FIND_FLAG_MASK
+}
+
+pub fn find_files_prepare(flags: u32, directory: FileReferenceInfo,
+                          maximum_count: i32) -> u32 {
+    if !find_files_flags_valid(flags) { return FILE_ERR_FLAGS }
+    let code = file_reference_info_check(directory)
+    if code != FILE_OK { return code }
+    if (directory.flags & FILE_REFERENCE_HAS_FILENAME) != 0 {
+        return FILE_ERR_HAS_FILENAME
+    }
+    if maximum_count <= 0 { return FILE_ERR_ARGUMENT }
+    FILE_OK
+}
+
+pub fn find_files_count(maximum_count: i32, available_count: i32) -> i32 {
+    if maximum_count <= 0 || available_count <= 0 { return 0 }
+    if available_count > maximum_count { maximum_count } else { available_count }
+}
+
+// files.c directory_create_or_delete_contents: an existing directory has its
+// entries removed, otherwise the directory is created.
+pub fn directory_ensure_action(exists: bool) -> u32 {
+    if exists { TAG_FILES_DIRECTORY_DELETE_CONTENTS } else { TAG_FILES_DIRECTORY_CREATE }
+}
+
+// ---- stream position / EOF / read / write bounds (files_windows.c) ----
+
+fn file_stream_empty() -> FileStream {
+    FileStream {
+        open: false, can_read: false, can_write: false, append: false,
+        position: 0, eof: 0,
+    }
+}
+
+pub fn file_open_flags_check(flags: u32) -> u32 {
+    if flags > FILE_PERMISSION_MASK { return FILE_ERR_FLAGS }
+    if (flags & (FILE_PERMISSION_READ | FILE_PERMISSION_WRITE)) == 0 {
+        return FILE_ERR_PERMISSION
+    }
+    if (flags & FILE_PERMISSION_APPEND) != 0 &&
+        (flags & FILE_PERMISSION_WRITE) == 0
+    {
+        return FILE_ERR_PERMISSION
+    }
+    FILE_OK
+}
+
+// Models a successful host file_open: validates permission flags and sets
+// the initial position (at EOF for append, else zero).
+pub fn file_stream_open(flags: u32, file_size: u32) -> FileStreamResult {
+    let empty = file_stream_empty()
+    let code = file_open_flags_check(flags)
+    if code != FILE_OK { return FileStreamResult { code: code, stream: empty } }
+    let stream = FileStream {
+        open: true,
+        can_read: (flags & FILE_PERMISSION_READ) != 0,
+        can_write: (flags & FILE_PERMISSION_WRITE) != 0,
+        append: (flags & FILE_PERMISSION_APPEND) != 0,
+        position: if (flags & FILE_PERMISSION_APPEND) != 0 { file_size } else { 0 },
+        eof: file_size,
+    }
+    FileStreamResult { code: FILE_OK, stream: stream }
+}
+
+pub fn file_stream_close(mut stream: FileStream) -> u32 {
+    if !stream.open { return FILE_ERR_NOT_OPEN }
+    stream.open = false
+    stream.can_read = false
+    stream.can_write = false
+    stream.append = false
+    stream.position = 0
+    stream.eof = 0
+    FILE_OK
+}
+
+pub fn file_stream_get_position(stream: FileStream) -> FileSizeResult {
+    if !stream.open { return FileSizeResult { code: FILE_ERR_NOT_OPEN, size: 0 } }
+    FileSizeResult { code: FILE_OK, size: stream.position }
+}
+
+pub fn file_stream_set_position(mut stream: FileStream, position: u32) -> u32 {
+    if !stream.open { return FILE_ERR_NOT_OPEN }
+    if position == 0xffffffff { return FILE_ERR_POSITION }
+    stream.position = position
+    FILE_OK
+}
+
+pub fn file_stream_get_eof(stream: FileStream) -> FileSizeResult {
+    if !stream.open { return FileSizeResult { code: FILE_ERR_NOT_OPEN, size: 0 } }
+    FileSizeResult { code: FILE_OK, size: stream.eof }
+}
+
+pub fn file_stream_set_eof(mut stream: FileStream, position: u32) -> u32 {
+    if !stream.open { return FILE_ERR_NOT_OPEN }
+    if !stream.can_write { return FILE_ERR_PERMISSION }
+    stream.position = position
+    stream.eof = position
+    FILE_OK
+}
+
+pub fn file_stream_read_check(stream: FileStream, count: u32,
+                              buffer_len: u64) -> u32 {
+    if !stream.open { return FILE_ERR_NOT_OPEN }
+    if !stream.can_read { return FILE_ERR_PERMISSION }
+    if buffer_len < count.to_u64() { return FILE_ERR_BUFFER }
+    if stream.position > stream.eof { return FILE_ERR_POSITION }
+    if count > stream.eof - stream.position { return FILE_ERR_EOF }
+    FILE_OK
+}
+
+pub fn file_stream_write_check(stream: FileStream, count: u32,
+                               buffer_len: u64) -> u32 {
+    if !stream.open { return FILE_ERR_NOT_OPEN }
+    if !stream.can_write { return FILE_ERR_PERMISSION }
+    if buffer_len < count.to_u64() { return FILE_ERR_BUFFER }
+    if stream.position.to_u64() + count.to_u64() > 0xffffffff {
+        return FILE_ERR_OVERFLOW
+    }
+    FILE_OK
+}
+
+// Synthetic buffer read: validates the stream/bounds then copies `count`
+// bytes from the caller-owned file image. The host replaces the copy with
+// ReadFile while keeping the same checks/result contract.
+pub fn file_stream_read(mut stream: FileStream, file_bytes: [u8],
+                        mut buffer: [u8], count: u32) -> FileTransferResult {
+    let code = file_stream_read_check(stream, count, buffer.len())
+    if code != FILE_OK { return FileTransferResult { code: code, count: 0 } }
+    if stream.eof.to_u64() > file_bytes.len() {
+        return FileTransferResult { code: FILE_ERR_FILE_SIZE, count: 0 }
+    }
+    let source = stream.position.to_u64()
+    let i: u64 = 0
+    while i < count.to_u64() {
+        buffer[i] = file_bytes[source + i]
+        i += 1
+    }
+    stream.position += count
+    FileTransferResult { code: FILE_OK, count: count }
+}
+
+// Synthetic buffer write: validates the stream/bounds then copies `count`
+// bytes into the caller-owned file image, growing EOF to the new position.
+pub fn file_stream_write(mut stream: FileStream, mut file_bytes: [u8],
+                         buffer: [u8], count: u32) -> FileTransferResult {
+    let code = file_stream_write_check(stream, count, buffer.len())
+    if code != FILE_OK { return FileTransferResult { code: code, count: 0 } }
+    let end = stream.position.to_u64() + count.to_u64()
+    if end > file_bytes.len() {
+        return FileTransferResult { code: FILE_ERR_BUFFER, count: 0 }
+    }
+    let target = stream.position.to_u64()
+    if stream.position > stream.eof {
+        file_zero_range(mut file_bytes, stream.eof.to_u64(),
+            (stream.position - stream.eof).to_u64())
+    }
+    let i: u64 = 0
+    while i < count.to_u64() {
+        file_bytes[target + i] = buffer[i]
+        i += 1
+    }
+    stream.position = end.to_u32()
+    if stream.position > stream.eof { stream.eof = stream.position }
+    FileTransferResult { code: FILE_OK, count: count }
+}
+
+// file_printf's write-then-position-EOF policy over caller-owned byte storage;
+// formatting itself stays at the host boundary. The write extends as usual,
+// then EOF is set to the resulting position, truncating any trailing old data.
+pub fn file_stream_write_text(mut stream: FileStream, mut file_bytes: [u8],
+                              text: [u8]) -> FileTransferResult {
+    if text.len() > 0xffffffff {
+        return FileTransferResult { code: FILE_ERR_OVERFLOW, count: 0 }
+    }
+    let written = file_stream_write(mut stream, mut file_bytes, text,
+        text.len().to_u32())
+    if written.code != FILE_OK { return written }
+    let eof_code = file_stream_set_eof(mut stream, stream.position)
+    if eof_code != FILE_OK {
+        return FileTransferResult { code: eof_code, count: written.count }
+    }
+    written
+}
+
+pub fn file_stream_read_from_position(mut stream: FileStream, file_bytes: [u8],
+                                      position: u32, count: u32,
+                                      mut buffer: [u8]) -> FileTransferResult {
+    let position_code = file_stream_set_position(mut stream, position)
+    if position_code != FILE_OK {
+        return FileTransferResult { code: position_code, count: 0 }
+    }
+    file_stream_read(mut stream, file_bytes, mut buffer, count)
+}
+
+pub fn file_stream_write_to_position(mut stream: FileStream, mut file_bytes: [u8],
+                                     position: u32, count: u32,
+                                     buffer: [u8]) -> FileTransferResult {
+    let position_code = file_stream_set_position(mut stream, position)
+    if position_code != FILE_OK {
+        return FileTransferResult { code: position_code, count: 0 }
+    }
+    file_stream_write(mut stream, mut file_bytes, buffer, count)
+}
+
+// file_read_into_memory's bounds policy over a caller-owned destination:
+// file_size bytes are copied; the host owns allocation and file I/O.
+pub fn file_read_into_memory(source: [u8], file_size: u32,
+                             mut out: [u8]) -> FileReadResult {
+    if file_size.to_u64() > source.len() {
+        return FileReadResult { code: FILE_ERR_FILE_SIZE, size: 0 }
+    }
+    if file_size.to_u64() > out.len() {
+        return FileReadResult { code: FILE_ERR_BUFFER, size: file_size }
+    }
+    let i: u64 = 0
+    while i < file_size.to_u64() {
+        out[i] = source[i]
+        i += 1
+    }
+    FileReadResult { code: FILE_OK, size: file_size }
+}
+
+// ---- datastore entry table (files.c) ----
+
+pub fn file_datastore_field_name_valid(field_name: [u8]) -> u32 {
+    let length = file_u8_length(field_name)
+    if length == 0 { return FILE_ERR_FIELD_NAME }
+    if length >= FILE_DATASTORE_MAX_FIELD_NAME_SIZE.to_u64() {
+        return FILE_ERR_FIELD_TOO_LONG
+    }
+    FILE_OK
+}
+
+pub fn file_datastore_data_length_valid(length: i32) -> u32 {
+    if length < 0 || length.to_u32() >= FILE_DATASTORE_MAX_DATA_SIZE {
+        return FILE_ERR_DATA_SIZE
+    }
+    FILE_OK
+}
+
+fn file_datastore_entry_offset(index: u32) -> u64 {
+    index.to_u64() * FILE_DATASTORE_ENTRY_BYTES.to_u64()
+}
+
+pub fn file_datastore_read(data: [u8], file_size: u32, field_name: [u8],
+                           mut out: [u8], length: i32) -> DatastoreResult {
+    let none = DatastoreResult {
+        code: FILE_OK, found: false, entry_index: -1, recreated: false,
+    }
+    let field_code = file_datastore_field_name_valid(field_name)
+    if field_code != FILE_OK { none.code = field_code; return none }
+    let length_code = file_datastore_data_length_valid(length)
+    if length_code != FILE_OK { none.code = length_code; return none }
+    if data.len() < FILE_DATASTORE_BYTES.to_u64() {
+        none.code = FILE_ERR_BUFFER
+        return none
+    }
+    if file_size != FILE_DATASTORE_BYTES {
+        none.code = FILE_ERR_FILE_SIZE
+        return none
+    }
+    if out.len() < length.to_u32().to_u64() {
+        none.code = FILE_ERR_BUFFER
+        return none
+    }
+    let field_length = file_u8_length(field_name)
+    let entry: u32 = 0
+    while entry < FILE_DATASTORE_ENTRIES {
+        let offset = file_datastore_entry_offset(entry)
+        let name_length = file_fixed_c_length(data, offset,
+            FILE_DATASTORE_MAX_FIELD_NAME_SIZE.to_u64())
+        if name_length < 0 {
+            none.code = FILE_ERR_DATASTORE_NAME
+            none.entry_index = entry.to_i32()
+            return none
+        }
+        if name_length == 0 { break }
+        if name_length.to_u64() == field_length {
+            let matches = true
+            let i: u64 = 0
+            while i < field_length {
+                if data[offset + i] != field_name[i] { matches = false; i = field_length }
+                else { i += 1 }
+            }
+            if matches {
+                let data_offset = offset +
+                    FILE_DATASTORE_MAX_FIELD_NAME_SIZE.to_u64()
+                let j: u64 = 0
+                while j < length.to_u32().to_u64() {
+                    out[j] = data[data_offset + j]
+                    j += 1
+                }
+                none.code = FILE_OK
+                none.found = true
+                none.entry_index = entry.to_i32()
+                return none
+            }
+        }
+        entry += 1
+    }
+    none.code = FILE_ERR_DATASTORE_NOT_FOUND
+    none
+}
+
+// Writes/updates one datastore field in the caller-owned table buffer. When
+// file_size is not FILE_DATASTORE_BYTES the C path treats the file as absent
+// or damaged: recreated is set, the table is zeroed and the host owns the
+// matching delete/recreate file step. `found` reports whether an existing
+// field entry was updated (otherwise a new entry was filled).
+pub fn file_datastore_write(mut data: [u8], file_size: u32,
+                            field_name: [u8], value: [u8],
+                            length: i32) -> DatastoreResult {
+    let none = DatastoreResult {
+        code: FILE_OK, found: false, entry_index: -1, recreated: false,
+    }
+    let field_code = file_datastore_field_name_valid(field_name)
+    if field_code != FILE_OK { none.code = field_code; return none }
+    let length_code = file_datastore_data_length_valid(length)
+    if length_code != FILE_OK { none.code = length_code; return none }
+    if data.len() < FILE_DATASTORE_BYTES.to_u64() {
+        none.code = FILE_ERR_BUFFER
+        return none
+    }
+    if value.len() < length.to_u32().to_u64() {
+        none.code = FILE_ERR_BUFFER
+        return none
+    }
+    let field_length = file_u8_length(field_name)
+    if file_size != FILE_DATASTORE_BYTES {
+        file_zero_range(mut data, 0, FILE_DATASTORE_BYTES.to_u64())
+        none.recreated = true
+    }
+    let entry: u32 = 0
+    while entry < FILE_DATASTORE_ENTRIES {
+        let offset = file_datastore_entry_offset(entry)
+        let name_length = file_fixed_c_length(data, offset,
+            FILE_DATASTORE_MAX_FIELD_NAME_SIZE.to_u64())
+        if name_length < 0 {
+            none.code = FILE_ERR_DATASTORE_NAME
+            none.entry_index = entry.to_i32()
+            return none
+        }
+        let available = name_length == 0
+        let matches = name_length.to_u64() == field_length
+        if matches {
+            let i: u64 = 0
+            while i < field_length {
+                if data[offset + i] != field_name[i] { matches = false; i = field_length }
+                else { i += 1 }
+            }
+        }
+        if available || matches {
+            let i: u64 = 0
+            while i < field_length {
+                data[offset + i] = field_name[i]
+                i += 1
+            }
+            data[offset + field_length] = 0
+            let data_offset = offset +
+                FILE_DATASTORE_MAX_FIELD_NAME_SIZE.to_u64()
+            let j: u64 = 0
+            while j < length.to_u32().to_u64() {
+                data[data_offset + j] = value[j]
+                j += 1
+            }
+            none.code = FILE_OK
+            none.found = matches
+            none.entry_index = entry.to_i32()
+            return none
+        }
+        entry += 1
+    }
+    none.code = FILE_ERR_DATASTORE_FULL
+    none
+}
+
+// ---- test helpers ----
+
+fn tf_set_path(mut path: [u8], text: [u8]) {
+    let i: u64 = 0
+    while i < path.len() {
+        path[i] = 0
+        i += 1
+    }
+    i = 0
+    while i < text.len() {
+        path[i] = text[i]
+        i += 1
+    }
+}
+
+fn tf_equals_at(bytes: [u8], start: u64, text: [u8]) -> bool {
+    if start + text.len() > bytes.len() { return false }
+    let i: u64 = 0
+    while i < text.len() {
+        if bytes[start + i] != text[i] { return false }
+        i += 1
+    }
+    true
+}
+
+fn tf_test_reference(path: [u8], directory: bool) -> FileReferenceInfo {
+    let result = file_reference_create_from_path(path, directory)
+    assert result.code == FILE_OK
+    result.reference
+}
+
+test "file path composition splitting and full paths" {
+    let path: [u8; 256] = [0; 256]
+    assert file_path_add_name(mut path, b"") == FILE_OK
+    assert path[0] == 0
+    assert file_path_add_name(mut path, b"maps") == FILE_OK
+    assert tf_equals_at(path, 0, b"maps") && path[4] == 0
+    assert file_path_add_name(mut path, b"level.map") == FILE_OK
+    assert tf_equals_at(path, 0, b"maps\\level.map") && path[15] == 0
+    assert file_path_add_extension(mut path, b"txt") == FILE_OK
+    assert tf_equals_at(path, 0, b"maps\\level.map.txt") && path[19] == 0
+    assert file_path_remove_name(mut path) == FILE_OK
+    assert tf_equals_at(path, 0, b"maps") && path[4] == 0
+
+    let split_path: [u8; 256] = [0; 256]
+    tf_set_path(mut split_path, b"maps\\level.map")
+    let split = file_path_split(mut split_path, true)
+    assert split.code == FILE_OK
+    assert split.directory_length == 4 &&
+        tf_equals_at(split_path, split.directory.to_u64(), b"maps")
+    assert split.filename_length == 5 &&
+        tf_equals_at(split_path, split.filename.to_u64(), b"level")
+    assert split.extension_length == 3 &&
+        tf_equals_at(split_path, split.extension.to_u64(), b"map")
+    assert split.parent_directory_length == 0
+    assert split_path[4] == 0 && split_path[10] == 0
+
+    let no_extension: [u8; 256] = [0; 256]
+    tf_set_path(mut no_extension, b"dir\\file")
+    let no_ext = file_path_split(mut no_extension, true)
+    assert no_ext.code == FILE_OK && no_ext.filename_length == 4
+    assert no_ext.extension_length == 0
+    assert tf_equals_at(no_extension, no_ext.filename.to_u64(), b"file")
+
+    let nested: [u8; 256] = [0; 256]
+    tf_set_path(mut nested, b"a\\b\\c.map")
+    let nested_split = file_path_split(mut nested, true)
+    assert nested_split.code == FILE_OK
+    assert tf_equals_at(nested, nested_split.directory.to_u64(), b"a\\b")
+    assert tf_equals_at(nested, nested_split.parent_directory.to_u64(), b"b")
+    assert tf_equals_at(nested, nested_split.filename.to_u64(), b"c")
+    assert tf_equals_at(nested, nested_split.extension.to_u64(), b"map")
+
+    let bare: [u8; 256] = [0; 256]
+    tf_set_path(mut bare, b"file.ext")
+    let bare_split = file_path_split(mut bare, true)
+    assert bare_split.code == FILE_OK && bare_split.directory_length == 0
+    assert tf_equals_at(bare, bare_split.filename.to_u64(), b"file")
+    assert tf_equals_at(bare, bare_split.extension.to_u64(), b"ext")
+
+    let directories: [u8; 256] = [0; 256]
+    tf_set_path(mut directories, b"a\\b\\c")
+    let dir_split = file_path_split(mut directories, false)
+    assert dir_split.code == FILE_OK
+    assert tf_equals_at(directories, dir_split.directory.to_u64(), b"a\\b\\c")
+    assert tf_equals_at(directories, dir_split.parent_directory.to_u64(), b"c")
+
+    let unterminated: [u8; 4] = [97, 98, 99, 100]
+    assert file_path_add_name(mut unterminated, b"x") == FILE_ERR_PATH_TERMINATOR
+    let full: [u8; 256] = [0; 256]
+    assert file_location_get_full_path(FILE_REFERENCE_LOCATION_APPLICATION,
+        b"maps\\a", mut full) == FILE_OK
+    assert tf_equals_at(full, 0, b"d:\\maps\\a") && full[9] == 0
+    let absolute: [u8; 256] = [0; 256]
+    assert file_location_get_full_path(FILE_REFERENCE_LOCATION_ABSOLUTE,
+        b"Z:\\dir\\file", mut absolute) == FILE_OK
+    assert tf_equals_at(absolute, 0, b"Z:\\dir\\file")
+    let short_path: [u8; 256] = [0; 256]
+    assert file_location_get_full_path(FILE_REFERENCE_LOCATION_CD,
+        b"A:", mut short_path) == FILE_OK
+    assert tf_equals_at(short_path, 0, b"d:\\A:") && short_path[5] == 0
+
+    let long_name: [u8; 256] = [97; 256]
+    let long_path: [u8; 256] = [0; 256]
+    assert file_path_add_name(mut long_path, long_name) == FILE_ERR_PATH_LENGTH
+    let tiny: [u8; 4] = [0; 4]
+    assert file_path_add_name(mut tiny, b"abcd") == FILE_ERR_BUFFER
+}
+
+test "file references locations names and volumes" {
+    let volumes: [u8; 768] = [0; 768]
+    assert file_location_set_volume(0, b"vol", mut volumes) == FILE_ERR_LOCATION
+    assert file_location_set_volume(1, b"vol", mut volumes) == FILE_OK
+    assert tf_equals_at(volumes, 256, b"vol") && volumes[259] == 0
+    assert file_location_set_volume(1, b"other", mut volumes) == FILE_ERR_VOLUME_OCCUPIED
+    assert file_location_set_volume(3, b"vol", mut volumes) == FILE_ERR_LOCATION
+    let small_volumes: [u8; 8] = [0; 8]
+    assert file_location_set_volume(1, b"vol", mut small_volumes) == FILE_ERR_BUFFER
+    let long_volume: [u8; 256] = [97; 256]
+    assert file_location_set_volume(2, long_volume, mut volumes) == FILE_ERR_PATH_LENGTH
+    assert file_location_is_valid(-5) && !file_location_range_valid(3)
+
+    let dir = tf_test_reference(b"maps", true)
+    assert dir.location == FILE_REFERENCE_NONE_LOCATION
+    assert dir.signature == FILE_REFERENCE_SIGNATURE
+    assert tf_equals_at(dir.path, 0, b"maps")
+    assert (dir.flags & FILE_REFERENCE_HAS_FILENAME) == 0
+
+    let file = tf_test_reference(b"level.map", false)
+    assert (file.flags & FILE_REFERENCE_HAS_FILENAME) != 0
+    assert file_reference_add_directory(mut file, b"maps") == FILE_ERR_HAS_FILENAME
+    let added: [u8; 256] = [0; 256]
+    assert file_reference_get_name(dir, FILE_NAME_DIRECTORY, mut added) == FILE_OK
+    assert tf_equals_at(added, 0, b"d:\\maps") && added[7] == 0
+    let filename: [u8; 256] = [0; 256]
+    assert file_reference_get_name(file, FILE_NAME_FILENAME, mut filename) == FILE_OK
+    assert tf_equals_at(filename, 0, b"level") && filename[5] == 0
+    let extension: [u8; 256] = [0; 256]
+    assert file_reference_get_name(file, FILE_NAME_EXTENSION, mut extension) == FILE_OK
+    assert tf_equals_at(extension, 0, b"map") && extension[3] == 0
+    assert file_reference_get_name(file, FILE_NAME_DIRECTORY | FILE_NAME_EXTENSION,
+        mut extension) == FILE_ERR_NAME_FLAGS
+    assert file_reference_get_name(file, 0, mut extension) == FILE_ERR_NAME_FLAGS
+    assert file_reference_get_name(file, FILE_NAME_DIRECTORY | FILE_NAME_PARENT_DIRECTORY,
+        mut extension) == FILE_ERR_NAME_FLAGS
+    let renamed = file
+    assert file_reference_set_name(mut renamed, b"other.map") == FILE_OK
+    assert tf_equals_at(renamed.path, 0, b"other.map")
+    let ref_dir_file = tf_test_reference(b"maps\\level.map", false)
+    let out_dir: [u8; 256] = [0; 256]
+    assert file_reference_get_name(ref_dir_file, FILE_NAME_DIRECTORY, mut out_dir) == FILE_OK
+    assert tf_equals_at(out_dir, 0, b"d:\\maps")
+    let out_parent: [u8; 256] = [0; 256]
+    assert file_reference_get_name(ref_dir_file, FILE_NAME_PARENT_DIRECTORY,
+        mut out_parent) == FILE_OK
+    assert tf_equals_at(out_parent, 0, b"maps") && out_parent[4] == 0
+    let out_both: [u8; 256] = [0; 256]
+    assert file_reference_get_name(ref_dir_file,
+        FILE_NAME_DIRECTORY | FILE_NAME_FILENAME | FILE_NAME_EXTENSION,
+        mut out_both) == FILE_OK
+    assert tf_equals_at(out_both, 0, b"d:\\maps\\level.map")
+    let equal_ref = file_references_equal(ref_dir_file, ref_dir_file)
+    assert equal_ref && !file_references_equal(file, dir)
+
+    let bad_signature = file
+    bad_signature.signature = 0
+    assert file_reference_get_info(bad_signature).code == FILE_ERR_SIGNATURE
+    let bad_flags = file
+    bad_flags.flags = 2
+    assert file_reference_get_info(bad_flags).code == FILE_ERR_FLAGS
+    let bad_location = file
+    bad_location.location = 9
+    assert file_reference_get_info(bad_location).code == FILE_ERR_LOCATION
+    assert file_reference_create(9).code == FILE_ERR_LOCATION
+    assert file_reference_create(FILE_REFERENCE_NONE_LOCATION).code == FILE_OK
+    let located = file
+    located.location = FILE_REFERENCE_LOCATION_CD
+    assert file_reference_get_location(located).code == FILE_OK
+    assert file_reference_get_location(located).location == FILE_REFERENCE_LOCATION_CD
+    assert file_reference_get_location(bad_location).code == FILE_ERR_LOCATION
+
+    let find_dir = tf_test_reference(b"maps", true)
+    assert find_files_prepare(FILE_FIND_RECURSIVE, find_dir, 4) == FILE_OK
+    assert find_files_prepare(8, find_dir, 4) == FILE_ERR_FLAGS
+    assert find_files_prepare(0, find_dir, 0) == FILE_ERR_ARGUMENT
+    assert find_files_prepare(0, file, 4) == FILE_ERR_HAS_FILENAME
+    assert find_files_count(4, 10) == 4 && find_files_count(4, 2) == 2
+    assert find_files_count(0, 2) == 0
+
+    let date_a = FileLastModificationDate { data: [0; 8] }
+    let date_b = FileLastModificationDate { data: [0, 0, 0, 0, 0, 0, 0, 1] }
+    assert file_compare_last_modification_dates(date_a, date_b) == -1
+    assert file_compare_last_modification_dates(date_b, date_a) == 1
+    assert file_compare_last_modification_dates(date_a, date_a) == 0
+}
+
+test "file streams enforce permissions positions and bounds" {
+    assert file_open_flags_check(0) == FILE_ERR_PERMISSION
+    assert file_open_flags_check(8) == FILE_ERR_FLAGS
+    assert file_open_flags_check(FILE_PERMISSION_READ | FILE_PERMISSION_APPEND) == FILE_ERR_PERMISSION
+    assert file_open_flags_check(FILE_PERMISSION_READ | FILE_PERMISSION_WRITE) == FILE_OK
+
+    let file_bytes: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    let opened = file_stream_open(FILE_PERMISSION_READ | FILE_PERMISSION_WRITE, 16)
+    assert opened.code == FILE_OK && opened.stream.open
+    assert opened.stream.position == 0 && opened.stream.eof == 16
+    let stream = opened.stream
+    let out: [u8; 8] = [0; 8]
+    let read = file_stream_read(mut stream, file_bytes, mut out, 8)
+    assert read.code == FILE_OK && read.count == 8
+    assert stream.position == 8 && out[0] == 0 && out[7] == 7
+    assert file_stream_get_position(stream).size == 8
+    assert file_stream_get_eof(stream).size == 16
+    let out16: [u8; 16] = [0; 16]
+    assert file_stream_read(mut stream, file_bytes, mut out16, 9).code == FILE_ERR_EOF
+    assert file_stream_read(mut stream, file_bytes, mut out, 8).count == 8
+    assert stream.position == 16
+    let at_six = file_stream_read_from_position(mut stream, file_bytes, 6, 2, mut out)
+    assert at_six.code == FILE_OK && out[0] == 6 && out[1] == 7
+    assert stream.position == 8
+    let overshoot: [u8; 16] = [0; 16]
+    assert file_stream_read_from_position(mut stream, file_bytes, 10, 8, mut overshoot).code == FILE_ERR_EOF
+    let too_small: [u8; 4] = [0; 4]
+    assert file_stream_read(mut stream, file_bytes, mut too_small, 5).code == FILE_ERR_BUFFER
+
+    let write_stream: [u8; 16] = [0; 16]
+    let value: [u8; 4] = [9, 8, 7, 6]
+    assert file_stream_set_position(mut stream, 4) == FILE_OK
+    let written = file_stream_write(mut stream, mut write_stream, value, 4)
+    assert written.code == FILE_OK && written.count == 4
+    assert stream.position == 8 && stream.eof == 16
+    let wrote = file_stream_write_to_position(mut stream, mut write_stream, 14, 2, value)
+    assert wrote.code == FILE_OK && stream.position == 16 && stream.eof == 16
+    assert write_stream[14] == 9 && write_stream[15] == 8
+
+    let append_open = file_stream_open(FILE_PERMISSION_READ | FILE_PERMISSION_WRITE |
+        FILE_PERMISSION_APPEND, 16)
+    assert append_open.code == FILE_OK && append_open.stream.position == 16
+    let append_stream = append_open.stream
+    assert file_stream_write(mut append_stream, mut write_stream, value, 2).code == FILE_ERR_BUFFER
+    let extended: [u8; 32] = [0; 32]
+    let appended = file_stream_write(mut append_stream, mut extended, value, 4)
+    assert appended.code == FILE_OK && append_stream.position == 20 && append_stream.eof == 20
+    assert extended[16] == 9 && extended[19] == 6
+
+    let read_only = file_stream_open(FILE_PERMISSION_READ, 16).stream
+    assert file_stream_write(mut read_only, mut write_stream, value, 1).code == FILE_ERR_PERMISSION
+    assert file_stream_set_eof(mut read_only, 4) == FILE_ERR_PERMISSION
+    let write_only = file_stream_open(FILE_PERMISSION_WRITE, 16).stream
+    assert file_stream_read(mut write_only, file_bytes, mut out, 1).code == FILE_ERR_PERMISSION
+    assert file_stream_set_eof(mut write_only, 5) == FILE_OK && write_only.eof == 5
+    let overflow_stream = file_stream_open(FILE_PERMISSION_WRITE, 16).stream
+    assert file_stream_set_position(mut overflow_stream, 0xffffffff) == FILE_ERR_POSITION
+    assert file_stream_set_position(mut overflow_stream, 0xfffffffe) == FILE_OK
+    assert file_stream_write(mut overflow_stream, mut extended, value, 2).code == FILE_ERR_OVERFLOW
+    let gap_file: [u8; 8] = [9; 8]
+    let gap_stream = file_stream_open(FILE_PERMISSION_WRITE, 4).stream
+    assert file_stream_set_position(mut gap_stream, 6) == FILE_OK
+    assert file_stream_write(mut gap_stream, mut gap_file, value, 2).code == FILE_OK
+    assert gap_file[4] == 0 && gap_file[5] == 0
+    assert gap_file[6] == 9 && gap_file[7] == 8 && gap_stream.eof == 8
+    let closed = file_stream_close(mut stream)
+    assert closed == FILE_OK && !stream.open
+    assert file_stream_get_eof(stream).code == FILE_ERR_NOT_OPEN
+    assert file_stream_read(mut stream, file_bytes, mut out, 1).code == FILE_ERR_NOT_OPEN
+    assert file_stream_close(mut stream) == FILE_ERR_NOT_OPEN
+
+    let source: [u8; 8] = [10, 11, 12, 13, 14, 15, 16, 17]
+    let copy: [u8; 8] = [0; 8]
+    let loaded = file_read_into_memory(source, 6, mut copy)
+    assert loaded.code == FILE_OK && loaded.size == 6 && copy[5] == 15
+    let small_copy: [u8; 4] = [0; 4]
+    let short_copy = file_read_into_memory(source, 6, mut small_copy)
+    assert short_copy.code == FILE_ERR_BUFFER && short_copy.size == 6
+    assert file_read_into_memory(source, 12, mut copy).code == FILE_ERR_FILE_SIZE
+}
+
+test "file datastore reads writes and validates entry table" {
+    assert file_datastore_field_name_valid(b"") == FILE_ERR_FIELD_NAME
+    assert file_datastore_field_name_valid(b"field") == FILE_OK
+    let long_field: [u8; 255] = [97; 255]
+    assert file_datastore_field_name_valid(long_field) == FILE_ERR_FIELD_TOO_LONG
+    assert file_datastore_data_length_valid(-1) == FILE_ERR_DATA_SIZE
+    assert file_datastore_data_length_valid(0) == FILE_OK
+    assert file_datastore_data_length_valid(254) == FILE_OK
+    assert file_datastore_data_length_valid(255) == FILE_ERR_DATA_SIZE
+
+    let store: [u8; 102000] = [0; 102000]
+    let out: [u8; 8] = [0; 8]
+    assert file_datastore_read(store, 102000, b"alpha", mut out, 3).code ==
+        FILE_ERR_DATASTORE_NOT_FOUND
+    let written = file_datastore_write(mut store, 0, b"alpha", b"\x01\x02\x03", 3)
+    assert written.code == FILE_OK && !written.found && written.recreated
+    assert written.entry_index == 0
+    let read = file_datastore_read(store, 102000, b"alpha", mut out, 3)
+    assert read.code == FILE_OK && read.found && read.entry_index == 0
+    assert out[0] == 1 && out[1] == 2 && out[2] == 3
+
+    let beta = file_datastore_write(mut store, 102000, b"beta", b"\x09\x08", 2)
+    assert beta.code == FILE_OK && !beta.found && beta.entry_index == 1
+    let second = file_datastore_read(store, 102000, b"beta", mut out, 2)
+    assert second.code == FILE_OK && second.found && out[0] == 9 && out[1] == 8
+    let updated = file_datastore_write(mut store, 102000, b"alpha", b"\x07\x06\x05\x04", 4)
+    assert updated.code == FILE_OK && updated.found && updated.entry_index == 0
+    let reread = file_datastore_read(store, 102000, b"alpha", mut out, 4)
+    assert reread.code == FILE_OK && reread.found && out[3] == 4
+    assert file_datastore_read(store, 1000, b"alpha", mut out, 4).code == FILE_ERR_FILE_SIZE
+    assert file_datastore_read(store, 102000, b"", mut out, 4).code == FILE_ERR_FIELD_NAME
+    assert file_datastore_read(store, 102000, b"alpha", mut out, 255).code == FILE_ERR_DATA_SIZE
+    let tiny_out: [u8; 1] = [0; 1]
+    assert file_datastore_read(store, 102000, b"alpha", mut tiny_out, 4).code == FILE_ERR_BUFFER
+    let two_values: [u8; 2] = [1, 2]
+    assert file_datastore_write(mut store, 102000, b"gamma", two_values, 3).code == FILE_ERR_BUFFER
+    let full_store: [u8; 102000] = [0; 102000]
+    let field: [u8; 2] = [65, 65]
+    let value: [u8; 1] = [7]
+    let index: u32 = 0
+    while index < FILE_DATASTORE_ENTRIES {
+        field[0] = (33 + index / 26).to_u8()
+        field[1] = (65 + index % 26).to_u8()
+        let existing_size = if index == 0 { 0 } else { FILE_DATASTORE_BYTES }
+        let entry = file_datastore_write(mut full_store, existing_size, field, value, 1)
+        assert entry.code == FILE_OK && entry.entry_index == index.to_i32()
+        index += 1
+    }
+    assert file_datastore_write(mut full_store, 102000, b"overflow", value, 1).code ==
+        FILE_ERR_DATASTORE_FULL
+    let first_field: [u8; 2] = [33, 65]
+    let stored_record = file_datastore_read(full_store, 102000, first_field, mut out, 1)
+    assert stored_record.code == FILE_OK && stored_record.found && out[0] == 7
+}
+
+test "file path boundaries and strip edge cases" {
+    assert TAG_FILES_STRING_LENGTH == 31
+    let max_path: [u8; 256] = [0; 256]
+    let max_name: [u8; 254] = [97; 254]
+    assert file_path_add_name(mut max_path, max_name) == FILE_OK
+    assert max_path[253] == 97 && max_path[254] == 0
+    let overlong_name: [u8; 255] = [97; 255]
+    let fresh_path: [u8; 256] = [0; 256]
+    assert file_path_add_name(mut fresh_path, overlong_name) == FILE_ERR_PATH_LENGTH
+
+    let leading: [u8; 256] = [0; 256]
+    tf_set_path(mut leading, b"\\lead.txt")
+    let leading_split = file_path_split(mut leading, true)
+    assert leading_split.code == FILE_OK && leading_split.directory_length == 0
+    assert tf_equals_at(leading, leading_split.filename.to_u64(), b"lead")
+    assert tf_equals_at(leading, leading_split.extension.to_u64(), b"txt")
+
+    let trailing_dot: [u8; 256] = [0; 256]
+    tf_set_path(mut trailing_dot, b"file.")
+    let trailing_split = file_path_split(mut trailing_dot, true)
+    assert trailing_split.code == FILE_OK && trailing_split.filename_length == 4
+    assert trailing_split.extension_length == 0
+    assert tf_equals_at(trailing_dot, trailing_split.filename.to_u64(), b"file")
+
+    let bare_name: [u8; 256] = [0; 256]
+    tf_set_path(mut bare_name, b"solo")
+    assert file_path_remove_name(mut bare_name) == FILE_OK && bare_name[0] == 0
+    assert directory_ensure_action(true) == TAG_FILES_DIRECTORY_DELETE_CONTENTS
+    assert directory_ensure_action(false) == TAG_FILES_DIRECTORY_CREATE
+
+    let path_bytes: [u8; 5] = [97, 92, 98, 46, 101]
+    assert tag_name_strip_path_offset(path_bytes) == 2
+    let no_slash: [u8; 3] = [97, 98, 99]
+    assert tag_name_strip_path_offset(no_slash) == 0
+    let trailing_separator: [u8; 3] = [97, 92, 0]
+    assert tag_name_strip_path_offset(trailing_separator[0..2]) == 2
+}
+
+test "file printf text writes and truncates at the new end" {
+    let content: [u8; 16] = [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
+    let opened = file_stream_open(FILE_PERMISSION_READ | FILE_PERMISSION_WRITE, 16)
+    assert opened.code == FILE_OK
+    let stream = opened.stream
+    assert file_stream_set_position(mut stream, 4) == FILE_OK
+    let written = file_stream_write_text(mut stream, mut content, b"XYZ")
+    assert written.code == FILE_OK && written.count == 3
+    assert stream.position == 7 && stream.eof == 7
+    assert content[3] == 68 && content[4] == 88 && content[5] == 89 &&
+        content[6] == 90
+    let out: [u8; 8] = [0; 8]
+    assert file_stream_read_from_position(mut stream, content, 0, 7, mut out).code == FILE_OK
+    assert out[4] == 88 && out[6] == 90
+    assert file_stream_read(mut stream, content, mut out, 8).code == FILE_ERR_EOF
+    let read_only = file_stream_open(FILE_PERMISSION_READ, 16).stream
+    assert file_stream_write_text(mut read_only, mut content, b"no").code == FILE_ERR_PERMISSION
+}
+
+test "file datastore rejects malformed entry names" {
+    let malformed: [u8; 102000] = [0; 102000]
+    let i: u64 = 0
+    while i < 255 {
+        malformed[i] = 65
+        i += 1
+    }
+    let out: [u8; 4] = [0; 4]
+    let read = file_datastore_read(malformed, 102000, b"alpha", mut out, 3)
+    assert read.code == FILE_ERR_DATASTORE_NAME && read.entry_index == 0
+    let write = file_datastore_write(mut malformed, 102000, b"alpha", b"xyz", 3)
+    assert write.code == FILE_ERR_DATASTORE_NAME && write.entry_index == 0
+}
+
+// files.c datastore entry points over the caller-owned table implementation.
+pub fn datastore_read(data: [u8], file_size: u32, field_name: [u8],
+                      mut value: [u8], length: i32) -> DatastoreResult {
+    file_datastore_read(data, file_size, field_name, mut value, length)
+}
+
+pub fn datastore_write(mut data: [u8], file_size: u32, field_name: [u8],
+                       value: [u8], length: i32) -> DatastoreResult {
+    file_datastore_write(mut data, file_size, field_name, value, length)
+}
+
+// files.c file_printf: format is already rendered by the caller (Blood has no
+// C variadic ABI); append it and move EOF to the new position.
+pub fn file_printf(mut stream: FileStream, mut file_bytes: [u8],
+                   text: [u8]) -> FileTransferResult {
+    let written = file_stream_write_text(mut stream, mut file_bytes, text)
+    if written.code != FILE_OK { return written }
+    let eof_code = file_stream_set_eof(mut stream, stream.position)
+    if eof_code != FILE_OK {
+        return FileTransferResult { code: eof_code, count: written.count }
+    }
+    written
+}

@@ -3,5 +3,7 @@ CompileFlags:
   Add:
     - "-I."
     - "-Ithird_party"
+    - "-Igames/halo_blood/app"
+    - "-Igames/halo_blood/app/third_party"
     - "-x"
     - "objective-c"

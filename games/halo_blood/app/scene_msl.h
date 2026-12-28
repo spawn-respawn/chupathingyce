@@ -1,4 +1,5 @@
-#ifdef __OBJC__ // NOLINT(no-reserved-identifiers): compiler-defined Objective-C macro
+#if defined(CHUPA_METAL)
+#import <Foundation/Foundation.h>
 static NSString *const shaders = @"#include <metal_stdlib>\n"
 "using namespace metal;\n"
 "struct Vertex { packed_float3 position; float u,v; uint rgb; float lu,lv; packed_float3 normal; uchar4 incident; };\n"

@@ -112,3 +112,40 @@ test "tag group and bounds policy checks data ranges and schema maxima" {
     assert !tag_reference_index_valid(3, 0, groups)
     assert tag_group_valid_tag(0x6f626a65) && !tag_group_valid_tag(0)
 }
+
+// Original tag_groups.h/tag_groups.c entry points. The caller-owned buffer
+// variants above and in tag_runtime.blood carry the detailed state.
+pub fn tag_empty_data(mut buffer: [u8]) -> u32 {
+    tag_runtime_empty_data_prepare(mut buffer)
+}
+
+pub fn verify_tag_reference(tags: [u8], base: u32,
+                            reference: TagRuntimeReference,
+                            instances: [TagRuntimeInstance], tag_count: i32,
+                            allow_salt: bool, ce_mode: bool) -> TagRuntimeReferenceCheck {
+    tag_runtime_verify_reference(tags, base, reference, instances, tag_count,
+        allow_salt, ce_mode)
+}
+
+pub fn tag_data_get_pointer(data: TagRuntimeData, offset: i32,
+                            size: i32) -> TagRuntimeDataAccess {
+    tag_runtime_data_pointer(data, offset, size)
+}
+
+pub fn tag_block_get_element_with_size(block: TagRuntimeBlock, index: i32,
+                                       element_size: i32) -> TagRuntimeBlockAccess {
+    tag_runtime_block_element(block, index, element_size)
+}
+
+pub fn tag_loaded(tags: [u8], base: u32, instances: [TagRuntimeInstance],
+                  tag_count: i32, group_tag: u32,
+                  name_address: u32) -> TagRuntimeLookup {
+    tag_runtime_tag_loaded(tags, base, instances, tag_count, group_tag, name_address)
+}
+
+pub fn tag_loaded_near(tags: [u8], base: u32, instances: [TagRuntimeInstance],
+                       tag_count: i32, group_tag: u32, name_address: u32,
+                       hint_index: i32) -> TagRuntimeLookup {
+    tag_runtime_tag_loaded_near(tags, base, instances, tag_count, group_tag,
+        name_address, hint_index)
+}

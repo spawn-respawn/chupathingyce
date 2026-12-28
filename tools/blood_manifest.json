@@ -5530,28 +5530,13 @@
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/tags/files.c",
-        "games/halo/tags/files_windows.c",
         "games/halo/tags/tag_files.c",
         "games/halo/tags/tag_files.h"
       ],
       "reference": [],
       "pins": {
-        "games/halo/tags/files.c": "57a32c1888609e87a4c8ab5f44dc0008b883289c",
-        "games/halo/tags/files_windows.c": "2f1b63e65acb49bccff7fe122905bb4a86458ef4",
         "games/halo/tags/tag_files.c": "a545ec02a48a3c84431980892d7fa4db9f7e0510",
         "games/halo/tags/tag_files.h": "ab1581861a79434da0ca2640d8c0d41287984acf"
-      }
-    },
-    "games/halo_blood/tags/tag_files_windows.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/tags/files_windows.c"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/tags/files_windows.c": "2f1b63e65acb49bccff7fe122905bb4a86458ef4"
       }
     },
     "games/halo_blood/tags/tag_files_xbox.blood": {
@@ -5687,6 +5672,32 @@
       ],
       "pins": {
         "tools/halo_objects.py": "d7b21c6f366ab5a0b41924a4ec3f3b0af2a5f4fe"
+      }
+    },
+    "games/halo_blood/tags/files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/files.c",
+        "games/halo/tags/files.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/files.c": "57a32c1888609e87a4c8ab5f44dc0008b883289c",
+        "games/halo/tags/files.h": "04c88c164aed72152a40f484f542d9374f473e2b"
+      }
+    },
+    "games/halo_blood/tags/files_windows.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/files_windows.c",
+        "games/halo/tags/files.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/files_windows.c": "2f1b63e65acb49bccff7fe122905bb4a86458ef4",
+        "games/halo/tags/files.h": "04c88c164aed72152a40f484f542d9374f473e2b"
       }
     }
   }

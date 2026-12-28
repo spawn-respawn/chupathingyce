@@ -20,15 +20,25 @@ the 12k schema tables have a portable Blood model instead of duplicating C
    against C reference values.
 3. **Validator engine** — port `validation/tag_validate.c` (2,877 lines) on
    the Blood schema model; compare with `tools/tests/map_fuzz.c`.
-4. **Tag runtime/files (done here)**
+4. **Tag runtime/files (ported)**
    - `tag_runtime.blood`: remaining `tag_groups.c` runtime policy (group/
      header/layout lookup, header/table validation, tag instance/tag/name/
      reference access, block element addressing, data pointer resolution,
      data file spans).
-   - `tag_files.blood`: `files.c`/`files_windows.c` portable policy (file
-     references, paths, volume names, find-files checks, stream position/EOF/
-     read/write bounds, map read sizing, datastore entry table).
+   - `tag_groups.blood`: `tag_groups.h` constants and the original
+     `tag_groups.c` entry points over the runtime policy.
+   - `files.blood`: `files.c`/`files.h` portable policy (file references,
+     paths, volume names, stream policy, datastore entry table).
+   - `files_windows.blood`: `files_windows.c` policy and stream entry points;
+     OS handles/enumeration remain host adapters.
+   - `tag_files.blood`: `tag_files.c`/`tag_files.h` tag-name stripping.
 
-Still C after this commit: schema/validator host adapters, OS file handles,
-cache file loaders, address translation and map-runtime bootstrap (~16.5k
-lines).
+Still C: schema-specific check callbacks (deferred until Console/PC maps
+need them; MCC/Steam validation is covered by `mcc_validate.blood` and the
+generated tables), OS file handles, cache file loaders, address translation
+and map-runtime bootstrap.
+
+`tools/c_to_blood_draft.py` generates reviewable Blood drafts from C files
+for mechanical sections. Drafts never overwrite verified modules and mark
+unsupported pointer/control-flow with TODO; they are not proofs of parity.
+Tests: `python3 -m pytest -q tools/test_c_to_blood_draft.py`.

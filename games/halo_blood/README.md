@@ -101,14 +101,18 @@ Migrated:
 - `tag_schema.blood` — portable schema field/definition/group/layout model and
   table validation (`tags/schema/tag_schema.h` foundation).
 - `tag_groups.blood` — tag field type, block/data bounds, empty-data,
-  reference-group and block-clamping policy (`tags/tag_groups.c` foundation).
+  reference-group, block-clamping and `tag_loaded`/verify/block/data entry
+  points (`tags/tag_groups.c`, `tags/tag_groups.h`).
 - `tag_runtime.blood` — remaining tag runtime policy: schema group/layout/
   header lookup, tag header/table validation, instance/tag/name/reference
   access and bounds, block element addressing, data pointer resolution and
   data file spans (`tags/tag_groups.c`, `tags/tag_groups.h`).
-- `tag_files.blood` — file reference/path policy, volume and find-files
-  checks, stream position/EOF/read/write bounds, `file_read_into_memory`
-  sizing and the datastore entry table (`tags/files.c`, `tags/files_windows.c`).
+- `files.blood` — file reference/path policy, volume and datastore policy,
+  `file_read_into_memory` and formatted-write stream policy (`tags/files.c`,
+  `tags/files.h`).
+- `files_windows.blood` — Windows find/rename path policy and stream
+  open/close/position/EOF/read/write entry points (`tags/files_windows.c`).
+- `tag_files.blood` — tag-name stripping (`tags/tag_files.c`, `tags/tag_files.h`).
 - `tag_schema_xbox_tables.blood` — generator output from the C Xbox schema
   runtime: 1,160 fields / 352 definitions / 80 groups / 314 tag reference lists
   with explicit offsets, sizes, maxima, group refs and check IDs.
