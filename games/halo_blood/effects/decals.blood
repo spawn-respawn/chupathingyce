@@ -2264,13 +2264,16 @@ test "decal color rounding interpolation and update flags" {
     let packed = decal_real_a_rgb_color_to_pixel32(0.3, weird)
     assert (packed & 0xff) == 178
     assert ((packed >> 8) & 0xff) == 26
-    assert ((packed >> 16) & 0xff) == 76
+    // decals.c widens 0.3f before scaling: 76.500003..., not a tie.
+    assert ((packed >> 16) & 0xff) == 77
+    assert ((packed >> 24) & 0xff) == 77
     let lower = DecalRgbColor { red: 1.0, green: 0.0, blue: 0.0 }
     let upper = DecalRgbColor { red: 0.0, green: 0.0, blue: 1.0 }
     let linear = decal_rgb_colors_interpolate(0, lower, upper, 0.5)
-    assert std.f32.abs(linear.red - 0.5) < 0.0001
+    assert linear.red == 0.5 && linear.green == 0.0 && linear.blue == 0.5
+    // bitmap_utilities.c interpolates the shorter HSV arc through magenta.
     let hsv = decal_rgb_colors_interpolate(1, lower, upper, 0.5)
-    assert std.f32.abs(hsv.red - 0.5) < 0.001 || hsv.green > 0.0
+    assert hsv.red == 1.0 && hsv.green == 0.0 && hsv.blue == 1.0
     let datums: [DecalDatum; 1] = [decal_datum_new()]
     datums[0].flags = DECALS_FLAG_LOCKED
     let flags = decal_unlock_datum_value(mut datums, true)

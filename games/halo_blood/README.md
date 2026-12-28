@@ -7,6 +7,10 @@ See [independent Blood runtime](RUNTIME.md) for ownership, assets and tests.
 - `app/` (`chupa_native`) starts the game and drives the platform host.
 - `runtime/` (`chupa.halo.runtime`) loads the world and runs gameplay, sound
   and presentation using the reusable Blood engine.
+- `gameplay/objects/storage/` (`chupa.halo.objects`) ports the object-type
+  table and live object map/header/block storage and scenario-name policy.
+  It has no gameplay-object constructors until their full reference path is
+  migrated; preview render instances are not objects.
 - `sound/classes/` (`chupa.halo.classes`) holds the sound-class policy shared
   with the reference fixtures. It has no FFI dependencies.
 - The root package (`chupa.halo`) contains historical ports, ABI exports and
@@ -68,10 +72,23 @@ Migrated:
   (`features/bots/bot_ambitions.c`).
 - `bot_profile.blood` — difficulty profile table, weapon attribute policy
   and delay conversion (`features/bots/bot_profile.c`).
-- `live_objects.blood` — object header rows over engine datum + block pool
+- `gameplay/objects/storage/live_objects.blood` — object header rows over engine datum + block pool
   storage, allocation/resize/delete/compact/rebind and HOB1 shape/offset
   accounting, forest/widget and actor/swarm link validation
   (`state/live_objects.c`, `state/object_checkpoint.inl`).
+- `runtime/assets/object_definitions.blood` — typed reader for the verified
+  full offline object catalog (`tools/halo_objects.py` /
+  `object_catalog_full.blood`): object type, definition flags, forced shader
+  permutation and named model/animation/collision/effect/physics references.
+  `app` loads and validates it with `--object-catalog PATH`; invalid input
+  fails world load before devices open.
+- `gameplay/objects/storage/placement.blood` — initial object placement data
+  from definition, owner player/team inheritance and zeroed/reset fields
+  (`gameplay/objects/objects.c:object_placement_data_new`).
+- `gameplay/objects/storage/object_types.blood` and `object_map.blood` — the
+  converted object-type size/mask table, object storage map initialization,
+  header allocation/deletion, model block references and scenario names
+  (`gameplay/objects/objects.c`, `object_types.c`, `object_header.h`).
 - `bsp2d.blood` — Halo BSP2D point traversal over caller-owned node slices
   (`physics/bsp2d.c`).
 - `simulation_pools.blood` — pool codec schema policies, legacy pool image
@@ -139,8 +156,8 @@ Still C (remaining Halo game layer, approximate sizes):
 
 | Area | C files | Lines |
 | --- | ---: | ---: |
-| `games/halo/state` remaining (pools, live objects, map arrays, script frames) | ~4 | ~600 (.c) plus `.inl` layouts |
-| `games/halo/gameplay` (objects, units, items, devices) | 50 | ~64k |
+| `games/halo/state` remaining (pools, map arrays, script frames) | ~3 | ~450 (.c) plus `.inl` layouts |
+| `games/halo/gameplay` (object runtime, units, items, devices) | 50 | ~64k |
 | `games/halo/campaign` (AI, scripts, cutscenes, saves) | 70 | ~120k |
 | `games/halo/multiplayer` (network, modes, saved films) | 44 | ~81k |
 | `games/halo/ui` (widgets, HUD, menus) | 61 | ~104k |

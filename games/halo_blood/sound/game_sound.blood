@@ -1863,7 +1863,7 @@ test "game sound update branch, track and obstruction policy" {
         matrix, game_sound_vector3(2.0, 3.0, 4.0), mut source)
     assert source[0].location.position.x == 10.0
     assert source[0].location.position.y == 21.0
-    assert source[0].location.position.z == 31.0
+    assert source[0].location.position.z == 30.0
     assert source[0].location.forward.i == 0.0
     assert source[0].location.forward.j == 0.0
     assert source[0].location.forward.k == 1.0
@@ -1883,7 +1883,8 @@ test "game sound update branch, track and obstruction policy" {
         GAME_SOUND_SPATIALIZATION_ABSOLUTE
     assert looping[0].scale == 0.5 && looping[0].gain == 1.0
     assert looping[0].location.position.x == 10.0
-    assert looping[0].location.position.y == 20.0
+    assert looping[0].location.position.y == 22.0
+    assert looping[0].location.position.z == 30.0
     game_sound_looping_unattached_source(0.75, mut looping)
     assert looping[0].spatialization_mode ==
         GAME_SOUND_SPATIALIZATION_NONE

@@ -1,0 +1,7 @@
+Package {
+    name: "chupa.halo.objects"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "chupa.engine", source: .Path { path: "../../../../../engine/chupa" }, allow_ffi: true }
+    ]
+}

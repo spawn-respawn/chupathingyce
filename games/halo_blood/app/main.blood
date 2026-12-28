@@ -18,14 +18,15 @@ fn parse_frames(text: str) -> u64 {
     value
 }
 
-fn start(root: str, world: str, audio_path: str, smoke: bool, hidden: bool,
+fn start(root: str, world: str, audio_path: str, definitions_path: str,
+         smoke: bool, hidden: bool,
          frames: u64, capture: str) -> bool
     needs { std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe,
             chupa.halo.runtime.MapCompression, WindowFocus, chupa.app.AppHost }
     fails { std.sys.IoError } {
-    let game = try { chupa.halo.runtime.open_world(root, world, audio_path)? }
+    let game = try { chupa.halo.runtime.open_world(root, world, audio_path, definitions_path)? }
         catch { chupa.halo.runtime.LoadError.Invalid => return false, _ => ? }
-    defer chupa.halo.runtime.close_world(game)
+    defer chupa.halo.runtime.close_world(mut game)
     if smoke {
         chupa.halo.runtime.encounter_smoke(mut game)?
     } else {
@@ -44,6 +45,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     let mut_frames: u64 = 0
     let mut_capture = ""
     let audio_path = ""
+    let definitions_path = ""
     let mut_smoke = false
     let mut_root_set = false
     let mut_world_set = false
@@ -54,6 +56,10 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
             if index + 1 >= args.len() { return 1 }
             index += 1
             audio_path = args[index].clone()
+        } else if arg == "--object-catalog" {
+            if index + 1 >= args.len() { return 1 }
+            index += 1
+            definitions_path = args[index].clone()
         } else if arg == "--smoke" {
             mut_smoke = true
         } else if arg == "--hidden" {
@@ -75,7 +81,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     }
     let ok = provide { chupa.platform.GlbHost, std.Unsafe, chupa.app.AppHost,
                        chupa.halo.runtime.MapCompression, WindowFocus } {
-        start(mut_root, mut_world, audio_path, mut_smoke, mut_hidden, mut_frames, mut_capture)?
+        start(mut_root, mut_world, audio_path, definitions_path,
+            mut_smoke, mut_hidden, mut_frames, mut_capture)?
     }
     if ok { 0 } else { 1 }
 }

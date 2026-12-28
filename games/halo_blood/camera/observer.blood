@@ -1842,12 +1842,24 @@ test "observer state policy clears and advances the full camera state" {
     assert frame.updated_for_frame == 1 && frame.frozen == 0
     assert state.last_command.position.x == 10.0
     assert state.last_command.forward.k == 1.0
+    // observer_update accepts the command at zero delta but skips observer_pass_time.
+    let stationary = observer_state_postcheck_prepare(state)
+    assert stationary.obstruction_check == 0
+    assert stationary.focus_distance == 0.0 && stationary.forward.i == 1.0
+    let _ = observer_state_postcheck_finish(mut state, stationary,
+        stationary.focus_distance, observer_location_empty(), 0.0)
+
+    assert observer_state_set_camera(mut state, mut pending)
+    let _ = observer_state_begin_frame(mut state, mut pending, 0.0001)
     let prepared = observer_state_postcheck_prepare(state)
-    assert prepared.obstruction_check == 0
+    assert prepared.obstruction_check == 1
     assert prepared.focus_distance == 2.0
-    let result = observer_state_postcheck_finish(mut state, prepared, 2.0,
-        observer_location_empty(), 0.0)
-    assert result.position.x == 10.0 && result.position.z == 28.0
+    let position = observer_postcheck_position(prepared, prepared.focus_distance)
+    assert position.x == 10.0 && position.z == 28.0
+    // observer_postcheck pushes a zero-depth point above the water surface.
+    let result = observer_state_postcheck_finish(mut state, prepared,
+        prepared.focus_distance, observer_location_empty(), 0.0)
+    assert result.position.x == 10.0 && result.position.z == 28.05
     assert result.field_of_view == 0.5
     assert observer_state_get_tick_velocity(observer_tick_velocity_empty(),
         state).i == 0.0
@@ -1887,5 +1899,7 @@ test "observer penetration state keeps probe sign and offset pairing" {
     assert state.distance == 2.0
     assert observer_collision_flags(0, 0) == 0x40e1
     assert observer_collision_flags(1, 0) == 0x40a1
-    assert observer_collision_flags(0, 1) == 0x80e1
+    // Stubbs adds machines without removing scenery (observer_collision_test_with_t).
+    assert observer_collision_flags(0, 1) == 0xc0e1
+    assert observer_collision_flags(1, 1) == 0xc0a1
 }

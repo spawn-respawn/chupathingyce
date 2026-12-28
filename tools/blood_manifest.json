@@ -1,6 +1,5 @@
 {
   "version": 1,
-  "comment": "Status classifies file kind and C reference location, not migration progress. Optional migration assessments are defined in tools/blood_manifest.py; absence means unassessed. Pins are git blob hashes of the C/header/Python counterpart files at their last review. Run tools/blood_manifest.py check; after reviewing a counterpart diff run tools/blood_manifest.py accept <blood-file>.",
   "entries": {
     "engine/ai/aim.blood": {
       "kind": "implementation",
@@ -1453,6 +1452,17 @@
       "pins": {
         "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
         "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
+      }
+    },
+    "games/halo_blood/runtime/events.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/world.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
       }
     },
     "games/halo_blood/runtime/smoke.blood": {
@@ -3801,7 +3811,7 @@
         "games/halo/gameplay/objects/object_shadows.c": "c8b30ffe8d59774ea86c428aac0b413ff001989f"
       }
     },
-    "games/halo_blood/gameplay/objects/object_types.blood": {
+    "games/halo_blood/gameplay/objects/storage/object_types.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5116,18 +5126,48 @@
         "games/halo/sound/sound_scenery_group.c": "e68ba004380e93c7e867a175a2f044a5fdd8e1bb"
       }
     },
-    "games/halo_blood/state/live_objects.blood": {
+    "games/halo_blood/gameplay/objects/storage/live_objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
+        "games/halo/gameplay/objects/objects.c",
+        "games/halo/gameplay/objects/objects.h",
+        "games/halo/gameplay/objects/object_header.h",
         "games/halo/state/live_objects.c",
         "games/halo/state/live_objects.h"
       ],
       "reference": [],
       "pins": {
         "games/halo/state/live_objects.c": "edd42cc64238607b27f9c445034153fef9fc19c1",
-        "games/halo/state/live_objects.h": "abf5eaf2b79e285481c7052832f7262a18a1e7ed"
+        "games/halo/state/live_objects.h": "abf5eaf2b79e285481c7052832f7262a18a1e7ed",
+        "games/halo/gameplay/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
+        "games/halo/gameplay/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674",
+        "games/halo/gameplay/objects/object_header.h": "d2ef6172c1c6d58647065ae63520fa420de1f2a3"
       }
+    },
+    "games/halo_blood/gameplay/objects/storage/object_map.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/gameplay/objects/objects.c",
+        "games/halo/gameplay/objects/objects.h",
+        "games/halo/gameplay/objects/object_header.h",
+        "source/memory/data.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/gameplay/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
+        "games/halo/gameplay/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674",
+        "games/halo/gameplay/objects/object_header.h": "d2ef6172c1c6d58647065ae63520fa420de1f2a3",
+        "source/memory/data.c": "9b3d337ce5f63cd802cb0c7ba5e003210f1808a9"
+      }
+    },
+    "games/halo_blood/gameplay/objects/storage/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     },
     "games/halo_blood/state/map_arrays.blood": {
       "kind": "implementation",
@@ -5624,6 +5664,30 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "games/halo_blood/gameplay/objects/storage/placement.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/gameplay/objects/objects.c",
+        "games/halo/gameplay/objects/objects.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/gameplay/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
+        "games/halo/gameplay/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674"
+      }
+    },
+    "games/halo_blood/runtime/assets/object_definitions.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [
+        "tools/halo_objects.py"
+      ],
+      "pins": {
+        "tools/halo_objects.py": "d7b21c6f366ab5a0b41924a4ec3f3b0af2a5f4fe"
+      }
     }
   }
 }

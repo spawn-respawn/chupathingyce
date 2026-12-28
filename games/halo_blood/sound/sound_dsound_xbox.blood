@@ -3223,9 +3223,13 @@ test "dsound state conversation and dynamic error text" {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     ]
     let length = snd_dsound_outside_cache_message(mut text, name, 0xffffffff)
-    assert length > 0 && length < 256
-    assert text[0] == 116 && text[21] == 115
-    assert text[length - 1] == 41
+    let expected = b"trying to queue sound sound but it's outside the valid range. (-1)"
+    assert length == expected.len()
+    let i: u64 = 0
+    while i < length {
+        assert text[i] == expected[i]
+        i += 1
+    }
     let env_a = sound_environment_default()
     let env_b = sound_environment_default()
     assert snd_dsound_environment_equal(env_a, env_b)

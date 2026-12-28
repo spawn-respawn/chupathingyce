@@ -1,0 +1,201 @@
+namespace chupa.halo
+
+// Storage part of objects_initialize[_for_new_map] in objects.c (native
+// CHUPA_SHELL build). These are the non-editor capacities in objects.h.
+pub const OBJECTS_MAXIMUM_OBJECTS_PER_MAP: u32 = 8192
+pub const OBJECTS_MEMORY_POOL_SIZE: u32 = 8388608
+pub const OBJECTS_MAX_OBJECT_NAMES: u32 = 512
+// sizeof(memory_pool_block) on the native 64-bit host. The charge is retained
+// for allocation parity; no host pointers are stored in the prefix.
+const OBJECT_BLOCK_PREFIX: u32 = 40
+// data_delete_all in source/memory/data.c seeds the "object" datum pool
+// from the first two name bytes and sets the high bit.
+const OBJECT_SEED: u16 = 0xe26f
+
+pub struct ObjectMap {
+    valid: bool,
+    live: LiveObjects,
+    rows: Vec<u8>,
+    slots: Vec<chupa.memory.Block>,
+    bytes: Vec<u8>,
+    names: [u32; 512],
+}
+
+pub fn objects_initialize() -> ObjectMap {
+    let count = OBJECTS_MAXIMUM_OBJECTS_PER_MAP.to_u64()
+    let rows = std.bytes.Bytes.zeroed(count * LIVE_ROW_BYTES)
+    let bytes = std.bytes.Bytes.zeroed(OBJECTS_MEMORY_POOL_SIZE.to_u64())
+    let slots = Vec.with_capacity<chupa.memory.Block>(count)
+    while slots.len() < count { slots.push(live_empty_block()) }
+    ObjectMap { valid: false, live: live_objects_new(), rows: rows.into_vec(),
+        slots: slots, bytes: bytes.into_vec(), names: [LIVE_NONE; 512] }
+}
+
+pub fn objects_initialize_for_new_map(mut map: ObjectMap) -> bool {
+    map.valid = live_init(mut map.live, mut map.rows, mut map.slots, mut map.bytes,
+        OBJECTS_MAXIMUM_OBJECTS_PER_MAP.to_u16(), OBJECTS_MEMORY_POOL_SIZE,
+        OBJECT_BLOCK_PREFIX, OBJECT_SEED)
+    map.names = [LIVE_NONE; 512]
+    map.valid
+}
+
+// The shell discards both arenas together, without walking gameplay destructors.
+pub fn objects_dispose_from_old_map(mut map: ObjectMap) {
+    if !map.valid { return }
+    chupa.entities.datum_reset(mut map.rows, mut map.live.headers, 0)
+    let _ = chupa.memory.blocks_init(mut map.live.blocks, mut map.slots,
+        OBJECTS_MEMORY_POOL_SIZE, OBJECTS_MAXIMUM_OBJECTS_PER_MAP.to_u16())
+    map.valid = false
+}
+
+// Never hold an offset across a resize, compaction, deletion or another map.
+// A zero offset is the null binding: every live datum starts with the prefix.
+pub fn object_datum_offset(map: ObjectMap, id: u32) -> u64 {
+    if !map.valid || chupa.entities.datum_get(map.rows, map.live.headers, id) < 0 { return 0 }
+    live_row(map.rows, id & 0xffff).datum_offset
+}
+
+// objects.c: object_header_new. Only allocates the header and its zeroed
+// object datum; placement, flags and the other fields belong to
+// object_new_internal after this step.
+pub fn object_header_new(mut map: ObjectMap, requested: u32, size: i16) -> u32 {
+    if !map.valid { return LIVE_NONE }
+    live_new(mut map.live, mut map.rows, mut map.bytes, mut map.slots, requested, size)
+}
+
+// objects.c: object_header_block_allocate. The caller owns the offsets into
+// the fixed datum that hold the block reference; model storage follows
+// object_new_internal's node count and cannot-interpolate mask.
+pub fn object_header_block_allocate(mut map: ObjectMap, id: u32,
+                                    reference: i16, size: i16) -> bool {
+    if !map.valid || size < 0 || reference < 0 { return false }
+    let datum = object_datum_offset(map, id)
+    if datum == 0 { return false }
+    let original = live_row(map.rows, id & 0xffff).data_size.to_i32()
+    let total = original + size.to_i32()
+    if reference.to_i32() + 4 > original || total > 32767 { return false }
+    if !live_resize(mut map.live, mut map.rows, mut map.bytes, mut map.slots,
+                    id, total.to_i16()) { return false }
+    // live_resize can relocate the datum. Re-fetch after publishing the new block.
+    let grown = object_datum_offset(map, id)
+    map.bytes.put_u16_le(grown + reference.to_u64(), size.to_u16())
+    map.bytes.put_u16_le(grown + reference.to_u64() + 2, original.to_u16())
+    // Growing zeroes the appended bytes; shrinking into the old tail is not
+    // part of the C helper. Zero the allocated block even when resizing in place.
+    let start = grown + original.to_u64()
+    let i: u64 = 0
+    while i < size.to_u64() { map.bytes[start + i] = 0; i += 1 }
+    true
+}
+
+// objects.c: object_header_delete. Name cleanup is a separate step in
+// object_delete_initial_recursive, before the header is released.
+pub fn object_header_delete(mut map: ObjectMap, id: u32) -> bool {
+    map.valid && live_delete(mut map.live, mut map.rows, mut map.slots, id)
+}
+
+// Non-MCC object_name_list_lookup/new/delete and object_claim_scenario_name.
+pub fn object_name_list_lookup(map: ObjectMap, name: i16) -> u32 {
+    if !map.valid || name < 0 || name.to_u32() >= OBJECTS_MAX_OBJECT_NAMES { return LIVE_NONE }
+    map.names[name.to_u64()]
+}
+
+pub fn object_claim_scenario_name(mut map: ObjectMap, id: u32, name: i16, count: i32) {
+    if name < 0 || name.to_i32() >= count || name.to_u32() >= OBJECTS_MAX_OBJECT_NAMES ||
+        object_name_list_lookup(map, name) != LIVE_NONE { return }
+    let datum = object_datum_offset(map, id)
+    if datum == 0 { return }
+    map.names[name.to_u64()] = id
+    map.bytes.put_u16_le(datum + 0x6a, name.to_u16())
+}
+
+pub fn object_name_list_delete(mut map: ObjectMap, id: u32, count: i32) {
+    let datum = object_datum_offset(map, id)
+    if datum == 0 || read_u16(map.bytes, datum + 0x6a) == 0xffff { return }
+    map.bytes.put_u16_le(datum + 0x6a, 0xffff)
+    let i: i32 = 0
+    while i < count && i < OBJECTS_MAX_OBJECT_NAMES.to_i32() {
+        if map.names[i.to_u64()] == id { map.names[i.to_u64()] = LIVE_NONE }
+        i += 1
+    }
+}
+
+test "object header blocks follow model shape and survive relocation" {
+    let map = objects_initialize()
+    assert objects_initialize_for_new_map(mut map)
+    assert map.live.headers[0].next == OBJECT_SEED
+    let a = object_header_new(mut map, LIVE_NONE, 1152)
+    let b = object_header_new(mut map, LIVE_NONE, 552)
+    assert a == 0xe26f0000 && b == 0xe2700001
+    assert map.live.headers[0].end == 2 && map.live.blocks[0].last == 1
+    let at = object_datum_offset(map, a)
+    assert at == 40 && live_row(map.rows, 0).data_size == 1152
+    // This is the allocation sequence in object_new_internal for a two-node biped.
+    let shape = hob_shape(OBJECT_TYPES_BIPED.to_u8(), 2)
+    let ref: i16 = 416
+    assert object_header_block_allocate(mut map, a, ref, shape.matrices.to_i16())
+    let matrix = object_datum_offset(map, a)
+    assert read_u16(map.bytes, matrix + ref.to_u64()) == 104
+    assert read_u16(map.bytes, matrix + ref.to_u64() + 2) == 1152
+    assert object_header_block_allocate(mut map, a, 412i16, shape.orientations.to_i16())
+    assert object_header_block_allocate(mut map, a, 408i16, shape.orientations.to_i16())
+    let original = object_datum_offset(map, a)
+    assert live_row(map.rows, 0).data_size == 1384
+    // References read from the relocated datum still resolve to appended blocks.
+    assert read_u16(map.bytes, original + 416) == 104
+    assert read_u16(map.bytes, original + 418) == 1152
+    assert read_u16(map.bytes, original + 412) == 64
+    assert read_u16(map.bytes, original + 414) == 1256
+    assert read_u16(map.bytes, original + 408) == 64
+    assert read_u16(map.bytes, original + 410) == 1320
+    // Projectiles are on the cannot-interpolate mask, so only matrices.
+    assert object_header_block_allocate(mut map, b, 416i16, 52)
+    let bd = object_datum_offset(map, b)
+    assert live_row(map.rows, 1).data_size == 604
+    assert read_u16(map.bytes, bd + 416) == 52 && read_u16(map.bytes, bd + 418) == 552
+    assert !object_header_block_allocate(mut map, b, 416i16, -1i16)
+    assert !object_header_block_allocate(mut map, b, 602i16, 4i16)
+    assert !object_header_block_allocate(mut map, b, 416i16, 32216i16)
+    assert object_header_delete(mut map, a)
+    // Deleting another header does not compact or invalidate b.
+    assert object_datum_offset(map, b) == bd
+    assert read_u16(map.bytes, bd + 416) == 52
+    assert object_header_delete(mut map, b)
+    assert object_header_new(mut map, LIVE_NONE, 0) == LIVE_NONE
+    assert object_header_new(mut map, LIVE_NONE, -1) == LIVE_NONE
+}
+
+test "scenario object names hold the first owner and clear before deletion" {
+    let map = objects_initialize()
+    assert objects_initialize_for_new_map(mut map)
+    let a = object_header_new(mut map, LIVE_NONE, 420)
+    let b = object_header_new(mut map, LIVE_NONE, 420)
+    // Name index starts at NONE, set by object_new_internal in objects.c.
+    map.bytes.put_u16_le(object_datum_offset(map, a) + 0x6a, 0xffff)
+    map.bytes.put_u16_le(object_datum_offset(map, b) + 0x6a, 0xffff)
+    object_claim_scenario_name(mut map, a, 3, 4)
+    object_claim_scenario_name(mut map, b, 3, 4)
+    assert object_name_list_lookup(map, 3) == a
+    assert read_u16(map.bytes, object_datum_offset(map, b) + 0x6a) == 0xffff
+    object_claim_scenario_name(mut map, b, 4, 4)
+    assert object_name_list_lookup(map, 4) == LIVE_NONE
+    object_name_list_delete(mut map, a, 4)
+    assert object_name_list_lookup(map, 3) == LIVE_NONE
+    assert read_u16(map.bytes, object_datum_offset(map, a) + 0x6a) == 0xffff
+    object_claim_scenario_name(mut map, b, 3, 4)
+    assert object_name_list_lookup(map, 3) == b
+    object_name_list_delete(mut map, b, 4)
+    assert object_name_list_lookup(map, 3) == LIVE_NONE
+}
+
+test "disposing a map discards headers and blocks for reuse" {
+    let map = objects_initialize()
+    assert objects_initialize_for_new_map(mut map)
+    assert object_header_new(mut map, LIVE_NONE, 1152) != LIVE_NONE
+    objects_dispose_from_old_map(mut map)
+    // The shell calls datum_reset with seed 0, which the engine stores as 0x8000.
+    assert !map.valid && map.live.headers[0].live == 0 && map.live.headers[0].next == 0x8000
+    assert map.live.blocks[0].count == 8192 && map.live.blocks[0].end == 0
+    objects_dispose_from_old_map(mut map)
+    assert !map.valid
+}

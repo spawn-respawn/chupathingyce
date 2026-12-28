@@ -215,9 +215,11 @@ file-backed catalog sources; `glb.c` and `games/halo_blood/app/glb_host.c` reuse
 
 `games/halo_blood/runtime` now consumes the game-layer modules: input mapping, single
 mixer stream with clip resampling, scene-graph camera hierarchy, asset-graph
-planning for world blobs, and a script VM + dispatch router for fire edges.
-`render/scene_pose.blood`, `script/dispatch.blood` and reset/restart helpers
-cover scene-to-submission, scripted event dispatch and large-state reuse.
+planning for world blobs. The engine also provides a script VM and dispatch
+router in its own packages; the ported preview controls do not attach it to
+gameplay input. `render/scene_pose.blood`, `script/dispatch.blood` and
+reset/restart helpers cover scene-to-submission, scripted event dispatch and
+large-state reuse in their tests.
 
 
 ## Final gap closure

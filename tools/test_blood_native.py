@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'build/bg-demo/standalone'
 SOUND_MAP = ROOT / 'build/bg-demo/input/bloodgulch.map'
+OBJECT_CATALOG = ROOT / 'build/bg-demo/objects/objects.json'
 
 
 @unittest.skipUnless(sys.platform == 'darwin' and platform.machine() == 'arm64',
@@ -87,6 +88,26 @@ class BloodNativeExecutableTest(unittest.TestCase):
         self.assertIn('audio: 4 indexed permutations', result.stdout)
         self.assertIn('audio: overlapping encounter voices mixed and drained', result.stdout)
         self.assertIn('world: scenario spawn, walk, pickup, fire and damage passed', result.stdout)
+
+    @unittest.skipUnless(PACKAGE.is_dir() and OBJECT_CATALOG.is_file(),
+                         'local offline object catalog missing')
+    def test_object_catalog_wires_into_world_load(self):
+        command = [str(self.binary), str(PACKAGE), '--smoke',
+                   '--object-catalog', str(OBJECT_CATALOG)]
+        valid = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=90)
+        self.assertEqual(valid.returncode, 0, valid.stdout + valid.stderr)
+        self.assertIn('world: scenario spawn, walk, pickup, fire and damage passed',
+                      valid.stdout)
+        broken = Path(self.tmp.name) / 'objects-invalid.json'
+        broken.write_text('{"version":1,"objects":{"tag/weap/a":{"type":"bipd",'
+                          '"path":"a","fields":{"obje_attrs":{"object_type":{"value":2},'
+                          '"flags":{"bits":0},"forced_shader_permutation_index":0}}}}}',
+                          encoding='utf-8')
+        rejected = subprocess.run(
+            [str(self.binary), str(PACKAGE), '--smoke', '--object-catalog', str(broken)],
+            cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIn('invalid object definitions catalog', rejected.stdout)
 
     @unittest.skipUnless(PACKAGE.is_dir(), 'local converted Blood Gulch package missing')
     def test_real_graphical_game_runs_plain_and_captures_frame(self):

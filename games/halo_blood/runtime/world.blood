@@ -5,15 +5,17 @@ namespace chupa.halo.runtime
 pub struct World {
     scene: [chupa.platform.GlbScene; 1],
     collision: std.bytes.Bytes,
+    objects: chupa.halo.ObjectMap,
     config: chupa.simulation.SimConfig,
     state: chupa.simulation.SimState,
     bank: SoundBank,
     sound: SoundScene,
+    definitions: ObjectDefinitions,
 }
 
 pub enum LoadError { Invalid }
 
-pub fn open_world(root: str, world: str, audio_path: str) -> World needs {
+pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str) -> World needs {
     std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, MapCompression
 } fails { std.sys.IoError, LoadError } {
     let world_data = try { chupa.platform.load_world(root, world)? }
@@ -87,12 +89,21 @@ pub fn open_world(root: str, world: str, audio_path: str) -> World needs {
         },
         encounter: encounter, waypoint: 0,
     }
+    let definitions = if definitions_path.len() == 0 { object_definitions_empty() }
+        else { load_object_definitions(definitions_path) }
+    if definitions_path.len() != 0 && !definitions.valid {
+        out("native: invalid object definitions catalog\n")?
+        fail LoadError.Invalid
+    }
     let bank = load_bank(root, audio_path)
     if !sound_ready(bank) {
         out("audio: invalid or incomplete sound bank\n")?
         fail LoadError.Invalid
     }
+    let objects = chupa.halo.objects_initialize()
+    if !chupa.halo.objects_initialize_for_new_map(mut objects) { fail LoadError.Invalid }
     let game = World {
+        objects: objects, definitions: definitions,
         scene: scene, collision: world_data.collision, config: config, state: state,
         bank: bank, sound: sound_scene(),
     }
@@ -105,7 +116,8 @@ pub fn open_world(root: str, world: str, audio_path: str) -> World needs {
     game
 }
 
-pub fn close_world(game: World) needs { std.Unsafe } {
+pub fn close_world(mut game: World) needs { std.Unsafe } {
+    chupa.halo.objects_dispose_from_old_map(mut game.objects)
     chupa.platform.free_scene(game.scene[0])
 }
 

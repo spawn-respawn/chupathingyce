@@ -207,13 +207,6 @@ pub fn sound_pending(scene: SoundScene) -> bool {
     chupa.audio.mixer_active_count(scene.mixer) != 0 || scene.reverb_tail != 0
 }
 
-pub fn sound_events(mut scene: SoundScene, bank: SoundBank, events: chupa.simulation.SimEffects) {
-    if events.picked_up { start_cue(mut scene, bank, PICKUP) }
-    if events.shot { start_cue(mut scene, bank, SHOT) }
-    if events.empty { start_cue(mut scene, bank, EMPTY) }
-    if events.hit { sound_emit(mut scene, bank, HIT, TARGET_EMITTER) }
-}
-
 // Re-evaluate attached voices from authoritative transforms, not render poses.
 // Local weapon and UI sounds remain head-relative.
 pub fn sound_track(mut scene: SoundScene, bank: SoundBank, state: chupa.simulation.SimState,
@@ -521,6 +514,7 @@ test "a paused loop keeps its cursor and resumes across block boundaries" {
 }
 
 test "repeated shots overlap across blocks and retire independently" {
+    provide { std.sys.Stdio.Null } {
     let bank = empty_bank()
     let shot: [i16; 4] = [100, -100, 200, -200]
     cache_clip(mut bank, SHOT, shot)
@@ -529,10 +523,32 @@ test "repeated shots overlap across blocks and retire independently" {
         picked_up: false, shot: true, empty: false, hit: false,
     }
     let pcm: [i16; 2] = [0; 2]
-    sound_events(mut scene, bank, events)
+    dispatch_tick(mut scene, bank, empty_encounter(), events)?
     assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 100
-    sound_events(mut scene, bank, events)
+    dispatch_tick(mut scene, bank, empty_encounter(), events)?
     assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 300 && pcm[1] == -300
     assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 200
     assert sound_mix(mut scene, bank, mut pcm) == 0 && pcm[0] == 0
+    }
+}
+
+test "a pickup and shot are both dispatched in the same tick" {
+    provide { std.sys.Stdio.Null } {
+        let bank = empty_bank()
+        let data: [i16; 4] = [10, 20, 30, 40]
+        cache_clip(mut bank, PICKUP, data)
+        cache_clip(mut bank, SHOT, data)
+        cache_clip(mut bank, HIT, data)
+        let scene = sound_scene()
+        let encounter = chupa.simulation.SimEncounter {
+            equipped: true, ..empty_encounter()
+        }
+        let events = chupa.simulation.SimEffects {
+            picked_up: true, shot: true, empty: false, hit: true,
+        }
+        dispatch_tick(mut scene, bank, encounter, events)?
+        assert chupa.audio.mixer_active_count(scene.mixer) == 3
+        let pcm: [i16; 2] = [0; 2]
+        assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] != 0
+    }
 }

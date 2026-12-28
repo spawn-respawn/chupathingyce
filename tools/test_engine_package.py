@@ -45,10 +45,17 @@ def test_native_consumer_keeps_legacy_halo_out_of_runtime():
 
     engine = {"chupa.engine": "../../../engine/chupa", "chupa.app": "../../../engine/app"}
     assert dependencies("app") == {**engine, "chupa.halo.runtime": "../runtime"}
-    assert dependencies("runtime") == {**engine, "chupa.halo.classes": "../sound/classes"}
+    objects = "gameplay/objects/storage"
+    assert dependencies("runtime") == {
+        **engine,
+        "chupa.halo.classes": "../sound/classes",
+        "chupa.halo.objects": f"../{objects}",
+    }
+    assert dependencies(objects) == {"chupa.engine": "../../../../../engine/chupa"}
+    assert dependencies(".")["chupa.halo.objects"] == objects
     assert dependencies("sound/classes") == {}
     assert dependencies(".")["chupa.halo.classes"] == "sound/classes"
-    for folder in ("runtime", "sound/classes"):
+    for folder in ("runtime", "sound/classes", objects):
         for source in (halo / folder).rglob("*.blood"):
             assert "@export(" not in source.read_text(encoding="utf-8"), source
 

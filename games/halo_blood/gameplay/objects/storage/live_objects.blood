@@ -98,7 +98,8 @@ pub fn live_init(mut world: LiveObjects, mut rows: [u8],
                  mut slots: [chupa.memory.Block], mut bytes: [u8],
                  count: u16, capacity: u32, prefix: u32, seed: u16) -> bool {
     if prefix == 0 || prefix % 4 != 0 || prefix >= capacity ||
-        capacity > 0x7fffffff || rows.len() < count.to_u64() * LIVE_ROW_BYTES {
+        capacity > 0x7fffffff || bytes.len() < capacity.to_u64() ||
+        rows.len() < count.to_u64() * LIVE_ROW_BYTES {
         return false
     }
     world.prefix = prefix
@@ -184,7 +185,7 @@ pub const HOB_REGION_ID: u32 = HOB_SIGNATURE
 pub const HOB_REGION_VERSION: u32 = 1
 pub const HOB_HEADER_BYTES: u64 = 12
 pub const HOB_RECORD_BYTES: u64 = 16
-pub const HOB_OBJECT_TYPES: u32 = 12
+pub const HOB_OBJECT_TYPES: u32 = OBJECT_TYPES_COUNT
 pub const HOB_OBJECT_DATUM_BYTES: u32 = 420
 pub const HOB_BIPED_DATUM_BYTES: u32 = 1152
 pub const HOB_MATRIX_BYTES: u32 = 52
@@ -270,10 +271,6 @@ pub struct HobSwarmRow {
     unit_indices: [u32; 16],
 }
 
-fn hob_cannot_interpolate(object_type: u8) -> bool {
-    object_type >= 5 && object_type <= 11
-}
-
 // The fixed-size table is the converted object-type contract; matching the
 // loaded tag definition's game_datum_size remains the object/tag boundary.
 pub fn hob_shape(object_type: u8, nodes: u16) -> HobShape {
@@ -283,13 +280,9 @@ pub fn hob_shape(object_type: u8, nodes: u16) -> HobShape {
     if object_type.to_u32() >= HOB_OBJECT_TYPES || nodes == 0 {
         return invalid
     }
-    let sizes: [u32; 12] = [
-        1152, 1148, 636, 500, 500, 552,
-        424, 472, 460, 476, 508, 424,
-    ]
-    let fixed = sizes[object_type.to_u64()]
+    let fixed = object_type_get_datum_size(object_type.to_i16()).to_u32()
     let matrices = nodes.to_u32() * HOB_MATRIX_BYTES
-    let orientations = if hob_cannot_interpolate(object_type) {
+    let orientations = if (object_type_mask(object_type.to_i16()) & OBJECT_TYPES_MASK_CANNOT_INTERPOLATE) != 0 {
         0
     } else {
         nodes.to_u32() * HOB_ORIENTATION_BYTES

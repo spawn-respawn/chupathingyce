@@ -1,8 +1,8 @@
 namespace chupa.halo
 
 // Object runtime policy (port of games/halo/gameplay/objects/objects.c).
-// Object storage, cluster partitions and tag/model lookups remain host
-// boundaries; this module owns iteration, function references, parent chains,
+// Storage lives in storage/. Cluster partitions and tag/model lookups remain
+// host boundaries; this module owns iteration, function references, parent chains,
 // node presence, region permutation selection and garbage collection policy.
 
 pub const OBJECTS_MAX_MARKERS: u32 = 64
@@ -10,11 +10,8 @@ pub const OBJECTS_MAX_CLUSTERS: u32 = 32
 pub const OBJECTS_MAX_ATTACHMENTS: u32 = 8
 pub const OBJECTS_MAX_REGIONS: u32 = 8
 pub const OBJECTS_MAX_PERMUTATIONS_PER_REGION: u32 = 32
-pub const OBJECTS_MAX_OBJECT_NAMES: u32 = 512
 pub const OBJECTS_INCOMING_FUNCTIONS: u32 = 4
 pub const OBJECTS_OUTGOING_FUNCTIONS: u32 = 4
-pub const OBJECTS_MAXIMUM_OBJECTS_PER_MAP: u32 = 8192
-pub const OBJECTS_MEMORY_POOL_SIZE: u32 = 8388608
 pub const OBJECTS_GARBAGE_FREE_MEMORY_CRITICAL: u32 = 419430
 pub const OBJECTS_GARBAGE_FREE_MEMORY_TRIGGER: u32 = 838860
 pub const OBJECTS_GARBAGE_FREE_MEMORY_TARGET: u32 = 1677721

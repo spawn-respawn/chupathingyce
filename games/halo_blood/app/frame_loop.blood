@@ -101,7 +101,7 @@ fn run_game(mut game: chupa.halo.runtime.World, hidden: bool, frames: u64, captu
             chupa.app.app_clock_reset(mut app_clock, chupa.app.AppHost.now_ns())
             continue
         }
-        chupa.halo.runtime.collect_input(mut controls, mut game, input[0], actions)?
+        chupa.halo.runtime.collect_input(mut controls, mut game, input[0], actions)
         let now = chupa.app.AppHost.now_ns()
         let frame_step = chupa.app.app_clock_begin(mut app_clock, now,
             chupa.app.MAX_CATCHUP_TICKS)

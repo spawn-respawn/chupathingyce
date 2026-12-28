@@ -70,8 +70,10 @@ allocator-free Blood modules for game-layer work:
 
 `games/halo_blood/runtime` uses the game-layer modules directly: input actions,
 single-stream mixer playback/resampling with simultaneous cues mixed into one
-buffer, scene-graph camera hierarchy, asset graph validation, and a scripted
-fire-edge event routed into an action. Large state structs expose
+buffer, scene-graph camera hierarchy and asset graph validation. Gameplay
+input uses the original action mapping; the preview has no synthetic scripted
+fire dispatch. The engine's script VM and dispatch router remain tested by the
+engine packages. Large state structs expose
 reset/restart helpers for reuse without reallocation.
 
 Standalone engine modules do not include Halo headers or depend on game

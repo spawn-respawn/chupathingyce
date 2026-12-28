@@ -1,0 +1,7 @@
+CompileFlags:
+  CompilationDatabase: None
+  Add:
+    - "-I."
+    - "-Ithird_party"
+    - "-x"
+    - "objective-c"

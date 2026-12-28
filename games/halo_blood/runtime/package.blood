@@ -2,6 +2,7 @@ Package {
     name: "chupa.halo.runtime"
     version: "0.1.0"
     deps: [
+        Dep { name: "chupa.halo.objects", source: .Path { path: "../gameplay/objects/storage" }, allow_ffi: true }
         Dep { name: "chupa.engine", source: .Path { path: "../../../engine/chupa" }, allow_ffi: true }
         Dep { name: "chupa.app", source: .Path { path: "../../../engine/app" }, allow_ffi: true }
         Dep { name: "chupa.halo.classes", source: .Path { path: "../sound/classes" } }
