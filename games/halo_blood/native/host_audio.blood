@@ -1,6 +1,6 @@
 namespace chupa.halo
 
-// Native audio host contract (games/halo/native/host_audio.c). The C file is a
+// Native audio host contract (games/halo_blood/app/host_audio.c). The C file is a
 // hidden-visibility wrapper around engine/platform/sdl_audio.c with native
 // queue-depth and append operations. This module models only the legacy
 // SDL3 audio device/stream bridge that emits signed 16-bit PCM, while voice,

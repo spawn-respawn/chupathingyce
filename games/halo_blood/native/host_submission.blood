@@ -1,6 +1,6 @@
 namespace chupa.halo
 
-// Native submission adapter contract (games/halo/native/host_submission.c).
+// Native submission adapter contract (games/halo_blood/app/host_submission.c).
 // The C unit compiles engine/render/submission3.c under CHUPA_BLOOD_RENDER with
 // renamed native_* entry points, then marshals each call through the 88-byte
 // render call descriptor declared in render_bridge.blood. `chupa_host_render_policy`

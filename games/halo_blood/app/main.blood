@@ -1,0 +1,81 @@
+namespace chupa.native
+
+fn out(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let bytes = std.bytes.of_str(text)
+    std.sys.Stdio.write_out(bytes)?
+}
+
+fn parse_frames(text: str) -> u64 {
+    let bytes = std.bytes.of_str(text)
+    let value: u64 = 0
+    let i: u64 = 0
+    while i < bytes.len() {
+        let c = bytes[i]
+        if c < 48 || c > 57 { return 0 }
+        value = value * 10 + (c - 48).to_u64()
+        i += 1
+    }
+    value
+}
+
+fn start(root: str, world: str, audio_path: str, smoke: bool, hidden: bool,
+         frames: u64, capture: str) -> bool
+    needs { std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe,
+            chupa.halo.runtime.MapCompression, WindowFocus, chupa.app.AppHost }
+    fails { std.sys.IoError } {
+    let game = try { chupa.halo.runtime.open_world(root, world, audio_path)? }
+        catch { chupa.halo.runtime.LoadError.Invalid => return false, _ => ? }
+    defer chupa.halo.runtime.close_world(game)
+    if smoke {
+        chupa.halo.runtime.encounter_smoke(mut game)?
+    } else {
+        let ok = run_game(mut game, hidden, frames, capture)?
+        if ok && audio_path.len() > 0 { out("audio: map playback drained\n")? }
+        ok
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError } {
+    let args = std.os.args()
+    let mut_root = "build/bg-demo/standalone"
+    let mut_world = "world/bloodgulch.map"
+    let mut_hidden = false
+    let mut_frames: u64 = 0
+    let mut_capture = ""
+    let audio_path = ""
+    let mut_smoke = false
+    let mut_root_set = false
+    let mut_world_set = false
+    let index: u64 = 0
+    while index < args.len() {
+        let arg = args[index].clone()
+        if arg == "--sound-map" {
+            if index + 1 >= args.len() { return 1 }
+            index += 1
+            audio_path = args[index].clone()
+        } else if arg == "--smoke" {
+            mut_smoke = true
+        } else if arg == "--hidden" {
+            mut_hidden = true
+        } else if arg == "--frames" && index + 1 < args.len() {
+            index += 1
+            mut_frames = parse_frames(args[index])
+        } else if arg == "--capture" && index + 1 < args.len() {
+            index += 1
+            mut_capture = args[index].clone()
+        } else if !mut_root_set {
+            mut_root = arg
+            mut_root_set = true
+        } else if !mut_world_set {
+            mut_world = arg
+            mut_world_set = true
+        }
+        index += 1
+    }
+    let ok = provide { chupa.platform.GlbHost, std.Unsafe, chupa.app.AppHost,
+                       chupa.halo.runtime.MapCompression, WindowFocus } {
+        start(mut_root, mut_world, audio_path, mut_smoke, mut_hidden, mut_frames, mut_capture)?
+    }
+    if ok { 0 } else { 1 }
+}

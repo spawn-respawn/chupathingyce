@@ -56,7 +56,7 @@ def render_markdown(data: dict) -> str:
         "  `engine/platform/` bridges; a game target supplies the bridges it needs.",
         "- Every backend operation has a C header contract under `engine/`. A",
         "  Blood host calls it through a documented `extern service` in its own",
-        "  package (for example `NativeHost` in `games/halo/native/host.blood`);",
+        "  package (for example `AppHost` in `engine/app/host.blood`);",
         "  a C host links the C bridge directly.",
         "- Backend-specific SDK types stay out of the headers: `sdl_host.h` and",
         "  `host_audio.h` expose opaque handles and plain data; `renderer3.h`",

@@ -1,4 +1,4 @@
-namespace chupa.native
+namespace chupa.halo.runtime
 
 fn encounter_field_string(data: [u8], obj: chupa.serialization.JsonRange, key: [u8],
                 mut out: [u8]) -> i64 {

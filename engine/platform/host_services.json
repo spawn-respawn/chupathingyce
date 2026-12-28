@@ -79,6 +79,18 @@
           "returns": "bool"
         },
         {
+          "name": "audio_queued_bytes",
+          "symbol": "chupa_audio_queued_bytes",
+          "params": "stream: u64",
+          "returns": "i32"
+        },
+        {
+          "name": "audio_append",
+          "symbol": "chupa_audio_append",
+          "params": "stream: u64, pcm: [i16]",
+          "returns": "bool"
+        },
+        {
           "name": "audio_close",
           "symbol": "chupa_app_audio_close",
           "params": "handle: u64",
@@ -432,6 +444,8 @@
     "chupa_app_renderer_draw",
     "chupa_app_renderer_open",
     "chupa_app_yield_ms",
+    "chupa_audio_append",
+    "chupa_audio_queued_bytes",
     "chupa_game_create",
     "chupa_game_shutdown",
     "chupa_game_tick",
@@ -659,7 +673,7 @@
   ],
   "packages": [
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/ai/package.blood",
+      "path": "engine/ai/package.blood",
       "name": "chupa_ai_blood",
       "entry": "chupa.ai",
       "ffi_symbols": [
@@ -709,7 +723,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/animation/package.blood",
+      "path": "engine/animation/package.blood",
       "name": "chupa_animation_blood",
       "entry": "chupa.animation",
       "ffi_symbols": [
@@ -720,7 +734,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/app/package.blood",
+      "path": "engine/app/package.blood",
       "name": "chupa.app",
       "entry": "chupa.app",
       "ffi_symbols": [
@@ -736,6 +750,8 @@
         "chupa_app_audio_open",
         "chupa_app_audio_stream",
         "chupa_app_audio_play",
+        "chupa_audio_queued_bytes",
+        "chupa_audio_append",
         "chupa_app_audio_close",
         "chupa_app_audio_device_close",
         "chupa_game_create",
@@ -744,7 +760,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/assets/package.blood",
+      "path": "engine/assets/package.blood",
       "name": "chupa_assets_blood",
       "entry": "chupa.assets",
       "ffi_symbols": [
@@ -770,7 +786,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/audio/package.blood",
+      "path": "engine/audio/package.blood",
       "name": "chupa_audio_blood",
       "entry": "chupa.audio",
       "ffi_symbols": [
@@ -782,7 +798,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/chupa/package.blood",
+      "path": "engine/chupa/package.blood",
       "name": "chupa.engine",
       "entry": "chupa.engine",
       "ffi_symbols": [
@@ -1008,7 +1024,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/core/package.blood",
+      "path": "engine/core/package.blood",
       "name": "chupa_core_blood",
       "entry": "chupa.core",
       "ffi_symbols": [
@@ -1021,7 +1037,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/entities/package.blood",
+      "path": "engine/entities/package.blood",
       "name": "chupa_entities_blood",
       "entry": "chupa.entities",
       "ffi_symbols": [
@@ -1045,7 +1061,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/input/package.blood",
+      "path": "engine/input/package.blood",
       "name": "chupa_input_blood",
       "entry": "chupa.input",
       "ffi_symbols": [
@@ -1055,7 +1071,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/math/package.blood",
+      "path": "engine/math/package.blood",
       "name": "chupa_math_blood",
       "entry": "chupa.math",
       "ffi_symbols": [
@@ -1080,7 +1096,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/memory/package.blood",
+      "path": "engine/memory/package.blood",
       "name": "chupa_memory_blood",
       "entry": "chupa.memory",
       "ffi_symbols": [
@@ -1104,7 +1120,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/navigation/package.blood",
+      "path": "engine/navigation/package.blood",
       "name": "chupa_navigation_blood",
       "entry": "chupa.navigation",
       "ffi_symbols": [
@@ -1138,7 +1154,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/network/package.blood",
+      "path": "engine/network/package.blood",
       "name": "chupa_network_blood",
       "entry": "chupa.network",
       "ffi_symbols": [
@@ -1149,7 +1165,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/physics/package.blood",
+      "path": "engine/physics/package.blood",
       "name": "chupa_physics_blood",
       "entry": "chupa.physics",
       "ffi_symbols": [
@@ -1166,7 +1182,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/platform/package.blood",
+      "path": "engine/platform/package.blood",
       "name": "chupa_platform_blood",
       "entry": "chupa.platform",
       "ffi_symbols": [
@@ -1186,7 +1202,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/render/package.blood",
+      "path": "engine/render/package.blood",
       "name": "chupa_render_blood",
       "entry": "chupa.render",
       "ffi_symbols": [
@@ -1207,13 +1223,13 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/script/package.blood",
+      "path": "engine/script/package.blood",
       "name": "chupa_script_blood",
       "entry": "chupa.script",
       "ffi_symbols": []
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/serialization/package.blood",
+      "path": "engine/serialization/package.blood",
       "name": "chupa_serialization_blood",
       "entry": "chupa.serialization",
       "ffi_symbols": [
@@ -1224,7 +1240,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/simulation/package.blood",
+      "path": "engine/simulation/package.blood",
       "name": "chupa_simulation_blood",
       "entry": "chupa.simulation",
       "ffi_symbols": [
@@ -1236,7 +1252,7 @@
       ]
     },
     {
-      "path": "/Users/noahlopez/Development/Github/chupathingyce/engine/state/package.blood",
+      "path": "engine/state/package.blood",
       "name": "chupa_state_blood",
       "entry": "chupa.state",
       "ffi_symbols": [

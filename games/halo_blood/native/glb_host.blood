@@ -1,6 +1,6 @@
 namespace chupa.halo
 
-// Native GLB image host contract (games/halo/native/glb_host.c). The native C
+// Native GLB image host contract (games/halo_blood/app/glb_host.c). The native C
 // translation unit is only a hidden-visibility compile wrapper around
 // engine/platform/host_glb.c: it defines STB_IMAGE_IMPLEMENTATION with PNG and
 // JPEG only, no stdio, an 8192 dimension cap, and exposes the four GlbHost

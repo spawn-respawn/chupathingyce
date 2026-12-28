@@ -1,0 +1,142 @@
+namespace chupa.halo.runtime
+
+fn to_sub_scene(scene: chupa.platform.GlbScene) -> chupa.render.SubScene {
+    let streams: [chupa.render.SubStream; 10] =
+        [chupa.render.SubStream { data: 0, count: 0 }; 10]
+    let i: u64 = 0
+    while i < 10 {
+        let source = scene.streams[i]
+        streams[i] = chupa.render.SubStream { data: source.data, count: source.count }
+        i += 1
+    }
+    chupa.render.SubScene {
+        mesh: chupa.render.SubMesh {
+            vertices: scene.mesh.vertices, count: scene.mesh.count,
+            capacity: scene.mesh.capacity,
+        },
+        textures: scene.textures, primitives: scene.primitives,
+        instances: scene.instances, texture_count: scene.texture_count,
+        primitive_count: scene.primitive_count, instance_count: scene.instance_count,
+        streams: streams, display_space: scene.display_space, indices: scene.indices,
+        index_count: scene.index_count,
+    }
+}
+
+pub struct GameCamera {
+    eye_x: f32,
+    eye_y: f32,
+    eye_z: f32,
+    yaw: f32,
+    pitch: f32,
+}
+
+pub struct Presentation {
+    camera: chupa.entities.Scene,
+    player: chupa.entities.SceneHandle,
+    eye: chupa.entities.SceneHandle,
+    poses: Vec<chupa.render.SubDrawPose>,
+}
+
+pub fn presentation(game: World) -> Presentation needs { std.Unsafe } {
+    let camera_scene = chupa.entities.scene_new(4)
+    let player_node = chupa.entities.scene_add(mut camera_scene,
+        chupa.entities.SceneHandle.invalid(),
+        chupa.entities.scene_node(
+            chupa.entities.SceneVec3 { x: 0.0, y: 0.0, z: 0.0 },
+            chupa.entities.SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+            chupa.entities.SceneVec3 { x: 1.0, y: 1.0, z: 1.0 }))
+    let eye_handle = chupa.entities.scene_add(mut camera_scene, player_node,
+        chupa.entities.scene_node(
+            chupa.entities.SceneVec3 { x: 0.0, y: 0.0, z: 0.70104 },
+            chupa.entities.SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+            chupa.entities.SceneVec3 { x: 1.0, y: 1.0, z: 1.0 }))
+    Presentation { camera: camera_scene, player: player_node, eye: eye_handle,
+        poses: make_poses(game.scene[0]) }
+}
+
+pub fn presentation_valid(p: Presentation) -> bool {
+    p.player.is_valid(p.camera) && p.eye.is_valid(p.camera)
+}
+
+pub fn prepare_frame(mut p: Presentation, game: World) -> GameCamera needs { std.Unsafe } {
+    update_camera_scene(mut p.camera, p.player, game.state)
+    let cam = view_camera(game.state, p.camera, p.eye)
+    update_poses(mut p.poses, game.scene[0], game.state.encounter, cam)
+    cam
+}
+
+fn update_camera_scene(mut scene: chupa.entities.Scene, player: chupa.entities.SceneHandle,
+                       state: chupa.simulation.SimState) {
+    let p = state.player.walker.center
+    let node = chupa.entities.scene_node(
+        chupa.entities.SceneVec3 {
+            x: (p.y * 3.048).to_f32(),
+            y: (p.x * 3.048).to_f32(),
+            z: (p.z * 3.048).to_f32(),
+        },
+        chupa.entities.SceneQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+        chupa.entities.SceneVec3 { x: 1.0, y: 1.0, z: 1.0 })
+    let _ = chupa.entities.scene_set_local(mut scene, player, node)
+}
+
+fn view_camera(state: chupa.simulation.SimState, scene: chupa.entities.Scene,
+               eye_handle: chupa.entities.SceneHandle) -> GameCamera {
+    let world = chupa.entities.scene_world(scene, eye_handle)
+    GameCamera {
+        eye_x: world.position.x,
+        eye_y: world.position.y,
+        eye_z: world.position.z,
+        yaw: (1.57079633 - state.player.facing).to_f32(),
+        pitch: state.player.pitch.to_f32(),
+    }
+}
+
+fn make_poses(scene: chupa.platform.GlbScene) -> Vec<chupa.render.SubDrawPose>
+    needs { std.Unsafe } {
+    let poses = Vec.with_capacity<chupa.render.SubDrawPose>(scene.instance_count)
+    let source = std.ffi.Ptr.from_raw<chupa.render.SubInstance>(scene.instances)
+    let i: u64 = 0
+    while i < scene.instance_count {
+        let instance = source.read_at(i)
+        poses.push(chupa.render.SubDrawPose {
+            world: chupa.render.Mat4 { m: instance.world },
+            pose: 0,
+            hidden: false,
+        })
+        i += 1
+    }
+    poses
+}
+
+fn update_poses(mut poses: [chupa.render.SubDrawPose], scene: chupa.platform.GlbScene,
+                encounter: chupa.simulation.SimEncounter, cam: GameCamera)
+                needs { std.Unsafe } {
+    let snapshot = chupa.simulation.sim_pose(encounter.active, encounter.equipped,
+        encounter.health, encounter.delay, encounter.interval,
+        cam.yaw, cam.pitch, cam.eye_x, cam.eye_y, cam.eye_z)
+    if !snapshot.active { return }
+    let bindings = scene.streams[8]
+    if bindings.data == 0 || bindings.count != 3 { return }
+    let data = std.ffi.Ptr.from_raw<f32>(bindings.data)
+    let i: u64 = 0
+    while i < 3 {
+        let first = data.read_at(i * 3 + 1).to_u64()
+        let length = data.read_at(i * 3 + 2).to_u64()
+        let j: u64 = 0
+        while j < length {
+            let index = first + j
+            if index < poses.len() {
+                poses[index].hidden = snapshot.hidden[i]
+                if i == 2 {
+                    let k: u64 = 0
+                    while k < 16 {
+                        poses[index].world.m[k] = snapshot.held_world[k]
+                        k += 1
+                    }
+                }
+            }
+            j += 1
+        }
+        i += 1
+    }
+}

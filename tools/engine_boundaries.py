@@ -40,14 +40,14 @@ def norm(text: str) -> str:
     return " ".join(text.split())
 
 
-def parse_package(path: Path) -> dict:
+def parse_package(path: Path, root: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     name = re.search(r"name:\s*\"([^\"]+)\"", text)
     entry = re.search(r"entry:\s*\"([^\"]+)\"", text)
     ffi = FFI_RE.search(text)
     symbols = re.findall(r"\"([^\"]+)\"", ffi.group(1)) if ffi else []
     return {
-        "path": path.as_posix(),
+        "path": path.relative_to(root).as_posix(),
         "name": name.group(1) if name else None,
         "entry": entry.group(1) if entry else None,
         "ffi_symbols": symbols,
@@ -58,8 +58,8 @@ def collect(root: Path = ROOT) -> tuple[dict, list[str]]:
     engine = root / ENGINE
     packages = {}
     for path in sorted(engine.rglob("package.blood")):
-        info = parse_package(path)
-        packages[path.relative_to(root).as_posix()] = info
+        info = parse_package(path, root)
+        packages[info["path"]] = info
 
     services = {}
     declared_exports = set()

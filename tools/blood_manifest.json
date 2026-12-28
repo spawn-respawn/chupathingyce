@@ -1344,47 +1344,7 @@
       "reference": [],
       "pins": {}
     },
-    "games/halo/native/sound_map.blood": {
-      "kind": "implementation",
-      "status": "no-c-reference",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "games/halo/native/audio.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/sound.c",
-        "games/halo/main/preview/sound.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/sound.c": "84bd5444749f18d1c894d1b14a2677b1d243b5b6",
-        "games/halo/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
-      }
-    },
-    "games/halo/native/controls.blood": {
-      "kind": "implementation",
-      "status": "no-c-reference",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "games/halo/native/encounter.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/encounter.c",
-        "games/halo/main/preview/encounter.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
-        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
-      }
-    },
-    "games/halo/native/main.blood": {
+    "games/halo_blood/app/frame_loop.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1397,22 +1357,154 @@
         "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
       }
     },
-    "games/halo/native/package.blood": {
+    "games/halo_blood/app/main.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/main.c",
+        "games/halo/main/preview/world.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
+        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
+      }
+    },
+    "games/halo_blood/app/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "games/halo/native/render_bridge.blood": {
+    "games/halo_blood/app/render_bridge.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/native/host_submission.c"
+        "games/halo_blood/app/host_submission.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo/native/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
+        "games/halo_blood/app/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
+      }
+    },
+    "games/halo_blood/runtime/assets/binary.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/runtime/assets/encounter.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/encounter.c",
+        "games/halo/main/preview/encounter.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
+        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
+      }
+    },
+    "games/halo_blood/runtime/assets/sound_map.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/runtime/gameplay/controls.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/runtime/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/runtime/render/presentation.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/main.c",
+        "games/halo/main/preview/world.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
+        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
+      }
+    },
+    "games/halo_blood/runtime/simulation.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/encounter.c",
+        "games/halo/main/preview/encounter.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
+        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
+      }
+    },
+    "games/halo_blood/runtime/smoke.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/main.c",
+        "games/halo/main/preview/world.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
+        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
+      }
+    },
+    "games/halo_blood/runtime/sound/sound_bank.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/sound.c",
+        "games/halo/main/preview/sound.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/sound.c": "84bd5444749f18d1c894d1b14a2677b1d243b5b6",
+        "games/halo/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
+      }
+    },
+    "games/halo_blood/runtime/sound/sound_scene.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/sound.c",
+        "games/halo/main/preview/sound.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/sound.c": "84bd5444749f18d1c894d1b14a2677b1d243b5b6",
+        "games/halo/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
+      }
+    },
+    "games/halo_blood/runtime/world.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/main.c",
+        "games/halo/main/preview/world.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
+        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
       }
     },
     "games/halo_blood/assets/bitmaps/bitmap_compress.blood": {
@@ -4458,44 +4550,44 @@
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/native/glb_host.c"
+        "games/halo_blood/app/glb_host.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo/native/glb_host.c": "398636578f84acbddd18efa595fd89d3e7493628"
+        "games/halo_blood/app/glb_host.c": "398636578f84acbddd18efa595fd89d3e7493628"
       }
     },
     "games/halo_blood/native/host_audio.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/native/host_audio.c"
+        "games/halo_blood/app/host_audio.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo/native/host_audio.c": "458a8faded09d4d5d591f508a69cdcebe7e202fb"
+        "games/halo_blood/app/host_audio.c": "458a8faded09d4d5d591f508a69cdcebe7e202fb"
       }
     },
     "games/halo_blood/native/host_sdl.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/native/host_sdl.c"
+        "games/halo_blood/app/host_sdl.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo/native/host_sdl.c": "3f8a07335fdcee899c73e680608707fd21542900"
+        "games/halo_blood/app/host_sdl.c": "3f8a07335fdcee899c73e680608707fd21542900"
       }
     },
     "games/halo_blood/native/host_submission.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "games/halo/native/host_submission.c"
+        "games/halo_blood/app/host_submission.c"
       ],
       "reference": [],
       "pins": {
-        "games/halo/native/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
+        "games/halo_blood/app/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
       }
     },
     "games/halo_blood/package.blood": {
@@ -4859,7 +4951,27 @@
         "games/halo/sound/ima_adpcm.h": "ba8c97b166a0264722d5d09dd50971bd9f1c2833"
       }
     },
-    "games/halo_blood/sound/sound_classes.blood": {
+    "games/halo_blood/sound/classes/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/sound/classes/sound_classes.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/sound/sound_classes.c",
+        "games/halo/sound/sound_classes.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/sound/sound_classes.c": "4c34168965f5e603c454e17644342854b21c3df9",
+        "games/halo/sound/sound_classes.h": "9419a79fb5c8c0ef745343aa5243b670dda36105"
+      }
+    },
+    "games/halo_blood/sound/sound_classes_ffi.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [

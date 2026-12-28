@@ -1,11 +1,26 @@
 # Independent Halo runtime
 
-`games/halo/native` (`chupa_native`) is the application. Build it with Blood,
+`games/halo_blood/app` (`chupa_native`) is the application. Build it with Blood,
 not the legacy build graph. `games/halo` C gameplay remains an independent
 reference. Compare inputs, state transitions and outputs in tests; never route
 production calls between implementations. No new migration shims, exported
 function inventories or replicated C layouts. Preserve wire, asset and platform
 formats at their boundaries only.
+
+## Packages
+
+- `app/` owns argument parsing, host initialization, fixed-step scheduling,
+  window and device lifetimes, and shutdown. Its local C/Objective-C files
+  connect to the platform backends, not C gameplay.
+- `runtime/` (`chupa.halo.runtime`) is a separate game library. Its
+  `assets/`, `gameplay/`, `render/` and `sound/` directories are part of that
+  package. Both entry paths use `open_world`, `advance` and `close_world`.
+  Failed loads free the GLB arena before returning. Presentation devices
+  close before the app releases the world.
+- Both packages consume `chupa.engine` and `chupa.app`. Only the runtime
+  needs `chupa.halo.classes` (`sound/classes/`); the compatibility package
+  also consumes it and owns the old exports in `sound/sound_classes_ffi.blood`.
+  Neither standalone package depends on `chupa.halo` or its adapters.
 
 ## Dependency and ownership contracts
 
@@ -42,13 +57,13 @@ formats at their boundaries only.
 
 | Area | Usable today | Missing or redundant |
 |---|---|---|
-| `engine/app`, `games/halo/native` | Blood clock, controls, interactive loop, camera, encounter loading and teardown | Smoke and interactive loading duplicate setup. `halo_blood/main/main.blood` models app transitions, not a second entry point. |
+| `engine/app`, `halo_blood/app`, `halo_blood/runtime` | Blood clock, shared world and tick path, controls, camera and teardown | `halo_blood/main/main.blood` models historical app transitions, not a second entry point. |
 | `engine/platform`, `assets`, `halo_blood/tags` | Catalog validation, bounded world reads, GLB/KTX2, converted CBSP and spawns; tag readers and layout validation | Converted Blood Gulch is not raw `.map` support. Need scenario instantiation, references and external resource resolution, including sound data. |
 | `engine/physics`, `simulation`, `entities` | BSP queries, walker, spawn, pickup, rifle fire, target shield/health and poses; scene handles and datum storage primitives | Single encounter, no general live entity registry. Move Halo-specific encounter rules out of reusable simulation as the world grows. |
 | `halo_blood/gameplay` | Projectile aim/deceleration, vehicle motion/flags and related rules are reusable policy | Need live projectile creation, sweep, hit and retirement; seats, driving, vehicle collision and damage in the same world. |
-| `engine/audio`, `native/audio.blood` | Xbox ADPCM block decoding, resampling, bounded priority mixer, persistent overlapping map cues and completion | Optional Xbox Blood Gulch bank (see below); not a general streaming cache or all-map sound system. |
+| `engine/audio`, `runtime/sound`, `runtime/assets/sound_map.blood` | Xbox ADPCM block decoding, resampling, bounded priority mixer, persistent overlapping map cues and completion | Optional Xbox Blood Gulch bank (see below); not a general streaming cache or all-map sound system. |
 | `halo_blood/sound`, `assets/cache` | Class tables, permutation rules, fades, obstruction math, prioritization and playback state machines; cache reference rules | `SoundVoiceLive` depends on legacy services. Reuse the rules with bank IDs and native voice ownership, not a parallel DirectSound device, Xbox cache layout or `game_sound.c` adapter. |
-| `engine/render`, `native/render_bridge.blood` | Blood pose/submission validation and Metal presentation | Expand from encounter bindings to world snapshots. `halo_blood/native/host_*` models host policy, not a second platform implementation. |
+| `engine/render`, `app/render_bridge.blood` | Blood pose/submission validation and Metal presentation | Expand from encounter bindings to world snapshots. `halo_blood/native/host_*` models host policy, not a second platform implementation. |
 | `halo_blood/adapters`, `*_abi.h` | Reference and differential fixtures only | Do not link the entire compatibility package to access one helper. Extract reusable Blood logic into dependency-clean modules first. |
 
 ## Blood Gulch sound path
@@ -57,15 +72,15 @@ Run `build/chupa-native --sound-map build/bg-demo/input/bloodgulch.map`.
 Add `--smoke` for a headless run. The map is user-provided; geometry,
 collision and encounter data still come from the converted world package.
 
-- The Xbox v5 reader accepts compressed or unpacked Blood Gulch up to 64 MiB.
-  It resolves seven named cues: rifle pickup, fire, dry fire, shield hit,
-  grass running, Slayer announcer and the scenario ambient loop. The tested
-  map has 18 roots. Linked fragments are decoded in chain order, not disk
-  order. A cyclic chain or missing required cue rejects the entire bank.
-- This is a resident cache (64 roots, 16 MiB stereo PCM ceiling), not a
-  demand-paged Xbox cache. Decode happens before simulation. No pointer into
-  map bytes survives loading. Voice replacement changes a slot's sample ID;
-  shutdown fades for 100 ms, drains with a one-second deadline, then releases
+- The Xbox v5 reader accepts compressed or unpacked maps up to 320 MiB.
+  It indexes sound tags, pitch ranges, roots and linked fragments. Shared
+  tails are valid, cycles are not. The local Blood Gulch fixture has 899
+  indexed permutations. A malformed map or missing required encounter cue
+  fails loading instead of falling back to converted clips.
+- `runtime/sound/sound_bank.blood` owns the unpacked map bytes. Playback
+  decodes bounded Xbox ADPCM windows in chain order, not the whole map to
+  PCM. Without a sound map the bank holds four converted stereo clips.
+  Shutdown fades for 100 ms, drains with a one-second deadline, then releases
   the stream, device and map resources. The application does not hot-swap maps.
 - The engine mixer consumes the original rate. Per-cue limits, minimum ages,
   emitter ownership, announcer replacement/ducking and sequential permutation
@@ -74,16 +89,24 @@ collision and encounter data still come from the converted world package.
   vary with travel, and shield impacts track the target with stereo pan,
   distance gain and a collision ray. Losing focus freezes interactive play.
 - This is not full legacy parity. The encounter has one target and one
-  announcer line. Arbitrary dialogue, multiple pitch ranges, material selection,
-  non-ADPCM formats, arbitrary loop start/stop/detail tags, environmental
-  reverb, multiple listeners and general streaming are not covered.
+  announcer line. Arbitrary dialogue, non-ADPCM map formats, general loop start/stop/detail
+  tags, full environmental reverb, multiple listeners and disk paging are
+  not covered.
   Device consumption is not an acoustic or perceptual comparison.
 
 ## Acceptance gates
 
-Run `blood build games/halo/native -o build/chupa-native`, then
-`build/chupa-native build/bg-demo/standalone --smoke` and an interactive run
-without `--smoke`. Headless mixing proves PCM output, not device playback.
+```sh
+blood build games/halo_blood/app -o build/chupa-native
+build/chupa-native build/bg-demo/standalone --smoke
+build/chupa-native --smoke --sound-map build/bg-demo/input/bloodgulch.map
+blood test games/halo_blood/runtime --engine vm
+blood test games/halo_blood/sound/classes --engine vm
+.venv/bin/python -m pytest -q tools/test_blood_native.py
+```
+
+The second smoke run needs a local Xbox map. Run without `--smoke` for
+interactive play. Headless mixing proves PCM output, not device playback.
 
 1. Blood Gulch spawn, walk, pickup, fire, damage, visible poses and overlapping
    non-silent PCM with all voices retired. Exercise actual SDL playback separately.

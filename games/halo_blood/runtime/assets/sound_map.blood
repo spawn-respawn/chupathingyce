@@ -1,4 +1,4 @@
-namespace chupa.native
+namespace chupa.halo.runtime
 
 // Apple Compression takes two pointer/length pairs. Use Blood slices directly.
 // Xbox v5 stores a zlib stream after the uncompressed 2048-byte header.
@@ -102,81 +102,6 @@ fn sound_tag(data: [u8], base: u64, tag: u64, mut bank: SoundBank) -> bool {
         gain: 1.0, fade: 0, sound_class: sound_u16(data, def + 4),
         minimum_distance: min_distance, maximum_distance: max_distance, looping: false })
     true
-}
-
-// Match the reference's first containing interval, otherwise nearest bend
-// ratio. Empty ranges were discarded during validation.
-pub fn sound_range(bank: SoundBank, group: SoundGroup, pitch: f32) -> u64 {
-    let best = group.first
-    let ratio: f32 = 3.4028234e38
-    let i = group.first
-    while i < group.first + group.count {
-        let r = bank.ranges[i]
-        if r.lower <= pitch && pitch <= r.upper { return i }
-        let distance = if r.upper < pitch {
-            if r.upper > 0.0 { pitch / r.upper } else { ratio }
-        } else { r.lower / pitch }
-        if distance < ratio {
-            best = i
-            ratio = distance
-        }
-        i += 1
-    }
-    best
-}
-
-// One bounded stereo window, including an interpolation lookahead. Each
-// 64-frame Xbox block carries its own predictor, so seeking needs no replay.
-pub fn mix_stream(mut mixer: chupa.audio.Mixer, slot: u64, bank: SoundBank,
-                  sample: SoundSample, mut pcm: [i16]) -> u64 {
-    let block = mixer.voices[slot].cursor.to_u64() / 64
-    let first = block * 64
-    let fragment = sample.start
-    while block >= bank.fragments[fragment].blocks {
-        block -= bank.fragments[fragment].blocks
-        fragment += 1
-    }
-    let stride = sample.channels * 36
-    let window: [i16; 1152] = [0; 1152]
-    let frames: u64 = 0
-    while frames < 576 && first + frames < sample.frames {
-        let part = bank.fragments[fragment]
-        let at = part.offset + block * stride
-        let decoded: [i16; 128] = [0; 128]
-        if !chupa.audio.xbox_adpcm_decode_block(bank.data[at..at + stride],
-            sample.channels.to_u32(), mut decoded) {
-            let _ = chupa.audio.mixer_stop(mut mixer, slot.to_u32())
-            return 0
-        }
-        let j: u64 = 0
-        while j < 64 {
-            window[(frames + j) * 2] = decoded[j * sample.channels]
-            window[(frames + j) * 2 + 1] = decoded[(j + 1) * sample.channels - 1]
-            j += 1
-        }
-        frames += 64
-        block += 1
-        if block == part.blocks {
-            block = 0
-            fragment += 1
-        }
-    }
-    let available = pcm.len() / 2
-    chupa.audio.mixer_mix_window(mut mixer, slot.to_u32(), 44100, available,
-        window[0..frames * 2], first, first + frames == sample.frames, mut pcm)
-}
-
-pub fn step_cue(material: i32) -> u64 {
-    if material == 0 { return STEP_BASE }
-    if material == 1 { return STEP_BASE + 1 }
-    if material == 2 { return STEP_BASE + 2 }
-    if material == 3 || material == 31 { return STEP_BASE + 3 }
-    if material == 4 { return STEP_BASE + 4 }
-    if material == 5 || material == 6 { return STEP_BASE + 5 }
-    if material == 7 { return STEP_BASE + 6 }
-    if material == 9 { return STEP_BASE + 7 }
-    if material == 28 { return STEP_BASE + 8 }
-    STEP
 }
 
 fn map_cue(data: [u8], name: u64) -> u64 {

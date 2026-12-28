@@ -1,6 +1,6 @@
 namespace chupa.halo
 
-// Native SDL window/input host contract (games/halo/native/host_sdl.c). The C
+// Native SDL window/input host contract (games/halo_blood/app/host_sdl.c). The C
 // unit defines CHUPA_METAL and compiles engine/platform/sdl_host.c with hidden
 // visibility: SDL3 window creation (Metal window flag, resizable, high pixel
 // density, optional hidden window), immediate relative-mouse mode, keyboard

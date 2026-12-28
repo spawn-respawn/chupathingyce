@@ -18,7 +18,7 @@ Blood consumers depend on the single `chupa.engine` package in
 [`chupa/`](chupa/README.md). It re-exposes every engine namespace
 (`chupa.math`, `chupa.assets`, `chupa.entities`, `chupa.audio`, `chupa.input`,
 `chupa.script`, `chupa.physics`, `chupa.simulation`, `chupa.render`, ...).
-`games/halo/native` is the reference consumer.
+`games/halo_blood/app` is the reference consumer.
 
 The standalone build is strict: `tools/engine_build.py` accepts inputs only
 from `engine/` (enforced by `tools/test_engine_package.py`), and Halo policy
@@ -68,7 +68,7 @@ allocator-free Blood modules for game-layer work:
   conversion, visibility, optional skin pose pointer), bulk pose collection,
   and rigid attachment to an animated joint (`scene_animation_attachment`).
 
-`games/halo/native` uses the game-layer modules directly: input actions,
+`games/halo_blood/runtime` uses the game-layer modules directly: input actions,
 single-stream mixer playback/resampling with simultaneous cues mixed into one
 buffer, scene-graph camera hierarchy, asset graph validation, and a scripted
 fire-edge event routed into an action. Large state structs expose

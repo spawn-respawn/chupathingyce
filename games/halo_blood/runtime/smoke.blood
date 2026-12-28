@@ -1,0 +1,91 @@
+namespace chupa.halo.runtime
+
+fn guide_input() -> chupa.simulation.SimInput {
+    chupa.simulation.SimInput { guide: true, ..zero_input() }
+}
+
+fn interact_input() -> chupa.simulation.SimInput {
+    chupa.simulation.SimInput { interact: true, fire: true, ..zero_input() }
+}
+
+fn pickup_input() -> chupa.simulation.SimInput {
+    chupa.simulation.SimInput { interact: true, ..zero_input() }
+}
+
+fn fire_input() -> chupa.simulation.SimInput {
+    chupa.simulation.SimInput { fire: true, ..guide_input() }
+}
+
+pub fn encounter_smoke(mut game: World) -> bool
+    needs { std.sys.Stdio } fails { std.sys.IoError } {
+    out("audio: ${game.bank.samples.len()} indexed permutations\n")?
+    let pcm: [i16; 1024] = [0; 1024]
+    if !advance(mut game, interact_input())? ||
+        game.state.encounter.equipped {
+        return false
+    }
+    let mut_frame: u32 = 0
+    while mut_frame < 900 {
+        if !advance(mut game, guide_input())? { return false }
+        let _ = sound_mix(mut game.sound, game.bank, mut pcm)
+        let p = game.state.player.walker.center
+        let e = game.state.encounter
+        if std.f64.hypot(p.x - e.pickup.x, p.y - e.pickup.y) <= 0.4 { break }
+        mut_frame += 1
+    }
+    // Finish walking sounds before checking pickup/shot overlap in isolation.
+    while sound_pending(game.sound) {
+        if sound_mix(mut game.sound, game.bank, mut pcm) == 0 { return false }
+    }
+    if !advance(mut game, pickup_input())? ||
+        !game.state.encounter.equipped {
+        return false
+    }
+    let rounds = game.state.encounter.rounds
+    let before = game.state.encounter.shield + game.state.encounter.health
+    if sound_mix(mut game.sound, game.bank, mut pcm) == 0 { return false }
+    if !advance(mut game, fire_input())? ||
+        game.state.encounter.rounds + 1 != rounds ||
+        game.state.encounter.shield + game.state.encounter.health >= before {
+        return false
+    }
+    if chupa.audio.mixer_active_count(game.sound.mixer) < 2 { return false }
+    let audible = false
+    while sound_pending(game.sound) {
+        let samples = sound_mix(mut game.sound, game.bank, mut pcm)
+        if samples == 0 { return false }
+        let index: u64 = 0
+        while index < samples {
+            if pcm[index] != 0 { audible = true }
+            index += 1
+        }
+    }
+    if !audible { return false }
+    out("audio: overlapping encounter voices mixed and drained\n")?
+    if game.bank.groups[AMBIENCE].count != 0 {
+        sound_begin(mut game.sound, game.bank)
+        let length = game.bank.samples[game.sound.sample[0]].frames
+        let frames: u64 = 0
+        while frames < length + 88200 || game.sound.repeats[0] == 0 {
+            if frames > 44100 * 180 { return false }
+            if sound_mix(mut game.sound, game.bank, mut pcm) != pcm.len() { return false }
+            frames += pcm.len() / 2
+        }
+        let slot: u64 = 0
+        while slot < game.sound.cues.len() {
+            if game.sound.mixer.voices[slot].active && game.sound.mixer.voices[slot].bus != 2 { return false }
+            slot += 1
+        }
+        sound_end(mut game.sound)
+        let faded: u64 = 0
+        while faded < 8820 {
+            let count = sound_mix(mut game.sound, game.bank, mut pcm)
+            if count == 0 { return false }
+            faded += count
+        }
+        if faded != 8820 || chupa.audio.mixer_active_count(game.sound.mixer) != 0 { return false }
+        out("audio: announcer retired, ambience transitioned and faded\n")?
+    }
+    out("world: scenario spawn, walk, pickup, fire and damage passed\n")?
+    true
+}

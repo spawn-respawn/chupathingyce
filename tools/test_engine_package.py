@@ -36,11 +36,21 @@ def test_engine_package_depends_on_all_engine_subpackages():
     assert "pub fn capabilities()" in facade
 
 
-def test_native_consumer_depends_only_on_engine_packages():
-    package = (ROOT / "games/halo/native/package.blood").read_text(encoding="utf-8")
-    deps = re.findall(r'Dep \{ name: "([^"]+)", source: \.Path \{ path: "([^"]+)"', package)
-    assert deps == [("chupa.engine", "../../../engine/chupa"),
-                    ("chupa.app", "../../../engine/app")]
+def test_native_consumer_keeps_legacy_halo_out_of_runtime():
+    halo = ROOT / "games/halo_blood"
+
+    def dependencies(folder):
+        package = (halo / folder / "package.blood").read_text(encoding="utf-8")
+        return dict(re.findall(r'Dep \{ name: "([^"]+)", source: \.Path \{ path: "([^"]+)"', package))
+
+    engine = {"chupa.engine": "../../../engine/chupa", "chupa.app": "../../../engine/app"}
+    assert dependencies("app") == {**engine, "chupa.halo.runtime": "../runtime"}
+    assert dependencies("runtime") == {**engine, "chupa.halo.classes": "../sound/classes"}
+    assert dependencies("sound/classes") == {}
+    assert dependencies(".")["chupa.halo.classes"] == "sound/classes"
+    for folder in ("runtime", "sound/classes"):
+        for source in (halo / folder).rglob("*.blood"):
+            assert "@export(" not in source.read_text(encoding="utf-8"), source
 
 
 def test_engine_sources_are_strict_and_include_game_layer_modules():

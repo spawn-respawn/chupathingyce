@@ -1,0 +1,42 @@
+namespace chupa.halo.runtime
+
+fn out(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let bytes = std.bytes.of_str(text)
+    std.sys.Stdio.write_out(bytes)?
+}
+
+fn fixed1(value: f64) -> str {
+    let scaled = (value * 10.0).to_i64()
+    let whole = scaled / 10
+    let fraction = scaled % 10
+    "${whole}.${fraction}"
+}
+
+fn zero_input() -> chupa.simulation.SimInput {
+    chupa.simulation.SimInput {
+        x: 0, y: 0, turn: 0, tilt: 0, rise: 0,
+        jump: false, interact: false, fire: false, guide: false, walk: false,
+    }
+}
+
+pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
+    needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let collision = game.collision.view_of()
+    let previous = game.state.player.walker.center
+    let result = chupa.simulation.sim_tick(collision, game.config, game.state, input)
+    if !result.ok {
+        out("native: simulation step failed\n")?
+        return false
+    }
+    game.state = result.state
+    let encounter = game.state.encounter
+    if result.effects.picked_up {
+        out("Picked up assault rifle: ${encounter.rounds} rounds\n")?
+    }
+    if result.effects.hit {
+        out("Hit: ${fixed1(encounter.damage)} damage, target shield ${fixed1(encounter.shield)} health ${fixed1(encounter.health)}\n")?
+    }
+    sound_events(mut game.sound, game.bank, result.effects)
+    sound_track(mut game.sound, game.bank, result.state, previous, collision)
+    true
+}

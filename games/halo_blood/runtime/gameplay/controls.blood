@@ -1,4 +1,4 @@
-namespace chupa.native
+namespace chupa.halo.runtime
 
 // Native input wiring through the reusable chupa.input action map.
 // Raw SDL booleans and axis values from chupa.app.AppInput become actions; the game
@@ -40,7 +40,6 @@ pub fn input_state(input: chupa.app.AppInput) -> chupa.input.InputState {
     state.axes[1] = axis_s16(input.y)
     state.axes[2] = axis_s16(input.rise)
     let buttons: u32 = 0
-    let buttons = buttons
     if input.jump != 0 { buttons = buttons | (1 << 0) }
     if input.interact != 0 { buttons = buttons | (1 << 1) }
     if input.fire != 0 { buttons = buttons | (1 << 2) }
@@ -72,6 +71,72 @@ pub fn sim_input(actions: chupa.input.ActionState, jump: bool, fire: bool,
         fire: fire,
         guide: actions.digital[ACT_GUIDE.to_u64()],
         walk: actions.digital[ACT_WALK.to_u64()],
+    }
+}
+
+pub struct Controls {
+    mapping: chupa.input.InputMap,
+    router: chupa.script.ScriptRouter,
+    vm: chupa.script.ScriptVm,
+    jump: bool,
+    fire: bool,
+    interact: bool,
+}
+
+pub fn controls() -> Controls {
+    let script_router = chupa.script.script_router_new()
+    let _ = chupa.script.script_router_add(mut script_router, 100, 1, 1, 0)
+    Controls { mapping: input_map(), router: script_router, vm: chupa.script.script_vm_new(),
+        jump: false, fire: false, interact: false }
+}
+
+pub fn clear_buttons(mut controls: Controls) {
+    controls.jump = false
+    controls.fire = false
+    controls.interact = false
+}
+
+pub fn tick_input(mut controls: Controls, actions: chupa.input.ActionState) -> chupa.simulation.SimInput {
+    let input = sim_input(actions, controls.jump, controls.fire, controls.interact)
+    clear_buttons(mut controls)
+    input
+}
+
+// Mouse look updates on presentation frames; button presses survive until a tick.
+pub fn collect_input(mut controls: Controls, mut game: World, input: chupa.app.AppInput,
+                     actions: chupa.input.ActionState) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    game.state.player.facing -= input.mouse_dx.to_f64() * 0.0022
+    game.state.player.pitch = std.f64.max(-1.5, std.f64.min(1.5,
+        game.state.player.pitch - input.mouse_dy.to_f64() * 0.0022))
+    controls.jump = controls.jump || actions.digital[ACT_JUMP.to_u64()]
+    controls.fire = controls.fire || actions.digital[ACT_FIRE.to_u64()]
+    controls.interact = controls.interact || actions.digital[ACT_INTERACT.to_u64()]
+    let fire_program: [i64; 39] = [
+        chupa.script.OP_LOAD, 1, 0,      // 0 load previous fire
+        chupa.script.OP_LOAD, 0, 0,      // 1 load current fire
+        chupa.script.OP_EQ, 0, 0,        // 2 same?
+        chupa.script.OP_JNZ, 10, 0,      // 3 yes -> store/halt
+        chupa.script.OP_LOAD, 0, 0,      // 4 current fire
+        chupa.script.OP_JZ, 10, 0,       // 5 not firing -> store/halt
+        chupa.script.OP_PUSH, 1, 0,      // 6 emit edge event
+        chupa.script.OP_EMIT, 100, 0,    // 7
+        chupa.script.OP_JMP, 10, 0,      // 8
+        chupa.script.OP_HALT, 0, 0,      // 9
+        chupa.script.OP_LOAD, 0, 0,      // 10 store current as previous
+        chupa.script.OP_STORE, 1, 0,     // 11
+        chupa.script.OP_HALT, 0, 0,      // 12
+    ]
+    let _ = chupa.script.script_set_var(mut controls.vm, 0,
+        if actions.digital[ACT_FIRE.to_u64()] { 1 } else { 0 })
+    chupa.script.script_restart(mut controls.vm)
+    let _ = chupa.script.script_run(mut controls.vm, fire_program, 32)
+    let fired_actions: [chupa.script.ScriptAction; 2] = [
+        chupa.script.ScriptAction { found: false, action: 0, value: 0 }; 2
+    ]
+    let fired_count = chupa.script.script_dispatch_all(controls.router, mut controls.vm,
+        mut fired_actions)
+    if fired_count > 0 {
+        out("script: action ${fired_actions[0].action} value ${fired_actions[0].value}\n")?
     }
 }
 

@@ -1,21 +1,19 @@
-# chupa.halo — Halo game layer in Blood
+# Halo in Blood
 
-**Current direction: [independent Blood runtime](RUNTIME.md).** Build
-`games/halo/native` directly. The adapter and wiring notes below describe
-historical reference work, not a production migration plan.
+`games/halo_blood/` is the home of the standalone Halo implementation.
+Build it with `blood build games/halo_blood/app -o build/chupa-native`.
+See [independent Blood runtime](RUNTIME.md) for ownership, assets and tests.
 
-This package is the parallel Blood mirror of the Halo game layer. Every
-implementation module lives here at the path mirroring its original C unit
-under `games/halo/`, which stays untouched as the reference implementation
-and legacy C fallback. Blood modules reference each other directly; boundaries
-to areas still implemented in C live in explicit host bridges, and the
-`adapters/` tree contains optional C-to-Blood migration shims for callers not
-yet converted (no original C file is modified by macros).
+- `app/` (`chupa_native`) starts the game and drives the platform host.
+- `runtime/` (`chupa.halo.runtime`) loads the world and runs gameplay, sound
+  and presentation using the reusable Blood engine.
+- `sound/classes/` (`chupa.halo.classes`) holds the sound-class policy shared
+  with the reference fixtures. It has no FFI dependencies.
+- The root package (`chupa.halo`) contains historical ports, ABI exports and
+  differential fixtures. It is not a dependency of the standalone game.
+  `games/halo/` remains the original C reference.
 
-This package depends on the reusable `chupa.engine` package; platform
-window/input/renderer/audio bridges remain C/Objective-C.
-
-## Migration status
+## Historical migration status
 
 ### Sound manager: voice prioritization and playback
 
@@ -150,11 +148,9 @@ Still C (remaining Halo game layer, approximate sizes):
 | `games/halo/compatibility` (CE/PC, MCC, OpenSauce, SPV3, Shadowrun) | 172 | ~212k |
 | `source/` decompilation units not yet relocated | 577 | ~107k |
 
-Migrate in dependency order: state/clock and checkpoint codecs, then tag and
-object model, gameplay/effects/physics rules, multiplayer, UI, campaign/AI/scripts,
-and compatibility adapters. Each Blood module should carry differential tests
-against its C reference and stay routable through a C adapter while unsupported
-hosts remain.
+The following notes describe earlier migration batches. Use their C references
+for differential tests, not for production routing.
+
 - Ported structure, map, model, and render policy modules (`structures`, `native_bsp_mesh`, `cluster_partitions`, `leaf_map`, `structure_visibility`, `structure_render`, `structure_lens_flares`, `structure_detail_objects`, `structure_runtime_decals`, `structure_bsp_definitions`, `bsp3d`, `scenario`, `wind`, `map_share_wire`, `map_share_client`, `map_share_host`, `multiplayer_scenario_description`, `models`, `model_animations`, `model_animation_definitions`, `render`, `render_media`, `render_debug`, `render_objects`, `render_cameras`, `render_particles`, `render_sprite`, `render_contrails`, `render_sky`) with adapter boundaries for tag/scenario/renderer host state and inline tests.
 - Multi-agent policy batch: deepened structures/maps/models/render core modules (`leaf_map`, `structure_visibility`, `structure_render`, `models`, `model_animations`, `render_debug`, `render`, `scenario`, `map_share_client`, `map_share_host`); ported 48 campaign AI modules; completed small media/bitmap/sound/tag modules (`modern_media`, `bitmaps_quantitize`, `sound_import`, `sound_wave`, `sound_aiff`, `targa_file`, `tag_files_windows`, `ima_adpcm`, `sound_preferences`, `sound_environment_definitions`, `sound_scenery`, `sound_definitions`, `sound_classes`); ported remaining bot modules (`bots`, `bot_scenario`, `bot_navigation`, `bot_grenade`, `bot_lobby`); and ported 24 gameplay core policy modules (`units`, `objects`, `players`, `bipeds`, `weapons`, `damage`, `vehicles`, etc.). Host/renderer/network mutations remain explicit adapter boundaries.
 - Parallel policy batch: completed effects (`effects`, `contrails`, `decals`, `particles`, `particle_systems`, `weather_particle_systems`, `player_effects`, `material_effects`), remaining sound (`sound_manager`, `game_sound`, `sound_dsound_xbox`), remaining gameplay (`objects/**`, `devices/**`, `units/**`, `items/**`, allegiance/globals/rumble/door portals/widgets), and campaign saved-games profiles (`game_state`, `game_state_xbox`, `player_profile`, `playlist_profile`, `saved_game_files`) in Blood with inline tests and documented host/tag/filesystem/renderer boundaries.

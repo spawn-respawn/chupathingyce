@@ -1,0 +1,4 @@
+Package {
+    name: "chupa.halo.classes"
+    version: "0.1.0"
+}

@@ -1,0 +1,13 @@
+Package {
+    name: "chupa.halo.runtime"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "chupa.engine", source: .Path { path: "../../../engine/chupa" }, allow_ffi: true }
+        Dep { name: "chupa.app", source: .Path { path: "../../../engine/app" }, allow_ffi: true }
+        Dep { name: "chupa.halo.classes", source: .Path { path: "../sound/classes" } }
+    ]
+    ffi: Ffi {
+        symbols: ["compression_decode_buffer"]
+        common: Link { libs: ["compression"] }
+    }
+}

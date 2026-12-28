@@ -24,7 +24,7 @@ class BloodNativeExecutableTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(prefix='chupa-native-test-')
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.binary = Path(cls.tmp.name) / 'chupa-native'
-        subprocess.run(['blood', 'build', 'games/halo/native', '-o', str(cls.binary)],
+        subprocess.run(['blood', 'build', 'games/halo_blood/app', '-o', str(cls.binary)],
                        cwd=ROOT, check=True, timeout=240)
         cls.symbols = subprocess.check_output(['nm', '-gU', str(cls.binary)], text=True)
 
@@ -78,6 +78,15 @@ class BloodNativeExecutableTest(unittest.TestCase):
         failed = subprocess.run([str(self.binary), str(PACKAGE), '--smoke', '--sound-map',
                                  str(broken)], cwd=ROOT, capture_output=True, timeout=30)
         self.assertEqual(failed.returncode, 1)
+
+    @unittest.skipUnless(PACKAGE.is_dir(), 'local converted Blood Gulch package missing')
+    def test_converted_cues_smoke_without_sound_map(self):
+        result = subprocess.run([str(self.binary), str(PACKAGE), '--smoke'], cwd=ROOT,
+                                capture_output=True, text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('audio: 4 indexed permutations', result.stdout)
+        self.assertIn('audio: overlapping encounter voices mixed and drained', result.stdout)
+        self.assertIn('world: scenario spawn, walk, pickup, fire and damage passed', result.stdout)
 
     @unittest.skipUnless(PACKAGE.is_dir(), 'local converted Blood Gulch package missing')
     def test_real_graphical_game_runs_plain_and_captures_frame(self):

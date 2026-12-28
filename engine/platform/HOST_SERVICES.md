@@ -19,7 +19,7 @@ Rules for host implementations:
 - `ffi` symbol lists must match this file. `chupa_host_*` symbols are
   imports; `chupa_blood_*` and `chupa_engine_*` symbols are C ABI exports.
 
-Totals: 19 services, 50 host imports, 186 exports, 20 packages.
+Totals: 19 services, 52 host imports, 186 exports, 20 packages.
 
 ## Platform bridge decision
 
@@ -48,6 +48,8 @@ headers rather than being reimplemented in Blood.
 | `audio_open` | `chupa_app_audio_open` | `` | `bool` |
 | `audio_stream` | `chupa_app_audio_stream` | `rate: u32, channels: u32` | `u64` |
 | `audio_play` | `chupa_app_audio_play` | `stream: u64, pcm: [i16]` | `bool` |
+| `audio_queued_bytes` | `chupa_audio_queued_bytes` | `stream: u64` | `i32` |
+| `audio_append` | `chupa_audio_append` | `stream: u64, pcm: [i16]` | `bool` |
 | `audio_close` | `chupa_app_audio_close` | `handle: u64` | `()` |
 | `audio_device_close` | `chupa_app_audio_device_close` | `` | `()` |
 
@@ -231,6 +233,8 @@ Every `chupa_host_*` symbol declared by an engine package:
 - `chupa_app_renderer_draw`
 - `chupa_app_renderer_open`
 - `chupa_app_yield_ms`
+- `chupa_audio_append`
+- `chupa_audio_queued_bytes`
 - `chupa_game_create`
 - `chupa_game_shutdown`
 - `chupa_game_tick`
@@ -463,23 +467,23 @@ Every non-host symbol exported by an engine package:
 
 | Package file | Name | Entry | Symbols |
 | --- | --- | --- | ---: |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/ai/package.blood` | `chupa_ai_blood` | `chupa.ai` | 43 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/animation/package.blood` | `chupa_animation_blood` | `chupa.animation` | 4 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/app/package.blood` | `chupa.app` | `chupa.app` | 17 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/assets/package.blood` | `chupa_assets_blood` | `chupa.assets` | 19 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/audio/package.blood` | `chupa_audio_blood` | `chupa.audio` | 5 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/chupa/package.blood` | `chupa.engine` | `chupa.engine` | 219 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/core/package.blood` | `chupa_core_blood` | `chupa.core` | 6 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/entities/package.blood` | `chupa_entities_blood` | `chupa.entities` | 17 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/input/package.blood` | `chupa_input_blood` | `chupa.input` | 3 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/math/package.blood` | `chupa_math_blood` | `chupa.math` | 18 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/memory/package.blood` | `chupa_memory_blood` | `chupa.memory` | 17 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/navigation/package.blood` | `chupa_navigation_blood` | `chupa.navigation` | 27 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/network/package.blood` | `chupa_network_blood` | `chupa.network` | 4 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/physics/package.blood` | `chupa_physics_blood` | `chupa.physics` | 10 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/platform/package.blood` | `chupa_platform_blood` | `chupa.platform` | 13 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/render/package.blood` | `chupa_render_blood` | `chupa.render` | 14 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/script/package.blood` | `chupa_script_blood` | `chupa.script` | 0 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/serialization/package.blood` | `chupa_serialization_blood` | `chupa.serialization` | 4 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/simulation/package.blood` | `chupa_simulation_blood` | `chupa.simulation` | 5 |
-| `/Users/noahlopez/Development/Github/chupathingyce/engine/state/package.blood` | `chupa_state_blood` | `chupa.state` | 9 |
+| `engine/ai/package.blood` | `chupa_ai_blood` | `chupa.ai` | 43 |
+| `engine/animation/package.blood` | `chupa_animation_blood` | `chupa.animation` | 4 |
+| `engine/app/package.blood` | `chupa.app` | `chupa.app` | 19 |
+| `engine/assets/package.blood` | `chupa_assets_blood` | `chupa.assets` | 19 |
+| `engine/audio/package.blood` | `chupa_audio_blood` | `chupa.audio` | 5 |
+| `engine/chupa/package.blood` | `chupa.engine` | `chupa.engine` | 219 |
+| `engine/core/package.blood` | `chupa_core_blood` | `chupa.core` | 6 |
+| `engine/entities/package.blood` | `chupa_entities_blood` | `chupa.entities` | 17 |
+| `engine/input/package.blood` | `chupa_input_blood` | `chupa.input` | 3 |
+| `engine/math/package.blood` | `chupa_math_blood` | `chupa.math` | 18 |
+| `engine/memory/package.blood` | `chupa_memory_blood` | `chupa.memory` | 17 |
+| `engine/navigation/package.blood` | `chupa_navigation_blood` | `chupa.navigation` | 27 |
+| `engine/network/package.blood` | `chupa_network_blood` | `chupa.network` | 4 |
+| `engine/physics/package.blood` | `chupa_physics_blood` | `chupa.physics` | 10 |
+| `engine/platform/package.blood` | `chupa_platform_blood` | `chupa.platform` | 13 |
+| `engine/render/package.blood` | `chupa_render_blood` | `chupa.render` | 14 |
+| `engine/script/package.blood` | `chupa_script_blood` | `chupa.script` | 0 |
+| `engine/serialization/package.blood` | `chupa_serialization_blood` | `chupa.serialization` | 4 |
+| `engine/simulation/package.blood` | `chupa_simulation_blood` | `chupa.simulation` | 5 |
+| `engine/state/package.blood` | `chupa_state_blood` | `chupa.state` | 9 |
