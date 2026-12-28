@@ -2317,6 +2317,32 @@ pub fn hs_physics_get_gravity(gravity: f32) -> f32 {
     gravity / HS_CORE_STANDARD_GRAVITY
 }
 
+// Scenario script/global/reference block count limits from hs.c.
+pub fn hs_core_scenario_scripts_count_valid(count: i32) -> bool {
+    count >= 0 && count <= 512
+}
+pub fn hs_core_scenario_globals_count_valid(count: i32) -> bool {
+    count >= 0 && count <= 128
+}
+pub fn hs_core_scenario_references_count_valid(count: i32) -> bool {
+    count >= 0 && count <= 256
+}
+pub fn hs_core_scenario_source_files_count_valid(count: i32) -> bool {
+    count >= 0 && count <= 8
+}
+
+// Syntax node flags used to tell permanent map nodes from console nodes.
+pub fn hs_core_syntax_node_permanent(flags: i32) -> bool {
+    (flags & HS_CORE_SYNTAX_NODE_PERMANENT) != 0
+}
+
+// Script-list membership: script type runnable by the engine scheduler.
+pub fn hs_core_script_type_is_runnable(script_type: i32) -> bool {
+    script_type == HS_SCENARIO_SCRIPT_STARTUP ||
+        script_type == HS_SCENARIO_SCRIPT_DORMANT ||
+        script_type == HS_SCENARIO_SCRIPT_CONTINUOUS
+}
+
 test "hs core tables, types and special forms" {
     assert HS_CORE_TYPE_COUNT == 49
     assert HS_CORE_TYPE_NAMES.len() == 49
@@ -2360,6 +2386,26 @@ test "hs core tables, types and special forms" {
     assert hs_core_refusal_skippable(HS_CORE_REFUSAL_GLOBAL)
     assert !hs_core_refusal_skippable(HS_CORE_REFUSAL_DAMAGED)
     assert HS_CORE_EXPRESSION_ALLOWED_NAMES.len() == 41
+}
+
+test "hs core scenario count limits and runnable script types" {
+    assert hs_core_scenario_scripts_count_valid(0)
+    assert hs_core_scenario_scripts_count_valid(512)
+    assert !hs_core_scenario_scripts_count_valid(513)
+    assert !hs_core_scenario_scripts_count_valid(-1)
+    assert hs_core_scenario_globals_count_valid(128)
+    assert !hs_core_scenario_globals_count_valid(129)
+    assert hs_core_scenario_references_count_valid(256)
+    assert !hs_core_scenario_references_count_valid(257)
+    assert hs_core_scenario_source_files_count_valid(8)
+    assert !hs_core_scenario_source_files_count_valid(9)
+    assert hs_core_syntax_node_permanent(HS_CORE_SYNTAX_NODE_PERMANENT)
+    assert !hs_core_syntax_node_permanent(0)
+    assert hs_core_script_type_is_runnable(0)
+    assert hs_core_script_type_is_runnable(1)
+    assert hs_core_script_type_is_runnable(2)
+    assert !hs_core_script_type_is_runnable(3)
+    assert !hs_core_script_type_is_runnable(4)
 }
 
 test "hs core function and global lookup and usage strings" {

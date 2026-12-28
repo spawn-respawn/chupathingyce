@@ -409,6 +409,40 @@ pub fn game_state_image_hs_globals_valid(image_count: i32,
     image_count.to_i64() == external_count.to_i64() + scenario_count.to_i64()
 }
 
+// game_state_malloc alignment precondition.
+pub fn game_state_allocation_size_valid(size: i32) -> bool {
+    size >= 0 && (size & GAME_STATE_ALLOCATION_ALIGNMENT_MASK.to_i32()) == 0
+}
+
+// game_state_revert branch choice: 0 saved_game_valid false and no recover hack
+// resets the map; 1 storage read failed and resets; 2 read succeeded.
+pub fn game_state_revert_outcome(saved_game_valid: bool,
+                                 recover_hack: bool,
+                                 read_succeeded: bool) -> i32 {
+    if !saved_game_valid && !recover_hack { 0 }
+    else if !read_succeeded { 1 }
+    else { 2 }
+}
+
+// game_state_save_to_persistent_storage player gate and space availability.
+pub fn game_state_save_storage_ready(player_spawn_count: i32,
+                                     free_bytes: i64,
+                                     required_bytes: i64) -> bool {
+    player_spawn_count == 1 && free_bytes >= required_bytes
+}
+
+// game_state_test_persistent_storage header acceptance.
+pub fn game_state_persistent_storage_header_accept(header_read: bool,
+                                                    checksum_nonzero: bool,
+                                                    header_valid: bool) -> bool {
+    header_read && checksum_nonzero && header_valid
+}
+
+// game_state_set_revert_time / game_state_reverted comparison.
+pub fn game_state_revert_time_set(now: i32) -> i32 {
+    now
+}
+
 test "game state header layout roundtrip and validity checks" {
     assert std.mem.size_of<GameStateHeader>() == 332
     let wire: [u8; 332] = [0; 332]
@@ -487,6 +521,25 @@ test "game state allocation accounting and checksum accumulation" {
     assert !game_state_allocation_record(mut state, 52, true, 256, 64).accepted
     assert state.cpu_used == 24 && state.gpu_used == 16 &&
         state.allocation_size_checksum == checksum
+}
+
+test "game state alignment revert and storage policy" {
+    assert game_state_allocation_size_valid(0)
+    assert game_state_allocation_size_valid(4)
+    assert game_state_allocation_size_valid(1024)
+    assert !game_state_allocation_size_valid(2)
+    assert !game_state_allocation_size_valid(-4)
+    assert game_state_revert_outcome(false, false, false) == 0
+    assert game_state_revert_outcome(false, true, false) == 1
+    assert game_state_revert_outcome(true, false, false) == 1
+    assert game_state_revert_outcome(true, false, true) == 2
+    assert game_state_save_storage_ready(1, 100, 100)
+    assert !game_state_save_storage_ready(2, 100, 100)
+    assert !game_state_save_storage_ready(1, 99, 100)
+    assert game_state_persistent_storage_header_accept(true, true, true)
+    assert !game_state_persistent_storage_header_accept(true, false, true)
+    assert !game_state_persistent_storage_header_accept(true, true, false)
+    assert game_state_revert_time_set(1234) == 1234
 }
 
 test "game state data array and image window validation" {

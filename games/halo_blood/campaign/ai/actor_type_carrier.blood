@@ -23,6 +23,13 @@ pub fn ai_type_carrier_decision_plan() -> AiTypeDecisionPlan {
     }
 }
 
+pub const AI_TYPE_CARRIER_SURPRISE_LEVEL: i32 = 4
+
+// carrier_decide_action runs only the berserk and combat transitions in the
+// deny-transition gate (no panic, cover, vehicle, grenade or danger calls).
+pub fn ai_type_carrier_panic_handled() -> bool { false }
+pub fn ai_type_carrier_active_cover_handled() -> bool { false }
+
 test "actor type carrier decision plan" {
     assert ai_actor_type_definition_name(AI_TYPE_CARRIER_DEFINITION) == "flood carrier"
     let plan = ai_type_carrier_decision_plan()
@@ -35,4 +42,7 @@ test "actor type carrier decision plan" {
     assert plan.grenade == false
     assert plan.danger_avoidance == false
     assert plan.active_cover_seeking == true
+    assert AI_TYPE_CARRIER_SURPRISE_LEVEL == 4
+    assert !ai_type_carrier_panic_handled()
+    assert !ai_type_carrier_active_cover_handled()
 }

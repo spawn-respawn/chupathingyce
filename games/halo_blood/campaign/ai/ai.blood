@@ -159,6 +159,92 @@ pub fn ai_spatial_effect_next_index(index: i32) -> i32 {
     (index + 1) & (AI_MAX_SPATIAL_EFFECTS.to_i32() - 1)
 }
 
+@repr(C) @derive(Copy)
+pub struct AiEndangerPropFacts {
+    player: bool,
+    enemy: bool,
+    unit_is_player: bool,
+    unit_is_inconsequential: bool,
+    distance: f32,
+    fire_state: bool,
+    action: i32,
+    prop_state: i32,
+    last_visible_time: i32,
+    target_index_matches: bool,
+    definitely_located: bool,
+    parent_present: bool,
+    parent_distance_squared: f32,
+}
+
+// ai_enemies_endanger_player predicate from ai.c.
+pub fn ai_enemies_endanger_player(must_be_attacking: bool, unit_filter: i32,
+                                  unit_index: i32, current_time: i32,
+                                  prop: AiEndangerPropFacts) -> bool {
+    if !prop.player || !prop.enemy || !prop.unit_is_player {
+        return false
+    }
+    if unit_filter != -1 && unit_index != unit_filter { return false }
+    let mut_does_not_endanger = false
+    if prop.unit_is_inconsequential && prop.distance > 4.0 {
+        mut_does_not_endanger = true
+    }
+    if must_be_attacking && !prop.fire_state && prop.action != 10 &&
+        prop.distance > 15.0 {
+        mut_does_not_endanger = true
+    }
+    if mut_does_not_endanger { return false }
+    let not_orphan = prop.prop_state < 4 || prop.prop_state > 5
+    if not_orphan && prop.last_visible_time != -1 &&
+        prop.last_visible_time +
+            AI_ENDANGER_PLAYER_RECENT_VISIBILITY_TICKS >= current_time {
+        return true
+    }
+    if not_orphan && prop.distance < 4.0 { return true }
+    if prop.target_index_matches {
+        if prop.prop_state >= 2 && prop.prop_state <= 3 { return true }
+        if prop.prop_state >= 4 && prop.prop_state <= 5 {
+            if prop.definitely_located { return true }
+            if prop.prop_state == 4 && prop.distance < 12.0 &&
+                prop.parent_present && prop.parent_distance_squared < 16.0 {
+                return true
+            }
+        }
+    }
+    false
+}
+
+// ai_generate_line_of_fire_pill derived fields.
+pub fn ai_line_of_fire_pill(width: f32, height: f32) -> (bool, f32, f32) {
+    // returns (spherical, directed_height, padded_width)
+    (height == 0.0, height, width + 0.15)
+}
+
+// ai_friend_line_of_fire_pill_eligible: count check and partioning rules.
+pub fn ai_friend_line_of_fire_pill_eligible(same_actor: bool,
+                                            count: i32,
+                                            maximum_pill_count: i32,
+                                            unit_present: bool,
+                                            in_vehicle: bool) -> bool {
+    !same_actor && !in_vehicle && unit_present && count < maximum_pill_count
+}
+
+// ai_update phase selection based on globals.
+pub fn ai_update_phase(ai_active: bool, has_control_data: bool) -> i32 {
+    // 0 idle, 1 update, 2 freeze
+    if ai_active { 1 }
+    else if has_control_data { 2 }
+    else { 0 }
+}
+
+// ai_handle_killing_spree thresholds.
+pub fn ai_killing_spree_reached(is_player: bool, kill_count: i32) -> bool {
+    if is_player {
+        kill_count >= AI_MINIMUM_PLAYER_KILLING_SPREE
+    } else {
+        kill_count >= AI_MINIMUM_ACTOR_KILLING_SPREE
+    }
+}
+
 test "ai major upgrade and damage policy" {
     assert ai_major_upgrade_chance(3, 0.5, 0.2, 0.8, false).force_major == false
     assert !ai_major_upgrade_chance(3, 0.5, 0.2, 0.8, false).is_random
@@ -193,4 +279,55 @@ test "ai major upgrade and damage policy" {
     assert ai_spatial_effect_next_index(4) == 5
     assert AI_SOUND_VOLUME_NAMES[4] == "quiet"
     assert AI_MINIMUM_ACTOR_KILLING_SPREE == 3
+}
+
+test "ai endanger phase and line of fire policy" {
+    let base = AiEndangerPropFacts {
+        player: true, enemy: true, unit_is_player: true,
+        unit_is_inconsequential: false, distance: 10.0, fire_state: true,
+        action: 3, prop_state: 3, last_visible_time: 100,
+        target_index_matches: false, definitely_located: false,
+        parent_present: false, parent_distance_squared: 0.0,
+    }
+    assert ai_enemies_endanger_player(false, -1, 1, 150, base)
+    assert !ai_enemies_endanger_player(false, 2, 1, 150, base)
+    assert ai_enemies_endanger_player(false, 1, 1, 150, base)
+    let recent = ai_enemies_endanger_player(false, -1, 1, 190, base)
+    assert recent
+    assert !ai_enemies_endanger_player(false, -1, 1, 191, base)
+    let close = ai_enemies_endanger_player(false, -1, 1, 999,
+        AiEndangerPropFacts { distance: 3.9, last_visible_time: -1, ..base })
+    assert close
+    let inconsequential = ai_enemies_endanger_player(false, -1, 1, 150,
+        AiEndangerPropFacts { unit_is_inconsequential: true, distance: 10.0,
+            ..base })
+    assert !inconsequential
+    let attacking_far = ai_enemies_endanger_player(true, -1, 1, 150,
+        AiEndangerPropFacts { fire_state: false, distance: 20.0,
+            last_visible_time: 150, ..base })
+    assert !attacking_far
+    let targeted_orphan = ai_enemies_endanger_player(false, -1, 1, 150,
+        AiEndangerPropFacts { target_index_matches: true, prop_state: 2,
+            last_visible_time: -1, distance: 20.0, ..base })
+    assert targeted_orphan
+    let parent_orphan = ai_enemies_endanger_player(false, -1, 1, 150,
+        AiEndangerPropFacts { target_index_matches: true, prop_state: 4,
+            last_visible_time: -1, distance: 11.0, parent_present: true,
+            parent_distance_squared: 15.0, ..base })
+    assert parent_orphan
+    assert !ai_enemies_endanger_player(false, -1, 1, 150,
+        AiEndangerPropFacts { target_index_matches: true, prop_state: 4,
+            last_visible_time: -1, distance: 11.0, parent_present: true,
+            parent_distance_squared: 16.0, ..base })
+    assert ai_line_of_fire_pill(1.0, 0.0) == (true, 0.0, 1.15)
+    assert ai_line_of_fire_pill(1.0, 2.0) == (false, 2.0, 1.15)
+    assert ai_friend_line_of_fire_pill_eligible(false, 0, 32, true, false)
+    assert !ai_friend_line_of_fire_pill_eligible(true, 0, 32, true, false)
+    assert !ai_friend_line_of_fire_pill_eligible(false, 32, 32, true, false)
+    assert ai_update_phase(true, false) == 1
+    assert ai_update_phase(false, true) == 2
+    assert ai_update_phase(false, false) == 0
+    assert ai_killing_spree_reached(true, 5)
+    assert !ai_killing_spree_reached(true, 4)
+    assert ai_killing_spree_reached(false, 3)
 }

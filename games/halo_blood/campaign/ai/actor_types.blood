@@ -205,6 +205,87 @@ pub fn ai_actor_type_handler_name(actor_type: i32) -> str {
     ai_actor_type_definition_name(definition)
 }
 
+// Shadowrun map-list actor types 16..23 from actor_types.c. They extend the
+// 16-entry Halo table only while shadowrun mode is active; otherwise the
+// count stays 16 and indexes outside it fall back to the none definition.
+pub const AI_ACTOR_TYPE_SHADOWRUN_COUNT: i32 = 8
+pub const AI_ACTOR_TYPE_COUNT_SHADOWRUN: i32 = 24
+
+pub const AI_SHADOWRUN_ACTOR_HOLOGRAM: i32 = 16
+pub const AI_SHADOWRUN_ACTOR_DOG: i32 = 17
+pub const AI_SHADOWRUN_ACTOR_NINJA: i32 = 18
+pub const AI_SHADOWRUN_ACTOR_MOOK: i32 = 19
+pub const AI_SHADOWRUN_ACTOR_GUARD: i32 = 20
+pub const AI_SHADOWRUN_ACTOR_NECRO: i32 = 21
+pub const AI_SHADOWRUN_ACTOR_DWARF: i32 = 22
+pub const AI_SHADOWRUN_ACTOR_COMMANDER: i32 = 23
+
+pub const AI_SHADOWRUN_ACTOR_NAMES: [str; 8] = [
+    "hologram", "dog", "ninja", "mook", "guard", "necro", "dwarf",
+    "commander",
+]
+pub const AI_SHADOWRUN_ACTOR_RACES: [i32; 8] = [2, 4, 4, 2, 2, 2, 2, 2]
+pub const AI_SHADOWRUN_ACTOR_HALO_TYPES: [i32; 8] = [
+    AI_ACTOR_TYPE_MARINE, AI_ACTOR_TYPE_ELITE, AI_ACTOR_TYPE_ELITE,
+    AI_ACTOR_TYPE_GRUNT, AI_ACTOR_TYPE_MARINE, AI_ACTOR_TYPE_MARINE,
+    AI_ACTOR_TYPE_MARINE, AI_ACTOR_TYPE_MARINE,
+]
+
+pub fn ai_actor_type_count_for_mode(shadowrun_mode_active: bool) -> i32 {
+    if shadowrun_mode_active { AI_ACTOR_TYPE_COUNT_SHADOWRUN } else { AI_ACTOR_TYPE_COUNT }
+}
+
+pub fn ai_actor_type_is_shadowrun(actor_type: i32, shadowrun_mode_active: bool) -> bool {
+    shadowrun_mode_active && actor_type >= AI_ACTOR_TYPE_COUNT &&
+        actor_type < AI_ACTOR_TYPE_COUNT_SHADOWRUN
+}
+
+// actor_type_get_halo_type: Shadowrun rows delegate to a Halo handler.
+pub fn ai_actor_type_halo_type_for_mode(actor_type: i32, shadowrun_mode_active: bool) -> i32 {
+    if ai_actor_type_is_shadowrun(actor_type, shadowrun_mode_active) {
+        AI_SHADOWRUN_ACTOR_HALO_TYPES[(actor_type - AI_ACTOR_TYPE_COUNT).to_u64()]
+    } else {
+        actor_type
+    }
+}
+
+pub fn ai_actor_type_name_for_mode(actor_type: i32, shadowrun_mode_active: bool) -> str {
+    if ai_actor_type_is_shadowrun(actor_type, shadowrun_mode_active) {
+        AI_SHADOWRUN_ACTOR_NAMES[(actor_type - AI_ACTOR_TYPE_COUNT).to_u64()]
+    } else {
+        ai_actor_type_name(actor_type)
+    }
+}
+
+pub fn ai_actor_type_race_for_mode(actor_type: i32, shadowrun_mode_active: bool) -> i32 {
+    if ai_actor_type_is_shadowrun(actor_type, shadowrun_mode_active) {
+        AI_SHADOWRUN_ACTOR_RACES[(actor_type - AI_ACTOR_TYPE_COUNT).to_u64()]
+    } else {
+        ai_actor_type_race(actor_type)
+    }
+}
+
+// The Shadowrun rows carry pursuit settings only for ninja/commander; their
+// definitions otherwise mirror the base Halo row's zeroes and defaults.
+pub fn ai_actor_type_shadowrun_pursuit_controller(actor_type: i32) -> u32 {
+    if actor_type == AI_SHADOWRUN_ACTOR_NINJA || actor_type == AI_SHADOWRUN_ACTOR_COMMANDER {
+        1
+    } else {
+        0
+    }
+}
+
+// Stubbs vehicle fixup: some driver tables land on a type whose decide_action
+// never handles the vehicle action. Riders whose handler already ends it are
+// left alone; every other type is forced to combat-status completion.
+pub fn ai_actor_type_stubbs_vehicle_fixup_required(actor_type: i32) -> bool {
+    let halo_type = ai_actor_type_halo_type_for_mode(actor_type, true)
+    !(halo_type == AI_ACTOR_TYPE_ELITE || halo_type == AI_ACTOR_TYPE_GRUNT ||
+        halo_type == AI_ACTOR_TYPE_ENGINEER || halo_type == AI_ACTOR_TYPE_ASSASSIN ||
+        halo_type == AI_ACTOR_TYPE_MARINE || halo_type == AI_ACTOR_TYPE_PLAYER ||
+        halo_type == AI_ACTOR_TYPE_CREW || halo_type == AI_ACTOR_TYPE_NONE)
+}
+
 test "actor type table lookup" {
     assert ai_actor_type_count() == 16
     assert ai_actor_type_name(AI_ACTOR_TYPE_ELITE) == "elite"
@@ -225,4 +306,26 @@ test "actor type table lookup" {
     assert ai_actor_type_handler_name(AI_ACTOR_TYPE_MONITOR) == "sentinel"
     assert ai_actor_type_handler_name(AI_ACTOR_TYPE_COMBAT_FORM + 5) == "grunt"
     assert ai_actor_type_handler_name(99) == "grunt"
+}
+
+test "shadowrun actor type extension table" {
+    assert ai_actor_type_count_for_mode(false) == 16
+    assert ai_actor_type_count_for_mode(true) == 24
+    assert !ai_actor_type_is_shadowrun(16, false)
+    assert ai_actor_type_is_shadowrun(AI_SHADOWRUN_ACTOR_HOLOGRAM, true)
+    assert ai_actor_type_name_for_mode(AI_SHADOWRUN_ACTOR_NECRO, true) == "necro"
+    assert ai_actor_type_name_for_mode(AI_SHADOWRUN_ACTOR_NECRO, false) == "unknown"
+    assert ai_actor_type_race_for_mode(AI_SHADOWRUN_ACTOR_DOG, true) == 4
+    assert ai_actor_type_race_for_mode(AI_SHADOWRUN_ACTOR_HOLOGRAM, true) == 2
+    assert ai_actor_type_halo_type_for_mode(AI_SHADOWRUN_ACTOR_HOLOGRAM, true) == AI_ACTOR_TYPE_MARINE
+    assert ai_actor_type_halo_type_for_mode(AI_SHADOWRUN_ACTOR_NINJA, true) == AI_ACTOR_TYPE_ELITE
+    assert ai_actor_type_halo_type_for_mode(AI_SHADOWRUN_ACTOR_MOOK, true) == AI_ACTOR_TYPE_GRUNT
+    assert ai_actor_type_halo_type_for_mode(AI_ACTOR_TYPE_ELITE, true) == AI_ACTOR_TYPE_ELITE
+    assert ai_actor_type_shadowrun_pursuit_controller(AI_SHADOWRUN_ACTOR_NINJA) == 1
+    assert ai_actor_type_shadowrun_pursuit_controller(AI_SHADOWRUN_ACTOR_COMMANDER) == 1
+    assert ai_actor_type_shadowrun_pursuit_controller(AI_SHADOWRUN_ACTOR_MOOK) == 0
+    assert !ai_actor_type_stubbs_vehicle_fixup_required(AI_ACTOR_TYPE_MARINE)
+    assert !ai_actor_type_stubbs_vehicle_fixup_required(AI_ACTOR_TYPE_NONE)
+    assert ai_actor_type_stubbs_vehicle_fixup_required(AI_ACTOR_TYPE_HUNTER)
+    assert ai_actor_type_stubbs_vehicle_fixup_required(AI_ACTOR_TYPE_SENTINEL)
 }

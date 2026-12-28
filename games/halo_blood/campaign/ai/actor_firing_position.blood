@@ -193,6 +193,60 @@ pub fn ai_firing_discarded_empty() -> AiFiringDiscardedEntries {
     }
 }
 
+// pre_evaluator_combatmove range weight and blockage bonuses.
+pub fn ai_firing_combatmove_range_evaluation(has_target: bool,
+                                             target_distance: f32,
+                                             maximum_firing_range: f32) -> (bool, f32) {
+    // returns (in_range, range_weight)
+    if !has_target { return (true, 8.0) }
+    if target_distance > maximum_firing_range { return (false, 0.0) }
+    let weight = (1.0 - target_distance / maximum_firing_range) * 8.0
+    (weight > 0.0, weight)
+}
+pub fn ai_firing_combatmove_position_evaluation(path_distance: f32,
+                                                maximum_allowable_range: f32,
+                                                range_weight: f32) -> f32 {
+    if path_distance >= maximum_allowable_range || maximum_allowable_range <= 0.0 {
+        return 0.0
+    }
+    let fraction = 1.0 - path_distance / maximum_allowable_range
+    if fraction > 0.0 { fraction * range_weight } else { 0.0 }
+}
+
+// pre_evaluator_combatmove friend/player blockage evaluation.
+pub fn ai_firing_combatmove_blockage_evaluation(worst_player_blockage: i32,
+                                                worst_friend_blockage: i32) -> f32 {
+    if worst_player_blockage >= 2 { 0.0 }
+    else if worst_player_blockage >= 1 { 1.5 }
+    else if worst_friend_blockage >= 2 { 6.0 }
+    else if worst_friend_blockage >= 1 { 8.5 }
+    else { 10.0 }
+}
+
+// pre_evaluator_global danger clearance evaluation.
+pub fn ai_firing_danger_clearance_evaluation(distance_squared: f32,
+                                             danger_radius: f32,
+                                             clearance_radius: f32) -> (bool, f32) {
+    // returns (inside_danger, evaluation)
+    if distance_squared < danger_radius * danger_radius {
+        (true, 0.0)
+    } else if distance_squared < clearance_radius * clearance_radius {
+        let evaluation = (std.f32.sqrt(distance_squared) - danger_radius) * 8.0
+        (false, if evaluation > 0.0 { evaluation } else { 0.0 })
+    } else {
+        (false, 20.0)
+    }
+}
+
+// firing_position_forced_evaluation result combination.
+pub fn ai_firing_forced_evaluation_score(rejected: bool, evaluation: f32,
+                                         post_evaluation_bound: f32) -> f32 {
+    if rejected { 0.0 }
+    else if evaluation > post_evaluation_bound { post_evaluation_bound }
+    else if evaluation < 0.0 { 0.0 }
+    else { evaluation }
+}
+
 test "firing position groups and guard range" {
     assert ai_firing_position_group_index(
         AI_FIRING_EVAL_FIGHT, false, AI_FIRING_GROUP_NORMAL, false) == 0
@@ -227,6 +281,29 @@ test "firing position groups and guard range" {
     let blocked = ai_firing_attack_los_evaluation(4, false)
     assert blocked.1
     assert !ai_firing_attack_los_evaluation(4, true).1
+}
+
+test "firing position evaluator scoring policies" {
+    assert ai_firing_combatmove_range_evaluation(false, 50.0, 20.0) == (true, 8.0)
+    let in_range = ai_firing_combatmove_range_evaluation(true, 5.0, 20.0)
+    assert in_range.0 && std.f32.abs(in_range.1 - 6.0) < 0.001
+    assert !ai_firing_combatmove_range_evaluation(true, 25.0, 20.0).0
+    assert std.f32.abs(ai_firing_combatmove_position_evaluation(10.0, 20.0, 8.0) - 4.0) < 0.001
+    assert ai_firing_combatmove_position_evaluation(20.0, 20.0, 8.0) == 0.0
+    assert ai_firing_combatmove_position_evaluation(1.0, 0.0, 8.0) == 0.0
+    assert ai_firing_combatmove_blockage_evaluation(2, 0) == 0.0
+    assert ai_firing_combatmove_blockage_evaluation(1, 2) == 1.5
+    assert ai_firing_combatmove_blockage_evaluation(0, 2) == 6.0
+    assert ai_firing_combatmove_blockage_evaluation(0, 1) == 8.5
+    assert ai_firing_combatmove_blockage_evaluation(0, 0) == 10.0
+    assert ai_firing_danger_clearance_evaluation(4.0, 3.0, 6.0).0
+    let near = ai_firing_danger_clearance_evaluation(16.0, 3.0, 6.0)
+    assert !near.0 && std.f32.abs(near.1 - 8.0) < 0.001
+    assert ai_firing_danger_clearance_evaluation(49.0, 3.0, 6.0) == (false, 20.0)
+    assert ai_firing_forced_evaluation_score(true, 10.0, 8.0) == 0.0
+    assert ai_firing_forced_evaluation_score(false, 10.0, 8.0) == 8.0
+    assert ai_firing_forced_evaluation_score(false, 5.0, 8.0) == 5.0
+    assert ai_firing_forced_evaluation_score(false, -1.0, 8.0) == 0.0
 }
 
 test "firing position comparison and discard ring" {

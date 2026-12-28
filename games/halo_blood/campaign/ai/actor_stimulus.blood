@@ -135,6 +135,45 @@ pub fn ai_stimulus_leader_killed_panic(prop_non_enemy: bool,
         roll < chance
 }
 
+// actor_stimulus_environmental_noise look policy.
+pub fn ai_stimulus_environmental_noise_applies(mode_asleep: bool) -> bool {
+    !mode_asleep
+}
+
+// actor_stimulus_prop_sighted communication type.
+pub fn ai_stimulus_prop_sighted_communication(dead: bool, unit_present: bool,
+                                              enemy: bool,
+                                              initial_acknowledgement: bool) -> i32 {
+    if !dead && unit_present && enemy {
+        if initial_acknowledgement { 4 } else { 5 }
+    } else { 0 }
+}
+
+// actor_stimulus_maneuvering communication type.
+pub fn ai_stimulus_maneuvering_communication(unit_present: bool,
+                                             advancing: bool, flee: bool) -> i32 {
+    if !unit_present { return 0 }
+    if flee { 23 } else if advancing { 22 } else { 23 }
+}
+
+// actor_stimulus_noticed_danger_zone surprise gate for projectiles.
+pub fn ai_stimulus_danger_zone_surprise(mode: i32, distance: f32,
+                                        surprise_distance: f32,
+                                        danger_is_projectile: bool) -> bool {
+    mode < AI_STIMULUS_MODE_COMBAT && distance < surprise_distance &&
+        danger_is_projectile
+}
+
+// actor_stimulus_heard_shooting target selection.
+// returns (combat_enemy, derive_target_information)
+pub fn ai_stimulus_heard_shooting(enemy_prop: bool,
+                                  unit_actor_present: bool,
+                                  friend_combat_status_certain: bool)
+    -> (bool, bool) {
+    if enemy_prop { (true, false) }
+    else { (false, unit_actor_present && friend_combat_status_certain) }
+}
+
 test "actor stimulus surprise and suspicion maxima" {
     let base = AiStimulusCombatState {
         combat_transition: 0, suspicion_combat_status: 0,
@@ -181,4 +220,26 @@ test "actor stimulus damage recoil and leader kill panic" {
     assert !ai_stimulus_leader_killed_panic(true, true, 0, 0.9, 0.5)
     assert !ai_stimulus_leader_killed_panic(false, true, 0, 0.2, 0.5)
     assert !ai_stimulus_leader_killed_panic(true, true, 8, 0.2, 0.5)
+}
+
+test "actor stimulus noise sighting maneuvering and danger policy" {
+    assert ai_stimulus_environmental_noise_applies(false)
+    assert !ai_stimulus_environmental_noise_applies(true)
+    assert ai_stimulus_prop_sighted_communication(false, true, true, true) == 4
+    assert ai_stimulus_prop_sighted_communication(false, true, true, false) == 5
+    assert ai_stimulus_prop_sighted_communication(true, true, true, true) == 0
+    assert ai_stimulus_prop_sighted_communication(false, false, true, true) == 0
+    assert ai_stimulus_prop_sighted_communication(false, true, false, true) == 0
+    assert ai_stimulus_maneuvering_communication(false, true, false) == 0
+    assert ai_stimulus_maneuvering_communication(true, true, false) == 22
+    assert ai_stimulus_maneuvering_communication(true, false, false) == 23
+    assert ai_stimulus_maneuvering_communication(true, true, true) == 23
+    assert ai_stimulus_danger_zone_surprise(2, 3.0, 5.0, true)
+    assert !ai_stimulus_danger_zone_surprise(3, 3.0, 5.0, true)
+    assert !ai_stimulus_danger_zone_surprise(2, 6.0, 5.0, true)
+    assert !ai_stimulus_danger_zone_surprise(2, 3.0, 5.0, false)
+    assert ai_stimulus_heard_shooting(true, false, false) == (true, false)
+    assert ai_stimulus_heard_shooting(false, true, true) == (false, true)
+    assert ai_stimulus_heard_shooting(false, false, true) == (false, false)
+    assert ai_stimulus_heard_shooting(false, true, false) == (false, false)
 }

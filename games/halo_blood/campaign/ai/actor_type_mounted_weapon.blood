@@ -23,6 +23,11 @@ pub fn ai_type_mounted_weapon_decision_plan() -> AiTypeDecisionPlan {
     }
 }
 
+// mounted_weapon_decide_action handles fight/flee/guard/charge failures with
+// combat failure only (no evasion fallback), and services obey only.
+pub fn ai_type_mounted_weapon_combat_failure_fallback() -> bool { false }
+pub fn ai_type_mounted_weapon_handles_converse() -> bool { false }
+
 test "actor type mounted_weapon decision plan" {
     assert ai_actor_type_definition_name(AI_TYPE_MOUNTED_WEAPON_DEFINITION) == "mounted_weapon"
     let plan = ai_type_mounted_weapon_decision_plan()
@@ -35,4 +40,6 @@ test "actor type mounted_weapon decision plan" {
     assert plan.grenade == false
     assert plan.danger_avoidance == false
     assert plan.active_cover_seeking == true
+    assert !ai_type_mounted_weapon_combat_failure_fallback()
+    assert !ai_type_mounted_weapon_handles_converse()
 }

@@ -137,6 +137,79 @@ pub fn ai_look_prop_interest(facts: AiLookPropFacts) -> f32 {
     mut_interest
 }
 
+// actor_look_valid_aim_vector / valid_look_vector unit-length tolerance.
+pub fn ai_look_valid_unit_vector(magnitude_squared: f32) -> bool {
+    std.f32.abs(magnitude_squared - 1.0) < 0.01
+}
+
+// actor_look_decode_direction availability by specification type.
+pub fn ai_look_decode_direction_available(direction_type: i32,
+                                          moving: bool, bursting: bool,
+                                          aiming_at_target: bool,
+                                          target_prop_present: bool,
+                                          prop_found: bool,
+                                          point_finite: bool,
+                                          vector_always: bool,
+                                          danger_active: bool,
+                                          object_found: bool) -> bool {
+    if direction_type == 0 { moving }
+    else if direction_type == 1 {
+        bursting || (aiming_at_target && target_prop_present) ||
+            target_prop_present
+    } else if direction_type == 2 { prop_found }
+    else if direction_type == 3 { point_finite }
+    else if direction_type == 4 { vector_always }
+    else if direction_type == 5 { danger_active }
+    else if direction_type == 6 { object_found }
+    else { false }
+}
+
+// actor_look_idle_find_prop weight: recency/novelty with a 20-second window.
+pub fn ai_look_idle_prop_weight(look_interest: f32,
+                                last_idle_look_interest: f32,
+                                last_idle_look_time: i32,
+                                game_time: i32) -> (f32, bool) {
+    if look_interest <= 0.0 { return (0.0, false) }
+    let recency = if last_idle_look_time == -1 {
+        1.0
+    } else {
+        (game_time - last_idle_look_time).to_f32() /
+            (20.0 * AI_COMM_TICKS_PER_SECOND) - 1.0
+    }
+    let mut_novelty = (look_interest - last_idle_look_interest) /
+        look_interest + recency
+    if mut_novelty > 1.0 { mut_novelty = 1.0 }
+    (mut_novelty * look_interest, look_interest > last_idle_look_interest)
+}
+
+// actor_look_idle_timer ticks with weapon modifier and interesting bonus.
+pub fn ai_look_idle_timer_ticks(time_lower: f32, time_upper: f32,
+                                sampled_time: f32, weapon_modifier: f32,
+                                interesting: bool) -> i32 {
+    let base = if time_lower <= 0.0 && time_upper <= 0.0 {
+        0.5
+    } else {
+        sampled_time
+    }
+    let mut_time = base
+    if weapon_modifier > 0.0 { mut_time *= weapon_modifier }
+    if interesting { mut_time *= 1.5 }
+    let ticks = (mut_time * 30.0).to_i32()
+    if ticks <= 1 { 1 } else { ticks }
+}
+
+// actor_look_affect_movement.
+pub fn ai_look_affect_movement(primary_priority: i32,
+                               direction_type: i32, has_path: bool,
+                               decode_valid: bool) -> (i32, bool) {
+    // returns (new_priority, moving_forced_by_aiming)
+    let mut_priority = primary_priority
+    if direction_type == 0 && !has_path { mut_priority = 0 }
+    let forced = mut_priority >= AI_LOOK_PRIMARY_FACING &&
+        direction_type != 0 && decode_valid
+    (mut_priority, forced)
+}
+
 test "actor looking tables and prop interest" {
     assert AI_LOOK_SECONDARY_COUNT == 14
     assert ai_look_secondary_priority(AI_LOOK_SECONDARY_NONE, true) == 1
@@ -174,4 +247,38 @@ test "actor looking tables and prop interest" {
     assert ai_look_prop_interest(AiLookPropFacts {
         vehicle_index: 3, quantized_speed: 3, ..base
     }) == 5.0
+}
+
+test "actor looking direction decode weights and timers" {
+    assert ai_look_valid_unit_vector(1.0)
+    assert ai_look_valid_unit_vector(1.005)
+    assert !ai_look_valid_unit_vector(1.1)
+    assert ai_look_decode_direction_available(0, true, false, false, false, false, true, true, false, false)
+    assert !ai_look_decode_direction_available(0, false, false, false, false, false, true, true, false, false)
+    assert ai_look_decode_direction_available(1, false, true, false, false, false, true, true, false, false)
+    assert ai_look_decode_direction_available(1, false, false, false, true, false, true, true, false, false)
+    assert ai_look_decode_direction_available(2, false, false, false, false, true, true, true, false, false)
+    assert !ai_look_decode_direction_available(2, false, false, false, false, false, true, true, false, false)
+    assert ai_look_decode_direction_available(4, false, false, false, false, false, false, true, false, false)
+    assert ai_look_decode_direction_available(5, false, false, false, false, false, false, false, true, false)
+    assert ai_look_decode_direction_available(6, false, false, false, false, false, false, false, false, true)
+    assert !ai_look_decode_direction_available(9, true, true, true, true, true, true, true, true, true)
+    let fresh = ai_look_idle_prop_weight(2.0, 2.0, -1, 100)
+    assert std.f32.abs(fresh.0 - 2.0) < 0.001
+    assert !fresh.1
+    let recovering = ai_look_idle_prop_weight(2.0, 1.0, 100, 700)
+    assert std.f32.abs(recovering.0 - 1.0) < 0.001
+    assert recovering.1
+    let neutral = ai_look_idle_prop_weight(2.0, 1.0, 100, 400)
+    assert std.f32.abs(neutral.0) < 0.001
+    assert neutral.1
+    assert ai_look_idle_prop_weight(0.0, 0.0, -1, 100).0 == 0.0
+    assert ai_look_idle_timer_ticks(0.0, 0.0, 0.0, 0.0, false) == 15
+    assert ai_look_idle_timer_ticks(1.0, 2.0, 1.0, 2.0, false) == 60
+    assert ai_look_idle_timer_ticks(1.0, 2.0, 1.0, 2.0, true) == 90
+    assert ai_look_idle_timer_ticks(1.0, 2.0, 0.01, 0.0, false) == 1
+    assert ai_look_affect_movement(4, 0, false, true) == (0, false)
+    assert ai_look_affect_movement(4, 2, true, true) == (4, true)
+    assert ai_look_affect_movement(2, 2, true, true) == (2, false)
+    assert ai_look_affect_movement(5, 2, true, false) == (5, false)
 }

@@ -158,6 +158,38 @@ pub fn game_state_xbox_saved_game_takeable(header: GameStateHeader,
         game_state_header_difficulty_matches(header, current_difficulty)
 }
 
+// game_state_allocate_buffer preconditions.
+pub fn game_state_xbox_allocate_buffer_valid(already_allocated: bool,
+                                             address: u32, cpu_size: u32,
+                                             gpu_size: u32) -> bool {
+    !already_allocated && game_state_xbox_buffer_arguments_valid(
+        address, cpu_size, gpu_size)
+}
+
+// game_state_open_persistent_storage gates.
+pub fn game_state_xbox_open_file_valid(buffer_allocated: bool,
+                                       file_open: bool) -> bool {
+    buffer_allocated && !file_open
+}
+
+// game_state_test_persistent_storage header acceptance.
+pub fn game_state_xbox_header_test_accept(header_read: bool,
+                                          checksum_nonzero: bool,
+                                          xbox_console: bool,
+                                          header_valid: bool) -> bool {
+    let mut_present = header_read
+    if xbox_console && !mut_present { return false }
+    if !xbox_console && !mut_present { return false }
+    checksum_nonzero && header_valid
+}
+
+// Chunked I/O sound_idle boundary: after each completed 128KB/1MB chunk.
+pub fn game_state_xbox_should_idle(bytes_processed: u64,
+                                   chunk_bytes: u64) -> bool {
+    chunk_bytes > 0 && bytes_processed > 0 &&
+        (bytes_processed % chunk_bytes) == 0
+}
+
 test "xbox persistent path sizing and buffer alignment" {
     let path: [u8; 256] = [0; 256]
     assert game_state_xbox_persistent_path(b"z:\\saved\\profiles\\00",
@@ -245,4 +277,20 @@ test "xbox whole-image checksum and load acceptance" {
         b"01.01.14.2342", false, 0x33334444u32, 1, 0x11112222u32)
     assert !game_state_xbox_saved_game_takeable(header, wrong_map,
         0xabcdef01u32, 2)
+    assert game_state_xbox_allocate_buffer_valid(false, 0x80061000,
+        0x1000, 0x1000)
+    assert !game_state_xbox_allocate_buffer_valid(true, 0x80061000,
+        0x1000, 0x1000)
+    assert !game_state_xbox_allocate_buffer_valid(false, 0, 0x1000, 0x1000)
+    assert game_state_xbox_open_file_valid(true, false)
+    assert !game_state_xbox_open_file_valid(false, false)
+    assert !game_state_xbox_open_file_valid(true, true)
+    assert game_state_xbox_header_test_accept(true, true, true, true)
+    assert !game_state_xbox_header_test_accept(true, false, true, true)
+    assert !game_state_xbox_header_test_accept(false, true, true, true)
+    assert !game_state_xbox_header_test_accept(true, true, false, false)
+    assert game_state_xbox_should_idle(131072, 131072)
+    assert game_state_xbox_should_idle(262144, 131072)
+    assert !game_state_xbox_should_idle(131073, 131072)
+    assert !game_state_xbox_should_idle(0, 131072)
 }

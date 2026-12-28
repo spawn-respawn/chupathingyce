@@ -36,6 +36,27 @@ pub fn ai_action_avoid_perform_done(danger_type: i32) -> bool {
     danger_type == 0
 }
 
+// action_avoid_control movement orders.
+@repr(C) @derive(Copy)
+pub struct AiActionAvoidMoveOrders {
+    stationary_crouch: bool,
+    moving_crouch: bool,
+    panicked: bool,
+    dive_into_cover: bool,
+    emerge_from_cover: bool,
+}
+
+pub fn ai_action_avoid_move_orders(defensive_crouch: bool)
+    -> AiActionAvoidMoveOrders {
+    AiActionAvoidMoveOrders {
+        stationary_crouch: defensive_crouch,
+        moving_crouch: false,
+        panicked: false,
+        dive_into_cover: false,
+        emerge_from_cover: false,
+    }
+}
+
 test "action avoid setup and control" {
     assert ai_action_avoid_setup(false)
     assert !ai_action_avoid_setup(true)
@@ -47,4 +68,9 @@ test "action avoid setup and control" {
     assert calm.0 == 5 && calm.1 == 2 && !calm.3
     assert ai_action_avoid_perform_done(0)
     assert !ai_action_avoid_perform_done(1)
+    let orders = ai_action_avoid_move_orders(true)
+    assert orders.stationary_crouch && !orders.moving_crouch
+    assert !orders.panicked && !orders.dive_into_cover &&
+        !orders.emerge_from_cover
+    assert !ai_action_avoid_move_orders(false).stationary_crouch
 }

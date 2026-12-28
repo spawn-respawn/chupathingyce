@@ -385,6 +385,87 @@ pub fn ai_encounter_post_combat_behavior(index: i32) -> i32 {
     }
 }
 
+@repr(C) @derive(Copy)
+pub struct AiEncounterDesires {
+    pursue_tenacious: bool,
+    group_pursuit_restriction: i32,
+    group_pursuit_controller: bool,
+    desired_target_search: i32,
+    desired_pursuit: i32,
+    desired_pursuit_search: i32,
+}
+
+// encounter_modify_pursuit_desires.
+pub fn ai_encounter_modify_pursuit_desires(
+    encounter_searching: i32, squad_never_search: bool,
+    initial: AiEncounterDesires) -> AiEncounterDesires {
+    let desires = initial
+    let mut_searching = encounter_searching
+    if squad_never_search { mut_searching = AI_ENCOUNTER_SEARCHING_NEVER }
+    if mut_searching == AI_ENCOUNTER_SEARCHING_NEVER {
+        desires.group_pursuit_restriction = AI_ENCOUNTER_GROUP_PURSUIT_NOBODY
+        desires.desired_pursuit = 2
+        desires.desired_pursuit_search = 2
+    } else if mut_searching == AI_ENCOUNTER_SEARCHING_FOREVER {
+        desires.pursue_tenacious = true
+        desires.desired_target_search = 0
+        desires.desired_pursuit = 0
+        desires.desired_pursuit_search = 0
+        desires.group_pursuit_controller = false
+    }
+    desires
+}
+
+// encounter_update_status stay-active decision.
+pub fn ai_encounter_stay_active(enemy_visible: bool,
+                                enemy_visible_timer: i32, enemy_alive: bool,
+                                enemy_alive_timer: i32) -> bool {
+    enemy_visible ||
+        (enemy_visible_timer != -1 &&
+            enemy_visible_timer < AI_ENCOUNTER_ENEMY_RECENT_TICKS) ||
+        ((enemy_alive ||
+            (enemy_alive_timer != -1 &&
+                enemy_alive_timer < AI_ENCOUNTER_ENEMY_RECENT_TICKS)) &&
+            enemy_visible_timer != -1 &&
+            enemy_visible_timer < AI_ENCOUNTER_ENEMY_MEMORY_TICKS)
+}
+
+// encounter status strength fraction: max(0, sum / original - epsilon).
+pub fn ai_encounter_strength_fraction(sum: f32, original_count: i32) -> f32 {
+    if original_count <= 0 { return 0.0 }
+    let fraction = sum / original_count.to_f32() -
+        AI_ENCOUNTER_STRENGTH_FRACTION_EPSILON
+    if fraction > 0.0 { fraction } else { 0.0 }
+}
+
+// encounter_link_activation link list insertion.
+pub fn ai_encounter_link_activation(link_count: i32,
+                                    existing_link_indices: [i32; 3],
+                                    link_encounter_index: i32)
+    -> (bool, i32) {
+    // returns (accepted, new_count)
+    let mut_i = 0
+    while mut_i < link_count && mut_i < 3 {
+        if existing_link_indices[mut_i.to_u64()] == link_encounter_index {
+            return (true, link_count)
+        }
+        mut_i += 1
+    }
+    if link_count < AI_ENCOUNTER_MAX_LINKS.to_i32() {
+        (true, link_count + 1)
+    } else {
+        (false, link_count)
+    }
+}
+
+// encounter_update_respawn policy: whether an encounter may respawn now.
+pub fn ai_encounter_respawn_ready(spawn_allowed: bool, respawn_enabled: bool,
+                                  current_count: i32, original_count: i32,
+                                  respawn_count: i32, respawn_total: i32) -> bool {
+    spawn_allowed && respawn_enabled && current_count < original_count &&
+        (respawn_count < 0 || respawn_count < respawn_total)
+}
+
 test "encounter rule testing" {
     let base = AiEncounterRuleInputs {
         platoon_original_count: 10, platoon_current_count: 5,
@@ -540,4 +621,43 @@ test "encounter timers, pursuit availability and examined positions" {
         actor_count: 7, ..mut_pursuit
     }
     assert ai_encounter_pursuit_already_examined(full, 999)
+}
+
+test "encounter desires status links and respawn policy" {
+    let base = AiEncounterDesires {
+        pursue_tenacious: false,
+        group_pursuit_restriction: AI_ENCOUNTER_GROUP_PURSUIT_NORMAL,
+        group_pursuit_controller: true,
+        desired_target_search: 1, desired_pursuit: 1, desired_pursuit_search: 1,
+    }
+    let never = ai_encounter_modify_pursuit_desires(1, false, base)
+    assert never.group_pursuit_restriction == AI_ENCOUNTER_GROUP_PURSUIT_NOBODY
+    assert never.desired_pursuit == 2 && never.desired_pursuit_search == 2
+    let forced_never = ai_encounter_modify_pursuit_desires(2, true, base)
+    assert forced_never.group_pursuit_restriction == AI_ENCOUNTER_GROUP_PURSUIT_NOBODY
+    let forever = ai_encounter_modify_pursuit_desires(2, false, base)
+    assert forever.pursue_tenacious && forever.desired_target_search == 0
+    assert forever.desired_pursuit == 0 && !forever.group_pursuit_controller
+    let normal = ai_encounter_modify_pursuit_desires(0, false, base)
+    assert normal.pursue_tenacious == false
+    assert normal.desired_pursuit == 1
+    assert ai_encounter_stay_active(true, 100, false, -1)
+    assert ai_encounter_stay_active(false, 59, false, -1)
+    assert !ai_encounter_stay_active(false, 60, false, -1)
+    assert ai_encounter_stay_active(false, 449, true, -1)
+    assert !ai_encounter_stay_active(false, 450, true, -1)
+    assert !ai_encounter_stay_active(false, -1, true, 0)
+    assert std.f32.abs(ai_encounter_strength_fraction(5.0, 10) - 0.499) < 0.001
+    assert ai_encounter_strength_fraction(0.0, 10) == 0.0
+    assert ai_encounter_strength_fraction(5.0, 0) == 0.0
+    let links: [i32; 3] = [2, 4, -1]
+    assert ai_encounter_link_activation(2, links, 4) == (true, 2)
+    assert ai_encounter_link_activation(2, links, 7) == (true, 3)
+    assert ai_encounter_link_activation(3, links, 7) == (false, 3)
+    assert ai_encounter_respawn_ready(true, true, 2, 5, 1, 3)
+    assert !ai_encounter_respawn_ready(false, true, 2, 5, 1, 3)
+    assert !ai_encounter_respawn_ready(true, false, 2, 5, 1, 3)
+    assert !ai_encounter_respawn_ready(true, true, 5, 5, 1, 3)
+    assert !ai_encounter_respawn_ready(true, true, 2, 5, 3, 3)
+    assert ai_encounter_respawn_ready(true, true, 2, 5, -1, 3)
 }

@@ -554,6 +554,42 @@ pub fn hs_scenario_syntax_data_byte_swap(mut data: [u8], size: i32) -> bool {
     ) == HS_SCENARIO_SYNTAX_NODE_BYTES
 }
 
+// hs_scenario layout/count validation helpers used by the allocator.
+pub fn hs_scenario_data_array_signature_valid(signature: u32) -> bool {
+    signature == HS_SCENARIO_DATA_ARRAY_SIGNATURE
+}
+pub fn hs_scenario_block_count_valid(count: i32, maximum: i32) -> bool {
+    count >= 0 && count <= maximum
+}
+pub fn hs_scenario_script_type_valid(script_type: i32) -> bool {
+    script_type >= 0 && script_type < HS_SCENARIO_SCRIPT_TYPE_COUNT
+}
+pub fn hs_scenario_script_type_by_name(name: str) -> i32 {
+    let mut_i = 0
+    while mut_i < HS_SCENARIO_SCRIPT_TYPE_COUNT {
+        if name == HS_SCENARIO_SCRIPT_TYPE_NAMES[mut_i.to_u64()] {
+            return mut_i
+        }
+        mut_i += 1
+    }
+    -1
+}
+pub fn hs_scenario_syntax_data_size_valid(size: i32) -> bool {
+    size >= 0 && size <= HS_SCENARIO_SYNTAX_DATA_MAXIMUM_SIZE &&
+        (size == 0 || size >= HS_SCENARIO_DATA_ARRAY_BYTES)
+}
+
+// hs_scenario_syntax_data_valid structural rule: a non-empty array must contain
+// a whole number of syntax nodes after its header.
+pub fn hs_scenario_syntax_data_layout_valid(size: i32) -> bool {
+    if size == 0 { return true }
+    if size < HS_SCENARIO_DATA_ARRAY_BYTES ||
+        size > HS_SCENARIO_SYNTAX_DATA_MAXIMUM_SIZE {
+        return false
+    }
+    ((size - HS_SCENARIO_DATA_ARRAY_BYTES) % HS_SCENARIO_SYNTAX_NODE_BYTES) == 0
+}
+
 test "hs scenario layouts and script types" {
     assert std.mem.size_of<HsTagReference>() == 16
     assert std.mem.size_of<HsTagData>() == 20
@@ -736,4 +772,28 @@ test "hs scenario syntax data byte swap state machine" {
     large[11] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[11]
     let large_size = large.len().to_i32()
     assert hs_scenario_syntax_data_byte_swap(mut large, large_size)
+}
+
+test "hs scenario layout script names and syntax sizes" {
+    assert hs_scenario_data_array_signature_valid(0x40744064)
+    assert !hs_scenario_data_array_signature_valid(0)
+    assert hs_scenario_block_count_valid(0, 512)
+    assert hs_scenario_block_count_valid(512, 512)
+    assert !hs_scenario_block_count_valid(513, 512)
+    assert !hs_scenario_block_count_valid(-1, 512)
+    assert hs_scenario_script_type_valid(0)
+    assert hs_scenario_script_type_valid(4)
+    assert !hs_scenario_script_type_valid(5)
+    assert hs_scenario_script_type_by_name("startup") == 0
+    assert hs_scenario_script_type_by_name("stub") == 4
+    assert hs_scenario_script_type_by_name("other") == -1
+    assert hs_scenario_syntax_data_size_valid(0)
+    assert hs_scenario_syntax_data_size_valid(56)
+    assert !hs_scenario_syntax_data_size_valid(40)
+    assert !hs_scenario_syntax_data_size_valid(-1)
+    assert hs_scenario_syntax_data_layout_valid(0)
+    assert hs_scenario_syntax_data_layout_valid(56)
+    assert hs_scenario_syntax_data_layout_valid(76)
+    assert !hs_scenario_syntax_data_layout_valid(57)
+    assert !hs_scenario_syntax_data_layout_valid(40)
 }

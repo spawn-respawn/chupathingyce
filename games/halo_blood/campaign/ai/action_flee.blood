@@ -77,6 +77,100 @@ pub fn ai_action_flee_setup(vehicle_passenger: bool, panic_type: i32,
     (mut_success, mut_state)
 }
 
+@repr(C) @derive(Copy)
+pub struct AiActionFleeControl {
+    look_priority: i32,
+    look_direction_type: i32,
+    shoot_at_target: bool,
+    abort_burst: bool,
+    panicked: bool,
+    flaming: bool,
+    stationary_crouch: bool,
+    moving_crouch: bool,
+    dive_into_cover: bool,
+    emerge_from_cover: bool,
+    idle_look_type: i32,
+}
+
+// action_flee_at_flee_position.
+pub fn ai_action_flee_at_flee_position(
+    at_destination: bool, destination_is_firing_position: bool,
+    destination_firing_position_index: i32,
+    current_firing_position_index: i32,
+    distance_sq: f32, destination_tolerance: f32,
+    has_flee_prop: bool, prop_line_of_sight: i32) -> bool {
+    if at_destination && destination_is_firing_position &&
+        destination_firing_position_index == current_firing_position_index {
+        return true
+    }
+    let tolerance = if destination_tolerance > 0.5 {
+        destination_tolerance
+    } else {
+        0.5
+    }
+    if !(distance_sq < tolerance * tolerance) { return false }
+    let prop_exposes = has_flee_prop &&
+        (prop_line_of_sight == 0 || prop_line_of_sight == 1)
+    !prop_exposes
+}
+
+// action_flee_control look and movement orders.
+pub fn ai_action_flee_control(panic_type: i32,
+                              target_prop_present: bool,
+                              target_prop_visible: bool,
+                              flee_prop_present: bool)
+    -> AiActionFleeControl {
+    let mut_control = AiActionFleeControl {
+        look_priority: 0,
+        look_direction_type: 0,
+        shoot_at_target: false,
+        abort_burst: false,
+        panicked: panic_type > AI_ACTION_FLEE_PANIC_NONE,
+        flaming: ai_action_flee_blind_panic(panic_type),
+        stationary_crouch: true,
+        moving_crouch: false,
+        dive_into_cover: true,
+        emerge_from_cover: false,
+        idle_look_type: AI_ACTION_FLEE_IDLE_LOOK_TYPE,
+    }
+    if panic_type > AI_ACTION_FLEE_PANIC_NONE {
+        mut_control.look_priority = AI_ACTION_FLEE_LOOK_PRIORITY_LOCKED_FACING
+        mut_control.look_direction_type = 1
+        mut_control.abort_burst = true
+    } else if target_prop_present && target_prop_visible {
+        mut_control.look_priority = AI_ACTION_FLEE_LOOK_PRIORITY_LOCKED_AIMING
+        mut_control.look_direction_type = 2
+        mut_control.shoot_at_target = true
+    } else if flee_prop_present {
+        mut_control.look_priority = AI_ACTION_FLEE_LOOK_PRIORITY_FACING
+        mut_control.look_direction_type = 2
+    }
+    mut_control
+}
+
+// action_flee_perform attachment-panic completion checks.
+pub fn ai_action_flee_attachment_done(panic_type: i32,
+                                      delayed_attached: bool,
+                                      melee_attached: bool,
+                                      burning: bool) -> bool {
+    if panic_type == 9 || panic_type == 10 {
+        return !delayed_attached
+    }
+    if panic_type == 11 { return !melee_attached }
+    if panic_type == 12 { return !burning }
+    false
+}
+
+// action_flee_perform forced flee ticks for blind panics.
+pub fn ai_action_flee_update_forced_ticks(forced_ticks: i32,
+                                          panic_type: i32) -> i32 {
+    if ai_action_flee_blind_panic(panic_type) {
+        AI_ACTION_FLEE_FORCE_ENTRY_TICKS
+    } else {
+        forced_ticks
+    }
+}
+
 test "action flee panic classification and setup" {
     assert !ai_action_flee_blind_panic(AI_ACTION_FLEE_PANIC_NONE)
     assert !ai_action_flee_blind_panic(AI_ACTION_FLEE_PANIC_FRIEND_LEADER_KILLED)
@@ -99,4 +193,31 @@ test "action flee panic classification and setup" {
     let swarm = ai_action_flee_setup(false, 10, false, -1, false, false, true, 0.9, true)
     assert !swarm.0
     assert swarm.1.flee_firing_position_index == -1
+}
+
+test "action flee at-position control and attachment completion" {
+    assert ai_action_flee_at_flee_position(true, true, 2, 2, 100.0, 0.5, false, 0)
+    assert ai_action_flee_at_flee_position(false, false, 0, 1, 0.2, 0.5, false, 0)
+    assert !ai_action_flee_at_flee_position(false, false, 0, 1, 0.3, 0.5, false, 0)
+    assert !ai_action_flee_at_flee_position(false, false, 0, 0, 0.2, 0.5, true, 0)
+    assert ai_action_flee_at_flee_position(false, false, 0, 0, 0.2, 0.5, true, 3)
+    let panic = ai_action_flee_control(10, true, true, true)
+    assert panic.look_priority == 6 && panic.look_direction_type == 1
+    assert panic.abort_burst && !panic.shoot_at_target
+    assert panic.panicked && panic.flaming && panic.stationary_crouch
+    assert panic.dive_into_cover && !panic.emerge_from_cover
+    let target = ai_action_flee_control(0, true, true, false)
+    assert target.look_priority == 7 && target.look_direction_type == 2
+    assert target.shoot_at_target && !target.panicked && !target.flaming
+    let flee = ai_action_flee_control(0, false, false, true)
+    assert flee.look_priority == 3 && flee.look_direction_type == 2
+    let none = ai_action_flee_control(0, false, false, false)
+    assert none.look_priority == 0
+    assert ai_action_flee_attachment_done(10, false, false, false)
+    assert !ai_action_flee_attachment_done(10, true, false, false)
+    assert ai_action_flee_attachment_done(11, false, false, false)
+    assert !ai_action_flee_attachment_done(12, false, false, true)
+    assert !ai_action_flee_attachment_done(1, false, false, false)
+    assert ai_action_flee_update_forced_ticks(0, 12) == 180
+    assert ai_action_flee_update_forced_ticks(45, 1) == 45
 }

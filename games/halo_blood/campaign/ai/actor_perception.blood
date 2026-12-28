@@ -1213,6 +1213,45 @@ test "actor perception desire, weight and aim blockage" {
         source, firing, behind).blockage == 0
 }
 
+// actor_compute_prop_unopposable.
+pub fn ai_perception_prop_unopposable(enemy: bool, dead: bool, state: i32,
+                                      unreachable_ticks: i32,
+                                      is_target_or_not_searching: bool,
+                                      vehicle_gunner: bool,
+                                      dangerous_vehicle_driver: bool,
+                                      actor_flying: bool,
+                                      vehicle_passenger: bool,
+                                      prop_type: i32) -> bool {
+    if !(state >= 2 && state <= 3 && enemy && !dead) { return false }
+    if unreachable_ticks != 0 && is_target_or_not_searching { return true }
+    if (vehicle_gunner || dangerous_vehicle_driver) &&
+        !actor_flying && !vehicle_passenger { return true }
+    prop_type == 15
+}
+
+// actor_perception_find_killer_prop / recent damaging prop candidate rule.
+pub fn ai_perception_recent_damage_candidate(acknowledged: bool,
+                                             enemy_or_not_enemies_only: bool,
+                                             damage_time: i32,
+                                             best_time: i32) -> bool {
+    acknowledged && enemy_or_not_enemies_only && damage_time > best_time
+}
+
+// actor_perception_abandoned_search prop state transition.
+pub fn ai_perception_abandoned_search_state(prop_state: i32) -> i32 {
+    if prop_state == AI_PERCEPTION_PROP_UNINSPECTED_ORPHAN {
+        AI_PERCEPTION_PROP_INSPECTED_ORPHAN
+    } else {
+        prop_state
+    }
+}
+
+// actor_perception_tried_to_uncover/search notification condition.
+pub fn ai_perception_target_updated(prop_present: bool,
+                                    prop_is_target: bool) -> bool {
+    prop_present && prop_is_target
+}
+
 test "actor perception expected acknowledgement and spacing" {
     let prop_body = AiPerceptionVec3 { x: 1.0, y: 0.0, z: 0.0 }
     let prop_dir = AiPerceptionVec3 { x: 1.0, y: 0.0, z: 0.0 }
@@ -1235,4 +1274,30 @@ test "actor perception expected acknowledgement and spacing" {
     assert ai_perception_distance_squared2d(
         AiPerceptionVec3 { x: 0.0, y: 0.0, z: 5.0 },
         AiPerceptionVec3 { x: 3.0, y: 4.0, z: 0.0 }) == 25.0
+}
+
+test "actor perception unopposable damage and abandoned search policy" {
+    assert ai_perception_prop_unopposable(true, false, 3, 5, true,
+        false, false, false, false, 0)
+    assert !ai_perception_prop_unopposable(true, false, 3, 5, false,
+        false, false, false, false, 0)
+    assert ai_perception_prop_unopposable(true, false, 2, 0, false,
+        true, false, false, false, 0)
+    assert !ai_perception_prop_unopposable(true, false, 2, 0, false,
+        true, false, true, false, 0)
+    assert ai_perception_prop_unopposable(true, false, 2, 0, false,
+        false, false, false, false, 15)
+    assert !ai_perception_prop_unopposable(false, false, 2, 5, true,
+        true, true, false, false, 15)
+    assert !ai_perception_prop_unopposable(true, true, 2, 5, true,
+        true, true, false, false, 15)
+    assert ai_perception_recent_damage_candidate(true, true, 5, 4)
+    assert !ai_perception_recent_damage_candidate(true, true, 5, 5)
+    assert !ai_perception_recent_damage_candidate(false, true, 5, 4)
+    assert !ai_perception_recent_damage_candidate(true, false, 5, 4)
+    assert ai_perception_abandoned_search_state(4) == 5
+    assert ai_perception_abandoned_search_state(3) == 3
+    assert ai_perception_target_updated(true, true)
+    assert !ai_perception_target_updated(true, false)
+    assert !ai_perception_target_updated(false, true)
 }

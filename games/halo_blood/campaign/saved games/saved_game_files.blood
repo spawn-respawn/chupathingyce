@@ -436,6 +436,34 @@ pub fn saved_game_file_untitled_index_valid(index: u32) -> bool {
     index < SAVED_GAME_FILE_MAXIMUM_UNTITLED
 }
 
+// saved_game_files_last_used_find paths: 0 lastprof, 1 lastmpvr,
+// 2 lastmpmp, -1 unknown.
+pub fn saved_game_file_last_used_index(path: str) -> i32 {
+    if path == "z:\\lastprof.txt" { 0 }
+    else if path == "z:\\lastmpvr.txt" { 1 }
+    else if path == "z:\\lastmpmp.txt" { 2 }
+    else { -1 }
+}
+
+// saved_game_file_name_unique policy: a non-empty name is checked and the
+// create-save-game probe decides uniqueness.
+pub fn saved_game_file_name_unique_policy(name_nonempty: bool,
+                                          probe_succeeded: bool) -> bool {
+    name_nonempty && probe_succeeded
+}
+
+// enumerate_default_profiles sets whether defaults are included.
+pub fn saved_game_file_include_defaults(profile_index_built_in: bool,
+                                        include_defaults: bool) -> bool {
+    !profile_index_built_in || include_defaults
+}
+
+// saved_game_file_retrieve/remember last-used directory stores updates only
+// when the directory is non-empty.
+pub fn saved_game_file_last_used_store_valid(path_nonempty: bool) -> bool {
+    path_nonempty
+}
+
 test "saved game index packing removal and checksum sizes" {
     assert std.mem.size_of<SavedGameFileEntry>() == 518
     assert saved_game_file_build_index(SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0,
@@ -610,4 +638,17 @@ test "saved game names enclosing directory backup and lookup filters" {
     assert !saved_game_file_needs_display_name_sync(entry_name, same_name)
     assert saved_game_file_needs_display_name_sync(entry_name, other_name)
     assert !saved_game_file_needs_display_name_sync(entry_name, empty_name)
+    assert saved_game_file_last_used_index("z:\\lastprof.txt") == 0
+    assert saved_game_file_last_used_index("z:\\lastmpvr.txt") == 1
+    assert saved_game_file_last_used_index("z:\\lastmpmp.txt") == 2
+    assert saved_game_file_last_used_index("z:\\other.txt") == -1
+    assert saved_game_file_name_unique_policy(true, true)
+    assert !saved_game_file_name_unique_policy(false, true)
+    assert !saved_game_file_name_unique_policy(true, false)
+    assert saved_game_file_include_defaults(false, false)
+    assert saved_game_file_include_defaults(false, true)
+    assert saved_game_file_include_defaults(true, true)
+    assert !saved_game_file_include_defaults(true, false)
+    assert saved_game_file_last_used_store_valid(true)
+    assert !saved_game_file_last_used_store_valid(false)
 }

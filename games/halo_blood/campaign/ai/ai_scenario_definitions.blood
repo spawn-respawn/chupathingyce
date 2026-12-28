@@ -91,6 +91,35 @@ pub fn ai_scenario_choose_weighted(weights: [f32], excluded_mask: u64,
     -1
 }
 
+// encounter/squad/platoon lookup name comparison: exact strcmp semantics.
+pub fn ai_scenario_encounter_lookup_matches(candidate_name: str, query: str) -> bool {
+    ai_scenario_name_matches(candidate_name, query)
+}
+
+// choose_random_array_element: weighted selection bounds check.
+pub fn ai_scenario_choose_weighted_checked(weights: [f32], excluded_mask: u64,
+                                           roll: f32, weight_index: i64) -> i32 {
+    if weight_index < 0 || weight_index.to_u64() >= weights.len() { return -1 }
+    ai_scenario_choose_weighted(weights, excluded_mask, roll)
+}
+
+// squad/encounter flags decoding used by encounter_modify_pursuit_desires.
+pub fn ai_scenario_squad_never_search(squad_flags: u32) -> bool {
+    (squad_flags & (1u32 << 1)) != 0
+}
+pub fn ai_scenario_squad_timer_immediate(squad_flags: u32) -> bool {
+    (squad_flags & (1u32 << 2)) != 0
+}
+pub fn ai_scenario_squad_delay_forever(squad_flags: u32) -> bool {
+    (squad_flags & (1u32 << 3)) != 0
+}
+pub fn ai_scenario_squad_magic_sight_after_timer(squad_flags: u32) -> bool {
+    (squad_flags & (1u32 << 4)) != 0
+}
+pub fn ai_scenario_squad_automatic_migration(squad_flags: u32) -> bool {
+    (squad_flags & (1u32 << 5)) != 0
+}
+
 test "scenario default state names and weighted selection" {
     assert ai_scenario_default_state_name(0) == "none"
     assert ai_scenario_default_state_name(1) == "sleep"
@@ -114,4 +143,19 @@ test "scenario default state names and weighted selection" {
     assert ai_scenario_choose_weighted(weights, 0b1111, 0.0) == -1
     let zero_weights: [f32; 3] = [0.0, 0.0, 0.0]
     assert ai_scenario_choose_weighted(zero_weights, 0, 0.0) == -1
+}
+
+test "scenario lookup flags and checked weighted selection" {
+    assert ai_scenario_encounter_lookup_matches("alpha", "alpha")
+    assert !ai_scenario_encounter_lookup_matches("alpha", "beta")
+    let weights: [f32; 3] = [1.0, 2.0, 3.0]
+    assert ai_scenario_choose_weighted_checked(weights, 0, 0.5, 0) == 0
+    assert ai_scenario_choose_weighted_checked(weights, 0, 0.5, -1) == -1
+    assert ai_scenario_choose_weighted_checked(weights, 0, 0.5, 3) == -1
+    assert ai_scenario_squad_never_search(1u32 << 1)
+    assert !ai_scenario_squad_never_search(0)
+    assert ai_scenario_squad_timer_immediate(1u32 << 2)
+    assert ai_scenario_squad_delay_forever(1u32 << 3)
+    assert ai_scenario_squad_magic_sight_after_timer(1u32 << 4)
+    assert ai_scenario_squad_automatic_migration(1u32 << 5)
 }

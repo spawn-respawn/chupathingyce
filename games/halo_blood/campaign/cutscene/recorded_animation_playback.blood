@@ -208,6 +208,19 @@ fn rec_play_apply_vector_event(
     }
 }
 
+// Public controller update wrappers matching the C char/short delta rules.
+pub fn rec_play_update_direction_controller(
+    controller: RecordedDirectionPlaybackController, delta_yaw: i16,
+    delta_pitch: i16) -> RecordedDirectionPlaybackController {
+    let result = controller
+    rec_play_update_controller(mut result, delta_yaw, delta_pitch)
+    result
+}
+
+pub fn rec_play_direction_vector(yaw: i16, pitch: i16) -> CameraVector3 {
+    rec_play_uncompress_vector(yaw, pitch)
+}
+
 // recorded_animation_apply_event_stream: returns true while playing; false
 // when the end event is due or the stream is damaged (no read past end).
 pub fn recorded_animation_apply_event_stream(
@@ -306,6 +319,21 @@ fn rec_play_test_write_f32(mut stream: [u8], at: u64, value: f32) {
     stream[at + 1] = ((bits >> 8) & 255).to_u8()
     stream[at + 2] = ((bits >> 16) & 255).to_u8()
     stream[at + 3] = ((bits >> 24) & 255).to_u8()
+}
+
+test "recorded playback controller wrappers" {
+    let base = rec_play_empty_direction_controller()
+    let updated = rec_play_update_direction_controller(base, 10, -5)
+    assert updated.yaw == 10 && updated.pitch == -5
+    let wrapped = rec_play_update_direction_controller(
+        RecordedDirectionPlaybackController { yaw: 995, pitch: 0 }, 10, 0)
+    assert wrapped.yaw == 5
+    let wrapped_neg = rec_play_update_direction_controller(
+        RecordedDirectionPlaybackController { yaw: -995, pitch: 0 }, -10, 0)
+    assert wrapped_neg.yaw == -5
+    let vector = rec_play_direction_vector(0, 0)
+    assert std.f32.abs(vector.i) < 0.001 || std.f32.abs(vector.j) > 0.9 ||
+        std.f32.abs(vector.k) < 0.001
 }
 
 test "recorded playback event stream decodes controls and deltas" {

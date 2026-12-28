@@ -617,6 +617,36 @@ pub fn hs_object_orient_policy(
     }
 }
 
+// hs_effect_new: a cutscene-flag effect fires from the flag with a
+// zero-pitch facing; the host creates the effect.
+pub fn hs_library_effect_new_at_flag_applies(cutscene_flag_index: i32,
+                                             cutscene_flag_count: i32) -> bool {
+    cutscene_flag_index >= 0 && cutscene_flag_index < cutscene_flag_count
+}
+
+// hs_damage_new: area damage at a cutscene flag; hs_damage_object: a damage
+// instance at a live object's origin.
+pub fn hs_library_damage_new_at_flag_applies(cutscene_flag_index: i32,
+                                             cutscene_flag_count: i32) -> bool {
+    hs_library_effect_new_at_flag_applies(cutscene_flag_index, cutscene_flag_count)
+}
+pub fn hs_library_damage_object_applies(object_exists: bool) -> bool {
+    object_exists
+}
+
+// hs_objects_predict / hs_objects_delete_by_definition definitions.
+pub fn hs_library_objects_delete_by_definition_matches(
+    object_definition_index: i32, target_definition_index: i32) -> bool {
+    object_definition_index == target_definition_index
+}
+
+// hs_object_set_scale: scale is clamped to positive range by caller.
+pub fn hs_library_object_scale_clamp(scale: f32) -> f32 {
+    if scale < 0.0 { 0.0 }
+    else if scale > 20.0 { 20.0 }
+    else { scale }
+}
+
 // hs_object_teleport / hs_object_set_facing action gates.
 pub fn hs_object_teleport_applies(object_index: i32) -> bool {
     object_index != HS_LIBRARY_NONE
@@ -674,6 +704,22 @@ pub fn hs_teleport_players_not_in_trigger_volume_step(
         arrived: mut_arrived,
         arrived_count: mut_count,
     }
+}
+
+test "hs library effects damage and scale helpers" {
+    assert hs_library_effect_new_at_flag_applies(0, 4)
+    assert hs_library_effect_new_at_flag_applies(3, 4)
+    assert !hs_library_effect_new_at_flag_applies(4, 4)
+    assert !hs_library_effect_new_at_flag_applies(-1, 4)
+    assert hs_library_damage_new_at_flag_applies(1, 4)
+    assert !hs_library_damage_new_at_flag_applies(4, 4)
+    assert hs_library_damage_object_applies(true)
+    assert !hs_library_damage_object_applies(false)
+    assert hs_library_objects_delete_by_definition_matches(7, 7)
+    assert !hs_library_objects_delete_by_definition_matches(7, 8)
+    assert hs_library_object_scale_clamp(-1.0) == 0.0
+    assert hs_library_object_scale_clamp(1.5) == 1.5
+    assert hs_library_object_scale_clamp(25.0) == 20.0
 }
 
 test "hs library print players and trigger volumes" {

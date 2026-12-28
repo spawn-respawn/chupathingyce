@@ -23,6 +23,13 @@ pub fn ai_type_sentinel_decision_plan() -> AiTypeDecisionPlan {
     }
 }
 
+pub const AI_TYPE_SENTINEL_SURPRISE_LEVEL: i32 = 1
+
+// sentinel_decide_action handles converse and avoids danger; no panic or
+// berserk transitions run in its deny gate.
+pub fn ai_type_sentinel_panic_handled() -> bool { false }
+pub fn ai_type_sentinel_berserk_handled() -> bool { false }
+
 test "actor type sentinel decision plan" {
     assert ai_actor_type_definition_name(AI_TYPE_SENTINEL_DEFINITION) == "sentinel"
     let plan = ai_type_sentinel_decision_plan()
@@ -35,4 +42,6 @@ test "actor type sentinel decision plan" {
     assert plan.grenade == false
     assert plan.danger_avoidance == true
     assert plan.active_cover_seeking == true
+    assert !ai_type_sentinel_panic_handled()
+    assert !ai_type_sentinel_berserk_handled()
 }

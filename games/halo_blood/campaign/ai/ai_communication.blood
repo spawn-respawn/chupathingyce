@@ -1024,6 +1024,46 @@ test "ai communication talk weight and timer updates" {
     assert !noncombat.has_event_timeout
 }
 
+// Conversation stop/begin flag checks (AI_COMM_CONV_*).
+pub fn ai_comm_conversation_should_stop(flags: u32, anyone_died: bool,
+                                        damaged: bool, visible_enemy: bool,
+                                        alerted: bool) -> bool {
+    if (flags & (1u32 << AI_COMM_CONV_STOP_IF_ANYONE_DIES)) != 0 &&
+        anyone_died { return true }
+    if (flags & (1u32 << AI_COMM_CONV_STOP_IF_DAMAGED)) != 0 && damaged {
+        return true
+    }
+    if (flags & (1u32 << AI_COMM_CONV_STOP_IF_VISIBLE_ENEMY)) != 0 &&
+        visible_enemy { return true }
+    if (flags & (1u32 << AI_COMM_CONV_STOP_IF_ALERTED)) != 0 && alerted {
+        return true
+    }
+    false
+}
+
+pub fn ai_comm_conversation_player_requirements(flags: u32,
+                                                player_visible: bool,
+                                                player_looking: bool) -> bool {
+    if (flags & (1u32 << AI_COMM_CONV_PLAYER_MUST_BE_VISIBLE)) != 0 &&
+        !player_visible { return false }
+    if (flags & (1u32 << AI_COMM_CONV_PLAYER_MUST_BE_LOOKING)) != 0 &&
+        !player_looking { return false }
+    true
+}
+
+pub fn ai_comm_conversation_keep_trying(flags: u32) -> bool {
+    (flags & (1u32 << AI_COMM_CONV_KEEP_TRYING)) != 0
+}
+
+pub fn ai_comm_type_valid(communication_type: i32) -> bool {
+    communication_type >= 0 &&
+        communication_type < AI_COMM_TYPE_COUNT.to_i32()
+}
+
+pub fn ai_comm_priority_valid(priority: i32) -> bool {
+    priority >= 0 && priority < AI_COMM_PRIORITY_COUNT.to_i32()
+}
+
 test "ai communication conversation and dialogue selection" {
     let conversation = ai_comm_empty_conversation()
     assert ai_comm_conversation_state_status(conversation) == 1
@@ -1058,4 +1098,32 @@ test "ai communication conversation and dialogue selection" {
     let picked2 = ai_comm_select_dialogue_usage(
         AI_COMM_DIALOGUE_USAGE_SAMPLE, 0, 2, -1, -1, 1, -1, 0.6)
     assert picked2 == 1
+}
+
+test "ai communication conversation flags and name validation" {
+    let stop_died = 1u32 << AI_COMM_CONV_STOP_IF_ANYONE_DIES
+    let stop_damaged = 1u32 << AI_COMM_CONV_STOP_IF_DAMAGED
+    let stop_visible = 1u32 << AI_COMM_CONV_STOP_IF_VISIBLE_ENEMY
+    let stop_alerted = 1u32 << AI_COMM_CONV_STOP_IF_ALERTED
+    assert ai_comm_conversation_should_stop(stop_died, true, false, false, false)
+    assert !ai_comm_conversation_should_stop(stop_died, false, true, true, true)
+    assert ai_comm_conversation_should_stop(stop_damaged, false, true, false, false)
+    assert ai_comm_conversation_should_stop(stop_visible, false, false, true, false)
+    assert ai_comm_conversation_should_stop(stop_alerted, false, false, false, true)
+    assert !ai_comm_conversation_should_stop(0, true, true, true, true)
+    let need_visible = 1u32 << AI_COMM_CONV_PLAYER_MUST_BE_VISIBLE
+    let need_looking = 1u32 << AI_COMM_CONV_PLAYER_MUST_BE_LOOKING
+    assert ai_comm_conversation_player_requirements(need_visible, true, false)
+    assert !ai_comm_conversation_player_requirements(need_visible, false, true)
+    assert ai_comm_conversation_player_requirements(need_looking, false, true)
+    assert !ai_comm_conversation_player_requirements(need_looking, true, false)
+    assert ai_comm_conversation_keep_trying(1u32 << AI_COMM_CONV_KEEP_TRYING)
+    assert !ai_comm_conversation_keep_trying(0)
+    assert ai_comm_type_valid(0)
+    assert ai_comm_type_valid(AI_COMM_TYPE_COUNT.to_i32() - 1)
+    assert !ai_comm_type_valid(-1)
+    assert !ai_comm_type_valid(AI_COMM_TYPE_COUNT.to_i32())
+    assert ai_comm_priority_valid(0)
+    assert ai_comm_priority_valid(AI_COMM_PRIORITY_COUNT.to_i32() - 1)
+    assert !ai_comm_priority_valid(AI_COMM_PRIORITY_COUNT.to_i32())
 }

@@ -685,6 +685,33 @@ test "ai debug communication bits and path storage policy" {
     assert !deduped2[1].valid
 }
 
+// ai_debug_select_actor / change_selected_actor cycling helper.
+pub fn ai_debug_selection_step(current: i32, delta: i32, count: i32) -> i32 {
+    if count <= 0 { return -1 }
+    let base = if current < 0 || current >= count { 0 } else { current }
+    let mut_next = base + delta
+    while mut_next < 0 { mut_next += count }
+    while mut_next >= count { mut_next -= count }
+    mut_next
+}
+
+// ai_debug_communication_toggle_bits mask validation.
+pub fn ai_debug_communication_valid_type(type_index: i32) -> bool {
+    type_index >= 0 && type_index < AI_DEBUG_COMMUNICATION_TYPE_COUNT.to_i32()
+}
+
+// ai_debug_select_this_actor policy.
+pub fn ai_debug_select_this_actor(actor_index: i32,
+                                  active_actor_indices: [i32]) -> bool {
+    if actor_index < 0 { return false }
+    let mut_at: u64 = 0
+    while mut_at < active_actor_indices.len() {
+        if active_actor_indices[mut_at] == actor_index { return true }
+        mut_at += 1
+    }
+    false
+}
+
 test "ai debug speech stepping" {
     let state = AiDebugSpeechState {
         valid: true, unit_index: 4, vocalization_type: 10,
@@ -707,4 +734,21 @@ test "ai debug speech stepping" {
     let finished = ai_debug_speech_update(last, true, 0)
     assert finished.vocalization_type == -1
     assert !finished.valid
+}
+
+test "ai debug selection and communication validation" {
+    assert ai_debug_selection_step(0, 1, 4) == 1
+    assert ai_debug_selection_step(3, 1, 4) == 0
+    assert ai_debug_selection_step(0, -1, 4) == 3
+    assert ai_debug_selection_step(2, 3, 4) == 1
+    assert ai_debug_selection_step(-1, 0, 4) == 0
+    assert ai_debug_selection_step(0, 1, 0) == -1
+    assert ai_debug_communication_valid_type(0)
+    assert ai_debug_communication_valid_type(56)
+    assert !ai_debug_communication_valid_type(57)
+    assert !ai_debug_communication_valid_type(-1)
+    let active: [i32; 3] = [2, 5, 9]
+    assert ai_debug_select_this_actor(5, active)
+    assert !ai_debug_select_this_actor(4, active)
+    assert !ai_debug_select_this_actor(-1, active)
 }

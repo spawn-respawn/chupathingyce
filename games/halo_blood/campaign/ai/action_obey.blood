@@ -111,6 +111,131 @@ pub fn ai_action_obey_control(complex_shoot_target: bool,
     (mut_priority, 0, mut_idle, false)
 }
 
+pub const AI_ACTION_OBEY_ATOM_GO_TO: i32 = 0
+pub const AI_ACTION_OBEY_ATOM_MOVE_DIRECTION: i32 = 1
+pub const AI_ACTION_OBEY_ATOM_SHOOT: i32 = 2
+pub const AI_ACTION_OBEY_ATOM_LOOP: i32 = 3
+pub const AI_ACTION_OBEY_LOOP_UNTIL_ADVANCED: i32 = 1
+pub const AI_ACTION_OBEY_JUMP_DELAY_TICKS: i32 = 15
+pub const AI_ACTION_OBEY_OVERALL_MAX_LOOP_COUNT: i32 = 10
+
+@repr(C) @derive(Copy)
+pub struct AiActionObeyLoopResult {
+    next_command_index: i32,
+    loop_counter: i32,
+    metadata_flags: u32,
+    waiting_for_advance: bool,
+    aborted: bool,
+}
+
+// action_obey_command_end loop atom handling.
+pub fn ai_action_obey_command_end_loop(current_command_index: i32,
+                                       command_index: i32,
+                                       command_modifier: i32,
+                                       loop_counter: i32,
+                                       metadata_flags: u32)
+    -> AiActionObeyLoopResult {
+    let mut_flags = metadata_flags
+    let mut_loop = true
+    let mut_waiting = false
+    if command_modifier == AI_ACTION_OBEY_LOOP_UNTIL_ADVANCED {
+        mut_loop = (mut_flags &
+            (1u32 << AI_ACTION_OBEY_METADATA_TOLD_TO_ADVANCE_BIT)) == 0
+        mut_flags &= ~(1u32 << AI_ACTION_OBEY_METADATA_TOLD_TO_ADVANCE_BIT)
+        mut_waiting = mut_loop
+        if mut_loop {
+            mut_flags |= 1u32 << AI_ACTION_OBEY_METADATA_WAITING_ADVANCE_BIT
+        } else {
+            mut_flags &= ~(1u32 << AI_ACTION_OBEY_METADATA_WAITING_ADVANCE_BIT)
+        }
+    }
+    let mut_result = AiActionObeyLoopResult {
+        next_command_index: current_command_index,
+        loop_counter: loop_counter,
+        metadata_flags: mut_flags,
+        waiting_for_advance: mut_waiting,
+        aborted: false,
+    }
+    if mut_loop {
+        if command_index == current_command_index {
+            mut_result.aborted = true
+        } else if loop_counter >= AI_ACTION_OBEY_OVERALL_MAX_LOOP_COUNT {
+            mut_result.aborted = true
+        } else {
+            mut_result.next_command_index = command_index
+            mut_result.loop_counter = loop_counter + 1
+        }
+    }
+    mut_result
+}
+
+// action_obey_individual_advance flags.
+pub fn ai_action_obey_advance_flags(metadata_flags_in: u32) -> u32 {
+    let mut_flags = metadata_flags_in
+    mut_flags &= ~(1u32 << AI_ACTION_OBEY_METADATA_WAITING_ADVANCE_BIT)
+    mut_flags |= 1u32 << AI_ACTION_OBEY_METADATA_TOLD_TO_ADVANCE_BIT
+    mut_flags
+}
+
+// action_obey_control simple-control jump decision.
+// returns (aim_set, jumped_now, delay_ticks)
+pub fn ai_action_obey_simple_jump(flags: u32, delay_ticks: i32,
+                                 in_midair: bool, unit_busy: bool)
+    -> (bool, bool, i32) {
+    if (flags & (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_BIT)) == 0 {
+        return (false, false, delay_ticks)
+    }
+    if (flags & (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_JUMPED_BIT)) != 0 {
+        return (delay_ticks > 0, false, delay_ticks)
+    }
+    if delay_ticks != 0 || in_midair || unit_busy {
+        return (true, false, delay_ticks)
+    }
+    let mut_delay = delay_ticks
+    if (flags & (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_TARGETED_BIT)) == 0 {
+        mut_delay = AI_ACTION_OBEY_JUMP_DELAY_TICKS
+    }
+    (false, true, mut_delay)
+}
+
+// action_obey_command_end atom cleanup effects by atom type.
+// returns (halt_movement, clear_destination, clear_direct_movement,
+//          clear_shoot, clear_jump, stop_look)
+pub fn ai_action_obey_command_end_effects(atom_type: i32)
+    -> (bool, bool, bool, bool, bool, bool) {
+    match atom_type {
+        0 => (true, true, false, false, false, false),
+        1 => (false, false, true, false, false, false),
+        2 => (false, false, false, true, false, false),
+        4 => (false, false, false, false, true, false),
+        5 => (false, false, false, false, false, true),
+        _ => (false, false, false, false, false, false),
+    }
+}
+
+// action_obey_flush_command_indices invalid list finishing.
+pub fn ai_action_obey_flush_finishes(command_list_valid: bool) -> (bool, bool) {
+    // returns (clear_index, finished)
+    if command_list_valid { (false, false) } else { (true, true) }
+}
+
+// action_obey_perform finish gate: a list that disables falling damage waits
+// while the actor is airborne unless it can fly.
+pub fn ai_action_obey_perform_finishes(all_individuals_finished: bool,
+                                       already_finished: bool,
+                                       disable_falling_damage: bool,
+                                       in_midair: bool, flying: bool) -> bool {
+    if !all_individuals_finished || already_finished { return false }
+    !disable_falling_damage || !in_midair || flying
+}
+
+// vehicle_possibility_qsort comparator.
+pub fn ai_action_obey_vehicle_compare(distance_a: f32, distance_b: f32) -> i32 {
+    if distance_a < distance_b { -1 }
+    else if distance_a > distance_b { 1 }
+    else { 0 }
+}
+
 test "action obey setup and control policy" {
     let setup = ai_action_obey_command_list_setup(
         true, false, false, true, false, 0b0101)
@@ -141,4 +266,51 @@ test "action obey setup and control policy" {
     assert idle.0 == 0 && idle.2 == 4 && !idle.3
     let no_look = ai_action_obey_control(false, false, true, 0, 1, false, false, 3)
     assert no_look.2 == 0
+}
+
+test "action obey command loop jump and finish policy" {
+    let loop_once = ai_action_obey_command_end_loop(3, 1, 0, 0, 0)
+    assert loop_once.next_command_index == 1
+    assert loop_once.loop_counter == 1
+    assert !loop_once.aborted
+    let until = ai_action_obey_command_end_loop(2, 0, 1, 0, 0)
+    assert until.waiting_for_advance
+    assert until.metadata_flags &
+        (1u32 << AI_ACTION_OBEY_METADATA_WAITING_ADVANCE_BIT) != 0
+    let told = ai_action_obey_command_end_loop(2, 0, 1, 0,
+        1u32 << AI_ACTION_OBEY_METADATA_TOLD_TO_ADVANCE_BIT)
+    assert !told.waiting_for_advance
+    assert told.metadata_flags &
+        (1u32 << AI_ACTION_OBEY_METADATA_TOLD_TO_ADVANCE_BIT) == 0
+    let self_loop = ai_action_obey_command_end_loop(4, 4, 0, 0, 0)
+    assert self_loop.aborted
+    let too_many = ai_action_obey_command_end_loop(4, 1, 0, 10, 0)
+    assert too_many.aborted
+    let advanced = ai_action_obey_advance_flags(
+        1u32 << AI_ACTION_OBEY_METADATA_WAITING_ADVANCE_BIT)
+    assert advanced & (1u32 << AI_ACTION_OBEY_METADATA_WAITING_ADVANCE_BIT) == 0
+    assert advanced & (1u32 << AI_ACTION_OBEY_METADATA_TOLD_TO_ADVANCE_BIT) != 0
+    let jump_ready = ai_action_obey_simple_jump(
+        1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_BIT, 0, false, false)
+    assert !jump_ready.0 && jump_ready.1 && jump_ready.2 == 15
+    let jump_targeted = ai_action_obey_simple_jump(
+        (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_BIT) |
+            (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_TARGETED_BIT), 0, false, false)
+    assert jump_targeted.1 && jump_targeted.2 == 0
+    let jump_wait = ai_action_obey_simple_jump(
+        (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_BIT) |
+            (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_JUMPED_BIT), 3, false, false)
+    assert jump_wait.0 && !jump_wait.1
+    let goto = ai_action_obey_command_end_effects(0)
+    assert goto.0 && goto.1 && !goto.2
+    let shoot = ai_action_obey_command_end_effects(2)
+    assert shoot.3
+    let flush = ai_action_obey_flush_finishes(false)
+    assert flush.0 && flush.1
+    assert ai_action_obey_perform_finishes(true, false, false, true, false)
+    assert !ai_action_obey_perform_finishes(true, false, true, true, false)
+    assert ai_action_obey_perform_finishes(true, false, true, true, true)
+    assert ai_action_obey_vehicle_compare(1.0, 2.0) == -1
+    assert ai_action_obey_vehicle_compare(2.0, 1.0) == 1
+    assert ai_action_obey_vehicle_compare(1.0, 1.0) == 0
 }

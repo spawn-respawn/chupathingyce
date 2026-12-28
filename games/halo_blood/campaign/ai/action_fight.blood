@@ -90,6 +90,13 @@ pub fn ai_action_fight_target_unreachable(target_type: i32,
     true
 }
 
+// action_fight_update firing-position discard decision.
+pub fn ai_action_fight_should_discard(timer_hit_zero: bool,
+                                      current_position_present: bool,
+                                      found_outside_range: bool) -> bool {
+    timer_hit_zero && current_position_present && !found_outside_range
+}
+
 test "action fight timers and control" {
     let state = AiActionFightState { firing_position_timer: 2 }
     let first = ai_action_fight_update(state, false)
@@ -116,4 +123,8 @@ test "action fight timers and control" {
     assert !ai_action_fight_target_unreachable(7, true, 50.0, 10.0, true, 4.0, 1.0, 0.5)
     assert ai_action_fight_target_unreachable(7, true, 50.0, 10.0, true, 0.01, 100.0, 0.5)
     assert ai_action_fight_target_unreachable(7, false, 50.0, 10.0, true, 4.0, 1.0, 0.5)
+    assert ai_action_fight_should_discard(true, true, false)
+    assert !ai_action_fight_should_discard(false, true, false)
+    assert !ai_action_fight_should_discard(true, false, false)
+    assert !ai_action_fight_should_discard(true, true, true)
 }

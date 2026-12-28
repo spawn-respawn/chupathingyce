@@ -868,6 +868,15 @@ pub fn coop_enemies_rider_place_finish(
     else { coop_enemies_rider_place_ring_fallback(placement, number) }
 }
 
+// coop_enemies_riding_vehicle predicate: the rider's unit parent object is
+// the vehicle and it occupies a parent seat.
+pub fn coop_enemies_vehicle_ride_matches(parent_object_index: i32,
+                                         vehicle_index: i32,
+                                         parent_seat_index: i32) -> bool {
+    parent_object_index != -1 && parent_object_index == vehicle_index &&
+        parent_seat_index != -1
+}
+
 // coop_enemies_update: host-only release state machine. Each vehicle with
 // kept riders begins releasing once a living rider leaves its seat, then
 // emits one actor-placement request every four ticks. Output requests carry
@@ -948,6 +957,13 @@ pub fn coop_enemies_update(
         vehicle_number -= 1
     }
     effect_count
+}
+
+test "coop enemies riding vehicle predicate" {
+    assert coop_enemies_vehicle_ride_matches(4, 4, 0)
+    assert !coop_enemies_vehicle_ride_matches(-1, 4, 0)
+    assert !coop_enemies_vehicle_ride_matches(4, 5, 0)
+    assert !coop_enemies_vehicle_ride_matches(4, 4, -1)
 }
 
 test "coop enemies new game and extra count formula" {

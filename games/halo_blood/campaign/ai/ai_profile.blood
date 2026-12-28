@@ -97,6 +97,31 @@ pub fn ai_profile_change_render_spray(current: i32, delta: i32) -> i32 {
     mut_next
 }
 
+// ai_profile_sample_actors / encounters / units / swarms / props sample
+// counts fit in one sample tick; spray names map to render boundary.
+pub fn ai_profile_sample_actor_count(actor_count: i32) -> i32 {
+    if actor_count < 0 { 0 } else { actor_count }
+}
+pub fn ai_profile_sample_swarm_count(swarm_count: i32) -> i32 {
+    if swarm_count < 0 { 0 } else { swarm_count }
+}
+pub fn ai_profile_sample_prop_count(prop_count: i32) -> i32 {
+    if prop_count < 0 { 0 } else { prop_count }
+}
+
+// ai_profile_update sampling active meter by unit/actor counts.
+pub fn ai_profile_sample_active(count: i32, active: i32) -> (i32, i32) {
+    let mut_count = if count < 0 { 0 } else { count }
+    let mut_active = if active < 0 { 0 } else { active }
+    if mut_active > mut_count { mut_active = mut_count }
+    (mut_count, mut_active)
+}
+
+// ai_profile_render_encounters platoon/squad totals.
+pub fn ai_profile_platoon_count(encounter_definitions: i32) -> i32 {
+    if encounter_definitions < 0 { 0 } else { encounter_definitions }
+}
+
 test "ai profile meters and spray cycling" {
     assert AI_PROFILE_METER_COUNT == 28
     assert AI_METER_ENCOUNTERS == 0
@@ -121,4 +146,14 @@ test "ai profile meters and spray cycling" {
     assert std.f32.abs(second.average - 7.0) < 0.0001
     let skipped = ai_profile_meter_update(second, false)
     assert skipped.current_value == 9
+    assert ai_profile_sample_actor_count(-1) == 0
+    assert ai_profile_sample_actor_count(7) == 7
+    assert ai_profile_sample_swarm_count(-2) == 0
+    assert ai_profile_sample_swarm_count(4) == 4
+    assert ai_profile_sample_prop_count(6) == 6
+    assert ai_profile_sample_active(10, 4) == (10, 4)
+    assert ai_profile_sample_active(4, 10) == (4, 4)
+    assert ai_profile_sample_active(-2, 3) == (0, 0)
+    assert ai_profile_platoon_count(5) == 5
+    assert ai_profile_platoon_count(-1) == 0
 }

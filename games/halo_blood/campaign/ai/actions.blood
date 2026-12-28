@@ -341,6 +341,200 @@ pub fn ai_action_determine_pursuit_options(inputs: AiActionPursuitInputs)
     }
 }
 
+pub const AI_ACTION_PANIC_TRANSITION_IGNORED: i32 = 0
+pub const AI_ACTION_PANIC_TRANSITION_UPDATE_FLEE: i32 = 1
+pub const AI_ACTION_PANIC_TRANSITION_REJECTED: i32 = 2
+pub const AI_ACTION_PANIC_TRANSITION_CANCEL: i32 = 3
+pub const AI_ACTION_PANIC_TRANSITION_TRY_FLEE: i32 = 4
+
+// actor_action_change mode adjustment: noncombat actions drop combat mode back
+// to alert; other actions raise mode to combat.
+pub fn ai_action_change_mode(mode: i32, action_class: i32) -> i32 {
+    if action_class == 0 {
+        if mode >= 3 { 2 } else { mode }
+    } else if mode < 3 {
+        3
+    } else {
+        mode
+    }
+}
+
+// actor_action_handle_surprise: chooses the front/back animation based on the
+// surprise vector against desired facing and decides whether the surprise is
+// consumed.
+pub fn ai_action_handle_surprise(surprise_level: i32, required_level: i32,
+                                 vehicle_passenger: bool,
+                                 surprise_has_vector: bool,
+                                 direction_dot: f32) -> (bool, i32, bool) {
+    // returns (handled, animation, reset_surprise)
+    if !vehicle_passenger && surprise_level >= required_level {
+        let animation = if surprise_has_vector && direction_dot < 0.0 {
+            AI_ACTION_ANIMATION_SURPRISE_BACK
+        } else {
+            AI_ACTION_ANIMATION_SURPRISE_FRONT
+        }
+        (true, animation, true)
+    } else {
+        (false, 0, true)
+    }
+}
+
+// actor_action_handle_panic_transition decision.
+pub fn ai_action_handle_panic_transition(
+    panic_type: i32, minimum_panic_type: i32, vehicle_passenger: bool,
+    action: i32, flee_panic_type: i32, last_flee_failed_time: i32,
+    current_time: i32, communicate_failure: bool,
+    force_panic_type: i32) -> (i32, i32, i32) {
+    // returns (kind, new_panic_type, new_flee_panic_type)
+    if panic_type >= minimum_panic_type && !vehicle_passenger {
+        if action == AI_ACTION_FLEE.to_i32() && flee_panic_type > 0 {
+            let merged = if flee_panic_type > panic_type {
+                flee_panic_type
+            } else {
+                panic_type
+            }
+            return (AI_ACTION_PANIC_TRANSITION_UPDATE_FLEE, 0, merged)
+        }
+        if last_flee_failed_time != -1 &&
+            last_flee_failed_time + 7 >= current_time {
+            return (AI_ACTION_PANIC_TRANSITION_REJECTED, 0, flee_panic_type)
+        }
+        let force = panic_type >= force_panic_type
+        if communicate_failure && !force {
+            return (AI_ACTION_PANIC_TRANSITION_CANCEL, 0, flee_panic_type)
+        }
+        return (AI_ACTION_PANIC_TRANSITION_TRY_FLEE, 0, flee_panic_type)
+    }
+    (AI_ACTION_PANIC_TRANSITION_IGNORED, 0, flee_panic_type)
+}
+
+// actor_action_handle_combat_status selection: 0 none, 1 combat selection,
+// 2 lost contact.
+pub fn ai_action_handle_combat_status_choice(
+    action_class: i32, allow_initiative: bool, combat_status: i32,
+    action_is_alert: bool, stand_down: bool, postcombat_pending: bool,
+    target_prop_present: bool, target_pursuit_uncovered: bool,
+    target_pursuit_searched: bool) -> i32 {
+    let mut_initiative = allow_initiative
+    if action_class == 0 { return 0 }
+    if action_class == 1 || action_class == 2 {
+        if mut_initiative {
+            if combat_status >= 5 { return 1 }
+            if combat_status >= 2 || action_is_alert ||
+                (combat_status == 0 && (stand_down || postcombat_pending)) {
+                return 2
+            }
+        }
+        return 0
+    }
+    if action_class == 4 {
+        return if combat_status >= 4 { 1 } else { 2 }
+    }
+    if action_class == 3 {
+        if mut_initiative && combat_status >= 4 { return 1 }
+        if combat_status < 2 { return 2 }
+        if target_prop_present &&
+            (target_pursuit_uncovered || target_pursuit_searched) {
+            return 2
+        }
+    }
+    0
+}
+
+// actor_action_handle_combat_failure.
+pub fn ai_action_handle_combat_failure(action: i32, charge_goal: i32,
+                                       finished_melee: bool,
+                                       aborted_melee: bool,
+                                       unable_to_advance: bool) -> bool {
+    if action != AI_ACTION_CHARGE.to_i32() { return false }
+    if charge_goal == AI_ACTION_CHARGE_GOAL_MELEE ||
+        charge_goal == AI_ACTION_CHARGE_GOAL_MELEE_LEAPING {
+        finished_melee || aborted_melee || unable_to_advance
+    } else if charge_goal == AI_ACTION_CHARGE_GOAL_VEHICLE_STRAFING ||
+        charge_goal == AI_ACTION_CHARGE_GOAL_VEHICLE_RAMMING {
+        unable_to_advance
+    } else {
+        false
+    }
+}
+
+// actor_action_handle_berserk_transition.
+pub fn ai_action_handle_berserk_transition(berserk_type: i32,
+                                           berserk_level: i32,
+                                           already_berserk: bool,
+                                           combat_status: i32)
+    -> (bool, bool, bool) {
+    // returns (enables_berserk, handle_combat_selection, reset_type)
+    if berserk_type >= berserk_level && !already_berserk {
+        (true, combat_status >= 4, true)
+    } else {
+        (false, false, true)
+    }
+}
+
+// actor_action_handle_combat_transition.
+pub fn ai_action_handle_combat_transition(mode: i32,
+                                          combat_transition: bool,
+                                          combat_status: i32)
+    -> (bool, bool, i32) {
+    // returns (handled, guard_setup, new_mode)
+    if mode < 3 && combat_transition {
+        (true, true, 3)
+    } else if mode == 3 && combat_status == 0 {
+        (false, false, mode)
+    } else {
+        (false, false, mode)
+    }
+}
+
+// actor_action_consider_grenade gating.
+pub fn ai_action_consider_grenade(grenades_enabled: bool,
+                                  grenade_type_present: bool,
+                                  trajectory_type_present: bool,
+                                  last_check_time: i32, current_time: i32,
+                                  throw_delay_seconds: f32, chance: f32,
+                                  roll: f32, test_grenade: bool)
+    -> (bool, bool) {
+    // returns (trying_to_throw, checked_now)
+    if !grenades_enabled || !grenade_type_present ||
+        !trajectory_type_present {
+        return (false, false)
+    }
+    let delay_ticks = (throw_delay_seconds * AI_ACTION_GRENADE_TICKS_PER_SECOND).to_i32()
+    let ready = last_check_time == -1 || current_time >= last_check_time + delay_ticks
+    if !ready { return (false, false) }
+    (roll < chance && test_grenade, true)
+}
+
+// actor_action_try_to_throw_grenade conditions.
+pub fn ai_action_try_to_throw_grenade(unit_busy: bool, body_damage: f32,
+                                      known_trajectory: bool,
+                                      trying_to_throw: bool,
+                                      facing_dot: f32) -> (bool, bool) {
+    // returns (throw_grenade, keep_trying)
+    if unit_busy || body_damage > 0.0 { return (false, trying_to_throw) }
+    if !trying_to_throw { return (false, false) }
+    let facing_ok = !(facing_dot < AI_ACTION_GRENADE_THROW_MINIMUM_COSINE)
+    (facing_ok, !facing_ok)
+}
+
+// actor_action_allowed_to_enter_vehicle.
+pub fn ai_action_allowed_to_enter_vehicle(vehicle_index: i32,
+                                          vehicle_ignore_index: i32,
+                                          current_time: i32,
+                                          ignore_until_time: i32) -> bool {
+    !(vehicle_index == vehicle_ignore_index &&
+        current_time < ignore_until_time)
+}
+
+// actor_action_handle_vehicle_exit decision set.
+pub fn ai_action_vehicle_exit_should_exit(in_vehicle: bool,
+                                          vehicle_action: bool,
+                                          entry_failed: bool,
+                                          driver_type: i32) -> bool {
+    in_vehicle && vehicle_action && !entry_failed && driver_type != 0
+}
+
 test "action tables and metadata" {
     assert AI_ACTION_COUNT == 14
     assert ai_action_name(AI_ACTION_FIGHT.to_i32()) == "fight"
@@ -445,4 +639,61 @@ test "action transition gating and pursuit options" {
         force_charge: true, ..pursuit
     })
     assert !charge.allow_target_uncover
+}
+
+test "action mode surprise panic and grenade transitions" {
+    assert ai_action_change_mode(3, 0) == 2
+    assert ai_action_change_mode(1, 0) == 1
+    assert ai_action_change_mode(2, 4) == 3
+    assert ai_action_change_mode(3, 4) == 3
+    let surprise = ai_action_handle_surprise(4, 3, false, true, -0.5)
+    assert surprise.0 && surprise.1 == AI_ACTION_ANIMATION_SURPRISE_BACK && surprise.2
+    let front = ai_action_handle_surprise(4, 3, false, true, 0.5)
+    assert front.1 == AI_ACTION_ANIMATION_SURPRISE_FRONT
+    assert !ai_action_handle_surprise(4, 3, true, true, -0.5).0
+    assert !ai_action_handle_surprise(2, 3, false, false, 0.0).0
+    let update = ai_action_handle_panic_transition(5, 3, false, 4, 2, -1, 0, true, 9)
+    assert update.0 == AI_ACTION_PANIC_TRANSITION_UPDATE_FLEE
+    assert update.2 == 5
+    let rejected = ai_action_handle_panic_transition(5, 3, false, 3, 0, 100, 105, true, 9)
+    assert rejected.0 == AI_ACTION_PANIC_TRANSITION_REJECTED
+    let cancelled = ai_action_handle_panic_transition(5, 3, false, 3, 0, -1, 200, true, 9)
+    assert cancelled.0 == AI_ACTION_PANIC_TRANSITION_CANCEL
+    let forced = ai_action_handle_panic_transition(9, 3, false, 3, 0, -1, 200, true, 9)
+    assert forced.0 == AI_ACTION_PANIC_TRANSITION_TRY_FLEE
+    assert ai_action_handle_panic_transition(5, 3, true, 3, 0, -1, 200, true, 9).0 ==
+        AI_ACTION_PANIC_TRANSITION_IGNORED
+    assert ai_action_handle_combat_status_choice(0, true, 7, false, false, false, true, false, false) == 0
+    assert ai_action_handle_combat_status_choice(2, true, 5, false, false, false, true, false, false) == 1
+    assert ai_action_handle_combat_status_choice(2, true, 2, false, false, false, true, false, false) == 2
+    assert ai_action_handle_combat_status_choice(1, true, 0, false, true, false, true, false, false) == 2
+    assert ai_action_handle_combat_status_choice(4, false, 4, false, false, false, true, false, false) == 1
+    assert ai_action_handle_combat_status_choice(4, false, 1, false, false, false, true, false, false) == 2
+    assert ai_action_handle_combat_status_choice(3, true, 4, false, false, false, true, false, false) == 1
+    assert ai_action_handle_combat_status_choice(3, true, 1, false, false, false, true, false, false) == 2
+    assert ai_action_handle_combat_status_choice(3, true, 3, false, false, false, true, true, false) == 2
+    assert ai_action_handle_combat_status_choice(3, true, 3, false, false, false, true, false, false) == 0
+    assert ai_action_handle_combat_failure(10, 2, true, false, false)
+    assert !ai_action_handle_combat_failure(10, 2, false, false, false)
+    assert ai_action_handle_combat_failure(10, 4, false, false, true)
+    assert !ai_action_handle_combat_failure(3, 4, false, false, true)
+    let berserk = ai_action_handle_berserk_transition(4, 3, false, 4)
+    assert berserk.0 && berserk.1 && berserk.2
+    assert !ai_action_handle_berserk_transition(4, 3, true, 4).0
+    assert !ai_action_handle_berserk_transition(2, 3, false, 4).1
+    assert ai_action_handle_combat_transition(2, true, 0) == (true, true, 3)
+    assert ai_action_handle_combat_transition(3, false, 0).0 == false
+    let ready = ai_action_consider_grenade(true, true, true, 100, 200, 2.0, 0.5, 0.2, true)
+    assert ready.0 && ready.1
+    assert !ai_action_consider_grenade(true, true, true, 100, 130, 2.0, 0.5, 0.2, true).1
+    assert !ai_action_consider_grenade(false, true, true, -1, 0, 0.0, 1.0, 0.0, true).0
+    assert ai_action_try_to_throw_grenade(false, 0.0, true, true, 0.9) == (true, false)
+    assert ai_action_try_to_throw_grenade(false, 0.0, true, true, 0.8) == (false, true)
+    assert ai_action_try_to_throw_grenade(true, 0.0, true, true, 0.9) == (false, true)
+    assert ai_action_allowed_to_enter_vehicle(4, 4, 99, 100) == false
+    assert ai_action_allowed_to_enter_vehicle(4, 4, 100, 100)
+    assert ai_action_allowed_to_enter_vehicle(5, 4, 99, 100)
+    assert ai_action_vehicle_exit_should_exit(true, true, false, 1)
+    assert !ai_action_vehicle_exit_should_exit(true, true, true, 1)
+    assert !ai_action_vehicle_exit_should_exit(false, true, false, 1)
 }

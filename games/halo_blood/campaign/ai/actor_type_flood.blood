@@ -23,6 +23,184 @@ pub fn ai_type_flood_decision_plan() -> AiTypeDecisionPlan {
     }
 }
 
+pub const AI_FLOOD_MOVEMENT_SWITCHING_ALWAYS_RUN: i32 = 0
+pub const AI_FLOOD_MOVEMENT_SWITCHING_ALWAYS_CROUCH: i32 = 1
+pub const AI_FLOOD_MOVEMENT_SWITCHING_SWITCH_TYPES: i32 = 2
+pub const AI_FLOOD_MODE_COMBAT: i32 = 3
+pub const AI_FLOOD_COMBAT_STATUS_CLEAR_LOS: i32 = 5
+pub const AI_FLOOD_UNIT_STATE_HARD_PING: i32 = 5
+pub const AI_FLOOD_CROUCH_SWITCH_CHANGE_TICKS_MIN: i32 = 31
+pub const AI_FLOOD_CROUCH_SWITCH_STAY_TICKS: i32 = 30
+pub const AI_FLOOD_CROUCH_SWITCH_FRIEND_DISTANCE: f32 = 15.0
+pub const AI_FLOOD_CROUCH_SWITCH_PROJECTION_THRESHOLD: f32 = 1.4
+
+@repr(C) @derive(Copy)
+pub struct AiFloodShambleInput {
+    unit_busy: bool,
+    actor_has_path: bool,
+    mode: i32,
+    combat_status: i32,
+    animation_state: i32,
+    berserk: bool,
+    target_prop_present: bool,
+    target_distance: f32,
+    maximum_firing_range: f32,
+    berserk_firing_range_upper_bound: f32,
+    melee_attack_inhibited: bool,
+    action_is_charge: bool,
+    charge_goal: i32,
+    has_ranged_weapon: bool,
+    underwater: bool,
+    movement_switching_type: i32,
+    combat_range_upper_bound: f32,
+    crouch_chance: f32,
+    area_friends: i32,
+    crouch_friend_count: i32,
+    standing_friend_count: i32,
+    random_value: f32,
+    crouch_state_active: bool,
+    crouch_current_value: bool,
+    crouch_change_timer: i32,
+    crouch_stay_timer: i32,
+    try_stay_with_friends: bool,
+    close_friends: i32,
+    backward_friends: i32,
+    middle_friends: i32,
+    forward_friends: i32,
+    crouch_time_lower_bound: f32,
+    crouch_time_upper_bound: f32,
+    run_time_lower_bound: f32,
+    run_time_upper_bound: f32,
+    random_crouch_time: f32,
+    random_run_time: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiFloodShambleResult {
+    result: bool,
+    crouch_switching_active: bool,
+    crouch_switching_value: bool,
+    crouch_switching_change_timer: i32,
+    crouch_switching_stay_timer: i32,
+    value_changed: bool,
+}
+
+fn ai_flood_shamble_early_result(input: AiFloodShambleInput) -> i32 {
+    // 0 = decided false, 1 = decided true, 2 = crouch switching.
+    if !input.unit_busy && !input.actor_has_path { return 1 }
+    if input.mode < AI_FLOOD_MODE_COMBAT { return 1 }
+    if input.combat_status < AI_FLOOD_COMBAT_STATUS_CLEAR_LOS { return 0 }
+    if input.animation_state == AI_FLOOD_UNIT_STATE_HARD_PING && !input.berserk {
+        return 1
+    }
+    if input.target_prop_present &&
+        input.target_distance > input.maximum_firing_range {
+        return 0
+    }
+    if input.berserk && input.target_prop_present &&
+        input.target_distance > input.berserk_firing_range_upper_bound {
+        return 0
+    }
+    if input.melee_attack_inhibited { return 1 }
+    if input.berserk ||
+        (input.action_is_charge &&
+            (input.charge_goal == 2 || input.charge_goal == 3)) {
+        return 0
+    }
+    if !input.has_ranged_weapon || input.underwater { return 0 }
+    if input.movement_switching_type == AI_FLOOD_MOVEMENT_SWITCHING_ALWAYS_RUN {
+        return 0
+    }
+    if input.movement_switching_type == AI_FLOOD_MOVEMENT_SWITCHING_ALWAYS_CROUCH {
+        return 1
+    }
+    if input.target_prop_present &&
+        input.target_distance < input.combat_range_upper_bound {
+        return 1
+    }
+    2
+}
+
+// actor_type_flood_desire_shamble: decides whether flood should crouch-shuffle
+// and maintains the crouch/run switching timers. Movement is host-driven; the
+// returned value is the desired crouch flag.
+pub fn ai_type_flood_desire_shamble(input: AiFloodShambleInput)
+    -> AiFloodShambleResult {
+    let mut_result = AiFloodShambleResult {
+        result: false,
+        crouch_switching_active: input.crouch_state_active,
+        crouch_switching_value: input.crouch_current_value,
+        crouch_switching_change_timer: input.crouch_change_timer,
+        crouch_switching_stay_timer: input.crouch_stay_timer,
+        value_changed: false,
+    }
+    let early = ai_flood_shamble_early_result(input)
+    if early != 2 {
+        mut_result.crouch_switching_active = false
+        mut_result.result = early == 1
+        return mut_result
+    }
+    let mut_value_changed = false
+    let mut_active = true
+    let mut_value = input.crouch_current_value
+    let mut_change_timer = input.crouch_change_timer
+    let mut_stay_timer = input.crouch_stay_timer
+    if input.crouch_state_active {
+        let mut_change_value = false
+        if mut_stay_timer > 0 {
+            mut_stay_timer -= 1
+        } else if input.try_stay_with_friends && input.close_friends > 0 {
+            if mut_value {
+                if input.backward_friends == 0 &&
+                    input.forward_friends > input.middle_friends {
+                    mut_change_value = true
+                }
+            } else if input.forward_friends == 0 &&
+                input.backward_friends > input.middle_friends {
+                mut_change_value = true
+            }
+        }
+        if !mut_change_value {
+            if mut_change_timer > 0 { mut_change_timer -= 1 }
+            if mut_change_timer == 0 { mut_change_value = true }
+        }
+        if mut_change_value {
+            mut_value = !mut_value
+            mut_value_changed = true
+        }
+    } else {
+        let mut_chance = input.crouch_chance
+        if input.area_friends > 0 {
+            let adjustment = input.crouch_friend_count.to_f32() * (1.0 - mut_chance) +
+                input.standing_friend_count.to_f32() * (-mut_chance)
+            mut_chance -= 0.5 * adjustment
+        }
+        mut_value = input.random_value < mut_chance
+        mut_value_changed = true
+    }
+    if mut_value_changed {
+        let change_time = if mut_value {
+            input.random_crouch_time
+        } else {
+            input.random_run_time
+        }
+        let ticks = (change_time * 30.0).to_i32()
+        mut_change_timer = if ticks > AI_FLOOD_CROUCH_SWITCH_CHANGE_TICKS_MIN {
+            ticks
+        } else {
+            AI_FLOOD_CROUCH_SWITCH_CHANGE_TICKS_MIN
+        }
+        mut_stay_timer = AI_FLOOD_CROUCH_SWITCH_STAY_TICKS
+    }
+    mut_result.result = mut_value
+    mut_result.crouch_switching_active = mut_active
+    mut_result.crouch_switching_value = mut_value
+    mut_result.crouch_switching_change_timer = mut_change_timer
+    mut_result.crouch_switching_stay_timer = mut_stay_timer
+    mut_result.value_changed = mut_value_changed
+    mut_result
+}
+
 test "actor type flood decision plan" {
     assert ai_actor_type_definition_name(AI_TYPE_FLOOD_DEFINITION) == "flood"
     let plan = ai_type_flood_decision_plan()
@@ -35,4 +213,56 @@ test "actor type flood decision plan" {
     assert plan.grenade == false
     assert plan.danger_avoidance == true
     assert plan.active_cover_seeking == true
+}
+
+test "flood desire shamble gates and crouch switching" {
+    let base = AiFloodShambleInput {
+        unit_busy: false, actor_has_path: true, mode: 3, combat_status: 5,
+        animation_state: 3, berserk: false, target_prop_present: true,
+        target_distance: 15.0, maximum_firing_range: 20.0,
+        berserk_firing_range_upper_bound: 8.0, melee_attack_inhibited: false,
+        action_is_charge: false, charge_goal: 0, has_ranged_weapon: true,
+        underwater: false, movement_switching_type: 2,
+        combat_range_upper_bound: 12.0, crouch_chance: 0.5,
+        area_friends: 0, crouch_friend_count: 0, standing_friend_count: 0,
+        random_value: 0.75, crouch_state_active: false,
+        crouch_current_value: false, crouch_change_timer: 0,
+        crouch_stay_timer: 0, try_stay_with_friends: false, close_friends: 0,
+        backward_friends: 0, middle_friends: 0, forward_friends: 0,
+        crouch_time_lower_bound: 1.0, crouch_time_upper_bound: 2.0,
+        run_time_lower_bound: 1.0, run_time_upper_bound: 2.0,
+        random_crouch_time: 1.5, random_run_time: 1.5,
+    }
+    assert ai_flood_shamble_early_result(AiFloodShambleInput {
+        unit_busy: false, actor_has_path: false, ..base }) == 1
+    assert ai_flood_shamble_early_result(AiFloodShambleInput {
+        unit_busy: true, actor_has_path: false, ..base }) == 2
+    assert ai_flood_shamble_early_result(AiFloodShambleInput {
+        combat_status: 4, ..base }) == 0
+    assert ai_flood_shamble_early_result(AiFloodShambleInput {
+        target_distance: 25.0, ..base }) == 0
+    assert ai_flood_shamble_early_result(AiFloodShambleInput {
+        movement_switching_type: 0, ..base }) == 0
+    assert ai_flood_shamble_early_result(AiFloodShambleInput {
+        target_distance: 11.0, combat_range_upper_bound: 12.0, ..base }) == 1
+    assert ai_flood_shamble_early_result(AiFloodShambleInput {
+        target_distance: 15.0, combat_range_upper_bound: 12.0, ..base }) == 2
+    let initial = ai_type_flood_desire_shamble(base)
+    assert initial.crouch_switching_active
+    assert !initial.crouch_switching_value
+    assert initial.crouch_switching_change_timer == 45
+    assert initial.crouch_switching_stay_timer == 30
+    assert !initial.result
+    let crouched = ai_type_flood_desire_shamble(AiFloodShambleInput {
+        crouch_state_active: true, crouch_current_value: false,
+        crouch_change_timer: 1, crouch_stay_timer: 0, ..base })
+    assert crouched.crouch_switching_value
+    assert crouched.value_changed
+    assert crouched.result
+    let staying = ai_type_flood_desire_shamble(AiFloodShambleInput {
+        crouch_state_active: true, crouch_current_value: true,
+        crouch_change_timer: 5, crouch_stay_timer: 2, ..base })
+    assert staying.crouch_switching_stay_timer == 1
+    assert staying.crouch_switching_change_timer == 4
+    assert staying.result
 }

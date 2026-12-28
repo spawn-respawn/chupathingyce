@@ -126,6 +126,90 @@ pub fn ai_combat_within_grenade_cone(direction_dot: f32) -> bool {
     direction_dot >= AI_COMBAT_GRENADE_AIMING_ANGLE_COSINE
 }
 
+pub const AI_COMBAT_PATTERN_DEFAULT: i32 = 0
+pub const AI_COMBAT_PATTERN_BERSERK: i32 = 1
+pub const AI_COMBAT_PATTERN_NEW_TARGET: i32 = 2
+pub const AI_COMBAT_PATTERN_MOVING: i32 = 3
+
+// actor_combat_get_firing_parameters pattern selection.
+pub fn ai_combat_firing_pattern(berserk: bool, firing_at_new_target: bool,
+                                firing_while_moving: bool) -> i32 {
+    if berserk { AI_COMBAT_PATTERN_BERSERK }
+    else if firing_at_new_target { AI_COMBAT_PATTERN_NEW_TARGET }
+    else if firing_while_moving { AI_COMBAT_PATTERN_MOVING }
+    else { AI_COMBAT_PATTERN_DEFAULT }
+}
+
+// actor_combat_find_grenade_target eligibility.
+pub fn ai_combat_grenade_target_eligible(enemy: bool, dead: bool,
+                                         prop_state: i32, distance: f32,
+                                         range_lower: f32,
+                                         range_upper: f32) -> bool {
+    let acknowledged = prop_state >= 2 && prop_state <= 3
+    let orphan = prop_state == 4
+    enemy && !dead && (acknowledged || orphan) &&
+        distance > range_lower && distance < range_upper
+}
+
+// actor_combat_allow_special_fire_situation with effect conditions.
+pub fn ai_combat_allow_special_fire(berserk: bool, fire_target_prop: bool,
+                                    target_vehicle: bool, target_player: bool,
+                                    fire_target_none: bool) -> bool {
+    if berserk { return false }
+    if fire_target_prop && target_vehicle { return true }
+    if fire_target_prop && target_player { return true }
+    fire_target_none
+}
+
+// actor_start_burst damage modifier from weapon override, damage-per-second
+// matching, and secondary special damage.
+pub fn ai_combat_burst_damage_modifier(weapon_damage_modifier: f32,
+                                       damage_per_second: f32,
+                                       rate_of_fire: f32,
+                                       projectile_damage: f32,
+                                       special_mode: bool,
+                                       special_damage_modifier: f32) -> f32 {
+    let mut_modifier: f32 = 0.0
+    if weapon_damage_modifier > 0.0 {
+        mut_modifier = weapon_damage_modifier
+    } else if damage_per_second > 0.0 {
+        let effective_rate = if rate_of_fire > 0.0 {
+            rate_of_fire
+        } else {
+            0.0
+        }
+        let achieved_dps = effective_rate * projectile_damage
+        if achieved_dps > 0.0 {
+            mut_modifier = damage_per_second / achieved_dps
+        }
+    }
+    if special_mode && special_damage_modifier > 0.0 {
+        mut_modifier *= special_damage_modifier
+    }
+    mut_modifier
+}
+
+// actor_start_burst use_nearby_target predicate for bombardment weapons.
+pub fn ai_combat_burst_use_nearby_target(weapon_bombardment_range: f32,
+                                         fire_target_prop: bool,
+                                         prop_state: i32,
+                                         prop_visibility: i32) -> bool {
+    weapon_bombardment_range > 0.0 && fire_target_prop &&
+        (prop_state < 2 || prop_state > 3 || prop_visibility == 0)
+}
+
+// actor_start_burst communication type selection (constants from
+// ai_communication.c).
+pub fn ai_combat_burst_communication_type(berserk: bool, traitor: bool,
+                                          cumulative_threats: i32,
+                                          vehicle_gunner: bool) -> i32 {
+    if berserk { 28 }
+    else if traitor { 30 }
+    else if cumulative_threats >= 5 { 29 }
+    else if vehicle_gunner { 27 }
+    else { 26 }
+}
+
 test "actor combat burst timing and fire targets" {
     assert ai_combat_burst_pause_ticks(0.5, false) == 15
     assert ai_combat_burst_pause_ticks(0.5, true) == 25
@@ -167,4 +251,35 @@ test "actor combat collateral scoring and special fire" {
     assert ai_combat_within_grenade_cone(0.9)
     assert ai_combat_within_grenade_cone(0.8660254)
     assert !ai_combat_within_grenade_cone(0.8)
+}
+
+test "actor combat patterns grenades damage and communication policy" {
+    assert ai_combat_firing_pattern(false, false, false) == AI_COMBAT_PATTERN_DEFAULT
+    assert ai_combat_firing_pattern(true, false, false) == AI_COMBAT_PATTERN_BERSERK
+    assert ai_combat_firing_pattern(false, true, true) == AI_COMBAT_PATTERN_NEW_TARGET
+    assert ai_combat_firing_pattern(false, false, true) == AI_COMBAT_PATTERN_MOVING
+    assert ai_combat_grenade_target_eligible(true, false, 3, 5.0, 2.0, 10.0)
+    assert ai_combat_grenade_target_eligible(true, false, 4, 5.0, 2.0, 10.0)
+    assert !ai_combat_grenade_target_eligible(false, false, 3, 5.0, 2.0, 10.0)
+    assert !ai_combat_grenade_target_eligible(true, true, 3, 5.0, 2.0, 10.0)
+    assert !ai_combat_grenade_target_eligible(true, false, 0, 5.0, 2.0, 10.0)
+    assert !ai_combat_grenade_target_eligible(true, false, 3, 2.0, 2.0, 10.0)
+    assert !ai_combat_grenade_target_eligible(true, false, 3, 10.0, 2.0, 10.0)
+    assert ai_combat_allow_special_fire(false, true, true, false, false)
+    assert ai_combat_allow_special_fire(false, true, false, true, false)
+    assert ai_combat_allow_special_fire(false, false, false, false, true)
+    assert !ai_combat_allow_special_fire(true, true, true, false, false)
+    assert !ai_combat_allow_special_fire(false, false, true, false, false)
+    assert ai_combat_burst_damage_modifier(2.0, 0.0, 0.0, 0.0, true, 3.0) == 6.0
+    assert std.f32.abs(ai_combat_burst_damage_modifier(0.0, 10.0, 2.0, 2.0, false, 1.0) - 2.5) < 0.001
+    assert ai_combat_burst_damage_modifier(0.0, 10.0, 0.0, 2.0, false, 1.0) == 0.0
+    assert ai_combat_burst_use_nearby_target(10.0, true, 0, 0)
+    assert ai_combat_burst_use_nearby_target(10.0, true, 3, 0)
+    assert !ai_combat_burst_use_nearby_target(10.0, true, 3, 2)
+    assert !ai_combat_burst_use_nearby_target(0.0, true, 0, 0)
+    assert ai_combat_burst_communication_type(true, false, 0, false) == 28
+    assert ai_combat_burst_communication_type(false, true, 0, false) == 30
+    assert ai_combat_burst_communication_type(false, false, 5, false) == 29
+    assert ai_combat_burst_communication_type(false, false, 1, true) == 27
+    assert ai_combat_burst_communication_type(false, false, 1, false) == 26
 }

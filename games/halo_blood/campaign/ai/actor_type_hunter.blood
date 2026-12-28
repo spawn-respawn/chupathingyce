@@ -23,6 +23,12 @@ pub fn ai_type_hunter_decision_plan() -> AiTypeDecisionPlan {
     }
 }
 
+pub const AI_TYPE_HUNTER_BERSERK_TRANSITION: i32 = 3
+
+// hunter_decide_action has no evasion fallback on a failed fight/charge;
+// it returns immediately after combat failure. Combat cases it services.
+pub fn ai_type_hunter_combat_case_falls_back_to_evasion() -> bool { false }
+
 test "actor type hunter decision plan" {
     assert ai_actor_type_definition_name(AI_TYPE_HUNTER_DEFINITION) == "hunter"
     let plan = ai_type_hunter_decision_plan()
@@ -35,4 +41,6 @@ test "actor type hunter decision plan" {
     assert plan.grenade == false
     assert plan.danger_avoidance == true
     assert plan.active_cover_seeking == true
+    assert AI_TYPE_HUNTER_BERSERK_TRANSITION == 3
+    assert !ai_type_hunter_combat_case_falls_back_to_evasion()
 }

@@ -159,6 +159,80 @@ pub fn ai_action_search_control(state: AiActionSearchState, moving: bool,
     }
 }
 
+@repr(C) @derive(Copy)
+pub struct AiActionSearchEvents {
+    send_lost_contact: bool,
+    send_report: bool,
+}
+
+// action_search_update sneaking determination.
+pub fn ai_action_search_sneaking(defensive_crouch_type: i32,
+                                 sneak_uncovering_target: bool,
+                                 pursuit_location_type: i32,
+                                 target_type: i32,
+                                 quantized_distance: i32) -> bool {
+    if defensive_crouch_type == 4 { return true }
+    sneak_uncovering_target && pursuit_location_type == 0 &&
+        target_type == 5 && quantized_distance <= 2
+}
+
+// action_search_update at-destination distance rules. For target searches the
+// radius is 0.7 while the prop has line of sight, else 1.7. For pursuit
+// positions under 0.7 is arrived, over 2.5 is not, and the middle band depends
+// on the line-of-sight probe supplied by the caller.
+pub fn ai_action_search_at_destination(pursuit_location_type: i32,
+                                       prop_present: bool,
+                                       has_line_of_sight: bool,
+                                       distance_sq: f32,
+                                       line_of_sight_clear: bool) -> bool {
+    if pursuit_location_type == AI_ACTION_SEARCH_PURSUIT_TARGET {
+        if !prop_present { return true }
+        let radius = if has_line_of_sight { 0.7 } else { 1.7 }
+        return distance_sq < radius * radius
+    }
+    if pursuit_location_type == AI_ACTION_SEARCH_PURSUIT_POSITION {
+        if distance_sq < 0.7 * 0.7 { return true }
+        if distance_sq > 2.5 * 2.5 { return false }
+        return line_of_sight_clear
+    }
+    true
+}
+
+// action_search_update communication events when at the destination.
+pub fn ai_action_search_events(state: AiActionSearchState,
+                               pursuit_communicated_lost_contact: bool,
+                               unit_present: bool) -> AiActionSearchEvents {
+    let mut_events = AiActionSearchEvents {
+        send_lost_contact: false, send_report: false,
+    }
+    if !unit_present || !state.at_destination { return mut_events }
+    if state.pursuit_location_type == AI_ACTION_SEARCH_PURSUIT_TARGET {
+        if !pursuit_communicated_lost_contact &&
+            (state.search_done ||
+                state.search_remaining_time +
+                    3 * 30 < state.search_desired_time) {
+            mut_events.send_lost_contact = true
+        }
+    } else if state.search_remaining_time == 0 {
+        mut_events.send_report = true
+    }
+    mut_events
+}
+
+// action_search_begin random search duration in ticks.
+pub fn ai_action_search_initial_time(pursuit_location_type: i32,
+                                     target_lower: f32, target_upper: f32,
+                                     pursuit_lower: f32, pursuit_upper: f32,
+                                     fraction: f32) -> i32 {
+    let (lower, upper) = if pursuit_location_type ==
+        AI_ACTION_SEARCH_PURSUIT_TARGET {
+        (target_lower, target_upper)
+    } else {
+        (pursuit_lower, pursuit_upper)
+    }
+    ((lower + (upper - lower) * fraction) * 30.0).to_i32()
+}
+
 test "action search setup and update" {
     let target = ai_action_search_setup_target(false, true)
     assert target.0
@@ -206,4 +280,34 @@ test "action search setup and update" {
     assert !ai_action_search_control(
         AiActionSearchState { pursuit_location_type: 1, ..base },
         false, 6, true).shoot_at_target
+}
+
+test "action search sneaking distance and communication policy" {
+    assert ai_action_search_sneaking(4, false, 0, 0, 99)
+    assert ai_action_search_sneaking(0, true, 0, 5, 2)
+    assert !ai_action_search_sneaking(0, true, 0, 5, 3)
+    assert !ai_action_search_sneaking(0, true, 1, 5, 2)
+    assert ai_action_search_at_destination(0, true, true, 0.48, false)
+    assert !ai_action_search_at_destination(0, true, true, 0.5, false)
+    assert ai_action_search_at_destination(0, true, false, 2.8, false)
+    assert ai_action_search_at_destination(1, true, false, 0.48, false)
+    assert ai_action_search_at_destination(1, true, false, 2.0, true)
+    assert !ai_action_search_at_destination(1, true, false, 2.0, false)
+    assert !ai_action_search_at_destination(1, true, false, 6.26, true)
+    let base = AiActionSearchState {
+        pursuit_location_type: 0, at_destination: true, search_done: false,
+        search_failed: false, sneaking: false, search_desired_time: 300,
+        search_remaining_time: 200, search_failure_timer: 0,
+        charging: false, tenacious: false,
+    }
+    assert ai_action_search_events(base, false, true).send_lost_contact
+    assert !ai_action_search_events(base, true, true).send_lost_contact
+    assert !ai_action_search_events(base, false, false).send_lost_contact
+    let report = ai_action_search_events(
+        AiActionSearchState { pursuit_location_type: 1,
+            search_remaining_time: 0, ..base }, false, true)
+    assert report.send_report
+    assert !report.send_lost_contact
+    assert ai_action_search_initial_time(0, 2.0, 4.0, 1.0, 2.0, 0.5) == 90
+    assert ai_action_search_initial_time(1, 2.0, 4.0, 1.0, 2.0, 0.5) == 45
 }

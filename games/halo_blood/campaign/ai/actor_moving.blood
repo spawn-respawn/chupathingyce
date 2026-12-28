@@ -123,6 +123,72 @@ pub fn ai_moving_avoidance_weight(sense_ray: u32, avoidance_direction: u32) -> f
     AI_MOVING_SENSE_RAY_AVOIDANCE_WEIGHTS[sense_ray % 9][avoidance_direction % 8]
 }
 
+// actor_move_animation_busy.
+pub fn ai_moving_animation_busy(has_impulse: bool, unit_busy: bool) -> bool {
+    has_impulse || unit_busy
+}
+
+// actor_move_force_stop gate.
+pub fn ai_moving_force_stop_allowed(animation_busy: bool,
+                                    deny_transition: bool) -> bool {
+    !animation_busy && !deny_transition
+}
+
+// actor_path_at_destination / actor_path_has_path.
+pub fn ai_moving_path_at_destination(path_valid: bool, at_destination: bool) -> bool {
+    !path_valid || at_destination
+}
+
+// actor_path_get_destination_firing_position_index.
+pub fn ai_moving_destination_firing_position(destination_type: i32,
+                                             firing_position_index: i32) -> i32 {
+    if destination_type == 2 { firing_position_index } else { -1 }
+}
+
+// actor_move_get_avoidance_direction angle interpolation over the table.
+pub fn ai_moving_avoidance_direction_angle(direction: f32) -> f32 {
+    let mut_direction = direction
+    if mut_direction < 0.0 || mut_direction >= 8.0 { mut_direction = 0.0 }
+    let index = mut_direction.to_i32()
+    let fraction = mut_direction - index.to_f32()
+    let angle0 = AI_MOVING_AVOIDANCE_RAY_ANGLES[index.to_u64()]
+    let angle1 = if index == 7 {
+        AI_MOVING_AVOIDANCE_RAY_ANGLES[0]
+    } else {
+        AI_MOVING_AVOIDANCE_RAY_ANGLES[(index + 1).to_u64()]
+    }
+    angle0 * (1.0 - fraction) + angle1 * fraction
+}
+
+// actor_move_transform_avoidance_vector.
+pub fn ai_moving_transform_avoidance(ax: f32, ay: f32, az: f32,
+                                     fx: f32, fy: f32, fz: f32,
+                                     lx: f32, ly: f32, lz: f32,
+                                     ux: f32, uy: f32, uz: f32)
+    -> (f32, f32, f32) {
+    (ax * fx + ay * lx + az * ux,
+        ax * fy + ay * ly + az * uy,
+        ax * fz + ay * lz + az * uz)
+}
+
+// actor_aim_jump clamp: a non-leaping targeted jump scales to magnitude.
+pub fn ai_moving_aim_jump_velocity(alignment_x: f32, alignment_y: f32,
+                                   horizontal_vel: f32, vertical_vel: f32,
+                                   leap: bool, jump_magnitude: f32)
+    -> (f32, f32, f32) {
+    let mut_x = alignment_x * horizontal_vel
+    let mut_y = alignment_y * horizontal_vel
+    let mut_z = vertical_vel
+    let magnitude = std.f32.sqrt(mut_x * mut_x + mut_y * mut_y + mut_z * mut_z)
+    if !leap && magnitude > jump_magnitude && magnitude > 0.0 {
+        let scale = jump_magnitude / magnitude
+        mut_x *= scale
+        mut_y *= scale
+        mut_z *= scale
+    }
+    (mut_x, mut_y, mut_z)
+}
+
 test "actor movement tables and destination" {
     assert AI_MOVING_AVOIDANCE_DIRECTIONS == 8
     assert AI_MOVING_SENSE_RAY_OFFSETS[5] == 1.0
@@ -154,4 +220,32 @@ test "actor movement tables and destination" {
     let slow = ai_moving_stopping_distances(1.0, 0.5, 1.0, 2.0)
     // reference raised to current 1.0
     assert std.f32.abs(slow.maximum - 0.25) < 0.001
+}
+
+test "actor movement path avoidance and jump policy" {
+    assert ai_moving_animation_busy(true, false)
+    assert ai_moving_animation_busy(false, true)
+    assert !ai_moving_animation_busy(false, false)
+    assert ai_moving_force_stop_allowed(false, false)
+    assert !ai_moving_force_stop_allowed(true, false)
+    assert !ai_moving_force_stop_allowed(false, true)
+    assert ai_moving_path_at_destination(false, false)
+    assert ai_moving_path_at_destination(true, true)
+    assert !ai_moving_path_at_destination(true, false)
+    assert ai_moving_destination_firing_position(2, 7) == 7
+    assert ai_moving_destination_firing_position(1, 7) == -1
+    assert ai_moving_avoidance_direction_angle(0.0) == 0.0
+    assert std.f32.abs(ai_moving_avoidance_direction_angle(1.5) -
+        1.1780973) < 0.001
+    assert ai_moving_avoidance_direction_angle(-1.0) == 0.0
+    assert ai_moving_avoidance_direction_angle(8.0) == 0.0
+    let transformed = ai_moving_transform_avoidance(
+        1.0, 2.0, 3.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+    assert transformed == (1.0, 2.0, 3.0)
+    let jump = ai_moving_aim_jump_velocity(1.0, 0.0, 3.0, 4.0, false, 5.0)
+    assert jump == (3.0, 0.0, 4.0)
+    let clamped = ai_moving_aim_jump_velocity(1.0, 0.0, 6.0, 8.0, false, 5.0)
+    assert clamped == (3.0, 0.0, 4.0)
+    let leap = ai_moving_aim_jump_velocity(1.0, 0.0, 6.0, 8.0, true, 5.0)
+    assert leap == (6.0, 0.0, 8.0)
 }

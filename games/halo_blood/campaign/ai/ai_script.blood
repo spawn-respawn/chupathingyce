@@ -227,6 +227,47 @@ pub fn ai_script_sort_vehicle_candidates(
     mut_list
 }
 
+// ai_index_from_string resolution given caller-supplied lookup results.
+// Returns (success, packed_reference).
+pub fn ai_script_reference_resolve_name(
+    is_none: bool, encounter_name_length: i32,
+    encounter_index: i32, squad_index: i32, platoon_index: i32) -> (bool, i32) {
+    if is_none { return (true, -1) }
+    if encounter_index == -1 { return (false, -1) }
+    if encounter_name_length > 31 { return (false, -1) }
+    if encounter_name_length < 0 { return (false, -1) }
+    if encounter_name_length == 0 && squad_index == -1 && platoon_index == -1 {
+        // no separator: plain encounter name (caller signals directly)
+        return (true, encounter_index & 0xffff)
+    }
+    if squad_index != -1 {
+        return (true, ai_script_reference_make(AI_SCRIPT_REFERENCE_SQUAD,
+            (squad_index & 0xff).to_u8(), (encounter_index & 0xffff).to_u16()))
+    }
+    if platoon_index != -1 {
+        return (true, ai_script_reference_make(AI_SCRIPT_REFERENCE_PLATOON,
+            (platoon_index & 0xff).to_u8(), (encounter_index & 0xffff).to_u16()))
+    }
+    (false, -1)
+}
+
+// ai_scripting_living_fraction.
+pub fn ai_script_living_fraction(count: i32, original_count: i32) -> f32 {
+    if original_count > 0 { count.to_f32() / original_count.to_f32() }
+    else { 0.0 }
+}
+
+// ai_scripting_going_to_vehicle count predicate.
+pub fn ai_script_going_to_vehicle(action: i32, vehicle_index: i32,
+                                  unit_index: i32) -> bool {
+    action == 9 && vehicle_index == unit_index
+}
+
+// ai_scripting_is_attacking: platoons not defending count as attacking.
+pub fn ai_script_platoon_is_attacking(defending: bool) -> bool {
+    !defending
+}
+
 test "ai script reference packing and strings" {
     let encounter = ai_script_reference_make(
         AI_SCRIPT_REFERENCE_ENCOUNTER, 0, 7)
@@ -302,4 +343,26 @@ test "ai script vehicle candidate ordering" {
     assert sorted[0].actor_index == 1
     assert sorted[1].actor_index == 2
     assert sorted[2].actor_index == 3
+}
+
+test "ai script reference resolution and counts" {
+    assert ai_script_reference_resolve_name(true, 0, -1, -1, -1) == (true, -1)
+    assert ai_script_reference_resolve_name(false, 0, 7, -1, -1) == (true, 7)
+    let squad = ai_script_reference_resolve_name(false, 5, 7, 3, -1)
+    assert squad.0 && (squad.1.to_u32() >> 30) == AI_SCRIPT_REFERENCE_SQUAD
+    assert ai_script_reference_parts(squad.1).sub_index == 3
+    assert ai_script_reference_parts(squad.1).encounter_index == 7
+    let platoon = ai_script_reference_resolve_name(false, 5, 7, -1, 2)
+    assert platoon.0 && (platoon.1.to_u32() >> 30) == AI_SCRIPT_REFERENCE_PLATOON
+    assert ai_script_reference_resolve_name(false, 5, 7, -1, -1) == (false, -1)
+    assert ai_script_reference_resolve_name(false, 32, 7, -1, -1) == (false, -1)
+    assert ai_script_reference_resolve_name(false, -1, 7, -1, -1) == (false, -1)
+    assert ai_script_reference_resolve_name(false, 0, -1, 0, -1) == (false, -1)
+    assert ai_script_living_fraction(5, 10) == 0.5
+    assert ai_script_living_fraction(5, 0) == 0.0
+    assert ai_script_going_to_vehicle(9, 4, 4)
+    assert !ai_script_going_to_vehicle(10, 4, 4)
+    assert !ai_script_going_to_vehicle(9, 4, 5)
+    assert ai_script_platoon_is_attacking(false)
+    assert !ai_script_platoon_is_attacking(true)
 }

@@ -917,6 +917,28 @@ pub fn playlist_profile_default_name(profile_index: i32,
     playlist_profile_copy_u16_text(map_name, mut out)
 }
 
+// playlist_profile_map_default_build / default name availability.
+pub fn playlist_profile_default_available(profile_index: i32,
+                                          map_default_count: i32,
+                                          port_default_count: i32,
+                                          game_browser: bool) -> bool {
+    if profile_index < 0 { return false }
+    if profile_index < map_default_count { return true }
+    game_browser && profile_index < map_default_count + port_default_count
+}
+
+// playlist_profile_get_from_path checksum/read policy.
+pub fn playlist_profile_get_from_path_accept(open_ok: bool, read_ok: bool,
+                                             checksum_ok: bool) -> bool {
+    open_ok && read_ok && checksum_ok
+}
+
+// playlist_profile_delete outcome.
+pub fn playlist_profile_delete_outcome(profile_index: i32,
+                                       delete_succeeded: bool) -> bool {
+    profile_index == -1 || delete_succeeded
+}
+
 test "playlist variant layout slayer default and cleanup" {
     assert std.mem.size_of<PlaylistUniversalVariant>() == 48
     assert std.mem.size_of<PlaylistGameVariant>() == 104
@@ -1206,4 +1228,15 @@ test "playlist full block codec and default names" {
     assert sanitized.flags == 0 && sanitized.game_engine_index == 2 &&
         sanitized.human_readable_game_description[0] == 84 &&
         sanitized.human_readable_game_description[4] == 0
+    assert playlist_profile_default_available(0, 26, 10, true)
+    assert playlist_profile_default_available(25, 26, 10, true)
+    assert playlist_profile_default_available(26, 26, 10, true)
+    assert !playlist_profile_default_available(36, 26, 10, true)
+    assert !playlist_profile_default_available(26, 26, 10, false)
+    assert !playlist_profile_default_available(-1, 26, 10, true)
+    assert playlist_profile_get_from_path_accept(true, true, true)
+    assert !playlist_profile_get_from_path_accept(true, false, true)
+    assert playlist_profile_delete_outcome(-1, false)
+    assert playlist_profile_delete_outcome(3, true)
+    assert !playlist_profile_delete_outcome(3, false)
 }

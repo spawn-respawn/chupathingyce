@@ -154,6 +154,21 @@ pub fn hs_object_lists_reference_write(mut record: [u8],
 
 // halo_list_codec and halo_reference_codec encode/decode over the 10-byte
 // payload that follows the datum generation word.
+pub fn hs_object_lists_record_bytes_valid(record: [u8]) -> bool {
+    record.len() >= HS_OBJECT_LISTS_RECORD_BYTES.to_u64()
+}
+
+// Wire codec size for a payload of 10-byte records encoded as 8-byte wire
+// records; zero for an empty or non-integral payload.
+pub fn hs_object_lists_codec_wire_size(payload_bytes: u64) -> u64 {
+    if payload_bytes == 0 || (payload_bytes %
+        HS_OBJECT_LISTS_CODEC_RECORD_BYTES.to_u64()) != 0 {
+        return 0
+    }
+    payload_bytes / HS_OBJECT_LISTS_CODEC_RECORD_BYTES.to_u64() *
+        HS_OBJECT_LISTS_CODEC_WIRE_BYTES.to_u64()
+}
+
 pub fn hs_object_lists_list_encode(payload: [u8], mut wire: [u8]) -> bool {
     chupa.serialization.schema_encode(
         HS_OBJECT_LISTS_LIST_FIELDS, 3,
@@ -496,6 +511,15 @@ pub fn hs_object_lists_links_valid(
         mut_slot += 1
     }
     mut_total == reference_state[0].live.to_u32()
+}
+
+test "object list codec sizes and record bounds" {
+    assert hs_object_lists_record_bytes_valid(b"123456789012")
+    assert !hs_object_lists_record_bytes_valid(b"12345678901")
+    assert hs_object_lists_codec_wire_size(0) == 0
+    assert hs_object_lists_codec_wire_size(10) == 8
+    assert hs_object_lists_codec_wire_size(20) == 16
+    assert hs_object_lists_codec_wire_size(15) == 0
 }
 
 test "object list header and reference layouts and codecs" {

@@ -77,6 +77,27 @@ pub fn ai_prop_orphan_expired(lifespan_ticks: i32, age_ticks: i32) -> bool {
     lifespan_ticks > 0 && age_ticks >= lifespan_ticks
 }
 
+// prop_add type derivation: players get type 6, actor-backed props copy the
+// actor type, blank props carry NONE.
+pub fn ai_prop_type_for_unit(player: bool, actor_index: i32,
+                             actor_type: i32) -> i32 {
+    if player { 6 }
+    else if actor_index != -1 { actor_type }
+    else { -1 }
+}
+
+// prop_get_active_by_unit_index skips unacknowledged/becoming-acknowledged.
+pub fn ai_prop_active_lookup_eligible(prop_state: i32) -> bool {
+    !(prop_state >= AI_PROP_STATE_UNACKNOWLEDGED &&
+        prop_state <= AI_PROP_STATE_BECOMING_ACKNOWLEDGED)
+}
+
+// prop_get_base_by_unit_index target actor resolution (swarm actor wins).
+pub fn ai_prop_base_target_actor(swarm_actor_index: i32,
+                                 actor_index: i32) -> i32 {
+    if swarm_actor_index != -1 { swarm_actor_index } else { actor_index }
+}
+
 test "prop state predicates and orphan seed" {
     assert !ai_prop_acknowledged(AI_PROP_STATE_UNACKNOWLEDGED)
     assert ai_prop_acknowledged(AI_PROP_STATE_BECOMING_UNACKNOWLEDGED)
@@ -100,4 +121,13 @@ test "prop state predicates and orphan seed" {
     assert ai_prop_orphan_expired(900, 900)
     assert !ai_prop_orphan_expired(900, 899)
     assert !ai_prop_orphan_expired(0, 10)
+    assert ai_prop_type_for_unit(true, 7, 3) == 6
+    assert ai_prop_type_for_unit(false, 7, 3) == 3
+    assert ai_prop_type_for_unit(false, -1, 3) == -1
+    assert !ai_prop_active_lookup_eligible(0)
+    assert !ai_prop_active_lookup_eligible(1)
+    assert ai_prop_active_lookup_eligible(2)
+    assert ai_prop_active_lookup_eligible(3)
+    assert ai_prop_base_target_actor(9, 4) == 9
+    assert ai_prop_base_target_actor(-1, 4) == 4
 }

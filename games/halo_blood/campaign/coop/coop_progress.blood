@@ -102,6 +102,17 @@ pub fn coop_progress_client_round_ended(mut state: CoopProgressState,
         state.client == current_client
 }
 
+// coop_progress_next_level: campaign levels wrap after the last (9 -> 0).
+pub fn coop_progress_next_level(level: i16) -> i16 {
+    if level < 0 ||
+        level >= COOP_PROGRESS_NUMBER_OF_SINGLE_PLAYER_LEVELS.to_i16() {
+        COOP_PROGRESS_LEVEL_NONE
+    } else {
+        ((level.to_i32() + 1) %
+            COOP_PROGRESS_NUMBER_OF_SINGLE_PLAYER_LEVELS).to_i16()
+    }
+}
+
 // coop_progress_client_lobby_map: a following lobby map equal to the next
 // campaign level records the previous level; any other lobby clears it.
 pub fn coop_progress_client_lobby_map(mut state: CoopProgressState,
@@ -119,8 +130,7 @@ pub fn coop_progress_client_lobby_map(mut state: CoopProgressState,
     if state.client != current_client || !has_map_name {
         return coop_progress_empty_record()
     }
-    let next_level = ((level.to_i32() + 1) %
-        COOP_PROGRESS_NUMBER_OF_SINGLE_PLAYER_LEVELS).to_i16()
+    let next_level = coop_progress_next_level(level)
     if resolved_map_level == next_level {
         return coop_progress_record_plan(level, state.difficulty,
             active_profiles)
@@ -203,4 +213,9 @@ test "coop progress client next-level state machine" {
         profiles)
     assert !no_map.record
     assert state.level == COOP_PROGRESS_LEVEL_NONE
+    assert coop_progress_next_level(0) == 1
+    assert coop_progress_next_level(8) == 9
+    assert coop_progress_next_level(9) == 0
+    assert coop_progress_next_level(-1) == COOP_PROGRESS_LEVEL_NONE
+    assert coop_progress_next_level(10) == COOP_PROGRESS_LEVEL_NONE
 }

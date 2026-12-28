@@ -113,6 +113,98 @@ pub fn ai_avoidance_path_empty() -> AiObstaclePathHeap {
     }
 }
 
+pub const AI_AVOIDANCE_GOAL_BEST_INITIAL: f32 = 3.4028235e38
+
+@repr(C) @derive(Copy)
+pub struct AiObstacleAvoidancePath {
+    steps: [AiObstaclePathStep; 128],
+    step_count: i32,
+    goal_radius: f32,
+    goal_x: f32,
+    goal_y: f32,
+    best_goal_blocked_distance: f32,
+    best_goal_blocked_step_index: i32,
+}
+
+pub fn ai_avoidance_path_new(goal_x: f32, goal_y: f32, radius: f32)
+    -> AiObstacleAvoidancePath {
+    AiObstacleAvoidancePath {
+        steps: [AiObstaclePathStep {
+            surface_index: -1, direction_x: 0.0, direction_y: 0.0,
+            distance: 0.0, total_distance: 0.0,
+        }; 128],
+        step_count: 0,
+        goal_radius: radius,
+        goal_x: goal_x,
+        goal_y: goal_y,
+        best_goal_blocked_distance: AI_AVOIDANCE_GOAL_BEST_INITIAL,
+        best_goal_blocked_step_index: -1,
+    }
+}
+
+// path_add_step: appends a step whose direction is normalized toward the
+// goal and whose total_distance is previous distance plus step distance.
+// Returns (path, step_index, normalized_direction_x, normalized_direction_y,
+//          distance).
+pub fn ai_avoidance_path_add_step(path_in: AiObstacleAvoidancePath,
+                                  point_x: f32, point_y: f32,
+                                  surface_index: i32,
+                                  previous_distance: f32)
+    -> (AiObstacleAvoidancePath, i32, f32, f32, f32) {
+    let path = path_in
+    if path.step_count >= AI_AVOIDANCE_MAX_STEPS.to_i32() {
+        return (path, -1, 0.0, 0.0, 0.0)
+    }
+    let dx = path.goal_x - point_x
+    let dy = path.goal_y - point_y
+    let distance = std.f32.sqrt(dx * dx + dy * dy)
+    let direction_x = if distance > 0.0 { dx / distance } else { 0.0 }
+    let direction_y = if distance > 0.0 { dy / distance } else { 0.0 }
+    let step_index = path.step_count
+    path.step_count += 1
+    path.steps[step_index.to_u64()] = AiObstaclePathStep {
+        surface_index: surface_index,
+        direction_x: direction_x,
+        direction_y: direction_y,
+        distance: distance,
+        total_distance: distance + previous_distance,
+    }
+    (path, step_index, direction_x, direction_y, distance)
+}
+
+// path_add_step goal-blocked bookkeeping: a blocked goal step only replaces
+// the best blocked step when it is closer to the goal.
+pub fn ai_avoidance_note_goal_blocked(path_in: AiObstacleAvoidancePath,
+                                      step_index: i32, distance: f32)
+    -> AiObstacleAvoidancePath {
+    let path = path_in
+    if distance < path.best_goal_blocked_distance {
+        path.best_goal_blocked_distance = distance
+        path.best_goal_blocked_step_index = step_index
+    }
+    path
+}
+
+// path_test_pill2d distance adjustment when the pill endpoint is the goal.
+pub fn ai_avoidance_pill_distance(distance: f32, radius: f32,
+                                  endpoint_is_goal: bool,
+                                  structure_hit: bool, structure_distance: f32,
+                                  obstacle_hit: bool, obstacle_distance: f32)
+    -> (bool, f32) {
+    let mut_limit = distance
+    if endpoint_is_goal { mut_limit = distance - radius }
+    let mut_hit = false
+    if structure_hit && mut_limit > structure_distance {
+        mut_limit = structure_distance
+        mut_hit = true
+    }
+    if obstacle_hit && mut_limit > obstacle_distance {
+        mut_limit = obstacle_distance
+        mut_hit = true
+    }
+    if !mut_hit { (false, distance) } else { (true, mut_limit) }
+}
+
 test "obstacle avoidance heap ordering" {
     let path = ai_avoidance_path_empty()
     assert ai_avoidance_heap_parent(5) == 2
@@ -149,4 +241,32 @@ test "obstacle avoidance heap ordering" {
     assert removed3.1 == 2
     assert ai_avoidance_heap_remove(removed3.0).1 == -1
     assert !ai_avoidance_heap_insert(removed3.0, 9).1
+}
+
+test "obstacle avoidance path steps and pill distances" {
+    let path = ai_avoidance_path_new(10.0, 0.0, 0.5)
+    let first = ai_avoidance_path_add_step(path, 0.0, 0.0, 3, 0.0)
+    assert first.1 == 0
+    assert std.f32.abs(first.2 - 1.0) < 0.001
+    assert std.f32.abs(first.3) < 0.001
+    assert std.f32.abs(first.4 - 10.0) < 0.001
+    assert first.0.steps[0].total_distance == 10.0
+    assert first.0.steps[0].surface_index == 3
+    let second = ai_avoidance_path_add_step(first.0, 5.0, 0.0, 4, 5.0)
+    assert second.1 == 1
+    assert second.0.steps[1].total_distance == 10.0
+    let third = ai_avoidance_path_add_step(second.0, 10.0, 0.0, 5, 10.0)
+    assert third.4 == 0.0
+    assert third.0.steps[2].total_distance == 10.0
+    let blocked = ai_avoidance_note_goal_blocked(first.0, 0, 4.0)
+    assert blocked.best_goal_blocked_distance == 4.0
+    assert blocked.best_goal_blocked_step_index == 0
+    let worse = ai_avoidance_note_goal_blocked(blocked, 1, 5.0)
+    assert worse.best_goal_blocked_step_index == 0
+    let pill = ai_avoidance_pill_distance(10.0, 0.5, true, true, 3.0, false, 0.0)
+    assert pill.0 && pill.1 == 3.0
+    let free = ai_avoidance_pill_distance(10.0, 0.5, false, false, 3.0, false, 0.0)
+    assert !free.0 && free.1 == 10.0
+    let endpoint_goal = ai_avoidance_pill_distance(10.0, 0.5, true, false, 3.0, false, 0.0)
+    assert !endpoint_goal.0 && endpoint_goal.1 == 10.0
 }

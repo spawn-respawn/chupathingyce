@@ -317,6 +317,12 @@ pub fn hs_external_global_settable_by_maps(index: i32, custom_edition: bool,
     true
 }
 
+// hs_developer_mode: Custom Edition returns the console developer mode,
+// other builds compile it out and report zero.
+pub fn hs_developer_mode(developer_mode: i16, custom_edition: bool) -> i16 {
+    if custom_edition { developer_mode } else { 0 }
+}
+
 test "hs external global table counts and order" {
     assert HS_GLOBALS_EXTERNAL_BASE_COUNT == 443
     assert HS_GLOBALS_EXTERNAL_NAMES.len() == 486
@@ -401,4 +407,6 @@ test "hs external globals denied and settable policy" {
         false, true)
     assert skull == 443
     assert hs_external_global_settable_by_maps(skull, false, true)
+    assert hs_developer_mode(4, true) == 4
+    assert hs_developer_mode(4, false) == 0
 }

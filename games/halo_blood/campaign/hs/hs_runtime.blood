@@ -826,6 +826,104 @@ pub fn hs_runtime_stack_valid(stack_offset: i32, top_frame_offset: i32,
             top_frame_size <= stack_capacity
 }
 
+// hs_evaluate_begin step: evaluate the next argument while one remains,
+// otherwise return the last result.
+pub fn hs_runtime_evaluate_begin_step(has_more_arguments: bool,
+                                      result_bits: i32) -> (bool, i32) {
+    // returns (evaluate_next, return_value)
+    if has_more_arguments { (true, result_bits) } else { (false, result_bits) }
+}
+
+// hs_evaluate_if branch choice: 0 = then expression, 1 = else expression,
+// 2 = return zero (no else arm).
+pub fn hs_runtime_evaluate_if_branch(condition: bool, has_else: bool) -> i32 {
+    if condition { 0 }
+    else if has_else { 1 }
+    else { 2 }
+}
+
+// hs_evaluate_set reference policy for object_list globals.
+pub fn hs_runtime_set_object_list_references(global_type_is_object_list: bool,
+                                             is_initializing: bool)
+    -> (bool, bool) {
+    // returns (remove_old_reference, add_new_reference)
+    if !global_type_is_object_list { (false, false) }
+    else if is_initializing { (true, false) }
+    else { (false, true) }
+}
+
+// hs_evaluate_sleep and argument count bookkeeping.
+pub fn hs_runtime_sleep_ticks_from_long(ticks: i32) -> i32 {
+    let low = ticks & 0xffff
+    if low >= 0x8000 { low - 0x10000 } else { low }
+}
+
+pub fn hs_runtime_sleep_target_index(script_index: i32,
+                                     same_thread_index: i32,
+                                     found_thread_index: i32) -> i32 {
+    if script_index != -1 { found_thread_index } else { same_thread_index }
+}
+
+// hs_runtime_arguments_evaluate type check and scratch slot result.
+pub fn hs_runtime_argument_slot(argument_index: i32, maximum: i32) -> i32 {
+    if argument_index < maximum { argument_index } else { -1 }
+}
+
+// hs_runtime_thread_run_if_due result codes (0 dead/not run, 1 waiting on a
+// command script, 2 ran and remains alive).
+pub fn hs_runtime_thread_run_result(initialized: bool, alive: bool,
+                                    sleep_until: i32, now: i32,
+                                    alive_after_run: bool,
+                                    waiting_command_script: bool) -> i32 {
+    if !initialized || !alive { return 0 }
+    let mut_sleep = sleep_until
+    if mut_sleep == -3 { mut_sleep = 0 }
+    if mut_sleep < 0 || mut_sleep > now { return 0 }
+    if !alive_after_run { 0 }
+    else if waiting_command_script { 1 }
+    else { 2 }
+}
+
+// hs_runtime_thread_end eligibility for a console-command thread.
+pub fn hs_runtime_thread_end_eligible(alive: bool, is_console: bool,
+                                      is_executing: bool) -> bool {
+    alive && is_console && !is_executing
+}
+
+// hs_runtime_command_script_new result: a simple/constant script returns none.
+pub fn hs_runtime_command_script_new_result(initialized: bool,
+                                            script_valid: bool,
+                                            thread_allocated: bool,
+                                            pushed_frame: bool) -> i32 {
+    // 0 none, 1 created; caller maps to thread index
+    if !initialized || !script_valid || !thread_allocated || !pushed_frame {
+        0
+    } else { 1 }
+}
+
+// hs_runtime_end_all_threads / sleep_all_script_threads policy.
+// returns (counted, delete_thread, set_sleeping_false, new_sleep_until)
+pub fn hs_runtime_end_all_threads_policy(is_console: bool,
+                                         sleep_until: i32,
+                                         sleeping: bool) -> (bool, bool, bool, i32) {
+    if is_console { (true, true, false, sleep_until) }
+    else {
+        let counted = sleep_until >= 0 || sleeping
+        (counted, false, sleeping, HS_RUNTIME_DORMANT_SLEEP)
+    }
+}
+
+// hs_runtime_script_name_match: end_script uses strcmp (case-sensitive).
+pub fn hs_runtime_script_name_match(stored_name: str, query: str) -> bool {
+    if stored_name.len() != query.len() { return false }
+    let mut_at: u64 = 0
+    while mut_at < stored_name.len() {
+        if stored_name.byte(mut_at) != query.byte(mut_at) { return false }
+        mut_at += 1
+    }
+    true
+}
+
 test "hs runtime casts and defaults" {
     assert hs_runtime_object_type_can_cast(1, 0)
     assert !hs_runtime_object_type_can_cast(0, 1)
@@ -1112,4 +1210,42 @@ test "hs runtime stack layout and global reconciliation" {
         HS_COMPILE_TYPE_SHORT_INTEGER, 0x12345) == 0x2345
     assert hs_runtime_external_global_write(
         HS_COMPILE_TYPE_LONG_INTEGER, 0x12345678) == 0x12345678
+}
+
+test "hs runtime evaluation thread and sleep helpers" {
+    assert hs_runtime_evaluate_begin_step(true, 7) == (true, 7)
+    assert hs_runtime_evaluate_begin_step(false, 7) == (false, 7)
+    assert hs_runtime_evaluate_if_branch(true, false) == 0
+    assert hs_runtime_evaluate_if_branch(false, true) == 1
+    assert hs_runtime_evaluate_if_branch(false, false) == 2
+    assert hs_runtime_set_object_list_references(true, true) == (true, false)
+    assert hs_runtime_set_object_list_references(true, false) == (false, true)
+    assert hs_runtime_set_object_list_references(false, false) == (false, false)
+    assert hs_runtime_sleep_ticks_from_long(30) == 30
+    assert hs_runtime_sleep_ticks_from_long(0xffff) == -1
+    assert hs_runtime_sleep_target_index(-1, 3, 5) == 3
+    assert hs_runtime_sleep_target_index(2, 3, 5) == 5
+    assert hs_runtime_argument_slot(0, 4) == 0
+    assert hs_runtime_argument_slot(4, 4) == -1
+    assert hs_runtime_thread_run_result(false, true, 0, 10, true, false) == 0
+    assert hs_runtime_thread_run_result(true, false, 0, 10, true, false) == 0
+    assert hs_runtime_thread_run_result(true, true, 20, 10, true, false) == 0
+    assert hs_runtime_thread_run_result(true, true, 0, 10, false, false) == 0
+    assert hs_runtime_thread_run_result(true, true, 0, 10, true, true) == 1
+    assert hs_runtime_thread_run_result(true, true, 0, 10, true, false) == 2
+    assert hs_runtime_thread_end_eligible(true, true, false)
+    assert !hs_runtime_thread_end_eligible(true, true, true)
+    assert !hs_runtime_thread_end_eligible(true, false, false)
+    assert hs_runtime_command_script_new_result(true, true, true, true) == 1
+    assert hs_runtime_command_script_new_result(true, true, true, false) == 0
+    assert hs_runtime_end_all_threads_policy(true, 5, false) ==
+        (true, true, false, 5)
+    assert hs_runtime_end_all_threads_policy(false, 5, false) ==
+        (true, false, false, HS_RUNTIME_DORMANT_SLEEP)
+    assert hs_runtime_end_all_threads_policy(false, -2, true) ==
+        (true, false, true, HS_RUNTIME_DORMANT_SLEEP)
+    assert hs_runtime_end_all_threads_policy(false, -2, false) ==
+        (false, false, false, HS_RUNTIME_DORMANT_SLEEP)
+    assert hs_runtime_script_name_match("mission_start", "mission_start")
+    assert !hs_runtime_script_name_match("mission_start", "Mission_Start")
 }

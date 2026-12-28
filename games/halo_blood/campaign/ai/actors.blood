@@ -291,6 +291,72 @@ pub fn ai_actor_set_active(active: bool, already_active: bool, dormant: bool,
 
 const AI_ACTOR_ACTION_VEHICLE_ACTION: i32 = 9
 
+// actor_decision_loop continuation: loop until a performed action did not
+// change the action, the iteration cap is hit, or no action was performed
+// and nothing changed. Returns (continue_loop, report_infinite_loop).
+pub fn ai_actor_decision_loop_step(iteration: i32, action_performed: bool,
+                                   action_changed: bool) -> (bool, bool) {
+    if (action_performed && !action_changed) ||
+        iteration >= AI_ACTOR_MAX_DECISION_LOOP_ITERATIONS.to_i32() {
+        return (false, iteration >= AI_ACTOR_MAX_DECISION_LOOP_ITERATIONS.to_i32())
+    }
+    if !action_performed && !action_changed { return (false, false) }
+    (true, false)
+}
+
+// actor_set_team target scope: swarm members both with and without a cached
+// swarm datum, or a single attached unit.
+pub fn ai_actor_set_team_applies(swarm: bool, swarm_cache_present: bool,
+                                 unit_present: bool) -> (bool, bool) {
+    // returns (applies_to_swarm, applies_to_unit)
+    if swarm { (true, false) } else { (false, unit_present) }
+}
+
+// actor_handle_communication maps received information packets onto
+// stimulus/orphan handling.
+pub fn ai_actor_communication_stimulus(information_type: i32) -> i32 {
+    // 0 allegiance, 1 combat stimulus, 2 target knowledge
+    if information_type == AI_ACTOR_INFORMATION_COMBAT_STIMULUS { 1 }
+    else if information_type == AI_ACTOR_INFORMATION_TARGET_KNOWLEDGE { 2 }
+    else { 0 }
+}
+
+// actors_handle_spatial_effect eligibility: only actors below visible combat
+// status that can hear the effect at loud volume react.
+pub fn ai_actor_spatial_effect_applies(combat_status: i32,
+                                       audibility_volume: i32) -> bool {
+    combat_status < AI_ACTOR_COMBAT_STATUS_VISIBLE &&
+        audibility_volume >= AI_ACTOR_SOUND_LOUD
+}
+
+// actor_freeze policy: frozen actors enter brain-dead mode and clear control.
+pub fn ai_actor_freeze_state(active: bool) -> (i32, bool) {
+    // returns (mode, dormant)
+    if active { (AI_ACTOR_MODE_BRAINDEAD, true) } else { (AI_ACTOR_MODE_ALERT, false) }
+}
+
+// actor_get_timeslice helper: service timer increments by 3 for leaping or
+// vehicle charge goals, otherwise 1; a global service grant resets to zero.
+pub fn ai_actor_service_tick(service_timer: i32, action: i32,
+                             charge_goal: i32, time_given_this_frame: bool,
+                             last_highest: i32, current_highest: i32)
+    -> (i32, i32, bool, bool) {
+    // returns (service_timer, new_highest, time_given, timeslice)
+    let jumping = action == AI_ACTOR_ACTION_CHARGE &&
+        (charge_goal == AI_ACTOR_CHARGE_GOAL_MELEE ||
+            charge_goal == AI_ACTOR_CHARGE_GOAL_MELEE_LEAPING ||
+            charge_goal == AI_ACTOR_CHARGE_GOAL_VEHICLE_STRAFING ||
+            charge_goal == AI_ACTOR_CHARGE_GOAL_VEHICLE_RAMMING)
+    let timer = service_timer + (if jumping { 3 } else { 1 })
+    if !time_given_this_frame && timer > last_highest &&
+        timer > AI_ACTOR_TIMESLICE_MAX_SERVICE {
+        (0, current_highest, true, true)
+    } else {
+        let new_highest = if timer > current_highest { timer } else { current_highest }
+        (timer, new_highest, time_given_this_frame, false)
+    }
+}
+
 test "actor predicates and timeslice" {
     assert ai_actor_has_unlimited_grenades()
     assert ai_actor_is_noncombat(2)
@@ -366,4 +432,32 @@ test "actor unit effect and activation policy" {
     let blocked = ai_actor_set_active(true, false, true, 3, true, false)
     assert !blocked.0
     assert blocked.2
+}
+
+test "actor decision loop communication and service tick policy" {
+    assert ai_actor_decision_loop_step(1, true, true) == (true, false)
+    assert ai_actor_decision_loop_step(1, true, false) == (false, false)
+    assert ai_actor_decision_loop_step(1, false, false) == (false, false)
+    assert ai_actor_decision_loop_step(10, true, true) == (false, true)
+    assert ai_actor_set_team_applies(true, false, false) == (true, false)
+    assert ai_actor_set_team_applies(false, false, true) == (false, true)
+    assert ai_actor_set_team_applies(false, false, false) == (false, false)
+    assert ai_actor_communication_stimulus(AI_ACTOR_INFORMATION_COMBAT_STIMULUS) == 1
+    assert ai_actor_communication_stimulus(AI_ACTOR_INFORMATION_TARGET_KNOWLEDGE) == 2
+    assert ai_actor_communication_stimulus(AI_ACTOR_INFORMATION_ALLEGIANCE) == 0
+    assert ai_actor_spatial_effect_applies(AI_ACTOR_COMBAT_STATUS_DANGEROUS,
+        AI_ACTOR_SOUND_LOUD)
+    assert !ai_actor_spatial_effect_applies(AI_ACTOR_COMBAT_STATUS_VISIBLE,
+        AI_ACTOR_SOUND_SHOUT)
+    assert !ai_actor_spatial_effect_applies(AI_ACTOR_COMBAT_STATUS_NONE,
+        AI_ACTOR_SOUND_MEDIUM)
+    assert ai_actor_freeze_state(true) == (AI_ACTOR_MODE_BRAINDEAD, true)
+    assert ai_actor_freeze_state(false) == (AI_ACTOR_MODE_ALERT, false)
+    let tick = ai_actor_service_tick(0, AI_ACTION_FIGHT.to_i32(), -1, false, 0, 0)
+    assert tick.0 == 1 && tick.1 == 1 && !tick.3
+    let granted = ai_actor_service_tick(15, AI_ACTION_FIGHT.to_i32(), -1, false, 15, 10)
+    assert granted.0 == 0 && granted.2 && granted.3
+    let jumped = ai_actor_service_tick(0, AI_ACTOR_ACTION_CHARGE,
+        AI_ACTOR_CHARGE_GOAL_MELEE_LEAPING, false, 100, 0)
+    assert jumped.0 == 3 && jumped.1 == 3
 }
