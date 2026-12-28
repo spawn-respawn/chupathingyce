@@ -1,8 +1,12 @@
 namespace chupa.halo
 
 // Collision result/flag definitions and shared surface policy (port of
-// games/halo/physics/collisions.c/.h). World/object traversal callbacks stay
-// at the adapter boundary.
+// games/halo/physics/collisions.c/.h). Flags, result records, material lookup,
+// plane/line clipping and feature-driven collision_move_point are pure. World
+// and object traversal callbacks (collision_test_point, collision_test_vector,
+// collision_test_pill, collision_test_sphere, collision_get_features_in_sphere,
+// collision_move_sphere, collision_move_pill, collision_fix_pill) stay at the
+// explicit host/adapter boundary.
 
 pub const COLLISION_RESULT_MEDIA: i16 = 0
 pub const COLLISION_RESULT_MESH: i16 = 1
@@ -18,6 +22,17 @@ pub const COLLISION_TEST_STRUCTURE: u32 = 1 << 5
 pub const COLLISION_TEST_MEDIA: u32 = 1 << 6
 pub const COLLISION_TEST_OBJECTS: u32 = 1 << 7
 pub const COLLISION_TEST_OBJECTS_FIRST_TYPE: u32 = 1 << 8
+pub const COLLISION_TEST_OBJECTS_BIPEDS: u32 = 1 << 8
+pub const COLLISION_TEST_OBJECTS_VEHICLES: u32 = 1 << 9
+pub const COLLISION_TEST_OBJECTS_WEAPONS: u32 = 1 << 10
+pub const COLLISION_TEST_OBJECTS_EQUIPMENT: u32 = 1 << 11
+pub const COLLISION_TEST_OBJECTS_GARBAGE: u32 = 1 << 12
+pub const COLLISION_TEST_OBJECTS_PROJECTILES: u32 = 1 << 13
+pub const COLLISION_TEST_OBJECTS_SCENERY: u32 = 1 << 14
+pub const COLLISION_TEST_OBJECTS_MACHINES: u32 = 1 << 15
+pub const COLLISION_TEST_OBJECTS_CONTROLS: u32 = 1 << 16
+pub const COLLISION_TEST_OBJECTS_LIGHT_FIXTURES: u32 = 1 << 17
+pub const COLLISION_TEST_OBJECTS_PLACEHOLDERS: u32 = 1 << 18
 pub const COLLISION_TEST_OBJECTS_LAST_TYPE: u32 = 1 << 18
 pub const COLLISION_TEST_TRY_TO_KEEP_LOCATION_VALID: u32 = 1 << 19
 pub const COLLISION_TEST_SKIP_PASSTHROUGH_BIPEDS: u32 = 1 << 20
@@ -28,10 +43,16 @@ pub const COLLISION_TEST_ENVIRONMENT_FLAGS: u32 =
     COLLISION_TEST_STRUCTURE | COLLISION_TEST_MEDIA | COLLISION_TEST_OBJECTS
 pub const COLLISION_TEST_OBJECTS_ALL_TYPES_FLAGS: u32 =
     (1 << (18 + 1)) - COLLISION_TEST_OBJECTS_FIRST_TYPE
+pub const COLLISION_TEST_OBJECTS_SIGHT_BLOCKING_FLAGS: u32 =
+    COLLISION_TEST_OBJECTS_VEHICLES | COLLISION_TEST_OBJECTS_SCENERY |
+    COLLISION_TEST_OBJECTS_MACHINES
 pub const COLLISION_TEST_FOR_PROJECTILES_FLAGS: u32 = 0x1000E9
+pub const COLLISION_TEST_FOR_PROJECTILES_FAT_FLAGS: u32 = 0x89
 pub const COLLISION_TEST_FOR_LINE_OF_SIGHT_FLAGS: u32 = 0xC2AD
 pub const COLLISION_TEST_FOR_BIPEDS_LIVING_FLAGS: u32 = 0x20C3A0
+pub const COLLISION_TEST_FOR_BIPEDS_PASSTHROUGH_LIVING_FLAGS: u32 = 0xC2A0
 pub const COLLISION_TEST_FOR_BIPEDS_DEAD_FLAGS: u32 = 0xC0A0
+pub const COLLISION_TEST_FOR_VEHICLES_FLAGS: u32 = 0xC0A0
 
 @repr(C) @derive(Copy)
 pub struct CollisionResult {
@@ -87,12 +108,322 @@ pub fn collision_test_point_policy(flags: u32, structure_hit: u8,
     (flags & COLLISION_TEST_OBJECTS) != 0 && object_hit != 0
 }
 
+// Header inline collision_test_line vector step.
+pub fn collision_test_line_vector(point0: CameraPoint3,
+                                  point1: CameraPoint3) -> CameraVector3 {
+    cam_vector_from_points3d(point0, point1)
+}
+
 pub fn collision_point_from_line3d(point: CameraPoint3, vector: CameraVector3,
                                    t: f32) -> CameraPoint3 {
     CameraPoint3 {
         x: vector.i * t + point.x, y: vector.j * t + point.y,
         z: vector.k * t + point.z,
     }
+}
+
+// real_math.c point_from_planes3d: intersection of three planes, if the
+// determinant is non-degenerate.
+pub fn collision_point_from_planes(
+    plane0_n: CameraVector3, plane0_d: f32,
+    plane1_n: CameraVector3, plane1_d: f32,
+    plane2_n: CameraVector3, plane2_d: f32) -> (bool, CameraPoint3) {
+    let cross01 = cam_vec_cross(plane0_n, plane1_n)
+    let determinant = cam_vec_dot(cross01, plane2_n)
+    if !(CAM_EPSILON > std.f32.abs(determinant)) {
+        let cross12 = cam_vec_cross(plane1_n, plane2_n)
+        let mut_point = CameraPoint3 { x: cross12.i * plane0_d,
+            y: cross12.j * plane0_d, z: cross12.k * plane0_d }
+        let cross20 = cam_vec_cross(plane2_n, plane0_n)
+        let combined = CameraPoint3 {
+            x: cross20.i * plane1_d + mut_point.x,
+            y: cross20.j * plane1_d + mut_point.y,
+            z: cross20.k * plane1_d + mut_point.z,
+        }
+        let cross01_again = cam_vec_cross(plane0_n, plane1_n)
+        let inverse = 1.0 / determinant
+        return (true, CameraPoint3 {
+            x: (cross01_again.i * plane2_d + combined.x) * inverse,
+            y: (cross01_again.j * plane2_d + combined.y) * inverse,
+            z: (cross01_again.k * plane2_d + combined.z) * inverse,
+        })
+    }
+    (false, cam_zero_point())
+}
+
+// real_math.c line_from_planes3d: intersection line of two planes.
+pub fn collision_line_from_planes(
+    plane0_n: CameraVector3, plane0_d: f32,
+    plane1_n: CameraVector3, plane1_d: f32)
+    -> (bool, CameraPoint3, CameraVector3) {
+    let direction = cam_vec_cross(plane0_n, plane1_n)
+    let determinant = cam_vec_magnitude_squared(direction)
+    if !(CAM_EPSILON > std.f32.abs(determinant)) {
+        let local0 = cam_vec_cross(plane1_n, direction)
+        let mut_point = CameraPoint3 { x: local0.i * plane0_d,
+            y: local0.j * plane0_d, z: local0.k * plane0_d }
+        let local1 = cam_vec_cross(direction, plane0_n)
+        let inverse = 1.0 / determinant
+        return (true, CameraPoint3 {
+            x: (local1.i * plane1_d + mut_point.x) * inverse,
+            y: (local1.j * plane1_d + mut_point.y) * inverse,
+            z: (local1.k * plane1_d + mut_point.z) * inverse,
+        }, direction)
+    }
+    (false, cam_zero_point(), cam_zero_vector())
+}
+
+pub fn collision_clip_position_to_plane(position: CameraPoint3,
+    plane_n: CameraVector3, plane_d: f32) -> CameraPoint3 {
+    let distance = collision_plane_distance(plane_n, plane_d, position)
+    cam_point_from_line3d(position, plane_n, -distance)
+}
+
+pub fn collision_clip_velocity_to_plane(velocity: CameraVector3,
+    plane_n: CameraVector3) -> CameraVector3 {
+    let distance = -cam_vec_dot(velocity, plane_n)
+    CameraVector3 {
+        i: plane_n.i * distance + velocity.i,
+        j: plane_n.j * distance + velocity.j,
+        k: plane_n.k * distance + velocity.k,
+    }
+}
+
+pub fn collision_clip_position_to_line(position: CameraPoint3,
+    point: CameraPoint3, vector: CameraVector3) -> CameraPoint3 {
+    let offset = cam_vector_from_points3d(point, position)
+    let magnitude_squared = cam_vec_magnitude_squared(vector)
+    let t = if magnitude_squared != 0.0 {
+        cam_vec_dot(offset, vector) / magnitude_squared
+    } else { 0.0 }
+    cam_point_from_line3d(point, vector, t)
+}
+
+pub fn collision_clip_velocity_to_line(velocity: CameraVector3,
+    vector: CameraVector3) -> CameraVector3 {
+    let magnitude_squared = cam_vec_magnitude_squared(vector)
+    let scale = if magnitude_squared != 0.0 {
+        cam_vec_dot(velocity, vector) / magnitude_squared
+    } else { 0.0 }
+    cam_vec_scale(vector, scale)
+}
+
+// Pure feature-driven point motion (collisions.c collision_move_point):
+// clips a moving point against the feature list, recording up to
+// maximum_collision_count planes and returning the final position, velocity
+// and collision count. Returns (collision_count, new_position, new_velocity).
+pub fn collision_move_point(
+    old_position: CameraPoint3, old_velocity: CameraVector3,
+    features: CollisionFeatureList, maximum_collision_count: i16,
+    mut collisions: [CollisionPlaneResult])
+    -> (i16, CameraPoint3, CameraVector3) {
+    let mut_collision_count: i16 = 0
+    let mut_velocity = old_velocity
+    let mut_clipped_position = old_position
+    let mut_clipped_velocity = old_velocity
+    let mut_clip_count: i16 = 0
+    let mut_clip_indices: [i32; 3] = [0, 0, 0]
+    let mut_clip_plane_n = cam_zero_vector()
+    let mut_clip_plane_d: f32 = 0.0
+    let mut_clip_line_point = cam_zero_point()
+    let mut_clip_line_vector = cam_zero_vector()
+    let mut_clip_point = cam_zero_point()
+    while !(std.f32.abs(mut_clipped_velocity.i) < CAM_EPSILON &&
+        std.f32.abs(mut_clipped_velocity.j) < CAM_EPSILON &&
+        std.f32.abs(mut_clipped_velocity.k) < CAM_EPSILON) {
+        if mut_collision_count >= maximum_collision_count ||
+            mut_collision_count.to_u64() >= collisions.len() { break }
+        let probe = collision_features_test_vector(features,
+            mut_clipped_position, mut_clipped_velocity)
+        if probe.0 {
+            let collision = probe.1
+            collisions[mut_collision_count.to_u64()] = collision
+            mut_collision_count += 1
+            let position = collision.point
+            mut_velocity = cam_vec_scale(mut_velocity, 1.0 - collision.t)
+            let mut_new_clip_count: i16 = 1
+            let mut_new_clip_indices: [i32; 3] = [0, 0, 0]
+            mut_new_clip_indices[0] = (mut_collision_count - 1).to_i32()
+            mut_clip_plane_n = collision.plane_n
+            mut_clip_plane_d = collision.plane_d
+            mut_clipped_velocity = collision_clip_velocity_to_plane(
+                mut_velocity, mut_clip_plane_n)
+            mut_clipped_position = collision_clip_position_to_plane(position,
+                mut_clip_plane_n, mut_clip_plane_d)
+            if mut_clip_count > 0 {
+                let clip0_index = mut_clip_indices[0].to_u64()
+                let clip0_n = collisions[clip0_index].plane_n
+                let clip0_d = collisions[clip0_index].plane_d
+                let first_dot = cam_vec_dot(mut_clipped_velocity, clip0_n) <
+                    -CAM_EPSILON
+                if first_dot {
+                    let line1 = collision_line_from_planes(collision.plane_n,
+                        collision.plane_d, clip0_n, clip0_d)
+                    if line1.0 {
+                        mut_new_clip_count = 2
+                        mut_new_clip_indices[1] = mut_clip_indices[0]
+                        mut_clip_line_point = line1.1
+                        mut_clip_line_vector = line1.2
+                        mut_clipped_velocity =
+                            collision_clip_velocity_to_line(mut_velocity,
+                                mut_clip_line_vector)
+                        mut_clipped_position =
+                            collision_clip_position_to_line(position,
+                                mut_clip_line_point, mut_clip_line_vector)
+                        if mut_clip_count > 1 {
+                            let clip1_index = mut_clip_indices[1].to_u64()
+                            let clip1_n = collisions[clip1_index].plane_n
+                            let clip1_d = collisions[clip1_index].plane_d
+                            let new0_index =
+                                mut_new_clip_indices[0].to_u64()
+                            let new0_n = collisions[new0_index].plane_n
+                            let new0_d = collisions[new0_index].plane_d
+                            if cam_vec_dot(mut_clipped_velocity, clip1_n) <
+                                -CAM_EPSILON {
+                                let point_result =
+                                    collision_point_from_planes(new0_n, new0_d,
+                                        clip0_n, clip0_d, clip1_n, clip1_d)
+                                if point_result.0 {
+                                    mut_new_clip_count = 3
+                                    mut_new_clip_indices[2] =
+                                        mut_clip_indices[1]
+                                    mut_clipped_velocity = cam_zero_vector()
+                                    mut_clipped_position = point_result.1
+                                    mut_clip_point = point_result.1
+                                }
+                            }
+                        }
+                    }
+                } else if mut_clip_count > 1 {
+                    let clip1_index = mut_clip_indices[1].to_u64()
+                    let clip1_n = collisions[clip1_index].plane_n
+                    let clip1_d = collisions[clip1_index].plane_d
+                    if cam_vec_dot(mut_clipped_velocity, clip1_n) <
+                        -CAM_EPSILON {
+                        let line2 = collision_line_from_planes(
+                            collision.plane_n, collision.plane_d, clip1_n,
+                            clip1_d)
+                        if line2.0 {
+                            mut_new_clip_count = 2
+                            mut_new_clip_indices[1] = mut_clip_indices[1]
+                            mut_clip_line_point = line2.1
+                            mut_clip_line_vector = line2.2
+                            mut_clipped_velocity =
+                                collision_clip_velocity_to_line(mut_velocity,
+                                    mut_clip_line_vector)
+                            mut_clipped_position =
+                                collision_clip_position_to_line(position,
+                                    mut_clip_line_point, mut_clip_line_vector)
+                        }
+                    }
+                }
+            }
+            mut_clip_count = mut_new_clip_count
+            mut_clip_indices[0] = mut_new_clip_indices[0]
+            mut_clip_indices[1] = mut_new_clip_indices[1]
+            mut_clip_indices[2] = mut_new_clip_indices[2]
+        } else {
+            mut_clipped_position = probe.1.point
+            break
+        }
+        if mut_collision_count >= maximum_collision_count { break }
+    }
+    let mut_new_position = mut_clipped_position
+    let mut_new_velocity = old_velocity
+    if mut_clip_count == 1 {
+        mut_new_velocity = collision_clip_velocity_to_plane(old_velocity,
+            mut_clip_plane_n)
+    } else if mut_clip_count == 2 {
+        mut_new_velocity = collision_clip_velocity_to_line(old_velocity,
+            mut_clip_line_vector)
+    } else if mut_clip_count == 3 {
+        mut_new_velocity = cam_zero_vector()
+    }
+    if mut_clip_count > 1 &&
+        mut_collision_count < maximum_collision_count &&
+        mut_collision_count.to_u64() < collisions.len() {
+        let last_clip_index = mut_clip_indices[
+            (mut_clip_count - 1).to_u64()].to_u64()
+        let mut_extra = collision_plane_result_empty()
+        mut_extra.t = collisions[last_clip_index].t
+        mut_extra.point = collisions[last_clip_index].point
+        mut_extra.object_index = -1
+        mut_extra.surface_index = -1
+        mut_extra.flags = 0
+        mut_extra.breakable_surface_index = 0
+        mut_extra.material_index = -1
+        let mut_minimum_k: f32 = 0.0
+        let mut_steepest_clip_index: i32 = -1
+        let clip_index: i32 = 0
+        while clip_index < mut_clip_count.to_i32() {
+            let clip_collision = collisions[
+                mut_clip_indices[clip_index.to_u64()].to_u64()]
+            if clip_collision.plane_n.k < mut_minimum_k {
+                mut_minimum_k = clip_collision.plane_n.k
+                mut_steepest_clip_index = clip_index
+            }
+            clip_index += 1
+        }
+        let mut_valid_extra = true
+        if mut_clip_count == 2 {
+            if mut_steepest_clip_index != -1 {
+                let steepest = collisions[mut_clip_indices[
+                    mut_steepest_clip_index.to_u64()].to_u64()]
+                if mut_steepest_clip_index == 0 {
+                    mut_extra.plane_n = cam_vec_cross(mut_clip_line_vector,
+                        steepest.plane_n)
+                } else {
+                    mut_extra.plane_n = cam_vec_cross(steepest.plane_n,
+                        mut_clip_line_vector)
+                }
+            } else {
+                let up_point = cam_point3(0.0, 0.0, 1.0)
+                let magnitude_squared = cam_vec_magnitude_squared(
+                    mut_clip_line_vector)
+                let t = if magnitude_squared != 0.0 {
+                    -(mut_clip_line_vector.k / magnitude_squared)
+                } else { 0.0 }
+                let point = cam_point_from_line3d(up_point,
+                    mut_clip_line_vector, t)
+                mut_extra.plane_n = CameraVector3 { i: point.x, j: point.y,
+                    k: point.z }
+            }
+            let normalized = cam_vec_normalize(mut_extra.plane_n)
+            if normalized.1 != 0.0 {
+                mut_extra.plane_n = normalized.0
+                mut_extra.plane_d = cam_vec_dot(CameraVector3 {
+                    i: mut_clip_line_point.x, j: mut_clip_line_point.y,
+                    k: mut_clip_line_point.z }, mut_extra.plane_n)
+            } else { mut_valid_extra = false }
+        } else {
+            if mut_steepest_clip_index != -1 {
+                let steepest = collisions[mut_clip_indices[
+                    mut_steepest_clip_index.to_u64()].to_u64()]
+                let up_point = cam_point3(0.0, 0.0, 1.0)
+                let point = cam_point_from_line3d(up_point,
+                    steepest.plane_n, -steepest.plane_n.k)
+                mut_extra.plane_n = CameraVector3 { i: point.x, j: point.y,
+                    k: point.z }
+                let normalized = cam_vec_normalize(mut_extra.plane_n)
+                if normalized.1 != 0.0 {
+                    mut_extra.plane_n = normalized.0
+                    mut_extra.plane_d = cam_vec_dot(CameraVector3 {
+                        i: mut_clip_point.x, j: mut_clip_point.y,
+                        k: mut_clip_point.z }, mut_extra.plane_n)
+                } else { mut_valid_extra = false }
+            } else {
+                mut_extra.plane_n = cam_vector3(0.0, 0.0, 1.0)
+                mut_extra.plane_d = cam_vec_dot(CameraVector3 {
+                    i: mut_clip_point.x, j: mut_clip_point.y,
+                    k: mut_clip_point.z }, mut_extra.plane_n)
+            }
+        }
+        if mut_valid_extra {
+            collisions[mut_collision_count.to_u64()] = mut_extra
+            mut_collision_count += 1
+        }
+    }
+    (mut_collision_count, mut_new_position, mut_new_velocity)
 }
 
 test "collision result flags and environment test policy" {
@@ -108,4 +439,64 @@ test "collision result flags and environment test policy" {
     let point = collision_point_from_line3d(cam_point3(1.0, 2.0, 3.0),
         cam_vector3(2.0, 0.0, -1.0), 0.5)
     assert point.x == 2.0 && point.y == 2.0 && point.z == 2.5
+    assert collision_test_line_vector(cam_point3(1.0, 2.0, 3.0),
+        cam_point3(3.0, 2.0, 2.0)).i == 2.0
+}
+
+test "collision clipping helpers project and intersect planes" {
+    let clipped_position = collision_clip_position_to_plane(
+        cam_point3(0.0, 0.0, 5.0), cam_vector3(0.0, 0.0, 1.0), 0.0)
+    assert clipped_position.z == 0.0
+    let clipped_velocity = collision_clip_velocity_to_plane(
+        cam_vector3(1.0, 2.0, 3.0), cam_vector3(0.0, 0.0, 1.0))
+    assert clipped_velocity.i == 1.0 && clipped_velocity.j == 2.0
+    assert clipped_velocity.k == 0.0
+    let on_line = collision_clip_position_to_line(cam_point3(2.0, 2.0, 0.0),
+        cam_zero_point(), cam_vector3(1.0, 0.0, 0.0))
+    assert on_line.x == 2.0 && on_line.y == 0.0
+    let line_velocity = collision_clip_velocity_to_line(
+        cam_vector3(2.0, 5.0, 0.0), cam_vector3(1.0, 0.0, 0.0))
+    assert line_velocity.i == 2.0 && line_velocity.j == 0.0
+    let line = collision_line_from_planes(
+        cam_vector3(0.0, 0.0, 1.0), 2.0, cam_vector3(1.0, 0.0, 0.0), 3.0)
+    assert line.0
+    assert std.f32.abs(line.1.x - 3.0) < 0.0001
+    assert std.f32.abs(line.1.z - 2.0) < 0.0001
+    assert std.f32.abs(line.2.j - 1.0) < 0.0001
+    // Parallel planes do not intersect.
+    assert !collision_line_from_planes(cam_vector3(0.0, 0.0, 1.0), 1.0,
+        cam_vector3(0.0, 0.0, 2.0), 1.0).0
+    let point_result = collision_point_from_planes(
+        cam_vector3(1.0, 0.0, 0.0), 1.0, cam_vector3(0.0, 1.0, 0.0), 2.0,
+        cam_vector3(0.0, 0.0, 1.0), 3.0)
+    assert point_result.0
+    assert point_result.1.x == 1.0 && point_result.1.y == 2.0 && point_result.1.z == 3.0
+}
+
+test "collision move point moves freely and stops at a sphere" {
+    let empty = collision_feature_list_empty()
+    let collisions: [CollisionPlaneResult; 3] = [
+        collision_plane_result_empty(), collision_plane_result_empty(),
+        collision_plane_result_empty(),
+    ]
+    let free = collision_move_point(cam_zero_point(),
+        cam_vector3(1.0, 0.0, 0.0), empty, 3, mut collisions)
+    assert free.0 == 0
+    assert free.1.x == 1.0 && free.2.i == 1.0
+
+    let features = collision_feature_list_empty()
+    collision_features_from_point(mut features, cam_point3(2.0, 0.0, 0.0),
+        0.0, 1.0, 9, 4, 0, 0, 1)
+    let blocked: [CollisionPlaneResult; 3] = [
+        collision_plane_result_empty(), collision_plane_result_empty(),
+        collision_plane_result_empty(),
+    ]
+    let moved = collision_move_point(cam_zero_point(),
+        cam_vector3(4.0, 0.0, 0.0), features, 3, mut blocked)
+    assert moved.0 == 1
+    assert std.f32.abs(moved.1.x - 1.0) < 0.0001
+    assert std.f32.abs(moved.2.i) < 0.0001 && std.f32.abs(moved.2.k) < 0.0001
+    assert blocked[0].object_index == 9 && blocked[0].surface_index == 4
+    assert std.f32.abs(blocked[0].t - 0.25) < 0.0001
+    assert std.f32.abs(blocked[0].plane_n.i + 1.0) < 0.0001
 }

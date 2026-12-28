@@ -3,7 +3,9 @@ namespace chupa.halo
 // Point physics policy (port of games/halo/physics/point_physics.c and
 // point_physics.h). Scenario wind/current and collision queries are supplied
 // by caller callbacks; all integration, buoyancy, friction and bounce math is
-// here.
+// here. The console collision-cache variant (point_physics_update_keyed) is
+// the same policy with the key carried by the host collide callback, and
+// render_debug_point_physics is a host renderer boundary.
 
 pub const POINT_PHYSICS_MAXIMUM_COLLISIONS: u32 = 3
 pub const POINT_PHYSICS_FLAG_FLAMETHROWER_COLLISION: u32 = 1
@@ -93,6 +95,22 @@ pub fn point_physics_initialize_for_new_map(air_density: f32,
     PointPhysicsGlobals {
         air_mass_over_radius_cubed: air_density * 118613.34,
         water_mass_over_radius_cubed: water_density * 118613.34,
+    }
+}
+
+pub fn point_physics_dispose_from_old_map() {
+    // The C globals are caller-owned in this port; nothing to release.
+}
+
+// Definition selection policy (point_physics.c
+// point_physics_definition_get_or_zero): a NONE index reads the empty
+// definition zeros, any other index resolves through the host tag lookup
+// supplied as host_definition.
+pub fn point_physics_definition_get_or_zero(
+    index: i32, host_definition: PointPhysicsDefinition)
+    -> PointPhysicsDefinition {
+    if index == -1 { point_physics_definition_empty() } else {
+        host_definition
     }
 }
 
@@ -302,4 +320,16 @@ test "point physics mass and definition interpolation" {
     let globals = point_physics_initialize_for_new_map(1.0, 2.0)
     assert globals.air_mass_over_radius_cubed == 118613.34
     assert std.f32.abs(globals.water_mass_over_radius_cubed - 237226.6875) < 0.01
+}
+
+test "point physics definition lookup and lifecycle" {
+    let host = point_physics_definition_empty()
+    host.flags = POINT_PHYSICS_FLAG_SIMPLE_WIND
+    host.elasticity = 0.5
+    let resolved = point_physics_definition_get_or_zero(7, host)
+    assert resolved.flags == POINT_PHYSICS_FLAG_SIMPLE_WIND
+    assert resolved.elasticity == 0.5
+    let none = point_physics_definition_get_or_zero(-1, host)
+    assert none.flags == 0 && none.elasticity == 0.0
+    point_physics_dispose_from_old_map()
 }

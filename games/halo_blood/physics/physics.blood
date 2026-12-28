@@ -1,14 +1,22 @@
 namespace chupa.halo
 
 // Halo physics instance and mass-point queries (port of
-// games/halo/physics/physics.c/.h core geometry policy). Object/material
-// integration callbacks stay at the adapter boundary.
+// games/halo/physics/physics.c/.h core geometry policy). Mass point counts,
+// sphere/vector queries, gravity, instance world matrix, friction evaluation,
+// angular velocity rotation and feature generation are pure. Object/tag
+// lookup (physics_instance_new, get_material_type), collision ground planes,
+// full rigid-body integration (physics_compute_new/update/update_new/
+// update_old/hull_*) and render_debug_physics stay at the adapter boundary.
 
 pub const PHYSICS_GLOBAL_GRAVITY: f32 = 0.0035651792
 pub const PHYSICS_GLOBAL_WATER_DENSITY: f32 = 1.0
 pub const PHYSICS_GLOBAL_AIR_DENSITY: f32 = 0.0011
 pub const PHYSICS_GLOBAL_COLLISION_DEPTH: f32 = 0.2
 pub const PHYSICS_REAL_MAX: f32 = 3.4028235e38
+pub const PHYSICS_FRICTION_TYPE_POINT: i16 = 0
+pub const PHYSICS_FRICTION_TYPE_FORWARD: i16 = 1
+pub const PHYSICS_FRICTION_TYPE_LEFT: i16 = 2
+pub const PHYSICS_FRICTION_TYPE_UP: i16 = 3
 
 @repr(C) @derive(Copy)
 pub struct MassPointDefinition {
@@ -36,6 +44,21 @@ pub struct PhysicsTestVectorResult {
     t: f32,
     plane_n: CameraVector3,
     plane_d: f32,
+}
+
+// friction_datum.h record (friction vector split about a ground normal).
+@repr(C) @derive(Copy)
+pub struct FrictionDatum {
+    friction: CameraVector3,
+    parallel: CameraVector3,
+    perpendicular: CameraVector3,
+}
+
+pub fn friction_datum_empty() -> FrictionDatum {
+    FrictionDatum {
+        friction: cam_zero_vector(), parallel: cam_zero_vector(),
+        perpendicular: cam_zero_vector(),
+    }
 }
 
 pub fn physics_test_vector_result_empty() -> PhysicsTestVectorResult {
@@ -148,7 +171,10 @@ pub fn physics_test_vector(world_matrix: CameraMatrix4x3,
         let transformed = cam_matrix4x3_transform_normal(world_matrix, result.plane_n)
         let (normal, _) = cam_vec_normalize(transformed)
         result.plane_n = normal
-        result.plane_d = result.plane_d * world_matrix.scale
+        // matrix4x3_transform_plane: d*scale + dot(position, normal).
+        result.plane_d = result.plane_d * world_matrix.scale +
+            cam_vec_dot(CameraVector3 { i: world_matrix.position.x,
+                j: world_matrix.position.y, k: world_matrix.position.z }, normal)
     }
     (hit, result)
 }
@@ -193,6 +219,127 @@ pub fn ffi_physics_gravity_force(physics_mass: f32, gravity_scale: f32,
     out[0] = physics_gravity_force(physics_mass, gravity_scale, global_gravity)
 }
 
+// Mass point counts clamp to what the engine uses (physics.c
+// physics_mass_point_count / physics_powered_mass_point_count).
+pub fn physics_mass_point_count(count: i32) -> i16 {
+    let clamped = if count > 32 { 32 } else if count < 0 { 0 } else { count }
+    clamped.to_i16()
+}
+
+pub fn physics_powered_mass_point_count(count: i32) -> i16 {
+    let clamped = if count > 32 { 32 } else if count < 0 { 0 } else { count }
+    clamped.to_i16()
+}
+
+// A mass point's powered index, NONE when it names none of the physics' used
+// powered mass points (physics.c physics_powered_mass_point_index).
+pub fn physics_powered_mass_point_index(powered_count: i16,
+                                        powered_mass_point_index: i16) -> i16 {
+    if powered_mass_point_index == -1 { return -1 }
+    if powered_mass_point_index < 0 ||
+        powered_mass_point_index >= powered_count { return -1 }
+    powered_mass_point_index
+}
+
+// Collision feature generation around a physics' mass points (physics.c
+// physics_get_features_in_sphere). The C center argument is unused by the
+// reference implementation; the host supplies collisions.
+pub fn physics_get_features_in_sphere(
+    mut features: CollisionFeatureList, world_matrix: CameraMatrix4x3,
+    mass_points: [MassPointDefinition], object_index: i32,
+    center: CameraPoint3, radius: f32, height: f32, width: f32) -> bool {
+    let count = physics_mass_point_count(mass_points.len().to_i32())
+    let mut_index: i32 = 0
+    while mut_index < count.to_i32() {
+        let mass_point = mass_points[mut_index.to_u64()]
+        let point = cam_matrix4x3_transform_point(world_matrix,
+            mass_point.position)
+        let scaled_radius = mass_point.radius * world_matrix.scale
+        collision_features_from_point(mut features, point, height,
+            scaled_radius + width, object_index, -1, 0, 255, -1)
+        mut_index += 1
+    }
+    features.count[0] != 0 || features.count[1] != 0 ||
+        features.count[2] != 0
+}
+
+// physics.c physics_instance_new world matrix construction: the rotation
+// basis from the object's forward/up at origin, shifted so the transformed
+// negated centre of mass is the matrix position.
+pub fn physics_instance_world_matrix(forward: CameraVector3,
+    up: CameraVector3, origin: CameraPoint3,
+    center_of_mass: CameraPoint3) -> CameraMatrix4x3 {
+    let matrix = cam_matrix4x3_rotation_from_vectors(forward, up)
+    matrix.position = origin
+    let offset = cam_point3(-center_of_mass.x, -center_of_mass.y,
+        -center_of_mass.z)
+    let transformed = cam_matrix4x3_transform_point(matrix, offset)
+    matrix.position = transformed
+    matrix
+}
+
+// real_math.c component_vectors_from_normal3d.
+pub fn physics_component_vectors_from_normal(vector: CameraVector3,
+    normal: CameraVector3) -> (CameraVector3, CameraVector3) {
+    let vn = cam_vec_dot(vector, normal)
+    let parallel = cam_vec_scale(normal, vn)
+    let perpendicular = cam_vec_sub(vector, parallel)
+    (parallel, perpendicular)
+}
+
+// physics.c friction_evaluate: splits the friction vector about the axis
+// chosen by friction_type and scales the parallel/perpendicular components.
+pub fn physics_friction_evaluate(friction_type: i16, parallel_scale: f32,
+    perpendicular_scale: f32, friction: CameraVector3,
+    forward: CameraVector3, up: CameraVector3) -> FrictionDatum {
+    if friction_type == PHYSICS_FRICTION_TYPE_POINT {
+        return FrictionDatum { friction: friction, parallel: friction,
+            perpendicular: cam_zero_vector() }
+    }
+    let normal = if friction_type == PHYSICS_FRICTION_TYPE_FORWARD {
+        forward
+    } else if friction_type == PHYSICS_FRICTION_TYPE_LEFT {
+        cam_vec_cross(up, forward)
+    } else if friction_type == PHYSICS_FRICTION_TYPE_UP {
+        up
+    } else { cam_zero_vector() }
+    let components = physics_component_vectors_from_normal(friction, normal)
+    let parallel = cam_vec_scale(components.0, parallel_scale)
+    let perpendicular = cam_vec_scale(components.1, perpendicular_scale)
+    FrictionDatum {
+        friction: cam_vec_add(parallel, perpendicular),
+        parallel: parallel, perpendicular: perpendicular,
+    }
+}
+
+// physics.c rotate_vectors3d_by_angular_velocity.
+pub fn physics_rotate_vectors3d_by_angular_velocity(
+    forward: CameraVector3, up: CameraVector3,
+    angular_velocity: CameraVector3) -> (CameraVector3, CameraVector3) {
+    let normalized = cam_vec_normalize(angular_velocity)
+    let axis = normalized.0
+    let magnitude = normalized.1
+    if magnitude != 0.0 {
+        let sine = cam_sin(magnitude)
+        let cosine = cam_cos(magnitude)
+        let rotated_forward_raw = cam_rotate_vector_about_axis(forward, axis,
+            sine, cosine)
+        let rotated_up_raw = cam_rotate_vector_about_axis(up, axis, sine,
+            cosine)
+        let rotated_forward = cam_vec_normalize(rotated_forward_raw).0
+        let dot = -cam_vec_dot(rotated_up_raw, rotated_forward)
+        let adjusted_up = CameraVector3 {
+            i: rotated_up_raw.i + dot * rotated_forward.i,
+            j: rotated_up_raw.j + dot * rotated_forward.j,
+            k: rotated_up_raw.k + dot * rotated_forward.k,
+        }
+        let rotated_up = cam_vec_normalize(adjusted_up).0
+        (rotated_forward, rotated_up)
+    } else {
+        (forward, up)
+    }
+}
+
 test "physics pin fraction and sphere queries" {
     assert pin_fraction(5.0, 0.0, 10.0) == 0.5
     assert pin_fraction(0.0, 10.0, 0.0) == 1.0
@@ -216,4 +363,93 @@ test "physics pin fraction and sphere queries" {
     let (hit, result) = physics_test_vector(matrix, points,
         cam_point3(-5.0, 0.0, 0.0), cam_vector3(10.0, 0.0, 0.0))
     assert hit && result.t > 0.0 && result.t < 1.0
+    // A translated world matrix shifts the plane distance by
+    // dot(position, normal), matching matrix4x3_transform_plane.
+    let translated = matrix
+    translated.position = cam_point3(10.0, 0.0, 0.0)
+    let (translated_hit, translated_result) = physics_test_vector(translated,
+        points, cam_point3(5.0, 0.0, 0.0), cam_vector3(10.0, 0.0, 0.0))
+    assert translated_hit
+    assert std.f32.abs(translated_result.plane_n.i + 1.0) < 0.0001
+    assert std.f32.abs(translated_result.plane_d + 9.0) < 0.0001
+}
+
+test "physics mass point counts and powered indices clamp" {
+    assert physics_mass_point_count(10) == 10
+    assert physics_mass_point_count(40) == 32
+    assert physics_mass_point_count(-3) == 0
+    assert physics_powered_mass_point_count(40) == 32
+    assert physics_powered_mass_point_index(4, 2) == 2
+    assert physics_powered_mass_point_index(4, -1) == -1
+    assert physics_powered_mass_point_index(4, 4) == -1
+    assert physics_powered_mass_point_index(4, -2) == -1
+}
+
+test "physics friction evaluation splits about the selected axis" {
+    let forward = cam_vector3(1.0, 0.0, 0.0)
+    let up = cam_vector3(0.0, 0.0, 1.0)
+    let friction = cam_vector3(3.0, 4.0, 2.0)
+    let point = physics_friction_evaluate(PHYSICS_FRICTION_TYPE_POINT,
+        0.5, 0.25, friction, forward, up)
+    assert point.friction.i == 3.0 && point.friction.j == 4.0
+    assert point.parallel.i == 3.0 && point.perpendicular.k == 0.0
+    let along_forward = physics_friction_evaluate(
+        PHYSICS_FRICTION_TYPE_FORWARD, 0.5, 0.25, friction, forward, up)
+    assert along_forward.parallel.i == 1.5
+    assert along_forward.perpendicular.j == 1.0
+    assert along_forward.perpendicular.k == 0.5
+    assert along_forward.friction.i == 1.5
+    let along_up = physics_friction_evaluate(PHYSICS_FRICTION_TYPE_UP,
+        0.5, 0.25, friction, forward, up)
+    assert along_up.parallel.k == 1.0
+    assert std.f32.abs(along_up.perpendicular.i - 0.75) < 0.0001
+    assert std.f32.abs(along_up.perpendicular.j - 1.0) < 0.0001
+    let along_left = physics_friction_evaluate(
+        PHYSICS_FRICTION_TYPE_LEFT, 0.5, 0.25, friction, forward, up)
+    assert along_left.parallel.j == 2.0
+    assert std.f32.abs(along_left.perpendicular.i - 0.75) < 0.0001
+    assert std.f32.abs(along_left.perpendicular.k - 0.5) < 0.0001
+}
+
+test "physics rotate vectors by angular velocity" {
+    let forward = cam_vector3(1.0, 0.0, 0.0)
+    let up = cam_vector3(0.0, 0.0, 1.0)
+    let unchanged = physics_rotate_vectors3d_by_angular_velocity(forward, up,
+        cam_zero_vector())
+    assert unchanged.0.i == 1.0 && unchanged.1.k == 1.0
+    let rotated = physics_rotate_vectors3d_by_angular_velocity(forward, up,
+        cam_vector3(0.0, 0.0, 0.5))
+    assert std.f32.abs(rotated.0.i - cam_cos(0.5)) < 0.0001
+    assert std.f32.abs(rotated.0.j - cam_sin(0.5)) < 0.0001
+    assert std.f32.abs(rotated.1.k - 1.0) < 0.0001
+}
+
+test "physics instance world matrix and mass point features" {
+    let matrix = physics_instance_world_matrix(
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0),
+        cam_point3(10.0, 0.0, 0.0), cam_point3(1.0, 0.0, 0.0))
+    assert matrix.scale == 1.0
+    assert matrix.position.x == 9.0 && matrix.position.y == 0.0
+    let scaled = matrix
+    scaled.scale = 2.0
+    let mass_point = MassPointDefinition {
+        name: [0; 32], powered_mass_point_index: -1, model_node_index: -1,
+        flags: 0, relative_mass: 1.0, mass: 1.0, relative_density: 1.0,
+        density: 1.0, position: cam_point3(1.0, 0.0, 0.0),
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0), friction_type: 0, pad: 0,
+        friction_parallel_scale: 0.0, friction_perpendicular_scale: 0.0,
+        radius: 0.5, reserved6c: [0; 20],
+    }
+    let points: [MassPointDefinition; 1] = [mass_point]
+    let features = collision_feature_list_empty()
+    let hit = physics_get_features_in_sphere(mut features, scaled, points, 7,
+        cam_zero_point(), 1.0, 0.0, 0.5)
+    assert hit && features.count[0] == 1
+    let sphere = features.spheres[0]
+    assert std.f32.abs(sphere.center.x - 11.0) < 0.0001
+    assert std.f32.abs(sphere.radius - 1.5) < 0.0001
+    assert sphere.object_index == 7 && sphere.surface_index == -1
+    assert sphere.breakable_surface_index == 255
+    assert sphere.material_index == -1
 }

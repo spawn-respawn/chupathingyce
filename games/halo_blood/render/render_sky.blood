@@ -22,3 +22,262 @@ test "render sky rotation and layer policy" {
     assert !render_sky_model_visible(-1.0, false)
     assert render_sky_layer_alpha(2.0) == 1.0
 }
+
+// ---------------------------------------------------------------------------
+// render_sky.c policy port. Tag/model/animation-graph lookup, marker queries,
+// rasterizer model submission and lens-flare queueing are host boundaries;
+// the sky animation phase, region scales, lens-flare pose, view-matrix
+// scaling and late-sky split policy are pure.
+
+pub const RENDER_SKY_MAXIMUM_SKIES: i32 = 8
+pub const RENDER_SKY_MAXIMUM_NODES: i32 = 64
+pub const RENDER_SKY_LENS_FLARE_DISTANCE: f32 = 1023.875
+pub const RENDER_SKY_VIEW_MATRIX_POSITION_SCALE: f32 = 0.9990234375
+pub const RENDER_SKY_VIEW_MATRIX_SCALE: f32 = 1.0 / 1024.0
+
+pub const RENDER_SKY_PART_WHOLE: i16 = 0
+pub const RENDER_SKY_PART_LENS_FLARES_ONLY: i16 = 1
+pub const RENDER_SKY_PART_MODEL_ONLY: i16 = 2
+
+@repr(C) @derive(Copy)
+pub struct RenderSkyReportState {
+    reported: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderSkyLightPose {
+    valid: u8,
+    pad: [u8; 3],
+    position: CameraPoint3,
+    forward: CameraVector3,
+    up: CameraVector3,
+}
+
+pub fn render_sky_report_state_empty() -> RenderSkyReportState {
+    RenderSkyReportState { reported: 0, pad: [0, 0, 0] }
+}
+
+pub fn render_sky_light_pose_empty() -> RenderSkyLightPose {
+    RenderSkyLightPose {
+        valid: 0, pad: [0, 0, 0],
+        position: cam_zero_point(),
+        forward: cam_zero_vector(),
+        up: cam_zero_vector(),
+    }
+}
+
+// render_sky_data_error: the C helper reports the first sky overflow only;
+// returns TRUE when the host should log.
+pub fn render_sky_data_error_once(mut state: RenderSkyReportState) -> bool {
+    if state.reported != 0 { false }
+    else {
+        state.reported = 1
+        true
+    }
+}
+
+// The fmod(..., 1.0) sky animation phase of render_sky.c.
+pub fn render_sky_animation_phase(previous_phase: f32,
+                                  time_delta_since_tick_sec: f32,
+                                  period: f32) -> f32 {
+    if period == 0.0 || !std.f32.is_finite(period) { return previous_phase }
+    let value = (time_delta_since_tick_sec / period + previous_phase).to_f64()
+    let truncated = if value >= 0.0 {
+        std.f64.floor(value)
+    } else {
+        -std.f64.floor(-value)
+    }
+    (value - truncated).to_f32()
+}
+
+// The number of sky animations render_sky can advance (render_sky_globals has
+// one entry per sky, MAXIMUM_SKIES_PER_SCENARIO).
+pub fn render_sky_animation_count(sky_animation_count: i32) -> i32 {
+    if sky_animation_count < 0 { 0 }
+    else if sky_animation_count > RENDER_SKY_MAXIMUM_SKIES {
+        RENDER_SKY_MAXIMUM_SKIES
+    } else { sky_animation_count }
+}
+
+pub fn render_sky_animation_count_overflows(sky_animation_count: i32) -> bool {
+    sky_animation_count > RENDER_SKY_MAXIMUM_SKIES
+}
+
+// render_sky's region_scales init: every region scale starts at 1.0 and at
+// most RENDER_SKY_MAXIMUM_SKIES (8) regions are held. Returns the number
+// filled; a count past the array is reported via render_sky_data_error_once.
+pub fn render_sky_fill_region_scales(region_count: i32,
+                                     mut scales: [f32]) -> i32 {
+    let limit = if region_count.to_u64() < scales.len() {
+        region_count
+    } else {
+        scales.len().to_i32()
+    }
+    let mut_index: i32 = 0
+    while mut_index < limit {
+        scales[mut_index.to_u64()] = 1.0
+        mut_index += 1
+    }
+    if mut_index < 0 { 0 } else { mut_index }
+}
+
+pub fn render_sky_region_count_overflows(region_count: i32) -> bool {
+    region_count > RENDER_SKY_MAXIMUM_SKIES
+}
+
+// sky_light marker direction: from the camera to the marker's world position.
+pub fn render_sky_marker_direction(marker_position: CameraPoint3,
+                                   camera_position: CameraPoint3)
+    -> CameraVector3 {
+    cam_vec_normalize(cam_vector_from_points3d(camera_position,
+        marker_position)).0
+}
+
+// sky_light without a marker name: euler angles to a unit direction.
+pub fn render_sky_light_direction_from_angles(angles: CameraEuler2)
+    -> CameraVector3 {
+    cam_vec_normalize(cam_vector3d_from_euler2(angles)).0
+}
+
+// render_sky's lens-flare light placement: 1023.875 units ahead of the
+// camera, facing back along the direction, with a perpendicular up vector.
+fn render_sky_perpendicular3d(vector: CameraVector3) -> CameraVector3 {
+    let i = std.f32.abs(vector.i)
+    let j = std.f32.abs(vector.j)
+    let k = std.f32.abs(vector.k)
+    if i <= j && i <= k {
+        CameraVector3 { i: 0.0, j: vector.k, k: -vector.j }
+    } else if j <= k {
+        CameraVector3 { i: -vector.k, j: 0.0, k: vector.i }
+    } else {
+        CameraVector3 { i: vector.j, j: -vector.i, k: 0.0 }
+    }
+}
+
+pub fn render_sky_light_pose(direction: CameraVector3,
+                             camera_position: CameraPoint3)
+    -> RenderSkyLightPose {
+    if !(cam_vec_magnitude_squared(direction) > 0.0) {
+        return render_sky_light_pose_empty()
+    }
+    let position = cam_point_from_line3d(camera_position, direction,
+        RENDER_SKY_LENS_FLARE_DISTANCE)
+    let forward = cam_vec_neg(direction)
+    let perpendicular = render_sky_perpendicular3d(forward)
+    let up = cam_vec_normalize(perpendicular).0
+    RenderSkyLightPose {
+        valid: 1, pad: [0, 0, 0],
+        position: position, forward: forward, up: up,
+    }
+}
+
+// render_sky's view matrix: identity with the camera position scaled by
+// 0.9990234375 and scale 1/1024, then applied to every node matrix (up to 64).
+pub fn render_sky_view_matrix(camera_position: CameraPoint3)
+    -> CameraMatrix4x3 {
+    CameraMatrix4x3 {
+        scale: RENDER_SKY_VIEW_MATRIX_SCALE,
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        left: cam_vector3(0.0, 1.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0),
+        position: cam_point3(
+            camera_position.x * RENDER_SKY_VIEW_MATRIX_POSITION_SCALE,
+            camera_position.y * RENDER_SKY_VIEW_MATRIX_POSITION_SCALE,
+            camera_position.z * RENDER_SKY_VIEW_MATRIX_POSITION_SCALE),
+    }
+}
+
+pub fn render_sky_apply_view_matrix(camera_position: CameraPoint3,
+                                    node_count: i32,
+                                    mut node_matrices: [CameraMatrix4x3]) -> i32 {
+    let view_matrix = render_sky_view_matrix(camera_position)
+    let limit = if node_count < 0 { 0 }
+        else if node_count > RENDER_SKY_MAXIMUM_NODES { RENDER_SKY_MAXIMUM_NODES }
+        else { node_count }
+    let mut_index: i32 = 0
+    while mut_index < limit &&
+        mut_index.to_u64() < node_matrices.len() {
+        node_matrices[mut_index.to_u64()] = cam_matrix4x3_multiply(
+            view_matrix, node_matrices[mut_index.to_u64()])
+        mut_index += 1
+    }
+    mut_index
+}
+
+pub fn render_sky_node_count(model_node_count: i32) -> i32 {
+    if model_node_count < 0 { 0 }
+    else if model_node_count > RENDER_SKY_MAXIMUM_NODES {
+        RENDER_SKY_MAXIMUM_NODES
+    } else { model_node_count }
+}
+
+// The HALO_CONSOLE_FILL_SAVERS split-sky predicates.
+pub fn render_sky_model_only_ready(kept: bool) -> bool {
+    kept
+}
+
+pub fn render_sky_part_queues_lens_flares(part: i16) -> bool {
+    part != RENDER_SKY_PART_MODEL_ONLY
+}
+
+pub fn render_sky_part_keeps_node_matrices(part: i16) -> bool {
+    part == RENDER_SKY_PART_LENS_FLARES_ONLY
+}
+
+pub fn render_sky_part_clears_kept(part: i16) -> bool {
+    part == RENDER_SKY_PART_MODEL_ONLY
+}
+
+test "render sky animation phase and bounds" {
+    assert render_sky_animation_phase(0.0, 1.0, 4.0) == 0.25
+    assert std.f32.abs(render_sky_animation_phase(0.75, 1.0, 4.0)) <
+        0.0001
+    assert render_sky_animation_phase(0.5, 1.0, 0.0) == 0.5
+    assert render_sky_animation_count(12) == 8
+    assert render_sky_animation_count_overflows(9)
+    assert !render_sky_animation_count_overflows(8)
+    let scales: [f32; 8] = [0.0; 8]
+    assert render_sky_fill_region_scales(3, mut scales) == 3
+    assert scales[0] == 1.0 && scales[2] == 1.0 && scales[3] == 0.0
+    assert render_sky_region_count_overflows(9)
+    let report = render_sky_report_state_empty()
+    assert render_sky_data_error_once(mut report)
+    assert !render_sky_data_error_once(mut report)
+}
+
+test "render sky light pose and view matrix transform nodes" {
+    let pose = render_sky_light_pose(cam_vector3(0.0, 1.0, 0.0),
+        cam_point3(10.0, 20.0, 30.0))
+    assert pose.valid == 1
+    assert pose.position.y == 20.0 + RENDER_SKY_LENS_FLARE_DISTANCE
+    assert pose.forward.j == -1.0
+    assert pose.up.k == 1.0
+    let angles_pose = render_sky_light_pose(
+        render_sky_light_direction_from_angles(CameraEuler2 {
+            yaw: 0.0, pitch: 0.0,
+        }), cam_zero_point())
+    assert angles_pose.position.x == RENDER_SKY_LENS_FLARE_DISTANCE
+    let marker_direction = render_sky_marker_direction(
+        cam_point3(0.0, 5.0, 0.0), cam_zero_point())
+    assert marker_direction.j == 1.0
+    let nodes: [CameraMatrix4x3; 2] = [
+        cam_matrix4x3_from_point_and_vectors(cam_point3(1024.0, 0.0, 0.0),
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)),
+        cam_matrix4x3_from_point_and_vectors(cam_point3(0.0, 2048.0, 0.0),
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)),
+    ]
+    assert render_sky_apply_view_matrix(cam_point3(1.0, 2.0, 3.0), 2,
+        mut nodes) == 2
+    assert std.f32.abs(nodes[0].position.x - 1.9990234) < 0.001
+    assert std.f32.abs(nodes[1].position.y - 3.9980469) < 0.001
+    assert render_sky_node_count(100) == 64
+    assert render_sky_part_queues_lens_flares(
+        RENDER_SKY_PART_LENS_FLARES_ONLY)
+    assert !render_sky_part_queues_lens_flares(
+        RENDER_SKY_PART_MODEL_ONLY)
+    assert render_sky_part_keeps_node_matrices(
+        RENDER_SKY_PART_LENS_FLARES_ONLY)
+    assert render_sky_part_clears_kept(RENDER_SKY_PART_MODEL_ONLY)
+    assert render_sky_model_only_ready(true)
+}

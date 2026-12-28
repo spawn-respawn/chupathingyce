@@ -34,3 +34,842 @@ test "render particle size/fade/submit policies" {
     assert render_particle_fade(10.0, 0.0, 10.0) == 0.0
     assert render_particle_submit(100000) == 65536
 }
+
+// ---------------------------------------------------------------------------
+// render_particles.c policy/geometry port. The particle datum pool, object and
+// first-person weapon node lookups, bitmap group tag data, particle model mesh
+// data and rasterizer dynamic quad/triangle submission are host boundaries.
+// Visibility selection, sorting, run grouping, depth-cut planning, placement,
+// draw parameters, edge fade and model face/alpha policy are pure.
+
+pub const RENDER_PARTICLE_FLAG_ANIMATES_BACKWARDS: u16 = 1 << 0
+pub const RENDER_PARTICLE_FLAG_AT_REST: u16 = 1 << 1
+pub const RENDER_PARTICLE_FLAG_U_MIRROR: u16 = 1 << 2
+pub const RENDER_PARTICLE_FLAG_V_MIRROR: u16 = 1 << 3
+pub const RENDER_PARTICLE_FLAG_DONT_DRAW_FIRST_PERSON: u16 = 1 << 4
+pub const RENDER_PARTICLE_FLAG_DONT_DRAW_THIRD_PERSON: u16 = 1 << 5
+pub const RENDER_PARTICLE_FLAG_ATTACHED_TO_LOCAL_PLAYER: u16 = 1 << 6
+
+pub const RENDER_PARTICLE_SPRITE_ORIENTATION_NORMAL: i16 = 0
+pub const RENDER_PARTICLE_SPRITE_ORIENTATION_PARALLEL: i16 = 1
+pub const RENDER_PARTICLE_SPRITE_ORIENTATION_PERPENDICULAR: i16 = 2
+
+pub const RENDER_PARTICLE_NONE: i32 = -1
+pub const RENDER_PARTICLE_MAXIMUM_GROUPS: u32 = 2048
+pub const RENDER_PARTICLE_LOCAL_PLAYER_NONE: i32 = 4
+
+@repr(C) @derive(Copy)
+pub struct RenderParticleSortKey {
+    particle_index: i32,
+    definition_index: i16,
+    cluster_index: i16,
+    attached_to_first_person_weapon: u8,
+    pad: u8,
+    pad2: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderParticleDatum {
+    particle_index: i32,
+    definition_index: i16,
+    cluster_index: i16,
+    local_player_index: i16,
+    node_index: i16,
+    sequence_index: i16,
+    frame_index: i16,
+    flags: u16,
+    object_index: i32,
+    location_visible: u8,
+    pad: [u8; 3],
+    position: CameraPoint3,
+    direction: CameraVector3,
+    rotation: f32,
+    age: f32,
+    lifespan: f32,
+    radius: f32,
+    color: RenderArgbaColor,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderParticleRenderDefinition {
+    lod_cutoff: f32,
+    runtime_oo_width: f32,
+    minimum_pixels: f32,
+    fade_in_time: f32,
+    fade_out_time: f32,
+    sprite_orientation: i16,
+    framebuffer_fade_mode: i16,
+    framebuffer_blend_function: u8,
+    nonlinear_tint: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderParticleDrawParams {
+    last_rendered: u8,
+    drawn: u8,
+    pad: [u8; 2],
+    scale: f32,
+    fade: f32,
+    flags: u32,
+    radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderParticleModelPolicy {
+    usable: u8,
+    pad: [u8; 3],
+    triangle_count: i32,
+    vertex_quads: i32,
+}
+
+pub fn render_particle_sort_key_empty() -> RenderParticleSortKey {
+    RenderParticleSortKey {
+        particle_index: -1, definition_index: 0, cluster_index: 0,
+        attached_to_first_person_weapon: 0, pad: 0, pad2: 0,
+    }
+}
+
+pub fn render_particle_datum_empty() -> RenderParticleDatum {
+    RenderParticleDatum {
+        particle_index: -1,
+        definition_index: 0,
+        cluster_index: 0,
+        local_player_index: 0,
+        node_index: 0,
+        sequence_index: 0,
+        frame_index: 0,
+        flags: 0,
+        object_index: -1,
+        location_visible: 0,
+        pad: [0, 0, 0],
+        position: cam_zero_point(),
+        direction: cam_zero_vector(),
+        rotation: 0.0,
+        age: 0.0,
+        lifespan: 0.0,
+        radius: 0.0,
+        color: RENDER_COLOR_WHITE,
+    }
+}
+
+pub fn render_particle_render_definition_empty() -> RenderParticleRenderDefinition {
+    RenderParticleRenderDefinition {
+        lod_cutoff: 0.0,
+        runtime_oo_width: 1.0,
+        minimum_pixels: 0.0,
+        fade_in_time: 0.0,
+        fade_out_time: 0.0,
+        sprite_orientation: 0,
+        framebuffer_fade_mode: 0,
+        framebuffer_blend_function: 0,
+        nonlinear_tint: 0,
+    }
+}
+
+pub fn render_particle_draw_params_empty() -> RenderParticleDrawParams {
+    RenderParticleDrawParams {
+        last_rendered: 0, drawn: 0, pad: [0, 0], scale: 0.0, fade: 0.0,
+        flags: 0, radius: 0.0,
+    }
+}
+
+pub fn render_particle_model_policy_empty() -> RenderParticleModelPolicy {
+    RenderParticleModelPolicy {
+        usable: 0, pad: [0, 0, 0], triangle_count: 0, vertex_quads: 0,
+    }
+}
+
+// local_player_is_first_person: the perspective is first person, or the
+// player's unit is riding a parent unit in the gunner seat.
+pub fn local_player_is_first_person(perspective_first_person: bool,
+                                    unit_parented: bool,
+                                    parent_seat_is_gunner: bool) -> bool {
+    perspective_first_person || (unit_parented && parent_seat_is_gunner)
+}
+
+// rendered_particle_datum comparison: definition, cluster, first-person flag.
+pub fn compare_rendered_particles(left: RenderParticleSortKey,
+                                  right: RenderParticleSortKey) -> i32 {
+    if left.definition_index != right.definition_index {
+        left.definition_index.to_i32() - right.definition_index.to_i32()
+    } else if left.cluster_index != right.cluster_index {
+        left.cluster_index.to_i32() - right.cluster_index.to_i32()
+    } else {
+        left.attached_to_first_person_weapon.to_i32() -
+            right.attached_to_first_person_weapon.to_i32()
+    }
+}
+
+fn render_particles_radix_digit(key: i32, pass: i32) -> i32 {
+    if pass == 0 {
+        if key != 0 { 1 } else { 0 }
+    } else { key & 0xFF }
+}
+
+fn render_particles_radix_key(particle: RenderParticleSortKey,
+                              pass: i32) -> i32 {
+    if pass == 0 {
+        if particle.attached_to_first_person_weapon != 0 { 1 } else { 0 }
+    } else {
+        let raw = if pass < 3 {
+            (particle.cluster_index.to_i32() & 0xffff) ^ 0x8000
+        } else {
+            (particle.definition_index.to_i32() & 0xffff) ^ 0x8000
+        }
+        let shift = if pass < 3 { 8 * (pass - 1) } else { 8 * (pass - 3) }
+        (raw >> shift) & 0xFF
+    }
+}
+
+// rendered_particles_sort: stable radix sort over (definition, cluster,
+// first-person flag), least significant byte first, skipping passes where
+// every record shares the digit. Returns FALSE if the scratch slice is too
+// small for the requested count.
+pub fn rendered_particles_sort(mut particles: [RenderParticleSortKey],
+                               mut scratch: [RenderParticleSortKey],
+                               count: i32) -> bool {
+    if count < 0 || particles.len() < count.to_u64() ||
+        scratch.len() < count.to_u64() {
+        return false
+    }
+    let mut_in_scratch = false
+    let pass: i32 = 0
+    while pass < 5 {
+        let mut_counts: [i32; 256] = [0; 256]
+        let mut_index: i32 = 0
+        while mut_index < count {
+            let particle = if mut_in_scratch {
+                scratch[mut_index.to_u64()]
+            } else {
+                particles[mut_index.to_u64()]
+            }
+            let digit = render_particles_radix_digit(
+                render_particles_radix_key(particle, pass), 0)
+            let key = render_particles_radix_key(particle, pass)
+            let _ = digit
+            mut_counts[key.to_u64()] += 1
+            mut_index += 1
+        }
+        let mut_skip = false
+        let mut_digit: i32 = 0
+        while mut_digit < 256 {
+            if mut_counts[mut_digit.to_u64()] == count {
+                mut_skip = true
+                break
+            }
+            mut_digit += 1
+        }
+        if !mut_skip {
+            let mut_total: i32 = 0
+            mut_digit = 0
+            while mut_digit < 256 {
+                let here = mut_counts[mut_digit.to_u64()]
+                mut_counts[mut_digit.to_u64()] = mut_total
+                mut_total += here
+                mut_digit += 1
+            }
+            mut_index = 0
+            while mut_index < count {
+                let particle = if mut_in_scratch {
+                    scratch[mut_index.to_u64()]
+                } else {
+                    particles[mut_index.to_u64()]
+                }
+                let key = render_particles_radix_key(particle, pass)
+                let destination = mut_counts[key.to_u64()]
+                mut_counts[key.to_u64()] = destination + 1
+                if mut_in_scratch {
+                    particles[destination.to_u64()] = particle
+                } else {
+                    scratch[destination.to_u64()] = particle
+                }
+                mut_index += 1
+            }
+            mut_in_scratch = !mut_in_scratch
+        }
+        pass += 1
+    }
+    if mut_in_scratch {
+        let mut_index: i32 = 0
+        while mut_index < count {
+            particles[mut_index.to_u64()] = scratch[mut_index.to_u64()]
+            mut_index += 1
+        }
+    }
+    true
+}
+
+// render_particles_group_runs: counts consecutive equal (definition, cluster,
+// first-person) runs in the sorted particle list; stops at array capacity.
+pub fn render_particles_group_runs(keys: [RenderParticleSortKey], count: i32,
+                                   mut group_counts: [i32]) -> i32 {
+    if count <= 0 || group_counts.len() == 0 { return 0 }
+    let mut_group_count: i32 = 0
+    let mut_group_index: i32 = 0
+    let mut_previous_definition: i32 = -1
+    let mut_previous_cluster: i32 = -1
+    let mut_previous_attached: i32 = -1
+    let mut_index: i32 = 0
+    while mut_index < count && mut_index.to_u64() < keys.len() {
+        let key = keys[mut_index.to_u64()]
+        if key.definition_index.to_i32() == mut_previous_definition &&
+            key.cluster_index.to_i32() == mut_previous_cluster &&
+            key.attached_to_first_person_weapon.to_i32() ==
+                mut_previous_attached {
+            group_counts[mut_group_index.to_u64()] += 1
+        } else {
+            if mut_group_count >= group_counts.len().to_i32() { break }
+            mut_group_index = mut_group_count
+            group_counts[mut_group_index.to_u64()] = 1
+            mut_group_count += 1
+            mut_previous_definition = key.definition_index.to_i32()
+            mut_previous_cluster = key.cluster_index.to_i32()
+            mut_previous_attached =
+                key.attached_to_first_person_weapon.to_i32()
+        }
+        mut_index += 1
+    }
+    mut_group_count
+}
+
+// render_particle_place: attaches the particle to the host-supplied node
+// matrix, or uses its already interpolated free position/direction. Returns
+// FALSE when an attached particle's object no longer exists (deleted).
+pub fn render_particle_place(particle: RenderParticleDatum,
+                             attached_to_local_player: bool,
+                             node_matrix: CameraMatrix4x3,
+                             object_exists: bool,
+                             render_position: CameraPoint3)
+    -> (bool, CameraPoint3, CameraVector3) {
+    if particle.object_index != RENDER_PARTICLE_NONE {
+        if !attached_to_local_player && !object_exists {
+            return (false, cam_zero_point(), cam_zero_vector())
+        }
+        (true,
+         cam_matrix4x3_transform_point(node_matrix, particle.position),
+         cam_matrix4x3_transform_normal(node_matrix, particle.direction))
+    } else {
+        (true, render_position, particle.direction)
+    }
+}
+
+// render_particles_run_key: lower-bound position of particle_depth among the
+// queue's sorted transparent-group depths.
+pub fn render_particles_run_key(particle_depth: f32, depths: [f32],
+                                depth_count: i32) -> i16 {
+    let mut_low: i32 = 0
+    let mut_high: i32 = depth_count
+    while mut_low < mut_high {
+        let middle = (mut_low + mut_high) / 2
+        if middle < 0 || middle.to_u64() >= depths.len() { break }
+        if depths[middle.to_u64()] < particle_depth {
+            mut_low = middle + 1
+        } else {
+            mut_high = middle
+        }
+    }
+    mut_low.to_i16()
+}
+
+// render_particles_cut_run: splits a sorted run at the depth keys into parts
+// (farthest first in the transparent queue). Writes counts (one per depth +1),
+// order (particle indices in draw order) and part_ends. Returns part count.
+pub fn render_particles_cut_run(keys: [i16], particle_count: i16,
+                                depth_count: i32,
+                                maximum_part_count: i16,
+                                mut counts: [i16], mut order: [i16],
+                                mut part_ends: [i16]) -> i16 {
+    if particle_count <= 0 || max_depth_count_ok(depth_count, counts.len()) == false {
+        return 0
+    }
+    let mut_part_count: i32 = 0
+    let mut_order_count: i32 = 0
+    let mut_key: i32 = 0
+    while mut_key <= depth_count {
+        counts[mut_key.to_u64()] = 0
+        mut_key += 1
+    }
+    let mut_particle_index: i32 = 0
+    while mut_particle_index < particle_count.to_i32() &&
+        mut_particle_index.to_u64() < keys.len() {
+        let key = keys[mut_particle_index.to_u64()]
+        if key != RENDER_PARTICLE_NONE.to_i16() {
+            let key_i = key.to_i32()
+            if key_i >= 0 && key_i <= depth_count {
+                if counts[key_i.to_u64()] == 0 { mut_part_count += 1 }
+                counts[key_i.to_u64()] += 1
+            }
+        }
+        mut_particle_index += 1
+    }
+    if mut_part_count > maximum_part_count.to_i32() {
+        mut_particle_index = 0
+        while mut_particle_index < particle_count.to_i32() &&
+            mut_particle_index.to_u64() < keys.len() {
+            if keys[mut_particle_index.to_u64()] !=
+                RENDER_PARTICLE_NONE.to_i16() {
+                if mut_order_count.to_u64() < order.len() {
+                    order[mut_order_count.to_u64()] =
+                        mut_particle_index.to_i16()
+                }
+                mut_order_count += 1
+            }
+            mut_particle_index += 1
+        }
+        if part_ends.len() > 0 { part_ends[0] = mut_order_count.to_i16() }
+        return if mut_order_count > 0 { 1 } else { 0 }
+    }
+    mut_part_count = 0
+    mut_order_count = 0
+    mut_key = 0
+    while mut_key <= depth_count {
+        let count = counts[mut_key.to_u64()]
+        if count != 0 {
+            counts[mut_key.to_u64()] = mut_order_count.to_i16()
+            mut_order_count += count.to_i32()
+            if mut_part_count.to_u64() < part_ends.len() {
+                part_ends[mut_part_count.to_u64()] = mut_order_count.to_i16()
+            }
+            mut_part_count += 1
+        }
+        mut_key += 1
+    }
+    mut_particle_index = 0
+    while mut_particle_index < particle_count.to_i32() &&
+        mut_particle_index.to_u64() < keys.len() {
+        let key = keys[mut_particle_index.to_u64()].to_i32()
+        if key >= 0 && key <= depth_count {
+            let destination = counts[key.to_u64()].to_i32()
+            if destination.to_u64() < order.len() {
+                order[destination.to_u64()] = mut_particle_index.to_i16()
+            }
+            counts[key.to_u64()] += 1
+        }
+        mut_particle_index += 1
+    }
+    mut_part_count.to_i16()
+}
+
+fn max_depth_count_ok(depth_count: i32, counts_len: u64) -> bool {
+    depth_count >= 0 && (depth_count + 1).to_u64() <= counts_len
+}
+
+// render_particles_maximum_part_count: the room-limited maximum parts of a
+// particle run; one (the whole run) when no room remains.
+pub fn render_particles_maximum_part_count(free_group_count: i32,
+                                           free_vertex_buffer_count: i32,
+                                           part_group_bound: i32,
+                                           later_group_count: i32,
+                                           cut_budget: i32) -> i16 {
+    let mut_room = cam_min(free_group_count.to_f32(),
+        free_vertex_buffer_count.to_f32()).to_i32() -
+        part_group_bound - later_group_count
+    mut_room = cam_min(mut_room.to_f32(), cut_budget.to_f32()).to_i32()
+    if mut_room > 0 && part_group_bound > 0 {
+        let result = mut_room / part_group_bound + 1
+        (if result > 32767 { 32767 } else { result }).to_i16()
+    } else {
+        1
+    }
+}
+
+// render_particles_part_group_bound: the most transparent groups one part
+// makes, proportional to the particle bitmap's bitmap count (1..8).
+pub fn render_particles_part_group_bound(bitmap_count: i32,
+                                         has_bitmap: bool) -> i32 {
+    if !has_bitmap { return 1 }
+    if bitmap_count < 1 { 1 }
+    else if bitmap_count > 8 { 8 }
+    else { bitmap_count }
+}
+
+// render_particle_edge_share (H2/H3 particle style): maps incidence angle in
+// radians through a style's edge-from/to degrees range.
+pub fn render_particle_edge_share(has_edge_style: bool, edge_from: f32,
+                                  edge_to: f32, sine: f32) -> f32 {
+    if !has_edge_style { return 1.0 }
+    let angle = cam_asin(cam_pin(sine, 0.0, 1.0)) * (180.0 / 3.14159265)
+    let range = edge_to - edge_from
+    if range == 0.0 { 0.0 }
+    else { cam_pin((angle - edge_from) / range, 0.0, 1.0) }
+}
+
+// render_particle_edge_fade (H2/H3 particle style): how much of a particle
+// is seen edge on, from its view-space position and direction.
+pub fn render_particle_edge_fade(
+    sprite_orientation: i16,
+    world_to_view: CameraMatrix4x3,
+    position: CameraPoint3,
+    direction: CameraVector3,
+    has_edge_style: bool, edge_from: f32, edge_to: f32) -> f32 {
+    if sprite_orientation != RENDER_PARTICLE_SPRITE_ORIENTATION_PARALLEL &&
+        sprite_orientation !=
+            RENDER_PARTICLE_SPRITE_ORIENTATION_PERPENDICULAR {
+        return 1.0
+    }
+    let ahead = CameraPoint3 {
+        x: position.x + direction.i,
+        y: position.y + direction.j,
+        z: position.z + direction.k,
+    }
+    let seen = cam_matrix4x3_transform_point(world_to_view, position)
+    let seen_ahead = cam_matrix4x3_transform_point(world_to_view, ahead)
+    let along = cam_vector_from_points3d(seen, seen_ahead)
+    let seen_vector = CameraVector3 {
+        i: seen.x, j: seen.y, k: seen.z,
+    }
+    let product = cam_vec_magnitude_squared(along) *
+        cam_vec_magnitude_squared(seen_vector)
+    if !(product > 0.0) { return 1.0 }
+    let cosine = cam_sqrt(product)
+    if !(cosine > 0.0) { return 1.0 }
+    let mut_cosine = std.f32.abs(cam_vec_dot(along, seen_vector)) / cosine
+    let sine_argument = if sprite_orientation ==
+        RENDER_PARTICLE_SPRITE_ORIENTATION_PARALLEL {
+        cam_sqrt(cam_pin(1.0 - mut_cosine * mut_cosine, 0.0, 1.0))
+    } else { mut_cosine }
+    render_particle_edge_share(has_edge_style, edge_from, edge_to,
+        sine_argument)
+}
+
+// render_particle_model policy (H2/H3): whether the mesh header can be drawn,
+// triangle/quad counts and an edge-faded alpha byte.
+pub fn render_particle_model_policy(has_mesh: bool, bitmap_index: i32,
+                                    header_vertex_count: i32,
+                                    header_index_count: i32,
+                                    header_triangle_index_count: i32)
+    -> RenderParticleModelPolicy {
+    let mut_result = render_particle_model_policy_empty()
+    if !has_mesh || bitmap_index == RENDER_PARTICLE_NONE ||
+        header_vertex_count < 1 || header_index_count < 3 {
+        return mut_result
+    }
+    let triangle_count = header_triangle_index_count / 3
+    mut_result.usable = 1
+    mut_result.triangle_count = if triangle_count < 0 { 0 } else {
+        triangle_count
+    }
+    mut_result.vertex_quads = mut_result.triangle_count *
+        BUILD_SPRITE_VERTICES_PER_QUADRILATERAL
+    mut_result
+}
+
+pub fn render_particle_model_vertex_position(position: CameraPoint3,
+                                             vertex_x: f32, vertex_y: f32,
+                                             vertex_z: f32, size: f32)
+    -> CameraPoint3 {
+    cam_point3(position.x + vertex_x * size,
+        position.y + vertex_y * size, position.z + vertex_z * size)
+}
+
+pub fn render_particle_model_vertex_texture(sprite_bounds_x0: f32,
+                                            sprite_bounds_y0: f32,
+                                            sprite_bounds_x1: f32,
+                                            sprite_bounds_y1: f32,
+                                            u: f32, v: f32) -> RenderPoint2D {
+    RenderPoint2D {
+        x: sprite_bounds_x0 + u * (sprite_bounds_x1 - sprite_bounds_x0),
+        y: sprite_bounds_y0 + v * (sprite_bounds_y1 - sprite_bounds_y0),
+    }
+}
+
+// The C model alpha blend: framebuffer_blend_function && !nonlinear_tint uses
+// fade*255 directly, otherwise scales the color's alpha.
+pub fn render_particle_model_alpha(color: RenderArgbaColor, fade: f32,
+                                   framebuffer_blend_function: bool,
+                                   nonlinear_tint: bool) -> f32 {
+    let mut_alpha = if framebuffer_blend_function && !nonlinear_tint {
+        fade * 255.0
+    } else {
+        (build_sprite_pixel(color, 1.0, false, false) >> 24).to_f32() * fade
+    }
+    if mut_alpha < 0.0 { 0.0 }
+    else if mut_alpha > 255.0 { 255.0 }
+    else { mut_alpha }
+}
+
+// A model face is culled when its facing sign equals the faces-mode sign.
+pub fn render_particle_model_face_culled(faces_mode: i32,
+                                         facing: f32) -> bool {
+    (faces_mode > 0) == (facing > 0.0)
+}
+
+pub fn render_particle_model_is_culled(faces_mode: i32, both_sides: bool)
+    -> bool {
+    faces_mode != 0 && !both_sides
+}
+
+// render_particle_draw_params: the per-particle diameter/LOD, minimum size,
+// fade-in/out, mirror flags and thinning decision from render_particles.
+pub fn render_particle_draw_params(
+    definition: RenderParticleRenderDefinition,
+    particle: RenderParticleDatum,
+    diameter: f32, thinning: i16,
+    attached_to_first_person_weapon: bool) -> RenderParticleDrawParams {
+    let mut_result = render_particle_draw_params_empty()
+    if !(diameter > definition.lod_cutoff) { return mut_result }
+    mut_result.last_rendered = 1
+    let mut_fade: f32 = 1.0
+    let mut_scale = (particle.radius + particle.radius) *
+        definition.runtime_oo_width
+    if diameter < definition.minimum_pixels && diameter > 0.0 {
+        mut_scale = (definition.minimum_pixels / diameter) * mut_scale
+    }
+    if definition.fade_in_time > 0.0 &&
+        particle.age < definition.fade_in_time {
+        mut_fade = particle.age / definition.fade_in_time
+    }
+    let remaining_life = particle.lifespan - particle.age
+    if definition.fade_out_time > 0.0 &&
+        remaining_life < definition.fade_out_time {
+        mut_fade *= remaining_life / definition.fade_out_time
+    }
+    let mut_flags: u32 = 0
+    if (particle.flags & RENDER_PARTICLE_FLAG_U_MIRROR) != 0 {
+        mut_flags |= 1u32 << BUILD_SPRITE_U_MIRROR_BIT.to_u32()
+    }
+    if (particle.flags & RENDER_PARTICLE_FLAG_V_MIRROR) != 0 {
+        mut_flags |= 1u32 << BUILD_SPRITE_V_MIRROR_BIT.to_u32()
+    }
+    let kept = thinning <= 1 || attached_to_first_person_weapon ||
+        particle.object_index != RENDER_PARTICLE_NONE ||
+        render_tuning_particle_kept(particle.particle_index, thinning)
+    mut_result.drawn = if kept { 1 } else { 0 }
+    mut_result.scale = mut_scale
+    mut_result.fade = mut_fade
+    mut_result.flags = mut_flags
+    mut_result.radius = particle.radius
+    mut_result
+}
+
+// render_particles collection pass: filters the particle pool to visible
+// particles, builds the sort keys and counts loose particles for thinning.
+// Returns (visible_count, loose_count); out may be shorter than the visible
+// set, in which case only out's capacity is kept.
+pub fn render_particles_collect(particles: [RenderParticleDatum],
+                                local_player_index: i16,
+                                local_player_is_first_person: bool,
+                                mut out: [RenderParticleSortKey])
+    -> (i32, i32) {
+    let mut_selected_local: i32 = local_player_index.to_i32()
+    if local_player_index == RENDER_PARTICLE_NONE.to_i16() ||
+        !local_player_is_first_person {
+        mut_selected_local = RENDER_PARTICLE_LOCAL_PLAYER_NONE
+    }
+    let mut_visible_count: i32 = 0
+    let mut_loose_count: i32 = 0
+    let mut_index: u64 = 0
+    while mut_index < particles.len() {
+        let particle = particles[mut_index]
+        let owned = particle.local_player_index.to_i32() ==
+            mut_selected_local
+        let mut_visible = particle.location_visible != 0
+        if mut_visible && (particle.flags &
+            RENDER_PARTICLE_FLAG_DONT_DRAW_FIRST_PERSON) != 0 && owned {
+            mut_visible = false
+        }
+        if mut_visible && (particle.flags &
+            RENDER_PARTICLE_FLAG_DONT_DRAW_THIRD_PERSON) != 0 && !owned {
+            mut_visible = false
+        }
+        if mut_visible && (mut_visible_count.to_u64() < out.len()) {
+            let attached = owned && (particle.flags &
+                RENDER_PARTICLE_FLAG_DONT_DRAW_THIRD_PERSON) != 0
+            out[mut_visible_count.to_u64()] = RenderParticleSortKey {
+                particle_index: particle.particle_index,
+                definition_index: particle.definition_index,
+                cluster_index: particle.cluster_index,
+                attached_to_first_person_weapon:
+                    if attached { 1 } else { 0 },
+                pad: 0, pad2: 0,
+            }
+            if !attached && particle.object_index ==
+                RENDER_PARTICLE_NONE {
+                mut_loose_count += 1
+            }
+            mut_visible_count += 1
+        }
+        mut_index += 1
+    }
+    (mut_visible_count, mut_loose_count)
+}
+
+test "particle sort, comparison and grouping match the C order" {
+    let left = RenderParticleSortKey {
+        particle_index: 1, definition_index: 5, cluster_index: 2,
+        attached_to_first_person_weapon: 0, pad: 0, pad2: 0,
+    }
+    let right = RenderParticleSortKey {
+        particle_index: 2, definition_index: 5, cluster_index: 3,
+        attached_to_first_person_weapon: 0, pad: 0, pad2: 0,
+    }
+    assert compare_rendered_particles(left, right) < 0
+    assert compare_rendered_particles(right, left) > 0
+    let particles: [RenderParticleSortKey; 4] = [
+        RenderParticleSortKey {
+            particle_index: 0, definition_index: 2, cluster_index: 1,
+            attached_to_first_person_weapon: 1, pad: 0, pad2: 0,
+        },
+        RenderParticleSortKey {
+            particle_index: 1, definition_index: 1, cluster_index: 3,
+            attached_to_first_person_weapon: 0, pad: 0, pad2: 0,
+        },
+        RenderParticleSortKey {
+            particle_index: 2, definition_index: 2, cluster_index: 1,
+            attached_to_first_person_weapon: 0, pad: 0, pad2: 0,
+        },
+        RenderParticleSortKey {
+            particle_index: 3, definition_index: 1, cluster_index: 2,
+            attached_to_first_person_weapon: 0, pad: 0, pad2: 0,
+        },
+    ]
+    let scratch: [RenderParticleSortKey; 4] = [
+        render_particle_sort_key_empty(); 4
+    ]
+    assert rendered_particles_sort(mut particles, mut scratch, 4)
+    assert particles[0].definition_index == 1 &&
+        particles[0].cluster_index == 2
+    assert particles[1].definition_index == 1 &&
+        particles[1].cluster_index == 3
+    assert particles[2].definition_index == 2 &&
+        particles[2].cluster_index == 1 &&
+        particles[2].attached_to_first_person_weapon == 0
+    assert particles[3].attached_to_first_person_weapon == 1
+    let groups: [i32; 8] = [0; 8]
+    assert render_particles_group_runs(particles, 4, mut groups) == 4
+    assert groups[0] == 1 && groups[1] == 1 && groups[2] == 1 &&
+        groups[3] == 1
+}
+
+test "particle run keys, cut planning and part bounds" {
+    let depths: [f32; 4] = [1.0, 2.0, 3.0, 4.0]
+    assert render_particles_run_key(0.5, depths, 4) == 0
+    assert render_particles_run_key(1.0, depths, 4) == 0
+    assert render_particles_run_key(2.5, depths, 4) == 2
+    assert render_particles_run_key(9.0, depths, 4) == 4
+    let keys: [i16; 4] = [0, 2, 0, -1]
+    let counts: [i16; 4] = [0; 4]
+    let order: [i16; 4] = [0; 4]
+    let part_ends: [i16; 4] = [0; 4]
+    let parts = render_particles_cut_run(keys, 4, 2, 4, mut counts,
+        mut order, mut part_ends)
+    assert parts == 2
+    assert order[0] == 0 && order[1] == 2 && order[2] == 1
+    assert part_ends[0] == 2 && part_ends[1] == 3
+    // Too many parts collapses to one run in original order.
+    let parts_collapsed = render_particles_cut_run(keys, 4, 2, 1, mut counts,
+        mut order, mut part_ends)
+    assert parts_collapsed == 1 && order[0] == 0 && order[1] == 1 &&
+        order[2] == 2 && part_ends[0] == 3
+    assert render_particles_maximum_part_count(10, 10, 2, 1, 4) == 3
+    assert render_particles_maximum_part_count(1, 0, 2, 1, 4) == 1
+    assert render_particles_part_group_bound(3, true) == 3
+    assert render_particles_part_group_bound(20, true) == 8
+    assert render_particles_part_group_bound(3, false) == 1
+}
+
+test "particle visibility collection and draw parameters" {
+    let particle = render_particle_datum_empty()
+    particle.particle_index = 5
+    particle.definition_index = 2
+    particle.cluster_index = 3
+    particle.local_player_index = 0
+    particle.location_visible = 1
+    particle.object_index = -1
+    particle.radius = 0.5
+    particle.age = 0.5
+    particle.lifespan = 2.0
+    let second = render_particle_datum_empty()
+    second.particle_index = 6
+    second.local_player_index = 1
+    second.location_visible = 1
+    second.flags = RENDER_PARTICLE_FLAG_DONT_DRAW_FIRST_PERSON
+    let particles: [RenderParticleDatum; 2] = [particle, second]
+    let out: [RenderParticleSortKey; 4] = [render_particle_sort_key_empty(); 4]
+    let collected = render_particles_collect(particles, 0, true, mut out)
+    // The second particle belongs to player 1 (not owned) and its
+    // dont-draw-first-person flag only applies to its owner, so both show.
+    assert collected.0 == 2 && collected.1 == 2
+    let owned: [RenderParticleDatum; 2] = [
+        particle,
+        RenderParticleDatum {
+            particle_index: 6, definition_index: 2, cluster_index: 3,
+            local_player_index: 0, node_index: 0, sequence_index: 0,
+            frame_index: 0, flags: RENDER_PARTICLE_FLAG_DONT_DRAW_FIRST_PERSON,
+            object_index: -1, location_visible: 1, pad: [0, 0, 0],
+            position: cam_zero_point(), direction: cam_zero_vector(),
+            rotation: 0.0, age: 0.5, lifespan: 2.0, radius: 0.5,
+            color: RENDER_COLOR_WHITE,
+        },
+    ]
+    let owned_collected = render_particles_collect(owned, 0, true, mut out)
+    assert owned_collected.0 == 1 && owned_collected.1 == 1
+    let definition = render_particle_render_definition_empty()
+    definition.lod_cutoff = 0.1
+    definition.runtime_oo_width = 0.25
+    definition.minimum_pixels = 2.0
+    definition.fade_in_time = 1.0
+    definition.fade_out_time = 1.0
+    let params = render_particle_draw_params(definition, particle, 1.0, 1,
+        false)
+    assert params.last_rendered == 1 && params.drawn == 1
+    assert params.scale == 0.5 // (0.5+0.5)*0.25 * (2.0/1.0)
+    assert params.fade == 0.5
+    let culled = render_particle_draw_params(definition, particle, 0.05, 1,
+        false)
+    assert culled.last_rendered == 0 && culled.drawn == 0
+    let thinned = render_particle_draw_params(definition, particle, 1.0, 4,
+        false)
+    assert thinned.drawn == 0 || render_tuning_particle_kept(5, 4)
+    assert local_player_is_first_person(true, false, false)
+    assert local_player_is_first_person(false, true, true)
+    assert !local_player_is_first_person(false, true, false)
+}
+
+test "particle placement, edge fade and model policy" {
+    let particle = render_particle_datum_empty()
+    particle.position = cam_point3(1.0, 0.0, 0.0)
+    particle.direction = cam_vector3(0.0, 1.0, 0.0)
+    particle.object_index = 7
+    let matrix = cam_matrix4x3_from_point_and_vectors(
+        cam_point3(10.0, 20.0, 30.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+    let placed = render_particle_place(particle, false, matrix, true,
+        cam_zero_point())
+    assert placed.0 && placed.1.x == 11.0 && placed.1.y == 20.0 + 0.0
+    let deleted = render_particle_place(particle, false, matrix, false,
+        cam_zero_point())
+    assert !deleted.0
+    let free = render_particle_datum_empty()
+    free.direction = cam_vector3(0.0, 0.0, 1.0)
+    let free_placed = render_particle_place(free, false, matrix, true,
+        cam_point3(4.0, 5.0, 6.0))
+    assert free_placed.0 && free_placed.1.x == 4.0 &&
+        free_placed.2.k == 1.0
+    let share = render_particle_edge_share(true, 0.0, 90.0, 0.5)
+    assert std.f32.abs(share - 0.3333333) < 0.001
+    assert render_particle_edge_share(false, 0.0, 90.0, 0.5) == 1.0
+    let edge_fade = render_particle_edge_fade(
+        RENDER_PARTICLE_SPRITE_ORIENTATION_PARALLEL,
+        cam_matrix4x3_from_point_and_vectors(cam_zero_point(),
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)),
+        cam_point3(0.0, 0.0, -5.0), cam_vector3(0.0, 0.0, 1.0),
+        false, 0.0, 90.0)
+    assert edge_fade == 1.0
+    let policy = render_particle_model_policy(true, 5, 1, 3, 6)
+    assert policy.usable == 1 && policy.triangle_count == 2 &&
+        policy.vertex_quads == 8
+    assert render_particle_model_policy(false, 5, 1, 3, 6).usable == 0
+    assert render_particle_model_face_culled(1, 0.5)
+    assert !render_particle_model_face_culled(1, -0.5)
+    assert render_particle_model_is_culled(1, false)
+    assert !render_particle_model_is_culled(1, true)
+    let pos = render_particle_model_vertex_position(cam_point3(1.0, 2.0, 3.0),
+        1.0, 2.0, 3.0, 0.5)
+    assert pos.x == 1.5 && pos.y == 3.0 && pos.z == 4.5
+    let uv = render_particle_model_vertex_texture(0.0, 0.0, 1.0, 2.0,
+        0.5, 0.25)
+    assert uv.x == 0.5 && uv.y == 0.5
+    assert render_particle_model_alpha(RENDER_COLOR_WHITE, 0.5, true, false) ==
+        127.5
+}

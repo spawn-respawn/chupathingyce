@@ -1,11 +1,17 @@
 namespace chupa.halo
 
 // Breakable surface vitality/flag policy (port of
-// games/halo/physics/breakable_surfaces.c). Structure/effect/network hooks
-// are explicit callbacks; surface vitality, flags and damage math match.
+// games/halo/physics/breakable_surfaces.c). Surface indices, vitality, flags,
+// damage and area-of-effect math are pure. Structure/effect/network hooks
+// (tag lookups, breakable_surface_effect shards, sound, co-op note,
+// render) stay explicit callbacks/host boundaries.
 
 pub const MAXIMUM_BREAKABLE_SURFACES_PER_MAP: u32 = 256
 pub const MAXIMUM_BREAKABLE_SURFACE_FLAG_BYTES: u32 = 32
+pub const MAXIMUM_BREAKABLE_SURFACE_QUEUE_SIZE: u32 = 1024
+pub const MAXIMUM_PARTICLE_EFFECTS_PER_BREAKABLE_SURFACE_DEFINITION: u32 = 8
+pub const BREAKABLE_SURFACE_PARTICLE_EFFECT_COLOR_INTERPOLATE_IN_HSV: u32 = 1 << 0
+pub const BREAKABLE_SURFACE_PARTICLE_EFFECT_COLOR_INTERPOLATE_ALONG_FARTHEST_HUE_PATH: u32 = 1 << 1
 
 @repr(C) @derive(Copy)
 pub struct BreakableSurfaceDatum { vitality: f32 }
@@ -46,6 +52,30 @@ pub fn breakable_surface_extant(state: BreakableSurfacesState,
     let i = index.to_u32()
     let word = state.flags[(i >> 3).to_u64()].to_u32()
     (word & (1u32 << (i & 7))) != 0
+}
+
+pub fn breakable_surfaces_dispose_from_old_map(
+    mut state: BreakableSurfacesState) {
+    // Caller-owned state has nothing to release; retained for the C map
+    // lifecycle adapter (breakable_surfaces.c).
+}
+
+pub fn breakable_surfaces_reset(mut state: BreakableSurfacesState) {
+    breakable_surfaces_initialize_for_new_map(mut state)
+}
+
+pub fn breakable_surface_index_valid(index: i16) -> bool {
+    index >= 0 && index.to_u32() < MAXIMUM_BREAKABLE_SURFACES_PER_MAP
+}
+
+pub fn breakable_surface_flags_get(state: BreakableSurfacesState) -> [u8; 32] {
+    state.flags
+}
+
+pub fn breakable_surface_vitality(state: BreakableSurfacesState,
+                                  index: i16) -> f32 {
+    if !breakable_surface_index_valid(index) { return 1.0 }
+    state.vitality[index.to_u64()]
 }
 
 pub fn breakable_surface_plane_distance(plane_n: CameraVector3, plane_d: f32,
@@ -109,6 +139,23 @@ pub fn breakable_surface_area_of_effect(
     broken
 }
 
+// Clears a surface's extant bit and marks it broken (port of the pure part
+// of breakable_surface_port_break; the break effect, sound and co-op note
+// are host callbacks). Returns false if the surface was already broken or
+// out of range.
+pub fn breakable_surface_port_break(mut state: BreakableSurfacesState,
+                                    index: i16) -> bool {
+    if state.enabled == 0 || !breakable_surface_index_valid(index) ||
+        !breakable_surface_extant(state, index) { return false }
+    let i = index.to_u32()
+    state.vitality[index.to_u64()] = 0.0
+    let byte = (i >> 3).to_u64()
+    let old = state.flags[byte].to_u16()
+    let bit = (1u16 << (i & 7).to_u16())
+    state.flags[byte] = (old & (255u16 ^ bit)).to_u8()
+    true
+}
+
 @export("chupa_blood_halo_breakable_surfaces_initialize_for_new_map")
 pub fn ffi_breakable_surfaces_initialize_for_new_map(
     mut state: [BreakableSurfacesState]) {
@@ -136,4 +183,40 @@ test "breakable surfaces initialize, damage and break" {
     breakable_surfaces_enable(mut state, 0)
     assert !breakable_surface_damage(mut state, 3, 1.0, 100.0, 0.0, 1.0,
         100.0, { (index: i16) -> () => () })
+}
+
+test "breakable surfaces reset, flags and port break" {
+    let state = breakable_surfaces_state_empty()
+    breakable_surfaces_initialize_for_new_map(mut state)
+    assert breakable_surface_index_valid(0)
+    assert breakable_surface_index_valid(255)
+    assert !breakable_surface_index_valid(256)
+    assert !breakable_surface_index_valid(-1)
+    assert breakable_surface_vitality(state, 5) == 1.0
+    assert breakable_surface_vitality(state, 999) == 1.0
+    // Break surface 5, then confirm the extant bit and vitality change.
+    assert breakable_surface_port_break(mut state, 5)
+    assert !breakable_surface_extant(state, 5)
+    assert state.vitality[5] == 0.0
+    assert !breakable_surface_port_break(mut state, 5)
+    let flags = breakable_surface_flags_get(state)
+    assert (flags[0] & (1u8 << 5)) == 0
+    assert (flags[0] & (1u8 << 4)) != 0
+    // Reset restores every surface and flag.
+    breakable_surfaces_reset(mut state)
+    assert breakable_surface_extant(state, 5)
+    assert state.vitality[5] == 1.0
+    // Area of effect breaks surfaces within radius and reports the count.
+    let centroids: [CameraPoint3; 3] = [
+        cam_point3(0.0, 0.0, 0.0), cam_point3(10.0, 0.0, 0.0),
+        cam_point3(0.0, 4.0, 0.0),
+    ]
+    let radii: [f32; 3] = [1.0, 1.0, 1.0]
+    let broken = breakable_surface_area_of_effect(mut state,
+        cam_point3(0.0, 0.0, 0.0), 3.0, centroids, radii, 3,
+        { (index: i16) -> () => () })
+    assert broken == 2
+    assert !breakable_surface_extant(state, 0)
+    assert !breakable_surface_extant(state, 2)
+    assert breakable_surface_extant(state, 1)
 }

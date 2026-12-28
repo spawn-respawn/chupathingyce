@@ -2,8 +2,17 @@ namespace chupa.halo
 
 // Windows find-files and rename path policy (remaining behaviors from
 // games/halo/tags/files_windows.c). Host directory enumeration and OS
-// MoveFileA stay at the adapter boundary; tag_files.blood owns the shared
-// path/reference helpers reused here.
+// MoveFileA/CreateFileA/DeleteFileA/CreateDirectoryA/GetFileAttributesExA stay
+// at the adapter boundary; tag_files.blood and files.blood own the shared
+// path/reference and stream policy reused here.
+//
+// Explicit host boundaries (OS handles/calls with no pure Blood equivalent):
+// file_create, file_delete, file_rename, file_exists, file_read_only,
+// file_get_last_modification_date, and find_files_next's FindFirstFile/
+// FindNextFile handle walk. Their path validation and classification policy
+// is modeled by file_windows_find_* and file_windows_rename_path* above;
+// file_open/close/position/EOF/read/write are modeled over the caller-owned
+// FileStream in files.blood.
 
 pub const FILE_WINDOWS_FIND_SKIP: u32 = 0
 pub const FILE_WINDOWS_FIND_DESCEND: u32 = 1

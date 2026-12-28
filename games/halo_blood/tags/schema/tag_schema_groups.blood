@@ -32,7 +32,7 @@ fn tag_schema_name_equals(name: [u8], text: [u8]) -> bool {
         if name[index] != text[index] { return false }
         index += 1
     }
-    true
+    index == name.len() || name[index] == 0
 }
 
 pub fn tag_schema_stubbs_field_maximum(field_kind: u32, field_name: [u8],

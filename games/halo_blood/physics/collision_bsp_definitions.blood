@@ -11,6 +11,15 @@ pub const MAXIMUM_VERTICES_PER_COLLISION_BSP: u32 = 131072
 pub const MAXIMUM_VERTICES_PER_COLLISION_SURFACE: u32 = 8
 pub const MAXIMUM_EDGES_PER_COLLISION_SURFACE: u32 = 8
 
+// Real plane record used by the bsp3d plane table (games/halo math
+// real_plane3d). Designators in CollisionSurface index this table with the
+// sign in LONG_MIN negating the plane.
+@repr(C) @derive(Copy)
+pub struct CollisionPlane3 {
+    n: CameraVector3,
+    d: f32,
+}
+
 @repr(C) @derive(Copy)
 pub struct CollisionSurface {
     plane_designator: i32,

@@ -33,10 +33,11 @@ the 12k schema tables have a portable Blood model instead of duplicating C
      OS handles/enumeration remain host adapters.
    - `tag_files.blood`: `tag_files.c`/`tag_files.h` tag-name stripping.
 
-Still C: schema-specific check callbacks (deferred until Console/PC maps
-need them; MCC/Steam validation is covered by `mcc_validate.blood` and the
-generated tables), OS file handles, cache file loaders, address translation
-and map-runtime bootstrap.
+Schema-specific check callbacks and the tag validator dispatch are now ported
+across the Blood schema modules (`tag_schema_collision/effects/models/objects/
+render/scenario.blood` and `validation/tag_validate.blood`). Still host
+boundaries: OS file handles, cache file loaders, address translation and
+map-runtime bootstrap.
 
 `tools/c_to_blood_draft.py` generates reviewable Blood drafts from C files
 for mechanical sections. Drafts never overwrite verified modules and mark

@@ -2500,6 +2500,592 @@ pub fn sound_manager_channel_cache_miss_policy(
 }
 
 // ---------------------------------------------------------------------------
+// Remaining sound_manager.c policy and state transitions. Host handles own
+// tag/datum storage, sound-cache requests and the audio platform calls; these
+// functions implement the deterministic geometry, looping-sound, detail-sound
+// and voice-log rules extracted from the C unit (scaffolded from the converter
+// draft under build/c-drafts-mass3/games/halo/sound/sound_manager.c.draft.blood).
+
+pub const SND_MANAGER_TICKS_PER_SECOND: i32 = 30
+pub const SND_MANAGER_REAL_MAX: f32 = 3.4028235e38
+pub const SND_MANAGER_VOICES_LOG_INTERVAL_MILLISECONDS: i32 = 5000
+pub const SND_MANAGER_VOICES_LOG_TYPE_COUNT: i32 = 16
+pub const SND_MANAGER_SET_DEFINITION_KEEP: i16 = 0
+pub const SND_MANAGER_SET_DEFINITION_LIKE_SOURCE: i16 = 1
+pub const SND_MANAGER_SET_DEFINITION_LIKE_DEFINITION: i16 = 2
+
+@repr(C) @derive(Copy)
+pub struct SndManagerChannelLocationPlan {
+    valid: bool,
+    spatialized: bool,
+    location: SndManagerLocation,
+    obstruction: f32,
+    occlusion: f32,
+    attenuate_direct_path: bool,
+}
+
+fn snd_manager_cross_product(a: SndManagerVector3,
+                             b: SndManagerVector3) -> SndManagerVector3 {
+    SndManagerVector3 {
+        i: a.j * b.k - a.k * b.j,
+        j: a.k * b.i - a.i * b.k,
+        k: a.i * b.j - a.j * b.i,
+    }
+}
+
+// matrix4x3_from_point_and_vectors: the listener basis columns are
+// forward, left = up x forward and up; the inverse transform is their
+// transpose for vectors/normals and the translated point for positions.
+fn snd_manager_dot(a: SndManagerVector3, b: SndManagerVector3) -> f32 {
+    a.i * b.i + a.j * b.j + a.k * b.k
+}
+
+fn snd_manager_listener_left(listener: SndManagerListener) -> SndManagerVector3 {
+    snd_manager_cross_product(listener.up, listener.forward)
+}
+
+pub fn sound_manager_listener_relative_point(
+    listener: SndManagerListener,
+    position: SndManagerPoint3) -> SndManagerPoint3 {
+    let left = snd_manager_listener_left(listener)
+    let delta = SndManagerVector3 {
+        i: position.x - listener.position.x,
+        j: position.y - listener.position.y,
+        k: position.z - listener.position.z,
+    }
+    SndManagerPoint3 {
+        x: snd_manager_dot(listener.forward, delta),
+        y: snd_manager_dot(left, delta),
+        z: snd_manager_dot(listener.up, delta),
+    }
+}
+
+// matrix4x3_inverse_transform_vector in update_channels.
+pub fn sound_manager_listener_relative_vector(
+    listener: SndManagerListener,
+    vector: SndManagerVector3) -> SndManagerVector3 {
+    let left = snd_manager_listener_left(listener)
+    SndManagerVector3 {
+        i: snd_manager_dot(listener.forward, vector),
+        j: snd_manager_dot(left, vector),
+        k: snd_manager_dot(listener.up, vector),
+    }
+}
+
+// matrix4x3_inverse_transform_normal in update_channels.
+pub fn sound_manager_listener_relative_normal(
+    listener: SndManagerListener,
+    normal: SndManagerVector3) -> SndManagerVector3 {
+    sound_manager_listener_relative_vector(listener, normal)
+}
+
+// update_channels' absolute 3D source transform: inverse point/normal/vector,
+// then tick-extrapolated velocity minus the listener's velocity.
+pub fn sound_manager_listener_relative_location(
+    listener: SndManagerListener,
+    location: SndManagerLocation) -> SndManagerLocation {
+    let position = sound_manager_listener_relative_point(
+        listener, location.position)
+    let forward = sound_manager_listener_relative_normal(
+        listener, location.forward)
+    let local_velocity = sound_manager_listener_relative_vector(
+        listener, location.translational_velocity)
+    SndManagerLocation {
+        position: position,
+        forward: forward,
+        translational_velocity: SndManagerVector3 {
+            i: SND_MANAGER_TICKS_PER_SECOND.to_f32() * local_velocity.i -
+                listener.velocity.i,
+            j: SND_MANAGER_TICKS_PER_SECOND.to_f32() * local_velocity.j -
+                listener.velocity.j,
+            k: SND_MANAGER_TICKS_PER_SECOND.to_f32() * local_velocity.k -
+                listener.velocity.k,
+        },
+        game_location: location.game_location,
+    }
+}
+
+// update_channels' 3D set_channel_location branch. NONE spatialization only
+// produces a location when Halo 2's mono-44k mode places it at the listener's
+// origin; absolute sources need a valid listener.
+pub fn sound_manager_channel_3d_location_plan(
+    spatialization_mode: i16, listener: SndManagerListener,
+    source: SndManagerSource, mono_44k_enabled: bool,
+    global_origin: SndManagerPoint3,
+    global_forward: SndManagerVector3) -> SndManagerChannelLocationPlan {
+    let plan = SndManagerChannelLocationPlan {
+        valid: false,
+        spatialized: true,
+        location: snd_manager_location_empty(),
+        obstruction: source.obstruction,
+        occlusion: source.occlusion,
+        attenuate_direct_path: false,
+    }
+    if spatialization_mode == SND_MANAGER_SPATIALIZATION_NONE {
+        if mono_44k_enabled {
+            let location = snd_manager_location_empty()
+            location.position = global_origin
+            location.forward = global_forward
+            location.game_location.cluster_index = -1
+            plan.valid = true
+            plan.location = location
+            plan.obstruction = 0.0
+            plan.occlusion = 0.0
+        }
+        return plan
+    }
+    if spatialization_mode == SND_MANAGER_SPATIALIZATION_ABSOLUTE {
+        if !listener.valid { return plan }
+        plan.valid = true
+        plan.location = sound_manager_listener_relative_location(
+            listener, source.location)
+        plan.obstruction = source.obstruction
+        plan.occlusion = source.occlusion
+        plan.attenuate_direct_path = listener.underwater
+        return plan
+    }
+    if spatialization_mode == SND_MANAGER_SPATIALIZATION_RELATIVE {
+        plan.valid = true
+        plan.location = source.location
+        plan.obstruction = 0.0
+        plan.occlusion = 0.0
+        plan.attenuate_direct_path = false
+    }
+    plan
+}
+
+// update_channels' non-3D distance attenuation: absolute positions become
+// listener-relative first; relative and none use the authored position.
+pub fn sound_manager_channel_attenuation_fade(
+    spatialization_mode: i16, listener: SndManagerListener,
+    source_position: SndManagerPoint3, minimum_distance: f32,
+    maximum_distance: f32, fade: f32) -> f32 {
+    let relative = if spatialization_mode ==
+        SND_MANAGER_SPATIALIZATION_ABSOLUTE {
+        sound_manager_listener_relative_point(listener, source_position)
+    } else {
+        source_position
+    }
+    sound_manager_channels_attenuation_gain(relative.x, relative.y,
+        relative.z, minimum_distance, maximum_distance, fade)
+}
+
+// refresh_listener's underwater splash sound selection: slot 0 when entering
+// water, slot 1 when leaving it, or NONE when there is no splash or the state
+// did not change.
+pub fn sound_manager_listener_splash_slot(
+    was_underwater: bool, underwater: bool,
+    game_sound_count: i32) -> i32 {
+    if was_underwater == underwater { return -1 }
+    if underwater {
+        if game_sound_count > 0 { 0 } else { -1 }
+    } else if game_sound_count > 1 { 1 } else { -1 }
+}
+
+// sounds_leave_invalid_listeners: the valid-listener mask, first valid
+// listener (lowest index, because the C loop scans from the top down), and
+// the listener a sound moves to when its old listener left.
+pub fn sound_manager_valid_listener_mask(
+    listeners: [SndManagerListener]) -> u32 {
+    let mask: u32 = 0
+    let index: u64 = 0
+    while index < listeners.len() && index < 4 {
+        if listeners[index].valid {
+            mask |= 1u32 << index.to_u32()
+        }
+        index += 1
+    }
+    mask
+}
+
+pub fn sound_manager_first_valid_listener(valid_mask: u32) -> i16 {
+    let index: i32 = 0
+    while index < 4 {
+        if (valid_mask & (1u32 << index.to_u32())) != 0 {
+            return index.to_i16()
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn sound_manager_reassigned_listener(
+    current_listener: i16, valid_mask: u32) -> i16 {
+    let first = sound_manager_first_valid_listener(valid_mask)
+    if first == -1 { return current_listener }
+    if current_listener >= 0 && current_listener < 4 &&
+        (valid_mask & (1u32 << current_listener.to_u32())) != 0 {
+        current_listener
+    } else {
+        first
+    }
+}
+
+// detail_sound_random_offset and its two real_local_random_range calls.
+pub fn sound_manager_random_range(lower: f32, upper: f32,
+                                  random: f32) -> f32 {
+    lower + (upper - lower) * random
+}
+
+pub fn sound_manager_vector3_from_euler_angles(
+    pitch: f32, yaw: f32) -> SndManagerVector3 {
+    let cosine_pitch = std.f32.cos(pitch)
+    SndManagerVector3 {
+        i: std.f32.cos(yaw) * cosine_pitch,
+        j: std.f32.sin(yaw) * cosine_pitch,
+        k: std.f32.sin(pitch),
+    }
+}
+
+pub fn sound_manager_detail_offset(
+    distance_lower: f32, distance_upper: f32,
+    phi_lower: f32, phi_upper: f32,
+    theta_lower: f32, theta_upper: f32,
+    random_distance: f32, random_pitch: f32,
+    random_yaw: f32) -> SndManagerVector3 {
+    let distance = sound_manager_random_range(
+        distance_lower, distance_upper, random_distance)
+    if distance == 0.0 {
+        return SndManagerVector3 { i: 0.0, j: 0.0, k: 0.0 }
+    }
+    let pitch = sound_manager_random_range(
+        phi_lower, phi_upper, random_pitch)
+    let yaw = sound_manager_random_range(
+        theta_lower, theta_upper, random_yaw)
+    let direction = sound_manager_vector3_from_euler_angles(pitch, yaw)
+    SndManagerVector3 {
+        i: direction.i * distance,
+        j: direction.j * distance,
+        k: direction.k * distance,
+    }
+}
+
+// looping_sound_new's detail schedule and clamping to the datum's fixed
+// 32-detail, 4-track arrays.
+pub fn sound_manager_looping_sound_counts(
+    track_count: i32, detail_count: i32) -> (i32, i32) {
+    let tracks = if track_count < 0 { 0 }
+        else if track_count > 4 { 4 } else { track_count }
+    let details = if detail_count < 0 { 0 }
+        else if detail_count > 32 { 32 } else { detail_count }
+    (tracks, details)
+}
+
+pub fn sound_manager_detail_play_time(
+    render_time: i32, period_lower: f32, period_upper: f32,
+    scale_lower: f32, scale_upper: f32, scale: f32,
+    random: f32) -> i32 {
+    let base = sound_manager_random_range(
+        period_lower, period_upper, random)
+    let scaled = sound_manager_scale_value(
+        base, scale_lower, scale_upper, scale)
+    (scaled * 1000.0 + render_time.to_f32()).to_i32()
+}
+
+// process_looping_sounds: details fire strictly before the render time and
+// only when the detail names a sound.
+pub fn sound_manager_process_detail_due(
+    play_time: i32, render_time: i32, sound_present: bool) -> bool {
+    play_time < render_time && sound_present
+}
+
+pub fn sound_manager_looping_flip_flop_expired(
+    looping_flip_flop: bool, manager_flip_flop: bool) -> bool {
+    looping_flip_flop != manager_flip_flop
+}
+
+// A detail source starts relative when its loop is 2D (or absolute
+// otherwise), taking the detail's gain and the loop's scale.
+pub fn sound_manager_detail_source(
+    loop_spatialization_mode: i16, detail_gain: f32,
+    loop_scale: f32) -> SndManagerSource {
+    let source = snd_manager_source_empty()
+    source.spatialization_mode =
+        sound_manager_detail_source_spatialization(loop_spatialization_mode)
+    source.gain = detail_gain
+    source.scale = loop_scale
+    source
+}
+
+// track_loop_track_sound: attached looping tracks inherit the loop's source.
+pub fn sound_manager_track_loop_track_source(
+    looping_sound_exists: bool, looping_source: SndManagerSource,
+    mut source: [SndManagerSource]) -> bool {
+    if !looping_sound_exists || source.len() == 0 { return false }
+    source[0] = looping_source
+    true
+}
+
+// track_loop_impulse_sound: detail impulses copy obstruction/occlusion and,
+// when the loop is spatialized, its forward, velocity and game location. The
+// tracking offset replaces the local position, and absolute detail sources
+// add the loop's position.
+pub fn sound_manager_track_loop_impulse_source(
+    looping_sound_exists: bool, looping_source: SndManagerSource,
+    position_offset: SndManagerPoint3,
+    global_forward: SndManagerVector3,
+    mut source: [SndManagerSource]) -> bool {
+    if !looping_sound_exists || source.len() == 0 { return false }
+    let current = source[0]
+    current.obstruction = looping_source.obstruction
+    current.occlusion = looping_source.occlusion
+    if looping_source.spatialization_mode != SND_MANAGER_SPATIALIZATION_NONE {
+        current.location.translational_velocity =
+            looping_source.location.translational_velocity
+        current.location.forward = looping_source.location.forward
+        current.location.game_location = looping_source.location.game_location
+    } else {
+        current.location.forward = global_forward
+        current.location.translational_velocity =
+            SndManagerVector3 { i: 0.0, j: 0.0, k: 0.0 }
+    }
+    current.location.position = position_offset
+    if current.spatialization_mode == SND_MANAGER_SPATIALIZATION_ABSOLUTE {
+        current.location.position.x += looping_source.location.position.x
+        current.location.position.y += looping_source.location.position.y
+        current.location.position.z += looping_source.location.position.z
+    }
+    source[0] = current
+    true
+}
+
+// looping_sound_find: first live loop with the matching identifier.
+pub fn sound_manager_looping_sound_find(
+    identifiers: [i32], identifier: i32) -> i32 {
+    let index: u64 = 0
+    while index < identifiers.len() {
+        if identifiers[index] == identifier { return index.to_i32() }
+        index += 1
+    }
+    -1
+}
+
+// sound_set_definition_begin: only a changed definition stores a pending
+// next_definition_index.
+pub fn sound_manager_set_definition_begin(
+    current_definition: i32, pending_next_definition: i32,
+    requested_definition: i32) -> i32 {
+    if current_definition != requested_definition {
+        requested_definition
+    } else {
+        pending_next_definition
+    }
+}
+
+// sound_set_definition_end's instance-limit selection order: source limit
+// takes precedence over definition limit, and neither means keep the voice.
+pub fn sound_manager_set_definition_end_select(
+    summary: SndManagerChannelSummary) -> i16 {
+    if summary.like_source_count >= summary.maximum_source_instance_count {
+        return SND_MANAGER_SET_DEFINITION_LIKE_SOURCE
+    }
+    if summary.like_definition_count >= summary.maximum_instance_count {
+        return SND_MANAGER_SET_DEFINITION_LIKE_DEFINITION
+    }
+    SND_MANAGER_SET_DEFINITION_KEEP
+}
+
+// update_channel_for_looping_sound's pitch-range crossfade gate.
+pub fn sound_manager_looping_pitch_range_should_crossfade(
+    sound_type: i16, fade_start_time: i32, fade_stop_time: i32,
+    fade_interpolation_end: f32, current_range_index: i16,
+    selected_range_index: i16, channel_is_primary: bool,
+    idling: bool) -> bool {
+    sound_type == SND_MANAGER_SOUND_LOOP_TRACK &&
+        (fade_start_time == fade_stop_time ||
+            fade_interpolation_end != 0.0) &&
+        selected_range_index != current_range_index &&
+        selected_range_index != -1 &&
+        channel_is_primary && !idling
+}
+
+// update_channel_for_looping_sound's next-permutation gate: stop tracks never
+// queue another; a start track with fade-in-at-start waits one update; queued
+// channels only advance when waiting for cache or when a next definition is
+// pending after the current chain ends.
+pub fn sound_manager_looping_should_advance(
+    sound_type: i16, track_fade_in_at_start: bool,
+    channel_state: i16, waiting_for_cache: bool,
+    playing_next_permutation_none: bool,
+    next_definition_present: bool) -> bool {
+    if sound_type == SND_MANAGER_SOUND_STOP_TRACK { return false }
+    if sound_type == SND_MANAGER_SOUND_START_TRACK &&
+        track_fade_in_at_start {
+        return false
+    }
+    channel_state != SND_MANAGER_CHANNEL_STATE_QUEUED ||
+        waiting_for_cache ||
+        (channel_state == SND_MANAGER_CHANNEL_STATE_QUEUED &&
+            playing_next_permutation_none && next_definition_present)
+}
+
+// When a queued permutation has no linked next index and no next definition
+// is pending, start tracks become loop tracks and stopping tracks become
+// stop tracks.
+pub fn sound_manager_looping_advance_type(
+    sound_type: i16, next_definition_absent: bool,
+    next_permutation_absent: bool) -> i16 {
+    if !next_definition_absent || !next_permutation_absent {
+        return sound_type
+    }
+    if sound_type == SND_MANAGER_SOUND_START_TRACK {
+        SND_MANAGER_SOUND_LOOP_TRACK
+    } else if sound_type == SND_MANAGER_SOUND_STOPPING_TRACK {
+        SND_MANAGER_SOUND_STOP_TRACK
+    } else {
+        sound_type
+    }
+}
+
+// update_channel_for_impulse_sound's split-by-loader continuation gate.
+pub fn sound_manager_split_loader_next(
+    definition_flags: u32, has_playing_permutation: bool,
+    has_queued_permutation: bool, pitch_range_count: i32,
+    pitch_range_index: i16, permutation_count: i32,
+    playing_next_permutation_index: i16,
+    cache_request_succeeded: bool) -> i16 {
+    if (definition_flags &
+            SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER) == 0 ||
+        !has_playing_permutation || has_queued_permutation ||
+        pitch_range_count <= 0 || pitch_range_index < 0 ||
+        pitch_range_index.to_i32() >= pitch_range_count ||
+        permutation_count <= 0 ||
+        playing_next_permutation_index < 0 ||
+        playing_next_permutation_index.to_i32() >= permutation_count ||
+        !cache_request_succeeded {
+        return -1
+    }
+    playing_next_permutation_index
+}
+
+// sound_stop_impulse_by_source_and_definition: first impulse datum matching
+// both identifiers.
+pub fn sound_manager_stop_impulse_select(
+    sounds: [SndManagerSoundSnapshot], source_identifier: i32,
+    definition_index: i32) -> i32 {
+    let index: u64 = 0
+    while index < sounds.len() {
+        let sound = sounds[index]
+        if sound.sound_type == SND_MANAGER_SOUND_IMPULSE &&
+            sound.source_identifier == source_identifier &&
+            sound.definition_index == definition_index {
+            return index.to_i32()
+        }
+        index += 1
+    }
+    -1
+}
+
+// sound_definition_playing: a sound datum plays the definition or is about
+// to play it as its next_definition_index.
+pub fn sound_manager_definition_playing(
+    definitions: [i32], next_definitions: [i32],
+    definition_index: i32) -> bool {
+    let index: u64 = 0
+    while index < definitions.len() {
+        if definitions[index] == definition_index {
+            return true
+        }
+        if index < next_definitions.len() &&
+            next_definitions[index] == definition_index {
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+// sound_scale_random_value: random base within [lower, upper], then scaled
+// by the zero/one modifiers.
+pub fn sound_manager_scale_random_value(
+    base_lower_bound: f32, base_upper_bound: f32,
+    lower_bound_modifier: f32, upper_bound_modifier: f32,
+    scale: f32, random: f32) -> f32 {
+    let base = sound_manager_random_range(
+        base_lower_bound, base_upper_bound, random)
+    sound_manager_scale_value(base, lower_bound_modifier,
+        upper_bound_modifier, scale)
+}
+
+// sound_new_impulse's pitch, after the random pitch bounds and modifiers.
+pub fn sound_manager_impulse_pitch(
+    random_pitch_lower: f32, random_pitch_upper: f32,
+    zero_pitch_modifier: f32, one_pitch_modifier: f32,
+    scale: f32, random: f32) -> f32 {
+    sound_manager_scale_random_value(random_pitch_lower,
+        random_pitch_upper, zero_pitch_modifier, one_pitch_modifier,
+        scale, random)
+}
+
+// sound_new_impulse: travel-time threshold sets the delayed start time and
+// delayed flag together.
+pub fn sound_manager_impulse_start_time(
+    render_time: i32, travel_milliseconds: i32) -> (i32, bool) {
+    if sound_manager_travel_delayed(travel_milliseconds) {
+        (render_time + travel_milliseconds, true)
+    } else {
+        (render_time, false)
+    }
+}
+
+// sound_delete / sound_try_and_get guards.
+pub fn sound_manager_sound_delete_allowed(
+    playing_channel_index: i32) -> bool {
+    playing_channel_index == -1
+}
+
+pub fn sound_manager_platform_supported(
+    platform_code: i16, platform_definition_present: bool,
+    definition_platform_code: i16) -> bool {
+    platform_code >= 0 && platform_code < 2 &&
+        platform_definition_present &&
+        definition_platform_code == platform_code
+}
+
+// sound_voices_count: channels of a type and how many hold a sound.
+pub fn sound_manager_voice_counts(
+    channels: [SndManagerChannelDatum],
+    channel_type_flags: i16) -> (i32, i32) {
+    let count: i32 = 0
+    let busy: i32 = 0
+    let index: u64 = 0
+    while index < channels.len() {
+        if channels[index].type_flags == channel_type_flags {
+            count += 1
+            if channels[index].sound_index != -1 { busy += 1 }
+        }
+        index += 1
+    }
+    (count, busy)
+}
+
+// sound_voices_full_log's rate limit: first line always, then at most one
+// every five seconds per channel type.
+pub fn sound_manager_voice_log_should_emit(
+    already_told: bool, last_time: i32, now: i32) -> bool {
+    !already_told ||
+        now - last_time >= SND_MANAGER_VOICES_LOG_INTERVAL_MILLISECONDS
+}
+
+// sound_manager_channel_definition_index: the definition played by a channel,
+// or NONE when the channel is empty or its sound datum is gone.
+pub fn sound_manager_channel_definition_index(
+    channels: [SndManagerChannelDatum],
+    sounds: [SndManagerSoundSnapshot], channel_index: i16) -> i32 {
+    if channel_index < 0 ||
+        channel_index.to_u64() >= channels.len() ||
+        channel_index.to_u32() >= SND_MANAGER_MAXIMUM_SOUND_CHANNELS {
+        return -1
+    }
+    let sound_index = channels[channel_index.to_u64()].sound_index
+    if sound_index == -1 || sound_index < 0 ||
+        sound_index.to_u64() >= sounds.len() {
+        return -1
+    }
+    sounds[sound_index.to_u64()].definition_index
+}
+
+// ---------------------------------------------------------------------------
 // C ABI bridge for wiring sound/sound_manager.c to Blood.
 
 @export("chupa_blood_halo_sound_manager_state_empty")
@@ -3134,4 +3720,349 @@ test "sound manager source audible select and split" {
     assert near.distance_squared == 25.0
     assert sound_manager_source_audible_occlusion_blocks(1.0)
     assert !sound_manager_source_audible_occlusion_blocks(0.9)
+}
+
+test "sound manager listener transforms and channel locations" {
+    let listener = snd_manager_listener_empty()
+    listener.valid = true
+    listener.position = snd_manager_point3(5.0, 0.0, 0.0)
+    let local_point = sound_manager_listener_relative_point(
+        listener, snd_manager_point3(5.0, 10.0, 0.0))
+    assert local_point.x > 9.99 && local_point.x < 10.01
+    assert local_point.y > -0.01 && local_point.y < 0.01
+    assert local_point.z > -0.01 && local_point.z < 0.01
+    let local_normal = sound_manager_listener_relative_normal(
+        listener, snd_manager_vector3(0.0, 1.0, 0.0))
+    assert local_normal.i > 0.99 && local_normal.j == 0.0
+    let location = snd_manager_location_empty()
+    location.position = snd_manager_point3(5.0, 10.0, 0.0)
+    location.forward = snd_manager_vector3(0.0, 1.0, 0.0)
+    location.translational_velocity = snd_manager_vector3(0.0, 1.0, 0.0)
+    location.game_location.cluster_index = 3
+    listener.velocity = snd_manager_vector3(0.5, 0.0, 0.0)
+    let relative = sound_manager_listener_relative_location(
+        listener, location)
+    assert relative.position.x > 9.99 && relative.position.y > -0.01
+    assert relative.forward.i > 0.99 && relative.forward.j == 0.0
+    assert relative.translational_velocity.i > 29.49 &&
+        relative.translational_velocity.i < 29.51 &&
+        relative.translational_velocity.j == 0.0
+    assert relative.game_location.cluster_index == 3
+
+    let source = snd_manager_source_empty()
+    source.spatialization_mode = SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    source.location.position = snd_manager_point3(5.0, 10.0, 0.0)
+    source.location.forward = snd_manager_vector3(0.0, 1.0, 0.0)
+    source.obstruction = 0.25
+    source.occlusion = 0.5
+    listener.underwater = true
+    let plan = sound_manager_channel_3d_location_plan(
+        SND_MANAGER_SPATIALIZATION_ABSOLUTE, listener, source, false,
+        snd_manager_point3(0.0, 0.0, 0.0),
+        snd_manager_vector3(0.0, 1.0, 0.0))
+    assert plan.valid && plan.spatialized
+    assert plan.location.position.x > 9.99
+    assert plan.obstruction == 0.25 && plan.occlusion == 0.5
+    assert plan.attenuate_direct_path
+    let invalid = snd_manager_listener_empty()
+    let invalid_plan = sound_manager_channel_3d_location_plan(
+        SND_MANAGER_SPATIALIZATION_ABSOLUTE, invalid, source, false,
+        snd_manager_point3(0.0, 0.0, 0.0),
+        snd_manager_vector3(0.0, 1.0, 0.0))
+    assert !invalid_plan.valid
+    let none_plan = sound_manager_channel_3d_location_plan(
+        SND_MANAGER_SPATIALIZATION_NONE, listener, source, false,
+        snd_manager_point3(0.0, 0.0, 0.0),
+        snd_manager_vector3(0.0, 1.0, 0.0))
+    assert !none_plan.valid
+    let h2_none_plan = sound_manager_channel_3d_location_plan(
+        SND_MANAGER_SPATIALIZATION_NONE, listener, source, true,
+        snd_manager_point3(1.0, 2.0, 3.0),
+        snd_manager_vector3(0.0, 1.0, 0.0))
+    assert h2_none_plan.valid
+    assert h2_none_plan.location.position.x == 1.0
+    assert h2_none_plan.obstruction == 0.0 &&
+        h2_none_plan.occlusion == 0.0
+    assert !h2_none_plan.attenuate_direct_path
+    let relative_plan = sound_manager_channel_3d_location_plan(
+        SND_MANAGER_SPATIALIZATION_RELATIVE, listener, source, false,
+        snd_manager_point3(0.0, 0.0, 0.0),
+        snd_manager_vector3(0.0, 1.0, 0.0))
+    assert relative_plan.valid
+    assert relative_plan.location.position.x == 5.0
+    assert relative_plan.obstruction == 0.0 &&
+        relative_plan.occlusion == 0.0
+
+    listener.underwater = false
+    listener.velocity = snd_manager_vector3(0.0, 0.0, 0.0)
+    let absolute_fade = sound_manager_channel_attenuation_fade(
+        SND_MANAGER_SPATIALIZATION_ABSOLUTE, listener,
+        snd_manager_point3(5.0, 5.0, 0.0), 0.0, 10.0, 1.0)
+    assert absolute_fade > 0.499 && absolute_fade < 0.501
+    let relative_fade = sound_manager_channel_attenuation_fade(
+        SND_MANAGER_SPATIALIZATION_RELATIVE, listener,
+        snd_manager_point3(3.0, 4.0, 0.0), 0.0, 10.0, 0.8)
+    assert relative_fade > 0.399 && relative_fade < 0.401
+
+    assert sound_manager_listener_splash_slot(false, true, 2) == 0
+    assert sound_manager_listener_splash_slot(false, true, 0) == -1
+    assert sound_manager_listener_splash_slot(true, false, 2) == 1
+    assert sound_manager_listener_splash_slot(true, false, 1) == -1
+    assert sound_manager_listener_splash_slot(true, true, 2) == -1
+}
+
+test "sound manager detail geometry schedule and clipping" {
+    assert sound_manager_random_range(2.0, 6.0, 0.5) == 4.0
+    let forward = sound_manager_vector3_from_euler_angles(0.0, 0.0)
+    assert forward.i > 0.999 && forward.j == 0.0 && forward.k == 0.0
+    let up = sound_manager_vector3_from_euler_angles(1.5707964, 0.0)
+    assert up.i > -0.0001 && up.i < 0.0001 && up.k > 0.999
+    let zero = sound_manager_detail_offset(
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.5)
+    assert zero.i == 0.0 && zero.j == 0.0 && zero.k == 0.0
+    let offset = sound_manager_detail_offset(
+        2.0, 2.0, 1.5707964, 1.5707964, 0.0, 0.0, 0.5, 0.5, 0.5)
+    assert offset.i > -0.001 && offset.i < 0.001
+    assert offset.k > 1.999 && offset.k < 2.001
+    let horizontal = sound_manager_detail_offset(
+        3.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.5)
+    assert horizontal.i > 2.999 && horizontal.j == 0.0
+    assert sound_manager_detail_play_time(
+        100, 0.5, 0.5, 1.0, 1.0, 1.0, 0.5) == 600
+    assert sound_manager_detail_play_time(
+        100, 0.5, 1.5, 1.0, 1.0, 1.0, 0.5) == 1100
+    assert sound_manager_detail_play_time(
+        100, 0.5, 0.5, 0.5, 1.5, 2.0, 0.5) == 1350
+    let counts = sound_manager_looping_sound_counts(7, 40)
+    assert counts.0 == 4 && counts.1 == 32
+    let negative = sound_manager_looping_sound_counts(-2, -1)
+    assert negative.0 == 0 && negative.1 == 0
+    assert sound_manager_process_detail_due(99, 100, true)
+    assert !sound_manager_process_detail_due(100, 100, true)
+    assert !sound_manager_process_detail_due(99, 100, false)
+    assert sound_manager_looping_flip_flop_expired(true, false)
+    assert !sound_manager_looping_flip_flop_expired(true, true)
+    let detail = sound_manager_detail_source(
+        SND_MANAGER_SPATIALIZATION_NONE, 0.25, 0.75)
+    assert detail.spatialization_mode == SND_MANAGER_SPATIALIZATION_RELATIVE
+    assert detail.gain == 0.25 && detail.scale == 0.75
+    let detail_abs = sound_manager_detail_source(
+        SND_MANAGER_SPATIALIZATION_ABSOLUTE, 0.5, 0.25)
+    assert detail_abs.spatialization_mode == SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    assert detail_abs.gain == 0.5 && detail_abs.scale == 0.25
+}
+
+test "sound manager track loop sources and looping voice policy" {
+    let loop_source = snd_manager_source_empty()
+    loop_source.spatialization_mode = SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    loop_source.obstruction = 0.4
+    loop_source.occlusion = 0.6
+    loop_source.location.position = snd_manager_point3(10.0, 0.0, 0.0)
+    loop_source.location.forward = snd_manager_vector3(0.0, 0.0, 1.0)
+    loop_source.location.translational_velocity = snd_manager_vector3(1.0, 0.0, 0.0)
+    loop_source.location.game_location.cluster_index = 2
+    let source = snd_manager_source_empty()
+    source.spatialization_mode = SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    let source_array = [source]
+    assert sound_manager_track_loop_track_source(
+        true, loop_source, mut source_array)
+    assert source_array[0].location.position.x == 10.0
+    assert source_array[0].obstruction == 0.4
+
+    let detail = snd_manager_source_empty()
+    detail.spatialization_mode = SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    let detail_array = [detail]
+    assert sound_manager_track_loop_impulse_source(
+        true, loop_source, snd_manager_point3(1.0, 2.0, 3.0),
+        snd_manager_vector3(0.0, 1.0, 0.0), mut detail_array)
+    assert detail_array[0].location.position.x == 11.0
+    assert detail_array[0].location.position.y == 2.0
+    assert detail_array[0].location.position.z == 3.0
+    assert detail_array[0].location.forward.k == 1.0
+    assert detail_array[0].location.translational_velocity.i == 1.0
+    assert detail_array[0].location.game_location.cluster_index == 2
+    assert detail_array[0].obstruction == 0.4 &&
+        detail_array[0].occlusion == 0.6
+
+    let flat = snd_manager_source_empty()
+    flat.location.position = snd_manager_point3(10.0, 0.0, 0.0)
+    let flat_detail = [detail]
+    assert sound_manager_track_loop_impulse_source(
+        true, flat, snd_manager_point3(1.0, 2.0, 3.0),
+        snd_manager_vector3(0.0, 1.0, 0.0), mut flat_detail)
+    assert flat_detail[0].location.position.x == 11.0
+    assert flat_detail[0].location.forward.j == 1.0
+    assert flat_detail[0].location.translational_velocity.i == 0.0
+
+    let relative_detail = snd_manager_source_empty()
+    relative_detail.spatialization_mode = SND_MANAGER_SPATIALIZATION_RELATIVE
+    let relative_array = [relative_detail]
+    assert sound_manager_track_loop_impulse_source(
+        true, loop_source, snd_manager_point3(1.0, 2.0, 3.0),
+        snd_manager_vector3(0.0, 1.0, 0.0), mut relative_array)
+    assert relative_array[0].location.position.x == 1.0
+    let missing_array = [detail]
+    assert !sound_manager_track_loop_impulse_source(
+        false, loop_source, snd_manager_point3(1.0, 2.0, 3.0),
+        snd_manager_vector3(0.0, 1.0, 0.0), mut missing_array)
+    assert missing_array[0].location.position.x == 0.0
+
+    let identifiers: [i32; 3] = [3, 7, 9]
+    assert sound_manager_looping_sound_find(identifiers, 7) == 1
+    assert sound_manager_looping_sound_find(identifiers, 1) == -1
+    assert sound_manager_set_definition_begin(1, 5, 2) == 2
+    assert sound_manager_set_definition_begin(1, 5, 1) == 5
+
+    let summary = snd_manager_channel_summary_empty()
+    summary.maximum_instance_count = 2
+    summary.maximum_source_instance_count = 1
+    assert sound_manager_set_definition_end_select(summary) ==
+        SND_MANAGER_SET_DEFINITION_KEEP
+    summary.like_definition_count = 2
+    assert sound_manager_set_definition_end_select(summary) ==
+        SND_MANAGER_SET_DEFINITION_LIKE_DEFINITION
+    summary.like_source_count = 1
+    assert sound_manager_set_definition_end_select(summary) ==
+        SND_MANAGER_SET_DEFINITION_LIKE_SOURCE
+
+    assert sound_manager_looping_pitch_range_should_crossfade(
+        SND_MANAGER_SOUND_LOOP_TRACK, 10, 10, 1.0, 1, 2, true, false)
+    assert !sound_manager_looping_pitch_range_should_crossfade(
+        SND_MANAGER_SOUND_LOOP_TRACK, 10, 10, 1.0, 1, 2, true, true)
+    assert !sound_manager_looping_pitch_range_should_crossfade(
+        SND_MANAGER_SOUND_LOOP_TRACK, 10, 20, 0.0, 1, 2, true, false)
+    assert !sound_manager_looping_pitch_range_should_crossfade(
+        SND_MANAGER_SOUND_IMPULSE, 10, 10, 1.0, 1, 2, true, false)
+    assert !sound_manager_looping_pitch_range_should_crossfade(
+        SND_MANAGER_SOUND_LOOP_TRACK, 10, 10, 1.0, 1, 1, true, false)
+    assert !sound_manager_looping_should_advance(
+        SND_MANAGER_SOUND_STOP_TRACK, false,
+        SND_MANAGER_CHANNEL_STATE_QUEUED, true, true, true)
+    assert !sound_manager_looping_should_advance(
+        SND_MANAGER_SOUND_START_TRACK, true,
+        SND_MANAGER_CHANNEL_STATE_PLAYING, false, false, false)
+    assert !sound_manager_looping_should_advance(
+        SND_MANAGER_SOUND_LOOP_TRACK, false,
+        SND_MANAGER_CHANNEL_STATE_QUEUED, false, true, false)
+    assert sound_manager_looping_should_advance(
+        SND_MANAGER_SOUND_LOOP_TRACK, false,
+        SND_MANAGER_CHANNEL_STATE_QUEUED, false, true, true)
+    assert sound_manager_looping_should_advance(
+        SND_MANAGER_SOUND_LOOP_TRACK, false,
+        SND_MANAGER_CHANNEL_STATE_QUEUED, true, false, false)
+    assert sound_manager_looping_should_advance(
+        SND_MANAGER_SOUND_LOOP_TRACK, false,
+        SND_MANAGER_CHANNEL_STATE_PLAYING, false, false, false)
+    assert sound_manager_looping_advance_type(
+        SND_MANAGER_SOUND_START_TRACK, true, true) ==
+        SND_MANAGER_SOUND_LOOP_TRACK
+    assert sound_manager_looping_advance_type(
+        SND_MANAGER_SOUND_STOPPING_TRACK, true, true) ==
+        SND_MANAGER_SOUND_STOP_TRACK
+    assert sound_manager_looping_advance_type(
+        SND_MANAGER_SOUND_START_TRACK, false, true) ==
+        SND_MANAGER_SOUND_START_TRACK
+    assert sound_manager_looping_advance_type(
+        SND_MANAGER_SOUND_LOOP_TRACK, true, true) ==
+        SND_MANAGER_SOUND_LOOP_TRACK
+}
+
+test "sound manager impulse selection split loader and voice log" {
+    assert sound_manager_split_loader_next(
+        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, true, false, 2, 0,
+        2, 1, true) == 1
+    assert sound_manager_split_loader_next(
+        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, true, false, 2, 0,
+        2, 1, false) == -1
+    assert sound_manager_split_loader_next(
+        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, true, true, 2, 0,
+        2, 1, true) == -1
+    assert sound_manager_split_loader_next(
+        0, true, false, 2, 0, 2, 1, true) == -1
+    assert sound_manager_split_loader_next(
+        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, true, false, 2, 0,
+        2, 2, true) == -1
+
+    let sounds = [snd_manager_sound_snapshot_empty(); 3]
+    sounds[0].definition_index = 4
+    sounds[0].source_identifier = 9
+    sounds[1].sound_type = SND_MANAGER_SOUND_IMPULSE
+    sounds[1].definition_index = 5
+    sounds[1].source_identifier = 9
+    sounds[2].sound_type = SND_MANAGER_SOUND_IMPULSE
+    sounds[2].definition_index = 6
+    sounds[2].source_identifier = 8
+    assert sound_manager_stop_impulse_select(sounds, 9, 5) == 1
+    assert sound_manager_stop_impulse_select(sounds, 9, 6) == -1
+    assert sound_manager_stop_impulse_select(sounds, 8, 6) == 2
+
+    let definitions: [i32; 2] = [1, 2]
+    let next_definitions: [i32; 2] = [3, 4]
+    assert sound_manager_definition_playing(
+        definitions, next_definitions, 1)
+    assert sound_manager_definition_playing(
+        definitions, next_definitions, 4)
+    assert !sound_manager_definition_playing(
+        definitions, next_definitions, 5)
+    assert !sound_manager_definition_playing(
+        definitions, definitions[0..0], 4)
+
+    assert sound_manager_impulse_start_time(100, 300).0 == 400
+    assert sound_manager_impulse_start_time(100, 300).1
+    assert sound_manager_impulse_start_time(100, 250).0 == 100
+    assert !sound_manager_impulse_start_time(100, 250).1
+    assert sound_manager_sound_delete_allowed(-1)
+    assert !sound_manager_sound_delete_allowed(0)
+    assert sound_manager_platform_supported(0, true, 0)
+    assert !sound_manager_platform_supported(1, false, 1)
+    assert !sound_manager_platform_supported(0, true, 1)
+    assert !sound_manager_platform_supported(2, true, 2)
+
+    let channels = [snd_manager_channel_empty(); 3]
+    channels[0].type_flags = SND_MANAGER_CHANNEL_FLAG_COMPRESSED
+    channels[0].sound_index = 1
+    channels[1].type_flags = SND_MANAGER_CHANNEL_FLAG_COMPRESSED
+    channels[2].type_flags = SND_MANAGER_CHANNEL_FLAG_3D |
+        SND_MANAGER_CHANNEL_FLAG_COMPRESSED
+    let counts = sound_manager_voice_counts(
+        channels, SND_MANAGER_CHANNEL_FLAG_COMPRESSED)
+    assert counts.0 == 2 && counts.1 == 1
+    assert sound_manager_voice_log_should_emit(false, 0, 100)
+    assert !sound_manager_voice_log_should_emit(true, 1000, 5999)
+    assert sound_manager_voice_log_should_emit(true, 1000, 6000)
+
+    channels[0].sound_index = 1
+    channels[1].sound_index = -1
+    let voice_sounds = [snd_manager_sound_snapshot_empty(); 2]
+    voice_sounds[1].definition_index = 42
+    assert sound_manager_channel_definition_index(
+        channels, voice_sounds, 0) == 42
+    assert sound_manager_channel_definition_index(
+        channels, voice_sounds, 1) == -1
+    assert sound_manager_channel_definition_index(
+        channels, voice_sounds, -1) == -1
+    assert sound_manager_channel_definition_index(
+        channels, voice_sounds, 3) == -1
+    channels[0].sound_index = 5
+    assert sound_manager_channel_definition_index(
+        channels, voice_sounds, 0) == -1
+}
+
+test "sound manager scaling random listeners and impulse pitch" {
+    assert sound_manager_scale_random_value(
+        0.0, 2.0, 0.5, 1.5, 2.0, 0.5) == 2.5
+    assert sound_manager_impulse_pitch(
+        0.5, 1.5, 1.0, 2.0, 0.5, 0.5) == 1.5
+    let listeners = [snd_manager_listener_empty(); 4]
+    assert sound_manager_valid_listener_mask(listeners) == 0
+    assert sound_manager_first_valid_listener(0) == -1
+    assert sound_manager_reassigned_listener(2, 0) == 2
+    listeners[1].valid = true
+    listeners[3].valid = true
+    let mask = sound_manager_valid_listener_mask(listeners)
+    assert mask == 0xa
+    assert sound_manager_first_valid_listener(mask) == 1
+    assert sound_manager_reassigned_listener(3, mask) == 3
+    assert sound_manager_reassigned_listener(2, mask) == 1
+    assert sound_manager_reassigned_listener(-1, mask) == 1
 }

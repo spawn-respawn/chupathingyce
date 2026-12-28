@@ -1060,6 +1060,42 @@ pub fn game_sound_vector_from_points3d(
     }
 }
 
+// scripted_music_stop_all's loop selection: only unattached music loops are
+// stopped with the fixed fadeout. The adapter iterates the datum array.
+pub fn game_sound_scripted_music_stop_target(
+    object_index: i32, is_music: bool) -> bool {
+    object_index == GAME_SOUND_NONE && is_music
+}
+
+// scripted_sound_new / scripted_looping_sound_start's deleted-source policy:
+// a source object missing from the object table becomes NONE.
+pub fn game_sound_scripted_source_object(
+    source_object_exists: bool, source_object_index: i32) -> i32 {
+    if source_object_index == GAME_SOUND_NONE || !source_object_exists {
+        GAME_SOUND_NONE
+    } else {
+        source_object_index
+    }
+}
+
+// game_sound_set_mouth_aperture only writes a live map's unit objects.
+pub fn game_sound_set_mouth_aperture_allowed(
+    looping_data_valid: bool, object_is_unit: bool) -> bool {
+    looping_data_valid && object_is_unit
+}
+
+// update_entry_branch's third branch needs the sound's object to still be
+// connected to the map before its location is queried.
+pub fn game_sound_update_object_branch(
+    object_index: i32, flags: u32, object_connected: bool) -> i32 {
+    if object_index == GAME_SOUND_NONE { return GAME_SOUND_UPDATE_BRANCH_UNATTACHED }
+    if (flags & GAME_SOUND_LOOPING_FLAG_UNATTACHED) != 0 &&
+        !object_connected {
+        return -1
+    }
+    GAME_SOUND_UPDATE_BRANCH_OBJECT
+}
+
 @export("chupa_blood_halo_game_sound_initialize_plan")
 pub fn ffi_game_sound_initialize_plan(
     maximum_looping_sounds: i32,
@@ -1935,4 +1971,25 @@ test "game sound update branch, track and obstruction policy" {
     let globals = [game_sound_globals_empty()]
     game_sound_advance_update_index(mut globals)
     assert globals[0].update_index == 1
+}
+
+test "game sound scripted source and music stop policies" {
+    assert game_sound_scripted_music_stop_target(-1, true)
+    assert !game_sound_scripted_music_stop_target(0, true)
+    assert !game_sound_scripted_music_stop_target(-1, false)
+    assert game_sound_scripted_source_object(true, 7) == 7
+    assert game_sound_scripted_source_object(false, 7) == -1
+    assert game_sound_scripted_source_object(true, -1) == -1
+    assert game_sound_set_mouth_aperture_allowed(true, true)
+    assert !game_sound_set_mouth_aperture_allowed(false, true)
+    assert !game_sound_set_mouth_aperture_allowed(true, false)
+    assert game_sound_update_object_branch(-1, 0, false) ==
+        GAME_SOUND_UPDATE_BRANCH_UNATTACHED
+    assert game_sound_update_object_branch(3, 0, false) ==
+        GAME_SOUND_UPDATE_BRANCH_OBJECT
+    assert game_sound_update_object_branch(
+        3, GAME_SOUND_LOOPING_FLAG_UNATTACHED, false) == -1
+    assert game_sound_update_object_branch(
+        3, GAME_SOUND_LOOPING_FLAG_UNATTACHED, true) ==
+        GAME_SOUND_UPDATE_BRANCH_OBJECT
 }

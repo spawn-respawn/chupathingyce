@@ -15,20 +15,26 @@ namespace chupa.halo
 //   the room allocator past the tags (the loader provides state.room_next /
 //   room_end; this module only advances that bump room when enabled);
 // - schema check callbacks and their runtime tag/geometry queries
-//   (field->check): callers supply `check_accept` verdicts by generated check
-//   ID; an omitted entry is accepted at this boundary. Host check functions
-//   can use tag_validate_contains, tag_validate_tag_get,
+//   (field->check): the portable schema check callbacks live in the matching
+//   tags/schema/*.blood modules and run when `state.schema_checks` is enabled
+//   (tag_validation_enable_schema_checks or the *_checked entry points).
+//   Legacy callers still supply `check_accept` verdicts by generated check ID;
+//   an omitted entry is accepted in that compatibility mode. Host check
+//   functions can use tag_validate_contains, tag_validate_tag_get,
 //   tag_validate_vertex_buffer_data, tag_validate_index_buffer_data and
 //   tag_validate_any_claimed against the same state;
-// - name-keyed and mode-specific repairs (Stubbs/Shadowrun/OpenSauce/Halo 3
-//   layouts, scenario palette limits, animation graph recovery, collision
-//   edge rings, particle constants, map_kind_owns_data, hs_syntax_data) and
-//   report/log message formatting remain host policy. This module records
-//   counts and performs the portable corrections only;
-// - Forge's kept-state/other-tags validator, console claim-allocation skip,
-//   and mode layout selection call tag_validate_tags_layout with caller-owned
-//   state; layout buffer length/claims capacity are enforced in the pure
-//   module (the effective cache size is clamped to the supplied tag buffer).
+// - mode-specific layout selection (Stubbs/Shadowrun/OpenSauce/Halo 2/3
+//   field maxima and extra OpenSauce schema tables), name-keyed repairs
+//   (scenario palette limits, map_kind_owns_data, Shadowrun hs_syntax_data),
+//   Halo 2/3 tool-maximum lifting and report/log message formatting remain
+//   explicit host policy. Mode-only schema checks that are self-contained
+//   (OpenSauce scenario scripts and PC/OpenSauce actor variant grenade types)
+//   are ported in the schema check callbacks. This module records counts and
+//   performs the portable corrections only;
+// - Forge's kept-state/other-tags validator and console claim-allocation skip
+//   call tag_validate_tags_layout with caller-owned state and kept copies;
+//   layout buffer length/claims capacity are enforced in the pure module
+//   (the effective cache size is clamped to the supplied tag buffer).
 
 pub const TAG_VALIDATION_DEPTH: u32 = 32
 pub const TAG_VALIDATION_TAG_BASE: u32 = 0x80000000
@@ -78,6 +84,7 @@ pub const TAG_VALIDATION_LAYOUT_FLAG_FILE_DATA_ELSEWHERE: u32 = 4
 pub const TAG_VALIDATION_LAYOUT_FLAG_UNCOMPRESSED_BSP_VERTICES: u32 = 8
 pub const TAG_VALIDATION_LAYOUT_FLAG_OVERLAPS_WALKED: u32 = 16
 pub const TAG_VALIDATION_LAYOUT_FLAG_PC_SHADER_TYPES: u32 = 32
+pub const TAG_VALIDATION_LAYOUT_FLAG_OPENSAUCE: u32 = 64
 
 pub const TAG_VALIDATION_SCHEMA_XBOX: u32 = 0
 pub const TAG_VALIDATION_SCHEMA_PC: u32 = 1
@@ -240,7 +247,7 @@ struct TagValidationFrame {
 }
 
 @repr(C)
-struct TagValidationContext {
+pub struct TagValidationContext {
     region_base: u32,
     region_size: u32,
     vertex_buffers: u32,
@@ -282,6 +289,10 @@ pub struct TagValidationState {
     room_enabled: bool,
     room_next: u32,
     room_end: u32,
+    // When set, the schema's real check callbacks run; when clear the legacy
+    // caller-supplied check_accept verdict list is used (preserved for
+    // existing callers and tests).
+    schema_checks: bool,
 }
 
 @repr(C) @derive(Copy)
@@ -305,7 +316,7 @@ fn tag_validation_empty_frame() -> TagValidationFrame {
     }
 }
 
-fn tag_validation_empty_context() -> TagValidationContext {
+pub fn tag_validation_empty_context() -> TagValidationContext {
     TagValidationContext {
         region_base: 0,
         region_size: 0,
@@ -324,6 +335,15 @@ fn tag_validation_empty_context() -> TagValidationContext {
         field_key: 0xffffffff,
         checks: 0,
     }
+}
+
+pub fn tag_validation_context_new(region_base: u32, region_size: u32,
+                                  tag_index: i32) -> TagValidationContext {
+    let context = tag_validation_empty_context()
+    context.region_base = region_base
+    context.region_size = region_size
+    context.tag_index = tag_index
+    context
 }
 
 pub fn tag_validation_state_new(layout: TagValidationLayout) -> TagValidationState {
@@ -349,7 +369,18 @@ pub fn tag_validation_state_new(layout: TagValidationLayout) -> TagValidationSta
         room_enabled: false,
         room_next: 0,
         room_end: 0,
+        schema_checks: false,
     }
+}
+
+// Runs the schema's real check callbacks instead of caller-supplied
+// check_accept verdicts.
+pub fn tag_validation_enable_schema_checks(mut state: TagValidationState) {
+    state.schema_checks = true
+}
+
+pub fn tag_validation_disable_schema_checks(mut state: TagValidationState) {
+    state.schema_checks = false
 }
 
 // Loader boundary: enable the bump room past the tags (Xbox addresses, 16-byte
@@ -1076,6 +1107,126 @@ fn tv_refuse(mut validation: TagValidationContext) {
 
 fn tv_correct(mut validation: TagValidationContext) {
     validation.corrections += 1
+}
+
+// ---- public check-callback boundary helpers ----
+
+pub fn tag_validate_correct_context(mut validation: TagValidationContext) {
+    tv_correct(mut validation)
+}
+
+pub fn tag_validate_refuse_context(mut validation: TagValidationContext) {
+    tv_refuse(mut validation)
+}
+
+pub fn tag_validate_contains_context(state: TagValidationState,
+                                     validation: TagValidationContext,
+                                     address: u32, size: u32) -> bool {
+    tv_region_contains(validation, state, address, size)
+}
+
+pub fn tag_validate_read_u8(tags: [u8], address: u32) -> u8 {
+    tv_read_u8(tags, address)
+}
+
+pub fn tag_validate_read_u16(tags: [u8], address: u32) -> u16 {
+    tv_read_u16(tags, address)
+}
+
+pub fn tag_validate_read_u32(tags: [u8], address: u32) -> u32 {
+    tv_read_u32(tags, address)
+}
+
+pub fn tag_validate_read_i8(tags: [u8], address: u32) -> i8 {
+    tv_read_u8(tags, address).to_i8()
+}
+
+pub fn tag_validate_read_i16(tags: [u8], address: u32) -> i16 {
+    tv_read_u16(tags, address).to_i16()
+}
+
+pub fn tag_validate_read_i32(tags: [u8], address: u32) -> i32 {
+    tv_read_i32(tags, address)
+}
+
+pub fn tag_validate_read_f32(tags: [u8], address: u32) -> f32 {
+    std.f32.from_bits(tv_read_u32(tags, address))
+}
+
+pub fn tag_validate_write_u8(mut tags: [u8], address: u32, value: u8) {
+    tv_write_u8(mut tags, address, value)
+}
+
+pub fn tag_validate_write_u16(mut tags: [u8], address: u32, value: u16) {
+    tv_write_u16(mut tags, address, value)
+}
+
+pub fn tag_validate_write_u32(mut tags: [u8], address: u32, value: u32) {
+    tv_write_u32(mut tags, address, value)
+}
+
+pub fn tag_validate_write_i8(mut tags: [u8], address: u32, value: i8) {
+    tv_write_u8(mut tags, address, value.to_u8())
+}
+
+pub fn tag_validate_write_i16(mut tags: [u8], address: u32, value: i16) {
+    tv_write_u16(mut tags, address, value.to_u16())
+}
+
+pub fn tag_validate_write_i32(mut tags: [u8], address: u32, value: i32) {
+    tv_write_u32(mut tags, address, value.to_u32())
+}
+
+pub fn tag_validate_write_f32(mut tags: [u8], address: u32, value: f32) {
+    tv_write_u32(mut tags, address, std.f32.to_bits(value))
+}
+
+// tag_validate_non_negative: a length the game takes as one (radius, width);
+// negative or not-a-number is corrected to 0.
+pub fn tag_validate_non_negative_context(mut tags: [u8],
+                                         mut validation: TagValidationContext,
+                                         address: u32) {
+    let value = tag_validate_read_f32(tags, address)
+    if !(value >= 0.0) {
+        tv_correct(mut validation)
+        tag_validate_write_f32(mut tags, address, 0.0)
+    }
+}
+
+pub fn tag_validate_non_negative(mut tags: [u8],
+                                 mut validation: TagValidationContext,
+                                 address: u32) {
+    tag_validate_non_negative_context(mut tags, mut validation, address)
+}
+
+pub fn tag_validate_correct(mut validation: TagValidationContext) {
+    tv_correct(mut validation)
+}
+
+pub fn tag_validate_refuse(mut validation: TagValidationContext) {
+    tv_refuse(mut validation)
+}
+
+pub fn tag_validate_context_refused(validation: TagValidationContext) -> bool {
+    validation.refused
+}
+
+pub fn tag_validate_context_corrections(validation: TagValidationContext) -> i32 {
+    validation.corrections
+}
+
+pub fn tag_validate_vertex_buffer_data_context(tags: [u8],
+                                               validation: TagValidationContext,
+                                               buffer: u32) -> u32 {
+    tv_buffer_data(tags, validation.vertex_buffers,
+        validation.vertex_buffer_count, buffer)
+}
+
+pub fn tag_validate_index_buffer_data_context(tags: [u8],
+                                              validation: TagValidationContext,
+                                              buffer: u32) -> u32 {
+    tv_buffer_data(tags, validation.index_buffers,
+        validation.index_buffer_count, buffer)
 }
 
 fn tv_copy_end(state: TagValidationState, offset: u32) -> u32 {
@@ -1986,7 +2137,12 @@ fn tv_validate_fields(mut tags: [u8], mut claims: [u8],
             } else if field.kind == SCHEMA_FIELD_CHECK {
                 if validation.pass == TAG_VALIDATION_PASS_CHECKS {
                     validation.checks += 1
-                    let accepted = tv_check_accepted(check_accept, field.check)
+                    let accepted = if state.schema_checks {
+                        tag_schema_check_run(field.check, definition.source,
+                            mut tags, claims, state, mut validation, base)
+                    } else {
+                        tv_check_accepted(check_accept, field.check)
+                    }
                     if !accepted && !validation.refused {
                         tv_refuse(mut validation)
                     }
@@ -2516,9 +2672,10 @@ pub fn tag_validate_tags(mut tags: [u8], tag_data_size: u32, file_length: i32,
                          mut shared_bsp: [TagSharedExtent],
                          mut overlaps: [TagSharedOverlap],
                          check_accept: [bool]) -> TagValidationOutcome {
-    tag_validate_tags_layout(mut tags, TAG_VALIDATION_LAYOUT_XBOX,
-        tag_data_size, file_length, mut state, mut claims, mut shared_tags,
-        mut shared_bsp, mut overlaps, check_accept)
+    tag_validate_tags_in(mut tags, TAG_VALIDATION_LAYOUT_XBOX,
+        tag_data_size, TAG_VALIDATION_DEFAULT_CACHE_SIZE, file_length,
+        mut state, mut claims, mut shared_tags, mut shared_bsp,
+        mut overlaps, check_accept)
 }
 
 pub fn tag_validate_structure_bsp(mut tags: [u8], mut state: TagValidationState,
@@ -2637,6 +2794,234 @@ pub fn tag_validate_contains(state: TagValidationState,
     tv_region_contains(validation, state, address, size)
 }
 
+// ---- schema check callback dispatch ----
+
+pub fn tag_schema_check_run(check_id: u32, source: u32,
+                            mut tags: [u8], claims: [u8],
+                            state: TagValidationState,
+                            mut validation: TagValidationContext,
+                            base: u32) -> bool {
+    if source == TAG_VALIDATION_SCHEMA_PC {
+        if check_id == 0 { return model_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 1 { return gbxmodel_geometry_part_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 2 { return biped_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 3 { return biped_nodes_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 4 { return vehicle_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 5 { return weapon_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 6 { return weapon_magazines_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 7 { return equipment_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 8 { return garbage_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 9 { return projectile_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 10 { return scenery_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 11 { return sound_scenery_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 12 { return placeholder_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 13 { return machine_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 14 { return machine_nodes_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 15 { return control_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 16 { return light_fixture_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 17 { return actor_variant_grenade_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 18 { return dialogue_padding_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 19 { return model_geometry_part_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 20 { return animation_graph_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 21 { return animation_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 22 { return collision_model_bsp_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 23 { return structure_bsp_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 24 { return structure_collision_bsp_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 25 { return structure_detail_object_data_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 26 { return bitmap_group_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 27 { return bitmap_data_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 28 { return shader_group_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 29 { return shader_transparent_chicago_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 30 { return shader_transparent_chicago_extended_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 31 { return shader_environment_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 32 { return shader_transparent_glass_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 33 { return shader_transparent_meter_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 34 { return shader_model_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 35 { return shader_transparent_generic_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 36 { return shader_transparent_plasma_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 37 { return shader_transparent_water_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 38 { return fog_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 39 { return glow_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 40 { return contrail_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 41 { return shader_effect_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 42 { return contrail_point_state_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 43 { return particle_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 44 { return particle_system_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 45 { return particle_system_type_state_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 46 { return particle_system_particle_state_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 47 { return decal_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 48 { return flag_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 49 { return lightning_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 50 { return weather_particle_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 51 { return detail_object_type_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 52 { return effect_part_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 53 { return effect_particles_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 54 { return sound_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 55 { return optional_static_hud_element_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 56 { return multitexture_overlay_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 57 { return optional_meter_hud_element_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 58 { return auxilary_overlay_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 59 { return auxilary_meter_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 60 { return weapon_hud_interface_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 61 { return weapon_hud_static_element_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 62 { return weapon_hud_meter_element_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 63 { return hud_globals_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 64 { return hud_message_text_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 65 { return font_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 66 { return string_list_entry_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 67 { return unicode_string_list_entry_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 68 { return ui_widget_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 69 { return ui_widget_search_and_replace_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 70 { return virtual_keyboard_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 71 { return game_globals_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 72 { return game_globals_interface_tag_references_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 73 { return breakable_surface_particle_effect_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 74 { return scenario_check_object_names(mut tags, claims, state, mut validation, base) }
+        if check_id == 75 { return scenario_check_scripts(mut tags, claims, state, mut validation, base) }
+        if check_id == 76 { return predicted_resource_check(mut tags, claims, state, mut validation, base) }
+        if check_id == 77 { return recorded_animation_check(mut tags, claims, state, mut validation, base) }
+        return true
+    }
+    if check_id == 0 { return biped_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 1 { return biped_nodes_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 2 { return vehicle_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 3 { return weapon_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 4 { return weapon_magazines_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 5 { return equipment_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 6 { return garbage_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 7 { return projectile_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 8 { return scenery_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 9 { return sound_scenery_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 10 { return placeholder_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 11 { return machine_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 12 { return machine_nodes_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 13 { return control_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 14 { return light_fixture_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 15 { return actor_variant_grenade_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 16 { return dialogue_padding_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 17 { return model_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 18 { return model_geometry_part_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 19 { return animation_graph_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 20 { return animation_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 21 { return collision_model_bsp_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 22 { return structure_bsp_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 23 { return structure_collision_bsp_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 24 { return structure_detail_object_data_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 25 { return bitmap_group_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 26 { return bitmap_data_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 27 { return shader_group_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 28 { return shader_transparent_chicago_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 29 { return shader_transparent_chicago_extended_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 30 { return shader_environment_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 31 { return shader_transparent_glass_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 32 { return shader_transparent_meter_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 33 { return shader_model_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 34 { return shader_transparent_generic_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 35 { return shader_transparent_plasma_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 36 { return shader_transparent_water_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 37 { return fog_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 38 { return glow_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 39 { return contrail_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 40 { return shader_effect_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 41 { return contrail_point_state_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 42 { return particle_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 43 { return particle_system_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 44 { return particle_system_type_state_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 45 { return particle_system_particle_state_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 46 { return decal_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 47 { return flag_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 48 { return lightning_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 49 { return weather_particle_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 50 { return detail_object_type_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 51 { return effect_part_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 52 { return effect_particles_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 53 { return sound_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 54 { return optional_static_hud_element_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 55 { return multitexture_overlay_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 56 { return optional_meter_hud_element_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 57 { return auxilary_overlay_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 58 { return auxilary_meter_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 59 { return weapon_hud_interface_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 60 { return weapon_hud_static_element_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 61 { return weapon_hud_meter_element_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 62 { return hud_globals_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 63 { return hud_message_text_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 64 { return font_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 65 { return string_list_entry_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 66 { return unicode_string_list_entry_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 67 { return ui_widget_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 68 { return ui_widget_search_and_replace_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 69 { return virtual_keyboard_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 70 { return game_globals_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 71 { return game_globals_interface_tag_references_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 72 { return breakable_surface_particle_effect_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 73 { return scenario_check_object_names(mut tags, claims, state, mut validation, base) }
+    if check_id == 74 { return scenario_check_scripts(mut tags, claims, state, mut validation, base) }
+    if check_id == 75 { return predicted_resource_check(mut tags, claims, state, mut validation, base) }
+    if check_id == 76 { return recorded_animation_check(mut tags, claims, state, mut validation, base) }
+    true
+}
+
+// ---- checked entry points (real schema callbacks) ----
+
+pub fn tag_validate_tags_layout_checked(mut tags: [u8], layout: TagValidationLayout,
+                                        tag_data_size: u32, file_length: i32,
+                                        mut state: TagValidationState, mut claims: [u8],
+                                        mut shared_tags: [TagSharedExtent],
+                                        mut shared_bsp: [TagSharedExtent],
+                                        mut overlaps: [TagSharedOverlap])
+    -> TagValidationOutcome {
+    tag_validation_enable_schema_checks(mut state)
+    let no_overrides: [bool; 0] = []
+    tag_validate_tags_layout(mut tags, layout, tag_data_size, file_length,
+        mut state, mut claims, mut shared_tags, mut shared_bsp,
+        mut overlaps, no_overrides)
+}
+
+pub fn tag_validate_tags_in_checked(mut tags: [u8], layout: TagValidationLayout,
+                                    tag_data_size: u32, tag_cache_size: u32,
+                                    file_length: i32,
+                                    mut state: TagValidationState, mut claims: [u8],
+                                    mut shared_tags: [TagSharedExtent],
+                                    mut shared_bsp: [TagSharedExtent],
+                                    mut overlaps: [TagSharedOverlap])
+    -> TagValidationOutcome {
+    tag_validation_enable_schema_checks(mut state)
+    let no_overrides: [bool; 0] = []
+    tag_validate_tags_in(mut tags, layout, tag_data_size, tag_cache_size,
+        file_length, mut state, mut claims, mut shared_tags, mut shared_bsp,
+        mut overlaps, no_overrides)
+}
+
+pub fn tag_validate_tags_checked(mut tags: [u8], tag_data_size: u32,
+                                 file_length: i32,
+                                 mut state: TagValidationState, mut claims: [u8],
+                                 mut shared_tags: [TagSharedExtent],
+                                 mut shared_bsp: [TagSharedExtent],
+                                 mut overlaps: [TagSharedOverlap])
+    -> TagValidationOutcome {
+    tag_validation_enable_schema_checks(mut state)
+    let no_overrides: [bool; 0] = []
+    tag_validate_tags(mut tags, tag_data_size, file_length, mut state,
+        mut claims, mut shared_tags, mut shared_bsp, mut overlaps,
+        no_overrides)
+}
+
+pub fn tag_validate_structure_bsp_checked(mut tags: [u8],
+                                          mut state: TagValidationState,
+                                          mut claims: [u8],
+                                          mut shared_tags: [TagSharedExtent],
+                                          mut shared_bsp: [TagSharedExtent],
+                                          mut overlaps: [TagSharedOverlap],
+                                          tag_index: i32, base_address: u32,
+                                          size: i32) -> TagValidationOutcome {
+    tag_validation_enable_schema_checks(mut state)
+    let no_overrides: [bool; 0] = []
+    tag_validate_structure_bsp(mut tags, mut state, mut claims, mut shared_tags,
+        mut shared_bsp, mut overlaps, tag_index, base_address, size,
+        no_overrides)
+}
+
 // ---- tests ----
 
 fn tv_test_write_tag_header(mut tags: [u8], pc: bool, instances_offset: u32,
@@ -2716,6 +3101,29 @@ fn tv_test_walk_definition_in_layout(mut tags: [u8], root_address: u32,
     state.corrections = validation.corrections
     tag_validation_outcome(state, !validation.refused,
         validation.corrections, validation.checks)
+}
+
+test "tag validation checked entry points run schema callbacks" {
+    let base = TAG_VALIDATION_TAG_BASE
+    let tags: [u8; 2048] = [0; 2048]
+    let claims: [u8; 256] = [0; 256]
+    let shared_tags: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let shared_bsp: [TagSharedExtent; 16] = [tag_shared_extent_empty(); 16]
+    let overlaps: [TagSharedOverlap; 32] = [tag_shared_overlap_empty(); 32]
+    let state = tag_validation_state_new(tag_validation_layout_xbox(2048))
+    tv_test_write_tag_header(mut tags, false, 36, 1, 0)
+    tv_test_write_instance(mut tags, 36, 0, 0x64656361, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, base + 128)
+    let outcome = tag_validate_tags_checked(mut tags, 1024, 0, mut state,
+        mut claims, mut shared_tags, mut shared_bsp, mut overlaps)
+    assert outcome.accepted && outcome.checks >= 1
+    assert outcome.corrections >= 1
+    assert tag_validate_read_i32(tags, base + 128 + 20) == -1
+
+    let validation = tag_validation_context_new(base, 2048, 0)
+    let refused = tag_schema_check_run(28, TAG_VALIDATION_SCHEMA_PC,
+        mut tags, claims, state, mut validation, base)
+    assert !refused && tag_validate_context_refused(validation)
 }
 
 test "tag validation schema layouts and group lookups" {

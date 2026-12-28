@@ -413,3 +413,725 @@ test "render debug box corners and vector endpoints" {
         cam_vector3(0.0, 1.0, 0.0), 2.0)
     assert a.y == 4.0 && b.y == 0.0
 }
+
+// ---------------------------------------------------------------------------
+// Remaining render_debug.c port.
+//
+// Host boundaries (not pure Blood): rasterizer_debug_line/triangle submission,
+// interface/rasterizer text drawing, the immediate/cached draw dispatch in
+// render_debug(), and the subsystem debug views (render_debug_camera,
+// render_debug_player, render_debug_structure, render_debug_bsp,
+// render_debug_input, render_debug_structure_decals) which query collision,
+// scenario, physics, input and unit pools and format console text. The
+// geometry each debug primitive submits is built purely below.
+
+@repr(C) @derive(Copy)
+pub struct RenderDebugTriangle {
+    point0: CameraPoint3,
+    point1: CameraPoint3,
+    point2: CameraPoint3,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderDebugTextPlan {
+    visible: u8,
+    pad: [u8; 3],
+    x0: i16,
+    y0: i16,
+    x1: i16,
+    y1: i16,
+}
+
+pub fn render_debug_triangle_empty() -> RenderDebugTriangle {
+    RenderDebugTriangle {
+        point0: cam_zero_point(),
+        point1: cam_zero_point(),
+        point2: cam_zero_point(),
+    }
+}
+
+pub fn render_debug_text_plan_empty() -> RenderDebugTextPlan {
+    RenderDebugTextPlan {
+        visible: 0, pad: [0, 0, 0],
+        x0: 0, y0: 0, x1: 0, y1: 0,
+    }
+}
+
+// render_debug_quadrilateral's two triangles (C splits 0,1,2 and 0,2,3).
+pub fn render_debug_quadrilateral_triangles(
+    point0: CameraPoint3, point1: CameraPoint3,
+    point2: CameraPoint3, point3: CameraPoint3,
+    mut triangles: [RenderDebugTriangle]) -> i32 {
+    if triangles.len() < 2 { return 0 }
+    triangles[0] = RenderDebugTriangle {
+        point0: point0, point1: point1, point2: point2,
+    }
+    triangles[1] = RenderDebugTriangle {
+        point0: point0, point1: point2, point2: point3,
+    }
+    2
+}
+
+// render_debug_polygon: fan of triangles from point 0.
+pub fn render_debug_polygon_triangles(points: [CameraPoint3],
+                                       mut triangles: [RenderDebugTriangle]) -> i32 {
+    if points.len() < 3 || triangles.len() + 2 < points.len() { return 0 }
+    let mut_count: i32 = 0
+    let mut_index: u64 = 1
+    while mut_index + 1 < points.len() {
+        triangles[mut_count.to_u64()] = RenderDebugTriangle {
+            point0: points[0],
+            point1: points[mut_index],
+            point2: points[mut_index + 1],
+        }
+        mut_count += 1
+        mut_index += 1
+    }
+    mut_count
+}
+
+// render_debug_polygon_edges: closing edge followed by consecutive edges.
+pub fn render_debug_polygon_edges_lines(points: [CameraPoint3],
+                                         mut lines: [RenderLine3D]) -> i32 {
+    if points.len() <= 2 || lines.len() < points.len() { return 0 }
+    let mut_count: i32 = 0
+    lines[0] = RenderLine3D {
+        point0: points[points.len() - 1],
+        point1: points[0],
+    }
+    mut_count = 1
+    let mut_index: u64 = 1
+    while mut_index < points.len() {
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: points[mut_index - 1],
+            point1: points[mut_index],
+        }
+        mut_count += 1
+        mut_index += 1
+    }
+    mut_count
+}
+
+// render_debug_point: three axis-aligned segments of length size.
+pub fn render_debug_point_lines(point: CameraPoint3, size: f32,
+                                mut lines: [RenderLine3D]) -> i32 {
+    if lines.len() < 3 { return 0 }
+    let half = size * 0.5
+    lines[0] = RenderLine3D {
+        point0: cam_point3(point.x - half, point.y, point.z),
+        point1: cam_point3(point.x + half, point.y, point.z),
+    }
+    lines[1] = RenderLine3D {
+        point0: cam_point3(point.x, point.y - half, point.z),
+        point1: cam_point3(point.x, point.y + half, point.z),
+    }
+    lines[2] = RenderLine3D {
+        point0: cam_point3(point.x, point.y, point.z - half),
+        point1: cam_point3(point.x, point.y, point.z + half),
+    }
+    3
+}
+
+pub fn render_debug_line_points(point0: CameraPoint3, point1: CameraPoint3,
+                                mut lines: [RenderLine3D]) -> i32 {
+    if lines.len() < 1 { return 0 }
+    lines[0] = RenderLine3D { point0: point0, point1: point1 }
+    1
+}
+
+pub fn render_debug_vector_lines(point: CameraPoint3,
+                                 vector: CameraVector3, size: f32,
+                                 mut lines: [RenderLine3D]) -> i32 {
+    let end_point = cam_point_from_line3d(point, vector, size)
+    render_debug_line_points(point, end_point, mut lines)
+}
+
+pub fn render_debug_tick_lines(point: CameraPoint3,
+                               tick_vector: CameraVector3, tick_size: f32,
+                               mut lines: [RenderLine3D]) -> i32 {
+    if lines.len() < 1 { return 0 }
+    let point0 = cam_point_from_line3d(point, tick_vector, tick_size)
+    let point1 = cam_point_from_line3d(point, tick_vector, -tick_size)
+    lines[0] = RenderLine3D { point0: point0, point1: point1 }
+    1
+}
+
+pub fn render_debug_line_offset_points(p0: CameraPoint3, p1: CameraPoint3,
+                                       offset: f32,
+                                       world_up: CameraVector3)
+    -> (CameraPoint3, CameraPoint3) {
+    (cam_point_from_line3d(p0, world_up, offset),
+     cam_point_from_line3d(p1, world_up, offset))
+}
+
+// render_debug_matrix: forward/left/up vectors scaled by size*scale, in
+// red/green/blue order (the colors the C routine passes).
+pub fn render_debug_matrix_lines(matrix: CameraMatrix4x3, size: f32,
+                                mut lines: [RenderLine3D]) -> i32 {
+    if lines.len() < 3 { return 0 }
+    let scaled = size * matrix.scale
+    lines[0] = RenderLine3D {
+        point0: matrix.position,
+        point1: cam_point_from_line3d(matrix.position, matrix.forward, scaled),
+    }
+    lines[1] = RenderLine3D {
+        point0: matrix.position,
+        point1: cam_point_from_line3d(matrix.position, matrix.left, scaled),
+    }
+    lines[2] = RenderLine3D {
+        point0: matrix.position,
+        point1: cam_point_from_line3d(matrix.position, matrix.up, scaled),
+    }
+    3
+}
+
+pub fn render_debug_vectors_lines(point: CameraPoint3,
+                                  forward: CameraVector3,
+                                  up: CameraVector3, size: f32,
+                                  mut lines: [RenderLine3D]) -> i32 {
+    let matrix = cam_matrix4x3_from_point_and_vectors(point, forward, up)
+    render_debug_matrix_lines(matrix, size, mut lines)
+}
+
+// matrix4x3_from_point_and_quaternion: the C real_matrix4x3 layout.
+pub fn render_debug_quaternion_matrix(point: CameraPoint3,
+                                      quaternion: CameraQuaternion)
+    -> CameraMatrix4x3 {
+    let scale_squared = quaternion.v.i * quaternion.v.i +
+        quaternion.v.j * quaternion.v.j +
+        quaternion.v.k * quaternion.v.k +
+        quaternion.w * quaternion.w
+    let scale = if scale_squared != 0.0 { 2.0 / scale_squared } else { 0.0 }
+    let x = scale * quaternion.v.i
+    let y = scale * quaternion.v.j
+    let z = scale * quaternion.v.k
+    let wx = quaternion.w * x
+    let wy = quaternion.w * y
+    let wz = quaternion.w * z
+    let xx = quaternion.v.i * x
+    let xy = quaternion.v.i * y
+    let xz = quaternion.v.i * z
+    let yy = quaternion.v.j * y
+    let yz = quaternion.v.j * z
+    let zz = quaternion.v.k * z
+    CameraMatrix4x3 {
+        scale: 1.0,
+        forward: CameraVector3 {
+            i: 1.0 - (yy + zz),
+            j: xy - wz,
+            k: xz + wy,
+        },
+        left: CameraVector3 {
+            i: xy + wz,
+            j: 1.0 - (xx + zz),
+            k: yz - wx,
+        },
+        up: CameraVector3 {
+            i: xz - wy,
+            j: yz + wx,
+            k: 1.0 - (xx + yy),
+        },
+        position: point,
+    }
+}
+
+// render_debug_sphere: three 16-segment great circles (48 segments) when the
+// sphere passes the frustum visibility test.
+pub fn render_debug_sphere_lines(center: CameraPoint3, radius: f32,
+                                 visible: bool,
+                                 mut lines: [RenderLine3D]) -> i32 {
+    if !visible || lines.len() < 48 { return 0 }
+    let circle: [RenderDebugPoint2D; 17] =
+        [RenderDebugPoint2D { x: 0.0, y: 0.0 }; 17]
+    let _ = render_debug_build_circle_points(radius, mut circle)
+    let mut_count: i32 = 0
+    let mut_index: u64 = 0
+    while mut_index < 16 {
+        let circle_point0 = circle[mut_index]
+        let circle_point1 = circle[mut_index + 1]
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: cam_point3(center.x + circle_point0.x,
+                center.y + circle_point0.y, center.z),
+            point1: cam_point3(center.x + circle_point1.x,
+                center.y + circle_point1.y, center.z),
+        }
+        mut_count += 1
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: cam_point3(center.x + circle_point0.y, center.y,
+                center.z + circle_point0.x),
+            point1: cam_point3(center.x + circle_point1.y, center.y,
+                center.z + circle_point1.x),
+        }
+        mut_count += 1
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: cam_point3(center.x, center.y + circle_point0.x,
+                center.z + circle_point0.y),
+            point1: cam_point3(center.x, center.y + circle_point1.x,
+                center.z + circle_point1.y),
+        }
+        mut_count += 1
+        mut_index += 1
+    }
+    mut_count
+}
+
+// render_debug_cylinder: top and bottom rings, four vertical edges and two
+// cross pairs per ring (40 segments).
+pub fn render_debug_cylinder_lines(base: CameraPoint3,
+                                   height: CameraVector3, width: f32,
+                                   mut lines: [RenderLine3D]) -> i32 {
+    if lines.len() < 40 { return 0 }
+    let pill = render_debug_build_pill_points(base, height, width)
+    let mut_count: i32 = 0
+    let mut_index: u64 = 0
+    while mut_index < 16 {
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.bottom[mut_index],
+            point1: pill.bottom[mut_index + 1],
+        }
+        mut_count += 1
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.top[mut_index],
+            point1: pill.top[mut_index + 1],
+        }
+        mut_count += 1
+        mut_index += 1
+    }
+    mut_index = 0
+    while mut_index < 16 {
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.bottom[mut_index],
+            point1: pill.top[mut_index],
+        }
+        mut_count += 1
+        mut_index += 4
+    }
+    mut_index = 0
+    while mut_index < 8 {
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.bottom[mut_index],
+            point1: pill.bottom[mut_index + 8],
+        }
+        mut_count += 1
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.top[mut_index],
+            point1: pill.top[mut_index + 8],
+        }
+        mut_count += 1
+        mut_index += 4
+    }
+    mut_count
+}
+
+// render_debug_pill: both rings, four vertical edges and the four half-ring
+// pairs on the YZ and XZ planes (68 segments).
+pub fn render_debug_pill_lines(base: CameraPoint3,
+                               height: CameraVector3, width: f32,
+                               mut lines: [RenderLine3D]) -> i32 {
+    if lines.len() < 68 { return 0 }
+    let pill = render_debug_build_pill_points(base, height, width)
+    let mut_count: i32 = 0
+    let mut_index: u64 = 0
+    while mut_index < 16 {
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.top[mut_index],
+            point1: pill.top[mut_index + 1],
+        }
+        mut_count += 1
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.bottom[mut_index],
+            point1: pill.bottom[mut_index + 1],
+        }
+        mut_count += 1
+        mut_index += 1
+    }
+    mut_index = 0
+    while mut_index < 16 {
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.top[mut_index],
+            point1: pill.bottom[mut_index],
+        }
+        mut_count += 1
+        mut_index += 4
+    }
+    mut_index = 0
+    while mut_index < 8 {
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.top_yz[mut_index],
+            point1: pill.top_yz[mut_index + 1],
+        }
+        mut_count += 1
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.bottom_yz[mut_index],
+            point1: pill.bottom_yz[mut_index + 1],
+        }
+        mut_count += 1
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.top_xz[mut_index],
+            point1: pill.top_xz[mut_index + 1],
+        }
+        mut_count += 1
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: pill.bottom_xz[mut_index],
+            point1: pill.bottom_xz[mut_index + 1],
+        }
+        mut_count += 1
+        mut_index += 1
+    }
+    mut_count
+}
+
+// render_debug_box: the six faces of the C point ordering, two triangles
+// each (12 triangles).
+pub fn render_debug_box_triangles(bounds: RenderDebugBounds,
+                                  mut triangles: [RenderDebugTriangle]) -> i32 {
+    if triangles.len() < 12 { return 0 }
+    let points = render_debug_box_corners(bounds)
+    let mut_count: i32 = 0
+    let p = points
+    let q0: [u64; 6] = [0, 1, 0, 4, 0, 2]
+    let q1: [u64; 6] = [2, 3, 1, 5, 1, 3]
+    let q2: [u64; 6] = [4, 5, 3, 7, 7, 5]
+    let q3: [u64; 6] = [6, 7, 2, 6, 6, 4]
+    let mut_quad: u64 = 0
+    while mut_quad < 6 {
+        triangles[mut_count.to_u64()] = RenderDebugTriangle {
+            point0: p[q0[mut_quad]],
+            point1: p[q1[mut_quad]],
+            point2: p[q2[mut_quad]],
+        }
+        mut_count += 1
+        triangles[mut_count.to_u64()] = RenderDebugTriangle {
+            point0: p[q0[mut_quad]],
+            point1: p[q2[mut_quad]],
+            point2: p[q3[mut_quad]],
+        }
+        mut_count += 1
+        mut_quad += 1
+    }
+    mut_count
+}
+
+// render_debug_box_outline: both ring polygons and the four vertical edges.
+pub fn render_debug_box_outline_lines(bounds: RenderDebugBounds,
+                                      mut lines: [RenderLine3D]) -> i32 {
+    if lines.len() < 12 { return 0 }
+    let points = render_debug_box_outline_corners(bounds)
+    let first: [CameraPoint3; 4] = [points[0], points[1], points[2], points[3]]
+    let second: [CameraPoint3; 4] = [points[4], points[5], points[6], points[7]]
+    let mut_count: i32 = 0
+    let mut_index: u64 = 0
+    while mut_index < 4 {
+        let previous = if mut_index == 0 { 3 } else { mut_index - 1 }
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: first[previous], point1: first[mut_index],
+        }
+        mut_count += 1
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: second[previous], point1: second[mut_index],
+        }
+        mut_count += 1
+        mut_index += 1
+    }
+    mut_index = 0
+    while mut_index < 4 {
+        lines[mut_count.to_u64()] = RenderLine3D {
+            point0: points[mut_index], point1: points[mut_index + 4],
+        }
+        mut_count += 1
+        mut_index += 1
+    }
+    mut_count
+}
+
+fn render_debug_projection_axis(projection: i16, sign: bool,
+                                which: i32) -> i32 {
+    let mappings: [i32; 12] = [
+        2, 1, 1, 2,
+        0, 2, 2, 0,
+        1, 0, 0, 1,
+    ]
+    let base = if sign { 2 } else { 0 }
+    mappings[(projection.to_i32() * 4 + base + which).to_u64()]
+}
+
+// project_point2d + the sign-dependent offset along the projection axis.
+pub fn render_debug_project_point2d(point: RenderPoint2D,
+                                    plane: RenderPlane3D,
+                                    projection: i16, sign: bool,
+                                    offset: f32) -> CameraPoint3 {
+    if projection < 0 || projection > 2 {
+        return cam_point3(point.x, point.y, 0.0)
+    }
+    let x = render_debug_projection_axis(projection, sign, 0)
+    let y = render_debug_projection_axis(projection, sign, 1)
+    let n = [plane.n.i, plane.n.j, plane.n.k]
+    let np = n[projection.to_u64()]
+    let mut_components: [f32; 3] = [0.0, 0.0, 0.0]
+    mut_components[x.to_u64()] = point.x
+    mut_components[y.to_u64()] = point.y
+    mut_components[projection.to_u64()] =
+        if std.f32.abs(np) < CAM_EPSILON {
+            0.0
+        } else {
+            (plane.d - point.x * n[x.to_u64()] -
+                point.y * n[y.to_u64()]) / np
+        }
+    if sign {
+        mut_components[projection.to_u64()] += offset
+    } else {
+        mut_components[projection.to_u64()] -= offset
+    }
+    cam_point3(mut_components[0], mut_components[1], mut_components[2])
+}
+
+pub fn render_debug_line2d_points(plane: RenderPlane3D, projection: i16,
+                                  sign: bool, p0: RenderPoint2D,
+                                  p1: RenderPoint2D, offset: f32)
+    -> (CameraPoint3, CameraPoint3) {
+    (render_debug_project_point2d(p0, plane, projection, sign, offset),
+     render_debug_project_point2d(p1, plane, projection, sign, offset))
+}
+
+pub fn render_debug_vector2d_points(plane: RenderPlane3D, projection: i16,
+                                    sign: bool, point: RenderPoint2D,
+                                    vector: RenderVector2D, size: f32,
+                                    offset: f32)
+    -> (CameraPoint3, CameraPoint3) {
+    let end_point = RenderPoint2D {
+        x: size * vector.i + point.x,
+        y: size * vector.j + point.y,
+    }
+    render_debug_line2d_points(plane, projection, sign, point, end_point, offset)
+}
+
+// render_debug_circle: 16 line-2d segments around the projected circle.
+pub fn render_debug_circle_lines(plane: RenderPlane3D, projection: i16,
+                                 sign: bool, center: RenderPoint2D,
+                                 radius: f32, offset: f32,
+                                 mut lines: [RenderLine3D]) -> i32 {
+    if lines.len() < 16 { return 0 }
+    let circle: [RenderDebugPoint2D; 17] =
+        [RenderDebugPoint2D { x: 0.0, y: 0.0 }; 17]
+    let _ = render_debug_build_circle_points(radius, mut circle)
+    let mut_index: u64 = 0
+    while mut_index < 16 {
+        let p0 = RenderPoint2D {
+            x: center.x + circle[mut_index].x,
+            y: center.y + circle[mut_index].y,
+        }
+        let p1 = RenderPoint2D {
+            x: center.x + circle[mut_index + 1].x,
+            y: center.y + circle[mut_index + 1].y,
+        }
+        let pair = render_debug_line2d_points(plane, projection, sign,
+            p0, p1, offset)
+        lines[mut_index] = RenderLine3D { point0: pair.0, point1: pair.1 }
+        mut_index += 1
+    }
+    16
+}
+
+// render_debug_box2d_outline: four view-space corners at z=-1 transformed by
+// the frustum's view_to_world, then a 4-edge polygon.
+pub fn render_debug_box2d_outline_lines(bounds: RenderRect2D,
+                                        view_to_world: CameraMatrix4x3,
+                                        mut lines: [RenderLine3D]) -> i32 {
+    if lines.len() < 4 { return 0 }
+    let corners: [CameraPoint3; 4] = [
+        cam_matrix4x3_transform_point(view_to_world,
+            cam_point3(bounds.x0, bounds.y0, -1.0)),
+        cam_matrix4x3_transform_point(view_to_world,
+            cam_point3(bounds.x1, bounds.y0, -1.0)),
+        cam_matrix4x3_transform_point(view_to_world,
+            cam_point3(bounds.x1, bounds.y1, -1.0)),
+        cam_matrix4x3_transform_point(view_to_world,
+            cam_point3(bounds.x0, bounds.y1, -1.0)),
+    ]
+    render_debug_polygon_edges_lines(corners, mut lines)
+}
+
+// render_debug_string_at_point immediate policy: project the world point to
+// screen coordinates and build the text clipping bounds starting at the
+// viewport-relative point (x1/y1 are SHORT_MAX). Text submission stays host.
+pub fn render_debug_string_at_point_plan(point: CameraPoint3,
+                                         camera: RenderCamera,
+                                         frustum: RenderFrustum)
+    -> RenderDebugTextPlan {
+    let result = render_camera_world_to_screen(camera, frustum, point)
+    if !result.0 { return render_debug_text_plan_empty() }
+    let x0 = (result.1.x -
+        camera.viewport_bounds.x0.to_f32()).to_i16()
+    let y0 = (result.1.y -
+        camera.viewport_bounds.y0.to_f32()).to_i16()
+    RenderDebugTextPlan {
+        visible: 1, pad: [0, 0, 0],
+        x0: x0, y0: y0, x1: 32767, y1: 32767,
+    }
+}
+
+// render_debug's end-of-frame cache cleanup: resets the cache when its game
+// time is not the previous game time (the C `game_time_get() - 1` check).
+pub fn render_debug_cache_frame_end(mut cache: RenderDebugCacheState,
+                                    game_time: i32) -> bool {
+    if cache.game_time != game_time - 1 {
+        render_debug_cache_reset_for_time(mut cache, game_time)
+        return true
+    }
+    false
+}
+
+// render_debug_add_cache_entry's string/string-at-point path: resets on a new
+// game time, refuses overflow, deduplicates the string in the fixed cache and
+// records the entry. Returns whether an entry was recorded.
+pub fn render_debug_cache_push_string(mut cache: RenderDebugCacheState,
+                                      string: [u8], kind: i32,
+                                      game_time: i32) -> bool {
+    if string.len() == 0 || (kind != RENDER_DEBUG_CACHE_STRING &&
+        kind != RENDER_DEBUG_CACHE_STRING_AT_POINT) {
+        return false
+    }
+    if cache.game_time != game_time {
+        render_debug_cache_reset_for_time(mut cache, game_time)
+    }
+    if cache.entry_count >= RENDER_DEBUG_MAXIMUM_CACHE_ENTRIES.to_i32() {
+        cache.entry_overflow_reported = 1
+        return false
+    }
+    let offset = render_debug_cache_string(mut cache.strings, string)
+    if offset < 0 { return false }
+    cache.entry_count += 1
+    cache.type_counts[kind.to_u64()] += 1
+    true
+}
+
+test "render debug primitive geometry matches C shape builders" {
+    let lines: [RenderLine3D; 80] = [RenderLine3D {
+        point0: cam_zero_point(), point1: cam_zero_point(),
+    }; 80]
+    let point_count = render_debug_point_lines(cam_point3(1.0, 2.0, 3.0),
+        2.0, mut lines)
+    assert point_count == 3
+    assert lines[0].point0.x == 0.0 && lines[0].point1.x == 2.0
+    assert lines[1].point0.y == 1.0 && lines[1].point1.y == 3.0
+    assert lines[2].point0.z == 2.0 && lines[2].point1.z == 4.0
+    let endpoint = render_debug_line_points(cam_zero_point(),
+        cam_point3(1.0, 0.0, 0.0), mut lines)
+    assert endpoint == 1 && lines[0].point1.x == 1.0
+    assert render_debug_line_offset_points(cam_point3(1.0, 2.0, 3.0),
+        cam_point3(4.0, 5.0, 6.0), 2.0, cam_vector3(0.0, 0.0, 1.0)).0.z == 5.0
+}
+
+test "render debug buffer shapes, box and outline geometry" {
+    let lines: [RenderLine3D; 80] = [RenderLine3D {
+        point0: cam_zero_point(), point1: cam_zero_point(),
+    }; 80]
+    let sphere_count = render_debug_sphere_lines(cam_zero_point(), 2.0,
+        true, mut lines)
+    assert sphere_count == 48
+    assert render_debug_sphere_lines(cam_zero_point(), 2.0, false,
+        mut lines) == 0
+    let cylinder_count = render_debug_cylinder_lines(cam_zero_point(),
+        cam_vector3(0.0, 0.0, 2.0), 1.0, mut lines)
+    assert cylinder_count == 40
+    let pill_count = render_debug_pill_lines(cam_zero_point(),
+        cam_vector3(0.0, 0.0, 2.0), 1.0, mut lines)
+    assert pill_count == 68
+    let bounds = RenderDebugBounds {
+        x0: -1.0, y0: -2.0, z0: -3.0, x1: 1.0, y1: 2.0, z1: 3.0,
+    }
+    let outline_count = render_debug_box_outline_lines(bounds, mut lines)
+    assert outline_count == 12
+    let triangles: [RenderDebugTriangle; 12] =
+        [render_debug_triangle_empty(); 12]
+    let triangle_count = render_debug_box_triangles(bounds, mut triangles)
+    assert triangle_count == 12
+    let points: [CameraPoint3; 3] = [
+        cam_point3(0.0, 0.0, 0.0), cam_point3(1.0, 0.0, 0.0),
+        cam_point3(0.0, 1.0, 0.0),
+    ]
+    let fan: [RenderDebugTriangle; 4] =
+        [render_debug_triangle_empty(); 4]
+    assert render_debug_polygon_triangles(points, mut fan) == 1
+    assert fan[0].point1.x == 1.0
+    let edges: [RenderLine3D; 4] = [RenderLine3D {
+        point0: cam_zero_point(), point1: cam_zero_point(),
+    }; 4]
+    assert render_debug_polygon_edges_lines(points, mut edges) == 3
+    assert edges[0].point0.x == 0.0 && edges[0].point0.y == 1.0
+}
+
+test "render debug matrix, quaternion and 2d projection policies" {
+    let lines: [RenderLine3D; 4] = [RenderLine3D {
+        point0: cam_zero_point(), point1: cam_zero_point(),
+    }; 4]
+    let matrix = cam_matrix4x3_from_point_and_vectors(cam_point3(1.0, 2.0, 3.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+    assert render_debug_matrix_lines(matrix, 2.0, mut lines) == 3
+    assert lines[0].point1.x == 3.0
+    assert lines[2].point1.z == 5.0
+    let quaternion = CameraQuaternion {
+        v: CameraVector3 { i: 0.0, j: 0.0, k: 0.0 }, w: 1.0,
+    }
+    let qmatrix = render_debug_quaternion_matrix(cam_point3(4.0, 5.0, 6.0),
+        quaternion)
+    assert qmatrix.forward.i == 1.0 && qmatrix.left.j == 1.0 &&
+        qmatrix.up.k == 1.0
+    assert qmatrix.position.x == 4.0
+    // Project a 2D point onto the Z=5 plane with projection 2 (z).
+    let plane = RenderPlane3D {
+        n: cam_vector3(0.0, 0.0, 1.0), d: 5.0,
+    }
+    let projected = render_debug_project_point2d(
+        RenderPoint2D { x: 1.0, y: 2.0 }, plane, 2, false, 1.5)
+    assert projected.x == 2.0 && projected.y == 1.0 && projected.z == 3.5
+    let circle_lines: [RenderLine3D; 16] = [RenderLine3D {
+        point0: cam_zero_point(), point1: cam_zero_point(),
+    }; 16]
+    assert render_debug_circle_lines(plane, 2, false,
+        RenderPoint2D { x: 0.0, y: 0.0 }, 1.0, 0.0,
+        mut circle_lines) == 16
+    assert circle_lines[0].point0.z == 5.0
+}
+
+test "render debug string projection and cache frame policy" {
+    let camera = render_camera_empty()
+    camera.viewport_bounds = RenderCameraRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    camera.window_bounds = RenderCameraRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let frustum = render_camera_build_frustum(camera,
+        render_camera_build_frustum_bounds(camera), true)
+    let plan = render_debug_string_at_point_plan(
+        cam_point3(10.0, 0.0, 0.0), camera, frustum)
+    assert plan.visible == 1
+    assert plan.x0 == 320 && plan.y0 == 240 &&
+        plan.x1 == 32767 && plan.y1 == 32767
+    let behind = render_debug_string_at_point_plan(
+        cam_point3(-10.0, 0.0, 0.0), camera, frustum)
+    assert behind.visible == 0
+    let cache = render_debug_cache_state_empty()
+    assert render_debug_cache_push_string(mut cache, b"hello",
+        RENDER_DEBUG_CACHE_STRING, 10)
+    assert cache.entry_count == 1 && cache.type_counts[8] == 1
+    assert cache.strings.offset == 6
+    assert render_debug_cache_push_string(mut cache, b"hello",
+        RENDER_DEBUG_CACHE_STRING_AT_POINT, 10)
+    assert cache.entry_count == 2 && cache.type_counts[9] == 1
+    assert cache.strings.offset == 6
+    // A different frame's game time resets the string cache.
+    assert render_debug_cache_frame_end(mut cache, 12)
+    assert cache.entry_count == 0 && cache.game_time == 12
+    // A cache time of game_time-1 is kept (the C end-of-frame test).
+    cache.game_time = 13
+    assert !render_debug_cache_frame_end(mut cache, 14)
+}
+
+pub fn render_debug_triangle_points(point0: CameraPoint3,
+                                    point1: CameraPoint3,
+                                    point2: CameraPoint3,
+                                    mut triangles: [RenderDebugTriangle]) -> i32 {
+    if triangles.len() < 1 { return 0 }
+    triangles[0] = RenderDebugTriangle {
+        point0: point0, point1: point1, point2: point2,
+    }
+    1
+}

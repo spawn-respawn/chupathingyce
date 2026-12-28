@@ -37,3 +37,80 @@ int32_t index_of(uint32_t *values, int32_t count)
     assert 'while index < count {' in text
     assert 'return index' in text
     assert 'uint32_t pointer' in text
+
+
+def test_comments_are_single_line_and_literals_convert():
+    source = '''
+/* block comment with prose and an apostrophe */
+int32_t literals(void)
+{
+    // line comment
+    real ratio = 0.5f;
+    uint32_t mask = 0xFFU;
+    uint64_t big = 0x10ULL;
+    int32_t tag = 'head';
+    return 1;
+}
+'''
+    text, count, _ = draft.draft_module(source)
+    assert count == 1
+    assert '/*' not in text
+    assert '0.5f32' in text
+    assert '0xFFu32' in text
+    assert '0x10u64' in text
+    assert '0x68656164u32' in text
+
+
+def test_preprocessor_keeps_first_branch_only():
+    source = '''
+#ifdef FIRST
+int32_t first(void) { return 1; }
+#else
+int32_t second(void) { return 2; }
+#endif
+'''
+    functions = draft.extract_functions(source)
+    assert [function.name for function in functions] == ['first']
+
+
+def test_c_keywords_are_raw_identifiers_and_labels_stay_comments():
+    source = '''
+void check(struct item *item)
+{
+    if (item)
+    {
+        item->move = TRUE;
+    }
+done:
+    return;
+}
+'''
+    text, count, _ = draft.draft_module(source)
+    assert count == 1
+    assert 'r#move' in text
+    assert '// C label: done' in text
+    assert '/*' not in text
+
+
+def test_pointer_locals_casts_loops_and_ternary_translate():
+    source = '''
+int32_t sum(int32_t *values, int32_t count)
+{
+    struct item *item = get_item(0);
+    int32_t total = 0, index = 0;
+    for (index = 0; index < count; index++)
+    {
+        total += (uint32_t)values[index];
+    }
+    return count > 0 ? total : 0;
+}
+'''
+    text, count, _ = draft.draft_module(source)
+    assert count == 1
+    assert 'let item: u64 = get_item(0)' in text
+    assert 'let total: i32 = 0' in text
+    assert 'let index: i32 = 0' in text
+    assert 'while index < count {' in text
+    assert 'index += 1' in text
+    assert '.to_u32()' in text
+    assert '(if count > 0 { total } else { 0 })' in text
