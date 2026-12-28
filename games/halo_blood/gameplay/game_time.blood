@@ -262,6 +262,51 @@ pub fn game_time_connection_cap(connection: u32) -> i32 {
     } else { GAME_TIME_TICKS_PER_SECOND }
 }
 
+pub fn game_time_initialized(state: GameTimeState) -> bool {
+    state.initialized != 0
+}
+
+pub fn game_time_get(state: GameTimeState) -> i32 {
+    state.local_time
+}
+
+pub fn game_time_get_elapsed(state: GameTimeState) -> i16 {
+    state.last_local_time_elapsed
+}
+
+pub fn local_time_get(state: GameTimeState) -> i32 {
+    state.local_time
+}
+
+pub fn local_time_get_elapsed(state: GameTimeState) -> i16 {
+    state.last_local_time_elapsed
+}
+
+pub fn game_predicting() -> bool {
+    false
+}
+
+// game_time_get_speed: a distributed client runs at the host-approved speed
+// (the adapter passes the host speed here); everyone else uses the local one.
+pub fn game_time_get_speed(state: GameTimeState,
+                           distributed_client: bool,
+                           host_approved_speed: f32) -> f32 {
+    if distributed_client { host_approved_speed } else { state.speed }
+}
+
+// game_time_held: a network client's clock waits until the host starts.
+pub fn game_time_held(connection: u32, client_server_started: bool,
+                      client_present: bool) -> bool {
+    connection == GAME_TIME_CONNECTION_NETWORK_CLIENT &&
+        client_present && !client_server_started
+}
+
+// game_time_start's connection dispatch selects the update queue starter.
+pub fn game_time_start_uses_server_queue(connection: u32) -> bool {
+    connection == GAME_TIME_CONNECTION_LOCAL ||
+        connection == GAME_TIME_CONNECTION_NETWORK_SERVER
+}
+
 test "game time quantizes ticks and keeps fractional leftover" {
     let state = game_time_state_new()
     game_time_initialize_for_new_map(mut state)
@@ -336,4 +381,30 @@ test "game time distributed set and frozen predicate" {
     assert game_time_frozen_at_tick(600, 600, GAME_TIME_CONNECTION_NETWORK_SERVER, true, false)
     assert !game_time_frozen_at_tick(600, 599, GAME_TIME_CONNECTION_LOCAL, false, false)
     assert !game_time_frozen_at_tick(600, 600, GAME_TIME_CONNECTION_LOCAL, false, true)
+}
+
+test "game time accessors, held client and start queue selection" {
+    let state = game_time_state_new()
+    assert !game_time_initialized(state)
+    game_time_initialize_for_new_map(mut state)
+    assert game_time_initialized(state)
+    game_time_start(mut state)
+    state.local_time = 42
+    state.server_time = 42
+    state.last_local_time_elapsed = 3
+    state.speed = 2.0
+    assert game_time_get(state) == 42
+    assert local_time_get(state) == 42
+    assert game_time_get_elapsed(state) == 3
+    assert local_time_get_elapsed(state) == 3
+    assert !game_predicting()
+    assert game_time_get_speed(state, false, 4.0) == 2.0
+    assert game_time_get_speed(state, true, 4.0) == 4.0
+    assert game_time_held(GAME_TIME_CONNECTION_NETWORK_CLIENT, false, true)
+    assert !game_time_held(GAME_TIME_CONNECTION_NETWORK_CLIENT, true, true)
+    assert !game_time_held(GAME_TIME_CONNECTION_NETWORK_CLIENT, false, false)
+    assert !game_time_held(GAME_TIME_CONNECTION_LOCAL, false, true)
+    assert game_time_start_uses_server_queue(GAME_TIME_CONNECTION_LOCAL)
+    assert game_time_start_uses_server_queue(GAME_TIME_CONNECTION_NETWORK_SERVER)
+    assert !game_time_start_uses_server_queue(GAME_TIME_CONNECTION_NETWORK_CLIENT)
 }

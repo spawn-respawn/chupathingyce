@@ -1,0 +1,294 @@
+namespace chupa.halo
+
+// Weapon HUD crosshair state evaluation and weapon state policy (port of
+// games/halo/ui/hud_weapon.c and hud_weapon.h). Tag hierarchy lookup,
+// unit/weapon datums, sound playback, bitmaps and rendering stay host
+// adapter boundaries.
+
+pub const HUD_WEAPON_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const HUD_WEAPON_NUMBER_OF_FLASH_REFERENCES: i32 = 8
+pub const HUD_WEAPON_NUMBER_OF_GRENADE_TYPES: i32 = 2
+
+pub const HUD_WEAPON_NONE: i32 = -1
+pub const HUD_WEAPON_SCRIPT_FLAG_CROSSHAIR_SHOW: i32 = 1
+
+// weapon overlay on flags
+pub const WEAPON_OVERLAY_ON_FLASHING_BIT: i16 = 0
+pub const WEAPON_OVERLAY_ON_EMPTY_BIT: i16 = 1
+pub const WEAPON_OVERLAY_ON_RELOAD_BIT: i16 = 2
+pub const WEAPON_OVERLAY_ON_DEFAULT_BIT: i16 = 3
+pub const WEAPON_OVERLAY_ON_ALWAYS_BIT: i16 = 4
+
+// grenade overlay on flags
+pub const GRENADE_OVERLAY_ON_FLASHING_BIT: i16 = 0
+pub const GRENADE_OVERLAY_ON_EMPTY_BIT: i16 = 1
+pub const GRENADE_OVERLAY_ON_DEFAULT_BIT: i16 = 2
+pub const GRENADE_OVERLAY_ON_ALWAYS_BIT: i16 = 3
+
+pub const HUD_WEAPON_STATE_SIZE: u32 = 0x28
+
+@derive(Copy)
+pub struct HudWeaponState {
+    last_weapon_flash_time: [i32; 8],
+    last_weapon_index: i32,
+    last_grenade_flash_time: i32,
+}
+
+@derive(Copy)
+pub struct HudCrosshairState {
+    reference_data: [i32; 19],
+    render_flags: u32,
+}
+
+@derive(Copy)
+pub struct HudWeaponCrosshairInput {
+    weapon_state: HudWeaponState,
+    magazine_0_reloading: bool,
+    magazine_0_can_fire: bool,
+    magazine_0_loaded: i16,
+    magazine_0_reloaded_max: i16,
+    magazine_0_remaining: i16,
+    magazine_1_reloading: bool,
+    magazine_1_can_fire: bool,
+    magazine_1_loaded: i16,
+    magazine_1_reloaded_max: i16,
+    magazine_1_remaining: i16,
+    weapon_age: f32,
+    heat: f32,
+    flash_loaded_ammo_cutoff: i16,
+    flash_total_ammo_cutoff: i16,
+    flash_heat_cutoff: i16,
+    flash_age_cutoff: i16,
+    weapon_is_none: bool,
+    autoaim_level: f32,
+    zoom_level: i32,
+    primary_trigger: bool,
+    grenade_throw_trigger: bool,
+    grenade_throw_state: i32,
+    total_grenades: i32,
+    unit_dead: bool,
+    primary_trigger_down: bool,
+    previous_reference: i32,
+}
+
+@derive(Copy)
+pub struct HudWeaponCrosshairResult {
+    result: i32,
+    visible: bool,
+    reference_data: i32,
+}
+
+pub fn hud_weapon_state_new() -> HudWeaponState {
+    HudWeaponState {
+        last_weapon_flash_time: [-1; 8], last_weapon_index: -1,
+        last_grenade_flash_time: -1,
+    }
+}
+
+pub fn hud_crosshair_state_new() -> HudCrosshairState {
+    HudCrosshairState { reference_data: [-1; 19], render_flags: 0 }
+}
+
+// The parent HUD chain may be at most 16 deep.
+pub fn hud_weapon_definition_depth_valid(definition_count: i32) -> bool {
+    definition_count < MAXIMUM_WEAPON_HUD_DEFINITION_DEPTH
+}
+
+// update_crosshair_state's per-state evaluation (the C switch): returns
+// the result value before the render-flag and reference bookkeeping.
+pub fn hud_weapon_crosshair_result(state_index: i32,
+                                   input: HudWeaponCrosshairInput) -> i32 {
+    if state_index == CROSSHAIR_STATE_PRIMARY_TRIGGER_READY.to_i32() {
+        if input.magazine_0_can_fire { 1 } else { 0 }
+    } else if state_index == CROSSHAIR_STATE_SECONDARY_TRIGGER_READY.to_i32()
+    {
+        if input.magazine_1_can_fire { 1 } else { 0 }
+    } else if state_index == CROSSHAIR_STATE_AIM.to_i32() {
+        if input.weapon_is_none { 0 }
+        else if input.autoaim_level == 1.0 { 1 } else { 0 }
+    } else if state_index == CROSSHAIR_STATE_ZOOM.to_i32() {
+        if input.zoom_level != HUD_WEAPON_NONE { input.zoom_level + 2 }
+        else { 1 }
+    } else if state_index == CROSSHAIR_STATE_RELOAD.to_i32() {
+        if input.magazine_0_reloading { 1 } else { 0 }
+    } else if state_index == CROSSHAIR_STATE_FLASH_AMMO.to_i32() {
+        if (input.magazine_0_remaining != 0 ||
+            input.magazine_0_loaded != 0) &&
+            input.magazine_0_remaining != 0 &&
+            input.magazine_0_loaded <= input.flash_loaded_ammo_cutoff {
+            1
+        } else { 0 }
+    } else if state_index == CROSSHAIR_STATE_FLASH_HEAT.to_i32() {
+        if input.heat * 100.0 >= input.flash_heat_cutoff.to_f32() {
+            1
+        } else { 0 }
+    } else if state_index == CROSSHAIR_STATE_FLASH_TOTAL_AMMO.to_i32() {
+        if input.magazine_0_remaining <= input.flash_total_ammo_cutoff &&
+            !input.magazine_0_reloading { 1 } else { 0 }
+    } else if state_index ==
+        CROSSHAIR_STATE_FLASH_TOTAL_BATTERY.to_i32() {
+        if input.weapon_age < 1.0 &&
+            (1.0 - input.weapon_age) * 100.0 <=
+                input.flash_age_cutoff.to_f32() { 1 } else { 0 }
+    } else if state_index == CROSSHAIR_STATE_CHARGE.to_i32() {
+        0
+    } else if state_index ==
+        CROSSHAIR_STATE_FLASH_FIRED_BATTERY_DEPLETED.to_i32() {
+        if (input.weapon_age == 1.0 && input.primary_trigger) ||
+            input.previous_reference != HUD_WEAPON_NONE { 1 } else { 0 }
+    } else if state_index == CROSSHAIR_STATE_FIRED_WITH_NO_AMMO.to_i32() {
+        if (input.magazine_0_loaded == 0 &&
+            input.magazine_0_remaining == 0 && input.primary_trigger) ||
+            input.previous_reference != HUD_WEAPON_NONE { 1 } else { 0 }
+    } else if state_index ==
+        CROSSHAIR_STATE_THREW_WITH_NO_GRENADE.to_i32() {
+        let no_grenades = input.total_grenades <= 0
+        if (no_grenades && input.grenade_throw_state == 0 &&
+            input.grenade_throw_trigger) ||
+            input.previous_reference != HUD_WEAPON_NONE { 1 } else { 0 }
+    } else if state_index ==
+        CROSSHAIR_STATE_FLASH_AMMO_NONE_FOR_RELOAD.to_i32() {
+        if (input.magazine_0_remaining != 0 ||
+            input.magazine_0_loaded != 0) &&
+            input.magazine_0_remaining == 0 &&
+            input.magazine_0_loaded <= input.flash_loaded_ammo_cutoff {
+            1
+        } else { 0 }
+    } else if state_index ==
+        CROSSHAIR_STATE_FLASH_SECONDARY_AMMO.to_i32() {
+        if (input.magazine_1_remaining != 0 ||
+            input.magazine_1_loaded != 0) &&
+            input.magazine_1_remaining != 0 &&
+            input.magazine_1_loaded <= input.flash_loaded_ammo_cutoff {
+            1
+        } else { 0 }
+    } else if state_index ==
+        CROSSHAIR_STATE_FLASH_SECONDARY_TOTAL_AMMO.to_i32() {
+        if input.magazine_1_remaining <= input.flash_total_ammo_cutoff &&
+            !input.magazine_1_reloading { 1 } else { 0 }
+    } else if state_index ==
+        CROSSHAIR_STATE_SECONDARY_RELOAD.to_i32() {
+        if input.magazine_1_reloading { 1 } else { 0 }
+    } else if state_index ==
+        CROSSHAIR_STATE_FIRED_SECONDARY_WITH_NO_AMMO.to_i32() {
+        if (input.magazine_1_loaded == 0 &&
+            input.magazine_1_remaining == 0 && input.primary_trigger) ||
+            input.previous_reference != HUD_WEAPON_NONE { 1 } else { 0 }
+    } else if state_index ==
+        CROSSHAIR_STATE_FLASH_SECONDARY_AMMO_NONE_FOR_RELOAD.to_i32() {
+        if (input.magazine_1_remaining != 0 ||
+            input.magazine_1_loaded != 0) &&
+            input.magazine_1_remaining == 0 &&
+            input.magazine_1_loaded <= input.flash_loaded_ammo_cutoff {
+            1
+        } else { 0 }
+    } else {
+        0
+    }
+}
+
+// The render flag: aim is always rendered; others render when their
+// result is positive. Non-aim/zoom reference data keeps the tick it first
+// became true, or NONE when false; zoom stores result - 1.
+pub fn hud_weapon_crosshair_update(state_index: i32, input:
+                                   HudWeaponCrosshairInput) -> i32 {
+    let result = hud_weapon_crosshair_result(state_index, input)
+    if state_index == CROSSHAIR_STATE_AIM.to_i32() { result }
+    else if state_index == CROSSHAIR_STATE_ZOOM.to_i32() { result - 1 }
+    else if result == 0 { HUD_WEAPON_NONE }
+    else if input.previous_reference == HUD_WEAPON_NONE {
+        input.previous_reference
+    } else { input.previous_reference }
+}
+
+pub fn hud_weapon_crosshair_visible(state_index: i32, result: i32) -> bool {
+    result > 0 || state_index == CROSSHAIR_STATE_AIM.to_i32()
+}
+
+// weapon_state_is_depleted from hud.c shared shape.
+pub fn hud_weapon_state_depleted(loaded_max: i16, loaded: i16,
+                                 remaining: i16, age: f32) -> bool {
+    (loaded_max != 0 && loaded == 0 && remaining == 0) || age == 1.0
+}
+
+// play_weapon_hud_sounds's flash timer reset: a new weapon resets its
+// flash reference timestamps (C only uses these in render), and a weapon
+// disappearing resets the crosshair state.
+pub fn hud_weapon_state_changed(last_weapon_index: i32,
+                                weapon_index: i32) -> bool {
+    last_weapon_index != weapon_index && weapon_index == HUD_WEAPON_NONE
+}
+
+pub fn hud_weapon_crosshair_index_valid(index: i32) -> bool {
+    index >= 0 && index < NUMBER_OF_WEAPON_HUD_CROSSHAIR_STATES
+}
+
+test "weapon crosshair states evaluate key rules" {
+    let base = HudWeaponCrosshairInput {
+        weapon_state: hud_weapon_state_new(),
+        magazine_0_reloading: false, magazine_0_can_fire: true,
+        magazine_0_loaded: 8, magazine_0_reloaded_max: 10,
+        magazine_0_remaining: 20,
+        magazine_1_reloading: true, magazine_1_can_fire: false,
+        magazine_1_loaded: 0, magazine_1_reloaded_max: 0,
+        magazine_1_remaining: 3,
+        weapon_age: 0.5, heat: 0.5,
+        flash_loaded_ammo_cutoff: 4, flash_total_ammo_cutoff: 5,
+        flash_heat_cutoff: 50, flash_age_cutoff: 60,
+        weapon_is_none: false, autoaim_level: 1.0, zoom_level: 1,
+        primary_trigger: false, grenade_throw_trigger: false,
+        grenade_throw_state: 0, total_grenades: 2, unit_dead: false,
+        primary_trigger_down: false, previous_reference: -1,
+    }
+    assert hud_weapon_crosshair_result(
+        CROSSHAIR_STATE_PRIMARY_TRIGGER_READY.to_i32(), base) == 1
+    assert hud_weapon_crosshair_result(
+        CROSSHAIR_STATE_SECONDARY_TRIGGER_READY.to_i32(), base) == 0
+    assert hud_weapon_crosshair_result(CROSSHAIR_STATE_AIM.to_i32(),
+        base) == 1
+    assert hud_weapon_crosshair_result(CROSSHAIR_STATE_ZOOM.to_i32(),
+        base) == 3
+    assert hud_weapon_crosshair_result(CROSSHAIR_STATE_RELOAD.to_i32(),
+        base) == 0
+    assert hud_weapon_crosshair_result(
+        CROSSHAIR_STATE_FLASH_TOTAL_AMMO.to_i32(), base) == 0
+    assert hud_weapon_crosshair_result(CROSSHAIR_STATE_FLASH_HEAT.to_i32(),
+        base) == 1
+    let low_ammo = HudWeaponCrosshairInput {
+        magazine_0_loaded: 2, magazine_0_remaining: 3, ..base
+    }
+    assert hud_weapon_crosshair_result(CROSSHAIR_STATE_FLASH_AMMO.to_i32(),
+        low_ammo) == 1
+    assert hud_weapon_crosshair_result(
+        CROSSHAIR_STATE_FLASH_TOTAL_AMMO.to_i32(), low_ammo) == 1
+    let empty = HudWeaponCrosshairInput {
+        magazine_0_loaded: 0, magazine_0_remaining: 0,
+        primary_trigger: true, ..base
+    }
+    assert hud_weapon_crosshair_result(
+        CROSSHAIR_STATE_FIRED_WITH_NO_AMMO.to_i32(), empty) == 1
+    assert hud_weapon_crosshair_result(
+        CROSSHAIR_STATE_THREW_WITH_NO_GRENADE.to_i32(), HudWeaponCrosshairInput {
+            grenade_throw_trigger: true, total_grenades: 0, ..base
+        }) == 1
+    assert hud_weapon_crosshair_result(CROSSHAIR_STATE_CHARGE.to_i32(),
+        base) == 0
+    assert hud_weapon_crosshair_update(CROSSHAIR_STATE_AIM.to_i32(),
+        base) == 1
+    assert hud_weapon_crosshair_update(CROSSHAIR_STATE_ZOOM.to_i32(),
+        base) == 2
+    assert hud_weapon_crosshair_update(CROSSHAIR_STATE_RELOAD.to_i32(),
+        base) == -1
+    assert hud_weapon_crosshair_visible(CROSSHAIR_STATE_AIM.to_i32(), 0)
+    assert !hud_weapon_crosshair_visible(CROSSHAIR_STATE_RELOAD.to_i32(),
+        0)
+    assert hud_weapon_crosshair_visible(CROSSHAIR_STATE_RELOAD.to_i32(),
+        1)
+    assert hud_weapon_state_depleted(10, 0, 0, 0.0)
+    assert hud_weapon_state_depleted(10, 5, 5, 1.0)
+    assert !hud_weapon_state_depleted(10, 5, 5, 0.0)
+    assert hud_weapon_crosshair_index_valid(18)
+    assert !hud_weapon_crosshair_index_valid(19)
+    assert hud_weapon_state_changed(3, -1)
+    assert !hud_weapon_state_changed(-1, -1)
+}

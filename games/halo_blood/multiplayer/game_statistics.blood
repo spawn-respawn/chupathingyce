@@ -1,0 +1,263 @@
+namespace chupa.halo
+
+// Postgame statistics policy (port of
+// games/halo/multiplayer/game_statistics.c and
+// game_statistics_internal.h). Player storage iteration, Shadowrun/Halo
+// callbacks and engine kill hooks stay host adapter boundaries; this module
+// owns the active flag, stop scoring, and the pure kill credit/assist
+// decisions over caller-provided player and attacker snapshots.
+
+pub const GAME_STATISTICS_TICKS_PER_SECOND: i32 = 30
+pub const GAME_STATISTICS_MAXIMUM_ATTACKERS_PER_UNIT: i32 = 32
+pub const GAME_STATISTICS_ASSIST_WINDOW_TICKS: i32 = 120
+pub const GAME_STATISTICS_RECENT_KILL_WINDOW_TICKS: i32 = 180
+pub const GAME_STATISTICS_ASSIST_DAMAGE_FACTOR: f32 = 0.4
+
+pub const GAME_TEAM_RED: i32 = 0
+pub const GAME_TEAM_BLUE: i32 = 1
+
+@repr(C) @derive(Copy)
+pub struct GameStatisticsState {
+    active: bool,
+    seconds_online: i32,
+    games_played: i32,
+    games_won: i32,
+}
+
+pub fn game_statistics_state_new() -> GameStatisticsState {
+    GameStatisticsState {
+        active: false, seconds_online: 0, games_played: 0, games_won: 0,
+    }
+}
+
+pub fn game_statistics_start(mut state: GameStatisticsState) {
+    state.active = true
+}
+
+// game_statistics_stop accumulates per-player online seconds/games and
+// counts a win for the winning team; returns the stopped state and whether
+// the winning team matched for each player in `team_indices`.
+pub fn game_statistics_stop(mut state: GameStatisticsState,
+                            winning_team_index: i16,
+                            team_indices: [i32], game_time_ticks: i32)
+    -> (GameStatisticsState, [bool; 32]) {
+    let won: [bool; 32] = [false; 32]
+    state.seconds_online = game_time_ticks / GAME_STATISTICS_TICKS_PER_SECOND
+    state.games_played = 1
+    let mut_index: u64 = 0
+    while mut_index < team_indices.len() && mut_index < 32 {
+        if team_indices[mut_index] == winning_team_index.to_i32() {
+            won[mut_index] = true
+            state.games_won += 1
+        }
+        mut_index += 1
+    }
+    state.active = false
+    (state, won)
+}
+
+pub fn game_statistics_record_damage() -> () { }
+
+@repr(C) @derive(Copy)
+pub struct GameStatAttacker {
+    player_index: i32,
+    game_time_stamp: i32,
+    damage_inflicted: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameKillResult {
+    valid: bool,
+    dead_player_index: i32,
+    credited_player_index: i32,
+    friendly_fire: bool,
+    credited_friendly_fire: bool,
+    assist_damage: f32,
+    killer_attacker_index: i32,
+    best_attacker_index: i32,
+    assists: [i32; 32],
+}
+
+// Pure kill credit policy from game_statistics_record_kill: selects the
+// recent best attacker, computes the 0.4 assist threshold and who gets an
+// assist. Team lookup/enemy checks are explicit callbacks represented by
+// team_indices/team_is_enemy flags supplied by the host.
+pub fn game_statistics_player_killed(
+    state: GameStatisticsState,
+    dead_player_index: i32, dead_team_index: i32,
+    killing_player_index: i32, killing_team_index: i32,
+    game_time_ticks: i32,
+    attacker_count: i32,
+    team_of_player: [i32],
+    player_present: [bool],
+    attackers: [GameStatAttacker],
+    team_is_enemy: [bool; 64],
+    magic_kill: bool) -> GameKillResult {
+    let result = GameKillResult {
+        valid: false, dead_player_index: dead_player_index,
+        credited_player_index: -1, friendly_fire: false,
+        credited_friendly_fire: false, assist_damage: 0.0,
+        killer_attacker_index: -1, best_attacker_index: -1,
+        assists: [0; 32],
+    }
+    if !state.active || dead_player_index < 0 { return result }
+    let mut_killer = killing_player_index
+    if mut_killer >= 0 &&
+        (mut_killer.to_u64() >= player_present.len() ||
+            !player_present[mut_killer.to_u64()]) {
+        mut_killer = -1
+    }
+    let friendly_fire = mut_killer == -1 ||
+        !game_stat_team_enemy(team_is_enemy, dead_team_index,
+            killing_team_index)
+    let recent_cutoff = game_time_ticks -
+        GAME_STATISTICS_RECENT_KILL_WINDOW_TICKS
+    let assist_cutoff = game_time_ticks -
+        GAME_STATISTICS_ASSIST_WINDOW_TICKS
+    let count = clamp_stat_count(attacker_count, attackers.len().to_i32())
+    let mut_best_index: i32 = -1
+    let mut_best_damage: f32 = -3.4028235e38
+    let mut_killer_index: i32 = -1
+    let mut_index: i32 = 0
+    while mut_index < count {
+        let attacker = attackers[mut_index.to_u64()]
+        if attacker.player_index == mut_killer {
+            mut_killer_index = mut_index
+        }
+        let enemy_attacker = if attacker.player_index >= 0 &&
+            attacker.player_index.to_u64() < team_of_player.len() {
+            game_stat_team_enemy(team_is_enemy, dead_team_index,
+                team_of_player[attacker.player_index.to_u64()])
+        } else { false }
+        if (mut_killer_index == mut_index ||
+            (friendly_fire && enemy_attacker)) &&
+            attacker.game_time_stamp > recent_cutoff &&
+            attacker.damage_inflicted > mut_best_damage {
+            mut_best_index = mut_index
+            mut_best_damage = attacker.damage_inflicted
+        }
+        mut_index += 1
+    }
+    if mut_best_index == -1 { mut_best_index = mut_killer_index }
+    let mut_credited = mut_killer
+    let mut_assist_damage: f32 = 0.0
+    if mut_best_index != -1 {
+        let attacker = attackers[mut_best_index.to_u64()]
+        let attacker_player = attacker.player_index
+        if attacker_player == -1 || (attacker_player >= 0 &&
+            attacker_player.to_u64() < player_present.len() &&
+            player_present[attacker_player.to_u64()]) {
+            mut_credited = attacker_player
+            mut_assist_damage = attacker.damage_inflicted *
+                GAME_STATISTICS_ASSIST_DAMAGE_FACTOR
+        }
+    }
+    result.dead_player_index = dead_player_index
+    result.credited_player_index = mut_credited
+    result.friendly_fire = friendly_fire
+    result.killer_attacker_index = mut_killer_index
+    result.best_attacker_index = mut_best_index
+    result.assist_damage = mut_assist_damage
+    result.valid = true
+    if mut_credited >= 0 &&
+        mut_credited.to_u64() < team_of_player.len() {
+        let credited_team = team_of_player[mut_credited.to_u64()]
+        result.credited_friendly_fire = !game_stat_team_enemy(team_is_enemy,
+            dead_team_index, credited_team)
+    }
+    if mut_assist_damage > 0.0 {
+        let mut_index2: i32 = 0
+        while mut_index2 < count && mut_index2 < 32 {
+            let attacker = attackers[mut_index2.to_u64()]
+            let player = attacker.player_index
+            if (mut_index2 == mut_killer_index ||
+                attacker.damage_inflicted > mut_assist_damage) &&
+                player != -1 && player != mut_credited &&
+                player >= 0 &&
+                player.to_u64() < team_of_player.len() &&
+                player.to_u64() < player_present.len() &&
+                player_present[player.to_u64()] &&
+                game_stat_team_enemy(team_is_enemy, dead_team_index,
+                    team_of_player[player.to_u64()]) {
+                result.assists[mut_index2.to_u64()] = player
+            }
+            mut_index2 += 1
+        }
+    }
+    result
+}
+
+fn game_stat_team_enemy(team_is_enemy: [bool; 64], team_a: i32,
+                        team_b: i32) -> bool {
+    if team_a < 0 || team_a >= 64 || team_b < 0 || team_b >= 64 {
+        return team_a != team_b
+    }
+    team_is_enemy[(team_a * 8 + team_b).to_u64()] ||
+        team_a != team_b
+}
+
+fn clamp_stat_count(value: i32, capacity: i32) -> i32 {
+    let limit = if capacity < GAME_STATISTICS_MAXIMUM_ATTACKERS_PER_UNIT {
+        capacity
+    } else { GAME_STATISTICS_MAXIMUM_ATTACKERS_PER_UNIT }
+    if value < 0 { 0 } else if value > limit { limit } else { value }
+}
+
+pub fn game_statistics_online_seconds(game_time_ticks: i32) -> i32 {
+    game_time_ticks / GAME_STATISTICS_TICKS_PER_SECOND
+}
+
+test "game statistics stop accumulates active players" {
+    let state = game_statistics_state_new()
+    game_statistics_start(mut state)
+    assert state.active
+    let teams: [i32; 3] = [0, 1, 0]
+    let (stopped, won) = game_statistics_stop(mut state, 0, teams, 90)
+    assert !stopped.active && stopped.seconds_online == 3
+    assert stopped.games_played == 1 && stopped.games_won == 2
+    assert won[0] && !won[1] && won[2]
+}
+
+test "game statistics kill credit and assists" {
+    let state = game_statistics_state_new()
+    game_statistics_start(mut state)
+    let attackers: [GameStatAttacker; 3] = [
+        GameStatAttacker { player_index: 5, game_time_stamp: 900,
+            damage_inflicted: 20.0 },
+        GameStatAttacker { player_index: 6, game_time_stamp: 980,
+            damage_inflicted: 10.0 },
+        GameStatAttacker { player_index: 7, game_time_stamp: 400,
+            damage_inflicted: 90.0 },
+    ]
+    let teams: [i32; 8] = [0, 1, 0, 1, 0, 1, 1, 1]
+    let present: [bool; 8] = [true; 8]
+    let enemy: [bool; 64] = [false; 64]
+    let result = game_statistics_player_killed(state, 2, 0, 6, 1, 1000,
+        3, teams, present, attackers, enemy, false)
+    assert result.valid && result.dead_player_index == 2
+    assert result.credited_player_index == 6
+    assert !result.credited_friendly_fire
+    assert result.assist_damage > 3.9 && result.assist_damage < 4.1
+    assert result.killer_attacker_index == 1
+    assert result.best_attacker_index == 1
+    assert result.assists[0] == 5
+    assert result.assists[1] == 0
+    let magic = game_statistics_player_killed(state, 2, 0, 6, 1, 1000,
+        3, teams, present, attackers, enemy, true)
+    assert magic.valid && magic.credited_player_index == 6
+}
+
+test "game statistics rejects non-active kills" {
+    let state = game_statistics_state_new()
+    let attackers: [GameStatAttacker; 1] = [
+        GameStatAttacker { player_index: 0, game_time_stamp: 10,
+            damage_inflicted: 5.0 },
+    ]
+    let teams: [i32; 2] = [0, 1]
+    let present: [bool; 2] = [true, true]
+    let enemy: [bool; 64] = [false; 64]
+    let result = game_statistics_player_killed(state, 1, 1, 0, 0, 100, 1,
+        teams, present, attackers, enemy, false)
+    assert !result.valid && result.credited_player_index == -1
+    assert game_statistics_online_seconds(90) == 3
+}

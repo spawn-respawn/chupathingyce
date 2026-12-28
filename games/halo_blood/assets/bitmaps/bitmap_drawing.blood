@@ -677,6 +677,336 @@ pub fn bitmap_drawing_tile_part_plan(flags: i32, bevel_index: i32,
     BitmapDrawingTilePartPlan { draw: draw, copy_flags: mut_copy_flags }
 }
 
+fn bitmap_drawing_bytes_per_pixel(format: i16) -> i32 {
+    if format == BITMAPS_FORMAT_A8 || format == BITMAPS_FORMAT_Y8 ||
+        format == BITMAPS_FORMAT_AY8 || format == BITMAPS_FORMAT_P8_BUMP {
+        1
+    } else if format == BITMAPS_FORMAT_A8Y8 ||
+        format == BITMAPS_FORMAT_R5G6B5 ||
+        format == BITMAPS_FORMAT_A1R5G5B5 ||
+        format == BITMAPS_FORMAT_A4R4G4B4 {
+        2
+    } else if format == BITMAPS_FORMAT_X8R8G8B8 ||
+        format == BITMAPS_FORMAT_A8R8G8B8 {
+        4
+    } else {
+        0
+    }
+}
+
+fn bitmap_drawing_read_u16(bytes: [u8], at: u64) -> u16 {
+    bytes[at].to_u16() | (bytes[at + 1].to_u16() << 8)
+}
+
+fn bitmap_drawing_read_u32(bytes: [u8], at: u64) -> u32 {
+    bytes[at].to_u32() | (bytes[at + 1].to_u32() << 8) |
+        (bytes[at + 2].to_u32() << 16) | (bytes[at + 3].to_u32() << 24)
+}
+
+fn bitmap_drawing_write_u16(mut bytes: [u8], at: u64, value: u16) {
+    bytes[at] = (value & 0xFF).to_u8()
+    bytes[at + 1] = ((value >> 8) & 0xFF).to_u8()
+}
+
+fn bitmap_drawing_write_u32(mut bytes: [u8], at: u64, value: u32) {
+    bytes[at] = (value & 0xFF).to_u8()
+    bytes[at + 1] = ((value >> 8) & 0xFF).to_u8()
+    bytes[at + 2] = ((value >> 16) & 0xFF).to_u8()
+    bytes[at + 3] = ((value >> 24) & 0xFF).to_u8()
+}
+
+// bitmap_copy: the full translation-table copy across caller-owned pixel
+// buffers. Source and destination formats select the translation mode from
+// bitmap_drawing_translation_mode; the plan clips the source/destination
+// rectangles exactly as bitmap_copy does. Supported format pairs are the C
+// translation table's: r5g6b5/a4r4g4b4/a8r8g8b8 (and x8r8g8b8, which shares
+// the 32-bit path). Unsupported pairs return false (the C asserts).
+pub fn bitmap_drawing_copy(
+    mut destination: [u8], destination_width: i32, destination_height: i32,
+    destination_format: i16, source: [u8], source_width: i32,
+    source_height: i32, source_format: i16,
+    destination_point_x: i32, destination_point_y: i32,
+    has_destination_point: bool,
+    destination_clip: BitmapDrawingRect, has_destination_clip: bool,
+    source_rectangle: BitmapDrawingRect, has_source_rectangle: bool,
+    flags: i32, color: u32) -> bool {
+    let source_bpp = bitmap_drawing_bytes_per_pixel(source_format)
+    let destination_bpp = bitmap_drawing_bytes_per_pixel(destination_format)
+    if source_bpp <= 0 || destination_bpp <= 0 || source_width <= 0 ||
+        source_height <= 0 || destination_width <= 0 ||
+        destination_height <= 0 {
+        return false
+    }
+    let source_bytes = source_width.to_u64() * source_height.to_u64() *
+        source_bpp.to_u64()
+    let destination_bytes = destination_width.to_u64() *
+        destination_height.to_u64() * destination_bpp.to_u64()
+    if source.len() < source_bytes || destination.len() < destination_bytes {
+        return false
+    }
+    let translation = bitmap_drawing_translation_mode(source_format,
+        destination_format, flags)
+    if translation == BITMAP_DRAWING_COPY_NONE { return false }
+    let plan = bitmap_drawing_copy_plan(source_width, source_height,
+        destination_width, destination_height, destination_point_x,
+        destination_point_y, has_destination_point, destination_clip,
+        has_destination_clip, source_rectangle, has_source_rectangle)
+    if !plan.valid { return false }
+    let y = plan.source_y0
+    while y < plan.source_y1 {
+        let x = plan.source_x0
+        while x < plan.source_x1 {
+            let source_at = (y.to_u64() * source_width.to_u64() +
+                x.to_u64()) * source_bpp.to_u64()
+            let destination_x = plan.destination_x + (x - plan.source_x0)
+            let destination_y = plan.destination_y + (y - plan.source_y0)
+            let destination_at = (destination_y.to_u64() *
+                destination_width.to_u64() + destination_x.to_u64()) *
+                destination_bpp.to_u64()
+            if translation == BITMAP_DRAWING_COPY_16BIT {
+                bitmap_drawing_write_u16(mut destination, destination_at,
+                    bitmap_drawing_read_u16(source, source_at))
+            } else if translation == BITMAP_DRAWING_COPY_R5G6B5_TO_A8R8G8B8 {
+                let converted = bitmap_drawing_r5g6b5_to_a8r8g8b8(
+                    bitmap_drawing_read_u16(source, source_at))
+                bitmap_drawing_write_u32(mut destination, destination_at,
+                    converted)
+            } else if translation == BITMAP_DRAWING_COPY_A4R4G4B4_TO_A8R8G8B8 {
+                let converted = bitmap_drawing_a4r4g4b4_to_a8r8g8b8(
+                    bitmap_drawing_read_u16(source, source_at))
+                bitmap_drawing_write_u32(mut destination, destination_at,
+                    converted)
+            } else if translation == BITMAP_DRAWING_COPY_A4R4G4B4_TO_A8R8G8B8_BLEND {
+                let converted = bitmap_drawing_read_u32(destination,
+                    destination_at)
+                let blended = bitmap_drawing_a4r4g4b4_to_a8r8g8b8_blend(
+                    bitmap_drawing_read_u16(source, source_at), converted)
+                bitmap_drawing_write_u32(mut destination, destination_at,
+                    blended)
+            } else if translation ==
+                BITMAP_DRAWING_COPY_A4R4G4B4_TO_A8R8G8B8_MODULATE_BLEND {
+                let converted = bitmap_drawing_read_u32(destination,
+                    destination_at)
+                let blended =
+                    bitmap_drawing_a4r4g4b4_to_a8r8g8b8_modulate_blend(
+                        bitmap_drawing_read_u16(source, source_at),
+                        converted, color)
+                bitmap_drawing_write_u32(mut destination, destination_at,
+                    blended)
+            } else if translation == BITMAP_DRAWING_COPY_A8R8G8B8 {
+                bitmap_drawing_write_u32(mut destination, destination_at,
+                    bitmap_drawing_read_u32(source, source_at))
+            } else if translation == BITMAP_DRAWING_COPY_A8R8G8B8_BLEND {
+                let converted = bitmap_drawing_read_u32(destination,
+                    destination_at)
+                let blended = bitmap_drawing_blend_a8r8g8b8(
+                    bitmap_drawing_read_u32(source, source_at), converted)
+                bitmap_drawing_write_u32(mut destination, destination_at,
+                    blended)
+            } else if translation == BITMAP_DRAWING_COPY_A8R8G8B8_MODULATE {
+                let modulated = bitmap_drawing_modulate_a8r8g8b8(
+                    bitmap_drawing_read_u32(source, source_at), color)
+                bitmap_drawing_write_u32(mut destination, destination_at,
+                    modulated)
+            } else if translation ==
+                BITMAP_DRAWING_COPY_A8R8G8B8_MODULATE_BLEND {
+                let modulated = bitmap_drawing_modulate_a8r8g8b8(
+                    bitmap_drawing_read_u32(source, source_at), color)
+                let converted = bitmap_drawing_read_u32(destination,
+                    destination_at)
+                let blended = bitmap_drawing_blend_a8r8g8b8(modulated,
+                    converted)
+                bitmap_drawing_write_u32(mut destination, destination_at,
+                    blended)
+            } else if translation ==
+                BITMAP_DRAWING_COPY_A8R8G8B8_TO_R5G6B5 {
+                bitmap_drawing_write_u16(mut destination, destination_at,
+                    bitmap_drawing_a8r8g8b8_to_r5g6b5(
+                        bitmap_drawing_read_u32(source, source_at)))
+            } else if translation ==
+                BITMAP_DRAWING_COPY_A8R8G8B8_TO_A4R4G4B4 {
+                bitmap_drawing_write_u16(mut destination, destination_at,
+                    bitmap_drawing_a8r8g8b8_to_a4r4g4b4(
+                        bitmap_drawing_read_u32(source, source_at)))
+            } else {
+                return false
+            }
+            x += 1
+        }
+        y += 1
+    }
+    true
+}
+
+// bitmap_draw_line: the byte-buffer line renderer for the formats the C
+// switch accepts: a8/y8/ay8 (write color byte), r5g6b5 (write or blend) and
+// a8r8g8b8 (write or blend).
+pub fn bitmap_drawing_draw_line(mut pixels: [u8], width: i32, height: i32,
+                                destination_format: i16, color: u32,
+                                clip: BitmapDrawingRect, has_clip: bool,
+                                p0: BitmapDrawingRealPoint2d,
+                                p1: BitmapDrawingRealPoint2d) -> bool {
+    let bpp = bitmap_drawing_bytes_per_pixel(destination_format)
+    if width <= 0 || height <= 0 || bpp <= 0 ||
+        !p0.x.is_finite() || !p0.y.is_finite() ||
+        !p1.x.is_finite() || !p1.y.is_finite() {
+        return false
+    }
+    let total = width.to_u64() * height.to_u64() * bpp.to_u64()
+    if pixels.len() < total { return false }
+    if destination_format != BITMAPS_FORMAT_A8 &&
+        destination_format != BITMAPS_FORMAT_Y8 &&
+        destination_format != BITMAPS_FORMAT_AY8 &&
+        destination_format != BITMAPS_FORMAT_R5G6B5 &&
+        destination_format != BITMAPS_FORMAT_A8R8G8B8 {
+        return false
+    }
+    let mut_x_minimum: i32 = 0
+    let mut_x_maximum: i32 = width
+    let mut_y_minimum: i32 = 0
+    let mut_y_maximum: i32 = height
+    if has_clip {
+        if clip.x0 > mut_x_minimum { mut_x_minimum = clip.x0 }
+        if clip.x1 < mut_x_maximum { mut_x_maximum = clip.x1 }
+        if clip.y0 > mut_y_minimum { mut_y_minimum = clip.y0 }
+        if clip.y1 < mut_y_maximum { mut_y_maximum = clip.y1 }
+    }
+    let mut_start = p0
+    let mut_end = p1
+    if mut_start.y > mut_end.y {
+        let swap = mut_start
+        mut_start = mut_end
+        mut_end = swap
+    }
+    let mut_state = BitmapDrawingLineState {
+        two_dx: 0, two_dy: 0, x_step: 0, y_step: 0, dx: 0, dy: 0, error: 0,
+        point_x: 0, point_y: 0, end_x: 0, end_y: 0,
+    }
+    bitmap_drawing_initialize_line(mut mut_state,
+        BitmapDrawingPoint2d { x: mut_start.x.to_i32(), y: mut_start.y.to_i32() },
+        BitmapDrawingPoint2d { x: mut_end.x.to_i32(), y: mut_end.y.to_i32() })
+    let alpha = ((color >> 24) & 0xFF).to_i32()
+    let inverse_alpha = 255 - alpha
+    let packed_r5g6b5 =
+        (((((color >> 16) & 0xF8) << 5) | ((color >> 8) & 0xFC)) << 3 |
+            ((color >> 3) & 0x1F)).to_i32()
+    let mut_running = true
+    while mut_running {
+        if mut_state.point_x >= mut_x_minimum &&
+            mut_state.point_x < mut_x_maximum &&
+            mut_state.point_y >= mut_y_minimum &&
+            mut_state.point_y < mut_y_maximum {
+            let at = (mut_state.point_y.to_u64() * width.to_u64() +
+                mut_state.point_x.to_u64()) * bpp.to_u64()
+            if destination_format == BITMAPS_FORMAT_A8 ||
+                destination_format == BITMAPS_FORMAT_Y8 ||
+                destination_format == BITMAPS_FORMAT_AY8 {
+                pixels[at] = ((color >> 24) & 0xFF).to_u8()
+            } else if destination_format == BITMAPS_FORMAT_R5G6B5 {
+                if alpha == 255 {
+                    bitmap_drawing_write_u16(mut pixels, at,
+                        packed_r5g6b5.to_u16())
+                } else {
+                    let destination_pixel =
+                        bitmap_drawing_read_u16(pixels, at).to_i32()
+                    let blended =
+                        ((((destination_pixel & 0x1F) * inverse_alpha +
+                            (packed_r5g6b5 & 0x1F) * alpha) >> 8) & 0x1F) |
+                        ((((destination_pixel & 0x7FF) * inverse_alpha +
+                            (packed_r5g6b5 & 0x7FF) * alpha) >> 8) & 0x7E0) |
+                        (((destination_pixel * inverse_alpha +
+                            packed_r5g6b5 * alpha) >> 8) & 0xF800)
+                    bitmap_drawing_write_u16(mut pixels, at,
+                        blended.to_u16())
+                }
+            } else {
+                if alpha == 255 {
+                    bitmap_drawing_write_u32(mut pixels, at, color)
+                } else {
+                    let destination_pixel =
+                        bitmap_drawing_read_u32(pixels, at)
+                    bitmap_drawing_write_u32(mut pixels, at,
+                        bitmap_drawing_blend_a8r8g8b8(color,
+                            destination_pixel))
+                }
+            }
+        }
+        mut_running = !bitmap_drawing_step_line(mut mut_state,
+            BITMAP_DRAWING_LINE_STEP_PIXEL)
+    }
+    true
+}
+
+// bitmap_frame_rectangle: four real-point lines inset by one pixel.
+pub fn bitmap_drawing_frame_rectangle(mut pixels: [u8], width: i32,
+                                      height: i32, destination_format: i16,
+                                      color: u32, clip: BitmapDrawingRect,
+                                      has_clip: bool,
+                                      bounds: BitmapDrawingRealRect) -> bool {
+    let p0 = BitmapDrawingRealPoint2d { x: bounds.x0, y: bounds.y0 }
+    let p1 = BitmapDrawingRealPoint2d {
+        x: bounds.x1 - 1.0, y: bounds.y0,
+    }
+    let p2 = BitmapDrawingRealPoint2d {
+        x: bounds.x1 - 1.0, y: bounds.y1 - 1.0,
+    }
+    let p3 = BitmapDrawingRealPoint2d {
+        x: bounds.x0, y: bounds.y1 - 1.0,
+    }
+    let mut_ok = true
+    if !bitmap_drawing_draw_line(mut pixels, width, height,
+        destination_format, color, clip, has_clip, p0, p1) { mut_ok = false }
+    if !bitmap_drawing_draw_line(mut pixels, width, height,
+        destination_format, color, clip, has_clip, p1, p2) { mut_ok = false }
+    if !bitmap_drawing_draw_line(mut pixels, width, height,
+        destination_format, color, clip, has_clip, p2, p3) { mut_ok = false }
+    if !bitmap_drawing_draw_line(mut pixels, width, height,
+        destination_format, color, clip, has_clip, p3, p0) { mut_ok = false }
+    mut_ok
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapDrawingBevelPlan {
+    valid: bool,
+    rectangle: BitmapDrawingRect,
+    columns: i32,
+    rows: i32,
+}
+
+// bitmap_tile_and_bevel_rectangle's per-piece geometry: shrink the rectangle
+// to the bevel edge(s), then report the tile grid needed to cover it with the
+// piece bitmap.
+pub fn bitmap_drawing_bevel_plan(rectangle: BitmapDrawingRect,
+                                 bitmap_width: i32, bitmap_height: i32,
+                                 bevel_flags: i32) -> BitmapDrawingBevelPlan {
+    let invalid = BitmapDrawingBevelPlan {
+        valid: false, rectangle: rectangle, columns: 0, rows: 0,
+    }
+    if bitmap_width <= 0 || bitmap_height <= 0 { return invalid }
+    let adjusted = rectangle
+    if (bevel_flags & BITMAP_DRAWING_BEVEL_TOP) != 0 {
+        adjusted.y1 = rectangle.y0 + bitmap_height
+    }
+    if (bevel_flags & BITMAP_DRAWING_BEVEL_BOTTOM) != 0 {
+        adjusted.y0 = rectangle.y1 - bitmap_height
+    }
+    if (bevel_flags & BITMAP_DRAWING_BEVEL_LEFT) != 0 {
+        adjusted.x1 = rectangle.x0 + bitmap_width
+    }
+    if (bevel_flags & BITMAP_DRAWING_BEVEL_RIGHT) != 0 {
+        adjusted.x0 = rectangle.x1 - bitmap_width
+    }
+    let width = bitmap_drawing_rect_width(adjusted)
+    let height = bitmap_drawing_rect_height(adjusted)
+    if width <= 0 || height <= 0 { return invalid }
+    BitmapDrawingBevelPlan {
+        valid: true,
+        rectangle: adjusted,
+        columns: (width + bitmap_width - 1) / bitmap_width,
+        rows: (height + bitmap_height - 1) / bitmap_height,
+    }
+}
+
 test "bitmap drawing translation modes and color conversions" {
     assert bitmap_drawing_translation_mode(BITMAPS_FORMAT_R5G6B5,
         BITMAPS_FORMAT_R5G6B5, 0) == BITMAP_DRAWING_COPY_16BIT
@@ -844,4 +1174,98 @@ test "bitmap drawing tile and bevel flags" {
     assert edge.draw && edge.copy_flags == BITMAP_DRAWING_COPY_FLAG_BLEND
     let hidden = bitmap_drawing_tile_part_plan(0, 0, false)
     assert !hidden.draw && hidden.copy_flags == 0
+}
+
+test "bitmap drawing generic copy across formats" {
+    let source16: [u16; 4] = [0xF800, 0x07E0, 0x001F, 0xFFFF]
+    let source_bytes: [u8; 8] = [
+        0x00, 0xF8, 0xE0, 0x07, 0x1F, 0x00, 0xFF, 0xFF,
+    ]
+    let dest32: [u8; 16] = [0; 16]
+    assert bitmap_drawing_copy(mut dest32, 2, 2, BITMAPS_FORMAT_A8R8G8B8,
+        source_bytes, 2, 2, BITMAPS_FORMAT_R5G6B5, 0, 0, true,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 0, 0)
+    assert dest32[0] == 0 && dest32[1] == 0 && dest32[2] == 0xFF &&
+        dest32[3] == 0xFF
+    assert dest32[4] == 0 && dest32[5] == 0xFF && dest32[6] == 0 &&
+        dest32[7] == 0xFF
+    let source32_bytes: [u8; 16] = [
+        0x00, 0x00, 0xFF, 0xFF, 0x00, 0xFF, 0x00, 0xFF,
+        0xFF, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    ]
+    let dest16: [u8; 8] = [0; 8]
+    assert bitmap_drawing_copy(mut dest16, 2, 2, BITMAPS_FORMAT_R5G6B5,
+        source32_bytes, 2, 2, BITMAPS_FORMAT_A8R8G8B8, 0, 0, true,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 0, 0)
+    let red = dest16[0].to_u32() | (dest16[1].to_u32() << 8)
+    let green = dest16[2].to_u32() | (dest16[3].to_u32() << 8)
+    assert red == 0xF800 && green == 0x07E0
+    // a8r8g8b8 -> a8r8g8b8 blend keeps max alpha.
+    let blended: [u8; 16] = [
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    ]
+    let source_red_bytes: [u8; 16] = [
+        0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF,
+        0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF,
+    ]
+    assert bitmap_drawing_copy(mut blended, 2, 2, BITMAPS_FORMAT_A8R8G8B8,
+        source_red_bytes, 2, 2, BITMAPS_FORMAT_A8R8G8B8, 0, 0, true,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 1, 0)
+    assert blended[2] == 0xFE && blended[3] == 0xFF
+    // Unsupported pair and short buffer fail.
+    assert !bitmap_drawing_copy(mut blended, 2, 2, BITMAPS_FORMAT_A8R8G8B8,
+        source_red_bytes, 2, 2, BITMAPS_FORMAT_A8, 0, 0, true,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 0, 0)
+    let short: [u8; 4] = [0; 4]
+    assert !bitmap_drawing_copy(mut short, 2, 2, BITMAPS_FORMAT_A8R8G8B8,
+        source_red_bytes, 2, 2, BITMAPS_FORMAT_A8R8G8B8, 0, 0, true,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 0, 0)
+    // Silence unused warning for the u16 fixture.
+    assert source16.len() == 4
+}
+
+test "bitmap drawing generic lines and bevel geometry" {
+    // r5g6b5 line writes packed red.
+    let r5: [u8; 16] = [0; 16]
+    assert bitmap_drawing_draw_line(mut r5, 4, 2, BITMAPS_FORMAT_R5G6B5,
+        0xFFFF0000, BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 2 }, false,
+        BitmapDrawingRealPoint2d { x: 0.0, y: 0.0 },
+        BitmapDrawingRealPoint2d { x: 3.0, y: 0.0 })
+    assert r5[0] == 0x00 && r5[1] == 0xF8
+    assert r5[6] == 0x00 && r5[7] == 0xF8
+    // 8-bit format writes the color's alpha byte.
+    let a8: [u8; 4] = [0; 4]
+    assert bitmap_drawing_draw_line(mut a8, 2, 2, BITMAPS_FORMAT_A8,
+        0xAB000000, BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
+        BitmapDrawingRealPoint2d { x: 0.0, y: 1.0 },
+        BitmapDrawingRealPoint2d { x: 1.0, y: 1.0 })
+    assert a8[2] == 0xAB && a8[3] == 0xAB
+    let framed: [u8; 16] = [0; 16]
+    assert bitmap_drawing_frame_rectangle(mut framed, 2, 2,
+        BITMAPS_FORMAT_A8R8G8B8, 0xFFFFFFFF,
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
+        BitmapDrawingRealRect { x0: 0.0, x1: 2.0, y0: 0.0, y1: 2.0 })
+    assert framed[0] == 0xFF && framed[15] == 0xFF
+    let plan = bitmap_drawing_bevel_plan(
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 20, y1: 20 }, 8, 8,
+        BITMAP_DRAWING_BEVEL_TOP | BITMAP_DRAWING_BEVEL_LEFT)
+    assert plan.valid && plan.rectangle.x1 == 8 && plan.rectangle.y1 == 8
+    assert plan.columns == 1 && plan.rows == 1
+    let right = bitmap_drawing_bevel_plan(
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 20, y1: 20 }, 8, 8,
+        BITMAP_DRAWING_BEVEL_RIGHT)
+    assert right.valid && right.rectangle.x0 == 12 && right.columns == 1
+    let bottom_edge = bitmap_drawing_bevel_plan(
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 20, y1: 20 }, 8, 8,
+        BITMAP_DRAWING_BEVEL_BOTTOM)
+    assert bottom_edge.valid && bottom_edge.rectangle.y0 == 12
+    assert bottom_edge.rows == 1
+    assert !bitmap_drawing_bevel_plan(
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 20, y1: 20 }, 0, 8, 0).valid
 }

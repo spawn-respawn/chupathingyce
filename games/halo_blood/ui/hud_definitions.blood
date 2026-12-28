@@ -1,0 +1,114 @@
+namespace chupa.halo
+
+// HUD anchor names and the HUD placement/color layouts (port of
+// games/halo/ui/hud_definitions.c and hud_definitions.h). Tag references and
+// blocks remain host-owned; this module carries the anchor table and pure
+// placement helper rules used by hud_draw and the HUD modules.
+
+pub const HUD_ANCHOR_TOP_LEFT: i16 = 0
+pub const HUD_ANCHOR_TOP_RIGHT: i16 = 1
+pub const HUD_ANCHOR_BOTTOM_LEFT: i16 = 2
+pub const HUD_ANCHOR_BOTTOM_RIGHT: i16 = 3
+pub const HUD_ANCHOR_CENTER: i16 = 4
+pub const NUMBER_OF_HUD_ANCHORS: i16 = 5
+
+// global_hud_anchor_names from hud_definitions.c.
+pub const GLOBAL_HUD_ANCHOR_NAMES: [str; 5] = [
+    "top_left", "top_right", "bottom_left", "bottom_right", "center",
+]
+
+pub fn hud_anchor_name(anchor: i16) -> str {
+    if anchor < 0 || anchor >= NUMBER_OF_HUD_ANCHORS { "" }
+    else { GLOBAL_HUD_ANCHOR_NAMES[anchor.to_u64()] }
+}
+
+pub fn hud_anchor_valid(anchor: i16) -> bool {
+    anchor >= 0 && anchor < NUMBER_OF_HUD_ANCHORS
+}
+
+// hud_absolute_placement_definition (0x24 bytes).
+@repr(C) @derive(Copy)
+pub struct HudAbsolutePlacement {
+    corner: i16,
+    pad: i16,
+    unused: [i32; 8],
+}
+
+// hud_placement_definition (0x24 bytes).
+@repr(C) @derive(Copy)
+pub struct HudPlacement {
+    offset_x: i16,
+    offset_y: i16,
+    scale_x: f32,
+    scale_y: f32,
+    multiplayer_scaling_flags: i16,
+    pad: i16,
+    unused: [i32; 5],
+}
+
+// hud_color_definition (0x20 bytes).
+@repr(C) @derive(Copy)
+pub struct HudColorDefinition {
+    color: u32,
+    flash_color: u32,
+    flash_period: f32,
+    flash_delay: f32,
+    number_of_flashes: i16,
+    flash_flags: u16,
+    flash_length: f32,
+    disabled_color: u32,
+    custom_up_ticks: i16,
+    custom_fade_ticks: i16,
+}
+
+pub fn hud_absolute_placement_new() -> HudAbsolutePlacement {
+    HudAbsolutePlacement {
+        corner: HUD_ANCHOR_TOP_LEFT, pad: 0, unused: [0; 8],
+    }
+}
+
+pub fn hud_placement_new() -> HudPlacement {
+    HudPlacement {
+        offset_x: 0, offset_y: 0, scale_x: 1.0, scale_y: 1.0,
+        multiplayer_scaling_flags: 0, pad: 0, unused: [0; 5],
+    }
+}
+
+pub fn hud_color_definition_new() -> HudColorDefinition {
+    HudColorDefinition {
+        color: 0xffffffff, flash_color: 0xffffffff,
+        flash_period: 0.0, flash_delay: 0.0, number_of_flashes: 0,
+        flash_flags: 0, flash_length: 0.0,
+        disabled_color: 0xffffffff, custom_up_ticks: 0,
+        custom_fade_ticks: 0,
+    }
+}
+
+// The placement's scale for multiplayer: the HUD globals scale overrides
+// placement scales, so callers multiply the incoming scale by the HUD scale
+// and the placement's own scale pair.
+pub fn hud_placement_effective_scale(placement: HudPlacement,
+                                     hud_scale: f32,
+                                     in_multiplayer: bool) -> (f32, f32) {
+    let base = if in_multiplayer { hud_scale } else { 1.0 }
+    (placement.scale_x * base, placement.scale_y * base)
+}
+
+test "hud anchor names and placement struct layout" {
+    assert NUMBER_OF_HUD_ANCHORS == 5
+    assert hud_anchor_name(HUD_ANCHOR_TOP_LEFT) == "top_left"
+    assert hud_anchor_name(HUD_ANCHOR_CENTER) == "center"
+    assert hud_anchor_name(-1) == ""
+    assert hud_anchor_name(5) == ""
+    assert hud_anchor_valid(HUD_ANCHOR_BOTTOM_LEFT)
+    assert !hud_anchor_valid(5)
+    assert std.mem.size_of<HudAbsolutePlacement>() == 0x24
+    assert std.mem.size_of<HudPlacement>() == 0x24
+    assert std.mem.size_of<HudColorDefinition>() == 0x20
+    let placement = hud_placement_new()
+    assert placement.offset_x == 0 && placement.scale_x == 1.0
+    let scale = hud_placement_effective_scale(placement, 0.5, true)
+    assert scale.0 == 0.5 && scale.1 == 0.5
+    let local = hud_placement_effective_scale(placement, 0.5, false)
+    assert local.0 == 1.0 && local.1 == 1.0
+}

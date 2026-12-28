@@ -81,8 +81,11 @@ pub fn object_types_info(object_type: i16) -> ObjectTypeInfo {
             palette_tag_block_offset: 564, placement_element_size: 120,
             parts: OBJECT_TYPES_PART_ADJUST_PLACEMENT | OBJECT_TYPES_PART_NEW |
                 OBJECT_TYPES_PART_PLACE | OBJECT_TYPES_PART_DELETE |
-                OBJECT_TYPES_PART_UPDATE | OBJECT_TYPES_PART_PREPROCESS_NODES |
+                OBJECT_TYPES_PART_UPDATE | OBJECT_TYPES_PART_DELETED_HANDLER |
+                OBJECT_TYPES_PART_REGION_DESTROYED |
+                OBJECT_TYPES_PART_PREPROCESS_NODES |
                 OBJECT_TYPES_PART_RESET | OBJECT_TYPES_PART_DISCONNECT_BSP |
+                OBJECT_TYPES_PART_NOTIFY_IMPULSE |
                 OBJECT_TYPES_PART_RENDER_DEBUG }
     } else if object_type == OBJECT_TYPES_VEHICLE {
         ObjectTypeInfo { object_type: 1, group_tag: 0x76656869,
@@ -90,8 +93,11 @@ pub fn object_types_info(object_type: i16) -> ObjectTypeInfo {
             palette_tag_block_offset: 588, placement_element_size: 120,
             parts: OBJECT_TYPES_PART_NEW | OBJECT_TYPES_PART_PLACE |
                 OBJECT_TYPES_PART_DELETE | OBJECT_TYPES_PART_UPDATE |
+                OBJECT_TYPES_PART_DELETED_HANDLER |
+                OBJECT_TYPES_PART_REGION_DESTROYED |
                 OBJECT_TYPES_PART_PREPROCESS_NODES |
-                OBJECT_TYPES_PART_RESET | OBJECT_TYPES_PART_RENDER_DEBUG }
+                OBJECT_TYPES_PART_RESET | OBJECT_TYPES_PART_NOTIFY_IMPULSE |
+                OBJECT_TYPES_PART_RENDER_DEBUG }
     } else if object_type == OBJECT_TYPES_WEAPON {
         ObjectTypeInfo { object_type: 2, group_tag: 0x77656170,
             game_datum_size: 636, placement_tag_block_offset: 624,
@@ -231,6 +237,107 @@ pub fn object_type_name_equals(object_type: i16, name: [u8]) -> bool {
         i += 1
     }
     true
+}
+
+pub fn object_type_name(object_type: i16) -> str {
+    if object_type == OBJECT_TYPES_BIPED { "biped" }
+    else if object_type == OBJECT_TYPES_VEHICLE { "vehicle" }
+    else if object_type == OBJECT_TYPES_WEAPON { "weapon" }
+    else if object_type == OBJECT_TYPES_EQUIPMENT { "equipment" }
+    else if object_type == OBJECT_TYPES_GARBAGE { "garbage" }
+    else if object_type == OBJECT_TYPES_PROJECTILE { "projectile" }
+    else if object_type == OBJECT_TYPES_SCENERY { "scenery" }
+    else if object_type == OBJECT_TYPES_MACHINE { "machine" }
+    else if object_type == OBJECT_TYPES_CONTROL { "control" }
+    else if object_type == OBJECT_TYPES_LIGHT_FIXTURE { "light_fixture" }
+    else if object_type == OBJECT_TYPES_PLACEHOLDER { "placeholder" }
+    else if object_type == OBJECT_TYPES_SOUND_SCENERY { "sound_scenery" }
+    else { "scenery" }
+}
+
+// object_types_handling_deleted_objects: mask of types whose inherited
+// part list has a deleted-object handler (units and projectiles).
+pub fn object_types_handling_deleted_objects() -> u32 {
+    let mask: u32 = 0
+    let object_type: i16 = 0
+    while object_type < OBJECT_TYPES_COUNT.to_i16() {
+        if (object_types_info(object_type).parts &
+                OBJECT_TYPES_PART_DELETED_HANDLER) != 0 {
+            mask = mask | object_type_mask(object_type)
+        }
+        object_type += 1
+    }
+    mask
+}
+
+// Scenario placement filter used by object_types_place_objects: a BSP's
+// placements are considered once, only for types removed on a BSP switch.
+pub fn object_type_place_scan_needed(remove_on_bsp_switch: bool,
+                                     bsp_already_processed: bool,
+                                     placement_offset: i16,
+                                     palette_offset: i16) -> bool {
+    remove_on_bsp_switch && !bsp_already_processed &&
+        placement_offset != -1 && palette_offset != -1
+}
+
+// object_types_place_objects' leaf test: an object stays on the BSP when
+// either its position or its transformed bounding offset has a leaf.
+pub fn object_type_placement_on_bsp(position_leaf_valid: bool,
+                                    bounding_offset_leaf_valid: bool) -> bool {
+    position_leaf_valid || bounding_offset_leaf_valid
+}
+
+// object_type_place_all's type filter: remove-on-BSP-switch types are not
+// placed with the initial scenario pass.
+pub fn object_type_place_all_skips(object_type: i16) -> bool {
+    (OBJECT_TYPES_MASK_REMOVE_ON_BSP_SWITCH &
+        object_type_mask(object_type)) != 0
+}
+
+// object_names_postprocess validity gate: only a scenario name index inside
+// the object_names block is written.
+pub fn object_type_name_index_valid(name_index: i16, name_count: i32) -> bool {
+    name_index >= 0 && name_index.to_i32() < name_count
+}
+
+// object_type_synchronize decision policy for one scenario placement:
+// mismatched or missing palette entries delete the existing object, existing
+// matching definitions are reused, and new placements create only when the
+// palette entry names a definition. Return value: 1 reuse, 0 create, -1
+// delete-and-leave, -2 delete-then-create.
+pub fn object_type_synchronize_action(existing_object: bool,
+                                      existing_definition_matches: bool,
+                                      palette_entry_valid: bool,
+                                      definition_index_present: bool) -> i32 {
+    if !palette_entry_valid { return if existing_object { -1 } else { -2 } }
+    if existing_object && existing_definition_matches { return 1 }
+    if definition_index_present { return if existing_object { -2 } else { 0 } }
+    if existing_object { -1 } else { -2 }
+}
+
+test "object type lifecycle masks and placement filters" {
+    let deleted = object_types_handling_deleted_objects()
+    assert (deleted & object_type_mask(OBJECT_TYPES_BIPED)) != 0
+    assert (deleted & object_type_mask(OBJECT_TYPES_VEHICLE)) != 0
+    assert (deleted & object_type_mask(OBJECT_TYPES_PROJECTILE)) != 0
+    assert (deleted & object_type_mask(OBJECT_TYPES_SCENERY)) == 0
+    assert object_type_name(OBJECT_TYPES_BIPED) == "biped"
+    assert object_type_name(OBJECT_TYPES_SOUND_SCENERY) == "sound_scenery"
+    assert object_type_name(-1) == "scenery"
+    assert object_type_place_scan_needed(true, false, 0, 0)
+    assert !object_type_place_scan_needed(false, false, 0, 0)
+    assert !object_type_place_scan_needed(true, true, 0, 0)
+    assert !object_type_place_scan_needed(true, false, -1, 0)
+    assert object_type_placement_on_bsp(false, true)
+    assert !object_type_placement_on_bsp(false, false)
+    assert object_type_place_all_skips(OBJECT_TYPES_SCENERY)
+    assert !object_type_place_all_skips(OBJECT_TYPES_BIPED)
+    assert object_type_name_index_valid(0, 4)
+    assert !object_type_name_index_valid(4, 4)
+    assert object_type_synchronize_action(false, false, true, true) == 0
+    assert object_type_synchronize_action(true, true, true, true) == 1
+    assert object_type_synchronize_action(false, false, false, true) == -2
+    assert object_type_synchronize_action(true, false, true, false) == -1
 }
 
 test "object type registry maps tags and datum sizes" {

@@ -160,6 +160,102 @@ pub fn lightning_segment_up_axis(start: CameraPoint3, end: CameraPoint3,
     if magnitude == 0.0 { fallback_up } else { normalized }
 }
 
+@repr(C) @derive(Copy)
+pub struct LightningSubmitPlan {
+    direct: bool,
+    reuse_cached_seed: bool,
+    update_cache: bool,
+    seed_to_use: u32,
+    new_entry: LightningShapeCacheEntry,
+}
+
+// lightning_submit's shape cache decision: an out-of-range slot or window
+// runs uncached; a same widget/tick cache entry restores its seed; otherwise
+// the current seed is captured into the cache.
+pub fn lightning_submit_shape_plan(slot: i32, window: i32,
+                                   widget_index: i32, tick: i32,
+                                   current_seed: u32,
+                                   cached: LightningShapeCacheEntry)
+    -> LightningSubmitPlan {
+    let result = LightningSubmitPlan {
+        direct: false, reuse_cached_seed: false, update_cache: false,
+        seed_to_use: current_seed,
+        new_entry: cached,
+    }
+    if slot < 0 || slot >= LIGHTNING_SHAPE_SLOTS.to_i32() ||
+        window < 0 || window >= LIGHTNING_SHAPE_WINDOWS.to_i32() {
+        result.direct = true
+        return result
+    }
+    if cached.lightning_index == widget_index && cached.tick == tick {
+        result.reuse_cached_seed = true
+        result.seed_to_use = cached.seed
+        return result
+    }
+    result.update_cache = true
+    result.seed_to_use = current_seed
+    result.new_entry = LightningShapeCacheEntry {
+        lightning_index: widget_index, tick: tick, seed: current_seed,
+    }
+    result
+}
+
+// lightning_submit_shape marker segment guard: an octave count is valid when
+// non-negative, below SHORT_BITS-1 and its power-of-two segment fits before
+// the maximum point count.
+pub fn lightning_octaves_valid(point_count: i32, octaves: i16) -> bool {
+    octaves >= 0 && octaves < 15 && point_count >= 0 &&
+        point_count + (1u32 << octaves.to_u32()).to_i32() <
+            LIGHTNING_MAX_POINTS.to_i32()
+}
+
+// lightning_submit_shape's segment up axis: cross the segment direction with
+// the camera forward and normalize, falling back to global up when degenerate.
+pub fn lightning_segment_render_up(previous: CameraPoint3,
+                                   next: CameraPoint3,
+                                   camera_forward: CameraVector3,
+                                   fallback_up: CameraVector3)
+    -> CameraVector3 {
+    let up = cam_vec_cross(cam_vector_from_points3d(previous, next),
+        camera_forward)
+    let (normalized, magnitude) = cam_vec_normalize(up)
+    if magnitude == 0.0 { fallback_up } else { normalized }
+}
+
+// lightning_submit_shape function source selection: only sources A..D read
+// the animation values/colors array; anything else keeps the default.
+pub fn lightning_source_value(source: i16, values: [f32; 4],
+                              default_value: f32) -> f32 {
+    if source >= 1 && source <= 4 {
+        values[(source - 1).to_u64()]
+    } else { default_value }
+}
+
+// lightning_submit_shape per-point vertex color and width scale.
+pub fn lightning_point_vertex_color(point: LightningPoint,
+                                    tint: LightningArgbColor,
+                                    brightness_scale: f32)
+    -> LightningArgbColor {
+    LightningArgbColor {
+        alpha: point.color.alpha * brightness_scale,
+        red: point.color.red * tint.red,
+        green: point.color.green * tint.green,
+        blue: point.color.blue * tint.blue,
+    }
+}
+
+// lightning vertex texture coordinate along the chain.
+pub fn lightning_point_u(index: i32, point_count: i32, u_offset: f32)
+    -> f32 {
+    if point_count <= 0 { u_offset + 0.0 }
+    else { index.to_f32() / point_count.to_f32() + u_offset }
+}
+
+// A chain draws only when it has more than two points.
+pub fn lightning_chain_drawable(point_count: i32) -> bool {
+    point_count > 2
+}
+
 test "lightning marker offset applies bounds, random and matrix" {
     let matrix = CameraMatrix4x3 {
         scale: 1.0, forward: cam_vector3(1.0, 0.0, 0.0),
@@ -235,4 +331,51 @@ test "lightning up axis fallback and seed cache" {
         7, 100, 999)
     assert !invalid_cache.use_cached_seed && !invalid_cache.update_cache
     assert invalid_cache.seed == 999
+}
+
+test "lightning submit cache, octave bounds and render helpers" {
+    let cached = LightningShapeCacheEntry {
+        lightning_index: -1, tick: -1, seed: 0,
+    }
+    let direct = lightning_submit_shape_plan(300, 0, 5, 10, 123, cached)
+    assert direct.direct && !direct.reuse_cached_seed && !direct.update_cache
+    let fresh = lightning_submit_shape_plan(3, 1, 5, 10, 123, cached)
+    assert fresh.update_cache && fresh.seed_to_use == 123
+    assert fresh.new_entry.lightning_index == 5 &&
+        fresh.new_entry.tick == 10 && fresh.new_entry.seed == 123
+    let reused = lightning_submit_shape_plan(3, 1, 5, 10, 999, fresh.new_entry)
+    assert reused.reuse_cached_seed && !reused.update_cache
+    assert reused.seed_to_use == 123
+    let next_tick = lightning_submit_shape_plan(3, 1, 5, 11, 999,
+        fresh.new_entry)
+    assert next_tick.update_cache && next_tick.seed_to_use == 999
+    assert lightning_octaves_valid(0, 0)
+    assert lightning_octaves_valid(4080, 4)
+    assert !lightning_octaves_valid(4081, 4)
+    assert !lightning_octaves_valid(0, -1)
+    assert !lightning_octaves_valid(0, 15)
+    let up = lightning_segment_render_up(cam_point3(0.0, 0.0, 0.0),
+        cam_point3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0),
+        cam_vector3(0.0, 0.0, 1.0))
+    assert std.f32.abs(up.j + 1.0) < 0.001
+    let degenerate = lightning_segment_render_up(cam_point3(0.0, 0.0, 0.0),
+        cam_point3(1.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0))
+    assert degenerate.k == 1.0
+    assert lightning_source_value(1, [0.1, 0.2, 0.3, 0.4], 1.0) == 0.1
+    assert lightning_source_value(4, [0.1, 0.2, 0.3, 0.4], 1.0) == 0.4
+    assert lightning_source_value(0, [0.1, 0.2, 0.3, 0.4], 1.0) == 1.0
+    let point = lightning_point_empty()
+    point.color.alpha = 0.5
+    point.color.red = 0.5
+    point.color.green = 0.5
+    point.color.blue = 0.5
+    let tint = LightningArgbColor { alpha: 1.0, red: 1.0, green: 0.5, blue: 0.25 }
+    let color = lightning_point_vertex_color(point, tint, 2.0)
+    assert color.alpha == 1.0 && color.red == 0.5 &&
+        color.green == 0.25 && color.blue == 0.125
+    assert lightning_point_u(1, 4, 0.5) == 0.75
+    assert lightning_point_u(1, 0, 0.5) == 0.5
+    assert lightning_chain_drawable(3)
+    assert !lightning_chain_drawable(2)
 }

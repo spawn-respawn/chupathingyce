@@ -18,7 +18,14 @@ namespace chupa.halo
 //   ce_map_header_tag_data_size, OpenSauce's memory upgrade and map packs
 //   belong to their compatibility modules;
 // - cache_file_read's sector rounding is passed through the host adapter
-//   (`cache_files_windows.blood` owns the slot and request policy).
+//   (`cache_files_windows.blood` owns the slot and request policy);
+// - tag-instance lookup, tag_get/name/group and the loaded tag header check
+//   live in tags/tag_runtime.blood (tag_runtime_tag_get,
+//   tag_runtime_header_validate, tag_runtime_index_is_group,
+//   tag_runtime_index_holding_address);
+// - map file discovery, hashing (map_archive/map_file_hash), pack
+//   fingerprints and the host blacklist stay in the compatibility modules;
+//   this module keeps the decisions over their supplied results.
 
 pub const CACHE_FILES_HEADER_BYTES: u64 = 0x800
 pub const CACHE_FILES_NAME_BYTES: u64 = 0x20
@@ -822,6 +829,144 @@ fn cache_files_test_header() -> CacheFilesHeader {
     }
 }
 
+// ---- CE, swap cache and map admission policy ----
+
+// cache_file_tags_are_ce / cache_file_ce_own_tag_count: only a loaded Halo PC
+// (Custom Edition/HaloMD) map is CE-laid-out; its own tag count is reported
+// otherwise zero.
+pub fn cache_files_tags_are_ce(tags_loaded: bool,
+                               map_kind_halo_pc: bool) -> bool {
+    tags_loaded && map_kind_halo_pc
+}
+
+pub fn cache_files_ce_own_tag_count(tags_loaded: bool,
+                                    map_kind_halo_pc: bool,
+                                    own_tag_count: i32) -> i32 {
+    if cache_files_tags_are_ce(tags_loaded, map_kind_halo_pc) {
+        own_tag_count
+    } else {
+        0
+    }
+}
+
+// cache_files_tag_cache_maximum_size: a build's maximum tag cache, reduced
+// by the open map's offset when a mode (Shadowrun/Stubbs) lays the cache out
+// differently.
+pub fn cache_files_tag_cache_maximum_size(region_size: u32,
+                                          open_map: bool,
+                                          open_offset: u32) -> u32 {
+    if open_map {
+        if region_size > open_offset { region_size - open_offset } else { 0 }
+    } else {
+        region_size
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct CacheFilesSwapPart {
+    valid: bool,
+    kind: u32,
+    file_offset: u32,
+    size: u32,
+    address: u32,
+}
+
+// cache_file_swap_part_get: when the map's parts are kept (a swap part is
+// active), the part's rounded size (whole 512-byte sectors, as cache_file_read
+// writes them) and identifying fields are selected for the cache read/write.
+pub fn cache_files_swap_part_get(active: bool, kind: u32,
+                                 file_offset: u32, size: u32,
+                                 address: u32) -> CacheFilesSwapPart {
+    if !active {
+        return CacheFilesSwapPart {
+            valid: false, kind: 0, file_offset: 0, size: 0, address: 0,
+        }
+    }
+    let rounded = (((size.to_u64() + 511) / 512) * 512) & 0xFFFFFFFFu64
+    CacheFilesSwapPart {
+        valid: true,
+        kind: kind,
+        file_offset: file_offset,
+        size: rounded.to_u32(),
+        address: address,
+    }
+}
+
+fn cache_files_swap_hash_u32(hash: u32, value: u32) -> u32 {
+    let bytes: [u8; 4] = [
+        (value & 0xFF).to_u8(),
+        ((value >> 8) & 0xFF).to_u8(),
+        ((value >> 16) & 0xFF).to_u8(),
+        ((value >> 24) & 0xFF).to_u8(),
+    ]
+    cache_files_swap_hash(hash, bytes)
+}
+
+// cache_file_swap_part_begin's hash: the header bytes, the map's 64-bit file
+// size (low then high 32-bit words) and its FILETIME last-write bytes, hashed
+// from the FNV-1 seed in memory order.
+pub fn cache_files_swap_part_begin_hash(header_bytes: [u8],
+                                        file_size_low: u32,
+                                        file_size_high: u32,
+                                        last_write_time: [u8]) -> u32 {
+    let mut_hash = cache_files_swap_hash(CACHE_FILES_SWAP_HASH_SEED,
+        header_bytes)
+    mut_hash = cache_files_swap_hash_u32(mut_hash, file_size_low)
+    mut_hash = cache_files_swap_hash_u32(mut_hash, file_size_high)
+    cache_files_swap_hash(mut_hash, last_write_time)
+}
+
+// cache_files_map_xbox_header: the named map's header must verify and name
+// an Xbox-format map; the file read and header decode stay host side.
+pub fn cache_files_map_xbox_header_accept(header_valid: bool,
+                                          version: u32) -> bool {
+    header_valid && cache_files_version_is_xbox(version)
+}
+
+// cache_files_map_needs_delta: only a pack's map of an unlisted build needs
+// clients that check the pack's fingerprint.
+pub fn cache_files_map_needs_delta(is_pack: bool, build: [u8]) -> bool {
+    is_pack && cache_files_build_region(build) == CACHE_FILES_REGION_NONE
+}
+
+// cache_files_map_version: the host's version stamp for a network game: a
+// pack's fingerprint, zero for an Xbox map (and 0 for an unreadable/non-pack),
+// or a Halo PC/CE/HaloMD header checksum. MCC/Halo 2 identities are host
+// module inputs (compatibility/halo2_mode and mcc cache).
+pub fn cache_files_map_version(is_pack: bool, is_xbox: bool,
+                               header_checksum: u32,
+                               pack_fingerprint: u32) -> u32 {
+    if is_pack { return pack_fingerprint }
+    if is_xbox { return 0 }
+    header_checksum
+}
+
+// cache_files_map_pack_present: a pack file matches when its fingerprint is
+// non-zero and equals the host's version (when the host names one) and the
+// file's header verifies as an Xbox map.
+pub fn cache_files_map_pack_present(mine_fingerprint: u32,
+                                    host_version: u32,
+                                    header_verified: bool) -> bool {
+    mine_fingerprint != 0 &&
+        (host_version == 0 || mine_fingerprint == host_version) &&
+        header_verified
+}
+
+// cache_files_map_present for an Xbox map: loaded already, or the file exists
+// (with its header verified where the console requires it).
+pub fn cache_files_map_present_xbox(precache_loaded: bool,
+                                    file_exists: bool,
+                                    header_verified: bool) -> bool {
+    precache_loaded || (file_exists && header_verified)
+}
+
+// cache_files_map_installed for an Xbox map: loaded already, or its file is
+// present (the host checks no header for installation).
+pub fn cache_files_map_installed_xbox(precache_loaded: bool,
+                                      file_exists: bool) -> bool {
+    precache_loaded || file_exists
+}
+
 test "cache file header layout encode decode round trip" {
     assert std.mem.size_of<CacheFilesHeader>() == 96
     assert std.mem.size_of<CacheFilesBspHeader>() == CACHE_FILES_BSP_HEADER_BYTES
@@ -1133,6 +1278,57 @@ test "structure bsp header layout decode" {
     let short: [u8; 8] = [0; 8]
     assert cache_files_bsp_header_decode(short).code ==
         CACHE_FILES_VERIFY_BUFFER
+}
+
+test "cache files CE swap and map admission policies" {
+    assert cache_files_tags_are_ce(true, true)
+    assert !cache_files_tags_are_ce(false, true)
+    assert !cache_files_tags_are_ce(true, false)
+    assert cache_files_ce_own_tag_count(true, true, 42) == 42
+    assert cache_files_ce_own_tag_count(true, false, 42) == 0
+    assert cache_files_tag_cache_maximum_size(
+        CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE, false, 0) ==
+        CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE
+    assert cache_files_tag_cache_maximum_size(0x2000000, true, 0x100000) ==
+        0x1f00000
+    assert cache_files_tag_cache_maximum_size(0x1000, true, 0x2000) == 0
+    let inactive = cache_files_swap_part_get(false, 1, 0x1000, 100, 0x80000000)
+    assert !inactive.valid
+    let part = cache_files_swap_part_get(true, 1, 0x1000, 100, 0x80000000)
+    assert part.valid && part.kind == 1 && part.file_offset == 0x1000
+    assert part.size == 512 && part.address == 0x80000000
+    let exact = cache_files_swap_part_get(true, 2, 0, 0x4000, 0)
+    assert exact.valid && exact.size == 0x4000
+    let header_bytes: [u8; 4] = [1, 2, 3, 4]
+    let last_write: [u8; 8] = [5, 6, 7, 8, 9, 10, 11, 12]
+    let hash = cache_files_swap_part_begin_hash(header_bytes, 0x1000,
+        0, last_write)
+    let again = cache_files_swap_part_begin_hash(header_bytes, 0x1000, 0,
+        last_write)
+    assert hash == again
+    let other = cache_files_swap_part_begin_hash(header_bytes, 0x1001, 0,
+        last_write)
+    assert other != hash
+    assert cache_files_map_xbox_header_accept(true, CACHE_FILES_VERSION_XBOX)
+    assert !cache_files_map_xbox_header_accept(false, CACHE_FILES_VERSION_XBOX)
+    assert !cache_files_map_xbox_header_accept(true, CACHE_FILES_VERSION_HALO_PC)
+    assert cache_files_map_needs_delta(true, b"400")
+    assert !cache_files_map_needs_delta(false, b"400")
+    assert !cache_files_map_needs_delta(true, b"01.10.12.2276")
+    assert cache_files_map_version(true, false, 0x1234, 0x9999) == 0x9999
+    assert cache_files_map_version(false, true, 0x1234, 0x9999) == 0
+    assert cache_files_map_version(false, false, 0x1234, 0x9999) == 0x1234
+    assert !cache_files_map_pack_present(0, 0x1234, true)
+    assert cache_files_map_pack_present(0x1234, 0, true)
+    assert cache_files_map_pack_present(0x1234, 0x1234, true)
+    assert !cache_files_map_pack_present(0x1234, 0x1234, false)
+    assert !cache_files_map_pack_present(0x1234, 0x1235, true)
+    assert cache_files_map_present_xbox(true, false, false)
+    assert cache_files_map_present_xbox(false, true, true)
+    assert !cache_files_map_present_xbox(false, true, false)
+    assert cache_files_map_installed_xbox(true, false)
+    assert cache_files_map_installed_xbox(false, true)
+    assert !cache_files_map_installed_xbox(false, false)
 }
 
 test "map directory selection and multiplayer regions" {

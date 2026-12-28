@@ -3,7 +3,15 @@ namespace chupa.halo
 // Bitmap pixel utilities and color conversions (port of
 // games/halo/assets/bitmaps/bitmap_utilities.c and bitmap_utilities.h).
 // Each operation works on caller-owned pixel buffers; allocation, bitmap
-// construction and S3TC block codecs stay at the host / render boundary.
+// construction and compress-to-mipmap stay at the host boundary. DXT1/3/5
+// blocks are decoded with chupa.render.bc_decode (uncompress_from_mipmap).
+// 3D bitmaps shrink with a 3D box average and smooth through the three
+// separable passes; cube maps shrink per face. The C's 3D/cube-map sharpen,
+// cube-map smooth, cube-map alpha-bleed and cube-map height-map paths only
+// log a warning and return, and bitmap_2d_compress_to_mipmap calls
+// system_exit(-1) in the Xbox tool build, so those remain documented no-ops
+// here. 3D alpha-bleed/height/vector maps operate per z-slice and vector_map
+// operates per cube face, matching the C's slice/face extraction loops.
 
 pub const BITMAP_UTILITIES_MAXIMUM_FILTER_SIZE: i16 = 10
 pub const BITMAP_UTILITIES_MAXIMUM_SUPPORTED_FILTER_SIZE: i16 = 4
@@ -870,6 +878,484 @@ pub fn bitmap_utilities_rgb_colors_interpolate_and_scale(
     mut_result
 }
 
+// bitmap_clone: copies the pixel bytes of a same-layout source into caller
+// storage; the host allocates the destination and copies the flags.
+pub fn bitmap_utilities_clone_pixels(mut out: [u8], source: [u8]) -> bool {
+    if out.len() < source.len() { return false }
+    let index: u64 = 0
+    while index < source.len() {
+        out[index] = source[index]
+        index += 1
+    }
+    true
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapUtilitiesShrink3dPlan {
+    valid: bool,
+    width: i32,
+    height: i32,
+    depth: i32,
+    x_step: i32,
+    y_step: i32,
+    z_step: i32,
+}
+
+pub fn bitmap_utilities_shrink_3d_plan(width: i32, height: i32,
+                                       depth: i32,
+                                       scale: i32) -> BitmapUtilitiesShrink3dPlan {
+    let invalid = BitmapUtilitiesShrink3dPlan {
+        valid: false, width: 0, height: 0, depth: 0,
+        x_step: 0, y_step: 0, z_step: 0,
+    }
+    if width <= 0 || height <= 0 || depth <= 0 || scale <= 0 {
+        return invalid
+    }
+    let x_step = if scale < width { scale } else { width }
+    let y_step = if scale < height { scale } else { height }
+    let z_step = if scale < depth { scale } else { depth }
+    BitmapUtilitiesShrink3dPlan {
+        valid: true,
+        width: width / x_step,
+        height: height / y_step,
+        depth: depth / z_step,
+        x_step: x_step, y_step: y_step, z_step: z_step,
+    }
+}
+
+// bitmap_3d_shrink: 3D box average over x_step*y_step*z_step blocks, with
+// the same half-up RGB rounding and biased-alpha clamp as the 2D path.
+pub fn bitmap_utilities_shrink_3d(source: [u32], width: i32, height: i32,
+                                  depth: i32, scale: i32, alpha_bias: i32,
+                                  ignore_transparent_pixels: bool,
+                                  mut out: [u32]) -> bool {
+    let plan = bitmap_utilities_shrink_3d_plan(width, height, depth, scale)
+    if !plan.valid { return false }
+    let source_count = width.to_u64() * height.to_u64() * depth.to_u64()
+    let destination_count = plan.width.to_u64() * plan.height.to_u64() *
+        plan.depth.to_u64()
+    if source.len() < source_count || out.len() < destination_count {
+        return false
+    }
+    let z: i32 = 0
+    while z < plan.depth {
+        let y: i32 = 0
+        while y < plan.height {
+            let x: i32 = 0
+            while x < plan.width {
+                let mut_alpha: i32 = 0
+                let mut_red: i32 = 0
+                let mut_green: i32 = 0
+                let mut_blue: i32 = 0
+                let mut_count: i32 = 0
+                let k: i32 = 0
+                while k < plan.z_step {
+                    let j: i32 = 0
+                    while j < plan.y_step {
+                        let i: i32 = 0
+                        while i < plan.x_step {
+                            let sx = x * plan.x_step + i
+                            let sy = y * plan.y_step + j
+                            let sz = z * plan.z_step + k
+                            let pixel = source[
+                                (sz.to_u64() * height.to_u64() + sy.to_u64()) *
+                                width.to_u64() + sx.to_u64()]
+                            let pixel_alpha = ((pixel >> 24) & 0xFF).to_i32()
+                            if pixel_alpha != 0 ||
+                                !ignore_transparent_pixels {
+                                mut_alpha += pixel_alpha
+                                mut_red += ((pixel >> 16) & 0xFF).to_i32()
+                                mut_green += ((pixel >> 8) & 0xFF).to_i32()
+                                mut_blue += (pixel & 0xFF).to_i32()
+                                mut_count += 1
+                            }
+                            i += 1
+                        }
+                        j += 1
+                    }
+                    k += 1
+                }
+                let destination_index =
+                    (z.to_u64() * plan.height.to_u64() + y.to_u64()) *
+                    plan.width.to_u64() + x.to_u64()
+                if mut_count != 0 {
+                    let alpha = bitmap_utilities_pin(
+                        (mut_alpha + mut_count / 2) / mut_count + alpha_bias,
+                        0, 255)
+                    let red = (mut_red + mut_count / 2) / mut_count
+                    let green = (mut_green + mut_count / 2) / mut_count
+                    let blue = (mut_blue + mut_count / 2) / mut_count
+                    out[destination_index] =
+                        bitmap_utilities_pack_a8r8g8b8(alpha, red, green, blue)
+                } else {
+                    out[destination_index] = 0
+                }
+                x += 1
+            }
+            y += 1
+        }
+        z += 1
+    }
+    true
+}
+
+// bitmap_cm_shrink: each of the six square faces shrinks with the 2D box
+// average (bitmap_cm_shrink extracts, shrinks and reinserts each face).
+pub fn bitmap_utilities_shrink_cube_map(source: [u32], width: i32,
+                                        height: i32, scale: i32,
+                                        alpha_bias: i32,
+                                        ignore_transparent_pixels: bool,
+                                        mut out: [u32]) -> bool {
+    let plan = bitmap_utilities_shrink_plan(width, height, scale)
+    if !plan.valid || width != height { return false }
+    let source_face = width.to_u64() * height.to_u64()
+    let destination_face = plan.width.to_u64() * plan.height.to_u64()
+    if source.len() < source_face * 6 ||
+        out.len() < destination_face * 6 {
+        return false
+    }
+    let face: u64 = 0
+    while face < 6 {
+        let source_base = face * source_face
+        let out_base = face * destination_face
+        let y: i32 = 0
+        while y < plan.height {
+            let x: i32 = 0
+            while x < plan.width {
+                let mut_alpha: i32 = 0
+                let mut_red: i32 = 0
+                let mut_green: i32 = 0
+                let mut_blue: i32 = 0
+                let mut_count: i32 = 0
+                let j: i32 = 0
+                while j < plan.y_step {
+                    let i: i32 = 0
+                    while i < plan.x_step {
+                        let sx = x * plan.x_step + i
+                        let sy = y * plan.y_step + j
+                        let pixel = source[source_base +
+                            sy.to_u64() * width.to_u64() + sx.to_u64()]
+                        let pixel_alpha = ((pixel >> 24) & 0xFF).to_i32()
+                        if pixel_alpha != 0 || !ignore_transparent_pixels {
+                            mut_alpha += pixel_alpha
+                            mut_red += ((pixel >> 16) & 0xFF).to_i32()
+                            mut_green += ((pixel >> 8) & 0xFF).to_i32()
+                            mut_blue += (pixel & 0xFF).to_i32()
+                            mut_count += 1
+                        }
+                        i += 1
+                    }
+                    j += 1
+                }
+                let destination_index = out_base +
+                    y.to_u64() * plan.width.to_u64() + x.to_u64()
+                if mut_count != 0 {
+                    let alpha = bitmap_utilities_pin(
+                        (mut_alpha + mut_count / 2) / mut_count + alpha_bias,
+                        0, 255)
+                    let red = (mut_red + mut_count / 2) / mut_count
+                    let green = (mut_green + mut_count / 2) / mut_count
+                    let blue = (mut_blue + mut_count / 2) / mut_count
+                    out[destination_index] =
+                        bitmap_utilities_pack_a8r8g8b8(alpha, red, green, blue)
+                } else {
+                    out[destination_index] = 0
+                }
+                x += 1
+            }
+            y += 1
+        }
+        face += 1
+    }
+    true
+}
+
+// bitmap_3d_smooth: separable X, then Y, then Z wrapped binomial blur,
+// matching bitmap_3d_smooth's three passes and final copy into the image.
+// `temp` and `out` are caller-owned scratch/output buffers of width*height*
+// depth u32 words.
+pub fn bitmap_utilities_smooth_3d(source: [u32], width: i32, height: i32,
+                                  depth: i32, filter_size: i16,
+                                  mut temp: [u32], mut out: [u32]) -> bool {
+    if width <= 0 || height <= 0 || depth <= 0 || filter_size < 1 ||
+        filter_size > BITMAP_UTILITIES_MAXIMUM_SUPPORTED_FILTER_SIZE ||
+        width < filter_size.to_i32() || height < filter_size.to_i32() ||
+        depth < filter_size.to_i32() {
+        return false
+    }
+    let count = width.to_u64() * height.to_u64() * depth.to_u64()
+    if source.len() < count || temp.len() < count || out.len() < count {
+        return false
+    }
+    let coefficients = bitmap_utilities_smooth_coefficients(filter_size)
+    let filter = filter_size.to_i32()
+    let shift = 2 * filter
+    let rounding = 1 << (shift - 1)
+    let z: i32 = 0
+    while z < depth {
+        let y: i32 = 0
+        while y < height {
+            let x: i32 = 0
+            while x < width {
+                let mut_alpha: i32 = 0
+                let mut_red: i32 = 0
+                let mut_green: i32 = 0
+                let mut_blue: i32 = 0
+                let mut_index: i32 = -filter
+                while mut_index <= filter {
+                    let source_x = (width + mut_index + x) % width
+                    let offset = (z.to_u64() * height.to_u64() + y.to_u64()) *
+                        width.to_u64() + source_x.to_u64()
+                    let pixel = source[offset]
+                    let coefficient = coefficients[
+                        (mut_index + filter).to_u64()].to_i32()
+                    mut_alpha += ((pixel >> 24) & 0xFF).to_i32() * coefficient
+                    mut_red += ((pixel >> 16) & 0xFF).to_i32() * coefficient
+                    mut_green += ((pixel >> 8) & 0xFF).to_i32() * coefficient
+                    mut_blue += (pixel & 0xFF).to_i32() * coefficient
+                    mut_index += 1
+                }
+                temp[offset_of_3d(z, y, x, width, height)] =
+                    bitmap_utilities_pack_a8r8g8b8(
+                        (mut_alpha + rounding) >> shift,
+                        (mut_red + rounding) >> shift,
+                        (mut_green + rounding) >> shift,
+                        (mut_blue + rounding) >> shift)
+                x += 1
+            }
+            y += 1
+        }
+        z += 1
+    }
+    let z_y: i32 = 0
+    while z_y < depth {
+        let y_y: i32 = 0
+        while y_y < height {
+            let x_y: i32 = 0
+            while x_y < width {
+                let mut_alpha: i32 = 0
+                let mut_red: i32 = 0
+                let mut_green: i32 = 0
+                let mut_blue: i32 = 0
+                let mut_index: i32 = -filter
+                while mut_index <= filter {
+                    let source_y = (height + mut_index + y_y) % height
+                    let offset = (z_y.to_u64() * height.to_u64() +
+                        source_y.to_u64()) * width.to_u64() + x_y.to_u64()
+                    let pixel = temp[offset]
+                    let coefficient = coefficients[
+                        (mut_index + filter).to_u64()].to_i32()
+                    mut_alpha += ((pixel >> 24) & 0xFF).to_i32() * coefficient
+                    mut_red += ((pixel >> 16) & 0xFF).to_i32() * coefficient
+                    mut_green += ((pixel >> 8) & 0xFF).to_i32() * coefficient
+                    mut_blue += (pixel & 0xFF).to_i32() * coefficient
+                    mut_index += 1
+                }
+                out[offset_of_3d(z_y, y_y, x_y, width, height)] =
+                    bitmap_utilities_pack_a8r8g8b8(
+                        (mut_alpha + rounding) >> shift,
+                        (mut_red + rounding) >> shift,
+                        (mut_green + rounding) >> shift,
+                        (mut_blue + rounding) >> shift)
+                x_y += 1
+            }
+            y_y += 1
+        }
+        z_y += 1
+    }
+    let z_z: i32 = 0
+    while z_z < depth {
+        let y_z: i32 = 0
+        while y_z < height {
+            let x_z: i32 = 0
+            while x_z < width {
+                let mut_alpha: i32 = 0
+                let mut_red: i32 = 0
+                let mut_green: i32 = 0
+                let mut_blue: i32 = 0
+                let mut_index: i32 = -filter
+                while mut_index <= filter {
+                    let source_z = (depth + mut_index + z_z) % depth
+                    let offset = (source_z.to_u64() * height.to_u64() +
+                        y_z.to_u64()) * width.to_u64() + x_z.to_u64()
+                    let pixel = out[offset]
+                    let coefficient = coefficients[
+                        (mut_index + filter).to_u64()].to_i32()
+                    mut_alpha += ((pixel >> 24) & 0xFF).to_i32() * coefficient
+                    mut_red += ((pixel >> 16) & 0xFF).to_i32() * coefficient
+                    mut_green += ((pixel >> 8) & 0xFF).to_i32() * coefficient
+                    mut_blue += (pixel & 0xFF).to_i32() * coefficient
+                    mut_index += 1
+                }
+                temp[offset_of_3d(z_z, y_z, x_z, width, height)] =
+                    bitmap_utilities_pack_a8r8g8b8(
+                        (mut_alpha + rounding) >> shift,
+                        (mut_red + rounding) >> shift,
+                        (mut_green + rounding) >> shift,
+                        (mut_blue + rounding) >> shift)
+                x_z += 1
+            }
+            y_z += 1
+        }
+        z_z += 1
+    }
+    let copy_index: u64 = 0
+    while copy_index < count {
+        out[copy_index] = temp[copy_index]
+        copy_index += 1
+    }
+    true
+}
+
+fn offset_of_3d(z: i32, y: i32, x: i32, width: i32, height: i32) -> u64 {
+    (z.to_u64() * height.to_u64() + y.to_u64()) * width.to_u64() +
+        x.to_u64()
+}
+
+// bitmap_3d_alpha_bleed: runs the 2D bleed over each z-slice.
+pub fn bitmap_utilities_alpha_bleed_3d(mut pixels: [u32], width: i32,
+                                       height: i32, depth: i32, passes: i32,
+                                       mut temp: [u32]) -> bool {
+    if width <= 0 || height <= 0 || depth <= 0 || passes < 0 {
+        return false
+    }
+    let plane = width.to_u64() * height.to_u64()
+    let count = plane * depth.to_u64()
+    if pixels.len() < count || temp.len() < count { return false }
+    let slice: i32 = 0
+    while slice < depth {
+        let offset = slice.to_u64() * plane
+        if !bitmap_utilities_alpha_bleed_2d(
+            mut pixels[offset..offset + plane], width, height, passes,
+            mut temp[offset..offset + plane]) {
+            return false
+        }
+        slice += 1
+    }
+    true
+}
+
+// bitmap_3d_height_map: runs the 2D height map over each z-slice.
+pub fn bitmap_utilities_height_map_3d(source: [u32], width: i32,
+                                      height: i32, depth: i32,
+                                      bump_height: f32, mut out: [u32]) -> bool {
+    if width <= 0 || height <= 0 || depth <= 0 ||
+        !(bump_height > 0.0) || !bump_height.is_finite() {
+        return false
+    }
+    let plane = width.to_u64() * height.to_u64()
+    let count = plane * depth.to_u64()
+    if source.len() < count || out.len() < count { return false }
+    let slice: i32 = 0
+    while slice < depth {
+        let offset = slice.to_u64() * plane
+        if !bitmap_utilities_height_map_2d(
+            source[offset..offset + plane], width, height, bump_height,
+            mut out[offset..offset + plane]) {
+            return false
+        }
+        slice += 1
+    }
+    true
+}
+
+// bitmap_3d_vector_map / bitmap_cm_vector_map: normalize each z-slice or
+// cube face as a 2D vector map.
+pub fn bitmap_utilities_vector_map_3d(mut pixels: [u32], width: i32,
+                                      height: i32, depth: i32) -> bool {
+    if width <= 0 || height <= 0 || depth <= 0 { return false }
+    let plane = width.to_u64() * height.to_u64()
+    let count = plane * depth.to_u64()
+    if pixels.len() < count { return false }
+    let slice: i32 = 0
+    while slice < depth {
+        let offset = slice.to_u64() * plane
+        if !bitmap_utilities_vector_map_2d(
+            mut pixels[offset..offset + plane], width, height) {
+            return false
+        }
+        slice += 1
+    }
+    true
+}
+
+pub fn bitmap_utilities_vector_map_cube_map(mut pixels: [u32], width: i32,
+                                            height: i32) -> bool {
+    return bitmap_utilities_vector_map_3d(mut pixels, width, height, 6)
+}
+
+// bitmap_2d_uncompress_from_mipmap: DXT1/3/5 block decode to A8R8G8B8
+// bytes using the render BC decoder. The C's matching
+// bitmap_2d_compress_to_mipmap is a system_exit in the Xbox tool build.
+pub fn bitmap_utilities_uncompress_2d(source: [u8], width: i32,
+                                      height: i32, format: i16,
+                                      mut out: [u8]) -> bool {
+    if width <= 0 || height <= 0 { return false }
+    let needed = width.to_u64() * height.to_u64() * 4
+    if out.len() < needed { return false }
+    if format == BITMAPS_FORMAT_DXT1 {
+        return chupa.render.bc_decode(chupa.render.BcFormat.Bc1,
+            width.to_u32(), height.to_u32(), 1, source, mut out)
+    }
+    if format == BITMAPS_FORMAT_DXT3 {
+        return chupa.render.bc_decode(chupa.render.BcFormat.Bc2,
+            width.to_u32(), height.to_u32(), 1, source, mut out)
+    }
+    if format == BITMAPS_FORMAT_DXT5 {
+        return chupa.render.bc_decode(chupa.render.BcFormat.Bc3,
+            width.to_u32(), height.to_u32(), 1, source, mut out)
+    }
+    false
+}
+
+fn bitmap_utilities_compressed_slice_bytes(width: i32, height: i32,
+                                            format: i16) -> u64 {
+    let block_bytes: u64 = if format == BITMAPS_FORMAT_DXT1 { 8 } else { 16 }
+    let blocks_x = (width.to_u64() + 3) / 4
+    let blocks_y = (height.to_u64() + 3) / 4
+    blocks_x * blocks_y * block_bytes
+}
+
+// bitmap_3d_uncompress_from_mipmap / bitmap_cm_uncompress_from_mipmap: each
+// z-slice or cube face is decoded by the 2D block decoder.
+pub fn bitmap_utilities_uncompress_3d(source: [u8], width: i32,
+                                      height: i32, depth: i32,
+                                      format: i16, mut out: [u8]) -> bool {
+    if depth <= 0 || width <= 0 || height <= 0 {
+        return false
+    }
+    if format != BITMAPS_FORMAT_DXT1 && format != BITMAPS_FORMAT_DXT3 &&
+        format != BITMAPS_FORMAT_DXT5 {
+        return false
+    }
+    let slice_source = bitmap_utilities_compressed_slice_bytes(width, height,
+        format)
+    let slice_out = width.to_u64() * height.to_u64() * 4
+    if source.len() < slice_source * depth.to_u64() ||
+        out.len() < slice_out * depth.to_u64() {
+        return false
+    }
+    let slice: i32 = 0
+    while slice < depth {
+        let source_at = slice.to_u64() * slice_source
+        let out_at = slice.to_u64() * slice_out
+        if !bitmap_utilities_uncompress_2d(
+            source[source_at..source_at + slice_source], width, height,
+            format, mut out[out_at..out_at + slice_out]) {
+            return false
+        }
+        slice += 1
+    }
+    true
+}
+
+pub fn bitmap_utilities_uncompress_cube_map(source: [u8], width: i32,
+                                            height: i32, format: i16,
+                                            mut out: [u8]) -> bool {
+    return bitmap_utilities_uncompress_3d(source, width, height, 6, format,
+        mut out)
+}
+
 test "bitmap utilities fill alpha shrink and fade" {
     let pixels: [u32; 4] = [0; 4]
     assert bitmap_utilities_fill(mut pixels, 0x12345678)
@@ -1058,4 +1544,83 @@ test "bitmap utilities mipmap dimension compatibility" {
     assert bitmap_utilities_mipmap_dimensions_match(8, 8, 4, 1, 1, 1, 3)
     assert !bitmap_utilities_mipmap_dimensions_match(8, 8, 4, 4, 4, 4, 1)
     assert !bitmap_utilities_mipmap_dimensions_match(8, 8, 4, 4, 4, 2, -1)
+}
+
+test "bitmap utilities clone and 3d shrink" {
+    let source_bytes: [u8; 4] = [1, 2, 3, 4]
+    let out_bytes: [u8; 4] = [0; 4]
+    assert bitmap_utilities_clone_pixels(mut out_bytes, source_bytes)
+    assert out_bytes[0] == 1 && out_bytes[3] == 4
+    let short_out: [u8; 2] = [0; 2]
+    assert !bitmap_utilities_clone_pixels(mut short_out, source_bytes)
+    let source: [u32; 8] = [
+        0xFFFF0000, 0xFF0000FF, 0xFF00FF00, 0xFFFFFFFF,
+        0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000,
+    ]
+    let out: [u32; 2] = [0; 2]
+    assert bitmap_utilities_shrink_3d(source, 2, 2, 2, 2, 0, false, mut out)
+    assert out[0] == 0xFF404040 && out[1] == 0
+    let plan = bitmap_utilities_shrink_3d_plan(4, 4, 2, 2)
+    assert plan.valid && plan.width == 2 && plan.height == 2 &&
+        plan.depth == 1 && plan.z_step == 2
+    assert !bitmap_utilities_shrink_3d_plan(4, 4, 2, 0).valid
+}
+
+test "bitmap utilities cube shrink and 3d smooth" {
+    let cube: [u32; 24] = [0xFFFF0000; 24]
+    let shrunk: [u32; 6] = [0; 6]
+    assert bitmap_utilities_shrink_cube_map(cube, 2, 2, 2, 0, false,
+        mut shrunk)
+    let face: u64 = 0
+    while face < 6 {
+        assert shrunk[face] == 0xFFFF0000
+        face += 1
+    }
+    let image: [u32; 8] = [
+        0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000,
+        0xFF000000, 0xFFFFFFFF, 0xFF000000, 0xFF000000,
+    ]
+    let temp: [u32; 8] = [0; 8]
+    let smoothed: [u32; 8] = [0; 8]
+    assert bitmap_utilities_smooth_3d(image, 2, 2, 2, 1, mut temp,
+        mut smoothed)
+    // Smooth coefficients for filter 1 are [1, 2, 1]; every channel averages
+    // to a non-zero value around the one white texel.
+    assert ((smoothed[0] >> 24) & 0xFF) > 0
+    assert !bitmap_utilities_smooth_3d(image, 2, 2, 2, 5, mut temp,
+        mut smoothed)
+}
+
+test "bitmap utilities 3d bleed height vector and uncompress" {
+    let pixels: [u32; 8] = [
+        0, 0xFFFF0000, 0, 0, 0xFFFF0000, 0xFFFF0000, 0xFFFF0000, 0xFFFF0000,
+    ]
+    let temp: [u32; 8] = [0; 8]
+    assert bitmap_utilities_alpha_bleed_3d(mut pixels, 2, 2, 2, 1,
+        mut temp)
+    // The zero-alpha pixel copies its red neighbor's RGB, keeping alpha clear.
+    assert pixels[0] == 0x00FF0000
+    let height_source: [u32; 8] = [0xFF808080; 8]
+    let height_out: [u32; 8] = [0; 8]
+    assert bitmap_utilities_height_map_3d(height_source, 2, 2, 2, 1.0,
+        mut height_out)
+    assert (height_out[0] & 0xFF000000) == 0xFF000000
+    let vectors: [u32; 8] = [0xFF808080; 8]
+    assert bitmap_utilities_vector_map_3d(mut vectors, 2, 2, 2)
+    assert vectors[0] == 0xFFCACACA
+    let cube_vectors: [u32; 24] = [0xFF808080; 24]
+    assert bitmap_utilities_vector_map_cube_map(mut cube_vectors, 2, 2)
+    assert cube_vectors[0] == 0xFFCACACA
+    // DXT1 all-red block decodes to opaque red A8R8G8B8 bytes.
+    let block: [u8; 8] = [0x00, 0xF8, 0x1F, 0x00, 0, 0, 0, 0]
+    let decoded: [u8; 64] = [0; 64]
+    assert bitmap_utilities_uncompress_2d(block, 4, 4, BITMAPS_FORMAT_DXT1,
+        mut decoded)
+    assert decoded[0] == 0x00 && decoded[1] == 0x00 && decoded[2] == 0xFF &&
+        decoded[3] == 0xFF
+    assert !bitmap_utilities_uncompress_2d(block, 4, 4,
+        BITMAPS_FORMAT_A8R8G8B8, mut decoded)
+    let short_block: [u8; 4] = [0; 4]
+    assert !bitmap_utilities_uncompress_2d(short_block, 4, 4,
+        BITMAPS_FORMAT_DXT1, mut decoded)
 }

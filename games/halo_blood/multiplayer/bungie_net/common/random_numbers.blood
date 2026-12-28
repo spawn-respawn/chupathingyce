@@ -1,0 +1,50 @@
+namespace chupa.halo
+
+// bungie_net random range formula (port of
+// games/halo/multiplayer/bungie_net/common/random_numbers.c and .h).
+// The C file seeds and calls the host rand(); this module takes the host's
+// rand() value as an explicit input so the arithmetic is reproducible.
+
+pub const BNET_RAND_MAX: u32 = 32767
+
+// Exact C formula, including its implicit uint32 casts:
+// (int32)((double)rand * (uint32)max / ((uint32)min + 32767.0)) + min.
+pub fn randomrange_with_rand(min: i32, max: i32, rand_value: u32) -> i32 {
+    let numerator = rand_value.to_f64() * max.to_u32().to_f64()
+    let denominator = min.to_u32().to_f64() + 32767.0
+    if denominator == 0.0 { return min }
+    (numerator / denominator).to_i32() + min
+}
+
+// C `randomrange` wrapper; rand value is the host boundary input.
+pub fn randomrange_with_host(min: i32, max: i32, rand_value: u32) -> i32 {
+    randomrange_with_rand(min, max, rand_value)
+}
+
+// randomrange64: offset = (rand * max) / (min + 32767.0), result=min+offset.
+// The C conversion truncates through double; inputs are full 64-bit values.
+pub fn randomrange64_with_rand(min: QwordValue, max: QwordValue,
+                               rand_value: u32) -> QwordValue {
+    let denominator = min.qword.to_f64() + 32767.0
+    if denominator == 0.0 { return min }
+    let offset_value = (rand_value.to_f64() * max.qword.to_f64() /
+        denominator).to_u64()
+    add64(min, QwordValue { qword: offset_value })
+}
+
+test "randomrange matches the C truncating formula" {
+    // rand=0 gives min; rand=32767 gives max (for non-negative ranges).
+    assert randomrange_with_rand(0, 10, 0) == 0
+    assert randomrange_with_rand(0, 10, 32767) == 10
+    assert randomrange_with_rand(5, 10, 0) == 5
+    assert randomrange_with_rand(5, 10, 32767) == 14
+    assert randomrange_with_rand(0, 3, 16383) == 1
+}
+
+test "randomrange64 adds a bounded offset to min" {
+    let min = QwordValue { qword: 100 }
+    let max = QwordValue { qword: 50 }
+    assert randomrange64_with_rand(min, max, 0).qword == 100
+    assert randomrange64_with_rand(min, max, 32767).qword == 149
+    assert randomrange64_with_rand(min, max, 16383).qword == 124
+}

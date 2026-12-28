@@ -1387,136 +1387,6 @@
         "games/halo_blood/app/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
       }
     },
-    "games/halo_blood/runtime/assets/binary.blood": {
-      "kind": "implementation",
-      "status": "no-c-reference",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "games/halo_blood/runtime/assets/encounter.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/encounter.c",
-        "games/halo/main/preview/encounter.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
-        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
-      }
-    },
-    "games/halo_blood/runtime/assets/sound_map.blood": {
-      "kind": "implementation",
-      "status": "no-c-reference",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "games/halo_blood/runtime/gameplay/controls.blood": {
-      "kind": "implementation",
-      "status": "no-c-reference",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "games/halo_blood/runtime/package.blood": {
-      "kind": "package",
-      "status": "package",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "games/halo_blood/runtime/render/presentation.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/main.c",
-        "games/halo/main/preview/world.c"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
-        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
-      }
-    },
-    "games/halo_blood/runtime/simulation.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/encounter.c",
-        "games/halo/main/preview/encounter.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
-        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
-      }
-    },
-    "games/halo_blood/runtime/events.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/world.c"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
-      }
-    },
-    "games/halo_blood/runtime/smoke.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/main.c",
-        "games/halo/main/preview/world.c"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
-        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
-      }
-    },
-    "games/halo_blood/runtime/sound/sound_bank.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/sound.c",
-        "games/halo/main/preview/sound.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/sound.c": "84bd5444749f18d1c894d1b14a2677b1d243b5b6",
-        "games/halo/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
-      }
-    },
-    "games/halo_blood/runtime/sound/sound_scene.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/sound.c",
-        "games/halo/main/preview/sound.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/sound.c": "84bd5444749f18d1c894d1b14a2677b1d243b5b6",
-        "games/halo/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
-      }
-    },
-    "games/halo_blood/runtime/world.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/main/preview/main.c",
-        "games/halo/main/preview/world.c"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
-        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
-      }
-    },
     "games/halo_blood/assets/bitmaps/bitmap_compress.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -3811,19 +3681,6 @@
         "games/halo/gameplay/objects/object_shadows.c": "c8b30ffe8d59774ea86c428aac0b413ff001989f"
       }
     },
-    "games/halo_blood/gameplay/objects/storage/object_types.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/gameplay/objects/object_types.c",
-        "games/halo/gameplay/objects/object_types.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/gameplay/objects/object_types.c": "e992cb41122e40c1034a9c44d4c96a8751de6432",
-        "games/halo/gameplay/objects/object_types.h": "39d9931bf73a3ea7dd72379485fa963e04047f3b"
-      }
-    },
     "games/halo_blood/gameplay/objects/objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -3872,6 +3729,75 @@
       "reference": [],
       "pins": {
         "games/halo/gameplay/objects/scenery_group.c": "ce84376280d3cb220f1018f1d799bdeae53dd999"
+      }
+    },
+    "games/halo_blood/gameplay/objects/storage/live_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/gameplay/objects/objects.c",
+        "games/halo/gameplay/objects/objects.h",
+        "games/halo/gameplay/objects/object_header.h",
+        "games/halo/state/live_objects.c",
+        "games/halo/state/live_objects.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/state/live_objects.c": "edd42cc64238607b27f9c445034153fef9fc19c1",
+        "games/halo/state/live_objects.h": "abf5eaf2b79e285481c7052832f7262a18a1e7ed",
+        "games/halo/gameplay/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
+        "games/halo/gameplay/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674",
+        "games/halo/gameplay/objects/object_header.h": "d2ef6172c1c6d58647065ae63520fa420de1f2a3"
+      }
+    },
+    "games/halo_blood/gameplay/objects/storage/object_map.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/gameplay/objects/objects.c",
+        "games/halo/gameplay/objects/objects.h",
+        "games/halo/gameplay/objects/object_header.h",
+        "source/memory/data.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/gameplay/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
+        "games/halo/gameplay/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674",
+        "games/halo/gameplay/objects/object_header.h": "d2ef6172c1c6d58647065ae63520fa420de1f2a3",
+        "source/memory/data.c": "9b3d337ce5f63cd802cb0c7ba5e003210f1808a9"
+      }
+    },
+    "games/halo_blood/gameplay/objects/storage/object_types.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/gameplay/objects/object_types.c",
+        "games/halo/gameplay/objects/object_types.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/gameplay/objects/object_types.c": "e992cb41122e40c1034a9c44d4c96a8751de6432",
+        "games/halo/gameplay/objects/object_types.h": "39d9931bf73a3ea7dd72379485fa963e04047f3b"
+      }
+    },
+    "games/halo_blood/gameplay/objects/storage/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/gameplay/objects/storage/placement.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/gameplay/objects/objects.c",
+        "games/halo/gameplay/objects/objects.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/gameplay/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
+        "games/halo/gameplay/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674"
       }
     },
     "games/halo_blood/gameplay/objects/widgets/aleph.blood": {
@@ -4556,6 +4482,696 @@
         "games/halo/models/models.h": "053bcb0f20baafe74d1db38f50f9197b43bcad54"
       }
     },
+    "games/halo_blood/multiplayer/bungie_net/common/64bit_math.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/common/64bit_math.c",
+        "games/halo/multiplayer/bungie_net/common/64bit_math.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/common/64bit_math.c": "2e95690de083e3a1cbfeb6eb5c0a55e7263b7c8e",
+        "games/halo/multiplayer/bungie_net/common/64bit_math.h": "7203301a8834bcb3d7cade88df8c015d1551d2f4"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/common/key_agreement.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/common/key_agreement.c",
+        "games/halo/multiplayer/bungie_net/common/key_agreement.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/common/key_agreement.c": "3d03e386a07b2505026f8d15a0c89d39358930ac",
+        "games/halo/multiplayer/bungie_net/common/key_agreement.h": "6654c0a41b32f20a9216731964211dc859c947b0"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/common/message_encryption.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/common/message_encryption.c",
+        "games/halo/multiplayer/bungie_net/common/message_encryption.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/common/message_encryption.c": "bc874d6b953ee14d53d9411d336886a1a4b7c313",
+        "games/halo/multiplayer/bungie_net/common/message_encryption.h": "33c635f10f307f204c618a83fbfa516686766603"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/common/message_header.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/common/message_header.c",
+        "games/halo/multiplayer/bungie_net/common/message_header.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/common/message_header.c": "8069dad64fa66ce36c6bd7d2ae30a4736fca6ede",
+        "games/halo/multiplayer/bungie_net/common/message_header.h": "2d9671e60da48cb8d2c8c80f78a0cb9d2ef2591a"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/common/prime_numbers.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/common/prime_numbers.c",
+        "games/halo/multiplayer/bungie_net/common/prime_numbers.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/common/prime_numbers.c": "e821b655ba9fbf05de3bf09142a955dca7ba85ae",
+        "games/halo/multiplayer/bungie_net/common/prime_numbers.h": "3adade5368f3e8fd91599e2826e09ad153df5d09"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/common/public_key_crypt.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/common/public_key_crypt.c",
+        "games/halo/multiplayer/bungie_net/common/public_key_crypt.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/common/public_key_crypt.c": "47afea66220bc54ef2a4c0f192a79258bcdc786b",
+        "games/halo/multiplayer/bungie_net/common/public_key_crypt.h": "e856887ccfa8054ec520bfd12f3977e114afe53f"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/common/random_numbers.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/common/random_numbers.c",
+        "games/halo/multiplayer/bungie_net/common/random_numbers.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/common/random_numbers.c": "c6355333d400811c3c6a2c2338b50d8337c13855",
+        "games/halo/multiplayer/bungie_net/common/random_numbers.h": "d195b386678006fb56ba40c31bbdba0eb8fc67a7"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/common/thread_win32.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/common/thread_win32.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/common/thread_win32.c": "85c724e8a5dba676901b53580c6f4dca624e86c7"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/network/transport_address.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/network/transport_address.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/network/transport_address.c": "2bcb8eafca5c7901c8c046058a8556044dbeba67"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/network/transport_dns_winsock.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/network/transport_dns_winsock.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/network/transport_dns_winsock.c": "94dd0f7621d53e9daf36d89b959ad11ad46397da"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/network/transport_endpoint_set_winsock.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/network/transport_endpoint_set_winsock.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/network/transport_endpoint_set_winsock.c": "1f282f561d4201d8bc58525a9d1b25a8c698875c"
+      }
+    },
+    "games/halo_blood/multiplayer/bungie_net/network/transport_endpoint_winsock.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/bungie_net/network/transport_endpoint_winsock.c",
+        "games/halo/multiplayer/bungie_net/network/transport_endpoint_winsock.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/bungie_net/network/transport_endpoint_winsock.c": "ecb20d3afad5c1c4ed8246a4ece3012c8958e78d",
+        "games/halo/multiplayer/bungie_net/network/transport_endpoint_winsock.h": "a16ab12a67b44d98e4e79b2e980b3d23047f96c7"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine.c",
+        "games/halo/multiplayer/game_engine.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine.c": "199d62c1df1150b9b2a18c208b0a0e9fb0ad3ff7",
+        "games/halo/multiplayer/game_engine.h": "34c9c918793e1a33607e57e8adb8e57a4f3abba9"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_bomb.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_bomb.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_bomb.c": "3eff5b6a7872f46b0790fb6b5f454168c603df12"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_ctf.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_ctf.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_ctf.c": "69963d0a6dce1b9bba9f56845281c9723008a973"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_defend.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_defend.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_defend.c": "381fced1172c4b30f4399806907ca82a79658b9f"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_king.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_king.c",
+        "games/halo/multiplayer/game_engine_king.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_king.c": "a3cff9c71ef8d80aa48e9364a562e08422bb57f4",
+        "games/halo/multiplayer/game_engine_king.h": "8aeef97b6c538ed0a2cbf092a6689f31945bd214"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_list.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_list.c",
+        "games/halo/multiplayer/game_engine_list.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_list.c": "b4a83d7dbd1745861722a3c15e8a33926beed2c9",
+        "games/halo/multiplayer/game_engine_list.h": "ce886b2c73c5721725d82bc16b5bee91ed2f4b42"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_multiplayer_sounds.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_multiplayer_sounds.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_multiplayer_sounds.c": "3ecaabc63a3b09a1bf21ef31e6123493d238a107"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_oddball.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_oddball.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_oddball.c": "bbac9a7c16f4520232092a08b85c137af7e43879"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_race.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_race.c",
+        "games/halo/multiplayer/game_engine_race.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_race.c": "ad1c76e3b2506c7ca889dbc8eb2019c8e5ddd516",
+        "games/halo/multiplayer/game_engine_race.h": "63d2d471bdfe878be7a715abc1813f80cdfdecf0"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_slayer.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_slayer.c",
+        "games/halo/multiplayer/game_engine_slayer.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_slayer.c": "c454901e09a7a082533fcb71e51401ed3214357e",
+        "games/halo/multiplayer/game_engine_slayer.h": "d2685ac4d2ee86860443a2037e65ebf5d556ce8d"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_stub.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_stub.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_stub.c": "5cf237832db25df31a7a41433c63af90f319ee53"
+      }
+    },
+    "games/halo_blood/multiplayer/game_engine_terminator.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_engine_terminator.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_engine_terminator.c": "f77402f5fbd153ec869633a087047dcdb1a498c5"
+      }
+    },
+    "games/halo_blood/multiplayer/game_modes.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_modes.c",
+        "games/halo/multiplayer/game_modes.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_modes.c": "8f0ea4e705f0e66db1643c0c74bbf1bd070684a2",
+        "games/halo/multiplayer/game_modes.h": "356a063c8c062e4a3e0ac493f0579e5ef64bac67"
+      }
+    },
+    "games/halo_blood/multiplayer/game_statistics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/game_statistics.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/game_statistics.c": "58d8e7b1c8fac899c12ca772128ac84f145d61d6"
+      }
+    },
+    "games/halo_blood/multiplayer/native/conduct_rules.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/conduct_rules.c",
+        "games/halo/multiplayer/native/conduct_rules.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/conduct_rules.c": "e73bd30deeffd793ec4f72ceb509be14a58d8c18",
+        "games/halo/multiplayer/native/conduct_rules.h": "e15e12e4bd85f0608d67cf550b1036e328306a12"
+      }
+    },
+    "games/halo_blood/multiplayer/native/game_events.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/game_events.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/game_events.c": "0bfb4acd30939187dfb10e3e1a6734dd85a03374"
+      }
+    },
+    "games/halo_blood/multiplayer/native/game_stats.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/game_stats.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/game_stats.c": "729b9dc10bd39a44c5af48d278fd40b6d5da821a"
+      }
+    },
+    "games/halo_blood/multiplayer/native/gametype_files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/gametype_files.c",
+        "games/halo/multiplayer/native/gametype_files.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/gametype_files.c": "246fd144b24cbb54e7b88e4558f8d7c55d352a4b",
+        "games/halo/multiplayer/native/gametype_files.h": "b0364b3627dad4afcf94223071dccdec9a112e58"
+      }
+    },
+    "games/halo_blood/multiplayer/native/host_evidence.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/host_evidence.c",
+        "games/halo/multiplayer/native/host_evidence.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/host_evidence.c": "43d433e2e4e11272a40b08063ee2e3a2917451e4",
+        "games/halo/multiplayer/native/host_evidence.h": "938130c35a729cd630efa11091b961afa79ceb03"
+      }
+    },
+    "games/halo_blood/multiplayer/native/host_rules.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/host_rules.c",
+        "games/halo/multiplayer/native/host_rules.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/host_rules.c": "557584b2bf5b1a1473ff0a7efde119bffefc5701",
+        "games/halo/multiplayer/native/host_rules.h": "e25d7a6f055b597ff2b01b1f4e37f25abe9b06d7"
+      }
+    },
+    "games/halo_blood/multiplayer/native/late_join.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/late_join.c",
+        "games/halo/multiplayer/native/late_join.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/late_join.c": "b4a33c173a592c03041fb3ab32facceecbb87386",
+        "games/halo/multiplayer/native/late_join.h": "3c1f0aabada59480ab57ed20b08100e9a9fae3f7"
+      }
+    },
+    "games/halo_blood/multiplayer/native/network_actors.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/network_actors.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/network_actors.c": "530f27507597d2fe72f5e8ed137f56b8e6f2d60f"
+      }
+    },
+    "games/halo_blood/multiplayer/native/network_coop.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/network_coop.c",
+        "games/halo/multiplayer/native/network_coop.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/network_coop.c": "c93a64782638623944a5f95a6f678555af224db0",
+        "games/halo/multiplayer/native/network_coop.h": "16aa61dcbcaeddbe926ad4fe90e39748206bbe2e"
+      }
+    },
+    "games/halo_blood/multiplayer/native/network_damage.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/network_damage.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/network_damage.c": "0a2365f4f3d5f7c502101fd0670b13ecf77c0644"
+      }
+    },
+    "games/halo_blood/multiplayer/native/network_distributed.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/network_distributed.c",
+        "games/halo/multiplayer/native/network_distributed.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/network_distributed.c": "04885eb0812ce220824135841f33568b594e47d3",
+        "games/halo/multiplayer/native/network_distributed.h": "426177948eddccb736c5701e1472ebdbe3b63f77"
+      }
+    },
+    "games/halo_blood/multiplayer/native/network_game_layout.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/network_game_layout.c",
+        "games/halo/multiplayer/native/network_game_layout.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/network_game_layout.c": "d40c7a9a9e01447699e0f73bf6d96753c627e0e2",
+        "games/halo/multiplayer/native/network_game_layout.h": "18d5056f395398a884f514004e0589d5380571c1"
+      }
+    },
+    "games/halo_blood/multiplayer/native/network_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/network_objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/network_objects.c": "18f7f66def876ea5aa96590e7023ed8f66988f03"
+      }
+    },
+    "games/halo_blood/multiplayer/native/network_rules.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/network_rules.c",
+        "games/halo/multiplayer/native/network_rules.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/network_rules.c": "0f81f5662faaaa52c5fa73b05df3918f1548edd3",
+        "games/halo/multiplayer/native/network_rules.h": "21435d14cc9492fbe67ecf6e1aa181770b358f21"
+      }
+    },
+    "games/halo_blood/multiplayer/native/network_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/network_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/network_test.c": "fcba2949d99198e1682df291e21415d9d5b1ad69"
+      }
+    },
+    "games/halo_blood/multiplayer/native/party_teams.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/party_teams.c",
+        "games/halo/multiplayer/native/party_teams.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/party_teams.c": "59167385b6833c91b71a2665dfd17989f19fdea0",
+        "games/halo/multiplayer/native/party_teams.h": "5dbcbfc9eec6989f585cb6a07a2d7d47bcaa26fa"
+      }
+    },
+    "games/halo_blood/multiplayer/native/stats_log.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/stats_log.c",
+        "games/halo/multiplayer/native/stats_log.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/stats_log.c": "d8b4cfa8bf4ebf4140302c2759d71a197c0dfb2b",
+        "games/halo/multiplayer/native/stats_log.h": "0652ab03cada8cf9ab95f37888cf9917c176bc39"
+      }
+    },
+    "games/halo_blood/multiplayer/native/team_change.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/native/team_change.c",
+        "games/halo/multiplayer/native/team_change.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/native/team_change.c": "3026314587bc77c82213e1800f6a240f29197b1a",
+        "games/halo/multiplayer/native/team_change.h": "ef7daa27c8c6e9290424d31acf2f34eb07072e25"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_client_manager.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_client_manager.c",
+        "games/halo/multiplayer/networking/network_client_manager.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_client_manager.c": "6ba789cfbe229d681a2517db5336d9a3c710deb5",
+        "games/halo/multiplayer/networking/network_client_manager.h": "9ea5f26624b634f41c831401ed0603bc6b82dd88"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_client_message_handler.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_client_message_handler.c",
+        "games/halo/multiplayer/networking/network_client_message_handler.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_client_message_handler.c": "5bb1aa468676a73cd783e2d8b082973e1e2be774",
+        "games/halo/multiplayer/networking/network_client_message_handler.h": "00b600b75d244ba78675fb6c0ae6d6c89bb94c44"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_connection.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_connection.c",
+        "games/halo/multiplayer/networking/network_connection.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_connection.c": "65b9b32d537579260fbd7d3728808c961bf63418",
+        "games/halo/multiplayer/networking/network_connection.h": "f8a7e8518ee6e2d610b22dcea269e3ae90b382fd"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_game_globals.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_game_globals.c",
+        "games/halo/multiplayer/networking/network_game_globals.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_game_globals.c": "ec303e37e6f6dc3ccf30524ad9bcfaf417a0222d",
+        "games/halo/multiplayer/networking/network_game_globals.h": "92d4496d0e67a99841fd4a07479f78141e9d45c5"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_game_manager.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_game_manager.c",
+        "games/halo/multiplayer/networking/network_game_manager.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_game_manager.c": "04676bcd05df24be31f6bdb997bb34c31d4bd6cf",
+        "games/halo/multiplayer/networking/network_game_manager.h": "0773b63815824e5fc8c146ac36f7ae7347b36e2a"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_game_preferences.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_game_preferences.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_game_preferences.c": "0d62d81755b95e5822d3fd916508cc3a8c38baf5"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_game_ui.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_game_ui.c",
+        "games/halo/multiplayer/networking/network_game_ui.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_game_ui.c": "d323da2ab10bf9eb5affe357ee12309e98227c63",
+        "games/halo/multiplayer/networking/network_game_ui.h": "31fa4520439f0112681674997807540addfbce3b"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_messages.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_messages.c",
+        "games/halo/multiplayer/networking/network_messages.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_messages.c": "f7abbb63639b2e147c602dc03573e4ae5ad920aa",
+        "games/halo/multiplayer/networking/network_messages.h": "3bae6faeb7b510338e8f926b2bc4c8301f993fad"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_server_manager.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_server_manager.c",
+        "games/halo/multiplayer/networking/network_server_manager.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_server_manager.c": "1a524cfc02815dc4f2786c2c343cf0625a32d774",
+        "games/halo/multiplayer/networking/network_server_manager.h": "264440110da5b3911d33a61c09d28a708241f725"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/network_server_message_handler.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/network_server_message_handler.c",
+        "games/halo/multiplayer/networking/network_server_message_handler.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/network_server_message_handler.c": "a51b1f53fe4b4ae8601fb2500f3d22b8ae37b0ee",
+        "games/halo/multiplayer/networking/network_server_message_handler.h": "e0c8e0ad988e45aaef06e0184224b7bf47265918"
+      }
+    },
+    "games/halo_blood/multiplayer/networking/telnet_console.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/networking/telnet_console.c",
+        "games/halo/multiplayer/networking/telnet_console.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/networking/telnet_console.c": "f2cf1a6aec1ada8926454904a12ad79c7aac8c23",
+        "games/halo/multiplayer/networking/telnet_console.h": "bfe28fcac7a50d7caf4839ef9c255e0b000ae952"
+      }
+    },
+    "games/halo_blood/multiplayer/saved films/saved_films.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/multiplayer/saved films/saved_films.c",
+        "games/halo/multiplayer/saved films/saved_films.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/multiplayer/saved films/saved_films.c": "3c0721cf999b06626c2f681b0eee7740b1c81196",
+        "games/halo/multiplayer/saved films/saved_films.h": "f2b88ed78c45c9244b4b8e1bc2f9e2aa2cca7ceb"
+      }
+    },
     "games/halo_blood/native/glb_host.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -4935,6 +5551,167 @@
         "games/halo/render/triangle_strips.h": "ad6ad67a8ab70b9558763e5dd4b73efc3f465bc9"
       }
     },
+    "games/halo_blood/runtime/assets/binary.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/runtime/assets/encounter.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/encounter.c",
+        "games/halo/main/preview/encounter.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
+        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
+      }
+    },
+    "games/halo_blood/runtime/assets/object_definitions.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [
+        "tools/halo_objects.py"
+      ],
+      "pins": {
+        "tools/halo_objects.py": "d7b21c6f366ab5a0b41924a4ec3f3b0af2a5f4fe"
+      }
+    },
+    "games/halo_blood/runtime/assets/sound_map.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/runtime/events.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/world.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
+      }
+    },
+    "games/halo_blood/runtime/gameplay/controls.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/runtime/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/runtime/render/presentation.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/main.c",
+        "games/halo/main/preview/world.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
+        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
+      }
+    },
+    "games/halo_blood/runtime/simulation.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/encounter.c",
+        "games/halo/main/preview/encounter.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/encounter.c": "b3b7e98786098622de50adaa35f27928eb202b2a",
+        "games/halo/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
+      }
+    },
+    "games/halo_blood/runtime/smoke.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/main.c",
+        "games/halo/main/preview/world.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
+        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
+      }
+    },
+    "games/halo_blood/runtime/sound/sound_bank.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/sound.c",
+        "games/halo/main/preview/sound.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/sound.c": "84bd5444749f18d1c894d1b14a2677b1d243b5b6",
+        "games/halo/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
+      }
+    },
+    "games/halo_blood/runtime/sound/sound_scene.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/sound.c",
+        "games/halo/main/preview/sound.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/sound.c": "84bd5444749f18d1c894d1b14a2677b1d243b5b6",
+        "games/halo/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
+      }
+    },
+    "games/halo_blood/runtime/world.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/main.c",
+        "games/halo/main/preview/world.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
+        "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
+      }
+    },
+    "games/halo_blood/sound/classes/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "games/halo_blood/sound/classes/sound_classes.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/sound/sound_classes.c",
+        "games/halo/sound/sound_classes.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/sound/sound_classes.c": "4c34168965f5e603c454e17644342854b21c3df9",
+        "games/halo/sound/sound_classes.h": "9419a79fb5c8c0ef745343aa5243b670dda36105"
+      }
+    },
     "games/halo_blood/sound/game_sound.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -4959,26 +5736,6 @@
       "pins": {
         "games/halo/sound/ima_adpcm.c": "4b8e99a1923d70343761e99e62139ea788977699",
         "games/halo/sound/ima_adpcm.h": "ba8c97b166a0264722d5d09dd50971bd9f1c2833"
-      }
-    },
-    "games/halo_blood/sound/classes/package.blood": {
-      "kind": "package",
-      "status": "package",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "games/halo_blood/sound/classes/sound_classes.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/sound/sound_classes.c",
-        "games/halo/sound/sound_classes.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/sound/sound_classes.c": "4c34168965f5e603c454e17644342854b21c3df9",
-        "games/halo/sound/sound_classes.h": "9419a79fb5c8c0ef745343aa5243b670dda36105"
       }
     },
     "games/halo_blood/sound/sound_classes_ffi.blood": {
@@ -5125,49 +5882,6 @@
       "pins": {
         "games/halo/sound/sound_scenery_group.c": "e68ba004380e93c7e867a175a2f044a5fdd8e1bb"
       }
-    },
-    "games/halo_blood/gameplay/objects/storage/live_objects.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/gameplay/objects/objects.c",
-        "games/halo/gameplay/objects/objects.h",
-        "games/halo/gameplay/objects/object_header.h",
-        "games/halo/state/live_objects.c",
-        "games/halo/state/live_objects.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/state/live_objects.c": "edd42cc64238607b27f9c445034153fef9fc19c1",
-        "games/halo/state/live_objects.h": "abf5eaf2b79e285481c7052832f7262a18a1e7ed",
-        "games/halo/gameplay/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
-        "games/halo/gameplay/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674",
-        "games/halo/gameplay/objects/object_header.h": "d2ef6172c1c6d58647065ae63520fa420de1f2a3"
-      }
-    },
-    "games/halo_blood/gameplay/objects/storage/object_map.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/gameplay/objects/objects.c",
-        "games/halo/gameplay/objects/objects.h",
-        "games/halo/gameplay/objects/object_header.h",
-        "source/memory/data.c"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/gameplay/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
-        "games/halo/gameplay/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674",
-        "games/halo/gameplay/objects/object_header.h": "d2ef6172c1c6d58647065ae63520fa420de1f2a3",
-        "source/memory/data.c": "9b3d337ce5f63cd802cb0c7ba5e003210f1808a9"
-      }
-    },
-    "games/halo_blood/gameplay/objects/storage/package.blood": {
-      "kind": "package",
-      "status": "package",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
     },
     "games/halo_blood/state/map_arrays.blood": {
       "kind": "implementation",
@@ -5402,6 +6116,32 @@
         "games/halo/structures/structures.h": "054bfefe4043463084888f251badac1848877dea"
       }
     },
+    "games/halo_blood/tags/files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/files.c",
+        "games/halo/tags/files.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/files.c": "57a32c1888609e87a4c8ab5f44dc0008b883289c",
+        "games/halo/tags/files.h": "04c88c164aed72152a40f484f542d9374f473e2b"
+      }
+    },
+    "games/halo_blood/tags/files_windows.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/files_windows.c",
+        "games/halo/tags/files.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/files_windows.c": "2f1b63e65acb49bccff7fe122905bb4a86458ef4",
+        "games/halo/tags/files.h": "04c88c164aed72152a40f484f542d9374f473e2b"
+      }
+    },
     "games/halo_blood/tags/schema/tag_schema.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -5596,6 +6336,767 @@
         "games/halo/tags/validation/tag_validate_report.c": "e3745f1aa03cf98333f645f696aec3a093989fd0"
       }
     },
+    "games/halo_blood/ui/attract_mode.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/attract_mode.c",
+        "games/halo/ui/attract_mode.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/attract_mode.c": "6d1820abed0930525c4857240e0687947cf426c8",
+        "games/halo/ui/attract_mode.h": "5ea7f93bb64a79b34a01ba78cb6c1aaf4009ef17"
+      }
+    },
+    "games/halo_blood/ui/event_manager.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/event_manager.c",
+        "games/halo/ui/event_manager.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/event_manager.c": "423bbd4669b2b7f4c7804b3ae74b5eb8db7dbd68",
+        "games/halo/ui/event_manager.h": "33805664fa6e5c3f138e638bfe8abc349b2fc399"
+      }
+    },
+    "games/halo_blood/ui/first_person_weapons.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/first_person_weapons.c",
+        "games/halo/ui/first_person_weapons.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/first_person_weapons.c": "79e91142df161d1787d1915551fc14027adb26b4",
+        "games/halo/ui/first_person_weapons.h": "f5b4179d040c0e5e7ccbcc00e7fe9034f77986f2"
+      }
+    },
+    "games/halo_blood/ui/hud.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/hud.c",
+        "games/halo/ui/hud.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/hud.c": "d22bb2316ac55ad57530dacfc4fbed42b93091fe",
+        "games/halo/ui/hud.h": "6af7f9202a5556fe98a5bc090e30894cfb7b4bd7"
+      }
+    },
+    "games/halo_blood/ui/hud_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/hud_definitions.c",
+        "games/halo/ui/hud_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/hud_definitions.c": "6a802230be3bf0bcf12877b3dc716201f0d6b192",
+        "games/halo/ui/hud_definitions.h": "92090ee672912771fd6bac06fc9ed1c7be4ed85a"
+      }
+    },
+    "games/halo_blood/ui/hud_draw.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/hud_draw.c",
+        "games/halo/ui/hud_draw.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/hud_draw.c": "1c5493c5568baf6c683717ceee850f090a4582b9",
+        "games/halo/ui/hud_draw.h": "dd276bb1c7909b10d5dc7b9d1d30b6a05b2615cf"
+      }
+    },
+    "games/halo_blood/ui/hud_messaging.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/hud_messaging.c",
+        "games/halo/ui/hud_messaging.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/hud_messaging.c": "fd35819c4660bbe8dbab9ea219512f081e60b26a",
+        "games/halo/ui/hud_messaging.h": "ef948f3ddbcc863f5e3d74f7287d5cc95662463f"
+      }
+    },
+    "games/halo_blood/ui/hud_messaging_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/hud_messaging_definitions.c",
+        "games/halo/ui/hud_messaging_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/hud_messaging_definitions.c": "1adb98d04b9a4b06337425a68f60d55910701ae2",
+        "games/halo/ui/hud_messaging_definitions.h": "3d766085a190aa6100654cac64c2c6c753bf4f37"
+      }
+    },
+    "games/halo_blood/ui/hud_nav_points.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/hud_nav_points.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/hud_nav_points.c": "b8c527ecfbdf57671566482c677431e9d443d015"
+      }
+    },
+    "games/halo_blood/ui/hud_sounds.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/hud_sounds.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/hud_sounds.c": "57f1b5a464c003fee21e3c61a828eefee35ae0d6"
+      }
+    },
+    "games/halo_blood/ui/hud_unit.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/hud_unit.c",
+        "games/halo/ui/hud_unit.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/hud_unit.c": "ef3e91f1599c7119cfedf5a7d9492e819c657ecd",
+        "games/halo/ui/hud_unit.h": "63a95b0b17cc873ce79c6512ecadecdecbaeb564"
+      }
+    },
+    "games/halo_blood/ui/hud_weapon.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/hud_weapon.c",
+        "games/halo/ui/hud_weapon.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/hud_weapon.c": "b045b34975f9c859ed28104e062b4aeca2257a07",
+        "games/halo/ui/hud_weapon.h": "5d353dbd39079088f1a65f4cffc3011cb1c9f634"
+      }
+    },
+    "games/halo_blood/ui/interface.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/interface.c",
+        "games/halo/ui/interface.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/interface.c": "7f0ee0937fa90f9486daea24196d485dc9f6fd0e",
+        "games/halo/ui/interface.h": "17dcf912f6d77b5430728093e2cb169bccc1190e"
+      }
+    },
+    "games/halo_blood/ui/interface_panels.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/interface_panels.c",
+        "games/halo/ui/interface_panels.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/interface_panels.c": "46af78d0ba8d46c29ec5b604f0998fda4b098fda",
+        "games/halo/ui/interface_panels.h": "dee43d2fe6e73cc959b28d2d9b90ce19a848c1a9"
+      }
+    },
+    "games/halo_blood/ui/inventory_displays.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/inventory_displays.c",
+        "games/halo/ui/inventory_displays.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/inventory_displays.c": "0beb3b0710a01a15bbeb590c20951202d028e5f0",
+        "games/halo/ui/inventory_displays.h": "de1988546d7ca7d96d6b29c05b0577c7d0a65c96"
+      }
+    },
+    "games/halo_blood/ui/marketing_and_strategic_business_development.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/marketing_and_strategic_business_development.c",
+        "games/halo/ui/marketing_and_strategic_business_development.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/marketing_and_strategic_business_development.c": "98fd491c1b73823fcf5985f3c3c388bb92254292",
+        "games/halo/ui/marketing_and_strategic_business_development.h": "99b038da86f510973ee5a5d915b473b9e4fdbe27"
+      }
+    },
+    "games/halo_blood/ui/meter_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/meter_definitions.c",
+        "games/halo/ui/meter_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/meter_definitions.c": "c55ec7926d5808c4fd7cf9600eb33397b49c01d2",
+        "games/halo/ui/meter_definitions.h": "8dbd1846d32be709184b3b7e945ad9f91b3e0d21"
+      }
+    },
+    "games/halo_blood/ui/meters.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/meters.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/meters.c": "8367a4d9b46354662eae3c59023f6af8ec539c58"
+      }
+    },
+    "games/halo_blood/ui/missing_maps_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/missing_maps_screen.c",
+        "games/halo/ui/missing_maps_screen.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/missing_maps_screen.c": "1b23f9bd2709b7f34aa779bc80e30624591f5475",
+        "games/halo/ui/missing_maps_screen.h": "c7fdbec944be64343033f599b2e98a3508d5f8ef"
+      }
+    },
+    "games/halo_blood/ui/motion_sensor.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/motion_sensor.c",
+        "games/halo/ui/motion_sensor.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/motion_sensor.c": "b959fb6ad9e145eda7f7bc458194392214629402",
+        "games/halo/ui/motion_sensor.h": "a3a67ae551ab286c32b1af84cec390b8bc457fc0"
+      }
+    },
+    "games/halo_blood/ui/native/browser_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/browser_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/browser_screen.c": "235b6c4a2dde4957507cf87d3d16d0f4487fa0e6"
+      }
+    },
+    "games/halo_blood/ui/native/chat.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/chat.c",
+        "games/halo/ui/native/chat.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/chat.c": "0f5eb964c5690e65fe9788b0f7d52ff798a16098",
+        "games/halo/ui/native/chat.h": "6a6b04bc1ee3d77254cd089f703495cd1995cc83"
+      }
+    },
+    "games/halo_blood/ui/native/console_shell.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/console_shell.c",
+        "games/halo/ui/native/console_shell.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/console_shell.c": "a58148d9759e4bb9756a93a2d16778b9b17fdd03",
+        "games/halo/ui/native/console_shell.h": "dd82c9e6d4e2373c72c40e7ee056a6258eb6ec61"
+      }
+    },
+    "games/halo_blood/ui/native/controls_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/controls_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/controls_screen.c": "56d6694f00805f9638a9aa5fda2775189be62390"
+      }
+    },
+    "games/halo_blood/ui/native/direct_join.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/direct_join.c",
+        "games/halo/ui/native/direct_join.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/direct_join.c": "afdf99e8413949d92640439e418babfc99d17407",
+        "games/halo/ui/native/direct_join.h": "d908df610cdf406a24b2423aea071a128d479f7d"
+      }
+    },
+    "games/halo_blood/ui/native/duct_tape_logo.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/duct_tape_logo.c",
+        "games/halo/ui/native/duct_tape_logo.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/duct_tape_logo.c": "e397f5c0ca1305b5a0d44d25ad4f64f72b0c4ce8",
+        "games/halo/ui/native/duct_tape_logo.h": "6f33259d0109a0acedcffd4a2dace6c55d913ea0"
+      }
+    },
+    "games/halo_blood/ui/native/guide.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/guide.c",
+        "games/halo/ui/native/guide.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/guide.c": "cdc7f26f2238587553d153d30bf68ee856059e54",
+        "games/halo/ui/native/guide.h": "7062665e9482d2fbd71c848788e5a1905a894a3d"
+      }
+    },
+    "games/halo_blood/ui/native/guide_logs.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/guide_logs.c",
+        "games/halo/ui/native/guide_logs.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/guide_logs.c": "e374683aa32e8e3cf59325fa2175e9d366bba552",
+        "games/halo/ui/native/guide_logs.h": "b4021a2f8b337f6f8df49e1524a3b0dcc9d0c997"
+      }
+    },
+    "games/halo_blood/ui/native/guide_record.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/guide_record.c",
+        "games/halo/ui/native/guide_record.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/guide_record.c": "54603626badc011fb6b9ca121cf1967a6113d80a",
+        "games/halo/ui/native/guide_record.h": "e183b3cc43a4223b0b82e81b6215bcf6641b2d06"
+      }
+    },
+    "games/halo_blood/ui/native/guide_workshop.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/guide_workshop.c",
+        "games/halo/ui/native/guide_workshop.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/guide_workshop.c": "aeb7197d3a166defcb5b636d959aab1c00fac1c8",
+        "games/halo/ui/native/guide_workshop.h": "bde2830a5715d8d1aa3bdb7e39d4bb05e0f6fa18"
+      }
+    },
+    "games/halo_blood/ui/native/halt_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/halt_screen.c",
+        "games/halo/ui/native/halt_screen.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/halt_screen.c": "8a2ef41b00f1875116b91ed37152dfc77f638e66",
+        "games/halo/ui/native/halt_screen.h": "b7ec22058e2b61ed83eedf660390a18ce1f3fae4"
+      }
+    },
+    "games/halo_blood/ui/native/hud_buttons.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/hud_buttons.c",
+        "games/halo/ui/native/hud_buttons.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/hud_buttons.c": "26eea7a381db97feb9a17eddad6c0acdd2970164",
+        "games/halo/ui/native/hud_buttons.h": "cc5137d6e0e5f698eb883342174c25e82ff77aca"
+      }
+    },
+    "games/halo_blood/ui/native/hud_hires_tags.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/hud_hires_tags.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/hud_hires_tags.c": "c1a367b1dfd89e73c67f100d11be15f41ce57ead"
+      }
+    },
+    "games/halo_blood/ui/native/invite_prompt.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/invite_prompt.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/invite_prompt.c": "6a41932565d3066a96979c742524c43e8951961e"
+      }
+    },
+    "games/halo_blood/ui/native/latency_meter.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/latency_meter.c",
+        "games/halo/ui/native/latency_meter.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/latency_meter.c": "5813cc66ee783528abf48927ac060c5e976f3cbf",
+        "games/halo/ui/native/latency_meter.h": "57180317f1d68733b9ab4aff6e6a1ece5ba7f470"
+      }
+    },
+    "games/halo_blood/ui/native/loading_picture.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/loading_picture.c",
+        "games/halo/ui/native/loading_picture.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/loading_picture.c": "dd9cee732341052f0e373d8100648beba0b68ef2",
+        "games/halo/ui/native/loading_picture.h": "4846a3342e6583a8f74f6b0750daf955c74f5deb"
+      }
+    },
+    "games/halo_blood/ui/native/loading_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/loading_screen.c",
+        "games/halo/ui/native/loading_screen.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/loading_screen.c": "e0617aa25707cf23687b392136c4bc9e01577179",
+        "games/halo/ui/native/loading_screen.h": "7ce1d452fc34af35f9b6f2fee50164b2cef1cc2e"
+      }
+    },
+    "games/halo_blood/ui/native/lobby_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/lobby_screen.c",
+        "games/halo/ui/native/lobby_screen.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/lobby_screen.c": "7bfc5e4b3871c69b9b1ce5363a90b935b5b2e22d",
+        "games/halo/ui/native/lobby_screen.h": "7d14664bcf9c93de93d8b1e9a98e560e906f67fd"
+      }
+    },
+    "games/halo_blood/ui/native/medal_hud.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/medal_hud.c",
+        "games/halo/ui/native/medal_hud.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/medal_hud.c": "8e89d235943574f00b77b56adb1b47103d54349e",
+        "games/halo/ui/native/medal_hud.h": "b1d869aaadd357c53a77c15a5616542419d4a182"
+      }
+    },
+    "games/halo_blood/ui/native/menu_functions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/menu_functions.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/menu_functions.c": "02463141b3c6884a6a0a5d04575a7cdcae147cf2"
+      }
+    },
+    "games/halo_blood/ui/native/menu_style.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/menu_style.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/menu_style.c": "1ac6228d39b556aa8d29b7c5489184bc29f0a84d"
+      }
+    },
+    "games/halo_blood/ui/native/menu_tags.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/menu_tags.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/menu_tags.c": "8791a280388fb27f246c063518601563426981de"
+      }
+    },
+    "games/halo_blood/ui/native/moderation_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/moderation_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/moderation_screen.c": "c946ce1e00a4854a36e4a0a906b1bc6dcd72cb7e"
+      }
+    },
+    "games/halo_blood/ui/native/opence_welcome.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/opence_welcome.c",
+        "games/halo/ui/native/opence_welcome.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/opence_welcome.c": "be2fa63c93262d712920139dc67b3af147c9a0e3",
+        "games/halo/ui/native/opence_welcome.h": "09e26e5fd5b03410cb972cf9eaf22ea2613a819a"
+      }
+    },
+    "games/halo_blood/ui/native/powerup_timers.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/powerup_timers.c",
+        "games/halo/ui/native/powerup_timers.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/powerup_timers.c": "19d7e1e36b95503e3daba9c14be6ca26c1cc70b5",
+        "games/halo/ui/native/powerup_timers.h": "d2d21d2944fb56b3c2f8febfab6b1f9bf99ed852"
+      }
+    },
+    "games/halo_blood/ui/native/profile_names.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/profile_names.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/profile_names.c": "579f82a4fa98854b47df05084ddabe1818d8b25a"
+      }
+    },
+    "games/halo_blood/ui/native/profile_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/profile_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/profile_screen.c": "d9323935f0e4ec1d10b76d296d21da6839a5b05e"
+      }
+    },
+    "games/halo_blood/ui/native/server_browser.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/server_browser.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/server_browser.c": "bc0bc8dbd44aad01392b276d08d8efb18fb6c67b"
+      }
+    },
+    "games/halo_blood/ui/native/ui_map_list.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/native/ui_map_list.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/native/ui_map_list.c": "43662238e8086f8eee63ab208a4565f66013a972"
+      }
+    },
+    "games/halo_blood/ui/overhead_map.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/overhead_map.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/overhead_map.c": "67081fdf5182c21653daf965ba35d94201164e7d"
+      }
+    },
+    "games/halo_blood/ui/player_ui.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/player_ui.c",
+        "games/halo/ui/player_ui.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/player_ui.c": "09de4ea7b180fb03a359eaa0f6edb71f2a8d68a0",
+        "games/halo/ui/player_ui.h": "bc200e0a2e6cc099b3a6969c4d61a8b2c87ca374"
+      }
+    },
+    "games/halo_blood/ui/progress_bar.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/progress_bar.c",
+        "games/halo/ui/progress_bar.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/progress_bar.c": "9a395dacc70f3c28826b1d002dfaf7a92e915d99",
+        "games/halo/ui/progress_bar.h": "819f508fa738089a801730532118a5694e66a5c9"
+      }
+    },
+    "games/halo_blood/ui/terminal.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/terminal.c",
+        "games/halo/ui/terminal.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/terminal.c": "3260e6f932d1b94657a017416801968c5a9986b1",
+        "games/halo/ui/terminal.h": "26acec07e5b703528c5be25c2cab022a885f7f64"
+      }
+    },
+    "games/halo_blood/ui/ui_widget.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/ui_widget.c",
+        "games/halo/ui/ui_widget.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/ui_widget.c": "1a984fe22fe7faddc9ed89ea22971bd1b4145e1e",
+        "games/halo/ui/ui_widget.h": "bb0c2ac62a433f851e44940cae92c6b60c91389f"
+      }
+    },
+    "games/halo_blood/ui/ui_widget_event_handler_functions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/ui_widget_event_handler_functions.c",
+        "games/halo/ui/ui_widget_event_handler_functions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/ui_widget_event_handler_functions.c": "c1284a66c9ef7538ba2725037f745849cff5998c",
+        "games/halo/ui/ui_widget_event_handler_functions.h": "f425ccf972b0423e005634cbc805610b34fa8ce7"
+      }
+    },
+    "games/halo_blood/ui/ui_widget_game_data_input_functions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/ui_widget_game_data_input_functions.c",
+        "games/halo/ui/ui_widget_game_data_input_functions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/ui_widget_game_data_input_functions.c": "d2fa5331dcd4946175591f4497fd5199521ad69a",
+        "games/halo/ui/ui_widget_game_data_input_functions.h": "edb8956f5432b19548a60dbcb12b67e0f5bb3908"
+      }
+    },
+    "games/halo_blood/ui/ui_widget_group.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/ui_widget_group.c",
+        "games/halo/ui/ui_widget_group.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/ui_widget_group.c": "b2fe61c341e7041af9b4e1a6eec8081910ce8b4c",
+        "games/halo/ui/ui_widget_group.h": "6d2b511f95b42234238f241d8734129d4f84daf4"
+      }
+    },
+    "games/halo_blood/ui/ui_widget_text_search_and_replace_functions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/ui_widget_text_search_and_replace_functions.c",
+        "games/halo/ui/ui_widget_text_search_and_replace_functions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/ui_widget_text_search_and_replace_functions.c": "bcd2031dee80a5c9a6f107c4ad3b8cfac40d9d28",
+        "games/halo/ui/ui_widget_text_search_and_replace_functions.h": "1bbd348f9df7a2ceccbdf34721fad654357f56a0"
+      }
+    },
+    "games/halo_blood/ui/unit_hud_interface_definition.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/unit_hud_interface_definition.c",
+        "games/halo/ui/unit_hud_interface_definition.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/unit_hud_interface_definition.c": "6779e62f96b88e3135d75f56fff2469e28fa471f",
+        "games/halo/ui/unit_hud_interface_definition.h": "c5b5da05ccb47c1dcf2aa29806085494628f2e50"
+      }
+    },
+    "games/halo_blood/ui/virtual_keyboard.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/virtual_keyboard.c",
+        "games/halo/ui/virtual_keyboard.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/virtual_keyboard.c": "5c9f5fa33af4846c23ad1822b76a0880677e84f8",
+        "games/halo/ui/virtual_keyboard.h": "8f824a4c70e7545d8e695aa4256f0fdf2ab8391a"
+      }
+    },
+    "games/halo_blood/ui/weapon_hud_interface_definition.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/ui/weapon_hud_interface_definition.c",
+        "games/halo/ui/weapon_hud_interface_definition.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/ui/weapon_hud_interface_definition.c": "2981071953c0909cf434950be284c45cc735115b",
+        "games/halo/ui/weapon_hud_interface_definition.h": "78f87057c7770b16b8feb91e61ed7ae71abb982d"
+      }
+    },
     "games/halo_chupa/load.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -5649,56 +7150,6 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
-    },
-    "games/halo_blood/gameplay/objects/storage/placement.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/gameplay/objects/objects.c",
-        "games/halo/gameplay/objects/objects.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/gameplay/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
-        "games/halo/gameplay/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674"
-      }
-    },
-    "games/halo_blood/runtime/assets/object_definitions.blood": {
-      "kind": "implementation",
-      "status": "no-c-reference",
-      "c_reference": [],
-      "reference": [
-        "tools/halo_objects.py"
-      ],
-      "pins": {
-        "tools/halo_objects.py": "d7b21c6f366ab5a0b41924a4ec3f3b0af2a5f4fe"
-      }
-    },
-    "games/halo_blood/tags/files.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/tags/files.c",
-        "games/halo/tags/files.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/tags/files.c": "57a32c1888609e87a4c8ab5f44dc0008b883289c",
-        "games/halo/tags/files.h": "04c88c164aed72152a40f484f542d9374f473e2b"
-      }
-    },
-    "games/halo_blood/tags/files_windows.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "games/halo/tags/files_windows.c",
-        "games/halo/tags/files.h"
-      ],
-      "reference": [],
-      "pins": {
-        "games/halo/tags/files_windows.c": "2f1b63e65acb49bccff7fe122905bb4a86458ef4",
-        "games/halo/tags/files.h": "04c88c164aed72152a40f484f542d9374f473e2b"
-      }
     }
   }
 }

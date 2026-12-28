@@ -1,0 +1,248 @@
+namespace chupa.halo
+
+// Progress-bar layer rectangles, display normalization, frame timing and
+// sound volumes (port of games/halo/ui/progress_bar.c and progress_bar.h).
+// D3D texture/render-state work, file copies, shaders and sound buffers stay
+// host adapter boundaries.
+
+pub const NUMBER_OF_PROGRESS_BAR_SOUNDS: i32 = 4
+pub const PROGRESS_BAR_NONE: i32 = -1
+pub const PROGRESS_BAR_RESTART_TIMEOUT_MS: u32 = 1000
+pub const PROGRESS_BAR_LOADING_PATH_SIZE: i32 = 40
+
+// ranges and volumes from progress_bar_render.
+pub const PROGRESS_BAR_SOUND_RANGES: [[f32; 2]; 4] = [
+    [0.0, 1.0], [0.4, 1.0], [0.5, 1.0], [0.55, 1.0],
+]
+pub const PROGRESS_BAR_SOUND_VOLUMES: [f32; 4] = [
+    3500.0, 4500.0, 3500.0, 4500.0,
+]
+
+@derive(Copy)
+pub struct ProgressBarLayer {
+    texture_width: f32,
+    texture_height: f32,
+    x: f32,
+    y: f32,
+    half_width: f32,
+    half_height: f32,
+    distance: f32,
+}
+
+@derive(Copy)
+pub struct ProgressBarRect {
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+}
+
+@derive(Copy)
+pub struct ProgressBarMatrix {
+    m: [f32; 16],
+}
+
+@derive(Copy)
+pub struct ProgressBarDisplayPlan {
+    make_ready: bool,
+    render: bool,
+    normalized: f32,
+    initial_progress: f32,
+}
+
+@derive(Copy)
+pub struct ProgressBarFramePlan {
+    restart_now: bool,
+    start_time: u32,
+    release_resources: bool,
+}
+
+pub fn progress_bar_layer_new() -> ProgressBarLayer {
+    ProgressBarLayer {
+        texture_width: 640.0, texture_height: 480.0, x: 0.0, y: 0.0,
+        half_width: 320.0, half_height: 240.0, distance: 0.0,
+    }
+}
+
+pub fn progress_bar_rect_new() -> ProgressBarRect {
+    ProgressBarRect { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
+}
+
+pub fn progress_bar_matrix_identity() -> ProgressBarMatrix {
+    let mut_matrix = ProgressBarMatrix { m: [0.0; 16] }
+    mut_matrix.m[0] = 1.0
+    mut_matrix.m[5] = 1.0
+    mut_matrix.m[10] = 1.0
+    mut_matrix.m[15] = 1.0
+    mut_matrix
+}
+
+// D3DXVec4Transform for a row-vector `[x y z 1]`: out = in * m, with each
+// output divided by w.
+pub fn progress_bar_to_screen(x: f32, y: f32, z: f32,
+                              matrix: ProgressBarMatrix) -> (f32, f32) {
+    let out_x = x * matrix.m[0] + y * matrix.m[4] + z * matrix.m[8] +
+        matrix.m[12]
+    let out_y = x * matrix.m[1] + y * matrix.m[5] + z * matrix.m[9] +
+        matrix.m[13]
+    let out_w = x * matrix.m[3] + y * matrix.m[7] + z * matrix.m[11] +
+        matrix.m[15]
+    if out_w == 0.0 { (0.0, 0.0) } else { (out_x / out_w, out_y / out_w) }
+}
+
+// generate_gravy_rect: project the layer's four corners at z=1000-distance.
+pub fn progress_bar_generate_gravy_rect(layer: ProgressBarLayer,
+                                        matrix: ProgressBarMatrix)
+    -> ProgressBarRect {
+    let z = 1000.0 - layer.distance
+    let p0 = progress_bar_to_screen(layer.x - layer.half_width,
+        layer.y - layer.half_height, z, matrix)
+    let p1 = progress_bar_to_screen(layer.x + layer.half_width,
+        layer.y + layer.half_height, z, matrix)
+    ProgressBarRect { x0: p0.0, y0: p0.1, x1: p1.0, y1: p1.1 }
+}
+
+// progress_bar_display: the first displayed progress becomes the baseline;
+// the rendered value is rescaled over the remaining span.
+pub fn progress_bar_display_plan(active: bool, progress: f32,
+                                 rendering_enabled: bool,
+                                 has_texture: bool,
+                                 stored_initial: f32)
+    -> ProgressBarDisplayPlan {
+    if !active || progress <= 0.0 {
+        return ProgressBarDisplayPlan {
+            make_ready: false, render: false, normalized: 0.0,
+            initial_progress: stored_initial,
+        }
+    }
+    let mut_initial = stored_initial
+    let mut_make_ready = false
+    if !has_texture && rendering_enabled {
+        mut_make_ready = true
+        mut_initial = progress
+    }
+    if !rendering_enabled {
+        return ProgressBarDisplayPlan {
+            make_ready: mut_make_ready, render: false,
+            normalized: 0.0, initial_progress: mut_initial,
+        }
+    }
+    let span = 1.0 - mut_initial
+    let normalized = if span <= 0.0 { 1.0 } else {
+        (progress - mut_initial) / span
+    }
+    ProgressBarDisplayPlan {
+        make_ready: mut_make_ready, render: true,
+        normalized: normalized, initial_progress: mut_initial,
+    }
+}
+
+// progress_bar_eachframe: a restart resets start_time and state to 1; over a
+// second resets last_t and releases textures/sounds.
+pub fn progress_bar_eachframe_plan(now_ms: u32, start_time: u32,
+                                   restart: bool) -> ProgressBarFramePlan {
+    if restart {
+        return ProgressBarFramePlan {
+            restart_now: true, start_time: now_ms,
+            release_resources: false,
+        }
+    }
+    ProgressBarFramePlan {
+        restart_now: false, start_time: start_time,
+        release_resources: now_ms.wrapping_sub(start_time) > 1000,
+    }
+}
+
+// progress_bar_render's mask band offset.
+pub fn progress_bar_mask_position(progress: f32) -> f32 {
+    progress * 768.0 - 64.0 - 64.0
+}
+
+// progress_bar_render's per-sound volume ramp: sin(t*pi)^0.3 * volume -
+// 5000, 0 outside the sound's range.
+pub fn progress_bar_sound_volume(sound_index: i32, progress: f32) -> f32 {
+    if sound_index < 0 || sound_index >= NUMBER_OF_PROGRESS_BAR_SOUNDS {
+        return 0.0
+    }
+    let range = PROGRESS_BAR_SOUND_RANGES[sound_index.to_u64()]
+    let mut_t: f32 = 0.0
+    if progress < range[0] || progress > range[1] {
+        mut_t = 0.0
+    } else {
+        mut_t = (progress - range[0]) / (range[1] - range[0])
+    }
+    let base = std.f32.sin(mut_t * 3.1415)
+    let powered = if base < 0.0 { 0.0 } else {
+        std.f64.pow(base.to_f64(), 0.3).to_f32()
+    }
+    powered * PROGRESS_BAR_SOUND_VOLUMES[sound_index.to_u64()] - 5000.0
+}
+
+// progress_bar_render's fade layer alpha: 0.9 then fades out after 0.9.
+pub fn progress_bar_fade_alpha(progress: f32) -> f32 {
+    if progress < 0.9 { 0.9 } else { 0.9 - (progress - 0.9) * 9.0 }
+}
+
+pub fn progress_bar_brightness(progress: f32) -> f32 {
+    let base = std.f32.sin(progress * 3.14159)
+    if base < 0.0 { 0.0 } else {
+        std.f64.pow(base.to_f64(), 0.9).to_f32()
+    }
+}
+
+test "progress bar display plan and frame timing" {
+    let first = progress_bar_display_plan(true, 0.25, true, false, 0.0)
+    assert first.make_ready && first.initial_progress == 0.25
+    assert first.render && first.normalized == 0.0
+    let later = progress_bar_display_plan(true, 0.625, true, true, 0.25)
+    assert !later.make_ready && std.f32.abs(later.normalized - 0.5) < 0.001
+    let inactive = progress_bar_display_plan(false, 0.5, true, false, 0.0)
+    assert !inactive.make_ready && !inactive.render
+    let disabled = progress_bar_display_plan(true, 0.5, false, false, 0.0)
+    assert !disabled.render
+    let restart = progress_bar_eachframe_plan(5000, 1000, true)
+    assert restart.restart_now && restart.start_time == 5000 &&
+        !restart.release_resources
+    assert !progress_bar_eachframe_plan(2000, 1000, false)
+        .release_resources
+    assert progress_bar_eachframe_plan(2001, 1000, false)
+        .release_resources
+    // At exact 1000 ms the timeout is not exceeded.
+    assert !progress_bar_eachframe_plan(2000, 1000, false)
+        .release_resources
+}
+
+test "progress bar gravy rect mask and sound volume" {
+    let layer = progress_bar_layer_new()
+    layer.distance = 100.0
+    let identity = progress_bar_matrix_identity()
+    let rect = progress_bar_generate_gravy_rect(layer, identity)
+    assert rect.x0 == -320.0 && rect.x1 == 320.0
+    assert rect.y0 == -240.0 && rect.y1 == 240.0
+    // Scale matrix (x*0.5, y*0.5) and perspective w=1.
+    let scaled = progress_bar_matrix_identity()
+    scaled.m[0] = 0.5
+    scaled.m[5] = 0.5
+    let small = progress_bar_generate_gravy_rect(layer, scaled)
+    assert small.x0 == -160.0 && small.y1 == 120.0
+    // Translation via m[12]/m[13].
+    let moved = progress_bar_matrix_identity()
+    moved.m[12] = 640.0
+    moved.m[13] = 480.0
+    let offset = progress_bar_generate_gravy_rect(layer, moved)
+    assert offset.x0 == 320.0 && offset.y0 == 240.0
+    assert progress_bar_mask_position(0.0) == -128.0
+    assert progress_bar_mask_position(1.0) == 640.0
+    assert progress_bar_sound_volume(-1, 0.5) == 0.0
+    let silent = progress_bar_sound_volume(0, 0.0)
+    assert silent < 0.0
+    let loud = progress_bar_sound_volume(0, 0.5)
+    assert loud > silent
+    assert std.f32.abs(progress_bar_sound_volume(0, 0.5) - -1500.0) <
+        0.1
+    assert progress_bar_sound_volume(1, 0.2) < 0.0
+    assert progress_bar_fade_alpha(0.5) == 0.9
+    assert std.f32.abs(progress_bar_fade_alpha(1.0)) < 0.001
+    assert std.f32.abs(progress_bar_brightness(0.5) - 1.0) < 0.001
+    assert progress_bar_brightness(0.0) == 0.0
+}

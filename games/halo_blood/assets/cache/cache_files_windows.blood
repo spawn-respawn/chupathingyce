@@ -506,6 +506,200 @@ pub fn cache_win_bsp_header_decode(bytes: [u8]) -> CacheWinBspHeaderResult {
     }
 }
 
+@repr(C) @derive(Copy)
+pub struct CacheWinPrecacheState {
+    in_progress: bool,
+    slot: i32,
+    map_name: [u8; 32],
+    open_slot: i32,
+}
+
+pub const CACHE_WIN_PRECACHE_FOLLOWUP_NONE: u8 = 0
+pub const CACHE_WIN_PRECACHE_FOLLOWUP_END: u8 = 1
+pub const CACHE_WIN_PRECACHE_FOLLOWUP_ABANDON: u8 = 2
+
+// cache_file_runtime_globals' copy state: copy_in_progress,
+// copying_to_map_file_index/name and open_map_file_index. The copying name is
+// 32 bytes in the C globals.
+pub fn cache_win_precache_state_new() -> CacheWinPrecacheState {
+    CacheWinPrecacheState {
+        in_progress: false, slot: CACHE_WIN_NONE, map_name: [0; 32],
+        open_slot: CACHE_WIN_NONE,
+    }
+}
+
+fn cache_win_store_name(mut out: [u8; 32], name: [u8]) {
+    let index: u64 = 0
+    while index < 32 {
+        out[index] = 0
+        index += 1
+    }
+    index = 0
+    while index < name.len() && index < 31 {
+        out[index] = name[index]
+        index += 1
+    }
+}
+
+// cache_files_precache_map_begin's state assignment after the map's header
+// and free slot are accepted.
+pub fn cache_win_precache_begin_state(state: CacheWinPrecacheState,
+                                     slot: i32, map_name: [u8])
+    -> CacheWinPrecacheState {
+    let updated = state
+    updated.in_progress = true
+    updated.slot = slot
+    cache_win_store_name(mut updated.map_name, map_name)
+    updated
+}
+
+// cache_files_precache_is_copying_map: copies are tracked by the stripped map
+// name, compared with strcmp (case-sensitive) against the stored name.
+pub fn cache_win_precache_is_copying_map(state: CacheWinPrecacheState,
+                                        stripped_map_name: [u8]) -> bool {
+    if state.slot == CACHE_WIN_NONE { return false }
+    let stored = state.map_name
+    let stored_length = cache_win_text_length(stored)
+    let name_length = cache_win_text_length(stripped_map_name)
+    if stored_length != name_length { return false }
+    let index: u64 = 0
+    while index < stored_length {
+        if stored[index] != stripped_map_name[index] { return false }
+        index += 1
+    }
+    true
+}
+
+// cache_files_precache_map_end: clears copy_in_progress, the copying slot and
+// name. With no copy in progress the C logs and leaves the state unchanged.
+pub fn cache_win_precache_end_state(state: CacheWinPrecacheState)
+    -> CacheWinPrecacheState {
+    if !state.in_progress { return state }
+    let updated = state
+    updated.in_progress = false
+    updated.slot = CACHE_WIN_NONE
+    cache_win_store_name(mut updated.map_name, b"")
+    updated
+}
+
+// cache_files_precache_map_abandon: a failed copy ends the same way (the host
+// also clears the slot's header and modification date).
+pub fn cache_win_precache_abandon_state(state: CacheWinPrecacheState)
+    -> CacheWinPrecacheState {
+    if !state.in_progress { return state }
+    cache_win_precache_end_state(state)
+}
+
+// cache_files_give_time_to_precache's follow-up after polling the copy
+// status: failed copies are abandoned, successful ones end the copy, and an
+// in-progress copy is left alone.
+pub fn cache_win_precache_followup(status: i16) -> u8 {
+    if status == CACHE_WIN_MAP_STATUS_FAILED {
+        return CACHE_WIN_PRECACHE_FOLLOWUP_ABANDON
+    }
+    if status == CACHE_WIN_MAP_STATUS_SUCCESS {
+        return CACHE_WIN_PRECACHE_FOLLOWUP_END
+    }
+    CACHE_WIN_PRECACHE_FOLLOWUP_NONE
+}
+
+// cache_files_precache_map_used: the usable slot whose header names the map
+// (case-insensitive), or NONE.
+pub fn cache_win_used_map_slot(map_name: [u8], slots: [CacheWinSlot],
+                               headers: [CacheFilesHeader]) -> i32 {
+    let index: i32 = 0
+    while index < CACHE_WIN_NUMBER_OF_CACHED_MAP_FILES.to_i32() {
+        if index.to_u64() < slots.len() && index.to_u64() < headers.len() &&
+            slots[index.to_u64()].usable &&
+            cache_win_slot_name_matches(headers[index.to_u64()], map_name) {
+            return index
+        }
+        index += 1
+    }
+    CACHE_WIN_NONE
+}
+
+// cache_file_promote_read: marks a request blocking. Returns false for an
+// out-of-range request index.
+pub fn cache_win_request_promote_read(mut blocking: [bool],
+                                      request_index: i32) -> bool {
+    if !cache_win_request_index_valid(request_index) ||
+        request_index.to_u64() >= blocking.len() {
+        return false
+    }
+    blocking[request_index.to_u64()] = true
+    true
+}
+
+@repr(C) @derive(Copy)
+pub struct CacheWinReadRequest {
+    valid: bool,
+    completion_flag: u8,
+    request_index: i32,
+    offset: i32,
+    size: i32,
+    blocking: bool,
+    pending: bool,
+}
+
+// cache_file_read: validates the request (an open map, caller buffers and a
+// free request index), refuses a negative offset or size at once with the
+// failed completion flag, otherwise rounds the size up to whole sectors and
+// starts a pending request.
+pub fn cache_win_read_request(offset: i32, size: i32,
+                              is_halo_pc_map: bool, map_open: bool,
+                              buffer_present: bool,
+                              completion_flag_present: bool,
+                              next_free_index: i32, blocking: bool)
+    -> CacheWinReadRequest {
+    let invalid = CacheWinReadRequest {
+        valid: false, completion_flag: CACHE_WIN_READ_PENDING,
+        request_index: CACHE_WIN_NONE, offset: 0, size: 0, blocking: false,
+        pending: false,
+    }
+    if !map_open || !buffer_present || !completion_flag_present ||
+        !cache_win_request_index_valid(next_free_index) {
+        return invalid
+    }
+    if offset < 0 || size < 0 {
+        return CacheWinReadRequest {
+            valid: false, completion_flag: CACHE_WIN_READ_FAILED,
+            request_index: CACHE_WIN_NONE, offset: offset, size: size,
+            blocking: false, pending: false,
+        }
+    }
+    let rounded = cache_files_sector_round_size(size, is_halo_pc_map)
+    CacheWinReadRequest {
+        valid: true,
+        completion_flag: CACHE_WIN_READ_PENDING,
+        request_index: next_free_index,
+        offset: offset,
+        size: rounded,
+        blocking: blocking,
+        pending: true,
+    }
+}
+
+// cache_file_open's precondition: the map is in a slot and no map is open
+// already (the C asserts open_map_file_index == NONE).
+pub fn cache_win_open_precondition(map_slot: i32, open_slot: i32) -> bool {
+    map_slot != CACHE_WIN_NONE && open_slot == CACHE_WIN_NONE
+}
+
+// cached_map_file_current (console cache retention): a cached copy is current
+// when the source file exists, is at least as long as the cached header says,
+// and was not written after the cache's stored date.
+pub fn cache_win_cached_map_current(source_size: u32,
+                                    source_written_tick: i64,
+                                    cache_header_length: i32,
+                                    cache_written_tick: i64) -> bool {
+    if source_size == 0xffffffffu32 || cache_header_length < 0 {
+        return false
+    }
+    source_size >= cache_header_length.to_u32() &&
+        source_written_tick <= cache_written_tick
+}
+
 // ---- tests ----
 
 fn cache_win_test_slots() -> [CacheWinSlot; 6] {
@@ -778,6 +972,89 @@ test "windows cache map admission and precache status" {
         !bad_file.invalidate_slot
     let bogus = cache_win_precache_map_status(99, 0.5)
     assert !bogus.valid && bogus.status == CACHE_WIN_MAP_STATUS_FAILED
+}
+
+test "windows cache precache state and followup" {
+    let state = cache_win_precache_state_new()
+    assert !state.in_progress && state.slot == CACHE_WIN_NONE
+    let started = cache_win_precache_begin_state(state, 3, b"blood_gulch")
+    assert started.in_progress && started.slot == 3
+    assert cache_win_precache_is_copying_map(started, b"blood_gulch")
+    assert !cache_win_precache_is_copying_map(started, b"Blood_Gulch")
+    assert !cache_win_precache_is_copying_map(started, b"blood_gulch2")
+    assert !cache_win_precache_is_copying_map(state, b"blood_gulch")
+    let ended = cache_win_precache_end_state(started)
+    assert !ended.in_progress && ended.slot == CACHE_WIN_NONE
+    assert cache_win_text_length(ended.map_name) == 0
+    let no_op = cache_win_precache_end_state(state)
+    assert !no_op.in_progress && no_op.slot == CACHE_WIN_NONE
+    let abandoned = cache_win_precache_abandon_state(started)
+    assert !abandoned.in_progress && abandoned.slot == CACHE_WIN_NONE
+    assert cache_win_precache_followup(CACHE_WIN_MAP_STATUS_FAILED) ==
+        CACHE_WIN_PRECACHE_FOLLOWUP_ABANDON
+    assert cache_win_precache_followup(CACHE_WIN_MAP_STATUS_SUCCESS) ==
+        CACHE_WIN_PRECACHE_FOLLOWUP_END
+    assert cache_win_precache_followup(CACHE_WIN_MAP_STATUS_IN_PROGRESS) ==
+        CACHE_WIN_PRECACHE_FOLLOWUP_NONE
+    let slots = cache_win_test_slots()
+    let headers: [CacheFilesHeader; 6] = [
+        cache_win_test_header(b"a", 100),
+        cache_win_test_header(b"blood_gulch", 100),
+        cache_win_test_header(b"ui", 100),
+        cache_win_test_header(b"b", 100),
+        cache_win_test_header(b"c", 100),
+        cache_win_test_header(b"d", 100),
+    ]
+    assert cache_win_used_map_slot(b"blood_gulch", slots, headers) == 1
+    assert cache_win_used_map_slot(b"missing", slots, headers) ==
+        CACHE_WIN_NONE
+    let disabled: [CacheWinSlot; 6] = [
+        CacheWinSlot { usable: false, modified_tick: 100 },
+        CacheWinSlot { usable: true, modified_tick: 200 },
+        CacheWinSlot { usable: true, modified_tick: 300 },
+        CacheWinSlot { usable: true, modified_tick: 400 },
+        CacheWinSlot { usable: true, modified_tick: 500 },
+        CacheWinSlot { usable: true, modified_tick: 600 },
+    ]
+    assert cache_win_used_map_slot(b"a", disabled, headers) ==
+        CACHE_WIN_NONE
+}
+
+test "windows cache request and map currency policy" {
+    let blocking: [bool; 4] = [false; 4]
+    assert cache_win_request_promote_read(mut blocking, 2)
+    assert blocking[2]
+    assert !cache_win_request_promote_read(mut blocking,
+        CACHE_WIN_MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS.to_i32())
+    let ok = cache_win_read_request(0x10, 0x10, false, true, true, true,
+        5, false)
+    assert ok.valid && ok.completion_flag == CACHE_WIN_READ_PENDING
+    assert ok.request_index == 5 && ok.size == CACHE_WIN_SECTOR_SIZE
+    assert ok.pending && !ok.blocking
+    let pc = cache_win_read_request(0x10, 3, true, true, true, true, 5,
+        true)
+    assert pc.valid && pc.size == 3 && pc.blocking
+    let negative = cache_win_read_request(-1, 10, false, true, true, true,
+        5, false)
+    assert !negative.valid &&
+        negative.completion_flag == CACHE_WIN_READ_FAILED &&
+        negative.request_index == CACHE_WIN_NONE
+    assert !cache_win_read_request(0, 10, false, false, true, true, 5,
+        false).valid
+    assert !cache_win_read_request(0, 10, false, true, false, true, 5,
+        false).valid
+    assert !cache_win_read_request(0, 10, false, true, true, false, 5,
+        false).valid
+    assert !cache_win_read_request(0, 10, false, true, true, true, -1,
+        false).valid
+    assert cache_win_open_precondition(2, CACHE_WIN_NONE)
+    assert !cache_win_open_precondition(CACHE_WIN_NONE, CACHE_WIN_NONE)
+    assert !cache_win_open_precondition(2, 4)
+    assert cache_win_cached_map_current(0x1000, 100, 0x1000, 100)
+    assert !cache_win_cached_map_current(0x0fff, 100, 0x1000, 100)
+    assert !cache_win_cached_map_current(0x1000, 101, 0x1000, 100)
+    assert !cache_win_cached_map_current(0xffffffff, 100, 0x1000, 100)
+    assert !cache_win_cached_map_current(0x1000, 100, -1, 100)
 }
 
 test "windows bsp header decode" {

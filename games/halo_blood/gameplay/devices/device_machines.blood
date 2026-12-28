@@ -360,6 +360,49 @@ pub fn machine_elevator_carry_riders(
     moved
 }
 
+// machine_read: projection gate for a machine definition. The full record is
+// projected by device_machine_read in device_definitions.blood; this keeps
+// the boolean contract that callers branch on.
+pub fn machine_read(definition_present: bool) -> bool {
+    definition_present
+}
+
+// machine_door_h2_opener: whether a unit may open a Halo 2 door. Vehicle
+// units need the vehicle physics 'can open doors' flag; function-2 active or
+// definitions that cannot open doors automatically refuse; one-sided doors
+// refuse when the unit stands in front of the open face.
+pub fn machine_door_h2_opener(
+    unit_is_vehicle: bool, vehicle_physics_can_open: bool,
+    function2_active: bool, cannot_open_doors_automatically: bool,
+    one_sided: bool, one_sided_for_player: bool, unit_is_player: bool,
+    door_position: f32, has_one_way_marker: bool,
+    unit_behind_face: bool) -> bool {
+    if unit_is_vehicle && !vehicle_physics_can_open { return false }
+    if function2_active || cannot_open_doors_automatically { return false }
+    if (one_sided || (one_sided_for_player && unit_is_player)) &&
+        door_position == 0.0 && has_one_way_marker && !unit_behind_face {
+        return false
+    }
+    true
+}
+
+// machine_port_gear_position: under Halo 2 rules a powered platform with a
+// position group reports the group's value instead of its own turn.
+pub fn machine_port_gear_position(device_is_machine: bool,
+                                  h2_rules_level: bool,
+                                  machine_type: i16,
+                                  runtime_maximum_powered_velocity: f32,
+                                  position_group_index: i16, power: f32,
+                                  group_actual: f32) -> (bool, f32) {
+    if !device_is_machine || !h2_rules_level ||
+        machine_type != DEVICE_MACHINE_TYPE_PLATFORM ||
+        !(runtime_maximum_powered_velocity > 0.0) ||
+        position_group_index == -1 || power != 1.0 {
+        return (false, 0.0)
+    }
+    (true, group_actual)
+}
+
 test "machine placement flags, new object flags and damage opening" {
     let state = device_machine_state_empty()
     machine_place(mut state, ScenarioDeviceDatum {
@@ -502,4 +545,47 @@ test "machine one-sided auto activation and elevator riders" {
     let offset = machine_elevator_offset(cam_point3(0.0, 0.0, 3.0),
         cam_point3(0.0, 0.0, 1.0))
     assert offset.k == 2.0
+}
+
+test "machine read gate, Halo 2 door opener and gear position" {
+    assert machine_read(true)
+    assert !machine_read(false)
+    assert machine_door_h2_opener(false, false, false, false, false, false,
+        false, 0.0, false, false)
+    assert !machine_door_h2_opener(true, false, false, false, false, false,
+        false, 0.0, false, false)
+    assert machine_door_h2_opener(true, true, false, false, false, false,
+        false, 0.0, false, false)
+    assert !machine_door_h2_opener(false, false, true, false, false, false,
+        false, 0.0, false, false)
+    assert !machine_door_h2_opener(false, false, false, true, false, false,
+        false, 0.0, false, false)
+    // One-sided open door refuses a unit in front of the one-way face.
+    assert !machine_door_h2_opener(false, false, false, false, true, false,
+        false, 0.0, true, false)
+    assert machine_door_h2_opener(false, false, false, false, true, false,
+        false, 0.0, true, true)
+    // Player-only side restriction mirrors player membership.
+    assert !machine_door_h2_opener(false, false, false, false, false, true,
+        true, 0.0, true, false)
+    assert machine_door_h2_opener(false, false, false, false, false, true,
+        false, 0.0, true, false)
+    // Closed door or missing marker ignores the side restriction.
+    assert machine_door_h2_opener(false, false, false, false, true, false,
+        false, 1.0, true, false)
+    assert machine_door_h2_opener(false, false, false, false, true, false,
+        false, 0.0, false, false)
+    let gear = machine_port_gear_position(true, true,
+        DEVICE_MACHINE_TYPE_PLATFORM, 0.5, 2, 1.0, 0.6)
+    assert gear.0 && gear.1 == 0.6
+    assert !machine_port_gear_position(true, false,
+        DEVICE_MACHINE_TYPE_PLATFORM, 0.5, 2, 1.0, 0.6).0
+    assert !machine_port_gear_position(true, true, DEVICE_MACHINE_TYPE_DOOR,
+        0.5, 2, 1.0, 0.6).0
+    assert !machine_port_gear_position(true, true,
+        DEVICE_MACHINE_TYPE_PLATFORM, 0.0, 2, 1.0, 0.6).0
+    assert !machine_port_gear_position(true, true,
+        DEVICE_MACHINE_TYPE_PLATFORM, 0.5, -1, 1.0, 0.6).0
+    assert !machine_port_gear_position(true, true,
+        DEVICE_MACHINE_TYPE_PLATFORM, 0.5, 2, 0.5, 0.6).0
 }

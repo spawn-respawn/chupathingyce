@@ -358,6 +358,157 @@ pub fn objects_in_sphere_filter(
     count
 }
 
+pub const OBJECT_FLAG_INVISIBLE: u32 = 1 << 0
+pub const OBJECT_FLAG_ON_GROUND: u32 = 1 << 1
+pub const OBJECT_FLAG_AT_REST: u32 = 1 << 5
+pub const OBJECT_FLAG_CONNECTED_TO_MAP: u32 = 1 << 11
+pub const OBJECT_FLAG_DYNAMIC_LIGHTING_RECOMPUTE: u32 = 1 << 13
+pub const OBJECT_FLAG_STATIC_LIGHTING_RECOMPUTE: u32 = 1 << 14
+pub const OBJECT_FLAG_GARBAGE: u32 = 1 << 16
+pub const OBJECT_FLAG_CANNOT_BE_GARBAGE: u32 = 1 << 17
+pub const OBJECT_FLAG_SHADOWLESS: u32 = 1 << 18
+pub const OBJECT_FLAG_DELETED_WHEN_DEACTIVATED: u32 = 1 << 19
+pub const OBJECT_FLAG_OUTSIDE_OF_MAP: u32 = 1 << 21
+
+@repr(C) @derive(Copy)
+pub struct ObjectClusterEntry {
+    object_index: i32,
+    object_type: i16,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectAttachmentEntry {
+    marker_name: [u8; 32],
+    marker_name_length: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectVisibilityState {
+    visible: bool,
+    update_lighting: bool,
+}
+
+// cluster_get_first/next_*: select the next entry matching collideable
+// (has collision model) or noncollideable, starting at a cursor.
+pub fn object_cluster_next(entries: [ObjectClusterEntry], start: i32,
+                           collideable: bool) -> i32 {
+    let index = start
+    while index >= 0 && index.to_u64() < entries.len() {
+        let entry = entries[index.to_u64()]
+        let has_collision = (entry.flags & (1u32 << 25)) != 0
+        if has_collision == collideable { return entry.object_index }
+        index += 1
+    }
+    -1
+}
+
+pub fn object_cluster_collect_collideable(
+    entries: [ObjectClusterEntry], mut indices: [i32],
+    maximum_count: i32) -> i32 {
+    let count: i32 = 0
+    let i: u64 = 0
+    while i < entries.len() && count < maximum_count &&
+        count.to_u64() < indices.len() {
+        if (entries[i].flags & (1u32 << 25)) != 0 {
+            indices[count.to_u64()] = entries[i].object_index
+            count += 1
+        }
+        i += 1
+    }
+    count
+}
+
+// object_visible_to_any_player: visible when its cluster bit is in any
+// player's combined PVS or when it has no cluster restriction.
+pub fn object_visible_to_any_player(cluster_index: i16,
+                                    pvs_words: [u32; 16],
+                                    single_player: bool,
+                                    local_player_pvs: [u32; 16])
+    -> bool {
+    if cluster_index < 0 || cluster_index >= 512 { return false }
+    let word = (cluster_index.to_u32() >> 5).to_u64()
+    let mask = 1u32 << (cluster_index.to_u32() & 31)
+    if single_player { (local_player_pvs[word] & mask) != 0 }
+    else { (pvs_words[word] & mask) != 0 }
+}
+
+// object_pvs_activation: activation cluster/object selection.
+pub fn object_pvs_activation_object(object_present: bool,
+                                    object_location_cluster: i16,
+                                    activate_cluster_index: i16) -> bool {
+    object_present && object_location_cluster >= 0 &&
+        object_location_cluster == activate_cluster_index
+}
+
+// object_set_automatic_deactivation: sets/clears header/source flags.
+pub fn object_set_automatic_deactivation(flags: u32,
+                                         automatic: bool) -> u32 {
+    if automatic { flags | (1u32 << 20) }
+    else { flags & (0xffffffffu32 ^ (1u32 << 20)) }
+}
+
+// object_set_visibility: toggles invisible object flag.
+pub fn object_set_visibility(flags: u32, visible: bool) -> u32 {
+    if visible { flags & (0xffffffffu32 ^ OBJECT_FLAG_INVISIBLE) }
+    else { flags | OBJECT_FLAG_INVISIBLE }
+}
+
+// objects_scripting_set_scale: scales are bounded to [0.001, 1000].
+pub fn object_scripting_scale(scale: f32) -> f32 {
+    cam_pin(scale, 0.001, 1000.0)
+}
+
+// object_attachment_marker_name: reads a NUL-terminated marker name out of
+// a fixed 32-byte marker field.
+pub fn object_attachment_marker_name(entry: ObjectAttachmentEntry)
+    -> [u8; 32] {
+    let length = if entry.marker_name_length < 0 { 0 }
+        else if entry.marker_name_length > 31 { 31 }
+        else { entry.marker_name_length }
+    let mut_name: [u8; 32] = [0; 32]
+    let i: u64 = 0
+    while i < length.to_u64() && i < 32 {
+        mut_name[i] = entry.marker_name[i]
+        i += 1
+    }
+    mut_name
+}
+
+// object_get_marker_by_name: case-sensitive name match across marker list.
+pub fn object_marker_name_matches(candidate: [u8], target: [u8]) -> bool {
+    if candidate.len() != target.len() { return false }
+    let i: u64 = 0
+    while i < candidate.len() {
+        if candidate[i] != target[i] { return false }
+        i += 1
+    }
+    true
+}
+
+// object_delete_recursive policy: an object's children are deleted with it;
+// name cleanup runs before header release.
+pub fn object_delete_should_remove_name(has_name_index: bool) -> bool {
+    has_name_index
+}
+
+// object_detach: clears parent/attachment and returns the new attachment state.
+pub fn object_detach_state(parent_object_index: i32,
+                           attachment_marker: i16) -> (i32, i16, bool) {
+    if parent_object_index == -1 && attachment_marker == -1 {
+        return (-1, -1, false)
+    }
+    (-1, -1, true)
+}
+
+// object_new_internal's default flags: new objects are dynamic/static
+// lighting recompute and connected to map, not garbage.
+pub fn object_new_default_flags(existing_flags: u32) -> u32 {
+    existing_flags | OBJECT_FLAG_DYNAMIC_LIGHTING_RECOMPUTE |
+        OBJECT_FLAG_STATIC_LIGHTING_RECOMPUTE |
+        OBJECT_FLAG_CONNECTED_TO_MAP
+}
+
 test "object iterator walks alive headers matching type and flags" {
     let identifiers: [u16; 4] = [0, 1, 2, 3]
     let header_flags: [u8; 4] = [1, 3, 1, 3]
@@ -491,4 +642,52 @@ test "object garbage limits and collection mode" {
     assert active.mode == OBJECTS_GARBAGE_MODE_ACTIVE
     assert object_garbage_collection_mode(false, 2000000, 100, 40, 16,
         false, 100, -1).mode == OBJECTS_GARBAGE_MODE_NONE
+}
+
+test "object cluster, visibility and flags policy" {
+    let entries: [ObjectClusterEntry; 3] = [
+        ObjectClusterEntry { object_index: 1, object_type: 0, flags: 0 },
+        ObjectClusterEntry { object_index: 2, object_type: 1,
+            flags: 1u32 << 25 },
+        ObjectClusterEntry { object_index: 3, object_type: 2, flags: 0 },
+    ]
+    assert object_cluster_next(entries, 0, true) == 2
+    assert object_cluster_next(entries, 0, false) == 1
+    assert object_cluster_next(entries, 3, true) == -1
+    let collected: [i32; 4] = [0; 4]
+    assert object_cluster_collect_collideable(entries, mut collected, 4) == 1
+    assert collected[0] == 2
+    assert object_cluster_collect_collideable(entries, mut collected, 0) == 0
+    let pvs: [u32; 16] = [0; 16]
+    pvs[0] = 1
+    assert object_visible_to_any_player(0, pvs, false, [0; 16])
+    assert !object_visible_to_any_player(1, pvs, false, [0; 16])
+    assert !object_visible_to_any_player(0, pvs, true, [0; 16])
+    assert !object_visible_to_any_player(-1, pvs, false, pvs)
+    assert object_pvs_activation_object(true, 4, 4)
+    assert !object_pvs_activation_object(false, 4, 4)
+    assert !object_pvs_activation_object(true, 3, 4)
+    assert (object_set_automatic_deactivation(0, true) & (1u32 << 20)) != 0
+    assert (object_set_automatic_deactivation(0xffffffff, false) &
+        (1u32 << 20)) == 0
+    assert (object_set_visibility(OBJECT_FLAG_INVISIBLE, true) &
+        OBJECT_FLAG_INVISIBLE) == 0
+    assert (object_set_visibility(0, false) & OBJECT_FLAG_INVISIBLE) != 0
+    assert object_scripting_scale(0.0) == 0.001
+    assert object_scripting_scale(5000.0) == 1000.0
+    assert object_scripting_scale(2.0) == 2.0
+    let name = object_attachment_marker_name(ObjectAttachmentEntry {
+        marker_name: b"head\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0",
+        marker_name_length: 4,
+    })
+    assert name.len() == 32 && name[0] == 104 && name[3] == 100
+    assert object_marker_name_matches(b"head", b"head")
+    assert !object_marker_name_matches(b"head", b"he")
+    assert object_delete_should_remove_name(true)
+    assert !object_delete_should_remove_name(false)
+    assert object_detach_state(-1, -1) == (-1, -1, false)
+    assert object_detach_state(4, 1) == (-1, -1, true)
+    let flags = object_new_default_flags(0)
+    assert (flags & OBJECT_FLAG_CONNECTED_TO_MAP) != 0 &&
+        (flags & OBJECT_FLAG_DYNAMIC_LIGHTING_RECOMPUTE) != 0
 }

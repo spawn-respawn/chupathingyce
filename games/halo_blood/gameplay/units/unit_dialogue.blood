@@ -339,6 +339,197 @@ pub fn unit_dialogue_timers_step(mut timers: UnitDialogueTimers) {
     }
 }
 
+pub const UNIT_SPEECH_NONE: i16 = 0
+pub const UNIT_SPEECH_IDLE: i16 = 1
+pub const UNIT_SPEECH_PAIN: i16 = 2
+pub const UNIT_SPEECH_TALK: i16 = 3
+pub const UNIT_SPEECH_COMMUNICATE: i16 = 4
+pub const UNIT_SPEECH_SHOUT: i16 = 5
+pub const UNIT_SPEECH_SCRIPTED: i16 = 6
+pub const UNIT_SPEECH_INVOLUNTARY: i16 = 7
+pub const UNIT_SPEECH_EXCLAMATION: i16 = 8
+pub const UNIT_SPEECH_SCREAM: i16 = 9
+pub const UNIT_SPEECH_DEATH: i16 = 10
+
+@repr(C) @derive(Copy)
+pub struct UnitSpeechItem {
+    priority: i16,
+    vocalization_type: i16,
+    sound_definition_index: i32,
+    delay_time: i16,
+    pause_time: i16,
+    ai_notification_delay: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitSpeechState {
+    current: UnitSpeechItem,
+    queued: UnitSpeechItem,
+    pre_delay_timer: i16,
+    sound_timer: i16,
+    post_delay_timer: i16,
+    ai_delay_timer: i16,
+    played: bool,
+    finished: bool,
+    notified_ai: bool,
+    impulse_sound_index: i32,
+}
+
+pub fn unit_speech_item_empty() -> UnitSpeechItem {
+    UnitSpeechItem {
+        priority: 0, vocalization_type: -1, sound_definition_index: -1,
+        delay_time: 0, pause_time: 0, ai_notification_delay: 0,
+    }
+}
+
+pub fn unit_speech_state_new() -> UnitSpeechState {
+    UnitSpeechState {
+        current: unit_speech_item_empty(),
+        queued: unit_speech_item_empty(),
+        pre_delay_timer: 0, sound_timer: 0, post_delay_timer: 0,
+        ai_delay_timer: 0, played: false, finished: false,
+        notified_ai: false, impulse_sound_index: -1,
+    }
+}
+
+pub fn unit_is_speaking(current_priority: i16) -> bool {
+    current_priority > 0
+}
+
+// unit_speak: applies immediate, immediate-dequeue or queue play types to the
+// speech state. `sound_timer_ticks` is derived from the sound's longest
+// permutation length by the caller (or 45 when a forced vocalization has no
+// sound definition). Returns true when a non-death speech on a dead unit was
+// refused.
+pub fn unit_speak(mut state: UnitSpeechState, play_type: i16,
+                  item: UnitSpeechItem, dead: bool,
+                  sound_timer_ticks: i16) -> bool {
+    let refused = false
+    if dead && item.priority != UNIT_SPEECH_DEATH {
+        return true
+    }
+    if play_type >= UNIT_DIALOGUE_PLAY_IMMEDIATE {
+        state.current = item
+        if play_type == UNIT_DIALOGUE_PLAY_IMMEDIATE_DEQUEUE &&
+            state.queued.priority > 0 {
+            state.queued.priority = UNIT_DIALOGUE_SPEECH_NONE
+        }
+        state.pre_delay_timer = item.delay_time
+        state.played = false
+        state.notified_ai = false
+        state.finished = false
+        state.impulse_sound_index = -1
+        state.post_delay_timer = item.pause_time
+        state.ai_delay_timer = item.ai_notification_delay
+        state.sound_timer = sound_timer_ticks
+    } else if play_type == UNIT_DIALOGUE_PLAY_QUEUE {
+        state.queued = item
+    }
+    refused
+}
+
+// unit_dialogue_update's queued speech handoff: once the current line clears,
+// the queued item is spoken immediately and dequeued.
+pub fn unit_dialogue_queued_promotes(state: UnitSpeechState) -> bool {
+    state.current.priority == UNIT_DIALOGUE_SPEECH_NONE &&
+        state.queued.priority > 0
+}
+
+// unit_find_dialogue_variant: selects the dialogue index for a variant
+// number among dialogue variants; when several match, a deterministic
+// random sample chooses one. Entries with no dialogue index are skipped and
+// only the first 16 candidates are considered.
+pub fn unit_dialogue_find_variant_index(
+    variant_numbers: [i16], dialogue_indices: [i32],
+    variant_number: i16, random_sample: i32) -> i32 {
+    let count: u32 = 0
+    let index: u64 = 0
+    while index < variant_numbers.len() && index < dialogue_indices.len() &&
+        count < 16 {
+        if (variant_number == -1 ||
+                variant_numbers[index] == variant_number) &&
+            dialogue_indices[index] != -1 {
+            count += 1
+        }
+        index += 1
+    }
+    if count == 0 { return -1 }
+    let wanted = if count == 1 { 0 }
+        else if random_sample < 0 { 0 }
+        else { (random_sample % count.to_i32()).to_u32() }
+    let seen: u32 = 0
+    let scan: u64 = 0
+    while scan < variant_numbers.len() && scan < dialogue_indices.len() {
+        if (variant_number == -1 ||
+                variant_numbers[scan] == variant_number) &&
+            dialogue_indices[scan] != -1 {
+            if seen == wanted { return dialogue_indices[scan] }
+            seen += 1
+        }
+        scan += 1
+    }
+    -1
+}
+
+// unit_dialogue_setup fallback chain: exact variant number, then 0, then any.
+pub fn unit_dialogue_setup_variant(variant_numbers: [i16],
+                                   dialogue_indices: [i32],
+                                   variant_number: i16,
+                                   random_sample: i32) -> i32 {
+    let mut_variant = variant_number
+    if mut_variant > 0 {
+        let exact = unit_dialogue_find_variant_index(variant_numbers,
+            dialogue_indices, mut_variant, random_sample)
+        if exact != -1 { return exact }
+    }
+    let zero = unit_dialogue_find_variant_index(variant_numbers,
+        dialogue_indices, 0, random_sample)
+    if zero != -1 { return zero }
+    unit_dialogue_find_variant_index(variant_numbers, dialogue_indices, -1,
+        random_sample)
+}
+
+// unit_dialogue_determine_variant state update: only variant number 0 is
+// assigned; the chosen variant cycles the sequential counter.
+pub fn unit_dialogue_determine_variant(current_variant: i16,
+                                       variant_numbers: [i16],
+                                       sequential_counter: u32)
+    -> (i16, u32) {
+    if current_variant != 0 { return (current_variant, sequential_counter) }
+    let chosen = unit_dialogue_variant_pick(variant_numbers,
+        sequential_counter)
+    let has_eligible: u32 = 0
+    let i: u64 = 0
+    while i < variant_numbers.len() {
+        if variant_numbers[i] < 100 && has_eligible < 16 {
+            has_eligible += 1
+        }
+        i += 1
+    }
+    if has_eligible == 0 { return (current_variant, sequential_counter) }
+    (chosen, sequential_counter + 1)
+}
+
+// unit_make_damage_sound's post-speech timer update for the major/minor pain
+// timers.
+pub fn unit_dialogue_damage_speech_timers(mut timers: UnitDialogueTimers,
+                                          took_major_body_damage: bool) {
+    if took_major_body_damage {
+        timers.damage_major_timer = 60
+    } else {
+        timers.damage_minor_sounds = timers.damage_minor_sounds + 1
+        timers.damage_minor_timer = 30
+        timers.damage_minor_decay_timer = 22
+    }
+}
+
+// unit_notify_impulse_sound/unit_speak scripted mark-played flow.
+pub fn unit_dialogue_impulse_speech(state: UnitSpeechState,
+                                    is_dead: bool,
+                                    matches_sound: bool) -> bool {
+    is_dead || matches_sound
+}
+
 test "unit speech priority names round-trip" {
     assert unit_speech_priority_name(0) == "none"
     assert unit_speech_priority_name(5) == "shout"
@@ -481,4 +672,76 @@ test "unit dialogue timers preserve both minor decrement and played flow" {
         timers.current_priority == UNIT_DIALOGUE_SPEECH_TALK
     unit_dialogue_timers_step(mut timers)
     assert timers.current_priority == UNIT_DIALOGUE_SPEECH_NONE
+}
+
+test "unit speech state transitions and queued promotion" {
+    let state = unit_speech_state_new()
+    assert !unit_is_speaking(state.current.priority)
+    let item = unit_speech_item_empty()
+    item.priority = UNIT_SPEECH_SCRIPTED
+    item.sound_definition_index = 12
+    item.delay_time = 2
+    item.pause_time = 7
+    item.ai_notification_delay = 1
+    assert unit_speak(mut state, UNIT_DIALOGUE_PLAY_IMMEDIATE, item, false,
+        45) == false
+    assert state.current.priority == UNIT_SPEECH_SCRIPTED
+    assert state.pre_delay_timer == 2 && state.post_delay_timer == 7
+    assert state.sound_timer == 45 && !state.played
+    assert !unit_dialogue_queued_promotes(state)
+    // Dead units refuse pain, accept death.
+    let dead_state = unit_speech_state_new()
+    let pain = unit_speech_item_empty()
+    pain.priority = UNIT_SPEECH_PAIN
+    assert unit_speak(mut dead_state, UNIT_DIALOGUE_PLAY_IMMEDIATE, pain, true,
+        45)
+    assert dead_state.current.priority == 0
+    let death = unit_speech_item_empty()
+    death.priority = UNIT_SPEECH_DEATH
+    assert !unit_speak(mut dead_state, UNIT_DIALOGUE_PLAY_IMMEDIATE, death,
+        true, 45)
+    assert dead_state.current.priority == UNIT_SPEECH_DEATH
+    // Queue a talk line behind the current script; promotion happens when
+    // current becomes none.
+    let talk = unit_speech_item_empty()
+    talk.priority = UNIT_SPEECH_TALK
+    unit_speak(mut state, UNIT_DIALOGUE_PLAY_QUEUE, talk, false, 1)
+    assert state.queued.priority == UNIT_SPEECH_TALK
+    state.current.priority = UNIT_DIALOGUE_SPEECH_NONE
+    assert unit_dialogue_queued_promotes(state)
+    unit_speak(mut state, UNIT_DIALOGUE_PLAY_IMMEDIATE_DEQUEUE, talk, false, 1)
+    assert state.current.priority == UNIT_SPEECH_TALK
+    assert state.queued.priority == UNIT_DIALOGUE_SPEECH_NONE
+}
+
+test "unit dialogue variant fallback and damage timer updates" {
+    let numbers: [i16; 6] = [2, 2, 5, 0, 0, 3]
+    let dialogues: [i32; 6] = [10, 11, 12, 13, -1, 14]
+    assert unit_dialogue_find_variant_index(numbers, dialogues, 2, 0) == 10
+    assert unit_dialogue_find_variant_index(numbers, dialogues, 2, 1) == 11
+    assert unit_dialogue_find_variant_index(numbers, dialogues, 5, 9) == 12
+    assert unit_dialogue_find_variant_index(numbers, dialogues, 0, 1) == 13
+    assert unit_dialogue_find_variant_index(numbers, dialogues, 9, 0) == -1
+    assert unit_dialogue_setup_variant(numbers, dialogues, 2, 0) == 10
+    assert unit_dialogue_setup_variant(numbers, dialogues, 9, 0) == 13
+    assert unit_dialogue_setup_variant(numbers, dialogues, 9, 5) == 13
+    let no_zero_numbers: [i16; 2] = [5, 9]
+    let no_zero_dialogues: [i32; 2] = [20, 21]
+    assert unit_dialogue_setup_variant(no_zero_numbers, no_zero_dialogues,
+        9, 0) == 21
+    let (variant, counter) = unit_dialogue_determine_variant(0,
+        [0, 3, 100, 4], 3)
+    assert variant == 0 && counter == 4
+    let (kept, same_counter) = unit_dialogue_determine_variant(7, [0, 3], 0)
+    assert kept == 7 && same_counter == 0
+    let timers = unit_dialogue_timers_new()
+    unit_dialogue_damage_speech_timers(mut timers, true)
+    assert timers.damage_major_timer == 60
+    unit_dialogue_damage_speech_timers(mut timers, false)
+    assert timers.damage_minor_sounds == 1 &&
+        timers.damage_minor_timer == 30 &&
+        timers.damage_minor_decay_timer == 22
+    assert unit_dialogue_impulse_speech(unit_speech_state_new(), true, false)
+    assert !unit_dialogue_impulse_speech(unit_speech_state_new(), false,
+        false)
 }

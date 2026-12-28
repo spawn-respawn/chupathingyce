@@ -1,0 +1,181 @@
+namespace chupa.halo
+
+// Global network-game state policy (port of
+// games/halo/multiplayer/networking/network_game_globals.c and .h).
+// Global server/client pointers, frame ticks and menu transitions are host
+// boundaries; active/local/quickstart predicates, state validation and
+// cheats/solo policy are pure here.
+
+pub const NETWORK_GAME_CLIENT_STATE_SEARCHING: i32 = 0
+pub const NETWORK_GAME_CLIENT_STATE_JOINING: i32 = 1
+pub const NETWORK_GAME_CLIENT_STATE_PREGAME: i32 = 2
+pub const NETWORK_GAME_CLIENT_STATE_INGAME: i32 = 3
+pub const NETWORK_GAME_CLIENT_STATE_POSTGAME: i32 = 4
+pub const NUMBER_OF_NETWORK_GAME_CLIENT_STATES: i32 = 5
+
+pub const NETWORK_GAME_CLIENT_FRAME_ACTION_NONE: i32 = 0
+pub const NETWORK_GAME_CLIENT_FRAME_ACTION_LOG: i32 = 1
+pub const NETWORK_GAME_CLIENT_FRAME_ACTION_END_GAME: i32 = 2
+pub const NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR: i32 = 3
+
+pub const NETWORK_GAME_CONNECTION_LOCAL: i32 = 0
+pub const NETWORK_GAME_CONNECTION_NETWORK_CLIENT: i32 = 1
+pub const NETWORK_GAME_CONNECTION_NETWORK_SERVER: i32 = 2
+pub const NETWORK_GAME_CONNECTION_FILM_PLAYBACK: i32 = 3
+
+@repr(C) @derive(Copy)
+pub struct NetworkGameGlobalsState {
+    server_present: bool,
+    client_present: bool,
+    accept_remote_connections: bool,
+    quickstart_local: bool,
+    client_started: bool,
+    hosting_local: bool,
+}
+
+pub fn network_game_globals_state_new() -> NetworkGameGlobalsState {
+    NetworkGameGlobalsState {
+        server_present: false, client_present: false,
+        accept_remote_connections: true, quickstart_local: false,
+        client_started: false, hosting_local: false,
+    }
+}
+
+pub fn network_game_distributed_client(connection: i32) -> bool {
+    connection == NETWORK_GAME_CONNECTION_NETWORK_CLIENT
+}
+
+pub fn network_game_is_active(state: NetworkGameGlobalsState,
+                              ce_session_present: bool) -> bool {
+    state.server_present || state.client_present || ce_session_present
+}
+
+pub fn network_game_is_splitscreen_local(state: NetworkGameGlobalsState)
+    -> bool {
+    state.server_present && !state.accept_remote_connections
+}
+
+pub fn network_game_is_quickstart_local(state: NetworkGameGlobalsState)
+    -> bool {
+    state.server_present && !state.accept_remote_connections &&
+        state.quickstart_local
+}
+
+pub fn network_game_port_hosting_local(state: NetworkGameGlobalsState)
+    -> bool {
+    state.hosting_local
+}
+
+pub fn network_game_should_accept_remote_connections(
+    state: NetworkGameGlobalsState) -> bool {
+    state.accept_remote_connections
+}
+
+// network_game_host_cheats_refused: public internet game with another
+// machine and host_cheats off refuses host console changes.
+pub fn network_game_host_cheats_refused(public_internet_host: bool,
+                                        password_set: bool,
+                                        machine_count: i32,
+                                        host_cheats: bool) -> bool {
+    public_internet_host && !password_set && machine_count > 1 &&
+        !host_cheats
+}
+
+pub fn network_game_solo_game(config_start_with_one_player: bool) -> bool {
+    config_start_with_one_player
+}
+
+pub fn network_game_player_is_local(client_present: bool,
+                                    player_machine_index: i32,
+                                    client_machine_index: i32,
+                                    connection: i32,
+                                    film_local_machine_bit: bool) -> bool {
+    if client_present {
+        player_machine_index == client_machine_index
+    } else if connection == NETWORK_GAME_CONNECTION_FILM_PLAYBACK {
+        !film_local_machine_bit
+    } else {
+        true
+    }
+}
+
+pub fn network_game_client_state_valid(state: i32) -> bool {
+    state >= 0 && state < NUMBER_OF_NETWORK_GAME_CLIENT_STATES
+}
+
+pub fn network_game_client_state_name(state: i32) -> str {
+    match state {
+        0 => "searching for a network game ...",
+        1 => "joining a network game ...",
+        2 => "waiting for game to start ...",
+        3 => "client signalled to begin loading for network game",
+        4 => "waiting for game to restart ...",
+        _ => "client is in an unknown state",
+    }
+}
+
+// start_frame state logging and error flow policy.
+pub fn network_game_client_frame_action(client_started: bool,
+                                        client_present: bool,
+                                        idle_result: bool,
+                                        client_error: i32,
+                                        state: i32,
+                                        previous_state: i32) -> i32 {
+    if client_started { return NETWORK_GAME_CLIENT_FRAME_ACTION_END_GAME }
+    if !client_present { return NETWORK_GAME_CLIENT_FRAME_ACTION_NONE }
+    if !idle_result { return NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR }
+    if client_error != 0 { return NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR }
+    if !network_game_client_state_valid(state) {
+        return NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR
+    }
+    if state != previous_state {
+        return NETWORK_GAME_CLIENT_FRAME_ACTION_LOG
+    }
+    NETWORK_GAME_CLIENT_FRAME_ACTION_NONE
+}
+
+test "network game globals predicates and frame actions" {
+    let state = network_game_globals_state_new()
+    assert !network_game_is_active(state, false)
+    state.server_present = true
+    assert network_game_is_active(state, false)
+    assert !network_game_is_splitscreen_local(state)
+    state.accept_remote_connections = false
+    assert network_game_is_splitscreen_local(state)
+    assert !network_game_is_quickstart_local(state)
+    state.quickstart_local = true
+    assert network_game_is_quickstart_local(state)
+    state.hosting_local = true
+    assert network_game_port_hosting_local(state)
+    state.accept_remote_connections = true
+    assert network_game_should_accept_remote_connections(state)
+    assert network_game_distributed_client(NETWORK_GAME_CONNECTION_NETWORK_CLIENT)
+    assert !network_game_distributed_client(NETWORK_GAME_CONNECTION_LOCAL)
+    assert network_game_host_cheats_refused(true, false, 2, false)
+    assert !network_game_host_cheats_refused(true, true, 2, false)
+    assert !network_game_host_cheats_refused(true, false, 2, true)
+    assert network_game_solo_game(true)
+    assert network_game_player_is_local(true, 2, 2, 1, false)
+    assert !network_game_player_is_local(true, 2, 3, 1, false)
+    assert network_game_player_is_local(false, 0, 0, 0, false)
+    assert !network_game_player_is_local(false, 0, 0,
+        NETWORK_GAME_CONNECTION_FILM_PLAYBACK, true)
+    assert network_game_client_state_name(0) ==
+        "searching for a network game ..."
+    assert network_game_client_state_name(3) ==
+        "client signalled to begin loading for network game"
+    assert network_game_client_state_name(99) ==
+        "client is in an unknown state"
+    assert network_game_client_frame_action(false, false, true, 0, 0, 0) ==
+        NETWORK_GAME_CLIENT_FRAME_ACTION_NONE
+    assert network_game_client_frame_action(true, true, true, 0, 0, 0) ==
+        NETWORK_GAME_CLIENT_FRAME_ACTION_END_GAME
+    assert network_game_client_frame_action(false, true, false, 0, 0, 0) ==
+        NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR
+    assert network_game_client_frame_action(false, true, true, 2, 0, 0) ==
+        NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR
+    assert network_game_client_frame_action(false, true, true, 0, 2, 1) ==
+        NETWORK_GAME_CLIENT_FRAME_ACTION_LOG
+    assert network_game_client_frame_action(false, true, true, 0, 2, 2) ==
+        NETWORK_GAME_CLIENT_FRAME_ACTION_NONE
+}

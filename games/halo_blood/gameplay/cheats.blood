@@ -140,6 +140,166 @@ pub fn cheats_spawn_reference_allowed(console: CheatsConsoleState,
         xbox_host).allowed
 }
 
+pub const CHEATS_GAMEPAD_BUTTON_BACK: i32 = 13
+pub const CHEATS_GAMEPAD_BUTTON_START: i32 = 12
+pub const CHEATS_GAMEPAD_BUTTONS: i32 = 16
+pub const CHEATS_REFUSED_ON_MAP_TEXT: str = "Cheats are off on SPV3 maps."
+
+@repr(C) @derive(Copy)
+pub struct CheatGlobals {
+    deathless_player: bool,
+    jetpack: bool,
+    infinite_ammo: bool,
+    bump_possession: bool,
+    super_jump: bool,
+    reflexive_damage_effects: bool,
+    medusa: bool,
+    omnipotent: bool,
+    controller_enabled: bool,
+    bottomless_clip: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct CheatObjectSpawn {
+    angle: f32,
+    position: CameraPoint3,
+    valid: bool,
+}
+
+pub fn cheat_globals_new() -> CheatGlobals {
+    CheatGlobals {
+        deathless_player: false, jetpack: false, infinite_ammo: false,
+        bump_possession: false, super_jump: false,
+        reflexive_damage_effects: false, medusa: false, omnipotent: false,
+        controller_enabled: false, bottomless_clip: false,
+    }
+}
+
+pub fn cheat_globals_any(globals: CheatGlobals) -> bool {
+    globals.deathless_player || globals.jetpack || globals.infinite_ammo ||
+        globals.bump_possession || globals.super_jump ||
+        globals.reflexive_damage_effects || globals.medusa ||
+        globals.omnipotent || globals.controller_enabled ||
+        globals.bottomless_clip
+}
+
+// cheats_load line sanitisation: back/start buttons may not be bound; the
+// C clears the string and logs an error.
+pub fn cheats_load_line_valid(button_index: i32, has_text: bool) -> bool {
+    if !has_text { return true }
+    button_index != CHEATS_GAMEPAD_BUTTON_BACK &&
+        button_index != CHEATS_GAMEPAD_BUTTON_START
+}
+
+// cheats_update: controller cheats require the controller enabled, not on a
+// refused map, back held, and the bound button pressed. Returns the cheat
+// string index eligible for execution (or -1). `pressed` is the per-button
+// press strength; only strength == 1 executes.
+pub fn cheats_update_select(controller_enabled: bool,
+                            refused_on_map: bool,
+                            back_held: bool,
+                            pressed: [i16],
+                            bound: [bool]) -> i32 {
+    if !controller_enabled || refused_on_map || !back_held { return -1 }
+    let index: i32 = 0
+    while index < CHEATS_GAMEPAD_BUTTONS &&
+        index.to_u64() < pressed.len() && index.to_u64() < bound.len() {
+        if bound[index.to_u64()] && pressed[index.to_u64()] == 1 {
+            return index
+        }
+        index += 1
+    }
+    -1
+}
+
+// cheats_initialize_for_new_map: reset map-rule flags; cheats already set
+// on a refused map are turned off.
+pub fn cheats_initialize_for_new_map_policy(mut console: CheatsConsoleState,
+                                            mut rules: CheatsMapRules,
+                                            refused_on_map: bool,
+                                            cheats_active: bool) -> bool {
+    cheats_reset_for_new_map(mut console, mut rules)
+    let turned_off = refused_on_map && cheats_active
+    // The caller clears the runtime cheat globals when turned_off.
+    console.objects_made = 0
+    console.refusal_logged = false
+    turned_off
+}
+
+// cheat_objects placement: references distribute in a ring 1.5 units from
+// the player; angle separation is ceil(2*pi/count, pi/8). Network server
+// hosts skip weapons that must be readied.
+pub fn cheat_object_spawn(reference_present: bool,
+                          reference_index: i32,
+                          forward: CameraVector3,
+                          origin: CameraPoint3,
+                          reference_index_in_list: i32,
+                          reference_count: i32,
+                          network_server: bool,
+                          weapon_must_be_readied: bool)
+    -> CheatObjectSpawn {
+    let result = CheatObjectSpawn {
+        angle: 0.0, position: cam_zero_point(), valid: false,
+    }
+    if !reference_present || reference_index == -1 { return result }
+    if network_server && weapon_must_be_readied { return result }
+    let separation = cheat_object_angle_separation(reference_count)
+    let angle = cam_atan2(forward.i, forward.j) +
+        (reference_index_in_list - reference_count / 2).to_f32() *
+            separation
+    result.angle = angle
+    result.position = CameraPoint3 {
+        x: cam_cos(angle) * 1.5 + origin.x,
+        y: cam_sin(angle) * 1.5 + origin.y,
+        z: origin.z + 0.8,
+    }
+    result.valid = true
+    result
+}
+
+// ceil(2*pi/count, pi/8): integer ceiling to an eighth-turn step (8 steps per
+// pi? C CEILING(a, b) = ceil(a/b)*b; b = pi/8).
+pub fn cheat_object_angle_separation(reference_count: i32) -> f32 {
+    if reference_count <= 0 { return 0.0 }
+    let step = 3.14159265 / 8.0
+    let raw = 2.0 * 3.14159265 / reference_count.to_f32()
+    let steps = std.f32.ceil(raw / step)
+    steps * step
+}
+
+// cheat_objects_from_block: references come only from a block with a count
+// and an address, capped to SHORT_MAX.
+pub fn cheat_objects_from_block_count(block_count: i32,
+                                      block_has_address: bool) -> i32 {
+    if block_count <= 0 || !block_has_address { return 0 }
+    if block_count > 32767 { 32767 } else { block_count }
+}
+
+// cheat_weapon_is_spv3_trap: SPV3 mode's trap detection.
+pub fn cheat_weapon_is_spv3_trap(spv3_mode: bool,
+                                 has_detonation_effect: bool,
+                                 effect_is_crash: bool) -> bool {
+    spv3_mode && has_detonation_effect && effect_is_crash
+}
+
+// cheat_teleport_to_camera outcomes: 0 none, 1 teleported, 2 outside BSP.
+pub fn cheat_teleport_policy(has_player: bool, local_player_present: bool,
+                             camera_cluster_present: bool) -> i32 {
+    if !has_player || !local_player_present { return 0 }
+    if !camera_cluster_present { return 2 }
+    1
+}
+
+// cheat_active_camouflage flags: active_camouflage = 1; if already active,
+// set super-camouflage; always set active-camouflaged.
+pub fn cheat_active_camouflage_flags(unit_flags: u32) -> u32 {
+    let mut_flags = unit_flags | (1u32 << 7)
+    if (unit_flags & (1u32 << 7)) != 0 {
+        mut_flags = mut_flags | (1u32 << 8)
+    }
+    mut_flags
+}
+
 test "cheat console object quota counts and caps Xbox hosts" {
     let console = cheats_console_state_new()
     assert cheats_console_object_allowed(console, false, 32, false).allowed
@@ -199,4 +359,73 @@ test "cheat map rules, refusal and network enforcement" {
     cheats_reset_for_new_map(mut console, mut custom)
     assert console.objects_made == 0 && custom.rider_ejection
     assert cheats_spawn_reference_allowed(console, true, 1, false)
+}
+
+test "cheat globals, load lines and controller selection" {
+    let globals = cheat_globals_new()
+    assert !cheat_globals_any(globals)
+    let active = cheat_globals_new()
+    active.infinite_ammo = true
+    assert cheat_globals_any(active)
+    assert cheats_load_line_valid(CHEATS_GAMEPAD_BUTTON_BACK, true) == false
+    assert cheats_load_line_valid(CHEATS_GAMEPAD_BUTTON_START, true) == false
+    assert cheats_load_line_valid(0, true)
+    assert cheats_load_line_valid(CHEATS_GAMEPAD_BUTTON_BACK, false)
+    let pressed: [i16; 16] = [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]
+    let bound: [bool; 16] = [
+        false, false, false, false, false, false, false, false, false, false,
+        false, false, false, false, true, false,
+    ]
+    assert cheats_update_select(true, false, true, pressed, bound) == -1
+    pressed[14] = 1
+    assert cheats_update_select(true, false, true, pressed, bound) == 14
+    assert cheats_update_select(false, false, true, pressed, bound) == -1
+    assert cheats_update_select(true, true, true, pressed, bound) == -1
+    assert cheats_update_select(true, false, false, pressed, bound) == -1
+    pressed[14] = 2
+    assert cheats_update_select(true, false, true, pressed, bound) == -1
+}
+
+test "cheat map init, spawn ring and object block caps" {
+    let console = cheats_console_state_new()
+    let rules = cheats_map_rules_new()
+    cheats_map_set_rider_ejection(mut rules, false)
+    assert cheats_initialize_for_new_map_policy(mut console, mut rules,
+        false, true) == false
+    assert rules.rider_ejection && console.objects_made == 0
+    assert cheats_initialize_for_new_map_policy(mut console, mut rules,
+        true, true) == true
+    let spawn = cheat_object_spawn(true, 5, cam_vector3(1.0, 0.0, 0.0),
+        cam_point3(10.0, 20.0, 30.0), 0, 4, false, false)
+    assert spawn.valid
+    assert std.f32.abs(spawn.position.x - 10.0) < 0.001
+    assert std.f32.abs(spawn.position.y - 18.5) < 0.001
+    assert spawn.position.z == 30.8
+    let hit = cheat_object_spawn(true, 5, cam_vector3(1.0, 0.0, 0.0),
+        cam_point3(0.0, 0.0, 0.0), 1, 4, true, true)
+    assert !hit.valid
+    assert !cheat_object_spawn(false, 5, cam_vector3(1.0, 0.0, 0.0),
+        cam_point3(0.0, 0.0, 0.0), 0, 4, false, false).valid
+    assert std.f32.abs(cheat_object_angle_separation(1) -
+        6.2831853) < 0.001
+    assert std.f32.abs(cheat_object_angle_separation(16) -
+        3.14159265 / 8.0) < 0.001
+    assert cheat_object_angle_separation(0) == 0.0
+    assert cheat_objects_from_block_count(10, true) == 10
+    assert cheat_objects_from_block_count(40000, true) == 32767
+    assert cheat_objects_from_block_count(10, false) == 0
+    assert cheat_objects_from_block_count(0, true) == 0
+    assert cheat_weapon_is_spv3_trap(true, true, true)
+    assert !cheat_weapon_is_spv3_trap(false, true, true)
+    assert !cheat_weapon_is_spv3_trap(true, false, true)
+    assert cheat_teleport_policy(true, true, true) == 1
+    assert cheat_teleport_policy(true, true, false) == 2
+    assert cheat_teleport_policy(false, true, true) == 0
+    assert cheat_teleport_policy(true, false, true) == 0
+    let flags = cheat_active_camouflage_flags(1u32 << 7)
+    assert (flags & (1u32 << 7)) != 0 && (flags & (1u32 << 8)) != 0
+    let first = cheat_active_camouflage_flags(0)
+    assert (first & (1u32 << 7)) != 0 && (first & (1u32 << 8)) == 0
 }

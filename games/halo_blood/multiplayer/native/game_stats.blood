@@ -1,0 +1,317 @@
+namespace chupa.halo
+
+// Game-list statistics recorder policy (port of
+// games/halo/multiplayer/native/game_stats.c). Host browser reporting,
+// profiles, service records and JSON text remain host boundaries; weapon
+// classification, kill accounting, medal/multikill state, departure
+// eligibility and line inclusion are pure here.
+
+pub const STATS_MAXIMUM_PLAYERS: i32 = 32
+pub const STATS_MAXIMUM_DEPARTED: i32 = 32
+pub const STATS_MAXIMUM_PLAYER_WEAPONS: i32 = 12
+pub const STATS_MULTIKILL_TICKS: i32 = 120
+pub const STATS_CLIENT_REPORT_DELAY_MS: u32 = 3000
+pub const STATS_JOINED_AT_START_SECONDS: i32 = 15
+pub const STATS_WEAPON_KEY_LENGTH: i32 = 64
+pub const STATS_TICKS_PER_SECOND: i32 = 30
+
+pub const STATS_MEDAL_DOUBLE_KILL: i32 = 0
+pub const STATS_MEDAL_KILLING_SPREE: i32 = 4
+pub const STATS_MEDAL_NUMBER: i32 = 8
+
+pub const MEDAL_KILL_MELEE: u32 = 1
+pub const MEDAL_KILL_SNIPER: u32 = 2
+pub const MEDAL_KILL_STICK: u32 = 4
+pub const MEDAL_KILL_SHOTGUN: u32 = 8
+pub const MEDAL_KILL_FROM_GRAVE: u32 = 32
+
+@repr(C) @derive(Copy)
+pub struct StatsWeapon {
+    definition_index: i32,
+    kills: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct StatsPlayer {
+    used: bool,
+    departed: bool,
+    quit: bool,
+    identifier: i16,
+    delta: bool,
+    team_index: i32,
+    color: i16,
+    first_tick: i32,
+    last_tick: i32,
+    kills: i32,
+    assists: i32,
+    deaths: i32,
+    feed_kills: i16,
+    multikills: i16,
+    spree: i16,
+    best_spree: i16,
+    chain: i16,
+    last_kill_tick: i32,
+    weapon_count: i16,
+    weapons: [StatsWeapon; 12],
+    unknown_weapon_kills: i16,
+}
+
+pub fn stats_player_new() -> StatsPlayer {
+    StatsPlayer {
+        used: false, departed: false, quit: false, identifier: 0,
+        delta: false, team_index: 0, color: 0, first_tick: 0,
+        last_tick: 0, kills: 0, assists: 0, deaths: 0, feed_kills: 0,
+        multikills: 0, spree: 0, best_spree: 0, chain: 0,
+        last_kill_tick: -1, weapon_count: 0,
+        weapons: [
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+            StatsWeapon { definition_index: -1, kills: 0 },
+        ],
+        unknown_weapon_kills: 0,
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct GameStatsTracker {
+    recording: bool,
+    last_tick: i32,
+    first_tick: i32,
+    over: bool,
+    over_time: u32,
+    client_reported: bool,
+    departed_count: i32,
+}
+
+pub fn game_stats_tracker_new() -> GameStatsTracker {
+    GameStatsTracker {
+        recording: false, last_tick: 0, first_tick: 0, over: false,
+        over_time: 0, client_reported: false, departed_count: 0,
+    }
+}
+
+pub fn game_stats_tracker_reset(mut tracker: GameStatsTracker,
+                                tick: i32) {
+    tracker.recording = true
+    tracker.first_tick = tick
+    tracker.last_tick = tick
+    tracker.over = false
+    tracker.client_reported = false
+    tracker.departed_count = 0
+}
+
+pub fn game_stats_tracker_check_game(mut tracker: GameStatsTracker,
+                                     tick: i32) {
+    if !tracker.recording || tick < tracker.last_tick {
+        game_stats_tracker_reset(mut tracker, tick)
+    }
+    tracker.last_tick = tick
+}
+
+pub fn stats_weapon_is(name: [u8], prefix: [u8]) -> bool {
+    if name.len() < prefix.len() { return false }
+    let mut_index: u64 = 0
+    while mut_index < prefix.len() {
+        let a_raw = name[mut_index]
+        let b_raw = prefix[mut_index]
+        let mut_a = if a_raw == 47 { 92 } else { a_raw }
+        let mut_b = if b_raw == 47 { 92 } else { b_raw }
+        if mut_a >= 65 && mut_a <= 90 { mut_a = mut_a + 32 }
+        if mut_a == 0 || mut_a != mut_b { return false }
+        mut_index += 1
+    }
+    true
+}
+
+pub fn stats_weapon_has(name: [u8], part: [u8]) -> bool {
+    if part.len() == 0 { return true }
+    if name.len() < part.len() { return false }
+    let mut_start: u64 = 0
+    while mut_start + part.len() <= name.len() {
+        let mut_index: u64 = 0
+        let mut_same = true
+        while mut_index < part.len() {
+            if name[mut_start + mut_index] != part[mut_index] {
+                mut_same = false
+                break
+            }
+            mut_index += 1
+        }
+        if mut_same { return true }
+        mut_start += 1
+    }
+    false
+}
+
+pub fn stats_kill_kinds(weapon: [u8]) -> u32 {
+    if weapon.len() == 0 || weapon[0] == 0 { return 0 }
+    let mut_kinds: u32 = 0
+    if stats_weapon_has(weapon, b"melee") {
+        mut_kinds = mut_kinds | MEDAL_KILL_MELEE
+    }
+    if stats_weapon_is(weapon, b"weapons\\sniper rifle\\") {
+        mut_kinds = mut_kinds | MEDAL_KILL_SNIPER
+    }
+    if stats_weapon_is(weapon, b"weapons\\shotgun\\") {
+        mut_kinds = mut_kinds | MEDAL_KILL_SHOTGUN
+    }
+    if stats_weapon_is(weapon, b"weapons\\plasma grenade\\attached") {
+        mut_kinds = mut_kinds | MEDAL_KILL_STICK
+    }
+    mut_kinds
+}
+
+pub fn stats_feed_complete(player: StatsPlayer) -> bool {
+    player.feed_kills.to_i32() == player.kills
+}
+
+pub fn stats_depart_eligible(player: StatsPlayer) -> bool {
+    player.used && (player.kills > 0 || player.deaths > 0 ||
+        player.assists > 0 ||
+        player.last_tick - player.first_tick >= 10 * STATS_TICKS_PER_SECOND)
+}
+
+// stats_count_kill: updates spree/multikill/weapon accounting for a kill
+// that counts (the killer is non-null). Returns the updated player.
+pub fn stats_count_kill(mut killer: StatsPlayer, killer_alive: bool,
+                        definition_index: i32, weapon_name: [u8],
+                        counts: bool, tick: i32) -> StatsPlayer {
+    let mut_kind = stats_kill_kinds(weapon_name)
+    if !killer_alive { mut_kind = mut_kind | MEDAL_KILL_FROM_GRAVE }
+    if counts && killer.used {
+        killer.feed_kills += 1
+        if killer.chain > 0 &&
+            tick - killer.last_kill_tick <= STATS_MULTIKILL_TICKS {
+            killer.chain += 1
+            if killer.chain >= 2 {
+                killer.multikills += 1
+            }
+        } else {
+            killer.chain = 1
+        }
+        killer.last_kill_tick = tick
+        killer.spree += 1
+        if killer.spree > killer.best_spree { killer.best_spree = killer.spree }
+        if weapon_name.len() == 0 || weapon_name[0] == 0 {
+            killer.unknown_weapon_kills += 1
+        } else {
+            let mut_index: i16 = 0
+            let mut_found = false
+            while mut_index < killer.weapon_count {
+                if killer.weapons[mut_index.to_u64()].definition_index ==
+                    definition_index {
+                    killer.weapons[mut_index.to_u64()].kills += 1
+                    mut_found = true
+                    break
+                }
+                mut_index += 1
+            }
+            if !mut_found {
+                if killer.weapon_count == STATS_MAXIMUM_PLAYER_WEAPONS.to_i16() {
+                    killer.unknown_weapon_kills += 1
+                } else {
+                    killer.weapons[killer.weapon_count.to_u64()] = StatsWeapon {
+                        definition_index: definition_index, kills: 1,
+                    }
+                    killer.weapon_count += 1
+                }
+            }
+        }
+    }
+    killer
+}
+
+pub fn stats_player_died_reset_sprees(mut dead: StatsPlayer) -> StatsPlayer {
+    dead.deaths += 1
+    dead.spree = 0
+    dead.chain = 0
+    dead
+}
+
+pub fn stats_game_extra_sources(host: bool) -> (str, str, str, str, str) {
+    if host { ("host", "host", "host", "host", "host") }
+    else { ("synced", "synced", "feed", "feed", "synced") }
+}
+
+pub fn stats_line_full(local_player: bool, host: bool,
+                       tracked_used: bool, tracked_delta: bool,
+                       platform_known: bool) -> bool {
+    if local_player { return true }
+    host && ((tracked_used && tracked_delta) || platform_known)
+}
+
+pub fn stats_player_multikills(player: StatsPlayer,
+                               game_multikills: i16) -> i16 {
+    if stats_feed_complete(player) { player.multikills }
+    else { game_multikills }
+}
+
+test "game stats weapon classification and kill accounting" {
+    assert stats_weapon_is(b"weapons/sniper rifle/sniper", b"weapons\\sniper rifle\\")
+    assert stats_weapon_is(b"Weapons\\Shotgun\\shotgun", b"weapons\\shotgun\\")
+    assert stats_weapon_has(b"weapons\\melee\\melee", b"melee")
+    assert stats_kill_kinds(b"weapons\\sniper rifle\\sniper") ==
+        MEDAL_KILL_SNIPER
+    assert stats_kill_kinds(b"weapons\\plasma grenade\\attached") ==
+        MEDAL_KILL_STICK
+    assert stats_kill_kinds(b"") == 0
+    let player = stats_player_new()
+    player.used = true
+    player.identifier = 1
+    player.first_tick = 0
+    player.last_tick = 300
+    player.kills = 2
+    assert stats_depart_eligible(player)
+    let first = stats_count_kill(mut player, true, 10,
+        b"weapons\\pistol\\pistol", true, 100)
+    assert first.feed_kills == 1 && first.spree == 1 && first.chain == 1
+    assert first.weapon_count == 1
+    assert first.weapons[0].kills == 1
+    let second = stats_count_kill(mut first, true, 10,
+        b"weapons\\pistol\\pistol", true, 150)
+    assert second.feed_kills == 2 && second.spree == 2
+    assert second.multikills == 1 && second.chain == 2
+    assert second.weapons[0].kills == 2
+    let third = stats_count_kill(mut second, false, -1, b"", true, 400)
+    assert third.unknown_weapon_kills == 1 && third.chain == 1
+    let dead = stats_player_died_reset_sprees(mut third)
+    assert dead.deaths == 1 && dead.spree == 0 && dead.chain == 0
+    assert !stats_depart_eligible(stats_player_new())
+}
+
+test "game stats tracker lines and sources" {
+    let tracker = game_stats_tracker_new()
+    game_stats_tracker_check_game(mut tracker, 100)
+    assert tracker.recording && tracker.first_tick == 100
+    assert tracker.last_tick == 100
+    game_stats_tracker_check_game(mut tracker, 120)
+    assert tracker.last_tick == 120 && tracker.first_tick == 100
+    game_stats_tracker_check_game(mut tracker, 50)
+    assert tracker.last_tick == 50 && tracker.first_tick == 50
+    assert stats_line_full(true, false, false, false, false)
+    assert stats_line_full(false, true, true, true, false)
+    assert !stats_line_full(false, false, true, true, true)
+    assert stats_line_full(false, true, false, false, true)
+    let (a, b, c, d, e) = stats_game_extra_sources(true)
+    assert a == "host" && b == "host" && c == "host" && d == "host" &&
+        e == "host"
+    let (a2, b2, c2, d2, e2) = stats_game_extra_sources(false)
+    assert a2 == "synced" && c2 == "feed" && e2 == "synced"
+    let player = stats_player_new()
+    player.used = true
+    player.feed_kills = 2
+    player.kills = 2
+    player.multikills = 1
+    assert stats_player_multikills(player, 9) == 1
+    player.feed_kills = 1
+    assert stats_player_multikills(player, 9) == 9
+}

@@ -500,6 +500,190 @@ pub fn damage_request_defaults(definition_index: i32) -> DamageDefinition {
     DamageDefinition { side_effect: 0, category: 0, flags: 0 }
 }
 
+pub const DAMAGE_OBJECT_FLAG_MELEE_INHIBITED: u32 = 1 << 8
+pub const DAMAGE_OBJECT_FLAG_RANGED_INHIBITED: u32 = 1 << 9
+pub const DAMAGE_OBJECT_FLAG_WALKING_INHIBITED: u32 = 1 << 10
+pub const DAMAGE_OBJECT_FLAG_CANNOT_HOLD_WEAPON: u32 = 1 << 11
+pub const DAMAGE_OBJECT_FLAG_SHIELD_CHARGING: u32 = 1 << 13
+pub const DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD: u32 = 1 << 5
+pub const DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_SILENT: u32 = 1 << 6
+pub const DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_NO_STATS: u32 = 1 << 14
+
+@repr(C) @derive(Copy)
+pub struct DamageRequestDefaults {
+    definition_index: i32,
+    material_type: i16,
+    owner_player_index: i32,
+    owner_object_index: i32,
+    owner_team_index: i16,
+    cluster_index: i16,
+    bonus: i16,
+    scale: f32,
+    multiplier: f32,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DamageOwnerIndices {
+    owner_player_index: i32,
+    owner_object_index: i32,
+    player_cleared: bool,
+    object_cleared: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DamageShieldUpdate {
+    shield_vitality: f32,
+    shield_charging: bool,
+    shield_over_charging: bool,
+}
+
+pub fn damage_data_new_defaults(definition_index: i32)
+    -> DamageRequestDefaults {
+    DamageRequestDefaults {
+        definition_index: definition_index, material_type: -1,
+        owner_player_index: -1, owner_object_index: -1,
+        owner_team_index: -1, cluster_index: -1, bonus: -1,
+        scale: 1.0, multiplier: 1.0, flags: 0,
+    }
+}
+
+pub fn damage_data_validate_owner(owner_player_index: i32,
+                                  player_exists: bool,
+                                  owner_object_index: i32,
+                                  object_exists: bool)
+    -> DamageOwnerIndices {
+    let result = DamageOwnerIndices {
+        owner_player_index: owner_player_index,
+        owner_object_index: owner_object_index,
+        player_cleared: false, object_cleared: false,
+    }
+    if owner_player_index != -1 && !player_exists {
+        result.owner_player_index = -1
+        result.player_cleared = true
+    }
+    if owner_object_index != -1 && !object_exists {
+        result.owner_object_index = -1
+        result.object_cleared = true
+    }
+    result
+}
+
+pub fn damage_can_take_damage_flags(damage_flags: u32,
+                                    can_take: bool) -> u32 {
+    if can_take { damage_flags & (0xffffffffu32 ^ DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE) }
+    else { damage_flags | DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE }
+}
+
+pub fn damage_ranged_attack_inhibited_flags(damage_flags: u32,
+                                            inhibited: bool) -> u32 {
+    if inhibited { damage_flags | DAMAGE_OBJECT_FLAG_RANGED_INHIBITED }
+    else { damage_flags & (0xffffffffu32 ^ DAMAGE_OBJECT_FLAG_RANGED_INHIBITED) }
+}
+
+pub fn damage_melee_attack_inhibited_flags(damage_flags: u32,
+                                           inhibited: bool) -> u32 {
+    if inhibited { damage_flags | DAMAGE_OBJECT_FLAG_MELEE_INHIBITED }
+    else { damage_flags & (0xffffffffu32 ^ DAMAGE_OBJECT_FLAG_MELEE_INHIBITED) }
+}
+
+// damage_material_type_error: valid material indices are [0, 31).
+pub fn damage_material_type_valid(material_type: i16) -> bool {
+    material_type >= 0 && material_type < 31
+}
+
+// object_get_maximum_*_vitality: difficulty team value scales the object's
+// maximum unless ignore_difficulty.
+pub fn damage_maximum_vitality(maximum: f32, ignore_difficulty: bool,
+                               difficulty_team_value: f32) -> f32 {
+    if ignore_difficulty { maximum } else { maximum * difficulty_team_value }
+}
+
+// object_damage_aftermath impulse acceleration: direction.t += .45,
+// normalized and scaled by instantaneous acceleration * object acceleration
+// scale / 30.
+pub fn damage_impulse_acceleration(direction: CameraVector3,
+                                   instantaneous_acceleration: f32,
+                                   object_acceleration_scale: f32,
+                                   sputnik_scale: f32) -> CameraVector3 {
+    let adjusted = cam_vector3(direction.i, direction.j, direction.k + 0.45)
+    let (normalized, magnitude) = cam_vec_normalize(adjusted)
+    if magnitude == 0.0 { return cam_zero_vector() }
+    let scale = instantaneous_acceleration * object_acceleration_scale *
+        (1.0 / 30.0) * sputnik_scale
+    cam_vec_scale(normalized, scale)
+}
+
+// object_damage_update shield recharge/overcharge tick.
+pub fn damage_shield_update_step(shield_vitality: f32,
+                                 maximum_shield_vitality: f32,
+                                 dead: bool, game_engine_running: bool,
+                                 over_charging: bool) -> DamageShieldUpdate {
+    let result = DamageShieldUpdate {
+        shield_vitality: shield_vitality,
+        shield_charging: false, shield_over_charging: over_charging,
+    }
+    if max_shield_zero(maximum_shield_vitality) || dead { return result }
+    if over_charging {
+        let next = shield_vitality + 0.033333335
+        if next >= 3.0 {
+            result.shield_vitality = 3.0
+            result.shield_over_charging = false
+            result.shield_charging = false
+        } else {
+            result.shield_vitality = next
+            result.shield_charging = true
+        }
+    } else if shield_vitality > 1.0 && game_engine_running {
+        result.shield_vitality = shield_vitality
+        result.shield_charging = true
+    }
+    result
+}
+
+fn max_shield_zero(maximum: f32) -> bool {
+    !(maximum > 0.0)
+}
+
+// object_damage_update recharge point increment: +1/30 per tick up to 1.
+pub fn damage_shield_recharge_step(shield_vitality: f32,
+                                   recharge_delay_ticks: i16) -> f32 {
+    if recharge_delay_ticks > 0 { return shield_vitality }
+    let mut_value = shield_vitality + 0.033333335
+    if mut_value > 1.0 { mut_value = 1.0 }
+    mut_value
+}
+
+// object_damage_update act-of-god kill flags: one of the kill bits requests
+// a kill damage event and all three bits then clear.
+pub fn damage_act_of_god_step(damage_flags: u32, dead: bool)
+    -> (bool, bool, bool, u32) {
+    let kill = (damage_flags & (DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD |
+        DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_SILENT |
+        DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_NO_STATS)) != 0
+    let silent = (damage_flags & DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_SILENT) != 0
+    let no_stats = (damage_flags &
+        DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_NO_STATS) != 0
+    let clears = DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD |
+        DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_SILENT |
+        DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_NO_STATS
+    (kill && !dead, silent, no_stats, damage_flags & (0xffffffffu32 ^ clears))
+}
+
+// damage effect request selection for an area effect: whether the hit is
+// within the effect radius and its falloff scale.
+pub fn damage_area_falloff(distance: f32, radius: f32,
+                          lower_bound: f32, upper_bound: f32)
+    -> (bool, f32) {
+    if !(radius > 0.0) || distance > radius { return (false, 0.0) }
+    if radius <= lower_bound { return (true, 1.0) }
+    let scale = if distance <= lower_bound { 1.0 }
+        else if distance >= upper_bound { 0.0 }
+        else { 1.0 - (distance - lower_bound) /
+            (upper_bound - lower_bound) }
+    (true, cam_pin(scale, 0.0, 1.0))
+}
+
 test "damage vitality init, restore, overcharge and depletion" {
     let state = damage_initialize_vitality(100.0, 50.0)
     assert state.body_vitality == 1.0 && state.shield_vitality == 1.0
@@ -696,4 +880,60 @@ test "damage body applies friendly resistance, headshots and depletion" {
     assert damaged.body_damaged_effect
     assert (damaged.state.damage_flags &
         DAMAGE_OBJECT_FLAG_PASSED_BODY_THRESHOLD) != 0
+}
+
+test "damage owner validation, flags and shield update" {
+    let defaults = damage_data_new_defaults(42)
+    assert defaults.definition_index == 42 && defaults.material_type == -1
+    assert defaults.owner_player_index == -1 &&
+        defaults.owner_object_index == -1 && defaults.scale == 1.0 &&
+        defaults.multiplier == 1.0
+    let validate = damage_data_validate_owner(5, false, 9, true)
+    assert validate.owner_player_index == -1 && validate.player_cleared
+    assert validate.owner_object_index == 9 && !validate.object_cleared
+    let both = damage_data_validate_owner(5, true, 9, false)
+    assert both.owner_player_index == 5 && !both.player_cleared
+    assert both.owner_object_index == -1 && both.object_cleared
+    assert (damage_can_take_damage_flags(0, false) &
+        DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE) != 0
+    assert (damage_can_take_damage_flags(0xffffffff, true) &
+        DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE) == 0
+    assert (damage_ranged_attack_inhibited_flags(0, true) &
+        DAMAGE_OBJECT_FLAG_RANGED_INHIBITED) != 0
+    assert (damage_melee_attack_inhibited_flags(0xffffffff, false) &
+        DAMAGE_OBJECT_FLAG_MELEE_INHIBITED) == 0
+    assert damage_material_type_valid(0)
+    assert damage_material_type_valid(30)
+    assert !damage_material_type_valid(31)
+    assert !damage_material_type_valid(-1)
+    assert damage_maximum_vitality(100.0, false, 1.5) == 150.0
+    assert damage_maximum_vitality(100.0, true, 1.5) == 100.0
+    let impulse = damage_impulse_acceleration(cam_vector3(1.0, 0.0, 0.0),
+        30.0, 1.0, 1.0)
+    assert impulse.i > 0.8 && impulse.k > 0.3
+    let zero_impulse = damage_impulse_acceleration(cam_vector3(0.0, 0.0, -0.45),
+        30.0, 1.0, 1.0)
+    assert zero_impulse.i == 0.0 && zero_impulse.j == 0.0 &&
+        zero_impulse.k == 0.0
+    let update = damage_shield_update_step(1.0, 50.0, false, true, false)
+    assert update.shield_vitality == 1.0 && !update.shield_charging
+    let over = damage_shield_update_step(2.99, 50.0, false, true, true)
+    assert over.shield_vitality == 3.0 && !over.shield_over_charging
+    let over_mid = damage_shield_update_step(2.0, 50.0, false, true, true)
+    assert over_mid.shield_vitality > 2.0 && over_mid.shield_charging
+    let no_shield = damage_shield_update_step(0.0, 0.0, false, true, false)
+    assert no_shield.shield_vitality == 0.0 && !no_shield.shield_charging
+    assert std.f32.abs(damage_shield_recharge_step(0.5, 0) - 0.53333336) <
+        0.0001
+    assert damage_shield_recharge_step(0.99, 0) == 1.0
+    assert damage_shield_recharge_step(0.5, 3) == 0.5
+    let god = damage_act_of_god_step(DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD |
+        DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_SILENT, false)
+    assert god.0 && god.1 && !god.2 && (god.3 & 0xe0) == 0
+    assert !damage_act_of_god_step(DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD,
+        true).0
+    assert damage_area_falloff(5.0, 10.0, 2.0, 8.0) == (true, 0.5)
+    assert damage_area_falloff(20.0, 10.0, 2.0, 8.0) == (false, 0.0)
+    assert damage_area_falloff(1.0, 10.0, 2.0, 8.0) == (true, 1.0)
+    assert damage_area_falloff(9.0, 10.0, 2.0, 8.0) == (true, 0.0)
 }

@@ -1,0 +1,289 @@
+namespace chupa.halo
+
+// Oddball engine policy: ball types, ownership/availability, timed scoring,
+// trait lookup and ball reset timers (port of
+// games/halo/multiplayer/game_engine_oddball.c). Scenario flag search,
+// object spawning, messages and network state I/O stay host boundaries.
+
+pub const ODDBALL_MAXIMUM_BALLS: i32 = 16
+pub const ODDBALL_START_ANNOUNCEMENT_TICKS: i32 = 60
+pub const ODDBALL_SPAWN_DELAY_TICKS: i32 = 450
+pub const ODDBALL_UNTOUCHED_RESET_TICKS: i32 = 1200
+pub const ODDBALL_SCORE_TICKS_PER_UNIT: i32 = 1800
+pub const ODDBALL_SCORE_WARNING_TICKS: i32 = 150
+pub const ODDBALL_MAXIMUM_BALLS_FOR_RESET_SOUND: i32 = 2
+pub const ODDBALL_TICKS_PER_SECOND: i32 = 30
+pub const ODDBALL_WEAPON_TOUCHED_BIT: i32 = 6
+pub const ODDBALL_TEST_FLAG_RASTERIZE_SCORE: i32 = 1
+
+pub const ODDBALL_BALL_NORMAL: i32 = 0
+pub const ODDBALL_BALL_MAGIC: i32 = 1
+pub const ODDBALL_BALL_TERMINATOR: i32 = 2
+
+pub const ODDBALL_TRAIT_NONE: i32 = 0
+pub const ODDBALL_TRAIT_INVISIBLE: i32 = 1
+pub const ODDBALL_TRAIT_EXTRA_DAMAGE: i32 = 2
+pub const ODDBALL_TRAIT_DAMAGE_RESISTANT: i32 = 3
+
+@repr(C) @derive(Copy)
+pub struct OddballGlobals {
+    score_to_win: i32,
+    team_score: [i32; 32],
+    individual_score: [i32; 32],
+    ball_spawn_timer: [i32; 16],
+    current_ball_owner: [i32; 16],
+}
+
+pub fn oddball_globals_new() -> OddballGlobals {
+    OddballGlobals {
+        score_to_win: 0, team_score: [0; 32],
+        individual_score: [0; 32], ball_spawn_timer: [0; 16],
+        current_ball_owner: [-1; 16],
+    }
+}
+
+pub fn oddball_ball_transfer_by_killing(ball_type: i32) -> bool {
+    ball_type > ODDBALL_BALL_NORMAL && ball_type <= ODDBALL_BALL_TERMINATOR
+}
+
+pub fn oddball_accumulate_score_by_time(ball_type: i32) -> bool {
+    ball_type != ODDBALL_BALL_TERMINATOR
+}
+
+pub fn oddball_terminator_scoring_rules(ball_type: i32) -> bool {
+    ball_type == ODDBALL_BALL_TERMINATOR
+}
+
+pub fn oddball_initialize_for_new_map(score_to_win: i32, ball_type: i32)
+    -> OddballGlobals {
+    let globals = oddball_globals_new()
+    globals.score_to_win = if oddball_accumulate_score_by_time(ball_type) {
+        score_to_win * ODDBALL_SCORE_TICKS_PER_UNIT
+    } else { score_to_win }
+    globals
+}
+
+pub fn oddball_player_has_ball(globals: OddballGlobals, player_index: i32,
+                               ball_spawn_count: i32) -> bool {
+    let limit = if ball_spawn_count > ODDBALL_MAXIMUM_BALLS {
+        ODDBALL_MAXIMUM_BALLS
+    } else { ball_spawn_count }
+    let mut_index: i32 = 0
+    while mut_index < limit {
+        if globals.current_ball_owner[mut_index.to_u64()] == player_index {
+            return true
+        }
+        mut_index += 1
+    }
+    false
+}
+
+pub fn oddball_ball_available(globals: OddballGlobals,
+                              ball_spawn_count: i32) -> bool {
+    let limit = if ball_spawn_count > ODDBALL_MAXIMUM_BALLS {
+        ODDBALL_MAXIMUM_BALLS
+    } else { ball_spawn_count }
+    let mut_index: i32 = 0
+    while mut_index < limit {
+        if globals.ball_spawn_timer[mut_index.to_u64()] == 0 &&
+            globals.current_ball_owner[mut_index.to_u64()] == -1 {
+            return true
+        }
+        mut_index += 1
+    }
+    false
+}
+
+pub fn oddball_player_ball_count(globals: OddballGlobals,
+                                 player_index: i32,
+                                 ball_spawn_count: i32) -> i32 {
+    let limit = if ball_spawn_count > ODDBALL_MAXIMUM_BALLS {
+        ODDBALL_MAXIMUM_BALLS
+    } else { ball_spawn_count }
+    let mut_count: i32 = 0
+    let mut_index: i32 = 0
+    while mut_index < limit {
+        if globals.current_ball_owner[mut_index.to_u64()] == player_index {
+            mut_count += 1
+        }
+        mut_index += 1
+    }
+    mut_count
+}
+
+@repr(C) @derive(Copy)
+pub struct OddballScoreOutcome {
+    team_score: i32,
+    individual_score: i32,
+    game_ended: bool,
+    warning_30_seconds: bool,
+    warning_60_seconds: bool,
+}
+
+// oddball_add_score: increments player/team scores and reports warning
+// crossings and end of game at score_to_win.
+pub fn oddball_add_score(mut globals: OddballGlobals, player_slot: i32,
+                         team_index: i32) -> OddballScoreOutcome {
+    let outcome = OddballScoreOutcome {
+        team_score: 0, individual_score: 0, game_ended: false,
+        warning_30_seconds: false, warning_60_seconds: false,
+    }
+    if player_slot < 0 || player_slot >= 32 ||
+        team_index < 0 || team_index >= 32 {
+        return outcome
+    }
+    globals.individual_score[player_slot.to_u64()] += 1
+    globals.team_score[team_index.to_u64()] += 1
+    outcome.individual_score = globals.individual_score[player_slot.to_u64()]
+    outcome.team_score = globals.team_score[team_index.to_u64()]
+    let difference = globals.score_to_win - outcome.team_score
+    if difference == 30 * ODDBALL_TICKS_PER_SECOND {
+        outcome.warning_30_seconds = true
+    }
+    if difference == 60 * ODDBALL_TICKS_PER_SECOND {
+        outcome.warning_60_seconds = true
+    }
+    outcome.game_ended = outcome.team_score >= globals.score_to_win
+    outcome
+}
+
+pub fn oddball_test_flag(flag: i32, ball_type: i32) -> bool {
+    flag == ODDBALL_TEST_FLAG_RASTERIZE_SCORE &&
+        oddball_terminator_scoring_rules(ball_type)
+}
+
+pub fn oddball_test_trait(player_index: i32, trait: i32,
+                          has_ball: bool, trait_with_ball: i32,
+                          trait_without_ball: i32) -> bool {
+    if trait == ODDBALL_TRAIT_NONE { return false }
+    if has_ball { trait == trait_with_ball }
+    else { trait == trait_without_ball }
+}
+
+pub fn oddball_ball_spawn_delay_total(ball_spawn_count: i32) -> i32 {
+    if ball_spawn_count < 0 { 0 }
+    else { ball_spawn_count * ODDBALL_SPAWN_DELAY_TICKS }
+}
+
+pub fn oddball_reset_sound_plays(ball_spawn_count: i32) -> bool {
+    ball_spawn_count <= ODDBALL_MAXIMUM_BALLS_FOR_RESET_SOUND
+}
+
+// oddball_engine_player_killed_player's transfer ownership policy.
+// Returns (new globals, scoring player index, transferred ball index).
+pub fn oddball_player_killed_transfer(mut globals: OddballGlobals,
+                                      killing_player_index: i32,
+                                      dead_player_index: i32,
+                                      friendly_fire: bool,
+                                      ball_type: i32,
+                                      ball_spawn_count: i32,
+                                      game_can_score: bool)
+    -> (OddballGlobals, i32, i32) {
+    if !oddball_ball_transfer_by_killing(ball_type) ||
+        dead_player_index == -1 || killing_player_index == -1 ||
+        friendly_fire {
+        return (globals, -1, -1)
+    }
+    let scorer = if oddball_player_has_ball(globals, dead_player_index,
+            ball_spawn_count) {
+        killing_player_index
+    } else if oddball_player_has_ball(globals, killing_player_index,
+            ball_spawn_count) {
+        killing_player_index
+    } else if oddball_ball_available(globals, ball_spawn_count) {
+        killing_player_index
+    } else { -1 }
+    let limit = if ball_spawn_count > ODDBALL_MAXIMUM_BALLS {
+        ODDBALL_MAXIMUM_BALLS
+    } else { ball_spawn_count }
+    let mut_capture: i32 = -1
+    let mut_index: i32 = 0
+    while mut_index < limit {
+        if globals.ball_spawn_timer[mut_index.to_u64()] == 0 &&
+            mut_capture == -1 &&
+            globals.current_ball_owner[mut_index.to_u64()] == -1 {
+            mut_capture = mut_index
+        }
+        if globals.current_ball_owner[mut_index.to_u64()] ==
+            dead_player_index {
+            mut_capture = mut_index
+            break
+        }
+        mut_index += 1
+    }
+    if mut_capture != -1 {
+        globals.current_ball_owner[mut_capture.to_u64()] =
+            killing_player_index
+    }
+    let mut_index2: i32 = 0
+    while mut_index2 < limit {
+        if globals.current_ball_owner[mut_index2.to_u64()] ==
+            dead_player_index {
+            globals.current_ball_owner[mut_index2.to_u64()] = -1
+        }
+        mut_index2 += 1
+    }
+    let should_score = oddball_terminator_scoring_rules(ball_type) &&
+        game_can_score
+    (globals, if should_score { scorer } else { -1 }, mut_capture)
+}
+
+test "oddball ball types and availability" {
+    assert oddball_ball_transfer_by_killing(ODDBALL_BALL_MAGIC)
+    assert oddball_ball_transfer_by_killing(ODDBALL_BALL_TERMINATOR)
+    assert !oddball_ball_transfer_by_killing(ODDBALL_BALL_NORMAL)
+    assert !oddball_accumulate_score_by_time(ODDBALL_BALL_TERMINATOR)
+    assert oddball_accumulate_score_by_time(ODDBALL_BALL_NORMAL)
+    assert oddball_terminator_scoring_rules(ODDBALL_BALL_TERMINATOR)
+    let globals = oddball_globals_new()
+    globals.ball_spawn_timer[0] = 450
+    globals.ball_spawn_timer[1] = 450
+    assert !oddball_player_has_ball(globals, 1, 2)
+    assert !oddball_ball_available(globals, 2)
+    globals.ball_spawn_timer[0] = 0
+    globals.current_ball_owner[0] = -1
+    assert oddball_ball_available(globals, 1)
+    globals.current_ball_owner[1] = 3
+    assert oddball_player_has_ball(globals, 3, 2)
+    assert oddball_player_ball_count(globals, 3, 2) == 1
+    assert oddball_ball_spawn_delay_total(3) == 1350
+    assert oddball_reset_sound_plays(2) && !oddball_reset_sound_plays(3)
+    assert oddball_test_flag(1, ODDBALL_BALL_TERMINATOR)
+    assert !oddball_test_flag(1, ODDBALL_BALL_NORMAL)
+    assert oddball_test_trait(1, ODDBALL_TRAIT_EXTRA_DAMAGE, true, 2, 3)
+    assert oddball_test_trait(1, ODDBALL_TRAIT_EXTRA_DAMAGE, false, 2, 2)
+    assert !oddball_test_trait(1, ODDBALL_TRAIT_NONE, true, 2, 2)
+}
+
+test "oddball scoring timers and transfer" {
+    let globals = oddball_initialize_for_new_map(2, ODDBALL_BALL_NORMAL)
+    assert globals.score_to_win == 3600
+    let outcome = oddball_add_score(mut globals, 5, 1)
+    assert outcome.individual_score == 1 && outcome.team_score == 1
+    assert !outcome.game_ended
+    let term = oddball_initialize_for_new_map(2, ODDBALL_BALL_TERMINATOR)
+    assert term.score_to_win == 2
+    let end = oddball_add_score(mut term, 0, 0)
+    let end2 = oddball_add_score(mut term, 0, 0)
+    assert !end.game_ended && end2.game_ended
+    let warning = oddball_initialize_for_new_map(61, ODDBALL_BALL_NORMAL)
+    // score_to_win = 61*1800; first score leaves 109800; set 30s warning:
+    warning.score_to_win = 900 + 1
+    let warn = oddball_add_score(mut warning, 0, 0)
+    assert warn.warning_30_seconds
+    let transfer = oddball_globals_new()
+    transfer.current_ball_owner[0] = 2
+    let (after, scorer, capture) = oddball_player_killed_transfer(
+        mut transfer, 3, 2, false, ODDBALL_BALL_TERMINATOR, 2, true)
+    assert scorer == 3 && capture == 0
+    assert after.current_ball_owner[0] == 3
+    let (_, magic_scorer, _) = oddball_player_killed_transfer(
+        mut after, 3, 2, false, ODDBALL_BALL_MAGIC, 2, true)
+    assert magic_scorer == -1
+    let friendly = oddball_player_killed_transfer(mut after, 3, 2, true,
+        ODDBALL_BALL_TERMINATOR, 2, true)
+    assert friendly.1 == -1
+    let normal = oddball_player_killed_transfer(mut after, 3, 2, false,
+        ODDBALL_BALL_NORMAL, 2, true)
+    assert normal.1 == -1
+}

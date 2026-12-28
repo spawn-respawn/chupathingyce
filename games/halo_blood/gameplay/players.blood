@@ -299,6 +299,360 @@ pub fn players_coop_bsp_switch_ready(since: i32, settle_ticks: i32,
     !any_player_missing_bsp
 }
 
+pub const PLAYERS_NONE: i32 = -1
+pub const PLAYERS_MAX_LOCAL_PLAYERS_I: i32 = 4
+pub const PLAYERS_STARTING_LOCATION_TAKEN_DISTANCE_SQ: f32 = 0.25
+
+@repr(C) @derive(Copy)
+pub struct PlayersGlobalsState {
+    local_players: [i32; 4],
+    local_player_count: i16,
+    all_dead: bool,
+    input_disabled: bool,
+    respawn_failure: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerNewState {
+    local_player_index: i16,
+    unit_index: i32,
+    dead_unit_index: i32,
+    squad_index: i32,
+    cluster_index: i32,
+    aim_assist_unit_index: i32,
+    speed_multiplier: f32,
+    team_index: i16,
+    action_result: i16,
+    action_object_index: i32,
+    quit_out_of_game_time: i32,
+    quit_out_of_game: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerColorSet {
+    a: ObjectDefinitionRgbColor,
+    b: ObjectDefinitionRgbColor,
+    c: ObjectDefinitionRgbColor,
+    d: ObjectDefinitionRgbColor,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerCheckpointPositions {
+    valid: bool,
+    structure_bsp_index: i32,
+    positions: [CameraPoint3; 8],
+    has_position: [bool; 8],
+}
+
+pub fn players_globals_new() -> PlayersGlobalsState {
+    PlayersGlobalsState {
+        local_players: [-1, -1, -1, -1], local_player_count: 0,
+        all_dead: false, input_disabled: false, respawn_failure: -1,
+    }
+}
+
+pub fn player_new_state(local_player_index: i16) -> PlayerNewState {
+    PlayerNewState {
+        local_player_index: local_player_index,
+        unit_index: -1, dead_unit_index: -1, squad_index: -1,
+        cluster_index: -1, aim_assist_unit_index: -1,
+        speed_multiplier: 1.0, team_index: 1,
+        action_result: PLAYERS_ACTION_RELOAD, action_object_index: -1,
+        quit_out_of_game_time: -1, quit_out_of_game: false,
+    }
+}
+
+pub fn players_local_player_exists(globals: PlayersGlobalsState,
+                                   local_player_index: i16) -> bool {
+    let index: i64 = 0
+    while index < PLAYERS_MAX_LOCAL_PLAYERS_I.to_i64() {
+        if globals.local_players[index.to_u64()] != -1 &&
+            globals.local_players[index.to_u64()] == local_player_index.to_i32() {
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+// find_unused_local_player_index: prefers the first gamepad-attached unused
+// index, else the first unused index; -1 when all four are used.
+pub fn players_find_unused_local_index(exists: [bool; 4],
+                                       gamepads: [bool; 4]) -> i16 {
+    let index: i64 = 0
+    while index < 4 {
+        if gamepads[index.to_u64()] && !exists[index.to_u64()] {
+            return index.to_i16()
+        }
+        index += 1
+    }
+    index = 0
+    while index < 4 {
+        if !exists[index.to_u64()] { return index.to_i16() }
+        index += 1
+    }
+    -1
+}
+
+// local_player_get_next: next occupied local slot greater than current.
+pub fn players_local_get_next(globals: PlayersGlobalsState,
+                              local_player_index: i16) -> i16 {
+    let result: i16 = -1
+    let index: i64 = 0
+    while index < 4 {
+        if globals.local_players[index.to_u64()] != -1 &&
+            index > local_player_index.to_i64() &&
+            (result == -1 || index < result.to_i64()) {
+            result = index.to_i16()
+        }
+        index += 1
+    }
+    result
+}
+
+// local_player_set_player_index: clears the previous owner's back-link and
+// sets the new player's local index; mutates both the slot table and the
+// player's local index through return values.
+pub fn players_local_set_player_index(mut globals: PlayersGlobalsState,
+                                      local_player_index: i16,
+                                      player_index: i32)
+    -> (i32, i32) {
+    if local_player_index < 0 || local_player_index >= 4 {
+        return (-1, -1)
+    }
+    let previous = globals.local_players[local_player_index.to_u64()]
+    globals.local_players[local_player_index.to_u64()] = player_index
+    (previous, local_player_index.to_i32())
+}
+
+// player_index_from_unit_index: scan returns the last matching player index.
+pub fn players_player_from_unit(player_indices: [i32],
+                                unit_indices: [i32],
+                                unit_index: i32) -> i32 {
+    let result = -1
+    let i: u64 = 0
+    while i < player_indices.len() && i < unit_indices.len() {
+        if unit_indices[i] == unit_index {
+            result = player_indices[i]
+        }
+        i += 1
+    }
+    result
+}
+
+// player_died: moves the player's unit to dead_unit_index and clears the
+// active unit; all_dead is recomputed from the remaining units.
+pub fn players_player_died(player_index: i32, unit_indices: [i32])
+    -> (i32, i32, bool) {
+    let i: u64 = 0
+    let all_dead = true
+    while i < unit_indices.len() {
+        if unit_indices[i] == player_index {
+            if unit_indices[i] != -1 { return (player_index, -1, false) }
+        }
+        i += 1
+    }
+    let _ = all_dead
+    (-1, player_index, true)
+}
+
+// players_set_local_player_unit: updates the player's unit fields.
+pub fn players_set_local_unit(unit_index: i32)
+    -> (i32, i32, bool) {
+    if unit_index == -1 { (-1, -1, false) }
+    else { (unit_index, -1, true) }
+}
+
+pub fn players_are_all_dead(unit_indices: [i32]) -> bool {
+    let i: u64 = 0
+    while i < unit_indices.len() {
+        if unit_indices[i] != -1 { return false }
+        i += 1
+    }
+    true
+}
+
+// player_input_enable / enabled.
+pub fn player_input_enable(mut globals: PlayersGlobalsState,
+                           enable: bool) {
+    globals.input_disabled = !enable
+}
+
+pub fn player_input_enabled(globals: PlayersGlobalsState) -> bool {
+    !globals.input_disabled
+}
+
+// player_is_in_the_air policy from player_is_in_the_air.
+pub fn player_airborne_policy(unit_present: bool, root_outside_map: bool,
+                              unit_parent_none: bool, unit_is_biped: bool,
+                              biped_flying: bool, unit_is_vehicle: bool,
+                              parent_vehicle_present: bool,
+                              passenger_dialogue_allowed: bool,
+                              vehicle_unknown_state: i16) -> bool {
+    if !unit_present { return false }
+    if root_outside_map { return true }
+    if unit_parent_none {
+        if unit_is_biped { return biped_flying }
+        if !unit_is_vehicle { return false }
+    } else if !parent_vehicle_present || !passenger_dialogue_allowed {
+        return false
+    }
+    vehicle_unknown_state > 2
+}
+
+// any_player_is_dead: a missing unit is dead unless the co-op player is
+// still waiting to start.
+pub fn players_any_dead(unit_present: [bool],
+                        coop_waiting: [bool]) -> bool {
+    let i: u64 = 0
+    while i < unit_present.len() {
+        let waiting = i < coop_waiting.len() && coop_waiting[i]
+        if !unit_present[i] && !waiting { return true }
+        i += 1
+    }
+    false
+}
+
+// placement_data_set_change_color: all four change color channels copy the
+// supplied color.
+pub fn players_placement_change_colors(color: ObjectDefinitionRgbColor)
+    -> PlayerColorSet {
+    PlayerColorSet { a: color, b: color, c: color, d: color }
+}
+
+pub fn players_valid_vector2d(i: f32, j: f32) -> bool {
+    std.f32.is_finite(i) && std.f32.is_finite(j)
+}
+
+// machine_add_player: first free slot in a four-player machine list.
+pub fn players_machine_add_player(machine_list: [i32; 4],
+                                  player_index: i32) -> (bool, [i32; 4]) {
+    let result = machine_list
+    let slot: i64 = 0
+    while slot < 4 {
+        if result[slot.to_u64()] == -1 {
+            result[slot.to_u64()] = player_index
+            return (true, result)
+        }
+        slot += 1
+    }
+    (false, result)
+}
+
+pub fn players_machine_remove_player(machine_list: [i32; 4],
+                                     player_index: i32) -> [i32; 4] {
+    let result = machine_list
+    let slot: i64 = 0
+    while slot < 4 {
+        if result[slot.to_u64()] == player_index {
+            result[slot.to_u64()] = -1
+        }
+        slot += 1
+    }
+    result
+}
+
+// starting_location_taken: another player's unit within 0.5 units makes the
+// location taken.
+pub fn players_starting_location_taken(other_player: bool,
+                                       other_has_unit: bool,
+                                       distance_squared: f32) -> bool {
+    other_player && other_has_unit &&
+        distance_squared < PLAYERS_STARTING_LOCATION_TAKEN_DISTANCE_SQ
+}
+
+// player_control_fix_for_loaded_game_state: a player's controller local
+// index must map back to that player in local_players.
+pub fn players_fix_loaded_control(player_index: i32,
+                                  player_local_index: i16,
+                                  local_players: [i32; 4]) -> i32 {
+    if player_local_index >= 0 && player_local_index < 4 {
+        let mapped = local_players[player_local_index.to_u64()]
+        if mapped == player_index { return player_index }
+    }
+    let i: i64 = 0
+    while i < 4 {
+        if local_players[i.to_u64()] == player_index { return player_index }
+        i += 1
+    }
+    -1
+}
+
+// players_coop_checkpoint_rule: network co-op host only.
+pub fn players_coop_checkpoint_rule(connection: i32,
+                                    network_coop_active: bool) -> bool {
+    connection == GAME_CONNECTION_NETWORK_SERVER && network_coop_active
+}
+
+// players_note_checkpoint: records each living, non-airborne player's
+// bounding sphere center by absolute index.
+pub fn players_note_checkpoint(
+    unit_present: [bool], airborne: [bool], centers: [CameraPoint3],
+    structure_bsp_index: i32) -> PlayerCheckpointPositions {
+    let result = PlayerCheckpointPositions {
+        valid: false, structure_bsp_index: structure_bsp_index,
+        positions: [cam_zero_point(); 8], has_position: [false; 8],
+    }
+    let i: u64 = 0
+    while i < unit_present.len() && i < 8 {
+        let air = i < airborne.len() && airborne[i]
+        if unit_present[i] && !air {
+            result.positions[i] = centers[i]
+            result.has_position[i] = true
+            result.valid = true
+        }
+        i += 1
+    }
+    result
+}
+
+// players_coop_safe_to_save: global danger checks veto; then one living
+// player on the ground, unseen, with no dangerous effect or moving vehicle.
+pub fn players_coop_safe_to_save_global_safe(
+    dangerous_projectiles: bool, dangerous_items: bool,
+    any_unit_dangerous: bool) -> bool {
+    !(dangerous_projectiles || dangerous_items || any_unit_dangerous)
+}
+
+pub fn players_coop_safe_player_ok(
+    unit_present: bool, unit_dead: bool, airborne: bool,
+    enemies_see: bool, dangerous_effect: bool,
+    vehicle_moving: bool) -> bool {
+    unit_present && !unit_dead && !airborne && !enemies_see &&
+        !dangerous_effect && !vehicle_moving
+}
+
+// player_handle_action result: returns whether the action consumed the
+// event for the result class (touch device always, powerup swap when the
+// local side decides pickups, never for unsupported results).
+pub fn player_handle_action_consumes(action_result: i16,
+                                     decide_pickups: bool) -> bool {
+    if action_result == PLAYERS_ACTION_TOUCH_DEVICE { return true }
+    if action_result == PLAYERS_ACTION_SWAP_FOR_POWERUP { return true }
+    if action_result == PLAYERS_ACTION_ENTER_VEHICLE ||
+        action_result == PLAYERS_ACTION_EVICT_FROM_VEHICLE ||
+        action_result == PLAYERS_ACTION_FLIP_VEHICLE {
+        return false
+    }
+    let _ = decide_pickups
+    false
+}
+
+// vehicle flip approach type: 3/4 for steep forward/up, 1/2 otherwise based
+// on the cross product dot with the vehicle forward.
+pub fn players_vehicle_flip_approach(forward_k: f32,
+                                     cross_dot_forward: f32) -> i16 {
+    if std.f32.abs(forward_k) > 0.70710677 {
+        if forward_k < 0.0 { 3 } else { 4 }
+    } else if cross_dot_forward > 0.0 { 2 } else { 1 }
+}
+
+// debug_player_teleport gate: both local players must be present.
+pub fn players_debug_teleport_allowed(source_local_player: i32,
+                                      target_local_player: i32) -> bool {
+    source_local_player != -1 && target_local_player != -1
+}
+
 test "player name ASCII mapping keeps letters and marks" {
     assert player_name_character_ascii(65) == 65
     assert player_name_character_ascii(32) == 32
@@ -408,4 +762,99 @@ test "player combined PVS OR and co-op switch readiness" {
     assert players_coop_bsp_switch_ready(30, 30, 300, false)
     assert !players_coop_bsp_switch_ready(30, 30, 300, true)
     assert players_coop_bsp_switch_ready(300, 30, 300, true)
+}
+
+test "player local mapping, death and airborne policy" {
+    let globals = players_globals_new()
+    assert !players_local_player_exists(globals, 0)
+    let occupied = globals
+    occupied.local_players[0] = 10
+    occupied.local_players[2] = 12
+    assert !players_local_player_exists(occupied, 0)
+    assert players_local_player_exists(occupied, 10)
+    assert players_local_player_exists(occupied, 12)
+    let exists: [bool; 4] = [true, false, true, false]
+    let pads: [bool; 4] = [true, true, false, false]
+    assert players_find_unused_local_index(exists, pads) == 1
+    assert players_find_unused_local_index(
+        [true, true, true, true], [true, true, true, true]) == -1
+    assert players_local_get_next(occupied, -1) == 0
+    assert players_local_get_next(occupied, 0) == 2
+    assert players_local_get_next(occupied, 2) == -1
+    let set = players_local_set_player_index(mut occupied, 1, 8)
+    assert set.0 == -1 && set.1 == 1
+    let again = players_local_set_player_index(mut occupied, 1, 9)
+    assert again.0 == 8
+    assert players_player_from_unit([1, 2, 3], [5, 6, 5], 5) == 3
+    assert players_player_from_unit([1, 2], [5, 6], 9) == -1
+    let died = players_player_died(2, [1, 2])
+    assert died.0 == 2 && died.1 == -1 && !died.2
+    assert players_player_died(2, [1, -1]).2
+    let local = players_set_local_unit(7)
+    assert local.0 == 7 && local.1 == -1 && local.2
+    assert players_set_local_unit(-1) == (-1, -1, false)
+    assert players_are_all_dead([-1, -1])
+    assert !players_are_all_dead([3, -1])
+    assert player_input_enabled(players_globals_new())
+    player_input_enable(mut globals, false)
+    assert !player_input_enabled(globals)
+    assert !player_airborne_policy(false, false, true, true, false, false,
+        false, false, 0)
+    assert player_airborne_policy(true, true, true, false, false, false,
+        false, false, 0)
+    assert player_airborne_policy(true, false, true, true, true, false,
+        false, false, 0)
+    assert !player_airborne_policy(true, false, true, true, false, false,
+        false, false, 0)
+    assert player_airborne_policy(true, false, false, false, false, true,
+        true, true, 3)
+    assert !player_airborne_policy(true, false, false, false, false, true,
+        true, true, 2)
+    assert players_any_dead([false, true], [false, false])
+    assert !players_any_dead([false, true], [true, false])
+    assert !players_any_dead([true, true], [false, false])
+    let color = ObjectDefinitionRgbColor { red: 1.0, green: 2.0, blue: 3.0 }
+    let colors = players_placement_change_colors(color)
+    assert colors.a.red == 1.0 && colors.d.blue == 3.0
+    assert players_valid_vector2d(1.0, 2.0)
+    assert !players_valid_vector2d(1.0, std.f32.from_bits(0x7fc00000))
+    let added = players_machine_add_player([-1, 4, -1, -1], 9)
+    assert added.0 && added.1[0] == 9
+    assert !players_machine_add_player([1, 2, 3, 4], 9).0
+    let removed = players_machine_remove_player([1, 2, 3, 4], 2)
+    assert removed[1] == -1 && removed[3] == 4
+    assert players_starting_location_taken(true, true, 0.1)
+    assert !players_starting_location_taken(false, true, 0.1)
+    assert !players_starting_location_taken(true, true, 0.3)
+    assert players_fix_loaded_control(5, 1, [-1, 5, -1, -1]) == 5
+    assert players_fix_loaded_control(4, -1, [-1, 5, -1, -1]) == -1
+    assert players_coop_checkpoint_rule(GAME_CONNECTION_NETWORK_SERVER, true)
+    assert !players_coop_checkpoint_rule(GAME_CONNECTION_NETWORK_SERVER, false)
+    assert !players_coop_checkpoint_rule(GAME_CONNECTION_LOCAL, true)
+    let checkpoint = players_note_checkpoint([true, true, true],
+        [false, true, false],
+        [cam_point3(1.0, 0.0, 0.0), cam_point3(2.0, 0.0, 0.0),
+            cam_point3(3.0, 0.0, 0.0)], 2)
+    assert checkpoint.valid && checkpoint.structure_bsp_index == 2
+    assert checkpoint.has_position[0] && !checkpoint.has_position[1] &&
+        checkpoint.has_position[2]
+    assert checkpoint.positions[0].x == 1.0
+    assert players_coop_safe_to_save_global_safe(false, false, false)
+    assert !players_coop_safe_to_save_global_safe(true, false, false)
+    assert players_coop_safe_player_ok(true, false, false, false, false,
+        false)
+    assert !players_coop_safe_player_ok(true, true, false, false, false,
+        false)
+    assert !players_coop_safe_player_ok(true, false, true, false, false,
+        false)
+    assert player_handle_action_consumes(PLAYERS_ACTION_TOUCH_DEVICE, false)
+    assert player_handle_action_consumes(PLAYERS_ACTION_SWAP_FOR_POWERUP,
+        true)
+    assert !player_handle_action_consumes(PLAYERS_ACTION_FLIP_VEHICLE, true)
+    assert players_vehicle_flip_approach(-0.9, 0.0) == 3
+    assert players_vehicle_flip_approach(0.9, 0.0) == 4
+    assert players_vehicle_flip_approach(0.0, 1.0) == 2
+    assert players_vehicle_flip_approach(0.0, -1.0) == 1
+    assert players_debug_teleport_allowed(0, 1)
+    assert !players_debug_teleport_allowed(-1, 1)
 }

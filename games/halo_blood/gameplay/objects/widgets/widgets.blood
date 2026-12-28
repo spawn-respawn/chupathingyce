@@ -171,6 +171,65 @@ pub fn widgets_new_reference_type(reference: WidgetReferenceInput) -> i16 {
     tag_group_to_widget_type(reference.group_tag)
 }
 
+@repr(C) @derive(Copy)
+pub struct WidgetChainLink {
+    widget_index: i32,
+    next_widget_index: i32,
+    prepended: bool,
+}
+
+// widgets_new chain insertion: each successfully created widget datum is
+// prepended to the object's first_widget_index chain; failed creations are
+// released and never linked.
+pub fn widgets_chain_prepend(object_first_widget_index: i32,
+                             new_widget_index: i32,
+                             new_widget_created: bool)
+    -> WidgetChainLink {
+    if !new_widget_created || new_widget_index == -1 {
+        return WidgetChainLink {
+            widget_index: -1,
+            next_widget_index: object_first_widget_index,
+            prepended: false,
+        }
+    }
+    WidgetChainLink {
+        widget_index: new_widget_index,
+        next_widget_index: object_first_widget_index,
+        prepended: true,
+    }
+}
+
+// widgets_delete walk step: returns the next widget before releasing the
+// current one; a type datum is deleted only when the type has a delete proc.
+pub fn widgets_delete_step(widget_type: i16, type_datum_index: i32,
+                           next_widget_index: i32) -> (i32, bool) {
+    let deletes_typed = type_datum_index != -1 &&
+        widget_type_definition_get(widget_type).has_delete
+    (next_widget_index, deletes_typed)
+}
+
+// widgets_render lighting assertion/gate: a type that needs lighting is only
+// rendered with a lighting record present.
+pub fn widgets_render_allowed(widget_type: i16,
+                              has_lighting: bool) -> bool {
+    let definition = widget_type_definition_get(widget_type)
+    definition.has_render &&
+        (!definition.needs_lighting || has_lighting)
+}
+
+// widgets_update dispatch: only the flag type's update proc runs.
+pub fn widgets_update_runs(widget_type: i16) -> bool {
+    widget_type_definition_get(widget_type).has_update
+}
+
+// widgets_new's object definition references count is clamped to short when
+// the adapter iterates the definition's widget block.
+pub fn widgets_definition_reference_count(definition_count: i32) -> i16 {
+    if definition_count < 0 { 0 }
+    else if definition_count > 32767 { 32767 }
+    else { definition_count.to_i16() }
+}
+
 test "widget type registry maps group tags and capabilities" {
     assert WIDGETS_NUMBER_OF_TYPES == 5
     assert tag_group_to_widget_type(WIDGET_GROUP_TAG_FLAG) ==
@@ -225,4 +284,25 @@ test "widget lighting chain and new reference filtering" {
     })
     let datum = widget_datum_empty()
     assert datum.type_datum_index == -1 && datum.next_widget_index == -1
+}
+
+test "widget chain insertion, deletion and render gates" {
+    let link = widgets_chain_prepend(5, 9, true)
+    assert link.prepended && link.widget_index == 9 && link.next_widget_index == 5
+    let failed = widgets_chain_prepend(5, 9, false)
+    assert !failed.prepended && failed.widget_index == -1 &&
+        failed.next_widget_index == 5
+    let deleted = widgets_delete_step(WIDGET_TYPE_FLAG, 12, 7)
+    assert deleted.0 == 7 && deleted.1
+    let untyped = widgets_delete_step(WIDGET_TYPE_GLOW, -1, 7)
+    assert untyped.0 == 7 && !untyped.1
+    assert widgets_render_allowed(WIDGET_TYPE_FLAG, true)
+    assert !widgets_render_allowed(WIDGET_TYPE_FLAG, false)
+    assert widgets_render_allowed(WIDGET_TYPE_GLOW, false)
+    assert !widgets_render_allowed(WIDGET_TYPE_NONE, true)
+    assert widgets_update_runs(WIDGET_TYPE_FLAG)
+    assert !widgets_update_runs(WIDGET_TYPE_GLOW)
+    assert widgets_definition_reference_count(3) == 3
+    assert widgets_definition_reference_count(-2) == 0
+    assert widgets_definition_reference_count(40000) == 32767
 }

@@ -1,0 +1,696 @@
+namespace chupa.halo
+
+// Game-engine variant, options, remapping, placement and scoring policy
+// (port of games/halo/multiplayer/game_engine.c, game_engine.h and
+// game_engine_place.h). Live engine state, object/player iteration, tags and
+// rendering remain host adapter boundaries; all pure policy is here.
+
+pub const GAME_ENGINE_NONE: i32 = 0
+pub const GAME_ENGINE_CTF: i32 = 1
+pub const GAME_ENGINE_SLAYER: i32 = 2
+pub const GAME_ENGINE_ODDBALL: i32 = 3
+pub const GAME_ENGINE_KING: i32 = 4
+pub const GAME_ENGINE_RACE: i32 = 5
+pub const GAME_ENGINE_BOMB: i32 = 6
+pub const GAME_ENGINE_STUB: i32 = 7
+pub const GAME_ENGINE_SHADOWRUN: i32 = 8
+pub const NUMBER_OF_GAME_ENGINES: i32 = 9
+
+pub const GAME_ENGINE_MODE_ACTIVE: i32 = 0
+pub const GAME_ENGINE_MODE_POSTGAME_DELAY: i32 = 1
+pub const GAME_ENGINE_MODE_POSTGAME_RASTERIZE_DELAY: i32 = 2
+pub const GAME_ENGINE_MODE_POSTGAME_RASTERIZE: i32 = 3
+
+pub const GAME_ENGINE_GET_SCORE_INDIVIDUAL: i32 = 0
+pub const GAME_ENGINE_GET_SCORE_TEAM: i32 = 1
+
+pub const WEAPON_SET_NORMAL: i32 = 0
+pub const WEAPON_SET_PISTOLS: i32 = 1
+pub const WEAPON_SET_ASSAULT_RIFLES: i32 = 2
+pub const WEAPON_SET_PLASMA_WEAPONS: i32 = 3
+pub const WEAPON_SET_SNIPING: i32 = 4
+pub const WEAPON_SET_NO_SNIPING: i32 = 5
+pub const WEAPON_SET_ROCKET_LAUNCHERS: i32 = 6
+pub const WEAPON_SET_SHOTGUNS: i32 = 7
+pub const WEAPON_SET_SHORT_RANGE: i32 = 8
+pub const WEAPON_SET_HUMAN: i32 = 9
+pub const WEAPON_SET_NO_GRENADES: i32 = 10
+pub const WEAPON_SET_COVENANT: i32 = 11
+pub const WEAPON_SET_CLASSIC: i32 = 12
+pub const WEAPON_SET_HEAVY: i32 = 13
+pub const NUMBER_OF_GAME_ENGINE_WEAPON_SETS: i32 = 14
+
+pub const WEAPON_LIST_ASSAULT_RIFLE: i32 = 0
+pub const WEAPON_LIST_FLAMETHROWER: i32 = 1
+pub const WEAPON_LIST_GRAVITY_RIFLE: i32 = 2
+pub const WEAPON_LIST_NEEDLER: i32 = 3
+pub const WEAPON_LIST_PISTOL: i32 = 4
+pub const WEAPON_LIST_PLASMA_PISTOL: i32 = 5
+pub const WEAPON_LIST_PLASMA_RIFLE: i32 = 6
+pub const WEAPON_LIST_ROCKET_LAUNCHER: i32 = 7
+pub const WEAPON_LIST_SHOTGUN: i32 = 8
+pub const WEAPON_LIST_SNIPER_RIFLE: i32 = 9
+pub const WEAPON_LIST_BALL: i32 = 10
+pub const WEAPON_LIST_FLAG: i32 = 11
+pub const WEAPON_LIST_FRAG_GRENADE: i32 = 12
+pub const WEAPON_LIST_PLASMA_GRENADE: i32 = 13
+pub const NUMBER_OF_WEAPON_LIST_ENTRIES: i32 = 14
+
+pub const GAME_ENGINE_VEHICLES_DEFAULT: i32 = 0
+pub const GAME_ENGINE_VEHICLES_NONE: i32 = 1
+pub const GAME_ENGINE_VEHICLES_WARTHOG: i32 = 2
+pub const GAME_ENGINE_VEHICLES_GHOST: i32 = 3
+pub const GAME_ENGINE_VEHICLES_TANK: i32 = 4
+pub const VARIANT_VEHICLE_SET_PC: i32 = 0xfe
+pub const VARIANT_VEHICLE_SET_CUSTOM: i32 = 0xff
+
+pub const GAME_VARIANT_DRAW_OBJECT_IN_MOTION_SENSOR_BIT: i32 = 0
+pub const GAME_VARIANT_ALLOW_FRIENDLY_NAVPOINTS_BIT: i32 = 1
+pub const GAME_VARIANT_INFINITE_GRENADES_BIT: i32 = 2
+pub const GAME_VARIANT_NO_SHIELDS_BIT: i32 = 3
+pub const GAME_VARIANT_ALWAYS_INVISIBLE_BIT: i32 = 4
+pub const GAME_VARIANT_GENERIC_STARTING_EQUIPMENT_BIT: i32 = 5
+
+pub const FRIENDLY_FIRE_ON: i32 = 0
+pub const FRIENDLY_FIRE_OFF: i32 = 1
+pub const FRIENDLY_FIRE_SHIELDS_ONLY: i32 = 2
+pub const FRIENDLY_FIRE_EXPLOSIVES_ONLY: i32 = 3
+
+pub const RADAR_PLAYERS_ALL: i32 = 0
+pub const RADAR_PLAYERS_FRIENDS: i32 = 1
+pub const RADAR_PLAYERS_NONE: i32 = 2
+
+pub const LOADOUT_CATEGORY: i32 = 0
+pub const LOADOUT_CUSTOM: i32 = 1
+
+pub const LOADOUT_WEAPON_NONE: i32 = 0
+pub const LOADOUT_WEAPON_RANDOM: i32 = 1
+pub const LOADOUT_WEAPON_ASSAULT_RIFLE: i32 = 2
+pub const LOADOUT_WEAPON_PISTOL: i32 = 3
+pub const LOADOUT_WEAPON_SHOTGUN: i32 = 4
+pub const LOADOUT_WEAPON_SNIPER_RIFLE: i32 = 5
+pub const LOADOUT_WEAPON_ROCKET_LAUNCHER: i32 = 6
+pub const LOADOUT_WEAPON_PLASMA_PISTOL: i32 = 7
+pub const LOADOUT_WEAPON_PLASMA_RIFLE: i32 = 8
+pub const LOADOUT_WEAPON_NEEDLER: i32 = 9
+
+pub const STARTING_GRENADES_GAME: u8 = 0
+pub const MAXIMUM_STARTING_GRENADES: i32 = 4
+pub const NUMBER_OF_STARTING_GRENADES_VALUES: i32 = 6
+
+pub const PLACE_TIED: i32 = 0
+pub const PLACE_ALL_TIED: i32 = 1
+pub const PLACE_TWO_GROUPS: i32 = 2
+pub const PLACE_TEAM: i32 = 3
+pub const NUMBER_OF_PLACE_STRINGS: i32 = 16
+
+pub const EQUIPMENT_POWERUP_NONE: i32 = 0
+pub const EQUIPMENT_POWERUP_OVERShield: i32 = 2
+pub const EQUIPMENT_POWERUP_ACTIVE_CAMOUFLAGE: i32 = 3
+
+@repr(C) @derive(Copy)
+pub struct GameVariantUniversal {
+    teams: bool,
+    flags: u32,
+    goal_radar: i32,
+    odd_man_out: bool,
+    respawn_time_growth: i32,
+    respawn_time: i32,
+    suicide_penalty: i32,
+    lives: i32,
+    health: f32,
+    score_to_win: i32,
+    weapon_set: i32,
+    vehicle_set: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameVariant {
+    game_engine_index: i32,
+    universal_variant: GameVariantUniversal,
+    game_variant_flags: u16,
+    bomb_melee_only: bool,
+    has_variant: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameVariantOptions {
+    time_limit: i16,
+    friendly_fire: i16,
+    friendly_fire_penalty: i16,
+    vehicle_respawn_time: i16,
+    auto_team_balance: bool,
+    radar_players: u8,
+    vehicle_set: [u8; 2],
+    vehicle_counts: [[u8; 6]; 2],
+    loadout: u8,
+    primary_weapon: u8,
+    secondary_weapon: u8,
+    no_map_weapons: bool,
+}
+
+pub fn game_variant_new() -> GameVariant {
+    GameVariant {
+        game_engine_index: 0,
+        universal_variant: GameVariantUniversal {
+            teams: false, flags: 0, goal_radar: 0, odd_man_out: false,
+            respawn_time_growth: 0, respawn_time: 0, suicide_penalty: 0,
+            lives: 0, health: 0.0, score_to_win: 0, weapon_set: 0,
+            vehicle_set: 0,
+        },
+        game_variant_flags: 0, bomb_melee_only: false, has_variant: false,
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponRemapResult {
+    keep_original: bool,
+    list_index: i32,
+}
+
+pub fn game_engine_flag_set(flags: u32, bit: i32) -> bool {
+    if bit < 0 || bit >= 32 { return false }
+    (flags & (1u32 << bit.to_u32())) != 0
+}
+
+pub fn game_variant_options_default(variant: GameVariant)
+    -> GameVariantOptions {
+    let options = GameVariantOptions {
+        time_limit: 0,
+        friendly_fire: FRIENDLY_FIRE_ON.to_i16(),
+        friendly_fire_penalty: 0, vehicle_respawn_time: 0,
+        auto_team_balance: false,
+        radar_players: if variant.has_variant &&
+            !game_engine_flag_set(variant.universal_variant.flags,
+                GAME_VARIANT_DRAW_OBJECT_IN_MOTION_SENSOR_BIT) {
+            RADAR_PLAYERS_NONE.to_u8()
+        } else { RADAR_PLAYERS_ALL.to_u8() },
+        vehicle_set: [0, 0],
+        vehicle_counts: [[0; 6]; 2],
+        loadout: LOADOUT_CATEGORY.to_u8(),
+        primary_weapon: LOADOUT_WEAPON_ASSAULT_RIFLE.to_u8(),
+        secondary_weapon: LOADOUT_WEAPON_PISTOL.to_u8(),
+        no_map_weapons: false,
+    }
+    let vehicle_set = if variant.has_variant {
+        variant.universal_variant.vehicle_set
+    } else { 0 }
+    options.vehicle_set[0] = (vehicle_set & 0xff).to_u8()
+    options.vehicle_set[1] = (vehicle_set & 0xff).to_u8()
+    if variant.has_variant &&
+        variant.game_engine_index == GAME_ENGINE_BOMB &&
+        variant.bomb_melee_only {
+        options.loadout = LOADOUT_CUSTOM.to_u8()
+        options.primary_weapon = LOADOUT_WEAPON_NONE.to_u8()
+        options.secondary_weapon = LOADOUT_WEAPON_NONE.to_u8()
+        options.no_map_weapons = true
+    }
+    options
+}
+
+// game_engine_remap_weapon: the same policy as the reference policy module,
+// with the PC/MCC/Shadowrun/custom-loadout inputs explicit.
+pub fn game_engine_remap_weapon(weapon_list_index: i32,
+                                shadowrun_active: bool, ce_or_mcc: bool,
+                                custom_loadout: bool, weapon_set: i32)
+    -> WeaponRemapResult {
+    let mut_index = weapon_list_index
+    if mut_index == WEAPON_LIST_BALL || mut_index == WEAPON_LIST_FLAG ||
+        mut_index < 0 || mut_index > WEAPON_LIST_PLASMA_GRENADE {
+        return WeaponRemapResult { keep_original: true, list_index: mut_index }
+    }
+    if (mut_index == WEAPON_LIST_FLAMETHROWER ||
+        mut_index == WEAPON_LIST_GRAVITY_RIFLE) && !shadowrun_active {
+        if ce_or_mcc && (weapon_set == WEAPON_SET_NORMAL ||
+            weapon_set == WEAPON_SET_NO_GRENADES || custom_loadout) {
+            return WeaponRemapResult {
+                keep_original: true, list_index: mut_index,
+            }
+        }
+        mut_index = WEAPON_LIST_ROCKET_LAUNCHER
+    }
+    if custom_loadout {
+        return WeaponRemapResult { keep_original: false, list_index: mut_index }
+    }
+    match weapon_set {
+        WEAPON_SET_PISTOLS => {
+            mut_index = match mut_index {
+                WEAPON_LIST_NEEDLER | WEAPON_LIST_PISTOL |
+                WEAPON_LIST_PLASMA_RIFLE | WEAPON_LIST_ROCKET_LAUNCHER =>
+                    WEAPON_LIST_PLASMA_PISTOL,
+                _ => WEAPON_LIST_PISTOL,
+            }
+        }
+        WEAPON_SET_ASSAULT_RIFLES => {
+            mut_index = match mut_index {
+                WEAPON_LIST_NEEDLER | WEAPON_LIST_PISTOL |
+                WEAPON_LIST_PLASMA_RIFLE | WEAPON_LIST_ROCKET_LAUNCHER =>
+                    WEAPON_LIST_PLASMA_RIFLE,
+                WEAPON_LIST_PLASMA_PISTOL => WEAPON_LIST_ASSAULT_RIFLE,
+                _ => WEAPON_LIST_ASSAULT_RIFLE,
+            }
+        }
+        WEAPON_SET_PLASMA_WEAPONS => {
+            if mut_index >= WEAPON_LIST_NEEDLER &&
+                mut_index <= WEAPON_LIST_PLASMA_PISTOL {
+                mut_index = WEAPON_LIST_PLASMA_PISTOL
+            } else { mut_index = WEAPON_LIST_PLASMA_RIFLE }
+        }
+        WEAPON_SET_SNIPING => {
+            if mut_index != WEAPON_LIST_PISTOL &&
+                mut_index != WEAPON_LIST_SNIPER_RIFLE {
+                mut_index = WEAPON_LIST_SNIPER_RIFLE
+            }
+        }
+        WEAPON_SET_NO_SNIPING => {
+            if mut_index == WEAPON_LIST_PISTOL {
+                mut_index = WEAPON_LIST_ASSAULT_RIFLE
+            } else if mut_index == WEAPON_LIST_SNIPER_RIFLE {
+                mut_index = WEAPON_LIST_SHOTGUN
+            }
+        }
+        WEAPON_SET_ROCKET_LAUNCHERS => {
+            mut_index = WEAPON_LIST_ROCKET_LAUNCHER
+        }
+        WEAPON_SET_SHOTGUNS => { mut_index = WEAPON_LIST_SHOTGUN }
+        WEAPON_SET_SHORT_RANGE => {
+            if mut_index == WEAPON_LIST_ASSAULT_RIFLE ||
+                mut_index == WEAPON_LIST_NEEDLER ||
+                mut_index == WEAPON_LIST_PISTOL ||
+                mut_index == WEAPON_LIST_SNIPER_RIFLE {
+                mut_index = WEAPON_LIST_SHOTGUN
+            }
+        }
+        WEAPON_SET_HUMAN => {
+            if mut_index == WEAPON_LIST_NEEDLER ||
+                mut_index == WEAPON_LIST_PLASMA_RIFLE {
+                mut_index = WEAPON_LIST_ASSAULT_RIFLE
+            } else if mut_index == WEAPON_LIST_PLASMA_PISTOL {
+                mut_index = WEAPON_LIST_PISTOL
+            }
+        }
+        WEAPON_SET_COVENANT => {
+            mut_index = match mut_index {
+                WEAPON_LIST_ASSAULT_RIFLE => WEAPON_LIST_PLASMA_RIFLE,
+                WEAPON_LIST_PISTOL => WEAPON_LIST_PLASMA_PISTOL,
+                WEAPON_LIST_SHOTGUN | WEAPON_LIST_SNIPER_RIFLE |
+                WEAPON_LIST_ROCKET_LAUNCHER => WEAPON_LIST_NEEDLER,
+                _ => mut_index,
+            }
+        }
+        WEAPON_SET_HEAVY => { mut_index = WEAPON_LIST_ROCKET_LAUNCHER }
+        _ => { },
+    }
+    WeaponRemapResult { keep_original: false, list_index: mut_index }
+}
+
+// game_engine_remap_equipment list-index policy for grenades and powerups.
+// -1 means the equipment is suppressed; otherwise the list index to use
+// (non-grenades keep the original list index unless suppressed).
+pub fn game_engine_remap_equipment_list_index(weapon_list_index: i32,
+    weapon_set: i32, five_plus_players: bool, infinite_grenades: bool,
+    random_value: f32, powerup_type: i32, no_shields: bool,
+    always_invisible: bool, bomb_melee_only: bool) -> i32 {
+    let is_grenade = weapon_list_index == WEAPON_LIST_FRAG_GRENADE ||
+        weapon_list_index == WEAPON_LIST_PLASMA_GRENADE
+    if !is_grenade {
+        if bomb_melee_only { return -1 }
+        if powerup_type == EQUIPMENT_POWERUP_OVERShield && no_shields {
+            return -1
+        }
+        if powerup_type == EQUIPMENT_POWERUP_ACTIVE_CAMOUFLAGE &&
+            always_invisible {
+            return -1
+        }
+        return weapon_list_index
+    }
+    let mut_index = weapon_list_index
+    if weapon_set == WEAPON_SET_PLASMA_WEAPONS {
+        mut_index = WEAPON_LIST_PLASMA_GRENADE
+    } else if weapon_set == WEAPON_SET_HUMAN ||
+        weapon_set == WEAPON_SET_NO_GRENADES {
+        mut_index = if weapon_set == WEAPON_SET_HUMAN {
+            WEAPON_LIST_FRAG_GRENADE
+        } else { -1 }
+    }
+    if !five_plus_players && infinite_grenades {
+        mut_index = -1
+    }
+    if five_plus_players {
+        let threshold: f32 = if random_value >= 0.0 && random_value <= 1.0 {
+            random_value
+        } else { 0.0 }
+        if threshold > if five_plus_players { 0.55 } else { 0.3 } {
+            mut_index = -1
+        }
+    }
+    mut_index
+}
+
+pub fn linear_to_non_linear_alpha(linear_alpha: f32) -> f32 {
+    std.f64.pow(linear_alpha.to_f64(), 1.9).to_f32()
+}
+
+@repr(C) @derive(Copy)
+pub struct GameEnginePlace {
+    flags: i16,
+    place: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameScoreEntry {
+    player_index: i32,
+    team_index: i32,
+    score: i32,
+}
+
+// Pure equivalent of game_engine_get_place over caller-supplied players.
+pub fn game_engine_get_place(entries: [GameScoreEntry],
+                             player_index: i32, player_team: i32,
+                             score_type: i32) -> GameEnginePlace {
+    let team_score = score_type == GAME_ENGINE_GET_SCORE_TEAM
+    let mut_all_tied = true
+    let mut_tied = false
+    let mut_group_count: i32 = 1
+    let mut_place: i32 = 0
+    let player_score = if player_index >= 0 {
+        game_score_entry_value(entries, player_index, player_team, team_score)
+    } else { 0 }
+    let seen_teams: [bool; 64] = [false; 64]
+    let mut_index: u64 = 0
+    while mut_index < entries.len() {
+        let other = entries[mut_index]
+        let mut_different = if team_score {
+            other.team_index != player_team
+        } else { other.player_index != player_index }
+        if mut_different && team_score {
+            if other.team_index >= 0 && other.team_index < 64 &&
+                seen_teams[other.team_index.to_u64()] {
+                mut_different = false
+            } else if other.team_index >= 0 && other.team_index < 64 {
+                seen_teams[other.team_index.to_u64()] = true
+            }
+        }
+        if mut_different {
+            mut_group_count += 1
+            if other.score != player_score { mut_all_tied = false }
+            if other.score > player_score {
+                mut_place += 1
+            } else if other.score == player_score {
+                mut_tied = true
+            }
+        }
+        mut_index += 1
+    }
+    mut_all_tied = mut_all_tied && mut_tied
+    let mut_flags: i16 = if team_score {
+        (1 << PLACE_TEAM).to_i16()
+    } else { 0 }
+    if mut_tied {
+        mut_flags = (mut_flags.to_u32() |
+            (1u32 << PLACE_TIED.to_u32())).to_i16()
+    }
+    if mut_all_tied {
+        mut_flags = (mut_flags.to_u32() |
+            (1u32 << PLACE_ALL_TIED.to_u32())).to_i16()
+    }
+    if mut_group_count == 2 {
+        mut_flags = (mut_flags.to_u32() |
+            (1u32 << PLACE_TWO_GROUPS.to_u32())).to_i16()
+    }
+    GameEnginePlace { flags: mut_flags, place: mut_place.to_i16() }
+}
+
+fn game_score_entry_value(entries: [GameScoreEntry], player_index: i32,
+                          team_index: i32, team_score: bool) -> i32 {
+    let mut_index: u64 = 0
+    while mut_index < entries.len() {
+        let entry = entries[mut_index]
+        if team_score {
+            if entry.team_index == team_index { return entry.score }
+        } else if entry.player_index == player_index {
+            return entry.score
+        }
+        mut_index += 1
+    }
+    0
+}
+
+pub fn game_engine_place_flag_set(place: GameEnginePlace, bit: i32) -> bool {
+    if bit < 0 || bit >= 16 { return false }
+    (place.flags.to_u32() & (1u32 << bit.to_u32())) != 0
+}
+
+// get_place_name lookup index (string-list lookup only; places past the
+// built-in 16 are spelled out by the caller and return -1).
+pub fn game_engine_get_place_name_index(place: GameEnginePlace) -> i32 {
+    let place_number = place.place.to_i32()
+    if game_engine_place_flag_set(place, PLACE_TWO_GROUPS) &&
+        game_engine_place_flag_set(place, PLACE_TIED) {
+        return 35
+    }
+    if game_engine_place_flag_set(place, PLACE_TWO_GROUPS) &&
+        place_number == 0 {
+        return 33
+    }
+    if game_engine_place_flag_set(place, PLACE_TWO_GROUPS) &&
+        place_number == 1 {
+        return 34
+    }
+    if game_engine_place_flag_set(place, PLACE_ALL_TIED) { return 32 }
+    if place_number >= NUMBER_OF_PLACE_STRINGS { return -1 }
+    let mut_lookup = place_number
+    if game_engine_place_flag_set(place, PLACE_TIED) { mut_lookup += 16 }
+    mut_lookup
+}
+
+@repr(C) @derive(Copy)
+pub struct StatisticBufferEntry {
+    player_index: i32,
+    score: i32,
+    custom: i32,
+    kills: i32,
+    assists: i32,
+    deaths: i32,
+    place: i32,
+}
+
+pub fn sort_statistic_buffer(entry0: StatisticBufferEntry,
+                             entry1: StatisticBufferEntry) -> i32 {
+    if entry0.score > entry1.score { -1 }
+    else if entry1.score > entry0.score { 1 } else { 0 }
+}
+
+pub fn sort_statistic_buffer_ranking(entry0: StatisticBufferEntry,
+                                     entry1: StatisticBufferEntry) -> i32 {
+    if entry0.custom > entry1.custom { -1 }
+    else if entry1.custom > entry0.custom { 1 }
+    else if entry0.kills > entry1.kills { -1 }
+    else if entry1.kills > entry0.kills { 1 }
+    else if entry0.deaths > entry1.deaths { 1 }
+    else if entry1.deaths > entry0.deaths { -1 }
+    else if entry0.assists > entry1.assists { -1 }
+    else if entry1.assists > entry0.assists { 1 }
+    else { 0 }
+}
+
+pub fn is_place_tied(place: i32) -> bool {
+    (place & 0x80000000u32.to_i32()) != 0
+}
+
+pub fn place_get_position(place: i32) -> i32 {
+    place & ~(0x80000000u32.to_i32())
+}
+
+pub fn game_engine_has_shield(engine_running: bool,
+                              player_present: bool, variant_flags: u32,
+                              trait_shields: i32) -> bool {
+    if !engine_running || !player_present { return true }
+    let mut_shield = !game_engine_flag_set(variant_flags,
+        GAME_VARIANT_NO_SHIELDS_BIT)
+    if trait_shields == 1 { mut_shield = false }
+    else if trait_shields == 2 || trait_shields == 3 { mut_shield = true }
+    mut_shield
+}
+
+pub fn game_engine_display_team_indicators(engine_running: bool,
+                                           variant_flags: u32,
+                                           teams: bool) -> bool {
+    engine_running && game_engine_flag_set(variant_flags,
+        GAME_VARIANT_ALLOW_FRIENDLY_NAVPOINTS_BIT) && teams
+}
+
+pub fn game_engine_can_score(engine_running: bool, postgame_state: i32,
+                             active_state: i32) -> bool {
+    !engine_running || postgame_state == active_state
+}
+
+pub fn game_engine_infinite_grenades_internal(engine_flags: u32,
+                                              five_or_more: bool,
+                                              variant_flags: u32) -> bool {
+    !five_or_more && game_engine_flag_set(variant_flags,
+        GAME_VARIANT_INFINITE_GRENADES_BIT)
+}
+
+pub fn game_engine_starting_grenade_count(starting_grenades: u8,
+                                          count: i32,
+                                          maximum_count: i32) -> i32 {
+    if starting_grenades == STARTING_GRENADES_GAME ||
+        starting_grenades.to_i32() >= NUMBER_OF_STARTING_GRENADES_VALUES {
+        return count
+    }
+    let value = starting_grenades.to_i32() - 1
+    if value < maximum_count { value } else { maximum_count }
+}
+
+pub fn game_engine_time_limit_ticks_left(time_limit: i32, game_time: i64,
+                                         ticks_per_second: i32) -> i32 {
+    if time_limit <= 0 { return -1 }
+    let left = time_limit.to_i64() * 60 * ticks_per_second.to_i64() - game_time
+    if left > 0 { left.to_i32() } else { 0 }
+}
+
+test "game variant options defaults and weapon remap" {
+    let variant = game_variant_new()
+    variant.has_variant = true
+    variant.universal_variant.vehicle_set = 2
+    let options = game_variant_options_default(variant)
+    assert options.friendly_fire == FRIENDLY_FIRE_ON.to_i16()
+    assert options.loadout == LOADOUT_CATEGORY.to_u8()
+    assert options.primary_weapon == LOADOUT_WEAPON_ASSAULT_RIFLE.to_u8()
+    assert options.radar_players == RADAR_PLAYERS_NONE.to_u8()
+    assert options.vehicle_set[0] == 2 && options.vehicle_set[1] == 2
+    variant.universal_variant.flags = 1u32 << 0
+    assert game_variant_options_default(variant).radar_players ==
+        RADAR_PLAYERS_ALL.to_u8()
+    let bomb = game_variant_new()
+    bomb.has_variant = true
+    bomb.game_engine_index = GAME_ENGINE_BOMB
+    bomb.bomb_melee_only = true
+    let bomb_options = game_variant_options_default(bomb)
+    assert bomb_options.loadout == LOADOUT_CUSTOM.to_u8()
+    assert bomb_options.no_map_weapons
+    let original = game_engine_remap_weapon(WEAPON_LIST_FLAMETHROWER,
+        false, true, false, WEAPON_SET_NORMAL)
+    assert original.keep_original &&
+        original.list_index == WEAPON_LIST_FLAMETHROWER
+    let remapped = game_engine_remap_weapon(WEAPON_LIST_FLAMETHROWER,
+        false, false, false, WEAPON_SET_NORMAL)
+    assert !remapped.keep_original &&
+        remapped.list_index == WEAPON_LIST_ROCKET_LAUNCHER
+    let pistols = game_engine_remap_weapon(WEAPON_LIST_NEEDLER, false,
+        false, false, WEAPON_SET_PISTOLS)
+    assert pistols.list_index == WEAPON_LIST_PLASMA_PISTOL
+    let custom = game_engine_remap_weapon(WEAPON_LIST_NEEDLER, false,
+        false, true, WEAPON_SET_PISTOLS)
+    assert custom.list_index == WEAPON_LIST_NEEDLER
+    let ball = game_engine_remap_weapon(WEAPON_LIST_BALL, false, false,
+        false, WEAPON_SET_PISTOLS)
+    assert ball.keep_original && ball.list_index == WEAPON_LIST_BALL
+    let covenant = game_engine_remap_weapon(WEAPON_LIST_PISTOL, false,
+        false, false, WEAPON_SET_COVENANT)
+    assert covenant.list_index == WEAPON_LIST_PLASMA_PISTOL
+}
+
+test "game placeholder scoring and stat comparators" {
+    let entries: [GameScoreEntry; 3] = [
+        GameScoreEntry { player_index: 0, team_index: 0, score: 10 },
+        GameScoreEntry { player_index: 1, team_index: 1, score: 20 },
+        GameScoreEntry { player_index: 2, team_index: 2, score: 10 },
+    ]
+    let individual = game_engine_get_place(entries, 0, 0,
+        GAME_ENGINE_GET_SCORE_INDIVIDUAL)
+    assert individual.place == 1
+    assert game_engine_place_flag_set(individual, PLACE_TIED)
+    assert !game_engine_place_flag_set(individual, PLACE_ALL_TIED)
+    let leader = game_engine_get_place(entries, 1, 1,
+        GAME_ENGINE_GET_SCORE_INDIVIDUAL)
+    assert leader.place == 0 && !game_engine_place_flag_set(leader, PLACE_TIED)
+    let team = game_engine_get_place(entries, 0, 0,
+        GAME_ENGINE_GET_SCORE_TEAM)
+    assert team.place == 1 && game_engine_place_flag_set(team, PLACE_TEAM)
+    let tied_all: [GameScoreEntry; 2] = [
+        GameScoreEntry { player_index: 0, team_index: 0, score: 5 },
+        GameScoreEntry { player_index: 1, team_index: 1, score: 5 },
+    ]
+    let all = game_engine_get_place(tied_all, 0, 0,
+        GAME_ENGINE_GET_SCORE_INDIVIDUAL)
+    assert game_engine_place_flag_set(all, PLACE_TIED)
+    assert game_engine_place_flag_set(all, PLACE_ALL_TIED)
+    assert game_engine_place_flag_set(all, PLACE_TWO_GROUPS)
+    let place = GameEnginePlace {
+        flags: (1 << PLACE_TIED).to_i16(), place: 3,
+    }
+    assert game_engine_get_place_name_index(place) == 19
+    let ordinal = GameEnginePlace {
+        flags: 0, place: 20,
+    }
+    assert game_engine_get_place_name_index(ordinal) == -1
+    let a = StatisticBufferEntry {
+        player_index: 0, score: 5, custom: 3, kills: 2, assists: 1,
+        deaths: 4, place: 0,
+    }
+    let b = StatisticBufferEntry {
+        player_index: 1, score: 9, custom: 2, kills: 5, assists: 0,
+        deaths: 1, place: 0,
+    }
+    assert sort_statistic_buffer(a, b) == 1
+    assert sort_statistic_buffer_ranking(a, b) == -1
+    assert !is_place_tied(5) && place_get_position((0x80000000u32 | 5u32).to_i32()) == 5
+}
+
+test "game policy predicates and alpha" {
+    assert linear_to_non_linear_alpha(1.0) == 1.0
+    assert linear_to_non_linear_alpha(0.0) == 0.0
+    assert linear_to_non_linear_alpha(0.5) > 0.2
+    assert !game_engine_has_shield(true, true,
+        1u32 << GAME_VARIANT_NO_SHIELDS_BIT.to_u32(), 0)
+    assert game_engine_has_shield(true, true, 0, 0)
+    assert !game_engine_has_shield(true, true, 0, 1)
+    assert game_engine_display_team_indicators(true,
+        1u32 << GAME_VARIANT_ALLOW_FRIENDLY_NAVPOINTS_BIT.to_u32(), true)
+    assert !game_engine_display_team_indicators(true, 0, true)
+    assert game_engine_can_score(false, 2, 1)
+    assert !game_engine_can_score(true, 2, 1)
+    assert game_engine_infinite_grenades_internal(0, false,
+        1u32 << GAME_VARIANT_INFINITE_GRENADES_BIT.to_u32())
+    assert !game_engine_infinite_grenades_internal(0, true,
+        1u32 << GAME_VARIANT_INFINITE_GRENADES_BIT.to_u32())
+    assert game_engine_starting_grenade_count(0, 3, 4) == 3
+    assert game_engine_starting_grenade_count(1, 3, 4) == 0
+    assert game_engine_starting_grenade_count(5, 1, 2) == 2
+    assert game_engine_starting_grenade_count(6, 3, 4) == 3
+    assert game_engine_time_limit_ticks_left(0, 600, 30) == -1
+    assert game_engine_time_limit_ticks_left(1, 600, 30) == 1200
+    assert game_engine_time_limit_ticks_left(1, 2000, 30) == 0
+}
+
+test "game remap equipment policy" {
+    assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
+        WEAPON_SET_HUMAN, false, false, 0.0, 0, false, false, false) ==
+        WEAPON_LIST_FRAG_GRENADE
+    assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
+        WEAPON_SET_PLASMA_WEAPONS, false, false, 0.0, 0, false, false,
+        false) == WEAPON_LIST_PLASMA_GRENADE
+    assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
+        WEAPON_SET_NO_GRENADES, false, false, 0.0, 0, false, false,
+        false) == -1
+    assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
+        WEAPON_SET_HUMAN, false, true, 0.0, 0, false, false, false) == -1
+    assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
+        WEAPON_SET_HUMAN, true, false, 0.7, 0, false, false, false) == -1
+    assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
+        WEAPON_SET_HUMAN, true, false, 0.4, 0, false, false, false) ==
+        WEAPON_LIST_FRAG_GRENADE
+    assert game_engine_remap_equipment_list_index(-1,
+        0, false, false, 0.0, EQUIPMENT_POWERUP_OVERShield, true, false,
+        false) == -1
+    assert game_engine_remap_equipment_list_index(-1,
+        0, false, false, 0.0, EQUIPMENT_POWERUP_OVERShield, false, false,
+        true) == -1
+    assert game_engine_remap_equipment_list_index(-1,
+        0, false, false, 0.0, EQUIPMENT_POWERUP_ACTIVE_CAMOUFLAGE, false,
+        true, false) == -1
+    assert game_engine_remap_equipment_list_index(2,
+        0, false, false, 0.0, 0, false, false, false) == 2
+}

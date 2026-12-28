@@ -1,0 +1,194 @@
+namespace chupa.halo
+
+// Chat text conversion and server-line repeat filtering (port of
+// games/halo/ui/native/chat.c). Network game/chat delivery, Delta bridge,
+// mute/filter files, config reads and overlay rendering stay host adapter
+// boundaries.
+
+pub const CHAT_NOTICE_REPEAT_TIME: u32 = 2000
+pub const CHAT_NOTICE_RECENT: i32 = 8
+pub const CHAT_NONE: i16 = -1
+
+@derive(Copy)
+pub struct ChatNoticeState {
+    fingerprints: [u32; 8],
+    times: [u32; 8],
+    next: i16,
+}
+
+pub fn chat_notice_state_new() -> ChatNoticeState {
+    ChatNoticeState {
+        fingerprints: [0; 8], times: [0; 8], next: 0,
+    }
+}
+
+// delta_chat_fingerprint: FNV-1a 32-bit over the byte range.
+pub fn chat_fingerprint(text: [u8], start: i32, length: i32) -> u32 {
+    let mut_hash: u32 = 2166136261u32
+    let mut_index = if start < 0 { 0 } else { start }
+    let end = mut_index + length
+    while mut_index < end && mut_index.to_u64() < text.len() {
+        mut_hash = (mut_hash ^ text[mut_index.to_u64()].to_u32())
+            .wrapping_mul(16777619u32)
+        mut_index += 1
+    }
+    mut_hash
+}
+
+// server_line_repeated: trailing/leading spaces ignored; same fingerprint
+// within NOTICE_REPEAT_TIME is a repeat (and refreshes the last time).
+pub fn chat_server_line_repeated(mut state: ChatNoticeState, text: [u8],
+                                 now_ms: u32) -> bool {
+    let mut_start: i32 = 0
+    while mut_start < text.len().to_i32() &&
+        text[mut_start.to_u64()] == 32 {
+        mut_start += 1
+    }
+    let mut_length = text.len().to_i32() - mut_start
+    while mut_length > 0 && text[mut_start.to_u64() +
+        (mut_length - 1).to_u64()] == 32 {
+        mut_length -= 1
+    }
+    let fingerprint = chat_fingerprint(text, mut_start, mut_length)
+    let now = if now_ms == 0 { 1 } else { now_ms }
+    let mut_index: i32 = 0
+    while mut_index < CHAT_NOTICE_RECENT {
+        let slot = mut_index.to_u64()
+        if state.times[slot] != 0 &&
+            state.fingerprints[slot] == fingerprint &&
+            now.wrapping_sub(state.times[slot]) < CHAT_NOTICE_REPEAT_TIME {
+            state.times[slot] = now
+            return true
+        }
+        mut_index += 1
+    }
+    let slot = state.next.to_u64()
+    state.fingerprints[slot] = fingerprint
+    state.times[slot] = now
+    state.next = ((state.next + 1) % CHAT_NOTICE_RECENT.to_i16())
+    false
+}
+
+// utf8_to_wide: up to 4-byte UTF-8; control and past-BMP become '?'.
+pub fn chat_utf8_to_wide(text: [u8], mut out: [u16]) -> u64 {
+    if out.len() == 0 { return 0 }
+    let length = chat_text_length(text)
+    let mut_index: i32 = 0
+    let mut_count: u64 = 0
+    while mut_index < length && mut_count + 1 < out.len() {
+        let first = text[mut_index.to_u64()].to_u32()
+        let mut_code = first
+        let mut_more: i32 = 0
+        if first >= 0xF0 { mut_more = 3; mut_code = first & 0x07 }
+        else if first >= 0xE0 { mut_more = 2; mut_code = first & 0x0F }
+        else if first >= 0xC0 { mut_more = 1; mut_code = first & 0x1F }
+        let mut_step: i32 = 1
+        while mut_step <= mut_more && mut_index + mut_step < length {
+            mut_code = (mut_code << 6) |
+                (text[(mut_index + mut_step).to_u64()].to_u32() & 0x3F)
+            mut_step += 1
+        }
+        mut_index += mut_more + 1
+        out[mut_count] = if mut_code < 0x20 || mut_code > 0xFFFF {
+            63
+        } else { mut_code.to_u16() }
+        mut_count += 1
+    }
+    out[mut_count] = 0
+    mut_count
+}
+
+// wide_to_utf8: UCS-2 wide text to UTF-8, NUL terminated; returns byte count.
+pub fn chat_wide_to_utf8(text: [u16], mut out: [u8]) -> i32 {
+    if out.len() == 0 { return 0 }
+    let mut_length: u64 = 0
+    let mut_index: u64 = 0
+    while mut_index < text.len() && text[mut_index] != 0 &&
+        mut_length + 4 < out.len() {
+        let code = text[mut_index].to_u32()
+        if code < 0x80 {
+            out[mut_length] = code.to_u8()
+            mut_length += 1
+        } else if code < 0x800 {
+            out[mut_length] = (0xC0u32 | (code >> 6)).to_u8()
+            out[mut_length + 1] = (0x80u32 | (code & 0x3F)).to_u8()
+            mut_length += 2
+        } else if code >= 0xD800 && code <= 0xDFFF {
+            break
+        } else {
+            out[mut_length] = (0xE0u32 | (code >> 12)).to_u8()
+            out[mut_length + 1] = (0x80u32 | ((code >> 6) & 0x3F)).to_u8()
+            out[mut_length + 2] = (0x80u32 | (code & 0x3F)).to_u8()
+            mut_length += 3
+        }
+        mut_index += 1
+    }
+    out[mut_length] = 0
+    mut_length.to_i32()
+}
+
+pub fn chat_wide_from_ascii(text: str, mut out: [u16]) -> u64 {
+    if out.len() == 0 { return 0 }
+    let mut_at: u64 = 0
+    while mut_at < text.len() && mut_at + 1 < out.len() {
+        out[mut_at] = text.byte(mut_at).to_u16()
+        mut_at += 1
+    }
+    out[mut_at] = 0
+    mut_at
+}
+
+pub fn chat_same_wide(a: [u16], b: [u16]) -> bool {
+    let length = if a.len() < b.len() { a.len() } else { b.len() }
+    let mut_index: u64 = 0
+    while mut_index < length {
+        if a[mut_index] != b[mut_index] { return false }
+        if a[mut_index] == 0 { return true }
+        mut_index += 1
+    }
+    true
+}
+
+fn chat_text_length(text: [u8]) -> i32 {
+    let index: u64 = 0
+    while index < text.len() && text[index] != 0 { index += 1 }
+    index.to_i32()
+}
+
+test "chat server line repeat burst and reminder" {
+    let state = chat_notice_state_new()
+    let line = b"A server notice"
+    assert !chat_server_line_repeated(mut state, line, 1000)
+    assert chat_server_line_repeated(mut state, b"  A server notice  ", 1500)
+    assert chat_server_line_repeated(mut state, line, 3000)
+    // Over 2 s since the last refreshed time: not a repeat.
+    assert !chat_server_line_repeated(mut state, line, 6000)
+    assert !chat_server_line_repeated(mut state, b"other line", 6100)
+    assert !chat_server_line_repeated(mut state, line, 11000)
+    // Zero time is stored as 1.
+    let zero = chat_notice_state_new()
+    assert !chat_server_line_repeated(mut zero, b"x", 0)
+    assert chat_server_line_repeated(mut zero, b"x", 100)
+    assert chat_fingerprint(b"ABC", 0, 3) != 0
+}
+
+test "chat wide and utf8 conversions" {
+    let wide: [u16; 16] = [0; 16]
+    assert chat_utf8_to_wide(b"Hi\xC3\xA9", mut wide) == 3
+    assert wide[0] == 72 && wide[2] == 233 && wide[3] == 0
+    assert chat_utf8_to_wide(b"\x01\x80", mut wide) == 2
+    assert wide[0] == 63 && wide[1] == 128
+    let utf8: [u8; 32] = [0; 32]
+    let name: [u16; 4] = [72, 233, 0x4E2D, 0]
+    assert chat_wide_to_utf8(name, mut utf8) == 6
+    assert utf8[0] == 72 && utf8[1] == 0xC3 && utf8[2] == 0xA9
+    assert utf8[3] == 0xE4 && utf8[4] == 0xB8 && utf8[5] == 0xAD
+    let ascii: [u16; 8] = [0; 8]
+    assert chat_wide_from_ascii("Hi", mut ascii) == 2
+    assert ascii[0] == 72 && ascii[1] == 105 && ascii[2] == 0
+    assert chat_same_wide(ascii, ascii)
+    let other: [u16; 8] = [72, 105, 0, 0, 0, 0, 0, 0]
+    assert chat_same_wide(ascii, other)
+    let diff: [u16; 8] = [72, 106, 0, 0, 0, 0, 0, 0]
+    assert !chat_same_wide(ascii, diff)
+}

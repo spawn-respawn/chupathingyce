@@ -400,6 +400,340 @@ pub fn cache_decompress_initial_read_count(write_bytes_left: i32,
     }
 }
 
+// ---- read/write request sequencing and zlib workspace policy ----
+
+@repr(C) @derive(Copy)
+pub struct CacheDecompressAllocation {
+    valid: bool,
+    address: i32,
+    next_allocation: i32,
+}
+
+// cache_copy_compressed_alloc: bump-allocates items*size bytes from
+// next_allocation inside the zlib workspace [zlib_base, zlib_base+zlib_size)
+// and rejects a request whose end is not before the workspace end (the C's
+// strict assert).
+pub fn cache_decompress_zlib_alloc(next_allocation: i32, zlib_base: i32,
+                                   zlib_size: i32, items: u32,
+                                   size: u32) -> CacheDecompressAllocation {
+    let invalid = CacheDecompressAllocation {
+        valid: false, address: 0, next_allocation: next_allocation,
+    }
+    if zlib_size <= 0 || next_allocation < zlib_base {
+        return invalid
+    }
+    let end = zlib_base.to_i64() + zlib_size.to_i64()
+    let advance = items.to_i64() * size.to_i64()
+    let next = next_allocation.to_i64() + advance
+    if next < next_allocation.to_i64() || next >= end {
+        return invalid
+    }
+    CacheDecompressAllocation {
+        valid: true,
+        address: next_allocation,
+        next_allocation: next.to_i32(),
+    }
+}
+
+// cache_copy_compressed_free: frees back to address (address <= current next;
+// an out-of-range free leaves the allocation cursor unchanged, as the C's
+// assert rejects it).
+pub fn cache_decompress_zlib_free(next_allocation: i32, address: i32) -> i32 {
+    if address >= 0 && address <= next_allocation { address }
+    else { next_allocation }
+}
+
+// acquire_read_request: the read buffer whose in-flight read carries
+// read_sequence_index and has completed, or NONE.
+pub fn cache_decompress_acquire_read_request(
+    read_sequence_indices: [i32], completed: [bool],
+    read_sequence_index: i32) -> i32 {
+    let index: i32 = 0
+    while index < CACHE_DECOMPRESS_NUMBER_OF_READ_BUFFERS {
+        let at = index.to_u64()
+        if at < read_sequence_indices.len() && at < completed.len() &&
+            read_sequence_indices[at] == read_sequence_index && completed[at] {
+            return index
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn cache_decompress_write_buffer_size(write_buffer_index: i32) -> i32 {
+    if write_buffer_index < 0 ||
+        write_buffer_index >= CACHE_DECOMPRESS_NUMBER_OF_WRITE_BUFFERS {
+        return -1
+    }
+    CACHE_DECOMPRESS_WRITE_BUFFER_SIZE
+}
+
+@repr(C) @derive(Copy)
+pub struct CacheDecompressReadIssue {
+    valid: bool,
+    sequence_index: i32,
+    size: i32,
+    offset: i32,
+    next_sequence_index: i32,
+    bytes_left_after: i32,
+    offset_after: i32,
+}
+
+// cache_copy_issue_read_internal: a read request with no sequence claims the
+// next sequence index, reads up to FILE_BLOCK_SIZE at current_read_offset and
+// advances the read cursor and remaining count.
+pub fn cache_decompress_issue_read(read_bytes_left: i32,
+                                  current_read_offset: i32,
+                                  next_read_sequence_index: i32,
+                                  request_sequence_index: i32)
+    -> CacheDecompressReadIssue {
+    let invalid = CacheDecompressReadIssue {
+        valid: false, sequence_index: -1, size: 0, offset: 0,
+        next_sequence_index: next_read_sequence_index,
+        bytes_left_after: read_bytes_left, offset_after: current_read_offset,
+    }
+    if read_bytes_left <= 0 || current_read_offset < 0 ||
+        next_read_sequence_index < 0 || request_sequence_index != -1 {
+        return invalid
+    }
+    let size = if read_bytes_left < CACHE_DECOMPRESS_FILE_BLOCK_SIZE {
+        read_bytes_left
+    } else {
+        CACHE_DECOMPRESS_FILE_BLOCK_SIZE
+    }
+    CacheDecompressReadIssue {
+        valid: true,
+        sequence_index: next_read_sequence_index,
+        size: size,
+        offset: current_read_offset,
+        next_sequence_index: next_read_sequence_index + 1,
+        bytes_left_after: read_bytes_left - size,
+        offset_after: current_read_offset + size,
+    }
+}
+
+// cache_copy_release_read_request: clears the read buffer's completed flag
+// and sequence so the next issue can claim a new sequence.
+pub fn cache_decompress_release_read_request(
+    mut read_sequence_indices: [i32], mut completed: [bool],
+    read_buffer_index: i32) -> bool {
+    if read_buffer_index < 0 ||
+        read_buffer_index >= CACHE_DECOMPRESS_NUMBER_OF_READ_BUFFERS {
+        return false
+    }
+    let at = read_buffer_index.to_u64()
+    if at >= read_sequence_indices.len() || at >= completed.len() ||
+        !completed[at] {
+        return false
+    }
+    completed[at] = false
+    read_sequence_indices[at] = -1
+    true
+}
+
+@repr(C) @derive(Copy)
+pub struct CacheDecompressWriteIssue {
+    valid: bool,
+    size: i32,
+    offset: i32,
+    bytes_left_after: i32,
+    offset_after: i32,
+}
+
+// cache_copy_issue_write_internal: writes up to WRITE_BUFFER_SIZE at the
+// current write offset.
+pub fn cache_decompress_issue_write(write_bytes_left: i32,
+                                    current_write_offset: i32)
+    -> CacheDecompressWriteIssue {
+    let invalid = CacheDecompressWriteIssue {
+        valid: false, size: 0, offset: 0, bytes_left_after: write_bytes_left,
+        offset_after: current_write_offset,
+    }
+    if write_bytes_left <= 0 || current_write_offset < 0 {
+        return invalid
+    }
+    let size = if write_bytes_left < CACHE_DECOMPRESS_WRITE_BUFFER_SIZE {
+        write_bytes_left
+    } else {
+        CACHE_DECOMPRESS_WRITE_BUFFER_SIZE
+    }
+    CacheDecompressWriteIssue {
+        valid: true,
+        size: size,
+        offset: current_write_offset,
+        bytes_left_after: write_bytes_left - size,
+        offset_after: current_write_offset + size,
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct CacheDecompressInitialReads {
+    valid: bool,
+    count: i32,
+    sizes: [i32; 8],
+    next_sequence_index: i32,
+    bytes_left_after: i32,
+    offset_after: i32,
+}
+
+// cache_copy_issue_initial_reads: issues up to eight block reads in buffer
+// order (only when the copy has data to write), tracking the sizes and
+// cursors. The host submits the reads through the overlapped slots.
+pub fn cache_decompress_issue_initial_reads(write_bytes_left: i32,
+                                            read_bytes_left: i32,
+                                            current_read_offset: i32,
+                                            next_read_sequence_index: i32)
+    -> CacheDecompressInitialReads {
+    let sizes: [i32; 8] = [0; 8]
+    let count = cache_decompress_initial_read_count(write_bytes_left,
+        read_bytes_left)
+    if count <= 0 || current_read_offset < 0 ||
+        next_read_sequence_index < 0 {
+        return CacheDecompressInitialReads {
+            valid: false, count: 0, sizes: sizes,
+            next_sequence_index: next_read_sequence_index,
+            bytes_left_after: read_bytes_left,
+            offset_after: current_read_offset,
+        }
+    }
+    let mut_left = read_bytes_left
+    let mut_offset = current_read_offset
+    let index: i32 = 0
+    while index < count {
+        let size = if mut_left < CACHE_DECOMPRESS_FILE_BLOCK_SIZE {
+            mut_left
+        } else {
+            CACHE_DECOMPRESS_FILE_BLOCK_SIZE
+        }
+        sizes[index.to_u64()] = size
+        mut_left -= size
+        mut_offset += size
+        index += 1
+    }
+    CacheDecompressInitialReads {
+        valid: true,
+        count: count,
+        sizes: sizes,
+        next_sequence_index: next_read_sequence_index + count,
+        bytes_left_after: mut_left,
+        offset_after: mut_offset,
+    }
+}
+
+// cache_copy_queue_end / cache_copy_end: request a stop only while the copy
+// has not already completed.
+pub fn cache_decompress_queue_end_stops_copy(compressed_file_complete: bool)
+    -> bool {
+    !compressed_file_complete
+}
+
+// ---- read/write state sequencing ----
+
+@repr(C) @derive(Copy)
+pub struct CacheDecompressCopyState {
+    next_read_sequence_index: i32,
+    current_read_sequence_index: i32,
+    next_write_sequence_index: i32,
+    current_write_sequence_index: i32,
+    current_write_buffer_index: i32,
+    write_requests_pending: i32,
+    read_sequence_indices: [i32; 8],
+    write_sequence_indices: [i32; 1],
+}
+
+// cache_copy_initialize_file_data's request-table and sequence setup: every
+// request sequence starts NONE (-1) and all counters at zero.
+pub fn cache_decompress_copy_state_new() -> CacheDecompressCopyState {
+    CacheDecompressCopyState {
+        next_read_sequence_index: 0,
+        current_read_sequence_index: 0,
+        next_write_sequence_index: 0,
+        current_write_sequence_index: 0,
+        current_write_buffer_index: -1,
+        write_requests_pending: 0,
+        read_sequence_indices: [-1, -1, -1, -1, -1, -1, -1, -1],
+        write_sequence_indices: [-1],
+    }
+}
+
+// cache_copy_update_write_buffers' state machine for the single write buffer
+// (NUMBER_OF_WRITE_BUFFERS == 1): consume completed writes, issue the next
+// queued write when its sequence comes up, and acquire a free buffer for the
+// next output stream.
+@repr(C) @derive(Copy)
+pub struct CacheDecompressWriteState {
+    sequence_index: i32,
+    completed: bool,
+    pending: i32,
+    current_buffer_index: i32,
+    current_write_request: bool,
+    current_write_sequence_index: i32,
+    next_write_sequence_index: i32,
+    write_bytes_left: i32,
+    current_write_offset: i32,
+}
+
+pub fn cache_decompress_write_state_new() -> CacheDecompressWriteState {
+    CacheDecompressWriteState {
+        sequence_index: -1, completed: false, pending: 0,
+        current_buffer_index: -1, current_write_request: false,
+        current_write_sequence_index: 0, next_write_sequence_index: 0,
+        write_bytes_left: 0, current_write_offset: 0,
+    }
+}
+
+pub fn cache_decompress_update_write_buffers(
+    state: CacheDecompressWriteState, write_bytes_left: i32,
+    current_write_offset: i32) -> CacheDecompressWriteState {
+    let updated = state
+    updated.write_bytes_left = write_bytes_left
+    updated.current_write_offset = current_write_offset
+    if updated.pending > 0 && updated.current_write_request &&
+        updated.completed {
+        updated.sequence_index = -1
+        updated.completed = false
+        updated.pending -= 1
+        updated.current_write_request = false
+    }
+    if updated.write_bytes_left > 0 && !updated.current_write_request &&
+        updated.pending > 0 {
+        if updated.current_buffer_index == -1 ||
+            updated.sequence_index > updated.current_write_sequence_index {
+            if updated.current_buffer_index != 0 &&
+                updated.sequence_index == updated.current_write_sequence_index {
+                updated.current_write_request = true
+                let size = if updated.write_bytes_left <
+                    CACHE_DECOMPRESS_WRITE_BUFFER_SIZE {
+                    updated.write_bytes_left
+                } else {
+                    CACHE_DECOMPRESS_WRITE_BUFFER_SIZE
+                }
+                updated.write_bytes_left -= size
+                updated.current_write_offset += size
+                updated.current_write_sequence_index += 1
+            }
+        }
+    }
+    if updated.current_buffer_index == -1 && updated.pending < 1 {
+        if updated.sequence_index == -1 {
+            updated.sequence_index = updated.next_write_sequence_index
+            updated.next_write_sequence_index += 1
+            updated.pending += 1
+            updated.current_buffer_index = 0
+        }
+    }
+    updated
+}
+
+// cache_copy_run_decompression releases the current write buffer when its
+// output is spent (avail_out == 0 or stream end).
+pub fn cache_decompress_release_write_buffer(
+    state: CacheDecompressWriteState) -> CacheDecompressWriteState {
+    let updated = state
+    updated.current_buffer_index = -1
+    updated
+}
+
 // ---- tests ----
 
 test "decompress buffer layout and overlapped slots" {
@@ -517,6 +851,100 @@ test "decompress copy status and progress" {
     // No thread and no failure bit is cache_copy_get_status's unreachable.
     let invalid = cache_decompress_status(false, 0, false, 0x100000, 0.0, false)
     assert invalid.invalid
+}
+
+test "decompress zlib allocation and read request sequencing" {
+    let alloc = cache_decompress_zlib_alloc(0x500000, 0x500000, 0x12000,
+        10, 16)
+    assert alloc.valid && alloc.address == 0x500000 &&
+        alloc.next_allocation == 0x5000a0
+    let too_big = cache_decompress_zlib_alloc(0x500000, 0x500000, 0x12000,
+        0x12000, 1)
+    assert !too_big.valid
+    let exact_end = cache_decompress_zlib_alloc(0x500000, 0x500000, 0x100,
+        0x10, 0x10)
+    assert !exact_end.valid
+    assert cache_decompress_zlib_free(0x5000a0, 0x500000) == 0x500000
+    assert cache_decompress_zlib_free(0x5000a0, 0x600000) == 0x5000a0
+    let sequences: [i32; 8] = [0, 1, 2, -1, -1, -1, -1, -1]
+    let completed: [bool; 8] = [true, false, true, false, false, false,
+        false, false]
+    assert cache_decompress_acquire_read_request(sequences, completed, 0) == 0
+    assert cache_decompress_acquire_read_request(sequences, completed, 1) == -1
+    assert cache_decompress_acquire_read_request(sequences, completed, 2) == 2
+    assert cache_decompress_acquire_read_request(sequences, completed, 3) == -1
+    let read = cache_decompress_issue_read(0x30000, 0x800, 0, -1)
+    assert read.valid && read.sequence_index == 0 && read.size == 0x20000
+    assert read.offset == 0x800 && read.next_sequence_index == 1
+    assert read.bytes_left_after == 0x10000 &&
+        read.offset_after == 0x20800
+    assert !cache_decompress_issue_read(0x30000, 0x800, 0, 0).valid
+    assert !cache_decompress_issue_read(0, 0x800, 0, -1).valid
+    let indices: [i32; 8] = sequences
+    let flags: [bool; 8] = completed
+    assert cache_decompress_release_read_request(mut indices, mut flags, 0)
+    assert indices[0] == -1 && !flags[0]
+    assert !cache_decompress_release_read_request(mut indices, mut flags, 1)
+    assert !cache_decompress_release_read_request(mut indices, mut flags, 8)
+    assert cache_decompress_write_buffer_size(0) ==
+        CACHE_DECOMPRESS_WRITE_BUFFER_SIZE
+    assert cache_decompress_write_buffer_size(1) == -1
+    let write = cache_decompress_issue_write(0x500000, 0x800)
+    assert write.valid && write.size == 0x400000 && write.offset == 0x800
+    assert write.bytes_left_after == 0x100000 &&
+        write.offset_after == 0x400800
+    assert !cache_decompress_issue_write(0, 0).valid
+    let initial = cache_decompress_issue_initial_reads(0x7f800, 0xff800,
+        0x800, 0)
+    assert initial.valid && initial.count == 8
+    assert initial.sizes[0] == 0x20000 && initial.sizes[7] == 0x1f800
+    assert initial.bytes_left_after == 0
+    assert initial.offset_after == 0x100000
+    assert initial.next_sequence_index == 8
+    let partial = cache_decompress_issue_initial_reads(0x1000, 0x10000,
+        0x800, 0)
+    assert partial.valid && partial.count == 1 &&
+        partial.sizes[0] == 0x10000 && partial.bytes_left_after == 0
+    assert cache_decompress_queue_end_stops_copy(false)
+    assert !cache_decompress_queue_end_stops_copy(true)
+}
+
+test "decompress copy and write buffer state" {
+    let state = cache_decompress_copy_state_new()
+    assert state.next_read_sequence_index == 0 &&
+        state.current_read_sequence_index == 0
+    assert state.write_requests_pending == 0 &&
+        state.current_write_buffer_index == -1
+    assert state.read_sequence_indices[0] == -1 &&
+        state.read_sequence_indices[7] == -1 &&
+        state.write_sequence_indices[0] == -1
+    let acquired = cache_decompress_update_write_buffers(
+        cache_decompress_write_state_new(), 0x10000, 0x800)
+    assert acquired.pending == 1 && acquired.current_buffer_index == 0
+    assert acquired.sequence_index == 0 &&
+        acquired.next_write_sequence_index == 1
+    // The buffer filled: release it so another can be acquired only after the
+    // write completes.
+    let released = cache_decompress_release_write_buffer(acquired)
+    assert released.current_buffer_index == -1
+    // Releasing the buffer lets the next update issue its queued write.
+    let issued = cache_decompress_update_write_buffers(released, 0x10000,
+        0x800)
+    assert issued.current_write_request && issued.pending == 1
+    assert issued.write_bytes_left == 0
+    assert issued.current_write_offset == 0x800 + 0x10000
+    assert issued.current_write_sequence_index == 1
+    // Completing that write retires the buffer and acquires a fresh one for
+    // the next output chunk.
+    let done = issued
+    done.completed = true
+    let recycled = cache_decompress_update_write_buffers(done, 0x20000,
+        issued.current_write_offset)
+    assert !recycled.current_write_request && recycled.pending == 1
+    assert recycled.sequence_index == 1 &&
+        recycled.next_write_sequence_index == 2
+    assert recycled.current_buffer_index == 0
+    assert recycled.write_bytes_left == 0x20000
 }
 
 test "decompress stream step zero fills short streams and refuses others" {

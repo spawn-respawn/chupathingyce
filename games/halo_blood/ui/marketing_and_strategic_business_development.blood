@@ -1,0 +1,113 @@
+namespace chupa.halo
+
+// Xbox demo availability cache and dashboard launch reasons (port of
+// games/halo/ui/marketing_and_strategic_business_development.c). File
+// existence probes, XLaunchNewImageA, display persistence, saved-game mutex
+// and map precache teardown stay host adapter boundaries.
+
+pub const XBOX_XDEMOS_PATH: str = "d:\\XDemos\\XDemos.xbe"
+
+// dashboard_abort_error values that select a LaunchDashboard reason.
+pub const DASHBOARD_ABORT_REASON_NONE: i32 = 0
+pub const DASHBOARD_ABORT_REASON_MEMORY: i32 = 1
+pub const DASHBOARD_ABORT_REASON_MAIN_MENU: i32 = 2
+pub const DASHBOARD_ABORT_MEMORY_21: i32 = 0x21
+pub const DASHBOARD_ABORT_MEMORY_22: i32 = 0x22
+pub const DASHBOARD_ABORT_MAIN_MENU_23: i32 = 0x23
+
+@derive(Copy)
+pub struct XboxDemoState {
+    demos_available: bool,
+    check_for_demos: bool,
+}
+
+@derive(Copy)
+pub struct XboxDemoProbe {
+    state: XboxDemoState,
+    probe_now: bool,
+    demos_available: bool,
+}
+
+pub fn xbox_demo_state_new() -> XboxDemoState {
+    XboxDemoState { demos_available: false, check_for_demos: true }
+}
+
+// xbox_demos_available: the file is probed only on the first call; later
+// calls return the cached answer, even when the probe failed.
+pub fn xbox_demos_available(mut state: XboxDemoState, file_exists: bool)
+    -> XboxDemoProbe {
+    let probe_now = state.check_for_demos
+    if state.check_for_demos {
+        if file_exists {
+            state.demos_available = true
+        }
+        state.check_for_demos = false
+    }
+    XboxDemoProbe {
+        state: state, probe_now: probe_now,
+        demos_available: state.demos_available,
+    }
+}
+
+// xbox_demos_launch requires the cached availability; the caller reports the
+// "XDEMOS not found!" halt otherwise.
+pub fn xbox_demos_launch_allowed(state: XboxDemoState) -> bool {
+    state.demos_available
+}
+
+// xbox_dashboard_launch maps the saved abort error to the dashboard's
+// reason code (0x21/0x22 -> MEMORY, 0x23 -> MAIN MENU, else 0).
+pub fn xbox_dashboard_abort_reason(abort_error: i32) -> i32 {
+    if abort_error == DASHBOARD_ABORT_MEMORY_21 ||
+        abort_error == DASHBOARD_ABORT_MEMORY_22 {
+        DASHBOARD_ABORT_REASON_MEMORY
+    } else if abort_error == DASHBOARD_ABORT_MAIN_MENU_23 {
+        DASHBOARD_ABORT_REASON_MAIN_MENU
+    } else {
+        DASHBOARD_ABORT_REASON_NONE
+    }
+}
+
+@derive(Copy)
+pub struct ImageLaunchCleanup {
+    stop_precache: bool,
+    flush_error_log: bool,
+    persist_display_attempted: bool,
+}
+
+// clean_up_for_image_launch's host actions in order: flush the log, take
+// the saved-game mutex, end map precache when running, persist the display.
+pub fn image_launch_cleanup_plan(precache_in_progress: bool)
+    -> ImageLaunchCleanup {
+    ImageLaunchCleanup {
+        stop_precache: precache_in_progress,
+        flush_error_log: true,
+        persist_display_attempted: true,
+    }
+}
+
+test "xbox demos cached probe and launch gate" {
+    let state = xbox_demo_state_new()
+    let first = xbox_demos_available(mut state, false)
+    assert first.probe_now && !first.demos_available
+    assert !state.check_for_demos && !state.demos_available
+    let second = xbox_demos_available(mut state, true)
+    assert !second.probe_now && !second.demos_available
+    assert !xbox_demos_launch_allowed(state)
+    let ready = xbox_demo_state_new()
+    let found = xbox_demos_available(mut ready, true)
+    assert found.probe_now && found.demos_available
+    assert xbox_demos_launch_allowed(ready)
+}
+
+test "xbox dashboard abort reasons and cleanup plan" {
+    assert xbox_dashboard_abort_reason(0x21) == DASHBOARD_ABORT_REASON_MEMORY
+    assert xbox_dashboard_abort_reason(0x22) == DASHBOARD_ABORT_REASON_MEMORY
+    assert xbox_dashboard_abort_reason(0x23) ==
+        DASHBOARD_ABORT_REASON_MAIN_MENU
+    assert xbox_dashboard_abort_reason(0) == DASHBOARD_ABORT_REASON_NONE
+    let plan = image_launch_cleanup_plan(true)
+    assert plan.stop_precache && plan.flush_error_log &&
+        plan.persist_display_attempted
+    assert !image_launch_cleanup_plan(false).stop_precache
+}

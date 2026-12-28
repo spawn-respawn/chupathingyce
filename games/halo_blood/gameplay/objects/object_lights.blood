@@ -240,6 +240,104 @@ pub fn light_compute_bounding_sphere(
     result
 }
 
+@repr(C) @derive(Copy)
+pub struct LightMarkerState {
+    marker: i32,
+    initialized: bool,
+}
+
+pub fn light_marker_state_new() -> LightMarkerState {
+    LightMarkerState { marker: 0, initialized: false }
+}
+
+pub fn light_marker_begin(mut state: LightMarkerState) -> bool {
+    if state.initialized { return false }
+    state.marker += 1
+    state.initialized = true
+    true
+}
+
+pub fn light_mark(light_marker: i32, state: LightMarkerState)
+    -> (bool, i32) {
+    let result = state.initialized && light_marker != state.marker
+    if result { return (true, state.marker) }
+    (false, light_marker)
+}
+
+pub fn light_unmarked(light_marker: i32, state: LightMarkerState)
+    -> bool {
+    state.initialized && light_marker != state.marker
+}
+
+pub fn light_marker_end(mut state: LightMarkerState) -> bool {
+    if !state.initialized { return false }
+    state.initialized = false
+    true
+}
+
+// light_is_flashlight: definition marked as first-person flashlight.
+pub fn light_is_flashlight(definition_flags: u32) -> bool {
+    (definition_flags & LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT) != 0
+}
+
+pub fn light_hidden_by_match_rule(flashlight_beams_hidden: bool,
+                                  definition_flags: u32) -> bool {
+    flashlight_beams_hidden && light_is_flashlight(definition_flags)
+}
+
+// light_port_attachment_get: attachment must exist, belong to this object,
+// have no parent light, and the object must be alive.
+pub fn light_attachment_valid(light_exists: bool, same_object: bool,
+                              parent_light_is_none: bool,
+                              object_exists: bool) -> bool {
+    light_exists && same_object && parent_light_is_none && object_exists
+}
+
+// light_port_glow_move: only unattached glow lights move; connected ones
+// are disconnected and reconnected around the move.
+pub fn light_glow_move_allowed(light_exists: bool,
+                               has_object: bool) -> (bool, bool) {
+    if !light_exists || has_object { return (false, false) }
+    (true, true)
+}
+
+// plasma_occlusion_specular_scale: out-of-range -> 1; nonpositive scale -> 1.
+pub fn light_specular_radius_scale(rasterizer_index: i32,
+                                   light_count: i32,
+                                   specular_radius_multiplier: f32) -> f32 {
+    if rasterizer_index < 0 || rasterizer_index >= light_count {
+        return 1.0
+    }
+    if specular_radius_multiplier > 0.0 { specular_radius_multiplier }
+    else { 1.0 }
+}
+
+// light_port_connect_lit: dark lights stay disconnected when smoothing is on
+// (second consecutive dark tick) and reconnect when lit.
+pub fn light_connect_lit_action(
+    connects_to_map: bool, connected_to_map: bool,
+    light_was_dark: bool, is_dark: bool,
+    smooth_functions_supported: bool) -> (bool, bool, bool) {
+    let disconnect = connects_to_map && !connected_to_map
+    let leave_out = if smooth_functions_supported {
+        is_dark && light_was_dark
+    } else { is_dark }
+    let dark_flag = is_dark
+    (disconnect, leave_out, dark_flag)
+}
+
+// light_new_unattached: returns valid when the definition index is present.
+pub fn light_new_definition_valid(definition_index: i32) -> bool {
+    definition_index != -1
+}
+
+// lights_enable state.
+pub fn lights_enabled(current_render_lights: bool,
+                      enabled: bool) -> bool {
+    let _ = current_render_lights
+    enabled
+}
+
 test "light response gates, axes and attenuation" {
     assert lights_should_render(true, true)
     assert !lights_should_render(false, true)
@@ -401,4 +499,46 @@ test "light bounding sphere handles spot, lens flare and specular scaling" {
     let effect = light_compute_bounding_sphere(position, forward, 5.0,
         0, 2.0, 0, 4.0, 2.0, 1.0, 0.5, 2.0, 0.0, 0.0, true, false, false, 7.0)
     assert effect.radius == 7.0
+}
+
+test "light markers, flashlight gating and connection policy" {
+    let markers = light_marker_state_new()
+    assert light_marker_begin(mut markers)
+    assert !light_marker_begin(mut markers)
+    assert light_mark(0, markers) == (true, 1)
+    assert light_mark(1, markers) == (false, 1)
+    assert light_unmarked(0, markers)
+    assert !light_unmarked(1, markers)
+    assert light_marker_end(mut markers)
+    assert !light_marker_end(mut markers)
+    assert light_is_flashlight(LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT)
+    assert !light_is_flashlight(0)
+    assert light_hidden_by_match_rule(true,
+        LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT)
+    assert !light_hidden_by_match_rule(false,
+        LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT)
+    assert light_attachment_valid(true, true, true, true)
+    assert !light_attachment_valid(false, true, true, true)
+    assert !light_attachment_valid(true, false, true, true)
+    assert !light_attachment_valid(true, true, false, true)
+    assert !light_attachment_valid(true, true, true, false)
+    assert light_glow_move_allowed(true, false) == (true, true)
+    assert light_glow_move_allowed(true, true) == (false, false)
+    assert light_glow_move_allowed(false, false) == (false, false)
+    assert light_specular_radius_scale(0, 1, 2.0) == 2.0
+    assert light_specular_radius_scale(1, 1, 2.0) == 1.0
+    assert light_specular_radius_scale(-1, 1, 2.0) == 1.0
+    assert light_specular_radius_scale(0, 1, 0.0) == 1.0
+    assert light_connect_lit_action(true, false, false, false, true) ==
+        (true, false, false)
+    assert light_connect_lit_action(true, false, true, true, true) ==
+        (true, true, true)
+    assert light_connect_lit_action(true, false, false, true, true) ==
+        (true, false, true)
+    assert light_connect_lit_action(true, false, false, true, false) ==
+        (true, true, true)
+    assert light_new_definition_valid(3)
+    assert !light_new_definition_valid(-1)
+    assert lights_enabled(false, true)
+    assert !lights_enabled(true, false)
 }

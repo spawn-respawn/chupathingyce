@@ -258,6 +258,119 @@ pub fn flags_step(mut state: FlagStepState, tick: i32, delta: f32)
     FlagStepResult { should_step: true, delta: step_delta, state: state }
 }
 
+@repr(C) @derive(Copy)
+pub struct FlagUpdateOrder {
+    start_y: i16,
+    step: i16,
+}
+
+// flag_new validity: a flag is a no-op when its dimensions are negative, its
+// height reaches the row array limit, its vertex product hits the vertex
+// limit, or it has no blue shader. Otherwise it is simulated.
+pub fn flag_definition_simulated(width: i16, height: i16,
+                                 shader_blue_present: bool) -> bool {
+    if width < 0 || height < 0 || height >= FLAGS_MAX_HEIGHT.to_i16() ||
+        !shader_blue_present {
+        return false
+    }
+    width.to_i32() * height.to_i32() < FLAGS_MAX_VERTICES &&
+        width < FLAGS_MAX_WIDTH.to_i16()
+}
+
+// flags_update per-object step gate: only objects with updates below five
+// and a non-zero step delta are stepped.
+pub fn flag_should_step(object_index: i32, updates_since_last_render: i16,
+                        delta: f32) -> bool {
+    object_index != -1 && updates_since_last_render < 5 && delta != 0.0
+}
+
+// flag_render initialises the cloth when it has not rendered recently.
+pub fn flag_render_needs_update(updates_since_last_render: i16,
+                                initialized: bool) -> bool {
+    updates_since_last_render > 5 || !initialized
+}
+
+// flag_update_attachment's large displacement snap: vertices shift when any
+// component of the first attachment movement exceeds one unit.
+pub fn flag_attachment_shift_needed(delta: CameraVector3) -> bool {
+    std.f32.abs(delta.i) > 1.0 || std.f32.abs(delta.j) > 1.0 ||
+        std.f32.abs(delta.k) > 1.0
+}
+
+// flag_update row traversal order: even updates walk y upward, odd ones
+// downward.
+pub fn flag_update_order(update_state: bool, height: i16)
+    -> FlagUpdateOrder {
+    if update_state {
+        FlagUpdateOrder { start_y: 0, step: 1 }
+    } else {
+        FlagUpdateOrder { start_y: height - 1, step: -1 }
+    }
+}
+
+// flag_update neighbor estimation: unit direction from the new vertex toward
+// a neighbor, scaled to the neighbor's rest distance.
+pub fn flag_estimate_neighbor_position(new_position: CameraPoint3,
+                                       neighbor_position: CameraPoint3,
+                                       parent_distance: f32) -> CameraPoint3 {
+    let (direction, magnitude) = cam_vec_normalize(
+        cam_vector_from_points3d(neighbor_position, new_position))
+    let _ = magnitude
+    CameraPoint3 {
+        x: neighbor_position.x + direction.i * parent_distance,
+        y: neighbor_position.y + direction.j * parent_distance,
+        z: neighbor_position.z + direction.k * parent_distance,
+    }
+}
+
+// flag_update weighted average of neighbor estimates and optional attachment
+// force point. Neighbor 0 receives weight 4 when column != 0; the attachment
+// force point receives weight 4 when column == 0.
+pub fn flag_weighted_average(estimates: [CameraPoint3],
+                             estimate_count: i32, column: i16,
+                             attachment_force: CameraPoint3) -> CameraPoint3 {
+    let result = cam_zero_point()
+    let mut_weight: f32 = 0.0
+    let mut_sum_x: f32 = 0.0
+    let mut_sum_y: f32 = 0.0
+    let mut_sum_z: f32 = 0.0
+    let limit = if estimate_count < 0 { 0 }
+        else if estimate_count.to_u64() > estimates.len() {
+            estimates.len().to_i32()
+        } else { estimate_count }
+    let index: i32 = 0
+    let mut_index = index
+    while mut_index < limit {
+        let weight: f32 = if column != 0 && mut_index == 0 { 4.0 } else { 1.0 }
+        let point = estimates[mut_index.to_u64()]
+        mut_sum_x += weight * point.x
+        mut_sum_y += weight * point.y
+        mut_sum_z += weight * point.z
+        mut_weight += weight
+        mut_index += 1
+    }
+    if column == 0 {
+        let weight: f32 = 4.0
+        mut_sum_x += weight * attachment_force.x
+        mut_sum_y += weight * attachment_force.y
+        mut_sum_z += weight * attachment_force.z
+        mut_weight += weight
+    }
+    if mut_weight == 0.0 { return result }
+    result.x = mut_sum_x / mut_weight
+    result.y = mut_sum_y / mut_weight
+    result.z = mut_sum_z / mut_weight
+    result
+}
+
+// flag_render_proper shader choice: the owner's team selects red, falling
+// back to blue when red is absent.
+pub fn flag_render_shader_index(owner_is_red: bool, shader_red: i32,
+                                shader_blue: i32) -> i32 {
+    let shader = if owner_is_red { shader_red } else { shader_blue }
+    if shader == -1 { shader_blue } else { shader }
+}
+
 test "flag vertex and cell indexing bounds" {
     assert flag_vertex_index(0, 0, 4) == 0
     assert flag_vertex_index(2, 3, 4) == 11
@@ -330,4 +443,41 @@ test "flag render offset and per-tick stepping" {
     let third = flags_step(mut state, 11, 0.03)
     assert third.should_step && std.f32.abs(third.delta - 0.05) < 0.00001
     assert state.step_time == 0.0
+}
+
+test "flag definition simulation, order and weighted update" {
+    assert flag_definition_simulated(16, 13, true)
+    assert !flag_definition_simulated(16, 13, false)
+    assert !flag_definition_simulated(-1, 13, true)
+    assert !flag_definition_simulated(16, 40, true)
+    assert !flag_definition_simulated(40, 13, true)
+    assert !flag_definition_simulated(15, 15, true)
+    assert flag_should_step(1, 4, 0.02)
+    assert !flag_should_step(-1, 4, 0.02)
+    assert !flag_should_step(1, 5, 0.02)
+    assert !flag_should_step(1, 4, 0.0)
+    assert flag_render_needs_update(6, true)
+    assert flag_render_needs_update(0, false)
+    assert !flag_render_needs_update(5, true)
+    assert flag_attachment_shift_needed(cam_vector3(1.1, 0.0, 0.0))
+    assert !flag_attachment_shift_needed(cam_vector3(1.0, 0.5, 0.0))
+    let even = flag_update_order(true, 13)
+    assert even.start_y == 0 && even.step == 1
+    let odd = flag_update_order(false, 13)
+    assert odd.start_y == 12 && odd.step == -1
+    let estimate = flag_estimate_neighbor_position(cam_point3(2.0, 0.0, 0.0),
+        cam_point3(0.0, 0.0, 0.0), 3.0)
+    assert std.f32.abs(estimate.x - 3.0) < 0.001
+    let force = cam_point3(0.0, 0.0, 5.0)
+    let column0 = flag_weighted_average([cam_point3(1.0, 0.0, 0.0)], 1, 0,
+        force)
+    assert std.f32.abs(column0.x - 0.2) < 0.001 &&
+        std.f32.abs(column0.z - 4.0) < 0.001
+    let interior = flag_weighted_average([cam_point3(1.0, 0.0, 0.0),
+        cam_point3(0.0, 2.0, 0.0)], 2, 1, force)
+    assert std.f32.abs(interior.x - 0.8) < 0.001 &&
+        std.f32.abs(interior.y - 0.4) < 0.001
+    assert flag_render_shader_index(true, 5, 9) == 5
+    assert flag_render_shader_index(true, -1, 9) == 9
+    assert flag_render_shader_index(false, 5, 9) == 9
 }

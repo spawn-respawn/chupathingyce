@@ -1,0 +1,264 @@
+namespace chupa.halo
+
+// HUD nav point activation, lookup, occlusion and waypoint draw rules (port
+// of games/halo/ui/hud_nav_points.c and the nav point prototypes in hud.h).
+// Tag arrow tables, collision queries, projection, bitmap lookup and
+// rendering stay host adapter boundaries.
+
+pub const HUD_NAV_POINT_MAXIMUM: i32 = 4
+pub const HUD_NAV_POINT_NONE: i16 = -1
+pub const HUD_NAV_POINT_LABEL_CHARACTERS: i32 = 6
+
+// nav point types (C enum: 0 flag, 1 object, 2 game engine flag).
+pub const HUD_NAV_POINT_TYPE_FLAG: i16 = 0
+pub const HUD_NAV_POINT_TYPE_OBJECT: i16 = 1
+pub const HUD_NAV_POINT_TYPE_GAME_ENGINE_FLAG: i16 = 2
+pub const HUD_NAV_POINT_TYPE_EMPTY: i16 = -1
+
+// waypoint_type
+pub const WAYPOINT_ON_SCREEN: i16 = 0
+pub const WAYPOINT_OFF_SCREEN: i16 = 1
+pub const WAYPOINT_OCCLUDED: i16 = 2
+pub const NUMBER_OF_WAYPOINT_TYPES: i16 = 3
+
+pub const HUD_WAYPOINT_DONT_ROTATE_OFFSCREEN_BIT: i16 = 0
+pub const NUMBER_OF_HUD_WAYPOINT_ARROW_FLAGS: i16 = 1
+
+@derive(Copy)
+pub struct HudNavPointDatum {
+    nav_index: i16,
+    nav_type: i16,
+    screen_type: i16,
+    z_offset: f32,
+    reference_index: i32,
+}
+
+@derive(Copy)
+pub struct HudNavPointPlayerDatum {
+    nav_points: [HudNavPointDatum; 4],
+}
+
+@derive(Copy)
+pub struct HudWaypointArrow {
+    color: u32,
+    opacity: f32,
+    fade: f32,
+    sequence_indices: [i16; 3],
+    flags: u32,
+}
+
+pub fn hud_nav_point_datum_new() -> HudNavPointDatum {
+    HudNavPointDatum {
+        nav_index: HUD_NAV_POINT_NONE, nav_type: HUD_NAV_POINT_TYPE_EMPTY,
+        screen_type: 0, z_offset: 0.0, reference_index: -1,
+    }
+}
+
+pub fn hud_nav_point_player_new() -> HudNavPointPlayerDatum {
+    HudNavPointPlayerDatum {
+        nav_points: [hud_nav_point_datum_new(); 4],
+    }
+}
+
+pub fn hud_waypoint_arrow_new() -> HudWaypointArrow {
+    HudWaypointArrow {
+        color: 0xffffffff, opacity: 1.0, fade: 0.0,
+        sequence_indices: [0, 0, 0], flags: 0,
+    }
+}
+
+fn hud_nav_point_lower(byte: u8) -> u8 {
+    if byte >= 65 && byte <= 90 { byte + 32 } else { byte }
+}
+
+fn hud_nav_point_name_equal(arrow_name: [u8], name: str) -> bool {
+    let length: u64 = 0
+    let mut_length = length
+    while mut_length < arrow_name.len() && arrow_name[mut_length] != 0 {
+        mut_length += 1
+    }
+    if mut_length != name.len() { return false }
+    let index: u64 = 0
+    while index < mut_length {
+        if hud_nav_point_lower(arrow_name[index]) !=
+            hud_nav_point_lower(name.byte(index)) {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+// hud_nav_point_index: case-insensitive arrow name lookup, NONE when absent.
+pub fn hud_nav_point_index(name: str, arrow_names: [[u8; 32]]) -> i16 {
+    let index: u64 = 0
+    while index < arrow_names.len() {
+        if hud_nav_point_name_equal(arrow_names[index], name) {
+            return index.to_i16()
+        }
+        index += 1
+    }
+    HUD_NAV_POINT_NONE
+}
+
+// hud_nav_point_color: opaque arrow color for a named arrow.
+pub fn hud_nav_point_color(name: str, arrow_names: [[u8; 32]],
+                           arrow_colors: [u32]) -> (bool, u32) {
+    let index = hud_nav_point_index(name, arrow_names)
+    if index < 0 || index.to_u64() >= arrow_colors.len() {
+        (false, 0)
+    } else {
+        (true, arrow_colors[index.to_u64()] | 0xFF000000u32)
+    }
+}
+
+// hud_activate_nav_point: update the existing type/reference entry, else
+// take the first empty slot; returns the slot (-1 when full/invalid).
+pub fn hud_nav_point_activate(mut datum: HudNavPointPlayerDatum,
+                              nav_index: i16, nav_type: i16,
+                              reference_index: i32, vertical_offset: f32)
+    -> i32 {
+    if reference_index == -1 || nav_index == HUD_NAV_POINT_NONE {
+        return -1
+    }
+    let mut_empty: i32 = -1
+    let mut_index: i32 = 0
+    while mut_index < HUD_NAV_POINT_MAXIMUM {
+        let point = datum.nav_points[mut_index.to_u64()]
+        if point.nav_type == nav_type &&
+            point.reference_index == reference_index {
+            datum.nav_points[mut_index.to_u64()] = HudNavPointDatum {
+                nav_index: nav_index, nav_type: nav_type,
+                screen_type: point.screen_type, z_offset: vertical_offset,
+                reference_index: reference_index,
+            }
+            return mut_index
+        }
+        if point.nav_type == HUD_NAV_POINT_TYPE_EMPTY { mut_empty = mut_index }
+        mut_index += 1
+    }
+    if mut_empty >= 0 {
+        datum.nav_points[mut_empty.to_u64()] = HudNavPointDatum {
+            nav_index: nav_index, nav_type: nav_type, screen_type: 0,
+            z_offset: vertical_offset, reference_index: reference_index,
+        }
+        mut_empty
+    } else {
+        -1
+    }
+}
+
+// hud_deactivate_nav_point: clear entries matching the reference.
+pub fn hud_nav_point_deactivate(mut datum: HudNavPointPlayerDatum,
+                                reference_index: i32) -> i32 {
+    let mut_removed: i32 = 0
+    if reference_index == -1 { return 0 }
+    let mut_index: i32 = 0
+    while mut_index < HUD_NAV_POINT_MAXIMUM {
+        let point = datum.nav_points[mut_index.to_u64()]
+        if point.reference_index == reference_index &&
+            point.nav_type != HUD_NAV_POINT_TYPE_EMPTY {
+            datum.nav_points[mut_index.to_u64()].nav_type =
+                HUD_NAV_POINT_TYPE_EMPTY
+            datum.nav_points[mut_index.to_u64()].reference_index = -1
+            datum.nav_points[mut_index.to_u64()].nav_index =
+                HUD_NAV_POINT_NONE
+            mut_removed += 1
+        }
+        mut_index += 1
+    }
+    mut_removed
+}
+
+// hud_get_nav_point_render_type: a collision with anything but the
+// reference object makes the point occluded (2); otherwise on screen (0).
+pub fn hud_nav_point_render_type(blocked_by_other_object: bool) -> i16 {
+    if blocked_by_other_object { WAYPOINT_OCCLUDED } else {
+        WAYPOINT_ON_SCREEN }
+}
+
+// hud_render_nav_point's in_view_only rule: an off-screen arrow is omitted.
+pub fn hud_nav_point_draw_allowed(waypoint_type: i16,
+                                  in_view_only: bool) -> bool {
+    !(in_view_only && waypoint_type == WAYPOINT_OFF_SCREEN)
+}
+
+// A waypoint arrow rotates an off-screen arrow unless its don't-rotate flag
+// is set.
+pub fn hud_waypoint_rotate_offscreen(waypoint_type: i16,
+                                     arrow: HudWaypointArrow) -> bool {
+    waypoint_type == WAYPOINT_OFF_SCREEN &&
+        (arrow.flags &
+            (1u32 << HUD_WAYPOINT_DONT_ROTATE_OFFSCREEN_BIT.to_u32())) == 0
+}
+
+// A sprite is usable only when both the bitmap and its bounding clip exist.
+pub fn hud_nav_point_sprite_usable(has_bitmap: bool, has_clip: bool) -> bool {
+    has_bitmap && has_clip
+}
+
+// OpenSauce label overlap rejection: a candidate label is dropped when it
+// overlaps an already-drawn label's width/height box.
+pub fn hud_nav_point_label_overlaps(offset_x_a: i16, offset_y_a: i16,
+                                    offset_x_b: i16, offset_y_b: i16,
+                                    width: f32, height: f32) -> bool {
+    let dx = (offset_x_a - offset_x_b).to_f32()
+    let dy = (offset_y_a - offset_y_b).to_f32()
+    let abs_dx = if dx < 0.0 { -dx } else { dx }
+    let abs_dy = if dy < 0.0 { -dy } else { dy }
+    abs_dx < width && abs_dy < height
+}
+
+test "nav point activation lookup and occlusion" {
+    let names: [[u8; 32]; 2] = [
+        [110, 111, 114, 116, 104, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [115, 111, 117, 116, 104, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    ]
+    assert hud_nav_point_index("NORTH", names) == 0
+    assert hud_nav_point_index("south", names) == 1
+    assert hud_nav_point_index("east", names) == -1
+    let colors: [u32; 2] = [0x00123456, 0x00abcdef]
+    let found = hud_nav_point_color("north", names, colors)
+    assert found.0 && found.1 == 0xFF123456
+    assert !hud_nav_point_color("east", names, colors).0
+    let datum = hud_nav_point_player_new()
+    let slot = hud_nav_point_activate(mut datum, 0, HUD_NAV_POINT_TYPE_FLAG,
+        77, 2.5)
+    // The C scan remembers the last empty slot, so slot 3 fills first.
+    assert slot == 3 && datum.nav_points[3].nav_index == 0 &&
+        datum.nav_points[3].z_offset == 2.5
+    // Same type/reference updates in place.
+    let update = hud_nav_point_activate(mut datum, 1,
+        HUD_NAV_POINT_TYPE_FLAG, 77, 3.0)
+    assert update == 3 && datum.nav_points[3].nav_index == 1 &&
+        datum.nav_points[3].z_offset == 3.0
+    let other = hud_nav_point_activate(mut datum,
+        HUD_NAV_POINT_TYPE_OBJECT, 2, 88, 0.0)
+    assert other == 2
+    let third = hud_nav_point_activate(mut datum,
+        HUD_NAV_POINT_TYPE_GAME_ENGINE_FLAG, 3, 99, 0.0)
+    let fourth = hud_nav_point_activate(mut datum,
+        HUD_NAV_POINT_TYPE_FLAG, 4, 100, 0.0)
+    assert third == 1 && fourth == 0
+    assert hud_nav_point_activate(mut datum, 5,
+        HUD_NAV_POINT_TYPE_FLAG, 101, 0.0) == -1
+    assert hud_nav_point_deactivate(mut datum, 88) == 1
+    assert datum.nav_points[2].nav_type == HUD_NAV_POINT_TYPE_EMPTY
+    assert hud_nav_point_deactivate(mut datum, -1) == 0
+    assert hud_nav_point_render_type(false) == WAYPOINT_ON_SCREEN
+    assert hud_nav_point_render_type(true) == WAYPOINT_OCCLUDED
+    assert !hud_nav_point_draw_allowed(WAYPOINT_OFF_SCREEN, true)
+    assert hud_nav_point_draw_allowed(WAYPOINT_OFF_SCREEN, false)
+    assert hud_nav_point_draw_allowed(WAYPOINT_ON_SCREEN, true)
+    let arrow = hud_waypoint_arrow_new()
+    assert hud_waypoint_rotate_offscreen(WAYPOINT_OFF_SCREEN, arrow)
+    arrow.flags = 1
+    assert !hud_waypoint_rotate_offscreen(WAYPOINT_OFF_SCREEN, arrow)
+    assert !hud_waypoint_rotate_offscreen(WAYPOINT_ON_SCREEN, arrow)
+    assert hud_nav_point_sprite_usable(true, true)
+    assert !hud_nav_point_sprite_usable(true, false)
+    assert hud_nav_point_label_overlaps(10, 10, 15, 12, 10.0, 10.0)
+    assert !hud_nav_point_label_overlaps(10, 10, 25, 12, 10.0, 10.0)
+}

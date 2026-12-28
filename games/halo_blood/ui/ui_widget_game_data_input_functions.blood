@@ -1,0 +1,219 @@
+namespace chupa.halo
+
+// Spinner/list display-slot and index-filtering policy (port of
+// games/halo/ui/ui_widget_game_data_input_functions.c): three-wide list
+// slot selection (with duplicate suppression for short lists), controller
+// color frame table, valid index filtering/sorting and cache retention.
+// Widget pointers, tag/string lists, profiles, networking and rendering stay
+// host adapter boundaries.
+
+pub const UI_WIDGET_DATA_NONE: i32 = -1
+pub const UI_WIDGET_DATA_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const UI_WIDGET_DATA_FUNCTION_COUNT: i32 = 41
+pub const UI_WIDGET_DATA_CACHE_PROFILES: i32 = 3
+
+// Controller-color bitmap frame indices: [networked pregame, splitscreen]
+// x local player x [no teams, team 1, team 0] / [no teams, team 0, team 1].
+pub const UI_WIDGET_CONTROLLER_BITMAP_FRAMES: [[[i16; 3]; 4]; 2] = [
+    [[3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14]],
+    [[3, 5, 4], [6, 8, 7], [9, 11, 10], [12, 14, 13]],
+]
+
+@derive(Copy)
+pub struct UiWidgetListDisplay {
+    indices: [i32; 3],
+    visible: [bool; 3],
+}
+
+pub fn ui_widget_list_display_empty() -> UiWidgetListDisplay {
+    UiWidgetListDisplay {
+        indices: [-1, -1, -1], visible: [false, false, false],
+    }
+}
+
+// spinner_list_3wide_determine_displayed_item_indices: focused child 0/1/2
+// anchors the selected item at slot 0/1/2; wrap and hide duplicate slots
+// for lists shorter than three so the focused slot always keeps its item.
+pub fn ui_widget_spinner_3wide_display(focused_slot: i32, selected: i32,
+                                        item_count: i32)
+    -> UiWidgetListDisplay {
+    let mut_display = ui_widget_list_display_empty()
+    if item_count <= 0 { return mut_display }
+    if focused_slot == 0 {
+        mut_display.indices[0] = selected
+        mut_display.indices[1] = selected + 1
+        if mut_display.indices[1] == item_count { mut_display.indices[1] = 0 }
+        mut_display.indices[2] = mut_display.indices[1] + 1
+        if mut_display.indices[2] == item_count { mut_display.indices[2] = 0 }
+    } else if focused_slot == 1 {
+        mut_display.indices[1] = selected
+        mut_display.indices[0] = selected - 1
+        if mut_display.indices[0] < 0 {
+            mut_display.indices[0] = item_count - 1
+        }
+        mut_display.indices[2] = selected + 1
+        if mut_display.indices[2] == item_count { mut_display.indices[2] = 0 }
+    } else {
+        mut_display.indices[2] = selected
+        mut_display.indices[1] = selected - 1
+        if mut_display.indices[1] < 0 {
+            mut_display.indices[1] = item_count - 1
+        }
+        mut_display.indices[0] = mut_display.indices[1] - 1
+        if mut_display.indices[0] < 0 {
+            mut_display.indices[0] = item_count - 1
+        }
+    }
+    let focused: i32 = if focused_slot == 0 { 0 }
+        else if focused_slot == 1 { 1 } else { 2 }
+    let mut_slot: i32 = 0
+    while mut_slot < 3 {
+        let slot = mut_slot.to_u64()
+        if mut_display.indices[slot] >= item_count {
+            mut_display.indices[slot] = UI_WIDGET_DATA_NONE
+        }
+        mut_slot += 1
+    }
+    mut_slot = 0
+    while mut_slot < 3 {
+        let slot = mut_slot.to_u64()
+        let focused = focused_slot
+        if mut_slot == focused ||
+            mut_display.indices[slot] == UI_WIDGET_DATA_NONE {
+            mut_slot += 1
+            continue
+        }
+        if mut_display.indices[slot] ==
+            mut_display.indices[focused.to_u64()] {
+            mut_display.indices[slot] = UI_WIDGET_DATA_NONE
+        }
+        let mut_other: i32 = 0
+        while mut_other < mut_slot &&
+            mut_display.indices[slot] != UI_WIDGET_DATA_NONE {
+            if mut_other != focused &&
+                mut_display.indices[mut_other.to_u64()] ==
+                    mut_display.indices[slot] {
+                mut_display.indices[slot] = UI_WIDGET_DATA_NONE
+            }
+            mut_other += 1
+        }
+        mut_slot += 1
+    }
+    mut_slot = 0
+    while mut_slot < 3 {
+        let slot = mut_slot.to_u64()
+        mut_display.visible[slot] =
+            mut_display.indices[slot] != UI_WIDGET_DATA_NONE
+        mut_slot += 1
+    }
+    mut_display
+}
+
+// filter_invalid_list_indices: C sorts NONE entries last (the sort returns
+// 1 when first==NONE and second!=NONE, -1/0 appropriately otherwise); the
+// count before the first NONE is kept. Emulates stable grouping of valid
+// indices ahead of NONE entries.
+pub fn ui_widget_filter_invalid_indices(mut indices: [i32]) -> i32 {
+    let mut_count: i32 = 0
+    let length = indices.len()
+    let mut_index: u64 = 0
+    while mut_index < length {
+        if indices[mut_index] != UI_WIDGET_DATA_NONE {
+            indices[mut_count.to_u64()] = indices[mut_index]
+            mut_count += 1
+        }
+        mut_index += 1
+    }
+    while mut_count.to_u64() < length {
+        indices[mut_count.to_u64()] = UI_WIDGET_DATA_NONE
+        mut_count += 1
+    }
+    // recount valid prefix
+    let mut_valid: i32 = 0
+    while mut_valid.to_u64() < length &&
+        indices[mut_valid.to_u64()] != UI_WIDGET_DATA_NONE {
+        mut_valid += 1
+    }
+    mut_valid
+}
+
+// controller color frame index from team state (0 no teams, 1 team 1, 2
+// team 0 for networked; splitscreen swaps team order).
+pub fn ui_widget_controller_frame(splitscreen: bool, local_player: i32,
+                                  team_slot: i32) -> i16 {
+    let table: u64 = if splitscreen { 1 } else { 0 }
+    if local_player < 0 ||
+        local_player >= UI_WIDGET_DATA_MAXIMUM_LOCAL_PLAYERS ||
+        team_slot < 0 || team_slot >= 3 {
+        return 0i16
+    }
+    UI_WIDGET_CONTROLLER_BITMAP_FRAMES[table][local_player.to_u64()][team_slot.to_u64()]
+}
+
+// Cache retention: whether an existing cached profile index is still
+// requested by the n-wide list.
+pub fn ui_widget_cache_profile_needed(cached_index: i32,
+                                      requested: [i32]) -> bool {
+    if cached_index == UI_WIDGET_DATA_NONE { return false }
+    let index: u64 = 0
+    while index < requested.len() {
+        if requested[index] == cached_index { return true }
+        index += 1
+    }
+    false
+}
+
+// Free cache slot for a requested profile not yet cached (-1 when none).
+pub fn ui_widget_cache_free_slot(cached: [i32]) -> i32 {
+    let index: u64 = 0
+    while index < cached.len() {
+        if cached[index] == UI_WIDGET_DATA_NONE {
+            return index.to_i32()
+        }
+        index += 1
+    }
+    -1
+}
+
+test "spinner display slots wrap duplicates and focus" {
+    let normal = ui_widget_spinner_3wide_display(0, 1, 5)
+    assert normal.indices[0] == 1 && normal.indices[1] == 2 &&
+        normal.indices[2] == 3
+    assert normal.visible[0] && normal.visible[1] && normal.visible[2]
+    let middle = ui_widget_spinner_3wide_display(1, 0, 5)
+    assert middle.indices[0] == 4 && middle.indices[1] == 0 &&
+        middle.indices[2] == 1
+    let last = ui_widget_spinner_3wide_display(2, 4, 5)
+    assert last.indices[2] == 4 && last.indices[1] == 3 &&
+        last.indices[0] == 2
+    // A one-item list shows it only in the focused slot.
+    let single = ui_widget_spinner_3wide_display(0, 0, 1)
+    assert single.indices[0] == 0 && single.indices[1] == -1 &&
+        single.indices[2] == -1
+    assert single.visible[0] && !single.visible[1] && !single.visible[2]
+    let single_mid = ui_widget_spinner_3wide_display(1, 0, 1)
+    assert single_mid.indices[1] == 0 && single_mid.indices[0] == -1 &&
+        single_mid.indices[2] == -1
+    let single_last = ui_widget_spinner_3wide_display(2, 0, 2)
+    assert single_last.indices[2] == 0 && single_last.indices[1] == 1 &&
+        single_last.indices[0] == -1
+}
+
+test "index filter controller frames and cache slots" {
+    let indices: [i32; 6] = [-1, 4, -1, 7, 2, -1]
+    assert ui_widget_filter_invalid_indices(mut indices) == 3
+    assert indices[0] == 4 && indices[1] == 7 && indices[2] == 2 &&
+        indices[3] == -1
+    assert UI_WIDGET_CONTROLLER_BITMAP_FRAMES[0][0][0] == 3
+    assert ui_widget_controller_frame(false, 1, 2) == 8
+    assert ui_widget_controller_frame(true, 1, 2) == 7
+    assert ui_widget_controller_frame(false, 9, 0) == 0
+    let requested: [i32; 3] = [11, 22, -1]
+    assert ui_widget_cache_profile_needed(11, requested)
+    assert !ui_widget_cache_profile_needed(33, requested)
+    assert !ui_widget_cache_profile_needed(-1, requested)
+    let cached: [i32; 3] = [11, -1, 22]
+    assert ui_widget_cache_free_slot(cached) == 1
+    let full: [i32; 3] = [11, 22, 33]
+    assert ui_widget_cache_free_slot(full) == -1
+}

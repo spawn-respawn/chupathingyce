@@ -454,6 +454,64 @@ pub fn xbox_sound_cache_report_due(last_failure_time: u32,
     elapsed > XBOX_SOUND_CACHE_REPORT_INTERVAL_MS.to_u64()
 }
 
+@repr(C) @derive(Copy)
+pub struct XboxSoundCachePermutation {
+    cache_block_index: i32,
+    cache_base_address: u32,
+    cache_tag_index: i32,
+}
+
+// sound_cache_sound_new: a permutation starts unowned by the cache (block
+// NONE, address 0) and remembers the sound definition's cache tag index.
+pub fn xbox_sound_cache_sound_new(cache_tag_index: i32)
+    -> XboxSoundCachePermutation {
+    XboxSoundCachePermutation {
+        cache_block_index: XBOX_SOUND_CACHE_NO_BLOCK,
+        cache_base_address: 0,
+        cache_tag_index: cache_tag_index,
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct XboxSoundCacheLookup {
+    found: bool,
+    reset_foreign: bool,
+    datum: XboxSoundCacheDatum,
+}
+
+// sound_cache_sound_get_cache_sound: a permutation's block resolves only when
+// it is in range and that datum still records this sound as its owner; a
+// stale/foreign block is cleared (reset_foreign) and no datum returned.
+pub fn xbox_sound_cache_lookup(sound_block_index: i32, sound_owner: u32,
+                               blocks: [XboxSoundCacheDatum])
+    -> XboxSoundCacheLookup {
+    let empty = XboxSoundCacheDatum {
+        identifier: 0, loaded: 0, initialized: 0,
+        software_reference_count: 0, hardware_reference_count: 0,
+        reserved: [0, 0], sound: 0,
+    }
+    if sound_block_index == XBOX_SOUND_CACHE_NO_BLOCK {
+        return XboxSoundCacheLookup {
+            found: false, reset_foreign: false, datum: empty,
+        }
+    }
+    let at = sound_block_index.to_u64()
+    if sound_block_index < 0 || at >= blocks.len() ||
+        blocks[at].sound != sound_owner {
+        return XboxSoundCacheLookup {
+            found: false, reset_foreign: true, datum: empty,
+        }
+    }
+    XboxSoundCacheLookup {
+        found: true, reset_foreign: false, datum: blocks[at],
+    }
+}
+
+// sound_cache_new's page count for a cache size (4 KB pages).
+pub fn xbox_sound_cache_pages_in(cache_size: u32) -> i32 {
+    (cache_size >> XBOX_SOUND_CACHE_PAGE_SIZE_BITS).to_i32()
+}
+
 // ---- tests ----
 
 fn xbox_sound_cache_test_datum(loaded: u8, initialized: u8,
@@ -698,6 +756,34 @@ test "xbox sound cache request policy" {
     bad_tag.cache_tag_index = 0
     assert xbox_sound_cache_request_policy(bad_tag).code ==
         XBOX_SOUND_CACHE_REQUEST_BAD_CALL
+}
+
+test "xbox sound cache sound new lookup and pages" {
+    let permutation = xbox_sound_cache_sound_new(12)
+    assert permutation.cache_block_index == XBOX_SOUND_CACHE_NO_BLOCK
+    assert permutation.cache_base_address == 0 &&
+        permutation.cache_tag_index == 12
+    assert xbox_sound_cache_pages_in(XBOX_SOUND_CACHE_XBOX_SIZE) ==
+        XBOX_SOUND_CACHE_XBOX_PAGE_COUNT.to_i32()
+    assert xbox_sound_cache_pages_in(XBOX_SOUND_CACHE_MAXIMUM_SIZE) ==
+        XBOX_SOUND_CACHE_MAXIMUM_PAGE_COUNT.to_i32()
+    let first = xbox_sound_cache_test_datum(1, 1, 0, 0)
+    let mut_owner = first
+    mut_owner.sound = 100
+    let second = xbox_sound_cache_test_datum(1, 1, 0, 0)
+    let third = second
+    third.sound = 200
+    let blocks: [XboxSoundCacheDatum; 3] = [mut_owner, third, second]
+    let none = xbox_sound_cache_lookup(XBOX_SOUND_CACHE_NO_BLOCK, 100,
+        blocks)
+    assert !none.found && !none.reset_foreign
+    let foreign = xbox_sound_cache_lookup(0, 999, blocks)
+    assert !foreign.found && foreign.reset_foreign
+    let out_of_range = xbox_sound_cache_lookup(3, 100, blocks)
+    assert !out_of_range.found && out_of_range.reset_foreign
+    let found = xbox_sound_cache_lookup(0, 100, blocks)
+    assert found.found && !found.reset_foreign &&
+        found.datum.sound == 100
 }
 
 test "xbox sound cache usage report and throttle" {

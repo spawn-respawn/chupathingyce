@@ -652,6 +652,326 @@ pub fn unit_seat_label_to_base_seat_index(seat_label: [u8]) -> i16 {
     -1
 }
 
+pub const UNIT_FLAG_ACTIVELY_CONTROLLED: u32 = 1 << 0
+pub const UNIT_FLAG_ACTIVE_CAMOUFLAGED: u32 = 1 << 4
+pub const UNIT_FLAG_SUPER_CAMOUFLAGED: u32 = 1 << 5
+pub const UNIT_FLAG_CONTROLLABLE: u32 = 1 << 6
+pub const UNIT_FLAG_AIM_WITHOUT_TURNING: u32 = 1 << 14
+pub const UNIT_FLAG_NOT_ENTERABLE_BY_PLAYER: u32 = 1 << 16
+pub const UNIT_FLAG_SPAWNED_ACTORS: u32 = 1 << 17
+pub const UNIT_FLAG_CANNOT_BLINK: u32 = 1 << 22
+pub const UNIT_FLAG_POSSESSED_BY_RECORDING: u32 = 1 << 27
+pub const UNIT_FLAG_DESIRED_LIGHT_ON: u32 = 1 << 28
+pub const UNIT_FLAG_DESIRED_LIGHT_OFF: u32 = 1 << 29
+pub const UNIT_CONTROL_ACTION: u32 = 1 << 6
+pub const UNIT_CONTROL_JUMP: u32 = 1 << 1
+pub const UNIT_CONTROL_THROW_GRENADE: u32 = 1 << 13
+
+@repr(C) @derive(Copy)
+pub struct UnitWeaponSlot {
+    weapon_present: bool,
+    definition_index: i32,
+    must_be_readied: bool,
+    age: f32,
+    doesnt_count_toward_maximum: bool,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitGrenadeInventory {
+    counts: [i16; 2],
+    current_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitProjectileRay {
+    origin: CameraPoint3,
+    direction: CameraVector3,
+    velocity: f32,
+}
+
+pub fn units_kill_damage_flags(damage_flags: u32, silent: bool,
+                               act_of_god_flag: u32,
+                               silent_flag: u32) -> u32 {
+    damage_flags | act_of_god_flag |
+        (if silent { silent_flag } else { 0u32 })
+}
+
+pub fn unit_persistent_control_state(control_ticks: i32,
+                                     flags: u32) -> (i32, u32) {
+    (control_ticks, flags)
+}
+
+pub fn unit_set_controllable_flags(flags: u32, controllable: bool) -> u32 {
+    if controllable { flags | UNIT_FLAG_CONTROLLABLE }
+    else { flags & (0xffffffffu32 ^ UNIT_FLAG_CONTROLLABLE) }
+}
+
+pub fn unit_aim_without_turning_flags(flags: u32, aim_without_turning: bool)
+    -> u32 {
+    if aim_without_turning { flags | UNIT_FLAG_AIM_WITHOUT_TURNING }
+    else { flags & (0xffffffffu32 ^ UNIT_FLAG_AIM_WITHOUT_TURNING) }
+}
+
+pub fn unit_set_possessed_flags(flags: u32, possessed: bool) -> u32 {
+    if possessed { flags | UNIT_FLAG_POSSESSED_BY_RECORDING }
+    else { flags & (0xffffffffu32 ^ UNIT_FLAG_POSSESSED_BY_RECORDING) }
+}
+
+pub fn unit_set_enterable_flags(flags: u32, enterable: bool) -> u32 {
+    if enterable { flags & (0xffffffffu32 ^ UNIT_FLAG_NOT_ENTERABLE_BY_PLAYER) }
+    else { flags | UNIT_FLAG_NOT_ENTERABLE_BY_PLAYER }
+}
+
+pub fn unit_set_can_blink_flags(flags: u32, can_blink: bool) -> u32 {
+    if can_blink { flags & (0xffffffffu32 ^ UNIT_FLAG_CANNOT_BLINK) }
+    else { flags | UNIT_FLAG_CANNOT_BLINK }
+}
+
+pub fn unit_desired_flashlight_flags(flags: u32, desired_state: bool)
+    -> u32 {
+    if desired_state {
+        flags | UNIT_FLAG_DESIRED_LIGHT_ON
+    } else { flags | UNIT_FLAG_DESIRED_LIGHT_OFF }
+}
+
+// unit_get_weapon_count: occupied slots not flagged as not counting toward
+// the maximum.
+pub fn unit_weapon_count(slots: [UnitWeaponSlot]) -> i16 {
+    let count: i16 = 0
+    let i: u64 = 0
+    while i < slots.len() {
+        if slots[i].weapon_present &&
+            !slots[i].doesnt_count_toward_maximum {
+            count += 1
+        }
+        i += 1
+    }
+    count
+}
+
+// unit_approve_weapon_pickup: true when no slot already holds a weapon with
+// the same definition index.
+pub fn unit_approve_weapon_pickup(definition_index: i32,
+                                  slots: [UnitWeaponSlot]) -> bool {
+    let i: u64 = 0
+    while i < slots.len() {
+        if slots[i].weapon_present &&
+            slots[i].definition_index == definition_index {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+// unit_approve_weapon_swap: requires a current weapon, and refuses matching
+// definitions unless it is the current slot and the carried weapon's age is
+// strictly greater (so the swap refreshes a more-worn matching weapon).
+pub fn unit_approve_weapon_swap(definition_index: i32, weapon_age: f32,
+                                current_weapon_index: i16,
+                                slots: [UnitWeaponSlot]) -> bool {
+    if current_weapon_index == -1 { return false }
+    let i: u64 = 0
+    while i < slots.len() {
+        if slots[i].weapon_present &&
+            slots[i].definition_index == definition_index &&
+            (i.to_i32() != current_weapon_index.to_i32() ||
+                !(slots[i].age > 0.0) ||
+                !(weapon_age < slots[i].age)) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+pub fn unit_has_weapon_definition(slots: [UnitWeaponSlot],
+                                  definition_index: i32) -> bool {
+    let i: u64 = 0
+    while i < slots.len() {
+        if slots[i].weapon_present &&
+            slots[i].definition_index == definition_index {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+pub fn unit_has_weapon_flag(slots: [UnitWeaponSlot], flag_index: i16)
+    -> bool {
+    if flag_index < 0 || flag_index >= 32 { return false }
+    let mask = 1u32 << flag_index.to_u32()
+    let i: u64 = 0
+    while i < slots.len() {
+        if slots[i].weapon_present && (slots[i].flags & mask) != 0 {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+pub fn unit_grenade_count(inventory: UnitGrenadeInventory,
+                          grenade_type: i16) -> i16 {
+    if grenade_type < 0 || grenade_type >= 2 { 0 }
+    else { inventory.counts[grenade_type.to_u64()] }
+}
+
+// unit_inventory_next_grenade: next grenade type with rounds in the chosen
+// direction; if current is NONE searches from 0; if the current type is the
+// only one stocked and delta is non-zero, cycles and returns it.
+pub fn unit_inventory_next_grenade(inventory: UnitGrenadeInventory,
+                                   current_index: i16,
+                                   delta: i16) -> i16 {
+    let current = if current_index == -1 { 0 }
+        else if current_index < 0 || current_index >= 2 { return -1 }
+        else { current_index }
+    let mut_index = current
+    let next_index: i16 = -1
+    let mut_next = next_index
+    loop {
+        if inventory.counts[mut_index.to_u64()] > 0 {
+            mut_next = mut_index
+            if mut_index != current || delta == 0 {
+                return mut_next
+            }
+        }
+        if delta < 0 {
+            mut_index = if mut_index == 0 { 1 } else { mut_index - 1 }
+        } else {
+            mut_index = if mut_index == 1 { 0 } else { mut_index + 1 }
+        }
+        if mut_index == current {
+            return mut_next
+        }
+    }
+    mut_next
+}
+
+pub fn unit_must_be_readied_slot(slots: [UnitWeaponSlot]) -> i16 {
+    let i: u64 = 0
+    while i < slots.len() {
+        if slots[i].weapon_present && slots[i].must_be_readied {
+            return i.to_i16()
+        }
+        i += 1
+    }
+    -1
+}
+
+pub fn unit_can_use_weapon(seat_label_matches: bool,
+                           game_engine_allows_pickup: bool) -> bool {
+    seat_label_matches && game_engine_allows_pickup
+}
+
+pub fn unit_overcharged_flag(has_current_weapon: bool,
+                             weapon_trigger_state: i16) -> bool {
+    has_current_weapon &&
+        (weapon_trigger_state == 3 || weapon_trigger_state == 2)
+}
+
+pub fn unit_can_enter_seat_policy(self_target: bool,
+                                  seat_occupied: bool,
+                                  player_enemy_present: bool,
+                                  enemy_seat_allowed: bool) -> (bool, bool) {
+    if self_target { return (false, seat_occupied) }
+    if seat_occupied { return (false, true) }
+    if player_enemy_present && !enemy_seat_allowed { return (false, false) }
+    (true, false)
+}
+
+// unit_aiming_vector_direction_change: normalizes the desired vector and
+// reports whether it differs from the current aiming vector.
+pub fn unit_aiming_direction_changed(current: CameraVector3,
+                                     desired: CameraVector3)
+    -> (bool, CameraVector3) {
+    if desired.i == current.i && desired.j == current.j &&
+        desired.k == current.k {
+        return (false, current)
+    }
+    let (normalized, magnitude) = cam_vec_normalize(desired)
+    if magnitude == 0.0 { return (false, current) }
+    (true, normalized)
+}
+
+// unit_adjust_projectile_ray: replaces direction with the aiming vector when
+// asked, moves the origin to the camera plane when requested and sets the
+// velocity to the object speed along the direction.
+pub fn unit_adjust_projectile_ray(
+    origin: CameraPoint3, direction: CameraVector3,
+    camera_position: CameraPoint3, aiming_vector: CameraVector3,
+    object_velocity: CameraVector3, adjust_origin: bool,
+    use_aiming_vector: bool) -> UnitProjectileRay {
+    let mut_direction = if use_aiming_vector { aiming_vector } else { direction }
+    let mut_origin = origin
+    if adjust_origin {
+        let relative = cam_vector_from_points3d(camera_position, origin)
+        let projection = relative.i * mut_direction.i +
+            relative.k * mut_direction.k + relative.j * mut_direction.j
+        let point = cam_point_from_line3d(camera_position, mut_direction,
+            projection)
+        mut_origin = point
+    }
+    UnitProjectileRay {
+        origin: mut_origin, direction: mut_direction,
+        velocity: cam_vec_dot(mut_direction, object_velocity),
+    }
+}
+
+pub fn unit_flying_through_air_policy(is_biped: bool,
+                                      biped_flying: bool) -> bool {
+    is_biped && biped_flying
+}
+
+pub fn unit_seat_driver_or_gunner(seat_flags: u32, driver_bit: u32,
+                                  gunner_bit: u32) -> (bool, bool) {
+    ((seat_flags & driver_bit) != 0, (seat_flags & gunner_bit) != 0)
+}
+
+// unit_get_melee_range_and_ticks policy: the melee animation exists only
+// when the requested weapon-class animation index is valid.
+pub fn unit_melee_animation_valid(animation_index: i32,
+                                  animation_count: i32) -> bool {
+    animation_index != -1 && animation_index >= 0 &&
+        animation_index < animation_count
+}
+
+// unit_test_spawning: rolls the spawn count only once per unit and rounds to
+// at least the variant requirement.
+pub fn unit_spawn_actor_count(already_spawned: bool,
+                              variant_present: bool,
+                              lower_bound: i16, upper_bound: i16,
+                              random_sample: f32) -> (bool, i16) {
+    if already_spawned || !variant_present { return (false, 0) }
+    let span = upper_bound.to_i32() + 1 - lower_bound.to_i32()
+    if span <= 0 { return (false, 0) }
+    let sample = cam_pin(random_sample, 0.0, 0.999999)
+    let count = lower_bound.to_i32() + std.f32.floor(sample * span.to_f32()).to_i32()
+    (true, count.to_i16())
+}
+
+pub fn unit_driver_or_gunner_is_ai(has_driver: bool, driver_actor: bool,
+                                   has_gunner: bool,
+                                   gunner_actor: bool,
+                                   is_driver: bool) -> bool {
+    if is_driver { has_driver && driver_actor }
+    else { has_gunner && gunner_actor }
+}
+
+pub fn unit_scripting_vehicle_test_seat(vehicle_present: bool,
+                                        unit_present: bool,
+                                        unit_parent_is_vehicle: bool,
+                                        seat_label_matches: bool) -> bool {
+    vehicle_present && unit_present && unit_parent_is_vehicle &&
+        seat_label_matches
+}
+
+pub fn unit_seat_filled_policy(seat_occupied: bool) -> bool {
+    seat_occupied
+}
+
 test "unit animation state gates match interrupt and loop rules" {
     assert unit_animation_state_interruptable(UNITS_STATE_MOVE_FRONT,
         UNITS_STATE_MELEE_ATTACK)
@@ -801,4 +1121,107 @@ test "unit vector validity and seat label matching" {
     assert unit_seat_label_to_base_seat_index(b"driver") == -1
     assert unit_name_equals_ignore_case(unit_seat_base_label(
         UNITS_BASE_SEAT_ALERT), b"alert")
+}
+
+test "unit flags, weapon slots and grenades" {
+    assert (unit_set_controllable_flags(0, true) & UNIT_FLAG_CONTROLLABLE) != 0
+    assert (unit_set_controllable_flags(0xffffffff, false) &
+        UNIT_FLAG_CONTROLLABLE) == 0
+    assert (unit_aim_without_turning_flags(0, true) &
+        UNIT_FLAG_AIM_WITHOUT_TURNING) != 0
+    assert (unit_set_possessed_flags(0, true) &
+        UNIT_FLAG_POSSESSED_BY_RECORDING) != 0
+    assert (unit_set_enterable_flags(0, true) &
+        UNIT_FLAG_NOT_ENTERABLE_BY_PLAYER) == 0
+    assert (unit_set_enterable_flags(0, false) &
+        UNIT_FLAG_NOT_ENTERABLE_BY_PLAYER) != 0
+    assert (unit_set_can_blink_flags(0, true) & UNIT_FLAG_CANNOT_BLINK) == 0
+    assert (unit_set_can_blink_flags(0, false) & UNIT_FLAG_CANNOT_BLINK) != 0
+    assert (unit_desired_flashlight_flags(0, true) &
+        UNIT_FLAG_DESIRED_LIGHT_ON) != 0
+    assert (unit_desired_flashlight_flags(0, false) &
+        UNIT_FLAG_DESIRED_LIGHT_OFF) != 0
+    let slots: [UnitWeaponSlot; 3] = [
+        UnitWeaponSlot { weapon_present: true, definition_index: 9,
+            must_be_readied: false, age: 0.1, doesnt_count_toward_maximum: false,
+            flags: 1 },
+        UnitWeaponSlot { weapon_present: true, definition_index: 10,
+            must_be_readied: true, age: 0.5, doesnt_count_toward_maximum: true,
+            flags: 2 },
+        UnitWeaponSlot { weapon_present: false, definition_index: 0,
+            must_be_readied: false, age: 0.0, doesnt_count_toward_maximum: false,
+            flags: 0 },
+    ]
+    assert unit_weapon_count(slots) == 1
+    assert unit_must_be_readied_slot(slots) == 1
+    assert unit_approve_weapon_pickup(11, slots)
+    assert !unit_approve_weapon_pickup(9, slots)
+    assert unit_has_weapon_definition(slots, 10)
+    assert !unit_has_weapon_definition(slots, 11)
+    assert unit_has_weapon_flag(slots, 1)
+    assert !unit_has_weapon_flag(slots, 3)
+    assert !unit_has_weapon_flag(slots, -1)
+    assert !unit_approve_weapon_swap(9, 0.2, -1, slots)
+    assert !unit_approve_weapon_swap(9, 0.2, 0, slots)
+    assert unit_approve_weapon_swap(9, 0.2, 1, slots) == false
+    let only_slot: [UnitWeaponSlot; 1] = [UnitWeaponSlot {
+        weapon_present: true, definition_index: 9, must_be_readied: false,
+        age: 0.5, doesnt_count_toward_maximum: false, flags: 0,
+    }]
+    assert unit_approve_weapon_swap(9, 0.1, 0, only_slot)
+    let inventory = UnitGrenadeInventory { counts: [2, 0], current_index: 0 }
+    assert unit_grenade_count(inventory, 0) == 2
+    assert unit_grenade_count(inventory, 1) == 0
+    assert unit_grenade_count(inventory, 2) == 0
+    assert unit_inventory_next_grenade(inventory, 0, 1) == 0
+    assert unit_inventory_next_grenade(inventory, 1, 1) == 0
+    assert unit_inventory_next_grenade(inventory, -1, 1) == 0
+    let empty_inventory = UnitGrenadeInventory {
+        counts: [0, 0], current_index: 0,
+    }
+    assert unit_inventory_next_grenade(empty_inventory, 0, 1) == -1
+    assert unit_can_use_weapon(true, true)
+    assert !unit_can_use_weapon(true, false)
+    assert unit_overcharged_flag(true, 2)
+    assert unit_overcharged_flag(false, 0) == false
+}
+
+test "unit seats, projectile ray and spawn policy" {
+    assert unit_can_enter_seat_policy(true, false, false, false).0 == false
+    assert unit_can_enter_seat_policy(false, true, false, false) ==
+        (false, true)
+    assert unit_can_enter_seat_policy(false, false, true, false).0 == false
+    assert unit_can_enter_seat_policy(false, false, true, true).0
+    let current = cam_vector3(1.0, 0.0, 0.0)
+    assert !unit_aiming_direction_changed(current, current).0
+    let changed = unit_aiming_direction_changed(current,
+        cam_vector3(0.0, 2.0, 0.0))
+    assert changed.0 && changed.1.j == 1.0
+    assert !unit_aiming_direction_changed(current, cam_zero_vector()).0
+    let ray = unit_adjust_projectile_ray(cam_point3(5.0, 0.0, 0.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(0.0, 1.0, 0.0), cam_vector3(3.0, 1.0, 0.0), true, true)
+    assert ray.direction.j == 1.0 && ray.origin.x == 0.0 &&
+        ray.origin.y == 0.0 && ray.velocity == 1.0
+    let unchanged = unit_adjust_projectile_ray(cam_point3(5.0, 0.0, 0.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(0.0, 1.0, 0.0), cam_vector3(3.0, 1.0, 0.0), false, false)
+    assert unchanged.origin.x == 5.0 && unchanged.direction.i == 1.0 &&
+        unchanged.velocity == 3.0
+    assert unit_flying_through_air_policy(true, true)
+    assert !unit_flying_through_air_policy(false, true)
+    assert unit_seat_driver_or_gunner(1, 1, 2) == (true, false)
+    assert unit_melee_animation_valid(2, 5)
+    assert !unit_melee_animation_valid(-1, 5)
+    assert !unit_melee_animation_valid(5, 5)
+    let spawn = unit_spawn_actor_count(false, true, 2, 4, 0.5)
+    assert spawn.0 && spawn.1 == 3
+    assert unit_spawn_actor_count(true, true, 2, 4, 0.5) == (false, 0)
+    assert unit_spawn_actor_count(false, false, 2, 4, 0.5) == (false, 0)
+    assert unit_driver_or_gunner_is_ai(true, true, false, false, true)
+    assert !unit_driver_or_gunner_is_ai(true, false, true, true, true)
+    assert unit_driver_or_gunner_is_ai(false, false, true, true, false)
+    assert unit_scripting_vehicle_test_seat(true, true, true, true)
+    assert !unit_scripting_vehicle_test_seat(false, true, true, true)
+    assert unit_seat_filled_policy(true)
 }

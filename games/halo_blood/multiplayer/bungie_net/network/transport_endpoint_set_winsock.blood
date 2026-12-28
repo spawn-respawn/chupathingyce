@@ -1,0 +1,326 @@
+namespace chupa.halo
+
+// Endpoint-set, startup-parameter, nonce and key-registration policy (port
+// of games/halo/multiplayer/bungie_net/network/transport_endpoint_set_winsock.c).
+// Winsock/XNet socket calls, select(), fd_set memory and global nonce/key
+// registration are host boundaries; fd_set ordering, set membership/cursor,
+// startup parameter selection, key depth and nonce comparisons are here.
+
+pub const TRANSPORT_NONCE_LENGTH: i32 = 8
+pub const TRANSPORT_ENDPOINT_SET_CAPACITY: i32 = 64
+pub const XNET_STARTUP_BYPASS_SECURITY: u32 = 0x01
+pub const XNET_ETHERNET_LINK_ACTIVE: u32 = 0x01
+pub const XNET_ETHERNET_LINK_100MBPS: u32 = 0x02
+pub const XNET_ETHERNET_LINK_10MBPS: u32 = 0x04
+pub const XNET_ETHERNET_LINK_FULL_DUPLEX: u32 = 0x08
+pub const XNET_ETHERNET_LINK_HALF_DUPLEX: u32 = 0x10
+
+pub const XNET_BYPASS_PAGES_DEFAULT: i32 = 40
+pub const XNET_BYPASS_PAGES_MINIMUM: i32 = 24
+pub const XNET_BYPASS_PAGES_MAXIMUM: i32 = 128
+
+pub const TRANSPORT_KEY_SIZE: i32 = 16
+
+@repr(C) @derive(Copy)
+pub struct TransportStartupParams {
+    cfg_flags: u32,
+    private_pool_pages: u8,
+    enet_receive_queue_length: u8,
+    ip_frag_max_simultaneous: u8,
+    ip_frag_max_packet_div256: u8,
+    sock_max_sockets: u8,
+    key_reg_max: u8,
+    sec_reg_max: u8,
+}
+
+pub fn transport_startup_params_default() -> TransportStartupParams {
+    TransportStartupParams {
+        cfg_flags: 0,
+        private_pool_pages: 24,
+        enet_receive_queue_length: 8,
+        ip_frag_max_simultaneous: 4,
+        ip_frag_max_packet_div256: 8,
+        sock_max_sockets: 128,
+        key_reg_max: 1,
+        sec_reg_max: 32,
+    }
+}
+
+pub fn transport_xnet_bypass_pages_clamped(pages: i32) -> i32 {
+    if pages < XNET_BYPASS_PAGES_MINIMUM ||
+        pages > XNET_BYPASS_PAGES_MAXIMUM {
+        XNET_BYPASS_PAGES_DEFAULT
+    } else { pages }
+}
+
+// port: the console bypass profile (larger pool, queues and no security
+// tables); native builds keep the default fields and only set the flag.
+pub fn transport_startup_params_bypass(pages: i32, xbox_console: bool)
+    -> TransportStartupParams {
+    let result = transport_startup_params_default()
+    result.cfg_flags = result.cfg_flags | XNET_STARTUP_BYPASS_SECURITY
+    if xbox_console {
+        result.private_pool_pages =
+            transport_xnet_bypass_pages_clamped(pages).to_u8()
+        result.enet_receive_queue_length = 16
+        result.ip_frag_max_simultaneous = 16
+        result.ip_frag_max_packet_div256 = 32
+        result.sock_max_sockets = 64
+        result.key_reg_max = 0
+        result.sec_reg_max = 0
+    }
+    result
+}
+
+// Link-status log components (pure extraction of the C log string pieces).
+pub fn transport_link_active(link_status: u32) -> bool {
+    (link_status & XNET_ETHERNET_LINK_ACTIVE) != 0
+}
+
+pub fn transport_link_100mbps(link_status: u32) -> bool {
+    (link_status & XNET_ETHERNET_LINK_100MBPS) != 0
+}
+
+pub fn transport_link_10mbps(link_status: u32) -> bool {
+    (link_status & XNET_ETHERNET_LINK_10MBPS) != 0
+}
+
+pub fn transport_link_full_duplex(link_status: u32) -> bool {
+    (link_status & XNET_ETHERNET_LINK_FULL_DUPLEX) != 0
+}
+
+pub fn transport_link_half_duplex(link_status: u32) -> bool {
+    (link_status & XNET_ETHERNET_LINK_HALF_DUPLEX) != 0
+}
+
+@repr(C) @derive(Copy)
+pub struct TransportEndpointSet {
+    slots: [i32; 64],
+    max_endpoints: i32,
+    last_endpoint_index: i32,
+    current_endpoint_index: i32,
+    needs_compaction: bool,
+}
+
+pub fn transport_endpoint_set_new(max_endpoints: i32) -> TransportEndpointSet {
+    TransportEndpointSet {
+        slots: [-1; 64],
+        max_endpoints: if max_endpoints < 0 { 0 }
+            else if max_endpoints > TRANSPORT_ENDPOINT_SET_CAPACITY {
+                TRANSPORT_ENDPOINT_SET_CAPACITY
+            } else { max_endpoints },
+        last_endpoint_index: -1,
+        current_endpoint_index: 0,
+        needs_compaction: false,
+    }
+}
+
+// Native boundary: C permits one past capacity only on the Xbox build; the
+// portable policy keeps indices inside the array.
+pub fn get_next_available_set_array_index(set: TransportEndpointSet) -> i32 {
+    if set.last_endpoint_index >= set.max_endpoints - 1 { return -1 }
+    set.last_endpoint_index + 1
+}
+
+pub fn add_endpoint_to_set(mut set: TransportEndpointSet,
+                           endpoint_id: i32) -> i16 {
+    let index = get_next_available_set_array_index(set)
+    if index < 0 { return TRANSPORT_ERROR_ENDPOINT_SET_FULL }
+    set.slots[index.to_u64()] = endpoint_id
+    if index > set.last_endpoint_index { set.last_endpoint_index = index }
+    TRANSPORT_ERROR_NONE
+}
+
+pub fn remove_endpoint_from_set(mut set: TransportEndpointSet,
+                                endpoint_id: i32) -> i16 {
+    let mut_index: i32 = 0
+    while mut_index <= set.last_endpoint_index {
+        if set.slots[mut_index.to_u64()] == endpoint_id {
+            set.slots[mut_index.to_u64()] = -1
+            set.needs_compaction = true
+            return TRANSPORT_ERROR_NONE
+        }
+        mut_index += 1
+    }
+    TRANSPORT_ERROR_ENDPOINT_NOT_IN_SET
+}
+
+// Compaction sorts non-null endpoints before nulls (C comparator) and then
+// trims trailing nulls.
+pub fn poll_endpoint_set_compact(mut set: TransportEndpointSet) {
+    if !set.needs_compaction { return }
+    let mut_write: i32 = 0
+    let mut_index: i32 = 0
+    while mut_index <= set.last_endpoint_index {
+        let endpoint = set.slots[mut_index.to_u64()]
+        if endpoint >= 0 {
+            set.slots[mut_write.to_u64()] = endpoint
+            mut_write += 1
+        }
+        mut_index += 1
+    }
+    let mut_clear = mut_write
+    while mut_clear <= set.last_endpoint_index {
+        set.slots[mut_clear.to_u64()] = -1
+        mut_clear += 1
+    }
+    set.last_endpoint_index = mut_write - 1
+    set.needs_compaction = false
+}
+
+pub fn rewind_endpoint_set(mut set: TransportEndpointSet) {
+    set.current_endpoint_index = 0
+}
+
+pub fn get_next_endpoint_from_set(mut set: TransportEndpointSet) -> i32 {
+    if set.current_endpoint_index <= set.last_endpoint_index {
+        let endpoint = set.slots[set.current_endpoint_index.to_u64()]
+        set.current_endpoint_index += 1
+        return endpoint
+    }
+    -1
+}
+
+pub fn count_endpoints_in_set(set: TransportEndpointSet) -> i32 {
+    set.last_endpoint_index + 1
+}
+
+// poll_endpoint_set result mapping for the host select() return value.
+pub fn poll_endpoint_set_result(select_result: i32) -> i16 {
+    if select_result > 0 { TRANSPORT_ERROR_NONE }
+    else if select_result < 0 { TRANSPORT_ERROR_POLL_ERROR }
+    else { TRANSPORT_RESULT_POLL_TIMEOUT }
+}
+
+@repr(C) @derive(Copy)
+pub struct TransportKeyState {
+    depth: i32,
+    client_active: bool,
+    key_id: [u8; 16],
+    key: [u8; 16],
+}
+
+pub fn transport_key_state_new() -> TransportKeyState {
+    TransportKeyState {
+        depth: 0, client_active: false,
+        key_id: [0; 16], key: [0; 16],
+    }
+}
+
+// push_key: stores the key, returns true when the host must call
+// XNetRegisterKey (depth was zero), and increments the depth.
+pub fn transport_push_key_policy(mut state: TransportKeyState,
+                                 key_id: [u8; 16],
+                                 key: [u8; 16]) -> bool {
+    state.key_id = key_id
+    state.key = key
+    let register = state.depth == 0
+    state.depth += 1
+    register
+}
+
+// pop_key: decrements depth; returns true when the host must unregister.
+pub fn transport_pop_key_policy(mut state: TransportKeyState) -> bool {
+    if state.depth <= 0 { return false }
+    state.depth -= 1
+    state.depth == 0
+}
+
+pub fn transport_client_stop_policy(mut state: TransportKeyState) -> bool {
+    if !state.client_active { return false }
+    state.client_active = false
+    transport_pop_key_policy(mut state)
+}
+
+pub fn transport_client_start_policy(mut state: TransportKeyState,
+                                     key_id: [u8; 16],
+                                     key: [u8; 16]) -> bool {
+    if state.client_active {
+        transport_client_stop_policy(mut state)
+    }
+    state.client_active = true
+    transport_push_key_policy(mut state, key_id, key)
+}
+
+pub fn transport_nonce_is_equal(a: [u8; 8], b: [u8; 8]) -> bool {
+    let mut_index: u64 = 0
+    while mut_index < 8 {
+        if a[mut_index] != b[mut_index] { return false }
+        mut_index += 1
+    }
+    true
+}
+
+test "endpoint set add remove compact and cursor" {
+    let set = transport_endpoint_set_new(4)
+    assert count_endpoints_in_set(set) == 0
+    assert add_endpoint_to_set(mut set, 10) == TRANSPORT_ERROR_NONE
+    assert add_endpoint_to_set(mut set, 11) == TRANSPORT_ERROR_NONE
+    assert add_endpoint_to_set(mut set, 12) == TRANSPORT_ERROR_NONE
+    assert count_endpoints_in_set(set) == 3
+    assert remove_endpoint_from_set(mut set, 11) == TRANSPORT_ERROR_NONE
+    assert remove_endpoint_from_set(mut set, 99) ==
+        TRANSPORT_ERROR_ENDPOINT_NOT_IN_SET
+    assert set.needs_compaction
+    poll_endpoint_set_compact(mut set)
+    assert count_endpoints_in_set(set) == 2
+    assert set.slots[0] == 10 && set.slots[1] == 12
+    rewind_endpoint_set(mut set)
+    assert get_next_endpoint_from_set(mut set) == 10
+    assert get_next_endpoint_from_set(mut set) == 12
+    assert get_next_endpoint_from_set(mut set) == -1
+    let full = transport_endpoint_set_new(1)
+    assert add_endpoint_to_set(mut full, 1) == TRANSPORT_ERROR_NONE
+    assert add_endpoint_to_set(mut full, 2) ==
+        TRANSPORT_ERROR_ENDPOINT_SET_FULL
+}
+
+test "startup params link bits and poll results" {
+    let default_params = transport_startup_params_default()
+    assert default_params.private_pool_pages == 24
+    assert default_params.sock_max_sockets == 128
+    let bypass = transport_startup_params_bypass(60, true)
+    assert (bypass.cfg_flags & XNET_STARTUP_BYPASS_SECURITY) != 0
+    assert bypass.private_pool_pages == 60
+    assert bypass.enet_receive_queue_length == 16
+    assert bypass.sock_max_sockets == 64
+    assert bypass.key_reg_max == 0
+    let native_bypass = transport_startup_params_bypass(60, false)
+    assert (native_bypass.cfg_flags & XNET_STARTUP_BYPASS_SECURITY) != 0
+    assert native_bypass.private_pool_pages == 24
+    assert transport_xnet_bypass_pages_clamped(1) == 40
+    assert transport_xnet_bypass_pages_clamped(24) == 24
+    assert transport_xnet_bypass_pages_clamped(128) == 128
+    assert transport_xnet_bypass_pages_clamped(129) == 40
+    let link = XNET_ETHERNET_LINK_ACTIVE | XNET_ETHERNET_LINK_100MBPS |
+        XNET_ETHERNET_LINK_FULL_DUPLEX
+    assert transport_link_active(link) && transport_link_100mbps(link)
+    assert !transport_link_10mbps(link) && transport_link_full_duplex(link)
+    assert !transport_link_half_duplex(link)
+    assert poll_endpoint_set_result(2) == TRANSPORT_ERROR_NONE
+    assert poll_endpoint_set_result(0) == TRANSPORT_RESULT_POLL_TIMEOUT
+    assert poll_endpoint_set_result(-1) == TRANSPORT_ERROR_POLL_ERROR
+}
+
+test "key depth and nonce policy" {
+    let state = transport_key_state_new()
+    let key_id: [u8; 16] = [1; 16]
+    let key: [u8; 16] = [2; 16]
+    assert transport_push_key_policy(mut state, key_id, key)
+    assert state.depth == 1 && state.key_id[0] == 1
+    assert !transport_push_key_policy(mut state, key_id, key)
+    assert state.depth == 2
+    assert !transport_pop_key_policy(mut state)
+    assert transport_pop_key_policy(mut state)
+    assert state.depth == 0
+    assert !transport_pop_key_policy(mut state)
+    assert transport_client_start_policy(mut state, key_id, key)
+    assert state.client_active && state.depth == 1
+    assert transport_client_stop_policy(mut state)
+    assert !state.client_active && state.depth == 0
+    assert !transport_client_stop_policy(mut state)
+    assert transport_nonce_is_equal([1, 2, 3, 4, 5, 6, 7, 8],
+        [1, 2, 3, 4, 5, 6, 7, 8])
+    assert !transport_nonce_is_equal([1, 2, 3, 4, 5, 6, 7, 8],
+        [1, 2, 3, 4, 5, 6, 7, 9])
+}

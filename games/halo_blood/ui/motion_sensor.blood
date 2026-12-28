@@ -1,0 +1,380 @@
+namespace chupa.halo
+
+// Motion sensor blip classification, point compression, sweep timing and
+// history fade policy (port of games/halo/ui/motion_sensor.c and
+// motion_sensor.h). Object/player lookups, unit camera positions, the
+// rasterizer blip draws and the globals pool stay host adapter boundaries.
+
+pub const MOTION_SENSOR_MAXIMUM_BLIPS: i32 = 16
+pub const MOTION_SENSOR_MAX_CUSTOM_BLIPS: i32 = 16
+pub const MOTION_SENSOR_HISTORY_COUNT: i32 = 10
+pub const MOTION_SENSOR_UPDATE_PERIOD: i32 = 15
+pub const MOTION_SENSOR_NONE: i32 = -1
+
+// blip types
+pub const BLIP_TYPE_SELF: i16 = 0
+pub const BLIP_TYPE_FRIEND: i16 = 1
+pub const BLIP_TYPE_ENEMY: i16 = 2
+pub const BLIP_TYPE_VEHICLE_FRIEND: i16 = 3
+pub const BLIP_TYPE_VEHICLE_ENEMY: i16 = 4
+pub const BLIP_TYPE_CUSTOM: i16 = 5
+pub const BLIP_TYPE_NONE: i16 = 6
+pub const NUMBER_OF_BLIP_TYPES: i16 = 7
+
+// HUD blip sizes
+pub const HUD_BLIP_TYPE_MEDIUM: i16 = 0
+pub const HUD_BLIP_TYPE_SMALL: i16 = 1
+pub const HUD_BLIP_TYPE_LARGE: i16 = 2
+pub const NUMBER_OF_HUD_BLIP_TYPES: i16 = 3
+
+pub const MOTION_SENSOR_POINT_SCALE: f32 = 0.0078740157
+pub const MOTION_SENSOR_SWEEP_PERIOD_SECONDS: f32 = 2.1
+pub const MOTION_SENSOR_SWEEP_CUTOFF_SECONDS: f32 = 2.0375
+pub const MOTION_SENSOR_SWEEP_PAUSE: f32 = 0.4
+
+// blip_colors indexed by blip type.
+pub const BLIP_COLORS: [[f32; 3]; 7] = [
+    [1.0, 0.5, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0],
+    [1.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.5, 1.0],
+    [0.0, 0.0, 0.0],
+]
+
+// scale[]: netural (index 0), blip size offsets (index size+1), sweep scale 5
+pub const BLIP_SCALE: [f32; 6] = [1.0, 0.0, -0.75, 1.0, 1.0, 1.1]
+
+@derive(Copy)
+pub struct TinyPoint2d {
+    x: i8,
+    y: i8,
+}
+
+@derive(Copy)
+pub struct MotionSensorBlip {
+    position: TinyPoint2d,
+    blip_type: i8,
+    size: i8,
+}
+
+@derive(Copy)
+pub struct MotionSensorDatum {
+    blips: [MotionSensorBlip; 16],
+    custom_blips: [TinyPoint2d; 16],
+    custom_blip_goal_indices: [i8; 16],
+    reference_x: f32,
+    reference_y: f32,
+    blip_count: i32,
+    yaw: f32,
+    custom_blip_count: u8,
+}
+
+@derive(Copy)
+pub struct MotionSensorRenderPoint {
+    x: f32,
+    y: f32,
+    distance_scale: f32,
+    mapped: bool,
+}
+
+@derive(Copy)
+pub struct MotionSensorBlipTypeInput {
+    object_is_none: bool,
+    controlling_local_player: bool,
+    unit_exists: bool,
+    is_vehicle: bool,
+    gunner_exists: bool,
+    gunner_enemy: bool,
+    driver_exists: bool,
+    driver_enemy: bool,
+    dropship_label: bool,
+    unit_enemy: bool,
+}
+
+pub fn tiny_point2d_new() -> TinyPoint2d {
+    TinyPoint2d { x: 0, y: 0 }
+}
+
+pub fn motion_sensor_blip_new() -> MotionSensorBlip {
+    MotionSensorBlip {
+        position: tiny_point2d_new(), blip_type: BLIP_TYPE_NONE.to_i8(),
+        size: HUD_BLIP_TYPE_MEDIUM.to_i8(),
+    }
+}
+
+pub fn motion_sensor_datum_new() -> MotionSensorDatum {
+    MotionSensorDatum {
+        blips: [motion_sensor_blip_new(); 16],
+        custom_blips: [tiny_point2d_new(); 16],
+        custom_blip_goal_indices: [0; 16],
+        reference_x: 0.0, reference_y: 0.0, blip_count: 0, yaw: 0.0,
+        custom_blip_count: 0,
+    }
+}
+
+fn motion_sensor_point_axis(position: f32, range: f32) -> i8 {
+    if range == 0.0 { 0 }
+    else { (position / range * 127.0).to_i32().to_i8() }
+}
+
+// tiny_point2d_set: compress a sensor-relative point into its signed byte.
+pub fn motion_sensor_tiny_point_set(position_x: f32, position_y: f32,
+                                    range: f32) -> TinyPoint2d {
+    TinyPoint2d {
+        x: motion_sensor_point_axis(position_x, range),
+        y: motion_sensor_point_axis(position_y, range),
+    }
+}
+
+// tiny_point2d_get: expand a compressed point back into real units.
+pub fn motion_sensor_tiny_point_get(point: TinyPoint2d, range: f32)
+    -> (f32, f32) {
+    (point.x.to_f32() * range * MOTION_SENSOR_POINT_SCALE,
+        point.y.to_f32() * range * MOTION_SENSOR_POINT_SCALE)
+}
+
+// blip_type_get's classification order: self, invalid unit (enemy),
+// vehicle gunner/driver/dropship, then unit allegiance.
+pub fn motion_sensor_blip_type(input: MotionSensorBlipTypeInput) -> i16 {
+    if input.object_is_none { return BLIP_TYPE_CUSTOM }
+    if input.controlling_local_player { return BLIP_TYPE_SELF }
+    if !input.unit_exists { return BLIP_TYPE_ENEMY }
+    if input.is_vehicle {
+        if input.gunner_exists {
+            return BLIP_TYPE_VEHICLE_FRIEND +
+                (if input.gunner_enemy { 1 } else { 0 })
+        }
+        if input.driver_exists {
+            return BLIP_TYPE_VEHICLE_FRIEND +
+                (if input.driver_enemy { 1 } else { 0 })
+        }
+        if input.dropship_label { return BLIP_TYPE_VEHICLE_ENEMY }
+        return BLIP_TYPE_VEHICLE_FRIEND
+    }
+    BLIP_TYPE_FRIEND + (if input.unit_enemy { 1 } else { 0 })
+}
+
+// blip size falls back to medium for out-of-range definition sizes.
+pub fn motion_sensor_blip_size(blip_type_size: i16) -> i16 {
+    if blip_type_size < 0 || blip_type_size >= NUMBER_OF_HUD_BLIP_TYPES {
+        HUD_BLIP_TYPE_MEDIUM
+    } else { blip_type_size }
+}
+
+// blip_size_get: the size's draw scale (scale[size + 1]).
+pub fn motion_sensor_blip_size_scale(size: i16) -> f32 {
+    if size < 0 || size >= NUMBER_OF_HUD_BLIP_TYPES { 0.0 }
+    else { BLIP_SCALE[(size + 1).to_u64()] }
+}
+
+pub fn motion_sensor_blip_color(blip_type: i16) -> [f32; 3] {
+    if blip_type < 0 || blip_type >= NUMBER_OF_BLIP_TYPES {
+        [0.0, 0.0, 0.0]
+    } else { BLIP_COLORS[blip_type.to_u64()] }
+}
+
+pub fn motion_sensor_should_track(unit_exists: bool, dead: bool) -> bool {
+    unit_exists && !dead
+}
+
+// should_draw_object: firing, throwing or moving units are drawn; a
+// camouflaged unit is hidden unless the game is running or debug drawing
+// is on.
+pub fn motion_sensor_should_draw(unit_exists: bool,
+                                 draw_in_sensor: bool,
+                                 primary_trigger: bool,
+                                 grenade_throwing: bool,
+                                 camouflaged: bool,
+                                 game_running: bool,
+                                 velocity_squared: f32,
+                                 sensitivity: f32,
+                                 debug_draw_all: bool) -> bool {
+    if !unit_exists || !draw_in_sensor { return false }
+    if primary_trigger || grenade_throwing { return true }
+    let visible = game_running || !camouflaged
+    let moving = velocity_squared >= sensitivity || debug_draw_all
+    visible && moving
+}
+
+// The range test in update_motion_sensor (both are squared distances).
+pub fn motion_sensor_in_range(distance_squared: f32,
+                              range_squared: f32) -> bool {
+    distance_squared <= range_squared
+}
+
+// The 60 Hz sweep angle: fast at the start and paused at 0.4 for the last
+// 1/16 s of each 2.1 s period.
+pub fn motion_sensor_sweep_theta(game_time_sec: f32) -> f32 {
+    let periods = std.f32.floor(
+        game_time_sec / MOTION_SENSOR_SWEEP_PERIOD_SECONDS)
+    let sweep_time = game_time_sec -
+        periods * MOTION_SENSOR_SWEEP_PERIOD_SECONDS
+    if sweep_time < MOTION_SENSOR_SWEEP_CUTOFF_SECONDS {
+        1.0 / ((sweep_time + 0.0625) * BLIP_SCALE[5])
+    } else {
+        MOTION_SENSOR_SWEEP_PAUSE
+    }
+}
+
+// History step's weight, fade and ring radius for a history index 0..9.
+pub fn motion_sensor_history_weight(history_index: i32) -> f32 {
+    (MOTION_SENSOR_HISTORY_COUNT - history_index).to_f32() * 0.1
+}
+
+pub fn motion_sensor_history_fade(history_index: i32) -> f32 {
+    let weight = motion_sensor_history_weight(history_index)
+    weight * weight
+}
+
+pub fn motion_sensor_history_radius(history_index: i32) -> f32 {
+    let weight = motion_sensor_history_weight(history_index)
+    let base = 1.0 - weight
+    let powered = if base < 0.0 { 0.0 } else {
+        std.f64.pow(base.to_f64(), 3.5).to_f32()
+    }
+    powered * 7.0 + 1.0
+}
+
+pub fn motion_sensor_relative_scale(hud_motion_sensor_scale: f32,
+                                    range: f32) -> f32 {
+    if range == 0.0 { 0.0 } else { hud_motion_sensor_scale / range }
+}
+
+// render_blip's rotate/map step: rotate the blip by -yaw, clamp the
+// minimum distance, map through the 0.7 power and apply relative scale.
+pub fn motion_sensor_render_point(blip_x: f32, blip_y: f32, yaw: f32,
+                                  range: f32, relative_scale: f32,
+                                  h2_linear: bool) -> MotionSensorRenderPoint {
+    let sine = std.f32.sin(-yaw)
+    let cosine = std.f32.cos(-yaw)
+    let mut_x = blip_x * cosine - blip_y * sine
+    let mut_y = blip_x * sine + blip_y * cosine
+    let distance_squared = mut_x * mut_x + mut_y * mut_y
+    if distance_squared >= range * range {
+        return MotionSensorRenderPoint {
+            x: mut_x, y: mut_y, distance_scale: 0.0, mapped: false,
+        }
+    }
+    let mut_distance = std.f32.sqrt(distance_squared)
+    if mut_distance < 0.015625 { mut_distance = 0.015625 }
+    mut_x = mut_x / mut_distance
+    mut_y = mut_y / mut_distance
+    let normalized = mut_distance / range
+    let distance_scale = if h2_linear { normalized } else {
+        std.f64.pow(normalized.to_f64(), 0.7).to_f32()
+    }
+    let mapped_distance = range * distance_scale * relative_scale
+    MotionSensorRenderPoint {
+        x: mut_x * mapped_distance, y: mut_y * mapped_distance,
+        distance_scale: distance_scale, mapped: true,
+    }
+}
+
+// The active sensor index advances every tick; between 15-tick updates the
+// previous frame is copied instead of scanning objects.
+pub fn motion_sensor_advance_sensor(active_sensor_index: i32) -> i32 {
+    (active_sensor_index + 1) % MOTION_SENSOR_HISTORY_COUNT
+}
+
+pub fn motion_sensor_update_copies_previous(game_time: i32) -> bool {
+    (game_time % MOTION_SENSOR_UPDATE_PERIOD) != 0 && game_time != 0
+}
+
+// A custom blip pulse scale for the draw (ticks * 0.104719733 rad).
+pub fn motion_sensor_custom_pulse_scale(ticks_since: f32) -> f32 {
+    (std.f32.sin(ticks_since * 0.104719733) + 1.0) * (1.0 / 3.0) + 1.0
+}
+
+test "motion sensor blips points and sizes" {
+    let point = motion_sensor_tiny_point_set(10.0, -10.0, 20.0)
+    assert point.x == 63 && point.y == -63
+    let expanded = motion_sensor_tiny_point_get(point, 20.0)
+    assert std.f32.abs(expanded.0 - 9.92126) < 0.01
+    assert std.f32.abs(expanded.1 + 9.92126) < 0.01
+    assert motion_sensor_blip_type(MotionSensorBlipTypeInput {
+        object_is_none: true, controlling_local_player: false,
+        unit_exists: false, is_vehicle: false, gunner_exists: false,
+        gunner_enemy: false, driver_exists: false, driver_enemy: false,
+        dropship_label: false, unit_enemy: false,
+    }) == BLIP_TYPE_CUSTOM
+    assert motion_sensor_blip_type(MotionSensorBlipTypeInput {
+        object_is_none: false, controlling_local_player: true,
+        unit_exists: true, is_vehicle: false, gunner_exists: false,
+        gunner_enemy: false, driver_exists: false, driver_enemy: false,
+        dropship_label: false, unit_enemy: true,
+    }) == BLIP_TYPE_SELF
+    let vehicle = motion_sensor_blip_type(MotionSensorBlipTypeInput {
+        object_is_none: false, controlling_local_player: false,
+        unit_exists: true, is_vehicle: true, gunner_exists: true,
+        gunner_enemy: true, driver_exists: false, driver_enemy: false,
+        dropship_label: false, unit_enemy: false,
+    })
+    assert vehicle == BLIP_TYPE_VEHICLE_ENEMY
+    let dropship = motion_sensor_blip_type(MotionSensorBlipTypeInput {
+        object_is_none: false, controlling_local_player: false,
+        unit_exists: true, is_vehicle: true, gunner_exists: false,
+        gunner_enemy: false, driver_exists: false, driver_enemy: false,
+        dropship_label: true, unit_enemy: false,
+    })
+    assert dropship == BLIP_TYPE_VEHICLE_ENEMY
+    assert motion_sensor_blip_type(MotionSensorBlipTypeInput {
+        object_is_none: false, controlling_local_player: false,
+        unit_exists: true, is_vehicle: false, gunner_exists: false,
+        gunner_enemy: false, driver_exists: false, driver_enemy: false,
+        dropship_label: false, unit_enemy: true,
+    }) == BLIP_TYPE_ENEMY
+    assert motion_sensor_blip_size(1) == HUD_BLIP_TYPE_SMALL
+    assert motion_sensor_blip_size(9) == HUD_BLIP_TYPE_MEDIUM
+    assert motion_sensor_blip_size_scale(1) == -0.75
+    assert motion_sensor_blip_size_scale(2) == 1.0
+    assert motion_sensor_blip_color(BLIP_TYPE_ENEMY)[0] == 1.0
+    assert motion_sensor_blip_color(BLIP_TYPE_CUSTOM)[2] == 1.0
+}
+
+test "motion sensor sweep history and render mapping" {
+    assert std.f32.abs(motion_sensor_sweep_theta(0.0) -
+        1.0 / (0.0625 * 1.1)) < 0.001
+    assert motion_sensor_sweep_theta(2.0) > 0.4
+    assert motion_sensor_sweep_theta(2.05) == MOTION_SENSOR_SWEEP_PAUSE
+    assert std.f32.abs(motion_sensor_sweep_theta(2.1) -
+        motion_sensor_sweep_theta(0.0)) < 0.001
+    assert std.f32.abs(motion_sensor_history_weight(0) - 1.0) < 0.0001
+    assert std.f32.abs(motion_sensor_history_weight(9) - 0.1) < 0.0001
+    assert std.f32.abs(motion_sensor_history_fade(5) - 0.25) < 0.0001
+    assert motion_sensor_history_radius(0) == 1.0
+    assert motion_sensor_history_radius(9) > 5.0
+    assert motion_sensor_relative_scale(2.0, 20.0) == 0.1
+    assert motion_sensor_relative_scale(2.0, 0.0) == 0.0
+    assert motion_sensor_should_track(true, false)
+    assert !motion_sensor_should_track(true, true)
+    assert !motion_sensor_should_track(false, false)
+    assert motion_sensor_should_draw(true, true, true, false, false, false,
+        0.0, 1.0, false)
+    assert !motion_sensor_should_draw(true, true, false, false, true, false,
+        2.0, 1.0, false)
+    assert motion_sensor_should_draw(true, true, false, false, false, false,
+        0.5, 1.0, true)
+    assert !motion_sensor_should_draw(true, true, false, false, true, false,
+        4.0, 1.0, true)
+    assert motion_sensor_should_draw(true, true, false, false, true, true,
+        4.0, 1.0, false)
+    assert motion_sensor_in_range(4.0, 4.0)
+    assert !motion_sensor_in_range(4.1, 4.0)
+    let straight = motion_sensor_render_point(5.0, 0.0, 0.0, 10.0, 1.0,
+        false)
+    assert straight.mapped && straight.x > 0.0 && straight.y == 0.0
+    assert std.f32.abs(straight.distance_scale -
+        std.f64.pow(0.5, 0.7).to_f32()) < 0.001
+    let linear = motion_sensor_render_point(5.0, 0.0, 0.0, 10.0, 1.0, true)
+    assert std.f32.abs(linear.distance_scale - 0.5) < 0.001
+    let rotated = motion_sensor_render_point(5.0, 0.0, 1.5707963, 10.0,
+        1.0, true)
+    assert std.f32.abs(rotated.x) < 0.01 && rotated.y < 0.0
+    let out_of_range = motion_sensor_render_point(20.0, 0.0, 0.0, 10.0,
+        1.0, false)
+    assert !out_of_range.mapped
+    assert motion_sensor_advance_sensor(9) == 0
+    assert motion_sensor_update_copies_previous(1)
+    assert !motion_sensor_update_copies_previous(15)
+    assert !motion_sensor_update_copies_previous(0)
+    assert std.f32.abs(motion_sensor_custom_pulse_scale(0.0) - 4.0 / 3.0) <
+        0.001
+}

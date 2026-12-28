@@ -912,6 +912,80 @@ pub fn xbox_texture_cache_spread_rows(mut pixels: [u8], height: i16,
     true
 }
 
+// texture_cache_bitmap_new's pixel-size computation (bitmap_get_pixel_data_size
+// over the bitmap's dimensions, format and flags).
+pub fn xbox_texture_cache_pixel_data_size(bitmap: XboxTextureCacheBitmap) -> i64 {
+    bitmaps_get_pixel_data_size(bitmap.width, bitmap.height, bitmap.depth,
+        bitmap.type, bitmap.format, (bitmap.flags & 0xFF).to_u16(),
+        bitmap.mipmap_count)
+}
+
+// texture_cache_start_loading_bitmap's block size: the larger of the
+// rasterizer's pixel data size and the bitmap's stored pixels_size.
+pub fn xbox_texture_cache_block_size(bitmap: XboxTextureCacheBitmap) -> i32 {
+    let pixel_data = xbox_texture_cache_pixel_data_size(bitmap)
+    let size = if pixel_data > bitmap.pixels_size.to_i64() {
+        pixel_data
+    } else {
+        bitmap.pixels_size.to_i64()
+    }
+    if size < 0 || size > 0x7fffffff { -1 } else { size.to_i32() }
+}
+
+// compare: the LRU uses the larger pixel-data size as the better candidate
+// (the C's compare returns first-second > 0).
+pub fn xbox_texture_cache_bitmap_compare(first: XboxTextureCacheBitmap,
+                                         second: XboxTextureCacheBitmap)
+    -> bool {
+    xbox_texture_cache_pixel_data_size(first) >
+        xbox_texture_cache_pixel_data_size(second)
+}
+
+// texture_cache_memory_stolen: the stolen-memory flag the C reads directly.
+pub fn xbox_texture_cache_memory_stolen(stolen: bool) -> u8 {
+    if stolen { 1 } else { 0 }
+}
+
+// texture_cache_stealable_size: the bytes left after the two steal guards
+// and the two extra pages the C subtracts.
+pub fn xbox_texture_cache_stealable_bytes(page_count: u32) -> i64 {
+    let pages = xbox_texture_cache_stealable_page_count(page_count) - 2
+    if pages <= 0 { 0 } else {
+        pages * XBOX_TEXTURE_CACHE_PAGE_SIZE.to_i64()
+    }
+}
+
+// texture_cache_map_browser_bitmap: the Map Browser's standalone square
+// X8R8G8B8 swizzled bitmap (no tag, no cached block; caller supplies its
+// pixel memory and hardware format).
+pub fn xbox_texture_cache_map_browser_bitmap(size: i16)
+    -> XboxTextureCacheBitmap {
+    let empty = XboxTextureCacheBitmap {
+        width: 0, height: 0, depth: 0, type: 0, format: 0, flags: 0,
+        mipmap_count: 0, pixels_offset: 0, pixels_size: 0, tag_index: -1,
+        cache_block_index: XBOX_TEXTURE_CACHE_NO_BLOCK, base_address: 0,
+        hardware_format: 0,
+    }
+    if size <= 0 { return empty }
+    let side = size.to_i32()
+    XboxTextureCacheBitmap {
+        width: size,
+        height: size,
+        depth: 1,
+        type: XBOX_TEXTURE_CACHE_BITMAP_TYPE_2D,
+        format: XBOX_TEXTURE_CACHE_BITMAP_FORMAT_X8R8G8B8,
+        flags: XBOX_TEXTURE_CACHE_BITMAP_FLAG_HAS_POWER_OF_TWO_DIMENSIONS |
+            XBOX_TEXTURE_CACHE_BITMAP_FLAG_SWIZZLED,
+        mipmap_count: 0,
+        pixels_offset: 0,
+        pixels_size: side * side * 4,
+        tag_index: -1,
+        cache_block_index: XBOX_TEXTURE_CACHE_NO_BLOCK,
+        base_address: 0,
+        hardware_format: 0,
+    }
+}
+
 // ---- tests ----
 
 fn xbox_texture_cache_test_bitmap(width: i16, height: i16, depth: i16,
@@ -1359,6 +1433,43 @@ test "xbox texture cache get hardware format plan" {
     bad_call.load = false
     assert xbox_texture_cache_get_plan(bad_call).code ==
         XBOX_TEXTURE_CACHE_GET_BAD_CALL
+}
+
+test "xbox texture cache sizes compare stealable and browser bitmap" {
+    let small = xbox_texture_cache_test_bitmap(4, 4, 1,
+        XBOX_TEXTURE_CACHE_BITMAP_TYPE_2D,
+        XBOX_TEXTURE_CACHE_BITMAP_FORMAT_A8R8G8B8,
+        XBOX_TEXTURE_CACHE_BITMAP_FLAG_HAS_POWER_OF_TWO_DIMENSIONS, 0)
+    let large = xbox_texture_cache_test_bitmap(8, 8, 1,
+        XBOX_TEXTURE_CACHE_BITMAP_TYPE_2D,
+        XBOX_TEXTURE_CACHE_BITMAP_FORMAT_A8R8G8B8,
+        XBOX_TEXTURE_CACHE_BITMAP_FLAG_HAS_POWER_OF_TWO_DIMENSIONS, 0)
+    assert xbox_texture_cache_pixel_data_size(small) == 64
+    assert xbox_texture_cache_pixel_data_size(large) == 256
+    assert xbox_texture_cache_bitmap_compare(large, small)
+    assert !xbox_texture_cache_bitmap_compare(small, large)
+    assert !xbox_texture_cache_bitmap_compare(small, small)
+    let padded = small
+    padded.pixels_size = 1024
+    assert xbox_texture_cache_block_size(padded) == 1024
+    assert xbox_texture_cache_block_size(small) == 64
+    assert xbox_texture_cache_memory_stolen(true) == 1
+    assert xbox_texture_cache_memory_stolen(false) == 0
+    assert xbox_texture_cache_stealable_bytes(
+        XBOX_TEXTURE_CACHE_XBOX_PAGE_COUNT) == 1276 * 0x4000
+    assert xbox_texture_cache_stealable_bytes(0) == 0
+    let browser = xbox_texture_cache_map_browser_bitmap(256)
+    assert browser.width == 256 && browser.height == 256
+    assert browser.depth == 1 &&
+        browser.type == XBOX_TEXTURE_CACHE_BITMAP_TYPE_2D
+    assert browser.format == XBOX_TEXTURE_CACHE_BITMAP_FORMAT_X8R8G8B8
+    assert browser.flags == (
+        XBOX_TEXTURE_CACHE_BITMAP_FLAG_HAS_POWER_OF_TWO_DIMENSIONS |
+        XBOX_TEXTURE_CACHE_BITMAP_FLAG_SWIZZLED)
+    assert browser.pixels_size == 256 * 256 * 4
+    assert browser.tag_index == -1 &&
+        browser.cache_block_index == XBOX_TEXTURE_CACHE_NO_BLOCK
+    assert xbox_texture_cache_map_browser_bitmap(0).width == 0
 }
 
 test "xbox texture cache packed rows and spreading" {

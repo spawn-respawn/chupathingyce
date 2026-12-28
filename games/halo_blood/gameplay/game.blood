@@ -157,6 +157,174 @@ pub fn game_safe_to_speak(dangerous_projectiles_near_player: bool,
     !dangerous_projectiles_near_player && !any_player_is_dead
 }
 
+pub const GAME_DIFFICULTY_NAMES: [str; 4] = [
+    "easy", "normal", "hard", "impossible",
+]
+
+pub const GAME_MAX_LOADING_HOLD_MULTIPLAYER_SECONDS: f32 = 5.0
+pub const GAME_MAX_LOADING_HOLD_SECONDS: f32 = 30.0
+pub const GAME_MIN_LOADING_PROGRESS: f32 = 0.001
+
+@repr(C) @derive(Copy)
+pub struct GameRuntimeState {
+    map_loaded: bool,
+    active: bool,
+    players_are_double_speed: bool,
+    map_load_in_progress: bool,
+    loading_progress: f32,
+    options: GameOptions,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameQuitPlayer {
+    quit_time: i32,
+    quit_out_of_game: bool,
+    unit_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameQuitStep {
+    player_index: i32,
+    mark_quit: bool,
+    kill_unit: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameObjectSpawn {
+    angle: f32,
+    position: CameraPoint3,
+    skipped: bool,
+}
+
+pub fn game_runtime_new() -> GameRuntimeState {
+    GameRuntimeState {
+        map_loaded: false, active: false,
+        players_are_double_speed: false, map_load_in_progress: false,
+        loading_progress: 0.0, options: game_options_new(),
+    }
+}
+
+pub fn game_difficulty_name(difficulty: i16) -> str {
+    if difficulty >= 0 && difficulty < GAME_DIFFICULTY_COUNT {
+        GAME_DIFFICULTY_NAMES[difficulty.to_u64()]
+    } else { "easy" }
+}
+
+// game_load: options must verify before a map load begins; the map stores
+// its options and reports whether the scenario loaded.
+pub fn game_load_policy(options: GameOptions, already_active: bool,
+                        already_loaded: bool, scenario_loaded: bool)
+    -> (bool, GameRuntimeState) {
+    let state = game_runtime_new()
+    state.options = options
+    if already_active || already_loaded || !game_options_verify(options) {
+        return (false, state)
+    }
+    state.map_loaded = scenario_loaded
+    (scenario_loaded, state)
+}
+
+// game_initialize_for_new_map: only from a loaded, inactive game; sets active.
+pub fn game_initialize_for_new_map_policy(mut state: GameRuntimeState)
+    -> bool {
+    if !state.map_loaded || state.active { return false }
+    state.options.random_seed = state.options.random_seed
+    state.active = true
+    true
+}
+
+// game_dispose_from_old_map / game_unload.
+pub fn game_dispose_from_old_map_policy(mut state: GameRuntimeState) {
+    state.active = false
+    state.players_are_double_speed = false
+    state.map_load_in_progress = false
+    state.loading_progress = 0.0
+}
+
+pub fn game_unload_policy(mut state: GameRuntimeState) {
+    state.map_loaded = false
+    state.map_load_in_progress = false
+    state.loading_progress = 0.0
+}
+
+pub fn game_difficulty_level_set(mut state: GameRuntimeState,
+                                 difficulty: i16) {
+    state.options.difficulty = difficulty
+}
+
+pub fn game_difficulty_level_get(state: GameRuntimeState) -> i16 {
+    state.options.difficulty
+}
+
+pub fn game_players_are_double_speed_set(mut state: GameRuntimeState,
+                                         double_speed: bool) {
+    state.players_are_double_speed = double_speed
+}
+
+// game_frame's effective frame delta halves at double player speed.
+pub fn game_frame_delta(dt: f32, players_are_double_speed: bool) -> f32 {
+    if players_are_double_speed { dt * 0.5 } else { dt }
+}
+
+// remove_quitting_players_from_game decision for one player row: runs only
+// in a game engine or network co-op; a player with a quit time at or past
+// the clock is marked quit and their unit killed without statistics.
+pub fn game_quit_player_step(game_engine_or_coop: bool, current_time: i32,
+                             quit_time: i32, quit_out_of_game: bool,
+                             unit_index: i32) -> GameQuitStep {
+    if !game_engine_or_coop || quit_time == -1 || quit_out_of_game ||
+        current_time < quit_time {
+        return GameQuitStep {
+            player_index: 0, mark_quit: false, kill_unit: false,
+        }
+    }
+    GameQuitStep {
+        player_index: 0, mark_quit: true,
+        kill_unit: unit_index != -1,
+    }
+}
+
+// loading_screen_hold_milliseconds policy: disabled or the ui map has no
+// hold; local games use the campaign seconds (30 s cap); network games use
+// the multiplayer seconds (5 s cap); other connections none.
+pub fn game_loading_screen_hold_milliseconds(
+    enabled: bool, map_name_is_ui: bool, connection: i32,
+    campaign_seconds: f32, multiplayer_seconds: f32) -> u32 {
+    if !enabled || map_name_is_ui { return 0 }
+    let mut_seconds = if connection == GAME_CONNECTION_LOCAL {
+        campaign_seconds
+    } else if connection == GAME_CONNECTION_NETWORK_CLIENT ||
+        connection == GAME_CONNECTION_NETWORK_SERVER {
+        multiplayer_seconds
+    } else { return 0 }
+    if !(mut_seconds > 0.0) { return 0 }
+    let maximum = if connection == GAME_CONNECTION_LOCAL {
+        GAME_MAX_LOADING_HOLD_SECONDS
+    } else { GAME_MAX_LOADING_HOLD_MULTIPLAYER_SECONDS }
+    (cam_pin(mut_seconds, 0.0, maximum) * 1000.0).to_u32()
+}
+
+// game_loading_screen_hold_progress: while held, progress is the slower of
+// the load and the hold clock, pinned to at least 0.001.
+pub fn game_loading_screen_hold_progress(progress: f32, loaded: bool,
+                                         held_start: u32,
+                                         held_milliseconds: u32,
+                                         now: u32) -> f32 {
+    if held_milliseconds == 0 { return progress }
+    let mut_progress = if loaded { 1.0 } else { progress }
+    let held = if now > held_start {
+        (now - held_start).to_f32() / held_milliseconds.to_f32()
+    } else { 0.0 }
+    if held < mut_progress { mut_progress = held }
+    cam_pin(mut_progress, GAME_MIN_LOADING_PROGRESS, 1.0)
+}
+
+// game_initial_pulse: every existing player is added to the game engine
+// before the game-starting callback.
+pub fn game_initial_pulse_players(player_count: i32) -> i32 {
+    if player_count < 0 { 0 } else { player_count }
+}
+
 test "game options and tick duration" {
     let options = game_options_new()
     assert options.difficulty == GAME_DIFFICULTY_NORMAL
@@ -218,4 +386,74 @@ test "game safe-to-save checks report the first unsafe gate" {
     assert game_safe_to_speak(false, false)
     assert !game_safe_to_speak(true, false)
     assert !game_safe_to_speak(false, true)
+}
+
+test "game runtime lifecycle, difficulty and frame delta" {
+    let state = game_runtime_new()
+    assert !state.map_loaded && !state.active
+    let options = game_options_new()
+    let loaded = game_load_policy(options, false, false, true)
+    assert loaded.0 && loaded.1.map_loaded && !loaded.1.active
+    let blocked = game_load_policy(options, true, false, true)
+    assert !blocked.0
+    let bad = game_options_new()
+    bad.difficulty = 9
+    assert !game_load_policy(bad, false, false, true).0
+    assert game_initialize_for_new_map_policy(mut state) == false
+    state.map_loaded = true
+    assert game_initialize_for_new_map_policy(mut state)
+    assert state.active
+    assert !game_initialize_for_new_map_policy(mut state)
+    game_difficulty_level_set(mut state, GAME_DIFFICULTY_IMPOSSIBLE)
+    assert game_difficulty_level_get(state) == GAME_DIFFICULTY_IMPOSSIBLE
+    assert game_difficulty_name(GAME_DIFFICULTY_IMPOSSIBLE) == "impossible"
+    assert game_difficulty_name(99) == "easy"
+    game_players_are_double_speed_set(mut state, true)
+    assert std.f32.abs(game_frame_delta(0.1, true) - 0.05) < 0.00001
+    assert std.f32.abs(game_frame_delta(0.1, false) - 0.1) < 0.00001
+    game_dispose_from_old_map_policy(mut state)
+    assert !state.active
+    state.map_loaded = true
+    game_unload_policy(mut state)
+    assert !state.map_loaded
+}
+
+test "game quitting players, loading hold and progress" {
+    let active = game_quit_player_step(true, 100, 100, false, 7)
+    assert active.mark_quit && active.kill_unit
+    let early = game_quit_player_step(true, 99, 100, false, 7)
+    assert !early.mark_quit
+    let already = game_quit_player_step(true, 100, 100, true, 7)
+    assert !already.mark_quit
+    let no_engine = game_quit_player_step(false, 100, 100, false, 7)
+    assert !no_engine.mark_quit
+    let no_unit = game_quit_player_step(true, 100, 100, false, -1)
+    assert no_unit.mark_quit && !no_unit.kill_unit
+    let none = game_quit_player_step(true, 100, -1, false, 7)
+    assert !none.mark_quit
+    assert game_loading_screen_hold_milliseconds(true, true,
+        GAME_CONNECTION_LOCAL, 5.0, 2.0) == 0
+    assert game_loading_screen_hold_milliseconds(false, false,
+        GAME_CONNECTION_LOCAL, 5.0, 2.0) == 0
+    assert game_loading_screen_hold_milliseconds(true, false,
+        GAME_CONNECTION_LOCAL, 2.0, 1.0) == 2000
+    assert game_loading_screen_hold_milliseconds(true, false,
+        GAME_CONNECTION_LOCAL, 99.0, 1.0) == 30000
+    assert game_loading_screen_hold_milliseconds(true, false,
+        GAME_CONNECTION_NETWORK_SERVER, 2.0, 99.0) == 5000
+    assert game_loading_screen_hold_milliseconds(true, false,
+        GAME_CONNECTION_FILM_PLAYBACK, 2.0, 1.0) == 0
+    assert game_loading_screen_hold_milliseconds(true, false,
+        GAME_CONNECTION_LOCAL, -1.0, 1.0) == 0
+    assert game_loading_screen_hold_progress(0.5, false, 0, 1000, 800) ==
+        0.5
+    assert game_loading_screen_hold_progress(0.5, false, 0, 1000, 300) ==
+        0.3
+    assert game_loading_screen_hold_progress(0.5, true, 0, 1000, 500) ==
+        0.5
+    assert game_loading_screen_hold_progress(0.0, false, 0, 1000, 0) ==
+        GAME_MIN_LOADING_PROGRESS
+    assert game_loading_screen_hold_progress(0.5, false, 0, 0, 100) == 0.5
+    assert game_initial_pulse_players(3) == 3
+    assert game_initial_pulse_players(-2) == 0
 }

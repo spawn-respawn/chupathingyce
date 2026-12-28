@@ -390,6 +390,495 @@ pub fn weapons_trigger_toggle(toggled: bool, was_down: bool,
     (mut_toggled, down)
 }
 
+pub const WEAPONS_OBJECT_FLAG_AT_REST: u32 = 1 << 5
+pub const WEAPONS_OBJECT_FLAG_CANNOT_BE_GARBAGE: u32 = 1 << 17
+pub const WEAPONS_TRIGGER_FLAG_CAN_FIRE_PARTIAL: u32 = 1 << 2
+pub const WEAPONS_TRIGGER_FLAG_USES_WEAPON_ORIGIN: u32 = 1 << 5
+pub const WEAPONS_TRIGGER_FLAG_USE_ERROR_UNZOOMED: u32 = 1 << 10
+pub const WEAPONS_TRIGGER_FLAG_IDENTICAL_ERROR: u32 = 1 << 12
+
+pub const WEAPONS_DEF_FLAG_MUST_BE_READIED: u32 = 1 << 3
+pub const WEAPONS_DEF_FLAG_PREVENTS_GRENADES: u32 = 1 << 6
+pub const WEAPONS_DEF_FLAG_PREVENTS_MELEE: u32 = 1 << 9
+pub const WEAPONS_DEF_FLAG_DETONATES_WHEN_DROPPED: u32 = 1 << 10
+pub const WEAPONS_DEF_FLAG_SECONDARY_OVERRIDES_GRENADES: u32 = 1 << 12
+
+pub const WEAPON_FUNCTION_NONE: i16 = 0
+pub const WEAPON_FUNCTION_HEAT: i16 = 1
+pub const WEAPON_FUNCTION_PRIMARY_AMMUNITION: i16 = 2
+pub const WEAPON_FUNCTION_SECONDARY_AMMUNITION: i16 = 3
+pub const WEAPON_FUNCTION_PRIMARY_RATE_OF_FIRE: i16 = 4
+pub const WEAPON_FUNCTION_SECONDARY_RATE_OF_FIRE: i16 = 5
+pub const WEAPON_FUNCTION_READY: i16 = 6
+pub const WEAPON_FUNCTION_PRIMARY_EJECTION_PORT: i16 = 7
+pub const WEAPON_FUNCTION_SECONDARY_EJECTION_PORT: i16 = 8
+pub const WEAPON_FUNCTION_OVERHEATED: i16 = 9
+pub const WEAPON_FUNCTION_PRIMARY_CHARGED: i16 = 10
+pub const WEAPON_FUNCTION_SECONDARY_CHARGED: i16 = 11
+pub const WEAPON_FUNCTION_ILLUMINATION: i16 = 12
+pub const WEAPON_FUNCTION_AGE: i16 = 13
+pub const WEAPON_FUNCTION_INTEGRATED_LIGHT: i16 = 14
+pub const WEAPON_FUNCTION_PRIMARY_FIRING: i16 = 15
+pub const WEAPON_FUNCTION_SECONDARY_FIRING: i16 = 16
+pub const WEAPON_FUNCTION_PRIMARY_FIRING_ON: i16 = 17
+pub const WEAPON_FUNCTION_SECONDARY_FIRING_ON: i16 = 18
+
+pub const WEAPON_TRIGGER_DISTRIBUTION_POINT: i16 = 0
+pub const WEAPON_TRIGGER_DISTRIBUTION_HORIZONTAL_FAN: i16 = 1
+
+@repr(C) @derive(Copy)
+pub struct WeaponFunctionContext {
+    ready: bool,
+    heat: f32,
+    heat_overheated_threshold: f32,
+    heat_recovery_threshold: f32,
+    overheated: bool,
+    illumination: f32,
+    magazine_loaded: [i16; 2],
+    magazine_loaded_maximum: [i16; 2],
+    ejection_port_position: [f32; 2],
+    rate_of_fire: [f32; 2],
+    last_fired_ticks_ago: i32,
+    owner_present: bool,
+    reloading: bool,
+    charged_fraction: [f32; 2],
+    integrated_light_power: f32,
+    age: f32,
+    rounds_loaded_for_firing: [i16; 2],
+    trigger_count: i16,
+    magazine_count: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponFireGateInput {
+    has_magazine: bool,
+    magazine_rounds_loaded: i16,
+    rounds_per_shot: i16,
+    minimum_rounds_loaded_per_shot: i16,
+    trigger_flags: u32,
+    definition_flags: u32,
+    age: f32,
+    released_since_last_shot: bool,
+    bottomless_clip: bool,
+    magazine_must_be_chambered: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponFireGateResult {
+    fired: bool,
+    consume_rounds: bool,
+    unchamber: bool,
+    empty: bool,
+    blocked_by_age: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponReloadResult {
+    allowed: bool,
+    new_state: i16,
+    timer_ticks: i16,
+    message: i16,
+    reload_type: i16,
+    effect_requested: bool,
+    clear_flags_bit3: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponReloadFinish {
+    rounds_loaded: i16,
+    rounds_total: i16,
+    state: i16,
+    state_timer: i16,
+    start_reload_again: bool,
+}
+
+pub fn weapon_place_policy(rounds_total: i16, rounds_loaded: i16,
+                           definition_rounds_total_maximum: i16,
+                           definition_rounds_loaded_maximum: i16,
+                           scenario_flags: u32, z: f32)
+    -> (i16, i16, u32, u32, f32) {
+    let loaded: i16 = if rounds_loaded < definition_rounds_loaded_maximum {
+        rounds_loaded
+    } else { definition_rounds_loaded_maximum }
+    let total: i16 = if rounds_total < definition_rounds_total_maximum {
+        rounds_total
+    } else { definition_rounds_total_maximum }
+    let created_at_rest: bool = (scenario_flags & 1) != 0
+    let object_flags: u32 = (if created_at_rest { WEAPONS_OBJECT_FLAG_AT_REST }
+        else { 0u32 }) | WEAPONS_OBJECT_FLAG_CANNOT_BE_GARBAGE
+    let does_accelerate: bool = (scenario_flags & 2) != 0
+    let item_flags: u32 = if does_accelerate { 0u32 } else { 32u32 }
+    let new_z: f32 = if created_at_rest { z } else { z + 0.05 }
+    (loaded, total, object_flags, item_flags, new_z)
+}
+
+pub fn weapon_is_flag(flags: u32) -> bool {
+    ((flags >> 3) & 1) != 0
+}
+
+pub fn weapon_must_be_readied(flags: u32) -> bool {
+    ((flags >> 3) & 1) != 0
+}
+
+pub fn weapon_overcharged(trigger_state: i16) -> bool {
+    trigger_state == WEAPONS_TRIGGER_CHARGING ||
+        trigger_state == WEAPONS_TRIGGER_CHARGED
+}
+
+pub fn weapon_useful(age: f32) -> bool {
+    !(age >= 1.0)
+}
+
+pub fn weapon_prevents_grenade_throwing(flags: u32, state: i16) -> bool {
+    if state >= WEAPONS_STATE_PRIMARY_RELOAD &&
+        state <= WEAPONS_STATE_PUT_AWAY {
+        return true
+    }
+    (flags & WEAPONS_DEF_FLAG_PREVENTS_GRENADES) != 0
+}
+
+pub fn weapon_prevents_melee_attack(flags: u32,
+                                    trigger_state: i16) -> bool {
+    if weapon_overcharged(trigger_state) { return true }
+    (flags & WEAPONS_DEF_FLAG_PREVENTS_MELEE) != 0
+}
+
+// weapon_put_away: succeeds when immediate or not busy and the state
+// transition is accepted.
+pub fn weapon_put_away_policy(immediate: bool, busy: bool,
+                              state_interruptable: bool) -> bool {
+    (immediate || !busy) && (immediate || state_interruptable)
+}
+
+// weapon_new magazine fields: loaded is min(initial, loaded max); spare is
+// initial minus loaded.
+pub fn weapon_new_magazine(rounds_total_initial: i16,
+                           rounds_loaded_maximum: i16) -> (i16, i16) {
+    let loaded = if rounds_total_initial < rounds_loaded_maximum {
+        rounds_total_initial
+    } else { rounds_loaded_maximum }
+    (loaded, rounds_total_initial - loaded)
+}
+
+pub fn weapon_set_total_rounds(current_total: i16, current_loaded: i16,
+                               rounds_total_maximum: i16,
+                               requested_total: i16) -> (i16, i16) {
+    let total = if requested_total < rounds_total_maximum {
+        requested_total
+    } else { rounds_total_maximum }
+    let loaded = if current_loaded < total { current_loaded } else { total }
+    (total, loaded)
+}
+
+// weapon_reset: every trigger returns to uninitialized with no timer; a
+// magazine still reloading midway through its reload animation finishes.
+pub fn weapon_reset_magazine(state: i16, state_timer: i16,
+                             reload_animation_time: i16)
+    -> (i16, bool) {
+    let finish = state == WEAPONS_MAGAZINE_RELOADING &&
+        state_timer.to_i32() * 2 < reload_animation_time.to_i32()
+    (WEAPONS_MAGAZINE_IDLE, finish)
+}
+
+pub fn weapon_trigger_state_after_reset() -> i16 {
+    WEAPONS_TRIGGER_UNINITIALIZED
+}
+
+// weapon_state_key_frame: chamber states start the matching trigger's
+// ejection port (trigger index returned, -1 otherwise).
+pub fn weapon_state_key_frame_trigger(state: i16) -> i32 {
+    if state == WEAPONS_STATE_PRIMARY_CHAMBER { 0 }
+    else if state == WEAPONS_STATE_SECONDARY_CHAMBER { 1 }
+    else { -1 }
+}
+
+pub fn weapon_trigger_start_ejection_port(
+    trigger_flags: u32, chamber: bool, recovery_time: f32) -> bool {
+    if !(recovery_time > 0.0) { return false }
+    let during_chamber =
+        (trigger_flags &
+            WEAPONS_TRIGGER_FLAG_EJECTION_PORT_DURING_CHAMBER) != 0
+    (during_chamber && chamber) || (!during_chamber && !chamber)
+}
+
+// weapon_magazine_signature_start_reload: gate and state result.
+pub fn weapon_magazine_start_reload_policy(
+    magazine_state: i16, state_change_ok: bool,
+    rounds_total: i16, rounds_loaded: i16, rounds_loaded_maximum: i16,
+    weapon_type: i16, animation_time: i16) -> WeaponReloadResult {
+    let result = WeaponReloadResult {
+        allowed: false, new_state: magazine_state, timer_ticks: 0,
+        message: 0, reload_type: -1, effect_requested: false,
+        clear_flags_bit3: false,
+    }
+    if magazine_state != WEAPONS_MAGAZINE_IDLE &&
+        magazine_state != WEAPONS_MAGAZINE_UNCHAMBERED {
+        return result
+    }
+    if !state_change_ok { return result }
+    result.clear_flags_bit3 = true
+    if rounds_total > 0 && rounds_loaded < rounds_loaded_maximum {
+        result.allowed = true
+        result.new_state = WEAPONS_MAGAZINE_RELOADING
+        result.timer_ticks = animation_time
+        result.message = 9 + (if rounds_loaded != 0 { 1 } else { 0 })
+        result.effect_requested = true
+        if weapon_type == 1 {
+            let one_round =
+                rounds_loaded_maximum - rounds_loaded == 1
+            if one_round { result.reload_type = 1 }
+        }
+    }
+    result
+}
+
+// weapon_magazine_finish_reload: loads rounds, optionally moves them out of
+// the reserve unless infinite ammo, returns the magazine to unchambered and
+// restarts reload when room remains.
+pub fn weapon_magazine_finish_reload(
+    rounds_loaded: i16, rounds_total: i16,
+    rounds_loaded_maximum: i16, rounds_reloaded: i16,
+    flag_0: bool, infinite_ammo: bool, item_flag_1: bool,
+    control_flags: u32) -> WeaponReloadFinish {
+    let mut_loaded = if flag_0 { 0 } else { rounds_loaded }
+    let mut_total = rounds_total
+    let mut_to_load = if rounds_reloaded > mut_total {
+        mut_total
+    } else { rounds_reloaded }
+    let mut_loaded_next = mut_loaded + mut_to_load
+    if mut_loaded_next > rounds_loaded_maximum {
+        mut_loaded_next = rounds_loaded_maximum
+    }
+    if !(infinite_ammo || item_flag_1) && (control_flags & 0) == 0 {
+        mut_total = mut_total - mut_loaded_next + mut_loaded
+    }
+    let can_reload_again = mut_total > 0 &&
+        mut_loaded_next < rounds_loaded_maximum && !flag_0 &&
+        (control_flags & 0x26) == 0
+    WeaponReloadFinish {
+        rounds_loaded: mut_loaded_next, rounds_total: mut_total,
+        state: WEAPONS_MAGAZINE_UNCHAMBERED, state_timer: 0,
+        start_reload_again: can_reload_again,
+    }
+}
+
+// weapon_trigger_fire's ammunition/fire gate.
+pub fn weapon_fire_gate(input: WeaponFireGateInput) -> WeaponFireGateResult {
+    let result = WeaponFireGateResult {
+        fired: false, consume_rounds: false, unchamber: false, empty: false,
+        blocked_by_age: false,
+    }
+    if input.bottomless_clip {
+        result.fired = true
+        return result
+    }
+    if !input.has_magazine {
+        result.fired = true
+        return result
+    }
+    let enough_rounds = input.magazine_rounds_loaded >=
+        input.rounds_per_shot ||
+        (input.trigger_flags & WEAPONS_TRIGGER_FLAG_CAN_FIRE_PARTIAL) != 0
+    let age_ok = !((input.definition_flags &
+            WEAPONS_DEF_FLAG_CANNOT_FIRE_AT_MAXIMUM_AGE) != 0 &&
+        input.age >= 1.0)
+    let min_ok = input.magazine_rounds_loaded >=
+        input.minimum_rounds_loaded_per_shot ||
+        (input.trigger_flags & WEAPONS_TRIGGER_FLAG_LATCHED) == 0
+    if enough_rounds && age_ok && min_ok {
+        result.fired = true
+        result.consume_rounds = true
+        result.unchamber = input.magazine_must_be_chambered
+        result.empty = input.magazine_rounds_loaded <=
+            input.rounds_per_shot
+    } else {
+        result.empty = !enough_rounds
+        result.blocked_by_age = !age_ok
+    }
+    let _ = input.released_since_last_shot
+    result
+}
+
+// projectile_distribute's fan offset: odd counts centre index 0 and alternate
+// +1/-1; even counts alternate around -0.5/+0.5.
+pub fn weapon_projectile_distribute_offset(projectile_index: i16,
+                                           projectile_count: i16) -> f32 {
+    if (projectile_count & 1) != 0 {
+        if projectile_index == 0 { return 0.0 }
+        let mut_step = projectile_index - 1
+        if (mut_step & 1) != 0 {
+            mut_step = mut_step >> 1
+        } else {
+            mut_step = -(mut_step >> 1)
+        }
+        mut_step.to_f32()
+    } else {
+        let mut_offset = (projectile_index >> 1).to_f32() - 0.5
+        if (projectile_index & 1) != 0 { mut_offset = -mut_offset }
+        mut_offset
+    }
+}
+
+// projectile_distribute's forward rotation about up for a horizontal fan.
+pub fn weapon_projectile_distribute_forward(
+    forward: CameraVector3, up: CameraVector3,
+    distribution_function: i16, distribution_angle: f32,
+    projectile_index: i16, projectile_count: i16) -> CameraVector3 {
+    if distribution_function != WEAPON_TRIGGER_DISTRIBUTION_HORIZONTAL_FAN {
+        return forward
+    }
+    let angle = weapon_projectile_distribute_offset(projectile_index,
+        projectile_count) * distribution_angle
+    cam_rotate_vector_about_axis(forward, up, cam_sin(angle), cam_cos(angle))
+}
+
+// trigger_begin_firing action decision: 0 none, 1 charge, 2 overload, 3 fire.
+pub fn weapon_trigger_begin_action(can_fire: bool, force: bool,
+                                   charging_time: f32,
+                                   overloading_time: f32,
+                                   cannot_fire_at_max_age: bool,
+                                   age: f32) -> i32 {
+    if !can_fire { return 0 }
+    if !force && charging_time > 0.0 {
+        if cannot_fire_at_max_age && age >= 1.0 { return 3 }
+        return 1
+    }
+    if !force && overloading_time > 0.0 { return 2 }
+    3
+}
+
+// weapon_trigger_release_charge: spew when configured, else fire secondary
+// and recover; returns next trigger state or -1 for no state change.
+pub fn weapon_trigger_release_charge_state(spew_time: f32,
+                                           trigger_count: i16) -> i16 {
+    if spew_time > 0.0 { WEAPONS_TRIGGER_SPEWING }
+    else { WEAPONS_TRIGGER_IDLE }
+}
+
+pub fn weapon_trigger_release_fires_secondary(spew_time: f32,
+                                              trigger_count: i16) -> bool {
+    !(spew_time > 0.0) && trigger_count > 1
+}
+
+// weapon_trigger_overcharged_action: 0 none, 1 explode, 2 fire.
+pub fn weapon_trigger_overcharged_action(action: i16) -> i32 {
+    if action == WEAPONS_OVERCHARGED_EXPLODES { 1 }
+    else if action == WEAPONS_OVERCHARGED_FIRE { 2 }
+    else { 0 }
+}
+
+// weapon_export_function_values' exported value for one mode.
+pub fn weapon_function_export_value(mode: i16,
+                                    context: WeaponFunctionContext) -> f32 {
+    if mode == WEAPON_FUNCTION_NONE { return 0.0 }
+    if mode == WEAPON_FUNCTION_READY {
+        return if context.ready { 1.0 } else { 0.0 }
+    }
+    if mode == WEAPON_FUNCTION_HEAT { return context.heat }
+    if mode == WEAPON_FUNCTION_OVERHEATED {
+        if context.overheated &&
+            context.heat_recovery_threshold != 1.0 {
+            return (context.heat - context.heat_recovery_threshold) /
+                (1.0 - context.heat_recovery_threshold)
+        }
+        return 0.0
+    }
+    if mode == WEAPON_FUNCTION_ILLUMINATION { return context.illumination }
+    if mode == WEAPON_FUNCTION_PRIMARY_AMMUNITION ||
+        mode == WEAPON_FUNCTION_SECONDARY_AMMUNITION {
+        let index: u64 = if mode == WEAPON_FUNCTION_PRIMARY_AMMUNITION { 0 }
+            else { 1 }
+        if index.to_i32() < context.magazine_count.to_i32() &&
+            context.magazine_loaded_maximum[index] != 0 {
+            return context.magazine_loaded[index].to_f32() /
+                context.magazine_loaded_maximum[index].to_f32()
+        }
+        return 0.0
+    }
+    if mode == WEAPON_FUNCTION_PRIMARY_EJECTION_PORT ||
+        mode == WEAPON_FUNCTION_SECONDARY_EJECTION_PORT {
+        let index: u64 = if mode == WEAPON_FUNCTION_PRIMARY_EJECTION_PORT { 0 }
+            else { 1 }
+        if index.to_i32() < context.trigger_count.to_i32() {
+            return context.ejection_port_position[index]
+        }
+        return 0.0
+    }
+    if mode == WEAPON_FUNCTION_PRIMARY_RATE_OF_FIRE ||
+        mode == WEAPON_FUNCTION_SECONDARY_RATE_OF_FIRE {
+        let index: u64 = if mode == WEAPON_FUNCTION_PRIMARY_RATE_OF_FIRE { 0 }
+            else { 1 }
+        if index.to_i32() < context.trigger_count.to_i32() {
+            return context.rate_of_fire[index]
+        }
+        return 0.0
+    }
+    if mode == WEAPON_FUNCTION_PRIMARY_FIRING ||
+        mode == WEAPON_FUNCTION_SECONDARY_FIRING {
+        let index: u64 = if mode == WEAPON_FUNCTION_PRIMARY_FIRING { 0 }
+            else { 1 }
+        if index.to_i32() < context.trigger_count.to_i32() &&
+            context.last_fired_ticks_ago <= 1 {
+            return context.rate_of_fire[index]
+        }
+        return 0.0
+    }
+    if mode == WEAPON_FUNCTION_PRIMARY_FIRING_ON ||
+        mode == WEAPON_FUNCTION_SECONDARY_FIRING_ON {
+        let index: u64 = if mode == WEAPON_FUNCTION_PRIMARY_FIRING_ON { 0 }
+            else { 1 }
+        if context.owner_present && index.to_i32() < context.trigger_count.to_i32() &&
+            context.rounds_loaded_for_firing[index] != 0 &&
+            !context.overheated && !context.reloading {
+            return context.rate_of_fire[index]
+        }
+        return 0.0
+    }
+    if mode == WEAPON_FUNCTION_PRIMARY_CHARGED ||
+        mode == WEAPON_FUNCTION_SECONDARY_CHARGED {
+        let index: u64 = if mode == WEAPON_FUNCTION_PRIMARY_CHARGED { 0 }
+            else { 1 }
+        if index.to_i32() < context.trigger_count.to_i32() {
+            return context.charged_fraction[index]
+        }
+        return 0.0
+    }
+    if mode == WEAPON_FUNCTION_INTEGRATED_LIGHT {
+        return context.integrated_light_power
+    }
+    if mode == WEAPON_FUNCTION_AGE { return context.age }
+    0.0
+}
+
+// weapon_trigger_fire's heat clamp policy.
+pub fn weapon_fire_heat_clamp(heat: f32, belongs_to_player: bool,
+                              overheat_threshold: f32) -> f32 {
+    if !belongs_to_player && heat > overheat_threshold {
+        overheat_threshold
+    } else if heat > 1.0 { 1.0 } else { heat }
+}
+
+// weapon_update's secondary trigger mode merge.
+pub fn weapon_secondary_trigger_mode_merge(secondary_trigger_mode: i16,
+                                           triggers_down: [bool; 2],
+                                           primary_trigger_rate: f32)
+    -> [bool; 2] {
+    let mut_result = triggers_down
+    if secondary_trigger_mode == 1 {
+        if mut_result[1] && primary_trigger_rate != 1.0 {
+            mut_result[1] = false
+        }
+    } else if secondary_trigger_mode == 2 {
+        if mut_result[1] { mut_result[0] = false }
+    }
+    mut_result
+}
+
+// weapon_update's animation key-frame dispatch / restart dispatch mapping.
+pub fn weapon_update_animation_trigger(state: i16) -> i32 {
+    weapon_state_key_frame_trigger(state)
+}
+
 test "weapon state interrupt, next state and trigger busy rules" {
     assert weapons_state_interruptable(WEAPONS_STATE_IDLE,
         WEAPONS_STATE_PRIMARY_RELOAD)
@@ -544,4 +1033,212 @@ test "weapon ejection port, overcharge action and current amount" {
     assert toggle.0 && toggle.1
     let held = weapons_trigger_toggle(true, true, true)
     assert held.0 && held.1
+}
+
+test "weapon placement, readiness and flag predicates" {
+    let placed = weapon_place_policy(100, 50, 32, 60, 1 | 2, 1.0)
+    assert placed.0 == 50 && placed.1 == 32
+    assert (placed.2 & WEAPONS_OBJECT_FLAG_AT_REST) != 0
+    assert (placed.2 & WEAPONS_OBJECT_FLAG_CANNOT_BE_GARBAGE) != 0
+    assert placed.3 == 0 && placed.4 == 1.0
+    let dropped = weapon_place_policy(10, 10, 32, 60, 0, 1.0)
+    assert dropped.3 == 32 && std.f32.abs(dropped.4 - 1.05) < 0.0001
+    assert weapon_is_flag(1 << 3) && weapon_must_be_readied(1 << 3)
+    assert !weapon_is_flag(0)
+    assert weapon_overcharged(WEAPONS_TRIGGER_CHARGING)
+    assert weapon_overcharged(WEAPONS_TRIGGER_CHARGED)
+    assert !weapon_overcharged(WEAPONS_TRIGGER_IDLE)
+    assert weapon_useful(0.5) && !weapon_useful(1.0)
+    assert weapon_prevents_grenade_throwing(WEAPONS_DEF_FLAG_PREVENTS_GRENADES,
+        WEAPONS_STATE_IDLE)
+    assert weapon_prevents_grenade_throwing(0, WEAPONS_STATE_PRIMARY_RELOAD)
+    assert !weapon_prevents_grenade_throwing(0, WEAPONS_STATE_IDLE)
+    assert weapon_prevents_melee_attack(WEAPONS_DEF_FLAG_PREVENTS_MELEE,
+        WEAPONS_TRIGGER_IDLE)
+    assert weapon_prevents_melee_attack(0, WEAPONS_TRIGGER_CHARGED)
+    assert !weapon_prevents_melee_attack(0, WEAPONS_TRIGGER_IDLE)
+    assert weapon_put_away_policy(true, true, false)
+    assert weapon_put_away_policy(false, false, true)
+    assert !weapon_put_away_policy(false, true, true)
+    assert !weapon_put_away_policy(false, false, false)
+}
+
+test "weapon magazines, reset and reload transitions" {
+    assert weapon_new_magazine(60, 32) == (32, 28)
+    assert weapon_new_magazine(10, 32) == (10, 0)
+    assert weapon_set_total_rounds(10, 8, 32, 20) == (20, 8)
+    assert weapon_set_total_rounds(10, 8, 32, 4) == (4, 4)
+    let reset = weapon_reset_magazine(WEAPONS_MAGAZINE_RELOADING, 5, 20)
+    assert reset.0 == WEAPONS_MAGAZINE_IDLE && reset.1
+    assert !weapon_reset_magazine(WEAPONS_MAGAZINE_RELOADING, 15, 20).1
+    assert !weapon_reset_magazine(WEAPONS_MAGAZINE_IDLE, 1, 20).1
+    assert weapon_trigger_state_after_reset() == WEAPONS_TRIGGER_UNINITIALIZED
+    assert weapon_state_key_frame_trigger(WEAPONS_STATE_PRIMARY_CHAMBER) == 0
+    assert weapon_state_key_frame_trigger(WEAPONS_STATE_SECONDARY_CHAMBER) == 1
+    assert weapon_state_key_frame_trigger(WEAPONS_STATE_IDLE) == -1
+    assert weapon_trigger_start_ejection_port(
+        WEAPONS_TRIGGER_FLAG_EJECTION_PORT_DURING_CHAMBER, true, 1.0)
+    assert !weapon_trigger_start_ejection_port(
+        WEAPONS_TRIGGER_FLAG_EJECTION_PORT_DURING_CHAMBER, false, 1.0)
+    assert weapon_trigger_start_ejection_port(0, false, 1.0)
+    assert !weapon_trigger_start_ejection_port(0, false, 0.0)
+    let reload = weapon_magazine_start_reload_policy(WEAPONS_MAGAZINE_IDLE,
+        true, 20, 5, 32, 1, 30)
+    assert reload.allowed && reload.new_state == WEAPONS_MAGAZINE_RELOADING
+    assert reload.timer_ticks == 30 && reload.message == 10
+    assert reload.effect_requested && reload.clear_flags_bit3
+    assert reload.reload_type == -1
+    let empty = weapon_magazine_start_reload_policy(WEAPONS_MAGAZINE_IDLE,
+        true, 20, 0, 32, 1, 30)
+    assert empty.allowed && empty.message == 9
+    let single = weapon_magazine_start_reload_policy(WEAPONS_MAGAZINE_IDLE,
+        true, 20, 31, 32, 1, 30)
+    assert single.allowed && single.reload_type == 1
+    let blocked = weapon_magazine_start_reload_policy(WEAPONS_MAGAZINE_RELOADING,
+        true, 20, 5, 32, 0, 30)
+    assert !blocked.allowed
+    let finished = weapon_magazine_finish_reload(5, 20, 32, 10, false, false,
+        false, 0)
+    assert finished.rounds_loaded == 15 && finished.rounds_total == 10 &&
+        finished.state == WEAPONS_MAGAZINE_UNCHAMBERED &&
+        finished.state_timer == 0 && finished.start_reload_again
+    let infinite = weapon_magazine_finish_reload(5, 20, 32, 10, false, true,
+        false, 0)
+    assert infinite.rounds_total == 20
+    let partial = weapon_magazine_finish_reload(5, 20, 32, 30, false, false,
+        false, 0)
+    assert partial.rounds_loaded == 25 && partial.rounds_total == 0 &&
+        !partial.start_reload_again
+    let forced = weapon_magazine_finish_reload(5, 20, 32, 10, true, false,
+        false, 0)
+    assert forced.rounds_loaded == 10
+}
+
+test "weapon fire gate, projectile fan and trigger modes" {
+    let base = WeaponFireGateInput {
+        has_magazine: true, magazine_rounds_loaded: 10, rounds_per_shot: 2,
+        minimum_rounds_loaded_per_shot: 1, trigger_flags: 0,
+        definition_flags: 0, age: 0.0, released_since_last_shot: true,
+        bottomless_clip: false, magazine_must_be_chambered: false,
+    }
+    let fired = weapon_fire_gate(base)
+    assert fired.fired && fired.consume_rounds && !fired.unchamber
+    let no_mag = weapon_fire_gate(WeaponFireGateInput {
+        has_magazine: false, magazine_rounds_loaded: 0, rounds_per_shot: 1,
+        minimum_rounds_loaded_per_shot: 0, trigger_flags: 0,
+        definition_flags: 0, age: 0.0, released_since_last_shot: true,
+        bottomless_clip: false, magazine_must_be_chambered: false,
+    })
+    assert no_mag.fired && !no_mag.consume_rounds
+    let partial = weapon_fire_gate(WeaponFireGateInput {
+        has_magazine: true, magazine_rounds_loaded: 1, rounds_per_shot: 2,
+        minimum_rounds_loaded_per_shot: 1, trigger_flags:
+            WEAPONS_TRIGGER_FLAG_CAN_FIRE_PARTIAL, definition_flags: 0,
+        age: 0.0, released_since_last_shot: true, bottomless_clip: false,
+        magazine_must_be_chambered: true,
+    })
+    assert partial.fired && partial.unchamber && partial.empty
+    let too_old = weapon_fire_gate(WeaponFireGateInput {
+        has_magazine: true, magazine_rounds_loaded: 10, rounds_per_shot: 2,
+        minimum_rounds_loaded_per_shot: 1, trigger_flags: 0,
+        definition_flags: WEAPONS_DEF_FLAG_CANNOT_FIRE_AT_MAXIMUM_AGE,
+        age: 1.0, released_since_last_shot: true, bottomless_clip: false,
+        magazine_must_be_chambered: false,
+    })
+    assert !too_old.fired && too_old.blocked_by_age
+    let bottomless = weapon_fire_gate(WeaponFireGateInput {
+        has_magazine: true, magazine_rounds_loaded: 0, rounds_per_shot: 2,
+        minimum_rounds_loaded_per_shot: 1, trigger_flags: 0,
+        definition_flags: 0, age: 0.0, released_since_last_shot: true,
+        bottomless_clip: true, magazine_must_be_chambered: false,
+    })
+    assert bottomless.fired && !bottomless.consume_rounds
+    // Fan offsets for odd and even counts (C formula: 5 pumps 0,0,0,-1,1).
+    assert weapon_projectile_distribute_offset(0, 5) == 0.0
+    assert weapon_projectile_distribute_offset(1, 5) == 0.0
+    assert weapon_projectile_distribute_offset(2, 5) == 0.0
+    assert weapon_projectile_distribute_offset(3, 5) == -1.0
+    assert weapon_projectile_distribute_offset(4, 5) == 1.0
+    assert weapon_projectile_distribute_offset(0, 3) == 0.0
+    assert weapon_projectile_distribute_offset(1, 3) == 0.0
+    assert weapon_projectile_distribute_offset(2, 3) == 0.0
+    assert weapon_projectile_distribute_offset(0, 4) == -0.5
+    assert weapon_projectile_distribute_offset(1, 4) == 0.5
+    assert weapon_projectile_distribute_offset(2, 4) == 0.5
+    assert weapon_projectile_distribute_offset(3, 4) == -0.5
+    let fan = weapon_projectile_distribute_forward(cam_vector3(1.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0), WEAPON_TRIGGER_DISTRIBUTION_HORIZONTAL_FAN,
+        0.5, 4, 5)
+    assert std.f32.abs(fan.i - cam_cos(0.5)) < 0.001
+    let point = weapon_projectile_distribute_forward(
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0),
+        WEAPON_TRIGGER_DISTRIBUTION_POINT, 0.5, 1, 3)
+    assert point.i == 1.0
+    assert weapon_trigger_begin_action(true, false, 1.0, 0.0, false, 0.0) == 1
+    assert weapon_trigger_begin_action(true, false, 1.0, 0.0, true, 1.0) == 3
+    assert weapon_trigger_begin_action(true, false, 0.0, 1.0, false, 0.0) == 2
+    assert weapon_trigger_begin_action(true, true, 1.0, 1.0, false, 0.0) == 3
+    assert weapon_trigger_begin_action(false, true, 1.0, 0.0, false, 0.0) == 0
+    assert weapon_trigger_release_charge_state(1.0, 2) ==
+        WEAPONS_TRIGGER_SPEWING
+    assert weapon_trigger_release_charge_state(0.0, 2) == WEAPONS_TRIGGER_IDLE
+    assert weapon_trigger_release_fires_secondary(0.0, 2)
+    assert !weapon_trigger_release_fires_secondary(1.0, 2)
+    assert weapon_trigger_overcharged_action(WEAPONS_OVERCHARGED_EXPLODES) == 1
+    assert weapon_trigger_overcharged_action(WEAPONS_OVERCHARGED_FIRE) == 2
+    assert weapon_trigger_overcharged_action(WEAPONS_OVERCHARGED_NONE) == 0
+    assert weapon_fire_heat_clamp(1.5, true, 0.8) == 1.0
+    assert weapon_fire_heat_clamp(1.5, false, 0.8) == 0.8
+    assert weapon_fire_heat_clamp(0.5, false, 0.8) == 0.5
+    let merged = weapon_secondary_trigger_mode_merge(1, [true, true], 0.5)
+    assert merged[0] && !merged[1]
+    let inhibited = weapon_secondary_trigger_mode_merge(2, [true, true], 0.5)
+    assert !inhibited[0] && inhibited[1]
+    let normal = weapon_secondary_trigger_mode_merge(0, [true, true], 0.5)
+    assert normal[0] && normal[1]
+}
+
+test "weapon function export modes" {
+    let context = WeaponFunctionContext {
+        ready: true, heat: 0.5, heat_overheated_threshold: 0.8,
+        heat_recovery_threshold: 0.4, overheated: true, illumination: 0.25,
+        magazine_loaded: [16, 4], magazine_loaded_maximum: [32, 8],
+        ejection_port_position: [0.5, 0.1], rate_of_fire: [2.0, 3.0],
+        last_fired_ticks_ago: 1, owner_present: true, reloading: false,
+        charged_fraction: [0.75, 0.25], integrated_light_power: 0.6,
+        age: 0.3, rounds_loaded_for_firing: [16, 0], trigger_count: 2,
+        magazine_count: 2,
+    }
+    assert weapon_function_export_value(WEAPON_FUNCTION_READY, context) == 1.0
+    assert weapon_function_export_value(WEAPON_FUNCTION_HEAT, context) == 0.5
+    assert std.f32.abs(weapon_function_export_value(
+        WEAPON_FUNCTION_OVERHEATED, context) - 0.16666667) < 0.001
+    assert weapon_function_export_value(WEAPON_FUNCTION_ILLUMINATION,
+        context) == 0.25
+    assert weapon_function_export_value(
+        WEAPON_FUNCTION_PRIMARY_AMMUNITION, context) == 0.5
+    assert weapon_function_export_value(
+        WEAPON_FUNCTION_SECONDARY_AMMUNITION, context) == 0.5
+    assert weapon_function_export_value(
+        WEAPON_FUNCTION_SECONDARY_EJECTION_PORT, context) == 0.1
+    assert weapon_function_export_value(
+        WEAPON_FUNCTION_SECONDARY_RATE_OF_FIRE, context) == 3.0
+    assert weapon_function_export_value(WEAPON_FUNCTION_PRIMARY_FIRING,
+        context) == 2.0
+    // Overheated blocks firing_on export.
+    assert weapon_function_export_value(WEAPON_FUNCTION_PRIMARY_FIRING_ON,
+        context) == 0.0
+    assert weapon_function_export_value(WEAPON_FUNCTION_SECONDARY_FIRING_ON,
+        context) == 0.0
+    context.overheated = false
+    assert weapon_function_export_value(WEAPON_FUNCTION_PRIMARY_FIRING_ON,
+        context) == 2.0
+    assert weapon_function_export_value(WEAPON_FUNCTION_SECONDARY_FIRING_ON,
+        context) == 0.0
+    assert weapon_function_export_value(
+        WEAPON_FUNCTION_PRIMARY_CHARGED, context) == 0.75
+    assert weapon_function_export_value(WEAPON_FUNCTION_INTEGRATED_LIGHT,
+        context) == 0.6
+    assert weapon_function_export_value(WEAPON_FUNCTION_AGE, context) == 0.3
+    assert weapon_function_export_value(WEAPON_FUNCTION_NONE, context) == 0.0
 }

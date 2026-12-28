@@ -248,6 +248,27 @@ pub fn rumble_globals_update(mut globals: RumbleGlobals)
     result
 }
 
+pub fn rumble_initialize_for_new_map() -> RumbleGlobals {
+    rumble_globals_new()
+}
+
+pub fn rumble_dispose() {}
+
+pub fn rumble_dispose_from_old_map() -> RumbleGlobals {
+    rumble_globals_new()
+}
+
+// rumble_update per-controller output gate: a controller with a local player
+// outputs calculated motors unless muted by player UI; a controller with no
+// player outputs zero.
+pub fn rumble_controller_output(has_player: bool, rumble_disabled: bool,
+                                motors: RumbleMotorValues)
+    -> RumbleMotorValues {
+    if !has_player || rumble_disabled {
+        RumbleMotorValues { left: 0, right: 0 }
+    } else { motors }
+}
+
 test "rumble transition curves and clamping" {
     assert player_rumble_transition_evaluate(PLAYER_RUMBLE_TRANSITION_LINEAR,
         0.25) == 0.25
@@ -315,4 +336,19 @@ test "rumble clear and invalid player bounds" {
     rumble_player_set_scale(mut globals, 1.0)
     rumble_clear_all_now(mut globals)
     assert globals.scripted_scale == 0.0 && globals.players[0].continuous_left == 0.0
+}
+
+test "rumble lifecycle, continuous motors and controller output gate" {
+    let globals = rumble_initialize_for_new_map()
+    rumble_player_continuous(mut globals, 1, 0.5, 0.25)
+    assert globals.players[1].continuous_left == 0.5
+    rumble_player_continuous(mut globals, 4, 0.5, 0.25)
+    let motors = rumble_calculate(globals.players[1], 0.0, 0.0, 0.0)
+    assert motors.left > 0 && motors.right > 0
+    assert rumble_controller_output(true, false, motors).left == motors.left
+    assert rumble_controller_output(false, false, motors).left == 0
+    assert rumble_controller_output(true, true, motors).right == 0
+    let cleared = rumble_dispose_from_old_map()
+    assert cleared.players[1].continuous_left == 0.0
+    rumble_dispose()
 }

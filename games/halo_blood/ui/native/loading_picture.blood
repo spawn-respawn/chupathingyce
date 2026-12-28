@@ -1,0 +1,156 @@
+namespace chupa.halo
+
+// Loading picture selection policy (port of
+// games/halo/ui/native/loading_picture.c and loading_picture.h). File
+// reads/writes, config and asset bytes stay host adapter boundaries; this
+// module validates TGA headers, formats the maps-folder paths and picks the
+// candidate order.
+
+pub const LOADING_PICTURE_HEADER_SIZE: u32 = 18
+pub const LOADING_PICTURE_WIDTH: i32 = 320
+pub const LOADING_PICTURE_HEIGHT: i32 = 240
+pub const LOADING_PICTURE_BPP: i32 = 24
+pub const LOADING_PICTURE_TYPE: i32 = 2
+
+pub const LOADING_PICTURE_XBOX_FILE: str = "xbox_loading.tga"
+pub const LOADING_PICTURE_DISC_FILE: str = "loading.tga"
+pub const LOADING_PICTURE_CHUP_FILE: str = "chupathingy_loading.tga"
+
+// Candidate indices returned by loading_picture_choose.
+pub const LOADING_PICTURE_CANDIDATE_XBOX: i32 = 0
+pub const LOADING_PICTURE_CANDIDATE_DISC_Z: i32 = 1
+pub const LOADING_PICTURE_CANDIDATE_DISC_D: i32 = 2
+pub const LOADING_PICTURE_CANDIDATE_CHUP: i32 = 3
+pub const LOADING_PICTURE_CANDIDATE_DISC_FALLBACK: i32 = 4
+
+pub struct LoadingPictureCandidate {
+    drive: u8,
+    name: str,
+}
+
+pub fn loading_picture_candidate(index: i32) -> LoadingPictureCandidate {
+    if index == LOADING_PICTURE_CANDIDATE_XBOX {
+        LoadingPictureCandidate { drive: 100, name: LOADING_PICTURE_XBOX_FILE }
+    } else if index == LOADING_PICTURE_CANDIDATE_DISC_Z {
+        LoadingPictureCandidate { drive: 122, name: LOADING_PICTURE_DISC_FILE }
+    } else if index == LOADING_PICTURE_CANDIDATE_DISC_D {
+        LoadingPictureCandidate { drive: 100, name: LOADING_PICTURE_DISC_FILE }
+    } else if index == LOADING_PICTURE_CANDIDATE_CHUP {
+        LoadingPictureCandidate { drive: 122, name: LOADING_PICTURE_CHUP_FILE }
+    } else {
+        LoadingPictureCandidate { drive: 122, name: LOADING_PICTURE_DISC_FILE }
+    }
+}
+
+// loading_picture_usable: an uncompressed 24-bit TGA of 320 by 240.
+pub fn loading_picture_usable(header: [u8]) -> bool {
+    if header.len() < LOADING_PICTURE_HEADER_SIZE.to_u64() { return false }
+    let image_type = header[2].to_i32()
+    let bpp = header[16].to_i32()
+    let width = header[12].to_i32() | (header[13].to_i32() << 8)
+    let height = header[14].to_i32() | (header[15].to_i32() << 8)
+    image_type == LOADING_PICTURE_TYPE && bpp == LOADING_PICTURE_BPP &&
+        width == LOADING_PICTURE_WIDTH && height == LOADING_PICTURE_HEIGHT
+}
+
+// loading_picture_initialize only writes Chupathingy's TGA beside the
+// disc copy when the embedded asset has bytes.
+pub fn loading_picture_initialize_due(embedded_size: u32) -> bool {
+    embedded_size != 0
+}
+
+// loading_picture_path's ordered choice from the usability of each
+// candidate; the final fallback is always selected.
+pub fn loading_picture_choose(xbox_setting: bool, usable_xbox_d: bool,
+                              usable_disc_z: bool, usable_disc_d: bool,
+                              usable_chup_z: bool) -> i32 {
+    if xbox_setting {
+        if usable_xbox_d { return LOADING_PICTURE_CANDIDATE_XBOX }
+        if usable_disc_z { return LOADING_PICTURE_CANDIDATE_DISC_Z }
+        if usable_disc_d { return LOADING_PICTURE_CANDIDATE_DISC_D }
+    }
+    if usable_chup_z { return LOADING_PICTURE_CANDIDATE_CHUP }
+    LOADING_PICTURE_CANDIDATE_DISC_FALLBACK
+}
+
+// loading_picture_file: "%c%s%s" of the drive letter, the map directory from
+// index 1 and the file name, into a NUL-terminated buffer.
+pub fn loading_picture_format_path(drive: u8, map_directory: str,
+                                   name: str, mut path: [u8]) -> u64 {
+    if path.len() == 0 { return 0 }
+    let mut_length: u64 = 0
+    if mut_length + 1 < path.len() {
+        path[mut_length] = drive
+        mut_length += 1
+    }
+    let index: u64 = 1
+    while index < map_directory.len() && mut_length + 1 < path.len() {
+        path[mut_length] = map_directory.byte(index)
+        mut_length += 1
+        index += 1
+    }
+    let name_index: u64 = 0
+    while name_index < name.len() && mut_length + 1 < path.len() {
+        path[mut_length] = name.byte(name_index)
+        mut_length += 1
+        name_index += 1
+    }
+    path[mut_length] = 0
+    mut_length
+}
+
+// Convenience: the chosen candidate's path for the map directory.
+pub fn loading_picture_path(candidate_index: i32, map_directory: str,
+                            mut path: [u8]) -> u64 {
+    let candidate = loading_picture_candidate(candidate_index)
+    loading_picture_format_path(candidate.drive, map_directory,
+        candidate.name, mut path)
+}
+
+test "loading picture header validation" {
+    let header: [u8; 18] = [0; 18]
+    header[2] = 2
+    header[12] = 64
+    header[13] = 1
+    header[14] = 240
+    header[15] = 0
+    header[16] = 24
+    assert loading_picture_usable(header)
+    let bad_type = header
+    bad_type[2] = 10
+    assert !loading_picture_usable(bad_type)
+    let bad_bpp = header
+    bad_bpp[16] = 32
+    assert !loading_picture_usable(bad_bpp)
+    let bad_size = header
+    bad_size[13] = 2
+    assert !loading_picture_usable(bad_size)
+    let short: [u8; 10] = [0; 10]
+    assert !loading_picture_usable(short)
+    assert loading_picture_initialize_due(4096)
+    assert !loading_picture_initialize_due(0)
+}
+
+test "loading picture choice order and path formatting" {
+    assert loading_picture_choose(true, true, true, true, true) ==
+        LOADING_PICTURE_CANDIDATE_XBOX
+    assert loading_picture_choose(true, false, true, true, true) ==
+        LOADING_PICTURE_CANDIDATE_DISC_Z
+    assert loading_picture_choose(true, false, false, true, true) ==
+        LOADING_PICTURE_CANDIDATE_DISC_D
+    assert loading_picture_choose(true, false, false, false, true) ==
+        LOADING_PICTURE_CANDIDATE_CHUP
+    assert loading_picture_choose(false, true, true, true, true) ==
+        LOADING_PICTURE_CANDIDATE_CHUP
+    assert loading_picture_choose(false, false, false, false, false) ==
+        LOADING_PICTURE_CANDIDATE_DISC_FALLBACK
+    let path: [u8; 64] = [0; 64]
+    let length = loading_picture_path(LOADING_PICTURE_CANDIDATE_XBOX,
+        "d:\\maps", mut path)
+    assert length == 23 && path[0] == 100
+    assert path[1] == 58 && path[2] == 92 && path[3] == 109
+    assert path[6] == 115 && path[7] == 120
+    let tiny: [u8; 4] = [0; 4]
+    assert loading_picture_format_path(122, "z:\\maps", "name.tga",
+        mut tiny) < 4
+}

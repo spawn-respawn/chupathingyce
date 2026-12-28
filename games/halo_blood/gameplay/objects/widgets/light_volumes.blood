@@ -420,6 +420,68 @@ pub fn light_volume_submit_gate(definition: LightVolumeDefinition,
         distance < definition.far_fade_distance
 }
 
+@repr(C) @derive(Copy)
+pub struct LightVolumeRenderGate {
+    draw: bool,
+    brightness: f32,
+}
+
+// light_volumes_initialize[_for_new_map]/dispose: the datum pool reset is an
+// adapter boundary; this reports the map-live state and definition count.
+pub fn light_volumes_map_live(map_present: bool) -> bool {
+    map_present
+}
+
+// light_volume_new: definition index NONE creates no datum.
+pub fn light_volume_new_valid(definition_index: i32) -> bool {
+    definition_index != -1
+}
+
+pub fn light_volume_delete_valid(light_volume_index: i32) -> bool {
+    light_volume_index != -1
+}
+
+// light_volume_render's brightness gate: far fade distance, facing factor
+// and external function scale combine and pin to [0,1].
+pub fn light_volume_render_brightness_gate(
+    far_fade_distance: f32, near_fade_distance: f32,
+    forward_distance: f32, perpendicular_scale: f32,
+    parallel_scale: f32, parallel_factor: f32,
+    has_external_scale: bool, external_scale: f32,
+    color_hither_alpha: f32, color_yon_alpha: f32,
+    radius_hither: f32, radius_yon: f32, definition_count: i16,
+    frame_count: i32) -> LightVolumeRenderGate {
+    if definition_count <= 0 || frame_count <= 0 {
+        return LightVolumeRenderGate { draw: false, brightness: 0.0 }
+    }
+    let mut_brightness: f32 = 1.0
+    if far_fade_distance > 0.0 {
+        mut_brightness = mut_brightness *
+            cam_pin((forward_distance - far_fade_distance) /
+                (near_fade_distance - far_fade_distance), 0.0, 1.0)
+    }
+    mut_brightness = mut_brightness * cam_pin(
+        (1.0 - parallel_factor) * perpendicular_scale +
+            parallel_factor * parallel_scale, 0.0, 1.0)
+    if has_external_scale { mut_brightness = mut_brightness * external_scale }
+    let draw = mut_brightness > 0.0 &&
+        (color_hither_alpha > 0.0 || color_yon_alpha > 0.0) &&
+        (radius_hither > 0.0 || radius_yon > 0.0)
+    LightVolumeRenderGate { draw: draw, brightness: mut_brightness }
+}
+
+// light_volume_submit source normalisation: only function sources 1..4 are
+// valid; others become 0 (no source). Brightness source of 0 or an active
+// value > 0 permits rendering.
+pub fn light_volume_submit_source(source: i16) -> i16 {
+    if source >= 1 && source <= 4 { source } else { 0 }
+}
+
+pub fn light_volume_submit_allowed(source: i16,
+                                   animation_value: f32) -> bool {
+    source == 0 || animation_value > 0.0
+}
+
 test "light volume color conversion and rgb/hsv interpolation" {
     let white = LightVolumeRgbColor { red: 1.0, green: 1.0, blue: 1.0 }
     let white_hsv = light_volume_rgb_to_hsv(white)
@@ -532,4 +594,35 @@ test "light volume sprites and submit gate" {
     let filled = light_volume_datum_new(4)
     assert filled.definition_index == 4
     assert LIGHT_VOLUMES_DEFINITION_TAG == 0x6d677332
+}
+
+test "light volume lifecycle gates and render brightness" {
+    assert light_volumes_map_live(true)
+    assert light_volume_new_valid(3)
+    assert !light_volume_new_valid(-1)
+    assert light_volume_delete_valid(0)
+    assert !light_volume_delete_valid(-1)
+    let gate = light_volume_render_brightness_gate(10.0, 5.0, 7.0, 0.5,
+        1.0, 0.0, false, 1.0, 1.0, 0.0, 1.0, 0.0, 4, 8)
+    assert gate.draw && gate.brightness > 0.0 && gate.brightness <= 1.0
+    let hidden = light_volume_render_brightness_gate(10.0, 5.0, 20.0, 0.5,
+        1.0, 0.0, false, 1.0, 0.0, 0.0, 0.0, 0.0, 4, 8)
+    assert !hidden.draw
+    let empty = light_volume_render_brightness_gate(10.0, 5.0, 20.0, 0.5,
+        1.0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 1.0, 0, 8)
+    assert !empty.draw
+    let far = light_volume_render_brightness_gate(10.0, 5.0, 9.0, 1.0,
+        1.0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 1.0, 4, 8)
+    assert far.draw && far.brightness < 1.0
+    let scaled = light_volume_render_brightness_gate(0.0, 0.0, 0.0, 1.0,
+        1.0, 0.0, true, 0.4, 1.0, 1.0, 1.0, 1.0, 4, 8)
+    assert scaled.draw && std.f32.abs(scaled.brightness - 0.4) < 0.001
+    assert light_volume_submit_source(0) == 0
+    assert light_volume_submit_source(2) == 2
+    assert light_volume_submit_source(4) == 4
+    assert light_volume_submit_source(5) == 0
+    assert light_volume_submit_source(-1) == 0
+    assert light_volume_submit_allowed(0, 0.0)
+    assert light_volume_submit_allowed(2, 0.1)
+    assert !light_volume_submit_allowed(2, 0.0)
 }

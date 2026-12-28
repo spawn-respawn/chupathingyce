@@ -321,6 +321,12 @@ pub fn modern_media_wave_sample_record(key: u32, source_len: u64,
     }
 }
 
+// bitmap_catalog_ktx2 / sample_catalog_wave reject the reserved UINT32_MAX
+// key before reading the source.
+pub fn modern_media_asset_key_valid(key: u32) -> bool {
+    key != 0xffffffff
+}
+
 test "modern media rows from parsed ktx2 mips" {
     let mips: [ModernMediaMip; 2] = [
         ModernMediaMip { offset: 200, bytes: 64, width: 4, height: 4 },
@@ -434,4 +440,10 @@ test "modern media wave sample record projects pcm metadata" {
     assert !modern_media_wave_sample_record(12, 512, 256, 2048, 44100, 2).valid
     assert !modern_media_wave_sample_record(12, 4096, 0, 3, 44100, 1).valid
     assert !modern_media_wave_sample_record(12, 4096, 0, 2, 0, 1).valid
+}
+
+test "modern media rejects the reserved max asset key" {
+    assert modern_media_asset_key_valid(0)
+    assert modern_media_asset_key_valid(0xfffffffe)
+    assert !modern_media_asset_key_valid(0xffffffff)
 }

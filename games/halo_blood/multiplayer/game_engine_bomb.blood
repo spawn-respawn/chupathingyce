@@ -1,0 +1,442 @@
+namespace chupa.halo
+
+// Bomb and Grifball engine policy (port of
+// games/halo/multiplayer/game_engine_bomb.c and the player-trait policy in
+// game_engine.h). Traits, cleaning, clamping, round/arm/hold timing, goal
+// mapping and preset names are pure. Scenario/object spawning, blasts,
+// reports and Delta Peer traits exchange stay host adapter boundaries.
+
+pub const BOMB_NUMBER_OF_TEAMS: i32 = 2
+pub const BOMB_GOAL_BOMB: i32 = 0
+pub const BOMB_GOAL_FIRST_TEAM: i32 = 1
+pub const BOMB_GOAL_CARRIER_ENEMIES: i32 = 3
+pub const BOMB_GOAL_CARRIER_ALLIES: i32 = 4
+pub const BOMB_GOAL_OUTLINE_SIDES: i32 = 16
+pub const BOMB_ROUND_ANNOUNCEMENT_TICKS: i32 = 60
+pub const BOMB_ROUND_WARNING_TICKS: i32 = 150
+pub const BOMB_GOAL_RADIUS: f32 = 1.0
+pub const BOMB_GOAL_OUTLINE_HEIGHT: f32 = 0.3
+pub const BOMB_GOAL_OUTLINE_FADE_FAR: f32 = 4.0
+pub const BOMB_GOAL_OUTLINE_FADE_NEAR: f32 = 1.5
+pub const BOMB_SAVE_RADIUS: f32 = 0.6
+pub const BOMB_ARM_TIME_MAXIMUM: f32 = 10.0
+pub const BOMB_BLAST_RADIUS: f32 = 5.0
+pub const BOMB_BLAST_THROW_UP: f32 = 0.3
+pub const BOMB_BLAST_THROW_OUT: f32 = 0.45
+pub const BOMB_SPAWN_TEST_HEIGHT: f32 = 10.0
+pub const BOMB_SPAWN_POINT_TEST_HEIGHT: f32 = 1.0
+pub const BOMB_SPAWN_TEST_DEPTH: f32 = 20.0
+pub const BOMB_SPAWN_DROP_HEIGHT: f32 = 0.25
+pub const BOMB_COUNTDOWN_TICKS: i32 = 90
+pub const BOMB_BLAST_PAUSE_TICKS: i32 = 75
+pub const BOMB_MAXIMUM_BLAST_EFFECTS: i32 = 2
+pub const BOMB_MAXIMUM_COURT_WEAPONS: i32 = 2
+pub const BOMB_MAXIMUM_COURT_OUT_OF_BOUNDS: i32 = 2
+pub const BOMB_TICKS_PER_SECOND: i32 = 30
+pub const BOMB_OPEN_PITCH_CARRIER_HEALTH: i32 = 400
+pub const BOMB_OPEN_PITCH_CARRIER_RESISTANCE: i32 = 400
+pub const BOMB_OPEN_PITCH_JUMP: i32 = 120
+pub const BOMB_OPEN_PITCH_GRAVITY: i32 = 65
+pub const BOMB_OPEN_PITCH_MELEE: i32 = 150
+pub const BOMB_OPEN_PITCH_CARRIER_MELEE: i32 = 67
+
+pub const BOMB_TRAITS_NONE: i32 = 0
+pub const BOMB_TRAITS_GRIFBALL: i32 = 1
+pub const BOMB_TRAITS_OPEN_PITCH: i32 = 2
+
+pub const BOMB_FLAG_NEW_ROUND_ON_SCORE_BIT: i32 = 0
+pub const BOMB_FLAG_MELEE_ONLY_BIT: i32 = 1
+
+pub const TRAIT_SHIELDS_UNCHANGED: u8 = 0
+pub const TRAIT_SHIELDS_NONE: u8 = 1
+pub const TRAIT_SHIELDS_NORMAL: u8 = 2
+pub const TRAIT_SHIELDS_OVERSHIELD: u8 = 3
+
+pub const PLAYER_TRAIT_HEALTH_MINIMUM: i16 = 10
+pub const PLAYER_TRAIT_HEALTH_MAXIMUM: i16 = 400
+pub const PLAYER_TRAIT_DAMAGE_MINIMUM: i16 = 25
+pub const PLAYER_TRAIT_DAMAGE_MAXIMUM: i16 = 400
+pub const PLAYER_TRAIT_RESISTANCE_MINIMUM: i16 = 25
+pub const PLAYER_TRAIT_RESISTANCE_MAXIMUM: i16 = 400
+pub const PLAYER_TRAIT_SPEED_MINIMUM: i16 = 50
+pub const PLAYER_TRAIT_SPEED_MAXIMUM: i16 = 200
+pub const PLAYER_TRAIT_JUMP_MINIMUM: i16 = 50
+pub const PLAYER_TRAIT_JUMP_MAXIMUM: i16 = 200
+pub const PLAYER_TRAIT_GRAVITY_MINIMUM: i16 = 25
+pub const PLAYER_TRAIT_GRAVITY_MAXIMUM: i16 = 200
+pub const PLAYER_TRAIT_MELEE_MINIMUM: i16 = 50
+pub const PLAYER_TRAIT_MELEE_MAXIMUM: i16 = 200
+
+@repr(C) @derive(Copy)
+pub struct PlayerTraits {
+    health: i16,
+    damage: i16,
+    resistance: i16,
+    speed: i16,
+    shields: u8,
+    highlight: u8,
+    jump: i16,
+    gravity: i16,
+    melee: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameTraits {
+    everyone: PlayerTraits,
+    carrier: PlayerTraits,
+}
+
+pub fn bomb_trait_pin(value: i16, minimum: i16, maximum: i16) -> i16 {
+    if value < minimum { minimum }
+    else if value > maximum { maximum } else { value }
+}
+
+pub fn game_engine_player_traits_none() -> PlayerTraits {
+    PlayerTraits {
+        health: 100, damage: 100, resistance: 100, speed: 100,
+        shields: TRAIT_SHIELDS_UNCHANGED, highlight: 0,
+        jump: 100, gravity: 100, melee: 100,
+    }
+}
+
+pub fn game_engine_player_traits_clean(traits: PlayerTraits)
+    -> PlayerTraits {
+    let cleaned = traits
+    cleaned.health = bomb_trait_pin(cleaned.health,
+        PLAYER_TRAIT_HEALTH_MINIMUM, PLAYER_TRAIT_HEALTH_MAXIMUM)
+    cleaned.damage = bomb_trait_pin(cleaned.damage,
+        PLAYER_TRAIT_DAMAGE_MINIMUM, PLAYER_TRAIT_DAMAGE_MAXIMUM)
+    cleaned.resistance = bomb_trait_pin(cleaned.resistance,
+        PLAYER_TRAIT_RESISTANCE_MINIMUM, PLAYER_TRAIT_RESISTANCE_MAXIMUM)
+    cleaned.speed = bomb_trait_pin(cleaned.speed,
+        PLAYER_TRAIT_SPEED_MINIMUM, PLAYER_TRAIT_SPEED_MAXIMUM)
+    if cleaned.shields > TRAIT_SHIELDS_OVERSHIELD {
+        cleaned.shields = TRAIT_SHIELDS_UNCHANGED
+    }
+    cleaned.highlight = if cleaned.highlight != 0 { 1 } else { 0 }
+    cleaned.jump = bomb_trait_pin(cleaned.jump,
+        PLAYER_TRAIT_JUMP_MINIMUM, PLAYER_TRAIT_JUMP_MAXIMUM)
+    cleaned.gravity = bomb_trait_pin(cleaned.gravity,
+        PLAYER_TRAIT_GRAVITY_MINIMUM, PLAYER_TRAIT_GRAVITY_MAXIMUM)
+    cleaned.melee = bomb_trait_pin(cleaned.melee,
+        PLAYER_TRAIT_MELEE_MINIMUM, PLAYER_TRAIT_MELEE_MAXIMUM)
+    cleaned
+}
+
+pub fn game_engine_traits_clean(traits: GameTraits) -> GameTraits {
+    GameTraits {
+        everyone: game_engine_player_traits_clean(traits.everyone),
+        carrier: game_engine_player_traits_clean(traits.carrier),
+    }
+}
+
+// game_engine_traits_default from the Bomb variant traits byte and host
+// config overrides for Open Pitch (0 uses the built-in defaults).
+pub fn game_engine_traits_default(is_bomb: bool, variant_traits: i32,
+                                  open_pitch_speed: i32,
+                                  carrier_health: i32,
+                                  carrier_resistance: i32,
+                                  carrier_shields: i32) -> GameTraits {
+    let everyone = game_engine_player_traits_none()
+    let carrier = game_engine_player_traits_none()
+    let traits = GameTraits { everyone: everyone, carrier: carrier }
+    if !is_bomb { return traits }
+    traits.carrier.highlight = 1
+    if variant_traits == BOMB_TRAITS_OPEN_PITCH {
+        traits.everyone.jump = BOMB_OPEN_PITCH_JUMP.to_i16()
+        traits.everyone.gravity = BOMB_OPEN_PITCH_GRAVITY.to_i16()
+        traits.everyone.melee = BOMB_OPEN_PITCH_MELEE.to_i16()
+        traits.carrier.melee = BOMB_OPEN_PITCH_CARRIER_MELEE.to_i16()
+    }
+    if variant_traits == BOMB_TRAITS_GRIFBALL {
+        traits.everyone.health = 10
+        traits.everyone.damage = 200
+        traits.everyone.shields = TRAIT_SHIELDS_NONE
+        traits.carrier.speed = 150
+        traits.carrier.resistance = 150
+        traits.carrier.shields = TRAIT_SHIELDS_OVERSHIELD
+    }
+    if variant_traits == BOMB_TRAITS_OPEN_PITCH {
+        traits.everyone.health = 10
+        traits.everyone.damage = 200
+        traits.everyone.speed = if open_pitch_speed > 0 {
+            bomb_trait_pin(open_pitch_speed.to_i16(),
+                PLAYER_TRAIT_SPEED_MINIMUM, PLAYER_TRAIT_SPEED_MAXIMUM)
+        } else { 175 }
+        traits.everyone.shields = TRAIT_SHIELDS_NONE
+        traits.carrier.speed = 115
+        traits.carrier.health = if carrier_health > 0 {
+            carrier_health.to_i16()
+        } else { BOMB_OPEN_PITCH_CARRIER_HEALTH.to_i16() }
+        traits.carrier.resistance = if carrier_resistance > 0 {
+            carrier_resistance.to_i16()
+        } else { BOMB_OPEN_PITCH_CARRIER_RESISTANCE.to_i16() }
+        traits.carrier.shields = TRAIT_SHIELDS_UNCHANGED
+        if carrier_shields == 2 { traits.carrier.shields = TRAIT_SHIELDS_NORMAL }
+        else if carrier_shields == 3 {
+            traits.carrier.shields = TRAIT_SHIELDS_OVERSHIELD
+        }
+    }
+    traits
+}
+
+fn bomb_carrier_movement(base: PlayerTraits,
+                         carrier: PlayerTraits) -> PlayerTraits {
+    let result = base
+    result.jump = bomb_trait_pin(
+        (result.jump.to_i32() * carrier.jump.to_i32() / 100).to_i16(),
+        PLAYER_TRAIT_JUMP_MINIMUM, PLAYER_TRAIT_JUMP_MAXIMUM)
+    result.gravity = bomb_trait_pin(
+        (result.gravity.to_i32() * carrier.gravity.to_i32() / 100).to_i16(),
+        PLAYER_TRAIT_GRAVITY_MINIMUM, PLAYER_TRAIT_GRAVITY_MAXIMUM)
+    result.melee = bomb_trait_pin(
+        (result.melee.to_i32() * carrier.melee.to_i32() / 100).to_i16(),
+        PLAYER_TRAIT_MELEE_MINIMUM, PLAYER_TRAIT_MELEE_MAXIMUM)
+    result
+}
+
+// bomb_player_traits: everyone's with the carrier's on top.
+pub fn game_engine_bomb_player_traits(traits: GameTraits, is_carrier: bool)
+    -> PlayerTraits {
+    let result = traits.everyone
+    if !is_carrier { return result }
+    result.health = (result.health.to_i32() *
+        traits.carrier.health.to_i32() / 100).to_i16()
+    result.damage = (result.damage.to_i32() *
+        traits.carrier.damage.to_i32() / 100).to_i16()
+    result.resistance = (result.resistance.to_i32() *
+        traits.carrier.resistance.to_i32() / 100).to_i16()
+    let speed = result.speed.to_i32() *
+        traits.carrier.speed.to_i32() / 100
+    result.speed = if speed > PLAYER_TRAIT_SPEED_MAXIMUM.to_i32() {
+        PLAYER_TRAIT_SPEED_MAXIMUM
+    } else { speed.to_i16() }
+    if traits.carrier.shields != TRAIT_SHIELDS_UNCHANGED {
+        result.shields = traits.carrier.shields
+    }
+    result.highlight = traits.carrier.highlight
+    bomb_carrier_movement(result, traits.carrier)
+}
+
+// game_engine_traits_damage_multiplier over both players' traits (passing
+// truthful values of their health/resistance/damage/speed/shields).
+pub fn game_engine_traits_damage_multiplier(
+    damaging: PlayerTraits, damaged: PlayerTraits, relevant: bool) -> f32 {
+    if !relevant { return 1.0 }
+    let mut_multiplier = damaging.damage.to_f32() / 100.0
+    mut_multiplier *= 100.0 / damaged.health.to_f32().max(1.0)
+    mut_multiplier *= 100.0 / damaged.resistance.to_f32().max(1.0)
+    mut_multiplier
+}
+
+pub fn game_engine_traits_shields(traits: PlayerTraits,
+                                  relevant: bool) -> i32 {
+    if !relevant { return -1 }
+    if traits.shields == TRAIT_SHIELDS_NONE { 0 }
+    else if traits.shields == TRAIT_SHIELDS_NORMAL ||
+        traits.shields == TRAIT_SHIELDS_OVERSHIELD { 1 }
+    else { -1 }
+}
+
+pub fn game_engine_bomb_preset_name(traits_kind: i32) -> str {
+    if traits_kind == BOMB_TRAITS_GRIFBALL { "grifball" }
+    else if traits_kind == BOMB_TRAITS_OPEN_PITCH { "open_pitch" }
+    else { "bomb" }
+}
+
+pub fn game_engine_bomb_melee_only(variant_flags: u8) -> bool {
+    (variant_flags & (1u8 << BOMB_FLAG_MELEE_ONLY_BIT.to_u8())) != 0
+}
+
+pub fn game_engine_bomb_new_round_on_score(variant_flags: u8) -> bool {
+    (variant_flags & (1u8 << BOMB_FLAG_NEW_ROUND_ON_SCORE_BIT.to_u8())) != 0
+}
+
+pub fn game_engine_bomb_countdown(hold_ticks: i32) -> i32 {
+    if hold_ticks <= BOMB_BLAST_PAUSE_TICKS { 0 }
+    else {
+        (hold_ticks - BOMB_BLAST_PAUSE_TICKS + BOMB_TICKS_PER_SECOND - 1) /
+            BOMB_TICKS_PER_SECOND
+    }
+}
+
+pub fn game_engine_bomb_holds_spawns(hold_ticks: i32) -> bool {
+    hold_ticks > 0 && hold_ticks <= BOMB_BLAST_PAUSE_TICKS
+}
+
+pub fn game_engine_bomb_silent_respawn_ticks(hold_ticks: i32) -> i32 {
+    if hold_ticks > 0 { hold_ticks } else { BOMB_BLAST_PAUSE_TICKS }
+}
+
+pub fn game_engine_bomb_round_ticks(round_time_seconds: i32) -> i32 {
+    if round_time_seconds > 0 {
+        round_time_seconds * BOMB_TICKS_PER_SECOND
+    } else { -1 }
+}
+
+pub fn game_engine_bomb_arm_time_ticks(arm_time_seconds: f32) -> i32 {
+    if arm_time_seconds <= 0.0 { 0 }
+    else {
+        let clamped = if arm_time_seconds > BOMB_ARM_TIME_MAXIMUM {
+            BOMB_ARM_TIME_MAXIMUM
+        } else { arm_time_seconds }
+        (clamped * BOMB_TICKS_PER_SECOND.to_f32()).to_i32()
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct BombArmResult {
+    arm_ticks: i32,
+    planted: bool,
+    saved: bool,
+}
+
+// Host arming while the carrier stands in the goal: increments arm_ticks
+// while in_goal; a defender within save radius saves it; reaching the
+// variant's arm time plants it.
+pub fn game_engine_bomb_arm_tick(arm_ticks: i32, arm_time_seconds: f32,
+                                 in_goal: bool, defender_saves: bool,
+                                 plant_ticks_remaining: i32)
+    -> BombArmResult {
+    let result = BombArmResult {
+        arm_ticks: arm_ticks, planted: plant_ticks_remaining > 0,
+        saved: false,
+    }
+    if plant_ticks_remaining > 0 {
+        if defender_saves {
+            result.arm_ticks = 0
+            result.planted = false
+            result.saved = true
+        }
+        return result
+    }
+    if !in_goal {
+        result.arm_ticks = 0
+        return result
+    }
+    if defender_saves {
+        result.arm_ticks = 0
+        result.saved = true
+        return result
+    }
+    let required = game_engine_bomb_arm_time_ticks(arm_time_seconds)
+    result.arm_ticks = arm_ticks + 1
+    if required <= 0 || result.arm_ticks >= required {
+        result.planted = true
+    }
+    result
+}
+
+pub fn game_engine_bomb_landing_damage(traits_kind: i32,
+                                       running: bool) -> bool {
+    !running || traits_kind == BOMB_TRAITS_NONE
+}
+
+pub fn game_engine_bomb_goal_team_for_attack(attacking_team: i32) -> i32 {
+    if attacking_team == 0 { 1 } else if attacking_team == 1 { 0 }
+    else { -1 }
+}
+
+test "bomb traits defaults grifball and open pitch" {
+    let none = game_engine_traits_default(false, 0, 0, 0, 0, 0)
+    assert none.everyone.health == 100
+    assert none.carrier.highlight == 0
+    let grifball = game_engine_traits_default(true, BOMB_TRAITS_GRIFBALL,
+        0, 0, 0, 0)
+    assert grifball.carrier.highlight == 1
+    assert grifball.everyone.health == 10 && grifball.everyone.damage == 200
+    assert grifball.everyone.shields == TRAIT_SHIELDS_NONE
+    assert grifball.carrier.speed == 150
+    assert grifball.carrier.resistance == 150
+    assert grifball.carrier.shields == TRAIT_SHIELDS_OVERSHIELD
+    let open = game_engine_traits_default(true, BOMB_TRAITS_OPEN_PITCH,
+        180, 350, 300, 2)
+    assert open.everyone.speed == 180
+    assert open.carrier.speed == 115
+    assert open.carrier.health == 350
+    assert open.carrier.resistance == 300
+    assert open.carrier.shields == TRAIT_SHIELDS_NORMAL
+    assert open.everyone.jump == 120 && open.everyone.gravity == 65
+    assert open.everyone.melee == 150 && open.carrier.melee == 67
+    let default_open = game_engine_traits_default(true,
+        BOMB_TRAITS_OPEN_PITCH, 0, 0, 0, 0)
+    assert default_open.everyone.speed == 175
+    assert default_open.carrier.health == 400
+    assert default_open.carrier.resistance == 400
+    assert default_open.carrier.shields == TRAIT_SHIELDS_UNCHANGED
+    let dirty = game_engine_player_traits_none()
+    dirty.health = 1
+    dirty.speed = 999
+    dirty.shields = 9
+    dirty.highlight = 7
+    dirty.jump = 1
+    let clean = game_engine_player_traits_clean(dirty)
+    assert clean.health == PLAYER_TRAIT_HEALTH_MINIMUM
+    assert clean.speed == PLAYER_TRAIT_SPEED_MAXIMUM
+    assert clean.shields == TRAIT_SHIELDS_UNCHANGED
+    assert clean.highlight == 1
+    assert clean.jump == PLAYER_TRAIT_JUMP_MINIMUM
+}
+
+test "bomb carrier traits damage shields and timing" {
+    let traits = game_engine_traits_default(true, BOMB_TRAITS_GRIFBALL,
+        0, 0, 0, 0)
+    let carrier = game_engine_bomb_player_traits(traits, true)
+    assert carrier.speed == 150
+    assert carrier.highlight == 1
+    let normal = game_engine_bomb_player_traits(traits, false)
+    assert normal.speed == 100 && normal.highlight == 0
+    let multiplier = game_engine_traits_damage_multiplier(
+        PlayerTraits { health: 100, damage: 200, resistance: 100, speed: 100,
+            shields: 0, highlight: 0, jump: 100, gravity: 100, melee: 100 },
+        PlayerTraits { health: 50, damage: 100, resistance: 200, speed: 100,
+            shields: 0, highlight: 0, jump: 100, gravity: 100, melee: 100 },
+        true)
+    assert multiplier > 1.99 && multiplier < 2.01
+    assert game_engine_traits_damage_multiplier(normal, normal, false) == 1.0
+    assert game_engine_traits_shields(
+        PlayerTraits { health: 100, damage: 100, resistance: 100, speed: 100,
+            shields: TRAIT_SHIELDS_NONE, highlight: 0, jump: 100,
+            gravity: 100, melee: 100 }, true) == 0
+    assert game_engine_traits_shields(normal, false) == -1
+    assert game_engine_bomb_preset_name(BOMB_TRAITS_GRIFBALL) == "grifball"
+    assert game_engine_bomb_preset_name(BOMB_TRAITS_OPEN_PITCH) == "open_pitch"
+    assert game_engine_bomb_preset_name(0) == "bomb"
+    assert game_engine_bomb_melee_only(2) && !game_engine_bomb_melee_only(1)
+    assert game_engine_bomb_new_round_on_score(1)
+    assert game_engine_bomb_countdown(0) == 0
+    assert game_engine_bomb_countdown(75) == 0
+    assert game_engine_bomb_countdown(76) == 1
+    assert game_engine_bomb_countdown(105) == 1
+    assert game_engine_bomb_countdown(106) == 2
+    assert game_engine_bomb_holds_spawns(1)
+    assert !game_engine_bomb_holds_spawns(76)
+    assert game_engine_bomb_silent_respawn_ticks(10) == 10
+    assert game_engine_bomb_silent_respawn_ticks(0) == 75
+    assert game_engine_bomb_round_ticks(0) == -1
+    assert game_engine_bomb_round_ticks(2) == 60
+    assert game_engine_bomb_arm_time_ticks(0.0) == 0
+    assert game_engine_bomb_arm_time_ticks(10.0) == 300
+    assert game_engine_bomb_arm_time_ticks(12.0) == 300
+    assert !game_engine_bomb_landing_damage(BOMB_TRAITS_GRIFBALL, true)
+    assert game_engine_bomb_landing_damage(BOMB_TRAITS_GRIFBALL, false)
+    assert game_engine_bomb_goal_team_for_attack(0) == 1
+    assert game_engine_bomb_goal_team_for_attack(1) == 0
+}
+
+test "bomb arming save and plant timing" {
+    let start = game_engine_bomb_arm_tick(0, 1.0, true, false, 0)
+    assert start.arm_ticks == 1 && !start.planted
+    let saved = game_engine_bomb_arm_tick(10, 1.0, true, true, 0)
+    assert saved.saved && saved.arm_ticks == 0 && !saved.planted
+    let reset = game_engine_bomb_arm_tick(10, 1.0, false, false, 0)
+    assert reset.arm_ticks == 0 && !reset.planted
+    let planted = game_engine_bomb_arm_tick(29, 1.0, true, false, 0)
+    assert planted.planted && planted.arm_ticks == 30
+    let contact = game_engine_bomb_arm_tick(0, 0.0, true, false, 0)
+    assert contact.planted
+    let defensible = game_engine_bomb_arm_tick(0, 1.0, true, false, 10)
+    assert defensible.planted && !defensible.saved
+    let defended = game_engine_bomb_arm_tick(0, 1.0, true, true, 10)
+    assert defended.saved && !defended.planted && defended.arm_ticks == 0
+}

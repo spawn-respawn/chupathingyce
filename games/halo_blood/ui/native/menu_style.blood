@@ -1,0 +1,266 @@
+namespace chupa.halo
+
+// Chupathingy menu gametype card rules (port of
+// games/halo/ui/native/menu_style.c): the four rules lines appended under
+// the Xbox description, limited to the card's seven lines. Playlist profile
+// reads, game-mode byte reads and wide-string drawing stay host adapter
+// boundaries.
+
+pub const MENU_STYLE_CARD_LINES: i32 = 7
+pub const MENU_STYLE_MAX_RULES: i32 = 4
+pub const MENU_STYLE_RULE_LINE_SIZE: i32 = 48
+pub const MENU_STYLE_TEXT_SIZE: i32 = 512
+
+// weapon_set_names from menu_style.c.
+pub const MENU_STYLE_WEAPON_SET_NAMES: [str; 14] = [
+    "Normal", "Pistols", "Rifles", "Plasma", "Snipers", "No sniping",
+    "Rockets", "Shotguns", "Short range", "Human", "No grenades",
+    "Covenant", "Classic", "Heavy",
+]
+
+pub fn menu_style_weapon_set_name(weapon_set: i32) -> str {
+    if weapon_set >= 0 &&
+        weapon_set < MENU_STYLE_WEAPON_SET_NAMES.len().to_i32() {
+        MENU_STYLE_WEAPON_SET_NAMES[weapon_set.to_u64()]
+    } else {
+        "Custom"
+    }
+}
+
+fn menu_style_wide_length(text: [u16], size: i32) -> i32 {
+    let limit = if size <= 0 { 0 }
+        else if size.to_u64() < text.len() { size.to_u64() }
+        else { text.len() }
+    let index: u64 = 0
+    while index < limit && text[index] != 0 { index += 1 }
+    index.to_i32()
+}
+
+fn menu_style_line_add(mut text: [u16], size: i32, line: [u8]) -> i32 {
+    let mut_used = menu_style_wide_length(text, size)
+    if mut_used + 2 >= size ||
+        mut_used.to_u64() + 2 >= text.len() {
+        return mut_used
+    }
+    text[mut_used.to_u64()] = 13 // '\r'
+    mut_used += 1
+    text[mut_used.to_u64()] = 10 // '\n'
+    mut_used += 1
+    let index: u64 = 0
+    let line_length = server_style_line_length(line)
+    while index < line_length && mut_used + 1 < size &&
+        (mut_used + 1).to_u64() < text.len() {
+        text[mut_used.to_u64()] = line[index].to_u16()
+        mut_used += 1
+        index += 1
+    }
+    if mut_used.to_u64() < text.len() {
+        text[mut_used.to_u64()] = 0
+    }
+    mut_used
+}
+
+fn server_style_line_length(line: [u8]) -> u64 {
+    let index: u64 = 0
+    while index < line.len() && line[index] != 0 { index += 1 }
+    index
+}
+
+fn menu_style_count_lines(text: [u16], size: i32) -> i32 {
+    let length = menu_style_wide_length(text, size)
+    let mut_count: i32 = 0
+    let index: i32 = 0
+    while index < length {
+        if text[index.to_u64()] == 10 { mut_count += 1 }
+        index += 1
+    }
+    mut_count
+}
+
+// room_for_rules: CARD_LINES - 1 minus the description's line breaks.
+pub fn menu_style_room_for_rules(text: [u16], size: i32) -> i32 {
+    MENU_STYLE_CARD_LINES - 1 - menu_style_count_lines(text, size)
+}
+
+fn menu_style_put_int(mut line: [u8], at: u64, value: i32) -> u64 {
+    if value <= 0 { return at }
+    let digits: [u8; 12] = [0; 12]
+    let count: u32 = 0
+    let mut_value = value
+    while mut_value > 0 && count < 12 {
+        digits[count.to_u64()] = 48 + (mut_value % 10).to_u8()
+        count += 1
+        mut_value = mut_value / 10
+    }
+    let mut_at = at
+    let index = count
+    while index > 0 {
+        index -= 1
+        if mut_at + 1 < line.len() {
+            line[mut_at] = digits[index.to_u64()]
+            mut_at += 1
+        }
+    }
+    if mut_at + 1 < line.len() {
+        line[mut_at] = 0
+    }
+    mut_at
+}
+
+fn menu_style_put_str(mut line: [u8], at: u64, value: str) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < value.len() && mut_at + 1 < line.len() {
+        line[mut_at] = value.byte(index)
+        mut_at += 1
+        index += 1
+    }
+    if mut_at + 1 < line.len() { line[mut_at] = 0 }
+    mut_at
+}
+
+fn menu_style_build_rule(mut line: [u8], prefix: str, value: i32,
+                         suffix: str) -> i32 {
+    let mut_at = menu_style_put_str(mut line, 0, prefix)
+    mut_at = menu_style_put_int(mut line, mut_at, value)
+    menu_style_put_str(mut line, mut_at, suffix)
+    server_style_line_length(line).to_i32()
+}
+
+// The four rule lines as the card shows them: score to win (skulls to win
+// for Headhunter), lives, respawn seconds, weapons set.
+pub fn menu_style_rules_lines(headhunter: bool, headhunter_skulls: i32,
+                              score_to_win: i32, lives: i32,
+                              respawn_time: i32, weapon_set: i32,
+                              mut lines: [u8]) -> i32 {
+    if lines.len() < 4u64 * 48u64 { return 0 }
+    let mut_index: i32 = 0
+    while mut_index < 4 {
+        let start = (mut_index * 48).to_u64()
+        let stop = start + 48
+        let mut_clear = start
+        while mut_clear < stop { lines[mut_clear] = 0; mut_clear += 1 }
+        mut_index += 1
+    }
+    let line0: u64 = 0
+    if headhunter {
+        if headhunter_skulls > 0 {
+            menu_style_build_rule(mut lines, "Skulls to win: ",
+                headhunter_skulls, "")
+        } else {
+            menu_style_put_str(mut lines, line0, "No skull limit");
+            server_style_line_length(lines).to_i32()
+        }
+    } else {
+        if score_to_win > 0 {
+            menu_style_build_rule(mut lines, "Score to win: ",
+                score_to_win, "")
+        } else {
+            menu_style_put_str(mut lines, line0, "Score to win: None");
+            server_style_line_length(lines).to_i32()
+        }
+    }
+    if lives > 0 {
+        let at: u64 = menu_style_put_str(mut lines, 48, "Lives: ")
+        menu_style_put_int(mut lines, at, lives)
+    } else {
+        menu_style_put_str(mut lines, 48, "Lives: Unlimited")
+    }
+    if respawn_time != 0 {
+        let at: u64 = menu_style_put_str(mut lines, 96, "Respawn: ")
+        let seconds = respawn_time / 30
+        let at2 = menu_style_put_int(mut lines, at, seconds)
+        let at3 = menu_style_put_str(mut lines, at2, "s")
+        lines[at3] = 0
+    } else {
+        menu_style_put_str(mut lines, 96, "Respawn: Instant")
+    }
+    let at: u64 = menu_style_put_str(mut lines, 144, "Weapons: ")
+    menu_style_put_str(mut lines, at, menu_style_weapon_set_name(weapon_set))
+    4
+}
+
+// menu_style_gametype_rules: append a blank line when there is room beyond
+// the four rules, then up to the remaining rows' rules.
+pub fn menu_style_gametype_rules(mut text: [u16], size: i32,
+                                 chupathingy: bool,
+                                 headhunter: bool,
+                                 headhunter_skulls: i32,
+                                 score_to_win: i32, lives: i32,
+                                 respawn_time: i32, weapon_set: i32)
+    -> i32 {
+    if !chupathingy || size <= 0 { return 0 }
+    let mut_room = menu_style_room_for_rules(text, size)
+    let rules: [u8; 192] = [0; 192]
+    menu_style_rules_lines(headhunter, headhunter_skulls, score_to_win,
+        lives, respawn_time, weapon_set, mut rules)
+    if mut_room > MENU_STYLE_MAX_RULES {
+        menu_style_line_add(mut text, size, b"")
+        mut_room -= 1
+    }
+    let mut_index: i32 = 0
+    while mut_index < mut_room && mut_index < MENU_STYLE_MAX_RULES {
+        let start = (mut_index * 48).to_u64()
+        let line: [u8; 48] = [0; 48]
+        let mut_copy: u64 = 0
+        while mut_copy < 48 {
+            let byte = rules[start + mut_copy]
+            line[mut_copy] = byte
+            if byte == 0 { break }
+            mut_copy += 1
+        }
+        menu_style_line_add(mut text, size, line)
+        mut_index += 1
+    }
+    mut_index
+}
+
+test "menu style weapon sets and rule lines" {
+    assert MENU_STYLE_WEAPON_SET_NAMES.len() == 14
+    assert menu_style_weapon_set_name(0) == "Normal"
+    assert menu_style_weapon_set_name(13) == "Heavy"
+    assert menu_style_weapon_set_name(14) == "Custom"
+    let lines: [u8; 192] = [0; 192]
+    assert menu_style_rules_lines(false, 0, 25, 5, 150, 3, mut lines) == 4
+    assert lines[0] == 83 && lines[1] == 99 // "Sc"
+    assert lines[48] == 76 && lines[48 + 7] == 53 // Lives: 5
+    assert lines[96] == 82 && lines[96 + 9] == 53 // Respawn: 5s
+    assert lines[144] == 87 && lines[144 + 9] == 80 // Weapons: Plasma
+    let head: [u8; 192] = [0; 192]
+    menu_style_rules_lines(true, 20, 0, 0, 0, 99, mut head)
+    assert head[0] == 83 && head[1] == 107 // "Sk"
+    assert head[144 + 9] == 67 // Weapons: Custom
+    let none: [u8; 192] = [0; 192]
+    menu_style_rules_lines(false, 0, 0, 0, 0, 0, mut none)
+    assert none[0] == 83 && none[14] == 78 // "Score to win: None"
+    let short: [u8; 16] = [0; 16]
+    assert menu_style_rules_lines(false, 0, 1, 1, 1, 1, mut short) == 0
+}
+
+test "menu style card appends respecting seven lines" {
+    let text: [u16; 512] = [0; 512]
+    // Description with two lines leaves room 7-1-2=4: no blank line.
+    text[0] = 68; text[1] = 10; text[2] = 65; text[3] = 10
+    text[4] = 0
+    assert menu_style_room_for_rules(text, 512) == 4
+    let added = menu_style_gametype_rules(mut text, 512, true, false, 0,
+        25, 5, 0, 2)
+    assert added == 4
+    // The first appended character is a CR after the description.
+    assert text[4] == 13 && text[5] == 10
+    assert text[6] == 83 // S of Score
+    // Short description leaves room > 4: a blank line then four rules.
+    let roomy: [u16; 512] = [0; 512]
+    roomy[0] = 68; roomy[1] = 0
+    let added2 = menu_style_gametype_rules(mut roomy, 512, true, true, 20,
+        0, 0, 30, 1)
+    assert added2 == 4
+    assert roomy[1] == 13 && roomy[2] == 10 && roomy[3] == 13 &&
+        roomy[4] == 10
+    assert roomy[5] == 83 && roomy[6] == 107 // "Sk"
+    // Off or NONE profile does nothing.
+    let untouched: [u16; 512] = [0; 512]
+    assert menu_style_gametype_rules(mut untouched, 512, false, false, 0,
+        25, 5, 0, 2) == 0
+    assert untouched[0] == 0
+}

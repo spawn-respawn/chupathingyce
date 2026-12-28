@@ -2,9 +2,12 @@ namespace chupa.halo
 
 // Bitmap group extraction policy (port of games/halo/assets/bitmaps/
 // bitmap_extract.c, bitmap_group_internal.h and bitmap_extract_data state).
-// Tag allocation, data compression and texture-page packing stay at the host
-// boundary; this module owns plate reference modes, sequence bounds, bitmap
-// bounds, format selection, pixel packing, cube face layout, mipmap count and
+// Tag allocation, plate data compression, texture-page packing and bitmap
+// creation/deletion stay at the host boundary; callers supply caller-owned
+// plate/mipmap buffers. This module owns plate reference modes, sequence
+// bounds and trimming, sequence bitmap scanning, bitmap bounds, format
+// selection, mipmap pixel unpacking, color-key/alpha cleaning, cube face
+// layout, 3D/cube run admission, mipmap count, debug-plate dimensions and
 // sprite budget/planning rules.
 
 pub const BITMAP_EXTRACT_MAXIMUM_TEMPORARY_BITMAPS: i32 = 1024
@@ -699,6 +702,399 @@ pub fn bitmap_extract_plateless_cube_map(source: [u32], width: i32,
     true
 }
 
+// extract_pixels_from_mipmap: converts one uncompressed mipmap's raw texel
+// bytes (format's packed layout) into A8R8G8B8 pixels. The C's compressed
+// branch delegates to bitmap_uncompress_from_mipmap; compressed formats are
+// refused here (use bitmap_utilities_uncompress_2d for DXT blocks).
+pub fn bitmap_extract_pixels_from_mipmap(source: [u8], pixel_count: i32,
+                                         format: i16,
+                                         mut out: [u32]) -> bool {
+    if pixel_count < 0 || out.len() < pixel_count.to_u64() {
+        return false
+    }
+    if bitmaps_format_is_compressed(format) { return false }
+    let bpp = bitmaps_format_bits_per_pixel(format)
+    if bpp < 8 { return false }
+    let bytes_per_pixel = (bpp / 8).to_u64()
+    if bytes_per_pixel < 1 { return false }
+    let required = pixel_count.to_u64() * bytes_per_pixel
+    if source.len() < required { return false }
+    let index: u64 = 0
+    while index < pixel_count.to_u64() {
+        let at = index * bytes_per_pixel
+        let raw = if bytes_per_pixel == 4 {
+            source[at].to_u32() | (source[at + 1].to_u32() << 8) |
+                (source[at + 2].to_u32() << 16) |
+                (source[at + 3].to_u32() << 24)
+        } else if bytes_per_pixel == 2 {
+            source[at].to_u32() | (source[at + 1].to_u32() << 8)
+        } else {
+            source[at].to_u32()
+        }
+        out[index] = bitmaps_format_to_a8r8g8b8(format, raw)
+        index += 1
+    }
+    true
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapExtractColorResult {
+    color: u32,
+    dxt1_alpha_warning: bool,
+    zero_alpha_warning: bool,
+}
+
+// extract_bitmap's per-pixel cleaning: reference colors become transparent
+// when extracting sequences, alpha-blend zero-alpha non-black pixels warn,
+// and color-key transparency zeroes the reference color and forces every
+// other texel opaque.
+pub fn bitmap_extract_pixel_color(group_format: i16, group_usage: i16,
+                                  extract_sequences: bool, color: u32,
+                                  top_reference: u32,
+                                  bottom_reference: u32,
+                                  adjusted_bounds_reference: u32)
+    -> BitmapExtractColorResult {
+    let mut_color = color
+    let mut_zero_warning = false
+    let mut_dxt1_warning = false
+    if extract_sequences {
+        let rgb = color & 0xFFFFFF
+        if rgb == top_reference || rgb == adjusted_bounds_reference ||
+            rgb == bottom_reference {
+            mut_color = 0
+        }
+    }
+    if group_usage == BITMAP_GROUP_USAGE_ALPHA_BLEND &&
+        (mut_color & 0xFF000000) == 0 && (mut_color & 0xFFFFFF) != 0 {
+        mut_zero_warning = true
+    }
+    if group_format ==
+        BITMAP_GROUP_FORMAT_COMPRESSED_COLOR_KEY_TRANSPARENCY {
+        let alpha = mut_color >> 24
+        if alpha != 0 && alpha != 0xFF { mut_dxt1_warning = true }
+        if alpha == 0 &&
+            ((mut_color & 0xFFFFFF) == adjusted_bounds_reference ||
+                !extract_sequences) {
+            mut_color = 0
+        } else {
+            mut_color = mut_color | 0xFF000000
+        }
+    }
+    BitmapExtractColorResult {
+        color: mut_color,
+        dxt1_alpha_warning: mut_dxt1_warning,
+        zero_alpha_warning: mut_zero_warning,
+    }
+}
+
+// extract_bitmap's registration point: half the rectangle's center relative
+// to the adjusted bounds, or the filthy sprite bug fix's doubled offset.
+pub fn bitmap_extract_bitmap_registration_point(
+    bounds: BitmapExtractRect, adjusted: BitmapExtractRect,
+    filthy_fix: bool) -> [i32; 2] {
+    if filthy_fix {
+        [bounds.x0 + bounds.x1 - 2 * adjusted.x0,
+            bounds.y0 + bounds.y1 - 2 * adjusted.y0]
+    } else {
+        [(bounds.x0 + bounds.x1) / 2 - adjusted.x0,
+            (bounds.y0 + bounds.y1) / 2 - adjusted.y0]
+    }
+}
+
+// extract_add_bitmap's destination registration adjustment.
+pub fn bitmap_extract_add_registration(registration_x: i32,
+                                       registration_y: i32,
+                                       filthy_fix: bool) -> [i32; 2] {
+    if filthy_fix {
+        [(registration_x + 1) / 2, (registration_y + 1) / 2]
+    } else {
+        [registration_x, registration_y]
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapExtractScanResult {
+    found: bool,
+    next_x: i32,
+    bounds: BitmapExtractRect,
+}
+
+// extract_sequence's inner column scan: finds one bitmap's bounds starting
+// at column start_x within rows top..bottom, stopping at the first blank
+// column after a bitmap (or at the plate's right edge), then extends the
+// bounds by one and optionally applies the filthy-sprite trim.
+pub fn bitmap_extract_scan_sequence(plate_pixels: [u32], width: i32,
+                                    height: i32, top: i32, bottom: i32,
+                                    top_reference: u32,
+                                    bottom_reference: u32,
+                                    single_sequence: bool,
+                                    start_x: i32, filthy_fix: bool)
+    -> BitmapExtractScanResult {
+    let empty_bounds = BitmapExtractRect {
+        x0: BITMAP_EXTRACT_BOUNDS_EMPTY, y0: top,
+        x1: BITMAP_EXTRACT_BOUNDS_EMPTY_MIN, y1: bottom,
+    }
+    let unchanged = BitmapExtractScanResult {
+        found: false, next_x: start_x, bounds: empty_bounds,
+    }
+    if width <= 0 || height <= 0 || top < 0 || bottom <= top ||
+        bottom > height || start_x >= width ||
+        plate_pixels.len() < width.to_u64() * height.to_u64() {
+        return unchanged
+    }
+    let mut_x = if start_x < 0 { 0 } else { start_x }
+    let mut_state: i32 = 0
+    let bounds = empty_bounds
+    while mut_x < width && mut_state != 2 {
+        let mut_found_bitmap = false
+        let mut_found_bottom = false
+        let y = top
+        while y < bottom {
+            let color = plate_pixels[y.to_u64() * width.to_u64() +
+                mut_x.to_u64()]
+            let rgb = color & 0x00FFFFFFu32
+            if rgb == bottom_reference {
+                mut_found_bottom = true
+            } else if rgb != top_reference {
+                mut_found_bitmap = true
+                if mut_state == 0 {
+                    mut_state = 1
+                    bounds.x0 = mut_x
+                }
+                if mut_state == 1 {
+                    if y < bounds.y0 { bounds.y0 = y }
+                    if y > bounds.y1 { bounds.y1 = y }
+                    bounds.x1 = mut_x
+                }
+            }
+            y += 1
+        }
+        if (mut_found_bottom || single_sequence) && !mut_found_bitmap {
+            if mut_state == 1 { mut_state = 2 }
+        }
+        if mut_state == 1 && !mut_found_bitmap { mut_state = 2 }
+        mut_x += 1
+    }
+    if mut_state == 0 {
+        return BitmapExtractScanResult {
+            found: false, next_x: mut_x, bounds: bounds,
+        }
+    }
+    bounds.x1 += 1
+    bounds.y1 += 1
+    if filthy_fix {
+        let trimmed = bitmap_extract_trim_sequence_bounds(plate_pixels,
+            width, height, bounds, top_reference)
+        return BitmapExtractScanResult {
+            found: true, next_x: mut_x, bounds: trimmed,
+        }
+    }
+    BitmapExtractScanResult { found: true, next_x: mut_x, bounds: bounds }
+}
+
+// extract_sequence's filthy-sprite-bug-fix trim: remove top and bottom rows
+// whose pixels are all the top reference color.
+pub fn bitmap_extract_trim_sequence_bounds(plate_pixels: [u32], width: i32,
+                                           height: i32,
+                                           bounds: BitmapExtractRect,
+                                           top_reference: u32)
+    -> BitmapExtractRect {
+    let adjusted = bounds
+    if width <= 0 || height <= 0 || bounds.x0 < 0 || bounds.y0 < 0 ||
+        bounds.x1 > width || bounds.y1 > height ||
+        plate_pixels.len() < width.to_u64() * height.to_u64() {
+        return adjusted
+    }
+    let mut_top = bounds.y0
+    while mut_top < bounds.y1 {
+        let mut_x = bounds.x0
+        while mut_x < bounds.x1 &&
+            (plate_pixels[mut_top.to_u64() * width.to_u64() +
+                mut_x.to_u64()] & 0x00FFFFFFu32) == top_reference {
+            mut_x += 1
+        }
+        if mut_x < bounds.x1 { break }
+        mut_top += 1
+    }
+    adjusted.y0 = mut_top
+    let mut_bottom = bounds.y1 - 2
+    while mut_bottom >= adjusted.y0 {
+        let mut_x = bounds.x0
+        while mut_x < bounds.x1 &&
+            (plate_pixels[mut_bottom.to_u64() * width.to_u64() +
+                mut_x.to_u64()] & 0x00FFFFFFu32) == top_reference {
+            mut_x += 1
+        }
+        if mut_x < bounds.x1 { break }
+        mut_bottom -= 1
+    }
+    adjusted.y1 = mut_bottom + 1
+    adjusted
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapExtractDebugPlatePlan {
+    valid: bool,
+    width: i32,
+    height: i32,
+    slice_count: i32,
+    mipmap_count: i32,
+}
+
+// extract_build_debug_plate's output dimensions: one slice per 2D image, one
+// per 3D z-slice or six cube faces, optional border gaps, and the stacked
+// mipmap rows below the base image .
+pub fn bitmap_extract_debug_plate_plan(bitmap_type: i16, width: i32,
+                                       height: i32, depth: i32,
+                                       mipmap_count: i32, border: bool,
+                                       include_mipmaps: bool)
+    -> BitmapExtractDebugPlatePlan {
+    let invalid = BitmapExtractDebugPlatePlan {
+        valid: false, width: 0, height: 0, slice_count: 0, mipmap_count: 0,
+    }
+    if width <= 0 || height <= 0 || mipmap_count < 0 ||
+        bitmap_type < 0 || bitmap_type > BITMAPS_TYPE_CUBE_MAP {
+        return invalid
+    }
+    let slice_count: i32 = if bitmap_type == BITMAPS_TYPE_2D {
+        1
+    } else if bitmap_type == BITMAPS_TYPE_3D {
+        if depth <= 0 { return invalid }
+        depth
+    } else {
+        6
+    }
+    let debug_width = if border {
+        (width + 3) * slice_count + 3
+    } else {
+        width * slice_count
+    }
+    let mut_height = height + if border { 8 } else { 0 }
+    if include_mipmaps {
+        let mut_mip = 1
+        while mut_mip <= mipmap_count {
+            let mip_height = if mut_mip >= 30 { 0 } else {
+                height >> mut_mip
+            }
+            mut_height += mip_height + if border { 4 } else { 0 }
+            mut_mip += 1
+        }
+    }
+    BitmapExtractDebugPlatePlan {
+        valid: true,
+        width: debug_width,
+        height: mut_height,
+        slice_count: slice_count,
+        mipmap_count: mipmap_count,
+    }
+}
+
+// extract_3d_textures: counts consecutive temporary slices in one sequence.
+pub fn bitmap_extract_3d_run_length(sequence_indices: [i32], start: i32,
+                                    count: i32) -> i32 {
+    if start < 0 || start >= count ||
+        start.to_u64() >= sequence_indices.len() {
+        return 0
+    }
+    let sequence = sequence_indices[start.to_u64()]
+    let mut_end = start
+    while mut_end < count && mut_end.to_u64() < sequence_indices.len() &&
+        sequence_indices[mut_end.to_u64()] == sequence {
+        mut_end += 1
+    }
+    mut_end - start
+}
+
+// extract_3d_textures: a run is accepted when every slice has the first
+// slice's dimensions and the slice count is a power of two.
+pub fn bitmap_extract_3d_run_valid(widths: [i16], heights: [i16],
+                                   start: i32, count: i32) -> bool {
+    if count <= 0 || start < 0 || start.to_u64() >= widths.len() ||
+        start.to_u64() >= heights.len() ||
+        start.to_u64() + count.to_u64() > widths.len() ||
+        start.to_u64() + count.to_u64() > heights.len() {
+        return false
+    }
+    if (count & (count - 1)) != 0 { return false }
+    let width = widths[start.to_u64()]
+    let height = heights[start.to_u64()]
+    let index: i32 = 0
+    while index < count {
+        if widths[(start + index).to_u64()] != width ||
+            heights[(start + index).to_u64()] != height {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+// extract_cube_maps: six consecutive square faces of the same sequence and
+// size form a cube map; anything else is skipped.
+pub fn bitmap_extract_cube_map_accept(widths: [i16], heights: [i16],
+                                      sequence_indices: [i32], start: i32,
+                                      count: i32) -> bool {
+    if start < 0 || start + 6 > count ||
+        start.to_u64() + 6 > widths.len() ||
+        start.to_u64() + 6 > heights.len() ||
+        start.to_u64() + 6 > sequence_indices.len() {
+        return false
+    }
+    let width = widths[start.to_u64()]
+    if width <= 0 || heights[start.to_u64()] != width { return false }
+    let sequence = sequence_indices[start.to_u64()]
+    let index: i32 = 0
+    while index < 6 {
+        let at = (start + index).to_u64()
+        if widths[at] != width || heights[at] != width ||
+            sequence_indices[at] != sequence {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+pub const BITMAP_EXTRACT_WITHOUT_OK: u32 = 0
+pub const BITMAP_EXTRACT_WITHOUT_ERR_COMPRESSED_KEY: u32 = 1
+pub const BITMAP_EXTRACT_WITHOUT_ERR_3D: u32 = 2
+pub const BITMAP_EXTRACT_WITHOUT_ERR_SPRITES: u32 = 3
+pub const BITMAP_EXTRACT_WITHOUT_ERR_TYPE: u32 = 4
+
+// extract_without_sequences admission: color-key compression requires a
+// valid plate (the C checks extract_sequences), 2D/cube/interface groups
+// extract the whole plate as one sequence, and 3D/sprites are refused.
+pub fn bitmap_extract_without_sequences_policy(group_format: i16,
+                                               group_type: i16,
+                                               extract_sequences: bool)
+    -> u32 {
+    if group_format ==
+        BITMAP_GROUP_FORMAT_COMPRESSED_COLOR_KEY_TRANSPARENCY &&
+        extract_sequences {
+        return BITMAP_EXTRACT_WITHOUT_ERR_COMPRESSED_KEY
+    }
+    if group_type == BITMAP_GROUP_TYPE_2D_TEXTURES ||
+        group_type == BITMAP_GROUP_TYPE_CUBE_MAPS ||
+        group_type == BITMAP_GROUP_TYPE_INTERFACE_BITMAPS {
+        return BITMAP_EXTRACT_WITHOUT_OK
+    }
+    if group_type == BITMAP_GROUP_TYPE_3D_TEXTURES {
+        return BITMAP_EXTRACT_WITHOUT_ERR_3D
+    }
+    if group_type == BITMAP_GROUP_TYPE_SPRITES {
+        return BITMAP_EXTRACT_WITHOUT_ERR_SPRITES
+    }
+    BITMAP_EXTRACT_WITHOUT_ERR_TYPE
+}
+
+// extract_sprites' final budget comparison: a positive budget is exceeded
+// when the pages cover more pixels than the budget allows.
+pub fn bitmap_extract_sprite_budget_exceeded(total_page_pixel_count: i64,
+                                             budget_pixel_count: i64)
+    -> bool {
+    budget_pixel_count > 0 && total_page_pixel_count > budget_pixel_count
+}
+
 test "bitmap extract plate modes and sequence bounds" {
     let sequence_plate: [u32; 8] = [
         0x00111111, 0x00222222, 0x00333333, 0x00111111,
@@ -920,6 +1316,157 @@ test "bitmap extract mipmap and sprite policies" {
         small.maximum_bitmap_dimension == 30
     assert small.budget_pixel_count == 4 * 32 * 32
     assert !bitmap_extract_sprite_budget_plan(6, 1, 0).valid
+}
+
+test "bitmap extract pixel unpacking and color policy" {
+    // r5g6b5 red (0xF800) unpacks to opaque red.
+    let source16: [u8; 4] = [0x00, 0xF8, 0x1F, 0x00]
+    let out: [u32; 2] = [0; 2]
+    assert bitmap_extract_pixels_from_mipmap(source16, 2,
+        BITMAPS_FORMAT_R5G6B5, mut out)
+    assert out[0] == 0xFFFF0000 && out[1] == 0xFF0000FF
+    let a8_source: [u8; 2] = [0x80, 0xFF]
+    let a8_out: [u32; 2] = [0; 2]
+    assert bitmap_extract_pixels_from_mipmap(a8_source, 2,
+        BITMAPS_FORMAT_A8, mut a8_out)
+    assert a8_out[0] == 0x80000000 && a8_out[1] == 0xFF000000
+    assert !bitmap_extract_pixels_from_mipmap(source16, 2,
+        BITMAPS_FORMAT_DXT1, mut out)
+    let short: [u8; 1] = [0]
+    assert !bitmap_extract_pixels_from_mipmap(short, 2,
+        BITMAPS_FORMAT_R5G6B5, mut out)
+
+    let top = 0x112233u32
+    let bottom = 0x445566u32
+    let adjusted = 0x778899u32
+    let reference = bitmap_extract_pixel_color(
+        BITMAP_GROUP_FORMAT_32BIT_COLOR, BITMAP_GROUP_USAGE_DEFAULT,
+        true, 0xFF112233, top, bottom, adjusted)
+    assert reference.color == 0 && !reference.zero_alpha_warning &&
+        !reference.dxt1_alpha_warning
+    let plain = bitmap_extract_pixel_color(
+        BITMAP_GROUP_FORMAT_32BIT_COLOR, BITMAP_GROUP_USAGE_DEFAULT,
+        true, 0xFF102030, top, bottom, adjusted)
+    assert plain.color == 0xFF102030
+    let zero_alpha = bitmap_extract_pixel_color(
+        BITMAP_GROUP_FORMAT_32BIT_COLOR, BITMAP_GROUP_USAGE_ALPHA_BLEND,
+        false, 0x00102030, top, bottom, adjusted)
+    assert zero_alpha.zero_alpha_warning
+    let dxt1 = bitmap_extract_pixel_color(
+        BITMAP_GROUP_FORMAT_COMPRESSED_COLOR_KEY_TRANSPARENCY,
+        BITMAP_GROUP_USAGE_DEFAULT, true, 0x80102030, top, bottom,
+        adjusted)
+    assert dxt1.dxt1_alpha_warning && dxt1.color == 0xFF102030
+    let dxt1_opaque = bitmap_extract_pixel_color(
+        BITMAP_GROUP_FORMAT_COMPRESSED_COLOR_KEY_TRANSPARENCY,
+        BITMAP_GROUP_USAGE_DEFAULT, true, 0x00102030, top, bottom,
+        adjusted)
+    assert !dxt1_opaque.dxt1_alpha_warning &&
+        dxt1_opaque.color == 0xFF102030
+    let dxt1_reference = bitmap_extract_pixel_color(
+        BITMAP_GROUP_FORMAT_COMPRESSED_COLOR_KEY_TRANSPARENCY,
+        BITMAP_GROUP_USAGE_DEFAULT, true, 0x00778899, top, bottom,
+        adjusted)
+    // The reference-color clear zeroes the pixel first, so the color-key
+    // branch then forces opaque black (the C's ordering).
+    assert dxt1_reference.color == 0xFF000000
+    let dxt1_no_sequences = bitmap_extract_pixel_color(
+        BITMAP_GROUP_FORMAT_COMPRESSED_COLOR_KEY_TRANSPARENCY,
+        BITMAP_GROUP_USAGE_DEFAULT, false, 0x00102030, top, bottom,
+        adjusted)
+    assert dxt1_no_sequences.color == 0
+}
+
+test "bitmap extract registration scanning and debug plate" {
+    let bounds = BitmapExtractRect { x0: 1, y0: 1, x1: 4, y1: 4 }
+    let adjusted = BitmapExtractRect { x0: 2, y0: 2, x1: 4, y1: 4 }
+    let normal = bitmap_extract_bitmap_registration_point(bounds, adjusted,
+        false)
+    assert normal[0] == 0 && normal[1] == 0
+    let filthy = bitmap_extract_bitmap_registration_point(bounds, adjusted,
+        true)
+    assert filthy[0] == 1 && filthy[1] == 1
+    let add = bitmap_extract_add_registration(3, 4, false)
+    assert add[0] == 3 && add[1] == 4
+    let add_fix = bitmap_extract_add_registration(3, 4, true)
+    assert add_fix[0] == 2 && add_fix[1] == 2
+
+    let top = 0x000102u32
+    let bottom = 0x000304u32
+    let plate: [u32; 16] = [
+        top, top, 0xFF102030, top,
+        top, top, 0xFF405060, top,
+        bottom, bottom, 0xFF708090, bottom,
+        bottom, bottom, 0xFFA0B0C0, bottom,
+    ]
+    let scan = bitmap_extract_scan_sequence(plate, 4, 4, 0, 3, top,
+        bottom, false, 0, false)
+    assert scan.found && scan.bounds.x0 == 2 && scan.bounds.x1 == 3
+    assert scan.bounds.y0 == 0 && scan.bounds.y1 == 4
+    let blank_plate: [u32; 4] = [top, top, top, top]
+    let blank = bitmap_extract_scan_sequence(blank_plate, 2, 2, 0, 2, top,
+        bottom, false, 0, false)
+    assert !blank.found
+    let trimmable: [u32; 16] = [
+        top, top, top, top,
+        top, top, 0xFF102030, 0x00010200,
+        top, top, 0xFF405060, 0x00010200,
+        top, top, top, top,
+    ]
+    let trimmed = bitmap_extract_trim_sequence_bounds(trimmable, 4, 4,
+        BitmapExtractRect { x0: 0, y0: 0, x1: 4, y1: 4 }, top)
+    assert trimmed.y0 == 1 && trimmed.y1 == 3
+
+    let plan = bitmap_extract_debug_plate_plan(BITMAPS_TYPE_3D, 8, 4, 2,
+        2, true, true)
+    assert plan.valid && plan.slice_count == 2
+    assert plan.width == (8 + 3) * 2 + 3
+    // height 4 + 8 border; mip 1 adds 2+4; mip 2 adds 1+4.
+    assert plan.height == 4 + 8 + 2 + 4 + 1 + 4
+    let no_border = bitmap_extract_debug_plate_plan(BITMAPS_TYPE_CUBE_MAP,
+        8, 8, 1, 0, false, false)
+    assert no_border.valid && no_border.slice_count == 6 &&
+        no_border.width == 48 && no_border.height == 8
+    assert !bitmap_extract_debug_plate_plan(BITMAPS_TYPE_3D, 8, 8, 0, 0,
+        false, false).valid
+}
+
+test "bitmap extract run admission and without sequences" {
+    let sequences: [i32; 6] = [1, 1, 1, 1, 1, 2]
+    assert bitmap_extract_3d_run_length(sequences, 0, 6) == 5
+    assert bitmap_extract_3d_run_length(sequences, 5, 6) == 1
+    assert bitmap_extract_3d_run_length(sequences, 6, 6) == 0
+    let widths: [i16; 6] = [4, 4, 4, 4, 2, 2]
+    let heights: [i16; 6] = [4, 4, 4, 4, 2, 2]
+    assert bitmap_extract_3d_run_valid(widths, heights, 0, 4)
+    assert !bitmap_extract_3d_run_valid(widths, heights, 0, 3)
+    assert !bitmap_extract_3d_run_valid(widths, heights, 1, 4)
+    let cube_widths: [i16; 6] = [8, 8, 8, 8, 8, 8]
+    let cube_heights: [i16; 6] = [8, 8, 8, 8, 8, 8]
+    let cube_sequences: [i32; 6] = [2, 2, 2, 2, 2, 2]
+    assert bitmap_extract_cube_map_accept(cube_widths, cube_heights,
+        cube_sequences, 0, 6)
+    let bad_cube_heights: [i16; 6] = [8, 8, 8, 8, 8, 4]
+    assert !bitmap_extract_cube_map_accept(cube_widths, bad_cube_heights,
+        cube_sequences, 0, 6)
+    assert !bitmap_extract_cube_map_accept(cube_widths, cube_heights,
+        cube_sequences, 1, 6)
+    assert bitmap_extract_without_sequences_policy(
+        BITMAP_GROUP_FORMAT_32BIT_COLOR, BITMAP_GROUP_TYPE_2D_TEXTURES,
+        false) == BITMAP_EXTRACT_WITHOUT_OK
+    assert bitmap_extract_without_sequences_policy(
+        BITMAP_GROUP_FORMAT_COMPRESSED_COLOR_KEY_TRANSPARENCY,
+        BITMAP_GROUP_TYPE_2D_TEXTURES, true) ==
+        BITMAP_EXTRACT_WITHOUT_ERR_COMPRESSED_KEY
+    assert bitmap_extract_without_sequences_policy(
+        BITMAP_GROUP_FORMAT_32BIT_COLOR, BITMAP_GROUP_TYPE_3D_TEXTURES,
+        false) == BITMAP_EXTRACT_WITHOUT_ERR_3D
+    assert bitmap_extract_without_sequences_policy(
+        BITMAP_GROUP_FORMAT_32BIT_COLOR, BITMAP_GROUP_TYPE_SPRITES,
+        false) == BITMAP_EXTRACT_WITHOUT_ERR_SPRITES
+    assert bitmap_extract_sprite_budget_exceeded(101, 100)
+    assert !bitmap_extract_sprite_budget_exceeded(100, 100)
+    assert !bitmap_extract_sprite_budget_exceeded(100, 0)
 }
 
 test "bitmap extract plateless cube map layout" {

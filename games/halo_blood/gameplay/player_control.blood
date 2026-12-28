@@ -183,6 +183,373 @@ pub fn player_control_action_test_all_look(flags: u32) -> bool {
         PLAYER_CONTROL_LOOK_RELATIVE_ALL_FLAGS
 }
 
+pub const PLAYER_CONTROL_CAMERA_FOV_DEFAULT_DEGREES: f32 = 70.0
+pub const PLAYER_CONTROL_ACTION_TEST_UNIT_ACTION_BIT: u32 = 1 << 6
+pub const PLAYER_CONTROL_ACTION_TEST_UNIT_JUMP_BIT: u32 = 1 << 1
+pub const PLAYER_CONTROL_ACTION_TEST_UNIT_GRENADE_BIT: u32 = 1 << 13
+
+@repr(C) @derive(Copy)
+pub struct PlayerControlState {
+    unit_index: i32,
+    desired_weapon_index: i16,
+    desired_grenade_index: i16,
+    zoom_level: i16,
+    desired_facing_yaw: f32,
+    desired_facing_pitch: f32,
+    pitch_minimum: f32,
+    pitch_maximum: f32,
+    target_object_index: i32,
+    inhibited_button_bits: u32,
+    reset_when_released_bits: u32,
+    use_autolevel: bool,
+    autolevel_ticks: i8,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerControlLookResult {
+    angles: CameraEuler2,
+    pitch_minimum: f32,
+    pitch_maximum: f32,
+    use_autolevel: bool,
+    autolevel_ticks: i8,
+    yaw_wrapped: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerControlSkipState {
+    last_up_reverts: u32,
+}
+
+pub fn player_control_state_new() -> PlayerControlState {
+    PlayerControlState {
+        unit_index: -1, desired_weapon_index: -1, desired_grenade_index: -1,
+        zoom_level: -1, desired_facing_yaw: 0.0,
+        desired_facing_pitch: 0.0,
+        pitch_minimum: -PLAYER_CONTROL_MAX_PITCH_DEGREES * PLAYER_CONTROL_PI /
+            180.0,
+        pitch_maximum: PLAYER_CONTROL_MAX_PITCH_DEGREES * PLAYER_CONTROL_PI /
+            180.0,
+        target_object_index: -1, inhibited_button_bits: 0,
+        reset_when_released_bits: 0, use_autolevel: false,
+        autolevel_ticks: 0,
+    }
+}
+
+pub fn player_control_action_test_jump(state: PlayerControlActionTestState)
+    -> bool {
+    (state.action_flags & PLAYER_CONTROL_JUMP_BIT) != 0
+}
+
+pub fn player_control_action_test_primary_trigger(
+    state: PlayerControlActionTestState) -> bool {
+    (state.action_flags & PLAYER_CONTROL_PRIMARY_TRIGGER_BIT) != 0
+}
+
+pub fn player_control_action_test_grenade_trigger(
+    state: PlayerControlActionTestState) -> bool {
+    (state.action_flags & PLAYER_CONTROL_GRENADE_TRIGGER_BIT) != 0
+}
+
+pub fn player_control_action_test_zoom(
+    state: PlayerControlActionTestState) -> bool {
+    (state.action_flags & PLAYER_CONTROL_ZOOM_BIT) != 0
+}
+
+pub fn player_control_action_test_look_relative_up(
+    state: PlayerControlActionTestState) -> bool {
+    (state.action_flags & PLAYER_CONTROL_LOOK_UP_BIT) != 0
+}
+
+pub fn player_control_action_test_look_relative_down(
+    state: PlayerControlActionTestState) -> bool {
+    (state.action_flags & PLAYER_CONTROL_LOOK_DOWN_BIT) != 0
+}
+
+pub fn player_control_action_test_look_relative_left(
+    state: PlayerControlActionTestState) -> bool {
+    (state.action_flags & PLAYER_CONTROL_LOOK_LEFT_BIT) != 0
+}
+
+pub fn player_control_action_test_look_relative_right(
+    state: PlayerControlActionTestState) -> bool {
+    (state.action_flags & PLAYER_CONTROL_LOOK_RIGHT_BIT) != 0
+}
+
+pub fn player_control_action_test_move_relative_all_directions(flags: u32)
+    -> bool {
+    (flags & PLAYER_CONTROL_MOVE_RELATIVE_ALL_FLAGS) ==
+        PLAYER_CONTROL_MOVE_RELATIVE_ALL_FLAGS
+}
+
+pub fn player_control_action_test_look_relative_all_directions(flags: u32)
+    -> bool {
+    (flags & PLAYER_CONTROL_LOOK_RELATIVE_ALL_FLAGS) ==
+        PLAYER_CONTROL_LOOK_RELATIVE_ALL_FLAGS
+}
+
+// player_control_action_test_note: fold a unit control input, look delta,
+// throttle and trigger into the action flags the scripts test.
+pub fn player_control_action_test_note(
+    mut state: PlayerControlActionTestState, unit_control_flags: u32,
+    facing_delta_yaw: f32, facing_delta_pitch: f32,
+    throttle_i: f32, throttle_j: f32, primary_trigger: f32) {
+    if (unit_control_flags & PLAYER_CONTROL_ACTION_TEST_UNIT_ACTION_BIT) != 0 {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_ACTION_BIT
+    }
+    if (unit_control_flags & PLAYER_CONTROL_ACTION_TEST_UNIT_JUMP_BIT) != 0 {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_JUMP_BIT
+    }
+    if (unit_control_flags & PLAYER_CONTROL_ACTION_TEST_UNIT_GRENADE_BIT) != 0 {
+        state.action_flags = state.action_flags |
+            PLAYER_CONTROL_GRENADE_TRIGGER_BIT
+    }
+    if primary_trigger > 0.0 {
+        state.action_flags = state.action_flags |
+            PLAYER_CONTROL_PRIMARY_TRIGGER_BIT
+    }
+    if facing_delta_pitch > 0.0 {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_LOOK_UP_BIT
+    } else if facing_delta_pitch < 0.0 {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_LOOK_DOWN_BIT
+    }
+    if facing_delta_yaw > 0.0 {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_LOOK_LEFT_BIT
+    } else if facing_delta_yaw < 0.0 {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_LOOK_RIGHT_BIT
+    }
+    if throttle_i > 0.0 {
+        state.action_flags = state.action_flags |
+            PLAYER_CONTROL_MOVE_FORWARD_BIT
+    } else if throttle_i < 0.0 {
+        state.action_flags = state.action_flags |
+            PLAYER_CONTROL_MOVE_BACKWARD_BIT
+    }
+    if throttle_j > 0.0 {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_MOVE_RIGHT_BIT
+    } else if throttle_j < 0.0 {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_MOVE_LEFT_BIT
+    }
+}
+
+// player_control_action_test_check_reset_input_blob's final note/zoom pass:
+// updates the global test state from a sampled input blob.
+pub fn player_control_action_test_note_input(
+    mut state: PlayerControlActionTestState, unit_control_flags: u32,
+    facing_delta_yaw: f32, facing_delta_pitch: f32,
+    throttle_i: f32, throttle_j: f32, primary_trigger: f32,
+    accept: bool, back: bool, zoom_pressed: bool) {
+    player_control_action_test_note(mut state, unit_control_flags,
+        facing_delta_yaw, facing_delta_pitch, throttle_i, throttle_j,
+        primary_trigger)
+    if accept {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_ACCEPT_BIT
+    }
+    if back {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_BACK_BIT
+    }
+    if zoom_pressed {
+        state.action_flags = state.action_flags | PLAYER_CONTROL_ZOOM_BIT
+    }
+}
+
+// player_control_skip_press_new: a skip (accept) only fires once the button
+// was let go since the last revert; determinism checks never skip.
+pub fn player_control_skip_press(accept: bool, button_down: bool,
+                                 reverts: u32, determinism_active: bool,
+                                 mut state: PlayerControlSkipState) -> bool {
+    if determinism_active { return false }
+    if !accept && !button_down {
+        state.last_up_reverts = reverts
+        return false
+    }
+    accept && state.last_up_reverts == reverts
+}
+
+// player_control_camera_control_is_active: enabled and not paused.
+pub fn player_control_camera_control_active(disabled: bool,
+                                            paused: bool) -> bool {
+    !disabled && !paused
+}
+
+// scripted_player_control_set_camera_control: returns the flag state and the
+// disabled bit it stores.
+pub fn scripted_player_control_set_camera_control(camera_control: bool)
+    -> (bool, bool) {
+    (camera_control, !camera_control)
+}
+
+// player_control_inhibit_buttons: adds bits to inhibit; persistent additions
+// are also kept until released.
+pub fn player_control_inhibit_buttons(mut state: PlayerControlState,
+                                      action_flags: u16,
+                                      persistent: bool) {
+    state.inhibited_button_bits =
+        state.inhibited_button_bits | action_flags.to_u32()
+    if persistent {
+        state.reset_when_released_bits =
+            state.reset_when_released_bits | action_flags.to_u32()
+    }
+}
+
+// player_control_get_target_object_index validity gate.
+pub fn player_control_target_object_index(state: PlayerControlState,
+                                          object_exists: bool) -> i32 {
+    if object_exists { state.target_object_index } else { -1 }
+}
+
+// player_control_get_field_of_view: 70 degrees without a unit; camera FOV
+// with no weapon; weapon zoom FOV with a weapon.
+pub fn player_control_field_of_view(has_unit: bool, has_weapon: bool,
+                                    camera_field_of_view: f32,
+                                    zoom_field_of_view: f32) -> f32 {
+    if !has_unit {
+        PLAYER_CONTROL_CAMERA_FOV_DEFAULT_DEGREES * PLAYER_CONTROL_PI / 180.0
+    } else if has_weapon { zoom_field_of_view }
+    else { camera_field_of_view }
+}
+
+// player_control_get_desired_weapon: when the control's unit differs or the
+// chosen slot is empty, returns the unit's current weapon.
+pub fn player_control_desired_weapon(
+    control_unit_matches: bool, chosen_weapon_present: bool,
+    chosen_weapon_index: i32, current_weapon_index: i32) -> i32 {
+    if !control_unit_matches || !chosen_weapon_present {
+        current_weapon_index
+    } else { chosen_weapon_index }
+}
+
+// player_control_new_unit: initialises control state from a unit (or empty
+// NONE unit).
+pub fn player_control_new_unit(unit_index: i32,
+                               unit_desired_yaw: f32,
+                               unit_desired_pitch: f32,
+                               desired_weapon_index: i16,
+                               desired_grenade_index: i16,
+                               zoom_level: i16) -> PlayerControlState {
+    let state = player_control_state_new()
+    state.unit_index = unit_index
+    state.desired_weapon_index = -1
+    state.desired_grenade_index = -1
+    state.zoom_level = -1
+    if unit_index != -1 {
+        let mut_yaw = unit_desired_yaw
+        if mut_yaw < 0.0 { mut_yaw += PLAYER_CONTROL_PI * 2.0 }
+        state.desired_facing_yaw = mut_yaw
+        state.desired_facing_pitch = unit_desired_pitch
+        state.desired_weapon_index = desired_weapon_index
+        state.desired_grenade_index = desired_grenade_index
+        state.zoom_level = zoom_level
+    }
+    state
+}
+
+// C's signed_angular_difference is normalize(angle2 - angle1); the older
+// public Blood helper above keeps the opposite (first - second) convention
+// for its existing tests, so the seat arc policy uses this C-exact form.
+fn player_control_c_signed_angular_difference(angle1: f32,
+                                              angle2: f32) -> f32 {
+    let result = angle2 - angle1
+    if result >= PLAYER_CONTROL_PI { result - PLAYER_CONTROL_PI * 2.0 }
+    else if result <= -PLAYER_CONTROL_PI {
+        result + PLAYER_CONTROL_PI * 2.0
+    } else { result }
+}
+
+// player_control_modify_desired_angles: applies a look delta, wraps yaw and
+// clamps pitch; seat yaw arc clamping follows the signed distance rule.
+pub fn player_control_modify_desired_angles(
+    state: PlayerControlState, delta_yaw: f32, delta_pitch: f32,
+    seat_yaw_limits: bool, seat_yaw_minimum: f32, seat_yaw_maximum: f32,
+    pitch_minimum: f32, pitch_maximum: f32) -> PlayerControlLookResult {
+    let result = PlayerControlLookResult {
+        angles: CameraEuler2 {
+            yaw: state.desired_facing_yaw,
+            pitch: state.desired_facing_pitch,
+        },
+        pitch_minimum: state.pitch_minimum,
+        pitch_maximum: state.pitch_maximum,
+        use_autolevel: state.use_autolevel,
+        autolevel_ticks: state.autolevel_ticks,
+        yaw_wrapped: false,
+    }
+    let mut_yaw = state.desired_facing_yaw + delta_yaw
+    if seat_yaw_limits {
+        let arc_signed = player_control_c_signed_angular_difference(
+            seat_yaw_minimum, seat_yaw_maximum)
+        let mut_arc = arc_signed
+        if mut_arc < 0.0 { mut_arc += PLAYER_CONTROL_PI * 2.0 }
+        let to_maximum = player_control_c_signed_angular_difference(
+            mut_yaw, seat_yaw_maximum)
+        let to_minimum = player_control_c_signed_angular_difference(
+            seat_yaw_minimum, mut_yaw)
+        let inside = (to_maximum >= 0.0 && to_maximum < mut_arc) ||
+            (to_minimum >= 0.0 && to_minimum < mut_arc)
+        if !inside {
+            if std.f32.abs(to_minimum) < std.f32.abs(to_maximum) {
+                mut_yaw = seat_yaw_minimum
+            } else { mut_yaw = seat_yaw_maximum }
+        }
+    }
+    while mut_yaw < 0.0 { mut_yaw += PLAYER_CONTROL_PI * 2.0 }
+    while mut_yaw > PLAYER_CONTROL_PI * 2.0 {
+        mut_yaw -= PLAYER_CONTROL_PI * 2.0
+    }
+    result.angles.yaw = mut_yaw
+    result.angles.pitch = cam_pin(state.desired_facing_pitch + delta_pitch,
+        pitch_minimum, pitch_maximum)
+    result.yaw_wrapped = mut_yaw != state.desired_facing_yaw + delta_yaw
+    result
+}
+
+// player_control_autolevel_tick: accumulates fractional ticks and reports
+// whether the autolevel threshold is crossed.
+pub fn player_control_autolevel_tick(fractional_ticks: f32,
+                                     current_ticks: i8,
+                                     minimum_enabled_ticks: f32)
+    -> (f32, i8, bool) {
+    let accumulated = fractional_ticks
+    let ticks = accumulated.to_i32()
+    let remainder = accumulated - ticks.to_f32()
+    let raw = current_ticks.to_i32() + ticks
+    let clamped = if raw < 0 { 0 } else if raw > 127 { 127 } else { raw }
+    (remainder, clamped.to_i8(),
+        clamped.to_f32() > minimum_enabled_ticks)
+}
+
+// player_control_set_desired_weapon decision for a local player.
+pub fn player_control_set_desired_weapon_local(
+    mut state: PlayerControlState, desired_weapon_index: i16) {
+    state.desired_weapon_index = desired_weapon_index
+}
+
+// player_control_unzoom.
+pub fn player_control_unzoom_state(mut state: PlayerControlState) {
+    state.zoom_level = -1
+}
+
+// player_control_zoom_sensitivity is already exposed as a config value.
+// Look input scaling: absolute stick values renormalize diagonal input so
+// the magnitude follows the larger axis, then clamp to [-1, 1].
+pub fn player_control_look_scale(yaw: f32, pitch: f32) -> (f32, f32) {
+    let mut_abs_yaw = std.f32.abs(yaw)
+    let mut_abs_pitch = std.f32.abs(pitch)
+    if mut_abs_pitch > 0.1 && mut_abs_yaw > 0.1 {
+        if mut_abs_pitch > mut_abs_yaw {
+            mut_abs_yaw = mut_abs_yaw / mut_abs_pitch
+            mut_abs_pitch = 1.0
+        } else {
+            mut_abs_pitch = mut_abs_pitch / mut_abs_yaw
+            mut_abs_yaw = 1.0
+        }
+        let scale = cam_sqrt(mut_abs_pitch * mut_abs_pitch +
+            mut_abs_yaw * mut_abs_yaw)
+        mut_abs_yaw = mut_abs_yaw / scale * scale
+        return (cam_pin(yaw * scale, -1.0, 1.0),
+            cam_pin(pitch * scale, -1.0, 1.0))
+    }
+    (cam_pin(yaw, -1.0, 1.0), cam_pin(pitch, -1.0, 1.0))
+}
+
 test "player control piecewise look curve and planar limit" {
     let curve: [f32; 3] = [0.0, 1.0, 2.0]
     assert player_control_evaluate_piecewise_linear(curve, 0.0) == 0.0
@@ -251,4 +618,103 @@ test "player control action test flags and masks" {
     player_control_action_test_reset(mut state)
     assert state.action_flags == 0 && state.action_test_flags == 0
     assert !player_control_action_test_all_move(0)
+}
+
+test "player control script action note and test queries" {
+    let state = player_control_action_test_new()
+    player_control_action_test_note(mut state, 1 << 6, 0.1, -0.2, 1.0,
+        -1.0, 0.5)
+    assert player_control_action_test_action(mut state)
+    assert player_control_action_test_primary_trigger(state)
+    assert player_control_action_test_look_relative_left(state)
+    assert player_control_action_test_look_relative_down(state)
+    assert !player_control_action_test_look_relative_up(state)
+    assert !player_control_action_test_look_relative_right(state)
+    assert player_control_action_test_move_relative_all_directions(state.action_flags) == false
+    assert (state.action_flags & PLAYER_CONTROL_MOVE_FORWARD_BIT) != 0
+    assert (state.action_flags & PLAYER_CONTROL_MOVE_LEFT_BIT) != 0
+    player_control_action_test_note_input(mut state, 1 << 1, 0.0,
+        0.0, 0.0, 0.0, 0.0, true, true, true)
+    assert player_control_action_test_jump(state)
+    assert player_control_action_test_zoom(state)
+    assert player_control_action_test_flag(state, PLAYER_CONTROL_ACCEPT_BIT)
+    assert player_control_action_test_flag(state, PLAYER_CONTROL_BACK_BIT)
+    assert player_control_action_test_grenade_trigger(state) == false
+    let grenade = player_control_action_test_new()
+    player_control_action_test_note(mut grenade, 1 << 13, 0.0, 0.0, 0.0,
+        0.0, 0.0)
+    assert player_control_action_test_grenade_trigger(grenade)
+    let all_move = PLAYER_CONTROL_MOVE_RELATIVE_ALL_FLAGS
+    assert player_control_action_test_move_relative_all_directions(all_move)
+    assert !player_control_action_test_move_relative_all_directions(0)
+    let all_look = PLAYER_CONTROL_LOOK_RELATIVE_ALL_FLAGS
+    assert player_control_action_test_look_relative_all_directions(all_look)
+    assert !player_control_action_test_look_relative_all_directions(1)
+    assert !player_control_action_test_look_relative_up(
+        player_control_action_test_new())
+}
+
+test "player control skip, inhibit, unit state and look delta" {
+    let skip = PlayerControlSkipState { last_up_reverts: 9 }
+    assert player_control_skip_press(false, false, 10, false, mut skip) == false
+    assert skip.last_up_reverts == 10
+    assert player_control_skip_press(true, true, 10, false, mut skip)
+    assert player_control_skip_press(true, false, 10, false, mut skip)
+    assert !player_control_skip_press(true, false, 10, true, mut skip)
+    assert player_control_camera_control_active(false, false)
+    assert !player_control_camera_control_active(true, false)
+    assert !player_control_camera_control_active(false, true)
+    assert scripted_player_control_set_camera_control(false) == (false, true)
+    let state = player_control_state_new()
+    assert state.unit_index == -1 && state.desired_weapon_index == -1
+    player_control_inhibit_buttons(mut state, 3, true)
+    assert state.inhibited_button_bits == 3 &&
+        state.reset_when_released_bits == 3
+    player_control_inhibit_buttons(mut state, 4, false)
+    assert state.inhibited_button_bits == 7 &&
+        state.reset_when_released_bits == 3
+    state.target_object_index = 8
+    assert player_control_target_object_index(state, true) == 8
+    assert player_control_target_object_index(state, false) == -1
+    let fov_default = player_control_field_of_view(false, false, 1.0, 0.5)
+    assert std.f32.abs(fov_default - 70.0 * PLAYER_CONTROL_PI / 180.0) <
+        0.001
+    assert player_control_field_of_view(true, false, 1.0, 0.5) == 1.0
+    assert player_control_field_of_view(true, true, 1.0, 0.5) == 0.5
+    assert player_control_desired_weapon(false, true, 2, 1) == 1
+    assert player_control_desired_weapon(true, false, 2, 1) == 1
+    assert player_control_desired_weapon(true, true, 2, 1) == 2
+    let unit_state = player_control_new_unit(5, -0.5, 0.2, 2, 1, 0)
+    assert unit_state.unit_index == 5 && unit_state.desired_weapon_index == 2
+    assert std.f32.abs(unit_state.desired_facing_yaw -
+        (PLAYER_CONTROL_PI * 2.0 - 0.5)) < 0.001
+    assert unit_state.desired_facing_pitch == 0.2
+    let none_unit = player_control_new_unit(-1, 0.0, 0.0, 2, 1, 0)
+    assert none_unit.unit_index == -1 && none_unit.desired_weapon_index == -1
+    let look = player_control_modify_desired_angles(state, 0.25, 2.0, false,
+        0.0, 0.0, -1.0, 1.0)
+    assert std.f32.abs(look.angles.yaw - 0.25) < 0.001
+    assert look.angles.pitch == 1.0
+    let wrapped = player_control_modify_desired_angles(state, -1.0, 0.0,
+        false, 0.0, 0.0, -1.0, 1.0)
+    assert wrapped.yaw_wrapped &&
+        std.f32.abs(wrapped.angles.yaw - (PLAYER_CONTROL_PI * 2.0 - 1.0)) <
+            0.001
+    let seat_limited = player_control_modify_desired_angles(state, 2.0, 0.0,
+        true, -0.5, 0.5, -1.0, 1.0)
+    assert std.f32.abs(seat_limited.angles.yaw - 0.5) < 0.001
+    let (remainder, ticks, enabled) = player_control_autolevel_tick(1.5, 0,
+        0.5)
+    assert remainder == 0.5 && ticks == 1 && enabled
+    let (_, capped, _) = player_control_autolevel_tick(200.0, 0, 1.0)
+    assert capped == 127
+    player_control_set_desired_weapon_local(mut state, 3)
+    assert state.desired_weapon_index == 3
+    state.zoom_level = 2
+    player_control_unzoom_state(mut state)
+    assert state.zoom_level == -1
+    let scaled = player_control_look_scale(0.5, 0.5)
+    assert std.f32.abs(scaled.0 - 0.70710677) < 0.001
+    let clamped = player_control_look_scale(2.0, 0.0)
+    assert clamped.0 == 1.0 && clamped.1 == 0.0
 }

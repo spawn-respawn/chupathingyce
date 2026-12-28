@@ -1,0 +1,374 @@
+namespace chupa.halo
+
+// Player UI profile/controller/prejoin state and edit-dirty policy (port of
+// games/halo/ui/player_ui.c and player_ui.h). Profile and saved-game
+// storage, HUD messages, config files and virtual keyboard launches stay
+// host adapter boundaries.
+
+pub const PLAYER_UI_NONE: i32 = -1
+pub const PLAYER_UI_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const PLAYER_UI_MAXIMUM_GAMEPADS: i32 = 4
+pub const SAVED_FILE_TYPE_PLAYER_PROFILE: i32 = 0
+pub const SAVED_FILE_TYPE_GAME_VARIANT: i32 = 1
+pub const SAVED_FILE_INDEX_READ_ONLY_BIT: i32 = 0
+
+@derive(Copy)
+pub struct PlayerUiLocalPlayer {
+    active_profile_index: i32,
+    prejoined_multiplayer: bool,
+    last_single_player_map_played: i16,
+    invert_look: bool,
+    joystick_set_normal: bool,
+    vibration_disabled: bool,
+    autocenter: bool,
+    button_preset: i16,
+    joystick_preset: i16,
+}
+
+@derive(Copy)
+pub struct PlayerUiGlobals {
+    local_players: [PlayerUiLocalPlayer; 4],
+    multiplayer_autojoin: [bool; 4],
+    single_player_controller: [i16; 4],
+    multiplayer_variant_specified: bool,
+    edit_profile_index: i32,
+    edit_type: i32,
+}
+
+pub fn player_ui_local_player_new() -> PlayerUiLocalPlayer {
+    PlayerUiLocalPlayer {
+        active_profile_index: PLAYER_UI_NONE,
+        prejoined_multiplayer: false,
+        last_single_player_map_played: PLAYER_UI_NONE.to_i16(),
+        invert_look: false, joystick_set_normal: true,
+        vibration_disabled: false, autocenter: false,
+        button_preset: 0, joystick_preset: 0,
+    }
+}
+
+pub fn player_ui_globals_new() -> PlayerUiGlobals {
+    PlayerUiGlobals {
+        local_players: [player_ui_local_player_new(); 4],
+        multiplayer_autojoin: [false; 4],
+        single_player_controller: [
+            PLAYER_UI_NONE.to_i16(); 4
+        ],
+        multiplayer_variant_specified: false,
+        edit_profile_index: PLAYER_UI_NONE,
+        edit_type: PLAYER_UI_NONE,
+    }
+}
+
+pub fn player_ui_local_index_valid(local_player_index: i16) -> bool {
+    local_player_index >= 0 &&
+        local_player_index.to_i32() < PLAYER_UI_MAXIMUM_LOCAL_PLAYERS
+}
+
+pub fn player_ui_controller_valid(controller_index: i16) -> bool {
+    controller_index >= 0 &&
+        controller_index.to_i32() < PLAYER_UI_MAXIMUM_GAMEPADS
+}
+
+// player_ui_clear_multiplayer_joins: reset each local player's profile and
+// prejoin/autojoin flags.
+pub fn player_ui_clear_multiplayer_joins(mut globals: PlayerUiGlobals) {
+    let index: i32 = 0
+    while index < PLAYER_UI_MAXIMUM_LOCAL_PLAYERS {
+        globals.local_players[index.to_u64()] = player_ui_local_player_new()
+        globals.multiplayer_autojoin[index.to_u64()] = false
+        index += 1
+    }
+}
+
+pub fn player_ui_reset_single_player_controllers(mut globals: PlayerUiGlobals) {
+    let index: i32 = 0
+    while index < PLAYER_UI_MAXIMUM_LOCAL_PLAYERS {
+        globals.single_player_controller[index.to_u64()] =
+            PLAYER_UI_NONE.to_i16()
+        index += 1
+    }
+}
+
+pub fn player_ui_get_single_player_local_player_from_controller(
+    globals: PlayerUiGlobals, controller_index: i16) -> i16 {
+    let index: i32 = 0
+    while index < PLAYER_UI_MAXIMUM_LOCAL_PLAYERS {
+        if globals.single_player_controller[index.to_u64()] ==
+            controller_index {
+            return index.to_i16()
+        }
+        index += 1
+    }
+    PLAYER_UI_NONE.to_i16()
+}
+
+pub fn player_ui_get_single_player_controller(globals: PlayerUiGlobals,
+                                              local_player_index: i16)
+    -> i16 {
+    if !player_ui_local_index_valid(local_player_index) {
+        return PLAYER_UI_NONE.to_i16()
+    }
+    globals.single_player_controller[local_player_index.to_u64()]
+}
+
+pub fn player_ui_set_single_player_controller(mut globals: PlayerUiGlobals,
+                                              local_player_index: i16,
+                                              controller_index: i16)
+    -> bool {
+    if !player_ui_local_index_valid(local_player_index) ||
+        !player_ui_controller_valid(controller_index) {
+        return false
+    }
+    globals.single_player_controller[local_player_index.to_u64()] =
+        controller_index
+    true
+}
+
+pub fn player_ui_autojoin_players_to_next_multiplayer_game(
+    mut globals: PlayerUiGlobals) {
+    let index: i32 = 0
+    while index < PLAYER_UI_MAXIMUM_LOCAL_PLAYERS {
+        globals.local_players[index.to_u64()].prejoined_multiplayer =
+            globals.multiplayer_autojoin[index.to_u64()]
+        index += 1
+    }
+}
+
+pub fn player_ui_get_active_player_profile_index(
+    globals: PlayerUiGlobals, local_player_index: i16) -> i32 {
+    if !player_ui_local_index_valid(local_player_index) {
+        PLAYER_UI_NONE
+    } else {
+        globals.local_players[local_player_index.to_u64()]
+            .active_profile_index
+    }
+}
+
+pub fn player_ui_local_player_wants_to_play_multiplayer(
+    globals: PlayerUiGlobals, local_player_index: i16) -> bool {
+    if !player_ui_local_index_valid(local_player_index) { return false }
+    globals.local_players[local_player_index.to_u64()]
+        .prejoined_multiplayer
+}
+
+pub fn player_ui_local_player_joined_multiplayer_game(
+    mut globals: PlayerUiGlobals, local_player_index: i16) {
+    if !player_ui_local_index_valid(local_player_index) { return }
+    let slot = local_player_index.to_u64()
+    globals.local_players[slot].prejoined_multiplayer = true
+    globals.multiplayer_autojoin[slot] = true
+}
+
+pub fn player_ui_local_player_left_multiplayer_game(
+    mut globals: PlayerUiGlobals, local_player_index: i16) {
+    if !player_ui_local_index_valid(local_player_index) { return }
+    let slot = local_player_index.to_u64()
+    globals.local_players[slot].prejoined_multiplayer = false
+    globals.multiplayer_autojoin[slot] = false
+}
+
+pub fn player_ui_clear_multiplayer_autojoin_for_local_player(
+    mut globals: PlayerUiGlobals, local_player_index: i16) {
+    if !player_ui_local_index_valid(local_player_index) { return }
+    globals.local_players[local_player_index.to_u64()]
+        .prejoined_multiplayer = false
+}
+
+pub fn player_ui_rumble_disabled(globals: PlayerUiGlobals,
+                                 local_player_index: i16) -> bool {
+    if local_player_index == PLAYER_UI_NONE.to_i16() { return false }
+    if !player_ui_local_index_valid(local_player_index) { return false }
+    globals.local_players[local_player_index.to_u64()].vibration_disabled
+}
+
+// player_ui_edit_profile_is_default_profile: a read-only saved game index.
+pub fn player_ui_edit_profile_is_default_profile(edit_profile_index: i32,
+                                                 file_type_valid: bool)
+    -> bool {
+    edit_profile_index != PLAYER_UI_NONE && file_type_valid &&
+        (edit_profile_index &
+            (1 << SAVED_FILE_INDEX_READ_ONLY_BIT)) != 0
+}
+
+// player_ui_edit_profile_is_dirty compares the editable bodies (flags
+// excluded), and for a variant also its option bytes/modes.
+pub fn player_ui_edit_profile_is_dirty(editing: bool,
+                                       original_body: [i32],
+                                       current_body: [i32],
+                                       variant_options_or_modes_differ: bool)
+    -> bool {
+    if !editing { return false }
+    if variant_options_or_modes_differ { return true }
+    if original_body.len() != current_body.len() { return true }
+    let index: u64 = 0
+    while index < original_body.len() {
+        if original_body[index] != current_body[index] { return true }
+        index += 1
+    }
+    false
+}
+
+// player_ui_edit_profile_name_is_dirty: the first 12 wide characters.
+pub fn player_ui_edit_profile_name_is_dirty(editing: bool,
+                                            original_name: [u16],
+                                            current_name: [u16]) -> bool {
+    if !editing { return false }
+    let index: u64 = 0
+    while index < 12 {
+        let left = if index < original_name.len() {
+            original_name[index]
+        } else { 0 }
+        let right = if index < current_name.len() {
+            current_name[index]
+        } else { 0 }
+        if left != right { return true }
+        index += 1
+    }
+    false
+}
+
+// player_ui_autolevel_enabled: network games index directly by controller;
+// single player maps the controller to its local player first.
+pub fn player_ui_autolevel_enabled(network_active: bool,
+                                   controller_index: i16,
+                                   globals: PlayerUiGlobals) -> bool {
+    if !player_ui_controller_valid(controller_index) { return false }
+    let local_player_index: i32 = if network_active {
+        controller_index.to_i32()
+    } else {
+        player_ui_get_single_player_local_player_from_controller(globals,
+            controller_index).to_i32()
+    }
+    if local_player_index == PLAYER_UI_NONE ||
+        local_player_index >= PLAYER_UI_MAXIMUM_LOCAL_PLAYERS {
+        return false
+    }
+    globals.local_players[local_player_index.to_u64()].autocenter
+}
+
+pub fn player_ui_game_variant_specified(globals: PlayerUiGlobals) -> bool {
+    globals.multiplayer_variant_specified
+}
+
+pub fn player_ui_set_game_variant_specified(mut globals: PlayerUiGlobals,
+                                            specified: bool) {
+    globals.multiplayer_variant_specified = specified
+}
+
+// Layout setters validate both presets against their counts.
+pub fn player_ui_set_local_player_layouts(
+    mut globals: PlayerUiGlobals, local_player_index: i16,
+    button_preset: i16, joystick_preset: i16, button_preset_count: i16,
+    joystick_preset_count: i16) -> bool {
+    if !player_ui_local_index_valid(local_player_index) ||
+        button_preset < 0 || button_preset >= button_preset_count ||
+        joystick_preset < 0 || joystick_preset >= joystick_preset_count {
+        return false
+    }
+    let slot = local_player_index.to_u64()
+    globals.local_players[slot].button_preset = button_preset
+    globals.local_players[slot].joystick_preset = joystick_preset
+    true
+}
+
+pub fn player_ui_get_local_player_layouts(globals: PlayerUiGlobals,
+                                          local_player_index: i16)
+    -> (i16, i16) {
+    let index: i16 = if player_ui_local_index_valid(local_player_index) {
+        local_player_index
+    } else { 0 }
+    (globals.local_players[index.to_u64()].button_preset,
+        globals.local_players[index.to_u64()].joystick_preset)
+}
+
+// player_ui_begin_editing_profile accepts a profile or variant index.
+pub fn player_ui_begin_editing_profile(mut globals: PlayerUiGlobals,
+                                       profile_index: i32,
+                                       file_type: i32) -> bool {
+    globals.edit_profile_index = PLAYER_UI_NONE
+    if file_type != SAVED_FILE_TYPE_PLAYER_PROFILE &&
+        file_type != SAVED_FILE_TYPE_GAME_VARIANT {
+        return false
+    }
+    globals.edit_profile_index = profile_index
+    globals.edit_type = file_type
+    true
+}
+
+pub fn player_ui_end_editing_profile(mut globals: PlayerUiGlobals) {
+    globals.edit_profile_index = PLAYER_UI_NONE
+    globals.edit_type = PLAYER_UI_NONE
+}
+
+test "player ui controller mapping and join flags" {
+    let globals = player_ui_globals_new()
+    assert player_ui_local_index_valid(3)
+    assert !player_ui_local_index_valid(4)
+    assert player_ui_controller_valid(0)
+    assert !player_ui_controller_valid(-1)
+    assert player_ui_get_single_player_local_player_from_controller(globals,
+        0) == -1
+    assert player_ui_set_single_player_controller(mut globals, 2, 3)
+    assert !player_ui_set_single_player_controller(mut globals, 2, 5)
+    assert player_ui_get_single_player_local_player_from_controller(globals,
+        3) == 2
+    assert player_ui_get_single_player_controller(globals, 2) == 3
+    player_ui_local_player_joined_multiplayer_game(mut globals, 1)
+    assert player_ui_local_player_wants_to_play_multiplayer(globals, 1)
+    assert globals.multiplayer_autojoin[1]
+    player_ui_local_player_left_multiplayer_game(mut globals, 1)
+    assert !player_ui_local_player_wants_to_play_multiplayer(globals, 1)
+    assert !globals.multiplayer_autojoin[1]
+    player_ui_local_player_joined_multiplayer_game(mut globals, 0)
+    player_ui_local_player_joined_multiplayer_game(mut globals, 2)
+    player_ui_clear_multiplayer_autojoin_for_local_player(mut globals, 2)
+    assert globals.multiplayer_autojoin[2]
+    player_ui_autojoin_players_to_next_multiplayer_game(mut globals)
+    assert globals.local_players[0].prejoined_multiplayer
+    assert globals.local_players[2].prejoined_multiplayer
+    player_ui_clear_multiplayer_joins(mut globals)
+    assert !globals.local_players[0].prejoined_multiplayer &&
+        globals.local_players[0].active_profile_index == -1
+    player_ui_reset_single_player_controllers(mut globals)
+    assert player_ui_get_single_player_controller(globals, 0) == -1
+    assert !player_ui_rumble_disabled(globals, -1)
+}
+
+test "player ui profile dirty default autolevel and layouts" {
+    let globals = player_ui_globals_new()
+    globals.edit_type = SAVED_FILE_TYPE_PLAYER_PROFILE
+    assert player_ui_edit_profile_is_default_profile(1, true)
+    assert !player_ui_edit_profile_is_default_profile(2, true)
+    assert !player_ui_edit_profile_is_default_profile(1, false)
+    assert !player_ui_edit_profile_is_default_profile(-1, true)
+    let original: [i32; 2] = [10, 20]
+    let current: [i32; 2] = [10, 20]
+    let changed: [i32; 2] = [10, 21]
+    assert !player_ui_edit_profile_is_dirty(false, original, changed, true)
+    assert !player_ui_edit_profile_is_dirty(true, original, current, false)
+    assert player_ui_edit_profile_is_dirty(true, original, changed, false)
+    assert player_ui_edit_profile_is_dirty(true, original, current, true)
+    let name_a: [u16; 4] = [65, 66, 67, 0]
+    let name_b: [u16; 4] = [65, 66, 67, 0]
+    let name_c: [u16; 4] = [65, 66, 99, 0]
+    assert !player_ui_edit_profile_name_is_dirty(true, name_a, name_b)
+    assert player_ui_edit_profile_name_is_dirty(true, name_a, name_c)
+    assert player_ui_set_single_player_controller(mut globals, 0, 1)
+    globals.local_players[0].autocenter = true
+    assert player_ui_autolevel_enabled(false, 1, globals)
+    assert !player_ui_autolevel_enabled(false, 0, globals)
+    globals.local_players[1].autocenter = true
+    assert player_ui_autolevel_enabled(true, 1, globals)
+    assert player_ui_set_local_player_layouts(mut globals, 0, 2, 1, 4, 3)
+    assert player_ui_get_local_player_layouts(globals, 0) == (2, 1)
+    assert !player_ui_set_local_player_layouts(mut globals, 0, 4, 0, 4, 3)
+    assert player_ui_get_local_player_layouts(globals, 9) == (2, 1)
+    player_ui_set_game_variant_specified(mut globals, true)
+    assert player_ui_game_variant_specified(globals)
+    assert player_ui_begin_editing_profile(mut globals, 5, 0)
+    assert globals.edit_profile_index == 5 && globals.edit_type == 0
+    assert !player_ui_begin_editing_profile(mut globals, 5, 9)
+    assert globals.edit_profile_index == -1
+    player_ui_end_editing_profile(mut globals)
+    assert globals.edit_profile_index == -1
+}

@@ -1,0 +1,89 @@
+namespace chupa.halo
+
+// Widget event-handler security policy (port of
+// games/halo/ui/ui_widget_event_handler_functions.c): which functions a
+// map's own widgets may run, PC-menu function index ranges and the denied
+// main-menu function set. Tag dispatch, event callbacks, profiles, saved
+// games, networking, virtual keyboard launches and rendering stay host
+// adapter boundaries.
+
+pub const PC_MENU_FUNCTION_BASE: i32 = 256
+pub const UI_WIDGET_EVENT_HANDLER_FUNCTION_MAXIMUM: i32 = 0x8000
+pub const UI_WIDGET_EVENT_HANDLER_NONE: i32 = -1
+
+// The functions denied to a map's own widgets outside ui.map.
+pub const UI_WIDGET_MAIN_MENU_FUNCTIONS: [i16; 19] = [
+    41, 60, 64, 65, 66, 67, 68, 69, 70, 71, 74, 75, 76, 77, 78, 79, 80, 86,
+    87,
+]
+
+// ui_widget_function_denied: MCC-owned pause widgets are trusted; the
+// port's PC-menu functions are allowed only on PC menu tags; a map other
+// than ui may not run the profile/settings functions.
+pub fn ui_widget_function_denied(trusted_mcc_action: bool,
+                                 pc_menu_tag: bool,
+                                 map_name_is_ui: bool,
+                                 map_name_present: bool,
+                                 function_index: i32) -> bool {
+    if trusted_mcc_action { return false }
+    if pc_menu_tag { return false }
+    if function_index >= PC_MENU_FUNCTION_BASE &&
+        function_index < UI_WIDGET_EVENT_HANDLER_FUNCTION_MAXIMUM {
+        return true
+    }
+    if map_name_present && !map_name_is_ui {
+        let index: u64 = 0
+        while index < UI_WIDGET_MAIN_MENU_FUNCTIONS.len() {
+            if function_index ==
+                UI_WIDGET_MAIN_MENU_FUNCTIONS[index].to_i32() {
+                return true
+            }
+            index += 1
+        }
+    }
+    false
+}
+
+pub fn ui_widget_event_handler_function_valid(function_index: i32,
+                                              count: i32) -> bool {
+    function_index >= 0 && function_index < count
+}
+
+// ui_widget_event_handler_function_name index validity.
+pub fn ui_widget_event_handler_function_name_index(
+    function_index: i32, count: i32) -> i32 {
+    if ui_widget_event_handler_function_valid(function_index, count) {
+        function_index
+    } else { UI_WIDGET_EVENT_HANDLER_NONE }
+}
+
+// PC-menu function index for a menu-manager entry.
+pub fn ui_widget_pc_menu_function_index(index: i32) -> i32 {
+    if index < 0 { UI_WIDGET_EVENT_HANDLER_NONE }
+    else { PC_MENU_FUNCTION_BASE + index }
+}
+
+test "event handler denial rules" {
+    assert !ui_widget_function_denied(true, false, false, true, 300)
+    assert !ui_widget_function_denied(false, true, false, false, 300)
+    assert ui_widget_function_denied(false, false, false, true, 300)
+    assert !ui_widget_function_denied(false, false, false, true, 255)
+    assert !ui_widget_function_denied(false, false, true, true, 41)
+    assert ui_widget_function_denied(false, false, false, true, 41)
+    assert ui_widget_function_denied(false, false, false, true, 87)
+    assert !ui_widget_function_denied(false, false, false, true, 42)
+    assert !ui_widget_function_denied(false, false, false, false, 41)
+    assert ui_widget_function_denied(false, false, false, false, 300)
+    assert !ui_widget_function_denied(false, false, false, true, 0x8000)
+}
+
+test "event handler index helpers" {
+    assert ui_widget_event_handler_function_valid(0, 10)
+    assert !ui_widget_event_handler_function_valid(-1, 10)
+    assert !ui_widget_event_handler_function_valid(10, 10)
+    assert ui_widget_event_handler_function_name_index(9, 10) == 9
+    assert ui_widget_event_handler_function_name_index(10, 10) == -1
+    assert ui_widget_pc_menu_function_index(0) == 256
+    assert ui_widget_pc_menu_function_index(5) == 261
+    assert ui_widget_pc_menu_function_index(-2) == -1
+}
