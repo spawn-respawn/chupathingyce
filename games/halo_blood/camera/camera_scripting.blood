@@ -1,9 +1,10 @@
 namespace chupa.halo
 
 // Scripted camera state machine (port of games/halo/camera/camera_scripting.c
-// and camera_scripting.h). Tag/animation lookups, object queries and frame
-// rendering hooks are supplied by the caller; state, timers, mode transitions
-// and command construction match the C reference.
+// and camera_scripting.h). Scenario camera-point/tag animation/object queries
+// and render-interpolation cut/observer side effects are supplied by the
+// caller; state, timers, mode transitions and command construction match the
+// C reference.
 
 pub const CAMERA_SCRIPT_MODE_POINT: i16 = 0
 pub const CAMERA_SCRIPT_MODE_ANIMATION: i16 = 1

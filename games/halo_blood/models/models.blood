@@ -1,9 +1,14 @@
 namespace chupa.halo
 
-// Model node/marker/rig policy (port of games/halo/models/models.c and
-// models.h). Tag storage, shader definitions, buffers and draw submission
-// stay in the host adapter; node transforms, marker placement, transparent
-// part linking, bounds and LOD selection are pure caller-owned logic.
+// Model node/marker/rig and render-model policy (port of
+// games/halo/models/models.c and models.h). Node transforms, marker
+// placement, transparent part linking, rigid render bounds, LOD selection,
+// render-part command planning, sort-filth linking, powerup-bound updates,
+// marker lookup cache, menu detail cache and screen-box vertex projection
+// are pure caller-owned logic. Tag storage/iteration, shader definition
+// lookup, equipment_defs and model vertex buffers, GPU rasterizer begin/
+// draw/end/submit/debug submission, and the one-shot tag error logger remain
+// explicit host boundaries.
 
 pub const MODELS_MAXIMUM_NODES_PER_MODEL: u32 = 64
 pub const MODELS_MAXIMUM_REGIONS_PER_MODEL: u32 = 32
@@ -460,8 +465,8 @@ pub fn models_build_marker_instances(
 }
 
 fn models_shader_type_is_transparent(shader_type: i16) -> bool {
-    shader_type >= MODELS_SHADER_TYPE_TRANSPARENT_GENERIC &&
-        shader_type <= MODELS_SHADER_TYPE_TRANSPARENT_PLASMA
+    let value = shader_type.to_i32()
+    value == 1 || (value > 4 && value <= 10)
 }
 
 // model_geometry_fix_transparent_part_links: on a one-node model, link the
@@ -722,4 +727,1498 @@ test "models detail level selection honors cutoffs and override" {
     ]
     assert models_find_marker(names, 8, 3, b"BETA") == 1
     assert models_find_marker(names, 8, 3, b"missing") == -1
+}
+
+// ---- complete module additions (converter-scaffolded, hand-corrected) ----
+
+pub const MODELS_MAXIMUM_INSTANCES_PER_MODEL_MARKER: u32 = 32
+pub const MODELS_MAXIMUM_VERTICES_PER_MODEL_GEOMETRY_PART: u32 = 65535
+pub const MODELS_MAXIMUM_TRIANGLES_PER_MODEL_GEOMETRY_PART: u32 = 65535
+pub const MODELS_MAXIMUM_NODES_PER_MODEL_GEOMETRY_PART: u32 = 22
+pub const MODELS_MAXIMUM_PERMUTATIONS_PER_MODEL_REGION: u32 = 32
+pub const MODELS_MAXIMUM_MARKERS_PER_MODEL_REGION_PERMUTATION: u32 = 64
+pub const MODELS_MAXIMUM_FUNCTION_VALUES_PER_MODEL: u32 = 4
+pub const MODELS_MAXIMUM_CHANGE_COLORS_PER_MODEL: u32 = 4
+pub const MODELS_DEFAULT_MAXIMUM_REGIONS_PER_OBJECT: u32 = 8
+pub const MODELS_STUBBS_MAXIMUM_REGIONS_PER_OBJECT: u32 = 16
+pub const MODELS_RASTERIZER_MAXIMUM_NODES_PER_MODEL: u32 = 44
+pub const MODELS_NUMBER_OF_RENDER_MODEL_FLAGS: u32 = 4
+pub const MODELS_NUMBER_OF_RENDER_MODEL_PASSES: u32 = 3
+pub const MODELS_NUMBER_OF_MODEL_GEOMETRY_PART_FLAGS: u32 = 2
+pub const MODELS_NUMBER_OF_RASTERIZER_GEOMETRY_FLAGS: u32 = 9
+pub const MODELS_NUMBER_OF_SHADER_MODEL_FLAGS: u32 = 6
+pub const MODELS_NUMBER_OF_SHADER_TYPES: u32 = 11
+
+pub const MODELS_RENDER_MODEL_IMMEDIATE_BIT: u32 = 1 << 0
+pub const MODELS_RENDER_MODEL_SHADOW_BIT: u32 = 1 << 1
+pub const MODELS_RENDER_MODEL_NO_PLANAR_FOG_BIT: u32 = 1 << 2
+pub const MODELS_RENDER_MODEL_FIRST_PERSON_BIT: u32 = 1 << 3
+pub const MODELS_RENDER_MODEL_PASS_SOLID: i16 = 0
+pub const MODELS_RENDER_MODEL_PASS_DECAL: i16 = 1
+pub const MODELS_RENDER_MODEL_PASS_TRANSPARENT: i16 = 2
+
+pub const MODELS_GEOMETRY_PART_FLAG_STRIPPED: u32 = 1 << 0
+pub const MODELS_GEOMETRY_PART_FLAG_LOCAL_NODES: u32 = 1 << 1
+pub const MODELS_GEOMETRY_PART_FLAG_STRIPPED_BIT: u32 = 1 << 0
+pub const MODELS_GEOMETRY_PART_FLAG_LOCAL_NODES_BIT: u32 = 1 << 1
+
+pub const MODELS_RASTERIZER_GEOMETRY_NO_SORT_FLAG: u32 = 1 << 0
+pub const MODELS_RASTERIZER_GEOMETRY_NO_QUEUE_FLAG: u32 = 1 << 1
+pub const MODELS_RASTERIZER_GEOMETRY_NO_FOG_FLAG: u32 = 1 << 2
+pub const MODELS_RASTERIZER_GEOMETRY_NO_ZBUFFER_FLAG: u32 = 1 << 3
+pub const MODELS_RASTERIZER_GEOMETRY_SKY_FLAG: u32 = 1 << 4
+pub const MODELS_RASTERIZER_GEOMETRY_VIEWSPACE_FLAG: u32 = 1 << 5
+pub const MODELS_RASTERIZER_GEOMETRY_ATMOSPHERIC_FOG_BUT_NO_PLANAR_FOG_FLAG: u32 = 1 << 6
+pub const MODELS_RASTERIZER_GEOMETRY_FIRST_PERSON_FLAG: u32 = 1 << 7
+pub const MODELS_RASTERIZER_GEOMETRY_PARTS_DEFINE_LOCAL_NODES_FLAG: u32 = 1 << 8
+
+pub const MODELS_SHADER_MODEL_DETAIL_AFTER_REFLECTION_FLAG: u32 = 1 << 0
+pub const MODELS_SHADER_MODEL_TWO_SIDED_FLAG: u32 = 1 << 1
+pub const MODELS_SHADER_MODEL_NOT_ALPHA_TESTED_FLAG: u32 = 1 << 2
+pub const MODELS_SHADER_MODEL_ALPHA_BLENDED_DECAL_FLAG: u32 = 1 << 3
+pub const MODELS_SHADER_MODEL_TRUE_ATMOSPHERIC_FOG_FLAG: u32 = 1 << 4
+pub const MODELS_SHADER_MODEL_NOCULL_TWO_SIDED_FLAG: u32 = 1 << 5
+
+pub const MODELS_RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED: i16 = 4
+pub const MODELS_RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED: i16 = 5
+pub const MODELS_TRIANGLE_BUFFER_TYPE_TRIANGLES: i16 = 0
+pub const MODELS_TRIANGLE_BUFFER_TYPE_PRECOMPILED_STRIP: i16 = 1
+
+pub const MODELS_EQUIPMENT_POWERUP_OVER_SHIELD: i16 = 2
+pub const MODELS_EQUIPMENT_POWERUP_ACTIVE_CAMOUFLAGE: i16 = 3
+
+pub const MODELS_RENDER_PART_KIND_DRAW: i16 = 0
+pub const MODELS_RENDER_PART_KIND_SHADOW_DRAW: i16 = 1
+pub const MODELS_RENDER_PART_KIND_DECAL_DRAW: i16 = 2
+pub const MODELS_RENDER_PART_KIND_TRANSPARENT_SUBMIT: i16 = 3
+
+pub const MODELS_DATA_PROBLEM_REGION_PERMUTATION: i32 = 0
+pub const MODELS_DATA_PROBLEM_GEOMETRY: i32 = 1
+pub const MODELS_DATA_PROBLEM_SHADER: i32 = 2
+pub const MODELS_DATA_PROBLEM_NODE_PARENT: i32 = 3
+pub const MODELS_DATA_PROBLEM_NODE_SIBLING: i32 = 4
+pub const MODELS_DATA_PROBLEM_NODE_CHILD: i32 = 5
+pub const MODELS_DATA_PROBLEM_MARKER: i32 = 6
+
+pub const MODELS_MARKER_LOOKUP_COUNT: u32 = 128
+pub const MODELS_MARKER_LOOKUP_HASH: u32 = 2654435761
+
+@repr(C) @derive(Copy)
+pub struct ModelsShaderReference {
+    shader_index: i32,
+    permutation_index: i16,
+    pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsShaderInfo {
+    shader_type: i16,
+    model_flags: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsGeometryPart {
+    flags: u32,
+    shader_index: i16,
+    previous_part_index: i8,
+    next_part_index: i8,
+    centroid_primary_node_index: i16,
+    centroid_secondary_node_index: i16,
+    centroid_primary_node_weight: f32,
+    centroid_secondary_node_weight: f32,
+    centroid: CameraPoint3,
+    vertex_count: i32,
+    triangle_count: i32,
+    triangle_type: i16,
+    pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsGeometry {
+    part_start: i32,
+    part_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsRegionPermutation {
+    geometry_indices: [i16; 5],
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsRegion {
+    permutation_start: i32,
+    permutation_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsRenderSortFilth {
+    group_index: i16,
+    next_part_index: i16,
+    part_index: i16,
+    previous_group_index: i16,
+    next_group_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsRenderPartCommand {
+    kind: i16,
+    pass: i16,
+    region_index: i32,
+    geometry_index: i32,
+    part_index: i32,
+    shader_index: i16,
+    shader_permutation_index: i16,
+    centroid: CameraPoint3,
+    sort_slot: i16,
+    debug_vertices: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsRenderPartsResult {
+    command_count: i32,
+    sort_filth_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsPowerupBounds {
+    powerup_type: i16,
+    pad: i16,
+    model_index: i32,
+    animation_graph_index: i32,
+    render_bounding_radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsDataReportState {
+    keys: [i32; 32],
+    filled: [u8; 32],
+    next_index: i32,
+    report_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsFullModelDetailState {
+    read_at: u32,
+    full: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsCompressedVertex {
+    position: CameraPoint3,
+    nodes: [u8; 2],
+    node_weight: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsScreenBoxPart {
+    flags: u32,
+    shader_valid: u8,
+    pad: u8,
+    shader_type: i16,
+    vertex_start: i32,
+    vertex_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsScreenProjection {
+    world_to_view: CameraMatrix4x3,
+    projection_00: f32,
+    projection_20: f32,
+    projection_11: f32,
+    projection_21: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsMarkerLookupSlot {
+    model_index: i32,
+    name_key: i32,
+    marker_index: i16,
+    pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsMarkerLookupState {
+    slots: [ModelsMarkerLookupSlot; 128],
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsRenderModelDebugFlags {
+    nodes: u8,
+    markers: u8,
+    vertex_counts: u8,
+    index_counts: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsRenderModelDescriptor {
+    model_index: i32,
+    node_list_checksum: u32,
+    detail_cutoff_pixels: [f32; 5],
+    node_count: i32,
+    region_count: i32,
+    geometry_count: i32,
+    shader_count: i32,
+    base_map_scale: [f32; 2],
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsRenderModelPlan {
+    draw: u8,
+    pad: u8,
+    detail_level: i16,
+    node_count: i32,
+    region_permutation_count: i32,
+    geometry_flags: u32,
+    skinning_node_count: i32,
+    centroid: CameraPoint3,
+    radius: f32,
+    base_map_scale: [f32; 2],
+    cortana_hack: u8,
+    immediate: u8,
+    shadow: u8,
+    first_person: u8,
+    debug_nodes: u8,
+    debug_markers: u8,
+    debug_vertex_counts: u8,
+    debug_index_counts: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelsRenderModelCounts {
+    has_unstripped_parts: u8,
+    pad: [u8; 3],
+    vertex_count: i32,
+    index_count: i32,
+    maximum_actual_detail_level_index: i32,
+}
+
+pub fn models_shader_reference_empty() -> ModelsShaderReference {
+    ModelsShaderReference {
+        shader_index: 0, permutation_index: 0, pad: 0,
+    }
+}
+
+pub fn models_shader_info_empty() -> ModelsShaderInfo {
+    ModelsShaderInfo { shader_type: 0, model_flags: 0 }
+}
+
+pub fn models_geometry_part_empty() -> ModelsGeometryPart {
+    ModelsGeometryPart {
+        flags: 0, shader_index: 0, previous_part_index: -1,
+        next_part_index: -1, centroid_primary_node_index: 0,
+        centroid_secondary_node_index: 0,
+        centroid_primary_node_weight: 1.0,
+        centroid_secondary_node_weight: 0.0,
+        centroid: cam_zero_point(), vertex_count: 0, triangle_count: 0,
+        triangle_type: 0, pad: 0,
+    }
+}
+
+pub fn models_geometry_empty() -> ModelsGeometry {
+    ModelsGeometry { part_start: 0, part_count: 0 }
+}
+
+pub fn models_region_permutation_empty() -> ModelsRegionPermutation {
+    ModelsRegionPermutation { geometry_indices: [-1; 5] }
+}
+
+pub fn models_region_empty() -> ModelsRegion {
+    ModelsRegion { permutation_start: 0, permutation_count: 0 }
+}
+
+pub fn models_render_sort_filth_empty() -> ModelsRenderSortFilth {
+    ModelsRenderSortFilth {
+        group_index: -1, next_part_index: -1, part_index: -1,
+        previous_group_index: -1, next_group_index: -1,
+    }
+}
+
+pub fn models_render_part_command_empty() -> ModelsRenderPartCommand {
+    ModelsRenderPartCommand {
+        kind: MODELS_RENDER_PART_KIND_DRAW, pass: 0, region_index: 0,
+        geometry_index: 0, part_index: 0, shader_index: 0,
+        shader_permutation_index: 0, centroid: cam_zero_point(),
+        sort_slot: -1, debug_vertices: 0, pad: [0, 0, 0],
+    }
+}
+
+pub fn models_render_parts_result_empty() -> ModelsRenderPartsResult {
+    ModelsRenderPartsResult { command_count: 0, sort_filth_count: 0 }
+}
+
+pub fn models_powerup_bounds_empty() -> ModelsPowerupBounds {
+    ModelsPowerupBounds {
+        powerup_type: 0, pad: 0, model_index: -1,
+        animation_graph_index: -1, render_bounding_radius: 0.0,
+    }
+}
+
+pub fn models_data_report_state_empty() -> ModelsDataReportState {
+    ModelsDataReportState {
+        keys: [-1; 32], filled: [0; 32], next_index: 0, report_count: 0,
+    }
+}
+
+pub fn models_full_model_detail_state_empty()
+    -> ModelsFullModelDetailState {
+    ModelsFullModelDetailState { read_at: 0xffffffffu32, full: 0, pad: [0, 0, 0] }
+}
+
+pub fn models_compressed_vertex_empty() -> ModelsCompressedVertex {
+    ModelsCompressedVertex {
+        position: cam_zero_point(), nodes: [0, 0], node_weight: 0,
+    }
+}
+
+pub fn models_screen_box_part_empty() -> ModelsScreenBoxPart {
+    ModelsScreenBoxPart {
+        flags: 0, shader_valid: 0, pad: 0, shader_type: 0,
+        vertex_start: 0, vertex_count: 0,
+    }
+}
+
+pub fn models_screen_projection_empty() -> ModelsScreenProjection {
+    ModelsScreenProjection {
+        world_to_view: cam_matrix4x3_from_point_and_vectors(cam_zero_point(),
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)),
+        projection_00: 0.0, projection_20: 0.0, projection_11: 0.0,
+        projection_21: 0.0,
+    }
+}
+
+pub fn models_marker_lookup_state_empty() -> ModelsMarkerLookupState {
+    ModelsMarkerLookupState {
+        slots: [ModelsMarkerLookupSlot {
+            model_index: -1, name_key: 0, marker_index: 0, pad: 0,
+        }; 128],
+    }
+}
+
+pub fn models_render_model_debug_flags_empty()
+    -> ModelsRenderModelDebugFlags {
+    ModelsRenderModelDebugFlags {
+        nodes: 0, markers: 0, vertex_counts: 0, index_counts: 0,
+    }
+}
+
+pub fn models_render_model_descriptor_empty()
+    -> ModelsRenderModelDescriptor {
+    ModelsRenderModelDescriptor {
+        model_index: -1, node_list_checksum: 0,
+        detail_cutoff_pixels: [0.0; 5], node_count: 0, region_count: 0,
+        geometry_count: 0, shader_count: 0, base_map_scale: [1.0, 1.0],
+    }
+}
+
+pub fn models_render_model_plan_empty() -> ModelsRenderModelPlan {
+    ModelsRenderModelPlan {
+        draw: 0, pad: 0, detail_level: 0, node_count: 0,
+        region_permutation_count: 0, geometry_flags: 0,
+        skinning_node_count: 0, centroid: cam_zero_point(), radius: 0.0,
+        base_map_scale: [1.0, 1.0], cortana_hack: 0, immediate: 0,
+        shadow: 0, first_person: 0, debug_nodes: 0, debug_markers: 0,
+        debug_vertex_counts: 0, debug_index_counts: 0,
+    }
+}
+
+pub fn models_render_model_counts_empty() -> ModelsRenderModelCounts {
+    ModelsRenderModelCounts {
+        has_unstripped_parts: 0, pad: [0, 0, 0], vertex_count: 0,
+        index_count: 0, maximum_actual_detail_level_index: 0,
+    }
+}
+
+// shader_type_is_valid_for_model / shader_type_is_transparent parity.
+pub fn models_shader_type_is_valid_for_model(shader_type: i16) -> bool {
+    shader_type >= MODELS_SHADER_TYPE_ENVIRONMENT &&
+        shader_type <= MODELS_SHADER_TYPE_TRANSPARENT_PLASMA
+}
+
+pub fn models_shader_type_is_transparent_type(shader_type: i16) -> bool {
+    models_shader_type_is_transparent(shader_type)
+}
+
+// render_model_parts: converts the model's region/permutation/geometry/part
+// walk into ordered draw/submit commands. The rasterizer's actual model draw,
+// transparent submit, debug vertex overlay and sort record group indexing are
+// host boundaries; host fills ModelsRenderSortFilth.group_index from each
+// transparent submission and then calls models_render_sort_filth_link.
+pub fn models_render_model_parts(
+    regions: [ModelsRegion], permutations: [ModelsRegionPermutation],
+    geometries: [ModelsGeometry], parts: [ModelsGeometryPart],
+    shader_references: [ModelsShaderReference],
+    shader_infos: [ModelsShaderInfo],
+    region_permutation_indices: [i16], region_permutation_count: i32,
+    node_matrices: [CameraMatrix4x3], node_matrix_count: i32,
+    geometry_detail_level_index: i32,
+    forced_shader_permutation_index: i16, flags: u32,
+    render_no_geometry: bool,
+    mut commands: [ModelsRenderPartCommand],
+    mut sort_filth: [ModelsRenderSortFilth]) -> ModelsRenderPartsResult {
+    let immediate = (flags & MODELS_RENDER_MODEL_IMMEDIATE_BIT) != 0
+    let shadow = (flags & MODELS_RENDER_MODEL_SHADOW_BIT) != 0
+    let last_pass = if shadow {
+        MODELS_RENDER_MODEL_PASS_SOLID
+    } else { MODELS_RENDER_MODEL_PASS_TRANSPARENT }
+    let mut_command_count: i32 = 0
+    let mut_sort_count: i32 = 0
+    let pass: i16 = MODELS_RENDER_MODEL_PASS_SOLID
+    while pass <= last_pass {
+        let mut_pass_sort_count: i32 = 0
+        let mut_region_count = if regions.len().to_i32() < region_permutation_count {
+            regions.len().to_i32()
+        } else { region_permutation_count }
+        if mut_region_count < 0 { mut_region_count = 0 }
+        let region_index: i32 = 0
+        while region_index < mut_region_count {
+            if region_index.to_u64() >= region_permutation_indices.len() {
+                break
+            }
+            let model_region = regions[region_index.to_u64()]
+            let permutation_index = region_permutation_indices[region_index.to_u64()]
+            if permutation_index != -1 {
+                let permutation_slot = model_region.permutation_start +
+                    permutation_index.to_i32()
+                if permutation_index < 0 ||
+                    permutation_index.to_i32() >= model_region.permutation_count ||
+                    model_region.permutation_start < 0 ||
+                    permutation_slot < 0 ||
+                    permutation_slot.to_u64() >= permutations.len() {
+                    region_index += 1
+                    continue
+                }
+                let permutation = permutations[permutation_slot.to_u64()]
+                let geometry_index = if geometry_detail_level_index >= 0 &&
+                    geometry_detail_level_index < 5 {
+                    permutation.geometry_indices[geometry_detail_level_index.to_u64()]
+                } else { -1 }
+                if geometry_index != -1 {
+                    if geometry_index < 0 ||
+                        geometry_index.to_u64() >= geometries.len() {
+                        region_index += 1
+                        continue
+                    }
+                    if !render_no_geometry {
+                        let geometry = geometries[geometry_index.to_u64()]
+                        let part_index: i32 = 0
+                        while part_index < geometry.part_count {
+                            let part_slot = geometry.part_start + part_index
+                            if part_slot < 0 ||
+                                part_slot.to_u64() >= parts.len() {
+                                part_index += 1
+                                continue
+                            }
+                            let part = parts[part_slot.to_u64()]
+                            if part.shader_index >= 0 &&
+                                part.shader_index.to_u64() <
+                                    shader_references.len() &&
+                                part.shader_index.to_u64() < shader_infos.len() {
+                                let shader_reference =
+                                    shader_references[part.shader_index.to_u64()]
+                                let shader_info =
+                                    shader_infos[part.shader_index.to_u64()]
+                                if models_shader_type_is_valid_for_model(
+                                        shader_info.shader_type) &&
+                                    (part.flags &
+                                        MODELS_PART_FLAG_STRIPPED_BIT) == 0 {
+                                    let shader_permutation =
+                                        if forced_shader_permutation_index != 0 {
+                                            forced_shader_permutation_index
+                                        } else {
+                                            shader_reference.permutation_index
+                                        }
+                                    if models_shader_type_is_transparent(
+                                            shader_info.shader_type) {
+                                        if pass ==
+                                            MODELS_RENDER_MODEL_PASS_TRANSPARENT &&
+                                            mut_command_count.to_u64() <
+                                                commands.len() {
+                                            let centroid_node_index =
+                                                if part.centroid_primary_node_index >= 0 &&
+                                                   part.centroid_primary_node_index <
+                                                       node_matrix_count.to_i16() &&
+                                                   part.centroid_primary_node_index.to_u64() <
+                                                       node_matrices.len() {
+                                                    part.centroid_primary_node_index
+                                                } else { 0 }
+                                            let centroid = if
+                                                centroid_node_index >= 0 &&
+                                                centroid_node_index.to_u64() <
+                                                    node_matrices.len() {
+                                                cam_matrix4x3_transform_point(
+                                                    node_matrices[centroid_node_index.to_u64()],
+                                                    part.centroid)
+                                            } else { part.centroid }
+                                            let mut_sort_slot: i16 = -1
+                                            if mut_pass_sort_count.to_u64() <
+                                                sort_filth.len() &&
+                                                mut_pass_sort_count <
+                                                    MODELS_MAXIMUM_PARTS_PER_MODEL_GEOMETRY.to_i32() {
+                                                if !immediate &&
+                                                    (part.next_part_index > 0 ||
+                                                     part.previous_part_index >= 0) {
+                                                    sort_filth[mut_pass_sort_count.to_u64()] =
+                                                        ModelsRenderSortFilth {
+                                                            group_index: -1,
+                                                            next_part_index: part.next_part_index.to_i16(),
+                                                            part_index: part_index.to_i16(),
+                                                            previous_group_index: -1,
+                                                            next_group_index: -1,
+                                                        }
+                                                    mut_sort_slot =
+                                                        mut_pass_sort_count.to_i16()
+                                                    mut_pass_sort_count += 1
+                                                }
+                                            }
+                                            commands[mut_command_count.to_u64()] =
+                                                ModelsRenderPartCommand {
+                                                    kind: MODELS_RENDER_PART_KIND_TRANSPARENT_SUBMIT,
+                                                    pass: pass,
+                                                    region_index: region_index,
+                                                    geometry_index: geometry_index.to_i32(),
+                                                    part_index: part_index,
+                                                    shader_index: part.shader_index,
+                                                    shader_permutation_index: shader_permutation,
+                                                    centroid: centroid,
+                                                    sort_slot: mut_sort_slot,
+                                                    debug_vertices: 0,
+                                                    pad: [0, 0, 0],
+                                                }
+                                            mut_command_count += 1
+                                        }
+                                    } else if shader_info.shader_type ==
+                                            MODELS_SHADER_TYPE_MODEL &&
+                                        (shader_info.model_flags.to_u32() &
+                                         MODELS_SHADER_MODEL_ALPHA_BLENDED_DECAL_FLAG) != 0 {
+                                        if pass ==
+                                            MODELS_RENDER_MODEL_PASS_DECAL &&
+                                            mut_command_count.to_u64() <
+                                                commands.len() {
+                                            commands[mut_command_count.to_u64()] =
+                                                ModelsRenderPartCommand {
+                                                    kind: MODELS_RENDER_PART_KIND_DECAL_DRAW,
+                                                    pass: pass,
+                                                    region_index: region_index,
+                                                    geometry_index: geometry_index.to_i32(),
+                                                    part_index: part_index,
+                                                    shader_index: part.shader_index,
+                                                    shader_permutation_index: shader_permutation,
+                                                    centroid: part.centroid,
+                                                    sort_slot: -1,
+                                                    debug_vertices: 0,
+                                                    pad: [0, 0, 0],
+                                                }
+                                            mut_command_count += 1
+                                        }
+                                    } else if pass ==
+                                        MODELS_RENDER_MODEL_PASS_SOLID &&
+                                        mut_command_count.to_u64() <
+                                            commands.len() {
+                                        commands[mut_command_count.to_u64()] =
+                                            ModelsRenderPartCommand {
+                                                kind: if shadow {
+                                                    MODELS_RENDER_PART_KIND_SHADOW_DRAW
+                                                } else {
+                                                    MODELS_RENDER_PART_KIND_DRAW
+                                                },
+                                                pass: pass,
+                                                region_index: region_index,
+                                                geometry_index: geometry_index.to_i32(),
+                                                part_index: part_index,
+                                                shader_index: part.shader_index,
+                                                shader_permutation_index: shader_permutation,
+                                                centroid: part.centroid,
+                                                sort_slot: -1,
+                                                debug_vertices: if shadow { 0 } else { 1 },
+                                                pad: [0, 0, 0],
+                                            }
+                                        mut_command_count += 1
+                                    }
+                                }
+                            }
+                            part_index += 1
+                        }
+                    }
+                }
+            }
+            region_index += 1
+        }
+        if pass == MODELS_RENDER_MODEL_PASS_TRANSPARENT {
+            mut_sort_count = mut_pass_sort_count
+        }
+        pass += 1
+    }
+    ModelsRenderPartsResult {
+        command_count: mut_command_count,
+        sort_filth_count: mut_sort_count,
+    }
+}
+
+// render_model_parts' trailing link: for each sort filth entry whose next part
+// is a later sort filth entry, write the next entry's group into the earlier
+// entry and the earlier group into the later's previous-group field.
+pub fn models_render_sort_filth_link(mut filth: [ModelsRenderSortFilth],
+                                     count: i32) {
+    let limit = if count < 0 { 0 } else if
+        count.to_u64() > filth.len() { filth.len().to_i32() } else { count }
+    let i: i32 = 0
+    while i < limit {
+        let j: i32 = 0
+        while j < limit {
+            if filth[i.to_u64()].next_part_index ==
+                filth[j.to_u64()].part_index &&
+                filth[i.to_u64()].next_part_index > 0 {
+                let i_group = filth[i.to_u64()].group_index
+                let j_group = filth[j.to_u64()].group_index
+                filth[i.to_u64()].next_group_index = j_group
+                filth[j.to_u64()].previous_group_index = i_group
+                break
+            }
+            j += 1
+        }
+        i += 1
+    }
+}
+
+// models_fix_powerup_render_bounds: the tag iterator and model vertex
+// decoding are host work; this applies the C condition and derived radius
+// update to one equipment definition row.
+pub fn models_fix_powerup_render_bounds(
+    mut equipment: ModelsPowerupBounds, rigid_radius_valid: bool,
+    radius: f32) -> bool {
+    if (equipment.powerup_type ==
+            MODELS_EQUIPMENT_POWERUP_OVER_SHIELD ||
+        equipment.powerup_type ==
+            MODELS_EQUIPMENT_POWERUP_ACTIVE_CAMOUFLAGE) &&
+        equipment.model_index != -1 &&
+        equipment.animation_graph_index == -1 &&
+        rigid_radius_valid && radius > equipment.render_bounding_radius {
+        equipment.render_bounding_radius = radius
+        return true
+    }
+    false
+}
+
+pub fn models_data_report_once(mut state: ModelsDataReportState,
+                               data_key: i32) -> bool {
+    let index: i32 = 0
+    while index < 32 {
+        if state.filled[index.to_u64()] != 0 &&
+            state.keys[index.to_u64()] == data_key {
+            return false
+        }
+        index += 1
+    }
+    if state.report_count >= 128 { return false }
+    state.report_count += 1
+    state.keys[state.next_index.to_u64()] = data_key
+    state.filled[state.next_index.to_u64()] = 1
+    state.next_index = (state.next_index + 1) % 32
+    true
+}
+
+pub fn models_data_report_reset(mut state: ModelsDataReportState) {
+    state.keys = [-1; 32]
+    state.filled = [0; 32]
+    state.next_index = 0
+    state.report_count = 0
+}
+
+// model_data_error: returns true when the host should emit the one-shot
+// model data error for data_key and problem code.
+pub fn models_model_data_error(mut state: ModelsDataReportState,
+                               data_key: i32, problem: i32) -> bool {
+    let _ = problem
+    models_data_report_once(mut state, data_key)
+}
+
+// full_model_detail's config_change/read cache.
+pub fn models_full_model_detail(mut state: ModelsFullModelDetailState,
+                                config_changes: u32,
+                                config_boolean: bool) -> bool {
+    if state.read_at != config_changes {
+        state.read_at = config_changes
+        state.full = if config_boolean { 1 } else { 0 }
+    }
+    state.full != 0
+}
+
+pub fn models_marker_lookups_forget(mut state: ModelsMarkerLookupState) {
+    state.slots = [ModelsMarkerLookupSlot {
+        model_index: -1, name_key: 0, marker_index: 0, pad: 0,
+    }; 128]
+}
+
+fn models_marker_lookup_slot(model_index: i32, name_key: i32) -> u32 {
+    let mixed = model_index.to_u32().wrapping_mul(MODELS_MARKER_LOOKUP_HASH) ^
+        (name_key.to_u32() >> 2)
+    mixed % MODELS_MARKER_LOOKUP_COUNT
+}
+
+pub fn models_marker_lookup_get(state: ModelsMarkerLookupState,
+                                model_index: i32, name_key: i32,
+                                marker_names: [u8], stride: u64,
+                                marker_count: i32, target: [u8]) -> i16 {
+    let slot = models_marker_lookup_slot(model_index, name_key).to_u64()
+    if state.slots[slot].model_index == model_index &&
+        state.slots[slot].name_key == name_key {
+        let remembered = state.slots[slot].marker_index.to_i32()
+        if remembered >= 0 && remembered < marker_count &&
+            stride > 0 {
+            let start = remembered.to_u64() * stride
+            if start + stride <= marker_names.len() {
+                let candidate = marker_names[start..start + stride]
+                if models_cstring_compare_ci(target, candidate) == 0 {
+                    return remembered.to_i16()
+                }
+            }
+        }
+    }
+    -1
+}
+
+pub fn models_marker_lookup_remember(mut state: ModelsMarkerLookupState,
+                                     model_index: i32, name_key: i32,
+                                     marker_index: i16) {
+    let slot = models_marker_lookup_slot(model_index, name_key).to_u64()
+    state.slots[slot] = ModelsMarkerLookupSlot {
+        model_index: model_index, name_key: name_key,
+        marker_index: marker_index, pad: 0,
+    }
+}
+
+pub fn models_find_marker_cached(mut state: ModelsMarkerLookupState,
+                                 model_index: i32, name_key: i32,
+                                 marker_names: [u8], stride: u64,
+                                 marker_count: i32, target: [u8]) -> i32 {
+    let cached = models_marker_lookup_get(state, model_index, name_key,
+        marker_names, stride, marker_count, target)
+    if cached >= 0 { return cached.to_i32() }
+    let found = models_find_marker(marker_names, stride, marker_count,
+        target)
+    if found >= 0 {
+        models_marker_lookup_remember(mut state, model_index, name_key,
+            found.to_i16())
+    }
+    found
+}
+
+pub fn models_get_marker_by_name(
+    marker_names: [u8], marker_name_stride: u64, marker_count: i32,
+    target: [u8], marker_instances: [ModelsMarkerInstance],
+    instance_start: i32, instance_count: i32,
+    region_permutations: [u8], use_region_permutations: bool,
+    node_remapping: [i16], use_node_remapping: bool, node_count: i32,
+    node_matrices: [CameraMatrix4x3], mirrored: bool,
+    mut markers: [ModelsObjectMarker], maximum_marker_count: i32) -> i32 {
+    let marker_index = models_find_marker(marker_names, marker_name_stride,
+        marker_count, target)
+    if marker_index < 0 { return 0 }
+    models_build_marker_instances(marker_instances, instance_start,
+        instance_count, region_permutations, use_region_permutations,
+        node_remapping, use_node_remapping, node_count, node_matrices,
+        mirrored, mut markers, maximum_marker_count)
+}
+
+pub fn models_get_default_inverse_matrix(
+    inverse_matrices: [CameraMatrix4x3], node_index: i16)
+    -> (bool, CameraMatrix4x3) {
+    if node_index < 0 || node_index.to_u64() >= inverse_matrices.len() {
+        return (false, models_matrix4x3_from_point_and_quaternion(
+            cam_zero_point(), models_identity_quaternion()))
+    }
+    (true, inverse_matrices[node_index.to_u64()])
+}
+
+// model_geometry_part_build_tangent_matrices has an empty body in the C
+// reference; model_build_tangent_matrices just visits every part. Tangent
+// matrices are produced by the host geometry upload in this port.
+pub fn models_geometry_part_build_tangent_matrices() {
+}
+
+pub fn models_build_tangent_matrices(parts: [ModelsGeometryPart]) -> i32 {
+    let index: u64 = 0
+    while index < parts.len() {
+        models_geometry_part_build_tangent_matrices()
+        index += 1
+    }
+    index.to_i32()
+}
+
+// model_rigid_render_radius's per-part buffer gate. Returns 0 for a stripped
+// part (skipped), 1 for an eligible part and -1 for an invalid part.
+pub fn models_rigid_render_radius_part_check(
+    part_flags: u32, has_hardware_format: bool, offset: i32, count: i32,
+    vertex_type: i16) -> i32 {
+    if (part_flags & MODELS_PART_FLAG_STRIPPED_BIT) != 0 { return 0 }
+    if (part_flags & MODELS_PART_FLAG_LOCAL_NODES_BIT) != 0 ||
+        !has_hardware_format || offset != 0 || count <= 0 ||
+        count.to_u32() > MODELS_MAXIMUM_VERTICES_PER_MODEL_GEOMETRY_PART ||
+        (vertex_type != MODELS_RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED &&
+         vertex_type != MODELS_RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED) {
+        return -1
+    }
+    1
+}
+
+// model_screen_box_grow: grows a projection-space box by every selected
+// part's skinned compressed vertices. The frustum's projection matrix and
+// world_to_view are passed through ModelsScreenProjection so this geometry
+// policy stays independent of render_cameras. The caller supplies node_matrices
+// and initial box; a false return means the caller takes the whole screen.
+pub fn models_screen_box_grow(
+    parts: [ModelsScreenBoxPart], vertices: [ModelsCompressedVertex],
+    node_matrices: [CameraMatrix4x3], node_count: i32,
+    projection: ModelsScreenProjection, scale: f32, all_parts: bool,
+    mut box: [f32; 4]) -> bool {
+    let part_index: u64 = 0
+    while part_index < parts.len() {
+        let part = parts[part_index]
+        if (part.flags & MODELS_PART_FLAG_STRIPPED_BIT) == 0 &&
+            part.shader_valid != 0 &&
+            (all_parts ||
+             models_shader_type_is_transparent(part.shader_type)) {
+            if part.vertex_count <= 0 { return false }
+            if part.vertex_start < 0 ||
+                (part.vertex_start + part.vertex_count).to_u64() >
+                    vertices.len() {
+                return false
+            }
+            let vertex_index: i32 = 0
+            while vertex_index < part.vertex_count {
+                let vertex = vertices[(part.vertex_start +
+                    vertex_index).to_u64()]
+                let node_index0 = vertex.nodes[0].to_i32() / 3
+                let node_index1 = vertex.nodes[1].to_i32() / 3
+                if node_index0 < 0 || node_index1 < 0 ||
+                    node_index0 >= node_count || node_index1 >= node_count ||
+                    node_index0.to_u64() >= node_matrices.len() ||
+                    node_index1.to_u64() >= node_matrices.len() {
+                    return false
+                }
+                let weight0 = vertex.node_weight.to_f32() * (1.0 / 32767.0)
+                let weight1 = 1.0 - weight0
+                let point0 = cam_matrix4x3_transform_point(
+                    node_matrices[node_index0.to_u64()], vertex.position)
+                let point1 = cam_matrix4x3_transform_point(
+                    node_matrices[node_index1.to_u64()], vertex.position)
+                let point = CameraPoint3 {
+                    x: point0.x * weight0 + point1.x * weight1,
+                    y: point0.y * weight0 + point1.y * weight1,
+                    z: point0.z * weight0 + point1.z * weight1,
+                }
+                let view_point = cam_matrix4x3_transform_point(
+                    projection.world_to_view, point)
+                if view_point.z > -0.001 { return false }
+                let mut_x = (projection.projection_00 * view_point.x +
+                    projection.projection_20 * view_point.z) / -view_point.z
+                let mut_y = (projection.projection_11 * view_point.y +
+                    projection.projection_21 * view_point.z) / -view_point.z
+                mut_x = mut_x * scale -
+                    (1.0 - scale) * projection.projection_20
+                mut_y = -(mut_y * scale -
+                    (1.0 - scale) * projection.projection_21)
+                if mut_x < box[0] { box[0] = mut_x }
+                if mut_y < box[1] { box[1] = mut_y }
+                if mut_x > box[2] { box[2] = mut_x }
+                if mut_y > box[3] { box[3] = mut_y }
+                vertex_index += 1
+            }
+        }
+        part_index += 1
+    }
+    true
+}
+
+fn models_set_flag(flags: u32, mask: u32, enabled: bool) -> u32 {
+    if enabled { flags | mask } else { flags & (0xffffffffu32 ^ mask) }
+}
+
+pub fn models_render_model_geometry_flags(flags: u32,
+                                          halo3_mode_sky_depth: bool) -> u32 {
+    let mut_geometry_flags = if (flags & MODELS_RENDER_MODEL_IMMEDIATE_BIT) != 0 {
+        let immediate_flags = MODELS_RASTERIZER_GEOMETRY_NO_SORT_FLAG |
+            MODELS_RASTERIZER_GEOMETRY_NO_QUEUE_FLAG |
+            MODELS_RASTERIZER_GEOMETRY_NO_FOG_FLAG |
+            MODELS_RASTERIZER_GEOMETRY_NO_ZBUFFER_FLAG |
+            MODELS_RASTERIZER_GEOMETRY_SKY_FLAG
+        if halo3_mode_sky_depth {
+            models_set_flag(immediate_flags,
+                MODELS_RASTERIZER_GEOMETRY_NO_ZBUFFER_FLAG, false)
+        } else { immediate_flags }
+    } else { 0 }
+    mut_geometry_flags = models_set_flag(mut_geometry_flags,
+        MODELS_RASTERIZER_GEOMETRY_ATMOSPHERIC_FOG_BUT_NO_PLANAR_FOG_FLAG,
+        (flags & MODELS_RENDER_MODEL_NO_PLANAR_FOG_BIT) != 0)
+    models_set_flag(mut_geometry_flags,
+        MODELS_RASTERIZER_GEOMETRY_FIRST_PERSON_FLAG,
+        (flags & MODELS_RENDER_MODEL_FIRST_PERSON_BIT) != 0)
+}
+
+pub fn models_render_model_region_permutation_count(
+    has_region_permutation_indices: bool, stubbs_mode_active: bool) -> i32 {
+    if has_region_permutation_indices {
+        if stubbs_mode_active {
+            MODELS_STUBBS_MAXIMUM_REGIONS_PER_OBJECT.to_i32()
+        } else { MODELS_DEFAULT_MAXIMUM_REGIONS_PER_OBJECT.to_i32() }
+    } else { MODELS_MAXIMUM_REGIONS_PER_MODEL.to_i32() }
+}
+
+pub fn models_render_model_cortana_hack(node_list_checksum: u32,
+                                        scenario_cortana_hack: bool) -> bool {
+    node_list_checksum.to_i32() == MODELS_CORTANA_MODEL_NODE_LIST_CHECKSUM &&
+        scenario_cortana_hack
+}
+
+pub fn models_render_model_relative_node_matrices(
+    node_matrices: [CameraMatrix4x3], inverse_matrices: [CameraMatrix4x3],
+    has_node_matrices: bool, world_to_view: CameraMatrix4x3,
+    node_count: i32, mut relative_node_matrices: [CameraMatrix4x3]) -> i32 {
+    let mut_count = if node_count < 0 { 0 } else if
+        node_count.to_u32() > MODELS_MAXIMUM_NODES_PER_MODEL {
+        MODELS_MAXIMUM_NODES_PER_MODEL.to_i32()
+    } else { node_count }
+    if mut_count.to_u64() > relative_node_matrices.len() {
+        mut_count = relative_node_matrices.len().to_i32()
+    }
+    let node_index: i32 = 0
+    while node_index < mut_count {
+        if has_node_matrices {
+            if node_index.to_u64() < node_matrices.len() &&
+                node_index.to_u64() < inverse_matrices.len() {
+                relative_node_matrices[node_index.to_u64()] =
+                    cam_matrix4x3_multiply(
+                        node_matrices[node_index.to_u64()],
+                        inverse_matrices[node_index.to_u64()])
+            }
+        } else {
+            relative_node_matrices[node_index.to_u64()] = world_to_view
+        }
+        node_index += 1
+    }
+    mut_count
+}
+
+// render_model's pure plan: LOD selection, node/region counts, geometry flags,
+// centroid fallback and debug switches. Rasterizer begin/end/part submission
+// and profile/perf counters remain host boundaries.
+pub fn models_render_model_plan(
+    descriptor: ModelsRenderModelDescriptor,
+    level_of_detail_pixels: f32, has_node_matrices: bool,
+    has_region_permutation_indices: bool, stubbs_mode_active: bool,
+    scenario_cortana_hack: bool, full_model_detail: bool,
+    debug_model_lod: i32, flags: u32, halo3_mode_sky_depth: bool,
+    has_centroid: bool, centroid: CameraPoint3,
+    node_matrix_position: CameraPoint3, radius: f32,
+    custom_edition: bool,
+    debug_flags: ModelsRenderModelDebugFlags) -> ModelsRenderModelPlan {
+    let shadow = (flags & MODELS_RENDER_MODEL_SHADOW_BIT) != 0
+    let immediate = (flags & MODELS_RENDER_MODEL_IMMEDIATE_BIT) != 0
+    let first_person = (flags & MODELS_RENDER_MODEL_FIRST_PERSON_BIT) != 0
+    let mut_node_count = if descriptor.node_count < 0 { 0 } else if
+        descriptor.node_count.to_u32() > MODELS_MAXIMUM_NODES_PER_MODEL {
+        MODELS_MAXIMUM_NODES_PER_MODEL.to_i32()
+    } else { descriptor.node_count }
+    let draw = level_of_detail_pixels >= descriptor.detail_cutoff_pixels[0] ||
+        shadow
+    let detail_level = models_select_detail_level(
+        descriptor.detail_cutoff_pixels, level_of_detail_pixels,
+        full_model_detail, debug_model_lod)
+    let region_permutation_count =
+        models_render_model_region_permutation_count(
+            has_region_permutation_indices, stubbs_mode_active)
+    let geometry_flags = models_render_model_geometry_flags(flags,
+        halo3_mode_sky_depth)
+    let skinning_node_count = if custom_edition {
+        if mut_node_count > MODELS_RASTERIZER_MAXIMUM_NODES_PER_MODEL.to_i32() - 1 {
+            MODELS_RASTERIZER_MAXIMUM_NODES_PER_MODEL.to_i32() - 1
+        } else { mut_node_count }
+    } else { mut_node_count }
+    let resolved_centroid = if has_centroid {
+        centroid
+    } else { node_matrix_position }
+    ModelsRenderModelPlan {
+        draw: if draw { 1 } else { 0 },
+        pad: 0,
+        detail_level: detail_level.to_i16(),
+        node_count: mut_node_count,
+        region_permutation_count: region_permutation_count,
+        geometry_flags: geometry_flags,
+        skinning_node_count: skinning_node_count,
+        centroid: resolved_centroid,
+        radius: radius,
+        base_map_scale: descriptor.base_map_scale,
+        cortana_hack: if models_render_model_cortana_hack(
+            descriptor.node_list_checksum, scenario_cortana_hack) { 1 } else { 0 },
+        immediate: if immediate { 1 } else { 0 },
+        shadow: if shadow { 1 } else { 0 },
+        first_person: if first_person { 1 } else { 0 },
+        debug_nodes: if !shadow && debug_flags.nodes != 0 { 1 } else { 0 },
+        debug_markers: if !shadow && debug_flags.markers != 0 { 1 } else { 0 },
+        debug_vertex_counts: if !shadow && debug_flags.vertex_counts != 0 { 1 } else { 0 },
+        debug_index_counts: if !shadow && debug_flags.index_counts != 0 { 1 } else { 0 },
+    }
+}
+
+pub fn models_render_model_debug_lod_pixels(
+    projection: ModelsScreenProjection,
+    projection_world_to_screen_j: f32, centroid: CameraPoint3,
+    level_of_detail_pixels: f32) -> f32 {
+    let distance = std.f32.abs(
+        projection.world_to_view.forward.k * centroid.x +
+        projection.world_to_view.left.k * centroid.y +
+        projection.world_to_view.up.k * centroid.z +
+        projection.world_to_view.position.z)
+    if projection_world_to_screen_j == 0.0 { return 0.0 }
+    distance / projection_world_to_screen_j * level_of_detail_pixels * 0.5
+}
+
+// debug vertex/index count pass and actual-LOD selection.
+pub fn models_render_model_counts(
+    regions: [ModelsRegion], permutations: [ModelsRegionPermutation],
+    geometries: [ModelsGeometry], parts: [ModelsGeometryPart],
+    region_permutation_indices: [i16], region_permutation_count: i32,
+    geometry_detail_level_index: i32) -> ModelsRenderModelCounts {
+    let mut_counts = models_render_model_counts_empty()
+    mut_counts.maximum_actual_detail_level_index =
+        geometry_detail_level_index
+    let mut_region_count = if regions.len().to_i32() < region_permutation_count {
+        regions.len().to_i32()
+    } else { region_permutation_count }
+    if mut_region_count < 0 { mut_region_count = 0 }
+    let region_index: i32 = 0
+    while region_index < mut_region_count {
+        if region_index.to_u64() >= region_permutation_indices.len() { break }
+        let model_region = regions[region_index.to_u64()]
+        let permutation_index = region_permutation_indices[region_index.to_u64()]
+        let permutation_slot = model_region.permutation_start +
+            permutation_index.to_i32()
+        if permutation_index >= 0 &&
+            permutation_index.to_i32() < model_region.permutation_count &&
+            model_region.permutation_start >= 0 && permutation_slot >= 0 &&
+            permutation_slot.to_u64() < permutations.len() {
+            let permutation = permutations[permutation_slot.to_u64()]
+            if geometry_detail_level_index >= 0 &&
+                geometry_detail_level_index < 5 {
+                let mut_actual = geometry_detail_level_index + 1
+                while mut_actual < 5 &&
+                    permutation.geometry_indices[mut_actual.to_u64()] ==
+                        permutation.geometry_indices[geometry_detail_level_index.to_u64()] {
+                    mut_actual += 1
+                }
+                if mut_actual > 0 { mut_actual -= 1 }
+                if mut_actual < 0 { mut_actual = 0 }
+                if mut_actual > 4 { mut_actual = 4 }
+                if mut_actual > mut_counts.maximum_actual_detail_level_index {
+                    mut_counts.maximum_actual_detail_level_index = mut_actual
+                }
+                let geometry_index =
+                    permutation.geometry_indices[geometry_detail_level_index.to_u64()]
+                if geometry_index >= 0 &&
+                    geometry_index.to_u64() < geometries.len() {
+                    let geometry = geometries[geometry_index.to_u64()]
+                    let part_index: i32 = 0
+                    while part_index < geometry.part_count {
+                        let part_slot = geometry.part_start + part_index
+                        if part_slot >= 0 &&
+                            part_slot.to_u64() < parts.len() {
+                            let part = parts[part_slot.to_u64()]
+                            mut_counts.vertex_count += part.vertex_count
+                            if part.triangle_type ==
+                                MODELS_TRIANGLE_BUFFER_TYPE_TRIANGLES {
+                                mut_counts.index_count +=
+                                    3 * part.triangle_count
+                                mut_counts.has_unstripped_parts = 1
+                            } else if part.triangle_type ==
+                                MODELS_TRIANGLE_BUFFER_TYPE_PRECOMPILED_STRIP {
+                                mut_counts.index_count +=
+                                    part.triangle_count + 2
+                            }
+                        }
+                        part_index += 1
+                    }
+                }
+            }
+        }
+        region_index += 1
+    }
+    mut_counts
+}
+
+pub fn models_render_model_marker_debug_visible(
+    instance: ModelsMarkerInstance, region_permutations: [u8],
+    region_permutation_count: i32, node_count: i32) -> bool {
+    instance.region_index.to_i32() < region_permutation_count &&
+        instance.node_index.to_i32() < node_count &&
+        instance.region_index.to_u64() < region_permutations.len() &&
+        region_permutations[instance.region_index.to_u64()] ==
+            instance.permutation_index
+}
+
+test "models render parts plans solid decal transparent passes" {
+    let regions: [ModelsRegion; 1] = [
+        ModelsRegion { permutation_start: 0, permutation_count: 1 },
+    ]
+    let permutations: [ModelsRegionPermutation; 1] = [
+        ModelsRegionPermutation { geometry_indices: [0, 0, 0, 0, 0] },
+    ]
+    let geometries: [ModelsGeometry; 1] = [
+        ModelsGeometry { part_start: 0, part_count: 3 },
+    ]
+    let parts: [ModelsGeometryPart; 3] = [
+        ModelsGeometryPart {
+            flags: 0, shader_index: 0, previous_part_index: -1,
+            next_part_index: -1, centroid_primary_node_index: 0,
+            centroid_secondary_node_index: 0,
+            centroid_primary_node_weight: 1.0,
+            centroid_secondary_node_weight: 0.0,
+            centroid: cam_point3(1.0, 2.0, 3.0), vertex_count: 4,
+            triangle_count: 2, triangle_type: MODELS_TRIANGLE_BUFFER_TYPE_TRIANGLES,
+            pad: 0,
+        },
+        ModelsGeometryPart {
+            flags: 0, shader_index: 1, previous_part_index: -1,
+            next_part_index: -1, centroid_primary_node_index: 0,
+            centroid_secondary_node_index: 0,
+            centroid_primary_node_weight: 1.0,
+            centroid_secondary_node_weight: 0.0,
+            centroid: cam_point3(0.0, 0.0, 0.0), vertex_count: 3,
+            triangle_count: 1, triangle_type: MODELS_TRIANGLE_BUFFER_TYPE_PRECOMPILED_STRIP,
+            pad: 0,
+        },
+        ModelsGeometryPart {
+            flags: 0, shader_index: 2, previous_part_index: -1,
+            next_part_index: 1, centroid_primary_node_index: 0,
+            centroid_secondary_node_index: 0,
+            centroid_primary_node_weight: 1.0,
+            centroid_secondary_node_weight: 0.0,
+            centroid: cam_point3(2.0, 0.0, 0.0), vertex_count: 2,
+            triangle_count: 1, triangle_type: MODELS_TRIANGLE_BUFFER_TYPE_TRIANGLES,
+            pad: 0,
+        },
+    ]
+    let shader_references: [ModelsShaderReference; 3] = [
+        ModelsShaderReference { shader_index: 10, permutation_index: 2, pad: 0 },
+        ModelsShaderReference { shader_index: 11, permutation_index: 3, pad: 0 },
+        ModelsShaderReference { shader_index: 12, permutation_index: 4, pad: 0 },
+    ]
+    let shader_infos: [ModelsShaderInfo; 3] = [
+        ModelsShaderInfo { shader_type: MODELS_SHADER_TYPE_MODEL, model_flags: 0 },
+        ModelsShaderInfo { shader_type: MODELS_SHADER_TYPE_MODEL, model_flags: MODELS_SHADER_MODEL_ALPHA_BLENDED_DECAL_FLAG.to_u16() },
+        ModelsShaderInfo { shader_type: MODELS_SHADER_TYPE_TRANSPARENT_GENERIC, model_flags: 0 },
+    ]
+    let node_matrices: [CameraMatrix4x3; 1] = [
+        models_matrix4x3_from_point_and_quaternion(cam_point3(10.0, 0.0, 0.0),
+            models_identity_quaternion()),
+    ]
+    let region_permutations: [i16; 1] = [0]
+    let commands: [ModelsRenderPartCommand; 8] = [models_render_part_command_empty(); 8]
+    let sort_filth: [ModelsRenderSortFilth; 8] = [models_render_sort_filth_empty(); 8]
+    let result = models_render_model_parts(regions, permutations, geometries,
+        parts, shader_references, shader_infos, region_permutations, 1,
+        node_matrices, 1, 0, 0, 0, false, mut commands, mut sort_filth)
+    assert result.command_count == 3
+    assert commands[0].kind == MODELS_RENDER_PART_KIND_DRAW
+    assert commands[0].shader_permutation_index == 2
+    assert commands[0].debug_vertices == 1
+    assert commands[1].kind == MODELS_RENDER_PART_KIND_DECAL_DRAW
+    assert commands[1].shader_permutation_index == 3
+    assert commands[2].kind == MODELS_RENDER_PART_KIND_TRANSPARENT_SUBMIT
+    assert commands[2].shader_permutation_index == 4
+    assert commands[2].centroid.x == 12.0
+    assert commands[2].sort_slot == 0 && result.sort_filth_count == 1
+    assert sort_filth[0].part_index == 2 && sort_filth[0].next_part_index == 1
+    sort_filth[0].group_index = 5
+    let sort_filth2: [ModelsRenderSortFilth; 2] = [
+        ModelsRenderSortFilth {
+            group_index: 5, next_part_index: 1, part_index: 0,
+            previous_group_index: -1, next_group_index: -1,
+        },
+        ModelsRenderSortFilth {
+            group_index: 9, next_part_index: -1, part_index: 1,
+            previous_group_index: -1, next_group_index: -1,
+        },
+    ]
+    models_render_sort_filth_link(mut sort_filth2, 2)
+    assert sort_filth2[0].next_group_index == 9
+    assert sort_filth2[1].previous_group_index == 5
+    let shadow_commands: [ModelsRenderPartCommand; 8] = [models_render_part_command_empty(); 8]
+    let shadow_filth: [ModelsRenderSortFilth; 8] = [models_render_sort_filth_empty(); 8]
+    let shadow_result = models_render_model_parts(regions, permutations,
+        geometries, parts, shader_references, shader_infos, region_permutations,
+        1, node_matrices, 1, 0, 0, MODELS_RENDER_MODEL_SHADOW_BIT, false,
+        mut shadow_commands, mut shadow_filth)
+    assert shadow_result.command_count == 1
+    assert shadow_commands[0].kind == MODELS_RENDER_PART_KIND_SHADOW_DRAW
+    assert shadow_commands[0].debug_vertices == 0
+}
+
+test "models powerup bounds, report once, detail cache and marker cache" {
+    let equipment = models_powerup_bounds_empty()
+    equipment.powerup_type = MODELS_EQUIPMENT_POWERUP_ACTIVE_CAMOUFLAGE
+    equipment.model_index = 5
+    equipment.render_bounding_radius = 1.0
+    assert models_fix_powerup_render_bounds(mut equipment, true, 4.0)
+    assert equipment.render_bounding_radius == 4.0
+    assert !models_fix_powerup_render_bounds(mut equipment, true, 3.0)
+    assert !models_fix_powerup_render_bounds(mut equipment, false, 9.0)
+    equipment.animation_graph_index = 2
+    assert !models_fix_powerup_render_bounds(mut equipment, true, 9.0)
+
+    let report = models_data_report_state_empty()
+    assert models_data_report_once(mut report, 7)
+    assert !models_data_report_once(mut report, 7)
+    assert models_data_report_once(mut report, 8)
+    models_data_report_reset(mut report)
+    assert models_data_report_once(mut report, 7)
+
+    let detail = models_full_model_detail_state_empty()
+    assert models_full_model_detail(mut detail, 1, true)
+    assert models_full_model_detail(mut detail, 1, false)
+    assert !models_full_model_detail(mut detail, 2, false)
+    assert models_full_model_detail(mut detail, 3, true)
+
+    let names: [u8; 24] = [
+        97, 108, 112, 104, 97, 0, 0, 0, 98, 101, 116, 97, 0, 0, 0, 0,
+        103, 97, 109, 109, 97, 0, 0, 0,
+    ]
+    let cache = models_marker_lookup_state_empty()
+    assert models_find_marker_cached(mut cache, 3, 99, names, 8, 3, b"BETA") == 1
+    assert models_marker_lookup_get(cache, 3, 99, names, 8, 3, b"BETA") == 1
+    models_marker_lookups_forget(mut cache)
+    assert models_marker_lookup_get(cache, 3, 99, names, 8, 3, b"BETA") == -1
+}
+
+test "models rigid part gate, inverse matrix and tangent traversal" {
+    let matrices: [CameraMatrix4x3; 2] = [
+        models_matrix4x3_from_point_and_quaternion(cam_point3(1.0, 2.0, 3.0),
+            models_identity_quaternion()),
+        models_matrix4x3_from_point_and_quaternion(cam_point3(4.0, 5.0, 6.0),
+            models_identity_quaternion()),
+    ]
+    let (valid, matrix) = models_get_default_inverse_matrix(matrices, 1)
+    assert valid && matrix.position.x == 4.0
+    let (valid, missing) = models_get_default_inverse_matrix(matrices, 2)
+    assert !valid && missing.position.x == 0.0
+    assert models_rigid_render_radius_part_check(
+        MODELS_PART_FLAG_STRIPPED_BIT, false, 4, 0, 99) == 0
+    assert models_rigid_render_radius_part_check(
+        MODELS_PART_FLAG_LOCAL_NODES_BIT, true, 0, 1, 5) == -1
+    assert models_rigid_render_radius_part_check(0, false, 0, 1, 5) == -1
+    assert models_rigid_render_radius_part_check(0, true, 4, 1, 5) == -1
+    assert models_rigid_render_radius_part_check(0, true, 0, 0, 5) == -1
+    assert models_rigid_render_radius_part_check(0, true, 0, 65536, 5) == -1
+    assert models_rigid_render_radius_part_check(0, true, 0, 1, 5) == 1
+    assert models_rigid_render_radius_part_check(0, true, 0, 1, 4) == 1
+    assert models_rigid_render_radius_part_check(0, true, 0, 1, 3) == -1
+    let parts: [ModelsGeometryPart; 2] = [
+        models_geometry_part_empty(), models_geometry_part_empty(),
+    ]
+    assert models_build_tangent_matrices(parts) == 2
+}
+
+test "models screen box grow and render model plan" {
+    let vertices: [ModelsCompressedVertex; 1] = [
+        ModelsCompressedVertex {
+            position: cam_point3(2.0, 1.0, -2.0), nodes: [0, 0],
+            node_weight: 32767,
+        },
+    ]
+    let parts: [ModelsScreenBoxPart; 1] = [
+        ModelsScreenBoxPart {
+            flags: 0, shader_valid: 1, pad: 0,
+            shader_type: MODELS_SHADER_TYPE_TRANSPARENT_GENERIC,
+            vertex_start: 0, vertex_count: 1,
+        },
+    ]
+    let matrices: [CameraMatrix4x3; 1] = [
+        models_matrix4x3_from_point_and_quaternion(cam_zero_point(),
+            models_identity_quaternion()),
+    ]
+    let projection = models_screen_projection_empty()
+    projection.projection_00 = 1.0
+    projection.projection_11 = 1.0
+    let box: [f32; 4] = [0.0, 0.0, 0.0, 0.0]
+    assert models_screen_box_grow(parts, vertices, matrices, 1, projection,
+        1.0, true, mut box)
+    assert box[2] == 1.0 && box[1] == -0.5 && box[3] == 0.0
+    assert !models_screen_box_grow(parts, vertices, matrices, 0, projection,
+        1.0, true, mut box)
+
+    let opaque_parts: [ModelsScreenBoxPart; 1] = [
+        ModelsScreenBoxPart {
+            flags: 0, shader_valid: 1, pad: 0,
+            shader_type: MODELS_SHADER_TYPE_MODEL,
+            vertex_start: 0, vertex_count: 1,
+        },
+    ]
+    let unchanged: [f32; 4] = [0.0, 0.0, 0.0, 0.0]
+    assert models_screen_box_grow(opaque_parts, vertices, matrices, 1,
+        projection, 1.0, false, mut unchanged)
+    assert unchanged[2] == 0.0 && unchanged[3] == 0.0
+
+    let immediate_flags = models_render_model_geometry_flags(
+        MODELS_RENDER_MODEL_IMMEDIATE_BIT |
+        MODELS_RENDER_MODEL_NO_PLANAR_FOG_BIT |
+        MODELS_RENDER_MODEL_FIRST_PERSON_BIT, true)
+    assert (immediate_flags & MODELS_RASTERIZER_GEOMETRY_NO_SORT_FLAG) != 0
+    assert (immediate_flags & MODELS_RASTERIZER_GEOMETRY_NO_ZBUFFER_FLAG) == 0
+    assert (immediate_flags & MODELS_RASTERIZER_GEOMETRY_ATMOSPHERIC_FOG_BUT_NO_PLANAR_FOG_FLAG) != 0
+    assert (immediate_flags & MODELS_RASTERIZER_GEOMETRY_FIRST_PERSON_FLAG) != 0
+    let depth_flags = models_render_model_geometry_flags(
+        MODELS_RENDER_MODEL_IMMEDIATE_BIT, false)
+    assert (depth_flags & MODELS_RASTERIZER_GEOMETRY_NO_ZBUFFER_FLAG) != 0
+    assert models_render_model_region_permutation_count(true, false) == 8
+    assert models_render_model_region_permutation_count(true, true) == 16
+    assert models_render_model_region_permutation_count(false, true) == 32
+
+    let descriptor = models_render_model_descriptor_empty()
+    descriptor.node_list_checksum = MODELS_CORTANA_MODEL_NODE_LIST_CHECKSUM.to_u32()
+    descriptor.detail_cutoff_pixels = [10.0, 20.0, 30.0, 40.0, 50.0]
+    descriptor.node_count = 70
+    descriptor.base_map_scale = [2.0, 3.0]
+    let debug = models_render_model_debug_flags_empty()
+    debug.nodes = 1
+    debug.markers = 1
+    let plan = models_render_model_plan(descriptor, 35.0, true, true, false,
+        true, false, MODELS_DEBUG_MODEL_LOD_NONE,
+        MODELS_RENDER_MODEL_FIRST_PERSON_BIT, false, false, cam_point3(0.0, 0.0, 0.0),
+        cam_point3(7.0, 8.0, 9.0), 12.0, true, debug)
+    assert plan.draw == 1 && plan.detail_level == 2
+    assert plan.node_count == 64 && plan.skinning_node_count == 43
+    assert plan.region_permutation_count == 8
+    assert plan.centroid.x == 7.0 && plan.radius == 12.0
+    assert plan.cortana_hack == 1 && plan.first_person == 1
+    assert plan.debug_nodes == 1 && plan.debug_markers == 1
+    assert plan.debug_vertex_counts == 0
+    assert (plan.geometry_flags & MODELS_RASTERIZER_GEOMETRY_FIRST_PERSON_FLAG) != 0
+    let shadow_plan = models_render_model_plan(descriptor, 0.0, true, true,
+        false, false, false, MODELS_DEBUG_MODEL_LOD_NONE,
+        MODELS_RENDER_MODEL_SHADOW_BIT, false, true, cam_point3(1.0, 2.0, 3.0),
+        cam_point3(7.0, 8.0, 9.0), 2.0, false, debug)
+    assert shadow_plan.draw == 1 && shadow_plan.detail_level == 0
+    assert shadow_plan.shadow == 1 && shadow_plan.debug_nodes == 0
+    assert shadow_plan.centroid.x == 1.0
+}
+
+test "models render counts, debug helpers, relative matrices and marker wrapper" {
+    let regions: [ModelsRegion; 1] = [
+        ModelsRegion { permutation_start: 0, permutation_count: 1 },
+    ]
+    let permutations: [ModelsRegionPermutation; 1] = [
+        ModelsRegionPermutation { geometry_indices: [0, 0, 0, 0, 0] },
+    ]
+    let geometries: [ModelsGeometry; 1] = [
+        ModelsGeometry { part_start: 0, part_count: 3 },
+    ]
+    let parts: [ModelsGeometryPart; 3] = [
+        ModelsGeometryPart {
+            flags: 0, shader_index: 0, previous_part_index: -1,
+            next_part_index: -1, centroid_primary_node_index: 0,
+            centroid_secondary_node_index: 0,
+            centroid_primary_node_weight: 1.0,
+            centroid_secondary_node_weight: 0.0,
+            centroid: cam_zero_point(), vertex_count: 5, triangle_count: 2,
+            triangle_type: MODELS_TRIANGLE_BUFFER_TYPE_TRIANGLES, pad: 0,
+        },
+        ModelsGeometryPart {
+            flags: 0, shader_index: 0, previous_part_index: -1,
+            next_part_index: -1, centroid_primary_node_index: 0,
+            centroid_secondary_node_index: 0,
+            centroid_primary_node_weight: 1.0,
+            centroid_secondary_node_weight: 0.0,
+            centroid: cam_zero_point(), vertex_count: 3, triangle_count: 4,
+            triangle_type: MODELS_TRIANGLE_BUFFER_TYPE_PRECOMPILED_STRIP, pad: 0,
+        },
+        ModelsGeometryPart {
+            flags: 0, shader_index: 0, previous_part_index: -1,
+            next_part_index: -1, centroid_primary_node_index: 0,
+            centroid_secondary_node_index: 0,
+            centroid_primary_node_weight: 1.0,
+            centroid_secondary_node_weight: 0.0,
+            centroid: cam_zero_point(), vertex_count: 2, triangle_count: 1,
+            triangle_type: MODELS_TRIANGLE_BUFFER_TYPE_TRIANGLES, pad: 0,
+        },
+    ]
+    let permutations_indices: [i16; 1] = [0]
+    let counts = models_render_model_counts(regions, permutations,
+        geometries, parts, permutations_indices, 1, 0)
+    assert counts.has_unstripped_parts == 1
+    assert counts.vertex_count == 10 && counts.index_count == 15
+    assert counts.maximum_actual_detail_level_index == 4
+
+    let projection = models_screen_projection_empty()
+    projection.world_to_view = models_matrix4x3_from_point_and_quaternion(
+        cam_zero_point(), models_identity_quaternion())
+    assert models_render_model_debug_lod_pixels(projection, 2.0,
+        cam_point3(0.0, 0.0, 4.0), 10.0) == 10.0
+    let instance = ModelsMarkerInstance {
+        region_index: 0, permutation_index: 1, node_index: 1, pad: 0,
+        translation: cam_point3(0.0, 0.0, 0.0),
+        rotation: models_identity_quaternion(),
+    }
+    let region_permutations: [u8; 1] = [1]
+    assert models_render_model_marker_debug_visible(instance,
+        region_permutations, 1, 2)
+    let mismatched: [u8; 1] = [0]
+    assert !models_render_model_marker_debug_visible(instance, mismatched,
+        1, 2)
+
+    let node_matrices: [CameraMatrix4x3; 2] = [
+        models_matrix4x3_from_point_and_quaternion(cam_point3(1.0, 0.0, 0.0),
+            models_identity_quaternion()),
+        models_matrix4x3_from_point_and_quaternion(cam_point3(0.0, 2.0, 0.0),
+            models_identity_quaternion()),
+    ]
+    let inverse_matrices: [CameraMatrix4x3; 2] = [
+        models_matrix4x3_from_point_and_quaternion(cam_point3(-1.0, 0.0, 0.0),
+            models_identity_quaternion()),
+        models_matrix4x3_from_point_and_quaternion(cam_point3(0.0, -2.0, 0.0),
+            models_identity_quaternion()),
+    ]
+    let relative: [CameraMatrix4x3; 2] = [
+        models_matrix4x3_from_point_and_quaternion(cam_zero_point(),
+            models_identity_quaternion()),
+        models_matrix4x3_from_point_and_quaternion(cam_zero_point(),
+            models_identity_quaternion()),
+    ]
+    assert models_render_model_relative_node_matrices(node_matrices,
+        inverse_matrices, true, node_matrices[0], 2, mut relative) == 2
+    assert relative[0].position.x == 0.0 && relative[1].position.y == 0.0
+    let world_to_view = models_matrix4x3_from_point_and_quaternion(
+        cam_point3(5.0, 6.0, 7.0), models_identity_quaternion())
+    assert models_render_model_relative_node_matrices(node_matrices,
+        inverse_matrices, false, world_to_view, 2, mut relative) == 2
+    assert relative[0].position.x == 5.0 && relative[1].position.z == 7.0
+
+    let names: [u8; 24] = [
+        97, 108, 112, 104, 97, 0, 0, 0, 98, 101, 116, 97, 0, 0, 0, 0,
+        103, 97, 109, 109, 97, 0, 0, 0,
+    ]
+    let marker_instances: [ModelsMarkerInstance; 1] = [
+        ModelsMarkerInstance {
+            region_index: 0, permutation_index: 1, node_index: 0, pad: 0,
+            translation: cam_point3(0.0, 0.0, 2.0),
+            rotation: models_identity_quaternion(),
+        },
+    ]
+    let marker_matrices: [CameraMatrix4x3; 1] = [
+        models_matrix4x3_from_point_and_quaternion(cam_zero_point(),
+            models_identity_quaternion()),
+    ]
+    let markers: [ModelsObjectMarker; 1] = [ModelsObjectMarker {
+        node_index: 0, pad: [0, 0], node_matrix: marker_matrices[0],
+        matrix: marker_matrices[0],
+    }]
+    let no_remap: [i16; 0] = []
+    let marker_count = models_get_marker_by_name(names, 8, 3, b"BETA",
+        marker_instances, 0, 1, [1], true, no_remap, false, 1,
+        marker_matrices, false, mut markers, 1)
+    assert marker_count == 1 && markers[0].matrix.position.z == 2.0
+    let missing_count = models_get_marker_by_name(names, 8, 3, b"missing",
+        marker_instances, 0, 1, [1], true, no_remap, false, 1,
+        marker_matrices, false, mut markers, 1)
+    assert missing_count == 0
 }

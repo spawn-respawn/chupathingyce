@@ -1,2 +1,47 @@
 namespace chupa.halo
-// games/halo/maps/scenario/wind_definitions.c has no symbols.
+
+// Wind definition layout and defaults (port of
+// games/halo/maps/scenario/wind_definitions.h). The definition record is
+// exact; tag_get('wind') storage and the unused tail stay host-owned.
+
+pub const WIND_TAG: u32 = 0x77696e64
+pub const WIND_DEFINITION_SIZE: u32 = 0x40
+
+@repr(C) @derive(Copy)
+pub struct WindDefinition {
+    velocity_lower_bound: f32,
+    velocity_upper_bound: f32,
+    variation_area: CameraEuler2,
+    local_variation_weight: f32,
+    local_variation_rate: f32,
+    damping: f32,
+    unused: [i32; 9],
+}
+
+pub fn wind_definition_new() -> WindDefinition {
+    WindDefinition {
+        velocity_lower_bound: 0.0, velocity_upper_bound: 0.0,
+        variation_area: CameraEuler2 { yaw: 0.0, pitch: 0.0 },
+        local_variation_weight: 0.0, local_variation_rate: 0.0,
+        damping: 0.0, unused: [0; 9],
+    }
+}
+
+pub fn wind_definition_variation_present(definition: WindDefinition) -> bool {
+    definition.variation_area.yaw != 0.0 ||
+        definition.variation_area.pitch != 0.0
+}
+
+test "wind definition layout and defaults" {
+    let definition = wind_definition_new()
+    assert WIND_TAG == 0x77696e64
+    assert WIND_DEFINITION_SIZE == 0x40
+    assert definition.velocity_lower_bound == 0.0 &&
+        definition.velocity_upper_bound == 0.0
+    assert definition.variation_area.yaw == 0.0 &&
+        definition.variation_area.pitch == 0.0
+    assert !wind_definition_variation_present(definition)
+    definition.variation_area.yaw = 0.5
+    assert wind_definition_variation_present(definition)
+    assert definition.unused[8] == 0
+}

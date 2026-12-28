@@ -3,7 +3,13 @@ namespace chupa.halo
 // Director camera policy (port of games/halo/camera/director.c and director.h).
 // This owns the portable state/decision pieces: debug variable integration,
 // perspective selection, camera-mode rotation/inhibit flags and the switch
-// repeated-hold counter. Game/input queries stay in the adapter.
+// repeated-hold counter. Host boundaries in the C adapter: game/input and
+// gamepad queries (director_update_controls resolves them into
+// DirectorInputFrame), debug key reading (director_debug_keys_read via
+// halo_linux_debug_camera_input), Forge camera input (director_forge_camera
+// composes the explicit set-flying/perspective policy here), per-local-player
+// camera-data/observer dispatch, console logging, and the d:\camera.txt
+// save/load file I/O (director_apply_loaded_camera owns the load math).
 
 pub const DIRECTOR_MODE_GAME: i16 = 0
 pub const DIRECTOR_MODE_NETGAME: i16 = 1
@@ -801,8 +807,10 @@ pub fn director_update_controls(mut state: DirectorState,
     } else {
         mut_switch = if ticks > 0 && (ticks.to_i32() % 30) == 0 &&
             ticks != state.debug_last_ticks[slot] { 1 } else { 0 }
-        state.debug_last_ticks[slot] = ticks
     }
+    // C updates the repeated-hold tracker on every gamepad frame, including
+    // the fast single-press mode, so toggling fast mode later stays in sync.
+    state.debug_last_ticks[slot] = ticks
     let mut_switch_result = mut_switch
     if free_camera {
         if input.right_thumb == 1 {
@@ -1288,6 +1296,39 @@ test "director stubbs perspective preserves callback perspective" {
     input.stubbs_camera_following = 1
     let followed = director_desired_perspective(input)
     assert followed.following == 1 && followed.perspective == 3
+}
+
+test "director update controls records hold ticks in fast and slow modes" {
+    let state = director_state_empty()
+    director_set_camera(mut state, DIRECTOR_PROC_FIRST_PERSON, 0)
+    let frame = director_input_frame_empty()
+    frame.local_player_index = 0
+    frame.game_mode = DIRECTOR_MODE_GAME
+    frame.has_gamepad = 1
+    frame.keys_switch = 1
+    frame.dtime = 0.01
+    state.camera_switch_fast = 1
+    state.debug_ticks[0] = 1
+    state.debug_held[0] = 0.96
+    let (switch_fast, _) = director_update_controls(mut state, frame)
+    assert switch_fast == 0 && state.debug_last_ticks[0] == 30
+
+    state.camera_switch_fast = 0
+    state.debug_ticks[0] = 1
+    state.debug_held[0] = 0.96
+    let (switch_slow, _) = director_update_controls(mut state, frame)
+    assert switch_slow == 0 && state.debug_last_ticks[0] == 30
+
+    state.debug_ticks[0] = 1
+    state.debug_held[0] = 1.96
+    let (switch_second, _) = director_update_controls(mut state, frame)
+    assert switch_second == 1 && state.debug_last_ticks[0] == 60
+
+    state.camera_switch_fast = 1
+    state.debug_ticks[0] = 0
+    state.debug_held[0] = 0.0
+    let (switch_press, _) = director_update_controls(mut state, frame)
+    assert switch_press == 1 && state.debug_last_ticks[0] == 1
 }
 
 test "director finalize command applies pause rules" {

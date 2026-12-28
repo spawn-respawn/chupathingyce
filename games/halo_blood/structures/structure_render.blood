@@ -487,3 +487,359 @@ test "structure render environment fog offset set once" {
     assert count == 2 && env.geometry_valid == 1
     assert env.environment_triangles_index == 2
 }
+
+// ---------------------------------------------------------------------------
+// Full structure_render.c pass policy. Host boundaries: rasterizer environment
+// begin/end/draw callbacks, bitmap_group lightmap lookup, shader_definition_get
+// and shader type read, breakable-surface flag lookup (material.breakable_extant
+// is supplied by the breakable_surfaces policy), dynamic-triangle GPU buffer
+// allocation and Metal native BSP runtime hooks. Lightmap/material chunk
+// planning, transparent classification, triangle/index ordering and pass
+// gating are pure here.
+
+pub const STRUCTURE_RENDER_SHADER_TYPE_ENVIRONMENT: i16 = 3
+pub const STRUCTURE_RENDER_PASS_LIGHTMAP: i32 = 0
+pub const STRUCTURE_RENDER_PASS_DIFFUSE: i32 = 1
+pub const STRUCTURE_RENDER_PASS_SPECULAR: i32 = 2
+pub const STRUCTURE_RENDER_PASS_REFLECTION_MASK: i32 = 3
+pub const STRUCTURE_RENDER_PASS_MIRROR: i32 = 4
+pub const STRUCTURE_RENDER_PASS_REFLECTION: i32 = 5
+pub const STRUCTURE_RENDER_PASS_FOG: i32 = 6
+pub const STRUCTURE_RENDER_PASS_FOG_SCREEN: i32 = 7
+pub const STRUCTURE_RENDER_PASS_SPECULAR_LIGHT: i32 = 8
+pub const STRUCTURE_RENDER_PASS_DIFFUSE_LIGHT: i32 = 9
+pub const STRUCTURE_RENDER_PASS_SHADOW: i32 = 10
+pub const STRUCTURE_RENDER_PASS_TRANSPARENT: i32 = 11
+
+@repr(C) @derive(Copy)
+pub struct StructureRenderLightmap {
+    first_material_index: i32,
+    material_count: i32,
+    bitmap_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct StructureRenderPassMaterial {
+    first_surface_index: i32,
+    surface_count: i32,
+    shader_type: i16,
+    breakable_surface_index: i16,
+    permutation_index: i16,
+    breakable_extant: u8,
+    flags: u8,
+    pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct StructureRenderPassChunk {
+    lightmap_index: i32,
+    lightmap_bitmap_index: i32,
+    material_index: i32,
+    first_surface_index: i32,
+    surface_count: i32,
+    first_triangle_index: i32,
+    permutation_index: i16,
+    transparent: u8,
+    breakable_extant: u8,
+    pad: i16,
+}
+
+pub fn structure_render_pass_chunk_empty() -> StructureRenderPassChunk {
+    StructureRenderPassChunk {
+        lightmap_index: -1, lightmap_bitmap_index: -1, material_index: -1,
+        first_surface_index: 0, surface_count: 0, first_triangle_index: 0,
+        permutation_index: 0, transparent: 0, breakable_extant: 0, pad: 0,
+    }
+}
+
+// shader_type_is_transparent from source/shaders/shaders.c.
+pub fn structure_render_shader_type_is_transparent(shader_type: i16) -> bool {
+    let kind = shader_type.to_i32()
+    kind == 1 || (kind > 4 && kind <= 10)
+}
+
+// structure_render_pass chunk planning across lightmaps and their materials.
+// material_index is relative to the lightmap's first_material_index (C loop
+// index); first_triangle_index advances by every chunk, even skipped ones.
+pub fn structure_render_plan_pass(
+    surface_indices: [i32], surface_count: i32,
+    lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    let cursor: i32 = 0
+    let first_triangle_index: i32 = 0
+    let chunk_count: i32 = 0
+    let lightmap_index: i32 = 0
+    while lightmap_index < lightmaps.len().to_i32() && cursor < surface_count {
+        let lightmap = lightmaps[lightmap_index.to_u64()]
+        let first_material = lightmap.first_material_index
+        let material_count = lightmap.material_count
+        if material_count <= 0 || first_material < 0 ||
+            first_material + material_count > materials.len().to_i32() {
+            lightmap_index += 1
+            continue
+        }
+        let last_material = materials[
+            (first_material + material_count - 1).to_u64()]
+        if surface_indices[cursor.to_u64()] >=
+            last_material.first_surface_index + last_material.surface_count {
+            lightmap_index += 1
+            continue
+        }
+        let material_offset: i32 = 0
+        while material_offset < material_count && cursor < surface_count {
+            let material_index = first_material + material_offset
+            let material = materials[material_index.to_u64()]
+            let material_end = material.first_surface_index +
+                material.surface_count
+            if surface_indices[cursor.to_u64()] >= material_end {
+                material_offset += 1
+                continue
+            }
+            let chunk_start = cursor
+            while cursor < surface_count &&
+                surface_indices[cursor.to_u64()] < material_end {
+                cursor += 1
+            }
+            let chunk_surface_count = cursor - chunk_start
+            if chunk_surface_count > 0 &&
+                chunk_count.to_u64() < chunks.len() {
+                chunks[chunk_count.to_u64()] = StructureRenderPassChunk {
+                    lightmap_index: lightmap_index,
+                    lightmap_bitmap_index: lightmap.bitmap_index,
+                    material_index: material_offset,
+                    first_surface_index: chunk_start,
+                    surface_count: chunk_surface_count,
+                    first_triangle_index: first_triangle_index,
+                    permutation_index: material.permutation_index,
+                    transparent: if structure_render_shader_type_is_transparent(
+                        material.shader_type) { 1 } else { 0 },
+                    breakable_extant: material.breakable_extant,
+                    pad: 0,
+                }
+                chunk_count += 1
+            }
+            first_triangle_index += chunk_surface_count
+            material_offset += 1
+        }
+        lightmap_index += 1
+    }
+    chunk_count
+}
+
+pub fn structure_render_plan_pass_for_environment(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    if environment.geometry_valid == 0 { return 0 }
+    structure_render_plan_pass(surface_indices, surface_count, lightmaps,
+        materials, mut chunks)
+}
+
+// Environment pass entry points. Each C rasterizer_environment_*_begin/draw/
+// end submission is a host adapter; these return the planned chunks for the
+// pass, gated by environment geometry validity like the C functions.
+pub fn structure_render_lightmaps(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+pub fn structure_render_diffuse_texture(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+pub fn structure_render_specular_lightmaps(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+pub fn structure_render_reflection_lightmap_masks(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+pub fn structure_render_reflection_mirrors(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+pub fn structure_render_reflections(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+pub fn structure_render_transparent_geometry(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+pub fn structure_render_fog(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+pub fn structure_render_fog_screen(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+// structure_render_specular_light / structure_render_diffuse_light: the
+// cluster_indices branch builds visibility surfaces and dynamic triangles;
+// without it the environment's surfaces/triangles are used. The rasterizer
+// light begin/end/delete calls are host side; this returns the planned chunks.
+pub fn structure_render_specular_light(
+    environment: StructureRenderEnvironment, rasterizer_light_index: i32,
+    has_cluster_indices: bool, cluster_surface_indices: [i32],
+    cluster_surface_count: i32, environment_surface_indices: [i32],
+    environment_surface_count: i32,
+    lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    let _ = rasterizer_light_index
+    let valid = has_cluster_indices ||
+        environment.environment_triangles_index != -1
+    if !valid { return 0 }
+    if has_cluster_indices {
+        structure_render_plan_pass(cluster_surface_indices,
+            cluster_surface_count, lightmaps, materials, mut chunks)
+    } else {
+        structure_render_plan_pass(environment_surface_indices,
+            environment_surface_count, lightmaps, materials, mut chunks)
+    }
+}
+
+pub fn structure_render_diffuse_light(
+    environment: StructureRenderEnvironment, rasterizer_light_index: i32,
+    has_cluster_indices: bool, cluster_surface_indices: [i32],
+    cluster_surface_count: i32, environment_surface_indices: [i32],
+    environment_surface_count: i32,
+    lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    let _ = rasterizer_light_index
+    let valid = has_cluster_indices ||
+        environment.environment_triangles_index != -1
+    if !valid { return 0 }
+    if has_cluster_indices {
+        structure_render_plan_pass(cluster_surface_indices,
+            cluster_surface_count, lightmaps, materials, mut chunks)
+    } else {
+        structure_render_plan_pass(environment_surface_indices,
+            environment_surface_count, lightmaps, materials, mut chunks)
+    }
+}
+
+// structure_render_shadow: visibility surface selection and dynamic triangle
+// creation are host/caller inputs; the pass is planned when triangles exist.
+pub fn structure_render_shadow(
+    dynamic_triangles_valid: bool, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    if !dynamic_triangles_valid { return 0 }
+    structure_render_plan_pass(surface_indices, surface_count, lightmaps,
+        materials, mut chunks)
+}
+
+// structure_render_collect_opaque (Metal): host list collection over the same
+// planner; returns the opaque chunk count when environment geometry is valid.
+pub fn structure_render_collect_opaque(
+    environment: StructureRenderEnvironment, surface_indices: [i32],
+    surface_count: i32, lightmaps: [StructureRenderLightmap],
+    materials: [StructureRenderPassMaterial],
+    mut chunks: [StructureRenderPassChunk]) -> i32 {
+    structure_render_plan_pass_for_environment(environment, surface_indices,
+        surface_count, lightmaps, materials, mut chunks)
+}
+
+// structure_render_specular_light / structure_render_diffuse_light /
+// structure_render_shadow build visibility surfaces (structure_visibility_
+// build_surfaces) and dynamic triangles, then submit the pass through
+// rasterizer_environment_*_begin/end. Those visibility/GPU hooks remain host
+// boundaries; the pure parts are structure_visibility_build_surfaces,
+// structure_render_build_dynamic_triangles and structure_render_plan_pass.
+// structure_render_collect_opaque (Metal) is likewise a host collection hook
+// over the same planner.
+
+test "structure render pass plans lightmap material chunks" {
+    let indices: [i32; 5] = [1, 2, 4, 5, 8]
+    let lightmaps: [StructureRenderLightmap; 2] = [
+        StructureRenderLightmap { first_material_index: 0, material_count: 2, bitmap_index: 0 },
+        StructureRenderLightmap { first_material_index: 2, material_count: 2, bitmap_index: 1 },
+    ]
+    let materials: [StructureRenderPassMaterial; 4] = [
+        StructureRenderPassMaterial { first_surface_index: 0, surface_count: 3, shader_type: 3, breakable_surface_index: -1, permutation_index: 0, breakable_extant: 1, flags: 0, pad: 0 },
+        StructureRenderPassMaterial { first_surface_index: 3, surface_count: 3, shader_type: 3, breakable_surface_index: -1, permutation_index: 1, breakable_extant: 1, flags: 0, pad: 0 },
+        StructureRenderPassMaterial { first_surface_index: 6, surface_count: 2, shader_type: 5, breakable_surface_index: 0, permutation_index: 0, breakable_extant: 1, flags: 0, pad: 0 },
+        StructureRenderPassMaterial { first_surface_index: 8, surface_count: 1, shader_type: 5, breakable_surface_index: -1, permutation_index: 0, breakable_extant: 0, flags: 0, pad: 0 },
+    ]
+    let chunks: [StructureRenderPassChunk; 8] = [structure_render_pass_chunk_empty(); 8]
+    let count = structure_render_plan_pass(indices, 5, lightmaps, materials,
+        mut chunks)
+    assert count == 3
+    assert chunks[0].lightmap_index == 0 && chunks[0].material_index == 0
+    assert chunks[0].surface_count == 2 && chunks[0].first_triangle_index == 0
+    assert chunks[0].transparent == 0 && chunks[0].breakable_extant == 1
+    assert chunks[1].lightmap_index == 0 && chunks[1].material_index == 1
+    assert chunks[1].surface_count == 2 && chunks[1].first_triangle_index == 2
+    assert chunks[2].lightmap_index == 1 && chunks[2].material_index == 1
+    assert chunks[2].transparent == 1 && chunks[2].first_triangle_index == 4
+    assert chunks[2].lightmap_bitmap_index == 1
+    assert structure_render_shader_type_is_transparent(5)
+    assert !structure_render_shader_type_is_transparent(3)
+    let env = structure_render_environment_empty()
+    assert structure_render_lightmaps(env, indices, 5, lightmaps, materials,
+        mut chunks) == 0
+    env.geometry_valid = 1
+    assert structure_render_fog_screen(env, indices, 5, lightmaps, materials,
+        mut chunks) == 3
+    env.environment_triangles_index = 4
+    assert structure_render_specular_light(env, 2, false, [], 0, indices, 5,
+        lightmaps, materials, mut chunks) == 3
+    assert structure_render_diffuse_light(env, 2, true, indices, 5, [], 0,
+        lightmaps, materials, mut chunks) == 3
+    assert structure_render_shadow(true, indices, 5, lightmaps, materials,
+        mut chunks) == 3
+    assert structure_render_shadow(false, indices, 5, lightmaps, materials,
+        mut chunks) == 0
+    assert structure_render_collect_opaque(env, indices, 5, lightmaps,
+        materials, mut chunks) == 3
+}

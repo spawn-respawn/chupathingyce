@@ -33,6 +33,8 @@ pub const MAP_SHARE_HOST_LEVEL_SIZE: i32 = 64
 pub const MAP_SHARE_HOST_BLOCK_SIZE: u32 = 16384
 pub const MAP_SHARE_HOST_BUCKET_MINIMUM: f64 = 32768.0
 pub const MAP_SHARE_HOST_REQUEST_SIZE: i32 = 72
+pub const MAP_SHARE_HOST_OFFER_SIZE: i32 = 68
+pub const MAP_SHARE_HOST_OFFER_FILE_SIZE: i32 = 40
 pub const MAP_SHARE_HOST_PROGRESS_SIZE: i32 = 12
 pub const MAP_SHARE_HOST_SOURCES_SIZE: i32 = 4
 
@@ -42,6 +44,7 @@ pub const MAP_SHARE_HOST_OFFER_UNAVAILABLE: u8 = 2
 pub const MAP_SHARE_HOST_PROGRESS_DOWNLOADING: u8 = 0
 pub const MAP_SHARE_HOST_PROGRESS_DONE: u8 = 1
 pub const MAP_SHARE_HOST_PROGRESS_FAILED: u8 = 2
+pub const MAP_SHARE_HOST_STATE_NONE: u8 = 0
 pub const MAP_SHARE_HOST_STATE_ALL: u8 = 1
 pub const MAP_SHARE_HOST_HELLO_VERSION: u8 = 1
 
@@ -868,4 +871,554 @@ test "map share host upload token bucket" {
     // Bucket cap is max(rate / 4, 32768).
     map_share_host_bucket_refill(mut upload, 1000000, 1024.0)
     assert upload.tokens == 32768.0
+}
+
+// ---------------------------------------------------------------------------
+// Remaining map_share_host.c policy. Host/adapter boundaries by C entry:
+// - host_now, host_sharing, host_upload_rate's config reads, host_listen and
+//   host_accept's listener/endpoint calls (listen_should_retry and
+//   accept_stream/address_in_game are pure), host_read_stream/host_write_stream
+//   and host_send's transport writes, host_close_stream/host_close_all's
+//   endpoint frees, host_address_text's log formatting, host_current_map's
+//   game/map family lookup, host_current_file's tag/archive/SPV3 lookups,
+//   host_answer's map_share_catalog_file read, host_block_ready/send_block's
+//   catalog piece read, and map_share_update's per-frame orchestration.
+// - Pure parts here: frame/offer/sources/refuse/block builders, hello/request
+//   handling, stream and machine state decisions, offer decisions, download
+//   limits/cooldowns/room/served accounting, token bucket and path sharing.
+
+pub const MAP_SHARE_HOST_OUTPUT_SIZE: i32 = 0x20000
+pub const MAP_SHARE_HOST_INPUT_SIZE: i32 = 0x6000
+pub const MAP_SHARE_HOST_HASHES_PER_FRAME: u32 = 256
+pub const MAP_SHARE_HOST_BLOCK_FRAME_SIZE: i32 =
+    4 + 1 + 1 + 4 + 4 + MAP_SHARE_HOST_BLOCK_SIZE.to_i32()
+pub const MAP_SHARE_HOST_MACHINE_UPDATE_NONE: i32 = 0
+pub const MAP_SHARE_HOST_MACHINE_UPDATE_FORGET: i32 = 1
+pub const MAP_SHARE_HOST_MACHINE_UPDATE_ANSWER: i32 = 2
+pub const MAP_SHARE_HOST_MACHINE_UPDATE_SOURCES: i32 = 4
+pub const MAP_SHARE_HOST_FRAME_ACTION_CONTINUE: i32 = 0
+pub const MAP_SHARE_HOST_FRAME_ACTION_CLOSE: i32 = 1
+pub const MAP_SHARE_HOST_FRAME_ACTION_HELLO_REPLY: i32 = 2
+pub const MAP_SHARE_HOST_FRAME_ACTION_REFUSE: i32 = 3
+pub const MAP_SHARE_HOST_FRAME_ACTION_QUEUED: i32 = 4
+
+fn map_share_host_cstring_equal(first: [u8], second: [u8]) -> bool {
+    let mut_index: u64 = 0
+    while true {
+        let a = if mut_index < first.len() { first[mut_index] } else { 0 }
+        let b = if mut_index < second.len() { second[mut_index] } else { 0 }
+        if a != b { return false }
+        if a == 0 { return true }
+        mut_index += 1
+    }
+    false
+}
+
+// host_current_file's gates: custom_maps path, not an archive stock name, no
+// SPV3 mode, a found version and a shared path.
+pub fn map_share_host_current_file_allowed(
+    version: u32, file_ok: bool, archive_stock_name: bool,
+    spv3_active: bool, version_found: bool, path_shared: bool) -> bool {
+    version != 0 && file_ok && !archive_stock_name && !spv3_active &&
+        version_found && path_shared
+}
+
+// host_offer's offer body: 68 bytes (and 108 with the one map file) with the
+// level, result, in-progress flag and, for OK, size/hash.
+pub fn map_share_host_offer_body(
+    level: [u8], result: u8, in_progress: bool,
+    serving: MapShareHostServing, mut body: [u8]) -> i32 {
+    let mut_size: i32 = MAP_SHARE_HOST_OFFER_SIZE
+    if result == MAP_SHARE_HOST_OFFER_OK {
+        mut_size += MAP_SHARE_OFFER_FILE_SIZE
+    }
+    if body.len() < mut_size.to_u64() { return 0 }
+    let mut_index: u64 = 0
+    while mut_index < mut_size.to_u64() {
+        body[mut_index] = 0
+        mut_index += 1
+    }
+    let level_length = {
+        let mut_length: u64 = 0
+        while mut_length < level.len() && level[mut_length] != 0 {
+            mut_length += 1
+        }
+        if mut_length > 63 { 63 } else { mut_length }
+    }
+    mut_index = 0
+    while mut_index < level_length {
+        body[mut_index] = level[mut_index]
+        mut_index += 1
+    }
+    body[0x40] = result
+    body[0x42] = if in_progress { 1 } else { 0 }
+    if result == MAP_SHARE_HOST_OFFER_OK {
+        body[0x41] = 1
+        body[0x44] = 0
+        map_share_put32(mut body[72..76], serving.size)
+        mut_index = 0
+        while mut_index < 32 {
+            body[76 + mut_index] = serving.hash[mut_index]
+            mut_index += 1
+        }
+    }
+    mut_size
+}
+
+// host_refuse's body: the file index and the refused piece.
+pub fn map_share_host_refuse_body(file: u8, piece: u32,
+                                  mut body: [u8]) -> i32 {
+    if body.len() < 5 { return 0 }
+    body[0] = file
+    map_share_put32(mut body[1..5], piece)
+    5
+}
+
+// host_offer's sources body: the host alone (4 zero bytes, in-progress flag).
+pub fn map_share_host_sources_body(in_progress: bool,
+                                   mut body: [u8]) -> i32 {
+    if body.len() < 4 { return 0 }
+    let mut_index: u64 = 0
+    while mut_index < 4 {
+        body[mut_index] = 0
+        mut_index += 1
+    }
+    body[1] = if in_progress { 1 } else { 0 }
+    4
+}
+
+// host_send's choice of the old 8-byte header form for a known machine that
+// asked in it.
+pub fn map_share_host_send_short_form(
+    machines: [MapShareHostMachine], machine_index: i32) -> bool {
+    if machine_index < 0 ||
+        machine_index.to_u64() >= machines.len() ||
+        machine_index >= MAP_SHARE_HOST_MAXIMUM_MACHINES.to_i32() {
+        return false
+    }
+    let machine = machines[machine_index.to_u64()]
+    machine.known != 0 && machine.short_form != 0
+}
+
+// host_frame: appends a 4-byte length + type + body frame at out_used when
+// it fits in the output buffer; returns the new used count or -1.
+pub fn map_share_host_frame_build(
+    mut out: [u8], out_used: i32, frame_type: u8, body: [u8],
+    size: i32) -> i32 {
+    if out_used < 0 || size < 0 ||
+        out_used + 5 + size > MAP_SHARE_HOST_OUTPUT_SIZE ||
+        out.len() < (out_used + 5 + size).to_u64() ||
+        body.len() < size.to_u64() {
+        return -1
+    }
+    map_share_put32(mut out[out_used.to_u64()..], (1 + size).to_u32())
+    out[(out_used + 4).to_u64()] = frame_type
+    let mut_index: i32 = 0
+    while mut_index < size {
+        out[(out_used + 5 + mut_index).to_u64()] =
+            body[mut_index.to_u64()]
+        mut_index += 1
+    }
+    out_used + 5 + size
+}
+
+// host_send_block: writes a block frame (file, piece, piece offset, data)
+// into the stream output; returns the new used count or -1.
+pub fn map_share_host_block_frame_build(
+    mut out: [u8], out_used: i32, file: u8, piece: u32,
+    piece_sent: u32, data: [u8], size: i32) -> i32 {
+    let frame_size = 14 + size
+    if out_used < 0 || size < 0 ||
+        out_used + frame_size > MAP_SHARE_HOST_OUTPUT_SIZE ||
+        out.len() < (out_used + frame_size).to_u64() ||
+        data.len() < size.to_u64() {
+        return -1
+    }
+    let frame = out_used.to_u64()
+    map_share_put32(mut out[frame..], (1 + 9 + size).to_u32())
+    out[frame + 4] = MAP_SHARE_HOST_FRAME_BLOCK
+    out[frame + 5] = file
+    map_share_put32(mut out[frame + 6..], piece)
+    map_share_put32(mut out[frame + 10..], piece_sent)
+    let mut_index: i32 = 0
+    while mut_index < size {
+        out[frame + 14 + mut_index.to_u64()] = data[mut_index.to_u64()]
+        mut_index += 1
+    }
+    out_used + frame_size
+}
+
+// host_fill_stream's per-file STATE body.
+pub fn map_share_host_state_body(file: u8, served: bool,
+                                 mut body: [u8]) -> i32 {
+    if body.len() < 2 { return 0 }
+    body[0] = file
+    body[1] = if served {
+        MAP_SHARE_HOST_STATE_ALL
+    } else {
+        MAP_SHARE_HOST_STATE_NONE
+    }
+    2
+}
+
+pub fn map_share_host_state_for_file(served: bool) -> u8 {
+    if served { MAP_SHARE_HOST_STATE_ALL } else {
+        MAP_SHARE_HOST_STATE_NONE
+    }
+}
+
+// host_fill_stream's HASHES body: file, first piece, count and that run of
+// piece hashes. piece_hashes is the whole file's piece hash array.
+pub fn map_share_host_hashes_frame_body(
+    file: u8, first: u32, part: u32, piece_hashes: [u8],
+    mut body: [u8]) -> i32 {
+    let length = 7 + part.to_i32() * MAP_SHARE_HOST_HASH_SIZE.to_i32()
+    if part == 0 || part > MAP_SHARE_HOST_HASHES_PER_FRAME ||
+        body.len() < length.to_u64() ||
+        piece_hashes.len() <
+            (first + part).to_u64() * MAP_SHARE_HOST_HASH_SIZE.to_u64() {
+        return 0
+    }
+    body[0] = file
+    map_share_put32(mut body[1..5], first)
+    map_share_put16(mut body[5..7], part)
+    let start = first.to_u64() * MAP_SHARE_HOST_HASH_SIZE.to_u64()
+    let count = part.to_u64() * MAP_SHARE_HOST_HASH_SIZE.to_u64()
+    let mut_index: u64 = 0
+    while mut_index < count {
+        body[(7 + mut_index.to_i32()).to_u64()] =
+            piece_hashes[start + mut_index]
+        mut_index += 1
+    }
+    length
+}
+
+pub fn map_share_host_piece_offset(piece: u32) -> u32 {
+    piece.wrapping_mul(MAP_SHARE_HOST_PIECE_SIZE)
+}
+
+pub fn map_share_host_piece_size(serving_size: u32, offset: u32) -> u32 {
+    if offset >= serving_size { return 0 }
+    let remaining = serving_size - offset
+    if remaining > MAP_SHARE_HOST_PIECE_SIZE {
+        MAP_SHARE_HOST_PIECE_SIZE
+    } else { remaining }
+}
+
+// host_block_ready/host_send_block's request queue advance.
+pub fn map_share_host_shift_requests(mut stream: MapShareHostStream) {
+    if stream.request_count <= 0 { return }
+    stream.request_count -= 1
+    let mut_index: i32 = 0
+    while mut_index < stream.request_count {
+        stream.requests[mut_index.to_u64()] =
+            stream.requests[(mut_index + 1).to_u64()]
+        stream.request_files[mut_index.to_u64()] =
+            stream.request_files[(mut_index + 1).to_u64()]
+        mut_index += 1
+    }
+}
+
+// host_handle_frame dispatch: hello check/reply, hashes request and piece
+// request queue/refuse.
+pub fn map_share_host_handle_frame(
+    mut stream: MapShareHostStream, serving: MapShareHostServing,
+    frame_type: u8, body: [u8], size: i32) -> i32 {
+    if stream.said_hello == 0 {
+        if !map_share_host_handle_hello(mut stream, body, size) {
+            return MAP_SHARE_HOST_FRAME_ACTION_CLOSE
+        }
+        return MAP_SHARE_HOST_FRAME_ACTION_HELLO_REPLY
+    }
+    if frame_type == MAP_SHARE_HOST_FRAME_HASHES_REQUEST {
+        if size == 1 && body.len() >= 1 &&
+            map_share_host_file_served(stream, serving, body[0]) {
+            stream.hashes_file = body[0]
+            stream.hashes_next_valid = 1
+            stream.hashes_next = 0
+        }
+        return MAP_SHARE_HOST_FRAME_ACTION_CONTINUE
+    }
+    if frame_type == MAP_SHARE_HOST_FRAME_REQUEST {
+        if size == 5 && body.len() >= 5 {
+            let file = body[0]
+            let piece = map_share_get32(body[1..5])
+            let result = map_share_host_request_piece(mut stream, serving,
+                file, piece)
+            if result == MAP_SHARE_HOST_REQUEST_QUEUED {
+                return MAP_SHARE_HOST_FRAME_ACTION_QUEUED
+            }
+            return MAP_SHARE_HOST_FRAME_ACTION_REFUSE
+        }
+        return MAP_SHARE_HOST_FRAME_ACTION_CONTINUE
+    }
+    MAP_SHARE_HOST_FRAME_ACTION_CONTINUE
+}
+
+pub fn map_share_host_address_in_game(addresses: [u32],
+                                      address: u32) -> bool {
+    let mut_index: u64 = 0
+    while mut_index < addresses.len() {
+        if addresses[mut_index] == address { return true }
+        mut_index += 1
+    }
+    false
+}
+
+pub fn map_share_host_listen_should_retry(
+    listener_present: bool, listen_failed_time: u32, now: u32) -> bool {
+    listener_present ||
+        (listen_failed_time != 0 &&
+            map_share_host_elapsed(now, listen_failed_time) <
+                MAP_SHARE_HOST_LISTEN_RETRY.to_i64())
+}
+
+// map_share_host_message's machine slot bind: returns TRUE when the slot was
+// reset/made known for a new address.
+pub fn map_share_host_machine_bind(
+    mut machine: MapShareHostMachine, address: u32,
+    short_form: bool) -> bool {
+    let reset = machine.known == 0 || machine.address != address
+    if reset {
+        machine = map_share_host_machine_empty()
+        machine.known = 1
+        machine.address = address
+    }
+    machine.short_form = if short_form { 1 } else { 0 }
+    reset
+}
+
+// host_update_machines: returns a bitmask of what the frame update does for
+// one known machine (FORGET leaves the slot for the caller to cool down and
+// clear; ANSWER/SOURCES mutate the scheduling fields).
+pub fn map_share_host_update_machine(
+    mut machine: MapShareHostMachine, machine_present: bool, address: u32,
+    now: u32) -> i32 {
+    if machine.known == 0 { return MAP_SHARE_HOST_MACHINE_UPDATE_NONE }
+    if !machine_present || machine.address != address {
+        return MAP_SHARE_HOST_MACHINE_UPDATE_FORGET
+    }
+    let mut_flags: i32 = MAP_SHARE_HOST_MACHINE_UPDATE_NONE
+    if machine.pending != 0 && (machine.waiting_hash != 0 ||
+        machine.handled_once == 0 ||
+        map_share_host_elapsed(now, machine.last_handled) >=
+            MAP_SHARE_HOST_REQUEST_INTERVAL.to_i64()) {
+        if machine.waiting_hash == 0 {
+            machine.handled_once = 1
+            machine.last_handled = now
+        }
+        mut_flags |= MAP_SHARE_HOST_MACHINE_UPDATE_ANSWER
+    }
+    if map_share_host_downloading(machine, now) &&
+        map_share_host_elapsed(now, machine.sources_time) >=
+            MAP_SHARE_HOST_SOURCES_INTERVAL.to_i64() {
+        machine.sources_time = now
+        mut_flags |= MAP_SHARE_HOST_MACHINE_UPDATE_SOURCES
+    }
+    mut_flags
+}
+
+pub fn map_share_host_serving_matches_level(
+    serving: MapShareHostServing, level: [u8]) -> bool {
+    serving.serving != 0 &&
+        map_share_host_cstring_equal(serving.level, level)
+}
+
+test "map share host offer/sources bodies and send-header form" {
+    let serving = map_share_host_serving_empty()
+    serving.serving = 1
+    serving.size = 0x12345678
+    serving.hash[0] = 0xab
+    serving.hash[31] = 0xcd
+    let body: [u8; 108] = [0; 108]
+    let size = map_share_host_offer_body(b"custom_maps\\my_map",
+        MAP_SHARE_HOST_OFFER_OK, true, serving, mut body)
+    assert size == 108
+    assert body[0] == 99 && body[22] == 0
+    assert body[0x40] == MAP_SHARE_HOST_OFFER_OK
+    assert body[0x41] == 1 && body[0x42] == 1 && body[0x44] == 0
+    assert map_share_get32(body[72..76]) == 0x12345678
+    assert body[76] == 0xab && body[107] == 0xcd
+    let refused: [u8; 68] = [0; 68]
+    let refused_size = map_share_host_offer_body(b"level",
+        MAP_SHARE_HOST_OFFER_UNAVAILABLE, false, serving, mut refused)
+    assert refused_size == 68
+    assert refused[0] == 108 && refused[0x40] == 2 &&
+        refused[0x42] == 0
+    let sources: [u8; 4] = [9; 4]
+    assert map_share_host_sources_body(true, mut sources) == 4
+    assert sources[0] == 0 && sources[1] == 1 && sources[2] == 0
+    let refuse: [u8; 5] = [0; 5]
+    assert map_share_host_refuse_body(2, 0x01020304, mut refuse) == 5
+    assert refuse[0] == 2 && map_share_get32(refuse[1..5]) == 0x01020304
+    let machines: [MapShareHostMachine; 2] = [
+        map_share_host_machine_empty(), map_share_host_machine_empty(),
+    ]
+    machines[0].known = 1
+    machines[0].short_form = 1
+    assert map_share_host_send_short_form(machines, 0)
+    assert !map_share_host_send_short_form(machines, 1)
+    assert !map_share_host_send_short_form(machines, 2)
+}
+
+test "map share host frame and block builders and state/hashes bodies" {
+    let out: [u8; 64] = [0; 64]
+    let body: [u8; 2] = [1, 2]
+    let used = map_share_host_frame_build(mut out, 0,
+        MAP_SHARE_HOST_FRAME_STATE, body, 2)
+    assert used == 7
+    assert map_share_get32(out[0..4]) == 3
+    assert out[4] == MAP_SHARE_HOST_FRAME_STATE && out[5] == 1 &&
+        out[6] == 2
+    let used2 = map_share_host_frame_build(mut out, used,
+        MAP_SHARE_HOST_FRAME_KEEP_ALIVE, body[0..0], 0)
+    assert used2 == 12 && map_share_get32(out[7..11]) == 1
+    assert map_share_host_frame_build(mut out, 60, 1, body, 2) == -1
+    let block: [u8; 64] = [0; 64]
+    let data: [u8; 4] = [10, 20, 30, 40]
+    let block_used = map_share_host_block_frame_build(mut block, 0, 3, 7, 4,
+        data, 4)
+    assert block_used == 18
+    assert map_share_get32(block[0..4]) == 14
+    assert block[4] == MAP_SHARE_HOST_FRAME_BLOCK && block[5] == 3
+    assert map_share_get32(block[6..10]) == 7
+    assert map_share_get32(block[10..14]) == 4
+    assert block[14] == 10 && block[17] == 40
+    let state: [u8; 2] = [0; 2]
+    assert map_share_host_state_body(2, true, mut state) == 2
+    assert state[0] == 2 && state[1] == MAP_SHARE_HOST_STATE_ALL
+    assert map_share_host_state_for_file(false) ==
+        MAP_SHARE_HOST_STATE_NONE
+    let hashes: [u8; 96] = [0; 96]
+    let mut_index: u64 = 0
+    while mut_index < 96 {
+        hashes[mut_index] = mut_index.to_u8()
+        mut_index += 1
+    }
+    let hash_body: [u8; 71] = [0; 71]
+    let hash_size = map_share_host_hashes_frame_body(4, 1, 2, hashes,
+        mut hash_body)
+    assert hash_size == 7 + 2 * 32
+    assert hash_body[0] == 4
+    assert map_share_get32(hash_body[1..5]) == 1
+    assert map_share_get16(hash_body[5..7]) == 2
+    assert hash_body[7] == 32 && hash_body[70] == 95
+    assert map_share_host_hashes_frame_body(4, 2, 2, hashes,
+        mut hash_body) == 0
+    assert map_share_host_hashes_frame_body(4, 0, 0, hashes,
+        mut hash_body) == 0
+}
+
+test "map share host request queue, piece math and frame handling" {
+    assert map_share_host_piece_offset(3) == 3 * 0x40000
+    assert map_share_host_piece_size(0x40001, 0x40000) == 1
+    assert map_share_host_piece_size(0x40000, 0x40000) == 0
+    let serving = map_share_host_serving_empty()
+    serving.serving = 1
+    serving.size = 500
+    serving.hash[0] = 9
+    let mut_stream = map_share_host_stream_empty()
+    let hello: [u8; 38] = [0; 38]
+    hello[0] = 77
+    hello[1] = 72
+    hello[2] = 83
+    hello[3] = 49
+    hello[4] = 1
+    hello[5] = 1
+    hello[6] = 9
+    assert map_share_host_handle_frame(mut mut_stream, serving,
+        MAP_SHARE_HOST_FRAME_HELLO, hello, 38) ==
+        MAP_SHARE_HOST_FRAME_ACTION_HELLO_REPLY
+    assert mut_stream.said_hello == 1
+    let hashes_request: [u8; 1] = [0]
+    assert map_share_host_handle_frame(mut mut_stream, serving,
+        MAP_SHARE_HOST_FRAME_HASHES_REQUEST, hashes_request, 1) ==
+        MAP_SHARE_HOST_FRAME_ACTION_CONTINUE
+    assert mut_stream.hashes_next_valid == 1 &&
+        mut_stream.hashes_next == 0
+    let request: [u8; 5] = [0, 0, 0, 0, 0]
+    assert map_share_host_handle_frame(mut mut_stream, serving,
+        MAP_SHARE_HOST_FRAME_REQUEST, request, 5) ==
+        MAP_SHARE_HOST_FRAME_ACTION_QUEUED
+    assert mut_stream.request_count == 1 && mut_stream.requests[0] == 0
+    let bad_request: [u8; 5] = [0, 5, 0, 0, 0]
+    assert map_share_host_handle_frame(mut mut_stream, serving,
+        MAP_SHARE_HOST_FRAME_REQUEST, bad_request, 5) ==
+        MAP_SHARE_HOST_FRAME_ACTION_REFUSE
+    let second: [u8; 5] = [0, 0, 0, 0, 0]
+    let _ = map_share_host_handle_frame(mut mut_stream, serving,
+        MAP_SHARE_HOST_FRAME_REQUEST, second, 5)
+    assert mut_stream.request_count == 2
+    map_share_host_shift_requests(mut mut_stream)
+    assert mut_stream.request_count == 1 && mut_stream.requests[0] == 0
+    let bad_hello_stream = map_share_host_stream_empty()
+    assert map_share_host_handle_frame(mut bad_hello_stream, serving,
+        MAP_SHARE_HOST_FRAME_HELLO, [0; 4], 4) ==
+        MAP_SHARE_HOST_FRAME_ACTION_CLOSE
+    assert map_share_host_address_in_game([1, 2, 3], 2)
+    assert !map_share_host_address_in_game([1, 2, 3], 4)
+}
+
+test "map share host machine update, bind, serving and file gates" {
+    assert map_share_host_current_file_allowed(1, true, false, false, true,
+        true)
+    assert !map_share_host_current_file_allowed(0, true, false, false,
+        true, true)
+    assert !map_share_host_current_file_allowed(1, false, false, false,
+        true, true)
+    assert !map_share_host_current_file_allowed(1, true, true, false, true,
+        true)
+    assert !map_share_host_current_file_allowed(1, true, false, true, true,
+        true)
+    assert !map_share_host_current_file_allowed(1, true, false, false,
+        false, true)
+    assert !map_share_host_current_file_allowed(1, true, false, false,
+        true, false)
+    let machine = map_share_host_machine_empty()
+    assert map_share_host_machine_bind(mut machine, 0x0a000001, true)
+    assert machine.known == 1 && machine.address == 0x0a000001 &&
+        machine.short_form == 1
+    assert !map_share_host_machine_bind(mut machine, 0x0a000001, false)
+    assert machine.short_form == 0 && machine.known == 1
+    assert map_share_host_machine_bind(mut machine, 0x0a000002, false)
+    assert machine.address == 0x0a000002
+    // update machine: pending answer and sources timer
+    let sched = map_share_host_machine_empty()
+    sched.known = 1
+    sched.address = 7
+    sched.pending = 1
+    sched.last_heard = 1000
+    let flags1 = map_share_host_update_machine(mut sched, true, 7, 1000)
+    assert flags1 == MAP_SHARE_HOST_MACHINE_UPDATE_ANSWER
+    assert sched.handled_once == 1 && sched.last_handled == 1000
+    let flags2 = map_share_host_update_machine(mut sched, true, 7, 1100)
+    assert flags2 == MAP_SHARE_HOST_MACHINE_UPDATE_NONE
+    let flags3 = map_share_host_update_machine(mut sched, false, 7, 1200)
+    assert flags3 == MAP_SHARE_HOST_MACHINE_UPDATE_FORGET
+    sched.answered = 1
+    sched.started = 1000
+    sched.growth_time = 1000
+    sched.sources_time = 1000
+    let flags4 = map_share_host_update_machine(mut sched, true, 7, 1000 +
+        10000)
+    assert flags4 == (MAP_SHARE_HOST_MACHINE_UPDATE_ANSWER |
+        MAP_SHARE_HOST_MACHINE_UPDATE_SOURCES)
+    assert sched.sources_time == 1000 + 10000
+    let serving = map_share_host_serving_empty()
+    assert !map_share_host_serving_matches_level(serving,
+        b"custom_maps\\my_map")
+    serving.serving = 1
+    let level_bytes = b"custom_maps\\my_map"
+    let mut_level_index: u64 = 0
+    while mut_level_index < level_bytes.len() {
+        serving.level[mut_level_index] = level_bytes[mut_level_index]
+        mut_level_index += 1
+    }
+    assert map_share_host_serving_matches_level(serving, level_bytes)
+    serving.level[0] = 100
+    assert !map_share_host_serving_matches_level(serving, level_bytes)
+    assert map_share_host_listen_should_retry(false, 0, 1000) == false
+    assert map_share_host_listen_should_retry(true, 0, 1000)
+    assert map_share_host_listen_should_retry(false, 1000, 2000)
+    assert !map_share_host_listen_should_retry(false, 1000, 1000 + 10000)
 }

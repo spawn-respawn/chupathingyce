@@ -1,2 +1,265 @@
 namespace chupa.halo
-// games/halo/maps/scenario/scenario_definitions.c has no symbols.
+
+// Scenario tag definition records and enums (port of
+// games/halo/maps/scenario/scenario_definitions.h). Tag block storage and
+// pointer-valued tag references stay in the host tag loader; records carry
+// resolved tag/block indices and fixed-layout fields.
+
+pub const SCENARIO_TAG: u32 = 0x73636e72
+pub const SCENARIO_STRING_LENGTH: u32 = 32
+
+pub const SCENARIO_TYPE_SOLO: i16 = 0
+pub const SCENARIO_TYPE_MULTIPLAYER: i16 = 1
+pub const SCENARIO_TYPE_MAIN_MENU: i16 = 2
+
+pub const SCENARIO_OBJECT_PLACEMENT_NOT_AUTOMATIC_BIT: u32 = 0
+pub const SCENARIO_OBJECT_PLACEMENT_NOT_ON_EASY_BIT: u32 = 1
+pub const SCENARIO_OBJECT_PLACEMENT_NOT_ON_NORMAL_BIT: u32 = 2
+pub const SCENARIO_OBJECT_PLACEMENT_NOT_ON_HARD_BIT: u32 = 3
+pub const SCENARIO_OBJECT_PLACEMENT_FLAG_COUNT: u32 = 4
+
+pub const SCENARIO_TRIGGER_VOLUME_TYPE_AXIS_ALIGNED: i16 = 0
+pub const SCENARIO_TRIGGER_VOLUME_TYPE_ORIENTED: i16 = 1
+
+pub const SCENARIO_WEAPON_CREATED_AT_REST_BIT: u32 = 0
+pub const SCENARIO_WEAPON_OBSOLETE_BIT: u32 = 1
+pub const SCENARIO_WEAPON_DOES_ACCELERATE_BIT: u32 = 2
+pub const SCENARIO_WEAPON_FLAG_COUNT: u32 = 3
+
+pub const NETGAME_FLAG_CTF_FLAG: i16 = 0
+pub const NETGAME_FLAG_CTF_VEHICLE: i16 = 1
+pub const NETGAME_FLAG_ODDBALL_BALL_SPAWN: i16 = 2
+pub const NETGAME_FLAG_RACE_TRACK: i16 = 3
+pub const NETGAME_FLAG_RACE_VEHICLE: i16 = 4
+pub const NETGAME_FLAG_VEGAS_BANK: i16 = 5
+pub const NETGAME_FLAG_TELEPORTER_SOURCE: i16 = 6
+pub const NETGAME_FLAG_TELEPORTER_TARGET: i16 = 7
+pub const NETGAME_FLAG_HILL: i16 = 8
+pub const NETGAME_FLAG_TYPE_COUNT: u32 = 9
+
+@repr(C) @derive(Copy)
+pub struct ScenarioObjectPaletteEntry {
+    reference_index: i32,
+    unused: [u32; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioObjectDatum {
+    palette_entry_index: i16,
+    name_index: i16,
+    placement_flags: u16,
+    variant_number: i16,
+    position: CameraPoint3,
+    rotation: CameraEuler3,
+    on_bsp_flags: u16,
+    misc_flags: u16,
+    unused: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioPlaceholderDatum {
+    object: ScenarioObjectDatum,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioObjectPermutation {
+    change_colors: [u32; 4],
+    region_permutations: [u8; 8],
+    unused2: [u32; 2],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioWeaponDatum {
+    object: ScenarioObjectDatum,
+    permutation: ScenarioObjectPermutation,
+    rounds_total: i16,
+    rounds_loaded: i16,
+    flags: u16,
+    pad: u16,
+    unused: [u32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioObjectName {
+    name: [u8; 32],
+    runtime_object_type: i16,
+    runtime_scenario_datum_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerStartingLocation {
+    position: CameraPoint3,
+    facing: f32,
+    team_index: i16,
+    structure_bsp_reference_index: i16,
+    game_types: [i16; 4],
+    unused1c: [u8; 24],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioCutsceneCameraPoint {
+    flags: i32,
+    name: [u8; 32],
+    pad: i32,
+    position: CameraPoint3,
+    orientation: CameraEuler3,
+    field_of_view: f32,
+    unused: [i32; 9],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioDecalPaletteEntry {
+    reference_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioStructureBspReference {
+    file_offset: i32,
+    file_size: i32,
+    base_address: u64,
+    unused: [u8; 4],
+    structure_bsp_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioStartingProfileWeapon {
+    weapon_index: i32,
+    rounds_loaded: i16,
+    rounds_total: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioStartingProfile {
+    name: [u8; 32],
+    starting_health_modifier: f32,
+    starting_shield_modifier: f32,
+    primary_weapon: ScenarioStartingProfileWeapon,
+    secondary_weapon: ScenarioStartingProfileWeapon,
+    grenade_counts: [i8; 2],
+    pad: [u8; 22],
+}
+
+@repr(C) @derive(Copy)
+pub struct EncounterPlayerStartingLocation {
+    position: CameraPoint3,
+    facing: f32,
+    team_index: i16,
+    pad12: u16,
+    game_types: [i16; 4],
+    unknown1c: [u8; 24],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioNetgameFlag {
+    position: CameraPoint3,
+    facing: f32,
+    flag_type: i16,
+    team_index: i16,
+    unused: [i32; 32],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioNetgameEquipment {
+    flags: i32,
+    game_type: [i16; 4],
+    team_index: i16,
+    spawn_time: i16,
+    run_time_spawned_item_index: i32,
+    unused1: [i32; 11],
+    position: CameraPoint3,
+    facing: f32,
+    item_collection_index: i32,
+    unused2: [i32; 12],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioStartingEquipment {
+    flags: i32,
+    game_type: [i16; 4],
+    unused1: [i32; 12],
+    item_collection_index: [i32; 6],
+    unused2: [i32; 12],
+}
+
+// Portable view of the scenario tag root: tag blocks are host-owned; the
+// counts and resolved reference indices are the fields maps code reads.
+@repr(C) @derive(Copy)
+pub struct ScenarioDefinition {
+    ugly_structure_bsp_index: i32,
+    unloved_globals_index: i32,
+    bad_sky_index: i32,
+    scenario_type: i16,
+    flags: u16,
+    local_north: f32,
+    sky_reference_count: i32,
+    object_names_count: i32,
+    trigger_volumes_count: i32,
+    structure_bsp_references_count: i32,
+    custom_object_names_index: i32,
+    ingame_help_text_index: i32,
+    hud_messages_index: i32,
+}
+
+pub fn scenario_object_name_empty() -> ScenarioObjectName {
+    ScenarioObjectName {
+        name: [0; 32], runtime_object_type: -1,
+        runtime_scenario_datum_index: -1,
+    }
+}
+
+pub fn scenario_structure_bsp_reference_new(
+    structure_bsp_index: i32) -> ScenarioStructureBspReference {
+    ScenarioStructureBspReference {
+        file_offset: 0, file_size: 0, base_address: 0, unused: [0; 4],
+        structure_bsp_index: structure_bsp_index,
+    }
+}
+
+pub fn scenario_starting_profile_weapon_new()
+    -> ScenarioStartingProfileWeapon {
+    ScenarioStartingProfileWeapon {
+        weapon_index: -1, rounds_loaded: 0, rounds_total: 0,
+    }
+}
+
+pub fn scenario_definition_new() -> ScenarioDefinition {
+    ScenarioDefinition {
+        ugly_structure_bsp_index: -1, unloved_globals_index: -1,
+        bad_sky_index: -1, scenario_type: SCENARIO_TYPE_SOLO, flags: 0,
+        local_north: 0.0, sky_reference_count: 0, object_names_count: 0,
+        trigger_volumes_count: 0, structure_bsp_references_count: 0,
+        custom_object_names_index: -1, ingame_help_text_index: -1,
+        hud_messages_index: -1,
+    }
+}
+
+pub fn scenario_object_datum_empty() -> ScenarioObjectDatum {
+    ScenarioObjectDatum {
+        palette_entry_index: -1, name_index: -1, placement_flags: 0,
+        variant_number: 0, position: cam_zero_point(),
+        rotation: CameraEuler3 { yaw: 0.0, pitch: 0.0, roll: 0.0 },
+        on_bsp_flags: 0, misc_flags: 0, unused: 0,
+    }
+}
+
+test "scenario definitions enums and record defaults" {
+    assert SCENARIO_TAG == 0x73636e72
+    assert SCENARIO_OBJECT_PLACEMENT_NOT_ON_EASY_BIT == 1
+    assert SCENARIO_WEAPON_DOES_ACCELERATE_BIT == 2
+    assert NETGAME_FLAG_HILL == 8 && NETGAME_FLAG_TYPE_COUNT == 9
+    let name = scenario_object_name_empty()
+    assert name.name[0] == 0 && name.runtime_object_type == -1 &&
+        name.runtime_scenario_datum_index == -1
+    let reference = scenario_structure_bsp_reference_new(3)
+    assert reference.structure_bsp_index == 3
+    assert reference.base_address == 0 && reference.file_size == 0
+    let definition = scenario_definition_new()
+    assert definition.scenario_type == SCENARIO_TYPE_SOLO
+    assert definition.sky_reference_count == 0 &&
+        definition.ugly_structure_bsp_index == -1
+    let weapon = scenario_starting_profile_weapon_new()
+    assert weapon.weapon_index == -1 && weapon.rounds_total == 0
+    let datum = scenario_object_datum_empty()
+    assert datum.palette_entry_index == -1 && datum.name_index == -1
+    assert datum.position.x == 0.0 && datum.rotation.roll == 0.0
+}

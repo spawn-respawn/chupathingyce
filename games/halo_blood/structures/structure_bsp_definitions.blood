@@ -30,3 +30,247 @@ test "structure bsp count and material surface bounds" {
     assert structure_bsp_find_material_for_surface(materials, 2) == 7
     assert structure_bsp_find_material_for_surface(materials, 3) == -1
 }
+
+// ---------------------------------------------------------------------------
+// Full structure_bsp_definitions.c policy. Host boundary: the tag loader owns
+// tag blocks and cluster data bytes and the big-endian map byte-swap caller;
+// layout/bounds/search and encoded sound-distance policy are pure here.
+
+pub const STRUCTURE_BSP_MAXIMUM_CLUSTERS: i32 = 512
+pub const STRUCTURE_BSP_MAXIMUM_SURFACES: i32 = 0x20000
+// offsetof(struct structure_bsp, cluster_data) for the pinned Xbox/PC tag
+// layout (tag_schema_collision.c field order).
+pub const STRUCTURE_BSP_CLUSTER_DATA_OFFSET: u32 = 0x140
+
+pub const STRUCTURE_BSP_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED: i16 = 0
+pub const STRUCTURE_BSP_VERTEX_TYPE_ENVIRONMENT_COMPRESSED: i16 = 1
+pub const STRUCTURE_BSP_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED: i16 = 2
+pub const STRUCTURE_BSP_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED: i16 = 3
+
+@repr(C) @derive(Copy)
+pub struct StructureBspMaterialSpan {
+    first_surface_index: i32,
+    surface_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct StructureBspLightmapSpan {
+    first_material_index: i32,
+    material_count: i32,
+}
+
+pub fn structure_bsp_bit_vector_long_count(bit_count: i32) -> i32 {
+    if bit_count <= 0 { 0 } else { (bit_count + 31) / 32 }
+}
+
+pub fn structure_bsp_bit_vector_byte_count(bit_count: i32) -> i32 {
+    structure_bsp_bit_vector_long_count(bit_count) * 4
+}
+
+// structure_bsp_port_verify: whether a map bsp fits the engine arrays/bit
+// vectors and has all of its cluster PVS and encoded sound data.
+pub fn structure_bsp_port_verify(
+    collision_bsp_count: i32, cluster_count: i32, surface_count: i32,
+    cluster_data_size: i32, sound_cluster_data_size: i32) -> bool {
+    collision_bsp_count > 0 && cluster_count > 0 &&
+        cluster_count <= STRUCTURE_BSP_MAXIMUM_CLUSTERS &&
+        surface_count >= 0 && surface_count <= STRUCTURE_BSP_MAXIMUM_SURFACES &&
+        cluster_data_size >= cluster_count *
+            structure_bsp_bit_vector_byte_count(cluster_count) &&
+        sound_cluster_data_size >= cluster_count * (cluster_count - 1) / 2
+}
+
+// structure_bsp_get_cluster_pvs: copies the cluster's row into out. An
+// invalid cluster (or too little cluster data) yields the zero PVS and false.
+pub fn structure_bsp_get_cluster_pvs(
+    cluster_data: [u32], cluster_count: i32, cluster_index: i16,
+    mut out: [u32]) -> bool {
+    let words = structure_bsp_bit_vector_long_count(cluster_count)
+    let out_words = if out.len() < words.to_u64() {
+        out.len().to_i32()
+    } else { words }
+    let clear_index: i32 = 0
+    while clear_index < out_words {
+        out[clear_index.to_u64()] = 0
+        clear_index += 1
+    }
+    if cluster_index < 0 || cluster_index.to_i32() >= cluster_count ||
+        cluster_count > STRUCTURE_BSP_MAXIMUM_CLUSTERS || words <= 0 ||
+        cluster_index.to_i32() + 1 > cluster_data.len().to_i32() / words {
+        return false
+    }
+    // Cluster data is a flat array of little-endian long bit vectors; the
+    // caller has already widened its bytes to u32 words (host boundary).
+    let source_start = cluster_index.to_i32() * words
+    let word_index: i32 = 0
+    while word_index < out_words {
+        out[word_index.to_u64()] =
+            cluster_data[(source_start + word_index).to_u64()]
+        word_index += 1
+    }
+    true
+}
+
+// structure_bsp_find_material_for_surface: the lightmap/material binary
+// searches of structure_bsp_definitions.c over caller-owned ranges.
+pub fn structure_bsp_find_material_location(
+    lightmaps: [StructureBspLightmapSpan],
+    materials: [StructureBspMaterialSpan], surface_index: i32) -> (bool, i16, i16) {
+    let lightmap_index: i32 = 0
+    let material_index: i32 = 0
+    let lightmap_count = lightmaps.len().to_i32()
+    if lightmap_count <= 0 { return (false, 0, 0) }
+    let lightmap_last = lightmap_count - 1
+    let i: i32 = 0
+    while lightmap_last > i {
+        let mid = (lightmap_last - i) / 2 + i
+        let lightmap = lightmaps[mid.to_u64()]
+        let material_count = lightmap.material_count
+        if material_count <= 0 ||
+            lightmap.first_material_index < 0 ||
+            lightmap.first_material_index + material_count >
+                materials.len().to_i32() {
+            return (false, mid.to_i16(), 0)
+        }
+        lightmap_index = mid
+        let first = materials[lightmap.first_material_index.to_u64()]
+        if surface_index < first.first_surface_index {
+            lightmap_last = mid - 1
+            lightmap_index = lightmap_last
+        } else {
+            let last = materials[(lightmap.first_material_index +
+                material_count - 1).to_u64()]
+            if surface_index < last.first_surface_index + last.surface_count {
+                break
+            }
+            i = mid + 1
+            lightmap_index = i
+        }
+    }
+    if lightmap_index < 0 || lightmap_index >= lightmap_count {
+        return (false, lightmap_index.to_i16(), 0)
+    }
+    let lightmap = lightmaps[lightmap_index.to_u64()]
+    let material_count = lightmap.material_count
+    if material_count <= 0 || lightmap.first_material_index < 0 ||
+        lightmap.first_material_index + material_count > materials.len().to_i32() {
+        return (false, lightmap_index.to_i16(), 0)
+    }
+    i = 0
+    let material_last = material_count
+    while i < material_last {
+        let mid = (material_last - i) / 2 + i
+        let material = materials[(lightmap.first_material_index + mid).to_u64()]
+        material_index = mid
+        if surface_index < material.first_surface_index {
+            material_last = mid - 1
+            material_index = material_last
+        } else if surface_index <
+            material.first_surface_index + material.surface_count {
+            break
+        } else {
+            i = mid + 1
+            material_index = i
+        }
+    }
+    if material_index < 0 || material_index >= material_count {
+        return (false, lightmap_index.to_i16(), material_index.to_i16())
+    }
+    let material = materials[(lightmap.first_material_index + material_index).to_u64()]
+    let found = surface_index >= material.first_surface_index &&
+        surface_index < material.first_surface_index + material.surface_count
+    (found, lightmap_index.to_i16(), material_index.to_i16())
+}
+
+pub fn vertex_type_from_shader_tag(compressed: bool) -> (i16, i16) {
+    if compressed {
+        (STRUCTURE_BSP_VERTEX_TYPE_ENVIRONMENT_COMPRESSED,
+         STRUCTURE_BSP_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED)
+    } else {
+        (STRUCTURE_BSP_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED,
+         STRUCTURE_BSP_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED)
+    }
+}
+
+// structure_bsp_get_cluster_encoded_sound_data: byte offset in the encoded
+// upper-triangle sound cluster data, or -1 when either index or the pair is
+// outside the bsp's clusters/data.
+pub fn structure_bsp_get_cluster_encoded_sound_data(
+    cluster_count: i32, sound_data_size: i32, row_index: i16,
+    column_index: i16) -> i32 {
+    if cluster_count <= 0 { return -1 }
+    let row = row_index.to_i32()
+    let column = column_index.to_i32()
+    let offset = row * (cluster_count - 1) - row * (row + 1) / 2 + column - 1
+    if row < 0 || row >= column || column >= cluster_count ||
+        offset < 0 || offset >= sound_data_size {
+        return -1
+    }
+    offset
+}
+
+// structure_bsp_get_cluster_encoded_sound_distance
+pub fn structure_bsp_get_cluster_encoded_sound_distance(
+    sound_data: [u8], cluster_count: i32, from_cluster_index: i16,
+    to_cluster_index: i16) -> u8 {
+    if from_cluster_index == to_cluster_index { return 0 }
+    let mut_from = from_cluster_index.to_i32()
+    let mut_to = to_cluster_index.to_i32()
+    if mut_to < mut_from {
+        let temporary = mut_from
+        mut_from = mut_to
+        mut_to = temporary
+    }
+    let offset = structure_bsp_get_cluster_encoded_sound_data(
+        cluster_count, sound_data.len().to_i32(), mut_from.to_i16(),
+        mut_to.to_i16())
+    if offset < 0 || offset.to_u64() >= sound_data.len() { 255 }
+    else { sound_data[offset.to_u64()] }
+}
+
+// structure_bsp_cluster_data_offset (big-endian map loader byte-swap pins
+// this offset; derived from the pinned structure_bsp tag layout).
+pub fn structure_bsp_cluster_data_offset() -> u32 {
+    STRUCTURE_BSP_CLUSTER_DATA_OFFSET
+}
+
+test "structure bsp port verify and cluster pvs" {
+    assert structure_bsp_port_verify(1, 2, 16, 8, 1)
+    assert !structure_bsp_port_verify(0, 2, 16, 8, 1)
+    assert !structure_bsp_port_verify(1, 513, 16, 100000, 131328)
+    let words: [u32; 4] = [0, 0, 3, 1]
+    let out: [u32; 2] = [9, 9]
+    assert structure_bsp_get_cluster_pvs(words, 64, 1, mut out)
+    assert out[0] == 3 && out[1] == 1
+    let zero_out: [u32; 2] = [9, 9]
+    assert !structure_bsp_get_cluster_pvs(words, 64, 2, mut zero_out)
+    assert zero_out[0] == 0 && zero_out[1] == 0
+}
+
+test "structure bsp material binary search and sound distance" {
+    let lightmaps: [StructureBspLightmapSpan; 2] = [
+        StructureBspLightmapSpan { first_material_index: 0, material_count: 1 },
+        StructureBspLightmapSpan { first_material_index: 1, material_count: 2 },
+    ]
+    let materials: [StructureBspMaterialSpan; 3] = [
+        StructureBspMaterialSpan { first_surface_index: 0, surface_count: 4 },
+        StructureBspMaterialSpan { first_surface_index: 4, surface_count: 2 },
+        StructureBspMaterialSpan { first_surface_index: 6, surface_count: 3 },
+    ]
+    let (found, lightmap, material) = structure_bsp_find_material_location(
+        lightmaps, materials, 5)
+    assert found && lightmap == 1 && material == 0
+    let (found2, _, _) = structure_bsp_find_material_location(
+        lightmaps, materials, 9)
+    assert !found2
+    let (uv, lv) = vertex_type_from_shader_tag(true)
+    assert uv == 1 && lv == 3
+    // 4 clusters: pair (0,1)=0, (0,2)=1, (0,3)=2, (1,2)=3, (1,3)=4, (2,3)=5
+    let sound: [u8; 6] = [10, 20, 30, 40, 50, 60]
+    assert structure_bsp_get_cluster_encoded_sound_data(4, 6, 1, 3) == 4
+    assert structure_bsp_get_cluster_encoded_sound_data(4, 6, 2, 1) == -1
+    assert structure_bsp_get_cluster_encoded_sound_distance(sound, 4, 3, 0) == 30
+    assert structure_bsp_get_cluster_encoded_sound_distance(sound, 4, 2, 2) == 0
+    assert structure_bsp_get_cluster_encoded_sound_distance(sound, 4, 0, 9) == 255
+    assert structure_bsp_cluster_data_offset() == 0x140
+}

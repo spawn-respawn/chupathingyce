@@ -1,8 +1,9 @@
 namespace chupa.halo
 
 // Dead/spectator camera policy (port of games/halo/camera/dead_camera.c and
-// dead_camera.h). Player rows, observer start position and engine flags are
-// explicit inputs; the C SPV3 diagnostic log is an adapter concern.
+// dead_camera.h). Player rows, observer start position, engine flags and the
+// config-driven multiplayer switch timer (display.death_camera) are explicit
+// inputs; the C SPV3 diagnostic log is an adapter concern.
 
 pub const DEAD_CAMERA_DEAD_TIMER: f32 = 3.0
 pub const DEAD_CAMERA_SINGLEPLAYER_SWITCH_TIMER: f32 = 3.0

@@ -494,6 +494,13 @@ fn editor_camera_orbiting_update(mut camera: FlyingCamera,
     inhibit
 }
 
+fn editor_camera_values_equal(a: FlyingCamera, b: FlyingCamera) -> bool {
+    a.position.x == b.position.x && a.position.y == b.position.y &&
+        a.position.z == b.position.z && a.facing.yaw == b.facing.yaw &&
+        a.facing.pitch == b.facing.pitch && a.roll == b.roll &&
+        a.field_of_view == b.field_of_view
+}
+
 // Returns a bit mask: bit 0 delegates to scripted_camera_update (inactive
 // scripted mode); bit 1 requests director_inhibit_input; bits 2-3 hold the
 // invalid-command code (1 flying update, 2 orbiting update).
@@ -503,6 +510,8 @@ pub fn editor_camera_update(mut state: EditorCameraState,
                             input: EditorCameraUpdateInput,
                             mut result: CameraCommand,
                             mut attached_camera: FlyingCamera) -> u8 {
+    let attached_aliases_camera = state.camera_attached != 0 &&
+        editor_camera_values_equal(camera, attached_camera)
     if state.is_scripted != 0 {
         if controls.active == 0 {
             return 1
@@ -518,6 +527,9 @@ pub fn editor_camera_update(mut state: EditorCameraState,
             editor_translate_flying_to_orbiting(mut state, mut attached_camera,
                 input.render)
         }
+        if attached_aliases_camera {
+            camera = attached_camera
+        }
     }
     let inhibit: u8 = if state.camera_mode ==
         CAMERA_EDITOR_FLYING_MODE_ORBITING {
@@ -527,6 +539,12 @@ pub fn editor_camera_update(mut state: EditorCameraState,
         editor_camera_flying_update(mut state, mut camera, controls, input,
             mut result)
         0
+    }
+    if attached_aliases_camera {
+        // C's editor_camera pointer aliases the update camera when the
+        // caller passes the attached camera; the C shim passes the two
+        // structs separately, so mirror the result onto the attached copy.
+        attached_camera = camera
     }
     let invalid: u8 = if editor_camera_command_valid(result) {
         0
@@ -985,6 +1003,55 @@ test "editor camera scripted mode builds relative request" {
         update_input, mut result, mut attached)
     assert status == 1
     assert result.flags == 7 && result.timer == 4.0
+}
+
+test "editor camera update mirrors aliased attached camera" {
+    let state = editor_camera_state_empty()
+    let camera = flying_camera_empty()
+    let input = editor_camera_new_input_empty()
+    input.has_starting_location = 1
+    input.starting_position = cam_point3(1.0, 2.0, 3.0)
+    let render = editor_render_camera_empty()
+    render.forward = cam_vector3(1.0, 0.0, 0.0)
+    editor_camera_new(mut state, mut camera, 0, input, render,
+        cam_zero_point())
+    let controls = flying_camera_action_empty()
+    controls.active = 1
+    controls.facing_delta.yaw = 0.5
+    controls.translation = cam_vector3(1.0, 0.0, 0.0)
+    let update_input = editor_camera_update_input_empty()
+    let result = CameraCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+    }
+    let attached = camera
+    assert editor_camera_update(mut state, mut camera, controls, update_input,
+        mut result, mut attached) == 0
+    assert std.f32.abs(camera.facing.yaw - 0.5) < 0.000001
+    assert attached.position.x == camera.position.x &&
+        attached.position.y == camera.position.y &&
+        attached.position.z == camera.position.z
+    assert attached.facing.yaw == camera.facing.yaw &&
+        attached.facing.pitch == camera.facing.pitch
+    assert attached.roll == camera.roll &&
+        attached.field_of_view == camera.field_of_view
+
+    // A distinct update camera leaves the attached camera untouched.
+    let state_two = editor_camera_state_empty()
+    let camera_two = flying_camera_empty()
+    editor_camera_new(mut state_two, mut camera_two, 0, input, render,
+        cam_zero_point())
+    let update_camera = camera_two
+    update_camera.position = cam_point3(4.0, 5.0, 6.0)
+    let attached_two = flying_camera_empty()
+    attached_two.position = cam_point3(9.0, 9.0, 9.0)
+    let result_two = result
+    assert editor_camera_update(mut state_two, mut update_camera, controls,
+        update_input, mut result_two, mut attached_two) == 0
+    assert attached_two.position.x == 9.0 &&
+        attached_two.position.y == 9.0 && attached_two.position.z == 9.0
+    assert std.f32.abs(update_camera.facing.yaw - 0.5) < 0.000001
 }
 
 test "editor camera ABI wrappers preserve arrays and host state" {
