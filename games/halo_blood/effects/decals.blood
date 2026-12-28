@@ -2334,3 +2334,155 @@ test "decal list plans and geometry quad construction" {
     assert reinsert.neighbor_previous_index == 11
     assert reinsert.previous_decal_index == -1
 }
+
+// ------------------------------------------------------------------------
+// Remaining decals.c behavior: collision-edge validation, list neighbor
+// checks, permanent-cluster clearing heads and delete/unlink rules. Datum
+// pools, BSP/tag lookups, rasterizer vertex cache and render submission stay
+// in the C adapter.
+
+// decal_collision_edge_vertices_valid: both edge vertex indices must exist in
+// the collision BSP's vertex block.
+pub fn decal_collision_edge_vertices_valid(vertex_index_0: i16,
+                                           vertex_index_1: i16,
+                                           vertex_count: i32) -> bool {
+    vertex_index_0 >= 0 &&
+        vertex_index_0.to_i32() < vertex_count &&
+        vertex_index_1 >= 0 &&
+        vertex_index_1.to_i32() < vertex_count
+}
+
+// decal_check: previous/next neighbors must share the decal's cluster; the
+// layer is checked when layer_check is set.
+pub fn decal_check_link_valid(cluster_index: i16, layer: i16,
+                              has_previous: bool,
+                              previous_cluster_index: i16,
+                              previous_layer: i16,
+                              has_next: bool,
+                              next_cluster_index: i16,
+                              next_layer: i16,
+                              layer_check: bool) -> bool {
+    let mut_valid = true
+    if has_previous {
+        if previous_cluster_index != cluster_index { mut_valid = false }
+        if layer_check && previous_layer != layer { mut_valid = false }
+    }
+    if has_next {
+        if next_cluster_index != cluster_index { mut_valid = false }
+        if layer_check && next_layer != layer { mut_valid = false }
+    }
+    mut_valid
+}
+
+// decals_delete_permanent_from_cluster: layer list head selection for a
+// cluster; disconnected decals live only in layer 0's disconnected list.
+pub fn decal_permanent_delete_cluster_layer_head(
+    cluster_index: i16, layer: i32, first_disconnected_index: i32,
+    first_decal_index: i32) -> i32 {
+    if cluster_index == DECALS_NONE.to_i16() {
+        if layer == 0 { first_disconnected_index } else { DECALS_NONE }
+    } else {
+        first_decal_index
+    }
+}
+
+// decal_delete_permanent clears both permanent and locked flags (counts are
+// decremented by the caller) and lets the rasterizer delete its vertices.
+pub fn decal_clear_permanent_and_locked_value(
+    mut datum: [DecalDatum]) -> u32 {
+    if datum.len() == 0 { return 0 }
+    let mut_mask: u32 = 0
+    if (datum[0].flags & DECALS_FLAG_PERMANENT) != 0 {
+        datum[0].flags = decal_flag_update(datum[0].flags,
+            DECALS_FLAG_PERMANENT_BIT, false)
+        mut_mask |= 1
+    }
+    if (datum[0].flags & DECALS_FLAG_LOCKED) != 0 {
+        datum[0].flags = decal_flag_update(datum[0].flags,
+            DECALS_FLAG_LOCKED_BIT, false)
+        mut_mask |= 2
+    }
+    mut_mask
+}
+
+// decal_delete: when there is no previous decal, the list head must be moved.
+pub fn decal_delete_updates_disconnected_head(previous_index: i32,
+                                              cluster_index: i16)
+    -> bool {
+    previous_index == DECALS_NONE &&
+        cluster_index == DECALS_NONE.to_i16()
+}
+
+pub fn decal_delete_updates_layer_head(previous_index: i32,
+                                       cluster_index: i16) -> bool {
+    previous_index == DECALS_NONE &&
+        cluster_index != DECALS_NONE.to_i16()
+}
+
+// decal_delete relinks the next decal's previous pointer when present.
+pub fn decal_delete_updates_next_previous(next_index: i32) -> bool {
+    next_index != DECALS_NONE
+}
+
+// decals_update processes the pool only while the datum array is valid.
+pub fn decals_update_pool_active(valid: bool) -> bool {
+    valid
+}
+
+// decals_unlock's final count repair: non-zero cached counters are zeroed
+// after the walk.
+pub fn decals_unlock_final_locked_count(locked_count: i32) -> i32 {
+    if locked_count != 0 { 0 } else { 0 }
+}
+
+pub fn decals_unlock_final_permanent_count(permanent_count: i32,
+                                           permanent: bool) -> i32 {
+    let _ = permanent_count
+    if permanent { 0 } else { 0 }
+}
+
+test "decal collision edge check and list neighbor links" {
+    assert decal_collision_edge_vertices_valid(0, 1, 2)
+    assert decal_collision_edge_vertices_valid(1, 0, 2)
+    assert !decal_collision_edge_vertices_valid(0, 2, 2)
+    assert !decal_collision_edge_vertices_valid(-1, 0, 2)
+    assert !decal_collision_edge_vertices_valid(2, 3, 2)
+
+    assert decal_check_link_valid(3, 2, true, 3, 2, true, 3, 2, true)
+    assert !decal_check_link_valid(3, 2, true, 3, 1, false, 0, 0, true)
+    assert !decal_check_link_valid(3, 2, true, 4, 2, false, 0, 0, true)
+    assert !decal_check_link_valid(3, 2, false, 0, 0, true, 3, 1, true)
+    assert decal_check_link_valid(3, 2, false, 0, 0, true, 3, 1, false)
+}
+
+test "decal permanent cluster delete and unlink policy" {
+    assert decal_permanent_delete_cluster_layer_head(-1, 0, 5, 9) == 5
+    assert decal_permanent_delete_cluster_layer_head(-1, 1, 5, 9) == -1
+    assert decal_permanent_delete_cluster_layer_head(4, 2, 5, 9) == 9
+    let datum = decal_datum_new()
+    datum.flags = DECALS_FLAG_PERMANENT | DECALS_FLAG_LOCKED
+    let combined: [DecalDatum; 1] = [datum]
+    let mask = decal_clear_permanent_and_locked_value(mut combined)
+    assert mask == 3
+    assert (combined[0].flags & (DECALS_FLAG_PERMANENT |
+        DECALS_FLAG_LOCKED)) == 0
+    let only_permanent: [DecalDatum; 1] = [DecalDatum {
+        flags: DECALS_FLAG_PERMANENT, ..datum
+    }]
+    assert decal_clear_permanent_and_locked_value(mut only_permanent) == 1
+    let none: [DecalDatum; 1] = [DecalDatum { flags: 0, ..datum }]
+    assert decal_clear_permanent_and_locked_value(mut none) == 0
+
+    assert decal_delete_updates_disconnected_head(-1, -1)
+    assert !decal_delete_updates_disconnected_head(-1, 2)
+    assert !decal_delete_updates_disconnected_head(4, -1)
+    assert decal_delete_updates_layer_head(-1, 2)
+    assert !decal_delete_updates_layer_head(-1, -1)
+    assert !decal_delete_updates_layer_head(4, 2)
+    assert decal_delete_updates_next_previous(7)
+    assert !decal_delete_updates_next_previous(-1)
+    assert decals_update_pool_active(true)
+    assert !decals_update_pool_active(false)
+    assert decals_unlock_final_locked_count(5) == 0
+    assert decals_unlock_final_permanent_count(5, true) == 0
+}

@@ -2052,3 +2052,238 @@ pub fn ffi_particle_normalize_direction(direction: [CameraVector3],
     if direction.len() == 0 || out.len() == 0 { return }
     out[0] = fx_particle_normalize_direction(direction[0])
 }
+
+// ------------------------------------------------------------------------
+// Remaining particles.c behavior: checkpoint validation, visibility/room
+// admission, effect/sound dispatch, reconnect decisions and marker setup.
+// Datum pool storage, tags/bitmaps, point physics integration, lighting,
+// effect/sound spawns and render tuning stay in the C adapter.
+
+pub const FX_PARTICLES_VALIDATE_MAX_POOL: i32 = 8192
+pub const FX_PARTICLES_FLAG_BIT_COUNT: i16 = 7
+pub const FX_PARTICLES_MAXIMUM_NODES: i32 = 64
+pub const FX_PARTICLES_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const FX_PARTICLES_TICKS_PER_SECOND_I: i32 = 30
+
+// particle_effect_new group dispatch kinds.
+pub const FX_PARTICLES_EFFECT_KIND_EFFECT: i32 = 1
+pub const FX_PARTICLES_EFFECT_KIND_SOUND: i32 = 2
+pub const FX_PARTICLES_EFFECT_KIND_INVALID: i32 = 3
+
+// particles_reconnect_to_structure_bsp decision.
+pub const FX_PARTICLES_RECONNECT_KEEP: i32 = 0
+pub const FX_PARTICLES_RECONNECT_DELETE: i32 = 1
+
+@repr(C) @derive(Copy)
+pub struct FxParticleEffectMarkers {
+    points: [CameraPoint3; 2],
+    forwards: [CameraVector3; 2],
+}
+
+// halo_particles_valid: every live particle references a same-map particle
+// tag, stays within the state/flag enums and stores valid node/player indices.
+pub fn fx_particles_validate_pool(rows: [FxParticleDatum], live: i32,
+                                  definition_tag_valid: [u8]) -> bool {
+    let index = 0u64
+    while index < rows.len() {
+        let p = rows[index]
+        index += 1
+        if p.identifier == 0 { continue }
+        if p.definition_index < 0 ||
+            p.definition_index.to_u64() >= definition_tag_valid.len() ||
+            definition_tag_valid[p.definition_index.to_u64()] == 0 {
+            return false
+        }
+        if p.state > FX_PARTICLES_STATE_COUNT ||
+            (p.flags.to_u32() >> FX_PARTICLES_FLAG_BIT_COUNT.to_u32()) != 0 {
+            return false
+        }
+        if p.object_index == -1 { continue }
+        if p.node_index < 0 ||
+            p.node_index.to_i32() >= FX_PARTICLES_MAXIMUM_NODES {
+            return false
+        }
+        if (p.flags & FX_PARTICLES_FLAG_ATTACHED_TO_LOCAL_PLAYER) != 0 &&
+            p.local_player_index.to_i32() >=
+                FX_PARTICLES_MAXIMUM_LOCAL_PLAYERS {
+            return false
+        }
+    }
+    true
+}
+
+// new_particle_is_visible: a new particle is admitted when its scenario
+// location is potentially visible to the local view.
+pub fn fx_particle_new_is_visible(potentially_visible: bool) -> bool {
+    potentially_visible
+}
+
+// particle_new's early-out gates: a live definition, a valid leaf and a
+// visible location are required; when the particle limit is reached a
+// successfully retired oldest particle admits the new one.
+pub fn fx_particle_new_accept(definition_valid: bool,
+                              location_leaf_index: i32,
+                              potentially_visible: bool,
+                              needs_room: bool, room_made: bool) -> bool {
+    if !definition_valid || location_leaf_index == -1 ||
+        !fx_particle_new_is_visible(potentially_visible) {
+        return false
+    }
+    if needs_room && !room_made { return false }
+    true
+}
+
+// particle_effect_new: selects the spawn path from the referenced group tag.
+pub fn fx_particle_effect_kind(group_tag: u32) -> i32 {
+    if group_tag == EFFECT_DEFINITION_TAG {
+        FX_PARTICLES_EFFECT_KIND_EFFECT
+    } else if group_tag == EFFECT_GROUP_SOUND_TAG {
+        FX_PARTICLES_EFFECT_KIND_SOUND
+    } else {
+        FX_PARTICLES_EFFECT_KIND_INVALID
+    }
+}
+
+// particle_die only spawns the definition effect when its tag index is valid.
+pub fn fx_particle_die_should_spawn_effect(effect_index: i32) -> bool {
+    effect_index != -1
+}
+
+// particle_effect_new builds the velocity marker alongside the gravity down
+// marker. Marker 0 is velocity (normalized particle direction); marker 1 is
+// gravity (down vector), matching NUMBER_OF_PARTICLE_EFFECT_MARKERS.
+pub fn fx_particle_effect_markers(position: CameraPoint3,
+                                  direction: CameraVector3,
+                                  down: CameraVector3)
+    -> FxParticleEffectMarkers {
+    let normalized_direction = fx_particle_normalize_direction(direction)
+    FxParticleEffectMarkers {
+        points: [position, position],
+        forwards: [normalized_direction, down],
+    }
+}
+
+// particles_reconnect_to_structure_bsp: a missing host position or a
+// non-cluster location deletes the particle; otherwise it is kept.
+pub fn fx_particle_reconnect_decision(has_position: bool,
+                                      location_cluster_index: i16) -> i32 {
+    if !has_position || location_cluster_index == -1 {
+        FX_PARTICLES_RECONNECT_DELETE
+    } else {
+        FX_PARTICLES_RECONNECT_KEEP
+    }
+}
+
+// particles_stop_on_first_person_weapon match policy across a pool.
+pub fn fx_particles_stop_on_first_person_match_count(
+    particles: [FxParticleDatum], local_player_index: i16) -> i32 {
+    let mut_count: i32 = 0
+    let index = 0u64
+    while index < particles.len() {
+        if fx_particle_stops_on_first_person_weapon(particles[index],
+            local_player_index) {
+            mut_count += 1
+        }
+        index += 1
+    }
+    mut_count
+}
+
+// particle_new free-particle velocity adds effect velocity scaled by ticks:
+// 30 Hz velocity is added into the particle's per-tick velocity domain.
+pub fn fx_particle_new_velocity_with_effect(world_velocity: CameraVector3,
+                                            effect_velocity: CameraVector3)
+    -> CameraVector3 {
+    CameraVector3 {
+        i: world_velocity.i +
+            effect_velocity.i * FX_PARTICLES_TICKS_PER_SECOND,
+        j: world_velocity.j +
+            effect_velocity.j * FX_PARTICLES_TICKS_PER_SECOND,
+        k: world_velocity.k +
+            effect_velocity.k * FX_PARTICLES_TICKS_PER_SECOND,
+    }
+}
+
+test "particle pool validation checks tags state flags and node/player" {
+    let valid_tag: [u8; 1] = [1]
+    let particle = fx_particle_datum_empty()
+    particle.identifier = 1
+    particle.definition_index = 0
+    particle.state = FX_PARTICLES_STATE_NEXT_SEQUENCE_INITIAL
+    assert fx_particles_validate_pool([particle], 1, valid_tag)
+    // Empty identifiers are skipped even with out-of-range definitions.
+    let empty = fx_particle_datum_empty()
+    assert fx_particles_validate_pool([empty], 0, valid_tag)
+    // Selecting the final sequence advances state to 4 (allowed).
+    particle.state = FX_PARTICLES_STATE_COUNT
+    assert fx_particles_validate_pool([particle], 1, valid_tag)
+    particle.state = 5
+    assert !fx_particles_validate_pool([particle], 1, valid_tag)
+    particle.state = 0
+    // A flag beyond the seven known bits fails.
+    particle.flags = 1u16 << 7
+    assert !fx_particles_validate_pool([particle], 1, valid_tag)
+    particle.flags = 0
+    // Invalid tag index fails.
+    particle.definition_index = 1
+    assert !fx_particles_validate_pool([particle], 1, valid_tag)
+    particle.definition_index = 0
+    // Attached particle nodes must be valid.
+    particle.object_index = 3
+    particle.node_index = 64
+    assert !fx_particles_validate_pool([particle], 1, valid_tag)
+    particle.node_index = 2
+    assert fx_particles_validate_pool([particle], 1, valid_tag)
+    // Local-player-attached particles need a local player index in range.
+    particle.flags = FX_PARTICLES_FLAG_ATTACHED_TO_LOCAL_PLAYER
+    particle.local_player_index = 4
+    assert !fx_particles_validate_pool([particle], 1, valid_tag)
+    particle.local_player_index = 3
+    assert fx_particles_validate_pool([particle], 1, valid_tag)
+}
+
+test "particle new admission effect markers and reconnect decisions" {
+    assert fx_particle_new_is_visible(true)
+    assert !fx_particle_new_is_visible(false)
+    assert fx_particle_new_accept(true, 0, true, false, false)
+    assert !fx_particle_new_accept(false, 0, true, false, false)
+    assert !fx_particle_new_accept(true, -1, true, false, false)
+    assert !fx_particle_new_accept(true, 0, false, false, false)
+    assert !fx_particle_new_accept(true, 0, true, true, false)
+    assert fx_particle_new_accept(true, 0, true, true, true)
+
+    assert fx_particle_effect_kind(EFFECT_DEFINITION_TAG) ==
+        FX_PARTICLES_EFFECT_KIND_EFFECT
+    assert fx_particle_effect_kind(EFFECT_GROUP_SOUND_TAG) ==
+        FX_PARTICLES_EFFECT_KIND_SOUND
+    assert fx_particle_effect_kind(0x12345678) ==
+        FX_PARTICLES_EFFECT_KIND_INVALID
+    assert fx_particle_die_should_spawn_effect(0)
+    assert !fx_particle_die_should_spawn_effect(-1)
+
+    let markers = fx_particle_effect_markers(cam_point3(1.0, 2.0, 3.0),
+        cam_vector3(0.0, 0.0, 5.0), cam_vector3(0.0, 0.0, -1.0))
+    assert markers.points[0].x == 1.0 && markers.points[1].z == 3.0
+    assert markers.forwards[0].k == 1.0
+    assert markers.forwards[1].k == -1.0
+
+    assert fx_particle_reconnect_decision(true, 0) ==
+        FX_PARTICLES_RECONNECT_KEEP
+    assert fx_particle_reconnect_decision(true, -1) ==
+        FX_PARTICLES_RECONNECT_DELETE
+    assert fx_particle_reconnect_decision(false, 0) ==
+        FX_PARTICLES_RECONNECT_DELETE
+
+    let attached = FxParticleDatum {
+        local_player_index: 2, object_index: 5,
+        flags: FX_PARTICLES_FLAG_ATTACHED_TO_LOCAL_PLAYER,
+        ..fx_particle_datum_empty()
+    }
+    let other = fx_particle_datum_empty()
+    assert fx_particles_stop_on_first_person_match_count(
+        [attached, other], 2) == 1
+
+    let velocity = fx_particle_new_velocity_with_effect(
+        cam_vector3(1.0, 2.0, 3.0), cam_vector3(2.0, 0.0, 0.0))
+    assert velocity.i == 61.0 && velocity.j == 2.0 && velocity.k == 3.0
+}

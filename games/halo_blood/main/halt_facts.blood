@@ -265,10 +265,8 @@ pub fn halt_facts_log_lines(mut facts: HaltFacts, text: [u8]) {
         }
         let mut_skip = halt_facts_date_length(text, start, line_length)
         if halt_facts_bytes_start_with(text, start + mut_skip,
-                line_length, b"chupathingyce: ") {
-            if line_length >= mut_skip + 15 {
-                mut_skip += 15
-            }
+                line_length - mut_skip, b"chupathingyce: ") {
+            mut_skip += 15
         }
         if line_length <= mut_skip { continue }
         let content_at = start + mut_skip

@@ -815,6 +815,257 @@ pub fn console_handle_key(mut state: ConsoleState,
     MAIN_CONSOLE_KEY_RESULT_NONE
 }
 
+
+// ---------- remaining console.c host-adapter policy ----------
+
+fn console_append_bytes(mut out: [u8], at: u64, bytes: [u8],
+                        length: u64) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < length && mut_at + 1 < out.len() {
+        out[mut_at] = bytes[index]
+        mut_at += 1
+        index += 1
+    }
+    mut_at
+}
+
+fn console_append_str(mut out: [u8], at: u64, text: str) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < text.len() && mut_at + 1 < out.len() {
+        out[mut_at] = text.byte(index)
+        mut_at += 1
+        index += 1
+    }
+    mut_at
+}
+
+fn console_finish(mut out: [u8], at: u64) -> u32 {
+    if out.len() > 0 && at < out.len() { out[at] = 0 }
+    at.to_u32()
+}
+
+pub fn console_initialize_for_new_map(mut state: ConsoleState) {
+    // console_initialize_for_new_map is a no-op in the reference.
+    let _ = state
+}
+
+pub fn console_dispose(mut state: ConsoleState) {
+    console_close(mut state)
+}
+
+// console_printf/console_warning cut formatted output at 255 bytes.
+pub fn console_formatted_length(length: u32) -> u32 {
+    console_output_cut_length(length)
+}
+
+// console_history_path: "<folder>/console_history.txt", empty without one.
+pub fn console_history_path(folder: [u8], mut out: [u8]) -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    let folder_length = console_text_length(folder)
+    if folder_length == 0 { return 0 }
+    let mut_at = console_append_bytes(mut out, 0, folder, folder_length)
+    mut_at = console_append_str(mut out, mut_at, "/console_history.txt")
+    console_finish(mut out, mut_at)
+}
+
+// console_history_save: oldest first, newline terminated, password-bearing
+// commands omitted. The host writes the returned text to console_history.txt.
+pub fn console_history_serialize(history: ConsoleHistory,
+                                 mut out: [u8]) -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    let mut_at: u64 = 0
+    let mut_age = history.count - 1
+    while mut_age >= 0 {
+        let entry: [u8; 255] = [0; 255]
+        let length = console_history_entry(history, mut_age, mut entry)
+        if length >= 0 {
+            let line = entry[0..length.to_u64()]
+            if !console_history_secret(line) {
+                mut_at = console_append_bytes(mut out, mut_at, line,
+                    length.to_u64())
+                if mut_at + 1 < out.len() {
+                    out[mut_at] = 10
+                    mut_at += 1
+                }
+            }
+        }
+        mut_age -= 1
+    }
+    console_finish(mut out, mut_at)
+}
+
+// console_history_load: lines from the saved history file, skipping empty
+// lines, resetting the selection to NONE.
+pub fn console_history_load_text(mut history: ConsoleHistory,
+                                 text: [u8]) -> u32 {
+    if text.len() == 0 { return 0 }
+    let mut_loaded: u32 = 0
+    let mut_position: u64 = 0
+    while mut_position < text.len() {
+        let line: [u8; 256] = [0; 256]
+        let mut_length: u64 = 0
+        let mut_done = false
+        while mut_position < text.len() && !mut_done {
+            let c = text[mut_position]
+            mut_position += 1
+            if c == 10 || c == 13 {
+                if c == 13 && mut_position < text.len() &&
+                    text[mut_position] == 10 {
+                    mut_position += 1
+                }
+                mut_done = true
+            } else if mut_length < 255 {
+                line[mut_length] = c
+                mut_length += 1
+            }
+        }
+        line[mut_length] = 0
+        if mut_length > 0 {
+            console_history_push_loaded(mut history, line[0..mut_length])
+            mut_loaded += 1
+        }
+    }
+    history.selected = MAIN_CONSOLE_NONE
+    mut_loaded
+}
+
+// console_shell_help's "help" listing: command names padded to the longest
+// plus two, `per_line` per output line.
+@derive(Copy)
+pub struct ConsoleHelpLayout {
+    count: u32,
+    width: u32,
+    per_line: u32,
+    length: u32,
+}
+
+pub fn console_shell_help_layout(items_data: [u8], starts: [u32],
+                                 lengths: [u32], count: u32,
+                                 columns: i32, mut out: [u8])
+                                 -> ConsoleHelpLayout {
+    let invalid = ConsoleHelpLayout {
+        count: 0, width: 0, per_line: 1, length: 0,
+    }
+    if count == 0 || starts.len() < count.to_u64() ||
+        lengths.len() < count.to_u64() {
+        return invalid
+    }
+    let mut_width: u32 = 0
+    let index: u32 = 0
+    while index < count {
+        let length = lengths[index.to_u64()]
+        if length > mut_width { mut_width = length }
+        index += 1
+    }
+    mut_width += 2
+    let safe_columns = if columns > 0 { columns } else { 0 }
+    let mut_per_line = safe_columns.to_u32() / mut_width
+    if mut_per_line < 1 { mut_per_line = 1 }
+    if out.len() == 0 {
+        return ConsoleHelpLayout {
+            count: count, width: mut_width, per_line: mut_per_line,
+            length: 0,
+        }
+    }
+    out[0] = 0
+    let mut_at: u64 = 0
+    let mut_on_line: u32 = 0
+    let mut_index: u32 = 0
+    while mut_index < count {
+        let start = starts[mut_index.to_u64()].to_u64()
+        let length = lengths[mut_index.to_u64()].to_u64()
+        if start + length > items_data.len() {
+            return ConsoleHelpLayout {
+                count: count, width: mut_width, per_line: mut_per_line,
+                length: mut_at.to_u32(),
+            }
+        }
+        if mut_at + 1 < out.len() {
+            mut_at = console_append_bytes(mut out, mut_at,
+                items_data[start..start + length], length)
+        }
+        let mut_pad = length.to_u32()
+        while mut_pad < mut_width && mut_at + 1 < out.len() {
+            out[mut_at] = 32
+            mut_at += 1
+            mut_pad += 1
+        }
+        mut_on_line += 1
+        if mut_on_line == mut_per_line && mut_index + 1 < count {
+            if mut_at + 1 < out.len() {
+                out[mut_at] = 10
+                mut_at += 1
+            }
+            mut_on_line = 0
+        }
+        mut_index += 1
+    }
+    let length = console_finish(mut out, mut_at)
+    ConsoleHelpLayout {
+        count: count, width: mut_width, per_line: mut_per_line,
+        length: length,
+    }
+}
+
+// console_complete's replacement of the token with the shared prefix, and
+// whether to list candidates instead of extending.
+pub fn console_complete_replacement_length(common_last: i32) -> u32 {
+    if common_last < 0 { 0 } else { (common_last + 1).to_u32() }
+}
+
+pub fn console_complete_should_show(listed: bool, token_length: u64,
+                                    common_last: i32) -> bool {
+    listed && token_length >= console_complete_replacement_length(
+        common_last).to_u64()
+}
+
+// console_complete's token copy with the buffer's room and new cursor.
+pub fn console_complete_apply_token(mut result: [u8], token_start: u64,
+                                    next: [u8]) -> u64 {
+    if result.len() == 0 || token_start >= result.len() {
+        return token_start
+    }
+    let room = result.len() - 1 - token_start
+    let length = console_text_length(next)
+    let count = if length < room { length } else { room }
+    let index: u64 = 0
+    while index < count {
+        result[token_start + index] = next[index]
+        index += 1
+    }
+    result[token_start + count] = 0
+    token_start + count
+}
+
+// console_update's open path: when closed and backquote is held, the host
+// opens the console (loading persistent history first).
+pub fn console_update_requests_open(state: ConsoleState,
+                                   backquote_down: bool) -> bool {
+    !state.active && backquote_down
+}
+
+// console_startup/console_execute_initial_commands' line plan: lines split
+// from the file are truncated at the first tab, `too_long` lines dropped,
+// and empty commands skipped by the host.
+pub fn console_initial_command_line(line: [u8], too_long: bool,
+                                    mut out: [u8]) -> bool {
+    if too_long || out.len() == 0 { return false }
+    out[0] = 0
+    let length = console_text_length(line)
+    let mut_at: u64 = 0
+    while mut_at < length && mut_at + 1 < out.len() &&
+        line[mut_at] != 9 && line[mut_at] != 0 {
+        out[mut_at] = line[mut_at]
+        mut_at += 1
+    }
+    console_finish(mut out, mut_at)
+    true
+}
+
 test "console history ring push entry and wrap" {
     let history = console_history_new()
     let out: [u8; 255] = [0; 255]
@@ -1031,4 +1282,103 @@ test "console output cut and warning visibility" {
     assert console_startup_init_path(false) == "d:\\init.txt"
     assert console_startup_init_path(true) == "editor_d:\\init.txt"
     assert console_prompt() == "halo( "
+}
+
+test "console history persistence and update policy" {
+    let history = console_history_new()
+    console_history_push(mut history, b"first")
+    console_history_push(mut history, b"rcon secret cmd")
+    console_history_push(mut history, b"sv_password hidden")
+    console_history_push(mut history, b"last")
+    let saved: [u8; 1024] = [0; 1024]
+    let saved_length = console_history_serialize(history, mut saved)
+    assert saved_length > 0
+    assert saved[0] == 102 && saved_length < 20
+    assert !console_history_results_contain(saved, saved_length, "rcon")
+    assert !console_history_results_contain(saved, saved_length, "hidden")
+    assert console_history_results_contain(saved, saved_length, "first")
+    assert console_history_results_contain(saved, saved_length, "last")
+
+    let loaded = console_history_new()
+    let count = console_history_load_text(mut loaded, saved[0..saved_length])
+    assert count == 2 && loaded.count == 2
+    let entry: [u8; 255] = [0; 255]
+    assert console_history_entry(loaded, 0, mut entry) == 4
+    assert entry[0] == 108 && entry[3] == 116
+    assert console_history_entry(loaded, 1, mut entry) == 5
+    assert entry[0] == 102 && loaded.selected == MAIN_CONSOLE_NONE
+    let more = console_history_load_text(mut loaded,
+        b"one\r\ntwo\n\nthree")
+    assert more == 3 && loaded.count == 5
+
+    let path: [u8; 128] = [0; 128]
+    assert console_history_path(b"save/private", mut path) == 32
+    assert path[0] == 115 && path[12] == 47 && path[13] == 99
+    let empty: [u8; 8] = [0; 8]
+    assert console_history_path(b"", mut empty) == 0 && empty[0] == 0
+    let state = console_state_new()
+    assert console_update_requests_open(state, true)
+    assert !console_update_requests_open(state, false)
+    console_open(mut state)
+    assert !console_update_requests_open(state, true)
+    console_dispose(mut state)
+    assert !state.active
+    console_initialize_for_new_map(mut state)
+    assert console_formatted_length(300) == MAIN_CONSOLE_OUTPUT_MAX_LENGTH
+    let command: [u8; 200] = [0; 200]
+    assert console_initial_command_line(b"game_speed\t2", false,
+        mut command)
+    assert command[0] == 103 && command[9] == 100 && command[10] == 0
+    assert !console_initial_command_line(b"x", true, mut command)
+}
+
+fn console_history_results_contain(data: [u8], length: u32,
+                                   part: str) -> bool {
+    if part.len() == 0 { return true }
+    if part.len() > length.to_u64() { return false }
+    let mut_index: u64 = 0
+    while mut_index + part.len() <= length.to_u64() {
+        let mut_offset: u64 = 0
+        while mut_offset < part.len() {
+            if data[mut_index + mut_offset] != part.byte(mut_offset) {
+                break
+            }
+            mut_offset += 1
+        }
+        if mut_offset == part.len() { return true }
+        mut_index += 1
+    }
+    false
+}
+
+test "console shell help layout and completion replacement" {
+    let items = b"a_long_namebb_shortcs"
+    let starts: [u32; 3] = [0, 11, 18]
+    let lengths: [u32; 3] = [11, 7, 1]
+    let out: [u8; 128] = [0; 128]
+    let layout = console_shell_help_layout(items, starts, lengths, 3, 40,
+        mut out)
+    assert layout.count == 3 && layout.width == 13 && layout.per_line == 3
+    assert layout.length > 0
+    assert out[0] == 97 && out[11] == 32 && out[12] == 32 &&
+        out[13] == 98
+    let narrow = console_shell_help_layout(items, starts, lengths, 3, 15,
+        mut out)
+    assert narrow.per_line == 1
+    assert out[13] == 10
+    let empty_layout = console_shell_help_layout(items, starts, lengths, 0,
+        40, mut out)
+    assert empty_layout.count == 0
+    assert console_complete_replacement_length(-1) == 0
+    assert console_complete_replacement_length(2) == 3
+    assert console_complete_should_show(true, 3, 2)
+    assert !console_complete_should_show(false, 3, 2)
+    assert !console_complete_should_show(true, 2, 2)
+    let result: [u8; 32] = [0; 32]
+    let length = console_complete_apply_token(mut result, 4, b"hello")
+    assert length == 9 && result[4] == 104 && result[8] == 111 &&
+        result[9] == 0
+    let cursor = console_complete_apply_token(mut result, 30,
+        b"toolongfortheroom")
+    assert cursor == 31 && result[31] == 0
 }

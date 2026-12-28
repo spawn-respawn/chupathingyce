@@ -26,6 +26,10 @@ pub const BOT_NAVIGATION_GROUND_DEPTH: f32 = 3.0
 pub const BOT_NAVIGATION_GROUND_HORIZONTAL: f32 = 1.0
 pub const BOT_NAVIGATION_ARRIVAL_HEIGHT: f32 = 0.35
 pub const BOT_NAVIGATION_REACH_DEFAULT: f32 = 0.2025
+pub const BOT_NAVIGATION_WAYPOINTS_MAX: u32 = 1025
+pub const BOT_NAVIGATION_SEARCH_WAITING: u32 = 0
+pub const BOT_NAVIGATION_SEARCH_BEGIN: u32 = 1
+pub const BOT_NAVIGATION_SEARCH_POLL: u32 = 2
 pub const BOT_NAVIGATION_NONE: i32 = -1
 pub const BOT_NAVIGATION_NO_POLYGON: u32 = 0xffffffff
 
@@ -117,6 +121,23 @@ pub struct BotNavigationGoalResult {
 pub struct BotNavigationClientResult {
     ok: bool,
     client: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotNavigationRouteDecision {
+    result: u32,
+    needs_search: bool,
+    needs_follow: bool,
+    goal_updated: bool,
+    reset: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotNavigationInstallResult {
+    ok: bool,
+    following: bool,
+    waypoint: u32,
+    best_distance_squared: f32,
 }
 
 @repr(C) @derive(Copy)
@@ -536,6 +557,197 @@ pub fn bot_navigation_progress_tick(mut agent: BotNavigationAgent,
     agent.stuck_count >= 2
 }
 
+// bot_navigation_agent_reset_path plus the scheduler token/search-tick state.
+// The host cancels the outstanding route-solver request for the agent's
+// client and search token before calling this.
+pub fn bot_navigation_agent_clear_path(mut agent: BotNavigationAgent) {
+    bot_navigation_agent_reset_path(mut agent)
+    agent.search_token = 0
+    agent.searching = false
+}
+
+// bot_nav_install: waypoint rejoin on the current route. Only segments inside
+// the projected floor polygon are considered, at most six ahead; the closest
+// origin-to-segment horizontal distance below two metres wins (best starts at
+// 4 = 2^2), and only when the caller's capsule search-clear check passed.
+pub fn bot_navigation_install(route_count: u32, route_current: bool,
+                              projected_polygon: u32,
+                              origin: BotNavigationPoint,
+                              points: [BotNavigationPoint],
+                              polygons: [u32],
+                              segment_clear: [bool])
+    -> BotNavigationInstallResult {
+    let invalid = BotNavigationInstallResult {
+        ok: false, following: false, waypoint: 0,
+        best_distance_squared: 4.0,
+    }
+    if route_count == 0 || route_count > BOT_NAVIGATION_WAYPOINTS_MAX ||
+        !route_current || route_count.to_u64() > points.len() ||
+        route_count.to_u64() > polygons.len() {
+        return invalid
+    }
+    let mut_waypoint: u32 = if route_count > 1 { 1 } else { 0 }
+    let mut_best: f32 = 4.0
+    if projected_polygon != BOT_NAVIGATION_NO_POLYGON {
+        let mut_index: u32 = 1
+        while mut_index < route_count &&
+            mut_index <= BOT_NAVIGATION_WAYPOINT_LOOKAHEAD {
+            let a = points[(mut_index - 1).to_u64()]
+            let b = points[mut_index.to_u64()]
+            let index_ok = mut_index.to_u64() < segment_clear.len &&
+                segment_clear[mut_index.to_u64()]
+            if polygons[(mut_index - 1).to_u64()] != projected_polygon ||
+                polygons[mut_index.to_u64()] != projected_polygon {
+                mut_index += 1
+                continue
+            }
+            let dx = b.x - a.x
+            let dy = b.y - a.y
+            let length_squared = dx * dx + dy * dy
+            if length_squared < 0.0001 {
+                mut_index += 1
+                continue
+            }
+            let raw_fraction = ((origin.x - a.x) * dx +
+                (origin.y - a.y) * dy) / length_squared
+            let fraction = if raw_fraction < 0.0 { 0.0 }
+                else if raw_fraction > 1.0 { 1.0 } else { raw_fraction }
+            let ex = origin.x - (a.x + fraction * dx)
+            let ey = origin.y - (a.y + fraction * dy)
+            let distance_squared = ex * ex + ey * ey
+            if distance_squared >= mut_best || !index_ok {
+                mut_index += 1
+                continue
+            }
+            mut_best = distance_squared
+            mut_waypoint = mut_index
+            mut_index += 1
+        }
+    }
+    BotNavigationInstallResult {
+        ok: true, following: true, waypoint: mut_waypoint,
+        best_distance_squared: mut_best,
+    }
+}
+
+// bot_nav_stuck: block the corridor polygon after the one underfoot; off the
+// corridor, block the waypoint polygon instead.
+pub fn bot_navigation_stuck_polygon(corridor: [u32], corridor_count: u32,
+                                    waypoint: u32, route_points_count: u32,
+                                    waypoint_polygon: u32,
+                                    current_polygon: u32) -> u32 {
+    let limit = if corridor_count.to_u64() > corridor.len() {
+        corridor.len().to_u32()
+    } else { corridor_count }
+    let mut_index: u32 = 0
+    while mut_index < limit {
+        if corridor[mut_index.to_u64()] == current_polygon { break }
+        mut_index += 1
+    }
+    if mut_index + 1 < limit {
+        corridor[(mut_index + 1).to_u64()]
+    } else if mut_index == limit && waypoint < route_points_count &&
+        waypoint_polygon != current_polygon {
+        waypoint_polygon
+    } else {
+        BOT_NAVIGATION_NO_POLYGON
+    }
+}
+
+// bot_nav_search's request gate before submitting a new search. Returns
+// SEARCH_WAITING, SEARCH_BEGIN or SEARCH_POLL. A search whose scheduler request
+// vanished (dropped by a reset) becomes unstarted and asks again.
+pub fn bot_navigation_search_gate(mut agent: BotNavigationAgent,
+                                  request_active: bool, now: i32) -> u32 {
+    if agent.searching && !request_active {
+        agent.searching = false
+    }
+    if !agent.searching {
+        if agent.next_request_tick > now + BOT_NAVIGATION_REQUEST_TICKS {
+            agent.next_request_tick = now
+        }
+        if now < agent.next_request_tick {
+            return BOT_NAVIGATION_SEARCH_WAITING
+        }
+        return BOT_NAVIGATION_SEARCH_BEGIN
+    }
+    BOT_NAVIGATION_SEARCH_POLL
+}
+
+// bot_nav_search's queue submission: token 0 refused -> path reset; else
+// stamp the search state and throttle the next request.
+pub fn bot_navigation_search_begin(mut agent: BotNavigationAgent,
+                                   token: u64, now: i32) -> bool {
+    if token == 0 {
+        bot_navigation_agent_clear_path(mut agent)
+        return false
+    }
+    agent.search_token = token
+    agent.searching = true
+    agent.next_request_tick = now + BOT_NAVIGATION_REQUEST_TICKS
+    agent.search_tick = now
+    true
+}
+
+// bot_nav_route_step's state prelude: mode change resets, tactical arrival
+// clears and returns ARRIVED, a queued search takes the moved goal, a moved
+// goal beyond 12 m replans, and otherwise the result selects search/follow.
+pub fn bot_navigation_route_prelude(mut agent: BotNavigationAgent,
+                                    origin: BotNavigationPoint,
+                                    goal: BotNavigationPoint,
+                                    patrol: bool, arrival_distance: f32,
+                                    refresh_available: bool)
+    -> BotNavigationRouteDecision {
+    let proceed = BotNavigationRouteDecision {
+        result: 0, needs_search: false, needs_follow: false,
+        goal_updated: false, reset: false,
+    }
+    let mut_reset = false
+    if (agent.searching || agent.following) &&
+        agent.patrol_goal != patrol {
+        bot_navigation_agent_reset_path(mut agent)
+        mut_reset = true
+    }
+    agent.patrol_goal = patrol
+    let mut_updated = false
+    if patrol {
+        agent.goal = goal
+        mut_updated = true
+    }
+    if !patrol &&
+        bot_navigation_horizontal_distance(origin, goal) <= arrival_distance &&
+        std.f32.abs(origin.z - goal.z) < BOT_NAVIGATION_ARRIVAL_HEIGHT {
+        bot_navigation_agent_reset_path(mut agent)
+        return BotNavigationRouteDecision {
+            result: BOT_NAVIGATION_RESULT_ARRIVED,
+            needs_search: false, needs_follow: false,
+            goal_updated: mut_updated, reset: true,
+        }
+    }
+    if agent.searching && refresh_available {
+        agent.goal = goal
+        mut_updated = true
+    } else if (agent.searching || agent.following) &&
+        bot_navigation_distance(agent.goal, goal) >
+            BOT_NAVIGATION_REPLAN_DISTANCE {
+        bot_navigation_agent_reset_path(mut agent)
+        mut_reset = true
+    }
+    if !agent.searching && !agent.following {
+        agent.goal = goal
+        agent.goal_valid = true
+        return BotNavigationRouteDecision {
+            result: 0, needs_search: true, needs_follow: false,
+            goal_updated: true, reset: mut_reset,
+        }
+    }
+    BotNavigationRouteDecision {
+        result: 0, needs_search: agent.searching,
+        needs_follow: !agent.searching && agent.following,
+        goal_updated: mut_updated, reset: mut_reset,
+    }
+}
+
 test "navigation agent assigns squads, lanes, sides and phases" {
     let a = bot_navigation_agent_init(1, 0, 0)
     assert a.lane_assigned && a.lane_index == 0 && a.lane_side == -1 &&
@@ -687,4 +899,115 @@ test "navigation arrival, replan, follow and stuck state" {
     assert !bot_navigation_progress_tick(mut walker,
         BotNavigationPoint { x: 2.0, y: 0.0, z: 1.0 }, 190)
     assert walker.stuck_count == 0
+}
+
+test "navigation install rejoins a clear same-polygon segment" {
+    let points: [BotNavigationPoint; 3] = [
+        BotNavigationPoint { x: 0.0, y: 0.0, z: 0.0 },
+        BotNavigationPoint { x: 10.0, y: 0.0, z: 0.0 },
+        BotNavigationPoint { x: 20.0, y: 0.0, z: 0.0 },
+    ]
+    let polygons: [u32; 3] = [4, 4, 5]
+    let clear: [bool; 3] = [false, true, true]
+    let origin = BotNavigationPoint { x: 6.0, y: 1.0, z: 0.0 }
+    let installed = bot_navigation_install(3, true, 4, origin, points,
+        polygons, clear)
+    assert installed.ok && installed.following && installed.waypoint == 1
+    // The closest point on segment 1 is (6, 0), one metre from the origin.
+    assert std.f32.abs(installed.best_distance_squared - 1.0) < 0.001
+    // A failed capsule check leaves the default waypoint 1.
+    let blocked: [bool; 3] = [false, false, false]
+    let unjoined = bot_navigation_install(3, true, 4, origin, points,
+        polygons, blocked)
+    assert unjoined.ok && unjoined.waypoint == 1 &&
+        unjoined.best_distance_squared == 4.0
+    // Segment 2 leaves the projected polygon and is never rejoined.
+    let origin2 = BotNavigationPoint { x: 18.0, y: 0.5, z: 0.0 }
+    let second = bot_navigation_install(3, true, 5, origin2, points,
+        polygons, clear)
+    assert second.ok && second.waypoint == 1 &&
+        second.best_distance_squared == 4.0
+    // No projection keeps waypoint 1; a single point route stays at 0.
+    assert bot_navigation_install(3, true, BOT_NAVIGATION_NO_POLYGON,
+        origin, points, polygons, clear).waypoint == 1
+    assert bot_navigation_install(1, true, 4, points[0], points, polygons,
+        clear).waypoint == 0
+    // Invalid/current routes refuse installation.
+    assert !bot_navigation_install(0, true, 4, origin, points, polygons,
+        clear).ok
+    assert !bot_navigation_install(1026, true, 4, origin, points, polygons,
+        clear).ok
+    assert !bot_navigation_install(3, false, 4, origin, points, polygons,
+        clear).ok
+}
+
+test "navigation stuck polygon and search gate/route prelude" {
+    let corridor: [u32; 4] = [10, 11, 12, 13]
+    assert bot_navigation_stuck_polygon(corridor, 4, 2, 3, 12, 10) == 11
+    assert bot_navigation_stuck_polygon(corridor, 4, 2, 3, 12, 12) == 13
+    assert bot_navigation_stuck_polygon(corridor, 4, 2, 3, 12, 99) == 12
+    // Blocked polygon is the last corridor entry: no next corridor entry.
+    assert bot_navigation_stuck_polygon(corridor, 4, 2, 3, 12, 13) ==
+        BOT_NAVIGATION_NO_POLYGON
+    // Standing outside the corridor falls back to the waypoint polygon.
+    assert bot_navigation_stuck_polygon(corridor, 4, 2, 3, 12, 99) == 12
+    // No waypoint polygon and no corridor match -> no polygon.
+    assert bot_navigation_stuck_polygon(corridor, 4, 3, 3, 12, 10) == 11
+    assert bot_navigation_stuck_polygon(corridor, 0, 0, 0, 12, 10) ==
+        BOT_NAVIGATION_NO_POLYGON
+    let agent = bot_navigation_agent_empty()
+    agent.next_request_tick = 200
+    assert bot_navigation_search_gate(mut agent, false, 100) ==
+        BOT_NAVIGATION_SEARCH_BEGIN
+    // A rewound clock clamps an armed future timer to now.
+    let revived = bot_navigation_agent_empty()
+    revived.next_request_tick = 200
+    assert bot_navigation_search_gate(mut revived, false, 100) ==
+        BOT_NAVIGATION_SEARCH_BEGIN
+    assert revived.next_request_tick == 100
+    let waiting = bot_navigation_agent_empty()
+    waiting.next_request_tick = 102
+    assert bot_navigation_search_gate(mut waiting, false, 100) ==
+        BOT_NAVIGATION_SEARCH_WAITING
+    assert waiting.next_request_tick == 102
+    agent.next_request_tick = 200
+    assert bot_navigation_search_gate(mut agent, false, 500) ==
+        BOT_NAVIGATION_SEARCH_BEGIN
+    assert bot_navigation_search_begin(mut agent, 77, 500)
+    assert agent.searching && agent.search_token == 77 &&
+        agent.next_request_tick == 503 && agent.search_tick == 500
+    assert bot_navigation_search_gate(mut agent, true, 501) ==
+        BOT_NAVIGATION_SEARCH_POLL
+    // Dropped scheduler request starts again after the throttle window.
+    assert bot_navigation_search_gate(mut agent, false, 502) ==
+        BOT_NAVIGATION_SEARCH_WAITING
+    assert !agent.searching
+    assert !bot_navigation_search_begin(mut agent, 0, 510)
+    assert !agent.searching && agent.search_token == 0
+    // Route prelude: tactical arrival within horizontal reach and z tolerance.
+    let walker = bot_navigation_agent_empty()
+    let origin = BotNavigationPoint { x: 0.0, y: 0.0, z: 1.0 }
+    let near = BotNavigationPoint { x: 0.5, y: 0.0, z: 1.2 }
+    let arrived = bot_navigation_route_prelude(mut walker, origin, near,
+        false, 0.6, false)
+    assert arrived.result == BOT_NAVIGATION_RESULT_ARRIVED
+    let route = bot_navigation_route_prelude(mut walker, origin,
+        BotNavigationPoint { x: 10.0, y: 0.0, z: 1.0 }, false, 0.6, false)
+    assert route.result == 0 && route.needs_search && route.goal_updated
+    assert walker.goal.x == 10.0 && walker.goal_valid && !walker.searching
+    // A queued search takes the moved target without resetting.
+    walker.searching = true
+    walker.search_tick = 40
+    let moved = BotNavigationPoint { x: 20.0, y: 0.0, z: 1.0 }
+    let refreshed = bot_navigation_route_prelude(mut walker, origin, moved,
+        false, 0.6, true)
+    assert refreshed.result == 0 && refreshed.needs_search && !refreshed.reset
+    assert walker.goal.x == 20.0 && walker.searching
+    // A far moved target without refresh resets and starts a fresh search.
+    let far = BotNavigationPoint { x: 60.0, y: 0.0, z: 1.0 }
+    let replanned = bot_navigation_route_prelude(mut walker, origin, far,
+        false, 0.6, false)
+    assert replanned.reset && replanned.needs_search &&
+        replanned.goal_updated && walker.goal.x == 60.0
+    assert !walker.searching
 }

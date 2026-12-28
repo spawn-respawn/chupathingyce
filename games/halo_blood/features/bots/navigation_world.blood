@@ -32,6 +32,83 @@ pub const NAV_WORLD_FNV32_PRIME: u32 = 16777619
 
 pub const NAV_WORLD_NO_POLYGON: u32 = 0xffffffff
 pub const NAV_WORLD_VERTEX_NONE: u32 = 8
+pub const NAV_WORLD_SOURCE_MAX: u32 = 131072
+pub const NAV_WORLD_POLYGONS_MAX: u32 = 16384
+pub const NAV_WORLD_MAX_EDGES: i32 = 262144
+pub const NAV_WORLD_MAX_VERTICES: i32 = 131072
+pub const NAV_WORLD_STATUS_INVALID: i32 = 0
+pub const NAV_WORLD_STATUS_READY: i32 = 2
+pub const NAV_WORLD_TICK_NONE: i32 = -1
+pub const NAV_WORLD_CONNECTION_LOCAL: u32 = 0
+pub const NAV_WORLD_CONNECTION_NETWORK_SERVER: u32 = 1
+
+@derive(Copy)
+pub struct NavWorldSourceInput {
+    collision_bsp_count: i32,
+    collision_bsp_address: bool,
+    surfaces_count: i32,
+    pathfinding_surfaces_count: i32,
+    pathfinding_address: bool,
+    surfaces_address: bool,
+    edges_count: i32,
+    edges_address: bool,
+    vertices_count: i32,
+    vertices_address: bool,
+    planes_count: i32,
+    planes_address: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct NavWorldLayerState {
+    active: i32,
+    staging: u32,
+    requested_valid: bool,
+    status: i32,
+    obstacles: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct NavWorldPublicationStats {
+    usable: u32,
+    components: u32,
+    largest: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct NavWorldTickDecision {
+    run: bool,
+    reset: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct NavWorldAgent {
+    radius: f32,
+    height: f32,
+    minimum_normal_z: f32,
+    projection_height: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct NavWorldSweepStart {
+    from: [f32; 3],
+    target_z: f32,
+    delta: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct NavWorldEdgeQuery {
+    cacheable: bool,
+    polygon: u32,
+    edge: u32,
+    shift: u32,
+}
+
+@derive(Copy)
+pub struct NavWorldEdgeCache {
+    entries: [[u8; 8]; 64],
+    hits: u32,
+    sweeps: u32,
+}
 
 @repr(C) @derive(Copy)
 pub struct NavWorldBlock {
@@ -112,6 +189,224 @@ pub fn nav_world_blocks_new() -> NavWorldBlocks {
     NavWorldBlocks {
         blocks: [nav_world_empty_block(); 64], obstacles: 0,
     }
+}
+
+// source_valid: the BSP's collision surfaces, pathfinding surface flags,
+// edges, vertices and planes are all present within their source capacities.
+pub fn nav_world_source_valid(input: NavWorldSourceInput) -> bool {
+    input.collision_bsp_count == 1 && input.collision_bsp_address &&
+        input.surfaces_count > 0 &&
+        input.surfaces_count.to_u32() <= NAV_WORLD_SOURCE_MAX &&
+        input.pathfinding_surfaces_count == input.surfaces_count &&
+        input.pathfinding_address && input.surfaces_address &&
+        input.edges_count > 0 &&
+        input.edges_count <= NAV_WORLD_MAX_EDGES && input.edges_address &&
+        input.vertices_count > 0 &&
+        input.vertices_count <= NAV_WORLD_MAX_VERTICES &&
+        input.vertices_address && input.planes_count > 0 &&
+        input.planes_count.to_u32() <= NAV_WORLD_SOURCE_MAX &&
+        input.planes_address
+}
+
+// layer_build's source total: the arena's extra floor cells follow the BSP's
+// surfaces only while the whole source count stays within SN_SOURCE_MAX.
+pub fn nav_world_source_total(pathfinding_count: u32,
+                              arena_extra: u32) -> u32 {
+    let headroom = if pathfinding_count < NAV_WORLD_SOURCE_MAX {
+        NAV_WORLD_SOURCE_MAX - pathfinding_count
+    } else { 0 }
+    if arena_extra <= headroom {
+        pathfinding_count + arena_extra
+    } else {
+        pathfinding_count
+    }
+}
+
+// layer_reset: clears the layer's blocks and invalidates its active resource,
+// bumping the obstacle revision.
+pub fn nav_world_layer_reset(mut table: NavWorldBlocks)
+    -> NavWorldLayerState {
+    let index: u32 = 0
+    while index < NAV_WORLD_BLOCKS {
+        table.blocks[index.to_u64()] = nav_world_empty_block()
+        index += 1
+    }
+    table.obstacles += 1
+    NavWorldLayerState {
+        active: -1, staging: 0, requested_valid: false,
+        status: NAV_WORLD_STATUS_INVALID, obstacles: table.obstacles,
+    }
+}
+
+// layer_build's publication summary: usable polygons, connected set count and
+// the largest set among the first 64 components.
+pub fn nav_world_publication_stats(components: [u32],
+                                   polygon_count: u32)
+    -> NavWorldPublicationStats {
+    let usable: u32 = 0
+    let sets: u32 = 0
+    let largest: u32 = 0
+    let limit = if polygon_count.to_u64() > components.len() {
+        components.len().to_u32()
+    } else { polygon_count }
+    let index: u32 = 0
+    while index < limit {
+        if components[index.to_u64()] != NAV_WORLD_NO_POLYGON {
+            usable += 1
+        }
+        index += 1
+    }
+    index = 0
+    while index < limit {
+        if components[index.to_u64()] == index {
+            sets += 1
+            if sets <= 64 {
+                let size: u32 = 0
+                let other: u32 = index
+                while other < limit {
+                    if components[other.to_u64()] == index { size += 1 }
+                    other += 1
+                }
+                if size > largest { largest = size }
+            }
+        }
+        index += 1
+    }
+    NavWorldPublicationStats {
+        usable: usable, components: sets, largest: largest,
+    }
+}
+
+// navigation_world_update_for_players' activation gate: dormant unless the
+// probe, diagnostic dump, bots.count or lobby navigation demand it; never on
+// distributed clients or non-local/non-server connections.
+pub fn nav_world_update_gate(debug_probe: bool, dump_path_present: bool,
+                             bots_count: i32, navigation_requested: bool,
+                             distributed_client: bool,
+                             connection: u32) -> bool {
+    if !debug_probe && !dump_path_present && bots_count <= 0 &&
+        !navigation_requested {
+        return false
+    }
+    !(distributed_client ||
+        (connection != NAV_WORLD_CONNECTION_LOCAL &&
+         connection != NAV_WORLD_CONNECTION_NETWORK_SERVER))
+}
+
+// One world tick runs once per game time and resets when the clock rewinds.
+pub fn nav_world_tick_decision(last_tick: i32, now: i32)
+    -> NavWorldTickDecision {
+    if last_tick == now {
+        return NavWorldTickDecision { run: false, reset: false }
+    }
+    NavWorldTickDecision {
+        run: true,
+        reset: last_tick != NAV_WORLD_TICK_NONE && now < last_tick,
+    }
+}
+
+// update_resource's foot agent from the spawned biped's definition.
+pub fn nav_world_foot_agent(radius: f32, height: f32,
+                           minimum_normal_z: f32) -> NavWorldAgent {
+    NavWorldAgent {
+        radius: radius, height: height, minimum_normal_z: minimum_normal_z,
+        projection_height: height,
+    }
+}
+
+// update_resource's foot pill: radius, center-to-center height, no lift.
+pub fn nav_world_foot_sweep(radius: f32, height: f32) -> NavWorldLayerSweep {
+    NavWorldLayerSweep {
+        radius: radius, height: height - 2.0 * radius, lift: 0.0,
+    }
+}
+
+// sweep_clear: the pill starts tangent to each polygon's slope plus lift and
+// a 2 cm clearance, moving to the target polygon's raised center height.
+pub fn nav_world_sweep_start(a: [f32; 3], b: [f32; 3],
+                             ap_normal_z: f32, bp_normal_z: f32,
+                             radius: f32, lift: f32)
+    -> NavWorldSweepStart {
+    let from_z = a[2] + radius / ap_normal_z + lift + 0.02
+    let target_z = b[2] + radius / bp_normal_z + lift + 0.02
+    NavWorldSweepStart {
+        from: [a[0], a[1], from_z],
+        target_z: target_z,
+        delta: [b[0] - a[0], b[1] - a[1], target_z - from_z],
+    }
+}
+
+// sweep_clear's endpoint tolerance: 8 cm horizontally, 15 cm vertically.
+pub fn nav_world_sweep_clearance_ok(clipped: [f32; 3], b: [f32; 3],
+                                    target_z: f32) -> bool {
+    std.f32.abs(clipped[0] - b[0]) < 0.08 &&
+        std.f32.abs(clipped[1] - b[1]) < 0.08 &&
+        std.f32.abs(clipped[2] - target_z) < 0.15
+}
+
+pub fn nav_world_edge_cache_new() -> NavWorldEdgeCache {
+    NavWorldEdgeCache {
+        entries: [[0; 8]; 64], hits: 0, sweeps: 0,
+    }
+}
+
+fn nav_world_points_equal(a: [f32; 3], b: [f32; 3]) -> bool {
+    a[0] == b[0] && a[1] == b[1] && a[2] == b[2]
+}
+
+// layer_search_clear's canonical edge cache key: only a segment between a
+// polygon's center and one of its portals is cached (center->portal low two
+// bits, portal->center the next two).
+pub fn nav_world_edge_query(ap: u32, bp: u32, a: [f32; 3], b: [f32; 3],
+                            center: [f32; 3], portal_a: u32,
+                            portal_b: u32) -> NavWorldEdgeQuery {
+    let miss = NavWorldEdgeQuery {
+        cacheable: false, polygon: NAV_WORLD_NO_POLYGON,
+        edge: NAV_WORLD_VERTEX_NONE, shift: 0,
+    }
+    if ap != bp { return miss }
+    if nav_world_points_equal(a, center) && portal_b < NAV_WORLD_VERTEX_NONE {
+        return NavWorldEdgeQuery {
+            cacheable: true, polygon: ap, edge: portal_b, shift: 0,
+        }
+    }
+    if nav_world_points_equal(b, center) && portal_a < NAV_WORLD_VERTEX_NONE {
+        return NavWorldEdgeQuery {
+            cacheable: true, polygon: ap, edge: portal_a, shift: 2,
+        }
+    }
+    miss
+}
+
+// Lookup returns 1 (clear), 0 (blocked), or -1 when the edge needs a sweep.
+// Unknown entries bump the sweep counter; hits bump the cache-hit counter.
+pub fn nav_world_edge_cache_lookup(mut cache: NavWorldEdgeCache,
+                                   query: NavWorldEdgeQuery) -> i8 {
+    if !query.cacheable || query.polygon >= 64 || query.edge >= 8 ||
+        query.shift > 6 {
+        return -1
+    }
+    let entry = cache.entries[query.polygon.to_u64()][query.edge.to_u64()]
+    let state = (entry.to_u32() >> query.shift) & 3
+    if state != 0 {
+        cache.hits += 1
+        return if state == 1 { 1 } else { 0 }
+    }
+    cache.sweeps += 1
+    -1
+}
+
+pub fn nav_world_edge_cache_record(mut cache: NavWorldEdgeCache,
+                                   query: NavWorldEdgeQuery,
+                                   clear: bool) {
+    if !query.cacheable || query.polygon >= 64 || query.edge >= 8 ||
+        query.shift > 6 {
+        return
+    }
+    let bits = if clear { 1u32 } else { 2u32 }
+    let previous = cache.entries[query.polygon.to_u64()][query.edge.to_u64()]
+    cache.entries[query.polygon.to_u64()][query.edge.to_u64()] =
+        (previous.to_u32() | (bits << query.shift)).to_u8()
 }
 
 // layer_block: block a polygon for 2s..32s, doubling strikes when the same
@@ -538,4 +833,121 @@ test "navigation world vehicle body, open sky and portal edges" {
     assert nav_world_portal_edge(vertices, 4,
         BotNavigationPoint { x: 9.0, y: 9.0, z: 0.0 }) ==
         NAV_WORLD_VERTEX_NONE
+}
+
+
+test "navigation world source validation, totals and layer reset" {
+    let valid = NavWorldSourceInput {
+        collision_bsp_count: 1, collision_bsp_address: true,
+        surfaces_count: 100, pathfinding_surfaces_count: 100,
+        pathfinding_address: true, surfaces_address: true,
+        edges_count: 300, edges_address: true, vertices_count: 200,
+        vertices_address: true, planes_count: 50, planes_address: true,
+    }
+    assert nav_world_source_valid(valid)
+    let mut_bad = valid
+    mut_bad.surfaces_count = 0
+    assert !nav_world_source_valid(mut_bad)
+    mut_bad = valid
+    mut_bad.pathfinding_surfaces_count = 99
+    assert !nav_world_source_valid(mut_bad)
+    mut_bad = valid
+    mut_bad.edges_count = NAV_WORLD_MAX_EDGES + 1
+    assert !nav_world_source_valid(mut_bad)
+    mut_bad = valid
+    mut_bad.vertices_address = false
+    assert !nav_world_source_valid(mut_bad)
+    mut_bad = valid
+    mut_bad.collision_bsp_count = 2
+    assert !nav_world_source_valid(mut_bad)
+    mut_bad = valid
+    mut_bad.planes_count = 0
+    assert !nav_world_source_valid(mut_bad)
+    assert nav_world_source_total(100, 192) == 292
+    assert nav_world_source_total(131072 - 10, 11) == 131072 - 10
+    assert nav_world_source_total(131072 - 10, 10) == 131072
+    let blocks = nav_world_blocks_new()
+    assert nav_world_block_add(mut blocks, true, 4, 10, 50).accepted
+    let state = nav_world_layer_reset(mut blocks)
+    assert state.active == -1 && state.staging == 0 &&
+        !state.requested_valid && state.status == 0
+    assert state.obstacles == blocks.obstacles
+    assert !nav_world_polygon_blocked(blocks, 4)
+    let components: [u32; 7] = [0, 0, 0, 3, 3, 0xffffffff, 6]
+    let stats = nav_world_publication_stats(components, 7)
+    assert stats.usable == 6 && stats.components == 3 && stats.largest == 3
+    let undef: [u32; 2] = [0xffffffff, 0xffffffff]
+    let empty = nav_world_publication_stats(undef, 2)
+    assert empty.usable == 0 && empty.components == 0 && empty.largest == 0
+    let one: [u32; 1] = [0]
+    assert nav_world_publication_stats(one, 1).largest == 1
+}
+
+test "navigation world update gate, tick decision and foot parameters" {
+    assert !nav_world_update_gate(false, false, 0, false, false, 0)
+    assert nav_world_update_gate(true, false, 0, false, false, 0)
+    assert nav_world_update_gate(false, true, 0, false, false, 0)
+    assert nav_world_update_gate(false, false, 1, false, false, 0)
+    assert nav_world_update_gate(false, false, 0, true, false, 0)
+    assert !nav_world_update_gate(true, false, 1, true, true, 0)
+    assert !nav_world_update_gate(true, false, 1, true, false, 2)
+    assert nav_world_update_gate(true, false, 1, true, false, 1)
+    let idle = nav_world_tick_decision(100, 100)
+    assert !idle.run && !idle.reset
+    let first = nav_world_tick_decision(NAV_WORLD_TICK_NONE, 100)
+    assert first.run && !first.reset
+    let forward = nav_world_tick_decision(100, 101)
+    assert forward.run && !forward.reset
+    let rewind = nav_world_tick_decision(100, 90)
+    assert rewind.run && rewind.reset
+    let agent = nav_world_foot_agent(0.3, 1.8, 0.7)
+    assert agent.radius == 0.3 && agent.height == 1.8 &&
+        agent.minimum_normal_z == 0.7 && agent.projection_height == 1.8
+    let sweep = nav_world_foot_sweep(0.3, 1.8)
+    assert sweep.radius == 0.3 && sweep.lift == 0.0
+    assert std.f32.abs(sweep.height - 1.2) < 0.0001
+    let start = nav_world_sweep_start([0.0, 0.0, 0.0], [2.0, 0.0, 0.0],
+        1.0, 1.0, 0.3, 0.1)
+    assert std.f32.abs(start.from[2] - 0.42) < 0.0001
+    assert std.f32.abs(start.target_z - 0.42) < 0.0001
+    assert start.delta[0] == 2.0 && std.f32.abs(start.delta[2]) < 0.0001
+    assert nav_world_sweep_clearance_ok([2.05, 0.0, 0.5], [2.0, 0.0, 0.0],
+        0.42)
+    assert !nav_world_sweep_clearance_ok([2.1, 0.0, 0.5], [2.0, 0.0, 0.0],
+        0.42)
+    assert !nav_world_sweep_clearance_ok([2.05, 0.0, 0.6], [2.0, 0.0, 0.0],
+        0.42)
+}
+
+test "navigation world edge cache canonical halves stay independent" {
+    let cache = nav_world_edge_cache_new()
+    let center: [f32; 3] = [1.0, 2.0, 3.0]
+    let forward = nav_world_edge_query(2, 2, center, [4.0, 2.0, 3.0],
+        center, NAV_WORLD_VERTEX_NONE, 5)
+    assert forward.cacheable && forward.polygon == 2 && forward.edge == 5 &&
+        forward.shift == 0
+    let reverse = nav_world_edge_query(2, 2, [4.0, 2.0, 3.0], center,
+        center, 5, NAV_WORLD_VERTEX_NONE)
+    assert reverse.cacheable && reverse.edge == 5 && reverse.shift == 2
+    assert !nav_world_edge_query(2, 3, center, [4.0, 2.0, 3.0], center,
+        5, 5).cacheable
+    assert !nav_world_edge_query(2, 2, [4.0, 2.0, 3.0], [5.0, 2.0, 3.0],
+        center, 5, 5).cacheable
+    assert nav_world_edge_cache_lookup(mut cache, forward) == -1
+    assert cache.sweeps == 1 && cache.hits == 0
+    nav_world_edge_cache_record(mut cache, forward, true)
+    assert nav_world_edge_cache_lookup(mut cache, forward) == 1
+    assert cache.hits == 1
+    // The opposite half of the same edge starts unknown and may be blocked.
+    assert nav_world_edge_cache_lookup(mut cache, reverse) == -1
+    assert cache.sweeps == 2
+    nav_world_edge_cache_record(mut cache, reverse, false)
+    assert nav_world_edge_cache_lookup(mut cache, reverse) == 0
+    assert nav_world_edge_cache_lookup(mut cache, forward) == 1
+    let bad = NavWorldEdgeQuery {
+        cacheable: true, polygon: 99, edge: 0, shift: 0,
+    }
+    assert nav_world_edge_cache_lookup(mut cache, bad) == -1
+    nav_world_edge_cache_record(mut cache, bad, true)
+    assert cache.sweeps == 2
 }

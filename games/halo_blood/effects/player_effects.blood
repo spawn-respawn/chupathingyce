@@ -1089,3 +1089,624 @@ test "player impulse, shake, scripted effect and flash rendering" {
     assert player_effect_shake_tick_seed(10, 1) !=
         player_effect_shake_tick_seed(11, 1)
 }
+
+// ------------------------------------------------------------------------
+// Remaining player_effects.c behavior: globals lifecycle, update clearing,
+// screen fade entry points, screen flash retrieval, damage-indicator get and
+// clear, the damage-indicator branch of player_effect_start, telefrag start,
+// scripted-effect port queries and camera-effect draw/shake blending policy.
+// Player/unit/control/camera lookups, rumble, sounds and network co-op
+// notifications remain host adapter boundaries.
+
+@repr(C) @derive(Copy)
+pub struct PlayerEffectGlobals {
+    local_player_effect_data: [PlayerEffectDatum; 4],
+    screen_fade: PlayerScreenFade,
+    scripted_effect: PlayerScriptedEffect,
+    global_flags: u32,
+    reference_time: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerCameraEffectDrawn {
+    drawn: bool,
+    end_time: i32,
+    frame_ticks_left: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct PlayerCameraEffectTicksLeft {
+    ticks: f32,
+}
+
+// Zeroed effect datum as player_effect_initialize_for_new_map leaves it.
+pub fn player_effect_datum_clear() -> PlayerEffectDatum {
+    PlayerEffectDatum {
+        direction: cam_zero_vector(), jitter: cam_zero_vector(),
+        screen_flash: PlayerScreenFlashDefinition {
+            flash_type: PLAYER_EFFECT_SCREEN_FLASH_TYPE_NONE,
+            priority: 0, duration: 0.0,
+            fade_function: 0, max_intensity: 0.0,
+            zero_scale_factor: 0.0,
+            screen_flash_color: EffectArgbColor {
+                alpha: 0.0, red: 0.0, green: 0.0, blue: 0.0,
+            },
+        },
+        camera_impulse: PlayerCameraImpulseDefinition {
+            temporary_duration: 0.0, temporary_transition: 0,
+            temporary_rotation: 0.0, temporary_translation: 0.0,
+            temporary_jitter_lower_bound: 0.0,
+            temporary_jitter_upper_bound: 0.0,
+            temporary_zero_scale_factor: 0.0, permanent_angle: 0.0,
+            permanent_zero_scale_factor: 0.0,
+        },
+        camera_shake: PlayerCameraShakeDefinition {
+            duration: 0.0, falloff_transition_function: 0,
+            random_translation_magnitude: 0.0,
+            random_rotation_magnitude: 0.0, periodic_function: 0,
+            periodic_period: 0.0, periodic_weight: 0.0,
+            zero_scale_factor: 0.0,
+        },
+        continuous_effect: PlayerContinuousEffectDatum {
+            vibrate_frequencies: [0.0, 0.0],
+            translational_shake: 0.0, rotational_shake: 0.0,
+        },
+        continuous_effect_timer: 0, screen_flash_time_left: 0,
+        camera_impulse_time_left: 0, camera_shake_time_left: 0,
+        damage_indicator_ticks: [0, 0, 0, 0], flags: 0,
+    }
+}
+
+pub fn player_effect_globals_new() -> PlayerEffectGlobals {
+    let player_effect = player_effect_datum_clear()
+    PlayerEffectGlobals {
+        local_player_effect_data: [player_effect, player_effect,
+            player_effect, player_effect],
+        screen_fade: PlayerScreenFade {
+            color: EffectRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+            start_time: 0, ticks: -1, fading_out: false,
+        },
+        scripted_effect: PlayerScriptedEffect {
+            max_translation: cam_zero_vector(),
+            max_rotation: CameraEuler3 {
+                yaw: 0.0, pitch: 0.0, roll: 0.0,
+            },
+            max_intensity: 0.0, timer: 0, total_time: 0, flags: 0,
+        },
+        global_flags: 0, reference_time: 0,
+    }
+}
+
+pub fn player_effect_index_valid(local_player_index: i16) -> bool {
+    local_player_index >= 0 &&
+        local_player_index.to_i32() < PLAYER_EFFECT_MAX_LOCAL_PLAYERS
+}
+
+// player_effect_initialize_for_new_map: zero the global state, reset the
+// screen fade to NONE and stamp the reference game time.
+pub fn player_effect_initialize_for_new_map(
+    mut globals: PlayerEffectGlobals, game_time: i32) {
+    let cleared = player_effect_datum_clear()
+    let mut_index: i32 = 0
+    while mut_index < PLAYER_EFFECT_MAX_LOCAL_PLAYERS {
+        globals.local_player_effect_data[mut_index.to_u64()] = cleared
+        mut_index += 1
+    }
+    globals.screen_fade = PlayerScreenFade {
+        color: EffectRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+        start_time: 0, ticks: -1, fading_out: false,
+    }
+    globals.scripted_effect = PlayerScriptedEffect {
+        max_translation: cam_zero_vector(),
+        max_rotation: CameraEuler3 {
+            yaw: 0.0, pitch: 0.0, roll: 0.0,
+        },
+        max_intensity: 0.0, timer: 0, total_time: 0, flags: 0,
+    }
+    globals.global_flags = 0
+    globals.reference_time = game_time
+}
+
+// player_effect_update: a local player with no player or no unit is reset.
+pub fn player_effect_update_clear_applies(has_player: bool,
+                                          has_unit: bool) -> bool {
+    !has_player || !has_unit
+}
+
+pub fn player_effect_update_clear_datum(effect: PlayerEffectDatum)
+    -> PlayerEffectDatum {
+    let _ = effect
+    player_effect_datum_clear()
+}
+
+// player_effect_continuous_refresh: only local players whose player has a
+// unit receive the refreshed continuous effect.
+pub fn player_effect_continuous_refresh_applies(has_player: bool,
+                                                has_unit: bool) -> bool {
+    has_player && has_unit
+}
+
+pub fn player_effect_continuous_distance(origin: CameraPoint3,
+                                         position: CameraPoint3) -> f32 {
+    cam_vec_magnitude(cam_vector_from_points3d(origin, position))
+}
+
+// player_effect_screen_fade_in / out entry points.
+pub fn player_effect_screen_fade_in(red: f32, green: f32, blue: f32,
+                                    ticks: i16, start_time: i32)
+    -> PlayerScreenFade {
+    let fade = player_screen_fade_new()
+    fade.color = EffectRgbColor { red: red, green: green, blue: blue }
+    fade.ticks = ticks
+    fade.fading_out = false
+    fade.start_time = start_time
+    fade
+}
+
+pub fn player_effect_screen_fade_out(red: f32, green: f32, blue: f32,
+                                     ticks: i16, start_time: i32)
+    -> PlayerScreenFade {
+    let fade = player_screen_fade_new()
+    fade.color = EffectRgbColor { red: red, green: green, blue: blue }
+    fade.ticks = ticks
+    fade.fading_out = true
+    fade.start_time = start_time
+    fade
+}
+
+// player_effect_port_screen_fade_set.
+pub fn player_effect_port_screen_fade_set(color: EffectRgbColor,
+                                          ticks: i16,
+                                          fading_out: bool,
+                                          start_time: i32)
+    -> PlayerScreenFade {
+    let fade = player_screen_fade_new()
+    fade.color = color
+    fade.ticks = ticks
+    fade.fading_out = fading_out
+    fade.start_time = start_time
+    fade
+}
+
+// player_effect_port_scripted_active / end.
+pub fn player_effect_port_scripted_active(global_flags: u32) -> bool {
+    (global_flags & PLAYER_EFFECT_SCRIPTED_FLAG_ACTIVE) != 0
+}
+
+pub fn player_effect_port_scripted_end_flags(global_flags: u32) -> u32 {
+    global_flags &
+        (0xffffffffu32 ^
+         (PLAYER_EFFECT_SCRIPTED_FLAG_ACTIVE |
+          PLAYER_EFFECT_SCRIPTED_FLAG_STOPPING))
+}
+
+// player_effect_get_screen_flash's pending flash rendering branch.
+pub fn player_effect_screen_fade_flash(fade: PlayerScreenFade,
+                                       ticks_since_start: f32)
+    -> PlayerRenderScreenFlash {
+    PlayerRenderScreenFlash {
+        flash_type: PLAYER_EFFECT_SCREEN_FLASH_TYPE_LIGHTEN,
+        color: EffectArgbColor {
+            alpha: 1.0, red: fade.color.red, green: fade.color.green,
+            blue: fade.color.blue,
+        },
+        intensity: player_effect_screen_fade_intensity(fade,
+            ticks_since_start),
+    }
+}
+
+// player_effect_get_screen_flash: an active screen fade wins; otherwise a
+// local player's running flash is rendered (clearing screen_fade.ticks).
+// `ticks_since_start` is the frame-interpolated fade time.
+pub fn player_effect_get_screen_flash(
+    mut effect: PlayerEffectDatum, mut fade: PlayerScreenFade,
+    game_time: i32, game_time_elapsed: i16,
+    ticks_since_start: f32, local_player_index: i16,
+    console_active: bool)
+    -> (PlayerRenderScreenFlash, PlayerScreenFade, PlayerEffectDatum) {
+    if !console_active {
+        if player_effect_screen_fade_active(fade, game_time) {
+            return (player_effect_screen_fade_flash(fade,
+                ticks_since_start), fade, effect)
+        }
+        if local_player_index != -1 {
+            fade.ticks = -1
+            if effect.screen_flash_time_left > 0 ||
+                player_effect_flag_set(effect.flags,
+                    PLAYER_EFFECT_FLAG_SCREEN_FLASH_JUST_STARTED_BIT) {
+                let flash = player_effect_effect_screen_flash(mut effect,
+                    game_time_elapsed)
+                return (flash, fade, effect)
+            }
+        }
+    }
+    (player_render_screen_flash_empty(), fade, effect)
+}
+
+// player_effect_get_damage_indicators: report the old ticks and advance the
+// stored values by elapsed_ticks.
+pub fn player_effect_get_damage_indicators(
+    mut effect: PlayerEffectDatum, elapsed_ticks: i32) -> [u8; 4] {
+    let advance = player_effect_damage_indicator_advance(
+        effect.damage_indicator_ticks, elapsed_ticks)
+    effect.damage_indicator_ticks = advance.updated
+    advance.shown
+}
+
+pub fn player_effect_clear_damage_indicators(
+    mut effect: PlayerEffectDatum) {
+    effect.damage_indicator_ticks = [0, 0, 0, 0]
+}
+
+// player_effect_start's damage-indicator branch. When total damage and an
+// owner object exist, the down bit sets the bottom indicator; otherwise a
+// host-supplied relative attacker vector selects the directional indicators.
+pub fn player_effect_start_damage_indicators(
+    mut effect: PlayerEffectDatum, total_damage: f32,
+    owner_object_index: i32, damage_flags: u32,
+    has_relative: bool, relative: CameraVector3) -> bool {
+    if !(total_damage > 0.0) || owner_object_index == -1 {
+        return false
+    }
+    if (damage_flags & PLAYER_EFFECT_DAMAGE_DRAW_INDICATORS_DOWN) != 0 {
+        effect.damage_indicator_ticks[2] = 1
+        return true
+    }
+    if has_relative {
+        let ticks = player_effect_damage_indicator_from_relative(relative)
+        let mut_index: i32 = 0
+        while mut_index < 4 {
+            if ticks[mut_index.to_u64()] != 0 {
+                effect.damage_indicator_ticks[mut_index.to_u64()] = 1
+            }
+            mut_index += 1
+        }
+        return true
+    }
+    true
+}
+
+// player_effect_screen_flash: applies a flash definition to a local player's
+// effect at time_scale 1.
+pub fn player_effect_screen_flash(
+    mut effect: PlayerEffectDatum,
+    screen_flash: PlayerScreenFlashDefinition, scale: f32) -> bool {
+    player_effect_update_screen_flash(mut effect, screen_flash, scale, 1.0)
+}
+
+// player_telefrag_effect_start / stop policy.
+pub fn player_effect_telefrag_start(mut effect: PlayerEffectDatum,
+                                    intensity: f32) -> (bool, bool) {
+    let (flash, shake) = player_effect_telefrag_definitions(intensity)
+    let flash_applied = player_effect_update_screen_flash(mut effect,
+        flash, intensity, 1.0)
+    let shake_applied = player_effect_update_camera_shake(mut effect,
+        shake, intensity, 1.0)
+    (flash_applied, shake_applied)
+}
+
+pub fn player_effect_telefrag_stop_applies(local_player_index: i16)
+    -> bool {
+    local_player_index != -1
+}
+
+// player_effect_start's local-player gate.
+pub fn player_effect_start_applies(local_player_index: i16) -> bool {
+    local_player_index != -1
+}
+
+// camera_effect_ticks_left: between ticks, the frame-drawn count is the
+// integer ticks ahead plus the fraction of the current tick.
+pub fn player_effect_camera_ticks_left(ticks_left: i32,
+                                       drawing_between_ticks: bool,
+                                       game_time_elapsed: i32,
+                                       interpolation_fraction: f32) -> f32 {
+    if !drawing_between_ticks { return ticks_left.to_f32() }
+    (ticks_left - game_time_elapsed).to_f32() + 1.0 -
+        interpolation_fraction
+}
+
+// camera_effect_drawn: an effect stays drawn through the tick it ran out in.
+pub fn player_effect_camera_effect_drawn(
+    ticks_left: i16, game_time_elapsed: i32, game_time: i32,
+    just_started: bool, duration: f32, end_time: i32,
+    frame_ticks_left: f32) -> PlayerCameraEffectDrawn {
+    let mut_end_time = end_time
+    if ticks_left > 0 || just_started {
+        if ticks_left.to_i32() - game_time_elapsed <= 0 {
+            mut_end_time = game_time + 1
+        }
+        return PlayerCameraEffectDrawn {
+            drawn: true, end_time: mut_end_time,
+            frame_ticks_left: frame_ticks_left,
+        }
+    }
+    PlayerCameraEffectDrawn {
+        drawn: mut_end_time == game_time + 1 &&
+            duration > 0.0 && frame_ticks_left > 0.0,
+        end_time: mut_end_time,
+        frame_ticks_left: frame_ticks_left,
+    }
+}
+
+// get_shake_random / get_shake_direction blending between the previous and
+// current tick's shakes, scaled back to one tick's magnitude.
+pub fn player_effect_shake_blend_scale(fraction: f32) -> f32 {
+    let one_minus = 1.0 - fraction
+    1.0 / cam_sqrt(one_minus * one_minus + fraction * fraction)
+}
+
+pub fn player_effect_shake_random_blend(latest: f32, last: f32,
+                                        fraction: f32,
+                                        blend_scale: f32) -> f32 {
+    let blended = (last + (latest - last) * fraction) * blend_scale
+    cam_pin(blended, -1.0, 1.0)
+}
+
+pub fn player_effect_shake_direction_blend(latest: CameraVector3,
+                                           last: CameraVector3,
+                                           fraction: f32,
+                                           blend_scale: f32)
+    -> CameraVector3 {
+    let blended = CameraVector3 {
+        i: (last.i + (latest.i - last.i) * fraction) * blend_scale,
+        j: (last.j + (latest.j - last.j) * fraction) * blend_scale,
+        k: (last.k + (latest.k - last.k) * fraction) * blend_scale,
+    }
+    let length_squared = cam_vec_magnitude_squared(blended)
+    if length_squared > 1.0 && length_squared > 0.0 {
+        let scale = 1.0 / cam_sqrt(length_squared)
+        cam_vec_scale(blended, scale)
+    } else {
+        blended
+    }
+}
+
+test "player effect globals init clear and fade entry points" {
+    let globals = player_effect_globals_new()
+    assert globals.screen_fade.ticks == -1
+    player_effect_initialize_for_new_map(mut globals, 120)
+    assert globals.reference_time == 120
+    assert globals.screen_fade.ticks == -1
+    assert globals.global_flags == 0
+    assert globals.local_player_effect_data[0].flags == 0
+    assert player_effect_index_valid(0)
+    assert player_effect_index_valid(3)
+    assert !player_effect_index_valid(4)
+    assert !player_effect_index_valid(-1)
+    assert player_effect_update_clear_applies(false, true)
+    assert player_effect_update_clear_applies(true, false)
+    assert !player_effect_update_clear_applies(true, true)
+    assert player_effect_continuous_refresh_applies(true, true)
+    assert !player_effect_continuous_refresh_applies(true, false)
+    let effect = player_effect_datum_new()
+    effect.damage_indicator_ticks = [1, 2, 3, 4]
+    let cleared = effect
+    player_effect_clear_damage_indicators(mut cleared)
+    assert cleared.damage_indicator_ticks[0] == 0
+    assert player_effect_continuous_distance(cam_point3(0.0, 0.0, 0.0),
+        cam_point3(3.0, 4.0, 0.0)) == 5.0
+
+    let fade_in = player_effect_screen_fade_in(0.25, 0.5, 0.75, 30, 100)
+    assert !fade_in.fading_out && fade_in.ticks == 30 &&
+        fade_in.start_time == 100
+    assert fade_in.color.red == 0.25
+    let fade_out = player_effect_screen_fade_out(1.0, 0.0, 0.0, 15, 50)
+    assert fade_out.fading_out && fade_out.ticks == 15
+    let ported = player_effect_port_screen_fade_set(
+        EffectRgbColor { red: 0.0, green: 1.0, blue: 0.0 }, 20, false, 70)
+    assert ported.color.green == 1.0 && ported.start_time == 70
+    assert player_effect_port_scripted_active(
+        PLAYER_EFFECT_SCRIPTED_FLAG_ACTIVE)
+    assert !player_effect_port_scripted_active(
+        PLAYER_EFFECT_SCRIPTED_FLAG_STOPPING)
+    assert player_effect_port_scripted_end_flags(
+        PLAYER_EFFECT_SCRIPTED_FLAG_ACTIVE |
+        PLAYER_EFFECT_SCRIPTED_FLAG_STOPPING) == 0
+}
+
+test "player effect screen flash retrieval and damage indicators" {
+    let effect = player_effect_datum_clear()
+    let fade = player_effect_screen_fade_in(1.0, 0.0, 0.0, 30, 100)
+    let (flash, returned_fade, returned_effect) =
+        player_effect_get_screen_flash(mut effect, mut fade, 115, 5, 15.0,
+            1, false)
+    assert flash.flash_type == PLAYER_EFFECT_SCREEN_FLASH_TYPE_LIGHTEN
+    assert flash.color.red == 1.0 && flash.color.alpha == 1.0
+    assert std.f32.abs(flash.intensity - 0.5) < 0.001
+    assert returned_fade.ticks == 30
+    assert returned_effect.flags == 0
+
+    // Fade inactive, local flash running.
+    let flash_effect = player_effect_datum_new()
+    let definition = player_screen_flash_definition_new()
+    definition.flash_type = PLAYER_EFFECT_SCREEN_FLASH_TYPE_LIGHTEN
+    definition.priority = PLAYER_EFFECT_SCREEN_FLASH_PRIORITY_HIGH
+    definition.duration = 1.0
+    definition.fade_function = PLAYER_EFFECT_TRANSITION_LINEAR
+    definition.zero_scale_factor = 1.0
+    player_effect_update_screen_flash(mut flash_effect, definition, 1.0,
+        1.0)
+    let (flash2, fade2, effect2) = player_effect_get_screen_flash(
+        mut flash_effect, mut fade, 200, 0, 0.0, 1, false)
+    assert flash2.flash_type == PLAYER_EFFECT_SCREEN_FLASH_TYPE_LIGHTEN
+    assert flash2.intensity > 0.0 && flash2.intensity <= 1.0
+    assert fade2.ticks == -1
+    assert (effect2.flags &
+        PLAYER_EFFECT_FLAG_SCREEN_FLASH_JUST_STARTED) == 0
+
+    let tick_effect = player_effect_datum_new()
+    player_effect_clear_damage_indicators(mut tick_effect)
+    tick_effect.damage_indicator_ticks = [10, 0, 250, 1]
+    let shown = player_effect_get_damage_indicators(mut tick_effect, 200)
+    assert shown[0] == 10 && shown[2] == 250
+    assert tick_effect.damage_indicator_ticks[0] == 210
+    assert tick_effect.damage_indicator_ticks[1] == 0
+    assert tick_effect.damage_indicator_ticks[2] == 255
+
+    let damage_effect = player_effect_datum_new()
+    damage_effect.damage_indicator_ticks = [0, 0, 0, 0]
+    player_effect_clear_damage_indicators(mut damage_effect)
+    assert player_effect_start_damage_indicators(mut damage_effect, 10.0,
+        5, PLAYER_EFFECT_DAMAGE_DRAW_INDICATORS_DOWN, false,
+        cam_zero_vector())
+    assert damage_effect.damage_indicator_ticks[2] == 1
+    player_effect_clear_damage_indicators(mut damage_effect)
+    assert player_effect_start_damage_indicators(mut damage_effect, 10.0,
+        5, 0, true, cam_vector3(1.0, 0.0, 0.0))
+    assert damage_effect.damage_indicator_ticks[3] == 1
+    player_effect_clear_damage_indicators(mut damage_effect)
+    assert !player_effect_start_damage_indicators(mut damage_effect, 0.0,
+        5, 0, true, cam_vector3(1.0, 0.0, 0.0))
+    assert !player_effect_start_damage_indicators(mut damage_effect, 10.0,
+        -1, 0, true, cam_vector3(1.0, 0.0, 0.0))
+}
+
+test "player effect telefrag screen flash and camera effect policy" {
+    let effect = player_effect_datum_new()
+    let (flash_applied, shake_applied) =
+        player_effect_telefrag_start(mut effect, 2.0)
+    assert flash_applied && shake_applied
+    assert effect.screen_flash.flash_type ==
+        PLAYER_EFFECT_SCREEN_FLASH_TYPE_LIGHTEN
+    assert effect.camera_shake_time_left == 30
+    assert player_effect_telefrag_stop_applies(1)
+    assert !player_effect_telefrag_stop_applies(-1)
+    assert player_effect_start_applies(1)
+    assert !player_effect_start_applies(-1)
+
+    let flash = player_screen_flash_definition_new()
+    flash.flash_type = PLAYER_EFFECT_SCREEN_FLASH_TYPE_DARKEN
+    flash.priority = PLAYER_EFFECT_SCREEN_FLASH_PRIORITY_LOW
+    flash.duration = 1.0
+    let flashed = player_effect_datum_new()
+    assert player_effect_screen_flash(mut flashed, flash, 1.0)
+    assert flashed.screen_flash.flash_type ==
+        PLAYER_EFFECT_SCREEN_FLASH_TYPE_DARKEN
+    assert std.f32.abs(player_effect_camera_ticks_left(5, false, 2, 0.5) -
+        5.0) < 0.0001
+    assert std.f32.abs(player_effect_camera_ticks_left(5, true, 2, 0.5) -
+        3.5) < 0.0001
+    let drawn = player_effect_camera_effect_drawn(5, 2, 100, false, 1.0,
+        0, 3.5)
+    assert drawn.drawn
+    let ended = player_effect_camera_effect_drawn(2, 2, 100, false, 1.0,
+        0, 0.5)
+    assert ended.drawn && ended.end_time == 101
+    let ended_draw = player_effect_camera_effect_drawn(0, 0, 100, false,
+        1.0, 101, 0.5)
+    assert ended_draw.drawn
+    let ended_stale = player_effect_camera_effect_drawn(0, 0, 100, false,
+        1.0, 102, 0.5)
+    assert !ended_stale.drawn
+    let no_duration = player_effect_camera_effect_drawn(0, 0, 100, false,
+        0.0, 101, 0.5)
+    assert !no_duration.drawn
+    let just_started = player_effect_camera_effect_drawn(0, 0, 100, true,
+        1.0, 0, 0.5)
+    assert just_started.drawn && just_started.end_time == 101
+
+    let scale = player_effect_shake_blend_scale(0.5)
+    assert std.f32.abs(scale - cam_sqrt(2.0)) < 0.001
+    assert std.f32.abs(player_effect_shake_random_blend(1.0, 0.0, 0.5,
+        scale) - 0.70710678) < 0.001
+    assert player_effect_shake_random_blend(1.0, 1.0, 1.0, 2.0) == 1.0
+    let blended_direction = player_effect_shake_direction_blend(
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(-1.0, 0.0, 0.0),
+        0.25, scale)
+    assert cam_vec_magnitude(blended_direction) <= 1.0001
+}
+
+// player_effect_port_screen_fade_get: color, ticks, direction and start time.
+pub fn player_effect_port_screen_fade_get(fade: PlayerScreenFade)
+    -> (EffectRgbColor, i16, bool, i32) {
+    (fade.color, fade.ticks, fade.fading_out, fade.start_time)
+}
+
+// Scripted camera effect matrix: the six random draws scale the scripted
+// rotation and translation; note the C translation axis mapping (j ->
+// position.x, i -> position.y, k -> position.z).
+pub fn player_effect_scripted_effect_matrix(
+    scripted: PlayerScriptedEffect, intensity: f32,
+    random_roll: f32, random_pitch: f32, random_yaw: f32,
+    random_depth: f32, random_horizontal: f32,
+    random_vertical: f32) -> CameraMatrix4x3 {
+    let matrix = cam_matrix4x3_rotation_from_angles(CameraEuler3 {
+        yaw: scripted.max_rotation.yaw * random_yaw * intensity,
+        pitch: scripted.max_rotation.pitch * random_pitch * intensity,
+        roll: scripted.max_rotation.roll * random_roll * intensity,
+    })
+    matrix.position = CameraPoint3 {
+        x: scripted.max_translation.j * random_vertical * intensity,
+        y: scripted.max_translation.i * random_horizontal * intensity,
+        z: scripted.max_translation.k * random_depth * intensity,
+    }
+    matrix
+}
+
+// player_effect_get_camera_effect_matrix multiplies the shake/impulse effect
+// matrix onto the current camera matrix.
+pub fn player_effect_camera_matrix_combine(
+    matrix: CameraMatrix4x3, effect_matrix: CameraMatrix4x3)
+    -> CameraMatrix4x3 {
+    cam_matrix4x3_multiply(matrix, effect_matrix)
+}
+
+// Continuous shake is consumed once per frame in the native port; clearing
+// the accumulated continuous values happens after the timer passes.
+pub fn player_effect_continuous_shake_consume(
+    mut effect: PlayerEffectDatum, ticks_elapsed: i16,
+    frames_between_ticks: bool) -> bool {
+    if frames_between_ticks {
+        effect.continuous_effect_timer = 1
+    } else {
+        effect.continuous_effect_timer =
+            effect.continuous_effect_timer + ticks_elapsed
+    }
+    if effect.continuous_effect_timer > 0 {
+        effect.continuous_effect_timer = 0
+        effect.continuous_effect = PlayerContinuousEffectDatum {
+            vibrate_frequencies: [0.0, 0.0],
+            translational_shake: 0.0, rotational_shake: 0.0,
+        }
+        return true
+    }
+    false
+}
+
+test "player effect port fade get scripted matrix and continuous consume" {
+    let fade = player_effect_screen_fade_out(0.1, 0.2, 0.3, 45, 90)
+    let (color, ticks, fading_out, start_time) =
+        player_effect_port_screen_fade_get(fade)
+    assert color.red == 0.1 && color.green == 0.2 && color.blue == 0.3
+    assert ticks == 45 && fading_out && start_time == 90
+
+    let scripted = player_scripted_effect_new()
+    scripted.max_rotation = CameraEuler3 { yaw: 1.0, pitch: 2.0, roll: 3.0 }
+    scripted.max_translation = cam_vector3(4.0, 5.0, 6.0)
+    let matrix = player_effect_scripted_effect_matrix(scripted, 0.5,
+        1.0, 1.0, 1.0, 1.0, 1.0, 1.0)
+    assert std.f32.abs(matrix.position.x - 2.5) < 0.0001
+    assert std.f32.abs(matrix.position.y - 2.0) < 0.0001
+    assert std.f32.abs(matrix.position.z - 3.0) < 0.0001
+    let combined = player_effect_camera_matrix_combine(
+        player_effect_camera_impulse_matrix(player_effect_datum_new(), 1.0),
+        matrix)
+    assert std.f32.abs(combined.position.x - 2.5) < 0.0001
+
+    let effect = player_effect_datum_new()
+    effect.continuous_effect.translational_shake = 0.5
+    effect.continuous_effect.rotational_shake = 0.25
+    effect.continuous_effect_timer = -1
+    assert !player_effect_continuous_shake_consume(mut effect, 0, false)
+    assert std.f32.abs(effect.continuous_effect.translational_shake -
+        0.5) < 0.001
+    assert !player_effect_continuous_shake_consume(mut effect, 1, false)
+    assert player_effect_continuous_shake_consume(mut effect, 2, false)
+    assert effect.continuous_effect_timer == 0
+    assert effect.continuous_effect.translational_shake == 0.0
+    effect.continuous_effect.rotational_shake = 0.25
+    effect.continuous_effect_timer = 0
+    assert player_effect_continuous_shake_consume(mut effect, 0, true)
+    assert effect.continuous_effect.rotational_shake == 0.0
+}

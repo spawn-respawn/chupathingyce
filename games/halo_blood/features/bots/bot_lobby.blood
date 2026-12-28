@@ -59,6 +59,14 @@ pub struct BotLobbyState {
 }
 
 @repr(C) @derive(Copy)
+pub struct BotLobbyPointerResult {
+    action: u32,
+    target: i32,
+    row: i32,
+    button: u32,
+}
+
+@repr(C) @derive(Copy)
 pub struct BotLobbyMatchSettings {
     valid: bool,
     friendly_count: i32,
@@ -242,6 +250,232 @@ pub fn bot_lobby_open(skill_name: [u8], configured_bots: i32,
     let skill = bot_lobby_skill_index(skill_name)
     if skill >= 0 { state.values[4] = skill.to_i16() }
     state
+}
+
+pub fn bot_lobby_active(state: BotLobbyState) -> bool {
+    state.active
+}
+
+fn bot_lobby_copy_text(source: [u8], mut out: [u8]) -> i32 {
+    if source.len() + 1 > out.len() { return -1 }
+    let index: u64 = 0
+    while index < source.len() {
+        out[index] = source[index]
+        index += 1
+    }
+    out[source.len()] = 0
+    source.len().to_i32()
+}
+
+fn bot_lobby_decimal(value: i32, mut out: [u8]) -> i32 {
+    if value == 0 {
+        if out.len() < 2 { return -1 }
+        out[0] = 48
+        out[1] = 0
+        return 1
+    }
+    let negative = value < 0
+    let magnitude = if negative { -value } else { value }
+    let digits: [u8; 12] = [0; 12]
+    let count: u64 = 0
+    let remaining = magnitude
+    while remaining > 0 && count < 11 {
+        digits[count] = (48 + remaining % 10).to_u8()
+        count += 1
+        remaining /= 10
+    }
+    let total = count + if negative { 1 } else { 0 }
+    if total + 1 > out.len() { return -1 }
+    let at: u64 = 0
+    if negative {
+        out[0] = 45
+        at = 1
+    }
+    let index: u64 = 0
+    while index < count {
+        out[at + index] = digits[count - 1 - index]
+        index += 1
+    }
+    out[total] = 0
+    total.to_i32()
+}
+
+// value_text: the displayed value of one selector row.
+pub fn bot_lobby_value_text(state: BotLobbyState, row: i16,
+                            mut out: [u8]) -> i32 {
+    if row < 0 || row >= BOT_LOBBY_ROWS.to_i16() || out.len() == 0 {
+        return -1
+    }
+    let value = state.values[row.to_u64()]
+    if row == 0 {
+        if value < 0 || value.to_u32() >= BOT_LOBBY_MAP_COUNT { return -1 }
+        bot_lobby_copy_text(bot_lobby_map_name(value.to_u32()), mut out)
+    } else if row == 1 {
+        if value < 0 || value.to_u32() >= BOT_LOBBY_MODE_COUNT { return -1 }
+        bot_lobby_copy_text(bot_lobby_mode_name(value.to_u32()), mut out)
+    } else if row == 4 {
+        if value < 0 || value.to_u32() >= BOT_LOBBY_SKILL_COUNT { return -1 }
+        bot_lobby_copy_text(bot_lobby_skill_name(value.to_u32()), mut out)
+    } else if row == 5 {
+        if value != 0 {
+            bot_lobby_copy_text(b"Custom", mut out)
+        } else {
+            bot_lobby_copy_text(b"Map default", mut out)
+        }
+    } else if row == 6 || row == 7 {
+        if value < 0 || value.to_u32() >= BOT_LOBBY_WEAPON_COUNT { return -1 }
+        bot_lobby_copy_text(bot_lobby_weapon_name(value.to_u32()), mut out)
+    } else {
+        bot_lobby_decimal(value.to_i32(), mut out)
+    }
+}
+
+// bot_lobby_xml_text: "<label>:  <value>" for a mutable row, else the
+// row's withheld-value message ("Not used in FFA" for the mode row).
+pub fn bot_lobby_xml_text(state: BotLobbyState, row: i16,
+                          mut out: [u8]) -> i32 {
+    if row < 0 || row >= BOT_LOBBY_ROWS.to_i16() || out.len() == 0 {
+        if out.len() > 0 { out[0] = 0 }
+        return 0
+    }
+    let label = bot_lobby_row_label(row.to_u32())
+    let shown: [u8; 64] = [0; 64]
+    let shown_length: i32 = if bot_lobby_row_mutable(state, row) {
+        bot_lobby_value_text(state, row, mut shown)
+    } else if row == 2 {
+        bot_lobby_copy_text(b"Not used in FFA", mut shown)
+    } else {
+        bot_lobby_copy_text(b"Map default", mut shown)
+    }
+    if shown_length < 0 { return -1 }
+    let length = label.len() + 3 + shown_length.to_u64()
+    if length + 1 > out.len() { return -1 }
+    let at: u64 = 0
+    let index: u64 = 0
+    while index < label.len() { out[at] = label[index]; at += 1; index += 1 }
+    out[at] = 58
+    out[at + 1] = 32
+    out[at + 2] = 32
+    at += 3
+    index = 0
+    while index < shown_length.to_u64() {
+        out[at] = shown[index]
+        at += 1
+        index += 1
+    }
+    out[at] = 0
+    length.to_i32()
+}
+
+// bot_lobby_xml_status: the last status code exposed as its message.
+pub fn bot_lobby_xml_status(state: BotLobbyState, mut out: [u8]) -> i32 {
+    let text = bot_lobby_status_text(state.status_code)
+    bot_lobby_copy_text(text, mut out)
+}
+
+// button_event: initial press fires immediately (recording the direction's
+// timestamp); held dpad repeats every repeat_ms. Returns BOT_LOBBY_ACTION_*.
+pub fn bot_lobby_button_event(mut state: BotLobbyState,
+                              mut direction_time: [u32; 4],
+                              button: u32, value: u32, now_ms: u32,
+                              repeat_ms: u32, ctf_enabled: bool) -> u32 {
+    if button < BOT_LOBBY_BUTTON_UP || button > BOT_LOBBY_BUTTON_RIGHT {
+        if value == 1 && state.active {
+            return bot_lobby_press(mut state, button, now_ms, ctf_enabled)
+        }
+        return BOT_LOBBY_ACTION_NONE
+    }
+    let direction = button - BOT_LOBBY_BUTTON_UP
+    if value == 1 {
+        direction_time[direction.to_u64()] = now_ms
+        return bot_lobby_press(mut state, button, now_ms, ctf_enabled)
+    }
+    if value > 1 {
+        let previous = direction_time[direction.to_u64()]
+        if now_ms >= previous && now_ms - previous >= repeat_ms {
+            direction_time[direction.to_u64()] = now_ms
+            return bot_lobby_press(mut state, button, now_ms, ctf_enabled)
+        }
+    }
+    BOT_LOBBY_ACTION_NONE
+}
+
+// bot_lobby_process's stick deflection mapping: a bitmask of buttons to
+// press for full deflection (SHORT_MAX / SHORT_MIN).
+pub const BOT_LOBBY_SHORT_MAX: i16 = 32767
+pub const BOT_LOBBY_SHORT_MIN: i16 = -32768
+
+pub fn bot_lobby_stick_buttons(stick_x: i16, stick_y: i16) -> u32 {
+    let mask: u32 = 0
+    if stick_y == BOT_LOBBY_SHORT_MAX { mask |= 1 << BOT_LOBBY_BUTTON_UP }
+    if stick_y == BOT_LOBBY_SHORT_MIN { mask |= 1 << BOT_LOBBY_BUTTON_DOWN }
+    if stick_x == BOT_LOBBY_SHORT_MIN { mask |= 1 << BOT_LOBBY_BUTTON_LEFT }
+    if stick_x == BOT_LOBBY_SHORT_MAX { mask |= 1 << BOT_LOBBY_BUTTON_RIGHT }
+    mask
+}
+
+// bot_lobby_pointer: right click closes; left click hits the footer buttons
+// or selects a list row (start row runs the match, value halves change it).
+pub fn bot_lobby_pointer(mut state: BotLobbyState, click_x: i32,
+                         click_y: i32, left_clicks: bool,
+                         right_clicks: bool, ctf_enabled: bool,
+                         now_ms: u32) -> BotLobbyPointerResult {
+    let result = BotLobbyPointerResult {
+        action: BOT_LOBBY_ACTION_NONE, target: BOT_LOBBY_TARGET_NONE,
+        row: state.row.to_i32(), button: 0,
+    }
+    if right_clicks {
+        let action = if state.active {
+            bot_lobby_press(mut state, BOT_LOBBY_BUTTON_BACK, now_ms,
+                ctf_enabled)
+        } else { BOT_LOBBY_ACTION_NONE }
+        return BotLobbyPointerResult {
+            action: action, target: BOT_LOBBY_TARGET_BACK,
+            row: state.row.to_i32(), button: BOT_LOBBY_BUTTON_BACK,
+        }
+    }
+    if !state.active || !left_clicks { return result }
+    let footer = bot_lobby_pointer_footer_target(click_x, click_y)
+    if footer != BOT_LOBBY_TARGET_NONE {
+        let button = if footer == BOT_LOBBY_TARGET_BACK {
+            BOT_LOBBY_BUTTON_BACK
+        } else if footer == BOT_LOBBY_TARGET_LEFT {
+            BOT_LOBBY_BUTTON_LEFT
+        } else if footer == BOT_LOBBY_TARGET_RIGHT {
+            BOT_LOBBY_BUTTON_RIGHT
+        } else if footer == BOT_LOBBY_TARGET_ACCEPT {
+            BOT_LOBBY_BUTTON_ACCEPT
+        } else { BOT_LOBBY_BUTTON_START }
+        let action = bot_lobby_press(mut state, button, now_ms, ctf_enabled)
+        return BotLobbyPointerResult {
+            action: action, target: footer, row: state.row.to_i32(),
+            button: button,
+        }
+    }
+    let row = bot_lobby_pointer_row(click_x, click_y)
+    if row < 0 || row > BOT_LOBBY_ROWS { return result }
+    state.row = row.to_i16()
+    if row == BOT_LOBBY_ROWS {
+        let action = bot_lobby_press(mut state, BOT_LOBBY_BUTTON_START,
+            now_ms, ctf_enabled)
+        return BotLobbyPointerResult {
+            action: action, target: BOT_LOBBY_TARGET_START, row: row,
+            button: BOT_LOBBY_BUTTON_START,
+        }
+    }
+    if click_x >= 345 {
+        let button = if click_x < 468 {
+            BOT_LOBBY_BUTTON_LEFT
+        } else { BOT_LOBBY_BUTTON_RIGHT }
+        let action = bot_lobby_press(mut state, button, now_ms, ctf_enabled)
+        return BotLobbyPointerResult {
+            action: action, target: if click_x < 468 {
+                BOT_LOBBY_TARGET_LEFT
+            } else { BOT_LOBBY_TARGET_RIGHT },
+            row: row, button: button,
+        }
+    }
+    result
 }
 
 pub fn bot_lobby_row_mutable(state: BotLobbyState, row: i16) -> bool {
@@ -596,4 +830,65 @@ test "bot lobby preflight and match settings" {
     state.values[3] = 2
     state.values[4] = 4
     assert !bot_lobby_match_settings(state).valid
+}
+
+test "bot lobby value/xml text, events and pointer policy" {
+    let state = bot_lobby_open(b"Marine", 4, 1000)
+    let text: [u8; 64] = [0; 64]
+    assert bot_lobby_active(state)
+    assert bot_lobby_value_text(state, 0, mut text) == 11
+    assert bot_lobby_bytes_at(text, 0, b"Blood Gulch")
+    assert bot_lobby_value_text(state, 1, mut text) == 11
+    assert bot_lobby_bytes_at(text, 0, b"Team Slayer")
+    assert bot_lobby_value_text(state, 2, mut text) == 1 && text[0] == 48
+    assert bot_lobby_value_text(state, 5, mut text) == 11
+    assert bot_lobby_bytes_at(text, 0, b"Map default")
+    assert bot_lobby_value_text(state, 6, mut text) == 13
+    assert bot_lobby_bytes_at(text, 0, b"Assault Rifle")
+    assert bot_lobby_value_text(state, 9, mut text) < 0
+    state.values[5] = 1
+    assert bot_lobby_value_text(state, 6, mut text) == 13
+    assert bot_lobby_xml_text(state, 2, mut text) > 0
+    assert bot_lobby_bytes_at(text, 0, b"FRIENDLY BOTS:  0")
+    state.values[1] = 0
+    assert bot_lobby_xml_text(state, 2, mut text) > 0
+    assert bot_lobby_bytes_at(text, 0, b"FRIENDLY BOTS:  Not used in FFA")
+    state.values[1] = 1
+    let small: [u8; 4] = [0; 4]
+    assert bot_lobby_xml_text(state, 0, mut small) < 0
+    assert bot_lobby_xml_text(state, 9, mut text) == 0 && text[0] == 0
+    state.status_code = BOT_LOBBY_STATUS_NO_BOTS
+    assert bot_lobby_xml_status(state, mut text) == 21
+    assert bot_lobby_bytes_at(text, 0, b"Add at least one bot.")
+    state.row = 0
+    let times: [u32; 4] = [0; 4]
+    assert bot_lobby_button_event(mut state, mut times, BOT_LOBBY_BUTTON_DOWN,
+        1, 1500, BOT_LOBBY_REPEAT_MS, true) == BOT_LOBBY_ACTION_NONE
+    assert state.row == 1 && times[1] == 1500
+    assert bot_lobby_button_event(mut state, mut times, BOT_LOBBY_BUTTON_DOWN,
+        2, 1600, BOT_LOBBY_REPEAT_MS, true) == BOT_LOBBY_ACTION_NONE
+    assert state.row == 1
+    assert bot_lobby_button_event(mut state, mut times, BOT_LOBBY_BUTTON_DOWN,
+        2, 1750, BOT_LOBBY_REPEAT_MS, true) == BOT_LOBBY_ACTION_NONE
+    assert state.row == 2 && times[1] == 1750
+    assert bot_lobby_stick_buttons(0, BOT_LOBBY_SHORT_MAX) ==
+        1 << BOT_LOBBY_BUTTON_UP
+    assert bot_lobby_stick_buttons(0, BOT_LOBBY_SHORT_MIN) ==
+        1 << BOT_LOBBY_BUTTON_DOWN
+    assert bot_lobby_stick_buttons(BOT_LOBBY_SHORT_MIN, 0) ==
+        1 << BOT_LOBBY_BUTTON_LEFT
+    assert bot_lobby_stick_buttons(BOT_LOBBY_SHORT_MAX, 0) ==
+        1 << BOT_LOBBY_BUTTON_RIGHT
+    assert bot_lobby_stick_buttons(0, 0) == 0
+    state.row = 7
+    let pointer = bot_lobby_pointer(mut state, 500, 460, true, false,
+        true, 1800)
+    assert pointer.action == BOT_LOBBY_ACTION_START &&
+        pointer.target == BOT_LOBBY_TARGET_START
+    let clicked = bot_lobby_pointer(mut state, 360, 92 + 25,
+        true, false, true, 1800)
+    assert clicked.row == 1 && clicked.target == BOT_LOBBY_TARGET_LEFT
+    assert clicked.button == BOT_LOBBY_BUTTON_LEFT
+    let closed = bot_lobby_pointer(mut state, 0, 0, false, true, true, 1800)
+    assert closed.action == BOT_LOBBY_ACTION_CLOSE && !state.active
 }

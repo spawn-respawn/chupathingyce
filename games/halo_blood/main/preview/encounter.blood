@@ -695,3 +695,256 @@ test "preview encounter pose hides slots and recoils held weapon" {
         0.0, 0.0, 0.0, 0.0)
     assert !inactive.active
 }
+
+// ---------- remaining encounter.c step conversion and projectile policy ----------
+
+@derive(Copy)
+pub struct PreviewEncounterSim {
+    active: bool,
+    equipped: bool,
+    spawn: u32,
+    rounds: u32,
+    delay: u32,
+    interval: u32,
+    pickup: PreviewEncounterPoint,
+    target: PreviewEncounterPoint,
+    radius: f64,
+    height: f64,
+    health: f64,
+    shield: f64,
+    speed: f64,
+    range: f64,
+    damage: f64,
+}
+
+@derive(Copy)
+pub struct PreviewEncounterMarch {
+    end_eye: PreviewEncounterPoint,
+    remaining: f64,
+    steps: u32,
+    reached: bool,
+}
+
+// encounter.c blood_encounter: copy the JSON/host encounter into the
+// simulation's numeric value.
+pub fn preview_encounter_export_sim(encounter: PreviewEncounter)
+    -> PreviewEncounterSim {
+    PreviewEncounterSim {
+        active: encounter.active, equipped: encounter.equipped,
+        spawn: encounter.spawn, rounds: encounter.rounds,
+        delay: encounter.delay, interval: encounter.interval,
+        pickup: encounter.pickup, target: encounter.target,
+        radius: encounter.radius, height: encounter.height,
+        health: encounter.health, shield: encounter.shield,
+        speed: encounter.speed, range: encounter.range,
+        damage: encounter.damage,
+    }
+}
+
+// encounter.c store_encounter: write the simulation result back into the
+// caller's encounter while preserving the pose table indices.
+pub fn preview_encounter_store_sim(mut encounter: PreviewEncounter,
+                                   value: PreviewEncounterSim) {
+    encounter.active = value.active
+    encounter.equipped = value.equipped
+    encounter.spawn = value.spawn
+    encounter.rounds = value.rounds
+    encounter.delay = value.delay
+    encounter.interval = value.interval
+    encounter.pickup = value.pickup
+    encounter.target = value.target
+    encounter.radius = value.radius
+    encounter.height = value.height
+    encounter.health = value.health
+    encounter.shield = value.shield
+    encounter.speed = value.speed
+    encounter.range = value.range
+    encounter.damage = value.damage
+}
+
+// encounter_step's shot direction from yaw/pitch.
+pub fn preview_encounter_aim_direction(yaw: f64, pitch: f64)
+    -> PreviewEncounterPoint {
+    PreviewEncounterPoint {
+        x: std.f64.cos(yaw) * std.f64.cos(pitch),
+        y: std.f64.sin(yaw) * std.f64.cos(pitch),
+        z: std.f64.sin(pitch),
+    }
+}
+
+// encounter_step's pickup gate: within reach and the wall sweep clear.
+pub fn preview_encounter_pickup_allowed(in_reach: bool,
+                                        wall_hit: bool) -> bool {
+    in_reach && !wall_hit
+}
+
+// encounter_step's synchronous short-range projectile march: up to 256
+// source-tick steps, each no longer than `speed`, with the host's wall sweep
+// supplied as `wall_hit` for the whole segment path.
+pub fn preview_encounter_march_projectile(
+    eye: PreviewEncounterPoint, direction: PreviewEncounterPoint,
+    speed: f64, distance: f64, wall_hit: bool) -> PreviewEncounterMarch {
+    let mut_eye = eye
+    let mut_distance = distance
+    let mut_steps: u32 = 0
+    if !wall_hit {
+        while mut_steps < PREVIEW_ENCOUNTER_MAX_PROJECTILE_STEPS &&
+            mut_distance > 0.0 {
+            let step = if mut_distance < speed { mut_distance } else { speed }
+            mut_eye.x += step * direction.x
+            mut_eye.y += step * direction.y
+            mut_eye.z += step * direction.z
+            mut_distance -= step
+            mut_steps += 1
+        }
+    }
+    PreviewEncounterMarch {
+        end_eye: mut_eye,
+        remaining: mut_distance,
+        steps: mut_steps,
+        reached: !wall_hit && mut_distance <= 1e-6,
+    }
+}
+
+// encounter_step's full damage step after the projectile reaches the target:
+// returns the updated encounter via the apply-damage policy.
+pub fn preview_encounter_apply_shot(mut encounter: PreviewEncounter,
+                                    origin: PreviewEncounterPoint,
+                                    direction: PreviewEncounterPoint)
+                                    -> PreviewEncounterDamage {
+    let ray = preview_encounter_target_entry(encounter, origin, direction)
+    if !ray.hit { return PreviewEncounterDamage {
+        applied: false, shield_absorbed: 0.0, health_damage: 0.0,
+    } }
+    preview_encounter_apply_damage(mut encounter)
+}
+
+// encounter.c encounter_step with host-computed geometry facts: pickup
+// reach/wall, target ray distance and march wall status.
+pub fn preview_encounter_step_full(
+    mut encounter: PreviewEncounter, interact: bool, fire: bool,
+    pickup_in_reach: bool, pickup_wall_hit: bool,
+    projectile_hits: bool, projectile_wall_hit: bool) -> PreviewEncounterStep {
+    if !encounter.active {
+        return PreviewEncounterStep {
+            ok: true, picked_up: false, shot: false, hit: false,
+        }
+    }
+    if encounter.delay > 0 { encounter.delay -= 1 }
+    let picked_up = false
+    if !encounter.equipped && interact &&
+        preview_encounter_pickup_allowed(pickup_in_reach, pickup_wall_hit) {
+        encounter.equipped = true
+        picked_up = true
+    }
+    if !preview_encounter_can_fire(encounter, fire) {
+        return PreviewEncounterStep {
+            ok: true, picked_up: picked_up, shot: false, hit: false,
+        }
+    }
+    encounter.rounds -= 1
+    encounter.delay = encounter.interval
+    if encounter.health <= 0.0 {
+        return PreviewEncounterStep {
+            ok: true, picked_up: picked_up, shot: true, hit: false,
+        }
+    }
+    if !projectile_hits || projectile_wall_hit {
+        return PreviewEncounterStep {
+            ok: true, picked_up: picked_up, shot: true, hit: false,
+        }
+    }
+    preview_encounter_apply_damage(mut encounter)
+    PreviewEncounterStep {
+        ok: true, picked_up: picked_up, shot: true, hit: true,
+    }
+}
+
+test "preview encounter sim conversion and projectile march" {
+    let mut_e = preview_encounter_empty()
+    mut_e.active = true
+    mut_e.equipped = true
+    mut_e.rounds = 42
+    mut_e.delay = 3
+    mut_e.interval = 20
+    mut_e.pickup = PreviewEncounterPoint { x: 1.0, y: 2.0, z: 3.0 }
+    mut_e.target = PreviewEncounterPoint { x: 4.0, y: 5.0, z: 6.0 }
+    mut_e.radius = 0.6
+    mut_e.height = 1.8
+    mut_e.health = 70.0
+    mut_e.shield = 30.0
+    mut_e.speed = 0.5
+    mut_e.range = 30.0
+    mut_e.damage = 10.0
+    mut_e.first = [1, 4, 7]
+    mut_e.length = [2, 3, 4]
+    mut_e.count = 20
+    let value = preview_encounter_export_sim(mut_e)
+    assert value.active && value.equipped && value.rounds == 42 &&
+        value.pickup.x == 1.0 && value.target.z == 6.0 &&
+        value.shield == 30.0
+    let stored = preview_encounter_empty()
+    preview_encounter_store_sim(mut stored, value)
+    assert stored.active && stored.equipped && stored.rounds == 42 &&
+        stored.first[0] == 0 && stored.delay == 3
+
+    let direction = preview_encounter_aim_direction(0.0, 0.0)
+    assert std.f64.abs(direction.x - 1.0) < 0.0001 &&
+        std.f64.abs(direction.y) < 0.0001 &&
+        std.f64.abs(direction.z) < 0.0001
+    let up = preview_encounter_aim_direction(0.0, 1.57079633)
+    assert std.f64.abs(up.x) < 0.0001 && up.z > 0.999
+    assert preview_encounter_pickup_allowed(true, false)
+    assert !preview_encounter_pickup_allowed(true, true)
+    assert !preview_encounter_pickup_allowed(false, false)
+
+    let start = PreviewEncounterPoint { x: 0.0, y: 0.0, z: 0.0 }
+    let march = preview_encounter_march_projectile(start,
+        PreviewEncounterPoint { x: 1.0, y: 0.0, z: 0.0 }, 0.5, 2.0, false)
+    assert march.reached && march.steps == 4 &&
+        std.f64.abs(march.end_eye.x - 2.0) < 0.0001 &&
+        march.remaining == 0.0
+    let blocked = preview_encounter_march_projectile(start,
+        PreviewEncounterPoint { x: 1.0, y: 0.0, z: 0.0 }, 0.5, 2.0, true)
+    assert !blocked.reached && blocked.steps == 0 &&
+        blocked.remaining == 2.0
+    let long = preview_encounter_march_projectile(start,
+        PreviewEncounterPoint { x: 1.0, y: 0.0, z: 0.0 }, 0.01, 5.0, false)
+    assert !long.reached && long.steps == 256 &&
+        long.remaining > 0.0
+
+    let mut_shot = preview_encounter_empty()
+    mut_shot.active = true
+    mut_shot.equipped = true
+    mut_shot.rounds = 5
+    mut_shot.interval = 20
+    mut_shot.damage = 10.0
+    mut_shot.shield = 30.0
+    mut_shot.health = 70.0
+    mut_shot.target = PreviewEncounterPoint { x: 10.0, y: 0.0, z: 0.9 }
+    mut_shot.radius = 0.6
+    mut_shot.height = 1.8
+    mut_shot.range = 30.0
+    let mut_full = mut_shot
+    mut_full.equipped = false
+    mut_full.pickup = PreviewEncounterPoint { x: 0.0, y: 0.0, z: 0.0 }
+    let picked = preview_encounter_step_full(mut mut_full, true, false,
+        true, false, false, false)
+    assert picked.picked_up && mut_full.equipped
+    let fired = preview_encounter_step_full(mut mut_full, false, true,
+        false, false, true, false)
+    assert fired.shot && fired.hit && mut_full.rounds == 4 &&
+        mut_full.shield == 20.0
+    let blocked_fire = preview_encounter_step_full(mut mut_full, false, true,
+        false, false, true, true)
+    assert !blocked_fire.shot
+    let shot_dir = PreviewEncounterPoint { x: 0.0, y: 0.0, z: -1.0 }
+    let mut_aim = preview_encounter_empty()
+    mut_aim.active = true
+    mut_aim.damage = 10.0
+    mut_aim.health = 20.0
+    mut_aim.shield = 5.0
+    let aim_damage = preview_encounter_apply_shot(mut mut_aim,
+        PreviewEncounterPoint { x: 0.0, y: 0.0, z: 5.0 }, shot_dir)
+    assert !aim_damage.applied && mut_aim.shield == 5.0
+}

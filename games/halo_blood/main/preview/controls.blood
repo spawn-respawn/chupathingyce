@@ -1078,3 +1078,220 @@ test "preview controls root paths and save diff" {
     let huge: [u8; 8] = [0; 8]
     assert preview_controls_config_path(root, mut huge) == 0
 }
+
+// ---------- controls_save and remaining controls.c host-adapter policy ----------
+
+fn preview_controls_append_float5(mut out: [u8], at: u64,
+                                  value: f32) -> u64 {
+    let mut_at = at
+    let mut_value = value
+    if mut_value < 0.0 {
+        mut_at = preview_controls_append_bytes(mut out, mut_at, 45)
+        mut_value = -mut_value
+    }
+    let scaled = (mut_value * 100000.0 + 0.5).to_i64()
+    let whole = scaled / 100000
+    let fraction = scaled % 100000
+    mut_at = preview_controls_append_uint(mut out, mut_at, whole.to_u32())
+    mut_at = preview_controls_append_bytes(mut out, mut_at, 46)
+    let digits: [u8; 5] = [48; 5]
+    let mut_fraction = fraction.to_u32()
+    let mut_index: u32 = 5
+    while mut_fraction > 0 && mut_index > 0 {
+        mut_index -= 1
+        digits[mut_index.to_u64()] = 48 + (mut_fraction % 10).to_u8()
+        mut_fraction = mut_fraction / 10
+    }
+    let index: u64 = 0
+    while index < 5 {
+        mut_at = preview_controls_append_bytes(mut out, mut_at,
+            digits[index])
+        index += 1
+    }
+    mut_at
+}
+
+fn preview_controls_append_bytes(mut out: [u8], at: u64, value: u8) -> u64 {
+    if at + 1 < out.len() {
+        out[at] = value
+        at + 1
+    } else {
+        at
+    }
+}
+
+fn preview_controls_append_uint(mut out: [u8], at: u64,
+                                value: u32) -> u64 {
+    let digits: [u8; 12] = [0; 12]
+    let count: u32 = 0
+    let mut_value = value
+    if mut_value == 0 {
+        return preview_controls_append_bytes(mut out, at, 48)
+    }
+    while mut_value > 0 && count < 12 {
+        digits[count.to_u64()] = 48 + (mut_value % 10).to_u8()
+        mut_value = mut_value / 10
+        count += 1
+    }
+    let mut_at = at
+    let mut_index = count
+    while mut_index > 0 {
+        mut_index -= 1
+        mut_at = preview_controls_append_bytes(mut out, mut_at,
+            digits[mut_index.to_u64()])
+    }
+    mut_at
+}
+
+fn preview_controls_append_escaped(mut out: [u8], at: u64,
+                                   text: str) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < text.len() && mut_at + 1 < out.len() {
+        let byte = text.byte(index)
+        if byte == 92 || byte == 34 {
+            if mut_at + 2 < out.len() {
+                out[mut_at] = 92
+                mut_at += 1
+                out[mut_at] = byte
+                mut_at += 1
+            }
+        } else {
+            out[mut_at] = byte
+            mut_at += 1
+        }
+        index += 1
+    }
+    mut_at
+}
+
+// controls_save's TOML diff writer: only changed bindings and settings,
+// escaped binding names, %.5f floats. The host writes and renames the file.
+pub fn preview_controls_save_text(base: PreviewPreferences,
+                                  current: PreviewPreferences,
+                                  mut out: [u8]) -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    let mut_at = preview_controls_append_str(mut out, 0, "[controls]\n")
+    let action: u32 = 0
+    while action < PREVIEW_CONTROLS_ACTION_COUNT {
+        let slot = action.to_u64()
+        let changed = base.bind[slot][0] != current.bind[slot][0] ||
+            base.bind[slot][1] != current.bind[slot][1]
+        if changed {
+            mut_at = preview_controls_append_str(mut out, mut_at,
+                PREVIEW_CONTROLS_ACTIONS[slot].setting)
+            mut_at = preview_controls_append_str(mut out, mut_at, " = \"")
+            let mut_binding: u32 = 0
+            while mut_binding < PREVIEW_CONTROLS_MAX_BINDINGS {
+                if mut_binding > 0 {
+                    mut_at = preview_controls_append_str(mut out, mut_at,
+                        ", ")
+                }
+                let name = preview_controls_binding_name(
+                    current.bind[slot][mut_binding.to_u64()])
+                mut_at = preview_controls_append_escaped(mut out, mut_at, name)
+                mut_binding += 1
+            }
+            mut_at = preview_controls_append_str(mut out, mut_at, "\"\n")
+        }
+        action += 1
+    }
+    mut_at = preview_controls_append_str(mut out, mut_at, "\n[input]\n")
+    if base.sensitivity != current.sensitivity {
+        mut_at = preview_controls_append_str(mut out, mut_at,
+            "mouse_sensitivity = ")
+        mut_at = preview_controls_append_float5(mut out, mut_at,
+            current.sensitivity)
+        mut_at = preview_controls_append_str(mut out, mut_at, "\n")
+    }
+    if base.vertical != current.vertical {
+        mut_at = preview_controls_append_str(mut out, mut_at,
+            "mouse_vertical_sensitivity = ")
+        mut_at = preview_controls_append_float5(mut out, mut_at,
+            current.vertical)
+        mut_at = preview_controls_append_str(mut out, mut_at, "\n")
+    }
+    if base.invert != current.invert {
+        mut_at = preview_controls_append_str(mut out, mut_at, "invert_mouse = ")
+        mut_at = preview_controls_append_str(mut out, mut_at,
+            if current.invert { "true" } else { "false" })
+        mut_at = preview_controls_append_str(mut out, mut_at, "\n")
+    }
+    mut_at = preview_controls_append_str(mut out, mut_at, "\n[audio]\n")
+    if base.volume != current.volume {
+        mut_at = preview_controls_append_str(mut out, mut_at, "volume = ")
+        mut_at = preview_controls_append_float5(mut out, mut_at,
+            current.volume)
+        mut_at = preview_controls_append_str(mut out, mut_at, "\n")
+    }
+    if base.music != current.music {
+        mut_at = preview_controls_append_str(mut out, mut_at,
+            "music_volume = ")
+        mut_at = preview_controls_append_float5(mut out, mut_at, current.music)
+        mut_at = preview_controls_append_str(mut out, mut_at, "\n")
+    }
+    if base.effects != current.effects {
+        mut_at = preview_controls_append_str(mut out, mut_at,
+            "effects_volume = ")
+        mut_at = preview_controls_append_float5(mut out, mut_at,
+            current.effects)
+        mut_at = preview_controls_append_str(mut out, mut_at, "\n")
+    }
+    preview_controls_finish(mut out, mut_at)
+}
+
+pub fn preview_controls_poll_event_limit() -> i32 {
+    256
+}
+
+// controls_poll's event loop stop: up to 256 events or until SDL_PollEvent
+// returns false.
+pub fn preview_controls_poll_should_poll(index: i32, event_available: bool)
+    -> bool {
+    index < preview_controls_poll_event_limit() && event_available
+}
+
+pub fn preview_controls_array_contains(data: [u8], length: u32,
+                                       expected: str) -> bool {
+    if expected.len() != length.to_u64() { return false }
+    let index: u64 = 0
+    while index < expected.len() {
+        if data[index] != expected.byte(index) { return false }
+        index += 1
+    }
+    true
+}
+
+test "preview controls save text writes only differences" {
+    let base = preview_controls_default_preferences()
+    let current = base
+    assert !preview_controls_save_needed(
+        preview_controls_save_diff(base, current))
+    let out: [u8; 1024] = [0; 1024]
+    let unchanged = preview_controls_save_text(base, current, mut out)
+    let unchanged_check = preview_controls_array_contains(out, unchanged,
+        "[controls]\n\n[input]\n\n[audio]\n")
+    assert unchanged_check && unchanged == 29
+
+    current.bind[PREVIEW_CONTROLS_ACTION_JUMP.to_u64()][1] = 517
+    current.volume = 0.5
+    current.sensitivity = 1.25
+    current.invert = true
+    let written = preview_controls_save_text(base, current, mut out)
+    assert preview_controls_array_contains(out, written,
+        "[controls]\njump = \"Space, Mouse 5\"\n\n[input]\nmouse_sensitivity = 1.25000\ninvert_mouse = true\n\n[audio]\nvolume = 0.50000\n")
+
+    let tiny: [u8; 16] = [0; 16]
+    assert preview_controls_save_text(base, current, mut tiny) <= 15
+    let escaped: [u8; 16] = [0; 16]
+    let escape_len = preview_controls_append_escaped(mut escaped, 0,
+        "a\"b\\c")
+    let escape_check = preview_controls_array_contains(escaped,
+        escape_len.to_u32(), "a\\\"b\\\\c")
+    assert escape_check
+    assert preview_controls_poll_event_limit() == 256
+    assert preview_controls_poll_should_poll(0, true)
+    assert !preview_controls_poll_should_poll(256, true)
+    assert !preview_controls_poll_should_poll(0, false)
+}

@@ -241,6 +241,54 @@ pub fn lua_twiddlings_tag_index_read_match(
     }
 }
 
+// twiddlings_tag_cache_pointer: all of [address, address + size) inside the
+// tag cache's [base, end).
+pub fn lua_twiddlings_tag_cache_contains(base: u32, end: u32,
+                                         address: u32,
+                                         size: u32) -> bool {
+    address >= base && address < end && size <= end - address
+}
+
+// twiddlings_tag_index_read's model-group swap: a tag instance's group word
+// (offset 0 of the 0x20-byte record) reads as Halo PC's gbxmodel group.
+pub fn lua_twiddlings_tag_index_group_swap(relative: u32,
+                                           size: u32) -> bool {
+    relative % LUA_TWIDDLINGS_TAG_INSTANCE_SIZE ==
+        LUA_TWIDDLINGS_TAG_INSTANCE_GROUP_OFFSET &&
+        size == 4u32
+}
+
+// twiddlings_real's scalar access: only the whole 4-byte real at offset 0.
+pub fn lua_twiddlings_real_access_valid(offset: u32, size: u32) -> bool {
+    offset == 0 && size == 4u32
+}
+
+// the first local player's camera update while the first-person camera is
+// active, else 0; never writable.
+pub fn lua_twiddlings_camera_update(write: bool, initialized: bool,
+                                    first_person: bool) -> u32 {
+    if !write && initialized && first_person {
+        0x004476C0u32
+    } else { 0 }
+}
+
+pub fn lua_twiddlings_difficulty_readable(write: bool,
+                                          initialized: bool) -> bool {
+    !write && initialized
+}
+
+pub fn lua_twiddlings_race_readable_clause(write: bool, initialized: bool,
+                                           running: bool,
+                                           is_race: bool) -> bool {
+    !write && initialized && running && is_race
+}
+
+// twiddlings_tag_index_count's Custom Edition clip to the map's own tags.
+pub fn lua_twiddlings_tag_index_count_clip(count: u32, ce_own: u32,
+                                           ce_tags: bool) -> u32 {
+    if ce_tags && count > ce_own { ce_own } else { count }
+}
+
 // Halo PC tag-instance address for a tag handle/index, with the caller's
 // stored instance index used only for a salted handle.
 pub fn lua_twiddlings_tag_instance_address(
@@ -491,6 +539,36 @@ pub fn lua_twiddlings_throttle_function_args_valid(
     } else {
         false
     }
+}
+
+test "twiddlings cache ranges, group swap and read gates" {
+    let base: u32 = 0x40440000
+    let end: u32 = base + 0x200
+    assert lua_twiddlings_tag_cache_contains(base, end, base, 4)
+    assert lua_twiddlings_tag_cache_contains(base, end, end - 4, 4)
+    assert !lua_twiddlings_tag_cache_contains(base, end, end, 1)
+    assert !lua_twiddlings_tag_cache_contains(base, end, base - 1, 1)
+    assert !lua_twiddlings_tag_cache_contains(base, end, end - 2, 4)
+    assert lua_twiddlings_tag_index_group_swap(0, 4)
+    assert !lua_twiddlings_tag_index_group_swap(0, 2)
+    assert !lua_twiddlings_tag_index_group_swap(4, 4)
+    assert lua_twiddlings_real_access_valid(0, 4)
+    assert !lua_twiddlings_real_access_valid(2, 4)
+    assert !lua_twiddlings_real_access_valid(0, 2)
+    assert lua_twiddlings_camera_update(false, true, true) == 0x004476C0
+    assert lua_twiddlings_camera_update(true, true, true) == 0
+    assert lua_twiddlings_camera_update(false, false, true) == 0
+    assert lua_twiddlings_camera_update(false, true, false) == 0
+    assert lua_twiddlings_difficulty_readable(false, true)
+    assert !lua_twiddlings_difficulty_readable(true, true)
+    assert !lua_twiddlings_difficulty_readable(false, false)
+    assert lua_twiddlings_race_readable_clause(false, true, true, true)
+    assert !lua_twiddlings_race_readable_clause(true, true, true, true)
+    assert !lua_twiddlings_race_readable_clause(false, true, false, true)
+    assert !lua_twiddlings_race_readable_clause(false, true, true, false)
+    assert lua_twiddlings_tag_index_count_clip(100, 80, true) == 80
+    assert lua_twiddlings_tag_index_count_clip(60, 80, true) == 60
+    assert lua_twiddlings_tag_index_count_clip(100, 80, false) == 100
 }
 
 test "twiddlings named global address table" {

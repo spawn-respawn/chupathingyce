@@ -509,6 +509,35 @@ pub fn forge_ai_source_contains(tag_data_size: u32, base: u32,
         size <= tag_data_size - (address - base)
 }
 
+// forced_group: a zero-terminated list of tag groups whose tags are brought
+// in even where the map already has that group and path.
+pub fn forge_ai_forced_group(forced: [u32], group_tag: u32) -> bool {
+    let index: u64 = 0
+    while index < forced.len() {
+        if forced[index] == 0 { return false }
+        if forced[index] == group_tag { return true }
+        index += 1
+    }
+    false
+}
+
+// extent_add: a non-empty, non-zero address inside the tags extends the kept
+// runs (skipping game-owned/empty addresses); past-end or capacity fails.
+pub fn forge_ai_extent_add_status(extent_count: i32, address: u32,
+                                  size: u32, base: u32,
+                                  tag_data_size: u32) -> i32 {
+    if size == 0 || address == 0 { return 0 }
+    if !forge_ai_source_contains(tag_data_size, base, address, 1) {
+        return 0
+    }
+    if !forge_ai_source_contains(tag_data_size, base, address, size) ||
+        extent_count < 0 ||
+        extent_count.to_u32() >= FORGE_AI_MAXIMUM_EXTENTS {
+        return -1
+    }
+    1
+}
+
 // source_move's header checks: signature, counts, lists and their bounds.
 pub fn forge_ai_tag_header_valid(header: ForgeAiTagHeader, tag_data_size: u32,
                                  tag_base: u32) -> bool {
@@ -930,6 +959,25 @@ pub fn forge_ai_tags_imported(has_source_map: bool, group_tag: u32, name: str,
 // catalog's map short name guard (forge_ai_catalog.map is 16 bytes).
 pub fn forge_ai_catalog_map_valid(map: str) -> bool {
     map.len() > 0 && map.len() < 16
+}
+
+test "forge ai forced groups and extent adds" {
+    let forced: [u32; 3] = [FORGE_AI_BITMAP_TAG, FORGE_AI_SOUND_TAG, 0]
+    assert forge_ai_forced_group(forced, FORGE_AI_BITMAP_TAG)
+    assert forge_ai_forced_group(forced, FORGE_AI_SOUND_TAG)
+    assert !forge_ai_forced_group(forced, FORGE_AI_MODEL_TAG)
+    assert !forge_ai_forced_group(forced, 0)
+    assert !forge_ai_forced_group([0, FORGE_AI_SOUND_TAG], FORGE_AI_SOUND_TAG)
+    let empty: [u32; 0] = []
+    assert !forge_ai_forced_group(empty, FORGE_AI_SOUND_TAG)
+    let base: u32 = 0x803a6000
+    assert forge_ai_extent_add_status(0, base + 0x100, 0x20, base, 0x1000) == 1
+    assert forge_ai_extent_add_status(0, 0, 0x20, base, 0x1000) == 0
+    assert forge_ai_extent_add_status(0, base + 0x100, 0, base, 0x1000) == 0
+    assert forge_ai_extent_add_status(0, base - 1, 4, base, 0x1000) == 0
+    assert forge_ai_extent_add_status(0, base + 0x10, 0x2000, base, 0x1000) == -1
+    assert forge_ai_extent_add_status(FORGE_AI_MAXIMUM_EXTENTS.to_i32(),
+        base + 0x10, 4, base, 0x1000) == -1
 }
 
 test "forge ai faction tables and pack categories" {

@@ -300,6 +300,35 @@ pub fn map_anchor_json_escape(text: [u8], mut out: [u8]) -> i32 {
     written.to_i32()
 }
 
+// A new resource revision (or no collection yet) re-runs map_anchors_collect.
+pub fn map_anchors_needs_collect(collected: bool,
+                                 collected_revision: u64,
+                                 resource_revision: u64) -> bool {
+    !collected || collected_revision != resource_revision
+}
+
+// map_anchors_report's summary count: anchors on walkable polygons.
+pub fn map_anchors_walkable_count(anchors: [MapAnchor], count: i32) -> i32 {
+    let placed: i32 = 0
+    let limit = if count < 0 { 0 }
+        else if count.to_u64() > anchors.len() { anchors.len().to_i32() }
+        else { count }
+    let index: i32 = 0
+    while index < limit {
+        if anchors[index.to_u64()].polygon != MAP_ANCHORS_NO_POLYGON {
+            placed += 1
+        }
+        index += 1
+    }
+    placed
+}
+
+// map_anchors_update reports once every collected anchor has been placed.
+pub fn map_anchors_report_due(reported: bool, placed: i32,
+                              count: i32) -> bool {
+    !reported && placed == count
+}
+
 // Diagnostic filename must be non-empty, under 512 bytes and end in .json.
 pub fn map_anchors_dump_path_valid(path: [u8]) -> bool {
     let length = path.len()
@@ -393,4 +422,25 @@ test "map anchor json escaping and dump name validation" {
     assert !map_anchors_dump_path_valid(b"json")
     let empty: [u8; 0] = []
     assert !map_anchors_dump_path_valid(empty)
+}
+
+test "map anchor update collection and report policy" {
+    assert map_anchors_needs_collect(false, 0, 7)
+    assert !map_anchors_needs_collect(true, 7, 7)
+    assert map_anchors_needs_collect(true, 6, 7)
+    let anchors: [MapAnchor; 2] = [
+        MapAnchor {
+            kind: MAP_ANCHOR_STARTING_LOCATION, type: -1, team_index: 0,
+            spawn_time: 0, game_types: [0; 4], position: [0.0, 0.0, 0.0],
+            facing: 0.0, tag_index: -1, polygon: 4, component: 1,
+            ground: [0.0, 0.0, 0.0],
+        },
+        map_anchor_empty(),
+    ]
+    assert map_anchors_walkable_count(anchors, 2) == 1
+    assert map_anchors_walkable_count(anchors, 0) == 0
+    assert map_anchors_walkable_count(anchors, -1) == 0
+    assert map_anchors_report_due(false, 2, 2)
+    assert !map_anchors_report_due(true, 2, 2)
+    assert !map_anchors_report_due(false, 1, 2)
 }

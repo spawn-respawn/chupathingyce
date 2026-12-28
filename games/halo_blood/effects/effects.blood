@@ -1587,3 +1587,712 @@ pub fn ffi_effect_impulse_color(has_color: bool,
     }
 }
 
+
+// ------------------------------------------------------------------------
+// Remaining effects.c behavior: checkpoint/pool validation, marker and node
+// matrix policy, impulse initialization, deterministic-seed selection,
+// location-instance selection, first-person start/stop rules and part spawn
+// plans. Host datum pools, tag/object lookups, matrix transforms, and the
+// particle/sound/object/decal/damage/light spawns and damage application stay
+// in the C adapter.
+
+// Effect attachment enum value from gameplay/objects/objects.h and limits.
+pub const EFFECT_OBJECT_ATTACHMENT_TYPE_EFFECT: i16 = 2
+pub const EFFECT_MAXIMUM_ATTACHMENTS_PER_OBJECT: i32 = 8
+pub const EFFECT_MAXIMUM_NODES_PER_ANIMATION: i32 = 64
+pub const EFFECT_MAXIMUM_NUMBER_OF_LOCAL_PLAYERS: i32 = 4
+pub const EFFECT_VALIDATE_MAX_LOCATION_SLOTS: i32 = 4096
+
+// Part spawn kind enum (matches effect_part_definition.runtime_base_class_tag).
+pub const EFFECT_PART_KIND_UNKNOWN: i32 = 0
+pub const EFFECT_PART_KIND_PARTICLE_SYSTEM: i32 = 1
+pub const EFFECT_PART_KIND_SOUND: i32 = 2
+pub const EFFECT_PART_KIND_OBJECT: i32 = 3
+pub const EFFECT_PART_KIND_DECAL: i32 = 4
+pub const EFFECT_PART_KIND_DAMAGE_EFFECT: i32 = 5
+pub const EFFECT_PART_KIND_LIGHT: i32 = 6
+
+// effect_get_node_matrix source selection.
+pub const EFFECT_NODE_MATRIX_SOURCE_OBJECT: i32 = 0
+pub const EFFECT_NODE_MATRIX_SOURCE_FIRST_PERSON: i32 = 1
+
+// effects_stop_on_first_person_weapon location disposition.
+pub const EFFECT_STOP_LOCATION_KEEP: u8 = 0
+pub const EFFECT_STOP_LOCATION_DELETE: u8 = 1
+
+@repr(C) @derive(Copy)
+pub struct EffectTagSlot {
+    group_tag: u32,
+    tag_index: i32,
+    base_present: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct EffectPoolEntry {
+    identifier: i16,
+    definition_index: i32,
+    event_index: i16,
+    location_datum_indices: [i32; 32],
+}
+
+@repr(C) @derive(Copy)
+pub struct EffectAttachmentEffectEntry {
+    present: bool,
+    flags: u16,
+    object_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct EffectLinkLocation {
+    present: bool,
+    identifier: i16,
+    node_designator: i16,
+    next_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct EffectLinkEffectEntry {
+    identifier: i16,
+    local_player_index: i16,
+    has_impulse_field: bool,
+    location_datum_indices: [i32; 32],
+}
+
+@repr(C) @derive(Copy)
+pub struct EffectMarkerNode {
+    node_index: i16,
+    node_matrix: CameraMatrix4x3,
+}
+
+@repr(C) @derive(Copy)
+pub struct EffectPartSpawnPlan {
+    kind: i32,
+    base_class_valid: bool,
+    location_valid: bool,
+    disposition_allowed: bool,
+    environment_allowed: bool,
+    uses_local_seed: bool,
+    uses_global_seed: bool,
+    needs_angular_velocity: bool,
+}
+
+// halo_checkpoint_tag_valid: validates a decoded tag slot (short-cast index).
+pub fn effect_checkpoint_tag_valid(index: i32, group: u32,
+                                   tag_count: i32, slot_group: u32,
+                                   slot_base_present: bool,
+                                   slot_tag_index: i32) -> bool {
+    let slot = index.to_i16()
+    slot >= 0 && slot.to_i32() < tag_count && group == slot_group &&
+        slot_group == EFFECT_DEFINITION_TAG &&
+        slot_base_present && slot_tag_index == index
+}
+
+// halo_effect_definitions_valid: live effects reference a same-map effect
+// definition, a valid event index and keep unused location slots at NONE.
+pub fn effects_validate_definitions(
+    rows: [EffectPoolEntry], tag_slots: [EffectTagSlot],
+    definition_event_counts: [i32],
+    definition_location_counts: [i32]) -> bool {
+    let row_index = 0u64
+    while row_index < rows.len() {
+        let effect = rows[row_index]
+        row_index += 1
+        if effect.identifier == 0 { continue }
+        let slot = effect.definition_index.to_i16()
+        if slot < 0 || slot.to_u64() >= tag_slots.len() {
+            return false
+        }
+        let tag = tag_slots[slot.to_u64()]
+        if !effect_checkpoint_tag_valid(effect.definition_index,
+            EFFECT_DEFINITION_TAG, tag_slots.len().to_i32(),
+            tag.group_tag, tag.base_present, tag.tag_index) {
+            return false
+        }
+        let slot_u = slot.to_u64()
+        let event_count = if slot_u < definition_event_counts.len() {
+            definition_event_counts[slot_u]
+        } else { 0 }
+        let location_count = if slot_u < definition_location_counts.len() {
+            definition_location_counts[slot_u]
+        } else { 0 }
+        if effect.event_index < 0 ||
+            effect.event_index.to_i32() >= event_count ||
+            location_count < 0 {
+            return false
+        }
+        let mut_index = location_count
+        while mut_index < 32 {
+            if effect.location_datum_indices[mut_index.to_u64()] != -1 {
+                return false
+            }
+            mut_index += 1
+        }
+    }
+    true
+}
+
+// halo_effect_attachments_valid: an object's attachment slot owns a looping
+// effect whose object_index matches the owner, with no duplicate indices.
+pub fn effects_validate_attachments(
+    effects: [EffectAttachmentEffectEntry],
+    attachment_types: [i16], attachment_indices: [i32],
+    owner: u32) -> bool {
+    let count = attachment_types.len().to_i32()
+    let mut_index: i32 = 0
+    while mut_index < count {
+        let index_u = mut_index.to_u64()
+        if index_u >= attachment_indices.len() { break }
+        let mut_id = attachment_indices[index_u]
+        if attachment_types[index_u] != EFFECT_OBJECT_ATTACHMENT_TYPE_EFFECT ||
+            mut_id == -1 {
+            mut_index += 1
+            continue
+        }
+        let id_u = mut_id.to_u64()
+        if mut_id < 0 || id_u >= effects.len() {
+            return false
+        }
+        let effect = effects[id_u]
+        if !effect.present ||
+            !effect_flag_set(effect.flags, EFFECT_FLAG_LOOP_BIT) ||
+            effect.object_index.to_u32() != owner {
+            return false
+        }
+        let mut_j: i32 = 0
+        while mut_j < mut_index {
+            let j_u = mut_j.to_u64()
+            if j_u < attachment_indices.len() &&
+                attachment_types[j_u] ==
+                    EFFECT_OBJECT_ATTACHMENT_TYPE_EFFECT &&
+                attachment_indices[j_u] == mut_id {
+                return false
+            }
+            mut_j += 1
+        }
+        mut_index += 1
+    }
+    true
+}
+
+// halo_effect_links_valid: every live effect has valid player/impulse state
+// and its linked location instances are unique, valid and count to live.
+pub fn effects_validate_links(
+    effects: [EffectLinkEffectEntry], locations: [EffectLinkLocation],
+    location_live: i32) -> bool {
+    let mut_seen: [u8; 4096] = [0; 4096]
+    let mut_total: i32 = 0
+    let effect_index = 0u64
+    while effect_index < effects.len() {
+        let effect = effects[effect_index]
+        effect_index += 1
+        if effect.identifier == 0 { continue }
+        if effect.local_player_index != -1 &&
+            (effect.local_player_index < 0 ||
+                effect.local_player_index.to_i32() >=
+                    EFFECT_MAXIMUM_NUMBER_OF_LOCAL_PLAYERS) {
+            return false
+        }
+        if effect.has_impulse_field { return false }
+        let slot: i32 = 0
+        while slot < 32 {
+            let mut_id = effect.location_datum_indices[slot.to_u64()]
+            slot += 1
+            while mut_id != -1 {
+                let mut_slot = mut_id & 0xffff
+                let generation = ((mut_id >> 16) & 0xffff).to_u32()
+                if mut_id < 0 || mut_slot < 0 ||
+                    mut_slot.to_u64() >= locations.len() ||
+                    mut_slot >= EFFECT_VALIDATE_MAX_LOCATION_SLOTS ||
+                    mut_seen[mut_slot.to_u64()] != 0 {
+                    return false
+                }
+                let location = locations[mut_slot.to_u64()]
+                if !location.present ||
+                    (location.identifier.to_u32() & 0xffffu32) !=
+                        generation {
+                    return false
+                }
+                if location.node_designator != -1 &&
+                    effect_location_is_first_person(
+                        location.node_designator) {
+                    let node = location.node_designator.to_i32() &
+                        EFFECT_LOCATION_NODE_MASK
+                    if effect.local_player_index == -1 ||
+                        node < 0 ||
+                        node >= EFFECT_MAXIMUM_NODES_PER_ANIMATION {
+                        return false
+                    }
+                }
+                mut_seen[mut_slot.to_u64()] = 1
+                mut_total += 1
+                mut_id = location.next_index
+            }
+        }
+    }
+    mut_total == location_live
+}
+
+fn effect_perpendicular3d(a: CameraVector3) -> CameraVector3 {
+    let ai = std.f32.abs(a.i)
+    let aj = std.f32.abs(a.j)
+    let ak = std.f32.abs(a.k)
+    if ai <= aj && ai <= ak {
+        CameraVector3 { i: 0.0, j: a.k, k: -a.j }
+    } else if aj <= ak {
+        CameraVector3 { i: -a.k, j: 0.0, k: a.i }
+    } else {
+        CameraVector3 { i: a.j, j: -a.i, k: 0.0 }
+    }
+}
+
+// effect_marker_list_get_marker: inverse-transforms the marker into the
+// node's local space when a node matrix is present, then builds a marker
+// frame with a perpendicular normalized up vector.
+pub fn effect_marker_node_from_marker(
+    marker_node_index: i16, point: CameraPoint3,
+    forward: CameraVector3, has_node_matrix: bool,
+    node_matrix: CameraMatrix4x3) -> EffectMarkerNode {
+    let mut_point = point
+    let mut_forward = forward
+    if has_node_matrix {
+        mut_point = cam_matrix4x3_inverse_transform_point(node_matrix,
+            point)
+        mut_forward = cam_matrix4x3_inverse_transform_normal(node_matrix,
+            forward)
+    }
+    let up = cam_vec_normalize(effect_perpendicular3d(mut_forward)).0
+    EffectMarkerNode {
+        node_index: marker_node_index,
+        node_matrix: cam_matrix4x3_from_point_and_vectors(mut_point,
+            mut_forward, up),
+    }
+}
+
+// effect_marker_list_get_markers_by_name: collects marker indices whose names
+// match the requested name; falls back to the first marker when none match or
+// the list has no names. `name_matches[i]` is the host's name comparison.
+pub fn effect_marker_list_select_markers(
+    name_matches: [u8], marker_count: i32, max_marker_count: i32,
+    has_names: bool, mut out_indices: [i32]) -> i32 {
+    let mut_count: i32 = 0
+    if has_names && marker_count > 0 {
+        let mut_marker: i32 = 0
+        while mut_count < max_marker_count && mut_marker < marker_count {
+            let idx = mut_marker.to_u64()
+            if idx >= name_matches.len() { break }
+            if name_matches[idx] != 0 {
+                if mut_count.to_u64() < out_indices.len() {
+                    out_indices[mut_count.to_u64()] = mut_marker
+                }
+                mut_count += 1
+            }
+            mut_marker += 1
+        }
+    }
+    if mut_count == 0 {
+        if out_indices.len() > 0 { out_indices[0] = 0 }
+        mut_count = 1
+    }
+    mut_count
+}
+
+// effect_get_node_matrix: chooses the first-person weapon or object node
+// matrix and the masked node index from the designator.
+pub fn effect_node_matrix_source(node_designator: i16) -> (i32, i16) {
+    if node_designator != -1 &&
+        effect_location_is_first_person(node_designator) {
+        return (EFFECT_NODE_MATRIX_SOURCE_FIRST_PERSON,
+            (node_designator.to_i32() & EFFECT_LOCATION_NODE_MASK).to_i16())
+    }
+    if node_designator == -1 {
+        return (EFFECT_NODE_MATRIX_SOURCE_OBJECT, -1)
+    }
+    (EFFECT_NODE_MATRIX_SOURCE_OBJECT,
+        (node_designator.to_i32() & EFFECT_LOCATION_NODE_MASK).to_i16())
+}
+
+// impulse_effect_initialize: scale/color setup; a missing color uses white and
+// the impulse vector-field callbacks are cleared by the adapter.
+pub fn effect_impulse_initialize(effect: EffectDatum, scale_a: f32,
+                                 scale_b: f32, has_color: bool,
+                                 color: EffectRgbColor) -> EffectDatum {
+    let result = effect
+    result.scale_a = scale_a
+    result.scale_b = scale_b
+    result.color = if has_color {
+        color
+    } else {
+        effect_rgb_color_new(1.0, 1.0, 1.0)
+    }
+    result
+}
+
+// effect_get_random_seed: deterministic definitions draw from the global
+// seed; everything else from the local seed.
+pub fn effect_uses_global_random_seed(definition_flags: i32) -> bool {
+    effect_definition_flag_set(definition_flags,
+        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC_BIT)
+}
+
+// effect_location_get_next_instance: walks a linked instance chain and skips
+// first-person or third-person locations according to the camera mode.
+pub fn effect_location_select_instance(
+    locations: [EffectLocationDatum], first_index: i32,
+    camera_mode: i16, effect_local_player_index: i16,
+    local_player_count: i32) -> i32 {
+    let first_person_view = camera_mode ==
+        EFFECT_CAMERA_MODE_FIRST_PERSON_ONLY ||
+        (camera_mode == EFFECT_CAMERA_MODE_BOTH &&
+            effect_local_player_index != -1 &&
+            local_player_count == 1)
+    let mut_index = first_index
+    while mut_index != -1 {
+        if mut_index < 0 || mut_index.to_u64() >= locations.len() {
+            return -1
+        }
+        let location = locations[mut_index.to_u64()]
+        let is_first_person = location.node_designator != -1 &&
+            effect_location_is_first_person(location.node_designator)
+        if first_person_view {
+            if is_first_person { return mut_index }
+        } else {
+            if !is_first_person { return mut_index }
+        }
+        mut_index = location.next_instance_location_index
+    }
+    -1
+}
+
+// effects_start_on_first_person_weapon: matches an object's effect with no
+// local player yet and assigns the local player that owns the weapon.
+pub fn effects_start_on_first_person_weapon_apply(
+    mut effect: EffectDatum, local_player_index: i16,
+    object_index: i32) -> bool {
+    if effect.object_index != object_index { return false }
+    if effect.local_player_index != -1 { return false }
+    effect.local_player_index = local_player_index
+    true
+}
+
+// effects_stop_on_first_person_weapon: locations on the first-person weapon
+// are deleted during the pass; object locations are kept.
+pub fn effect_stop_location_disposition(node_designator: i16) -> u8 {
+    if node_designator != -1 &&
+        effect_location_is_first_person(node_designator) {
+        EFFECT_STOP_LOCATION_DELETE
+    } else {
+        EFFECT_STOP_LOCATION_KEEP
+    }
+}
+
+// effect_generate_part: maps a part reference's base class tag to the spawn
+// kind and seed source that the adapter dispatches.
+pub fn effect_part_spawn_kind(runtime_base_class_tag: u32) -> i32 {
+    if runtime_base_class_tag == EFFECT_GROUP_PARTICLE_SYSTEM_TAG {
+        EFFECT_PART_KIND_PARTICLE_SYSTEM
+    } else if runtime_base_class_tag == EFFECT_GROUP_SOUND_TAG {
+        EFFECT_PART_KIND_SOUND
+    } else if runtime_base_class_tag == EFFECT_GROUP_OBJECT_TAG {
+        EFFECT_PART_KIND_OBJECT
+    } else if runtime_base_class_tag == EFFECT_GROUP_DECAL_TAG {
+        EFFECT_PART_KIND_DECAL
+    } else if runtime_base_class_tag == EFFECT_GROUP_DAMAGE_EFFECT_TAG {
+        EFFECT_PART_KIND_DAMAGE_EFFECT
+    } else if runtime_base_class_tag == EFFECT_GROUP_LIGHT_TAG {
+        EFFECT_PART_KIND_LIGHT
+    } else {
+        EFFECT_PART_KIND_UNKNOWN
+    }
+}
+
+pub fn effect_part_uses_local_seed(runtime_base_class_tag: u32) -> bool {
+    runtime_base_class_tag == EFFECT_GROUP_PARTICLE_SYSTEM_TAG ||
+        runtime_base_class_tag == EFFECT_GROUP_DECAL_TAG
+}
+
+pub fn effect_part_uses_global_seed(runtime_base_class_tag: u32) -> bool {
+    runtime_base_class_tag == EFFECT_GROUP_OBJECT_TAG
+}
+
+pub fn effect_part_location_valid(location_index: i16,
+                                  location_count: i32) -> bool {
+    location_index >= 0 &&
+        location_index.to_i32() < location_count &&
+        location_index.to_i32() < 32
+}
+
+// effect_generate_parts' gate before spawning a part.
+pub fn effect_part_spawn_plan(part: EffectPartDefinition,
+                              location_count: i32, nonviolent: bool,
+                              underwater: bool) -> EffectPartSpawnPlan {
+    let kind = effect_part_spawn_kind(part.runtime_base_class_tag)
+    EffectPartSpawnPlan {
+        kind: kind,
+        base_class_valid: kind != EFFECT_PART_KIND_UNKNOWN,
+        location_valid: effect_part_location_valid(
+            part.location_index, location_count),
+        disposition_allowed: effect_part_allowed_by_disposition(
+            nonviolent, part.disposition),
+        environment_allowed: effect_allowed_by_environment(
+            part.environment, underwater),
+        uses_local_seed: effect_part_uses_local_seed(
+            part.runtime_base_class_tag),
+        uses_global_seed: effect_part_uses_global_seed(
+            part.runtime_base_class_tag),
+        needs_angular_velocity:
+            kind == EFFECT_PART_KIND_OBJECT,
+    }
+}
+
+// effect_build_locations: the definition's location block is cut to the 32
+// location slots the effect holds.
+pub fn effect_definition_location_count(definition_location_count: i32)
+    -> i32 {
+    if definition_location_count < 0 {
+        0
+    } else if definition_location_count > 32 {
+        32
+    } else {
+        definition_location_count
+    }
+}
+
+// effect_build_location: a marker with no node keeps NONE; otherwise the node
+// index is masked, or packed with the first-person bit for weapon markers.
+pub fn effect_build_location_node_designator(
+    marker_node_index: i16, first_person_weapon: bool) -> i16 {
+    effect_location_node_designator(marker_node_index,
+        first_person_weapon)
+}
+
+// effect_update: visibility is evaluated only for a valid location and
+// deterministic definitions use the global PVS while others use the local
+// potential visibility.
+pub fn effect_update_visibility_uses_global_pvs(
+    definition_flags: i32) -> bool {
+    effect_definition_flag_set(definition_flags,
+        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC_BIT)
+}
+
+// effect_update: the effect is invisible unless its location has a cluster.
+pub fn effect_location_can_be_visible(location: ScenarioLocation) -> bool {
+    location.cluster_index != -1
+}
+
+// effect_update's object-function scale failure policy: delete immediately
+// when the definition is deleted_when_inactive, otherwise stop looping.
+pub fn effect_inactive_scale_action(definition_flags: i32,
+                                    effect_flags: u16) -> i32 {
+    if effect_definition_flag_set(definition_flags,
+        EFFECT_DEF_FLAG_DELETED_WHEN_INACTIVE_BIT) {
+        EFFECTS_UPDATE_OBJECT_DELETE_INACTIVE
+    } else if !effect_flag_set(effect_flags,
+            EFFECT_FLAG_STOPPING_BIT) &&
+        !effect_flag_set(effect_flags, EFFECT_FLAG_STOPPED_BIT) {
+        EFFECTS_UPDATE_OBJECT_STOP
+    } else {
+        EFFECTS_UPDATE_OBJECT_NONE
+    }
+}
+
+test "effect definition attachment and link validation" {
+    let tag_slots: [EffectTagSlot; 1] = [EffectTagSlot {
+        group_tag: EFFECT_DEFINITION_TAG, tag_index: 0,
+        base_present: true,
+    }]
+    let location_indices: [i32; 32] = [
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    ]
+    let row = EffectPoolEntry {
+        identifier: 1, definition_index: 0, event_index: 0,
+        location_datum_indices: location_indices,
+    }
+    assert effect_checkpoint_tag_valid(0, EFFECT_DEFINITION_TAG, 1,
+        EFFECT_DEFINITION_TAG, true, 0)
+    assert !effect_checkpoint_tag_valid(1, EFFECT_DEFINITION_TAG, 1,
+        EFFECT_DEFINITION_TAG, true, 1)
+    assert !effect_checkpoint_tag_valid(0, EFFECT_DEFINITION_TAG, 1,
+        EFFECT_DEFINITION_TAG, false, 0)
+    assert effects_validate_definitions([row], tag_slots, [2],
+        [1])
+    let bad_event = EffectPoolEntry { event_index: 2, ..row }
+    assert !effects_validate_definitions([bad_event], tag_slots, [2],
+        [1])
+    let leftover = row
+    leftover.location_datum_indices[1] = 7
+    assert !effects_validate_definitions([leftover], tag_slots, [2],
+        [1])
+
+    let attachment_effect: [EffectAttachmentEffectEntry; 1] =
+        [EffectAttachmentEffectEntry {
+            present: true, flags: EFFECT_FLAG_LOOP, object_index: 9,
+        }]
+    assert effects_validate_attachments(attachment_effect,
+        [EFFECT_OBJECT_ATTACHMENT_TYPE_EFFECT], [0], 9)
+    assert !effects_validate_attachments(attachment_effect,
+        [EFFECT_OBJECT_ATTACHMENT_TYPE_EFFECT], [0], 8)
+    assert !effects_validate_attachments([EffectAttachmentEffectEntry {
+        present: true, flags: 0, object_index: 9,
+    }], [EFFECT_OBJECT_ATTACHMENT_TYPE_EFFECT], [0], 9)
+    assert !effects_validate_attachments(attachment_effect,
+        [EFFECT_OBJECT_ATTACHMENT_TYPE_EFFECT,
+            EFFECT_OBJECT_ATTACHMENT_TYPE_EFFECT], [0, 0], 9)
+
+    let link_effect = EffectLinkEffectEntry {
+        identifier: 1, local_player_index: -1,
+        has_impulse_field: false,
+        location_datum_indices: location_indices,
+    }
+    link_effect.location_datum_indices[0] = ((1u32 << 16) | 0u32).to_i32()
+    let link_locations: [EffectLinkLocation; 1] = [EffectLinkLocation {
+        present: true, identifier: 1, node_designator: -1, next_index: -1,
+    }]
+    assert effects_validate_links([link_effect], link_locations, 1)
+    assert !effects_validate_links([EffectLinkEffectEntry {
+        has_impulse_field: true, ..link_effect,
+    }], link_locations, 1)
+    assert !effects_validate_links([EffectLinkEffectEntry {
+        local_player_index: 4, ..link_effect,
+    }], link_locations, 1)
+    let fp_locations: [EffectLinkLocation; 1] = [EffectLinkLocation {
+        present: true, identifier: 1,
+        node_designator: effect_location_node_designator(2, true),
+        next_index: -1,
+    }]
+    assert !effects_validate_links([link_effect], fp_locations, 1)
+    assert effects_validate_links([EffectLinkEffectEntry {
+        local_player_index: 1, ..link_effect,
+    }], fp_locations, 1)
+}
+
+test "effect marker node matrix and marker selection" {
+    let marker = effect_marker_node_from_marker(4,
+        cam_point3(1.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0), false,
+        cam_matrix4x3_from_point_and_vectors(cam_zero_point(),
+            cam_vector3(0.0, 0.0, 1.0), cam_vector3(0.0, 1.0, 0.0)))
+    assert marker.node_index == 4
+    assert marker.node_matrix.position.x == 1.0
+    assert marker.node_matrix.forward.i == 1.0
+    assert std.f32.abs(cam_vec_magnitude(marker.node_matrix.up) -
+        1.0) < 0.0001
+    assert std.f32.abs(cam_vec_dot(marker.node_matrix.forward,
+        marker.node_matrix.up)) < 0.0001
+
+    let local_points: [CameraPoint3; 1] = [cam_point3(0.0, 0.0, 0.0)]
+    let first_indices: [i32; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    assert effect_marker_list_select_markers([1, 0, 1], 3, 8, true,
+        mut first_indices) == 2
+    let indices: [i32; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    assert effect_marker_list_select_markers([0, 0, 0], 3, 8, true,
+        mut indices) == 1
+    assert indices[0] == 0
+    assert effect_marker_list_select_markers([0, 0], 2, 1, true,
+        mut indices) == 1
+    assert effect_marker_list_select_markers([1, 1], 2, 8, false,
+        mut indices) == 1
+    assert indices[0] == 0
+}
+
+test "effect node matrix source impulse seed and first person policy" {
+    assert effect_node_matrix_source(-1) ==
+        (EFFECT_NODE_MATRIX_SOURCE_OBJECT, -1)
+    assert effect_node_matrix_source(5) ==
+        (EFFECT_NODE_MATRIX_SOURCE_OBJECT, 5)
+    let fp = effect_node_matrix_source(
+        effect_location_node_designator(7, true))
+    assert fp.0 == EFFECT_NODE_MATRIX_SOURCE_FIRST_PERSON && fp.1 == 7
+
+    let effect = effect_datum_new()
+    let colored = effect_impulse_initialize(effect, 0.5, 2.0, true,
+        effect_rgb_color_new(0.25, 0.5, 0.75))
+    assert colored.scale_a == 0.5 && colored.scale_b == 2.0
+    assert colored.color.red == 0.25
+    let white = effect_impulse_initialize(effect, 0.5, 2.0, false,
+        effect_rgb_color_new(0.25, 0.5, 0.75))
+    assert white.color.red == 1.0 && white.color.green == 1.0 &&
+        white.color.blue == 1.0
+    assert effect_uses_global_random_seed(
+        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC)
+    assert !effect_uses_global_random_seed(0)
+    assert effect_update_visibility_uses_global_pvs(
+        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC)
+    assert effect_definition_location_count(40) == 32
+    assert effect_definition_location_count(-1) == 0
+
+    let start = effect_datum_new()
+    start.object_index = 5
+    assert effects_start_on_first_person_weapon_apply(mut start, 2, 5)
+    assert start.local_player_index == 2
+    assert !effects_start_on_first_person_weapon_apply(mut start, 1, 5)
+    assert !effects_start_on_first_person_weapon_apply(mut start, 2, 6)
+    assert effect_stop_location_disposition(
+        effect_location_node_designator(3, true)) ==
+        EFFECT_STOP_LOCATION_DELETE
+    assert effect_stop_location_disposition(
+        effect_location_node_designator(3, false)) ==
+        EFFECT_STOP_LOCATION_KEEP
+    assert effect_stop_location_disposition(-1) ==
+        EFFECT_STOP_LOCATION_KEEP
+    assert effect_inactive_scale_action(
+        EFFECT_DEF_FLAG_DELETED_WHEN_INACTIVE, 0) ==
+        EFFECTS_UPDATE_OBJECT_DELETE_INACTIVE
+    assert effect_inactive_scale_action(0, EFFECT_FLAG_LOOP) ==
+        EFFECTS_UPDATE_OBJECT_STOP
+    assert effect_inactive_scale_action(0, EFFECT_FLAG_STOPPING) ==
+        EFFECTS_UPDATE_OBJECT_NONE
+}
+
+test "effect location selection and part spawn plans" {
+    let base = effect_location_datum_new()
+    let locations: [EffectLocationDatum; 3] = [base, base, base]
+    locations[0].node_designator = effect_location_node_designator(1, false)
+    locations[0].next_instance_location_index = 1
+    locations[1].node_designator = effect_location_node_designator(2, true)
+    locations[1].next_instance_location_index = 2
+    locations[2].node_designator = effect_location_node_designator(3, false)
+    locations[2].next_instance_location_index = -1
+    // Third-person view skips the first-person instance at index 1.
+    assert effect_location_select_instance(locations, 0,
+        EFFECT_CAMERA_MODE_INDEPENDENT, 1, 2) == 0
+    locations[0].node_designator = effect_location_node_designator(1, true)
+    assert effect_location_select_instance(locations, 0,
+        EFFECT_CAMERA_MODE_INDEPENDENT, 1, 2) == 2
+    assert effect_location_select_instance(locations, 0,
+        EFFECT_CAMERA_MODE_FIRST_PERSON_ONLY, 1, 2) == 0
+    assert effect_location_select_instance(locations, 2,
+        EFFECT_CAMERA_MODE_FIRST_PERSON_ONLY, 1, 2) == -1
+    assert effect_location_select_instance(locations, 0,
+        EFFECT_CAMERA_MODE_BOTH, -1, 1) == 2
+    assert effect_location_select_instance(locations, 0,
+        EFFECT_CAMERA_MODE_BOTH, 1, 1) == 0
+
+    let part = effect_part_definition_new()
+    part.runtime_base_class_tag = EFFECT_GROUP_PARTICLE_SYSTEM_TAG
+    part.location_index = 1
+    part.environment = EFFECT_ENVIRONMENT_AIR
+    part.disposition = EFFECT_DISPOSITION_VIOLENT
+    let plan = effect_part_spawn_plan(part, 2, false, false)
+    assert plan.kind == EFFECT_PART_KIND_PARTICLE_SYSTEM
+    assert plan.base_class_valid && plan.location_valid &&
+        plan.disposition_allowed && plan.environment_allowed
+    assert plan.uses_local_seed && !plan.uses_global_seed
+    assert !plan.needs_angular_velocity
+    assert !effect_part_spawn_plan(part, 1, false, false).location_valid
+    assert !effect_part_spawn_plan(part, 2, true, false).
+        disposition_allowed
+    assert !effect_part_spawn_plan(part, 2, false, true).
+        environment_allowed
+    let object_part = effect_part_definition_new()
+    object_part.runtime_base_class_tag = EFFECT_GROUP_OBJECT_TAG
+    let object_plan = effect_part_spawn_plan(object_part, 1, false, false)
+    assert object_plan.kind == EFFECT_PART_KIND_OBJECT
+    assert object_plan.uses_global_seed && !object_plan.uses_local_seed
+    assert object_plan.needs_angular_velocity
+    let bad = effect_part_definition_new()
+    bad.runtime_base_class_tag = 12345
+    assert effect_part_spawn_kind(bad.runtime_base_class_tag) ==
+        EFFECT_PART_KIND_UNKNOWN
+    assert !effect_part_spawn_plan(bad, 1, false, false).
+        base_class_valid
+}

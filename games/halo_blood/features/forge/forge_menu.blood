@@ -1654,6 +1654,148 @@ pub fn forge_menu_pointer_handle(mut state: ForgeMenuState,
     out
 }
 
+fn forge_menu_write_str(source: str, mut out: [u8]) -> i32 {
+    if source.len() + 1 > out.len() { return -1 }
+    let index: u64 = 0
+    while index < source.len() {
+        out[index] = source.byte(index)
+        index += 1
+    }
+    out[source.len()] = 0
+    source.len().to_i32()
+}
+
+fn forge_menu_write_numbered_label(prefix: str, suffix: str,
+                                   number: i32, mut out: [u8]) -> i32 {
+    let digits: [u8; 12] = [0; 12]
+    let count: u64 = 0
+    let negative = number < 0
+    let mut_remaining = if negative { -number } else { number }
+    if mut_remaining == 0 {
+        digits[0] = 48
+        count = 1
+    }
+    while mut_remaining > 0 && count < 11 {
+        digits[count] = (48 + mut_remaining % 10).to_u8()
+        count += 1
+        mut_remaining /= 10
+    }
+    let total = prefix.len() + 1 + if negative { 1 } else { 0 } + count + 2 +
+        suffix.len()
+    if total + 1 > out.len() { return -1 }
+    let at: u64 = 0
+    let index: u64 = 0
+    while index < prefix.len() {
+        out[at] = prefix.byte(index)
+        at += 1
+        index += 1
+    }
+    out[at] = 32
+    at += 1
+    out[at] = 40 // '('
+    at += 1
+    if negative {
+        out[at] = 45
+        at += 1
+    }
+    index = 0
+    while index < count {
+        out[at] = digits[count - 1 - index]
+        at += 1
+        index += 1
+    }
+    out[at] = 41 // ')'
+    at += 1
+    index = 0
+    while index < suffix.len() {
+        out[at] = suffix.byte(index)
+        at += 1
+        index += 1
+    }
+    out[at] = 0
+    total.to_i32()
+}
+
+fn forge_menu_str_equal(left: str, right: str) -> bool {
+    if left.len() != right.len() { return false }
+    let index: u64 = 0
+    while index < left.len() {
+        if left.byte(index) != right.byte(index) { return false }
+        index += 1
+    }
+    true
+}
+
+// option_row_text: an OPTIONS row's label and value. Dynamic labels carry
+// the count in parentheses; armed CLEAR ALL AI asks for confirmation.
+pub fn forge_menu_option_row_text(state: ForgeMenuState, ctx: ForgeMenuContext,
+                                  row: i32, mut label: [u8],
+                                  mut value: [u8]) -> i32 {
+    if row < 0 || row >= FORGE_MENU_OPTION_COUNT ||
+        label.len() == 0 || value.len() == 0 {
+        return -1
+    }
+    if label.len() > 0 { label[0] = 0 }
+    if value.len() > 0 { value[0] = 0 }
+    let row_label = FORGE_MENU_OPTION_LABELS[row.to_u64()]
+    let mut_label = forge_menu_write_str(row_label, mut label)
+    if mut_label < 0 { return -1 }
+    if row == FORGE_MENU_OPTION_SNAP {
+        let _ = forge_menu_write_str(if ctx.view.snap { "ON" } else { "OFF" },
+            mut value)
+    } else if row == FORGE_MENU_OPTION_SPEED {
+        let _ = forge_menu_write_str(forge_core_speed_name(ctx.view.speed),
+            mut value)
+    } else if row == FORGE_MENU_OPTION_ROTATE_SNAP {
+        let _ = forge_menu_write_str(ctx.view.rotate_snap, mut value)
+    } else if row == FORGE_MENU_OPTION_DELETE {
+        let index = forge_core_pin_i32(
+            forge_core_delete_mode_name(ctx.config_hold_to_delete), 0, 2)
+        let _ = forge_menu_write_str(
+            FORGE_MENU_DELETE_MODE_NAMES[index.to_u64()], mut value)
+    } else if row == FORGE_MENU_OPTION_GRAB_RANGE {
+        let mut_index: i32 = 2
+        let candidate: i32 = 0
+        while candidate < 3 {
+            if forge_menu_str_equal(ctx.config_grab_range,
+                FORGE_MENU_GRAB_RANGES[candidate.to_u64()]) {
+                mut_index = candidate
+            }
+            candidate += 1
+        }
+        let _ = forge_menu_write_str(
+            FORGE_MENU_GRAB_RANGE_NAMES[mut_index.to_u64()], mut value)
+    } else if row == FORGE_MENU_OPTION_HELD_FACING {
+        let index: i32 = if forge_menu_str_equal(ctx.config_held_facing, "view") {
+            1
+        } else { 0 }
+        let _ = forge_menu_write_str(
+            FORGE_MENU_HELD_FACING_NAMES[index.to_u64()], mut value)
+    } else if row == FORGE_MENU_OPTION_FULL_LIST {
+        let _ = forge_menu_write_str(if ctx.config_full_list { "ON" }
+            else { "OFF" }, mut value)
+    } else if row == FORGE_MENU_OPTION_UNDO {
+        mut_label = forge_menu_write_numbered_label("UNDO", "", ctx.view.undo,
+            mut label)
+    } else if row == FORGE_MENU_OPTION_REDO {
+        mut_label = forge_menu_write_numbered_label("REDO", "", ctx.view.redo,
+            mut label)
+    } else if row == FORGE_MENU_OPTION_CLEAR_DEAD_AI {
+        mut_label = forge_menu_write_numbered_label("CLEAR DEAD AI", "",
+            ctx.view.ai_dead, mut label)
+    } else if row == FORGE_MENU_OPTION_CLEAR_ALL_AI {
+        if forge_menu_armed(state, row, FORGE_MENU_INPUT_A) {
+            mut_label = forge_menu_write_str("CONFIRM CLEAR ALL AI",
+                mut label)
+        } else {
+            mut_label = forge_menu_write_numbered_label("CLEAR ALL AI", "",
+                ctx.view.ai_alive + ctx.view.ai_dead + ctx.view.ai_waiting,
+                mut label)
+        }
+    }
+    mut_label
+}
+
 test "forge menu panel constants and tables" {
     assert FORGE_MENU_PANEL_X == 48 && FORGE_MENU_PANEL_Y == 38
     assert FORGE_MENU_PANEL_RIGHT == FORGE_MENU_PANEL_X + FORGE_MENU_PANEL_WIDTH
@@ -2133,4 +2275,79 @@ test "forge menu update rules and targets and pointer" {
         pointer_ctx, [])
     assert pressed.sound == FORGE_MENU_SOUND_BACK &&
         state.screen == FORGE_MENU_SCREEN_NONE
+}
+
+fn forge_menu_bytes_equal(out: [u8], expected: [u8]) -> bool {
+    if expected.len() + 1 > out.len() { return false }
+    if out[expected.len()] != 0 { return false }
+    let index: u64 = 0
+    while index < expected.len() {
+        if out[index] != expected[index] { return false }
+        index += 1
+    }
+    true
+}
+
+test "forge menu option row text covers values and counts" {
+    let state = forge_menu_state_empty()
+    let ctx = forge_menu_context_empty()
+    ctx.view.snap = true
+    ctx.view.speed = 1
+    ctx.view.rotate_snap = "45°"
+    ctx.view.undo = 3
+    ctx.view.redo = 2
+    ctx.view.ai_dead = 4
+    ctx.view.ai_alive = 5
+    ctx.view.ai_waiting = 1
+    ctx.config_hold_to_delete = "all"
+    ctx.config_grab_range = "medium"
+    ctx.config_held_facing = "view"
+    ctx.config_full_list = true
+    let label: [u8; 64] = [0; 64]
+    let value: [u8; 64] = [0; 64]
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_SNAP,
+        mut label, mut value) == 4
+    assert forge_menu_bytes_equal(label, b"SNAP")
+    assert forge_menu_bytes_equal(value, b"ON")
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_SPEED,
+        mut label, mut value) == 10
+    assert forge_menu_bytes_equal(label, b"MOVE SPEED")
+    assert forge_menu_bytes_equal(value, b"Movement Speed: Normal")
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_ROTATE_SNAP,
+        mut label, mut value) == 13
+    assert forge_menu_bytes_equal(value, b"45\xc2\xb0")
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_DELETE,
+        mut label, mut value) == 6
+    assert forge_menu_bytes_equal(value, b"HOLD: ALL")
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_GRAB_RANGE,
+        mut label, mut value) == 10
+    assert forge_menu_bytes_equal(value, b"MEDIUM")
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_HELD_FACING,
+        mut label, mut value) == 11
+    assert forge_menu_bytes_equal(value, b"FOLLOW VIEW")
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_FULL_LIST,
+        mut label, mut value) == 16
+    assert forge_menu_bytes_equal(value, b"ON")
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_UNDO,
+        mut label, mut value) == 8
+    assert forge_menu_bytes_equal(label, b"UNDO (3)")
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_REDO,
+        mut label, mut value) == 8
+    assert forge_menu_bytes_equal(label, b"REDO (2)")
+    assert forge_menu_option_row_text(state, ctx,
+        FORGE_MENU_OPTION_CLEAR_DEAD_AI, mut label, mut value) == 17
+    assert forge_menu_bytes_equal(label, b"CLEAR DEAD AI (4)")
+    assert forge_menu_option_row_text(state, ctx,
+        FORGE_MENU_OPTION_CLEAR_ALL_AI, mut label, mut value) == 17
+    assert forge_menu_bytes_equal(label, b"CLEAR ALL AI (10)")
+    forge_menu_arm(mut state, FORGE_MENU_OPTION_CLEAR_ALL_AI,
+        FORGE_MENU_INPUT_A)
+    assert forge_menu_option_row_text(state, ctx,
+        FORGE_MENU_OPTION_CLEAR_ALL_AI, mut label, mut value) == 20
+    assert forge_menu_bytes_equal(label, b"CONFIRM CLEAR ALL AI")
+    assert forge_menu_option_row_text(state, ctx, 14, mut label,
+        mut value) == -1
+    let small: [u8; 3] = [0; 3]
+    assert forge_menu_option_row_text(state, ctx, FORGE_MENU_OPTION_SNAP,
+        mut small, mut value) == -1
 }

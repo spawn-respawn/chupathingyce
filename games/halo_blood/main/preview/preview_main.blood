@@ -642,6 +642,7 @@ pub fn preview_menu_key(mut menu: PreviewMenu, code: i32, repeat: bool)
         if repeat { return wait }
         return preview_menu_capture_code(mut menu, code)
     }
+    menu.message = PREVIEW_MAIN_MESSAGE_NONE
     if code == PREVIEW_MAIN_KEY_UP || code == PREVIEW_MAIN_KEY_W ||
         code == PREVIEW_MAIN_KEY_DOWN || code == PREVIEW_MAIN_KEY_S {
         return preview_menu_step(mut menu, code, repeat)
@@ -1121,4 +1122,351 @@ test "preview main key and pointer navigation" {
     let quit_exit = preview_menu_quit_pointer(mut menu, quit_layout, 55.0,
         15.0, true)
     assert quit_exit.result == PREVIEW_MAIN_RESULT_EXIT_APP
+}
+
+
+// ---------- remaining preview/main.c open/draw/navigation policy ----------
+
+pub const PREVIEW_MAIN_WIDTHS_BYTES: u32 = 96
+pub const PREVIEW_MAIN_RING_FRAME_DIGITS: u32 = 4
+
+fn preview_main_append_bytes(mut out: [u8], at: u64, data: [u8],
+                             length: u64) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < length && mut_at + 1 < out.len() {
+        out[mut_at] = data[index]
+        mut_at += 1
+        index += 1
+    }
+    mut_at
+}
+
+fn preview_main_append_str(mut out: [u8], at: u64, text: str) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < text.len() && mut_at + 1 < out.len() {
+        out[mut_at] = text.byte(index)
+        mut_at += 1
+        index += 1
+    }
+    mut_at
+}
+
+fn preview_main_append_uint(mut out: [u8], at: u64, value: u32,
+                            minimum: u32) -> u64 {
+    let digits: [u8; 12] = [48; 12]
+    let count: u32 = 0
+    let mut_value = value
+    if mut_value == 0 {
+        digits[0] = 48
+        count = 1
+    } else {
+        while mut_value > 0 && count < 12 {
+            digits[count.to_u64()] = 48 + (mut_value % 10).to_u8()
+            mut_value = mut_value / 10
+            count += 1
+        }
+    }
+    let mut_at = at
+    let mut_pad: u32 = count
+    while mut_pad < minimum {
+        mut_at = preview_main_append_str(mut out, mut_at, "0")
+        mut_pad += 1
+    }
+    let mut_index = count
+    while mut_index > 0 {
+        mut_index -= 1
+        if mut_at + 1 < out.len() {
+            out[mut_at] = digits[mut_index.to_u64()]
+            mut_at += 1
+        }
+    }
+    mut_at
+}
+
+fn preview_main_finish(mut out: [u8], at: u64) -> u32 {
+    if out.len() > 0 && at < out.len() { out[at] = 0 }
+    at.to_u32()
+}
+
+// asset(): "%s/frontend/%s", refusing paths that do not fit (returns 0).
+pub fn preview_main_asset_path(root: [u8], name: str, mut out: [u8])
+    -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    let root_length = preview_main_text_length(root)
+    let needed = root_length + 10 + name.len() + 1
+    if needed > out.len() { return 0 }
+    let mut_at = preview_main_append_bytes(mut out, 0, root, root_length)
+    mut_at = preview_main_append_str(mut out, mut_at, "/frontend/")
+    mut_at = preview_main_append_str(mut out, mut_at, name)
+    preview_main_finish(mut out, mut_at)
+}
+
+fn preview_main_text_length(text: [u8]) -> u64 {
+    let index: u64 = 0
+    while index < text.len() {
+        if text[index] == 0 { return index }
+        index += 1
+    }
+    index
+}
+
+// ring_frame's texture name under the frontend root: ring/%04u.jpg.
+pub fn preview_main_ring_frame_path(root: [u8], frame: u32,
+                                    mut out: [u8]) -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    let root_length = preview_main_text_length(root)
+    let needed = root_length + 10 + 5 + 4 + 4 + 1
+    if needed > out.len() { return 0 }
+    let mut_at = preview_main_append_bytes(mut out, 0, root, root_length)
+    mut_at = preview_main_append_str(mut out, mut_at, "/frontend/ring/")
+    mut_at = preview_main_append_uint(mut out, mut_at, frame, 4)
+    mut_at = preview_main_append_str(mut out, mut_at, ".jpg")
+    preview_main_finish(mut out, mut_at)
+}
+
+pub fn preview_main_ring_frame_matches(loaded: bool,
+                                       current_frame: u32,
+                                       next_frame: u32) -> bool {
+    loaded && current_frame == next_frame
+}
+
+pub fn preview_main_ring_frame_needs_load(loaded: bool,
+                                          current_frame: u32,
+                                          next_frame: u32) -> bool {
+    !loaded || current_frame != next_frame
+}
+
+// open_menu's required assets and validation results.
+pub fn preview_main_open_assets_ok(title_layout_valid: bool,
+                                   title_times_valid: bool,
+                                   ring_frame_ok: bool,
+                                   logo_present: bool,
+                                   buttons_present: bool,
+                                   font_present: bool,
+                                   dialog_present: bool,
+                                   quit_size: u64,
+                                   widths_size: u64) -> bool {
+    title_layout_valid && title_times_valid && ring_frame_ok &&
+        logo_present && buttons_present && font_present &&
+        dialog_present && quit_size == PREVIEW_MAIN_QUIT_BYTES.to_u64() &&
+        widths_size == PREVIEW_MAIN_WIDTHS_BYTES.to_u64()
+}
+
+// text()'s advance width over the 96-entry widths.bin table.
+pub fn preview_main_text_width(text: [u8], widths: [u8]) -> f32 {
+    let mut_width: f32 = 0.0
+    let length = preview_main_text_length(text)
+    let index: u64 = 0
+    while index < length {
+        let c = text[index]
+        if c >= 32 && c < 127 && (c - 32).to_u64() < widths.len() {
+            mut_width += widths[(c - 32).to_u64()].to_f32()
+        }
+        index += 1
+    }
+    mut_width
+}
+
+pub fn preview_main_text_start_x(center: f32, width: f32,
+                                 scale: f32) -> f32 {
+    center - width * scale * 0.5
+}
+
+pub fn preview_main_glyph_source(glyph: u8) -> PreviewRect {
+    if glyph < 32 || glyph >= 127 {
+        return PreviewRect { x: 0.0, y: 0.0, w: 56.0, h: 64.0 }
+    }
+    let i = glyph - 32
+    PreviewRect {
+        x: ((i % 16) * 56).to_f32(),
+        y: ((i / 16) * 64).to_f32(),
+        w: 56.0, h: 64.0,
+    }
+}
+
+// draw_row's audio <  N%  > value.
+pub fn preview_main_audio_value_text(value: f32, mut out: [u8]) -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    let percent = (value * 100.0 + 0.5).to_i32()
+    let mut_at = preview_main_append_str(mut out, 0, "<  ")
+    mut_at = preview_main_append_uint(mut out, mut_at, percent.to_u32(), 1)
+    mut_at = preview_main_append_str(mut out, mut_at, "%  >")
+    preview_main_finish(mut out, mut_at)
+}
+
+// event()'s SDL_EVENT_MOUSE_WHEEL branch: scroll changes the row (unless
+// QUIT); while capturing, the wheel's binding code goes to capture handling.
+pub fn preview_menu_wheel(mut menu: PreviewMenu, wheel_y: f32)
+    -> PreviewMenuAction {
+    if menu.capture {
+        if wheel_y > 0.0 {
+            return preview_menu_capture_code(mut menu,
+                PREVIEW_CONTROLS_INPUT_WHEEL_UP)
+        }
+        if wheel_y < 0.0 {
+            return preview_menu_capture_code(mut menu,
+                PREVIEW_CONTROLS_INPUT_WHEEL_DOWN)
+        }
+        return PreviewMenuAction {
+            result: PREVIEW_MAIN_RESULT_WAIT, sound: 0, changed: false,
+        }
+    }
+    let step = if wheel_y > 0.0 { -1 } else { 1 }
+    if menu.page == PREVIEW_MAIN_SCREEN_QUIT || menu.page >=
+        PREVIEW_MAIN_SCREEN_COUNT {
+        return PreviewMenuAction {
+            result: PREVIEW_MAIN_RESULT_WAIT, sound: 0, changed: false,
+        }
+    }
+    let count = PREVIEW_MAIN_SCREEN_COUNTS[menu.page.to_u64()]
+    menu.row = preview_main_wrap_row(menu.row, count, step)
+    PreviewMenuAction {
+        result: PREVIEW_MAIN_RESULT_WAIT,
+        sound: PREVIEW_SOUND_MENU_CURSOR, changed: true,
+    }
+}
+
+// navigate(smoke)'s fixed key route over the menus.
+pub fn preview_main_smoke_route() -> [i32; 16] {
+    [
+        PREVIEW_MAIN_KEY_DOWN, PREVIEW_MAIN_KEY_DOWN,
+        PREVIEW_MAIN_KEY_DOWN, PREVIEW_MAIN_KEY_RETURN,
+        PREVIEW_MAIN_KEY_RETURN, PREVIEW_MAIN_KEY_ESCAPE,
+        PREVIEW_MAIN_KEY_DOWN, PREVIEW_MAIN_KEY_DOWN,
+        PREVIEW_MAIN_KEY_RETURN, PREVIEW_MAIN_KEY_ESCAPE,
+        PREVIEW_MAIN_KEY_ESCAPE, PREVIEW_MAIN_KEY_UP,
+        PREVIEW_MAIN_KEY_UP, PREVIEW_MAIN_KEY_RETURN,
+        PREVIEW_MAIN_KEY_RETURN, PREVIEW_MAIN_KEY_RETURN,
+    ]
+}
+
+// main(): root resolution precedence argument, CHUPA_BLOODGULCH, then
+// "<SDL base path>bg-demo/standalone". Empty result means startup failure.
+pub fn preview_main_resolve_root(argument_root: [u8], env_root: [u8],
+                                 base_path: [u8], mut out: [u8]) -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    let argument_length = preview_main_text_length(argument_root)
+    if argument_length > 0 {
+        let mut_at = preview_main_append_bytes(mut out, 0, argument_root,
+            argument_length)
+        return preview_main_finish(mut out, mut_at)
+    }
+    let env_length = preview_main_text_length(env_root)
+    if env_length > 0 {
+        let mut_at = preview_main_append_bytes(mut out, 0, env_root,
+            env_length)
+        return preview_main_finish(mut out, mut_at)
+    }
+    let base_length = preview_main_text_length(base_path)
+    if base_length == 0 { return 0 }
+    let mut_at = preview_main_append_bytes(mut out, 0, base_path,
+        base_length)
+    mut_at = preview_main_append_str(mut out, mut_at, "bg-demo/standalone")
+    preview_main_finish(mut out, mut_at)
+}
+
+pub fn preview_main_should_restart_world(smoke: bool, closed: bool) -> bool {
+    !smoke && !closed
+}
+
+// main()'s exit code for a menu result.
+pub fn preview_main_exit_code(result: u32, smoke: bool) -> i32 {
+    if result != PREVIEW_MAIN_RESULT_START {
+        if result == PREVIEW_MAIN_RESULT_EXIT_APP && !smoke { return 0 }
+        return 1
+    }
+    0
+}
+
+fn preview_main_bytes_match(data: [u8], expected: str) -> bool {
+    let length = preview_main_text_length(data)
+    if length != expected.len() { return false }
+    let index: u64 = 0
+    while index < length {
+        if data[index] != expected.byte(index) { return false }
+        index += 1
+    }
+    true
+}
+
+test "preview main asset paths open conditions and text layout" {
+    let path: [u8; 128] = [0; 128]
+    assert preview_main_asset_path(b"root", "title.bin", mut path) == 23
+    assert preview_main_bytes_match(path, "root/frontend/title.bin")
+    let small: [u8; 8] = [0; 8]
+    assert preview_main_asset_path(b"root", "title.bin", mut small) == 0
+    assert preview_main_ring_frame_path(b"root", 7, mut path) == 27
+    assert preview_main_bytes_match(path, "root/frontend/ring/0007.jpg")
+    assert preview_main_ring_frame_matches(true, 7, 7)
+    assert !preview_main_ring_frame_matches(false, 7, 7)
+    assert preview_main_ring_frame_needs_load(false, 7, 7)
+    assert preview_main_ring_frame_needs_load(true, 7, 8)
+    assert !preview_main_ring_frame_needs_load(true, 7, 7)
+
+    assert preview_main_open_assets_ok(true, true, true, true, true, true,
+        true, 20, 96)
+    assert !preview_main_open_assets_ok(true, false, true, true, true, true,
+        true, 20, 96)
+    assert !preview_main_open_assets_ok(true, true, true, true, true, true,
+        false, 20, 96)
+    assert !preview_main_open_assets_ok(true, true, true, true, true, true,
+        true, 19, 96)
+    assert !preview_main_open_assets_ok(true, true, true, true, true, true,
+        true, 20, 95)
+
+    let widths: [u8; 96] = [10; 96]
+    assert preview_main_text_width(b"ABC", widths) == 30.0
+    assert preview_main_text_width(b" A\x7f", widths) == 20.0
+    assert preview_main_text_start_x(640.0, 20.0, 0.5) == 635.0
+    let source = preview_main_glyph_source(33)
+    assert source.x == 56.0 && source.y == 0.0 &&
+        source.w == 56.0 && source.h == 64.0
+    let source2 = preview_main_glyph_source(48)
+    assert source2.x == 0.0 && source2.y == 64.0
+    let value: [u8; 32] = [0; 32]
+    let value_len = preview_main_audio_value_text(0.5, mut value)
+    assert value_len == 9 && preview_main_bytes_match(value, "<  50%  >")
+    let value2: [u8; 32] = [0; 32]
+    preview_main_audio_value_text(1.0, mut value2)
+    assert preview_main_bytes_match(value2, "<  100%  >")
+
+    let menu = preview_menu_new()
+    preview_menu_page(mut menu, PREVIEW_MAIN_SCREEN_MAPS, 0)
+    let wheel = preview_menu_wheel(mut menu, 1.0)
+    assert wheel.changed && menu.row == 1
+    let down = preview_menu_wheel(mut menu, -1.0)
+    assert down.changed && menu.row == 0
+    preview_menu_page(mut menu, PREVIEW_MAIN_SCREEN_QUIT, 0)
+    assert !preview_menu_wheel(mut menu, -1.0).changed
+    preview_menu_page(mut menu, PREVIEW_MAIN_SCREEN_CONTROLS, 0)
+    menu.capture = true
+    let captured = preview_menu_wheel(mut menu, 1.0)
+    assert !menu.capture && captured.changed &&
+        menu.prefs.bind[0][0] == PREVIEW_CONTROLS_INPUT_WHEEL_UP
+
+    let route = preview_main_smoke_route()
+    assert route.len() == 16 && route[0] == PREVIEW_MAIN_KEY_DOWN &&
+        route[15] == PREVIEW_MAIN_KEY_RETURN
+    let root: [u8; 64] = [0; 64]
+    assert preview_main_resolve_root(b"arg", b"env", b"base/", mut root) == 3
+    assert preview_main_bytes_match(root, "arg")
+    assert preview_main_resolve_root(b"", b"env", b"base/", mut root) == 3
+    assert preview_main_bytes_match(root, "env")
+    let resolved = preview_main_resolve_root(b"", b"", b"base/", mut root)
+    assert preview_main_bytes_match(root, "base/bg-demo/standalone")
+    assert !preview_main_bytes_match(b"base/bg-demo/standalone", "base/")
+    assert preview_main_resolve_root(b"", b"", b"", mut root) == 0
+    assert preview_main_should_restart_world(false, false)
+    assert !preview_main_should_restart_world(true, false)
+    assert !preview_main_should_restart_world(false, true)
+    assert preview_main_exit_code(PREVIEW_MAIN_RESULT_EXIT_APP, false) == 0
+    assert preview_main_exit_code(PREVIEW_MAIN_RESULT_EXIT_APP, true) == 1
+    assert preview_main_exit_code(PREVIEW_MAIN_RESULT_ERROR_APP, false) == 1
+    assert preview_main_exit_code(PREVIEW_MAIN_RESULT_START, true) == 0
 }

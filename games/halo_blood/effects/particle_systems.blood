@@ -2066,3 +2066,309 @@ pub fn ffi_particle_system_render_thinning_skip(
     thinning: i32, kept: bool) -> bool {
     fx_particle_system_render_thinning_skip(thinning, kept)
 }
+
+// ------------------------------------------------------------------------
+// Remaining particle_systems.c behavior: pool link validation and
+// unattached/attached/update/reconnect setup policy. Datum pools, tags,
+// point physics, object markers/velocities, sprites and rendering stay in the
+// C adapter.
+
+pub const FX_PARTICLE_SYSTEMS_VALIDATE_MAX_PARTICLES: i32 = 4096
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemValidateType {
+    state_index: i16,
+    transition_state_index: i16,
+    particle_count: i16,
+    first_particle_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemValidateSystem {
+    identifier: i16,
+    definition_index: i32,
+    types: [FxParticleSystemValidateType; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct FxParticleSystemValidateParticle {
+    present: bool,
+    identifier: i16,
+    next_particle_index: i32,
+    state_index: i16,
+    transition_state_index: i16,
+}
+
+pub fn fx_particle_system_validate_system_empty()
+    -> FxParticleSystemValidateSystem {
+    let type_row = FxParticleSystemValidateType {
+        state_index: -1, transition_state_index: -1,
+        particle_count: 0, first_particle_index: -1,
+    }
+    FxParticleSystemValidateSystem {
+        identifier: 0, definition_index: -1,
+        types: [type_row, type_row, type_row, type_row],
+    }
+}
+
+pub fn fx_particle_system_validate_particle_empty()
+    -> FxParticleSystemValidateParticle {
+    FxParticleSystemValidateParticle {
+        present: false, identifier: 0, next_particle_index: -1,
+        state_index: -1, transition_state_index: -1,
+    }
+}
+
+// system_state_valid from particle_systems.c.
+pub fn fx_particle_system_validate_state_indices(
+    current: i16, next: i16, count: i32) -> bool {
+    fx_particle_system_state_indices_valid(current, next, count)
+}
+
+// halo_systems_valid: every live system references a valid definition, keeps
+// its type block within four entries and owns unique, state-valid particles
+// across its per-type linked lists; all live particles are visited once.
+pub fn fx_particle_systems_validate_pool(
+    systems: [FxParticleSystemValidateSystem],
+    particles: [FxParticleSystemValidateParticle],
+    particle_capacity: i32, particle_live: i32,
+    definition_tag_valid: [u8], definition_type_counts: [i32],
+    type_state_counts: [i32], particle_state_counts: [i32]) -> bool {
+    if particle_capacity > FX_PARTICLE_SYSTEMS_VALIDATE_MAX_PARTICLES {
+        return false
+    }
+    let mut_seen: [u8; 4096] = [0; 4096]
+    let mut_total: i32 = 0
+    let system_index = 0u64
+    while system_index < systems.len() {
+        let system = systems[system_index]
+        system_index += 1
+        if system.identifier == 0 { continue }
+        let definition_index = system.definition_index
+        if definition_index < 0 ||
+            definition_index.to_u64() >= definition_tag_valid.len() ||
+            definition_tag_valid[definition_index.to_u64()] == 0 {
+            return false
+        }
+        let declaration_count = if definition_index.to_u64() <
+            definition_type_counts.len() {
+            definition_type_counts[definition_index.to_u64()]
+        } else {
+            0
+        }
+        if declaration_count < 0 || declaration_count > 4 {
+            return false
+        }
+        let mut_type: i32 = 0
+        while mut_type < declaration_count {
+            let type_row = system.types[mut_type.to_u64()]
+            let type_offset = definition_index * 4 + mut_type
+            let state_count = if type_offset >= 0 &&
+                type_offset.to_u64() < type_state_counts.len() {
+                type_state_counts[type_offset.to_u64()]
+            } else { 0 }
+            let particle_state_count = if type_offset >= 0 &&
+                type_offset.to_u64() < particle_state_counts.len() {
+                particle_state_counts[type_offset.to_u64()]
+            } else { 0 }
+            if state_count == 0 && type_row.particle_count == 0 {
+                mut_type += 1
+                continue
+            }
+            if !fx_particle_system_validate_state_indices(
+                type_row.state_index, type_row.transition_state_index,
+                state_count) {
+                return false
+            }
+            let mut_remaining = type_row.particle_count.to_i32()
+            let mut_id = type_row.first_particle_index
+            while mut_id != -1 {
+                let slot = mut_id & 0xffff
+                let generation = ((mut_id >> 16) & 0xffff).to_u32()
+                if mut_id < 0 || slot < 0 ||
+                    slot.to_u64() >= particles.len() ||
+                    mut_remaining <= 0 ||
+                    mut_seen[slot.to_u64()] != 0 {
+                    return false
+                }
+                let particle = particles[slot.to_u64()]
+                if !particle.present ||
+                    (particle.identifier.to_u32() & 0xffffu32) !=
+                        generation ||
+                    !fx_particle_system_validate_state_indices(
+                        particle.state_index,
+                        particle.transition_state_index,
+                        particle_state_count) {
+                    return false
+                }
+                mut_seen[slot.to_u64()] = 1
+                mut_total += 1
+                mut_remaining -= 1
+                mut_id = particle.next_particle_index
+            }
+            if mut_remaining != 0 { return false }
+            mut_type += 1
+        }
+    }
+    mut_total == particle_live
+}
+
+// particle_system_new_unattached initial field setup.
+pub fn fx_particle_system_new_unattached_setup(
+    mut system: FxParticleSystemRuntime, definition_index: i32,
+    position: CameraPoint3, velocity: CameraVector3,
+    color: FxParticleArgbColor, scale: f32) {
+    system.definition_index = definition_index
+    system.object_index = -1
+    system.position = position
+    system.velocity = velocity
+    system.color = color
+    system.scale = scale
+    system.flags = fx_particle_system_apply_active_flag(system.flags, true)
+}
+
+// particle_system_new_attached initial field setup, including attachment
+// color selection, tick-scaled object velocity and function-driven active
+// flag/scale.
+pub fn fx_particle_system_new_attached_setup(
+    mut system: FxParticleSystemRuntime, definition_index: i32,
+    object_index: i32, attachment_index: i16, function_index: i16,
+    change_color_reference: i16, outgoing_color: FxParticleRgbColor,
+    marker_position: CameraPoint3, object_velocity: CameraVector3,
+    active: bool, scale_value: f32) {
+    system.definition_index = definition_index
+    system.object_index = object_index
+    system.attachment_index = attachment_index
+    system.function_index = function_index
+    system.color = fx_particle_system_attach_color(change_color_reference,
+        FxParticleArgbColor {
+            alpha: 1.0, red: outgoing_color.red,
+            green: outgoing_color.green, blue: outgoing_color.blue,
+        },
+        FxParticleArgbColor {
+            alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0,
+        })
+    system.position = marker_position
+    system.velocity = fx_particle_system_scale_velocity_ticks(
+        object_velocity)
+    system.lighting = FxParticleRgbColor {
+        red: 1.0, green: 1.0, blue: 1.0,
+    }
+    system.scale = scale_value
+    system.flags = fx_particle_system_apply_active_flag(system.flags,
+        active)
+}
+
+// particle_system_orphan: clears the active flag and detaches the object.
+pub fn fx_particle_system_orphan_datum(
+    mut system: FxParticleSystemRuntime) {
+    system.flags = fx_particle_system_orphan_flags(system.flags)
+    system.object_index = -1
+}
+
+// particle_systems_reconnect_to_structure_bsp: an attached system always
+// keeps its object location; an unattached one is deleted only when its
+// rebuilt location has no cluster.
+pub fn fx_particle_system_reconnect_keeps(object_index: i32,
+                                          cluster_index: i16) -> bool {
+    object_index != -1 || cluster_index != -1
+}
+
+// particle_system_new_attached's bad change color reference report gate.
+pub fn fx_particle_system_attach_bad_change_color_warning(
+    reference: i16) -> bool {
+    fx_particle_system_attach_change_color_error(reference)
+}
+
+test "particle system pool validation links states and particles" {
+    let system = fx_particle_system_validate_system_empty()
+    system.identifier = 1
+    system.definition_index = 0
+    system.types[0].state_index = 0
+    system.types[0].transition_state_index = -1
+    system.types[0].particle_count = 1
+    system.types[0].first_particle_index = ((1u32 << 16) | 0u32).to_i32()
+    let particle = fx_particle_system_validate_particle_empty()
+    particle.present = true
+    particle.identifier = 1
+    particle.state_index = 0
+    particle.transition_state_index = -1
+    let systems: [FxParticleSystemValidateSystem; 1] = [system]
+    let particles: [FxParticleSystemValidateParticle; 1] = [particle]
+    let tags: [u8; 1] = [1]
+    let type_counts: [i32; 1] = [1]
+    let type_state_counts: [i32; 4] = [2, 0, 0, 0]
+    let particle_state_counts: [i32; 4] = [2, 0, 0, 0]
+    assert fx_particle_systems_validate_pool(systems, particles, 1, 1,
+        tags, type_counts, type_state_counts, particle_state_counts)
+    // Particle state out of range fails validation.
+    let bad_particle_state = FxParticleSystemValidateParticle {
+        state_index: 5, ..particle
+    }
+    assert !fx_particle_systems_validate_pool(systems,
+        [bad_particle_state], 1, 1, tags, type_counts,
+        type_state_counts, particle_state_counts)
+    // Duplicate handle slot fails validation.
+    let self_linked = FxParticleSystemValidateParticle {
+        next_particle_index: ((1u32 << 16) | 0u32).to_i32(),
+        ..particle
+    }
+    system.types[0].particle_count = 2
+    assert !fx_particle_systems_validate_pool([system], [self_linked],
+        1, 1, tags, type_counts, type_state_counts, particle_state_counts)
+    // More than the four runtime types is rejected.
+    assert !fx_particle_systems_validate_pool(systems, particles, 1, 1,
+        tags, [5], type_state_counts, particle_state_counts)
+    // Missing definition tag is rejected.
+    assert !fx_particle_systems_validate_pool(systems, particles, 1, 1,
+        [0], type_counts, type_state_counts, particle_state_counts)
+    // Capacity above the validation ceiling is rejected.
+    assert !fx_particle_systems_validate_pool(systems, particles,
+        FX_PARTICLE_SYSTEMS_VALIDATE_MAX_PARTICLES + 1, 1, tags,
+        type_counts, type_state_counts, particle_state_counts)
+    // Particle count mismatch fails.
+    system.types[0].particle_count = 1
+    let empty_particle: [FxParticleSystemValidateParticle; 1] =
+        [fx_particle_system_validate_particle_empty()]
+    assert !fx_particle_systems_validate_pool([system], empty_particle,
+        1, 1, tags, type_counts, type_state_counts, particle_state_counts)
+}
+
+test "particle system attached unattached orphan and reconnect setup" {
+    let system = fx_particle_system_runtime_empty()
+    fx_particle_system_new_unattached_setup(mut system, 4,
+        cam_point3(1.0, 2.0, 3.0), cam_vector3(4.0, 0.0, 0.0),
+        FxParticleArgbColor { alpha: 0.5, red: 0.25, green: 0.5, blue: 0.75 },
+        2.0)
+    assert system.definition_index == 4 && system.object_index == -1
+    assert system.position.x == 1.0 && system.velocity.i == 4.0
+    assert system.color.alpha == 0.5 && system.scale == 2.0
+    assert (system.flags & FX_PARTICLE_SYSTEMS_ACTIVE_FLAG) != 0
+
+    fx_particle_system_new_attached_setup(mut system, 6, 9, 3, 2, 1,
+        FxParticleRgbColor { red: 0.2, green: 0.4, blue: 0.6 },
+        cam_point3(5.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0), true, 1.5)
+    assert system.definition_index == 6 && system.object_index == 9
+    assert system.attachment_index == 3 && system.function_index == 2
+    assert system.color.alpha == 1.0 && system.color.red == 0.2
+    assert std.f32.abs(system.velocity.i - 30.0) < 0.0001
+    assert system.scale == 1.5 && system.position.x == 5.0
+    assert (system.flags & FX_PARTICLE_SYSTEMS_ACTIVE_FLAG) != 0
+
+    // Zero/invalid change color reference falls back to white.
+    fx_particle_system_new_attached_setup(mut system, 6, 9, 3, 2, 0,
+        FxParticleRgbColor { red: 0.2, green: 0.4, blue: 0.6 },
+        cam_zero_point(), cam_zero_vector(), false, 0.0)
+    assert system.color.red == 1.0 && system.color.alpha == 1.0
+    assert (system.flags & FX_PARTICLE_SYSTEMS_ACTIVE_FLAG) == 0
+    assert fx_particle_system_attach_bad_change_color_warning(4)
+    assert !fx_particle_system_attach_bad_change_color_warning(0)
+    assert !fx_particle_system_attach_bad_change_color_warning(2)
+
+    fx_particle_system_orphan_datum(mut system)
+    assert system.object_index == -1
+    assert (system.flags & FX_PARTICLE_SYSTEMS_ACTIVE_FLAG) == 0
+    assert fx_particle_system_reconnect_keeps(-1, 3)
+    assert fx_particle_system_reconnect_keeps(4, -1)
+    assert !fx_particle_system_reconnect_keeps(-1, -1)
+}

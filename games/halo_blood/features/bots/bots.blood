@@ -91,6 +91,11 @@ pub const BOT_REJECT_NO_GRENADES: u32 = 4
 pub const BOT_REJECT_UNKNOWN: u32 = 5
 
 pub const BOT_MATCH_NONE: i16 = -1
+pub const BOT_TICK_NONE: i32 = -1
+pub const BOT_RNG32_OK: u32 = 0
+pub const BOT_RNG32_INVALID: u32 = 1
+pub const BOT_VEHICLE_DEFAULT_HALF_WIDTH: f32 = 0.64
+pub const BOT_VEHICLE_DEFAULT_HALF_LENGTH: f32 = 1.15
 
 @repr(C) @derive(Copy)
 pub struct BotLocalMatch {
@@ -697,6 +702,346 @@ pub fn bots_name_text(bot_index: i32, mut out: [u8]) -> bool {
     true
 }
 
+@repr(C) @derive(Copy)
+pub struct BotRng32 {
+    state: u64,
+    increment: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotRng32Result {
+    status: u32,
+    value: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BotVehicleTeammate {
+    team_index: i32,
+    alive: bool,
+    parented: bool,
+    position: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct BotVehiclePlaceResult {
+    found: bool,
+    polygon: u32,
+    center: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct BotVehicleFieldResult {
+    ok: bool,
+    desired: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct BotOpenSkyRay {
+    from: [f32; 3],
+    to: [f32; 3],
+}
+
+@overflow(wrap)
+fn bot_rng32_next_unchecked(mut rng: BotRng32) -> u32 {
+    let previous = rng.state
+    let mixed = previous * 6364136223846793005 + rng.increment
+    rng.state = mixed
+    let value = ((previous >> 18) ^ previous) >> 27
+    let rotation = (previous >> 59).to_u32()
+    let inverse = (0u32 - rotation) & 31
+    (value.to_u32() >> rotation) | (value.to_u32() << inverse)
+}
+
+@overflow(wrap)
+pub fn bot_rng32_seed(seed: u64, stream: u64) -> BotRng32 {
+    let rng = BotRng32 { state: 0, increment: (stream << 1) | 1 }
+    let _ = bot_rng32_next_unchecked(mut rng)
+    rng.state += seed
+    let _ = bot_rng32_next_unchecked(mut rng)
+    rng
+}
+
+@overflow(wrap)
+pub fn bot_rng32_next(mut rng: BotRng32) -> BotRng32Result {
+    if (rng.increment & 1) == 0 {
+        return BotRng32Result { status: BOT_RNG32_INVALID, value: 0 }
+    }
+    let value = bot_rng32_next_unchecked(mut rng)
+    BotRng32Result { status: BOT_RNG32_OK, value: value }
+}
+
+pub fn bot_rng32_bounded(mut rng: BotRng32, bound: u32) -> BotRng32Result {
+    if bound == 0 {
+        return BotRng32Result { status: BOT_RNG32_INVALID, value: 0 }
+    }
+    let next = bot_rng32_next(mut rng)
+    if next.status != BOT_RNG32_OK {
+        return BotRng32Result { status: BOT_RNG32_INVALID, value: 0 }
+    }
+    BotRng32Result { status: BOT_RNG32_OK, value: next.value % bound }
+}
+
+// bot_random: [0, 1) from the bot's own PCG32 generator, never the game's
+// shared random stream.
+pub fn bot_random(mut rng: BotRng32) -> f32 {
+    let next = bot_rng32_next(mut rng)
+    if next.status != BOT_RNG32_OK { return 0.0 }
+    (next.value.to_f64() / 4294967296.0).to_f32()
+}
+
+pub fn bot_random_range(mut rng: BotRng32, minimum: f32,
+                        maximum: f32) -> f32 {
+    minimum + (maximum - minimum) * bot_random(mut rng)
+}
+
+// bot_angles_to: yaw and pitch from an eye point toward a target; a zero
+// vector aims along +x (yaw 0, pitch 0).
+pub fn bot_angles_to(from: [f32; 3], to: [f32; 3]) -> [f32; 2] {
+    let mut_x = to[0] - from[0]
+    let mut_y = to[1] - from[1]
+    let mut_z = to[2] - from[2]
+    if mut_x == 0.0 && mut_y == 0.0 && mut_z == 0.0 { mut_x = 1.0 }
+    let yaw = std.f64.atan2(mut_y.to_f64(), mut_x.to_f64()).to_f32()
+    let horizontal = std.f32.sqrt(mut_x * mut_x + mut_y * mut_y)
+    let pitch = std.f64.atan2(mut_z.to_f64(), horizontal.to_f64()).to_f32()
+    [yaw, pitch]
+}
+
+// bot_weapon_utility's damage/rate policy: invalid stats yield 0, otherwise
+// at least 1 after clipping damage to 0..1000 and rate to 1..10.
+pub fn bot_weapon_utility(damage: f32, rate: f32) -> f32 {
+    if !damage.is_finite() || !rate.is_finite() { return 0.0 }
+    let clipped_damage = if damage < 0.0 { 0.0 }
+        else if damage > 1000.0 { 1000.0 } else { damage }
+    let clipped_rate = if rate < 1.0 { 1.0 }
+        else if rate > 10.0 { 10.0 } else { rate }
+    let value = clipped_damage * clipped_rate
+    if value < 1.0 { 1.0 } else { value }
+}
+
+pub fn bot_weapon_preference(utility: f32, desirability: f32) -> f32 {
+    utility * desirability
+}
+
+// bot_wants_weapon: an empty slot is useful; otherwise only a clear upgrade
+// over the currently selected weapon (1.35x preference and can-swap > 0).
+pub fn bot_weapon_swap_wanted(has_candidate: bool, parented: bool,
+                              can_use: bool, candidate_preference: f32,
+                              duplicate_held: bool, empty_slot: bool,
+                              current_slot_valid: bool, held_can_swap: f32,
+                              held_preference: f32) -> bool {
+    if !has_candidate || parented || !can_use ||
+        !(candidate_preference > 0.0) || duplicate_held {
+        return false
+    }
+    if empty_slot { return true }
+    current_slot_valid && held_can_swap > 0.0 &&
+        candidate_preference > held_preference * 1.35
+}
+
+// bot_vehicle_teammate_ahead: a living, dismounted, same-team teammate in the
+// vehicle's forward (or reversed) braking corridor, within 2 m vertically.
+pub fn bot_vehicle_teammate_ahead(has_teams: bool, player_team: i32,
+                                  vehicle_position: [f32; 3],
+                                  vehicle_forward: [f32; 3],
+                                  velocity: [f32; 3], reversing: bool,
+                                  half_width: f32, half_length: f32,
+                                  teammates: [BotVehicleTeammate]) -> bool {
+    if !has_teams { return false }
+    let mut_forward_x = vehicle_forward[0]
+    let mut_forward_y = vehicle_forward[1]
+    let length = std.f32.sqrt(mut_forward_x * mut_forward_x +
+        mut_forward_y * mut_forward_y)
+    if !(length > 0.01) { return false }
+    mut_forward_x /= length
+    mut_forward_y /= length
+    if reversing {
+        mut_forward_x = -mut_forward_x
+        mut_forward_y = -mut_forward_y
+    }
+    let speed_squared = velocity[0] * velocity[0] +
+        velocity[1] * velocity[1] + velocity[2] * velocity[2]
+    let speed = std.f32.sqrt(speed_squared)
+    let capped = if speed.is_finite() {
+        if speed < BOT_MAXIMUM_SPEED_PER_TICK {
+            speed
+        } else { BOT_MAXIMUM_SPEED_PER_TICK }
+    } else { 0.0 }
+    let reach = half_length + BOT_VEHICLE_STOPPING_DISTANCE +
+        capped * BOT_TICKS_PER_SECOND.to_f32() * 0.75
+    let index: u64 = 0
+    while index < teammates.len() {
+        let teammate = teammates[index]
+        if teammate.team_index == player_team && teammate.alive &&
+            !teammate.parented {
+            let dx = teammate.position[0] - vehicle_position[0]
+            let dy = teammate.position[1] - vehicle_position[1]
+            let along = dx * mut_forward_x + dy * mut_forward_y
+            let across = -dx * mut_forward_y + dy * mut_forward_x
+            let lateral = if across < 0.0 { -across } else { across }
+            let dz = teammate.position[2] - vehicle_position[2]
+            if along > 0.0 && along <= reach &&
+                lateral <= half_width + 0.5 && dz < 2.0 && dz > -2.0 {
+                return true
+            }
+        }
+        index += 1
+    }
+    false
+}
+
+// bot_vehicle_should_wait: while a driver's wait window is active, wait for
+// another bot's vehicle claim or a nearby human teammate who can board.
+pub fn bot_vehicle_should_wait(has_teams: bool, wait_until: i32, now: i32,
+                               claimed_by_other: bool,
+                               teammate_can_board: bool) -> bool {
+    if !has_teams || wait_until == BOT_TICK_NONE || now >= wait_until {
+        return false
+    }
+    claimed_by_other || teammate_can_board
+}
+
+// bot_open_sky: the vertical segment queried for structure above a point.
+pub fn bot_open_sky_ray(point: [f32; 3]) -> BotOpenSkyRay {
+    BotOpenSkyRay {
+        from: [point[0], point[1], point[2] + 0.5],
+        to: [point[0], point[1], point[2] + BOT_VEHICLE_OPEN_SKY_HEIGHT],
+    }
+}
+
+// bot_vehicle_place: nearest drivable place to `desired`, excluding places
+// too near `avoided` (< 5 m) and excluded polygons, in the vehicle's component
+// when known, skipping known-roofed cells; the nearest under open sky wins,
+// else the nearest candidate. `centers` are indexed by polygon id.
+pub fn bot_vehicle_place(desired: [f32; 3], avoided: [f32; 3],
+                         has_avoided: bool, vehicle_component: u32,
+                         centers: [[f32; 3]], components: [u32],
+                         sky_state: [i32], ray_clear: [bool],
+                         excluded: [u32]) -> BotVehiclePlaceResult {
+    let invalid = BotVehiclePlaceResult {
+        found: false, polygon: 0xffffffff, center: [0.0, 0.0, 0.0],
+    }
+    if !desired[0].is_finite() || !desired[1].is_finite() ||
+        !desired[2].is_finite() {
+        return invalid
+    }
+    let no_polygon: u32 = 0xffffffff
+    let candidates: [u32; 8] = [0; 8]
+    let costs: [f32; 8] = [0.0; 8]
+    let mut_count: i32 = 0
+    let limit = if centers.len() > 16384 {
+        16384
+    } else { centers.len() };
+    let mut_index: u64 = 0
+    while mut_index < limit {
+        let center = centers[mut_index]
+        let dx = center[0] - desired[0]
+        let dy = center[1] - desired[1]
+        let dz = center[2] - desired[2]
+        let cost = std.f32.sqrt(dx * dx + dy * dy) +
+            3.0 * (if dz < 0.0 { -dz } else { dz })
+        let component = if mut_index < components.len() {
+            components[mut_index]
+        } else { no_polygon }
+        let mut_skip = false
+        if has_avoided {
+            let ax = center[0] - avoided[0]
+            let ay = center[1] - avoided[1]
+            if std.f32.sqrt(ax * ax + ay * ay) <
+                BOT_VEHICLE_DROP_OFF_CLEARANCE {
+                mut_skip = true
+            }
+        }
+        if component == no_polygon ||
+            (vehicle_component != no_polygon &&
+             component != vehicle_component) {
+            mut_skip = true
+        }
+        let sky = if mut_index < sky_state.len() {
+            sky_state[mut_index]
+        } else { -1 }
+        if !mut_skip && vehicle_component != no_polygon && sky == 0 {
+            mut_skip = true
+        }
+        let poly = mut_index.to_u32()
+        if !mut_skip {
+            let excluded_index: u64 = 0
+            while excluded_index < excluded.len() {
+                if excluded[excluded_index] == poly {
+                    mut_skip = true
+                    break
+                }
+                excluded_index += 1
+            }
+        }
+        if !mut_skip {
+            if !(mut_count == 8 && cost >= costs[7]) {
+                let mut_at: i32 = if mut_count < 8 {
+                    let current = mut_count
+                    mut_count += 1
+                    current
+                } else { 7 }
+                while mut_at > 0 && costs[(mut_at - 1).to_u64()] > cost {
+                    costs[mut_at.to_u64()] = costs[(mut_at - 1).to_u64()]
+                    candidates[mut_at.to_u64()] =
+                        candidates[(mut_at - 1).to_u64()]
+                    mut_at -= 1
+                }
+                costs[mut_at.to_u64()] = cost
+                candidates[mut_at.to_u64()] = poly
+            }
+        }
+        mut_index += 1
+    }
+    if mut_count == 0 { return invalid }
+    let mut_pick = candidates[0]
+    let index: i32 = 0
+    while index < mut_count {
+        let candidate = candidates[index.to_u64()]
+        let clear = candidate.to_u64() < ray_clear.len() &&
+            ray_clear[candidate.to_u64()]
+        if clear {
+            mut_pick = candidate
+            break
+        }
+        index += 1
+    }
+    if mut_pick.to_u64() >= centers.len() { return invalid }
+    BotVehiclePlaceResult {
+        found: true, polygon: mut_pick,
+        center: centers[mut_pick.to_u64()],
+    }
+}
+
+// bot_vehicle_field_goal's desired point: 30..75% of the way from home to
+// enemy, a lateral fraction of the base distance to either side.
+pub fn bot_vehicle_field_desired(home: [f32; 3], enemy: [f32; 3],
+                                 progress: f32,
+                                 lateral_fraction: f32)
+    -> BotVehicleFieldResult {
+    let invalid = BotVehicleFieldResult {
+        ok: false, desired: [0.0, 0.0, 0.0],
+    }
+    let mut_forward_x = enemy[0] - home[0]
+    let mut_forward_y = enemy[1] - home[1]
+    let length = std.f32.sqrt(mut_forward_x * mut_forward_x +
+        mut_forward_y * mut_forward_y)
+    if !(length >= 10.0) { return invalid }
+    mut_forward_x /= length
+    mut_forward_y /= length
+    let lateral = lateral_fraction * length
+    BotVehicleFieldResult {
+        ok: true,
+        desired: [
+            home[0] + mut_forward_x * progress * length -
+                mut_forward_y * lateral,
+            home[1] + mut_forward_y * progress * length +
+                mut_forward_x * lateral,
+            home[2] + (enemy[2] - home[2]) * progress,
+        ],
+    }
+}
+
 test "bots config, names, teams and lobby override" {
     let local_match = bot_local_match_new()
     assert bots_prepare_local_match(mut local_match, 2, 3, 1)
@@ -896,4 +1241,121 @@ test "bots ride savings, preferred range and scenario prepare" {
     assert bots_leaf_name(0) == b"none"
     assert bots_leaf_name(16) == b"avoid"
     assert bots_leaf_name(99) == b"none"
+}
+
+test "bots rng32, angles and weapon choice policy" {
+    let rng = bot_rng32_seed(1234, 7)
+    let first = bot_rng32_next(mut rng)
+    assert first.status == BOT_RNG32_OK && rng.increment == 15
+    assert rng.state != 0
+    let second = bot_rng32_next(mut rng)
+    assert second.status == BOT_RNG32_OK && second.value != first.value
+    let bounded = bot_rng32_bounded(mut rng, 10)
+    assert bounded.status == BOT_RNG32_OK && bounded.value < 10
+    assert bot_rng32_bounded(mut rng, 0).status == BOT_RNG32_INVALID
+    let invalid = BotRng32 { state: 1, increment: 2 }
+    assert bot_rng32_next(mut invalid).status == BOT_RNG32_INVALID
+    let random = bot_random(mut rng)
+    assert random >= 0.0 && random < 1.0
+    let ranged = bot_random_range(mut rng, -2.0, 3.0)
+    assert ranged >= -2.0 && ranged <= 3.0
+    let angles = bot_angles_to([0.0, 0.0, 0.0], [10.0, 0.0, 0.0])
+    assert std.f32.abs(angles[0]) < 0.001 && std.f32.abs(angles[1]) < 0.001
+    let up = bot_angles_to([0.0, 0.0, 0.0], [0.0, 10.0, 10.0])
+    assert std.f32.abs(up[0] - 1.5707963) < 0.001
+    assert std.f32.abs(up[1] - 0.7853982) < 0.001
+    let zero = bot_angles_to([1.0, 2.0, 3.0], [1.0, 2.0, 3.0])
+    assert zero[0] == 0.0 && zero[1] == 0.0
+    assert bot_weapon_utility(10.0, 2.0) == 20.0
+    assert bot_weapon_utility(0.0, 1.0) == 1.0
+    assert bot_weapon_utility(2000.0, 20.0) == 10000.0
+    assert bot_weapon_utility(std.f32.from_bits(0x7fc00000), 1.0) == 0.0
+    assert bot_weapon_preference(20.0, 0.5) == 10.0
+    assert bot_weapon_swap_wanted(true, false, true, 5.0, false, true, false,
+        0.0, 0.0)
+    assert !bot_weapon_swap_wanted(true, true, true, 5.0, false, true, false,
+        0.0, 0.0)
+    assert !bot_weapon_swap_wanted(true, false, true, 5.0, true, true, false,
+        0.0, 0.0)
+    assert !bot_weapon_swap_wanted(true, false, true, 0.0, false, true, false,
+        0.0, 0.0)
+    assert bot_weapon_swap_wanted(true, false, true, 14.0, false, false, true,
+        1.0, 10.0)
+    assert !bot_weapon_swap_wanted(true, false, true, 13.0, false, false, true,
+        1.0, 10.0)
+    assert !bot_weapon_swap_wanted(true, false, true, 20.0, false, false, true,
+        0.0, 10.0)
+}
+
+test "bots vehicle corridor, wait and place policy" {
+    let teammates: [BotVehicleTeammate; 3] = [
+        BotVehicleTeammate { team_index: 1, alive: true, parented: false,
+            position: [3.0, 0.0, 0.0] },
+        BotVehicleTeammate { team_index: 0, alive: true, parented: true,
+            position: [3.0, 0.0, 0.0] },
+        BotVehicleTeammate { team_index: 0, alive: true, parented: false,
+            position: [3.0, 0.5, 1.0] },
+    ]
+    assert bot_vehicle_teammate_ahead(true, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.5, 0.0, 0.0], false,
+        BOT_VEHICLE_DEFAULT_HALF_WIDTH, BOT_VEHICLE_DEFAULT_HALF_LENGTH,
+        teammates)
+    assert !bot_vehicle_teammate_ahead(false, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.5, 0.0, 0.0], false,
+        BOT_VEHICLE_DEFAULT_HALF_WIDTH, BOT_VEHICLE_DEFAULT_HALF_LENGTH,
+        teammates)
+    // Reversing flips the corridor away from the teammate ahead.
+    assert !bot_vehicle_teammate_ahead(true, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.5, 0.0, 0.0], true,
+        BOT_VEHICLE_DEFAULT_HALF_WIDTH, BOT_VEHICLE_DEFAULT_HALF_LENGTH,
+        teammates)
+    let behind: [BotVehicleTeammate; 1] = [BotVehicleTeammate {
+        team_index: 0, alive: true, parented: false,
+        position: [-2.0, 0.0, 0.0],
+    }]
+    assert bot_vehicle_teammate_ahead(true, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.0, 0.0, 0.0], true,
+        BOT_VEHICLE_DEFAULT_HALF_WIDTH, BOT_VEHICLE_DEFAULT_HALF_LENGTH,
+        behind)
+    // A stopped vehicle's reach ends at half_length + stopping distance.
+    let far: [BotVehicleTeammate; 1] = [BotVehicleTeammate {
+        team_index: 0, alive: true, parented: false,
+        position: [3.0, 0.0, 0.0],
+    }]
+    assert !bot_vehicle_teammate_ahead(true, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.0, 0.0, 0.0], false, 0.64, 1.15, far)
+    assert bot_vehicle_should_wait(true, 100, 50, false, true)
+    assert bot_vehicle_should_wait(true, 100, 50, true, false)
+    assert !bot_vehicle_should_wait(false, 100, 50, true, true)
+    assert !bot_vehicle_should_wait(true, BOT_TICK_NONE, 50, true, true)
+    assert !bot_vehicle_should_wait(true, 100, 100, true, true)
+    let ray = bot_open_sky_ray([1.0, 2.0, 3.0])
+    assert ray.from[2] == 3.5 && ray.to[2] == 23.0
+    let centers: [[f32; 3]; 4] = [
+        [0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [20.0, 0.0, 0.0], [30.0, 0.0, 5.0],
+    ]
+    let components: [u32; 4] = [0, 0, 0, 0]
+    let sky: [i32; 4] = [1, -1, 0, 1]
+    let clear: [bool; 4] = [true, true, true, false]
+    let excluded: [u32; 1] = [0]
+    let placed = bot_vehicle_place([1.0, 0.0, 0.0], [0.0, 0.0, 0.0], false,
+        0, centers, components, sky, clear, excluded)
+    assert placed.found && placed.polygon == 1 && placed.center[0] == 10.0
+    // Known roofed polygon 2 is skipped; excluded polygon 0 too.
+    let no_sky: [bool; 4] = [false, false, false, false]
+    let fallback = bot_vehicle_place([1.0, 0.0, 0.0], [0.0, 0.0, 0.0], true,
+        0, centers, components, sky, no_sky, excluded)
+    assert fallback.found && fallback.polygon == 1
+    // Avoiding everything nearby leaves no candidate.
+    let near_avoid = bot_vehicle_place([1.0, 0.0, 0.0], [0.5, 0.0, 0.0], true,
+        0, centers, components, sky, clear, [0, 1, 2, 3])
+    assert !near_avoid.found
+    let field = bot_vehicle_field_desired([0.0, 0.0, 0.0], [100.0, 0.0, 10.0],
+        0.5, 0.25)
+    assert field.ok
+    assert std.f32.abs(field.desired[0] - 50.0) < 0.001
+    assert std.f32.abs(field.desired[1] - 25.0) < 0.001
+    assert std.f32.abs(field.desired[2] - 5.0) < 0.001
+    assert !bot_vehicle_field_desired([0.0, 0.0, 0.0], [5.0, 0.0, 0.0],
+        0.5, 0.0).ok
 }

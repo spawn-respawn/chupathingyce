@@ -848,6 +848,93 @@ pub fn lua_scripting_posed_is_posed(
     false
 }
 
+// lua_close_kind's selector: kind >= 0 closes one kind, -1 - selector closes
+// that index, and number_of_lua_script_kinds closes stopped scripts.
+pub const LUA_SCRIPTING_SCRIPT_KIND_COUNT: i16 = 4
+
+pub fn lua_scripting_close_match(selector: i32, script_kind: i16,
+                                 stopped: bool, index: i32) -> bool {
+    if selector < 0 {
+        index == -1 - selector
+    } else if selector == LUA_SCRIPTING_SCRIPT_KIND_COUNT.to_i32() {
+        stopped
+    } else {
+        script_kind.to_i32() == selector
+    }
+}
+
+pub fn lua_scripting_close_kind_valid(kind: i32) -> bool {
+    kind >= 0 && kind < LUA_SCRIPTING_SCRIPT_KIND_COUNT.to_i32()
+}
+
+pub fn lua_scripting_close_index_valid(index: i32, count: i32) -> bool {
+    index >= 0 && index < count
+}
+
+// lua_compare_names: case-insensitive ordering of two script names.
+pub fn lua_scripting_compare_names(a: str, b: str) -> i32 {
+    let limit = if a.len() < b.len() { a.len() } else { b.len() }
+    let index: u64 = 0
+    while index < limit {
+        let ca = lua_scripting_word_lower(a.byte(index))
+        let cb = lua_scripting_word_lower(b.byte(index))
+        if ca != cb { return if ca < cb { -1 } else { 1 } }
+        index += 1
+    }
+    if a.len() == b.len() { return 0 }
+    if a.len() < b.len() { -1 } else { 1 }
+}
+
+fn lua_scripting_word_lower(character: u8) -> u8 {
+    if character >= 65 && character <= 90 {
+        (character.to_u32() + 32).to_u8()
+    } else { character }
+}
+
+// lua_scripting_command/rcon_message only invoke the callback registry when
+// scripts exist; with no scripts the caller is allowed straight through.
+pub fn lua_scripting_callback_needed(script_count: i32) -> bool {
+    script_count > 0
+}
+
+// lua_script_load_api refuses past the script table's capacity.
+pub fn lua_scripting_load_capacity_ok(count: i32, maximum: i32) -> bool {
+    count >= 0 && count < maximum
+}
+
+test "scripting close matches and name ordering" {
+    assert lua_scripting_close_match(
+        LUA_SCRIPTING_SCRIPT_KIND_MAP.to_i32(),
+        LUA_SCRIPTING_SCRIPT_KIND_MAP, false, 0)
+    assert !lua_scripting_close_match(
+        LUA_SCRIPTING_SCRIPT_KIND_MAP.to_i32(),
+        LUA_SCRIPTING_SCRIPT_KIND_GLOBAL, false, 0)
+    assert lua_scripting_close_match(
+        LUA_SCRIPTING_SCRIPT_KIND_COUNT.to_i32(),
+        LUA_SCRIPTING_SCRIPT_KIND_GLOBAL, true, 0)
+    assert !lua_scripting_close_match(
+        LUA_SCRIPTING_SCRIPT_KIND_COUNT.to_i32(),
+        LUA_SCRIPTING_SCRIPT_KIND_GLOBAL, false, 0)
+    assert lua_scripting_close_match(-1 - 3, 0, false, 3)
+    assert !lua_scripting_close_match(-1 - 3, 0, false, 2)
+    assert lua_scripting_close_kind_valid(0)
+    assert lua_scripting_close_kind_valid(3)
+    assert !lua_scripting_close_kind_valid(-1)
+    assert !lua_scripting_close_kind_valid(4)
+    assert lua_scripting_close_index_valid(0, 2)
+    assert !lua_scripting_close_index_valid(2, 2)
+    assert !lua_scripting_close_index_valid(-1, 2)
+    assert lua_scripting_compare_names("Alpha.lua", "alpha.lua") == 0
+    assert lua_scripting_compare_names("alpha.lua", "beta.lua") < 0
+    assert lua_scripting_compare_names("Beta.lua", "alpha.lua") > 0
+    assert lua_scripting_compare_names("a", "a.lua") < 0
+    assert lua_scripting_callback_needed(3)
+    assert !lua_scripting_callback_needed(0)
+    assert lua_scripting_load_capacity_ok(63, 64)
+    assert !lua_scripting_load_capacity_ok(64, 64)
+    assert !lua_scripting_load_capacity_ok(-1, 64)
+}
+
 test "scripting log once hashes and probes" {
     let table = lua_scripting_log_once_new()
     let key = b"execute_script"

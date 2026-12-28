@@ -2213,3 +2213,80 @@ test "weather particle state new, spawn, tick and render policy" {
     assert fx_weather_particle_system_type_count_checked(9,
         mut reported) == 8
 }
+
+// ------------------------------------------------------------------------
+// Remaining weather_particle_systems.c policy: index guards, particle-count
+// adjustment decisions and the physics jitter step. Datum pools, tag/system
+// definitions, camera/frustum input, bitmap/sprite submission and point
+// physics integration stay in the C adapter.
+
+pub const FX_WEATHER_COUNT_ACTION_NONE: i32 = 0
+pub const FX_WEATHER_COUNT_ACTION_SPAWN: i32 = 1
+pub const FX_WEATHER_COUNT_ACTION_DELETE: i32 = 2
+
+// weather_particle_system_get's local-player range guard.
+pub fn fx_weather_particle_system_index_valid(
+    local_player_index: i16) -> bool {
+    local_player_index >= 0 &&
+        local_player_index.to_i32() < FX_WEATHER_MAXIMUM_LOCAL_PLAYERS
+}
+
+// weather_particle_system_get_type's type index guard against the declared
+// definition type count.
+pub fn fx_weather_particle_system_type_index_valid(
+    type_index: i16, declared_type_count: i32) -> bool {
+    type_index >= 0 && type_index.to_i32() < declared_type_count &&
+        type_index.to_i32() < FX_WEATHER_MAXIMUM_PARTICLE_TYPES
+}
+
+// weather_particle_system_update_particle_count chooses the next loop step:
+// spawn while below target, delete the linked head while above target.
+pub fn fx_weather_particle_system_count_action(current_count: i32,
+                                                target_count: i32)
+    -> i32 {
+    if current_count < target_count {
+        FX_WEATHER_COUNT_ACTION_SPAWN
+    } else if current_count > target_count {
+        FX_WEATHER_COUNT_ACTION_DELETE
+    } else {
+        FX_WEATHER_COUNT_ACTION_NONE
+    }
+}
+
+// weather_particle_update_physics' final random-direction drift step. The
+// native port scales the 0.001 offset by the frame's tick share when frames
+// between ticks are enabled.
+pub fn fx_weather_particle_jitter_position(
+    position: CameraPoint3, random_direction: CameraVector3,
+    time_delta_sec: f32, frames_between_ticks: bool) -> CameraPoint3 {
+    let distance = if frames_between_ticks {
+        0.001 * time_delta_sec * FX_WEATHER_TICKS_PER_SECOND
+    } else {
+        0.001
+    }
+    cam_point_from_line3d(position, random_direction, distance)
+}
+
+test "weather particle count decisions index guards and jitter" {
+    assert fx_weather_particle_system_index_valid(0)
+    assert fx_weather_particle_system_index_valid(3)
+    assert !fx_weather_particle_system_index_valid(4)
+    assert !fx_weather_particle_system_index_valid(-1)
+    assert fx_weather_particle_system_type_index_valid(0, 3)
+    assert fx_weather_particle_system_type_index_valid(2, 3)
+    assert !fx_weather_particle_system_type_index_valid(3, 3)
+    assert !fx_weather_particle_system_type_index_valid(8, 9)
+    assert !fx_weather_particle_system_type_index_valid(-1, 3)
+    assert fx_weather_particle_system_count_action(1, 3) ==
+        FX_WEATHER_COUNT_ACTION_SPAWN
+    assert fx_weather_particle_system_count_action(3, 3) ==
+        FX_WEATHER_COUNT_ACTION_NONE
+    assert fx_weather_particle_system_count_action(5, 3) ==
+        FX_WEATHER_COUNT_ACTION_DELETE
+    let position = fx_weather_particle_jitter_position(cam_point3(1.0, 2.0, 3.0),
+        cam_vector3(0.0, 0.0, 1.0), 1.0, false)
+    assert std.f32.abs(position.z - 3.001) < 0.0001
+    let scaled = fx_weather_particle_jitter_position(cam_point3(1.0, 2.0, 3.0),
+        cam_vector3(0.0, 0.0, 1.0), 1.0 / FX_WEATHER_TICKS_PER_SECOND, true)
+    assert std.f32.abs(scaled.z - 3.001) < 0.0001
+}

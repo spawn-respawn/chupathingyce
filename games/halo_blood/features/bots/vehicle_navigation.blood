@@ -348,6 +348,83 @@ pub fn vehicle_navigation_prepare_drive(mut driver: VehicleDriver,
     }
 }
 
+pub const VEHICLE_NAVIGATION_NO_POLYGON: u32 = 0xffffffff
+pub const VEHICLE_NAVIGATION_SEARCH_WAITING: u32 = 0
+pub const VEHICLE_NAVIGATION_SEARCH_BEGIN: u32 = 1
+pub const VEHICLE_NAVIGATION_SEARCH_POLL: u32 = 2
+
+// vehicle_nav_search's request state: a searching driver whose scheduler
+// request vanished (reset) asks again; otherwise search begins or polls.
+pub fn vehicle_navigation_search_gate(mut driver: VehicleDriver,
+                                      request_active: bool) -> u32 {
+    if driver.searching && !request_active {
+        driver.searching = false
+    }
+    if !driver.searching { VEHICLE_NAVIGATION_SEARCH_BEGIN }
+    else { VEHICLE_NAVIGATION_SEARCH_POLL }
+}
+
+// vehicle_nav_search's submit result: token 0 (refused) resets the path;
+// otherwise stamps token/search flags and the search tick.
+pub fn vehicle_navigation_search_begin(mut driver: VehicleDriver,
+                                       token: u64, now: i32) -> bool {
+    if token == 0 {
+        vehicle_navigation_reset_path(mut driver)
+        return false
+    }
+    driver.token = token
+    driver.searching = true
+    driver.search_tick = now
+    true
+}
+
+// vehicle_nav_search's successful take: install the route, start at
+// waypoint 1 for multi-point routes and clear stall/reversal counters.
+pub fn vehicle_navigation_search_accepted(mut driver: VehicleDriver,
+                                          route_count: u32,
+                                          start: BotNavigationPoint,
+                                          now: i32) -> bool {
+    if route_count == 0 {
+        vehicle_navigation_reset_path(mut driver)
+        return false
+    }
+    driver.searching = false
+    driver.following = true
+    driver.route_count = route_count
+    driver.waypoint = if route_count > 1 { 1 } else { 0 }
+    driver.progress_tick = now
+    driver.progress_position = start
+    driver.stalls = 0
+    driver.reverses = 0
+    driver.waypoint_deadline = VEHICLE_NAVIGATION_NONE
+    true
+}
+
+// vehicle_nav_follow's corridor blockage check: any blocked polygon in the
+// next VEHICLE_NAVIGATION_BLOCK_LOOKAHEAD route polygons from the waypoint.
+pub fn vehicle_navigation_route_blocked(driver: VehicleDriver,
+                                        blocked: [bool]) -> bool {
+    let index = driver.waypoint
+    let limit = driver.waypoint + VEHICLE_NAVIGATION_BLOCK_LOOKAHEAD
+    while index < driver.route_count && index < limit {
+        if index.to_u64() < blocked.len() && blocked[index.to_u64()] {
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+// vehicle_nav_stuck's learnt blockage: the route polygon at the current
+// waypoint, or NO_POLYGON when the waypoint is past the route.
+pub fn vehicle_navigation_stuck_polygon(driver: VehicleDriver,
+                                        polygons: [u32]) -> u32 {
+    if driver.waypoint < driver.route_count &&
+        driver.waypoint.to_u64() < polygons.len() {
+        polygons[driver.waypoint.to_u64()]
+    } else { VEHICLE_NAVIGATION_NO_POLYGON }
+}
+
 // Vehicle follow policy after a route exists: steering, deadlined waypoints,
 // occupant wait, stall detection and bounded reverse recovery.
 pub fn vehicle_navigation_follow_step(mut driver: VehicleDriver,
@@ -428,6 +505,47 @@ pub fn vehicle_navigation_follow_step(mut driver: VehicleDriver,
         }
     }
     BOT_NAVIGATION_RESULT_MOVING
+}
+
+test "vehicle navigation search gate, acceptance and corridor blocks" {
+    let driver = vehicle_driver_empty()
+    assert vehicle_navigation_search_gate(mut driver, false) ==
+        VEHICLE_NAVIGATION_SEARCH_BEGIN
+    assert vehicle_navigation_search_begin(mut driver, 9, 100)
+    assert driver.searching && driver.token == 9 && driver.search_tick == 100
+    assert vehicle_navigation_search_gate(mut driver, true) ==
+        VEHICLE_NAVIGATION_SEARCH_POLL
+    // A dropped scheduler request makes the driver ask again.
+    assert vehicle_navigation_search_gate(mut driver, false) ==
+        VEHICLE_NAVIGATION_SEARCH_BEGIN
+    assert !driver.searching
+    assert !vehicle_navigation_search_begin(mut driver, 0, 110)
+    assert !driver.searching && driver.token == 9
+    assert !vehicle_navigation_search_accepted(mut driver, 0,
+        vehicle_navigation_empty_point(), 120)
+    assert !driver.following
+    assert vehicle_navigation_search_accepted(mut driver, 3,
+        BotNavigationPoint { x: 1.0, y: 2.0, z: 0.0 }, 130)
+    assert driver.following && driver.waypoint == 1 &&
+        driver.route_count == 3 && driver.progress_tick == 130
+    assert driver.progress_position.x == 1.0 && driver.stalls == 0
+    assert vehicle_navigation_search_accepted(mut driver, 1,
+        vehicle_navigation_empty_point(), 140)
+    assert driver.waypoint == 0
+    driver.waypoint = 2
+    driver.route_count = 5
+    let blocked: [bool; 5] = [false, false, false, true, false]
+    assert vehicle_navigation_route_blocked(driver, blocked)
+    driver.waypoint = 4
+    assert !vehicle_navigation_route_blocked(driver, blocked)
+    driver.waypoint = 5
+    assert !vehicle_navigation_route_blocked(driver, blocked)
+    let polygons: [u32; 5] = [10, 11, 12, 13, 14]
+    driver.waypoint = 2
+    assert vehicle_navigation_stuck_polygon(driver, polygons) == 12
+    driver.waypoint = 5
+    assert vehicle_navigation_stuck_polygon(driver, polygons) ==
+        VEHICLE_NAVIGATION_NO_POLYGON
 }
 
 test "vehicle navigation steering straight, corner and approach" {

@@ -980,6 +980,66 @@ pub fn lua_chimera_set_timer_validate(
     LUA_CHIMERA_TIMER_OK
 }
 
+// lua_timer_find: first timer matching id, or NONE.
+pub fn lua_chimera_timer_find(timers: [LuaChimeraTimer], count: i32,
+                              id: i32) -> i32 {
+    let limit = if count < 0 { 0 }
+        else if count.to_u64() > timers.len() { timers.len().to_i32() }
+        else { count }
+    let index: i32 = 0
+    while index < limit {
+        if timers[index.to_u64()].id == id { return index }
+        index += 1
+    }
+    -1
+}
+
+// lua_timer_remove: removes the first matching timer, keeping order; the
+// caller unrefs that timer's registry arguments.
+pub fn lua_chimera_timer_remove(mut timers: [LuaChimeraTimer], count: i32,
+                                id: i32) -> i32 {
+    let index = lua_chimera_timer_find(timers, count, id)
+    if index < 0 { return count }
+    let mut_at = index
+    while mut_at + 1 < count &&
+        (mut_at + 1).to_u64() < timers.len() {
+        timers[mut_at.to_u64()] = timers[(mut_at + 1).to_u64()]
+        mut_at += 1
+    }
+    count - 1
+}
+
+// lua_api_version: clua_version when the script set it, else the API's.
+pub fn lua_chimera_api_version_value(clua_version_present: bool,
+                                     clua_version: f64,
+                                     script_version: f64) -> f64 {
+    if clua_version_present { clua_version } else { script_version }
+}
+
+// lua_compare_tag_names: group first, then path (byte order).
+pub fn lua_chimera_tag_name_compare(group_a: u32, path_a: str,
+                                    group_b: u32,
+                                    path_b: str) -> i32 {
+    if group_a != group_b { return if group_a < group_b { -1 } else { 1 } }
+    let limit = if path_a.len() < path_b.len() {
+        path_a.len()
+    } else { path_b.len() }
+    let index: u64 = 0
+    while index < limit {
+        let a = path_a.byte(index)
+        let b = path_b.byte(index)
+        if a != b { return if a < b { -1 } else { 1 } }
+        index += 1
+    }
+    if path_a.len() == path_b.len() { 0 }
+    else if path_a.len() < path_b.len() { -1 } else { 1 }
+}
+
+// lua_ticks: the game's tick counter while a game is initialized, else 0.
+pub fn lua_chimera_ticks_value(initialized: bool, ticks: i32) -> f64 {
+    if initialized { ticks.to_f64() } else { 0.0 }
+}
+
 pub fn lua_chimera_timer_advance(
     mut timer: LuaChimeraTimer, elapsed: f64,
 ) -> LuaChimeraTimerAdvance {
@@ -1478,6 +1538,30 @@ pub fn lua_chimera_embedded_script_span(
     LuaChimeraEmbeddedScriptSpan {
         valid: true, offset: offset, size: script_size,
     }
+}
+
+test "chimera timer table, api version, tag names and ticks" {
+    let timers: [LuaChimeraTimer; 3] = [
+        LuaChimeraTimer { id: 10, interval: 1.0, passed: 0.0 },
+        LuaChimeraTimer { id: 11, interval: 2.0, passed: 0.5 },
+        LuaChimeraTimer { id: 12, interval: 3.0, passed: 0.0 },
+    ]
+    assert lua_chimera_timer_find(timers, 3, 11) == 1
+    assert lua_chimera_timer_find(timers, 3, 99) == -1
+    assert lua_chimera_timer_find(timers, 0, 10) == -1
+    assert lua_chimera_timer_remove(mut timers, 3, 11) == 2
+    assert timers[0].id == 10 && timers[1].id == 12
+    assert lua_chimera_timer_remove(mut timers, 2, 99) == 2
+    assert lua_chimera_api_version_value(true, 2.05, 2.0) == 2.05
+    assert lua_chimera_api_version_value(false, 2.05, 2.0) == 2.0
+    assert lua_chimera_tag_name_compare(0x77656170, "weapons\\pistol",
+        0x77656170, "weapons\\pistol") == 0
+    assert lua_chimera_tag_name_compare(0x61637472, "a",
+        0x77656170, "a") < 0
+    assert lua_chimera_tag_name_compare(0x77656170, "weapons\\b",
+        0x77656170, "weapons\\a") > 0
+    assert lua_chimera_ticks_value(true, 1234) == 1234.0
+    assert lua_chimera_ticks_value(false, 1234) == 0.0
 }
 
 test "chimera callbacks, priorities and allow semantics" {
