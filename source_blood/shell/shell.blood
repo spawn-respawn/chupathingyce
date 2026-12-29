@@ -10,7 +10,7 @@ struct Shell {
     audio_open: bool,
 }
 
-fn shell_initialize(game: chupa.halo.runtime.World, hidden: bool, capture: bool) -> Shell
+fn shell_initialize(game: World, hidden: bool, capture: bool) -> Shell
     needs { chupa.app.AppHost } {
     let empty = Shell { host: 0, renderer: 0, stream: 0, audio_open: false }
     let shell = empty

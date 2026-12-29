@@ -1,9 +1,9 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 // Reads the verified full offline object catalog emitted by
 // tools/halo_objects.py / object_catalog_full.blood. This supplies original
 // object-definition references without putting parsing rules into gameplay.
-pub struct ObjectDefinition {
+pub struct ObjectCatalogEntry {
     identity: str,
     path: str,
     object_type: i16,
@@ -16,9 +16,9 @@ pub struct ObjectDefinition {
     physics: str,
 }
 
-pub struct ObjectDefinitions {
+pub struct ObjectCatalog {
     valid: bool,
-    entries: Vec<ObjectDefinition>,
+    entries: Vec<ObjectCatalogEntry>,
 }
 
 fn od_json_string(data: [u8], range: chupa.serialization.JsonRange) -> Option<str> {
@@ -69,7 +69,7 @@ fn od_asset(data: [u8], attrs: chupa.serialization.JsonRange, key: [u8],
 
 // -1 invalid, 0 not a live-object definition (collision model), 1 decoded.
 fn od_entry(data: [u8], identity: str, value: chupa.serialization.JsonRange,
-            mut out: [ObjectDefinition; 1]) -> i32 {
+            mut out: [ObjectCatalogEntry; 1]) -> i32 {
     let type_range: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
     if !chupa.serialization.member(data, value, b"type", mut type_range) { return -1 }
@@ -136,7 +136,7 @@ fn od_entry(data: [u8], identity: str, value: chupa.serialization.JsonRange,
         !od_asset(data, attrs[0], b"physics", mut physics_ref) {
         return -1
     }
-    out[0] = ObjectDefinition {
+    out[0] = ObjectCatalogEntry {
         identity: identity.clone(), path: path.clone(),
         object_type: expected_type, flags: bits.1.to_u32(),
         forced_shader_permutation_index: forced.1.to_i16(),
@@ -147,23 +147,23 @@ fn od_entry(data: [u8], identity: str, value: chupa.serialization.JsonRange,
     1
 }
 
-pub fn object_definitions_empty() -> ObjectDefinitions {
-    ObjectDefinitions { valid: false, entries: Vec.new<ObjectDefinition>() }
+pub fn object_catalog_empty() -> ObjectCatalog {
+    ObjectCatalog { valid: false, entries: Vec.new<ObjectCatalogEntry>() }
 }
 
-pub fn load_object_definitions(path: str) -> ObjectDefinitions needs { std.sys.Fs } {
+pub fn load_object_catalog(path: str) -> ObjectCatalog needs { std.sys.Fs } {
     let data = try {
         std.sys.Fs.read_regular_bounded(path, 4 * 1024 * 1024)?
-    } catch { std.sys.IoError { .. } => return object_definitions_empty() }
-    object_definitions_parse(data.view_of())
+    } catch { std.sys.IoError { .. } => return object_catalog_empty() }
+    object_catalog_parse(data.view_of())
 }
 
-pub fn object_definitions_parse(catalog: [u8]) -> ObjectDefinitions {
-    let entries = Vec.new<ObjectDefinition>()
+pub fn object_catalog_parse(catalog: [u8]) -> ObjectCatalog {
+    let entries = Vec.new<ObjectCatalogEntry>()
     let root = chupa.serialization.Json.new(catalog, 0, catalog.len())
-    if !root.skip(0) { return object_definitions_empty() }
+    if !root.skip(0) { return object_catalog_empty() }
     root.skip_space()
-    if root.at != root.end { return object_definitions_empty() }
+    if root.at != root.end { return object_catalog_empty() }
     let range = chupa.serialization.JsonRange { at: 0, end: catalog.len() }
     let version: [chupa.serialization.JsonRange; 1] =
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
@@ -171,24 +171,24 @@ pub fn object_definitions_parse(catalog: [u8]) -> ObjectDefinitions {
         [chupa.serialization.JsonRange { at: 0, end: 0 }]
     if !chupa.serialization.member(catalog, range, b"version", mut version) ||
         !chupa.serialization.member(catalog, range, b"objects", mut objects) {
-        return object_definitions_empty()
+        return object_catalog_empty()
     }
     let parsed_version = chupa.serialization.value_integer(catalog, version[0], 1, 1)
-    if !parsed_version.0 { return object_definitions_empty() }
+    if !parsed_version.0 { return object_catalog_empty() }
     let j = chupa.serialization.Json.new(catalog, objects[0].at, objects[0].end)
-    if !j.take(123) || j.take(125) { return object_definitions_empty() }
+    if !j.take(123) || j.take(125) { return object_catalog_empty() }
     let key: [u8; 2048] = [0; 2048]
     loop {
         j.skip_space()
         let key_len = j.string(mut key)
-        if key_len <= 0 || !j.take(58) { return object_definitions_empty() }
+        if key_len <= 0 || !j.take(58) { return object_catalog_empty() }
         let value_start = j.at
-        if !j.skip(1) { return object_definitions_empty() }
+        if !j.skip(1) { return object_catalog_empty() }
         let value_end = j.at
         let identity = try {
             std.text.from_utf8_slice(key[0..key_len.to_u64()])?
-        } catch { std.Malformed { .. } => return object_definitions_empty() }
-        let one: [ObjectDefinition; 1] = [ObjectDefinition {
+        } catch { std.Malformed { .. } => return object_catalog_empty() }
+        let one: [ObjectCatalogEntry; 1] = [ObjectCatalogEntry {
             identity: "", path: "", object_type: 0, flags: 0,
             forced_shader_permutation_index: 0, model: "", animation_graph: "",
             collision_model: "", creation_effect: "", physics: "",
@@ -196,21 +196,21 @@ pub fn object_definitions_parse(catalog: [u8]) -> ObjectDefinitions {
         let status = od_entry(catalog, identity, chupa.serialization.JsonRange {
             at: value_start, end: value_end
         }, mut one)
-        if status < 0 { return object_definitions_empty() }
+        if status < 0 { return object_catalog_empty() }
         // Collision models are not live object definitions and are omitted.
         if status > 0 {
-            if object_definitions_find_entries(entries.view_of(), identity) >= 0 {
-                return object_definitions_empty()
+            if object_catalog_find_entries(entries.view_of(), identity) >= 0 {
+                return object_catalog_empty()
             }
             entries.push(one[0].clone())
         }
         if !j.take(44) { break }
     }
-    if !j.take(125) { return object_definitions_empty() }
-    ObjectDefinitions { valid: true, entries: entries }
+    if !j.take(125) { return object_catalog_empty() }
+    ObjectCatalog { valid: true, entries: entries }
 }
 
-fn object_definitions_find_entries(entries: [ObjectDefinition], identity: str) -> i32 {
+fn object_catalog_find_entries(entries: [ObjectCatalogEntry], identity: str) -> i32 {
     let i: u64 = 0
     while i < entries.len() {
         if entries[i].identity == identity { return i.to_i32() }
@@ -219,9 +219,9 @@ fn object_definitions_find_entries(entries: [ObjectDefinition], identity: str) -
     -1
 }
 
-pub fn object_definitions_find(definitions: ObjectDefinitions, identity: str) -> i32 {
+pub fn object_catalog_find(definitions: ObjectCatalog, identity: str) -> i32 {
     if !definitions.valid { return -1 }
-    object_definitions_find_entries(definitions.entries.view_of(), identity)
+    object_catalog_find_entries(definitions.entries.view_of(), identity)
 }
 
 test "object definitions decode references flags and skip collision models" {
@@ -235,9 +235,9 @@ test "object definitions decode references flags and skip collision models" {
             "creation_effect":null,"physics":null,"render_bounding_radius":0.6
         }},"dependencies":[]}
     }}"#)
-    let definitions = object_definitions_parse(catalog)
+    let definitions = object_catalog_parse(catalog)
     assert definitions.valid && definitions.entries.len() == 1
-    let index = object_definitions_find(definitions, "tag/weap/weapons/rifle")
+    let index = object_catalog_find(definitions, "tag/weap/weapons/rifle")
     assert index == 0
     let weapon = definitions.entries[index.to_u64()]
     assert weapon.object_type == 2 && weapon.flags == 4
@@ -245,9 +245,9 @@ test "object definitions decode references flags and skip collision models" {
     assert weapon.model == "tag/mode/weapons/rifle"
     assert weapon.collision_model == "tag/coll/weapons/rifle"
     assert weapon.animation_graph == "" && weapon.creation_effect == "" && weapon.physics == ""
-    assert object_definitions_find(definitions, "tag/coll/weapons/rifle") == -1
-    assert object_definitions_find(definitions, "tag/weap/missing") == -1
+    assert object_catalog_find(definitions, "tag/coll/weapons/rifle") == -1
+    assert object_catalog_find(definitions, "tag/weap/missing") == -1
     // A declared type must agree with the catalog entry's type.
     let invalid = std.bytes.of_str(r#"{"version":1,"objects":{"tag/weap/a":{"type":"bipd","path":"a","fields":{"obje_attrs":{"object_type":{"value":2},"flags":{"bits":0},"forced_shader_permutation_index":0}}}}}"#)
-    assert !object_definitions_parse(invalid).valid
+    assert !object_catalog_parse(invalid).valid
 }

@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 pub struct AudioClip {
     pcm: Vec<i16>,
@@ -18,8 +18,8 @@ pub fn decode_xad(data: [u8]) -> AudioClip {
     if data[0] != 88 || data[1] != 65 || data[2] != 68 || data[3] != 49 {
         return empty_clip()
     }
-    let rate = u32_le(data, 4)
-    let channels = u32_le(data, 8)
+    let rate = chupa.halo.u32_le(data, 4)
+    let channels = chupa.halo.u32_le(data, 8)
     if (channels != 1 && channels != 2) || (rate != 22050 && rate != 44100) {
         return empty_clip()
     }

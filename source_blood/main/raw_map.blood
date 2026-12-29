@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 
 // Consume a retail Xbox v5 map directly: unpack/tag validation already live in
@@ -36,23 +36,23 @@ fn rm_copy(mut out: Vec<u8>, source: [u8], at: u64, length: u64) -> bool {
 // Extract every bitmap image payload in tag/image order and patch the tag copy
 // to bank_base + cursor, matching the importer's pointer-free bank convention.
 fn rm_pixels(raw: [u8], mut tags: Vec<u8>, base: u32, mut pixels: Vec<u8>) -> bool {
-    let count = u32_le(tags, 12).to_u64()
+    let count = chupa.halo.u32_le(tags, 12).to_u64()
     let i: u64 = 0
     while i < count {
         let entry = 36 + i * 32
         if tags[entry] == 109 && tags[entry + 1] == 116 &&
             tags[entry + 2] == 105 && tags[entry + 3] == 98 {
-            let root = rm_offset(tags, base, u32_le(tags, entry + 20), 108)
+            let root = rm_offset(tags, base, chupa.halo.u32_le(tags, entry + 20), 108)
             if root == 0xffffffffffffffff { return false }
-            let n = u32_le(tags, root + 96).to_u64()
-            let items = rm_offset(tags, base, u32_le(tags, root + 100), n * 48)
+            let n = chupa.halo.u32_le(tags, root + 96).to_u64()
+            let items = rm_offset(tags, base, chupa.halo.u32_le(tags, root + 100), n * 48)
             if n != 0 && items == 0xffffffffffffffff { return false }
             let j: u64 = 0
             while j < n {
                 let item = items + j * 48
-                let length = u32_le(tags, item + 28).to_u64()
+                let length = chupa.halo.u32_le(tags, item + 28).to_u64()
                 if length != 0 {
-                    let stored = u32_le(tags, item + 24).to_u64()
+                    let stored = chupa.halo.u32_le(tags, item + 24).to_u64()
                     if stored + length > raw.len() || pixels.len() > 0x40000000 ||
                         length > 0x11600000 - 2048 - pixels.len() { return false }
                     if !rm_copy(mut pixels, raw, stored, length) { return false }
@@ -70,20 +70,20 @@ fn rm_pixels(raw: [u8], mut tags: Vec<u8>, base: u32, mut pixels: Vec<u8>) -> bo
 // actually contains ground beneath it. Campaign maps with multiple BSPs do not
 // always begin at reference zero.
 fn rm_start_point(tags: [u8], base: u32) -> (f64, f64, f64) {
-    let count = u32_le(tags, 12).to_u64()
+    let count = chupa.halo.u32_le(tags, 12).to_u64()
     let i: u64 = 0
     while i < count {
         let entry = 36 + i * 32
         if tags[entry] == 114 && tags[entry + 1] == 110 &&
             tags[entry + 2] == 99 && tags[entry + 3] == 115 {
-            let root = rm_offset(tags, base, u32_le(tags, entry + 20), 1456)
+            let root = rm_offset(tags, base, chupa.halo.u32_le(tags, entry + 20), 1456)
             if root == 0xffffffffffffffff { return (0.0, 0.0, 0.0) }
-            let players = u32_le(tags, root + 852).to_u64()
+            let players = chupa.halo.u32_le(tags, root + 852).to_u64()
             if players == 0 { return (0.0, 0.0, 0.0) }
-            let ptr = rm_offset(tags, base, u32_le(tags, root + 856), players * 52)
+            let ptr = rm_offset(tags, base, chupa.halo.u32_le(tags, root + 856), players * 52)
             if ptr == 0xffffffffffffffff { return (0.0, 0.0, 0.0) }
-            return (read_f32(tags, ptr).to_f64(), read_f32(tags, ptr + 4).to_f64(),
-                read_f32(tags, ptr + 8).to_f64())
+            return (chupa.halo.read_f32(tags, ptr).to_f64(), chupa.halo.read_f32(tags, ptr + 4).to_f64(),
+                chupa.halo.read_f32(tags, ptr + 8).to_f64())
         }
         i += 1
     }
@@ -105,7 +105,7 @@ fn rm_catalog_collision(tags: [u8], structures: [u8]) -> Vec<u8> {
 
 fn rm_select_structure(raw: [u8], mut tags: Vec<u8>, base: u32,
                        mut structures: Vec<u8>) -> bool {
-    let count = u32_le(tags, 12).to_u64()
+    let count = chupa.halo.u32_le(tags, 12).to_u64()
     let (sx, sy, sz) = rm_start_point(tags, base)
     let mut_index: u64 = 0
     let found = false
@@ -114,18 +114,18 @@ fn rm_select_structure(raw: [u8], mut tags: Vec<u8>, base: u32,
         let entry = 36 + i * 32
         if tags[entry] == 114 && tags[entry + 1] == 110 &&
             tags[entry + 2] == 99 && tags[entry + 3] == 115 {
-            let root = rm_offset(tags, base, u32_le(tags, entry + 20), 1456)
+            let root = rm_offset(tags, base, chupa.halo.u32_le(tags, entry + 20), 1456)
             if root == 0xffffffffffffffff { return false }
-            let refs_count = u32_le(tags, root + 1444).to_u64()
+            let refs_count = chupa.halo.u32_le(tags, root + 1444).to_u64()
             if refs_count == 0 { return false }
-            let refs = rm_offset(tags, base, u32_le(tags, root + 1448), refs_count * 32)
+            let refs = rm_offset(tags, base, chupa.halo.u32_le(tags, root + 1448), refs_count * 32)
             if refs == 0xffffffffffffffff { return false }
-            let refs_address = u32_le(tags, root + 1448)
+            let refs_address = chupa.halo.u32_le(tags, root + 1448)
             let candidate: u64 = 0
             while candidate < refs_count {
                 let ref = refs + candidate * 32
-                let off = u32_le(tags, ref).to_u64()
-                let size = u32_le(tags, ref + 4).to_u64()
+                let off = chupa.halo.u32_le(tags, ref).to_u64()
+                let size = chupa.halo.u32_le(tags, ref + 4).to_u64()
                 if size != 0 && off + size <= raw.len() && size <= 0x10000000 {
                     structures.clear()
                     if rm_copy(mut structures, raw, off, size) {
@@ -152,8 +152,8 @@ fn rm_select_structure(raw: [u8], mut tags: Vec<u8>, base: u32,
             }
             if refs_count != 0 {
                 let ref = refs + mut_index * 32
-                let off = u32_le(tags, ref).to_u64()
-                let size = u32_le(tags, ref + 4).to_u64()
+                let off = chupa.halo.u32_le(tags, ref).to_u64()
+                let size = chupa.halo.u32_le(tags, ref + 4).to_u64()
                 structures.clear()
                 if size == 0 || off + size > raw.len() || !rm_copy(mut structures, raw, off, size) {
                     return false
@@ -173,9 +173,9 @@ fn rm_select_structure(raw: [u8], mut tags: Vec<u8>, base: u32,
 fn rm_pick(catalog: [u8]) -> Vec<u8> {
     let empty = Vec.new<u8>()
     if catalog.len() < 56 { return empty }
-    let count = u32_le(catalog, 0)
+    let count = chupa.halo.u32_le(catalog, 0)
     if count == 0 || count > 16 { return empty }
-    let bytes = u32_le(catalog, 12).to_u64()
+    let bytes = chupa.halo.u32_le(catalog, 12).to_u64()
     let payload = 8 + count.to_u64() * 48
     if bytes == 0 || payload + bytes > catalog.len() { return empty }
     let out = Vec.with_capacity<u8>(bytes)
@@ -184,7 +184,7 @@ fn rm_pick(catalog: [u8]) -> Vec<u8> {
     out
 }
 
-fn load_raw_world_assets(bank: SoundBank, map_path: str) -> RawWorldAssets
+fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldAssets
     needs { std.sys.Fs, chupa.halo_banks.ScnHost } {
     let empty = RawWorldAssets { geometry: Vec.new<u8>(), collision: Vec.new<u8>() }
     let raw = bank.data.view_of()
@@ -193,7 +193,7 @@ fn load_raw_world_assets(bank: SoundBank, map_path: str) -> RawWorldAssets
     let tag_len = bank.tag_end - tag_start
     let tags = Vec.with_capacity<u8>(tag_len)
     if !rm_copy(mut tags, raw, tag_start, tag_len) { return empty }
-    let base = if tag_len >= 36 { u32_le(tags, 0) - 36 } else { return empty }
+    let base = if tag_len >= 36 { chupa.halo.u32_le(tags, 0) - 36 } else { return empty }
     let pixels = Vec.with_capacity<u8>(0x40000000)
     if !rm_pixels(raw, mut tags, base, mut pixels) { return empty }
     let structures = Vec.with_capacity<u8>(0x10000000)

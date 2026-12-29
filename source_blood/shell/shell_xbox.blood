@@ -24,23 +24,23 @@ fn start(root: str, world: str, audio_path: str, definitions_path: str,
          raw_map: str, scenario: bool, campaign: bool, menu: bool, smoke: bool, hidden: bool,
          frames: u64, capture: str) -> bool
     needs { std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe,
-            chupa.halo.runtime.MapCompression, chupa.halo_banks.ScnHost, WindowFocus,
+            chupa.halo.MapCompression, chupa.halo_banks.ScnHost, WindowFocus,
             Overlay, chupa.app.AppHost }
     fails { std.sys.IoError } {
     let game = if raw_map.len() != 0 {
-        try { chupa.halo.runtime.open_raw_world(raw_map, campaign)? }
-            catch { chupa.halo.runtime.LoadError.Invalid => return false, _ => ? }
+        try { open_raw_world(raw_map, campaign)? }
+            catch { LoadError.Invalid => return false, _ => ? }
     } else {
-        try { chupa.halo.runtime.open_world(root, world, audio_path, definitions_path, scenario, campaign)? }
-            catch { chupa.halo.runtime.LoadError.Invalid => return false, _ => ? }
+        try { open_world(root, world, audio_path, definitions_path, scenario, campaign)? }
+            catch { LoadError.Invalid => return false, _ => ? }
     }
     let ok = if smoke {
-        if scenario { chupa.halo.runtime.scenario_smoke(mut game)? }
-        else { chupa.halo.runtime.encounter_smoke(mut game)? }
+        if scenario { scenario_smoke(mut game)? }
+        else { encounter_smoke(mut game)? }
     } else {
         let shell = shell_initialize(game, hidden, capture.len() > 0)
         if shell.host == 0 {
-            chupa.halo.runtime.close_world(mut game)
+            close_world(mut game)
             out("native: shell initialization failed\n")?
             return false
         }
@@ -51,7 +51,7 @@ fn start(root: str, world: str, audio_path: str, definitions_path: str,
         shell_dispose(shell)
         success
     }
-    chupa.halo.runtime.close_world(mut game)
+    close_world(mut game)
     if ok && (audio_path.len() > 0 || raw_map.len() > 0) { out("audio: map playback drained\n")? }
     ok
 }
@@ -153,7 +153,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
         else { out("menu: loading ${mut_world} with ${mut_root}\n")? }
     }
     let ok = provide { chupa.platform.GlbHost, std.Unsafe, chupa.app.AppHost,
-                       chupa.halo.runtime.MapCompression, chupa.halo_banks.ScnHost,
+                       chupa.halo.MapCompression, chupa.halo_banks.ScnHost,
                        WindowFocus, Overlay } {
         start(mut_root, mut_world, audio_path, definitions_path, raw_map,
             scenario, campaign, menu, mut_smoke, mut_hidden, mut_frames, mut_capture)?

@@ -1,6 +1,11 @@
 Package {
     name: "chupa.halo.classes"
-    version: "0.1.0"
+    version: "0.2.0"
+    deps: [
+        Dep { name: "chupa.engine", source: .Path { path: "../../engine/chupa" }, allow_ffi: true }
+        Dep { name: "chupa.halo.tags", source: .Path { path: "../tag_files" } }
+        Dep { name: "chupa.halo.cache", source: .Path { path: "../cache" } }
+    ]
     ffi: Ffi { symbols: [
         "chupa_blood_halo_sound_file_is_wave",
         "chupa_blood_halo_sound_file_wave_info_get",
@@ -246,5 +251,6 @@ Package {
         "chupa_blood_halo_sound_dsound_permutation_in_tags",
         "chupa_blood_halo_sound_dsound_channel_packet_plan",
         "chupa_blood_halo_sound_scenery_new",
-    ] }
+        "compression_decode_buffer",
+    ], common: Link { libs: ["compression"] } }
 }

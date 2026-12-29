@@ -13,20 +13,24 @@ formats at their boundaries only.
   `shell/shell.blood` owns platform initialization and disposal. The same
   `main/main.blood` loop drives menu and gameplay. On map changes only the
   scene-bound renderer is replaced; the SDL window and audio device stay open.
-- `port_blood/macos/` links the platform backends, not C gameplay. The
-  transitional UI and HUD are still in `native/frontend.blood`; the shell
-  is not yet a complete implementation of the original C initialization path.
-- `runtime/` (`chupa.halo.runtime`) is a separate game library. Its
-  `assets/`, `gameplay/`, `render/` and `sound/` directories are part of that
-  package. Both entry paths use `open_world`, `advance` and `close_world`.
-  Failed loads free the GLB arena before returning. Presentation devices
-  close before the app releases the world.
-- Both packages consume `chupa.engine` and `chupa.app`. The runtime also
-  consumes `chupa.halo.objects` (`gameplay/objects/storage/`), `chupa.halo.classes`
-  (`sound/classes/`), `chupa.halo.focus` (`camera/focus/`), `chupa.halo.cache`
-  (`assets/cache/`) and `chupa.halo.tags` (`tags/`). The legacy ABI wrappers
-  for tag policies live separately in `adapters/tags.blood`. The executable is the root
-  `chupa.halo` package, not a separate app package.
+- `port_blood/macos/` links the platform backends, not C gameplay. Menu page
+  state, input edges and HUD layout live in `interface/` (`ui_widget*.blood`,
+  `interface.blood`, `hud_draw.blood`); the shell is not yet a complete
+  implementation of the original C initialization path.
+- The root package (`chupa.halo`) owns `shell/`, `main/`, `game/`, `input/`,
+  `scenario/`, `render/`, `interface/`, `objects/` (top-level), and the
+  remaining game modules. `main/world.blood` owns world loading, teardown,
+  scenario restart and raw-map asset assembly. Both entry paths use
+  `open_world`, `advance` and `close_world`. Failed loads free the GLB arena
+  before returning. Presentation devices close before the app releases the
+  world.
+- The root package consumes `chupa.engine` and `chupa.app`, plus the
+  `chupa.halo.objects` (`objects/storage/`), `chupa.halo.classes` (`sound/`),
+  `chupa.halo.focus` (`camera/focus/`), `chupa.halo.cache` (`cache/`),
+  `chupa.halo.tags` (`tag_files/`) and `chupa_halo_banks`
+  (`port/linux/game/v5/`) subpackages. `sound/` also owns the app sound bank,
+  scene and Xbox map reader. The legacy ABI wrappers for tag policies live
+  separately in `adapters/tags.blood`.
 
 ## Dependency and ownership contracts
 
@@ -36,12 +40,12 @@ formats at their boundaries only.
   must consume the same gameplay events as interactive play.
 - **World:** map-scoped immutable geometry, collision, spawn points, definitions
   and samples. Runtime IDs index validated resources, never tag addresses.
-  `runtime/world.blood` initializes the original object arena sizes, header
+  `main/world.blood` initializes the original object arena sizes, header
   datum pool and block pool, and discards them on load failure or shutdown.
   A render instance is not a game object. The original object-header block
   allocation and scenario name ownership are ported in
-  `gameplay/objects/storage/object_map.blood`, including shrink/grow relocation.
-  `runtime/assets/object_definitions.blood` reads the verified full offline
+  `objects/storage/object_map.blood`, including shrink/grow relocation.
+  `objects/object_catalog.blood` reads the verified full offline
   object catalog emitted from tag data; it does not invent game fields.
   `--object-catalog PATH` loads and validates it during `open_world`, and an
   invalid catalog rejects the world before any devices open. It has no effect
@@ -66,7 +70,7 @@ formats at their boundaries only.
   `sound_mix` → bounded stereo S16 blocks at 44100 Hz. The original preview
   dispatches pickup, shot, empty and hit as independent synchronous calls in
   that order, with pickup/hit messages before their sound. There is no shared
-  gameplay bus in the reference to replace that order. `runtime/events.blood`
+  gameplay bus in the reference to replace that order. `game/events.blood`
   owns this dispatch; both smoke and interactive play call the same tick path.
   Reachability of simultaneous pickup and shot is preserved rather than forced
   into mutually exclusive cases. A voice borrows a bank
@@ -86,15 +90,15 @@ formats at their boundaries only.
 
 | Area | Usable today | Missing or redundant |
 |---|---|---|
-| `engine/app`, `halo_blood/app`, `halo_blood/runtime` | Blood clock, shared world and tick path, controls, camera and teardown | `halo_blood/main/main.blood` models historical app transitions, not a second entry point. |
-| `engine/platform`, `assets`, `halo_blood/tags` | Catalog validation, bounded world reads, GLB/KTX2, converted CBSP and spawns; tag readers and layout validation | Converted Blood Gulch is not raw `.map` support. Need scenario instantiation, references and external resource resolution, including sound data. |
+| `engine/app`, `main/world.blood`, `game/simulation.blood`, `input/controls.blood`, `render/presentation.blood` | Blood clock, shared world and tick path, controls, camera and teardown | `main/main.blood` models historical app transitions, not a second entry point. |
+| `engine/platform`, `main/raw_map.blood`, `scenario/scenario_xbox.blood`, `tag_files/` | Catalog validation, bounded world reads, GLB/KTX2, converted CBSP, raw-map assembly, scenario starts and placements; tag readers and layout validation | Converted Blood Gulch and raw maps still need full scenario instantiation and external resource resolution, including sound data. |
 | `engine/physics`, `simulation`, `entities` | BSP queries, walker, spawn, pickup, rifle fire, target shield/health and poses; scene handles and datum storage primitives | Single encounter, no general live entity registry. Move Halo-specific encounter rules out of reusable simulation as the world grows. |
-| `halo_blood/gameplay`, `runtime/simulation.blood` | Scenario rifle flight, BSP sweeps and retirement; fall damage and shield recovery | Need live damageable objects, unit hits, seats, driving and vehicle collision. The preview encounter is a converted test fixture, not gameplay-object spawning. |
-| `gameplay/objects/storage` | Converted object type sizes/masks, header allocation blocks, object block references and tracked scenario names | Need tag-backed model registration, full object initialization, placement, object type update hooks and destruction passes to create real gameplay objects. |
-| `engine/audio`, `runtime/sound`, `runtime/assets/sound_map.blood` | Xbox ADPCM block decoding, resampling, bounded priority mixer, persistent overlapping map cues and completion | Optional Xbox Blood Gulch bank (see below); not a general streaming cache or all-map sound system. |
-| `halo_blood/sound`, `assets/cache` | Class tables, permutation rules, fades, obstruction math, prioritization and playback state machines; cache reference rules | `SoundVoiceLive` depends on legacy services. Reuse the rules with bank IDs and native voice ownership, not a parallel DirectSound device, Xbox cache layout or `game_sound.c` adapter. |
-| `engine/render`, `port_blood/macos/render_bridge.blood` | Blood pose/submission validation and Metal presentation | Expand from encounter bindings to world snapshots. `halo_blood/native/host_*` models host policy, not a second platform implementation. |
-| `halo_blood/adapters`, `*_abi.h` | Reference and differential fixtures only | Do not link the entire compatibility package to access one helper. Extract reusable Blood logic into dependency-clean modules first. |
+| `game/simulation.blood`, `game/campaign.blood`, `game/vehicles_weapons.blood`, `game/progression.blood` | Scenario rifle flight, BSP sweeps and retirement; fall damage and shield recovery; campaign actors and vehicle/weapon state | Need live damageable objects, unit hits, seats, driving and vehicle collision. The preview encounter is a converted test fixture, not gameplay-object spawning. |
+| `objects/storage` | Converted object type sizes/masks, header allocation blocks, object block references and tracked scenario names | Need tag-backed model registration, full object initialization, placement, object type update hooks and destruction passes to create real gameplay objects. |
+| `engine/audio`, `sound/sound_bank.blood`, `sound/sound_scene.blood`, `sound/sound_map.blood` | Xbox ADPCM block decoding, resampling, bounded priority mixer, persistent overlapping map cues and completion | Optional Xbox Blood Gulch bank (see below); not a general streaming cache or all-map sound system. |
+| `sound/sound_classes.blood`, `sound/sound_manager.blood`, `cache/` | Class tables, permutation rules, fades, obstruction math, prioritization and playback state machines; cache reference rules | `SoundVoiceLive` depends on legacy services. Reuse the rules with bank IDs and native voice ownership, not a parallel DirectSound device, Xbox cache layout or `game_sound.c` adapter. |
+| `engine/render`, `render/`, `port_blood/macos/render_bridge.blood` | Blood pose/submission validation and Metal presentation | Expand from encounter bindings to world snapshots. `native/host_*` models host policy, not a second platform implementation. |
+| `adapters/`, `*_abi.h` | Reference and differential fixtures only | Do not link the entire compatibility package to access one helper. Extract reusable Blood logic into dependency-clean modules first. |
 
 ## Blood Gulch scenario startup
 
@@ -124,8 +128,9 @@ campaign maps are read from `build/all-maps-bc1-test/source` by default.
 runs the raw campaign map directly when combined with `--play` or `--smoke`.
 The original menu uses `build/bg-demo/standalone/frontend` for its backdrop
 and sounds, and `build/campaign/ui` for cooked original menu pictures.
-`native/frontend.blood` owns input edges, page transitions and HUD layout; the
-host composites the retained canvas in Metal before readback.
+`interface/` owns input edges, page transitions and HUD layout through the
+original UI widget and HUD modules; the host composites the retained canvas in
+Metal before readback.
 
 This is a playable campaign start, not a complete campaign or Slayer match.
 The raw map path uses Blood's existing v5 tag validator, then builds pixel,
@@ -172,7 +177,7 @@ collision and encounter data still come from the converted world package.
   tails are valid, cycles are not. The local Blood Gulch fixture has 899
   indexed permutations. A malformed map or missing required encounter cue
   fails loading instead of falling back to converted clips.
-- `runtime/sound/sound_bank.blood` owns the unpacked map bytes. Playback
+- `sound/sound_bank.blood` owns the unpacked map bytes. Playback
   decodes bounded Xbox ADPCM windows in chain order, not the whole map to
   PCM. Without a sound map the bank holds four converted stereo clips.
   Shutdown fades for 100 ms, drains with a one-second deadline, then releases
@@ -197,9 +202,12 @@ blood build source_blood -o build/chupa-native
 build/chupa-native build/bg-demo/standalone --smoke
 build/chupa-native --smoke --sound-map build/bg-demo/input/bloodgulch.map
 build/chupa-native --smoke --scenario-map build/bg-demo/input/bloodgulch.map
-blood test source_blood/runtime --engine vm
-blood test source_blood/gameplay/objects/storage --engine vm
-blood test source_blood/sound/classes --engine vm
+blood test source_blood/main/preview --engine vm
+blood test source_blood/game --engine vm
+blood test source_blood/input --engine vm
+blood test source_blood/scenario --engine vm
+blood test source_blood/objects/storage --engine vm
+blood test source_blood/sound --engine vm
 .venv/bin/python -m pytest -q tools/test_blood_native.py
 ```
 

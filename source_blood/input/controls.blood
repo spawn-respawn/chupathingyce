@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 // Native input wiring through the reusable chupa.input action map.
 // Raw SDL booleans and axis values from chupa.app.AppInput become actions; the game

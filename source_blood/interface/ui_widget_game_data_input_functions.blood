@@ -217,3 +217,72 @@ test "index filter controller frames and cache slots" {
     let full: [i32; 3] = [11, 22, 33]
     assert ui_widget_cache_free_slot(full) == -1
 }
+
+fn menu_title(page: u32) -> str {
+    if page == MAPS { "Select map" } else if page == SETUP { "Local game" }
+    else if page == HELP { "Controls Setup" } else if page == VIDEO { "Video Setup" }
+    else if page == AUDIO { "Audio Setup" } else if page == NETWORK { "Network Setup" }
+    else if page == ABOUT { "About" } else if page == PROFILE_EDIT { "Edit Profile" }
+    else if page == SETTINGS { "Settings" } else if page == PROFILES { "Profiles" }
+    else if page == PAUSE { "Paused" } else { "Quit game?" }
+}
+
+fn profile_name(index: u32) -> str {
+    if index == 0 { "New001" } else { "New002" }
+}
+
+fn color_name(index: u32) -> str {
+    if index == 0 { "Green" } else if index == 1 { "Red" } else if index == 2 { "Blue" }
+    else if index == 3 { "Yellow" } else if index == 4 { "Purple" } else if index == 5 { "Orange" }
+    else if index == 6 { "Cyan" } else { "White" }
+}
+
+fn menu_row(page: u32, row: u32) -> str {
+    if page == MAPS { return if row == 0 { "Blood Gulch" } else { "Back" } }
+    if page == SETUP { return if row == 0 { "Start game" } else if row == 1 { "Starting point" } else { "Back" } }
+    if page == CONFIRM { return if row == 0 { "Cancel" } else { "Quit to desktop" } }
+    if page == HELP || page == ABOUT { return "Back" }
+    if page == PROFILES {
+        if row == 0 { return "Player 1" } else { return "Create new profile" }
+    }
+    if page == SETTINGS {
+        if row == 0 { return "CHANGE NAME" } else if row == 1 { return "CHANGE COLOR" }
+        else if row == 2 { return "CONTROLS SETUP" } else if row == 3 { return "VIDEO SETUP" }
+        else if row == 4 { return "AUDIO SETUP" } else if row == 5 { return "NETWORK SETUP" }
+        else if row == 6 { return "ADVANCED SETUP" } else if row == 7 { return "ABOUT" }
+        else { return "SAVE CHANGES" }
+    }
+    if page == VIDEO {
+        if row == 0 { return "Field of view" } else if row == 1 { return "V-Sync" }
+        else if row == 2 { return "Display mode" } else { return "Back" }
+    }
+    if page == AUDIO {
+        if row == 0 { return "Master volume" } else if row == 1 { return "Music volume" } else { return "Back" }
+    }
+    if page == NETWORK {
+        if row == 0 { return "Online play" } else if row == 1 { return "Privacy" } else { return "Back" }
+    }
+    if page == PROFILE_EDIT {
+        if row == 0 { return "Profile name" } else if row == 1 { return "Profile color" } else { return "Back" }
+    }
+    if row == 0 { return if page == PAUSE { "Resume" } else { "Play local" } }
+    if row == 1 { return "Controls" }
+    if page == PAUSE && row == 2 { return "End game" }
+    if page == PAUSE { return "Quit" }
+    "Quit"
+}
+
+fn menu_value(ui: UiWidgetMenu, page: u32, row: u32) -> str {
+    if page == VIDEO {
+        if row == 0 { return "${ui.fov}" } else if row == 1 { return if ui.vsync != 0 { "On" } else { "Off" } }
+        else if row == 2 { return if ui.video_mode == 0 { "Fullscreen" } else if ui.video_mode == 1 { "Windowed" } else { "Borderless" } }
+    } else if page == AUDIO {
+        if row == 0 { return "${ui.volume}" } else if row == 1 { return "${ui.music}" }
+    } else if page == NETWORK {
+        if row == 0 { return if ui.online != 0 { "On" } else { "Off" } }
+        else if row == 1 { return if ui.privacy == 0 { "Open" } else if ui.privacy == 1 { "Friends" } else { "Invite only" } }
+    } else if page == PROFILE_EDIT {
+        if row == 0 { return profile_name(ui.profile) } else if row == 1 { return color_name(ui.color) }
+    }
+    ""
+}

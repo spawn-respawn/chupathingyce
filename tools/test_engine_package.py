@@ -43,19 +43,25 @@ def test_native_consumer_keeps_legacy_halo_out_of_runtime():
         package = (halo / folder / "package.blood").read_text(encoding="utf-8")
         return dict(re.findall(r'Dep \{ name: "([^"]+)", source: \.Path \{ path: "([^"]+)"', package))
 
-    engine = {"chupa.engine": "../../../engine/chupa", "chupa.app": "../../../engine/app"}
-    assert dependencies("app") == {**engine, "chupa.halo.runtime": "../runtime"}
-    objects = "gameplay/objects/storage"
-    assert dependencies("runtime") == {
-        **engine,
-        "chupa.halo.classes": "../sound/classes",
-        "chupa.halo.objects": f"../{objects}",
+    assert dependencies("sound") == {
+        "chupa.engine": "../../engine/chupa",
+        "chupa.halo.tags": "../tag_files",
+        "chupa.halo.cache": "../cache",
     }
-    assert dependencies(objects) == {"chupa.engine": "../../../../../engine/chupa"}
-    assert dependencies(".")["chupa.halo.objects"] == objects
-    assert dependencies("sound/classes") == {}
-    assert dependencies(".")["chupa.halo.classes"] == "sound/classes"
-    for folder in ("runtime", "sound/classes", objects):
+    objects = "objects/storage"
+    assert dependencies(objects) == {"chupa.engine": "../../../engine/chupa"}
+    assert dependencies("cache") == {}
+    assert dependencies("tag_files") == {}
+    root = dependencies(".")
+    assert root["chupa.engine"] == "../engine/chupa"
+    assert root["chupa.app"] == "../engine/app"
+    assert root["chupa.halo.objects"] == objects
+    assert root["chupa.halo.classes"] == "sound"
+    assert root["chupa.halo.focus"] == "camera/focus"
+    assert root["chupa.halo.cache"] == "cache"
+    assert root["chupa.halo.tags"] == "tag_files"
+    assert root["chupa_halo_banks"] == "port/linux/game/v5"
+    for folder in ("cache", "tag_files", objects, "camera/focus"):
         for source in (halo / folder).rglob("*.blood"):
             assert "@export(" not in source.read_text(encoding="utf-8"), source
 

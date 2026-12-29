@@ -68,7 +68,7 @@ allocator-free Blood modules for game-layer work:
   conversion, visibility, optional skin pose pointer), bulk pose collection,
   and rigid attachment to an animated joint (`scene_animation_attachment`).
 
-`source_blood/runtime` uses the game-layer modules directly: input actions,
+`source_blood` uses the game-layer modules directly: input actions,
 single-stream mixer playback/resampling with simultaneous cues mixed into one
 buffer, scene-graph camera hierarchy and asset graph validation. Gameplay
 input uses the original action mapping; the preview has no synthetic scripted

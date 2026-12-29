@@ -5375,14 +5375,14 @@
         "source/render/triangle_strips.h": "ad6ad67a8ab70b9558763e5dd4b73efc3f465bc9"
       }
     },
-    "source_blood/runtime/assets/binary.blood": {
+    "source_blood/tag_files/binary.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/runtime/assets/encounter.blood": {
+    "source_blood/main/preview/encounter_sim.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5395,7 +5395,7 @@
         "source/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
       }
     },
-    "source_blood/runtime/assets/object_definitions.blood": {
+    "source_blood/objects/object_catalog.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -5406,7 +5406,7 @@
         "tools/halo_objects.py": "d7b21c6f366ab5a0b41924a4ec3f3b0af2a5f4fe"
       }
     },
-    "source_blood/runtime/assets/scenario.blood": {
+    "source_blood/scenario/scenario_xbox.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5419,14 +5419,14 @@
         "source/game/game_engine.c": "199d62c1df1150b9b2a18c208b0a0e9fb0ad3ff7"
       }
     },
-    "source_blood/runtime/assets/sound_map.blood": {
+    "source_blood/sound/sound_map.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/runtime/events.blood": {
+    "source_blood/game/events.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5437,21 +5437,14 @@
         "source/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
       }
     },
-    "source_blood/runtime/gameplay/controls.blood": {
+    "source_blood/input/controls.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/runtime/package.blood": {
-      "kind": "package",
-      "status": "package",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "source_blood/runtime/render/presentation.blood": {
+    "source_blood/render/presentation.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5464,7 +5457,7 @@
         "source/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
       }
     },
-    "source_blood/runtime/simulation.blood": {
+    "source_blood/game/simulation.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5477,7 +5470,7 @@
         "source/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
       }
     },
-    "source_blood/runtime/smoke.blood": {
+    "source_blood/main/smoke.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5490,7 +5483,7 @@
         "source/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
       }
     },
-    "source_blood/runtime/sound/sound_bank.blood": {
+    "source_blood/sound/sound_bank.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5503,7 +5496,7 @@
         "source/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
       }
     },
-    "source_blood/runtime/sound/sound_scene.blood": {
+    "source_blood/sound/sound_scene.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5516,7 +5509,7 @@
         "source/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
       }
     },
-    "source_blood/runtime/world.blood": {
+    "source_blood/main/world.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7018,7 +7011,7 @@
       "reference": [],
       "pins": {}
     },
-    "source_blood/runtime/assets/raw_map.blood": {
+    "source_blood/main/raw_map.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -7207,28 +7200,28 @@
         "source/game/game_engine.h": "34c9c918793e1a33607e57e8adb8e57a4f3abba9"
       }
     },
-    "source_blood/runtime/assets/placements.blood": {
+    "source_blood/scenario/scenario_placements.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/runtime/campaign.blood": {
+    "source_blood/game/campaign.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/runtime/vehicles_weapons.blood": {
+    "source_blood/game/vehicles_weapons.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/runtime/progression.blood": {
+    "source_blood/game/progression.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -11515,17 +11508,6 @@
       "reference": [],
       "pins": {
         "port_blood/macos/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
-      }
-    },
-    "source_blood/native/frontend.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "source/main/preview/main.c"
-      ],
-      "reference": [],
-      "pins": {
-        "source/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222"
       }
     },
     "source_blood/shell/shell.blood": {

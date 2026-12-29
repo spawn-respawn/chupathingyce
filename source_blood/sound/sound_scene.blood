@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 pub struct SoundScene {
     mixer: chupa.audio.Mixer,

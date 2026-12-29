@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 fn zero_input() -> chupa.simulation.SimInput {
     chupa.simulation.SimInput {
@@ -225,7 +225,7 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
     game.state = result.state
     let rounds = if game.state.encounter.active { game.state.encounter.rounds } else { game.gear.rounds }
     dispatch_tick(mut game.sound, game.bank, game.state.encounter, effects, rounds)?
-    sound_track(mut game.sound, game.bank, result.state, previous, collision)
+    chupa.halo.sound_track(mut game.sound, game.bank, result.state, previous, collision)
     true
 }
 

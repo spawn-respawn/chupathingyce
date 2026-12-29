@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 // The GLB arena and bank live for the whole session. Publish the world only
 // after validating all bindings and successfully settling the player.
@@ -8,9 +8,9 @@ pub struct World {
     objects: chupa.halo.ObjectMap,
     config: chupa.simulation.SimConfig,
     state: chupa.simulation.SimState,
-    bank: SoundBank,
-    sound: SoundScene,
-    definitions: ObjectDefinitions,
+    bank: chupa.halo.SoundBank,
+    sound: chupa.halo.SoundScene,
+    definitions: ObjectCatalog,
     gear: ScenarioGear,
     starts: ScenarioStarts,
     scenario_objects: ScenarioObjects,
@@ -24,7 +24,7 @@ pub struct World {
 pub enum LoadError { Invalid }
 
 pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str, scenario: bool, campaign: bool) -> World needs {
-    std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, MapCompression
+    std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, chupa.halo.MapCompression
 } fails { std.sys.IoError, LoadError } {
     let world_data = try { chupa.platform.load_world_assets(root, world, !scenario)? }
         catch { std.sys.IoError { .. } => fail LoadError.Invalid,
@@ -61,8 +61,8 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         out("native: invalid encounter bindings\n")?
         fail LoadError.Invalid
     }
-    let bank = load_bank(root, audio_path)
-    if (scenario && bank.tags == 0) || (!scenario && !sound_ready(bank)) {
+    let bank = chupa.halo.load_bank(root, audio_path)
+    if (scenario && bank.tags == 0) || (!scenario && !chupa.halo.sound_ready(bank)) {
         out("audio: invalid or incomplete sound bank\n")?
         fail LoadError.Invalid
     }
@@ -95,7 +95,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
     let spawn = if scenario { starts.selected } else { encounter.spawn }
     let spawned = chupa.simulation.sim_spawn(spawns, spawn, walker_config)
     if !spawned.ok { fail LoadError.Invalid }
-    let raw_z = read_f32(spawns, spawn.to_u64() * 28 + 8)
+    let raw_z = chupa.halo.read_f32(spawns, spawn.to_u64() * 28 + 8)
     out("${spawns.len() / 28} scenario starts; #${spawn} at ${spawned.center.x} ${spawned.center.y} ${raw_z}\n")?
     let route: [chupa.simulation.SimPoint; 8] = [
         chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 }; 8
@@ -121,8 +121,8 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         },
         encounter: encounter, waypoint: 0,
     }
-    let definitions = if definitions_path.len() == 0 { object_definitions_empty() }
-        else { load_object_definitions(definitions_path) }
+    let definitions = if definitions_path.len() == 0 { object_catalog_empty() }
+        else { load_object_catalog(definitions_path) }
     if definitions_path.len() != 0 && !definitions.valid {
         out("native: invalid object definitions catalog\n")?
         fail LoadError.Invalid
@@ -163,7 +163,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         campaign_state: campaign_state, vehicles: vehicles, progress: progress,
         spawn_choices: choices, campaign: campaign,
         scene: scene, collision: world_data.collision.into_vec(), config: config, state: state,
-        bank: bank, sound: sound_scene(),
+        bank: bank, sound: chupa.halo.sound_scene(),
     }
     if !settle_player(mut game.state, game.collision.view_of(), game.config) { fail LoadError.Invalid }
     game
@@ -173,10 +173,10 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
 // package. The Blood v5 pipeline builds the same in-memory pixel/structure
 // banks the offline importer would publish.
 pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
-    std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, MapCompression,
+    std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, chupa.halo.MapCompression,
     chupa.halo_banks.ScnHost
 } fails { std.sys.IoError, LoadError } {
-    let bank = load_map_bank(map_path)
+    let bank = chupa.halo.load_map_bank(map_path)
     if bank.tags < 36 || bank.tag_end > bank.data.len() {
         out("native: invalid or missing Xbox map\n")?
         fail LoadError.Invalid
@@ -227,7 +227,7 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
     let spawn = starts.selected
     let spawned = chupa.simulation.sim_spawn(spawns, spawn, walker_config)
     if !spawned.ok { fail LoadError.Invalid }
-    let raw_z = read_f32(spawns, spawn.to_u64() * 28 + 8)
+    let raw_z = chupa.halo.read_f32(spawns, spawn.to_u64() * 28 + 8)
     out("${spawns.len() / 28} scenario starts; #${spawn} at ${spawned.center.x} ${spawned.center.y} ${raw_z}\n")?
     let route: [chupa.simulation.SimPoint; 8] = [
         chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 }; 8
@@ -245,7 +245,7 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         },
         encounter: empty_encounter(), waypoint: 0,
     }
-    let definitions = object_definitions_empty()
+    let definitions = object_catalog_empty()
     let objects = chupa.halo.objects_initialize()
     if !chupa.halo.objects_initialize_for_new_map(mut objects) { fail LoadError.Invalid }
     let scenario_objects = empty_scenario_objects()
@@ -292,7 +292,7 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         campaign_state: campaign_state, vehicles: vehicles, progress: progress,
         spawn_choices: choices, campaign: campaign,
         scene: scene, collision: assets.collision, config: config, state: state,
-        bank: bank, sound: sound_scene(),
+        bank: bank, sound: chupa.halo.sound_scene(),
     }
     if !settle_player(mut game.state, game.collision.view_of(), game.config) { fail LoadError.Invalid }
     game
@@ -342,8 +342,8 @@ pub fn restart_scenario(mut game: World, choice: u64) -> bool {
     if game.campaign {
         game.progress = start_progress(game.progress.level)
     } else { game.progress = empty_progress() }
-    game.sound = sound_scene()
-    sound_begin(mut game.sound, game.bank)
+    game.sound = chupa.halo.sound_scene()
+    chupa.halo.sound_begin(mut game.sound, game.bank)
     true
 }
 

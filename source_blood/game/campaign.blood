@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 // Campaign encounter, squad, actor and script runtime decoded from the
 // scenario tag. Encounters wake when the player enters their radius; squads
@@ -33,7 +33,7 @@ pub struct AiEncounter {
 }
 
 @derive(Copy)
-pub struct HsScript {
+pub struct CampaignScript {
     name_hash: u32,
     script_type: i16,
     started: bool,
@@ -42,7 +42,7 @@ pub struct HsScript {
 pub struct CampaignState {
     encounters: Vec<AiEncounter>,
     actors: Vec<AiActor>,
-    scripts: Vec<HsScript>,
+    scripts: Vec<CampaignScript>,
     globals: u32,
     ticks: u32,
     shots: u32,
@@ -53,7 +53,7 @@ pub struct CampaignState {
 pub fn empty_campaign() -> CampaignState {
     CampaignState {
         encounters: Vec.new<AiEncounter>(), actors: Vec.new<AiActor>(),
-        scripts: Vec.new<HsScript>(), globals: 0, ticks: 0,
+        scripts: Vec.new<CampaignScript>(), globals: 0, ticks: 0,
         shots: 0, kills: 0, script_ticks: 0,
     }
 }
@@ -84,20 +84,20 @@ pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
     let layout = chupa.halo.tag_validation_layout_xbox(tags.len().to_u32())
     if chupa.halo.tag_runtime_header_validate(tags, base, base, tags.len().to_u32(),
         chupa.halo.CACHE_FILES_TAG_CACHE_SIZE, layout) != chupa.halo.TAG_RUNTIME_OK { return false }
-    let count = u32_le(tags, 12).to_u64()
-    let entry = resolve_tag(tags, 36, count, u32_le(tags, 4), chupa.halo.TAG_RUNTIME_SCENARIO_GROUP)
+    let count = chupa.halo.u32_le(tags, 12).to_u64()
+    let entry = chupa.halo.resolve_tag(tags, 36, count, chupa.halo.u32_le(tags, 4), chupa.halo.TAG_RUNTIME_SCENARIO_GROUP)
     if entry == 0 { return false }
-    let address = u32_le(tags, entry + 20)
+    let address = chupa.halo.u32_le(tags, entry + 20)
     if address < base { return false }
     let root = (address - base).to_u64()
     if root + 1456 > tags.len() { return false }
     // AI actor palette and encounters.
-    let palette_count = u32_le(tags, root + 1056).to_u64()
+    let palette_count = chupa.halo.u32_le(tags, root + 1056).to_u64()
     let palette = if palette_count == 0 { 0 } else {
         scenario_offset(tags, root + 1060, palette_count * 16)
     }
     if palette_count != 0 && palette == 0 { return false }
-    let encounters = u32_le(tags, root + 1068).to_u64()
+    let encounters = chupa.halo.u32_le(tags, root + 1068).to_u64()
     let rows = if encounters == 0 { 0 } else {
         scenario_offset(tags, root + 1072, encounters * 176)
     }
@@ -105,8 +105,8 @@ pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
     let ei: u64 = 0
     while ei < encounters {
         let e = rows + ei * 176
-        let team = sound_u16(tags, e + 36).to_i32().to_i16()
-        let squad_count = u32_le(tags, e + 128).to_u64()
+        let team = chupa.halo.sound_u16(tags, e + 36).to_i32().to_i16()
+        let squad_count = chupa.halo.u32_le(tags, e + 128).to_u64()
         let squads = if squad_count == 0 { 0 } else {
             scenario_offset(tags, e + 132, squad_count * 232)
         }
@@ -116,7 +116,7 @@ pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
         let si: u64 = 0
         while si < squad_count {
             let s = squads + si * 232
-            let loc_count = u32_le(tags, s + 208).to_u64()
+            let loc_count = chupa.halo.u32_le(tags, s + 208).to_u64()
             let locs = if loc_count == 0 { 0 } else {
                 scenario_offset(tags, s + 212, loc_count * 28)
             }
@@ -125,21 +125,21 @@ pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
             let li: u64 = 0
             while li < loc_count {
                 let loc = locs + li * 28
-                let x = read_f32(tags, loc).to_f64()
-                let y = read_f32(tags, loc + 4).to_f64()
-                let z = read_f32(tags, loc + 8).to_f64()
-                let facing = read_f32(tags, loc + 12)
+                let x = chupa.halo.read_f32(tags, loc).to_f64()
+                let y = chupa.halo.read_f32(tags, loc + 4).to_f64()
+                let z = chupa.halo.read_f32(tags, loc + 8).to_f64()
+                let facing = chupa.halo.read_f32(tags, loc + 12)
                 if !x.is_finite() || !y.is_finite() || !z.is_finite() || !facing.is_finite() {
                     return false
                 }
-                let variant = sound_u16(tags, loc + 24).to_i32().to_i16()
-                let initial_state = sound_u16(tags, loc + 22).to_i32().to_i16()
+                let variant = chupa.halo.sound_u16(tags, loc + 24).to_i32().to_i16()
+                let initial_state = chupa.halo.sound_u16(tags, loc + 22).to_i32().to_i16()
                 let definition_id: u32 = 0xffffffff
                 let hostile = false
                 if palette != 0 && variant >= 0 && variant.to_u64() < palette_count {
                     let palette_entry = palette + variant.to_u64() * 16
-                    definition_id = u32_le(tags, palette_entry + 12)
-                    hostile = variant_hostile(tags, u32_le(tags, palette_entry + 4))
+                    definition_id = chupa.halo.u32_le(tags, palette_entry + 12)
+                    hostile = variant_hostile(tags, chupa.halo.u32_le(tags, palette_entry + 4))
                 }
                 let id = chupa.halo.object_header_new(mut objects, 0xffffffff, 1152)
                 if id == 0xffffffff { return false }
@@ -163,7 +163,7 @@ pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
         ei += 1
     }
     // Scripts and globals tables.
-    let script_count = u32_le(tags, root + 1180).to_u64()
+    let script_count = chupa.halo.u32_le(tags, root + 1180).to_u64()
     let script_rows = if script_count == 0 { 0 } else {
         scenario_offset(tags, root + 1184, script_count * 92)
     }
@@ -171,13 +171,13 @@ pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
     let si2: u64 = 0
     while si2 < script_count {
         let row = script_rows + si2 * 92
-        let kind = sound_u16(tags, row + 32).to_i32().to_i16()
-        out.scripts.push(HsScript {
+        let kind = chupa.halo.sound_u16(tags, row + 32).to_i32().to_i16()
+        out.scripts.push(CampaignScript {
             name_hash: name_hash(tags, row, 32), script_type: kind, started: false,
         })
         si2 += 1
     }
-    let global_count = u32_le(tags, root + 1192).to_u64()
+    let global_count = chupa.halo.u32_le(tags, root + 1192).to_u64()
     if global_count > 1024 || (global_count != 0 &&
         scenario_offset(tags, root + 1196, global_count * 92) == 0) { return false }
     out.globals = global_count.to_u32()

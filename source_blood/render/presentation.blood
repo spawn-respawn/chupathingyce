@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 fn to_sub_scene(scene: chupa.platform.GlbScene) -> chupa.render.SubScene {
     let streams: [chupa.render.SubStream; 10] =

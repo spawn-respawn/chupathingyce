@@ -5,14 +5,19 @@ Build it with `blood build source_blood -o build/chupa-native`.
 See [independent Blood runtime](RUNTIME.md) for ownership, assets and tests.
 
 - `shell/` owns startup and shutdown. `main/main.blood` drives the shared
-  menu and game loop. Platform files live in `port_blood/macos/`.
-- `runtime/` (`chupa.halo.runtime`) loads the world and runs gameplay, sound
-  and presentation using the reusable Blood engine.
+  menu and game loop; `main/world.blood` loads and disposes the active world.
+  Platform files live in `port_blood/macos/`.
+- `game/`, `scenario/`, `input/`, and `render/` own scenario simulation,
+  campaign state, map loading, input mapping, and presentation. Menu page
+  state and HUD layout live in `interface/`.
 - `objects/storage/` (`chupa.halo.objects`) ports the object-type
   table and live object map/header/block storage and scenario-name policy.
   It has no gameplay-object constructors until their full reference path is
   migrated; preview render instances are not objects.
-- `sound/` (`chupa.halo.classes`) owns the sound policies and their FFI declarations.
+- `sound/` (`chupa.halo.classes`) owns the sound policies, sound bank/scene
+  playback and map tag reader as well as their FFI declarations.
+- `cache/`, `tag_files/`, `camera/focus/`, and `port/linux/game/v5/` provide
+  the cache, tag, focus and bank subpackages consumed by the root package.
 - The root package (`chupa.halo`) builds the executable and contains the
   mirrored policies, historical ABI exports and differential fixtures.
   `source/` remains the original C reference.
@@ -76,7 +81,7 @@ Migrated:
   storage, allocation/resize/delete/compact/rebind and HOB1 shape/offset
   accounting, forest/widget and actor/swarm link validation
   (`state/live_objects.c`, `state/object_checkpoint.inl`).
-- `runtime/assets/object_definitions.blood` — typed reader for the verified
+- `objects/object_catalog.blood` — typed reader for the verified
   full offline object catalog (`tools/halo_objects.py` /
   `object_catalog_full.blood`): object type, definition flags, forced shader
   permutation and named model/animation/collision/effect/physics references.

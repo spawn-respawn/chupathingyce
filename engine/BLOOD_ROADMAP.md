@@ -174,7 +174,7 @@ Documented commands and current performance/size findings remain in [BLOOD.md](B
 The reusable engine is now consumable as the single `chupa.engine` Blood package
 (`engine/chupa`), which depends on every engine subpackage and exposes engine
 identity, a capability mask and the C ABI marker. `source_blood` uses
-it alongside `chupa.app` and `chupa.halo.runtime`. The standalone build is strict:
+it alongside `chupa.app` and its Halo subpackages. The standalone build is strict:
 `tools/engine_build.py` accepts only `engine/` inputs for the engine archive;
 Halo game policy (`source/game`) moved to its own
 `libchupa_halo_blood.a` consumer archive, and the converted shell archive stays
@@ -213,7 +213,7 @@ The reusable host kit (`engine/platform/host_kit.c`, `host_glb.c`, `host_kit.h`,
 file-backed catalog sources; `glb.c` and `port_blood/macos/glb_host.c` reuse
 `host_glb.c`. CI runs the boundary, backend, fallback and ABI checks.
 
-`source_blood/runtime` now consumes the game-layer modules: input mapping, single
+`source_blood` now consumes the game-layer modules: input mapping, single
 mixer stream with clip resampling, scene-graph camera hierarchy, asset-graph
 planning for world blobs. The engine also provides a script VM and dispatch
 router in its own packages; the ported preview controls do not attach it to
@@ -229,7 +229,7 @@ existing `AssetRead` service (`asset_fetch`, `asset_fetch_plan`).
 `engine/script/bindings.blood` binds script variables to a caller-owned game
 state array with linear transforms. `engine/render/scene_pose.blood` adds bulk
 `scene_collect_poses` and `scene_animation_attachment` composing scene world,
-joint model and offset matrices. `source_blood/runtime` mixes simultaneous audio
+joint model and offset matrices. `source_blood` mixes simultaneous audio
 cues through one `chupa.audio` mixer into a single stereo device buffer
 (`sound_mix`). New inline tests cover each path.
 

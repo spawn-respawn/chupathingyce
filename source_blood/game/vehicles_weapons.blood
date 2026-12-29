@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 const MAX_CAMPAIGN_WEAPONS: u32 = 512
 const MAX_VEHICLES: u32 = 128

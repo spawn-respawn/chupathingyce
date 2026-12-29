@@ -1,4 +1,4 @@
-namespace chupa.halo.runtime
+namespace chupa.halo
 
 // Scenario object placements decoded from the retail Xbox scenario tag. All
 // object classes share the same 40-byte datum prefix; each type adds its own
@@ -67,43 +67,43 @@ pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
     let layout = chupa.halo.tag_validation_layout_xbox(tags.len().to_u32())
     if chupa.halo.tag_runtime_header_validate(tags, base, base, tags.len().to_u32(),
         chupa.halo.CACHE_FILES_TAG_CACHE_SIZE, layout) != chupa.halo.TAG_RUNTIME_OK { return false }
-    let count = u32_le(tags, 12).to_u64()
-    let entry = resolve_tag(tags, 36, count, u32_le(tags, 4), chupa.halo.TAG_RUNTIME_SCENARIO_GROUP)
+    let count = chupa.halo.u32_le(tags, 12).to_u64()
+    let entry = chupa.halo.resolve_tag(tags, 36, count, chupa.halo.u32_le(tags, 4), chupa.halo.TAG_RUNTIME_SCENARIO_GROUP)
     if entry == 0 { return false }
-    let address = u32_le(tags, entry + 20)
+    let address = chupa.halo.u32_le(tags, entry + 20)
     if address < base { return false }
     let root = (address - base).to_u64()
     if root + 1456 > tags.len() { return false }
-    let name_count = u32_le(tags, root + 516).to_i32()
+    let name_count = chupa.halo.u32_le(tags, root + 516).to_i32()
     let mut_kind: i16 = 0
     while mut_kind < 12 {
         if placement_valid(mut_kind) {
             let block = placement_offset(mut_kind)
-            let n = u32_le(tags, root + block).to_u64()
+            let n = chupa.halo.u32_le(tags, root + block).to_u64()
             let elem = placement_size(mut_kind)
-            let pal_n = u32_le(tags, root + block + 12).to_u64()
+            let pal_n = chupa.halo.u32_le(tags, root + block + 12).to_u64()
             let rows = if n == 0 { 0 } else { scenario_offset(tags, root + block + 4, n * elem) }
             let palette = if pal_n == 0 { 0 } else { scenario_offset(tags, root + block + 16, pal_n * 48) }
             if (n != 0 && rows == 0) || (pal_n != 0 && palette == 0) || n > 4096 { return false }
             let i: u64 = 0
             while i < n {
                 let row = rows + i * elem
-                let palette_index = sound_u16(tags, row).to_i32().to_i16()
-                let name_index = sound_u16(tags, row + 2).to_i32().to_i16()
-                let flags = sound_u16(tags, row + 4).to_u16()
-                let variant = sound_u16(tags, row + 6).to_i32().to_i16()
-                let x = read_f32(tags, row + 8).to_f64()
-                let y = read_f32(tags, row + 12).to_f64()
-                let z = read_f32(tags, row + 16).to_f64()
-                let yaw = read_f32(tags, row + 20)
-                let pitch = read_f32(tags, row + 24)
-                let roll = read_f32(tags, row + 28)
-                let bsp = sound_u16(tags, row + 32).to_u16()
+                let palette_index = chupa.halo.sound_u16(tags, row).to_i32().to_i16()
+                let name_index = chupa.halo.sound_u16(tags, row + 2).to_i32().to_i16()
+                let flags = chupa.halo.sound_u16(tags, row + 4).to_u16()
+                let variant = chupa.halo.sound_u16(tags, row + 6).to_i32().to_i16()
+                let x = chupa.halo.read_f32(tags, row + 8).to_f64()
+                let y = chupa.halo.read_f32(tags, row + 12).to_f64()
+                let z = chupa.halo.read_f32(tags, row + 16).to_f64()
+                let yaw = chupa.halo.read_f32(tags, row + 20)
+                let pitch = chupa.halo.read_f32(tags, row + 24)
+                let roll = chupa.halo.read_f32(tags, row + 28)
+                let bsp = chupa.halo.sound_u16(tags, row + 32).to_u16()
                 if !x.is_finite() || !y.is_finite() || !z.is_finite() ||
                     !yaw.is_finite() || !pitch.is_finite() || !roll.is_finite() { return false }
                 let definition_id: u32 = 0xffffffff
                 if palette != 0 && palette_index >= 0 && palette_index.to_u64() < pal_n {
-                    definition_id = u32_le(tags, palette + palette_index.to_u64() * 48 + 12)
+                    definition_id = chupa.halo.u32_le(tags, palette + palette_index.to_u64() * 48 + 12)
                 }
                 let size = chupa.halo.object_types_info(mut_kind).game_datum_size
                 let id = chupa.halo.object_header_new(mut objects, 0xffffffff, size)
@@ -111,8 +111,8 @@ pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
                 if name_index >= 0 && name_index.to_i32() < name_count {
                     chupa.halo.object_claim_scenario_name(mut objects, id, name_index, name_count)
                 }
-                let rounds_total = if mut_kind == 2 { sound_u16(tags, row + 72).to_i32().to_i16() } else { 0 }
-                let rounds_loaded = if mut_kind == 2 { sound_u16(tags, row + 74).to_i32().to_i16() } else { 0 }
+                let rounds_total = if mut_kind == 2 { chupa.halo.sound_u16(tags, row + 72).to_i32().to_i16() } else { 0 }
+                let rounds_loaded = if mut_kind == 2 { chupa.halo.sound_u16(tags, row + 74).to_i32().to_i16() } else { 0 }
                 out.items.push(ScenarioObject {
                     object_type: mut_kind, palette_index: palette_index,
                     name_index: name_index, placement_flags: flags, variant: variant,

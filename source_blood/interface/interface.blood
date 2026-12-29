@@ -220,3 +220,220 @@ test "interface text mode and bitmap quad vertices" {
     assert interface_bitmap_color(2.0) == 0xFFFFFFFF
     assert interface_bitmap_color(-1.0) == 0x00FFFFFF
 }
+
+// The platform rasterizes the retained canvas. Interface pages use the original
+// Chupathingy/CE menu artwork converted from ui.map and port/assets/menus;
+// page state, hit testing and HUD values remain Blood-owned.
+extern service Overlay {
+    fn layout(mut rows: [u32]) -> bool = "blood_ui_layout"
+    fn begin(renderer: u64) -> bool = "blood_ui_begin"
+    fn rect(x: u32, y: u32, w: u32, h: u32, rgba: u32) -> () = "blood_ui_rect"
+    fn text(x: u32, y: u32, size: u32, rgba: u32, bytes: [u8]) -> () = "blood_ui_text"
+    fn image(x: u32, y: u32, w: u32, h: u32, path: [u8]) -> bool = "blood_ui_image"
+    fn image_region(x: u32, y: u32, w: u32, h: u32,
+                    sx: u32, sy: u32, sw: u32, sh: u32, path: [u8]) -> bool = "blood_ui_image_region"
+    fn mask(x: u32, y: u32, w: u32, h: u32, sx: u32, sy: u32, sw: u32, sh: u32,
+            rgba: u32, path: [u8]) -> bool = "blood_ui_mask"
+    fn end(renderer: u64) -> bool = "blood_ui_end"
+    fn pointer(host: u64, mut state: [u32]) -> () = "blood_ui_pointer"
+    fn mouse_mode(host: u64, relative: bool) -> bool = "blood_ui_mouse_mode"
+}
+
+fn label(x: u32, y: u32, size: u32, color: u32, text: str) needs { Overlay } {
+    Overlay.text(x, y, size, color, std.bytes.of_str(text))
+}
+
+fn native_header(page: u32) -> str {
+    let dir = "port/assets/menus/ce/shell/main_menu/settings_select/player_setup/player_profile_edit"
+    if page == HELP { "${dir}/controls_setup/header_profile_controls_settings__0.png" }
+    else if page == AUDIO { "${dir}/audio_settings/header_profile_audio_settings__0.png" }
+    else if page == VIDEO { "${dir}/video_settings/header_profile_video_settings__0.png" }
+    else if page == NETWORK { "${dir}/network_setup/header_profile_network_settings__0.png" }
+    else if page == PROFILES { "port/assets/menus/ce/shell/main_menu/player_profiles_select/header_select_profile__0.png" }
+    else { "${dir}/header_edit_profile_settings__0.png" }
+}
+
+fn subpage_canvas(renderer: u64, ui: UiWidgetMenu, page: u32) -> bool needs { Overlay } {
+    let dir = "port/assets/menus/ce/shell/bitmaps"
+    let _ = Overlay.image_region(0, 0, 1280, 720, 0, 0, 16, 1920, std.bytes.of_str("${dir}/gradient__0.png"))
+    // Sample the visible part of each padded texture, rather than scaling the padding.
+    let _ = Overlay.image_region(213, 17, 768, 89, 0, 0, 2048, 236, std.bytes.of_str(native_header(page)))
+    let _ = Overlay.image_region(573, 117, 480, 543, 0, 0, 1280, 1448, std.bytes.of_str("${dir}/list_field__0.png"))
+    let i: u32 = 0
+    while i < rows(page) {
+        let r = widget_bounds(ui, i)
+        let y = r.y
+        let focus = ui.row == i
+        if focus {
+            let tile = if i == 0 { "list_item_bkd_top" } else { "list_item_bkd" }
+            let path = if page == SETTINGS && i == 8 { "port/assets/menus/chupathingy/settings/list_item_bkd_bottom__1.png" }
+                else { "${dir}/${tile}__1.png" }
+            let _ = Overlay.image_region(r.x, y, r.w, r.h, 0, 0, r.sw, r.sh, std.bytes.of_str(path))
+        }
+        let text = if page == PROFILES && i == 0 { profile_name(ui.profile) }
+            else if page == HELP { "Back" } else { menu_row(page, i) }
+        label(r.x + r.tx, y + r.ty, 25, if focus { 0xd5d5d5ff } else { 0x2896ffff }, text)
+        if menu_value_row(page, i) { label(449, y + 10, 19, 0xcfe6ffff, menu_value(ui, page, i)) }
+        i += 1
+    }
+    if page == SETTINGS {
+        let help = ["Rename this profile.", "Change multiplayer color.", "Configure controls.",
+            "Change video settings.", "Change audio settings.", "Change network settings.",
+            "Advanced setup.", "About ChupathingyCE.", "Save profile changes."]
+        Overlay.rect(256, 546, 288, 2, 0x2896ff80)
+        label(608, 435, 25, 0x2896ffff, help[ui.row])
+        label(608, 530, 25, 0x2896ffff, "Current Profile:")
+        label(819, 530, 25, 0xd5d5d5ff, profile_name(ui.profile))
+    } else if page == PROFILES {
+        label(610, 141, 25, 0x2896ffff, "HALO PROFILE")
+        label(790, 181, 28, 0x2896ffff, profile_name(ui.profile))
+        label(742, 219, 22, 0x2896ffff, "Color: ${color_name(ui.color)}")
+        label(610, 449, 23, 0x2896ffff, "Choose a profile.")
+    }
+    if page == HELP {
+        let keys = ["W A S D", "Mouse", "Space", "E", "Left click", "Esc"]
+        let actions = ["Move", "Look", "Jump", "Pick up weapon", "Fire", "Pause / back"]
+        let j: u64 = 0
+        while j < 6 {
+            let y = 205 + j.to_u32() * 38
+            label(600, y, 18, 0x79deffff, keys[j])
+            label(790, y, 18, 0xffffffff, actions[j])
+            j += 1
+        }
+        label(600, 465, 16, 0x9cd3f4ff, "Keyboard and mouse")
+    } else if page == ABOUT {
+        label(600, 205, 20, 0xffffffff, "ChupathingyCE")
+        label(600, 240, 18, 0xb9dcffff, "Built on the Halo decompilation")
+        label(600, 270, 18, 0xb9dcffff, "Interface: Cyborg Interface Gothic")
+        label(600, 300, 18, 0xb9dcffff, "Copyright 2026 The Chupathingy contributors")
+    } else if page == PROFILE_EDIT {
+        label(600, 205, 18, 0xb9dcffff, "Current Profile: ${profile_name(ui.profile)}")
+        label(600, 240, 18, 0xb9dcffff, "Multiplayer Color: ${color_name(ui.color)}")
+        label(600, 290, 16, 0x9cd3f4ff, "Left / Right or A to change")
+    } else if page == VIDEO {
+        let mode = if ui.video_mode == 0 { "Fullscreen" } else if ui.video_mode == 1 { "Windowed" } else { "Borderless" }
+        label(600, 205, 18, 0xb9dcffff, "Resolution and field of view")
+        label(600, 240, 18, 0xb9dcffff, "Display mode: ${mode}")
+        label(600, 275, 16, 0x9cd3f4ff, "Left / Right to change")
+    } else if page == AUDIO {
+        label(600, 205, 18, 0xb9dcffff, "Master volume: ${ui.volume}")
+        label(600, 240, 18, 0xb9dcffff, "Music volume: ${ui.music}")
+        label(600, 285, 16, 0x9cd3f4ff, "Left / Right to change")
+    } else if page == NETWORK {
+        let online = if ui.online != 0 { "On" } else { "Off" }
+        let privacy = if ui.privacy == 0 { "Open" } else if ui.privacy == 1 { "Friends" } else { "Invite only" }
+        label(600, 205, 18, 0xb9dcffff, "Online play: ${online}")
+        label(600, 240, 18, 0xb9dcffff, "Privacy: ${privacy}")
+        label(600, 285, 16, 0x9cd3f4ff, "Left / Right to change")
+    }
+    label(655, 622, 24, 0x2896ffff, "BKSP =CANCEL     ENTER =SELECT")
+    Overlay.end(renderer)
+    true
+}
+
+fn main_native_canvas(renderer: u64, ui: UiWidgetMenu) -> bool needs { Overlay } {
+    let logo = "port/assets/menus/ce/shell/main_menu/halo_logo__0_3x.png"
+    let _ = Overlay.image(160, 42, 960, 384, std.bytes.of_str(logo))
+    let names: [str; 5] = ["menu_load_campaign", "menu_multiplayer", "menu_profile", "menu_settings", "menu_quit"]
+    let i: u32 = 0
+    while i < 5 {
+        let state: u32 = if ui.row == i { 1 } else { 0 }
+        let path = "port/assets/menus/ce/shell/main_menu/${names[i]}__${state}.png"
+        let r = widget_bounds(ui, i)
+        if !Overlay.image_region(r.x, r.y, r.w, r.h, 0, 0, r.sw, r.sh, std.bytes.of_str(path)) {
+            label(r.x + 20, r.y + 8, 28, if ui.row == i { 0xffffffff } else { 0x2e8bffff }, menu_row(HOME, i))
+        }
+        i += 1
+    }
+    Overlay.end(renderer)
+    true
+}
+
+fn menu_canvas(renderer: u64, ui: UiWidgetMenu, folder: str, art: str, spawn: u32) -> bool needs { Overlay } {
+    if !Overlay.begin(renderer) { return false }
+    let page = ui.page
+    if page == HOME {
+        let space = std.path.join(folder, "space.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(space)) {
+            Overlay.rect(0, 0, 1280, 720, 0x010919ff)
+        }
+        return main_native_canvas(renderer, ui)
+    }
+    if page == PROFILES || page == SETTINGS || page == HELP || page == VIDEO || page == AUDIO ||
+        page == NETWORK || page == ABOUT || page == PROFILE_EDIT {
+        let _ = Overlay.image(0, 0, 1280, 720, std.bytes.of_str(std.path.join(folder, "space.png")))
+        return subpage_canvas(renderer, ui, page)
+    }
+    if page == CAMPAIGN {
+        let campaign = std.path.join(art, "campaign_${ui.level}.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(campaign)) {
+            Overlay.rect(0, 0, 1280, 720, 0x010919ff)
+        }
+        if ui.unavailable {
+            label(510, 660, 18, 0xffbd89ff, "This campaign level is not converted.")
+        }
+        Overlay.end(renderer)
+        return true
+    }
+    if page == MAPS {
+        let maps = std.path.join(art, "mp_select_${ui.level}.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(maps)) {
+            Overlay.rect(0, 0, 1280, 720, 0x010919ff)
+        }
+        if ui.unavailable {
+            label(510, 660, 18, 0xffbd89ff, "This local map is not available.")
+        }
+        Overlay.end(renderer)
+        return true
+    }
+    if page == CONFIRM {
+        let space = std.path.join(folder, "space.png")
+        let _ = Overlay.image(0, 0, 1280, 720, std.bytes.of_str(space))
+        let quit = std.path.join(folder, "quit.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(quit)) {
+            Overlay.rect(0, 0, 1280, 720, 0x010919ff)
+        }
+        Overlay.end(renderer)
+        return true
+    }
+    let paused = page == PAUSE
+    if !paused {
+        let sky = std.path.join(folder, "space.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(sky)) { Overlay.rect(0, 0, 1280, 720, 0x09263fc0) }
+    }
+    Overlay.rect(0, 0, 1280, 720, if paused { 0x020d1eb0 } else { 0x01091938 })
+    Overlay.rect(64, 54, 502, 608, 0x041124c9)
+    Overlay.rect(64, 54, 502, 2, 0x69cfffb0)
+    let logo = std.path.join(folder, "logo.png")
+    if !Overlay.image(92, 84, 446, 112, std.bytes.of_str(logo)) { label(98, 100, 58, 0xd9f7ffff, "HALO") }
+    label(98, 231, 36, 0xedfaffff, menu_title(page))
+    Overlay.rect(96, 286, 438, 1, 0x67c8ff80)
+    let i: u32 = 0
+    while i < rows(page) {
+        let y = 312 + i * 58
+        let current = ui.row == i
+        if current {
+            Overlay.rect(92, y, 446, 51, 0x226aa5ca)
+            Overlay.rect(92, y, 4, 51, 0x8eefffff)
+        }
+        label(116, y + 10, 24, if current { 0xffffffff } else { 0xa3c6e7ff }, menu_row(page, i))
+        if page == SETUP && i == 1 { label(421, y + 12, 21, 0xcaf5ffff, "<  ${spawn}  >") }
+        i += 1
+    }
+    label(98, 603, 16, 0x9cd3f4ff, "Arrows to move     Enter to select     Esc to go back")
+    if page == HELP {
+        Overlay.rect(650, 227, 530, 346, 0x041124de)
+        label(684, 255, 18, 0x79deffff, "KEYBOARD  /  MOUSE")
+        let keys = ["W A S D", "Mouse", "Space", "E", "Left click", "Esc"]
+        let actions = ["Move", "Look", "Jump", "Pick up rifle", "Fire", "Pause or resume"]
+        let j: u64 = 0
+        while j < 6 {
+            let y = 303 + j.to_u32() * 40
+            label(684, y, 20, 0xc2eaffff, keys[j])
+            label(885, y, 20, 0xffffffff, actions[j])
+            j += 1
+        }
+    }
+    Overlay.end(renderer)
+    true
+}
