@@ -164,15 +164,6 @@ pub fn ce_installer_is_installer_result(import_open_ok: bool,
     import_open_ok && cabinet_found
 }
 
-// ce_installer_extract_result: whether extraction succeeded after opening
-// the import. Without a cabinet the call reports the not-an-installer line.
-pub fn ce_installer_extract_result(import_open: bool, cabinet_found: bool,
-                                   extract_ok: bool, error_size: i32) -> i32 {
-    if !import_open || error_size <= 0 { return 0 }
-    if !cabinet_found { return 0 }
-    if extract_ok { 1 } else { 0 }
-}
-
 // ce_installer_extract_plan: the full outcome of ce_installer_extract_maps:
 // a failed open returns 0 silently; a missing cabinet fails with the
 // installer message; a cabinet logs its map counts and extracts.
@@ -342,11 +333,8 @@ test "CE installer open and extraction outcomes" {
     assert !ce_installer_is_installer_result(false, true)
     assert !ce_installer_is_installer_result(true, false)
 
-    assert ce_installer_extract_result(false, true, true, 64) == 0
-    assert ce_installer_extract_result(true, false, true, 64) == 0
-    assert ce_installer_extract_result(true, true, true, 64) == 1
-    assert ce_installer_extract_result(true, true, false, 64) == 0
-    assert ce_installer_extract_result(true, true, true, 0) == 0
+    assert ce_cabinet_offset(true, 10, 100) is .Some(10)
+    assert ce_cabinet_offset(true, 100, 100) is .None
 
     let missing = ce_installer_extract_plan(true, false, 0, 0, "maps_ce",
         false)
