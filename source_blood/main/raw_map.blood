@@ -5,8 +5,23 @@ namespace chupa.halo
 // sound_map.blood, then assemble the same pixel and structure banks the
 // importer would create, in Blood memory. No per-map converted files needed.
 struct RawWorldAssets {
+    tags: Vec<u8>,
+    pixels: Vec<u8>,
+    structures: Vec<u8>,
     geometry: Vec<u8>,
     collision: Vec<u8>,
+}
+
+@derive(Copy)
+struct RawModelBinding {
+    key: u32,
+    first: u32,
+    count: u32,
+}
+
+struct RawModelTable {
+    bindings: Vec<RawModelBinding>,
+    bsp_prims: u32,
 }
 
 fn rm_put32(mut data: Vec<u8>, at: u64, value: u32) {
@@ -186,10 +201,12 @@ fn rm_pick(catalog: [u8]) -> Vec<u8> {
 
 fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldAssets
     needs { std.sys.Fs, chupa.halo_banks.ScnHost } {
-    let empty = RawWorldAssets { geometry: Vec.new<u8>(), collision: Vec.new<u8>() }
+    let empty = RawWorldAssets { tags: Vec.new<u8>(), pixels: Vec.new<u8>(),
+        structures: Vec.new<u8>(), geometry: Vec.new<u8>(), collision: Vec.new<u8>() }
     let raw = bank.data.view_of()
+    if bank.tags < 36 { return empty }
     let tag_start = bank.tags - 36
-    if bank.tags < 36 || tag_start >= bank.tag_end || bank.tag_end > raw.len() { return empty }
+    if tag_start >= bank.tag_end || bank.tag_end > raw.len() { return empty }
     let tag_len = bank.tag_end - tag_start
     let tags = Vec.with_capacity<u8>(tag_len)
     if !rm_copy(mut tags, raw, tag_start, tag_len) { return empty }
@@ -199,17 +216,183 @@ fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldA
     let structures = Vec.with_capacity<u8>(0x10000000)
     if !rm_select_structure(raw, mut tags, base, mut structures) { return empty }
     let tags_view = tags.view_of()
-    let pixels_view = pixels.view_of()
     let structures_view = structures.view_of()
     let none: [u8; 0] = []
-    let scene_size = chupa.halo_banks.bsp_scene_pipeline(tags_view, pixels_view,
+    let scene_size = chupa.halo_banks.live_geometry_pipeline(tags_view,
         structures_view, 2048, mut none)
     if scene_size == 0 || scene_size > 0x20000000 { return empty }
     let geometry = std.Vec.zeroed_u8(scene_size)
-    if chupa.halo_banks.bsp_scene_pipeline(tags_view, pixels_view,
+    if chupa.halo_banks.live_geometry_pipeline(tags_view,
         structures_view, 2048, mut geometry.view_of_mut()) != scene_size { return empty }
     let collision = rm_catalog_collision(tags_view, structures_view)
     if collision.len() == 0 { return empty }
     let _ = map_path
-    RawWorldAssets { geometry: geometry, collision: collision }
+    RawWorldAssets { tags: tags, pixels: pixels, structures: structures,
+        geometry: geometry, collision: collision }
+}
+
+fn rm_push_u32(mut data: Vec<u8>, value: u32) {
+    data.push(value.to_u8())
+    data.push((value >> 8).to_u8())
+    data.push((value >> 16).to_u8())
+    data.push((value >> 24).to_u8())
+}
+
+fn rm_push_f32(mut data: Vec<u8>, value: f32) {
+    rm_push_u32(mut data, std.f32.to_bits(value))
+}
+
+fn rm_render_matrix(position: chupa.simulation.SimPoint,
+    forward: chupa.simulation.SimPoint, up: chupa.simulation.SimPoint) -> [f32; 16] {
+    let lx = up.y * forward.z - up.z * forward.y
+    let ly = up.z * forward.x - up.x * forward.z
+    let lz = up.x * forward.y - up.y * forward.x
+    let tx = position.x * 3.048
+    let ty = position.z * 3.048
+    let tz = -position.y * 3.048
+    // Converted geometry is Y-up, (map x, map z, -map y). The engine basis
+    // rotates that into Z-up renderer axes (map y, map x, map z).
+    let converted: [f32; 16] = [
+        forward.x.to_f32(), forward.z.to_f32(), (-forward.y).to_f32(), 0.0,
+        up.x.to_f32(), up.z.to_f32(), (-up.y).to_f32(), 0.0,
+        (-lx).to_f32(), (-lz).to_f32(), ly.to_f32(), 0.0,
+        tx.to_f32(), ty.to_f32(), tz.to_f32(), 1.0]
+    let out: [f32; 16] = [0.0; 16]
+    let column: u64 = 0
+    while column < 4 {
+        let at = column * 4
+        out[at] = -converted[at + 2]
+        out[at + 1] = converted[at]
+        out[at + 2] = converted[at + 1]
+        out[at + 3] = converted[at + 3]
+        column += 1
+    }
+    out
+}
+
+fn rm_push_instance(mut data: Vec<u8>, primitive: u32, world: [f32; 16]) {
+    rm_push_u32(mut data, primitive)
+    let i: u64 = 0
+    while i < 16 { rm_push_f32(mut data, world[i]); i += 1 }
+}
+
+fn rm_model_table(geometry: [u8]) -> RawModelTable {
+    let bindings = Vec.new<RawModelBinding>()
+    let n = chupa.halo_banks.live_model_binding_count(geometry)
+    let i: u64 = 0
+    while i < n {
+        let row: [u32; 3] = [0; 3]
+        if chupa.halo_banks.live_model_binding(geometry, i, mut row) {
+            bindings.push(RawModelBinding { key: row[0], first: row[1], count: row[2] })
+        }
+        i += 1
+    }
+    RawModelTable { bindings: bindings,
+        bsp_prims: chupa.halo_banks.live_model_bsp_prims(geometry).to_u32() }
+}
+
+fn rm_model_find(table: RawModelTable, key: u32) -> i32 {
+    let i: u64 = 0
+    while i < table.bindings.len() {
+        if table.bindings[i].key == key { return i.to_i32() }
+        i += 1
+    }
+    -1
+}
+
+fn raw_world_scene(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
+    instance_count: u32) -> Vec<u8> needs { chupa.halo_banks.ScnHost } {
+    let empty = Vec.new<u8>()
+    let none: [u8; 0] = []
+    let size = chupa.halo_banks.live_scene_build(tags, pixels, geometry,
+        instances, instance_count, mut none)
+    if size == 0 || size > 0x40000000 { return empty }
+    let scene = std.Vec.zeroed_u8(size)
+    if chupa.halo_banks.live_scene_build(tags, pixels, geometry,
+        instances, instance_count, mut scene.view_of_mut()) != size { return empty }
+    scene
+}
+
+fn raw_world_instances(geometry: [u8], objects: chupa.halo.ObjectMap,
+    object_definitions: ObjectDefinitionTable, mut scenario_objects: ScenarioObjects,
+    mut campaign_state: CampaignState) -> (Vec<u8>, u32, u32) {
+    let table = rm_model_table(geometry)
+    let data = Vec.with_capacity<u8>(8192)
+    let count: u32 = 0
+    let identity: [f32; 16] = [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+        -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+    let p: u32 = 0
+    while p < table.bsp_prims {
+        rm_push_instance(mut data, p, identity)
+        count += 1
+        p += 1
+    }
+    let si: u64 = 0
+    while si < scenario_objects.items.len() {
+        let item = scenario_objects.items[si]
+        let definition = object_definition_table_lookup(object_definitions,
+            item.definition_id.to_i32())
+        if definition.model_index != -1 {
+            let binding_index = rm_model_find(table,
+                definition.model_index.to_u32() & 65535)
+            if binding_index >= 0 {
+                let binding = table.bindings[binding_index.to_u64()]
+                let first = count
+                let position = chupa.halo.object_datum_position(objects, item.object_id)
+                let forward = chupa.halo.object_datum_forward(objects, item.object_id)
+                let up = chupa.halo.object_datum_up(objects, item.object_id)
+                let world = rm_render_matrix(position, forward, up)
+                let k: u32 = 0
+                while k < binding.count {
+                    rm_push_instance(mut data, binding.first + k, world)
+                    count += 1
+                    k += 1
+                }
+                scenario_objects.items[si].instance_first = first
+                scenario_objects.items[si].instance_count = binding.count
+            }
+        }
+        si += 1
+    }
+    let ai: u64 = 0
+    while ai < campaign_state.actors.len() {
+        let actor = campaign_state.actors[ai]
+        if actor.definition.model_index != -1 {
+            let binding_index = rm_model_find(table,
+                actor.definition.model_index.to_u32() & 65535)
+            if binding_index >= 0 {
+                let binding = table.bindings[binding_index.to_u64()]
+                let first = count
+                let forward = chupa.simulation.SimPoint {
+                    x: std.f64.cos(actor.facing.to_f64()),
+                    y: std.f64.sin(actor.facing.to_f64()), z: 0.0 }
+                let up = chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 }
+                let world = rm_render_matrix(actor.initial, forward, up)
+                let k: u32 = 0
+                while k < binding.count {
+                    rm_push_instance(mut data, binding.first + k, world)
+                    count += 1
+                    k += 1
+                }
+                campaign_state.actors[ai].instance_first = first
+                campaign_state.actors[ai].instance_count = binding.count
+            }
+        }
+        ai += 1
+    }
+    if count > 65536 { return (Vec.new<u8>(), 0, table.bsp_prims) }
+    (data, count, table.bsp_prims)
+}
+
+test "object matrix converts map placement into renderer world axes" {
+    let matrix = rm_render_matrix(
+        chupa.simulation.SimPoint { x: 1.0, y: 2.0, z: 3.0 },
+        chupa.simulation.SimPoint { x: 1.0, y: 0.0, z: 0.0 },
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 })
+    assert std.f32.abs(matrix[12] - 2.0f32 * 3.048f32) < 0.0001
+    assert std.f32.abs(matrix[13] - 1.0f32 * 3.048f32) < 0.0001
+    assert std.f32.abs(matrix[14] - 3.0f32 * 3.048f32) < 0.0001
+    assert matrix[0] == 0.0 && matrix[1] == 1.0 && matrix[2] == 0.0
+    assert matrix[4] == 0.0 && matrix[5] == 0.0 && matrix[6] == 1.0
+    assert matrix[8] == -1.0 && matrix[9] == 0.0 && matrix[10] == 0.0
 }

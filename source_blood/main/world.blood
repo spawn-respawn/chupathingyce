@@ -20,6 +20,7 @@ pub struct World {
     progress: CampaignProgress,
     spawn_choices: Vec<u32>,
     campaign: bool,
+    bsp_instances: u32,
 }
 
 pub enum LoadError { Invalid }
@@ -169,7 +170,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         object_definitions: object_definitions, gear: gear,
         starts: starts, scenario_objects: scenario_objects,
         campaign_state: campaign_state, vehicles: vehicles, progress: progress,
-        spawn_choices: choices, campaign: campaign,
+        spawn_choices: choices, campaign: campaign, bsp_instances: 0,
         scene: scene, collision: world_data.collision.into_vec(), config: config, state: state,
         bank: bank, sound: chupa.halo.sound_scene(),
     }
@@ -194,36 +195,12 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         out("native: map assets could not be decoded\n")?
         fail LoadError.Invalid
     }
-    let scene: [chupa.platform.GlbScene; 1] = [chupa.platform.empty_scene()]
-    let no_motion: [chupa.platform.GlbMotion; 0] = []
-    let code = chupa.platform.glb_memory_cscene(assets.geometry.view_of(),
-        mut scene, mut no_motion)
-    if code != 0 {
-        out("native: raw scene load failed (${code})\n")?
-        fail LoadError.Invalid
-    }
-    errdefer chupa.platform.free_scene(scene[0])
-    let counts: [chupa.render.SubCounts; 1] = [
-        chupa.render.SubCounts { instance_count: 0, primitive_count: 0, joints: 0 }
-    ]
-    let skin = chupa.render.SubSkin { vertices: 0, count: 0, joint_count: 0 }
-    if !chupa.render.submission_validate(to_sub_scene(scene[0]), skin, false, mut counts) ||
-        counts[0].instance_count != scene[0].instance_count ||
-        counts[0].primitive_count != scene[0].primitive_count {
-        out("native: invalid scene submission\n")?
-        fail LoadError.Invalid
-    }
-    if scene[0].streams[8].count != 0 && !bindings_valid(scene[0]) {
-        out("native: invalid encounter bindings\n")?
-        fail LoadError.Invalid
-    }
     let gear = empty_gear()
     let starts = ScenarioStarts { records: Vec.new<u8>(), selected: 0, eligible: 0 }
     if !read_scenario_starts(bank.data[bank.tags - 36..bank.tag_end], campaign, mut starts, mut gear) {
         out("native: invalid scenario or no eligible start\n")?
         fail LoadError.Invalid
     }
-    if scene[0].streams[8].count == 0 { gear.rifles.clear() }
     out("scenario: ${gear.rifles.len()} assault rifle placements\n")?
     if !campaign { out("scenario: ${starts.eligible} eligible Slayer starts on BSP 0\n")? }
     let spawns = starts.records[0..starts.records.len()]
@@ -297,12 +274,46 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
             slot += 1
         }
     }
+    let (instances, instance_count, bsp_instances) = raw_world_instances(
+        assets.geometry.view_of(), objects, object_definitions,
+        mut scenario_objects, mut campaign_state)
+    if instance_count == 0 {
+        out("native: no renderable scene instances\n")?
+        fail LoadError.Invalid
+    }
+    out("scene: ${instance_count} model instances from object datums\n")?
+    let scene_data = raw_world_scene(assets.tags.view_of(),
+        assets.pixels.view_of(), assets.geometry.view_of(),
+        instances.view_of(), instance_count)
+    if scene_data.len() == 0 {
+        out("native: raw scene rebuild failed\n")?
+        fail LoadError.Invalid
+    }
+    let scene: [chupa.platform.GlbScene; 1] = [chupa.platform.empty_scene()]
+    let no_motion: [chupa.platform.GlbMotion; 0] = []
+    let code = chupa.platform.glb_memory_cscene(scene_data.view_of(),
+        mut scene, mut no_motion)
+    if code != 0 {
+        out("native: raw scene load failed (${code})\n")?
+        fail LoadError.Invalid
+    }
+    errdefer chupa.platform.free_scene(scene[0])
+    let counts: [chupa.render.SubCounts; 1] = [
+        chupa.render.SubCounts { instance_count: 0, primitive_count: 0, joints: 0 }
+    ]
+    let skin = chupa.render.SubSkin { vertices: 0, count: 0, joint_count: 0 }
+    if !chupa.render.submission_validate(to_sub_scene(scene[0]), skin, false, mut counts) ||
+        counts[0].instance_count != scene[0].instance_count ||
+        counts[0].primitive_count != scene[0].primitive_count {
+        out("native: invalid scene submission\n")?
+        fail LoadError.Invalid
+    }
     let game = World {
         objects: objects, definitions: definitions,
         object_definitions: object_definitions, gear: gear,
         starts: starts, scenario_objects: scenario_objects,
         campaign_state: campaign_state, vehicles: vehicles, progress: progress,
-        spawn_choices: choices, campaign: campaign,
+        spawn_choices: choices, campaign: campaign, bsp_instances: bsp_instances,
         scene: scene, collision: assets.collision, config: config, state: state,
         bank: bank, sound: chupa.halo.sound_scene(),
     }

@@ -571,7 +571,9 @@ fn scn_scan_prims(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
     GlbScan { images: mut_count, programs: mut_programs }
 }
 
-fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8], write: bool) -> u64 needs { ScnHost } {
+fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
+    instance_count: u32, mut out: [u8], write: bool) -> u64 needs { ScnHost } {
+    if instance_count > 65536 || instances.len() < instance_count.to_u64() * 68 { return 0 }
     let info = glb_geometry_info(geometry) ?? return 0
     if tags.len() < 36 || !class_at(tags, 32, 115, 103, 97, 116) { return 0 }
     let tags_base = word(tags, 0) ?? return 0
@@ -602,18 +604,19 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8], write: boo
     let image_offset = index_offset + info.indices.to_u64() * 4
     let program_offset = image_offset + image_count.to_u64() * SCN_IMAGE_BYTES
     let pixel_offset = program_offset + programs.to_u64() * 1808
-    let total = pixel_offset + pixel_total
+    let pixel_total_instances = pixel_total + instance_count.to_u64() * 68
+    let total = pixel_offset + pixel_total_instances
     if total > 0x40000000 { return 0 }
     if !write { return total }
     if out.len() < total { return total }
     if !scn_put_u32(mut out, 0, SCN_MAGIC) ||
-        !scn_put_u32(mut out, 4, 1) ||
+        !scn_put_u32(mut out, 4, if instance_count != 0 { 2 } else { 1 }) ||
         !scn_put_u32(mut out, 8, info.prims) ||
         !scn_put_u32(mut out, 12, info.vertices) ||
         !scn_put_u32(mut out, 16, info.indices) ||
         !scn_put_u32(mut out, 20, image_count) ||
         !scn_put_u32(mut out, 24, programs) ||
-        !scn_put_u32(mut out, 28, 0) ||
+        !scn_put_u32(mut out, 28, instance_count) ||
         !scn_put_u64(mut out, 32, prim_offset) ||
         !scn_put_u64(mut out, 40, vertex_offset) ||
         !scn_put_u64(mut out, 48, index_offset) ||
@@ -742,6 +745,13 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8], write: boo
         cursor += image_bytes[img.to_u64()]
         img += 1
     }
+    if instance_count != 0 {
+        let inst = 0
+        while inst < instance_count.to_u64() * 68 {
+            out[cursor + inst] = instances[inst]
+            inst += 1
+        }
+    }
     total
 }
 
@@ -752,10 +762,22 @@ pub fn ffi_bsp_scene(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) ->
 
 pub fn bsp_scene(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u64 needs { ScnHost } {
     let empty: [u8; 0] = []
-    let required = scn_build(tags, pixels, geometry, mut empty, false)
+    let none: [u8; 0] = []
+    let required = scn_build(tags, pixels, geometry, empty, 0, mut none, false)
     if required == 0 { return 0 }
     if out.len() < required { return required }
-    let written = scn_build(tags, pixels, geometry, mut out, true)
+    let written = scn_build(tags, pixels, geometry, empty, 0, mut out, true)
+    if written != required { return 0 }
+    written
+}
+
+pub fn scene_instances(tags: [u8], pixels: [u8], geometry: [u8],
+    instances: [u8], instance_count: u32, mut out: [u8]) -> u64 needs { ScnHost } {
+    let empty: [u8; 0] = []
+    let required = scn_build(tags, pixels, geometry, instances, instance_count, mut empty, false)
+    if required == 0 { return 0 }
+    if out.len() < required { return required }
+    let written = scn_build(tags, pixels, geometry, instances, instance_count, mut out, true)
     if written != required { return 0 }
     written
 }

@@ -18,6 +18,8 @@ pub struct AiActor {
     cooldown: u32,
     shots: u32,
     object_id: u32,
+    instance_first: u32,
+    instance_count: u32,
 }
 
 @derive(Copy)
@@ -151,6 +153,7 @@ pub fn load_campaign(tags: [u8], mut out: CampaignState) -> bool {
                     initial_state: initial_state, definition: definition[0],
                     hostile: hostile, alerted: false, cooldown: 90,
                     shots: 0, object_id: 0xffffffff,
+                    instance_first: 0, instance_count: 0,
                 })
                 mut_actor_count += 1
                 li += 1
@@ -402,6 +405,7 @@ test "campaign actors spawn on encounter activation and update real objects" {
         facing: 0.0, squad: 0, encounter: 0, initial_state: 0,
         definition: def, hostile: true, alerted: false,
         cooldown: 0, shots: 0, object_id: 0xffffffff,
+        instance_first: 0, instance_count: 0,
     })
     state.encounters.push(AiEncounter {
         squads: 1, actors: 1, active: false, radius: 32.0, team: 1,

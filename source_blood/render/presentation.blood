@@ -100,8 +100,89 @@ pub fn prepare_frame(mut p: Presentation, game: World) -> GameCamera needs { std
     p.camera = view_camera(game.state.player)
     p.objects = live_object_transforms(game.objects,
         game.object_definitions)
-    update_poses(mut p.poses, game.scene[0], game.state, game.gear, p.camera)
+    if game.scene[0].streams[8].count != 0 {
+        update_preview_poses(mut p.poses, game.scene[0], game.state,
+            game.gear, p.camera)
+    } else {
+        update_live_poses(mut p.poses, game)
+    }
     p.camera
+}
+
+fn update_live_poses(mut poses: [chupa.render.SubDrawPose], game: World) {
+    let i: u64 = 0
+    while i < poses.len() {
+        poses[i].hidden = i >= game.bsp_instances.to_u64()
+        poses[i].pose = 0
+        i += 1
+    }
+    let si: u64 = 0
+    while si < game.scenario_objects.items.len() {
+        let item = game.scenario_objects.items[si]
+        if item.instance_count != 0 {
+            let exists = chupa.halo.object_datum_offset(game.objects,
+                item.object_id) != 0
+            let flags = chupa.halo.object_datum_flags(game.objects,
+                item.object_id)
+            let hidden = !exists ||
+                (flags & chupa.halo.OBJECT_FLAG_INVISIBLE) != 0
+            let position = chupa.halo.object_datum_position(game.objects,
+                item.object_id)
+            let forward = chupa.halo.object_datum_forward(game.objects,
+                item.object_id)
+            let up = chupa.halo.object_datum_up(game.objects, item.object_id)
+            let matrix = rm_render_matrix(position, forward, up)
+            let j: u64 = 0
+            while j < item.instance_count.to_u64() {
+                let index = item.instance_first.to_u64() + j
+                if index < poses.len() {
+                    poses[index].hidden = hidden
+                    poses[index].world = chupa.render.Mat4 { m: matrix }
+                }
+                j += 1
+            }
+        }
+        si += 1
+    }
+    let ai: u64 = 0
+    while ai < game.campaign_state.actors.len() {
+        let actor = game.campaign_state.actors[ai]
+        if actor.instance_count != 0 {
+            let exists = actor.object_id != 0xffffffff &&
+                chupa.halo.object_datum_offset(game.objects,
+                    actor.object_id) != 0
+            let alive = exists &&
+                chupa.halo.object_datum_body_vitality(game.objects,
+                    actor.object_id) > 0.0
+            let hidden = !alive
+            if exists {
+                let position = chupa.halo.object_datum_position(game.objects,
+                    actor.object_id)
+                let forward = chupa.halo.object_datum_forward(game.objects,
+                    actor.object_id)
+                let up = chupa.halo.object_datum_up(game.objects,
+                    actor.object_id)
+                let matrix = rm_render_matrix(position, forward, up)
+                let j: u64 = 0
+                while j < actor.instance_count.to_u64() {
+                    let index = actor.instance_first.to_u64() + j
+                    if index < poses.len() {
+                        poses[index].hidden = hidden
+                        poses[index].world = chupa.render.Mat4 { m: matrix }
+                    }
+                    j += 1
+                }
+            } else {
+                let j: u64 = 0
+                while j < actor.instance_count.to_u64() {
+                    let index = actor.instance_first.to_u64() + j
+                    if index < poses.len() { poses[index].hidden = true }
+                    j += 1
+                }
+            }
+        }
+        ai += 1
+    }
 }
 
 fn view_camera(player: chupa.simulation.SimPlayer) -> GameCamera {
@@ -141,7 +222,7 @@ fn make_poses(scene: chupa.platform.GlbScene) -> Vec<chupa.render.SubDrawPose>
     poses
 }
 
-fn update_poses(mut poses: [chupa.render.SubDrawPose], scene: chupa.platform.GlbScene,
+fn update_preview_poses(mut poses: [chupa.render.SubDrawPose], scene: chupa.platform.GlbScene,
                 state: chupa.simulation.SimState, gear: ScenarioGear, cam: GameCamera)
                 needs { std.Unsafe } {
     let encounter = state.encounter

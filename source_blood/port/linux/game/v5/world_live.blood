@@ -661,3 +661,170 @@ pub fn world_live_geometry(tags: [u8], bsp_geometry: [u8], environment: [u8],
         }
         layout.total
 }
+
+// Extract every model tag once into a shared primitive range. Object instances
+// reference these ranges through (model slot, first primitive, count) bindings.
+fn models_pass(tags: [u8], bsp_geometry: [u8], mut out: [u8], write: bool,
+    probe: LivePlan) -> LivePlan fails { CatalogError, chupa.serialization.ReadError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 || !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let tag_count = word(tags, 12)?
+    if first < 36 || tag_count == 0 || tag_count > 65535 ||
+        tag_count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    let base = first - 36
+    let info = glb_geometry_info(bsp_geometry)?
+    let layout = if write { live_layout(info, probe) }
+        else { live_layout(info, LivePlan { model_prims: 0, model_verts: 0,
+            model_indices: 0, total_prims: info.prims, total_verts: info.vertices,
+            total_indices: info.indices, skin_start: 0, palette: 0,
+            bindings: 0, rigs: 0, total: 0 }) }
+    if write {
+        if layout.total != probe.total || out.len() < layout.total {
+            fail CatalogError.Malformed { at: 0 }
+        }
+        if !live_write_prefix(bsp_geometry, info, probe, layout, mut out)? {
+            fail CatalogError.Malformed { at: 0 }
+        }
+        if !live_put_u32(mut out, layout.palette_at - 4, 0) ||
+            !live_put_u32(mut out, layout.bindings_at - 4, probe.bindings) ||
+            !live_put_u32(mut out, layout.rigs_at - 4, 0) {
+            fail CatalogError.Malformed { at: layout.palette_at - 4 }
+        }
+    }
+    let cursor = LiveCursor { prim: info.prims, vert: info.vertices, index: info.indices }
+    let mut_cursor = cursor
+    let mut_bindings: u32 = 0
+    let t: u32 = 0
+    while t < tag_count {
+        let entry = 36 + t.to_u64() * 32
+        if class_at(tags, entry, 101, 100, 111, 109) {
+            let before = mut_cursor
+            let next = try {
+                live_model(tags, base, tag_count, t, 0, false, 0,
+                    layout.prim_base, layout.vert_base, layout.index_base,
+                    mut_cursor, mut out, write)?
+            } catch {
+                CatalogError.Malformed { .. } => before
+            }
+            mut_cursor = next
+            let count = mut_cursor.prim - before.prim
+            if count != 0 {
+                if mut_bindings >= 256 { fail CatalogError.Malformed { at: t.to_u64() } }
+                if write && !live_put_triple(mut out,
+                    layout.bindings_at + mut_bindings.to_u64() * 12, true,
+                    t, before.prim, count) {
+                    fail CatalogError.Malformed { at: layout.bindings_at }
+                }
+                mut_bindings += 1
+            }
+        }
+        t += 1
+    }
+    let plan = LivePlan { model_prims: mut_cursor.prim - info.prims,
+        model_verts: mut_cursor.vert - info.vertices,
+        model_indices: mut_cursor.index - info.indices,
+        total_prims: mut_cursor.prim, total_verts: mut_cursor.vert,
+        total_indices: mut_cursor.index, skin_start: mut_cursor.prim,
+        palette: 0, bindings: mut_bindings, rigs: 0, total: 0 }
+    if write &&
+        (plan.model_prims != probe.model_prims || plan.model_verts != probe.model_verts ||
+         plan.model_indices != probe.model_indices ||
+         plan.bindings != probe.bindings) {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    plan
+}
+
+pub fn live_model_geometry(tags: [u8], bsp_geometry: [u8], mut out: [u8]) -> u64 {
+    let empty: [u8; 0] = []
+    let zero = LivePlan {
+        model_prims: 0, model_verts: 0, model_indices: 0,
+        total_prims: 0, total_verts: 0, total_indices: 0, skin_start: 0,
+        palette: 0, bindings: 0, rigs: 0, total: 0,
+    }
+    let probe = try { models_pass(tags, bsp_geometry, mut empty, false, zero)? }
+        catch {
+            CatalogError.Malformed { .. } |
+            chupa.serialization.ReadError.Truncated { .. } => return 0
+        }
+    let info = try { glb_geometry_info(bsp_geometry)? }
+        catch {
+            CatalogError.Malformed { .. } |
+            chupa.serialization.ReadError.Truncated { .. } => return 0
+        }
+    let layout = live_layout(info, probe)
+    if layout.total == 0 || layout.total > 0x40000000 { return 0 }
+    if out.len() < layout.total { return layout.total }
+    let plan2 = LivePlan {
+        model_prims: probe.model_prims, model_verts: probe.model_verts,
+        model_indices: probe.model_indices, total_prims: probe.total_prims,
+        total_verts: probe.total_verts, total_indices: probe.total_indices,
+        skin_start: probe.skin_start, palette: probe.palette,
+        bindings: probe.bindings, rigs: probe.rigs, total: layout.total,
+    }
+    let written = try { models_pass(tags, bsp_geometry, mut out, true, plan2)? }
+        catch {
+            CatalogError.Malformed { .. } |
+            chupa.serialization.ReadError.Truncated { .. } => return 0
+        }
+    if written.model_prims != probe.model_prims ||
+        written.model_verts != probe.model_verts ||
+        written.model_indices != probe.model_indices ||
+        written.bindings != probe.bindings ||
+        written.total_prims != probe.total_prims ||
+        written.total_verts != probe.total_verts ||
+        written.total_indices != probe.total_indices {
+        return 0
+    }
+    layout.total
+}
+
+pub fn live_model_binding_count(geometry: [u8]) -> u64 {
+    let info = try { glb_geometry_info(geometry)? }
+        catch {
+            CatalogError.Malformed { .. } |
+            chupa.serialization.ReadError.Truncated { .. } => return 0
+        }
+    info.bindings_count.to_u64()
+}
+
+pub fn live_model_bsp_prims(geometry: [u8]) -> u64 {
+    let info = try { glb_geometry_info(geometry)? }
+        catch {
+            CatalogError.Malformed { .. } |
+            chupa.serialization.ReadError.Truncated { .. } => return 0
+        }
+    info.bsp_prims.to_u64()
+}
+
+fn live_binding_u32(geometry: [u8], at: u64) -> i64 {
+    let bits = word(geometry, at) ?? 0
+    let value = std.f32.from_bits(bits)
+    if !value.is_finite() || value < 0.0 || value > 16777216.0 { return -1 }
+    let integer = value.to_u64()
+    if integer.to_f32() != value { return -1 }
+    integer.to_i64()
+}
+
+pub fn live_model_binding(geometry: [u8], index: u64, mut out: [u32]) -> bool {
+    if out.len() < 3 { return false }
+    let info = try { glb_geometry_info(geometry)? }
+        catch {
+            CatalogError.Malformed { .. } |
+            chupa.serialization.ReadError.Truncated { .. } => return false
+        }
+    if index >= info.bindings_count.to_u64() { return false }
+    let at = info.bindings_at + index * 12
+    let key = live_binding_u32(geometry, at)
+    let first = live_binding_u32(geometry, at + 4)
+    let count = live_binding_u32(geometry, at + 8)
+    if key < 0 || first < 0 || count <= 0 { return false }
+    out[0] = key.to_u32()
+    out[1] = first.to_u32()
+    out[2] = count.to_u32()
+    true
+}

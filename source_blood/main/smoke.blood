@@ -73,6 +73,15 @@ pub fn scenario_smoke(mut game: World) -> bool
     let view = presentation(game)
     let _ = prepare_frame(mut view, game)
     if !presentation_valid(view) { return false }
+    if game.scene[0].instance_count > game.bsp_instances.to_u64() {
+        let visible_models: u64 = 0
+        let mi = game.bsp_instances.to_u64()
+        while mi < view.poses.len() {
+            if !view.poses[mi].hidden { visible_models += 1 }
+            mi += 1
+        }
+        if visible_models == 0 { return false }
+    }
     let bindings = game.scene[0].streams[8]
     if bindings.count != 0 {
         let data = std.ffi.Ptr.from_raw<f32>(bindings.data)

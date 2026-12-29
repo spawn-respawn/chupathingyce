@@ -342,6 +342,25 @@ pub fn object_datum_set_position(mut map: ObjectMap, id: u32,
     oc_put_f32(mut map.bytes, at + OD_BOUNDING_CENTER + 8, position.z.to_f32())
 }
 
+
+pub fn object_datum_forward(map: ObjectMap, id: u32) -> chupa.simulation.SimPoint {
+    let at = object_datum_at(map, id)
+    if at == 0 { return chupa.simulation.SimPoint { x: 0.0, y: 1.0, z: 0.0 } }
+    let x = oc_read_f32(map.bytes, at + OD_FORWARD).to_f64()
+    let y = oc_read_f32(map.bytes, at + OD_FORWARD + 4).to_f64()
+    let z = oc_read_f32(map.bytes, at + OD_FORWARD + 8).to_f64()
+    chupa.simulation.SimPoint { x: x, y: y, z: z }
+}
+
+pub fn object_datum_up(map: ObjectMap, id: u32) -> chupa.simulation.SimPoint {
+    let at = object_datum_at(map, id)
+    if at == 0 { return chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 } }
+    let x = oc_read_f32(map.bytes, at + OD_UP).to_f64()
+    let y = oc_read_f32(map.bytes, at + OD_UP + 4).to_f64()
+    let z = oc_read_f32(map.bytes, at + OD_UP + 8).to_f64()
+    chupa.simulation.SimPoint { x: x, y: y, z: z }
+}
+
 pub fn object_datum_facing(map: ObjectMap, id: u32) -> f32 {
     let at = object_datum_at(map, id)
     if at == 0 { return 0.0 }

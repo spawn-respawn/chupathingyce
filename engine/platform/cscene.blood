@@ -85,7 +85,14 @@ pub fn glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMoti
     if out.len() == 0 { return GLB_ERROR_SOURCE }
     out[0] = empty_scene()
     if motion.len() != 0 { motion[0] = empty_motion() }
-    if source.len() < 80 || cscn_u32(source, 0) != 0x31435343 || cscn_u32(source, 4) != 1 {
+    if source.len() < 80 || cscn_u32(source, 0) != 0x31435343 {
+        return GLB_ERROR_LAYOUT
+    }
+    let version = cscn_u32(source, 4)
+    if version != 1 && version != 2 { return GLB_ERROR_LAYOUT }
+    let header_instances = cscn_u32(source, 28).to_u64()
+    if version == 1 && header_instances != 0 { return GLB_ERROR_LAYOUT }
+    if version == 2 && (header_instances == 0 || header_instances > 65536) {
         return GLB_ERROR_LAYOUT
     }
     let prim_count = cscn_u32(source, 8).to_u64()
@@ -142,6 +149,7 @@ pub fn glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMoti
     put_texture(textures, 0, GlbTexture { rgba: white, width: 1, height: 1, levels: 1 })
     let texture_count: u64 = 1
     let check_pixels: u64 = 0
+    let mut_pixel_end: u64 = pixel_at
     let i: u64 = 0
     while i < image_count {
         let rec = image_at + i * 32
@@ -156,6 +164,7 @@ pub fn glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMoti
             arena_free(scratch.scene_arena)
             return GLB_ERROR_IMAGE
         }
+        if ptr + bytes > mut_pixel_end { mut_pixel_end = ptr + bytes }
         let pixels = scene_alloc(scratch, bytes, ARENA_ALIGN)
         if pixels == 0 || !cscn_copy(source, ptr, pixels, bytes) {
             arena_free(scratch.scene_arena)
@@ -167,6 +176,12 @@ pub fn glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMoti
         texture_count += 1
         check_pixels += bytes
         i += 1
+    }
+    let scene_instances = if version == 2 { header_instances } else { prim_count }
+    let instances_at = mut_pixel_end
+    if version == 2 && instances_at + scene_instances * 68 > source.len() {
+        arena_free(scratch.scene_arena)
+        return GLB_ERROR_LAYOUT
     }
     let p: u64 = 0
     while p < prim_count {
@@ -207,14 +222,35 @@ pub fn glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMoti
         })
         p += 1
     }
-    let instances = scene_alloc(scratch, prim_count * std.mem.size_of<GlbInstance>(), ARENA_ALIGN)
+    let instances = scene_alloc(scratch, scene_instances * std.mem.size_of<GlbInstance>(), ARENA_ALIGN)
     if instances == 0 {
         arena_free(scratch.scene_arena)
         return GLB_ERROR_ALLOC
     }
     let q: u64 = 0
-    while q < prim_count {
-        put_instance(instances, q, GlbInstance { primitive: q, world: BASIS.m })
+    while q < scene_instances {
+        if version == 2 {
+            let rec = instances_at + q * 68
+            let primitive = cscn_u32(source, rec).to_u64()
+            if primitive >= prim_count {
+                arena_free(scratch.scene_arena)
+                return GLB_ERROR_LAYOUT
+            }
+            let world: [f32; 16] = [0.0; 16]
+            let k: u64 = 0
+            while k < 16 {
+                let value = cscn_f32(source, rec + 4 + k * 4)
+                if !value.is_finite() {
+                    arena_free(scratch.scene_arena)
+                    return GLB_ERROR_LAYOUT
+                }
+                world[k] = value
+                k += 1
+            }
+            put_instance(instances, q, GlbInstance { primitive: primitive, world: world })
+        } else {
+            put_instance(instances, q, GlbInstance { primitive: q, world: BASIS.m })
+        }
         q += 1
     }
     if program_count != 0 {
@@ -245,7 +281,7 @@ pub fn glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMoti
     out[0].primitives = primitives
     out[0].primitive_count = prim_count
     out[0].instances = instances
-    out[0].instance_count = prim_count
+    out[0].instance_count = scene_instances
     out[0].textures = textures
     out[0].texture_count = texture_count
     0
