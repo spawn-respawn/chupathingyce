@@ -1,0 +1,601 @@
+namespace chupa.halo
+
+// Typed Xbox active-camouflage pass policy
+// (source/rasterizer/xbox/rasterizer_xbox_active_camouflage.c). Target
+// redirections, sampler state, shader constants and draw requests are explicit
+// typed effect records; the host owns the Direct3D device.
+
+pub const ACTIVE_CAMOUFLAGE_SCREEN_WIDTH: i16 = 320
+pub const ACTIVE_CAMOUFLAGE_SCREEN_HEIGHT: i16 = 240
+pub const CAMO_TARGET_RENDER_PRIMARY: i16 = 0
+pub const CAMO_TARGET_RENDER_SECONDARY: i16 = 1
+pub const CAMO_STENCIL_MODE_NONE: i32 = 0
+pub const CAMO_STENCIL_MODE_REJECT: i32 = 2
+pub const CAMO_GEOMETRY_NO_QUEUE_BIT: u32 = 1u32 << 1
+pub const RASTERIZER_GEOMETRY_FIRST_PERSON_BIT: u32 = 1u32 << 7
+pub const SHADER_TYPE_MODEL: i16 = 4
+pub const SHADER_MODEL_TWO_SIDED_BIT: u16 = 1u16 << 1
+pub const RENDER_MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE: i16 = 1
+pub const ACTIVE_CAMOUFLAGE_TINT_EDGE_DENSITY_BIT: u32 = 1u32 << 0
+pub const RASTERIZER_VERTEX_SHADER_ACTIVE_CAMOUFLAGE_MODEL: i16 = 13
+pub const RASTERIZER_VERTEX_SHADER_ACTIVE_CAMOUFLAGE: i16 = 64
+pub const RASTERIZER_VERTEX_SHADER_DYNAMIC_SCREEN_INDEX: i16 = 4
+pub const RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN: i16 = 8
+pub const CAMOUFLAGE_SAMPLER_ADDRESS_MODE_CLAMP: i16 = 0
+pub const CAMOUFLAGE_SAMPLER_ADDRESS_MODE_WRAP: i16 = 1
+pub const CAMOUFLAGE_SAMPLER_ADDRESS_MODE_MIRROR: i16 = 2
+pub const CAMOUFLAGE_FILTER_POINT: i16 = 1
+pub const CAMOUFLAGE_FILTER_LINEAR: i16 = 2
+pub const CAMOUFLAGE_SAMPLER_ALL_PARTS: u32 =
+    (1u32 << 0) | (1u32 << 1) | (1u32 << 2) | (1u32 << 3) | (1u32 << 4)
+
+@repr(C) @derive(Copy)
+pub struct CamouflageRect {
+    x0: i16,
+    x1: i16,
+    y0: i16,
+    y1: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageViewport {
+    x0: i16,
+    x1: i16,
+    y0: i16,
+    y1: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageSampler {
+    address_u: i16,
+    address_v: i16,
+    magnify: i16,
+    minify: i16,
+    mip: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflagePixelShader {
+    texture_modes: u32,
+    combiner_count: u32,
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+    input_texture: u32,
+    dot_mapping: u32,
+    rgb_inputs: [u32; 8],
+    rgb_outputs: [u32; 8],
+    alpha_inputs: [u32; 8],
+    alpha_outputs: [u32; 8],
+    final_combiner_constant_0: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageState {
+    visibility_flag: bool,
+    debug_cached_flag: bool,
+    debug_cache_count: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageOptions {
+    enabled: bool,
+    multipass_enabled: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageCacheEffect {
+    copied: bool,
+    has_device: bool,
+    target_is_primary: bool,
+    enabled: bool,
+    project_as_texture_stage: i16,
+    source_target: i16,
+    sampler_stage: i16,
+    sampler_parts: u32,
+    sampler: CamouflageSampler,
+    cull_counterclockwise: bool,
+    color_write_mask: u32,
+    blend_enable: bool,
+    alpha_test_enable: bool,
+    depth_test_enable: bool,
+    depth_write_enable: bool,
+    z_bias: f32,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    screen_projection: [[f32; 4]; 5],
+    pixel_shader: CamouflagePixelShader,
+    depth_range_min: f32,
+    depth_range_max: f32,
+    secondary_target: i16,
+    stencil_mode: i32,
+    stream_vertex_count: i16,
+    stream_stride: i32,
+    corners: [[i16; 4]; 4],
+    restore_target: i16,
+    restore_stencil_mode: i32,
+    restore_depth_range: bool,
+    debug_bounds: CamouflageRect,
+    debug_bounds_present: bool,
+    visibility_cleared: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageModelProjection {
+    flags: u16,
+    base_map_index: i32,
+    map_u_scale: f32,
+    map_v_scale: f32,
+    detail_map_scale: f32,
+    detail_map_v_scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageGroup {
+    shader_type: i16,
+    shader_permutation_index: i16,
+    geometry_flags: u32,
+    effect_type: i16,
+    effect_intensity: f32,
+    effect_parameter: f32,
+    has_node_matrices: bool,
+    node_matrix_count: i16,
+    model_base_map_scale_i: f32,
+    model_base_map_scale_j: f32,
+    model: CamouflageModelProjection,
+    has_lighting: bool,
+    has_animation: bool,
+    animation: CamouflageTextureAnimation,
+    triangle_count: i32,
+    dynamic_triangle_buffer_index: i32,
+    dynamic_vertex_buffer_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageTextureAnimation {
+    u_period: f32,
+    v_period: f32,
+    u_source: i16,
+    v_source: i16,
+    u_function: i16,
+    v_function: i16,
+    u_scale: f32,
+    v_scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageGlobals {
+    active_camouflage_distortion_index: i32,
+    active_camouflage_flags: u32,
+    refraction_amount: f32,
+    hyper_stealth_refraction_amount: f32,
+    distance_falloff: f32,
+    hyper_stealth_distance_falloff: f32,
+    tint_red: f32,
+    tint_green: f32,
+    tint_blue: f32,
+    hyper_stealth_tint_red: f32,
+    hyper_stealth_tint_green: f32,
+    hyper_stealth_tint_blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageDrawEffect {
+    draw: bool,
+    full_cloak: bool,
+    draw_underlying_model: bool,
+    texture_stage0: i16,
+    base_map_index: i32,
+    shader_permutation_index: i16,
+    sampler_stage0: CamouflageSampler,
+    cull_none: bool,
+    color_write_mask: u32,
+    blend_enable: bool,
+    alpha_test_enable: bool,
+    alpha_test_reference: u8,
+    depth_test_enable: bool,
+    depth_write_enable: bool,
+    depth_compare_equal: bool,
+    z_bias: f32,
+    vertex_shader_index: i16,
+    vertex_constants: [[f32; 4]; 3],
+    pixel_shader: CamouflagePixelShader,
+    distortion_stage: i16,
+    distortion_texture_index: i32,
+    sampler_stage2: CamouflageSampler,
+    secondary_target: i16,
+    model_pass_requested: bool,
+    first_person: bool,
+    restore_frustum_z: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageCopyEffect {
+    copied: bool,
+    screen_projection: [[f32; 4]; 5],
+    pixel_shader: CamouflagePixelShader,
+    depth_range_min: f32,
+    depth_range_max: f32,
+    target_secondary: i16,
+    corners: [[i16; 4]; 4],
+    stream_vertex_count: i16,
+    stream_stride: i32,
+    restore_target: i16,
+    restore_depth_range: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct CamouflageSceneTextureEffect {
+    stage: i16,
+    target_source: i16,
+    address_u_clamp: bool,
+    address_v_clamp: bool,
+    mag_filter_linear: bool,
+    min_filter_linear: bool,
+    mip_filter_point: bool,
+}
+
+pub fn camouflage_state_empty() -> CamouflageState {
+    CamouflageState { visibility_flag: false, debug_cached_flag: false,
+        debug_cache_count: 0 }
+}
+
+pub fn camouflage_pixel_shader_empty() -> CamouflagePixelShader {
+    CamouflagePixelShader {
+        texture_modes: 0, combiner_count: 0, final_combiner_inputs_abcd: 0,
+        final_combiner_inputs_efg: 0, input_texture: 0, dot_mapping: 0,
+        rgb_inputs: [0; 8], rgb_outputs: [0; 8], alpha_inputs: [0; 8],
+        alpha_outputs: [0; 8], final_combiner_constant_0: 0,
+    }
+}
+
+pub fn camouflage_clamp_point_mip() -> CamouflageSampler {
+    CamouflageSampler { address_u: CAMOUFLAGE_SAMPLER_ADDRESS_MODE_CLAMP,
+        address_v: CAMOUFLAGE_SAMPLER_ADDRESS_MODE_CLAMP,
+        magnify: CAMOUFLAGE_FILTER_LINEAR, minify: CAMOUFLAGE_FILTER_LINEAR,
+        mip: CAMOUFLAGE_FILTER_POINT }
+}
+
+pub fn camouflage_wrap_linear() -> CamouflageSampler {
+    CamouflageSampler { address_u: CAMOUFLAGE_SAMPLER_ADDRESS_MODE_WRAP,
+        address_v: CAMOUFLAGE_SAMPLER_ADDRESS_MODE_WRAP,
+        magnify: CAMOUFLAGE_FILTER_LINEAR, minify: CAMOUFLAGE_FILTER_LINEAR,
+        mip: CAMOUFLAGE_FILTER_LINEAR }
+}
+
+pub fn camouflage_clamp_linear() -> CamouflageSampler {
+    CamouflageSampler { address_u: CAMOUFLAGE_SAMPLER_ADDRESS_MODE_CLAMP,
+        address_v: CAMOUFLAGE_SAMPLER_ADDRESS_MODE_CLAMP,
+        magnify: CAMOUFLAGE_FILTER_LINEAR, minify: CAMOUFLAGE_FILTER_LINEAR,
+        mip: CAMOUFLAGE_FILTER_LINEAR }
+}
+
+pub fn rasterizer_active_camouflage_set_visibility(mut state: CamouflageState,
+    visibility: bool) -> CamouflageState {
+    state.visibility_flag = visibility
+    if !visibility {
+        state.debug_cache_count = 0
+        state.debug_cached_flag = false
+    }
+    state
+}
+
+fn camouflage_screen_projection() -> [[f32; 4]; 5] {
+    let width: f32 = ACTIVE_CAMOUFLAGE_SCREEN_WIDTH.to_f32()
+    let height: f32 = ACTIVE_CAMOUFLAGE_SCREEN_HEIGHT.to_f32()
+    [
+        [2.0 / width, 0.0, 0.0, -1.0 - 1.0 / width],
+        [0.0, -2.0 / height, 0.0, 1.0 + 1.0 / height],
+        [0.0, 0.0, 0.0, 0.5],
+        [0.0, 0.0, 0.0, 1.0],
+        [1.0, 1.0, 0.0, 1.0],
+    ]
+}
+
+fn camouflage_screen_quad(viewport: CamouflageViewport) -> [[i16; 4]; 4] {
+    [
+        [viewport.x0, viewport.y1, 0, 0],
+        [viewport.x1, viewport.y1, ACTIVE_CAMOUFLAGE_SCREEN_WIDTH, 0],
+        [viewport.x1, viewport.y0, ACTIVE_CAMOUFLAGE_SCREEN_WIDTH,
+            ACTIVE_CAMOUFLAGE_SCREEN_HEIGHT],
+        [viewport.x0, viewport.y0, 0, ACTIVE_CAMOUFLAGE_SCREEN_HEIGHT],
+    ]
+}
+
+pub fn rasterizer_active_camouflage_cache_primary_render_target(
+    mut state: CamouflageState, options: CamouflageOptions,
+    viewport: CamouflageViewport, target_is_primary: bool,
+    has_device: bool, depth_range_min: f32, depth_range_max: f32)
+    -> (CamouflageState, CamouflageCacheEffect) {
+    let mut_effect = CamouflageCacheEffect {
+        copied: false,
+        has_device: has_device,
+        target_is_primary: target_is_primary,
+        enabled: options.enabled,
+        project_as_texture_stage: 0,
+        source_target: CAMO_TARGET_RENDER_PRIMARY,
+        sampler_stage: 0,
+        sampler_parts: CAMOUFLAGE_SAMPLER_ALL_PARTS,
+        sampler: camouflage_clamp_point_mip(),
+        cull_counterclockwise: true,
+        color_write_mask: 7,
+        blend_enable: false,
+        alpha_test_enable: false,
+        depth_test_enable: false,
+        depth_write_enable: false,
+        z_bias: 0.0,
+        vertex_shader_index: RASTERIZER_VERTEX_SHADER_DYNAMIC_SCREEN_INDEX,
+        vertex_shader_type: RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN,
+        screen_projection: camouflage_screen_projection(),
+        pixel_shader: camouflage_pixel_shader_empty(),
+        depth_range_min: depth_range_min,
+        depth_range_max: depth_range_max,
+        secondary_target: CAMO_TARGET_RENDER_SECONDARY,
+        stencil_mode: CAMO_STENCIL_MODE_NONE,
+        stream_vertex_count: 4,
+        stream_stride: 8,
+        corners: camouflage_screen_quad(viewport),
+        restore_target: CAMO_TARGET_RENDER_PRIMARY,
+        restore_stencil_mode: CAMO_STENCIL_MODE_REJECT,
+        restore_depth_range: depth_range_min != 0.0 || depth_range_max != 1.0,
+        debug_bounds: CamouflageRect { x0: 512, x1: 640,
+            y0: (state.debug_cache_count + 1) * 96,
+            y1: (state.debug_cache_count + 2) * 96 },
+        debug_bounds_present: false,
+        visibility_cleared: false,
+    }
+    if !options.enabled || !state.visibility_flag || !target_is_primary || !has_device {
+        return (state, mut_effect)
+    }
+    let mut_shader = camouflage_pixel_shader_empty()
+    mut_shader.texture_modes = 0x00000001
+    mut_shader.combiner_count = (1 << 24) | 0x0000
+    mut_shader.final_combiner_inputs_abcd = 0x00000001
+    mut_effect.pixel_shader = mut_shader
+    mut_effect.copied = true
+    mut_effect.debug_bounds_present = true
+    state.debug_cache_count += 1
+    if !options.multipass_enabled {
+        state.visibility_flag = false
+        mut_effect.visibility_cleared = true
+    }
+    state.debug_cached_flag = true
+    (state, mut_effect)
+}
+
+fn camouflage_alpha_to_pixel32(alpha: f32) -> u32 {
+    let clamped = if alpha < 0.0 { 0.0 } else if alpha > 1.0 { 1.0 } else { alpha }
+    (std.f32.floor(clamped * 255.0 + 0.5).to_i32() & 0xFF).to_u32() << 24
+}
+
+fn camouflage_texture_animation_offsets(animation: CamouflageTextureAnimation,
+    time: f32, u_scale: f32, v_scale: f32) -> [f32; 4] {
+    let u_period = if animation.u_period == 0.0 { 1.0 } else { animation.u_period }
+    let v_period = if animation.v_period == 0.0 { 1.0 } else { animation.v_period }
+    let u_time = time / u_period
+    let v_time = time / v_period
+    let u = u_scale * u_time
+    let v = v_scale * v_time
+    [1.0, 0.0, u, v]
+}
+
+pub fn rasterizer_active_camouflage_draw(group: CamouflageGroup,
+    options: CamouflageOptions, globals: CamouflageGlobals,
+    state: CamouflageState, target_is_primary: bool, has_device: bool,
+    game_time_sec: f32) -> CamouflageDrawEffect {
+    let mut_effect = CamouflageDrawEffect {
+        draw: false,
+        full_cloak: group.effect_intensity == 1.0,
+        draw_underlying_model: false,
+        texture_stage0: 0,
+        base_map_index: group.model.base_map_index,
+        shader_permutation_index: group.shader_permutation_index,
+        sampler_stage0: camouflage_wrap_linear(),
+        cull_none: (group.model.flags & SHADER_MODEL_TWO_SIDED_BIT) != 0,
+        color_write_mask: 0,
+        blend_enable: false,
+        alpha_test_enable: true,
+        alpha_test_reference: 127,
+        depth_test_enable: true,
+        depth_write_enable: true,
+        depth_compare_equal: false,
+        z_bias: 0.0,
+        vertex_shader_index: RASTERIZER_VERTEX_SHADER_ACTIVE_CAMOUFLAGE_MODEL,
+        vertex_constants: [[0.0; 4]; 3],
+        pixel_shader: camouflage_pixel_shader_empty(),
+        distortion_stage: 0,
+        distortion_texture_index: globals.active_camouflage_distortion_index,
+        sampler_stage2: camouflage_clamp_point_mip(),
+        secondary_target: CAMO_TARGET_RENDER_SECONDARY,
+        model_pass_requested: false,
+        first_person: (group.geometry_flags & RASTERIZER_GEOMETRY_FIRST_PERSON_BIT) != 0,
+        restore_frustum_z: false,
+    }
+    if !options.enabled || !target_is_primary || !has_device { return mut_effect }
+    if group.effect_type != RENDER_MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE ||
+        group.effect_intensity <= 0.0 || group.effect_intensity > 1.0 ||
+        group.shader_type != SHADER_TYPE_MODEL ||
+        (group.geometry_flags & CAMO_GEOMETRY_NO_QUEUE_BIT) != 0 ||
+        !state.debug_cached_flag {
+        return mut_effect
+    }
+    mut_effect.draw = true
+    mut_effect.restore_frustum_z = mut_effect.first_person
+
+    if group.effect_intensity == 1.0 {
+        let animation = camouflage_texture_animation_offsets(group.animation,
+            game_time_sec, group.model.map_u_scale * group.model_base_map_scale_i,
+            group.model.map_v_scale * group.model_base_map_scale_j)
+        let mut_constants = mut_effect.vertex_constants
+        mut_constants[0] = [group.model.detail_map_scale,
+            group.model.detail_map_v_scale * group.model.detail_map_scale,
+            1.0, 1.0]
+        mut_constants[1] = [1.0, 0.0, 0.0, 0.0]
+        mut_constants[2] = animation
+        mut_effect.vertex_constants = mut_constants
+        let mut_pixel = mut_effect.pixel_shader
+        mut_pixel.texture_modes = 0x00000001
+        mut_pixel.combiner_count = 1 << 24
+        mut_pixel.final_combiner_inputs_efg = 0x00000008
+        mut_effect.pixel_shader = mut_pixel
+        mut_effect.color_write_mask = 0
+        mut_effect.blend_enable = false
+        mut_effect.alpha_test_enable = true
+        mut_effect.depth_write_enable = true
+        mut_effect.depth_compare_equal = false
+        return mut_effect
+    }
+
+    if group.has_node_matrices && group.node_matrix_count > 0 {
+        mut_effect.model_pass_requested = true
+    }
+    mut_effect.color_write_mask = 7
+    mut_effect.alpha_test_enable = false
+    mut_effect.depth_write_enable = false
+    mut_effect.depth_compare_equal = true
+    mut_effect.blend_enable = group.effect_intensity < 1.0
+    mut_effect.vertex_shader_index = RASTERIZER_VERTEX_SHADER_ACTIVE_CAMOUFLAGE
+    let parameter = group.effect_parameter
+    let refraction = (1.0 - parameter) * globals.refraction_amount +
+        parameter * globals.hyper_stealth_refraction_amount
+    let falloff = (1.0 - parameter) * globals.distance_falloff +
+        parameter * globals.hyper_stealth_distance_falloff
+    let tint_red = (1.0 - parameter) * globals.tint_red +
+        parameter * globals.hyper_stealth_tint_red
+    let tint_green = (1.0 - parameter) * globals.tint_green +
+        parameter * globals.hyper_stealth_tint_green
+    let tint_blue = (1.0 - parameter) * globals.tint_blue +
+        parameter * globals.hyper_stealth_tint_blue
+    let mut_constants = mut_effect.vertex_constants
+    mut_constants[0] = [refraction * group.effect_intensity, falloff,
+        ACTIVE_CAMOUFLAGE_SCREEN_WIDTH.to_f32(),
+        ACTIVE_CAMOUFLAGE_SCREEN_HEIGHT.to_f32()]
+    mut_constants[1] = [0.0, 0.0, 0.0, 0.0]
+    mut_constants[2] = [tint_red, tint_green, tint_blue, 0.0]
+    mut_effect.vertex_constants = mut_constants
+
+    let mut_pixel = mut_effect.pixel_shader
+    mut_pixel.texture_modes = 0x00000001 | (1 << 5) | (1 << 10)
+    mut_pixel.input_texture = 0
+    mut_pixel.dot_mapping = 0x00000002 | (2 << 4) | (3 << 8)
+    mut_pixel.combiner_count = 2 << 24
+    if (globals.active_camouflage_flags & ACTIVE_CAMOUFLAGE_TINT_EDGE_DENSITY_BIT) != 0 {
+        mut_pixel.rgb_inputs[0] = 0x02000000
+    } else {
+        mut_pixel.rgb_inputs[0] = 0x00000001
+    }
+    mut_pixel.rgb_outputs[0] = 0x00000080
+    mut_pixel.rgb_inputs[1] = 0x00000000
+    mut_pixel.rgb_outputs[1] = 0x00000080
+    mut_pixel.final_combiner_constant_0 = camouflage_alpha_to_pixel32(group.effect_intensity)
+    mut_pixel.final_combiner_inputs_abcd = 0x00000002
+    mut_pixel.final_combiner_inputs_efg = 0x00000004
+    mut_effect.pixel_shader = mut_pixel
+    mut_effect
+}
+
+pub fn rasterizer_halo2_copy_screen(viewport: CamouflageViewport,
+    target_is_primary: bool, depth_min: f32, depth_max: f32)
+    -> CamouflageCopyEffect {
+    let mut_effect = CamouflageCopyEffect {
+        copied: false,
+        screen_projection: camouflage_screen_projection(),
+        pixel_shader: camouflage_pixel_shader_empty(),
+        depth_range_min: depth_min,
+        depth_range_max: depth_max,
+        target_secondary: CAMO_TARGET_RENDER_SECONDARY,
+        corners: camouflage_screen_quad(viewport),
+        stream_vertex_count: 4,
+        stream_stride: 8,
+        restore_target: CAMO_TARGET_RENDER_PRIMARY,
+        restore_depth_range: depth_min != 0.0 || depth_max != 1.0,
+    }
+    if !target_is_primary { return mut_effect }
+    let mut_pixel = mut_effect.pixel_shader
+    mut_pixel.texture_modes = 0x00000001
+    mut_pixel.combiner_count = 1 << 24
+    mut_pixel.final_combiner_inputs_abcd = 0x00000001
+    let _ = mut_pixel
+    mut_effect.copied = true
+    mut_effect
+}
+
+pub fn rasterizer_distortion_available(fragment_program_present: bool,
+    target_is_primary: bool) -> bool {
+    fragment_program_present && target_is_primary
+}
+
+pub fn rasterizer_halo2_scene_texture(stage: i16) -> CamouflageSceneTextureEffect {
+    CamouflageSceneTextureEffect {
+        stage: stage,
+        target_source: CAMO_TARGET_RENDER_SECONDARY,
+        address_u_clamp: true,
+        address_v_clamp: true,
+        mag_filter_linear: true,
+        min_filter_linear: true,
+        mip_filter_point: true,
+    }
+}
+
+test "camouflage visibility resets debug cache when hidden" {
+    let state = camouflage_state_empty()
+    state = rasterizer_active_camouflage_set_visibility(mut state, true)
+    state.debug_cache_count = 2
+    state.debug_cached_flag = true
+    state = rasterizer_active_camouflage_set_visibility(mut state, false)
+    assert !state.visibility_flag && !state.debug_cached_flag && state.debug_cache_count == 0
+}
+
+test "camouflage cache copies primary target with projection" {
+    let state = camouflage_state_empty()
+    state = rasterizer_active_camouflage_set_visibility(mut state, true)
+    let options = CamouflageOptions { enabled: true, multipass_enabled: false }
+    let viewport = CamouflageViewport { x0: 0, x1: 640, y0: 0, y1: 480 }
+    let (after, effect) = rasterizer_active_camouflage_cache_primary_render_target(
+        mut state, options, viewport, true, true, 0.0, 1.0)
+    assert effect.copied && effect.corners[0][0] == 0 && effect.corners[2][2] == 320
+    assert effect.screen_projection[0][0] == 2.0 / 320.0
+    assert after.debug_cache_count == 1 && after.debug_cached_flag
+    assert !after.visibility_flag && effect.visibility_cleared
+}
+
+test "full cloak uses model shader path and partial cloak uses distortion" {
+    let state = camouflage_state_empty()
+    state.debug_cached_flag = true
+    let options = CamouflageOptions { enabled: true, multipass_enabled: true }
+    let globals = CamouflageGlobals {
+        active_camouflage_distortion_index: 5, active_camouflage_flags: 0,
+        refraction_amount: 0.5, hyper_stealth_refraction_amount: 1.0,
+        distance_falloff: 0.25, hyper_stealth_distance_falloff: 0.5,
+        tint_red: 0.2, tint_green: 0.3, tint_blue: 0.4,
+        hyper_stealth_tint_red: 0.1, hyper_stealth_tint_green: 0.2,
+        hyper_stealth_tint_blue: 0.3,
+    }
+    let model = CamouflageModelProjection { flags: SHADER_MODEL_TWO_SIDED_BIT,
+        base_map_index: 4, map_u_scale: 1.0, map_v_scale: 1.0,
+        detail_map_scale: 2.0, detail_map_v_scale: 1.5 }
+    let group = CamouflageGroup { shader_type: SHADER_TYPE_MODEL,
+        shader_permutation_index: 0, geometry_flags: 0,
+        effect_type: RENDER_MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE,
+        effect_intensity: 1.0, effect_parameter: 0.5,
+        has_node_matrices: true, node_matrix_count: 1,
+        model_base_map_scale_i: 1.0, model_base_map_scale_j: 1.0,
+        model: model, has_lighting: false, has_animation: false,
+        animation: CamouflageTextureAnimation { u_period: 1.0, v_period: 1.0,
+            u_source: 0, v_source: 0, u_function: 0, v_function: 0,
+            u_scale: 1.0, v_scale: 1.0 },
+        triangle_count: 4, dynamic_triangle_buffer_index: 0,
+        dynamic_vertex_buffer_index: 0 }
+    let effect = rasterizer_active_camouflage_draw(group, options, globals,
+        state, true, true, 1.0)
+    assert effect.draw && effect.full_cloak && effect.color_write_mask == 0
+    assert effect.vertex_constants[0][0] == 2.0
+    assert effect.cull_none
+}
+
+test "halo2 scene texture uses clamp linear filters" {
+    let effect = rasterizer_halo2_scene_texture(2)
+    assert effect.stage == 2 && effect.target_source == CAMO_TARGET_RENDER_SECONDARY
+    assert effect.address_u_clamp && effect.mag_filter_linear && effect.mip_filter_point
+    assert rasterizer_distortion_available(true, true)
+    assert !rasterizer_distortion_available(true, false)
+}

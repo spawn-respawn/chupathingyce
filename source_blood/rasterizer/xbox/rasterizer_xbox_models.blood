@@ -1,0 +1,1751 @@
+namespace chupa.halo
+
+// Typed Xbox model/environment draw policy
+// (source/rasterizer/xbox/rasterizer_xbox_models.c). Direct3D calls, texture
+// bindings, pixel/vertex constants and draw requests are explicit effect records.
+
+pub const MODEL_SHADER_TYPE_SCREEN: i16 = 0
+pub const MODEL_SHADER_TYPE_EFFECT: i16 = 1
+pub const MODEL_SHADER_TYPE_DECAL: i16 = 2
+pub const MODEL_SHADER_TYPE_ENVIRONMENT: i16 = 3
+pub const MODEL_SHADER_TYPE_MODEL: i16 = 4
+pub const MODEL_SHADER_TYPE_TRANSPARENT_GENERIC: i16 = 5
+pub const MODEL_SHADER_TYPE_TRANSPARENT_CHICAGO: i16 = 6
+pub const MODEL_SHADER_TYPE_TRANSPARENT_WATER: i16 = 7
+pub const MODEL_SHADER_TYPE_TRANSPARENT_GLASS: i16 = 8
+pub const MODEL_SHADER_TYPE_TRANSPARENT_METER: i16 = 9
+pub const MODEL_SHADER_TYPE_TRANSPARENT_PLASMA: i16 = 10
+pub const MODEL_EFFECT_TYPE_NONE: i16 = 0
+pub const MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE: i16 = 1
+pub const MODEL_EFFECT_TYPE_MODIFIER: i16 = 2
+pub const MODEL_STENCIL_MODE_WRITE: i32 = 1
+pub const MODEL_STENCIL_MODE_REJECT: i32 = 2
+pub const MODEL_STATISTICS_MODE_SUMMARY: i32 = 1
+pub const MODEL_STATISTICS_MODE_ENABLED: i32 = 2
+pub const MODEL_RASTERIZER_VERTEX_SHADER_MODEL: i16 = 10
+pub const MODEL_NUMBER_OF_DETAIL_FUNCTIONS: i16 = 3
+pub const MODEL_NUMBER_OF_DETAIL_MASKS: i16 = 9
+pub const MODEL_NUMBER_OF_ANIMATION_FUNCTIONS: i32 = 4
+pub const MODEL_NUMBER_OF_ANIMATION_SOURCES: i32 = 5
+pub const MODEL_GEOMETRY_NO_SORT_BIT: u32 = 1u32 << 0
+pub const MODEL_GEOMETRY_NO_QUEUE_BIT: u32 = 1u32 << 1
+pub const MODEL_GEOMETRY_NO_FOG_BIT: u32 = 1u32 << 2
+pub const MODEL_GEOMETRY_NO_ZBUFFER_BIT: u32 = 1u32 << 3
+pub const MODEL_GEOMETRY_ATMOSPHERIC_FOG_BUT_NO_PLANAR_FOG_BIT: u32 = 1u32 << 6
+pub const MODEL_GEOMETRY_FIRST_PERSON_BIT: u32 = 1u32 << 7
+pub const MODEL_SHADER_MODEL_SELF_ILLUMINATION_NO_RANDOM_PHASE_BIT: u16 = 1u16 << 0
+pub const MODEL_SHADER_MODEL_TWO_SIDED_BIT: u16 = 1u16 << 1
+pub const MODEL_SHADER_MODEL_NOT_ALPHA_TESTED_BIT: u16 = 1u16 << 2
+pub const MODEL_SHADER_MODEL_ALPHA_BLENDED_DECAL_BIT: u16 = 1u16 << 3
+pub const MODEL_SHADER_MODEL_TRUE_ATMOSPHERIC_FOG_BIT: u16 = 1u16 << 4
+pub const MODEL_SHADER_ENVIRONMENT_ALPHA_TESTED_BIT: u16 = 1u16 << 0
+pub const MODEL_SHADER_ENVIRONMENT_TRUE_ATMOSPHERIC_FOG_BIT: u16 = 1u16 << 2
+pub const MODEL_FOG_DEFINITION_ATMOSPHERE_DOMINANT_BIT: u16 = 1u16 << 1
+pub const MODEL_VERTEX_SHADER_PERMUTATION_PLANAR_FOG: i16 = 0
+pub const MODEL_VERTEX_SHADER_PERMUTATION_LIGHTS: i16 = 1
+pub const MODEL_VERTEX_SHADER_PERMUTATION_REFLECTION: i16 = 2
+pub const MODEL_VERTEX_SHADER_PERMUTATION_REFLECTION_ONE_NODE: i16 = 3
+pub const MODEL_NUMBER_OF_VERTEX_SHADER_PERMUTATIONS: i16 = 4
+pub const MODEL_DETAIL_MASK_NONE: i16 = 0
+pub const MODEL_VERTEX_TYPE_MODEL_COMPRESSED: i16 = 5
+pub const MODEL_NONE_INDEX: i32 = -1
+pub const MODEL_H2_PASS_RELIEF: i32 = 0
+pub const MODEL_H2_PASS_SPECULAR: i32 = 1
+pub const MODEL_H2_SPECULAR_TYPE_NONE: i16 = 0
+pub const MODEL_H2_MODEL_MATERIAL_SECONDARY_BIT: u32 = 1u32 << 0
+
+pub const MODEL_H2_PASS_PROGRAM_COUNT: i32 = 4
+
+@repr(C) @derive(Copy)
+pub struct ModelVector2 { i: f32, j: f32 }
+
+@repr(C) @derive(Copy)
+pub struct ModelVector3 { i: f32, j: f32, k: f32 }
+
+@repr(C) @derive(Copy)
+pub struct ModelVector4 { i: f32, j: f32, k: f32, l: f32 }
+
+@repr(C) @derive(Copy)
+pub struct ModelRgb { red: f32, green: f32, blue: f32 }
+
+@repr(C) @derive(Copy)
+pub struct ModelArgb { alpha: f32, red: f32, green: f32, blue: f32 }
+
+@repr(C) @derive(Copy)
+pub struct ModelTextureAnimation {
+    u_source: i16,
+    v_source: i16,
+    r_source: i16,
+    u_function: i16,
+    v_function: i16,
+    r_function: i16,
+    u_period: f32,
+    v_period: f32,
+    r_period: f32,
+    u_scale: f32,
+    v_scale: f32,
+    r_scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelDistantLight {
+    direction: ModelVector3,
+    color: ModelRgb,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelLighting {
+    point_light_count: i16,
+    distant_light_count: i16,
+    ambient_color: ModelRgb,
+    reflection_tint_color: ModelArgb,
+    shadow_color: ModelRgb,
+    distant_lights: [ModelDistantLight; 2],
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelAnimation {
+    colors: [ModelArgb; 5],
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelSkinning {
+    node_matrix_count: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelEffect {
+    effect_type: i16,
+    intensity: f32,
+    parameter: f32,
+    source_object_index: i32,
+    source_object_centroid: ModelVector3,
+    has_modifier_shader: bool,
+    modifier_shader_type: i16,
+    modifier_animation_has_values: bool,
+    modifier_animation_values: [f32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelShader {
+    shader_type: i16,
+    model_flags: u16,
+    environment_flags: u16,
+    translucency: f32,
+    base_map_index: i32,
+    detail_map_index: i32,
+    multipurpose_map_index: i32,
+    reflection_cube_map_index: i32,
+    map_u_scale: f32,
+    map_v_scale: f32,
+    detail_map_scale: f32,
+    detail_map_v_scale: f32,
+    detail_function: i16,
+    detail_mask: i16,
+    change_color_source: i16,
+    self_illumination_flags: u16,
+    self_illumination_color_source: i16,
+    self_illumination_animation_function: i16,
+    self_illumination_animation_period: f32,
+    self_illumination_lower: ModelRgb,
+    self_illumination_upper: ModelRgb,
+    reflection_falloff_distance: f32,
+    reflection_cutoff_distance: f32,
+    perpendicular_brightness: f32,
+    perpendicular_tint_color: ModelRgb,
+    parallel_brightness: f32,
+    parallel_tint_color: ModelRgb,
+    texture_animation: ModelTextureAnimation,
+    environment_base_map_index: i32,
+    environment_primary_detail_map_index: i32,
+    environment_bump_map_index: i32,
+    environment_primary_detail_map_scale: f32,
+    environment_reflection_cube_map_index: i32,
+    environment_view_perpendicular_brightness: f32,
+    environment_view_parallel_brightness: f32,
+    environment_specular_view_perpendicular_color: ModelRgb,
+    environment_specular_view_parallel_color: ModelRgb,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelParameters {
+    geometry_flags: u32,
+    unique_identifier: i32,
+    centroid: ModelVector3,
+    base_map_scale: ModelVector2,
+    effect: ModelEffect,
+    lighting: ModelLighting,
+    animation: ModelAnimation,
+    skinning: ModelSkinning,
+    vertex_buffer_type: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelCamera {
+    position: ModelVector3,
+    forward: ModelVector3,
+    position_valid: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelFogPlane {
+    nx: f32,
+    ny: f32,
+    nz: f32,
+    d: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelFog {
+    planar_mode: bool,
+    planetary_maximum_density: f32,
+    planar_maximum_distance: f32,
+    planar_maximum_depth: f32,
+    planar_color: ModelRgb,
+    atmospheric_minimum_distance: f32,
+    atmospheric_maximum_distance: f32,
+    atmospheric_maximum_density: f32,
+    atmospheric_color: ModelRgb,
+    fog_definition_flags: u16,
+    plane: ModelFogPlane,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelFrame {
+    game_time_sec: f32,
+    camera: ModelCamera,
+    fog: ModelFog,
+    frustum_z_near: f32,
+    frustum_z_far: f32,
+    first_person_weapon_near_clip_distance: f32,
+    first_person_weapon_far_clip_distance: f32,
+    target_render_primary: bool,
+    h2_rules_sky_fogged: bool,
+    halo3_hooks: bool,
+    stubbs_mode_active: bool,
+    opensauce_shader_extensions: bool,
+    ammo_counter_lighting: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelOptions {
+    draw_models: bool,
+    draw_model_transparent_geometry: bool,
+    draw_environment_fog: bool,
+    active_camouflage_enabled: bool,
+    statistics_mode: i32,
+    zbias: f32,
+    halo2_mode_active: bool,
+    halo3_mode_active: bool,
+    custom_fragment_program: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelPixelShader {
+    alpha_inputs: [u32; 8],
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+    constant_0: [u32; 8],
+    constant_1: [u32; 8],
+    alpha_outputs: [u32; 8],
+    rgb_inputs: [u32; 8],
+    rgb_outputs: [u32; 8],
+    combiner_count: u32,
+    texture_modes: u32,
+    final_combiner_constant_0: u32,
+    final_combiner_constant_1: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelState {
+    sky_flag: bool,
+    planar_fog_flag: bool,
+    environment_fog_screen_flag: bool,
+    pixel_shader_dirty_flag: bool,
+    model_effect_type: i16,
+    do_not_change_z_stencil_states: bool,
+    queued_flag: bool,
+    reported_too_many_transparent_groups: bool,
+    local_parameters_present: bool,
+    model_ambient_reflection_tint_enabled: bool,
+    model_ambient_reflection_tint: ModelArgb,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelProfileEffect {
+    valid: bool,
+    profile_start: bool,
+    profile_index: i32,
+    pixel_shader_dirty: bool,
+    sky_flag: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelBeginEffect {
+    valid: bool,
+    active_camouflage: bool,
+    modifier: bool,
+    stencil_mode_set: bool,
+    stencil_mode: i32,
+    frustum_z_set: bool,
+    z_near: f32,
+    z_far: f32,
+    planar_fog_flag: bool,
+    environment_fog_screen_model_begin: bool,
+    skinning_bytes: u32,
+    lighting_bytes: u32,
+    model_count_increment: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelEndEffect {
+    valid: bool,
+    environment_fog_screen_model_end: bool,
+    restore_stencil: bool,
+    stencil_mode: i32,
+    restore_frustum_z: bool,
+    clear_parameters: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelPixelShaderUpdate {
+    full_upload: bool,
+    changed_words: [u32; 13],
+    pushbuffer_bytes: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelTextureBinding {
+    stage: i16,
+    type_: i16,
+    usage: i16,
+    bitmap_index: i32,
+    sequence_index: i16,
+    available: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelDrawEffect {
+    valid: bool,
+    shader_type: i16,
+    alpha_blended_decal: bool,
+    vertex_shader_permutation: i16,
+    vertex_shader_index: i16,
+    vertex_type: i16,
+    depth_test: bool,
+    depth_write: bool,
+    depth_compare_less_equal: bool,
+    z_bias: f32,
+    cull_counterclockwise: bool,
+    color_write_mask: u32,
+    blend_enable: bool,
+    alpha_test_enable: bool,
+    alpha_test_reference: u8,
+    textures: [ModelTextureBinding; 4],
+    texture_stage_count: i32,
+    vertex_constants: [[f32; 4]; 3],
+    specular_constants: [[f32; 4]; 2],
+    pixel_shader: ModelPixelShader,
+    pixel_shader_update: ModelPixelShaderUpdate,
+    self_illumination_color: ModelRgb,
+    diffuse_change_color: ModelRgb,
+    reflection_fraction: f32,
+    fog_density: f32,
+    fog_planar_fraction: f32,
+    cc0_pixel: u32,
+    cc0_error_pixel: u32,
+    cc1_pixel: u32,
+    two_sided_second_pass: bool,
+    transparent_submit_requested: bool,
+    transparent_effect_type: i16,
+    active_camouflage_visibility: bool,
+    environment_fog_screen_submit: bool,
+    model_pass_count: i32,
+    draw_count: i32,
+    h2_model_pass: bool,
+    error_effect_type: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelTransparentGeometryGroup {
+    geometry_flags: u32,
+    object_index: i32,
+    source_object_index: i32,
+    shader_permutation_index: i16,
+    effect_type: i16,
+    effect_intensity: f32,
+    effect_parameter: f32,
+    dynamic_triangle_buffer_index: i32,
+    triangle_count: i32,
+    dynamic_vertex_buffer_index: i32,
+    lightmap_index: i32,
+    node_matrix_count: i16,
+    z_sort: f32,
+    centroid: ModelVector3,
+    plane: ModelFogPlane,
+    model_base_map_scale: ModelVector2,
+    previous_group_presorted_index: i32,
+    next_group_presorted_index: i32,
+    active_camouflage_transparent_source_object_index: i32,
+    sort_last: bool,
+    cortana_hack: bool,
+    sorted_index: i32,
+    immediate_queue_draw: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelSubmitState {
+    group_capacity: i32,
+    group_count: i32,
+    reported_too_many: bool,
+    queued_flag: bool,
+    cached_node_matrix_count: i16,
+    cached_lighting_present: bool,
+    cached_animation_present: bool,
+    pixel_shader_dirty_flag: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelSubmitEffect {
+    valid: bool,
+    submitted: bool,
+    alpha_blended_decal: bool,
+    group: ModelTransparentGeometryGroup,
+    sort_filth_group_index: i32,
+    sort_filth_previous_reference: bool,
+    sort_filth_next_reference: bool,
+    immediate_queue_draw: bool,
+    warning_too_many: bool,
+    state: ModelSubmitState,
+    statistics_submit_count_increment: i32,
+    statistics_triangle_count_increment: i32,
+    statistics_maximum_triangle_count: i32,
+    statistics_vertex_count_increment: i32,
+    pixel_shader_dirty_flag: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelH2MaterialExtension {
+    flags: u32,
+    bump_map_index: i32,
+    specular_color: u32,
+    specular_type: i16,
+    binary_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelH2PassEffect {
+    used: bool,
+    alpha_blended_decal: bool,
+    extension_present: bool,
+    pass_wanted: bool,
+    light_count: i16,
+    directions: [[f32; 3]; 2],
+    colors: [[f32; 3]; 2],
+    ambient: [f32; 3],
+    camera: [f32; 3],
+    secondary_present: bool,
+    secondary_color: [f32; 3],
+    pass_count: i32,
+    passes: [i32; 3],
+    pixel_shader: ModelPixelShader,
+    texture_base_map: i32,
+    texture_bump_map: i32,
+    texture_multipurpose_map: i32,
+    uniforms: [[f32; 4]; 3],
+    z_bias: f32,
+    first_person_old_specular: bool,
+    draw_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelPixelShaderWords {
+    detail_mask_alpha_inputs: [u32; 9],
+    detail_function_alpha_inputs: [u32; 3],
+    detail_function_rgb_inputs: [u32; 3],
+}
+
+// ---- pixel-shader packing helpers ---------------------------------------
+pub const PS_REGISTER_ZERO: u32 = 0
+pub const PS_REGISTER_ONE: u32 = 1
+pub const PS_REGISTER_R0: u32 = 2
+pub const PS_REGISTER_R1: u32 = 3
+pub const PS_REGISTER_V0: u32 = 4
+pub const PS_REGISTER_V1: u32 = 5
+pub const PS_REGISTER_T0: u32 = 8
+pub const PS_REGISTER_T1: u32 = 9
+pub const PS_REGISTER_T2: u32 = 10
+pub const PS_REGISTER_T3: u32 = 11
+pub const PS_REGISTER_C0: u32 = 12
+pub const PS_REGISTER_C1: u32 = 13
+pub const PS_REGISTER_FOG: u32 = 14
+pub const PS_REGISTER_DISCARD: u32 = 15
+pub const PS_REGISTER_EF_PROD: u32 = 16
+pub const PS_REGISTER_ONE_HALF: u32 = 17
+pub const PS_CHANNEL_ALPHA: u32 = 0x10
+pub const PS_INPUTMAPPING_UNSIGNED_INVERT: u32 = 0x20
+pub const PS_INPUTMAPPING_SIGNED_NEGATE: u32 = 0x40
+pub const PS_INPUTMAPPING_EXPAND_NORMAL: u32 = 0x80
+pub const PS_COMBINEROUTPUT_IDENTITY: u32 = 0
+pub const PS_COMBINEROUTPUT_AB_DOT_PRODUCT: u32 = 1
+pub const PS_COMBINEROUTPUT_CD_DOT_PRODUCT: u32 = 2
+
+fn ps_combiner_inputs(a: u32, b: u32, c: u32, d: u32) -> u32 {
+    (a & 0xFF) | ((b & 0xFF) << 8) | ((c & 0xFF) << 16) | ((d & 0xFF) << 24)
+}
+
+fn ps_combiner_outputs(a: u32, b: u32, c: u32, d: u32) -> u32 {
+    (a & 0xFF) | ((b & 0xFF) << 8) | ((c & 0xFF) << 16) | ((d & 0xFF) << 24)
+}
+
+fn ps_texture_modes(a: u32, b: u32, c: u32, d: u32) -> u32 {
+    (a & 0x1F) | ((b & 0x1F) << 5) | ((c & 0x1F) << 10) | ((d & 0x1F) << 15)
+}
+
+fn ps_combiner_count(count: u32, unique: u32) -> u32 {
+    (count & 0xFF) | ((unique & 0xFF) << 8)
+}
+
+pub fn model_pixel_shader_empty() -> ModelPixelShader {
+    ModelPixelShader {
+        alpha_inputs: [0; 8], final_combiner_inputs_abcd: 0,
+        final_combiner_inputs_efg: 0, constant_0: [0; 8], constant_1: [0; 8],
+        alpha_outputs: [0; 8], rgb_inputs: [0; 8], rgb_outputs: [0; 8],
+        combiner_count: 0, texture_modes: 0, final_combiner_constant_0: 0,
+        final_combiner_constant_1: 0,
+    }
+}
+
+pub fn model_pixel_shader_update_empty() -> ModelPixelShaderUpdate {
+    ModelPixelShaderUpdate { full_upload: false, changed_words: [0; 13],
+        pushbuffer_bytes: 0 }
+}
+
+pub fn model_texture_binding_empty() -> ModelTextureBinding {
+    ModelTextureBinding { stage: 0, type_: 0, usage: 0, bitmap_index: -1,
+        sequence_index: 0, available: false }
+}
+
+pub fn model_state_empty() -> ModelState {
+    ModelState {
+        sky_flag: false, planar_fog_flag: false,
+        environment_fog_screen_flag: false, pixel_shader_dirty_flag: false,
+        model_effect_type: MODEL_EFFECT_TYPE_NONE,
+        do_not_change_z_stencil_states: false, queued_flag: false,
+        reported_too_many_transparent_groups: false,
+        local_parameters_present: false,
+        model_ambient_reflection_tint_enabled: false,
+        model_ambient_reflection_tint: ModelArgb { alpha: 0.0, red: 0.0,
+            green: 0.0, blue: 0.0 },
+    }
+}
+
+pub fn model_draw_effect_empty() -> ModelDrawEffect {
+    ModelDrawEffect {
+        valid: false, shader_type: 0, alpha_blended_decal: false,
+        vertex_shader_permutation: 0, vertex_shader_index: MODEL_RASTERIZER_VERTEX_SHADER_MODEL,
+        vertex_type: 0, depth_test: false, depth_write: false,
+        depth_compare_less_equal: false, z_bias: 0.0,
+        cull_counterclockwise: true, color_write_mask: 0, blend_enable: false,
+        alpha_test_enable: false, alpha_test_reference: 0,
+        textures: [model_texture_binding_empty(); 4], texture_stage_count: 0,
+        vertex_constants: [[0.0; 4]; 3], specular_constants: [[0.0; 4]; 2],
+        pixel_shader: model_pixel_shader_empty(),
+        pixel_shader_update: model_pixel_shader_update_empty(),
+        self_illumination_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        diffuse_change_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        reflection_fraction: 0.0, fog_density: 0.0, fog_planar_fraction: 0.0,
+        cc0_pixel: 0xFF000000, cc0_error_pixel: 0xFF000000,
+        cc1_pixel: 0xFF000000, two_sided_second_pass: false,
+        transparent_submit_requested: false, transparent_effect_type: 0,
+        active_camouflage_visibility: false, environment_fog_screen_submit: false,
+        model_pass_count: 0, draw_count: 0, h2_model_pass: false,
+        error_effect_type: 0,
+    }
+}
+
+fn model_pin(value: f32, low: f32, high: f32) -> f32 {
+    if value < low { low } else if value > high { high } else { value }
+}
+
+fn model_floor(value: f32) -> f32 { std.f32.floor(value) }
+
+fn model_rgb_to_pixel32(color: ModelRgb) -> u32 {
+    let red = (model_floor(color.red * 255.0 + 0.5).to_i32() & 0xFF)
+    let green = (model_floor(color.green * 255.0 + 0.5).to_i32() & 0xFF)
+    let blue = (model_floor(color.blue * 255.0 + 0.5).to_i32() & 0xFF)
+    (red | (green << 8) | (blue << 16)).to_u32()
+}
+
+fn model_alpha_to_pixel32(alpha: f32) -> u32 {
+    let clamped = model_pin(alpha, 0.0, 1.0)
+    (model_floor(clamped * 255.0 + 0.5).to_i32() & 0xFF).to_u32() << 24
+}
+
+fn model_argb_to_pixel32(color: ModelArgb) -> u32 {
+    model_rgb_to_pixel32(ModelRgb { red: color.red, green: color.green,
+        blue: color.blue }) | model_alpha_to_pixel32(color.alpha)
+}
+
+fn model_periodic_function(function_type: i16, phase: f32) -> f32 {
+    if function_type == 0 { return 1.0 }
+    if function_type == 1 { return 0.0 }
+    if function_type == 2 { return std.f32.cos(phase * 6.2831853) * 0.5 + 0.5 }
+    if function_type == 4 { return phase - model_floor(phase) }
+    if function_type == 6 { return 1.0 - (phase - model_floor(phase)) }
+    phase - model_floor(phase)
+}
+
+fn model_texture_animation_evaluate(animation: ModelTextureAnimation,
+    time: f32, u_scale: f32, v_scale: f32) -> (f32, f32) {
+    let u_period = if animation.u_period == 0.0 { 1.0 } else { animation.u_period }
+    let v_period = if animation.v_period == 0.0 { 1.0 } else { animation.v_period }
+    let u = model_periodic_function(animation.u_function, time / u_period) * animation.u_scale * u_scale
+    let v = model_periodic_function(animation.v_function, time / v_period) * animation.v_scale * v_scale
+    (u, v)
+}
+
+fn model_clamp_pixel_channel(value: f32) -> f32 {
+    let clamped = if value < 0.0 { 0.0 } else if value > 1.0 { 1.0 } else { value }
+    model_floor(clamped * 255.0 + 0.5) / 255.0
+}
+
+// ---- public policy ------------------------------------------------------
+
+pub fn rasterizer_model_ambient_reflection_tint(enabled: bool, tint: ModelArgb,
+    alpha: f32, red: f32, green: f32, blue: f32) -> ModelArgb {
+    if enabled {
+        return ModelArgb { alpha: alpha, red: red, green: green, blue: blue }
+    }
+    tint
+}
+
+pub fn _rasterizer_models_begin(sky: bool, draw_models: bool,
+    mut state: ModelState) -> (ModelState, ModelProfileEffect) {
+    let effect = ModelProfileEffect { valid: draw_models,
+        profile_start: draw_models,
+        profile_index: if sky { 1 } else { 2 },
+        pixel_shader_dirty: draw_models, sky_flag: sky }
+    if draw_models {
+        state.pixel_shader_dirty_flag = true
+        state.sky_flag = sky
+    }
+    (state, effect)
+}
+
+pub fn _rasterizer_models_end(draw_models: bool, state: ModelState) -> ModelProfileEffect {
+    ModelProfileEffect { valid: draw_models, profile_start: false,
+        profile_index: if state.sky_flag { 1 } else { 2 },
+        pixel_shader_dirty: false, sky_flag: state.sky_flag }
+}
+
+pub fn _rasterizer_model_end(draw_models: bool, state: ModelState,
+    parameters: ModelParameters, options: ModelOptions) -> ModelEndEffect {
+    let effect = ModelEndEffect {
+        valid: draw_models && state.local_parameters_present,
+        environment_fog_screen_model_end: state.environment_fog_screen_flag,
+        restore_stencil: (parameters.geometry_flags & MODEL_GEOMETRY_FIRST_PERSON_BIT) != 0 &&
+            !state.do_not_change_z_stencil_states,
+        stencil_mode: MODEL_STENCIL_MODE_REJECT,
+        restore_frustum_z: (parameters.geometry_flags & MODEL_GEOMETRY_FIRST_PERSON_BIT) != 0 &&
+            !state.do_not_change_z_stencil_states,
+        clear_parameters: true,
+    }
+    let _ = options
+    effect
+}
+
+pub fn _rasterizer_model_begin(parameters: ModelParameters,
+    do_not_change_z_stencil_states: bool, mut state: ModelState,
+    options: ModelOptions, frame: ModelFrame) -> (ModelState, ModelBeginEffect) {
+    let mut_effect = ModelBeginEffect {
+        valid: false, active_camouflage: false, modifier: false,
+        stencil_mode_set: false, stencil_mode: 0, frustum_z_set: false,
+        z_near: 0.0, z_far: 0.0, planar_fog_flag: false,
+        environment_fog_screen_model_begin: false, skinning_bytes: 0,
+        lighting_bytes: 0, model_count_increment: 0,
+    }
+    if !options.draw_models { return (state, mut_effect) }
+    let first_person = (parameters.geometry_flags & MODEL_GEOMETRY_FIRST_PERSON_BIT) != 0
+    if first_person && !do_not_change_z_stencil_states {
+        mut_effect.stencil_mode_set = true
+        mut_effect.stencil_mode = MODEL_STENCIL_MODE_WRITE
+        mut_effect.frustum_z_set = true
+        mut_effect.z_near = frame.first_person_weapon_near_clip_distance
+        mut_effect.z_far = frame.first_person_weapon_far_clip_distance
+    }
+    state.local_parameters_present = true
+    state.do_not_change_z_stencil_states = do_not_change_z_stencil_states
+    state.queued_flag = false
+    if options.active_camouflage_enabled && frame.target_render_primary &&
+        parameters.effect.effect_type == MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE &&
+        parameters.effect.intensity > 0.0 {
+        state.model_effect_type = MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE
+        mut_effect.active_camouflage = true
+    } else if parameters.effect.effect_type == MODEL_EFFECT_TYPE_MODIFIER {
+        state.model_effect_type = MODEL_EFFECT_TYPE_MODIFIER
+        mut_effect.modifier = true
+    } else {
+        state.model_effect_type = MODEL_EFFECT_TYPE_NONE
+        mut_effect.skinning_bytes = parameters.skinning.node_matrix_count.to_u32() * 64
+        mut_effect.lighting_bytes = parameters.lighting.point_light_count.to_u32() * 16
+    }
+    let fog = frame.fog
+    let camera_plane_distance = frame.camera.position.i * fog.plane.nx +
+        frame.camera.position.j * fog.plane.ny +
+        frame.camera.position.k * fog.plane.nz - fog.plane.d
+    state.planar_fog_flag = fog.planar_mode &&
+        (parameters.geometry_flags & MODEL_GEOMETRY_NO_FOG_BIT) == 0 &&
+        ((parameters.geometry_flags & MODEL_GEOMETRY_ATMOSPHERIC_FOG_BUT_NO_PLANAR_FOG_BIT) == 0 ||
+            camera_plane_distance < 0.0)
+    mut_effect.planar_fog_flag = state.planar_fog_flag
+    state.environment_fog_screen_flag = false
+    if !state.sky_flag && frame.fog.planar_mode &&
+        (parameters.geometry_flags & MODEL_GEOMETRY_NO_FOG_BIT) == 0 &&
+        frame.camera.position_valid {
+        state.environment_fog_screen_flag = true
+        mut_effect.environment_fog_screen_model_begin = true
+    }
+    if options.statistics_mode == MODEL_STATISTICS_MODE_ENABLED {
+        mut_effect.model_count_increment = 1
+    }
+    mut_effect.valid = true
+    (state, mut_effect)
+}
+
+pub fn set_environment_shader_pixel_shader(detail_color: u32,
+    detail_function: i16, detail_mask: i16, base_color: u32, fog_color: u32,
+    fog_error_color: u32, atmospheric_fog_color: u32,
+    double_diffuse_intensity: bool, true_atmospheric_fog: bool,
+    pixel_shader: ModelPixelShader, mut state: ModelState)
+    -> (ModelPixelShader, ModelPixelShaderUpdate, ModelState) {
+    let mut_pixel = pixel_shader
+    let mut_effect = model_pixel_shader_update_empty()
+    if detail_function < 0 || detail_function >= MODEL_NUMBER_OF_DETAIL_FUNCTIONS ||
+        detail_mask < 0 || detail_mask >= MODEL_NUMBER_OF_DETAIL_MASKS {
+        return (mut_pixel, mut_effect, state)
+    }
+    let detail_mask_alpha_inputs: [u32; 9] = [
+        PS_REGISTER_ONE,
+        PS_REGISTER_R1 | PS_INPUTMAPPING_UNSIGNED_INVERT,
+        PS_REGISTER_R1,
+        PS_REGISTER_R0 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT,
+        PS_REGISTER_R0 | PS_CHANNEL_ALPHA,
+        PS_REGISTER_T1 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT,
+        PS_REGISTER_T1 | PS_CHANNEL_ALPHA,
+        PS_REGISTER_T2 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT,
+        PS_REGISTER_T2 | PS_CHANNEL_ALPHA,
+    ]
+    let detail_function_alpha_inputs: [u32; 3] = [
+        PS_REGISTER_ONE_HALF, PS_REGISTER_ONE, PS_REGISTER_ONE_HALF,
+    ]
+    mut_pixel.constant_0[2] = base_color
+    mut_pixel.constant_0[1] = detail_color
+    mut_pixel.rgb_inputs[3] = ps_combiner_inputs(
+        detail_mask_alpha_inputs[detail_mask.to_u64()] ^ PS_INPUTMAPPING_UNSIGNED_INVERT,
+        detail_function_alpha_inputs[detail_function.to_u64()],
+        detail_mask_alpha_inputs[detail_mask.to_u64()], PS_REGISTER_T1)
+    if double_diffuse_intensity {
+        let rgb_inputs: [u32; 3] = [
+            ps_combiner_inputs(PS_REGISTER_R0, PS_REGISTER_T1, PS_REGISTER_R0, PS_REGISTER_T1),
+            ps_combiner_inputs(PS_REGISTER_R0, PS_REGISTER_T1, PS_REGISTER_ZERO, PS_REGISTER_ZERO),
+            ps_combiner_inputs(PS_REGISTER_R0, PS_REGISTER_ONE,
+                PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_ONE),
+        ]
+        mut_pixel.rgb_inputs[6] = ps_combiner_inputs(PS_REGISTER_T0,
+            PS_REGISTER_V0, PS_REGISTER_T3, PS_REGISTER_R1 | PS_CHANNEL_ALPHA)
+        mut_pixel.rgb_outputs[6] = ps_combiner_outputs(PS_REGISTER_DISCARD,
+            PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY)
+        mut_pixel.rgb_inputs[7] = rgb_inputs[detail_function.to_u64()]
+        mut_pixel.rgb_outputs[7] = ps_combiner_outputs(PS_REGISTER_DISCARD,
+            PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY)
+    } else {
+        let rgb_inputs: [u32; 3] = [
+            ps_combiner_inputs(PS_REGISTER_T0, PS_REGISTER_T1, PS_REGISTER_T0, PS_REGISTER_T1),
+            ps_combiner_inputs(PS_REGISTER_T0, PS_REGISTER_T1, PS_REGISTER_ZERO, PS_REGISTER_ZERO),
+            ps_combiner_inputs(PS_REGISTER_T0, PS_REGISTER_ONE,
+                PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_ONE),
+        ]
+        mut_pixel.rgb_inputs[6] = rgb_inputs[detail_function.to_u64()]
+        mut_pixel.rgb_outputs[6] = ps_combiner_outputs(PS_REGISTER_DISCARD,
+            PS_REGISTER_DISCARD, PS_REGISTER_T0, PS_COMBINEROUTPUT_IDENTITY)
+        mut_pixel.rgb_inputs[7] = ps_combiner_inputs(PS_REGISTER_T0,
+            PS_REGISTER_V0, PS_REGISTER_T3, PS_REGISTER_R1 | PS_CHANNEL_ALPHA)
+        mut_pixel.rgb_outputs[7] = ps_combiner_outputs(PS_REGISTER_DISCARD,
+            PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY)
+    }
+    if true_atmospheric_fog {
+        mut_pixel.final_combiner_inputs_abcd = ps_combiner_inputs(
+            PS_REGISTER_FOG | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT,
+            PS_REGISTER_R0, PS_REGISTER_FOG, PS_REGISTER_ZERO)
+        mut_pixel.final_combiner_inputs_efg = ps_combiner_inputs(
+            PS_REGISTER_ZERO, PS_REGISTER_ZERO,
+            PS_REGISTER_T0 | PS_CHANNEL_ALPHA, 0)
+    } else {
+        mut_pixel.constant_0[5] = fog_error_color
+        mut_pixel.constant_1[5] = atmospheric_fog_color
+        mut_pixel.final_combiner_constant_0 = fog_color
+        mut_pixel.final_combiner_constant_1 = atmospheric_fog_color
+        mut_pixel.final_combiner_inputs_abcd = ps_combiner_inputs(
+            PS_REGISTER_V0 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT,
+            PS_REGISTER_EF_PROD, PS_REGISTER_C0, PS_REGISTER_R1)
+        mut_pixel.final_combiner_inputs_efg = ps_combiner_inputs(
+            PS_REGISTER_R0, PS_REGISTER_C0 | PS_CHANNEL_ALPHA,
+            PS_REGISTER_T0 | PS_CHANNEL_ALPHA, 0)
+    }
+    if state.pixel_shader_dirty_flag {
+        mut_pixel.texture_modes = ps_texture_modes(1, 1, 1, 2)
+        mut_pixel.combiner_count = ps_combiner_count(8, 3)
+        mut_pixel.constant_0[0] = 0x00FF0000
+        mut_pixel.constant_1[0] = 0x0000FF00
+        mut_pixel.alpha_inputs[0] = ps_combiner_inputs(PS_REGISTER_T2, PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_ZERO)
+        mut_pixel.alpha_outputs[0] = ps_combiner_outputs(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY)
+        mut_pixel.rgb_inputs[0] = ps_combiner_inputs(PS_REGISTER_T2, PS_REGISTER_C1, PS_REGISTER_T2, PS_REGISTER_C0)
+        mut_pixel.rgb_outputs[0] = ps_combiner_outputs(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_AB_DOT_PRODUCT | PS_COMBINEROUTPUT_CD_DOT_PRODUCT)
+        mut_pixel.alpha_inputs[1] = ps_combiner_inputs(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_ZERO)
+        mut_pixel.alpha_outputs[1] = ps_combiner_outputs(PS_REGISTER_T1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY)
+        mut_pixel.rgb_inputs[1] = ps_combiner_inputs(PS_REGISTER_V0, PS_REGISTER_ONE, PS_REGISTER_R0, PS_REGISTER_C0)
+        mut_pixel.rgb_outputs[1] = ps_combiner_outputs(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_V0, PS_COMBINEROUTPUT_IDENTITY)
+        mut_pixel.alpha_inputs[2] = ps_combiner_inputs(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R1, PS_REGISTER_V1 | PS_CHANNEL_ALPHA)
+        mut_pixel.alpha_outputs[2] = ps_combiner_outputs(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY)
+        mut_pixel.rgb_inputs[2] = ps_combiner_inputs(PS_REGISTER_R0 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_ONE, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_C0)
+        mut_pixel.rgb_outputs[2] = ps_combiner_outputs(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY)
+        mut_pixel.rgb_outputs[3] = ps_combiner_outputs(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_T1, PS_COMBINEROUTPUT_IDENTITY)
+        mut_pixel.rgb_inputs[4] = ps_combiner_inputs(PS_REGISTER_T3, PS_REGISTER_V1, PS_REGISTER_V0, PS_REGISTER_R0)
+        mut_pixel.rgb_outputs[4] = ps_combiner_outputs(PS_REGISTER_T3, PS_REGISTER_V0, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY)
+        mut_pixel.rgb_inputs[5] = ps_combiner_inputs(PS_REGISTER_C1, PS_REGISTER_ONE, PS_REGISTER_V0 | PS_CHANNEL_ALPHA, PS_REGISTER_C0 | PS_INPUTMAPPING_SIGNED_NEGATE)
+        mut_pixel.rgb_outputs[5] = ps_combiner_outputs(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_IDENTITY)
+        state.pixel_shader_dirty_flag = false
+        mut_effect.full_upload = true
+        mut_effect.changed_words = [
+            mut_pixel.constant_0[1], mut_pixel.constant_0[2],
+            mut_pixel.constant_0[5], mut_pixel.constant_1[5],
+            mut_pixel.rgb_inputs[3], mut_pixel.rgb_inputs[6],
+            mut_pixel.rgb_outputs[6], mut_pixel.rgb_inputs[7],
+            mut_pixel.rgb_outputs[7], mut_pixel.final_combiner_constant_0,
+            mut_pixel.final_combiner_constant_1,
+            mut_pixel.final_combiner_inputs_abcd,
+            mut_pixel.final_combiner_inputs_efg,
+        ]
+    } else {
+        mut_effect.changed_words = [
+            mut_pixel.constant_0[1], mut_pixel.constant_0[2],
+            mut_pixel.constant_0[5], mut_pixel.constant_1[5],
+            mut_pixel.rgb_inputs[3], mut_pixel.rgb_inputs[6],
+            mut_pixel.rgb_outputs[6], mut_pixel.rgb_inputs[7],
+            mut_pixel.rgb_outputs[7], mut_pixel.final_combiner_constant_0,
+            mut_pixel.final_combiner_constant_1,
+            mut_pixel.final_combiner_inputs_abcd,
+            mut_pixel.final_combiner_inputs_efg,
+        ]
+        mut_effect.pushbuffer_bytes = 44
+    }
+    (mut_pixel, mut_effect, state)
+}
+
+fn model_fog_colors(frame: ModelFrame, parameters: ModelParameters,
+    sky_flag: bool, options: ModelOptions, camera_distance: f32) -> (f32, f32, u32, u32, u32) {
+    let fog = frame.fog
+    let mut_planar_fraction = model_pin((frame.camera.position.i * fog.plane.nx +
+        frame.camera.position.j * fog.plane.ny +
+        frame.camera.position.k * fog.plane.nz - fog.plane.d) /
+        fog.atmospheric_maximum_distance, 0.0, 1.0)
+    let mut_fog_density = model_pin((camera_distance - fog.atmospheric_minimum_distance) /
+        (fog.atmospheric_maximum_distance - fog.atmospheric_minimum_distance),
+        0.0, 1.0) * fog.atmospheric_maximum_density
+    if sky_flag && frame.h2_rules_sky_fogged {
+        mut_fog_density = fog.atmospheric_maximum_density
+    }
+    if (fog.fog_definition_flags & MODEL_FOG_DEFINITION_ATMOSPHERE_DOMINANT_BIT) != 0 {
+        mut_planar_fraction = 1.0
+    }
+    let cc0_alpha = 1.0 - mut_fog_density
+    let cc0_red = fog.planar_color.red - mut_fog_density *
+        (fog.planar_color.red * mut_planar_fraction +
+         fog.atmospheric_color.red * (1.0 - mut_planar_fraction))
+    let cc0_green = fog.planar_color.green - mut_fog_density *
+        (fog.planar_color.green * mut_planar_fraction +
+         fog.atmospheric_color.green * (1.0 - mut_planar_fraction))
+    let cc0_blue = fog.planar_color.blue - mut_fog_density *
+        (fog.planar_color.blue * mut_planar_fraction +
+         fog.atmospheric_color.blue * (1.0 - mut_planar_fraction))
+    let mut_cc0 = ModelRgb {
+        red: model_clamp_pixel_channel(cc0_red),
+        green: model_clamp_pixel_channel(cc0_green),
+        blue: model_clamp_pixel_channel(cc0_blue),
+    }
+    let mut_cc1 = ModelRgb {
+        red: model_clamp_pixel_channel(fog.atmospheric_color.red * mut_fog_density),
+        green: model_clamp_pixel_channel(fog.atmospheric_color.green * mut_fog_density),
+        blue: model_clamp_pixel_channel(fog.atmospheric_color.blue * mut_fog_density),
+    }
+    let mut_cc0_error = ModelRgb {
+        red: model_clamp_pixel_channel(-cc0_red),
+        green: model_clamp_pixel_channel(-cc0_green),
+        blue: model_clamp_pixel_channel(-cc0_blue),
+    }
+    let cc0_pixel = model_argb_to_pixel32(ModelArgb { alpha: cc0_alpha,
+        red: mut_cc0.red, green: mut_cc0.green, blue: mut_cc0.blue })
+    let cc0_error_pixel = model_rgb_to_pixel32(mut_cc0_error)
+    let cc1_pixel = model_rgb_to_pixel32(mut_cc1)
+    let _ = options
+    (mut_fog_density, mut_planar_fraction, cc0_pixel, cc0_error_pixel, cc1_pixel)
+}
+
+pub fn rasterizer_set_ce_multipurpose_texture(shader: ModelShader,
+    permutation: i16, bitmap_count: i32, copy_type: i16) -> ModelTextureBinding {
+    let mut_binding = model_texture_binding_empty()
+    if shader.multipurpose_map_index == MODEL_NONE_INDEX ||
+        (shader.model_flags & (1u16 << 6)) != 0 ||
+        bitmap_count <= 0 {
+        return mut_binding
+    }
+    mut_binding.stage = 2
+    mut_binding.type_ = 1
+    mut_binding.usage = 2
+    mut_binding.bitmap_index = shader.multipurpose_map_index
+    mut_binding.sequence_index = (permutation.to_i32() % bitmap_count).to_i16()
+    mut_binding.available = copy_type == 0
+    mut_binding
+}
+
+pub fn rasterizer_model_draw_environment_shader(shader: ModelShader,
+    shader_permutation_index: i16, triangle_count: i32,
+    parameters: ModelParameters, frame: ModelFrame, options: ModelOptions,
+    mut state: ModelState) -> (ModelDrawEffect, ModelState) {
+    let mut_effect = model_draw_effect_empty()
+    if !options.draw_models || shader.shader_type != MODEL_SHADER_TYPE_ENVIRONMENT {
+        return (mut_effect, state)
+    }
+    mut_effect.valid = true
+    mut_effect.shader_type = shader.shader_type
+    mut_effect.vertex_type = parameters.vertex_buffer_type
+    let env_alpha_tested = (shader.environment_flags & MODEL_SHADER_ENVIRONMENT_ALPHA_TESTED_BIT) != 0
+    let env_true_fog = (shader.environment_flags & MODEL_SHADER_ENVIRONMENT_TRUE_ATMOSPHERIC_FOG_BIT) != 0
+    let camera_to_model = ModelVector3 {
+        i: parameters.centroid.i - frame.camera.position.i,
+        j: parameters.centroid.j - frame.camera.position.j,
+        k: parameters.centroid.k - frame.camera.position.k,
+    }
+    mut_effect.depth_test = (parameters.geometry_flags & MODEL_GEOMETRY_NO_ZBUFFER_BIT) == 0
+    mut_effect.depth_write = (parameters.geometry_flags & MODEL_GEOMETRY_NO_ZBUFFER_BIT) == 0
+    mut_effect.depth_compare_less_equal = mut_effect.depth_test
+    mut_effect.cull_counterclockwise = true
+    mut_effect.color_write_mask = 7
+    mut_effect.blend_enable = false
+    mut_effect.alpha_test_enable = env_alpha_tested
+    mut_effect.alpha_test_reference = 0x7F
+    mut_effect.textures[0] = ModelTextureBinding { stage: 0, type_: 0, usage: 1,
+        bitmap_index: shader.environment_base_map_index,
+        sequence_index: shader_permutation_index, available: true }
+    mut_effect.textures[1] = ModelTextureBinding { stage: 1, type_: 0, usage: 2,
+        bitmap_index: shader.environment_primary_detail_map_index,
+        sequence_index: shader_permutation_index, available: true }
+    mut_effect.textures[2] = ModelTextureBinding { stage: 2, type_: 0, usage: 1,
+        bitmap_index: if env_alpha_tested { shader.environment_bump_map_index } else { MODEL_NONE_INDEX },
+        sequence_index: shader_permutation_index, available: env_alpha_tested }
+    mut_effect.textures[3] = ModelTextureBinding { stage: 3, type_: 2, usage: 0,
+        bitmap_index: shader.environment_reflection_cube_map_index,
+        sequence_index: shader_permutation_index, available: true }
+    mut_effect.texture_stage_count = 4
+
+    if env_true_fog {
+        mut_effect.vertex_shader_permutation = MODEL_VERTEX_SHADER_PERMUTATION_REFLECTION
+    } else if state.planar_fog_flag {
+        mut_effect.vertex_shader_permutation = MODEL_VERTEX_SHADER_PERMUTATION_PLANAR_FOG
+    } else if parameters.lighting.point_light_count > 0 {
+        mut_effect.vertex_shader_permutation = MODEL_VERTEX_SHADER_PERMUTATION_LIGHTS
+    } else if shader.environment_reflection_cube_map_index == MODEL_NONE_INDEX &&
+        parameters.skinning.node_matrix_count <= 1 {
+        mut_effect.vertex_shader_permutation = MODEL_VERTEX_SHADER_PERMUTATION_REFLECTION_ONE_NODE
+    } else {
+        mut_effect.vertex_shader_permutation = MODEL_VERTEX_SHADER_PERMUTATION_REFLECTION
+    }
+    let reflection_tint = parameters.lighting.reflection_tint_color
+    let perp_brightness = shader.environment_view_perpendicular_brightness * reflection_tint.alpha
+    let perp_color = ModelRgb {
+        red: shader.environment_specular_view_perpendicular_color.red * reflection_tint.red,
+        green: shader.environment_specular_view_perpendicular_color.green * reflection_tint.green,
+        blue: shader.environment_specular_view_perpendicular_color.blue * reflection_tint.blue,
+    }
+    let parallel_brightness = shader.environment_view_parallel_brightness * reflection_tint.alpha
+    let parallel_color = ModelRgb {
+        red: shader.environment_specular_view_parallel_color.red * reflection_tint.red,
+        green: shader.environment_specular_view_parallel_color.green * reflection_tint.green,
+        blue: shader.environment_specular_view_parallel_color.blue * reflection_tint.blue,
+    }
+    let detail_scale = shader.environment_primary_detail_map_scale
+    mut_effect.vertex_constants[0] = [detail_scale, detail_scale, 1.0, 1.0]
+    mut_effect.vertex_constants[1] = [parameters.base_map_scale.i, 0.0, 0.0, 0.0]
+    mut_effect.vertex_constants[2] = [0.0, parameters.base_map_scale.j, 0.0, 0.0]
+    mut_effect.specular_constants[0] = [
+        perp_color.red - parallel_color.red,
+        perp_color.green - parallel_color.green,
+        perp_color.blue - parallel_color.blue,
+        perp_brightness - parallel_brightness,
+    ]
+    mut_effect.specular_constants[1] = [parallel_color.red, parallel_color.green,
+        parallel_color.blue, parallel_brightness]
+    let camera_distance = camera_to_model.i * frame.camera.forward.i +
+        camera_to_model.j * frame.camera.forward.j +
+        camera_to_model.k * frame.camera.forward.k
+    if options.draw_environment_fog &&
+        (parameters.geometry_flags & MODEL_GEOMETRY_NO_FOG_BIT) == 0 {
+        let (density, fraction, cc0, cc0_error, cc1) = model_fog_colors(frame,
+            parameters, state.sky_flag, options, camera_distance)
+        mut_effect.fog_density = density
+        mut_effect.fog_planar_fraction = fraction
+        mut_effect.cc0_pixel = cc0
+        mut_effect.cc0_error_pixel = cc0_error
+        mut_effect.cc1_pixel = cc1
+    } else {
+        mut_effect.cc0_pixel = 0xFF000000
+        mut_effect.cc0_error_pixel = 0xFF000000
+        mut_effect.cc1_pixel = 0xFF000000
+    }
+    let (ps, update, new_state) = set_environment_shader_pixel_shader(
+        0, shader.detail_function, MODEL_DETAIL_MASK_NONE, 0xFFFFFFFF,
+        mut_effect.cc0_pixel, mut_effect.cc0_error_pixel, mut_effect.cc1_pixel,
+        false, env_true_fog, mut_effect.pixel_shader, mut state)
+    mut_effect.pixel_shader = ps
+    mut_effect.pixel_shader_update = update
+    state = new_state
+    mut_effect.model_pass_count = 1
+    mut_effect.draw_count = 1
+    let _ = (shader_permutation_index, triangle_count)
+    (mut_effect, state)
+}
+
+pub fn _rasterizer_model_draw(shader: ModelShader,
+    shader_permutation_index: i16, dynamic_triangle_buffer_index: i32,
+    triangle_count: i32, dynamic_vertex_buffer_index: i32,
+    parameters: ModelParameters, frame: ModelFrame, options: ModelOptions,
+    mut state: ModelState) -> (ModelDrawEffect, ModelState) {
+    let mut_effect = model_draw_effect_empty()
+    if !options.draw_models { return (mut_effect, state) }
+    mut_effect.vertex_type = parameters.vertex_buffer_type
+    mut_effect.shader_type = shader.shader_type
+    if parameters.effect.has_modifier_shader {
+        if parameters.effect.modifier_shader_type == MODEL_SHADER_TYPE_TRANSPARENT_PLASMA {
+            let exponent_source: i32 = 0
+            let _ = exponent_source
+        }
+        let mut_has_value = true
+        if parameters.effect.modifier_animation_has_values {
+            let source: i32 = 0
+            let _ = source
+        }
+        mut_effect.transparent_submit_requested = true
+        mut_effect.transparent_effect_type = MODEL_EFFECT_TYPE_MODIFIER
+        let _ = mut_has_value
+    }
+    if state.model_effect_type == MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE {
+        if shader.shader_type != MODEL_SHADER_TYPE_MODEL {
+            return (mut_effect, state)
+        }
+        mut_effect.transparent_submit_requested = true
+        mut_effect.transparent_effect_type = MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE
+        mut_effect.active_camouflage_visibility = true
+        mut_effect.valid = true
+        return (mut_effect, state)
+    }
+    if state.model_effect_type != MODEL_EFFECT_TYPE_NONE {
+        mut_effect.error_effect_type = state.model_effect_type
+        return (mut_effect, state)
+    }
+    if shader.shader_type == MODEL_SHADER_TYPE_ENVIRONMENT {
+        let (env_effect, new_state) = rasterizer_model_draw_environment_shader(shader,
+            shader_permutation_index, triangle_count, parameters, frame,
+            options, mut state)
+        state = new_state
+        if state.environment_fog_screen_flag {
+            mut_effect.environment_fog_screen_submit = true
+        }
+        return (env_effect, state)
+    }
+    if shader.shader_type != MODEL_SHADER_TYPE_MODEL { return (mut_effect, state) }
+    mut_effect.valid = true
+    let mut_alpha_blended_decal = (shader.model_flags & MODEL_SHADER_MODEL_ALPHA_BLENDED_DECAL_BIT) != 0
+    mut_effect.alpha_blended_decal = mut_alpha_blended_decal
+    let camera_to_model = ModelVector3 {
+        i: parameters.centroid.i - frame.camera.position.i,
+        j: parameters.centroid.j - frame.camera.position.j,
+        k: parameters.centroid.k - frame.camera.position.k,
+    }
+    let camera_distance = camera_to_model.i * frame.camera.forward.i +
+        camera_to_model.j * frame.camera.forward.j +
+        camera_to_model.k * frame.camera.forward.k
+    let mut_reflection_fraction = 1.0
+    if shader.reflection_cutoff_distance != 0.0 {
+        mut_reflection_fraction = model_pin(
+            (camera_distance - shader.reflection_cutoff_distance) /
+            (shader.reflection_falloff_distance - shader.reflection_cutoff_distance),
+            0.0, 1.0)
+    }
+    mut_effect.reflection_fraction = mut_reflection_fraction
+    if (parameters.geometry_flags & MODEL_GEOMETRY_NO_ZBUFFER_BIT) != 0 {
+        mut_effect.depth_test = false
+        mut_effect.depth_write = false
+        mut_effect.z_bias = 0.0
+    } else {
+        mut_effect.depth_test = true
+        mut_effect.depth_write = !mut_alpha_blended_decal
+        mut_effect.depth_compare_less_equal = true
+        mut_effect.z_bias = if mut_alpha_blended_decal { options.zbias } else { 0.0 }
+    }
+    mut_effect.cull_counterclockwise = true
+    mut_effect.color_write_mask = 7
+    mut_effect.blend_enable = mut_alpha_blended_decal
+    mut_effect.alpha_test_enable = !mut_alpha_blended_decal &&
+        (shader.model_flags & MODEL_SHADER_MODEL_NOT_ALPHA_TESTED_BIT) == 0
+    mut_effect.alpha_test_reference = 0x7F
+    mut_effect.textures[0] = ModelTextureBinding { stage: 0, type_: 0, usage: 1,
+        bitmap_index: shader.base_map_index, sequence_index: shader_permutation_index,
+        available: true }
+    mut_effect.textures[1] = ModelTextureBinding { stage: 1, type_: 0, usage: 2,
+        bitmap_index: shader.detail_map_index, sequence_index: shader_permutation_index,
+        available: true }
+    mut_effect.textures[2] = ModelTextureBinding { stage: 2, type_: 0, usage: 1,
+        bitmap_index: shader.multipurpose_map_index, sequence_index: shader_permutation_index,
+        available: shader.multipurpose_map_index != MODEL_NONE_INDEX }
+    mut_effect.textures[3] = ModelTextureBinding { stage: 3, type_: 2, usage: 0,
+        bitmap_index: shader.reflection_cube_map_index, sequence_index: shader_permutation_index,
+        available: true }
+    mut_effect.texture_stage_count = 4
+    let mut_self = model_self_illumination(shader, parameters, frame.game_time_sec)
+    let mut_external = model_animation_color(parameters.animation,
+        shader.self_illumination_color_source)
+    if shader.self_illumination_color_source > 0 &&
+        shader.self_illumination_color_source.to_i32() < MODEL_NUMBER_OF_ANIMATION_SOURCES {
+        mut_self.red *= mut_external.red
+        mut_self.green *= mut_external.green
+        mut_self.blue *= mut_external.blue
+    }
+    mut_effect.self_illumination_color = mut_self
+    let mut_diffuse = model_animation_color(parameters.animation, shader.change_color_source)
+    if shader.change_color_source <= 0 ||
+        shader.change_color_source.to_i32() >= MODEL_NUMBER_OF_ANIMATION_SOURCES {
+        mut_diffuse = ModelRgb { red: 1.0, green: 1.0, blue: 1.0 }
+    }
+    mut_effect.diffuse_change_color = mut_diffuse
+    let mut_permutation = MODEL_VERTEX_SHADER_PERMUTATION_REFLECTION
+    if (shader.model_flags & MODEL_SHADER_MODEL_TRUE_ATMOSPHERIC_FOG_BIT) == 0 {
+        if state.planar_fog_flag {
+            mut_permutation = MODEL_VERTEX_SHADER_PERMUTATION_PLANAR_FOG
+        } else if parameters.lighting.point_light_count > 0 {
+            mut_permutation = MODEL_VERTEX_SHADER_PERMUTATION_LIGHTS
+        } else if parameters.skinning.node_matrix_count <= 1 &&
+            (shader.multipurpose_map_index == MODEL_NONE_INDEX ||
+                (shader.detail_mask == MODEL_DETAIL_MASK_NONE &&
+                    mut_self.red == 0.0 && mut_self.green == 0.0 && mut_self.blue == 0.0 &&
+                    mut_diffuse.red == 1.0 && mut_diffuse.green == 1.0 && mut_diffuse.blue == 1.0)) &&
+            (shader.reflection_cube_map_index == MODEL_NONE_INDEX ||
+                !(mut_reflection_fraction > 0.0)) {
+            mut_permutation = MODEL_VERTEX_SHADER_PERMUTATION_REFLECTION_ONE_NODE
+        }
+    }
+    mut_effect.vertex_shader_permutation = mut_permutation
+    let tint = parameters.lighting.reflection_tint_color
+    let mut_perp_color = ModelRgb {
+        red: shader.perpendicular_tint_color.red * tint.red,
+        green: shader.perpendicular_tint_color.green * tint.green,
+        blue: shader.perpendicular_tint_color.blue * tint.blue,
+    }
+    let mut_para_color = ModelRgb {
+        red: shader.parallel_tint_color.red * tint.red,
+        green: shader.parallel_tint_color.green * tint.green,
+        blue: shader.parallel_tint_color.blue * tint.blue,
+    }
+    let mut_perp_alpha = mut_reflection_fraction * shader.perpendicular_brightness * tint.alpha
+    let mut_para_alpha = mut_reflection_fraction * shader.parallel_brightness * tint.alpha
+    mut_effect.vertex_constants[0] = [shader.detail_map_scale,
+        shader.detail_map_scale * shader.detail_map_v_scale, 1.0, 1.0]
+    mut_effect.vertex_constants[1] = [1.0, 0.0, 0.0, 0.0]
+    mut_effect.vertex_constants[2] = [0.0, 1.0, 0.0, 0.0]
+    mut_effect.specular_constants[0] = [
+        mut_perp_color.red - mut_para_color.red,
+        mut_perp_color.green - mut_para_color.green,
+        mut_perp_color.blue - mut_para_color.blue,
+        mut_perp_alpha - mut_para_alpha,
+    ]
+    mut_effect.specular_constants[1] = [
+        mut_para_color.red, mut_para_color.green, mut_para_color.blue, mut_para_alpha,
+    ]
+    let (u_anim, v_anim) = model_texture_animation_evaluate(shader.texture_animation,
+        frame.game_time_sec, parameters.base_map_scale.i * shader.map_u_scale,
+        parameters.base_map_scale.j * shader.map_v_scale)
+    mut_effect.vertex_constants[1][2] = u_anim
+    mut_effect.vertex_constants[2][2] = shader.translucency
+    let _ = v_anim
+    if state.model_ambient_reflection_tint_enabled &&
+        (state.model_ambient_reflection_tint.alpha > 0.0 ||
+            state.model_ambient_reflection_tint.red > 0.0 ||
+            state.model_ambient_reflection_tint.green > 0.0 ||
+            state.model_ambient_reflection_tint.blue > 0.0) {
+        let tint_value = state.model_ambient_reflection_tint
+        mut_effect.specular_constants[0] = [0.0, 0.0, 0.0, 0.0]
+        mut_effect.specular_constants[1] = [tint_value.alpha, tint_value.red,
+            tint_value.green, tint_value.blue]
+    }
+    if options.draw_environment_fog &&
+        (parameters.geometry_flags & MODEL_GEOMETRY_NO_FOG_BIT) == 0 {
+        let (density, fraction, cc0, cc0_error, cc1) = model_fog_colors(frame,
+            parameters, state.sky_flag, options, camera_distance)
+        mut_effect.fog_density = density
+        mut_effect.fog_planar_fraction = fraction
+        mut_effect.cc0_pixel = cc0
+        mut_effect.cc0_error_pixel = cc0_error
+        mut_effect.cc1_pixel = cc1
+    } else {
+        mut_effect.cc0_pixel = 0xFF000000
+        mut_effect.cc0_error_pixel = 0xFF000000
+        mut_effect.cc1_pixel = 0xFF000000
+    }
+    let (ps, update, new_state) = set_environment_shader_pixel_shader(
+        model_rgb_to_pixel32(mut_effect.self_illumination_color),
+        shader.detail_function, shader.detail_mask,
+        model_rgb_to_pixel32(mut_effect.diffuse_change_color),
+        mut_effect.cc0_pixel, mut_effect.cc0_error_pixel, mut_effect.cc1_pixel,
+        (shader.model_flags & MODEL_SHADER_MODEL_TWO_SIDED_BIT) != 0,
+        (shader.model_flags & MODEL_SHADER_MODEL_TRUE_ATMOSPHERIC_FOG_BIT) != 0,
+        mut_effect.pixel_shader, mut state)
+    mut_effect.pixel_shader = ps
+    mut_effect.pixel_shader_update = update
+    state = new_state
+    let mut_draw_count: i32 = 1
+    if (shader.model_flags & MODEL_SHADER_MODEL_TWO_SIDED_BIT) != 0 {
+        mut_effect.two_sided_second_pass = true
+        mut_effect.vertex_constants[0][3] = -1.0
+        let (u2, _v2) = model_texture_animation_evaluate(shader.texture_animation,
+            frame.game_time_sec, parameters.base_map_scale.i * shader.map_u_scale,
+            parameters.base_map_scale.j * shader.map_v_scale)
+        mut_effect.vertex_constants[1][2] = u2
+        mut_effect.vertex_constants[2][2] = shader.translucency
+        mut_draw_count += 1
+    }
+    mut_effect.draw_count = mut_draw_count
+    mut_effect.model_pass_count = mut_draw_count
+    mut_effect.h2_model_pass = options.halo2_mode_active
+    if state.environment_fog_screen_flag {
+        mut_effect.environment_fog_screen_submit = true
+    }
+    let _ = (dynamic_triangle_buffer_index, triangle_count,
+        dynamic_vertex_buffer_index, shader_permutation_index)
+    (mut_effect, state)
+}
+
+fn model_self_illumination(shader: ModelShader, parameters: ModelParameters,
+    game_time_sec: f32) -> ModelRgb {
+    let phase = if (shader.self_illumination_flags &
+        MODEL_SHADER_MODEL_SELF_ILLUMINATION_NO_RANDOM_PHASE_BIT) != 0 {
+        0.0
+    } else {
+        model_seed_random(parameters.unique_identifier)
+    }
+    let period = if shader.self_illumination_animation_period == 0.0 { 1.0 }
+        else { shader.self_illumination_animation_period }
+    let fraction = model_periodic_function(shader.self_illumination_animation_function,
+        game_time_sec / period + phase)
+    ModelRgb {
+        red: shader.self_illumination_lower.red +
+            (shader.self_illumination_upper.red - shader.self_illumination_lower.red) * fraction,
+        green: shader.self_illumination_lower.green +
+            (shader.self_illumination_upper.green - shader.self_illumination_lower.green) * fraction,
+        blue: shader.self_illumination_lower.blue +
+            (shader.self_illumination_upper.blue - shader.self_illumination_lower.blue) * fraction,
+    }
+}
+
+fn model_seed_random(seed: i32) -> f32 {
+    let mut_value = seed.to_u32()
+    mut_value = mut_value.wrapping_mul(1664525u32).wrapping_add(1013904223u32)
+    let _ = mut_value
+    (seed & 0xFFFF).to_f32() / 65536.0
+}
+
+fn model_animation_color(animation: ModelAnimation, source: i16) -> ModelRgb {
+    if source <= 0 || source.to_i32() >= MODEL_NUMBER_OF_ANIMATION_SOURCES {
+        return ModelRgb { red: 1.0, green: 1.0, blue: 1.0 }
+    }
+    let color = animation.colors[(source - 1).to_u64()]
+    ModelRgb { red: color.red, green: color.green, blue: color.blue }
+}
+
+pub fn _rasterizer_model_transparent_geometry_submit(shader: ModelShader,
+    shader_permutation_index: i16, dynamic_triangle_buffer_index: i32,
+    triangle_count: i32, dynamic_vertex_buffer_index: i32,
+    parameters: ModelParameters, frame: ModelFrame, options: ModelOptions,
+    model_effect_type: i16, mut submit_state: ModelSubmitState)
+    -> (ModelSubmitEffect, ModelSubmitState) {
+    let mut_effect = ModelSubmitEffect {
+        valid: false, submitted: false, alpha_blended_decal: false,
+        group: ModelTransparentGeometryGroup {
+            geometry_flags: 0, object_index: 0, source_object_index: 0,
+            shader_permutation_index: 0, effect_type: 0, effect_intensity: 0.0,
+            effect_parameter: 0.0, dynamic_triangle_buffer_index: 0,
+            triangle_count: 0, dynamic_vertex_buffer_index: 0,
+            lightmap_index: MODEL_NONE_INDEX, node_matrix_count: 0,
+            z_sort: 0.0, centroid: ModelVector3 { i: 0.0, j: 0.0, k: 0.0 },
+            plane: ModelFogPlane { nx: 0.0, ny: 0.0, nz: 0.0, d: 0.0 },
+            model_base_map_scale: ModelVector2 { i: 0.0, j: 0.0 },
+            previous_group_presorted_index: -1, next_group_presorted_index: -1,
+            active_camouflage_transparent_source_object_index: 0,
+            sort_last: false, cortana_hack: false, sorted_index: -1,
+            immediate_queue_draw: false,
+        },
+        sort_filth_group_index: -1,
+        sort_filth_previous_reference: false,
+        sort_filth_next_reference: false,
+        immediate_queue_draw: false,
+        warning_too_many: false,
+        state: submit_state,
+        statistics_submit_count_increment: 0,
+        statistics_triangle_count_increment: 0,
+        statistics_maximum_triangle_count: 0,
+        statistics_vertex_count_increment: 0,
+        pixel_shader_dirty_flag: false,
+    }
+    if !options.draw_models || !options.draw_model_transparent_geometry {
+        return (mut_effect, submit_state)
+    }
+    let alpha_blended_decal = shader.shader_type == MODEL_SHADER_TYPE_MODEL &&
+        (shader.model_flags & MODEL_SHADER_MODEL_ALPHA_BLENDED_DECAL_BIT) != 0
+    let submit_decals = if model_effect_type != MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE ||
+        (shader.shader_type == MODEL_SHADER_TYPE_MODEL &&
+            (shader.model_flags & (1u16 << 5)) != 0) {
+        true
+    } else { false }
+    mut_effect.valid = true
+    mut_effect.alpha_blended_decal = alpha_blended_decal
+    if alpha_blended_decal {
+        if submit_decals {
+            mut_effect.sort_filth_group_index = -1
+            mut_effect.sort_filth_previous_reference = false
+            mut_effect.sort_filth_next_reference = false
+        }
+        return (mut_effect, submit_state)
+    }
+    let mut_geometry_flags = parameters.geometry_flags
+    if submit_decals {
+        if shader.shader_type == MODEL_SHADER_TYPE_DECAL {
+            mut_geometry_flags |= MODEL_GEOMETRY_NO_SORT_BIT | MODEL_GEOMETRY_NO_QUEUE_BIT
+        }
+    }
+    let mut_immediate = false
+    if (mut_geometry_flags & MODEL_GEOMETRY_NO_QUEUE_BIT) != 0 {
+        mut_immediate = true
+        mut_effect.sort_filth_group_index = -1
+    }
+    let mut_group_index: i32 = mut_effect.sort_filth_group_index
+    if !mut_immediate {
+        if model_effect_type == MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE &&
+            shader.shader_type != MODEL_SHADER_TYPE_MODEL {
+            submit_state.group_count += 1
+        } else if submit_state.group_count < submit_state.group_capacity {
+            submit_state.group_count += 1
+            mut_group_index = submit_state.group_count - 1
+        } else {
+            mut_effect.warning_too_many = !submit_state.reported_too_many
+            if mut_effect.warning_too_many {
+                submit_state.reported_too_many = true
+            }
+            mut_effect.state = submit_state
+            return (mut_effect, submit_state)
+        }
+        mut_effect.sort_filth_group_index = mut_group_index
+        mut_effect.sort_filth_previous_reference = true
+        mut_effect.sort_filth_next_reference = true
+    }
+    let mut_group = mut_effect.group
+    mut_group.geometry_flags = mut_geometry_flags
+    mut_group.object_index = parameters.unique_identifier
+    if parameters.effect.effect_type == MODEL_EFFECT_TYPE_NONE {
+        mut_group.source_object_index = 0
+        mut_group.centroid = parameters.centroid
+    } else {
+        mut_group.source_object_index = parameters.effect.source_object_index
+        mut_group.centroid = parameters.effect.source_object_centroid
+    }
+    mut_group.shader_permutation_index = shader_permutation_index
+    mut_group.effect_type = parameters.effect.effect_type
+    mut_group.effect_intensity = parameters.effect.intensity
+    mut_group.effect_parameter = parameters.effect.parameter
+    mut_group.dynamic_triangle_buffer_index = dynamic_triangle_buffer_index
+    mut_group.triangle_count = triangle_count
+    mut_group.dynamic_vertex_buffer_index = dynamic_vertex_buffer_index
+    mut_group.lightmap_index = MODEL_NONE_INDEX
+    mut_group.plane = ModelFogPlane { nx: 0.0, ny: 0.0, nz: 0.0, d: 0.0 }
+    mut_group.model_base_map_scale = parameters.base_map_scale
+    mut_group.previous_group_presorted_index = -1
+    mut_group.next_group_presorted_index = -1
+    mut_group.active_camouflage_transparent_source_object_index =
+        if model_effect_type == MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE &&
+            shader.shader_type != MODEL_SHADER_TYPE_MODEL {
+            parameters.effect.source_object_index
+        } else { 0 }
+    mut_group.cortana_hack = false
+    let relative_centroid = ModelVector3 {
+        i: mut_group.centroid.i - frame.camera.position.i,
+        j: mut_group.centroid.j - frame.camera.position.j,
+        k: mut_group.centroid.k - frame.camera.position.k,
+    }
+    mut_group.z_sort = -(frame.camera.forward.i * relative_centroid.i +
+        frame.camera.forward.j * relative_centroid.j +
+        frame.camera.forward.k * relative_centroid.k)
+    mut_group.node_matrix_count = parameters.skinning.node_matrix_count
+    mut_group.immediate_queue_draw = mut_immediate
+    mut_effect.group = mut_group
+    mut_effect.immediate_queue_draw = mut_immediate
+    mut_effect.submitted = true
+    if mut_immediate {
+        submit_state.pixel_shader_dirty_flag = true
+        mut_effect.pixel_shader_dirty_flag = true
+    } else if !submit_state.queued_flag {
+        submit_state.cached_node_matrix_count = parameters.skinning.node_matrix_count
+        submit_state.cached_lighting_present = true
+        submit_state.cached_animation_present = true
+        submit_state.queued_flag = true
+    }
+    if options.statistics_mode == MODEL_STATISTICS_MODE_ENABLED {
+        mut_effect.statistics_submit_count_increment = 1
+        mut_effect.statistics_triangle_count_increment = triangle_count
+        mut_effect.statistics_maximum_triangle_count = triangle_count
+        mut_effect.statistics_vertex_count_increment = triangle_count * 3
+    }
+    mut_effect.state = submit_state
+    mut_effect.valid = true
+    (mut_effect, submit_state)
+}
+
+// H2 material pass extension; C's per-material shader program setup is returned
+// as typed uniform and pass records for the host shader bridge.
+pub fn rasterizer_model_h2_pass_after_part(shader: ModelShader,
+    shader_permutation_index: i16, triangle_count: i32,
+    parameters: ModelParameters, frame: ModelFrame, options: ModelOptions,
+    extension: ModelH2MaterialExtension, mut state: ModelState,
+    extension_present: bool, pass_wanted: bool) -> (ModelH2PassEffect, ModelState) {
+    let mut_effect = ModelH2PassEffect {
+        used: false, alpha_blended_decal: false, extension_present: extension_present,
+        pass_wanted: pass_wanted, light_count: 0,
+        directions: [[0.0; 3]; 2], colors: [[0.0; 3]; 2],
+        ambient: [0.0; 3], camera: [0.0; 3],
+        secondary_present: false, secondary_color: [0.0; 3], pass_count: 0,
+        passes: [0; 3], pixel_shader: model_pixel_shader_empty(),
+        texture_base_map: shader.base_map_index,
+        texture_bump_map: extension.bump_map_index,
+        texture_multipurpose_map: shader.multipurpose_map_index,
+        uniforms: [[0.0; 4]; 3], z_bias: 0.0,
+        first_person_old_specular: false, draw_count: 0,
+    }
+    let _ = (shader_permutation_index, triangle_count, frame, options, state)
+    if !extension_present || !pass_wanted { return (mut_effect, state) }
+    mut_effect.used = true
+    mut_effect.light_count = if parameters.lighting.distant_light_count > 2 {
+        2
+    } else { parameters.lighting.distant_light_count }
+    let mut_index: i32 = 0
+    while mut_index < mut_effect.light_count.to_i32() {
+        let light = parameters.lighting.distant_lights[mut_index.to_u64()]
+        mut_effect.directions[mut_index.to_u64()] = [light.direction.i,
+            light.direction.j, light.direction.k]
+        mut_effect.colors[mut_index.to_u64()] = [light.color.red,
+            light.color.green, light.color.blue]
+        mut_index += 1
+    }
+    mut_effect.ambient = [parameters.lighting.ambient_color.red,
+        parameters.lighting.ambient_color.green, parameters.lighting.ambient_color.blue]
+    mut_effect.camera = [frame.camera.position.i, frame.camera.position.j,
+        frame.camera.position.k]
+    mut_effect.secondary_present = (extension.flags & MODEL_H2_MODEL_MATERIAL_SECONDARY_BIT) != 0 &&
+        shader.multipurpose_map_index != MODEL_NONE_INDEX
+    if mut_effect.secondary_present {
+        let secondary = parameters.animation.colors[3]
+        mut_effect.secondary_color = [secondary.red, secondary.green, secondary.blue]
+        mut_effect.pass_count += 1
+        mut_effect.passes[0] = 0
+    }
+    if (extension.specular_color & 0xFFFFFF) != 0 &&
+        extension.specular_type != MODEL_H2_SPECULAR_TYPE_NONE {
+        mut_effect.passes[mut_effect.pass_count.to_u64()] = MODEL_H2_PASS_SPECULAR
+        mut_effect.pass_count += 1
+    } else {
+        mut_effect.passes[mut_effect.pass_count.to_u64()] = MODEL_H2_PASS_RELIEF
+        mut_effect.pass_count += 1
+    }
+    mut_effect.first_person_old_specular = false
+    mut_effect.z_bias = 1.0
+    mut_effect.draw_count = mut_effect.pass_count
+    let mut_pixel = mut_effect.pixel_shader
+    mut_pixel.texture_modes = ps_texture_modes(1, 1, 0, 0)
+    mut_pixel.combiner_count = ps_combiner_count(1, 0)
+    mut_effect.pixel_shader = mut_pixel
+    state.pixel_shader_dirty_flag = true
+    (mut_effect, state)
+}
+
+test "model pixel shader configures detail and fog paths" {
+    let state = model_state_empty()
+    state.pixel_shader_dirty_flag = true
+    let pixel = model_pixel_shader_empty()
+    let (after, update, state_after) = set_environment_shader_pixel_shader(0x11223344,
+        1, 2, 0xAABBCCDD, 0x01020304, 0x05060708, 0x090A0B0C,
+        false, false, pixel, mut state)
+    assert update.full_upload && update.pushbuffer_bytes == 0
+    assert after.constant_0[1] == 0x11223344 && after.constant_0[2] == 0xAABBCCDD
+    assert after.combiner_count == ps_combiner_count(8, 3)
+    assert !state_after.pixel_shader_dirty_flag
+    let (after2, update2, _) = set_environment_shader_pixel_shader(0x11223344,
+        1, 2, 0xAABBCCDD, 0x01020304, 0x05060708, 0x090A0B0C,
+        false, true, after, mut state_after)
+    assert update2.pushbuffer_bytes == 44
+    assert after2.final_combiner_inputs_abcd != 0
+}
+
+test "model begin computes effect type planar fog and first person state" {
+    let state = model_state_empty()
+    let params = ModelParameters {
+        geometry_flags: MODEL_GEOMETRY_FIRST_PERSON_BIT,
+        unique_identifier: 7,
+        centroid: ModelVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        base_map_scale: ModelVector2 { i: 1.0, j: 1.0 },
+        effect: ModelEffect { effect_type: MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE,
+            intensity: 0.5, parameter: 0.2, source_object_index: 0,
+            source_object_centroid: ModelVector3 { i: 0.0, j: 0.0, k: 0.0 },
+            has_modifier_shader: false, modifier_shader_type: 0,
+            modifier_animation_has_values: false,
+            modifier_animation_values: [0.0; 4] },
+        lighting: ModelLighting { point_light_count: 0, distant_light_count: 0,
+            ambient_color: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 },
+            reflection_tint_color: ModelArgb { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 },
+            shadow_color: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 },
+            distant_lights: [ModelDistantLight { direction: ModelVector3 { i: 0.0, j: 0.0, k: 1.0 },
+                color: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 } }; 2] },
+        animation: ModelAnimation { colors: [ModelArgb { alpha: 1.0, red: 1.0,
+            green: 1.0, blue: 1.0 }; 5] },
+        skinning: ModelSkinning { node_matrix_count: 1 },
+        vertex_buffer_type: MODEL_VERTEX_TYPE_MODEL_COMPRESSED,
+    }
+    let frame = ModelFrame {
+        game_time_sec: 1.0,
+        camera: ModelCamera { position: ModelVector3 { i: 0.0, j: 0.0, k: 0.0 },
+            forward: ModelVector3 { i: 0.0, j: 0.0, k: 1.0 }, position_valid: true },
+        fog: ModelFog { planar_mode: true, planetary_maximum_density: 0.0,
+            planar_maximum_distance: 10.0, planar_maximum_depth: 5.0,
+            planar_color: ModelRgb { red: 0.5, green: 0.5, blue: 0.5 },
+            atmospheric_minimum_distance: 0.0, atmospheric_maximum_distance: 10.0,
+            atmospheric_maximum_density: 0.5,
+            atmospheric_color: ModelRgb { red: 0.5, green: 0.5, blue: 0.5 },
+            fog_definition_flags: 0,
+            plane: ModelFogPlane { nx: 0.0, ny: 0.0, nz: 1.0, d: 0.0 } },
+        frustum_z_near: 0.1, frustum_z_far: 100.0,
+        first_person_weapon_near_clip_distance: 0.01,
+        first_person_weapon_far_clip_distance: 2.0,
+        target_render_primary: true, h2_rules_sky_fogged: false,
+        halo3_hooks: false, stubbs_mode_active: false,
+        opensauce_shader_extensions: false, ammo_counter_lighting: false,
+    }
+    let options = ModelOptions { draw_models: true,
+        draw_model_transparent_geometry: true, draw_environment_fog: true,
+        active_camouflage_enabled: true, statistics_mode: 2, zbias: 1.0,
+        halo2_mode_active: false, halo3_mode_active: false,
+        custom_fragment_program: false }
+    let (after, effect) = _rasterizer_model_begin(params, false, mut state,
+        options, frame)
+    assert effect.valid && effect.active_camouflage && effect.stencil_mode_set
+    assert effect.planar_fog_flag && after.environment_fog_screen_flag
+}
+
+test "model draw selects reflection permutation and fog constants" {
+    let state = model_state_empty()
+    state.environment_fog_screen_flag = true
+    let params = ModelParameters {
+        geometry_flags: 0, unique_identifier: 1,
+        centroid: ModelVector3 { i: 0.0, j: 0.0, k: 5.0 },
+        base_map_scale: ModelVector2 { i: 1.0, j: 1.0 },
+        effect: ModelEffect { effect_type: MODEL_EFFECT_TYPE_NONE, intensity: 0.0,
+            parameter: 0.0, source_object_index: 0,
+            source_object_centroid: ModelVector3 { i: 0.0, j: 0.0, k: 0.0 },
+            has_modifier_shader: false, modifier_shader_type: 0,
+            modifier_animation_has_values: false,
+            modifier_animation_values: [0.0; 4] },
+        lighting: ModelLighting { point_light_count: 1, distant_light_count: 0,
+            ambient_color: ModelRgb { red: 0.1, green: 0.1, blue: 0.1 },
+            reflection_tint_color: ModelArgb { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 },
+            shadow_color: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 },
+            distant_lights: [ModelDistantLight { direction: ModelVector3 { i: 0.0, j: 0.0, k: 1.0 },
+                color: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 } }; 2] },
+        animation: ModelAnimation { colors: [ModelArgb { alpha: 1.0, red: 1.0,
+            green: 1.0, blue: 1.0 }; 5] },
+        skinning: ModelSkinning { node_matrix_count: 1 },
+        vertex_buffer_type: MODEL_VERTEX_TYPE_MODEL_COMPRESSED,
+    }
+    let shader = ModelShader {
+        shader_type: MODEL_SHADER_TYPE_MODEL, model_flags: MODEL_SHADER_MODEL_TWO_SIDED_BIT,
+        environment_flags: 0, translucency: 0.25, base_map_index: 1,
+        detail_map_index: 2, multipurpose_map_index: MODEL_NONE_INDEX,
+        reflection_cube_map_index: MODEL_NONE_INDEX, map_u_scale: 1.0,
+        map_v_scale: 1.0, detail_map_scale: 2.0, detail_map_v_scale: 0.5,
+        detail_function: 0, detail_mask: 0, change_color_source: 0,
+        self_illumination_flags: 0, self_illumination_color_source: 0,
+        self_illumination_animation_function: 0,
+        self_illumination_animation_period: 1.0,
+        self_illumination_lower: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 },
+        self_illumination_upper: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        reflection_falloff_distance: 10.0, reflection_cutoff_distance: 2.0,
+        perpendicular_brightness: 0.5, perpendicular_tint_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        parallel_brightness: 0.25, parallel_tint_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        texture_animation: ModelTextureAnimation { u_source: 0, v_source: 0,
+            r_source: 0, u_function: 0, v_function: 0, r_function: 0,
+            u_period: 1.0, v_period: 1.0, r_period: 1.0, u_scale: 1.0,
+            v_scale: 1.0, r_scale: 1.0 },
+        environment_base_map_index: 1, environment_primary_detail_map_index: 2,
+        environment_bump_map_index: 3, environment_primary_detail_map_scale: 1.0,
+        environment_reflection_cube_map_index: 4,
+        environment_view_perpendicular_brightness: 0.5,
+        environment_view_parallel_brightness: 0.25,
+        environment_specular_view_perpendicular_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        environment_specular_view_parallel_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+    }
+    let frame = ModelFrame {
+        game_time_sec: 1.0,
+        camera: ModelCamera { position: ModelVector3 { i: 0.0, j: 0.0, k: 0.0 },
+            forward: ModelVector3 { i: 0.0, j: 0.0, k: 1.0 }, position_valid: true },
+        fog: ModelFog { planar_mode: false, planetary_maximum_density: 0.0,
+            planar_maximum_distance: 10.0, planar_maximum_depth: 5.0,
+            planar_color: ModelRgb { red: 0.5, green: 0.5, blue: 0.5 },
+            atmospheric_minimum_distance: 0.0, atmospheric_maximum_distance: 10.0,
+            atmospheric_maximum_density: 0.5,
+            atmospheric_color: ModelRgb { red: 0.5, green: 0.5, blue: 0.5 },
+            fog_definition_flags: 0,
+            plane: ModelFogPlane { nx: 0.0, ny: 0.0, nz: 1.0, d: 0.0 } },
+        frustum_z_near: 0.1, frustum_z_far: 100.0,
+        first_person_weapon_near_clip_distance: 0.01,
+        first_person_weapon_far_clip_distance: 2.0,
+        target_render_primary: true, h2_rules_sky_fogged: false,
+        halo3_hooks: false, stubbs_mode_active: false,
+        opensauce_shader_extensions: false, ammo_counter_lighting: false,
+    }
+    let options = ModelOptions { draw_models: true,
+        draw_model_transparent_geometry: true, draw_environment_fog: true,
+        active_camouflage_enabled: false, statistics_mode: 2, zbias: 1.0,
+        halo2_mode_active: false, halo3_mode_active: false,
+        custom_fragment_program: false }
+    let (effect, after) = _rasterizer_model_draw(shader, 0, 0, 12, 0,
+        params, frame, options, mut state)
+    assert effect.valid && effect.two_sided_second_pass && effect.draw_count == 2
+    assert effect.vertex_shader_permutation == MODEL_VERTEX_SHADER_PERMUTATION_LIGHTS
+    assert effect.texture_stage_count == 4
+    assert effect.pixel_shader_update.pushbuffer_bytes == 44
+    assert after.environment_fog_screen_flag
+}
+
+test "model transparent geometry submit creates group and z sorts" {
+    let params = ModelParameters {
+        geometry_flags: 0, unique_identifier: 4,
+        centroid: ModelVector3 { i: 0.0, j: 0.0, k: 5.0 },
+        base_map_scale: ModelVector2 { i: 1.0, j: 1.0 },
+        effect: ModelEffect { effect_type: MODEL_EFFECT_TYPE_NONE, intensity: 0.0,
+            parameter: 0.0, source_object_index: 0,
+            source_object_centroid: ModelVector3 { i: 0.0, j: 0.0, k: 0.0 },
+            has_modifier_shader: false, modifier_shader_type: 0,
+            modifier_animation_has_values: false,
+            modifier_animation_values: [0.0; 4] },
+        lighting: ModelLighting { point_light_count: 0, distant_light_count: 0,
+            ambient_color: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 },
+            reflection_tint_color: ModelArgb { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 },
+            shadow_color: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 },
+            distant_lights: [ModelDistantLight { direction: ModelVector3 { i: 0.0, j: 0.0, k: 1.0 },
+                color: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 } }; 2] },
+        animation: ModelAnimation { colors: [ModelArgb { alpha: 1.0, red: 1.0,
+            green: 1.0, blue: 1.0 }; 5] },
+        skinning: ModelSkinning { node_matrix_count: 1 },
+        vertex_buffer_type: MODEL_VERTEX_TYPE_MODEL_COMPRESSED,
+    }
+    let shader = ModelShader { shader_type: MODEL_SHADER_TYPE_MODEL,
+        model_flags: 0, environment_flags: 0, translucency: 0.0,
+        base_map_index: 1, detail_map_index: 2, multipurpose_map_index: -1,
+        reflection_cube_map_index: -1, map_u_scale: 1.0, map_v_scale: 1.0,
+        detail_map_scale: 1.0, detail_map_v_scale: 1.0, detail_function: 0,
+        detail_mask: 0, change_color_source: 0, self_illumination_flags: 0,
+        self_illumination_color_source: 0, self_illumination_animation_function: 0,
+        self_illumination_animation_period: 1.0,
+        self_illumination_lower: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 },
+        self_illumination_upper: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        reflection_falloff_distance: 10.0, reflection_cutoff_distance: 2.0,
+        perpendicular_brightness: 0.5, perpendicular_tint_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        parallel_brightness: 0.25, parallel_tint_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        texture_animation: ModelTextureAnimation { u_source: 0, v_source: 0,
+            r_source: 0, u_function: 0, v_function: 0, r_function: 0,
+            u_period: 1.0, v_period: 1.0, r_period: 1.0, u_scale: 1.0,
+            v_scale: 1.0, r_scale: 1.0 },
+        environment_base_map_index: 1, environment_primary_detail_map_index: 2,
+        environment_bump_map_index: 3, environment_primary_detail_map_scale: 1.0,
+        environment_reflection_cube_map_index: 4,
+        environment_view_perpendicular_brightness: 0.5,
+        environment_view_parallel_brightness: 0.25,
+        environment_specular_view_perpendicular_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        environment_specular_view_parallel_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+    }
+    let frame = ModelFrame {
+        game_time_sec: 1.0,
+        camera: ModelCamera { position: ModelVector3 { i: 0.0, j: 0.0, k: 0.0 },
+            forward: ModelVector3 { i: 0.0, j: 0.0, k: 1.0 }, position_valid: true },
+        fog: ModelFog { planar_mode: false, planetary_maximum_density: 0.0,
+            planar_maximum_distance: 10.0, planar_maximum_depth: 5.0,
+            planar_color: ModelRgb { red: 0.5, green: 0.5, blue: 0.5 },
+            atmospheric_minimum_distance: 0.0, atmospheric_maximum_distance: 10.0,
+            atmospheric_maximum_density: 0.5,
+            atmospheric_color: ModelRgb { red: 0.5, green: 0.5, blue: 0.5 },
+            fog_definition_flags: 0,
+            plane: ModelFogPlane { nx: 0.0, ny: 0.0, nz: 1.0, d: 0.0 } },
+        frustum_z_near: 0.1, frustum_z_far: 100.0,
+        first_person_weapon_near_clip_distance: 0.01,
+        first_person_weapon_far_clip_distance: 2.0,
+        target_render_primary: true, h2_rules_sky_fogged: false,
+        halo3_hooks: false, stubbs_mode_active: false,
+        opensauce_shader_extensions: false, ammo_counter_lighting: false,
+    }
+    let options = ModelOptions { draw_models: true,
+        draw_model_transparent_geometry: true, draw_environment_fog: false,
+        active_camouflage_enabled: false, statistics_mode: 2, zbias: 1.0,
+        halo2_mode_active: false, halo3_mode_active: false,
+        custom_fragment_program: false }
+    let submit = ModelSubmitState { group_capacity: 4, group_count: 0,
+        reported_too_many: false, queued_flag: false, cached_node_matrix_count: 0,
+        cached_lighting_present: false, cached_animation_present: false,
+        pixel_shader_dirty_flag: false }
+    let (effect, after) = _rasterizer_model_transparent_geometry_submit(shader,
+        0, 1, 12, 2, params, frame, options, MODEL_EFFECT_TYPE_NONE, mut submit)
+    assert effect.valid && effect.submitted && effect.group.z_sort == -5.0
+    assert after.group_count == 1 && after.queued_flag
+    assert effect.group.object_index == 4
+}
+
+test "model CE multipurpose texture rejects missing map" {
+    let shader = ModelShader { shader_type: MODEL_SHADER_TYPE_MODEL, model_flags: 0,
+        environment_flags: 0, translucency: 0.0, base_map_index: 1,
+        detail_map_index: 2, multipurpose_map_index: -1, reflection_cube_map_index: -1,
+        map_u_scale: 1.0, map_v_scale: 1.0, detail_map_scale: 1.0,
+        detail_map_v_scale: 1.0, detail_function: 0, detail_mask: 0,
+        change_color_source: 0, self_illumination_flags: 0,
+        self_illumination_color_source: 0, self_illumination_animation_function: 0,
+        self_illumination_animation_period: 1.0,
+        self_illumination_lower: ModelRgb { red: 0.0, green: 0.0, blue: 0.0 },
+        self_illumination_upper: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        reflection_falloff_distance: 10.0, reflection_cutoff_distance: 2.0,
+        perpendicular_brightness: 0.5, perpendicular_tint_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        parallel_brightness: 0.25, parallel_tint_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        texture_animation: ModelTextureAnimation { u_source: 0, v_source: 0,
+            r_source: 0, u_function: 0, v_function: 0, r_function: 0,
+            u_period: 1.0, v_period: 1.0, r_period: 1.0, u_scale: 1.0,
+            v_scale: 1.0, r_scale: 1.0 },
+        environment_base_map_index: 1, environment_primary_detail_map_index: 2,
+        environment_bump_map_index: 3, environment_primary_detail_map_scale: 1.0,
+        environment_reflection_cube_map_index: 4,
+        environment_view_perpendicular_brightness: 0.5,
+        environment_view_parallel_brightness: 0.25,
+        environment_specular_view_perpendicular_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        environment_specular_view_parallel_color: ModelRgb { red: 1.0, green: 1.0, blue: 1.0 },
+    }
+    assert !rasterizer_set_ce_multipurpose_texture(shader, 0, 4, 0).available
+}

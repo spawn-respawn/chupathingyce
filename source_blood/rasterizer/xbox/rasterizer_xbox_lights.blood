@@ -1,0 +1,491 @@
+namespace chupa.halo
+
+// Typed Xbox sun-glow projection and convolution policy
+// (source/rasterizer/xbox/rasterizer_xbox_lights.c). Device state and
+// immediate-mode draws become explicit effect records; all matrices and
+// rectangles are caller-owned values.
+
+pub const LIGHTS_TARGET_SUN_GLOW_PRIMARY: i16 = 4
+pub const LIGHTS_TARGET_SUN_GLOW_SECONDARY: i16 = 5
+pub const NUMBER_OF_RASTERIZER_TARGETS: i16 = 8
+pub const SUN_GLOW_CONVOLVE_PASS_COUNT: i16 = 4
+pub const SUN_GLOW_RAY_COUNT: i16 = 16
+pub const SUN_GLOW_FOV_COSINE: f32 = 0.70710678118
+pub const SUN_GLOW_CONVOLVE_SCALE: f32 = 1.0 / 64.0
+pub const SUN_GLOW_CONVOLVE_OFFSET: f32 = -1.0 / 32.0
+pub const SUN_GLOW_VERTEX_SHADER_INDEX: i32 = 0x38
+pub const SUN_GLOW_VERTEX_TYPE: i16 = 6
+pub const SUN_GLOW_COPY_VERTEX_SHADER_INDEX: i32 = 0x26
+pub const SUN_GLOW_COPY_VERTEX_TYPE: i16 = 8
+
+@repr(C) @derive(Copy)
+pub struct LightsPoint3 { x: f32, y: f32, z: f32 }
+
+@repr(C) @derive(Copy)
+pub struct LightsVector3 { i: f32, j: f32, k: f32 }
+
+@repr(C) @derive(Copy)
+pub struct LightsVector2 { i: f32, j: f32 }
+
+@repr(C) @derive(Copy)
+pub struct LightsRectangle { x0: f32, y0: f32, x1: f32, y1: f32 }
+
+@repr(C) @derive(Copy)
+pub struct LightsIntRectangle { x0: i16, y0: i16, x1: i16, y1: i16 }
+
+@repr(C) @derive(Copy)
+pub struct LightsMatrix4x3 {
+    scale: f32,
+    forward: LightsVector3,
+    left: LightsVector3,
+    up: LightsVector3,
+    position: LightsPoint3,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightsProjection {
+    projection: [[f32; 4]; 4],
+    world_to_view: LightsMatrix4x3,
+    camera_forward: LightsVector3,
+    viewport: LightsIntRectangle,
+    pixel_aspect: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightsLensFlareDefinition {
+    occlusion_radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightsLensFlareSubmit {
+    definition: LightsLensFlareDefinition,
+    position: LightsPoint3,
+    compressed_direction: u32,
+    compressed_up: u32,
+    compressed_light_color: u32,
+    light_identifier: i16,
+    light_index: i16,
+    lens_flare_index: i16,
+    compressed_window_index: u8,
+    compressed_light_scale: u8,
+    internal_occlusion_pixels: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightsPixelShader {
+    texture_modes: u32,
+    combiner_count: u32,
+    constant_0: [u32; 8],
+    constant_1: [u32; 8],
+    alpha_inputs: [u32; 8],
+    alpha_outputs: [u32; 8],
+    rgb_inputs: [u32; 8],
+    rgb_outputs: [u32; 8],
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+    final_combiner_constant_0: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightsProjectedBillboard {
+    projected: bool,
+    center: LightsPoint3,
+    axes: LightsVector2,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightsCopyEffect {
+    target: i16,
+    target_source: i16,
+    bounds: LightsRectangle,
+    vertex_constants: [[f32; 4]; 8],
+    texture_modes: u32,
+    pixel_shader: LightsPixelShader,
+    scale: f32,
+    horizontal_offset: f32,
+    stream_vertex_count: i16,
+    restore_target: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightsConvolvePass {
+    pass: i16,
+    source_target: i16,
+    destination_target: i16,
+    alpha: u32,
+    stage_count: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightsConvolveEffect {
+    success: bool,
+    primary_target: i16,
+    secondary_target: i16,
+    output_target: i16,
+    pass_count: i16,
+    vertex_constants: [[f32; 4]; 8],
+    pixel_shader: LightsPixelShader,
+    passes: [LightsConvolvePass; 4],
+    restore_target: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SunGlowDrawEffect {
+    drawn: bool,
+    brightness: f32,
+    intensity: f32,
+    direction: LightsVector3,
+    occlusion_point: LightsPoint3,
+    center: LightsPoint3,
+    axes: LightsVector2,
+    bounds: LightsRectangle,
+    screen_bounds: LightsRectangle,
+    vertex_constants: [[f32; 4]; 5],
+    pixel_shader: LightsPixelShader,
+    copy_primary_target: i16,
+    copy_secondary_target: i16,
+    copy_screen_bounds: LightsRectangle,
+    convolve_output_target: i16,
+    ray_count: i16,
+    ray_radius_start: f32,
+    ray_radius_step: f32,
+    success: bool,
+    texture_index: i32,
+}
+
+pub fn lights_pixel_shader_empty() -> LightsPixelShader {
+    LightsPixelShader {
+        texture_modes: 0, combiner_count: 0, constant_0: [0; 8],
+        constant_1: [0; 8], alpha_inputs: [0; 8], alpha_outputs: [0; 8],
+        rgb_inputs: [0; 8], rgb_outputs: [0; 8],
+        final_combiner_inputs_abcd: 0, final_combiner_inputs_efg: 0,
+        final_combiner_constant_0: 0,
+    }
+}
+
+pub fn lights_matrix_identity() -> LightsMatrix4x3 {
+    LightsMatrix4x3 { scale: 1.0,
+        forward: LightsVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        left: LightsVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        up: LightsVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        position: LightsPoint3 { x: 0.0, y: 0.0, z: 0.0 } }
+}
+
+fn lights_abs(value: f32) -> f32 { if value < 0.0 { -value } else { value } }
+
+fn lights_normalize(v: LightsVector3) -> (bool, LightsVector3) {
+    let length = std.f64.sqrt(v.i.to_f64() * v.i.to_f64() +
+        v.j.to_f64() * v.j.to_f64() + v.k.to_f64() * v.k.to_f64()).to_f32()
+    if length == 0.0 { return (false, v) }
+    (true, LightsVector3 { i: v.i / length, j: v.j / length, k: v.k / length })
+}
+
+fn lights_transform_point(matrix: LightsMatrix4x3, point: LightsPoint3) -> LightsPoint3 {
+    let x = point.x * matrix.forward.i + point.y * matrix.left.i + point.z * matrix.up.i
+    let y = point.x * matrix.forward.j + point.y * matrix.left.j + point.z * matrix.up.j
+    let z = point.x * matrix.forward.k + point.y * matrix.left.k + point.z * matrix.up.k
+    LightsPoint3 { x: matrix.position.x + x * matrix.scale,
+        y: matrix.position.y + y * matrix.scale,
+        z: matrix.position.z + z * matrix.scale }
+}
+
+fn lights_uncompress_vector3d(compressed: u32) -> LightsVector3 {
+    let mut_word = compressed
+    let i_source: i32 = (mut_word << 21).to_i32()
+    let i_value = (i_source.to_f32() * (1.0 / 1048576.0) + 1.0) * (1.0 / 2047.0)
+    mut_word >>= 11
+    let j_source: i32 = (mut_word << 21).to_i32()
+    let j_value = (j_source.to_f32() * (1.0 / 1048576.0) + 1.0) * (1.0 / 2047.0)
+    mut_word >>= 11
+    let k_source: i32 = (mut_word << 22).to_i32()
+    let k_value = (k_source.to_f32() * (1.0 / 2097152.0) + 1.0) * (1.0 / 1023.0)
+    LightsVector3 { i: i_value, j: j_value, k: k_value }
+}
+
+fn lights_project_view(camera: LightsProjection, point: LightsPoint3) -> LightsPoint3 {
+    lights_transform_point(camera.world_to_view, point)
+}
+
+// Projects a world-space point and radius into screen space using the camera
+// frustum. Returns projected=false for points behind the near plane or with
+// non-positive radius, matching the C routine.
+pub fn rasterizer_project_billboard(point: LightsPoint3, radius: f32,
+    camera: LightsProjection) -> LightsProjectedBillboard {
+    let mut_result = LightsProjectedBillboard { projected: false,
+        center: LightsPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        axes: LightsVector2 { i: 0.0, j: 0.0 } }
+    if radius <= 0.0 { return mut_result }
+    let view_point = lights_project_view(camera, point)
+    let clip_y = camera.projection[0][1] * view_point.x +
+        camera.projection[1][1] * view_point.y +
+        camera.projection[2][1] * view_point.z + camera.projection[3][1]
+    let clip_z = camera.projection[0][2] * view_point.x +
+        camera.projection[1][2] * view_point.y +
+        camera.projection[2][2] * view_point.z + camera.projection[3][2]
+    let projected_radius_x = camera.projection[0][0] * radius
+    let projected_radius_y = camera.projection[1][1] * radius
+    if clip_z > 0.0 {
+        let inverse_w = 1.0 / (camera.projection[0][3] * view_point.x +
+            camera.projection[1][3] * view_point.y +
+            camera.projection[2][3] * view_point.z + camera.projection[3][3])
+        let viewport_width = (camera.viewport.x1.to_i32() - camera.viewport.x0.to_i32()).to_f32()
+        let viewport_height = (camera.viewport.y1.to_i32() - camera.viewport.y0.to_i32()).to_f32()
+        let center_x = (((camera.projection[0][0] * view_point.x +
+            camera.projection[1][0] * view_point.y +
+            camera.projection[2][0] * view_point.z +
+            camera.projection[3][0]) * inverse_w + 1.0) * viewport_width - 1.0) * 0.5
+        let center_y = ((1.0 - clip_y * inverse_w) * viewport_height - 1.0) * 0.5
+        let center_z = if clip_z * inverse_w > 1.0 { 1.0 } else { clip_z * inverse_w }
+        mut_result.projected = true
+        mut_result.center = LightsPoint3 { x: center_x, y: center_y, z: center_z }
+        mut_result.axes = LightsVector2 {
+            i: viewport_width * inverse_w * projected_radius_x * 0.5,
+            j: viewport_height * inverse_w * projected_radius_y * 0.5,
+        }
+    }
+    mut_result
+}
+
+pub fn rasterizer_sun_glow_copy_source(target: i16, bounds: LightsRectangle,
+    glow_texture_index: i32, restore_target: i16) -> LightsCopyEffect {
+    let mut_effect = LightsCopyEffect {
+        target: target,
+        target_source: 0,
+        bounds: bounds,
+        vertex_constants: [[0.0; 4]; 8],
+        texture_modes: 0x21,
+        pixel_shader: lights_pixel_shader_empty(),
+        scale: SUN_GLOW_CONVOLVE_SCALE,
+        horizontal_offset: SUN_GLOW_CONVOLVE_OFFSET,
+        stream_vertex_count: 4,
+        restore_target: restore_target,
+    }
+    let _ = glow_texture_index
+    mut_effect.vertex_constants[0] = [bounds.x1 - bounds.x0, 0.0, 0.0, bounds.x0]
+    mut_effect.vertex_constants[1] = [0.0, bounds.y1 - bounds.y0, 0.0, bounds.y0]
+    mut_effect.vertex_constants[2] = [1.0, 0.0, 0.0, 0.0]
+    mut_effect.vertex_constants[3] = [0.0, 1.0, 0.0, 0.0]
+    mut_effect.vertex_constants[4] = [1.0, 0.0, 0.0, 0.0]
+    mut_effect.vertex_constants[5] = [0.0, 1.0, 0.0, 0.0]
+    mut_effect.vertex_constants[6] = [1.0, 0.0, 0.0, 0.0]
+    mut_effect.vertex_constants[7] = [0.0, 1.0, 0.0, 0.0]
+    mut_effect.pixel_shader.texture_modes = 0x21
+    mut_effect.pixel_shader.combiner_count = 1
+    mut_effect.pixel_shader.constant_0[0] = 0xC0000000
+    mut_effect.pixel_shader.alpha_inputs[0] = 0x19110000
+    mut_effect.pixel_shader.alpha_outputs[0] = 0x100C0
+    mut_effect.pixel_shader.final_combiner_inputs_abcd = 0x18
+    mut_effect.pixel_shader.final_combiner_inputs_efg = 0x1C00
+    mut_effect
+}
+
+pub fn rasterizer_sun_glow_convolve(primary_target: i16, secondary_target: i16,
+    pass_count: i16, restore_target: i16) -> (i16, LightsConvolveEffect) {
+    let mut_effect = LightsConvolveEffect {
+        success: false,
+        primary_target: primary_target,
+        secondary_target: secondary_target,
+        output_target: if (pass_count & 1) != 0 { secondary_target } else { primary_target },
+        pass_count: pass_count,
+        vertex_constants: [[0.0; 4]; 8],
+        pixel_shader: lights_pixel_shader_empty(),
+        passes: [LightsConvolvePass { pass: 0, source_target: 0,
+            destination_target: 0, alpha: 0, stage_count: 4 }; 4],
+        restore_target: restore_target,
+    }
+    if pass_count <= 0 { return (mut_effect.output_target, mut_effect) }
+    mut_effect.vertex_constants[0] = [1.0, 0.0, 0.0, -0.0078125]
+    mut_effect.vertex_constants[1] = [0.0, 1.0, 0.0, -0.0078125]
+    mut_effect.vertex_constants[2] = [1.0, 0.0, 0.0, 0.0078125]
+    mut_effect.vertex_constants[3] = [0.0, 1.0, 0.0, 0.0078125]
+    mut_effect.vertex_constants[4] = [1.0, 0.0, 0.0, -0.0078125]
+    mut_effect.vertex_constants[5] = [0.0, 1.0, 0.0, 0.0078125]
+    mut_effect.vertex_constants[6] = [1.0, 0.0, 0.0, 0.0078125]
+    mut_effect.vertex_constants[7] = [0.0, 1.0, 0.0, -0.0078125]
+    mut_effect.pixel_shader.texture_modes = 0x8421
+    mut_effect.pixel_shader.combiner_count = 2
+    mut_effect.pixel_shader.constant_0[0] = 0xFF000000
+    mut_effect.pixel_shader.alpha_inputs[0] = 0x08A009A0
+    mut_effect.pixel_shader.alpha_outputs[0] = 0x00000C00
+    mut_effect.pixel_shader.rgb_inputs[0] = 0x0AA00BA0
+    mut_effect.pixel_shader.rgb_outputs[0] = 0x00000C00
+    mut_effect.pixel_shader.rgb_inputs[1] = 0x1C110C11
+    mut_effect.pixel_shader.rgb_outputs[1] = 0x00000C00
+    mut_effect.pixel_shader.final_combiner_inputs_abcd = 0xC
+    let index: i32 = 0
+    let mut_index = index
+    let mut_success = true
+    while mut_index < pass_count.to_i32() && mut_index < 4 {
+        let source = if (mut_index & 1) != 0 { secondary_target } else { primary_target }
+        let destination = if (mut_index & 1) != 0 { primary_target } else { secondary_target }
+        mut_effect.passes[mut_index.to_u64()] = LightsConvolvePass {
+            pass: mut_index.to_i16(), source_target: source,
+            destination_target: destination,
+            alpha: if mut_index > 0 { 0x7F << 24 } else { 0xFF << 24 },
+            stage_count: 4,
+        }
+        mut_index += 1
+    }
+    mut_effect.success = mut_success
+    (mut_effect.output_target, mut_effect)
+}
+
+pub fn rasterizer_sun_glow_draw(flare: LightsLensFlareSubmit, camera: LightsProjection,
+    frame_time: f32, glow_texture_index: i32, restore_target: i16,
+    has_device: bool) -> SunGlowDrawEffect {
+    let mut_effect = SunGlowDrawEffect {
+        drawn: false, brightness: 0.0, intensity: 0.0,
+        direction: LightsVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        occlusion_point: LightsPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        center: LightsPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        axes: LightsVector2 { i: 0.0, j: 0.0 },
+        bounds: LightsRectangle { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
+        screen_bounds: LightsRectangle { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
+        vertex_constants: [[0.0; 4]; 5],
+        pixel_shader: lights_pixel_shader_empty(),
+        copy_primary_target: LIGHTS_TARGET_SUN_GLOW_PRIMARY,
+        copy_secondary_target: LIGHTS_TARGET_SUN_GLOW_SECONDARY,
+        copy_screen_bounds: LightsRectangle { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
+        convolve_output_target: LIGHTS_TARGET_SUN_GLOW_PRIMARY,
+        ray_count: SUN_GLOW_RAY_COUNT,
+        ray_radius_start: -4.0,
+        ray_radius_step: 80.0 * 0.0625,
+        success: false,
+        texture_index: glow_texture_index,
+    }
+    let _ = frame_time
+    if !has_device { return mut_effect }
+    let direction_raw = LightsVector3 {
+        i: flare.position.x - camera.world_to_view.position.x,
+        j: flare.position.y - camera.world_to_view.position.y,
+        k: flare.position.z - camera.world_to_view.position.z,
+    }
+    let (valid_direction, direction) = lights_normalize(direction_raw)
+    let forward = camera.camera_forward
+    let intensity = (direction.i * forward.i + direction.j * forward.j +
+        direction.k * forward.k - SUN_GLOW_FOV_COSINE) /
+        (1.0 - SUN_GLOW_FOV_COSINE)
+    let brightness = if intensity < 0.0 { 0.0 } else if intensity > 1.0 { 1.0 } else { intensity }
+    let viewport_width = (camera.viewport.x1.to_i32() - camera.viewport.x0.to_i32()).to_f32()
+    let viewport_height = (camera.viewport.y1.to_i32() - camera.viewport.y0.to_i32()).to_f32()
+    let mut_constants = mut_effect.vertex_constants
+    mut_constants[0] = [2.0 / viewport_width, 0.0, 0.0, -1.0 - 1.0 / viewport_width]
+    mut_constants[1] = [0.0, -2.0 / viewport_height, 0.0, 1.0 / viewport_height + 1.0]
+    mut_constants[2] = [0.0, 0.0, 1.0, 0.0]
+    mut_constants[3] = [0.0, 0.0, 0.0, 1.0]
+    mut_constants[4] = [0.0, 0.0, 0.0, 1.0]
+    mut_effect.vertex_constants = mut_constants
+    let compressed_direction = lights_uncompress_vector3d(flare.compressed_direction)
+    mut_effect.direction = compressed_direction
+    mut_effect.intensity = intensity
+    mut_effect.brightness = brightness
+    let occlusion_point = LightsPoint3 {
+        x: flare.definition.occlusion_radius * compressed_direction.i + flare.position.x,
+        y: flare.definition.occlusion_radius * compressed_direction.j + flare.position.y,
+        z: flare.definition.occlusion_radius * compressed_direction.k + flare.position.z,
+    }
+    mut_effect.occlusion_point = occlusion_point
+    let projected = rasterizer_project_billboard(occlusion_point,
+        flare.definition.occlusion_radius, camera)
+    if !projected.projected || !valid_direction { return mut_effect }
+    let center_x = std.f32.floor(projected.center.x + 0.5)
+    let center_y = std.f32.floor(projected.center.y + 0.5)
+    let mut_bounds = LightsRectangle { x0: center_x - 32.0, y0: center_y - 32.0,
+        x1: center_x + 32.0, y1: center_y + 32.0 }
+    let half_width = std.f32.floor(32.0 / camera.pixel_aspect + 0.5)
+    if camera.pixel_aspect > 0.0 && camera.pixel_aspect != 1.0 {
+        mut_bounds.x0 = center_x - half_width
+        mut_bounds.x1 = center_x + half_width
+    }
+    let screen_bounds = LightsRectangle {
+        x0: camera.viewport.x0.to_f32() + mut_bounds.x0,
+        y0: camera.viewport.y0.to_f32() + mut_bounds.y0,
+        x1: camera.viewport.x0.to_f32() + mut_bounds.x1,
+        y1: camera.viewport.y0.to_f32() + mut_bounds.y1,
+    }
+    mut_effect.bounds = mut_bounds
+    mut_effect.screen_bounds = screen_bounds
+    mut_effect.copy_screen_bounds = screen_bounds
+    if screen_bounds.x0 >= camera.viewport.x1.to_f32() ||
+        screen_bounds.y0 >= camera.viewport.y1.to_f32() ||
+        screen_bounds.x1 <= camera.viewport.x0.to_f32() ||
+        screen_bounds.y1 <= camera.viewport.y0.to_f32() {
+        return mut_effect
+    }
+    let mut_pixel = lights_pixel_shader_empty()
+    mut_pixel.combiner_count = 1
+    mut_pixel.final_combiner_constant_0 = 0
+    mut_pixel.final_combiner_inputs_efg = 0x1100
+    mut_effect.pixel_shader = mut_pixel
+    mut_effect.drawn = true
+    mut_effect.success = true
+    let _ = restore_target
+    mut_effect
+}
+
+test "billboard projection returns center and radii" {
+    let camera = LightsProjection {
+        projection: [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0, 1.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ],
+        world_to_view: lights_matrix_identity(),
+        camera_forward: LightsVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        viewport: LightsIntRectangle { x0: 0, y0: 0, x1: 100, y1: 50 },
+        pixel_aspect: 1.0,
+    }
+    let result = rasterizer_project_billboard(LightsPoint3 { x: 0.0, y: 0.0, z: 2.0 }, 0.5, camera)
+    assert result.projected && result.center.x == 49.5 && result.center.y == 24.5
+    assert result.axes.i > 0.0 && result.axes.j > 0.0
+    let behind = rasterizer_project_billboard(LightsPoint3 { x: 0.0, y: 0.0, z: -2.0 }, 0.5, camera)
+    assert !behind.projected
+}
+
+test "sun glow copy builds bounds vertex constants" {
+    let bounds = LightsRectangle { x0: 10.0, y0: 20.0, x1: 42.0, y1: 52.0 }
+    let effect = rasterizer_sun_glow_copy_source(4, bounds, 7, 0)
+    assert effect.vertex_constants[0][0] == 32.0
+    assert effect.vertex_constants[0][3] == 10.0
+    assert effect.vertex_constants[1][1] == 32.0
+    assert effect.pixel_shader.texture_modes == 0x21
+}
+
+test "sun glow convolution alternates targets and returns output" {
+    let (output, effect) = rasterizer_sun_glow_convolve(4, 5, 4, 0)
+    assert effect.success && output == 4
+    assert effect.pass_count == 4
+    assert effect.passes[0].source_target == 4 && effect.passes[0].destination_target == 5
+    assert effect.passes[1].source_target == 5 && effect.passes[1].destination_target == 4
+    assert effect.passes[1].alpha == 0x7F000000
+}
+
+test "sun glow draw computes intensity and visible bounds" {
+    let camera = LightsProjection {
+        projection: [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0, 1.0],
+        ],
+        world_to_view: lights_matrix_identity(),
+        camera_forward: LightsVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        viewport: LightsIntRectangle { x0: 0, y0: 0, x1: 640, y1: 480 },
+        pixel_aspect: 4.0 / 3.0,
+    }
+    let flare = LightsLensFlareSubmit {
+        definition: LightsLensFlareDefinition { occlusion_radius: 1.0 },
+        position: LightsPoint3 { x: 0.0, y: 0.0, z: 2.0 },
+        compressed_direction: 0x7FFFFFFF,
+        compressed_up: 0, compressed_light_color: 0, light_identifier: 0,
+        light_index: 0, lens_flare_index: 0, compressed_window_index: 0,
+        compressed_light_scale: 0, internal_occlusion_pixels: 0,
+    }
+    let effect = rasterizer_sun_glow_draw(flare, camera, 0.0, 3, 0, true)
+    assert effect.drawn
+    assert effect.brightness > 0.0
+    assert effect.vertex_constants[0][0] == 2.0 / 640.0
+    assert effect.success
+    assert effect.ray_count == 16
+}

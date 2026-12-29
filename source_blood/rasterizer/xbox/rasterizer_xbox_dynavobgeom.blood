@@ -1,0 +1,788 @@
+namespace chupa.halo
+
+// Typed Xbox dynamic-object/screen geometry policy
+// (source/rasterizer/xbox/rasterizer_xbox_dynavobgeom.c). Render-device calls
+// are represented as explicit typed effect records and caller-owned state.
+
+pub const NUMBER_OF_SCREEN_GEOMETRY_MAPS: i32 = 3
+pub const SCREEN_GEOMETRY_TRANSFORM_CONSTANT: i32 = -68
+pub const SCREEN_GEOMETRY_MAP_CONSTANT: i32 = -63
+pub const SCREEN_GEOMETRY_VERTEX_SHADER_INDEX: i32 = 4
+pub const SCREEN_GEOMETRY_VERTEX_TYPE: i32 = 8
+pub const SCREEN_GEOMETRY_VERTEX_SHADER_PERMUTATION: i32 = 1
+pub const SCREEN_GEOMETRY_ALPHA_KILL_DISABLE: u32 = 0
+pub const SCREEN_GEOMETRY_ALPHA_KILL_ENABLE: u32 = 4
+pub const NUMBER_OF_VERTICES_PER_QUADRILATERAL: i32 = 4
+pub const RASTERIZER_PROFILE_HUD: i32 = 27
+pub const RASTERIZER_GEOMETRY_VIEWSPACE_BIT: u32 = 1u32 << 5
+pub const SHADER_TYPE_EFFECT: i16 = 1
+pub const SHADER_EFFECT_SORT_BIAS_BIT: u32 = 1u32 << 0
+pub const SHADER_EFFECT_SORT_BIAS: f32 = 0.25
+pub const RENDER_MODEL_EFFECT_TYPE_NONE: i16 = 0
+pub const RASTERIZER_STATISTICS_MODE_GEOMETRY: i32 = 2
+pub const DYNAVO_TARGET_RENDER_PRIMARY: i32 = 0
+pub const SHADER_FRAMEBUFFER_BLEND_FUNCTION_ALPHA_BLEND: i16 = 0
+pub const SHADER_FRAMEBUFFER_BLEND_FUNCTION_MULTIPLY: i16 = 1
+pub const SHADER_FRAMEBUFFER_BLEND_FUNCTION_DOUBLE_MULTIPLY: i16 = 2
+pub const SHADER_FRAMEBUFFER_BLEND_FUNCTION_ADD: i16 = 3
+pub const SHADER_FRAMEBUFFER_BLEND_FUNCTION_REVERSE_SUBTRACT: i16 = 4
+pub const SHADER_FRAMEBUFFER_BLEND_FUNCTION_MIN: i16 = 5
+
+@repr(C) @derive(Copy)
+pub struct DynamicVector2 { i: f32, j: f32 }
+
+@repr(C) @derive(Copy)
+pub struct DynamicPoint2 { x: f32, y: f32 }
+
+@repr(C) @derive(Copy)
+pub struct DynamicRgb { red: f32, green: f32, blue: f32 }
+
+@repr(C) @derive(Copy)
+pub struct DynamicArgb { alpha: f32, red: f32, green: f32, blue: f32 }
+
+@repr(C) @derive(Copy)
+pub struct DynamicScreenVertex {
+    position: DynamicPoint2,
+    texture_coordinates: DynamicPoint2,
+    color: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicMeterParameters {
+    gradient_min_color: u32,
+    gradient_max_color: u32,
+    background_color: u32,
+    flash_color: u32,
+    flash_color_is_negative: bool,
+    tint_mode_2: bool,
+    port_minimum_alpha: u8,
+    pad: u8,
+    tint_color: u32,
+    gradient: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicScreenGeometryParameters {
+    has_meter: bool,
+    meter: DynamicMeterParameters,
+    has_offset: bool,
+    offset: DynamicVector2,
+    map_anchor_screen: [bool; 3],
+    map_id: [i32; 3],
+    map_present: [bool; 3],
+    map_wrapped: [u8; 3],
+    map_offset_present: [bool; 3],
+    map_offset: [DynamicPoint2; 3],
+    map_scale: [DynamicVector2; 3],
+    map_texture_scale: [DynamicVector2; 3],
+    map_tint_present: [bool; 3],
+    map_tint: [DynamicRgb; 3],
+    map_fade_present: [bool; 3],
+    map_fade: [f32; 3],
+    plasma_fade: DynamicArgb,
+    doing_plasma_effect: bool,
+    map0_to_1_blend_function: i16,
+    map1_to_2_blend_function: i16,
+    framebuffer_blend_function: i16,
+    point_sampled: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicScreenViewport {
+    x0: i16,
+    x1: i16,
+    y0: i16,
+    y1: i16,
+    interface_offset_x: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicScreenPixelShader {
+    alpha_inputs: [u32; 8],
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+    constant_0: [u32; 8],
+    constant_1: [u32; 8],
+    alpha_outputs: [u32; 8],
+    rgb_inputs: [u32; 8],
+    rgb_outputs: [u32; 8],
+    combiner_count: u32,
+    texture_modes: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicScreenSampler {
+    address_u: i16,
+    address_v: i16,
+    point_sampled: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicScreenGeometryEffect {
+    valid: bool,
+    framebuffer_blend_function: i16,
+    vertex_constants: [f32; 20],
+    map_constants: [f32; 24],
+    map_stage_count: i32,
+    map_stage_ids: [i32; 3],
+    samplers: [DynamicScreenSampler; 3],
+    vertex_shader_permutation: i32,
+    vertex_shader_index: i32,
+    vertex_shader_type: i32,
+    pixel_shader: DynamicScreenPixelShader,
+    cull_counterclockwise: bool,
+    alpha_kill: u32,
+    hdr_draw_kind: i32,
+    draw_vertices: [DynamicScreenVertex; 4],
+    draw_attributes: DynamicScreenDrawAttributes,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicScreenDrawAttributes {
+    primitive: i16,
+    vertex_count: i16,
+    stride: i32,
+    layout_elements: i32,
+    vertex_buffer_source: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicShaderProjection {
+    shader_type: i16,
+    effect_sort_bias: bool,
+    secondary_map_radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerModelCamera {
+    position: [f32; 3],
+    forward: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicUnlitGroup {
+    geometry_flags: u32,
+    dynamic_triangle_buffer_index: i32,
+    triangle_count: i32,
+    dynamic_vertex_buffer_index: i32,
+    lightmap_id: i32,
+    shader_permutation_index: i16,
+    secondary_map_radius: f32,
+    z_sort: f32,
+    centroid: [f32; 3],
+    plane: [f32; 4],
+    model_base_map_scale: [f32; 2],
+    previous_group_presorted_index: i32,
+    next_group_presorted_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicUnlitState {
+    group_capacity: i32,
+    group_count: i32,
+    warned_too_many: bool,
+    draw_dynamic_unlit_geometry: bool,
+    statistics_mode: i32,
+    dynamic_unlit_draw_count: i32,
+    dynamic_unlit_triangle_count: i32,
+    largest_dynamic_unlit_triangle_count: i32,
+    dynamic_unlit_vertex_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DynamicUnlitResult {
+    created: bool,
+    warned: bool,
+    group: DynamicUnlitGroup,
+    state: DynamicUnlitState,
+}
+
+pub fn dynamic_screen_pixel_shader_empty() -> DynamicScreenPixelShader {
+    DynamicScreenPixelShader {
+        alpha_inputs: [0; 8], final_combiner_inputs_abcd: 0,
+        final_combiner_inputs_efg: 0, constant_0: [0; 8], constant_1: [0; 8],
+        alpha_outputs: [0; 8], rgb_inputs: [0; 8], rgb_outputs: [0; 8],
+        combiner_count: 0, texture_modes: 0,
+    }
+}
+
+pub fn dynamic_screen_parameters_empty() -> DynamicScreenGeometryParameters {
+    DynamicScreenGeometryParameters {
+        has_meter: false,
+        meter: DynamicMeterParameters { gradient_min_color: 0,
+            gradient_max_color: 0, background_color: 0, flash_color: 0,
+            flash_color_is_negative: false, tint_mode_2: false,
+            port_minimum_alpha: 0, pad: 0, tint_color: 0, gradient: 0.0 },
+        has_offset: false,
+        offset: DynamicVector2 { i: 0.0, j: 0.0 },
+        map_anchor_screen: [false; 3],
+        map_id: [-1; 3],
+        map_present: [false; 3],
+        map_wrapped: [0; 3],
+        map_offset_present: [false; 3],
+        map_offset: [DynamicPoint2 { x: 0.0, y: 0.0 }; 3],
+        map_scale: [DynamicVector2 { i: 1.0, j: 1.0 }; 3],
+        map_texture_scale: [DynamicVector2 { i: 1.0, j: 1.0 }; 3],
+        map_tint_present: [false; 3],
+        map_tint: [DynamicRgb { red: 1.0, green: 1.0, blue: 1.0 }; 3],
+        map_fade_present: [false; 3],
+        map_fade: [1.0; 3],
+        plasma_fade: DynamicArgb { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 },
+        doing_plasma_effect: false,
+        map0_to_1_blend_function: 0,
+        map1_to_2_blend_function: 0,
+        framebuffer_blend_function: 0,
+        point_sampled: false,
+    }
+}
+
+pub fn dynamic_unlit_state_empty() -> DynamicUnlitState {
+    DynamicUnlitState { group_capacity: 0, group_count: 0,
+        warned_too_many: false, draw_dynamic_unlit_geometry: false,
+        statistics_mode: 0, dynamic_unlit_draw_count: 0,
+        dynamic_unlit_triangle_count: 0,
+        largest_dynamic_unlit_triangle_count: 0,
+        dynamic_unlit_vertex_count: 0 }
+}
+
+pub fn _rasterizer_hud_begin() -> i32 { RASTERIZER_PROFILE_HUD }
+pub fn _rasterizer_hud_end() -> i32 { RASTERIZER_PROFILE_HUD }
+
+fn dynamic_alpha_to_pixel32(alpha: f32) -> u32 {
+    let clamped = if alpha < 0.0 { 0.0 } else if alpha > 1.0 { 1.0 } else { alpha }
+    (std.f32.floor(clamped * 255.0 + 0.5).to_i32() & 0xFF).to_u32() << 24
+}
+
+fn dynamic_rgb_to_pixel32(color: DynamicRgb) -> u32 {
+    let red = (std.f32.floor(color.red * 255.0 + 0.5).to_i32() & 0xFF)
+    let green = (std.f32.floor(color.green * 255.0 + 0.5).to_i32() & 0xFF)
+    let blue = (std.f32.floor(color.blue * 255.0 + 0.5).to_i32() & 0xFF)
+    (red | (green << 8) | (blue << 16)).to_u32()
+}
+
+fn dynamic_argb_to_pixel32(color: DynamicArgb) -> u32 {
+    dynamic_rgb_to_pixel32(DynamicRgb { red: color.red, green: color.green,
+        blue: color.blue }) | dynamic_alpha_to_pixel32(color.alpha)
+}
+
+fn dynamic_pin(value: f32, low: f32, high: f32) -> f32 {
+    if value < low { low } else if value > high { high } else { value }
+}
+
+pub fn screen_geometry_alpha_kill(alpha_kill: u32) -> u32 {
+    alpha_kill
+}
+
+pub fn screen_geometry_draw_quad(vertices: [DynamicScreenVertex]) -> DynamicScreenDrawAttributes {
+    DynamicScreenDrawAttributes {
+        primitive: 6,
+        vertex_count: NUMBER_OF_VERTICES_PER_QUADRILATERAL.to_i16(),
+        stride: 20,
+        layout_elements: 3,
+        vertex_buffer_source: 1,
+    }
+}
+
+// Translates the C multitexture overlay merge. Index 0 stays with the base
+// geometry; multitexture parameters replace stages 1..2 and their blend modes.
+pub fn _rasterizer_dynamic_screen_geometry_add_multitexture_params_to_base(
+    mut base: DynamicScreenGeometryParameters,
+    multitex_params: DynamicScreenGeometryParameters) -> DynamicScreenGeometryParameters {
+    base.has_offset = multitex_params.has_offset
+    base.offset = multitex_params.offset
+    let index: i32 = 1
+    let mut_index = index
+    while mut_index < 3 {
+        base.map_anchor_screen[mut_index.to_u64()] = multitex_params.map_anchor_screen[mut_index.to_u64()]
+        base.map_id[mut_index.to_u64()] = multitex_params.map_id[mut_index.to_u64()]
+        base.map_present[mut_index.to_u64()] = multitex_params.map_present[mut_index.to_u64()]
+        base.map_wrapped[mut_index.to_u64()] = multitex_params.map_wrapped[mut_index.to_u64()]
+        base.map_offset_present[mut_index.to_u64()] = multitex_params.map_offset_present[mut_index.to_u64()]
+        base.map_offset[mut_index.to_u64()] = multitex_params.map_offset[mut_index.to_u64()]
+        base.map_scale[mut_index.to_u64()] = multitex_params.map_scale[mut_index.to_u64()]
+        base.map_texture_scale[mut_index.to_u64()] = multitex_params.map_texture_scale[mut_index.to_u64()]
+        base.map_tint_present[mut_index.to_u64()] = multitex_params.map_tint_present[mut_index.to_u64()]
+        base.map_tint[mut_index.to_u64()] = multitex_params.map_tint[mut_index.to_u64()]
+        base.map_fade_present[mut_index.to_u64()] = multitex_params.map_fade_present[mut_index.to_u64()]
+        base.map_fade[mut_index.to_u64()] = multitex_params.map_fade[mut_index.to_u64()]
+        mut_index += 1
+    }
+    base.map0_to_1_blend_function = multitex_params.map0_to_1_blend_function
+    base.map1_to_2_blend_function = multitex_params.map1_to_2_blend_function
+    base
+}
+
+fn dynamic_apply_screen_blend(mut pixel_shader: DynamicScreenPixelShader,
+    blend_function: i16, combiner_index: i32, is_second: bool,
+    doing_plasma_effect: bool) -> i32 {
+    if !is_second {
+        if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_ALPHA_BLEND {
+            pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C200920
+            pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C201920
+            pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x00000C00
+            pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x00000C00
+        } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_MULTIPLY {
+            pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C090000
+            pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x000000C0
+            pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C190000
+            pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x000000C0
+        } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_DOUBLE_MULTIPLY {
+            pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C20E920
+            pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C20F920
+            pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x00000C00
+            pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x00000C00
+        } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_ADD {
+            pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C090000
+            pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x000100C0
+            pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C190000
+            pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x000100C0
+        } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_REVERSE_SUBTRACT {
+            pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C090000
+            pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x000020C0
+            pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C190000
+            pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x000000C0
+        } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_MIN {
+            pixel_shader.alpha_inputs[2] = 0x0820A920
+            pixel_shader.rgb_inputs[2] = 0x1920B820
+            pixel_shader.alpha_inputs[3] = 0x1C1C0C0C
+            pixel_shader.alpha_outputs[3] = 0x00024C00
+            pixel_shader.alpha_inputs[4] = 0x00005C5C
+            pixel_shader.alpha_outputs[4] = 0x00004D00
+            return 5
+        }
+        return combiner_index + 1
+    }
+    if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_ALPHA_BLEND {
+        pixel_shader.rgb_inputs[combiner_index.to_u64()] = if doing_plasma_effect { 0x0C010A04 } else { 0x0C010A20 }
+        pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x00000C00
+        pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C201A20
+        pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x00000C00
+    } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_MULTIPLY {
+        pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C0A0000
+        pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x000000C0
+        pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C1A0000
+        pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x000000C0
+    } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_DOUBLE_MULTIPLY {
+        pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C20EA20
+        pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x00000C00
+        pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C20FA20
+        pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x00000C00
+    } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_ADD {
+        pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C0A0000
+        pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x000100C0
+        pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C1A0000
+        pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x000100C0
+    } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_REVERSE_SUBTRACT {
+        pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C0A0000
+        pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x000020C0
+        pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C1A0000
+        pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x000000C0
+    } else if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_MIN {
+        pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x0820A920
+        pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x1920B820
+        pixel_shader.alpha_inputs[3] = 0x1C1C0C0C
+        pixel_shader.alpha_outputs[3] = 0x00024C00
+        pixel_shader.rgb_inputs[3] = 0
+        pixel_shader.rgb_outputs[3] = 0
+        pixel_shader.alpha_inputs[4] = 0x00005C5C
+        pixel_shader.alpha_outputs[4] = 0x00004D00
+        pixel_shader.rgb_inputs[4] = 0
+        pixel_shader.rgb_outputs[4] = 0
+        pixel_shader.alpha_inputs[5] = 0
+        pixel_shader.alpha_outputs[5] = 0x00000C00
+        pixel_shader.rgb_inputs[5] = 0x1CA01DA0
+        pixel_shader.rgb_outputs[5] = 0x00000C00
+        pixel_shader.alpha_outputs[2] = 0x00000C00
+        pixel_shader.rgb_outputs[2] = 0x00000C00
+    }
+    combiner_index + 1
+}
+
+pub fn _rasterizer_psuedo_dynamic_screen_quad_draw(
+    parameters: DynamicScreenGeometryParameters,
+    viewport: DynamicScreenViewport,
+    vertices: [DynamicScreenVertex; 4],
+    draw_dynamic_screen_geometry: bool,
+    target_is_primary: bool) -> DynamicScreenGeometryEffect {
+    let mut_effect = DynamicScreenGeometryEffect {
+        valid: false,
+        framebuffer_blend_function: parameters.framebuffer_blend_function,
+        vertex_constants: [0.0; 20],
+        map_constants: [0.0; 24],
+        map_stage_count: 0,
+        map_stage_ids: [-1; 3],
+        samplers: [DynamicScreenSampler { address_u: 0, address_v: 0,
+            point_sampled: false }; 3],
+        vertex_shader_permutation: SCREEN_GEOMETRY_VERTEX_SHADER_PERMUTATION,
+        vertex_shader_index: SCREEN_GEOMETRY_VERTEX_SHADER_INDEX,
+        vertex_shader_type: SCREEN_GEOMETRY_VERTEX_TYPE,
+        pixel_shader: dynamic_screen_pixel_shader_empty(),
+        cull_counterclockwise: true,
+        alpha_kill: SCREEN_GEOMETRY_ALPHA_KILL_DISABLE,
+        hdr_draw_kind: 0,
+        draw_vertices: vertices,
+        draw_attributes: screen_geometry_draw_quad(vertices),
+    }
+    if !draw_dynamic_screen_geometry || !target_is_primary { return mut_effect }
+    let width_f: f32 = (viewport.x1.to_i32() - viewport.x0.to_i32()).to_f32()
+    let height_f: f32 = (viewport.y1.to_i32() - viewport.y0.to_i32()).to_f32()
+    let offset_i: f32 = if parameters.has_offset { parameters.offset.i } else { 0.0 }
+    let offset_j: f32 = if parameters.has_offset { parameters.offset.j } else { 0.0 }
+    let normalized_i: f32 = if parameters.has_offset { 2.0 * offset_i / width_f } else { 0.0 }
+    let normalized_j: f32 = if parameters.has_offset { -2.0 * offset_j / height_f } else { 0.0 }
+    mut_effect.vertex_constants[0] = 2.0 * (1.0 / width_f)
+    mut_effect.vertex_constants[1] = 0.0
+    mut_effect.vertex_constants[2] = 0.0
+    mut_effect.vertex_constants[3] = normalized_i - (1.0 / width_f + 1.0)
+    mut_effect.vertex_constants[3] += 2.0 * viewport.interface_offset_x / width_f
+    mut_effect.vertex_constants[4] = 0.0
+    mut_effect.vertex_constants[5] = -2.0 * (1.0 / height_f)
+    mut_effect.vertex_constants[6] = 0.0
+    mut_effect.vertex_constants[7] = 1.0 / height_f + normalized_j + 1.0
+    mut_effect.vertex_constants[8] = 0.0
+    mut_effect.vertex_constants[9] = 0.0
+    mut_effect.vertex_constants[10] = 0.0
+    mut_effect.vertex_constants[11] = 0.5
+    mut_effect.vertex_constants[12] = 0.0
+    mut_effect.vertex_constants[13] = 0.0
+    mut_effect.vertex_constants[14] = 0.0
+    mut_effect.vertex_constants[15] = 1.0
+    mut_effect.vertex_constants[16] = parameters.map_texture_scale[0].i
+    mut_effect.vertex_constants[17] = parameters.map_texture_scale[0].j
+    mut_effect.vertex_constants[18] = 0.0
+    mut_effect.vertex_constants[19] = 1.0
+
+    mut_effect.map_constants[0] = parameters.map_texture_scale[1].i
+    mut_effect.map_constants[1] = parameters.map_texture_scale[1].j
+    mut_effect.map_constants[2] = parameters.map_texture_scale[2].i
+    mut_effect.map_constants[3] = parameters.map_texture_scale[2].j
+    mut_effect.map_constants[4] = if parameters.map_anchor_screen[0] { 1.0 } else { 0.0 }
+    mut_effect.map_constants[5] = if parameters.map_anchor_screen[0] { 0.0 } else { 1.0 }
+    mut_effect.map_constants[6] = if parameters.map_anchor_screen[1] { 1.0 } else { 0.0 }
+    mut_effect.map_constants[7] = if parameters.map_anchor_screen[1] { 0.0 } else { 1.0 }
+    mut_effect.map_constants[8] = if parameters.map_anchor_screen[2] { 1.0 } else { 0.0 }
+    mut_effect.map_constants[9] = if parameters.map_anchor_screen[2] { 0.0 } else { 1.0 }
+    mut_effect.map_constants[10] = if parameters.map_offset_present[0] { parameters.map_offset[0].x } else { 0.0 }
+    mut_effect.map_constants[11] = if parameters.map_offset_present[0] { parameters.map_offset[0].y } else { 0.0 }
+    mut_effect.map_constants[12] = if parameters.map_offset_present[1] { parameters.map_offset[1].x } else { 0.0 }
+    mut_effect.map_constants[13] = if parameters.map_offset_present[1] { parameters.map_offset[1].y } else { 0.0 }
+    mut_effect.map_constants[14] = if parameters.map_offset_present[2] { parameters.map_offset[2].x } else { 0.0 }
+    mut_effect.map_constants[15] = if parameters.map_offset_present[2] { parameters.map_offset[2].y } else { 0.0 }
+    mut_effect.map_constants[16] = parameters.map_scale[0].i
+    mut_effect.map_constants[17] = parameters.map_scale[0].j
+    mut_effect.map_constants[18] = parameters.map_scale[1].i
+    mut_effect.map_constants[19] = parameters.map_scale[1].j
+    mut_effect.map_constants[20] = parameters.map_scale[2].i
+    mut_effect.map_constants[21] = parameters.map_scale[2].j
+    mut_effect.map_constants[22] = 0.0
+    mut_effect.map_constants[23] = 0.0
+
+    let mut_map_index: i32 = 0
+    while mut_map_index < NUMBER_OF_SCREEN_GEOMETRY_MAPS {
+        if !parameters.map_present[mut_map_index.to_u64()] { break }
+        mut_effect.map_stage_ids[mut_map_index.to_u64()] = parameters.map_id[mut_map_index.to_u64()]
+        let wrap_mode = parameters.map_wrapped[mut_map_index.to_u64()]
+        mut_effect.samplers[mut_map_index.to_u64()] = DynamicScreenSampler {
+            address_u: if wrap_mode == 2 { 3 } else if wrap_mode != 0 { 1 } else { 2 },
+            address_v: if wrap_mode == 2 { 2 } else if wrap_mode != 0 { 1 } else { 2 },
+            point_sampled: parameters.point_sampled,
+        }
+        mut_effect.map_stage_count += 1
+        mut_map_index += 1
+    }
+
+    if parameters.has_meter {
+        mut_effect.alpha_kill = SCREEN_GEOMETRY_ALPHA_KILL_ENABLE
+        let mut_pixel = mut_effect.pixel_shader
+        mut_pixel.texture_modes = 1
+        mut_pixel.combiner_count = 0x00011104
+        mut_pixel.constant_0[0] = parameters.meter.gradient_min_color
+        mut_pixel.constant_1[0] = dynamic_alpha_to_pixel32(
+            1.0 / (if parameters.meter.gradient * 8.0 > 1.0 { parameters.meter.gradient * 8.0 } else { 1.0 })) |
+            (parameters.meter.gradient_max_color & 0x00FFFFFF)
+        mut_pixel.alpha_inputs[0] = 0x12081208
+        mut_pixel.rgb_inputs[0] = 0x1120E820
+        mut_pixel.alpha_outputs[0] = 0x00020C00
+        mut_pixel.rgb_outputs[0] = 0x00020C00
+        mut_pixel.constant_0[1] = parameters.meter.gradient_min_color
+        mut_pixel.constant_1[1] = parameters.meter.gradient_max_color
+        mut_pixel.alpha_inputs[1] = 0x6C200000
+        mut_pixel.alpha_outputs[1] = 0x000000C0
+        mut_pixel.rgb_inputs[1] = 0x3C011C02
+        mut_pixel.rgb_outputs[1] = 0x00000C00
+        mut_pixel.constant_0[2] = parameters.meter.gradient_min_color
+        mut_pixel.constant_1[2] = parameters.meter.flash_color
+        mut_pixel.alpha_inputs[2] = 0x0820B220
+        mut_pixel.alpha_outputs[2] = 0x00000C00
+        mut_pixel.rgb_inputs[2] = 0x0C201C00 | (if parameters.meter.flash_color_is_negative { 0xE2 } else { 0x02 })
+        mut_pixel.rgb_outputs[2] = 0x00000C00
+        mut_pixel.constant_0[3] = parameters.meter.background_color
+        mut_pixel.constant_1[3] = parameters.meter.tint_color
+        mut_pixel.alpha_inputs[3] = 0x12201120
+        mut_pixel.alpha_outputs[3] = 0x00004C00
+        mut_pixel.rgb_inputs[3] = 0x0C200120
+        mut_pixel.rgb_outputs[3] = 0x00004C00
+        mut_pixel.final_combiner_inputs_abcd = 0x0C180000
+        mut_pixel.final_combiner_inputs_efg = 0x00001C00
+        let has_port_alpha = parameters.meter.port_minimum_alpha != 0
+        if has_port_alpha {
+            let minimum_alpha: f32 = if parameters.meter.port_minimum_alpha != 0 {
+                parameters.meter.port_minimum_alpha.to_f32() / 255.0
+            } else { 1.0 }
+            mut_effect.alpha_kill = SCREEN_GEOMETRY_ALPHA_KILL_DISABLE
+            mut_pixel.combiner_count = 0x00011106
+            mut_pixel.alpha_inputs[0] = 0x12181218
+            mut_pixel.rgb_inputs[0] = 0x1120F820
+            mut_pixel.alpha_inputs[2] = 0x1820B220
+            mut_pixel.constant_0[4] = dynamic_alpha_to_pixel32(dynamic_pin(
+                0.25 / (if minimum_alpha > 0.25 { minimum_alpha } else { 0.25 }), 0.0, 1.0))
+            mut_pixel.alpha_inputs[4] = 0x08110000
+            mut_pixel.alpha_outputs[4] = 0x000200D0
+            mut_pixel.alpha_inputs[5] = 0x3D201D1C
+            mut_pixel.alpha_outputs[5] = 0x00000C00
+            mut_pixel.final_combiner_inputs_abcd = 0x0C080000
+        } else if !parameters.point_sampled {
+            mut_pixel.combiner_count = 0x00011106
+            mut_pixel.alpha_inputs[4] = 0x18200000
+            mut_pixel.alpha_outputs[4] = 0x000200D0
+            mut_pixel.alpha_inputs[5] = 0x3D201D1C
+            mut_pixel.alpha_outputs[5] = 0x00000C00
+        }
+        mut_effect.pixel_shader = mut_pixel
+        mut_effect.hdr_draw_kind = if (parameters.meter.flash_color & 0x00FFFFFF) != 0 &&
+            !parameters.meter.flash_color_is_negative { 1 } else { 0 }
+    } else if parameters.map_present[0] {
+        let mut_pixel = mut_effect.pixel_shader
+        let map2: i32 = if parameters.map_present[2] { 1 } else { 0 }
+        let map1: i32 = if parameters.map_present[1] { 1 } else { 0 }
+        let map0: i32 = if parameters.map_present[0] { 1 } else { 0 }
+        mut_pixel.texture_modes = (((map2 << 5) | map1) << 5 | map0).to_u32()
+        let tint0 = if parameters.map_tint_present[0] { parameters.map_tint[0] } else { DynamicRgb { red: 1.0, green: 1.0, blue: 1.0 } }
+        let tint1 = if parameters.map_tint_present[1] { parameters.map_tint[1] } else { DynamicRgb { red: 1.0, green: 1.0, blue: 1.0 } }
+        let tint2 = if parameters.map_tint_present[2] { parameters.map_tint[2] } else { DynamicRgb { red: 1.0, green: 1.0, blue: 1.0 } }
+        let fade0 = if parameters.map_fade_present[0] { parameters.map_fade[0] } else { 1.0 }
+        let fade1 = if parameters.map_fade_present[1] { parameters.map_fade[1] } else { 1.0 }
+        let fade2 = if parameters.map_fade_present[2] { parameters.map_fade[2] } else { 1.0 }
+        let color0 = DynamicArgb { alpha: fade0, red: tint0.red, green: tint0.green, blue: tint0.blue }
+        let color1 = DynamicArgb { alpha: fade1, red: tint1.red, green: tint1.green, blue: tint1.blue }
+        let color2 = DynamicArgb { alpha: fade2, red: tint2.red, green: tint2.green, blue: tint2.blue }
+        mut_pixel.constant_0[0] = dynamic_argb_to_pixel32(color0)
+        mut_pixel.constant_1[0] = dynamic_argb_to_pixel32(color1)
+        mut_pixel.constant_0[1] = dynamic_argb_to_pixel32(color2)
+        mut_pixel.constant_0[4] = dynamic_argb_to_pixel32(parameters.plasma_fade)
+        mut_pixel.constant_0[5] = mut_pixel.constant_0[4]
+        mut_pixel.constant_0[6] = mut_pixel.constant_0[4]
+        mut_pixel.constant_0[7] = mut_pixel.constant_0[4]
+        mut_pixel.rgb_outputs[0] = 0x00000089
+        mut_pixel.alpha_outputs[0] = 0x00000089
+        mut_pixel.rgb_inputs[0] = 0x08010902
+        mut_pixel.alpha_inputs[0] = 0x18111912
+        mut_pixel.rgb_inputs[1] = 0x0A010804
+        mut_pixel.rgb_outputs[1] = 0x000000AC
+        mut_pixel.alpha_inputs[1] = 0x1A111814
+        mut_pixel.alpha_outputs[1] = 0x000000AC
+        let mut_combiner_index: i32 = 2
+        if parameters.map_present[1] {
+            mut_combiner_index = dynamic_apply_screen_blend(mut mut_pixel,
+                parameters.map0_to_1_blend_function, mut_combiner_index,
+                false, parameters.doing_plasma_effect)
+        }
+        if parameters.map_present[2] {
+            mut_combiner_index = dynamic_apply_screen_blend(mut mut_pixel,
+                parameters.map1_to_2_blend_function, mut_combiner_index,
+                true, parameters.doing_plasma_effect)
+        }
+        mut_pixel.combiner_count = (mut_combiner_index | 0x00011100).to_u32()
+        mut_pixel.final_combiner_inputs_abcd = 0x0000000C
+        mut_pixel.final_combiner_inputs_efg = 0x00001C00
+        mut_effect.pixel_shader = mut_pixel
+    }
+    if parameters.has_meter {
+        // The C clears stages 4/5 after drawing so the model shader does not
+        // inherit meter alpha; this is the state returned before that reset.
+        mut_effect.pixel_shader = mut_effect.pixel_shader
+    }
+    mut_effect.valid = true
+    mut_effect
+}
+
+pub fn rasterizer_dynamic_unlit_geometry_z_sort(shader: DynamicShaderProjection,
+    camera: RasterizerModelCamera, centroid: [f32; 3]) -> f32 {
+    let forward = [
+        centroid[0] - camera.position[0],
+        centroid[1] - camera.position[1],
+        centroid[2] - camera.position[2],
+    ]
+    let z_sort = -(camera.forward[0] * forward[0] + camera.forward[1] * forward[1] +
+        camera.forward[2] * forward[2])
+    if shader.shader_type == SHADER_TYPE_EFFECT && shader.effect_sort_bias {
+        z_sort + SHADER_EFFECT_SORT_BIAS
+    } else {
+        z_sort
+    }
+}
+
+pub fn _rasterizer_dynamic_unlit_geometry_draw(shader: DynamicShaderProjection,
+    primary_map_id: i32, animation_present: bool, dynamic_triangle_buffer_index: i32,
+    dynamic_vertex_buffer_index: i32, triangle_count: i32, centroid: [f32; 3],
+    geometry_flags: u32, camera: RasterizerModelCamera,
+    mut state: DynamicUnlitState) -> DynamicUnlitResult {
+    let mut_result = DynamicUnlitResult {
+        created: false,
+        warned: false,
+        group: DynamicUnlitGroup {
+            geometry_flags: 0, dynamic_triangle_buffer_index: 0,
+            triangle_count: 0, dynamic_vertex_buffer_index: 0, lightmap_id: -1,
+            shader_permutation_index: 0, secondary_map_radius: 0.0,
+            z_sort: 0.0, centroid: [0.0; 3], plane: [0.0; 4],
+            model_base_map_scale: [0.0, 0.0], previous_group_presorted_index: -1,
+            next_group_presorted_index: -1,
+        },
+        state: state,
+    }
+    if !state.draw_dynamic_unlit_geometry { return mut_result }
+    let mut_warned = state.warned_too_many
+    if state.group_count < state.group_capacity {
+        let mut_group = DynamicUnlitGroup {
+            geometry_flags: geometry_flags,
+            dynamic_triangle_buffer_index: dynamic_triangle_buffer_index,
+            triangle_count: triangle_count,
+            dynamic_vertex_buffer_index: dynamic_vertex_buffer_index,
+            lightmap_id: primary_map_id,
+            shader_permutation_index: 0,
+            secondary_map_radius: shader.secondary_map_radius,
+            z_sort: rasterizer_dynamic_unlit_geometry_z_sort(shader, camera, centroid),
+            centroid: centroid,
+            plane: [0.0, 0.0, 0.0, 0.0],
+            model_base_map_scale: [1.0, 1.0],
+            previous_group_presorted_index: -1,
+            next_group_presorted_index: -1,
+        }
+        state.group_count += 1
+        if state.statistics_mode == RASTERIZER_STATISTICS_MODE_GEOMETRY {
+            state.dynamic_unlit_draw_count += 1
+            state.dynamic_unlit_triangle_count += triangle_count
+            if triangle_count > state.largest_dynamic_unlit_triangle_count {
+                state.largest_dynamic_unlit_triangle_count = triangle_count
+            }
+            state.dynamic_unlit_vertex_count += triangle_count * 3
+        }
+        mut_result.created = true
+        mut_result.group = mut_group
+        let _ = animation_present
+    } else if !mut_warned {
+        mut_warned = true
+        state.warned_too_many = true
+        mut_result.warned = true
+    }
+    mut_result.state = state
+    mut_result
+}
+
+pub fn _rasterizer_dynamic_lit_geometry_draw(vertex_count: i32,
+    parameter_count: i32) -> bool {
+    let _ = vertex_count
+    let _ = parameter_count
+    false
+}
+
+pub fn _rasterizer_dynamic_screen_geometry_draw(primitive_type: i32,
+    vertex_type: i32, dynamic_vertex_buffer_index: i32,
+    vertex_count: i32) -> bool {
+    let _ = primitive_type
+    let _ = vertex_type
+    let _ = dynamic_vertex_buffer_index
+    let _ = vertex_count
+    false
+}
+
+test "screen geometry parameters project viewport constants" {
+    let parameters = dynamic_screen_parameters_empty()
+    let mut_viewport = DynamicScreenViewport { x0: 0, x1: 640, y0: 0, y1: 480,
+        interface_offset_x: 0.0 }
+    let vertices = [DynamicScreenVertex {
+        position: DynamicPoint2 { x: 0.0, y: 0.0 },
+        texture_coordinates: DynamicPoint2 { x: 0.0, y: 0.0 }, color: 0 }; 4]
+    let effect = _rasterizer_psuedo_dynamic_screen_quad_draw(parameters,
+        mut_viewport, vertices, true, true)
+    assert effect.valid && effect.vertex_constants[0] == 2.0 / 640.0
+    assert effect.vertex_constants[5] == -2.0 / 480.0
+    assert effect.draw_attributes.vertex_count == 4
+}
+
+test "screen geometry map blend uses combiner tables" {
+    let parameters = dynamic_screen_parameters_empty()
+    parameters.map_present[0] = true
+    parameters.map_present[1] = true
+    parameters.map_present[2] = true
+    parameters.map_id[0] = 11
+    parameters.map_id[1] = 12
+    parameters.map_id[2] = 13
+    parameters.map_wrapped[0] = 2
+    parameters.map0_to_1_blend_function = SHADER_FRAMEBUFFER_BLEND_FUNCTION_ALPHA_BLEND
+    parameters.map1_to_2_blend_function = SHADER_FRAMEBUFFER_BLEND_FUNCTION_ADD
+    let viewport = DynamicScreenViewport { x0: 0, x1: 640, y0: 0, y1: 480,
+        interface_offset_x: 0.0 }
+    let vertices = [DynamicScreenVertex {
+        position: DynamicPoint2 { x: 0.0, y: 0.0 },
+        texture_coordinates: DynamicPoint2 { x: 0.0, y: 0.0 }, color: 0 }; 4]
+    let effect = _rasterizer_psuedo_dynamic_screen_quad_draw(parameters,
+        viewport, vertices, true, true)
+    assert effect.map_stage_count == 3 && effect.map_stage_ids[2] == 13
+    assert effect.samplers[0].address_u == 3
+    assert effect.pixel_shader.rgb_inputs[2] == 0x0C200920
+    assert effect.pixel_shader.rgb_inputs[3] == 0x0C0A0000
+    assert effect.pixel_shader.combiner_count == 0x00011104
+}
+
+test "screen meter enables alpha kill and hdr glow" {
+    let parameters = dynamic_screen_parameters_empty()
+    parameters.has_meter = true
+    parameters.meter.gradient = 1.0
+    parameters.meter.flash_color = 0x00FFFFFF
+    parameters.meter.gradient_min_color = 0x00112233
+    parameters.meter.gradient_max_color = 0x00445566
+    parameters.map_present[0] = true
+    let viewport = DynamicScreenViewport { x0: 0, x1: 640, y0: 0, y1: 480,
+        interface_offset_x: 0.0 }
+    let vertices = [DynamicScreenVertex {
+        position: DynamicPoint2 { x: 0.0, y: 0.0 },
+        texture_coordinates: DynamicPoint2 { x: 0.0, y: 0.0 }, color: 0 }; 4]
+    let effect = _rasterizer_psuedo_dynamic_screen_quad_draw(parameters,
+        viewport, vertices, true, true)
+    assert effect.valid && effect.alpha_kill == SCREEN_GEOMETRY_ALPHA_KILL_ENABLE
+    assert effect.hdr_draw_kind == 1
+    assert effect.pixel_shader.combiner_count == 0x00011106
+}
+
+test "dynamic unlit geometry creates one typed group and z-sorts" {
+    let state = dynamic_unlit_state_empty()
+    state.draw_dynamic_unlit_geometry = true
+    state.group_capacity = 2
+    state.statistics_mode = RASTERIZER_STATISTICS_MODE_GEOMETRY
+    let shader = DynamicShaderProjection { shader_type: SHADER_TYPE_EFFECT,
+        effect_sort_bias: true, secondary_map_radius: 0.25 }
+    let camera = RasterizerModelCamera { position: [0.0, 0.0, 0.0],
+        forward: [0.0, 0.0, 1.0] }
+    let result = _rasterizer_dynamic_unlit_geometry_draw(shader, 9, false,
+        1, 2, 6, [0.0, 0.0, 5.0], 0, camera, mut state)
+    assert result.created && result.group.z_sort == -5.0 + SHADER_EFFECT_SORT_BIAS
+    assert result.group.secondary_map_radius == 0.25
+    assert result.state.dynamic_unlit_draw_count == 1
+    assert result.state.dynamic_unlit_vertex_count == 18
+}
+
+test "multitexture merge preserves stage zero" {
+    let base = dynamic_screen_parameters_empty()
+    base.map_id[0] = 1
+    base.map_id[1] = 2
+    let extra = dynamic_screen_parameters_empty()
+    extra.map_id[1] = 7
+    extra.map_id[2] = 8
+    extra.map0_to_1_blend_function = 3
+    extra.map1_to_2_blend_function = 4
+    let merged = _rasterizer_dynamic_screen_geometry_add_multitexture_params_to_base(
+        mut base, extra)
+    assert merged.map_id[0] == 1 && merged.map_id[1] == 7 && merged.map_id[2] == 8
+    assert merged.map0_to_1_blend_function == 3
+}

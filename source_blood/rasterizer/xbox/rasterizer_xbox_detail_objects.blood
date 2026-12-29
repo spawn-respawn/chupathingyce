@@ -1,0 +1,474 @@
+namespace chupa.halo
+
+// Typed Xbox detail-object vertex construction and draw planning
+// (source/rasterizer/xbox/rasterizer_xbox_detail_objects.c). Device calls and
+// ring-buffer writes are explicit caller-owned slices and effect records.
+
+pub const DETAIL_OBJECT_VERTEX_BUFFER_SIZE: i32 = 0x20000
+pub const MAXIMUM_DETAIL_OBJECTS_PER_FRAME: i32 = 0x1000
+pub const MAXIMUM_DETAIL_OBJECT_TYPES_PER_COLLECTION: i32 = 16
+pub const MAXIMUM_DETAIL_OBJECT_SPRITES_PER_COLLECTION: i32 = 128
+pub const DETAIL_OBJECT_CELL_SIZE: i32 = 8
+pub const DETAIL_OBJECT_VERTICES_PER_OBJECT: i32 = 4
+pub const DETAIL_OBJECT_MAX_CELLS: i32 = 8
+pub const DETAIL_OBJECT_MAX_LAYERS: i32 = 4
+pub const DETAIL_OBJECT_MAX_COLLECTIONS: i32 = 8
+
+@repr(C) @derive(Copy)
+pub struct DetailObject {
+    position: [u8; 3],
+    data: u8,
+    color: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectVertex {
+    position: [u8; 3],
+    color: [u8; 3],
+    sprite: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectTypeDefinition {
+    sequence_index: u8,
+    flags: u8,
+    first_sprite_index: u8,
+    sprite_count: u8,
+    color_override_factor: f32,
+    near_fade_distance: f32,
+    far_fade_distance: f32,
+    size_min: f32,
+    size_max: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectCollection {
+    collection_type: i16,
+    map_index: i32,
+    type_count: i32,
+    type_definitions: [DetailObjectTypeDefinition; 16],
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectCell {
+    first_detail_object_index: i32,
+    detail_object_count: i32,
+    cell_x: i16,
+    cell_y: i16,
+    cell_z: f32,
+    first_vertex_index: i32,
+    z_reference_vector: [f32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectLayer {
+    collection_definition_index: i32,
+    cell_count: i32,
+    cells: [DetailObjectCell; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectViewData {
+    layer_count: i32,
+    layers: [DetailObjectLayer; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectPolicyState {
+    initialized: bool,
+    data_error_reported: bool,
+    too_many_warned: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectBeginEffect {
+    began: bool,
+    profile_index: i32,
+    cull_none: bool,
+    color_write_mask: u32,
+    blend_enable: bool,
+    alpha_test_enable: bool,
+    depth_test: bool,
+    depth_write: bool,
+    z_bias: i32,
+    vertex_constant_block: [f32; 24],
+    pixel_shader_combiner_count: u32,
+    pixel_shader_texture_modes: u32,
+    layout_stride: i32,
+    vertex_buffer_valid: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectDrawCall {
+    layer_index: i32,
+    cell_index: i32,
+    collection_index: i32,
+    texture_index: i32,
+    first_vertex_index: i32,
+    quad_count: i32,
+    cell_position: [f32; 4],
+    z_reference_vector: [f32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectDrawPlan {
+    draw_count: i32,
+    calls: [DetailObjectDrawCall; 8],
+    type_constant_count: i32,
+    frame_constant_count: i32,
+    type_constants: [[f32; 4]; 16],
+    frame_constants: [[f32; 4]; 128],
+}
+
+pub fn detail_object_vertex_empty() -> DetailObjectVertex {
+    DetailObjectVertex { position: [0; 3], color: [0; 3], sprite: 0 }
+}
+
+pub fn detail_object_cell_empty() -> DetailObjectCell {
+    DetailObjectCell { first_detail_object_index: 0, detail_object_count: 0,
+        cell_x: 0, cell_y: 0, cell_z: 0.0, first_vertex_index: 0,
+        z_reference_vector: [0.0; 4] }
+}
+
+pub fn detail_object_layer_empty() -> DetailObjectLayer {
+    DetailObjectLayer { collection_definition_index: 0, cell_count: 0,
+        cells: [detail_object_cell_empty(); 8] }
+}
+
+pub fn detail_object_view_data_empty() -> DetailObjectViewData {
+    DetailObjectViewData { layer_count: 0, layers: [detail_object_layer_empty(); 4] }
+}
+
+pub fn detail_object_collection_empty() -> DetailObjectCollection {
+    DetailObjectCollection {
+        collection_type: -1,
+        map_index: -1,
+        type_count: 0,
+        type_definitions: [DetailObjectTypeDefinition {
+            sequence_index: 0, flags: 0, first_sprite_index: 0, sprite_count: 0,
+            color_override_factor: 0.0, near_fade_distance: 0.0,
+            far_fade_distance: 0.0, size_min: 0.0, size_max: 0.0,
+        }; 16],
+    }
+}
+
+pub fn detail_object_policy_state_empty() -> DetailObjectPolicyState {
+    DetailObjectPolicyState { initialized: false, data_error_reported: false,
+        too_many_warned: false }
+}
+
+pub fn detail_object_data_error(mut state: DetailObjectPolicyState,
+    _problem: str) -> DetailObjectPolicyState {
+    if !state.data_error_reported {
+        state.data_error_reported = true
+    }
+    state
+}
+
+fn detail_color_parts(color: u16) -> [u8; 3] {
+    let color_low: u8 = (color & 0xFF).to_u8()
+    let color_high: u8 = ((color >> 8) & 0xFF).to_u8()
+    let r: u8 = ((color_high & 0xF8) | (((color >> 13) & 7).to_u8()))
+    let g: u8 = (((((color >> 9) & 0xFF).to_u8()) ^ (color_low >> 3)) & 3) ^ ((color >> 3) & 0xFF).to_u8()
+    let b: u8 = ((color_low >> 2) & 7) | ((color_low << 3) & 0xFF)
+    [r, g, b]
+}
+
+// Builds the four vertices per detail object, mirroring the C vertex color
+// swizzle and type/sprite index selection. Returns the number of vertices
+// written and the updated diagnostic state.
+pub fn detail_object_build_vertices(detail_object_count: i32,
+    collection: DetailObjectCollection, detail_objects: [DetailObject],
+    mut vertices: [DetailObjectVertex], vertex_offset: i32,
+    mut state: DetailObjectPolicyState) -> (i32, DetailObjectPolicyState) {
+    let mut_count = detail_object_count
+    if mut_count > 0 && collection.type_count <= 0 {
+        state = detail_object_data_error(mut state, "type count")
+        mut_count = 0
+    }
+    let mut_written: i32 = 0
+    if mut_count > 0 {
+        let remaining: i32 = mut_count
+        let mut_remaining = remaining
+        let mut_object_index: i32 = 0
+        while mut_remaining > 0 {
+            let object = detail_objects[mut_object_index.to_u64()]
+            let mut_vertex = detail_object_vertex_empty()
+            mut_vertex.position[0] = object.position[0]
+            mut_vertex.position[1] = object.position[1]
+            mut_vertex.position[2] = object.position[2]
+            let color_parts = detail_color_parts(object.color)
+            mut_vertex.color[0] = color_parts[0]
+            mut_vertex.color[1] = color_parts[1]
+            mut_vertex.color[2] = color_parts[2]
+
+            let type_index = (object.data >> 4).to_i32() % collection.type_count
+            let type_definition = collection.type_definitions[type_index.to_u64()]
+            let sprite_offset = if type_definition.sprite_count != 0 {
+                (object.data & 0xF).to_i32() % type_definition.sprite_count.to_i32()
+            } else {
+                0
+            }
+            mut_vertex.sprite = (((type_index << 4) |
+                ((type_definition.first_sprite_index.to_i32() + sprite_offset) << 8)) & 0xFFFF).to_u16()
+
+            let mut_sprite_index: i32 = 0
+            while mut_sprite_index < DETAIL_OBJECT_VERTICES_PER_OBJECT {
+                let target = (vertex_offset + mut_written).to_u64()
+                if target >= vertices.len() { break }
+                vertices[target] = mut_vertex
+                mut_written += 1
+                mut_vertex.sprite += 1
+                mut_sprite_index += 1
+            }
+            mut_object_index += 1
+            mut_remaining -= 1
+        }
+    }
+    (mut_written, state)
+}
+
+pub fn rasterizer_detail_objects_initialize(mut state: DetailObjectPolicyState,
+    device_present: bool, buffer_created: bool) -> bool {
+    let mut_state = state
+    let success = device_present && buffer_created
+    mut_state.initialized = success
+    state = mut_state
+    success
+}
+
+pub fn _rasterizer_detail_objects_begin(state: DetailObjectPolicyState,
+    draw_enabled: bool, window_count: i32, device_present: bool,
+    screen_facing_offset_multiplier: f32) -> DetailObjectBeginEffect {
+    let mut_effect = DetailObjectBeginEffect {
+        began: false,
+        profile_index: 21,
+        cull_none: false,
+        color_write_mask: 0,
+        blend_enable: false,
+        alpha_test_enable: false,
+        depth_test: false,
+        depth_write: false,
+        z_bias: 0,
+        vertex_constant_block: [0.0; 24],
+        pixel_shader_combiner_count: 0,
+        pixel_shader_texture_modes: 0,
+        layout_stride: 8,
+        vertex_buffer_valid: state.initialized && device_present && draw_enabled && window_count <= 1,
+    }
+    if !mut_effect.vertex_buffer_valid { return mut_effect }
+    mut_effect.began = true
+    mut_effect.cull_none = true
+    mut_effect.color_write_mask = 7
+    mut_effect.blend_enable = true
+    mut_effect.alpha_test_enable = false
+    mut_effect.depth_test = true
+    mut_effect.depth_write = true
+    mut_effect.z_bias = 0
+    mut_effect.vertex_constant_block = [
+        0.00390625, 16.0, 541.0, 659.0, 8.0, 8.0, 8.0,
+        screen_facing_offset_multiplier, 1.0, 1.0, 0.5, 0.0,
+        0.0, 1.0, -0.5, 0.0, 0.0, 0.0, -0.5, 1.0,
+        1.0, 0.0, 0.5, 1.0,
+    ]
+    mut_effect.pixel_shader_combiner_count = 1
+    mut_effect.pixel_shader_texture_modes = 1
+    mut_effect
+}
+
+// Rebuilds the per-cell vertex ranges into the supplied staging slice.
+// Returns the number of detail objects submitted and the mutated state.
+pub fn _rasterizer_detail_objects_rebuild_vertices(
+    mut view_data: DetailObjectViewData, detail_objects: [DetailObject],
+    collections: [DetailObjectCollection], mut vertices: [DetailObjectVertex],
+    mut state: DetailObjectPolicyState, draw_enabled: bool,
+    window_count: i32) -> (i32, DetailObjectPolicyState) {
+    if !draw_enabled || window_count > 1 { return (0, state) }
+    let mut_submitted: i32 = 0
+    let mut_vertex_index: i32 = 0
+    let mut_warned = state.too_many_warned
+    let mut_layer_index: i32 = 0
+    while mut_layer_index < view_data.layer_count {
+        let collection_index = view_data.layers[mut_layer_index.to_u64()].collection_definition_index
+        let mut_collection = detail_object_collection_empty()
+        if collection_index >= 0 && collection_index.to_u64() < collections.len() {
+            mut_collection = collections[collection_index.to_u64()]
+        }
+        let mut_cell_index: i32 = 0
+        let cell_count = view_data.layers[mut_layer_index.to_u64()].cell_count
+        while mut_cell_index < cell_count {
+            let layer_snapshot = view_data.layers[mut_layer_index.to_u64()]
+            let cell = layer_snapshot.cells[mut_cell_index.to_u64()]
+            let object_count_total = detail_objects.len().to_i32()
+            let mut_cell = cell
+            if mut_cell.detail_object_count < 0 ||
+                mut_cell.first_detail_object_index < 0 ||
+                mut_cell.detail_object_count >
+                    object_count_total - mut_cell.first_detail_object_index {
+                state = detail_object_data_error(mut state, "cell range")
+                mut_cell.detail_object_count = 0
+            }
+            let mut_object_count = mut_cell.detail_object_count
+            let room = MAXIMUM_DETAIL_OBJECTS_PER_FRAME - mut_submitted
+            if mut_object_count > room { mut_object_count = room }
+            let start = if mut_cell.first_detail_object_index < 0 { 0 } else { mut_cell.first_detail_object_index.to_u64() }
+            let (written, next_state) = detail_object_build_vertices(
+                mut_object_count, mut_collection, detail_objects[start..],
+                mut vertices, mut_vertex_index, mut state)
+            state = next_state
+            mut_cell.first_vertex_index = mut_vertex_index
+            mut_vertex_index += mut_cell.detail_object_count * 4
+            if mut_cell.detail_object_count > mut_object_count {
+                mut_cell.detail_object_count = mut_object_count
+                if !mut_warned {
+                    mut_warned = true
+                    state.too_many_warned = true
+                }
+            }
+            mut_submitted += mut_object_count
+            let _ = written
+            view_data.layers[mut_layer_index.to_u64()].cells[mut_cell_index.to_u64()] = mut_cell
+            mut_cell_index += 1
+        }
+        mut_layer_index += 1
+    }
+    (mut_submitted, state)
+}
+
+// Produces the draw calls and constant layout for the visible cells. Texture
+// and shader bindings are represented as indices for the host renderer.
+pub fn _rasterizer_detail_objects_draw(view_data: DetailObjectViewData,
+    collections: [DetailObjectCollection], draw_enabled: bool,
+    window_count: i32) -> DetailObjectDrawPlan {
+    let mut_plan = DetailObjectDrawPlan {
+        draw_count: 0,
+        calls: [DetailObjectDrawCall {
+            layer_index: 0, cell_index: 0, collection_index: 0, texture_index: 0,
+            first_vertex_index: 0, quad_count: 0, cell_position: [0.0; 4],
+            z_reference_vector: [0.0; 4],
+        }; 8],
+        type_constant_count: 0,
+        frame_constant_count: 0,
+        type_constants: [[0.0; 4]; 16],
+        frame_constants: [[0.0; 4]; 128],
+    }
+    if !draw_enabled || window_count > 1 { return mut_plan }
+    let mut_layer_index: i32 = 0
+    while mut_layer_index < view_data.layer_count {
+        let layer = view_data.layers[mut_layer_index.to_u64()]
+        let mut_collection = detail_object_collection_empty()
+        if layer.collection_definition_index >= 0 &&
+            layer.collection_definition_index.to_u64() < collections.len() {
+            mut_collection = collections[layer.collection_definition_index.to_u64()]
+        }
+        let type_count = if mut_collection.type_count < MAXIMUM_DETAIL_OBJECT_TYPES_PER_COLLECTION {
+            mut_collection.type_count
+        } else {
+            MAXIMUM_DETAIL_OBJECT_TYPES_PER_COLLECTION
+        }
+        let mut_type_index: i32 = 0
+        while mut_type_index < type_count {
+            let type_definition = mut_collection.type_definitions[mut_type_index.to_u64()]
+            let range = type_definition.far_fade_distance - type_definition.near_fade_distance
+            let inverse_range = if range > 0.0 { 1.0 / range } else { 0.0 }
+            let constants = [inverse_range * type_definition.far_fade_distance,
+                -inverse_range, 0.0, 0.0]
+            mut_plan.type_constants[mut_type_index.to_u64()] = constants
+            mut_type_index += 1
+        }
+        mut_plan.type_constant_count = type_count
+        let mut_cell_index: i32 = 0
+        while mut_cell_index < layer.cell_count && mut_plan.draw_count < 8 {
+            let cell = layer.cells[mut_cell_index.to_u64()]
+            let call_index = mut_plan.draw_count.to_u64()
+            mut_plan.calls[call_index] = DetailObjectDrawCall {
+                layer_index: mut_layer_index,
+                cell_index: mut_cell_index,
+                collection_index: layer.collection_definition_index,
+                texture_index: mut_collection.map_index,
+                first_vertex_index: cell.first_vertex_index,
+                quad_count: cell.detail_object_count,
+                cell_position: [
+                    (cell.cell_x.to_i32() * DETAIL_OBJECT_CELL_SIZE).to_f32(),
+                    (cell.cell_y.to_i32() * DETAIL_OBJECT_CELL_SIZE).to_f32(),
+                    cell.cell_z * DETAIL_OBJECT_CELL_SIZE.to_f32(),
+                    1.0,
+                ],
+                z_reference_vector: cell.z_reference_vector,
+            }
+            mut_plan.draw_count += 1
+            mut_cell_index += 1
+        }
+        mut_layer_index += 1
+    }
+    mut_plan
+}
+
+pub fn _rasterizer_detail_objects_end() -> () {}
+pub fn rasterizer_detail_objects_dispose(mut state: DetailObjectPolicyState) -> bool {
+    state.initialized = false
+    true
+}
+
+test "detail object vertices expand color and sprites" {
+    let objects = [DetailObject { position: [1, 2, 3], data: 0x00, color: 0x1234 }]
+    let mut_collection = detail_object_collection_empty()
+    mut_collection.type_count = 2
+    let mut_type = mut_collection.type_definitions[0]
+    mut_type.first_sprite_index = 5
+    mut_type.sprite_count = 3
+    mut_collection.type_definitions[0] = mut_type
+    let vertices = [detail_object_vertex_empty(); 4]
+    let state = detail_object_policy_state_empty()
+    let (written, after) = detail_object_build_vertices(1, mut_collection, objects,
+        mut vertices, 0, mut state)
+    assert written == 4 && !after.data_error_reported
+    assert vertices[0].position[0] == 1 && vertices[0].position[2] == 3
+    assert vertices[0].sprite == (5i32 << 8).to_u16()
+    assert vertices[1].sprite == vertices[0].sprite + 1
+    assert vertices[3].sprite == vertices[0].sprite + 3
+}
+
+test "detail object rebuild clamps invalid cell ranges" {
+    let data = detail_object_view_data_empty()
+    data.layer_count = 1
+    data.layers[0].collection_definition_index = 0
+    data.layers[0].cell_count = 1
+    data.layers[0].cells[0].first_detail_object_index = 1
+    data.layers[0].cells[0].detail_object_count = 3
+    let objects = [DetailObject { position: [0; 3], data: 0, color: 0 }]
+    let collection = detail_object_collection_empty()
+    let collections = [collection]
+    let vertices = [detail_object_vertex_empty(); 8]
+    let state = detail_object_policy_state_empty()
+    let (submitted, after) = _rasterizer_detail_objects_rebuild_vertices(
+        mut data, objects, collections, mut vertices, mut state, true, 1)
+    assert submitted == 0 && after.data_error_reported
+    assert data.layers[0].cells[0].detail_object_count == 0
+}
+
+test "detail object draw plan projects cell positions" {
+    let data = detail_object_view_data_empty()
+    data.layer_count = 1
+    data.layers[0].cell_count = 1
+    data.layers[0].collection_definition_index = 0
+    data.layers[0].cells[0].cell_x = 2
+    data.layers[0].cells[0].cell_y = 0
+    data.layers[0].cells[0].cell_z = 0.5
+    data.layers[0].cells[0].detail_object_count = 4
+    let collection = detail_object_collection_empty()
+    let plan = _rasterizer_detail_objects_draw(data, [collection], true, 1)
+    assert plan.draw_count == 1
+    assert plan.calls[0].cell_position[0] == 16.0
+    assert plan.calls[0].cell_position[2] == 4.0
+}
+
+test "detail object begin configures state only when eligible" {
+    let state = detail_object_policy_state_empty()
+    let effect = _rasterizer_detail_objects_begin(state, true, 1, true, 0.5)
+    assert !effect.began
+    let initialized = rasterizer_detail_objects_initialize(mut state, true, true)
+    assert initialized
+    let effect2 = _rasterizer_detail_objects_begin(state, true, 1, true, 0.5)
+    assert effect2.began && effect2.vertex_constant_block[7] == 0.5
+}

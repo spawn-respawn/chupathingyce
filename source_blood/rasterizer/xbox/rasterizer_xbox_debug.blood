@@ -1,0 +1,321 @@
+namespace chupa.halo
+
+// Typed Xbox debug-immediate drawing policy
+// (source/rasterizer/xbox/rasterizer_xbox_debug.c). Renderer state changes and
+// frame-memory draws are returned as explicit typed records.
+
+pub const RD_PRIMITIVE_LINES: i16 = 2
+pub const RD_PRIMITIVE_LINE_STRIP: i16 = 4
+pub const RD_PRIMITIVE_TRIANGLES: i16 = 5
+
+@repr(C) @derive(Copy)
+pub struct DebugPoint3 { x: f32, y: f32, z: f32 }
+
+@repr(C) @derive(Copy)
+pub struct DebugPoint2 { x: i16, y: i16 }
+
+@repr(C) @derive(Copy)
+pub struct DebugRgbColor { red: f32, green: f32, blue: f32 }
+
+@repr(C) @derive(Copy)
+pub struct DebugVertex {
+    color: [f32; 4],
+    color_given: bool,
+    pad: [u8; 3],
+    position: [f32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct DebugScreenspaceVertex {
+    position: [i16; 2],
+    color: u32,
+    color_given: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct DebugDrawRequest {
+    primitive: i16,
+    vertex_count: i16,
+    stride: i32,
+    screenspace: bool,
+    layout_elements: i32,
+    vertex_offset: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DebugRenderState {
+    cull_none: bool,
+    blend_enable: bool,
+    alpha_test_enable: bool,
+    depth_compare_less_equal: bool,
+    depth_test_enable: bool,
+    depth_write_enable: bool,
+    z_bias: f32,
+    vertex_shader_permutation: i32,
+    vertex_shader_type: i32,
+    pixel_shader_texture_modes: u32,
+    pixel_shader_combiner_count: u32,
+    pixel_shader_final_abcd: u32,
+    pixel_shader_final_efg: u32,
+    vertex_constants: [[f32; 4]; 5],
+    screen_constants_valid: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DebugDrawBatch {
+    request: DebugDrawRequest,
+    valid: bool,
+    error: bool,
+}
+
+pub fn debug_render_state_empty() -> DebugRenderState {
+    DebugRenderState {
+        cull_none: false,
+        blend_enable: false,
+        alpha_test_enable: false,
+        depth_compare_less_equal: false,
+        depth_test_enable: false,
+        depth_write_enable: false,
+        z_bias: 0.0,
+        vertex_shader_permutation: 0,
+        vertex_shader_type: 0,
+        pixel_shader_texture_modes: 0,
+        pixel_shader_combiner_count: 0,
+        pixel_shader_final_abcd: 0,
+        pixel_shader_final_efg: 0,
+        vertex_constants: [[0.0; 4]; 5],
+        screen_constants_valid: false,
+    }
+}
+
+pub fn debug_vertex_empty() -> DebugVertex {
+    DebugVertex { color: [0.0; 4], color_given: false, pad: [0; 3],
+        position: [0.0; 4] }
+}
+
+pub fn debug_screenspace_vertex_empty() -> DebugScreenspaceVertex {
+    DebugScreenspaceVertex { position: [0; 2], color: 0, color_given: 0,
+        pad: [0; 3] }
+}
+
+pub fn debug_rgb_to_pixel32(color: DebugRgbColor) -> u32 {
+    let red = (std.f32.floor(color.red * 255.0 + 0.5).to_i32() & 0xFF)
+    let green = (std.f32.floor(color.green * 255.0 + 0.5).to_i32() & 0xFF)
+    let blue = (std.f32.floor(color.blue * 255.0 + 0.5).to_i32() & 0xFF)
+    (blue | (green << 8) | (red << 16)).to_u32()
+}
+
+pub fn rasterizer_debug_drawing_begin(opaque: bool, draw_debug_geometry: bool,
+    zbias: f32, mut state: DebugRenderState) -> DebugRenderState {
+    if !draw_debug_geometry { return state }
+    state.vertex_shader_permutation = 0
+    state.vertex_shader_type = 9
+    state.cull_none = true
+    state.depth_compare_less_equal = true
+    state.depth_test_enable = true
+    state.z_bias = zbias
+    state.pixel_shader_texture_modes = 0
+    state.pixel_shader_combiner_count = 1
+    state.pixel_shader_final_abcd = 4
+    state.pixel_shader_final_efg = 0
+    if opaque {
+        state.blend_enable = false
+        state.alpha_test_enable = false
+        state.depth_write_enable = true
+    } else {
+        state.blend_enable = true
+        state.alpha_test_enable = false
+        state.depth_write_enable = false
+        state.pixel_shader_final_efg = 0x1400
+    }
+    state
+}
+
+pub fn rasterizer_debug_drawing_end() -> () {}
+
+pub fn _rasterizer_debug_immediate_begin(zbias: f32,
+    mut state: DebugRenderState) -> DebugRenderState {
+    state.cull_none = true
+    state.blend_enable = false
+    state.alpha_test_enable = false
+    state.depth_compare_less_equal = true
+    state.depth_test_enable = true
+    state.depth_write_enable = true
+    state.z_bias = zbias
+    state.vertex_shader_permutation = 0
+    state.vertex_shader_type = 9
+    state.pixel_shader_texture_modes = 0
+    state.pixel_shader_combiner_count = 1
+    state.pixel_shader_final_abcd = 4
+    state.pixel_shader_final_efg = 0
+    state
+}
+
+pub fn _rasterizer_debug_immediate_end() -> () {}
+
+pub fn debug_vertex_set(previous: DebugVertex, has_previous: bool,
+    color: DebugRgbColor, has_color: bool, point: DebugPoint3) -> DebugVertex {
+    let mut_vertex = debug_vertex_empty()
+    if has_color {
+        mut_vertex.color[0] = color.red
+        mut_vertex.color[1] = color.green
+        mut_vertex.color[2] = color.blue
+        mut_vertex.color[3] = 1.0
+        mut_vertex.color_given = true
+    } else if has_previous {
+        mut_vertex.color = previous.color
+    }
+    mut_vertex.position[0] = point.x
+    mut_vertex.position[1] = point.y
+    mut_vertex.position[2] = point.z
+    mut_vertex.position[3] = 1.0
+    mut_vertex
+}
+
+pub fn debug_draw(primitive: i16, vertices: [DebugVertex]) -> DebugDrawBatch {
+    DebugDrawBatch {
+        request: DebugDrawRequest {
+            primitive: primitive,
+            vertex_count: vertices.len().to_i16(),
+            stride: 40,
+            screenspace: false,
+            layout_elements: 2,
+            vertex_offset: 0,
+        },
+        valid: vertices.len() > 0,
+        error: false,
+    }
+}
+
+pub fn debug_draw_screenspace(primitive: i16, points: [DebugPoint2],
+    colors: [u32], color_count: i16) -> (DebugDrawBatch, [DebugScreenspaceVertex; 256]) {
+    let mut_vertices = [debug_screenspace_vertex_empty(); 256]
+    let count = points.len().to_i32()
+    let mut_index: i32 = 0
+    while mut_index < count {
+        let point = points[mut_index.to_u64()]
+        mut_vertices[mut_index.to_u64()].position[0] = point.x
+        mut_vertices[mut_index.to_u64()].position[1] = point.y
+        let color_index = if mut_index < color_count.to_i32() { mut_index } else { color_count.to_i32() - 1 }
+        if color_index >= 0 && color_index.to_u64() < colors.len() {
+            mut_vertices[mut_index.to_u64()].color = colors[color_index.to_u64()]
+        }
+        mut_vertices[mut_index.to_u64()].color_given = if mut_index < color_count.to_i32() { 1 } else { 0 }
+        mut_index += 1
+    }
+    let batch = DebugDrawBatch {
+        request: DebugDrawRequest { primitive: primitive, vertex_count: points.len().to_i16(),
+            stride: 12, screenspace: true, layout_elements: 2, vertex_offset: 0 },
+        valid: count > 0, error: false,
+    }
+    (batch, mut_vertices)
+}
+
+pub fn _rasterizer_debug_immediate_line(p0: DebugPoint3, p1: DebugPoint3,
+    color0: DebugRgbColor, color1: DebugRgbColor, has_color1: bool) -> ([DebugVertex; 2], DebugDrawBatch) {
+    let mut_vertices = [debug_vertex_empty(); 2]
+    mut_vertices[0] = debug_vertex_set(debug_vertex_empty(), false, color0, true, p0)
+    mut_vertices[1] = debug_vertex_set(mut_vertices[0], true, color1, has_color1, p1)
+    (mut_vertices, debug_draw(RD_PRIMITIVE_LINES, mut_vertices))
+}
+
+pub fn _rasterizer_debug_immediate_triangle(p0: DebugPoint3, p1: DebugPoint3,
+    p2: DebugPoint3, color0: DebugRgbColor, color1: DebugRgbColor,
+    color2: DebugRgbColor, has_color1: bool, has_color2: bool)
+    -> ([DebugVertex; 3], DebugDrawBatch) {
+    let mut_vertices = [debug_vertex_empty(); 3]
+    mut_vertices[0] = debug_vertex_set(debug_vertex_empty(), false, color0, true, p0)
+    mut_vertices[1] = debug_vertex_set(mut_vertices[0], true, color1, has_color1, p1)
+    mut_vertices[2] = debug_vertex_set(mut_vertices[1], true, color2, has_color2, p2)
+    (mut_vertices, debug_draw(RD_PRIMITIVE_TRIANGLES, mut_vertices))
+}
+
+pub fn _rasterizer_debug_immediate_begin_screenspace(
+    viewport_x0: i16, viewport_x1: i16, viewport_y0: i16, viewport_y1: i16,
+    interface_offset_x: f32, mut state: DebugRenderState) -> DebugRenderState {
+    state.cull_none = true
+    state.blend_enable = false
+    state.alpha_test_enable = false
+    state.depth_test_enable = false
+    state.depth_write_enable = false
+    state.vertex_shader_permutation = 4
+    state.vertex_shader_type = 8
+    let width: f32 = (viewport_x1.to_i32() - viewport_x0.to_i32()).to_f32()
+    let height: f32 = (viewport_y1.to_i32() - viewport_y0.to_i32()).to_f32()
+    state.vertex_constants[0] = [2.0 / width, 0.0, 0.0,
+        -1.0 - 1.0 / width + 2.0 * interface_offset_x / width]
+    state.vertex_constants[1] = [0.0, -2.0 / height, 0.0, 1.0 / height + 1.0]
+    state.vertex_constants[2] = [0.0, 0.0, 0.0, 0.5]
+    state.vertex_constants[3] = [0.0, 0.0, 0.0, 1.0]
+    state.vertex_constants[4] = [1.0, 1.0, 0.0, 1.0]
+    state.pixel_shader_texture_modes = 0
+    state.pixel_shader_combiner_count = 1
+    state.pixel_shader_final_abcd = 4
+    state.pixel_shader_final_efg = 0
+    state.screen_constants_valid = true
+    state
+}
+
+pub fn _rasterizer_debug_immediate_end_screenspace() -> () {}
+
+pub fn _rasterizer_debug_immediate_line_screenspace(p0: DebugPoint2, p1: DebugPoint2,
+    color0: DebugRgbColor, color1: DebugRgbColor, has_color1: bool)
+    -> (DebugDrawBatch, [DebugScreenspaceVertex; 256]) {
+    let points = [p0, p1]
+    let colors = [debug_rgb_to_pixel32(color0),
+        if has_color1 { debug_rgb_to_pixel32(color1) } else { 0 }]
+    debug_draw_screenspace(RD_PRIMITIVE_LINE_STRIP, points, colors,
+        if has_color1 { 2 } else { 1 })
+}
+
+pub fn _rasterizer_debug_immediate_linestrip_screenspace(points: [DebugPoint2],
+    color: DebugRgbColor) -> (DebugDrawBatch, [DebugScreenspaceVertex; 256]) {
+    let colors = [debug_rgb_to_pixel32(color)]
+    debug_draw_screenspace(RD_PRIMITIVE_LINE_STRIP, points, colors, 1)
+}
+
+test "debug vertex inherits held color when absent" {
+    let first = debug_vertex_set(debug_vertex_empty(), false,
+        DebugRgbColor { red: 1.0, green: 0.5, blue: 0.25 }, true,
+        DebugPoint3 { x: 1.0, y: 2.0, z: 3.0 })
+    assert first.color_given && first.color[0] == 1.0 && first.position[2] == 3.0
+    let second = debug_vertex_set(first, true,
+        DebugRgbColor { red: 0.0, green: 0.0, blue: 0.0 }, false,
+        DebugPoint3 { x: 4.0, y: 5.0, z: 6.0 })
+    assert !second.color_given && second.color[0] == 1.0 && second.position[1] == 5.0
+}
+
+test "debug immediate line batches two vertices" {
+    let p0 = DebugPoint3 { x: 0.0, y: 0.0, z: 0.0 }
+    let p1 = DebugPoint3 { x: 1.0, y: 0.0, z: 0.0 }
+    let c = DebugRgbColor { red: 1.0, green: 0.0, blue: 0.0 }
+    let (vertices, batch) = _rasterizer_debug_immediate_line(p0, p1, c, c, false)
+    assert batch.request.primitive == RD_PRIMITIVE_LINES
+    assert batch.request.vertex_count == 2 && !vertices[1].color_given && vertices[1].color[0] == 1.0
+}
+
+test "debug screen constants use viewport dimensions" {
+    let state = debug_render_state_empty()
+    let after = _rasterizer_debug_immediate_begin_screenspace(0, 640, 0, 480, 0.0, mut state)
+    assert after.screen_constants_valid
+    assert after.vertex_constants[0][0] == 2.0 / 640.0
+    assert after.vertex_constants[1][1] == -2.0 / 480.0
+    assert after.vertex_shader_type == 8
+}
+
+test "debug screenspace batch holds final color for extra vertices" {
+    let points = [DebugPoint2 { x: 1, y: 2 }, DebugPoint2 { x: 3, y: 4 }, DebugPoint2 { x: 5, y: 6 }]
+    let colors = [0x112233u32, 0x445566u32]
+    let (batch, vertices) = debug_draw_screenspace(RD_PRIMITIVE_LINE_STRIP, points, colors, 2)
+    assert batch.valid && batch.request.vertex_count == 3
+    assert vertices[2].color == 0x445566
+    assert vertices[2].color_given == 0
+}
+
+test "debug rgb conversion packs channels" {
+    let pixel = debug_rgb_to_pixel32(DebugRgbColor { red: 1.0, green: 0.0, blue: 0.0 })
+    assert pixel == 0x00FF0000
+    let pixel2 = debug_rgb_to_pixel32(DebugRgbColor { red: 0.0, green: 0.0, blue: 1.0 })
+    assert pixel2 == 0x000000FF
+}

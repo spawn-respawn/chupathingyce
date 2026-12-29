@@ -1,0 +1,264 @@
+namespace chupa.halo
+
+// Typed Xbox hardware vertex/index buffer construction and destruction
+// (source/rasterizer/xbox/rasterizer_xbox_hardware_geometry.c). The Direct3D
+// buffer create/map/unmap/free operations are represented by explicit host
+// result records and caller-owned staging storage instead of raw pointers.
+
+pub const HARDWARE_GEOMETRY_VERTEX_TYPE_COUNT: i32 = 13
+pub const HARDWARE_GEOMETRY_VERTEX_SIZES: [i32; 13] = [
+    56, 32, 20, 8, 68, 32, 24, 36, 20, 16, 16, 8, 0,
+]
+
+pub const HARDWARE_GEOMETRY_ERROR_NONE: i32 = 0
+pub const HARDWARE_GEOMETRY_ERROR_FAILED_VERTEX_BUFFER: i32 = 1
+pub const HARDWARE_GEOMETRY_ERROR_FAILED_TRIANGLE_BUFFER: i32 = 2
+pub const HARDWARE_GEOMETRY_ERROR_UNSUPPORTED_TRIANGLE_TYPE: i32 = 3
+
+@repr(C) @derive(Copy)
+pub struct HardwareGeometryHost {
+    device_present: bool,
+    create_id: u32,
+    map_ok: bool,
+    unmap_ok: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HardwareGeometryEffect {
+    created_id: u32,
+    mapped: bool,
+    unmapped: bool,
+    freed: bool,
+    error: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct XboxVertexBuffer {
+    r#type: i16,
+    pad: u16,
+    count: i32,
+    offset: i32,
+    base_address: u32,
+    hardware_format: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct XboxTriangleBuffer {
+    r#type: i16,
+    pad: u16,
+    count: i32,
+    base_address: u32,
+    hardware_format: u32,
+}
+
+pub fn hardware_geometry_effect_empty() -> HardwareGeometryEffect {
+    HardwareGeometryEffect { created_id: 0, mapped: false, unmapped: false,
+        freed: false, error: HARDWARE_GEOMETRY_ERROR_NONE }
+}
+
+pub fn xbox_vertex_buffer_empty() -> XboxVertexBuffer {
+    XboxVertexBuffer { r#type: 0, pad: 0, count: 0, offset: 0,
+        base_address: 0, hardware_format: 0 }
+}
+
+pub fn xbox_triangle_buffer_empty() -> XboxTriangleBuffer {
+    XboxTriangleBuffer { r#type: 0, pad: 0, count: 0,
+        base_address: 0, hardware_format: 0 }
+}
+
+pub fn rasterizer_geometry_get_vertex_size(vertex_type: i32) -> i32 {
+    if vertex_type < 0 || vertex_type >= HARDWARE_GEOMETRY_VERTEX_TYPE_COUNT {
+        return 0
+    }
+    HARDWARE_GEOMETRY_VERTEX_SIZES[vertex_type.to_u64()]
+}
+
+pub fn hardware_format_buffer(hardware_format_bits: u32) -> u32 {
+    hardware_format_bits
+}
+
+pub fn hardware_format_bits(hardware_format: u32) -> u32 {
+    hardware_format
+}
+
+pub fn code_00158450(resource: u32, data: u32) -> () {
+    let _ = resource
+    let _ = data
+}
+
+pub fn code_00158460(resource: u32, data: u32) -> () {
+    let _ = resource
+    let _ = data
+}
+
+// Fills a vertex buffer from caller-owned staging storage. The host result
+// record says whether the device exists and what create/map/unmap returned.
+// Failure has the same destructive zeroing as the C routine and allocates no
+// abandoned hardware object in this projection.
+pub fn rasterizer_vertex_buffer_new(
+    vertex_type: i32,
+    count: i32,
+    vertices: [u8],
+    buffer_size: i32,
+    host: HardwareGeometryHost,
+    mut locked_storage: [u8]) -> (bool, XboxVertexBuffer, HardwareGeometryEffect) {
+    let mut_success = true
+    let mut_effect = hardware_geometry_effect_empty()
+    let mut_buffer = xbox_vertex_buffer_empty()
+    let vertex_size = rasterizer_geometry_get_vertex_size(vertex_type)
+
+    if count == 0 { mut_success = false }
+    if !host.device_present { mut_success = false }
+
+    if mut_success {
+        mut_effect.created_id = host.create_id
+        if host.create_id == 0 { mut_success = false }
+    }
+
+    if vertices.len() > 0 && mut_success {
+        mut_effect.mapped = host.map_ok
+        if !host.map_ok { mut_success = false }
+        if mut_success {
+            let copy_size = if buffer_size < vertices.len().to_i32() { buffer_size } else { vertices.len().to_i32() }
+            let mut_copy_size = if copy_size < locked_storage.len().to_i32() { copy_size } else { locked_storage.len().to_i32() }
+            let mut_index = 0
+            while mut_index < mut_copy_size {
+                locked_storage[mut_index.to_u64()] = vertices[mut_index.to_u64()]
+                mut_index += 1
+            }
+            mut_effect.unmapped = host.unmap_ok
+            mut_success = host.unmap_ok
+            if mut_success {
+                mut_buffer.count = count
+                mut_buffer.offset = 0
+                mut_buffer.base_address = 0
+                mut_buffer.r#type = vertex_type.to_i16()
+                mut_buffer.hardware_format = host.create_id
+                let _ = vertex_size
+            }
+        }
+    }
+
+    if !mut_success {
+        mut_buffer = xbox_vertex_buffer_empty()
+        mut_effect.error = HARDWARE_GEOMETRY_ERROR_FAILED_VERTEX_BUFFER
+    }
+    (mut_success, mut_buffer, mut_effect)
+}
+
+pub fn rasterizer_vertex_buffer_delete(buffer: XboxVertexBuffer,
+    host_free_ok: bool) -> (XboxVertexBuffer, bool) {
+    if buffer.hardware_format != 0 {
+        let mut_buffer = buffer
+        mut_buffer.hardware_format = 0
+        return (mut_buffer, host_free_ok)
+    }
+    (buffer, false)
+}
+
+// Builds an index buffer. Triangle type 0 is 6 bytes/triangle; type 1 is a
+// precompiled strip of 2 bytes/triangle plus 4 bytes. Other types are an
+// explicit error rather than a process exit.
+pub fn rasterizer_triangle_buffer_new(
+    triangle_type: i16,
+    count: i32,
+    triangles: [u8],
+    host: HardwareGeometryHost,
+    mut locked_storage: [u8]) -> (bool, XboxTriangleBuffer, HardwareGeometryEffect) {
+    let mut_success = true
+    let mut_effect = hardware_geometry_effect_empty()
+    let mut_buffer = xbox_triangle_buffer_empty()
+    let mut_buffer_size: i32 = 0
+
+    if triangle_type == 0 {
+        mut_buffer_size = 6 * count
+    } else if triangle_type == 1 {
+        mut_buffer_size = 2 * count + 4
+    } else {
+        mut_success = false
+        mut_effect.error = HARDWARE_GEOMETRY_ERROR_UNSUPPORTED_TRIANGLE_TYPE
+    }
+
+    if !host.device_present {
+        mut_success = false
+        mut_buffer = xbox_triangle_buffer_empty()
+    } else if mut_success {
+        mut_effect.created_id = host.create_id
+        if host.create_id == 0 { mut_success = false }
+    }
+
+    if mut_success {
+        mut_effect.mapped = host.map_ok
+        if !host.map_ok { mut_success = false }
+    }
+    if mut_success {
+        let copy_size = if mut_buffer_size < triangles.len().to_i32() { mut_buffer_size } else { triangles.len().to_i32() }
+        let mut_copy_size = if copy_size < locked_storage.len().to_i32() { copy_size } else { locked_storage.len().to_i32() }
+        let mut_index = 0
+        while mut_index < mut_copy_size {
+            locked_storage[mut_index.to_u64()] = triangles[mut_index.to_u64()]
+            mut_index += 1
+        }
+        mut_effect.unmapped = host.unmap_ok
+        mut_success = host.unmap_ok
+    }
+
+    if mut_success {
+        mut_buffer.r#type = triangle_type
+        mut_buffer.count = count
+        mut_buffer.base_address = 0
+        mut_buffer.hardware_format = host.create_id
+    } else {
+        mut_buffer = xbox_triangle_buffer_empty()
+        if mut_effect.error == HARDWARE_GEOMETRY_ERROR_NONE {
+            mut_effect.error = HARDWARE_GEOMETRY_ERROR_FAILED_TRIANGLE_BUFFER
+        }
+    }
+    (mut_success, mut_buffer, mut_effect)
+}
+
+pub fn rasterizer_triangle_buffer_delete(buffer: XboxTriangleBuffer,
+    host_free_ok: bool) -> (XboxTriangleBuffer, bool) {
+    if buffer.hardware_format != 0 {
+        let mut_buffer = buffer
+        mut_buffer.hardware_format = 0
+        return (mut_buffer, host_free_ok)
+    }
+    (buffer, false)
+}
+
+test "hardware vertex buffer construction copies staging bytes" {
+    let vertices = [1u8, 2, 3, 4, 5, 6, 7, 8]
+    let storage = [0u8; 8]
+    let host = HardwareGeometryHost { device_present: true, create_id: 7,
+        map_ok: true, unmap_ok: true }
+    let (ok, buffer, effect) = rasterizer_vertex_buffer_new(2, 1, vertices, 8,
+        host, mut storage)
+    assert ok && buffer.hardware_format == 7 && buffer.count == 1
+    assert storage[0] == 1 && storage[7] == 8
+    assert effect.created_id == 7 && effect.mapped && effect.unmapped
+}
+
+test "hardware vertex buffer failure zeroes the descriptor" {
+    let vertices = [0u8; 4]
+    let storage = [0u8; 4]
+    let host = HardwareGeometryHost { device_present: true, create_id: 7,
+        map_ok: false, unmap_ok: true }
+    let (ok, buffer, effect) = rasterizer_vertex_buffer_new(2, 1, vertices, 4,
+        host, mut storage)
+    assert !ok && buffer.hardware_format == 0 && effect.error == HARDWARE_GEOMETRY_ERROR_FAILED_VERTEX_BUFFER
+}
+
+test "hardware triangle buffer sizes and deletion" {
+    let triangles = [9u8, 8, 7, 6, 5, 4]
+    let storage = [0u8; 6]
+    let host = HardwareGeometryHost { device_present: true, create_id: 9,
+        map_ok: true, unmap_ok: true }
+    let (ok, buffer, _) = rasterizer_triangle_buffer_new(0, 1, triangles, host,
+        mut storage)
+    assert ok && storage[0] == 9 && buffer.hardware_format == 9
+    let (cleared, freed) = rasterizer_triangle_buffer_delete(buffer, true)
+    assert freed && cleared.hardware_format == 0
+    let (ok2, _, effect2) = rasterizer_triangle_buffer_new(2, 1, triangles, host, mut storage)
+    assert !ok2 && effect2.error == HARDWARE_GEOMETRY_ERROR_UNSUPPORTED_TRIANGLE_TYPE
+}

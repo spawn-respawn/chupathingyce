@@ -1,0 +1,1328 @@
+namespace chupa.halo
+
+// Typed Xbox water visibility, ripple-bumpmap, fog and Halo 2/3 pass policy
+// (source/rasterizer/xbox/rasterizer_xbox_water.c). Device state, textures,
+// shaders and immediate draws are explicit effect records; no raw pointers.
+
+pub const NUMBER_OF_WATER_RIPPLES: i16 = 4
+pub const WATER_BUMPMAP_RESOLUTION: i32 = 128
+pub const WATER_TARGET_BUMPMAP: i16 = 6
+pub const WATER_SHADER_TYPE_TRANSPARENT_WATER: i16 = 7
+pub const VERTEX_SHADER_TRANSPARENT_WATER_OPACITY: i16 = 0x14
+pub const VERTEX_SHADER_TRANSPARENT_WATER_REFLECTION: i16 = 0x17
+pub const VERTEX_SHADER_TRANSPARENT_WATER_BUMPMAP: i16 = 0x26
+pub const WATER_FLAG_BASE_MAP_ALPHA_MODULATES_REFLECTION: u16 = 1u16 << 0
+pub const WATER_FLAG_BASE_MAP_COLOR_MODULATES_BACKGROUND: u16 = 1u16 << 1
+pub const WATER_FLAG_ATMOSPHERIC_FOG: u16 = 1u16 << 2
+pub const WATER_FLAG_DRAW_BEFORE_FOG: u16 = 1u16 << 3
+pub const WATER_FLAG_H2_PASS: u16 = 1u16 << 5
+pub const WATER_FLAG_H2_POOL: u16 = 1u16 << 6
+pub const WATER_FLAG_H2_SKY_EQUIRECT: u16 = 1u16 << 7
+pub const WATER_FLAG_H2_BUMP_SHEET: u16 = 1u16 << 8
+pub const WATER_FLAG_H3_PASS: u16 = 1u16 << 9
+pub const WATER_GEOMETRY_NO_QUEUE_BIT: u32 = 1u32 << 1
+pub const RASTERIZER_GEOMETRY_SKY_BIT: u32 = 1u32 << 4
+pub const RASTERIZER_DRAWING_MODE_NORMAL: i32 = 0
+pub const RENDER_PLANAR_FOG_MODE_NORMAL: i32 = 1
+pub const FOG_DEFINITION_ATMOSPHERE_DOMINANT_BIT: u16 = 1u16 << 1
+pub const NUMBER_OF_WATER_PROGRAMS: i32 = 3
+
+@repr(C) @derive(Copy)
+pub struct WaterVector3 { i: f32, j: f32, k: f32 }
+
+@repr(C) @derive(Copy)
+pub struct WaterPoint2 { x: f32, y: f32 }
+
+@repr(C) @derive(Copy)
+pub struct WaterRgb { red: f32, green: f32, blue: f32 }
+
+@repr(C) @derive(Copy)
+pub struct WaterArgb { alpha: f32, red: f32, green: f32, blue: f32 }
+
+@repr(C) @derive(Copy)
+pub struct WaterRipple {
+    contribution_factor: f32,
+    animation_angle: f32,
+    animation_velocity: f32,
+    map_offset_x: f32,
+    map_offset_y: f32,
+    map_repeats: i16,
+    map_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterShader {
+    shader_type: i16,
+    flags: u16,
+    base_map_index: i32,
+    base_map_present: bool,
+    reflection_map_index: i32,
+    reflection_map_present: bool,
+    reflection_map_type: i16,
+    ripple_maps_index: i32,
+    ripple_maps_present: bool,
+    ripple_mipmap_levels: i16,
+    ripple_mipmap_fade_factor: f32,
+    ripple_mipmap_lod_bias: f32,
+    ripple_animation_angle: f32,
+    ripple_animation_velocity: f32,
+    ripple_scale: f32,
+    ripple_count: i16,
+    ripples: [WaterRipple; 4],
+    view_perpendicular_tint_color: WaterArgb,
+    view_parallel_tint_color: WaterArgb,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterGroup {
+    geometry_flags: u32,
+    shader_permutation_index: i16,
+    plane_nx: f32,
+    plane_ny: f32,
+    plane_nz: f32,
+    plane_d: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterCamera {
+    position: WaterVector3,
+    forward: WaterVector3,
+    up: WaterVector3,
+    z_near: f32,
+    z_far: f32,
+    vertical_field_of_view: f32,
+    viewport_x0: i16,
+    viewport_y0: i16,
+    viewport_x1: i16,
+    viewport_y1: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterFog {
+    planar_mode: i32,
+    planar_maximum_density: f32,
+    planar_color: WaterRgb,
+    atmospheric_minimum_distance: f32,
+    atmospheric_maximum_distance: f32,
+    atmospheric_maximum_density: f32,
+    atmospheric_color: WaterRgb,
+    fog_definition_flags: u16,
+    plane_nx: f32,
+    plane_ny: f32,
+    plane_nz: f32,
+    plane_d: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterOptions {
+    draw_water: bool,
+    draw_environment_fog: bool,
+    drawing_mode: i32,
+    screen_scale: f32,
+    custom_fragment_program: bool,
+    custom_fragment_extra: bool,
+    custom_fragment_image: bool,
+    halo2_active: bool,
+    halo3_active: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterVisibility {
+    needs_update_flag: bool,
+    visible_for_window_flag: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterPixelShader {
+    texture_modes: u32,
+    combiner_count: u32,
+    constant_0: [u32; 8],
+    constant_1: [u32; 8],
+    alpha_inputs: [u32; 8],
+    alpha_outputs: [u32; 8],
+    rgb_inputs: [u32; 8],
+    rgb_outputs: [u32; 8],
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+    final_combiner_constant_0: u32,
+    dot_mapping: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterStageState {
+    stage: i16,
+    wrap: bool,
+    mips: bool,
+    address_u: i16,
+    address_v: i16,
+    mag_linear: bool,
+    min_linear: bool,
+    mip_linear: bool,
+    max_mip_level: i32,
+    mip_lod_bias: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterBumpmapEffect {
+    success: bool,
+    ripple_count: i16,
+    mipmap_level_count: i16,
+    texture_transforms: [[f32; 8]; 4],
+    ripple_texture_stage_ids: [i32; 4],
+    ripple_texture_map_indices: [i16; 4],
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    pixel_shader: WaterPixelShader,
+    target_mip_levels: [i16; 4],
+    scale: f32,
+    horizontal_offset: f32,
+    stencil_mode: i32,
+    uses_native_water: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterPreloadEffect {
+    permutation: i16,
+    reflection_map_index: i32,
+    reflect_preload: bool,
+    base_map_index: i32,
+    base_preload: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterBspParams {
+    ripple: [f32; 4],
+    tint: [f32; 3],
+    opacity: [f32; 4],
+    alpha_mask: bool,
+    background: bool,
+    depth_only: bool,
+    write_depth: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterNativeResult {
+    handled: bool,
+    needs_update_after: bool,
+    built_bumpmap: bool,
+    ripples: u32,
+    params: WaterBspParams,
+    base_map_index: i32,
+    reflection_map_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterFogPastEffect {
+    applied: bool,
+    alpha: f32,
+    color: WaterRgb,
+    pixel_shader: WaterPixelShader,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    permutation_index: i16,
+    depth_range: [f32; 2],
+    draw_requested: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterDrawEffect {
+    drawn: bool,
+    native_handled: bool,
+    built_bumpmap: bool,
+    visibility_after: WaterVisibility,
+    write_depth: bool,
+    draw_depth_only: bool,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    permutation_index: i16,
+    pass_count: i32,
+    passes: [WaterStageState; 4],
+    pixel_shader: WaterPixelShader,
+    texture_stage0: i32,
+    texture_stage1: i32,
+    texture_stage3: i32,
+    bumpmap_target_stage: i16,
+    bumpmap_mip_levels: i16,
+    reflection_amount: f32,
+    tint_color: WaterRgb,
+    vertex_constants: [[f32; 4]; 3],
+    mipmap_lod_bias: f32,
+    fog_past_world_applied: bool,
+    restore_target: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct H2WaterPassEffect {
+    used: bool,
+    cube: bool,
+    texture_stage1: i32,
+    texture_stage3: i32,
+    stage_count: i32,
+    speculative: bool,
+    depth_write: bool,
+    provided: bool,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    permutation_index: i16,
+    pixel_shader: WaterPixelShader,
+    uniforms: [[f32; 4]; 9],
+    uniforms_count: i32,
+    texture_stages: [WaterStageState; 4],
+    texture_stage0_bump_sheet: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct H3WaterPassEffect {
+    used: bool,
+    provided: bool,
+    maps0: i32,
+    maps1: i32,
+    texture_stage0: i32,
+    texture_stage1: i32,
+    ripple_stage: i32,
+    base_map_stage: i32,
+    scene_texture_stage: i32,
+    reflection_stage: i32,
+    depth_write: bool,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    permutation_index: i16,
+    pixel_shader: WaterPixelShader,
+    uniforms: [[f32; 4]; 26],
+    uniforms_count: i32,
+    side: i32,
+    has_ripple_buffer: bool,
+    has_coordinate_map: bool,
+    atlas_side: i32,
+    water_sprites_drawn: bool,
+    water_under_drawn: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WaterPassMode {
+    halo2_water_pass: bool,
+    halo3_water_pass: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct H3WaterSprite {
+    bitmap: i32,
+    x: f32,
+    y: f32,
+    z: f32,
+    size: f32,
+    alpha: f32,
+    rotation: f32,
+    billboard: i32,
+    additive: bool,
+    multiply: bool,
+    black_point: f32,
+    grey: bool,
+    lit: bool,
+    rgb: [f32; 3],
+    uv: [f32; 4],
+    velocity: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct H3WaterSpriteEffect {
+    drawn: bool,
+    bitmap: i32,
+    additive: i32,
+    vertex_count: i32,
+    parameters: [f32; 12],
+    gain: f32,
+    time: f32,
+    sprite_count: i32,
+    vertices: [[f32; 12]; 16],
+}
+
+@repr(C) @derive(Copy)
+pub struct H3WaterUnderEffect {
+    drawn: bool,
+    parameters: [f32; 12],
+    vertices: [[f32; 12]; 6],
+    density_scale: f32,
+    tint: f32,
+    time: f32,
+    fog_applied: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct H3WaterUniformInput {
+    base_present: bool,
+    shadow_sun: WaterVector3,
+    camera: WaterCamera,
+    fog: WaterFog,
+    water: WaterShader,
+    atlas_side: i32,
+    ripple_buffer: bool,
+    coordinate_map: bool,
+    env_bump: f32,
+    env_distortion_flip: f32,
+    env_bump_scale: f32,
+    env_glitter: f32,
+    env_ripple_reach: f32,
+    env_pass_debug: f32,
+    env_bump_gain: f32,
+    env_reflect_physical: f32,
+    env_aniso_flatten: f32,
+    env_lod_bias: f32,
+    env_atmosphere: f32,
+    env_under_fog: f32,
+    env_under_tint: f32,
+    frame_time: f32,
+    maps0: i32,
+    maps1: i32,
+    map_side: i32,
+    coordinate_map_side: i32,
+}
+
+pub fn water_pixel_shader_empty() -> WaterPixelShader {
+    WaterPixelShader {
+        texture_modes: 0, combiner_count: 0, constant_0: [0; 8],
+        constant_1: [0; 8], alpha_inputs: [0; 8], alpha_outputs: [0; 8],
+        rgb_inputs: [0; 8], rgb_outputs: [0; 8],
+        final_combiner_inputs_abcd: 0, final_combiner_inputs_efg: 0,
+        final_combiner_constant_0: 0, dot_mapping: 0,
+    }
+}
+
+pub fn water_visibility_empty() -> WaterVisibility {
+    WaterVisibility { needs_update_flag: false, visible_for_window_flag: false }
+}
+
+pub fn water_ripple_empty() -> WaterRipple {
+    WaterRipple { contribution_factor: 0.0, animation_angle: 0.0,
+        animation_velocity: 0.0, map_offset_x: 0.0, map_offset_y: 0.0,
+        map_repeats: 1, map_index: 0 }
+}
+
+pub fn water_shader_empty() -> WaterShader {
+    WaterShader { shader_type: WATER_SHADER_TYPE_TRANSPARENT_WATER, flags: 0,
+        base_map_index: -1, base_map_present: false, reflection_map_index: -1,
+        reflection_map_present: false, reflection_map_type: 0,
+        ripple_maps_index: -1, ripple_maps_present: false,
+        ripple_mipmap_levels: 0, ripple_mipmap_fade_factor: 0.0,
+        ripple_mipmap_lod_bias: 0.0, ripple_animation_angle: 0.0,
+        ripple_animation_velocity: 0.0, ripple_scale: 1.0, ripple_count: 0,
+        ripples: [water_ripple_empty(); 4],
+        view_perpendicular_tint_color: WaterArgb { alpha: 1.0, red: 0.0, green: 0.0, blue: 0.0 },
+        view_parallel_tint_color: WaterArgb { alpha: 1.0, red: 0.0, green: 0.0, blue: 0.0 } }
+}
+
+pub fn water_group_empty() -> WaterGroup {
+    WaterGroup { geometry_flags: 0, shader_permutation_index: 0,
+        plane_nx: 0.0, plane_ny: 0.0, plane_nz: 0.0, plane_d: 0.0 }
+}
+
+pub fn rasterizer_water_set_visibility_for_frame(mut state: WaterVisibility,
+    visibility: bool) -> WaterVisibility {
+    state.needs_update_flag = !visibility
+    state.visible_for_window_flag = visibility
+    state
+}
+
+pub fn rasterizer_water_set_visibility_for_window(mut state: WaterVisibility,
+    visibility: bool) -> WaterVisibility {
+    state.visible_for_window_flag = visibility
+    state
+}
+
+pub fn rasterizer_water_get_visibility_for_window(state: WaterVisibility) -> bool {
+    state.visible_for_window_flag
+}
+
+fn water_flag(shader: WaterShader, bit: u16) -> bool {
+    (shader.flags & bit) != 0
+}
+
+fn water_alpha_to_pixel32(alpha: f32) -> u32 {
+    let clamped = if alpha < 0.0 { 0.0 } else if alpha > 1.0 { 1.0 } else { alpha }
+    (std.f32.floor(clamped * 255.0 + 0.5).to_i32() & 0xFF).to_u32() << 24
+}
+
+fn water_rgb_to_pixel32(color: WaterRgb) -> u32 {
+    let red = (std.f32.floor(color.red * 255.0 + 0.5).to_i32() & 0xFF)
+    let green = (std.f32.floor(color.green * 255.0 + 0.5).to_i32() & 0xFF)
+    let blue = (std.f32.floor(color.blue * 255.0 + 0.5).to_i32() & 0xFF)
+    (red | (green << 8) | (blue << 16)).to_u32()
+}
+
+fn water_pin(value: f32, low: f32, high: f32) -> f32 {
+    if value < low { low } else if value > high { high } else { value }
+}
+
+fn water_magnitude(nx: f32, ny: f32, nz: f32) -> f32 {
+    std.f64.sqrt(nx.to_f64() * nx.to_f64() + ny.to_f64() * ny.to_f64() +
+        nz.to_f64() * nz.to_f64()).to_f32()
+}
+
+fn water_plane_distance(x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32,
+    d: f32) -> f32 {
+    nx * x + ny * y + nz * z - d
+}
+
+fn water_dot3(a: WaterVector3, nx: f32, ny: f32, nz: f32) -> f32 {
+    a.i * nx + a.j * ny + a.k * nz
+}
+
+fn water_cross(a: WaterVector3, b: WaterVector3) -> WaterVector3 {
+    WaterVector3 { i: a.j * b.k - a.k * b.j,
+        j: a.k * b.i - a.i * b.k, k: a.i * b.j - a.j * b.i }
+}
+
+fn water_normalize(v: WaterVector3) -> WaterVector3 {
+    let length = water_magnitude(v.i, v.j, v.k)
+    if length == 0.0 { return WaterVector3 { i: 0.0, j: 0.0, k: 0.0 } }
+    WaterVector3 { i: v.i / length, j: v.j / length, k: v.k / length }
+}
+
+fn water_dot(a: WaterVector3, b: WaterVector3) -> f32 {
+    a.i * b.i + a.j * b.j + a.k * b.k
+}
+
+fn water_floor(value: f32) -> f32 {
+    std.f32.floor(value)
+}
+
+// Builds the ripple transforms, texture bindings and pixel-shader state for
+// the bumpmap render target. The host performs the immediate-mode fan passes
+// described by the returned source/destination targets.
+pub fn rasterizer_water_build_bumpmap(shader: WaterShader, frame_time: f32,
+    draw_water: bool, frame_target: i16) -> WaterBumpmapEffect {
+    let mut_effect = WaterBumpmapEffect {
+        success: false,
+        ripple_count: 0,
+        mipmap_level_count: 0,
+        texture_transforms: [[0.0; 8]; 4],
+        ripple_texture_stage_ids: [-1; 4],
+        ripple_texture_map_indices: [0; 4],
+        vertex_shader_index: VERTEX_SHADER_TRANSPARENT_WATER_BUMPMAP,
+        vertex_shader_type: 8,
+        pixel_shader: water_pixel_shader_empty(),
+        target_mip_levels: [0; 4],
+        scale: 1.0,
+        horizontal_offset: 0.0,
+        stencil_mode: 0,
+        uses_native_water: false,
+    }
+    if !draw_water || shader.shader_type != WATER_SHADER_TYPE_TRANSPARENT_WATER {
+        return mut_effect
+    }
+    let mut_ripples = [water_ripple_empty(); 4]
+    let mut_index: i32 = 0
+    while mut_index < 4 {
+        if mut_index < shader.ripple_count.to_i32() {
+            mut_ripples[mut_index.to_u64()] = shader.ripples[mut_index.to_u64()]
+        } else {
+            mut_ripples[mut_index.to_u64()] = water_ripple_empty()
+            mut_ripples[mut_index.to_u64()].map_repeats = 1
+        }
+        mut_index += 1
+    }
+    if mut_ripples[0].contribution_factor == 0.0 && mut_ripples[1].contribution_factor == 0.0 {
+        mut_ripples[1].contribution_factor = 1.0
+    }
+    if mut_ripples[2].contribution_factor == 0.0 && mut_ripples[3].contribution_factor == 0.0 {
+        mut_ripples[3].contribution_factor = 1.0
+    }
+    let mut_stage_ids: [i32; 4] = [-1; 4]
+    let mut_map_indices: [i16; 4] = [0; 4]
+    mut_index = 0
+    while mut_index < 4 {
+        if mut_index < shader.ripple_count.to_i32() && shader.ripple_maps_present {
+            mut_stage_ids[mut_index.to_u64()] = shader.ripple_maps_index
+            mut_map_indices[mut_index.to_u64()] = mut_ripples[mut_index.to_u64()].map_index
+        }
+        let repeats = if mut_ripples[mut_index.to_u64()].map_repeats > 0 {
+            mut_ripples[mut_index.to_u64()].map_repeats.to_f32()
+        } else { 1.0 }
+        let cosine = std.f32.cos(mut_ripples[mut_index.to_u64()].animation_angle)
+        let sine = std.f32.sin(mut_ripples[mut_index.to_u64()].animation_angle)
+        mut_effect.texture_transforms[mut_index.to_u64()] = [
+            repeats, 0.0, 0.0,
+            frame_time * mut_ripples[mut_index.to_u64()].animation_velocity * cosine +
+                mut_ripples[mut_index.to_u64()].map_offset_x,
+            0.0, repeats, 0.0,
+            frame_time * mut_ripples[mut_index.to_u64()].animation_velocity * sine +
+                mut_ripples[mut_index.to_u64()].map_offset_y,
+        ]
+        mut_index += 1
+    }
+    mut_effect.ripple_count = 4
+    mut_effect.ripple_texture_stage_ids = mut_stage_ids
+    mut_effect.ripple_texture_map_indices = mut_map_indices
+    mut_effect.mipmap_level_count = if shader.ripple_mipmap_levels < NUMBER_OF_WATER_RIPPLES {
+        shader.ripple_mipmap_levels
+    } else { NUMBER_OF_WATER_RIPPLES }
+    if mut_effect.mipmap_level_count < 1 { mut_effect.mipmap_level_count = 1 }
+
+    let mut_pixel = water_pixel_shader_empty()
+    mut_pixel.texture_modes = 0x8421
+    mut_pixel.combiner_count = 0x11004
+    mut_pixel.rgb_inputs[0] = 0x31481149
+    mut_pixel.rgb_outputs[0] = 0xC00
+    mut_pixel.rgb_inputs[1] = 0x314A114B
+    mut_pixel.rgb_outputs[1] = 0xD00
+    mut_pixel.rgb_inputs[2] = 0x31CC11CD
+    mut_pixel.rgb_outputs[2] = 0x30C00
+    mut_pixel.rgb_inputs[3] = 0xCC20A020
+    mut_pixel.rgb_outputs[3] = 0xC00
+    mut_pixel.final_combiner_inputs_abcd = 0x310C0100
+    mut_pixel.final_combiner_inputs_efg = 0
+    let sum01 = mut_ripples[0].contribution_factor + mut_ripples[1].contribution_factor
+    let sum23 = mut_ripples[2].contribution_factor + mut_ripples[3].contribution_factor
+    let sum_all = sum01 + sum23
+    if sum01 > 0.0 && sum23 > 0.0 && sum_all > 0.0 {
+        mut_pixel.constant_0[0] = water_alpha_to_pixel32(mut_ripples[0].contribution_factor / sum01)
+        mut_pixel.constant_0[1] = water_alpha_to_pixel32(mut_ripples[2].contribution_factor / sum23)
+        mut_pixel.constant_0[2] = water_alpha_to_pixel32(sum01 / sum_all)
+    }
+    mut_effect.pixel_shader = mut_pixel
+    mut_effect.success = true
+    mut_effect.scale = 1.0 / (WATER_BUMPMAP_RESOLUTION >> 0).to_f32()
+    mut_effect.horizontal_offset = mut_effect.scale * -2.0
+    let mut_mip_index: i32 = 0
+    while mut_mip_index < mut_effect.mipmap_level_count.to_i32() {
+        mut_effect.target_mip_levels[mut_mip_index.to_u64()] = mut_mip_index.to_i16()
+        if shader.ripple_mipmap_levels > 1 {
+            mut_effect.pixel_shader.final_combiner_constant_0 =
+                water_alpha_to_pixel32(mut_mip_index.to_f32() /
+                    (shader.ripple_mipmap_levels - 1).to_f32() *
+                    shader.ripple_mipmap_fade_factor) | 0x8080FF
+        } else {
+            mut_effect.pixel_shader.final_combiner_constant_0 = 0x7F7FFF
+        }
+        mut_mip_index += 1
+    }
+    let _ = frame_target
+    mut_effect
+}
+
+pub fn rasterizer_native_bsp_preload_water(shader: WaterShader,
+    permutation: i16) -> WaterPreloadEffect {
+    WaterPreloadEffect {
+        permutation: permutation,
+        reflection_map_index: shader.reflection_map_index,
+        reflect_preload: true,
+        base_map_index: shader.base_map_index,
+        base_preload: water_flag(shader, WATER_FLAG_BASE_MAP_ALPHA_MODULATES_REFLECTION) ||
+            water_flag(shader, WATER_FLAG_BASE_MAP_COLOR_MODULATES_BACKGROUND),
+    }
+}
+
+pub fn rasterizer_water_draw_native(group: WaterGroup, water: WaterShader,
+    depth_only: bool, needs_update: bool, draw_water: bool, frame_time: f32,
+    camera: WaterCamera, native_water_enabled: bool,
+    visibility: WaterVisibility) -> (bool, WaterNativeResult) {
+    let mut_result = WaterNativeResult {
+        handled: false,
+        needs_update_after: needs_update,
+        built_bumpmap: false,
+        ripples: 0,
+        params: WaterBspParams {
+            ripple: [water.ripple_scale, water.ripple_scale, 0.0, 0.0],
+            tint: [1.0, 1.0, 1.0],
+            opacity: [0.0, 0.0, -water.ripple_mipmap_lod_bias,
+                if water_flag(water, WATER_FLAG_ATMOSPHERIC_FOG) { 1.0 } else { 0.0 }],
+            alpha_mask: water_flag(water, WATER_FLAG_BASE_MAP_ALPHA_MODULATES_REFLECTION),
+            background: water_flag(water, WATER_FLAG_BASE_MAP_COLOR_MODULATES_BACKGROUND),
+            depth_only: depth_only,
+            write_depth: depth_only || !water_flag(water, WATER_FLAG_DRAW_BEFORE_FOG),
+        },
+        base_map_index: water.base_map_index,
+        reflection_map_index: water.reflection_map_index,
+    }
+    if !native_water_enabled || (group.geometry_flags & RASTERIZER_GEOMETRY_SKY_BIT) != 0 {
+        return (false, mut_result)
+    }
+    let mut_needs_update = needs_update
+    let _ = visibility
+    if !depth_only && mut_needs_update {
+        mut_result.built_bumpmap = true
+        mut_needs_update = false
+    }
+    let ripple_speed = water.ripple_animation_velocity * frame_time
+    let angle = water.ripple_animation_angle
+    mut_result.params.ripple[2] = std.f32.cos(angle) * ripple_speed
+    mut_result.params.ripple[3] = std.f32.sin(angle) * ripple_speed
+    if mut_result.params.alpha_mask {
+        mut_result.params.opacity[0] = ((water_alpha_to_pixel32(
+            water.view_parallel_tint_color.alpha) >> 24) & 255).to_f32() / 255.0
+        mut_result.params.opacity[1] = ((water_alpha_to_pixel32(
+            water.view_perpendicular_tint_color.alpha) >> 24) & 255).to_f32() / 255.0
+    }
+    let normal_length = water_magnitude(group.plane_nx, group.plane_ny, group.plane_nz)
+    if normal_length > 0.0 {
+        let amount = water_pin(-water_dot3(camera.forward, group.plane_nx,
+            group.plane_ny, group.plane_nz), 0.0, 1.0)
+        let mut_tint: [f32; 3] = [0.0; 3]
+        mut_tint[0] = (1.0 - amount) * water.view_parallel_tint_color.red +
+            amount * water.view_perpendicular_tint_color.red
+        mut_tint[1] = (1.0 - amount) * water.view_parallel_tint_color.green +
+            amount * water.view_perpendicular_tint_color.green
+        mut_tint[2] = (1.0 - amount) * water.view_parallel_tint_color.blue +
+            amount * water.view_perpendicular_tint_color.blue
+        mut_result.params.tint = mut_tint
+    }
+    mut_result.ripples = if depth_only { 0 } else if water.ripple_mipmap_levels < NUMBER_OF_WATER_RIPPLES {
+        water.ripple_mipmap_levels.to_u32()
+    } else { NUMBER_OF_WATER_RIPPLES.to_u32() }
+    mut_result.needs_update_after = mut_needs_update
+    mut_result.handled = true
+    let _ = draw_water
+    (true, mut_result)
+}
+
+pub fn rasterizer_water_draw(group: WaterGroup, water: WaterShader,
+    camera: WaterCamera, frame_time: f32, options: WaterOptions,
+    native_water_enabled: bool, visible: WaterVisibility) -> (WaterDrawEffect, WaterVisibility) {
+    let mut_visibility = visible
+    let mut_effect = WaterDrawEffect {
+        drawn: false,
+        native_handled: false,
+        built_bumpmap: false,
+        visibility_after: mut_visibility,
+        write_depth: false,
+        draw_depth_only: false,
+        vertex_shader_index: VERTEX_SHADER_TRANSPARENT_WATER_OPACITY,
+        vertex_shader_type: 8,
+        permutation_index: group.shader_permutation_index,
+        pass_count: 0,
+        passes: [WaterStageState { stage: 0, wrap: false, mips: true,
+            address_u: 0, address_v: 0, mag_linear: true, min_linear: true,
+            mip_linear: true, max_mip_level: 0, mip_lod_bias: 0 }; 4],
+        pixel_shader: water_pixel_shader_empty(),
+        texture_stage0: water.base_map_index,
+        texture_stage1: -1,
+        texture_stage3: water.reflection_map_index,
+        bumpmap_target_stage: 0,
+        bumpmap_mip_levels: if water.ripple_mipmap_levels < NUMBER_OF_WATER_RIPPLES {
+            water.ripple_mipmap_levels
+        } else { NUMBER_OF_WATER_RIPPLES },
+        reflection_amount: 0.0,
+        tint_color: WaterRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        vertex_constants: [[0.0; 4]; 3],
+        mipmap_lod_bias: -water.ripple_mipmap_lod_bias +
+            rasterizer_water_port_lod_bias(options.screen_scale),
+        fog_past_world_applied: false,
+        restore_target: 0,
+    }
+    if !options.draw_water || water.shader_type != WATER_SHADER_TYPE_TRANSPARENT_WATER {
+        return (mut_effect, mut_visibility)
+    }
+    mut_effect.drawn = true
+    let draw_depth_only = water_flag(water, WATER_FLAG_DRAW_BEFORE_FOG) &&
+        (group.geometry_flags & WATER_GEOMETRY_NO_QUEUE_BIT) == 0 &&
+        (group.geometry_flags & RASTERIZER_GEOMETRY_SKY_BIT) == 0
+    mut_effect.draw_depth_only = draw_depth_only
+    if (group.geometry_flags & RASTERIZER_GEOMETRY_SKY_BIT) == 0 {
+        let fog = rasterizer_water_fog_past_world(group, camera, options)
+        mut_effect.fog_past_world_applied = fog.applied
+    }
+    let (handled, native_result) = rasterizer_water_draw_native(group, water,
+        draw_depth_only, mut_visibility.needs_update_flag, options.draw_water,
+        frame_time, camera, native_water_enabled, mut_visibility)
+    if handled {
+        mut_effect.native_handled = true
+        mut_effect.built_bumpmap = native_result.built_bumpmap
+        mut_visibility.needs_update_flag = native_result.needs_update_after
+        mut_effect.visibility_after = mut_visibility
+        return (mut_effect, mut_visibility)
+    }
+    mut_effect.write_depth = (group.geometry_flags & RASTERIZER_GEOMETRY_SKY_BIT) == 0 &&
+        !water_flag(water, WATER_FLAG_DRAW_BEFORE_FOG)
+    if draw_depth_only {
+        mut_effect.vertex_shader_index = VERTEX_SHADER_TRANSPARENT_WATER_OPACITY
+        mut_effect.pixel_shader.combiner_count = 1
+        mut_effect.pass_count = 1
+        mut_effect.passes[0].stage = 0
+        mut_effect.bumpmap_target_stage = 0
+        mut_effect.bumpmap_mip_levels = mut_effect.bumpmap_mip_levels
+    } else {
+        if mut_visibility.needs_update_flag {
+            mut_effect.built_bumpmap = true
+            let built = rasterizer_water_build_bumpmap(water, frame_time,
+                options.draw_water, group.shader_permutation_index)
+            let _ = built
+            mut_visibility.needs_update_flag = false
+        }
+        if water_flag(water, WATER_FLAG_BASE_MAP_ALPHA_MODULATES_REFLECTION) {
+            mut_effect.pass_count += 1
+            mut_effect.vertex_shader_index = VERTEX_SHADER_TRANSPARENT_WATER_OPACITY
+            mut_effect.pixel_shader.texture_modes = 0x61
+            mut_effect.pixel_shader.combiner_count = 2
+            mut_effect.pixel_shader.constant_0[0] =
+                water_alpha_to_pixel32(water.view_perpendicular_tint_color.alpha)
+            mut_effect.pixel_shader.constant_1[0] =
+                water_alpha_to_pixel32(water.view_parallel_tint_color.alpha)
+            mut_effect.pixel_shader.alpha_inputs[0] = 0x29120911
+            mut_effect.pixel_shader.alpha_outputs[0] = 0xC00
+            mut_effect.pixel_shader.alpha_inputs[1] = 0x1C180000
+            mut_effect.pixel_shader.alpha_outputs[1] = 0xC0
+            mut_effect.pixel_shader.final_combiner_inputs_abcd = 0
+            mut_effect.pixel_shader.final_combiner_inputs_efg = 0x1C00
+        }
+        if water_flag(water, WATER_FLAG_BASE_MAP_COLOR_MODULATES_BACKGROUND) {
+            mut_effect.pass_count += 1
+            mut_effect.pixel_shader.texture_modes = 1
+            mut_effect.pixel_shader.combiner_count = 1
+            mut_effect.pixel_shader.final_combiner_inputs_abcd =
+                (if water_flag(water, WATER_FLAG_ATMOSPHERIC_FOG) { 0x13u32 } else { 0u32 }) << 24 |
+                0x200800
+        }
+        mut_effect.pass_count += 1
+        mut_effect.vertex_shader_index = VERTEX_SHADER_TRANSPARENT_WATER_REFLECTION
+        mut_effect.bumpmap_target_stage = 0
+        mut_effect.texture_stage1 = -1
+        mut_effect.texture_stage3 = water.reflection_map_index
+        let mut_ps = mut_effect.pixel_shader
+        mut_ps.texture_modes = 0x64621
+        mut_ps.dot_mapping = 0x111
+        if water_flag(water, WATER_FLAG_ATMOSPHERIC_FOG) {
+            mut_ps.combiner_count = 4
+            mut_ps.rgb_inputs[0] = 0x0B0B0120
+            mut_ps.rgb_outputs[0] = 0xCD
+            mut_ps.rgb_inputs[1] = 0x0C0C0000
+            mut_ps.rgb_outputs[1] = 0xC0
+            mut_ps.rgb_inputs[2] = 0x0C0C0000
+            mut_ps.rgb_outputs[2] = 0xC0
+            mut_ps.rgb_inputs[3] = 0x2D0C0D0B
+            mut_ps.rgb_outputs[3] = 0xC00
+            mut_ps.final_combiner_inputs_abcd = 0x330C0000
+        } else {
+            mut_ps.combiner_count = 2
+            mut_ps.rgb_inputs[0] = 0x0B0B0120
+            mut_ps.rgb_outputs[0] = 0xCD
+            mut_ps.rgb_inputs[1] = 0x0C0C0000
+            mut_ps.rgb_outputs[1] = 0xC0
+            mut_ps.final_combiner_inputs_abcd = 0x2D0F0B00
+            mut_ps.final_combiner_inputs_efg = 0x0C0C0000
+        }
+        let normal_length = water_magnitude(group.plane_nx, group.plane_ny, group.plane_nz)
+        if normal_length > 0.0 {
+            let amount = water_pin(-water_dot3(camera.forward, group.plane_nx,
+                group.plane_ny, group.plane_nz), 0.0, 1.0)
+            mut_effect.reflection_amount = amount
+            mut_effect.tint_color = WaterRgb {
+                red: (1.0 - amount) * water.view_parallel_tint_color.red +
+                    amount * water.view_perpendicular_tint_color.red,
+                green: (1.0 - amount) * water.view_parallel_tint_color.green +
+                    amount * water.view_perpendicular_tint_color.green,
+                blue: (1.0 - amount) * water.view_parallel_tint_color.blue +
+                    amount * water.view_perpendicular_tint_color.blue,
+            }
+            mut_ps.constant_0[0] = water_rgb_to_pixel32(mut_effect.tint_color)
+        } else {
+            mut_ps.constant_0[0] = 0xFFFFFF
+        }
+        mut_effect.pixel_shader = mut_ps
+        let ripple_speed = water.ripple_animation_velocity * frame_time
+        mut_effect.vertex_constants[0] = [water.ripple_scale, water.ripple_scale,
+            std.f32.cos(water.ripple_animation_angle) * ripple_speed,
+            std.f32.sin(water.ripple_animation_angle) * ripple_speed]
+        mut_effect.vertex_constants[1] = [0.0, 0.0, 0.0, 0.0]
+        mut_effect.vertex_constants[2] = [0.0, 0.0, 0.0, 0.0]
+    }
+    mut_effect.visibility_after = mut_visibility
+    let _ = (water.base_map_index, water.reflection_map_index)
+    (mut_effect, mut_visibility)
+}
+
+pub fn rasterizer_water_port_lod_bias(screen_scale: f32) -> f32 {
+    if screen_scale > 1.0 {
+        (std.f64.ln(screen_scale.to_f64()) / std.f64.ln(2.0)).to_f32()
+    } else { 0.0 }
+}
+
+pub fn rasterizer_water_fog_past_world(group: WaterGroup, camera: WaterCamera,
+    options: WaterOptions) -> WaterFogPastEffect {
+    // The fog values are supplied through a fixed default fog in this
+    // projection; callers needing custom fog use the overload below.
+    let fog = WaterFog { planar_mode: RENDER_PLANAR_FOG_MODE_NORMAL,
+        planar_maximum_density: 0.0, planar_color: WaterRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        atmospheric_minimum_distance: 0.0, atmospheric_maximum_distance: 0.0,
+        atmospheric_maximum_density: 0.0,
+        atmospheric_color: WaterRgb { red: 1.0, green: 1.0, blue: 1.0 },
+        fog_definition_flags: 0, plane_nx: 0.0, plane_ny: 0.0, plane_nz: 1.0,
+        plane_d: 0.0 }
+    rasterizer_water_fog_past_world_with_fog(group, camera, fog, options)
+}
+
+pub fn rasterizer_water_fog_past_world_with_fog(group: WaterGroup,
+    camera: WaterCamera, fog: WaterFog, options: WaterOptions) -> WaterFogPastEffect {
+    let mut_effect = WaterFogPastEffect {
+        applied: false, alpha: 0.0,
+        color: WaterRgb { red: 0.0, green: 0.0, blue: 0.0 },
+        pixel_shader: water_pixel_shader_empty(),
+        vertex_shader_index: VERTEX_SHADER_TRANSPARENT_WATER_OPACITY,
+        vertex_shader_type: 8,
+        permutation_index: group.shader_permutation_index,
+        depth_range: [0.0, 1.0], draw_requested: false,
+    }
+    if options.drawing_mode != RASTERIZER_DRAWING_MODE_NORMAL ||
+        !options.draw_environment_fog ||
+        fog.planar_mode != RENDER_PLANAR_FOG_MODE_NORMAL {
+        return mut_effect
+    }
+    let water_normal_length = water_magnitude(group.plane_nx, group.plane_ny,
+        group.plane_nz)
+    let eye_height = water_plane_distance(camera.position.i, camera.position.j,
+        camera.position.k, fog.plane_nx, fog.plane_ny, fog.plane_nz, fog.plane_d)
+    let planar_density = water_pin(fog.planar_maximum_density, 0.0, 1.0)
+    if planar_density <= 0.0 || water_normal_length <= 0.0 || eye_height <= 0.0 ||
+        water_plane_distance(camera.position.i, camera.position.j,
+            camera.position.k, group.plane_nx, group.plane_ny, group.plane_nz,
+            group.plane_d) <= 0.0 ||
+        fog.plane_nx * group.plane_nx + fog.plane_ny * group.plane_ny +
+            fog.plane_nz * group.plane_nz <= 0.99 * water_normal_length {
+        return mut_effect
+    }
+    let mut_atmospheric = if fog.atmospheric_maximum_distance > 0.0 {
+        water_pin(eye_height / fog.atmospheric_maximum_distance, 0.0, 1.0)
+    } else { 0.0 }
+    if (fog.fog_definition_flags & FOG_DEFINITION_ATMOSPHERE_DOMINANT_BIT) != 0 {
+        mut_atmospheric = 1.0
+    }
+    mut_atmospheric = water_pin(mut_atmospheric * fog.atmospheric_maximum_density, 0.0, 1.0)
+    let alpha = 1.0 - (1.0 - planar_density) * (1.0 - mut_atmospheric)
+    if alpha <= 0.0 { return mut_effect }
+    let inv_alpha = 1.0 / alpha
+    let red = (fog.planar_color.red * planar_density * (1.0 - mut_atmospheric) +
+        fog.atmospheric_color.red * mut_atmospheric) * inv_alpha
+    let green = (fog.planar_color.green * planar_density * (1.0 - mut_atmospheric) +
+        fog.atmospheric_color.green * mut_atmospheric) * inv_alpha
+    let blue = (fog.planar_color.blue * planar_density * (1.0 - mut_atmospheric) +
+        fog.atmospheric_color.blue * mut_atmospheric) * inv_alpha
+    mut_effect.applied = true
+    mut_effect.alpha = alpha
+    mut_effect.color = WaterRgb { red: water_pin(red, 0.0, 1.0),
+        green: water_pin(green, 0.0, 1.0), blue: water_pin(blue, 0.0, 1.0) }
+    mut_effect.vertex_shader_index = VERTEX_SHADER_TRANSPARENT_WATER_OPACITY
+    mut_effect.pixel_shader.combiner_count = 1
+    mut_effect.pixel_shader.final_combiner_inputs_abcd = 0x00000001
+    mut_effect.pixel_shader.final_combiner_inputs_efg = 0x00001100
+    mut_effect.pixel_shader.final_combiner_constant_0 =
+        water_rgb_to_pixel32(mut_effect.color) | water_alpha_to_pixel32(water_pin(alpha, 0.0, 1.0))
+    mut_effect.depth_range = [1.0 - 1.0 / 16777216.0, 1.0]
+    mut_effect.draw_requested = true
+    mut_effect
+}
+
+pub fn h2_water_env_value(value: str, fallback: f32) -> f32 {
+    if value.len() == 0 { return fallback }
+    (std.num.parse_f64(value) ?? fallback.to_f64()).to_f32()
+}
+
+pub fn h2_water_reflection_cube(water: WaterShader) -> bool {
+    water.reflection_map_present && water.reflection_map_type == 2
+}
+
+pub fn h2_water_pass_draw(group: WaterGroup, water: WaterShader,
+    vertex_type: i16, permutation_index: i16, write_depth: bool,
+    camera: WaterCamera, fog: WaterFog, frame_time: f32,
+    options: WaterOptions, env: H3WaterUniformInput) -> (bool, H2WaterPassEffect) {
+    let mut_effect = H2WaterPassEffect {
+        used: false, cube: false, texture_stage1: water.base_map_index,
+        texture_stage3: water.reflection_map_index, stage_count: 0,
+        speculative: false, depth_write: write_depth, provided: false,
+        vertex_shader_index: VERTEX_SHADER_TRANSPARENT_WATER_REFLECTION,
+        vertex_shader_type: vertex_type, permutation_index: permutation_index,
+        pixel_shader: water_pixel_shader_empty(),
+        uniforms: [[0.0; 4]; 9], uniforms_count: 9,
+        texture_stages: [WaterStageState { stage: 0, wrap: false, mips: true,
+            address_u: 0, address_v: 0, mag_linear: true, min_linear: true,
+            mip_linear: true, max_mip_level: 0, mip_lod_bias: 0 }; 4],
+        texture_stage0_bump_sheet: -1,
+    }
+    if !options.custom_fragment_program { return (false, mut_effect) }
+    mut_effect.used = true
+    mut_effect.provided = true
+    mut_effect.cube = h2_water_reflection_cube(water)
+    mut_effect.texture_stage1 = water.base_map_index
+    mut_effect.texture_stage3 = water.reflection_map_index
+    mut_effect.stage_count = 2
+    let _ = group
+    let mut_pixel = mut_effect.pixel_shader
+    mut_pixel.texture_modes = 0x01 | (0x01 << 5) | (0x01 << 10) | (0x01 << 15)
+    mut_effect.pixel_shader = mut_pixel
+    let mut_uniforms = mut_effect.uniforms
+    let width = (camera.viewport_x1.to_i32() - camera.viewport_x0.to_i32()).to_f32()
+    let height = (camera.viewport_y1.to_i32() - camera.viewport_y0.to_i32()).to_f32()
+    let aspect = if height > 0.0 { width / height } else { 1.0 }
+    let right = water_cross(camera.forward, camera.up)
+    mut_uniforms[0] = [env.env_bump, env.env_distortion_flip, env.env_bump_scale,
+        if water_flag(water, WATER_FLAG_H2_SKY_EQUIRECT) { 1.0 } else { 0.0 }]
+    mut_uniforms[1] = [env.shadow_sun.i, env.shadow_sun.j, env.shadow_sun.k,
+        camera.position.i]
+    mut_uniforms[2] = [if water_flag(water, WATER_FLAG_H2_POOL) { 0.0 } else { env.env_glitter },
+        camera.position.j, 1.0 / env.env_ripple_reach, env.env_pass_debug]
+    mut_uniforms[3] = [camera.forward.i, camera.forward.j, camera.forward.k,
+        std.f32.tan(camera.vertical_field_of_view * 0.5)]
+    mut_uniforms[4] = [right.i, right.j, right.k, aspect]
+    mut_uniforms[5] = [camera.up.i, camera.up.j, camera.up.k,
+        if water_magnitude(0.0, 0.0, 0.0) > 0.0 { 0.0 } else { 0.0 }]
+    mut_uniforms[6] = [fog.atmospheric_minimum_distance,
+        fog.atmospheric_maximum_distance,
+        if water_flag(water, WATER_FLAG_ATMOSPHERIC_FOG) { fog.atmospheric_maximum_density } else { 0.0 },
+        0.0]
+    mut_uniforms[7] = [0.0, 0.0, 0.0, 0.0]
+    mut_uniforms[8] = [env.env_bump_gain, env.env_reflect_physical,
+        env.env_aniso_flatten, env.env_lod_bias]
+    if water_flag(water, WATER_FLAG_H2_BUMP_SHEET) && water.ripple_scale >= 2.0 &&
+        water.ripple_scale <= 32.0 {
+        let frames = water.ripple_scale.to_i32().to_f32()
+        let period = h2_water_env_value("", 0.5)
+        let period_safe = if period > 0.0 { period } else { 0.5 }
+        let mut_phase = frame_time / period_safe
+        let phase = mut_phase - water_floor(mut_phase)
+        mut_uniforms[7] = [frames, 4.0, 8.0,
+            (phase * frames).to_i32().to_f32()]
+        if mut_uniforms[7][3] >= frames { mut_uniforms[7][3] = frames - 1.0 }
+        mut_effect.texture_stage0_bump_sheet = water.ripple_maps_index
+    }
+    mut_effect.uniforms = mut_uniforms
+    (true, mut_effect)
+}
+
+// The C compiler accepts a bump-sheet texture stage override; this field is
+// represented by updating stage 0's texture index in the pass effect.
+pub fn h2_water_pass_used(effect: H2WaterPassEffect) -> bool { effect.used }
+
+pub fn h3_water_sprites_draw(camera: WaterCamera, width: i32, height: i32,
+    time: f32, flip: bool, sprites: [H3WaterSprite], light: [f32; 3],
+    gain_in: f32, custom_billboards: bool) -> H3WaterSpriteEffect {
+    let mut_effect = H3WaterSpriteEffect {
+        drawn: false, bitmap: -1, additive: 0, vertex_count: 0,
+        parameters: [0.0; 12], gain: gain_in, time: time,
+        sprite_count: sprites.len().to_i32(), vertices: [[0.0; 12]; 16],
+    }
+    if !custom_billboards { return mut_effect }
+    if gain_in < 0.0 { mut_effect.gain = h2_water_env_value("", 1.0) }
+    let tangent = std.f32.tan(camera.vertical_field_of_view * 0.5)
+    let aspect = if height > 0 { width.to_f32() / height.to_f32() } else { 1.0 }
+    let right = water_cross(camera.forward, camera.up)
+    let mut_lit: [f32; 3] = [0.0; 3]
+    let mut_index: i32 = 0
+    while mut_index < 3 {
+        let value = if light[mut_index.to_u64()] > 0.05 { light[mut_index.to_u64()] } else { 0.05 }
+        mut_lit[mut_index.to_u64()] = std.f32.sqrt(value)
+        mut_index += 1
+    }
+    let count = sprites.len().to_i32()
+    let mut_done: i32 = 0
+    let mut_sprite_index: i32 = 0
+    while mut_sprite_index < count && mut_sprite_index < 16 {
+        let sprite = sprites[mut_sprite_index.to_u64()]
+        if sprite.bitmap == -1 { mut_sprite_index += 1; continue }
+        mut_effect.bitmap = sprite.bitmap
+        mut_effect.additive = if sprite.multiply { 2 } else if sprite.additive { 1 } else { 0 }
+        let dx = sprite.x - camera.position.i
+        let dy = sprite.y - camera.position.j
+        let dz = sprite.z - camera.position.k
+        let z = dx * camera.forward.i + dy * camera.forward.j + dz * camera.forward.k
+        if z > camera.z_near + 0.01 && sprite.alpha > 0.002 {
+            let x = (dx * right.i + dy * right.j + dz * right.k) / (z * tangent * aspect)
+            let y = (dx * camera.up.i + dy * camera.up.j + dz * camera.up.k) / (z * tangent)
+            let half = sprite.size / (z * tangent)
+            let mut_turn = sprite.rotation
+            if sprite.billboard == 2 {
+                let sx = sprite.velocity[0] * right.i + sprite.velocity[1] * right.j +
+                    sprite.velocity[2] * right.k
+                let sy = sprite.velocity[0] * camera.up.i + sprite.velocity[1] * camera.up.j +
+                    sprite.velocity[2] * camera.up.k
+                if sx * sx + sy * sy > 0.0001 {
+                    mut_turn = std.f32.atan2(-sx, sy)
+                }
+            } else if sprite.billboard == 4 || sprite.billboard == 6 {
+                mut_turn = 0.0
+            }
+            let cs = std.f32.cos(mut_turn)
+            let sn = std.f32.sin(mut_turn)
+            let corners: [[f32; 2]; 6] = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0],
+                [-1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]
+            let mut_vertex_index: i32 = 0
+            while mut_vertex_index < 6 {
+                let cx = corners[mut_vertex_index.to_u64()][0] * cs -
+                    corners[mut_vertex_index.to_u64()][1] * sn
+                let cy = corners[mut_vertex_index.to_u64()][0] * sn +
+                    corners[mut_vertex_index.to_u64()][1] * cs
+                let v = [
+                    x + cx * half / aspect,
+                    (y + cy * half) * (if flip { -1.0 } else { 1.0 }),
+                    z, sprite.alpha,
+                    if corners[mut_vertex_index.to_u64()][0] < 0.0 { sprite.uv[0] } else { sprite.uv[1] },
+                    if corners[mut_vertex_index.to_u64()][1] < 0.0 { sprite.uv[3] } else { sprite.uv[2] },
+                    sprite.black_point, 0.0,
+                    sprite.rgb[0] * mut_effect.gain * (if sprite.lit { mut_lit[0] } else { 1.0 }),
+                    sprite.rgb[1] * mut_effect.gain * (if sprite.lit { mut_lit[1] } else { 1.0 }),
+                    sprite.rgb[2] * mut_effect.gain * (if sprite.lit { mut_lit[2] } else { 1.0 }),
+                    if sprite.grey { 1.0 } else { 0.0 },
+                ]
+                let target = mut_effect.vertex_count.to_u64()
+                if target < 16 { mut_effect.vertices[target] = v }
+                mut_effect.vertex_count += 1
+                mut_vertex_index += 1
+            }
+            mut_done += 1
+        }
+        mut_sprite_index += 1
+    }
+    mut_effect.parameters[2] = mut_effect.additive.to_f32()
+    mut_effect.drawn = mut_effect.vertex_count > 0
+    let _ = mut_done
+    mut_effect
+}
+
+pub fn h3_water_under_draw(camera: WaterCamera, width: i32, height: i32,
+    time: f32, flip: bool, u: [[f32; 4]; 26]) -> H3WaterUnderEffect {
+    let mut_effect = H3WaterUnderEffect {
+        drawn: false, parameters: [0.0; 12], vertices: [[0.0; 12]; 6],
+        density_scale: 0.5, tint: 0.25, time: time, fog_applied: true,
+    }
+    let tangent = std.f32.tan(camera.vertical_field_of_view * 0.5)
+    let aspect = if height > 0 { width.to_f32() / height.to_f32() } else { 1.0 }
+    let right = water_cross(camera.forward, camera.up)
+    mut_effect.parameters[0] = camera.z_near
+    mut_effect.parameters[1] = camera.z_far
+    mut_effect.parameters[4] = camera.position.k
+    let corners: [[f32; 2]; 6] = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0],
+        [-1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]
+    let mut_index: i32 = 0
+    while mut_index < 6 {
+        let sx = corners[mut_index.to_u64()][0] * tangent * aspect
+        let sy = corners[mut_index.to_u64()][1] * tangent * (if flip { -1.0 } else { 1.0 })
+        let mut_v: [f32; 12] = [0.0; 12]
+        mut_v[0] = corners[mut_index.to_u64()][0]
+        mut_v[1] = corners[mut_index.to_u64()][1]
+        mut_v[2] = 0.0
+        mut_v[3] = 1.0
+        mut_v[4] = camera.forward.i + right.i * sx + camera.up.i * sy
+        mut_v[5] = camera.forward.j + right.j * sx + camera.up.j * sy
+        mut_v[6] = camera.forward.k + right.k * sx + camera.up.k * sy
+        mut_v[7] = 1.0
+        mut_v[8] = std.f32.sqrt(if u[11][0] * u[23][0] > 0.0 { u[11][0] * u[23][0] } else { 0.0 })
+        mut_v[9] = std.f32.sqrt(if u[11][1] * u[23][1] > 0.0 { u[11][1] * u[23][1] } else { 0.0 })
+        mut_v[10] = std.f32.sqrt(if u[11][2] * u[23][2] > 0.0 { u[11][2] * u[23][2] } else { 0.0 })
+        mut_v[11] = (if u[11][3] > 0.5 { u[11][3] } else { 0.5 }) * mut_effect.density_scale
+        mut_effect.vertices[mut_index.to_u64()] = mut_v
+        mut_index += 1
+    }
+    mut_effect.drawn = true
+    mut_effect
+}
+
+pub fn rasterizer_halo2_water_program_source(index: i32) -> str {
+    if index == 0 { return "h2_water_fragment_source" }
+    if index == 1 { return "h2_water_fragment_source_cube" }
+    if index == 2 { return "h3_water_fragment_source" }
+    ""
+}
+
+pub fn h3_water_stage(stage: i32, wrap: bool, mips: bool) -> WaterStageState {
+    WaterStageState {
+        stage: stage.to_i16(), wrap: wrap, mips: mips,
+        address_u: if wrap { 1 } else { 0 },
+        address_v: if wrap { 1 } else { 0 },
+        mag_linear: true, min_linear: true, mip_linear: mips,
+        max_mip_level: 0, mip_lod_bias: 0,
+    }
+}
+
+pub fn h3_water_pass_draw(group: WaterGroup, water: WaterShader,
+    vertex_type: i16, permutation_index: i16, write_depth: bool,
+    camera: WaterCamera, fog: WaterFog, env: H3WaterUniformInput,
+    options: WaterOptions) -> (bool, H3WaterPassEffect) {
+    let mut_effect = H3WaterPassEffect {
+        used: false, provided: false, maps0: env.maps0, maps1: env.maps1,
+        texture_stage0: -1, texture_stage1: water.base_map_index,
+        ripple_stage: water.ripple_maps_index, base_map_stage: water.base_map_index,
+        scene_texture_stage: 2, reflection_stage: water.reflection_map_index,
+        depth_write: write_depth,
+        vertex_shader_index: VERTEX_SHADER_TRANSPARENT_WATER_REFLECTION,
+        vertex_shader_type: vertex_type, permutation_index: permutation_index,
+        pixel_shader: water_pixel_shader_empty(),
+        uniforms: [[0.0; 4]; 26], uniforms_count: 26,
+        side: env.map_side, has_ripple_buffer: env.ripple_buffer,
+        has_coordinate_map: env.coordinate_map, atlas_side: env.atlas_side,
+        water_sprites_drawn: false, water_under_drawn: false,
+    }
+    if !options.custom_fragment_program || !options.custom_fragment_extra ||
+        !options.custom_fragment_image {
+        return (false, mut_effect)
+    }
+    mut_effect.used = true
+    mut_effect.provided = true
+    let mut_u = mut_effect.uniforms
+    let width = (camera.viewport_x1.to_i32() - camera.viewport_x0.to_i32()).to_f32()
+    let height = (camera.viewport_y1.to_i32() - camera.viewport_y0.to_i32()).to_f32()
+    let aspect = if height > 0.0 { width / height } else { 1.0 }
+    let right = water_cross(camera.forward, camera.up)
+    mut_u[0] = [camera.position.i, camera.position.j, camera.position.k, env.frame_time]
+    mut_u[1] = [camera.forward.i, camera.forward.j, camera.forward.k,
+        std.f32.tan(camera.vertical_field_of_view * 0.5)]
+    mut_u[2] = [right.i, right.j, right.k, aspect]
+    mut_u[3] = [camera.up.i, camera.up.j, camera.up.k, env.env_distortion_flip]
+    mut_u[9][2] = camera.z_near
+    mut_u[9][3] = camera.z_far
+    mut_u[11][3] = if env.env_distortion_flip < 0.5 { 0.0 } else { 1.0 }
+    mut_u[21][0] = fog.atmospheric_minimum_distance
+    mut_u[21][1] = fog.atmospheric_maximum_distance
+    mut_u[21][2] = if water_flag(water, WATER_FLAG_ATMOSPHERIC_FOG) {
+        fog.atmospheric_maximum_density * env.env_atmosphere
+    } else { 0.0 }
+    mut_u[22][1] = 0.0
+    mut_u[22][2] = 0.0
+    if water_flag(water, WATER_FLAG_H2_POOL) {
+        mut_u[2][0] = 0.0
+    }
+    mut_effect.uniforms = mut_u
+    let mut_pixel = water_pixel_shader_empty()
+    mut_pixel.texture_modes = 0x01 | (0x01 << 5) | (0x01 << 10) | (0x01 << 15)
+    mut_effect.pixel_shader = mut_pixel
+    let _ = group
+    (true, mut_effect)
+}
+
+pub fn rasterizer_halo2_water_begin(group: WaterGroup, water: WaterShader,
+    options: WaterOptions, pass_off: bool, copy_screen: bool) -> WaterPassMode {
+    let _ = group
+    let mut_mode = WaterPassMode { halo2_water_pass: false, halo3_water_pass: false }
+    if options.halo2_active && water_flag(water, WATER_FLAG_H2_PASS) &&
+        !pass_off && options.custom_fragment_program && copy_screen {
+        mut_mode.halo2_water_pass = true
+    }
+    if !mut_mode.halo2_water_pass && water_flag(water, WATER_FLAG_H3_PASS) &&
+        options.halo3_active && options.custom_fragment_program &&
+        options.custom_fragment_extra && options.custom_fragment_image && copy_screen {
+        mut_mode.halo3_water_pass = true
+    }
+    mut_mode
+}
+
+pub fn rasterizer_halo2_water_draw(group: WaterGroup, water: WaterShader,
+    vertex_type: i16, permutation_index: i16, write_depth: bool,
+    mut mode: WaterPassMode, camera: WaterCamera, fog: WaterFog,
+    env: H3WaterUniformInput, options: WaterOptions) -> (bool, WaterPassMode) {
+    if mode.halo3_water_pass {
+        mode.halo3_water_pass = false
+        let (used, _) = h3_water_pass_draw(group, water, vertex_type,
+            permutation_index, write_depth, camera, fog, env, options)
+        return (used, mode)
+    }
+    if !mode.halo2_water_pass {
+        return (false, mode)
+    }
+    mode.halo2_water_pass = false
+    let (used, _) = h2_water_pass_draw(group, water, vertex_type, permutation_index,
+        write_depth, camera, fog, env.frame_time, options, env)
+    (used, mode)
+}
+
+test "water visibility controls per-frame update and window flag" {
+    let state = water_visibility_empty()
+    state = rasterizer_water_set_visibility_for_frame(mut state, true)
+    assert state.visible_for_window_flag && !state.needs_update_flag
+    state = rasterizer_water_set_visibility_for_frame(mut state, false)
+    assert !state.visible_for_window_flag && state.needs_update_flag
+    state = rasterizer_water_set_visibility_for_window(mut state, true)
+    assert rasterizer_water_get_visibility_for_window(state)
+}
+
+test "water bumpmap builds four ripple transforms and shader constants" {
+    let shader = water_shader_empty()
+    shader.ripple_mipmap_levels = 2
+    shader.ripple_mipmap_fade_factor = 0.5
+    shader.ripple_maps_present = true
+    shader.ripple_maps_index = 10
+    shader.ripple_count = 2
+    shader.ripples[0] = WaterRipple { contribution_factor: 1.0,
+        animation_angle: 0.0, animation_velocity: 2.0, map_offset_x: 0.0,
+        map_offset_y: 0.0, map_repeats: 2, map_index: 3 }
+    shader.ripples[1] = WaterRipple { contribution_factor: 3.0,
+        animation_angle: 0.0, animation_velocity: 0.0, map_offset_x: 0.0,
+        map_offset_y: 0.0, map_repeats: 1, map_index: 4 }
+    let effect = rasterizer_water_build_bumpmap(shader, 0.5, true, 0)
+    assert effect.success && effect.mipmap_level_count == 2
+    assert effect.ripple_texture_stage_ids[0] == 10
+    assert effect.texture_transforms[0][0] == 2.0
+    assert effect.texture_transforms[0][3] == 1.0
+    assert effect.pixel_shader.constant_0[0] == water_alpha_to_pixel32(0.25)
+    assert effect.target_mip_levels[1] == 1
+}
+
+test "water draw native computes ripple and tint parameters" {
+    let group = WaterGroup { geometry_flags: 0, shader_permutation_index: 0,
+        plane_nx: 0.0, plane_ny: 0.0, plane_nz: 1.0, plane_d: 0.0 }
+    let shader = water_shader_empty()
+    shader.ripple_scale = 2.0
+    shader.ripple_animation_velocity = 1.0
+    shader.ripple_animation_angle = 0.0
+    shader.ripple_mipmap_levels = 3
+    shader.flags = WATER_FLAG_BASE_MAP_ALPHA_MODULATES_REFLECTION |
+        WATER_FLAG_BASE_MAP_COLOR_MODULATES_BACKGROUND
+    shader.base_map_present = true
+    shader.base_map_index = 4
+    shader.reflection_map_present = true
+    shader.reflection_map_index = 5
+    let camera = WaterCamera { position: WaterVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        forward: WaterVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        up: WaterVector3 { i: 0.0, j: 1.0, k: 0.0 }, z_near: 0.1,
+        z_far: 100.0, vertical_field_of_view: 1.0, viewport_x0: 0,
+        viewport_y0: 0, viewport_x1: 640, viewport_y1: 480 }
+    let visibility = water_visibility_empty()
+    let (handled, result) = rasterizer_water_draw_native(group, shader, false,
+        true, true, 2.0, camera, true, visibility)
+    assert handled && result.built_bumpmap && !result.needs_update_after
+    assert result.params.ripple[0] == 2.0 && result.params.ripple[2] == 2.0
+    assert result.params.alpha_mask && result.params.background
+    assert result.ripples == 3
+}
+
+test "water fog past world blends atmospheric and planar density" {
+    let group = WaterGroup { geometry_flags: 0, shader_permutation_index: 0,
+        plane_nx: 0.0, plane_ny: 0.0, plane_nz: 1.0, plane_d: 0.0 }
+    let camera = WaterCamera { position: WaterVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        forward: WaterVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        up: WaterVector3 { i: 0.0, j: 1.0, k: 0.0 }, z_near: 0.1,
+        z_far: 100.0, vertical_field_of_view: 1.0, viewport_x0: 0,
+        viewport_y0: 0, viewport_x1: 640, viewport_y1: 480 }
+    let fog = WaterFog { planar_mode: RENDER_PLANAR_FOG_MODE_NORMAL,
+        planar_maximum_density: 0.5,
+        planar_color: WaterRgb { red: 0.2, green: 0.4, blue: 0.6 },
+        atmospheric_minimum_distance: 0.0, atmospheric_maximum_distance: 10.0,
+        atmospheric_maximum_density: 0.5,
+        atmospheric_color: WaterRgb { red: 1.0, green: 0.5, blue: 0.25 },
+        fog_definition_flags: 0, plane_nx: 0.0, plane_ny: 0.0, plane_nz: 1.0,
+        plane_d: 0.0 }
+    let options = WaterOptions { draw_water: true, draw_environment_fog: true,
+        drawing_mode: RASTERIZER_DRAWING_MODE_NORMAL, screen_scale: 1.0,
+        custom_fragment_program: false, custom_fragment_extra: false,
+        custom_fragment_image: false, halo2_active: false, halo3_active: false }
+    let effect = rasterizer_water_fog_past_world_with_fog(group, camera, fog, options)
+    assert effect.applied && effect.draw_requested
+    assert effect.alpha > 0.5 && effect.alpha < 1.0
+    assert effect.depth_range[1] == 1.0 && effect.pixel_shader.combiner_count == 1
+}
+
+test "water helper decisions preserve flags and program selection" {
+    let shader = water_shader_empty()
+    shader.flags = WATER_FLAG_H2_PASS | WATER_FLAG_H3_PASS
+    shader.reflection_map_present = true
+    shader.reflection_map_type = 2
+    assert h2_water_reflection_cube(shader)
+    assert rasterizer_halo2_water_program_source(0) == "h2_water_fragment_source"
+    assert rasterizer_halo2_water_program_source(2) == "h3_water_fragment_source"
+    let stage = h3_water_stage(2, true, false)
+    assert stage.stage == 2 && stage.address_u == 1 && !stage.mip_linear
+    let group = water_group_empty()
+    let options = WaterOptions { draw_water: true, draw_environment_fog: false,
+        drawing_mode: RASTERIZER_DRAWING_MODE_NORMAL, screen_scale: 1.0,
+        custom_fragment_program: true, custom_fragment_extra: true,
+        custom_fragment_image: true, halo2_active: true, halo3_active: true }
+    let mode = rasterizer_halo2_water_begin(group, shader, options, false, true)
+    assert mode.halo2_water_pass && !mode.halo3_water_pass
+    assert rasterizer_water_port_lod_bias(2.0) == 1.0
+    assert h2_water_env_value("", 0.25) == 0.25
+}

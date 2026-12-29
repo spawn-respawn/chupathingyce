@@ -1,0 +1,396 @@
+namespace chupa.halo
+
+// Typed Xbox rasterizer profiling state and callback policy
+// (source/rasterizer/xbox/rasterizer_xbox_profile.c). Timing reads and D3D
+// callback insertion are explicit inputs and returned requests so this module
+// has no global mutable state.
+
+pub const MAXIMUM_RASTERIZER_PROFILE_CALLBACKS: i16 = 16
+pub const MAXIMUM_RASTERIZER_PROFILE_ERROR_REPORTS: i16 = 3
+pub const NUMBER_OF_RASTERIZER_PROFILES: i16 = 29
+pub const NONE_PROFILE: i16 = -1
+
+pub const RASTERIZER_PROFILE_ERROR_INVALID_CONTEXT: u32 = 1u32 << 0
+pub const RASTERIZER_PROFILE_ERROR_BEGIN_OUT_OF_SYNCH: u32 = 1u32 << 1
+pub const RASTERIZER_PROFILE_ERROR_END_OUT_OF_SYNCH: u32 = 1u32 << 2
+pub const RASTERIZER_PROFILE_CALLBACK_BEGIN_BIT: u32 = 31
+pub const RASTERIZER_PROFILE_FRAME_CALLBACK_END_BIT: u32 = 0
+pub const D3DCALLBACK_KIND_READ: i32 = 0
+pub const D3DCALLBACK_KIND_WRITE: i32 = 1
+
+pub const RASTERIZER_PROFILE_NAMES: [str; 29] = [
+    "clear", "model sky", "models", "env lightmaps", "env shadows",
+    "env lights", "env decals light", "env decals alpha-tested",
+    "env textures", "env decals primary", "env decals secondary",
+    "env lights specular", "env lightmaps specular",
+    "env lightmaps ref.mask", "env reflection mirrors", "env reflections",
+    "env transparent", "env fog", "env fog screen", "water",
+    "env decals water", "detail objects", "queued transparents",
+    "lens flare occl. submit", "lens flare occl. query", "lens flares",
+    "screen effect", "HUD", "screen flash",
+]
+
+@repr(C) @derive(Copy)
+pub struct XboxProfileCallback {
+    queue: bool,
+    kind: i32,
+    context: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct XboxProfileState {
+    active_profile_index: i16,
+    window_index: i16,
+    callback_start_times: [i64; 16],
+    pushbuffer_elapsed_times: [i64; 29],
+    elapsed_times: [i64; 29],
+    callback_elapsed_times: [i64; 16],
+    callback_end_times: [i64; 16],
+    start_times: [i64; 29],
+    overhead: i64,
+    total: i64,
+    callback_index: i16,
+    last_callback_index: i16,
+    local_profile_enable: i16,
+    profile_flags: u32,
+    callback_errors: u32,
+    error_count: i16,
+    performance_frequency: i64,
+    statistics_mode: i32,
+    profile_log_enabled: bool,
+}
+
+pub fn rasterizer_profile_state_empty() -> XboxProfileState {
+    XboxProfileState {
+        active_profile_index: NONE_PROFILE,
+        window_index: 0,
+        callback_start_times: [0; 16],
+        pushbuffer_elapsed_times: [0; 29],
+        elapsed_times: [0; 29],
+        callback_elapsed_times: [0; 16],
+        callback_end_times: [0; 16],
+        start_times: [0; 29],
+        overhead: 0,
+        total: 0,
+        callback_index: 0,
+        last_callback_index: 0,
+        local_profile_enable: 0,
+        profile_flags: 0,
+        callback_errors: 0,
+        error_count: 0,
+        performance_frequency: 1,
+        statistics_mode: 0,
+        profile_log_enabled: false,
+    }
+}
+
+pub fn rasterizer_profile_enabled(state: XboxProfileState) -> bool {
+    state.statistics_mode == 3 || state.profile_log_enabled
+}
+
+pub fn profile_assert(mut state: XboxProfileState, condition: bool,
+    profile: i16, _message: str) -> bool {
+    if !condition && state.error_count < MAXIMUM_RASTERIZER_PROFILE_ERROR_REPORTS {
+        let _ = profile
+        state.error_count += 1
+        return true
+    }
+    false
+}
+
+pub fn rasterizer_profile_initialize(mut state: XboxProfileState,
+    performance_frequency: i64) -> bool {
+    let index: i32 = 0
+    let mut_index = index
+    while mut_index < NUMBER_OF_RASTERIZER_PROFILES.to_i32() {
+        state.start_times[mut_index.to_u64()] = 0
+        state.elapsed_times[mut_index.to_u64()] = 0
+        mut_index += 1
+    }
+    mut_index = 0
+    while mut_index < MAXIMUM_RASTERIZER_PROFILE_CALLBACKS.to_i32() {
+        state.callback_start_times[mut_index.to_u64()] = 0
+        state.callback_end_times[mut_index.to_u64()] = 0
+        state.callback_elapsed_times[mut_index.to_u64()] = 0
+        mut_index += 1
+    }
+    state.performance_frequency = if performance_frequency > 0 { performance_frequency } else { 1 }
+    state.active_profile_index = NONE_PROFILE
+    state.window_index = 0
+    state.profile_flags = 0
+    state.callback_errors = 0
+    state.error_count = 0
+    state.callback_index = 0
+    state.last_callback_index = 0
+    state.overhead = 0
+    state.total = 0
+    true
+}
+
+pub fn rasterizer_profile_frame_begin(mut state: XboxProfileState,
+    device_present: bool) -> XboxProfileCallback {
+    if !device_present {
+        state.callback_errors |= RASTERIZER_PROFILE_ERROR_INVALID_CONTEXT
+    }
+    let _ = profile_assert(mut state,
+        (state.callback_errors & RASTERIZER_PROFILE_ERROR_INVALID_CONTEXT) == 0,
+        NONE_PROFILE, "callback recieved invalid context")
+    let _ = profile_assert(mut state,
+        (state.callback_errors & RASTERIZER_PROFILE_ERROR_BEGIN_OUT_OF_SYNCH) == 0,
+        NONE_PROFILE, "begin out-of-synch")
+    let _ = profile_assert(mut state,
+        (state.callback_errors & RASTERIZER_PROFILE_ERROR_END_OUT_OF_SYNCH) == 0,
+        NONE_PROFILE, "end out-of-synch")
+    state.callback_errors = 0
+
+    if rasterizer_profile_enabled(state) {
+        state.profile_flags = 0
+        state.window_index = 0
+        state.active_profile_index = NONE_PROFILE
+        state.overhead = 0
+        state.callback_index = ((state.callback_index.to_i32() + 1) %
+            MAXIMUM_RASTERIZER_PROFILE_CALLBACKS.to_i32()).to_i16()
+        return XboxProfileCallback {
+            queue: true,
+            kind: D3DCALLBACK_KIND_READ,
+            context: (state.callback_index.to_i32() * 2).to_u32(),
+        }
+    }
+    XboxProfileCallback { queue: false, kind: 0, context: 0 }
+}
+
+pub fn rasterizer_profile_window_begin(mut state: XboxProfileState,
+    window_index: i16) -> () {
+    state.window_index = window_index
+    state.active_profile_index = NONE_PROFILE
+}
+
+pub fn _rasterizer_profile_enable(mut state: XboxProfileState,
+    enable: bool) -> () {
+    if enable {
+        if state.local_profile_enable > 0 {
+            state.local_profile_enable -= 1
+        }
+    } else {
+        if state.local_profile_enable < 100 {
+            state.local_profile_enable += 1
+        }
+    }
+}
+
+pub fn rasterizer_profile_begin(mut state: XboxProfileState,
+    profile: i16, device_present: bool) -> XboxProfileCallback {
+    if !device_present {
+        state.callback_errors |= RASTERIZER_PROFILE_ERROR_INVALID_CONTEXT
+    }
+    if rasterizer_profile_enabled(state) && state.window_index == 0 &&
+        state.local_profile_enable == 0 {
+        if profile < 0 || profile >= NUMBER_OF_RASTERIZER_PROFILES {
+            state.callback_errors |= RASTERIZER_PROFILE_ERROR_INVALID_CONTEXT
+            return XboxProfileCallback { queue: false, kind: 0, context: 0 }
+        }
+        let profile_bit = 1u32 << profile.to_u32()
+        let _ = profile_assert(mut state,
+            (state.profile_flags & profile_bit) == 0,
+            profile, "profile duplication within frame (begin)")
+        let _ = profile_assert(mut state,
+            state.active_profile_index == NONE_PROFILE,
+            profile, "profile begin/end pairing incorrect (begin)")
+        state.active_profile_index = profile
+        state.pushbuffer_elapsed_times[profile.to_u64()] = 0
+        return XboxProfileCallback {
+            queue: true,
+            kind: D3DCALLBACK_KIND_READ,
+            context: (profile.to_u32() | (1u32 << RASTERIZER_PROFILE_CALLBACK_BEGIN_BIT)),
+        }
+    }
+    XboxProfileCallback { queue: false, kind: 0, context: 0 }
+}
+
+pub fn rasterizer_profile_end(mut state: XboxProfileState,
+    profile: i16, device_present: bool) -> XboxProfileCallback {
+    if !device_present {
+        state.callback_errors |= RASTERIZER_PROFILE_ERROR_INVALID_CONTEXT
+    }
+    if rasterizer_profile_enabled(state) && state.window_index == 0 &&
+        state.local_profile_enable == 0 {
+        if profile < 0 || profile >= NUMBER_OF_RASTERIZER_PROFILES {
+            state.callback_errors |= RASTERIZER_PROFILE_ERROR_INVALID_CONTEXT
+            return XboxProfileCallback { queue: false, kind: 0, context: 0 }
+        }
+        let profile_bit = 1u32 << profile.to_u32()
+        let _ = profile_assert(mut state,
+            (state.profile_flags & profile_bit) == 0,
+            profile, "profile duplication within frame (end)")
+        let _ = profile_assert(mut state,
+            state.active_profile_index == profile,
+            profile, "profile begin/end pairing incorrect (end)")
+        state.pushbuffer_elapsed_times[profile.to_u64()] = 0
+        state.active_profile_index = NONE_PROFILE
+        state.profile_flags |= profile_bit
+        return XboxProfileCallback {
+            queue: true,
+            kind: D3DCALLBACK_KIND_WRITE,
+            context: profile.to_u32(),
+        }
+    }
+    XboxProfileCallback { queue: false, kind: 0, context: 0 }
+}
+
+pub fn rasterizer_profile_get_string(profile: i16) -> str {
+    if profile < 0 || profile >= NUMBER_OF_RASTERIZER_PROFILES {
+        return ""
+    }
+    RASTERIZER_PROFILE_NAMES[profile.to_u64()]
+}
+
+pub fn rasterizer_profile_query(state: XboxProfileState, profile: i16) -> f32 {
+    let result: f32 = 0.0
+    if rasterizer_profile_enabled(state) {
+        if profile == NUMBER_OF_RASTERIZER_PROFILES {
+            let total: i64 = 0
+            let mut_total = total
+            let index: i32 = 0
+            let mut_index = index
+            while mut_index < NUMBER_OF_RASTERIZER_PROFILES.to_i32() {
+                mut_total += state.elapsed_times[mut_index.to_u64()]
+                mut_index += 1
+            }
+            return mut_total.to_f32() / state.performance_frequency.to_f32()
+        }
+        if profile < 0 || profile >= NUMBER_OF_RASTERIZER_PROFILES {
+            return -1.0
+        }
+        if (state.profile_flags & (1u32 << profile.to_u32())) != 0 {
+            result = state.elapsed_times[profile.to_u64()].to_f32() /
+                state.performance_frequency.to_f32()
+        } else {
+            result = -1.0
+        }
+    }
+    result
+}
+
+pub fn rasterizer_profile_query_pushbuffer(state: XboxProfileState,
+    profile: i16) -> i32 {
+    let result: i32 = 0
+    if rasterizer_profile_enabled(state) {
+        if profile == NUMBER_OF_RASTERIZER_PROFILES {
+            return 0
+        }
+        if profile < 0 || profile >= NUMBER_OF_RASTERIZER_PROFILES {
+            return NONE_PROFILE.to_i32()
+        }
+        if (state.profile_flags & (1u32 << profile.to_u32())) != 0 {
+            let elapsed = state.pushbuffer_elapsed_times[profile.to_u64()]
+            return if elapsed > 0x7FFF_FFFF { 0x7FFF_FFFF } else { elapsed.to_i32() }
+        }
+        return -1
+    }
+    result
+}
+
+pub fn rasterizer_profile_frame_end(mut state: XboxProfileState,
+    device_present: bool) -> (XboxProfileCallback, f32, i64) {
+    if rasterizer_profile_enabled(state) && device_present {
+        state.total = -state.overhead
+        let elapsed = state.callback_elapsed_times[state.last_callback_index.to_u64()]
+        let milliseconds = elapsed.to_f32() * 1000.0 /
+            state.performance_frequency.to_f32()
+        let callback = XboxProfileCallback {
+            queue: true,
+            kind: D3DCALLBACK_KIND_WRITE,
+            context: (state.callback_index.to_i32() * 2 + 1).to_u32(),
+        }
+        return (callback, milliseconds, state.total)
+    }
+    (XboxProfileCallback { queue: false, kind: 0, context: 0 }, 0.0, 0)
+}
+
+pub fn rasterizer_profile_window_end() -> () {}
+pub fn rasterizer_profile_dispose() -> () {}
+
+pub fn callback_function(mut state: XboxProfileState, context: u32,
+    counter: i64) -> () {
+    let begin = (context & (1u32 << RASTERIZER_PROFILE_CALLBACK_BEGIN_BIT)) != 0
+    let profile: i16 = (context & 0xFFFF).to_i16()
+    if profile >= 0 && profile < NUMBER_OF_RASTERIZER_PROFILES {
+        if begin {
+            if state.start_times[profile.to_u64()] != 0 {
+                state.callback_errors |= RASTERIZER_PROFILE_ERROR_BEGIN_OUT_OF_SYNCH
+            }
+            state.start_times[profile.to_u64()] = counter
+        } else {
+            if state.start_times[profile.to_u64()] != 0 {
+                state.elapsed_times[profile.to_u64()] =
+                    counter - state.start_times[profile.to_u64()]
+                state.start_times[profile.to_u64()] = 0
+            } else {
+                state.callback_errors |= RASTERIZER_PROFILE_ERROR_END_OUT_OF_SYNCH
+            }
+        }
+    } else {
+        state.callback_errors |= RASTERIZER_PROFILE_ERROR_INVALID_CONTEXT
+    }
+}
+
+pub fn frame_callback_function(mut state: XboxProfileState,
+    context: u32, counter: i64) -> () {
+    let callback_index: i16 = (context >> 1).to_i16()
+    if callback_index >= 0 && callback_index < MAXIMUM_RASTERIZER_PROFILE_CALLBACKS {
+        if (context & (1u32 << RASTERIZER_PROFILE_FRAME_CALLBACK_END_BIT)) != 0 {
+            state.callback_end_times[callback_index.to_u64()] = counter
+            state.callback_elapsed_times[callback_index.to_u64()] =
+                counter - state.callback_start_times[callback_index.to_u64()]
+            state.last_callback_index = callback_index
+        } else {
+            state.callback_start_times[callback_index.to_u64()] = counter
+        }
+    }
+}
+
+test "profile initialization and callback timing round trip" {
+    let state = rasterizer_profile_state_empty()
+    assert rasterizer_profile_initialize(mut state, 1000)
+    state.statistics_mode = 3
+    let begin_cb = rasterizer_profile_begin(mut state, 2, true)
+    assert begin_cb.queue && begin_cb.context == 0x80000002
+    callback_function(mut state, begin_cb.context, 100)
+    let end_cb = rasterizer_profile_end(mut state, 2, true)
+    callback_function(mut state, end_cb.context, 125)
+    assert state.elapsed_times[2] == 25
+    assert rasterizer_profile_query(state, 2) == 0.025
+    assert rasterizer_profile_get_string(2) == "models"
+}
+
+test "profile frame callbacks track elapsed callback window" {
+    let state = rasterizer_profile_state_empty()
+    assert rasterizer_profile_initialize(mut state, 1000)
+    state.statistics_mode = 3
+    frame_callback_function(mut state, 6, 1000)
+    frame_callback_function(mut state, 7, 1008)
+    assert state.last_callback_index == 3
+    assert state.callback_elapsed_times[3] == 8
+    let (cb, ms, total) = rasterizer_profile_frame_end(mut state, true)
+    assert cb.queue && ms == 8.0 && total == 0
+}
+
+test "profile pairing errors are counted but bounded" {
+    let state = rasterizer_profile_state_empty()
+    assert rasterizer_profile_initialize(mut state, 1)
+    state.statistics_mode = 3
+    let _ = rasterizer_profile_end(mut state, 1, true)
+    assert state.error_count >= 1
+    assert state.callback_errors == 0
+    assert command_profile_assert_limit(mut state)
+}
+
+fn command_profile_assert_limit(mut state: XboxProfileState) -> bool {
+    let i: i32 = 0
+    let mut_i = i
+    while mut_i < 4 {
+        let _ = profile_assert(mut state, false, NONE_PROFILE, "test")
+        mut_i += 1
+    }
+    state.error_count <= MAXIMUM_RASTERIZER_PROFILE_ERROR_REPORTS
+}
