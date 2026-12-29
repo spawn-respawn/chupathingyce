@@ -1,0 +1,359 @@
+namespace chupa.halo
+
+// Typed Xbox decal render policy (port of
+// source/rasterizer/xbox/rasterizer_xbox_decals.c). Decal tags, vertex-cache
+// blocks and device draw calls are caller-owned typed projections; the host
+// consumes the begin/draw request records.
+
+pub const RASTERIZER_DECAL_LAYERS: i16 = 5
+pub const RASTERIZER_DECAL_LAYER_PRIMARY: i16 = 0
+pub const RASTERIZER_DECAL_LAYER_SECONDARY: i16 = 1
+pub const RASTERIZER_DECAL_LAYER_LIGHT: i16 = 2
+pub const RASTERIZER_DECAL_LAYER_ALPHA_TESTED: i16 = 3
+pub const RASTERIZER_DECAL_LAYER_WATER: i16 = 4
+pub const RASTERIZER_DECAL_FLAG_LOCKED: u16 = 1
+pub const RASTERIZER_DECAL_FLAG_PERMANENT: u16 = 2
+pub const RASTERIZER_DECAL_MAXIMUM_PER_MAP: i32 = 2048
+pub const RASTERIZER_DECAL_VERTEX_CACHE_PAGE_SIZE_BITS: i16 = 6
+pub const RASTERIZER_DECAL_VERTEX_CACHE_PAGE_COUNT: i32 = 2560
+pub const RASTERIZER_DECAL_VERTEX_CACHE_SIZE: i32 = 2560 * 64
+pub const RASTERIZER_DECAL_VERTEX_SIZE: i16 = 16
+
+pub const RASTERIZER_DECAL_BLEND_ALPHA: i16 = 0
+pub const RASTERIZER_DECAL_BLEND_MULTIPLY: i16 = 1
+pub const RASTERIZER_DECAL_BLEND_DOUBLE_MULTIPLY: i16 = 2
+pub const RASTERIZER_DECAL_BLEND_ADD: i16 = 3
+pub const RASTERIZER_DECAL_BLEND_REVERSE_SUBTRACT: i16 = 4
+pub const RASTERIZER_DECAL_BLEND_MIN: i16 = 5
+pub const RASTERIZER_DECAL_BLEND_MAX: i16 = 6
+pub const RASTERIZER_DECAL_BLEND_ALPHA_MULTIPLY_ADD: i16 = 7
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDecalState {
+    local_layer: i16,
+    cached_bitmap_group_index: i32,
+    cached_bitmap_index: i16,
+    framebuffer_blend_function: i16,
+    filthy_decal_fog_hack_enabled: bool,
+    locked_decal_reported: bool,
+    permanent_decal_reported: bool,
+    vertex_cache_initialized: bool,
+    vertex_buffer_id: u32,
+    last_decal_index_queried_by_lruv_cache: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDecalDatum {
+    identifier: i16,
+    flags: u16,
+    cluster_index: i16,
+    layer: i16,
+    color: u32,
+    intensity: u8,
+    quad_count: i16,
+    definition_index: i32,
+    previous_decal_index: i32,
+    next_decal_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDecalDefinition {
+    framebuffer_blend_function: i16,
+    map_index: i32,
+    bitmap_index: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDecalBeginPlan {
+    initialized: bool,
+    draw_enabled: bool,
+    layer: i16,
+    clear_texture_cache: bool,
+    address_clamp_linear: bool,
+    cull_counterclockwise: bool,
+    blend_enabled: bool,
+    depth_test: bool,
+    depth_write: bool,
+    depth_compare_less_equal: bool,
+    zbias: f32,
+    alpha_test_enable: bool,
+    alpha_test_reference: u8,
+    stencil_write_alpha_tested: bool,
+    fog_hack_enabled: bool,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    vertex_shader_permutation: i16,
+    texture_modes: u32,
+    combiner_count: u32,
+    rgb_inputs: [u32; 2],
+    rgb_outputs: [u32; 2],
+    alpha_inputs: [u32; 2],
+    alpha_outputs: [u32; 2],
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+    vertex_stride: i16,
+    vertex_layout_position_float3: bool,
+    vertex_layout_texcoord_short2n: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDecalDrawPlan {
+    draw: bool,
+    blend_changed: bool,
+    framebuffer_blend_function: i16,
+    color_write_mask: u32,
+    rgb_inputs: [u32; 2],
+    alpha_inputs: [u32; 2],
+    texture_changed: bool,
+    bitmap_group_index: i32,
+    bitmap_index: i16,
+    vertex_data_offset: i32,
+    vertex_data_aligned: bool,
+    tint_r: u8,
+    tint_g: u8,
+    tint_b: u8,
+    tint_a: u8,
+    intensity: u32,
+    primitive_quads: i32,
+    shader_change_count: i32,
+    texture_change_count: i32,
+    draw_count: i32,
+    triangle_count: i32,
+    vertex_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDecalLockPlan {
+    valid: bool,
+    vertex_data_offset: i32,
+    cache_size: i32,
+    lock_decal_vertices: bool,
+    unlock_after: bool,
+}
+
+pub fn rasterizer_decals_state_empty() -> RasterizerDecalState {
+    RasterizerDecalState {
+        local_layer: 0,
+        cached_bitmap_group_index: 0,
+        cached_bitmap_index: 0,
+        framebuffer_blend_function: 0,
+        filthy_decal_fog_hack_enabled: false,
+        locked_decal_reported: false,
+        permanent_decal_reported: false,
+        vertex_cache_initialized: false,
+        vertex_buffer_id: 0,
+        last_decal_index_queried_by_lruv_cache: -1,
+    }
+}
+
+pub fn rasterizer_decal_storage_valid(page_count: i32, bytes: u64) -> bool {
+    page_count > 0 && page_count <= RASTERIZER_DECAL_VERTEX_CACHE_PAGE_COUNT &&
+        bytes > 0 && bytes <= (page_count << RASTERIZER_DECAL_VERTEX_CACHE_PAGE_SIZE_BITS.to_i32()).to_u64()
+}
+
+pub fn rasterizer_decal_vertices_new(cache_size: i32) -> (i32, bool) {
+    if cache_size <= RASTERIZER_DECAL_VERTEX_SIZE.to_i32() ||
+        cache_size % RASTERIZER_DECAL_VERTEX_SIZE.to_i32() != 0 {
+        return (-1, false)
+    }
+    let pages = (cache_size + 63) / 64
+    (pages, pages > 0 && pages <= RASTERIZER_DECAL_VERTEX_CACHE_PAGE_COUNT)
+}
+
+pub fn rasterizer_decal_vertices_lock(cache_index: i32, cache_size: i32) -> RasterizerDecalLockPlan {
+    if cache_index == -1 || cache_size <= 0 || cache_index < 0 {
+        return RasterizerDecalLockPlan {
+            valid: false, vertex_data_offset: 0, cache_size: cache_size,
+            lock_decal_vertices: false, unlock_after: false,
+        }
+    }
+    RasterizerDecalLockPlan {
+        valid: true,
+        vertex_data_offset: cache_index,
+        cache_size: cache_size,
+        lock_decal_vertices: true,
+        unlock_after: true,
+    }
+}
+
+pub fn rasterizer_decal_vertices_purge_proc(
+    mut state: RasterizerDecalState,
+    decal_index: i32,
+    flags: u16
+) -> (bool, bool, bool) {
+    if decal_index <= 0 { return (false, false, false) }
+    let locked = (flags & RASTERIZER_DECAL_FLAG_LOCKED) != 0
+    let permanent = (flags & RASTERIZER_DECAL_FLAG_PERMANENT) != 0
+    let mut_report_locked = locked && !state.locked_decal_reported
+    let mut_report_permanent = permanent && !state.permanent_decal_reported
+    if mut_report_locked { state.locked_decal_reported = true }
+    if mut_report_permanent { state.permanent_decal_reported = true }
+    (true, mut_report_locked, mut_report_permanent)
+}
+
+pub fn rasterizer_decal_vertices_locked_proc(
+    mut state: RasterizerDecalState, decal_index: i32, flags: u16
+) -> bool {
+    if decal_index <= 0 { return false }
+    state.last_decal_index_queried_by_lruv_cache = decal_index
+    (flags & (RASTERIZER_DECAL_FLAG_LOCKED | RASTERIZER_DECAL_FLAG_PERMANENT)) != 0
+}
+
+fn rasterizer_decal_pixel_shader_begin(fog_hack: bool) -> RasterizerDecalBeginPlan {
+    RasterizerDecalBeginPlan {
+        initialized: true, draw_enabled: true, layer: 0,
+        clear_texture_cache: true, address_clamp_linear: true,
+        cull_counterclockwise: true, blend_enabled: true, depth_test: true,
+        depth_write: false, depth_compare_less_equal: true, zbias: 0.0,
+        alpha_test_enable: true, alpha_test_reference: 0,
+        stencil_write_alpha_tested: false, fog_hack_enabled: fog_hack,
+        vertex_shader_index: 1, vertex_shader_type: 10, vertex_shader_permutation: 0,
+        texture_modes: 1, combiner_count: if fog_hack { 3 } else { 2 },
+        rgb_inputs: [0, 0], rgb_outputs: [0xC00, 0xC00],
+        alpha_inputs: if fog_hack { [0, 0] } else { [0, 0] },
+        alpha_outputs: [0, 0xC00], final_combiner_inputs_abcd: 0xC,
+        final_combiner_inputs_efg: 0x1C00, vertex_stride: 16,
+        vertex_layout_position_float3: true, vertex_layout_texcoord_short2n: true,
+    }
+}
+
+pub fn rasterizer_decals_begin(
+    mut state: RasterizerDecalState,
+    layer: i16,
+    drawing_mode_normal: bool,
+    draw_environment_decals: bool,
+    zbias: f32,
+    filthy_decal_fog_hack_enabled: bool,
+    fog_atmospheric_maximum_density: f32
+) -> RasterizerDecalBeginPlan {
+    state.local_layer = layer
+    let plan = rasterizer_decal_pixel_shader_begin(false)
+    if !drawing_mode_normal || !draw_environment_decals || layer < 0 || layer >= RASTERIZER_DECAL_LAYERS {
+        return RasterizerDecalBeginPlan {
+            initialized: false, draw_enabled: false, layer: layer,
+            clear_texture_cache: false, address_clamp_linear: false,
+            cull_counterclockwise: false, blend_enabled: false, depth_test: false,
+            depth_write: false, depth_compare_less_equal: false, zbias: 0.0,
+            alpha_test_enable: false, alpha_test_reference: 0,
+            stencil_write_alpha_tested: false, fog_hack_enabled: false,
+            vertex_shader_index: 0, vertex_shader_type: 0, vertex_shader_permutation: 0,
+            texture_modes: 0, combiner_count: 0, rgb_inputs: [0, 0], rgb_outputs: [0, 0],
+            alpha_inputs: [0, 0], alpha_outputs: [0, 0],
+            final_combiner_inputs_abcd: 0, final_combiner_inputs_efg: 0,
+            vertex_stride: 0, vertex_layout_position_float3: false,
+            vertex_layout_texcoord_short2n: false,
+        }
+    }
+    state.cached_bitmap_index = -1
+    state.cached_bitmap_group_index = -1
+    state.framebuffer_blend_function = -1
+    state.filthy_decal_fog_hack_enabled = false
+    let fog_hack = layer != RASTERIZER_DECAL_LAYER_ALPHA_TESTED &&
+        filthy_decal_fog_hack_enabled && fog_atmospheric_maximum_density == 1.0
+    if layer != RASTERIZER_DECAL_LAYER_ALPHA_TESTED && !fog_hack { state.filthy_decal_fog_hack_enabled = false }
+    if fog_hack { state.filthy_decal_fog_hack_enabled = true }
+    let plan = rasterizer_decal_pixel_shader_begin(fog_hack)
+    plan.layer = layer
+    plan.zbias = zbias
+    plan.stencil_write_alpha_tested = layer == RASTERIZER_DECAL_LAYER_ALPHA_TESTED
+    plan.alpha_test_enable = true
+    plan.alpha_test_reference = if layer == RASTERIZER_DECAL_LAYER_ALPHA_TESTED { 0x7f } else if fog_hack { 0 } else { 0 }
+    plan.alpha_test_enable = layer == RASTERIZER_DECAL_LAYER_ALPHA_TESTED || fog_hack
+    plan.alpha_inputs = if fog_hack { [0, 0x1c151115] } else { [0, 0] }
+    plan
+}
+
+pub fn rasterizer_decals_end(state: RasterizerDecalState) -> bool {
+    state.local_layer == RASTERIZER_DECAL_LAYER_ALPHA_TESTED
+}
+
+pub fn rasterizer_decals_process_decal(
+    mut state: RasterizerDecalState,
+    decal: RasterizerDecalDatum,
+    definition: RasterizerDecalDefinition,
+    vertex_data_offset: i32,
+    statistics_geometry: bool
+) -> RasterizerDecalDrawPlan {
+    let plan = RasterizerDecalDrawPlan {
+        draw: true, blend_changed: false,
+        framebuffer_blend_function: definition.framebuffer_blend_function,
+        color_write_mask: 0x7, rgb_inputs: [0, 0], alpha_inputs: [0, 0],
+        texture_changed: false, bitmap_group_index: definition.map_index,
+        bitmap_index: definition.bitmap_index.to_i16(), vertex_data_offset: vertex_data_offset,
+        vertex_data_aligned: vertex_data_offset % RASTERIZER_DECAL_VERTEX_SIZE.to_i32() == 0,
+        tint_r: 0, tint_g: 0, tint_b: 0, tint_a: 0, intensity: 0,
+        primitive_quads: decal.quad_count.to_i32(),
+        shader_change_count: 0, texture_change_count: 0, draw_count: 1,
+        triangle_count: decal.quad_count.to_i32() * 2,
+        vertex_count: decal.quad_count.to_i32() * 4,
+    }
+    if state.framebuffer_blend_function != definition.framebuffer_blend_function {
+        state.framebuffer_blend_function = definition.framebuffer_blend_function
+        plan.blend_changed = true
+        if definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_MULTIPLY ||
+            definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_DOUBLE_MULTIPLY {
+            plan.color_write_mask = 0xf
+        }
+        if definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_ADD ||
+            definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_REVERSE_SUBTRACT ||
+            definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_MAX {
+            plan.rgb_inputs = [0x08040000, 0x340c0000]
+        } else if definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_MULTIPLY ||
+            definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_MIN {
+            plan.rgb_inputs = [0x28240820, 0x340c1420]
+            plan.alpha_inputs = [0, 0x341c1420]
+        } else if definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_DOUBLE_MULTIPLY {
+            plan.rgb_inputs = [0xa8240820, 0x340c14a0]
+            plan.alpha_inputs = [0, 0x341c14a0]
+        } else if definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_ALPHA {
+            plan.rgb_inputs = [0x08040000, 0x200c0000]
+            plan.alpha_inputs = [0, 0x34180000]
+        } else if definition.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_ALPHA_MULTIPLY_ADD {
+            plan.rgb_inputs = [0x08040000, 0x340c0000]
+            plan.alpha_inputs = [0, 0x34180000]
+        } else {
+            plan.draw = false
+        }
+        if statistics_geometry { plan.shader_change_count = 1 }
+    }
+    if state.cached_bitmap_group_index != definition.map_index ||
+        state.cached_bitmap_index != definition.bitmap_index.to_i16() {
+        state.cached_bitmap_group_index = definition.map_index
+        state.cached_bitmap_index = definition.bitmap_index.to_i16()
+        plan.texture_changed = true
+        if statistics_geometry { plan.texture_change_count = 1 }
+    }
+    let intensity = (decal.intensity.to_u32() * (decal.color >> 24) + 127) >> 8
+    plan.intensity = intensity
+    plan.tint_r = ((decal.color >> 16) & 0xff).to_u8()
+    plan.tint_g = ((decal.color >> 8) & 0xff).to_u8()
+    plan.tint_b = (decal.color & 0xff).to_u8()
+    plan.tint_a = (255 - intensity).to_u8()
+    if !plan.vertex_data_aligned { plan.draw = false }
+    plan
+}
+
+test "decal policy builds begin and per-decal draw plans" {
+    let state = rasterizer_decals_state_empty()
+    let begin = rasterizer_decals_begin(mut state, RASTERIZER_DECAL_LAYER_ALPHA_TESTED,
+        true, true, 0.5, false, 0.0)
+    assert begin.initialized && begin.layer == 3
+    assert begin.stencil_write_alpha_tested && begin.alpha_test_reference == 0x7f
+    assert rasterizer_decals_end(state)
+    let decal = RasterizerDecalDatum {
+        identifier: 1, flags: 0, cluster_index: 0, layer: 0, color: 0x80ff8040,
+        intensity: 128, quad_count: 2, definition_index: 3,
+        previous_decal_index: -1, next_decal_index: -1,
+    }
+    let definition = RasterizerDecalDefinition {
+        framebuffer_blend_function: RASTERIZER_DECAL_BLEND_MULTIPLY,
+        map_index: 7, bitmap_index: 4,
+    }
+    let draw = rasterizer_decals_process_decal(mut state, decal, definition, 16, true)
+    assert draw.draw && draw.blend_changed && draw.texture_changed
+    assert draw.framebuffer_blend_function == RASTERIZER_DECAL_BLEND_MULTIPLY
+    assert draw.triangle_count == 4 && draw.vertex_count == 8
+    assert draw.tint_b == 0x40 && draw.vertex_data_aligned
+    assert rasterizer_decal_storage_valid(2, 128)
+    assert !rasterizer_decal_storage_valid(2, 129)
+}

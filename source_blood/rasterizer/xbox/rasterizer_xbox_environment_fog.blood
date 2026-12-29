@@ -1,0 +1,681 @@
+namespace chupa.halo
+
+// Typed Xbox environment-fog and fog-screen policy (port of
+// source/rasterizer/xbox/rasterizer_xbox_environment_fog.c). Fog state is
+// caller-owned; texture binds, shader state and draw submission are returned
+// as explicit plan records.
+
+pub const RASTERIZER_FOG_SHADER_TYPE_ENVIRONMENT: i16 = 3
+pub const RASTERIZER_FOG_VERTEX_SHADER_ENVIRONMENT_FOG: i16 = 6
+pub const RASTERIZER_FOG_VERTEX_SHADER_ENVIRONMENT_FOG_SCREEN: i16 = 8
+pub const RASTERIZER_FOG_VERTEX_SHADER_SCREEN_EFFECT: i16 = 38
+pub const RASTERIZER_FOG_MAX_LAYERS: i32 = 4
+pub const RASTERIZER_FOG_MAX_OPAQUE_MODELS: i32 = 128
+pub const RASTERIZER_FOG_MAX_ATMOSPHERE_WARNINGS: i32 = 20
+pub const RASTERIZER_FOG_FLAG_ATMOSPHERE_DOMINANT: u16 = 1
+pub const RASTERIZER_FOG_FLAG_USE_FIXED_DENSITY: u16 = 1
+pub const RASTERIZER_FOG_SCREEN_FLAG_NO_TEXTURE: u16 = 4
+
+@repr(C) @derive(Copy)
+pub struct RasterizerFogBounds { lower: f32, upper: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerFogVector2 { i: f32, j: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerFogVector3 { i: f32, j: f32, k: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerFogVector4 { i: f32, j: f32, k: f32, l: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerFogRgb { red: f32, green: f32, blue: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerFogPixelShaderRecipe {
+    texture_modes: u32,
+    combiner_count: u32,
+    constant_0: [u32; 8],
+    constant_1: [u32; 8],
+    alpha_inputs: [u32; 2],
+    alpha_outputs: [u32; 2],
+    rgb_inputs: [u32; 2],
+    rgb_outputs: [u32; 2],
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerFogScreen {
+    flags: u16,
+    layer_count: i16,
+    near_distance: f32,
+    far_distance: f32,
+    near_density: f32,
+    far_density: f32,
+    start_distance_from_fog_plane: f32,
+    color: u32,
+    rotation_multiplier: f32,
+    strafing_multiplier: f32,
+    zoom_multiplier: f32,
+    map_scale: f32,
+    map_index: i32,
+    animation_period: f32,
+    wind_velocity: RasterizerFogBounds,
+    wind_period: RasterizerFogBounds,
+    wind_acceleration_weight: f32,
+    wind_perpendicular_weight: f32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerFogScreenWind {
+    direction: RasterizerFogVector2,
+    magnitude: f32,
+    target_direction: RasterizerFogVector2,
+    target_magnitude: f32,
+    change_time: f32,
+    change_period: f32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerFogScreenWindow {
+    animation_index: u16,
+    rotation: f32,
+    base_z: f32,
+    layer_u: [f32; 4],
+    layer_v: [f32; 4],
+    wind: RasterizerFogScreenWind,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerFogModelParameters {
+    centroid: RasterizerFogVector3,
+    base_map_scale: RasterizerFogVector2,
+    geometry_flags: u32,
+    node_matrix_count: i32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerFogState {
+    screen_initialized: bool,
+    opaque_model_count: i32,
+    model_present: bool,
+    model_parameters_cached: bool,
+    cached_node_matrix_count: i32,
+    screen_active: bool,
+    fog_eye_density: f32,
+    local_fog_pass: i16,
+    local_fog_screen_flag: bool,
+    local_fog_screen_model_flag: bool,
+    last_frame_index: u32,
+    fog_screen_first_time: bool,
+    too_many_opaque_models_reported: bool,
+    atmosphere_warning_count: i32,
+    layer_count_reported: bool,
+    layer_bitmap_indices: [u16; 4],
+    layer_colors: [RasterizerFogRgb; 4],
+    windows: [RasterizerFogScreenWindow; 4],
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerFogBeginPlan {
+    active: bool,
+    atmospheric_eye_density: f32,
+    planar_eye_density: f32,
+    atmosphere_dominant_warning: bool,
+    texture_stage_0_direct: bool,
+    texture_stage_1_direct: bool,
+    address_clamp: bool,
+    filter_linear: bool,
+    cull_counterclockwise: bool,
+    color_write_mask: u32,
+    alpha_blend_enabled: bool,
+    blend_source_one: bool,
+    blend_dest_inv_src_alpha: bool,
+    alpha_test_enabled: bool,
+    alpha_reference: u8,
+    z_test: bool,
+    z_compare_equal: bool,
+    z_write: bool,
+    zbias: i32,
+    pixel_shader: RasterizerFogPixelShaderRecipe,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerFogDrawPlan {
+    draw: bool,
+    shader_type: i16,
+    vertex_shader_index: i16,
+    vertex_type: i16,
+    shader_permutation_index: i16,
+    dynamic_triangle_buffer_index: i32,
+    first_triangle_index: i32,
+    triangle_count: i32,
+    environment_fog_dynamic_draw_count_inc: bool,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerFogScreenBeginPlan {
+    active: bool,
+    pass: i16,
+    layer_count: i16,
+    eye_density: f32,
+    layer_spacing: f32,
+    inverse_depth: f32,
+    aspect_ratio: f32,
+    projection_scale: f32,
+    screen_constants: [f32; 20],
+    fog_screen_flag: bool,
+    fog_screen_model_flag: bool,
+    rotation: f32,
+    base_z: f32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerFogScreenModelPlan {
+    active: bool,
+    admit: bool,
+    environment_fog_screen_model_count_inc: bool,
+    base_map_scale: RasterizerFogVector2,
+    first_person: bool,
+    node_matrix_count: i32,
+    opaque_model_count: i32,
+    too_many_opaque_models: bool,
+}
+
+pub fn rasterizer_fog_pixel_shader_empty() -> RasterizerFogPixelShaderRecipe {
+    RasterizerFogPixelShaderRecipe {
+        texture_modes: 0, combiner_count: 0,
+        constant_0: [0; 8], constant_1: [0; 8],
+        alpha_inputs: [0, 0], alpha_outputs: [0, 0],
+        rgb_inputs: [0, 0], rgb_outputs: [0, 0],
+        final_combiner_inputs_abcd: 0, final_combiner_inputs_efg: 0,
+    }
+}
+
+pub fn rasterizer_fog_state_empty() -> RasterizerFogState {
+    RasterizerFogState {
+        screen_initialized: false, opaque_model_count: 0,
+        model_present: false, model_parameters_cached: false,
+        cached_node_matrix_count: 0, screen_active: false,
+        fog_eye_density: 0.0, local_fog_pass: 0,
+        local_fog_screen_flag: false, local_fog_screen_model_flag: false,
+        last_frame_index: 0, fog_screen_first_time: true,
+        too_many_opaque_models_reported: false,
+        atmosphere_warning_count: 0, layer_count_reported: false,
+        layer_bitmap_indices: [0, 0, 0, 0],
+        layer_colors: [
+            RasterizerFogRgb { red: 0.0, green: 0.0, blue: 0.0 },
+            RasterizerFogRgb { red: 0.0, green: 0.0, blue: 0.0 },
+            RasterizerFogRgb { red: 0.0, green: 0.0, blue: 0.0 },
+            RasterizerFogRgb { red: 0.0, green: 0.0, blue: 0.0 },
+        ],
+        windows: [
+            RasterizerFogScreenWindow { animation_index: 0, rotation: 0.0, base_z: 0.0,
+                layer_u: [0.0, 0.0, 0.0, 0.0], layer_v: [0.0, 0.0, 0.0, 0.0],
+                wind: RasterizerFogScreenWind { direction: RasterizerFogVector2 { i: 1.0, j: 0.0 },
+                    magnitude: 0.0, target_direction: RasterizerFogVector2 { i: 1.0, j: 0.0 },
+                    target_magnitude: 0.0, change_time: 0.0, change_period: 1.0 } },
+            RasterizerFogScreenWindow { animation_index: 0, rotation: 0.0, base_z: 0.0,
+                layer_u: [0.0, 0.0, 0.0, 0.0], layer_v: [0.0, 0.0, 0.0, 0.0],
+                wind: RasterizerFogScreenWind { direction: RasterizerFogVector2 { i: 1.0, j: 0.0 },
+                    magnitude: 0.0, target_direction: RasterizerFogVector2 { i: 1.0, j: 0.0 },
+                    target_magnitude: 0.0, change_time: 0.0, change_period: 1.0 } },
+            RasterizerFogScreenWindow { animation_index: 0, rotation: 0.0, base_z: 0.0,
+                layer_u: [0.0, 0.0, 0.0, 0.0], layer_v: [0.0, 0.0, 0.0, 0.0],
+                wind: RasterizerFogScreenWind { direction: RasterizerFogVector2 { i: 1.0, j: 0.0 },
+                    magnitude: 0.0, target_direction: RasterizerFogVector2 { i: 1.0, j: 0.0 },
+                    target_magnitude: 0.0, change_time: 0.0, change_period: 1.0 } },
+            RasterizerFogScreenWindow { animation_index: 0, rotation: 0.0, base_z: 0.0,
+                layer_u: [0.0, 0.0, 0.0, 0.0], layer_v: [0.0, 0.0, 0.0, 0.0],
+                wind: RasterizerFogScreenWind { direction: RasterizerFogVector2 { i: 1.0, j: 0.0 },
+                    magnitude: 0.0, target_direction: RasterizerFogVector2 { i: 1.0, j: 0.0 },
+                    target_magnitude: 0.0, change_time: 0.0, change_period: 1.0 } },
+        ],
+    }
+}
+
+pub fn rasterizer_environment_fog_screen_initialize(
+    mut state: RasterizerFogState, allocation_succeeds: bool
+) -> bool {
+    state.screen_initialized = allocation_succeeds
+    state.opaque_model_count = 0
+    allocation_succeeds
+}
+
+pub fn rasterizer_environment_fog_screen_window_begin(mut state: RasterizerFogState) {
+    state.opaque_model_count = 0
+}
+
+pub fn rasterizer_environment_fog_screen_window_end() -> bool { true }
+
+pub fn rasterizer_environment_fog_screen_dispose(mut state: RasterizerFogState) {
+    state.screen_initialized = false
+    state.opaque_model_count = 0
+}
+
+pub fn local_random_boolean(value: u16) -> bool {
+    value > 0x8000
+}
+
+pub fn set_real_vector4d(i: f32, j: f32, k: f32, l: f32) -> RasterizerFogVector4 {
+    RasterizerFogVector4 { i: i, j: j, k: k, l: l }
+}
+
+pub fn rasterizer_environment_fog_screen_layer_count_valid(
+    layer_count: i16, already_reported: bool
+) -> (bool, bool) {
+    if layer_count <= RASTERIZER_FOG_MAX_LAYERS.to_i16() { return (true, already_reported) }
+    (!false, !already_reported)
+}
+
+fn rasterizer_fog_pin(value: f32, lower: f32, upper: f32) -> f32 {
+    if value < lower { lower } else if value > upper { upper } else { value }
+}
+
+pub fn rasterizer_environment_fog_screen_is_active(
+    mut state: RasterizerFogState,
+    screen_present: bool,
+    screen: RasterizerFogScreen,
+    drawing_mode_normal: bool,
+    draw_fog_screen: bool,
+    target_primary: bool,
+    camera_position: RasterizerFogVector3,
+    plane_normal: RasterizerFogVector3,
+    plane_d: f32,
+    planar_maximum_depth: f32,
+    runtime_flags: u16,
+    screen_external_intensity: f32,
+    frame_index: u32
+) -> (bool, f32) {
+    state.screen_active = false
+    if !screen_present || planar_maximum_depth == 0.0 ||
+        !drawing_mode_normal || !draw_fog_screen || !target_primary ||
+        screen.layer_count <= 0 || !rasterizer_environment_fog_screen_layer_count_valid(screen.layer_count, state.layer_count_reported).0 ||
+        screen.map_index == -1 || screen.far_distance == 0.0 || screen.far_density == 0.0 ||
+        (((runtime_flags & RASTERIZER_FOG_FLAG_USE_FIXED_DENSITY) != 0) && screen_external_intensity <= 0.0) {
+        return (false, state.fog_eye_density)
+    }
+    if frame_index != state.last_frame_index {
+        let distance = camera_position.i * plane_normal.i + camera_position.j * plane_normal.j +
+            camera_position.k * plane_normal.k - plane_d
+        let mut_z = screen.start_distance_from_fog_plane
+        let base_z = -planar_maximum_depth
+        if mut_z == base_z { mut_z = 0.0001 - planar_maximum_depth }
+        let density = if (runtime_flags & RASTERIZER_FOG_FLAG_USE_FIXED_DENSITY) != 0 {
+            screen_external_intensity
+        } else {
+            rasterizer_fog_pin((distance - mut_z) / (base_z - mut_z), 0.0, 1.0)
+        }
+        state.fog_eye_density = density
+        if density > 0.0 { state.screen_active = true }
+        state.last_frame_index = frame_index
+    }
+    (state.screen_active, state.fog_eye_density)
+}
+
+pub fn rasterizer_environment_fog_screen_wind_get_vector(
+    wind: RasterizerFogScreenWind, dt: f32
+) -> RasterizerFogVector3 {
+    RasterizerFogVector3 {
+        i: wind.magnitude * wind.direction.i * dt,
+        j: wind.direction.j * wind.magnitude * dt,
+        k: 0.0,
+    }
+}
+
+pub fn rasterizer_environment_fog_screen_wind_update(
+    mut wind: RasterizerFogScreenWind,
+    screen: RasterizerFogScreen,
+    frame_time: f32,
+    random_fraction: f32,
+    random_negative: bool,
+    random_velocity: f32,
+    random_period: f32
+) -> RasterizerFogScreenWind {
+    if screen.wind_velocity.upper > 0.0 {
+        let weight = 1.0 - screen.wind_acceleration_weight
+        let acceleration_weight = screen.wind_acceleration_weight
+        wind.direction.i = wind.direction.i * weight + wind.target_direction.i * acceleration_weight
+        wind.direction.j = wind.direction.j * weight + wind.target_direction.j * acceleration_weight
+        let len_sq = wind.direction.i * wind.direction.i + wind.direction.j * wind.direction.j
+        if len_sq == 0.0 {
+            wind.direction.i = 1.0
+            wind.direction.j = 0.0
+        } else {
+            let inv = 1.0 / std.f64.sqrt(len_sq.to_f64()).to_f32()
+            wind.direction.i *= inv
+            wind.direction.j *= inv
+        }
+        wind.magnitude = wind.magnitude + (wind.target_magnitude - wind.magnitude) * acceleration_weight
+        if frame_time - wind.change_time >= wind.change_period {
+            let turn_weight = std.f64.pow(random_fraction.to_f64(),
+                (1.0 - screen.wind_perpendicular_weight).to_f64()).to_f32()
+            let sign = if random_negative { -1.0 } else { 1.0 }
+            let px = -wind.direction.j * sign * turn_weight
+            let py = wind.direction.i * sign * turn_weight
+            wind.target_direction.i = wind.direction.i * (1.0 - turn_weight) + px
+            wind.target_direction.j = wind.direction.j * (1.0 - turn_weight) + py
+            let target_len_sq = wind.target_direction.i * wind.target_direction.i +
+                wind.target_direction.j * wind.target_direction.j
+            if target_len_sq == 0.0 {
+                wind.target_direction.i = 1.0
+                wind.target_direction.j = 0.0
+            } else {
+                let inv = 1.0 / std.f64.sqrt(target_len_sq.to_f64()).to_f32()
+                wind.target_direction.i *= inv
+                wind.target_direction.j *= inv
+            }
+            wind.target_magnitude = random_velocity
+            wind.change_time = frame_time
+            wind.change_period = random_period
+        }
+    }
+    wind
+}
+
+fn rasterizer_fog_clamp8(v: f32) -> u32 {
+    if v <= 0.0 { 0 } else if v >= 1.0 { 255 } else { (v * 255.0 + 0.5).to_u32() }
+}
+
+fn rasterizer_fog_alpha_intensity_pixel32(alpha: f32, intensity: f32) -> u32 {
+    let a = rasterizer_fog_clamp8(alpha)
+    let i = rasterizer_fog_clamp8(intensity)
+    (a << 24) | (i << 16) | (i << 8) | i
+}
+
+fn rasterizer_fog_a_rgb_pixel32(alpha: f32, color: RasterizerFogRgb) -> u32 {
+    (rasterizer_fog_clamp8(alpha) << 24) |
+        (rasterizer_fog_clamp8(color.red) << 16) |
+        (rasterizer_fog_clamp8(color.green) << 8) |
+        rasterizer_fog_clamp8(color.blue)
+}
+
+fn rasterizer_fog_rgb_pixel32(color: RasterizerFogRgb) -> u32 {
+    (rasterizer_fog_clamp8(color.red) << 16) |
+        (rasterizer_fog_clamp8(color.green) << 8) |
+        rasterizer_fog_clamp8(color.blue)
+}
+
+pub fn rasterizer_environment_fog_begin(
+    mut state: RasterizerFogState,
+    drawing_mode_normal: bool, draw_fog: bool,
+    camera_position: RasterizerFogVector3,
+    plane_normal: RasterizerFogVector3, plane_d: f32,
+    atmosphere_max_distance: f32, planar_max_depth: f32,
+    fog_definition_flags: u16,
+    atmosphere_max_density: f32, planar_max_density: f32,
+    atmosphere_color: RasterizerFogRgb, planar_color: RasterizerFogRgb
+) -> RasterizerFogBeginPlan {
+    let plan = RasterizerFogBeginPlan {
+        active: false, atmospheric_eye_density: 0.0, planar_eye_density: 0.0,
+        atmosphere_dominant_warning: false, texture_stage_0_direct: false,
+        texture_stage_1_direct: false, address_clamp: false, filter_linear: false,
+        cull_counterclockwise: false, color_write_mask: 0,
+        alpha_blend_enabled: false, blend_source_one: false,
+        blend_dest_inv_src_alpha: false, alpha_test_enabled: false,
+        alpha_reference: 0, z_test: false, z_compare_equal: false,
+        z_write: false, zbias: 0, pixel_shader: rasterizer_fog_pixel_shader_empty(),
+    }
+    if !drawing_mode_normal || !draw_fog { return plan }
+    let distance = camera_position.i * plane_normal.i + camera_position.j * plane_normal.j +
+        camera_position.k * plane_normal.k - plane_d
+    let mut_atm = rasterizer_fog_pin(distance / atmosphere_max_distance, 0.0, 1.0)
+    let mut_planar = rasterizer_fog_pin(-(distance / planar_max_depth), 0.0, 1.0)
+    let mut_warn = false
+    if (fog_definition_flags & RASTERIZER_FOG_FLAG_ATMOSPHERE_DOMINANT) != 0 {
+        mut_atm = 1.0
+        if distance < -0.3 && state.atmosphere_warning_count < RASTERIZER_FOG_MAX_ATMOSPHERE_WARNINGS {
+            mut_warn = true
+            state.atmosphere_warning_count += 1
+        }
+    }
+    let ps = RasterizerFogPixelShaderRecipe {
+        texture_modes: 0x21, combiner_count: 0x11002,
+        constant_0: [0; 8], constant_1: [0; 8],
+        alpha_inputs: [0x02191209, 0x283C311C],
+        alpha_outputs: [0xC00, 0xCD],
+        rgb_inputs: [0x11180118, 0x0108021C],
+        rgb_outputs: [0x48, 0xCD],
+        final_combiner_inputs_abcd: 0x0C3D000F,
+        final_combiner_inputs_efg: 0x0D243C00,
+    }
+    let c0 = rasterizer_fog_alpha_intensity_pixel32(
+        atmosphere_max_density * mut_atm, atmosphere_max_density)
+    let c1 = rasterizer_fog_alpha_intensity_pixel32(
+        planar_max_density * mut_planar, (1.0 - mut_planar) * planar_max_density)
+    let c0_1 = rasterizer_fog_a_rgb_pixel32(mut_atm, atmosphere_color)
+    let c1_1 = rasterizer_fog_rgb_pixel32(planar_color)
+    ps.constant_0[0] = c0
+    ps.constant_1[0] = c1
+    ps.constant_0[1] = c0_1
+    ps.constant_1[1] = c1_1
+    RasterizerFogBeginPlan {
+        active: true, atmospheric_eye_density: mut_atm,
+        planar_eye_density: mut_planar,
+        atmosphere_dominant_warning: mut_warn,
+        texture_stage_0_direct: true, texture_stage_1_direct: true,
+        address_clamp: true, filter_linear: true,
+        cull_counterclockwise: true, color_write_mask: 7,
+        alpha_blend_enabled: true, blend_source_one: true,
+        blend_dest_inv_src_alpha: true, alpha_test_enabled: true,
+        alpha_reference: 0, z_test: true, z_compare_equal: true,
+        z_write: false, zbias: 0, pixel_shader: ps,
+    }
+}
+
+pub fn rasterizer_environment_fog_draw(
+    drawing_mode_normal: bool, draw_fog: bool,
+    shader_type: i16, shader_permutation_index: i16,
+    dynamic_triangle_buffer_index: i32, first_triangle_index: i32,
+    triangle_count: i32, vertex_type: i16, statistics_mode: bool
+) -> RasterizerFogDrawPlan {
+    let plan = RasterizerFogDrawPlan {
+        draw: false, shader_type: shader_type,
+        vertex_shader_index: RASTERIZER_FOG_VERTEX_SHADER_ENVIRONMENT_FOG,
+        vertex_type: vertex_type, shader_permutation_index: shader_permutation_index,
+        dynamic_triangle_buffer_index: dynamic_triangle_buffer_index,
+        first_triangle_index: first_triangle_index, triangle_count: triangle_count,
+        environment_fog_dynamic_draw_count_inc: false,
+    }
+    if !drawing_mode_normal || !draw_fog || shader_type != RASTERIZER_FOG_SHADER_TYPE_ENVIRONMENT {
+        return plan
+    }
+    plan.draw = true
+    plan.environment_fog_dynamic_draw_count_inc = statistics_mode
+    plan
+}
+
+pub fn rasterizer_environment_fog_screen_model_begin(
+    mut state: RasterizerFogState,
+    active: bool,
+    params: RasterizerFogModelParameters,
+    camera_position: RasterizerFogVector3,
+    camera_forward: RasterizerFogVector3,
+    screen_far_distance: f32,
+    statistics_mode: bool
+) -> RasterizerFogScreenModelPlan {
+    let plan = RasterizerFogScreenModelPlan {
+        active: active, admit: false,
+        environment_fog_screen_model_count_inc: false,
+        base_map_scale: params.base_map_scale, first_person: false,
+        node_matrix_count: params.node_matrix_count, opaque_model_count: state.opaque_model_count,
+        too_many_opaque_models: false,
+    }
+    if !active { return plan }
+    let dx = camera_position.i - params.centroid.i
+    let dy = camera_position.j - params.centroid.j
+    let dz = camera_position.k - params.centroid.k
+    let camera_relative_dot = dx * camera_forward.i + dy * camera_forward.j + dz * camera_forward.k
+    if camera_relative_dot < screen_far_distance {
+        state.model_present = true
+        state.model_parameters_cached = false
+        plan.active = true
+        plan.admit = true
+        plan.first_person = (params.geometry_flags & (1u32 << 7)) != 0
+        plan.environment_fog_screen_model_count_inc = statistics_mode
+    }
+    plan
+}
+
+pub fn rasterizer_environment_fog_screen_model_submit(
+    mut state: RasterizerFogState,
+    model: RasterizerFogModelParameters,
+    drawing_mode_normal: bool,
+    draw_fog_screen: bool,
+    first_person: bool
+) -> RasterizerFogScreenModelPlan {
+    let plan = RasterizerFogScreenModelPlan {
+        active: false, admit: false, environment_fog_screen_model_count_inc: false,
+        base_map_scale: model.base_map_scale, first_person: first_person,
+        node_matrix_count: model.node_matrix_count,
+        opaque_model_count: state.opaque_model_count, too_many_opaque_models: false,
+    }
+    if !drawing_mode_normal || !draw_fog_screen { return plan }
+    if state.opaque_model_count < RASTERIZER_FOG_MAX_OPAQUE_MODELS {
+        state.opaque_model_count += 1
+        plan.opaque_model_count = state.opaque_model_count
+        plan.admit = true
+        plan.first_person = first_person
+        model_parameters_cached_placeholder(mut state)
+    } else if !state.too_many_opaque_models_reported {
+        state.too_many_opaque_models_reported = true
+        plan.too_many_opaque_models = true
+    }
+    plan
+}
+
+fn model_parameters_cached_placeholder(mut state: RasterizerFogState) {
+    state.model_present = true
+    state.model_parameters_cached = true
+}
+
+pub fn rasterizer_environment_fog_screen_model_end(mut state: RasterizerFogState) {
+    state.model_present = false
+}
+
+pub fn rasterizer_environment_fog_screen_begin(
+    mut state: RasterizerFogState,
+    pass: i16, active: bool, screen: RasterizerFogScreen,
+    window_index: i32, viewport_width: i16, viewport_height: i16,
+    vertical_field_of_view: f32, draw_first_pass: bool
+) -> RasterizerFogScreenBeginPlan {
+    let plan = RasterizerFogScreenBeginPlan {
+        active: false, pass: pass, layer_count: screen.layer_count,
+        eye_density: state.fog_eye_density, layer_spacing: 0.0,
+        inverse_depth: 0.0, aspect_ratio: 0.0, projection_scale: 0.0,
+        screen_constants: [0.0; 20], fog_screen_flag: false,
+        fog_screen_model_flag: false, rotation: 0.0, base_z: 0.0,
+    }
+    if pass < 0 || pass > 1 || !active || state.fog_eye_density <= 0.0 ||
+        window_index < 0 || window_index >= 4 || viewport_width <= 0 || viewport_height <= 0 {
+        state.local_fog_pass = pass
+        return plan
+    }
+    state.local_fog_pass = pass
+    let range = screen.far_distance - screen.near_distance
+    let layer_spacing = range / screen.layer_count.to_f32()
+    let inverse_depth = if range != 0.0 { 1.0 / range } else { 0.0 }
+    let aspect = viewport_height.to_f32() / viewport_width.to_f32()
+    let projection_scale = screen.map_scale * 0.5 /
+        (std.f64.tan(vertical_field_of_view.to_f64() * 0.5).to_f32() *
+         screen.far_distance * aspect)
+    let constants: [f32; 20] = [0.0; 20]
+    constants[0] = 2.0 / viewport_width.to_f32()
+    constants[3] = -1.0 - 1.0 / viewport_width.to_f32()
+    constants[5] = -2.0 / viewport_height.to_f32()
+    constants[7] = 1.0 + 1.0 / viewport_height.to_f32()
+    constants[11] = 0.5
+    constants[15] = 1.0
+    constants[19] = 1.0
+    let win = state.windows[window_index.to_u64()]
+    if state.fog_screen_first_time {
+        state.fog_screen_first_time = false
+        win.animation_index = 0
+        win.rotation = 0.0
+        win.base_z = 0.0
+    }
+    if draw_first_pass {
+        state.local_fog_screen_flag = true
+    }
+    RasterizerFogScreenBeginPlan {
+        active: true, pass: pass, layer_count: screen.layer_count,
+        eye_density: state.fog_eye_density, layer_spacing: layer_spacing,
+        inverse_depth: inverse_depth, aspect_ratio: aspect,
+        projection_scale: projection_scale, screen_constants: constants,
+        fog_screen_flag: state.local_fog_screen_flag,
+        fog_screen_model_flag: state.local_fog_screen_model_flag,
+        rotation: win.rotation, base_z: win.base_z,
+    }
+}
+
+pub fn rasterizer_environment_fog_screen_draw(
+    active: bool, pass: i16, fog_screen_flag: bool,
+    shader_permutation_index: i16, dynamic_triangle_buffer_index: i32,
+    first_triangle_index: i32, triangle_count: i32, vertex_type: i16,
+    statistics_mode: bool
+) -> RasterizerFogDrawPlan {
+    let plan = RasterizerFogDrawPlan {
+        draw: false, shader_type: RASTERIZER_FOG_SHADER_TYPE_ENVIRONMENT,
+        vertex_shader_index: RASTERIZER_FOG_VERTEX_SHADER_ENVIRONMENT_FOG_SCREEN,
+        vertex_type: vertex_type, shader_permutation_index: shader_permutation_index,
+        dynamic_triangle_buffer_index: dynamic_triangle_buffer_index,
+        first_triangle_index: first_triangle_index, triangle_count: triangle_count,
+        environment_fog_dynamic_draw_count_inc: false,
+    }
+    if !active || (pass != 0 && pass != 1) || !fog_screen_flag { return plan }
+    plan.draw = true
+    plan.environment_fog_dynamic_draw_count_inc = statistics_mode
+    plan
+}
+
+pub fn rasterizer_environment_fog_screen_end(
+    mut state: RasterizerFogState, active: bool, window_index: i32, layer_count: i16
+) -> u16 {
+    if active && window_index >= 0 && window_index < 4 && layer_count > 0 {
+        let old = state.windows[window_index.to_u64()].animation_index
+        state.windows[window_index.to_u64()].animation_index = ((old.to_i32() + 1) % layer_count.to_i32()).to_u16()
+        state.local_fog_screen_flag = false
+        state.local_fog_screen_model_flag = false
+        old
+    } else {
+        state.local_fog_screen_flag = false
+        state.local_fog_screen_model_flag = false
+        0
+    }
+}
+
+test "environment fog begin and screen activation policies match source" {
+    let state = rasterizer_fog_state_empty()
+    assert rasterizer_environment_fog_screen_initialize(mut state, true)
+    let camera = RasterizerFogVector3 { i: 0.0, j: 0.0, k: 0.0 }
+    let normal = RasterizerFogVector3 { i: 1.0, j: 0.0, k: 0.0 }
+    let color = RasterizerFogRgb { red: 0.5, green: 0.5, blue: 0.5 }
+    let begin = rasterizer_environment_fog_begin(mut state, true, true,
+        camera, normal, -10.0, 20.0, 10.0, 0, 0.5, 0.5, color, color)
+    assert begin.active && begin.atmospheric_eye_density == 0.5
+    assert begin.planar_eye_density == 0.0
+    assert begin.pixel_shader.texture_modes == 0x21
+    let screen = RasterizerFogScreen {
+        flags: 0, layer_count: 2, near_distance: 1.0, far_distance: 9.0,
+        near_density: 0.1, far_density: 0.5, start_distance_from_fog_plane: 1.0,
+        color: 0xffffffff, rotation_multiplier: 1.0, strafing_multiplier: 1.0,
+        zoom_multiplier: 1.0, map_scale: 1.0, map_index: 1, animation_period: 1.0,
+        wind_velocity: RasterizerFogBounds { lower: 0.0, upper: 1.0 },
+        wind_period: RasterizerFogBounds { lower: 0.5, upper: 1.5 },
+        wind_acceleration_weight: 0.5, wind_perpendicular_weight: 0.5,
+    }
+    let (active, density) = rasterizer_environment_fog_screen_is_active(mut state,
+        true, screen, true, true, true, camera, normal, 0.0, 10.0, 0, 0.0, 1)
+    assert active && density > 0.0
+    let wind_input = state.windows[0].wind
+    let win = rasterizer_environment_fog_screen_wind_update(
+        mut wind_input, screen, 2.0, 0.5, false, 0.5, 1.0)
+    assert win.target_magnitude == 0.5
+    let model = RasterizerFogModelParameters {
+        centroid: RasterizerFogVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        base_map_scale: RasterizerFogVector2 { i: 1.0, j: 1.0 },
+        geometry_flags: 0, node_matrix_count: 2,
+    }
+    let advance = RasterizerFogModelParameters {
+        centroid: RasterizerFogVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        base_map_scale: RasterizerFogVector2 { i: 1.0, j: 1.0 },
+        geometry_flags: 1u32 << 7, node_matrix_count: 2,
+    }
+    let model_plan = rasterizer_environment_fog_screen_model_begin(mut state, true,
+        advance, camera, RasterizerFogVector3 { i: 1.0, j: 0.0, k: 0.0 }, 9.0, false)
+    assert model_plan.admit && model_plan.first_person
+    let submit = rasterizer_environment_fog_screen_model_submit(mut state, model,
+        true, true, true)
+    assert submit.admit && submit.first_person && submit.opaque_model_count == 1
+    let draw = rasterizer_environment_fog_screen_draw(true, 0, true, 3, 2, 0, 4, 5, false)
+    assert draw.draw && draw.vertex_shader_index == 8
+    let after = rasterizer_environment_fog_screen_end(mut state, true, 0, 2)
+    assert after == 0 && state.windows[0].animation_index == 1
+}

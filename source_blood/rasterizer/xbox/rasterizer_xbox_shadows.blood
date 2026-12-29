@@ -1,0 +1,461 @@
+namespace chupa.halo
+
+// Typed Xbox environment-shadow policy (port of
+// source/rasterizer/xbox/rasterizer_xbox_shadows.c). Matrices, shadow
+// colors and casters are caller-owned projections; device targets, texture
+// binds, shaders and draw submission are explicit plan records.
+
+pub const RASTERIZER_SHADOW_TARGET_PRIMARY: i16 = 0
+pub const RASTERIZER_SHADOW_STENCIL_NONE: i16 = 0
+pub const RASTERIZER_SHADOW_STENCIL_REJECT: i16 = 2
+pub const RASTERIZER_SHADOW_SHADER_TYPE_MODEL: i16 = 4
+pub const RASTERIZER_SHADOW_MODEL_FLAG_TWO_SIDED: u16 = 2
+pub const RASTERIZER_SHADOW_MODEL_FLAG_NOT_ALPHA_TESTED: u16 = 4
+pub const RASTERIZER_SHADOW_CONVOLUTION_SHADER_INDEX: i16 = 0x26
+pub const RASTERIZER_SHADOW_VERTEX_SHADER_INDEX: i16 = 0x1d
+pub const RASTERIZER_SHADOW_MODEL_VERTEX_SHADER_INDEX: i16 = 0x27
+
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowVector3 { i: f32, j: f32, k: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowPoint3 { x: f32, y: f32, z: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowRgb { red: f32, green: f32, blue: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowMatrix4x3 {
+    forward: RasterizerShadowVector3,
+    left: RasterizerShadowVector3,
+    up: RasterizerShadowVector3,
+    position: RasterizerShadowPoint3,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowPixelShaderRecipe {
+    texture_modes: u32,
+    combiner_count: u32,
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+    alpha_inputs: [u32; 1],
+    alpha_outputs: [u32; 1],
+    rgb_inputs: [u32; 1],
+    rgb_outputs: [u32; 1],
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowState {
+    shadow_color: RasterizerShadowRgb,
+    object_bounding_radius: f32,
+    shadow_matrix: RasterizerShadowMatrix4x3,
+    parameters_present: bool,
+    shadow_setup: bool,
+    shadow_used: bool,
+    shadow_restored: bool,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowBeginPlan {
+    active: bool,
+    bounding_radius: f32,
+    inverse_radius: f32,
+    cull_counterclockwise: bool,
+    color_write_mask: u32,
+    alpha_blend_enabled: bool,
+    alpha_test_enabled: bool,
+    alpha_reference: u8,
+    z_enabled: bool,
+    zbias: i32,
+    pixel_shader: RasterizerShadowPixelShaderRecipe,
+    vertex_constants: [f32; 20],
+    target_index: i16,
+    stencil_mode: i16,
+    shadow_count_inc: bool,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowModelDrawPlan {
+    draw: bool,
+    cull_counterclockwise: bool,
+    alpha_test_enabled: bool,
+    texture_modes: u32,
+    texture_group_index: i32,
+    bitmap_index: i16,
+    address_wrap: bool,
+    filter_linear: bool,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    vertex_shader_permutation: i16,
+    detail_map_scale: f32,
+    detail_map_v_scale: f32,
+    triangle_count: i32,
+    model_shadow_count: bool,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowConvolvePlan {
+    active: bool,
+    map_scale: i32,
+    stage_count: i16,
+    address_border: bool,
+    filter_linear: bool,
+    mip_point: bool,
+    cull_counterclockwise: bool,
+    color_write_mask: u32,
+    alpha_blend_enabled: bool,
+    alpha_test_enabled: bool,
+    z_enabled: bool,
+    zbias: i32,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    vertex_shader_permutation: i16,
+    vertex_constants: [f32; 32],
+    pixel_shader: RasterizerShadowPixelShaderRecipe,
+    destination_target: i16,
+    quad_positions: [[f32; 2]; 4],
+    extra_passes: i32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowConvolvePassPlan {
+    source_target: i16,
+    destination_target: i16,
+    vertex_constants: [f32; 32],
+    quad_positions: [[f32; 2]; 4],
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerShadowReceiverPlan {
+    active: bool,
+    restored_shadow_target: bool,
+    need_convolve: bool,
+    texture_stage_boundaries: bool,
+    texture_stage_linear: bool,
+    texture_stage_mip_linear: bool,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    vertex_shader_permutation: i16,
+    receiver_constants: [f32; 20],
+    shadow_color_pixel: u32,
+    convolved_target: i16,
+}
+
+pub fn rasterizer_shadow_pixel_shader_empty() -> RasterizerShadowPixelShaderRecipe {
+    RasterizerShadowPixelShaderRecipe {
+        texture_modes: 0, combiner_count: 0, final_combiner_inputs_abcd: 0,
+        final_combiner_inputs_efg: 0, alpha_inputs: [0], alpha_outputs: [0],
+        rgb_inputs: [0], rgb_outputs: [0],
+    }
+}
+
+pub fn rasterizer_shadow_state_empty() -> RasterizerShadowState {
+    RasterizerShadowState {
+        shadow_color: RasterizerShadowRgb { red: 0.0, green: 0.0, blue: 0.0 },
+        object_bounding_radius: 0.0,
+        shadow_matrix: RasterizerShadowMatrix4x3 {
+            forward: RasterizerShadowVector3 { i: 1.0, j: 0.0, k: 0.0 },
+            left: RasterizerShadowVector3 { i: 0.0, j: 1.0, k: 0.0 },
+            up: RasterizerShadowVector3 { i: 0.0, j: 0.0, k: 1.0 },
+            position: RasterizerShadowPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        },
+        parameters_present: false, shadow_setup: false, shadow_used: false,
+        shadow_restored: true,
+    }
+}
+
+fn shadow_dot(a: RasterizerShadowVector3, b: RasterizerShadowVector3) -> f32 {
+    a.i * b.i + a.j * b.j + a.k * b.k
+}
+
+fn shadow_dot_position(a: RasterizerShadowVector3, p: RasterizerShadowPoint3) -> f32 {
+    a.i * p.x + a.j * p.y + a.k * p.z
+}
+
+pub fn rasterizer_environment_shadows_begin() -> bool { true }
+
+pub fn rasterizer_environment_shadow_begin(
+    mut state: RasterizerShadowState,
+    object_index: i32,
+    target_primary: bool,
+    draw_environment_shadows: bool,
+    shadow_matrix: RasterizerShadowMatrix4x3,
+    shadow_color: RasterizerShadowRgb,
+    object_bounding_radius: f32,
+    statistics_mode: bool
+) -> (bool, f32, RasterizerShadowBeginPlan) {
+    let plan = RasterizerShadowBeginPlan {
+        active: false, bounding_radius: object_bounding_radius,
+        inverse_radius: 0.0, cull_counterclockwise: true,
+        color_write_mask: 0, alpha_blend_enabled: false,
+        alpha_test_enabled: false, alpha_reference: 0, z_enabled: false,
+        zbias: 0, pixel_shader: rasterizer_shadow_pixel_shader_empty(),
+        vertex_constants: [0.0; 20], target_index: 0,
+        stencil_mode: 0, shadow_count_inc: false,
+    }
+    if !target_primary || !draw_environment_shadows || object_bounding_radius <= 0.0 {
+        return (true, object_bounding_radius, plan)
+    }
+    let inverse_radius = 1.0 / object_bounding_radius
+    let constants: [f32; 20] = [0.0; 20]
+    constants[0] = inverse_radius * shadow_matrix.forward.i
+    constants[1] = inverse_radius * shadow_matrix.forward.j
+    constants[2] = inverse_radius * shadow_matrix.forward.k
+    constants[3] = -inverse_radius * shadow_dot_position(shadow_matrix.forward, shadow_matrix.position)
+    constants[4] = inverse_radius * shadow_matrix.left.i
+    constants[5] = inverse_radius * shadow_matrix.left.j
+    constants[6] = inverse_radius * shadow_matrix.left.k
+    constants[7] = -inverse_radius * shadow_dot_position(shadow_matrix.left, shadow_matrix.position)
+    constants[11] = 0.5
+    constants[15] = 1.0
+    let pixel = RasterizerShadowPixelShaderRecipe {
+        texture_modes: 1, combiner_count: 1,
+        final_combiner_inputs_abcd: 0x20,
+        final_combiner_inputs_efg: 0x1800,
+        alpha_inputs: [0], alpha_outputs: [0], rgb_inputs: [0], rgb_outputs: [0],
+    }
+    state.shadow_matrix = shadow_matrix
+    state.shadow_color = shadow_color
+    state.object_bounding_radius = object_bounding_radius
+    state.parameters_present = false
+    state.shadow_setup = false
+    state.shadow_used = false
+    state.shadow_restored = false
+    let apply_plan = RasterizerShadowBeginPlan {
+        active: true, bounding_radius: object_bounding_radius,
+        inverse_radius: inverse_radius, cull_counterclockwise: true,
+        color_write_mask: 7, alpha_blend_enabled: false,
+        alpha_test_enabled: true, alpha_reference: 0x7f, z_enabled: false,
+        zbias: 0, pixel_shader: pixel, vertex_constants: constants,
+        target_index: 2, stencil_mode: 0,
+        shadow_count_inc: statistics_mode,
+    }
+    (true, object_bounding_radius, apply_plan)
+}
+
+pub fn rasterizer_environment_shadow_model_begin(
+    mut state: RasterizerShadowState, active_pass: bool, statistics_mode: bool
+) -> (bool, bool) {
+    if !active_pass { return (false, false) }
+    state.parameters_present = true
+    state.shadow_used = true
+    (true, statistics_mode)
+}
+
+pub fn rasterizer_environment_shadow_model_end(mut state: RasterizerShadowState) {
+    state.parameters_present = false
+}
+
+pub fn rasterizer_environment_shadow_model_draw(
+    state: RasterizerShadowState,
+    target_primary: bool, draw_environment_shadows: bool,
+    shader_type: i16, model_flags: u16, bitmap_index: i16,
+    base_map_index: i32, triangle_count: i32, statistics_mode: bool
+) -> RasterizerShadowModelDrawPlan {
+    let plan = RasterizerShadowModelDrawPlan {
+        draw: false, cull_counterclockwise: true, alpha_test_enabled: true,
+        texture_modes: 1, texture_group_index: base_map_index,
+        bitmap_index: bitmap_index, address_wrap: true, filter_linear: true,
+        vertex_shader_index: RASTERIZER_SHADOW_MODEL_VERTEX_SHADER_INDEX,
+        vertex_shader_type: 0, vertex_shader_permutation: 0,
+        detail_map_scale: 0.0, detail_map_v_scale: 0.0, triangle_count: triangle_count,
+        model_shadow_count: false,
+    }
+    if !target_primary || !draw_environment_shadows ||
+        shader_type != RASTERIZER_SHADOW_SHADER_TYPE_MODEL ||
+        !state.parameters_present {
+        return plan
+    }
+    plan.draw = true
+    plan.cull_counterclockwise = (model_flags & RASTERIZER_SHADOW_MODEL_FLAG_TWO_SIDED) == 0
+    plan.alpha_test_enabled = (model_flags & RASTERIZER_SHADOW_MODEL_FLAG_NOT_ALPHA_TESTED) == 0
+    if (model_flags & RASTERIZER_SHADOW_MODEL_FLAG_NOT_ALPHA_TESTED) != 0 {
+        plan.texture_modes = 0
+    } else {
+        plan.texture_modes = 1
+    }
+    plan.model_shadow_count = statistics_mode
+    plan
+}
+
+pub fn rasterizer_environment_shadow_end(
+    mut state: RasterizerShadowState,
+    target_primary: bool, draw_environment_shadows: bool,
+    editor_shadow_enabled: bool
+) -> (bool, bool) {
+    if !target_primary || !draw_environment_shadows { return (false, false) }
+    let empty_warning = !state.shadow_used && editor_shadow_enabled
+    if !state.shadow_restored {
+        state.shadow_restored = true
+    }
+    (empty_warning, false)
+}
+
+pub fn shadow_receiver_projection(
+    shadow_matrix: RasterizerShadowMatrix4x3, object_bounding_radius: f32
+) -> [f32; 20] {
+    let inverse_radius = 1.0 / object_bounding_radius
+    let inverse_radius_quarter = 1.0 / (object_bounding_radius * 4.0)
+    let inverse_radius_double = 1.0 / (object_bounding_radius * 0.5)
+    let position_dot_up = shadow_dot_position(shadow_matrix.up, shadow_matrix.position)
+    let v: [f32; 20] = [0.0; 20]
+    v[0] = shadow_matrix.forward.i * inverse_radius * 0.5
+    v[1] = shadow_matrix.forward.j * inverse_radius * 0.5
+    v[2] = shadow_matrix.forward.k * inverse_radius * 0.5
+    v[3] = (1.0 - shadow_dot_position(shadow_matrix.forward, shadow_matrix.position) * inverse_radius) * 0.5
+    v[4] = shadow_matrix.left.i * inverse_radius * -0.5
+    v[5] = shadow_matrix.left.j * inverse_radius * -0.5
+    v[6] = shadow_matrix.left.k * inverse_radius * -0.5
+    v[7] = (shadow_dot_position(shadow_matrix.left, shadow_matrix.position) * inverse_radius + 1.0) * 0.5
+    v[8] = shadow_matrix.up.i * inverse_radius_quarter
+    v[9] = shadow_matrix.up.j * inverse_radius_quarter
+    v[10] = shadow_matrix.up.k * inverse_radius_quarter
+    v[11] = -(position_dot_up * inverse_radius_quarter)
+    v[12] = -(shadow_matrix.up.i * inverse_radius_double)
+    v[13] = -(shadow_matrix.up.j * inverse_radius_double)
+    v[14] = -(shadow_matrix.up.k * inverse_radius_double)
+    v[15] = position_dot_up * inverse_radius_double
+    v[16] = shadow_matrix.up.i
+    v[17] = shadow_matrix.up.j
+    v[18] = shadow_matrix.up.k
+    v[19] = 0.0
+    v
+}
+
+pub fn rasterizer_shadow_convolve(
+    draw_environment_shadows: bool, convolution_enabled: bool,
+    map_scale: i32
+) -> RasterizerShadowConvolvePlan {
+    let plan = RasterizerShadowConvolvePlan {
+        active: false, map_scale: map_scale, stage_count: 4,
+        address_border: true, filter_linear: true, mip_point: true,
+        cull_counterclockwise: true, color_write_mask: 7,
+        alpha_blend_enabled: false, alpha_test_enabled: false,
+        z_enabled: false, zbias: 0,
+        vertex_shader_index: RASTERIZER_SHADOW_CONVOLUTION_SHADER_INDEX,
+        vertex_shader_type: 8, vertex_shader_permutation: 0,
+        vertex_constants: [0.0; 32],
+        pixel_shader: rasterizer_shadow_pixel_shader_empty(),
+        destination_target: 3,
+        quad_positions: [[-1.0078125, 1.0078125], [0.9921875, 1.0078125],
+            [0.9921875, -0.9921875], [-1.0078125, -0.9921875]],
+        extra_passes: 0,
+    }
+    if !draw_environment_shadows || !convolution_enabled { return plan }
+    let scale = if map_scale > 1 { map_scale } else { 1 }
+    let c: [f32; 32] = [0.0; 32]
+    c[0] = 1.0; c[3] = -0.00390625
+    c[5] = 1.0; c[7] = -0.00390625
+    c[8] = 1.0; c[11] = 0.00390625
+    c[13] = 1.0; c[15] = 0.00390625
+    c[16] = 1.0; c[19] = -0.00390625
+    c[21] = 1.0; c[23] = 0.00390625
+    c[24] = 1.0; c[27] = 0.00390625
+    c[29] = 1.0; c[31] = -0.00390625
+    if scale > 1 {
+        let distance: i32 = 0
+        while distance < 8 {
+            c[(distance * 4 + 3).to_u64()] = c[(distance * 4 + 3).to_u64()] / scale.to_f32()
+            distance += 1
+        }
+    }
+    let ps = RasterizerShadowPixelShaderRecipe {
+        texture_modes: 0x00008421, combiner_count: 1,
+        final_combiner_inputs_abcd: 0x0C20001C,
+        final_combiner_inputs_efg: 0,
+        alpha_inputs: [0x08A009A0], alpha_outputs: [0x00030C00],
+        rgb_inputs: [0x0AA00BA0], rgb_outputs: [0x00030C00],
+    }
+    let extra_passes = if scale > 1 { 2 * ((scale - 1) / 2 + 1) } else { 0 }
+    RasterizerShadowConvolvePlan {
+        active: true, map_scale: scale, stage_count: 4,
+        address_border: true, filter_linear: true, mip_point: true,
+        cull_counterclockwise: true, color_write_mask: 7,
+        alpha_blend_enabled: false, alpha_test_enabled: false,
+        z_enabled: false, zbias: 0,
+        vertex_shader_index: RASTERIZER_SHADOW_CONVOLUTION_SHADER_INDEX,
+        vertex_shader_type: 8, vertex_shader_permutation: 0,
+        vertex_constants: c, pixel_shader: ps, destination_target: 3,
+        quad_positions: plan.quad_positions, extra_passes: extra_passes,
+    }
+}
+
+pub fn rasterizer_shadow_convolve_pass(
+    source_target: i16, destination_target: i16, offset: f32
+) -> RasterizerShadowConvolvePassPlan {
+    let c: [f32; 32] = [0.0; 32]
+    let stage: i32 = 0
+    while stage < 4 {
+        c[((stage * 2) * 4).to_u64()] = 1.0
+        c[((stage * 2 + 1) * 4 + 1).to_u64()] = 1.0
+        stage += 1
+    }
+    c[3] = -offset
+    c[7] = -offset
+    c[11] = offset
+    c[15] = offset
+    c[19] = -offset
+    c[23] = offset
+    c[27] = offset
+    c[31] = -offset
+    RasterizerShadowConvolvePassPlan {
+        source_target: source_target, destination_target: destination_target,
+        vertex_constants: c,
+        quad_positions: [[-1.0078125, 1.0078125], [0.9921875, 1.0078125],
+            [0.9921875, -0.9921875], [-1.0078125, -0.9921875]],
+    }
+}
+
+pub fn rasterizer_environment_shadow_draw(
+    mut state: RasterizerShadowState,
+    target_primary: bool, draw_environment_shadows: bool,
+    convolution_enabled: bool
+) -> RasterizerShadowReceiverPlan {
+    let plan = RasterizerShadowReceiverPlan {
+        active: false, restored_shadow_target: false, need_convolve: false,
+        texture_stage_boundaries: true, texture_stage_linear: true,
+        texture_stage_mip_linear: true,
+        vertex_shader_index: RASTERIZER_SHADOW_VERTEX_SHADER_INDEX,
+        vertex_shader_type: 8, vertex_shader_permutation: 0,
+        receiver_constants: [0.0; 20],
+        shadow_color_pixel: 0,
+        convolved_target: if convolution_enabled { 3 } else { 2 },
+    }
+    if !target_primary || !draw_environment_shadows { return plan }
+    plan.active = true
+    if !state.shadow_restored {
+        plan.need_convolve = convolution_enabled
+        state.shadow_restored = true
+        plan.restored_shadow_target = true
+    }
+    plan.receiver_constants = shadow_receiver_projection(state.shadow_matrix, state.object_bounding_radius)
+    let color = state.shadow_color
+    let r = if color.red <= 0.0 { 0 } else if color.red >= 1.0 { 255 } else { (color.red * 255.0 + 0.5).to_u32() }
+    let g = if color.green <= 0.0 { 0 } else if color.green >= 1.0 { 255 } else { (color.green * 255.0 + 0.5).to_u32() }
+    let b = if color.blue <= 0.0 { 0 } else if color.blue >= 1.0 { 255 } else { (color.blue * 255.0 + 0.5).to_u32() }
+    plan.shadow_color_pixel = (r << 16) | (g << 8) | b
+    plan
+}
+
+test "shadow begin builds inverse-radius constants and receiver projection" {
+    let state = rasterizer_shadow_state_empty()
+    let matrix = RasterizerShadowMatrix4x3 {
+        forward: RasterizerShadowVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        left: RasterizerShadowVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        up: RasterizerShadowVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        position: RasterizerShadowPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+    }
+    let color = RasterizerShadowRgb { red: 0.5, green: 0.25, blue: 0.0 }
+    let (ok, radius, plan) = rasterizer_environment_shadow_begin(
+        mut state, 7, true, true, matrix, color, 4.0, true)
+    assert ok && radius == 4.0 && plan.active
+    assert plan.inverse_radius == 0.25 && plan.alpha_reference == 0x7f
+    assert plan.vertex_constants[0] == 0.25 && plan.vertex_constants[11] == 0.5
+    assert plan.pixel_shader.texture_modes == 1
+    let (model_ok, stats) = rasterizer_environment_shadow_model_begin(mut state, true, true)
+    assert model_ok && stats && state.shadow_used
+    let draw = rasterizer_environment_shadow_model_draw(state, true, true, 4, 0, 3, 9, 12, true)
+    assert draw.draw && draw.cull_counterclockwise && draw.alpha_test_enabled
+    assert draw.texture_group_index == 9 && draw.triangle_count == 12
+    let receiver = rasterizer_environment_shadow_draw(mut state, true, true, true)
+    assert receiver.active && receiver.restored_shadow_target && receiver.need_convolve
+    assert receiver.convolved_target == 3
+    assert receiver.receiver_constants[0] == 0.125
+    let conv = rasterizer_shadow_convolve(true, true, 4)
+    assert conv.active && conv.vertex_shader_index == 0x26
+    assert conv.vertex_constants[3] == -0.00390625 / 4.0
+    assert conv.extra_passes == 4
+    let pass = rasterizer_shadow_convolve_pass(3, 2, 0.01)
+    assert pass.source_target == 3 && pass.destination_target == 2
+    assert pass.vertex_constants[3] == -0.01
+}

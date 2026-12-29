@@ -1,0 +1,275 @@
+namespace chupa.halo
+
+// Typed Xbox plasma-energy draw policy (port of
+// source/rasterizer/xbox/rasterizer_xbox_plasma_energy.c). The tag definition,
+// runtime parameters, time and vertex/shader settings are caller-owned typed
+// projections; the host submits the returned texture/constant recipe.
+
+pub const RASTERIZER_PLASMA_ENERGY_RUNTIME_COLORS: i32 = 4
+pub const RASTERIZER_PLASMA_ENERGY_VERTEX_CONSTANTS: i32 = 6
+pub const RASTERIZER_PLASMA_ENERGY_COLOR_CONSTANTS: i32 = 3
+
+@repr(C) @derive(Copy)
+pub struct RasterizerPlasmaColor {
+    red: f32, green: f32, blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerPlasmaVector3 {
+    i: f32, j: f32, k: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerPlasmaRuntimeParameters {
+    colors_present: bool,
+    colors: [RasterizerPlasmaColor; 4],
+    exponents_present: bool,
+    exponents: [f32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct ShaderTransparentPlasmaDefinition {
+    intensity_exponent_source: i16,
+    intensity_exponent: f32,
+    offset_exponent_source: i16,
+    offset_amount: f32,
+    offset_exponent: f32,
+    perpendicular_alpha: f32,
+    perpendicular_color: RasterizerPlasmaColor,
+    parallel_alpha: f32,
+    parallel_color: RasterizerPlasmaColor,
+    color_source: i16,
+    primary_noise_map_animation_period: f32,
+    primary_noise_map_animation_direction: RasterizerPlasmaVector3,
+    primary_noise_map_scale: f32,
+    primary_noise_map: i32,
+    secondary_noise_map_animation_period: f32,
+    secondary_noise_map_animation_direction: RasterizerPlasmaVector3,
+    secondary_noise_map_scale: f32,
+    secondary_noise_map: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerPlasmaEnergyGroup {
+    shader_type: i16,
+    bitmap_sequence_index: i16,
+    primary_vertex_type: i16,
+    runtime_present: bool,
+    runtime: RasterizerPlasmaRuntimeParameters,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerPlasmaPixelShaderRecipe {
+    texture_modes: u32,
+    combiner_count: u32,
+    alpha_inputs: [u32; 4],
+    alpha_outputs: [u32; 4],
+    rgb_inputs: [u32; 4],
+    rgb_outputs: [u32; 4],
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerPlasmaEnergyPlan {
+    draw: bool,
+    texture_stage_0_map: i32,
+    texture_stage_1_map: i32,
+    bitmap_sequence_index: i16,
+    sampler_address_wrap: bool,
+    sampler_filter_linear: bool,
+    blend_additive: bool,
+    depth_test: bool,
+    depth_write: bool,
+    cull_none: bool,
+    color_write_mask: u32,
+    vertex_shader_index: i16,
+    vertex_shader_type: i16,
+    vertex_shader_permutation: i16,
+    vertex_constants: [f32; 24],
+    color_constants: [f32; 12],
+    pixel_shader: RasterizerPlasmaPixelShaderRecipe,
+    offset: f32,
+    intensity: f32,
+    tint: RasterizerPlasmaColor,
+}
+
+pub fn rasterizer_plasma_energy_plan_empty() -> RasterizerPlasmaEnergyPlan {
+    RasterizerPlasmaEnergyPlan {
+        draw: false,
+        texture_stage_0_map: -1,
+        texture_stage_1_map: -1,
+        bitmap_sequence_index: 0,
+        sampler_address_wrap: false,
+        sampler_filter_linear: false,
+        blend_additive: false,
+        depth_test: false,
+        depth_write: false,
+        cull_none: false,
+        color_write_mask: 0,
+        vertex_shader_index: 0,
+        vertex_shader_type: 0,
+        vertex_shader_permutation: 0,
+        vertex_constants: [0.0; 24],
+        color_constants: [0.0; 12],
+        pixel_shader: RasterizerPlasmaPixelShaderRecipe {
+            texture_modes: 0, combiner_count: 0,
+            alpha_inputs: [0; 4], alpha_outputs: [0; 4],
+            rgb_inputs: [0; 4], rgb_outputs: [0; 4],
+            final_combiner_inputs_abcd: 0, final_combiner_inputs_efg: 0,
+        },
+        offset: 0.0,
+        intensity: 0.0,
+        tint: RasterizerPlasmaColor { red: 0.0, green: 0.0, blue: 0.0 },
+    }
+}
+
+pub fn rasterizer_plasma_energy_draw(
+    group: RasterizerPlasmaEnergyGroup,
+    plasma: ShaderTransparentPlasmaDefinition,
+    game_time_sec: f32,
+    plasma_energy_enabled: bool
+) -> RasterizerPlasmaEnergyPlan {
+    let plan = rasterizer_plasma_energy_plan_empty()
+    if !plasma_energy_enabled || group.shader_type != 10 {
+        return plan
+    }
+    let tint = RasterizerPlasmaColor { red: 1.0, green: 1.0, blue: 1.0 }
+    let intensity = 1.0
+    let offset = 0.0
+    let used_tint = tint
+    if group.runtime_present {
+        if group.runtime.colors_present {
+            let source = plasma.color_source
+            if source >= 1 && source <= 4 {
+                used_tint = group.runtime.colors[(source - 1).to_u64()]
+            }
+        }
+        if group.runtime.exponents_present {
+            let source = plasma.intensity_exponent_source
+            if source >= 1 && source <= 4 {
+                intensity = std.f64.pow(
+                    group.runtime.exponents[(source - 1).to_u64()].to_f64(),
+                    plasma.intensity_exponent.to_f64()).to_f32()
+            }
+            source = plasma.offset_exponent_source
+            if source >= 1 && source <= 4 {
+                offset = std.f64.pow(
+                    group.runtime.exponents[(source - 1).to_u64()].to_f64(),
+                    plasma.offset_exponent.to_f64()).to_f32() * plasma.offset_amount
+            }
+        }
+    }
+    let clamped_offset = if offset < 0.0005 { 0.0 } else { offset }
+    let primary_time = game_time_sec / plasma.primary_noise_map_animation_period
+    let secondary_time = game_time_sec / plasma.secondary_noise_map_animation_period
+    let primary_scale = plasma.primary_noise_map_scale
+    let secondary_scale = plasma.secondary_noise_map_scale
+    let vertex: [f32; 24] = [0.0; 24]
+    // six vec4 rows: [x, y, z, w]
+    vertex[0] = primary_scale
+    vertex[1] = 0.0
+    vertex[2] = clamped_offset
+    vertex[3] = primary_time * plasma.primary_noise_map_animation_direction.i
+    vertex[4] = 0.0
+    vertex[5] = primary_scale
+    vertex[6] = 0.0
+    vertex[7] = primary_time * plasma.primary_noise_map_animation_direction.j
+    vertex[8] = 0.0
+    vertex[9] = 0.0
+    vertex[10] = primary_scale
+    vertex[11] = primary_time * plasma.primary_noise_map_animation_direction.k
+    vertex[12] = secondary_scale
+    vertex[13] = 0.0
+    vertex[14] = 0.0
+    vertex[15] = secondary_time * plasma.secondary_noise_map_animation_direction.i
+    vertex[16] = 0.0
+    vertex[17] = secondary_scale
+    vertex[18] = 0.0
+    vertex[19] = secondary_time * plasma.secondary_noise_map_animation_direction.j
+    vertex[20] = 0.0
+    vertex[21] = 0.0
+    vertex[22] = secondary_scale
+    vertex[23] = secondary_time * plasma.secondary_noise_map_animation_direction.k
+    let color: [f32; 12] = [0.0; 12]
+    color[0] = 1.0
+    color[1] = 1.0
+    color[2] = 1.0
+    color[3] = 1.0
+    color[4] = (plasma.perpendicular_color.red - plasma.parallel_color.red) * used_tint.red
+    color[5] = (plasma.perpendicular_color.green - plasma.parallel_color.green) * used_tint.green
+    color[6] = (plasma.perpendicular_color.blue - plasma.parallel_color.blue) * used_tint.blue
+    color[7] = (plasma.perpendicular_alpha - plasma.parallel_alpha) * intensity
+    color[8] = plasma.parallel_color.red * used_tint.red
+    color[9] = plasma.parallel_color.green * used_tint.green
+    color[10] = plasma.parallel_color.blue * used_tint.blue
+    color[11] = intensity * plasma.parallel_alpha
+    let pixel = RasterizerPlasmaPixelShaderRecipe {
+        texture_modes: 0x42,
+        combiner_count: 0x104,
+        alpha_inputs: [0x0820A920, 0x1C1C0C0C, 0x5C5C, 0x14150000],
+        alpha_outputs: [0xC00, 0x24C00, 0x4D00, 0x40],
+        rgb_inputs: [0x1920B820, 0, 0, 0x1C051DA0],
+        rgb_outputs: [0xC00, 0, 0, 0xC00],
+        final_combiner_inputs_abcd: 0x0C0F0000,
+        final_combiner_inputs_efg: 0x1C1C1400,
+    }
+    RasterizerPlasmaEnergyPlan {
+        draw: true,
+        texture_stage_0_map: plasma.primary_noise_map,
+        texture_stage_1_map: plasma.secondary_noise_map,
+        bitmap_sequence_index: group.bitmap_sequence_index,
+        sampler_address_wrap: true,
+        sampler_filter_linear: true,
+        blend_additive: true,
+        depth_test: true,
+        depth_write: false,
+        cull_none: true,
+        color_write_mask: 1 | 2 | 4,
+        vertex_shader_index: 15,
+        vertex_shader_type: group.primary_vertex_type,
+        vertex_shader_permutation: 0,
+        vertex_constants: vertex,
+        color_constants: color,
+        pixel_shader: pixel,
+        offset: clamped_offset,
+        intensity: intensity,
+        tint: used_tint,
+    }
+}
+
+test "plasma energy derives tint intensity offset and constant recipes" {
+    let plasma = ShaderTransparentPlasmaDefinition {
+        intensity_exponent_source: 1, intensity_exponent: 2.0,
+        offset_exponent_source: 2, offset_amount: 0.25, offset_exponent: 1.0,
+        perpendicular_alpha: 0.5, perpendicular_color: RasterizerPlasmaColor { red: 0.8, green: 0.4, blue: 0.2 },
+        parallel_alpha: 0.1, parallel_color: RasterizerPlasmaColor { red: 0.2, green: 0.2, blue: 0.2 },
+        color_source: 1,
+        primary_noise_map_animation_period: 2.0,
+        primary_noise_map_animation_direction: RasterizerPlasmaVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        primary_noise_map_scale: 0.5, primary_noise_map: 11,
+        secondary_noise_map_animation_period: 4.0,
+        secondary_noise_map_animation_direction: RasterizerPlasmaVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        secondary_noise_map_scale: 0.25, secondary_noise_map: 12,
+    }
+    let runtime = RasterizerPlasmaRuntimeParameters {
+        colors_present: true,
+        colors: [
+            RasterizerPlasmaColor { red: 0.5, green: 0.5, blue: 0.5 },
+            RasterizerPlasmaColor { red: 1.0, green: 1.0, blue: 1.0 },
+            RasterizerPlasmaColor { red: 1.0, green: 1.0, blue: 1.0 },
+            RasterizerPlasmaColor { red: 1.0, green: 1.0, blue: 1.0 },
+        ],
+        exponents_present: true, exponents: [2.0, 3.0, 1.0, 1.0],
+    }
+    let group = RasterizerPlasmaEnergyGroup {
+        shader_type: 10, bitmap_sequence_index: 2, primary_vertex_type: 4,
+        runtime_present: true, runtime: runtime,
+    }
+    let plan = rasterizer_plasma_energy_draw(group, plasma, 8.0, true)
+    assert plan.draw && plan.intensity == 4.0 && plan.offset == 0.75
+    assert plan.vertex_constants[0] == 0.5 && plan.vertex_constants[3] == 4.0
+    assert plan.vertex_constants[2] == 0.75
+    assert plan.texture_stage_0_map == 11 && plan.texture_stage_1_map == 12
+    assert plan.pixel_shader.texture_modes == 0x42
+}

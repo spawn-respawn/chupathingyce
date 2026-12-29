@@ -1,0 +1,456 @@
+namespace chupa.halo
+
+// Typed transparent-generic shader preprocessor policy (port of
+// source/rasterizer/xbox/shader_transparent_generic_preprocessor.c).
+// Tag data and pixel-shader storage are caller-owned projections; the host
+// consumes the returned PixelShader recipe.
+
+pub const SHADER_TRANSPARENT_GENERIC_STAGE_INPUTS: i16 = 25
+pub const SHADER_TRANSPARENT_GENERIC_CONSTANT_INPUTS: i16 = 5
+pub const SHADER_TRANSPARENT_GENERIC_INPUT_MAPPINGS: i16 = 8
+pub const SHADER_TRANSPARENT_GENERIC_OUTPUT_MAPPINGS: i16 = 6
+pub const SHADER_TRANSPARENT_GENERIC_OUTPUTS: i16 = 9
+pub const SHADER_TRANSPARENT_GENERIC_MAX_STAGES: i16 = 7
+pub const SHADER_TRANSPARENT_GENERIC_PIXEL_STAGES: i16 = 8
+pub const SHADER_TRANSPARENT_GENERIC_FLAG_COLOR_MUX: u16 = 1
+pub const SHADER_TRANSPARENT_GENERIC_FLAG_ALPHA_MUX: u16 = 2
+pub const SHADER_TRANSPARENT_GENERIC_OUT_DISCARD: i16 = 0
+pub const SHADER_TRANSPARENT_GENERIC_FN_MULTIPLY: i16 = 0
+pub const SHADER_TRANSPARENT_GENERIC_FN_DOT_PRODUCT: i16 = 1
+pub const SHADER_TRANSPARENT_GENERIC_REGISTER_MASK: u32 = 0x0f
+pub const SHADER_TRANSPARENT_GENERIC_TEXTURE_NONE: u32 = 0
+pub const SHADER_TRANSPARENT_GENERIC_TEXTURE_2D: u32 = 1
+pub const SHADER_TRANSPARENT_GENERIC_TEXTURE_CUBE: u32 = 3
+
+pub const SHADER_STAGE_OUTPUT_CD_DOT: i32 = 1
+pub const SHADER_STAGE_OUTPUT_AB_DOT: i32 = 2
+pub const SHADER_STAGE_OUTPUT_MUX: i32 = 4
+
+@repr(C) @derive(Copy)
+pub struct ShaderTransparentGenericArgb {
+    alpha: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ShaderTransparentGenericMap {
+    flags: u16,
+    mipmap_bias: f32,
+    map_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ShaderTransparentGenericStage {
+    flags: u16,
+    color1: ShaderTransparentGenericArgb,
+    color_input_a: i16,
+    color_input_a_mapping: i16,
+    color_input_b: i16,
+    color_input_b_mapping: i16,
+    color_input_c: i16,
+    color_input_c_mapping: i16,
+    color_input_d: i16,
+    color_input_d_mapping: i16,
+    color_output_ab: i16,
+    color_output_ab_function: i16,
+    color_output_cd: i16,
+    color_output_cd_function: i16,
+    color_output_ab_cd_mux_sum: i16,
+    color_output_mapping: i16,
+    alpha_input_a: i16,
+    alpha_input_a_mapping: i16,
+    alpha_input_b: i16,
+    alpha_input_b_mapping: i16,
+    alpha_input_c: i16,
+    alpha_input_c_mapping: i16,
+    alpha_input_d: i16,
+    alpha_input_d_mapping: i16,
+    alpha_output_a: i16,
+    alpha_output_b: i16,
+    alpha_output_c: i16,
+    alpha_output_mapping: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ShaderTransparentGenericDefinition {
+    type_index: i16,
+    first_map_type: i16,
+    map_count: i32,
+    stage_count: i32,
+    has_lens_flare: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ShaderTransparentGenericPixelShader {
+    alpha_inputs: [u32; 8],
+    final_combiner_inputs_abcd: u32,
+    final_combiner_inputs_efg: u32,
+    constant_0: [u32; 8],
+    constant_1: [u32; 8],
+    alpha_outputs: [u32; 8],
+    rgb_inputs: [u32; 8],
+    compare_mode: u32,
+    final_combiner_constant_0: u32,
+    final_combiner_constant_1: u32,
+    rgb_outputs: [u32; 8],
+    combiner_count: u32,
+    texture_modes: u32,
+    dot_mapping: u32,
+    input_texture: u32,
+    c0_mapping: u32,
+    c1_mapping: u32,
+    final_combiner_constants: u32,
+}
+
+pub fn shader_transparent_generic_pixel_shader_empty() -> ShaderTransparentGenericPixelShader {
+    ShaderTransparentGenericPixelShader {
+        alpha_inputs: [0; 8],
+        final_combiner_inputs_abcd: 0,
+        final_combiner_inputs_efg: 0,
+        constant_0: [0; 8],
+        constant_1: [0; 8],
+        alpha_outputs: [0; 8],
+        rgb_inputs: [0; 8],
+        compare_mode: 0,
+        final_combiner_constant_0: 0,
+        final_combiner_constant_1: 0,
+        rgb_outputs: [0; 8],
+        combiner_count: 0,
+        texture_modes: 0,
+        dot_mapping: 0,
+        input_texture: 0,
+        c0_mapping: 0,
+        c1_mapping: 0,
+        final_combiner_constants: 0,
+    }
+}
+
+const SHADER_STAGE_COLOR_INPUT_REGISTERS: [i32; 25] = [
+    -1, -1, -1, -1, -1,
+    8, 9, 10, 11,
+    4, 5,
+    12, 13,
+    1, 2,
+    24, 25, 26, 27,
+    20, 21,
+    28, 29,
+    17, 18,
+]
+
+const SHADER_STAGE_ALPHA_INPUT_REGISTERS: [i32; 25] = [
+    -1, -1, -1, -1, -1,
+    24, 25, 26, 27,
+    20, 21,
+    28, 29,
+    17, 18,
+    8, 9, 10, 11,
+    4, 5,
+    12, 13,
+    1, 2,
+]
+
+const SHADER_STAGE_INPUT_MAPPINGS: [i32; 8] = [
+    0x00, 0x20, 0x40, 0x60, 0x80, 0xa0, 0xc0, 0xe0,
+]
+
+const SHADER_STAGE_CONSTANT_INPUT_REGISTERS: [[i32; 8]; 5] = [
+    [0x00, 0x20, 0x40, 0x20, 0x80, 0xa0, 0x00, 0x00],
+    [0x20, 0x00, 0x20, 0x40, 0xa0, 0x80, 0x20, 0x40],
+    [0xa0, 0xa0, 0x00, 0x00, 0x00, 0x00, 0xa0, 0x80],
+    [0x00, 0x20, 0x40, 0x20, 0x80, 0xa0, 0x40, 0x20],
+    [0x00, 0x20, 0x40, 0x20, 0x80, 0xa0, 0x80, 0xa0],
+]
+
+const SHADER_STAGE_COLOR_OUTPUT_REGISTERS: [i32; 9] = [0, 12, 13, 4, 5, 8, 9, 10, 11]
+const SHADER_STAGE_ALPHA_OUTPUT_REGISTERS: [i32; 9] = [0, 28, 29, 20, 21, 24, 25, 26, 27]
+const SHADER_STAGE_OUTPUT_MAPPINGS: [i32; 6] = [0x00, 0x30, 0x10, 0x20, 0x08, 0x18]
+
+fn shader_stage_valid_index(value: i16, count: i16) -> bool {
+    value >= 0 && value < count
+}
+
+pub fn shader_stage_color_input(register_index: i16, mapping_index: i16) -> i32 {
+    if !shader_stage_valid_index(register_index, SHADER_TRANSPARENT_GENERIC_STAGE_INPUTS) ||
+        !shader_stage_valid_index(mapping_index, SHADER_TRANSPARENT_GENERIC_INPUT_MAPPINGS) {
+        return 0
+    }
+    let register_value = SHADER_STAGE_COLOR_INPUT_REGISTERS[register_index.to_u64()]
+    if register_value == -1 {
+        if register_index >= 0 && register_index < SHADER_TRANSPARENT_GENERIC_CONSTANT_INPUTS {
+            return SHADER_STAGE_CONSTANT_INPUT_REGISTERS[register_index.to_u64()][mapping_index.to_u64()]
+        }
+        return 0
+    }
+    register_value | SHADER_STAGE_INPUT_MAPPINGS[mapping_index.to_u64()]
+}
+
+pub fn shader_stage_color_output(register_index: i16) -> i32 {
+    if !shader_stage_valid_index(register_index, SHADER_TRANSPARENT_GENERIC_OUTPUTS) {
+        return 0
+    }
+    SHADER_STAGE_COLOR_OUTPUT_REGISTERS[register_index.to_u64()]
+}
+
+pub fn shader_stage_color_output_flags(stage: ShaderTransparentGenericStage) -> i32 {
+    let flags = if shader_stage_valid_index(stage.color_output_mapping, SHADER_TRANSPARENT_GENERIC_OUTPUT_MAPPINGS) {
+        SHADER_STAGE_OUTPUT_MAPPINGS[stage.color_output_mapping.to_u64()]
+    } else {
+        0
+    }
+    if stage.color_output_ab_function == SHADER_TRANSPARENT_GENERIC_FN_DOT_PRODUCT {
+        flags |= SHADER_STAGE_OUTPUT_AB_DOT
+    }
+    if stage.color_output_cd_function == SHADER_TRANSPARENT_GENERIC_FN_DOT_PRODUCT {
+        flags |= SHADER_STAGE_OUTPUT_CD_DOT
+    }
+    if (stage.flags & SHADER_TRANSPARENT_GENERIC_FLAG_COLOR_MUX) != 0 {
+        flags |= SHADER_STAGE_OUTPUT_MUX
+    }
+    flags
+}
+
+pub fn shader_stage_alpha_input(register_index: i16, mapping_index: i16) -> i32 {
+    if !shader_stage_valid_index(register_index, SHADER_TRANSPARENT_GENERIC_STAGE_INPUTS) ||
+        !shader_stage_valid_index(mapping_index, SHADER_TRANSPARENT_GENERIC_INPUT_MAPPINGS) {
+        return 0
+    }
+    let register_value = SHADER_STAGE_ALPHA_INPUT_REGISTERS[register_index.to_u64()]
+    if register_value == -1 {
+        if register_index >= 0 && register_index < SHADER_TRANSPARENT_GENERIC_CONSTANT_INPUTS {
+            return SHADER_STAGE_CONSTANT_INPUT_REGISTERS[register_index.to_u64()][mapping_index.to_u64()]
+        }
+        return 0
+    }
+    register_value | SHADER_STAGE_INPUT_MAPPINGS[mapping_index.to_u64()]
+}
+
+pub fn shader_stage_alpha_output(register_index: i16) -> i32 {
+    if !shader_stage_valid_index(register_index, SHADER_TRANSPARENT_GENERIC_OUTPUTS) {
+        return 0
+    }
+    SHADER_STAGE_ALPHA_OUTPUT_REGISTERS[register_index.to_u64()]
+}
+
+pub fn shader_stage_alpha_output_flags(stage: ShaderTransparentGenericStage) -> i32 {
+    let flags = if shader_stage_valid_index(stage.alpha_output_mapping, SHADER_TRANSPARENT_GENERIC_OUTPUT_MAPPINGS) {
+        SHADER_STAGE_OUTPUT_MAPPINGS[stage.alpha_output_mapping.to_u64()]
+    } else {
+        0
+    }
+    if (stage.flags & SHADER_TRANSPARENT_GENERIC_FLAG_ALPHA_MUX) != 0 {
+        flags |= SHADER_STAGE_OUTPUT_MUX
+    }
+    flags
+}
+
+pub fn shader_map_verify(map: ShaderTransparentGenericMap, map_index: i16) -> bool {
+    let result = map.map_index != -1 && map.mipmap_bias == 0.0
+    result
+}
+
+pub fn shader_stage_verify(stage: ShaderTransparentGenericStage, stage_index: i16) -> bool {
+    if stage.color_output_ab != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.color_output_cd != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.color_output_ab == stage.color_output_cd {
+        return false
+    }
+    if stage.color_output_ab != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.color_output_ab_cd_mux_sum != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.color_output_ab == stage.color_output_ab_cd_mux_sum {
+        return false
+    }
+    if stage.color_output_cd != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.color_output_ab_cd_mux_sum != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.color_output_cd == stage.color_output_ab_cd_mux_sum {
+        return false
+    }
+    if (stage.alpha_output_a != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.alpha_output_b != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.alpha_output_a == stage.alpha_output_b) ||
+        (stage.alpha_output_a != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.alpha_output_c != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.alpha_output_a == stage.alpha_output_c) ||
+        (stage.alpha_output_b != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.alpha_output_c != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD &&
+        stage.alpha_output_b == stage.alpha_output_c) {
+        return false
+    }
+    if (stage.color_output_ab_function != SHADER_TRANSPARENT_GENERIC_FN_MULTIPLY ||
+        stage.color_output_cd_function != SHADER_TRANSPARENT_GENERIC_FN_MULTIPLY) &&
+        stage.color_output_ab_cd_mux_sum != SHADER_TRANSPARENT_GENERIC_OUT_DISCARD {
+        return false
+    }
+    if stage.alpha_output_a == 3 || stage.alpha_output_c == 3 {
+        return false
+    }
+    if (stage.flags & SHADER_TRANSPARENT_GENERIC_FLAG_COLOR_MUX) != 0 &&
+        (stage.color_output_ab_function != SHADER_TRANSPARENT_GENERIC_FN_MULTIPLY ||
+        stage.color_output_cd_function != SHADER_TRANSPARENT_GENERIC_FN_MULTIPLY) {
+        return false
+    }
+    stage_index >= 0
+}
+
+fn shader_color_channel(value: f32) -> u32 {
+    if value <= 0.0 { 0 } else if value >= 1.0 { 255 } else { (value * 255.0 + 0.5).to_u32() }
+}
+
+pub fn shader_argb_to_pixel32(color: ShaderTransparentGenericArgb) -> u32 {
+    shader_color_channel(color.blue) |
+        (shader_color_channel(color.green) << 8) |
+        (shader_color_channel(color.red) << 16) |
+        (shader_color_channel(color.alpha) << 24)
+}
+
+pub fn shader_transparent_generic_texture_mode(map_count: i32, first_map_type: i16) -> u32 {
+    let mode = if map_count > 0 {
+        if first_map_type != 0 { SHADER_TRANSPARENT_GENERIC_TEXTURE_CUBE } else { SHADER_TRANSPARENT_GENERIC_TEXTURE_2D }
+    } else { SHADER_TRANSPARENT_GENERIC_TEXTURE_NONE }
+    (((((if map_count > 3 { 1u32 } else { 0 }) << 5 | (if map_count > 2 { 1u32 } else { 0 })) << 5 |
+        (if map_count > 1 { 1u32 } else { 0 })) << 5) | mode)
+}
+
+pub fn shader_transparent_generic_create(
+    definition: ShaderTransparentGenericDefinition,
+    maps: [ShaderTransparentGenericMap],
+    stages: [ShaderTransparentGenericStage],
+    pixel_shader: ShaderTransparentGenericPixelShader
+) -> (bool, ShaderTransparentGenericPixelShader) {
+    let result = ShaderTransparentGenericPixelShader {
+        alpha_inputs: pixel_shader.alpha_inputs,
+        final_combiner_inputs_abcd: pixel_shader.final_combiner_inputs_abcd,
+        final_combiner_inputs_efg: pixel_shader.final_combiner_inputs_efg,
+        constant_0: pixel_shader.constant_0,
+        constant_1: pixel_shader.constant_1,
+        alpha_outputs: pixel_shader.alpha_outputs,
+        rgb_inputs: pixel_shader.rgb_inputs,
+        compare_mode: pixel_shader.compare_mode,
+        final_combiner_constant_0: pixel_shader.final_combiner_constant_0,
+        final_combiner_constant_1: pixel_shader.final_combiner_constant_1,
+        rgb_outputs: pixel_shader.rgb_outputs,
+        combiner_count: pixel_shader.combiner_count,
+        texture_modes: pixel_shader.texture_modes,
+        dot_mapping: pixel_shader.dot_mapping,
+        input_texture: pixel_shader.input_texture,
+        c0_mapping: pixel_shader.c0_mapping,
+        c1_mapping: pixel_shader.c1_mapping,
+        final_combiner_constants: pixel_shader.final_combiner_constants,
+    }
+    let mut_shader = pixel_shader
+    let valid = definition.map_count > 0 && definition.stage_count > 0
+    if !valid { return (false, mut_shader) }
+    let mut_shader = ShaderTransparentGenericPixelShader {
+        alpha_inputs: [0; 8],
+        final_combiner_inputs_abcd: 0,
+        final_combiner_inputs_efg: 0,
+        constant_0: [0; 8],
+        constant_1: [0; 8],
+        alpha_outputs: [0; 8],
+        rgb_inputs: [0; 8],
+        compare_mode: 0,
+        final_combiner_constant_0: 0,
+        final_combiner_constant_1: 0,
+        rgb_outputs: [0; 8],
+        combiner_count: 0,
+        texture_modes: shader_transparent_generic_texture_mode(definition.map_count, definition.first_map_type),
+        dot_mapping: 0,
+        input_texture: 0,
+        c0_mapping: 0,
+        c1_mapping: 0,
+        final_combiner_constants: 0,
+    }
+    let mut_result = true
+    let map_index: i32 = 0
+    while map_index < definition.map_count && map_index.to_u64() < maps.len() {
+        if mut_result {
+            mut_result = shader_map_verify(maps[map_index.to_u64()], map_index.to_i16())
+        }
+        map_index += 1
+    }
+    let stage_count = if definition.stage_count < SHADER_TRANSPARENT_GENERIC_MAX_STAGES.to_i32() {
+        definition.stage_count
+    } else { SHADER_TRANSPARENT_GENERIC_MAX_STAGES.to_i32() }
+    mut_shader.combiner_count = ((stage_count + 1) | 0x11100).to_u32()
+    if stage_count > 0 {
+        let stage_index: i32 = 0
+        while stage_index < stage_count && stage_index.to_u64() < stages.len() {
+            let stage = stages[stage_index.to_u64()]
+            if mut_result {
+                mut_result = shader_stage_verify(stage, stage_index.to_i16())
+            }
+            mut_shader.constant_1[stage_index.to_u64()] = shader_argb_to_pixel32(stage.color1)
+            let color_input_a = shader_stage_color_input(stage.color_input_a, stage.color_input_a_mapping).to_u32()
+            let color_input_b = shader_stage_color_input(stage.color_input_b, stage.color_input_b_mapping).to_u32()
+            let color_input_c = shader_stage_color_input(stage.color_input_c, stage.color_input_c_mapping).to_u32()
+            let color_input_d = shader_stage_color_input(stage.color_input_d, stage.color_input_d_mapping).to_u32()
+            let color_output_ab = shader_stage_color_output(stage.color_output_ab).to_u32()
+            let color_output_cd = shader_stage_color_output(stage.color_output_cd).to_u32()
+            let color_output_mux = shader_stage_color_output(stage.color_output_ab_cd_mux_sum).to_u32()
+            let color_output_flags = shader_stage_color_output_flags(stage).to_u32()
+            mut_shader.rgb_inputs[stage_index.to_u64()] =
+                ((color_input_a << 8 | color_input_b) << 8 | color_input_c) << 8 | color_input_d
+            mut_shader.rgb_outputs[stage_index.to_u64()] =
+                ((color_output_flags << 4 | (color_output_mux & SHADER_TRANSPARENT_GENERIC_REGISTER_MASK)) << 4 |
+                 (color_output_ab & SHADER_TRANSPARENT_GENERIC_REGISTER_MASK)) << 4 |
+                 (color_output_cd & SHADER_TRANSPARENT_GENERIC_REGISTER_MASK)
+            let alpha_input_a = shader_stage_alpha_input(stage.alpha_input_a, stage.alpha_input_a_mapping).to_u32()
+            let alpha_input_b = shader_stage_alpha_input(stage.alpha_input_b, stage.alpha_input_b_mapping).to_u32()
+            let alpha_input_c = shader_stage_alpha_input(stage.alpha_input_c, stage.alpha_input_c_mapping).to_u32()
+            let alpha_input_d = shader_stage_alpha_input(stage.alpha_input_d, stage.alpha_input_d_mapping).to_u32()
+            let alpha_output_a = shader_stage_alpha_output(stage.alpha_output_a).to_u32()
+            let alpha_output_b = shader_stage_alpha_output(stage.alpha_output_b).to_u32()
+            let alpha_output_c = shader_stage_alpha_output(stage.alpha_output_c).to_u32()
+            let alpha_output_flags = shader_stage_alpha_output_flags(stage).to_u32()
+            mut_shader.alpha_inputs[stage_index.to_u64()] =
+                ((alpha_input_a << 8 | alpha_input_b) << 8 | alpha_input_c) << 8 | alpha_input_d
+            mut_shader.alpha_outputs[stage_index.to_u64()] =
+                ((alpha_output_flags << 4 | (alpha_output_c & SHADER_TRANSPARENT_GENERIC_REGISTER_MASK)) << 4 |
+                 (alpha_output_a & SHADER_TRANSPARENT_GENERIC_REGISTER_MASK)) << 4 |
+                 (alpha_output_b & SHADER_TRANSPARENT_GENERIC_REGISTER_MASK)
+            stage_index += 1
+        }
+    } else {
+        mut_shader.rgb_inputs[0] = 0x08200000
+        mut_shader.rgb_outputs[0] = 0x000000c0
+        mut_shader.alpha_inputs[0] = 0x18200000
+        mut_shader.alpha_outputs[0] = 0x000000c0
+    }
+    mut_shader.final_combiner_inputs_abcd = 12
+    mut_shader.final_combiner_inputs_efg = 0x1c00
+    (mut_result, mut_shader)
+}
+
+test "shader transparent generic register tables match source" {
+    assert shader_stage_color_input(5, 0) == 8
+    assert shader_stage_color_input(0, 0) == 0
+    assert shader_stage_alpha_input(5, 0) == 24
+    assert shader_stage_color_output(0) == 0
+    assert shader_stage_alpha_output(0) == 0
+}
+
+test "shader transparent generic verifies conflicting stage outputs" {
+    let stage = ShaderTransparentGenericStage {
+        flags: 0, color1: ShaderTransparentGenericArgb { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 },
+        color_input_a: 5, color_input_a_mapping: 0, color_input_b: 5, color_input_b_mapping: 0,
+        color_input_c: 5, color_input_c_mapping: 0, color_input_d: 5, color_input_d_mapping: 0,
+        color_output_ab: 1, color_output_ab_function: 0, color_output_cd: 2,
+        color_output_cd_function: 0, color_output_ab_cd_mux_sum: 0, color_output_mapping: 0,
+        alpha_input_a: 5, alpha_input_a_mapping: 0, alpha_input_b: 5, alpha_input_b_mapping: 0,
+        alpha_input_c: 5, alpha_input_c_mapping: 0, alpha_input_d: 5, alpha_input_d_mapping: 0,
+        alpha_output_a: 1, alpha_output_b: 2, alpha_output_c: 0, alpha_output_mapping: 0,
+    }
+    assert shader_stage_verify(stage, 0)
+    let bad = ShaderTransparentGenericStage {
+        flags: 0, color1: stage.color1,
+        color_input_a: 5, color_input_a_mapping: 0, color_input_b: 5, color_input_b_mapping: 0,
+        color_input_c: 5, color_input_c_mapping: 0, color_input_d: 5, color_input_d_mapping: 0,
+        color_output_ab: 1, color_output_ab_function: 0, color_output_cd: 1,
+        color_output_cd_function: 0, color_output_ab_cd_mux_sum: 0, color_output_mapping: 0,
+        alpha_input_a: 5, alpha_input_a_mapping: 0, alpha_input_b: 5, alpha_input_b_mapping: 0,
+        alpha_input_c: 5, alpha_input_c_mapping: 0, alpha_input_d: 5, alpha_input_d_mapping: 0,
+        alpha_output_a: 1, alpha_output_b: 2, alpha_output_c: 0, alpha_output_mapping: 0,
+    }
+    assert !shader_stage_verify(bad, 0)
+}

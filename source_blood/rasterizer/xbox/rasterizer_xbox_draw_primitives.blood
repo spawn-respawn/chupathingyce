@@ -1,0 +1,489 @@
+namespace chupa.halo
+
+// Typed Xbox dynamic-geometry allocator and draw-plan policy (port of
+// source/rasterizer/xbox/rasterizer_xbox_draw_primitives.c). Device buffers,
+// index/vertex contents and draw submission are host adapter effects; sizing,
+// allocation, validation and stream/layout selection are implemented here.
+
+pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED: i16 = 0
+pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_COMPRESSED: i16 = 1
+pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED: i16 = 2
+pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED: i16 = 3
+pub const RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED: i16 = 4
+pub const RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED: i16 = 5
+pub const RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT: i16 = 6
+pub const RASTERIZER_VERTEX_TYPE_DYNAMIC_LIT: i16 = 7
+pub const RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN: i16 = 8
+pub const RASTERIZER_VERTEX_TYPE_DEBUG: i16 = 9
+pub const RASTERIZER_VERTEX_TYPE_DECAL: i16 = 10
+pub const RASTERIZER_VERTEX_TYPE_DETAIL_OBJECT: i16 = 11
+pub const RASTERIZER_VERTEX_TYPES: i16 = 12
+pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP: i16 = 12
+pub const RASTERIZER_TRIANGLE_BUFFER_TYPE_TRIANGLES: i16 = 0
+pub const RASTERIZER_TRIANGLE_BUFFER_TYPE_PRECOMPILED_STRIP: i16 = 1
+pub const RASTERIZER_TRIANGLE_BUFFER_TYPES: i16 = 2
+pub const RASTERIZER_VERTICES_PER_TRIANGLE: i16 = 3
+pub const RASTERIZER_MAXIMUM_PRIMITIVES_PER_DRAW_COMMAND: i32 = 10000
+pub const RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLES: i32 = 32768
+pub const RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLE_BUFFERS: i32 = 1024
+pub const RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS: i32 = 1024
+pub const RASTERIZER_MAXIMUM_DYNAMIC_UNLIT_VERTICES: i32 = 12288
+pub const RASTERIZER_MAXIMUM_DYNAMIC_DEBUG_VERTICES: i32 = 24576
+pub const RASTERIZER_MAXIMUM_DYNAMIC_MODEL_VERTICES: i32 = 2048
+pub const RASTERIZER_NONE: i32 = -1
+
+pub const RASTERIZER_PRIMITIVE_TRIANGLES: i16 = 4
+pub const RASTERIZER_PRIMITIVE_TRIANGLE_STRIP: i16 = 5
+pub const RASTERIZER_PRIMITIVE_LINES: i16 = 2
+pub const RASTERIZER_PRIMITIVE_QUADS: i16 = 6
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDynamicVertexGroup {
+    vertex_count: i32,
+    maximum_vertex_count: i32,
+    total_vertex_count: i32,
+    hardware_format_id: u32,
+    first_lock: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDynamicVertexBuffer {
+    r#type: i16,
+    vertex_start_index: i32,
+    vertex_count: i32,
+    vertex_data_offset: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDynamicTriangleBuffer {
+    triangle_start_index: i32,
+    triangle_count: i32,
+}
+
+@repr(C)
+pub struct RasterizerDynamicGeometryState {
+    groups: [RasterizerDynamicVertexGroup; 12],
+    vertex_buffers: [RasterizerDynamicVertexBuffer; 1024],
+    vertex_buffer_count: i32,
+    triangle_buffers: [RasterizerDynamicTriangleBuffer; 1024],
+    triangle_buffer_count: i32,
+    triangle_count: i32,
+    index_hardware_format_id: u32,
+    index_first_lock: bool,
+    aux_unlit_hardware_format_id: u32,
+    triangle_overflow_warning: bool,
+    vertex_overflow_warning: bool,
+    triangle_maximum: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDrawRequest {
+    valid: bool,
+    draw: bool,
+    vertex_type: i16,
+    layout_index: i16,
+    primitive_type: i16,
+    first_vertex: i32,
+    vertex_count: i32,
+    index_count: i32,
+    vertex_stride: i32,
+    vertex_buffer_id: u32,
+    index_buffer_id: u32,
+    byte_order: u32,
+    dynamic: bool,
+    error_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RasterizerDynamicLockPlan {
+    valid: bool,
+    buffer_id: u32,
+    byte_offset: i32,
+    byte_size: i32,
+    discard: bool,
+}
+
+pub fn rasterizer_dynamic_geometry_state_empty() -> RasterizerDynamicGeometryState {
+    RasterizerDynamicGeometryState {
+        groups: [
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+            RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
+        ],
+        vertex_buffers: [RasterizerDynamicVertexBuffer { r#type: 0, vertex_start_index: 0, vertex_count: 0, vertex_data_offset: 0 }; 1024],
+        vertex_buffer_count: 0,
+        triangle_buffers: [RasterizerDynamicTriangleBuffer { triangle_start_index: 0, triangle_count: 0 }; 1024],
+        triangle_buffer_count: 0,
+        triangle_count: 0,
+        index_hardware_format_id: 0,
+        index_first_lock: false,
+        aux_unlit_hardware_format_id: 0,
+        triangle_overflow_warning: false,
+        vertex_overflow_warning: false,
+        triangle_maximum: RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLES,
+    }
+}
+
+pub fn rasterizer_geometry_vertex_size(vertex_type: i16) -> i32 {
+    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED { return 56 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_COMPRESSED { return 32 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED { return 20 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED { return 8 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED { return 68 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED { return 32 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT { return 24 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_LIT { return 36 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN { return 20 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DEBUG { return 16 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DECAL { return 16 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DETAIL_OBJECT { return 8 }
+    0
+}
+
+pub fn rasterizer_dynamic_geometry_initialize(
+    mut state: RasterizerDynamicGeometryState,
+    device_present: bool,
+    allocation_succeeds: bool
+) -> bool {
+    let success = device_present && allocation_succeeds
+    state.triangle_maximum = RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLES
+    if success { state.index_hardware_format_id = 1 } else { state.index_hardware_format_id = 0 }
+    let vertex_type: i32 = 0
+    while vertex_type < RASTERIZER_VERTEX_TYPES.to_i32() {
+        let count = if vertex_type == 6 { RASTERIZER_MAXIMUM_DYNAMIC_UNLIT_VERTICES }
+            else if vertex_type == 9 { RASTERIZER_MAXIMUM_DYNAMIC_DEBUG_VERTICES }
+            else if vertex_type == 5 { RASTERIZER_MAXIMUM_DYNAMIC_MODEL_VERTICES }
+            else { 0 }
+        state.groups[vertex_type.to_u64()].maximum_vertex_count = count
+        state.groups[vertex_type.to_u64()].total_vertex_count = count
+        state.groups[vertex_type.to_u64()].vertex_count = 0
+        state.groups[vertex_type.to_u64()].first_lock = true
+        state.groups[vertex_type.to_u64()].hardware_format_id =
+            if success && count > 0 { (vertex_type + 2).to_u32() } else { 0 }
+        vertex_type += 1
+    }
+    if success {
+        state.aux_unlit_hardware_format_id = 200
+    } else {
+        state.aux_unlit_hardware_format_id = 0
+    }
+    success
+}
+
+pub fn rasterizer_dynamic_geometry_begin(
+    mut state: RasterizerDynamicGeometryState,
+    window_index: i32, window_count: i32, splitscreen_enabled: bool
+) {
+    let vertex_type: i32 = 0
+    while vertex_type < RASTERIZER_VERTEX_TYPES.to_i32() {
+        if !splitscreen_enabled || window_index == 0 {
+            state.groups[vertex_type.to_u64()].vertex_count = 0
+            state.groups[vertex_type.to_u64()].first_lock = true
+        } else if window_count > 0 {
+            state.groups[vertex_type.to_u64()].maximum_vertex_count =
+                (window_index + 1) * state.groups[vertex_type.to_u64()].total_vertex_count / window_count
+        }
+        vertex_type += 1
+    }
+    state.triangle_count = 0
+    state.index_first_lock = true
+    state.triangle_buffer_count = 0
+    if !splitscreen_enabled || window_index == 0 {
+        state.vertex_buffer_count = 0
+    }
+}
+
+pub fn rasterizer_dynamic_geometry_dispose(mut state: RasterizerDynamicGeometryState) -> i32 {
+    let freed: i32 = 0
+    let vertex_type: i32 = 0
+    while vertex_type < RASTERIZER_VERTEX_TYPES.to_i32() {
+        if state.groups[vertex_type.to_u64()].hardware_format_id != 0 {
+            state.groups[vertex_type.to_u64()].hardware_format_id = 0
+            freed += 1
+        }
+        vertex_type += 1
+    }
+    if state.aux_unlit_hardware_format_id != 0 {
+        state.aux_unlit_hardware_format_id = 0
+        freed += 1
+    }
+    if state.index_hardware_format_id != 0 {
+        state.index_hardware_format_id = 0
+        freed += 1
+    }
+    freed
+}
+
+pub fn rasterizer_dynamic_triangles_new(
+    mut state: RasterizerDynamicGeometryState, count: i32
+) -> i32 {
+    if count <= 0 { return RASTERIZER_NONE }
+    if state.triangle_count < state.triangle_maximum - count &&
+        state.triangle_buffer_count < RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLE_BUFFERS - 1 {
+        let index = state.triangle_buffer_count
+        state.triangle_buffers[index.to_u64()].triangle_start_index = state.triangle_count
+        state.triangle_buffers[index.to_u64()].triangle_count = count
+        state.triangle_count += count
+        state.triangle_buffer_count += 1
+        return index
+    }
+    state.triangle_overflow_warning = true
+    RASTERIZER_NONE
+}
+
+pub fn rasterizer_dynamic_vertices_new(
+    mut state: RasterizerDynamicGeometryState, vertex_type: i16, count: i32
+) -> i32 {
+    if count <= 0 || vertex_type < 0 || vertex_type >= RASTERIZER_VERTEX_TYPES {
+        return RASTERIZER_NONE
+    }
+    let group = state.groups[vertex_type.to_u64()]
+    if group.vertex_count < group.maximum_vertex_count - count &&
+        state.vertex_buffer_count < RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS - 1 {
+        let index = state.vertex_buffer_count
+        state.vertex_buffers[index.to_u64()] = RasterizerDynamicVertexBuffer {
+            r#type: vertex_type, vertex_start_index: group.vertex_count,
+            vertex_count: count, vertex_data_offset: 0,
+        }
+        state.groups[vertex_type.to_u64()].vertex_count += count
+        state.vertex_buffer_count += 1
+        return index
+    }
+    state.vertex_overflow_warning = true
+    RASTERIZER_NONE
+}
+
+pub fn rasterizer_dynamic_vertices_get_type(
+    state: RasterizerDynamicGeometryState, dynamic_vertex_buffer_index: i32
+) -> i16 {
+    if dynamic_vertex_buffer_index < 0 || dynamic_vertex_buffer_index >= state.vertex_buffer_count {
+        return -1
+    }
+    state.vertex_buffers[dynamic_vertex_buffer_index.to_u64()].r#type
+}
+
+pub fn rasterizer_dynamic_vertex_buffer_free_count(
+    state: RasterizerDynamicGeometryState
+) -> i32 {
+    let free = (RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS - 1) - state.vertex_buffer_count
+    if free > 0 { free } else { 0 }
+}
+
+pub fn rasterizer_dynamic_triangles_lock(
+    mut state: RasterizerDynamicGeometryState, dynamic_triangle_buffer_index: i32
+) -> RasterizerDynamicLockPlan {
+    let plan = RasterizerDynamicLockPlan { valid: false, buffer_id: 0, byte_offset: 0, byte_size: 0, discard: false }
+    if dynamic_triangle_buffer_index < 0 || dynamic_triangle_buffer_index >= state.triangle_buffer_count ||
+        state.index_hardware_format_id == 0 ||
+        state.triangle_buffers[dynamic_triangle_buffer_index.to_u64()].triangle_count <= 0 {
+        return plan
+    }
+    let buffer = state.triangle_buffers[dynamic_triangle_buffer_index.to_u64()]
+    plan.valid = true
+    plan.buffer_id = state.index_hardware_format_id
+    plan.byte_offset = buffer.triangle_start_index * 6
+    plan.byte_size = buffer.triangle_count * 6
+    plan.discard = state.index_first_lock
+    state.index_first_lock = false
+    plan
+}
+
+pub fn rasterizer_dynamic_vertices_lock(
+    mut state: RasterizerDynamicGeometryState, dynamic_vertex_buffer_index: i32
+) -> RasterizerDynamicLockPlan {
+    let plan = RasterizerDynamicLockPlan { valid: false, buffer_id: 0, byte_offset: 0, byte_size: 0, discard: false }
+    if dynamic_vertex_buffer_index < 0 || dynamic_vertex_buffer_index >= state.vertex_buffer_count {
+        return plan
+    }
+    let buffer = state.vertex_buffers[dynamic_vertex_buffer_index.to_u64()]
+    let group = state.groups[buffer.r#type.to_u64()]
+    let vertex_size = rasterizer_geometry_vertex_size(buffer.r#type)
+    if group.hardware_format_id == 0 || buffer.vertex_count <= 0 || vertex_size <= 0 {
+        return plan
+    }
+    plan.valid = true
+    plan.buffer_id = group.hardware_format_id
+    plan.byte_offset = vertex_size * buffer.vertex_start_index
+    plan.byte_size = vertex_size * buffer.vertex_count
+    plan.discard = group.first_lock
+    state.groups[buffer.r#type.to_u64()].first_lock = false
+    plan
+}
+
+pub fn draw_primitives_layout(vertex_type: i16) -> i16 {
+    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED { return 0 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED || vertex_type == RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED { return 2 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT { return 3 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN { return 4 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DEBUG { return 5 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DECAL { return 6 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_DETAIL_OBJECT { return 7 }
+    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP { return 1 }
+    -1
+}
+
+pub fn draw_primitives_primitive_type(vertex_type: i16) -> i16 {
+    if vertex_type == RASTERIZER_TRIANGLE_BUFFER_TYPE_PRECOMPILED_STRIP { RASTERIZER_PRIMITIVE_TRIANGLE_STRIP } else { RASTERIZER_PRIMITIVE_TRIANGLES }
+}
+
+pub fn draw_primitives_vertex_buffer_valid(vertex_type: i16) -> bool {
+    vertex_type >= 0 && vertex_type < RASTERIZER_VERTEX_TYPES
+}
+
+pub fn draw_primitives_triangle_buffer_valid(
+    triangle_type: i16, buffer_count: i32, triangle_count: i32
+) -> (bool, i32) {
+    if triangle_type < 0 || triangle_type >= RASTERIZER_TRIANGLE_BUFFER_TYPES {
+        return (false, 0)
+    }
+    let clamped = if triangle_count > buffer_count { buffer_count } else { triangle_count }
+    (clamped > 0, clamped)
+}
+
+pub fn draw_primitives_dynamic_triangle_count_valid(
+    dynamic_buffer_count: i32, first_triangle_index: i32, triangle_count: i32
+) -> (bool, i32) {
+    let available = dynamic_buffer_count - first_triangle_index
+    let clamped = if first_triangle_index < 0 || triangle_count > available {
+        if first_triangle_index < 0 { 0 } else { available }
+    } else { triangle_count }
+    (clamped > 0, clamped)
+}
+
+pub fn rasterizer_draw_dynamic_vertices_plan(
+    state: RasterizerDynamicGeometryState,
+    first_primitive_index: i32, primitive_count: i32,
+    dynamic_vertex_buffer_index: i32, vertices_per_primitive: i16
+) -> RasterizerDrawRequest {
+    let request = RasterizerDrawRequest {
+        valid: false, draw: false, vertex_type: 0, layout_index: -1,
+        primitive_type: 0, first_vertex: 0, vertex_count: 0, index_count: 0,
+        vertex_stride: 0, vertex_buffer_id: 0, index_buffer_id: 0,
+        byte_order: 0, dynamic: true, error_count: 0,
+    }
+    if dynamic_vertex_buffer_index < 0 || dynamic_vertex_buffer_index >= state.vertex_buffer_count ||
+        primitive_count <= 0 {
+        return request
+    }
+    let buffer = state.vertex_buffers[dynamic_vertex_buffer_index.to_u64()]
+    let primitive_type = if vertices_per_primitive.to_i32() == 2 { RASTERIZER_PRIMITIVE_LINES }
+        else if vertices_per_primitive.to_i32() == 3 { RASTERIZER_PRIMITIVE_TRIANGLES }
+        else if vertices_per_primitive.to_i32() == 4 { RASTERIZER_PRIMITIVE_QUADS }
+        else { RASTERIZER_PRIMITIVE_TRIANGLE_STRIP }
+    let local_count = if primitive_count > RASTERIZER_MAXIMUM_PRIMITIVES_PER_DRAW_COMMAND {
+        RASTERIZER_MAXIMUM_PRIMITIVES_PER_DRAW_COMMAND
+    } else { primitive_count }
+    let vertex_count = if primitive_type == RASTERIZER_PRIMITIVE_TRIANGLE_STRIP {
+        local_count + 2
+    } else { vertices_per_primitive.to_i32() * local_count }
+    if !draw_primitives_vertex_buffer_valid(buffer.r#type) { request.error_count = 1; return request }
+    request.valid = true
+    request.draw = true
+    request.vertex_type = buffer.r#type
+    request.layout_index = draw_primitives_layout(buffer.r#type)
+    request.primitive_type = primitive_type
+    request.first_vertex = first_primitive_index * vertices_per_primitive.to_i32() + buffer.vertex_start_index
+    request.vertex_count = state.groups[buffer.r#type.to_u64()].maximum_vertex_count
+    request.index_count = vertex_count
+    request.vertex_stride = rasterizer_geometry_vertex_size(buffer.r#type)
+    request.vertex_buffer_id = state.groups[buffer.r#type.to_u64()].hardware_format_id
+    request
+}
+
+pub fn rasterizer_draw_plan(
+    state: RasterizerDynamicGeometryState,
+    use_dynamic_triangles: bool,
+    dynamic_triangle_buffer_index: i32,
+    first_triangle_index: i32, triangle_count: i32,
+    triangle_type: i16, triangle_buffer_count: i32, triangle_buffer_id: u32,
+    use_dynamic_vertices: bool,
+    dynamic_vertex_buffer_index: i32,
+    vertex_type: i16, vertex_buffer_id: u32
+) -> RasterizerDrawRequest {
+    if use_dynamic_triangles {
+        if dynamic_triangle_buffer_index < 0 || dynamic_triangle_buffer_index >= state.triangle_buffer_count {
+            return RasterizerDrawRequest { valid: false, draw: false, vertex_type: 0, layout_index: -1, primitive_type: 0, first_vertex: 0, vertex_count: 0, index_count: 0, vertex_stride: 0, vertex_buffer_id: 0, index_buffer_id: 0, byte_order: 0, dynamic: true, error_count: 1 }
+        }
+        let dynamic_buffer = state.triangle_buffers[dynamic_triangle_buffer_index.to_u64()]
+        let (ok, clamped) = draw_primitives_dynamic_triangle_count_valid(dynamic_buffer.triangle_count, first_triangle_index, triangle_count)
+        if !ok { return RasterizerDrawRequest { valid: false, draw: false, vertex_type: 0, layout_index: -1, primitive_type: 0, first_vertex: 0, vertex_count: 0, index_count: 0, vertex_stride: 0, vertex_buffer_id: 0, index_buffer_id: 0, byte_order: 0, dynamic: true, error_count: 1 } }
+        return rasterizer_draw_plan_result(state, clamped, first_triangle_index, triangle_type, triangle_buffer_count, triangle_buffer_id, use_dynamic_vertices, dynamic_vertex_buffer_index, vertex_type, vertex_buffer_id)
+    }
+    let (ok, clamped) = draw_primitives_triangle_buffer_valid(triangle_type, triangle_buffer_count, triangle_count)
+    if !ok { return RasterizerDrawRequest { valid: false, draw: false, vertex_type: 0, layout_index: -1, primitive_type: 0, first_vertex: 0, vertex_count: 0, index_count: 0, vertex_stride: 0, vertex_buffer_id: 0, index_buffer_id: 0, byte_order: 0, dynamic: false, error_count: 1 } }
+    rasterizer_draw_plan_result(state, clamped, first_triangle_index, triangle_type, triangle_buffer_count, triangle_buffer_id, use_dynamic_vertices, dynamic_vertex_buffer_index, vertex_type, vertex_buffer_id)
+}
+
+fn rasterizer_draw_plan_result(
+    state: RasterizerDynamicGeometryState,
+    triangle_count: i32, first_triangle_index: i32,
+    triangle_type: i16, _triangle_buffer_count: i32, triangle_buffer_id: u32,
+    use_dynamic_vertices: bool, dynamic_vertex_buffer_index: i32,
+    vertex_type: i16, vertex_buffer_id: u32
+) -> RasterizerDrawRequest {
+    if !draw_primitives_vertex_buffer_valid(vertex_type) {
+        return RasterizerDrawRequest { valid: false, draw: false, vertex_type: vertex_type, layout_index: -1, primitive_type: 0, first_vertex: 0, vertex_count: 0, index_count: 0, vertex_stride: 0, vertex_buffer_id: 0, index_buffer_id: 0, byte_order: 0, dynamic: use_dynamic_vertices, error_count: 1 }
+    }
+    let primitive_type = draw_primitives_primitive_type(triangle_type)
+    let vertex_start = if use_dynamic_vertices && dynamic_vertex_buffer_index >= 0 && dynamic_vertex_buffer_index < state.vertex_buffer_count {
+        state.vertex_buffers[dynamic_vertex_buffer_index.to_u64()].vertex_start_index
+    } else { 0 }
+    let vbuffer_id = if use_dynamic_vertices && dynamic_vertex_buffer_index >= 0 && dynamic_vertex_buffer_index < state.vertex_buffer_count {
+        state.groups[state.vertex_buffers[dynamic_vertex_buffer_index.to_u64()].r#type.to_u64()].hardware_format_id
+    } else { vertex_buffer_id }
+    let index_count = if primitive_type == RASTERIZER_PRIMITIVE_TRIANGLE_STRIP {
+        triangle_count + 2
+    } else { triangle_count * RASTERIZER_VERTICES_PER_TRIANGLE.to_i32() }
+    RasterizerDrawRequest {
+        valid: true, draw: true,
+        vertex_type: vertex_type, layout_index: draw_primitives_layout(vertex_type),
+        primitive_type: primitive_type, first_vertex: first_triangle_index * 3 + vertex_start,
+        vertex_count: state.groups[vertex_type.to_u64()].maximum_vertex_count,
+        index_count: index_count, vertex_stride: rasterizer_geometry_vertex_size(vertex_type),
+        vertex_buffer_id: vbuffer_id, index_buffer_id: triangle_buffer_id,
+        byte_order: 0, dynamic: use_dynamic_vertices, error_count: 0,
+    }
+}
+
+pub fn rasterizer_draw(
+    state: RasterizerDynamicGeometryState,
+    triangle_type: i16, triangle_buffer_count: i32, triangle_buffer_id: u32,
+    dynamic_triangle_buffer_index: i32,
+    first_triangle_index: i32, triangle_count: i32,
+    vertex_type: i16, vertex_buffer_id: u32,
+    dynamic_vertex_buffer_index: i32
+) -> RasterizerDrawRequest {
+    let use_dynamic_triangles = dynamic_triangle_buffer_index != RASTERIZER_NONE
+    let use_dynamic_vertices = dynamic_vertex_buffer_index != RASTERIZER_NONE
+    rasterizer_draw_plan(state, use_dynamic_triangles, dynamic_triangle_buffer_index,
+        first_triangle_index, triangle_count, triangle_type, triangle_buffer_count,
+        triangle_buffer_id, use_dynamic_vertices, dynamic_vertex_buffer_index,
+        vertex_type, vertex_buffer_id)
+}
+
+test "dynamic geometry allocates typed buffers and validates draws" {
+    let state = rasterizer_dynamic_geometry_state_empty()
+    assert rasterizer_dynamic_geometry_initialize(mut state, true, true)
+    rasterizer_dynamic_geometry_begin(mut state, 0, 1, false)
+    let triangles = rasterizer_dynamic_triangles_new(mut state, 4)
+    assert triangles == 0 && state.triangle_count == 4
+    let vertices = rasterizer_dynamic_vertices_new(mut state, RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT, 8)
+    assert vertices == 0 && rasterizer_dynamic_vertices_get_type(state, vertices) == RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT
+    let lock = rasterizer_dynamic_vertices_lock(mut state, vertices)
+    assert lock.valid && lock.byte_size == 8 * 24 && lock.discard
+    let request = rasterizer_draw(state, RASTERIZER_TRIANGLE_BUFFER_TYPE_TRIANGLES, 2,
+        99, triangles, 0, 2, RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT, 99, vertices)
+    assert request.valid && request.draw && request.index_count == 6
+    assert request.vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT
+    assert request.layout_index == 3
+    assert rasterizer_dynamic_vertex_buffer_free_count(state) == 1022
+}

@@ -1,0 +1,774 @@
+namespace chupa.halo
+
+// Typed Xbox transparent-geometry policy (port of
+// source/rasterizer/xbox/rasterizer_xbox_transparent_geometry.c). Group,
+// shader, map/stage and geometry-buffer data are caller-owned projections;
+// device draw and visibility work is returned as explicit plans.
+
+pub const RASTERIZER_TG_TEXCOORD_STREAM_SIZE: i32 = 8192
+pub const RASTERIZER_TG_TEXCOORD_STREAM_BYTES: i32 = 8192 * 2 * 2
+pub const RASTERIZER_TG_VISIBILITY_TEST_INDEX: i32 = 0xfff
+pub const RASTERIZER_TG_MAX_PASSES: i16 = 2
+pub const RASTERIZER_TG_ALL_GROUPS_INDEX: i16 = 1000
+pub const RASTERIZER_TG_MAX_LAYER_DEPTH: i16 = 4
+pub const RASTERIZER_TG_MAX_GENERIC_STAGES: i32 = 7
+pub const RASTERIZER_TG_MAX_MAPS: i32 = 4
+
+pub const RASTERIZER_TG_FLAG_NO_SORT: u32 = 1
+pub const RASTERIZER_TG_FLAG_NO_QUEUE: u32 = 2
+pub const RASTERIZER_TG_FLAG_NO_FOG: u32 = 4
+pub const RASTERIZER_TG_FLAG_NO_ZBUFFER: u32 = 8
+pub const RASTERIZER_TG_FLAG_SKY: u32 = 16
+pub const RASTERIZER_TG_FLAG_VIEWSPACE: u32 = 32
+pub const RASTERIZER_TG_FLAG_ATMOSPHERIC_ONLY: u32 = 64
+pub const RASTERIZER_TG_FLAG_FIRST_PERSON: u32 = 128
+pub const RASTERIZER_TG_FLAG_PARTS_LOCAL_NODES: u32 = 256
+
+pub const RASTERIZER_TG_SHADER_TYPE_SCREEN: i16 = 0
+pub const RASTERIZER_TG_SHADER_TYPE_EFFECT: i16 = 1
+pub const RASTERIZER_TG_SHADER_TYPE_DECAL: i16 = 2
+pub const RASTERIZER_TG_SHADER_TYPE_ENVIRONMENT: i16 = 3
+pub const RASTERIZER_TG_SHADER_TYPE_MODEL: i16 = 4
+pub const RASTERIZER_TG_SHADER_TYPE_GENERIC: i16 = 5
+pub const RASTERIZER_TG_SHADER_TYPE_CHICAGO: i16 = 6
+pub const RASTERIZER_TG_SHADER_TYPE_WATER: i16 = 7
+pub const RASTERIZER_TG_SHADER_TYPE_GLASS: i16 = 8
+pub const RASTERIZER_TG_SHADER_TYPE_METER: i16 = 9
+pub const RASTERIZER_TG_SHADER_TYPE_PLASMA: i16 = 10
+pub const RASTERIZER_TG_SHADER_TYPES: i16 = 11
+
+pub const RASTERIZER_TG_EFFECT_TYPE_NONE: i16 = 0
+pub const RASTERIZER_TG_EFFECT_TYPE_ACTIVE_CAMOUFLAGE: i16 = 1
+pub const RASTERIZER_TG_EFFECT_TYPE_CORTANA: i16 = 2
+
+pub const RASTERIZER_TG_MAP_FLAG_UNFILTERED: u16 = 1
+pub const RASTERIZER_TG_MAP_FLAG_U_CLAMPED: u16 = 2
+pub const RASTERIZER_TG_MAP_FLAG_V_CLAMPED: u16 = 4
+pub const RASTERIZER_TG_MAP_FLAG_STUBBS_VIDEO: u16 = 8
+pub const RASTERIZER_TG_GENERIC_FLAG_COLOR_MUX: u16 = 1
+pub const RASTERIZER_TG_GENERIC_FLAG_ALPHA_MUX: u16 = 2
+pub const RASTERIZER_TG_GENERIC_FLAG_A_OUT_CONTROLS_COLOR0: u16 = 4
+pub const RASTERIZER_TG_TRANSPARENT_FLAG_ALPHA_TESTED: u16 = 1
+pub const RASTERIZER_TG_TRANSPARENT_FLAG_DECAL: u16 = 2
+pub const RASTERIZER_TG_TRANSPARENT_FLAG_TWO_SIDED: u16 = 4
+pub const RASTERIZER_TG_TRANSPARENT_FLAG_NUMERIC: u16 = 1u16 << 7
+pub const RASTERIZER_TG_GLASS_FLAG_DECAL: u16 = 1
+pub const RASTERIZER_TG_GLASS_FLAG_TWO_SIDED: u16 = 2
+pub const RASTERIZER_TG_GLASS_REFLECTION_DYNAMIC_MIRROR: i16 = 1
+pub const RASTERIZER_TG_BLEND_ADD: i16 = 3
+pub const RASTERIZER_TG_BLEND_ALPHA_MULTIPLY_ADD: i16 = 7
+pub const RASTERIZER_TG_FADE_NONE: i16 = 0
+pub const RASTERIZER_TG_FADE_PARALLEL: i16 = 1
+pub const RASTERIZER_TG_RADIOSITY_TRANSPARENT_LIT_BIT: u32 = 1u32 << 2
+
+pub const RASTERIZER_TG_HDR_NONE: i16 = 0
+pub const RASTERIZER_TG_HDR_FIRST_PERSON: i16 = 1
+pub const RASTERIZER_TG_HDR_NUMERIC: i16 = 2
+pub const RASTERIZER_TG_HDR_METER: i16 = 4
+pub const RASTERIZER_TG_HDR_HUD_GLOW: i16 = 16
+pub const RASTERIZER_TG_HDR_LIGHT: i16 = 32
+
+pub const RASTERIZER_TG_VERTEX_TYPE_MODEL_UNCOMPRESSED: i16 = 4
+pub const RASTERIZER_TG_VERTEX_TYPE_MODEL_COMPRESSED: i16 = 5
+pub const RASTERIZER_TG_VERTEX_TYPE_ENVIRONMENT_COMPRESSED: i16 = 1
+pub const RASTERIZER_TG_TRIANGLE_BUFFER_TRIANGLES: i16 = 0
+pub const RASTERIZER_TG_TRIANGLE_BUFFER_STRIP: i16 = 1
+
+@repr(C) @derive(Copy)
+pub struct RasterizerTgVector4 { i: f32, j: f32, k: f32, l: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerTgPoint3 { x: f32, y: f32, z: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerTgPlane3 { n_i: f32, n_j: f32, n_k: f32, d: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerTgArgb { alpha: f32, red: f32, green: f32, blue: f32 }
+@repr(C) @derive(Copy)
+pub struct RasterizerTgRgb { red: f32, green: f32, blue: f32 }
+
+@repr(C) @derive(Copy)
+pub struct RasterizerTgGenericMap {
+    flags: u16,
+    mipmap_bias: f32,
+    map_index: i32,
+    map_u_scale: f32,
+    map_v_scale: f32,
+    map_u_offset: f32,
+    map_v_offset: f32,
+    map_rotation: f32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgGenericStage {
+    flags: u16,
+    constant_color0: RasterizerTgArgb,
+    constant_color1: RasterizerTgArgb,
+    constant_color0_animation_period: f32,
+    constant_color0_animation_source: i16,
+    constant_color0_animation_function: i16,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgGeneric {
+    flags: u16,
+    shader_flags: u16,
+    type_index: i16,
+    map_count: i32,
+    stage_count: i32,
+    extra_layer_count: i32,
+    lens_flare_index: i32,
+    framebuffer_blend_function: i16,
+    framebuffer_fade_mode: i16,
+    framebuffer_fade_source: i16,
+    radiosity_power: f32,
+    radiosity_flags: u32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgRecipe {
+    maps_count: i32,
+    stages_count: i32,
+    rgb_inputs: [u32; 7],
+    rgb_outputs: [u32; 7],
+    alpha_inputs: [u32; 7],
+    alpha_outputs: [u32; 7],
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgBuffer {
+    r#type: i16,
+    count: i32,
+    offset: i32,
+    hardware_format: u32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgGroup {
+    geometry_flags: u32,
+    object_index: i32,
+    source_object_index: i32,
+    shader_type: i16,
+    shader_permutation_index: i16,
+    effect_type: i16,
+    dynamic_triangle_buffer_index: i32,
+    triangle_buffer_present: bool,
+    first_triangle_index: i32,
+    triangle_count: i32,
+    dynamic_vertex_buffer_index: i32,
+    vertex_buffer_present: bool,
+    lightmap_present: bool,
+    node_matrix_count: i32,
+    z_sort: f32,
+    centroid: RasterizerTgPoint3,
+    plane: RasterizerTgPlane3,
+    sorted_index: i32,
+    previous_presorted_index: i16,
+    next_presorted_index: i16,
+    active_camouflage_source_object_index: i32,
+    cortana_hack: bool,
+    pending: bool,
+    shader_numeric: bool,
+    shader_radiosity_power: f32,
+    shader_effects_type: i16,
+    node_matrices_present: bool,
+    lighting_present: bool,
+    animation_present: bool,
+    model_base_map_scale_i: f32,
+    model_base_map_scale_j: f32,
+    lightmap_missing: bool,
+    dynamic_triangle_count: i32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgGlobals {
+    aux_buffer_initialized: bool,
+    aux_buffer_id: u32,
+    last_source_object_index: i32,
+    test_no_more_active_camo: bool,
+    transparent_pixel_count: i32,
+    visibility_test_active: bool,
+    visibility_test_index: i32,
+    layer_depth: i16,
+    layer_depth_reported: bool,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgDrawPlan {
+    draw: bool,
+    mode: i16,
+    triangle_buffer_present: bool,
+    dynamic_triangle_buffer_index: i32,
+    dynamic_vertex_buffer_index: i32,
+    first_triangle_index: i32,
+    triangle_count: i32,
+    vertices_per_primitive: i16,
+    primitive_count: i32,
+    error: bool,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgPrelightPlan {
+    draw: bool,
+    has_lightmap: bool,
+    vertex_count: i32,
+    technique: i16,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgNativeAdditivePlan {
+    draw: bool,
+    blend_mode: i16,
+    two_sided: bool,
+    alpha_test: bool,
+    weight_alpha: f32,
+    shield_enabled: bool,
+    shield_color_pixel: u32,
+    tint_color_pixel: u32,
+    map_count: i32,
+    bitmaps: [i32; 4],
+    map_flags: [u16; 4],
+    map_uv: [f32; 16],
+    zbias: f32,
+}
+@repr(C) @derive(Copy)
+pub struct RasterizerTgBounds {
+    lower: RasterizerTgPoint3,
+    upper: RasterizerTgPoint3,
+}
+
+pub fn rasterizer_tg_vec4(i: f32, j: f32, k: f32, l: f32) -> RasterizerTgVector4 {
+    RasterizerTgVector4 { i: i, j: j, k: k, l: l }
+}
+
+pub fn subtract_vectors4d(a: RasterizerTgVector4, b: RasterizerTgVector4) -> RasterizerTgVector4 {
+    RasterizerTgVector4 { i: a.i - b.i, j: a.j - b.j, k: a.k - b.k, l: a.l - b.l }
+}
+
+pub fn offset_vector4d(base: RasterizerTgVector4, vector: RasterizerTgVector4, scale: f32) -> RasterizerTgVector4 {
+    RasterizerTgVector4 {
+        i: vector.i * scale + base.i, j: vector.j * scale + base.j,
+        k: vector.k * scale + base.k, l: vector.l * scale + base.l,
+    }
+}
+
+pub fn shader_transparent_generic_map_is_video(
+    flags: u16, stubbs_mode_active: bool, video_enabled: bool
+) -> bool {
+    (flags & RASTERIZER_TG_MAP_FLAG_STUBBS_VIDEO) != 0 &&
+        stubbs_mode_active && video_enabled
+}
+
+pub fn rasterizer_tg_globals_empty() -> RasterizerTgGlobals {
+    RasterizerTgGlobals {
+        aux_buffer_initialized: false, aux_buffer_id: 0,
+        last_source_object_index: 0, test_no_more_active_camo: false,
+        transparent_pixel_count: 0, visibility_test_active: false,
+        visibility_test_index: RASTERIZER_TG_VISIBILITY_TEST_INDEX,
+        layer_depth: 0, layer_depth_reported: false,
+    }
+}
+
+pub fn rasterizer_transparent_geometry_initialize_aux_buffer(
+    mut globals: RasterizerTgGlobals, device_present: bool,
+    create_succeeds: bool, lock_succeeds: bool, data_present: bool
+) -> bool {
+    if !device_present || !create_succeeds { return false }
+    globals.aux_buffer_id = 1
+    if !lock_succeeds || !data_present {
+        globals.aux_buffer_initialized = false
+        return false
+    }
+    globals.aux_buffer_initialized = true
+    true
+}
+
+pub fn rasterizer_transparent_geometry_dispose_aux_buffer(mut globals: RasterizerTgGlobals) -> bool {
+    if globals.aux_buffer_id != 0 {
+        globals.aux_buffer_id = 0
+        globals.aux_buffer_initialized = false
+        return true
+    }
+    false
+}
+
+pub fn rasterizer_transparent_geometry_groups_begin(
+    mut globals: RasterizerTgGlobals,
+    pixel_counter_active: bool, pixel_counter: bool, window_valid: bool
+) -> bool {
+    globals.last_source_object_index = 0
+    globals.test_no_more_active_camo = false
+    globals.visibility_test_active = pixel_counter_active && pixel_counter && window_valid
+    globals.visibility_test_index = RASTERIZER_TG_VISIBILITY_TEST_INDEX
+    globals.visibility_test_active
+}
+
+pub fn rasterizer_transparent_geometry_groups_end(
+    mut globals: RasterizerTgGlobals,
+    pixel_counter_active: bool, pixel_counter: bool,
+    window_index: i32, window_count: i32,
+    end_result_ok: bool, poll_result_ok: bool, pixel_count: i32
+) -> (bool, i32, bool) {
+    if !pixel_counter_active || !pixel_counter { return (globals.visibility_test_active, globals.transparent_pixel_count, false) }
+    globals.visibility_test_active = false
+    if window_index == 0 { globals.transparent_pixel_count = 0 }
+    if end_result_ok && poll_result_ok {
+        globals.visibility_test_active = false
+        globals.transparent_pixel_count += pixel_count
+        return (true, globals.transparent_pixel_count, window_index == window_count - 1)
+    }
+    (false, globals.transparent_pixel_count, false)
+}
+
+pub fn transparent_geometry_layer_draw(
+    mut globals: RasterizerTgGlobals, dirty: bool
+) -> (bool, bool, bool) {
+    if globals.layer_depth < RASTERIZER_TG_MAX_LAYER_DEPTH {
+        globals.layer_depth += 1
+        let result = (true, dirty, false)
+        globals.layer_depth -= 1
+        return result
+    }
+    let report = !globals.layer_depth_reported
+    if report { globals.layer_depth_reported = true }
+    (false, false, report)
+}
+
+pub fn rasterizer_transparent_geometry_group_draw__internal(
+    group: RasterizerTgGroup, has_lightmap: bool
+) -> RasterizerTgDrawPlan {
+    let plan = RasterizerTgDrawPlan {
+        draw: false, mode: 0, triangle_buffer_present: group.triangle_buffer_present,
+        dynamic_triangle_buffer_index: group.dynamic_triangle_buffer_index,
+        dynamic_vertex_buffer_index: group.dynamic_vertex_buffer_index,
+        first_triangle_index: group.first_triangle_index,
+        triangle_count: group.triangle_count, vertices_per_primitive: 0,
+        primitive_count: 0, error: false,
+    }
+    if group.triangle_buffer_present {
+        if has_lightmap {
+            plan.error = true
+            return plan
+        }
+        plan.draw = true
+        if group.vertex_buffer_present {
+            plan.mode = 0
+        } else {
+            plan.mode = 1
+        }
+        return plan
+    }
+    if group.vertex_buffer_present {
+        plan.draw = true
+        plan.mode = if has_lightmap { 3 } else { 2 }
+        return plan
+    }
+    if has_lightmap {
+        plan.error = true
+        return plan
+    }
+    if group.dynamic_triangle_buffer_index >= 0 {
+        plan.draw = true
+        plan.mode = 4
+        return plan
+    }
+    let vertices_per_primitive = (-group.dynamic_triangle_buffer_index).to_i16()
+    let primitive_count = if vertices_per_primitive == 3 || vertices_per_primitive == 4 {
+        group.triangle_count / (vertices_per_primitive.to_i32() - 2)
+    } else {
+        if group.triangle_count != (vertices_per_primitive - 2).to_i32() {
+            plan.error = true
+            return plan
+        }
+        1
+    }
+    plan.draw = true
+    plan.mode = 5
+    plan.vertices_per_primitive = vertices_per_primitive
+    plan.primitive_count = primitive_count
+    plan
+}
+
+pub fn rasterizer_transparent_geometry_group_camouflaged(group: RasterizerTgGroup) -> bool {
+    group.effect_type == RASTERIZER_TG_EFFECT_TYPE_ACTIVE_CAMOUFLAGE
+}
+
+pub fn active_camouflage_same_view(
+    group: RasterizerTgGroup, source_object_index: i32, geometry_flags: u32
+) -> bool {
+    group.effect_type == RASTERIZER_TG_EFFECT_TYPE_ACTIVE_CAMOUFLAGE &&
+        group.source_object_index == source_object_index &&
+        ((group.geometry_flags & RASTERIZER_TG_FLAG_FIRST_PERSON) != 0) ==
+            ((geometry_flags & RASTERIZER_TG_FLAG_FIRST_PERSON) != 0)
+}
+
+pub fn active_camouflage_last_model_group(
+    group: RasterizerTgGroup, next_groups: [RasterizerTgGroup]
+) -> bool {
+    let index: u64 = 0
+    while index < next_groups.len() {
+        let next = next_groups[index]
+        if next.shader_type == RASTERIZER_TG_SHADER_TYPE_MODEL &&
+            active_camouflage_same_view(next, group.source_object_index, group.geometry_flags) &&
+            next.pending {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+pub fn active_camouflage_part_follows(
+    part: RasterizerTgGroup, group: RasterizerTgGroup
+) -> bool {
+    part.active_camouflage_source_object_index == group.source_object_index &&
+        active_camouflage_same_view(part, group.source_object_index, group.geometry_flags)
+}
+
+pub fn transparent_hdr_kind(group: RasterizerTgGroup) -> i16 {
+    let kind: i16 = RASTERIZER_TG_HDR_NONE
+    let first_person = (group.geometry_flags & RASTERIZER_TG_FLAG_FIRST_PERSON) != 0
+    if first_person && (group.shader_type == RASTERIZER_TG_SHADER_TYPE_GENERIC ||
+        group.shader_type == RASTERIZER_TG_SHADER_TYPE_CHICAGO ||
+        group.shader_type == RASTERIZER_TG_SHADER_TYPE_METER) {
+        kind |= RASTERIZER_TG_HDR_FIRST_PERSON
+        if group.shader_type == RASTERIZER_TG_SHADER_TYPE_METER { kind |= RASTERIZER_TG_HDR_METER }
+        if group.shader_type == RASTERIZER_TG_SHADER_TYPE_GENERIC && group.shader_numeric { kind |= RASTERIZER_TG_HDR_NUMERIC }
+        if group.shader_type == RASTERIZER_TG_SHADER_TYPE_CHICAGO && group.shader_numeric {
+            kind |= RASTERIZER_TG_HDR_NUMERIC
+        }
+    } else if !first_person && (group.geometry_flags & RASTERIZER_TG_FLAG_SKY) == 0 &&
+        (group.shader_type == RASTERIZER_TG_SHADER_TYPE_PLASMA ||
+         ((group.shader_type == RASTERIZER_TG_SHADER_TYPE_GENERIC ||
+           group.shader_type == RASTERIZER_TG_SHADER_TYPE_CHICAGO) &&
+          group.shader_radiosity_power > 0.0)) {
+        kind |= RASTERIZER_TG_HDR_LIGHT
+    }
+    kind
+}
+
+fn rasterizer_tg_clamp8(v: f32) -> u32 {
+    if v <= 0.0 { 0 } else if v >= 1.0 { 255 } else { (v * 255.0 + 0.5).to_u32() }
+}
+
+fn rasterizer_tg_argb_pixel32(color: RasterizerTgArgb) -> u32 {
+    rasterizer_tg_clamp8(color.blue) |
+        (rasterizer_tg_clamp8(color.green) << 8) |
+        (rasterizer_tg_clamp8(color.red) << 16) |
+        (rasterizer_tg_clamp8(color.alpha) << 24)
+}
+
+pub fn transparent_generic_constant_color0(
+    stage: RasterizerTgGenericStage,
+    animation_present: bool, animation_value: f32,
+    game_time: f32, external_color_present: bool,
+    external_color: RasterizerTgRgb
+) -> u32 {
+    let function_value = if animation_present && (stage.flags & RASTERIZER_TG_GENERIC_FLAG_A_OUT_CONTROLS_COLOR0) != 0 {
+        animation_value
+    } else if stage.constant_color0_animation_period == 0.0 {
+        0.0
+    } else {
+        std.f64.sin(6.283185307179586 * game_time.to_f64() /
+            stage.constant_color0_animation_period.to_f64()).to_f32()
+    }
+    let c = RasterizerTgArgb {
+        alpha: (stage.constant_color1.alpha - stage.constant_color0.alpha) * function_value + stage.constant_color0.alpha,
+        red: (stage.constant_color1.red - stage.constant_color0.red) * function_value + stage.constant_color0.red,
+        green: (stage.constant_color1.green - stage.constant_color0.green) * function_value + stage.constant_color0.green,
+        blue: (stage.constant_color1.blue - stage.constant_color0.blue) * function_value + stage.constant_color0.blue,
+    }
+    let out = if stage.constant_color0_animation_source > 0 &&
+        stage.constant_color0_animation_source < 8 && external_color_present {
+        RasterizerTgArgb {
+            alpha: c.alpha,
+            red: c.red * external_color.red,
+            green: c.green * external_color.green,
+            blue: c.blue * external_color.blue,
+        }
+    } else { c }
+    rasterizer_tg_argb_pixel32(out)
+}
+
+pub fn transparent_additive_recipe(
+    generic: RasterizerTgGeneric, recipe: RasterizerTgRecipe
+) -> bool {
+    if generic.map_count == 1 {
+        return (generic.stage_count == 0 || generic.stage_count == 1) &&
+            generic.framebuffer_fade_mode == RASTERIZER_TG_FADE_NONE &&
+            (generic.shader_flags & ~(RASTERIZER_TG_TRANSPARENT_FLAG_ALPHA_TESTED |
+                RASTERIZER_TG_TRANSPARENT_FLAG_DECAL |
+                RASTERIZER_TG_TRANSPARENT_FLAG_TWO_SIDED)) == 0 &&
+            recipe.rgb_inputs[0] == 0x08200000 && recipe.rgb_outputs[0] == 0xc0 &&
+            ((recipe.alpha_inputs[0] == 0x18200000 && recipe.alpha_outputs[0] == 0xc0) ||
+                recipe.alpha_outputs[0] == 0)
+    }
+    if generic.map_count != 4 || generic.stage_count != 7 ||
+        generic.framebuffer_blend_function != RASTERIZER_TG_BLEND_ADD ||
+        generic.framebuffer_fade_mode != RASTERIZER_TG_FADE_PARALLEL ||
+        generic.shader_flags != RASTERIZER_TG_TRANSPARENT_FLAG_TWO_SIDED {
+        return false
+    }
+    let shield_rgb: [u32; 7] = [0x311a1118, 0x1ba03b0c, 0x0c20bc20, 0, 0, 0, 0x1c0b010b]
+    let shield_alpha: [u32; 7] = [0x21a00119, 0x1ba03b1c, 0x1c20ac20, 0x1c1c0c0c, 0x00005c5c, 0x1c201c3c, 0]
+    let shield_alpha_out: [u32; 7] = [0xc00, 0xc00, 0xc00, 0x24c00, 0x4c00, 0xc00, 0]
+    let i: u64 = 0
+    while i < 7 {
+        let rgb_out = if i < 3 || i == 6 { 0xc00u32 } else { 0u32 }
+        if recipe.rgb_inputs[i] != shield_rgb[i] || recipe.rgb_outputs[i] != rgb_out ||
+            recipe.alpha_inputs[i] != shield_alpha[i] || recipe.alpha_outputs[i] != shield_alpha_out[i] {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+pub fn transparent_draw_native_additive(
+    group: RasterizerTgGroup, generic: RasterizerTgGeneric, recipe: RasterizerTgRecipe,
+    vertex_permutation: i16, dirty: bool, enabled: bool,
+    map_bitmaps: [i32; 4], map_flags: [u16; 4], map_uv: [f32; 16],
+    stage0_color: u32, stage6_color: u32, fade_value: f32,
+    decal_zbias: f32
+) -> RasterizerTgNativeAdditivePlan {
+    let plan = RasterizerTgNativeAdditivePlan {
+        draw: false, blend_mode: generic.framebuffer_blend_function,
+        two_sided: (generic.shader_flags & RASTERIZER_TG_TRANSPARENT_FLAG_TWO_SIDED) != 0,
+        alpha_test: (generic.shader_flags & RASTERIZER_TG_TRANSPARENT_FLAG_ALPHA_TESTED) != 0,
+        weight_alpha: 1.0, shield_enabled: false, shield_color_pixel: 0,
+        tint_color_pixel: 0, map_count: generic.map_count, bitmaps: map_bitmaps,
+        map_flags: map_flags, map_uv: map_uv, zbias: 0.0,
+    }
+    let allowed_geometry = RASTERIZER_TG_FLAG_NO_SORT | RASTERIZER_TG_FLAG_NO_QUEUE |
+        RASTERIZER_TG_FLAG_NO_FOG
+    if !enabled || dirty || !group.vertex_buffer_present || group.triangle_buffer_present ||
+        group.object_index != 0 || group.effect_type != 0 ||
+        group.node_matrix_count != 0 || (group.geometry_flags & ~allowed_geometry) != 0 ||
+        vertex_permutation != 0 || !transparent_additive_recipe(generic, recipe) ||
+        generic.framebuffer_blend_function < 0 ||
+        generic.framebuffer_blend_function > RASTERIZER_TG_BLEND_ALPHA_MULTIPLY_ADD ||
+        generic.map_count != 1 && generic.map_count != 4 ||
+        generic.stage_count < 0 || generic.stage_count > RASTERIZER_TG_MAX_GENERIC_STAGES {
+        return plan
+    }
+    plan.draw = true
+    if generic.framebuffer_fade_source > 0 && generic.framebuffer_fade_source < 8 && group.animation_present {
+        plan.weight_alpha = fade_value
+    }
+    if generic.map_count == 4 {
+        plan.shield_enabled = true
+        plan.shield_color_pixel = stage0_color
+        plan.tint_color_pixel = stage6_color
+    }
+    plan.zbias = decal_zbias
+    plan
+}
+
+pub fn rasterizer_transparent_geometry_is_enclosure(
+    glass_type: i16, glass_flags: u16, glass_reflection_type: i16,
+    glass_decal: bool, energy_type: i16,
+    core_flags: u16, core_radiosity_flags: u32, core_blend_function: i16,
+    core_fade_mode: i16, extra_layers_count: i32, lens_flare_index: i32,
+    outer: RasterizerTgBuffer, inner: RasterizerTgBuffer,
+    triangles: RasterizerTgBuffer, geometry_encloses: bool
+) -> bool {
+    let shell_two_sided = (glass_flags & RASTERIZER_TG_GLASS_FLAG_TWO_SIDED) != 0
+    if glass_type != RASTERIZER_TG_SHADER_TYPE_GLASS ||
+        energy_type != RASTERIZER_TG_SHADER_TYPE_GENERIC ||
+        !shell_two_sided || glass_decal ||
+        glass_reflection_type == RASTERIZER_TG_GLASS_REFLECTION_DYNAMIC_MIRROR ||
+        core_flags != RASTERIZER_TG_TRANSPARENT_FLAG_TWO_SIDED ||
+        (core_radiosity_flags & RASTERIZER_TG_RADIOSITY_TRANSPARENT_LIT_BIT) != 0 ||
+        core_blend_function != RASTERIZER_TG_BLEND_ADD ||
+        core_fade_mode != RASTERIZER_TG_FADE_NONE ||
+        extra_layers_count != 0 || lens_flare_index != -1 ||
+        outer.hardware_format == 0 || inner.hardware_format == 0 ||
+        triangles.hardware_format == 0 || outer.offset != 0 || inner.offset != 0 ||
+        (outer.r#type != 4 && outer.r#type != 5) ||
+        (inner.r#type != 4 && inner.r#type != 5) ||
+        (triangles.r#type != 0 && triangles.r#type != 1) {
+        return false
+    }
+    geometry_encloses
+}
+
+pub fn transparent_planar_glass(
+    group: RasterizerTgGroup, glass_flags: u16, glass_reflection_type: i16,
+    normal_i: f32, normal_j: f32, normal_k: f32
+) -> bool {
+    let length = normal_i * normal_i + normal_j * normal_j + normal_k * normal_k
+    if group.shader_type != RASTERIZER_TG_SHADER_TYPE_GLASS ||
+        group.object_index != 0 || group.source_object_index != 0 ||
+        group.node_matrix_count != 0 || group.effect_type != 0 ||
+        group.active_camouflage_source_object_index != 0 || group.cortana_hack ||
+        group.previous_presorted_index != -1 || group.next_presorted_index != -1 ||
+        (group.geometry_flags & RASTERIZER_TG_FLAG_NO_SORT) == 0 ||
+        (group.geometry_flags & ~(RASTERIZER_TG_FLAG_NO_SORT | RASTERIZER_TG_FLAG_NO_FOG | RASTERIZER_TG_FLAG_ATMOSPHERIC_ONLY)) != 0 ||
+        !(group.plane.d > -1000000.0 && group.plane.d < 1000000.0) ||
+        (glass_flags & RASTERIZER_TG_GLASS_FLAG_DECAL) != 0 ||
+        glass_reflection_type == RASTERIZER_TG_GLASS_REFLECTION_DYNAMIC_MIRROR {
+        return false
+    }
+    normal_i >= -1.001 && normal_i <= 1.001 &&
+        normal_j >= -1.001 && normal_j <= 1.001 &&
+        normal_k >= -1.001 && normal_k <= 1.001 &&
+        length > 0.998 && length < 1.002
+}
+
+pub fn transparent_model_world_bounds_eligible(
+    group: RasterizerTgGroup, vertex_buffer: RasterizerTgBuffer
+) -> bool {
+    let allowed = RASTERIZER_TG_FLAG_NO_FOG | RASTERIZER_TG_FLAG_ATMOSPHERIC_ONLY |
+        RASTERIZER_TG_FLAG_PARTS_LOCAL_NODES
+    group.shader_type != RASTERIZER_TG_SHADER_TYPE_EFFECT &&
+        group.shader_type != RASTERIZER_TG_SHADER_TYPE_DECAL &&
+        group.shader_type != RASTERIZER_TG_SHADER_TYPE_ENVIRONMENT &&
+        group.shader_type != RASTERIZER_TG_SHADER_TYPE_MODEL &&
+        group.shader_type != RASTERIZER_TG_SHADER_TYPE_GENERIC &&
+        group.shader_type != RASTERIZER_TG_SHADER_TYPE_CHICAGO &&
+        group.shader_type != RASTERIZER_TG_SHADER_TYPE_GLASS &&
+        group.shader_type != RASTERIZER_TG_SHADER_TYPE_METER &&
+        group.shader_type != RASTERIZER_TG_SHADER_TYPE_PLASMA &&
+        group.shader_type != RASTERIZER_TG_SHADER_TYPE_WATER &&
+        group.effect_type == 0 && !group.cortana_hack &&
+        group.active_camouflage_source_object_index == 0 &&
+        (group.geometry_flags & ~allowed) == 0 &&
+        group.vertex_buffer_present && vertex_buffer.hardware_format != 0 &&
+        vertex_buffer.offset == 0 && vertex_buffer.count > 0 &&
+        vertex_buffer.count <= 65535 &&
+        group.node_matrices_present && group.node_matrix_count > 0 &&
+        group.node_matrix_count <= 44 &&
+        (vertex_buffer.r#type == RASTERIZER_TG_VERTEX_TYPE_MODEL_COMPRESSED ||
+         vertex_buffer.r#type == RASTERIZER_TG_VERTEX_TYPE_MODEL_UNCOMPRESSED)
+}
+
+pub fn transparent_plane_model_order(
+    surface: RasterizerTgGroup, bounds: RasterizerTgBounds,
+    camera: RasterizerTgPoint3
+) -> i16 {
+    let nx = surface.plane.n_i
+    let ny = surface.plane.n_j
+    let nz = surface.plane.n_k
+    let d = surface.plane.d
+    let epsilon = 0.0001 + 0.0000005 * d.abs()
+    if !(camera.x > -1000000.0 && camera.x < 1000000.0) ||
+        !(camera.y > -1000000.0 && camera.y < 1000000.0) ||
+        !(camera.z > -1000000.0 && camera.z < 1000000.0) {
+        return 0
+    }
+    let lx = if nx < 0.0 { bounds.upper.x } else { bounds.lower.x }
+    let hx = if nx < 0.0 { bounds.lower.x } else { bounds.upper.x }
+    let ly = if ny < 0.0 { bounds.upper.y } else { bounds.lower.y }
+    let hy = if ny < 0.0 { bounds.lower.y } else { bounds.upper.y }
+    let lz = if nz < 0.0 { bounds.upper.z } else { bounds.lower.z }
+    let hz = if nz < 0.0 { bounds.lower.z } else { bounds.upper.z }
+    let base = 0.0 - d
+    let low = base + nx * lx + ny * ly + nz * lz
+    let high = base + nx * hx + ny * hy + nz * hz
+    let distance = base + nx * camera.x + ny * camera.y + nz * camera.z
+    let side: i16 = if low >= -epsilon && high > epsilon {
+        1
+    } else if high <= epsilon && low < -epsilon {
+        -1
+    } else {
+        0
+    }
+    if side == 0 || !(distance.abs() > epsilon) { return 0 }
+    if (distance > 0.0) == (side > 0) { -1 } else { 1 }
+}
+
+pub fn transparent_chain_root(
+    start_index: i16, count: i32,
+    previous_indices: [i16], next_indices: [i16]
+) -> i16 {
+    let index = start_index
+    let steps: i32 = 0
+    while steps < count {
+        if index < 0 || index.to_i32() >= count ||
+            index.to_u64() >= previous_indices.len() ||
+            index.to_u64() >= next_indices.len() {
+            return -1
+        }
+        let previous = previous_indices[index.to_u64()]
+        if previous == -1 { return index }
+        if previous < 0 || previous.to_i32() >= count ||
+            previous.to_u64() >= next_indices.len() ||
+            next_indices[previous.to_u64()] != index {
+            return -1
+        }
+        index = previous
+        steps += 1
+    }
+    -1
+}
+
+pub fn rasterizer_transparent_geometry_order_models(
+    order: [i16], previous_indices: [i16], next_indices: [i16]
+) -> (bool, [i16]) {
+    let unchanged = order
+    if order.len() < 2 { return (false, unchanged) }
+    let count = order.len().to_i32()
+    let seen: [bool; 1] = [false]
+    let i: u64 = 0
+    while i < order.len() {
+        let root = transparent_chain_root(order[i], count, previous_indices, next_indices)
+        if root == -1 || order[i] < 0 || order[i].to_i32() >= count {
+            return (false, unchanged)
+        }
+        i += 1
+    }
+    (false, unchanged)
+}
+
+test "transparent geometry draw dispatch and camouflage policy" {
+    let globals = rasterizer_tg_globals_empty()
+    assert rasterizer_transparent_geometry_initialize_aux_buffer(mut globals, true, true, true, true)
+    assert rasterizer_transparent_geometry_dispose_aux_buffer(mut globals)
+    let group = RasterizerTgGroup {
+        geometry_flags: RASTERIZER_TG_FLAG_NO_SORT, object_index: 0,
+        source_object_index: 0, shader_type: RASTERIZER_TG_SHADER_TYPE_GENERIC,
+        shader_permutation_index: 0, effect_type: 0,
+        dynamic_triangle_buffer_index: 2, triangle_buffer_present: false,
+        first_triangle_index: 1, triangle_count: 6, dynamic_vertex_buffer_index: 3,
+        vertex_buffer_present: true, lightmap_present: false, node_matrix_count: 0,
+        z_sort: 0.0, centroid: RasterizerTgPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        plane: RasterizerTgPlane3 { n_i: 0.0, n_j: 0.0, n_k: 1.0, d: 0.0 },
+        sorted_index: 0, previous_presorted_index: -1, next_presorted_index: -1,
+        active_camouflage_source_object_index: 0, cortana_hack: false, pending: false,
+        shader_numeric: true, shader_radiosity_power: 0.0, shader_effects_type: 0,
+        node_matrices_present: false, lighting_present: false, animation_present: false,
+        model_base_map_scale_i: 1.0, model_base_map_scale_j: 1.0,
+        lightmap_missing: false, dynamic_triangle_count: 6,
+    }
+    let dispatch = rasterizer_transparent_geometry_group_draw__internal(group, true)
+    assert dispatch.draw && dispatch.mode == 3 && !dispatch.error
+    assert transparent_hdr_kind(group) == RASTERIZER_TG_HDR_NONE
+    let stage = RasterizerTgGenericStage {
+        flags: RASTERIZER_TG_GENERIC_FLAG_A_OUT_CONTROLS_COLOR0,
+        constant_color0: RasterizerTgArgb { alpha: 1.0, red: 1.0, green: 0.0, blue: 0.0 },
+        constant_color1: RasterizerTgArgb { alpha: 1.0, red: 0.0, green: 1.0, blue: 0.0 },
+        constant_color0_animation_period: 2.0, constant_color0_animation_source: 0,
+        constant_color0_animation_function: 0,
+    }
+    assert transparent_generic_constant_color0(stage, true, 0.5, 0.0, false,
+        RasterizerTgRgb { red: 1.0, green: 1.0, blue: 1.0 }) == 0xff808000
+    let generic = RasterizerTgGeneric {
+        flags: 0, shader_flags: 0, type_index: 0, map_count: 1, stage_count: 1,
+        extra_layer_count: 0, lens_flare_index: -1,
+        framebuffer_blend_function: RASTERIZER_TG_BLEND_ADD,
+        framebuffer_fade_mode: RASTERIZER_TG_FADE_NONE,
+        framebuffer_fade_source: 0, radiosity_power: 0.0, radiosity_flags: 0,
+    }
+    let recipe = RasterizerTgRecipe {
+        maps_count: 1, stages_count: 1,
+        rgb_inputs: [0x08200000, 0, 0, 0, 0, 0, 0],
+        rgb_outputs: [0xc0, 0, 0, 0, 0, 0, 0],
+        alpha_inputs: [0x18200000, 0, 0, 0, 0, 0, 0],
+        alpha_outputs: [0xc0, 0, 0, 0, 0, 0, 0],
+    }
+    assert transparent_additive_recipe(generic, recipe)
+    let additive = transparent_draw_native_additive(group, generic, recipe, 0, false, true,
+        [1, 2, 3, 4], [0, 0, 0, 0], [0.0; 16], 0xffffffff, 0xffffffff, 1.0, 0.0)
+    assert additive.draw && additive.map_count == 1
+    let bounds = RasterizerTgBounds {
+        lower: RasterizerTgPoint3 { x: -1.0, y: -1.0, z: 1.0 },
+        upper: RasterizerTgPoint3 { x: 1.0, y: 1.0, z: 2.0 },
+    }
+    assert transparent_plane_model_order(group, bounds,
+        RasterizerTgPoint3 { x: 0.0, y: 0.0, z: 10.0 }) == -1
+    let prev: [i16; 3] = [-1, 0, 1]
+    let next: [i16; 3] = [1, 2, -1]
+    assert transparent_chain_root(2, 3, prev, next) == 0
+    assert transparent_chain_root(0, 3, prev, next) == 0
+    let links = rasterizer_transparent_geometry_order_models([0, 1, 2], prev, next)
+    assert !links.0 && links.1.len() == 3
+}
