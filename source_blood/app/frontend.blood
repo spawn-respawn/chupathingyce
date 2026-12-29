@@ -153,8 +153,9 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
 }
 
 fn menu_buttons(input: chupa.app.AppInput, pointer: [u32]) -> u32 {
-    let mask = pointer[3]
-    if pointer[2] != 0 || input.jump != 0 || input.interact != 0 { mask = mask | 2 }
+    let mask: u32 = 0
+    if pointer[3] != 0 || input.guide != 0 { mask = mask | 1 }
+    if pointer[2] != 0 || input.jump != 0 || input.interact != 0 || input.fire != 0 { mask = mask | 2 }
     if input.fire != 0 { mask = mask | 4 }
     if input.y < 0 { mask = mask | 8 }
     if input.y > 0 { mask = mask | 16 }
@@ -378,6 +379,18 @@ test "HUD distinguishes a live sliver of health from death" {
 fn tap(mut ui: Frontend, button: u32) -> bool {
     let _ = navigate(mut ui, 0, 0, 0)
     return navigate(mut ui, button, 0, 0)
+}
+
+test "menu pointer click and back map to buttons" {
+    let zero = chupa.app.AppInput {
+        x: 0, y: 0, rise: 0, mouse_dx: 0, mouse_dy: 0,
+        jump: 0, interact: 0, fire: 0, guide: 0, walk: 0, quit: 0,
+    }
+    let click: [u32; 4] = [100, 200, 1, 0]
+    let back: [u32; 4] = [100, 200, 0, 1]
+    assert (menu_buttons(zero, click) & 2) != 0
+    assert (menu_buttons(zero, back) & 1) != 0
+    assert (menu_buttons(zero, [0, 0, 0, 0]) & 3) == 0
 }
 
 test "menu edges, campaign and local map selection" {
