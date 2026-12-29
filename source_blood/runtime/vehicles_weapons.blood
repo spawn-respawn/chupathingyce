@@ -1,0 +1,220 @@
+namespace chupa.halo.runtime
+
+const MAX_CAMPAIGN_WEAPONS: u32 = 512
+const MAX_VEHICLES: u32 = 128
+
+@derive(Copy)
+pub struct CampaignWeapon {
+    position: chupa.simulation.SimPoint,
+    facing: f32,
+    definition_id: u32,
+    rounds: u32,
+    interval: u32,
+    taken: bool,
+}
+
+@derive(Copy)
+pub struct RuntimeVehicle {
+    position: chupa.simulation.SimPoint,
+    facing: f32,
+    definition_id: u32,
+    occupied: bool,
+    speed: f64,
+    object_id: u32,
+}
+
+pub struct VehicleWeapons {
+    weapons: Vec<CampaignWeapon>,
+    vehicles: Vec<RuntimeVehicle>,
+    weapon_slot: u32,
+    weapon_definition: u32,
+    in_vehicle: i32,
+    enters: u32,
+    exits: u32,
+    weapon_pickups: u32,
+}
+
+pub fn empty_vehicle_weapons() -> VehicleWeapons {
+    VehicleWeapons {
+        weapons: Vec.new<CampaignWeapon>(), vehicles: Vec.new<RuntimeVehicle>(),
+        weapon_slot: 0xffffffff, weapon_definition: 0,
+        in_vehicle: -1, enters: 0, exits: 0, weapon_pickups: 0,
+    }
+}
+
+pub fn load_vehicle_weapons(placements: ScenarioObjects,
+                            mut out: VehicleWeapons) -> bool {
+    let i: u64 = 0
+    while i < placements.items.len() {
+        let item = placements.items[i]
+        if item.object_type == 1 && out.vehicles.len() < MAX_VEHICLES.to_u64() {
+            out.vehicles.push(RuntimeVehicle {
+                position: item.position, facing: item.yaw,
+                definition_id: item.definition_id, occupied: false,
+                speed: 0.0, object_id: item.object_id,
+            })
+        } else if item.object_type == 2 && out.weapons.len() < MAX_CAMPAIGN_WEAPONS.to_u64() {
+            let rounds = if item.rounds_total > 0 { item.rounds_total.to_u32() }
+                else if item.rounds_loaded > 0 { item.rounds_loaded.to_u32() } else { 32 }
+            out.weapons.push(CampaignWeapon {
+                position: item.position, facing: item.yaw,
+                definition_id: item.definition_id, rounds: rounds,
+                interval: 5, taken: false,
+            })
+        }
+        i += 1
+    }
+    true
+}
+
+pub fn reset_vehicle_weapons(mut state: VehicleWeapons) {
+    let i: u64 = 0
+    while i < state.weapons.len() {
+        state.weapons[i].taken = false
+        i += 1
+    }
+    i = 0
+    while i < state.vehicles.len() {
+        state.vehicles[i].occupied = false
+        state.vehicles[i].speed = 0.0
+        i += 1
+    }
+    state.in_vehicle = -1
+    state.weapon_slot = 0xffffffff
+    state.weapon_definition = 0
+}
+
+fn nearest_vehicle(state: VehicleWeapons, center: chupa.simulation.SimPoint) -> i32 {
+    let best: i32 = -1
+    let best_d: f64 = 2.25
+    let i: u64 = 0
+    while i < state.vehicles.len() {
+        if !state.vehicles[i].occupied {
+            let p = state.vehicles[i].position
+            let d = std.f64.hypot(p.x - center.x, p.y - center.y)
+            if d <= best_d { best_d = d; best = i.to_i32() }
+        }
+        i += 1
+    }
+    best
+}
+
+fn nearest_campaign_weapon(state: VehicleWeapons, center: chupa.simulation.SimPoint) -> u32 {
+    let best = 0xffffffff
+    let best_d: f64 = 2.25
+    let i: u64 = 0
+    while i < state.weapons.len() {
+        if !state.weapons[i].taken {
+            let p = state.weapons[i].position
+            let d = std.f64.hypot(p.x - center.x, p.y - center.y)
+            if d <= best_d { best_d = d; best = i.to_u32() }
+        }
+        i += 1
+    }
+    best
+}
+
+pub fn vehicle_in_reach(game: World) -> bool {
+    game.vehicles.in_vehicle < 0 &&
+        nearest_vehicle(game.vehicles, game.state.player.walker.center) >= 0
+}
+
+pub fn campaign_weapon_in_reach(game: World) -> bool {
+    game.vehicles.in_vehicle < 0 && !game.gear.equipped &&
+        nearest_campaign_weapon(game.vehicles, game.state.player.walker.center) != 0xffffffff
+}
+
+fn sync_vehicle_to_player(mut state: VehicleWeapons, mut player: chupa.simulation.SimPlayer) {
+    if state.in_vehicle >= 0 && state.in_vehicle.to_u64() < state.vehicles.len() {
+        let v = state.vehicles[state.in_vehicle.to_u64()]
+        player.walker.center = v.position
+        player.facing = v.facing.to_f64()
+        player.walker.vertical_speed = 0.0
+        player.walker.grounded = true
+    }
+}
+
+pub fn vehicle_weapons_tick(mut state: VehicleWeapons,
+                            mut gear: ScenarioGear,
+                            mut player: chupa.simulation.SimPlayer,
+                            input: chupa.simulation.SimInput, collision: [u8]) -> bool {
+    if input.interact {
+        if state.in_vehicle >= 0 {
+            let old_index = state.in_vehicle.to_u64()
+            let v = state.vehicles[old_index]
+            state.vehicles[old_index].occupied = false
+            state.vehicles[old_index].speed = 0.0
+            state.in_vehicle = -1
+            state.exits += 1
+            player.walker.center = chupa.simulation.SimPoint {
+                x: v.position.x + 0.9, y: v.position.y, z: v.position.z + 0.5,
+            }
+        } else {
+            let near = nearest_vehicle(state, player.walker.center)
+            if near >= 0 {
+                state.in_vehicle = near
+                state.vehicles[near.to_u64()].occupied = true
+                state.enters += 1
+                sync_vehicle_to_player(mut state, mut player)
+                return true
+            }
+            if !gear.equipped {
+                let wi = nearest_campaign_weapon(state, player.walker.center)
+                if wi != 0xffffffff {
+                    state.weapons[wi.to_u64()].taken = true
+                    state.weapon_slot = wi
+                    state.weapon_definition = state.weapons[wi.to_u64()].definition_id
+                    state.weapon_pickups += 1
+                    gear.equipped = true
+                    gear.rounds = state.weapons[wi.to_u64()].rounds
+                    gear.interval = state.weapons[wi.to_u64()].interval
+                    gear.ballistics = RifleBallistics {
+                        speed: 240.0, range: 42.0, radius: 0.015, gravity_scale: 0.5,
+                    }
+                }
+            }
+        }
+    }
+    if state.in_vehicle >= 0 && state.in_vehicle.to_u64() < state.vehicles.len() {
+        let idx = state.in_vehicle.to_u64()
+        let v = state.vehicles[idx]
+        let mut_speed = v.speed
+        if input.y != 0 {
+            mut_speed += if input.y > 0 { 0.08 } else { -0.08 }
+            if mut_speed > 0.8 { mut_speed = 0.8 }
+            if mut_speed < -0.35 { mut_speed = -0.35 }
+        } else {
+            mut_speed *= 0.9
+            if std.f64.abs(mut_speed) < 0.01 { mut_speed = 0.0 }
+        }
+        let mut_facing = v.facing
+        if input.x != 0 { mut_facing += if input.x > 0 { 0.025 } else { -0.025 } }
+        let dx = std.f64.cos(mut_facing.to_f64()) * mut_speed
+        let dy = std.f64.sin(mut_facing.to_f64()) * mut_speed
+        let next = chupa.simulation.SimPoint {
+            x: v.position.x + dx, y: v.position.y + dy, z: v.position.z,
+        }
+        let allowed = collision.len() == 0 || {
+            let delta = chupa.physics.BspPoint { x: dx, y: dy, z: 0.0 }
+            let sweep = chupa.physics.sweep_valid(collision,
+                chupa.physics.BspPoint { x: next.x, y: next.y, z: next.z + 0.5 },
+                delta, 0.35, 0.0)
+            !sweep.ok || !sweep.hit.hit
+        }
+        if allowed {
+            state.vehicles[idx].position = next
+        } else { mut_speed = 0.0 }
+        state.vehicles[idx].speed = mut_speed
+        state.vehicles[idx].facing = mut_facing
+        sync_vehicle_to_player(mut state, mut player)
+    }
+    true
+}
+
+test "campaign weapon and vehicle defaults reset" {
+    let state = empty_vehicle_weapons()
+    assert state.weapons.len() == 0 && state.vehicles.len() == 0
+    assert state.in_vehicle == -1 && state.weapon_slot == 0xffffffff
+    reset_vehicle_weapons(mut state)
+    assert state.enters == 0 && state.exits == 0
+}

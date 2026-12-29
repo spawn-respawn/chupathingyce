@@ -7268,6 +7268,13 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "source_blood/runtime/vehicles_weapons.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     }
   }
 }

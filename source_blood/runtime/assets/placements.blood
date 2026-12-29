@@ -18,6 +18,8 @@ pub struct ScenarioObject {
     bsp: u16,
     definition_id: u32,
     object_id: u32,
+    rounds_total: i16,
+    rounds_loaded: i16,
 }
 
 pub struct ScenarioObjects {
@@ -109,12 +111,15 @@ pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
                 if name_index >= 0 && name_index.to_i32() < name_count {
                     chupa.halo.object_claim_scenario_name(mut objects, id, name_index, name_count)
                 }
+                let rounds_total = if mut_kind == 2 { sound_u16(tags, row + 72).to_i32().to_i16() } else { 0 }
+                let rounds_loaded = if mut_kind == 2 { sound_u16(tags, row + 74).to_i32().to_i16() } else { 0 }
                 out.items.push(ScenarioObject {
                     object_type: mut_kind, palette_index: palette_index,
                     name_index: name_index, placement_flags: flags, variant: variant,
                     position: chupa.simulation.SimPoint { x: x, y: y, z: z },
                     yaw: yaw, pitch: pitch, roll: roll, bsp: bsp,
                     definition_id: definition_id, object_id: id,
+                    rounds_total: rounds_total, rounds_loaded: rounds_loaded,
                 })
                 if mut_kind == 0 { out.bipeds += 1 }
                 else if mut_kind == 1 { out.vehicles += 1 }

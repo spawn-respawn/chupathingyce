@@ -194,6 +194,13 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
     let dead = !game.state.encounter.active && game.gear.max_health > 0.0 && game.gear.health <= 0.0
     if dead { return projectile_tick(mut game.gear, collision, gravity) }
     let previous = game.state.player.walker.center
+    if game.vehicles.in_vehicle >= 0 {
+        let mut_driver = game.state.player
+        if !vehicle_weapons_tick(mut game.vehicles, mut game.gear, mut mut_driver, input, collision) { return false }
+        game.state.player = mut_driver
+        let _ = campaign_tick(mut game.campaign_state, mut game.gear, mut_driver.walker.center, false)
+        return true
+    }
     let result = chupa.simulation.sim_tick(collision, game.config, game.state, input)
     if !result.ok {
         out("native: simulation step failed\n")?
@@ -207,6 +214,10 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
         if !projectile_tick(mut game.gear, collision, gravity) { return false }
         let _ = campaign_tick(mut game.campaign_state, mut game.gear,
             result.state.player.walker.center, effects.shot)
+        let mut_campaign_player = result.state.player
+        if !vehicle_weapons_tick(mut game.vehicles, mut game.gear,
+            mut mut_campaign_player, input, collision) { return false }
+        result.state.player = mut_campaign_player
     }
     game.state = result.state
     let rounds = if game.state.encounter.active { game.state.encounter.rounds } else { game.gear.rounds }
