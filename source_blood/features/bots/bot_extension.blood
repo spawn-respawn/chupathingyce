@@ -1,0 +1,36 @@
+namespace chupa.halo
+
+// Host adapters for bots.c's bots_extension. The platform supplies only
+// the scenario parts built for desktop; the core registry never names bots.
+pub struct BotFeatureHooks<H> {
+    initialize_for_new_map: fn(mut H),
+    dispose_from_old_map: fn(mut H),
+    navigation_reset: fn(mut H),
+    game_had_bots: fn(mut H) -> bool,
+    controller_update: fn(mut H),
+    player_is_bot: fn(mut H, i32) -> bool,
+    starting_location_rating: fn(mut H, i32, [f32; 3]) -> f32,
+    scenario_editor: HaloEditor<H>,
+    scenario_geometry: HaloWorldGeometry<H>,
+}
+
+// The factory is lazy: a disabled feature must not allocate navigation
+// state or even request its host callbacks. Invoke in feature.json order.
+pub fn bot_feature_register<H>(mut registry: HaloExtensions<H>, build: BotFeatureBuild,
+                               hooks: () -> BotFeatureHooks<H>) -> bool {
+    if !build.feature_bots { return false }
+    let bot = hooks()
+    let entry = halo_extension<H>("bots")
+    entry.objects_placed = .Some(bot.initialize_for_new_map)
+    entry.dispose_from_old_map = .Some(bot.dispose_from_old_map)
+    entry.invalidate_derived_state = .Some(bot.navigation_reset)
+    entry.suppress_game_report = .Some(bot.game_had_bots)
+    entry.player_controller.update = .Some(bot.controller_update)
+    entry.player_controller.controls_player = .Some(bot.player_is_bot)
+    entry.player_controller.starting_location_rating = .Some(bot.starting_location_rating)
+    if build.world_geometry {
+        entry.editor = bot.scenario_editor
+        entry.world_geometry = bot.scenario_geometry
+    }
+    halo_extensions_register(mut registry, move entry)
+}

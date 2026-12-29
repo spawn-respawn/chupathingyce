@@ -1,0 +1,203 @@
+namespace chupa.halo
+
+fn bot_test_count_setting(mut count: u32, row: BotSetting) {
+    if count == 0 { assert row.key == "bots.count" && row.default_toml == "0" }
+    if count == 3 { assert row.key == "bots.skill" && row.default_toml == "\"marine\"" }
+    if count == 11 { assert row.key == "debug.bot_decisions" && row.set_is_true }
+    if count == 26 { assert row.key == "debug.bot_scenario_exit" && row.set_is_true }
+    assert row.environment.len() > 0 && row.help.len() > 0
+    count += 1
+}
+
+fn bot_test_notify(mut count: u32) { count += 1 }
+fn bot_test_active(mut count: u32) -> bool { true }
+fn bot_test_controls(mut count: u32, player: i32) -> bool { player == 7 }
+fn bot_test_rating(mut count: u32, player: i32, point: [f32; 3]) -> f32 { 0.75 }
+fn bot_test_hooks() -> BotFeatureHooks<u32> {
+    BotFeatureHooks<u32> {
+        initialize_for_new_map: bot_test_notify, dispose_from_old_map: bot_test_notify,
+        navigation_reset: bot_test_notify, game_had_bots: bot_test_active,
+        controller_update: bot_test_notify, player_is_bot: bot_test_controls,
+        starting_location_rating: bot_test_rating,
+        scenario_editor: HaloEditor<u32> { active: .Some(bot_test_active) },
+        scenario_geometry: HaloWorldGeometry<u32> { render: .Some(bot_test_notify) },
+    }
+}
+
+test "bots default off hides settings, callbacks and platform geometry" {
+    let registry = halo_extensions_new(0u32)
+    let count: u32 = 0
+    let disabled = BotFeatureBuild { world_geometry: true }
+    assert bot_feature_settings(disabled).len() == 0
+    assert !bot_feature_register(mut registry, disabled, { =>
+        assert false
+        bot_test_hooks()
+    })
+    assert halo_extensions_count(registry) == 0
+    assert !halo_extensions_suppress_game_report(mut registry)
+    assert !halo_extensions_editor_active(mut registry)
+    halo_extensions_update_player_controllers(mut registry)
+    halo_extensions_world_render(mut registry)
+    assert registry.host == 0
+
+    let enabled = BotFeatureBuild { feature_bots: true }
+    let settings = bot_feature_settings(enabled)
+    for row in settings { bot_test_count_setting(mut count, row) }
+    assert count == 27
+    assert bot_feature_register(mut registry, enabled, bot_test_hooks)
+    assert !bot_feature_register(mut registry, enabled, bot_test_hooks)
+    assert halo_extensions_count(registry) == 1
+    let .Some(entry) = halo_extensions_get(registry, 0) else { assert false
+        return }
+    assert entry.name == "bots"
+    assert halo_extensions_suppress_game_report(mut registry)
+    assert !halo_extensions_suppress_network_state(registry)
+    assert halo_extensions_player_is_computer_controlled(mut registry, 7)
+    assert !halo_extensions_player_is_computer_controlled(mut registry, 8)
+    halo_extensions_objects_placed(mut registry)
+    halo_extensions_update_player_controllers(mut registry)
+    halo_extensions_invalidate_derived_state(mut registry)
+    halo_extensions_dispose_from_old_map(mut registry)
+    halo_extensions_world_render(mut registry)
+    assert registry.host == 4 && !halo_extensions_editor_active(mut registry)
+
+    let desktop = halo_extensions_new(0u32)
+    let build = BotFeatureBuild { feature_bots: true, world_geometry: true }
+    assert bot_feature_register(mut desktop, build, bot_test_hooks)
+    assert halo_extensions_editor_active(mut desktop)
+    halo_extensions_world_render(mut desktop)
+    assert desktop.host == 1
+}
+
+// Small scheduler fixture: track which client owns the single job and
+// distinguish a waiting refresh, running poll, terminal take and cancellation.
+struct BotCeFixture {
+    token: u64 = 0,
+    client: u32 = 0,
+    steps: u32 = 0,
+    takes: u32 = 0,
+    resets: u32 = 0,
+    ignored: i32 = -1,
+    dead: i32 = -1,
+    waiting: bool = false,
+    finished: bool = false,
+}
+
+fn ce_test_reset(mut host: BotCeFixture) {
+    host.token = 0
+    host.resets += 1
+}
+fn ce_test_active(host: BotCeFixture, client: u32, token: u64) -> bool {
+    token != 0 && client == host.client && token == host.token
+}
+fn ce_test_cancel(mut host: BotCeFixture, client: u32, token: u64) -> bool {
+    if !ce_test_active(host, client, token) { return false }
+    host.token = 0
+    true
+}
+fn ce_test_submit(mut host: BotCeFixture, client: u32, token: u64, resource: u64,
+                  move request: BotCeRequest) -> bool {
+    assert host.token == 0 && request.ground_depth == 3.0 && request.ground_horizontal == 1.0
+    assert request.obstacle_revision == 0 && request.straighten && request.check_goal_segment
+    assert request.start.x == 2.0 && request.goal.y == 3.0
+    if resource == 0 { return false }
+    host.token = token
+    host.client = client
+    host.waiting = true
+    host.finished = false
+    true
+}
+fn ce_test_refresh(mut host: BotCeFixture, client: u32, token: u64,
+                   start: chupa.navigation.SnPoint, goal: chupa.navigation.SnPoint) -> bool {
+    host.waiting && ce_test_active(host, client, token) && start.x == 2.0 && goal.y == 3.0
+}
+fn ce_test_alive(host: BotCeFixture, unit: i32) -> bool { unit != host.dead && unit >= 0 }
+fn ce_test_clear(mut host: BotCeFixture, unit: i32, a: chupa.navigation.SnPoint, ap: u32,
+                 b: chupa.navigation.SnPoint, bp: u32) -> bool {
+    host.ignored = unit
+    ap == 1 && bp == 2
+}
+fn ce_test_step(mut host: BotCeFixture, resource: u64, obstacles: u64, tick: u64,
+                search: BotCeSearch<BotCeFixture>) {
+    assert resource == 10 && obstacles == 0
+    host.steps += 1
+    host.waiting = false
+    if host.token == 0 { return }
+    let token = host.token
+    let client = host.client
+    let p = chupa.navigation.SnPoint { x: 2.0, y: 3.0, z: 0.0 }
+    assert !bot_nav_search_clear(mut host, search, client, token + 1, p, 1, p, 2)
+    assert bot_nav_search_clear(mut host, search, client, token, p, 1, p, 2)
+    host.finished = true
+}
+fn ce_test_status(host: BotCeFixture, client: u32, token: u64) -> u32 {
+    if !ce_test_active(host, client, token) { BOT_ROUTE_SOLVER_STATUS_INVALID }
+    else if host.finished { BOT_ROUTE_SOLVER_STATUS_FOUND } else { BOT_ROUTE_SOLVER_STATUS_RUNNING }
+}
+fn ce_test_take(mut host: BotCeFixture, client: u32, token: u64, resource: u64, revision: u64,
+                mut route: chupa.navigation.SnRoute, mut diagnostics: BotCeDiagnostics) -> u32 {
+    assert resource == 10 && revision == 0
+    host.takes += 1
+    if !ce_test_cancel(mut host, client, token) { return BOT_ROUTE_SOLVER_STATUS_INVALID }
+    route.count = 2
+    diagnostics.steps = host.steps
+    BOT_ROUTE_SOLVER_STATUS_FOUND
+}
+fn ce_test_solver() -> BotRouteSolverCe<BotCeFixture> {
+    let jobs = BotCeJobs<BotCeFixture> {
+        reset: ce_test_reset, cancel: ce_test_cancel, active: ce_test_active, submit: ce_test_submit,
+        refresh: ce_test_refresh, step: ce_test_step, status: ce_test_status, take: ce_test_take,
+    }
+    bot_route_solver_ce_new(BotCeFixture {}, move jobs, ce_test_alive, ce_test_clear)
+}
+
+test "CE jobs use current body, preserve pending outputs and consume a terminal job once" {
+    let solver = ce_test_solver()
+    let p = chupa.navigation.SnPoint { x: 2.0, y: 3.0, z: 0.0 }
+    let key = chupa.navigation.SnKey { map_identity: 0, overlay_revision: 0, checksum: 0,
+        bsp_index: 0, agent_identity: 0, format_version: 1 }
+    let route = chupa.navigation.SnRoute { key: key, revision: 0, obstacle_revision: 0, count: 99,
+        points: [p; 1025], polygons: [0; 1025], corridor_count: 0, corridor: [0; 512], corridor_index: [0; 1025] }
+    let diagnostics = BotCeDiagnostics { start_point: p, goal_point: p, start: 0, goal: 0,
+        rejected_edges: 0, steps: 99, start_rejected: false, goal_rejected: false }
+    assert std.mem.size_of<BotCeRequest>() == 48 && std.mem.size_of<BotCeDiagnostics>() == 44
+    assert bot_route_solver_ce_begin(mut solver, 32, 1, 10, p, p, true, 20) == 0
+    assert bot_route_solver_ce_begin(mut solver, 3, 1, 0, p, p, true, 20) == 0
+    let old = bot_route_solver_ce_begin(mut solver, 3, 1, 10, p, p, true, 20)
+    let token = bot_route_solver_ce_begin(mut solver, 3, 2, 10, p, p, true, 20)
+    assert old == 2 && token == 3
+    bot_route_solver_ce_cancel(mut solver, 3, old)
+    assert bot_route_solver_ce_refresh(mut solver, 3, token, p, p)
+    assert bot_route_solver_ce_poll(mut solver, 3, old, 5, 10, 20, mut route, mut diagnostics) == BOT_ROUTE_SOLVER_STATUS_STALE
+    assert solver.search.units[3] == 2
+    assert bot_route_solver_ce_poll(mut solver, 3, token, 6, 10, 20, mut route, mut diagnostics) == BOT_ROUTE_SOLVER_STATUS_RUNNING
+    assert route.count == 99 && diagnostics.steps == 99 && solver.host.takes == 0
+    bot_route_solver_ce_update(mut solver, 10, 21)
+    assert solver.host.ignored == 6 && !bot_route_solver_ce_refresh(mut solver, 3, token, p, p)
+    assert bot_route_solver_ce_poll(mut solver, 3, token, 6, 10, 21, mut route, mut diagnostics) == BOT_ROUTE_SOLVER_STATUS_FOUND
+    assert route.count == 2 && diagnostics.steps == 1 && solver.host.takes == 1
+    assert !bot_route_solver_ce_active(solver, 3, token)
+    assert bot_route_solver_ce_poll(mut solver, 3, token, 6, 10, 21, mut route, mut diagnostics) == BOT_ROUTE_SOLVER_STATUS_INVALID
+}
+
+test "CE jobs drop abandoned or dead bodies before stepping, never reissue a token" {
+    let solver = ce_test_solver()
+    let p = chupa.navigation.SnPoint { x: 2.0, y: 3.0, z: 0.0 }
+    let first = bot_route_solver_ce_begin(mut solver, 31, 1, 10, p, p, true, 10)
+    bot_route_solver_ce_update(mut solver, 10, 12)
+    assert !bot_route_solver_ce_active(solver, 31, first) && solver.host.ignored == -1
+    let next = bot_route_solver_ce_begin(mut solver, 31, 2, 10, p, p, true, 12)
+    solver.host.dead = 2
+    assert !bot_nav_search_clear(mut solver.host, solver.search, 31, next, p, 1, p, 2)
+    bot_route_solver_ce_update(mut solver, 10, 13)
+    assert !bot_route_solver_ce_active(solver, 31, next) && solver.host.steps == 2
+    bot_route_solver_ce_update(mut solver, 0, 14)
+    assert solver.host.steps == 2 && solver.host.resets == 2 && solver.search.tokens[31] == 0
+    let last = bot_route_solver_ce_begin(mut solver, 31, 3, 10, p, p, true, 14)
+    assert last == next + 1
+    solver.sequence.token = 0xffffffffffffffff
+    assert bot_route_solver_ce_begin(mut solver, 31, 3, 10, p, p, true, 14) == 0
+    assert bot_route_solver_ce_active(solver, 31, last)
+    bot_route_solver_ce_cancel(mut solver, 31, 0)
+    assert !bot_route_solver_ce_active(solver, 31, last)
+}

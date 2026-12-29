@@ -1,0 +1,244 @@
+namespace chupa.halo
+
+struct ExtensionFixture {
+    trace: u32 = 0,
+    first: bool = false,
+    second: bool = false,
+    close: bool = false,
+    resets: u32 = 0,
+}
+
+fn extension_first(mut host: ExtensionFixture) { host.trace = host.trace * 10 + 1 }
+fn extension_second(mut host: ExtensionFixture) { host.trace = host.trace * 10 + 2 }
+fn extension_frame(mut host: ExtensionFixture, menu: bool, seconds: f32) {
+    assert menu && seconds == 0.125
+    extension_first(mut host)
+}
+fn extension_placement(mut host: ExtensionFixture, object: i32, mut placement: Vec<u8>) {
+    placement.push(object.to_u8())
+}
+fn extension_features(mut host: ExtensionFixture, center: [f32; 3], radius: f32, height: f32,
+                      width: f32, mut features: Vec<u8>) {
+    assert radius == 1.0 && height == 2.0 && width == 3.0
+    features.push(4)
+}
+fn extension_veto(mut host: ExtensionFixture) -> bool {
+    extension_first(mut host)
+    true
+}
+
+test "extensions enforce eight slots, ordered broadcasts, shared records and first veto" {
+    let registry = halo_extensions_new(ExtensionFixture {})
+    let first = halo_extension<ExtensionFixture>("one")
+    first.main_frame_update = .Some(extension_frame)
+    first.suppress_game_report = .Some(extension_veto)
+    first.player_controller.update = .Some(extension_first)
+    first.editor.object_placed_from_scenario = .Some(extension_placement)
+    first.editor.structure_bsp_reconnected = .Some(extension_second)
+    first.world_geometry.get_features = .Some(extension_features)
+    let second = first.clone()
+    second.name = "two"
+    second.player_controller.update = .Some(extension_second)
+    assert halo_extensions_register(mut registry, move first)
+    assert halo_extensions_register(mut registry, move second)
+    for name in ["three", "four", "five", "six", "seven", "eight"] {
+        let entry = halo_extension<ExtensionFixture>(name)
+        assert halo_extensions_register(mut registry, move entry)
+    }
+    let overflow = halo_extension<ExtensionFixture>("nine")
+    assert !halo_extensions_register(mut registry, move overflow)
+    assert halo_extensions_count(registry) == 8 && halo_extensions_get(registry, 8) is .None
+    halo_extensions_main_frame_update(mut registry, true, 0.125)
+    halo_extensions_update_player_controllers(mut registry)
+    halo_extensions_structure_bsp_reconnected(mut registry)
+    assert halo_extensions_suppress_game_report(mut registry) && registry.host.trace == 1112221
+    let record: Vec<u8> = Vec.new()
+    halo_extensions_object_placed_from_scenario(mut registry, 7, mut record)
+    halo_extensions_world_get_features(mut registry, [0.0; 3], 1.0, 2.0, 3.0, mut record)
+    assert record.len() == 4 && record[0] == 7 && record[1] == 7 && record[2] == 4 && record[3] == 4
+}
+
+fn extension_claim_null(mut host: ExtensionFixture, engine: u64, variant: u64, mut selected: u64) -> bool {
+    extension_first(mut host)
+    selected = 0
+    true
+}
+fn extension_claim(mut host: ExtensionFixture, engine: u64, variant: u64, mut selected: u64) -> bool {
+    extension_second(mut host)
+    assert selected == engine && variant == 7
+    selected = 44
+    true
+}
+fn extension_deny(mut host: ExtensionFixture) -> bool { false }
+fn extension_spawn(mut host: ExtensionFixture, player: i32) -> bool { player == 5 }
+fn extension_message(mut host: ExtensionFixture, player: i32, mut text: Vec<u16>) -> bool {
+    text[0] = player.to_u16()
+    false
+}
+fn extension_action(mut host: ExtensionFixture, player: i32, mut action: Vec<u8>) { action[0] = player.to_u8() }
+fn extension_color(mut host: ExtensionFixture, player: i32, mut color: [f32; 3]) { color[1] = 0.75 }
+fn extension_damage(mut host: ExtensionFixture, a: i32, b: i32) -> f32 { if a == b { 0.0 } else { 2.0 } }
+fn extension_kill(mut host: ExtensionFixture, a: i32, b: i32) { host.trace = (a * 10 + b).to_u32() }
+
+test "extensions empty registry preserves engine defaults and untouched outputs" {
+    let registry = halo_extensions_new(ExtensionFixture {})
+    let result = true
+    assert halo_extensions_count(registry) == 0
+    assert halo_extensions_get(registry, -1) is .None
+    assert halo_extensions_select_game_engine(mut registry, 3, 7) == 3
+    assert halo_extensions_active_ruleset(registry) is .None
+    assert !halo_extensions_should_end_game(mut registry, mut result) && result
+    assert !halo_extensions_should_spawn_player(mut registry, 1, mut result) && result
+    assert !halo_extensions_suppress_network_state(registry)
+    assert !halo_extensions_suppress_game_report(mut registry)
+    assert halo_extensions_can_collect_items(mut registry, 0)
+    assert halo_extensions_damage_multiplier(mut registry, 0, 1) == 1.0
+    let camera: u64 = 123
+    assert !halo_extensions_editor_director_camera(mut registry, 0, mut camera, mut result)
+    assert camera == 0 && !result && halo_extensions_input_captured(mut registry) == 0
+}
+
+test "extensions first valid session owner handles false overrides and initialization clears ownership" {
+    let registry = halo_extensions_new(ExtensionFixture {})
+    let first = halo_extension<ExtensionFixture>("first")
+    first.ruleset.select_game_engine = .Some(extension_claim_null)
+    let second = halo_extension<ExtensionFixture>("second")
+    second.ruleset.select_game_engine = .Some(extension_claim)
+    second.ruleset.local_only = true
+    second.ruleset.should_end_game = .Some(extension_deny)
+    second.ruleset.should_spawn_player = .Some(extension_spawn)
+    second.ruleset.player_state_message = .Some(extension_message)
+    second.ruleset.player_killed = .Some(extension_kill)
+    second.ruleset.filter_player_action = .Some(extension_action)
+    second.ruleset.player_change_color = .Some(extension_color)
+    second.ruleset.damage_multiplier = .Some(extension_damage)
+    second.ruleset.can_collect_items = .Some(extension_spawn)
+    second.ruleset.end_tick = .Some(extension_first)
+    let third = halo_extension<ExtensionFixture>("third")
+    third.ruleset.select_game_engine = .Some(extension_claim)
+    assert halo_extensions_register(mut registry, move first)
+    assert halo_extensions_register(mut registry, move second)
+    assert halo_extensions_register(mut registry, move third)
+    assert halo_extensions_select_game_engine(mut registry, 3, 7) == 44
+    assert registry.host.trace == 12 && halo_extensions_suppress_network_state(registry)
+    assert halo_extensions_active_ruleset(registry) is .Some(_)
+    let result = true
+    assert halo_extensions_should_end_game(mut registry, mut result) && !result
+    assert halo_extensions_should_spawn_player(mut registry, 5, mut result) && result
+    let message: Vec<u16> = Vec.new()
+    message.push(0)
+    message.push(0)
+    assert halo_extensions_player_state_message(mut registry, 6, mut message, mut result)
+    assert !result && message[0] == 6
+    let action: Vec<u8> = Vec.new()
+    action.push(0)
+    halo_extensions_filter_player_action(mut registry, 3, mut action)
+    assert action[0] == 3
+    let color: [f32; 3] = [0.0; 3]
+    assert halo_extensions_player_change_color(mut registry, 0, mut color) && color[1] == 0.75
+    assert halo_extensions_player_killed(mut registry, 4, 1) && registry.host.trace == 41
+    halo_extensions_end_tick(mut registry)
+    assert registry.host.trace == 411
+    assert halo_extensions_damage_multiplier(mut registry, 1, 2) == 2.0
+    assert !halo_extensions_can_collect_items(mut registry, 0)
+    assert halo_extensions_select_game_engine(mut registry, 3, 0) == 3
+    assert !halo_extensions_suppress_network_state(registry) && !halo_extensions_player_killed(mut registry, 2, 3)
+}
+
+fn extension_open_first(mut host: ExtensionFixture) -> bool { host.first }
+fn extension_open_second(mut host: ExtensionFixture) -> bool { host.second }
+fn extension_update_first(mut host: ExtensionFixture, seconds: f32) { extension_first(mut host) }
+fn extension_update_second(mut host: ExtensionFixture, seconds: f32) {
+    extension_second(mut host)
+    host.second = !host.close
+}
+fn extension_camera_first(mut host: ExtensionFixture, player: i16, mut camera: u64, mut reset: bool) -> bool {
+    camera = if player == 0 { 101 } else { 0 }
+    true
+}
+fn extension_camera_second(mut host: ExtensionFixture, player: i16, mut camera: u64, mut reset: bool) -> bool {
+    camera = 202
+    if !host.second {
+        let bit: u32 = 1 << player.to_u32()
+        reset = (host.resets & bit) == 0
+        host.resets = host.resets | bit
+    }
+    true
+}
+
+test "extensions idle editor claim, owner retention, close frame and split-screen camera handoff" {
+    let registry = halo_extensions_new(ExtensionFixture {})
+    let first = halo_extension<ExtensionFixture>("first")
+    first.editor.active = .Some(extension_open_first)
+    first.editor.update = .Some(extension_update_first)
+    first.editor.director_camera = .Some(extension_camera_first)
+    first.editor.render = .Some(extension_first)
+    let second = halo_extension<ExtensionFixture>("second")
+    second.editor.active = .Some(extension_open_second)
+    second.editor.update = .Some(extension_update_second)
+    second.editor.director_camera = .Some(extension_camera_second)
+    second.editor.render = .Some(extension_second)
+    assert halo_extensions_register(mut registry, move first)
+    assert halo_extensions_register(mut registry, move second)
+    halo_extensions_editor_initialize_for_new_map(mut registry)
+    halo_extensions_editor_update(mut registry, 0.1)
+    assert registry.host.trace == 12 && halo_extensions_input_captured(mut registry) == 1
+    registry.host.first = true
+    halo_extensions_editor_render(mut registry)
+    assert registry.host.trace == 122
+    registry.host.close = true
+    halo_extensions_editor_update(mut registry, 0.1)
+    assert registry.host.trace == 1222
+    let camera: u64 = 0
+    let reset = true
+    assert halo_extensions_editor_director_camera(mut registry, 0, mut camera, mut reset)
+    assert camera == 101 && !reset && registry.host.resets == 1
+    assert !halo_extensions_editor_director_camera(mut registry, 1, mut camera, mut reset)
+    assert camera == 0 && reset && registry.host.resets == 3
+    assert !halo_extensions_editor_director_camera(mut registry, 1, mut camera, mut reset) && !reset
+    halo_extensions_editor_dispose_from_old_map(mut registry)
+    assert !halo_extensions_editor_director_camera(mut registry, 2, mut camera, mut reset) && !reset
+}
+
+fn extension_factor(mut host: ExtensionFixture, player: i32, point: [f32; 3]) -> f32 { 0.5 }
+fn extension_invalid_factor(mut host: ExtensionFixture, player: i32, point: [f32; 3]) -> f32 {
+    std.f32.from_bits(0x7fc00000)
+}
+fn extension_hit(mut host: ExtensionFixture, flags: u32, p: [f32; 3], v: [f32; 3], radius: f32,
+                 mut result: Vec<u8>) -> bool {
+    assert flags == 5 && radius == 0.5
+    result.push(result.len().to_u8())
+    result.len() == 1
+}
+fn extension_point(mut host: ExtensionFixture, point: [f32; 3]) -> bool {
+    extension_first(mut host)
+    true
+}
+fn extension_revision(mut host: ExtensionFixture) -> u64 { 0xffffffffffffffff }
+
+test "extensions broadcast geometry, short-circuit point hits and multiply only valid ratings" {
+    let registry = halo_extensions_new(ExtensionFixture {})
+    let first = halo_extension<ExtensionFixture>("first")
+    first.objects_placed = .Some(extension_first)
+    first.world_geometry.test_vector = .Some(extension_hit)
+    first.world_geometry.test_point = .Some(extension_point)
+    first.editor.world_edit_revision = .Some(extension_revision)
+    first.player_controller.starting_location_rating = .Some(extension_factor)
+    let second = first.clone()
+    second.name = "second"
+    second.objects_placed = .Some(extension_second)
+    let third = halo_extension<ExtensionFixture>("third")
+    third.player_controller.starting_location_rating = .Some(extension_invalid_factor)
+    assert halo_extensions_register(mut registry, move first)
+    assert halo_extensions_register(mut registry, move second)
+    assert halo_extensions_register(mut registry, move third)
+    halo_extensions_objects_placed(mut registry)
+    assert registry.host.trace == 12
+    let point: [f32; 3] = [0.0; 3]
+    assert halo_extensions_world_test_point(mut registry, point) && registry.host.trace == 121
+    let result: Vec<u8> = Vec.new()
+    assert halo_extensions_world_test_vector(mut registry, 5, point, point, 0.5, mut result)
+    assert result.len() == 2 && result[1] == 1
+    assert halo_extensions_starting_location_rating(mut registry, 0, point) == 0.25
+    assert halo_extensions_world_edit_revision(mut registry) == 0xfffffffffffffffe
+}

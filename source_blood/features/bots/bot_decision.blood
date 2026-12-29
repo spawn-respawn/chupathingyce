@@ -1,9 +1,8 @@
 namespace chupa.halo
 
 // Recovered goal-output mapping and native root evaluators (port of
-// source/features/bots/bot_decision.c and the temporary CE goal supplier
-// bot_goal_policy_ce.c). Selection/gating stays a separate adapter because it
-// takes a caller callback.
+// source/features/bots/bot_decision.c). The CE supplier is in bot_goal_policy_ce.
+// Selection/gating stays a separate adapter because it takes a caller callback.
 
 pub const BOT_BEHAVIOR_COUNT: u32 = 16
 pub const BOT_GOAL_OUTPUT_COUNT: u32 = 14
@@ -111,23 +110,6 @@ pub struct BotDecisionInputs {
     offered_ride: bool,
 }
 
-fn linear_curve(x0: f32, x1: f32, y0: f32, y1: f32) -> chupa.ai.UtilityCurve {
-    chupa.ai.UtilityCurve {
-        kind: 1, x0: x0, x1: x1, y0: y0, y1: y1, power: 0,
-    }
-}
-
-pub fn bot_decision_default_tuning() -> BotUtilityTuning {
-    BotUtilityTuning {
-        vehicle: 0.95, roam: 0.15, scavenge_weapon: 0.6, scavenge_powerup: 0.8,
-        scavenge_vehicle: 0.75, scavenge_in_reach: 0.95,
-        scavenge_distance: linear_curve(30.0, 0.0, 0.45, 1.0),
-        scavenge_vehicle_distance: linear_curve(35.0, 0.0, 0.2, 1.0),
-        confidence_weights: [3.0, 2.0, 1.0, 1.0],
-        teammate_radius: 15.0,
-    }
-}
-
 pub fn bot_decision_empty_inputs() -> BotDecisionInputs {
     BotDecisionInputs {
         confidence: 0.0, shields: 0.0, seated: false, navigation_only: false,
@@ -218,66 +200,14 @@ fn slot(values: [f32], index: u32) -> f32 {
     if i < values.len() { values[i] } else { 0.0 }
 }
 
+// Preserve the feature's existing Blood API and ABI while sharing the CE supplier.
 pub fn bot_goal_policy_objective_value(kind: u32) -> f32 {
-    if kind == BOT_AMBITION_DELIVER { 1.0 }
-    else if kind == BOT_AMBITION_RETURN { 0.99 }
-    else if kind == BOT_AMBITION_HUNT { 0.985 }
-    else if kind == BOT_AMBITION_TAKE { 0.97 }
-    else if kind == BOT_AMBITION_GUARD { 0.65 }
-    else { 0.0 }
-}
-
-fn policy_pickup(tuning: BotUtilityTuning, inputs: BotDecisionInputs) -> f32 {
-    if !inputs.opportunity_relevant || !inputs.opportunity_distance_known { return 0.0 }
-    if inputs.opportunity_in_reach { return tuning.scavenge_in_reach }
-    let mut_value = if inputs.opportunity_powerup {
-        tuning.scavenge_powerup
-    } else { tuning.scavenge_weapon }
-    let mut_curve = tuning.scavenge_distance
-    if inputs.opportunity_vehicle {
-        mut_value = tuning.scavenge_vehicle
-        mut_curve = tuning.scavenge_vehicle_distance
-    }
-    mut_value * chupa.ai.curve_evaluate(mut_curve, inputs.opportunity_distance)
+    bot_goal_policy_ce_objective_value(kind)
 }
 
 pub fn bot_goal_policy_outputs(tuning: BotUtilityTuning,
                                inputs: BotDecisionInputs) -> [f32; 14] {
-    let outputs: [f32; 14] = [0.0; 14]
-    outputs[BOT_GOAL_TRAVERSAL.to_u64()] = tuning.roam
-    outputs[BOT_GOAL_PASSENGER_RIDE.to_u64()] = tuning.vehicle
-    if inputs.objective_valid {
-        if inputs.objective_kind == BOT_AMBITION_TAKE ||
-            inputs.objective_kind == BOT_AMBITION_RETURN {
-            outputs[BOT_GOAL_PICKUP.to_u64()] = inputs.objective_value
-        } else if inputs.objective_kind == BOT_AMBITION_DELIVER {
-            outputs[BOT_GOAL_DELIVER.to_u64()] = inputs.objective_value
-        } else if inputs.objective_kind == BOT_AMBITION_GUARD {
-            outputs[BOT_GOAL_GUARD.to_u64()] = inputs.objective_value
-        } else if inputs.objective_kind == BOT_AMBITION_HUNT {
-            outputs[BOT_GOAL_HUNT.to_u64()] = inputs.objective_value
-        } else if inputs.objective_kind == BOT_AMBITION_HIDE {
-            outputs[BOT_GOAL_HIDE.to_u64()] = inputs.objective_value
-        } else {
-            outputs[BOT_GOAL_TRAVERSAL.to_u64()] = inputs.objective_value
-        }
-    }
-    let carrier = inputs.objective_valid &&
-        inputs.objective_kind == BOT_AMBITION_DELIVER
-    let mut_pickup = policy_pickup(tuning, inputs)
-    if inputs.opportunity_vehicle && !carrier {
-        if inputs.offered_ride {
-            mut_pickup = 1.0
-        } else if inputs.objective_valid && inputs.objective_kind != BOT_AMBITION_GUARD {
-            mut_pickup = inputs.objective_value
-        }
-    }
-    if carrier || inputs.navigation_only { mut_pickup = 0.0 }
-    let goal = if inputs.opportunity_vehicle { BOT_GOAL_DRIVER_ENTER }
-        else if inputs.opportunity_powerup { BOT_GOAL_EQUIPMENT }
-        else { BOT_GOAL_WEAPON }
-    outputs[goal.to_u64()] = mut_pickup
-    outputs
+    bot_goal_policy_ce_outputs(tuning, inputs)
 }
 
 pub fn bot_decision_score_tuning(tuning: BotUtilityTuning,
