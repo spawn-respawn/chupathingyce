@@ -1,0 +1,4 @@
+namespace chupa.halo
+
+// Header-only plane declarations from source/math/real_math_planes.h are
+// represented by the typed line_from_planes3d API in real_math.blood.

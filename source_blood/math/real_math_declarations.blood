@@ -1,0 +1,4 @@
+namespace chupa.halo
+
+// Header-only external inline declarations from source/math/real_math_declarations.h
+// are represented by the typed helpers in real_math.blood.

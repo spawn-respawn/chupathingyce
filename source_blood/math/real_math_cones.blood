@@ -1,0 +1,4 @@
+namespace chupa.halo
+
+// Header-only cone declarations from source/math/real_math_cones.h are
+// represented by the typed pin_normal_to_cone3d API in real_math.blood.
