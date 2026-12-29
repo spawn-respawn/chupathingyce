@@ -4,7 +4,7 @@ namespace chupa.halo.runtime
 // after validating all bindings and successfully settling the player.
 pub struct World {
     scene: [chupa.platform.GlbScene; 1],
-    collision: std.bytes.Bytes,
+    collision: Vec<u8>,
     objects: chupa.halo.ObjectMap,
     config: chupa.simulation.SimConfig,
     state: chupa.simulation.SimState,
@@ -14,11 +14,12 @@ pub struct World {
     gear: ScenarioGear,
     starts: ScenarioStarts,
     spawn_choices: Vec<u32>,
+    campaign: bool,
 }
 
 pub enum LoadError { Invalid }
 
-pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str, scenario: bool) -> World needs {
+pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str, scenario: bool, campaign: bool) -> World needs {
     std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, MapCompression
 } fails { std.sys.IoError, LoadError } {
     let world_data = try { chupa.platform.load_world_assets(root, world, !scenario)? }
@@ -64,9 +65,10 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
     let gear = empty_gear()
     let starts = ScenarioStarts { records: Vec.new<u8>(), selected: 0, eligible: 0 }
     if scenario {
-        if world != "world/bloodgulch.map" || bank.tags < 36 || bank.tag_end > bank.data.len() ||
-            !read_scenario_starts(bank.data[bank.tags - 36..bank.tag_end], mut starts, mut gear) {
-            out("native: invalid scenario or no eligible Slayer start\n")?
+        let expected = if campaign { "world/a10.map" } else { "world/bloodgulch.map" }
+        if world != expected || bank.tags < 36 || bank.tag_end > bank.data.len() ||
+            !read_scenario_starts(bank.data[bank.tags - 36..bank.tag_end], campaign, mut starts, mut gear) {
+            out("native: invalid scenario or no eligible start\n")?
             fail LoadError.Invalid
         }
         if scene[0].streams[8].count == 0 {
@@ -74,7 +76,8 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
             gear.rifles.clear()
         }
         out("scenario: ${gear.rifles.len()} assault rifle placements\n")?
-        out("scenario: ${starts.eligible} eligible Slayer starts on BSP 0\n")?
+        if campaign { out("campaign: ${starts.eligible} solo start on BSP 0\n")? }
+        else { out("scenario: ${starts.eligible} eligible Slayer starts on BSP 0\n")? }
     }
     let spawns = if scenario { starts.records[0..starts.records.len()] } else { world_data.spawns.view_of() }
     if spawns.len() % 28 != 0 || spawns.len() == 0 {
@@ -124,15 +127,117 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
     let objects = chupa.halo.objects_initialize()
     if !chupa.halo.objects_initialize_for_new_map(mut objects) { fail LoadError.Invalid }
     let choices = Vec.new<u32>()
-    let slot: u64 = 0
-    while slot < starts.records.len() / 28 {
-        if slayer_start(starts.records, slot * 28) { choices.push(slot.to_u32()) }
-        slot += 1
+    if campaign {
+        choices.push(starts.selected)
+    } else {
+        let slot: u64 = 0
+        while slot < starts.records.len() / 28 {
+            if slayer_start(starts.records, slot * 28) { choices.push(slot.to_u32()) }
+            slot += 1
+        }
     }
     let game = World {
         objects: objects, definitions: definitions, gear: gear,
-        starts: starts, spawn_choices: choices,
-        scene: scene, collision: world_data.collision, config: config, state: state,
+        starts: starts, spawn_choices: choices, campaign: campaign,
+        scene: scene, collision: world_data.collision.into_vec(), config: config, state: state,
+        bank: bank, sound: sound_scene(),
+    }
+    if !settle_player(mut game.state, game.collision.view_of(), game.config) { fail LoadError.Invalid }
+    game
+}
+
+// Consume a raw retail Xbox v5 .map without a per-map catalog or sidecar
+// package. The Blood v5 pipeline builds the same in-memory pixel/structure
+// banks the offline importer would publish.
+pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
+    std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, MapCompression
+} fails { std.sys.IoError, LoadError } {
+    let bank = load_map_bank(map_path)
+    if bank.tags < 36 || bank.tag_end > bank.data.len() {
+        out("native: invalid or missing Xbox map\n")?
+        fail LoadError.Invalid
+    }
+    let assets = load_raw_world_assets(bank, map_path)
+    if assets.geometry.len() == 0 || assets.collision.len() == 0 {
+        out("native: map assets could not be decoded\n")?
+        fail LoadError.Invalid
+    }
+    let scene: [chupa.platform.GlbScene; 1] = [chupa.platform.empty_scene()]
+    let no_motion: [chupa.platform.GlbMotion; 0] = []
+    let code = chupa.platform.glb_memory_images(assets.geometry.view_of(),
+        mut scene, mut no_motion, 0)
+    if code != 0 {
+        out("native: GLB load failed (${code})\n")?
+        fail LoadError.Invalid
+    }
+    errdefer chupa.platform.free_scene(scene[0])
+    let counts: [chupa.render.SubCounts; 1] = [
+        chupa.render.SubCounts { instance_count: 0, primitive_count: 0, joints: 0 }
+    ]
+    let skin = chupa.render.SubSkin { vertices: 0, count: 0, joint_count: 0 }
+    if !chupa.render.submission_validate(to_sub_scene(scene[0]), skin, false, mut counts) ||
+        counts[0].instance_count != scene[0].instance_count ||
+        counts[0].primitive_count != scene[0].primitive_count {
+        out("native: invalid scene submission\n")?
+        fail LoadError.Invalid
+    }
+    if scene[0].streams[8].count != 0 && !bindings_valid(scene[0]) {
+        out("native: invalid encounter bindings\n")?
+        fail LoadError.Invalid
+    }
+    let gear = empty_gear()
+    let starts = ScenarioStarts { records: Vec.new<u8>(), selected: 0, eligible: 0 }
+    if !read_scenario_starts(bank.data[bank.tags - 36..bank.tag_end], campaign, mut starts, mut gear) {
+        out("native: invalid scenario or no eligible start\n")?
+        fail LoadError.Invalid
+    }
+    if scene[0].streams[8].count == 0 { gear.rifles.clear() }
+    out("scenario: ${gear.rifles.len()} assault rifle placements\n")?
+    if campaign { out("campaign: ${starts.eligible} solo start on BSP 0\n")? }
+    else { out("scenario: ${starts.eligible} eligible Slayer starts on BSP 0\n")? }
+    let spawns = starts.records[0..starts.records.len()]
+    if spawns.len() % 28 != 0 || spawns.len() == 0 { fail LoadError.Invalid }
+    let walker_config = chupa.simulation.SimWalkerConfig {
+        radius: 0.12, half_axis: 0.18, gravity: 3.22,
+        jump_speed: 1.55, min_ground_z: 0.70, skin: 0.0003,
+    }
+    let spawn = starts.selected
+    let spawned = chupa.simulation.sim_spawn(spawns, spawn, walker_config)
+    if !spawned.ok { fail LoadError.Invalid }
+    let raw_z = read_f32(spawns, spawn.to_u64() * 28 + 8)
+    out("${spawns.len() / 28} scenario starts; #${spawn} at ${spawned.center.x} ${spawned.center.y} ${raw_z}\n")?
+    let route: [chupa.simulation.SimPoint; 8] = [
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 }; 8
+    ]
+    let config = chupa.simulation.SimConfig {
+        walker: walker_config, guide_count: 0, guide_route: route,
+    }
+    let state = chupa.simulation.SimState {
+        player: chupa.simulation.SimPlayer {
+            walker: chupa.simulation.SimWalker {
+                center: spawned.center, vertical_speed: 0.0,
+                grounded: false, jump_held: false,
+            },
+            facing: spawned.facing, pitch: 0.0, trigger_held: false,
+        },
+        encounter: empty_encounter(), waypoint: 0,
+    }
+    let definitions = object_definitions_empty()
+    let objects = chupa.halo.objects_initialize()
+    if !chupa.halo.objects_initialize_for_new_map(mut objects) { fail LoadError.Invalid }
+    let choices = Vec.new<u32>()
+    if campaign { choices.push(starts.selected) }
+    else {
+        let slot: u64 = 0
+        while slot < starts.records.len() / 28 {
+            if slayer_start(starts.records, slot * 28) { choices.push(slot.to_u32()) }
+            slot += 1
+        }
+    }
+    let game = World {
+        objects: objects, definitions: definitions, gear: gear,
+        starts: starts, spawn_choices: choices, campaign: campaign,
+        scene: scene, collision: assets.collision, config: config, state: state,
         bank: bank, sound: sound_scene(),
     }
     if !settle_player(mut game.state, game.collision.view_of(), game.config) { fail LoadError.Invalid }

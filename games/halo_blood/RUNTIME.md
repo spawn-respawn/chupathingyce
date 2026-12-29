@@ -99,33 +99,34 @@ blood build games/halo_blood/app -o build/chupa-native
 build/chupa-native
 ```
 
-From the repository root, plain launch opens the main menu. The app preloads
-`build/bg-demo/input/bloodgulch.map` and the converted surface package at
-`build/bg-demo/standalone` before opening the window. Both must be available.
-Choose **Play local → Blood Gulch → Start game**. Navigate with the mouse or
-arrow keys and Enter. On Starting point, Left/Right cycle the eligible starts.
-Controls and Quit are available from the main menu. Escape pauses or resumes
-in play; End game returns to the main menu. WASD moves, Space jumps, E picks
-up a nearby rifle and left mouse fires. Enter after death restarts the local
-session at the selected start, resetting pickups, ammunition and vitals.
+From the repository root, plain launch opens the original Chupathingy main
+menu. The campaign path reads the retail Xbox map directly in Blood; no
+per-map catalog, GLB or CBSP build step is involved. `--campaign-map PATH`
+selects a local `a10.map`; the default is
+`build/all-maps-bc1-test/source/a10.map`. The menu art is cooked once from
+`ui.map` and `port/assets/menus` by `tools/blood_main_menu.py` and
+`tools/halo_campaign_ui.py` into `build/campaign/ui`. Choose **CAMPAIGN** with
+Enter/left click, then **A SELECT** on *The Pillar of Autumn*. Arrow keys and
+mouse pick menu rows; Escape goes back or pauses in play. WASD moves, Space
+jumps, E picks up and left mouse fires. Enter after death restarts the
+selected start, resetting pickups, ammunition and vitals.
 
-`--play` bypasses the menu. `--scenario-map PATH` selects a local Xbox map;
-add `--menu` to show selection screens. Bounded `--frames N` runs go directly
-into play unless `--menu` is specified. Passing only a converted package,
-`--sound-map`, or `--smoke` without `--scenario-map` still runs the preview.
+`--play` directly runs the Blood Gulch practice path; `--campaign-map PATH`
+runs the raw campaign map directly when combined with `--play` or `--smoke`.
+The original menu uses `build/bg-demo/standalone/frontend` for its backdrop
+and sounds, and `build/campaign/ui` for cooked original menu pictures.
 `app/frontend.blood` owns input edges, page transitions and HUD layout; the
-host draws and caches the canvas, compositing it in Metal before readback.
-The menu uses the package's existing frontend images and navigation cues.
+host composites the retained canvas in Metal before readback.
 
-This is a walkable scenario, not a complete Slayer match. `--scenario-map`
-uses one validated retail Xbox cache for starts and audio. It cannot be
-combined with `--sound-map`. The converted catalog still supplies the GLB
-and CBSP for Blood Gulch; neither `objects.json` nor `.spawn` is read.
-The loader checks the scenario identity, multiplayer type and sole BSP
-reference, then chooses the first BSP 0 or unassigned start eligible for
-solo Slayer by default. Selection is deterministic, not multiplayer spawn scoring.
-The local map has 71 records, 16 eligible, with #36 selected. No eligible
-start is a load failure. The guide and preview target are inactive.
+This is a playable campaign start, not a complete campaign or Slayer match.
+The raw map path uses Blood's existing v5 tag validator, then builds pixel,
+structure, world GLB and CBSP data in memory. It consumes the Xbox map
+directly, including its scenario starts and audio. The legacy preview and
+`--scenario-map` package path remain separate regression routes.
+The raw campaign loader checks the scenario identity, campaign type and
+first BSP reference, then uses the authored solo start on BSP 0. Selection
+is deterministic. The Pillar of Autumn has two authored records; only the
+first solo start is exposed. A missing or invalid start fails loading.
 
 The scenario resolves two assault rifle placements from single-option item
 collections. Each has independent pickup state. The converted surface has

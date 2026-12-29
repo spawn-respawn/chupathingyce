@@ -7256,6 +7256,13 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "games/halo_blood/runtime/assets/raw_map.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     }
   }
 }

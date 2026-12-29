@@ -9,6 +9,7 @@ Package {
         Dep { name: "chupa.engine", source: .Path { path: "../../../engine/chupa" }, allow_ffi: true }
         Dep { name: "chupa.app", source: .Path { path: "../../../engine/app" }, allow_ffi: true }
         Dep { name: "chupa.halo.classes", source: .Path { path: "../sound/classes" } }
+        Dep { name: "chupa_halo_banks", source: .Path { path: "../../halo/assets/media/v5" }, allow_ffi: true }
     ]
     ffi: Ffi {
         symbols: ["compression_decode_buffer"]

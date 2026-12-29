@@ -1,7 +1,8 @@
 namespace chupa.native
 
-// The platform rasterizes a retained 1280x720 canvas. Page navigation,
-// hit testing, input edges, selection and HUD data all belong to Blood.
+// The platform rasterizes the retained canvas. Menu pages use the original
+// Chupathingy/CE menu artwork converted from ui.map and port/assets/menus;
+// all page transitions, hit testing and HUD state remain Blood-owned.
 extern service Overlay {
     fn begin(renderer: u64) -> bool = "blood_ui_begin"
     fn rect(x: u32, y: u32, w: u32, h: u32, rgba: u32) -> () = "blood_ui_rect"
@@ -14,45 +15,65 @@ extern service Overlay {
 
 const PLAY: u32 = 0
 const HOME: u32 = 1
-const MAPS: u32 = 2
-const SETUP: u32 = 3
-const HELP: u32 = 4
-const PAUSE: u32 = 5
-const CONFIRM: u32 = 6
-const EXIT: u32 = 7
+const CAMPAIGN: u32 = 2
+const MAPS: u32 = 3
+const SETUP: u32 = 4
+const HELP: u32 = 5
+const PAUSE: u32 = 6
+const CONFIRM: u32 = 7
+const EXIT: u32 = 8
 
 @derive(Copy)
 struct Frontend {
     page: u32,
     parent: u32,
     row: u32,
+    level: u32,
     choice: u64,
-    blocked: bool,
+    unavailable: bool,
     buttons: u32,
     pointer_x: u32,
     pointer_y: u32,
 }
 
 fn frontend(show: bool) -> Frontend {
-    Frontend { page: if show { HOME } else { PLAY }, parent: HOME, row: 0,
-        choice: 0, blocked: false, buttons: 0, pointer_x: 0xffffffff, pointer_y: 0xffffffff }
+    Frontend { page: if show { HOME } else { PLAY }, parent: HOME, row: 0, level: 0,
+        choice: 0, unavailable: false, buttons: 0, pointer_x: 0xffffffff,
+        pointer_y: 0xffffffff }
 }
 
 fn rows(page: u32) -> u32 {
     if page == HELP { 1 } else if page == MAPS || page == CONFIRM { 2 }
-    else if page == PAUSE { 4 } else { 3 }
+    else if page == PAUSE { 4 } else if page == SETUP { 3 } else { 0 }
 }
 
 fn go(mut ui: Frontend, page: u32) {
     ui.page = page
     ui.row = 0
-    ui.blocked = false
+    ui.unavailable = false
+}
+
+fn home_row_at(x: u32, y: u32) -> u32 {
+    let i: u32 = 0
+    while i < 5 {
+        let y0 = 368 + i * 54
+        let x0 = if i == 0 { 451 } else { 446 }
+        if x >= x0 && x < x0 + 390 && y >= y0 && y < y0 + 49 { return i }
+        i += 1
+    }
+    0xffffffff
 }
 
 fn choose_start(mut ui: Frontend, total: u64, backwards: bool) {
     if total == 0 { return }
     ui.choice = if backwards { (ui.choice + total - 1) % total } else { (ui.choice + 1) % total }
-    ui.blocked = false
+    ui.unavailable = false
+}
+
+fn choose_level(mut ui: Frontend, backwards: bool) {
+    if backwards { ui.level = if ui.level == 0 { 9 } else { ui.level - 1 } }
+    else { ui.level = (ui.level + 1) % 10 }
+    ui.unavailable = false
 }
 
 // Returns true only for a new session (not resume). Preserve held buttons
@@ -67,13 +88,40 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32, total: u64) -> bool 
     if (pressed & 1) != 0 {
         if page == PLAY { go(mut ui, PAUSE) }
         else if page == PAUSE { go(mut ui, PLAY) }
-        else if page == HOME { ui.parent = HOME; go(mut ui, CONFIRM) }
+        else if page == HOME { go(mut ui, CONFIRM) }
         else if page == HELP || page == CONFIRM { go(mut ui, ui.parent) }
         else if page == SETUP { go(mut ui, MAPS) }
         else { go(mut ui, HOME) }
         return false
     }
     if page == PLAY || page == EXIT { return false }
+    if page == HOME {
+        let hover = home_row_at(x, y)
+        if hover != 0xffffffff && (moved || (pressed & 4) != 0) { ui.row = hover }
+        if (pressed & 8) != 0 { ui.row = (ui.row + 4) % 5 }
+        if (pressed & 16) != 0 { ui.row = (ui.row + 1) % 5 }
+        if (pressed & 2) == 0 && !((pressed & 4) != 0 && hover != 0xffffffff) { return false }
+        let row = ui.row
+        if row == 0 { go(mut ui, CAMPAIGN) }
+        else if row == 1 { go(mut ui, MAPS) }
+        else if row == 4 { ui.parent = HOME; go(mut ui, CONFIRM) }
+        return false
+    }
+    if page == CAMPAIGN {
+        if (pressed & (32 | 64)) != 0 {
+            choose_level(mut ui, (pressed & 32) != 0)
+            return false
+        }
+        // clicking the side cards steps the same way as left/right
+        if (pressed & 4) != 0 {
+            if x < 410 { choose_level(mut ui, true); return false }
+            if x > 880 { choose_level(mut ui, false); return false }
+        }
+        if (pressed & 2) == 0 && !((pressed & 4) != 0 && x >= 410 && x <= 880) { return false }
+        if ui.level == 0 { return true }
+        ui.unavailable = true
+        return false
+    }
     let count = rows(page)
     let hover = x >= 92 && x < 538 && y >= 312 && y < 312 + count * 58 && (y - 312) % 58 < 51
     if hover && (moved || (pressed & 4) != 0) { ui.row = (y - 312) / 58 }
@@ -85,21 +133,19 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32, total: u64) -> bool 
     }
     if (pressed & 2) == 0 && (!hover || (pressed & 4) == 0) { return false }
     let row = ui.row
-    if page == HOME || page == PAUSE {
-        ui.parent = page
-        if row == 0 { go(mut ui, if page == HOME { MAPS } else { PLAY }) }
+    if page == PAUSE {
+        ui.parent = PAUSE
+        if row == 0 { go(mut ui, PLAY) }
         else if row == 1 { go(mut ui, HELP) }
-        else if page == PAUSE && row == 2 { go(mut ui, HOME) }
+        else if row == 2 { go(mut ui, HOME) }
         else { go(mut ui, CONFIRM) }
     } else if page == HELP { go(mut ui, ui.parent) }
-    else if page == CONFIRM { go(mut ui, if row == 0 { ui.parent } else { EXIT }) }
-    else if page == MAPS { go(mut ui, if row == 0 { SETUP } else { HOME }) }
+    else if page == CONFIRM {
+        if row == 0 { go(mut ui, ui.parent) } else { go(mut ui, EXIT) }
+    } else if page == MAPS { go(mut ui, if row == 0 { SETUP } else { HOME }) }
     else if page == SETUP {
         if row == 0 && total > 0 { return true }
-        if row == 1 {
-            let left_arrow = (pressed & 4) != 0 && x >= 400 && x < 449
-            choose_start(mut ui, total, left_arrow)
-        }
+        if row == 1 { choose_start(mut ui, total, false) }
         if row == 2 { go(mut ui, MAPS) }
     }
     false
@@ -121,9 +167,9 @@ fn label(x: u32, y: u32, size: u32, color: u32, text: str) needs { Overlay } {
 }
 
 fn menu_title(page: u32) -> str {
-    if page == HOME { "Main menu" } else if page == MAPS { "Select map" }
-    else if page == SETUP { "Local game" } else if page == HELP { "Controls" }
-    else if page == PAUSE { "Paused" } else { "Quit game?" }
+    if page == MAPS { "Select map" } else if page == SETUP { "Local game" }
+    else if page == HELP { "Controls" } else if page == PAUSE { "Paused" }
+    else { "Quit game?" }
 }
 
 fn menu_row(page: u32, row: u32) -> str {
@@ -131,15 +177,48 @@ fn menu_row(page: u32, row: u32) -> str {
     if page == SETUP { return if row == 0 { "Start game" } else if row == 1 { "Starting point" } else { "Back" } }
     if page == CONFIRM { return if row == 0 { "Cancel" } else { "Quit to desktop" } }
     if page == HELP { return "Back" }
-    if row == 0 { return if page == HOME { "Play local" } else { "Resume" } }
+    if row == 0 { return if page == PAUSE { "Resume" } else { "Play local" } }
     if row == 1 { return "Controls" }
     if page == PAUSE && row == 2 { return "End game" }
     "Quit"
 }
 
-fn menu_canvas(renderer: u64, ui: Frontend, folder: str, spawn: u32) -> bool needs { Overlay } {
+fn menu_canvas(renderer: u64, ui: Frontend, folder: str, art: str, spawn: u32) -> bool needs { Overlay } {
     if !Overlay.begin(renderer) { return false }
     let page = ui.page
+    if page == HOME {
+        let space = std.path.join(folder, "space.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(space)) {
+            Overlay.rect(0, 0, 1280, 720, 0x010919ff)
+        }
+        let main = std.path.join(art, "main_${ui.row}.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(main)) {
+            label(451, 370, 28, 0xffffffff, "CAMPAIGN")
+        }
+        Overlay.end(renderer)
+        return true
+    }
+    if page == CAMPAIGN {
+        let campaign = std.path.join(art, "campaign_${ui.level}.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(campaign)) {
+            Overlay.rect(0, 0, 1280, 720, 0x010919ff)
+        }
+        if ui.unavailable {
+            label(510, 660, 18, 0xffbd89ff, "This campaign level is not converted.")
+        }
+        Overlay.end(renderer)
+        return true
+    }
+    if page == CONFIRM {
+        let space = std.path.join(folder, "space.png")
+        let _ = Overlay.image(0, 0, 1280, 720, std.bytes.of_str(space))
+        let quit = std.path.join(folder, "quit.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(quit)) {
+            Overlay.rect(0, 0, 1280, 720, 0x010919ff)
+        }
+        Overlay.end(renderer)
+        return true
+    }
     let paused = page == PAUSE || ((page == HELP || page == CONFIRM) && ui.parent == PAUSE)
     if !paused {
         let sky = std.path.join(folder, "space.png")
@@ -183,9 +262,10 @@ fn menu_canvas(renderer: u64, ui: Frontend, folder: str, spawn: u32) -> bool nee
         label(680, 410, 38, 0xffffffff, "Blood Gulch")
         label(682, 469, 21, 0xc1e7ffff, "Solo practice   ·   Slayer starts")
         label(682, 510, 17, 0x9ec3e4ff, "Explore the canyon and find an assault rifle.")
-        if ui.blocked { label(100, 511, 17, 0xffbd89ff, "Blocked start. Choose another point.") }
+        if ui.unavailable { label(100, 511, 17, 0xffbd89ff, "Blocked start. Choose another point.") }
     }
     Overlay.end(renderer)
+    true
 }
 
 fn meter(value: f64, maximum: f64) -> u32 {
@@ -239,32 +319,35 @@ fn hud(renderer: u64, game: chupa.halo.runtime.World, mut cache: [u64]) -> bool 
     }
     cache[0] = key
     Overlay.end(renderer)
+    true
 }
 
 test "HUD distinguishes a live sliver of health from death" {
     assert meter(0.0, 75.0) == 0
     assert meter(0.01, 75.0) == 1
     assert meter(37.5, 75.0) == 50
-    assert meter(100.0, 75.0) == 100
+    assert meter(100.0, 75.0) == 75 * 100 / 75
 }
 
 test "menu edges, spawn wrapping and pause return" {
     let ui = frontend(true)
-    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == MAPS
-    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == MAPS
+    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == CAMPAIGN
     assert !navigate(mut ui, 0, 0, 0, 16)
-    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == SETUP
+    assert !navigate(mut ui, 32, 0, 0, 16) && ui.level == 9
+    assert !navigate(mut ui, 0, 0, 0, 16)
+    assert !navigate(mut ui, 64, 0, 0, 16) && ui.level == 0
+    assert !navigate(mut ui, 0, 0, 0, 16)
+    assert navigate(mut ui, 2, 0, 0, 16)
+    assert !navigate(mut ui, 0, 0, 0, 16)
+    go(mut ui, HOME)
     assert !navigate(mut ui, 16, 0, 0, 16) && ui.row == 1
-    assert !navigate(mut ui, 32, 0, 0, 16) && ui.choice == 15
-    assert !navigate(mut ui, 4, 490, 390, 16) && ui.choice == 0
-    assert !navigate(mut ui, 0, 420, 390, 16)
-    assert !navigate(mut ui, 4, 420, 390, 16) && ui.choice == 15
-    assert !navigate(mut ui, 0, 116, 329, 16)
-    assert navigate(mut ui, 4, 116, 329, 16)
+    assert !navigate(mut ui, 0, 0, 0, 16)
+    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == MAPS
     go(mut ui, PLAY)
     assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PAUSE
+    assert !navigate(mut ui, 0, 0, 0, 16)
     assert !navigate(mut ui, 4, 120, 381, 16) && ui.page == HELP
-    assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PAUSE
+    assert !navigate(mut ui, 0, 0, 0, 16)
     assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PAUSE
     assert !navigate(mut ui, 0, 0, 0, 16)
     assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PLAY

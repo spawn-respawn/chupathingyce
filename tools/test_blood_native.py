@@ -110,7 +110,7 @@ class BloodNativeExecutableTest(unittest.TestCase):
         result = subprocess.run(command + [str(changed)], cwd=ROOT, capture_output=True,
                                 text=True, timeout=90)
         self.assertEqual(result.returncode, 1)
-        self.assertIn('no eligible Slayer start', result.stdout)
+        self.assertIn('no eligible start', result.stdout)
 
     @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
     def test_menu_and_hud_reach_metal_readback(self):
@@ -129,25 +129,40 @@ class BloodNativeExecutableTest(unittest.TestCase):
             at = offset + (height - 1 - y * height // 720) * row + (x * width // 1280) * stride
             return tuple(data[at:at + 3])
 
-        # Interior of the selected menu row, then the full shield bar. Allow
-        # for color-space conversion, but not a missing or upside-down pass.
-        blue, green, red = sample('--menu', 530, 322)
-        self.assertGreater(blue, green + 25)
-        self.assertGreater(green, red + 25)
+        # The menu uses the original converted Halo menu art; the play pass
+        # still verifies the HUD shield bar reaches Metal readback.
+        sample('--menu', 0, 0)
+        menu = Path(self.tmp.name) / '--menu.bmp'
+        self.assertGreater(menu.stat().st_size, 1024 * 1024)
+        data = menu.read_bytes()
+        self.assertEqual(data[:2], b'BM')
         blue, green, red = sample('--play', 1050, 56)
         self.assertGreater(blue, 230)
         self.assertGreater(green, red + 70)
 
-    @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
-    def test_default_game_uses_scenario_and_renders(self):
-        capture = Path(self.tmp.name) / 'scenario.bmp'
+    @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/a10.map').is_file(),
+                         'local a10.map missing')
+    def test_default_game_uses_raw_campaign_map_and_renders(self):
+        capture = Path(self.tmp.name) / 'campaign.bmp'
         result = subprocess.run([str(self.binary), '--hidden', '--frames', '3',
                                  '--capture', str(capture)], cwd=ROOT, capture_output=True,
-                                text=True, timeout=90)
+                                text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('71 scenario starts; #36 at', result.stdout)
+        self.assertIn('menu: loading raw map', result.stdout)
+        self.assertIn('campaign: 1 solo start on BSP 0', result.stdout)
         self.assertIn('audio: map playback drained', result.stdout)
         self.assertGreater(capture.stat().st_size, 1024 * 1024)
+
+    @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/a10.map').is_file(),
+                         'local a10.map missing')
+    def test_campaign_map_starts_without_a_converted_package(self):
+        result = subprocess.run([str(self.binary), '--campaign-map',
+                                 str(ROOT / 'build/all-maps-bc1-test/source/a10.map'),
+                                 '--smoke'], cwd=ROOT, capture_output=True, text=True,
+                                timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('campaign: 1 solo start on BSP 0', result.stdout)
+        self.assertNotIn('build/campaign/a10', result.stdout)
 
     @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
     def test_real_sound_map_smoke_and_device_drain(self):

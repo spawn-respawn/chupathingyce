@@ -19,21 +19,27 @@ fn parse_frames(text: str) -> u64 {
 }
 
 fn start(root: str, world: str, audio_path: str, definitions_path: str,
-         scenario: bool, menu: bool, smoke: bool, hidden: bool,
+         raw_map: str, scenario: bool, campaign: bool, menu: bool, smoke: bool, hidden: bool,
          frames: u64, capture: str) -> bool
     needs { std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe,
             chupa.halo.runtime.MapCompression, WindowFocus, Overlay, chupa.app.AppHost }
     fails { std.sys.IoError } {
-    let game = try { chupa.halo.runtime.open_world(root, world, audio_path, definitions_path, scenario)? }
-        catch { chupa.halo.runtime.LoadError.Invalid => return false, _ => ? }
+    let game = if raw_map.len() != 0 {
+        try { chupa.halo.runtime.open_raw_world(raw_map, campaign)? }
+            catch { chupa.halo.runtime.LoadError.Invalid => return false, _ => ? }
+    } else {
+        try { chupa.halo.runtime.open_world(root, world, audio_path, definitions_path, scenario, campaign)? }
+            catch { chupa.halo.runtime.LoadError.Invalid => return false, _ => ? }
+    }
     defer chupa.halo.runtime.close_world(mut game)
     if smoke && scenario {
         chupa.halo.runtime.scenario_smoke(mut game)?
     } else if smoke {
         chupa.halo.runtime.encounter_smoke(mut game)?
     } else {
-        let ok = run_game(mut game, hidden, frames, capture, menu, std.path.join(root, "frontend"))?
-        if ok && audio_path.len() > 0 { out("audio: map playback drained\n")? }
+        let menu_folder = if root == "build/campaign/a10" { "build/bg-demo/standalone/frontend" } else { std.path.join(root, "frontend") }
+        let ok = run_game(mut game, hidden, frames, capture, menu, menu_folder, "build/campaign/ui")?
+        if ok && (audio_path.len() > 0 || raw_map.len() > 0) { out("audio: map playback drained\n")? }
         ok
     }
 }
@@ -48,6 +54,9 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     let mut_capture = ""
     let audio_path = ""
     let scenario = false
+    let campaign = false
+    let raw_map = ""
+    let campaign_map = "build/all-maps-bc1-test/source/a10.map"
     let definitions_path = ""
     let mut_smoke = false
     let menu = false
@@ -67,6 +76,16 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
             if index + 1 >= args.len() { return 1 }
             index += 1
             definitions_path = args[index].clone()
+        } else if arg == "--campaign" {
+            campaign = true
+            scenario = true
+            if raw_map.len() == 0 { raw_map = campaign_map.clone() }
+        } else if arg == "--campaign-map" && index + 1 < args.len() {
+            index += 1
+            campaign_map = args[index].clone()
+            raw_map = campaign_map.clone()
+            campaign = true
+            scenario = true
         } else if arg == "--menu" {
             menu = true
         } else if arg == "--play" {
@@ -93,20 +112,33 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     if (menu && direct) || ((menu || direct) && (mut_smoke || (!scenario && audio_path.len() != 0))) {
         return 1
     }
-    // Interactive startup enters the frontend. Explicit map and bounded
-    // captures retain direct play unless --menu is requested.
-    if !mut_root_set && !mut_smoke && audio_path.len() == 0 && !direct && mut_frames == 0 {
+    // The plain launcher opens the original Chupathingy menu on the
+    // converted Pillar of Autumn. Explicit --play retains the Blood Gulch
+    // practice world; positional packages and --smoke keep their old setup.
+    if !mut_root_set && !mut_smoke && audio_path.len() == 0 && !direct {
         menu = true
+        campaign = true
+        raw_map = campaign_map.clone()
     }
-    if (!mut_root_set || menu || direct) && !mut_smoke && audio_path.len() == 0 {
+    if menu && audio_path.len() == 0 && raw_map.len() == 0 && !mut_root_set {
+        campaign = true
+        raw_map = campaign_map.clone()
+    }
+    if direct && !mut_root_set && audio_path.len() == 0 && raw_map.len() == 0 {
         scenario = true
         audio_path = "build/bg-demo/input/bloodgulch.map"
-        out("scenario: loading ${audio_path} with ${mut_root}\n")?
+    }
+    if (campaign || menu) && !mut_smoke {
+        scenario = true
+        if campaign && raw_map.len() == 0 { raw_map = campaign_map.clone() }
+        if !campaign && audio_path.len() == 0 { audio_path = "build/bg-demo/input/bloodgulch.map" }
+        if raw_map.len() != 0 { out("menu: loading raw map ${raw_map}\n")? }
+        else { out("menu: loading ${mut_world} with ${mut_root}\n")? }
     }
     let ok = provide { chupa.platform.GlbHost, std.Unsafe, chupa.app.AppHost,
                        chupa.halo.runtime.MapCompression, WindowFocus, Overlay } {
-        start(mut_root, mut_world, audio_path, definitions_path,
-            scenario, menu, mut_smoke, mut_hidden, mut_frames, mut_capture)?
+        start(mut_root, mut_world, audio_path, definitions_path, raw_map,
+            scenario, campaign, menu, mut_smoke, mut_hidden, mut_frames, mut_capture)?
     }
     if ok { 0 } else { 1 }
 }
