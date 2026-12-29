@@ -72,6 +72,17 @@ pub fn load_vehicle_weapons(definitions: ObjectDefinitionTable,
     true
 }
 
+pub fn campaign_weapon_taken(state: VehicleWeapons, object_id: u32) -> bool {
+    let i: u64 = 0
+    while i < state.weapons.len() {
+        if state.weapons[i].object_id == object_id && state.weapons[i].taken {
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
 pub fn reset_vehicle_weapons(mut state: VehicleWeapons) {
     let i: u64 = 0
     while i < state.weapons.len() {
@@ -188,7 +199,8 @@ pub fn vehicle_weapons_tick(mut objects: chupa.halo.ObjectMap,
                         state.weapons[wi.to_u64()].rounds,
                         state.weapons[wi.to_u64()].interval)
                     gear.ballistics = RifleBallistics {
-                        speed: 240.0, range: 42.0, radius: 0.015, gravity_scale: 0.5,
+                        speed: 240.0, range: 42.0, radius: 0.015,
+                        gravity_scale: 0.5, projectile_model: -1,
                     }
                 }
             }
@@ -309,10 +321,11 @@ test "vehicle movement and weapon pickup update real scenario objects" {
     assert player.walker.center.x >
         chupa.halo.object_datum_position(map, vehicle_id).x
     // Picking up the weapon reads the object definition and records its id.
-    assert !gear.equipped
+    assert !gear.equipped && !campaign_weapon_taken(state, weapon_id)
     player.walker.center = chupa.halo.object_datum_position(map, weapon_id)
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
         interact, [])
     assert gear.equipped && state.weapon_definition == 101
     assert state.weapon_pickups == 1 && state.weapons[0].taken
+    assert campaign_weapon_taken(state, weapon_id)
 }

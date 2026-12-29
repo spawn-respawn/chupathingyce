@@ -291,13 +291,20 @@ fn rm_model_table(geometry: [u8]) -> RawModelTable {
         bsp_prims: chupa.halo_banks.live_model_bsp_prims(geometry).to_u32() }
 }
 
-fn rm_model_find(table: RawModelTable, key: u32) -> i32 {
+fn rm_binding_find(bindings: [RawModelBinding], key: u32) -> i32 {
     let i: u64 = 0
-    while i < table.bindings.len() {
-        if table.bindings[i].key == key { return i.to_i32() }
+    while i < bindings.len() {
+        if bindings[i].key == key { return i.to_i32() }
         i += 1
     }
     -1
+}
+
+fn rm_model_prim_count(bindings: [RawModelBinding], model_index: i32) -> u64 {
+    if model_index == -1 { return 0 }
+    let i = rm_binding_find(bindings, model_index.to_u32() & 65535)
+    if i < 0 { return 0 }
+    bindings[i.to_u64()].count.to_u64()
 }
 
 fn raw_world_scene(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
@@ -313,75 +320,53 @@ fn raw_world_scene(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
     scene
 }
 
-fn raw_world_instances(geometry: [u8], objects: chupa.halo.ObjectMap,
-    object_definitions: ObjectDefinitionTable, mut scenario_objects: ScenarioObjects,
-    mut campaign_state: CampaignState) -> (Vec<u8>, u32, u32) {
+fn raw_world_instances(geometry: [u8],
+    object_definitions: ObjectDefinitionTable, scenario_objects: ScenarioObjects,
+    campaign_state: CampaignState, gear: ScenarioGear)
+    -> (Vec<u8>, u32, u32, Vec<RawModelBinding>) {
     let table = rm_model_table(geometry)
-    let data = Vec.with_capacity<u8>(8192)
-    let count: u32 = 0
-    let identity: [f32; 16] = [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
-        -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
-    let p: u32 = 0
-    while p < table.bsp_prims {
-        rm_push_instance(mut data, p, identity)
-        count += 1
-        p += 1
-    }
+    let bindings = table.bindings
+    let needed: u64 = 0
     let si: u64 = 0
     while si < scenario_objects.items.len() {
         let item = scenario_objects.items[si]
         let definition = object_definition_table_lookup(object_definitions,
             item.definition_id.to_i32())
-        if definition.model_index != -1 {
-            let binding_index = rm_model_find(table,
-                definition.model_index.to_u32() & 65535)
-            if binding_index >= 0 {
-                let binding = table.bindings[binding_index.to_u64()]
-                let first = count
-                let position = chupa.halo.object_datum_position(objects, item.object_id)
-                let forward = chupa.halo.object_datum_forward(objects, item.object_id)
-                let up = chupa.halo.object_datum_up(objects, item.object_id)
-                let world = rm_render_matrix(position, forward, up)
-                let k: u32 = 0
-                while k < binding.count {
-                    rm_push_instance(mut data, binding.first + k, world)
-                    count += 1
-                    k += 1
-                }
-                scenario_objects.items[si].instance_first = first
-                scenario_objects.items[si].instance_count = binding.count
-            }
-        }
+        needed += rm_model_prim_count(bindings, definition.model_index)
         si += 1
     }
     let ai: u64 = 0
     while ai < campaign_state.actors.len() {
         let actor = campaign_state.actors[ai]
-        if actor.definition.model_index != -1 {
-            let binding_index = rm_model_find(table,
-                actor.definition.model_index.to_u32() & 65535)
-            if binding_index >= 0 {
-                let binding = table.bindings[binding_index.to_u64()]
-                let first = count
-                let forward = chupa.simulation.SimPoint {
-                    x: std.f64.cos(actor.facing.to_f64()),
-                    y: std.f64.sin(actor.facing.to_f64()), z: 0.0 }
-                let up = chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 }
-                let world = rm_render_matrix(actor.initial, forward, up)
-                let k: u32 = 0
-                while k < binding.count {
-                    rm_push_instance(mut data, binding.first + k, world)
-                    count += 1
-                    k += 1
-                }
-                campaign_state.actors[ai].instance_first = first
-                campaign_state.actors[ai].instance_count = binding.count
-            }
-        }
+        needed += rm_model_prim_count(bindings, actor.definition.model_index)
         ai += 1
     }
-    if count > 65536 { return (Vec.new<u8>(), 0, table.bsp_prims) }
-    (data, count, table.bsp_prims)
+    let ri: u64 = 0
+    while ri < gear.rifles.len() {
+        needed += rm_model_prim_count(bindings, gear.rifles[ri].model_index)
+        ri += 1
+    }
+    let bsp = table.bsp_prims.to_u64()
+    if bsp > 65536 { return (Vec.new<u8>(), 0, table.bsp_prims, bindings) }
+    let available = 65536 - bsp
+    if needed > available { return (Vec.new<u8>(), 0, table.bsp_prims, bindings) }
+    let mut_pool = needed + 1024
+    if mut_pool > available { mut_pool = available }
+    let total = bsp + mut_pool
+    let data = Vec.with_capacity<u8>(total * 68)
+    let identity: [f32; 16] = [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+        -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+    let p: u32 = 0
+    while p < table.bsp_prims {
+        rm_push_instance(mut data, p, identity)
+        p += 1
+    }
+    let slot: u64 = 0
+    while slot < mut_pool {
+        rm_push_instance(mut data, 0, identity)
+        slot += 1
+    }
+    (data, total.to_u32(), table.bsp_prims, bindings)
 }
 
 test "object matrix converts map placement into renderer world axes" {

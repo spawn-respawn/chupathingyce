@@ -181,7 +181,9 @@ test "scenario rifle respects trigger interval, empty edge and pickup ownership"
         walker: chupa.simulation.SimWalker { center: center, grounded: true,
             vertical_speed: 0.0, jump_held: false } }
     let rifle = RiflePlacement { position: center, facing: 0.0, rounds: 2, interval: 4, taken: false,
-        ballistics: RifleBallistics { speed: 324.0, range: 40.0, radius: 0.0, gravity_scale: 1.0 } }
+        model_index: -1,
+        ballistics: RifleBallistics { speed: 324.0, range: 40.0, radius: 0.0,
+            gravity_scale: 1.0, projectile_model: -1 } }
     gear.rifles.push(rifle)
     gear.rifles.push(RiflePlacement { position: chupa.simulation.SimPoint {
         x: 10.0, y: 0.0, z: 0.0 }, ..rifle })

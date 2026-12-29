@@ -82,6 +82,44 @@ pub fn scenario_smoke(mut game: World) -> bool
         }
         if visible_models == 0 { return false }
     }
+    let ri: u64 = 0
+    while ri < game.gear.rifles.len() {
+        let rifle = game.gear.rifles[ri]
+        if !rifle.taken && rifle.model_index != -1 {
+            let found = rm_binding_find(game.model_bindings.view_of(),
+                rifle.model_index.to_u32() & 65535)
+            if found >= 0 {
+                let binding = game.model_bindings[found.to_u64()]
+                let primitive: u32 = binding.first + 1
+                let end: u32 = primitive + binding.count
+                let count_visible: u64 = 0
+                let pi = game.bsp_instances.to_u64()
+                while pi < view.poses.len() {
+                    if !view.poses[pi].hidden &&
+                        view.poses[pi].primitive >= primitive &&
+                        view.poses[pi].primitive < end { count_visible += 1 }
+                    pi += 1
+                }
+                if count_visible == 0 { return false }
+                let saved = game.gear.rifles[ri].taken
+                game.gear.rifles[ri].taken = true
+                let _ = prepare_frame(mut view, game)
+                game.gear.rifles[ri].taken = saved
+                let after_visible: u64 = 0
+                let pi2 = game.bsp_instances.to_u64()
+                while pi2 < view.poses.len() {
+                    if !view.poses[pi2].hidden &&
+                        view.poses[pi2].primitive >= primitive &&
+                        view.poses[pi2].primitive < end { after_visible += 1 }
+                    pi2 += 1
+                }
+                let _ = prepare_frame(mut view, game)
+                if after_visible >= count_visible { return false }
+                break
+            }
+        }
+        ri += 1
+    }
     let bindings = game.scene[0].streams[8]
     if bindings.count != 0 {
         let data = std.ffi.Ptr.from_raw<f32>(bindings.data)

@@ -11,6 +11,7 @@ struct chupa_submission3
 	struct chupa_instance3 *instances;
 	struct chupa_primitive3 *primitives;
 	size_t instance_count;
+	size_t primitive_count;
 	uint16_t joints;
 	struct chupa_stream_data3 streams[CHUPA_STREAM_COUNT];
 	struct chupa_bounds3 bounds;
@@ -38,7 +39,7 @@ struct chupa_blood_sub_particle {
 static_assert(sizeof(struct chupa_blood_sub_counts) == 24, "counts ABI");
 static_assert(sizeof(struct chupa_blood_sub_packet) == 360, "packet ABI");
 static_assert(sizeof(struct chupa_blood_sub_particle) == 64, "particle ABI");
-static_assert(sizeof(struct chupa_submission3) == 312, "submission ABI");
+static_assert(sizeof(struct chupa_submission3) == 320, "submission ABI");
 
 extern bool chupa_blood_render_submission_validate(const void *scene, const void *skin,
 	size_t has_skin, struct chupa_blood_sub_counts *counts, size_t counts_len);
@@ -95,6 +96,7 @@ struct chupa_submission3 *chupa_submission3_create(const struct chupa_scene3 *sc
 		}
 	}
 	r->instance_count = counts.instance_count;
+	r->primitive_count = (size_t)counts.primitive_count;
 	r->joints = counts.joints;
 	if (!chupa_blood_render_submission_populate(scene, skin_arg, skin ? 1 : 0,
 		r, 1, r->instances, (size_t)counts.instance_count,
@@ -175,6 +177,7 @@ struct chupa_submission3
 	struct chupa_instance3 *instances;
 	struct chupa_primitive3 *primitives;
 	size_t instance_count;
+	size_t primitive_count;
 	uint16_t joints;
 	struct chupa_stream_data3 streams[CHUPA_STREAM_COUNT];
 	struct chupa_bounds3 bounds;
@@ -323,6 +326,7 @@ struct chupa_submission3 *chupa_submission3_create(const struct chupa_scene3 *sc
 	}
 	r->joints = skin ? skin->joint_count : 0;
 	r->instance_count = scene->instance_count;
+	r->primitive_count = scene->primitive_count;
 	memcpy(r->instances,scene->instances,instances);
 	memcpy(r->primitives,scene->primitives,primitives);
 	r->clear[0] = .08f;
@@ -465,6 +469,7 @@ bool chupa_frame3_begin(struct chupa_frame3 *frame, struct chupa_submission3 *r,
 	for (size_t i = 0; i < count; i++)
 	{
 		if (poses[i].pose && (!r->joints || poses[i].pose->count != r->joints)) return false;
+		if (poses[i].primitive && poses[i].primitive > r->primitive_count) return false;
 		if (!poses[i].hidden && !finite_world(poses[i].world.m)) return false;
 	}
 	*frame = (struct chupa_frame3){.scene=r, .poses=poses, .elapsed=elapsed};
@@ -486,10 +491,11 @@ bool chupa_frame3_shadow(struct chupa_frame3 *frame, struct chupa_packet3 *packe
 	{
 		size_t i = frame->next++;
 		const struct chupa_instance3 *instance = &r->instances[i];
-		const struct chupa_primitive3 *p = &r->primitives[instance->primitive];
 		const struct chupa_draw_pose *draw = frame->poses ? &frame->poses[i] : NULL;
-		if (p->material.surface.sky || p->material.blend != CHUPA_SOLID ||
-			(draw && draw->hidden))
+		if (draw && draw->hidden) continue;
+		size_t primitive = draw && draw->primitive ? draw->primitive - 1 : instance->primitive;
+		const struct chupa_primitive3 *p = &r->primitives[primitive];
+		if (p->material.surface.sky || p->material.blend != CHUPA_SOLID)
 			continue;
 		*packet = (struct chupa_packet3){.pass=CHUPA_PASS_SHADOW, .primitive=p,
 			.pose=draw ? draw->pose : NULL};
@@ -516,15 +522,16 @@ bool chupa_frame3_color(struct chupa_frame3 *frame, struct chupa_packet3 *packet
 		}
 		size_t i = frame->next++;
 		const struct chupa_instance3 *instance = &r->instances[i];
-		const struct chupa_primitive3 *p = &r->primitives[instance->primitive];
+		const struct chupa_draw_pose *draw = frame->poses ? &frame->poses[i] : NULL;
+		if (draw && draw->hidden) continue;
+		size_t primitive = draw && draw->primitive ? draw->primitive - 1 : instance->primitive;
+		const struct chupa_primitive3 *p = &r->primitives[primitive];
 		const struct chupa_material3 *mat = &p->material;
 		bool sky = mat->surface.sky != 0;
 		enum chupa_pass3 pass = sky ? CHUPA_PASS_SKY :
 			(mat->blend == CHUPA_SOLID ? CHUPA_PASS_OPAQUE : CHUPA_PASS_BLEND);
 		if (pass != frame->pass || (sky && r->zoneSet && r->zone[6] != mat->surface.sky))
 			continue;
-		const struct chupa_draw_pose *draw = frame->poses ? &frame->poses[i] : NULL;
-		if (draw && draw->hidden) continue;
 		float *world = packet->relative;
 		memcpy(world,draw ? draw->world.m : instance->world,sizeof(packet->relative));
 		if (sky)

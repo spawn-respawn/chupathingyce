@@ -21,7 +21,7 @@ struct chupa_skin_stream
 /* Per-frame overrides in scene instance order. Null pose means rigid.
  * Hidden overrides suppress both color and shadow draws.
  * World matrices and palettes are borrowed only for the duration of draw. */
-struct chupa_draw_pose { struct chupa_matrix4 world; const struct chupa_pose *pose; bool hidden; };
+struct chupa_draw_pose { struct chupa_matrix4 world; const struct chupa_pose *pose; uint32_t primitive; bool hidden; };
 struct chupa_renderer3 *chupa_renderer3_skinned(struct chupa_host *host,
 	const struct chupa_scene3 *scene, struct chupa_skin_stream stream, bool readback);
 bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,

@@ -109,79 +109,103 @@ pub fn prepare_frame(mut p: Presentation, game: World) -> GameCamera needs { std
     p.camera
 }
 
+fn place_model(mut poses: [chupa.render.SubDrawPose], slot: u64,
+    bindings: [RawModelBinding], model_index: i32,
+    position: chupa.simulation.SimPoint, forward: chupa.simulation.SimPoint,
+    up: chupa.simulation.SimPoint) -> u64 {
+    if model_index == -1 { return slot }
+    let found = rm_binding_find(bindings, model_index.to_u32() & 65535)
+    if found < 0 { return slot }
+    let binding = bindings[found.to_u64()]
+    let count = binding.count.to_u64()
+    if slot + count > poses.len() { return slot }
+    let matrix = rm_render_matrix(position, forward, up)
+    let k: u64 = 0
+    while k < count {
+        poses[slot + k].world = chupa.render.Mat4 { m: matrix }
+        poses[slot + k].pose = 0
+        poses[slot + k].primitive = binding.first + k.to_u32() + 1
+        poses[slot + k].hidden = false
+        k += 1
+    }
+    slot + count
+}
+
 fn update_live_poses(mut poses: [chupa.render.SubDrawPose], game: World) {
+    let bsp = game.bsp_instances.to_u64()
     let i: u64 = 0
     while i < poses.len() {
-        poses[i].hidden = i >= game.bsp_instances.to_u64()
+        poses[i].hidden = i >= bsp
         poses[i].pose = 0
+        poses[i].primitive = 0
         i += 1
     }
-    let si: u64 = 0
-    while si < game.scenario_objects.items.len() {
-        let item = game.scenario_objects.items[si]
-        if item.instance_count != 0 {
-            let exists = chupa.halo.object_datum_offset(game.objects,
-                item.object_id) != 0
-            let flags = chupa.halo.object_datum_flags(game.objects,
-                item.object_id)
-            let hidden = !exists ||
-                (flags & chupa.halo.OBJECT_FLAG_INVISIBLE) != 0
-            let position = chupa.halo.object_datum_position(game.objects,
-                item.object_id)
-            let forward = chupa.halo.object_datum_forward(game.objects,
-                item.object_id)
-            let up = chupa.halo.object_datum_up(game.objects, item.object_id)
-            let matrix = rm_render_matrix(position, forward, up)
-            let j: u64 = 0
-            while j < item.instance_count.to_u64() {
-                let index = item.instance_first.to_u64() + j
-                if index < poses.len() {
-                    poses[index].hidden = hidden
-                    poses[index].world = chupa.render.Mat4 { m: matrix }
-                }
-                j += 1
-            }
+    let bindings = game.model_bindings.view_of()
+    let mut_slot = bsp
+    let id = object_map_first(game.objects)
+    while id != 0xffffffff && mut_slot < poses.len() {
+        let definition_index = object_datum_definition_index(game.objects, id)
+        let definition = object_definition_table_lookup(game.object_definitions,
+            definition_index)
+        let flags = object_datum_flags(game.objects, id)
+        let dead = definition.max_body_vitality > 0.0 &&
+            object_datum_body_vitality(game.objects, id) <= 0.0
+        if definition.model_index != -1 &&
+            (flags & chupa.halo.OBJECT_FLAG_INVISIBLE) == 0 &&
+            !dead && !campaign_weapon_taken(game.vehicles, id) {
+            let position = object_datum_position(game.objects, id)
+            let forward = object_datum_forward(game.objects, id)
+            let up = object_datum_up(game.objects, id)
+            mut_slot = place_model(mut poses, mut_slot, bindings,
+                definition.model_index, position, forward, up)
         }
-        si += 1
+        let next = object_map_next(game.objects, id)
+        if next == id { break }
+        id = next
     }
-    let ai: u64 = 0
-    while ai < game.campaign_state.actors.len() {
-        let actor = game.campaign_state.actors[ai]
-        if actor.instance_count != 0 {
-            let exists = actor.object_id != 0xffffffff &&
-                chupa.halo.object_datum_offset(game.objects,
-                    actor.object_id) != 0
-            let alive = exists &&
-                chupa.halo.object_datum_body_vitality(game.objects,
-                    actor.object_id) > 0.0
-            let hidden = !alive
-            if exists {
-                let position = chupa.halo.object_datum_position(game.objects,
-                    actor.object_id)
-                let forward = chupa.halo.object_datum_forward(game.objects,
-                    actor.object_id)
-                let up = chupa.halo.object_datum_up(game.objects,
-                    actor.object_id)
-                let matrix = rm_render_matrix(position, forward, up)
-                let j: u64 = 0
-                while j < actor.instance_count.to_u64() {
-                    let index = actor.instance_first.to_u64() + j
-                    if index < poses.len() {
-                        poses[index].hidden = hidden
-                        poses[index].world = chupa.render.Mat4 { m: matrix }
-                    }
-                    j += 1
-                }
-            } else {
-                let j: u64 = 0
-                while j < actor.instance_count.to_u64() {
-                    let index = actor.instance_first.to_u64() + j
-                    if index < poses.len() { poses[index].hidden = true }
-                    j += 1
-                }
+    let ri: u64 = 0
+    while ri < game.gear.rifles.len() && mut_slot < poses.len() {
+        let rifle = game.gear.rifles[ri]
+        if !rifle.taken && rifle.model_index != -1 {
+            let forward = chupa.simulation.SimPoint {
+                x: std.f64.cos(rifle.facing.to_f64()),
+                y: std.f64.sin(rifle.facing.to_f64()),
+                z: 0.0,
             }
+            let up = chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 }
+            mut_slot = place_model(mut poses, mut_slot, bindings,
+                rifle.model_index, rifle.position, forward, up)
         }
-        ai += 1
+        ri += 1
+    }
+    let projectile_model = game.gear.ballistics.projectile_model
+    if projectile_model != -1 {
+        let pi: u64 = 0
+        while pi < game.gear.projectiles.len() && mut_slot < poses.len() {
+            let shot = game.gear.projectiles[pi]
+            let vx = shot.velocity.i.to_f64()
+            let vy = shot.velocity.j.to_f64()
+            let vz = shot.velocity.k.to_f64()
+            let length = std.f64.sqrt(vx * vx + vy * vy + vz * vz)
+            if length > 0.000001 {
+                let forward = chupa.simulation.SimPoint {
+                    x: vx / length, y: vy / length, z: vz / length,
+                }
+                let up = if std.f64.abs(forward.z) > 0.99 {
+                    chupa.simulation.SimPoint { x: 0.0, y: 1.0, z: 0.0 }
+                } else {
+                    chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 }
+                }
+                let position = chupa.simulation.SimPoint {
+                    x: shot.position.x.to_f64(),
+                    y: shot.position.y.to_f64(),
+                    z: shot.position.z.to_f64(),
+                }
+                mut_slot = place_model(mut poses, mut_slot, bindings,
+                    projectile_model, position, forward, up)
+            }
+            pi += 1
+        }
     }
 }
 
@@ -215,6 +239,7 @@ fn make_poses(scene: chupa.platform.GlbScene) -> Vec<chupa.render.SubDrawPose>
         poses.push(chupa.render.SubDrawPose {
             world: chupa.render.Mat4 { m: instance.world },
             pose: 0,
+            primitive: 0,
             hidden: false,
         })
         i += 1
@@ -302,9 +327,39 @@ test "presentation rejects missing draw poses and a nonfinite camera" {
     }
     assert !presentation_valid(view)
     view.poses.push(chupa.render.SubDrawPose {
-        world: chupa.render.Mat4 { m: [0.0; 16] }, pose: 0, hidden: false,
+        world: chupa.render.Mat4 { m: [0.0; 16] }, pose: 0,
+        primitive: 0, hidden: false,
     })
     assert presentation_valid(view)
     view.camera.pitch = std.f32.from_bits(0x7fc00000)
     assert !presentation_valid(view)
+}
+
+test "dynamic model placement fills slots and rejects exhausted or missing ranges" {
+    let bindings: [RawModelBinding; 1] = [
+        RawModelBinding { key: 42, first: 7, count: 2 }
+    ]
+    let poses: [chupa.render.SubDrawPose; 3] = [chupa.render.SubDrawPose {
+        world: chupa.render.Mat4 { m: [0.0; 16] },
+        pose: 0, primitive: 0, hidden: true,
+    }; 3]
+    let next = place_model(mut poses, 1, bindings, 42,
+        chupa.simulation.SimPoint { x: 1.0, y: 2.0, z: 3.0 },
+        chupa.simulation.SimPoint { x: 1.0, y: 0.0, z: 0.0 },
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 })
+    assert next == 3
+    assert poses[0].hidden && poses[0].primitive == 0
+    assert !poses[1].hidden && poses[1].primitive == 8
+    assert !poses[2].hidden && poses[2].primitive == 9
+    assert std.f32.abs(poses[1].world.m[12] - 2.0f32 * 3.048f32) < 0.0001
+    assert std.f32.abs(poses[1].world.m[13] - 1.0f32 * 3.048f32) < 0.0001
+    assert std.f32.abs(poses[1].world.m[14] - 3.0f32 * 3.048f32) < 0.0001
+    assert place_model(mut poses, 1, bindings, 43,
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 },
+        chupa.simulation.SimPoint { x: 1.0, y: 0.0, z: 0.0 },
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 }) == 1
+    assert place_model(mut poses, 2, bindings, 42,
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 },
+        chupa.simulation.SimPoint { x: 1.0, y: 0.0, z: 0.0 },
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 }) == 2
 }

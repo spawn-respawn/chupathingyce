@@ -21,6 +21,7 @@ pub struct World {
     spawn_choices: Vec<u32>,
     campaign: bool,
     bsp_instances: u32,
+    model_bindings: Vec<RawModelBinding>,
 }
 
 pub enum LoadError { Invalid }
@@ -171,6 +172,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         starts: starts, scenario_objects: scenario_objects,
         campaign_state: campaign_state, vehicles: vehicles, progress: progress,
         spawn_choices: choices, campaign: campaign, bsp_instances: 0,
+        model_bindings: Vec.new<RawModelBinding>(),
         scene: scene, collision: world_data.collision.into_vec(), config: config, state: state,
         bank: bank, sound: chupa.halo.sound_scene(),
     }
@@ -274,14 +276,14 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
             slot += 1
         }
     }
-    let (instances, instance_count, bsp_instances) = raw_world_instances(
-        assets.geometry.view_of(), objects, object_definitions,
-        mut scenario_objects, mut campaign_state)
+    let (instances, instance_count, bsp_instances, model_bindings) =
+        raw_world_instances(assets.geometry.view_of(), object_definitions,
+            scenario_objects, campaign_state, gear)
     if instance_count == 0 {
         out("native: no renderable scene instances\n")?
         fail LoadError.Invalid
     }
-    out("scene: ${instance_count} model instances from object datums\n")?
+    out("scene: ${bsp_instances} BSP instances, ${instance_count - bsp_instances} dynamic slots, ${model_bindings.len()} model bindings\n")?
     let scene_data = raw_world_scene(assets.tags.view_of(),
         assets.pixels.view_of(), assets.geometry.view_of(),
         instances.view_of(), instance_count)
@@ -314,6 +316,7 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         starts: starts, scenario_objects: scenario_objects,
         campaign_state: campaign_state, vehicles: vehicles, progress: progress,
         spawn_choices: choices, campaign: campaign, bsp_instances: bsp_instances,
+        model_bindings: model_bindings,
         scene: scene, collision: assets.collision, config: config, state: state,
         bank: bank, sound: chupa.halo.sound_scene(),
     }

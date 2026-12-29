@@ -46,10 +46,12 @@ struct RifleBallistics {
     range: f64,
     radius: f64,
     gravity_scale: f64,
+    projectile_model: i32,
 }
 
 fn empty_ballistics() -> RifleBallistics {
-    RifleBallistics { speed: 0.0, range: 0.0, radius: 0.0, gravity_scale: 0.0 }
+    RifleBallistics { speed: 0.0, range: 0.0, radius: 0.0, gravity_scale: 0.0,
+        projectile_model: -1 }
 }
 
 @derive(Copy)
@@ -59,6 +61,7 @@ struct RiflePlacement {
     rounds: u32,
     interval: u32,
     ballistics: RifleBallistics,
+    model_index: i32,
     taken: bool,
 }
 
@@ -272,8 +275,13 @@ fn rifle_ballistics(tags: [u8], count: u64, trigger: u64) -> Option<RifleBallist
     if !speed.is_finite() || speed <= 0.0 || chupa.halo.read_f32(tags, bullet + 488).to_f64() != speed ||
         !range.is_finite() || range <= 0.0 || !radius.is_finite() || radius < 0.0 ||
         !gravity.is_finite() { return .None }
+    let model_group = chupa.halo.u32_le(tags, bullet + 40)
+    let model_index = chupa.halo.u32_le(tags, bullet + 52)
+    let projectile_model = if model_group == 0x6d6f6465 &&
+        model_index != 0xffffffff { model_index.to_i32() } else { -1 }
     .Some(RifleBallistics { speed: speed * 30.0, range: range,
-        radius: radius, gravity_scale: gravity })
+        radius: radius, gravity_scale: gravity,
+        projectile_model: projectile_model })
 }
 
 // The converted scene supplies world and first-person meshes for the assault
@@ -319,10 +327,14 @@ fn read_rifles(tags: [u8], root: u64, count: u64, mut gear: ScenarioGear) -> boo
             rounds == 0 || rounds > 32767 || !rate.is_finite() || rate < 0.01 || rate > 60.0 { return false }
         let interval = (60.0 / rate).to_u32()
         if interval.to_f64() * rate < 60.0 { interval += 1 }
+        let model_group = chupa.halo.u32_le(tags, weapon + 40)
+        let model_index = chupa.halo.u32_le(tags, weapon + 52)
+        let rifle_model = if model_group == 0x6d6f6465 &&
+            model_index != 0xffffffff { model_index.to_i32() } else { -1 }
         gear.rifles.push(RiflePlacement {
             position: chupa.simulation.SimPoint { x: x.to_f64(), y: y.to_f64(), z: z.to_f64() },
             facing: facing, rounds: rounds, interval: interval, taken: false,
-            ballistics: ballistics,
+            ballistics: ballistics, model_index: rifle_model,
         })
     }
     true

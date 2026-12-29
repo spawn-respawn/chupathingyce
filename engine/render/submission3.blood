@@ -99,6 +99,7 @@ pub struct SubCamera {
 pub struct SubDrawPose {
     world: Mat4,
     pose: u64,
+    primitive: u32,
     hidden: bool,
 }
 
@@ -122,6 +123,7 @@ pub struct SubSubmission {
     instances: u64,
     primitives: u64,
     instance_count: u64,
+    primitive_count: u64,
     joints: u16,
     streams: [SubStream; 10],
     bounds: SubBounds,
@@ -471,6 +473,7 @@ pub fn submission_populate(scene: SubScene, skin: SubSkin, has_skin: bool,
     submission[0].instances = mut_instances_ptr
     submission[0].primitives = mut_primitives_ptr
     submission[0].instance_count = scene.instance_count
+    submission[0].primitive_count = scene.primitive_count
     submission[0].joints = if has_skin { skin.joint_count } else { 0 }
     submission[0].last_time = 0.0
     submission[0].zone_set = false
@@ -759,6 +762,8 @@ pub fn frame_begin(scene_addr: u64, mut frame: [SubFrame], camera: SubCamera,
                 draw.pose + POSE_COUNT_OFFSET).read_at(0)
             if r.joints == 0 || pose_count_at != r.joints { return false }
         }
+        if draw.primitive != 0 &&
+            (draw.primitive - 1).to_u64() >= r.primitive_count { return false }
         if !draw.hidden && !finite_world(draw.world.m) { return false }
         i += 1
     }
@@ -804,19 +809,22 @@ pub fn frame_shadow(mut frame: [SubFrame], mut result: [SubPacketResult]) -> boo
         let i = frame[0].next
         frame[0].next += 1
         let instance = read_instance(r.instances, i)
-        let p = read_primitive(r.primitives, instance.primitive)
         let has_draw = frame[0].poses != 0
         let draw = if has_draw { read_draw(frame[0].poses, i) } else {
-            SubDrawPose { world: Mat4 { m: [0.0; 16] }, pose: 0, hidden: false }
+            SubDrawPose { world: Mat4 { m: [0.0; 16] }, pose: 0, primitive: 0, hidden: false }
         }
-        if p.material.surface.sky != 0.0 || p.material.blend != 0 ||
-            (has_draw && draw.hidden) {
+        if has_draw && draw.hidden { continue }
+        let primitive_index = if draw.primitive != 0 {
+            (draw.primitive - 1).to_u64()
+        } else { instance.primitive }
+        let p = read_primitive(r.primitives, primitive_index)
+        if p.material.surface.sky != 0.0 || p.material.blend != 0 {
             continue
         }
         let world = if has_draw { draw.world.m } else { instance.world }
         let clip = mat4_mul(frame[0].light.shadow, world)
         result[0] = SubPacketResult {
-            ok: 1, pass: 0, primitive_index: instance.primitive,
+            ok: 1, pass: 0, primitive_index: primitive_index,
             pose: if has_draw { draw.pose } else { 0 }, program_index: 0,
             clip: clip, relative: [0.0; 16], surface: empty_surface(),
         }
@@ -844,7 +852,15 @@ pub fn frame_color(mut frame: [SubFrame], mut result: [SubPacketResult]) -> bool
         let i = frame[0].next
         frame[0].next += 1
         let instance = read_instance(r.instances, i)
-        let p = read_primitive(r.primitives, instance.primitive)
+        let has_draw = frame[0].poses != 0
+        let draw = if has_draw { read_draw(frame[0].poses, i) } else {
+            SubDrawPose { world: Mat4 { m: [0.0; 16] }, pose: 0, primitive: 0, hidden: false }
+        }
+        if has_draw && draw.hidden { continue }
+        let primitive_index = if draw.primitive != 0 {
+            (draw.primitive - 1).to_u64()
+        } else { instance.primitive }
+        let p = read_primitive(r.primitives, primitive_index)
         let mat = p.material
         let sky = mat.surface.sky != 0.0
         let pass = if sky { 1 } else if mat.blend == 0 { 2 } else { 3 }
@@ -852,11 +868,6 @@ pub fn frame_color(mut frame: [SubFrame], mut result: [SubPacketResult]) -> bool
             (sky && r.zone_set && r.zone[6] != mat.surface.sky) {
             continue
         }
-        let has_draw = frame[0].poses != 0
-        let draw = if has_draw { read_draw(frame[0].poses, i) } else {
-            SubDrawPose { world: Mat4 { m: [0.0; 16] }, pose: 0, hidden: false }
-        }
-        if has_draw && draw.hidden { continue }
         let mut_world = if has_draw { draw.world.m } else { instance.world }
         if sky {
             mut_world = rotate_sky(r, mat.surface.sky, frame[0].elapsed, mut_world)
@@ -884,7 +895,7 @@ pub fn frame_color(mut frame: [SubFrame], mut result: [SubPacketResult]) -> bool
             mat.program.to_i64()
         } else { 0 }
         result[0] = SubPacketResult {
-            ok: 1, pass: pass, primitive_index: instance.primitive, pose: pose_addr,
+            ok: 1, pass: pass, primitive_index: primitive_index, pose: pose_addr,
             program_index: program_index, clip: clip, relative: mut_world,
             surface: mut_surface,
         }
@@ -994,6 +1005,7 @@ pub fn submission_populate_raw(scene_addr: u64, skin_addr: u64, has_skin: u64,
     mut_r.instances = r.instances
     mut_r.primitives = r.primitives
     mut_r.instance_count = scene.instance_count
+    mut_r.primitive_count = scene.primitive_count
     mut_r.joints = if has_skin != 0 { skin.joint_count } else { 0 }
     mut_r.last_time = 0.0
     mut_r.zone_set = false
@@ -1099,7 +1111,7 @@ test "submission layouts match the C contracts" {
     assert std.mem.size_of<SubCamera>() == 32
     assert std.mem.size_of<SubDrawPose>() == 80
     assert std.mem.size_of<SubLighting>() == 624
-    assert std.mem.size_of<SubSubmission>() == 312
+    assert std.mem.size_of<SubSubmission>() == 320
     assert std.mem.size_of<SubFrame>() == 816
     assert std.mem.size_of<SubPacketResult>() == 360
 }

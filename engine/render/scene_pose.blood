@@ -94,6 +94,7 @@ pub fn scene_draw_pose(scene: chupa.entities.Scene, handle: chupa.entities.Scene
     SubDrawPose {
         world: scene_world_matrix(scene, handle),
         pose: pose_addr,
+        primitive: 0,
         hidden: hidden || !visible,
     }
 }
@@ -126,7 +127,7 @@ pub fn scene_animation_attachment(scene: chupa.entities.Scene,
                                   pose: chupa.animation.Pose, joint: u16,
                                   offset: chupa.animation.Matrix4) -> SubDrawPose {
     let invalid = SubDrawPose {
-        world: Mat4 { m: identity_values() }, pose: 0, hidden: true,
+        world: Mat4 { m: identity_values() }, pose: 0, primitive: 0, hidden: true,
     }
     if !handle.is_valid(scene) || !chupa.entities.scene_world_visible(scene, handle) {
         return invalid
@@ -138,6 +139,7 @@ pub fn scene_animation_attachment(scene: chupa.entities.Scene,
     SubDrawPose {
         world: matrix_multiply(matrix_multiply(world, joint_matrix), offset_matrix),
         pose: 0,
+        primitive: 0,
         hidden: false,
     }
 }
@@ -212,7 +214,7 @@ test "scene collect poses skips stale handles and preserves pose pointers" {
     ]
     let pose_addrs: [u64; 2] = [21, 22]
     let out: [SubDrawPose; 2] = [SubDrawPose {
-        world: Mat4 { m: identity_values() }, pose: 0, hidden: true,
+        world: Mat4 { m: identity_values() }, pose: 0, primitive: 0, hidden: true,
     }; 2]
     let written = scene_collect_poses(scene, handles, pose_addrs, mut out)
     assert written == 1
