@@ -11575,6 +11575,30 @@
         "source/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
         "source/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674"
       }
+    },
+    "source_blood/objects/object_definition_table.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/objects/object_definitions.h",
+        "source/tag_files/tag_groups.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/objects/object_definitions.h": "eb1ff3bdd44618ba52d2d4a8e3213f7971c9251c",
+        "source/tag_files/tag_groups.h": "ea3ffc63db87114d262ee14ecf256792c5b3434c"
+      }
+    },
+    "source_blood/objects/storage/object_query.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/objects/objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3"
+      }
     }
   }
 }

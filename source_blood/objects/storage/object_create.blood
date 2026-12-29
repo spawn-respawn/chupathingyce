@@ -11,19 +11,30 @@ pub struct ObjectDefinitionData {
     object_type: i16,
     object_flags: u32,
     bounding_radius: f32,
+    render_bounding_radius: f32,
     forced_shader_permutation_index: i16,
+    model_index: i32,
     animation_graph_index: i32,
+    collision_model_index: i32,
+    physics_index: i32,
+    creation_effect_index: i32,
     model_node_count: i32,
     max_body_vitality: f32,
     max_shield_vitality: f32,
+    weapon_rounds_loaded_maximum: i16,
+    weapon_interval: u32,
 }
 
 pub fn object_definition_data_empty() -> ObjectDefinitionData {
     ObjectDefinitionData {
         definition_index: -1, object_type: 0, object_flags: 0,
-        bounding_radius: 0.0, forced_shader_permutation_index: -1,
-        animation_graph_index: -1, model_node_count: 1,
-        max_body_vitality: 0.0, max_shield_vitality: 0.0,
+        bounding_radius: 0.0, render_bounding_radius: 0.0,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: -1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 0.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
     }
 }
 
@@ -364,6 +375,11 @@ pub fn object_datum_set_facing(mut map: ObjectMap, id: u32, facing: f32) {
     oc_put_f32(mut map.bytes, at + OD_UP + 8, 1.0)
 }
 
+pub fn object_datum_bounding_radius(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_BOUNDING_RADIUS) }
+}
+
 pub fn object_datum_body_vitality(map: ObjectMap, id: u32) -> f32 {
     let at = object_datum_at(map, id)
     if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_BODY) }
@@ -390,9 +406,13 @@ test "object creation fills datum fields and node blocks from placement" {
     let map = objects_initialize_sized(4, 8192)
     let def = ObjectDefinitionData {
         definition_index: 42, object_type: 1, object_flags: 0x1234,
-        bounding_radius: 2.5, forced_shader_permutation_index: 3,
-        animation_graph_index: 7, model_node_count: 2,
-        max_body_vitality: 100.0, max_shield_vitality: 25.0,
+        bounding_radius: 2.5, render_bounding_radius: 3.0,
+        forced_shader_permutation_index: 3, model_index: 11,
+        animation_graph_index: 7, collision_model_index: 12,
+        physics_index: 13, creation_effect_index: 14,
+        model_node_count: 2, max_body_vitality: 100.0,
+        max_shield_vitality: 25.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
     }
     let placement = object_placement_data_scenario(42, 9, 0,
         10.0, 20.0, 30.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)

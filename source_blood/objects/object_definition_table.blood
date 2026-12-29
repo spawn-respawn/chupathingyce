@@ -1,0 +1,79 @@
+namespace chupa.halo
+
+// Map-local table of tag-backed object definitions. Object datums store a
+// definition index; this table resolves that index to model, collision,
+// physics, weapon and unit metadata without exposing tag layouts to gameplay.
+
+pub struct ObjectDefinitionTable {
+    valid: bool,
+    entries: Vec<chupa.halo.ObjectDefinitionData>,
+}
+
+pub fn object_definition_table_empty() -> ObjectDefinitionTable {
+    ObjectDefinitionTable { valid: false,
+        entries: Vec.new<chupa.halo.ObjectDefinitionData>() }
+}
+
+pub fn object_definition_table_scan(tags: [u8]) -> ObjectDefinitionTable {
+    let empty = object_definition_table_empty()
+    if tags.len() < 36 { return empty }
+    let count = chupa.halo.u32_le(tags, 12).to_u64()
+    if count == 0 || count > 65535 { return empty }
+    let entries = Vec.new<chupa.halo.ObjectDefinitionData>()
+    let i: u64 = 0
+    while i < count {
+        let entry = 36 + i * 32
+        if entry + 32 > tags.len() { break }
+        let group = chupa.halo.u32_le(tags, entry)
+        let object_type = chupa.halo.object_definition_index_to_object_type(group)
+        if object_type >= 0 {
+            let definition_index = chupa.halo.u32_le(tags, entry + 12)
+            let parsed: [chupa.halo.ObjectDefinitionData; 1] =
+                [chupa.halo.object_definition_data_empty()]
+            if chupa.halo.xbox_object_definition_read(tags, count,
+                definition_index, object_type, mut parsed) {
+                entries.push(parsed[0])
+            }
+        }
+        i += 1
+    }
+    ObjectDefinitionTable { valid: entries.len() != 0, entries: entries }
+}
+
+fn object_definition_table_find_entries(
+    entries: [chupa.halo.ObjectDefinitionData], definition_index: i32) -> i32 {
+    let i: u64 = 0
+    while i < entries.len() {
+        if entries[i].definition_index == definition_index { return i.to_i32() }
+        i += 1
+    }
+    -1
+}
+
+pub fn object_definition_table_find(table: ObjectDefinitionTable,
+                                    definition_index: i32) -> i32 {
+    if !table.valid { return -1 }
+    object_definition_table_find_entries(table.entries.view_of(),
+        definition_index)
+}
+
+pub fn object_definition_table_get(table: ObjectDefinitionTable,
+                                   index: i32) -> chupa.halo.ObjectDefinitionData {
+    if index < 0 || index.to_u64() >= table.entries.len() {
+        return chupa.halo.object_definition_data_empty()
+    }
+    table.entries[index.to_u64()]
+}
+
+pub fn object_definition_table_lookup(table: ObjectDefinitionTable,
+    definition_index: i32) -> chupa.halo.ObjectDefinitionData {
+    let index = object_definition_table_find(table, definition_index)
+    object_definition_table_get(table, index)
+}
+
+test "object definition table empty lookup is invalid" {
+    let table = object_definition_table_empty()
+    assert object_definition_table_find(table, 1) == -1
+    let fallback = object_definition_table_lookup(table, 1)
+    assert fallback.definition_index == -1
+}

@@ -54,9 +54,15 @@ formats at their boundaries only.
   placements now resolve retail Xbox object definition tags
   (`objects/object_definition_xbox.blood`), create real object datums and
   node blocks (`objects/storage/object_create.blood`), and keep scenario
-  names on the map. Vehicle and campaign actor movement, facing and vitality
-  update those object datums. Full tag-backed model registration, type-specific
-  object initialization, activation rules and deletion passes remain to port.
+  names on the map. `objects/object_definition_table.blood` indexes model,
+  collision, physics, weapon and unit metadata for every map definition.
+  Campaign actors are descriptors until their encounter activates; activation
+  creates their unit objects, and vehicle/campaign movement, facing and
+  vitality update those object datums. `objects/storage/object_query.blood`
+  iterates live objects and answers sphere queries from object state, and
+  presentation snapshots renderable object transforms from the object map.
+  Full model-backed scene submission, type-specific object initialization,
+  activation rules and deletion passes remain to port.
   Stop presentation, retire voices and release device handles before dropping
   the bank and world. Reload must not leave callbacks or handles pointing at
   the old map.

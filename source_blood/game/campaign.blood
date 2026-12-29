@@ -12,7 +12,7 @@ pub struct AiActor {
     squad: i16,
     encounter: i16,
     initial_state: i16,
-    definition_id: u32,
+    definition: chupa.halo.ObjectDefinitionData,
     hostile: bool,
     alerted: bool,
     cooldown: u32,
@@ -75,8 +75,7 @@ fn name_hash(data: [u8], at: u64, limit: u64) -> u32 {
     value
 }
 
-pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
-                     mut out: CampaignState) -> bool {
+pub fn load_campaign(tags: [u8], mut out: CampaignState) -> bool {
     let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
     let layout = chupa.halo.tag_validation_layout_xbox(tags.len().to_u32())
     if chupa.halo.tag_runtime_header_validate(tags, base, base, tags.len().to_u32(),
@@ -146,21 +145,12 @@ pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
                     [chupa.halo.object_definition_data_empty()]
                 if !chupa.halo.xbox_actor_definition_read(tags, count,
                     definition_id, mut definition) { return false }
-                let cos_facing = std.f64.cos(facing.to_f64()).to_f32()
-                let sin_facing = std.f64.sin(facing.to_f64()).to_f32()
-                let placement = chupa.halo.object_placement_data_scenario(
-                    definition[0].definition_index, 0, 0, x.to_f32(),
-                    y.to_f32(), z.to_f32(), cos_facing, sin_facing, 0.0,
-                    0.0, 0.0, 1.0)
-                let id = chupa.halo.object_create_from_placement(mut objects,
-                    placement, definition[0])
-                if id == 0xffffffff { return false }
                 out.actors.push(AiActor {
                     initial: chupa.simulation.SimPoint { x: x, y: y, z: z },
                     facing: facing, squad: si.to_i16(), encounter: ei.to_i16(),
-                    initial_state: initial_state, definition_id: definition_id,
+                    initial_state: initial_state, definition: definition[0],
                     hostile: hostile, alerted: false, cooldown: 90,
-                    shots: 0, object_id: id,
+                    shots: 0, object_id: 0xffffffff,
                 })
                 mut_actor_count += 1
                 li += 1
@@ -211,12 +201,11 @@ pub fn campaign_reset(mut state: CampaignState,
     let i: u64 = 0
     while i < state.actors.len() {
         let actor = state.actors[i]
-        chupa.halo.object_datum_set_position(mut objects, actor.object_id,
-            actor.initial)
-        chupa.halo.object_datum_set_facing(mut objects, actor.object_id,
-            actor.facing)
-        chupa.halo.object_datum_set_body_vitality(mut objects,
-            actor.object_id, 40.0)
+        if actor.object_id != 0xffffffff {
+            let _ = chupa.halo.object_header_delete(mut objects,
+                actor.object_id)
+        }
+        state.actors[i].object_id = 0xffffffff
         state.actors[i].alerted = false
         state.actors[i].cooldown = 90
         i += 1
@@ -237,6 +226,31 @@ pub fn campaign_reset(mut state: CampaignState,
     state.script_ticks = 0
 }
 
+fn campaign_spawn_encounter(mut state: CampaignState,
+                            mut objects: chupa.halo.ObjectMap,
+                            encounter_index: u64) -> bool {
+    let i: u64 = 0
+    while i < state.actors.len() {
+        let actor = state.actors[i]
+        if actor.encounter == encounter_index.to_i16() &&
+            actor.object_id == 0xffffffff {
+            let cos_facing = std.f64.cos(actor.facing.to_f64()).to_f32()
+            let sin_facing = std.f64.sin(actor.facing.to_f64()).to_f32()
+            let placement = chupa.halo.object_placement_data_scenario(
+                actor.definition.definition_index, 0, 0,
+                actor.initial.x.to_f32(), actor.initial.y.to_f32(),
+                actor.initial.z.to_f32(), cos_facing, sin_facing, 0.0,
+                0.0, 0.0, 1.0)
+            let id = chupa.halo.object_create_from_placement(mut objects,
+                placement, actor.definition)
+            if id == 0xffffffff { return false }
+            state.actors[i].object_id = id
+        }
+        i += 1
+    }
+    true
+}
+
 fn damage_player(mut gear: ScenarioGear, amount: f64) {
     if amount <= 0.0 || gear.health <= 0.0 { return }
     let absorbed = std.f64.min(gear.shield, amount)
@@ -250,7 +264,8 @@ fn damage_player(mut gear: ScenarioGear, amount: f64) {
 pub fn campaign_tick(mut state: CampaignState,
                     mut objects: chupa.halo.ObjectMap,
                     mut gear: ScenarioGear,
-                    player: chupa.simulation.SimPoint, fired: bool) -> u32 {
+                    player: chupa.simulation.SimPoint,
+                    fired: bool) -> (u32, bool) {
     state.ticks += 1
     // Startup scripts run once; waking scripts activate matching encounters.
     let s: u64 = 0
@@ -271,12 +286,17 @@ pub fn campaign_tick(mut state: CampaignState,
         if !state.encounters[ei].active {
             let ai: u64 = 0
             while ai < state.actors.len() {
-                if state.actors[ai].encounter == ei.to_i16() &&
-                    state.actors[ai].hostile &&
-                    chupa.halo.object_datum_body_vitality(objects,
-                        state.actors[ai].object_id) > 0.0 {
-                    let p = chupa.halo.object_datum_position(objects,
-                        state.actors[ai].object_id)
+                let actor = state.actors[ai]
+                if actor.encounter == ei.to_i16() && actor.hostile &&
+                    (actor.object_id == 0xffffffff ||
+                     chupa.halo.object_datum_body_vitality(objects,
+                        actor.object_id) > 0.0) {
+                    let p = if actor.object_id == 0xffffffff {
+                        actor.initial
+                    } else {
+                        chupa.halo.object_datum_position(objects,
+                            actor.object_id)
+                    }
                     let reach = std.f64.min(state.encounters[ei].radius, 16.0)
                     if std.f64.hypot(std.f64.hypot(p.x - player.x, p.y - player.y),
                         p.z - player.z) <= reach { state.encounters[ei].active = true }
@@ -286,10 +306,23 @@ pub fn campaign_tick(mut state: CampaignState,
         }
         ei += 1
     }
+    // Encounter activation spawns real actor objects for the first time.
+    ei = 0
+    while ei < state.encounters.len() {
+        if state.encounters[ei].active &&
+            !campaign_spawn_encounter(mut state, mut objects, ei) {
+            return (state.shots, false)
+        }
+        ei += 1
+    }
     let mut_damage: f64 = 0.0
     let ai: u64 = 0
     while ai < state.actors.len() {
         let actor = state.actors[ai]
+        if actor.object_id == 0xffffffff {
+            ai += 1
+            continue
+        }
         let health = chupa.halo.object_datum_body_vitality(objects,
             actor.object_id).to_f64()
         if health > 0.0 && actor.hostile &&
@@ -336,7 +369,7 @@ pub fn campaign_tick(mut state: CampaignState,
         ai += 1
     }
     if mut_damage > 0.0 { damage_player(mut gear, mut_damage) }
-    state.shots
+    (state.shots, true)
 }
 
 test "empty campaign tables summarize and reset" {
@@ -345,24 +378,24 @@ test "empty campaign tables summarize and reset" {
     assert s.0 == 0 && s.1 == 0 && s.2 == 0 && s.3 == 0 && s.4 == 0
 }
 
-test "campaign actors move and take damage through real objects" {
+test "campaign actors spawn on encounter activation and update real objects" {
     let map = chupa.halo.objects_initialize_sized(8, 4096)
     let def = chupa.halo.ObjectDefinitionData {
         definition_index: 200, object_type: 0, object_flags: 0,
-        bounding_radius: 0.5, forced_shader_permutation_index: -1,
-        animation_graph_index: -1, model_node_count: 1,
-        max_body_vitality: 40.0, max_shield_vitality: 0.0,
+        bounding_radius: 0.5, render_bounding_radius: 0.5,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: -1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 40.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
     }
-    let placement = chupa.halo.object_placement_data_scenario(200, 0, 0,
-        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
-    let id = chupa.halo.object_create_from_placement(mut map, placement, def)
-    assert id != 0xffffffff
     let state = empty_campaign()
     state.actors.push(AiActor {
         initial: chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 },
         facing: 0.0, squad: 0, encounter: 0, initial_state: 0,
-        definition_id: 200, hostile: true, alerted: false,
-        cooldown: 0, shots: 0, object_id: id,
+        definition: def, hostile: true, alerted: false,
+        cooldown: 0, shots: 0, object_id: 0xffffffff,
     })
     state.encounters.push(AiEncounter {
         squads: 1, actors: 1, active: false, radius: 32.0, team: 1,
@@ -371,6 +404,8 @@ test "campaign actors move and take damage through real objects" {
     let _ = campaign_tick(mut state, mut map, mut gear,
         chupa.simulation.SimPoint { x: 10.0, y: 0.0, z: 0.0 }, true)
     assert state.encounters[0].active && state.actors[0].alerted
+    let id = state.actors[0].object_id
+    assert id != 0xffffffff
     assert chupa.halo.object_datum_body_vitality(map, id) == 22.0
     assert chupa.halo.object_datum_position(map, id).x > 0.0
     let _ = campaign_tick(mut state, mut map, mut gear,
@@ -382,6 +417,6 @@ test "campaign actors move and take damage through real objects" {
     assert chupa.halo.object_datum_body_vitality(map, id) <= 0.0
     assert state.kills == 1
     campaign_reset(mut state, mut map)
-    assert chupa.halo.object_datum_body_vitality(map, id) == 40.0
-    assert chupa.halo.object_datum_position(map, id).x == 0.0
+    assert state.actors[0].object_id == 0xffffffff
+    assert chupa.halo.object_datum_definition_index(map, id) == -1
 }

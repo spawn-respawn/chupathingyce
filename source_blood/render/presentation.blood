@@ -31,13 +31,63 @@ pub struct GameCamera {
     pitch: f32,
 }
 
+@derive(Copy)
+pub struct LiveObjectTransform {
+    object_id: u32,
+    object_type: i16,
+    definition_index: i32,
+    model_index: i32,
+    position: chupa.simulation.SimPoint,
+    facing: f32,
+    bounded_radius: f32,
+}
+
+// Snapshot renderable live objects from the object map and its tag-backed
+// definition table. Scene submission consumes these object datums rather
+// than a separate list of placed preview entities.
+pub fn live_object_transforms(objects: chupa.halo.ObjectMap,
+    definitions: ObjectDefinitionTable) -> Vec<LiveObjectTransform> {
+    let out = Vec.new<LiveObjectTransform>()
+    let id = chupa.halo.object_map_first(objects)
+    while id != 0xffffffff {
+        let definition_index =
+            chupa.halo.object_datum_definition_index(objects, id)
+        let definition = object_definition_table_lookup(definitions,
+            definition_index)
+        let flags = chupa.halo.object_datum_flags(objects, id)
+        if definition.model_index != -1 &&
+            (flags & OBJECT_FLAG_INVISIBLE) == 0 {
+            out.push(LiveObjectTransform {
+                object_id: id,
+                object_type: chupa.halo.object_datum_object_type(objects, id),
+                definition_index: definition_index,
+                model_index: definition.model_index,
+                position: chupa.halo.object_datum_position(objects, id),
+                facing: chupa.halo.object_datum_facing(objects, id),
+                bounded_radius:
+                    chupa.halo.object_datum_bounding_radius(objects, id),
+            })
+        }
+        let next = chupa.halo.object_map_next(objects, id)
+        if next == id { break }
+        id = next
+    }
+    out
+}
+
 pub struct Presentation {
     camera: GameCamera,
     poses: Vec<chupa.render.SubDrawPose>,
+    objects: Vec<LiveObjectTransform>,
 }
 
 pub fn presentation(game: World) -> Presentation needs { std.Unsafe } {
-    Presentation { camera: view_camera(game.state.player), poses: make_poses(game.scene[0]) }
+    Presentation {
+        camera: view_camera(game.state.player),
+        poses: make_poses(game.scene[0]),
+        objects: live_object_transforms(game.objects,
+            game.object_definitions),
+    }
 }
 
 pub fn presentation_valid(p: Presentation) -> bool {
@@ -48,6 +98,8 @@ pub fn presentation_valid(p: Presentation) -> bool {
 
 pub fn prepare_frame(mut p: Presentation, game: World) -> GameCamera needs { std.Unsafe } {
     p.camera = view_camera(game.state.player)
+    p.objects = live_object_transforms(game.objects,
+        game.object_definitions)
     update_poses(mut p.poses, game.scene[0], game.state, game.gear, p.camera)
     p.camera
 }
@@ -165,6 +217,7 @@ test "presentation rejects missing draw poses and a nonfinite camera" {
     let view = Presentation {
         camera: GameCamera { eye_x: 0.0, eye_y: 0.0, eye_z: 0.0, yaw: 0.0, pitch: 0.0 },
         poses: Vec.with_capacity<chupa.render.SubDrawPose>(1),
+        objects: Vec.new<LiveObjectTransform>(),
     }
     assert !presentation_valid(view)
     view.poses.push(chupa.render.SubDrawPose {

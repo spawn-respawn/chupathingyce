@@ -2,6 +2,8 @@ namespace chupa.halo
 
 const MAX_CAMPAIGN_WEAPONS: u32 = 512
 const MAX_VEHICLES: u32 = 128
+const VEHICLE_COLLISION_OBJECT_MASK: u32 =
+    (1 << 0) | (1 << 1) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9)
 
 @derive(Copy)
 pub struct CampaignWeapon {
@@ -37,7 +39,8 @@ pub fn empty_vehicle_weapons() -> VehicleWeapons {
     }
 }
 
-pub fn load_vehicle_weapons(placements: ScenarioObjects,
+pub fn load_vehicle_weapons(definitions: ObjectDefinitionTable,
+                            placements: ScenarioObjects,
                             mut out: VehicleWeapons) -> bool {
     let i: u64 = 0
     while i < placements.items.len() {
@@ -47,11 +50,21 @@ pub fn load_vehicle_weapons(placements: ScenarioObjects,
                 object_id: item.object_id, occupied: false, speed: 0.0,
             })
         } else if item.object_type == 2 && out.weapons.len() < MAX_CAMPAIGN_WEAPONS.to_u64() {
-            let rounds = if item.rounds_total > 0 { item.rounds_total.to_u32() }
-                else if item.rounds_loaded > 0 { item.rounds_loaded.to_u32() } else { 32 }
+            let definition = object_definition_table_lookup(definitions,
+                item.definition_id.to_i32())
+            let rounds = if item.rounds_total > 0 {
+                item.rounds_total.to_u32()
+            } else if item.rounds_loaded > 0 {
+                item.rounds_loaded.to_u32()
+            } else if definition.weapon_rounds_loaded_maximum > 0 {
+                definition.weapon_rounds_loaded_maximum.to_u32()
+            } else { 32 }
+            let interval = if definition.weapon_interval > 0 {
+                definition.weapon_interval
+            } else { 5 }
             out.weapons.push(CampaignWeapon {
                 object_id: item.object_id, rounds: rounds,
-                interval: 5, taken: false,
+                interval: interval, taken: false,
             })
         }
         i += 1
@@ -202,14 +215,21 @@ pub fn vehicle_weapons_tick(mut objects: chupa.halo.ObjectMap,
         let next = chupa.simulation.SimPoint {
             x: position.x + dx, y: position.y + dy, z: position.z,
         }
-        let allowed = collision.len() == 0 || {
+        let mut_allowed = true
+        if collision.len() != 0 {
             let delta = chupa.physics.BspPoint { x: dx, y: dy, z: 0.0 }
             let sweep = chupa.physics.sweep_valid(collision,
                 chupa.physics.BspPoint { x: next.x, y: next.y, z: next.z + 0.5 },
                 delta, 0.35, 0.0)
-            !sweep.ok || !sweep.hit.hit
+            if sweep.ok && sweep.hit.hit { mut_allowed = false }
         }
-        if allowed {
+        if mut_allowed && chupa.halo.object_map_collides_sphere(objects, id,
+            chupa.simulation.SimPoint { x: next.x, y: next.y,
+                z: next.z + 0.5 }, 0.35,
+            VEHICLE_COLLISION_OBJECT_MASK) {
+            mut_allowed = false
+        }
+        if mut_allowed {
             chupa.halo.object_datum_set_position(mut objects, id, next)
             chupa.halo.object_datum_set_facing(mut objects, id, mut_facing)
         } else { mut_speed = 0.0 }
@@ -223,9 +243,13 @@ fn vehicle_test_definition(definition_index: i32, object_type: i16) -> chupa.hal
     chupa.halo.ObjectDefinitionData {
         definition_index: definition_index, object_type: object_type,
         object_flags: 0, bounding_radius: 1.0,
-        forced_shader_permutation_index: -1, animation_graph_index: -1,
+        render_bounding_radius: 1.0,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: -1,
+        physics_index: -1, creation_effect_index: -1,
         model_node_count: 1, max_body_vitality: 0.0,
-        max_shield_vitality: 0.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
     }
 }
 
