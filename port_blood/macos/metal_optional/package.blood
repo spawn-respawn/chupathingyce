@@ -1,0 +1,5 @@
+// Optional Metal/live-view macOS backend. Not loaded by the OpenGL macOS target.
+Package {
+    name: "chupa.macos.metal"
+    version: "0.1.0"
+}

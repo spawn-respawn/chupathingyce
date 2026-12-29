@@ -1,5 +1,15 @@
 namespace chupa.halo
 
+pub const NUMBER_OF_OBJECT_FUNCTION_REFERENCES: i16 = 5
+pub const SHADER_MILLISECONDS_PER_SECOND: i32 = 1000
+pub const SHADER_SECONDS_PER_MINUTE: i32 = 60
+pub const SHADER_MINUTES_PER_HOUR: i32 = 60
+pub const SHADER_TICKS_PER_SECOND: i32 = 30
+
+fn shader_degrees_to_radians(degrees: f32) -> f32 {
+    degrees * 0.017453292
+}
+
 // Minimal caller-owned projections for the shader policy in shaders.c. Tag
 // decoding, shader definition lookup and render-animation storage remain host
 // adapter responsibilities; these routines only consume the fields they need.
@@ -184,7 +194,7 @@ pub fn shader_texture_animation_evaluate(
         (v_offset - texture.center_y)
     let r_input = periodic_function_evaluate(texture.r_function,
         (texture.r_phase + time_value) / r_period) * texture.r_scale * r_input
-    let angle = DEGREES_TO_RADIANS(r_input + r_offset)
+    let angle = shader_degrees_to_radians(r_input + r_offset)
     let cosine_value = if r_input + r_offset != 0.0 { cosine(angle) } else { 1.0 }
     let sine_value = if r_input + r_offset != 0.0 { sine(angle) } else { 0.0 }
     let u = ShaderVector4 { n: [cosine_value * u_scale,
@@ -216,47 +226,65 @@ pub fn shader_environment_texture_animation_evaluate(
         diffuse.v_scale)
 }
 
-pub fn numeric_countdown_timer_set(milliseconds: i32, auto_start: bool) -> () {
-    numeric_countdown_timer_milliseconds = milliseconds
-    numeric_countdown_timer_on.on = auto_start
+@derive(Copy)
+pub struct ShaderNumericCountdownTimer {
+    milliseconds: i32,
+    on: bool,
+    previous_game_time: i32,
 }
 
-pub fn numeric_countdown_timer_get(digit_index: i16) -> i16 {
-    let value = numeric_countdown_timer_milliseconds
+pub fn shader_numeric_countdown_timer_empty() -> ShaderNumericCountdownTimer {
+    ShaderNumericCountdownTimer {
+        milliseconds: 0,
+        on: false,
+        previous_game_time: 0,
+    }
+}
+
+pub fn numeric_countdown_timer_set(mut timer: ShaderNumericCountdownTimer,
+                                   milliseconds: i32, auto_start: bool) -> () {
+    timer.milliseconds = milliseconds
+    timer.on = auto_start
+}
+
+pub fn numeric_countdown_timer_get(timer: ShaderNumericCountdownTimer,
+                                   digit_index: i16) -> i16 {
+    let value = timer.milliseconds
     let digit = match digit_index {
         NONE => value,
         0 => value % 10,
-        1 => value / (MILLISECONDS_PER_SECOND / 100) % 10,
-        2 => value / (MILLISECONDS_PER_SECOND / 10) % 10,
-        3 => value / MILLISECONDS_PER_SECOND % 10,
-        4 => value / (MILLISECONDS_PER_SECOND * 10) % 6,
-        5 => value / (MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE) % 10,
-        6 => value / (MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE * 10) % 6,
-        7 => value / (MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE * MINUTES_PER_HOUR) % 10,
-        8 => value / (MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE * MINUTES_PER_HOUR * 10) % 10,
+        1 => value / (SHADER_MILLISECONDS_PER_SECOND / 100) % 10,
+        2 => value / (SHADER_MILLISECONDS_PER_SECOND / 10) % 10,
+        3 => value / SHADER_MILLISECONDS_PER_SECOND % 10,
+        4 => value / (SHADER_MILLISECONDS_PER_SECOND * 10) % 6,
+        5 => value / (SHADER_MILLISECONDS_PER_SECOND * SHADER_SECONDS_PER_MINUTE) % 10,
+        6 => value / (SHADER_MILLISECONDS_PER_SECOND * SHADER_SECONDS_PER_MINUTE * 10) % 6,
+        7 => value / (SHADER_MILLISECONDS_PER_SECOND * SHADER_SECONDS_PER_MINUTE * SHADER_MINUTES_PER_HOUR) % 10,
+        8 => value / (SHADER_MILLISECONDS_PER_SECOND * SHADER_SECONDS_PER_MINUTE * SHADER_MINUTES_PER_HOUR * 10) % 10,
         _ => 0,
     }
     digit.to_i16()
 }
 
-pub fn numeric_countdown_timer_stop() -> () {
-    numeric_countdown_timer_on.on = false
+pub fn numeric_countdown_timer_stop(mut timer: ShaderNumericCountdownTimer) -> () {
+    timer.on = false
 }
 
-pub fn numeric_countdown_timer_restart() -> () {
-    numeric_countdown_timer_on.on = true
+pub fn numeric_countdown_timer_restart(mut timer: ShaderNumericCountdownTimer) -> () {
+    timer.on = true
 }
 
-pub fn numeric_countdown_timer_update() -> () {
-    if numeric_countdown_timer_on.on {
-        let game_time = MILLISECONDS_PER_SECOND * game_time_get() / TICKS_PER_SECOND
-        if game_time >= numeric_countdown_timer_on.previous_game_time {
-            numeric_countdown_timer_milliseconds = numeric_countdown_timer_milliseconds - game_time + numeric_countdown_timer_on.previous_game_time
-            if numeric_countdown_timer_milliseconds < 0 {
-                numeric_countdown_timer_milliseconds = 0
+pub fn numeric_countdown_timer_update(mut timer: ShaderNumericCountdownTimer,
+                                      game_time_ticks: i32) -> () {
+    if timer.on {
+        let game_time = SHADER_MILLISECONDS_PER_SECOND * game_time_ticks / SHADER_TICKS_PER_SECOND
+        if game_time >= timer.previous_game_time {
+            timer.milliseconds = timer.milliseconds - game_time + timer.previous_game_time
+            if timer.milliseconds < 0 {
+                timer.milliseconds = 0
             }
         }
-        numeric_countdown_timer_on.previous_game_time = game_time
+        timer.previous_game_time = game_time
     }
 }
 
