@@ -431,5 +431,13 @@ Package {
         "blood_ui_end",
         "blood_ui_pointer",
         "blood_ui_mouse_mode",
-    ] }
+    ]
+        common: Link {
+            c_sources: [
+                "adapters/host_kit_bridge.c",
+                "adapters/world_catalog_bridge.c",
+                "adapters/legacy_audio_bridge.c",
+            ]
+        }
+    }
 }
