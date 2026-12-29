@@ -1,6 +1,6 @@
 /* Blood adapter for sound/sound_classes.c. Class defaults, gain/wet
  * interpolation, new-map reset and name-scan policy live in
- * source_blood/sound/classes/sound_classes.blood; this file owns sound_class_data and
+ * source_blood/sound/sound_classes.blood; this file owns sound_class_data and
  * the class-name table and keeps the original C fallback in #else. */
 #include "cseries.h"
 #include "errors.h"

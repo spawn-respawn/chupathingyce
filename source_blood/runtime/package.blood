@@ -3,13 +3,13 @@ Package {
     version: "0.1.0"
     deps: [
         Dep { name: "chupa.halo.focus", source: .Path { path: "../camera/focus" } }
-        Dep { name: "chupa.halo.cache", source: .Path { path: "../assets/cache" } }
-        Dep { name: "chupa.halo.tags", source: .Path { path: "../tags" } }
-        Dep { name: "chupa.halo.objects", source: .Path { path: "../gameplay/objects/storage" }, allow_ffi: true }
+        Dep { name: "chupa.halo.cache", source: .Path { path: "../cache" } }
+        Dep { name: "chupa.halo.tags", source: .Path { path: "../tag_files" } }
+        Dep { name: "chupa.halo.objects", source: .Path { path: "../objects/storage" }, allow_ffi: true }
         Dep { name: "chupa.engine", source: .Path { path: "../../engine/chupa" }, allow_ffi: true }
         Dep { name: "chupa.app", source: .Path { path: "../../engine/app" }, allow_ffi: true }
-        Dep { name: "chupa.halo.classes", source: .Path { path: "../sound/classes" } }
-        Dep { name: "chupa_halo_banks", source: .Path { path: "../assets/media/v5" }, allow_ffi: true }
+        Dep { name: "chupa.halo.classes", source: .Path { path: "../sound" } }
+        Dep { name: "chupa_halo_banks", source: .Path { path: "../port/linux/game/v5" }, allow_ffi: true }
     ]
     ffi: Ffi {
         symbols: ["compression_decode_buffer"]

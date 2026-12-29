@@ -1025,7 +1025,7 @@
         "engine/state/registry.h": "17d0dee552e0b96bfbe86f77240e758725b8a128"
       }
     },
-    "source_blood/assets/media/v5/bitmap_catalog.blood": {
+    "source_blood/port/linux/game/v5/bitmap_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1036,7 +1036,7 @@
         "port/linux/game/v5/bitmap_catalog.c": "2cd74d00ff3cc9b87df8fb767e6efd33668b22fc"
       }
     },
-    "source_blood/assets/media/v5/bsp_catalog.blood": {
+    "source_blood/port/linux/game/v5/bsp_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1049,7 +1049,7 @@
         "port/linux/game/chupa/bsp_catalog.h": "cb4253647f67aebbdea6b7bfd24fa29c4216897d"
       }
     },
-    "source_blood/assets/media/v5/bsp_geometry.blood": {
+    "source_blood/port/linux/game/v5/bsp_geometry.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1062,7 +1062,7 @@
         "tools/halo_visuals.py": "c1c06a8d6c74dd5e2a46dc75d8262b6f03c4f50d"
       }
     },
-    "source_blood/assets/media/v5/collision_hulls.blood": {
+    "source_blood/port/linux/game/v5/collision_hulls.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1075,7 +1075,7 @@
         "tools/world_loader.py": "18227fdfd68edcc06196ebad195cbe7cea1a5d60"
       }
     },
-    "source_blood/assets/media/v5/glb.blood": {
+    "source_blood/port/linux/game/v5/glb.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1088,7 +1088,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "source_blood/assets/media/v5/glb_shader.blood": {
+    "source_blood/port/linux/game/v5/glb_shader.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1101,7 +1101,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "source_blood/assets/media/v5/glb_surface.blood": {
+    "source_blood/port/linux/game/v5/glb_surface.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1114,7 +1114,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "source_blood/assets/media/v5/index.blood": {
+    "source_blood/port/linux/game/v5/index.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1127,14 +1127,14 @@
         "port/linux/game/chupa/shell.c": "550fc6fd271873cf43c7cd15c435110e92f6d349"
       }
     },
-    "source_blood/assets/media/v5/index_test.blood": {
+    "source_blood/port/linux/game/v5/index_test.blood": {
       "kind": "test",
       "status": "test",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/assets/media/v5/live_glb.blood": {
+    "source_blood/port/linux/game/v5/live_glb.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1147,7 +1147,7 @@
         "tools/halo_world.py": "dfaa39734ff0fb4dc276d7da8cec2bfc5b6bae0f"
       }
     },
-    "source_blood/assets/media/v5/manifest.blood": {
+    "source_blood/port/linux/game/v5/manifest.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1160,7 +1160,7 @@
         "tools/world_loader.py": "18227fdfd68edcc06196ebad195cbe7cea1a5d60"
       }
     },
-    "source_blood/assets/media/v5/model_catalog.blood": {
+    "source_blood/port/linux/game/v5/model_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1173,7 +1173,7 @@
         "port/linux/game/chupa/model_catalog.h": "c11a7247c0ce8e9cf233ada6839b9e34fc37058e"
       }
     },
-    "source_blood/assets/media/v5/object_catalog.blood": {
+    "source_blood/port/linux/game/v5/object_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1186,7 +1186,7 @@
         "port/linux/game/chupa/object_catalog.h": "06a5c9200f61a9b3b71bf33490bc8efa05109e65"
       }
     },
-    "source_blood/assets/media/v5/object_catalog_full.blood": {
+    "source_blood/port/linux/game/v5/object_catalog_full.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1202,14 +1202,14 @@
         "tools/halo_objects.py": "d7b21c6f366ab5a0b41924a4ec3f3b0af2a5f4fe"
       }
     },
-    "source_blood/assets/media/v5/package.blood": {
+    "source_blood/port/linux/game/v5/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/assets/media/v5/pipeline.blood": {
+    "source_blood/port/linux/game/v5/pipeline.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1226,7 +1226,7 @@
         "port/linux/game/v5/blood_objects.h": "b55fa5861f3a178f8ecff4a00eda5ab018ef8610"
       }
     },
-    "source_blood/assets/media/v5/sample_catalog.blood": {
+    "source_blood/port/linux/game/v5/sample_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1237,7 +1237,7 @@
         "port/linux/game/v5/sample_catalog.c": "bb72d014887dbbbec3b686c1d1f0063602d269b6"
       }
     },
-    "source_blood/assets/media/v5/texture.blood": {
+    "source_blood/port/linux/game/v5/texture.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1255,7 +1255,7 @@
         "tools/halo_visuals.py": "c1c06a8d6c74dd5e2a46dc75d8262b6f03c4f50d"
       }
     },
-    "source_blood/assets/media/v5/world_encounter.blood": {
+    "source_blood/port/linux/game/v5/world_encounter.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1266,7 +1266,7 @@
         "tools/halo_encounter.py": "4b97a42f5ba157c80a5dc3a95b6fa5091138071c"
       }
     },
-    "source_blood/assets/media/v5/world_environment.blood": {
+    "source_blood/port/linux/game/v5/world_environment.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1279,7 +1279,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "source_blood/assets/media/v5/world_geometry.blood": {
+    "source_blood/port/linux/game/v5/world_geometry.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1292,7 +1292,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "source_blood/assets/media/v5/world_live.blood": {
+    "source_blood/port/linux/game/v5/world_live.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1305,7 +1305,7 @@
         "tools/halo_levels.py": "76309857dafb3530b1a0f9f6f9e3e315f47228eb"
       }
     },
-    "source_blood/assets/media/v5/world_spawns.blood": {
+    "source_blood/port/linux/game/v5/world_spawns.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
@@ -1392,7 +1392,7 @@
         "source_blood/app/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
       }
     },
-    "source_blood/assets/bitmaps/bitmap_compress.blood": {
+    "source_blood/bitmaps/bitmap_compress.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1403,7 +1403,7 @@
         "source/bitmaps/bitmap_compress.c": "4ced5046317d3243ea44ed274b21e44bf04ce44c"
       }
     },
-    "source_blood/assets/bitmaps/bitmap_drawing.blood": {
+    "source_blood/bitmaps/bitmap_drawing.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1416,7 +1416,7 @@
         "source/bitmaps/bitmap_drawing.h": "34de95ae63e4cf9f7014dc9a4619f25976fd097a"
       }
     },
-    "source_blood/assets/bitmaps/bitmap_extract.blood": {
+    "source_blood/bitmaps/bitmap_extract.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1427,7 +1427,7 @@
         "source/bitmaps/bitmap_extract.c": "fb6ffa61b163df080e7f1f24072b845417954898"
       }
     },
-    "source_blood/assets/bitmaps/bitmap_group.blood": {
+    "source_blood/bitmaps/bitmap_group.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1440,7 +1440,7 @@
         "source/bitmaps/bitmap_group.h": "6ba97e37cd3493d8ef67cf8dfe61f7f709c0622a"
       }
     },
-    "source_blood/assets/bitmaps/bitmap_utilities.blood": {
+    "source_blood/bitmaps/bitmap_utilities.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1453,7 +1453,7 @@
         "source/bitmaps/bitmap_utilities.h": "09ca2bc8fa42dbf43dd9490d5c7659dad5808f64"
       }
     },
-    "source_blood/assets/bitmaps/bitmaps.blood": {
+    "source_blood/bitmaps/bitmaps.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1466,7 +1466,7 @@
         "source/bitmaps/bitmaps.h": "3a3e385b7742fb5788058814b810e861596ae048"
       }
     },
-    "source_blood/assets/bitmaps/bitmaps_quantitize.blood": {
+    "source_blood/bitmaps/bitmaps_quantitize.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1477,7 +1477,7 @@
         "source/bitmaps/bitmaps_quantitize.c": "9ab24b91b8de6f53f9041e0187973d6fff815d91"
       }
     },
-    "source_blood/assets/bitmaps/color_table_group.blood": {
+    "source_blood/bitmaps/color_table_group.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1490,7 +1490,7 @@
         "source/bitmaps/color_table_group.h": "e7f8c33ac739c8cf3a5f402f49128ee3126cba74"
       }
     },
-    "source_blood/assets/bitmaps/targa_file.blood": {
+    "source_blood/bitmaps/targa_file.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1501,7 +1501,7 @@
         "source/bitmaps/targa_file.c": "7e7a5199221e55fcc823367b42e93ae611488b95"
       }
     },
-    "source_blood/assets/bitmaps/tiff_file.blood": {
+    "source_blood/bitmaps/tiff_file.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1514,7 +1514,7 @@
         "source/bitmaps/tiff_file.h": "0c70d4ae5245403656b1705dd2eb6ea48137ea46"
       }
     },
-    "source_blood/assets/cache/cache_files.blood": {
+    "source_blood/cache/cache_files.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1527,7 +1527,7 @@
         "source/cache/cache_files.h": "d20315fc9047abbc0c26a8f6c4e60d164ffd4a9b"
       }
     },
-    "source_blood/assets/cache/cache_files_decompress_windows.blood": {
+    "source_blood/cache/cache_files_decompress_windows.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1540,7 +1540,7 @@
         "source/cache/cache_files_decompress_windows.h": "4e294b7ef68350006d12251e0bc6cf46be38da9e"
       }
     },
-    "source_blood/assets/cache/cache_files_windows.blood": {
+    "source_blood/cache/cache_files_windows.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1551,14 +1551,14 @@
         "source/cache/cache_files_windows.c": "26cde65fdfc0a881e6991c569322093a68895370"
       }
     },
-    "source_blood/assets/cache/package.blood": {
+    "source_blood/cache/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/assets/cache/physical_memory_map.blood": {
+    "source_blood/cache/physical_memory_map.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1571,7 +1571,7 @@
         "source/cache/physical_memory_map.h": "94582ef8e39995dd943d87f723e9e5cca1c7b791"
       }
     },
-    "source_blood/assets/cache/predicted_resources.blood": {
+    "source_blood/cache/predicted_resources.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1584,7 +1584,7 @@
         "source/cache/predicted_resources.h": "2778897b92125acf35b81a843de043d79207fcd5"
       }
     },
-    "source_blood/assets/cache/xbox_sound_cache.blood": {
+    "source_blood/cache/xbox_sound_cache.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1595,7 +1595,7 @@
         "source/cache/xbox_sound_cache.c": "37c54174d783fb77f04175cfca212efb4a7172c7"
       }
     },
-    "source_blood/assets/cache/xbox_texture_cache.blood": {
+    "source_blood/cache/xbox_texture_cache.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1606,7 +1606,7 @@
         "source/cache/xbox_texture_cache.c": "c730c949710d135315321f337a041aef6b6cec95"
       }
     },
-    "source_blood/assets/media/media_catalog.blood": {
+    "source_blood/port/linux/game/media_catalog.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1617,7 +1617,7 @@
         "port/linux/game/media_catalog.c": "cb1dec770d81fad1976637558b9171035d42c6bf"
       }
     },
-    "source_blood/assets/media/modern_media.blood": {
+    "source_blood/port/linux/game/modern_media.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1628,7 +1628,7 @@
         "port/linux/game/modern_media.c": "3c0395e533a216ac0b9a52f740186b7a2ba385b6"
       }
     },
-    "source_blood/assets/media/v5/blood_glb.blood": {
+    "source_blood/port/linux/game/v5/blood_glb.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1641,7 +1641,7 @@
         "port/linux/game/v5/blood_glb.h": "b3ff0177cdfd4034b4217f318a3d7e7cef5ce8cb"
       }
     },
-    "source_blood/assets/media/v5/blood_objects.blood": {
+    "source_blood/port/linux/game/v5/blood_objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1654,7 +1654,7 @@
         "port/linux/game/v5/blood_objects.h": "b55fa5861f3a178f8ecff4a00eda5ab018ef8610"
       }
     },
-    "source_blood/assets/media/v5/blood_texture.blood": {
+    "source_blood/port/linux/game/v5/blood_texture.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1847,7 +1847,7 @@
         "source/camera/static_camera.h": "49f45c1037127cc714c4e9c92117b7fefa229e5c"
       }
     },
-    "source_blood/campaign/ai/action_alert.blood": {
+    "source_blood/ai/action_alert.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1858,7 +1858,7 @@
         "source/ai/action_alert.c": "7bf81f10c818a79b6e53a670e9852fcc4c6fb89d"
       }
     },
-    "source_blood/campaign/ai/action_avoid.blood": {
+    "source_blood/ai/action_avoid.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1869,7 +1869,7 @@
         "source/ai/action_avoid.c": "3f21f3f88b75426df0232982251fa6c2ea2eabfa"
       }
     },
-    "source_blood/campaign/ai/action_charge.blood": {
+    "source_blood/ai/action_charge.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1880,7 +1880,7 @@
         "source/ai/action_charge.c": "903ffa7eda6712d9b2ddd0830c5bd27c786a6071"
       }
     },
-    "source_blood/campaign/ai/action_converse.blood": {
+    "source_blood/ai/action_converse.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1891,7 +1891,7 @@
         "source/ai/action_converse.c": "82195e0d0b1d7495e175d74e29f3ddd4a62a7e7a"
       }
     },
-    "source_blood/campaign/ai/action_fight.blood": {
+    "source_blood/ai/action_fight.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1902,7 +1902,7 @@
         "source/ai/action_fight.c": "371440e246071a00c454fd116d9ebf7a0892a7a0"
       }
     },
-    "source_blood/campaign/ai/action_flee.blood": {
+    "source_blood/ai/action_flee.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1913,7 +1913,7 @@
         "source/ai/action_flee.c": "b0588b80b0196576fda5f490b164531a31f9f05c"
       }
     },
-    "source_blood/campaign/ai/action_guard.blood": {
+    "source_blood/ai/action_guard.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1924,7 +1924,7 @@
         "source/ai/action_guard.c": "0358eefc54650617303898dbf17592fa04f0730e"
       }
     },
-    "source_blood/campaign/ai/action_obey.blood": {
+    "source_blood/ai/action_obey.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1935,7 +1935,7 @@
         "source/ai/action_obey.c": "4435f39ed0a9e87bbb7412ed9db532d590b0f622"
       }
     },
-    "source_blood/campaign/ai/action_search.blood": {
+    "source_blood/ai/action_search.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1946,7 +1946,7 @@
         "source/ai/action_search.c": "6494f9de33d539785131cc78a1e9507b60b9a0d6"
       }
     },
-    "source_blood/campaign/ai/action_sleep.blood": {
+    "source_blood/ai/action_sleep.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1957,7 +1957,7 @@
         "source/ai/action_sleep.c": "af65a02cec567c1732ab8cbe59f371e42f893c1f"
       }
     },
-    "source_blood/campaign/ai/action_uncover.blood": {
+    "source_blood/ai/action_uncover.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1968,7 +1968,7 @@
         "source/ai/action_uncover.c": "9fa0e36205e0e483c36d02097b4f0dabf3a89397"
       }
     },
-    "source_blood/campaign/ai/action_vehicle.blood": {
+    "source_blood/ai/action_vehicle.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1979,7 +1979,7 @@
         "source/ai/action_vehicle.c": "4990b6f5d90c30220b875e2b423132c59b41c201"
       }
     },
-    "source_blood/campaign/ai/action_wait.blood": {
+    "source_blood/ai/action_wait.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -1990,7 +1990,7 @@
         "source/ai/action_wait.c": "0ea338da580bef602a1bcf1beea945151ee33f9e"
       }
     },
-    "source_blood/campaign/ai/actions.blood": {
+    "source_blood/ai/actions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2003,7 +2003,7 @@
         "source/ai/actions.h": "4786754a91e6d70e3945689c2129f4cd5d80cae3"
       }
     },
-    "source_blood/campaign/ai/actor_combat.blood": {
+    "source_blood/ai/actor_combat.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2014,7 +2014,7 @@
         "source/ai/actor_combat.c": "0303fb6b942a3520508d236ac927d4e2a736cccc"
       }
     },
-    "source_blood/campaign/ai/actor_definitions.blood": {
+    "source_blood/ai/actor_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2027,7 +2027,7 @@
         "source/ai/actor_definitions.h": "ed807af6281cd6c68426d9ccb06069f78161938d"
       }
     },
-    "source_blood/campaign/ai/actor_firing_position.blood": {
+    "source_blood/ai/actor_firing_position.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2038,7 +2038,7 @@
         "source/ai/actor_firing_position.c": "da94c35f556cbd3789a57bcf4fbb6cf9231893d2"
       }
     },
-    "source_blood/campaign/ai/actor_looking.blood": {
+    "source_blood/ai/actor_looking.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2049,7 +2049,7 @@
         "source/ai/actor_looking.c": "cf22017c4aa1926d5f792dd061c346fd3af63d77"
       }
     },
-    "source_blood/campaign/ai/actor_moving.blood": {
+    "source_blood/ai/actor_moving.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2060,7 +2060,7 @@
         "source/ai/actor_moving.c": "0deaf878d63d672f91f9011f36441b197775192b"
       }
     },
-    "source_blood/campaign/ai/actor_perception.blood": {
+    "source_blood/ai/actor_perception.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2071,7 +2071,7 @@
         "source/ai/actor_perception.c": "55415343f3c5e1f8f75b3c2faa49eae7f98ac4b1"
       }
     },
-    "source_blood/campaign/ai/actor_stimulus.blood": {
+    "source_blood/ai/actor_stimulus.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2082,7 +2082,7 @@
         "source/ai/actor_stimulus.c": "2e6414c7e47453a82c60a6f02a07bcf907fa4456"
       }
     },
-    "source_blood/campaign/ai/actor_type_carrier.blood": {
+    "source_blood/ai/actor_type_carrier.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2093,7 +2093,7 @@
         "source/ai/actor_type_carrier.c": "957c1aa7a0a4fa43cc6139b16201156bccc40c39"
       }
     },
-    "source_blood/campaign/ai/actor_type_crew.blood": {
+    "source_blood/ai/actor_type_crew.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2104,7 +2104,7 @@
         "source/ai/actor_type_crew.c": "5ce10f2c1c9b26d6e515fbf648bfd4d49eed2a1f"
       }
     },
-    "source_blood/campaign/ai/actor_type_elite.blood": {
+    "source_blood/ai/actor_type_elite.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2115,7 +2115,7 @@
         "source/ai/actor_type_elite.c": "a28a380c792a053d640cc72d77f058275d937c03"
       }
     },
-    "source_blood/campaign/ai/actor_type_engineer.blood": {
+    "source_blood/ai/actor_type_engineer.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2126,7 +2126,7 @@
         "source/ai/actor_type_engineer.c": "86b292fdefd88deceedcad45c9fb3983ea7e44e7"
       }
     },
-    "source_blood/campaign/ai/actor_type_flood.blood": {
+    "source_blood/ai/actor_type_flood.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2137,7 +2137,7 @@
         "source/ai/actor_type_flood.c": "a8b62ae79c69c3a08c94c8225f2203c0db3ee242"
       }
     },
-    "source_blood/campaign/ai/actor_type_grunt.blood": {
+    "source_blood/ai/actor_type_grunt.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2148,7 +2148,7 @@
         "source/ai/actor_type_grunt.c": "14434e8e571543574db9276d843caaa4e20503b8"
       }
     },
-    "source_blood/campaign/ai/actor_type_hunter.blood": {
+    "source_blood/ai/actor_type_hunter.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2159,7 +2159,7 @@
         "source/ai/actor_type_hunter.c": "8ad28311ae004cfc919fdde2cafc28b28bf846be"
       }
     },
-    "source_blood/campaign/ai/actor_type_infection.blood": {
+    "source_blood/ai/actor_type_infection.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2170,7 +2170,7 @@
         "source/ai/actor_type_infection.c": "7cfafdd54b6706f79016b884a3ce95147fcf1165"
       }
     },
-    "source_blood/campaign/ai/actor_type_jackal.blood": {
+    "source_blood/ai/actor_type_jackal.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2181,7 +2181,7 @@
         "source/ai/actor_type_jackal.c": "7e5c1aa634793ead21b0397762b6f8cc1d350f06"
       }
     },
-    "source_blood/campaign/ai/actor_type_marine.blood": {
+    "source_blood/ai/actor_type_marine.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2192,7 +2192,7 @@
         "source/ai/actor_type_marine.c": "348ffcc34a0ab6a98182dae30f444c7b748b0ca4"
       }
     },
-    "source_blood/campaign/ai/actor_type_mounted_weapon.blood": {
+    "source_blood/ai/actor_type_mounted_weapon.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2203,7 +2203,7 @@
         "source/ai/actor_type_mounted_weapon.c": "da03a0d378722f9400856704a91f39cabbc1ae11"
       }
     },
-    "source_blood/campaign/ai/actor_type_sentinel.blood": {
+    "source_blood/ai/actor_type_sentinel.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2214,7 +2214,7 @@
         "source/ai/actor_type_sentinel.c": "126df8f46e32aaab398bfb0d147a632e579d7c12"
       }
     },
-    "source_blood/campaign/ai/actor_types.blood": {
+    "source_blood/ai/actor_types.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2227,7 +2227,7 @@
         "source/ai/actor_types.h": "170c5aa23cb4ab54570882efdec2110d6ac8417b"
       }
     },
-    "source_blood/campaign/ai/actors.blood": {
+    "source_blood/ai/actors.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2240,7 +2240,7 @@
         "source/ai/actors.h": "e64d8a8a6bc89494989a496e89594c7b426acd4f"
       }
     },
-    "source_blood/campaign/ai/ai.blood": {
+    "source_blood/ai/ai.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2253,7 +2253,7 @@
         "source/ai/ai.h": "ee101c98066657ad0edb326ba29d3f4eb5c247fa"
       }
     },
-    "source_blood/campaign/ai/ai_communication.blood": {
+    "source_blood/ai/ai_communication.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2266,7 +2266,7 @@
         "source/ai/ai_communication.h": "2da39500f77f812aec14dbba0cb6d92f8842d0e2"
       }
     },
-    "source_blood/campaign/ai/ai_debug.blood": {
+    "source_blood/ai/ai_debug.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2279,7 +2279,7 @@
         "source/ai/ai_debug.h": "4fe7d32e0618afbc13212fd38aee149c974f0c2e"
       }
     },
-    "source_blood/campaign/ai/ai_profile.blood": {
+    "source_blood/ai/ai_profile.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2292,7 +2292,7 @@
         "source/ai/ai_profile.h": "d6f3fc6d38af8418cc5aec4ebb33c08f5252dd9c"
       }
     },
-    "source_blood/campaign/ai/ai_scenario_definitions.blood": {
+    "source_blood/ai/ai_scenario_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2305,7 +2305,7 @@
         "source/ai/ai_scenario_definitions.h": "90f3bce347d115a5e7a4be67e290981cae49f1f2"
       }
     },
-    "source_blood/campaign/ai/ai_script.blood": {
+    "source_blood/ai/ai_script.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2318,7 +2318,7 @@
         "source/ai/ai_script.h": "7c01c7feb38d99c5fc1ed3236d0175004e2e501c"
       }
     },
-    "source_blood/campaign/ai/encounters.blood": {
+    "source_blood/ai/encounters.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2331,7 +2331,7 @@
         "source/ai/encounters.h": "a0ea97816624f90d1955a8ef1ee661cec7f2a55b"
       }
     },
-    "source_blood/campaign/ai/path.blood": {
+    "source_blood/ai/path.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2344,7 +2344,7 @@
         "source/ai/path.h": "ce8f158d2a8b960abbb93b88b5fec1565c5aaa75"
       }
     },
-    "source_blood/campaign/ai/path_obstacle_avoidance.blood": {
+    "source_blood/ai/path_obstacle_avoidance.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2355,7 +2355,7 @@
         "source/ai/path_obstacle_avoidance.c": "c91a27ec3856199fba155ede54fc0cd35601ff3a"
       }
     },
-    "source_blood/campaign/ai/path_obstacles.blood": {
+    "source_blood/ai/path_obstacles.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2366,7 +2366,7 @@
         "source/ai/path_obstacles.c": "e8fde4d5117e34ba4c75ac25281c2ffb5dd946be"
       }
     },
-    "source_blood/campaign/ai/path_smoothing.blood": {
+    "source_blood/ai/path_smoothing.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2377,7 +2377,7 @@
         "source/ai/path_smoothing.c": "bb6ee1da59a5591a29d4cf532a92121eb4455fcc"
       }
     },
-    "source_blood/campaign/ai/path_structure_bsp.blood": {
+    "source_blood/ai/path_structure_bsp.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2390,7 +2390,7 @@
         "source/ai/path_structure_bsp.h": "3e5fb33a2cba7a22fbceacd6496d9d616d580fe1"
       }
     },
-    "source_blood/campaign/ai/props.blood": {
+    "source_blood/ai/props.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2403,7 +2403,7 @@
         "source/ai/props.h": "128385fe1da86e8ce12c87f78fcf197f4232614a"
       }
     },
-    "source_blood/campaign/coop/coop_enemies.blood": {
+    "source_blood/port/linux/game/coop_enemies.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2416,7 +2416,7 @@
         "port/linux/game/coop_enemies.h": "34d0334a912740780c63ba2f7e6d29806bf17e8c"
       }
     },
-    "source_blood/campaign/coop/coop_progress.blood": {
+    "source_blood/port/linux/game/coop_progress.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2429,7 +2429,7 @@
         "port/linux/game/coop_progress.h": "fb113de52ee36457911f8e3b29daa48e5247e7a9"
       }
     },
-    "source_blood/campaign/coop/coop_scripts.blood": {
+    "source_blood/port/linux/game/coop_scripts.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2442,7 +2442,7 @@
         "port/linux/game/coop_scripts.h": "e61ae2fbda42ee60c41eea5a1d2c26386b8af4bf"
       }
     },
-    "source_blood/campaign/coop/coop_spectate.blood": {
+    "source_blood/port/linux/game/coop_spectate.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2455,7 +2455,7 @@
         "port/linux/game/coop_spectate.h": "fef15c0d56d82e4395d97178c62d794b0158cca0"
       }
     },
-    "source_blood/campaign/cutscene/cinematics.blood": {
+    "source_blood/cutscene/cinematics.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2468,7 +2468,7 @@
         "source/cutscene/cinematics.h": "3ace4d491aa3d359180a12894005a26b85985410"
       }
     },
-    "source_blood/campaign/cutscene/recorded_animation_definitions.blood": {
+    "source_blood/cutscene/recorded_animation_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2481,7 +2481,7 @@
         "source/cutscene/recorded_animation_definitions.h": "2c4666c8f4b4b6d124093f33db6f66dc0d95b23c"
       }
     },
-    "source_blood/campaign/cutscene/recorded_animation_initialize.blood": {
+    "source_blood/cutscene/recorded_animation_initialize.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2492,7 +2492,7 @@
         "source/cutscene/recorded_animation_initialize.c": "4ae191615042275f063df0c7f30f6b7ca580a368"
       }
     },
-    "source_blood/campaign/cutscene/recorded_animation_playback.blood": {
+    "source_blood/cutscene/recorded_animation_playback.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2505,7 +2505,7 @@
         "source/cutscene/recorded_animation_playback.h": "3f68520501ac48b53d736935020f84024a0530af"
       }
     },
-    "source_blood/campaign/cutscene/recorded_animation_playback_v1.blood": {
+    "source_blood/cutscene/recorded_animation_playback_v1.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2518,7 +2518,7 @@
         "source/cutscene/recorded_animation_playback_v1.h": "14c1a2b0de02857d3e000946c89f1b4a4da4d80d"
       }
     },
-    "source_blood/campaign/cutscene/recorded_animations.blood": {
+    "source_blood/cutscene/recorded_animations.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2531,7 +2531,7 @@
         "source/cutscene/recorded_animations.h": "f590987ef5cd5c399b101f989c640ddb7d27b61a"
       }
     },
-    "source_blood/campaign/hs/hs.blood": {
+    "source_blood/hs/hs.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2544,7 +2544,7 @@
         "source/hs/hs.h": "6cfc77cb6b4c4a5093571a968fa9813abd963072"
       }
     },
-    "source_blood/campaign/hs/hs_compile.blood": {
+    "source_blood/hs/hs_compile.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2555,7 +2555,7 @@
         "source/hs/hs_compile.c": "4c3bd6ed9acc2d77da3ab21c41b2327ed6974444"
       }
     },
-    "source_blood/campaign/hs/hs_globals_external.blood": {
+    "source_blood/hs/hs_globals_external.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2566,7 +2566,7 @@
         "source/hs/hs_globals_external.c": "98dedfaacfc2392418cce63c25243a5c2eaab443"
       }
     },
-    "source_blood/campaign/hs/hs_library_external.blood": {
+    "source_blood/hs/hs_library_external.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2579,7 +2579,7 @@
         "source/hs/hs_library_external.h": "0d8a071c38f5bea54fcbdf62543979a57c6b827a"
       }
     },
-    "source_blood/campaign/hs/hs_runtime.blood": {
+    "source_blood/hs/hs_runtime.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2590,7 +2590,7 @@
         "source/hs/hs_runtime.c": "7d1e351abcfcfc6fd9982b0172b541a80f8671fd"
       }
     },
-    "source_blood/campaign/hs/hs_scenario_definitions.blood": {
+    "source_blood/hs/hs_scenario_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2603,7 +2603,7 @@
         "source/hs/hs_scenario_definitions.h": "93ac584c106f4e0fea32f843edd1e5782c0c94e2"
       }
     },
-    "source_blood/campaign/hs/object_lists.blood": {
+    "source_blood/hs/object_lists.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2616,7 +2616,7 @@
         "source/hs/object_lists.h": "74540ebf69c000b1c2d6fc8e5be340ef4dc6e268"
       }
     },
-    "source_blood/campaign/saved games/game_state.blood": {
+    "source_blood/saved games/game_state.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2629,7 +2629,7 @@
         "source/saved games/game_state.h": "60e208a6725c067695b1d8f8c92969f94e5d142c"
       }
     },
-    "source_blood/campaign/saved games/game_state_xbox.blood": {
+    "source_blood/saved games/game_state_xbox.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2640,7 +2640,7 @@
         "source/saved games/game_state_xbox.c": "65a0140258188f080cf9507af4297e14a7ab460d"
       }
     },
-    "source_blood/campaign/saved games/player_profile.blood": {
+    "source_blood/saved games/player_profile.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2653,7 +2653,7 @@
         "source/saved games/player_profile.h": "a6a166f2f9b03806e33996a329b94f328eb07561"
       }
     },
-    "source_blood/campaign/saved games/playlist_profile.blood": {
+    "source_blood/saved games/playlist_profile.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -2666,7 +2666,7 @@
         "source/saved games/playlist_profile.h": "714e06dfb1045e3751109f2d13ba31ccebb5df85"
       }
     },
-    "source_blood/campaign/saved games/saved_game_files.blood": {
+    "source_blood/saved games/saved_game_files.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3178,7 +3178,7 @@
         "source/features/bots/vehicle_navigation.h": "1448ed278c9b843dccbf0ace2de12402e140115f"
       }
     },
-    "source_blood/features/forge/forge.blood": {
+    "source_blood/port/linux/game/forge.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3191,7 +3191,7 @@
         "port/linux/game/forge.h": "e94ba272406b53c274f22c9842d7557761e3b016"
       }
     },
-    "source_blood/features/forge/forge_ai_tags.blood": {
+    "source_blood/port/linux/game/forge_ai_tags.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3204,7 +3204,7 @@
         "port/linux/game/forge_ai_tags.h": "08f97fb9e0d8efaf2e85542a5220074170137a66"
       }
     },
-    "source_blood/features/forge/forge_files.blood": {
+    "source_blood/port/linux/game/forge_files.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3217,7 +3217,7 @@
         "port/linux/game/forge_files.h": "bba49b5ce404b3a6e47b1a095967a3fc07ee9e61"
       }
     },
-    "source_blood/features/forge/forge_menu.blood": {
+    "source_blood/port/linux/game/forge_menu.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3230,7 +3230,7 @@
         "port/linux/game/forge_menu.h": "e4a14d003923756e830c9b1e16ade30b0afc5740"
       }
     },
-    "source_blood/features/mods/lua_chimera_api.blood": {
+    "source_blood/port/linux/game/lua_chimera_api.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3241,7 +3241,7 @@
         "port/linux/game/lua_chimera_api.c": "d160b8b5ff594d95533c06a10de737d2c885a419"
       }
     },
-    "source_blood/features/mods/lua_opensauce.blood": {
+    "source_blood/port/linux/game/lua_opensauce.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3254,7 +3254,7 @@
         "port/linux/game/lua_opensauce.h": "482b018b57a980a024903fbf881c1b09a58bd269"
       }
     },
-    "source_blood/features/mods/lua_scripting.blood": {
+    "source_blood/port/linux/game/lua_scripting.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3265,7 +3265,7 @@
         "port/linux/game/lua_scripting.c": "9bc40120e2601fd2d8772bdc9e9b2aad1f8b25af"
       }
     },
-    "source_blood/features/mods/lua_twiddlings.blood": {
+    "source_blood/port/linux/game/lua_twiddlings.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3278,7 +3278,7 @@
         "port/linux/game/lua_twiddlings.h": "9ac977226f58462f249f1d13653629671acd39c0"
       }
     },
-    "source_blood/features/mods/lua_twiddlings_objects.blood": {
+    "source_blood/port/linux/game/lua_twiddlings_objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3289,7 +3289,7 @@
         "port/linux/game/lua_twiddlings_objects.c": "ff7712627bc04aa082fad7b211286d1c7b3276c3"
       }
     },
-    "source_blood/features/mods/mod_sounds.blood": {
+    "source_blood/port/linux/game/mod_sounds.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3300,7 +3300,7 @@
         "port/linux/game/mod_sounds.c": "51d087d47a799d69fa90a306dc7d789f2856ce3f"
       }
     },
-    "source_blood/features/mods/mods.blood": {
+    "source_blood/port/linux/game/mods.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3313,7 +3313,7 @@
         "port/linux/game/mods.h": "b23af358a662f21895c2056bb6de6530798e1e04"
       }
     },
-    "source_blood/gameplay/aim_assist.blood": {
+    "source_blood/game/aim_assist.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3326,7 +3326,7 @@
         "source/game/aim_assist.h": "488d8cb33cca905c1196e5d299125a38a5124e89"
       }
     },
-    "source_blood/gameplay/cheats.blood": {
+    "source_blood/game/cheats.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3339,7 +3339,7 @@
         "source/game/cheats.h": "fcebb85a90328a4991f0f7150a7c2b97dd8dc388"
       }
     },
-    "source_blood/gameplay/devices/device_controls.blood": {
+    "source_blood/devices/device_controls.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3352,7 +3352,7 @@
         "source/devices/device_controls.h": "289e8cb222e36a8c41742b0829c526ea06ad6228"
       }
     },
-    "source_blood/gameplay/devices/device_definitions.blood": {
+    "source_blood/devices/device_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3365,7 +3365,7 @@
         "source/devices/device_definitions.h": "2dddbd2dd28078114fe0be658a8e0047ed9d3b1b"
       }
     },
-    "source_blood/gameplay/devices/device_light_fixtures.blood": {
+    "source_blood/devices/device_light_fixtures.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3378,7 +3378,7 @@
         "source/devices/device_light_fixtures.h": "62a5cd3520c51d27a462324e7b1b0e1a4e497931"
       }
     },
-    "source_blood/gameplay/devices/device_machines.blood": {
+    "source_blood/devices/device_machines.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3391,7 +3391,7 @@
         "source/devices/device_machines.h": "f2bd778fe8072ef928b12c359a483e1c00efcbdf"
       }
     },
-    "source_blood/gameplay/devices/devices.blood": {
+    "source_blood/devices/devices.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3404,7 +3404,7 @@
         "source/devices/devices.h": "e81f626e8936c9d2df4214de7736f21f4a050c73"
       }
     },
-    "source_blood/gameplay/game.blood": {
+    "source_blood/game/game.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3417,7 +3417,7 @@
         "source/game/game.h": "d04b497dc172d4fbd236f1379c0d829dc171f0ce"
       }
     },
-    "source_blood/gameplay/game_allegiance.blood": {
+    "source_blood/game/game_allegiance.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3430,7 +3430,7 @@
         "source/game/game_allegiance.h": "6440b15411d030471daa4b7e2200be759cbe57c3"
       }
     },
-    "source_blood/gameplay/game_globals.blood": {
+    "source_blood/game/game_globals.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3443,7 +3443,7 @@
         "source/game/game_globals.h": "caeb977dd44b0724dde7fc93f51505885c682778"
       }
     },
-    "source_blood/gameplay/game_time.blood": {
+    "source_blood/game/game_time.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3454,7 +3454,7 @@
         "source/game/game_time.c": "ca8d763dac9d2f5eeb2f918aaedcdc98ca9fe870"
       }
     },
-    "source_blood/gameplay/items/equipment.blood": {
+    "source_blood/items/equipment.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3467,7 +3467,7 @@
         "source/items/equipment.h": "fc795549ef897835a31750af6c3db2618158d994"
       }
     },
-    "source_blood/gameplay/items/equipment_definitions.blood": {
+    "source_blood/items/equipment_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3480,7 +3480,7 @@
         "source/items/equipment_definitions.h": "810f54313a2505617c2693c75ae4516c27bc9c33"
       }
     },
-    "source_blood/gameplay/items/garbage.blood": {
+    "source_blood/items/garbage.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3493,7 +3493,7 @@
         "source/items/garbage.h": "817781e7f54d448925b4a2093f13c13dabd96fa3"
       }
     },
-    "source_blood/gameplay/items/garbage_definitions.blood": {
+    "source_blood/items/garbage_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3506,7 +3506,7 @@
         "source/items/garbage_definitions.h": "a8530c5cf39ebfe1b4cfce8ddba6e6ad18043c59"
       }
     },
-    "source_blood/gameplay/items/item_definitions.blood": {
+    "source_blood/items/item_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3519,7 +3519,7 @@
         "source/items/item_definitions.h": "9537640b476b6394340cfd1443e40f67d3a180a5"
       }
     },
-    "source_blood/gameplay/items/items.blood": {
+    "source_blood/items/items.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3532,7 +3532,7 @@
         "source/items/items.h": "172d34f91d031337ea6890897b072a49988dd3f7"
       }
     },
-    "source_blood/gameplay/items/projectile_definitions.blood": {
+    "source_blood/items/projectile_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3545,7 +3545,7 @@
         "source/items/projectile_definitions.h": "2e12bf2df5f631c12eaeeafed995b9cb55d56815"
       }
     },
-    "source_blood/gameplay/items/projectiles.blood": {
+    "source_blood/items/projectiles.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3558,7 +3558,7 @@
         "source/items/projectiles.h": "43eee6e4c62aaecf4423b68f85a6440bda0fa691"
       }
     },
-    "source_blood/gameplay/items/weapon_definitions.blood": {
+    "source_blood/items/weapon_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3571,7 +3571,7 @@
         "source/items/weapon_definitions.h": "b2ec208fb4b7208c01b130c8a4db867b2ae8bbf0"
       }
     },
-    "source_blood/gameplay/items/weapon_interfaces.blood": {
+    "source_blood/items/weapon_interfaces.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3582,7 +3582,7 @@
         "source/items/weapon_interfaces.c": "985b430d2d306ed8a323d4381516d346f2d14b7f"
       }
     },
-    "source_blood/gameplay/items/weapons.blood": {
+    "source_blood/items/weapons.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3595,7 +3595,7 @@
         "source/items/weapons.h": "453210a3761e452a5090e8710995f9d1da31ae9f"
       }
     },
-    "source_blood/gameplay/objects/damage.blood": {
+    "source_blood/objects/damage.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3608,7 +3608,7 @@
         "source/objects/damage.h": "bc3ec10b16bf71d4ef54c47f0986c29c60aba71a"
       }
     },
-    "source_blood/gameplay/objects/damage_effect_definitions.blood": {
+    "source_blood/objects/damage_effect_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3621,7 +3621,7 @@
         "source/objects/damage_effect_definitions.h": "1eb923ed95e2e68a9d329609669a4f82a5d28f1d"
       }
     },
-    "source_blood/gameplay/objects/door_portals.blood": {
+    "source_blood/objects/door_portals.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3634,7 +3634,7 @@
         "source/objects/door_portals.h": "8e9617206536867d8b9086c51391e6121762de27"
       }
     },
-    "source_blood/gameplay/objects/light_definitions.blood": {
+    "source_blood/objects/light_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3647,7 +3647,7 @@
         "source/objects/light_definitions.h": "ea3c0206cfc87403e1faf703d00a2d628e2ccdd0"
       }
     },
-    "source_blood/gameplay/objects/object_definitions.blood": {
+    "source_blood/objects/object_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3660,7 +3660,7 @@
         "source/objects/object_definitions.h": "eb1ff3bdd44618ba52d2d4a8e3213f7971c9251c"
       }
     },
-    "source_blood/gameplay/objects/object_deleted_procs.blood": {
+    "source_blood/objects/object_deleted_procs.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3671,7 +3671,7 @@
         "source/objects/object_deleted_procs.c": "c38242a4868900bb44641fc9c398d4cfec096068"
       }
     },
-    "source_blood/gameplay/objects/object_lights.blood": {
+    "source_blood/objects/object_lights.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3684,7 +3684,7 @@
         "source/objects/object_lights.h": "225e641d69bc15d952a9b59fc997451b12c6c5ab"
       }
     },
-    "source_blood/gameplay/objects/object_shadows.blood": {
+    "source_blood/objects/object_shadows.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3695,7 +3695,7 @@
         "source/objects/object_shadows.c": "c8b30ffe8d59774ea86c428aac0b413ff001989f"
       }
     },
-    "source_blood/gameplay/objects/objects.blood": {
+    "source_blood/objects/objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3708,7 +3708,7 @@
         "source/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674"
       }
     },
-    "source_blood/gameplay/objects/placeholder_definitions.blood": {
+    "source_blood/objects/placeholder_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3721,7 +3721,7 @@
         "source/objects/placeholder_definitions.h": "ecf64c884f9b053d7aa04ab2a9d34c9eb6d4669e"
       }
     },
-    "source_blood/gameplay/objects/scenery.blood": {
+    "source_blood/objects/scenery.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3734,7 +3734,7 @@
         "source/objects/scenery.h": "1a8142730f828a6e914df812217dad56a9fbc999"
       }
     },
-    "source_blood/gameplay/objects/scenery_group.blood": {
+    "source_blood/objects/scenery_group.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3745,7 +3745,7 @@
         "source/objects/scenery_group.c": "ce84376280d3cb220f1018f1d799bdeae53dd999"
       }
     },
-    "source_blood/gameplay/objects/storage/live_objects.blood": {
+    "source_blood/objects/storage/live_objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3764,7 +3764,7 @@
         "source/game/state/live_objects.h": "abf5eaf2b79e285481c7052832f7262a18a1e7ed"
       }
     },
-    "source_blood/gameplay/objects/storage/object_map.blood": {
+    "source_blood/objects/storage/object_map.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3781,7 +3781,7 @@
         "source/memory/data.c": "9b3d337ce5f63cd802cb0c7ba5e003210f1808a9"
       }
     },
-    "source_blood/gameplay/objects/storage/object_types.blood": {
+    "source_blood/objects/storage/object_types.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3794,14 +3794,14 @@
         "source/objects/object_types.h": "39d9931bf73a3ea7dd72379485fa963e04047f3b"
       }
     },
-    "source_blood/gameplay/objects/storage/package.blood": {
+    "source_blood/objects/storage/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/gameplay/objects/storage/placement.blood": {
+    "source_blood/objects/storage/placement.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3814,7 +3814,7 @@
         "source/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674"
       }
     },
-    "source_blood/gameplay/objects/widgets/aleph.blood": {
+    "source_blood/objects/widgets/aleph.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3827,7 +3827,7 @@
         "source/objects/widgets/aleph.h": "d32d136082a0a8d4ffc2242fa62ee9444f9f21aa"
       }
     },
-    "source_blood/gameplay/objects/widgets/antenna.blood": {
+    "source_blood/objects/widgets/antenna.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3840,7 +3840,7 @@
         "source/objects/widgets/antenna.h": "d03308a29426369ffd7b130a847d254832ad887b"
       }
     },
-    "source_blood/gameplay/objects/widgets/antenna_definitions.blood": {
+    "source_blood/objects/widgets/antenna_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3853,7 +3853,7 @@
         "source/objects/widgets/antenna_definitions.h": "5788f773b30eb980e47219b3f1234a9819a54831"
       }
     },
-    "source_blood/gameplay/objects/widgets/cellular_automata.blood": {
+    "source_blood/objects/widgets/cellular_automata.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3866,7 +3866,7 @@
         "source/objects/widgets/cellular_automata.h": "2c0bdfdfeabb61d242454b5ae48463257bdc13bf"
       }
     },
-    "source_blood/gameplay/objects/widgets/cellular_automata2d.blood": {
+    "source_blood/objects/widgets/cellular_automata2d.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3879,7 +3879,7 @@
         "source/objects/widgets/cellular_automata2d.h": "0445d8701cf2a5ff98e1e151af235186df4d92b5"
       }
     },
-    "source_blood/gameplay/objects/widgets/flag_definitions.blood": {
+    "source_blood/objects/widgets/flag_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3892,7 +3892,7 @@
         "source/objects/widgets/flag_definitions.h": "be3c394ee738e2e60633aaeed1be1ee8267fcad9"
       }
     },
-    "source_blood/gameplay/objects/widgets/flags.blood": {
+    "source_blood/objects/widgets/flags.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3905,7 +3905,7 @@
         "source/objects/widgets/flags.h": "ebd0e46ebcd2395a07ce69f4a5f87edc269f1a2a"
       }
     },
-    "source_blood/gameplay/objects/widgets/glow.blood": {
+    "source_blood/objects/widgets/glow.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3918,7 +3918,7 @@
         "source/objects/widgets/glow.h": "9db0cd0b2e806c141b7ae6e05e7f84b9766ccfdc"
       }
     },
-    "source_blood/gameplay/objects/widgets/glow_definitions.blood": {
+    "source_blood/objects/widgets/glow_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3931,7 +3931,7 @@
         "source/objects/widgets/glow_definitions.h": "5e73eba3e22c598607d5ec3e1f73b6694e4372f0"
       }
     },
-    "source_blood/gameplay/objects/widgets/light_volume_definitions.blood": {
+    "source_blood/objects/widgets/light_volume_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3944,7 +3944,7 @@
         "source/objects/widgets/light_volume_definitions.h": "4737f509099b4933c92cc875a7f050ad445455df"
       }
     },
-    "source_blood/gameplay/objects/widgets/light_volumes.blood": {
+    "source_blood/objects/widgets/light_volumes.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3957,7 +3957,7 @@
         "source/objects/widgets/light_volumes.h": "98738bdca1ca8b0623bdcb72ed0ec0c50fbab8a4"
       }
     },
-    "source_blood/gameplay/objects/widgets/lightning.blood": {
+    "source_blood/objects/widgets/lightning.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3970,7 +3970,7 @@
         "source/objects/widgets/lightning.h": "9881a1a493ec7b9039bc26762de64088759587b0"
       }
     },
-    "source_blood/gameplay/objects/widgets/lightning_definitions.blood": {
+    "source_blood/objects/widgets/lightning_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3983,7 +3983,7 @@
         "source/objects/widgets/lightning_definitions.h": "19c16522e11784036df396bc7a0ff3e76d5eaecd"
       }
     },
-    "source_blood/gameplay/objects/widgets/widgets.blood": {
+    "source_blood/objects/widgets/widgets.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -3996,7 +3996,7 @@
         "source/objects/widgets/widgets.h": "d01ff15d7971bdca5f55934f3aab35a198299aaa"
       }
     },
-    "source_blood/gameplay/player_control.blood": {
+    "source_blood/game/player_control.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4007,7 +4007,7 @@
         "source/game/player_control.c": "b29b6f9d85b0722903f43b1f791783099d937b9f"
       }
     },
-    "source_blood/gameplay/player_queues_new.blood": {
+    "source_blood/game/player_queues_new.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4020,7 +4020,7 @@
         "source/game/player_queues_new.h": "8e44e462fcf9fd53fa2c8964cc13cfbd79e9a853"
       }
     },
-    "source_blood/gameplay/player_rumble.blood": {
+    "source_blood/game/player_rumble.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4033,7 +4033,7 @@
         "source/game/player_rumble.h": "bf407f796d0575dfd4ac1a0da2924af72dafcac3"
       }
     },
-    "source_blood/gameplay/player_rumble_definition.blood": {
+    "source_blood/game/player_rumble_definition.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4044,7 +4044,7 @@
         "source/game/player_rumble_definition.c": "42ab622e00fd449376a7c39bad88edaa517d540a"
       }
     },
-    "source_blood/gameplay/players.blood": {
+    "source_blood/game/players.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4057,7 +4057,7 @@
         "source/game/players.h": "9a1c514adc2d028fb67d0f4dd9e04a40788c81d5"
       }
     },
-    "source_blood/gameplay/units/biped_definitions.blood": {
+    "source_blood/units/biped_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4070,7 +4070,7 @@
         "source/units/biped_definitions.h": "e59f8ad146451837bb2415321d57178556d03108"
       }
     },
-    "source_blood/gameplay/units/biped_limp_noodle.blood": {
+    "source_blood/units/biped_limp_noodle.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4083,7 +4083,7 @@
         "source/units/biped_limp_noodle.h": "689f848de0789994ef50408af6848dc75e6e822a"
       }
     },
-    "source_blood/gameplay/units/bipeds.blood": {
+    "source_blood/units/bipeds.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4096,7 +4096,7 @@
         "source/units/bipeds.h": "9e98ef3c4028bfa7b02967e86a55db66107cf5ca"
       }
     },
-    "source_blood/gameplay/units/dialogue_definitions.blood": {
+    "source_blood/units/dialogue_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4109,7 +4109,7 @@
         "source/units/dialogue_definitions.h": "a6b37a4af5600d7fb933672f8918b023b2cebe67"
       }
     },
-    "source_blood/gameplay/units/unit_definitions.blood": {
+    "source_blood/units/unit_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4122,7 +4122,7 @@
         "source/units/unit_definitions.h": "8e167979d1f4dab94f2cd48fd99a151838981bf3"
       }
     },
-    "source_blood/gameplay/units/unit_dialogue.blood": {
+    "source_blood/units/unit_dialogue.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4133,7 +4133,7 @@
         "source/units/unit_dialogue.c": "366fef4e92b840f330224ab297a513b2f1580dec"
       }
     },
-    "source_blood/gameplay/units/unit_scripting_commands.blood": {
+    "source_blood/units/unit_scripting_commands.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4144,7 +4144,7 @@
         "source/units/unit_scripting_commands.c": "c733631a58f9e0c1f2f1079a98a8a055e126c600"
       }
     },
-    "source_blood/gameplay/units/units.blood": {
+    "source_blood/units/units.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4157,7 +4157,7 @@
         "source/units/units.h": "0888bafcfb61a8eeff9c670ff6db1c5382bd8616"
       }
     },
-    "source_blood/gameplay/units/vehicle_definitions.blood": {
+    "source_blood/units/vehicle_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4170,7 +4170,7 @@
         "source/units/vehicle_definitions.h": "f5dae19bb9a65401bc6b7b342deacbceb16802be"
       }
     },
-    "source_blood/gameplay/units/vehicles.blood": {
+    "source_blood/units/vehicles.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4261,7 +4261,7 @@
         "source/main/preview/encounter.h": "fa6b4fdeed5cf9677890a6258067eaafc1b36924"
       }
     },
-    "source_blood/main/preview/preview_main.blood": {
+    "source_blood/main/preview/main.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4272,7 +4272,7 @@
         "source/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222"
       }
     },
-    "source_blood/main/preview/preview_sound.blood": {
+    "source_blood/main/preview/sound.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4285,7 +4285,7 @@
         "source/main/preview/sound.h": "bac09efbbea7a689b7c52341eadccc5d01bdf179"
       }
     },
-    "source_blood/main/preview/preview_world.blood": {
+    "source_blood/main/preview/world.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4309,7 +4309,7 @@
         "source/main/restricted_beta.c": "77ad5050437a6430b055452b5cf0605e36323c34"
       }
     },
-    "source_blood/maps/bsp3d.blood": {
+    "source_blood/physics/bsp3d.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4322,7 +4322,7 @@
         "source/physics/bsp3d.h": "5fbfce5da392c938455c058a70cb670960f42306"
       }
     },
-    "source_blood/maps/scenario/fog_definitions.blood": {
+    "source_blood/scenario/fog_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4335,7 +4335,7 @@
         "source/scenario/fog_definitions.h": "0739ede0169e457038df8c3c60a5cfff1b11509f"
       }
     },
-    "source_blood/maps/scenario/multiplayer_scenario_description.blood": {
+    "source_blood/scenario/multiplayer_scenario_description.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4348,7 +4348,7 @@
         "source/scenario/multiplayer_scenario_description.h": "c436c5f077c1b0c3a8a6faabb912e2afec5a1731"
       }
     },
-    "source_blood/maps/scenario/scenario.blood": {
+    "source_blood/scenario/scenario.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4361,7 +4361,7 @@
         "source/scenario/scenario.h": "35175367f647126db0a765e4df57e4bb0549d3a3"
       }
     },
-    "source_blood/maps/scenario/scenario_definitions.blood": {
+    "source_blood/scenario/scenario_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4374,7 +4374,7 @@
         "source/scenario/scenario_definitions.h": "2ed119493c9dfd9cbdc027093b182016c30f5ce3"
       }
     },
-    "source_blood/maps/scenario/sky_definitions.blood": {
+    "source_blood/scenario/sky_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4387,7 +4387,7 @@
         "source/scenario/sky_definitions.h": "f049c05e686066a97345affc9f4de5d3dd5d4c4a"
       }
     },
-    "source_blood/maps/scenario/wind.blood": {
+    "source_blood/scenario/wind.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4400,7 +4400,7 @@
         "source/scenario/wind.h": "a3d7e28e6327d1943528367f556b7c20bf0ef0e9"
       }
     },
-    "source_blood/maps/scenario/wind_definitions.blood": {
+    "source_blood/scenario/wind_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4413,7 +4413,7 @@
         "source/scenario/wind_definitions.h": "8d5f7c440735e8a8db18f550e48a2b5a590d3d70"
       }
     },
-    "source_blood/maps/sharing/map_share_client.blood": {
+    "source_blood/port/linux/game/map_share_client.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4424,7 +4424,7 @@
         "port/linux/game/map_share_client.c": "bbd224afecd1d9d59f37f92fbbc0059b48c73db8"
       }
     },
-    "source_blood/maps/sharing/map_share_host.blood": {
+    "source_blood/port/linux/game/map_share_host.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4435,7 +4435,7 @@
         "port/linux/game/map_share_host.c": "bfce195a035d4e5ada732710409aa0e1815d118c"
       }
     },
-    "source_blood/maps/sharing/map_share_wire.blood": {
+    "source_blood/port/linux/game/map_share_wire.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4496,7 +4496,7 @@
         "source/models/models.h": "053bcb0f20baafe74d1db38f50f9197b43bcad54"
       }
     },
-    "source_blood/multiplayer/bungie_net/common/64bit_math.blood": {
+    "source_blood/bungie_net/common/64bit_math.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4509,7 +4509,7 @@
         "source/bungie_net/common/64bit_math.h": "7203301a8834bcb3d7cade88df8c015d1551d2f4"
       }
     },
-    "source_blood/multiplayer/bungie_net/common/key_agreement.blood": {
+    "source_blood/bungie_net/common/key_agreement.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4522,7 +4522,7 @@
         "source/bungie_net/common/key_agreement.h": "6654c0a41b32f20a9216731964211dc859c947b0"
       }
     },
-    "source_blood/multiplayer/bungie_net/common/message_encryption.blood": {
+    "source_blood/bungie_net/common/message_encryption.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4535,7 +4535,7 @@
         "source/bungie_net/common/message_encryption.h": "33c635f10f307f204c618a83fbfa516686766603"
       }
     },
-    "source_blood/multiplayer/bungie_net/common/message_header.blood": {
+    "source_blood/bungie_net/common/message_header.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4548,7 +4548,7 @@
         "source/bungie_net/common/message_header.h": "2d9671e60da48cb8d2c8c80f78a0cb9d2ef2591a"
       }
     },
-    "source_blood/multiplayer/bungie_net/common/prime_numbers.blood": {
+    "source_blood/bungie_net/common/prime_numbers.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4561,7 +4561,7 @@
         "source/bungie_net/common/prime_numbers.h": "3adade5368f3e8fd91599e2826e09ad153df5d09"
       }
     },
-    "source_blood/multiplayer/bungie_net/common/public_key_crypt.blood": {
+    "source_blood/bungie_net/common/public_key_crypt.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4574,7 +4574,7 @@
         "source/bungie_net/common/public_key_crypt.h": "e856887ccfa8054ec520bfd12f3977e114afe53f"
       }
     },
-    "source_blood/multiplayer/bungie_net/common/random_numbers.blood": {
+    "source_blood/bungie_net/common/random_numbers.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4587,7 +4587,7 @@
         "source/bungie_net/common/random_numbers.h": "d195b386678006fb56ba40c31bbdba0eb8fc67a7"
       }
     },
-    "source_blood/multiplayer/bungie_net/common/thread_win32.blood": {
+    "source_blood/bungie_net/common/thread_win32.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4598,7 +4598,7 @@
         "source/bungie_net/common/thread_win32.c": "85c724e8a5dba676901b53580c6f4dca624e86c7"
       }
     },
-    "source_blood/multiplayer/bungie_net/network/transport_address.blood": {
+    "source_blood/bungie_net/network/transport_address.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4609,7 +4609,7 @@
         "source/bungie_net/network/transport_address.c": "2bcb8eafca5c7901c8c046058a8556044dbeba67"
       }
     },
-    "source_blood/multiplayer/bungie_net/network/transport_dns_winsock.blood": {
+    "source_blood/bungie_net/network/transport_dns_winsock.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4620,7 +4620,7 @@
         "source/bungie_net/network/transport_dns_winsock.c": "94dd0f7621d53e9daf36d89b959ad11ad46397da"
       }
     },
-    "source_blood/multiplayer/bungie_net/network/transport_endpoint_set_winsock.blood": {
+    "source_blood/bungie_net/network/transport_endpoint_set_winsock.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4631,7 +4631,7 @@
         "source/bungie_net/network/transport_endpoint_set_winsock.c": "1f282f561d4201d8bc58525a9d1b25a8c698875c"
       }
     },
-    "source_blood/multiplayer/bungie_net/network/transport_endpoint_winsock.blood": {
+    "source_blood/bungie_net/network/transport_endpoint_winsock.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4644,7 +4644,7 @@
         "source/bungie_net/network/transport_endpoint_winsock.h": "a16ab12a67b44d98e4e79b2e980b3d23047f96c7"
       }
     },
-    "source_blood/multiplayer/game_modes.blood": {
+    "source_blood/game/game_modes.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4657,7 +4657,7 @@
         "source/game/game_modes.h": "356a063c8c062e4a3e0ac493f0579e5ef64bac67"
       }
     },
-    "source_blood/multiplayer/game_statistics.blood": {
+    "source_blood/game/game_statistics.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4668,7 +4668,7 @@
         "source/game/game_statistics.c": "58d8e7b1c8fac899c12ca772128ac84f145d61d6"
       }
     },
-    "source_blood/multiplayer/native/conduct_rules.blood": {
+    "source_blood/port/linux/game/conduct_rules.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4681,7 +4681,7 @@
         "port/linux/game/conduct_rules.h": "e15e12e4bd85f0608d67cf550b1036e328306a12"
       }
     },
-    "source_blood/multiplayer/native/game_events.blood": {
+    "source_blood/port/linux/game/game_events.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4692,7 +4692,7 @@
         "port/linux/game/game_events.c": "0bfb4acd30939187dfb10e3e1a6734dd85a03374"
       }
     },
-    "source_blood/multiplayer/native/game_stats.blood": {
+    "source_blood/port/linux/game/game_stats.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4703,7 +4703,7 @@
         "port/linux/game/game_stats.c": "729b9dc10bd39a44c5af48d278fd40b6d5da821a"
       }
     },
-    "source_blood/multiplayer/native/gametype_files.blood": {
+    "source_blood/port/linux/game/gametype_files.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4716,7 +4716,7 @@
         "port/linux/game/gametype_files.h": "b0364b3627dad4afcf94223071dccdec9a112e58"
       }
     },
-    "source_blood/multiplayer/native/host_evidence.blood": {
+    "source_blood/port/linux/game/host_evidence.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4729,7 +4729,7 @@
         "port/linux/game/host_evidence.h": "938130c35a729cd630efa11091b961afa79ceb03"
       }
     },
-    "source_blood/multiplayer/native/host_rules.blood": {
+    "source_blood/port/linux/game/host_rules.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4742,7 +4742,7 @@
         "port/linux/game/host_rules.h": "e25d7a6f055b597ff2b01b1f4e37f25abe9b06d7"
       }
     },
-    "source_blood/multiplayer/native/late_join.blood": {
+    "source_blood/port/linux/game/late_join.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4755,7 +4755,7 @@
         "port/linux/game/late_join.h": "3c1f0aabada59480ab57ed20b08100e9a9fae3f7"
       }
     },
-    "source_blood/multiplayer/native/network_actors.blood": {
+    "source_blood/port/linux/game/network_actors.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4766,7 +4766,7 @@
         "port/linux/game/network_actors.c": "530f27507597d2fe72f5e8ed137f56b8e6f2d60f"
       }
     },
-    "source_blood/multiplayer/native/network_coop.blood": {
+    "source_blood/port/linux/game/network_coop.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4779,7 +4779,7 @@
         "port/linux/game/network_coop.h": "16aa61dcbcaeddbe926ad4fe90e39748206bbe2e"
       }
     },
-    "source_blood/multiplayer/native/network_damage.blood": {
+    "source_blood/port/linux/game/network_damage.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4790,7 +4790,7 @@
         "port/linux/game/network_damage.c": "0a2365f4f3d5f7c502101fd0670b13ecf77c0644"
       }
     },
-    "source_blood/multiplayer/native/network_distributed.blood": {
+    "source_blood/port/linux/game/network_distributed.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4803,7 +4803,7 @@
         "port/linux/game/network_distributed.h": "426177948eddccb736c5701e1472ebdbe3b63f77"
       }
     },
-    "source_blood/multiplayer/native/network_game_layout.blood": {
+    "source_blood/port/linux/game/network_game_layout.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4816,7 +4816,7 @@
         "port/linux/game/network_game_layout.h": "18d5056f395398a884f514004e0589d5380571c1"
       }
     },
-    "source_blood/multiplayer/native/network_objects.blood": {
+    "source_blood/port/linux/game/network_objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4827,7 +4827,7 @@
         "port/linux/game/network_objects.c": "18f7f66def876ea5aa96590e7023ed8f66988f03"
       }
     },
-    "source_blood/multiplayer/native/network_rules.blood": {
+    "source_blood/port/linux/game/network_rules.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4840,7 +4840,7 @@
         "port/linux/game/network_rules.h": "21435d14cc9492fbe67ecf6e1aa181770b358f21"
       }
     },
-    "source_blood/multiplayer/native/network_test.blood": {
+    "source_blood/port/linux/game/network_test.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4851,7 +4851,7 @@
         "port/linux/game/network_test.c": "fcba2949d99198e1682df291e21415d9d5b1ad69"
       }
     },
-    "source_blood/multiplayer/native/party_teams.blood": {
+    "source_blood/port/linux/game/party_teams.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4864,7 +4864,7 @@
         "port/linux/game/party_teams.h": "5dbcbfc9eec6989f585cb6a07a2d7d47bcaa26fa"
       }
     },
-    "source_blood/multiplayer/native/stats_log.blood": {
+    "source_blood/port/linux/game/stats_log.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4877,7 +4877,7 @@
         "port/linux/game/stats_log.h": "0652ab03cada8cf9ab95f37888cf9917c176bc39"
       }
     },
-    "source_blood/multiplayer/native/team_change.blood": {
+    "source_blood/port/linux/game/team_change.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4890,7 +4890,7 @@
         "port/linux/game/team_change.h": "ef7daa27c8c6e9290424d31acf2f34eb07072e25"
       }
     },
-    "source_blood/multiplayer/networking/network_client_manager.blood": {
+    "source_blood/networking/network_client_manager.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4903,7 +4903,7 @@
         "source/networking/network_client_manager.h": "9ea5f26624b634f41c831401ed0603bc6b82dd88"
       }
     },
-    "source_blood/multiplayer/networking/network_client_message_handler.blood": {
+    "source_blood/networking/network_client_message_handler.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4916,7 +4916,7 @@
         "source/networking/network_client_message_handler.h": "00b600b75d244ba78675fb6c0ae6d6c89bb94c44"
       }
     },
-    "source_blood/multiplayer/networking/network_connection.blood": {
+    "source_blood/networking/network_connection.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4929,7 +4929,7 @@
         "source/networking/network_connection.h": "f8a7e8518ee6e2d610b22dcea269e3ae90b382fd"
       }
     },
-    "source_blood/multiplayer/networking/network_game_globals.blood": {
+    "source_blood/networking/network_game_globals.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4942,7 +4942,7 @@
         "source/networking/network_game_globals.h": "92d4496d0e67a99841fd4a07479f78141e9d45c5"
       }
     },
-    "source_blood/multiplayer/networking/network_game_manager.blood": {
+    "source_blood/networking/network_game_manager.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4955,7 +4955,7 @@
         "source/networking/network_game_manager.h": "0773b63815824e5fc8c146ac36f7ae7347b36e2a"
       }
     },
-    "source_blood/multiplayer/networking/network_game_preferences.blood": {
+    "source_blood/networking/network_game_preferences.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4966,7 +4966,7 @@
         "source/networking/network_game_preferences.c": "0d62d81755b95e5822d3fd916508cc3a8c38baf5"
       }
     },
-    "source_blood/multiplayer/networking/network_game_ui.blood": {
+    "source_blood/networking/network_game_ui.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4979,7 +4979,7 @@
         "source/networking/network_game_ui.h": "31fa4520439f0112681674997807540addfbce3b"
       }
     },
-    "source_blood/multiplayer/networking/network_messages.blood": {
+    "source_blood/networking/network_messages.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -4992,7 +4992,7 @@
         "source/networking/network_messages.h": "3bae6faeb7b510338e8f926b2bc4c8301f993fad"
       }
     },
-    "source_blood/multiplayer/networking/network_server_manager.blood": {
+    "source_blood/networking/network_server_manager.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5005,7 +5005,7 @@
         "source/networking/network_server_manager.h": "264440110da5b3911d33a61c09d28a708241f725"
       }
     },
-    "source_blood/multiplayer/networking/network_server_message_handler.blood": {
+    "source_blood/networking/network_server_message_handler.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5018,7 +5018,7 @@
         "source/networking/network_server_message_handler.h": "e0c8e0ad988e45aaef06e0184224b7bf47265918"
       }
     },
-    "source_blood/multiplayer/networking/telnet_console.blood": {
+    "source_blood/networking/telnet_console.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5031,7 +5031,7 @@
         "source/networking/telnet_console.h": "bfe28fcac7a50d7caf4839ef9c255e0b000ae952"
       }
     },
-    "source_blood/multiplayer/saved films/saved_films.blood": {
+    "source_blood/saved films/saved_films.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5577,14 +5577,14 @@
         "source/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
       }
     },
-    "source_blood/sound/classes/package.blood": {
+    "source_blood/sound/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/sound/classes/sound_classes.blood": {
+    "source_blood/sound/sound_classes.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5597,7 +5597,7 @@
         "source/sound/sound_classes.h": "9419a79fb5c8c0ef745343aa5243b670dda36105"
       }
     },
-    "source_blood/sound/classes/voice_admission.blood": {
+    "source_blood/sound/voice_admission.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "migration": {
@@ -5791,7 +5791,7 @@
         "source/sound/sound_scenery_group.c": "e68ba004380e93c7e867a175a2f044a5fdd8e1bb"
       }
     },
-    "source_blood/state/map_arrays.blood": {
+    "source_blood/game/state/map_arrays.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5802,7 +5802,7 @@
         "source/game/state/map_arrays.c": "e40f41fa1761f9ea27b851709293c34e274556eb"
       }
     },
-    "source_blood/state/script_frames.blood": {
+    "source_blood/game/state/script_frames.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5815,7 +5815,7 @@
         "source/game/state/script_frames.h": "d8156a8f21c1afcd246df4b9cf30ec1d9004b2e0"
       }
     },
-    "source_blood/state/simulation_clock.blood": {
+    "source_blood/game/state/simulation_clock.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -5828,7 +5828,7 @@
         "source/game/state/simulation_clock.h": "c76475794f6878bcbc5e827bf0a4e61060a58a97"
       }
     },
-    "source_blood/state/simulation_pools.blood": {
+    "source_blood/game/state/simulation_pools.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6024,7 +6024,7 @@
         "source/structures/structures.h": "054bfefe4043463084888f251badac1848877dea"
       }
     },
-    "source_blood/tags/files.blood": {
+    "source_blood/tag_files/files.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6037,7 +6037,7 @@
         "source/tag_files/files.h": "04c88c164aed72152a40f484f542d9374f473e2b"
       }
     },
-    "source_blood/tags/files_windows.blood": {
+    "source_blood/tag_files/files_windows.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6050,14 +6050,14 @@
         "source/tag_files/files.h": "04c88c164aed72152a40f484f542d9374f473e2b"
       }
     },
-    "source_blood/tags/package.blood": {
+    "source_blood/tag_files/package.blood": {
       "kind": "package",
       "status": "package",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/tags/schema/tag_schema.blood": {
+    "source_blood/tag_files/schema/tag_schema.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6068,7 +6068,7 @@
         "port/linux/game/tag_schema.h": "3dbcd606babdac87dfe8c76173c818c0fb4b5aca"
       }
     },
-    "source_blood/tags/schema/tag_schema_collision.blood": {
+    "source_blood/tag_files/schema/tag_schema_collision.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6079,7 +6079,7 @@
         "port/linux/game/tag_schema_collision.c": "354fe1686f86ee1d6afa9372fe57dd0b23a4d770"
       }
     },
-    "source_blood/tags/schema/tag_schema_effects.blood": {
+    "source_blood/tag_files/schema/tag_schema_effects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6090,7 +6090,7 @@
         "port/linux/game/tag_schema_effects.c": "1a478f92cd9a709bcbc1f457c9a13ead4cfca81e"
       }
     },
-    "source_blood/tags/schema/tag_schema_groups.blood": {
+    "source_blood/tag_files/schema/tag_schema_groups.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6101,7 +6101,7 @@
         "port/linux/game/tag_schema_groups.c": "369eda3ededf072ed60ff460f51ad973b1dcc3b7"
       }
     },
-    "source_blood/tags/schema/tag_schema_models.blood": {
+    "source_blood/tag_files/schema/tag_schema_models.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6112,7 +6112,7 @@
         "port/linux/game/tag_schema_models.c": "a74868e2651ca06362934127063d97cd6761dd4a"
       }
     },
-    "source_blood/tags/schema/tag_schema_objects.blood": {
+    "source_blood/tag_files/schema/tag_schema_objects.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6123,7 +6123,7 @@
         "port/linux/game/tag_schema_objects.c": "569731c374befaf1bcb7d0dae0bdf5aa7870cd6e"
       }
     },
-    "source_blood/tags/schema/tag_schema_opensauce.blood": {
+    "source_blood/tag_files/schema/tag_schema_opensauce.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6134,7 +6134,7 @@
         "port/linux/game/tag_schema_opensauce.c": "40393d386d79c94d761424159744658df34a8bd2"
       }
     },
-    "source_blood/tags/schema/tag_schema_pc.blood": {
+    "source_blood/tag_files/schema/tag_schema_pc.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6145,14 +6145,14 @@
         "port/linux/game/tag_schema_pc.c": "cb2fc3354907bbe0ebc4c40ff11964dd5e4024fe"
       }
     },
-    "source_blood/tags/schema/tag_schema_pc_tables.blood": {
+    "source_blood/tag_files/schema/tag_schema_pc_tables.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/tags/schema/tag_schema_render.blood": {
+    "source_blood/tag_files/schema/tag_schema_render.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6163,7 +6163,7 @@
         "port/linux/game/tag_schema_render.c": "a8dae03c6fbae0e4d07016f36fcf01ae67de20f4"
       }
     },
-    "source_blood/tags/schema/tag_schema_scenario.blood": {
+    "source_blood/tag_files/schema/tag_schema_scenario.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6174,14 +6174,14 @@
         "port/linux/game/tag_schema_scenario.c": "7fa48b67e6e2b0929946952cc09bfe7d4a370154"
       }
     },
-    "source_blood/tags/schema/tag_schema_xbox_tables.blood": {
+    "source_blood/tag_files/schema/tag_schema_xbox_tables.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/tags/tag_files.blood": {
+    "source_blood/tag_files/tag_files.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6194,7 +6194,7 @@
         "source/tag_files/tag_files.h": "ab1581861a79434da0ca2640d8c0d41287984acf"
       }
     },
-    "source_blood/tags/tag_files_xbox.blood": {
+    "source_blood/tag_files/tag_files_xbox.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6205,7 +6205,7 @@
         "source/tag_files/tag_files_xbox.c": "1935c7db40e96e4dfa14ba687ff61c614ed93518"
       }
     },
-    "source_blood/tags/tag_groups.blood": {
+    "source_blood/tag_files/tag_groups.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6218,7 +6218,7 @@
         "source/tag_files/tag_groups.h": "ea3ffc63db87114d262ee14ecf256792c5b3434c"
       }
     },
-    "source_blood/tags/tag_runtime.blood": {
+    "source_blood/tag_files/tag_runtime.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6229,7 +6229,7 @@
         "source/tag_files/tag_groups.c": "b56cb51c2d50739eca18c2fe69cfae6cf6c2c8b9"
       }
     },
-    "source_blood/tags/validation/tag_validate.blood": {
+    "source_blood/tag_files/validation/tag_validate.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6240,7 +6240,7 @@
         "port/linux/game/tag_validate.c": "67634deaaae987e0fce333aabaa535d43f548a7d"
       }
     },
-    "source_blood/tags/validation/tag_validate_report.blood": {
+    "source_blood/tag_files/validation/tag_validate_report.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6251,7 +6251,7 @@
         "port/linux/game/tag_validate_report.c": "e3745f1aa03cf98333f645f696aec3a093989fd0"
       }
     },
-    "source_blood/ui/attract_mode.blood": {
+    "source_blood/interface/attract_mode.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6264,7 +6264,7 @@
         "source/interface/attract_mode.h": "5ea7f93bb64a79b34a01ba78cb6c1aaf4009ef17"
       }
     },
-    "source_blood/ui/event_manager.blood": {
+    "source_blood/interface/event_manager.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6277,7 +6277,7 @@
         "source/interface/event_manager.h": "33805664fa6e5c3f138e638bfe8abc349b2fc399"
       }
     },
-    "source_blood/ui/first_person_weapons.blood": {
+    "source_blood/interface/first_person_weapons.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6290,7 +6290,7 @@
         "source/interface/first_person_weapons.h": "f5b4179d040c0e5e7ccbcc00e7fe9034f77986f2"
       }
     },
-    "source_blood/ui/hud.blood": {
+    "source_blood/interface/hud.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6303,7 +6303,7 @@
         "source/interface/hud.h": "6af7f9202a5556fe98a5bc090e30894cfb7b4bd7"
       }
     },
-    "source_blood/ui/hud_definitions.blood": {
+    "source_blood/interface/hud_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6316,7 +6316,7 @@
         "source/interface/hud_definitions.h": "92090ee672912771fd6bac06fc9ed1c7be4ed85a"
       }
     },
-    "source_blood/ui/hud_draw.blood": {
+    "source_blood/interface/hud_draw.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6329,7 +6329,7 @@
         "source/interface/hud_draw.h": "dd276bb1c7909b10d5dc7b9d1d30b6a05b2615cf"
       }
     },
-    "source_blood/ui/hud_messaging.blood": {
+    "source_blood/interface/hud_messaging.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6342,7 +6342,7 @@
         "source/interface/hud_messaging.h": "ef948f3ddbcc863f5e3d74f7287d5cc95662463f"
       }
     },
-    "source_blood/ui/hud_messaging_definitions.blood": {
+    "source_blood/interface/hud_messaging_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6355,7 +6355,7 @@
         "source/interface/hud_messaging_definitions.h": "3d766085a190aa6100654cac64c2c6c753bf4f37"
       }
     },
-    "source_blood/ui/hud_nav_points.blood": {
+    "source_blood/interface/hud_nav_points.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6366,7 +6366,7 @@
         "source/interface/hud_nav_points.c": "b8c527ecfbdf57671566482c677431e9d443d015"
       }
     },
-    "source_blood/ui/hud_sounds.blood": {
+    "source_blood/interface/hud_sounds.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6377,7 +6377,7 @@
         "source/interface/hud_sounds.c": "57f1b5a464c003fee21e3c61a828eefee35ae0d6"
       }
     },
-    "source_blood/ui/hud_unit.blood": {
+    "source_blood/interface/hud_unit.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6390,7 +6390,7 @@
         "source/interface/hud_unit.h": "63a95b0b17cc873ce79c6512ecadecdecbaeb564"
       }
     },
-    "source_blood/ui/hud_weapon.blood": {
+    "source_blood/interface/hud_weapon.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6403,7 +6403,7 @@
         "source/interface/hud_weapon.h": "5d353dbd39079088f1a65f4cffc3011cb1c9f634"
       }
     },
-    "source_blood/ui/interface.blood": {
+    "source_blood/interface/interface.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6416,7 +6416,7 @@
         "source/interface/interface.h": "17dcf912f6d77b5430728093e2cb169bccc1190e"
       }
     },
-    "source_blood/ui/interface_panels.blood": {
+    "source_blood/interface/interface_panels.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6429,7 +6429,7 @@
         "source/interface/interface_panels.h": "dee43d2fe6e73cc959b28d2d9b90ce19a848c1a9"
       }
     },
-    "source_blood/ui/inventory_displays.blood": {
+    "source_blood/interface/inventory_displays.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6442,7 +6442,7 @@
         "source/interface/inventory_displays.h": "de1988546d7ca7d96d6b29c05b0577c7d0a65c96"
       }
     },
-    "source_blood/ui/marketing_and_strategic_business_development.blood": {
+    "source_blood/interface/marketing_and_strategic_business_development.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6455,7 +6455,7 @@
         "source/interface/marketing_and_strategic_business_development.h": "99b038da86f510973ee5a5d915b473b9e4fdbe27"
       }
     },
-    "source_blood/ui/meter_definitions.blood": {
+    "source_blood/interface/meter_definitions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6468,7 +6468,7 @@
         "source/interface/meter_definitions.h": "8dbd1846d32be709184b3b7e945ad9f91b3e0d21"
       }
     },
-    "source_blood/ui/meters.blood": {
+    "source_blood/interface/meters.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6479,7 +6479,7 @@
         "source/interface/meters.c": "8367a4d9b46354662eae3c59023f6af8ec539c58"
       }
     },
-    "source_blood/ui/missing_maps_screen.blood": {
+    "source_blood/interface/missing_maps_screen.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6492,7 +6492,7 @@
         "source/interface/missing_maps_screen.h": "c7fdbec944be64343033f599b2e98a3508d5f8ef"
       }
     },
-    "source_blood/ui/motion_sensor.blood": {
+    "source_blood/interface/motion_sensor.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6505,7 +6505,7 @@
         "source/interface/motion_sensor.h": "a3a67ae551ab286c32b1af84cec390b8bc457fc0"
       }
     },
-    "source_blood/ui/native/browser_screen.blood": {
+    "source_blood/port/linux/game/browser_screen.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6516,7 +6516,7 @@
         "port/linux/game/browser_screen.c": "235b6c4a2dde4957507cf87d3d16d0f4487fa0e6"
       }
     },
-    "source_blood/ui/native/chat.blood": {
+    "source_blood/port/linux/game/chat.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6529,7 +6529,7 @@
         "port/linux/game/chat.h": "6a6b04bc1ee3d77254cd089f703495cd1995cc83"
       }
     },
-    "source_blood/ui/native/console_shell.blood": {
+    "source_blood/port/linux/game/console_shell.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6542,7 +6542,7 @@
         "port/linux/game/console_shell.h": "3fabd23eaec709880c42c55ff5e2f1fbb45494e4"
       }
     },
-    "source_blood/ui/native/controls_screen.blood": {
+    "source_blood/port/linux/game/controls_screen.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6553,7 +6553,7 @@
         "port/linux/game/controls_screen.c": "56d6694f00805f9638a9aa5fda2775189be62390"
       }
     },
-    "source_blood/ui/native/direct_join.blood": {
+    "source_blood/port/linux/game/direct_join.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6566,7 +6566,7 @@
         "port/linux/game/direct_join.h": "d908df610cdf406a24b2423aea071a128d479f7d"
       }
     },
-    "source_blood/ui/native/duct_tape_logo.blood": {
+    "source_blood/port/linux/game/duct_tape_logo.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6579,7 +6579,7 @@
         "port/linux/game/duct_tape_logo.h": "6f33259d0109a0acedcffd4a2dace6c55d913ea0"
       }
     },
-    "source_blood/ui/native/guide.blood": {
+    "source_blood/port/linux/game/guide.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6592,7 +6592,7 @@
         "port/linux/game/guide.h": "7062665e9482d2fbd71c848788e5a1905a894a3d"
       }
     },
-    "source_blood/ui/native/guide_logs.blood": {
+    "source_blood/port/linux/game/guide_logs.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6605,7 +6605,7 @@
         "port/linux/game/guide_logs.h": "b4021a2f8b337f6f8df49e1524a3b0dcc9d0c997"
       }
     },
-    "source_blood/ui/native/guide_record.blood": {
+    "source_blood/port/linux/game/guide_record.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6618,7 +6618,7 @@
         "port/linux/game/guide_record.h": "e183b3cc43a4223b0b82e81b6215bcf6641b2d06"
       }
     },
-    "source_blood/ui/native/guide_workshop.blood": {
+    "source_blood/port/linux/game/guide_workshop.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6631,7 +6631,7 @@
         "port/linux/game/guide_workshop.h": "bde2830a5715d8d1aa3bdb7e39d4bb05e0f6fa18"
       }
     },
-    "source_blood/ui/native/halt_screen.blood": {
+    "source_blood/port/linux/game/halt_screen.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6644,7 +6644,7 @@
         "port/linux/game/halt_screen.h": "b7ec22058e2b61ed83eedf660390a18ce1f3fae4"
       }
     },
-    "source_blood/ui/native/hud_buttons.blood": {
+    "source_blood/port/linux/game/hud_buttons.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6657,7 +6657,7 @@
         "port/linux/game/hud_buttons.h": "cc5137d6e0e5f698eb883342174c25e82ff77aca"
       }
     },
-    "source_blood/ui/native/hud_hires_tags.blood": {
+    "source_blood/port/linux/game/hud_hires_tags.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6668,7 +6668,7 @@
         "port/linux/game/hud_hires_tags.c": "c1a367b1dfd89e73c67f100d11be15f41ce57ead"
       }
     },
-    "source_blood/ui/native/invite_prompt.blood": {
+    "source_blood/port/linux/game/invite_prompt.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6679,7 +6679,7 @@
         "port/linux/game/invite_prompt.c": "6a41932565d3066a96979c742524c43e8951961e"
       }
     },
-    "source_blood/ui/native/latency_meter.blood": {
+    "source_blood/port/linux/game/latency_meter.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6692,7 +6692,7 @@
         "port/linux/game/latency_meter.h": "57180317f1d68733b9ab4aff6e6a1ece5ba7f470"
       }
     },
-    "source_blood/ui/native/loading_picture.blood": {
+    "source_blood/port/linux/game/loading_picture.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6705,7 +6705,7 @@
         "port/linux/game/loading_picture.h": "4846a3342e6583a8f74f6b0750daf955c74f5deb"
       }
     },
-    "source_blood/ui/native/loading_screen.blood": {
+    "source_blood/port/linux/game/loading_screen.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6718,7 +6718,7 @@
         "port/linux/game/loading_screen.h": "7ce1d452fc34af35f9b6f2fee50164b2cef1cc2e"
       }
     },
-    "source_blood/ui/native/lobby_screen.blood": {
+    "source_blood/port/linux/game/lobby_screen.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6731,7 +6731,7 @@
         "port/linux/game/lobby_screen.h": "7d14664bcf9c93de93d8b1e9a98e560e906f67fd"
       }
     },
-    "source_blood/ui/native/medal_hud.blood": {
+    "source_blood/port/linux/game/medal_hud.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6744,7 +6744,7 @@
         "port/linux/game/medal_hud.h": "a187c747415b95918925e54444430d9f70fc2d98"
       }
     },
-    "source_blood/ui/native/menu_functions.blood": {
+    "source_blood/port/linux/game/menu_functions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6755,7 +6755,7 @@
         "port/linux/game/menu_functions.c": "02463141b3c6884a6a0a5d04575a7cdcae147cf2"
       }
     },
-    "source_blood/ui/native/menu_style.blood": {
+    "source_blood/port/linux/game/menu_style.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6766,7 +6766,7 @@
         "port/linux/game/menu_style.c": "1ac6228d39b556aa8d29b7c5489184bc29f0a84d"
       }
     },
-    "source_blood/ui/native/menu_tags.blood": {
+    "source_blood/port/linux/game/menu_tags.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6777,7 +6777,7 @@
         "port/linux/game/menu_tags.c": "8791a280388fb27f246c063518601563426981de"
       }
     },
-    "source_blood/ui/native/moderation_screen.blood": {
+    "source_blood/port/linux/game/moderation_screen.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6788,7 +6788,7 @@
         "port/linux/game/moderation_screen.c": "c946ce1e00a4854a36e4a0a906b1bc6dcd72cb7e"
       }
     },
-    "source_blood/ui/native/opence_welcome.blood": {
+    "source_blood/port/linux/game/opence_welcome.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6801,7 +6801,7 @@
         "port/linux/game/opence_welcome.h": "09e26e5fd5b03410cb972cf9eaf22ea2613a819a"
       }
     },
-    "source_blood/ui/native/powerup_timers.blood": {
+    "source_blood/port/linux/game/powerup_timers.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6814,7 +6814,7 @@
         "port/linux/game/powerup_timers.h": "d2d21d2944fb56b3c2f8febfab6b1f9bf99ed852"
       }
     },
-    "source_blood/ui/native/profile_names.blood": {
+    "source_blood/port/linux/game/profile_names.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6825,7 +6825,7 @@
         "port/linux/game/profile_names.c": "579f82a4fa98854b47df05084ddabe1818d8b25a"
       }
     },
-    "source_blood/ui/native/profile_screen.blood": {
+    "source_blood/port/linux/game/profile_screen.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6836,7 +6836,7 @@
         "port/linux/game/profile_screen.c": "d9323935f0e4ec1d10b76d296d21da6839a5b05e"
       }
     },
-    "source_blood/ui/native/server_browser.blood": {
+    "source_blood/port/linux/game/server_browser.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6847,7 +6847,7 @@
         "port/linux/game/server_browser.c": "bc0bc8dbd44aad01392b276d08d8efb18fb6c67b"
       }
     },
-    "source_blood/ui/native/ui_map_list.blood": {
+    "source_blood/port/linux/game/ui_map_list.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6858,7 +6858,7 @@
         "port/linux/game/ui_map_list.c": "43662238e8086f8eee63ab208a4565f66013a972"
       }
     },
-    "source_blood/ui/overhead_map.blood": {
+    "source_blood/interface/overhead_map.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6869,7 +6869,7 @@
         "source/interface/overhead_map.c": "67081fdf5182c21653daf965ba35d94201164e7d"
       }
     },
-    "source_blood/ui/player_ui.blood": {
+    "source_blood/interface/player_ui.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6882,7 +6882,7 @@
         "source/interface/player_ui.h": "bc200e0a2e6cc099b3a6969c4d61a8b2c87ca374"
       }
     },
-    "source_blood/ui/progress_bar.blood": {
+    "source_blood/interface/progress_bar.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6895,7 +6895,7 @@
         "source/interface/progress_bar.h": "819f508fa738089a801730532118a5694e66a5c9"
       }
     },
-    "source_blood/ui/terminal.blood": {
+    "source_blood/interface/terminal.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6908,7 +6908,7 @@
         "source/interface/terminal.h": "26acec07e5b703528c5be25c2cab022a885f7f64"
       }
     },
-    "source_blood/ui/ui_widget.blood": {
+    "source_blood/interface/ui_widget.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6921,7 +6921,7 @@
         "source/interface/ui_widget.h": "bb0c2ac62a433f851e44940cae92c6b60c91389f"
       }
     },
-    "source_blood/ui/ui_widget_event_handler_functions.blood": {
+    "source_blood/interface/ui_widget_event_handler_functions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6934,7 +6934,7 @@
         "source/interface/ui_widget_event_handler_functions.h": "f425ccf972b0423e005634cbc805610b34fa8ce7"
       }
     },
-    "source_blood/ui/ui_widget_game_data_input_functions.blood": {
+    "source_blood/interface/ui_widget_game_data_input_functions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6947,7 +6947,7 @@
         "source/interface/ui_widget_game_data_input_functions.h": "edb8956f5432b19548a60dbcb12b67e0f5bb3908"
       }
     },
-    "source_blood/ui/ui_widget_group.blood": {
+    "source_blood/interface/ui_widget_group.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6960,7 +6960,7 @@
         "source/interface/ui_widget_group.h": "6d2b511f95b42234238f241d8734129d4f84daf4"
       }
     },
-    "source_blood/ui/ui_widget_text_search_and_replace_functions.blood": {
+    "source_blood/interface/ui_widget_text_search_and_replace_functions.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6973,7 +6973,7 @@
         "source/interface/ui_widget_text_search_and_replace_functions.h": "1bbd348f9df7a2ceccbdf34721fad654357f56a0"
       }
     },
-    "source_blood/ui/unit_hud_interface_definition.blood": {
+    "source_blood/interface/unit_hud_interface_definition.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6986,7 +6986,7 @@
         "source/interface/unit_hud_interface_definition.h": "c5b5da05ccb47c1dcf2aa29806085494628f2e50"
       }
     },
-    "source_blood/ui/virtual_keyboard.blood": {
+    "source_blood/interface/virtual_keyboard.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -6999,7 +6999,7 @@
         "source/interface/virtual_keyboard.h": "8f824a4c70e7545d8e695aa4256f0fdf2ab8391a"
       }
     },
-    "source_blood/ui/weapon_hud_interface_definition.blood": {
+    "source_blood/interface/weapon_hud_interface_definition.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7086,7 +7086,7 @@
         "engine/platform/glb.c": "c7c7e7d84cd442447a00a0faf8e410d90dad3236"
       }
     },
-    "source_blood/multiplayer/game_engine_bomb.blood": {
+    "source_blood/game/game_engine_bomb.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7097,7 +7097,7 @@
         "source/game/game_engine_bomb.c": "3eff5b6a7872f46b0790fb6b5f454168c603df12"
       }
     },
-    "source_blood/multiplayer/game_engine_ctf.blood": {
+    "source_blood/game/game_engine_ctf.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7108,7 +7108,7 @@
         "source/game/game_engine_ctf.c": "69963d0a6dce1b9bba9f56845281c9723008a973"
       }
     },
-    "source_blood/multiplayer/game_engine_defend.blood": {
+    "source_blood/game/game_engine_defend.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7119,7 +7119,7 @@
         "source/game/game_engine_defend.c": "381fced1172c4b30f4399806907ca82a79658b9f"
       }
     },
-    "source_blood/multiplayer/game_engine_king.blood": {
+    "source_blood/game/game_engine_king.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7132,7 +7132,7 @@
         "source/game/game_engine_king.h": "8aeef97b6c538ed0a2cbf092a6689f31945bd214"
       }
     },
-    "source_blood/multiplayer/game_engine_list.blood": {
+    "source_blood/game/game_engine_list.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7145,7 +7145,7 @@
         "source/game/game_engine_list.h": "ce886b2c73c5721725d82bc16b5bee91ed2f4b42"
       }
     },
-    "source_blood/multiplayer/game_engine_multiplayer_sounds.blood": {
+    "source_blood/game/game_engine_multiplayer_sounds.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7156,7 +7156,7 @@
         "source/game/game_engine_multiplayer_sounds.c": "4478942c27dd83e63a42ec79565d1e2d6b48a7f2"
       }
     },
-    "source_blood/multiplayer/game_engine_oddball.blood": {
+    "source_blood/game/game_engine_oddball.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7167,7 +7167,7 @@
         "source/game/game_engine_oddball.c": "bbac9a7c16f4520232092a08b85c137af7e43879"
       }
     },
-    "source_blood/multiplayer/game_engine_race.blood": {
+    "source_blood/game/game_engine_race.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7180,7 +7180,7 @@
         "source/game/game_engine_race.h": "63d2d471bdfe878be7a715abc1813f80cdfdecf0"
       }
     },
-    "source_blood/multiplayer/game_engine_slayer.blood": {
+    "source_blood/game/game_engine_slayer.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7193,7 +7193,7 @@
         "source/game/game_engine_slayer.h": "d2685ac4d2ee86860443a2037e65ebf5d556ce8d"
       }
     },
-    "source_blood/multiplayer/game_engine_stub.blood": {
+    "source_blood/game/game_engine_stub.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7204,7 +7204,7 @@
         "source/game/game_engine_stub.c": "5cf237832db25df31a7a41433c63af90f319ee53"
       }
     },
-    "source_blood/multiplayer/game_engine_terminator.blood": {
+    "source_blood/game/game_engine_terminator.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
@@ -7222,14 +7222,14 @@
       "reference": [],
       "pins": {}
     },
-    "source_blood/assets/media/v5/scene_direct.blood": {
+    "source_blood/port/linux/game/v5/scene_direct.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
       "c_reference": [],
       "reference": [],
       "pins": {}
     },
-    "source_blood/multiplayer/game_engine.blood": {
+    "source_blood/game/game_engine.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
