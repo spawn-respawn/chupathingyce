@@ -1,0 +1,19 @@
+namespace chupa.halo
+
+// profile.c accepts a signed 64-bit counter but stores its low 32 bits in
+// the current frame. Preserve the public ProfileState layout.
+pub fn profile_rasterizer_stats(mut state: ProfileState, gpu_time: f32,
+                                 pushbuffer_size: i64) -> ProfileState {
+    state.rasterizer_gpu_seconds = gpu_time
+    state.rasterizer_pushbuffer_size = pushbuffer_size & 0xffffffffi64
+    state
+}
+
+test "rasterizer stats keep the Xbox frame counter width" {
+    let state = profile_initialize(1000, true)
+    let sample = profile_rasterizer_stats(mut state, 0.5f32, 0x100000011)
+    assert sample.rasterizer_gpu_seconds == 0.5f32
+    assert sample.rasterizer_pushbuffer_size == 17
+    let wrapped = profile_rasterizer_stats(mut state, 0.0f32, -1)
+    assert wrapped.rasterizer_pushbuffer_size == 0xffffffff
+}

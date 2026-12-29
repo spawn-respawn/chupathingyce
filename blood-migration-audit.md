@@ -1,12 +1,28 @@
 # Blood migration source/port audit
 
-Compared code-like files by relative path and basename, accepting any destination extension (for example `.c` → `.blood`). Excluded known third-party/vendor directories; deferred Stubbs, Ark, Android, Windows, iOS, Halo 2, and Halo 3 paths/files. C files were processed by `tools/c_to_blood_draft.py`; generated drafts are not completed migrations. This is a conservative path audit: renamed or relocated Blood files may be false positives.
+Live exact-path inventory of code-like files. Matching ignores the extension (for example `.c` → `.blood`) but requires the same relative path and basename. Excluded third-party/vendor trees and deferred Stubbs, Ark, Android, Windows, iOS, Halo 2, Halo 3, plus Windows-specific CSeries units. Exact-path gaps may be header/inline units or renamed modules, not necessarily missing implementation.
+
+## Remaining `TODO` markers in Blood files
+
+Recounted from the current `*.blood` files using literal, case-sensitive `TODO` occurrences (not unique TODO comments or unfinished functions). This replaces the prior generated-draft-only estimate, which did not match the current file contents.
+
+- `source_blood/`: **0 markers**
+
+- `port_blood/`: **40,863 markers in 399 files**
+  - `linux/`: 36,941 markers in 326 files
+  - `macos/`: 1,807 markers in 23 files
+  - `android/`: 1,067 markers in 21 files
+  - `console/`: 531 markers in 14 files
+  - `windows/`: 479 markers in 13 files
+  - `ios/`: 38 markers in 2 files
+
+The `source_blood/cseries`, `port_blood/unix` and `port_blood/tools` trees have no remaining `TODO` markers.
 
 ## `source/` → `source_blood/`
 
-- Source code-like files checked: **908**
-- Exact relative-path stem present in Blood tree: **793**
-- No exact-path counterpart: **115**
+- Source code-like files checked: **905**
+- Exact relative-path stem present in Blood tree: **796**
+- No exact-path counterpart: **109**
 - No-counterpart counts by top-level directory:
   - `rasterizer/`: 17
   - `game/`: 12
@@ -14,7 +30,6 @@ Compared code-like files by relative path and basename, accepting any destinatio
   - `objects/`: 7
   - `hs/`: 7
   - `ai/`: 6
-  - `cseries/`: 5
   - `bungie_net/`: 5
   - `structures/`: 4
   - `physics/`: 4
@@ -35,7 +50,6 @@ Compared code-like files by relative path and basename, accepting any destinatio
   - `strings/`: 1
   - `extensions/`: 1
   - `text/`: 1
-  - `tool/`: 1
   - `features/`: 1
 
 ### Files without exact-path counterpart
@@ -100,11 +114,6 @@ Compared code-like files by relative path and basename, accepting any destinatio
 - `source/units/unit_control_data.h`
 - `source/scenario/structure_bsp_procs.h`
 - `source/scenario/scenario_placement.h`
-- `source/cseries/profile_rasterizer.h`
-- `source/cseries/xbox_address.h`
-- `source/cseries/platform.h`
-- `source/cseries/build_number.h`
-- `source/cseries/frame_profile.h`
 - `source/ai/actor_placement.h`
 - `source/ai/ai_debug_scripting.h`
 - `source/ai/actor_type_definitions.h`
@@ -134,7 +143,6 @@ Compared code-like files by relative path and basename, accepting any destinatio
 - `source/main/d3d_intimacy.cpp`
 - `source/sound/platform_sound.h`
 - `source/sound/sound_dsound.h`
-- `source/tool/intermediate_geometry.h`
 - `source/devices/device_group.h`
 - `source/devices/device_group_store.h`
 - `source/devices/device_group_definition.h`
@@ -158,15 +166,14 @@ Compared code-like files by relative path and basename, accepting any destinatio
 
 ## `port/` → `port_blood/`
 
-- Source code-like files checked: **1133**
-- Exact relative-path stem present in Blood tree: **829**
-- No exact-path counterpart: **304**
+- Source code-like files checked: **1,133**
+- Exact relative-path stem present in Blood tree: **831**
+- No exact-path counterpart: **302**
 - No-counterpart counts by top-level directory:
   - `linux/`: 231
   - `macos/`: 40
   - `include/`: 17
   - `console/`: 14
-  - `unix/`: 2
 
 ### Files without exact-path counterpart
 
@@ -416,8 +423,6 @@ Compared code-like files by relative path and basename, accepting any destinatio
 - `port/linux/game/v5/v5_tags.h`
 - `port/linux/game/v5/v5_media.h`
 - `port/linux/include/sys/stat.h`
-- `port/unix/include/halo_unix_prefix.h`
-- `port/unix/include/halo_unix_host.h`
 - `port/include/xdk/xdk_d3d8.h`
 - `port/include/xdk/xdk_d3d8perf.h`
 - `port/include/xdk/xdk_winsock.h`

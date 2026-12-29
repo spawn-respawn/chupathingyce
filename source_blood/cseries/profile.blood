@@ -182,13 +182,6 @@ pub fn profile_dump_effect(name_filter: [u8], sort_mode: i16, format_mode: i16,
     effect
 }
 
-pub fn profile_rasterizer_stats(mut state: ProfileState, gpu_time: f32,
-                                 pushbuffer_size: i64) -> ProfileState {
-    state.rasterizer_gpu_seconds = gpu_time
-    state.rasterizer_pushbuffer_size = pushbuffer_size
-    state
-}
-
 pub fn profile_rasterizer_stalls(mut state: ProfileState, stall_count: u32,
                                  stall_index: i16, stall_timebase: u64) -> ProfileState {
     state.stall_count = stall_count

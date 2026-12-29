@@ -1,0 +1,25 @@
+namespace chupa.mcc_cache_report
+
+test "mcc_cache_report stops at the problem fields without tag data" {
+    let r = Report { problem_tag: 0xffffffff, problem_location: 0xabc }
+    let text = format_report("map read failed", r).to_str()?
+    assert text == "status=map read failed\nproblem_tag=4294967295\nproblem_location=0x00000ABC\n"
+}
+
+test "mcc_cache_report keeps partial counts but bounds the BSP lines" {
+    let r = Report {
+        identity: Identity { tag_data_size: 42, flags: 0xabcdef }
+        model_count: 1, model_bytes: 2, bsp_count: 33, bsp_material_count: 4
+        bitmap_count: 5, bc7_bitmap_count: 6, external_bitmap_count: 7
+        sound_permutation_count: 8, external_sound_count: 9, generic_shader_count: 10
+        script_count: 11, global_count: 12, script_node_count: 13, parameterized_script_count: 14
+    }
+    r.bsps[31] = Bsp { file_offset: 1, size: 2, address: 3, vertex_file_offset: 4, vertex_bytes: 5 }
+    let text = format_report("invalid MCC BSP or vertex range", r).to_str()?
+    assert text.contains("flags=0xABCDEF\ntag_base=0x00000000\ntag_bytes=42\n")
+    assert text.contains("models=1\nmodel_bytes=2\nbsps=33\nbsp_materials=4\n")
+    assert text.contains("bitmaps=5\nbc7_bitmaps=6\nexternal_bitmaps=7\n")
+    assert text.contains("sound_permutations=8\nexternal_sounds=9\ngeneric_shaders=10\n")
+    assert text.contains("scripts=11\nglobals=12\nscript_node_capacity=13\nparameterized_scripts=14\n")
+    assert text.ends_with("bsp_31=offset:0x00000001 size:0x00000002 address:0x00000003 vertices:0x00000004+0x00000005\n")
+}

@@ -1,0 +1,108 @@
+namespace chupa.halo
+
+// XPTR fields are always 32-bit. The host reserves the address space; these
+// conversions operate on pointer bits, never dereferencing a guest address.
+pub const XBOX_ADDRESS_SPACE_SIZE: u64 = 0x100000000
+pub const XBOX_ADDRESS_SPACE_BASE: u64 = 0x10000000000
+pub const XBOX_LINUX_ARM64_BASE: u64 = 0x4000000000
+pub const XBOX_WINDOW_LOW: u32 = 0x78000000
+pub const XBOX_WINDOW_HIGH: u32 = 0x88000000
+pub const XBOX_WINDOW_LINKED_BASE: u32 = 0x80000000
+pub const XBOX_WINDOW_LINKED_SIZE: u32 = 0x08000000
+
+@derive(Copy)
+pub enum XboxAddressSpace {
+    Direct,
+    // Includes Android's runtime-selected base and sanitizer builds.
+    Wide { base: u64 },
+    // base is the host address of guest zero, modulo 2^32.
+    Translated { base: u32, low: u32 },
+    Rebased { contiguous_base: u32 },
+}
+
+pub fn xbox_window_low_valid(low: u32) -> bool {
+    low >= XBOX_WINDOW_LOW && low < XBOX_WINDOW_LINKED_BASE && (low & 0xfffff) == 0
+}
+
+// Only the linked 128 MiB moves. Heap values and already-relocated fields
+// must survive a second read unchanged, even on a rebased 32-bit host.
+priv fn xbox_rebase(value: u32, from_base: u32, to_base: u32) -> u32 {
+    if value >= from_base && value - from_base < XBOX_WINDOW_LINKED_SIZE {
+        return to_base + (value - from_base)
+    }
+    value
+}
+
+pub fn xbox_pointer(space: XboxAddressSpace, address: u32) -> u64 {
+    if address == 0 { return 0 }
+    match space {
+        .Direct => address.to_u64(),
+        .Wide { base } => base + address.to_u64(),
+        .Translated { base, low } => {
+            assert xbox_window_low_valid(low)
+            (base.to_u64() + address.to_u64()) & 0xffffffff
+        },
+        .Rebased { contiguous_base } => {
+            xbox_rebase(address, XBOX_WINDOW_LINKED_BASE, contiguous_base).to_u64()
+        },
+    }
+}
+
+// None is the C header's xbox_address_out_of_range case, distinct from null.
+pub fn xbox_address_checked(space: XboxAddressSpace, pointer: u64) -> Option<u32> {
+    if pointer == 0 { return .Some(0) }
+    if space is .Wide { base } {
+        if pointer < base || pointer - base >= XBOX_ADDRESS_SPACE_SIZE { return .None }
+        return .Some((pointer - base).to_u32())
+    }
+    if pointer >= XBOX_ADDRESS_SPACE_SIZE { return .None }
+    if space is .Translated { base, low } {
+        assert xbox_window_low_valid(low)
+        let address = ((pointer + XBOX_ADDRESS_SPACE_SIZE - base.to_u64()) & 0xffffffff).to_u32()
+        if address < low || address >= XBOX_WINDOW_HIGH { return .None }
+        return .Some(address)
+    }
+    if space is .Rebased { contiguous_base } {
+        return .Some(xbox_rebase(pointer.to_u32(), contiguous_base, XBOX_WINDOW_LINKED_BASE))
+    }
+    .Some(pointer.to_u32())
+}
+
+pub fn xbox_address(space: XboxAddressSpace, pointer: u64) -> u32 {
+    let address = xbox_address_checked(space, pointer)
+    assert address is .Some(_)
+    address ?? 0
+}
+
+test "Xbox addresses keep null and reject both edges outside a wide reservation" {
+    let wide = XboxAddressSpace.Wide { base: XBOX_ADDRESS_SPACE_BASE }
+    assert xbox_pointer(wide, 0) == 0 && xbox_address(wide, 0) == 0
+    assert xbox_pointer(wide, 1) == XBOX_ADDRESS_SPACE_BASE + 1
+    assert xbox_address(wide, xbox_pointer(wide, 0xffffffff)) == 0xffffffff
+    assert xbox_address_checked(wide, XBOX_ADDRESS_SPACE_BASE - 1) is .None
+    assert xbox_address_checked(wide, XBOX_ADDRESS_SPACE_BASE + XBOX_ADDRESS_SPACE_SIZE) is .None
+    assert xbox_address(.Direct, xbox_pointer(.Direct, 0x803a6000)) == 0x803a6000
+    assert xbox_address_checked(.Direct, XBOX_ADDRESS_SPACE_SIZE) is .None
+}
+
+test "Xbox translated window wraps at 32 bits and checks the configured heap" {
+    let window = XboxAddressSpace.Translated { base: 0x90000000, low: 0x79000000 }
+    assert !xbox_window_low_valid(0x77f00000) && !xbox_window_low_valid(0x78000001)
+    assert !xbox_window_low_valid(0x80000000)
+    assert xbox_pointer(window, 0x79000000) == 0x09000000
+    assert xbox_address(window, 0x09000000) == 0x79000000
+    assert xbox_address_checked(window, 0x08ffffff) is .None
+    assert xbox_address(window, 0x17ffffff) == 0x87ffffff
+    assert xbox_address_checked(window, 0x18000000) is .None
+}
+
+test "Xbox rebasing moves only linked data and not a host pointer read twice" {
+    let space = XboxAddressSpace.Rebased { contiguous_base: 0x50000000 }
+    assert xbox_pointer(space, 0x803a6000) == 0x503a6000
+    assert xbox_pointer(space, 0x503a6000) == 0x503a6000
+    assert xbox_address(space, 0x503a6000) == 0x803a6000
+    assert xbox_pointer(space, 0x7fffffff) == 0x7fffffff
+    assert xbox_pointer(space, 0x87ffffff) == 0x57ffffff
+    assert xbox_pointer(space, 0x88000000) == 0x88000000
+    assert xbox_address(space, 0x58000000) == 0x58000000
+}

@@ -1,0 +1,55 @@
+namespace chupa.halo
+
+// FreeBSD's native wchar_t/wint_t are ints. Xbox wide strings contain
+// 16-bit code units, and Winsock's u_long is not the host's LP64 u_long.
+@repr(transparent) @derive(Copy)
+pub struct UnixWchar { value: u16 }
+@repr(transparent) @derive(Copy)
+pub struct UnixWint { value: u16 }
+@repr(transparent) @derive(Copy)
+pub struct UnixHostULong { value: u64 }
+@repr(transparent) @derive(Copy)
+pub struct WinsockULong { value: u32 }
+
+// Bind libtiff's MSVC calls to the game CRT, not libc's internal _open,
+// _read, etc. Supply mode (zero without O_CREAT) for the variadic open.
+// The stat destination is the game's struct _stat, not FreeBSD struct stat.
+extern service UnixMsvcCrt {
+    fn _open(path: std.ffi.CStr, flags: i32, mode: i32) -> i32 = "halo_msvc_open";
+    fn _close(handle: i32) -> i32 = "halo_msvc_close";
+    fn _read(handle: i32, @ptr mut buffer: [u8], count: u32) -> i32 = "halo_msvc_read";
+    fn _write(handle: i32, @ptr buffer: [u8], count: u32) -> i32 = "halo_msvc_write";
+    fn _lseek(handle: i32, offset: i32, origin: i32) -> i32 = "halo_msvc_lseek";
+    fn _fstat(handle: i32, buffer: std.ffi.MutPtr<u8>) -> i32 = "halo_msvc_fstat";
+    fn _stat(path: std.ffi.CStr, buffer: std.ffi.MutPtr<u8>) -> i32 = "halo_msvc_stat";
+}
+
+// Only the words used by msvc_crt cross the boundary, not the rest of
+// fenv_t. Writing them back preserves the host's other floating-point state.
+@repr(C) @derive(Copy)
+pub struct UnixFenvWords {
+    control_word: u32, status_word: u32, mxcsr: u32,
+}
+
+extern service UnixFenv {
+    fn read(env: std.ffi.Ptr<u8>, mut words: UnixFenvWords) -> bool = "chupa_unix_fenv_read";
+    fn write(env: std.ffi.MutPtr<u8>, words: UnixFenvWords) -> bool = "chupa_unix_fenv_write";
+}
+
+// Calling the libc symbols directly avoids the FreeBSD ctype.h macros.
+extern service UnixCtype {
+    fn isalnum(c: i32) -> i32 = "isalnum";
+    fn isalpha(c: i32) -> i32 = "isalpha";
+    fn isblank(c: i32) -> i32 = "isblank";
+    fn iscntrl(c: i32) -> i32 = "iscntrl";
+    fn isdigit(c: i32) -> i32 = "isdigit";
+    fn isgraph(c: i32) -> i32 = "isgraph";
+    fn islower(c: i32) -> i32 = "islower";
+    fn isprint(c: i32) -> i32 = "isprint";
+    fn ispunct(c: i32) -> i32 = "ispunct";
+    fn isspace(c: i32) -> i32 = "isspace";
+    fn isupper(c: i32) -> i32 = "isupper";
+    fn isxdigit(c: i32) -> i32 = "isxdigit";
+    fn tolower(c: i32) -> i32 = "tolower";
+    fn toupper(c: i32) -> i32 = "toupper";
+}
