@@ -250,17 +250,16 @@ fn read_scenario_starts(tags: [u8], solo: bool, mut starts: ScenarioStarts, mut 
     let address = u32_le(tags, entry + 20)
     if address < base { return false }
     let root = (address - base).to_u64()
-    let path = if solo { "levels\\a10\\a10" } else { "levels\\test\\bloodgulch\\bloodgulch" }
     let kind: u32 = if solo { 0 } else { 1 }
-    if root + 1456 > tags.len() || sound_u16(tags, root + 60) != kind ||
-        !sound_name(tags, scenario_offset(tags, entry + 16, 1), path) { return false }
+    if root + 1456 > tags.len() || sound_u16(tags, root + 60) != kind { return false }
+    let name_offset = scenario_offset(tags, entry + 16, 1)
+    if name_offset == 0 || tags[name_offset] == 0 { return false }
     let sections = u32_le(tags, root + 1444).to_u64()
-    if sections == 0 || sections > 16 || (!solo && sections != 1) { return false }
+    if sections == 0 || sections > 16 { return false }
     let refs = scenario_offset(tags, root + 1448, sections * 32)
     if refs == 0 { return false }
     let bsp = resolve_tag(tags, 36, count, u32_le(tags, refs + 28), chupa.halo.TAG_RUNTIME_BSP_GROUP)
-    if bsp == 0 || (solo && !sound_name(tags, scenario_offset(tags, bsp + 16, 1),
-        "levels\\a10\\a10a")) { return false }
+    if bsp == 0 { return false }
     let players = u32_le(tags, root + 852).to_u64()
     let pointer = u32_le(tags, root + 856)
     if players == 0 || players > 256 || pointer < base { return false }
@@ -274,9 +273,10 @@ fn read_scenario_starts(tags: [u8], solo: bool, mut starts: ScenarioStarts, mut 
             if !read_f32(tags, at + j).is_finite() { return false }
             j += 4
         }
-        // Solo player zero uses the authored start in the first BSP. A10's
-        // second record belongs to co-op and is not a selectable solo spawn.
-        if (solo && i == 0 && sound_u16(tags, at + 18) == 0) || (!solo && slayer_start(tags, at)) {
+        // Solo zero uses the authored start in the first BSP. Later records
+        // are co-op starts and are not selectable solo spawns.
+        if (solo && i == 0 && (sound_u16(tags, at + 18) == 0 || sound_u16(tags, at + 18) == 65535)) ||
+            (!solo && slayer_start(tags, at)) {
             // Deterministic first eligible start for an empty local world.
             if starts.eligible == 0 { starts.selected = i.to_u32() }
             starts.eligible += 1

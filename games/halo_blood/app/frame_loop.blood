@@ -49,6 +49,83 @@ fn drain_audio(stream: u64, mut scene: chupa.halo.runtime.SoundScene, bank: chup
     false
 }
 
+// Campaign levels whose raw map can be built and played in this build. The
+// original level-select screen still shows all ten authored levels; selecting
+// an unavailable one reports it without starting a partial world.
+fn campaign_level_available(level: u32) -> bool {
+    level == 0 || level == 2 || level == 5 || level == 6 || level == 8 || level == 9
+}
+
+// Menu phase: uses the menu renderer built over the supplied scene only for
+// its Metal target; no gameplay simulation or HUD runs while a page is open.
+// Returns 0 when closed/timed out, 1 for campaign a10, 2..14 for the original
+// multiplayer map list entries in order.
+fn run_menu(game: chupa.halo.runtime.World, hidden: bool, frames: u64, capture_path: str,
+            folder: str, art: str) -> u32
+    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe, Overlay, chupa.app.AppHost } fails { std.sys.IoError } {
+    let view_state = chupa.halo.runtime.presentation(game)
+    if !chupa.halo.runtime.presentation_valid(view_state) { return 0 }
+    let host = chupa.app.AppHost.open_window(std.bytes.of_str("Chupa"), 1280, 720, hidden)
+    if host == 0 { return 0 }
+    defer chupa.app.AppHost.close_window(host)
+    let capture_enabled = capture_path.len() > 0
+    let renderer = chupa.app.AppHost.renderer_open(host, game.scene, capture_enabled)
+    if renderer == 0 { return 0 }
+    defer chupa.app.AppHost.renderer_close(renderer)
+    if !chupa.app.AppHost.audio_open() { return 0 }
+    defer chupa.app.AppHost.audio_device_close()
+    let audio_stream = chupa.app.AppHost.audio_stream(44100, 2)
+    if audio_stream == 0 { return 0 }
+    defer chupa.app.AppHost.audio_close(audio_stream)
+    let ui = frontend(true)
+    let pointer: [u32; 4] = [0; 4]
+    let dirty = true
+    let click = chupa.halo.runtime.render_clip(chupa.halo.runtime.load_xad(std.path.join(folder, "accept.xad")), 44100)
+    let cursor = chupa.halo.runtime.render_clip(chupa.halo.runtime.load_xad(std.path.join(folder, "cursor.xad")), 44100)
+    if !Overlay.mouse_mode(host, false) { return 0 }
+    out("frontend: main menu\n")?
+    let input: [chupa.app.AppInput; 1] = [chupa.app.AppInput {
+        x: 0, y: 0, rise: 0, mouse_dx: 0, mouse_dy: 0,
+        jump: 0, interact: 0, fire: 0, guide: 0, walk: 0, quit: 0,
+    }; 1]
+    let mut_frame: u64 = 0
+    while frames == 0 || mut_frame < frames {
+        chupa.app.AppHost.poll_input(mut input)
+        if input[0].quit != 0 { break }
+        Overlay.pointer(host, mut pointer)
+        let buttons = menu_buttons(input[0], pointer)
+        let previous = ui
+        let start = navigate(mut ui, buttons, pointer[0], pointer[1])
+        if ui.page == EXIT { break }
+        if start {
+            if ui.page == CAMPAIGN {
+                if campaign_level_available(ui.level) { return 1 + ui.level }
+                ui.unavailable = true
+            }
+            if ui.page == MAPS { return 11 + ui.level }
+        }
+        let changed = previous.page != ui.page || previous.row != ui.row ||
+            previous.level != ui.level || previous.choice != ui.choice ||
+            previous.unavailable != ui.unavailable
+        if changed {
+            let cue = if previous.page != ui.page { click[0..click.len()] } else { cursor[0..cursor.len()] }
+            if cue.len() != 0 && !chupa.app.AppHost.audio_play(audio_stream, cue) { return 0 }
+        }
+        if dirty || changed {
+            if !menu_canvas(renderer, ui, folder, art, 0) { return 0 }
+            dirty = false
+        }
+        let cam = chupa.halo.runtime.prepare_frame(mut view_state, game)
+        let mut_capture_now = capture_enabled && mut_frame == 0
+        if frames > 0 { mut_capture_now = capture_enabled && mut_frame + 1 == frames }
+        if !render_frame(renderer, cam, view_state.poses, capture_path, mut_capture_now) { return 0 }
+        mut_frame += 1
+        if frames > 0 && mut_frame >= frames { break }
+        chupa.app.AppHost.yield_ms(1)
+    }
+    0
+}
+
 fn run_game(mut game: chupa.halo.runtime.World, hidden: bool, frames: u64, capture_path: str,
             menu: bool, folder: str, art: str) -> bool
     needs { std.sys.Stdio, std.sys.Fs, std.Unsafe, WindowFocus, Overlay, chupa.app.AppHost } fails { std.sys.IoError } {
@@ -120,7 +197,7 @@ fn run_game(mut game: chupa.halo.runtime.World, hidden: bool, frames: u64, captu
             let buttons = menu_buttons(input[0], pointer)
             let respawn = ui.page == PLAY && game.gear.health <= 0.0 &&
                 (buttons & 2) != 0 && (ui.buttons & 2) == 0
-            let start = navigate(mut ui, buttons, pointer[0], pointer[1], game.spawn_choices.len())
+            let start = navigate(mut ui, buttons, pointer[0], pointer[1])
             if ui.page == EXIT { break }
             let campaign_start = start && previous.page == CAMPAIGN
             if campaign_start && !game.campaign {

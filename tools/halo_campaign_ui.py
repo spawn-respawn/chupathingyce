@@ -111,6 +111,44 @@ def extract(cache, output):
         draw.text((270, 676), 'A  SELECT      B  BACK', font=font_tiny, fill=(110, 194, 255, 255))
         canvas.save(output / f'campaign_{selected}.png')
 
+
+    # Original multiplayer map-select screen: same three-card layout with the
+    # original mp_map_list names, map_data descriptions and mp_map_grafix frames.
+    mp_names = strings(cache, tags[r'ui\shell\main_menu\mp_map_list'])
+    mp_data = strings(cache, tags[r'ui\shell\main_menu\multiplayer_type_select\mp_map_select\map_data'])
+    mp_header_name = r'ui\shell\main_menu\multiplayer_type_select\mp_map_select\header_select_map'
+    mp_header = png_from_bitmap(decoder, tags[mp_header_name])
+    mp_pic = tags[r'ui\shell\bitmaps\mp_map_grafix']
+    mp_previews = [png_from_bitmap(decoder, mp_pic, i) for i in range(14)]
+    for selected in range(13):
+        canvas = Image.new('RGBA', (SCREEN_W, SCREEN_H), (0, 0, 0, 255))
+        canvas.alpha_composite(gradient.resize((SCREEN_W, SCREEN_H), Image.Resampling.BILINEAR))
+        hx0, hy0, hx1, hy1 = box(*header_rect)
+        canvas.alpha_composite(mp_header.resize((hx1 - hx0, hy1 - hy0), Image.Resampling.BILINEAR), (hx0, hy0))
+        for slot, level in enumerate((selected - 1, selected, selected + 1)):
+            if level < 0 or level >= 13:
+                continue
+            x0, y0, x1, y1 = box(*card_rects[slot])
+            card = card1 if slot == 1 else card0
+            canvas.alpha_composite(card.resize((x1 - x0, y1 - y0), Image.Resampling.BILINEAR), (x0, y0))
+            px0, py0, px1, py1 = box(*pic_rects[slot])
+            canvas.alpha_composite(mp_previews[level].resize((px1 - px0, py1 - py0), Image.Resampling.BILINEAR), (px0, py0))
+            draw = ImageDraw.Draw(canvas)
+            nx0, ny0, nx1, ny1 = box(*name_rects[slot])
+            color = (255, 255, 255, 255) if slot == 1 else (173, 219, 255, 255)
+            for line_i, line in enumerate(mp_names[level].split('\r\n')):
+                bbox = draw.textbbox((0, 0), line, font=font_large)
+                tw = bbox[2] - bbox[0]
+                draw.text(((nx0 + nx1 - tw) // 2, ny0 + 9 + line_i * 26), line,
+                          font=font_large, fill=color)
+            dx0, dy0, dx1, dy1 = box(*data_rects[slot])
+            if level < len(mp_data):
+                for line_i, line in enumerate(mp_data[level].split('\r\n')):
+                    draw.text((dx0 + 8, dy0 + 8 + line_i * 22), line,
+                              font=font_small, fill=(190, 225, 255, 255))
+        draw = ImageDraw.Draw(canvas)
+        draw.text((270, 676), 'A  SELECT      B  BACK', font=font_tiny, fill=(110, 194, 255, 255))
+        canvas.save(output / f'mp_select_{selected}.png')
     # A small header used by the launch menu's other screens
     header.save(output / 'campaign_header.png')
 
@@ -123,7 +161,7 @@ def main():
     args = parser.parse_args()
     cache = Cache(args.source.read_bytes())
     extract(cache, args.output)
-    print(f'{args.output}: campaign_0.png .. campaign_9.png')
+    print(f'{args.output}: campaign_0.png..9 and mp_select_0.png..12')
 
 
 if __name__ == '__main__':

@@ -105,11 +105,16 @@ per-map catalog, GLB or CBSP build step is involved. `--campaign-map PATH`
 selects a local `a10.map`; the default is
 `build/all-maps-bc1-test/source/a10.map`. The menu art is cooked once from
 `ui.map` and `port/assets/menus` by `tools/blood_main_menu.py` and
-`tools/halo_campaign_ui.py` into `build/campaign/ui`. Choose **CAMPAIGN** with
-Enter/left click, then **A SELECT** on *The Pillar of Autumn*. Arrow keys and
-mouse pick menu rows; Escape goes back or pauses in play. WASD moves, Space
-jumps, E picks up and left mouse fires. Enter after death restarts the
-selected start, resetting pickups, ammunition and vitals.
+`tools/halo_campaign_ui.py` into `build/campaign/ui`. The map-select pictures
+are cooked from `ui.map`'s original `mp_map_grafix`, `mp_map_list` and
+`map_data` records. Choose **CAMPAIGN** with Enter/left click, pick a level and press Enter/A to
+start it. **MULTIPLAYER** opens the original 13-map selector; choose any local
+standard map and press Enter/A to start an offline local Slayer session.
+`--local-map PATH` starts a raw map directly in local mode. Arrow keys and
+mouse pick menu rows/cards; Escape goes back or pauses in play. WASD moves,
+Space jumps, E picks up and left mouse fires. Enter after death restarts the
+selected start, resetting pickups, ammunition and vitals. Local maps and
+campaign maps are read from `build/all-maps-bc1-test/source` by default.
 
 `--play` directly runs the Blood Gulch practice path; `--campaign-map PATH`
 runs the raw campaign map directly when combined with `--play` or `--smoke`.

@@ -150,7 +150,7 @@ class BloodNativeExecutableTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('menu: loading raw map', result.stdout)
         self.assertIn('campaign: 1 solo start on BSP 0', result.stdout)
-        self.assertIn('audio: map playback drained', result.stdout)
+        self.assertIn('frontend: main menu', result.stdout)
         self.assertGreater(capture.stat().st_size, 1024 * 1024)
 
     @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/a10.map').is_file(),
@@ -163,6 +163,16 @@ class BloodNativeExecutableTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('campaign: 1 solo start on BSP 0', result.stdout)
         self.assertNotIn('build/campaign/a10', result.stdout)
+
+    @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/beavercreek.map').is_file(),
+                         'local multiplayer maps missing')
+    def test_raw_local_match_uses_selected_map(self):
+        result = subprocess.run([str(self.binary), '--local-map',
+                                 str(ROOT / 'build/all-maps-bc1-test/source/beavercreek.map'),
+                                 '--smoke'], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('22 eligible Slayer starts on BSP 0', result.stdout)
+        self.assertNotIn('bloodgulch', result.stdout.lower())
 
     @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
     def test_real_sound_map_smoke_and_device_drain(self):

@@ -43,8 +43,8 @@ fn frontend(show: bool) -> Frontend {
 }
 
 fn rows(page: u32) -> u32 {
-    if page == HELP { 1 } else if page == MAPS || page == CONFIRM { 2 }
-    else if page == PAUSE { 4 } else if page == SETUP { 3 } else { 0 }
+    if page == HELP { 1 } else if page == CONFIRM { 2 }
+    else if page == PAUSE { 4 } else { 0 }
 }
 
 fn go(mut ui: Frontend, page: u32) {
@@ -70,15 +70,16 @@ fn choose_start(mut ui: Frontend, total: u64, backwards: bool) {
     ui.unavailable = false
 }
 
-fn choose_level(mut ui: Frontend, backwards: bool) {
-    if backwards { ui.level = if ui.level == 0 { 9 } else { ui.level - 1 } }
-    else { ui.level = (ui.level + 1) % 10 }
+fn choose_level(mut ui: Frontend, backwards: bool, count: u32) {
+    if count == 0 { return }
+    if backwards { ui.level = if ui.level == 0 { count - 1 } else { ui.level - 1 } }
+    else { ui.level = (ui.level + 1) % count }
     ui.unavailable = false
 }
 
 // Returns true only for a new session (not resume). Preserve held buttons
 // across pages so one keypress cannot skip a selection or fire on resume.
-fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32, total: u64) -> bool {
+fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
     let pressed = buttons & (buttons ^ ui.buttons)
     ui.buttons = buttons
     let moved = ui.pointer_x != x || ui.pointer_y != y
@@ -90,7 +91,6 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32, total: u64) -> bool 
         else if page == PAUSE { go(mut ui, PLAY) }
         else if page == HOME { go(mut ui, CONFIRM) }
         else if page == HELP || page == CONFIRM { go(mut ui, ui.parent) }
-        else if page == SETUP { go(mut ui, MAPS) }
         else { go(mut ui, HOME) }
         return false
     }
@@ -103,34 +103,28 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32, total: u64) -> bool 
         if (pressed & 2) == 0 && !((pressed & 4) != 0 && hover != 0xffffffff) { return false }
         let row = ui.row
         if row == 0 { go(mut ui, CAMPAIGN) }
-        else if row == 1 { go(mut ui, MAPS) }
+        else if row == 1 { ui.level = 0; go(mut ui, MAPS) }
         else if row == 4 { ui.parent = HOME; go(mut ui, CONFIRM) }
         return false
     }
-    if page == CAMPAIGN {
+    if page == CAMPAIGN || page == MAPS {
+        let count: u32 = if page == CAMPAIGN { 10 } else { 13 }
         if (pressed & (32 | 64)) != 0 {
-            choose_level(mut ui, (pressed & 32) != 0)
+            choose_level(mut ui, (pressed & 32) != 0, count)
             return false
         }
-        // clicking the side cards steps the same way as left/right
         if (pressed & 4) != 0 {
-            if x < 410 { choose_level(mut ui, true); return false }
-            if x > 880 { choose_level(mut ui, false); return false }
+            if x < 410 { choose_level(mut ui, true, count); return false }
+            if x > 880 { choose_level(mut ui, false, count); return false }
         }
         if (pressed & 2) == 0 && !((pressed & 4) != 0 && x >= 410 && x <= 880) { return false }
-        if ui.level == 0 { return true }
-        ui.unavailable = true
-        return false
+        return true
     }
     let count = rows(page)
     let hover = x >= 92 && x < 538 && y >= 312 && y < 312 + count * 58 && (y - 312) % 58 < 51
     if hover && (moved || (pressed & 4) != 0) { ui.row = (y - 312) / 58 }
     if (pressed & 8) != 0 { ui.row = (ui.row + count - 1) % count }
     if (pressed & 16) != 0 { ui.row = (ui.row + 1) % count }
-    if page == SETUP && ui.row == 1 && (pressed & 96) != 0 {
-        choose_start(mut ui, total, (pressed & 32) != 0)
-        return false
-    }
     if (pressed & 2) == 0 && (!hover || (pressed & 4) == 0) { return false }
     let row = ui.row
     if page == PAUSE {
@@ -140,14 +134,7 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32, total: u64) -> bool 
         else if row == 2 { go(mut ui, HOME) }
         else { go(mut ui, CONFIRM) }
     } else if page == HELP { go(mut ui, ui.parent) }
-    else if page == CONFIRM {
-        if row == 0 { go(mut ui, ui.parent) } else { go(mut ui, EXIT) }
-    } else if page == MAPS { go(mut ui, if row == 0 { SETUP } else { HOME }) }
-    else if page == SETUP {
-        if row == 0 && total > 0 { return true }
-        if row == 1 { choose_start(mut ui, total, false) }
-        if row == 2 { go(mut ui, MAPS) }
-    }
+    else if page == CONFIRM { go(mut ui, if row == 0 { ui.parent } else { EXIT }) }
     false
 }
 
@@ -209,6 +196,17 @@ fn menu_canvas(renderer: u64, ui: Frontend, folder: str, art: str, spawn: u32) -
         Overlay.end(renderer)
         return true
     }
+    if page == MAPS {
+        let maps = std.path.join(art, "mp_select_${ui.level}.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(maps)) {
+            Overlay.rect(0, 0, 1280, 720, 0x010919ff)
+        }
+        if ui.unavailable {
+            label(510, 660, 18, 0xffbd89ff, "This local map is not available.")
+        }
+        Overlay.end(renderer)
+        return true
+    }
     if page == CONFIRM {
         let space = std.path.join(folder, "space.png")
         let _ = Overlay.image(0, 0, 1280, 720, std.bytes.of_str(space))
@@ -256,13 +254,6 @@ fn menu_canvas(renderer: u64, ui: Frontend, folder: str, art: str, spawn: u32) -
             label(885, y, 20, 0xffffffff, actions[j])
             j += 1
         }
-    } else if page == MAPS || page == SETUP {
-        Overlay.rect(650, 353, 524, 210, 0x041124dc)
-        label(682, 379, 16, 0x7edefdff, "LOCAL   /   01 PLAYER")
-        label(680, 410, 38, 0xffffffff, "Blood Gulch")
-        label(682, 469, 21, 0xc1e7ffff, "Solo practice   ·   Slayer starts")
-        label(682, 510, 17, 0x9ec3e4ff, "Explore the canyon and find an assault rifle.")
-        if ui.unavailable { label(100, 511, 17, 0xffbd89ff, "Blocked start. Choose another point.") }
     }
     Overlay.end(renderer)
     true
@@ -329,26 +320,34 @@ test "HUD distinguishes a live sliver of health from death" {
     assert meter(100.0, 75.0) == 75 * 100 / 75
 }
 
-test "menu edges, spawn wrapping and pause return" {
+fn tap(mut ui: Frontend, button: u32) -> bool {
+    let _ = navigate(mut ui, 0, 0, 0)
+    return navigate(mut ui, button, 0, 0)
+}
+
+test "menu edges, campaign and local map selection" {
     let ui = frontend(true)
-    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == CAMPAIGN
-    assert !navigate(mut ui, 0, 0, 0, 16)
-    assert !navigate(mut ui, 32, 0, 0, 16) && ui.level == 9
-    assert !navigate(mut ui, 0, 0, 0, 16)
-    assert !navigate(mut ui, 64, 0, 0, 16) && ui.level == 0
-    assert !navigate(mut ui, 0, 0, 0, 16)
-    assert navigate(mut ui, 2, 0, 0, 16)
-    assert !navigate(mut ui, 0, 0, 0, 16)
+    assert !tap(mut ui, 2) && ui.page == CAMPAIGN
+    assert !tap(mut ui, 32) && ui.level == 9
+    assert !tap(mut ui, 64) && ui.level == 0
+    assert tap(mut ui, 2)
+    tap(mut ui, 0)
     go(mut ui, HOME)
-    assert !navigate(mut ui, 16, 0, 0, 16) && ui.row == 1
-    assert !navigate(mut ui, 0, 0, 0, 16)
-    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == MAPS
+    let _ = navigate(mut ui, 0, 0, 0)
+    assert !navigate(mut ui, 16, 0, 0) && ui.row == 1
+    assert !navigate(mut ui, 0, 0, 0)
+    assert !navigate(mut ui, 2, 0, 0) && ui.page == MAPS
+    assert !navigate(mut ui, 0, 0, 0)
+    assert !navigate(mut ui, 32, 0, 0) && ui.level == 12
+    assert !navigate(mut ui, 0, 0, 0)
+    assert !navigate(mut ui, 64, 0, 0) && ui.level == 0
+    assert !navigate(mut ui, 0, 0, 0)
+    assert navigate(mut ui, 2, 0, 0)
+    assert !navigate(mut ui, 0, 0, 0)
     go(mut ui, PLAY)
-    assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PAUSE
-    assert !navigate(mut ui, 0, 0, 0, 16)
-    assert !navigate(mut ui, 4, 120, 381, 16) && ui.page == HELP
-    assert !navigate(mut ui, 0, 0, 0, 16)
-    assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PAUSE
-    assert !navigate(mut ui, 0, 0, 0, 16)
-    assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PLAY
+    assert !tap(mut ui, 1) && ui.page == PAUSE
+    assert !navigate(mut ui, 4, 120, 381) && ui.page == HELP
+    assert !navigate(mut ui, 0, 0, 0)
+    assert !tap(mut ui, 1) && ui.page == PAUSE
+    assert !tap(mut ui, 1) && ui.page == PLAY
 }
