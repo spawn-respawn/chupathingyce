@@ -78,6 +78,7 @@ fn run_menu(game: chupa.halo.runtime.World, hidden: bool, frames: u64, capture_p
     if audio_stream == 0 { return 0 }
     defer chupa.app.AppHost.audio_close(audio_stream)
     let ui = frontend(true)
+    if !Overlay.layout(mut ui.layout) { out("frontend: invalid menu XML files\n")?; return 0 }
     let pointer: [u32; 4] = [0; 4]
     let dirty = true
     let click = chupa.halo.runtime.render_clip(chupa.halo.runtime.load_xad(std.path.join(folder, "accept.xad")), 44100)
@@ -159,6 +160,7 @@ fn run_game(mut game: chupa.halo.runtime.World, hidden: bool, frames: u64, captu
     defer chupa.app.AppHost.audio_close(audio_stream)
     let scenario = !game.state.encounter.active
     let ui = frontend(menu)
+    let layout_loaded = false
     let pointer: [u32; 4] = [0; 4]
     let cache: [u64; 1] = [0xffffffffffffffff]
     let dirty = true
@@ -196,6 +198,10 @@ fn run_game(mut game: chupa.halo.runtime.World, hidden: bool, frames: u64, captu
             let buttons = menu_buttons(input[0], pointer)
             let start = navigate(mut ui, buttons, pointer[0], pointer[1])
             if ui.page == EXIT { break }
+            if ui.page == HOME && !layout_loaded {
+                if !Overlay.layout(mut ui.layout) { out("frontend: invalid menu XML files\n")?; return false }
+                layout_loaded = true
+            }
             let campaign_start = start && previous.page == CAMPAIGN
             if campaign_start && !game.campaign {
                 ui.unavailable = true

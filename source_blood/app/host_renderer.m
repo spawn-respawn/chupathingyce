@@ -89,6 +89,58 @@ static BloodOverlay *create_overlay(ChupaMetalRenderer *r)
 	return ui;
 }
 
+// Read the desktop lists once, at startup. Like menu_files.c/menu_tags.c,
+// resolve child references across files and add signed child offsets to the
+// definition. The caller owns focus, actions, scaling and all rendering.
+static NSInteger widget_number(NSXMLElement *node, NSString *key)
+{
+    return [[node attributeForName:key] stringValue].integerValue;
+}
+
+bool blood_ui_layout(uint32_t *rows, size_t count)
+{
+    @autoreleasepool {
+        if (!rows || count != 14 * 6) return false;
+        NSMutableDictionary<NSString *, NSXMLElement *> *widgets = [NSMutableDictionary dictionary];
+        for (NSString *file in @[@"ce/main_menu.settings_select.player_setup.player_profile_edit",
+                                 @"chupathingy/main_menu", @"chupathingy/settings", @"chupathingy/setup_entry"]) {
+            NSString *path = [NSString stringWithFormat:@"port/assets/menus/%@.xml", file];
+            NSData *data = [NSData dataWithContentsOfFile:path];
+            if (!data) return false;
+            NSXMLDocument *doc = [[NSXMLDocument alloc] initWithData:data
+                options:NSXMLNodeLoadExternalEntitiesNever error:nil];
+            if (!doc) return false;
+            for (NSXMLElement *node in [doc.rootElement elementsForName:@"widget"]) {
+                NSString *key = [node attributeForName:@"name"].stringValue;
+                if (key.length) widgets[key] = node;
+            }
+        }
+        // Only these action bindings are implemented. Reject incompatible
+        // layouts instead of silently dispatching the wrong row's action.
+        NSArray *bindings = @[@"main_menu_campaign", @"main_menu_multiplayer", @"main_menu_profiles",
+            @"main_menu_settings", @"main_menu_quit", @"name_profile_item", @"color_profile_item",
+            @"controls_item", @"display_item", @"audio_settings_item", @"online_item", @"setup_entry",
+            @"about_item", @"save_item"];
+        NSUInteger index = 0;
+        for (NSString *list in @[@"chupathingy/main_menu_list", @"chupathingy/settings/list"]) {
+            for (NSXMLElement *child in [widgets[list] elementsForName:@"child"]) {
+                NSString *key = [child attributeForName:@"widget"].stringValue;
+                if (index >= bindings.count || ![key.lastPathComponent isEqual:bindings[index]]) return false;
+                NSXMLElement *item = widgets[key];
+                NSInteger x = widget_number(item, @"left") + widget_number(child, @"x");
+                NSInteger y = widget_number(item, @"top") + widget_number(child, @"y");
+                NSInteger w = widget_number(item, @"width"), h = widget_number(item, @"height");
+                NSInteger tx = widget_number(item, @"text_x"), ty = widget_number(item, @"text_y");
+                if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 640 || y + h > 480 ||
+                    tx < 0 || ty < 0 || tx >= w || ty >= h) return false;
+                uint32_t *out = rows + 6 * index++;
+                out[0] = x; out[1] = y; out[2] = w; out[3] = h; out[4] = tx; out[5] = ty;
+            }
+        }
+        return index == bindings.count;
+    }
+}
+
 bool blood_ui_begin(uint64_t renderer)
 {
 	@autoreleasepool {

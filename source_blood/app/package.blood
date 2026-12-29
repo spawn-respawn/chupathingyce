@@ -3,6 +3,7 @@ Package {
     version: "0.1.0"
     entry: "chupa.native.main"
     deps: [
+        Dep { name: "chupa.halo", source: .Path { path: ".." }, allow_ffi: true }
         Dep { name: "chupa.engine", source: .Path { path: "../../engine/chupa" }, allow_ffi: true }
         Dep { name: "chupa.halo.runtime", source: .Path { path: "../runtime" }, allow_ffi: true }
         Dep { name: "chupa.app", source: .Path { path: "../../engine/app" }, allow_ffi: true }
@@ -10,6 +11,7 @@ Package {
     ffi: Ffi {
         symbols: [
             "SDL_GetKeyboardFocus",
+            "blood_ui_layout",
             "blood_ui_begin",
             "blood_ui_rect",
             "blood_ui_text",

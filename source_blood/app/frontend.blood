@@ -4,6 +4,7 @@ namespace chupa.native
 // Chupathingy/CE menu artwork converted from ui.map and port/assets/menus;
 // all page transitions, hit testing and HUD state remain Blood-owned.
 extern service Overlay {
+    fn layout(mut rows: [u32]) -> bool = "blood_ui_layout"
     fn begin(renderer: u64) -> bool = "blood_ui_begin"
     fn rect(x: u32, y: u32, w: u32, h: u32, rgba: u32) -> () = "blood_ui_rect"
     fn text(x: u32, y: u32, size: u32, rgba: u32, bytes: [u8]) -> () = "blood_ui_text"
@@ -37,7 +38,9 @@ const PROFILE_EDIT: u32 = 15
 @derive(Copy)
 struct Frontend {
     page: u32,
-    parent: u32,
+    history: chupa.halo.UiWidgetHistory,
+    focus: [u32; 16],
+    layout: [u32; 84],
     row: u32,
     level: u32,
     choice: u64,
@@ -58,7 +61,7 @@ struct Frontend {
 }
 
 fn frontend(show: bool) -> Frontend {
-    Frontend { page: if show { HOME } else { PLAY }, parent: HOME, row: 0, level: 0,
+    Frontend { page: if show { HOME } else { PLAY }, history: chupa.halo.ui_widget_history_new(), focus: [0; 16], layout: [0; 84], row: 0, level: 0,
         choice: 0, unavailable: false, buttons: 0, pointer_x: 0xffffffff,
         pointer_y: 0xffffffff, profile: 0, color: 0, saved: false,
         video_mode: 0, vsync: 1, fov: 90, volume: 8, music: 6,
@@ -66,7 +69,7 @@ fn frontend(show: bool) -> Frontend {
 }
 
 fn rows(page: u32) -> u32 {
-    if page == HELP || page == ABOUT { 1 } else if page == CONFIRM { 2 }
+    if page == HOME { 5 } else if page == HELP || page == ABOUT { 1 } else if page == CONFIRM { 2 }
     else if page == PAUSE { 4 } else if page == PROFILES { 2 }
     else if page == SETTINGS { 9 } else if page == VIDEO { 4 }
     else if page == AUDIO || page == NETWORK || page == PROFILE_EDIT { 3 }
@@ -74,20 +77,15 @@ fn rows(page: u32) -> u32 {
 }
 
 fn go(mut ui: Frontend, page: u32) {
+    if page == HOME || page == PLAY || page == EXIT {
+        ui.history = chupa.halo.ui_widget_history_new()
+    } else if page != ui.page {
+        if !chupa.halo.ui_widget_history_push(mut ui.history, ui.page.to_i32()) { return }
+        ui.focus[(ui.history.count - 1).to_u64()] = ui.row
+    }
     ui.page = page
     ui.row = 0
     ui.unavailable = false
-}
-
-fn home_row_at(x: u32, y: u32) -> u32 {
-    let i: u32 = 0
-    while i < 5 {
-        let y0 = 371 + i * 54
-        let x0 = if i == 0 { 451 } else { 448 }
-        if x >= x0 && x < x0 + 384 && y >= y0 && y < y0 + 49 { return i }
-        i += 1
-    }
-    0xffffffff
 }
 
 fn choose_start(mut ui: Frontend, total: u64, backwards: bool) {
@@ -106,22 +104,36 @@ fn choose_level(mut ui: Frontend, backwards: bool, count: u32) {
 // Returns true only for a new session (not resume). Preserve held buttons
 // across pages so one keypress cannot skip a selection or fire on resume.
 fn back_to_parent(mut ui: Frontend) {
-    let target = if ui.parent == 0xffffffff { HOME } else { ui.parent }
-    if target == PLAY { ui.parent = HOME }
-    go(mut ui, target)
+    let previous = chupa.halo.ui_widget_history_pop(mut ui.history)
+    if previous < 0 { go(mut ui, HOME); return }
+    ui.page = previous.to_u32()
+    ui.row = ui.focus[ui.history.count.to_u64()]
+    ui.unavailable = false
 }
 
-// XML coordinates are on a centred 640x480 canvas at 1.5x. Save is separated by a gap.
-fn list_y(page: u32, row: u32) -> u32 {
-    if page == SETTINGS && row == 8 { 552 } else { 117 + (row * 99 + 1) / 2 }
+@derive(Copy)
+struct WidgetBounds { x: u32, y: u32, w: u32, h: u32, tx: u32, ty: u32, sw: u32, sh: u32 }
+
+// C shell: center the 640x480 widget canvas; source textures are 4x.
+fn widget_bounds(ui: Frontend, row: u32) -> WidgetBounds {
+    if ui.page == HOME || ui.page == SETTINGS {
+        let index = if ui.page == HOME { row * 6 } else { (row + 5) * 6 }
+        let w = ui.layout[index + 2]
+        let h = ui.layout[index + 3]
+        return WidgetBounds { x: 160 + (ui.layout[index] * 3 + 1) / 2,
+            y: (ui.layout[index + 1] * 3 + 1) / 2, w: (w * 3 + 1) / 2, h: (h * 3 + 1) / 2,
+            tx: (ui.layout[index + 4] * 3 + 1) / 2, ty: (ui.layout[index + 5] * 3 + 1) / 2,
+            sw: w * 4, sh: h * 4 }
+    }
+    // Other subpages still use the old list until their individual bindings are connected.
+    WidgetBounds { x: 237, y: 117 + (row * 99 + 1) / 2, w: 348, h: 48, tx: 25, ty: 8, sw: 928, sh: 128 }
 }
 
-fn list_hit(page: u32, x: u32, y: u32) -> u32 {
-    if x < 237 || x >= 585 { return 0xffffffff }
+fn list_hit(ui: Frontend, x: u32, y: u32) -> u32 {
     let i: u32 = 0
-    while i < rows(page) {
-        let top = list_y(page, i)
-        if y >= top && y < top + 48 { return i }
+    while i < rows(ui.page) {
+        let r = widget_bounds(ui, i)
+        if x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h { return i }
         i += 1
     }
     0xffffffff
@@ -142,26 +154,20 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
     ui.pointer_y = y
     let page = ui.page
     if (pressed & 1) != 0 {
-        if page == PLAY { go(mut ui, PAUSE); ui.parent = PLAY }
-        else if page == PAUSE { go(mut ui, PLAY) }
-        else if page == HOME { ui.parent = HOME; go(mut ui, CONFIRM) }
-        else if page == CONFIRM { go(mut ui, ui.parent) }
-        else if page == HELP || page == VIDEO || page == AUDIO || page == NETWORK ||
-            page == ABOUT || page == PROFILE_EDIT || page == PROFILES || page == SETTINGS {
-            let parent = ui.parent
-            go(mut ui, if parent == 0xffffffff { HOME } else { parent })
-        } else { go(mut ui, HOME) }
+        if page == PLAY { go(mut ui, PAUSE) }
+        else if page == HOME { go(mut ui, CONFIRM) }
+        else { back_to_parent(mut ui) }
         return false
     }
     if page == PLAY || page == EXIT { return false }
     if page == HOME {
-        let hover = home_row_at(x, y)
+        let hover = list_hit(ui, x, y)
+        if (pressed & 4) != 0 && hover == 0xffffffff { return false }
         if hover != 0xffffffff && (moved || (pressed & 4) != 0) { ui.row = hover }
         if (pressed & 8) != 0 { ui.row = (ui.row + 4) % 5 }
         if (pressed & 16) != 0 { ui.row = (ui.row + 1) % 5 }
         if (pressed & 2) == 0 && !((pressed & 4) != 0 && hover != 0xffffffff) { return false }
         let row = ui.row
-        ui.parent = HOME
         if row == 0 { go(mut ui, CAMPAIGN) }
         else if row == 1 { ui.level = 0; go(mut ui, MAPS) }
         else if row == 2 { go(mut ui, PROFILES) }
@@ -184,7 +190,8 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
     }
     if page == PROFILES || page == SETTINGS {
         let count = rows(page)
-        let hit = list_hit(page, x, y)
+        let hit = list_hit(ui, x, y)
+        if (pressed & 4) != 0 && hit == 0xffffffff { return false }
         if hit != 0xffffffff && (moved || (pressed & 4) != 0) { ui.row = hit }
         if (pressed & 8) != 0 { ui.row = (ui.row + count - 1) % count }
         if (pressed & 16) != 0 { ui.row = (ui.row + 1) % count }
@@ -192,10 +199,8 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
         let row = ui.row
         if page == PROFILES {
             ui.profile = if row == 0 { 0 } else { 1 }
-            ui.parent = HOME
-            go(mut ui, HOME)
+            back_to_parent(mut ui)
         } else {
-            ui.parent = SETTINGS
             if row == 0 || row == 1 {
                 let edit = if row == 1 { 1 } else { 0 }
                 go(mut ui, PROFILE_EDIT)
@@ -205,14 +210,15 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
             else if row == 4 { go(mut ui, AUDIO) }
             else if row == 5 { go(mut ui, NETWORK) }
             else if row == 6 || row == 7 { go(mut ui, ABOUT) }
-            else { ui.saved = true; ui.parent = HOME; go(mut ui, HOME) }
+            else { ui.saved = true; back_to_parent(mut ui) }
         }
         return false
     }
     if page == HELP || page == VIDEO || page == AUDIO || page == NETWORK ||
         page == ABOUT || page == PROFILE_EDIT {
         let count = rows(page)
-        let hit = list_hit(page, x, y)
+        let hit = list_hit(ui, x, y)
+        if (pressed & 4) != 0 && hit == 0xffffffff { return false }
         if hit != 0xffffffff && (moved || (pressed & 4) != 0) { ui.row = hit }
         if (pressed & 8) != 0 { ui.row = (ui.row + count - 1) % count }
         if (pressed & 16) != 0 { ui.row = (ui.row + 1) % count }
@@ -221,8 +227,7 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
         if (pressed & 2) != 0 {
             if menu_value_row(page, ui.row) { adjust_menu(mut ui, page, ui.row, 1) }
             else {
-                let parent = ui.parent
-                go(mut ui, if parent == 0xffffffff { HOME } else { parent })
+                back_to_parent(mut ui)
             }
         }
         return false
@@ -235,13 +240,13 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
     if (pressed & 2) == 0 && (!hover || (pressed & 4) == 0) { return false }
     let row = ui.row
     if page == PAUSE {
-        ui.parent = PAUSE
         if row == 0 { go(mut ui, PLAY) }
         else if row == 1 { go(mut ui, HELP) }
         else if row == 2 { go(mut ui, HOME) }
         else { go(mut ui, CONFIRM) }
-    } else if page == HELP || page == ABOUT { go(mut ui, ui.parent) }
-    else if page == CONFIRM { go(mut ui, if row == 0 { ui.parent } else { EXIT }) }
+    } else if page == CONFIRM {
+        if row == 0 { back_to_parent(mut ui) } else { go(mut ui, EXIT) }
+    }
     false
 }
 
@@ -249,7 +254,7 @@ fn menu_buttons(input: chupa.app.AppInput, pointer: [u32]) -> u32 {
     let mask: u32 = 0
     if pointer[3] != 0 || input.guide != 0 { mask = mask | 1 }
     if pointer[2] != 0 || input.jump != 0 || input.interact != 0 || input.fire != 0 { mask = mask | 2 }
-    if input.fire != 0 { mask = mask | 4 }
+    if pointer[2] == 2 || input.fire != 0 { mask = mask | 4 }
     if input.y < 0 { mask = mask | 8 }
     if input.y > 0 { mask = mask | 16 }
     if input.x < 0 { mask = mask | 32 }
@@ -385,15 +390,18 @@ fn subpage_canvas(renderer: u64, ui: Frontend, page: u32) -> bool needs { Overla
     let _ = Overlay.image_region(573, 117, 480, 543, 0, 0, 1280, 1448, std.bytes.of_str("${dir}/list_field__0.png"))
     let i: u32 = 0
     while i < rows(page) {
-        let y = list_y(page, i)
+        let r = widget_bounds(ui, i)
+        let y = r.y
         let focus = ui.row == i
         if focus {
             let tile = if i == 0 { "list_item_bkd_top" } else { "list_item_bkd" }
-            let _ = Overlay.image_region(237, y, 348, 48, 0, 0, 928, 128, std.bytes.of_str("${dir}/${tile}__1.png"))
+            let path = if page == SETTINGS && i == 8 { "port/assets/menus/chupathingy/settings/list_item_bkd_bottom__1.png" }
+                else { "${dir}/${tile}__1.png" }
+            let _ = Overlay.image_region(r.x, y, r.w, r.h, 0, 0, r.sw, r.sh, std.bytes.of_str(path))
         }
         let text = if page == PROFILES && i == 0 { profile_name(ui.profile) }
             else if page == HELP { "Back" } else { menu_row(page, i) }
-        label(262, y + 8, 25, if focus { 0xd5d5d5ff } else { 0x2896ffff }, text)
+        label(r.x + r.tx, y + r.ty, 25, if focus { 0xd5d5d5ff } else { 0x2896ffff }, text)
         if menu_value_row(page, i) { label(449, y + 10, 19, 0xcfe6ffff, menu_value(ui, page, i)) }
         i += 1
     }
@@ -456,14 +464,13 @@ fn main_native_canvas(renderer: u64, ui: Frontend) -> bool needs { Overlay } {
     let logo = "port/assets/menus/ce/shell/main_menu/halo_logo__0_3x.png"
     let _ = Overlay.image(160, 42, 960, 384, std.bytes.of_str(logo))
     let names: [str; 5] = ["menu_load_campaign", "menu_multiplayer", "menu_profile", "menu_settings", "menu_quit"]
-    let xs: [u32; 5] = [451u32, 448u32, 448u32, 448u32, 448u32]
     let i: u32 = 0
     while i < 5 {
         let state: u32 = if ui.row == i { 1 } else { 0 }
         let path = "port/assets/menus/ce/shell/main_menu/${names[i]}__${state}.png"
-        let y = 371 + i * 54
-        if !Overlay.image_region(xs[i], y, 384, 50, 0, 0, 1024, 132, std.bytes.of_str(path)) {
-            label(xs[i] + 20, y + 8, 28, if ui.row == i { 0xffffffff } else { 0x2e8bffff }, menu_row(HOME, i))
+        let r = widget_bounds(ui, i)
+        if !Overlay.image_region(r.x, r.y, r.w, r.h, 0, 0, r.sw, r.sh, std.bytes.of_str(path)) {
+            label(r.x + 20, r.y + 8, 28, if ui.row == i { 0xffffffff } else { 0x2e8bffff }, menu_row(HOME, i))
         }
         i += 1
     }
@@ -518,7 +525,7 @@ fn menu_canvas(renderer: u64, ui: Frontend, folder: str, art: str, spawn: u32) -
         Overlay.end(renderer)
         return true
     }
-    let paused = page == PAUSE || ((page == HELP || page == CONFIRM) && ui.parent == PAUSE)
+    let paused = page == PAUSE
     if !paused {
         let sky = std.path.join(folder, "space.png")
         if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(sky)) { Overlay.rect(0, 0, 1280, 720, 0x09263fc0) }
@@ -749,10 +756,39 @@ test "menu edges, campaign and local map selection" {
 }
 
 test "settings save gap and value redraw" {
-    assert list_hit(SETTINGS, 260, 544) == 0xffffffff
-    assert list_hit(SETTINGS, 260, 552) == 8
     let ui = frontend(true)
+    ui.page = SETTINGS
+    ui.layout[78] = 51
+    ui.layout[79] = 368
+    ui.layout[80] = 232
+    ui.layout[81] = 32
+    assert list_hit(ui, 260, 544) == 0xffffffff
+    assert list_hit(ui, 260, 552) == 8
     let before = ui
     ui.fov = 95
     assert menu_changed(before, ui)
+}
+
+test "screen history restores focus on nested back" {
+    let ui = frontend(true)
+    ui.row = 3
+    let _ = tap(mut ui, 2)
+    ui.row = 4
+    let _ = tap(mut ui, 2)
+    assert ui.page == AUDIO
+    let _ = tap(mut ui, 1)
+    assert ui.page == SETTINGS && ui.row == 4
+    let _ = tap(mut ui, 1)
+    assert ui.page == HOME && ui.row == 3 && ui.history.count == 0
+}
+
+test "pointer clicks use authored item bounds rather than stale focus" {
+    let ui = frontend(true)
+    ui.layout[18] = 192
+    ui.layout[19] = 355
+    ui.layout[20] = 256
+    ui.layout[21] = 33
+    assert !navigate(mut ui, 6, 447, 533) && ui.page == HOME
+    let _ = navigate(mut ui, 0, 448, 533)
+    assert !navigate(mut ui, 6, 448, 533) && ui.page == SETTINGS
 }

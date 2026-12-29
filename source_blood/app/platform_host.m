@@ -28,6 +28,6 @@ void blood_ui_pointer(uint64_t host, uint32_t *state, size_t count)
     bool escape = keys && keys_count > SDL_SCANCODE_ESCAPE && keys[SDL_SCANCODE_ESCAPE];
     bool left = (mouse & SDL_BUTTON_LMASK) != 0;
     bool right = (mouse & SDL_BUTTON_RMASK) != 0;
-    state[2] = (enter || left) ? 1 : 0;
+    state[2] = left ? 2 : (enter ? 1 : 0);
     state[3] = (escape || right) ? 1 : 0;
 }
