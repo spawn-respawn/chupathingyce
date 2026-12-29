@@ -12,7 +12,7 @@ pub const RASTERIZER_FOG_VERTEX_SHADER_SCREEN_EFFECT: i16 = 38
 pub const RASTERIZER_FOG_MAX_LAYERS: i32 = 4
 pub const RASTERIZER_FOG_MAX_OPAQUE_MODELS: i32 = 128
 pub const RASTERIZER_FOG_MAX_ATMOSPHERE_WARNINGS: i32 = 20
-pub const RASTERIZER_FOG_FLAG_ATMOSPHERE_DOMINANT: u16 = 1
+pub const xbox_rasterizer_xbox_environment_fog_RASTERIZER_FOG_FLAG_ATMOSPHERE_DOMINANT: u16 = 1
 pub const RASTERIZER_FOG_FLAG_USE_FIXED_DENSITY: u16 = 1
 pub const RASTERIZER_FOG_SCREEN_FLAG_NO_TEXTURE: u16 = 4
 
@@ -300,7 +300,7 @@ pub fn rasterizer_environment_fog_screen_is_active(
     (state.screen_active, state.fog_eye_density)
 }
 
-pub fn rasterizer_environment_fog_screen_wind_get_vector(
+pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_wind_get_vector(
     wind: RasterizerFogScreenWind, dt: f32
 ) -> RasterizerFogVector3 {
     RasterizerFogVector3 {
@@ -383,7 +383,7 @@ fn rasterizer_fog_rgb_pixel32(color: RasterizerFogRgb) -> u32 {
         rasterizer_fog_clamp8(color.blue)
 }
 
-pub fn rasterizer_environment_fog_begin(
+pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_begin(
     mut state: RasterizerFogState,
     drawing_mode_normal: bool, draw_fog: bool,
     camera_position: RasterizerFogVector3,
@@ -409,7 +409,7 @@ pub fn rasterizer_environment_fog_begin(
     let mut_atm = rasterizer_fog_pin(distance / atmosphere_max_distance, 0.0, 1.0)
     let mut_planar = rasterizer_fog_pin(-(distance / planar_max_depth), 0.0, 1.0)
     let mut_warn = false
-    if (fog_definition_flags & RASTERIZER_FOG_FLAG_ATMOSPHERE_DOMINANT) != 0 {
+    if (fog_definition_flags & xbox_rasterizer_xbox_environment_fog_RASTERIZER_FOG_FLAG_ATMOSPHERE_DOMINANT) != 0 {
         mut_atm = 1.0
         if distance < -0.3 && state.atmosphere_warning_count < RASTERIZER_FOG_MAX_ATMOSPHERE_WARNINGS {
             mut_warn = true
@@ -450,7 +450,7 @@ pub fn rasterizer_environment_fog_begin(
     }
 }
 
-pub fn rasterizer_environment_fog_draw(
+pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_draw(
     drawing_mode_normal: bool, draw_fog: bool,
     shader_type: i16, shader_permutation_index: i16,
     dynamic_triangle_buffer_index: i32, first_triangle_index: i32,
@@ -540,7 +540,7 @@ pub fn rasterizer_environment_fog_screen_model_end(mut state: RasterizerFogState
     state.model_present = false
 }
 
-pub fn rasterizer_environment_fog_screen_begin(
+pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_begin(
     mut state: RasterizerFogState,
     pass: i16, active: bool, screen: RasterizerFogScreen,
     window_index: i32, viewport_width: i16, viewport_height: i16,
@@ -595,7 +595,7 @@ pub fn rasterizer_environment_fog_screen_begin(
     }
 }
 
-pub fn rasterizer_environment_fog_screen_draw(
+pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_draw(
     active: bool, pass: i16, fog_screen_flag: bool,
     shader_permutation_index: i16, dynamic_triangle_buffer_index: i32,
     first_triangle_index: i32, triangle_count: i32, vertex_type: i16,
@@ -615,7 +615,7 @@ pub fn rasterizer_environment_fog_screen_draw(
     plan
 }
 
-pub fn rasterizer_environment_fog_screen_end(
+pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_end(
     mut state: RasterizerFogState, active: bool, window_index: i32, layer_count: i16
 ) -> u16 {
     if active && window_index >= 0 && window_index < 4 && layer_count > 0 {
@@ -637,7 +637,7 @@ test "environment fog begin and screen activation policies match source" {
     let camera = RasterizerFogVector3 { i: 0.0, j: 0.0, k: 0.0 }
     let normal = RasterizerFogVector3 { i: 1.0, j: 0.0, k: 0.0 }
     let color = RasterizerFogRgb { red: 0.5, green: 0.5, blue: 0.5 }
-    let begin = rasterizer_environment_fog_begin(mut state, true, true,
+    let begin = xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_begin(mut state, true, true,
         camera, normal, -10.0, 20.0, 10.0, 0, 0.5, 0.5, color, color)
     assert begin.active && begin.atmospheric_eye_density == 0.5
     assert begin.planar_eye_density == 0.0
@@ -674,8 +674,8 @@ test "environment fog begin and screen activation policies match source" {
     let submit = rasterizer_environment_fog_screen_model_submit(mut state, model,
         true, true, true)
     assert submit.admit && submit.first_person && submit.opaque_model_count == 1
-    let draw = rasterizer_environment_fog_screen_draw(true, 0, true, 3, 2, 0, 4, 5, false)
+    let draw = xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_draw(true, 0, true, 3, 2, 0, 4, 5, false)
     assert draw.draw && draw.vertex_shader_index == 8
-    let after = rasterizer_environment_fog_screen_end(mut state, true, 0, 2)
+    let after = xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_end(mut state, true, 0, 2)
     assert after == 0 && state.windows[0].animation_index == 1
 }

@@ -172,7 +172,7 @@ pub fn rasterizer_widget_project_billboard(
     (true, RasterizerWidgetPoint3 { x: projected_x, y: projected_y, z: projected_z }, projected_axes)
 }
 
-pub fn rasterizer_widget_begin(
+pub fn xbox_rasterizer_xbox_widgets_rasterizer_widget_begin(
     widget_type: i16, flags: u16, view: RasterizerWidgetView,
     zbias: f32, lens_flare_occlusion_debug: bool
 ) -> RasterizerWidgetBeginPlan {
@@ -234,7 +234,7 @@ pub fn rasterizer_widget_begin(
     }
 }
 
-pub fn rasterizer_widget_set_texture(
+pub fn xbox_rasterizer_xbox_widgets_rasterizer_widget_set_texture(
     stage_index: i16, bitmap_group_index: i32, sequence_index: i16,
     texture_available: bool, glow_index: i32
 ) -> RasterizerWidgetTexturePlan {
@@ -247,15 +247,15 @@ pub fn rasterizer_widget_set_texture(
     }
 }
 
-pub fn rasterizer_widget_set_tint_factor(tint_factor: f32) -> [f32; 4] {
+pub fn xbox_rasterizer_xbox_widgets_rasterizer_widget_set_tint_factor(tint_factor: f32) -> [f32; 4] {
     [tint_factor, 0.0, 0.0, 1.0]
 }
 
-pub fn rasterizer_widget_set_zbuffer_enable(zbuffer_enable: bool) -> bool {
+pub fn xbox_rasterizer_xbox_widgets_rasterizer_widget_set_zbuffer_enable(zbuffer_enable: bool) -> bool {
     zbuffer_enable
 }
 
-pub fn rasterizer_widget_draw_sprite2d(
+pub fn xbox_rasterizer_xbox_widgets_rasterizer_widget_draw_sprite2d(
     point: RasterizerWidgetPoint2, radius: f32,
     scale: RasterizerWidgetVector2, has_scale: bool,
     texture_scale: RasterizerWidgetVector2, has_texture_scale: bool,
@@ -290,7 +290,7 @@ pub fn rasterizer_widget_draw_sprite2d(
     plan
 }
 
-pub fn rasterizer_widget_draw_sprite3d(
+pub fn xbox_rasterizer_xbox_widgets_rasterizer_widget_draw_sprite3d(
     point: RasterizerWidgetPoint3, radius: f32, view: RasterizerWidgetView,
     scale: RasterizerWidgetVector2, has_scale: bool, rotation_degrees: f32, color: u32
 ) -> RasterizerWidgetSpritePlan {
@@ -333,7 +333,7 @@ pub fn rasterizer_widget_draw_sprite3d(
     plan
 }
 
-pub fn rasterizer_widget_submit_occlusion_test(
+pub fn xbox_rasterizer_xbox_widgets_rasterizer_widget_submit_occlusion_test(
     point: RasterizerWidgetPoint3, radius: f32, view: RasterizerWidgetView,
     occlusion_enabled: bool
 ) -> RasterizerWidgetOcclusionPlan {
@@ -394,10 +394,10 @@ test "widget billboard projection and sprite recipes" {
         RasterizerWidgetPoint3 { x: 0.0, y: 0.0, z: 1.0 }, 2.0, view)
     assert projected && center.x == 319.5 && center.y == 239.5
     assert axes.i == 640.0 && axes.j == 480.0
-    let plan = rasterizer_widget_begin(RASTERIZER_WIDGET_TYPE_INTERNAL_SPRITE,
+    let plan = xbox_rasterizer_xbox_widgets_rasterizer_widget_begin(RASTERIZER_WIDGET_TYPE_INTERNAL_SPRITE,
         RASTERIZER_WIDGET_FLAG_ZBUFFER_ENABLE, view, 0.0, false)
     assert plan.supported && plan.depth_test_enabled && !plan.depth_write_enabled
-    let sprite = rasterizer_widget_draw_sprite2d(
+    let sprite = xbox_rasterizer_xbox_widgets_rasterizer_widget_draw_sprite2d(
         RasterizerWidgetPoint2 { x: 10.0, y: 20.0 }, 4.0,
         RasterizerWidgetVector2 { i: 1.0, j: 1.0 }, true,
         RasterizerWidgetVector2 { i: 2.0, j: 3.0 }, true, 0.0, 0xff00ff00)

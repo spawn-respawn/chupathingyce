@@ -66,7 +66,7 @@ pub fn xbox_triangle_buffer_empty() -> XboxTriangleBuffer {
         base_address: 0, hardware_format: 0 }
 }
 
-pub fn rasterizer_geometry_get_vertex_size(vertex_type: i32) -> i32 {
+pub fn xbox_rasterizer_xbox_hardware_geometry_rasterizer_geometry_get_vertex_size(vertex_type: i32) -> i32 {
     if vertex_type < 0 || vertex_type >= HARDWARE_GEOMETRY_VERTEX_TYPE_COUNT {
         return 0
     }
@@ -105,7 +105,7 @@ pub fn rasterizer_vertex_buffer_new(
     let mut_success = true
     let mut_effect = hardware_geometry_effect_empty()
     let mut_buffer = xbox_vertex_buffer_empty()
-    let vertex_size = rasterizer_geometry_get_vertex_size(vertex_type)
+    let vertex_size = xbox_rasterizer_xbox_hardware_geometry_rasterizer_geometry_get_vertex_size(vertex_type)
 
     if count == 0 { mut_success = false }
     if !host.device_present { mut_success = false }

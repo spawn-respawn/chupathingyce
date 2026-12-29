@@ -23,7 +23,7 @@ pub const WATER_FLAG_H3_PASS: u16 = 1u16 << 9
 pub const WATER_GEOMETRY_NO_QUEUE_BIT: u32 = 1u32 << 1
 pub const RASTERIZER_GEOMETRY_SKY_BIT: u32 = 1u32 << 4
 pub const RASTERIZER_DRAWING_MODE_NORMAL: i32 = 0
-pub const RENDER_PLANAR_FOG_MODE_NORMAL: i32 = 1
+pub const xbox_rasterizer_xbox_water_RENDER_PLANAR_FOG_MODE_NORMAL: i32 = 1
 pub const FOG_DEFINITION_ATMOSPHERE_DOMINANT_BIT: u16 = 1u16 << 1
 pub const NUMBER_OF_WATER_PROGRAMS: i32 = 3
 
@@ -840,7 +840,7 @@ pub fn rasterizer_water_fog_past_world(group: WaterGroup, camera: WaterCamera,
     options: WaterOptions) -> WaterFogPastEffect {
     // The fog values are supplied through a fixed default fog in this
     // projection; callers needing custom fog use the overload below.
-    let fog = WaterFog { planar_mode: RENDER_PLANAR_FOG_MODE_NORMAL,
+    let fog = WaterFog { planar_mode: xbox_rasterizer_xbox_water_RENDER_PLANAR_FOG_MODE_NORMAL,
         planar_maximum_density: 0.0, planar_color: WaterRgb { red: 1.0, green: 1.0, blue: 1.0 },
         atmospheric_minimum_distance: 0.0, atmospheric_maximum_distance: 0.0,
         atmospheric_maximum_density: 0.0,
@@ -863,7 +863,7 @@ pub fn rasterizer_water_fog_past_world_with_fog(group: WaterGroup,
     }
     if options.drawing_mode != RASTERIZER_DRAWING_MODE_NORMAL ||
         !options.draw_environment_fog ||
-        fog.planar_mode != RENDER_PLANAR_FOG_MODE_NORMAL {
+        fog.planar_mode != xbox_rasterizer_xbox_water_RENDER_PLANAR_FOG_MODE_NORMAL {
         return mut_effect
     }
     let water_normal_length = water_magnitude(group.plane_nx, group.plane_ny,
@@ -1288,7 +1288,7 @@ test "water fog past world blends atmospheric and planar density" {
         up: WaterVector3 { i: 0.0, j: 1.0, k: 0.0 }, z_near: 0.1,
         z_far: 100.0, vertical_field_of_view: 1.0, viewport_x0: 0,
         viewport_y0: 0, viewport_x1: 640, viewport_y1: 480 }
-    let fog = WaterFog { planar_mode: RENDER_PLANAR_FOG_MODE_NORMAL,
+    let fog = WaterFog { planar_mode: xbox_rasterizer_xbox_water_RENDER_PLANAR_FOG_MODE_NORMAL,
         planar_maximum_density: 0.5,
         planar_color: WaterRgb { red: 0.2, green: 0.4, blue: 0.6 },
         atmospheric_minimum_distance: 0.0, atmospheric_maximum_distance: 10.0,

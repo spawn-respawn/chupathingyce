@@ -5,7 +5,7 @@ namespace chupa.halo
 // The shader tag is projected into caller-owned records; resulting pixel
 // shader state is returned to the host rather than written through pointers.
 
-pub const SHADER_TYPE_TRANSPARENT_CHICAGO: i16 = 6
+pub const xbox_shader_transparent_chicago_preprocessor_SHADER_TYPE_TRANSPARENT_CHICAGO: i16 = 6
 pub const SHADER_CHICAGO_MAP_FLAG_ALPHA_REPLICATE: u16 = 1
 pub const NUMBER_OF_SHADER_FUNCTIONS: i16 = 13
 pub const NUMBER_OF_PIXEL_SHADER_STAGES: i16 = 8
@@ -86,7 +86,7 @@ fn chicago_valid_function(function: i16) -> bool {
     function >= 0 && function < NUMBER_OF_SHADER_FUNCTIONS
 }
 
-pub fn shader_map_verify(map: ChicagoMap, map_index: i16) -> bool {
+pub fn xbox_shader_transparent_chicago_preprocessor_shader_map_verify(map: ChicagoMap, map_index: i16) -> bool {
     // The Xbox validator accepts every map; the index is retained for the
     // host's diagnostic projection and parity with the C call site.
     let _ = map
@@ -109,7 +109,7 @@ pub fn shader_transparent_chicago_create(
     let mut_shader = shader
     let mut_pixel_shader = chicago_pixel_shader_empty()
     let mut_result = true
-    let mut_valid_shader_type = shader.shader_type == SHADER_TYPE_TRANSPARENT_CHICAGO
+    let mut_valid_shader_type = shader.shader_type == xbox_shader_transparent_chicago_preprocessor_SHADER_TYPE_TRANSPARENT_CHICAGO
     if !mut_valid_shader_type {
         return (false, mut_pixel_shader, state)
     }
@@ -162,7 +162,7 @@ pub fn shader_transparent_chicago_create(
             mut_pixel_shader.alpha_outputs[mut_index.to_u64()] = 0x00000c00
             mut_pixel_shader.rgb_outputs[mut_index.to_u64()] = 0x00000c00
             if mut_result {
-                mut_result = shader_map_verify(map, mut_index)
+                mut_result = xbox_shader_transparent_chicago_preprocessor_shader_map_verify(map, mut_index)
             }
             mut_index += 1
         }
@@ -185,7 +185,7 @@ test "chicago preprocessing maps combiner stages and records bad counts" {
         ChicagoMap { flags: 0, color_function: 0, alpha_function: 0 },
     ]
     let definition = ChicagoDefinition {
-        shader_type: SHADER_TYPE_TRANSPARENT_CHICAGO,
+        shader_type: xbox_shader_transparent_chicago_preprocessor_SHADER_TYPE_TRANSPARENT_CHICAGO,
         first_map_type: 1,
         map_count: 2,
         maps: maps,
@@ -207,14 +207,14 @@ test "chicago maps apply alpha replicate lookup and zero map failure" {
         ChicagoMap { flags: 0, color_function: 0, alpha_function: 0 },
         ChicagoMap { flags: 0, color_function: 0, alpha_function: 0 },
     ]
-    let definition = ChicagoDefinition { shader_type: SHADER_TYPE_TRANSPARENT_CHICAGO,
+    let definition = ChicagoDefinition { shader_type: xbox_shader_transparent_chicago_preprocessor_SHADER_TYPE_TRANSPARENT_CHICAGO,
         first_map_type: 0, map_count: 2, maps: maps }
     let state = chicago_preprocessor_state_empty()
     let (ok, pixel_shader, _) = shader_transparent_chicago_create(definition, mut state)
     assert ok
     assert pixel_shader.rgb_inputs[1] == CHICAGO_RGB_INPUTS_ALPHA_REPLICATE[1] + CHICAGO_STAGE_INCREMENTS[1]
 
-    let empty = ChicagoDefinition { shader_type: SHADER_TYPE_TRANSPARENT_CHICAGO,
+    let empty = ChicagoDefinition { shader_type: xbox_shader_transparent_chicago_preprocessor_SHADER_TYPE_TRANSPARENT_CHICAGO,
         first_map_type: 0, map_count: 0, maps: maps }
     let state2 = chicago_preprocessor_state_empty()
     let (ok_empty, _, _) = shader_transparent_chicago_create(empty, mut state2)

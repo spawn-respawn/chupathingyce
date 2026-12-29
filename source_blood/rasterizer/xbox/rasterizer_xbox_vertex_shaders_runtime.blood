@@ -4,7 +4,7 @@ namespace chupa.halo
 // source/rasterizer/xbox/rasterizer_xbox_vertex_shaders_runtime.c). The host
 // provides packed shader sizes and consumes the returned device actions.
 
-pub const NUMBER_OF_RASTERIZER_VERTEX_TYPES: i16 = 12
+pub const xbox_rasterizer_xbox_vertex_shaders_runtime_NUMBER_OF_RASTERIZER_VERTEX_TYPES: i16 = 12
 pub const RASTERIZER_VERTEX_SHADER_NONE: i16 = -1
 pub const RASTERIZER_PACKED_VERTEX_SHADER_COUNT: i16 = 3
 pub const RASTERIZER_PACKED_VERTEX_SHADER_BYTES: i32 = 136
@@ -150,7 +150,7 @@ pub fn rasterizer_vertex_shader_translation(
 ) -> (i16, bool) {
     let (base, permutation_count, supported) =
         rasterizer_vertex_shader_translation_info(vertex_shader_index)
-    if !supported || vertex_type < 0 || vertex_type >= NUMBER_OF_RASTERIZER_VERTEX_TYPES ||
+    if !supported || vertex_type < 0 || vertex_type >= xbox_rasterizer_xbox_vertex_shaders_runtime_NUMBER_OF_RASTERIZER_VERTEX_TYPES ||
         permutation_index < 0 || permutation_index >= permutation_count {
         return (RASTERIZER_VERTEX_SHADER_NONE, false)
     }

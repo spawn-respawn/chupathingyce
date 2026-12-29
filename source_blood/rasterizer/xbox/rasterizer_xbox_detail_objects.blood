@@ -8,7 +8,7 @@ pub const DETAIL_OBJECT_VERTEX_BUFFER_SIZE: i32 = 0x20000
 pub const MAXIMUM_DETAIL_OBJECTS_PER_FRAME: i32 = 0x1000
 pub const MAXIMUM_DETAIL_OBJECT_TYPES_PER_COLLECTION: i32 = 16
 pub const MAXIMUM_DETAIL_OBJECT_SPRITES_PER_COLLECTION: i32 = 128
-pub const DETAIL_OBJECT_CELL_SIZE: i32 = 8
+pub const xbox_rasterizer_xbox_detail_objects_DETAIL_OBJECT_CELL_SIZE: i32 = 8
 pub const DETAIL_OBJECT_VERTICES_PER_OBJECT: i32 = 4
 pub const DETAIL_OBJECT_MAX_CELLS: i32 = 8
 pub const DETAIL_OBJECT_MAX_LAYERS: i32 = 4
@@ -389,9 +389,9 @@ pub fn _rasterizer_detail_objects_draw(view_data: DetailObjectViewData,
                 first_vertex_index: cell.first_vertex_index,
                 quad_count: cell.detail_object_count,
                 cell_position: [
-                    (cell.cell_x.to_i32() * DETAIL_OBJECT_CELL_SIZE).to_f32(),
-                    (cell.cell_y.to_i32() * DETAIL_OBJECT_CELL_SIZE).to_f32(),
-                    cell.cell_z * DETAIL_OBJECT_CELL_SIZE.to_f32(),
+                    (cell.cell_x.to_i32() * xbox_rasterizer_xbox_detail_objects_DETAIL_OBJECT_CELL_SIZE).to_f32(),
+                    (cell.cell_y.to_i32() * xbox_rasterizer_xbox_detail_objects_DETAIL_OBJECT_CELL_SIZE).to_f32(),
+                    cell.cell_z * xbox_rasterizer_xbox_detail_objects_DETAIL_OBJECT_CELL_SIZE.to_f32(),
                     1.0,
                 ],
                 z_reference_vector: cell.z_reference_vector,

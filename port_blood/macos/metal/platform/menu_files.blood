@@ -46,8 +46,8 @@ pub fn file_add(path: u64, data: u64, size: u32, loaded: i32) -> i32 {
     return index
 }
 
-// TODO review signature for file_read (C line 101): unsigned char pointer, char pointer, uint32_t pointer
-pub fn file_read(path: u64, size: u64) -> u64 {
+// TODO review signature for xbox_menu_files_file_read (C line 101): unsigned char pointer, char pointer, uint32_t pointer
+pub fn xbox_menu_files_file_read(path: u64, size: u64) -> u64 {
     let file: u64 = fopen(path, "rb")
     let data: u64 = 0
     let length: i32 = 0
@@ -79,7 +79,7 @@ pub fn files_gather() -> () {
         let size: u32 = 0
         let data: u64 = 0
         // TODO translate C: snprintf ( path , sizeof ( path ) , "%s/%s" , folder , embedded -> path ) ;
-        // TODO translate C: data = file_read ( path , & size ) ;
+        // TODO translate C: data = xbox_menu_files_file_read ( path , & size ) ;
         if data {
             platform_log("menus: %s replaces the built-in one", path)
             file_add(embedded.path, data, size, 1)
@@ -91,7 +91,7 @@ pub fn files_gather() -> () {
     }
     // TODO translate C: char * const patterns [ ] = { "*.xml" , "*/*.xml" }
     let pattern: i32 = 0
-    // TODO translate C: for ( pattern = 0 ; pattern < 2 ; pattern ++ ) { int count = 0 ; char * * names = SDL_GlobDirectory ( folder , patterns [ pattern ] , 0 , & count ) ; int name ; for ( name = 0 ; names && name < count ; name ++ ) { uint32_t size = 0 ; unsigned char * data ; if ( file_find ( names [ name ] ) >= 0 ) continue ; snprintf ( path , sizeof ( path ) , "%s/%s" , folder , names [ name ] ) ; data = file_read ( path , & size ) ; if ( data ) { platform_log ( "menus: adding %s" , path ) ; file_add ( names [ name ] , data , size , 1 ) ; } } SDL_free ( names ) ; }
+    // TODO translate C: for ( pattern = 0 ; pattern < 2 ; pattern ++ ) { int count = 0 ; char * * names = SDL_GlobDirectory ( folder , patterns [ pattern ] , 0 , & count ) ; int name ; for ( name = 0 ; names && name < count ; name ++ ) { uint32_t size = 0 ; unsigned char * data ; if ( file_find ( names [ name ] ) >= 0 ) continue ; snprintf ( path , sizeof ( path ) , "%s/%s" , folder , names [ name ] ) ; data = xbox_menu_files_file_read ( path , & size ) ; if ( data ) { platform_log ( "menus: adding %s" , path ) ; file_add ( names [ name ] , data , size , 1 ) ; } } SDL_free ( names ) ; }
 }
 
 // TODO review signature for path_inside_folder (C line 204): char pointer
@@ -114,7 +114,7 @@ pub fn file_data(path: u64, size: u64) -> u64 {
         let full: u64 = 0
         let data: u64 = 0
         // TODO translate C: snprintf ( full , sizeof ( full ) , "%s/%s" , folder , path ) ;
-        data = file_read(full, size)
+        data = xbox_menu_files_file_read(full, size)
         if !data {
             return 0
         }

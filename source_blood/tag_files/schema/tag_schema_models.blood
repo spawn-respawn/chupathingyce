@@ -43,7 +43,7 @@ pub const MODEL_GEOMETRY_PART_TRIANGLE_COUNT_OFFSET: u32 = 72
 pub const MODEL_GEOMETRY_PART_TRIANGLE_HARDWARE_OFFSET: u32 = 80
 pub const MAXIMUM_VERTICES_PER_MODEL_GEOMETRY_PART: i32 = 65535
 pub const MAXIMUM_TRIANGLES_PER_MODEL_GEOMETRY_PART: i32 = 65535
-pub const NUMBER_OF_RASTERIZER_VERTEX_TYPES: i32 = 12
+pub const xbox_tag_schema_models_NUMBER_OF_RASTERIZER_VERTEX_TYPES: i32 = 12
 pub const TRIANGLE_BUFFER_TYPE_TRIANGLES: i16 = 0
 pub const TRIANGLE_BUFFER_TYPE_PRECOMPILED_STRIP: i16 = 1
 pub const MODEL_VERTEX_TYPE_SIZES: [i32; 12] = [56, 32, 20, 8, 68, 32, 24, 36, 20, 16, 16, 8]
@@ -205,7 +205,7 @@ fn model_geometry_part_check_impl(mut tags: [u8], claims: [u8],
         triangle_hardware)
     let vertex_type = tag_validate_read_i16(tags,
         base + MODEL_GEOMETRY_PART_VERTEX_TYPE_OFFSET).to_i32()
-    let vertex_size = if vertex_type >= 0 && vertex_type < NUMBER_OF_RASTERIZER_VERTEX_TYPES {
+    let vertex_size = if vertex_type >= 0 && vertex_type < xbox_tag_schema_models_NUMBER_OF_RASTERIZER_VERTEX_TYPES {
         MODEL_VERTEX_TYPE_SIZES[vertex_type.to_u64()]
     } else { 0 }
     let triangle_type = tag_validate_read_i16(tags,

@@ -17,7 +17,7 @@ pub fn kind_compressed(kind: u8) -> u64 {
     return kind == _texel_dxt1 || kind == _texel_dxt3 || kind == _texel_dxt5 || kind == _texel_bc7
 }
 
-pub fn floor_log2(value: u32) -> u32 {
+pub fn xbox_xbox_textures_floor_log2(value: u32) -> u32 {
     let result: u32 = 0
     while value > 1 {
         value >>= 1
@@ -26,7 +26,7 @@ pub fn floor_log2(value: u32) -> u32 {
     return result
 }
 
-pub fn level_dimension(base: u32, level: u32) -> u32 {
+pub fn xbox_xbox_textures_level_dimension(base: u32, level: u32) -> u32 {
     let value: u32 = base >> level
     return (if value { value } else { 1 })
 }
@@ -73,9 +73,9 @@ pub fn xgpu_texture_describe(format_word: u64, size_word: u64, description: u64)
 // TODO review signature for level_bytes (C line 186): struct xgpu_texture_description pointer
 pub fn level_bytes(description: u64, level: u32) -> u32 {
     let information: u64 = format_information(description.format)
-    let width: u32 = level_dimension(description.width, level)
-    let height: u32 = level_dimension(description.height, level)
-    let depth: u32 = level_dimension(description.depth, level)
+    let width: u32 = xbox_xbox_textures_level_dimension(description.width, level)
+    let height: u32 = xbox_xbox_textures_level_dimension(description.height, level)
+    let depth: u32 = xbox_xbox_textures_level_dimension(description.depth, level)
     if description.compressed {
         return ((width + 3) / 4) * ((height + 3) / 4) * information.bytes * depth
     }
@@ -121,16 +121,16 @@ pub fn xgpu_texture_level_pitch(description: u64, level: u32) -> u32 {
         return description.pitch
     }
     if description.compressed {
-        return ((level_dimension(description.width, level) + 3) / 4) * information.bytes
+        return ((xbox_xbox_textures_level_dimension(description.width, level) + 3) / 4) * information.bytes
     }
-    return level_dimension(description.width, level) * information.bytes
+    return xbox_xbox_textures_level_dimension(description.width, level) * information.bytes
 }
 
 // TODO review signature for decode_level (C line 241): BOOL, struct xgpu_texture_description pointer, unsigned char pointer, D3DCOLOR pointer, uint32_t pointer
 pub fn decode_level(description: u64, level: u32, source: u64, palette: u64, destination: u64) -> u64 {
     let information: u64 = format_information(description.format)
     let r#linear: u64 = description.r#linear || description.pc_layout
-    // TODO translate C: struct chupa_texel_layout layout = { . format = ( enum chupa_texel_format ) information . kind , . width = level_dimension ( description -> width , level ) , . height = level_dimension ( description -> height , level ) , . depth = level_dimension ( description -> depth , level ) , . order = linear ? CHUPA_TEXEL_LINEAR : CHUPA_TEXEL_MORTON , . pitch_bytes = description -> linear && ! description -> pc_layout ? description -> pitch : ( size_t ) level_dimension ( description -> width , level ) * information . bytes , }
+    // TODO translate C: struct chupa_texel_layout layout = { . format = ( enum chupa_texel_format ) information . kind , . width = xbox_xbox_textures_level_dimension ( description -> width , level ) , . height = xbox_xbox_textures_level_dimension ( description -> height , level ) , . depth = xbox_xbox_textures_level_dimension ( description -> depth , level ) , . order = linear ? CHUPA_TEXEL_LINEAR : CHUPA_TEXEL_MORTON , . pitch_bytes = description -> linear && ! description -> pc_layout ? description -> pitch : ( size_t ) xbox_xbox_textures_level_dimension ( description -> width , level ) * information . bytes , }
     // TODO translate C: size_t destination_bytes = ( size_t ) layout . width * layout . height * layout . depth * sizeof ( * destination )
     // TODO translate C: return chupa_texel_decode ( & layout , source , level_bytes ( description , level ) , palette , palette ? 256 * sizeof ( * palette ) : 0 , destination , destination_bytes ) ;
 }
@@ -214,7 +214,7 @@ pub fn upload(texture: u64, r#type: u32, description: u64, base: u64, palette: u
         texture_not_drawn("no memory to convert", description)
         return false
     }
-    // TODO translate C: for ( face = 0 ; face < face_count ; face ++ ) { for ( level = 0 ; level < description -> levels ; level ++ ) { const unsigned char * source = base + face * face_size + xgpu_texture_level_offset ( description , level ) ; uint32_t width = level_dimension ( description -> width , level ) ; uint32_t height = level_dimension ( description -> height , level ) ; uint32_t depth = level_dimension ( description -> depth , level ) ; if ( description -> pc_layout && description -> cube_map ) source = base + xgpu_texture_level_offset ( description , level ) * 6 + ( face == 1 ? 2 : face == 2 ? 1 : face ) * level_bytes ( description , level ) ; if ( description -> compressed && ! decode_compressed ) { gpu_texture_upload ( texture , ( uint32_t ) face , ( uint32_t ) level , source , ( uint32_t ) level_bytes ( description , level ) ) ; continue ; } if ( decode_compressed ) compressed_decode_level ( information . kind , source , width , height , depth , converted ) ; else if ( ! decode_level ( description , level , source , palette , converted ) ) { texture_not_drawn ( "invalid texture layout" , description ) ; free ( converted ) ; return FALSE ; } if ( channel_order != _custom_edition_channels_xbox ) channels_reorder ( converted , width * height * depth , channel_order ) ; gpu_texture_upload ( texture , ( uint32_t ) face , ( uint32_t ) level , converted , ( uint32_t ) ( width * height * depth * 4 ) ) ; } }
+    // TODO translate C: for ( face = 0 ; face < face_count ; face ++ ) { for ( level = 0 ; level < description -> levels ; level ++ ) { const unsigned char * source = base + face * face_size + xgpu_texture_level_offset ( description , level ) ; uint32_t width = xbox_xbox_textures_level_dimension ( description -> width , level ) ; uint32_t height = xbox_xbox_textures_level_dimension ( description -> height , level ) ; uint32_t depth = xbox_xbox_textures_level_dimension ( description -> depth , level ) ; if ( description -> pc_layout && description -> cube_map ) source = base + xgpu_texture_level_offset ( description , level ) * 6 + ( face == 1 ? 2 : face == 2 ? 1 : face ) * level_bytes ( description , level ) ; if ( description -> compressed && ! decode_compressed ) { gpu_texture_upload ( texture , ( uint32_t ) face , ( uint32_t ) level , source , ( uint32_t ) level_bytes ( description , level ) ) ; continue ; } if ( decode_compressed ) compressed_decode_level ( information . kind , source , width , height , depth , converted ) ; else if ( ! decode_level ( description , level , source , palette , converted ) ) { texture_not_drawn ( "invalid texture layout" , description ) ; free ( converted ) ; return FALSE ; } if ( channel_order != _custom_edition_channels_xbox ) channels_reorder ( converted , width * height * depth , channel_order ) ; gpu_texture_upload ( texture , ( uint32_t ) face , ( uint32_t ) level , converted , ( uint32_t ) ( width * height * depth * 4 ) ) ; } }
     free(converted)
     texture_dump(texture, r#type, description)
     return true

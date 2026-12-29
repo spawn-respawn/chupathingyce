@@ -5,18 +5,18 @@ namespace chupa.halo
 // index/vertex contents and draw submission are host adapter effects; sizing,
 // allocation, validation and stream/layout selection are implemented here.
 
-pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED: i16 = 0
-pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_COMPRESSED: i16 = 1
-pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED: i16 = 2
-pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED: i16 = 3
-pub const RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED: i16 = 4
-pub const RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED: i16 = 5
-pub const RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT: i16 = 6
-pub const RASTERIZER_VERTEX_TYPE_DYNAMIC_LIT: i16 = 7
-pub const RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN: i16 = 8
-pub const RASTERIZER_VERTEX_TYPE_DEBUG: i16 = 9
-pub const RASTERIZER_VERTEX_TYPE_DECAL: i16 = 10
-pub const RASTERIZER_VERTEX_TYPE_DETAIL_OBJECT: i16 = 11
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED: i16 = 0
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_ENVIRONMENT_COMPRESSED: i16 = 1
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED: i16 = 2
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED: i16 = 3
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED: i16 = 4
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED: i16 = 5
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT: i16 = 6
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_LIT: i16 = 7
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN: i16 = 8
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DEBUG: i16 = 9
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DECAL: i16 = 10
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DETAIL_OBJECT: i16 = 11
 pub const RASTERIZER_VERTEX_TYPES: i16 = 12
 pub const RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP: i16 = 12
 pub const RASTERIZER_TRIANGLE_BUFFER_TYPE_TRIANGLES: i16 = 0
@@ -30,7 +30,7 @@ pub const RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS: i32 = 1024
 pub const RASTERIZER_MAXIMUM_DYNAMIC_UNLIT_VERTICES: i32 = 12288
 pub const RASTERIZER_MAXIMUM_DYNAMIC_DEBUG_VERTICES: i32 = 24576
 pub const RASTERIZER_MAXIMUM_DYNAMIC_MODEL_VERTICES: i32 = 2048
-pub const RASTERIZER_NONE: i32 = -1
+pub const xbox_rasterizer_xbox_draw_primitives_RASTERIZER_NONE: i32 = -1
 
 pub const RASTERIZER_PRIMITIVE_TRIANGLES: i16 = 4
 pub const RASTERIZER_PRIMITIVE_TRIANGLE_STRIP: i16 = 5
@@ -47,7 +47,7 @@ pub struct RasterizerDynamicVertexGroup {
 }
 
 @repr(C) @derive(Copy)
-pub struct RasterizerDynamicVertexBuffer {
+pub struct xbox_rasterizer_xbox_draw_primitives_RasterizerDynamicVertexBuffer {
     r#type: i16,
     vertex_start_index: i32,
     vertex_count: i32,
@@ -55,7 +55,7 @@ pub struct RasterizerDynamicVertexBuffer {
 }
 
 @repr(C) @derive(Copy)
-pub struct RasterizerDynamicTriangleBuffer {
+pub struct xbox_rasterizer_xbox_draw_primitives_RasterizerDynamicTriangleBuffer {
     triangle_start_index: i32,
     triangle_count: i32,
 }
@@ -63,9 +63,9 @@ pub struct RasterizerDynamicTriangleBuffer {
 @repr(C)
 pub struct RasterizerDynamicGeometryState {
     groups: [RasterizerDynamicVertexGroup; 12],
-    vertex_buffers: [RasterizerDynamicVertexBuffer; 1024],
+    vertex_buffers: [xbox_rasterizer_xbox_draw_primitives_RasterizerDynamicVertexBuffer; 1024],
     vertex_buffer_count: i32,
-    triangle_buffers: [RasterizerDynamicTriangleBuffer; 1024],
+    triangle_buffers: [xbox_rasterizer_xbox_draw_primitives_RasterizerDynamicTriangleBuffer; 1024],
     triangle_buffer_count: i32,
     triangle_count: i32,
     index_hardware_format_id: u32,
@@ -119,9 +119,9 @@ pub fn rasterizer_dynamic_geometry_state_empty() -> RasterizerDynamicGeometrySta
             RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
             RasterizerDynamicVertexGroup { vertex_count: 0, maximum_vertex_count: 0, total_vertex_count: 0, hardware_format_id: 0, first_lock: false },
         ],
-        vertex_buffers: [RasterizerDynamicVertexBuffer { r#type: 0, vertex_start_index: 0, vertex_count: 0, vertex_data_offset: 0 }; 1024],
+        vertex_buffers: [xbox_rasterizer_xbox_draw_primitives_RasterizerDynamicVertexBuffer { r#type: 0, vertex_start_index: 0, vertex_count: 0, vertex_data_offset: 0 }; 1024],
         vertex_buffer_count: 0,
-        triangle_buffers: [RasterizerDynamicTriangleBuffer { triangle_start_index: 0, triangle_count: 0 }; 1024],
+        triangle_buffers: [xbox_rasterizer_xbox_draw_primitives_RasterizerDynamicTriangleBuffer { triangle_start_index: 0, triangle_count: 0 }; 1024],
         triangle_buffer_count: 0,
         triangle_count: 0,
         index_hardware_format_id: 0,
@@ -134,18 +134,18 @@ pub fn rasterizer_dynamic_geometry_state_empty() -> RasterizerDynamicGeometrySta
 }
 
 pub fn rasterizer_geometry_vertex_size(vertex_type: i16) -> i32 {
-    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED { return 56 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_COMPRESSED { return 32 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED { return 20 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED { return 8 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED { return 68 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED { return 32 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT { return 24 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_LIT { return 36 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN { return 20 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DEBUG { return 16 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DECAL { return 16 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DETAIL_OBJECT { return 8 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED { return 56 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_ENVIRONMENT_COMPRESSED { return 32 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED { return 20 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED { return 8 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED { return 68 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED { return 32 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT { return 24 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_LIT { return 36 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN { return 20 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DEBUG { return 16 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DECAL { return 16 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DETAIL_OBJECT { return 8 }
     0
 }
 
@@ -223,10 +223,10 @@ pub fn rasterizer_dynamic_geometry_dispose(mut state: RasterizerDynamicGeometryS
     freed
 }
 
-pub fn rasterizer_dynamic_triangles_new(
+pub fn xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_triangles_new(
     mut state: RasterizerDynamicGeometryState, count: i32
 ) -> i32 {
-    if count <= 0 { return RASTERIZER_NONE }
+    if count <= 0 { return xbox_rasterizer_xbox_draw_primitives_RASTERIZER_NONE }
     if state.triangle_count < state.triangle_maximum - count &&
         state.triangle_buffer_count < RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLE_BUFFERS - 1 {
         let index = state.triangle_buffer_count
@@ -237,20 +237,20 @@ pub fn rasterizer_dynamic_triangles_new(
         return index
     }
     state.triangle_overflow_warning = true
-    RASTERIZER_NONE
+    xbox_rasterizer_xbox_draw_primitives_RASTERIZER_NONE
 }
 
-pub fn rasterizer_dynamic_vertices_new(
+pub fn xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_vertices_new(
     mut state: RasterizerDynamicGeometryState, vertex_type: i16, count: i32
 ) -> i32 {
     if count <= 0 || vertex_type < 0 || vertex_type >= RASTERIZER_VERTEX_TYPES {
-        return RASTERIZER_NONE
+        return xbox_rasterizer_xbox_draw_primitives_RASTERIZER_NONE
     }
     let group = state.groups[vertex_type.to_u64()]
     if group.vertex_count < group.maximum_vertex_count - count &&
         state.vertex_buffer_count < RASTERIZER_MAXIMUM_DYNAMIC_VERTEX_BUFFERS - 1 {
         let index = state.vertex_buffer_count
-        state.vertex_buffers[index.to_u64()] = RasterizerDynamicVertexBuffer {
+        state.vertex_buffers[index.to_u64()] = xbox_rasterizer_xbox_draw_primitives_RasterizerDynamicVertexBuffer {
             r#type: vertex_type, vertex_start_index: group.vertex_count,
             vertex_count: count, vertex_data_offset: 0,
         }
@@ -259,10 +259,10 @@ pub fn rasterizer_dynamic_vertices_new(
         return index
     }
     state.vertex_overflow_warning = true
-    RASTERIZER_NONE
+    xbox_rasterizer_xbox_draw_primitives_RASTERIZER_NONE
 }
 
-pub fn rasterizer_dynamic_vertices_get_type(
+pub fn xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_vertices_get_type(
     state: RasterizerDynamicGeometryState, dynamic_vertex_buffer_index: i32
 ) -> i16 {
     if dynamic_vertex_buffer_index < 0 || dynamic_vertex_buffer_index >= state.vertex_buffer_count {
@@ -278,7 +278,7 @@ pub fn rasterizer_dynamic_vertex_buffer_free_count(
     if free > 0 { free } else { 0 }
 }
 
-pub fn rasterizer_dynamic_triangles_lock(
+pub fn xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_triangles_lock(
     mut state: RasterizerDynamicGeometryState, dynamic_triangle_buffer_index: i32
 ) -> RasterizerDynamicLockPlan {
     let plan = RasterizerDynamicLockPlan { valid: false, buffer_id: 0, byte_offset: 0, byte_size: 0, discard: false }
@@ -297,7 +297,7 @@ pub fn rasterizer_dynamic_triangles_lock(
     plan
 }
 
-pub fn rasterizer_dynamic_vertices_lock(
+pub fn xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_vertices_lock(
     mut state: RasterizerDynamicGeometryState, dynamic_vertex_buffer_index: i32
 ) -> RasterizerDynamicLockPlan {
     let plan = RasterizerDynamicLockPlan { valid: false, buffer_id: 0, byte_offset: 0, byte_size: 0, discard: false }
@@ -320,13 +320,13 @@ pub fn rasterizer_dynamic_vertices_lock(
 }
 
 pub fn draw_primitives_layout(vertex_type: i16) -> i16 {
-    if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED { return 0 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED || vertex_type == RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED { return 2 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT { return 3 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN { return 4 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DEBUG { return 5 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DECAL { return 6 }
-    if vertex_type == RASTERIZER_VERTEX_TYPE_DETAIL_OBJECT { return 7 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED { return 0 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_MODEL_UNCOMPRESSED || vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_MODEL_COMPRESSED { return 2 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT { return 3 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_SCREEN { return 4 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DEBUG { return 5 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DECAL { return 6 }
+    if vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DETAIL_OBJECT { return 7 }
     if vertex_type == RASTERIZER_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP { return 1 }
     -1
 }
@@ -462,8 +462,8 @@ pub fn rasterizer_draw(
     vertex_type: i16, vertex_buffer_id: u32,
     dynamic_vertex_buffer_index: i32
 ) -> RasterizerDrawRequest {
-    let use_dynamic_triangles = dynamic_triangle_buffer_index != RASTERIZER_NONE
-    let use_dynamic_vertices = dynamic_vertex_buffer_index != RASTERIZER_NONE
+    let use_dynamic_triangles = dynamic_triangle_buffer_index != xbox_rasterizer_xbox_draw_primitives_RASTERIZER_NONE
+    let use_dynamic_vertices = dynamic_vertex_buffer_index != xbox_rasterizer_xbox_draw_primitives_RASTERIZER_NONE
     rasterizer_draw_plan(state, use_dynamic_triangles, dynamic_triangle_buffer_index,
         first_triangle_index, triangle_count, triangle_type, triangle_buffer_count,
         triangle_buffer_id, use_dynamic_vertices, dynamic_vertex_buffer_index,
@@ -474,16 +474,16 @@ test "dynamic geometry allocates typed buffers and validates draws" {
     let state = rasterizer_dynamic_geometry_state_empty()
     assert rasterizer_dynamic_geometry_initialize(mut state, true, true)
     rasterizer_dynamic_geometry_begin(mut state, 0, 1, false)
-    let triangles = rasterizer_dynamic_triangles_new(mut state, 4)
+    let triangles = xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_triangles_new(mut state, 4)
     assert triangles == 0 && state.triangle_count == 4
-    let vertices = rasterizer_dynamic_vertices_new(mut state, RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT, 8)
-    assert vertices == 0 && rasterizer_dynamic_vertices_get_type(state, vertices) == RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT
-    let lock = rasterizer_dynamic_vertices_lock(mut state, vertices)
+    let vertices = xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_vertices_new(mut state, xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT, 8)
+    assert vertices == 0 && xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_vertices_get_type(state, vertices) == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT
+    let lock = xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_vertices_lock(mut state, vertices)
     assert lock.valid && lock.byte_size == 8 * 24 && lock.discard
     let request = rasterizer_draw(state, RASTERIZER_TRIANGLE_BUFFER_TYPE_TRIANGLES, 2,
-        99, triangles, 0, 2, RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT, 99, vertices)
+        99, triangles, 0, 2, xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT, 99, vertices)
     assert request.valid && request.draw && request.index_count == 6
-    assert request.vertex_type == RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT
+    assert request.vertex_type == xbox_rasterizer_xbox_draw_primitives_RASTERIZER_VERTEX_TYPE_DYNAMIC_UNLIT
     assert request.layout_index == 3
     assert rasterizer_dynamic_vertex_buffer_free_count(state) == 1022
 }

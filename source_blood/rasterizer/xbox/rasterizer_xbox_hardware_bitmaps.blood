@@ -4,12 +4,12 @@ namespace chupa.halo
 // source/rasterizer/xbox/rasterizer_xbox_hardware_bitmaps.c). Texture handles
 // and locking are explicit adapter requests; bitmap metadata is caller-owned.
 
-pub const RASTERIZER_BITMAP_TYPE_2D: i16 = 0
-pub const RASTERIZER_BITMAP_TYPE_3D: i16 = 1
-pub const RASTERIZER_BITMAP_TYPE_CUBE_MAP: i16 = 2
-pub const RASTERIZER_BITMAP_FLAG_POWER_OF_TWO: u32 = 1
-pub const RASTERIZER_BITMAP_FLAG_COMPRESSED: u32 = 2
-pub const RASTERIZER_BITMAP_FLAG_LINEAR: u32 = 4
+pub const xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_2D: i16 = 0
+pub const xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_3D: i16 = 1
+pub const xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_CUBE_MAP: i16 = 2
+pub const xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_POWER_OF_TWO: u32 = 1
+pub const xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_COMPRESSED: u32 = 2
+pub const xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_LINEAR: u32 = 4
 
 @repr(C) @derive(Copy)
 pub struct RasterizerHardwareBitmap {
@@ -42,7 +42,7 @@ pub struct RasterizerHardwareBitmapPlan {
 
 pub fn rasterizer_hardware_bitmap_empty() -> RasterizerHardwareBitmap {
     RasterizerHardwareBitmap {
-        type: RASTERIZER_BITMAP_TYPE_2D, flags: 0, format: 0,
+        type: xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_2D, flags: 0, format: 0,
         width: 0, height: 0, depth: 1, mipmap_count: 0,
         base_address_present: false, hardware_format: 0,
     }
@@ -50,7 +50,7 @@ pub fn rasterizer_hardware_bitmap_empty() -> RasterizerHardwareBitmap {
 
 pub fn rasterizer_hardware_bitmap_plan_empty() -> RasterizerHardwareBitmapPlan {
     RasterizerHardwareBitmapPlan {
-        texture_changed: false, texture_type: RASTERIZER_BITMAP_TYPE_2D,
+        texture_changed: false, texture_type: xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_2D,
         mipmap_count: 0, mipmap_levels: 0, compressed: false,
         bytes_per_pixel: 0, swizzle_kind: 0, cube_faces: 0,
         lock_surface_required: false, request_lock_texture_changed: false,
@@ -74,15 +74,15 @@ fn rasterizer_hardware_bitmap_floor_log2(value: i16) -> i16 {
     result
 }
 
-pub fn rasterizer_xbox_bitmap_get_max_mipmap_count(
+pub fn xbox_rasterizer_xbox_hardware_bitmaps_rasterizer_xbox_bitmap_get_max_mipmap_count(
     bitmap: RasterizerHardwareBitmap
 ) -> i16 {
-    if (bitmap.flags & RASTERIZER_BITMAP_FLAG_POWER_OF_TWO) == 0 ||
-        (bitmap.flags & RASTERIZER_BITMAP_FLAG_LINEAR) != 0 {
+    if (bitmap.flags & xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_POWER_OF_TWO) == 0 ||
+        (bitmap.flags & xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_LINEAR) != 0 {
         return 0
     }
     let dimension = rasterizer_hardware_bitmap_max_dimension(bitmap)
-    if (bitmap.flags & RASTERIZER_BITMAP_FLAG_COMPRESSED) != 0 {
+    if (bitmap.flags & xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_COMPRESSED) != 0 {
         let compressed_dimension = if dimension / 4 > 1 { dimension / 4 } else { 1 }
         let maximum = rasterizer_hardware_bitmap_floor_log2(compressed_dimension)
         return if bitmap.mipmap_count < maximum { bitmap.mipmap_count } else { maximum }
@@ -104,17 +104,17 @@ pub fn rasterizer_bitmap_new(
     device_present: bool,
     create_succeeds: bool
 ) -> (bool, RasterizerHardwareBitmap) {
-    let count = rasterizer_xbox_bitmap_get_max_mipmap_count(bitmap)
+    let count = xbox_rasterizer_xbox_hardware_bitmaps_rasterizer_xbox_bitmap_get_max_mipmap_count(bitmap)
     bitmap.mipmap_count = count
     if device_present {
-        if bitmap.type != RASTERIZER_BITMAP_TYPE_2D &&
-            bitmap.type != RASTERIZER_BITMAP_TYPE_3D &&
-            bitmap.type != RASTERIZER_BITMAP_TYPE_CUBE_MAP {
+        if bitmap.type != xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_2D &&
+            bitmap.type != xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_3D &&
+            bitmap.type != xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_CUBE_MAP {
             bitmap.hardware_format = 0
             return (false, bitmap)
         }
         if create_succeeds {
-            bitmap.hardware_format = if bitmap.type == RASTERIZER_BITMAP_TYPE_3D { 2 } else if bitmap.type == RASTERIZER_BITMAP_TYPE_CUBE_MAP { 3 } else { 1 }
+            bitmap.hardware_format = if bitmap.type == xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_3D { 2 } else if bitmap.type == xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_CUBE_MAP { 3 } else { 1 }
             return (true, bitmap)
         }
         bitmap.hardware_format = 0
@@ -136,7 +136,7 @@ pub fn rasterizer_bitmap_changed(
     plan.texture_type = bitmap.type
     plan.mipmap_count = bitmap.mipmap_count
     plan.mipmap_levels = bitmap.mipmap_count.to_i32() + 1
-    plan.compressed = (bitmap.flags & RASTERIZER_BITMAP_FLAG_COMPRESSED) != 0
+    plan.compressed = (bitmap.flags & xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_COMPRESSED) != 0
     plan.bytes_per_pixel = if plan.compressed { 0 } else { bitmap.format }
     plan.lock_surface_required = true
     plan.request_lock_texture_changed = true
@@ -144,12 +144,12 @@ pub fn rasterizer_bitmap_changed(
     if !plan.compressed && plan.swizzle_kind == 0 {
         plan.failed = true
     }
-    if bitmap.type == RASTERIZER_BITMAP_TYPE_CUBE_MAP {
+    if bitmap.type == xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_CUBE_MAP {
         plan.cube_faces = 6
     }
-    if bitmap.type != RASTERIZER_BITMAP_TYPE_2D &&
-        bitmap.type != RASTERIZER_BITMAP_TYPE_3D &&
-        bitmap.type != RASTERIZER_BITMAP_TYPE_CUBE_MAP {
+    if bitmap.type != xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_2D &&
+        bitmap.type != xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_3D &&
+        bitmap.type != xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_CUBE_MAP {
         plan.failed = true
     }
     plan
@@ -168,19 +168,19 @@ pub fn rasterizer_bitmap_delete(
 
 test "hardware bitmap mipmap counts and lifecycle plans match source rules" {
     let bitmap = RasterizerHardwareBitmap {
-        type: RASTERIZER_BITMAP_TYPE_2D,
-        flags: RASTERIZER_BITMAP_FLAG_POWER_OF_TWO,
+        type: xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_2D,
+        flags: xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_POWER_OF_TWO,
         format: 4, width: 64, height: 32, depth: 1, mipmap_count: 10,
         base_address_present: true, hardware_format: 0,
     }
-    assert rasterizer_xbox_bitmap_get_max_mipmap_count(bitmap) == 6
+    assert xbox_rasterizer_xbox_hardware_bitmaps_rasterizer_xbox_bitmap_get_max_mipmap_count(bitmap) == 6
     let compressed = RasterizerHardwareBitmap {
-        type: RASTERIZER_BITMAP_TYPE_2D,
-        flags: RASTERIZER_BITMAP_FLAG_POWER_OF_TWO | RASTERIZER_BITMAP_FLAG_COMPRESSED,
+        type: xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_2D,
+        flags: xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_POWER_OF_TWO | xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_FLAG_COMPRESSED,
         format: 4, width: 64, height: 32, depth: 1, mipmap_count: 10,
         base_address_present: true, hardware_format: 0,
     }
-    assert rasterizer_xbox_bitmap_get_max_mipmap_count(compressed) == 4
+    assert xbox_rasterizer_xbox_hardware_bitmaps_rasterizer_xbox_bitmap_get_max_mipmap_count(compressed) == 4
     let (ok, created) = rasterizer_bitmap_new(mut bitmap, true, true)
     assert ok && created.hardware_format != 0
     let upload = rasterizer_bitmap_changed(created, true)

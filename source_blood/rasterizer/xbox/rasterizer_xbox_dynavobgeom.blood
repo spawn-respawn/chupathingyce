@@ -15,11 +15,11 @@ pub const SCREEN_GEOMETRY_ALPHA_KILL_ENABLE: u32 = 4
 pub const NUMBER_OF_VERTICES_PER_QUADRILATERAL: i32 = 4
 pub const RASTERIZER_PROFILE_HUD: i32 = 27
 pub const RASTERIZER_GEOMETRY_VIEWSPACE_BIT: u32 = 1u32 << 5
-pub const SHADER_TYPE_EFFECT: i16 = 1
+pub const xbox_rasterizer_xbox_dynavobgeom_SHADER_TYPE_EFFECT: i16 = 1
 pub const SHADER_EFFECT_SORT_BIAS_BIT: u32 = 1u32 << 0
 pub const SHADER_EFFECT_SORT_BIAS: f32 = 0.25
-pub const RENDER_MODEL_EFFECT_TYPE_NONE: i16 = 0
-pub const RASTERIZER_STATISTICS_MODE_GEOMETRY: i32 = 2
+pub const xbox_rasterizer_xbox_dynavobgeom_RENDER_MODEL_EFFECT_TYPE_NONE: i16 = 0
+pub const xbox_rasterizer_xbox_dynavobgeom_RASTERIZER_STATISTICS_MODE_GEOMETRY: i32 = 2
 pub const DYNAVO_TARGET_RENDER_PRIMARY: i32 = 0
 pub const SHADER_FRAMEBUFFER_BLEND_FUNCTION_ALPHA_BLEND: i16 = 0
 pub const SHADER_FRAMEBUFFER_BLEND_FUNCTION_MULTIPLY: i16 = 1
@@ -615,7 +615,7 @@ pub fn rasterizer_dynamic_unlit_geometry_z_sort(shader: DynamicShaderProjection,
     ]
     let z_sort = -(camera.forward[0] * forward[0] + camera.forward[1] * forward[1] +
         camera.forward[2] * forward[2])
-    if shader.shader_type == SHADER_TYPE_EFFECT && shader.effect_sort_bias {
+    if shader.shader_type == xbox_rasterizer_xbox_dynavobgeom_SHADER_TYPE_EFFECT && shader.effect_sort_bias {
         z_sort + SHADER_EFFECT_SORT_BIAS
     } else {
         z_sort
@@ -659,7 +659,7 @@ pub fn _rasterizer_dynamic_unlit_geometry_draw(shader: DynamicShaderProjection,
             next_group_presorted_index: -1,
         }
         state.group_count += 1
-        if state.statistics_mode == RASTERIZER_STATISTICS_MODE_GEOMETRY {
+        if state.statistics_mode == xbox_rasterizer_xbox_dynavobgeom_RASTERIZER_STATISTICS_MODE_GEOMETRY {
             state.dynamic_unlit_draw_count += 1
             state.dynamic_unlit_triangle_count += triangle_count
             if triangle_count > state.largest_dynamic_unlit_triangle_count {
@@ -759,8 +759,8 @@ test "dynamic unlit geometry creates one typed group and z-sorts" {
     let state = dynamic_unlit_state_empty()
     state.draw_dynamic_unlit_geometry = true
     state.group_capacity = 2
-    state.statistics_mode = RASTERIZER_STATISTICS_MODE_GEOMETRY
-    let shader = DynamicShaderProjection { shader_type: SHADER_TYPE_EFFECT,
+    state.statistics_mode = xbox_rasterizer_xbox_dynavobgeom_RASTERIZER_STATISTICS_MODE_GEOMETRY
+    let shader = DynamicShaderProjection { shader_type: xbox_rasterizer_xbox_dynavobgeom_SHADER_TYPE_EFFECT,
         effect_sort_bias: true, secondary_map_radius: 0.25 }
     let camera = RasterizerModelCamera { position: [0.0, 0.0, 0.0],
         forward: [0.0, 0.0, 1.0] }

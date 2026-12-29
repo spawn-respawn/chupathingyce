@@ -49,9 +49,9 @@ pub const RASTERIZER_BLEND_FUNCTION_COMPONENT_MIN: i16 = 5
 pub const RASTERIZER_BLEND_FUNCTION_COMPONENT_MAX: i16 = 6
 pub const RASTERIZER_BLEND_FUNCTION_ALPHA_MULTIPLY_ADD: i16 = 7
 pub const RASTERIZER_BLEND_FUNCTION_COUNT: i16 = 8
-pub const RASTERIZER_BITMAP_TYPE_2D: i16 = 0
-pub const RASTERIZER_BITMAP_TYPE_3D: i16 = 1
-pub const RASTERIZER_BITMAP_TYPE_CUBE_MAP: i16 = 2
+pub const xbox_rasterizer_xbox_RASTERIZER_BITMAP_TYPE_2D: i16 = 0
+pub const xbox_rasterizer_xbox_RASTERIZER_BITMAP_TYPE_3D: i16 = 1
+pub const xbox_rasterizer_xbox_RASTERIZER_BITMAP_TYPE_CUBE_MAP: i16 = 2
 pub const RASTERIZER_BITMAP_USAGE_BUMP_MAP: i16 = 3
 pub const RASTERIZER_BITMAP_USAGE_COUNT: i16 = 4
 pub const RASTERIZER_PIXEL_SHADER_COMBINER_COUNT_MASK: u32 = 0xF
@@ -91,7 +91,7 @@ pub struct RasterizerRgba { alpha: f32, red: f32, green: f32, blue: f32 }
 pub struct RasterizerVector2 { i: f32, j: f32 }
 
 @repr(C) @derive(Copy)
-pub struct RasterizerVector3 { i: f32, j: f32, k: f32 }
+pub struct xbox_rasterizer_xbox_RasterizerVector3 { i: f32, j: f32, k: f32 }
 
 @repr(C) @derive(Copy)
 pub struct RasterizerViewport {
@@ -125,9 +125,9 @@ pub struct RasterizerFog {
 pub struct RasterizerCamera {
     viewport_bounds: RasterizerRect,
     window_bounds: RasterizerRect,
-    position: RasterizerVector3,
-    forward: RasterizerVector3,
-    up: RasterizerVector3,
+    position: xbox_rasterizer_xbox_RasterizerVector3,
+    forward: xbox_rasterizer_xbox_RasterizerVector3,
+    up: xbox_rasterizer_xbox_RasterizerVector3,
     z_near: f32,
     z_far: f32,
 }
@@ -135,10 +135,10 @@ pub struct RasterizerCamera {
 @repr(C) @derive(Copy)
 pub struct RasterizerMatrix4x3 {
     scale: f32,
-    forward: RasterizerVector3,
-    left: RasterizerVector3,
-    up: RasterizerVector3,
-    position: RasterizerVector3,
+    forward: xbox_rasterizer_xbox_RasterizerVector3,
+    left: xbox_rasterizer_xbox_RasterizerVector3,
+    up: xbox_rasterizer_xbox_RasterizerVector3,
+    position: xbox_rasterizer_xbox_RasterizerVector3,
 }
 
 @repr(C) @derive(Copy)
@@ -253,8 +253,8 @@ pub struct RasterizerPointLightGeometry {
 
 @repr(C) @derive(Copy)
 pub struct RasterizerPointLightSource {
-    position: RasterizerVector3,
-    forward: RasterizerVector3,
+    position: xbox_rasterizer_xbox_RasterizerVector3,
+    forward: xbox_rasterizer_xbox_RasterizerVector3,
     color: RasterizerRgb,
     radius: f32,
     runtime_cosine_falloff_angle: f32,
@@ -263,7 +263,7 @@ pub struct RasterizerPointLightSource {
 
 @repr(C) @derive(Copy)
 pub struct RasterizerDistantLight {
-    direction: RasterizerVector3,
+    direction: xbox_rasterizer_xbox_RasterizerVector3,
     color: RasterizerRgb,
 }
 
@@ -609,14 +609,14 @@ pub fn rasterizer_rgb_empty() -> RasterizerRgb {
 pub fn rasterizer_rgba_empty() -> RasterizerRgba {
     RasterizerRgba { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 }
 }
-pub fn rasterizer_vector3_empty() -> RasterizerVector3 {
-    RasterizerVector3 { i: 0.0, j: 0.0, k: 0.0 }
+pub fn rasterizer_vector3_empty() -> xbox_rasterizer_xbox_RasterizerVector3 {
+    xbox_rasterizer_xbox_RasterizerVector3 { i: 0.0, j: 0.0, k: 0.0 }
 }
 pub fn rasterizer_matrix_identity() -> RasterizerMatrix4x3 {
     RasterizerMatrix4x3 { scale: 1.0,
-        forward: RasterizerVector3 { i: 1.0, j: 0.0, k: 0.0 },
-        left: RasterizerVector3 { i: 0.0, j: 1.0, k: 0.0 },
-        up: RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        forward: xbox_rasterizer_xbox_RasterizerVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        left: xbox_rasterizer_xbox_RasterizerVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        up: xbox_rasterizer_xbox_RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
         position: rasterizer_vector3_empty() }
 }
 pub fn rasterizer_fog_empty() -> RasterizerFog {
@@ -634,8 +634,8 @@ pub fn rasterizer_camera_empty() -> RasterizerCamera {
     RasterizerCamera { viewport_bounds: RasterizerRect { x0: 0, x1: 640, y0: 0, y1: 480 },
         window_bounds: RasterizerRect { x0: 0, x1: 640, y0: 0, y1: 480 },
         position: rasterizer_vector3_empty(),
-        forward: RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
-        up: RasterizerVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        forward: xbox_rasterizer_xbox_RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        up: xbox_rasterizer_xbox_RasterizerVector3 { i: 0.0, j: 1.0, k: 0.0 },
         z_near: 0.1, z_far: 100.0 }
 }
 pub fn rasterizer_frustum_empty() -> RasterizerFrustum {
@@ -852,14 +852,14 @@ fn load_fog_defaults(mut state: RasterizerXboxState, fog_atmospheric_enabled: bo
     }
 }
 
-fn plane_from_point_and_normal(point: RasterizerVector3,
-    normal: RasterizerVector3) -> RasterizerPlane3D {
+fn plane_from_point_and_normal(point: xbox_rasterizer_xbox_RasterizerVector3,
+    normal: xbox_rasterizer_xbox_RasterizerVector3) -> RasterizerPlane3D {
     let d = -(normal.i * point.i + normal.j * point.j + normal.k * point.k)
     RasterizerPlane3D { nx: normal.i, ny: normal.j, nz: normal.k, d: d }
 }
 
 fn plane_distance_to_point(plane: RasterizerPlane3D,
-    point: RasterizerVector3) -> f32 {
+    point: xbox_rasterizer_xbox_RasterizerVector3) -> f32 {
     plane.nx * point.i + plane.ny * point.j + plane.nz * point.k - plane.d
 }
 
@@ -1879,11 +1879,11 @@ pub fn SetupSmartStates(renderstates: [u32; 32],
 
 pub fn rasterizer_get_bitmap_default_hardware_format(bitmap_type: i16,
     globals: RasterizerGlobals) -> RasterizerDefaultHardwareFormat {
-    if bitmap_type == RASTERIZER_BITMAP_TYPE_2D || bitmap_type == RASTERIZER_BITMAP_TYPE_3D {
+    if bitmap_type == xbox_rasterizer_xbox_RASTERIZER_BITMAP_TYPE_2D || bitmap_type == xbox_rasterizer_xbox_RASTERIZER_BITMAP_TYPE_3D {
         RasterizerDefaultHardwareFormat { valid: globals.default_2d_hardware_format != 0,
             format: globals.default_2d_hardware_format, unsupported_type: false,
             display_assert: false }
-    } else if bitmap_type == RASTERIZER_BITMAP_TYPE_CUBE_MAP {
+    } else if bitmap_type == xbox_rasterizer_xbox_RASTERIZER_BITMAP_TYPE_CUBE_MAP {
         RasterizerDefaultHardwareFormat { valid: globals.default_cm_hardware_format != 0,
             format: globals.default_cm_hardware_format, unsupported_type: false,
             display_assert: false }
@@ -1978,9 +1978,9 @@ test "rasterizer lighting and skinning produce constants" {
         ambient_color: RasterizerRgb { red: 0.25, green: 0.5, blue: 0.75 },
         distant_light_count: 1,
         distant_lights: [RasterizerDistantLight {
-            direction: RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
+            direction: xbox_rasterizer_xbox_RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
             color: RasterizerRgb { red: 1.0, green: 0.5, blue: 0.25 } },
-            RasterizerDistantLight { direction: RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
+            RasterizerDistantLight { direction: xbox_rasterizer_xbox_RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
                 color: RasterizerRgb { red: 0.0, green: 0.0, blue: 0.0 } }],
         point_light_count: 1,
         point_light_indices: [0, -1],
@@ -1988,8 +1988,8 @@ test "rasterizer lighting and skinning produce constants" {
         shadow_color: RasterizerRgb { red: 0.0, green: 0.0, blue: 0.0 },
     }
     let point_lights = [RasterizerPointLightSource {
-        position: RasterizerVector3 { i: 1.0, j: 2.0, k: 3.0 },
-        forward: RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        position: xbox_rasterizer_xbox_RasterizerVector3 { i: 1.0, j: 2.0, k: 3.0 },
+        forward: xbox_rasterizer_xbox_RasterizerVector3 { i: 0.0, j: 0.0, k: 1.0 },
         color: RasterizerRgb { red: 1.0, green: 1.0, blue: 1.0 },
         radius: 2.0, runtime_cosine_falloff_angle: 0.5,
         runtime_cosine_cutoff_angle: 0.0 },
@@ -2004,7 +2004,7 @@ test "rasterizer lighting and skinning produce constants" {
     assert effect.constants.distant_lights[0].color[0] == 1.0
     let matrix = rasterizer_matrix_identity()
     matrix.scale = 2.0
-    matrix.position = RasterizerVector3 { i: 3.0, j: 4.0, k: 5.0 }
+    matrix.position = xbox_rasterizer_xbox_RasterizerVector3 { i: 3.0, j: 4.0, k: 5.0 }
     let skinning = RasterizerSkinning { node_matrices: [matrix; 44],
         node_matrix_count: 1 }
     let skin_effect = rasterizer_set_model_skinning(skinning, 2)
@@ -2081,7 +2081,7 @@ test "rasterizer stencil frustum and vertex shader state" {
     assert !shader2.changed && shader2.success
     let snapshot = SetupSmartStates([0u32; 32], [[0u32; 32]; 4])
     assert snapshot.snapshot_valid && snapshot.texture_table_cleared[0] == 0
-    let html = rasterizer_get_bitmap_default_hardware_format(RASTERIZER_BITMAP_TYPE_2D,
+    let html = rasterizer_get_bitmap_default_hardware_format(xbox_rasterizer_xbox_RASTERIZER_BITMAP_TYPE_2D,
         after4.globals)
     assert !html.valid && !html.unsupported_type
 }

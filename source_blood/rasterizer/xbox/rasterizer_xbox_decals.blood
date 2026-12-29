@@ -151,7 +151,7 @@ pub fn rasterizer_decal_storage_valid(page_count: i32, bytes: u64) -> bool {
         bytes > 0 && bytes <= (page_count << RASTERIZER_DECAL_VERTEX_CACHE_PAGE_SIZE_BITS.to_i32()).to_u64()
 }
 
-pub fn rasterizer_decal_vertices_new(cache_size: i32) -> (i32, bool) {
+pub fn xbox_rasterizer_xbox_decals_rasterizer_decal_vertices_new(cache_size: i32) -> (i32, bool) {
     if cache_size <= RASTERIZER_DECAL_VERTEX_SIZE.to_i32() ||
         cache_size % RASTERIZER_DECAL_VERTEX_SIZE.to_i32() != 0 {
         return (-1, false)
@@ -160,7 +160,7 @@ pub fn rasterizer_decal_vertices_new(cache_size: i32) -> (i32, bool) {
     (pages, pages > 0 && pages <= RASTERIZER_DECAL_VERTEX_CACHE_PAGE_COUNT)
 }
 
-pub fn rasterizer_decal_vertices_lock(cache_index: i32, cache_size: i32) -> RasterizerDecalLockPlan {
+pub fn xbox_rasterizer_xbox_decals_rasterizer_decal_vertices_lock(cache_index: i32, cache_size: i32) -> RasterizerDecalLockPlan {
     if cache_index == -1 || cache_size <= 0 || cache_index < 0 {
         return RasterizerDecalLockPlan {
             valid: false, vertex_data_offset: 0, cache_size: cache_size,
@@ -217,7 +217,7 @@ fn rasterizer_decal_pixel_shader_begin(fog_hack: bool) -> RasterizerDecalBeginPl
     }
 }
 
-pub fn rasterizer_decals_begin(
+pub fn xbox_rasterizer_xbox_decals_rasterizer_decals_begin(
     mut state: RasterizerDecalState,
     layer: i16,
     drawing_mode_normal: bool,
@@ -263,7 +263,7 @@ pub fn rasterizer_decals_begin(
     plan
 }
 
-pub fn rasterizer_decals_end(state: RasterizerDecalState) -> bool {
+pub fn xbox_rasterizer_xbox_decals_rasterizer_decals_end(state: RasterizerDecalState) -> bool {
     state.local_layer == RASTERIZER_DECAL_LAYER_ALPHA_TESTED
 }
 
@@ -335,11 +335,11 @@ pub fn rasterizer_decals_process_decal(
 
 test "decal policy builds begin and per-decal draw plans" {
     let state = rasterizer_decals_state_empty()
-    let begin = rasterizer_decals_begin(mut state, RASTERIZER_DECAL_LAYER_ALPHA_TESTED,
+    let begin = xbox_rasterizer_xbox_decals_rasterizer_decals_begin(mut state, RASTERIZER_DECAL_LAYER_ALPHA_TESTED,
         true, true, 0.5, false, 0.0)
     assert begin.initialized && begin.layer == 3
     assert begin.stencil_write_alpha_tested && begin.alpha_test_reference == 0x7f
-    assert rasterizer_decals_end(state)
+    assert xbox_rasterizer_xbox_decals_rasterizer_decals_end(state)
     let decal = RasterizerDecalDatum {
         identifier: 1, flags: 0, cluster_index: 0, layer: 0, color: 0x80ff8040,
         intensity: 128, quad_count: 2, definition_index: 3,
