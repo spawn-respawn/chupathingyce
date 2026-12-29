@@ -68,8 +68,10 @@ pub struct ScenarioGear {
     rounds: u32,
     interval: u32,
     delay: u32,
+    weapon_definition: WeaponRuntimeDefinition,
+    weapon_state: WeaponRuntimeState,
     ballistics: RifleBallistics,
-    projectiles: Vec<RifleProjectile>,
+    projectiles: Vec<ProjectileRuntimeState>,
     impacts: Vec<RifleImpact>,
     health: f64,
     shield: f64,
@@ -85,11 +87,81 @@ pub struct ScenarioGear {
     fall_max_damage: f64,
 }
 
+fn default_weapon_definition() -> WeaponRuntimeDefinition {
+    WeaponRuntimeDefinition {
+        magazine_size: 1, rounds_per_shot: 1, firing_rate: 30.0,
+        reload_ticks: 0, heat_per_shot: 0.0, heat_loss_per_second: 0.0,
+        heat_overheated_threshold: 1.0, heat_recovery_threshold: 0.5,
+        age_per_shot: 0.0, age_rate_of_fire_penalty: 0.0,
+        age_heat_recovery_penalty: 0.0, cannot_fire_at_maximum_age: false,
+    }
+}
+
+fn gear_weapon_definition(rounds: u32, interval: u32) -> WeaponRuntimeDefinition {
+    let clamped = if rounds > 32767u32 { 32767u32 } else { rounds }
+    let magazine = clamped.to_i16()
+    let ticks = if interval == 0 { 1u32 } else { interval }
+    WeaponRuntimeDefinition {
+        magazine_size: if magazine > 0 { magazine } else { 1 },
+        rounds_per_shot: 1,
+        firing_rate: 30.0 / ticks.to_f64().to_f32(),
+        reload_ticks: 0, heat_per_shot: 0.0, heat_loss_per_second: 0.0,
+        heat_overheated_threshold: 1.0, heat_recovery_threshold: 0.5,
+        age_per_shot: 0.0, age_rate_of_fire_penalty: 0.0,
+        age_heat_recovery_penalty: 0.0, cannot_fire_at_maximum_age: false,
+    }
+}
+
+pub fn gear_equip_weapon(mut gear: ScenarioGear, rounds: u32, interval: u32) {
+    gear.equipped = true
+    gear.rounds = rounds
+    gear.interval = interval
+    gear.delay = 0
+    gear.weapon_definition = gear_weapon_definition(rounds, interval)
+    let clamped = if rounds > 32767u32 { 32767u32 } else { rounds }
+    gear.weapon_state = weapon_runtime_state_new(clamped.to_i16())
+}
+
+fn gear_vitality_state(gear: ScenarioGear) -> UnitRuntimeVitality {
+    let state = unit_runtime_vitality_new(gear.max_health.to_f32(),
+        gear.max_shield.to_f32())
+    state.body_vitality = gear.health.to_f32()
+    state.shield_vitality = gear.shield.to_f32()
+    state.shield_stun_ticks = gear.shield_stun.to_i32()
+    state.shield_stun_duration_ticks = gear.stun_ticks.to_i32()
+    state.shield_recharge_per_tick = gear.recharge_per_tick.to_f32()
+    state.fall_min_speed = gear.fall_min_speed.to_f32()
+    state.fall_max_speed = gear.fall_max_speed.to_f32()
+    state.fall_min_damage = gear.fall_min_damage.to_f32()
+    state.fall_max_damage = gear.fall_max_damage.to_f32()
+    state.fall_immune = gear.fall_immune
+    state.dead = gear.health <= 0.0
+    state
+}
+
+fn gear_store_vitality(mut gear: ScenarioGear, state: UnitRuntimeVitality) {
+    gear.health = state.body_vitality.to_f64()
+    gear.shield = state.shield_vitality.to_f64()
+    let stun = if state.shield_stun_ticks < 0 { 0 }
+        else { state.shield_stun_ticks }
+    gear.shield_stun = stun.to_u32()
+}
+
+pub fn gear_apply_damage(mut gear: ScenarioGear, amount: f64) {
+    if amount <= 0.0 || gear.health <= 0.0 { return }
+    let state = gear_vitality_state(gear)
+    let result = unit_runtime_apply_damage(mut state, amount.to_f32())
+    gear_store_vitality(mut gear, result.state)
+}
+
 fn empty_gear() -> ScenarioGear {
     ScenarioGear { rifles: Vec.new<RiflePlacement>(), equipped: false,
         rounds: 0, interval: 0, delay: 0,
+        weapon_definition: default_weapon_definition(),
+        weapon_state: weapon_runtime_state_new(0),
         ballistics: empty_ballistics(),
-        projectiles: Vec.new<RifleProjectile>(), impacts: Vec.new<RifleImpact>(),
+        projectiles: Vec.new<ProjectileRuntimeState>(),
+        impacts: Vec.new<RifleImpact>(),
         health: 0.0, shield: 0.0, max_health: 0.0, max_shield: 0.0,
         shield_stun: 0, stun_ticks: 0, recharge_per_tick: 0.0,
         fall_immune: false, fall_min_speed: 0.0, fall_max_speed: 0.0,
@@ -106,6 +178,8 @@ pub fn reset_gear(mut gear: ScenarioGear) {
     gear.rounds = 0
     gear.interval = 0
     gear.delay = 0
+    gear.weapon_definition = default_weapon_definition()
+    gear.weapon_state = weapon_runtime_state_new(0)
     gear.ballistics = empty_ballistics()
     gear.projectiles.clear()
     gear.impacts.clear()

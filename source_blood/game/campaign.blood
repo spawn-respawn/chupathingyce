@@ -252,11 +252,7 @@ fn campaign_spawn_encounter(mut state: CampaignState,
 }
 
 fn damage_player(mut gear: ScenarioGear, amount: f64) {
-    if amount <= 0.0 || gear.health <= 0.0 { return }
-    let absorbed = std.f64.min(gear.shield, amount)
-    gear.shield -= absorbed
-    gear.health = std.f64.max(0.0, gear.health - (amount - absorbed))
-    gear.shield_stun = gear.stun_ticks
+    gear_apply_damage(mut gear, amount)
 }
 
 // Deterministic campaign tick: scripts initialize first, encounters wake by
@@ -338,10 +334,20 @@ pub fn campaign_tick(mut state: CampaignState,
             // Player fire damages the closest alerted target in front.
             let mut_health = health
             if fired && dist < 28.0 {
-                mut_health -= 18.0
+                let vitality = unit_runtime_vitality_new(
+                    actor.definition.max_body_vitality,
+                    actor.definition.max_shield_vitality)
+                vitality.body_vitality = health.to_f32()
+                vitality.shield_vitality =
+                    chupa.halo.object_datum_shield_vitality(objects,
+                        actor.object_id)
+                let damaged = unit_runtime_apply_damage(mut vitality, 18.0)
                 chupa.halo.object_datum_set_body_vitality(mut objects,
-                    actor.object_id, mut_health.to_f32())
-                if mut_health <= 0.0 { state.kills += 1 }
+                    actor.object_id, damaged.state.body_vitality)
+                chupa.halo.object_datum_set_shield_vitality(mut objects,
+                    actor.object_id, damaged.state.shield_vitality)
+                mut_health = damaged.state.body_vitality.to_f64()
+                if damaged.killed { state.kills += 1 }
             }
             if mut_health > 0.0 {
                 let mut_x = position.x

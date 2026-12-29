@@ -879,6 +879,299 @@ pub fn weapon_update_animation_trigger(state: i16) -> i32 {
     weapon_state_key_frame_trigger(state)
 }
 
+// ---------------------------------------------------------------------------
+// Weapon runtime policy: a dependency-free trigger/magazine/heat state
+// machine for adapters (for example the scenario rifle). Callers own pickup,
+// projectile spawning, effect/sound dispatch and network sync.
+
+pub const WEAPON_RUNTIME_MAX_COOLDOWN_TICKS: i16 = 32767
+
+@repr(C) @derive(Copy)
+pub struct WeaponRuntimeDefinition {
+    magazine_size: i16,
+    rounds_per_shot: i16,
+    firing_rate: f32,
+    reload_ticks: i16,
+    heat_per_shot: f32,
+    heat_loss_per_second: f32,
+    heat_overheated_threshold: f32,
+    heat_recovery_threshold: f32,
+    age_per_shot: f32,
+    age_rate_of_fire_penalty: f32,
+    age_heat_recovery_penalty: f32,
+    cannot_fire_at_maximum_age: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponRuntimeState {
+    trigger_state: i16,
+    magazine_state: i16,
+    rounds: i16,
+    cooldown: i16,
+    reload_timer: i16,
+    heat: f32,
+    age: f32,
+    overheated: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponRuntimeEvents {
+    fired: bool,
+    empty: bool,
+    reload_started: bool,
+    reload_completed: bool,
+    cooled: bool,
+    overheated: bool,
+}
+
+pub fn weapon_runtime_events_empty() -> WeaponRuntimeEvents {
+    WeaponRuntimeEvents {
+        fired: false, empty: false, reload_started: false,
+        reload_completed: false, cooled: false, overheated: false,
+    }
+}
+
+pub fn weapon_runtime_state_new(rounds: i16) -> WeaponRuntimeState {
+    WeaponRuntimeState {
+        trigger_state: WEAPONS_TRIGGER_IDLE,
+        magazine_state: WEAPONS_MAGAZINE_IDLE,
+        rounds: if rounds < 0 { 0 } else { rounds },
+        cooldown: 0, reload_timer: 0, heat: 0.0, age: 0.0,
+        overheated: false,
+    }
+}
+
+// Ranges: positive magazine with at least one round per shot; positive finite
+// firing rate; non-negative reload/heat/age rates; heat thresholds in (0,1]
+// with recovery not above overheat; the age heat penalty in [0,1].
+pub fn weapon_runtime_definition_valid(
+    definition: WeaponRuntimeDefinition) -> bool {
+    if definition.magazine_size <= 0 { return false }
+    if definition.rounds_per_shot < 1 ||
+        definition.rounds_per_shot > definition.magazine_size {
+        return false
+    }
+    if !std.f32.is_finite(definition.firing_rate) ||
+        !(definition.firing_rate > 0.0) {
+        return false
+    }
+    if definition.reload_ticks < 0 { return false }
+    if !std.f32.is_finite(definition.heat_per_shot) ||
+        definition.heat_per_shot < 0.0 ||
+        !std.f32.is_finite(definition.heat_loss_per_second) ||
+        definition.heat_loss_per_second < 0.0 {
+        return false
+    }
+    if !std.f32.is_finite(definition.heat_overheated_threshold) ||
+        definition.heat_overheated_threshold <= 0.0 ||
+        definition.heat_overheated_threshold > 1.0 {
+        return false
+    }
+    if !std.f32.is_finite(definition.heat_recovery_threshold) ||
+        definition.heat_recovery_threshold < 0.0 ||
+        definition.heat_recovery_threshold >
+            definition.heat_overheated_threshold {
+        return false
+    }
+    if !std.f32.is_finite(definition.age_per_shot) ||
+        definition.age_per_shot < 0.0 ||
+        !std.f32.is_finite(definition.age_rate_of_fire_penalty) ||
+        definition.age_rate_of_fire_penalty < 0.0 {
+        return false
+    }
+    if !std.f32.is_finite(definition.age_heat_recovery_penalty) ||
+        definition.age_heat_recovery_penalty < 0.0 ||
+        definition.age_heat_recovery_penalty > 1.0 {
+        return false
+    }
+    true
+}
+
+pub fn weapon_runtime_state_valid(state: WeaponRuntimeState) -> bool {
+    if state.trigger_state < WEAPONS_TRIGGER_IDLE ||
+        state.trigger_state > WEAPONS_TRIGGER_UNINITIALIZED {
+        return false
+    }
+    if state.magazine_state < WEAPONS_MAGAZINE_IDLE ||
+        state.magazine_state > WEAPONS_MAGAZINE_CHAMBERING {
+        return false
+    }
+    state.rounds >= 0 && state.cooldown >= 0 &&
+        state.reload_timer >= 0 &&
+        std.f32.is_finite(state.heat) && state.heat >= 0.0 &&
+        state.heat <= 1.0 &&
+        std.f32.is_finite(state.age) && state.age >= 0.0 &&
+        state.age <= 1.0
+}
+
+// Rate-of-fire interval in whole ticks for the next shot. Mirrors
+// weapon_trigger_can_fire_again's required_ticks (30 / rate, extended by the
+// age penalty) rounded up because the runtime stores whole-tick cooldowns.
+pub fn weapon_runtime_cooldown_ticks(
+    definition: WeaponRuntimeDefinition, age: f32) -> i16 {
+    if !std.f32.is_finite(definition.firing_rate) ||
+        !(definition.firing_rate > 0.0001) {
+        return 0
+    }
+    let mut_required = WEAPONS_TICKS_PER_SECOND / definition.firing_rate
+    let safe_age = if !std.f32.is_finite(age) || age < 0.0 { 0.0 }
+        else if age > 1.0 { 1.0 } else { age }
+    if std.f32.is_finite(definition.age_rate_of_fire_penalty) &&
+        definition.age_rate_of_fire_penalty > 0.0 {
+        mut_required = (safe_age * definition.age_rate_of_fire_penalty + 1.0) *
+            mut_required
+    }
+    if !std.f32.is_finite(mut_required) || mut_required <= 0.0 { return 0 }
+    if mut_required >=
+        WEAPON_RUNTIME_MAX_COOLDOWN_TICKS.to_f32() {
+        return WEAPON_RUNTIME_MAX_COOLDOWN_TICKS
+    }
+    let ticks = std.f32.ceil(mut_required).to_i16()
+    if ticks < 1 { 1 } else { ticks }
+}
+
+fn weapon_runtime_sanitize_state(mut state: WeaponRuntimeState,
+                                 definition: WeaponRuntimeDefinition) {
+    if state.rounds < 0 { state.rounds = 0 }
+    if state.rounds > definition.magazine_size {
+        state.rounds = definition.magazine_size
+    }
+    if state.cooldown < 0 { state.cooldown = 0 }
+    if state.reload_timer < 0 { state.reload_timer = 0 }
+    if !std.f32.is_finite(state.heat) || state.heat < 0.0 {
+        state.heat = 0.0
+    } else if state.heat > 1.0 { state.heat = 1.0 }
+    if !std.f32.is_finite(state.age) || state.age < 0.0 {
+        state.age = 0.0
+    } else if state.age > 1.0 { state.age = 1.0 }
+    if state.trigger_state < WEAPONS_TRIGGER_IDLE ||
+        state.trigger_state > WEAPONS_TRIGGER_UNINITIALIZED {
+        state.trigger_state = WEAPONS_TRIGGER_IDLE
+    }
+    if state.magazine_state != WEAPONS_MAGAZINE_RELOADING {
+        state.magazine_state = WEAPONS_MAGAZINE_IDLE
+    }
+    if state.heat <= 0.0 { state.overheated = false }
+}
+
+// Runs weapon_update's heat policy for one tick: cooling, recovery threshold
+// crossing and the overheated entry/clear edges exposed as events.
+fn weapon_runtime_heat_tick(mut state: WeaponRuntimeState,
+                            definition: WeaponRuntimeDefinition,
+                            mut events: WeaponRuntimeEvents)
+    -> WeaponRuntimeEvents {
+    let before = state.overheated
+    if state.heat > 0.0 {
+        let flags: u32 = if before { WEAPONS_FLAG_OVERHEATED } else { 0u32 }
+        let result = weapons_heat_update(state.heat, state.age, 0.0, flags,
+            definition.heat_loss_per_second,
+            definition.age_heat_recovery_penalty,
+            definition.heat_overheated_threshold,
+            definition.heat_recovery_threshold, false)
+        let after = (result.flags & WEAPONS_FLAG_OVERHEATED) != 0
+        if !before && result.message >= 0 { events.overheated = true }
+        if before && !after { events.cooled = true }
+        state.heat = result.heat
+        state.overheated = after
+    } else if before {
+        state.overheated = false
+        events.cooled = true
+    }
+    events
+}
+
+fn weapon_runtime_fire_gate_open(state: WeaponRuntimeState,
+                                 definition: WeaponRuntimeDefinition) -> bool {
+    if state.trigger_state != WEAPONS_TRIGGER_IDLE { return false }
+    if state.magazine_state != WEAPONS_MAGAZINE_IDLE { return false }
+    if state.overheated { return false }
+    if state.cooldown > 0 { return false }
+    if definition.cannot_fire_at_maximum_age && state.age >= 1.0 {
+        return false
+    }
+    true
+}
+
+// One 30 Hz update. The caller supplies the held trigger; the function
+// advances cooldown, reload timer, heat cooling/overheat transitions and then
+// attempts to fire. A dry trigger emits one empty edge and locks until the
+// trigger is released. A reload lasts reload_ticks updates and completes at
+// the end of its final tick, restoring magazine_size rounds.
+pub fn weapon_runtime_tick(mut state: WeaponRuntimeState,
+                           definition: WeaponRuntimeDefinition,
+                           trigger_down: bool) -> WeaponRuntimeEvents {
+    let mut_events = weapon_runtime_events_empty()
+    if !weapon_runtime_definition_valid(definition) { return mut_events }
+    weapon_runtime_sanitize_state(mut state, definition)
+
+    if state.cooldown > 0 { state.cooldown -= 1 }
+
+    if state.trigger_state == WEAPONS_TRIGGER_LOCKED {
+        if !trigger_down { state.trigger_state = WEAPONS_TRIGGER_IDLE }
+    } else if state.trigger_state != WEAPONS_TRIGGER_IDLE {
+        state.trigger_state = WEAPONS_TRIGGER_IDLE
+    }
+
+    mut_events = weapon_runtime_heat_tick(mut state, definition, mut mut_events)
+
+    let mut_reload_finishing = false
+    if state.magazine_state == WEAPONS_MAGAZINE_RELOADING {
+        if state.reload_timer > 0 { state.reload_timer -= 1 }
+        if state.reload_timer == 0 { mut_reload_finishing = true }
+    }
+
+    if state.trigger_state == WEAPONS_TRIGGER_IDLE &&
+        state.magazine_state == WEAPONS_MAGAZINE_IDLE &&
+        definition.reload_ticks > 0 &&
+        state.rounds < definition.rounds_per_shot {
+        state.magazine_state = WEAPONS_MAGAZINE_RELOADING
+        state.reload_timer = definition.reload_ticks
+        mut_events.reload_started = true
+    }
+
+    if trigger_down && weapon_runtime_fire_gate_open(state, definition) {
+        if state.rounds >= definition.rounds_per_shot {
+            state.rounds -= definition.rounds_per_shot
+            state.heat = weapon_fire_heat_clamp(
+                state.heat + definition.heat_per_shot, true,
+                definition.heat_overheated_threshold)
+            state.age = cam_pin(state.age + definition.age_per_shot,
+                0.0, 1.0)
+            state.cooldown =
+                weapon_runtime_cooldown_ticks(definition, state.age)
+            state.trigger_state = WEAPONS_TRIGGER_IDLE
+            mut_events.fired = true
+            if !state.overheated &&
+                state.heat >= definition.heat_overheated_threshold {
+                state.overheated = true
+                mut_events.overheated = true
+            }
+        } else {
+            state.trigger_state = WEAPONS_TRIGGER_LOCKED
+            mut_events.empty = true
+        }
+    }
+
+    if mut_reload_finishing {
+        state.rounds = definition.magazine_size
+        state.magazine_state = WEAPONS_MAGAZINE_IDLE
+        state.reload_timer = 0
+        mut_events.reload_completed = true
+    }
+
+    mut_events
+}
+
+fn weapon_runtime_test_definition() -> WeaponRuntimeDefinition {
+    WeaponRuntimeDefinition {
+        magazine_size: 4, rounds_per_shot: 1, firing_rate: 10.0,
+        reload_ticks: 0, heat_per_shot: 0.0, heat_loss_per_second: 0.0,
+        heat_overheated_threshold: 1.0, heat_recovery_threshold: 0.5,
+        age_per_shot: 0.0, age_rate_of_fire_penalty: 0.0,
+        age_heat_recovery_penalty: 0.0, cannot_fire_at_maximum_age: false,
+    }
+}
+
 test "weapon state interrupt, next state and trigger busy rules" {
     assert weapons_state_interruptable(WEAPONS_STATE_IDLE,
         WEAPONS_STATE_PRIMARY_RELOAD)
@@ -1241,4 +1534,178 @@ test "weapon function export modes" {
         context) == 0.6
     assert weapon_function_export_value(WEAPON_FUNCTION_AGE, context) == 0.3
     assert weapon_function_export_value(WEAPON_FUNCTION_NONE, context) == 0.0
+}
+
+test "weapon runtime trigger interval and magazine decrement" {
+    let base = weapon_runtime_test_definition()
+    let definition = WeaponRuntimeDefinition {
+        magazine_size: 3, ..base
+    }
+    assert weapon_runtime_definition_valid(definition)
+    assert weapon_runtime_cooldown_ticks(definition, 0.0) == 3
+    assert weapon_runtime_cooldown_ticks(WeaponRuntimeDefinition {
+        firing_rate: 7.5, ..base
+    }, 0.0) == 4
+    let state = weapon_runtime_state_new(3)
+    let tick: i16 = 0
+    while tick < 7 {
+        let events = weapon_runtime_tick(mut state, definition, true)
+        assert events.fired == (tick == 0 || tick == 3 || tick == 6)
+        assert !events.empty && !events.reload_started &&
+            !events.reload_completed
+        if events.fired { assert state.cooldown == 3 }
+        tick += 1
+    }
+    assert state.rounds == 0
+    assert state.trigger_state == WEAPONS_TRIGGER_IDLE
+    assert state.magazine_state == WEAPONS_MAGAZINE_IDLE
+}
+
+test "weapon runtime empty edge locks until trigger release" {
+    let definition = WeaponRuntimeDefinition {
+        magazine_size: 1, firing_rate: 30.0, reload_ticks: 0,
+        ..weapon_runtime_test_definition()
+    }
+    assert weapon_runtime_definition_valid(definition)
+    let state = weapon_runtime_state_new(0)
+    let first = weapon_runtime_tick(mut state, definition, true)
+    assert first.empty && !first.fired
+    assert state.trigger_state == WEAPONS_TRIGGER_LOCKED &&
+        state.rounds == 0
+    let held = weapon_runtime_tick(mut state, definition, true)
+    assert !held.empty && !held.fired
+    assert state.trigger_state == WEAPONS_TRIGGER_LOCKED
+    let released = weapon_runtime_tick(mut state, definition, false)
+    assert !released.empty && !released.fired
+    assert state.trigger_state == WEAPONS_TRIGGER_IDLE
+    let second = weapon_runtime_tick(mut state, definition, true)
+    assert second.empty && !second.fired
+
+    let armed = weapon_runtime_state_new(1)
+    let shot = weapon_runtime_tick(mut armed, definition, true)
+    assert shot.fired && armed.rounds == 0
+    let dry = weapon_runtime_tick(mut armed, definition, true)
+    assert dry.empty && !dry.fired && armed.rounds == 0
+}
+
+test "weapon runtime reload timing restores magazine" {
+    let definition = WeaponRuntimeDefinition {
+        magazine_size: 2, firing_rate: 30.0, reload_ticks: 2,
+        ..weapon_runtime_test_definition()
+    }
+    assert weapon_runtime_definition_valid(definition)
+    let state = weapon_runtime_state_new(1)
+    let shot = weapon_runtime_tick(mut state, definition, true)
+    assert shot.fired && state.rounds == 0 && state.cooldown == 1
+    let start = weapon_runtime_tick(mut state, definition, true)
+    assert start.reload_started && !start.fired && !start.empty
+    assert state.magazine_state == WEAPONS_MAGAZINE_RELOADING &&
+        state.reload_timer == 2
+    let waiting = weapon_runtime_tick(mut state, definition, true)
+    assert !waiting.reload_completed && !waiting.fired
+    assert state.reload_timer == 1
+    let finished = weapon_runtime_tick(mut state, definition, true)
+    assert finished.reload_completed && !finished.fired
+    assert state.rounds == 2
+    assert state.magazine_state == WEAPONS_MAGAZINE_IDLE &&
+        state.reload_timer == 0
+    let resumed = weapon_runtime_tick(mut state, definition, true)
+    assert resumed.fired && state.rounds == 1
+}
+
+test "weapon runtime heat clamping overheat and cooling" {
+    let definition = WeaponRuntimeDefinition {
+        magazine_size: 4, firing_rate: 30.0, heat_per_shot: 1.2,
+        heat_loss_per_second: 6.0, heat_overheated_threshold: 0.8,
+        heat_recovery_threshold: 0.4,
+        ..weapon_runtime_test_definition()
+    }
+    assert weapon_runtime_definition_valid(definition)
+    let state = weapon_runtime_state_new(4)
+    let shot = weapon_runtime_tick(mut state, definition, true)
+    assert shot.fired && shot.overheated
+    assert state.heat == 1.0 && state.overheated
+    let blocked = weapon_runtime_tick(mut state, definition, true)
+    assert !blocked.fired && !blocked.overheated
+    assert std.f32.abs(state.heat - 0.8) < 0.001 && state.overheated
+    let cooling = weapon_runtime_tick(mut state, definition, false)
+    assert !cooling.cooled && state.overheated
+    assert std.f32.abs(state.heat - 0.6) < 0.001
+    let almost = weapon_runtime_tick(mut state, definition, false)
+    assert !almost.cooled && state.overheated
+    assert std.f32.abs(state.heat - 0.4) < 0.001
+    let cooled = weapon_runtime_tick(mut state, definition, false)
+    assert cooled.cooled && !cooled.overheated
+    assert !state.overheated
+    assert std.f32.abs(state.heat - 0.2) < 0.001
+    let zeroed = weapon_runtime_tick(mut state, definition, false)
+    assert !zeroed.cooled && std.f32.abs(state.heat) < 0.001
+
+    let low = weapon_runtime_state_new(4)
+    low.heat = 0.1
+    let clamp = weapon_runtime_tick(mut low, definition, false)
+    assert !clamp.cooled && low.heat == 0.0
+}
+
+test "weapon runtime validates definitions and sanitizes state" {
+    let base = weapon_runtime_test_definition()
+    assert weapon_runtime_definition_valid(base)
+    assert !weapon_runtime_definition_valid(WeaponRuntimeDefinition {
+        magazine_size: 0, ..base
+    })
+    assert !weapon_runtime_definition_valid(WeaponRuntimeDefinition {
+        rounds_per_shot: 5, ..base
+    })
+    let nan = std.f32.from_bits(0x7fc00000)
+    let bad_rate = WeaponRuntimeDefinition { firing_rate: nan, ..base }
+    assert !weapon_runtime_definition_valid(bad_rate)
+    assert !weapon_runtime_definition_valid(WeaponRuntimeDefinition {
+        reload_ticks: -1, ..base
+    })
+    assert !weapon_runtime_definition_valid(WeaponRuntimeDefinition {
+        heat_overheated_threshold: nan, ..base
+    })
+    assert !weapon_runtime_definition_valid(WeaponRuntimeDefinition {
+        heat_overheated_threshold: 0.8, heat_recovery_threshold: 0.9,
+        ..base
+    })
+    assert !weapon_runtime_definition_valid(WeaponRuntimeDefinition {
+        age_heat_recovery_penalty: 1.5, ..base
+    })
+
+    let bad_state = weapon_runtime_state_new(2)
+    let rejected = weapon_runtime_tick(mut bad_state, bad_rate, true)
+    assert !rejected.fired && !rejected.empty
+    assert bad_state.rounds == 2
+
+    assert weapon_runtime_state_valid(weapon_runtime_state_new(0))
+    assert !weapon_runtime_state_valid(WeaponRuntimeState {
+        trigger_state: 99, magazine_state: WEAPONS_MAGAZINE_IDLE,
+        rounds: 0, cooldown: 0, reload_timer: 0, heat: 0.0, age: 0.0,
+        overheated: false,
+    })
+    let dirty = WeaponRuntimeState {
+        trigger_state: 99, magazine_state: WEAPONS_MAGAZINE_CHAMBERING,
+        rounds: 99, cooldown: -3, reload_timer: -4, heat: nan, age: 2.0,
+        overheated: true,
+    }
+    let cleaned = weapon_runtime_tick(mut dirty, base, false)
+    assert !cleaned.fired && !cleaned.empty && !cleaned.cooled
+    assert dirty.rounds == base.magazine_size
+    assert dirty.cooldown == 0 && dirty.reload_timer == 0
+    assert dirty.heat == 0.0 && dirty.age == 1.0
+    assert !dirty.overheated
+    assert dirty.trigger_state == WEAPONS_TRIGGER_IDLE
+    assert dirty.magazine_state == WEAPONS_MAGAZINE_IDLE
+    assert weapon_runtime_state_valid(dirty)
+    let capped = weapon_runtime_state_new(4)
+    capped.heat = 2.0
+    assert !weapon_runtime_state_valid(capped)
+    let _ = weapon_runtime_tick(mut capped, base, false)
+    assert capped.heat == 1.0
+    assert weapon_runtime_cooldown_ticks(bad_rate, 0.0) == 0
+    let penalized = WeaponRuntimeDefinition {
+        age_rate_of_fire_penalty: 1.0, ..base
+    }
+    assert weapon_runtime_cooldown_ticks(penalized, 1.0) == 6
 }

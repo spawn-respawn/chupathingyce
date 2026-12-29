@@ -3,7 +3,8 @@ namespace chupa.halo
 // Projectile flight and aiming math (port of
 // source/items/projectiles.c). Object storage, collision traces,
 // material responses, effects and network updates stay adapter boundaries;
-// this module owns deceleration, ballistic acceleration and aim solutions.
+// this module owns deceleration, ballistic acceleration, aim solutions and
+// the pure fixed-tick projectile runtime policy.
 
 pub const PROJECTILE_DEF_FLAG_AIM_BALLISTIC: u32 = 2
 pub const PROJECTILE_DEF_DETONATION_MAX_TIME_IF_ATTACHED: u32 = 4
@@ -617,6 +618,731 @@ pub fn projectile_collision_radius_paths(collision_radius: f32,
     (collision_test_hit, need_fat)
 }
 
+// Deterministic projectile runtime policy (projectile_update and
+// projectile_collision in source/items/projectiles.c). The state keeps the
+// mutable per-projectile values; callers own object storage, material
+// response lookup and collision sweeps, and submit the sweep result for one
+// fixed tick. tick_seconds is 1.0 for the original per-tick units (30 Hz C
+// movement) or 1.0 / 60.0 when state velocities and accelerations are in
+// per-second units.
+pub const PROJECTILE_RUNTIME_EPSILON: f32 = 0.0001
+pub const PROJECTILE_RUNTIME_DEFAULT_TICK_SECONDS: f32 = 1.0
+
+@repr(C) @derive(Copy)
+pub struct ProjectileRuntimeState {
+    position: CameraPoint3,
+    velocity: CameraVector3,
+    remaining_range: f32,
+    // Normalized detonation timer (C detonation_timer): 0..1, expires at 1.
+    lifetime: f32,
+    // Normalized arming timer (C arming_time): 0..1, armed at 1.
+    arming_time: f32,
+    radius: f32,
+    flags: u32,
+    action: i16,
+    odometer: f32,
+    deceleration_timer: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileRuntimeParameters {
+    maximum_range: f32,
+    tick_seconds: f32,
+    final_velocity: f32,
+    minimum_velocity: f32,
+    deceleration: f32,
+    deceleration_timer_delta: f32,
+    maximum_damage_distance: f32,
+    timer_upper_bound: f32,
+    air_gravity_scale: f32,
+    water_gravity_scale: f32,
+    global_gravity: f32,
+    detonation_timer_starts: i16,
+    detonation_timer_delta: f32,
+    arming_time_delta: f32,
+    under_media: bool,
+}
+
+// Explicit caller collision/sweep result for the swept segment start->end.
+// response is the material response chosen by the caller; the default is
+// disappear, so a plain hit retires the projectile on contact.
+@repr(C) @derive(Copy)
+pub struct ProjectileRuntimeCollision {
+    ok: bool,
+    hit: bool,
+    fraction: f32,
+    normal: CameraVector3,
+    material: i32,
+    surface: u32,
+    response: i16,
+    parallel_friction: f32,
+    perpendicular_friction: f32,
+    initial_friction: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileRuntimeHit {
+    position: CameraPoint3,
+    normal: CameraVector3,
+    material: i32,
+    surface: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileRuntimeSweep {
+    ok: bool,
+    start: CameraPoint3,
+    end: CameraPoint3,
+    delta: CameraVector3,
+    distance: f32,
+    distance_fraction: f32,
+    range_expired: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileRuntimeStepResult {
+    ok: bool,
+    state: ProjectileRuntimeState,
+    has_hit: bool,
+    hit: ProjectileRuntimeHit,
+    action: i16,
+    retired: bool,
+    expired: bool,
+    detonated: bool,
+    range_expired: bool,
+    lifetime_expired: bool,
+    distance_fraction: f32,
+}
+
+@repr(C) @derive(Copy)
+struct ProjectileRuntimePlan {
+    ok: bool,
+    state: ProjectileRuntimeState,
+    action: i16,
+    terminal_disappear: bool,
+    terminal_detonate: bool,
+    disappeared_in_motion: bool,
+    stationary: bool,
+    new_velocity: CameraVector3,
+    average_velocity: CameraVector3,
+    gravity_acceleration: f32,
+    distance_fraction: f32,
+    range_expired: bool,
+    lifetime_expired: bool,
+    speed: f32,
+    final_speed: f32,
+    start: CameraPoint3,
+    end: CameraPoint3,
+}
+
+pub fn projectile_runtime_state_new(position: CameraPoint3,
+                                    velocity: CameraVector3,
+                                    remaining_range: f32,
+                                    radius: f32) -> ProjectileRuntimeState {
+    ProjectileRuntimeState {
+        position: position, velocity: velocity,
+        remaining_range: remaining_range, lifetime: 0.0,
+        arming_time: 0.0, radius: radius, flags: 0,
+        action: PROJECTILE_ACTION_NONE, odometer: 0.0,
+        // Start the timer from projectile_calculate_deceleration(): 1.0
+        // applies drag immediately, 0.0 waits for deceleration_timer_delta.
+        deceleration_timer: 0.0,
+    }
+}
+
+pub fn projectile_runtime_parameters_default()
+    -> ProjectileRuntimeParameters {
+    ProjectileRuntimeParameters {
+        maximum_range: 0.0,
+        tick_seconds: PROJECTILE_RUNTIME_DEFAULT_TICK_SECONDS,
+        final_velocity: 0.0,
+        minimum_velocity: 0.0,
+        deceleration: 0.0,
+        deceleration_timer_delta: 0.0,
+        maximum_damage_distance: 0.0,
+        timer_upper_bound: 0.0,
+        air_gravity_scale: 1.0,
+        water_gravity_scale: 1.0,
+        global_gravity: 0.0,
+        detonation_timer_starts: PROJECTILE_TIMER_STARTS_IMMEDIATELY,
+        detonation_timer_delta: 0.0,
+        arming_time_delta: 0.0,
+        under_media: false,
+    }
+}
+
+pub fn projectile_runtime_collision_none() -> ProjectileRuntimeCollision {
+    ProjectileRuntimeCollision {
+        ok: true,
+        hit: false,
+        fraction: 1.0,
+        normal: cam_zero_vector(),
+        material: -1,
+        surface: 0,
+        response: PROJECTILE_RESPONSE_DISAPPEAR,
+        parallel_friction: 0.0,
+        perpendicular_friction: 0.0,
+        initial_friction: 0.0,
+    }
+}
+
+fn projectile_runtime_point_valid(point: CameraPoint3) -> bool {
+    point.x.is_finite() && point.y.is_finite() && point.z.is_finite()
+}
+
+fn projectile_runtime_vector_valid(vector: CameraVector3) -> bool {
+    vector.i.is_finite() && vector.j.is_finite() && vector.k.is_finite()
+}
+
+fn projectile_runtime_state_valid(state: ProjectileRuntimeState,
+                                  parameters: ProjectileRuntimeParameters) -> bool {
+    if !projectile_runtime_point_valid(state.position) ||
+        !projectile_runtime_vector_valid(state.velocity) ||
+        !state.remaining_range.is_finite() || state.remaining_range < 0.0 ||
+        !state.lifetime.is_finite() || state.lifetime < 0.0 ||
+        !state.arming_time.is_finite() || state.arming_time < 0.0 ||
+        !state.radius.is_finite() || state.radius < 0.0 ||
+        !state.odometer.is_finite() || state.odometer < 0.0 ||
+        !state.deceleration_timer.is_finite() ||
+        state.deceleration_timer < 0.0 ||
+        state.action < PROJECTILE_ACTION_NONE ||
+        state.action > PROJECTILE_ACTION_DISAPPEAR {
+        return false
+    }
+    if !parameters.maximum_range.is_finite() ||
+        parameters.maximum_range < 0.0 ||
+        !parameters.tick_seconds.is_finite() ||
+        parameters.tick_seconds <= 0.0 ||
+        !parameters.final_velocity.is_finite() ||
+        parameters.final_velocity < 0.0 ||
+        !parameters.minimum_velocity.is_finite() ||
+        parameters.minimum_velocity < 0.0 ||
+        !parameters.deceleration.is_finite() ||
+        !parameters.deceleration_timer_delta.is_finite() ||
+        parameters.deceleration_timer_delta < 0.0 ||
+        !parameters.maximum_damage_distance.is_finite() ||
+        parameters.maximum_damage_distance < 0.0 ||
+        !parameters.timer_upper_bound.is_finite() ||
+        parameters.timer_upper_bound < 0.0 ||
+        !parameters.air_gravity_scale.is_finite() ||
+        parameters.air_gravity_scale < 0.0 ||
+        !parameters.water_gravity_scale.is_finite() ||
+        parameters.water_gravity_scale < 0.0 ||
+        !parameters.global_gravity.is_finite() ||
+        parameters.global_gravity < 0.0 ||
+        parameters.detonation_timer_starts <
+            PROJECTILE_TIMER_STARTS_IMMEDIATELY ||
+        parameters.detonation_timer_starts >
+            PROJECTILE_TIMER_STARTS_WHEN_AT_REST ||
+        !parameters.detonation_timer_delta.is_finite() ||
+        parameters.detonation_timer_delta < 0.0 ||
+        !parameters.arming_time_delta.is_finite() ||
+        parameters.arming_time_delta < 0.0 {
+        return false
+    }
+    true
+}
+
+fn projectile_runtime_collision_valid(collision: ProjectileRuntimeCollision)
+    -> bool {
+    if !collision.ok || !collision.fraction.is_finite() ||
+        collision.fraction < 0.0 || collision.fraction > 1.0 ||
+        collision.response < PROJECTILE_RESPONSE_DISAPPEAR ||
+        collision.response > PROJECTILE_RESPONSE_ATTACH ||
+        !collision.parallel_friction.is_finite() ||
+        collision.parallel_friction < 0.0 ||
+        collision.parallel_friction > 1.0 ||
+        !collision.perpendicular_friction.is_finite() ||
+        collision.perpendicular_friction < 0.0 ||
+        collision.perpendicular_friction > 1.0 ||
+        !collision.initial_friction.is_finite() ||
+        collision.initial_friction < 0.0 ||
+        collision.initial_friction > 1.0 {
+        return false
+    }
+    if collision.hit {
+        if !projectile_runtime_vector_valid(collision.normal) {
+            return false
+        }
+        let magnitude = cam_vec_magnitude(collision.normal)
+        if !magnitude.is_finite() ||
+            magnitude <= PROJECTILE_RUNTIME_EPSILON {
+            return false
+        }
+    }
+    true
+}
+
+fn projectile_runtime_plan_base(state: ProjectileRuntimeState, action: i16)
+    -> ProjectileRuntimePlan {
+    ProjectileRuntimePlan {
+        ok: true,
+        state: state,
+        action: action,
+        terminal_disappear: false,
+        terminal_detonate: false,
+        disappeared_in_motion: false,
+        stationary: false,
+        new_velocity: state.velocity,
+        average_velocity: state.velocity,
+        gravity_acceleration: 0.0,
+        distance_fraction: 0.0,
+        range_expired: false,
+        lifetime_expired: false,
+        speed: 0.0,
+        final_speed: 0.0,
+        start: state.position,
+        end: state.position,
+    }
+}
+
+fn projectile_runtime_plan_invalid(state: ProjectileRuntimeState)
+    -> ProjectileRuntimePlan {
+    let plan = projectile_runtime_plan_base(state, state.action)
+    plan.ok = false
+    plan
+}
+
+fn projectile_runtime_plan(state: ProjectileRuntimeState,
+                           parameters: ProjectileRuntimeParameters)
+    -> ProjectileRuntimePlan {
+    let invalid = projectile_runtime_plan_invalid(state)
+    if !projectile_runtime_state_valid(state, parameters) { return invalid }
+    let next = state
+    let timer = projectile_timer_step(ProjectileTimerState {
+        arming_time: state.arming_time,
+        deceleration_timer: state.deceleration_timer,
+        detonation_timer: state.lifetime,
+        counting_down: (state.flags & PROJECTILE_FLAG_COUNTING_DOWN) != 0,
+        detonation_timer_running: false,
+        set_counting_down: false,
+        detonate_action: false,
+    }, state.flags, parameters.detonation_timer_starts,
+        parameters.detonation_timer_delta, parameters.arming_time_delta)
+    next.arming_time = timer.arming_time
+    next.lifetime = timer.detonation_timer
+    next.deceleration_timer = state.deceleration_timer +
+        parameters.deceleration_timer_delta
+    if timer.set_counting_down {
+        next.flags = state.flags | PROJECTILE_FLAG_COUNTING_DOWN
+    }
+    if !next.arming_time.is_finite() || !next.lifetime.is_finite() ||
+        !next.deceleration_timer.is_finite() {
+        return invalid
+    }
+    let lifetime_expired = timer.detonate_action
+    let mut_action = state.action
+    if lifetime_expired {
+        mut_action = projectile_set_action(mut_action,
+            PROJECTILE_ACTION_DETONATE)
+    }
+    if mut_action == PROJECTILE_ACTION_DISAPPEAR {
+        let plan = projectile_runtime_plan_base(next, mut_action)
+        plan.terminal_disappear = true
+        plan.lifetime_expired = lifetime_expired
+        return plan
+    }
+    let armed = !(parameters.arming_time_delta != 0.0 &&
+        next.arming_time < 1.0)
+    if mut_action == PROJECTILE_ACTION_DETONATE && armed {
+        let plan = projectile_runtime_plan_base(next, mut_action)
+        plan.terminal_detonate = true
+        plan.lifetime_expired = lifetime_expired
+        return plan
+    }
+    if (next.flags & PROJECTILE_FLAG_ATTACHED) != 0 {
+        let plan = projectile_runtime_plan_base(next, mut_action)
+        plan.stationary = true
+        plan.lifetime_expired = lifetime_expired
+        return plan
+    }
+
+    let speed = cam_vec_magnitude(state.velocity)
+    if !speed.is_finite() { return invalid }
+    let mut_new_velocity = state.velocity
+    let mut_average_velocity = state.velocity
+    let mut_final_speed = speed
+    let mut_average_speed = speed
+    if next.deceleration_timer >= 1.0 {
+        if speed > parameters.final_velocity &&
+            parameters.deceleration != 0.0 {
+            mut_final_speed = speed - parameters.deceleration *
+                parameters.tick_seconds
+            if mut_final_speed <= parameters.final_velocity {
+                let denominator = parameters.deceleration *
+                    parameters.tick_seconds
+                let fraction = if denominator != 0.0 {
+                    (speed - parameters.final_velocity) / denominator
+                } else { 0.0 }
+                mut_final_speed = parameters.final_velocity * 0.99
+                mut_average_speed = (mut_final_speed + speed) *
+                    fraction * 0.5 +
+                    (1.0 - fraction) * parameters.final_velocity
+                mut_new_velocity = cam_vec_scale(state.velocity,
+                    mut_final_speed / speed)
+                mut_average_velocity = CameraVector3 {
+                    i: (mut_new_velocity.i + state.velocity.i) *
+                        fraction * 0.5 +
+                        (1.0 - fraction) * mut_new_velocity.i,
+                    j: (mut_new_velocity.j + state.velocity.j) *
+                        fraction * 0.5 +
+                        (1.0 - fraction) * mut_new_velocity.j,
+                    k: (mut_new_velocity.k + state.velocity.k) *
+                        fraction * 0.5 +
+                        (1.0 - fraction) * mut_new_velocity.k,
+                }
+            } else {
+                mut_average_speed = speed - parameters.deceleration *
+                    parameters.tick_seconds * 0.5
+                mut_new_velocity = cam_vec_scale(state.velocity,
+                    mut_final_speed / speed)
+                mut_average_velocity = cam_vec_scale(CameraVector3 {
+                    i: mut_new_velocity.i + state.velocity.i,
+                    j: mut_new_velocity.j + state.velocity.j,
+                    k: mut_new_velocity.k + state.velocity.k,
+                }, 0.5)
+            }
+        } else if parameters.maximum_range == 0.0 &&
+            parameters.timer_upper_bound == 0.0 &&
+            parameters.minimum_velocity <= parameters.final_velocity &&
+            (parameters.deceleration != 0.0 ||
+                state.odometer >= parameters.maximum_damage_distance) {
+            mut_action = projectile_set_action(mut_action,
+                PROJECTILE_ACTION_DISAPPEAR)
+        } else if speed < parameters.final_velocity && speed > 0.0 {
+            mut_new_velocity = cam_vec_scale(state.velocity,
+                parameters.final_velocity / speed * 0.99)
+        }
+    }
+    let gravity_acceleration = if parameters.under_media {
+        parameters.global_gravity * parameters.water_gravity_scale
+    } else {
+        parameters.global_gravity * parameters.air_gravity_scale
+    }
+    mut_new_velocity.k -= gravity_acceleration * parameters.tick_seconds
+    mut_average_velocity.k -= gravity_acceleration *
+        parameters.tick_seconds * 0.5
+    if !projectile_runtime_vector_valid(mut_new_velocity) ||
+        !projectile_runtime_vector_valid(mut_average_velocity) ||
+        !gravity_acceleration.is_finite() ||
+        !mut_final_speed.is_finite() || !mut_average_speed.is_finite() {
+        return invalid
+    }
+    let mut_distance_fraction: f32 = 1.0
+    let step_distance = mut_average_speed * parameters.tick_seconds
+    let range_expired = parameters.maximum_range != 0.0 &&
+        step_distance > state.remaining_range
+    if range_expired {
+        mut_distance_fraction = if step_distance != 0.0 {
+            state.remaining_range / step_distance
+        } else { 0.0 }
+        mut_action = projectile_set_action(mut_action,
+            PROJECTILE_ACTION_DETONATE)
+    }
+    if !mut_distance_fraction.is_finite() {
+        return invalid
+    }
+    let plan = projectile_runtime_plan_base(next, mut_action)
+    plan.gravity_acceleration = gravity_acceleration
+    plan.distance_fraction = mut_distance_fraction
+    plan.range_expired = range_expired
+    plan.lifetime_expired = lifetime_expired
+    plan.speed = speed
+    plan.final_speed = mut_final_speed
+    plan.average_velocity = mut_average_velocity
+    plan.new_velocity = mut_new_velocity
+    if mut_action == PROJECTILE_ACTION_DISAPPEAR &&
+        state.action != PROJECTILE_ACTION_DISAPPEAR {
+        plan.disappeared_in_motion = true
+        plan.stationary = true
+        plan.distance_fraction = 0.0
+        plan.new_velocity = state.velocity
+        plan.end = state.position
+        return plan
+    }
+    let end = cam_point_from_line3d(state.position, mut_average_velocity,
+        mut_distance_fraction * parameters.tick_seconds)
+    if !projectile_runtime_point_valid(end) { return invalid }
+    plan.end = end
+    plan
+}
+
+fn projectile_runtime_invalid_result(state: ProjectileRuntimeState)
+    -> ProjectileRuntimeStepResult {
+    ProjectileRuntimeStepResult {
+        ok: false,
+        state: state,
+        has_hit: false,
+        hit: ProjectileRuntimeHit {
+            position: state.position,
+            normal: cam_zero_vector(),
+            material: -1,
+            surface: 0,
+        },
+        action: state.action,
+        retired: false,
+        expired: false,
+        detonated: false,
+        range_expired: false,
+        lifetime_expired: false,
+        distance_fraction: 0.0,
+    }
+}
+
+// Prepare one fixed-tick swept segment for the caller's collision query.
+// The end is already clipped to remaining range and includes gravity and
+// drag; terminal detonations report a zero-length segment.
+pub fn projectile_runtime_sweep_segment(
+    state: ProjectileRuntimeState,
+    parameters: ProjectileRuntimeParameters) -> ProjectileRuntimeSweep {
+    let plan = projectile_runtime_plan(state, parameters)
+    if !plan.ok {
+        return ProjectileRuntimeSweep {
+            ok: false,
+            start: state.position,
+            end: state.position,
+            delta: cam_zero_vector(),
+            distance: 0.0,
+            distance_fraction: 0.0,
+            range_expired: false,
+        }
+    }
+    if plan.terminal_detonate || plan.terminal_disappear ||
+        plan.stationary {
+        return ProjectileRuntimeSweep {
+            ok: true,
+            start: state.position,
+            end: state.position,
+            delta: cam_zero_vector(),
+            distance: 0.0,
+            distance_fraction: 0.0,
+            range_expired: plan.range_expired,
+        }
+    }
+    let delta = cam_vector_from_points3d(state.position, plan.end)
+    ProjectileRuntimeSweep {
+        ok: true,
+        start: state.position,
+        end: plan.end,
+        delta: delta,
+        distance: cam_vec_magnitude(delta),
+        distance_fraction: plan.distance_fraction,
+        range_expired: plan.range_expired,
+    }
+}
+
+// Advance exactly one fixed tick using the caller's collision/sweep result for
+// the segment from projectile_runtime_sweep_segment. Returns the updated
+// state, impact details, and retirement/detonation/expiry reporting.
+pub fn projectile_runtime_step(state: ProjectileRuntimeState,
+                               parameters: ProjectileRuntimeParameters,
+                               collision: ProjectileRuntimeCollision)
+    -> ProjectileRuntimeStepResult {
+    let invalid = projectile_runtime_invalid_result(state)
+    if !projectile_runtime_collision_valid(collision) { return invalid }
+    let plan = projectile_runtime_plan(state, parameters)
+    if !plan.ok { return invalid }
+    let mut_result = ProjectileRuntimeStepResult {
+        ok: true,
+        state: plan.state,
+        has_hit: false,
+        hit: ProjectileRuntimeHit {
+            position: plan.state.position,
+            normal: cam_zero_vector(),
+            material: -1,
+            surface: 0,
+        },
+        action: plan.action,
+        retired: false,
+        expired: plan.range_expired || plan.lifetime_expired,
+        detonated: false,
+        range_expired: plan.range_expired,
+        lifetime_expired: plan.lifetime_expired,
+        distance_fraction: plan.distance_fraction,
+    }
+    if plan.terminal_disappear {
+        mut_result.state.action = PROJECTILE_ACTION_DISAPPEAR
+        mut_result.action = PROJECTILE_ACTION_DISAPPEAR
+        mut_result.retired = true
+        mut_result.distance_fraction = 0.0
+        return mut_result
+    }
+    if plan.terminal_detonate {
+        mut_result.state.action = PROJECTILE_ACTION_DETONATE
+        mut_result.action = PROJECTILE_ACTION_DETONATE
+        mut_result.retired = true
+        mut_result.detonated = true
+        mut_result.distance_fraction = 0.0
+        return mut_result
+    }
+    if plan.disappeared_in_motion {
+        mut_result.state.action = PROJECTILE_ACTION_DISAPPEAR
+        mut_result.action = PROJECTILE_ACTION_DISAPPEAR
+        mut_result.state.position = state.position
+        mut_result.state.velocity = state.velocity
+        mut_result.retired = true
+        mut_result.distance_fraction = 0.0
+        return mut_result
+    }
+    if plan.stationary {
+        mut_result.state.action = plan.action
+        mut_result.action = plan.action
+        mut_result.distance_fraction = 0.0
+        return mut_result
+    }
+
+    let mut_next = plan.state
+    mut_next.action = plan.action
+    let mut_position = plan.end
+    let mut_velocity = plan.new_velocity
+    let mut_flags = mut_next.flags
+    let mut_action = mut_next.action
+    let mut_odometer = mut_next.odometer
+    let mut_remaining = mut_next.remaining_range
+    if collision.hit {
+        let normal_magnitude = cam_vec_magnitude(collision.normal)
+        let normal = cam_vec_scale(collision.normal,
+            1.0 / normal_magnitude)
+        let delta = cam_vector_from_points3d(state.position, plan.end)
+        let collision_position = cam_point_from_line3d(state.position, delta,
+            collision.fraction)
+        let time_remaining = parameters.tick_seconds *
+            (1.0 - collision.fraction)
+        let mut_collision_velocity = plan.new_velocity
+        mut_collision_velocity.k += plan.gravity_acceleration *
+            time_remaining
+        if plan.final_speed != 0.0 {
+            let restored_speed = time_remaining *
+                parameters.deceleration + plan.final_speed
+            let clamped_speed = cam_min(restored_speed, plan.speed)
+            mut_collision_velocity = cam_vec_scale(mut_collision_velocity,
+                clamped_speed / plan.final_speed)
+        }
+        if normal.k > 0.3 {
+            mut_flags = mut_flags | PROJECTILE_FLAG_COLLIDED_ONCE
+        }
+        let response = collision.response
+        if response == PROJECTILE_RESPONSE_OVERPENETRATE {
+            if collision.initial_friction != 0.0 {
+                mut_collision_velocity = cam_vec_scale(mut_collision_velocity,
+                    1.0 - collision.initial_friction)
+            }
+        } else if response == PROJECTILE_RESPONSE_REFLECT {
+            let normal_squared = cam_vec_dot(normal, normal)
+            let parallel_scale = if normal_squared != 0.0 {
+                cam_vec_dot(mut_collision_velocity, normal) / normal_squared
+            } else { 0.0 }
+            let parallel = cam_vec_scale(normal, parallel_scale)
+            let perpendicular = CameraVector3 {
+                i: mut_collision_velocity.i - parallel.i,
+                j: mut_collision_velocity.j - parallel.j,
+                k: mut_collision_velocity.k - parallel.k,
+            }
+            mut_collision_velocity = CameraVector3 {
+                i: (1.0 - collision.perpendicular_friction) *
+                    perpendicular.i -
+                    (1.0 - collision.parallel_friction) * parallel.i,
+                j: (1.0 - collision.perpendicular_friction) *
+                    perpendicular.j -
+                    (1.0 - collision.parallel_friction) * parallel.j,
+                k: (1.0 - collision.perpendicular_friction) *
+                    perpendicular.k -
+                    (1.0 - collision.parallel_friction) * parallel.k,
+            }
+        } else {
+            mut_collision_velocity = cam_zero_vector()
+        }
+        let speed_squared = cam_vec_magnitude_squared(
+            mut_collision_velocity)
+        if response != PROJECTILE_RESPONSE_ATTACH &&
+            speed_squared < parameters.minimum_velocity *
+                parameters.minimum_velocity {
+            mut_action = projectile_set_action(mut_action,
+                PROJECTILE_ACTION_DETONATE)
+        }
+        if speed_squared < PROJECTILE_RUNTIME_EPSILON {
+            mut_flags = mut_flags |
+                PROJECTILE_FLAG_STOPPED_AFTER_COLLISION
+            if normal.k > 0.3 && parameters.timer_upper_bound == 0.0 {
+                mut_action = projectile_set_action(mut_action,
+                    PROJECTILE_ACTION_DETONATE)
+            }
+        }
+        if response == PROJECTILE_RESPONSE_DISAPPEAR {
+            mut_action = projectile_set_action(mut_action,
+                PROJECTILE_ACTION_DISAPPEAR)
+        } else if response == PROJECTILE_RESPONSE_DETONATE {
+            mut_action = projectile_set_action(mut_action,
+                PROJECTILE_ACTION_DETONATE)
+        } else if response == PROJECTILE_RESPONSE_ATTACH {
+            mut_flags = mut_flags | PROJECTILE_FLAG_ATTACHED
+            mut_collision_velocity = cam_zero_vector()
+        }
+        let radius_offset = cam_vec_scale(normal, mut_next.radius)
+        let hit_position = CameraPoint3 {
+            x: collision_position.x - radius_offset.i,
+            y: collision_position.y - radius_offset.j,
+            z: collision_position.z - radius_offset.k,
+        }
+        if !projectile_runtime_point_valid(collision_position) ||
+            !projectile_runtime_point_valid(hit_position) ||
+            !projectile_runtime_vector_valid(mut_collision_velocity) {
+            return invalid
+        }
+        mut_result.has_hit = true
+        mut_result.hit = ProjectileRuntimeHit {
+            position: hit_position,
+            normal: normal,
+            material: collision.material,
+            surface: collision.surface,
+        }
+        mut_position = collision_position
+        if response == PROJECTILE_RESPONSE_ATTACH {
+            mut_velocity = cam_zero_vector()
+        } else {
+            mut_velocity = mut_collision_velocity
+            let moved = cam_vec_magnitude(cam_vector_from_points3d(
+                state.position, collision_position))
+            mut_odometer = mut_odometer + moved
+            if mut_remaining > 0.0 {
+                mut_remaining = cam_max(0.0, mut_remaining - moved)
+            }
+        }
+    } else {
+        let moved = cam_vec_magnitude(cam_vector_from_points3d(
+            state.position, plan.end))
+        mut_odometer = mut_odometer + moved
+        if mut_remaining > 0.0 {
+            mut_remaining = cam_max(0.0, mut_remaining - moved)
+        }
+    }
+    mut_next.position = mut_position
+    mut_next.velocity = mut_velocity
+    mut_next.flags = mut_flags
+    mut_next.action = mut_action
+    mut_next.odometer = mut_odometer
+    mut_next.remaining_range = mut_remaining
+    if !projectile_runtime_state_valid(mut_next, parameters) {
+        return invalid
+    }
+    mut_result.state = mut_next
+    mut_result.action = mut_next.action
+    if mut_next.action == PROJECTILE_ACTION_DISAPPEAR {
+        mut_result.retired = true
+    } else if mut_next.action == PROJECTILE_ACTION_DETONATE {
+        if parameters.arming_time_delta != 0.0 &&
+            mut_next.arming_time < 1.0 {
+            mut_result.retired = false
+            mut_result.detonated = false
+        } else {
+            mut_result.retired = true
+            mut_result.detonated = true
+        }
+    }
+    mut_result.expired = plan.range_expired || plan.lifetime_expired
+    mut_result
+}
+
 test "projectile deceleration uses ranges and preserves air bound quirk" {
     let definition = ProjectileDefinitionInput {
         flags: 0, initial_velocity: 10.0, final_velocity: 4.0,
@@ -796,4 +1522,236 @@ test "projectile speed, steering, wander and orientation" {
     assert !fat.0 && fat.1
     let tiny = projectile_collision_radius_paths(0.0, false)
     assert !tiny.1
+}
+
+test "projectile runtime integrates gravity, drag and clips range" {
+    let none = projectile_runtime_collision_none()
+    let params = projectile_runtime_parameters_default()
+    params.maximum_range = 20.0
+    params.global_gravity = 0.5
+    params.air_gravity_scale = 1.0
+    let state = projectile_runtime_state_new(cam_point3(0.0, 0.0, 10.0),
+        cam_vector3(10.0, 0.0, 0.0), 20.0, 0.2)
+    let sweep = projectile_runtime_sweep_segment(state, params)
+    assert sweep.ok && !sweep.range_expired
+    assert std.f32.abs(sweep.end.x - 10.0) < 0.001
+    assert std.f32.abs(sweep.end.z - 9.75) < 0.001
+    let first = projectile_runtime_step(state, params, none)
+    assert first.ok && !first.has_hit && !first.retired && !first.expired
+    assert first.action == PROJECTILE_ACTION_NONE
+    assert std.f32.abs(first.state.position.x - sweep.end.x) < 0.001
+    assert std.f32.abs(first.state.position.z - 9.75) < 0.001
+    assert std.f32.abs(first.state.velocity.k + 0.5) < 0.001
+    assert first.state.odometer > 10.0
+    let second = projectile_runtime_step(first.state, params, none)
+    assert second.ok && second.range_expired && second.expired
+    assert second.retired && second.detonated
+    assert second.action == PROJECTILE_ACTION_DETONATE
+    assert second.distance_fraction < 1.0
+    assert second.state.remaining_range == 0.0
+    assert second.state.position.x > 19.0 &&
+        second.state.position.x < 20.0
+
+    // Drag deceleration matches the original speed step: speed 10 with
+    // deceleration 2 over one tick reaches 8 and moves at average speed 9.
+    let drag_params = projectile_runtime_parameters_default()
+    drag_params.deceleration = 2.0
+    drag_params.final_velocity = 4.0
+    let drag_state = projectile_runtime_state_new(cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 10.0), 0.0, 0.0)
+    drag_state.deceleration_timer = 1.0
+    let dragged = projectile_runtime_step(drag_state, drag_params, none)
+    assert dragged.ok && !dragged.retired
+    assert std.f32.abs(dragged.state.velocity.k - 8.0) < 0.001
+    assert std.f32.abs(dragged.state.position.z - 9.0) < 0.001
+    // Before the deceleration timer starts, the same projectile is not
+    // slowed.
+    let delay = projectile_runtime_parameters_default()
+    delay.deceleration = 2.0
+    delay.final_velocity = 4.0
+    delay.deceleration_timer_delta = 0.5
+    let delay_state = projectile_runtime_state_new(
+        cam_point3(0.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 10.0), 0.0, 0.0)
+    delay_state.deceleration_timer = 0.0
+    let waiting = projectile_runtime_step(delay_state, delay, none)
+    assert waiting.ok && waiting.state.deceleration_timer == 0.5
+    assert waiting.state.velocity.k == 10.0 &&
+        waiting.state.position.z == 10.0
+    let starting = projectile_runtime_step(waiting.state, delay, none)
+    assert starting.ok && starting.state.deceleration_timer == 1.0
+    assert std.f32.abs(starting.state.velocity.k - 8.0) < 0.001
+
+    // A 60 Hz per-second step matches the simulation tick's gravity drop.
+    let hz60 = projectile_runtime_parameters_default()
+    hz60.tick_seconds = 1.0 / 60.0
+    hz60.global_gravity = 3.0
+    let rifle = projectile_runtime_state_new(cam_point3(0.0, 0.0, 2.0),
+        cam_vector3(0.0, 0.0, -90.0), 0.0, 0.0)
+    let bullet = projectile_runtime_step(rifle, hz60, none)
+    assert bullet.ok
+    assert std.f32.abs(bullet.state.velocity.k + 90.05) < 0.001
+    assert std.f32.abs(bullet.state.position.z - 0.4995833) < 0.001
+}
+
+test "projectile runtime retires on first contact and reports hit" {
+    let none = projectile_runtime_collision_none()
+    let params = projectile_runtime_parameters_default()
+    params.maximum_range = 10.0
+    let state = projectile_runtime_state_new(cam_point3(0.0, 0.0, 2.0),
+        cam_vector3(0.0, 0.0, -10.0), 10.0, 0.25)
+    let sweep = projectile_runtime_sweep_segment(state, params)
+    assert sweep.ok && sweep.distance == 10.0
+    assert std.f32.abs(sweep.end.z + 8.0) < 0.001
+    let collision = projectile_runtime_collision_none()
+    collision.hit = true
+    collision.fraction = 0.175
+    collision.normal = cam_vector3(0.0, 0.0, 1.0)
+    collision.material = 7
+    collision.surface = 3
+    collision.response = PROJECTILE_RESPONSE_DISAPPEAR
+    let result = projectile_runtime_step(state, params, collision)
+    assert result.ok && result.has_hit
+    assert result.retired && !result.expired && !result.detonated
+    assert result.action == PROJECTILE_ACTION_DISAPPEAR
+    assert result.hit.material == 7 && result.hit.surface == 3
+    assert std.f32.abs(result.hit.normal.k - 1.0) < 0.001
+    assert std.f32.abs(result.hit.position.z) < 0.001
+    assert std.f32.abs(result.state.position.z - 0.25) < 0.001
+    assert std.f32.abs(result.state.velocity.k) < 0.001
+    assert std.f32.abs(result.state.odometer - 1.75) < 0.001
+    assert std.f32.abs(result.state.remaining_range - 8.25) < 0.001
+    assert (result.state.flags & PROJECTILE_FLAG_COLLIDED_ONCE) != 0
+    let removed_sweep = projectile_runtime_sweep_segment(result.state, params)
+    assert removed_sweep.ok && removed_sweep.distance == 0.0
+    let removed = projectile_runtime_step(result.state, params, none)
+    assert removed.ok && removed.retired && !removed.has_hit
+    assert removed.action == PROJECTILE_ACTION_DISAPPEAR
+}
+
+test "projectile runtime timer starts, arming and detonation policy" {
+    let none = projectile_runtime_collision_none()
+    let immediate = projectile_runtime_parameters_default()
+    immediate.detonation_timer_starts =
+        PROJECTILE_TIMER_STARTS_IMMEDIATELY
+    immediate.detonation_timer_delta = 0.5
+    let stationary = projectile_runtime_state_new(cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 0.0), 0.0, 0.0)
+    let counting = projectile_runtime_step(stationary, immediate, none)
+    assert counting.ok && !counting.retired && !counting.expired
+    assert counting.state.lifetime == 0.5
+    assert (counting.state.flags & PROJECTILE_FLAG_COUNTING_DOWN) != 0
+    let expired = projectile_runtime_step(counting.state, immediate, none)
+    assert expired.ok && expired.retired && expired.detonated
+    assert expired.expired && expired.lifetime_expired
+    assert expired.action == PROJECTILE_ACTION_DETONATE
+    assert expired.state.lifetime == 1.0
+    assert expired.distance_fraction == 0.0
+
+    // Arming time delays the detonation action and keeps the projectile
+    // moving while the timer is already expired.
+    let armed_params = projectile_runtime_parameters_default()
+    armed_params.detonation_timer_delta = 1.0
+    armed_params.arming_time_delta = 0.5
+    let moving = projectile_runtime_state_new(
+        cam_point3(0.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0), 0.0, 0.0)
+    let pending = projectile_runtime_step(moving, armed_params, none)
+    assert pending.ok && !pending.retired && !pending.detonated
+    assert pending.action == PROJECTILE_ACTION_DETONATE
+    assert pending.expired && pending.lifetime_expired
+    assert std.f32.abs(pending.state.arming_time - 0.5) < 0.001
+    assert std.f32.abs(pending.state.position.x - 1.0) < 0.001
+    let detonated = projectile_runtime_step(pending.state, armed_params, none)
+    assert detonated.ok && detonated.retired && detonated.detonated
+    assert std.f32.abs(detonated.state.arming_time - 1.0) < 0.001
+    assert std.f32.abs(detonated.state.position.x - 1.0) < 0.001
+
+    // After-first-bounce timers only advance once a contact sets the
+    // collided-once flag; reflection keeps the projectile alive.
+    let bounce_params = projectile_runtime_parameters_default()
+    bounce_params.detonation_timer_starts =
+        PROJECTILE_TIMER_STARTS_AFTER_FIRST_BOUNCE
+    bounce_params.detonation_timer_delta = 0.5
+    let faller = projectile_runtime_state_new(cam_point3(0.0, 0.0, 1.0),
+        cam_vector3(0.0, 0.0, -10.0), 0.0, 0.0)
+    let bounce = projectile_runtime_collision_none()
+    bounce.hit = true
+    bounce.fraction = 0.1
+    bounce.normal = cam_vector3(0.0, 0.0, 1.0)
+    bounce.response = PROJECTILE_RESPONSE_REFLECT
+    let reflected = projectile_runtime_step(faller, bounce_params, bounce)
+    assert reflected.ok && reflected.has_hit && !reflected.retired
+    assert reflected.state.lifetime == 0.0
+    assert (reflected.state.flags & PROJECTILE_FLAG_COLLIDED_ONCE) != 0
+    assert std.f32.abs(reflected.state.velocity.k - 10.0) < 0.001
+    let ticking = projectile_runtime_step(reflected.state, bounce_params,
+        none)
+    assert ticking.ok && !ticking.retired
+    assert ticking.state.lifetime == 0.5
+    assert ticking.action == PROJECTILE_ACTION_NONE
+    let done = projectile_runtime_step(ticking.state, bounce_params, none)
+    assert done.ok && done.retired && done.detonated
+    assert done.action == PROJECTILE_ACTION_DETONATE
+
+    // When-at-rest timers wait for the stopped-after-collision flag.
+    let rest_params = projectile_runtime_parameters_default()
+    rest_params.detonation_timer_starts =
+        PROJECTILE_TIMER_STARTS_WHEN_AT_REST
+    rest_params.detonation_timer_delta = 0.5
+    let rest_state = projectile_runtime_state_new(
+        cam_point3(0.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 0.0), 0.0, 0.0)
+    let waiting = projectile_runtime_step(rest_state, rest_params, none)
+    assert waiting.ok && waiting.state.lifetime == 0.0
+    rest_state.flags = PROJECTILE_FLAG_STOPPED_AFTER_COLLISION
+    let resting = projectile_runtime_step(rest_state, rest_params, none)
+    assert resting.ok && resting.state.lifetime == 0.5
+}
+
+test "projectile runtime validates finite state, parameters and collision" {
+    let none = projectile_runtime_collision_none()
+    let params = projectile_runtime_parameters_default()
+    let state = projectile_runtime_state_new(cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(1.0, 0.0, 0.0), 0.0, 0.0)
+    let nan = std.f32.from_bits(0x7fc00000)
+    let inf = std.f32.from_bits(0x7f800000)
+    let bad_position = state
+    bad_position.position.x = nan
+    assert !projectile_runtime_step(bad_position, params, none).ok
+    let bad_velocity = state
+    bad_velocity.velocity.k = inf
+    assert !projectile_runtime_step(bad_velocity, params, none).ok
+    let bad_range = state
+    bad_range.remaining_range = -1.0
+    assert !projectile_runtime_step(bad_range, params, none).ok
+    let bad_time = params
+    bad_time.tick_seconds = 0.0
+    assert !projectile_runtime_step(state, bad_time, none).ok
+    let bad_gravity = projectile_runtime_parameters_default()
+    bad_gravity.global_gravity = nan
+    assert !projectile_runtime_step(state, bad_gravity, none).ok
+    let unavailable = projectile_runtime_collision_none()
+    unavailable.ok = false
+    assert !projectile_runtime_step(state, params, unavailable).ok
+    let bad_fraction = projectile_runtime_collision_none()
+    bad_fraction.hit = true
+    bad_fraction.fraction = 1.5
+    bad_fraction.normal = cam_vector3(0.0, 0.0, 1.0)
+    assert !projectile_runtime_step(state, params, bad_fraction).ok
+    let bad_normal = projectile_runtime_collision_none()
+    bad_normal.hit = true
+    bad_normal.fraction = 0.5
+    bad_normal.normal = cam_vector3(0.0, 0.0, 0.0)
+    assert !projectile_runtime_step(state, params, bad_normal).ok
+    let bad_finite_hit = projectile_runtime_collision_none()
+    bad_finite_hit.hit = true
+    bad_finite_hit.fraction = nan
+    bad_finite_hit.normal = cam_vector3(0.0, 0.0, 1.0)
+    assert !projectile_runtime_step(state, params, bad_finite_hit).ok
+    assert !projectile_runtime_sweep_segment(bad_position, params).ok
+    assert !projectile_runtime_sweep_segment(state, bad_time).ok
+    let valid_hit = projectile_runtime_collision_none()
+    valid_hit.hit = true
+    valid_hit.fraction = 0.5
+    valid_hit.normal = cam_vector3(0.0, 0.0, 1.0)
+    let hit = projectile_runtime_step(state, params, valid_hit)
+    assert hit.ok && hit.has_hit && hit.retired
 }

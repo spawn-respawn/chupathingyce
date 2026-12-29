@@ -184,9 +184,9 @@ pub fn vehicle_weapons_tick(mut objects: chupa.halo.ObjectMap,
                         chupa.halo.object_datum_definition_index(objects,
                             state.weapons[wi.to_u64()].object_id).to_u32()
                     state.weapon_pickups += 1
-                    gear.equipped = true
-                    gear.rounds = state.weapons[wi.to_u64()].rounds
-                    gear.interval = state.weapons[wi.to_u64()].interval
+                    gear_equip_weapon(mut gear,
+                        state.weapons[wi.to_u64()].rounds,
+                        state.weapons[wi.to_u64()].interval)
                     gear.ballistics = RifleBallistics {
                         speed: 240.0, range: 42.0, radius: 0.015, gravity_scale: 0.5,
                     }

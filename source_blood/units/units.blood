@@ -972,6 +972,367 @@ pub fn unit_seat_filled_policy(seat_occupied: bool) -> bool {
     seat_occupied
 }
 
+// Unit runtime vitality policy (units.c/object_damage_update and
+// bipeds.c/biped_falling_damage). Values are actual body/shield amounts, as
+// stored by ScenarioGear and object datums; body_stun is normalized [0, 1].
+@repr(C) @derive(Copy)
+pub struct UnitRuntimeVitality {
+    maximum_body_vitality: f32,
+    body_vitality: f32,
+    maximum_shield_vitality: f32,
+    shield_vitality: f32,
+    body_stun: f32,
+    body_stun_ticks: i32,
+    shield_stun_ticks: i32,
+    shield_stun_duration_ticks: i32,
+    shield_recharge_per_tick: f32,
+    fall_min_speed: f32,
+    fall_max_speed: f32,
+    fall_min_damage: f32,
+    fall_max_damage: f32,
+    fall_immune: bool,
+    dead: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitRuntimeDamage {
+    state: UnitRuntimeVitality,
+    applied: bool,
+    shield_absorbed: f32,
+    spillover: f32,
+    body_damage: f32,
+    shield_depleted: bool,
+    killed: bool,
+    dead: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitRuntimeFallDamage {
+    applies: bool,
+    immune: bool,
+    speed: f32,
+    scale: f32,
+    damage: f32,
+}
+
+pub fn unit_runtime_vitality_new(maximum_body_vitality: f32,
+                                 maximum_shield_vitality: f32)
+    -> UnitRuntimeVitality {
+    let body_maximum = if std.f32.is_finite(maximum_body_vitality) &&
+        maximum_body_vitality > 0.0 { maximum_body_vitality } else { 0.0 }
+    let shield_maximum = if std.f32.is_finite(maximum_shield_vitality) &&
+        maximum_shield_vitality > 0.0 { maximum_shield_vitality } else { 0.0 }
+    UnitRuntimeVitality {
+        maximum_body_vitality: body_maximum,
+        body_vitality: body_maximum,
+        maximum_shield_vitality: shield_maximum,
+        shield_vitality: shield_maximum,
+        body_stun: 0.0,
+        body_stun_ticks: 0,
+        shield_stun_ticks: 0,
+        shield_stun_duration_ticks: 0,
+        shield_recharge_per_tick: 0.0,
+        fall_min_speed: 0.0,
+        fall_max_speed: 0.0,
+        fall_min_damage: 0.0,
+        fall_max_damage: 0.0,
+        fall_immune: false,
+        dead: body_maximum <= 0.0,
+    }
+}
+
+pub fn unit_runtime_vitality_valid(state: UnitRuntimeVitality) -> bool {
+    std.f32.is_finite(state.maximum_body_vitality) &&
+        std.f32.is_finite(state.body_vitality) &&
+        std.f32.is_finite(state.maximum_shield_vitality) &&
+        std.f32.is_finite(state.shield_vitality) &&
+        std.f32.is_finite(state.body_stun) &&
+        std.f32.is_finite(state.shield_recharge_per_tick) &&
+        std.f32.is_finite(state.fall_min_speed) &&
+        std.f32.is_finite(state.fall_max_speed) &&
+        std.f32.is_finite(state.fall_min_damage) &&
+        std.f32.is_finite(state.fall_max_damage) &&
+        state.maximum_body_vitality >= 0.0 &&
+        state.body_vitality >= 0.0 &&
+        state.body_vitality <= state.maximum_body_vitality &&
+        state.maximum_shield_vitality >= 0.0 &&
+        state.shield_vitality >= 0.0 &&
+        state.shield_vitality <= state.maximum_shield_vitality &&
+        state.body_stun >= 0.0 && state.body_stun <= 1.0 &&
+        state.body_stun_ticks >= 0 &&
+        state.shield_stun_ticks >= 0 &&
+        state.shield_stun_duration_ticks >= 0 &&
+        state.shield_recharge_per_tick >= 0.0 &&
+        state.fall_min_speed >= 0.0 &&
+        state.fall_max_speed >= state.fall_min_speed &&
+        state.fall_min_damage >= 0.0 &&
+        state.fall_max_damage >= state.fall_min_damage &&
+        state.dead == (state.body_vitality == 0.0)
+}
+
+// Applies one damage hit: the shield absorbs first, the remainder spills to
+// body, and a positive hit starts the shield stun/recharge delay.
+pub fn unit_runtime_apply_damage(mut state: UnitRuntimeVitality,
+                                 damage: f32) -> UnitRuntimeDamage {
+    let result = UnitRuntimeDamage {
+        state: state,
+        applied: false,
+        shield_absorbed: 0.0,
+        spillover: 0.0,
+        body_damage: 0.0,
+        shield_depleted: false,
+        killed: false,
+        dead: state.dead,
+    }
+    if !unit_runtime_vitality_valid(state) || state.dead ||
+        !std.f32.is_finite(damage) || damage <= 0.0 {
+        return result
+    }
+    let was_dead = state.dead
+    let shield_before = state.shield_vitality
+    let absorbed = if shield_before < damage { shield_before } else { damage }
+    let spillover = damage - absorbed
+    state.shield_vitality = shield_before - absorbed
+    if state.shield_vitality < 0.0 { state.shield_vitality = 0.0 }
+    let shield_depleted = shield_before > 0.0 &&
+        state.shield_vitality == 0.0
+    let body_before = state.body_vitality
+    let body_damage = if body_before < spillover { body_before } else { spillover }
+    state.body_vitality = body_before - spillover
+    if state.body_vitality <= 0.0 {
+        state.body_vitality = 0.0
+        state.dead = true
+    }
+    state.shield_stun_ticks = state.shield_stun_duration_ticks
+    result.state = state
+    result.applied = true
+    result.shield_absorbed = absorbed
+    result.spillover = spillover
+    result.body_damage = body_damage
+    result.shield_depleted = shield_depleted
+    result.killed = !was_dead && state.dead
+    result.dead = state.dead
+    result
+}
+
+// unit_damage_aftermath's body stun update: increments up to the scaled
+// maximum and adds the timer without overflowing a signed tick count.
+pub fn unit_runtime_apply_stun(mut state: UnitRuntimeVitality,
+                               stun_increment: f32,
+                               maximum_stun: f32,
+                               stun_ticks: i32) -> UnitRuntimeVitality {
+    if !unit_runtime_vitality_valid(state) || state.dead ||
+        !std.f32.is_finite(stun_increment) ||
+        !std.f32.is_finite(maximum_stun) || stun_ticks < 0 {
+        return state
+    }
+    let increment = if stun_increment < 0.0 { 0.0 } else { stun_increment }
+    let maximum = if maximum_stun < 0.0 { 0.0 }
+        else if maximum_stun >= 1.0 { 1.0 } else { maximum_stun }
+    if state.body_stun < maximum {
+        state.body_stun += increment
+        if state.body_stun > maximum { state.body_stun = maximum }
+    }
+    let next_ticks = state.body_stun_ticks.to_i64() + stun_ticks.to_i64()
+    state.body_stun_ticks = if next_ticks > 2147483647 {
+        2147483647
+    } else { next_ticks.to_i32() }
+    state
+}
+
+// One tick: body stun counts down and clears at zero; shield stun delays
+// recharge until it reaches zero, then shield refills up to its maximum.
+pub fn unit_runtime_tick(mut state: UnitRuntimeVitality)
+    -> UnitRuntimeVitality {
+    if !unit_runtime_vitality_valid(state) || state.dead { return state }
+    if state.body_stun_ticks > 0 {
+        state.body_stun_ticks -= 1
+        if state.body_stun_ticks == 0 { state.body_stun = 0.0 }
+    }
+    if state.shield_stun_ticks > 0 {
+        state.shield_stun_ticks -= 1
+    } else if state.shield_vitality < state.maximum_shield_vitality {
+        let next = state.shield_vitality + state.shield_recharge_per_tick
+        state.shield_vitality = if next >= state.maximum_shield_vitality {
+            state.maximum_shield_vitality
+        } else { next }
+    }
+    state
+}
+
+// Evaluates landing damage from the incoming downward vertical speed using
+// the shared biped fall-off scale. Immune or dead units take no damage.
+pub fn unit_runtime_fall_damage(state: UnitRuntimeVitality,
+                                incoming_vertical_speed: f32)
+    -> UnitRuntimeFallDamage {
+    let result = UnitRuntimeFallDamage {
+        applies: false, immune: state.fall_immune, speed: 0.0, scale: 0.0,
+        damage: 0.0,
+    }
+    if !unit_runtime_vitality_valid(state) || state.dead ||
+        !std.f32.is_finite(incoming_vertical_speed) ||
+        incoming_vertical_speed < 0.0 {
+        return result
+    }
+    result.speed = incoming_vertical_speed
+    if state.fall_immune { return result }
+    let scaled = biped_falling_damage_scale(incoming_vertical_speed,
+        state.fall_min_speed, state.fall_max_speed)
+    if !scaled.applies { return result }
+    result.applies = true
+    result.scale = scaled.scale
+    result.damage = state.fall_min_damage +
+        (state.fall_max_damage - state.fall_min_damage) * scaled.scale
+    result
+}
+
+test "unit runtime vitality applies damage with shield spillover and death" {
+    let vitality = unit_runtime_vitality_new(75.0, 75.0)
+    assert unit_runtime_vitality_valid(vitality)
+    assert vitality.body_vitality == 75.0 && vitality.shield_vitality == 75.0
+    assert !vitality.dead
+    // Damage below shield is absorbed whole, with no body spillover.
+    let small_input = vitality
+    let small = unit_runtime_apply_damage(mut small_input, 25.0)
+    assert small.applied && small.shield_absorbed == 25.0
+    assert small.spillover == 0.0 && small.body_damage == 0.0
+    assert small.state.shield_vitality == 50.0 &&
+        small.state.body_vitality == 75.0 && !small.dead && !small.killed
+    // A hit larger than the shield spills the excess to the body.
+    let big_input = vitality
+    let big = unit_runtime_apply_damage(mut big_input, 82.5)
+    assert big.applied && big.shield_absorbed == 75.0
+    assert big.spillover == 7.5 && big.body_damage == 7.5
+    assert big.shield_depleted && big.state.shield_vitality == 0.0
+    assert big.state.body_vitality == 67.5 && !big.killed && !big.dead
+    // The killing hit reports the death transition and clamps body to zero.
+    let lethal_input = big.state
+    let lethal = unit_runtime_apply_damage(mut lethal_input, 100.0)
+    assert lethal.applied && lethal.body_damage == 67.5
+    assert lethal.state.body_vitality == 0.0 && lethal.state.dead
+    assert lethal.killed && lethal.dead
+    // Already dead, zero, negative, and non-finite damage are rejected.
+    let after_input = lethal.state
+    let after = unit_runtime_apply_damage(mut after_input, 10.0)
+    assert !after.applied && after.dead && !after.killed &&
+        after.state.body_vitality == 0.0
+    let zero_input = vitality
+    let zero_hit = unit_runtime_apply_damage(mut zero_input, 0.0)
+    assert !zero_hit.applied && zero_hit.state.shield_vitality == 75.0
+    let negative_input = vitality
+    let negative_hit = unit_runtime_apply_damage(mut negative_input, -5.0)
+    assert !negative_hit.applied && negative_hit.state.body_vitality == 75.0
+    let nan_input = vitality
+    let nan_hit = unit_runtime_apply_damage(mut nan_input, 0.0 / 0.0)
+    assert !nan_hit.applied && nan_hit.state.shield_vitality == 75.0
+    // Constructor sanitizes invalid maxima and exposes a dead zero state.
+    let sanitized = unit_runtime_vitality_new(-5.0, 0.0 / 0.0)
+    assert sanitized.maximum_body_vitality == 0.0 &&
+        sanitized.maximum_shield_vitality == 0.0 && sanitized.dead
+    let invalid = unit_runtime_vitality_new(75.0, 75.0)
+    invalid.body_vitality = 80.0
+    assert !unit_runtime_vitality_valid(invalid)
+    let invalid_input = invalid
+    assert !unit_runtime_apply_damage(mut invalid_input, 10.0).applied
+}
+
+test "unit runtime vitality ticks stun and shield recharge" {
+    let vitality = unit_runtime_vitality_new(75.0, 75.0)
+    vitality.shield_stun_duration_ticks = 2
+    vitality.shield_recharge_per_tick = 1.0
+    // A hit starts the shield stun timer; recharge waits for it to expire.
+    let hit_input = vitality
+    let hit = unit_runtime_apply_damage(mut hit_input, 10.0)
+    assert hit.state.shield_vitality == 65.0 &&
+        hit.state.shield_stun_ticks == 2
+    let stunned_input = hit.state
+    let stunned = unit_runtime_tick(mut stunned_input)
+    assert stunned.shield_stun_ticks == 1 && stunned.shield_vitality == 65.0
+    let recovered_input = stunned
+    let recovered = unit_runtime_tick(mut recovered_input)
+    assert recovered.shield_stun_ticks == 0 &&
+        recovered.shield_vitality == 65.0
+    let recharged_input = recovered
+    let recharged = unit_runtime_tick(mut recharged_input)
+    assert recharged.shield_stun_ticks == 0 &&
+        recharged.shield_vitality == 66.0
+    // Recharge clamps at maximum shield.
+    recharged.shield_vitality = 74.5
+    let capped_input = recharged
+    let capped = unit_runtime_tick(mut capped_input)
+    assert capped.shield_vitality == 75.0
+    // Body stun accumulates up to its scaled maximum and clears on expiry.
+    let stun_input = vitality
+    let stunned_body = unit_runtime_apply_stun(mut stun_input, 0.4, 0.5, 2)
+    assert std.f32.abs(stunned_body.body_stun - 0.4) < 0.001 &&
+        stunned_body.body_stun_ticks == 2
+    let more_input = stunned_body
+    let more_stun = unit_runtime_apply_stun(mut more_input, 0.4, 0.5, 1)
+    assert std.f32.abs(more_stun.body_stun - 0.5) < 0.001 &&
+        more_stun.body_stun_ticks == 3
+    let decayed_input = more_stun
+    let decayed = unit_runtime_tick(mut decayed_input)
+    assert decayed.body_stun_ticks == 2 && decayed.body_stun == 0.5
+    let thin_input = vitality
+    let thin_stun = unit_runtime_apply_stun(mut thin_input, 0.6, 0.8, 1)
+    let clear_input = thin_stun
+    let cleared = unit_runtime_tick(mut clear_input)
+    assert cleared.body_stun_ticks == 0 && cleared.body_stun == 0.0
+    // Invalid stun input leaves the state unchanged.
+    let invalid_stun_input = vitality
+    let invalid_stun = unit_runtime_apply_stun(mut invalid_stun_input, 0.3, 0.5, -1)
+    assert invalid_stun.body_stun == 0.0 && invalid_stun.body_stun_ticks == 0
+    // A dead unit does not recharge or decay timers.
+    let dead = unit_runtime_vitality_new(0.0, 75.0)
+    dead.shield_vitality = 10.0
+    dead.shield_recharge_per_tick = 1.0
+    dead.body_stun_ticks = 3
+    let dead_input = dead
+    let dead_tick = unit_runtime_tick(mut dead_input)
+    assert dead_tick.shield_vitality == 10.0 &&
+        dead_tick.body_stun_ticks == 3
+}
+
+test "unit runtime falling damage evaluates speed, immunity and death" {
+    let vitality = unit_runtime_vitality_new(75.0, 75.0)
+    vitality.shield_stun_duration_ticks = 2
+    vitality.shield_recharge_per_tick = 1.0
+    vitality.fall_min_speed = 4.0
+    vitality.fall_max_speed = 6.0
+    vitality.fall_min_damage = 10.0
+    vitality.fall_max_damage = 155.0
+    // At or below the lower bound no landing damage applies.
+    let soft = unit_runtime_fall_damage(vitality, 4.0)
+    assert !soft.applies && soft.damage == 0.0 && !soft.immune
+    // Mid-range speed scales linearly between minimum and maximum damage.
+    let scaled = unit_runtime_fall_damage(vitality, 5.0)
+    assert scaled.applies && scaled.scale == 0.5 && scaled.damage == 82.5
+    // Speeds past the upper bound clamp to the maximum damage.
+    let hard = unit_runtime_fall_damage(vitality, 9.0)
+    assert hard.applies && hard.scale == 1.0 && hard.damage == 155.0
+    // Immunity and invalid speeds suppress the impact.
+    let immune_state = vitality
+    immune_state.fall_immune = true
+    let immune = unit_runtime_fall_damage(immune_state, 5.0)
+    assert !immune.applies && immune.immune && immune.damage == 0.0
+    assert !unit_runtime_fall_damage(vitality, -1.0).applies
+    assert !unit_runtime_fall_damage(vitality, 0.0 / 0.0).applies
+    // Applying the scaled impact spills through the shield and starts stun.
+    let hit_input = vitality
+    let hit = unit_runtime_apply_damage(mut hit_input, scaled.damage)
+    assert hit.shield_absorbed == 75.0 && hit.spillover == 7.5
+    assert hit.state.shield_vitality == 0.0 &&
+        hit.state.body_vitality == 67.5 && hit.state.shield_stun_ticks == 2
+    // The maximum fall kills the unit and reports the transition.
+    let lethal_input = hit.state
+    let lethal = unit_runtime_apply_damage(mut lethal_input, hard.damage)
+    assert lethal.killed && lethal.dead && lethal.state.dead
+    assert lethal.state.body_vitality == 0.0 &&
+        lethal.state.shield_vitality == 0.0
+    let after_death = unit_runtime_fall_damage(lethal.state, 9.0)
+    assert !after_death.applies && after_death.damage == 0.0
+}
+
 test "unit animation state gates match interrupt and loop rules" {
     assert unit_animation_state_interruptable(UNITS_STATE_MOVE_FRONT,
         UNITS_STATE_MELEE_ATTACK)

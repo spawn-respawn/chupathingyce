@@ -7,11 +7,19 @@ fn zero_input() -> chupa.simulation.SimInput {
     }
 }
 
-@derive(Copy)
-pub struct RifleProjectile {
-    position: chupa.physics.BspPoint,
-    velocity: chupa.physics.BspPoint,
-    remaining: f64,
+fn camera_point_from_bsp(point: chupa.physics.BspPoint) -> CameraPoint3 {
+    CameraPoint3 { x: point.x.to_f32(), y: point.y.to_f32(),
+        z: point.z.to_f32() }
+}
+
+fn bsp_from_camera_point(point: CameraPoint3) -> chupa.physics.BspPoint {
+    chupa.physics.BspPoint { x: point.x.to_f64(), y: point.y.to_f64(),
+        z: point.z.to_f64() }
+}
+
+fn bsp_from_camera_vector(vector: CameraVector3) -> chupa.physics.BspPoint {
+    chupa.physics.BspPoint { x: vector.i.to_f64(), y: vector.j.to_f64(),
+        z: vector.k.to_f64() }
 }
 
 @derive(Copy)
@@ -22,43 +30,57 @@ pub struct RifleImpact {
     surface: u32,
 }
 
-// Integrate average velocity over the fixed tick, clipping the sweep to the
-// remaining range. Compact survivors in firing order; impacts last one tick.
+// Advance projectile runtime states through the original projectile policy,
+// clipping every sweep to its remaining range and retiring on first contact.
 fn projectile_tick(mut gear: ScenarioGear, collision: [u8], gravity: f64) -> bool {
     gear.impacts.clear()
-    let drop = gravity * gear.ballistics.gravity_scale / 60.0
+    let parameters = projectile_runtime_parameters_default()
+    parameters.tick_seconds = 1.0 / 60.0
+    parameters.global_gravity = gravity.to_f32()
+    parameters.air_gravity_scale = gear.ballistics.gravity_scale.to_f32()
+    parameters.maximum_range = if gear.ballistics.range > 0.0 {
+        gear.ballistics.range.to_f32()
+    } else { 1.0 }
     let i: u64 = 0
     let live: u64 = 0
     while i < gear.projectiles.len() {
         let shot = gear.projectiles[i]
         i += 1
-        let delta = chupa.physics.BspPoint {
-            x: shot.velocity.x / 60.0, y: shot.velocity.y / 60.0,
-            z: (shot.velocity.z - drop * 0.5) / 60.0,
+        let sweep = projectile_runtime_sweep_segment(shot, parameters)
+        if !sweep.ok { return false }
+        let projectile_collision = projectile_runtime_collision_none()
+        if sweep.distance > 0.0 {
+            let wall = chupa.physics.sweep_valid(collision,
+                bsp_from_camera_point(sweep.start),
+                bsp_from_camera_vector(sweep.delta),
+                shot.radius.to_f64(), 0.0)
+            if !wall.ok { return false }
+            if wall.hit.hit {
+                projectile_collision.hit = true
+                projectile_collision.fraction =
+                    wall.hit.fraction.to_f32()
+                projectile_collision.normal = CameraVector3 {
+                    i: wall.hit.normal.x.to_f32(),
+                    j: wall.hit.normal.y.to_f32(),
+                    k: wall.hit.normal.z.to_f32(),
+                }
+                projectile_collision.material = wall.hit.material
+                projectile_collision.surface = wall.hit.surface
+                projectile_collision.response = PROJECTILE_RESPONSE_DISAPPEAR
+            }
         }
-        let distance = std.f64.hypot(std.f64.hypot(delta.x, delta.y), delta.z)
-        if distance > shot.remaining {
-            let scale = shot.remaining / distance
-            delta.x *= scale
-            delta.y *= scale
-            delta.z *= scale
-        }
-        let wall = chupa.physics.sweep_valid(collision, shot.position, delta, gear.ballistics.radius, 0.0)
-        if !wall.ok { return false }
-        let hit = wall.hit
-        shot.position.x += delta.x * hit.fraction
-        shot.position.y += delta.y * hit.fraction
-        shot.position.z += delta.z * hit.fraction
-        if hit.hit {
-            let radius = gear.ballistics.radius
-            let contact = chupa.physics.BspPoint { x: shot.position.x - hit.normal.x * radius,
-                y: shot.position.y - hit.normal.y * radius, z: shot.position.z - hit.normal.z * radius }
-            gear.impacts.push(RifleImpact { position: contact, normal: hit.normal,
-                material: hit.material, surface: hit.surface })
-        } else if distance < shot.remaining {
-            shot.remaining -= distance
-            shot.velocity.z -= drop
-            gear.projectiles[live] = shot
+        let stepped = projectile_runtime_step(shot, parameters,
+            projectile_collision)
+        if !stepped.ok { return false }
+        if stepped.has_hit {
+            gear.impacts.push(RifleImpact {
+                position: bsp_from_camera_point(stepped.hit.position),
+                normal: bsp_from_camera_vector(stepped.hit.normal),
+                material: stepped.hit.material,
+                surface: stepped.hit.surface,
+            })
+        } else if !stepped.retired && !stepped.expired {
+            gear.projectiles[live] = stepped.state
             live += 1
         }
     }
@@ -66,24 +88,23 @@ fn projectile_tick(mut gear: ScenarioGear, collision: [u8], gravity: f64) -> boo
     true
 }
 
-// biped_falling_damage_decision's landing branch: the walker zeroes vertical
-// velocity on contact, so recover the incoming speed including this tick's gravity.
+// Use the original unit vitality policy for landing damage, stun and shield
+// recharge, mirroring the public ScenarioGear fields used by presentation.
 fn vitality_tick(mut gear: ScenarioGear, before: chupa.simulation.SimWalker,
                  grounded: bool, gravity: f64) {
     if gear.health <= 0.0 { return }
+    let state = gear_vitality_state(gear)
     let speed = gravity / 60.0 - before.vertical_speed
-    if grounded && !before.grounded && !gear.fall_immune && speed > gear.fall_min_speed {
-        let scale = std.f64.min(1.0, (speed - gear.fall_min_speed) /
-            (gear.fall_max_speed - gear.fall_min_speed))
-        let damage = gear.fall_min_damage + (gear.fall_max_damage - gear.fall_min_damage) * scale
-        let absorbed = std.f64.min(gear.shield, damage)
-        gear.shield -= absorbed
-        gear.health = std.f64.max(0.0, gear.health - (damage - absorbed))
-        gear.shield_stun = gear.stun_ticks
-    } else if gear.shield_stun != 0 {
-        gear.shield_stun -= 1
+    if grounded && !before.grounded {
+        let fall = unit_runtime_fall_damage(state, speed.to_f32())
+        if fall.applies {
+            let damaged = unit_runtime_apply_damage(mut state, fall.damage)
+            gear_store_vitality(mut gear, damaged.state)
+        } else {
+            gear_store_vitality(mut gear, unit_runtime_tick(mut state))
+        }
     } else {
-        gear.shield = std.f64.min(gear.max_shield, gear.shield + gear.recharge_per_tick)
+        gear_store_vitality(mut gear, unit_runtime_tick(mut state))
     }
 }
 
@@ -111,10 +132,10 @@ fn nearby_rifle(gear: ScenarioGear, center: chupa.simulation.SimPoint) -> u64 {
 }
 
 fn rifle_tick(mut gear: ScenarioGear, player: chupa.simulation.SimPlayer, collision: [u8],
-              input: chupa.simulation.SimInput, held: bool, mut effects: chupa.simulation.SimEffects) -> bool {
+              input: chupa.simulation.SimInput,
+              mut effects: chupa.simulation.SimEffects) -> bool {
     let center = player.walker.center
     let eye = chupa.physics.BspPoint { x: center.x, y: center.y, z: center.z + 0.23 }
-    if gear.delay > 0 { gear.delay -= 1 }
     if input.interact && !gear.equipped {
         let index = nearby_rifle(gear, center)
         if index == gear.rifles.len() { return true }
@@ -126,24 +147,29 @@ fn rifle_tick(mut gear: ScenarioGear, player: chupa.simulation.SimPlayer, collis
         if !wall.ok { return false }
         if wall.hit.hit { return true }
         gear.rifles[index].taken = true
-        gear.equipped = true
-        gear.rounds = rifle.rounds
-        gear.interval = rifle.interval
+        gear_equip_weapon(mut gear, rifle.rounds, rifle.interval)
         gear.ballistics = rifle.ballistics
         effects.picked_up = true
     }
-    if gear.equipped && input.fire {
-        if gear.rounds == 0 { effects.empty = !held }
-        else if gear.delay == 0 {
+    if gear.equipped {
+        let events = weapon_runtime_tick(mut gear.weapon_state,
+            gear.weapon_definition, input.fire)
+        gear.rounds = gear.weapon_state.rounds.to_u32()
+        gear.delay = gear.weapon_state.cooldown.to_u32()
+        if events.fired {
             let horizontal = gear.ballistics.speed * std.f64.cos(player.pitch)
-            gear.projectiles.push(RifleProjectile { position: eye, remaining: gear.ballistics.range,
-                velocity: chupa.physics.BspPoint { x: horizontal * std.f64.cos(player.facing),
-                    y: horizontal * std.f64.sin(player.facing),
-                    z: gear.ballistics.speed * std.f64.sin(player.pitch) } })
-            gear.rounds -= 1
-            gear.delay = gear.interval
+            let velocity_x = horizontal * std.f64.cos(player.facing)
+            let velocity_y = horizontal * std.f64.sin(player.facing)
+            let velocity_z = gear.ballistics.speed * std.f64.sin(player.pitch)
+            gear.projectiles.push(projectile_runtime_state_new(
+                camera_point_from_bsp(eye),
+                CameraVector3 { i: velocity_x.to_f32(),
+                    j: velocity_y.to_f32(), k: velocity_z.to_f32() },
+                gear.ballistics.range.to_f32(),
+                gear.ballistics.radius.to_f32()))
             effects.shot = true
         }
+        if events.empty { effects.empty = true }
     }
     true
 }
@@ -162,27 +188,26 @@ test "scenario rifle respects trigger interval, empty edge and pickup ownership"
     assert nearby_rifle(gear, center) == 0
     gear.rifles[0].taken = true
     assert nearby_rifle(gear, center) == 1
-    gear.equipped = true
-    gear.rounds = rifle.rounds
-    gear.interval = rifle.interval
+    gear_equip_weapon(mut gear, rifle.rounds, rifle.interval)
     gear.ballistics = rifle.ballistics
     let input = zero_input()
     input.fire = true
     input.interact = true
     let collision: [u8; 0] = []
     let tick: u32 = 0
-    while tick < 7 {
+    while tick < 9 {
         let effects = chupa.simulation.SimEffects {
             picked_up: false, shot: false, empty: false, hit: false,
         }
-        assert rifle_tick(mut gear, player, collision, input, tick != 0 && tick != 6, mut effects)
+        assert rifle_tick(mut gear, player, collision, input, mut effects)
         assert effects.shot == (tick == 0 || tick == 4)
-        assert effects.empty == (tick == 6)
+        assert effects.empty == (tick == 8)
         assert !effects.picked_up && !gear.rifles[1].taken
         tick += 1
     }
     assert gear.rounds == 0 && gear.projectiles.len() == 2
-    assert gear.projectiles[0].position.z == 0.23 && gear.projectiles[0].velocity.x == 324.0
+    assert gear.projectiles[0].position.z == 0.23 &&
+        gear.projectiles[0].velocity.i == 324.0
     reset_gear(mut gear)
     assert !gear.equipped && !gear.rifles[0].taken && gear.projectiles.len() == 0
 }
@@ -213,7 +238,7 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
     if !result.state.encounter.active {
         vitality_tick(mut game.gear, game.state.player.walker, result.state.player.walker.grounded, gravity)
         if game.gear.health > 0.0 && !rifle_tick(mut game.gear, result.state.player, collision,
-            input, game.state.player.trigger_held, mut effects) { return false }
+            input, mut effects) { return false }
         if !projectile_tick(mut game.gear, collision, gravity) { return false }
         let _ = campaign_tick(mut game.campaign_state, mut game.objects,
             mut game.gear, result.state.player.walker.center, effects.shot)
@@ -270,13 +295,17 @@ test "scenario projectile sweeps the BSP, clips range and retires on first conta
     floor[220] = 7
     let gear = empty_gear()
     gear.ballistics.gravity_scale = 1.0
-    let bullet = RifleProjectile { position: chupa.physics.BspPoint { x: 0.0, y: 0.0, z: 2.0 },
-        velocity: chupa.physics.BspPoint { x: 0.0, y: 0.0, z: -90.0 }, remaining: 4.0 }
+    let bullet = projectile_runtime_state_new(
+        CameraPoint3 { x: 0.0, y: 0.0, z: 2.0 },
+        CameraVector3 { i: 0.0, j: 0.0, k: -90.0 }, 4.0, 0.0)
     gear.projectiles.push(bullet)
-    gear.projectiles.push(RifleProjectile { remaining: 1.75, ..bullet })
+    let shorter = bullet
+    shorter.remaining_range = 1.75
+    gear.projectiles.push(shorter)
     assert projectile_tick(mut gear, floor, 3.0)
     assert gear.projectiles.len() == 2 && gear.impacts.len() == 0
-    assert gear.projectiles[0].position.z < 0.5 && gear.projectiles[0].velocity.z == -90.05
+    assert gear.projectiles[0].position.z < 0.5 &&
+        std.f32.abs(gear.projectiles[0].velocity.k + 90.05) < 0.001
     assert projectile_tick(mut gear, floor, 3.0)
     assert gear.projectiles.len() == 0 && gear.impacts.len() == 1
     let hit = gear.impacts[0]
